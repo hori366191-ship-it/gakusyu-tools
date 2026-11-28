@@ -311,7 +311,7 @@ body{
       <div id="start" class="overlay">
         <div class="overlay__card">
           <h2>数学は世の中でどのように使われるか</h2>
-          <p>数学が世の中でどのように使われるかを解説するアプリです。微分と積分の2つの単元を収録しています。</p>
+          <p>数学が世の中でどのように使われるかを解説するアプリです。微分・積分・二次関数の3つの単元を収録しています。</p>
           <div class="unit-cards">
             <button class="unit-card" type="button" data-unit="diff">
               <span class="unit-card__icon" aria-hidden="true">
@@ -338,6 +338,20 @@ body{
               <span class="unit-card__text">
                 <span class="unit-card__name">積分</span>
                 <span class="unit-card__sub">— 小さな変化を積み上げる</span>
+                <span class="unit-card__meta">全6シーン・約5分</span>
+              </span>
+            </button>
+            <button class="unit-card" type="button" data-unit="quad">
+              <span class="unit-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 120 72" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 62 C 34 22 86 22 110 62"/>
+                  <path d="M8 64 H 112" opacity=".45"/>
+                  <circle cx="60" cy="32" r="3.4" fill="#D94E41" stroke="none"/>
+                </svg>
+              </span>
+              <span class="unit-card__text">
+                <span class="unit-card__name">二次関数</span>
+                <span class="unit-card__sub">— 放物線とベストな場所</span>
                 <span class="unit-card__meta">全6シーン・約5分</span>
               </span>
             </button>
@@ -575,7 +589,18 @@ body{
     i6Ex: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     i6ExLit: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     i6Dot: [0, 0, 0, 0, 0, 0], i6Cur: -1,
-    i6TanA: 0, i6AreaA: 0, i6Pulse: 0
+    i6TanA: 0, i6AreaA: 0, i6Pulse: 0,
+    /* 二次関数：シーン別アルファ（Scene 3〜6 は仮描画。次ラウンドで差し替える） */
+    q1A: 0, q1AT: 0, q2A: 0, q2AT: 0, q3A: 0, q3AT: 0,
+    q4A: 0, q4AT: 0, q5A: 0, q5AT: 0, q6A: 0, q6AT: 0,
+    /* 二次関数 Scene 1（本描画）：投射の時刻・軌跡の描き込み・矢印・頂点 */
+    q1Step: 0, q1Ms: 0, q1T: 0, q1Reveal: 0,
+    q1Arrows: 0, q1Axis: 0, q1Apex: 0,
+    q1Bar1: 0, q1Bar2: 0, q1Note: 0,
+    /* 二次関数 Scene 2（本描画）：基準の放物線・開き具合・頂点・体験の a */
+    q2Step: 0, q2Ms: 0, q2Reveal: 0,
+    q2Coef: 2, q2VertP: 0, q2VertQ: 0,
+    q2UserA: -0.18
   };
 
   var mode = 'idle';     // idle | playing | paused | waiting | ended
@@ -3635,6 +3660,7 @@ body{
       else if (promptKind() === 'n') updateNiReadout();
       else if (promptKind() === 's') updateSiReadout();
       else if (promptKind() === 'd') updateD4Readout();
+      else if (promptKind() === 'qa') updateQaReadout();
       else {
         var val = 'x = ' + S.x.toFixed(2) + ' ／ 傾き ' + (2 * S.x).toFixed(1);
         if (readoutEl.textContent !== val) readoutEl.textContent = val;
@@ -3671,7 +3697,7 @@ body{
   }
 
   /* 単元キー → フレーム描画（関数宣言の巻き上げ後、実行時に初期化する） */
-  var UNIT_FRAME = { diff: drawDiffFrame, integ: drawIntegFrame };
+  var UNIT_FRAME = { diff: drawDiffFrame, integ: drawIntegFrame, quad: drawQuadFrame };
 
   /* 積分ステップの enter / tick（該当シーンのアルファを立てる） */
   function enterInteg(n) {
@@ -3687,6 +3713,671 @@ body{
   function tickInteg(n, p) {
     enterInteg(n);
     S.iPh = p;
+  }
+
+  /* ================================================================== */
+  /* 二次関数（単元3）                                                     */
+  /*   Scene 1・2 は本描画。Scene 3〜6 は「準備中」の仮描画               */
+  /*   （次ラウンドで本描画に差し替える）。数値は下の定数だけを単一ソース  */
+  /*   にして、描画側はそこから計算する。                                 */
+  /* ================================================================== */
+  /* Scene 1：水平投射 x=10t, y=H0-4.9t²（t∈[0,3]）と制動距離 d=0.01v² */
+  var Q1_VX = 10, Q1_G = 9.8, Q1_T = 3;
+  var Q1_H0 = 0.5 * Q1_G * Q1_T * Q1_T;      /* 44.1m（t=3 で y=0） */
+  var Q1_XMAX = Q1_VX * Q1_T;                /* 30m */
+  var Q1_D0 = 0.01;                          /* 乾燥路面の係数 */
+  var Q1_DRY30 = Q1_D0 * 30 * 30;            /* 9m */
+  var Q1_DRY60 = Q1_D0 * 60 * 60;            /* 36m */
+  var Q1_WET = 0.015;                        /* 雨の日は係数が大きい */
+  var Q1_WET60 = Q1_WET * 60 * 60;           /* 54m */
+
+  function q1Y(t) { return Q1_H0 - 0.5 * Q1_G * t * t; }
+  function q1X(t) { return Q1_VX * t; }
+  function q1Brake(v, k) { return (k == null ? Q1_D0 : k) * v * v; }
+
+  /* Scene 2：y=a(x-3)²+q、q=1.5-9a、リング(5,3.0) */
+  var Q2_P = 3, Q2_RING_X = 5, Q2_RING_Y = 3.0, Q2_START_Y = 1.5;
+  var Q2_A_MIN = -0.50, Q2_A_MAX = -0.10, Q2_A_START = -0.18;
+  var Q2_TOL = 0.12;
+
+  function q2Q(a) { return Q2_START_Y - a * Q2_P * Q2_P; }   /* q = 1.5 - 9a */
+  function q2Y5(a) { return Q2_START_Y - 5 * a; }           /* y(5) = 1.5 - 5a */
+  function q2Goal(a) { return Math.abs(q2Y5(a) - Q2_RING_Y) <= Q2_TOL; }
+
+  /* --- 状態のリセット ------------------------------------------------- */
+  function resetQ1State() {
+    S.q1Step = 0; S.q1Ms = 0; S.q1T = 0; S.q1Reveal = 0;
+    S.q1Arrows = 0; S.q1Axis = 0; S.q1Apex = 0;
+    S.q1Bar1 = 0; S.q1Bar2 = 0; S.q1Note = 0;
+  }
+  function resetQ2State() {
+    S.q2Step = 0; S.q2Ms = 0; S.q2Reveal = 0;
+    S.q2Coef = 2; S.q2VertP = 0; S.q2VertQ = 0;
+    S.q2UserA = Q2_A_START;
+  }
+  /* 他単元へ移るとき・シークの作り直しで、二次関数の絵と状態を残さない */
+  function resetQuadScenes() {
+    S.q1A = 0; S.q1AT = 0; S.q2A = 0; S.q2AT = 0;
+    S.q3A = 0; S.q3AT = 0; S.q4A = 0; S.q4AT = 0;
+    S.q5A = 0; S.q5AT = 0; S.q6A = 0; S.q6AT = 0;
+    resetQ1State();
+    resetQ2State();
+  }
+
+  /* 該当シーンのアルファだけを立てる */
+  function qEnter(n) {
+    S.q1AT = (n === 1) ? 1 : 0;
+    S.q2AT = (n === 2) ? 1 : 0;
+    S.q3AT = (n === 3) ? 1 : 0;
+    S.q4AT = (n === 4) ? 1 : 0;
+    S.q5AT = (n === 5) ? 1 : 0;
+    S.q6AT = (n === 6) ? 1 : 0;
+  }
+
+  /* --- Scene 1 の enter / tick（ステップ内msから決定論的に決める） ---- */
+  function q1Enter(step) {
+    qEnter(1);
+    resetQ1State();
+    resetQ2State();
+    S.q1Step = step;
+  }
+  function q1Tick(step, ms) {
+    ms = ms == null ? 0 : ms;
+    S.q1Step = step;
+    S.q1Ms = ms;
+    if (step === 0) {
+      /* 投げ出し → 着地 */
+      S.q1T = Q1_T * easeOutCubic(clamp((ms - 500) / 3800, 0, 1));
+      S.q1Reveal = clamp((ms - 500) / 3800, 0, 1);
+    } else if (step === 1) {
+      /* 1:4:9 の縦矢印 */
+      S.q1T = Q1_T;
+      S.q1Reveal = 1;
+      S.q1Arrows = clamp((ms - 900) / 2700, 0, 1);
+    } else if (step === 2) {
+      /* 放物線・対称軸・頂点 */
+      S.q1T = Q1_T;
+      S.q1Reveal = 1;
+      S.q1Axis = clamp((ms - 900) / 1100, 0, 1);
+      S.q1Apex = clamp((ms - 2200) / 900, 0, 1);
+    } else if (step === 3) {
+      S.q1Bar1 = clamp((ms - 800) / 1300, 0, 1);
+      S.q1Bar2 = clamp((ms - 2500) / 1600, 0, 1);
+      S.q1Note = clamp((ms - 4700) / 900, 0, 1);
+    } else {
+      S.q1Bar1 = clamp((ms - 700) / 1300, 0, 1);
+      S.q1Bar2 = clamp((ms - 2100) / 1600, 0, 1);
+      S.q1Note = clamp((ms - 4300) / 1000, 0, 1);
+    }
+  }
+
+  /* --- Scene 2 の enter / tick --------------------------------------- */
+  function q2CoeffAt(ms) {
+    /* 2 →（1.2〜3.4秒）0.5 →（3.4〜5.4秒）-0.5 */
+    var a = 2;
+    var segs = [[1200, 3400, 2, 0.5], [3400, 5400, 0.5, -0.5]];
+    for (var i = 0; i < segs.length; i++) {
+      var s = segs[i];
+      if (ms >= s[0]) {
+        a = lerp(s[2], s[3], easeInOutCubic(clamp((ms - s[0]) / (s[1] - s[0]), 0, 1)));
+      }
+    }
+    return a;
+  }
+
+  function q2Enter(step) {
+    qEnter(2);
+    resetQ1State();
+    resetQ2State();
+    S.q2Step = step;
+  }
+  function q2Tick(step, ms) {
+    ms = ms == null ? 0 : ms;
+    S.q2Step = step;
+    S.q2Ms = ms;
+    if (step === 0) {
+      S.q2Reveal = clamp((ms - 500) / 3000, 0, 1);
+    } else if (step === 1) {
+      S.q2Reveal = 1;
+      S.q2Coef = q2CoeffAt(ms);
+    } else if (step === 2) {
+      S.q2Reveal = 1;
+      S.q2Coef = Q2_A_START;
+      var u = easeInOutCubic(clamp((ms - 1500) / 4500, 0, 1));
+      S.q2VertP = 3 * u;
+      S.q2VertQ = 1.5 * u;
+    } else {
+      /* 体験中も、待機に入るまで確定値で描く（待機中は tick が止まる） */
+      S.q2Reveal = 1;
+      S.q2Coef = Q2_A_START;
+      S.q2VertP = Q2_P;
+      S.q2VertQ = q2Q(S.q2UserA);
+    }
+  }
+
+  /* --- 共通の下ごしらえ ----------------------------------------------- */
+  function qAxisSize() { return Math.max(8.4, 9.2 * fx()); }
+  function qNumSize() { return Math.max(10, 11.5 * fx()); }
+
+  /* 右下の再生ボタン（.stage-play は右下 8px・40〜46px 角）に図を重ねないよう、
+     狭い画面では図の右端をボタンの手前まで寄せる */
+  function qSafeRight(x1) {
+    if (stagePlay && canvas && !stagePlay.hidden) {
+      var cr = canvas.getBoundingClientRect();
+      var br = stagePlay.getBoundingClientRect();
+      if (cr.width > 1 && br.width > 1) {
+        var limit = (br.left - cr.left) * (W / cr.width) - 28;
+        if (limit > 40 && limit < x1) return limit;
+      }
+    }
+    if (W >= 620) return x1;
+    return Math.min(x1, W - 60);
+  }
+
+  /* 曲線を枠の内側だけで「切れ目の無い区間」に分ける */
+  function qCurveRuns(fn, xa, xb, X, Y, yMin, yMax, n) {
+    var runs = [], cur = [];
+    n = n || 80;
+    for (var i = 0; i <= n; i++) {
+      var x = xa + (xb - xa) * i / n;
+      var y = fn(x);
+      if (y >= yMin && y <= yMax) cur.push([X(x), Y(y)]);
+      else {
+        if (cur.length > 1) runs.push(cur);
+        cur = [];
+      }
+    }
+    if (cur.length > 1) runs.push(cur);
+    return runs;
+  }
+
+  /* --- Scene 1：投射の枠（x:-6〜30m、y:0〜46m） ----------------------- */
+  function q1Box() {
+    var narrow = W < 620;
+    if (narrow) return { narrow: true, x0: W * 0.155, x1: qSafeRight(W * 0.90), yT: H * 0.29, yB: H * 0.775 };
+    return { narrow: false, x0: W * 0.135, x1: W * 0.86, yT: H * 0.255, yB: H * 0.80 };
+  }
+  var Q1_XMIN = -6, Q1_YTOP = 46;
+
+  function q1Map(box) {
+    return {
+      X: function (x) { return box.x0 + (box.x1 - box.x0) * ((x - Q1_XMIN) / (Q1_XMAX - Q1_XMIN)); },
+      Y: function (y) { return box.yB - (box.yB - box.yT) * clamp(y / Q1_YTOP, 0, 1.15); }
+    };
+  }
+
+  function q1TrajectoryPts(m, n) {
+    var pts = [], i, t;
+    for (i = 0; i <= (n || 60); i++) {
+      t = Q1_T * i / (n || 60);
+      pts.push([m.X(q1X(t)), m.Y(q1Y(t))]);
+    }
+    return pts;
+  }
+
+  function q1Ground(box, a) {
+    var f = fx();
+    inkPts([[box.x0, box.yB], [box.x1, box.yB]],
+      { color: C.ink, width: Math.max(1.3, 1.45 * f), jitter: 0.3, seed: 611, alpha: a });
+    /* 地面の細かい刻み（3か所だけ・薄く） */
+    for (var i = 1; i <= 3; i++) {
+      var gx = box.x0 + (box.x1 - box.x0) * i / 4;
+      inkPts([[gx, box.yB], [gx - 4, box.yB + 5]],
+        { color: C.light, width: 1, jitter: 0.1, seed: 612 + i, alpha: a * 0.5 });
+    }
+  }
+
+  /* q1-throw：ボールが左から投げ出され、点線の放物線軌跡を描く */
+  function q1DrawThrow(a) {
+    var box = q1Box(), m = q1Map(box);
+    var as = qAxisSize(), num = qNumSize(), f = fx();
+    q1Ground(box, a);
+
+    var pts = q1TrajectoryPts(m, 60);
+    /* 着地点までの薄い点線（これから通る道） */
+    inkPts(pts, { color: C.light, width: 1.2, jitter: 0.2, seed: 613, alpha: a * 0.5, dash: [3, 5] });
+    /* 通った所までを墨の破線で描く */
+    var trail = partial(pts, S.q1Reveal);
+    inkPts(trail, { color: C.ink, width: Math.max(1.5, 1.8 * f), jitter: 0.25, seed: 614, alpha: a, dash: [5, 4] });
+
+    /* 投げ出しの台（発射点） */
+    var sx = m.X(0), sy = m.Y(Q1_H0);
+    inkPts([[sx - as * 1.6, sy], [sx + as * 0.9, sy]],
+      { color: C.ink, width: Math.max(1.4, 1.6 * f), jitter: 0.2, seed: 615, alpha: a });
+    text('発射点', sx + as * 0.9, sy - as * 1.0,
+      { size: as, color: C.light, align: 'left', alpha: a });
+
+    /* 高さ（44.1m）の目安線 */
+    inkPts([[sx, sy], [sx, sy]],
+      { color: C.light, width: 1, jitter: 0, seed: 616, alpha: a * 0.4 });
+    text('高さ ' + Q1_H0.toFixed(1) + 'm', box.x0 + as * 0.2, box.yT + as * 0.4,
+      { size: num, color: C.ink, align: 'left', alpha: a });
+
+    /* ボール */
+    var bx = m.X(q1X(S.q1T)), by = m.Y(q1Y(S.q1T));
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#FBF9F2';
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = Math.max(1.4, 1.7 * f);
+    ctx.beginPath();
+    ctx.arc(bx, by, Math.max(3.2, 4.6 * f), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    /* 地面の距離 */
+    text('0', m.X(0), box.yB + as * 1.0, { size: as, color: C.light, alpha: a });
+    text(Q1_XMAX + 'm', box.x1, box.yB + as * 1.0,
+      { size: as, color: C.light, align: 'right', alpha: a });
+  }
+
+  /* q1-gravity：t=1,2,3 の縦矢印（1:4:9）と等間隔の横位置 */
+  function q1DrawGravity(a) {
+    var box = q1Box(), m = q1Map(box);
+    var as = qAxisSize(), num = qNumSize(), f = fx();
+    q1Ground(box, a);
+
+    var pts = q1TrajectoryPts(m, 60);
+    inkPts(pts, { color: C.light, width: 1.2, jitter: 0.2, seed: 613, alpha: a * 0.55, dash: [3, 5] });
+
+    /* 投げ出した高さ（横の点線） */
+    var sy = m.Y(Q1_H0);
+    inkPts([[m.X(0), sy], [box.x1, sy]],
+      { color: C.light, width: 1, jitter: 0.15, seed: 617, alpha: a * 0.55, dash: [4, 5] });
+
+    var ratios = [1, 4, 9];
+    for (var i = 0; i < 3; i++) {
+      var t = i + 1;
+      var fr = clamp(S.q1Arrows * 3 - i, 0, 1);
+      var px = m.X(q1X(t));
+      var dropY = m.Y(q1Y(t));
+      /* 縦の矢印（上から下へ） */
+      if (fr > 0.02) {
+        var ey = sy + (dropY - sy) * fr;
+        lineWithArrow(px, sy, px, ey, C.indigo, Math.max(1.4, 1.7 * f), a * 0.9);
+        /* 先端の横線（落ちた高さの目印） */
+        inkPts([[px - as * 0.5, ey], [px + as * 0.5, ey]],
+          { color: C.indigo, width: 1, jitter: 0.1, seed: 620 + i, alpha: a * 0.7 });
+      }
+      /* 等間隔の横位置：地面の目盛りと時刻 */
+      inkPts([[px, box.yB], [px, box.yB + as * 0.45]],
+        { color: C.ink, width: 1.1, jitter: 0.1, seed: 623 + i, alpha: a * 0.7 });
+      text(t + '秒', px, box.yB + as * 1.05, { size: as, color: C.light, alpha: a });
+      /* 落下量の比 */
+      text(String(ratios[i]), px + as * 0.85, (sy + dropY) / 2,
+        { size: num, color: C.indigo, align: 'left', alpha: a * fr });
+    }
+
+    /* 1:4:9 の注記 */
+    var na = clamp(S.q1Arrows * 3 - 2, 0, 1);
+    if (na > 0.02) {
+      text('落下は 1 : 4 : 9', box.x0 + as * 0.2, box.yB - as * 1.3,
+        { size: num, color: C.ink, align: 'left', alpha: a * na, weight: 700 });
+    }
+    text('横は等間隔', box.x1, box.yT + as * 0.4,
+      { size: as, color: C.light, align: 'right', alpha: a * clamp(S.q1Arrows * 2, 0, 1) });
+  }
+
+  /* q1-parabola：座標上の放物線・対称軸（破線）・頂点（朱） */
+  function q1DrawParabola(a) {
+    var box = q1Box(), m = q1Map(box);
+    var as = qAxisSize(), num = qNumSize(), f = fx();
+    q1Ground(box, a);
+
+    /* 左端の縦軸（x = -6 の位置） */
+    inkPts([[box.x0, box.yB], [box.x0, box.yT - as * 0.4]],
+      { color: C.ink, width: Math.max(1.3, 1.45 * f), jitter: 0.25, seed: 618, alpha: a });
+    text('y', box.x0 - as * 0.42, box.yT - as * 0.9,
+      { size: as, color: C.light, align: 'right', alpha: a });
+    /* 高さの数値は、狭い画面では頂点・対称軸と重なるので出さない（q1-throw で示す） */
+    if (!box.narrow) {
+      text('44.1m', box.x0 + as * 0.25, box.yT + as * 0.9,
+        { size: as, color: C.light, align: 'left', alpha: a });
+    }
+
+    /* 放物線（左右対称の全体） */
+    var pts = [], i, x;
+    for (i = 0; i <= 60; i++) {
+      x = Q1_XMIN + (Q1_XMAX - Q1_XMIN) * i / 60;
+      pts.push([m.X(x), m.Y(Q1_H0 - (Q1_G / (2 * Q1_VX * Q1_VX)) * x * x)]);
+    }
+    inkPts(pts, { color: C.ink, width: Math.max(1.8, 2.1 * f), jitter: 0.3, seed: 619, alpha: a });
+
+    /* 対称軸（頂点を通る縦の破線） */
+    if (S.q1Axis > 0.02) {
+      var ax = m.X(0);
+      var top = box.yT - as * 0.6;
+      inkPts([[ax, box.yB], [ax, top]],
+        { color: C.ink, width: 1.2, jitter: 0.15, seed: 624, alpha: a * 0.6 * S.q1Axis, dash: [5, 5] });
+      text('対称軸', ax + as * 0.6, top + as * 0.6,
+        { size: as, color: C.light, align: 'left', alpha: a * S.q1Axis });
+    }
+
+    /* 頂点（朱） */
+    if (S.q1Apex > 0.02) {
+      var vx = m.X(0), vy = m.Y(Q1_H0);
+      ctx.save();
+      ctx.globalAlpha = a * S.q1Apex;
+      ctx.fillStyle = C.verm;
+      ctx.beginPath();
+      ctx.arc(vx, vy, Math.max(3, 4 * f), 0, Math.PI * 2);
+      ctx.fill();
+      /* 頂点のハロー */
+      ctx.globalAlpha = a * S.q1Apex * 0.2;
+      ctx.beginPath();
+      ctx.arc(vx, vy, Math.max(7, 10 * f), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      text('頂点', clamp(vx + as * 0.8, box.x0 + as, box.x1 - as),
+        clamp(vy + num * 1.3, box.yT + num, box.yB - num),
+        { size: num, color: C.verm, align: 'left', alpha: a * S.q1Apex, weight: 700 });
+    }
+
+    text('0', m.X(0), box.yB + as * 1.0, { size: as, color: C.light, alpha: a });
+    text(Q1_XMAX + 'm', box.x1, box.yB + as * 1.0,
+      { size: as, color: C.light, align: 'right', alpha: a });
+  }
+
+  /* 制動距離のバー1本（車つき） */
+  function q1BrakeRow(cy, carW, barX0, maxBarW, meters, maxMeters, label, color, alpha, a, showCar) {
+    var as = qAxisSize(), num = qNumSize(), f = fx();
+    if (alpha <= 0.02) return;
+    var carH = carW * CAR_H / CAR_W;
+    if (showCar) {
+      i1Car(carW / 2 + W * 0.055, cy, carW, a, 0);
+    }
+    var barH = Math.max(8, 12 * f);
+    var bw = Math.max(3, maxBarW * clamp(meters / maxMeters, 0, 1) * alpha);
+    /* バー（薄く塗って輪郭） */
+    ctx.save();
+    ctx.globalAlpha = a * alpha * 0.9;
+    roundRectPath(barX0, cy - barH / 2, bw, barH, Math.min(4, barH / 2));
+    ctx.fillStyle = color === C.verm ? 'rgba(217,78,65,0.16)' : 'rgba(43,91,132,0.13)';
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, 1.2 * f);
+    ctx.stroke();
+    ctx.restore();
+    /* ラベル（バーの上）と数値（バーの右） */
+    text(label, barX0, cy - Math.max(as * 1.9, carH / 2 + as * 1.1),
+      { size: as, color: C.ink, align: 'left', alpha: a * alpha });
+    text(meters.toFixed(0) + 'm', Math.min(barX0 + bw + as * 0.6, W * 0.955), cy,
+      { size: num, color: color, align: 'left', alpha: a * alpha, weight: 700 });
+  }
+
+  /* q1-brake：2台の車と 9m / 36m のバー */
+  function q1DrawBrake(a) {
+    var narrow = W < 620, f = fx();
+    var num = qNumSize();
+    var carW = Math.min(W * 0.26, H * 0.30);
+    var barX0 = W * 0.055 + carW + W * 0.03;
+    /* 右端は「バー＋数値ラベル」が右下の再生ボタンに掛からない幅まで */
+    var maxBarW = Math.max(24, qSafeRight(W * 0.86) - barX0 - 26);
+    var y1 = narrow ? H * 0.36 : H * 0.38;
+    var y2 = narrow ? H * 0.60 : H * 0.68;
+
+    q1BrakeRow(y1, carW, barX0, maxBarW, Q1_DRY30, Q1_DRY60, '時速30km', C.indigo, S.q1Bar1, a, true);
+    q1BrakeRow(y2, carW, barX0, maxBarW, Q1_DRY60, Q1_DRY60, '時速60km', C.verm, S.q1Bar2, a, true);
+
+    if (S.q1Note > 0.02) {
+      text('速さが2倍で、止まる距離は4倍', W * 0.06, narrow ? H * 0.85 : H * 0.93,
+        { size: num, color: C.ink, align: 'left', alpha: a * S.q1Note, weight: 700, maxWidth: W * 0.66 });
+    }
+  }
+
+  /* q1-rain：乾燥と雨の2本のバー（係数が大きくなる） */
+  function q1DrawRain(a) {
+    var narrow = W < 620;
+    var num = qNumSize();
+    var barX0 = W * 0.24;
+    var maxBarW = Math.max(24, qSafeRight(W * 0.84) - barX0 - 26);
+    var y1 = narrow ? H * 0.36 : H * 0.34;
+    var y2 = narrow ? H * 0.60 : H * 0.60;
+
+    /* 同じ速さ（60km/h）の2本。雨は係数が大きい */
+    q1BrakeRow(y1, 0, barX0, maxBarW, Q1_DRY60, Q1_WET60,
+      '乾燥 0.01 × v²', C.indigo, S.q1Bar1, a, false);
+    q1BrakeRow(y2, 0, barX0, maxBarW, Q1_WET60, Q1_WET60,
+      '雨の日 0.015 × v²', C.verm, S.q1Bar2, a, false);
+
+    text('同じ 時速60km', barX0, narrow ? H * 0.145 : H * 0.16,
+      { size: num, color: C.ink, align: 'left', alpha: a, weight: 700 });
+    if (S.q1Note > 0.02) {
+      text('同じ速さでも、止まれる距離は路面しだい', W * 0.06, narrow ? H * 0.86 : H * 0.85,
+        { size: num, color: C.ink, align: 'left', alpha: a * S.q1Note, maxWidth: W * 0.84 });
+    }
+  }
+
+  /* --- Scene 2 の枠 --------------------------------------------------- */
+  function q2BoxBase() {
+    var narrow = W < 620;
+    if (narrow) return { narrow: true, x0: W * 0.17, x1: qSafeRight(W * 0.90), yT: H * 0.24, yB: H * 0.78 };
+    return { narrow: false, x0: W * 0.22, x1: W * 0.78, yT: H * 0.20, yB: H * 0.84 };
+  }
+  function q2BoxVertex() {
+    var narrow = W < 620;
+    if (narrow) return { narrow: true, x0: W * 0.14, x1: qSafeRight(W * 0.90), yT: H * 0.28, yB: H * 0.80 };
+    return { narrow: false, x0: W * 0.17, x1: W * 0.84, yT: H * 0.22, yB: H * 0.84 };
+  }
+  function q2BoxPlay() {
+    var narrow = W < 620;
+    var b = narrow
+      ? { narrow: true, x0: W * 0.14, x1: qSafeRight(W * 0.90), yT: H * 0.235, yB: H * 0.80 }
+      : { narrow: false, x0: W * 0.17, x1: W * 0.87, yT: H * 0.20, yB: H * 0.84 };
+    /* 待機中は左下のスライダーのぶんを空ける（図と重ねない） */
+    var rs = sliderReserve();
+    if (rs > 0.5) {
+      var as = qAxisSize();
+      var yBmax = H - rs - as * 1.5;
+      if (yBmax < b.yB) {
+        var d = b.yB - yBmax;
+        b.yB = yBmax;
+        b.yT = Math.max(b.yT - d * 0.45, H * 0.14);
+      }
+    }
+    return b;
+  }
+
+  /* 軸を描き、写像を返す（原点が枠内にあるときだけ 0 のラベルを添える） */
+  function q2Frame(box, xMin, xMax, yMin, yMax, a) {
+    var f = fx(), as = qAxisSize();
+    var X = function (x) { return box.x0 + (box.x1 - box.x0) * ((x - xMin) / (xMax - xMin)); };
+    var Y = function (y) { return box.yB - (box.yB - box.yT) * ((y - yMin) / (yMax - yMin)); };
+    var xAt0 = X(clamp(0, xMin, xMax));
+    var yAt0 = Y(clamp(0, yMin, yMax));
+    inkPts([[box.x0, yAt0], [box.x1, yAt0]],
+      { color: C.ink, width: Math.max(1.3, 1.45 * f), jitter: 0.25, seed: 621, alpha: a });
+    inkPts([[xAt0, box.yB], [xAt0, box.yT - as * 0.4]],
+      { color: C.ink, width: Math.max(1.3, 1.45 * f), jitter: 0.25, seed: 622, alpha: a });
+    text('x', Math.min(box.x1 + as * 0.35, W - as * 0.6), yAt0 + as * 0.1,
+      { size: as, color: C.light, align: 'left', alpha: a });
+    text('y', xAt0 - as * 0.42, box.yT - as * 0.95,
+      { size: as, color: C.light, align: 'right', alpha: a });
+    text('0', xAt0 - as * 0.35, yAt0 + as * 0.95,
+      { size: as, color: C.light, align: 'right', alpha: a });
+    return { X: X, Y: Y, fs: as, xAt0: xAt0, yAt0: yAt0 };
+  }
+
+  /* q2-base：基本の放物線 y = x² を左から描く */
+  function q2DrawBase(a) {
+    var box = q2BoxBase(), f = fx(), num = qNumSize();
+    var xMin = -2.2, xMax = 2.2, yMin = -1.6, yMax = 4.6;
+    var g = q2Frame(box, xMin, xMax, yMin, yMax, a);
+    var runs = qCurveRuns(function (x) { return x * x; }, xMin, xMax, g.X, g.Y, yMin, yMax, 80);
+    for (var i = 0; i < runs.length; i++) {
+      inkPts(partial(runs[i], S.q2Reveal),
+        { color: C.ink, width: Math.max(1.8, 2.1 * f), jitter: 0.3, seed: 631 + i, alpha: a });
+    }
+    text('y = x²', box.x1, box.yT + num * 0.7,
+      { size: num, color: C.indigo, align: 'right', alpha: a, family: MATH_FONT });
+  }
+
+  /* q2-coeff：a を 2 → 0.5 → -0.5 と変える */
+  function q2DrawCoeff(a) {
+    var box = q2BoxBase(), f = fx(), num = qNumSize();
+    var xMin = -2.2, xMax = 2.2, yMin = -3.0, yMax = 8.4;
+    var g = q2Frame(box, xMin, xMax, yMin, yMax, a);
+    /* 基準の y=x² は薄い破線で残す */
+    var base = qCurveRuns(function (x) { return x * x; }, xMin, xMax, g.X, g.Y, yMin, yMax, 80);
+    for (var i = 0; i < base.length; i++) {
+      inkPts(base[i], { color: C.light, width: 1.2, jitter: 0.2, seed: 636 + i, alpha: a * 0.5, dash: [4, 5] });
+    }
+    var av = S.q2Coef;
+    var runs = qCurveRuns(function (x) { return av * x * x; }, xMin, xMax, g.X, g.Y, yMin, yMax, 100);
+    for (i = 0; i < runs.length; i++) {
+      inkPts(runs[i], { color: C.ink, width: Math.max(1.8, 2.1 * f), jitter: 0.3, seed: 641 + i, alpha: a });
+    }
+    text('y = a x²', box.x1, box.yT + num * 0.7,
+      { size: num, color: C.indigo, align: 'right', alpha: a, family: MATH_FONT });
+    text('a = ' + av.toFixed(2),
+      box.x1, box.yT + num * 2.0,
+      { size: num, color: av < 0 ? C.verm : C.ink, align: 'right', alpha: a, family: MATH_FONT, weight: 700 });
+  }
+
+  /* q2-vertex：頂点 (p,q) が移動し、放物線が追従する */
+  function q2DrawVertex(a) {
+    var box = q2BoxVertex(), f = fx(), num = qNumSize();
+    var xMin = -1.0, xMax = 6.0, yMin = -1.2, yMax = 6.2;
+    var g = q2Frame(box, xMin, xMax, yMin, yMax, a);
+    var p = S.q2VertP, qv = S.q2VertQ, av = Q2_A_START;
+    var fn = function (x) { return av * (x - p) * (x - p) + qv; };
+    var runs = qCurveRuns(fn, xMin, xMax, g.X, g.Y, yMin, yMax, 100);
+    for (var i = 0; i < runs.length; i++) {
+      inkPts(runs[i], { color: C.ink, width: Math.max(1.8, 2.1 * f), jitter: 0.3, seed: 651 + i, alpha: a });
+    }
+    var vx = g.X(p), vy = g.Y(qv);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = C.verm;
+    ctx.beginPath();
+    ctx.arc(vx, vy, Math.max(3, 4 * f), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    text('頂点 (' + p.toFixed(1) + ', ' + qv.toFixed(1) + ')',
+      clamp(vx + num * 0.7, box.x0 + num * 0.5, box.x1 - num * 0.5),
+      clamp(vy - num * 1.3, box.yT + num * 0.6, box.yB - num * 0.6),
+      { size: num, color: C.verm, align: 'left', alpha: a, weight: 700 });
+    text('y = a(x − p)² + q', box.x1, box.yT + num * 0.7,
+      { size: num, color: C.indigo, align: 'right', alpha: a, family: MATH_FONT });
+  }
+
+  /* q2-play：a を操作してリングを通す（待機中はスライダーのぶんを空ける） */
+  function q2DrawPlay(a) {
+    var box = q2BoxPlay(), f = fx();
+    var as = qAxisSize(), num = qNumSize();
+    var xMin = -0.8, xMax = 6.4, yMin = 0, yMax = 6.4;
+    var g = q2Frame(box, xMin, xMax, yMin, yMax, a);
+    var av = S.q2UserA, qv = q2Q(av);
+    var y5 = q2Y5(av);
+    var goal = q2Goal(av);
+
+    /* 放物線（発射点から地面まで） */
+    var fn = function (x) { return av * (x - Q2_P) * (x - Q2_P) + qv; };
+    var runs = qCurveRuns(fn, 0, xMax, g.X, g.Y, yMin, yMax, 110);
+    for (var i = 0; i < runs.length; i++) {
+      inkPts(runs[i], {
+        color: goal ? C.verm : C.ink,
+        width: Math.max(1.8, 2.1 * f), jitter: 0.3, seed: 661 + i, alpha: a
+      });
+    }
+
+    /* リング（ゴール）：支柱・ボード・リング */
+    var rx = g.X(Q2_RING_X), ry = g.Y(Q2_RING_Y);
+    var floorY = g.Y(0);
+    inkPts([[rx + as * 1.0, floorY], [rx + as * 1.0, ry - as * 0.4]],
+      { color: C.ink, width: Math.max(1.2, 1.4 * f), jitter: 0.2, seed: 666, alpha: a * 0.75 });
+    inkPts([[rx + as * 0.7, ry - as * 1.6], [rx + as * 1.0, ry - as * 1.6],
+      [rx + as * 1.0, ry - as * 0.6]],
+      { color: C.ink, width: Math.max(1.2, 1.4 * f), jitter: 0.2, seed: 667, alpha: a * 0.75 });
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = goal ? C.verm : C.ink;
+    ctx.lineWidth = Math.max(1.6, 1.9 * f);
+    ctx.beginPath();
+    ctx.ellipse(rx, ry, as * 0.9, Math.max(2, as * 0.30), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    /* リングの真下まで薄い点線を落とし、床に x の位置を添える（高さの数値は
+       体験パネルの読み上げに任せ、図の上では重ねない） */
+    inkPts([[rx, ry + as * 0.35], [rx, floorY - as * 0.1]],
+      { color: C.light, width: 1, jitter: 0.15, seed: 668, alpha: a * 0.5, dash: [4, 5] });
+    text(Q2_RING_X + 'm', rx, floorY + as * 1.05,
+      { size: as, color: C.light, alpha: a });
+
+    /* 発射点 */
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = C.ink;
+    ctx.beginPath();
+    ctx.arc(g.X(0), g.Y(Q2_START_Y), Math.max(2.4, 3.2 * f), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    text('発射点 1.5m', g.X(0) + as * 0.8, g.Y(Q2_START_Y) + as * 1.4,
+      { size: as, color: C.light, align: 'left', alpha: a });
+
+    /* ボール（リングの位置での高さ） */
+    var by = g.Y(clamp(y5, yMin, yMax));
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#FBF9F2';
+    ctx.strokeStyle = goal ? C.verm : C.ink;
+    ctx.lineWidth = Math.max(1.4, 1.6 * f);
+    ctx.beginPath();
+    ctx.arc(rx, by, Math.max(3, 4.2 * f), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    text(y5.toFixed(1) + 'm', rx - as * 0.9, by,
+      { size: num, color: goal ? C.verm : C.ink, align: 'right', alpha: a, weight: 700 });
+
+    /* ゴール判定 */
+    if (goal) {
+      var pulse = REDUCED ? 1 : 0.72 + 0.28 * Math.sin(S.now / 260);
+      text('ゴール！', rx, ry - as * 3.1,
+        { size: Math.max(11, 13 * f), color: C.verm, align: 'center', alpha: a * pulse, weight: 700 });
+      ctx.save();
+      ctx.globalAlpha = a * (REDUCED ? 0.2 : 0.14 + 0.1 * Math.sin(S.now / 260));
+      ctx.fillStyle = C.verm;
+      ctx.beginPath();
+      ctx.arc(rx, ry, Math.max(9, 13 * f), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    text('x', Math.min(box.x1 + as * 0.35, W - as * 0.6), g.yAt0 + as * 0.1,
+      { size: as, color: C.light, align: 'left', alpha: a });
+  }
+
+  /* Scene 3〜6：仮描画（中央に薄く「Scene n 準備中」） */
+  function qPlaceholderScene(n, a) {
+    var f = fx();
+    text('Scene ' + n + ' 準備中', W / 2, H / 2, {
+      size: Math.max(13, 17 * f), color: C.light, alpha: a * 0.6, weight: 600
+    });
+  }
+
+  /* 二次関数の本描画（Scene 1〜2 は本描画、3〜6 は仮） */
+  function drawQuadFrame() {
+    if (S.q1A > 0.01) {
+      var s1 = S.q1Step | 0;
+      if (s1 === 0) q1DrawThrow(S.q1A);
+      else if (s1 === 1) q1DrawGravity(S.q1A);
+      else if (s1 === 2) q1DrawParabola(S.q1A);
+      else if (s1 === 3) q1DrawBrake(S.q1A);
+      else q1DrawRain(S.q1A);
+    }
+    if (S.q2A > 0.01) {
+      var s2 = S.q2Step | 0;
+      if (s2 === 0) q2DrawBase(S.q2A);
+      else if (s2 === 1) q2DrawCoeff(S.q2A);
+      else if (s2 === 2) q2DrawVertex(S.q2A);
+      else q2DrawPlay(S.q2A);
+    }
+    if (S.q3A > 0.01) qPlaceholderScene(3, S.q3A);
+    if (S.q4A > 0.01) qPlaceholderScene(4, S.q4A);
+    if (S.q5A > 0.01) qPlaceholderScene(5, S.q5A);
+    if (S.q6A > 0.01) qPlaceholderScene(6, S.q6A);
   }
 
   /* ================================================================== */
@@ -5823,6 +6514,14 @@ body{
     4980, 6460, 7760, 9240, 10520, 12000, 13580, 15200, 16980, 18800, 20360, 22000,
     23700, 24980, 26500, 27880, 29400, 30800, 32320, 33880, 35820, 37320, 38960, 40580
   ];
+  /* 二次関数 Scene 6 の24事例（3_ai.md §4.2）。Scene 6 は次ラウンドで本描画にする。
+     今は点検スクリプト（scripts/app14/check-units.cjs）の検証対象として登録する */
+  var Q6_EX_LABELS = [
+    'ボール投げ', '噴水', '花火', '制動距離', 'アーチ橋', '吊り橋',
+    '衛星皿', '望遠鏡', '車ライト', '太陽調理', '花壇設計', '利益計算',
+    '風の抵抗', '集音器', 'データ近似', 'AI誤差', '建築強度', '跳躍軌道',
+    'ジャンプ', '排水の勢い', '商品価格', '電力損失', 'レンズ', 'ゲーム物理'
+  ];
   /* ナレーションの区切り（MP3の無音区間を実測して同期（voiceAt 0.3s を加算）） */
   var I6_RECAP_T = [300, 1900, 4080, 5680, 7300, 8980];
   var I6_K1_T = [4500, 8700, 13080];
@@ -6911,6 +7610,12 @@ body{
     S.i4A += (S.i4AT - S.i4A) * k;
     S.i5A += (S.i5AT - S.i5A) * k;
     S.i6A += (S.i6AT - S.i6A) * k;
+    S.q1A += (S.q1AT - S.q1A) * k;
+    S.q2A += (S.q2AT - S.q2A) * k;
+    S.q3A += (S.q3AT - S.q3A) * k;
+    S.q4A += (S.q4AT - S.q4A) * k;
+    S.q5A += (S.q5AT - S.q5A) * k;
+    S.q6A += (S.q6AT - S.q6A) * k;
     var kz = 1 - Math.exp(-dt / 650);
     S.zoom = Math.exp(Math.log(S.zoom) + (Math.log(S.zoomT) - Math.log(S.zoom)) * kz);
   }
@@ -7707,6 +8412,177 @@ body{
   ];
 
   /* ------------------------------------------------------------------ */
+  /* 二次関数（単元3）：26ステップ                                        */
+  /*   speech / dur / voiceAt は設計書（3_ai.md §3）の記載をそのまま使う。  */
+  /*   Scene 1〜2 は本描画、Scene 3〜6 は「Scene n 準備中」の仮描画。       */
+  /* ------------------------------------------------------------------ */
+  var STEPS_QUAD = [
+    /* ---- Scene 1：落ちるモノが描くカーブ ---- */
+    {
+      id: 'q1-throw', unit: 'quad', scene: 1, dur: 8000, voiceAt: 0.3, subCues: [],
+      speech: 'ボールを横向きに投げると、まっすぐ飛ばず、きれいな弧を描いて落ちていきます。',
+      enter: function () { q1Enter(0); },
+      tick: function (p, ms) { q1Tick(0, ms); }
+    },
+    {
+      id: 'q1-gravity', unit: 'quad', scene: 1, dur: 10000, voiceAt: 0.3, subCues: [],
+      speech: '横には同じ速さで進みますが、縦に落ちる距離は、時間の二乗に比例して、一、四、九と増えていくんです。',
+      enter: function () { q1Enter(1); },
+      tick: function (p, ms) { q1Tick(1, ms); }
+    },
+    {
+      id: 'q1-parabola', unit: 'quad', scene: 1, dur: 8500, voiceAt: 0.3, subCues: [],
+      speech: 'この二乗が生み出すカーブが、放物線。左右対称で、てっぺんに一つの頂点があります。',
+      enter: function () { q1Enter(2); },
+      tick: function (p, ms) { q1Tick(2, ms); }
+    },
+    {
+      id: 'q1-brake', unit: 'quad', scene: 1, dur: 10500, voiceAt: 0.3, subCues: [],
+      speech: '車のブレーキも同じ二乗の世界。速さが二倍になると、止まるまでに進む距離は、四倍にも伸びてしまうんです。',
+      enter: function () { q1Enter(3); },
+      tick: function (p, ms) { q1Tick(3, ms); }
+    },
+    {
+      id: 'q1-rain', unit: 'quad', scene: 1, dur: 16000, voiceAt: 0.3, subCues: [],
+      speech: '雨の日は、タイヤが滑りやすくなって制動距離が伸びます。同じ速さでも、止まれる距離は路面しだいなんです。',
+      enter: function () { q1Enter(4); },
+      tick: function (p, ms) { q1Tick(4, ms); }
+    },
+    /* ---- Scene 2：式を動かして、形をつかむ ---- */
+    {
+      id: 'q2-base', unit: 'quad', scene: 2, dur: 7500, voiceAt: 0.4, subCues: [],
+      speech: '数学では、このカーブを yイコールaかけるxの二乗 のような式で表します。',
+      enter: function () { q2Enter(0); },
+      tick: function (p, ms) { q2Tick(0, ms); }
+    },
+    {
+      id: 'q2-coeff', unit: 'quad', scene: 2, dur: 9500, voiceAt: 0.3, subCues: [],
+      speech: '前の数字aを変えると、カーブの開き方が変わります。マイナスにすると、山のように逆さまになります。',
+      enter: function () { q2Enter(1); },
+      tick: function (p, ms) { q2Tick(1, ms); }
+    },
+    {
+      id: 'q2-vertex', unit: 'quad', scene: 2, dur: 9000, voiceAt: 0.3, subCues: [],
+      speech: '式を少しずらすと、形はそのまま、頂点を好きな場所へ動かすこともできます。',
+      enter: function () { q2Enter(2); },
+      tick: function (p, ms) { q2Tick(2, ms); }
+    },
+    {
+      id: 'q2-play', unit: 'quad', scene: 2, dur: 7500, voiceAt: 0.3, subCues: [],
+      interactive: true, interactiveKind: 'qa',
+      speech: '開き具合aを動かして、ボールがリングを通る放物線を作ってみましょう。',
+      enter: function () { q2Enter(3); },
+      tick: function (p, ms) { q2Tick(3, ms); }
+    },
+    /* ---- Scene 3：限られた材料で最大をつくる（仮描画） ---- */
+    {
+      id: 'q3-fence', unit: 'quad', scene: 3, dur: 9000, voiceAt: 0.3, subCues: [],
+      speech: '長さ二十メートルの柵で、壁ぎわに花壇を作ります。細長くても、平たくしても、中の広さは変わります。',
+      enter: function () { qEnter(3); },
+      tick: function () { qEnter(3); }
+    },
+    {
+      id: 'q3-graph', unit: 'quad', scene: 3, dur: 9500, voiceAt: 0.3, subCues: [],
+      speech: '縦の長さと面積の関係をグラフにすると、上にふくらんだ放物線になります。いちばん広いのは、山の頂点です。',
+      enter: function () { qEnter(3); },
+      tick: function () { qEnter(3); }
+    },
+    {
+      id: 'q3-play', unit: 'quad', scene: 3, dur: 7000, voiceAt: 0.3, subCues: [],
+      speech: '縦の長さを動かして、花壇の面積がいちばん大きくなる形を探してみましょう。',
+      enter: function () { qEnter(3); },
+      tick: function () { qEnter(3); }
+    },
+    {
+      id: 'q3-arch', unit: 'quad', scene: 3, dur: 8500, voiceAt: 0.3, subCues: [],
+      speech: '重さをバランスよく支える橋のアーチや、利益の最大化でも、放物線の形と頂点が活かされています。',
+      enter: function () { qEnter(3); },
+      tick: function () { qEnter(3); }
+    },
+    /* ---- Scene 4：光と電波を一点に集める（仮描画） ---- */
+    {
+      id: 'q4-dish', unit: 'quad', scene: 4, dur: 8000, voiceAt: 0.3, subCues: [],
+      speech: '屋根の上にある衛星アンテナ。あの丸いお皿の断面も、実は放物線なんです。',
+      enter: function () { qEnter(4); },
+      tick: function () { qEnter(4); }
+    },
+    {
+      id: 'q4-reflect', unit: 'quad', scene: 4, dur: 10000, voiceAt: 0.3, subCues: [],
+      speech: 'まっすぐ届いた電波は、放物線のカーブで跳ね返ると、どこに当たっても必ず一つの点に集まります。これが焦点です。',
+      enter: function () { qEnter(4); },
+      tick: function () { qEnter(4); }
+    },
+    {
+      id: 'q4-play', unit: 'quad', scene: 4, dur: 7000, voiceAt: 0.3, subCues: [],
+      speech: '光の当たる位置を左右に動かして、跳ね返った先がいつも焦点に集まるか確かめてみましょう。',
+      enter: function () { qEnter(4); },
+      tick: function () { qEnter(4); }
+    },
+    {
+      id: 'q4-light', unit: 'quad', scene: 4, dur: 9000, voiceAt: 0.3, subCues: [],
+      speech: '逆に焦点に電球を置くと、光はすべてまっすぐ前へ飛び出します。車のライトや懐中電灯は、この仕組みを使っているんです。',
+      enter: function () { qEnter(4); },
+      tick: function () { qEnter(4); }
+    },
+    /* ---- Scene 5：軌道の予測と、データの当てはめ（仮描画） ---- */
+    {
+      id: 'q5-sport', unit: 'quad', scene: 5, dur: 9500, voiceAt: 0.3, subCues: [],
+      speech: '野球の打球や花火の打ち上げでは、角度と速さから放物線を計算して、どこに落ちるかを予測します。',
+      enter: function () { qEnter(5); },
+      tick: function () { qEnter(5); }
+    },
+    {
+      id: 'q5-fit1', unit: 'quad', scene: 5, dur: 10000, voiceAt: 0.3, subCues: [],
+      speech: 'さらに、データ分析やAIでも二次関数が活躍します。点と直線のズレを二乗して足し合わせたものを、誤差と呼びます。',
+      enter: function () { qEnter(5); },
+      tick: function () { qEnter(5); }
+    },
+    {
+      id: 'q5-fit2', unit: 'quad', scene: 5, dur: 10500, voiceAt: 0.3, subCues: [],
+      speech: '誤差の合計をグラフにすると、下にへこんだ放物線になります。その谷底を見つければ、データに最も合う直線が決まるんです。',
+      enter: function () { qEnter(5); },
+      tick: function () { qEnter(5); }
+    },
+    {
+      id: 'q5-residual', unit: 'quad', scene: 5, dur: 16000, voiceAt: 0.3, subCues: [],
+      speech: '誤差を二乗して足すと、外れ値の影響は大きく、小さなズレは小さく効きます。谷底を探すことが、いちばん合う直線を選ぶことなんです。',
+      enter: function () { qEnter(5); },
+      tick: function () { qEnter(5); }
+    },
+    /* ---- Scene 6：放物線がつなぐ世界（仮描画） ---- */
+    {
+      id: 'q6-recap', unit: 'quad', scene: 6, dur: 14000, voiceAt: 0.3, subCues: [],
+      speech: 'ボールの弧、シュートの軌道、最大の面積、パラボラの焦点、打球の予測、データの当てはめ。どれも二次関数が支えていました。',
+      enter: function () { qEnter(6); },
+      tick: function () { qEnter(6); }
+    },
+    {
+      id: 'q6-kinds-1', unit: 'quad', scene: 6, dur: 16000, voiceAt: 0.3, subCues: [],
+      speech: '二次関数の使い方は、大きく五つあります。一つ目は、落ちるモノの軌道を描くこと。二つ目は、二乗で急激に増える変化を読むこと。三つ目は、頂点で最大や最小を見つけること。',
+      enter: function () { qEnter(6); },
+      tick: function () { qEnter(6); }
+    },
+    {
+      id: 'q6-kinds-2', unit: 'quad', scene: 6, dur: 13500, voiceAt: 0.3, subCues: [],
+      speech: '四つ目は、放物線のカーブで光や電波を一点に集めること。五つ目は、誤差の二乗を小さくしてデータに当てはめることです。',
+      enter: function () { qEnter(6); },
+      tick: function () { qEnter(6); }
+    },
+    {
+      id: 'q6-many', unit: 'quad', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
+      speech: '二乗やカーブが関わる場面なら、何でも。ボール投げ、噴水、花火、制動距離、橋のアーチ、吊り橋、衛星アンテナ、望遠鏡、車のライト、ソーラー調理、花壇の設計、利益の計算。風の抵抗、音の集音、データ近似、AI誤差、建築の強度、跳躍の軌道、スキーのジャンプ、排水の勢い、商品の価格、電力の損失、レンズ設計、ゲーム物理。',
+      enter: function () { qEnter(6); },
+      tick: function () { qEnter(6); }
+    },
+    {
+      id: 'q6-close', unit: 'quad', scene: 6, dur: 13500, voiceAt: 0.5, subCues: [],
+      speech: 'まっすぐな直線では表せない、曲がった変化と一番いい場所。二次関数は、現実のカーブを読み解く最初のカギなんです。',
+      enter: function () { qEnter(6); },
+      tick: function () { qEnter(6); }
+    }
+  ];
+
+  /* ------------------------------------------------------------------ */
   /* 単元レジストリ                                                       */
   /* 既存の STEPS / SCENE_TITLES / SCENE_TOTAL は切替時にここから再代入する */
   /* ------------------------------------------------------------------ */
@@ -7739,6 +8615,24 @@ body{
       endTitle: '積み上げれば、全体の姿が見えてくる',
       endText: '進んだ距離も、曲線の下の面積も、輪切りの器も、データの割合も、CGの光も、宇宙船の現在地も。小さなかけらを足し合わせれば、全体の姿が見えてきます。',
       canvasLabel: '紙に描いた手描き風のアニメーション。進んだ距離、曲線の下の面積、輪切りの立体、データの割合、CGの光、宇宙船の位置を6つのシーンで表示します。'
+    },
+    quad: {
+      key: 'quad',
+      steps: STEPS_QUAD,
+      title: '二次関数 — 放物線とベストな場所',
+      short: '二次関数',
+      sceneTitles: {
+        1: '落ちるモノが描くカーブ',
+        2: '式を動かして、形をつかむ',
+        3: '限られた材料で最大をつくる',
+        4: '光と電波を一点に集める',
+        5: '軌道の予測と、データの当てはめ',
+        6: '放物線がつなぐ世界'
+      },
+      total: 6,
+      endTitle: '2乗のカーブが、軌道とベストな場所を教える',
+      endText: 'ボールの弧も、車の止まる距離も、最大の面積も、パラボラの焦点も、データの当てはめも。2乗が生む放物線を読めば、動きと一番いい場所が見えてきます。',
+      canvasLabel: '紙に描いた手描き風のアニメーション。ボールの放物線、縦に落ちる距離の増え方、式と開き具合、リングを通すシュート、面積の最大、パラボラの焦点を6つのシーンで表示します。'
     }
   };
   var UNIT = 'diff';
@@ -7904,6 +8798,8 @@ body{
     S.i5CGa = 0; S.i5SpaceA = 0; S.i5Acc = 0; S.i5T = 0; S.i5ShipA = 0;
     /* 積分 Scene 6（本描画）の派生値 */
     resetI6Scene();
+    /* 二次関数（Scene 1・2 の状態とシーン別アルファ） */
+    resetQuadScenes();
   }
 
   function applyStateAt(i, localMs) {
@@ -7950,7 +8846,15 @@ body{
       i6GridA: S.i6GridA, i6CloseA: S.i6CloseA, i6Cur: S.i6Cur,
       i6TypeOn: S.i6TypeOn.slice(), i6TypeLit: S.i6TypeLit.slice(),
       i6Ex: S.i6Ex.slice(), i6ExLit: S.i6ExLit.slice(), i6Dot: S.i6Dot.slice(),
-      i6TanA: S.i6TanA, i6AreaA: S.i6AreaA, i6Pulse: S.i6Pulse
+      i6TanA: S.i6TanA, i6AreaA: S.i6AreaA, i6Pulse: S.i6Pulse,
+      /* 二次関数のシーン別アルファ（Scene 1・2 の派生値は tick が確定する） */
+      q1: S.q1AT, q2: S.q2AT, q3: S.q3AT, q4: S.q4AT, q5: S.q5AT, q6: S.q6AT,
+      q1Step: S.q1Step, q1Ms: S.q1Ms, q1T: S.q1T, q1Reveal: S.q1Reveal,
+      q1Arrows: S.q1Arrows, q1Axis: S.q1Axis, q1Apex: S.q1Apex,
+      q1Bar1: S.q1Bar1, q1Bar2: S.q1Bar2, q1Note: S.q1Note,
+      q2Step: S.q2Step, q2Ms: S.q2Ms, q2Reveal: S.q2Reveal,
+      q2Coef: S.q2Coef, q2VertP: S.q2VertP, q2VertQ: S.q2VertQ,
+      q2UserA: S.q2UserA
     };
     if (st.enter) st.enter();
     if (st.tick) st.tick(p, localMs);
@@ -8002,6 +8906,12 @@ body{
     S.i4A = S.i4AT + (prev.i4 - S.i4AT) * k;
     S.i5A = S.i5AT + (prev.i5 - S.i5AT) * k;
     S.i6A = S.i6AT + (prev.i6 - S.i6AT) * k;
+    S.q1A = S.q1AT + (prev.q1 - S.q1AT) * k;
+    S.q2A = S.q2AT + (prev.q2 - S.q2AT) * k;
+    S.q3A = S.q3AT + (prev.q3 - S.q3AT) * k;
+    S.q4A = S.q4AT + (prev.q4 - S.q4AT) * k;
+    S.q5A = S.q5AT + (prev.q5 - S.q5AT) * k;
+    S.q6A = S.q6AT + (prev.q6 - S.q6AT) * k;
     /* そのステップで残さない一時表示（前ステップの三角形・式カード等）は即時0 */
     if (st.clearA) {
       for (var ci = 0; ci < st.clearA.length; ci++) S[st.clearA[ci]] = 0;
@@ -8215,6 +9125,21 @@ body{
         valueText: function () { return '輪切りの枚数 ' + (S.i3UserN | 0) + '枚'; }
       },
       readout: function () { updateSiReadout(); }
+    },
+    qa: {
+      title: '開き具合を変えてみよう',
+      hint: 'スライダーで a を動かして、ボールがリングを通る放物線を作ってみましょう。',
+      slider: {
+        box: stageSlider, range: nRange, labelEl: nLabel, labelText: '開き具合 a',
+        min: Q2_A_MIN, max: Q2_A_MAX, step: 0.01,
+        get: function () { return S.q2UserA; },
+        set: function (v) {
+          S.q2UserA = clamp(Math.round(v * 100) / 100, Q2_A_MIN, Q2_A_MAX);
+        },
+        format: function (v) { return v.toFixed(2); },
+        valueText: function () { return qaValueText(); }
+      },
+      readout: function () { updateQaReadout(); }
     }
   };
 
@@ -8327,6 +9252,22 @@ body{
     if (readoutEl.textContent !== val) readoutEl.textContent = val;
   }
 
+  /* 二次関数 Scene 2（q2-play）：開き具合 a とリング高・ゴール判定。
+     y(5) = 1.5 - 5a。正解 a = -0.30 でリング高 3.0m に一致する */
+  function qaValueText() {
+    var a = S.q2UserA, y5 = q2Y5(a);
+    var tail = q2Goal(a) ? 'ゴール！' : 'あと ' + Math.abs(y5 - Q2_RING_Y).toFixed(1) + 'm';
+    return 'a = ' + a.toFixed(2) + ' ／ リング高 ' + Q2_RING_Y.toFixed(1) + 'm ／ ' + tail;
+  }
+  function updateQaReadout() {
+    var val = qaValueText();
+    if (readoutEl.textContent !== val) readoutEl.textContent = val;
+    var goal = q2Goal(S.q2UserA);
+    if (readoutEl.style) readoutEl.style.color = goal ? C.verm : '';
+    var shown = S.q2UserA.toFixed(2);
+    if (nValue && nValue.textContent !== shown) nValue.textContent = shown;
+  }
+
   function hidePrompt() {
     if (!promptEl.hidden) promptEl.hidden = true;
     if (stageGravity && !stageGravity.hidden) stageGravity.hidden = true;
@@ -8335,6 +9276,8 @@ body{
 
   /* 微分：ステップ移動時のシーン別リセット（元の goStep の else 側をそのまま切り出したもの） */
   function resetStepDiff(st) {
+    /* 二次関数の絵を落とす（単元を切り替えたときの残像防止） */
+    resetQuadScenes();
     if (st.scene === 1) {
       S.parA = 0;
       S.parAT = 0;
@@ -8389,6 +9332,7 @@ body{
   /* 積分：ステップ移動時のシーン別リセット（元の goStep の integ 側をそのまま切り出したもの） */
   function resetStepInteg(st) {
     /* 積分は仮描画。微分の絵を落とし、該当シーンのアルファだけを立てる */
+    resetQuadScenes();
     S.parAT = 0;
     S.carAT = 0;
     S.graphAT = 0;
@@ -8413,8 +9357,34 @@ body{
     S.i4X = 60; S.i4UserX = 60;
   }
 
+  /* 二次関数：ステップ移動時のリセット。
+     他単元の絵を落とし、該当シーンのアルファだけを立て、Scene 1・2 の状態を
+     ステップ開始時点に確定する（前ステップの残像を1フレームも出さない） */
+  function resetStepQuad(st) {
+    S.parAT = 0;
+    S.carAT = 0;
+    S.graphAT = 0;
+    S.meterAT = 0;
+    S.secAT = 0;
+    S.limitAT = 0;
+    S.pAT = 0;
+    S.qAT = 0;
+    S.s3AT = 0;
+    resetScene3();
+    resetScene4();
+    resetScene5();
+    resetScene6();
+    S.iScene = 0;
+    S.i1AT = 0; S.i2AT = 0; S.i3AT = 0;
+    S.i4AT = 0; S.i5AT = 0; S.i6AT = 0;
+    /* 二次関数のシーン別アルファと、Scene 1・2 の初期値 */
+    qEnter(st.scene);
+    resetQ1State();
+    resetQ2State();
+  }
+
   /* 単元キー → ステップ移動時リセット（関数宣言の巻き上げ後、実行時に初期化する） */
-  var UNIT_STEP_RESET = { diff: resetStepDiff, integ: resetStepInteg };
+  var UNIT_STEP_RESET = { diff: resetStepDiff, integ: resetStepInteg, quad: resetStepQuad };
 
   function goStep(i) {
     cancelSpeech();
@@ -8650,6 +9620,8 @@ body{
     S.s6A = S.s6AT;
     S.i1A = S.i1AT; S.i2A = S.i2AT; S.i3A = S.i3AT;
     S.i4A = S.i4AT; S.i5A = S.i5AT; S.i6A = S.i6AT;
+    S.q1A = S.q1AT; S.q2A = S.q2AT; S.q3A = S.q3AT;
+    S.q4A = S.q4AT; S.q5A = S.q5AT; S.q6A = S.q6AT;
     S.i1FineA = S.i1FineAT;
   }
 

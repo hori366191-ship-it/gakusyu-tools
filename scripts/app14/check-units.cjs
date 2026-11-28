@@ -189,7 +189,8 @@ const audioMs = parseAudioMs(src);
 
 const units = [
   { key: 'diff', label: '微分', steps: parseSteps(src, 'var STEPS_DIFF =') },
-  { key: 'integ', label: '積分', steps: parseSteps(src, 'var STEPS_INTEG =') }
+  { key: 'integ', label: '積分', steps: parseSteps(src, 'var STEPS_INTEG =') },
+  { key: 'quad', label: '二次関数', steps: parseSteps(src, 'var STEPS_QUAD =') }
 ];
 
 const seen = new Map();
@@ -234,7 +235,8 @@ if (audioOnly.length) {
 /* 24事例ラベル */
 const labelSets = [
   { name: 'S6_EX_LABELS（微分）', marker: 'var S6_EX_LABELS =', expect: 24 },
-  { name: 'I6_EX_LABELS（積分）', marker: 'var I6_EX_LABELS =', expect: 24 }
+  { name: 'I6_EX_LABELS（積分）', marker: 'var I6_EX_LABELS =', expect: 24 },
+  { name: 'Q6_EX_LABELS（二次関数）', marker: 'var Q6_EX_LABELS =', expect: 24 }
 ];
 for (const set of labelSets) {
   const labels = parseLabels(src, set.marker);
