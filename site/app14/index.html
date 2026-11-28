@@ -106,9 +106,27 @@ body{
 .overlay__note{font-size:11px !important; color:var(--light) !important}
 
 /* ---- 単元を選ぶ（#start） ---- */
-.unit-cards{display:flex; flex-wrap:wrap; gap:10px; width:100%; justify-content:center; margin-top:4px}
+/* 単元カードが増えても収まるよう、幅に応じて列数が変わるグリッドにする
+   （1280px: 4列 / 768px: 2列 / 560px以下: 1列。7枚以上のときだけ2列、350px以下は常に1列） */
+#start .overlay__card{
+  width:min(1030px, 94vw); max-width:100%; max-height:100%; overflow-y:auto;
+  overscroll-behavior:contain; padding-bottom:18px; margin-bottom:-18px;
+  /* カードが多いとき、下に続きがあることが分かるよう下端を薄くぼかす
+     （ぼかすのは下パディングの範囲だけなので、内容の見た目は変えない） */
+  -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 16px), rgba(0,0,0,.25));
+  mask-image:linear-gradient(to bottom, #000 calc(100% - 16px), rgba(0,0,0,.25));
+}
+/* 見出し・説明文は従来どおりの折り返し幅（34em＝544px）に保つ。
+   単元カードが増えたときだけ、カード列のぶんだけ横に広がる */
+#start .overlay__card > h2,
+#start .overlay__card > p,
+#start .overlay__card > .unit-novoice{width:544px; max-width:100%}
+.unit-cards{
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 250px));
+  gap:10px; width:100%; justify-content:center; margin-top:4px;
+}
 .unit-card{
-  flex:1 1 160px; min-width:0; max-width:250px;
+  min-width:0; max-width:none;
   display:flex; flex-direction:column; align-items:center; gap:6px;
   padding:13px 12px 12px; border-radius:14px;
   background:var(--paper); border:1px solid var(--hair); color:var(--ink);
@@ -127,9 +145,27 @@ body{
 .unit-card__meta{font-size:11px; color:var(--light); letter-spacing:.04em}
 .unit-novoice{display:flex; align-items:center; gap:6px; font-size:clamp(12px,1.3vw,14px); color:#4a473f; cursor:pointer}
 .unit-novoice input{width:16px; height:16px; accent-color:var(--indigo)}
+@media (max-width:900px){
+  .unit-cards{grid-template-columns:repeat(2, minmax(0, 250px))}
+}
 @media (max-width:560px){
-  .unit-card{flex:1 1 100%; max-width:none; flex-direction:row; align-items:center; gap:12px; text-align:left; padding:10px 12px}
+  /* 既定は従来どおり1列（サブ文言は折り返す） */
+  .unit-cards{grid-template-columns:minmax(0, 1fr); gap:10px}
+  .unit-card{flex-direction:row; align-items:center; gap:12px; text-align:left; padding:10px 12px}
   .unit-card__icon{flex:0 0 auto; width:56px}
+}
+/* 単元が7枚以上（.is-many）のときだけ、狭幅でも2列に詰める */
+@media (max-width:560px){
+  .unit-cards.is-many{grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px}
+  .unit-cards.is-many .unit-card{padding:9px 10px; gap:8px}
+  .unit-cards.is-many .unit-card__text{flex:1 1 auto}
+  .unit-cards.is-many .unit-card__icon{width:36px}
+  .unit-cards.is-many .unit-card__name{font-size:14px}
+  .unit-cards.is-many .unit-card__sub{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+}
+@media (max-width:350px){
+  .unit-cards,
+  .unit-cards.is-many{grid-template-columns:minmax(0, 1fr)}
 }
 
 /* ---- ヘッダーの「単元を選ぶ」 ---- */
@@ -407,6 +443,23 @@ body{
   function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
   function easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  /* 整数の累乗剰余（base^exp mod mod）。exp は0以上の整数、mod は正の整数。
+     掛け算の前に剰余を取るので、mod が 1e7 程度までなら Number で安全に計算できる */
+  function modPow(base, exp, mod) {
+    var m = Math.round(mod);
+    if (!(m > 0) || !isFinite(m)) return NaN;
+    var e = Math.round(exp);
+    if (!isFinite(e) || e < 0) return NaN;
+    var b = ((Math.round(base) % m) + m) % m;
+    var r = 1 % m;
+    while (e > 0) {
+      if (e % 2 === 1) r = (r * b) % m;
+      b = (b * b) % m;
+      e = Math.floor(e / 2);
+    }
+    return r;
+  }
 
   /* ------------------------------------------------------------------ */
   /* DOM                                                                 */
@@ -4129,15 +4182,17 @@ body{
     return s;
   }
 
-  /* i2-play の待機中だけステージ左下にスライダーが出る。
-     そのときは軸・短冊がスライダーに触れないよう、グラフの下側を空ける */
-  function i2SliderReserve() {
+  /* 体験（積分の i2-play / i3-play）の待機中だけステージ左下にスライダーが出る。
+     そのときは軸・短冊（花瓶）がスライダーに触れないよう、下側を空ける。
+     スライダーの上端＋6px を確保する計算は両シーンで共通 */
+  function sliderReserve() {
     if (mode !== 'waiting' || !stageSlider || stageSlider.hidden) return 0;
     var cr = canvas.getBoundingClientRect();
     var sr = stageSlider.getBoundingClientRect();
     if (cr.height < 1 || sr.height < 1) return 0;
     return Math.max(0, cr.bottom - sr.top) + 6;
   }
+  function i2SliderReserve() { return sliderReserve(); }
 
   function i2Box() {
     var narrow = W < 620;
@@ -4443,15 +4498,8 @@ body{
   /* 真の体積は初期化時に n=1000 の中点則で1回だけ計算して保持する */
   var I3_TRUE = i3Vol(1000);
 
-  /* i3-play の待機中だけステージ左下にスライダーが出る。
-     そのときは花瓶の下端がスライダーに触れないよう、下側を空ける */
-  function i3SliderReserve() {
-    if (mode !== 'waiting' || !stageSlider || stageSlider.hidden) return 0;
-    var cr = canvas.getBoundingClientRect();
-    var sr = stageSlider.getBoundingClientRect();
-    if (cr.height < 1 || sr.height < 1) return 0;
-    return Math.max(0, cr.bottom - sr.top) + 6;
-  }
+  /* i3-play の待機中も同じスライダーのぶんを空ける（計算は sliderReserve に共通化） */
+  function i3SliderReserve() { return sliderReserve(); }
 
   /* 花瓶の置き場所。狭幅でも位置がステップ間で跳ばないよう、ほぼ同じ x に置く */
   function i3Geo(step) {
@@ -4950,13 +4998,15 @@ body{
   var I4_PDF_PEAK = 1 / (I4_SIG * Math.sqrt(2 * Math.PI));
 
   /* Abramowitz & Stegun 7.1.26（最大誤差 1.5e-7） */
-  function i4Erf(x) {
+  function erf(x) {
     var s = x < 0 ? -1 : 1, ax = Math.abs(x);
     var t = 1 / (1 + 0.3275911 * ax);
     var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t -
       0.284496736) * t + 0.254829592) * t * Math.exp(-ax * ax);
     return s * y;
   }
+  /* 正規分布（積分編 Scene 4）から使う別名 */
+  function i4Erf(x) { return erf(x); }
   function i4Pdf(x) {
     var d = (x - I4_MU) / I4_SIG;
     return Math.exp(-d * d / 2) / (I4_SIG * Math.sqrt(2 * Math.PI));
@@ -8052,42 +8102,127 @@ body{
     if (stageBox.classList) stageBox.classList.toggle('overlay-open', open);
   }
 
-  /* 直接ドラッグするシーン（x ／ 値段）では、キャンバス自体を
+  /* 体験（interactiveKind）のレジストリ。
+     見出し・ヒント・スライダー／ドラッグの値の持ち方・読み上げ・readout を1か所に集約する。
+     - slider: ステージ内のスライダー（n/s は #stageSlider、g は #stageGravity）を動かす
+     - drag:   キャンバスを直接ドラッグ／←→キーで動かす（step が矢印キー1回ぶん）
+     valueText はスライダーの aria-valuetext 用（現状は #readout の読み上げに任せる） */
+  var PROMPTS = {
+    x: {
+      title: '自分で動かしてみよう',
+      hint: '赤い点を左右にドラッグすると、接線と傾きが同時に変わります。',
+      drag: {
+        min: -1.6, max: 1.6, step: 0.05,
+        label: '赤い点。左右の矢印キーで点の位置を0.05ずつ動かせます。',
+        get: function () { return S.x; },
+        set: function (v) { setX(v); },
+        valueNow: function () { return S.x.toFixed(2); },
+        valueText: function () { return 'x = ' + S.x.toFixed(2) + '、接線の傾き ' + (2 * S.x).toFixed(1); }
+      },
+      onShow: function () { xRange.value = S.x.toFixed(2); },
+      readout: function () { updateXReadout(); }
+    },
+    p: {
+      title: '値段を動かしてみよう',
+      hint: '山の上の点を左右にドラッグして、利益がいちばん高い場所を探してみましょう。',
+      drag: {
+        min: S4_X_MIN, max: S4_X_MAX, step: 1,
+        label: '山の上の点。左右の矢印キーで値段を1円ずつ動かせます。',
+        get: function () { return S.s4X; },
+        set: function (v) { setPrice(v); },
+        valueNow: function () { return String(Math.round(S.s4X)); },
+        valueText: function () {
+          return '値段 ' + fmtPrice(S.s4X) + '円、利益 ' + Math.round(s4Profit(S.s4X)) + '円';
+        }
+      },
+      readout: function () { updateS4Readout(); }
+    },
+    d: {
+      title: '境界を動かしてみよう',
+      hint: '赤い線を左右に動かすと、上位の割合が変わります。矢印キーでも動かせます。',
+      drag: {
+        min: I4_OPMIN, max: I4_OPMAX, step: 1,
+        label: '点数と上位の割合の境界線。左右の矢印キーで1点ずつ動かせます。',
+        get: function () { return S.i4X; },
+        set: function (v) { setBoundary(v); },
+        valueNow: function () { return String(Math.round(clamp(S.i4X, I4_OPMIN, I4_OPMAX))); },
+        valueText: function () {
+          var b = Math.round(clamp(S.i4X, I4_OPMIN, I4_OPMAX));
+          return '点数 ' + b + '点以上、上位 ' + i4PctStr(b) + 'パーセント';
+        }
+      },
+      readout: function () { updateD4Readout(); }
+    },
+    g: {
+      title: '重力を変えてみよう',
+      hint: '重力を小さくすると高く長く、大きくすると低く短く跳びます。3つの絵が同時に変わります。',
+      slider: {
+        box: stageGravity, range: gRange, labelEl: gLabel, labelText: '重力',
+        min: S3_G_MIN, max: S3_G_MAX, step: 0.1,
+        get: function () { return S.s3G; },
+        set: function (v) { S.s3G = clamp(v, S3_G_MIN, S3_G_MAX); },
+        format: function (v) { return v.toFixed(1); },
+        valueText: function () {
+          return '重力 ' + S.s3G.toFixed(1) + '、最高 ' + s3Peak(S.s3G).toFixed(1) +
+            'メートル、滞空 ' + s3Air(S.s3G).toFixed(1) + '秒';
+        }
+      },
+      readout: function () { updateS3Readout(); }
+    },
+    n: {
+      title: '分割の数を変えてみよう',
+      hint: 'スライダー（または左右の矢印キー）で分割数を変えると、短冊の合計が本当の面積に近づきます。',
+      slider: {
+        box: stageSlider, range: nRange, labelEl: nLabel, labelText: '分割数',
+        min: 2, max: 60, step: 1,
+        get: function () { return S.i2UserN; },
+        set: function (v) {
+          var n = clamp(Math.round(v), 2, 60);
+          S.i2UserN = n;
+          S.i2N = n;
+          S.i2NPrev = n;
+          S.i2NFade = 1;
+        },
+        format: function (v) { return String(v); },
+        valueText: function () { return '分割数 ' + (S.i2UserN | 0); }
+      },
+      readout: function () { updateNiReadout(); }
+    },
+    s: {
+      title: '輪切りの枚数を変えてみよう',
+      hint: 'スライダー（または左右の矢印キー）で円板の枚数を変えると、段差が細かくなり、体積が本当の値に近づきます。',
+      slider: {
+        box: stageSlider, range: nRange, labelEl: nLabel, labelText: '輪切りの枚数',
+        min: I3_N_MIN, max: I3_N_MAX, step: 1,
+        get: function () { return S.i3UserN; },
+        set: function (v) {
+          S.i3UserN = clamp(Math.round(v), I3_N_MIN, I3_N_MAX);
+          S.i3N = S.i3UserN;
+          S.i3Sum = i3Vol(S.i3UserN);
+        },
+        format: function (v) { return String(v); },
+        valueText: function () { return '輪切りの枚数 ' + (S.i3UserN | 0) + '枚'; }
+      },
+      readout: function () { updateSiReadout(); }
+    }
+  };
+
+  /* 直接ドラッグするシーン（x ／ 値段 ／ 正規分布の境界）では、キャンバス自体を
      スクリーンリーダー向けのスライダーとして扱う
      （視覚非表示の range は置かず、フォーカスの重複を作らない） */
   var canvasBaseLabel = canvas.getAttribute('aria-label');
   function syncCanvasA11y() {
     var kind = (mode === 'waiting' && stepAllowsDrag()) ? promptKind() : '';
-    if (kind === 'd') {
-      var bx4 = Math.round(clamp(S.i4X, I4_OPMIN, I4_OPMAX));
+    var entry = kind ? PROMPTS[kind] : null;
+    var drag = entry ? entry.drag : null;
+    if (drag) {
       canvas.setAttribute('role', 'slider');
       canvas.setAttribute('tabindex', '0');
-      canvas.setAttribute('aria-label',
-        '点数と上位の割合の境界線。左右の矢印キーで1点ずつ動かせます。');
-      canvas.setAttribute('aria-valuemin', String(I4_OPMIN));
-      canvas.setAttribute('aria-valuemax', String(I4_OPMAX));
-      canvas.setAttribute('aria-valuenow', String(bx4));
-      canvas.setAttribute('aria-valuetext',
-        '点数 ' + bx4 + '点以上、上位 ' + i4PctStr(bx4) + 'パーセント');
-      return;
-    }
-    if (kind === 'x' || kind === 'p') {
-      canvas.setAttribute('role', 'slider');
-      canvas.setAttribute('tabindex', '0');
-      canvas.setAttribute('aria-label', kind === 'p'
-        ? '山の上の点。左右の矢印キーで値段を1円ずつ動かせます。'
-        : '赤い点。左右の矢印キーで点の位置を0.05ずつ動かせます。');
-      canvas.setAttribute('aria-valuemin', kind === 'p' ? String(S4_X_MIN) : '-1.6');
-      canvas.setAttribute('aria-valuemax', kind === 'p' ? String(S4_X_MAX) : '1.6');
-      if (kind === 'p') {
-        canvas.setAttribute('aria-valuenow', String(Math.round(S.s4X)));
-        canvas.setAttribute('aria-valuetext',
-          '値段 ' + fmtPrice(S.s4X) + '円、利益 ' + Math.round(s4Profit(S.s4X)) + '円');
-      } else {
-        canvas.setAttribute('aria-valuenow', S.x.toFixed(2));
-        canvas.setAttribute('aria-valuetext',
-          'x = ' + S.x.toFixed(2) + '、接線の傾き ' + (2 * S.x).toFixed(1));
-      }
+      canvas.setAttribute('aria-label', drag.label);
+      canvas.setAttribute('aria-valuemin', String(drag.min));
+      canvas.setAttribute('aria-valuemax', String(drag.max));
+      canvas.setAttribute('aria-valuenow', drag.valueNow());
+      canvas.setAttribute('aria-valuetext', drag.valueText());
       return;
     }
     canvas.setAttribute('role', 'img');
@@ -8101,8 +8236,8 @@ body{
 
   function showPrompt() {
     promptEl.hidden = false;
-    /* スライダーは映像側（重力は .stage 内、x/p は直接ドラッグ）へ移した。
-       パネルには見出し・数値・説明と「解説を続ける」だけを置く */
+    /* スライダーは映像側（g は .stage 内、n/s は #stageSlider、x/p/d は直接ドラッグ）へ
+       移した。パネルには見出し・数値・説明と「解説を続ける」だけを置く */
     xLabel.hidden = true;
     xRange.hidden = true;
     pLabel.hidden = true;
@@ -8110,47 +8245,23 @@ body{
     stageGravity.hidden = true;
     stageSlider.hidden = true;
     var kind = promptKind();
-    if (kind === 'g') {
-      promptTitleEl.textContent = '重力を変えてみよう';
-      promptHintEl.textContent = '重力を小さくすると高く長く、大きくすると低く短く跳びます。3つの絵が同時に変わります。';
-      stageGravity.hidden = false;
-      gRange.value = S.s3G.toFixed(1);
-      updateS3Readout();
-    } else if (kind === 'p') {
-      promptTitleEl.textContent = '値段を動かしてみよう';
-      promptHintEl.textContent = '山の上の点を左右にドラッグして、利益がいちばん高い場所を探してみましょう。';
-      updateS4Readout();
-    } else if (kind === 'd') {
-      promptTitleEl.textContent = '境界を動かしてみよう';
-      promptHintEl.textContent = '赤い線を左右に動かすと、上位の割合が変わります。矢印キーでも動かせます。';
-      updateD4Readout();
-    } else if (kind === 'n' || kind === 's') {
-      if (kind === 's') {
-        promptTitleEl.textContent = '輪切りの枚数を変えてみよう';
-        promptHintEl.textContent = 'スライダー（または左右の矢印キー）で円板の枚数を変えると、段差が細かくなり、体積が本当の値に近づきます。';
-        if (nLabel) nLabel.textContent = '輪切りの枚数';
-        nRange.min = String(I3_N_MIN);
-        nRange.max = String(I3_N_MAX);
-        nRange.value = String(S.i3UserN);
-        updateSiReadout();
-      } else {
-        promptTitleEl.textContent = '分割の数を変えてみよう';
-        promptHintEl.textContent = 'スライダー（または左右の矢印キー）で分割数を変えると、短冊の合計が本当の面積に近づきます。';
-        if (nLabel) nLabel.textContent = '分割数';
-        nRange.min = '2';
-        nRange.max = '60';
-        nRange.value = String(S.i2UserN);
-        updateNiReadout();
-      }
-      stageSlider.hidden = false;
-    } else {
-      promptTitleEl.textContent = '自分で動かしてみよう';
-      promptHintEl.textContent = '赤い点を左右にドラッグすると、接線と傾きが同時に変わります。';
-      xRange.value = S.x.toFixed(2);
-      updateXReadout();
+    var entry = PROMPTS[kind] || PROMPTS.x;
+    promptTitleEl.textContent = entry.title;
+    promptHintEl.textContent = entry.hint;
+    var target = canvas;
+    if (entry.slider) {
+      var sl = entry.slider;
+      if (sl.labelEl && sl.labelText) sl.labelEl.textContent = sl.labelText;
+      sl.range.min = String(sl.min);
+      sl.range.max = String(sl.max);
+      sl.range.step = String(sl.step);
+      sl.range.value = sl.format(sl.get());
+      sl.box.hidden = false;
+      target = sl.range;
     }
+    if (entry.onShow) entry.onShow();
+    if (entry.readout) entry.readout();
     syncCanvasA11y();
-    var target = (kind === 'g') ? gRange : ((kind === 'n' || kind === 's') ? nRange : canvas);
     try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
   }
 
@@ -8569,6 +8680,16 @@ body{
       selectUnit(this.getAttribute('data-unit'), !noVoice);
     });
   }
+  /* 単元が7枚以上あるときだけ、狭い画面でもカードを2列に詰める（is-many） */
+  var unitCardsEl = document.querySelector('.unit-cards');
+  function syncUnitCards() {
+    var n = document.querySelectorAll('.unit-card').length;
+    if (unitCardsEl && unitCardsEl.classList) unitCardsEl.classList.toggle('is-many', n >= 7);
+  }
+  syncUnitCards();
+  if (unitCardsEl && window.MutationObserver) {
+    new MutationObserver(syncUnitCards).observe(unitCardsEl, { childList: true });
+  }
   if (backToUnitsBtn) backToUnitsBtn.addEventListener('click', returnToUnits);
   if (endUnitsBtn) endUnitsBtn.addEventListener('click', returnToUnits);
   document.getElementById('again').addEventListener('click', restartAll);
@@ -8605,30 +8726,24 @@ body{
     if (!isNaN(v)) S.x = clamp(v, -1.6, 1.6);
   });
 
+  /* ステージ内スライダーの入力は、レジストリの slider.set → readout に一本化 */
+  function applySlider(el) {
+    var entry = PROMPTS[promptKind()];
+    if (!entry || !entry.slider) return;
+    var v = parseFloat(el.value);
+    if (!isFinite(v)) return;
+    entry.slider.set(v);
+    if (entry.readout) entry.readout();
+  }
+
   gRange.addEventListener('input', function () {
-    var v = parseFloat(gRange.value);
-    if (isNaN(v)) return;
-    S.s3G = clamp(v, S3_G_MIN, S3_G_MAX);
-    updateS3Readout();
+    applySlider(gRange);
   });
 
   /* i2-play / i3-play：枚数のスライダー（微分の重力スライダーとは別要素） */
   if (nRange) {
     nRange.addEventListener('input', function () {
-      var v = Math.round(parseFloat(nRange.value));
-      if (!isFinite(v)) return;
-      if (promptKind() === 's') {
-        S.i3UserN = clamp(v, I3_N_MIN, I3_N_MAX);
-        S.i3N = S.i3UserN;
-        S.i3Sum = i3Vol(S.i3UserN);
-        updateSiReadout();
-        return;
-      }
-      S.i2UserN = clamp(v, 2, 60);
-      S.i2N = S.i2UserN;
-      S.i2NPrev = S.i2UserN;
-      S.i2NFade = 1;
-      updateNiReadout();
+      applySlider(nRange);
     });
   }
 
@@ -8643,8 +8758,8 @@ body{
   function stepAllowsDrag() {
     var st = STEPS[idx];
     if (!st || !st.interactive) return false;
-    var k = st.interactiveKind;
-    return !k || k === 'x' || k === 'p' || k === 'd';
+    var entry = PROMPTS[st.interactiveKind || 'x'];
+    return !!(entry && entry.drag);
   }
   function worldFromPointer(ev) {
     var rect = canvas.getBoundingClientRect();
@@ -8718,18 +8833,20 @@ body{
 
   /* 待機中はキャンバスにフォーカスでき、←→で点／値段を動かせる
      （ウィンドウ側の「シーン移動」より先に止める） */
+  /* 待機中はキャンバスにフォーカスでき、←→で点／値段／境界を動かせる
+     （ウィンドウ側の「シーン移動」より先に止める） */
   canvas.addEventListener('keydown', function (ev) {
     if (!canDrag()) return;
-    var kind = promptKind();
+    var entry = PROMPTS[promptKind()];
+    var drag = entry && entry.drag;
+    if (!drag) return;
     var d = 0;
     if (ev.key === 'ArrowLeft') d = -1;
     else if (ev.key === 'ArrowRight') d = 1;
     else return;
     ev.preventDefault();
     ev.stopPropagation();
-    if (kind === 'p') setPrice(S.s4X + d);
-    else if (kind === 'd') setBoundary(S.i4X + d);
-    else setX(S.x + d * 0.05);
+    drag.set(drag.get() + d * drag.step);
   });
 
   window.addEventListener('keydown', function (ev) {

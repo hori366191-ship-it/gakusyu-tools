@@ -1,0 +1,269 @@
+#!/usr/bin/env node
+/*
+ * app14（数学：微分・積分）のステップ定義を静的に点検するスクリプト。
+ * テストではなく、単元を増やすときの手元チェック用。
+ *
+ *   node scripts/app14/check-units.cjs
+ *
+ * 見るもの:
+ *   - ステップIDの重複が0か
+ *   - 各ステップの dur が正の整数か
+ *   - AUDIO_MS とステップIDの対応（音声が未登録のIDは警告のみ）
+ *   - 24事例ラベル（*_EX_LABELS）が各24件・表示幅5以内か
+ *   - 単元ごとのステップ数と設計尺（m:ss）
+ * 失敗時は exit 1、成功時は exit 0。
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const TARGET = path.join(ROOT, 'site', 'app14', 'index.html');
+
+const errors = [];
+const warnings = [];
+const notes = [];
+
+function fail(msg) { errors.push(msg); }
+function warn(msg) { warnings.push(msg); }
+
+/* ---- 文字列・コメントを読み飛ばしながらブロックを取り出す ---- */
+function matchBracket(src, openIdx) {
+  const open = src[openIdx];
+  const close = open === '[' ? ']' : '}';
+  let depth = 0;
+  let i = openIdx;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const q = ch;
+      i++;
+      while (i < src.length) {
+        if (src[i] === '\\') { i += 2; continue; }
+        if (src[i] === q) { i++; break; }
+        i++;
+      }
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '/') {
+      const nl = src.indexOf('\n', i);
+      i = nl < 0 ? src.length : nl + 1;
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      i = end < 0 ? src.length : end + 2;
+      continue;
+    }
+    if (ch === open) depth++;
+    else if (ch === close) {
+      depth--;
+      if (depth === 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+function blockOf(src, marker, openCh) {
+  const at = src.indexOf(marker);
+  if (at < 0) return null;
+  const openIdx = src.indexOf(openCh, at + marker.length);
+  if (openIdx < 0) return null;
+  const end = matchBracket(src, openIdx);
+  if (end < 0) return null;
+  return { start: openIdx, end, text: src.slice(openIdx, end + 1) };
+}
+
+/* 配列リテラルを、要素オブジェクト単位に切り分ける（ネストした {} も追う） */
+function splitArrayObjects(text) {
+  const out = [];
+  let i = 1; /* text[0] === '[' */
+  while (i < text.length - 1) {
+    const ch = text[i];
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const q = ch;
+      i++;
+      while (i < text.length) {
+        if (text[i] === '\\') { i += 2; continue; }
+        if (text[i] === q) { i++; break; }
+        i++;
+      }
+      continue;
+    }
+    if (ch === '/' && text[i + 1] === '/') {
+      const nl = text.indexOf('\n', i);
+      i = nl < 0 ? text.length : nl + 1;
+      continue;
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      i = end < 0 ? text.length : end + 2;
+      continue;
+    }
+    if (ch === '{') {
+      const end = matchBracket(text, i);
+      if (end < 0) break;
+      out.push(text.slice(i, end + 1));
+      i = end + 1;
+      continue;
+    }
+    i++;
+  }
+  return out;
+}
+
+function parseSteps(src, marker) {
+  const b = blockOf(src, marker, '[');
+  if (!b) { fail(marker + ' が見つかりません'); return []; }
+  return splitArrayObjects(b.text).map((obj) => {
+    const idm = obj.match(/\bid:\s*'([^']*)'/);
+    const dur = obj.match(/\bdur:\s*([0-9.]+)/);
+    const scene = obj.match(/\bscene:\s*([0-9]+)/);
+    const voiceAt = obj.match(/\bvoiceAt:\s*([0-9.]+)/);
+    const minSlot = obj.match(/\bminSlot:\s*([0-9]+)/);
+    return {
+      id: idm ? idm[1] : null,
+      dur: dur ? Number(dur[1]) : null,
+      scene: scene ? Number(scene[1]) : null,
+      voiceAt: voiceAt ? Number(voiceAt[1]) : 0,
+      minSlot: minSlot ? Number(minSlot[1]) : 0
+    };
+  });
+}
+
+function parseAudioMs(src) {
+  const b = blockOf(src, 'var AUDIO_MS =', '{');
+  if (!b) { fail('AUDIO_MS が見つかりません'); return {}; }
+  const map = {};
+  const re = /'([A-Za-z0-9_-]+)'\s*:\s*([0-9]+)/g;
+  let m;
+  while ((m = re.exec(b.text))) map[m[1]] = Number(m[2]);
+  return map;
+}
+
+/* 表示幅: 全角=1、半角=0.5（'CTスキャン' は5.0として扱う） */
+function labelWidth(s) {
+  let w = 0;
+  for (const ch of s) {
+    const cp = ch.codePointAt(0);
+    const wide =
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe30 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x3fffd);
+    w += wide ? 1 : 0.5;
+  }
+  return w;
+}
+
+function parseLabels(src, marker) {
+  const b = blockOf(src, marker, '[');
+  if (!b) { fail(marker + ' が見つかりません'); return []; }
+  const out = [];
+  const re = /'([^']*)'/g;
+  let m;
+  while ((m = re.exec(b.text))) out.push(m[1]);
+  return out;
+}
+
+function clock(ms) {
+  const total = Math.round(ms / 1000);
+  const mm = Math.floor(total / 60);
+  const ss = total % 60;
+  return mm + ':' + (ss < 10 ? '0' : '') + ss;
+}
+
+/* ---- 実行 ---- */
+if (!fs.existsSync(TARGET)) {
+  console.error('見つかりません: ' + TARGET);
+  process.exit(1);
+}
+const src = fs.readFileSync(TARGET, 'utf8');
+const audioMs = parseAudioMs(src);
+
+const units = [
+  { key: 'diff', label: '微分', steps: parseSteps(src, 'var STEPS_DIFF =') },
+  { key: 'integ', label: '積分', steps: parseSteps(src, 'var STEPS_INTEG =') }
+];
+
+const seen = new Map();
+for (const unit of units) {
+  if (!unit.steps.length) { fail(unit.label + ': ステップを1件も読めません'); continue; }
+  let total = 0;
+  let noAudio = 0;
+  for (const st of unit.steps) {
+    if (!st.id) { fail(unit.label + ': id の無いステップがあります'); continue; }
+    if (seen.has(st.id)) {
+      fail('ステップIDが重複: ' + st.id + '（' + seen.get(st.id) + ' と ' + unit.label + '）');
+    } else {
+      seen.set(st.id, unit.label);
+    }
+    if (typeof st.dur !== 'number' || !isFinite(st.dur) || st.dur <= 0 ||
+      Math.floor(st.dur) !== st.dur) {
+      fail(unit.label + ' / ' + st.id + ': dur が正の整数ではありません（' + st.dur + '）');
+    }
+    if (!Object.prototype.hasOwnProperty.call(audioMs, st.id)) {
+      noAudio++;
+      warn(unit.label + ' / ' + st.id + ': AUDIO_MS に未登録（音声未生成の可能性）');
+    }
+    const dur = st.dur || 0;
+    let slot = Math.max(dur, (st.voiceAt || 0) * 1000 + (audioMs[st.id] || 0) + 260);
+    if (st.minSlot && slot < st.minSlot) slot = st.minSlot;
+    total += slot;
+  }
+  notes.push(
+    unit.label + ': ' + unit.steps.length + 'ステップ / 設計尺 ' + clock(total) +
+    '（' + Math.round(total / 1000) + '秒）' +
+    (noAudio ? ' / 音声未登録 ' + noAudio + '件' : '')
+  );
+}
+
+/* AUDIO_MS 側にしか無いID（ステップ未登録）は情報として出す */
+const stepIds = new Set(seen.keys());
+const audioOnly = Object.keys(audioMs).filter((id) => !stepIds.has(id));
+if (audioOnly.length) {
+  notes.push('AUDIO_MS のみ（ステップ未登録）: ' + audioOnly.length + '件');
+}
+
+/* 24事例ラベル */
+const labelSets = [
+  { name: 'S6_EX_LABELS（微分）', marker: 'var S6_EX_LABELS =', expect: 24 },
+  { name: 'I6_EX_LABELS（積分）', marker: 'var I6_EX_LABELS =', expect: 24 }
+];
+for (const set of labelSets) {
+  const labels = parseLabels(src, set.marker);
+  if (labels.length !== set.expect) {
+    fail(set.name + ': ' + labels.length + '件（' + set.expect + '件のはず）');
+  }
+  for (const lb of labels) {
+    if (labelWidth(lb) > 5) {
+      fail(set.name + ': 「' + lb + '」が表示幅5を超えています（' + labelWidth(lb) + '）');
+    }
+  }
+  notes.push(set.name + ': ' + labels.length + '件');
+}
+
+/* ---- 結果 ---- */
+const out = [];
+for (const n of notes) out.push('  ' + n);
+if (warnings.length) {
+  out.push('');
+  out.push('警告 ' + warnings.length + '件:');
+  for (const w of warnings) out.push('  ! ' + w);
+}
+if (errors.length) {
+  out.push('');
+  out.push('エラー ' + errors.length + '件:');
+  for (const e of errors) out.push('  x ' + e);
+}
+console.log('app14 ステップ点検 (' + path.relative(ROOT, TARGET) + ')');
+console.log(out.join('\n'));
+console.log('');
+console.log(errors.length ? 'NG（' + errors.length + '件）' : 'OK');
+process.exit(errors.length ? 1 : 0);
