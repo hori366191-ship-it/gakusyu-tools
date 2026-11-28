@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+/*
+ * site/app14 のビルド。
+ *
+ *   正本: src/template.html と src/units/*.js
+ *   生成物: index.html（直接編集しない）
+ *
+ * src/units/*.js は「独立した断片」で、それぞれが registerExternalUnit({...}) を
+ * 呼ぶだけのコードを書く。このスクリプトがファイル名順にテンプレートの
+ * マーカー行 `/*__EXTERNAL_UNITS__*\/` へ差し込み、index.html を書き出す。
+ *
+ * 使い方:
+ *   node site/app14/build.mjs           # index.html を生成
+ *   node site/app14/build.mjs --check   # 生成結果が index.html と一致するか確認（不一致は exit 1）
+ */
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const TEMPLATE = join(HERE, 'src', 'template.html');
+const UNITS_DIR = join(HERE, 'src', 'units');
+const OUTPUT = join(HERE, 'index.html');
+
+const MARKER = '/*__EXTERNAL_UNITS__*/';
+const checkOnly = process.argv.includes('--check');
+
+function fail(msg) {
+  console.error('[app14 build] ' + msg);
+  process.exit(1);
+}
+
+if (!existsSync(TEMPLATE)) fail('template not found: ' + TEMPLATE);
+
+const template = readFileSync(TEMPLATE, 'utf8').replace(/\r\n/g, '\n');
+
+const markerLines = template.split('\n').filter((l) => l.includes(MARKER));
+if (markerLines.length !== 1) {
+  fail('template must contain exactly one ' + MARKER + ' line (found ' + markerLines.length + ')');
+}
+
+/* src/units/*.js をファイル名順に読む（独立した断片のみ。サブディレクトリは見ない） */
+const unitFiles = existsSync(UNITS_DIR)
+  ? readdirSync(UNITS_DIR, { withFileTypes: true })
+      .filter((d) => d.isFile() && d.name.endsWith('.js'))
+      .map((d) => d.name)
+      .sort()
+  : [];
+
+const blocks = [];
+for (const name of unitFiles) {
+  const path = join(UNITS_DIR, name);
+  const src = readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+  if (src.includes(MARKER)) fail(name + ': fragment must not contain ' + MARKER);
+  /* 構文検証のみ（実行しない）。失敗したらファイル名付きで止める */
+  try {
+    new Function(src);
+  } catch (e) {
+    fail(name + ': syntax error: ' + (e && e.message ? e.message : String(e)));
+  }
+  const body = src.replace(/\s+$/, '');
+  blocks.push('  // ==== units/' + name + ' ====\n' + body);
+}
+
+const replacement = blocks.length ? blocks.join('\n\n') : null;
+const out = template
+  .split('\n')
+  .map((line) => (line.includes(MARKER) ? replacement : line))
+  .filter((line) => line !== null)
+  .join('\n');
+
+if (out.includes(MARKER)) fail('marker was not replaced');
+
+if (checkOnly) {
+  if (!existsSync(OUTPUT)) fail('index.html not found (run build first)');
+  const current = readFileSync(OUTPUT, 'utf8').replace(/\r\n/g, '\n');
+  if (current !== out) {
+    fail('index.html is out of date (run: node site/app14/build.mjs)');
+  }
+  console.log('[app14 build] index.html is up to date (' + unitFiles.length + ' unit file(s))');
+  process.exit(0);
+}
+
+writeFileSync(OUTPUT, out, 'utf8');
+console.log(
+  '[app14 build] wrote ' + resolve(OUTPUT) + ' (' + unitFiles.length + ' unit file(s))'
+);

@@ -9917,6 +9917,13 @@ body{
        ここで追従させると再生とシークで見え方がずれるため、触らない */
     var kz = 1 - Math.exp(-dt / 650);
     S.zoom = Math.exp(Math.log(S.zoom) + (Math.log(S.zoomT) - Math.log(S.zoom)) * kz);
+    /* 外部単元のクロスフェード対象も同じ指数補間で追従させる */
+    for (var xe = 0; xe < EXT_UNITS.length; xe++) {
+      var xal = EXT_UNITS[xe].alphas;
+      for (var xi2 = 0; xi2 < xal.length; xi2++) {
+        S[xal[xi2][0]] += (S[xal[xi2][1]] - S[xal[xi2][0]]) * k;
+      }
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -11109,6 +11116,10 @@ body{
     resetI6Scene();
     /* 二次関数（Scene 1・2 の状態とシーン別アルファ） */
     resetQuadScenes();
+    /* 外部単元の状態も毎回初期化する（他単元へ移ったときの残像防止） */
+    for (var xu = 0; xu < EXT_UNITS.length; xu++) {
+      if (EXT_UNITS[xu].resetState) EXT_UNITS[xu].resetState();
+    }
   }
 
   function applyStateAt(i, localMs) {
@@ -11184,6 +11195,15 @@ body{
       q6Dot: S.q6.dot.slice(), q6TypeOn: S.q6.typeOn.slice(), q6TypeLit: S.q6.typeLit.slice(),
       q6Ex: S.q6.ex.slice(), q6ExLit: S.q6.exLit.slice()
     };
+    /* 外部単元の alphas も「直前のステップ終わりの値」を控える */
+    for (var xp = 0; xp < EXT_UNITS.length; xp++) {
+      var pal = EXT_UNITS[xp].alphas;
+      for (var xpi = 0; xpi < pal.length; xpi++) {
+        var pa = pal[xpi][0], pt = pal[xpi][1];
+        prev['ext:' + EXT_UNITS[xp].key + ':' + pa] =
+          (typeof S[pt] === 'number') ? S[pt] : S[pa];
+      }
+    }
     if (st.enter) st.enter();
     if (st.tick) st.tick(p, localMs);
 
@@ -11240,6 +11260,14 @@ body{
     S.q4A = S.q4AT + (prev.q4 - S.q4AT) * k;
     S.q5A = S.q5AT + (prev.q5 - S.q5AT) * k;
     S.q6A = S.q6AT + (prev.q6 - S.q6AT) * k;
+    /* 外部単元の alphas も同じ係数 k でクロスフェードさせる */
+    for (var xf = 0; xf < EXT_UNITS.length; xf++) {
+      var fal = EXT_UNITS[xf].alphas;
+      for (var xfi = 0; xfi < fal.length; xfi++) {
+        var fa = fal[xfi][0], ft = fal[xfi][1];
+        S[fa] = S[ft] + (prev['ext:' + EXT_UNITS[xf].key + ':' + fa] - S[ft]) * k;
+      }
+    }
     /* そのステップで残さない一時表示（前ステップの三角形・式カード等）は即時0 */
     if (st.clearA) {
       for (var ci = 0; ci < st.clearA.length; ci++) S[st.clearA[ci]] = 0;
@@ -11764,6 +11792,10 @@ body{
   /* 単元キー → ステップ移動時リセット（関数宣言の巻き上げ後、実行時に初期化する） */
   var UNIT_STEP_RESET = { diff: resetStepDiff, integ: resetStepInteg, quad: resetStepQuad };
 
+  /* 外部単元（src/units/*.js）の登録内容。alphas を smoothAll / snapVisuals /
+     applyStateAt が読み、resetState を resetDrawnState が呼ぶ */
+  var EXT_UNITS = [];
+
   function goStep(i) {
     cancelSpeech();
     if (i >= STEPS.length) { finish(); return; }
@@ -12001,6 +12033,11 @@ body{
     S.q1A = S.q1AT; S.q2A = S.q2AT; S.q3A = S.q3AT;
     S.q4A = S.q4AT; S.q5A = S.q5AT; S.q6A = S.q6AT;
     S.i1FineA = S.i1FineAT;
+    /* 外部単元の alphas も目標値へ即時一致 */
+    for (var xs = 0; xs < EXT_UNITS.length; xs++) {
+      var sal = EXT_UNITS[xs].alphas;
+      for (var xsi = 0; xsi < sal.length; xsi++) S[sal[xsi][0]] = S[sal[xsi][1]];
+    }
   }
 
   function jumpToScene(scene) {
@@ -12340,6 +12377,132 @@ body{
     draw();
     window.requestAnimationFrame(frame);
   }
+
+  /* ------------------------------------------------------------------ */
+  /* 外部単元の登録口                                                     */
+  /*   src/units/*.js の断片が build.mjs でこの位置に結合され、            */
+  /*   ここからコアへ登録する。既存3単元はテンプレート内のまま（将来移行） */
+  /* ------------------------------------------------------------------ */
+  var EXT_CARDS = [];
+
+  function registerExternalUnit(unit) {
+    if (!unit || typeof unit !== 'object') {
+      throw new Error('registerExternalUnit: unit object is required');
+    }
+    var key = String(unit.key || '');
+    if (!key) throw new Error('registerExternalUnit: key is required');
+    if (Object.prototype.hasOwnProperty.call(UNITS, key)) {
+      throw new Error('registerExternalUnit: duplicate unit key "' + key + '"');
+    }
+    var steps = Array.isArray(unit.steps) ? unit.steps : [];
+    if (!steps.length) {
+      throw new Error('registerExternalUnit: "' + key + '" has no steps');
+    }
+    var i, k;
+    for (i = 0; i < steps.length; i++) {
+      if (steps[i] && steps[i].unit == null) steps[i].unit = key;
+    }
+
+    /* 音声の実測長は既存キーを上書きしない（衝突はエラー） */
+    if (unit.audioMs) {
+      for (k in unit.audioMs) {
+        if (!Object.prototype.hasOwnProperty.call(unit.audioMs, k)) continue;
+        if (Object.prototype.hasOwnProperty.call(AUDIO_MS, k)) {
+          throw new Error('registerExternalUnit: audioMs "' + k + '" is already defined');
+        }
+      }
+      for (k in unit.audioMs) {
+        if (!Object.prototype.hasOwnProperty.call(unit.audioMs, k)) continue;
+        AUDIO_MS[k] = unit.audioMs[k];
+      }
+    }
+
+    /* 体験（interactive）の見出し等も同じく衝突を許さない */
+    if (unit.prompts) {
+      for (k in unit.prompts) {
+        if (!Object.prototype.hasOwnProperty.call(unit.prompts, k)) continue;
+        if (Object.prototype.hasOwnProperty.call(PROMPTS, k)) {
+          throw new Error('registerExternalUnit: prompt "' + k + '" is already defined');
+        }
+        PROMPTS[k] = unit.prompts[k];
+      }
+    }
+
+    UNITS[key] = {
+      key: key,
+      ext: true,
+      steps: steps,
+      title: unit.title || key,
+      short: unit.short || unit.title || key,
+      sceneTitles: unit.sceneTitles || {},
+      total: (typeof unit.total === 'number') ? unit.total : 6,
+      endTitle: unit.endTitle || '',
+      endText: unit.endText || '',
+      canvasLabel: unit.canvasLabel || ''
+    };
+
+    if (typeof unit.draw === 'function') UNIT_FRAME[key] = unit.draw;
+    if (typeof unit.resetStep === 'function') UNIT_STEP_RESET[key] = unit.resetStep;
+
+    EXT_UNITS.push({
+      key: key,
+      order: (typeof unit.order === 'number') ? unit.order : EXT_UNITS.length,
+      resetState: (typeof unit.resetState === 'function') ? unit.resetState : null,
+      alphas: Array.isArray(unit.alphas) ? unit.alphas.slice() : []
+    });
+
+    addExternalUnitCard(unit, key);
+  }
+
+  /* 開始画面の .unit-cards にカードを足す（order 順。7枚以上で is-many） */
+  function addExternalUnitCard(unit, key) {
+    var host = document.querySelector('.unit-cards');
+    if (!host || !document.createElement) return;
+    var btn = document.createElement('button');
+    btn.className = 'unit-card';
+    btn.type = 'button';
+    btn.setAttribute('data-unit', key);
+
+    var icon = document.createElement('span');
+    icon.className = 'unit-card__icon';
+    icon.setAttribute('aria-hidden', 'true');
+    if (unit.cardSvg) icon.innerHTML = unit.cardSvg;
+    btn.appendChild(icon);
+
+    var text = document.createElement('span');
+    text.className = 'unit-card__text';
+    var nameEl = document.createElement('span');
+    nameEl.className = 'unit-card__name';
+    nameEl.textContent = unit.short || unit.title || key;
+    text.appendChild(nameEl);
+    if (unit.sub) {
+      var subEl = document.createElement('span');
+      subEl.className = 'unit-card__sub';
+      subEl.textContent = unit.sub;
+      text.appendChild(subEl);
+    }
+    if (unit.cardMeta) {
+      var metaEl = document.createElement('span');
+      metaEl.className = 'unit-card__meta';
+      metaEl.textContent = unit.cardMeta;
+      text.appendChild(metaEl);
+    }
+    btn.appendChild(text);
+
+    btn.addEventListener('click', function () {
+      var noVoice = !!(startNoVoiceEl && startNoVoiceEl.checked);
+      selectUnit(key, !noVoice);
+    });
+
+    var order = (typeof unit.order === 'number') ? unit.order : EXT_CARDS.length;
+    EXT_CARDS.push({ order: order, el: btn });
+    /* 挿入位置は order 昇順（既存3枚の後ろに並べる） */
+    EXT_CARDS.sort(function (a, b) { return a.order - b.order; });
+    for (var ci = 0; ci < EXT_CARDS.length; ci++) host.appendChild(EXT_CARDS[ci].el);
+
+    syncUnitCards();
+  }
+
 
   updateVoiceNote();
   setMode('idle');
