@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#F7F4EC">
-<meta name="description" content="数学が世の中でどのように使われるかを、微分と積分の2つの単元で解説するアプリです。">
-<title>微分・積分｜数学は世の中でどのように使われるか</title>
+<meta name="description" content="数学が世の中でどのように使われるかを、微分・積分・二次関数の3つの単元で解説するアプリです。">
+<title>微分・積分・二次関数｜数学は世の中でどのように使われるか</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23F7F4EC'/%3E%3Cpath d='M5 25 Q16 23 27 7' fill='none' stroke='%23222' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M8 20 L24 14' stroke='%23D94E41' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -612,7 +612,17 @@ body{
     /* 二次関数 Scene 5（本描画）：弾道の予測と最小二乗 */
     q5Step: 0, q5Ms: 0, q5R: [0, 0, 0], q5LblA: 0, q5ScatterA: 0,
     q5LineK: 1, q5SqA: 0, q5ECurveA: 0, q5BestA: 0, q5KNow: 1.25,
-    q5OutA: 0, q5PullA: 0, q5NoteA: 0
+    q5OutA: 0, q5PullA: 0, q5NoteA: 0,
+    /* 二次関数 Scene 6（汎用エンジン drawScene6Generic）：単元ごとに1つ。
+       recap 6円 / 5つの型カード / 24事例グリッド / 結び の見え方をここに持つ */
+    q6: {
+      step: 0, ms: 0,
+      dot: [0, 0, 0, 0, 0, 0], cur: -1,
+      typeOn: [0, 0, 0, 0, 0], typeLit: [1, 1, 1, 1, 1],
+      ex: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      exLit: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      baseA: 1, kindsA: 0, gridA: 0, closeA: 0, tan: 0
+    }
   };
 
   var mode = 'idle';     // idle | playing | paused | waiting | ended
@@ -3817,6 +3827,10 @@ body{
     S.q5OutA = 0; S.q5PullA = 0; S.q5NoteA = 0;
     for (var i5 = 0; i5 < 3; i5++) S.q5R[i5] = 0;
   }
+  /* Scene 6 は汎用エンジン（s6gReset）で初期の見え方に戻す */
+  function resetQ6Scene() {
+    s6gReset(S.q6);
+  }
 
   /* --- 状態のリセット ------------------------------------------------- */
   function resetQ1State() {
@@ -3839,6 +3853,7 @@ body{
     resetQ3State();
     resetQ4State();
     resetQ5State();
+    resetQ6Scene();
   }
 
   /* 該当シーンのアルファだけを立てる */
@@ -4600,7 +4615,7 @@ body{
     return {
       narrow: false,
       plan: { x0: W * 0.03, x1: W * 0.43, yT: H * 0.13, yB: H * 0.90 },
-      info: { x0: W * 0.50, x1: W * 0.96, yT: H * 0.13, yB: H * 0.90 },
+      info: { x0: W * 0.44, x1: W * 0.96, yT: H * 0.13, yB: H * 0.90 },
       graph: { x0: W * 0.58, x1: qSafeRight(W * 0.965), yT: H * 0.18, yB: H * 0.86 - rs },
       graphFull: { x0: W * 0.49, x1: qSafeRight(W * 0.965), yT: H * 0.18, yB: H * 0.86 - rs }
     };
@@ -4622,7 +4637,13 @@ body{
     var sc = Math.min(availW / Q3_WMAX, availH / Q3_HMAX);
     if (!(sc > 0.05)) return;
     var bw = q3W(x) * sc, bh = x * sc;
-    var ax = box.x0 + padL, ay = box.yB - padB;
+    /* 扁平な花壇のときも図が枠の左下に偏らないよう、左右・上下とも中央へ寄せる */
+    var ay = box.yB - padB;
+    var wantH = bh + as * (compact ? 2.0 : 3.0);
+    var haveH = ay - top;
+    if (haveH - wantH > as * 1.5) ay -= (haveH - wantH) * 0.5;
+    var wallH = Math.max(as * 2.4, Math.min(wantH, ay - top));
+    var ax = box.x0 + padL + Math.max(0, (availW - bw) / 2);
     var hit = Math.abs(x - Q3_VX) <= 0.25;
     var verm = hit && !opt.plain;
     var i;
@@ -4637,16 +4658,18 @@ body{
     inkPts([[ax, ay - bh], [ax + bw, ay - bh], [ax + bw, ay], [ax, ay]],
       { color: verm ? C.verm : C.ink, width: Math.max(1.4, 1.7 * f), jitter: 0.3, seed: 703, alpha: a });
     /* 壁（左・少し太く、れんがの刻み） */
-    inkPts([[ax, ay + as * 0.55], [ax, top - as * 0.1]],
+    var wTop = ay - wallH, wBot = ay + as * 0.55;
+    inkPts([[ax, wBot], [ax, wTop]],
       { color: C.ink, width: Math.max(2.2, 2.6 * f), jitter: 0.25, seed: 704, alpha: a });
-    var wTop = top - as * 0.1, wBot = ay + as * 0.55;
-    for (i = 0; i < 5; i++) {
-      var wy = wBot - (wBot - wTop) * (i + 0.6) / 5;
+    var nBrick = Math.max(2, Math.round((wBot - wTop) / (as * 1.5)));
+    for (i = 0; i < nBrick; i++) {
+      var wy = wBot - (wBot - wTop) * (i + 0.6) / nBrick;
       inkPts([[ax, wy], [ax - as * 0.55, wy - as * 0.28]],
         { color: C.light, width: 1, jitter: 0.08, seed: 705 + i, alpha: a * 0.55 });
     }
     if (!compact) {
-      text('壁', ax - as * 0.45, ay - Math.max(bh * 0.5, as * 1.2),
+      /* 壁の線から 8px 以上離し、花壇の高さの中央に置く */
+      text('壁', ax - as * 1.1, ay - Math.max(bh * 0.5, as * 0.55),
         { size: as, color: C.light, align: 'right', alpha: a * 0.8 });
     }
     /* 縦 x の寸法線（花壇の右） */
@@ -4707,7 +4730,7 @@ body{
       { color: C.ink, width: Math.max(1.3, 1.5 * f), jitter: 0.2, seed: 720, alpha: a });
     inkPts([[box.x0, box.yB + as * 0.3], [box.x0, box.yT - as * 0.2]],
       { color: C.ink, width: Math.max(1.3, 1.5 * f), jitter: 0.2, seed: 721, alpha: a });
-    text('x (m)', box.x1, box.yB + as * 2.55,
+    text('x (m)', box.x1, box.yB + as * 2.95,
       { size: as, color: C.light, align: 'right', alpha: a });
     text('面積 (m²)', box.x0 - as * 0.15, box.yT - as * 1.25,
       { size: as, color: C.light, align: 'left', alpha: a });
@@ -4850,7 +4873,7 @@ body{
     if (!b.narrow) q3PlanView(b.plan, Q3_VX, a, { plain: true });
     q3GraphDraw(b.graphFull, Q3_VX, a, { vertex: true });
     if (!b.narrow) {
-      text('S(x) = −2(x−5)² + 50', b.graphFull.x0, b.graphFull.yT - as * 2.6,
+      text('S(x) = −2(x−5)² + 50', b.graphFull.x0, b.graphFull.yT - as * 2.6 - qNumSize() * 0.6,
         { size: qNumSize(), color: C.indigo, align: 'left', alpha: a, family: MATH_FONT });
     }
   }
@@ -4923,20 +4946,23 @@ body{
   /* 二次関数 Scene 4「光と電波を一点に集める」の本描画                  */
   /*   鏡面 y=x²/4（焦点距離1）。x・y を同じ縮尺にして角度を正しく見せる */
   /* ================================================================== */
-  function q4Geo() {
+  function q4Geo(opt) {
+    opt = opt || {};
     var narrow = W < 620;
     var rs = qDragReserve();
-    var yT = narrow ? H * 0.22 : H * 0.18;
+    /* 既定は入射光まで含めた余白（横5.2・縦2.55単位）。断面図だけの場面は詰める */
+    var xSpan = opt.xSpan || 5.2, vSpan = opt.vSpan || 2.55;
+    var vMid = opt.vCenter == null ? 1.08 : opt.vCenter;
+    var yT = H * (opt.yT == null ? (narrow ? 0.22 : 0.18) : opt.yT);
     var yB = (narrow ? H * 0.84 : H * 0.85) - rs;
-    var box = narrow
-      ? { x0: W * 0.07, x1: qSafeRight(W * 0.93), yT: yT, yB: yB }
-      : { x0: W * 0.10, x1: W * 0.90, yT: yT, yB: yB };
-    var s = Math.min((box.x1 - box.x0) / 5.2, (box.yB - box.yT) / 2.55);
+    var ml = opt.padX == null ? (narrow ? 0.07 : 0.10) : opt.padX;
+    var box = { x0: W * ml, x1: qSafeRight(W * (1 - ml)), yT: yT, yB: yB };
+    var s = Math.min((box.x1 - box.x0) / xSpan, (box.yB - box.yT) / vSpan);
     var cx = (box.x0 + box.x1) / 2, cy = (box.yT + box.yB) / 2;
     return {
       box: box, s: s, cx: cx, cy: cy,
       X: function (x) { return cx + x * s; },
-      Y: function (y) { return cy - (y - 1.08) * s; },
+      Y: function (y) { return cy - (y - vMid) * s; },
       xInv: function (px) { return (px - cx) / s; }
     };
   }
@@ -4973,8 +4999,12 @@ body{
     ctx.arc(px, py, Math.max(2.6, 3.4 * f), 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    text('焦点 F', px + as * 1.0, py + as * 2.3,
-      { size: as, color: C.verm, align: 'left', alpha: a, weight: 700 });
+    /* ラベルは反射光に重ねない（q4-play は光が来る側と反対へ逃がす） */
+    var lx = px + as * 1.0, ly = py + as * 2.3, la = 'left';
+    if (opt.side === 'left') { lx = px - as * 1.2; ly = py + as * 0.7; la = 'right'; }
+    else if (opt.side === 'right') { lx = px + as * 1.2; ly = py + as * 0.7; la = 'left'; }
+    text('焦点 F', lx, ly,
+      { size: as, color: C.verm, align: la, alpha: a, weight: 700 });
   }
 
   /* 入射光（上から）と、鏡面で反射して必ず F を通る光 */
@@ -5022,12 +5052,12 @@ body{
     var px = g.X(x0), py = g.Y(q4Mirror(x0));
     var m = q4Slope(x0);
     var L = Math.sqrt(1 + m * m);
-    var dx = 1.0 / L, dy = m * dx;
+    var dx = 0.55 / L, dy = m * dx;
     /* 接線 */
     inkPts([[g.X(x0 - dx), g.Y(q4Mirror(x0) - dy)], [g.X(x0 + dx), g.Y(q4Mirror(x0) + dy)]],
       { color: C.light, width: 1.2, jitter: 0.15, seed: 754, alpha: a * 0.9, dash: [4, 4] });
     /* 法線 */
-    var nx = 0.62 / L, ny = -m * nx;
+    var nx = 0.34 / L, ny = -m * nx;
     inkPts([[g.X(x0 - nx), g.Y(q4Mirror(x0) - ny)], [g.X(x0 + nx), g.Y(q4Mirror(x0) + ny)]],
       { color: C.light, width: 1.2, jitter: 0.15, seed: 755, alpha: a * 0.9, dash: [4, 4] });
     /* 入射角＝反射角（法線をはさんで同じ大きさの弧） */
@@ -5083,15 +5113,21 @@ body{
 
   /* q4-dish：アンテナの線画が断面図（上に開く放物線）へ変わる */
   function q4DrawDishStep(a) {
-    var g = q4Geo(), as = qAxisSize(), num = qNumSize();
+    /* 断面図だけの場面なので、縦の余白を詰めて図をステージ中央へ寄せる */
+    var g = q4Geo({ xSpan: 4.5, vSpan: 1.75, vCenter: 0.5, yT: 0.13 });
+    var as = qAxisSize(), num = qNumSize();
     if (S.q4DishA > 0.01) q4Antenna(g, a * S.q4DishA);
     if (S.q4ParA > 0.01) {
       q4DrawMirror(g, a * S.q4ParA, 1);
       q4DrawFocus(g, a * S.q4FocusA, {});
-      text('y = x²/4', g.box.x1, g.box.yB - as * 0.7,
-        { size: num, color: C.indigo, align: 'right', alpha: a * S.q4ParA, family: MATH_FONT });
-      text('断面', g.box.x0, g.Y(1.75),
-        { size: as, color: C.light, align: 'left', alpha: a * S.q4NoteA });
+      /* ラベルは図のすぐ外側（8〜20px）に置く */
+      var rimY = g.Y(q4Mirror(Q4_RIM));
+      var lab = 'y = x²/4', labW = q3Measure(lab, num, MATH_FONT);
+      text(lab, Math.min(g.X(Q4_RIM) + as * 0.9, g.box.x1 - labW),
+        rimY + as * 0.5,
+        { size: num, color: C.indigo, align: 'left', alpha: a * S.q4ParA, family: MATH_FONT });
+      text('断面', g.X(-Q4_RIM) - as * 0.9, rimY + as * 0.4,
+        { size: as, color: C.light, align: 'right', alpha: a * S.q4NoteA });
     }
   }
 
@@ -5118,7 +5154,7 @@ body{
     q4DrawMirror(g, a, 1);
     q4DrawWorkingRay(g, x0, a, 1, { hot: true, arrow: true });
     q4DrawGuides(g, x0, a);
-    q4DrawFocus(g, a, { glow: true });
+    q4DrawFocus(g, a, { glow: true, side: x0 >= 0 ? 'left' : 'right' });
     text('y = x²/4', g.box.x1, g.box.yB - as * 0.7,
       { size: num, color: C.indigo, align: 'right', alpha: a, family: MATH_FONT });
     text('入射角＝反射角', g.box.x0, g.box.yB - as * 0.7,
@@ -5135,31 +5171,52 @@ body{
       { size: as, color: C.light, align: 'left', alpha: a * 0.9 });
   }
 
-  /* q4-light：焦点の電球から出た光が鏡で反射し、平行ビームになる */
+  /* q4-light：放物面を横向き（左が鏡・右が前方）に置いた車のライト。
+     焦点の電球から出た光が鏡で反射し、右へ平行ビームになる */
   function q4DrawLight(a) {
-    var g = q4Geo(), f = fx(), as = qAxisSize(), num = qNumSize();
-    q4DrawMirror(g, a, 1);
-    var xs = [-2.0, -1.2, -0.4, 0.4, 1.2, 2.0], i;
-    var fx0 = g.X(0), fy0 = g.Y(Q4_FY), topY = g.Y(2.42);
-    for (i = 0; i < xs.length; i++) {
-      var x0 = xs[i];
-      var px = g.X(x0), py = g.Y(q4Mirror(x0));
-      var p = clamp(S.q4BeamA * 1.5 - i * 0.07, 0, 1);
-      inkPts(partial([[fx0, fy0], [px, py]], clamp(p * 1.8, 0, 1)),
+    var narrow = W < 620, f = fx(), as = qAxisSize(), num = qNumSize();
+    var rs = qDragReserve();
+    var box = {
+      x0: W * (narrow ? 0.05 : 0.09), x1: qSafeRight(W * (1 - (narrow ? 0.05 : 0.09))),
+      yT: H * (narrow ? 0.13 : 0.14), yB: (narrow ? H * 0.84 : H * 0.88) - rs
+    };
+    /* u：鏡の軸方向（右が前方）／v：上下。鏡は u = v²/4、焦点は u=1 */
+    var A = 1.5;                       /* 鏡の口径の半分（v） */
+    var beamLen = narrow ? 1.3 : 1.7;
+    var uEnd = 1 + beamLen;
+    var s = Math.min((box.x1 - box.x0) / (uEnd + 0.3), (box.yB - box.yT) / (2 * A + 0.4));
+    var ox = (box.x0 + box.x1) / 2 - (uEnd / 2) * s;
+    var oy = (box.yT + box.yB) / 2;
+    var X = function (u) { return ox + u * s; }, Y = function (v) { return oy - v * s; };
+    var mirU = function (v) { return v * v / 4; };
+    var i, v;
+    /* 鏡（右に開く放物線） */
+    var pts = [];
+    for (i = 0; i <= 70; i++) {
+      v = -A + 2 * A * i / 70;
+      pts.push([X(mirU(v)), Y(v)]);
+    }
+    inkPts(pts, { color: C.ink, width: Math.max(2, 2.3 * f), jitter: 0.3, seed: 790, alpha: a });
+    /* 3本のビーム（焦点 → 鏡 → 前方へ平行） */
+    var vs = [-1.15, 0, 1.15], bEnd = X(uEnd);
+    for (i = 0; i < vs.length; i++) {
+      var vv = vs[i], mu = mirU(vv);
+      var p = clamp(S.q4BeamA * 1.6 - i * 0.08, 0, 1);
+      inkPts(partial([[X(1), Y(0)], [X(mu), Y(vv)]], clamp(p * 1.5, 0, 1)),
         { color: C.light, width: Math.max(1.3, 1.5 * f), jitter: 0.2, seed: 770 + i, alpha: a });
-      var bp = clamp((p - 0.35) / 0.65, 0, 1);
+      var bp = clamp((p - 0.4) / 0.6, 0, 1);
       if (bp > 0.02) {
-        inkPts(partial([[px, py], [px, topY]], bp),
+        inkPts(partial([[X(mu), Y(vv)], [bEnd, Y(vv)]], bp),
           { color: C.ink, width: Math.max(1.4, 1.7 * f), jitter: 0.2, seed: 780 + i, alpha: a });
         if (bp > 0.85) {
-          lineWithArrow(px, topY + as * 1.2, px, topY, C.ink,
+          lineWithArrow(bEnd - as * 1.1, Y(vv), bEnd, Y(vv), C.ink,
             Math.max(1.2, 1.4 * f), a * 0.85);
         }
       }
     }
     /* 電球（焦点） */
     if (S.q4BulbA > 0.01) {
-      var bx = g.X(0), by = g.Y(Q4_FY);
+      var bx = X(1), by = Y(0);
       ctx.save();
       ctx.globalAlpha = a * S.q4BulbA * (REDUCED ? 0.9 : 0.8 + 0.2 * Math.sin(S.now / 240));
       ctx.fillStyle = C.verm;
@@ -5171,15 +5228,16 @@ body{
       ctx.arc(bx, by, Math.max(10, 14 * f), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      text('電球は焦点に', bx, g.Y(-0.34),
-        { size: as, color: C.verm, align: 'center', alpha: a * S.q4BulbA });
+      text('電球は焦点に', bx + as * 0.9, by + as * 1.8,
+        { size: as, color: C.verm, align: 'left', alpha: a * S.q4BulbA });
     }
-    text('y = x²/4', g.box.x1, g.box.yB - as * 0.7,
-      { size: num, color: C.indigo, align: 'right', alpha: a, family: MATH_FONT });
-    text('平行ビーム', g.box.x0, g.Y(2.30),
-      { size: as, color: C.ink, align: 'left', alpha: a * S.q4BeamA, weight: 700 });
-    text('車のライト・懐中電灯', g.cx, g.box.yB - as * 0.8,
-      { size: as, color: C.light, alpha: a * S.q4NoteA });
+    /* 注記・式・ビームの名前は図の近くに置く */
+    text('y = x²/4', X(mirU(-A)), Y(-A) + as * 1.5,
+      { size: num, color: C.indigo, align: 'center', alpha: a, family: MATH_FONT });
+    text('平行ビーム', X(uEnd * 0.82), Y(1.15) - as * 1.4,
+      { size: as, color: C.ink, align: 'center', alpha: a * S.q4BeamA, weight: 700 });
+    text('車のライト・懐中電灯', box.x0, box.yB - as * 0.9,
+      { size: as, color: C.light, align: 'left', alpha: a * S.q4NoteA });
   }
 
   /* ================================================================== */
@@ -5321,9 +5379,14 @@ body{
     inkPts([[SX(0), SY(0)], [SX(kEnd), SY(k * kEnd)]],
       { color: C.verm, width: Math.max(1.8, 2.1 * f), jitter: 0.25, seed: 830, alpha: a });
     if (!b.narrow) {
-      text('y = kx', SX(kEnd) - as * 0.4,
-        clamp(SY(k * kEnd) - as * 1.2, sb.yT + as * 0.8, sb.yB - as * 0.6),
+      /* 線の端ではなく、線の途中の上側に置く（端の点や外れ値と重ねない） */
+      var kl = kEnd * 0.8;
+      text('y = kx', SX(kl) - as * 0.35, SY(k * kl) - as * 1.35,
         { size: num, color: C.verm, align: 'right', alpha: a, family: MATH_FONT });
+    } else {
+      /* 狭幅では式を置けないので、傾き k の値だけ上部に出す */
+      text('k = ' + k.toFixed(2), sb.x0 + as * 0.5, sb.yT + as * 1.0,
+        { size: num, color: C.verm, align: 'left', alpha: a, family: MATH_FONT });
     }
     /* 点（外れ値は朱） */
     for (i = 0; i < nPts; i++) {
@@ -5342,7 +5405,7 @@ body{
         text('外れ値', SX(6) - as * 0.7, SY(10) - as * 1.1,
           { size: as, color: C.verm, align: 'right', alpha: outAlpha });
       }
-      text('外れ値の影響', sb.x0, sb.yT + as * 0.9,
+      text('外れ値の影響', sb.x0, sb.yT + as * (b.narrow ? 2.7 : 0.9),
         { size: as, color: C.verm, align: 'left', alpha: a * S.q5NoteA });
     }
 
@@ -5429,23 +5492,36 @@ body{
         var blab = b.narrow
           ? 'k* ' + kb.toFixed(2) + ' ／ E ' + ebv.toFixed(1)
           : 'k* = ' + kb.toFixed(2) + '  E最小 ' + ebv.toFixed(1);
-        text(blab,
-          clamp(EX(kb), eb.x0 + as * 3.6, eb.x1 - as * 3.6),
-          eb.yT + as * 2.3,
+        /* 谷の内側の上部に置く。左右の枝から 8px 以上離れる高さを選ぶ */
+        var blw = q3Measure(blab, as, FONT) / 2 + 8;
+        var cand = [1.9, 1.5, 1.15], blx = EX(kb), bly = eb.yT + as * 1.9, ci, kk2, eAt, kL2, kR2;
+        for (ci = 0; ci < cand.length; ci++) {
+          bly = eb.yT + as * cand[ci];
+          eAt = (eb.yB - bly) / (eb.yB - eb.yT) * eMax;
+          kL2 = kMin; kR2 = kMax;
+          for (kk2 = kMin; kk2 < kb; kk2 += (kb - kMin) / 60) {
+            if (q5E(pts, kk2) <= eAt) { kL2 = kk2; break; }
+          }
+          for (kk2 = kMax; kk2 > kb; kk2 -= (kMax - kb) / 60) {
+            if (q5E(pts, kk2) <= eAt) { kR2 = kk2; break; }
+          }
+          if (EX(kR2) - EX(kL2) >= blw * 2) break;
+        }
+        blx = clamp(EX(kb), EX(kL2) + blw, EX(kR2) - blw);
+        blx = clamp(blx, eb.x0 + blw, eb.x1 - blw);
+        text(blab, blx, bly,
           { size: as, color: C.verm, align: 'center', weight: 700, alpha: a * S.q5BestA * vp });
       }
     }
+    /* 外れ値を足した後、谷も直線も動くことを一言で示す */
+    if (step === 3 && S.q5OutA > 0.01) {
+      text('外れ値1点で、最良の直線が動く', (eb.x0 + eb.x1) / 2, eb.yB + as * 2.35,
+        { size: as, color: C.verm, align: 'center', alpha: a * S.q5OutA * 0.95,
+          maxWidth: eb.x1 - eb.x0 });
+    }
   }
 
-  /* Scene 3〜6：仮描画（中央に薄く「Scene n 準備中」） */
-  function qPlaceholderScene(n, a) {
-    var f = fx();
-    text('Scene ' + n + ' 準備中', W / 2, H / 2, {
-      size: Math.max(13, 17 * f), color: C.light, alpha: a * 0.6, weight: 600
-    });
-  }
-
-  /* 二次関数の本描画（Scene 1〜2 は本描画、3〜6 は仮） */
+  /* 二次関数の本描画（Scene 1〜6 すべて本描画） */
   function drawQuadFrame() {
     if (S.q1A > 0.01) {
       var s1 = S.q1Step | 0;
@@ -5481,7 +5557,7 @@ body{
       if (s5 === 0) q5DrawSport(S.q5A);
       else q5DrawFit(S.q5A);
     }
-    if (S.q6A > 0.01) qPlaceholderScene(6, S.q6A);
+    if (S.q6A > 0.01) drawScene6Generic(QUAD6, S.q6, S.q6A);
   }
 
   /* ================================================================== */
@@ -8690,6 +8766,1116 @@ body{
     }
   }
 
+  /* ================================================================== */
+  /* 汎用 Scene 6 エンジン（データ駆動）                                   */
+  /*   単元4以降は data を差し替えるだけで、同じ構成                      */
+  /*   （recap 6円 → 5つの型カード → 24事例グリッド → 結びの絵）を使える。  */
+  /*                                                                     */
+  /*   drawScene6Generic(data, st, a)                                    */
+  /*     data = {                                                        */
+  /*       heading:    '…',                  // 24事例グリッド上の見出し   */
+  /*       headingLines: ['…','…'],          // 狭幅で2行にしたいとき任意  */
+  /*       kindsTitle: '…',                  // 5つの型カードの見出し（任意）*/
+  /*       recap:    [{label, lines?, draw(ctx,x,y,s,alpha)} × 6],        */
+  /*       types:    [{title, sub, draw(ctx,x,y,s,alpha)} × 5],           */
+  /*       examples: [{label, draw(ctx,x,y,s,alpha)} × 24],               */
+  /*       close:    function (ctx, W, H, a, st) { … },                   */
+  /*       t: {recap:[6], k1:[3], k2:[2], ex:[24]}   // 点灯時刻(ms)       */
+  /*     }                                                               */
+  /*     st = 単元ごとの状態 S.q6                                        */
+  /*       { step, ms, dot[6], cur, typeOn[5], typeLit[5],               */
+  /*         ex[24], exLit[24], baseA, kindsA, gridA, closeA, tan }      */
+  /*                                                                     */
+  /*   draw の作法：色（朱/墨）・線幅・globalAlpha はエンジンが設定済み。   */
+  /*   図形だけを描く。文字は出さない（ラベルはエンジンが描く）。          */
+  /* ================================================================== */
+
+  /* 右下の再生ボタン（.stage-play）に図を重ねない右端。無い単元では素通し */
+  function s6gSafeRight(x) {
+    return (typeof qSafeRight === 'function') ? qSafeRight(x) : x;
+  }
+
+  /* recap の円形アイコン・型カード・事例の線画を、色と線幅を揃えて呼ぶ。
+     s は「線画の半分の大きさ」。draw は ±0.95s 程度に収める */
+  function s6gIcon(fn, x, y, s, color, alpha, ratio) {
+    if (!fn || alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = Math.min(2.8, Math.max(1.1, s * (ratio || 0.14)));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    fn(ctx, x, y, s, alpha);
+    ctx.restore();
+  }
+
+  /* 状態を「最初の見え方」に戻す（単元ごとの S.q6 をそのまま受ける） */
+  function s6gReset(st) {
+    var i;
+    st.step = 0; st.ms = 0;
+    st.baseA = 1; st.kindsA = 0; st.gridA = 0; st.closeA = 0;
+    st.cur = -1; st.tan = 0;
+    for (i = 0; i < 6; i++) st.dot[i] = 0;
+    for (i = 0; i < 5; i++) { st.typeOn[i] = 0; st.typeLit[i] = 1; }
+    for (i = 0; i < 24; i++) { st.ex[i] = 0; st.exLit[i] = 1; }
+  }
+
+  /* 型カード1枚の点灯（朱で入り、墨へ落ち着く） */
+  function s6gTypeSet(st, k, since) {
+    st.typeOn[k] = clamp(since / 240, 0, 1);
+    st.typeLit[k] = 1 - clamp((since - 280) / 700, 0, 1);
+  }
+
+  /* --- recap：緩やかな曲線上に6つの円 ------------------------------- */
+  function s6gRecapGeo() {
+    var narrow = W < 620;
+    return {
+      narrow: narrow,
+      x0: W * (narrow ? 0.06 : 0.08),
+      x1: W * (narrow ? 0.94 : 0.92),
+      yb: H * (narrow ? 0.64 : 0.70),
+      amp: H * (narrow ? 0.30 : 0.40)
+    };
+  }
+  function s6gRecapPt(u, g) {
+    return [lerp(g.x0, g.x1, u), g.yb - g.amp * (0.30 * u + 0.70 * u * u)];
+  }
+
+  function s6gDrawRecap(data, st, a) {
+    if (a <= 0.01) return;
+    var g = s6gRecapGeo();
+    var f = fx();
+    var pts = [], i;
+    for (i = 0; i <= 72; i++) pts.push(s6gRecapPt(i / 72, g));
+    inkPts(pts, { color: C.ink, width: Math.max(1.7, 2.0 * f), jitter: 0.16, seed: 901, alpha: a });
+
+    var rad = clamp(H * (g.narrow ? 0.058 : 0.052), 8.5, 30);
+    var fs = Math.max(8, Math.min(11.5, 10.6 * f));
+    var span = (g.x1 - g.x0) * 0.158;
+    for (i = 0; i < 6; i++) {
+      var item = data.recap[i];
+      if (!item) continue;
+      var p = s6gRecapPt(0.10 + i * 0.158, g);
+      var on = clamp(st.dot[i] || 0, 0, 1);
+      var cur = (st.cur === i);
+      var col = cur ? C.verm : (on > 0.02 ? C.ink : C.light);
+      var ia = on > 0.02 ? 1 : 0.5;
+
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#FBF9F2';
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = cur ? 'rgba(217,78,65,.5)' : 'rgba(34,34,34,.14)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+      if (cur) {
+        ctx.save();
+        ctx.globalAlpha = a * 0.16;
+        ctx.fillStyle = C.verm;
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], rad * 1.16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      s6gIcon(item.draw, p[0], p[1], rad * 0.70, col, a * ia, 0.14);
+      /* ラベル（狭幅では lines があれば2行に分ける） */
+      var labLines = (g.narrow && item.lines) ? item.lines : [item.label];
+      var lfs = g.narrow ? fs : Math.max(9, Math.min(11.5, 11 * f));
+      var lgap = lfs * 1.18;
+      for (var li = 0; li < labLines.length; li++) {
+        text(labLines[li], p[0], p[1] + rad + lfs * 0.95 + lgap * li, {
+          size: lfs, color: col, alpha: a * (on > 0.02 ? 0.95 : 0.55), maxWidth: span * 1.35
+        });
+      }
+    }
+  }
+
+  /* --- kinds：5つの型カード（PC横1列 / 560以下は2列3行） -------------- */
+  function s6gCardBody(data, i, x, y, w, h, color, alpha) {
+    if (alpha <= 0.01) return;
+    var f = fx();
+    var it = data.types[i];
+    if (!it) return;
+    if (W < 560) {
+      var box = Math.min(h * 0.58, w * 0.24);
+      s6gIcon(it.draw, x + w * 0.06 + box / 2, y + h / 2, box * 0.5, color, alpha, 0.13);
+      var tx = x + w * 0.06 + box + w * 0.05;
+      var tw = Math.max(20, w - (tx - x) - w * 0.03);
+      text(it.title, tx, y + h * 0.37, {
+        size: 10, align: 'left', color: color, alpha: alpha, maxWidth: tw
+      });
+      text(it.sub, tx, y + h * 0.72, {
+        size: 9.4, align: 'left', color: color, alpha: alpha * 0.88, maxWidth: tw
+      });
+    } else {
+      var box2 = Math.min(w * 0.62, h * 0.42);
+      s6gIcon(it.draw, x + w / 2, y + h * 0.29, box2 * 0.5, color, alpha, 0.13);
+      text(it.title, x + w / 2, y + h * 0.62, {
+        size: Math.max(11, 12.2 * f), color: color, alpha: alpha, maxWidth: w * 0.92
+      });
+      text(it.sub, x + w / 2, y + h * 0.83, {
+        size: Math.max(10, 10.4 * f), color: color, alpha: alpha * 0.86, maxWidth: w * 0.92
+      });
+    }
+  }
+
+  function s6gDrawCards(data, st, a) {
+    if (a <= 0.01) return;
+    var f = fx();
+    var mobile = W < 560;
+    var cols = mobile ? 2 : 5, rows = mobile ? 3 : 1;
+    var gapX = W * (mobile ? 0.03 : 0.018);
+    var gapY = H * (mobile ? 0.05 : 0);
+    var areaW = W * (mobile ? 0.90 : 0.92);
+    var areaH = H * (mobile ? 0.74 : 0.56);
+    var cardW = (areaW - gapX * (cols - 1)) / cols;
+    var cardH = mobile ? (areaH - gapY * (rows - 1)) / rows : areaH;
+    var y0 = H * (mobile ? 0.12 : 0.24);
+    var i;
+
+    if (!mobile && data.kindsTitle) {
+      text(data.kindsTitle, W / 2, H * 0.13, {
+        size: Math.max(11, 12 * f), color: C.ink, alpha: a * 0.62, weight: 700,
+        maxWidth: W * 0.92
+      });
+    }
+
+    for (i = 0; i < 5; i++) {
+      var row = Math.floor(i / cols);
+      var inRow = Math.min(cols, 5 - row * cols);
+      var rowW = cardW * inRow + gapX * (inRow - 1);
+      var cx = (W - rowW) / 2 + (i % cols) * (cardW + gapX);
+      var cy = y0 + row * (cardH + gapY);
+      var on = st.typeOn[i] || 0;
+      var lit = (on > 0) ? (st.typeLit[i] == null ? 0 : st.typeLit[i]) : 0;
+
+      ctx.save();
+      ctx.globalAlpha = a * (0.34 + 0.66 * on);
+      ctx.fillStyle = '#FBF9F2';
+      roundRectPath(cx, cy, cardW, cardH, Math.min(8, cardH * 0.16));
+      ctx.fill();
+      ctx.strokeStyle = (on > 0 && lit > 0.25) ? 'rgba(217,78,65,.5)' : 'rgba(34,34,34,.13)';
+      ctx.lineWidth = Math.max(1, 1.05 * f);
+      ctx.stroke();
+      ctx.restore();
+
+      if (on < 0.999) s6gCardBody(data, i, cx, cy, cardW, cardH, C.light, a * 0.40 * (1 - on));
+      if (on > 0.001) {
+        if (lit > 0.02) s6gCardBody(data, i, cx, cy, cardW, cardH, C.verm, a * on * lit);
+        if (lit < 0.98) s6gCardBody(data, i, cx, cy, cardW, cardH, C.ink, a * on * (1 - lit));
+      }
+    }
+  }
+
+  /* --- many：24の事例グリッド（PC6列4行 / 560以下は4列6行） ---------- */
+  function s6gGridGeo(data) {
+    var f = fx();
+    var mobile = W < 560;
+    var cols = mobile ? 4 : 6, rows = mobile ? 6 : 4;
+    var hfs = Math.max(10, 11 * f);
+    var lines = (W < 350 && data.headingLines) ? data.headingLines : [data.heading];
+    var hLH = hfs * 1.45;
+    var headTop = H * 0.045;
+    var gy0 = headTop + hLH * lines.length + Math.max(2, H * 0.014);
+    /* 狭幅は右下の再生ボタンに掛からないよう、グリッドの右端を手前で止める */
+    var gx0 = mobile ? Math.max(4, W * 0.02) : W * 0.05;
+    var gAreaW = mobile
+      ? Math.max(W * 0.55, Math.min(W - gx0 - 58, s6gSafeRight(W) - gx0))
+      : W * 0.90;
+    return {
+      mobile: mobile, cols: cols, rows: rows, lines: lines,
+      hfs: hfs, hLH: hLH, headTop: headTop,
+      hcx: mobile ? (gx0 + gAreaW / 2) : W / 2,
+      gx0: gx0, gy0: gy0,
+      /* 狭すぎる（4列で1行に収まらない）ときは、アイコンの下にラベルを置く */
+      stack: mobile && (gAreaW / cols) < 74,
+      cw: gAreaW / cols,
+      ch: Math.max(1, (H * 0.94 - gy0) / rows)
+    };
+  }
+
+  function s6gDrawMany(data, st, a) {
+    if (a <= 0.01) return;
+    var f = fx();
+    var L = s6gGridGeo(data);
+    var hv;
+    for (hv = 0; hv < L.lines.length; hv++) {
+      text(L.lines[hv], L.hcx, L.headTop + L.hLH * (hv + 0.5), {
+        size: L.hfs, weight: 700, color: C.ink, alpha: a, maxWidth: W * 0.92
+      });
+    }
+    for (var i = 0; i < 24; i++) {
+      var ap = st.ex[i] || 0;
+      if (ap <= 0.01) continue;
+      var it = data.examples[i];
+      if (!it) continue;
+      var lit = st.exLit[i] == null ? 0 : st.exLit[i];
+      var cx = L.gx0 + (i % L.cols) * L.cw;
+      var cy = L.gy0 + Math.floor(i / L.cols) * L.ch;
+      var alpha = a * ap;
+      if (L.stack) {
+        /* 狭幅：アイコンの下にラベル（1列の幅が足りないとき） */
+        var boxS = Math.min(L.ch * 0.36, 17);
+        var lszS = 9;
+        var icyS = cy + L.ch * 0.37;
+        if (lit > 0.02) s6gIcon(it.draw, cx + L.cw / 2, icyS, boxS * 0.5, C.verm, alpha * lit, 0.11);
+        if (lit < 0.98) s6gIcon(it.draw, cx + L.cw / 2, icyS, boxS * 0.5, C.ink, alpha * (1 - lit), 0.11);
+        if (lit > 0.02) text(it.label, cx + L.cw / 2, cy + L.ch * 0.76, { size: lszS, color: C.verm, alpha: alpha * lit, maxWidth: L.cw - 2 });
+        if (lit < 0.98) text(it.label, cx + L.cw / 2, cy + L.ch * 0.76, { size: lszS, color: C.ink, alpha: alpha * (1 - lit), maxWidth: L.cw - 2 });
+      } else if (L.mobile) {
+        var lsz = (W < 350) ? 9 : 10;
+        var box = Math.min(L.ch * 0.42, L.cw * 0.24, 17);
+        ctx.save();
+        ctx.font = '600 ' + lsz + 'px ' + FONT;
+        var lw = Math.min(ctx.measureText(it.label).width, L.cw - box - 6);
+        ctx.restore();
+        var gw = box + 4 + lw;
+        var sx = cx + Math.max(0, (L.cw - gw) / 2);
+        var icy = cy + L.ch / 2;
+        var tx = sx + box + 4;
+        if (lit > 0.02) s6gIcon(it.draw, sx + box / 2, icy, box * 0.5, C.verm, alpha * lit, 0.11);
+        if (lit < 0.98) s6gIcon(it.draw, sx + box / 2, icy, box * 0.5, C.ink, alpha * (1 - lit), 0.11);
+        if (lit > 0.02) text(it.label, tx, icy + 0.5, { size: lsz, align: 'left', color: C.verm, alpha: alpha * lit, maxWidth: lw + 1 });
+        if (lit < 0.98) text(it.label, tx, icy + 0.5, { size: lsz, align: 'left', color: C.ink, alpha: alpha * (1 - lit), maxWidth: lw + 1 });
+      } else {
+        var box2 = Math.min(L.cw * 0.56, L.ch * 0.46);
+        var icy2 = cy + L.ch * 0.36;
+        var lsz2 = Math.max(11, 11.6 * f);
+        if (lit > 0.02) s6gIcon(it.draw, cx + L.cw / 2, icy2, box2 * 0.5, C.verm, alpha * lit, 0.11);
+        if (lit < 0.98) s6gIcon(it.draw, cx + L.cw / 2, icy2, box2 * 0.5, C.ink, alpha * (1 - lit), 0.11);
+        if (lit > 0.02) text(it.label, cx + L.cw / 2, cy + L.ch * 0.72, { size: lsz2, color: C.verm, alpha: alpha * lit, maxWidth: L.cw * 0.9 });
+        if (lit < 0.98) text(it.label, cx + L.cw / 2, cy + L.ch * 0.72, { size: lsz2, color: C.ink, alpha: alpha * (1 - lit), maxWidth: L.cw * 0.9 });
+      }
+    }
+  }
+
+  /* --- 入口：データと状態だけで1フレームを描く ------------------------ */
+  function drawScene6Generic(data, st, a) {
+    if (!data || !st || a <= 0.01) return;
+    if (st.baseA > 0.01) s6gDrawRecap(data, st, a * st.baseA);
+    if (st.kindsA > 0.01) s6gDrawCards(data, st, a * st.kindsA);
+    if (st.gridA > 0.01) s6gDrawMany(data, st, a * st.gridA);
+    if (st.closeA > 0.01 && data.close) data.close(ctx, W, H, a * st.closeA, st);
+  }
+
+  /* --- ステップの enter：開始時点の見え方を即時確定（前の絵を残さない） */
+  function s6gEnter(data, st, step) {
+    s6gReset(st);
+    st.step = step; st.ms = 0;
+    var i;
+    if (step === 0) {
+      st.baseA = 1;
+    } else if (step === 1) {
+      st.baseA = 0; st.kindsA = 1;
+    } else if (step === 2) {
+      st.baseA = 0; st.kindsA = 1;
+      for (i = 0; i < 3; i++) { st.typeOn[i] = 1; st.typeLit[i] = 0; }
+    } else if (step === 3) {
+      st.baseA = 0; st.kindsA = 1;
+      for (i = 0; i < 5; i++) { st.typeOn[i] = 1; st.typeLit[i] = 0; }
+    } else {
+      /* close：tick(0) と同じ「グリッドが満ちた」見え方から始める */
+      st.baseA = 0; st.kindsA = 0; st.gridA = 1; st.closeA = 0;
+      for (i = 0; i < 24; i++) { st.ex[i] = 1; st.exLit[i] = 0; }
+    }
+  }
+
+  /* --- ステップの tick：ms から決定論的に決める（シーク再現の要） ------ */
+  function s6gTick(data, st, step, ms) {
+    ms = ms == null ? 0 : ms;
+    var T = data.t || {};
+    var recapT = T.recap || [], k1T = T.k1 || [], k2T = T.k2 || [], exT = T.ex || [];
+    st.step = step; st.ms = ms;
+    var t = ms, i, since;
+    if (step === 0) {
+      st.baseA = 1; st.kindsA = 0; st.gridA = 0; st.closeA = 0;
+      st.cur = -1;
+      for (i = 0; i < 6; i++) {
+        since = t - (recapT[i] == null ? 0 : recapT[i]);
+        st.dot[i] = clamp(since / 300, 0, 1);
+        if (since >= 0) st.cur = i;
+      }
+      /* 最後の円も、灯り終えたら墨へ戻す（朱のまま残さない） */
+      var lastCue = recapT[5] == null ? 0 : recapT[5];
+      if (t - lastCue > 1400) st.cur = -1;
+    } else if (step === 1) {
+      st.baseA = 0; st.kindsA = 1; st.gridA = 0; st.closeA = 0;
+      for (i = 0; i < 5; i++) { st.typeOn[i] = 0; st.typeLit[i] = 1; }
+      for (i = 0; i < 3; i++) s6gTypeSet(st, i, t - (k1T[i] == null ? 0 : k1T[i]));
+    } else if (step === 2) {
+      st.baseA = 0; st.kindsA = 1; st.gridA = 0; st.closeA = 0;
+      for (i = 0; i < 3; i++) { st.typeOn[i] = 1; st.typeLit[i] = 0; }
+      for (i = 3; i < 5; i++) s6gTypeSet(st, i, t - (k2T[i - 3] == null ? 0 : k2T[i - 3]));
+    } else if (step === 3) {
+      st.baseA = 0; st.closeA = 0;
+      st.kindsA = 1 - clamp((t - 3400) / 600, 0, 1);
+      st.gridA = clamp((t - 4050) / 600, 0, 1);
+      for (i = 0; i < 5; i++) { st.typeOn[i] = 1; st.typeLit[i] = 0; }
+      for (i = 0; i < 24; i++) {
+        since = t - (exT[i] == null ? 0 : exT[i]);
+        st.ex[i] = clamp(since / 220, 0, 1);
+        /* 各項目はキュー+0.4秒まで朱を保ち、そこから墨へ戻す（次の項目までに消える） */
+        st.exLit[i] = 1 - clamp((since - 420) / 620, 0, 1);
+      }
+    } else {
+      st.baseA = 0; st.kindsA = 0;
+      st.gridA = 1 - clamp(t / 520, 0, 1);
+      st.closeA = clamp((t - 480) / 720, 0, 1);
+      for (i = 0; i < 24; i++) { st.ex[i] = 1; st.exLit[i] = 0; }
+      st.tan = clamp((t - 1500) / 1300, 0, 1);
+    }
+  }
+
+  /* ================================================================== */
+  /* 二次関数 Scene 6 のデータ（3_ai.md §4）                              */
+  /*   点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み）    */
+  /* ================================================================== */
+  /* 6つの場面 */
+  var Q6_RECAP_T = [300, 1820, 3480, 5300, 7060, 8800];
+  /* 型カード 1〜3枚目 */
+  var Q6_K1_T = [4700, 8580, 13060];
+  /* 型カード 4〜5枚目 */
+  var Q6_K2_T = [300, 5740];
+  /* 24事例の点灯（発話の列挙に合わせた実測値） */
+  var Q6_EX_T = [
+    4340, 5740, 7080, 8280, 9760, 11260, 12600, 14200, 15860, 17460, 19000, 20740,
+    22460, 24080, 25780, 27220, 28680, 30400, 32100, 33700, 35500, 37240, 39040, 40700
+  ];
+
+  /* --- recap の線画（ボールの弧 / リング / 花壇 / アンテナ / 打球 / 散布図） */
+  function q6RecapIcon(kind, c, x, y, s) {
+    var i, t, px, py;
+    if (kind === 0) {
+      /* ボールの弧 */
+      c.setLineDash([s * 0.22, s * 0.16]);
+      c.beginPath();
+      c.moveTo(x - s * 0.95, y + s * 0.60);
+      c.quadraticCurveTo(x, y - s * 1.10, x + s * 0.95, y + s * 0.60);
+      c.stroke();
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(x, y - s * 0.26, Math.max(1.2, s * 0.16), 0, Math.PI * 2);
+      c.fill();
+    } else if (kind === 1) {
+      /* リング（ボード・フープ・ネット） */
+      c.beginPath();
+      c.moveTo(x + s * 0.80, y - s * 0.62);
+      c.lineTo(x + s * 0.80, y + s * 0.06);
+      c.moveTo(x + s * 0.58, y - s * 0.06);
+      c.lineTo(x + s * 0.80, y - s * 0.06);
+      c.stroke();
+      c.beginPath();
+      for (i = 0; i <= 22; i++) {
+        t = i / 22 * Math.PI * 2;
+        px = x + Math.cos(t) * s * 0.60;
+        py = y + Math.sin(t) * s * 0.20 - s * 0.02;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.stroke();
+      c.beginPath();
+      for (i = -1; i <= 1; i++) {
+        c.moveTo(x + i * s * 0.46, y + s * 0.02);
+        c.lineTo(x + i * s * 0.24, y + s * 0.50);
+      }
+      c.moveTo(x - s * 0.46, y + s * 0.02);
+      c.lineTo(x + s * 0.24, y + s * 0.50);
+      c.moveTo(x + s * 0.46, y + s * 0.02);
+      c.lineTo(x - s * 0.24, y + s * 0.50);
+      c.stroke();
+    } else if (kind === 2) {
+      /* 花壇（土の帯と3本の花） */
+      roundRectPath(x - s * 0.88, y + s * 0.30, s * 1.76, s * 0.36, s * 0.08);
+      c.stroke();
+      for (i = -1; i <= 1; i++) {
+        px = x + i * s * 0.46;
+        c.beginPath();
+        c.moveTo(px, y + s * 0.34);
+        c.lineTo(px, y - s * 0.10);
+        c.stroke();
+        c.beginPath();
+        c.arc(px, y - s * 0.28, Math.max(1.4, s * 0.18), 0, Math.PI * 2);
+        c.stroke();
+        c.beginPath();
+        c.arc(px, y - s * 0.28, Math.max(0.9, s * 0.06), 0, Math.PI * 2);
+        c.fill();
+      }
+    } else if (kind === 3) {
+      /* アンテナ（お皿と焦点） */
+      c.beginPath();
+      c.moveTo(x - s * 0.80, y - s * 0.30);
+      c.quadraticCurveTo(x, y + s * 0.92, x + s * 0.80, y - s * 0.30);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.54, y - s * 0.86);
+      c.lineTo(x - s * 0.54, y - s * 0.18);
+      c.moveTo(x + s * 0.54, y - s * 0.86);
+      c.lineTo(x + s * 0.54, y - s * 0.18);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.54, y - s * 0.16);
+      c.lineTo(x - s * 0.09, y + s * 0.04);
+      c.moveTo(x + s * 0.54, y - s * 0.16);
+      c.lineTo(x + s * 0.09, y + s * 0.04);
+      c.stroke();
+      c.beginPath();
+      c.arc(x, y + s * 0.04, Math.max(1.2, s * 0.13), 0, Math.PI * 2);
+      c.fill();
+    } else if (kind === 4) {
+      /* 打球（バットと、これからの弧） */
+      c.beginPath();
+      c.moveTo(x - s * 0.62, y + s * 0.66);
+      c.lineTo(x + s * 0.08, y + s * 0.04);
+      c.stroke();
+      c.setLineDash([s * 0.22, s * 0.16]);
+      c.beginPath();
+      c.moveTo(x + s * 0.10, y + s * 0.02);
+      c.quadraticCurveTo(x + s * 0.66, y - s * 0.92, x + s * 0.96, y + s * 0.12);
+      c.stroke();
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(x + s * 0.10, y + s * 0.02, Math.max(1.2, s * 0.14), 0, Math.PI * 2);
+      c.fill();
+    } else {
+      /* 散布図（軸・点・当てはめ） */
+      c.beginPath();
+      c.moveTo(x - s * 0.80, y - s * 0.72);
+      c.lineTo(x - s * 0.80, y + s * 0.70);
+      c.lineTo(x + s * 0.86, y + s * 0.70);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.52, y + s * 0.52);
+      c.lineTo(x - s * 0.18, y + s * 0.30);
+      c.lineTo(x + s * 0.16, y - s * 0.02);
+      c.lineTo(x + s * 0.50, y - s * 0.40);
+      c.stroke();
+      var dotX = [-0.34, -0.04, 0.26, 0.54];
+      var dotY = [0.34, 0.20, -0.14, -0.30];
+      for (i = 0; i < 4; i++) {
+        c.beginPath();
+        c.arc(x + dotX[i] * s, y + dotY[i] * s, Math.max(1.1, s * 0.11), 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  }
+
+  /* --- 5つの型の線画（3_ai.md §4.1） --------------------------------- */
+  function q6TypeGlyph(kind, c, x, y, s) {
+    var i, u, px, py;
+    if (kind === 0) {
+      /* 落ちる軌道：地面と、弧を描いて飛ぶボール */
+      c.beginPath();
+      c.moveTo(x - s * 0.95, y + s * 0.66);
+      c.lineTo(x + s * 0.95, y + s * 0.66);
+      c.stroke();
+      c.setLineDash([s * 0.20, s * 0.14]);
+      c.beginPath();
+      c.moveTo(x - s * 0.86, y + s * 0.58);
+      c.quadraticCurveTo(x, y - s * 1.02, x + s * 0.86, y + s * 0.58);
+      c.stroke();
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(x - s * 0.16, y - s * 0.42, Math.max(1.4, s * 0.15), 0, Math.PI * 2);
+      c.fill();
+    } else if (kind === 1) {
+      /* 2乗の増え方：軸と、急に立ち上がる曲線 */
+      c.beginPath();
+      c.moveTo(x - s * 0.82, y + s * 0.66);
+      c.lineTo(x + s * 0.88, y + s * 0.66);
+      c.moveTo(x - s * 0.82, y + s * 0.66);
+      c.lineTo(x - s * 0.82, y - s * 0.72);
+      c.stroke();
+      c.beginPath();
+      for (i = 0; i <= 14; i++) {
+        u = i / 14;
+        px = x - s * 0.74 + u * s * 1.52;
+        py = y + s * 0.60 - u * u * s * 1.24;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.24, y + s * 0.62);
+      c.lineTo(x - s * 0.24, y + s * 0.44);
+      c.moveTo(x + s * 0.28, y + s * 0.62);
+      c.lineTo(x + s * 0.28, y + s * 0.08);
+      c.stroke();
+    } else if (kind === 2) {
+      /* 最大と最小：山の頂点 */
+      c.beginPath();
+      c.moveTo(x - s * 0.92, y + s * 0.56);
+      c.quadraticCurveTo(x, y - s * 1.12, x + s * 0.92, y + s * 0.56);
+      c.stroke();
+      c.beginPath();
+      c.arc(x, y - s * 0.28, Math.max(1.6, s * 0.16), 0, Math.PI * 2);
+      c.fill();
+      c.setLineDash([s * 0.18, s * 0.14]);
+      c.beginPath();
+      c.moveTo(x, y - s * 0.14);
+      c.lineTo(x, y + s * 0.56);
+      c.stroke();
+      c.setLineDash([]);
+    } else if (kind === 3) {
+      /* 一点に集める：お皿と焦点へ集まる線 */
+      c.beginPath();
+      c.moveTo(x - s * 0.92, y - s * 0.52);
+      c.quadraticCurveTo(x, y + s * 0.78, x + s * 0.92, y - s * 0.52);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.62, y - s * 0.78);
+      c.lineTo(x - s * 0.08, y - s * 0.10);
+      c.moveTo(x, y - s * 0.86);
+      c.lineTo(x, y - s * 0.10);
+      c.moveTo(x + s * 0.62, y - s * 0.78);
+      c.lineTo(x + s * 0.08, y - s * 0.10);
+      c.stroke();
+      c.beginPath();
+      c.arc(x, y - s * 0.08, Math.max(1.5, s * 0.15), 0, Math.PI * 2);
+      c.fill();
+    } else {
+      /* 誤差を最小に：谷と、谷底の点 */
+      c.beginPath();
+      c.moveTo(x - s * 0.92, y - s * 0.56);
+      c.quadraticCurveTo(x, y + s * 1.02, x + s * 0.92, y - s * 0.56);
+      c.stroke();
+      c.beginPath();
+      c.arc(x, y + s * 0.23, Math.max(1.6, s * 0.16), 0, Math.PI * 2);
+      c.fill();
+      var dxs = [-0.50, 0.50], dys = [-0.30, -0.30];
+      for (i = 0; i < 2; i++) {
+        px = x + dxs[i] * s;
+        py = y + dys[i] * s;
+        c.setLineDash([s * 0.14, s * 0.12]);
+        c.beginPath();
+        c.moveTo(px, py);
+        c.lineTo(px, y + s * 0.23);
+        c.stroke();
+        c.setLineDash([]);
+        c.beginPath();
+        c.arc(px, py, Math.max(1.1, s * 0.10), 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  }
+
+  /* --- 24事例の線画（1つ3〜6本程度の簡略な図。抽象化してよい） ------- */
+  function q6ExGlyph(k, c, x, y, s) {
+    var i, t, px, py;
+    if (k === 0) {
+      /* ボール投げ */
+      c.beginPath();
+      c.moveTo(x - s * 0.92, y + s * 0.66);
+      c.lineTo(x + s * 0.92, y + s * 0.66);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.84, y + s * 0.58);
+      c.quadraticCurveTo(x - s * 0.10, y - s * 0.96, x + s * 0.84, y + s * 0.58);
+      c.stroke();
+      c.beginPath();
+      c.arc(x - s * 0.10, y - s * 0.22, Math.max(1.2, s * 0.15), 0, Math.PI * 2);
+      c.fill();
+    } else if (k === 1) {
+      /* 噴水 */
+      c.beginPath();
+      c.moveTo(x - s * 0.58, y + s * 0.58);
+      c.lineTo(x + s * 0.58, y + s * 0.58);
+      c.lineTo(x + s * 0.42, y + s * 0.26);
+      c.lineTo(x - s * 0.42, y + s * 0.26);
+      c.closePath();
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.30, y + s * 0.24);
+      c.quadraticCurveTo(x, y - s * 1.02, x + s * 0.30, y + s * 0.24);
+      c.moveTo(x - s * 0.13, y + s * 0.22);
+      c.quadraticCurveTo(x, y - s * 0.60, x + s * 0.13, y + s * 0.22);
+      c.stroke();
+    } else if (k === 2) {
+      /* 花火 */
+      for (i = 0; i < 8; i++) {
+        t = i * Math.PI / 4;
+        px = x + Math.cos(t) * s * 0.70;
+        py = y + Math.sin(t) * s * 0.70;
+        c.beginPath();
+        c.moveTo(x + Math.cos(t) * s * 0.26, y + Math.sin(t) * s * 0.26);
+        c.lineTo(px, py);
+        c.stroke();
+        c.beginPath();
+        c.arc(px, py, Math.max(1, s * 0.08), 0, Math.PI * 2);
+        c.fill();
+      }
+    } else if (k === 3) {
+      /* 制動距離（車と、止まるまでの距離） */
+      roundRectPath(x - s * 0.86, y - s * 0.06, s * 0.86, s * 0.34, s * 0.08);
+      c.stroke();
+      c.beginPath();
+      c.arc(x - s * 0.62, y + s * 0.34, Math.max(1.1, s * 0.10), 0, Math.PI * 2);
+      c.moveTo(x - s * 0.14, y + s * 0.34);
+      c.arc(x - s * 0.24, y + s * 0.34, Math.max(1.1, s * 0.10), 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([s * 0.14, s * 0.10]);
+      c.beginPath();
+      c.moveTo(x + s * 0.06, y + s * 0.12);
+      c.lineTo(x + s * 0.92, y + s * 0.12);
+      c.stroke();
+      c.setLineDash([]);
+    } else if (k === 4) {
+      /* アーチ橋 */
+      c.beginPath();
+      c.moveTo(x - s * 0.92, y + s * 0.40);
+      c.quadraticCurveTo(x, y - s * 0.90, x + s * 0.92, y + s * 0.40);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.92, y + s * 0.40);
+      c.lineTo(x + s * 0.92, y + s * 0.40);
+      c.moveTo(x - s * 0.60, y + s * 0.40);
+      c.lineTo(x - s * 0.60, y + s * 0.66);
+      c.moveTo(x + s * 0.60, y + s * 0.40);
+      c.lineTo(x + s * 0.60, y + s * 0.66);
+      c.stroke();
+    } else if (k === 5) {
+      /* 吊り橋 */
+      c.beginPath();
+      c.moveTo(x - s * 0.78, y - s * 0.48);
+      c.lineTo(x - s * 0.78, y + s * 0.44);
+      c.moveTo(x + s * 0.78, y - s * 0.48);
+      c.lineTo(x + s * 0.78, y + s * 0.44);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.92, y - s * 0.44);
+      c.quadraticCurveTo(x, y + s * 0.52, x + s * 0.92, y - s * 0.44);
+      c.moveTo(x - s * 0.92, y + s * 0.44);
+      c.lineTo(x + s * 0.92, y + s * 0.44);
+      c.stroke();
+    } else if (k === 6) {
+      /* 衛星皿 */
+      c.beginPath();
+      c.moveTo(x - s * 0.82, y - s * 0.34);
+      c.quadraticCurveTo(x - s * 0.10, y + s * 0.96, x + s * 0.82, y - s * 0.34);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.20, y + s * 0.14);
+      c.lineTo(x + s * 0.30, y - s * 0.44);
+      c.stroke();
+      c.beginPath();
+      c.arc(x + s * 0.34, y - s * 0.50, Math.max(1.2, s * 0.13), 0, Math.PI * 2);
+      c.fill();
+    } else if (k === 7) {
+      /* 望遠鏡 */
+      c.save();
+      c.translate(x, y - s * 0.10);
+      c.rotate(-0.5);
+      c.beginPath();
+      c.moveTo(-s * 0.62, -s * 0.16);
+      c.lineTo(s * 0.42, -s * 0.30);
+      c.lineTo(s * 0.42, s * 0.30);
+      c.lineTo(-s * 0.62, s * 0.16);
+      c.closePath();
+      c.stroke();
+      c.restore();
+      c.beginPath();
+      c.moveTo(x - s * 0.12, y + s * 0.22);
+      c.lineTo(x - s * 0.40, y + s * 0.70);
+      c.moveTo(x - s * 0.12, y + s * 0.22);
+      c.lineTo(x + s * 0.22, y + s * 0.70);
+      c.stroke();
+    } else if (k === 8) {
+      /* 車ライト（ランプと光） */
+      roundRectPath(x - s * 0.86, y - s * 0.34, s * 0.46, s * 0.68, s * 0.12);
+      c.stroke();
+      c.beginPath();
+      for (i = -1; i <= 1; i++) {
+        c.moveTo(x - s * 0.34, y + i * s * 0.04);
+        c.lineTo(x + s * 0.86, y + i * s * 0.34);
+      }
+      c.stroke();
+    } else if (k === 9) {
+      /* 太陽調理（お皿と太陽の光） */
+      c.beginPath();
+      c.moveTo(x - s * 0.86, y - s * 0.42);
+      c.quadraticCurveTo(x, y + s * 0.92, x + s * 0.86, y - s * 0.42);
+      c.stroke();
+      c.beginPath();
+      c.arc(x + s * 0.10, y + s * 0.06, Math.max(1.4, s * 0.16), 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      for (i = 0; i < 5; i++) {
+        t = -Math.PI * 0.9 + i * Math.PI * 0.20;
+        c.moveTo(x + Math.cos(t) * s * 0.68, y - s * 0.46 + Math.sin(t) * s * 0.20);
+        c.lineTo(x + Math.cos(t) * s * 0.92, y - s * 0.46 + Math.sin(t) * s * 0.30);
+      }
+      c.stroke();
+    } else if (k === 10) {
+      /* 花壇設計 */
+      roundRectPath(x - s * 0.86, y + s * 0.28, s * 1.72, s * 0.38, s * 0.06);
+      c.stroke();
+      for (i = -1; i <= 1; i++) {
+        px = x + i * s * 0.44;
+        c.beginPath();
+        c.moveTo(px, y + s * 0.32);
+        c.lineTo(px, y - s * 0.06);
+        c.stroke();
+        c.beginPath();
+        c.arc(px, y - s * 0.26, Math.max(1.3, s * 0.17), 0, Math.PI * 2);
+        c.stroke();
+        c.beginPath();
+        c.arc(px, y - s * 0.26, Math.max(0.8, s * 0.05), 0, Math.PI * 2);
+        c.fill();
+      }
+    } else if (k === 11) {
+      /* 利益計算（円と上がる矢印） */
+      c.beginPath();
+      c.arc(x - s * 0.16, y + s * 0.10, s * 0.46, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.34, y - s * 0.10);
+      c.lineTo(x - s * 0.16, y + s * 0.14);
+      c.lineTo(x + s * 0.02, y - s * 0.10);
+      c.moveTo(x - s * 0.16, y + s * 0.14);
+      c.lineTo(x - s * 0.16, y + s * 0.40);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x + s * 0.52, y + s * 0.52);
+      c.lineTo(x + s * 0.52, y - s * 0.56);
+      c.moveTo(x + s * 0.34, y - s * 0.34);
+      c.lineTo(x + s * 0.52, y - s * 0.58);
+      c.lineTo(x + s * 0.70, y - s * 0.34);
+      c.stroke();
+    } else if (k === 12) {
+      /* 風の抵抗（風と、押される板） */
+      roundRectPath(x + s * 0.18, y - s * 0.34, s * 0.42, s * 0.68, s * 0.06);
+      c.stroke();
+      c.beginPath();
+      for (i = -1; i <= 1; i++) {
+        py = y + i * s * 0.34;
+        c.moveTo(x - s * 0.88, py);
+        c.bezierCurveTo(x - s * 0.56, py - s * 0.16, x - s * 0.40, py + s * 0.16, x - s * 0.10, py);
+      }
+      c.stroke();
+    } else if (k === 13) {
+      /* 集音器（横を向いたお皿と、集まる音） */
+      c.beginPath();
+      c.moveTo(x - s * 0.12, y - s * 0.74);
+      c.quadraticCurveTo(x + s * 0.68, y, x - s * 0.12, y + s * 0.74);
+      c.stroke();
+      c.beginPath();
+      c.arc(x + s * 0.26, y, Math.max(1.2, s * 0.12), 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.arc(x + s * 0.34, y, s * 0.40, -Math.PI * 0.42, Math.PI * 0.42);
+      c.moveTo(x + s * 0.34 + s * 0.62 * Math.cos(-Math.PI * 0.40), y + s * 0.62 * Math.sin(-Math.PI * 0.40));
+      c.arc(x + s * 0.34, y, s * 0.62, -Math.PI * 0.40, Math.PI * 0.40);
+      c.stroke();
+    } else if (k === 14) {
+      /* データ近似（軸・点・直線） */
+      c.beginPath();
+      c.moveTo(x - s * 0.84, y - s * 0.70);
+      c.lineTo(x - s * 0.84, y + s * 0.68);
+      c.lineTo(x + s * 0.88, y + s * 0.68);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.62, y + s * 0.50);
+      c.lineTo(x + s * 0.70, y - s * 0.50);
+      c.stroke();
+      var ax = [-0.46, -0.12, 0.22, 0.52];
+      var ay = [0.40, 0.26, -0.12, -0.34];
+      for (i = 0; i < 4; i++) {
+        c.beginPath();
+        c.arc(x + ax[i] * s, y + ay[i] * s, Math.max(1.1, s * 0.10), 0, Math.PI * 2);
+        c.fill();
+      }
+    } else if (k === 15) {
+      /* AI誤差（点と曲線と、縦のズレ） */
+      c.beginPath();
+      c.moveTo(x - s * 0.84, y - s * 0.70);
+      c.lineTo(x - s * 0.84, y + s * 0.68);
+      c.lineTo(x + s * 0.88, y + s * 0.68);
+      c.stroke();
+      c.beginPath();
+      for (i = 0; i <= 16; i++) {
+        t = i / 16;
+        px = x - s * 0.66 + t * s * 1.40;
+        py = y + s * 0.42 - t * t * s * 0.94;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.stroke();
+      for (i = 0; i < 3; i++) {
+        px = x + (-0.42 + i * 0.42) * s;
+        py = y + (0.46 - i * 0.30) * s;
+        c.setLineDash([s * 0.12, s * 0.10]);
+        c.beginPath();
+        c.moveTo(px, py);
+        c.lineTo(px, y + s * 0.30 - (i * 0.24) * s);
+        c.stroke();
+        c.setLineDash([]);
+        c.beginPath();
+        c.arc(px, py, Math.max(1.1, s * 0.09), 0, Math.PI * 2);
+        c.fill();
+      }
+    } else if (k === 16) {
+      /* 建築強度（梁と荷重） */
+      c.beginPath();
+      c.moveTo(x - s * 0.86, y - s * 0.16);
+      c.lineTo(x + s * 0.86, y - s * 0.16);
+      c.moveTo(x - s * 0.52, y - s * 0.16);
+      c.lineTo(x - s * 0.72, y + s * 0.66);
+      c.moveTo(x + s * 0.52, y - s * 0.16);
+      c.lineTo(x + s * 0.72, y + s * 0.66);
+      c.stroke();
+      c.beginPath();
+      for (i = -1; i <= 1; i++) {
+        px = x + i * s * 0.46;
+        c.moveTo(px, y - s * 0.62);
+        c.lineTo(px, y - s * 0.26);
+        c.moveTo(px - s * 0.10, y - s * 0.38);
+        c.lineTo(px, y - s * 0.24);
+        c.lineTo(px + s * 0.10, y - s * 0.38);
+      }
+      c.stroke();
+    } else if (k === 17) {
+      /* 跳躍軌道 */
+      c.beginPath();
+      c.moveTo(x - s * 0.92, y + s * 0.62);
+      c.lineTo(x + s * 0.92, y + s * 0.62);
+      c.stroke();
+      c.setLineDash([s * 0.16, s * 0.12]);
+      c.beginPath();
+      c.moveTo(x - s * 0.80, y + s * 0.54);
+      c.quadraticCurveTo(x, y - s * 0.96, x + s * 0.80, y + s * 0.54);
+      c.stroke();
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(x, y - s * 0.22, Math.max(1.3, s * 0.14), 0, Math.PI * 2);
+      c.fill();
+    } else if (k === 18) {
+      /* ジャンプ（斜面と踏み切り） */
+      c.beginPath();
+      c.moveTo(x - s * 0.90, y - s * 0.30);
+      c.quadraticCurveTo(x + s * 0.10, y + s * 0.20, x + s * 0.90, y + s * 0.66);
+      c.stroke();
+      c.setLineDash([s * 0.16, s * 0.12]);
+      c.beginPath();
+      c.moveTo(x + s * 0.30, y + s * 0.06);
+      c.quadraticCurveTo(x + s * 0.70, y - s * 0.60, x + s * 0.92, y - s * 0.10);
+      c.stroke();
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(x + s * 0.42, y - s * 0.24, Math.max(1.2, s * 0.12), 0, Math.PI * 2);
+      c.fill();
+    } else if (k === 19) {
+      /* 排水の勢い（管と水） */
+      roundRectPath(x - s * 0.86, y - s * 0.50, s * 0.72, s * 0.34, s * 0.06);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.14, y - s * 0.34);
+      c.quadraticCurveTo(x + s * 0.34, y - s * 0.10, x + s * 0.86, y + s * 0.62);
+      c.moveTo(x - s * 0.14, y - s * 0.30);
+      c.quadraticCurveTo(x + s * 0.26, y - s * 0.16, x + s * 0.70, y + s * 0.62);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.60, y + s * 0.66);
+      c.lineTo(x + s * 0.86, y + s * 0.66);
+      c.stroke();
+    } else if (k === 20) {
+      /* 商品価格（値札） */
+      c.beginPath();
+      c.moveTo(x - s * 0.74, y - s * 0.30);
+      c.lineTo(x + s * 0.10, y - s * 0.30);
+      c.lineTo(x + s * 0.68, y + s * 0.16);
+      c.lineTo(x + s * 0.10, y + s * 0.62);
+      c.lineTo(x - s * 0.74, y + s * 0.62);
+      c.closePath();
+      c.stroke();
+      c.beginPath();
+      c.arc(x - s * 0.50, y + s * 0.16, Math.max(1.2, s * 0.10), 0, Math.PI * 2);
+      c.stroke();
+    } else if (k === 21) {
+      /* 電力損失（雷と線） */
+      c.beginPath();
+      c.moveTo(x - s * 0.86, y + s * 0.20);
+      c.lineTo(x + s * 0.86, y + s * 0.20);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x + s * 0.08, y - s * 0.72);
+      c.lineTo(x - s * 0.24, y - s * 0.06);
+      c.lineTo(x + s * 0.08, y - s * 0.06);
+      c.lineTo(x - s * 0.20, y + s * 0.62);
+      c.stroke();
+    } else if (k === 22) {
+      /* レンズ（集まる光） */
+      c.beginPath();
+      c.moveTo(x - s * 0.20, y - s * 0.70);
+      c.quadraticCurveTo(x + s * 0.34, y, x - s * 0.20, y + s * 0.70);
+      c.quadraticCurveTo(x - s * 0.60, y, x - s * 0.20, y - s * 0.70);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.92, y - s * 0.42);
+      c.lineTo(x - s * 0.20, y - s * 0.42);
+      c.lineTo(x + s * 0.60, y);
+      c.moveTo(x - s * 0.92, y + s * 0.42);
+      c.lineTo(x - s * 0.20, y + s * 0.42);
+      c.lineTo(x + s * 0.60, y);
+      c.stroke();
+      c.beginPath();
+      c.arc(x + s * 0.64, y, Math.max(1.2, s * 0.12), 0, Math.PI * 2);
+      c.fill();
+    } else {
+      /* ゲーム物理（画面の中の放物線） */
+      roundRectPath(x - s * 0.86, y - s * 0.62, s * 1.72, s * 1.24, s * 0.10);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.56, y + s * 0.34);
+      c.quadraticCurveTo(x, y - s * 0.86, x + s * 0.56, y + s * 0.34);
+      c.stroke();
+      c.beginPath();
+      c.arc(x + s * 0.16, y - s * 0.44, Math.max(1.1, s * 0.10), 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+
+  /* --- 結び：1本の放物線に「軌道」「頂点」「焦点」の3つの印 ----------- */
+  function q6DrawClose(c, w, h, a, st) {
+    if (a <= 0.01) return;
+    var f = fx();
+    var narrow = w < 620;
+    var fs = narrow ? Math.max(9.5, 10.4 * f) : Math.max(11, 12.4 * f);
+    var g = {
+      x0: w * (narrow ? 0.07 : 0.09), x1: w * (narrow ? 0.79 : 0.91),
+      yb: h * (narrow ? 0.80 : 0.76), amp: h * (narrow ? 0.40 : 0.46)
+    };
+    var pt = function (u) {
+      var t2 = 2 * u - 1;
+      return [lerp(g.x0, g.x1, u), g.yb - g.amp * (1 - t2 * t2)];
+    };
+    var pts = [], i;
+    for (i = 0; i <= 96; i++) pts.push(pt(i / 96));
+    inkPts(pts, { color: C.ink, width: Math.max(1.7, 2.0 * f), jitter: 0.16, seed: 921, alpha: a });
+
+    text('一本の曲線に、3つの印', w / 2, h * 0.105,
+      { size: fs, weight: 700, alpha: a * 0.78, maxWidth: w * 0.92 });
+
+    /* 3つの印は tan（0..1）で順に静かに灯る */
+    var tan = clamp(st ? (st.tan || 0) : 0, 0, 1);
+    var mk = [
+      clamp((tan - 0.02) / 0.32, 0, 1),
+      clamp((tan - 0.34) / 0.32, 0, 1),
+      clamp((tan - 0.66) / 0.32, 0, 1)
+    ];
+    var pulse = REDUCED ? 0 : 0.5 + 0.5 * Math.sin((st && st.ms ? st.ms : 0) / 700);
+
+    var apex = pt(0.5);
+    var focus = [apex[0], apex[1] + g.amp * 0.30];
+    var track = pt(0.20);
+
+    /* 対称軸（頂点 → 焦点） */
+    if (mk[0] > 0.02 || mk[2] > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = a * 0.30 * Math.max(mk[0], mk[2]);
+      ctx.strokeStyle = C.verm;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath();
+      ctx.moveTo(apex[0], apex[1]);
+      ctx.lineTo(focus[0], focus[1]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    var mark = function (p, k, lab, dy) {
+      if (mk[k] <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = a * mk[k];
+      ctx.fillStyle = C.verm;
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], Math.max(2.2, 2.8 * f), 0, Math.PI * 2);
+      ctx.fill();
+      if (!REDUCED) {
+        ctx.globalAlpha = a * 0.16 * mk[k] * (0.4 + 0.6 * pulse);
+        ctx.strokeStyle = C.verm;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], Math.max(6, 8 * f) * (1 + 0.16 * pulse), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      text(lab, p[0], p[1] + dy, {
+        size: fs, weight: 700, color: C.verm, alpha: a * mk[k] * 0.95, maxWidth: w * 0.32
+      });
+    };
+
+    mark(apex, 0, '頂点', labOffset(fs, narrow, -1));
+    mark(track, 1, '軌道', fs * 1.9);
+    mark(focus, 2, '焦点', fs * 1.9);
+
+    /* 焦点へ寄る3本の線（一点に集まる、の名残） */
+    if (mk[2] > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = a * 0.45 * mk[2];
+      ctx.strokeStyle = C.verm;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      var us = [0.36, 0.5, 0.64];
+      for (i = 0; i < 3; i++) {
+        var q = pt(us[i]);
+        ctx.moveTo(q[0], q[1] + fs * 0.3);
+        ctx.lineTo(focus[0], focus[1] - fs * 0.3);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  /* 頂点ラベルの上下オフセット（上に置く） */
+  function labOffset(fs, narrow, dir) { return dir * fs * (narrow ? 2.0 : 2.2); }
+
+  var QUAD6 = {
+    heading: '2乗やカーブが関わる場面なら、何でも。',
+    headingLines: ['2乗やカーブが関わる', '場面なら、何でも。'],
+    kindsTitle: '二次関数の使い方 5つ',
+    recap: [
+      { label: 'ボールの弧', lines: ['ボール', 'の弧'], draw: function (c, x, y, s) { q6RecapIcon(0, c, x, y, s); } },
+      { label: 'リング', draw: function (c, x, y, s) { q6RecapIcon(1, c, x, y, s); } },
+      { label: '花壇', draw: function (c, x, y, s) { q6RecapIcon(2, c, x, y, s); } },
+      { label: 'アンテナ', draw: function (c, x, y, s) { q6RecapIcon(3, c, x, y, s); } },
+      { label: '打球', draw: function (c, x, y, s) { q6RecapIcon(4, c, x, y, s); } },
+      { label: '散布図', lines: ['散布', '図'], draw: function (c, x, y, s) { q6RecapIcon(5, c, x, y, s); } }
+    ],
+    types: [
+      { title: '落ちる軌道', sub: 'ボール・雨', draw: function (c, x, y, s) { q6TypeGlyph(0, c, x, y, s); } },
+      { title: '2乗の増え方', sub: '制動距離・風', draw: function (c, x, y, s) { q6TypeGlyph(1, c, x, y, s); } },
+      { title: '最大と最小', sub: '頂点を探す', draw: function (c, x, y, s) { q6TypeGlyph(2, c, x, y, s); } },
+      { title: '一点に集める', sub: '焦点・パラボラ', draw: function (c, x, y, s) { q6TypeGlyph(3, c, x, y, s); } },
+      { title: '誤差を最小に', sub: 'データ当てはめ', draw: function (c, x, y, s) { q6TypeGlyph(4, c, x, y, s); } }
+    ],
+    examples: [],
+    close: q6DrawClose,
+    t: { recap: Q6_RECAP_T, k1: Q6_K1_T, k2: Q6_K2_T, ex: Q6_EX_T }
+  };
+  for (var q6ei = 0; q6ei < 24; q6ei++) {
+    (function (idx) {
+      QUAD6.examples.push({
+        label: Q6_EX_LABELS[idx],
+        draw: function (c, x, y, s) { q6ExGlyph(idx, c, x, y, s); }
+      });
+    }(q6ei));
+  }
+
+  /* 二次関数 Scene 6 の各ステップ（汎用エンジンへデータを渡すだけ） */
+  function q6Enter(step) {
+    qEnter(6);
+    resetQ1State();
+    resetQ2State();
+    resetQ3State();
+    resetQ4State();
+    resetQ5State();
+    resetQ6Scene();
+    s6gEnter(QUAD6, S.q6, step);
+  }
+  function q6Tick(step, ms) {
+    s6gTick(QUAD6, S.q6, step, ms);
+  }
+
   function smoothAll(dt) {
     var k = 1 - Math.exp(-dt / FADE_MS);
     S.carA += (S.carAT - S.carA) * k;
@@ -8727,6 +9913,8 @@ body{
     S.q4A += (S.q4AT - S.q4A) * k;
     S.q5A += (S.q5AT - S.q5A) * k;
     S.q6A += (S.q6AT - S.q6A) * k;
+    /* 二次関数 Scene 6（S.q6）の派生値は tick が時刻から確定する。
+       ここで追従させると再生とシークで見え方がずれるため、触らない */
     var kz = 1 - Math.exp(-dt / 650);
     S.zoom = Math.exp(Math.log(S.zoom) + (Math.log(S.zoomT) - Math.log(S.zoom)) * kz);
   }
@@ -9662,36 +10850,36 @@ body{
       enter: function () { q5Enter(3); },
       tick: function (p, ms) { q5Tick(3, ms); }
     },
-    /* ---- Scene 6：放物線がつなぐ世界（仮描画） ---- */
+    /* ---- Scene 6：放物線がつなぐ世界（汎用エンジン） ---- */
     {
       id: 'q6-recap', unit: 'quad', scene: 6, dur: 14000, voiceAt: 0.3, subCues: [],
       speech: 'ボールの弧、シュートの軌道、最大の面積、パラボラの焦点、打球の予測、データの当てはめ。どれも二次関数が支えていました。',
-      enter: function () { qEnter(6); },
-      tick: function () { qEnter(6); }
+      enter: function () { q6Enter(0); },
+      tick: function (p, ms) { q6Tick(0, ms); }
     },
     {
       id: 'q6-kinds-1', unit: 'quad', scene: 6, dur: 16000, voiceAt: 0.3, subCues: [],
       speech: '二次関数の使い方は、大きく五つあります。一つ目は、落ちるモノの軌道を描くこと。二つ目は、二乗で急激に増える変化を読むこと。三つ目は、頂点で最大や最小を見つけること。',
-      enter: function () { qEnter(6); },
-      tick: function () { qEnter(6); }
+      enter: function () { q6Enter(1); },
+      tick: function (p, ms) { q6Tick(1, ms); }
     },
     {
       id: 'q6-kinds-2', unit: 'quad', scene: 6, dur: 13500, voiceAt: 0.3, subCues: [],
       speech: '四つ目は、放物線のカーブで光や電波を一点に集めること。五つ目は、誤差の二乗を小さくしてデータに当てはめることです。',
-      enter: function () { qEnter(6); },
-      tick: function () { qEnter(6); }
+      enter: function () { q6Enter(2); },
+      tick: function (p, ms) { q6Tick(2, ms); }
     },
     {
       id: 'q6-many', unit: 'quad', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
       speech: '二乗やカーブが関わる場面なら、何でも。ボール投げ、噴水、花火、制動距離、橋のアーチ、吊り橋、衛星アンテナ、望遠鏡、車のライト、ソーラー調理、花壇の設計、利益の計算。風の抵抗、音の集音、データ近似、AI誤差、建築の強度、跳躍の軌道、スキーのジャンプ、排水の勢い、商品の価格、電力の損失、レンズ設計、ゲーム物理。',
-      enter: function () { qEnter(6); },
-      tick: function () { qEnter(6); }
+      enter: function () { q6Enter(3); },
+      tick: function (p, ms) { q6Tick(3, ms); }
     },
     {
       id: 'q6-close', unit: 'quad', scene: 6, dur: 13500, voiceAt: 0.5, subCues: [],
       speech: 'まっすぐな直線では表せない、曲がった変化と一番いい場所。二次関数は、現実のカーブを読み解く最初のカギなんです。',
-      enter: function () { qEnter(6); },
-      tick: function () { qEnter(6); }
+      enter: function () { q6Enter(4); },
+      tick: function (p, ms) { q6Tick(4, ms); }
     }
   ];
 
@@ -9778,6 +10966,14 @@ body{
     's5-ai': 7056, 's5-ai2': 10392, 's5-ai3': 9384, 's5-rocket': 13176,
     's6-recap': 13968, 's6-kinds-1': 16848, 's6-kinds-2': 12840,
     's6-many': 25992, 's6-close': 14592,
+    /* 二次関数編（全26ステップ） */
+    'q1-throw': 5940, 'q1-gravity': 10476, 'q1-parabola': 7620, 'q1-brake': 8940, 'q1-rain': 8532,
+    'q2-base': 7380, 'q2-coeff': 8340, 'q2-vertex': 6516, 'q2-play': 5220,
+    'q3-fence': 9804, 'q3-graph': 9444, 'q3-play': 5940, 'q3-arch': 7956,
+    'q4-dish': 6324, 'q4-reflect': 9756, 'q4-play': 6612, 'q4-light': 10044,
+    'q5-sport': 7956, 'q5-fit1': 9684, 'q5-fit2': 10092, 'q5-residual': 11532,
+    'q6-recap': 12180, 'q6-kinds-1': 16548, 'q6-kinds-2': 9804,
+    'q6-many': 41100, 'q6-close': 9684,
     /* 積分編（全27ステップ） */
     'i1-const': 8388, 'i1-accel': 8868, 'i1-strips': 10692, 'i1-fine': 10212,
     'i1-reverse': 9420, 'i2-intro': 10404, 'i2-rough': 8100, 'i2-refine': 9924,
@@ -9981,7 +11177,12 @@ body{
       q5Step: S.q5Step, q5Ms: S.q5Ms, q5R: S.q5R.slice(), q5LblA: S.q5LblA,
       q5ScatterA: S.q5ScatterA, q5LineK: S.q5LineK, q5SqA: S.q5SqA,
       q5ECurveA: S.q5ECurveA, q5BestA: S.q5BestA, q5KNow: S.q5KNow,
-      q5OutA: S.q5OutA, q5PullA: S.q5PullA, q5NoteA: S.q5NoteA
+      q5OutA: S.q5OutA, q5PullA: S.q5PullA, q5NoteA: S.q5NoteA,
+      /* 二次関数 Scene 6（汎用エンジン）：中身は tick が時刻から確定する */
+      q6Step: S.q6.step, q6Ms: S.q6.ms, q6BaseA: S.q6.baseA, q6KindsA: S.q6.kindsA,
+      q6GridA: S.q6.gridA, q6CloseA: S.q6.closeA, q6Tan: S.q6.tan, q6Cur: S.q6.cur,
+      q6Dot: S.q6.dot.slice(), q6TypeOn: S.q6.typeOn.slice(), q6TypeLit: S.q6.typeLit.slice(),
+      q6Ex: S.q6.ex.slice(), q6ExLit: S.q6.exLit.slice()
     };
     if (st.enter) st.enter();
     if (st.tick) st.tick(p, localMs);
