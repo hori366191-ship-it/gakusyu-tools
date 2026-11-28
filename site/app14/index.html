@@ -13022,7 +13022,7 @@ body{
       cxArc(ox, oy, R, 0, -TAU * q, C.verm, a, Math.max(1.9, 2.3 * f));
       cxDot(ox + Math.cos(-TAU * q) * R, oy + Math.sin(-TAU * q) * R, Math.max(3.2, 4.0 * f), C.verm, a);
       cxDot(ox, oy, Math.max(1.8, 2.2 * f), C.ink, a * 0.8);
-      pill(['i \u00D7 i = \u22121   （90\u00B0 を2回 = 180\u00B0）'], W * 0.5, H * (narrow ? 0.20 : 0.22), {
+      pill(['i \u00D7 i = \u22121   （90\u00B0 を2回 = 180\u00B0）'], W * 0.5, H * (narrow ? 0.14 : 0.15), {
         size: ns, alpha: a * 0.95, maxW: W * 0.9, border: 'rgba(217,78,65,.35)'
       });
       text('1 \u2192 i \u2192 \u22121 \u2192 \u2212i \u2192 1', ox, H * (narrow ? 0.93 : 0.895), {
@@ -13411,9 +13411,11 @@ body{
     });
     text('R = 3', P.X(CX3_R * 0.5), P.Y(0) + as * 1.35,
       { size: as, color: C.indigo, alpha: a, maxWidth: W * 0.3 });
-    text('X = ' + cxFmt(X, 1), zx + as * 0.55, P.Y(X * 0.5), {
-      size: as, align: 'left', color: C.verm, alpha: a, maxWidth: W * 0.26
-    });
+    if (Math.abs(X) > 0.3) {
+      text('X = ' + cxFmt(X, 1), zx + as * 0.55, P.Y(X * 0.5), {
+        size: as, align: 'left', color: C.verm, alpha: a, maxWidth: W * 0.26
+      });
+    }
     if (Math.abs(phiDeg) > 4) {
       var ra = Math.min(P.s * 0.85, b.w * 0.26);
       cxArc(P.X(0), P.Y(0), ra, 0, -phiDeg * DEG, C.ink, a * 0.95);
