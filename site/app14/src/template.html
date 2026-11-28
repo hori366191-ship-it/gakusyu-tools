@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#F7F4EC">
-<meta name="description" content="数学が世の中でどのように使われるかを、微分・積分・二次関数の3つの単元で解説するアプリです。">
-<title>微分・積分・二次関数｜数学は世の中でどのように使われるか</title>
+<meta name="description" content="数学が世の中でどのように使われるかを、微分から2次曲線・複素数まで全16単元で解説するアプリです。">
+<title>数学は世の中でどのように使われるか｜全16単元</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23F7F4EC'/%3E%3Cpath d='M5 25 Q16 23 27 7' fill='none' stroke='%23222' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M8 20 L24 14' stroke='%23D94E41' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -311,7 +311,7 @@ body{
       <div id="start" class="overlay">
         <div class="overlay__card">
           <h2>数学は世の中でどのように使われるか</h2>
-          <p>数学が世の中でどのように使われるかを解説するアプリです。微分・積分・二次関数の3つの単元を収録しています。</p>
+          <p>数学が世の中でどのように使われるかを解説するアプリです。微分から2次曲線・複素数まで、全16単元を収録しています。</p>
           <div class="unit-cards">
             <button class="unit-card" type="button" data-unit="diff">
               <span class="unit-card__icon" aria-hidden="true">
@@ -714,7 +714,8 @@ body{
     return pr;
   }
   function warmAudio(id) {
-    if (!id || typeof fetch !== 'function') return;
+    /* 音声が未生成のステップ（AUDIO_MS 未登録）は、404 を取りに行かず無音で進める */
+    if (!id || !AUDIO_MS[id] || typeof fetch !== 'function') return;
     seekableSrcFor(id).catch(function () { /* noop */ });
   }
 
@@ -744,6 +745,9 @@ body{
     if (!voiceOn || !speechSupported) { releaseAudioPending(); return; }
 
     if (!st || !st.id) { speechError = true; releaseAudioPending(); return; }
+
+    /* 音声が未生成のステップ（AUDIO_MS 未登録）は、MP3 を取りに行かずに無音で進める */
+    if (!AUDIO_MS[st.id]) { speechDone = true; releaseAudioPending(); return; }
 
     var a = narrationAudio;
     if (!a) { speechError = true; releaseAudioPending(); return; }
@@ -958,6 +962,16 @@ body{
   /* 手描き風ヘルパー                                                     */
   /* ------------------------------------------------------------------ */
   function fx() { return clamp(W / 1000, 0.8, 1.4); }
+  /* ------------------------------------------------------------------ */
+  /* キャンバス文字の共通サイズ（読みやすさ優先）                         */
+  /*   1280 幅（fx=1.17）で 軸11.9 / 注記12.3 / 数値14.3 / 見出し16.4     */
+  /*   狭幅（fx=0.8）で     軸 9.5 / 注記 9.6 / 数値11.0 / 見出し13.0     */
+  /*   文字を大きくしたぶんの逃げ（位置・行間・折り返し）は各描画側で行う */
+  /* ------------------------------------------------------------------ */
+  function fsAxis() { return Math.max(9.5, 10.2 * fx()); }   /* 軸ラベル・目盛り・単位 */
+  function fsNote() { return Math.max(9.6, 10.5 * fx()); }   /* 注記・小ラベル */
+  function fsValue() { return Math.max(11, 12.2 * fx()); }   /* 主要な数値・式 */
+  function fsTitle() { return Math.max(13, 14 * fx()); }     /* 見出し・結論 */
   /* 吹き出し専用：小さい画面同士でも伸縮が分かる緩やかな連続スケール */
   function pillScale() { return clamp(0.9 + W / 2850, 0.9, 1.35); }
 
@@ -1037,7 +1051,7 @@ body{
   function pill(lines, x, y, opt) {
     opt = opt || {};
     var u = pillScale();                            /* 吹き出し専用の連続スケール */
-    var size = Math.max(10, (opt.size == null ? 12 : opt.size) * u);
+    var size = Math.max(11, (opt.size == null ? 13 : opt.size) * u);
     var weight = opt.weight || 600;
     var padX = Math.max(5, (opt.padX == null ? 9 : opt.padX) * u);
     var padY = Math.max(4, (opt.padY == null ? 6 : opt.padY) * u);
@@ -1476,9 +1490,10 @@ body{
     drawSignal(a);
     drawCar(a);
 
-    text('走った距離', W * 0.075, H * 0.135, { size: 11 * f, color: C.light, align: 'left', alpha: a });
-    text(Math.round(dist) + ' m', W * 0.075, H * 0.135 + 23 * f,
-      { size: 23 * f, weight: 700, align: 'left', alpha: a });
+    text('走った距離', W * 0.075, H * 0.135, { size: fsNote(), color: C.light, align: 'left', alpha: a });
+    var dsz = Math.max(18, 23 * f);
+    text(Math.round(dist) + ' m', W * 0.075, H * 0.135 + fsNote() * 1.9,
+      { size: dsz, weight: 700, align: 'left', alpha: a });
   }
 
   function drawSpeedometer(cx, cy, r, a, compact) {
@@ -1506,7 +1521,7 @@ body{
       ], { color: C.ink, width: major ? 1.6 : 1.1, jitter: 0.15, seed: 120 + v, alpha: a });
       if (major) {
         text(String(v), cx + Math.cos(aa) * r * 0.66, cy + Math.sin(aa) * r * 0.66,
-          { size: Math.max(8, r * 0.105), color: C.light, alpha: a });
+          { size: Math.max(9.5, r * 0.115), color: C.light, alpha: a });
       }
     }
 
@@ -1526,11 +1541,11 @@ body{
     ctx.restore();
 
     text(S.meterQ > 0.5 ? '?' : String(Math.round(val)), cx, cy + r * 0.32, {
-      size: Math.max(14, r * 0.20), weight: 700, alpha: a
+      size: Math.max(15, r * 0.21), weight: 700, alpha: a
     });
-    text('km/h', cx, cy + r * 0.56, { size: Math.max(8, r * 0.082), color: C.light, alpha: a });
+    text('km/h', cx, cy + r * 0.56, { size: Math.max(9.5, r * 0.095), color: C.light, alpha: a });
     text(S.meterQ > 0.5 ? 'この瞬間の速さは？' : '今の速さ', cx, cy - r * 1.12, {
-      size: Math.max(8, r * 0.085), weight: 700, color: C.verm, alpha: a * 0.9,
+      size: Math.max(10, r * 0.095), weight: 700, color: C.verm, alpha: a * 0.9,
       maxWidth: r * 3.4
     });
   }
@@ -1616,8 +1631,8 @@ body{
     if (c1 <= 0.01) return;
 
     var u = pillScale();
-    var fsN = Math.max(10, 10.6 * u);
-    var fsR = Math.max(12, fsN * 1.2);
+    var fsN = Math.max(11, 11.6 * u);
+    var fsR = Math.max(14, fsN * 1.15);
     /* 最終行（時速と平均の速さ）も上の計算式と同じ大きさで、朱色にする */
     var fsS = fsR;
 
@@ -1757,7 +1772,7 @@ body{
       ctx.lineTo(r.x1, gy(dv));
       ctx.stroke();
       ctx.restore();
-      text(String(dv), r.x0 - 8, gy(dv), { size: 10 * f, color: C.light, align: 'right', alpha: a });
+      text(String(dv), r.x0 - 8, gy(dv), { size: fsAxis(), color: C.light, align: 'right', alpha: a });
     });
     [10, 20, 30, 40].forEach(function (tv) {
       ctx.save();
@@ -1775,13 +1790,13 @@ body{
     /* 軸 */
     lineWithArrow(r.x0 - 10, r.yB, r.x1 + 18, r.yB, C.ink, 1.8, a);
     lineWithArrow(gx(0), r.yB + 12, gx(0), r.yT - 14, C.ink, 1.8, a);
-    text('距離（m）', gx(0) + 7, r.yT - 8, { size: 10.5 * f, color: C.light, align: 'left', alpha: a });
-    text('時間（秒）', r.x1 + 18, r.yB - 13, { size: 10.5 * f, color: C.light, align: 'right', alpha: a });
+    text('距離（m）', gx(0) + 7, r.yT - 8, { size: fsAxis(), color: C.light, align: 'left', alpha: a });
+    text('時間（秒）', r.x1 + 18, r.yB - 13, { size: fsAxis(), color: C.light, align: 'right', alpha: a });
 
     [0, 10, 20, 30, 40].forEach(function (tv) {
       var x = gx(tv);
       inkPts([[x, r.yB], [x, r.yB + 5]], { color: C.ink, width: 1.3, jitter: 0.15, seed: 40, alpha: a });
-      text(String(tv), x, r.yB + 15, { size: 10 * f, color: C.light, alpha: a });
+      text(String(tv), x, r.yB + 15, { size: fsAxis(), color: C.light, alpha: a });
     });
 
     /* 走行の曲線（記録の先端まで） */
@@ -2067,25 +2082,25 @@ body{
         var sx = X(tx);
         inkPts([[sx, yAxisY], [sx, yAxisY + 4]], { color: C.ink, width: 1.2, jitter: 0.15, seed: 60, alpha: a * 0.9 });
         text(fmtNum(tx, step), sx, yAxisY + 15, {
-          size: 10 * f, color: C.light, alpha: a,
+          size: fsAxis(), color: C.light, alpha: a,
           align: tx > S.cx + halfW * 0.5 ? 'right' : 'center'
         });
       }
-      text('x', W - 8, yAxisY - 12, { size: 12 * f, color: C.ink, align: 'right', alpha: a });
+      text('x', W - 8, yAxisY - 14, { size: fsValue(), color: C.ink, align: 'right', alpha: a });
     }
     if (yVisible) {
       for (var ty = y0g; ty <= S.cy + halfH; ty += step) {
         var sy = Y(ty);
         inkPts([[xAxisX, sy], [xAxisX - 4, sy]], { color: C.ink, width: 1.2, jitter: 0.15, seed: 70, alpha: a * 0.9 });
         if (Math.abs(ty) > step * 0.001) {
-          text(fmtNum(ty, step), xAxisX - 9, sy, { size: 10 * f, color: C.light, align: 'right', alpha: a });
+          text(fmtNum(ty, step), xAxisX - 9, sy, { size: fsAxis(), color: C.light, align: 'right', alpha: a });
         }
       }
-      text('y', xAxisX + 12, 14, { size: 12 * f, color: C.ink, alpha: a });
+      text('y', xAxisX + 14, 16, { size: fsValue(), color: C.ink, alpha: a });
     }
 
     /* タイトル */
-    text('y = x²', 16, 22, { size: 13 * f, family: MATH_FONT, color: C.light, align: 'left', alpha: a });
+    text('y = x²', 16, 24, { size: fsValue(), family: MATH_FONT, color: C.light, align: 'left', alpha: a });
 
     /* 放物線 */
     var xa = S.cx - halfW * 1.2, xb = S.cx + halfW * 1.2;
@@ -2144,8 +2159,8 @@ body{
         color: C.verm, alpha: a * S.slopeA, size: 11.5, padX: 9, padY: 5,
         border: 'rgba(217,78,65,.3)', maxW: W * 0.42
       });
-      text('(' + S.x.toFixed(1) + ', ' + py0.toFixed(1) + ')', px + 14, py + 20,
-        { size: 10 * f, color: C.light, align: 'left', alpha: a * S.slopeA });
+      text('(' + S.x.toFixed(1) + ', ' + py0.toFixed(1) + ')', px + 14, py + 22,
+        { size: fsValue(), color: C.light, align: 'left', alpha: a * S.slopeA });
     }
 
     ctx.restore();
@@ -2207,7 +2222,7 @@ body{
     var g = S.s3G || S3_G_DEF;
     var T = s3Air(g);
     var f = fx();
-    var fs = Math.max(10, 9.6 * f);
+    var fs = fsNote();
     var hr = s3RectH(), vr = s3RectV();
     var tNow = clamp(S.s3Ph, 0, 1) * T;
     var hNow = Math.max(0, s3Height(tNow, g));
@@ -2433,7 +2448,7 @@ body{
   function drawScene4(a) {
     if (a <= 0.01) return;
     var f = fx();
-    var fs = Math.max(9, 9.6 * f);
+    var fs = fsNote();
     var vs = Math.max(11, 13 * f);
     var r = s4Rect();
     var xNow = clamp(S.s4X, S4_X_MIN, S4_X_MAX);
@@ -2656,7 +2671,7 @@ body{
     var i, k;
 
     /* 見出しと数値は左上（10px 以上） */
-    var vs = Math.max(10, 11 * f);
+    var vs = fsValue();
     text('AIの学習', W * 0.035, H * 0.065,
       { size: fs, color: C.light, align: 'left', alpha: a });
     text('x = ' + xNow.toFixed(2), W * 0.035, H * 0.065 + fs * 1.75,
@@ -2670,12 +2685,12 @@ body{
     inkPts([[r.x0, r.yB], [r.x1 + 4, r.yB]],
       { color: C.light, width: 1.2, jitter: 0.1, seed: 262, alpha: a * 0.9 });
     text('x', r.x1 + fs * 0.8, r.yB + fs * 0.9,
-      { size: Math.max(10, fs * 0.95), color: C.light, alpha: a });
+      { size: fsAxis(), color: C.light, alpha: a });
     /* 軸ラベル（横＝パラメータ、縦＝誤差） */
     text('パラメータ', (r.x0 + r.x1) / 2, r.yB + fs * 2.0,
-      { size: Math.max(10, fs), color: C.light, alpha: a, maxWidth: (r.x1 - r.x0) * 0.7 });
+      { size: fsAxis(), color: C.light, alpha: a, maxWidth: (r.x1 - r.x0) * 0.7 });
     text('誤差', r.x0 - fs * 0.5, r.yT - H * 0.055,
-      { size: Math.max(10, fs), color: C.light, align: 'right', alpha: a, maxWidth: W * 0.2 });
+      { size: fsAxis(), color: C.light, align: 'right', alpha: a, maxWidth: W * 0.2 });
 
     /* 谷の曲線（墨） */
     var pts = [], N = 84;
@@ -2750,8 +2765,8 @@ body{
       ctx.arc(bxx, byy, Math.max(4.5, 5.4 * f), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-      text('谷底', bxx, byy - fs * 1.6,
-        { size: Math.max(10, 10.5 * f), color: C.verm, alpha: a * S.s5Note, maxWidth: W * 0.3 });
+      text('谷底', bxx, byy - fs * 1.8,
+        { size: fsValue(), color: C.verm, alpha: a * S.s5Note, maxWidth: W * 0.4 });
     }
   }
 
@@ -2803,7 +2818,7 @@ body{
         ctx.restore();
       }
       text('逆向きの噴射', W * 0.05, H * 0.14,
-        { size: Math.max(10, 10.5 * f), color: C.verm, alpha: a * S.s5Jet, align: 'left', maxWidth: W * 0.42 });
+        { size: fsValue(), color: C.verm, alpha: a * S.s5Jet, align: 'left', maxWidth: W * 0.5 });
     }
 
     /* ロケットの線画（機体・フィン・窓） */
@@ -2847,7 +2862,7 @@ body{
   function drawScene5(a) {
     if (a <= 0.01) return;
     var f = fx();
-    var fs = Math.max(10, 9.6 * f);
+    var fs = fsNote();
     var r = s5Rect();
     if (S.s5V > 0.01) drawS5Valley(a * S.s5V, f, fs, r);
     if (S.s5R > 0.01) drawS5Rocket(a * S.s5R, f, fs);
@@ -3419,7 +3434,7 @@ body{
     var cols = mobile ? 4 : 6, rows = mobile ? 6 : 4;
 
     /* 見出し：墨色・10px以上。320px では2行に折り返す */
-    var hfs = Math.max(10, 11 * f);
+    var hfs = fsTitle();
     var hLines = (W < 350)
       ? ['数が連続的に、滑らかに', '変化するものなら、何でも。']
       : ['数が連続的に、滑らかに変化するものなら、何でも。'];
@@ -3582,7 +3597,7 @@ body{
   /* 既存の絵：曲線・6つの点・未来へ伸びる接線 */
   function drawScene6Base(a) {
     var f = fx();
-    var fs = Math.max(10, 9.6 * f);
+    var fs = fsNote();
     var i;
 
     /* 曲線 */
@@ -3632,7 +3647,7 @@ body{
       var tx = e[0] + L / vl, ty = e[1] + m * L / vl;
       lineWithArrow(e[0], e[1], tx, ty, C.verm, Math.max(1.6, 1.9 * f), a);
       text('この先を読む', clamp(tx, W * 0.55, W * 0.98), clamp(ty - fs * 1.6, H * 0.10, H * 0.92),
-        { size: Math.max(10, 10.2 * f), color: C.verm, alpha: a * S.s6Tan, align: 'right', maxWidth: W * 0.3 });
+        { size: fsValue(), color: C.verm, alpha: a * S.s6Tan, align: 'right', maxWidth: W * 0.4 });
     }
   }
 
@@ -3676,18 +3691,20 @@ body{
     var fn = UNIT_FRAME[UNIT];
     if (fn) fn();
 
+    /* 待機パネルの readout と #nValue は、レジストリの readout / slider から
+       毎フレーム引き直す（内蔵単元も外部単元も同じ経路。未知の kind では何も書かない） */
     if (mode === 'waiting' && !promptEl.hidden) {
-      if (promptKind() === 'g') updateS3Readout();
-      else if (promptKind() === 'p') updateS4Readout();
-      else if (promptKind() === 'n') updateNiReadout();
-      else if (promptKind() === 's') updateSiReadout();
-      else if (promptKind() === 'd') updateD4Readout();
-      else if (promptKind() === 'qa') updateQaReadout();
-      else if (promptKind() === 'qf') updateQfReadout();
-      else if (promptKind() === 'qp') updateQpReadout();
-      else {
-        var val = 'x = ' + S.x.toFixed(2) + ' ／ 傾き ' + (2 * S.x).toFixed(1);
-        if (readoutEl.textContent !== val) readoutEl.textContent = val;
+      var pk = promptKind();
+      var pr = PROMPTS[pk];
+      if (pr && typeof pr.readout === 'function') pr.readout();
+      if (pr && pr.slider && nValue) {
+        var sv = pr.slider.get();
+        var stxt = pr.slider.format ? pr.slider.format(sv) : String(sv);
+        /* 単元側が readout で「°」「%」付きの値を書くことがある。
+           値と食い違うときだけ書き、単元の表記を壊さない */
+        if (!nValueMatches(nValue.textContent, sv, stxt)) {
+          nValue.textContent = String(stxt);
+        }
       }
     }
   }
@@ -3814,6 +3831,8 @@ body{
     S.q3Curve = 0; S.q3ApexA = 0; S.q3MaxA = 0;
     S.q3ArchA = 0; S.q3BridgeA = 0; S.q3LoadA = 0;
     S.q3HatchA = 1; S.q3UserX = Q3_VX;
+    /* q3-expand（平方完成）の1行ずつの表示 */
+    S.q3EqA = [0, 0, 0, 0, 0];
   }
   function resetQ4State() {
     S.q4Step = 0; S.q4Ms = 0; S.q4DishA = 1; S.q4ParA = 0; S.q4FocusA = 0;
@@ -3957,9 +3976,14 @@ body{
     if (step === 0) {
       S.q3FenceX = 1.4; S.q3PlanA = 1; S.q3DimA = 1; S.q3AreaA = 1;
     } else if (step === 1) {
+      /* 式変形（平方完成）：柵の図は出さず、式と放物線の概形だけを見せる */
+      S.q3EqA = [0, 0, 0, 0, 0];
+      S.q3FenceX = Q3_VX; S.q3PlanA = 0; S.q3DimA = 0; S.q3AreaA = 0;
+      S.q3Curve = 1; S.q3ApexA = 1;
+    } else if (step === 2) {
       S.q3FenceX = Q3_VX; S.q3PlanA = 1; S.q3DimA = 1; S.q3AreaA = 1;
       S.q3Curve = 0;
-    } else if (step === 2) {
+    } else if (step === 3) {
       S.q3FenceX = S.q3UserX; S.q3PlanA = 1; S.q3DimA = 1; S.q3AreaA = 1;
       S.q3Curve = 1; S.q3HatchA = 1; S.q3ApexA = 1;
     } else {
@@ -3971,6 +3995,7 @@ body{
     ms = ms == null ? 0 : ms;
     S.q3Step = step;
     S.q3Ms = ms;
+    if (!S.q3EqA) S.q3EqA = [0, 0, 0, 0, 0];
     S.q3PlanA = clamp(ms / 500, 0, 1);
     S.q3DimA = clamp((ms - 300) / 600, 0, 1);
     if (step === 0) {
@@ -3979,11 +4004,19 @@ body{
       S.q3FenceX = lerp(1.4, 8.6, 0.5 - 0.5 * Math.cos(u * Math.PI * 4));
       S.q3AreaA = clamp((ms - 700) / 700, 0, 1);
     } else if (step === 1) {
+      /* 平方完成の1行ずつ（音声に合わせた時刻で出す） */
+      S.q3FenceX = Q3_VX;
+      S.q3PlanA = 0; S.q3DimA = 0; S.q3AreaA = 0;
+      S.q3Curve = 1; S.q3ApexA = 1;
+      for (var ei = 0; ei < Q3_EQ_T.length; ei++) {
+        S.q3EqA[ei] = clamp((ms - Q3_EQ_T[ei]) / 420, 0, 1);
+      }
+    } else if (step === 2) {
       S.q3FenceX = Q3_VX;
       S.q3Curve = clamp((ms - 700) / 2600, 0, 1);
       S.q3ApexA = clamp((ms - 3900) / 700, 0, 1);
       S.q3MaxA = clamp((ms - 4700) / 700, 0, 1);
-    } else if (step === 2) {
+    } else if (step === 3) {
       S.q3FenceX = S.q3UserX;
       S.q3Curve = 1; S.q3HatchA = 1; S.q3AreaA = 1; S.q3ApexA = 1;
       S.q3MaxA = Math.abs(S.q3UserX - Q3_VX) <= 0.25 ? 1 : 0;
@@ -4096,7 +4129,7 @@ body{
   }
 
   /* --- 共通の下ごしらえ ----------------------------------------------- */
-  function qAxisSize() { return Math.max(8.4, 9.2 * fx()); }  function qNumSize() { return Math.max(10, 11.5 * fx()); }
+  function qAxisSize() { return fsAxis(); }  function qNumSize() { return fsValue(); }
 
   /* 右下の再生ボタン（.stage-play は右下 8px・40〜46px 角）に図を重ねないよう、
      狭い画面では図の右端をボタンの手前まで寄せる */
@@ -4668,8 +4701,9 @@ body{
         { color: C.light, width: 1, jitter: 0.08, seed: 705 + i, alpha: a * 0.55 });
     }
     if (!compact) {
-      /* 壁の線から 8px 以上離し、花壇の高さの中央に置く */
-      text('壁', ax - as * 1.1, ay - Math.max(bh * 0.5, as * 0.55),
+      /* 壁の線から 8px 以上離し、花壇の高さの中央に置く（狭幅で左にはみ出さないよう寄せる） */
+      var wallLab = '壁', wallLabW = q3Measure(wallLab, as, FONT);
+      text(wallLab, Math.max(2 + wallLabW, ax - as * 1.1), ay - Math.max(bh * 0.5, as * 0.55),
         { size: as, color: C.light, align: 'right', alpha: a * 0.8 });
     }
     /* 縦 x の寸法線（花壇の右） */
@@ -4852,12 +4886,12 @@ body{
     var ry = barY + barH + as * 2.3;
     text('x = ' + x.toFixed(1) + ' m', box.x0, ry,
       { size: num, color: C.ink, align: 'left', alpha: a });
-    text('横 20−2x = ' + q3W(x).toFixed(1) + ' m', box.x0, ry + num * 1.8,
-      { size: num, color: C.light, align: 'left', alpha: a });
-    if (box.x1 - box.x0 > 260) {
-      text('同じ柵20mでも、形で面積が変わる', box.x0, box.yB - as * 1.2,
-        { size: as, color: C.light, align: 'left', alpha: a * 0.9 });
-    }
+    text('w = 20−2x = ' + q3W(x).toFixed(1), box.x0, ry + num * 1.8,
+      { size: num, color: C.light, align: 'left', alpha: a, maxWidth: box.x1 - box.x0 });
+    /* 面積の式（柵の式から面積の式をつくる） */
+    text('S = x(20 − 2x)', box.x0, ry + num * 3.6,
+      { size: num, color: C.indigo, align: 'left', alpha: a * 0.95, family: MATH_FONT,
+        maxWidth: box.x1 - box.x0 });
   }
 
   /* q3-fence：細長い形と平たい形を交互に見せ、面積が変わることを示す */
@@ -4887,6 +4921,107 @@ body{
     q3GraphDraw(b.graph, x, a, { point: true, hot: hit, maxNote: hit });
   }
 
+  /* q3-expand：S(x)=x(20−2x) を平方完成まで1行ずつ変形して見せる */
+  var Q3_EQ_LINES = [
+    'S = x(20 − 2x)',
+    '= 20x − 2x²',
+    '= −2(x² − 10x)',
+    '= −2{(x − 5)² − 25}',
+    '= −2(x − 5)² + 50'
+  ];
+  /* 各行を出す時刻（ms）。音声は未生成（音声生成待ち）のため、読み上げ想定の間で仮置き */
+  var Q3_EQ_T = [400, 2600, 4800, 7200, 10200];
+
+  function q3ExpandBoxes() {
+    if (W < 620) {
+      return {
+        narrow: true,
+        lines: { x0: W * 0.055, x1: W * 0.945, yT: H * 0.04, yB: H * 0.60 },
+        prev: { x0: W * 0.08, x1: qSafeRight(W * 0.92), yT: H * 0.645, yB: H * 0.955 }
+      };
+    }
+    return {
+      narrow: false,
+      lines: { x0: W * 0.065, x1: W * 0.56, yT: H * 0.13, yB: H * 0.90 },
+      prev: { x0: W * 0.585, x1: qSafeRight(W * 0.96), yT: H * 0.20, yB: H * 0.88 }
+    };
+  }
+
+  /* 完成形の概形：頂点 (5,50)・軸 x=5 の小さな放物線 */
+  function q3DrawMiniParabola(box, a) {
+    if (a <= 0.01) return;
+    var f = fx(), as = qAxisSize(), num = qNumSize();
+    var xMin = Q3_XMIN, xMax = Q3_XMAX, vMax = 57, i;
+    var X = function (v) { return box.x0 + (box.x1 - box.x0) * (v - xMin) / (xMax - xMin); };
+    var Y = function (s) { return box.yB - (box.yB - box.yT) * s / vMax; };
+    var vx = X(Q3_VX), vy = Y(Q3_TOP);
+
+    /* x 軸と、軸 x=5（破線） */
+    inkPts([[box.x0, box.yB], [box.x1, box.yB]],
+      { color: C.light, width: 1.1, jitter: 0.15, seed: 760, alpha: a * 0.6 });
+    inkPts([[vx, box.yB], [vx, vy]],
+      { color: C.light, width: 1, jitter: 0.1, seed: 761, alpha: a * 0.55, dash: [3, 4] });
+
+    /* 放物線（x∈[1,9]） */
+    var pts = [];
+    for (i = 0; i <= 80; i++) {
+      var v = xMin + (xMax - xMin) * i / 80;
+      pts.push([X(v), Y(q3S(v))]);
+    }
+    inkPts(pts, { color: C.ink, width: Math.max(1.6, 1.9 * f), jitter: 0.25, seed: 762, alpha: a });
+
+    /* 頂点（朱の点）とラベル */
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = C.verm;
+    ctx.beginPath();
+    ctx.arc(vx, vy, Math.max(2.8, 3.6 * f), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    text('頂点 (5, 50)', vx + as * 0.8, vy,
+      { size: num, color: C.verm, weight: 700, align: 'left', alpha: a });
+    text('x = 5', vx + as * 0.6, box.yB - as * 1.2,
+      { size: as, color: C.light, align: 'left', alpha: a * 0.9 });
+  }
+
+  function q3DrawExpand(a) {
+    var b = q3ExpandBoxes();
+    /* 1280で約16.6px、狭幅でも12.5px。行間は文字の1.5〜1.75倍で重ねない */
+    var eqFs = Math.max(12.5, 14.2 * fx());
+    var gap = eqFs * (b.narrow ? 1.5 : 1.75);
+    var bh = b.lines.yB - b.lines.yT;
+    var need = eqFs + gap * (Q3_EQ_LINES.length - 1);
+    var y0 = b.lines.yT + Math.max(0, (bh - need) / 2) + eqFs * 0.5;
+    var i;
+
+    for (i = 0; i < Q3_EQ_LINES.length; i++) {
+      var av = S.q3EqA[i] || 0;
+      if (av <= 0.01) continue;
+      var y = y0 + gap * i;
+      var last = (i === Q3_EQ_LINES.length - 1);
+      var wpx = q3Measure(Q3_EQ_LINES[i], eqFs, MATH_FONT);
+      if (last) {
+        /* 最後の行（完成形）は朱の下地で強調する */
+        ctx.save();
+        ctx.globalAlpha = a * av * 0.10;
+        ctx.fillStyle = C.verm;
+        roundRectPath(b.lines.x0 - eqFs * 0.35, y - eqFs * 0.78,
+          wpx + eqFs * 0.7, eqFs * 1.56, eqFs * 0.3);
+        ctx.fill();
+        ctx.restore();
+      }
+      text(Q3_EQ_LINES[i], b.lines.x0, y, {
+        size: eqFs, align: 'left', alpha: a * av,
+        weight: last ? 700 : 600,
+        color: last ? C.verm : C.ink,
+        family: MATH_FONT
+      });
+    }
+
+    /* 完成形が出てから、右（狭幅は下）に概形と頂点を添える */
+    q3DrawMiniParabola(b.prev, a * (S.q3EqA[4] || 0));
+  }
+
   /* q3-arch：放物線がアーチ橋の線画へ重なり、荷重が両端へ伝わる */
   function q3ArchBox() {
     var narrow = W < 620;
@@ -4912,6 +5047,8 @@ body{
       { color: C.ink, width: Math.max(2, 2.4 * f), jitter: 0.3, seed: 741, alpha: a });
     /* 橋（橋面・橋脚・つり材） */
     var bA = a * S.q3BridgeA;
+    /* 橋面の線に文字が掛からないよう、ラベルは橋面の上へ逃がす */
+    var archLabY = Y(52.4) - num * 1.15;
     if (bA > 0.01) {
       inkPts([[X(0.3), Y(50)], [X(9.7), Y(50)]],
         { color: C.ink, width: Math.max(2.6, 3.2 * f), jitter: 0.2, seed: 742, alpha: bA });
@@ -4926,7 +5063,8 @@ body{
         inkPts([[X(hx[i]), Y(q3S(hx[i]))], [X(hx[i]), Y(50)]],
           { color: C.light, width: 1, jitter: 0.1, seed: 746 + i, alpha: bA * 0.75 });
       }
-      text('アーチ橋', X(5), Y(54.8), { size: num, color: C.ink, weight: 700, alpha: bA });
+      /* 橋面の線に文字が掛からないよう、橋面の上へ逃がす */
+      text('アーチ橋', X(5), archLabY, { size: num, color: C.ink, weight: 700, alpha: bA });
     }
     /* 荷重が両端へ伝わる矢印（アーチに沿って外向き） */
     var lA = a * S.q3LoadA;
@@ -4938,7 +5076,7 @@ body{
         lineWithArrow(X(xa), Y(q3S(xa)) + off, X(xb), Y(q3S(xb)) + off, C.verm,
           Math.max(1.5, 1.8 * f), lA);
       }
-      text('荷重', X(2.5), Y(54.8), { size: as, color: C.verm, alpha: lA });
+      text('荷重', X(2.5), archLabY, { size: as, color: C.verm, alpha: lA });
     }
   }
 
@@ -5541,8 +5679,9 @@ body{
     if (S.q3A > 0.01) {
       var s3 = S.q3Step | 0;
       if (s3 === 0) q3DrawFence(S.q3A);
-      else if (s3 === 1) q3DrawGraph(S.q3A);
-      else if (s3 === 2) q3DrawPlay(S.q3A);
+      else if (s3 === 1) q3DrawExpand(S.q3A);
+      else if (s3 === 2) q3DrawGraph(S.q3A);
+      else if (s3 === 3) q3DrawPlay(S.q3A);
       else q3DrawArch(S.q3A);
     }
     if (S.q4A > 0.01) {
@@ -5603,7 +5742,7 @@ body{
   function i1Axes(g, tMax, vMax, a, opt) {
     opt = opt || {};
     var f = clamp(W / 1000, 0.8, 1.4);
-    var as = Math.max(8.4, 9.2 * f);
+    var as = fsAxis();
     var xEnd = opt.xEnd == null ? g.x1 : clamp(opt.xEnd, g.x0, g.x1);
     var endA = opt.endA == null ? 1 : clamp(opt.endA, 0, 1);
     var X = function (t) { return g.x0 + (g.x1 - g.x0) * clamp(t / tMax, 0, 1); };
@@ -5696,8 +5835,8 @@ body{
     ctx.fill();
     ctx.restore();
     text(String(Math.round(val)), cx, cy + r * 0.48,
-      { size: Math.max(9, r * 0.36), weight: 700, alpha: a });
-    text('m/s', cx, cy + r * 0.86, { size: Math.max(8, r * 0.22), color: C.light, alpha: a });
+      { size: Math.max(13, r * 0.42), weight: 700, alpha: a });
+    text('m/s', cx, cy + r * 0.88, { size: Math.max(9.5, r * 0.26), color: C.light, alpha: a });
   }
 
   /* 車＋メーターを、いまの時刻の速さで描く（車は t=0→10 秒で右へ進む）。
@@ -5762,7 +5901,7 @@ body{
       ? Math.min(lay.car.cy + carH / 2 + Math.max(10, H * 0.075), m.Y(10) - Math.max(9, H * 0.075))
       : lay.car.cy + carH / 2 + carH * 0.55;
     text('一定の速さ 10 m/s', (lay.car.cx0 + lay.car.cx1) / 2, labelY,
-      { size: Math.max(8.6, 9.8 * f), color: C.light, alpha: a * 0.95, maxWidth: W * 0.5 });
+      { size: fsAxis(), color: C.light, alpha: a * 0.95, maxWidth: W * 0.6 });
   }
 
   /* ステップ2：速さはどんどん変わる（曲線を左から描く） */
@@ -5835,7 +5974,7 @@ body{
     pill(['短冊の合計 ' + sum.toFixed(1) + 'm'], W * 0.5, wide ? H * 0.085 : H * 0.10,
       { alpha: a, size: 11.5, weight: 700, color: C.indigo, maxW: W * 0.7 });
     text('区切り 8本 ／ 1本 = 2秒', W * 0.5, wide ? H * 0.155 : H * 0.225,
-      { size: Math.max(8.8, 9.6 * f), color: C.light, alpha: a * 0.95, maxWidth: W * 0.9 });
+      { size: fsAxis(), color: C.light, alpha: a * 0.95, maxWidth: W * 0.9 });
   }
 
   /* ステップ4：分割を細かくする（4→8→16→48、段階＋短いフェード） */
@@ -5861,7 +6000,7 @@ body{
     pill(['短冊の合計 ' + sum.toFixed(1) + 'm'], W * 0.5, wide ? H * 0.085 : H * 0.10,
       { alpha: a, size: 11.5, weight: 700, color: C.indigo, maxW: W * 0.7 });
     text('区切り ' + n + '本', W * 0.5, wide ? H * 0.155 : H * 0.225,
-      { size: Math.max(9, 10 * f), color: C.light, alpha: a * 0.95 });
+      { size: fsAxis(), color: C.light, alpha: a * 0.95 });
 
     var faEnd = clamp((S.i1Ms - 8300) / 500, 0, 1);
     if (faEnd > 0.02) {
@@ -5876,7 +6015,7 @@ body{
   function i1DrawReverse(a) {
     var narrow = W < 620;
     var f = clamp(W / 1000, 0.8, 1.4);
-    var fs = Math.max(8.4, 9.6 * f);
+    var fs = fsNote();
     var rev = clamp(S.i1Rev, 0, 1);
     var left, right, i, t;
     if (narrow) {
@@ -5951,9 +6090,9 @@ body{
     /* --- 見出しと中央の矢印 --- */
     var ttlY = narrow ? left.yT - fs * 1.2 : left.yT - fs * 1.5;
     text('距離', left.x0, ttlY,
-      { size: Math.max(9.4, 10.8 * f), weight: 700, align: 'left', alpha: a });
+      { size: fsTitle(), weight: 700, align: 'left', alpha: a });
     text('速さ', right.x0, (narrow ? right.yT - fs * 1.2 : right.yT - fs * 1.5),
-      { size: Math.max(9.4, 10.8 * f), weight: 700, align: 'left', alpha: a });
+      { size: fsTitle(), weight: 700, align: 'left', alpha: a });
 
     var aw = clamp(rev * 1.3, 0, 1);
     if (aw > 0.02) {
@@ -5961,7 +6100,7 @@ body{
         /* 中央の隙間に「微分 →」「← 積分」の横矢印を2段（意味の向きどおり）。
            微分＝距離→速さ（右向き）、積分＝速さ→距離（左向き） */
         var xl0 = left.x1, xr0 = right.x0;
-        var ls = Math.max(8.6, 9.6 * f);
+        var ls = fsNote();
         var cxm = (xl0 + xr0) / 2;
         var midY = (left.yT + left.yB) / 2;
         var rowGap = Math.max(ls * 1.6, ls + 4);      /* 2段の間隔を2px以上に */
@@ -5986,8 +6125,8 @@ body{
         var ax = W * 0.50, aw2 = W * 0.055;
         lineWithArrow(ax - aw2, H * 0.50, ax - W * 0.018, H * 0.50, C.indigo, Math.max(1.4, 1.7 * f), a * aw);
         lineWithArrow(ax + aw2, H * 0.50, ax + W * 0.018, H * 0.50, C.verm, Math.max(1.4, 1.7 * f), a * aw);
-        text('微分', ax - (aw2 + W * 0.018) / 2, H * 0.44, { size: Math.max(9.4, 10.6 * f), weight: 700, color: C.indigo, alpha: a * aw });
-        text('積分', ax + (aw2 + W * 0.018) / 2, H * 0.56, { size: Math.max(9.4, 10.6 * f), weight: 700, color: C.verm, alpha: a * aw });
+        text('微分', ax - (aw2 + W * 0.018) / 2, H * 0.44, { size: fsTitle(), weight: 700, color: C.indigo, alpha: a * aw });
+        text('積分', ax + (aw2 + W * 0.018) / 2, H * 0.56, { size: fsTitle(), weight: 700, color: C.verm, alpha: a * aw });
       }
     }
   }
@@ -6096,7 +6235,7 @@ body{
       };
     var rs = i2SliderReserve();
     if (rs > 0.5) {
-      var as = Math.max(8.4, 9.2 * clamp(W / 1000, 0.8, 1.4));
+      var as = Math.max(9.5, 9.2 * clamp(W / 1000, 0.8, 1.4));
       var yBmax = H - rs - as * 1.55;          /* x軸の「0」ラベルの下端まで収める */
       if (yBmax < b.yB) {
         var yB = yBmax;
@@ -6112,7 +6251,7 @@ body{
   /* 軸を描き、x→px / y→py の写像を返す（x:0〜2、y:0〜4） */
   function i2Axes(g, a) {
     var f = clamp(W / 1000, 0.8, 1.4);
-    var as = Math.max(8.4, 9.2 * f);
+    var as = fsAxis();
     var X = function (x) { return g.x0 + (g.x1 - g.x0) * clamp(x / I2_XMAX, 0, 1); };
     var Y = function (y) { return g.yB - (g.yB - g.yT) * clamp(y / I2_YMAX, 0, 1); };
     inkPts([[g.x0, g.yB], [g.x1, g.yB]],
@@ -6131,7 +6270,7 @@ body{
       { size: as, color: C.light, align: 'right', alpha: a });
     /* 単位は軸の端に添える（右下の再生ボタンに掛からない位置） */
     text('x', g.x1 + as * 0.35, g.yB + as * 1.0, { size: as, color: C.light, align: 'left', alpha: a });
-    text('y', g.x0 - as * 0.42, g.yT - as * 1.35,
+    text('y', g.x0 - as * 0.42, g.yT - as * 1.7,
       { size: as, color: C.light, align: 'right', alpha: a });
     return { X: X, Y: Y, fs: as };
   }
@@ -6191,7 +6330,7 @@ body{
     if (a <= 0.02) return;
     var g = i2Box();
     var f = clamp(W / 1000, 0.8, 1.4);
-    var s = Math.max(10, 11.2 * f);
+    var s = fsValue();
     if (only === 'true') {
       text('真の面積 ' + I2_TRUE.toFixed(2), W * 0.5, g.numY,
         { size: s, weight: 700, alpha: a, maxWidth: W * 0.96 });
@@ -6215,7 +6354,7 @@ body{
     if (a <= 0.02) return;
     var g = i2Box();
     var f = clamp(W / 1000, 0.8, 1.4);
-    var s = Math.max(10, 12.6 * f);
+    var s = Math.max(11, 12.6 * f);
     var rest = ' x\u00B2 dx = 8/3 \u2248 2.67';
     var bigS = s * 1.45, limS = s * 0.7;
     ctx.save();
@@ -6393,7 +6532,7 @@ body{
   /* 花瓶の置き場所。狭幅でも位置がステップ間で跳ばないよう、ほぼ同じ x に置く */
   function i3Geo(step) {
     var narrow = W < 620;
-    var as = Math.max(8.4, 9.2 * fx());
+    var as = fsAxis();
     var top = narrow ? H * 0.245 : H * 0.20;
     var bot = narrow ? H * 0.875 : H * 0.885;
     /* 3Dプリンター（step2）の狭幅は、上部の数値2行と門型フレームの上辺が
@@ -6638,7 +6777,7 @@ body{
     if (a <= 0.02) return;
     var narrow = W < 620;
     var f = fx();
-    var s = Math.max(10, 11.2 * f);
+    var s = fsValue();
     var y = narrow ? H * 0.095 : H * 0.085;
     var d = vol - I3_TRUE;
     var dS = '差 ' + (d < -0.05 ? '\u2212' : (d > 0.05 ? '+' : '')) + Math.abs(d).toFixed(1);
@@ -6660,7 +6799,7 @@ body{
     var geo = i3Geo(step);
     var f = fx();
     var as = geo.as;
-    var bs = Math.max(10, as);            /* 注記・寸法ラベルは狭幅でも 10px 以上 */
+    var bs = Math.max(11, as);            /* 注記・寸法ラベルは狭幅でも 11px 以上 */
     var k, zk, hk;
 
     if (step === 0) {
@@ -6908,7 +7047,7 @@ body{
 
   function i4Geo() {
     var narrow = W < 620;
-    var as = Math.max(10, 9.6 * fx());
+    var as = Math.max(9.5, 9.6 * fx());
     if (narrow) {
       return {
         narrow: true, as: as, numY: H * 0.082,
@@ -7410,20 +7549,20 @@ body{
     ctx.fill();
     ctx.restore();
     text('P', g.px + pr * 4.2, g.py + pr * 3.2,
-      { size: Math.max(10, 10.4 * f), weight: 700, color: C.verm, align: 'left', alpha: a });
+      { size: fsValue(), weight: 700, color: C.verm, align: 'left', alpha: a });
 
     /* 注記（あらゆる向きから光が届く） */
     var noteA = a * clamp(S.i5NoteA, 0, 1);
     if (noteA > 0.02) {
       text('物の表面の一点には、あらゆる向きから光が届く', W * 0.5, H * 0.072,
-        { size: Math.max(10, 11 * f), weight: 700, alpha: noteA, maxWidth: W * 0.94 });
+        { size: fsTitle(), weight: 700, alpha: noteA, maxWidth: W * 0.94 });
     }
 
     /* 明るさ（合計 L·cosθ の積み上げと、正規化した割合） */
     var barA = a * clamp(S.i5BarA, 0, 1);
     if (barA > 0.02) {
       var pct = Math.round(S.i5Light * 100);
-      var barFs = Math.max(10, 10.6 * f);
+      var barFs = fsValue();
       var barTextY = H * 0.144;
       text('光の合計 ' + S.i5SumL.toFixed(2) + ' ／ 明るさ ' + pct + '%',
         g.x0, barTextY,
@@ -7456,7 +7595,7 @@ body{
     var nw = W < 620;
     var top = H * 0.245, bot = H * (nw ? 0.815 : 0.885);
     var rh = (bot - top) / 3;
-    var labDy = Math.max(6.5, 7.5 * fx());
+    var labDy = Math.max(8, 9.4 * fx());
     var rows = [];
     for (var i = 0; i < 3; i++) {
       var bT = top + i * rh;
@@ -7472,8 +7611,8 @@ body{
       gx1: W * (nw ? 0.585 : 0.555),
       rows: rows,
       labDy: labDy,
-      labSize: Math.max(8.6, 9.6 * fx()),
-      numSize: Math.max(10, 10.6 * fx())
+      labSize: fsAxis(),
+      numSize: fsValue()
     };
   }
   function i5Proj(g, r, vm) {
@@ -7543,15 +7682,15 @@ body{
 
     /* 見出し */
     text('GPSが届かない宇宙では、加速度センサーが頼り', W * 0.5, H * 0.072,
-      { size: Math.max(10, 11 * f), weight: 700, alpha: a, maxWidth: W * 0.94 });
+      { size: fsTitle(), weight: 700, alpha: a, maxWidth: W * 0.94 });
 
     /* 現在の t と x */
-    var tSize = Math.max(10, 11 * f);
+    var tSize = fsValue();
     text('t = ' + tNow.toFixed(1) + ' 秒', g.gx0, H * 0.152,
       { size: tSize, weight: 700, color: C.ink, align: 'left', alpha: a });
     var xDone = (tNow >= 9.99);
     text('x = ' + i5Pos(tNow).toFixed(1) + ' m', W * 0.955, H * 0.152,
-      { size: Math.max(10, 11.5 * f), weight: 700, color: xDone ? C.verm : C.ink, align: 'right', alpha: a });
+      { size: fsValue(), weight: 700, color: xDone ? C.verm : C.ink, align: 'right', alpha: a });
 
     /* 3段のミニグラフ（加速度 → 速度 → 位置） */
     var labels = ['加速度 a(t)', '速度 v(t)', '位置 x(t)'];
@@ -7612,9 +7751,9 @@ body{
     if (allRows) {
       var r2 = g.rows[2];
       text('0', g.gx0, r2.yB + g.labDy,
-        { size: Math.max(8.4, 9 * f), color: C.light, align: 'center', alpha: a * 0.9 });
+        { size: fsAxis(), color: C.light, align: 'center', alpha: a * 0.9 });
       text('10秒', g.gx1, r2.yB + g.labDy,
-        { size: Math.max(8.4, 9 * f), color: C.light, align: 'center', alpha: a * 0.9 });
+        { size: fsAxis(), color: C.light, align: 'center', alpha: a * 0.9 });
     }
 
     /* 積み上げの縦ガイド（上の面積が下の曲線を押し上げる） */
@@ -8351,10 +8490,10 @@ body{
       var tx = x + w * 0.06 + si + w * 0.05;
       var tw = Math.max(20, w - (tx - x) - w * 0.03);
       text(I6_TYPE_TITLE[i], tx, y + h * 0.37, {
-        size: 10, align: 'left', color: color, alpha: alpha, maxWidth: tw
+        size: 10.5, align: 'left', color: color, alpha: alpha, maxWidth: tw
       });
       text(I6_TYPE_SUB[i], tx, y + h * 0.72, {
-        size: 9.4, align: 'left', color: color, alpha: alpha * 0.88, maxWidth: tw
+        size: 9.8, align: 'left', color: color, alpha: alpha * 0.88, maxWidth: tw
       });
     } else {
       var si2 = Math.min(w * 0.32, h * 0.30);
@@ -8385,7 +8524,7 @@ body{
 
     if (!mobile) {
       text('積分の使い方 5つ', W / 2, H * 0.10, {
-        size: Math.max(11, 12 * f), color: C.ink, alpha: a * 0.62, weight: 700
+        size: fsTitle(), color: C.ink, alpha: a * 0.62, weight: 700
       });
     }
 
@@ -8421,7 +8560,7 @@ body{
     var f = fx();
     var mobile = W < 560;
     var cols = mobile ? 4 : 6, rows = mobile ? 6 : 4;
-    var hfs = Math.max(10, 11 * f);
+    var hfs = fsTitle();
     var lines = (W < 350)
       ? ['小さなものを集めて、', '全体にするものなら、何でも。']
       : ['小さなものを集めて、全体にするものなら、何でも。'];
@@ -8515,7 +8654,7 @@ body{
     inkPts(pts, { color: C.ink, width: Math.max(1.7, 2.0 * f), jitter: 0.16, seed: 901, alpha: a });
 
     var rad = clamp(H * (g.narrow ? 0.058 : 0.052), 8.5, 30);
-    var fs = Math.max(8, Math.min(11.5, 10.6 * f));
+    var fs = Math.max(9.5, Math.min(12.5, 10.6 * f));
     var span = (g.x1 - g.x0) * 0.158;
     for (i = 0; i < 6; i++) {
       var p = i6RecapPt(0.10 + i * 0.158);
@@ -8545,7 +8684,7 @@ body{
       }
       i6CapIcon(i, p[0], p[1], rad * 0.70, col, a * ia);
       var labLines = g.narrow ? I6_CAP_LINES[i] : [I6_CAP_LABELS[i]];
-      var lfs = g.narrow ? fs : Math.max(9, Math.min(11.5, 11 * f));
+      var lfs = g.narrow ? fs : Math.max(9.5, Math.min(13.5, 11 * f));
       var lgap = lfs * 1.18;
       for (var li = 0; li < labLines.length; li++) {
         text(labLines[li], p[0], p[1] + rad + lfs * 0.95 + lgap * li, {
@@ -8574,7 +8713,7 @@ body{
   function i6DrawClose(a) {
     if (a <= 0.01) return;
     var f = fx();
-    var fs = Math.max(10, 10.6 * f);
+    var fs = fsTitle();
     var narrow = W < 620;
     var g = {
       x0: W * 0.09, x1: W * 0.91,
@@ -8851,7 +8990,7 @@ body{
     inkPts(pts, { color: C.ink, width: Math.max(1.7, 2.0 * f), jitter: 0.16, seed: 901, alpha: a });
 
     var rad = clamp(H * (g.narrow ? 0.058 : 0.052), 8.5, 30);
-    var fs = Math.max(8, Math.min(11.5, 10.6 * f));
+    var fs = Math.max(9, Math.min(12.5, 10.6 * f));
     var span = (g.x1 - g.x0) * 0.158;
     for (i = 0; i < 6; i++) {
       var item = data.recap[i];
@@ -10486,8 +10625,9 @@ body{
       }
     },
     {
+      /* 音声再生成待ち */
       id: 's6-many', scene: 6, dur: 26800, voiceAt: 0.3,
-      speech: '数が連続的に、滑らかに変化するものなら、何でも。速さ、加速度、電流、充電、薬の濃度、感染症の広がり、人口、気温、海面、為替、金利、利益。在庫、需要、画像の輪郭、音、熱、ロボット、ドローン、自動運転、地震、水位、植物の成長、画面のスクロール。',
+      speech: '数が連続的に、滑らかに変化するものなら、なんでも。速さ、加速度、電流、充電、薬の濃度、感染症の広がり、人口、気温、海面、為替、金利、利益。在庫、需要、画像の輪郭、音、熱、ロボット、ドローン、自動運転、地震、水位、植物の成長、画面のスクロール。',
       subCues: [4530, 15110],
       enter: function () {
         enterScene6();
@@ -10704,8 +10844,9 @@ body{
       tick: function (p, ms) { i6Tick(2, ms); }
     },
     {
+      /* 音声再生成待ち */
       id: 'i6-many', unit: 'integ', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
-      speech: '小さなものを集めて全体にする場面なら、何でも。走行距離、電気代、水道量、バッテリー、降水量、ダムの貯水、土地の面積、器の体積、3Dプリンター、橋の重心、ダムの水圧、CGの光。偏差値、品質管理、保険料、総売上、総コスト、消費カロリー、CTスキャン、薬の吸収量、音の波形、地震エネルギー、ロケット軌道、CO2排出量。',
+      speech: '小さなものを集めて全体にする場面なら、なんでも。走行距離、電気代、水道量、バッテリー、降水量、ダムの貯水、土地の面積、器の体積、3Dプリンター、橋の重心、ダムの水圧、CGの光。偏差値、品質管理、保険料、総売上、総コスト、消費カロリー、CTスキャン、薬の吸収量、音の波形、地震エネルギー、ロケット軌道、CO2排出量。',
       enter: function () { i6Enter(3); },
       tick: function (p, ms) { i6Tick(3, ms); }
     },
@@ -10718,7 +10859,7 @@ body{
   ];
 
   /* ------------------------------------------------------------------ */
-  /* 二次関数（単元3）：26ステップ                                        */
+  /* 二次関数（単元3）：27ステップ                                        */
   /*   speech / dur / voiceAt は設計書（3_ai.md §3）の記載をそのまま使う。  */
   /*   Scene 1〜5 は本描画、Scene 6 は「Scene 6 準備中」の仮描画。          */
   /* ------------------------------------------------------------------ */
@@ -10749,8 +10890,9 @@ body{
       tick: function (p, ms) { q1Tick(3, ms); }
     },
     {
+      /* 音声再生成待ち */
       id: 'q1-rain', unit: 'quad', scene: 1, dur: 16000, voiceAt: 0.3, subCues: [],
-      speech: '雨の日は、タイヤが滑りやすくなって制動距離が伸びます。同じ速さでも、止まれる距離は路面しだいなんです。',
+      speech: '雨の日は、タイヤが滑りやすくなって制動距離が伸びます。同じ速さでも、止まるまでに進む距離は路面しだいなんです。',
       enter: function () { q1Enter(4); },
       tick: function (p, ms) { q1Tick(4, ms); }
     },
@@ -10782,29 +10924,38 @@ body{
     },
     /* ---- Scene 3：限られた材料で最大をつくる ---- */
     {
+      /* 音声再生成待ち */
       id: 'q3-fence', unit: 'quad', scene: 3, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '長さ二十メートルの柵で、壁ぎわに花壇を作ります。細長くても、平たくしても、中の広さは変わります。',
+      speech: '長さ二十メートルのフェンスで、壁ぎわに花壇を作ります。細長くても、平たくしても、中の広さは変わります。',
       enter: function () { q3Enter(0); },
       tick: function (p, ms) { q3Tick(0, ms); }
     },
     {
-      id: 'q3-graph', unit: 'quad', scene: 3, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: '縦の長さと面積の関係をグラフにすると、上にふくらんだ放物線になります。いちばん広いのは、山の頂点です。',
+      id: 'q3-expand', unit: 'quad', scene: 3, dur: 14000, voiceAt: 0.3, subCues: [],
+      speech: '面積は、xかける二十ひく二x。展開すると、二十xひく二xの二乗。これを平方完成すると、マイナス二かける、xひく五の二乗、たす五十になります。',
       enter: function () { q3Enter(1); },
       tick: function (p, ms) { q3Tick(1, ms); }
+    },
+    {
+      id: 'q3-graph', unit: 'quad', scene: 3, dur: 9500, voiceAt: 0.3, subCues: [],
+      speech: '縦の長さと面積の関係をグラフにすると、上にふくらんだ放物線になります。いちばん広いのは、山の頂点です。',
+      enter: function () { q3Enter(2); },
+      tick: function (p, ms) { q3Tick(2, ms); }
     },
     {
       id: 'q3-play', unit: 'quad', scene: 3, dur: 7000, voiceAt: 0.3, subCues: [],
       interactive: true, interactiveKind: 'qf',
       speech: '縦の長さを動かして、花壇の面積がいちばん大きくなる形を探してみましょう。',
-      enter: function () { q3Enter(2); },
-      tick: function (p, ms) { q3Tick(2, ms); }
+      enter: function () { q3Enter(3); },
+      tick: function (p, ms) { q3Tick(3, ms); }
     },
     {
       id: 'q3-arch', unit: 'quad', scene: 3, dur: 8500, voiceAt: 0.3, subCues: [],
-      speech: '重さをバランスよく支える橋のアーチや、利益の最大化でも、放物線の形と頂点が活かされています。',
-      enter: function () { q3Enter(3); },
-      tick: function (p, ms) { q3Tick(3, ms); }
+      /* 音声再生成待ち：下の speech を変えたので MP3（q3-arch）は次の音声タスクで作り直す。
+         AUDIO_MS は再生成まで現行の実測値のまま据え置く。 */
+      speech: '重さをバランスよく支える橋のアーチも、放物線の形が活かされています。頂点を中心に、荷重が両端へ均等に流れるんです。',
+      enter: function () { q3Enter(4); },
+      tick: function (p, ms) { q3Tick(4, ms); }
     },
     /* ---- Scene 4：光と電波を一点に集める ---- */
     {
@@ -10878,7 +11029,8 @@ body{
     },
     {
       id: 'q6-many', unit: 'quad', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
-      speech: '二乗やカーブが関わる場面なら、何でも。ボール投げ、噴水、花火、制動距離、橋のアーチ、吊り橋、衛星アンテナ、望遠鏡、車のライト、ソーラー調理、花壇の設計、利益の計算。風の抵抗、音の集音、データ近似、AI誤差、建築の強度、跳躍の軌道、スキーのジャンプ、排水の勢い、商品の価格、電力の損失、レンズ設計、ゲーム物理。',
+      /* 音声再生成待ち */
+      speech: '二乗やカーブが関わる場面なら、なんでも。ボール投げ、噴水、花火、制動距離、橋のアーチ、吊り橋、衛星アンテナ、望遠鏡、車のライト、ソーラー調理、花壇の設計、利益の計算。風の抵抗、音の集音、データ近似、AI誤差、建築の強度、跳躍の軌道、スキーのジャンプ、排水の勢い、商品の価格、電力の損失、レンズ設計、ゲーム物理。',
       enter: function () { q6Enter(3); },
       tick: function (p, ms) { q6Tick(3, ms); }
     },
@@ -10972,15 +11124,15 @@ body{
     's4-intro': 7344, 's4-hill': 9288, 's4-slope': 8064, 's4-play': 4992,
     's5-ai': 7056, 's5-ai2': 10392, 's5-ai3': 9384, 's5-rocket': 13176,
     's6-recap': 13968, 's6-kinds-1': 16848, 's6-kinds-2': 12840,
-    's6-many': 25992, 's6-close': 14592,
-    /* 二次関数編（全26ステップ） */
-    'q1-throw': 5940, 'q1-gravity': 10476, 'q1-parabola': 7620, 'q1-brake': 8940, 'q1-rain': 8532,
-    'q2-base': 7380, 'q2-coeff': 8340, 'q2-vertex': 6516, 'q2-play': 5220,
-    'q3-fence': 9804, 'q3-graph': 9444, 'q3-play': 5940, 'q3-arch': 7956,
-    'q4-dish': 6324, 'q4-reflect': 9756, 'q4-play': 6612, 'q4-light': 10044,
-    'q5-sport': 7956, 'q5-fit1': 9684, 'q5-fit2': 10092, 'q5-residual': 11532,
-    'q6-recap': 12180, 'q6-kinds-1': 16548, 'q6-kinds-2': 9804,
-    'q6-many': 41100, 'q6-close': 9684,
+    's6-many': 36276, 's6-close': 14592,
+    /* 二次関数編（全27ステップ） */
+    'q1-throw': 5916, 'q1-gravity': 10308, 'q1-parabola': 7620, 'q1-brake': 8964, 'q1-rain': 9180,
+    'q2-base': 7428, 'q2-coeff': 8412, 'q2-vertex': 6372, 'q2-play': 5244,
+    'q3-fence': 9804, 'q3-expand': 15708, 'q3-graph': 9276, 'q3-play': 5892, 'q3-arch': 10356,
+    'q4-dish': 6300, 'q4-reflect': 9588, 'q4-play': 6636, 'q4-light': 10092,
+    'q5-sport': 8052, 'q5-fit1': 9708, 'q5-fit2': 9876, 'q5-residual': 11292,
+    'q6-recap': 12108, 'q6-kinds-1': 16308, 'q6-kinds-2': 9852,
+    'q6-many': 40092, 'q6-close': 9708,
     /* 積分編（全27ステップ） */
     'i1-const': 8388, 'i1-accel': 8868, 'i1-strips': 10692, 'i1-fine': 10212,
     'i1-reverse': 9420, 'i2-intro': 10404, 'i2-rough': 8100, 'i2-refine': 9924,
@@ -10988,7 +11140,7 @@ body{
     'i3-3dp': 9132, 'i3-play': 7452, 'i4-intro': 7884, 'i4-area': 8580,
     'i4-use': 9684, 'i4-play': 6612, 'i5-cg1': 11388, 'i5-cg2': 10020,
     'i5-space1': 10428, 'i5-space2': 13020, 'i6-recap': 13788, 'i6-kinds-1': 16308,
-    'i6-kinds-2': 11868, 'i6-many': 41676, 'i6-close': 11220
+    'i6-kinds-2': 11868, 'i6-many': 41652, 'i6-close': 11220
   };
   function slotOf(st) {
     var slot = Math.max(st.dur, (st.voiceAt || 0) * 1000 + (AUDIO_MS[st.id] || 0) + 260);
@@ -11329,8 +11481,9 @@ body{
 
   function setMode(m) {
     mode = m;
-    /* 再生中・一時停止中・体験待ち中だけ「単元を選ぶ」を出す */
-    if (backToUnitsBtn) backToUnitsBtn.hidden = !(m === 'playing' || m === 'paused' || m === 'waiting');
+    /* 再生中・一時停止中・体験待ち中・終了画面で「単元を選ぶ」を出す
+       （終了画面は #end が被さるので、その下のヘッダーからも戻れるようにする） */
+    if (backToUnitsBtn) backToUnitsBtn.hidden = !(m === 'playing' || m === 'paused' || m === 'waiting' || m === 'ended');
     /* 単元の選択画面（idle）では、前の単元のプレイヤーUIを残さない */
     var showChrome = (m === 'playing' || m === 'paused' || m === 'waiting' || m === 'ended');
     if (seekRow) seekRow.hidden = !showChrome;
@@ -11590,6 +11743,19 @@ body{
   function promptKind() {
     var st = STEPS[idx];
     return (st && st.interactiveKind) ? st.interactiveKind : 'x';
+  }
+
+  /* 待機パネルの #nValue が、スライダーの現在値ともう合っているか。
+     単元側が「45°」「50%」のように単位を付けて書いている場合は一致とみなす
+     （コアの総入れ替えで単元の表記を壊さないため） */
+  function nValueMatches(text, v, fmt) {
+    var s = String(text == null ? '' : text).replace(/\u2212/g, '-');
+    if (fmt != null && s === String(fmt)) return true;
+    var m = /[-+]?[0-9]*\.?[0-9]+/.exec(s);
+    if (!m) return false;
+    var n = parseFloat(m[0]);
+    if (!isFinite(n) || !isFinite(v)) return false;
+    return Math.abs(n - v) < 1e-6 || Math.abs(n - v * 100) < 1e-6;
   }
 
   function updateS3Readout() {

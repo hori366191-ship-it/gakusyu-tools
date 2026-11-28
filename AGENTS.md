@@ -130,6 +130,8 @@ clasp.cmd -A "<AUTH_FILE>" login                          # 専用authの再認�
 
 ## 検証方法（site を含む）
 
+- app14のナレーションは生成前にVOICEVOXの `kana` で発音監査し、誤読しやすい語は言い換える（既知例: `docs/app14-発音チェック.md`）。キャンバス文字は軸11px・主要数値14px・見出し16px以上（1280）を守る。
+
 ### オフラインテスト（`scripts/tests`）
 
 - 認証・冪等性・上限・moderation・legacy の回帰は、`scripts/tests` 配下の Node 回帰テストでオフライン検証する（外部API・Drive・GAS実行を呼ばず、fake/スタブで検証）
