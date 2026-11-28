@@ -4,6 +4,7 @@ import { detailsFor } from './observations.mjs';
 import { moonReadings, moonsOf } from './moons.mjs';
 import { moonMemos } from './moon-observations.mjs';
 import { moonMapNote } from './moon-maps.mjs';
+import { GLOSSARY } from './glossary.mjs';
 
 const $ = id => document.getElementById(id);
 const learn = $('learn-dialog'), help = $('help-dialog');
@@ -17,15 +18,43 @@ let flight;
 
 const visualSources = {
   mercury: '観測地図：MESSENGERのモノクロ観測。表示色は調整しています。',
-  venus: '「あかつき」が紫外線で捉えた雲頂を着色しました。その観測画像を参照に、観測できなかった部分だけを画像生成AIで補っています。補完部分は実際の観測ではありません。',
+  venus: '「あかつき」が紫外線で捉えた雲頂{{cloudTop}}を着色しました。その観測画像を参照に、観測できなかった部分だけを画像生成AIで補っています。補完部分は実際の観測ではありません。',
   earth: '観測地図：NASAの2004年7月の合成画像。雲と大気はシミュレーションです。',
-  mars: '観測地図：Viking探査機の画像をつないで着色した全球地図です。',
-  jupiter: '観測地図：Cassiniが2000年に撮影した雲頂。見た目の色に近づけた合成画像です。',
-  saturn: '観測地図：ハッブル宇宙望遠鏡が捉えた雲頂。環に隠れた部分などは生成描画で補っています。',
-  uranus: '観測地図：ハッブル宇宙望遠鏡が捉えた雲頂。観測範囲外は生成描画で補っています。',
-  neptune: '観測地図：ハッブル宇宙望遠鏡が捉えた雲頂。観測範囲外は生成描画で補っています。',
+  mars: '観測地図：Viking探査機の画像をつないで着色した天体全体の地図です。',
+  jupiter: '観測地図：Cassiniが2000年に撮影した雲頂{{cloudTop}}。見た目の色に近づけた合成画像です。',
+  saturn: '観測地図：ハッブル宇宙望遠鏡が捉えた雲頂{{cloudTop}}。環に隠れた部分などは生成描画で補っています。',
+  uranus: '観測地図：ハッブル宇宙望遠鏡が捉えた雲頂{{cloudTop}}。観測範囲外は生成描画で補っています。',
+  neptune: '観測地図：ハッブル宇宙望遠鏡が捉えた雲頂{{cloudTop}}。観測範囲外は生成描画で補っています。',
 };
 const chart = createOrbitChart($('orbit-chart'), $('chart-frame'), $('inner-zoom'));
+
+const TERM_TOKEN = /\{\{([a-zA-Z][\w-]*)\}\}/g;
+
+// 二重中括弧の用語キーを本文と用語ボタンに分けて描く。未定義のキーは語だけ残す（fail-open）。
+export function renderRich(host, text) {
+  host.replaceChildren();
+  const source = String(text ?? '');
+  let cursor = 0;
+  for (const match of source.matchAll(TERM_TOKEN)) {
+    host.append(source.slice(cursor, match.index));
+    cursor = match.index + match[0].length;
+    const entry = GLOSSARY[match[1]];
+    if (!entry) {
+      console.warn(`Solar Explorer: 未定義の用語キー ${match[1]}`);
+      continue;
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'term';
+    button.dataset.term = match[1];
+    button.setAttribute('aria-label', `用語の説明: ${entry.term}`);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.textContent = '?';
+    host.append(button);
+  }
+  host.append(source.slice(cursor));
+  return host;
+}
 
 function show(dialog) {
   if (dialog.open) return;
@@ -46,9 +75,9 @@ function renderDetails(entry) {
     const section = document.createElement('section');
     section.className = 'learn-detail';
     const subheading = document.createElement('h4');
-    subheading.textContent = title;
+    renderRich(subheading, title);
     const copy = document.createElement('p');
-    copy.textContent = text;
+    renderRich(copy, text);
     section.append(subheading, copy);
     host.append(section);
   }
@@ -78,11 +107,11 @@ function openMemo(body, inRange) {
   }
   $('learn-kind').textContent = `${body.kind} / ${body.en}`;
   $('learn-title').textContent = body.name;
-  $('learn-intro').textContent = memo.intro;
+  renderRich($('learn-intro'), memo.intro);
   const visual = $('learn-visual');
   const moonSource = parent && moonMapNote(body.id);
-  visual.textContent = parent ? moonSource.note
-    : visualSources[body.id] || '描画：天体の見え方をコードで再現したモデルです。';
+  renderRich(visual, parent ? moonSource.note
+    : visualSources[body.id] || '描画：天体の見え方をコードで再現したモデルです。');
   if (moonSource?.href || visualSources[body.id]) {
     const sourceLink = document.createElement('a');
     sourceLink.href = moonSource?.href || `../credits.html#solar-${body.id}`;
@@ -100,14 +129,14 @@ function openMemo(body, inRange) {
   const values = (parent ? moonReadings(body, parent.name) : readingsFor(body)).map(([term, value]) => {
     const item = document.createElement('div');
     const dt = document.createElement('dt'), dd = document.createElement('dd');
-    dt.textContent = term;
+    renderRich(dt, term);
     dd.textContent = value;
     item.append(dt, dd);
     return item;
   });
   $('learn-values').replaceChildren(...values);
-  $('learn-task').textContent = memo.task;
-  $('learn-why').textContent = memo.why;
+  renderRich($('learn-task'), memo.task);
+  renderRich($('learn-why'), memo.why);
   $('edge-on').hidden = !flight || body.id !== 'saturn';
   $('edge-on').textContent = flight?.ringEdgeOn() ? '環を斜めから見る →' : '環を横から見る →';
   renderDetails(parent ? memo : detailsFor(body.id));
@@ -156,6 +185,38 @@ for (const body of BODIES) {
 }
 
 $('help-open').addEventListener('click', () => show(help));
+const termDialog = $('term-dialog'), termTitle = $('term-title'), termText = $('term-text'), termSource = $('term-source');
+let termOpener = null;
+document.addEventListener('click', event => {
+  if (!(event.target instanceof Element)) return;
+  const trigger = event.target.closest('[data-term]');
+  if (!trigger || termDialog.open) return;
+  const entry = GLOSSARY[trigger.dataset.term];
+  if (!entry) return;
+  termOpener = trigger;
+  termTitle.textContent = entry.term;
+  termText.textContent = entry.text;
+  if (entry.href) {
+    termSource.href = entry.href;
+    termSource.hidden = false;
+  } else {
+    termSource.removeAttribute('href');
+    termSource.hidden = true;
+  }
+  termDialog.showModal();
+});
+termDialog.addEventListener('close', () => {
+  const opener = termOpener;
+  termOpener = null;
+  if (opener?.isConnected) opener.focus();
+});
+termDialog.addEventListener('click', event => {
+  if (event.target !== termDialog) return;
+  const rect = termDialog.getBoundingClientRect();
+  const outside = event.clientX < rect.left || event.clientX > rect.right
+    || event.clientY < rect.top || event.clientY > rect.bottom;
+  if (outside) termDialog.close();
+});
 coverage.addEventListener('toggle', () => {
   if (coverage.open && coverage.dataset.moon && !coverageImage.hasAttribute('src')) {
     coverageImage.src = new URL(`./textures/moons/${coverage.dataset.moon}-coverage.png`, import.meta.url).href;

@@ -82,6 +82,8 @@ test('parent to satellite camera arcs are continuous at the guide, keep clearanc
   }
 });
 
+const plain = text => text.replace(/\{\{[a-zA-Z][\w-]*\}\}/g, '');
+
 test('all satellite observation memos are attributable and show centre distance and period', async () => {
   const { MOONS, moonReadings } = await moons;
   const { moonMemos } = await memos;
@@ -91,9 +93,15 @@ test('all satellite observation memos are attributable and show centre distance 
     assert.equal(items.length, 2);
     assert.ok(items.every(({ title, text }) => title && text));
     assert.ok(sources.every(({ href }) => /^https:\/\/(science\.nasa\.gov|ssd\.jpl\.nasa\.gov)\//.test(href)));
-    const values = moonReadings(body, '親惑星名');
-    assert.equal(values.length, 4);
-    assert.match(values[2][0], /親惑星中心/);
-    assert.match(values[3][1], body.id === 'triton' ? /逆行/ : /日|時間/);
+    const values = moonReadings(body, '惑星名');
+    const labels = values.map(([label]) => plain(label));
+    assert.equal(labels[0], '惑星');
+    assert.equal(labels[1], '平均半径');
+    assert.match(labels[2], /^軌道長半径（惑星中心から）/);
+    assert.equal(labels.at(-1), '公転周期');
+    const temperatures = values.filter(([label]) => /気温|温度/.test(label));
+    assert.equal(temperatures.length, { moon: 2, enceladus: 1, triton: 1 }[body.id] ?? 0, body.id);
+    for (const [, value] of temperatures) assert.match(value, /^約?-?[\d,]+ ℃$/u);
+    assert.match(values.at(-1)[1], body.id === 'triton' ? /逆向き/ : /日|時間/);
   }
 });

@@ -154,6 +154,21 @@
 .solar-app .dialog-copy { color: var(--muted); margin: 12px 0 15px; }
 .solar-app .visual-note { color: var(--muted); font-size: 11px; margin: -5px 0 13px; }
 .visual-note a { margin-inline-start: .55em; text-underline-offset: .18em; }
+.solar-app .term {
+  position: relative; display: inline-grid; place-items: center; width: 1rem; height: 1rem; padding: 0;
+  margin-inline-start: .16em; border: 1px solid currentColor; border-radius: 50%;
+  color: var(--accent); background: transparent; font: 700 .7em/1 system-ui, sans-serif;
+  vertical-align: baseline; opacity: .8;
+}
+/* 見た目の丸は変えず、指で押しやすいように当たり判定だけ広げる。 */
+.solar-app .term::after { content: ''; position: absolute; inset: -8px; }
+.solar-app .term:hover, .solar-app .term:focus-visible { opacity: 1; border-color: var(--accent); }
+.readings dt .term { vertical-align: -.1em; }
+#term-dialog { width: min(360px, calc(100% - 26px)); max-width: 360px; }
+#term-dialog .dialog-head { padding-bottom: 9px; border-bottom: 1px solid var(--border); }
+#term-dialog .dialog-copy { margin: 12px 0 0; }
+#term-dialog .term-source { margin: 10px 0 0; font-size: 12px; }
+#term-dialog .term-source a { color: var(--accent); text-underline-offset: .18em; }
 .learn-coverage { margin: -4px 0 13px; color: var(--muted); font-size: 12px; }
 .learn-coverage summary { cursor: pointer; padding: 6px 0; }
 .learn-coverage figure { margin: 2px 0 0; }

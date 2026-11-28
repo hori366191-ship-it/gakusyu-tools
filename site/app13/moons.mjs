@@ -1,4 +1,4 @@
-import { AU_KM, orbitalPoint, RAD, TAU } from './bodies.mjs';
+import { AU_KM, formatTemperature, orbitalPoint, RAD, TAU } from './bodies.mjs';
 
 export const MOON_ORBITS = 'https://ssd.jpl.nasa.gov/sats/elem/';
 export const MOON_RADII = 'https://ssd.jpl.nasa.gov/sats/phys_par/';
@@ -16,7 +16,10 @@ function moon(parentId, id, name, km, aKm, e, i, node, peri, phase, period, colo
 }
 
 export const MOONS = Object.freeze([
-  moon('earth', 'moon', '月', 1737.4, 384400, .0554, 5.16, 125.08, 318.15, 135.27, 27.322, '#beb6ab', 'maria', { frame: 'ecliptic' }),
+  moon('earth', 'moon', '月', 1737.4, 384400, .0554, 5.16, 125.08, 318.15, 135.27, 27.322, '#beb6ab', 'maria', {
+    frame: 'ecliptic',
+    temperatures: { href: 'https://science.nasa.gov/moon/facts/', items: [{ label: '最高気温（地表）', value: 127 }, { label: '最低気温（地表）', value: -173 }] },
+  }),
   moon('mars', 'phobos', 'フォボス', 11.08, 9375, .015, 1.1, 169.2, 216.3, 189.7, .3187, '#aca092', 'rock', { shape: [1.21, .81, 1.02], crater: .40 }),
   moon('mars', 'deimos', 'ダイモス', 6.2, 23457, 0, 1.8, 54.3, 0, 205, 1.2625, '#b8a59a', 'rock', { shape: [1.21, .90, .92] }),
   moon('jupiter', 'io', 'イオ', 1821.49, 421800, .004, 0, 0, 49.1, 330.9, 1.762732, '#e8c871', 'volcanic'),
@@ -24,7 +27,9 @@ export const MOONS = Object.freeze([
   moon('jupiter', 'ganymede', 'ガニメデ', 2631.2, 1070400, .001, .2, 58.5, 198.3, 324.8, 7.155588, '#b7a595', 'mixed'),
   moon('jupiter', 'callisto', 'カリスト', 2410.3, 1882700, .007, .3, 309.1, 43.8, 87.4, 16.69044, '#a49888', 'craters'),
   moon('saturn', 'mimas', 'ミマス', 198.2, 186000, .020, 1.6, 66.2, 160.4, 275.3, .942422, '#bdbfc1', 'craters', { crater: .33 }),
-  moon('saturn', 'enceladus', 'エンケラドゥス', 252.1, 238400, .005, 0, 0, 119.5, 57, 1.370218, '#e1e7e9', 'fractured'),
+  moon('saturn', 'enceladus', 'エンケラドゥス', 252.1, 238400, .005, 0, 0, 119.5, 57, 1.370218, '#e1e7e9', 'fractured', {
+    temperatures: { href: 'https://science.nasa.gov/saturn/moons/enceladus/', items: [{ label: '表面温度', value: -201, approx: true }] },
+  }),
   moon('saturn', 'tethys', 'テティス', 531.1, 295000, .001, 1.1, 273, 335.3, 0, 1.887802, '#c6c8c2', 'craters', { crater: .39 }),
   moon('saturn', 'dione', 'ディオネ', 561.4, 377700, .002, 0, 0, 116, 212, 2.736916, '#bfc6c8', 'fractured'),
   moon('saturn', 'rhea', 'レア', 763.5, 527200, .001, .3, 133.7, 44.3, 31.5, 4.517503, '#c7c9c9', 'craters'),
@@ -35,7 +40,9 @@ export const MOONS = Object.freeze([
   moon('uranus', 'umbriel', 'ウンブリエル', 584.7, 265986, .004, .1, 174.8, 183.4, 253, 4.144177, '#92939b', 'craters'),
   moon('uranus', 'titania', 'チタニア', 788.9, 436298, .002, .1, 29.5, 184, 68.1, 8.705869, '#b8b3b1', 'mixed'),
   moon('uranus', 'oberon', 'オベロン', 761.4, 583511, .002, .1, 76.8, 132.2, 143.6, 13.463237, '#b1a9a6', 'craters'),
-  moon('neptune', 'triton', 'トリトン', 1352.6, 354800, 0, 157.3, 177.7, 0, 63, 5.8792, '#d6bcba', 'mixed'),
+  moon('neptune', 'triton', 'トリトン', 1352.6, 354800, 0, 157.3, 177.7, 0, 63, 5.8792, '#d6bcba', 'mixed', {
+    temperatures: { href: 'https://science.nasa.gov/neptune/neptune-facts/', items: [{ label: '表面温度', value: -235, approx: true }] },
+  }),
   moon('neptune', 'nereid', 'ネレイド', 170, 5513900, .751, 5.1, 319.5, 296.8, 318.5, 360.133039, '#a8a6ad', 'craters', { frame: 'ecliptic', synchronous: false }),
 ]);
 
@@ -69,10 +76,12 @@ export function moonOrbitNormal(body) {
 export function moonReadings(body, parentName) {
   const format = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
   const hours = body.period < 1;
+  const temperatures = (body.temperatures?.items ?? []).map(({ label, value, approx }) => [label, formatTemperature({ value, approx })]);
   return [
-    ['親惑星', parentName],
+    ['惑星', parentName],
     ['平均半径', `${format.format(body.km)} km`],
-    ['軌道長半径（親惑星中心から）', `${format.format(body.aKm)} km`],
-    ['親惑星を回る周期', `${format.format(body.period * (hours ? 24 : 1))} ${hours ? '時間' : '日'}${body.i > 90 ? '（逆行）' : ''}`],
+    ['軌道長半径（惑星中心から）{{semimajor}}', `${format.format(body.aKm)} km`],
+    ...temperatures,
+    ['公転周期', `${format.format(body.period * (hours ? 24 : 1))} ${hours ? '時間' : '日'}${body.i > 90 ? '（逆向き）' : ''}`],
   ];
 }
