@@ -3625,29 +3625,9 @@ body{
     ctx.fillRect(0, 0, W, H);
     if (paperTex) ctx.drawImage(paperTex, 0, 0, W, H);
 
-    if (UNIT === 'integ') {
-      /* シーン1〜6はすべて本描画 */
-      if (S.iScene === 1) i1DrawScene(S.i1A);
-      else if (S.iScene === 2) i2DrawScene(S.i2A);
-      else if (S.iScene === 3) i3DrawScene(S.i3A);
-      else if (S.iScene === 4) i4DrawScene(S.i4A);
-      else if (S.iScene === 5) i5DrawScene(S.i5A);
-      else if (S.iScene === 6) i6DrawScene(S.i6A);
-    } else {
-      if (S.carA > 0.01) drawCarScene(S.carA);
-      if (S.graphA > 0.01) drawGraph1(S.graphA);
-      if (S.parA > 0.01) drawScene2(S.parA);
-      if (S.s3A > 0.01) drawScene3(S.s3A);
-      if (S.s4A > 0.01) drawScene4(S.s4A);
-      if (S.s5A > 0.01) drawScene5(S.s5A);
-      if (S.s6A > 0.01) drawScene6(S.s6A);
-
-      /* メーターは車の場面とグラフの場面で同じ位置に置き、同じ走行としてつなぐ */
-      var meterA = Math.max(S.carA, S.meterA);
-      if (meterA > 0.01) {
-        drawSpeedometer(W * 0.83, H * 0.42, Math.min(W * 0.13, H * 0.25), meterA, S.meterA > 0.5);
-      }
-    }
+    /* 単元ごとの本描画はレジストリから呼ぶ（未知の単元は何も描かない） */
+    var fn = UNIT_FRAME[UNIT];
+    if (fn) fn();
 
     if (mode === 'waiting' && !promptEl.hidden) {
       if (promptKind() === 'g') updateS3Readout();
@@ -3661,6 +3641,37 @@ body{
       }
     }
   }
+
+  /* 微分の本描画（元の draw() の else 側をそのまま切り出したもの） */
+  function drawDiffFrame() {
+    if (S.carA > 0.01) drawCarScene(S.carA);
+    if (S.graphA > 0.01) drawGraph1(S.graphA);
+    if (S.parA > 0.01) drawScene2(S.parA);
+    if (S.s3A > 0.01) drawScene3(S.s3A);
+    if (S.s4A > 0.01) drawScene4(S.s4A);
+    if (S.s5A > 0.01) drawScene5(S.s5A);
+    if (S.s6A > 0.01) drawScene6(S.s6A);
+
+    /* メーターは車の場面とグラフの場面で同じ位置に置き、同じ走行としてつなぐ */
+    var meterA = Math.max(S.carA, S.meterA);
+    if (meterA > 0.01) {
+      drawSpeedometer(W * 0.83, H * 0.42, Math.min(W * 0.13, H * 0.25), meterA, S.meterA > 0.5);
+    }
+  }
+
+  /* 積分の本描画（元の draw() の integ 側をそのまま切り出したもの） */
+  function drawIntegFrame() {
+    /* シーン1〜6はすべて本描画 */
+    if (S.iScene === 1) i1DrawScene(S.i1A);
+    else if (S.iScene === 2) i2DrawScene(S.i2A);
+    else if (S.iScene === 3) i3DrawScene(S.i3A);
+    else if (S.iScene === 4) i4DrawScene(S.i4A);
+    else if (S.iScene === 5) i5DrawScene(S.i5A);
+    else if (S.iScene === 6) i6DrawScene(S.i6A);
+  }
+
+  /* 単元キー → フレーム描画（関数宣言の巻き上げ後、実行時に初期化する） */
+  var UNIT_FRAME = { diff: drawDiffFrame, integ: drawIntegFrame };
 
   /* 積分ステップの enter / tick（該当シーンのアルファを立てる） */
   function enterInteg(n) {
@@ -8322,45 +8333,9 @@ body{
     if (stageSlider && !stageSlider.hidden) stageSlider.hidden = true;
   }
 
-  function goStep(i) {
-    cancelSpeech();
-    if (i >= STEPS.length) { finish(); return; }
-    if (i < 0) i = 0;
-    var prevScene = (STEPS[idx] && STEPS[idx] !== STEPS[i]) ? STEPS[idx].scene : null;
-    idx = i;
-    var st = STEPS[idx];
-    elapsed = 0;
-    seekDragging = false;
-    seekResume = false;
-    hidePrompt();
-    endOverlay.hidden = true;
-    startOverlay.hidden = true;
-    /* シーンをまたぐ時に前のシーンの絵を残さない */
-    if (UNIT === 'integ') {
-      /* 積分は仮描画。微分の絵を落とし、該当シーンのアルファだけを立てる */
-      S.parAT = 0;
-      S.carAT = 0;
-      S.graphAT = 0;
-      S.meterAT = 0;
-      S.secAT = 0;
-      S.limitAT = 0;
-      S.pAT = 0;
-      S.qAT = 0;
-      S.s3AT = 0;
-      resetScene3();
-      resetScene4();
-      resetScene5();
-      resetScene6();
-      S.i1AT = (st.scene === 1) ? 1 : 0;
-      S.i2AT = (st.scene === 2) ? 1 : 0;
-      S.i3AT = (st.scene === 3) ? 1 : 0;
-      S.i4AT = (st.scene === 4) ? 1 : 0;
-      S.i5AT = (st.scene === 5) ? 1 : 0;
-      S.i6AT = (st.scene === 6) ? 1 : 0;
-      S.iScene = st.scene;
-      /* 体験の境界線はステップを離れたら初期値へ戻す */
-      S.i4X = 60; S.i4UserX = 60;
-    } else if (st.scene === 1) {
+  /* 微分：ステップ移動時のシーン別リセット（元の goStep の else 側をそのまま切り出したもの） */
+  function resetStepDiff(st) {
+    if (st.scene === 1) {
       S.parA = 0;
       S.parAT = 0;
       resetScene3();
@@ -8409,6 +8384,54 @@ body{
       S.s3AT = 0;
       resetScene4();
     }
+  }
+
+  /* 積分：ステップ移動時のシーン別リセット（元の goStep の integ 側をそのまま切り出したもの） */
+  function resetStepInteg(st) {
+    /* 積分は仮描画。微分の絵を落とし、該当シーンのアルファだけを立てる */
+    S.parAT = 0;
+    S.carAT = 0;
+    S.graphAT = 0;
+    S.meterAT = 0;
+    S.secAT = 0;
+    S.limitAT = 0;
+    S.pAT = 0;
+    S.qAT = 0;
+    S.s3AT = 0;
+    resetScene3();
+    resetScene4();
+    resetScene5();
+    resetScene6();
+    S.i1AT = (st.scene === 1) ? 1 : 0;
+    S.i2AT = (st.scene === 2) ? 1 : 0;
+    S.i3AT = (st.scene === 3) ? 1 : 0;
+    S.i4AT = (st.scene === 4) ? 1 : 0;
+    S.i5AT = (st.scene === 5) ? 1 : 0;
+    S.i6AT = (st.scene === 6) ? 1 : 0;
+    S.iScene = st.scene;
+    /* 体験の境界線はステップを離れたら初期値へ戻す */
+    S.i4X = 60; S.i4UserX = 60;
+  }
+
+  /* 単元キー → ステップ移動時リセット（関数宣言の巻き上げ後、実行時に初期化する） */
+  var UNIT_STEP_RESET = { diff: resetStepDiff, integ: resetStepInteg };
+
+  function goStep(i) {
+    cancelSpeech();
+    if (i >= STEPS.length) { finish(); return; }
+    if (i < 0) i = 0;
+    var prevScene = (STEPS[idx] && STEPS[idx] !== STEPS[i]) ? STEPS[idx].scene : null;
+    idx = i;
+    var st = STEPS[idx];
+    elapsed = 0;
+    seekDragging = false;
+    seekResume = false;
+    hidePrompt();
+    endOverlay.hidden = true;
+    startOverlay.hidden = true;
+    /* シーンをまたぐ時に前のシーンの絵を残さない（単元ごとのリセットはレジストリから呼ぶ） */
+    var resetStep = UNIT_STEP_RESET[UNIT];
+    if (resetStep) resetStep(st);
     if (st.scene !== 4) resetScene4();
     if (st.scene !== 5) resetScene5();
     if (st.scene !== 6) resetScene6();
