@@ -14163,34 +14163,19 @@ body{
     }
   }
 
-  /* --- 発話の文字位置から点灯時刻を概算する ------------------------- */
-  function cxCueTimes(say, audioMs, offsetMs, keys) {
-    var n = say.length, out = [], from = 0, i, at;
-    for (i = 0; i < keys.length; i++) {
-      at = say.indexOf(keys[i], from);
-      if (at < 0) at = from;
-      out.push(Math.round(offsetMs + audioMs * (at / Math.max(1, n))));
-      from = at + keys[i].length;
-    }
-    return out;
-  }
-
   var CX6_SAY_RECAP = '九十度回転のアイ、図形のかけ算回転、交流電気のズレ、マンデルブロの軌跡、揺れの安定判定、量子コンピュータ。どれも複素数が支えていました。';
   var CX6_SAY_K1 = '複素数の使い方は、大きく五つあります。一つ目は、図形の回転や拡大をシンプルなかけ算で表すこと。二つ目は、交流電気や電波の「強さとズレ」を一つの数にまとめること。三つ目は、振動や制御が安全に収まるか見極めること。';
   var CX6_SAY_K2 = '四つ目は、複雑な波を分解して通信や音声処理に使うこと。五つ目は、量子の世界やフラクタルの法則を記述することです。';
   var CX6_SAY_MANY = '回転や波や振動を精密に扱う場面なら、なんでも。交流回路、送電網、モーター制御、スマホ通信、Wi-Fi変調、フーリエ変換、音声フィルタ、ノイズ除去、画像回転、3D姿勢、ドローン安定、航空機制御。ロボット制御、橋の耐震、流体力学、翼の揚力、MRI画像、レーダー処理、光学設計、量子計算、素粒子物理、フラクタル、半導体設計、自動運転。';
 
-  var CX6_RECAP_T = cxCueTimes(CX6_SAY_RECAP, CX_AUDIO['cx6-recap'], 300,
-    ['九十度回転のアイ', '図形のかけ算回転', '交流電気のズレ', 'マンデルブロの軌跡', '揺れの安定判定', '量子コンピュータ']);
-  var CX6_K1_T = cxCueTimes(CX6_SAY_K1, CX_AUDIO['cx6-kinds-1'], 300,
-    ['一つ目は', '二つ目は', '三つ目は']);
-  var CX6_K2_T = cxCueTimes(CX6_SAY_K2, CX_AUDIO['cx6-kinds-2'], 300,
-    ['四つ目は', '五つ目は']);
-  var CX6_EX_T = cxCueTimes(CX6_SAY_MANY, CX_AUDIO['cx6-many'], 300,
-    ['交流回路', '送電網', 'モーター制御', 'スマホ通信', 'Wi-Fi変調', 'フーリエ変換',
-      '音声フィルタ', 'ノイズ除去', '画像回転', '3D姿勢', 'ドローン安定', '航空機制御',
-      'ロボット制御', '橋の耐震', '流体力学', '翼の揚力', 'MRI画像', 'レーダー処理',
-      '光学設計', '量子計算', '素粒子物理', 'フラクタル', '半導体設計', '自動運転']);
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var CX6_RECAP_T = [300, 2480, 4580, 6420, 8340, 10240];
+  var CX6_K1_T = [4560, 10060, 14980];
+  var CX6_K2_T = [300, 5960];
+  var CX6_EX_T = [
+    5360, 6920, 8260, 9880, 11500, 13200, 14740, 16240, 17680, 19240, 20920, 22480,
+    24100, 25720, 27300, 29020, 30760, 32520, 34000, 35640, 37140, 38820, 40160, 41980
+  ];
 
   var CX6_EX_LABELS = [
     '交流回路', '送電網', 'モーター', '携帯通信', '電波変調', '波の分解',
@@ -15203,7 +15188,7 @@ body{
 /* ================================================================== */
 /* 単元13「2次曲線 — 宇宙と電波を描くカーブ」(key: conic)                */
 /*   設計書: docs/数学は世の中でどのように使われるか 残り単元/13_ai.md   */
-/*   23ステップ / 6シーン / 体験3つ（cna・cne・cnh）                     */
+/*   24ステップ / 6シーン / 体験3つ（cna・cne・cnh）                     */
 /*   状態はすべて S.cn* （resetState で毎回初期化する）                  */
 /* ================================================================== */
 (function () {
@@ -16706,6 +16691,105 @@ body{
     }
   }
 
+  /* 放物面アンテナの断面：焦点距離 f を変えると集光点の高さが変わる */
+  function cnDrawWave(a) {
+    var box = cnBox(), w = box.x1 - box.x0, h = box.y1 - box.y0;
+    var f = fx();
+    var narrow = cnNarrow();
+    cnTop2(a, '電波の波長に合わせて、お皿の焦点距離を設計する', '焦点距離で集光点が変わる',
+      '同じ口径でも、f を変えると電波が集まる高さが変わる');
+    var WM = 1.15;
+    var FS = [1.0, 1.6];
+    var pct = clamp(S.cn5Wave, 0, 1);
+    var i, k;
+
+    /* 2枚のパネルの区切り */
+    cnLine(box.x0 + w * 0.5, box.y0 + h * 0.08, box.x0 + w * 0.5, box.y1 - h * 0.08,
+      a * 0.16, { width: 1, dash: [3, 6], seed: 900, jitter: 0 });
+
+    for (i = 0; i < 2; i++) {
+      var p0x, p1x, p0y, p1y;
+      var mg = narrow ? 0.015 : 0.03;
+      p0x = box.x0 + w * (i * 0.5 + mg);
+      p1x = box.x0 + w * ((i + 1) * 0.5 - mg);
+      p0y = box.y0;
+      p1y = box.y1;
+      var pw = p1x - p0x, ph = p1y - p0y;
+      var u = Math.min(pw * 0.82 / (2 * WM), ph * 0.34);
+      var cx = (p0x + p1x) / 2;
+      var vy = p1y - ph * (narrow ? 0.14 : 0.12);
+      var fv = FS[i];
+      var fy = vy - fv * u;
+
+      /* 見出し：f と形の浅い／深い */
+      cnNum('f = ' + fv.toFixed(1) + (i === 0 ? '　深い' : '　浅い'),
+        cx, p0y + ph * (narrow ? 0.10 : 0.07), a, {
+          size: Math.max(narrow ? 11 : 16, cnNumFs() * 1.02),
+          weight: 700, maxWidth: pw * 0.94
+        });
+
+      /* 放物面（上に開く。中央から外へ描く） */
+      var pr = clamp(pct / 0.36, 0, 1);
+      if (pr > 0.02) {
+        var tp = [], tt;
+        for (k = 0; k <= 40; k++) {
+          tt = -WM * pr + (2 * WM * pr) * k / 40;
+          tp.push([cx + tt * u, vy - (tt * tt / (4 * fv)) * u]);
+        }
+        cnPoly(tp, a, { color: C.indigo, width: Math.max(2.0, 2.6 * f), seed: 901 + i });
+      }
+
+      /* 軸（点線）と集光点 */
+      cnLine(cx, vy, cx, fy - u * 0.14, a * 0.30,
+        { width: 1, dash: [4, 6], seed: 910 + i, jitter: 0 });
+      var fa = clamp((pct - 0.55) / 0.25, 0, 1);
+      if (fa > 0.01) {
+        /* 集光点（朱） */
+        ctx.save();
+        ctx.globalAlpha = a * fa * 0.20;
+        ctx.fillStyle = C.verm;
+        ctx.beginPath();
+        ctx.arc(cx, fy, Math.max(7, 11 * f), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        cnDot(cx, fy, Math.max(3.2, 4.0 * f), C.verm, a * fa);
+        if (!narrow) {
+          text('集光点', cx + Math.max(u * 0.30, 26), fy, {
+            size: cnAxisFs(), color: C.verm, alpha: a * fa, align: 'left',
+            weight: 700, maxWidth: pw * 0.46
+          });
+        }
+      }
+
+      /* 平行な電波（上から）と、反射して集まる線 */
+      var rays = [-0.92, -0.46, 0.46, 0.92];
+      var rayTop = p0y + ph * (narrow ? 0.19 : 0.14);
+      for (k = 0; k < rays.length; k++) {
+        var xt = rays[k] * WM;
+        var hx = cx + xt * u;
+        var hy = vy - (xt * xt / (4 * fv)) * u;
+        var ia = clamp((pct - 0.26 - k * 0.05) / 0.24, 0, 1);
+        if (ia > 0.01) {
+          cnArrow(hx, rayTop, hx, lerp(rayTop, hy, ia), a * 0.85 * clamp(ia * 3, 0, 1),
+            C.indigo, Math.max(1.1, 1.3 * f));
+        }
+        var ra = clamp((pct - 0.52 - k * 0.04) / 0.24, 0, 1);
+        if (ra > 0.01) {
+          cnLine(hx, hy, lerp(hx, cx, ra), lerp(hy, fy, ra), a * 0.95, {
+            color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 930 + i * 8 + k
+          });
+        }
+      }
+    }
+
+    if (!narrow && !cnShort()) {
+      cnNote('お皿の形が少し違うだけで、電波が集まる場所が変わる',
+        W / 2, box.y1 - h * 0.005, a * 0.85, {
+          size: cnAxisFs(), maxWidth: W * 0.94
+        });
+    }
+  }
+
   /* 太陽熱発電の放物面鏡 */
   function cnDrawSolar(a) {
     var box = cnBox(), w = box.x1 - box.x0, h = box.y1 - box.y0;
@@ -17196,12 +17280,13 @@ body{
     }
   }
   /* --- Scene 6 のデータ ---------------------------------------------- */
-  var CN6_RECAP_T = [300, 1900, 3500, 5200, 7000, 8800];
-  var CN6_K1_T = [3000, 7600, 12700];
-  var CN6_K2_T = [300, 5700];
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var CN6_RECAP_T = [300, 2240, 3860, 5720, 7760, 9620];
+  var CN6_K1_T = [4720, 9740, 15220];
+  var CN6_K2_T = [300, 5640];
   var CN6_EX_T = [
-    3400, 4980, 6560, 8140, 9720, 11300, 12880, 14460, 16040, 17620, 19200, 20780,
-    22360, 23940, 25520, 27100, 28680, 30260, 31840, 33420, 35000, 36580, 38160, 39740
+    4720, 6260, 7940, 9520, 10960, 12640, 14280, 15840, 17320, 19060, 20520, 22200,
+    23660, 25180, 26820, 28160, 30120, 31720, 33520, 35000, 36480, 37920, 39500, 41120
   ];
 
   var CN6 = {
@@ -17281,7 +17366,7 @@ body{
   }
   function cnS5(sub) {
     S.cnSubs[4] = sub;
-    S.cn5Fly = 0; S.cn5Scope = 0; S.cn5Solar = 0;
+    S.cn5Fly = 0; S.cn5Scope = 0; S.cn5Wave = 0; S.cn5Solar = 0;
   }
 
   /* --- Scene 1 --- */
@@ -17339,7 +17424,9 @@ body{
   function cnEnterS5b() { cnEnter(5); cnS5(1); }
   function cnTickS5b(ms) { S.cn5Scope = clamp((ms - 700) / 9500, 0, 1); }
   function cnEnterS5c() { cnEnter(5); cnS5(2); }
-  function cnTickS5c(ms) { S.cn5Solar = clamp((ms - 900) / 5000, 0, 1); }
+  function cnTickS5c(ms) { S.cn5Wave = clamp((ms - 400) / 7800, 0, 1); }
+  function cnEnterS5d() { cnEnter(5); cnS5(3); }
+  function cnTickS5d(ms) { S.cn5Solar = clamp((ms - 900) / 5000, 0, 1); }
 
   /* --- Scene 6（汎用エンジン） --- */
   function cn6Enter(step) { cnEnter(6); s6gEnter(CN6, S.cn6, step); }
@@ -17456,6 +17543,7 @@ body{
     var sub = S.cnSubs[4];
     if (sub === 0) cnDrawSwing(a);
     else if (sub === 1) cnDrawScope(a);
+    else if (sub === 2) cnDrawWave(a);
     else cnDrawSolar(a);
   }
 
@@ -17523,7 +17611,7 @@ body{
   }
 
   /* ================================================================== */
-  /* ステップ定義（23ステップ）                                          */
+  /* ステップ定義（24ステップ）                                          */
   /* ================================================================== */
   var STEPS_CONIC = [
     /* ---- Scene 1：円錐を切ると生まれる4つの兄弟 ---- */
@@ -17637,10 +17725,16 @@ body{
       tick: function (p, ms) { cnTickS5b(ms); }
     },
     {
-      id: 'cn5-solar', scene: 5, dur: 8244, voiceAt: 0.3,
-      speech: '太陽熱の発電所では、放物面の鏡で日光を一点に集め、その熱でお湯を沸かして発電します。',
+      id: 'cn5-wave', scene: 5, dur: 13000, voiceAt: 0.3,
+      speech: '電波の波長に合わせて、お皿の焦点距離を設計します。形が少し違うだけで、電波が集まる場所が変わるんです。',
       enter: cnEnterS5c,
       tick: function (p, ms) { cnTickS5c(ms); }
+    },
+    {
+      id: 'cn5-solar', scene: 5, dur: 8244, voiceAt: 0.3,
+      speech: '太陽熱の発電所では、放物面の鏡で日光を一点に集め、その熱でお湯を沸かして発電します。',
+      enter: cnEnterS5d,
+      tick: function (p, ms) { cnTickS5d(ms); }
     },
     /* ---- Scene 6：自然界が選ぶカーブを読み解く ---- */
     {
@@ -17713,7 +17807,7 @@ body{
       'cn2-string': 11100, 'cn2-kepler': 7812, 'cn2-play': 8628, 'cn2-whisper': 14316,
       'cn3-diff': 11916, 'cn3-eq': 9780, 'cn3-play': 7404, 'cn3-locate': 13884,
       'cn4-polar': 10476, 'cn4-mic': 12084, 'cn4-spiral': 7668,
-      'cn5-swing': 12276, 'cn5-scope': 14100, 'cn5-solar': 8244,
+      'cn5-swing': 12276, 'cn5-scope': 14100, 'cn5-wave': 9420, 'cn5-solar': 8244,
       'cn6-recap': 13644, 'cn6-kinds-1': 19428, 'cn6-kinds-2': 10476,
       'cn6-many': 41556, 'cn6-close': 11748
     },
@@ -17776,7 +17870,7 @@ body{
       S.cn3Wave = 0; S.cn3Hyper = 0; S.cn3EqCurve = 0; S.cn3EqForm = 0;
       S.cn3Asym = 0; S.cn3Locate = 0;
       S.cn4Spiral = 0; S.cn4Mic = 0; S.cn4Spiral2 = 0;
-      S.cn5Fly = 0; S.cn5Scope = 0; S.cn5Solar = 0;
+      S.cn5Fly = 0; S.cn5Scope = 0; S.cn5Wave = 0; S.cn5Solar = 0;
       S.cnaAlpha = 20; S.cneE = 0.60; S.cnhA = 1.4;
       if (!S.cn6) {
         S.cn6 = { step: 0, ms: 0, dot: [], cur: -1, typeOn: [], typeLit: [],
@@ -19411,13 +19505,14 @@ body{
   /* ================================================================== */
   /* Scene 6：桁を超えて世界を測る（汎用エンジン＋独自データ）            */
   /* ================================================================== */
-  var EL6_RECAP_T = [800, 3050, 5300, 7550, 9800, 12050];
-  var EL6_K1_T = [5200, 9200, 13200];
-  var EL6_K2_T = [1800, 6000];
-  var EL6_EX_T = [];
-  (function () {
-    for (var i = 0; i < 24; i++) EL6_EX_T.push(6800 + i * 1440);
-  }());
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var EL6_RECAP_T = [300, 2340, 4160, 6000, 7940, 9580];
+  var EL6_K1_T = [4900, 9920, 14760];
+  var EL6_K2_T = [300, 5420];
+  var EL6_EX_T = [
+    4820, 6220, 7640, 9320, 10940, 12760, 14160, 15700, 17300, 19060, 20600, 22000,
+    23580, 25340, 26900, 28400, 29940, 31440, 33180, 34660, 36500, 38180, 39660, 41520
+  ];
 
   /* --- recap の線画（折紙 / コイン / 定規 / 地震波 / 直線 / 虫眼鏡） --- */
   function el6RecapIcon(kind, c, x, y, s) {
@@ -21640,33 +21735,14 @@ body{
   /* ================================================================== */
   /* Scene 6：空間を計算で操る（汎用エンジン drawScene6Generic）           */
   /* ================================================================== */
-  var GM6_SAY_RECAP = '座標の翻訳、ゲームの当たり判定、工場の最適計画、最寄りエリアの地図、基地局の円、車線の距離。どれも図形と方程式が支えていました。';
-  var GM6_SAY_K1 = '図形と方程式の使い方は、大きく五つあります。一つ目は、形を式にしてコンピュータで描くこと。二つ目は、点や円の距離で接触やズレを判定すること。三つ目は、不等式の領域から一番よい計画を解くこと。';
-  var GM6_SAY_K2 = '四つ目は、条件を満たす点の軌跡からエリアの境界を引くこと。五つ目は、図形の性質を使って施設や基地局をムダなく配置することです。';
-  var GM6_SAY_MANY = '形や位置を式で扱う場面なら、なんでも。当たり判定、CAD設計、フォント描画、生産計画、配送計画、シフト最適化、基地局配置、Wi-Fi設計、避難所エリア、店舗出店、救急車配置、車線維持。ロボ経路、障害物回避、ドローン範囲、建築の図面、重心設計、地図の検索、GPS交点、レーザー加工、画像認識、レーダー探知、測量網、光線追跡。';
-
-  function gmCueTimes(say, audioMs, offsetMs, keys) {
-    var n = say.length, out = [], from = 0, i, at;
-    for (i = 0; i < keys.length; i++) {
-      at = say.indexOf(keys[i], from);
-      if (at < 0) at = from;
-      out.push(Math.round(offsetMs + audioMs * (at / Math.max(1, n))));
-      from = at + keys[i].length;
-    }
-    return out;
-  }
-
-  var GM6_RECAP_T = gmCueTimes(GM6_SAY_RECAP, GM_AUDIO['gm6-recap'], 300,
-    ['座標の翻訳', '当たり判定', '最適計画', '最寄りエリア', '基地局の円', '車線の距離']);
-  var GM6_K1_T = gmCueTimes(GM6_SAY_K1, GM_AUDIO['gm6-kinds-1'], 300,
-    ['一つ目は', '二つ目は', '三つ目は']);
-  var GM6_K2_T = gmCueTimes(GM6_SAY_K2, GM_AUDIO['gm6-kinds-2'], 300,
-    ['四つ目は', '五つ目は']);
-  var GM6_EX_T = gmCueTimes(GM6_SAY_MANY, GM_AUDIO['gm6-many'], 300,
-    ['当たり判定', 'CAD設計', 'フォント描画', '生産計画', '配送計画', 'シフト最適化',
-      '基地局配置', 'Wi-Fi設計', '避難所エリア', '店舗出店', '救急車配置', '車線維持',
-      'ロボ経路', '障害物回避', 'ドローン範囲', '建築の図面', '重心設計', '地図の検索',
-      'GPS交点', 'レーザー加工', '画像認識', 'レーダー探知', '測量網', '光線追跡']);
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var GM6_RECAP_T = [300, 2180, 4120, 6300, 8120, 9720];
+  var GM6_K1_T = [5080, 9460, 14340];
+  var GM6_K2_T = [300, 5600];
+  var GM6_EX_T = [
+    4540, 6120, 7740, 9240, 10960, 12660, 14380, 16020, 17780, 19240, 20860, 22620,
+    24040, 25420, 27220, 28760, 30360, 32140, 33760, 35620, 37240, 38860, 40440, 41960
+  ];
 
   var GM6_EX_LABELS = [
     '当たり判定', 'CAD設計', '文字描画', '生産計画', '配送計画', '勤務編成',
@@ -22449,7 +22525,7 @@ body{
 /* 単元7「極限 — 終わりのない先を見つめる」(key: limit)                  */
 /*   設計書: docs/数学は世の中でどのように使われるか 残り単元/7_ai.md     */
 /*   状態はすべて S.lm* （resetState で毎回初期化する）                  */
-/*   24ステップ / 6シーン / 体験3つ（lmp・lmn・lmf）                     */
+/*   25ステップ / 6シーン / 体験3つ（lmp・lmn・lmf）                     */
 /* ================================================================== */
 (function () {
 
@@ -22784,7 +22860,136 @@ body{
     }
   }
 
-  /* --- 1-3：収束と発散の対比 ------------------------------------------ */
+  /* --- 1-3：一たす二分の一、四分の一… の和が 2 へ -------------------- */
+  var LM1_GEO_V = [1, 0.5, 0.25, 0.125];
+  var LM1_GEO_LAB = ['1', '1/2', '1/4', '1/8'];
+  var LM1_GEO_CUM = ['1', '1.5', '1.75', '1.875'];
+
+  function lmDrawGeometric(a) {
+    var f = fx(), box = lmBox(), as = lmAxisFs(), num = lmNumFs();
+    var w = box.x1 - box.x0, h = box.y1 - box.y0;
+    var narrow = lmNarrow();
+    var xL = box.x0 + w * (narrow ? 0.05 : 0.07);
+    var xR = box.x1 - w * (narrow ? 0.05 : 0.06);
+    var X = function (v) { return xL + (v / 2) * (xR - xL); };
+    var bh = Math.max(22, Math.min(h * 0.15, 54));
+    var yBar = box.y0 + h * (narrow ? 0.34 : 0.42);
+    var cols = [C.indigo, C.verm, C.indigo, C.verm];
+    var tAlp = [0.34, 0.26, 0.20, 0.15];
+    var g = clamp(S.lm1Geo, 0, 4);
+    var i, acc = 0, sum = 0, yTick, parts = [];
+
+    lmTop2(a, '一たす二分の一、四分の一、八分の一', '半分ずつ足して 2 へ',
+      '半分ずつの無限の和。その行き先は、きっかり 2');
+
+    /* 行き先の枠（0 から 2 まで）の破線 */
+    ctx.save();
+    ctx.globalAlpha = a * 0.28;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = Math.max(1, 1.2 * f);
+    ctx.setLineDash([5, 4]);
+    ctx.strokeRect(xL, yBar, xR - xL, bh);
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    /* 各項を 1, 1/2, 1/4, 1/8 と積み上げる（色分け） */
+    for (i = 0; i < 4; i++) {
+      var p = clamp(g - i, 0, 1);
+      if (p <= 0.01) break;
+      var sx = X(acc);
+      var ex = X(acc + LM1_GEO_V[i]);
+      var ww = Math.max(1.5, (ex - sx) * easeOutCubic(p));
+      lmBar(sx, yBar, ww, bh, cols[i], a * tAlp[i]);
+      lmPoly([[sx, yBar], [sx + ww, yBar], [sx + ww, yBar + bh], [sx, yBar + bh]],
+        a * 0.85, { color: cols[i], width: Math.max(1.2, 1.5 * f), seed: 355 + i, jitter: 0.12 });
+      if (!narrow && p > 0.45 && ex - sx >= 26) {
+        text(LM1_GEO_LAB[i], (sx + ex) / 2, yBar + bh / 2 + 0.5, {
+          size: Math.max(11, Math.min(num, (ex - sx) * 0.45)),
+          color: cols[i], weight: 700, alpha: a * clamp((p - 0.45) / 0.55, 0, 1),
+          maxWidth: Math.max(10, ex - sx - 4), family: MATH_FONT
+        });
+      }
+      acc += LM1_GEO_V[i];
+      sum += LM1_GEO_V[i];
+    }
+
+    /* 狭幅は項のラベルを帯の上へ並べる（帯の中に収まらないため） */
+    if (narrow) {
+      for (i = 0; i < 4; i++) {
+        var cp = clamp(g - i, 0, 1);
+        if (cp <= 0.01) continue;
+        var ccx = xL + (i + 0.5) / 4 * (xR - xL);
+        text(LM1_GEO_LAB[i], ccx, yBar - num * 1.9, {
+          size: Math.max(11, Math.min(num, w * 0.055)), color: cols[i], weight: 700,
+          alpha: a * cp, maxWidth: Math.max(12, (xR - xL) / 4 - 2), family: MATH_FONT
+        });
+      }
+    }
+
+    /* 目盛（0, 0.5, 1, 1.5）。狭幅は 2 の位置を朱の「= 2」で示す */
+    var tickV = narrow ? [0, 1] : [0, 0.5, 1, 1.5, 2];
+    yTick = yBar + bh + as * 1.5;
+    for (i = 0; i < tickV.length; i++) {
+      var tv = tickV[i];
+      var px = X(tv);
+      lmPoly([[px, yBar + bh], [px, yBar + bh + as * 0.5]], a * 0.55,
+        { width: 1, seed: 361 + i, jitter: 0 });
+      text(tv % 1 === 0 ? String(tv) : tv.toFixed(1), px, yTick, {
+        size: as, color: tv === 2 ? C.verm : C.light, weight: tv === 2 ? 700 : 600,
+        alpha: a * 0.95, maxWidth: 34
+      });
+    }
+    if (narrow) {
+      lmPoly([[xR, yBar + bh], [xR, yBar + bh + as * 0.5]], a * 0.55,
+        { width: 1, seed: 366, jitter: 0 });
+    }
+
+    if (narrow) {
+      /* 行き先を数直線の右端に朱で「= 2」と示す */
+      var ea2 = clamp((g - 3.35) / 0.6, 0, 1);
+      if (ea2 > 0.01) {
+        text('= 2', xR + 1, yTick, {
+          size: lmHeadFs(), weight: 700, alpha: a * ea2, color: C.verm, align: 'right',
+          maxWidth: w * 0.45, family: MATH_FONT
+        });
+      }
+      for (i = 0; i < 4; i++) {
+        if (g >= i + 0.55) parts.push(LM1_GEO_CUM[i]);
+      }
+      if (parts.length) {
+        text('合計 ' + parts.join(' → '), box.x0 + w / 2, yTick + num * 1.9, {
+          size: as, alpha: a * 0.95, color: C.light, maxWidth: w * 0.96
+        });
+      }
+    } else {
+      /* 各区切りの合計を目盛の下へ */
+      var yCum = yTick + num * 1.5;
+      lmNote('ここまでの合計', xL, yCum, a * 0.75, { size: as, align: 'left', maxWidth: w * 0.22 });
+      var cacc = 0;
+      for (i = 0; i < 4; i++) {
+        cacc += LM1_GEO_V[i];
+        if (g < i + 0.55) break;
+        text(LM1_GEO_CUM[i], X(cacc), yCum, {
+          size: Math.max(11, num), weight: 700, alpha: a * clamp(g - i - 0.3, 0, 1),
+          color: C.ink, maxWidth: 52
+        });
+      }
+      var ea3 = clamp((g - 3.35) / 0.6, 0, 1);
+      if (ea3 > 0.01) {
+        text('= 2', xR, yBar - lmHeadFs() * 1.1, {
+          size: lmHeadFs() * 1.15, weight: 700, alpha: a * ea3, color: C.verm,
+          align: 'right', maxWidth: w * 0.3, family: MATH_FONT
+        });
+      }
+      /* 未到達の残り（2 − 合計）を帯の右端に細く示す */
+      if (sum > 0) {
+        var rx = X(sum);
+        if (xR - rx > 6) lmBar(rx, yBar, xR - rx, bh, C.verm, a * 0.07);
+      }
+    }
+  }
+
+  /* --- 1-4：収束と発散の対比 ------------------------------------------ */
   function lmDrawDiverge(a) {
     var f = fx(), box = lmBox(), as = lmAxisFs(), num = lmNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
@@ -23829,15 +24034,14 @@ body{
   /* ================================================================== */
   /* Scene 6：無限の先を読み解く（汎用エンジン＋独自データ）              */
   /* ================================================================== */
-  /* 点灯時刻は音声長と文の比率からの概算。無音区間で後日微調整する       */
-  var LM6_RECAP_T = [300, 2050, 3800, 5550, 7300, 9050];
-  var LM6_K1_T = [4300, 8800, 13650];
-  var LM6_K2_T = [300, 5300];
-  var LM6_EX_T = (function () {
-    var out = [], i;
-    for (i = 0; i < 24; i++) out.push(4200 + i * 1520);
-    return out;
-  }());
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var LM6_RECAP_T = [300, 2680, 4740, 6920, 8560, 10240];
+  var LM6_K1_T = [4460, 9620, 14800];
+  var LM6_K2_T = [300, 5800];
+  var LM6_EX_T = [
+    4580, 6020, 7560, 9080, 10560, 11980, 13540, 15100, 16780, 18500, 20120, 21820,
+    23380, 25440, 27140, 28680, 30260, 32000, 33880, 35740, 37300, 38860, 40460, 42180
+  ];
   var LM6_EX_LABELS = [
     '円周率', '薬の濃度', '連続複利', '定数e', '海岸線', '雪の結晶',
     '血管網', 'CG地形', '通信限界', '回路安定', '制御収束', '音の残響',
@@ -24269,6 +24473,7 @@ body{
   function lmS1(sub) {
     S.lmSubs[0] = sub;
     S.lm1Rect = 0; S.lm1Sum = 0; S.lm1Pill = 0; S.lm1Div = 0; S.lm1Zeno = 0;
+    S.lm1Geo = 0;
   }
   function lmS2(sub) {
     S.lmSubs[1] = sub;
@@ -24300,6 +24505,10 @@ body{
   function lmEnterS1c() { lmEnter(1); lmS1(2); }
   function lmTickS1c(ms) {
     S.lm1Div = clamp((ms - 600) / 6200, 0, 1);
+  }
+  function lmEnterS1g() { lmEnter(1); lmS1(4); }
+  function lmTickS1g(ms) {
+    S.lm1Geo = clamp((ms - 500) / 2100, 0, 4);
   }
   function lmEnterS1d() { lmEnter(1); lmS1(3); }
   function lmTickS1d(ms) {
@@ -24382,6 +24591,7 @@ body{
     if (sub === 0) lmDrawHalf(a);
     else if (sub === 1) lmDrawConverge(a);
     else if (sub === 2) lmDrawDiverge(a);
+    else if (sub === 4) lmDrawGeometric(a);
     else lmDrawZeno(a);
   }
   function lmDrawScene2(a) {
@@ -24468,7 +24678,7 @@ body{
   lmInstallReadoutFix();
 
   /* ================================================================== */
-  /* ステップ定義（24ステップ）                                          */
+  /* ステップ定義（25ステップ）                                          */
   /* ================================================================== */
   var STEPS_LIMIT = [
     /* ---- Scene 1：終わらない足し算の行き先 ---- */
@@ -24483,6 +24693,12 @@ body{
       speech: '無限に足し続けても、元の枠を超えることはなく、限りなく一に近づきます。このように、ある数に近づく行き先を、極限と呼びます。',
       enter: lmEnterS1b,
       tick: function (p, ms) { lmTickS1b(ms); }
+    },
+    {
+      id: 'lm1-geometric', scene: 1, dur: 14000, voiceAt: 0.3,
+      speech: '一たす二分の一、四分の一、八分の一。半分ずつ足していく無限の和は、きっかり二に近づきます。',
+      enter: lmEnterS1g,
+      tick: function (p, ms) { lmTickS1g(ms); }
     },
     {
       id: 'lm1-diverge', scene: 1, dur: 10000, voiceAt: 0.3,
@@ -24659,7 +24875,8 @@ body{
       '</svg>',
     steps: STEPS_LIMIT,
     audioMs: {
-      'lm1-half': 10740, 'lm1-converge': 12060, 'lm1-diverge': 9972, 'lm1-zeno': 9012,
+      'lm1-half': 10740, 'lm1-converge': 12060, 'lm1-geometric': 9204,
+      'lm1-diverge': 9972, 'lm1-zeno': 9012,
       'lm2-arch': 9084, 'lm2-pi': 9876, 'lm2-outer': 8892, 'lm2-play': 7812,
       'lm3-med': 8292, 'lm3-limit': 10668, 'lm3-play': 5724, 'lm3-safe': 9300,
       'lm4-koch': 9876, 'lm4-play': 5772, 'lm4-nature': 12084, 'lm4-area': 9876,
@@ -24731,6 +24948,7 @@ body{
       S.lm5A = 0; S.lm5AT = 0; S.lm6A = 0; S.lm6AT = 0;
       S.lmSubs = [0, 0, 0, 0, 0, 0];
       S.lm1Rect = 0; S.lm1Sum = 0; S.lm1Pill = 0; S.lm1Div = 0; S.lm1Zeno = 0;
+      S.lm1Geo = 0;
       S.lm2Arch = 0; S.lm2Pi = 0; S.lm2Outer = 0;
       S.lm3Day = 0; S.lm3Safe = 0;
       S.lm4K = 0; S.lm4Nat = 0; S.lm4Area = 0;
@@ -26083,14 +26301,14 @@ body{
   /* ================================================================== */
   /* Scene 6：論理の力で迷わず選ぶ（汎用エンジン＋独自データ）            */
   /* ================================================================== */
-  var LG6_RECAP_T = [300, 2150, 4000, 5850, 7700, 9550];
-  var LG6_K1_T = [4700, 9300, 14600];
-  var LG6_K2_T = [300, 6300];
-  var LG6_EX_T = (function () {
-    var out = [], i;
-    for (i = 0; i < 24; i++) out.push(4300 + i * 1620);
-    return out;
-  }());
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var LG6_RECAP_T = [300, 2120, 3960, 5640, 7660, 9280];
+  var LG6_K1_T = [4820, 9920, 15220];
+  var LG6_K2_T = [300, 5760];
+  var LG6_EX_T = [
+    5180, 6800, 8620, 10060, 11760, 13560, 15100, 16740, 18140, 19700, 21280, 23280,
+    24820, 26320, 28120, 29740, 31360, 32900, 34560, 36140, 37900, 40100, 41640, 43060
+  ];
   var LG6_EX_LABELS = [
     'ネット検索', '商品絞込', 'データ抽出', '条件分岐', 'CPU回路', '自動停止',
     '信号制御', '昇降機', '予算設計', '栄養基準', '用量範囲', '安全基準',
@@ -28698,33 +28916,19 @@ body{
     }
   }
 
-  /* --- 発話の文字位置から点灯時刻を概算する ------------------------- */
-  function mnCueTimes(say, audioMs, offsetMs, keys) {
-    var n = say.length, out = [], from = 0, i, at;
-    for (i = 0; i < keys.length; i++) {
-      at = say.indexOf(keys[i], from);
-      if (at < 0) at = from;
-      out.push(Math.round(offsetMs + audioMs * (at / Math.max(1, n))));
-      from = at + keys[i].length;
-    }
-    return out;
-  }
-
   var MN6_SAY_RECAP = '空間を動かす行列、面積の倍率、カーナビの最短経路、検索順位の計算、AIのネットワーク、並列の高速計算。どれも行列とネットワークが働いていました。';
   var MN6_SAY_K1 = '行列とネットワークの使い方は、大きく五つあります。一つ目は、図形や3D空間をまとめて変形・投影すること。二つ目は、たくさんの連立方程式を一気に解くこと。三つ目は、地図や路線から最短の道筋を探すこと。';
   var MN6_SAY_K2 = '四つ目は、SNSやウェブのつながりから中心や重要度を見つけること。五つ目は、巨大なデータとAIの計算を並列で高速にこなすことです。';
   var MN6_SAY_MANY = 'たくさんの数やつながりを一気に解く場面なら、なんでも。3Dゲーム、CG映画、画像加工、VR投影、カーナビ、乗換案内、宅配ルート、航空網、電力網、通信網、検索順位、SNS解析。生成AI、画像認識、翻訳AI、自動運転、ロボット制御、建築解析、産業連関、交通渋滞、感染症網、推薦機能、時間割作成、量子ゲート。';
 
-  var MN6_RECAP_T = mnCueTimes(MN6_SAY_RECAP, MN_AUDIO['mn6-recap'], 300,
-    ['空間を動かす行列', '面積の倍率', 'カーナビの最短経路', '検索順位の計算', 'AIのネットワーク', '並列の高速計算']);
-  var MN6_K1_T = mnCueTimes(MN6_SAY_K1, MN_AUDIO['mn6-kinds-1'], 300,
-    ['一つ目は', '二つ目は', '三つ目は']);
-  var MN6_K2_T = mnCueTimes(MN6_SAY_K2, MN_AUDIO['mn6-kinds-2'], 300,
-    ['四つ目は', '五つ目は']);
-  var MN6_EX_T = mnCueTimes(MN6_SAY_MANY, MN_AUDIO['mn6-many'], 300,
-    ['3Dゲーム', 'CG映画', '画像加工', 'VR投影', 'カーナビ', '乗換案内', '宅配ルート', '航空網',
-      '電力網', '通信網', '検索順位', 'SNS解析', '生成AI', '画像認識', '翻訳AI', '自動運転',
-      'ロボット制御', '建築解析', '産業連関', '交通渋滞', '感染症網', '推薦機能', '時間割作成', '量子ゲート']);
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var MN6_RECAP_T = [300, 2700, 4540, 6560, 8620, 10600];
+  var MN6_K1_T = [5220, 9740, 12900];
+  var MN6_K2_T = [300, 6160];
+  var MN6_EX_T = [
+    5120, 6800, 8300, 9800, 11500, 12700, 14300, 15920, 17360, 18820, 20320, 21880,
+    23840, 25320, 26960, 28440, 30040, 31700, 33400, 35040, 36620, 38340, 39960, 41780
+  ];
 
   var MN6_EX_LABELS = [
     '3Dゲーム', 'CG映画', '画像加工', 'VR投影', 'カーナビ', '乗換案内',
@@ -31941,35 +32145,14 @@ body{
     });
   }
 
-  /* --- 発話の文字位置から点灯時刻を概算する ------------------------- */
-  /*  MP3 の無音区間は未実測のため、文字数の比率で近似している。         */
-  function nmCueTimes(say, audioMs, offsetMs, keys) {
-    var n = say.length, out = [], from = 0, i, at;
-    for (i = 0; i < keys.length; i++) {
-      at = say.indexOf(keys[i], from);
-      if (at < 0) at = from;
-      out.push(Math.round(offsetMs + audioMs * (at / Math.max(1, n))));
-      from = at + keys[i].length;
-    }
-    return out;
-  }
-
-  var NM6_SAY_RECAP = '時計の余り、バーコード検算、タイルを切る互除法、ゼロと一の二進法、素数の暗号、QRの復元。どれも整数の性質が支えていました。';
-  var NM6_SAY_K1 = '整数と暗号の使い方は、大きく五つあります。一つ目は、余りの循環で周期やミスを検算すること。二つ目は、互除法で大きな数の共通単位を素早く見つけること。三つ目は、二進法で情報をデジタル化すること。';
-  var NM6_SAY_K2 = '四つ目は、素数の分解の難しさで通信を暗号化すること。五つ目は、余りのルールで欠けたデータを自動修復することです。';
-  var NM6_SAY_MANY = 'デジタルや安全を支える場面なら、なんでも。ネット暗号、電子決済、マイナンバー、バーコード、QRコード、書籍ISBN、クレカ検算、銀行口座番号、二進法、文字コード、画像色番号、音楽デジタル。ハッシュ値、電子署名、ブロックチェーン、乱数生成、カレンダー、うるう年、時間割作成、タイル設計、ギア歯数、音階の比率、衛星通信、DVD修復。';
-
-  var NM6_RECAP_T = nmCueTimes(NM6_SAY_RECAP, NM_AUDIO['nm6-recap'], 300,
-    ['時計の余り', 'バーコード検算', 'タイルを切る', 'ゼロと一', '素数の暗号', 'QRの復元']);
-  var NM6_K1_T = nmCueTimes(NM6_SAY_K1, NM_AUDIO['nm6-kinds-1'], 300,
-    ['一つ目は', '二つ目は', '三つ目は']);
-  var NM6_K2_T = nmCueTimes(NM6_SAY_K2, NM_AUDIO['nm6-kinds-2'], 300,
-    ['四つ目は', '五つ目は']);
-  var NM6_EX_T = nmCueTimes(NM6_SAY_MANY, NM_AUDIO['nm6-many'], 300,
-    ['ネット暗号', '電子決済', 'マイナンバー', 'バーコード', 'QRコード', '書籍ISBN',
-      'クレカ検算', '銀行口座番号', '二進法', '文字コード', '画像色番号', '音楽デジタル',
-      'ハッシュ値', '電子署名', 'ブロックチェーン', '乱数生成', 'カレンダー', 'うるう年',
-      '時間割作成', 'タイル設計', 'ギア歯数', '音階の比率', '衛星通信', 'DVD修復']);
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var NM6_RECAP_T = [300, 1940, 3720, 5720, 7820, 9580];
+  var NM6_K1_T = [5080, 9980, 15480];
+  var NM6_K2_T = [300, 5800];
+  var NM6_EX_T = [
+    4420, 5980, 7480, 8880, 10300, 11880, 13880, 15420, 17400, 18840, 20200, 22000,
+    23660, 24940, 26360, 27940, 29660, 30940, 32340, 34160, 35820, 37100, 38760, 40400
+  ];
 
   var NM6_EX_LABELS = [
     'ネット暗号', '電子決済', '個人番号', 'バーコード', 'QRコード', '書籍番号',
@@ -33688,34 +33871,14 @@ body{
   /* ================================================================== */
   /* Scene 6：汎用エンジン（6 / 5 / 24 / close）                          */
   /* ================================================================== */
-  var PR6_SAY_RECAP = 'コインの収束、パスワードの守り、検査の確率、くじの期待値、偶然の釣鐘、乱数の模擬。どれも確率の考え方が生きていました。';
-  var PR6_SAY_K1 = '確率の使い方は、大きく五つあります。一つ目は、起こりやすさを数えて安全性を測ること。二つ目は、新しい情報で確率を正しく更新すること。三つ目は、期待値で長い目の損得を見積もること。';
-  var PR6_SAY_K2 = '四つ目は、たくさんの偶然から全体の分布を読むこと。五つ目は、乱数を大量に使って複雑な現象をシミュレーションすることです。';
-  var PR6_SAY_MANY = '不確かさと向き合う場面なら、なんでも。降水確率、地震確率、医療検査、保険料、パスワード、迷惑メール、ゲーム設計、スポーツ戦略、在庫判断、混雑予測、投資リスク、品質検査。A/Bテスト、翻訳AI、囲碁将棋AI、渋滞模擬、株価モデル、待ち行列、通信エラー、暗号鍵、抽選の公平、遺伝の法則、放射崩壊、台風進路。';
-
-  /* 発話の文字位置から点灯時刻を概算する（MP3 の無音は未実測） */
-  function prCueTimes(say, audioMs, offsetMs, keys) {
-    var n = say.length, out = [], from = 0, i, at;
-    for (i = 0; i < keys.length; i++) {
-      at = say.indexOf(keys[i], from);
-      if (at < 0) at = from;
-      out.push(Math.round(offsetMs + audioMs * (at / Math.max(1, n))));
-      from = at + keys[i].length;
-    }
-    return out;
-  }
-
-  var PR6_RECAP_T = prCueTimes(PR6_SAY_RECAP, PR_AUDIO['pr6-recap'], 300,
-    ['コインの収束', 'パスワードの守り', '検査の確率', 'くじの期待値', '偶然の釣鐘', '乱数の模擬']);
-  var PR6_K1_T = prCueTimes(PR6_SAY_K1, PR_AUDIO['pr6-kinds-1'], 300,
-    ['一つ目は', '二つ目は', '三つ目は']);
-  var PR6_K2_T = prCueTimes(PR6_SAY_K2, PR_AUDIO['pr6-kinds-2'], 300,
-    ['四つ目は', '五つ目は']);
-  var PR6_EX_T = prCueTimes(PR6_SAY_MANY, PR_AUDIO['pr6-many'], 300,
-    ['降水確率', '地震確率', '医療検査', '保険料', 'パスワード', '迷惑メール',
-      'ゲーム設計', 'スポーツ戦略', '在庫判断', '混雑予測', '投資リスク', '品質検査',
-      'A/Bテスト', '翻訳AI', '囲碁将棋AI', '渋滞模擬', '株価モデル', '待ち行列',
-      '通信エラー', '暗号鍵', '抽選の公平', '遺伝の法則', '放射崩壊', '台風進路']);
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var PR6_RECAP_T = [300, 2160, 3900, 5640, 7200, 8940];
+  var PR6_K1_T = [4500, 9180, 14220];
+  var PR6_K2_T = [300, 5120];
+  var PR6_EX_T = [
+    5780, 7380, 8920, 10300, 11660, 13180, 14780, 16480, 18000, 19620, 21120, 22680,
+    23700, 25120, 26620, 28380, 29860, 31320, 32940, 34380, 35820, 37620, 39300, 40780
+  ];
 
   var PR6_EX_LABELS = [
     '降水確率', '地震確率', '医療検査', '保険料', 'パスワード', '迷惑対策',
@@ -34698,7 +34861,7 @@ body{
 /* 単元6「数列と漸化式 — ルールから未来をつなぐ」(key: seq)              */
 /*   設計書: docs/数学は世の中でどのように使われるか 残り単元/6_ai.md    */
 /*   状態はすべて S.sq* （resetState で毎回初期化する）                 */
-/*   23ステップ / 6シーン / 体験3つ（sqd・sqr・sqk）                     */
+/*   24ステップ / 6シーン / 体験3つ（sqd・sqr・sqk）                     */
 /* ================================================================== */
 (function () {
 
@@ -35064,7 +35227,193 @@ body{
     }
   }
 
-  /* --- 1-3：漸化式（a_n → a_{n+1}）の連鎖 ---------------------------- */
+  /* --- 1-3：フィボナッチの隣り合う比が黄金比へ近づく ------------------ */
+  var SQ_GOL = [
+    { f: '2 ÷ 1', v: '2.0' },
+    { f: '3 ÷ 2', v: '1.5' },
+    { f: '5 ÷ 3', v: '1.67' },
+    { f: '8 ÷ 5', v: '1.6' },
+    { f: '13 ÷ 8', v: '1.625' }
+  ];
+
+  function sqDrawGolden(a) {
+    var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
+    var w = box.x1 - box.x0, h = box.y1 - box.y0;
+    var wide = W >= 700;
+    var i, k;
+
+    sqTop2(a, '隣り合う比は、黄金比 1.618… に近づく', '比は黄金比に近づく',
+      'フィボナッチ数列の隣どうしを、割ってみる');
+
+    if (sqShort()) {
+      /* 高さが足りない画面：正方形を左、比を右に詰めて並べる */
+      var cw = w * 0.42, chh = h * 0.98;
+      var cs = Math.min(cw / 13.6, chh / 21.6);
+      var cccx = box.x0 + cw / 2, cccy = (box.y0 + box.y1) / 2;
+      var Xs = function (x) { return cccx + (x - 3.5) * cs; };
+      var Ys = function (y) { return cccy - (y - 5.5) * cs; };
+      for (i = 0; i < 7; i++) {
+        var itc = SQ_FIB[i];
+        var pc = clamp(S.sq1GolSq - i, 0, 1);
+        if (pc <= 0.01) continue;
+        var hc = itc.s * cs * 0.5 * easeOutCubic(pc);
+        var mcx = Xs(itc.x + itc.s / 2), mcy = Ys(itc.y + itc.s / 2);
+        ctx.save();
+        ctx.globalAlpha = a * (0.30 + 0.55 * pc);
+        ctx.strokeStyle = 'rgba(34,34,34,.62)';
+        ctx.lineWidth = Math.max(1, 1.0 * f);
+        ctx.strokeRect(mcx - hc, mcy - hc, hc * 2, hc * 2);
+        ctx.restore();
+      }
+      if (S.sq1GolSp > 0.01) {
+        var cpts = [];
+        for (i = 0; i < 7 && S.sq1GolSp * 7 - i > 0.001; i++) {
+          var itc2 = SQ_FIB[i];
+          var segc = clamp(S.sq1GolSp * 7 - i, 0, 1);
+          for (k = 0; k <= 5; k++) {
+            var angc = (itc2.a0 + 90 * segc * k / 5) * Math.PI / 180;
+            cpts.push([Xs(itc2.cx + itc2.s * Math.cos(angc)), Ys(itc2.cy + itc2.s * Math.sin(angc))]);
+          }
+        }
+        sqPoly(cpts, a * 0.32, { color: C.verm, width: Math.max(1, 1.2 * f), seed: 331, jitter: 0.15 });
+      }
+      var rlx0 = box.x0 + cw + w * 0.04, rlx1 = box.x1;
+      var rly0 = box.y0 + chh * 0.17;
+      var rgap = Math.min(chh * 0.155, 20);
+      var rhot = clamp(Math.ceil(S.sq1GolRat) - 1, 0, 4);
+      for (i = 0; i < 5; i++) {
+        var rvis = clamp(S.sq1GolRat - i, 0, 1);
+        if (rvis <= 0.01) continue;
+        var rry = rly0 + i * rgap;
+        text(SQ_GOL[i].f, rlx0, rry, {
+          size: as, weight: 600, alpha: a * rvis, color: C.ink, align: 'left', maxWidth: (rlx1 - rlx0) * 0.48
+        });
+        text('= ' + SQ_GOL[i].v, rlx1, rry, {
+          size: as, weight: 700, alpha: a * rvis, align: 'right',
+          color: i === rhot ? C.verm : C.ink, maxWidth: (rlx1 - rlx0) * 0.52
+        });
+      }
+      if (a * S.sq1GolTxt > 0.01) {
+        text('1.618…', rlx1, rly0 + 5.4 * rgap, {
+          size: Math.max(12, num), weight: 700, alpha: a * S.sq1GolTxt, color: C.verm,
+          align: 'right', family: MATH_FONT, maxWidth: rlx1 - rlx0
+        });
+      }
+      return;
+    }
+
+    var sideW = wide ? w * 0.40 : 0;
+    var areaW = wide ? w - sideW : w * 0.94;
+    var areaH = h * (wide ? 0.90 : 0.62);
+    var areaX = box.x0 + (wide ? 0 : w * 0.03);
+    var areaY = box.y0 + h * (wide ? 0.05 : 0.02);
+    var s = Math.min(areaW / 14.2, areaH / 21.8);
+    var ccx = areaX + areaW / 2, ccy = areaY + areaH / 2;
+    function X(x) { return ccx + (x - 3.5) * s; }
+    function Y(y) { return ccy - (y - 5.5) * s; }
+
+    /* 1,1,2,3,5,8,13 の正方形を1枚ずつ並べる */
+    for (i = 0; i < 7; i++) {
+      var it = SQ_FIB[i];
+      var p = clamp(S.sq1GolSq - i, 0, 1);
+      if (p <= 0.01) continue;
+      var half = it.s * s * 0.5 * easeOutCubic(p);
+      var mx = X(it.x + it.s / 2), my = Y(it.y + it.s / 2);
+      ctx.save();
+      ctx.globalAlpha = a * (0.30 + 0.55 * p);
+      ctx.strokeStyle = 'rgba(34,34,34,.62)';
+      ctx.lineWidth = Math.max(1, 1.1 * f);
+      ctx.strokeRect(mx - half, my - half, half * 2, half * 2);
+      ctx.restore();
+      if (half * 2 > 17) {
+        sqNote(String(it.s), mx, my, a * p * 0.9, {
+          size: Math.max(9.5, Math.min(14, half * 0.62)), weight: 700, maxWidth: half * 2 - 3
+        });
+      }
+    }
+
+    /* 最後に、正方形を結ぶ螺旋を薄く描く */
+    var sp = S.sq1GolSp;
+    if (sp > 0.01) {
+      var pts = [];
+      for (i = 0; i < 7 && sp * 7 - i > 0.001; i++) {
+        var it2 = SQ_FIB[i];
+        var seg = clamp(sp * 7 - i, 0, 1);
+        for (k = 0; k <= 8; k++) {
+          var ang = (it2.a0 + 90 * seg * k / 8) * Math.PI / 180;
+          pts.push([X(it2.cx + it2.s * Math.cos(ang)), Y(it2.cy + it2.s * Math.sin(ang))]);
+        }
+      }
+      sqPoly(pts, a * 0.32, { color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 330, jitter: 0.15 });
+    }
+
+    var ga = a * S.sq1GolTxt;
+    var hot = clamp(Math.ceil(S.sq1GolRat) - 1, 0, 4);
+
+    if (wide) {
+      /* 右側：隣り合う比の一覧と、黄金比 */
+      var lx0 = box.x0 + areaW + w * 0.025;
+      var lx1 = box.x1;
+      var ly0 = box.y0 + h * 0.20;
+      var gap = Math.min(h * 0.088, 40);
+      sqNote('隣り合う比', (lx0 + lx1) / 2, ly0 - gap * 0.92, a, {
+        size: as, color: C.light, maxWidth: lx1 - lx0
+      });
+      for (i = 0; i < 5; i++) {
+        var vis = clamp(S.sq1GolRat - i, 0, 1);
+        if (vis <= 0.01) continue;
+        var ry = ly0 + i * gap;
+        text(SQ_GOL[i].f, lx0, ry, {
+          size: num, weight: 600, alpha: a * vis, color: C.ink, align: 'left', maxWidth: (lx1 - lx0) * 0.46
+        });
+        text('= ' + SQ_GOL[i].v, lx1, ry, {
+          size: num, weight: 700, alpha: a * vis, align: 'right',
+          color: i === hot ? C.verm : C.ink, maxWidth: (lx1 - lx0) * 0.54
+        });
+      }
+      var gy = ly0 + 5 * gap + gap * 0.62;
+      if (ga > 0.01) {
+        sqNote('黄金比', (lx0 + lx1) / 2, gy - num * 1.20, ga, { size: as, color: C.verm });
+        text('1.618…', (lx0 + lx1) / 2, gy, {
+          size: Math.max(18, 19 * f), weight: 700, alpha: ga, color: C.verm,
+          family: MATH_FONT, maxWidth: lx1 - lx0
+        });
+        sqNote('貝殻の渦や、ひまわりの種にも', (lx0 + lx1) / 2, gy + num * 1.55, ga,
+          { size: as, maxWidth: lx1 - lx0 });
+      }
+    } else {
+      /* 下側：比の数値を横一列に */
+      var sw = (w * 0.96) / 5;
+      var ryV = areaY + areaH + Math.max(26, h * 0.05);
+      for (i = 0; i < 5; i++) {
+        var vis2 = clamp(S.sq1GolRat - i, 0, 1);
+        if (vis2 <= 0.01) continue;
+        var cx = areaX + sw * (i + 0.5);
+        sqNote(SQ_GOL[i].f, cx, ryV - num * 1.15, a * vis2 * 0.85, {
+          size: as, maxWidth: sw - 4
+        });
+        text(SQ_GOL[i].v, cx, ryV, {
+          size: Math.min(num, Math.max(10, sw * 0.46)), weight: 700, alpha: a * vis2,
+          color: i === hot ? C.verm : C.ink, maxWidth: sw - 4
+        });
+        if (i < 4) {
+          var arr = clamp(S.sq1GolRat - i - 0.5, 0, 1);
+          if (arr > 0.01) sqNote('→', cx + sw / 2, ryV, a * arr * 0.8, { size: as, maxWidth: 14 });
+        }
+      }
+      if (ga > 0.01) {
+        text('黄金比 1.618…', box.x0 + w / 2, ryV + num * 1.65, {
+          size: Math.max(16, sqHeadFs() * 0.95), weight: 700, alpha: ga, color: C.verm,
+          family: MATH_FONT, maxWidth: w
+        });
+        sqNote('貝殻の渦や、ひまわりの種にも', box.x0 + w / 2, ryV + num * 3.0, ga, {
+          size: as, maxWidth: w * 0.94
+        });
+      }
+    }
+  }
+
+  /* --- 1-4：漸化式（a_n → a_{n+1}）の連鎖 ---------------------------- */
   function sqDrawChain(a) {
     var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
@@ -35816,14 +36165,14 @@ body{
   /* ================================================================== */
   /* Scene 6：一歩ずつ未来をつなぐ（汎用エンジン＋独自データ）            */
   /* ================================================================== */
-  var SQ6_RECAP_T = [300, 2150, 4000, 5850, 7700, 9550];
-  var SQ6_K1_T = [400, 6400, 12100];
-  var SQ6_K2_T = [300, 5300];
-  var SQ6_EX_T = (function () {
-    var out = [], i;
-    for (i = 0; i < 24; i++) out.push(4300 + i * 1450);
-    return out;
-  }());
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var SQ6_RECAP_T = [300, 1960, 3560, 5300, 7120, 8700];
+  var SQ6_K1_T = [5180, 9960, 14120];
+  var SQ6_K2_T = [300, 5540];
+  var SQ6_EX_T = [
+    4680, 6260, 7840, 9220, 10800, 12440, 13900, 15620, 17300, 18680, 20240, 21740,
+    23480, 24960, 26460, 28100, 29600, 30980, 32760, 34320, 35900, 37340, 38560, 40060
+  ];
   var SQ6_EX_LABELS = [
     '積立貯金', 'ローン', '奨学金', '年金試算', '人口予測', '生態系',
     '感染推移', '薬の服用', '在庫推移', '渋滞予測', '気象計算', '時系列AI',
@@ -36436,7 +36785,11 @@ body{
     S.sq6AT = (n === 6) ? 1 : 0;
   }
 
-  function sqS1(sub) { S.sqSubs[0] = sub; S.sq1Bar = 0; S.sq1Pred = 0; S.sq1Sq = 0; S.sq1Chain = 0; S.sq1Card = 0; }
+  function sqS1(sub) {
+    S.sqSubs[0] = sub;
+    S.sq1Bar = 0; S.sq1Pred = 0; S.sq1Sq = 0; S.sq1Chain = 0; S.sq1Card = 0;
+    S.sq1GolSq = 0; S.sq1GolRat = 0; S.sq1GolTxt = 0; S.sq1GolSp = 0;
+  }
   function sqS2(sub) { S.sqSubs[1] = sub; S.sq2Arith = 0; S.sq2Sum = 0; S.sq2Ratio = 0; S.sq2Part = 0; S.sq2Pair = 0; S.sq2Sum100 = 0; }
   function sqS3(sub) { S.sqSubs[2] = sub; S.sq3N = 0; S.sq3Fin = 0; S.sq3Loan = 0; S.sq3LoanTip = 0; S.sq3Pen = 0; }
   function sqS4(sub) { S.sqSubs[3] = sub; S.sq4N = 0; S.sq4Bif = 0; }
@@ -36452,7 +36805,14 @@ body{
   function sqTickS1b(ms) {
     S.sq1Sq = clamp((ms - 700) / 1750, 0, 7);
   }
-  function sqEnterS1c() { sqEnter(1); sqS1(2); S.sq1Chain = 0; S.sq1Card = 0; }
+  function sqEnterS1g() { sqEnter(1); sqS1(2); }
+  function sqTickS1g(ms) {
+    S.sq1GolSq = clamp((ms - 700) / 380, 0, 7);
+    S.sq1GolRat = clamp((ms - 3600) / 900, 0, 5);
+    S.sq1GolTxt = clamp((ms - 8800) / 1000, 0, 1);
+    S.sq1GolSp = clamp((ms - 10400) / 3400, 0, 1);
+  }
+  function sqEnterS1c() { sqEnter(1); sqS1(3); S.sq1Chain = 0; S.sq1Card = 0; }
   function sqTickS1c(ms) {
     S.sq1Chain = clamp((ms - 900) / 7400, 0, 1);
     S.sq1Card = clamp((ms - 8600) / 900, 0, 1);
@@ -36541,6 +36901,7 @@ body{
     var sub = S.sqSubs[0];
     if (sub === 0) sqDrawStairs(a);
     else if (sub === 1) sqDrawFibo(a);
+    else if (sub === 2) sqDrawGolden(a);
     else sqDrawChain(a);
   }
   function sqDrawScene2(a) {
@@ -36640,7 +37001,7 @@ body{
   }());
 
   /* ================================================================== */
-  /* ステップ定義（23ステップ）                                          */
+  /* ステップ定義（24ステップ）                                          */
   /* ================================================================== */
   var STEPS_SEQ = [
     /* ---- Scene 1：数の並びにひそむルール ---- */
@@ -36655,6 +37016,12 @@ body{
       speech: '前の二つを足して次をつくる、フィボナッチ数列。一、一、二、三、五、八。実は、ひまわりの種や貝殻の渦にも現れるんです。',
       enter: sqEnterS1b,
       tick: function (p, ms) { sqTickS1b(ms); }
+    },
+    {
+      id: 'sq1-golden', scene: 1, dur: 15000, voiceAt: 0.3,
+      speech: 'フィボナッチ数列の隣り合う数の比は、黄金比とよばれる決まった値に近づきます。貝殻の渦や、ひまわりの種の並びにも現れるんです。',
+      enter: sqEnterS1g,
+      tick: function (p, ms) { sqTickS1g(ms); }
     },
     {
       id: 'sq1-next', scene: 1, dur: 10100, voiceAt: 0.3,
@@ -36829,7 +37196,7 @@ body{
       '</svg>',
     steps: STEPS_SEQ,
     audioMs: {
-      'sq1-steps': 12468, 'sq1-fibo': 15180, 'sq1-next': 9564,
+      'sq1-steps': 12468, 'sq1-fibo': 15180, 'sq1-golden': 10524, 'sq1-next': 9564,
       'sq2-arith': 10548, 'sq2-ratio': 9492, 'sq2-gauss': 7308, 'sq2-play': 7164,
       'sq3-save': 12300, 'sq3-play': 6012, 'sq3-loan': 10908, 'sq3-pension': 7644,
       'sq4-eco': 10380, 'sq4-chaos': 11028, 'sq4-play': 8052, 'sq4-bifurcation': 8148,
@@ -36889,6 +37256,7 @@ body{
       S.sq5A = 0; S.sq5AT = 0; S.sq6A = 0; S.sq6AT = 0;
       S.sqSubs = [0, 0, 0, 0, 0, 0];
       S.sq1Bar = 0; S.sq1Pred = 0; S.sq1Sq = 0; S.sq1Chain = 0; S.sq1Card = 0;
+      S.sq1GolSq = 0; S.sq1GolRat = 0; S.sq1GolTxt = 0; S.sq1GolSp = 0;
       S.sq2Arith = 0; S.sq2Sum = 0; S.sq2Ratio = 0; S.sq2Part = 0; S.sq2Pair = 0; S.sq2Sum100 = 0;
       S.sq3N = 0; S.sq3Fin = 0; S.sq3Loan = 0; S.sq3LoanTip = 0; S.sq3Pen = 0; S.sq3R = 4.0;
       S.sq4K = 2.2; S.sq4N = 0; S.sq4Bif = 0;
@@ -38112,14 +38480,14 @@ body{
   /* ================================================================== */
   /* Scene 6：データから確かな根拠を読み取る（汎用エンジン＋独自データ）   */
   /* ================================================================== */
-  var ST6_RECAP_T = [300, 2200, 4100, 6000, 7900, 9800];
-  var ST6_K1_T = [400, 7000, 13500];
-  var ST6_K2_T = [300, 5000];
-  var ST6_EX_T = (function () {
-    var out = [], i;
-    for (i = 0; i < 24; i++) out.push(4200 + i * 1450);
-    return out;
-  }());
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var ST6_RECAP_T = [300, 2320, 4100, 6200, 8240, 10300];
+  var ST6_K1_T = [4840, 9840, 15740];
+  var ST6_K2_T = [300, 5520];
+  var ST6_EX_T = [
+    4740, 6040, 7660, 9060, 10820, 12480, 14060, 15540, 16900, 18360, 19940, 21520,
+    23020, 24660, 26080, 27560, 29220, 30620, 32200, 33700, 35180, 36880, 38480, 40040
+  ];
   var ST6_EX_LABELS = [
     '偏差値', '所得分布', '成績分析', 'スポーツ', '顧客分析', '売上予測',
     '出口調査', '視聴率', '世論調査', '新薬治験', 'ABテスト', '品質管理',
@@ -40753,37 +41121,14 @@ body{
     }
   }
 
-  /* --- 発話の文字位置から点灯時刻を概算する ------------------------- */
-  /*  MP3 の無音区間は未実測のため、文字数の比率で近似している。         */
-  /*  実際の音声を測ったら、TR6_RECAP_T / TR6_K1_T / TR6_K2_T / TR6_EX_T  */
-  /*  の数値を実測値へ置き換える（ここだけ直せば同期が直る）。           */
-  function trCueTimes(say, audioMs, offsetMs, keys) {
-    var n = say.length, out = [], from = 0, i, at;
-    for (i = 0; i < keys.length; i++) {
-      at = say.indexOf(keys[i], from);
-      if (at < 0) at = from;
-      out.push(Math.round(offsetMs + audioMs * (at / Math.max(1, n))));
-      from = at + keys[i].length;
-    }
-    return out;
-  }
-
-  var TR6_SAY_RECAP = '木の測量、円とサイン波、音の打ち消し、ゲームの回転、電波の分解、潮の満ち引き。どれも三角比と三角関数が働いていました。';
-  var TR6_SAY_K1 = '三角比と三角関数の使い方は、大きく五つあります。一つ目は、角度から遠い距離や高さを測ること。二つ目は、円運動や回転を計算すること。三つ目は、音や光などの波を表すこと。';
-  var TR6_SAY_K2 = '四つ目は、複雑な波を単純な波に分解して圧縮や通信に使うこと。五つ目は、繰り返す自然のリズムを予測することです。';
-  var TR6_SAY_MANY = '角度や波や回転がある場所なら、何でも。測量、地図作成、GPS、屋根の勾配、橋の設計、天体の距離、楽器の音、消音イヤホン、音楽圧縮、画像圧縮、Wi-Fi、ラジオ波。交流電気、心電図、脳波、地震波、潮の満ち引き、日の出時刻、ゲーム移動、3D回転、ロボット関節、レーダー、MRI、太陽光角度。';
-
-  var TR6_RECAP_T = trCueTimes(TR6_SAY_RECAP, TR_AUDIO['tr6-recap'], 300,
-    ['木の測量', '円とサイン波', '音の打ち消し', 'ゲームの回転', '電波の分解', '潮の満ち引き']);
-  var TR6_K1_T = trCueTimes(TR6_SAY_K1, TR_AUDIO['tr6-kinds-1'], 300,
-    ['一つ目は', '二つ目は', '三つ目は']);
-  var TR6_K2_T = trCueTimes(TR6_SAY_K2, TR_AUDIO['tr6-kinds-2'], 300,
-    ['四つ目は', '五つ目は']);
-  var TR6_EX_T = trCueTimes(TR6_SAY_MANY, TR_AUDIO['tr6-many'], 300,
-    ['測量', '地図作成', 'GPS', '屋根の勾配', '橋の設計', '天体の距離', '楽器の音',
-      '消音イヤホン', '音楽圧縮', '画像圧縮', 'Wi-Fi', 'ラジオ波', '交流電気', '心電図',
-      '脳波', '地震波', '潮の満ち引き', '日の出時刻', 'ゲーム移動', '3D回転',
-      'ロボット関節', 'レーダー', 'MRI', '太陽光角度']);
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var TR6_RECAP_T = [300, 1940, 3540, 5280, 6920, 8540];
+  var TR6_K1_T = [5600, 10040, 14260];
+  var TR6_K2_T = [300, 6640];
+  var TR6_EX_T = [
+    4460, 5800, 7260, 8700, 10300, 11980, 13480, 15020, 16700, 18340, 19980, 21240,
+    22620, 24180, 25540, 26760, 28160, 29860, 31440, 32860, 34580, 36300, 37560, 38880
+  ];
 
   var TR6_EX_LABELS = [
     '測量', '地図作成', 'GPS', '屋根勾配', '橋の設計', '天体距離',
@@ -43347,12 +43692,13 @@ body{
   /* ================================================================== */
   /* Scene 6：矢印で空間と情報を操る                                       */
   /* ================================================================== */
-  var VC6_RECAP_T = [400, 2500, 4500, 6500, 8500, 10700];
-  var VC6_K1_T = [3000, 7600, 12400];
-  var VC6_K2_T = [500, 6600];
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var VC6_RECAP_T = [300, 2140, 3760, 6100, 8180, 9920];
+  var VC6_K1_T = [4460, 9680, 14500];
+  var VC6_K2_T = [300, 5680];
   var VC6_EX_T = [
-    4300, 5820, 7340, 8860, 10380, 11900, 13420, 14940, 16460, 17980, 19500, 21020,
-    22540, 24060, 25580, 27100, 28620, 30140, 31660, 33180, 34700, 36220, 37740, 39260
+    5340, 6920, 8540, 10060, 11640, 13300, 14880, 16640, 18240, 19620, 21140, 22580,
+    24040, 25880, 27640, 29140, 30740, 32360, 33800, 35480, 37200, 38700, 40200, 41820
   ];
 
   var VC6_EX_LABELS = [

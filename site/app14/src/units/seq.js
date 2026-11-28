@@ -2,7 +2,7 @@
 /* 単元6「数列と漸化式 — ルールから未来をつなぐ」(key: seq)              */
 /*   設計書: docs/数学は世の中でどのように使われるか 残り単元/6_ai.md    */
 /*   状態はすべて S.sq* （resetState で毎回初期化する）                 */
-/*   23ステップ / 6シーン / 体験3つ（sqd・sqr・sqk）                     */
+/*   24ステップ / 6シーン / 体験3つ（sqd・sqr・sqk）                     */
 /* ================================================================== */
 (function () {
 
@@ -368,7 +368,193 @@
     }
   }
 
-  /* --- 1-3：漸化式（a_n → a_{n+1}）の連鎖 ---------------------------- */
+  /* --- 1-3：フィボナッチの隣り合う比が黄金比へ近づく ------------------ */
+  var SQ_GOL = [
+    { f: '2 ÷ 1', v: '2.0' },
+    { f: '3 ÷ 2', v: '1.5' },
+    { f: '5 ÷ 3', v: '1.67' },
+    { f: '8 ÷ 5', v: '1.6' },
+    { f: '13 ÷ 8', v: '1.625' }
+  ];
+
+  function sqDrawGolden(a) {
+    var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
+    var w = box.x1 - box.x0, h = box.y1 - box.y0;
+    var wide = W >= 700;
+    var i, k;
+
+    sqTop2(a, '隣り合う比は、黄金比 1.618… に近づく', '比は黄金比に近づく',
+      'フィボナッチ数列の隣どうしを、割ってみる');
+
+    if (sqShort()) {
+      /* 高さが足りない画面：正方形を左、比を右に詰めて並べる */
+      var cw = w * 0.42, chh = h * 0.98;
+      var cs = Math.min(cw / 13.6, chh / 21.6);
+      var cccx = box.x0 + cw / 2, cccy = (box.y0 + box.y1) / 2;
+      var Xs = function (x) { return cccx + (x - 3.5) * cs; };
+      var Ys = function (y) { return cccy - (y - 5.5) * cs; };
+      for (i = 0; i < 7; i++) {
+        var itc = SQ_FIB[i];
+        var pc = clamp(S.sq1GolSq - i, 0, 1);
+        if (pc <= 0.01) continue;
+        var hc = itc.s * cs * 0.5 * easeOutCubic(pc);
+        var mcx = Xs(itc.x + itc.s / 2), mcy = Ys(itc.y + itc.s / 2);
+        ctx.save();
+        ctx.globalAlpha = a * (0.30 + 0.55 * pc);
+        ctx.strokeStyle = 'rgba(34,34,34,.62)';
+        ctx.lineWidth = Math.max(1, 1.0 * f);
+        ctx.strokeRect(mcx - hc, mcy - hc, hc * 2, hc * 2);
+        ctx.restore();
+      }
+      if (S.sq1GolSp > 0.01) {
+        var cpts = [];
+        for (i = 0; i < 7 && S.sq1GolSp * 7 - i > 0.001; i++) {
+          var itc2 = SQ_FIB[i];
+          var segc = clamp(S.sq1GolSp * 7 - i, 0, 1);
+          for (k = 0; k <= 5; k++) {
+            var angc = (itc2.a0 + 90 * segc * k / 5) * Math.PI / 180;
+            cpts.push([Xs(itc2.cx + itc2.s * Math.cos(angc)), Ys(itc2.cy + itc2.s * Math.sin(angc))]);
+          }
+        }
+        sqPoly(cpts, a * 0.32, { color: C.verm, width: Math.max(1, 1.2 * f), seed: 331, jitter: 0.15 });
+      }
+      var rlx0 = box.x0 + cw + w * 0.04, rlx1 = box.x1;
+      var rly0 = box.y0 + chh * 0.17;
+      var rgap = Math.min(chh * 0.155, 20);
+      var rhot = clamp(Math.ceil(S.sq1GolRat) - 1, 0, 4);
+      for (i = 0; i < 5; i++) {
+        var rvis = clamp(S.sq1GolRat - i, 0, 1);
+        if (rvis <= 0.01) continue;
+        var rry = rly0 + i * rgap;
+        text(SQ_GOL[i].f, rlx0, rry, {
+          size: as, weight: 600, alpha: a * rvis, color: C.ink, align: 'left', maxWidth: (rlx1 - rlx0) * 0.48
+        });
+        text('= ' + SQ_GOL[i].v, rlx1, rry, {
+          size: as, weight: 700, alpha: a * rvis, align: 'right',
+          color: i === rhot ? C.verm : C.ink, maxWidth: (rlx1 - rlx0) * 0.52
+        });
+      }
+      if (a * S.sq1GolTxt > 0.01) {
+        text('1.618…', rlx1, rly0 + 5.4 * rgap, {
+          size: Math.max(12, num), weight: 700, alpha: a * S.sq1GolTxt, color: C.verm,
+          align: 'right', family: MATH_FONT, maxWidth: rlx1 - rlx0
+        });
+      }
+      return;
+    }
+
+    var sideW = wide ? w * 0.40 : 0;
+    var areaW = wide ? w - sideW : w * 0.94;
+    var areaH = h * (wide ? 0.90 : 0.62);
+    var areaX = box.x0 + (wide ? 0 : w * 0.03);
+    var areaY = box.y0 + h * (wide ? 0.05 : 0.02);
+    var s = Math.min(areaW / 14.2, areaH / 21.8);
+    var ccx = areaX + areaW / 2, ccy = areaY + areaH / 2;
+    function X(x) { return ccx + (x - 3.5) * s; }
+    function Y(y) { return ccy - (y - 5.5) * s; }
+
+    /* 1,1,2,3,5,8,13 の正方形を1枚ずつ並べる */
+    for (i = 0; i < 7; i++) {
+      var it = SQ_FIB[i];
+      var p = clamp(S.sq1GolSq - i, 0, 1);
+      if (p <= 0.01) continue;
+      var half = it.s * s * 0.5 * easeOutCubic(p);
+      var mx = X(it.x + it.s / 2), my = Y(it.y + it.s / 2);
+      ctx.save();
+      ctx.globalAlpha = a * (0.30 + 0.55 * p);
+      ctx.strokeStyle = 'rgba(34,34,34,.62)';
+      ctx.lineWidth = Math.max(1, 1.1 * f);
+      ctx.strokeRect(mx - half, my - half, half * 2, half * 2);
+      ctx.restore();
+      if (half * 2 > 17) {
+        sqNote(String(it.s), mx, my, a * p * 0.9, {
+          size: Math.max(9.5, Math.min(14, half * 0.62)), weight: 700, maxWidth: half * 2 - 3
+        });
+      }
+    }
+
+    /* 最後に、正方形を結ぶ螺旋を薄く描く */
+    var sp = S.sq1GolSp;
+    if (sp > 0.01) {
+      var pts = [];
+      for (i = 0; i < 7 && sp * 7 - i > 0.001; i++) {
+        var it2 = SQ_FIB[i];
+        var seg = clamp(sp * 7 - i, 0, 1);
+        for (k = 0; k <= 8; k++) {
+          var ang = (it2.a0 + 90 * seg * k / 8) * Math.PI / 180;
+          pts.push([X(it2.cx + it2.s * Math.cos(ang)), Y(it2.cy + it2.s * Math.sin(ang))]);
+        }
+      }
+      sqPoly(pts, a * 0.32, { color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 330, jitter: 0.15 });
+    }
+
+    var ga = a * S.sq1GolTxt;
+    var hot = clamp(Math.ceil(S.sq1GolRat) - 1, 0, 4);
+
+    if (wide) {
+      /* 右側：隣り合う比の一覧と、黄金比 */
+      var lx0 = box.x0 + areaW + w * 0.025;
+      var lx1 = box.x1;
+      var ly0 = box.y0 + h * 0.20;
+      var gap = Math.min(h * 0.088, 40);
+      sqNote('隣り合う比', (lx0 + lx1) / 2, ly0 - gap * 0.92, a, {
+        size: as, color: C.light, maxWidth: lx1 - lx0
+      });
+      for (i = 0; i < 5; i++) {
+        var vis = clamp(S.sq1GolRat - i, 0, 1);
+        if (vis <= 0.01) continue;
+        var ry = ly0 + i * gap;
+        text(SQ_GOL[i].f, lx0, ry, {
+          size: num, weight: 600, alpha: a * vis, color: C.ink, align: 'left', maxWidth: (lx1 - lx0) * 0.46
+        });
+        text('= ' + SQ_GOL[i].v, lx1, ry, {
+          size: num, weight: 700, alpha: a * vis, align: 'right',
+          color: i === hot ? C.verm : C.ink, maxWidth: (lx1 - lx0) * 0.54
+        });
+      }
+      var gy = ly0 + 5 * gap + gap * 0.62;
+      if (ga > 0.01) {
+        sqNote('黄金比', (lx0 + lx1) / 2, gy - num * 1.20, ga, { size: as, color: C.verm });
+        text('1.618…', (lx0 + lx1) / 2, gy, {
+          size: Math.max(18, 19 * f), weight: 700, alpha: ga, color: C.verm,
+          family: MATH_FONT, maxWidth: lx1 - lx0
+        });
+        sqNote('貝殻の渦や、ひまわりの種にも', (lx0 + lx1) / 2, gy + num * 1.55, ga,
+          { size: as, maxWidth: lx1 - lx0 });
+      }
+    } else {
+      /* 下側：比の数値を横一列に */
+      var sw = (w * 0.96) / 5;
+      var ryV = areaY + areaH + Math.max(26, h * 0.05);
+      for (i = 0; i < 5; i++) {
+        var vis2 = clamp(S.sq1GolRat - i, 0, 1);
+        if (vis2 <= 0.01) continue;
+        var cx = areaX + sw * (i + 0.5);
+        sqNote(SQ_GOL[i].f, cx, ryV - num * 1.15, a * vis2 * 0.85, {
+          size: as, maxWidth: sw - 4
+        });
+        text(SQ_GOL[i].v, cx, ryV, {
+          size: Math.min(num, Math.max(10, sw * 0.46)), weight: 700, alpha: a * vis2,
+          color: i === hot ? C.verm : C.ink, maxWidth: sw - 4
+        });
+        if (i < 4) {
+          var arr = clamp(S.sq1GolRat - i - 0.5, 0, 1);
+          if (arr > 0.01) sqNote('→', cx + sw / 2, ryV, a * arr * 0.8, { size: as, maxWidth: 14 });
+        }
+      }
+      if (ga > 0.01) {
+        text('黄金比 1.618…', box.x0 + w / 2, ryV + num * 1.65, {
+          size: Math.max(16, sqHeadFs() * 0.95), weight: 700, alpha: ga, color: C.verm,
+          family: MATH_FONT, maxWidth: w
+        });
+        sqNote('貝殻の渦や、ひまわりの種にも', box.x0 + w / 2, ryV + num * 3.0, ga, {
+          size: as, maxWidth: w * 0.94
+        });
+      }
+    }
+  }
+
+  /* --- 1-4：漸化式（a_n → a_{n+1}）の連鎖 ---------------------------- */
   function sqDrawChain(a) {
     var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
@@ -1120,14 +1306,14 @@
   /* ================================================================== */
   /* Scene 6：一歩ずつ未来をつなぐ（汎用エンジン＋独自データ）            */
   /* ================================================================== */
-  var SQ6_RECAP_T = [300, 2150, 4000, 5850, 7700, 9550];
-  var SQ6_K1_T = [400, 6400, 12100];
-  var SQ6_K2_T = [300, 5300];
-  var SQ6_EX_T = (function () {
-    var out = [], i;
-    for (i = 0; i < 24; i++) out.push(4300 + i * 1450);
-    return out;
-  }());
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var SQ6_RECAP_T = [300, 1960, 3560, 5300, 7120, 8700];
+  var SQ6_K1_T = [5180, 9960, 14120];
+  var SQ6_K2_T = [300, 5540];
+  var SQ6_EX_T = [
+    4680, 6260, 7840, 9220, 10800, 12440, 13900, 15620, 17300, 18680, 20240, 21740,
+    23480, 24960, 26460, 28100, 29600, 30980, 32760, 34320, 35900, 37340, 38560, 40060
+  ];
   var SQ6_EX_LABELS = [
     '積立貯金', 'ローン', '奨学金', '年金試算', '人口予測', '生態系',
     '感染推移', '薬の服用', '在庫推移', '渋滞予測', '気象計算', '時系列AI',
@@ -1740,7 +1926,11 @@
     S.sq6AT = (n === 6) ? 1 : 0;
   }
 
-  function sqS1(sub) { S.sqSubs[0] = sub; S.sq1Bar = 0; S.sq1Pred = 0; S.sq1Sq = 0; S.sq1Chain = 0; S.sq1Card = 0; }
+  function sqS1(sub) {
+    S.sqSubs[0] = sub;
+    S.sq1Bar = 0; S.sq1Pred = 0; S.sq1Sq = 0; S.sq1Chain = 0; S.sq1Card = 0;
+    S.sq1GolSq = 0; S.sq1GolRat = 0; S.sq1GolTxt = 0; S.sq1GolSp = 0;
+  }
   function sqS2(sub) { S.sqSubs[1] = sub; S.sq2Arith = 0; S.sq2Sum = 0; S.sq2Ratio = 0; S.sq2Part = 0; S.sq2Pair = 0; S.sq2Sum100 = 0; }
   function sqS3(sub) { S.sqSubs[2] = sub; S.sq3N = 0; S.sq3Fin = 0; S.sq3Loan = 0; S.sq3LoanTip = 0; S.sq3Pen = 0; }
   function sqS4(sub) { S.sqSubs[3] = sub; S.sq4N = 0; S.sq4Bif = 0; }
@@ -1756,7 +1946,14 @@
   function sqTickS1b(ms) {
     S.sq1Sq = clamp((ms - 700) / 1750, 0, 7);
   }
-  function sqEnterS1c() { sqEnter(1); sqS1(2); S.sq1Chain = 0; S.sq1Card = 0; }
+  function sqEnterS1g() { sqEnter(1); sqS1(2); }
+  function sqTickS1g(ms) {
+    S.sq1GolSq = clamp((ms - 700) / 380, 0, 7);
+    S.sq1GolRat = clamp((ms - 3600) / 900, 0, 5);
+    S.sq1GolTxt = clamp((ms - 8800) / 1000, 0, 1);
+    S.sq1GolSp = clamp((ms - 10400) / 3400, 0, 1);
+  }
+  function sqEnterS1c() { sqEnter(1); sqS1(3); S.sq1Chain = 0; S.sq1Card = 0; }
   function sqTickS1c(ms) {
     S.sq1Chain = clamp((ms - 900) / 7400, 0, 1);
     S.sq1Card = clamp((ms - 8600) / 900, 0, 1);
@@ -1845,6 +2042,7 @@
     var sub = S.sqSubs[0];
     if (sub === 0) sqDrawStairs(a);
     else if (sub === 1) sqDrawFibo(a);
+    else if (sub === 2) sqDrawGolden(a);
     else sqDrawChain(a);
   }
   function sqDrawScene2(a) {
@@ -1944,7 +2142,7 @@
   }());
 
   /* ================================================================== */
-  /* ステップ定義（23ステップ）                                          */
+  /* ステップ定義（24ステップ）                                          */
   /* ================================================================== */
   var STEPS_SEQ = [
     /* ---- Scene 1：数の並びにひそむルール ---- */
@@ -1959,6 +2157,12 @@
       speech: '前の二つを足して次をつくる、フィボナッチ数列。一、一、二、三、五、八。実は、ひまわりの種や貝殻の渦にも現れるんです。',
       enter: sqEnterS1b,
       tick: function (p, ms) { sqTickS1b(ms); }
+    },
+    {
+      id: 'sq1-golden', scene: 1, dur: 15000, voiceAt: 0.3,
+      speech: 'フィボナッチ数列の隣り合う数の比は、黄金比とよばれる決まった値に近づきます。貝殻の渦や、ひまわりの種の並びにも現れるんです。',
+      enter: sqEnterS1g,
+      tick: function (p, ms) { sqTickS1g(ms); }
     },
     {
       id: 'sq1-next', scene: 1, dur: 10100, voiceAt: 0.3,
@@ -2133,7 +2337,7 @@
       '</svg>',
     steps: STEPS_SEQ,
     audioMs: {
-      'sq1-steps': 12468, 'sq1-fibo': 15180, 'sq1-next': 9564,
+      'sq1-steps': 12468, 'sq1-fibo': 15180, 'sq1-golden': 10524, 'sq1-next': 9564,
       'sq2-arith': 10548, 'sq2-ratio': 9492, 'sq2-gauss': 7308, 'sq2-play': 7164,
       'sq3-save': 12300, 'sq3-play': 6012, 'sq3-loan': 10908, 'sq3-pension': 7644,
       'sq4-eco': 10380, 'sq4-chaos': 11028, 'sq4-play': 8052, 'sq4-bifurcation': 8148,
@@ -2193,6 +2397,7 @@
       S.sq5A = 0; S.sq5AT = 0; S.sq6A = 0; S.sq6AT = 0;
       S.sqSubs = [0, 0, 0, 0, 0, 0];
       S.sq1Bar = 0; S.sq1Pred = 0; S.sq1Sq = 0; S.sq1Chain = 0; S.sq1Card = 0;
+      S.sq1GolSq = 0; S.sq1GolRat = 0; S.sq1GolTxt = 0; S.sq1GolSp = 0;
       S.sq2Arith = 0; S.sq2Sum = 0; S.sq2Ratio = 0; S.sq2Part = 0; S.sq2Pair = 0; S.sq2Sum100 = 0;
       S.sq3N = 0; S.sq3Fin = 0; S.sq3Loan = 0; S.sq3LoanTip = 0; S.sq3Pen = 0; S.sq3R = 4.0;
       S.sq4K = 2.2; S.sq4N = 0; S.sq4Bif = 0;

@@ -2,7 +2,7 @@
 /* 単元7「極限 — 終わりのない先を見つめる」(key: limit)                  */
 /*   設計書: docs/数学は世の中でどのように使われるか 残り単元/7_ai.md     */
 /*   状態はすべて S.lm* （resetState で毎回初期化する）                  */
-/*   24ステップ / 6シーン / 体験3つ（lmp・lmn・lmf）                     */
+/*   25ステップ / 6シーン / 体験3つ（lmp・lmn・lmf）                     */
 /* ================================================================== */
 (function () {
 
@@ -337,7 +337,136 @@
     }
   }
 
-  /* --- 1-3：収束と発散の対比 ------------------------------------------ */
+  /* --- 1-3：一たす二分の一、四分の一… の和が 2 へ -------------------- */
+  var LM1_GEO_V = [1, 0.5, 0.25, 0.125];
+  var LM1_GEO_LAB = ['1', '1/2', '1/4', '1/8'];
+  var LM1_GEO_CUM = ['1', '1.5', '1.75', '1.875'];
+
+  function lmDrawGeometric(a) {
+    var f = fx(), box = lmBox(), as = lmAxisFs(), num = lmNumFs();
+    var w = box.x1 - box.x0, h = box.y1 - box.y0;
+    var narrow = lmNarrow();
+    var xL = box.x0 + w * (narrow ? 0.05 : 0.07);
+    var xR = box.x1 - w * (narrow ? 0.05 : 0.06);
+    var X = function (v) { return xL + (v / 2) * (xR - xL); };
+    var bh = Math.max(22, Math.min(h * 0.15, 54));
+    var yBar = box.y0 + h * (narrow ? 0.34 : 0.42);
+    var cols = [C.indigo, C.verm, C.indigo, C.verm];
+    var tAlp = [0.34, 0.26, 0.20, 0.15];
+    var g = clamp(S.lm1Geo, 0, 4);
+    var i, acc = 0, sum = 0, yTick, parts = [];
+
+    lmTop2(a, '一たす二分の一、四分の一、八分の一', '半分ずつ足して 2 へ',
+      '半分ずつの無限の和。その行き先は、きっかり 2');
+
+    /* 行き先の枠（0 から 2 まで）の破線 */
+    ctx.save();
+    ctx.globalAlpha = a * 0.28;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = Math.max(1, 1.2 * f);
+    ctx.setLineDash([5, 4]);
+    ctx.strokeRect(xL, yBar, xR - xL, bh);
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    /* 各項を 1, 1/2, 1/4, 1/8 と積み上げる（色分け） */
+    for (i = 0; i < 4; i++) {
+      var p = clamp(g - i, 0, 1);
+      if (p <= 0.01) break;
+      var sx = X(acc);
+      var ex = X(acc + LM1_GEO_V[i]);
+      var ww = Math.max(1.5, (ex - sx) * easeOutCubic(p));
+      lmBar(sx, yBar, ww, bh, cols[i], a * tAlp[i]);
+      lmPoly([[sx, yBar], [sx + ww, yBar], [sx + ww, yBar + bh], [sx, yBar + bh]],
+        a * 0.85, { color: cols[i], width: Math.max(1.2, 1.5 * f), seed: 355 + i, jitter: 0.12 });
+      if (!narrow && p > 0.45 && ex - sx >= 26) {
+        text(LM1_GEO_LAB[i], (sx + ex) / 2, yBar + bh / 2 + 0.5, {
+          size: Math.max(11, Math.min(num, (ex - sx) * 0.45)),
+          color: cols[i], weight: 700, alpha: a * clamp((p - 0.45) / 0.55, 0, 1),
+          maxWidth: Math.max(10, ex - sx - 4), family: MATH_FONT
+        });
+      }
+      acc += LM1_GEO_V[i];
+      sum += LM1_GEO_V[i];
+    }
+
+    /* 狭幅は項のラベルを帯の上へ並べる（帯の中に収まらないため） */
+    if (narrow) {
+      for (i = 0; i < 4; i++) {
+        var cp = clamp(g - i, 0, 1);
+        if (cp <= 0.01) continue;
+        var ccx = xL + (i + 0.5) / 4 * (xR - xL);
+        text(LM1_GEO_LAB[i], ccx, yBar - num * 1.9, {
+          size: Math.max(11, Math.min(num, w * 0.055)), color: cols[i], weight: 700,
+          alpha: a * cp, maxWidth: Math.max(12, (xR - xL) / 4 - 2), family: MATH_FONT
+        });
+      }
+    }
+
+    /* 目盛（0, 0.5, 1, 1.5）。狭幅は 2 の位置を朱の「= 2」で示す */
+    var tickV = narrow ? [0, 1] : [0, 0.5, 1, 1.5, 2];
+    yTick = yBar + bh + as * 1.5;
+    for (i = 0; i < tickV.length; i++) {
+      var tv = tickV[i];
+      var px = X(tv);
+      lmPoly([[px, yBar + bh], [px, yBar + bh + as * 0.5]], a * 0.55,
+        { width: 1, seed: 361 + i, jitter: 0 });
+      text(tv % 1 === 0 ? String(tv) : tv.toFixed(1), px, yTick, {
+        size: as, color: tv === 2 ? C.verm : C.light, weight: tv === 2 ? 700 : 600,
+        alpha: a * 0.95, maxWidth: 34
+      });
+    }
+    if (narrow) {
+      lmPoly([[xR, yBar + bh], [xR, yBar + bh + as * 0.5]], a * 0.55,
+        { width: 1, seed: 366, jitter: 0 });
+    }
+
+    if (narrow) {
+      /* 行き先を数直線の右端に朱で「= 2」と示す */
+      var ea2 = clamp((g - 3.35) / 0.6, 0, 1);
+      if (ea2 > 0.01) {
+        text('= 2', xR + 1, yTick, {
+          size: lmHeadFs(), weight: 700, alpha: a * ea2, color: C.verm, align: 'right',
+          maxWidth: w * 0.45, family: MATH_FONT
+        });
+      }
+      for (i = 0; i < 4; i++) {
+        if (g >= i + 0.55) parts.push(LM1_GEO_CUM[i]);
+      }
+      if (parts.length) {
+        text('合計 ' + parts.join(' → '), box.x0 + w / 2, yTick + num * 1.9, {
+          size: as, alpha: a * 0.95, color: C.light, maxWidth: w * 0.96
+        });
+      }
+    } else {
+      /* 各区切りの合計を目盛の下へ */
+      var yCum = yTick + num * 1.5;
+      lmNote('ここまでの合計', xL, yCum, a * 0.75, { size: as, align: 'left', maxWidth: w * 0.22 });
+      var cacc = 0;
+      for (i = 0; i < 4; i++) {
+        cacc += LM1_GEO_V[i];
+        if (g < i + 0.55) break;
+        text(LM1_GEO_CUM[i], X(cacc), yCum, {
+          size: Math.max(11, num), weight: 700, alpha: a * clamp(g - i - 0.3, 0, 1),
+          color: C.ink, maxWidth: 52
+        });
+      }
+      var ea3 = clamp((g - 3.35) / 0.6, 0, 1);
+      if (ea3 > 0.01) {
+        text('= 2', xR, yBar - lmHeadFs() * 1.1, {
+          size: lmHeadFs() * 1.15, weight: 700, alpha: a * ea3, color: C.verm,
+          align: 'right', maxWidth: w * 0.3, family: MATH_FONT
+        });
+      }
+      /* 未到達の残り（2 − 合計）を帯の右端に細く示す */
+      if (sum > 0) {
+        var rx = X(sum);
+        if (xR - rx > 6) lmBar(rx, yBar, xR - rx, bh, C.verm, a * 0.07);
+      }
+    }
+  }
+
+  /* --- 1-4：収束と発散の対比 ------------------------------------------ */
   function lmDrawDiverge(a) {
     var f = fx(), box = lmBox(), as = lmAxisFs(), num = lmNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
@@ -1382,15 +1511,14 @@
   /* ================================================================== */
   /* Scene 6：無限の先を読み解く（汎用エンジン＋独自データ）              */
   /* ================================================================== */
-  /* 点灯時刻は音声長と文の比率からの概算。無音区間で後日微調整する       */
-  var LM6_RECAP_T = [300, 2050, 3800, 5550, 7300, 9050];
-  var LM6_K1_T = [4300, 8800, 13650];
-  var LM6_K2_T = [300, 5300];
-  var LM6_EX_T = (function () {
-    var out = [], i;
-    for (i = 0; i < 24; i++) out.push(4200 + i * 1520);
-    return out;
-  }());
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var LM6_RECAP_T = [300, 2680, 4740, 6920, 8560, 10240];
+  var LM6_K1_T = [4460, 9620, 14800];
+  var LM6_K2_T = [300, 5800];
+  var LM6_EX_T = [
+    4580, 6020, 7560, 9080, 10560, 11980, 13540, 15100, 16780, 18500, 20120, 21820,
+    23380, 25440, 27140, 28680, 30260, 32000, 33880, 35740, 37300, 38860, 40460, 42180
+  ];
   var LM6_EX_LABELS = [
     '円周率', '薬の濃度', '連続複利', '定数e', '海岸線', '雪の結晶',
     '血管網', 'CG地形', '通信限界', '回路安定', '制御収束', '音の残響',
@@ -1822,6 +1950,7 @@
   function lmS1(sub) {
     S.lmSubs[0] = sub;
     S.lm1Rect = 0; S.lm1Sum = 0; S.lm1Pill = 0; S.lm1Div = 0; S.lm1Zeno = 0;
+    S.lm1Geo = 0;
   }
   function lmS2(sub) {
     S.lmSubs[1] = sub;
@@ -1853,6 +1982,10 @@
   function lmEnterS1c() { lmEnter(1); lmS1(2); }
   function lmTickS1c(ms) {
     S.lm1Div = clamp((ms - 600) / 6200, 0, 1);
+  }
+  function lmEnterS1g() { lmEnter(1); lmS1(4); }
+  function lmTickS1g(ms) {
+    S.lm1Geo = clamp((ms - 500) / 2100, 0, 4);
   }
   function lmEnterS1d() { lmEnter(1); lmS1(3); }
   function lmTickS1d(ms) {
@@ -1935,6 +2068,7 @@
     if (sub === 0) lmDrawHalf(a);
     else if (sub === 1) lmDrawConverge(a);
     else if (sub === 2) lmDrawDiverge(a);
+    else if (sub === 4) lmDrawGeometric(a);
     else lmDrawZeno(a);
   }
   function lmDrawScene2(a) {
@@ -2021,7 +2155,7 @@
   lmInstallReadoutFix();
 
   /* ================================================================== */
-  /* ステップ定義（24ステップ）                                          */
+  /* ステップ定義（25ステップ）                                          */
   /* ================================================================== */
   var STEPS_LIMIT = [
     /* ---- Scene 1：終わらない足し算の行き先 ---- */
@@ -2036,6 +2170,12 @@
       speech: '無限に足し続けても、元の枠を超えることはなく、限りなく一に近づきます。このように、ある数に近づく行き先を、極限と呼びます。',
       enter: lmEnterS1b,
       tick: function (p, ms) { lmTickS1b(ms); }
+    },
+    {
+      id: 'lm1-geometric', scene: 1, dur: 14000, voiceAt: 0.3,
+      speech: '一たす二分の一、四分の一、八分の一。半分ずつ足していく無限の和は、きっかり二に近づきます。',
+      enter: lmEnterS1g,
+      tick: function (p, ms) { lmTickS1g(ms); }
     },
     {
       id: 'lm1-diverge', scene: 1, dur: 10000, voiceAt: 0.3,
@@ -2212,7 +2352,8 @@
       '</svg>',
     steps: STEPS_LIMIT,
     audioMs: {
-      'lm1-half': 10740, 'lm1-converge': 12060, 'lm1-diverge': 9972, 'lm1-zeno': 9012,
+      'lm1-half': 10740, 'lm1-converge': 12060, 'lm1-geometric': 9204,
+      'lm1-diverge': 9972, 'lm1-zeno': 9012,
       'lm2-arch': 9084, 'lm2-pi': 9876, 'lm2-outer': 8892, 'lm2-play': 7812,
       'lm3-med': 8292, 'lm3-limit': 10668, 'lm3-play': 5724, 'lm3-safe': 9300,
       'lm4-koch': 9876, 'lm4-play': 5772, 'lm4-nature': 12084, 'lm4-area': 9876,
@@ -2284,6 +2425,7 @@
       S.lm5A = 0; S.lm5AT = 0; S.lm6A = 0; S.lm6AT = 0;
       S.lmSubs = [0, 0, 0, 0, 0, 0];
       S.lm1Rect = 0; S.lm1Sum = 0; S.lm1Pill = 0; S.lm1Div = 0; S.lm1Zeno = 0;
+      S.lm1Geo = 0;
       S.lm2Arch = 0; S.lm2Pi = 0; S.lm2Outer = 0;
       S.lm3Day = 0; S.lm3Safe = 0;
       S.lm4K = 0; S.lm4Nat = 0; S.lm4Area = 0;

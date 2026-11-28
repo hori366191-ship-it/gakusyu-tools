@@ -1,7 +1,7 @@
 /* ================================================================== */
 /* 単元13「2次曲線 — 宇宙と電波を描くカーブ」(key: conic)                */
 /*   設計書: docs/数学は世の中でどのように使われるか 残り単元/13_ai.md   */
-/*   23ステップ / 6シーン / 体験3つ（cna・cne・cnh）                     */
+/*   24ステップ / 6シーン / 体験3つ（cna・cne・cnh）                     */
 /*   状態はすべて S.cn* （resetState で毎回初期化する）                  */
 /* ================================================================== */
 (function () {
@@ -1504,6 +1504,105 @@
     }
   }
 
+  /* 放物面アンテナの断面：焦点距離 f を変えると集光点の高さが変わる */
+  function cnDrawWave(a) {
+    var box = cnBox(), w = box.x1 - box.x0, h = box.y1 - box.y0;
+    var f = fx();
+    var narrow = cnNarrow();
+    cnTop2(a, '電波の波長に合わせて、お皿の焦点距離を設計する', '焦点距離で集光点が変わる',
+      '同じ口径でも、f を変えると電波が集まる高さが変わる');
+    var WM = 1.15;
+    var FS = [1.0, 1.6];
+    var pct = clamp(S.cn5Wave, 0, 1);
+    var i, k;
+
+    /* 2枚のパネルの区切り */
+    cnLine(box.x0 + w * 0.5, box.y0 + h * 0.08, box.x0 + w * 0.5, box.y1 - h * 0.08,
+      a * 0.16, { width: 1, dash: [3, 6], seed: 900, jitter: 0 });
+
+    for (i = 0; i < 2; i++) {
+      var p0x, p1x, p0y, p1y;
+      var mg = narrow ? 0.015 : 0.03;
+      p0x = box.x0 + w * (i * 0.5 + mg);
+      p1x = box.x0 + w * ((i + 1) * 0.5 - mg);
+      p0y = box.y0;
+      p1y = box.y1;
+      var pw = p1x - p0x, ph = p1y - p0y;
+      var u = Math.min(pw * 0.82 / (2 * WM), ph * 0.34);
+      var cx = (p0x + p1x) / 2;
+      var vy = p1y - ph * (narrow ? 0.14 : 0.12);
+      var fv = FS[i];
+      var fy = vy - fv * u;
+
+      /* 見出し：f と形の浅い／深い */
+      cnNum('f = ' + fv.toFixed(1) + (i === 0 ? '　深い' : '　浅い'),
+        cx, p0y + ph * (narrow ? 0.10 : 0.07), a, {
+          size: Math.max(narrow ? 11 : 16, cnNumFs() * 1.02),
+          weight: 700, maxWidth: pw * 0.94
+        });
+
+      /* 放物面（上に開く。中央から外へ描く） */
+      var pr = clamp(pct / 0.36, 0, 1);
+      if (pr > 0.02) {
+        var tp = [], tt;
+        for (k = 0; k <= 40; k++) {
+          tt = -WM * pr + (2 * WM * pr) * k / 40;
+          tp.push([cx + tt * u, vy - (tt * tt / (4 * fv)) * u]);
+        }
+        cnPoly(tp, a, { color: C.indigo, width: Math.max(2.0, 2.6 * f), seed: 901 + i });
+      }
+
+      /* 軸（点線）と集光点 */
+      cnLine(cx, vy, cx, fy - u * 0.14, a * 0.30,
+        { width: 1, dash: [4, 6], seed: 910 + i, jitter: 0 });
+      var fa = clamp((pct - 0.55) / 0.25, 0, 1);
+      if (fa > 0.01) {
+        /* 集光点（朱） */
+        ctx.save();
+        ctx.globalAlpha = a * fa * 0.20;
+        ctx.fillStyle = C.verm;
+        ctx.beginPath();
+        ctx.arc(cx, fy, Math.max(7, 11 * f), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        cnDot(cx, fy, Math.max(3.2, 4.0 * f), C.verm, a * fa);
+        if (!narrow) {
+          text('集光点', cx + Math.max(u * 0.30, 26), fy, {
+            size: cnAxisFs(), color: C.verm, alpha: a * fa, align: 'left',
+            weight: 700, maxWidth: pw * 0.46
+          });
+        }
+      }
+
+      /* 平行な電波（上から）と、反射して集まる線 */
+      var rays = [-0.92, -0.46, 0.46, 0.92];
+      var rayTop = p0y + ph * (narrow ? 0.19 : 0.14);
+      for (k = 0; k < rays.length; k++) {
+        var xt = rays[k] * WM;
+        var hx = cx + xt * u;
+        var hy = vy - (xt * xt / (4 * fv)) * u;
+        var ia = clamp((pct - 0.26 - k * 0.05) / 0.24, 0, 1);
+        if (ia > 0.01) {
+          cnArrow(hx, rayTop, hx, lerp(rayTop, hy, ia), a * 0.85 * clamp(ia * 3, 0, 1),
+            C.indigo, Math.max(1.1, 1.3 * f));
+        }
+        var ra = clamp((pct - 0.52 - k * 0.04) / 0.24, 0, 1);
+        if (ra > 0.01) {
+          cnLine(hx, hy, lerp(hx, cx, ra), lerp(hy, fy, ra), a * 0.95, {
+            color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 930 + i * 8 + k
+          });
+        }
+      }
+    }
+
+    if (!narrow && !cnShort()) {
+      cnNote('お皿の形が少し違うだけで、電波が集まる場所が変わる',
+        W / 2, box.y1 - h * 0.005, a * 0.85, {
+          size: cnAxisFs(), maxWidth: W * 0.94
+        });
+    }
+  }
+
   /* 太陽熱発電の放物面鏡 */
   function cnDrawSolar(a) {
     var box = cnBox(), w = box.x1 - box.x0, h = box.y1 - box.y0;
@@ -1994,12 +2093,13 @@
     }
   }
   /* --- Scene 6 のデータ ---------------------------------------------- */
-  var CN6_RECAP_T = [300, 1900, 3500, 5200, 7000, 8800];
-  var CN6_K1_T = [3000, 7600, 12700];
-  var CN6_K2_T = [300, 5700];
+  /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
+  var CN6_RECAP_T = [300, 2240, 3860, 5720, 7760, 9620];
+  var CN6_K1_T = [4720, 9740, 15220];
+  var CN6_K2_T = [300, 5640];
   var CN6_EX_T = [
-    3400, 4980, 6560, 8140, 9720, 11300, 12880, 14460, 16040, 17620, 19200, 20780,
-    22360, 23940, 25520, 27100, 28680, 30260, 31840, 33420, 35000, 36580, 38160, 39740
+    4720, 6260, 7940, 9520, 10960, 12640, 14280, 15840, 17320, 19060, 20520, 22200,
+    23660, 25180, 26820, 28160, 30120, 31720, 33520, 35000, 36480, 37920, 39500, 41120
   ];
 
   var CN6 = {
@@ -2079,7 +2179,7 @@
   }
   function cnS5(sub) {
     S.cnSubs[4] = sub;
-    S.cn5Fly = 0; S.cn5Scope = 0; S.cn5Solar = 0;
+    S.cn5Fly = 0; S.cn5Scope = 0; S.cn5Wave = 0; S.cn5Solar = 0;
   }
 
   /* --- Scene 1 --- */
@@ -2137,7 +2237,9 @@
   function cnEnterS5b() { cnEnter(5); cnS5(1); }
   function cnTickS5b(ms) { S.cn5Scope = clamp((ms - 700) / 9500, 0, 1); }
   function cnEnterS5c() { cnEnter(5); cnS5(2); }
-  function cnTickS5c(ms) { S.cn5Solar = clamp((ms - 900) / 5000, 0, 1); }
+  function cnTickS5c(ms) { S.cn5Wave = clamp((ms - 400) / 7800, 0, 1); }
+  function cnEnterS5d() { cnEnter(5); cnS5(3); }
+  function cnTickS5d(ms) { S.cn5Solar = clamp((ms - 900) / 5000, 0, 1); }
 
   /* --- Scene 6（汎用エンジン） --- */
   function cn6Enter(step) { cnEnter(6); s6gEnter(CN6, S.cn6, step); }
@@ -2254,6 +2356,7 @@
     var sub = S.cnSubs[4];
     if (sub === 0) cnDrawSwing(a);
     else if (sub === 1) cnDrawScope(a);
+    else if (sub === 2) cnDrawWave(a);
     else cnDrawSolar(a);
   }
 
@@ -2321,7 +2424,7 @@
   }
 
   /* ================================================================== */
-  /* ステップ定義（23ステップ）                                          */
+  /* ステップ定義（24ステップ）                                          */
   /* ================================================================== */
   var STEPS_CONIC = [
     /* ---- Scene 1：円錐を切ると生まれる4つの兄弟 ---- */
@@ -2435,10 +2538,16 @@
       tick: function (p, ms) { cnTickS5b(ms); }
     },
     {
-      id: 'cn5-solar', scene: 5, dur: 8244, voiceAt: 0.3,
-      speech: '太陽熱の発電所では、放物面の鏡で日光を一点に集め、その熱でお湯を沸かして発電します。',
+      id: 'cn5-wave', scene: 5, dur: 13000, voiceAt: 0.3,
+      speech: '電波の波長に合わせて、お皿の焦点距離を設計します。形が少し違うだけで、電波が集まる場所が変わるんです。',
       enter: cnEnterS5c,
       tick: function (p, ms) { cnTickS5c(ms); }
+    },
+    {
+      id: 'cn5-solar', scene: 5, dur: 8244, voiceAt: 0.3,
+      speech: '太陽熱の発電所では、放物面の鏡で日光を一点に集め、その熱でお湯を沸かして発電します。',
+      enter: cnEnterS5d,
+      tick: function (p, ms) { cnTickS5d(ms); }
     },
     /* ---- Scene 6：自然界が選ぶカーブを読み解く ---- */
     {
@@ -2511,7 +2620,7 @@
       'cn2-string': 11100, 'cn2-kepler': 7812, 'cn2-play': 8628, 'cn2-whisper': 14316,
       'cn3-diff': 11916, 'cn3-eq': 9780, 'cn3-play': 7404, 'cn3-locate': 13884,
       'cn4-polar': 10476, 'cn4-mic': 12084, 'cn4-spiral': 7668,
-      'cn5-swing': 12276, 'cn5-scope': 14100, 'cn5-solar': 8244,
+      'cn5-swing': 12276, 'cn5-scope': 14100, 'cn5-wave': 9420, 'cn5-solar': 8244,
       'cn6-recap': 13644, 'cn6-kinds-1': 19428, 'cn6-kinds-2': 10476,
       'cn6-many': 41556, 'cn6-close': 11748
     },
@@ -2574,7 +2683,7 @@
       S.cn3Wave = 0; S.cn3Hyper = 0; S.cn3EqCurve = 0; S.cn3EqForm = 0;
       S.cn3Asym = 0; S.cn3Locate = 0;
       S.cn4Spiral = 0; S.cn4Mic = 0; S.cn4Spiral2 = 0;
-      S.cn5Fly = 0; S.cn5Scope = 0; S.cn5Solar = 0;
+      S.cn5Fly = 0; S.cn5Scope = 0; S.cn5Wave = 0; S.cn5Solar = 0;
       S.cnaAlpha = 20; S.cneE = 0.60; S.cnhA = 1.4;
       if (!S.cn6) {
         S.cn6 = { step: 0, ms: 0, dot: [], cur: -1, typeOn: [], typeLit: [],
