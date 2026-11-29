@@ -905,9 +905,11 @@
     var as = mnAxisSize();
 
     if (step === 0) {
-      /* 地図の道路 -> 点と線のグラフ */
-      var mapA = 1 - mnCue(p, 0.12, 0.44);
-      var netA = mnCue(p, 0.28, 0.62);
+      /* 地図の道路 -> 点と線のグラフ（フェードアウトとフェードインを同時実行） */
+      var mnCf = mnCue(p, 0.16, 0.56);
+      mnCf = mnCf * mnCf * (3 - 2 * mnCf);
+      var mapA = 1 - mnCf;
+      var netA = mnCf;
       var distA = mnCue(p, 0.55, 0.80);
       if (mapA > 0.01) {
         var roads = [
