@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b7a6ee"/>
+      <stop offset="100%" stop-color="#6d4cc2"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- 三角フラスコ＋液面 -->
+  <path d="M25 14h14M28 14v13L17 47a3.5 3.5 0 0 0 3.1 5h23.8A3.5 3.5 0 0 0 47 47L36 27V14"
+        fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M22.5 38h19l4.2 8.2a2 2 0 0 1-1.8 2.8H20.1a2 2 0 0 1-1.8-2.8z"
+        fill="#ffffff" opacity="0.32"/>
+  <circle cx="29" cy="43" r="2.2" fill="#ffffff"/>
+  <circle cx="36" cy="45" r="1.6" fill="#ffffff"/>
+</svg>
