@@ -13,12 +13,12 @@
   /*   audio/nemo/tr*.mp3 のサイズから算出。作り直したらここを更新する。   */
   /* ------------------------------------------------------------------ */
   var TR_AUDIO = {
-    'tr1-tree': 9324, 'tr1-ratio': 12875, 'tr1-calc': 6180,
+    'tr1-tree': 9324, 'tr1-ratio': 13488, 'tr1-calc': 6180,
     'tr1-survey': 9636, 'tr1-roof': 8916,
     'tr2-circle': 8676, 'tr2-wave': 9036, 'tr2-play': 6492, 'tr2-params': 8316,
     'tr3-sound': 7956, 'tr3-synth': 5772, 'tr3-play': 7308, 'tr3-nc': 7788,
     'tr4-move': 11148, 'tr4-play': 5892, 'tr4-rot': 8556, 'tr4-light': 6684,
-    'tr5-fourier': 12704, 'tr5-spectrum': 9036, 'tr5-nature': 11652,
+    'tr5-fourier': 12648, 'tr5-spectrum': 9036, 'tr5-nature': 11652,
     'tr6-recap': 12876, 'tr6-kinds-1': 17388, 'tr6-kinds-2': 10308,
     'tr6-many': 39636, 'tr6-close': 9996
   };
@@ -2557,6 +2557,7 @@
 
   registerExternalUnit({
     key: 'trig',
+    exGlyph: tr6ExGlyph,
     order: 4,
     title: '三角比・三角関数 — 距離を測り、波を描く',
     short: '三角関数',

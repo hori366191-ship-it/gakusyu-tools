@@ -14,7 +14,7 @@
   /* ------------------------------------------------------------------ */
   var NM_AUDIO = {
     'nm1-clock': 8652, 'nm1-mod': 9492, 'nm1-barcode': 10788, 'nm1-isbn': 8004,
-    'nm2-gcd': 10668, 'nm2-euclid': 11680, 'nm2-why': 7092, 'nm2-play': 7932,
+    'nm2-gcd': 10668, 'nm2-euclid': 11568, 'nm2-why': 7092, 'nm2-play': 7932,
     'nm3-bit': 9420, 'nm3-play': 6924, 'nm3-media': 10620, 'nm3-hex': 9468,
     'nm4-prime': 11796, 'nm4-rsa': 12444, 'nm4-play': 7836,
     'nm5-https': 9372, 'nm5-qr': 10044, 'nm5-hash': 8796,
@@ -2361,6 +2361,7 @@
   /* ================================================================== */
   registerExternalUnit({
     key: 'num',
+    exGlyph: nm6ExGlyph,
     order: 10,
     title: '整数と暗号 — 「余り」が守るデジタル社会',
     short: '整数・暗号',

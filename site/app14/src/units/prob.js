@@ -13,11 +13,11 @@
   /*   audio/nemo/pr*.mp3（男声2）から算出。作り直したら更新する。        */
   /* ------------------------------------------------------------------ */
   var PR_AUDIO = {
-    'pr1-coin': 9013, 'pr1-law': 11093, 'pr1-play': 7188,
+    'pr1-coin': 9024, 'pr1-law': 11232, 'pr1-play': 7188,
     'pr2-tree': 9612, 'pr2-perm': 8580, 'pr2-pass': 12972, 'pr2-birth': 10812,
     'pr3-test': 9708, 'pr3-bayes': 12804, 'pr3-se': 10212, 'pr3-play': 7284,
     'pr4-ev': 10284, 'pr4-play': 5820, 'pr4-insure': 8724, 'pr4-risk': 10572,
-    'pr5-galton': 11531, 'pr5-spread': 10229, 'pr5-monte': 12492,
+    'pr5-galton': 11400, 'pr5-spread': 10680, 'pr5-monte': 12492,
     'pr6-recap': 12756, 'pr6-kinds-1': 17700, 'pr6-kinds-2': 10164,
     'pr6-many': 41316, 'pr6-close': 9972
   };
@@ -2216,6 +2216,7 @@
   /* ================================================================== */
   registerExternalUnit({
     key: 'prob',
+    exGlyph: pr6ExGlyph,
     order: 8,
     title: '確率 — 不確かさを数字で読む',
     short: '確率',

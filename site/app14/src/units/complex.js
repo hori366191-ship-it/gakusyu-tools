@@ -2467,6 +2467,7 @@
 
   registerExternalUnit({
     key: 'complex',
+    exGlyph: cx6ExGlyph,
     order: 15,
     title: '複素数 — 回転を「かけ算」にする数',
     short: '複素数',

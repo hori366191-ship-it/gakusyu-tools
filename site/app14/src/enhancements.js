@@ -665,229 +665,367 @@
     }
 
     /* ---- 5. Scene 6「世の中の24事例」クリック図鑑 ---- */
-    /* 各単元の24事例ラベルと、代表的な詳細解説＋自動補足テンプレート */
-    var UNIT_GLOSSARY_META = {
-      diff: {
-        role: '「今の変化の勢い（傾き）」を読み取る',
-        labels: S6_EX_LABELS,
-        notes: {
-          '速さ': '距離のグラフの傾きから、その瞬間のスピードメーターの値を求めます。',
-          '加速度': '速さのグラフをさらに微分すると、どれくらい急に加速・減速しているかが分かります。',
-          '電流': '電荷の量の変化率（dQ/dt）が電流。コンデンサの充放電計算の主役です。',
-          '充電': 'バッテリー残量の増え方の傾きを読み、残り充電時間を予測します。',
-          '薬': '体内の薬の濃度がどれくらいの速さで減るかを微分方程式で表し、服用間隔を決めます。',
-          '感染症': '感染者数の増える傾き（実効再生産数）から、流行が拡大期か収束期かを判断します。',
-          '人口': '出生率と死亡率の差から、将来の人口増減スピードを予測します。',
-          '気温': '時刻ごとの気温の変化率を追い、急激な冷え込みや猛暑のタイミングを予報します。',
-          '利益': '価格に対する利益の傾きが 0 になる場所を探し、最も利益が出る値付けを決めます。',
-          '輪郭': '隣り合う画素の明るさの差（微分）が大きい場所を拾うと、写真の輪郭線が浮かびます。',
-          'ロボット': '関節の角度とその変化速度を同時に測り、なめらかに止まる制御を行います。',
-          '自動運転': '前方の車との距離の変化率（相対速度）から、衝突危険度を毎瞬間計算します。'
-        }
-      },
-      integ: {
-        role: '「小さな変化を細かく分けて全部積み上げる」',
-        labels: I6_EX_LABELS,
-        notes: {
-          '走行距離': '刻々と変わる速さを短い時間ごとに掛けて足し上げると、進んだ総距離になります。',
-          '電気代': '瞬間ごとの消費電力（W）を1か月分すべて積分して、電気料金（kWh）を計算します。',
-          '3D造形': '立体を薄い層にスライスして下から積み上げる3Dプリンターは、まさに積分の実体化です。',
-          '橋の重心': '部材の重さを位置ごとに積み上げて合計し、橋が崩れないつり合い点を探します。',
-          'ダムの水圧': '深くなるほど強くなる水圧を底まで積分して、ダムの壁に必要な厚さを設計します。',
-          'CGの光': 'あらゆる方向から届く光の強さを半球全体で積分し、リアルな影と明るさを描きます。',
-          '偏差値': '正規分布のカーブの下の面積（積分）から、上位何%に入るかを求めます。',
-          'CTスキャン': 'X線をあらゆる角度から通した吸収量の積分データから、体内の断面画像を復元します。',
-          '宇宙軌道': '加速度を積分して速度、速度を積分して位置を求め、GPSのない宇宙で現在地を知ります。'
-        }
-      },
-      quad: {
-        role: '「2乗のカーブと頂点・焦点の性質を使う」',
-        labels: Q6_EX_LABELS,
-        notes: {
-          'ボール投げ': '重力で縦に落ちる距離が時間の2乗に比例するため、軌跡がきれいな放物線になります。',
-          '制動距離': '運動エネルギーが速さの2乗に比例するため、速度2倍でブレーキ距離は4倍になります。',
-          'アーチ橋': '均等な重さを支えるとき、放物線のアーチにすると圧縮力だけで安定して支えられます。',
-          '衛星皿': '平行に届く弱い電波を放物面の鏡で反射させ、焦点の受信器に一点集中させます。',
-          '車ライト': '逆に焦点に電球を置くと、反射光がすべて平行ビームになって遠くを照らせます。',
-          '花壇設計': '限られた周長で面積を最大にする問題は、二次関数の平方完成で頂点を求めます。',
-          'AI誤差': '予測と実測のズレを2乗して足した誤差グラフの谷底を探すと、最も合う直線が決まります。'
-        }
-      },
-      trig: {
-        role: '「角度・回転・波のリズムを数式で表す」',
-        labels: ['測量', '地図作成', 'GPS', '屋根勾配', '橋の設計', '天体距離', '楽器の音', '消音機能', '音楽圧縮', '画像圧縮', 'Wi-Fi', 'ラジオ波', '交流電気', '心電図', '脳波', '地震波', '潮の満ち', '日の出', 'ゲーム移動', '3D回転', 'ロボ関節', 'レーダー', 'MRI', '太陽角度'],
-        notes: {
-          '測量': '直接登れない山や木の高さも、離れた距離と見上げる角度の tan で計算できます。',
-          '消音機能': '外の雑音と逆向きのサイン波を重ねて打ち消すのがノイズキャンセリングです。',
-          '音楽圧縮': '複雑な音をサイン波に分解（フーリエ変換）し、聞こえにくい成分を削ってMP3にします。',
-          '交流電気': '発電機の回転から生まれるため、家庭のコンセントの電圧はきれいなサイン波になります。',
-          'ゲーム移動': '斜め移動を (cos θ, sin θ) に分けることで、斜めだけ速くなるバグを防ぎます。',
-          '3D回転': 'キャラクターやカメラの回転は、sin と cos を組み合わせた回転計算で行います。'
-        }
-      },
-      explog: {
-        role: '「倍々の爆発的変化と、桁を収める対数目盛りを使う」',
-        labels: ['複利計算', '金利', '人口爆発', '細胞分裂', 'SNS拡散', '感染症', '薬の代謝', '年代測定', '冷却速度', '充電曲線', '地震規模', '音のdB', '酸性pH', '星の等級', '情報量', '高速検索', '暗号強度', 'AI損失', 'カメラ絞り', '音階比', '経済成長', '負荷予測', '細菌増殖', '放射線'],
-        notes: {
-          '複利計算': '増えた利息にも利息がつくため、時間が経つほど指数関数のカーブで膨らみます。',
-          '年代測定': '放射性炭素が半減期ごとに半分へ減る性質から、遺跡や化石の年代を逆算します。',
-          '地震規模': 'マグニチュードは対数目盛り。数字が2増えるとエネルギーは約1000倍になります。',
-          '音のdB': '人の耳の感覚に合わせ、音のエネルギー比の対数（10 log₁₀）でデシベルを定義します。',
-          '酸性pH': '水素イオン濃度の桁数（−log₁₀）を使うことで、0〜14の扱いやすい数字にしています。',
-          '星の等級': '5等級違うと明るさが100倍、10等級で1万倍になる対数スケールです。',
-          '高速検索': '並べ替えた100万件を半分ずつ絞る二分探索は、log₂(100万) ≒ 20回で見つかります。'
-        }
-      },
-      seq: {
-        role: '「規則ある並びと『次の一歩（漸化式）』をつなぐ」',
-        labels: ['積立貯金', 'ローン', '奨学金', '年金試算', '人口予測', '生態系', '感染推移', '薬の服用', '在庫推移', '渋滞予測', '気象計算', '時系列AI', '計算量', 'データ整列', '擬似乱数', '音声処理', '画像処理', '階段設計', '葉の並び', '貝の渦', '試合数', '利回り', '品質推移', '論理証明'],
-        notes: {
-          '積立貯金': '毎年の残高に利息を掛け積立額を足す漸化式で、20年後の資産を計算します。',
-          'ローン': '残高に利息を足して返済額を引く漸化式を解き、毎月の均等返済額を決めます。',
-          '生態系': '増える力とエサの上限を合わせた漸化式で、生物の増減やカオス現象を模擬します。',
-          '計算量': 'データ整列の比較回数を数列の和で数え、プログラムがどれだけ速いかを見積もります。',
-          '葉の並び': 'ひまわりの種や葉の角度には、日光が重なりにくいフィボナッチ数列が現れます。'
-        }
-      },
-      limit: {
-        role: '「無限に続けた先の収束値・境界を見極める」',
-        labels: ['円周率', '薬の濃度', '連続複利', '定数e', '海岸線', '雪の結晶', '血管網', 'CG地形', '通信限界', '回路安定', '制御収束', '音の残響', 'AI収束', '物理平衡', '終端速度', '熱の平衡', '人口上限', '満充電', '確率収束', '数値計算', '振動減衰', '微分定義', '積分定義', '誤差検証'],
-        notes: {
-          '円周率': '正多角形の辺を無限に増やして円を挟み撃ちにし、3.14159… の真の値に迫ります。',
-          '薬の濃度': '毎日飲み続けても半減期とのつり合いで一定の上限（極限）に収まるよう設計します。',
-          '連続複利': '利息の計算間隔を毎秒・無限に細かくした極限から、ネイピア数 e ≒ 2.718 が現れます。',
-          '雪の結晶': '細かい枝分かれを繰り返すフラクタル構造は、無限回の操作の極限として表されます。',
-          '終端速度': '雨粒やスカイダイバーは空気抵抗と重力がつり合い、一定の限界速度へ収束します。'
-        }
-      },
-      prob: {
-        role: '「偶然のばらつきと不確かさを数字で読み解く」',
-        labels: ['降水確率', '地震確率', '医療検査', '保険料', 'パスワード', '迷惑対策', 'ゲーム設計', '作戦選択', '在庫判断', '混雑予測', '投資リスク', '品質検査', 'ABテスト', '翻訳AI', '将棋AI', '渋滞模擬', '株価予測', '待ち行列', '通信補正', '暗号鍵', '公平抽選', '遺伝確率', '放射崩壊', '台風進路'],
-        notes: {
-          '医療検査': 'ベイズの定理（条件付き確率）を使い、陽性が出たときに本当に病気である確率を正しく見ます。',
-          '保険料': '事故の確率と保険金額から期待値を計算し、全員で支え合える掛け金を決めます。',
-          'パスワード': '文字種と桁数の累乗で通り数を増やし、総当たり攻撃で破られない強度を設計します。',
-          '将棋AI': '大量のランダムな対局（モンテカルロ木探索）で勝率を見積もり、最善手を選びます。',
-          'ABテスト': '2つのデザインのクリック率の差が偶然かどうかを確率で判定します。'
-        }
-      },
-      stat: {
-        role: '「一部のデータから全体を見抜き、根拠ある判断をする」',
-        labels: ['偏差値', '所得分布', '成績分析', 'スポーツ', '顧客分析', '売上予測', '出口調査', '視聴率', '世論調査', '新薬治験', 'ABテスト', '品質管理', '抜取検査', '異常検知', '医療統計', '疫学調査', '気候統計', '経済指標', '物価指数', '保険査定', '与信審査', '推薦AI', '教育評価', '政策検証'],
-        notes: {
-          '所得分布': '一部の高所得者に引っ張られる平均だけでなく、真ん中の中央値と並べて実態を見ます。',
-          '出口調査': '有権者全員に聞かなくても、偏りのない標本調査と信頼区間から当選確実を出します。',
-          '新薬治験': '薬を飲んだ組と偽薬の組を比べ、仮説検定で「偶然以上の効き目」を証明します。',
-          '品質管理': '製品のばらつきが標準偏差の3倍（3σ）を超えた瞬間に、工場の機械の異常を検知します。'
-        }
-      },
-      num: {
-        role: '「割り算の余り・素数・2進法でデジタル社会を守る」',
-        labels: ['ネット暗号', '電子決済', '個人番号', 'バーコード', 'QRコード', '書籍番号', 'カード検算', '口座番号', '2進法', '文字コード', '色の数値', 'デジタル音', 'ハッシュ', '電子署名', '分散台帳', '乱数生成', 'カレンダー', 'うるう年', '時間割', 'タイル割', '歯車の数', '音階比率', '衛星通信', 'データ修復'],
-        notes: {
-          'ネット暗号': '巨大な2つの素数を掛けるのは一瞬だが分解は至難、という性質で通信を守ります。',
-          'バーコード': '最後の1桁（チェックディジット）を余りで検算し、レジの読み間違いを即検出します。',
-          'QRコード': '整数の余りの代数（リード・ソロモン符号）を使い、汚れて欠けた部分を復元します。',
-          '色の数値': '2進法8桁×3（RGB）を16進法6文字（#2B5B84など）にまとめて画面の色を指定します。',
-          'ハッシュ': 'データを割った余りで格納棚を決めることで、膨大なデータから一瞬で探せます。'
-        }
-      },
-      logic: {
-        role: '「あいまいさを排し、正確な条件の組み合わせで判断する」',
-        labels: ['ネット検索', '商品絞込', 'データ抽出', '条件分岐', 'CPU回路', '自動停止', '信号制御', '昇降機', '予算設計', '栄養基準', '用量範囲', '安全基準', 'バグ検証', '法解釈', '契約条件', '緊急判定', '迷惑除去', '権限管理', '保険適用', '日程調整', '勝敗条件', '推理解法', 'AIルール', '暗号回路'],
-        notes: {
-          'ネット検索': '「送料無料」かつ「評価4以上」など、集合の共通部分（AND）で候補を瞬時に絞ります。',
-          'CPU回路': 'AND・OR・NOT の論理ゲートを何十億個もつなぎ、スマホの全計算を実行しています。',
-          '自動停止': '「障害物あり」かつ「ブレーキ未操作」などの厳密な条件分岐で安全装置が働きます。',
-          'バグ検証': 'ド・モルガンの法則で条件漏れを防ぎ、境界値（0件・上限ちょうど）でテストします。'
-        }
-      },
-      geom: {
-        role: '「図形を座標と方程式に翻訳して計算で操る」',
-        labels: ['当たり判定', 'CAD設計', '文字描画', '生産計画', '配送計画', '勤務編成', '基地局配置', 'Wi-Fi', '避難エリア', '出店計画', '救急配置', '車線維持', 'ロボ経路', '障害回避', '飛行範囲', '建築図面', '重心設計', '地図検索', 'GPS交点', 'レーザー', '画像認識', 'レーダー', '測量網', '光線追跡'],
-        notes: {
-          '当たり判定': '2つの円の中心距離が半径の和以下か、という不等式1つで毎秒60回衝突判定します。',
-          '生産計画': '材料の上限を不等式の領域で描き、角の頂点から一番もうかる計画（線形計画法）を解きます。',
-          '避難エリア': '複数の避難所の垂直二等分線（ボロノイ図）を引き、最寄りエリアを地図に分けます。',
-          '車線維持': '点と直線の距離の公式を使い、自動運転車が白線から何cmズレたかを測り続けます。',
-          'GPS交点': '複数の衛星からの距離を半径とする円（球）の交点として、現在地を割り出します。'
-        }
-      },
-      vec: {
-        role: '「向きと大きさ・特徴の並びを矢印として計算する」',
-        labels: ['風速図', '海流予測', '航空航路', 'ドローン', '力の均衡', '橋の構造', '3D照明', '光の反射', 'キャラ移動', '物理演算', 'カメラ角', '衝突反射', 'AI検索', 'おすすめ', '翻訳AI', '画像特徴', '音声認識', 'ロボ腕', '電場磁場', 'GPS速度', '日照計算', '宇宙軌道', 'VR空間', '天気図'],
-        notes: {
-          '航空航路': '飛行機の速度ベクトルと横風ベクトルを足し合わせ、目的地へまっすぐ飛ぶ角度を決めます。',
-          '3D照明': '面の法線ベクトルと太陽の向きの内積から、ゲーム画面の明るさと陰影を計算します。',
-          '衝突反射': 'ボールの速度ベクトルと壁の法線ベクトルの内積を使い、跳ね返る向きを一瞬で出します。',
-          'AI検索': '言葉や映画の好みを何百次元ものベクトルに変え、内積（角度の近さ）で類似度を探します。'
-        }
-      },
-      conic: {
-        role: '「円錐から生まれる楕円・放物線・双曲線と極座標を使う」',
-        labels: ['惑星軌道', '人工衛星', '彗星軌道', '探査加速', '天体望遠', '衛星皿', '結石破砕', '音響設計', 'GPS測位', '落雷特定', '震源特定', 'ソナー', 'レーダー', '指向マイク', '集音設計', '冷却塔', 'アーチ設計', '特殊歯車', 'レコード溝', '渦巻バネ', '電子レンズ', '粒子軌道', '曲面鏡', '照射ライト'],
-        notes: {
-          '惑星軌道': '地球や火星は、太陽を1つの焦点に置いた楕円軌道を描いて公転しています。',
-          '探査加速': '宇宙探査機が惑星の重力をかすめて双曲線軌道で曲がり加速する技がスイングバイです。',
-          '結石破砕': '楕円の一方の焦点で出した衝撃波を、もう一方の焦点にある体内の結石へ集めて砕きます。',
-          'GPS測位': '複数局からの電波の到着時間差が描く双曲線の交点から、発信源の位置を特定します。',
-          '指向マイク': '極座標のハート型（カージオイド）の感度設計で、正面の声だけ拾い後ろの雑音を抑えます。'
-        }
-      },
-      complex: {
-        role: '「回転のかけ算と、波の『強さとズレ』を一つの数で扱う」',
-        labels: ['交流回路', '送電網', 'モーター', '携帯通信', '電波変調', '波の分解', '音声調整', '雑音除去', '画像回転', '3D姿勢', '飛行安定', '航空制御', 'ロボ制御', '耐震設計', '流体計算', '翼の揚力', 'MRI画像', 'レーダー', '光学設計', '量子計算', '量子物理', '幾何模様', '半導体', '自動運転'],
-        notes: {
-          '交流回路': '抵抗を実部、コイルやコンデンサのズレを虚部にして、回路を矢印の足し算で解きます。',
-          '3D姿勢': '複素数を立体へ広げたクォータニオン（四元数）が、3Dゲームや宇宙船の滑らかな回転を支えます。',
-          '飛行安定': '制御方程式の複素数解が左半平面にあるかを調べ、ドローンや飛行機が暴走しない設計をします。',
-          '量子計算': '0と1が重なり合う量子状態を複素数の振幅で表し、波の干渉で超高速計算に挑みます。'
-        }
-      },
-      matnet: {
-        role: '「多数の数やつながりを行列とグラフに束ねて一気に解く」',
-        labels: ['3Dゲーム', 'CG映画', '画像加工', 'VR投影', 'カーナビ', '乗換案内', '宅配経路', '航空網', '電力網', '通信網', '検索順位', 'SNS解析', '生成AI', '画像認識', '翻訳AI', '自動運転', 'ロボ制御', '建築解析', '産業連関', '渋滞網', '感染経路', '推薦機能', '時間割', '量子回路'],
-        notes: {
-          '3Dゲーム': 'キャラクターの移動・回転・カメラ投影を、4×4行列のかけ算を連続で行って画面に映します。',
-          'カーナビ': '交差点を点、道路を線としたネットワーク上でダイクストラ法を走らせ最短ルートを出します。',
-          '検索順位': 'ウェブのリンク関係を行列にして何度も掛けることで、重要なページを上位に見つけ出します。',
-          '生成AI': '何億ものパラメータを巨大な行列にまとめ、GPUで何万個もの積和演算を並列実行します。'
-        }
-      }
+    /* 各単元の24事例ラベル（動画内 Scene 6 の並びと完全一致） */
+    var UNIT_GLOSSARY_LABELS = {
+      diff: S6_EX_LABELS,
+      integ: I6_EX_LABELS,
+      quad: Q6_EX_LABELS,
+      trig: ['測量', '地図作成', 'GPS', '屋根勾配', '橋の設計', '天体距離', '楽器の音', '消音機能', '音楽圧縮', '画像圧縮', 'Wi-Fi', 'ラジオ波', '交流電気', '心電図', '脳波', '地震波', '潮の満ち', '日の出', 'ゲーム移動', '3D回転', 'ロボ関節', 'レーダー', 'MRI', '太陽角度'],
+      explog: ['複利計算', '金利', '人口爆発', '細胞分裂', 'SNS拡散', '感染症', '薬の代謝', '年代測定', '冷却速度', '充電曲線', '地震規模', '音のdB', '酸性pH', '星の等級', '情報量', '高速検索', '暗号強度', 'AI損失', 'カメラ絞り', '音階比', '経済成長', '負荷予測', '細菌増殖', '放射線'],
+      seq: ['積立貯金', 'ローン', '奨学金', '年金試算', '人口予測', '生態系', '感染推移', '薬の服用', '在庫推移', '渋滞予測', '気象計算', '時系列AI', '計算量', 'データ整列', '擬似乱数', '音声処理', '画像処理', '階段設計', '葉の並び', '貝の渦', '試合数', '利回り', '品質推移', '論理証明'],
+      limit: ['円周率', '薬の濃度', '連続複利', '定数e', '海岸線', '雪の結晶', '血管網', 'CG地形', '通信限界', '回路安定', '制御収束', '音の残響', 'AI収束', '物理平衡', '終端速度', '熱の平衡', '人口上限', '満充電', '確率収束', '数値計算', '振動減衰', '微分定義', '積分定義', '誤差検証'],
+      prob: ['降水確率', '地震確率', '医療検査', '保険料', 'パスワード', '迷惑対策', 'ゲーム設計', '作戦選択', '在庫判断', '混雑予測', '投資リスク', '品質検査', 'ABテスト', '翻訳AI', '将棋AI', '渋滞模擬', '株価予測', '待ち行列', '通信補正', '暗号鍵', '公平抽選', '遺伝確率', '放射崩壊', '台風進路'],
+      stat: ['偏差値', '所得分布', '成績分析', 'スポーツ', '顧客分析', '売上予測', '出口調査', '視聴率', '世論調査', '新薬治験', 'ABテスト', '品質管理', '抜取検査', '異常検知', '医療統計', '疫学調査', '気候統計', '経済指標', '物価指数', '保険査定', '与信審査', '推薦AI', '教育評価', '政策検証'],
+      num: ['ネット暗号', '電子決済', '個人番号', 'バーコード', 'QRコード', '書籍番号', 'カード検算', '口座番号', '2進法', '文字コード', '色の数値', 'デジタル音', 'ハッシュ', '電子署名', '分散台帳', '乱数生成', 'カレンダー', 'うるう年', '時間割', 'タイル割', '歯車の数', '音階比率', '衛星通信', 'データ修復'],
+      logic: ['ネット検索', '商品絞込', 'データ抽出', '条件分岐', 'CPU回路', '自動停止', '信号制御', '昇降機', '予算設計', '栄養基準', '用量範囲', '安全基準', 'バグ検証', '法解釈', '契約条件', '緊急判定', '迷惑除去', '権限管理', '保険適用', '日程調整', '勝敗条件', '推理解法', 'AIルール', '暗号回路'],
+      geom: ['当たり判定', 'CAD設計', '文字描画', '生産計画', '配送計画', '勤務編成', '基地局配置', 'Wi-Fi', '避難エリア', '出店計画', '救急配置', '車線維持', 'ロボ経路', '障害回避', '飛行範囲', '建築図面', '重心設計', '地図検索', 'GPS交点', 'レーザー', '画像認識', 'レーダー', '測量網', '光線追跡'],
+      vec: ['風速図', '海流予測', '航空航路', 'ドローン', '力の均衡', '橋の構造', '3D照明', '光の反射', 'キャラ移動', '物理演算', 'カメラ角', '衝突反射', 'AI検索', 'おすすめ', '翻訳AI', '画像特徴', '音声認識', 'ロボ腕', '電場磁場', 'GPS速度', '日照計算', '宇宙軌道', 'VR空間', '天気図'],
+      conic: ['惑星軌道', '人工衛星', '彗星軌道', '探査加速', '天体望遠', '衛星皿', '結石破砕', '音響設計', 'GPS測位', '落雷特定', '震源特定', 'ソナー', 'レーダー', '指向マイク', '集音設計', '冷却塔', 'アーチ設計', '特殊歯車', 'レコード溝', '渦巻バネ', '電子レンズ', '粒子軌道', '曲面鏡', '照射ライト'],
+      complex: ['交流回路', '送電網', 'モーター', '携帯通信', '電波変調', '波の分解', '音声調整', '雑音除去', '画像回転', '3D姿勢', '飛行安定', '航空制御', 'ロボ制御', '耐震設計', '流体計算', '翼の揚力', 'MRI画像', 'レーダー', '光学設計', '量子計算', '量子物理', '幾何模様', '半導体', '自動運転'],
+      matnet: ['3Dゲーム', 'CG映画', '画像加工', 'VR投影', 'カーナビ', '乗換案内', '宅配経路', '航空網', '電力網', '通信網', '検索順位', 'SNS解析', '生成AI', '画像認識', '翻訳AI', '自動運転', 'ロボ制御', '建築解析', '産業連関', '渋滞網', '感染経路', '推薦機能', '時間割', '量子回路']
     };
+
+    /* Canvas2D の動画内 24 事例アイコン描画関数をそのままインライン SVG へ変換するレコーダー */
+    var glyphSvgCache = {};
+
+    function escXml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function fmtN(v) {
+      return (Math.round(v * 10) / 10).toString();
+    }
+
+    function createSvgRecorder() {
+      var elems = [];
+      var cmds = [];
+      var hasSubpath = false;
+      var m = [1, 0, 0, 1, 0, 0];
+      var stack = [];
+      var dash = [];
+
+      var rec = {
+        strokeStyle: 'currentColor',
+        fillStyle: 'currentColor',
+        lineWidth: 1.5,
+        lineCap: 'round',
+        lineJoin: 'round',
+        globalAlpha: 1,
+        font: '700 10px sans-serif',
+        textAlign: 'center',
+        textBaseline: 'middle'
+      };
+
+      function pt(x, y) {
+        return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+      }
+
+      function scaleFactor() {
+        var sx = Math.hypot(m[0], m[1]);
+        var sy = Math.hypot(m[2], m[3]);
+        return (sx + sy) * 0.5 || 1;
+      }
+
+      function normColor(col) {
+        var s = String(col || '').trim().toLowerCase();
+        if (s === '#f7f4ec' || s === '#fbf9f2' || s === '#efece2' || s === '#fff' || s === '#ffffff') return col;
+        if (s === 'none' || s === 'transparent') return 'none';
+        return 'currentColor';
+      }
+
+      rec.save = function () {
+        stack.push({
+          m: m.slice(),
+          strokeStyle: rec.strokeStyle,
+          fillStyle: rec.fillStyle,
+          lineWidth: rec.lineWidth,
+          lineCap: rec.lineCap,
+          lineJoin: rec.lineJoin,
+          globalAlpha: rec.globalAlpha,
+          font: rec.font,
+          textAlign: rec.textAlign,
+          textBaseline: rec.textBaseline,
+          dash: dash.slice()
+        });
+      };
+
+      rec.restore = function () {
+        var st = stack.pop();
+        if (!st) return;
+        m = st.m;
+        rec.strokeStyle = st.strokeStyle;
+        rec.fillStyle = st.fillStyle;
+        rec.lineWidth = st.lineWidth;
+        rec.lineCap = st.lineCap;
+        rec.lineJoin = st.lineJoin;
+        rec.globalAlpha = st.globalAlpha;
+        rec.font = st.font;
+        rec.textAlign = st.textAlign;
+        rec.textBaseline = st.textBaseline;
+        dash = st.dash;
+      };
+
+      rec.translate = function (tx, ty) {
+        m[4] += m[0] * tx + m[2] * ty;
+        m[5] += m[1] * tx + m[3] * ty;
+      };
+
+      rec.rotate = function (ang) {
+        var c = Math.cos(ang), s = Math.sin(ang);
+        var a = m[0], b = m[1], cc = m[2], d = m[3];
+        m[0] = a * c + cc * s;
+        m[1] = b * c + d * s;
+        m[2] = -a * s + cc * c;
+        m[3] = -b * s + d * c;
+      };
+
+      rec.scale = function (sx, sy) {
+        if (sy === undefined) sy = sx;
+        m[0] *= sx; m[1] *= sx;
+        m[2] *= sy; m[3] *= sy;
+      };
+
+      rec.setLineDash = function (arr) {
+        dash = Array.isArray(arr) ? arr.slice() : [];
+      };
+
+      rec.getLineDash = function () {
+        return dash.slice();
+      };
+
+      rec.beginPath = function () {
+        cmds = [];
+        hasSubpath = false;
+      };
+
+      rec.moveTo = function (x, y) {
+        var p = pt(x, y);
+        cmds.push('M' + fmtN(p[0]) + ' ' + fmtN(p[1]));
+        hasSubpath = true;
+      };
+
+      rec.lineTo = function (x, y) {
+        var p = pt(x, y);
+        cmds.push((hasSubpath ? 'L' : 'M') + fmtN(p[0]) + ' ' + fmtN(p[1]));
+        hasSubpath = true;
+      };
+
+      rec.quadraticCurveTo = function (cpx, cpy, x, y) {
+        var p1 = pt(cpx, cpy), p2 = pt(x, y);
+        cmds.push('Q' + fmtN(p1[0]) + ' ' + fmtN(p1[1]) + ' ' + fmtN(p2[0]) + ' ' + fmtN(p2[1]));
+        hasSubpath = true;
+      };
+
+      rec.bezierCurveTo = function (cp1x, cp1y, cp2x, cp2y, x, y) {
+        var p1 = pt(cp1x, cp1y), p2 = pt(cp2x, cp2y), p3 = pt(x, y);
+        cmds.push('C' + fmtN(p1[0]) + ' ' + fmtN(p1[1]) + ' ' + fmtN(p2[0]) + ' ' + fmtN(p2[1]) + ' ' + fmtN(p3[0]) + ' ' + fmtN(p3[1]));
+        hasSubpath = true;
+      };
+
+      rec.closePath = function () {
+        if (cmds.length) cmds.push('Z');
+      };
+
+      rec.arc = function (cx, cy, r, a0, a1, ccw) {
+        rec.ellipse(cx, cy, r, r, 0, a0, a1, ccw);
+      };
+
+      rec.ellipse = function (cx, cy, rx, ry, rot, a0, a1, ccw) {
+        var diff = a1 - a0;
+        var full = Math.abs(diff) >= Math.PI * 2 - 1e-4;
+        if (full) {
+          diff = ccw ? -Math.PI * 2 : Math.PI * 2;
+        } else {
+          if (ccw && diff > 0) diff -= Math.PI * 2;
+          if (!ccw && diff < 0) diff += Math.PI * 2;
+        }
+        var steps = Math.max(8, Math.ceil(Math.abs(diff) / (Math.PI / 14)));
+        var cr = Math.cos(rot || 0), sr = Math.sin(rot || 0);
+        for (var i = 0; i <= steps; i++) {
+          var a = a0 + diff * (i / steps);
+          var lx = rx * Math.cos(a), ly = ry * Math.sin(a);
+          var wx = cx + lx * cr - ly * sr;
+          var wy = cy + lx * sr + ly * cr;
+          var p = pt(wx, wy);
+          if (i === 0) {
+            cmds.push((hasSubpath ? 'L' : 'M') + fmtN(p[0]) + ' ' + fmtN(p[1]));
+            hasSubpath = true;
+          } else {
+            cmds.push('L' + fmtN(p[0]) + ' ' + fmtN(p[1]));
+          }
+        }
+        if (full) cmds.push('Z');
+      };
+
+      rec.rect = function (x, y, w, h) {
+        var p1 = pt(x, y), p2 = pt(x + w, y), p3 = pt(x + w, y + h), p4 = pt(x, y + h);
+        cmds.push('M' + fmtN(p1[0]) + ' ' + fmtN(p1[1]) +
+          'L' + fmtN(p2[0]) + ' ' + fmtN(p2[1]) +
+          'L' + fmtN(p3[0]) + ' ' + fmtN(p3[1]) +
+          'L' + fmtN(p4[0]) + ' ' + fmtN(p4[1]) + 'Z');
+        hasSubpath = true;
+      };
+
+      rec.roundRect = function (x, y, w, h, radii) {
+        var r = Array.isArray(radii) ? (radii[0] || 0) : (radii || 0);
+        r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+        rec.moveTo(x + r, y);
+        rec.lineTo(x + w - r, y);
+        rec.quadraticCurveTo(x + w, y, x + w, y + r);
+        rec.lineTo(x + w, y + h - r);
+        rec.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        rec.lineTo(x + r, y + h);
+        rec.quadraticCurveTo(x, y + h, x, y + h - r);
+        rec.lineTo(x, y + r);
+        rec.quadraticCurveTo(x, y, x + r, y);
+        rec.closePath();
+      };
+
+      rec.stroke = function () {
+        if (!cmds.length) return;
+        var col = normColor(rec.strokeStyle);
+        if (col === 'none') return;
+        var lw = Math.max(0.8, Math.min(3.2, (rec.lineWidth || 1.5) * scaleFactor()));
+        var attr = 'd="' + cmds.join('') + '" fill="none" stroke="' + col + '" stroke-width="' + fmtN(lw) +
+          '" stroke-linecap="' + (rec.lineCap || 'round') + '" stroke-linejoin="' + (rec.lineJoin || 'round') + '"';
+        if (dash.length) attr += ' stroke-dasharray="' + dash.map(fmtN).join(' ') + '"';
+        if (rec.globalAlpha < 0.99) attr += ' opacity="' + fmtN(clamp(rec.globalAlpha, 0, 1)) + '"';
+        elems.push('<path ' + attr + '/>');
+      };
+
+      rec.fill = function () {
+        if (!cmds.length) return;
+        var col = normColor(rec.fillStyle);
+        if (col === 'none') return;
+        var attr = 'd="' + cmds.join('') + '" fill="' + col + '" stroke="none"';
+        if (rec.globalAlpha < 0.99) attr += ' opacity="' + fmtN(clamp(rec.globalAlpha, 0, 1)) + '"';
+        elems.push('<path ' + attr + '/>');
+      };
+
+      rec.strokeRect = function (x, y, w, h) {
+        var prev = cmds, prevSub = hasSubpath;
+        cmds = []; hasSubpath = false;
+        rec.rect(x, y, w, h);
+        rec.stroke();
+        cmds = prev; hasSubpath = prevSub;
+      };
+
+      rec.fillRect = function (x, y, w, h) {
+        var prev = cmds, prevSub = hasSubpath;
+        cmds = []; hasSubpath = false;
+        rec.rect(x, y, w, h);
+        rec.fill();
+        cmds = prev; hasSubpath = prevSub;
+      };
+
+      rec.fillText = function (str, x, y) {
+        var s = String(str == null ? '' : str);
+        if (!s) return;
+        var p = pt(x, y);
+        var fm = String(rec.font || '').match(/(\d+(?:\.\d+)?)px/);
+        var fsz = fm ? parseFloat(fm[1]) * scaleFactor() : 9;
+        var bold = /bold|[6-9]00/.test(String(rec.font || ''));
+        var anchor = rec.textAlign === 'left' ? 'start' : (rec.textAlign === 'right' ? 'end' : 'middle');
+        var col = normColor(rec.fillStyle);
+        var attr = 'x="' + fmtN(p[0]) + '" y="' + fmtN(p[1]) + '" font-size="' + fmtN(Math.max(6, fsz)) +
+          '" font-weight="' + (bold ? '700' : '600') + '" text-anchor="' + anchor +
+          '" dominant-baseline="central" fill="' + col + '" font-family="system-ui,sans-serif"';
+        if (rec.globalAlpha < 0.99) attr += ' opacity="' + fmtN(clamp(rec.globalAlpha, 0, 1)) + '"';
+        elems.push('<text ' + attr + '>' + escXml(s) + '</text>');
+      };
+
+      rec.measureText = function (str) {
+        return { width: String(str == null ? '' : str).length * 7 };
+      };
+
+      rec.toSvg = function () {
+        return '<svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true" focusable="false">' +
+          elems.join('') + '</svg>';
+      };
+
+      return rec;
+    }
+
+    function renderGlossarySvg(unitKey, index) {
+      var cacheKey = unitKey + ':' + index;
+      if (glyphSvgCache[cacheKey]) return glyphSvgCache[cacheKey];
+
+      var rec = createSvgRecorder();
+      var origCtx = ctx;
+      try {
+        ctx = rec;
+        if (unitKey === 'diff' && typeof s6ExGlyph === 'function') {
+          s6ExGlyph(index, 18, 18, 25, 'currentColor', 1);
+        } else if (unitKey === 'integ' && typeof i6ExGlyph === 'function') {
+          i6ExGlyph(index, 18, 18, 25, 'currentColor', 1);
+        } else if (unitKey === 'quad' && typeof q6ExGlyph === 'function') {
+          rec.strokeStyle = 'currentColor';
+          rec.fillStyle = 'currentColor';
+          rec.lineWidth = 1.6;
+          q6ExGlyph(index, rec, 18, 18, 12.5);
+        } else {
+          var u = UNITS[unitKey];
+          if (u && typeof u.exGlyph === 'function') {
+            rec.strokeStyle = 'currentColor';
+            rec.fillStyle = 'currentColor';
+            rec.lineWidth = 1.6;
+            u.exGlyph(index, rec, 18, 18, 12.5);
+          }
+        }
+      } catch (e) {
+        /* 描画例外時は空SVGにフォールバック */
+      } finally {
+        ctx = origCtx;
+      }
+      var svg = rec.toSvg();
+      glyphSvgCache[cacheKey] = svg;
+      return svg;
+    }
 
     var glossaryPrevMode = 'paused';
     function openGlossary(unitKey, focusIndex) {
       if (!glossaryModal || !glossaryGrid || !glossaryDetail) return;
-      var meta = UNIT_GLOSSARY_META[unitKey];
+      var labels = UNIT_GLOSSARY_LABELS[unitKey];
+      var bucket = (typeof GLOSSARY_DATA !== 'undefined' && GLOSSARY_DATA[unitKey]) ? GLOSSARY_DATA[unitKey] : {};
       var u = UNITS[unitKey];
-      if (!meta || !meta.labels || !meta.labels.length) return;
+      if (!labels || !labels.length) return;
       glossaryPrevMode = mode;
       if (mode === 'playing') pausePlayback();
       glossaryTitle.textContent = (u ? (u.short || u.title) : unitKey) + ' — 世の中の24事例ミニ図鑑';
       glossaryGrid.innerHTML = '';
 
       function showItem(i) {
-        var lb = meta.labels[i];
-        var txt = (meta.notes && meta.notes[lb])
-          ? meta.notes[lb]
-          : ('「' + lb + '」の現場でも、' + meta.role + 'ために、この単元の考え方が活用されています。');
-        glossaryDetail.innerHTML = '<strong>' + (i + 1) + '. ' + lb + '</strong><br>' + txt;
+        var lb = labels[i];
+        var item = bucket[lb];
+        var svg = renderGlossarySvg(unitKey, i);
+        var whatTxt = (item && item.what) ? item.what : '';
+        var exTxt = (item && item.ex) ? item.ex : '';
+        glossaryDetail.innerHTML =
+          '<div class="glossary-detail__head">' +
+            '<span class="glossary-detail__icon">' + svg + '</span>' +
+            '<span class="glossary-detail__title">' + (i + 1) + '. ' + escXml(lb) + '</span>' +
+          '</div>' +
+          '<p class="glossary-detail__what">' + escXml(whatTxt) + '</p>' +
+          (exTxt
+            ? ('<p class="glossary-detail__ex"><span class="glossary-detail__ex-tag">具体例</span>' + escXml(exTxt) + '</p>')
+            : '');
         var btns = glossaryGrid.querySelectorAll('.glossary-item');
         for (var k = 0; k < btns.length; k++) btns[k].classList.toggle('is-active', k === i);
       }
 
-      for (var i = 0; i < meta.labels.length; i++) {
+      for (var i = 0; i < labels.length; i++) {
         (function (idx2) {
           var b = document.createElement('button');
           b.type = 'button';
           b.className = 'glossary-item';
-          b.textContent = meta.labels[idx2];
+          b.innerHTML =
+            '<span class="glossary-item__icon">' + renderGlossarySvg(unitKey, idx2) + '</span>' +
+            '<span class="glossary-item__label">' + escXml(labels[idx2]) + '</span>';
           b.addEventListener('click', function () { showItem(idx2); });
           glossaryGrid.appendChild(b);
         }(i));
       }
-      showItem(typeof focusIndex === 'number' && focusIndex >= 0 && focusIndex < meta.labels.length ? focusIndex : 0);
+      showItem(typeof focusIndex === 'number' && focusIndex >= 0 && focusIndex < labels.length ? focusIndex : 0);
       glossaryModal.hidden = false;
       syncStageOverlay();
     }

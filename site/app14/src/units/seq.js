@@ -1570,13 +1570,14 @@
     } else if (k === 7) {
       /* 薬の服用：カプセル */
       c.save();
+      c.translate(x, y);
       c.rotate(-0.7);
       c.beginPath();
-      c.rect(x - s * 0.82, y - s * 0.28, s * 1.64, s * 0.56);
+      c.rect(-s * 0.82, -s * 0.28, s * 1.64, s * 0.56);
       c.stroke();
       c.beginPath();
-      c.moveTo(x, y - s * 0.28);
-      c.lineTo(x, y + s * 0.28);
+      c.moveTo(0, -s * 0.28);
+      c.lineTo(0, s * 0.28);
       c.stroke();
       c.restore();
     } else if (k === 8) {
@@ -2305,6 +2306,7 @@
   /* ================================================================== */
   registerExternalUnit({
     key: 'seq',
+    exGlyph: sq6ExGlyph,
     order: 6,
     title: '数列と漸化式 — ルールから未来をつなぐ',
     short: '数列',
@@ -2337,7 +2339,7 @@
       '</svg>',
     steps: STEPS_SEQ,
     audioMs: {
-      'sq1-steps': 12468, 'sq1-fibo': 15180, 'sq1-golden': 10325, 'sq1-next': 9564,
+      'sq1-steps': 12468, 'sq1-fibo': 15180, 'sq1-golden': 9984, 'sq1-next': 9564,
       'sq2-arith': 10548, 'sq2-ratio': 9492, 'sq2-gauss': 7308, 'sq2-play': 7164,
       'sq3-save': 12300, 'sq3-play': 6012, 'sq3-loan': 10908, 'sq3-pension': 7644,
       'sq4-eco': 10380, 'sq4-chaos': 11028, 'sq4-play': 8052, 'sq4-bifurcation': 8148,

@@ -2329,6 +2329,7 @@
   /* ================================================================== */
   registerExternalUnit({
     key: 'limit',
+    exGlyph: lm6ExGlyph,
     order: 7,
     title: '極限 — 終わりのない先を見つめる',
     short: '極限',
@@ -2357,13 +2358,13 @@
       '</svg>',
     steps: STEPS_LIMIT,
     audioMs: {
-      'lm1-half': 10740, 'lm1-converge': 12060, 'lm1-geometric': 8981,
+      'lm1-half': 10740, 'lm1-converge': 12060, 'lm1-geometric': 9408,
       'lm1-diverge': 9972, 'lm1-zeno': 9012,
-      'lm2-arch': 9084, 'lm2-pi': 9876, 'lm2-outer': 10059, 'lm2-play': 7812,
+      'lm2-arch': 9084, 'lm2-pi': 9876, 'lm2-outer': 9912, 'lm2-play': 7812,
       'lm3-med': 8292, 'lm3-limit': 10668, 'lm3-play': 5724, 'lm3-safe': 9300,
       'lm4-koch': 9876, 'lm4-play': 5772, 'lm4-nature': 12084, 'lm4-area': 9876,
       'lm5-euler': 17244, 'lm5-decimal': 9444, 'lm5-calc': 10620,
-      'lm6-recap': 13419, 'lm6-kinds-1': 18708, 'lm6-kinds-2': 10860,
+      'lm6-recap': 13800, 'lm6-kinds-1': 18708, 'lm6-kinds-2': 10860,
       'lm6-many': 42708, 'lm6-close': 10836
     },
     prompts: {

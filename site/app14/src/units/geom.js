@@ -17,7 +17,7 @@
   var GM_AUDIO = {
     'gm1-coord': 7740, 'gm1-line': 9084, 'gm1-eq': 11892, 'gm1-circle': 6468,
     'gm2-hit': 9276, 'gm2-cond': 11412, 'gm2-dist': 9084, 'gm2-play': 6780,
-    'gm3-region': 13589, 'gm3-lp': 13141, 'gm3-integer': 8484, 'gm3-play': 6108,
+    'gm3-region': 13608, 'gm3-lp': 12672, 'gm3-integer': 8484, 'gm3-play': 6108,
     'gm4-bisect': 10812, 'gm4-voronoi': 10860, 'gm4-play': 6180,
     'gm5-radio': 10836, 'gm5-gps': 9132, 'gm5-lane': 10548,
     'gm6-recap': 13356, 'gm6-kinds-1': 18372, 'gm6-kinds-2': 10764,
@@ -1519,8 +1519,11 @@
       gmIL(c, [[x, y + s * 0.56], [x + s * 0.48, y - s * 0.56]]);
     } else if (k === 22) {               /* 測量網 */
       var tri = [[x - s * 0.74, y + s * 0.56], [x + s * 0.10, y - s * 0.62], [x + s * 0.78, y + s * 0.44]];
-      gmIL(c, [[tri[0], tri[1]], [tri[1], tri[2]], [tri[2], tri[0]], [tri[0], [x + s * 0.06, y + s * 0.22]],
-        [tri[1], [x + s * 0.06, y + s * 0.22]], [tri[2], [x + s * 0.06, y + s * 0.22]]]);
+      var ctr = [x + s * 0.06, y + s * 0.22];
+      gmIL(c, [tri[0], tri[1], tri[2], tri[0]]);
+      gmIL(c, [tri[0], ctr]);
+      gmIL(c, [tri[1], ctr]);
+      gmIL(c, [tri[2], ctr]);
       for (i = 0; i < 3; i++) gmIF(c, tri[i][0], tri[i][1], Math.max(1.1, s * 0.08));
     } else {                             /* 光線追跡 */
       gmIL(c, [[x - s * 0.90, y + s * 0.52], [x, y]]);
@@ -1962,6 +1965,7 @@
   /* ================================================================== */
   registerExternalUnit({
     key: 'geom',
+    exGlyph: gm6ExGlyph,
     order: 12,
     title: '図形と方程式 — 形を「式」に変えて操る',
     short: '図形と式',

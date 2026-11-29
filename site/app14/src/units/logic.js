@@ -13,12 +13,12 @@
   /*   audio/nemo/lg*.mp3 のサイズから算出。作り直したらここを更新する。   */
   /* ------------------------------------------------------------------ */
   var LG_AUDIO = {
-    'lg1-search': 12780, 'lg1-venn': 12085, 'lg1-play': 7596,
-    'lg2-ineq': 12036, 'lg2-overlap': 9472, 'lg2-three': 8565, 'lg2-play': 7668,
-    'lg3-if': 11796, 'lg3-counter': 12661, 'lg3-contra': 11436, 'lg3-converse': 10212,
+    'lg1-search': 12780, 'lg1-venn': 13392, 'lg1-play': 7596,
+    'lg2-ineq': 12036, 'lg2-overlap': 9528, 'lg2-three': 8784, 'lg2-play': 7668,
+    'lg3-if': 11796, 'lg3-counter': 13968, 'lg3-contra': 11436, 'lg3-converse': 10212,
     'lg4-gate': 10980, 'lg4-adder': 7884, 'lg4-truth': 9228, 'lg4-play': 6900,
     'lg5-demorgan': 16236, 'lg5-test': 10956, 'lg5-auto': 11100,
-    'lg6-recap': 13236, 'lg6-kinds-1': 18827, 'lg6-kinds-2': 10932,
+    'lg6-recap': 13236, 'lg6-kinds-1': 19320, 'lg6-kinds-2': 10932,
     'lg6-many': 43524, 'lg6-close': 8724
   };
 
@@ -2232,6 +2232,7 @@
 
   registerExternalUnit({
     key: 'logic',
+    exGlyph: lg6ExGlyph,
     order: 11,
     title: '論理と条件 — 迷わず正しく絞り込む',
     short: '論理',

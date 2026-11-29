@@ -18,7 +18,7 @@
   /* ------------------------------------------------------------------ */
   var VC_AUDIO = {
     'vc1-arrow': 14508, 'vc1-river': 11460, 'vc1-balance': 7260,
-    'vc2-comp': 12468, 'vc2-play': 7116, 'vc2-flight': 8960, 'vc2-rel': 8676,
+    'vc2-comp': 12468, 'vc2-play': 7116, 'vc2-flight': 8472, 'vc2-rel': 8676,
     'vc3-dot': 12516, 'vc3-cg': 13908, 'vc3-work': 7356, 'vc3-play': 7068,
     'vc4-ai': 11484, 'vc4-play': 8028, 'vc4-word': 14364, 'vc4-dim': 9156,
     'vc5-reflect': 9036, 'vc5-3d': 13788, 'vc5-normal': 7068,
@@ -2331,6 +2331,7 @@
 
   registerExternalUnit({
     key: 'vec',
+    exGlyph: vc6ExGlyph,
     order: 14,
     title: 'ベクトル — 向きと大きさで世界を動かす',
     short: 'ベクトル',

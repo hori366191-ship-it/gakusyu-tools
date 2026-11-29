@@ -2231,6 +2231,7 @@
   /* ================================================================== */
   registerExternalUnit({
     key: 'stat',
+    exGlyph: st6ExGlyph,
     order: 9,
     title: 'データと統計 — 一部から全体を見抜く',
     short: '統計',

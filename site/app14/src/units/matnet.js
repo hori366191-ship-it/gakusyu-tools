@@ -14,7 +14,7 @@
   /* ------------------------------------------------------------------ */
   var MN_AUDIO = {
     'mn1-table': 11556, 'mn1-trans': 12924, 'mn1-mult': 10020,
-    'mn2-det': 14892, 'mn2-play': 9756, 'mn2-3d': 10475, 'mn2-inverse': 9732,
+    'mn2-det': 14892, 'mn2-play': 9756, 'mn2-3d': 10272, 'mn2-inverse': 9732,
     'mn3-graph': 15492, 'mn3-dijk': 10692, 'mn3-shortest-why': 8268, 'mn3-play': 6588,
     'mn4-adj': 11028, 'mn4-pr': 10044, 'mn4-power': 10188, 'mn4-play': 7116,
     'mn5-nn': 11556, 'mn5-learn': 7740, 'mn5-gpu': 12660,
@@ -2774,6 +2774,7 @@
   /* ================================================================== */
   registerExternalUnit({
     key: 'matnet',
+    exGlyph: mn6ExGlyph,
     order: 16,
     title: '行列とネットワーク — 変換とつながりを一気に解く',
     short: '行列・網',

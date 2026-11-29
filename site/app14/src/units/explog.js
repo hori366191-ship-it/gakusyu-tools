@@ -2437,6 +2437,7 @@
   /* ================================================================== */
   registerExternalUnit({
     key: 'explog',
+    exGlyph: el6ExGlyph,
     order: 5,
     title: '指数・対数 — 爆発する変化をものさしに収める',
     short: '指数・対数',
@@ -2469,8 +2470,8 @@
       'el1-linear': 8796,
       'el2-compound': 9924, 'el2-play': 6492, 'el2-decay': 11124, 'el2-carbon': 7788,
       'el3-problem': 9876, 'el3-log': 12924, 'el3-play': 6780, 'el3-human': 10092,
-      'el4-quake': 11268, 'el4-play': 7884, 'el4-db': 11637, 'el4-star': 9931,
-      'el5-spread': 12804, 'el5-search': 13664, 'el5-binary': 9909,
+      'el4-quake': 11268, 'el4-play': 7884, 'el4-db': 11400, 'el4-star': 9744,
+      'el5-spread': 12804, 'el5-search': 13512, 'el5-binary': 9816,
       'el6-recap': 13452, 'el6-kinds-1': 18804, 'el6-kinds-2': 10692,
       'el6-many': 41988, 'el6-close': 10332
     },

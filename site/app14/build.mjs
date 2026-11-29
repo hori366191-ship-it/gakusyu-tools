@@ -20,10 +20,12 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = join(HERE, 'src', 'template.html');
 const UNITS_DIR = join(HERE, 'src', 'units');
+const GLOSSARY_DATA = join(HERE, 'src', 'glossary-data.js');
 const ENHANCEMENTS = join(HERE, 'src', 'enhancements.js');
 const OUTPUT = join(HERE, 'index.html');
 
 const MARKER = '/*__EXTERNAL_UNITS__*/';
+const GLOSSARY_MARKER = '/*__GLOSSARY_DATA__*/';
 const ENH_MARKER = '/*__ENHANCEMENTS__*/';
 const checkOnly = process.argv.includes('--check');
 
@@ -64,6 +66,17 @@ for (const name of unitFiles) {
   blocks.push('  // ==== units/' + name + ' ====\n' + body);
 }
 
+let glossaryBlock = null;
+if (existsSync(GLOSSARY_DATA)) {
+  const gsrc = readFileSync(GLOSSARY_DATA, 'utf8').replace(/\r\n/g, '\n');
+  try {
+    new Function(gsrc);
+  } catch (e) {
+    fail('glossary-data.js: syntax error: ' + (e && e.message ? e.message : String(e)));
+  }
+  glossaryBlock = '  // ==== glossary-data.js ====\n' + gsrc.replace(/\s+$/, '');
+}
+
 let enhBlock = null;
 if (existsSync(ENHANCEMENTS)) {
   const esrc = readFileSync(ENHANCEMENTS, 'utf8').replace(/\r\n/g, '\n');
@@ -80,6 +93,7 @@ const out = template
   .split('\n')
   .map((line) => {
     if (line.includes(MARKER)) return replacement;
+    if (line.includes(GLOSSARY_MARKER)) return glossaryBlock;
     if (line.includes(ENH_MARKER)) return enhBlock;
     return line;
   })
@@ -87,6 +101,7 @@ const out = template
   .join('\n');
 
 if (out.includes(MARKER)) fail('marker was not replaced');
+if (out.includes(GLOSSARY_MARKER)) fail('glossary marker was not replaced');
 if (out.includes(ENH_MARKER)) fail('enhancements marker was not replaced');
 
 if (checkOnly) {

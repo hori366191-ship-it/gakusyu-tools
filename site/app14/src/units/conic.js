@@ -2587,6 +2587,7 @@
   /* ================================================================== */
   registerExternalUnit({
     key: 'conic',
+    exGlyph: function (idx, c, x, y, s) { cn6ExGlyph(CN6_EX_KINDS[idx], c, x, y, s); },
     order: 13,
     title: '2次曲線 — 宇宙と電波を描くカーブ',
     short: '2次曲線',
