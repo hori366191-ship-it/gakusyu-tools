@@ -2331,7 +2331,7 @@
       tick: function (p, ms) { cx1Tick(2, ms); }
     },
     {
-      id: 'cx1-add', unit: 'complex', scene: 1, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'cx1-add', unit: 'complex', scene: 1, dur: 10400, voiceAt: 0.3, subCues: [],
       speech: '複素数の足し算は、矢印をつなげるだけ。二つの回転や移動を、一つの数でまとめて表せます。',
       enter: function () { cx1Enter(3); },
       tick: function (p, ms) { cx1Tick(3, ms); }
@@ -2357,7 +2357,7 @@
       tick: function (p, ms) { cx2Tick(2, ms); }
     },
     {
-      id: 'cx2-compose', unit: 'complex', scene: 2, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'cx2-compose', unit: 'complex', scene: 2, dur: 9500, voiceAt: 0.3, subCues: [],
       speech: '回転を二回続けると、角度は足し算になります。かけ算の便利さが、ここにあるんです。',
       enter: function () { cx2Enter(3); },
       tick: function (p, ms) { cx2Tick(3, ms); }
@@ -2376,7 +2376,7 @@
       tick: function (p, ms) { cx3Tick(1, ms); }
     },
     {
-      id: 'cx3-series', unit: 'complex', scene: 3, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'cx3-series', unit: 'complex', scene: 3, dur: 11300, voiceAt: 0.3, subCues: [],
       speech: 'コイルと抵抗が直列につながると、複素数の足し算でまとめられます。回路の計算が、矢印の計算になるんです。',
       enter: function () { cx3Enter(2); },
       tick: function (p, ms) { cx3Tick(2, ms); }
@@ -2396,7 +2396,7 @@
       tick: function (p, ms) { cx4Tick(0, ms); }
     },
     {
-      id: 'cx4-zoom', unit: 'complex', scene: 4, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'cx4-zoom', unit: 'complex', scene: 4, dur: 10900, voiceAt: 0.3, subCues: [],
       speech: '境界を拡大すると、同じような模様がどこまでも現れます。単純な式から、無限の複雑さが生まれるんです。',
       enter: function () { cx4Enter(1); },
       tick: function (p, ms) { cx4Tick(1, ms); }
@@ -2416,7 +2416,7 @@
       tick: function (p, ms) { cx5Tick(0, ms); }
     },
     {
-      id: 'cx5-pole', unit: 'complex', scene: 5, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'cx5-pole', unit: 'complex', scene: 5, dur: 10700, voiceAt: 0.3, subCues: [],
       speech: '複素数の答えが左に寄るほど、揺れは早く静まります。制御の設計は、この位置を決める仕事なんです。',
       enter: function () { cx5Enter(1); },
       tick: function (p, ms) { cx5Tick(1, ms); }

@@ -14,7 +14,7 @@
   /* ------------------------------------------------------------------ */
   var MN_AUDIO = {
     'mn1-table': 11556, 'mn1-trans': 12924, 'mn1-mult': 10020,
-    'mn2-det': 14892, 'mn2-play': 9756, 'mn2-3d': 9876, 'mn2-inverse': 9732,
+    'mn2-det': 14892, 'mn2-play': 9756, 'mn2-3d': 10475, 'mn2-inverse': 9732,
     'mn3-graph': 15492, 'mn3-dijk': 10692, 'mn3-shortest-why': 8268, 'mn3-play': 6588,
     'mn4-adj': 11028, 'mn4-pr': 10044, 'mn4-power': 10188, 'mn4-play': 7116,
     'mn5-nn': 11556, 'mn5-learn': 7740, 'mn5-gpu': 12660,
@@ -2634,7 +2634,7 @@
       tick: function (p, ms) { mn1Tick(1, ms); }
     },
     {
-      id: 'mn1-mult', unit: 'matnet', scene: 1, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'mn1-mult', unit: 'matnet', scene: 1, dur: 11900, voiceAt: 0.3, subCues: [],
       speech: '行列を二つ続けてかけると、変形の合成になります。回転してから拡大する、といった操作も一つの行列にまとまるんです。',
       enter: function () { mn1Enter(2); },
       tick: function (p, ms) { mn1Tick(2, ms); }
@@ -2655,12 +2655,12 @@
     },
     {
       id: 'mn2-3d', unit: 'matnet', scene: 2, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '3Dゲームのキャラクターを動かし、カメラから見た立体を平らな画面に映し出す処理も、すべて行列のかけ算を連続で行っているんです。',
+      speech: '3Dゲームのキャラクターを動かし、カメラから見た立体を平らな画面に映し出す処理も、すべて行列のかけ算を連続でおこなっているんです。',
       enter: function () { mn2Enter(2); },
       tick: function (p, ms) { mn2Tick(2, ms); }
     },
     {
-      id: 'mn2-inverse', unit: 'matnet', scene: 2, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'mn2-inverse', unit: 'matnet', scene: 2, dur: 11600, voiceAt: 0.3, subCues: [],
       speech: '行列式がゼロでなければ、逆行列で元の形に戻せます。暗号や座標の変換で、この逆の操作が活躍します。',
       enter: function () { mn2Enter(3); },
       tick: function (p, ms) { mn2Tick(3, ms); }
@@ -2679,7 +2679,7 @@
       tick: function (p, ms) { mn3Tick(1, ms); }
     },
     {
-      id: 'mn3-shortest-why', unit: 'matnet', scene: 3, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'mn3-shortest-why', unit: 'matnet', scene: 3, dur: 10200, voiceAt: 0.3, subCues: [],
       speech: 'なぜ近い順に確定してよいのか。遠回りして近づく道はないからです。これが最短経路の算法の土台です。',
       enter: function () { mn3Enter(2); },
       tick: function (p, ms) { mn3Tick(2, ms); }
@@ -2705,7 +2705,7 @@
       tick: function (p, ms) { mn4Tick(1, ms); }
     },
     {
-      id: 'mn4-power', unit: 'matnet', scene: 4, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'mn4-power', unit: 'matnet', scene: 4, dur: 12100, voiceAt: 0.3, subCues: [],
       speech: '行列を二乗すると、二歩進んだつながりが分かります。三乗、四乗と繰り返すと、遠くの関係まで見えてくるんです。',
       enter: function () { mn4Enter(2); },
       tick: function (p, ms) { mn4Tick(2, ms); }
@@ -2725,7 +2725,7 @@
       tick: function (p, ms) { mn5Tick(0, ms); }
     },
     {
-      id: 'mn5-learn', unit: 'matnet', scene: 5, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'mn5-learn', unit: 'matnet', scene: 5, dur: 9600, voiceAt: 0.3, subCues: [],
       speech: 'AIの学習とは、答えとのズレを小さくするように、行列の数字を少しずつ直していくことなんです。',
       enter: function () { mn5Enter(1); },
       tick: function (p, ms) { mn5Tick(1, ms); }

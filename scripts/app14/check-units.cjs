@@ -185,12 +185,42 @@ if (!fs.existsSync(TARGET)) {
   process.exit(1);
 }
 const src = fs.readFileSync(TARGET, 'utf8');
-const audioMs = parseAudioMs(src);
+/* 外部単元の audioMs ブロックおよび *_AUDIO_MS 変数もすべてマージして点検する */
+function parseAllAudioMs(src) {
+  const map = parseAudioMs(src);
+  const reBlock = /(?:\baudioMs:\s*|\bvar\s+[A-Z0-9_]*AUDIO[A-Z0-9_]*\s*=\s*)\{/g;
+  let bm;
+  while ((bm = reBlock.exec(src))) {
+    const openIdx = src.indexOf('{', bm.index);
+    const end = matchBracket(src, openIdx);
+    if (end < 0) continue;
+    const text = src.slice(openIdx, end + 1);
+    const re = /'([A-Za-z0-9_-]+)'\s*:\s*([0-9]+)/g;
+    let m;
+    while ((m = re.exec(text))) map[m[1]] = Number(m[2]);
+  }
+  return map;
+}
+
+const audioMs = parseAllAudioMs(src);
 
 const units = [
   { key: 'diff', label: '微分', steps: parseSteps(src, 'var STEPS_DIFF =') },
   { key: 'integ', label: '積分', steps: parseSteps(src, 'var STEPS_INTEG =') },
-  { key: 'quad', label: '二次関数', steps: parseSteps(src, 'var STEPS_QUAD =') }
+  { key: 'quad', label: '二次関数', steps: parseSteps(src, 'var STEPS_QUAD =') },
+  { key: 'trig', label: '三角関数', steps: parseSteps(src, 'var STEPS_TRIG =') },
+  { key: 'explog', label: '指数・対数', steps: parseSteps(src, 'var STEPS_EXPLOG =') },
+  { key: 'seq', label: '数列', steps: parseSteps(src, 'var STEPS_SEQ =') },
+  { key: 'limit', label: '極限', steps: parseSteps(src, 'var STEPS_LIMIT =') },
+  { key: 'prob', label: '確率', steps: parseSteps(src, 'var STEPS_PROB =') },
+  { key: 'stat', label: '統計', steps: parseSteps(src, 'var STEPS_STAT =') },
+  { key: 'num', label: '整数・暗号', steps: parseSteps(src, 'var STEPS_NUM =') },
+  { key: 'logic', label: '論理', steps: parseSteps(src, 'var STEPS_LOGIC =') },
+  { key: 'geom', label: '図形と式', steps: parseSteps(src, 'var STEPS_GEOM =') },
+  { key: 'vec', label: 'ベクトル', steps: parseSteps(src, 'var STEPS_VEC =') },
+  { key: 'conic', label: '2次曲線', steps: parseSteps(src, 'var STEPS_CONIC =') },
+  { key: 'complex', label: '複素数', steps: parseSteps(src, 'var STEPS_COMPLEX =') },
+  { key: 'matnet', label: '行列・網', steps: parseSteps(src, 'var STEPS_MATNET =') }
 ];
 
 const seen = new Map();
@@ -232,11 +262,24 @@ if (audioOnly.length) {
   notes.push('AUDIO_MS のみ（ステップ未登録）: ' + audioOnly.length + '件');
 }
 
-/* 24事例ラベル */
+/* 24事例ラベル（全16単元） */
 const labelSets = [
   { name: 'S6_EX_LABELS（微分）', marker: 'var S6_EX_LABELS =', expect: 24 },
   { name: 'I6_EX_LABELS（積分）', marker: 'var I6_EX_LABELS =', expect: 24 },
-  { name: 'Q6_EX_LABELS（二次関数）', marker: 'var Q6_EX_LABELS =', expect: 24 }
+  { name: 'Q6_EX_LABELS（二次関数）', marker: 'var Q6_EX_LABELS =', expect: 24 },
+  { name: 'TR6_EX_LABELS（三角関数）', marker: 'var TR6_EX_LABELS =', expect: 24 },
+  { name: 'EL6_EX_LABELS（指数・対数）', marker: 'var EL6_EX_LABELS =', expect: 24 },
+  { name: 'SQ6_EX_LABELS（数列）', marker: 'var SQ6_EX_LABELS =', expect: 24 },
+  { name: 'LM6_EX_LABELS（極限）', marker: 'var LM6_EX_LABELS =', expect: 24 },
+  { name: 'PR6_EX_LABELS（確率）', marker: 'var PR6_EX_LABELS =', expect: 24 },
+  { name: 'ST6_EX_LABELS（統計）', marker: 'var ST6_EX_LABELS =', expect: 24 },
+  { name: 'NM6_EX_LABELS（整数・暗号）', marker: 'var NM6_EX_LABELS =', expect: 24 },
+  { name: 'LG6_EX_LABELS（論理）', marker: 'var LG6_EX_LABELS =', expect: 24 },
+  { name: 'GM6_EX_LABELS（図形と式）', marker: 'var GM6_EX_LABELS =', expect: 24 },
+  { name: 'VC6_EX_LABELS（ベクトル）', marker: 'var VC6_EX_LABELS =', expect: 24 },
+  { name: 'CN6_EX_LABELS（2次曲線）', marker: 'var CN6_EX_LABELS =', expect: 24 },
+  { name: 'CX6_EX_LABELS（複素数）', marker: 'var CX6_EX_LABELS =', expect: 24 },
+  { name: 'MN6_EX_LABELS（行列・網）', marker: 'var MN6_EX_LABELS =', expect: 24 }
 ];
 for (const set of labelSets) {
   const labels = parseLabels(src, set.marker);

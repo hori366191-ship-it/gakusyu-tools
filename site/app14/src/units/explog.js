@@ -2370,13 +2370,13 @@
     },
     {
       id: 'el4-db', scene: 4, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '音の大きさを表すデシベル、酸性やアルカリ性のピーエイチ、星の一等星・二等星も、みんな対数のおかげで扱いやすい数字になっているんです。',
+      speech: '音の大きさを表すデシベル、酸性やアルカリ性のピーエイチ、星の一等星や二とうせいも、みんな対数のおかげで扱いやすい数字になっているんです。',
       enter: function () { elEnter(4, 2); },
       tick: function (p, ms) { elTick(4, 2, ms); }
     },
     {
       id: 'el4-star', scene: 4, dur: 10532, voiceAt: 0.3, subCues: [],
-      speech: '星の明るさも対数です。一等星は六等星の百倍明るく、数字が五つ違うだけで、実に一万倍の差になります。',
+      speech: '星の明るさも対数です。一等星は六とうせいの百倍明るく、等級が十ちがうと、実に一万倍の差になります。',
       enter: function () { elEnter(4, 3); },
       tick: function (p, ms) { elTick(4, 3, ms); }
     },
@@ -2389,13 +2389,13 @@
     },
     {
       id: 'el5-search', scene: 5, dur: 11000, voiceAt: 0.3, subCues: [],
-      speech: 'コンピュータが百万件のデータから目的の一つを探すときも、毎回半分に絞り込めば、ログ二の百万、わずか二十回で見つかります。対数が検索を速くしているんです。',
+      speech: 'コンピュータが百万個のデータから目的の一つを探すときも、毎回半分に絞り込めば、ログ二の百万、わずか二十回で見つかります。対数が検索を速くしているんです。',
       enter: function () { elEnter(5, 1); },
       tick: function (p, ms) { elTick(5, 1, ms); }
     },
     {
       id: 'el5-binary', scene: 5, dur: 10364, voiceAt: 0.3, subCues: [],
-      speech: '半分ずつ絞る探し方は、木の枝をたどる形にするとよく分かります。百万件でも、木の高さはたった二十段なんです。',
+      speech: '半分ずつ絞る探し方は、木の枝をたどる形にするとよく分かります。百万個でも、木の高さはたった二十段なんです。',
       enter: function () { elEnter(5, 2); },
       tick: function (p, ms) { elTick(5, 2, ms); }
     },
@@ -2469,8 +2469,8 @@
       'el1-linear': 8796,
       'el2-compound': 9924, 'el2-play': 6492, 'el2-decay': 11124, 'el2-carbon': 7788,
       'el3-problem': 9876, 'el3-log': 12924, 'el3-play': 6780, 'el3-human': 10092,
-      'el4-quake': 11268, 'el4-play': 7884, 'el4-db': 12036, 'el4-star': 9948,
-      'el5-spread': 12804, 'el5-search': 13452, 'el5-binary': 9732,
+      'el4-quake': 11268, 'el4-play': 7884, 'el4-db': 11637, 'el4-star': 9931,
+      'el5-spread': 12804, 'el5-search': 13664, 'el5-binary': 9909,
       'el6-recap': 13452, 'el6-kinds-1': 18804, 'el6-kinds-2': 10692,
       'el6-many': 41988, 'el6-close': 10332
     },

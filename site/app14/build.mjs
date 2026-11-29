@@ -20,9 +20,11 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = join(HERE, 'src', 'template.html');
 const UNITS_DIR = join(HERE, 'src', 'units');
+const ENHANCEMENTS = join(HERE, 'src', 'enhancements.js');
 const OUTPUT = join(HERE, 'index.html');
 
 const MARKER = '/*__EXTERNAL_UNITS__*/';
+const ENH_MARKER = '/*__ENHANCEMENTS__*/';
 const checkOnly = process.argv.includes('--check');
 
 function fail(msg) {
@@ -62,14 +64,30 @@ for (const name of unitFiles) {
   blocks.push('  // ==== units/' + name + ' ====\n' + body);
 }
 
+let enhBlock = null;
+if (existsSync(ENHANCEMENTS)) {
+  const esrc = readFileSync(ENHANCEMENTS, 'utf8').replace(/\r\n/g, '\n');
+  try {
+    new Function(esrc);
+  } catch (e) {
+    fail('enhancements.js: syntax error: ' + (e && e.message ? e.message : String(e)));
+  }
+  enhBlock = '  // ==== enhancements.js ====\n' + esrc.replace(/\s+$/, '');
+}
+
 const replacement = blocks.length ? blocks.join('\n\n') : null;
 const out = template
   .split('\n')
-  .map((line) => (line.includes(MARKER) ? replacement : line))
+  .map((line) => {
+    if (line.includes(MARKER)) return replacement;
+    if (line.includes(ENH_MARKER)) return enhBlock;
+    return line;
+  })
   .filter((line) => line !== null)
   .join('\n');
 
 if (out.includes(MARKER)) fail('marker was not replaced');
+if (out.includes(ENH_MARKER)) fail('enhancements marker was not replaced');
 
 if (checkOnly) {
   if (!existsSync(OUTPUT)) fail('index.html not found (run build first)');

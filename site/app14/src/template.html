@@ -109,26 +109,22 @@ body{
 /* 単元カードが増えても収まるよう、幅に応じて列数が変わるグリッドにする
    （1280px: 4列 / 768px: 2列 / 560px以下: 1列。7枚以上のときだけ2列、350px以下は常に1列） */
 #start .overlay__card{
-  width:min(1030px, 94vw); max-width:100%; max-height:100%; overflow-y:auto;
-  overscroll-behavior:contain; padding-bottom:18px; margin-bottom:-18px;
-  /* カードが多いとき、下に続きがあることが分かるよう下端を薄くぼかす
-     （ぼかすのは下パディングの範囲だけなので、内容の見た目は変えない） */
-  -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 16px), rgba(0,0,0,.25));
-  mask-image:linear-gradient(to bottom, #000 calc(100% - 16px), rgba(0,0,0,.25));
+  width:min(1080px, 95vw); max-width:100%; max-height:100%; overflow-y:auto;
+  overscroll-behavior:contain; padding:4px 4px 10px;
 }
 /* 見出し・説明文は従来どおりの折り返し幅（34em＝544px）に保つ。
    単元カードが増えたときだけ、カード列のぶんだけ横に広がる */
 #start .overlay__card > h2,
 #start .overlay__card > p,
-#start .overlay__card > .unit-novoice{width:544px; max-width:100%}
+#start .overlay__card > .unit-novoice{width:544px; max-width:100%; justify-content:center}
 .unit-cards{
-  display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 250px));
-  gap:10px; width:100%; justify-content:center; margin-top:4px;
+  display:grid; grid-template-columns:repeat(4, minmax(0, 240px));
+  gap:8px; width:100%; justify-content:center; margin-top:2px;
 }
 .unit-card{
   min-width:0; max-width:none;
-  display:flex; flex-direction:column; align-items:center; gap:6px;
-  padding:13px 12px 12px; border-radius:14px;
+  display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:8px 10px 8px; border-radius:12px;
   background:var(--paper); border:1px solid var(--hair); color:var(--ink);
   font:inherit; text-align:center; cursor:pointer;
   transition:background .18s, border-color .18s, transform .18s;
@@ -137,13 +133,13 @@ body{
 .unit-card:hover{background:#F5F2E7; border-color:rgba(34,34,34,.3)}
 .unit-card:active{transform:translateY(1px)}
 .unit-card:focus-visible{outline:2px solid var(--indigo); outline-offset:2px}
-.unit-card__icon{display:block; width:clamp(64px,18vw,104px); color:var(--indigo)}
+.unit-card__icon{display:block; width:clamp(50px,8vw,68px); color:var(--indigo)}
 .unit-card__icon svg{display:block; width:100%; height:auto}
-.unit-card__text{display:flex; flex-direction:column; gap:2px; min-width:0}
-.unit-card__name{font-size:clamp(15px,1.8vw,18px); font-weight:700; line-height:1.3}
-.unit-card__sub{font-size:clamp(11px,1.2vw,13px); color:#5b5850; line-height:1.4}
-.unit-card__meta{font-size:11px; color:var(--light); letter-spacing:.04em}
-.unit-novoice{display:flex; align-items:center; gap:6px; font-size:clamp(12px,1.3vw,14px); color:#4a473f; cursor:pointer}
+.unit-card__text{display:flex; flex-direction:column; gap:1px; min-width:0}
+.unit-card__name{font-size:clamp(13.5px,1.45vw,16px); font-weight:700; line-height:1.25}
+.unit-card__sub{font-size:clamp(10.5px,1.05vw,12px); color:#5b5850; line-height:1.3}
+.unit-card__meta{font-size:10.5px; color:var(--light); letter-spacing:.03em}
+.unit-novoice{display:flex; align-items:center; gap:6px; font-size:clamp(12px,1.2vw,13.5px); color:#4a473f; cursor:pointer; margin-top:2px}
 .unit-novoice input{width:16px; height:16px; accent-color:var(--indigo)}
 @media (max-width:900px){
   .unit-cards{grid-template-columns:repeat(2, minmax(0, 250px))}
@@ -254,6 +250,10 @@ body{
 .keyhint{font-size:11px; color:var(--light); line-height:1.5}
 @media (max-width:640px){
   .app{gap:8px}
+  /* スマホ縦画面で上下に巨大な空白が出ないよう、上寄せ＆開始画面は縦に広げる */
+  .stage-wrap{flex:0 0 auto; align-items:stretch}
+  .stage{width:100%}
+  .stage.overlay-open{min-height:min(540px, 74dvh); aspect-ratio:auto}
   .keyhint{display:none}
   /* 狭幅では長い単元名の代わりに短い単元名（微分・積分）を出す。
      単元を選ぶ前（.is-short なし）は「単元を選ぶ」をそのまま表示する */
@@ -266,6 +266,78 @@ body{
   .subtitle{min-height:52px; padding:9px 12px}
   .prompt__row .btn{width:100%; margin-left:0}
 }
+/* ---- 追加機能UI（ミッション・予想クイズ・公式メモ・24事例図鑑・関連単元） ---- */
+.ctrl--pill{padding:7px 10px; font-size:12px}
+.ctrl--active{background:var(--indigo); color:#FBF8F0; border-color:#22496B}
+.ctrl--active:hover{background:#24507A}
+.mission-badge{
+  display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;
+  padding:5px 10px; border-radius:9px; font-size:clamp(11.5px,1.25vw,13.5px); font-weight:700;
+  background:rgba(43,91,132,.09); color:var(--indigo); border:1px solid rgba(43,91,132,.26);
+  transition:background .25s, color .25s, border-color .25s, transform .25s;
+}
+.mission-badge.is-clear{
+  background:rgba(217,78,65,.13); color:var(--verm); border-color:rgba(217,78,65,.55);
+  transform:scale(1.02);
+}
+.quiz-bar{
+  background:var(--paper); border:1px solid rgba(217,78,65,.32); border-radius:12px;
+  padding:9px 14px; display:flex; flex-direction:column; gap:7px;
+}
+.quiz-bar__q{margin:0; font-size:clamp(12px,1.35vw,14.5px); font-weight:700; color:var(--ink)}
+.quiz-bar__opts{display:flex; flex-wrap:wrap; gap:7px}
+.quiz-opt{
+  font:inherit; font-size:clamp(12px,1.25vw,13.5px); padding:6px 12px; border-radius:9px;
+  background:#FBF9F2; border:1px solid var(--hair); color:var(--ink); cursor:pointer;
+  transition:background .15s, border-color .15s, color .15s;
+}
+.quiz-opt:hover{background:#F4EFE0; border-color:var(--indigo)}
+.quiz-opt.is-picked{background:var(--indigo); color:#FBF8F0; border-color:#22496B}
+.quiz-opt.is-right{background:#2E7D5B; color:#FBF8F0; border-color:#236146}
+.quiz-opt.is-wrong{background:rgba(217,78,65,.16); color:var(--verm); border-color:rgba(217,78,65,.5)}
+.quiz-bar__res{margin:0; font-size:clamp(11.5px,1.2vw,13px); color:#4a473f; font-weight:600}
+.math-memo{
+  background:#FBF9F2; border:1px solid rgba(43,91,132,.30); border-radius:12px;
+  padding:11px 15px; display:flex; flex-direction:column; gap:6px;
+}
+.math-memo__head{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.math-memo__title{margin:0; font-size:clamp(12.5px,1.35vw,14.5px); font-weight:700; color:var(--indigo)}
+.math-memo__close{font:inherit; font-size:12px; padding:3px 9px; border-radius:7px; border:1px solid var(--hair); background:var(--paper); cursor:pointer}
+.math-memo__eqs{
+  margin:0; padding:7px 11px; border-radius:8px; background:var(--paper);
+  font-family:"Times New Roman","Zen Maru Gothic",serif; font-size:clamp(13px,1.4vw,15.5px);
+  line-height:1.7; color:var(--ink); white-space:pre-line;
+}
+.math-memo__body{margin:0; font-size:clamp(12px,1.25vw,13.5px); line-height:1.65; color:#4a473f}
+.related-box{
+  width:100%; max-width:34em; margin-top:4px; padding-top:8px;
+  border-top:1px dashed var(--hair); display:flex; flex-direction:column; align-items:center; gap:6px;
+}
+.related-box__label{margin:0; font-size:11.5px; color:var(--light); letter-spacing:.05em}
+.related-box__list{display:flex; flex-wrap:wrap; gap:7px; justify-content:center}
+.glossary-modal{
+  position:absolute; inset:0; z-index:8; display:flex; align-items:center; justify-content:center;
+  padding:clamp(10px,3%,24px); background:rgba(247,244,236,.97); backdrop-filter:blur(2px);
+}
+.glossary-card{
+  width:min(860px, 96%); max-height:96%; overflow-y:auto; display:flex; flex-direction:column; gap:8px;
+  background:#FBF9F2; border:1px solid var(--hair); border-radius:14px; padding:14px 16px;
+  box-shadow:0 12px 28px -18px rgba(34,34,34,.45);
+}
+.glossary-card__head{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.glossary-card__title{margin:0; font-size:clamp(14px,1.7vw,18px); font-weight:700; color:var(--ink)}
+.glossary-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); gap:6px}
+.glossary-item{
+  font:inherit; font-size:clamp(11.5px,1.2vw,13px); font-weight:600;
+  padding:7px 8px; border-radius:9px; border:1px solid var(--hair); background:var(--paper);
+  color:var(--ink); cursor:pointer; text-align:center; transition:background .15s, border-color .15s;
+}
+.glossary-item:hover,.glossary-item.is-active{background:rgba(43,91,132,.12); border-color:var(--indigo); color:var(--indigo)}
+.glossary-detail{
+  padding:10px 13px; border-radius:10px; background:var(--paper); border:1px solid rgba(43,91,132,.26);
+  text-align:left; font-size:clamp(12px,1.3vw,14px); line-height:1.65; color:var(--ink);
+}
+.glossary-detail strong{color:var(--indigo)}
 /* 選択画面の見出しだけを対象に、狭幅でも「か」が孤立しない大きさへ下げる */
 @media (max-width:380px){
   #start h2{font-size:14px}
@@ -371,16 +443,47 @@ body{
           <p id="endText">速さも、接線も、山の頂点も、AIの谷も、ロケットの姿勢も。その瞬間の傾きを読み取るのが微分。今の変化から、少し先の未来が見えてきます。</p>
           <div class="overlay__actions">
             <button id="again" class="btn btn--primary" type="button">もう一度見る</button>
+            <button id="openGlossary" class="btn" type="button">24の事例を見る</button>
             <button id="endUnits" class="btn" type="button">単元を選ぶ</button>
           </div>
           <div id="sceneJump" class="overlay__actions overlay__actions--jumps" aria-label="シーンを選んで見る"></div>
+          <div id="relatedBox" class="related-box" hidden>
+            <p class="related-box__label">次に見るとつながるおすすめ単元</p>
+            <div id="relatedList" class="related-box__list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="glossaryModal" class="glossary-modal" hidden role="dialog" aria-modal="true" aria-labelledby="glossaryTitle">
+        <div class="glossary-card">
+          <div class="glossary-card__head">
+            <h3 id="glossaryTitle" class="glossary-card__title">世の中の24事例ミニ図鑑</h3>
+            <button id="closeGlossary" class="math-memo__close" type="button">閉じる</button>
+          </div>
+          <div id="glossaryDetail" class="glossary-detail">気になる事例をタップすると、この数学がどう使われているか表示されます。</div>
+          <div id="glossaryGrid" class="glossary-grid"></div>
         </div>
       </div>
     </div>
   </main>
 
+  <section id="quizBar" class="quiz-bar" hidden aria-live="polite">
+    <p id="quizQ" class="quiz-bar__q"></p>
+    <div id="quizOpts" class="quiz-bar__opts"></div>
+    <p id="quizRes" class="quiz-bar__res" hidden></p>
+  </section>
+
   <section class="subtitle" aria-live="polite" aria-atomic="true">
     <p id="sub">単元を選ぶと、解説が始まります。</p>
+  </section>
+
+  <section id="mathMemo" class="math-memo" hidden aria-labelledby="mathMemoTitle">
+    <div class="math-memo__head">
+      <p id="mathMemoTitle" class="math-memo__title">高校数学メモ</p>
+      <button id="closeMathMemo" class="math-memo__close" type="button">閉じる</button>
+    </div>
+    <p id="mathMemoEqs" class="math-memo__eqs"></p>
+    <p id="mathMemoBody" class="math-memo__body"></p>
   </section>
 
   <section id="seekRow" class="seek" aria-label="再生位置" hidden>
@@ -393,6 +496,7 @@ body{
       <p id="promptTitle" class="prompt__title">自分で動かしてみよう</p>
       <p id="readout" class="prompt__readout">x = 1.00 ／ 傾き 2.0</p>
     </div>
+    <div id="missionBadge" class="mission-badge" hidden></div>
     <div class="prompt__row">
       <button id="continue" class="btn btn--primary" type="button">解説を続ける</button>
     </div>
@@ -410,8 +514,12 @@ body{
 
   <footer class="controls">
     <button id="prev" class="ctrl" type="button" aria-label="前のシーンへ" hidden>◀ 前へ</button>
+    <button id="rewind5" class="ctrl ctrl--pill" type="button" aria-label="5秒戻す" hidden>↺ 5秒</button>
     <button id="play" class="ctrl" type="button" aria-pressed="false" hidden>はじめる</button>
     <button id="next" class="ctrl" type="button" aria-label="次のシーンへ" hidden>次へ ▶</button>
+    <button id="rateBtn" class="ctrl ctrl--pill" type="button" aria-label="再生速度を切り替え" hidden>1.0x</button>
+    <button id="memoBtn" class="ctrl ctrl--pill" type="button" aria-expanded="false" hidden>公式メモ</button>
+    <button id="glossaryBtn" class="ctrl ctrl--pill" type="button" hidden>24事例図鑑</button>
     <span id="sceneLabel" class="scene-label" hidden>Scene 1 / 6</span>
     <span class="spacer"></span>
     <label id="voiceField" class="voice" for="voiceToggle" hidden>
@@ -635,6 +743,12 @@ body{
   var speechStarted = false;
   var speechError = false;
   var voiceOn = true;
+  var playRate = 1.0;
+  /* 拡張モジュール（enhancements.js）からのフック受け口 */
+  var ENH = {
+    onGoStep: null, onEnterWaiting: null, onFinish: null,
+    onSetMode: null, onFrame: null, onDrawOverlay: null, onReturnToUnits: null
+  };
   /* voiceAt（音声の開始キュー）待ちの間 true。時間が来たら一度だけ鳴らす */
   var narrationArmed = false;
 
@@ -780,6 +894,7 @@ body{
     };
 
     var playIt = function (sec) {
+      try { a.playbackRate = playRate; } catch (e0) { /* noop */ }
       try { a.currentTime = Math.max(0, sec); } catch (e2) { /* noop */ }
       var p;
       try {
@@ -904,6 +1019,19 @@ body{
     return out;
   }
 
+  /* 文の読み上げ重み（句読点の無音ポーズ分を加味して字幕同期精度を高める） */
+  function speechWeight(s) {
+    var w = 0;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch === '。') w += 4.5;
+      else if (ch === '、') w += 2.0;
+      else if (ch === '・' || ch === '「' || ch === '」') w += 1.0;
+      else w += 1.0;
+    }
+    return w;
+  }
+
   function buildSubs(st) {
     var sents = sentencesOf(st.speech || '');
     if (!sents.length) return [];
@@ -911,13 +1039,13 @@ body{
     var cues = st.subCues || [];
     var i, j, n = sents.length;
 
-    /* 文の開始時刻（音声の先頭から）。既定は文字数比、実測キューがあれば上書き */
-    var totalCh = 0;
-    for (i = 0; i < n; i++) totalCh += sents[i].length;
+    /* 文の開始時刻（音声の先頭から）。既定は句読点重み付き比、実測キューがあれば上書き */
+    var totalW = 0, ws = [];
+    for (i = 0; i < n; i++) { ws[i] = speechWeight(sents[i]); totalW += ws[i]; }
     var starts = [], acc = 0;
     for (i = 0; i < n; i++) {
-      starts[i] = audioDur * (totalCh ? acc / totalCh : 0);
-      acc += sents[i].length;
+      starts[i] = audioDur * (totalW ? acc / totalW : 0);
+      acc += ws[i];
     }
     for (i = 1; i < n; i++) {
       if (typeof cues[i - 1] === 'number') starts[i] = cues[i - 1];
@@ -929,12 +1057,12 @@ body{
       var a0 = starts[i];
       var a1 = (i + 1 < n) ? Math.max(a0, starts[i + 1]) : Math.max(a0, audioDur);
       if (ps.length === 1) { subs.push({ t: a0, text: ps[0] }); continue; }
-      var tot = 0;
-      for (j = 0; j < ps.length; j++) tot += ps[j].length;
+      var tot = 0, pws = [];
+      for (j = 0; j < ps.length; j++) { pws[j] = speechWeight(ps[j]); tot += pws[j]; }
       var cum = 0;
       for (j = 0; j < ps.length; j++) {
         subs.push({ t: a0 + (a1 - a0) * (tot ? cum / tot : 0), text: ps[j] });
-        cum += ps[j].length;
+        cum += pws[j];
       }
     }
     return subs;
@@ -1021,7 +1149,9 @@ body{
 
   function text(str, x, y, opt) {
     opt = opt || {};
+    var minSz = W >= 900 ? 11 : 9.5;
     var size = opt.size == null ? 13 : opt.size;
+    if (!opt.allowTiny && size < minSz) size = minSz;
     ctx.save();
     ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
     ctx.fillStyle = opt.color || C.ink;
@@ -2081,7 +2211,7 @@ body{
       for (var tx = x0g; tx <= S.cx + halfW; tx += step) {
         var sx = X(tx);
         inkPts([[sx, yAxisY], [sx, yAxisY + 4]], { color: C.ink, width: 1.2, jitter: 0.15, seed: 60, alpha: a * 0.9 });
-        text(fmtNum(tx, step), sx, yAxisY + 15, {
+        text(fmtNum(tx, step), sx, Math.min(H - fsAxis() * 0.72, yAxisY + 15), {
           size: fsAxis(), color: C.light, alpha: a,
           align: tx > S.cx + halfW * 0.5 ? 'right' : 'center'
         });
@@ -3707,6 +3837,7 @@ body{
         }
       }
     }
+    if (ENH.onDrawOverlay) ENH.onDrawOverlay();
   }
 
   /* 微分の本描画（元の draw() の else 側をそのまま切り出したもの） */
@@ -8990,7 +9121,7 @@ body{
     inkPts(pts, { color: C.ink, width: Math.max(1.7, 2.0 * f), jitter: 0.16, seed: 901, alpha: a });
 
     var rad = clamp(H * (g.narrow ? 0.058 : 0.052), 8.5, 30);
-    var fs = Math.max(9, Math.min(12.5, 10.6 * f));
+    var fs = Math.max(9.5, Math.min(12.5, 10.6 * f));
     var span = (g.x1 - g.x0) * 0.158;
     for (i = 0; i < 6; i++) {
       var item = data.recap[i];
@@ -9023,7 +9154,7 @@ body{
       s6gIcon(item.draw, p[0], p[1], rad * 0.70, col, a * ia, 0.14);
       /* ラベル（狭幅では lines があれば2行に分ける） */
       var labLines = (g.narrow && item.lines) ? item.lines : [item.label];
-      var lfs = g.narrow ? fs : Math.max(9, Math.min(11.5, 11 * f));
+      var lfs = g.narrow ? fs : Math.max(9.5, Math.min(11.5, 11 * f));
       var lgap = lfs * 1.18;
       for (var li = 0; li < labLines.length; li++) {
         text(labLines[li], p[0], p[1] + rad + lfs * 0.95 + lgap * li, {
@@ -10891,7 +11022,7 @@ body{
     },
     {
       /* 音声再生成待ち */
-      id: 'q1-rain', unit: 'quad', scene: 1, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'q1-rain', unit: 'quad', scene: 1, dur: 11100, voiceAt: 0.3, subCues: [],
       speech: '雨の日は、タイヤが滑りやすくなって制動距離が伸びます。同じ速さでも、止まるまでに進む距離は路面しだいなんです。',
       enter: function () { q1Enter(4); },
       tick: function (p, ms) { q1Tick(4, ms); }
@@ -11003,7 +11134,7 @@ body{
       tick: function (p, ms) { q5Tick(2, ms); }
     },
     {
-      id: 'q5-residual', unit: 'quad', scene: 5, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'q5-residual', unit: 'quad', scene: 5, dur: 13200, voiceAt: 0.3, subCues: [],
       speech: '誤差を二乗して足すと、外れ値の影響は大きく、小さなズレは小さく効きます。谷底を探すことが、いちばん合う直線を選ぶことなんです。',
       enter: function () { q5Enter(3); },
       tick: function (p, ms) { q5Tick(3, ms); }
@@ -11142,8 +11273,27 @@ body{
     'i5-space1': 10428, 'i5-space2': 13020, 'i6-recap': 13788, 'i6-kinds-1': 16308,
     'i6-kinds-2': 11868, 'i6-many': 41652, 'i6-close': 11220
   };
+  /* 式変形の密度が高く、咀嚼の余白を広めに確保すべきステップ */
+  var FORMULA_PAUSE_IDS = {
+    'q3-expand': 2200, 's1-triangle-2': 1600, 'pr3-bayes': 1800,
+    'lm1-geometric': 1600, 'mn2-det': 1600, 'nm4-rsa': 1600,
+    'lg5-demorgan': 1600, 'cx2-mul': 1600
+  };
+  function isSceneEndStep(st) {
+    if (!st || !STEPS || !STEPS.length) return false;
+    var k = STEPS.indexOf(st);
+    if (k < 0) return false;
+    if (k === STEPS.length - 1) return true;
+    return STEPS[k + 1] && STEPS[k + 1].scene !== st.scene;
+  }
   function slotOf(st) {
-    var slot = Math.max(st.dur, (st.voiceAt || 0) * 1000 + (AUDIO_MS[st.id] || 0) + 260);
+    /* 体験ステップは音声終了後すぐ操作へ、通常ステップは理解の間（900ms）、
+       シーン境目は静止（1400ms）、式変形重要ステップはさらに広めの余白を保証する */
+    var pad = st.interactive ? 320 : (isSceneEndStep(st) ? 1400 : 900);
+    if (!st.interactive && FORMULA_PAUSE_IDS[st.id] && FORMULA_PAUSE_IDS[st.id] > pad) {
+      pad = FORMULA_PAUSE_IDS[st.id];
+    }
+    var slot = Math.max(st.dur, (st.voiceAt || 0) * 1000 + (AUDIO_MS[st.id] || 0) + pad);
     /* 音声が短くなっても、既存の間・間合いは詰めない（下限を明示） */
     if (st.minSlot && slot < st.minSlot) slot = st.minSlot;
     return slot;
@@ -11506,6 +11656,7 @@ body{
     canvas.classList.toggle('draggable', draggable);
     syncCanvasA11y();
     syncStageOverlay();
+    if (ENH.onSetMode) ENH.onSetMode(m, showChrome);
   }
 
   /* ステージ右下のフローティング再生。idle / ended は既存のオーバーレイに任せて隠す */
@@ -12001,6 +12152,7 @@ body{
     warmAudio(st.id);
     setMode('playing');
     armNarration(st, 0);
+    if (ENH.onGoStep) ENH.onGoStep(st, idx);
   }
 
   function finish() {
@@ -12014,12 +12166,14 @@ body{
     endOverlay.hidden = false;
     setMode('ended');
     updateSeekUI(TL.total, true);
+    if (ENH.onFinish) ENH.onFinish(UNIT);
   }
 
   function enterWaiting() {
     cancelSpeech();
     setMode('waiting');
     showPrompt();
+    if (ENH.onEnterWaiting) ENH.onEnterWaiting(STEPS[idx]);
   }
 
   function begin(withVoice) {
@@ -12121,6 +12275,7 @@ body{
     endOverlay.hidden = true;
     startOverlay.hidden = false;
     setMode('idle');
+    if (ENH.onReturnToUnits) ENH.onReturnToUnits();
     /* 紙の背景だけを描き直す（前の単元の絵を残さない） */
     draw();
   }
@@ -12416,7 +12571,7 @@ body{
     if (kind === 'p') { setPrice(priceFromPointer(ev)); return; }
     if (kind === 'qf') { setQ3X(q3XFromPointer(ev)); return; }
     if (kind === 'qp') { setQ4X(q4XFromPointer(ev)); return; }
-    setX(worldFromPointer(ev));
+    if (kind === 'x') { setX(worldFromPointer(ev)); return; }
   }
   canvas.addEventListener('pointerdown', function (ev) {
     if (!canDrag()) return;
@@ -12509,7 +12664,7 @@ body{
           audioPending = false;
         }
       }
-      if (!audioPending) elapsed += dt;
+      if (!audioPending) elapsed += dt * playRate;
       var st = STEPS[idx];
       if (st) {
         var slot = slotOf(st);
@@ -12539,6 +12694,7 @@ body{
       }
     }
 
+    if (ENH.onFrame) ENH.onFrame(dt, STEPS[idx], elapsed);
     if (!seekDragging) updateSeekUI(currentTimelineMs());
     draw();
     window.requestAnimationFrame(frame);
@@ -12641,10 +12797,16 @@ body{
     nameEl.className = 'unit-card__name';
     nameEl.textContent = unit.short || unit.title || key;
     text.appendChild(nameEl);
-    if (unit.sub) {
+    var subText = unit.sub || '';
+    if (!subText && unit.title && unit.title.indexOf('—') >= 0) {
+      subText = unit.title.slice(unit.title.indexOf('—')).trim();
+    }
+    if (subText) {
+      /* 全16単元の副題フォーマットを「— 〇〇」に統一する */
+      if (subText.indexOf('—') !== 0) subText = '— ' + subText;
       var subEl = document.createElement('span');
       subEl.className = 'unit-card__sub';
-      subEl.textContent = unit.sub;
+      subEl.textContent = subText;
       text.appendChild(subEl);
     }
     if (unit.cardMeta) {
@@ -12670,6 +12832,7 @@ body{
   }
 
   /*__EXTERNAL_UNITS__*/
+  /*__ENHANCEMENTS__*/
 
   updateVoiceNote();
   setMode('idle');

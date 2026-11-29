@@ -2085,7 +2085,7 @@
       tick: function (p, ms) { stTick1a(ms); }
     },
     {
-      id: 'st1-salary', scene: 1, dur: 16000, voiceAt: 0.3,
+      id: 'st1-salary', scene: 1, dur: 12000, voiceAt: 0.3,
       speech: '給与の分布のように、一部に極端に大きな数があると、平均は実態より高く見えます。中央値と並べて読むのが安全です。',
       enter: stEnter1b,
       tick: function (p, ms) { stTick1b(ms); }
@@ -2097,7 +2097,7 @@
       tick: function (p, ms) { stTick1c(ms); }
     },
     {
-      id: 'st1-sd', scene: 1, dur: 16000, voiceAt: 0.3,
+      id: 'st1-sd', scene: 1, dur: 11900, voiceAt: 0.3,
       speech: '平均が同じでも、散らばりが違えば別の集団です。標準偏差は、データが平均からどれだけ離れているかの目安になります。',
       enter: stEnter1d,
       tick: function (p, ms) { stTick1d(ms); }
@@ -2110,7 +2110,7 @@
       tick: function (p, ms) { stTick2a(ms); }
     },
     {
-      id: 'st2-outlier', scene: 2, dur: 16000, voiceAt: 0.3,
+      id: 'st2-outlier', scene: 2, dur: 10100, voiceAt: 0.3,
       speech: '一つだけ離れた点があると、相関係数は大きく下がります。点を確かめずに数字だけを信じてはいけません。',
       enter: stEnter2b,
       tick: function (p, ms) { stTick2b(ms); }
@@ -2142,7 +2142,7 @@
       tick: function (p, ms) { stTick3b(ms); }
     },
     {
-      id: 'st3-bias', scene: 3, dur: 16000, voiceAt: 0.3,
+      id: 'st3-bias', scene: 3, dur: 11100, voiceAt: 0.3,
       speech: 'ただし、駅前だけで聞いた調査のように、偏った集め方をすると、人数を増やしても正しい推定にはなりません。',
       enter: stEnter3c,
       tick: function (p, ms) { stTick3c(ms); }
@@ -2168,7 +2168,7 @@
       tick: function (p, ms) { stTick4b(ms); }
     },
     {
-      id: 'st4-alpha', scene: 4, dur: 16000, voiceAt: 0.3,
+      id: 'st4-alpha', scene: 4, dur: 12400, voiceAt: 0.3,
       speech: '五パーセントという基準は、百回に五回は、効果がなくても偶然そう見えるということ。判定には、この誤りがつきまといます。',
       enter: stEnter4c,
       tick: function (p, ms) { stTick4c(ms); }

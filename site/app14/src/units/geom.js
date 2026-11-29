@@ -17,7 +17,7 @@
   var GM_AUDIO = {
     'gm1-coord': 7740, 'gm1-line': 9084, 'gm1-eq': 11892, 'gm1-circle': 6468,
     'gm2-hit': 9276, 'gm2-cond': 11412, 'gm2-dist': 9084, 'gm2-play': 6780,
-    'gm3-region': 13548, 'gm3-lp': 12492, 'gm3-integer': 8484, 'gm3-play': 6108,
+    'gm3-region': 13589, 'gm3-lp': 13141, 'gm3-integer': 8484, 'gm3-play': 6108,
     'gm4-bisect': 10812, 'gm4-voronoi': 10860, 'gm4-play': 6180,
     'gm5-radio': 10836, 'gm5-gps': 9132, 'gm5-lane': 10548,
     'gm6-recap': 13356, 'gm6-kinds-1': 18372, 'gm6-kinds-2': 10764,
@@ -762,7 +762,7 @@
     if (k === 0) {
       if (reg > 0.3 && g.u >= 26) {
         var names = ['(0, 0)', '(5, 0)', '(3, 4)', '(0, 5.5)'];
-        var offs = [[-0.9, 1.2], [0.6, 1.3], [0, -1.1], [-0.6, -1.1]];
+        var offs = [[1.6, -1.0], [1.9, -1.0], [1.6, -0.9], [1.8, -0.7]];
         for (j = 0; j < 4; j++) {
           gmDot(g.px(G3_POLY[j][0]), g.py(G3_POLY[j][1]), Math.max(2.2, 3.0 * f), C.indigo, a * reg);
           text(names[j], g.px(G3_POLY[j][0]) + offs[j][0] * gmAxSize(),
@@ -1816,7 +1816,7 @@
       tick: function (p, ms) { gmTick(1, 0, ms); }
     },
     {
-      id: 'gm1-line', scene: 1, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'gm1-line', scene: 1, dur: 11000, voiceAt: 0.3, subCues: [],
       speech: '二点が決まれば、まっすぐな線は一本に決まります。傾きと切片を求めれば、その先の点も計算できます。',
       enter: function () { gmEnter(1, 1); },
       tick: function (p, ms) { gmTick(1, 1, ms); }
@@ -1828,7 +1828,7 @@
       tick: function (p, ms) { gmTick(1, 2, ms); }
     },
     {
-      id: 'gm1-circle', scene: 1, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'gm1-circle', scene: 1, dur: 8400, voiceAt: 0.3, subCues: [],
       speech: '円は、中心からの距離がいつも同じ点の集まり。だから二乗の式で書けるんです。',
       enter: function () { gmEnter(1, 3); },
       tick: function (p, ms) { gmTick(1, 3, ms); }
@@ -1847,7 +1847,7 @@
       tick: function (p, ms) { gmTick(2, 1, ms); }
     },
     {
-      id: 'gm2-dist', scene: 2, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'gm2-dist', scene: 2, dur: 11000, voiceAt: 0.3, subCues: [],
       speech: '円ではなく線で判定するときは、点と直線の距離を使います。当たり判定の形は、ゲームによって違うんです。',
       enter: function () { gmEnter(2, 2); },
       tick: function (p, ms) { gmTick(2, 2, ms); }
@@ -1862,18 +1862,18 @@
     /* ---- Scene 3：不等式の領域で「一番もうかる計画」を解く ---- */
     {
       id: 'gm3-region', scene: 3, dur: 10500, voiceAt: 0.3, subCues: [],
-      speech: '限られた材料Aと材料Bを使って、二種類の商品を作ります。それぞれの材料の上限を不等式で描くと、生産できる組み合わせは、多角形の領域に収まります。',
+      speech: '限られた材料Aと材料Bを使って、二種類の商品を作ります。それぞれの材料の上限を不等式で描くと、生産できる組み合わせは、たかっけいの領域に収まります。',
       enter: function () { gmEnter(3, 0); },
       tick: function (p, ms) { gmTick(3, 0, ms); }
     },
     {
       id: 'gm3-lp', scene: 3, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: 'ここに利益を表す直線を重ねて上へ動かしていくと、領域をギリギリ離れる角の頂点が、一番もうかる生産計画になるんです。これを線形計画法と呼びます。',
+      speech: 'ここに利益を表す直線を重ねて上へ動かしていくと、領域をギリギリ離れる端の頂点が、一番もうかる生産計画になるんです。これを線形計画法と呼びます。',
       enter: function () { gmEnter(3, 1); },
       tick: function (p, ms) { gmTick(3, 1, ms); }
     },
     {
-      id: 'gm3-integer', scene: 3, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'gm3-integer', scene: 3, dur: 10400, voiceAt: 0.3, subCues: [],
       speech: '商品の数は整数です。小数の頂点が最適でも、近くの整数の組み合わせを調べる必要があります。',
       enter: function () { gmEnter(3, 2); },
       tick: function (p, ms) { gmTick(3, 2, ms); }
@@ -1913,7 +1913,7 @@
       tick: function (p, ms) { gmTick(5, 0, ms); }
     },
     {
-      id: 'gm5-gps', scene: 5, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'gm5-gps', scene: 5, dur: 11000, voiceAt: 0.3, subCues: [],
       speech: 'GPSも同じです。三つの衛星からの距離が分かれば、三つの円が交わる一点として、自分の位置が決まります。',
       enter: function () { gmEnter(5, 1); },
       tick: function (p, ms) { gmTick(5, 1, ms); }

@@ -319,19 +319,19 @@
       var bx = cx + (cy - by) / Math.tan(55 * Math.PI / 180);
       cnLine(cx, by, bx + R * 0.30, by, a * 0.42, { width: 1, dash: [3, 4], seed: 321, jitter: 0 });
       cnArc(cx, by, R * 0.34, 0, -55 * Math.PI / 180, C.indigo, a * 0.8);
-      cnNum('β', cx + R * 0.44, by - R * 0.22, a, {
+      cnNum('β', cx + R * 0.56, by - R * 0.14, a, {
         size: cnAxisFs(), color: C.indigo, maxWidth: 32
       });
       if (!g.narrow) {
-        cnNote('母線 55°', cx + R * 1.06, by - HH * 0.20, a * 0.9, {
+        cnNote('母線 55°', cx + R * 1.08, by - HH * 0.22, a * 0.9, {
           size: cnAxisFs(), color: C.indigo, maxWidth: g.leftW * 0.5
         });
       }
     }
 
-    /* 断面の高さの印 */
+    /* 断面の高さの印（キャンバス下端からはみ出さないようクランプ） */
     if (!g.narrow) {
-      cnNote('二重円錐', cx, cy + HH * 1.30, a * 0.8, {
+      cnNote('二重円錐', cx, Math.min(H - cnAxisFs() * 1.2, cy + HH * 1.16), a * 0.8, {
         size: cnAxisFs(), maxWidth: g.leftW * 0.9
       });
     }
@@ -911,7 +911,7 @@
         color: C.light, width: Math.max(1.1, 1.3 * f), seed: 632, dash: [5, 5]
       });
       if (!g.narrow && !cnShort()) {
-        text('漸近線', g.X(4.6), g.Y(bv / av * 4.6) - cnAxisFs() * 1.2, {
+        text('漸近線', g.X(3.7), g.Y(bv / av * 3.7) + cnAxisFs() * 1.6, {
           size: cnAxisFs(), color: C.light, alpha: a * 0.9, maxWidth: 70
         });
       }

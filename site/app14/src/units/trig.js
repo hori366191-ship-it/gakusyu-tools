@@ -13,12 +13,12 @@
   /*   audio/nemo/tr*.mp3 のサイズから算出。作り直したらここを更新する。   */
   /* ------------------------------------------------------------------ */
   var TR_AUDIO = {
-    'tr1-tree': 9324, 'tr1-ratio': 12180, 'tr1-calc': 6180,
+    'tr1-tree': 9324, 'tr1-ratio': 12875, 'tr1-calc': 6180,
     'tr1-survey': 9636, 'tr1-roof': 8916,
     'tr2-circle': 8676, 'tr2-wave': 9036, 'tr2-play': 6492, 'tr2-params': 8316,
     'tr3-sound': 7956, 'tr3-synth': 5772, 'tr3-play': 7308, 'tr3-nc': 7788,
     'tr4-move': 11148, 'tr4-play': 5892, 'tr4-rot': 8556, 'tr4-light': 6684,
-    'tr5-fourier': 12420, 'tr5-spectrum': 9036, 'tr5-nature': 11652,
+    'tr5-fourier': 12704, 'tr5-spectrum': 9036, 'tr5-nature': 11652,
     'tr6-recap': 12876, 'tr6-kinds-1': 17388, 'tr6-kinds-2': 10308,
     'tr6-many': 39636, 'tr6-close': 9996
   };
@@ -2398,7 +2398,7 @@
     },
     {
       id: 'tr1-ratio', unit: 'trig', scene: 1, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '直角三角形は、角度が同じなら、大きくしても小さくしても辺の比が変わりません。この比が、サイン、コサイン、タンジェントです。',
+      speech: '直角三角形は、角度が同じなら、大きくしても小さくしても、へんの長さの比が変わりません。この比が、サイン、コサイン、タンジェントです。',
       enter: function () { tr1Enter(1); },
       tick: function (p, ms) { tr1Tick(1, ms); }
     },
@@ -2415,7 +2415,7 @@
       tick: function (p, ms) { tr1Tick(3, ms); }
     },
     {
-      id: 'tr1-roof', unit: 'trig', scene: 1, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'tr1-roof', unit: 'trig', scene: 1, dur: 10800, voiceAt: 0.3, subCues: [],
       speech: '屋根の傾きは、水平に対する角度で決まります。同じ高さでも、急な屋根ほど材料が多く必要なんです。',
       enter: function () { tr1Enter(4); },
       tick: function (p, ms) { tr1Tick(4, ms); }
@@ -2493,7 +2493,7 @@
       tick: function (p, ms) { tr4Tick(2, ms); }
     },
     {
-      id: 'tr4-light', unit: 'trig', scene: 4, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'tr4-light', unit: 'trig', scene: 4, dur: 8600, voiceAt: 0.3, subCues: [],
       speech: 'CGの物体が明るく見えるかどうかも、光の向きと面の向きがつくる角度のコサインで決まります。',
       enter: function () { tr4Enter(3); },
       tick: function (p, ms) { tr4Tick(3, ms); }
@@ -2501,12 +2501,12 @@
     /* ---- Scene 5：見えない波を分解し、自然を読む ---- */
     {
       id: 'tr5-fourier', unit: 'trig', scene: 5, dur: 10500, voiceAt: 0.3, subCues: [],
-      speech: 'どんなに複雑な波でも、たくさんのサイン波に分解できます。音楽のMP3や写真の圧縮、スマホの電波通信は、この分解と合体で成り立っています。',
+      speech: 'どんなに複雑な波でも、たくさんのサイン波に分解できます。音楽のエムピースリーや写真の圧縮、スマホの電波通信は、この分解と合体で成り立っています。',
       enter: function () { tr5Enter(0); },
       tick: function (p, ms) { tr5Tick(0, ms); }
     },
     {
-      id: 'tr5-spectrum', unit: 'trig', scene: 5, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'tr5-spectrum', unit: 'trig', scene: 5, dur: 10900, voiceAt: 0.3, subCues: [],
       speech: '分解した波を、横軸を周波数にして棒グラフに並べると、どの高さの音がどれだけ含まれているかが一目で分かります。',
       enter: function () { tr5Enter(1); },
       tick: function (p, ms) { tr5Tick(1, ms); }

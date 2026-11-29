@@ -2159,8 +2159,8 @@
       tick: function (p, ms) { sqTickS1b(ms); }
     },
     {
-      id: 'sq1-golden', scene: 1, dur: 15000, voiceAt: 0.3,
-      speech: 'フィボナッチ数列の隣り合う数の比は、黄金比とよばれる決まった値に近づきます。貝殻の渦や、ひまわりの種の並びにも現れるんです。',
+      id: 'sq1-golden', scene: 1, dur: 12200, voiceAt: 0.3,
+      speech: 'フィボナッチ数列の隣り合う数の比は、黄金比とよばれる決まった数に近づきます。美術や建築の美しい比率にも使われているんです。',
       enter: sqEnterS1g,
       tick: function (p, ms) { sqTickS1g(ms); }
     },
@@ -2337,7 +2337,7 @@
       '</svg>',
     steps: STEPS_SEQ,
     audioMs: {
-      'sq1-steps': 12468, 'sq1-fibo': 15180, 'sq1-golden': 10524, 'sq1-next': 9564,
+      'sq1-steps': 12468, 'sq1-fibo': 15180, 'sq1-golden': 10325, 'sq1-next': 9564,
       'sq2-arith': 10548, 'sq2-ratio': 9492, 'sq2-gauss': 7308, 'sq2-play': 7164,
       'sq3-save': 12300, 'sq3-play': 6012, 'sq3-loan': 10908, 'sq3-pension': 7644,
       'sq4-eco': 10380, 'sq4-chaos': 11028, 'sq4-play': 8052, 'sq4-bifurcation': 8148,

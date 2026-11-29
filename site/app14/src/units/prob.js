@@ -13,11 +13,11 @@
   /*   audio/nemo/pr*.mp3（男声2）から算出。作り直したら更新する。        */
   /* ------------------------------------------------------------------ */
   var PR_AUDIO = {
-    'pr1-coin': 8820, 'pr1-law': 11028, 'pr1-play': 7188,
+    'pr1-coin': 9013, 'pr1-law': 11093, 'pr1-play': 7188,
     'pr2-tree': 9612, 'pr2-perm': 8580, 'pr2-pass': 12972, 'pr2-birth': 10812,
     'pr3-test': 9708, 'pr3-bayes': 12804, 'pr3-se': 10212, 'pr3-play': 7284,
     'pr4-ev': 10284, 'pr4-play': 5820, 'pr4-insure': 8724, 'pr4-risk': 10572,
-    'pr5-galton': 11244, 'pr5-spread': 9900, 'pr5-monte': 12492,
+    'pr5-galton': 11531, 'pr5-spread': 10229, 'pr5-monte': 12492,
     'pr6-recap': 12756, 'pr6-kinds-1': 17700, 'pr6-kinds-2': 10164,
     'pr6-many': 41316, 'pr6-close': 9972
   };
@@ -391,7 +391,7 @@
         if (rev < n) continue;
         var mx = pr1X(g1, n), my = pr1Y(g1, prProp(n));
         prDot(mx, my, Math.max(2.0, 2.6 * fx()), C.indigo, a * 0.9);
-        prNote('n=' + n + '：' + prFmt(prProp(n), 2), mx, my - prAxisFs() * 1.5, a * 0.95,
+        prNote('n=' + n + '：' + prFmt(prProp(n), 2), mx, (prProp(n) <= 0.52 ? my + prAxisFs() * 1.65 : my - prAxisFs() * 1.65), a * 0.95,
           { size: prAxisFs(), color: C.indigo, maxWidth: W * 0.3 });
       }
       prNote('n = ' + Math.round(rev) + ' ／ 表の割合 ' + prFmt(prProp(rev), 3),
@@ -834,23 +834,33 @@
       pr3Legend(g, D, a * 0.9);
       mix = pr3Mix(D);
       if (g.narrow) return;
-      var revB = prRamp(ms, 800, 3600);
-      /* 陽性の内訳バー（9 : 49.5） */
-      var barW = (b.x1 - b.x0) * 0.62;
-      var barX = (b.x0 + b.x1) / 2 - barW / 2;
-      var barY = b.y0 + H * 0.05;
+      var revB = prRamp(ms, 800, 3400);
+      /* 陽性の内訳バー（1000人グリッドの右側・凡例の下に重ならないよう配置） */
+      var barX = g.x1 + W * 0.035;
+      var barW = Math.max(120, b.x1 - barX - W * 0.01);
+      var barY = b.y0 + H * 0.34;
+      var barH = Math.max(14, H * 0.040);
       var tot = mix.pos > 0 ? mix.pos : 1;
-      prBar(barX, barY, barW * (mix.TP / tot) * revB, Math.max(12, H * 0.036),
-        'rgba(217,78,65,0.72)', a);
+      prNote('陽性 58.5人の内訳', barX + barW / 2, barY - as * 1.35,
+        a * revB, { size: prNumFs(), maxWidth: barW });
+      prBar(barX, barY, barW * (mix.TP / tot) * revB, barH,
+        'rgba(217,78,65,0.78)', a);
       prBar(barX + barW * (mix.TP / tot) * revB, barY,
-        barW * (mix.FP / tot) * revB, Math.max(12, H * 0.036),
+        barW * (mix.FP / tot) * revB, barH,
         'rgba(43,91,132,0.42)', a);
-      prNote('真陽性 9人', barX + barW * 0.075, barY + Math.max(12, H * 0.036) + as * 1.2,
-        a * revB, { size: prAxisFs(), color: C.verm, maxWidth: W * 0.3 });
-      prNote('偽陽性 49.5人', barX + barW * 0.62, barY + Math.max(12, H * 0.036) + as * 1.2,
-        a * revB, { size: prAxisFs(), color: C.indigo, maxWidth: W * 0.3 });
-      prNote('陽性 58.5人のうち、本当に病気は 9人', barX + barW / 2, barY - as * 1.4,
-        a * revB, { size: prNumFs(), maxWidth: W * 0.9 });
+      prNote('真陽性 9人', barX, barY + barH + as * 1.15,
+        a * revB, { size: prAxisFs(), align: 'left', color: C.verm, maxWidth: barW * 0.45 });
+      prNote('偽陽性 49.5人', barX + barW, barY + barH + as * 1.15,
+        a * revB, { size: prAxisFs(), align: 'right', color: C.indigo, maxWidth: barW * 0.55 });
+      /* 途中式カード（9 ÷ (9 + 49.5) ≈ 15.4% を明示） */
+      var eqA = prRamp(ms, 3400, 5000);
+      if (eqA > 0.01) {
+        pill(['本当に病気の割合', '9 ÷ (9 + 49.5) = 9 ÷ 58.5 ≒ 15.4%'],
+          barX + barW / 2, barY + barH + as * 5.2, {
+            size: prAxisFs() * 1.05, alpha: a * eqA, maxW: barW * 1.04,
+            color: C.ink, border: 'rgba(217,78,65,.42)'
+          });
+      }
       return;
     }
 
@@ -916,7 +926,7 @@
     for (var i = 0; i < 2; i++) {
       var ex = ends[i][0], ey = ends[i][1];
       prPoly([[ex, ey], [ex, ey + drop]], a * 0.7, { width: 1.1, seed: 410 + i, jitter: 0 });
-      var pw = Math.max(34, w * 0.22), ph = Math.max(16, w * 0.09);
+      var pw = Math.max(82, w * 0.36), ph = Math.max(18, w * 0.095);
       prChip(ex, ey + drop + ph * 0.5, pw, ph, texts[i], {
         alpha: a, size: Math.max(10.5, prNumFs() * 0.9),
         color: i === 0 ? C.verm : C.ink
@@ -1205,19 +1215,16 @@
     text('表の割合', (gx0 + gx1) / 2, yb + as * 2.6, { size: as, alpha: a * 0.85, color: C.light });
     for (i = 0; i < ns.length; i++) {
       var n = ns[i];
-      var arr = prBinom(n);
-      var rv = prRamp(ms, 700 + i * 3600, 700 + i * 3600 + 1800);
+      var rv = prRamp(ms, 500 + i * 2400, 500 + i * 2400 + 1500);
       if (rv <= 0.01) continue;
       var pts = [];
-      var peak = 0;
-      for (k = 0; k <= n; k++) peak = Math.max(peak, arr[k]);
+      var sigma = Math.sqrt(0.25 / n);
       var N2 = 120, j;
       for (j = 0; j <= N2; j++) {
-        var u = (0.15 + 0.70 * j / N2) * n;
-        var kf = Math.floor(u);
-        var frac = u - kf;
-        var v = (arr[clamp(kf, 0, n)] || 0) * (1 - frac) + (arr[clamp(kf + 1, 0, n)] || 0) * frac;
-        pts.push([lerp(gx0, gx1, j / N2), yb - (yb - yt) * 0.92 * (v / peak) * rv]);
+        var xVal = 0.15 + 0.70 * j / N2;
+        var z = (xVal - 0.5) / sigma;
+        var v = Math.exp(-0.5 * z * z);
+        pts.push([lerp(gx0, gx1, j / N2), yb - (yb - yt) * 0.92 * v * rv]);
       }
       prPoly(pts, a, {
         color: i === 0 ? C.ink : (i === 1 ? C.indigo : C.verm),
@@ -1228,8 +1235,8 @@
         lerp(gx0, gx1, 0.5), b.y0 + as * (0.6 + i * 1.5), a * rv * 0.95,
         { size: as, align: 'left', color: i === 0 ? C.ink : (i === 1 ? C.indigo : C.verm), maxWidth: W * 0.4 });
     }
-    prNote('回数を増やすほど、山は細く尖る（幅は 1/√n）', W / 2, b.y1 - as * 0.1,
-      a * prRamp(ms, 11000, 12200), { size: prNumFs(), maxWidth: W * 0.94 });
+    prNote('回数を増やすほど、山は細く尖る（幅は √n に反比例：1/√n）', W / 2, b.y1 - as * 0.1,
+      a * prRamp(ms, 7400, 8800), { size: prNumFs(), maxWidth: W * 0.94 });
   }
 
   function prDrawMonte(a, ms) {
@@ -1302,7 +1309,7 @@
       prHead(a, 'たくさんの偶然が重なると、決まった形が現れる', '8段の釘を1/2ずつ分かれると、二項分布');
       prDrawGalton(a, ms);
     } else if (step === 1) {
-      prHead(a, '山の広がりは、試行回数の平方根に比例して縮む', '回すほど、推定は鋭くなる');
+      prHead(a, '山の広がりは、試行回数の平方根に反比例して縮む', '回すほど、推定は鋭くなる');
       prDrawSpread(a, ms);
     } else {
       prHead(a, '乱数で複雑な面積や現象を模擬する＝モンテカルロ法', '偶然を味方につける技');
@@ -2058,13 +2065,13 @@
     /* ---- Scene 1：偶然の中にある確かな数字 ---- */
     {
       id: 'pr1-coin', scene: 1, dur: 9000, voiceAt: 0.3,
-      speech: 'コインを十回投げても、表が五回ちょうどになるとは限りません。少ない回数では、結果は大きくバラつきます。',
+      speech: 'コインを十回投げても、おもてが五回ちょうどになるとは限りません。少ない回数では、結果は大きくバラつきます。',
       enter: function () { prE1(0); },
       tick: function (p, ms) { prT1(0, ms); }
     },
     {
       id: 'pr1-law', scene: 1, dur: 11400, voiceAt: 0.3,
-      speech: 'でも、百回、五百回と回数を増やしていくと、表の割合は、不思議なくらい〇・五、つまり半分に近づいていきます。',
+      speech: 'でも、百回、五百回と回数を増やしていくと、おもての割合は、不思議なくらい〇・五、つまり半分に近づいていきます。',
       enter: function () { prE1(1); },
       tick: function (p, ms) { prT1(1, ms); }
     },
@@ -2083,7 +2090,7 @@
       tick: function (p, ms) { prT2(0, ms); }
     },
     {
-      id: 'pr2-perm', scene: 2, dur: 16000, voiceAt: 0.3,
+      id: 'pr2-perm', scene: 2, dur: 10500, voiceAt: 0.3,
       speech: '並べる順番まで区別するのが順列、選ぶだけなら組合せ。同じ十人でも、数え方が変わります。',
       enter: function () { prE2(1); },
       tick: function (p, ms) { prT2(1, ms); }
@@ -2114,7 +2121,7 @@
       tick: function (p, ms) { prT3(1, ms); }
     },
     {
-      id: 'pr3-se', scene: 3, dur: 16000, voiceAt: 0.3,
+      id: 'pr3-se', scene: 3, dur: 12100, voiceAt: 0.3,
       speech: '検査の精度が高くても、珍しい病気では判定の誤りが目立ちます。感度と特異度、そして病気の多さの3つで決まるんです。',
       enter: function () { prE3(2); },
       tick: function (p, ms) { prT3(2, ms); }
@@ -2147,7 +2154,7 @@
       tick: function (p, ms) { prT4(2, ms); }
     },
     {
-      id: 'pr4-risk', scene: 4, dur: 16000, voiceAt: 0.3,
+      id: 'pr4-risk', scene: 4, dur: 12500, voiceAt: 0.3,
       speech: '期待値が同じでも、大きく損する可能性が高いほど、人は不安になります。平均だけでなく、ばらつきも見る必要があるんです。',
       enter: function () { prE4(3); },
       tick: function (p, ms) { prT4(3, ms); }
@@ -2155,13 +2162,13 @@
     /* ---- Scene 5：偶然が生む美しい山と、乱数のシミュレーション ---- */
     {
       id: 'pr5-galton', scene: 5, dur: 10900, voiceAt: 0.3,
-      speech: '釘の間を左右ランダムに落ちる玉をたくさん落とすと、下にはきれいな山が積み上がります。たくさんの偶然が重なると、決まった形が現れるんです。',
+      speech: '釘の間を左右ランダムに落ちる玉をたくさん落とすと、下にはきれいな山がつみ上がります。たくさんの偶然が重なると、決まった形が現れるんです。',
       enter: function () { prE5(0); },
       tick: function (p, ms) { prT5(0, ms); }
     },
     {
-      id: 'pr5-spread', scene: 5, dur: 16000, voiceAt: 0.3,
-      speech: '山の広がり具合は、試行回数の平方根に比例します。回数を増やすほど、山は細く、尖っていくんです。',
+      id: 'pr5-spread', scene: 5, dur: 12100, voiceAt: 0.3,
+      speech: '山の広がり具合は、試行回数の平方根に反比例して縮みます。回数を増やすほど、山は細く、尖っていくんです。',
       enter: function () { prE5(1); },
       tick: function (p, ms) { prT5(1, ms); }
     },

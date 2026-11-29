@@ -14,7 +14,7 @@
   /* ------------------------------------------------------------------ */
   var NM_AUDIO = {
     'nm1-clock': 8652, 'nm1-mod': 9492, 'nm1-barcode': 10788, 'nm1-isbn': 8004,
-    'nm2-gcd': 10668, 'nm2-euclid': 11532, 'nm2-why': 7092, 'nm2-play': 7932,
+    'nm2-gcd': 10668, 'nm2-euclid': 11680, 'nm2-why': 7092, 'nm2-play': 7932,
     'nm3-bit': 9420, 'nm3-play': 6924, 'nm3-media': 10620, 'nm3-hex': 9468,
     'nm4-prime': 11796, 'nm4-rsa': 12444, 'nm4-play': 7836,
     'nm5-https': 9372, 'nm5-qr': 10044, 'nm5-hash': 8796,
@@ -1254,13 +1254,13 @@
       { label: 'かけ算の手間', v: 0.06, text: '桁の2乗ほど（一瞬）', col: 'indigo' },
       { label: '素因数分解の手間', v: 0.94, text: '桁が増えると爆発的に増える', col: 'verm' }
     ];
-    var by = top + ch + Math.max(as * 2.6, (b.y1 - top - ch) * 0.20);
+    var by = top + ch + Math.max(as * 2.4, (b.y1 - top - ch) * (wide ? 0.20 : 0.16));
     var bx = b.x0 + W * (wide ? 0.22 : 0.30);
-    var bw = Math.min(b.x1 - bx - as * 2, W * 0.52);
+    var bw = wide ? Math.min(b.x1 - bx - as * 14, W * 0.44) : Math.max(40, (b.x1 - bx) * 0.38);
     for (i = 0; i < 2; i++) {
       var ba = clamp((p - 0.55 - i * 0.08) * 4, 0, 1);
       if (ba <= 0.01) continue;
-      var yy = by + i * Math.max(as * 3.2, H * 0.09);
+      var yy = by + i * Math.max(as * (wide ? 3.2 : 2.9), H * 0.09);
       text(bars[i].label, b.x0, yy, {
         size: as, align: 'left', alpha: a * ba, color: C.ink, weight: 700,
         maxWidth: bx - b.x0 - 4
@@ -1268,11 +1268,11 @@
       ctx.save();
       ctx.globalAlpha = a * ba;
       ctx.fillStyle = bars[i].col === 'verm' ? 'rgba(217,78,65,0.55)' : 'rgba(43,91,132,0.45)';
-      ctx.fillRect(bx, yy - as * 0.7, Math.max(2, bw * bars[i].v), as * 1.4);
+      ctx.fillRect(bx, yy - as * 0.65, Math.max(3, bw * bars[i].v), as * 1.3);
       ctx.restore();
-      text(bars[i].text, bx + bw + as * 0.6, yy, {
-        size: Math.max(9.5, as * 0.92), align: 'left', alpha: a * ba * 0.95,
-        maxWidth: b.x1 - bx - bw - as
+      text(bars[i].text, bx + bw + as * 0.5, yy, {
+        size: Math.max(wide ? 11 : 9.5, as * 0.96), align: 'left', alpha: a * ba * 0.95,
+        maxWidth: Math.max(60, b.x1 - bx - bw - as * 0.6)
       });
     }
     if (p > 0.8) {
@@ -2227,7 +2227,7 @@
       tick: function (p, ms) { nmT1(2, ms); }
     },
     {
-      id: 'nm1-isbn', scene: 1, dur: 16000, voiceAt: 0.3,
+      id: 'nm1-isbn', scene: 1, dur: 9900, voiceAt: 0.3,
       speech: '本の番号にも同じ仕組みがあります。桁ごとに重みをかけて足し、最後の一桁で割り切れるかを見るんです。',
       enter: function () { nmE1(3); },
       tick: function (p, ms) { nmT1(3, ms); }
@@ -2241,12 +2241,12 @@
     },
     {
       id: 'nm2-euclid', scene: 2, dur: 10500, voiceAt: 0.3,
-      speech: '短い辺と同じ正方形を端から切り取り、余った長方形に同じことを繰り返します。ぴったり割り切れた最後の正方形が、最大公約数です。',
+      speech: '短いへんと同じ正方形を端から切り取り、余った長方形に同じことを繰り返します。ぴったり割り切れた最後の正方形が、最大公約数です。',
       enter: function () { nmE2(1); },
       tick: function (p, ms) { nmT2(1, ms); }
     },
     {
-      id: 'nm2-why', scene: 2, dur: 16000, voiceAt: 0.3,
+      id: 'nm2-why', scene: 2, dur: 9000, voiceAt: 0.3,
       speech: 'なぜ余りで置き換えてよいのか。割り切れる共通の数は、余りの計算でも変わらないからです。',
       enter: function () { nmE2(2); },
       tick: function (p, ms) { nmT2(2, ms); }
@@ -2279,7 +2279,7 @@
       tick: function (p, ms) { nmT3(2, ms); }
     },
     {
-      id: 'nm3-hex', scene: 3, dur: 16000, voiceAt: 0.3,
+      id: 'nm3-hex', scene: 3, dur: 11400, voiceAt: 0.3,
       speech: '十六進法は、二進の四桁を一文字で表せます。画面の色の指定が、あの短い記号で書けるのはこのおかげです。',
       enter: function () { nmE3(3); },
       tick: function (p, ms) { nmT3(3, ms); }
@@ -2318,7 +2318,7 @@
       tick: function (p, ms) { nmT5(1, ms); }
     },
     {
-      id: 'nm5-hash', scene: 5, dur: 16000, voiceAt: 0.3,
+      id: 'nm5-hash', scene: 5, dur: 10700, voiceAt: 0.3,
       speech: 'データをしまう棚の番号も、割った余りで決められます。同じ余りになったときだけ、少しだけ探せばよいのです。',
       enter: function () { nmE5(2); },
       tick: function (p, ms) { nmT5(2, ms); }

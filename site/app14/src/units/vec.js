@@ -18,7 +18,7 @@
   /* ------------------------------------------------------------------ */
   var VC_AUDIO = {
     'vc1-arrow': 14508, 'vc1-river': 11460, 'vc1-balance': 7260,
-    'vc2-comp': 12468, 'vc2-play': 7116, 'vc2-flight': 7860, 'vc2-rel': 8676,
+    'vc2-comp': 12468, 'vc2-play': 7116, 'vc2-flight': 8960, 'vc2-rel': 8676,
     'vc3-dot': 12516, 'vc3-cg': 13908, 'vc3-work': 7356, 'vc3-play': 7068,
     'vc4-ai': 11484, 'vc4-play': 8028, 'vc4-word': 14364, 'vc4-dim': 9156,
     'vc5-reflect': 9036, 'vc5-3d': 13788, 'vc5-normal': 7068,
@@ -1183,20 +1183,23 @@
     var as = vcAxisSize();
     var ns = vcNumSize();
     var f = vcF();
-    var x0 = W * (narrow ? 0.08 : 0.10);
-    var boxW = Math.min(W * 0.052, (W * 0.80) / 14);
-    var y1 = H * 0.36, y2 = H * 0.49;
-    var uVals = [0.62, -0.31, 0.44, 0.18, -0.09, 0.71, 0.05, 0.33];
-    var wVals = [0.58, -0.22, 0.49, 0.11, -0.16, 0.66, 0.12, 0.28];
+    var x0 = W * (narrow ? 0.06 : 0.10);
+    var uVals = narrow ? [0.62, -0.31, 0.44, 0.18, -0.09] : [0.62, -0.31, 0.44, 0.18, -0.09, 0.71, 0.05, 0.33];
+    var wVals = narrow ? [0.58, -0.22, 0.49, 0.11, -0.16] : [0.58, -0.22, 0.49, 0.11, -0.16, 0.66, 0.12, 0.28];
+    var boxW = narrow ? Math.min(W * 0.155, (W * 0.78) / uVals.length) : Math.min(W * 0.052, (W * 0.80) / 14);
+    var boxH = narrow ? Math.max(16, H * 0.095) : H * 0.070;
+    var y1 = narrow ? H * 0.25 : H * 0.36;
+    var y2 = narrow ? H * 0.46 : H * 0.49;
+    var labOff = narrow ? Math.max(as * 1.15, H * 0.065) : H * 0.075;
     var i, grow = vcCue(p, 0.05, 0.6);
     var simA = vcCue(p, 0.5, 0.85);
 
     if (grow > 0.01) {
-      text('あなた u（300次元）', x0, y1 - H * 0.075, {
-        size: as, align: 'left', color: C.indigo, alpha: a * grow, weight: 700, maxWidth: W * 0.5
+      text('あなた u（300次元）', x0, y1 - labOff, {
+        size: as, align: 'left', color: C.indigo, alpha: a * grow, weight: 700, maxWidth: W * 0.7
       });
-      text('作品 w（300次元）', x0, y2 - H * 0.075, {
-        size: as, align: 'left', color: C.verm, alpha: a * grow, weight: 700, maxWidth: W * 0.5
+      text('作品 w（300次元）', x0, y2 - labOff, {
+        size: as, align: 'left', color: C.verm, alpha: a * grow, weight: 700, maxWidth: W * 0.7
       });
       for (i = 0; i < uVals.length; i++) {
         var bx = x0 + i * boxW;
@@ -1204,38 +1207,39 @@
         ctx.globalAlpha = a * grow;
         ctx.strokeStyle = 'rgba(34,34,34,.22)';
         ctx.lineWidth = 1;
-        ctx.strokeRect(bx, y1, boxW * 0.88, H * 0.070);
+        ctx.strokeRect(bx, y1, boxW * 0.88, boxH);
         ctx.strokeStyle = 'rgba(34,34,34,.22)';
-        ctx.strokeRect(bx, y2, boxW * 0.88, H * 0.070);
+        ctx.strokeRect(bx, y2, boxW * 0.88, boxH);
         ctx.restore();
-        text(vcFmt(uVals[i], 2), bx + boxW * 0.44, y1 + H * 0.035, {
-          size: Math.max(9.5, 9.8 * f), color: C.indigo, alpha: a * grow, maxWidth: boxW
+        text(vcFmt(uVals[i], 2), bx + boxW * 0.44, y1 + boxH * 0.5, {
+          size: Math.max(9.5, 9.8 * f), color: C.indigo, alpha: a * grow, maxWidth: boxW * 0.84
         });
-        text(vcFmt(wVals[i], 2), bx + boxW * 0.44, y2 + H * 0.035, {
-          size: Math.max(9.5, 9.8 * f), color: C.verm, alpha: a * grow, maxWidth: boxW
+        text(vcFmt(wVals[i], 2), bx + boxW * 0.44, y2 + boxH * 0.5, {
+          size: Math.max(9.5, 9.8 * f), color: C.verm, alpha: a * grow, maxWidth: boxW * 0.84
         });
       }
-      text('…', x0 + uVals.length * boxW + boxW * 0.5, y1 + H * 0.035, {
+      text('…', x0 + uVals.length * boxW + boxW * 0.35, y1 + boxH * 0.5, {
         size: ns, alpha: a * grow, maxWidth: boxW * 2
       });
-      text('…', x0 + uVals.length * boxW + boxW * 0.5, y2 + H * 0.035, {
+      text('…', x0 + uVals.length * boxW + boxW * 0.35, y2 + boxH * 0.5, {
         size: ns, alpha: a * grow, maxWidth: boxW * 2
       });
     }
     vcHeading(['何百個の数字でも、似ているかの計算は同じ'], a, H * 0.045);
     if (simA > 0.01) {
-      pill(['cos = (u·w) ÷ (|u||w|) = 0.82', '内積を長さで割れば、次元が増えても同じ'],
-        W * 0.5, H * 0.64, {
-          size: vcNumSize(), alpha: a * simA, maxW: W * 0.86,
+      pill(narrow ? ['cos = (u·w) ÷ (|u||w|) = 0.82'] : ['cos = (u·w) ÷ (|u||w|) = 0.82', '内積を長さで割れば、次元が増えても同じ'],
+        W * 0.5, narrow ? H * 0.70 : H * 0.64, {
+          size: vcNumSize(), alpha: a * simA, maxW: W * 0.88,
           border: 'rgba(43,91,132,.32)'
         });
-      var mx0 = W * 0.22, mx1 = Math.min(W * 0.78, vcRightLimit());
-      vcLine(mx0, H * 0.76, mx1, H * 0.76, C.light, a * simA * 0.6, 690, 1.3);
-      inkPts([[mx0, H * 0.76], [lerp(mx0, mx1, 0.82), H * 0.76]], {
+      var barY = narrow ? H * 0.88 : H * 0.76;
+      var mx0 = W * (narrow ? 0.12 : 0.22), mx1 = Math.min(W * (narrow ? 0.62 : 0.78), vcRightLimit());
+      vcLine(mx0, barY, mx1, barY, C.light, a * simA * 0.6, 690, 1.3);
+      inkPts([[mx0, barY], [lerp(mx0, mx1, 0.82), barY]], {
         color: C.verm, width: Math.max(4, 5.5 * vcF()), jitter: 0.1, seed: 691, alpha: a * simA
       });
-      text('似ている 0.82', lerp(mx0, mx1, 0.82) + as * 0.6, H * 0.76, {
-        size: ns, align: 'left', color: C.verm, alpha: a * simA, weight: 700, maxWidth: W * 0.3
+      text('似ている 0.82', lerp(mx0, mx1, 0.82) + as * 0.6, barY, {
+        size: ns, align: 'left', color: C.verm, alpha: a * simA, weight: 700, maxWidth: W * 0.32
       });
     }
   }
@@ -1409,8 +1413,8 @@
     ctx.stroke();
     ctx.restore();
     if (!narrow) {
-      text('ドローン (2, 1.5, 2)', gx + as * 0.2, gy - H * 0.185, {
-        size: as, alpha: a * 0.9, maxWidth: W * 0.34
+      text('ドローン (2, 1.5, 2)', gx + as * 2.2, gy - H * 0.045, {
+        size: as, align: 'left', alpha: a * 0.9, maxWidth: W * 0.34
       });
     }
 
@@ -2185,7 +2189,7 @@
       tick: function (p, ms) { vc1Tick(1, ms); }
     },
     {
-      id: 'vc1-balance', scene: 1, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'vc1-balance', scene: 1, dur: 9200, voiceAt: 0.3, subCues: [],
       speech: '三つの力がつり合うとき、矢印を頭からお尻へつないでいくと、ちょうど三角形が閉じます。',
       enter: function () { vc1Enter(2); },
       tick: function (p, ms) { vc1Tick(2, ms); }
@@ -2206,12 +2210,12 @@
     },
     {
       id: 'vc2-flight', scene: 2, dur: 8500, voiceAt: 0.3, subCues: [],
-      speech: '飛行機が横風を受けながら目的地へまっすぐ飛ぶときも、自動操縦がこのベクトルの足し算を毎秒計算しています。',
+      speech: '飛行機が横からの風を受けながら目的地へまっすぐ飛ぶときも、自動操縦がこのベクトルの足し算を毎秒計算しています。',
       enter: function () { vc2Enter(2); },
       tick: function (p, ms) { vc2Tick(2, ms); }
     },
     {
-      id: 'vc2-rel', scene: 2, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'vc2-rel', scene: 2, dur: 10600, voiceAt: 0.3, subCues: [],
       speech: 'すれ違う車の速さも、ベクトルの引き算で考えます。向かい合うと速く、同じ向きだと遅く感じるんです。',
       enter: function () { vc2Enter(3); },
       tick: function (p, ms) { vc2Tick(3, ms); }
@@ -2230,7 +2234,7 @@
       tick: function (p, ms) { vc3Tick(1, ms); }
     },
     {
-      id: 'vc3-work', scene: 3, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'vc3-work', scene: 3, dur: 9300, voiceAt: 0.3, subCues: [],
       speech: '力の向きと動いた向きが同じほど、仕事は大きくなります。これも内積で計算できるんです。',
       enter: function () { vc3Enter(2); },
       tick: function (p, ms) { vc3Tick(2, ms); }
@@ -2263,7 +2267,7 @@
       tick: function (p, ms) { vc4Tick(2, ms); }
     },
     {
-      id: 'vc4-dim', scene: 4, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'vc4-dim', scene: 4, dur: 11100, voiceAt: 0.3, subCues: [],
       speech: '言葉の意味は、何百もの数字を並べた矢印で表されます。次元が増えても、似ているかの計算は同じです。',
       enter: function () { vc4Enter(3); },
       tick: function (p, ms) { vc4Tick(3, ms); }
@@ -2282,7 +2286,7 @@
       tick: function (p, ms) { vc5Tick(1, ms); }
     },
     {
-      id: 'vc5-normal', scene: 5, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'vc5-normal', scene: 5, dur: 9000, voiceAt: 0.3, subCues: [],
       speech: '跳ね返りの計算には、面に垂直な矢印が必要です。これを法線ベクトルと呼びます。',
       enter: function () { vc5Enter(2); },
       tick: function (p, ms) { vc5Tick(2, ms); }

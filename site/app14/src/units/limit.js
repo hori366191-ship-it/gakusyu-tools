@@ -989,8 +989,13 @@
     lmBar(g.x0, Y(hi), g.x1 - g.x0, Y(lo) - Y(hi), 'rgba(43,91,132,0.10)', a * prog);
     lmPoly([[g.x0, Y(hi)], [g.x1, Y(hi)]], a * prog * 0.5, { color: C.indigo, width: 1, seed: 261, dash: [4, 4] });
     lmPoly([[g.x0, Y(lo)], [g.x1, Y(lo)]], a * prog * 0.5, { color: C.indigo, width: 1, seed: 262, dash: [4, 4] });
-    lmNote('これ以上で副作用', g.x0 - as * 0.5, Y(hi), a * prog, { size: as, align: 'right', maxWidth: w * 0.18 });
-    lmNote('これ以下だと効かない', g.x0 - as * 0.5, Y(lo), a * prog, { size: as, align: 'right', maxWidth: w * 0.18 });
+    if (W < 560) {
+      lmNote('副作用ライン', g.x1 - as * 0.3, Y(hi) - as * 0.95, a * prog, { size: as, align: 'right', maxWidth: (g.x1 - g.x0) * 0.65 });
+      lmNote('有効ライン', g.x1 - as * 0.3, Y(lo) + as * 1.05, a * prog, { size: as, align: 'right', maxWidth: (g.x1 - g.x0) * 0.65 });
+    } else {
+      lmNote('これ以上で副作用', g.x0 - as * 0.5, Y(hi), a * prog, { size: as, align: 'right', maxWidth: w * 0.22 });
+      lmNote('これ以下だと効かない', g.x0 - as * 0.5, Y(lo), a * prog, { size: as, align: 'right', maxWidth: w * 0.22 });
+    }
 
     /* 上限ライン */
     var la = clamp((S.lm3Safe - 0.55) / 0.45, 0, 1);
@@ -2172,8 +2177,8 @@
       tick: function (p, ms) { lmTickS1b(ms); }
     },
     {
-      id: 'lm1-geometric', scene: 1, dur: 14000, voiceAt: 0.3,
-      speech: '一たす二分の一、四分の一、八分の一。半分ずつ足していく無限の和は、きっかり二に近づきます。',
+      id: 'lm1-geometric', scene: 1, dur: 10900, voiceAt: 0.3,
+      speech: '一たす二ぶんの一、四ぶんの一、八ぶんの一。半分ずつ足していく無限の和は、きっかり二に近づきます。',
       enter: lmEnterS1g,
       tick: function (p, ms) { lmTickS1g(ms); }
     },
@@ -2204,7 +2209,7 @@
     },
     {
       id: 'lm2-outer', scene: 2, dur: 8900, voiceAt: 0.3,
-      speech: '外側から囲む多角形と内側から囲む多角形で挟めば、円周率がどの範囲にあるか、はっきり分かります。',
+      speech: '外側から囲む正多角形と、内側から囲む正多角形ではさめば、円周率がどの範囲にあるか、はっきり分かります。',
       enter: lmEnterS2c,
       tick: function (p, ms) { lmTickS2c(ms); }
     },
@@ -2289,7 +2294,7 @@
     /* ---- Scene 6：無限の先を読み解く ---- */
     {
       id: 'lm6-recap', scene: 6, dur: 13900, voiceAt: 0.3,
-      speech: '半分ずつの正方形、多角形と円周率、体内の薬の上限、雪のフラクタル、ネイピア数イー、微分積分の土台。どれも極限が支えていました。',
+      speech: '半分ずつの正方形、多角形と円周率、体内の薬の上限、雪のフラクタル、ネイピア数、微分積分の土台。どれも極限が支えていました。',
       enter: function () { lm6Enter(0); },
       tick: function (p, ms) { lm6Tick(0, ms); }
     },
@@ -2352,13 +2357,13 @@
       '</svg>',
     steps: STEPS_LIMIT,
     audioMs: {
-      'lm1-half': 10740, 'lm1-converge': 12060, 'lm1-geometric': 9204,
+      'lm1-half': 10740, 'lm1-converge': 12060, 'lm1-geometric': 8981,
       'lm1-diverge': 9972, 'lm1-zeno': 9012,
-      'lm2-arch': 9084, 'lm2-pi': 9876, 'lm2-outer': 8892, 'lm2-play': 7812,
+      'lm2-arch': 9084, 'lm2-pi': 9876, 'lm2-outer': 10059, 'lm2-play': 7812,
       'lm3-med': 8292, 'lm3-limit': 10668, 'lm3-play': 5724, 'lm3-safe': 9300,
       'lm4-koch': 9876, 'lm4-play': 5772, 'lm4-nature': 12084, 'lm4-area': 9876,
       'lm5-euler': 17244, 'lm5-decimal': 9444, 'lm5-calc': 10620,
-      'lm6-recap': 13860, 'lm6-kinds-1': 18708, 'lm6-kinds-2': 10860,
+      'lm6-recap': 13419, 'lm6-kinds-1': 18708, 'lm6-kinds-2': 10860,
       'lm6-many': 42708, 'lm6-close': 10836
     },
     prompts: {

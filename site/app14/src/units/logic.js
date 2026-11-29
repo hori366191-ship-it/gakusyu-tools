@@ -13,12 +13,12 @@
   /*   audio/nemo/lg*.mp3 のサイズから算出。作り直したらここを更新する。   */
   /* ------------------------------------------------------------------ */
   var LG_AUDIO = {
-    'lg1-search': 12780, 'lg1-venn': 13188, 'lg1-play': 7596,
-    'lg2-ineq': 12036, 'lg2-overlap': 9396, 'lg2-three': 8580, 'lg2-play': 7668,
-    'lg3-if': 11796, 'lg3-counter': 12324, 'lg3-contra': 11436, 'lg3-converse': 10212,
+    'lg1-search': 12780, 'lg1-venn': 12085, 'lg1-play': 7596,
+    'lg2-ineq': 12036, 'lg2-overlap': 9472, 'lg2-three': 8565, 'lg2-play': 7668,
+    'lg3-if': 11796, 'lg3-counter': 12661, 'lg3-contra': 11436, 'lg3-converse': 10212,
     'lg4-gate': 10980, 'lg4-adder': 7884, 'lg4-truth': 9228, 'lg4-play': 6900,
     'lg5-demorgan': 16236, 'lg5-test': 10956, 'lg5-auto': 11100,
-    'lg6-recap': 13236, 'lg6-kinds-1': 19140, 'lg6-kinds-2': 10932,
+    'lg6-recap': 13236, 'lg6-kinds-1': 18827, 'lg6-kinds-2': 10932,
     'lg6-many': 43524, 'lg6-close': 8724
   };
 
@@ -2085,7 +2085,7 @@
     },
     {
       id: 'lg1-venn', unit: 'logic', scene: 1, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: '両方に入る部分が「かつ」、どちらかに入ればよいのが「または」、枠の外が「でない」。ベン図を描くと、条件の重なりが一目で見えます。',
+      speech: '両方に入る部分が「かつ」、どちらかに入ればよいのが「または」、枠の外が「でない」。ベン図を描くと、条件のかさなりが一目で見えます。',
       enter: function () { lg1Enter(1); },
       tick: function (p, ms) { lg1Tick(1, ms); }
     },
@@ -2105,13 +2105,13 @@
     },
     {
       id: 'lg2-overlap', unit: 'logic', scene: 2, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '二つの範囲が重なった場所だけが、すべての条件を満たす答え。数直線に並べれば、迷わず候補を絞り込めます。',
+      speech: '二つの範囲が重なった場所だけが、すべての条件を満たす答え。すう直線に並べれば、迷わず候補をしぼり込めます。',
       enter: function () { lg2Enter(1); },
       tick: function (p, ms) { lg2Tick(1, ms); }
     },
     {
-      id: 'lg2-three', unit: 'logic', scene: 2, dur: 16000, voiceAt: 0.3, subCues: [],
-      speech: '条件が三つ、四つと増えても、数直線の重なりを順に取っていけば、答えの範囲は必ず絞れます。',
+      id: 'lg2-three', unit: 'logic', scene: 2, dur: 10500, voiceAt: 0.3, subCues: [],
+      speech: '条件が三つ、四つと増えても、すう直線のかさなりを順に取っていけば、答えの範囲は必ず絞れます。',
       enter: function () { lg2Enter(2); },
       tick: function (p, ms) { lg2Tick(2, ms); }
     },
@@ -2131,7 +2131,7 @@
     },
     {
       id: 'lg3-counter', unit: 'logic', scene: 3, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: 'でも、「偶数ならば四の倍数」は間違い。六のように、たった一つでも当てはまらない例、反例が見つかれば、命題は偽と決まります。',
+      speech: 'でも、「偶数ならば四の倍数」は間違い。六のように、たった一つでも当てはまらない例、反例が見つかれば、命題は「ぎ」と決まります。',
       enter: function () { lg3Enter(1); },
       tick: function (p, ms) { lg3Tick(1, ms); }
     },
@@ -2142,7 +2142,7 @@
       tick: function (p, ms) { lg3Tick(2, ms); }
     },
     {
-      id: 'lg3-converse', unit: 'logic', scene: 3, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'lg3-converse', unit: 'logic', scene: 3, dur: 12100, voiceAt: 0.3, subCues: [],
       speech: '逆と裏は、元の命題と真偽が変わることもあります。同じになるのは対偶だけ。ここを混同すると、証明が崩れます。',
       enter: function () { lg3Enter(3); },
       tick: function (p, ms) { lg3Tick(3, ms); }
@@ -2161,7 +2161,7 @@
       tick: function (p, ms) { lg4Tick(1, ms); }
     },
     {
-      id: 'lg4-truth', unit: 'logic', scene: 4, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'lg4-truth', unit: 'logic', scene: 4, dur: 11100, voiceAt: 0.3, subCues: [],
       speech: '入力の組み合わせと出力を全部並べた表が、真理値表です。回路の動きは、この表で漏れなく確かめられます。',
       enter: function () { lg4Enter(2); },
       tick: function (p, ms) { lg4Tick(2, ms); }
@@ -2181,7 +2181,7 @@
       tick: function (p, ms) { lg5Tick(0, ms); }
     },
     {
-      id: 'lg5-test', unit: 'logic', scene: 5, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'lg5-test', unit: 'logic', scene: 5, dur: 12900, voiceAt: 0.3, subCues: [],
       speech: '条件の抜け漏れは、境界の数で試すと見つかります。ゼロ件、上限ちょうど、一つ超えた数。この三つを確かめるんです。',
       enter: function () { lg5Enter(1); },
       tick: function (p, ms) { lg5Tick(1, ms); }
@@ -2201,7 +2201,7 @@
     },
     {
       id: 'lg6-kinds-1', unit: 'logic', scene: 6, dur: 16000, voiceAt: 0.3, subCues: [],
-      speech: '論理と条件の使い方は、大きく五つあります。一つ目は、集合の重なりでデータを正確に絞り込むこと。二つ目は、不等式で安全や予算のちょうどよい範囲を決めること。三つ目は、反例や対偶で主張の正しさを確かめること。',
+      speech: '論理と条件の使い方は、大きく五つあります。一つ目は、集合のかさなりでデータを正確に絞り込むこと。二つ目は、不等式で安全や予算のちょうどよい範囲を決めること。三つ目は、反例や対偶で主張の正しさを確かめること。',
       enter: function () { lg6Enter(1); },
       tick: function (p, ms) { lg6Tick(1, ms); }
     },
