@@ -17,21 +17,21 @@
   /*   ※この単元のナレーションは男性（男声2）。                            */
   /* ------------------------------------------------------------------ */
   var VC_AUDIO = {
-    'vc1-arrow': 14508, 'vc1-river': 11460, 'vc1-balance': 7260,
-    'vc2-comp': 12468, 'vc2-play': 7116, 'vc2-flight': 8472, 'vc2-rel': 8676,
-    'vc3-dot': 12516, 'vc3-cg': 13908, 'vc3-work': 7356, 'vc3-play': 7068,
-    'vc4-ai': 11484, 'vc4-play': 8028, 'vc4-word': 14364, 'vc4-dim': 9156,
-    'vc5-reflect': 9036, 'vc5-3d': 13788, 'vc5-normal': 7068,
-    'vc6-recap': 13668, 'vc6-kinds-1': 17988, 'vc6-kinds-2': 10524,
-    'vc6-many': 42396, 'vc6-close': 11436
+    'vc1-arrow': 12384, 'vc1-river': 11160, 'vc1-balance': 15624,
+    'vc2-comp': 20304, 'vc2-play': 8712, 'vc2-flight': 9648, 'vc2-rel': 19872,
+    'vc3-dot': 12648, 'vc3-cg': 14304, 'vc3-work': 13464, 'vc3-play': 7632,
+    'vc4-ai': 16008, 'vc4-play': 6336, 'vc4-word': 16872, 'vc4-dim': 19200,
+    'vc5-reflect': 9864, 'vc5-3d': 14952, 'vc5-normal': 8520,
+    'vc6-recap': 14904, 'vc6-kinds-1': 18264, 'vc6-kinds-2': 11568,
+    'vc6-many': 32328, 'vc6-close': 12936
   };
 
   /* 各シーンの設計尺（tick の進み具合を ms から決めるための定数） */
-  var VC1_DUR = [9000, 10000, 16000];
-  var VC2_DUR = [9500, 7500, 8500, 16000];
-  var VC3_DUR = [10000, 9500, 16000, 7500];
-  var VC4_DUR = [10000, 7500, 10000, 16000];
-  var VC5_DUR = [10000, 10000, 16000];
+  var VC1_DUR = [13000, 11800, 16200];
+  var VC2_DUR = [20900, 9300, 10200, 20500];
+  var VC3_DUR = [13200, 14900, 8200, 14100];
+  var VC4_DUR = [16600, 7900, 17500, 19800];
+  var VC5_DUR = [10500, 9100, 15600];
 
   /* ------------------------------------------------------------------ */
   /* 小道具（手描き風の共通部品）                                          */
@@ -363,42 +363,67 @@
       }
 
     } else {
-      /* 3つの力が三角形を閉じる（和 = 0） */
-      var u3 = Math.min(W * (g.narrow ? 0.040 : 0.048), H * (g.narrow ? 0.055 : 0.050));
-      var A = [W * (g.narrow ? 0.22 : 0.36), H * (g.narrow ? 0.86 : 0.72)];
-      var B = [A[0] + 6 * u3, A[1]];
-      var Cc = [B[0], A[1] - 8 * u3];
-      var r1 = vcCue(p, 0.04, 0.30);
-      var r2 = vcCue(p, 0.28, 0.54);
-      var r3 = vcCue(p, 0.52, 0.78);
-      var r4 = vcCue(p, 0.74, 0.95);
-      vcArrow(A[0], A[1], lerp(A[0], B[0], r1), A[1], C.indigo, vcArrowW(), a * r1);
-      vcArrow(B[0], B[1], B[0], lerp(B[1], Cc[1], r2), C.verm, vcArrowW(), a * r2);
-      vcArrow(Cc[0], Cc[1], lerp(Cc[0], A[0], r3), lerp(Cc[1], A[1], r3), C.ink, vcArrowW(), a * r3);
-      vcDot(A[0], A[1], a, C.ink);
-      vcDot(B[0], B[1], a, C.ink);
-      vcDot(Cc[0], Cc[1], a, C.ink);
-      if (r2 > 0.02) {
-        text('6 N', (A[0] + B[0]) / 2, A[1] + as * 1.6, {
-          size: ns, color: C.indigo, alpha: a * r2, weight: 700, maxWidth: W * 0.2
+      /* 1点から3方向に引っ張る力を平行移動し、三角形が閉じてスタートに戻る流れ */
+      var u3 = Math.min(W * (g.narrow ? 0.036 : 0.044), H * (g.narrow ? 0.048 : 0.046));
+      /* 3つの力ベクトル（画面座標：右(+6,0)・上(0,-8)・左下(-6,+8)） */
+      var f1 = [6 * u3, 0];
+      var f2 = [0, -8 * u3];
+      var f3 = [-6 * u3, 8 * u3];
+      var ocx = W * (g.narrow ? 0.44 : 0.46), ocy = H * (g.narrow ? 0.62 : 0.56);
+      var A = [W * (g.narrow ? 0.28 : 0.36), H * (g.narrow ? 0.84 : 0.74)];
+      var B = [A[0] + f1[0], A[1] + f1[1]];
+      var Cc = [B[0] + f2[0], B[1] + f2[1]];
+
+      var show3 = vcCue(p, 0.02, 0.22);
+      var slide = easeInOutCubic(vcCue(p, 0.34, 0.72));
+      var done = vcCue(p, 0.74, 0.94);
+
+      /* 各矢印の始点を、中心点 O から三角形の頂点 (A, B, C) へ平行移動 */
+      var s1x = lerp(ocx, A[0], slide), s1y = lerp(ocy, A[1], slide);
+      var s2x = lerp(ocx, B[0], slide), s2y = lerp(ocy, B[1], slide);
+      var s3x = lerp(ocx, Cc[0], slide), s3y = lerp(ocy, Cc[1], slide);
+
+      /* 最初は中心点 O を表示 */
+      if (slide < 0.95) {
+        vcDot(ocx, ocy, a * (1 - slide * 0.8), C.ink, Math.max(3, 4 * f));
+        if (slide < 0.35) {
+          text('1点にかかる3つの力', ocx, ocy + as * 2.2, {
+            size: as, color: C.light, alpha: a * show3 * (1 - slide / 0.35), maxWidth: W * 0.45
+          });
+        }
+      }
+      /* 3本の力矢印 */
+      vcArrow(s1x, s1y, s1x + f1[0] * show3, s1y + f1[1] * show3, C.indigo, vcArrowW(), a * show3);
+      vcArrow(s2x, s2y, s2x + f2[0] * show3, s2y + f2[1] * show3, C.verm, vcArrowW(), a * show3);
+      vcArrow(s3x, s3y, s3x + f3[0] * show3, s3y + f3[1] * show3, C.ink, vcArrowW(), a * show3);
+
+      if (show3 > 0.4) {
+        var lbA = a * clamp((show3 - 0.4) / 0.6, 0, 1);
+        text('6 N', s1x + f1[0] * 0.5, s1y + as * 1.6, {
+          size: ns, color: C.indigo, alpha: lbA, weight: 700, maxWidth: W * 0.2
+        });
+        text('8 N', s2x + as * 0.85, s2y + f2[1] * 0.5, {
+          size: ns, align: 'left', color: C.verm, alpha: lbA, weight: 700, maxWidth: W * 0.2
+        });
+        text('10 N', s3x + f3[0] * 0.5 - as * 1.2, s3y + f3[1] * 0.5 - as * 0.6, {
+          size: ns, align: 'right', color: C.ink, alpha: lbA, weight: 700, maxWidth: W * 0.2
         });
       }
-      if (r3 > 0.02) {
-        text('8 N', B[0] + as * 0.8, (B[1] + Cc[1]) / 2, {
-          size: ns, align: 'left', color: C.verm, alpha: a * r3, weight: 700, maxWidth: W * 0.2
-        });
-      }
-      if (r4 > 0.02) {
-        text('10 N', (Cc[0] + A[0]) / 2 - as * 1.4, (Cc[1] + A[1]) / 2 - as * 0.6, {
-          size: ns, align: 'right', color: C.ink, alpha: a * r4, weight: 700, maxWidth: W * 0.2
+      if (done > 0.02) {
+        /* スタート地点 A にピタッと戻った印 */
+        vcArc(A[0], A[1], Math.max(8, u3 * 0.55), 0, TAU, C.verm, a * done, Math.max(1.5, 1.8 * f));
+        vcDot(A[0], A[1], a * done, C.verm, Math.max(3, 3.8 * f));
+        text('スタートに戻る！', A[0] - as * 0.4, A[1] - as * 1.6, {
+          size: as, align: 'right', color: C.verm, alpha: a * done, weight: 700, maxWidth: W * 0.34
         });
       }
       vcHeading(['3つの力がつり合うとき、矢印は三角形を閉じる'], a, H * 0.045);
-      vcValueStrip(['6 N ＋ 8 N ＋ 10 N を頭からお尻へつなぐと、和 = 0'], a * 0.92,
+      vcValueStrip([slide < 0.5 ? '1点から3方向へ引っ張る力（6 N・8 N・10 N）'
+        : '平行移動してつなぐと、元のスタート地点に戻る（合力 0）'], a * 0.92,
         H * (g.narrow ? 0.17 : 0.135));
-      if (r4 > 0.02) {
-        text('閉じた三角形 ＝ 合力ゼロ（つり合い）', W * 0.5, H * 0.955, {
-          size: vcHeadSize('閉じた三角形 ＝ 合力ゼロ'), color: C.verm, alpha: a * r4,
+      if (done > 0.02) {
+        text('元の点に戻る ＝ 力が打ち消し合って動かない', W * 0.5, H * 0.955, {
+          size: vcHeadSize('元の点に戻る ＝ 力が打ち消し合って動かない'), color: C.verm, alpha: a * done,
           weight: 700, maxWidth: W * 0.94
         });
       }
@@ -517,7 +542,7 @@
     ctx.restore();
 
     if (step === 0) {
-      /* 成分分解：5cos127° ≈ −3.0 と +3.0 が打ち消し合う */
+      /* 成分分解：横の流れ +3.0 を、船の横成分 −3.0 で打ち消す */
       var cA = vcCue(p, 0.30, 0.55);
       var cB = vcCue(p, 0.48, 0.72);
       var cC = vcCue(p, 0.68, 0.92);
@@ -525,7 +550,7 @@
         inkPts([[g.ox, g.oy], [btx, g.oy]], {
           color: C.verm, width: Math.max(1.6, 2.0 * f), jitter: 0.2, seed: 580, alpha: a * cA
         });
-        text('5cos127° \u2248 −3.0', (g.ox + btx) / 2, g.oy - as * 1.1, {
+        text('船の横成分 −3.0', (g.ox + btx) / 2, g.oy - as * 1.1, {
           size: ns, color: C.verm, alpha: a * cA, weight: 700, maxWidth: W * 0.45
         });
       }
@@ -533,25 +558,30 @@
         inkPts([[btx, g.oy], [btx, bty]], {
           color: C.indigo, width: Math.max(1.6, 2.0 * f), jitter: 0.2, seed: 581, alpha: a * cB
         });
-        text('5sin127° \u2248 4.0', btx - as * 0.6, (g.oy + bty) / 2, {
+        text('船の縦成分 +4.0', btx - as * 0.6, (g.oy + bty) / 2, {
           size: ns, align: g.narrow ? 'left' : 'right',
           color: C.indigo, alpha: a * cB, weight: 700, maxWidth: W * 0.4
         });
       }
       if (cC > 0.01) {
-        pill(['横：−3.0 ＋ 川 3.0 = 0', 'だから真向かいに着く'],
+        pill(['横：船 −3.0 ＋ 川 +3.0 ＝ 0', '縦 +4.0 だけ残り、真向かいに着く'],
           W * 0.5, H * (g.narrow ? 0.30 : 0.30), {
-            size: vcNumSize(), alpha: a * cC, maxW: W * 0.62,
+            size: vcNumSize(), alpha: a * cC, maxW: W * 0.68,
             border: 'rgba(217,78,65,.35)', color: C.verm
           });
       }
-      vcValueStrip(['船 5.0（固定）／ 川 3.0 ／ 合成 vx = 0.0、vy = 4.0'], a * 0.9,
+      vcValueStrip(['船の横成分 −3.0 ＋ 川の流れ +3.0 = 0 ／ 縦 +4.0'], a * 0.9,
         H * (g.narrow ? 0.17 : 0.115));
-      if (!g.narrow) vcCaption(['成分に分けると、横は打ち消し合い、縦だけが残る'], a * 0.9);
+      if (!g.narrow) vcCaption(['横の成分で川の流れを打ち消せば、縦の成分だけでまっすぐ渡れる'], a * 0.9);
       return;
     }
 
     /* 体験：横ズレの表示（桟橋のラベルと重ならないよう、岸の下へ） */
+    if (!g.narrow) {
+      text('川 +3.0 m/s', g.ox + 1.5 * u, g.oy + as * 1.35, {
+        size: as, color: C.light, alpha: a * 0.95, weight: 700, maxWidth: W * 0.28
+      });
+    }
     inkPts([[g.ox, g.bankY + H * 0.012], [rtx, g.bankY + H * 0.012]], {
       color: ok ? C.verm : C.light, width: Math.max(1.2, 1.5 * f),
       jitter: 0.16, seed: 590, alpha: a * 0.9, dash: [5, 4]
@@ -561,15 +591,17 @@
         size: ns, color: ok ? C.verm : C.light, alpha: a, weight: 700, maxWidth: W * 0.3
       });
     if (ok) {
-      text('桟橋にまっすぐ到着！', W * 0.5, H * 0.235, {
+      text('桟橋にまっすぐ到着！', W * 0.5, H * (g.narrow ? 0.34 : 0.235), {
         size: vcHeadSize('桟橋にまっすぐ到着！'), color: C.verm, alpha: a * 0.95,
         weight: 700, maxWidth: W * 0.94
       });
     }
-    vcValueStrip(['\u03B8 = ' + th + '\u00B0 ／ vx = 5cos\u03B8 + 3 = ' + vcFmt(vx, 1) +
-      ' ／ vy = 5sin\u03B8 = ' + vcFmt(vy, 1),
-      ok ? 'vx \u2248 0：真向かいに着く角度' : 'vx が 0 に近づく角度を探そう'], a,
-      H * (g.narrow ? 0.17 : 0.095));
+    vcValueStrip([
+      { text: '条件：川の流れ 右へ +3.0 m/s ／ 船の速さ 5.0 m/s', size: g.narrow ? as : Math.max(14, as), color: C.indigo },
+      '\u03B8 = ' + th + '\u00B0 ／ vx = 5cos\u03B8 + 3 = ' + vcFmt(vx, 1) +
+        ' ／ vy = 5sin\u03B8 = ' + vcFmt(vy, 1),
+      ok ? 'vx \u2248 0：真向かいに着く角度' : 'vx が 0 に近づく角度を探そう'
+    ], a, H * 0.045);
     if (!g.narrow) {
       text('船の速さは 5.0 のまま。向きだけで進路を決めている',
         W * 0.5, H * 0.955, { size: as, alpha: a * 0.9, maxWidth: W * 0.94 });
@@ -600,12 +632,12 @@
       size: as, align: 'left', color: C.verm, alpha: a, maxWidth: W * 0.2
     });
 
-    /* 横風（朱） */
-    vcArrow(trackX + W * 0.14, py, trackX + W * 0.14 - W * 0.11 * wind, py, C.verm,
+    /* 横風（朱・左→右の +60 方向：機首の左向き横成分 −60 と打ち消し合う） */
+    vcArrow(trackX + W * 0.03, py, trackX + W * 0.03 + W * 0.11 * wind, py, C.verm,
       vcArrowW(), a * wind);
     if (wind > 0.02) {
-      text('横風 60 km/h', trackX + W * 0.145, py - as * 1.4, {
-        size: ns, align: 'right', color: C.verm, alpha: a * wind, weight: 700, maxWidth: W * 0.4
+      text('横風 +60 km/h', trackX + W * 0.03, py - as * 1.4, {
+        size: ns, align: 'left', color: C.verm, alpha: a * wind, weight: 700, maxWidth: W * 0.4
       });
     }
 
@@ -640,17 +672,26 @@
     ctx.stroke();
     ctx.restore();
 
+    /* 横風を打ち消す機首の横成分（破線） */
+    if (grow > 0.3) {
+      inkPts([[tx, ty], [trackX, ty]], {
+        color: C.indigo, width: 1.3, jitter: 0.12, seed: 601, alpha: a * grow * 0.75, dash: [4, 4]
+      });
+      text('横成分 −60', (tx + trackX) / 2 - as * 0.4, ty - as * 1.1, {
+        size: as, color: C.indigo, alpha: a * grow, weight: 700, maxWidth: W * 0.3
+      });
+    }
     if (note > 0.01) {
-      pill(['機首を約 11° 上流へ', 'sin 11° \u2248 0.19 → 300 × 0.19 \u2248 60'],
+      pill(['横風 +60 を、機首の横成分 −60 で打ち消す', '風上へ少し傾ければ、目的地へまっすぐ！'],
         W * 0.5, H * 0.33, {
-          size: vcNumSize(), alpha: a * note, maxW: W * 0.72,
+          size: vcNumSize(), alpha: a * note, maxW: W * 0.78,
           border: 'rgba(43,91,132,.32)'
         });
     }
-    vcValueStrip(['横風 60 ／ 対気速度 300 ／ 機首の傾き 11°'], a * 0.92,
+    vcValueStrip(['横風 +60 ＋ 機体の横成分 −60 = 0 ／ 機首を約 11° 風上へ'], a * 0.92,
       H * (narrow ? 0.17 : 0.115));
     if (!narrow) {
-      vcCaption(['横風を打ち消す向きに機首を傾ければ、機体はまっすぐ目的地へ'], a * 0.9);
+      vcCaption(['船と同じく、横の成分で横風を打ち消してまっすぐ飛ぶ'], a * 0.9);
     }
   }
 
@@ -700,8 +741,8 @@
       size: ns, align: 'left', color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.25
     });
     vcArrow(bxx, vby, bxx - 50 * u, vby, C.ink, vcArrowW(), a);
-    text('vB = −50', bxx - 50 * u - as * 0.6, vby, {
-      size: ns, align: 'right', alpha: a, weight: 700, maxWidth: W * 0.25
+    text(narrow ? '反対向き −50' : 'vB = −50（反対向きなので −50）', bxx - 50 * u - as * 0.6, vby, {
+      size: ns, align: 'right', alpha: a, weight: 700, maxWidth: W * 0.44
     });
 
     /* 相対速度：vA − vB = 110（下段） */
@@ -712,8 +753,8 @@
       text('vA − vB = 60 − (−50) = 110 km/h', W * 0.5, relY + H * 0.045, {
         size: ns, color: C.verm, alpha: a * rel, weight: 700, maxWidth: W * 0.94
       });
-      text('向かい合うと、速く近づく', W * 0.5, relY + H * 0.045 + ns * 1.6, {
-        size: as, alpha: a * rel * 0.9, maxWidth: W * 0.94
+      text('Aから見たBの速さ（引き算）', W * 0.5, relY + H * 0.045 + ns * 1.6, {
+        size: as, alpha: a * rel * 0.95, weight: 700, maxWidth: W * 0.94
       });
     }
     vcHeading(['すれ違う速さは、引き算で決まる'], a, H * 0.045);
@@ -802,8 +843,8 @@
     var barW = Math.min(W * 0.26, vcRightLimit() - vx0);
     var barY = H * 0.58;
     if (barW > 12) {
-      text('内積 u·v = cos\u03B8', vx0, barY - H * 0.10, {
-        size: as, align: 'left', alpha: a * 0.9, maxWidth: W * 0.32
+      text('長さ 1 どうしの内積  u·v = cos\u03B8', vx0, barY - H * 0.10, {
+        size: as, align: 'left', alpha: a * 0.9, maxWidth: W * 0.36
       });
       vcLine(vx0, barY, vx0 + barW, barY, C.light, a * 0.6, 620, 1.2);
       if (cs > 0.005) {
@@ -819,15 +860,15 @@
       text('0.00', vx0 - as * 0.4, barY + as * 1.6, { size: as, align: 'right', alpha: a * 0.7 });
     }
     vcHeading(['向きがそろうほど大きく、直角でゼロ'], a, H * 0.045);
-    vcValueStrip(['なす角 ' + vcFmt(th, 0) + '\u00B0 ／ u·v = cos ' + vcFmt(th, 0) +
+    vcValueStrip(['長さ 1 どうしの矢印 ／ なす角 ' + vcFmt(th, 0) + '\u00B0 ／ u·v = cos ' + vcFmt(th, 0) +
       '\u00B0 = ' + vcFmt(cs, 2)], a, H * (g.narrow ? 0.17 : 0.135));
     if (!g.narrow) {
-      vcCaption(['2本の矢印の「向きの一致度」を、1つの数字にする計算'], a * 0.9);
+      vcCaption(['長さ 1 の矢印なら、同じ向きで 1.00、直角で 0.00'], a * 0.9);
     }
   }
 
-  /* 光の当たり方（法線と太陽の内積） */
-  function vc3DrawLight(thetaDeg, a, play) {
+  /* 光の当たり方（法線 n と太陽 l のなす角 θ で n·l = cos θ に統一） */
+  function vc3DrawLight(elevDeg, a, play) {
     var narrow = W < 620;
     var f = vcF();
     var as = vcAxisSize();
@@ -836,8 +877,10 @@
     var cx = W * (narrow ? 0.50 : 0.46);
     var bw = Math.min(W * (narrow ? 0.32 : 0.22), H * 0.55);
     var sh = bw * 0.30;
-    var rad = thetaDeg * DEG;
-    var bright = Math.max(0, Math.sin(rad));
+    /* elevDeg: 水平からの仰角(5°〜175°、90°が真上)。theta: 法線 n と太陽 l のなす角(0°〜85°) */
+    var elevRad = elevDeg * DEG;
+    var theta = Math.abs(90 - elevDeg);
+    var bright = Math.max(0, Math.cos(theta * DEG));
     var i;
 
     var face = [
@@ -860,16 +903,16 @@
 
     var ccy = gy - sh * 0.5;
     var nl = Math.min(H * 0.22, bw * 0.72);
-    /* 法線 n（藍） */
+    /* 面の向き n（藍・面の真上） */
     vcArrow(cx, ccy, cx, ccy - nl, C.indigo, vcArrowW(), a);
-    text('法線 n', cx - as * 0.7, ccy - nl - as * 1.1, {
-      size: as, align: 'right', color: C.indigo, alpha: a, maxWidth: W * 0.24
+    text('面の向き n（真上）', cx - as * 0.8, ccy - nl - as * 0.9, {
+      size: as, align: 'right', color: C.indigo, alpha: a, maxWidth: W * 0.32
     });
 
     /* 太陽（朱）：面の中心から太陽への向き l */
     var L = Math.min(H * 0.34, W * 0.26);
-    var lx = cx + Math.cos(rad) * L;
-    var ly = ccy - Math.sin(rad) * L;
+    var lx = cx + Math.cos(elevRad) * L;
+    var ly = ccy - Math.sin(elevRad) * L;
     vcArrow(cx, ccy, lx, ly, C.verm, vcArrowW(), a * 0.95);
     ctx.save();
     ctx.globalAlpha = a;
@@ -885,11 +928,19 @@
           color: C.verm, width: 1.4, jitter: 0.1, seed: 640 + i, alpha: a * 0.8
         });
     }
-    text('太陽へ l', lx + as * 2.4, ly - as * 2.2, {
-      size: as, align: 'left', color: C.verm, alpha: a, maxWidth: W * 0.24
+    text('太陽へ l', lx + (elevDeg >= 90 ? -as * 2.4 : as * 2.4), ly - as * 2.0, {
+      size: as, align: elevDeg >= 90 ? 'right' : 'left', color: C.verm, alpha: a, maxWidth: W * 0.24
     });
-    vcAngle(cx, ccy, Math.max(16, nl * 0.42), -Math.PI / 2, -Math.PI / 2 + rad,
-      vcFmt(thetaDeg, 0) + '\u00B0', a * 0.95, C.verm, as * 0.7, 0);
+    /* 法線 n (-π/2) と太陽 l (-elevRad) のなす角 θ を正しく描く */
+    if (theta >= 2) {
+      vcAngle(cx, ccy, Math.max(18, nl * 0.44), -Math.PI / 2, -elevRad,
+        '\u03B8 = ' + vcFmt(theta, 0) + '\u00B0', a * 0.95, C.verm,
+        (elevDeg < 90 ? as * 0.8 : -as * 0.8), -as * 0.4);
+    } else {
+      text('\u03B8 = 0\u00B0', cx + as * 1.1, ccy - nl * 0.45, {
+        size: as, align: 'left', color: C.verm, alpha: a * 0.95, weight: 700, maxWidth: W * 0.2
+      });
+    }
 
     /* 明るさのバー（面の下） */
     var bx0 = cx - bw, bx1 = cx + bw, by = gy + H * 0.075;
@@ -901,18 +952,13 @@
       size: ns, color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.4
     });
 
-    if (play) {
-      vcValueStrip(['\u03B8 = ' + vcFmt(thetaDeg, 0) + '\u00B0 ／ n·l = sin\u03B8 = ' +
-        vcFmt(bright, 2) + ' ／ 明るさ ' + Math.round(bright * 100) + '%'], a,
-        H * (narrow ? 0.17 : 0.095));
-    } else {
-      vcValueStrip(['n = (0, 1) ／ l = (cos35\u00B0, sin35\u00B0)',
-        'n·l = sin 35\u00B0 \u2248 0.57'], a, H * (narrow ? 0.17 : 0.095));
-    }
+    vcValueStrip(['面の向きと太陽のなす角 \u03B8 = ' + vcFmt(theta, 0) + '\u00B0 ／ n·l = cos ' +
+      vcFmt(theta, 0) + '\u00B0 = ' + vcFmt(bright, 2) + ' ／ 明るさ ' + Math.round(bright * 100) + '%'],
+      a, H * (narrow ? 0.17 : 0.095));
     vcHeading(['面の向きと光の向きの内積が、明るさになる'], a, H * 0.045);
     if (!narrow) {
-      vcCaption([play ? '真上（90\u00B0）で n·l = 1.00、いちばん明るい'
-        : '真上から当たれば 1.00、斜めなら小さくなる'], a * 0.9);
+      vcCaption([play ? '真上（\u03B8 = 0\u00B0）で n·l = cos 0\u00B0 = 1.00、真横（90\u00B0）で 0.00'
+        : '真上（\u03B8 = 0\u00B0）なら 1.00 で明るく、斜め（\u03B8 が大きい）ほど暗くなる'], a * 0.9);
     }
   }
 
@@ -962,10 +1008,12 @@
       });
 
     vcHeading(['力の向きと動いた向きがそろうほど、仕事は大きい'], a, H * 0.045);
-    vcValueStrip(['W = F・d = 10 × 5 × cos ' + vcFmt(th, 0) + '\u00B0 = ' + vcFmt(Wj, 0) + ' J'],
-      a, H * (narrow ? 0.17 : 0.135));
+    vcValueStrip([
+      '仕事 W（物を動かすのに効いた力のぶん）',
+      'W = F・d = 10 × 5 × cos ' + vcFmt(th, 0) + '\u00B0 = ' + vcFmt(Wj, 0) + ' J'
+    ], a, H * (narrow ? 0.16 : 0.115));
     if (!narrow) {
-      vcCaption(['cos 0\u00B0 = 1 で最大 50 J。真横に引くと仕事は 0'], a * 0.9);
+      vcCaption(['cos 0\u00B0 = 1 で最大 50 J。真上（90\u00B0）に引くと仕事は 0'], a * 0.9);
     }
   }
 
@@ -974,9 +1022,11 @@
     var step = S.vc3Step | 0;
     var p = S.vc3P || 0;
     if (step === 0) { vc3DrawDot(a, p); return; }
-    if (step === 2) { vc3DrawWork(a, p); return; }
-    if (step === 3) { vc3DrawLight(vc3ThetaDeg(), a, true); return; }
-    vc3DrawLight(35, a, false);
+    if (step === 2) { vc3DrawLight(vc3ThetaDeg(), a, true); return; }
+    if (step === 3) { vc3DrawWork(a, p); return; }
+    /* vc3-cg: 真上(θ=0°, 100%) から 斜め(θ=60°, 50%) へ傾いて明るさが変わる様子を見せる */
+    var demoElev = lerp(90, 30, easeInOutCubic(vcCue(p, 0.22, 0.84)));
+    vc3DrawLight(demoElev, a, false);
   }
 
   /* ================================================================== */
@@ -1085,9 +1135,9 @@
       g.oy - Math.sin(ar) * g.R - as * 0.6, {
         size: ns, align: 'left', color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.2
       });
-    text('あなた', g.ox + Math.cos(au) * g.R + as * 0.9,
+    text(g.narrow ? 'あなた(30\u00B0)' : 'あなたの好み（30\u00B0固定）', g.ox + Math.cos(au) * g.R + as * 0.9,
       g.oy - Math.sin(au) * g.R + as * 0.9, {
-        size: ns, align: 'left', color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.2
+        size: ns, align: 'left', color: C.indigo, alpha: a, weight: 700, maxWidth: W * (g.narrow ? 0.18 : 0.22)
       });
     vcAngle(g.ox, g.oy, Math.max(18, g.R * 0.32), -au, -ar,
       'φ − 30\u00B0 = ' + (phi - 30) + '\u00B0', a * 0.95, C.ink, as * 1.4, 0);
@@ -1115,8 +1165,10 @@
         color: sim >= 0.90 ? C.verm : C.ink, alpha: a, weight: 700, maxWidth: W * 0.45
       });
     }
-    vcValueStrip(['φ = ' + phi + '\u00B0 ／ cos(φ − 30\u00B0) = ' + vcFmt(sim, 2)], a,
-      H * (g.narrow ? 0.17 : 0.095));
+    vcValueStrip([
+      { text: 'あなたの好み（30\u00B0固定）と、作品B（向き φ）の近さ', size: g.narrow ? as : Math.max(14, as), color: C.indigo },
+      'φ = ' + phi + '\u00B0 ／ cos(φ − 30\u00B0) = ' + vcFmt(sim, 2)
+    ], a, H * (g.narrow ? 0.05 : 0.055));
     if (!g.narrow) {
       text('向きが近いほど 1.00、直角なら 0.00', W * 0.5, H * 0.955, {
         size: as, alpha: a * 0.9, maxWidth: W * 0.94
@@ -1132,10 +1184,10 @@
     var r1 = vcCue(p, 0.06, 0.40);
     var r2 = vcCue(p, 0.34, 0.72);
     var r3 = vcCue(p, 0.66, 0.94);
-    var M = [W * 0.30, H * (narrow ? 0.90 : 0.66)];
-    var K = [W * 0.54, H * (narrow ? 0.66 : 0.46)];
-    var Wm = [W * 0.26, H * (narrow ? 0.52 : 0.36)];
-    var Q = [W * 0.50, H * (narrow ? 0.30 : 0.16)];
+    var M = [W * 0.30, H * (narrow ? 0.90 : 0.74)];
+    var K = [W * 0.54, H * (narrow ? 0.66 : 0.54)];
+    var Wm = [W * 0.26, H * (narrow ? 0.52 : 0.44)];
+    var Q = [W * 0.50, H * (narrow ? 0.30 : 0.24)];
     var i, pts;
 
     /* 薄い補助線 */
@@ -1152,10 +1204,20 @@
       color: C.light, width: 1, jitter: 0.15, seed: 683, alpha: a * 0.5, dash: [3, 4]
     });
 
-    /* 王様 − 男（藍） */
+    /* 男→王様 の矢印（王族にする変化・藍） */
     vcArrow(M[0], M[1], lerp(M[0], K[0], r1), lerp(M[1], K[1], r1), C.indigo, vcArrowW(), a * r1);
-    /* 女（朱）：原点から女へ */
+    if (r1 > 0.5 && !narrow) {
+      text('王族にする矢印', (M[0] + K[0]) / 2 + as * 1.4, (M[1] + K[1]) / 2 + as * 1.3, {
+        size: as, align: 'left', color: C.indigo, alpha: a * r1, weight: 700, maxWidth: W * 0.28
+      });
+    }
+    /* 同じ矢印を「女」に足すと「女王」（朱） */
     vcArrow(Wm[0], Wm[1], lerp(Wm[0], Q[0], r2), lerp(Wm[1], Q[1], r2), C.verm, vcArrowW(), a * r2);
+    if (r2 > 0.5 && !narrow) {
+      text('同じ矢印を足す', (Wm[0] + Q[0]) / 2 - as * 1.0, (Wm[1] + Q[1]) / 2 - as * 1.2, {
+        size: as, align: 'right', color: C.verm, alpha: a * r2, weight: 700, maxWidth: W * 0.28
+      });
+    }
 
     var labels = [
       { pt: M, name: '男', color: C.ink },
@@ -1174,7 +1236,7 @@
       text('同じ向き・同じ長さの矢印だから、意味の足し算ができる',
         W * 0.5, H * 0.90, { size: ns, alpha: a * r3, weight: 700, maxWidth: W * 0.94 });
     }
-    vcValueStrip(['王様 − 男 = (0.24, −0.20) ／ 女 ＋ それ = 女王'], a * 0.9,
+    vcValueStrip(['「男→王様」の矢印（王族にする変化）を「女」に足すと「女王」'], a * 0.92,
       H * (narrow ? 0.17 : 0.135));
   }
 
@@ -1186,29 +1248,34 @@
     var x0 = W * (narrow ? 0.06 : 0.10);
     var uVals = narrow ? [0.62, -0.31, 0.44, 0.18, -0.09] : [0.62, -0.31, 0.44, 0.18, -0.09, 0.71, 0.05, 0.33];
     var wVals = narrow ? [0.58, -0.22, 0.49, 0.11, -0.16] : [0.58, -0.22, 0.49, 0.11, -0.16, 0.66, 0.12, 0.28];
-    var boxW = narrow ? Math.min(W * 0.155, (W * 0.78) / uVals.length) : Math.min(W * 0.052, (W * 0.80) / 14);
-    var boxH = narrow ? Math.max(16, H * 0.095) : H * 0.070;
-    var y1 = narrow ? H * 0.25 : H * 0.36;
-    var y2 = narrow ? H * 0.46 : H * 0.49;
-    var labOff = narrow ? Math.max(as * 1.15, H * 0.065) : H * 0.075;
-    var i, grow = vcCue(p, 0.05, 0.6);
-    var simA = vcCue(p, 0.5, 0.85);
+    var boxW = narrow ? Math.min(W * 0.155, (W * 0.78) / uVals.length) : Math.min(W * 0.058, (W * 0.78) / 10);
+    var boxH = narrow ? Math.max(16, H * 0.088) : H * 0.068;
+    var y1 = narrow ? H * 0.28 : H * 0.32;
+    var y2 = narrow ? H * 0.47 : H * 0.47;
+    var labOff = narrow ? Math.max(as * 2.2, H * 0.085) : H * 0.072;
+    var i, grow = vcCue(p, 0.05, 0.50);
+    var mulA = vcCue(p, 0.35, 0.68);
+    var simA = vcCue(p, 0.56, 0.88);
 
     if (grow > 0.01) {
-      text('あなた u（300次元）', x0, y1 - labOff, {
+      text('あなた u（300個の特徴）', x0, y1 - labOff, {
         size: as, align: 'left', color: C.indigo, alpha: a * grow, weight: 700, maxWidth: W * 0.7
       });
-      text('作品 w（300次元）', x0, y2 - labOff, {
+      text('作品 w（300個の特徴）', x0, y2 - Math.max(as * 1.15, H * 0.045), {
         size: as, align: 'left', color: C.verm, alpha: a * grow, weight: 700, maxWidth: W * 0.7
       });
       for (i = 0; i < uVals.length; i++) {
         var bx = x0 + i * boxW;
+        if (i < (narrow ? 3 : 5)) {
+          text('特徴' + (i + 1), bx + boxW * 0.44, y1 - as * 1.05, {
+            size: Math.max(9.5, as * 0.92), color: C.light, alpha: a * grow, maxWidth: boxW * 0.95
+          });
+        }
         ctx.save();
         ctx.globalAlpha = a * grow;
-        ctx.strokeStyle = 'rgba(34,34,34,.22)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = i < 3 && mulA > 0.05 ? 'rgba(217,78,65,.45)' : 'rgba(34,34,34,.22)';
+        ctx.lineWidth = i < 3 && mulA > 0.05 ? 1.4 : 1;
         ctx.strokeRect(bx, y1, boxW * 0.88, boxH);
-        ctx.strokeStyle = 'rgba(34,34,34,.22)';
         ctx.strokeRect(bx, y2, boxW * 0.88, boxH);
         ctx.restore();
         text(vcFmt(uVals[i], 2), bx + boxW * 0.44, y1 + boxH * 0.5, {
@@ -1217,6 +1284,14 @@
         text(vcFmt(wVals[i], 2), bx + boxW * 0.44, y2 + boxH * 0.5, {
           size: Math.max(9.5, 9.8 * f), color: C.verm, alpha: a * grow, maxWidth: boxW * 0.84
         });
+        /* 先頭3要素に「同じ場所どうしを掛ける ×」の結びを表示 */
+        if (i < 3 && mulA > 0.01) {
+          var midX = bx + boxW * 0.44;
+          var midY = (y1 + boxH + y2) * 0.5;
+          text('×', midX, midY, {
+            size: Math.max(11, as * 1.05), color: C.verm, alpha: a * mulA, weight: 700, maxWidth: boxW
+          });
+        }
       }
       text('…', x0 + uVals.length * boxW + boxW * 0.35, y1 + boxH * 0.5, {
         size: ns, alpha: a * grow, maxWidth: boxW * 2
@@ -1225,14 +1300,17 @@
         size: ns, alpha: a * grow, maxWidth: boxW * 2
       });
     }
-    vcHeading(['何百個の数字でも、似ているかの計算は同じ'], a, H * 0.045);
+    vcHeading(['何百次元の矢印も、同じ特徴どうし掛けて足す＝内積'], a, H * 0.045);
     if (simA > 0.01) {
-      pill(narrow ? ['cos = (u·w) ÷ (|u||w|) = 0.82'] : ['cos = (u·w) ÷ (|u||w|) = 0.82', '内積を長さで割れば、次元が増えても同じ'],
-        W * 0.5, narrow ? H * 0.70 : H * 0.64, {
-          size: vcNumSize(), alpha: a * simA, maxW: W * 0.88,
+      pill(narrow
+        ? ['同じ特徴どうし掛けて足す＝内積', '0.62×0.58 ＋ (−0.31)×(−0.22) ＋ … ＝ 0.82']
+        : ['0.62×0.58 ＋ (−0.31)×(−0.22) ＋ 0.44×0.49 ＋ … ＝ 0.82',
+          '同じ特徴どうし掛けて足す＝内積（何百次元でも向きの近さが分かる）'],
+        W * 0.5, narrow ? H * 0.70 : H * 0.67, {
+          size: vcNumSize(), alpha: a * simA, maxW: W * 0.92,
           border: 'rgba(43,91,132,.32)'
         });
-      var barY = narrow ? H * 0.88 : H * 0.76;
+      var barY = narrow ? H * 0.88 : H * 0.80;
       var mx0 = W * (narrow ? 0.12 : 0.22), mx1 = Math.min(W * (narrow ? 0.62 : 0.78), vcRightLimit());
       vcLine(mx0, barY, mx1, barY, C.light, a * simA * 0.6, 690, 1.3);
       inkPts([[mx0, barY], [lerp(mx0, mx1, 0.82), barY]], {
@@ -1311,28 +1389,40 @@
     });
 
     /* 法線（藍・破線） */
-    inkPts([[cx, cy], [cx, cy - 4.2 * u]], {
-      color: C.indigo, width: Math.max(1.4, 1.7 * f), jitter: 0.2, seed: 732,
-      alpha: a * 0.9, dash: [5, 4]
+    inkPts([[cx, cy], [cx, cy - 4.0 * u]], {
+      color: C.indigo, width: Math.max(1.5, 1.9 * f), jitter: 0.18, seed: 732,
+      alpha: a * (detailed ? 0.95 : 0.75), dash: detailed ? null : [5, 4]
     });
-    text('法線 n', cx + as * 0.7, cy - 4.2 * u, {
-      size: as, align: 'left', color: C.indigo, alpha: a * 0.95, maxWidth: W * 0.2
+    if (detailed) {
+      vcArrow(cx, cy, cx, cy - 3.6 * u, C.indigo, vcArrowW() * 1.1, a * 0.95);
+    }
+    text(detailed ? '法線 n（面に垂直）' : '壁に垂直な向き', cx + as * 0.7, cy - 3.9 * u, {
+      size: as, align: 'left', color: C.indigo, alpha: a * 0.95, weight: 700, maxWidth: W * 0.32
+    });
+
+    /* 壁に沿う横の速さ +3（そのまま・破線） */
+    vcArrow(cx, cy, cx + 3 * u, cy, C.light, Math.max(1.5, 1.8 * f), a * 0.85);
+    text('横 +3（そのまま）', cx + 1.5 * u, cy + as * 1.5, {
+      size: as, color: C.light, alpha: a * 0.95, weight: 700, maxWidth: W * 0.3
     });
 
     /* 入射速度 v = (3, −2)（接触点から床の中へ） */
     vcArrow(cx, cy, cx + 3 * u, cy + 2 * u, C.ink, vcArrowW(), a * 0.85);
-    text('v = (3, \u22122)', cx + 3 * u + as * 0.6, cy + 2 * u + as * 0.6, {
-      size: ns, align: 'left', alpha: a * 0.95, weight: 700, maxWidth: W * 0.3
+    text('前 v = (3, \u22122)', cx + 3 * u + as * 0.6, cy + 2 * u + as * 0.6, {
+      size: ns, align: 'left', alpha: a * 0.95, weight: 700, maxWidth: W * 0.34
     });
-    /* 反射速度 v' = (3, 2) */
+    /* 反射速度 v' = (3, +2) */
     vcArrow(cx, cy, cx + 3 * u, cy - 2 * u, C.verm, vcArrowW() * 1.15, a);
-    text("v\u2032 = (3, 2)", cx + 3 * u + as * 0.6, cy - 2 * u - as * 0.6, {
-      size: ns, align: 'left', color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.3
+    text('後 v\u2032 = (3, +2)', cx + 3 * u + as * 0.6, cy - 2 * u - as * 0.6, {
+      size: ns, align: 'left', color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.34
     });
-    /* 反転ぶん（藍）：v の先から v' の先へ 4 上向き */
-    vcArrow(cx + 3 * u, cy + 2 * u, cx + 3 * u, cy - 2 * u, C.indigo, vcArrowW(), a * 0.9);
-    text('\u22122(v·n)n = (0, 4)', cx + 3.6 * u, cy, {
-      size: as, align: 'left', color: C.indigo, alpha: a * 0.95, maxWidth: W * 0.34
+    /* 縦成分だけ逆向きに反転（−2 → +2） */
+    inkPts([[cx + 3 * u, cy], [cx + 3 * u, cy + 2 * u]], {
+      color: C.ink, width: Math.max(1.4, 1.7 * f), jitter: 0.12, seed: 733, alpha: a * 0.7, dash: [4, 4]
+    });
+    vcArrow(cx + 3 * u, cy, cx + 3 * u, cy - 2 * u, C.indigo, Math.max(1.5, 1.9 * f), a * 0.92);
+    text('縦だけ反転（\u22122 → +2）', cx + 3.4 * u, cy - 0.8 * u, {
+      size: as, align: 'left', color: C.indigo, alpha: a * 0.95, weight: 700, maxWidth: W * 0.36
     });
 
     /* ボールの位置 */
@@ -1346,13 +1436,18 @@
     }
     vcDot(bx, by, a, C.ink, Math.max(3, 3.8 * f));
 
-    vcHeading(['壁に当たる直前の矢印から、法線ぶんを2回引く'], a, H * 0.045);
-    vcValueStrip(['v = (3, \u22122) ／ n = (0, 1) ／ v·n = \u22122',
-      "v\u2032 = v \u2212 2(v·n)n = (3, \u22122) \u2212 (0, \u22124) = (3, 2)"],
+    vcHeading(detailed
+      ? ['斜めの壁でも、面に垂直な「法線」を基準に反転できる']
+      : ['壁に向かう成分だけを、逆向きにひっくり返す'], a, H * 0.045);
+    vcValueStrip(detailed
+      ? ['法線 n（面に垂直な矢印）に向かう成分だけを取り出して逆向きに',
+        'どんな角度の壁でも、同じ計算で跳ね返りが決まる']
+      : ['前 v = (横 +3, 縦 \u22122)  →  後 v\u2032 = (横 +3, 縦 +2)',
+        '横の速さ 3 はそのまま、縦の速さだけ \u22122 → +2 に反転'],
       a, H * (g.narrow ? 0.17 : 0.115));
     if (!g.narrow) {
-      text(detailed ? '法線は「面に垂直な矢印」。反射の計算に欠かせない'
-        : '跳ね返りは、内積ひとつで一瞬に決まる', W * 0.5, H * 0.955, {
+      text(detailed ? '法線ベクトルがあれば、斜めの壁や3Dの曲面でも跳ね返りを計算できる'
+        : '横はそのまま、壁にぶつかる成分だけを逆向きにするだけ', W * 0.5, H * 0.955, {
           size: as, alpha: a * 0.92, maxWidth: W * 0.94
         });
     }
@@ -1418,14 +1513,16 @@
       });
     }
 
-    /* 風（朱）と打ち消し推力（藍） */
-    vcArrow(gx, gy, gx + W * 0.10 * wind, gy, C.verm, vcArrowW(), a * wind);
-    text('風 (2, 0, 0)', gx + W * 0.10 * wind + as * 0.4, gy - as * 0.9, {
+    /* 風（朱）と打ち消し推力（藍）：x軸の向き (ux, -uy) と完全に一致させる */
+    var wx = ux * 1.05 * wind, wy = -uy * 1.05 * wind;
+    var tx2 = -ux * 1.05 * hover, ty2 = uy * 1.05 * hover;
+    vcArrow(gx, gy, gx + wx, gy + wy, C.verm, vcArrowW(), a * wind);
+    text('風 (2, 0, 0)', gx + wx + as * 0.5, gy + wy - as * 0.8, {
       size: as, align: 'left', color: C.verm, alpha: a * wind, maxWidth: W * 0.28
     });
-    vcArrow(gx, gy, gx - W * 0.10 * hover, gy, C.indigo, vcArrowW(), a * hover);
-    text('打ち消し (\u22122, 0, 0)', gx - W * 0.10 * hover - as * 0.4, gy + as * 1.2, {
-      size: as, align: 'right', color: C.indigo, alpha: a * hover, maxWidth: W * 0.32
+    vcArrow(gx, gy, gx + tx2, gy + ty2, C.indigo, vcArrowW(), a * hover);
+    text('打ち消し (\u22122, 0, 0)', gx + tx2 - as * 0.5, gy + ty2 + as * 1.1, {
+      size: as, align: 'right', color: C.indigo, alpha: a * hover, maxWidth: W * 0.34
     });
     /* 上向きの揚力と下向きの重力 */
     vcArrow(gx, gy, gx, gy - H * 0.14 * hover, C.light, vcArrowW(), a * hover * 0.8);
@@ -1440,12 +1537,123 @@
     }
   }
 
+  /* 斜めの壁の反射（約28°傾いた壁と、面に垂直な法線ベクトル n） */
+  function vc5DrawNormal(a, p) {
+    var g = vc5Geo();
+    var f = vcF();
+    var as = vcAxisSize();
+    var ns = vcNumSize();
+    var cx = g.narrow ? W * 0.48 : W * 0.46;
+    var cy = H * (g.narrow ? 0.68 : 0.66);
+    var u = g.u * 0.92;
+    var travel = vcCue(p, 0.04, 0.72);
+    var showRef = vcCue(p, 0.30, 0.68);
+    /* 壁は右上がりに 28° 傾く：接線 t = (cos 28°, -sin 28°)、法線 n = (-sin 28°, -cos 28°) */
+    var wRad = 28 * DEG;
+    var tx = Math.cos(wRad), ty = -Math.sin(wRad);
+    var nx = -Math.sin(wRad), ny = -Math.cos(wRad);
+    var halfW = Math.min(W * (g.narrow ? 0.36 : 0.30), H * 0.44);
+    var wx0 = cx - tx * halfW, wy0 = cy - ty * halfW;
+    var wx1 = cx + tx * halfW, wy1 = cy + ty * halfW;
+
+    /* 斜めの壁（実線）と裏側のハッチ斜線 */
+    vcLine(wx0, wy0, wx1, wy1, C.ink, a * 0.92, 715, Math.max(2.0, 2.5 * f));
+    var i, hm = Math.max(10, H * 0.030);
+    for (i = 0; i < 14; i++) {
+      var frac = -0.92 + 1.84 * i / 13;
+      var hx = cx + tx * halfW * frac;
+      var hy = cy + ty * halfW * frac;
+      inkPts([[hx, hy], [hx - nx * hm - tx * hm * 0.45, hy - ny * hm - ty * hm * 0.45]], {
+        color: C.ink, width: 1, jitter: 0.16, seed: 716 + i, alpha: a * 0.35
+      });
+    }
+    text('斜めの壁（28°）', wx1 - tx * as * 0.8 + nx * as * 1.6, wy1 - ty * as * 0.8 + ny * as * 1.6, {
+      size: as, align: 'right', color: C.ink, alpha: a * 0.9, weight: 700, maxWidth: W * 0.32
+    });
+
+    /* 壁に垂直な法線ベクトル n（藍・接触点から左上へ垂直） */
+    var nLen = 3.2 * u;
+    vcArrow(cx, cy, cx + nx * nLen, cy + ny * nLen, C.indigo, vcArrowW() * 1.15, a * 0.95);
+    text('法線ベクトル n（面に垂直）', cx + nx * nLen - as * 0.5, cy + ny * nLen - as * 1.3, {
+      size: as, align: 'center', color: C.indigo, alpha: a * 0.95, weight: 700, maxWidth: W * 0.44
+    });
+    /* 直角マーク（壁の接線 t と法線 n の間） */
+    var rm = Math.max(7, u * 0.32);
+    inkPts([
+      [cx + tx * rm, cy + ty * rm],
+      [cx + tx * rm + nx * rm, cy + ty * rm + ny * rm],
+      [cx + nx * rm, cy + ny * rm]
+    ], { color: C.indigo, width: 1.3, jitter: 0.08, seed: 734, alpha: a * 0.9 });
+
+    /* 入射速度 v = +vt*t - vn*n、反射速度 v' = +vt*t + vn*n（法線成分だけ反転） */
+    var vt = 2.4 * u, vn = 2.0 * u;
+    var vx = vt * tx - vn * nx, vy = vt * ty - vn * ny;
+    var rx = vt * tx + vn * nx, ry = vt * ty + vn * ny;
+    var sx = cx - vx * 1.15, sy = cy - vy * 1.15;
+    var ex = cx + rx * 1.15, ey = cy + ry * 1.15;
+
+    /* 軌跡の破線 */
+    inkPts([[sx, sy], [cx, cy]], {
+      color: C.light, width: 1.2, jitter: 0.16, seed: 735, alpha: a * 0.60, dash: [5, 4]
+    });
+    inkPts([[cx, cy], [ex, ey]], {
+      color: C.light, width: 1.2, jitter: 0.16, seed: 736, alpha: a * 0.60 * showRef, dash: [5, 4]
+    });
+
+    /* 入射の矢印 v（壁に向かって入る方向・墨） */
+    vcArrow(sx, sy, cx, cy, C.ink, vcArrowW(), a * 0.9);
+    text('入射 v', (sx + cx) * 0.5 - as * 1.2, (sy + cy) * 0.5, {
+      size: ns, align: 'right', color: C.ink, alpha: a * 0.95, weight: 700, maxWidth: W * 0.24
+    });
+    /* 反射の矢印 v'（法線方向だけ反転・朱） */
+    if (showRef > 0.01) {
+      /* 壁の向こう側への延長（入射 v の続き・薄破線）と、法線方向への反転ガイド */
+      inkPts([[cx, cy], [cx + vx * 0.78, cy + vy * 0.78]], {
+        color: C.ink, width: 1.2, jitter: 0.12, seed: 737, alpha: a * showRef * 0.45, dash: [4, 4]
+      });
+      vcArrow(cx + vx * 0.78, cy + vy * 0.78, cx + rx * 0.78, cy + ry * 0.78,
+        C.indigo, Math.max(1.4, 1.8 * f), a * showRef * 0.85);
+      vcArrow(cx, cy, cx + rx * 1.05, cy + ry * 1.05, C.verm, vcArrowW() * 1.2, a * showRef);
+      text('反射 v\u2032', cx + rx * 1.08 + as * 0.6, cy + ry * 1.08 - as * 0.5, {
+        size: ns, align: 'left', color: C.verm, alpha: a * showRef, weight: 700, maxWidth: W * 0.24
+      });
+      if (!g.narrow) {
+        text('法線方向だけ反転', cx + (vx + rx) * 0.40 + as * 0.8, cy + (vy + ry) * 0.40 + as * 0.8, {
+          size: as, align: 'left', color: C.indigo, alpha: a * showRef * 0.95, weight: 700, maxWidth: W * 0.30
+        });
+      }
+    }
+
+    /* ボールの位置 */
+    var bx, by;
+    if (travel < 0.5) {
+      bx = lerp(sx, cx, travel / 0.5);
+      by = lerp(sy, cy, travel / 0.5);
+    } else {
+      bx = lerp(cx, ex, (travel - 0.5) / 0.5);
+      by = lerp(cy, ey, (travel - 0.5) / 0.5);
+    }
+    vcDot(bx, by, a, C.verm, Math.max(3.2, 4.0 * f));
+
+    vcHeading(['斜めの壁でも、面に垂直な「法線」を基準に反転できる'], a, H * 0.045);
+    vcValueStrip([
+      '法線ベクトル n（斜めの壁に垂直）に向かう成分だけを逆向きに反転',
+      'どんな角度の壁でも、同じ計算で跳ね返りが決まる'
+    ], a, H * (g.narrow ? 0.16 : 0.115));
+    if (!g.narrow) {
+      text('法線ベクトルがあれば、斜めの壁や3Dの曲面でも跳ね返りを計算できる', W * 0.5, H * 0.955, {
+        size: as, alpha: a * 0.92, maxWidth: W * 0.94
+      });
+    }
+  }
+
   function vc5Draw(a) {
     if (a <= 0.01) return;
     var step = S.vc5Step | 0;
     var p = S.vc5P || 0;
-    if (step === 1) { vc5Draw3d(a, p); return; }
-    vc5DrawBounce(a, p, step === 2);
+    if (step === 1) { vc5DrawNormal(a, p); return; }
+    if (step === 2) { vc5Draw3d(a, p); return; }
+    vc5DrawBounce(a, p, false);
   }
 
   /* ================================================================== */
@@ -1456,8 +1664,8 @@
   var VC6_K1_T = [4460, 9680, 14500];
   var VC6_K2_T = [300, 5680];
   var VC6_EX_T = [
-    5340, 6920, 8540, 10060, 11640, 13300, 14880, 16640, 18240, 19620, 21140, 22580,
-    24040, 25880, 27640, 29140, 30740, 32360, 33800, 35480, 37200, 38700, 40200, 41820
+    4440, 5250, 5550, 6640, 7770, 9070, 10360, 11590, 12830, 13990, 14890, 15950,
+    16770, 18200, 20800, 21970, 23140, 24260, 25260, 26390, 27790, 29030, 30110, 31360
   ];
 
   var VC6_EX_LABELS = [
@@ -2037,9 +2245,10 @@
         ' ／ vy = ' + vcFmt(vy, 1) + (Math.abs(vx) <= 0.18 ? ' ／ 桟橋に到着' : '');
     }
     if (k === 'vcl') {
-      var t2 = vc3ThetaDeg();
-      var dot = Math.sin(t2 * DEG);
-      return '\u03B8 = ' + t2 + '\u00B0 ／ n·l = ' + vcFmt(dot, 2) +
+      var elev = vc3ThetaDeg();
+      var thN = Math.abs(90 - elev);
+      var dot = Math.cos(thN * DEG);
+      return '\u03B8 = ' + thN + '\u00B0 ／ n·l = cos ' + thN + '\u00B0 = ' + vcFmt(dot, 2) +
         ' ／ 明るさ ' + Math.round(dot * 100) + '%';
     }
     if (k === 'vcs') {
@@ -2177,147 +2386,147 @@
   var STEPS_VEC = [
     /* ---- Scene 1：向きと大きさをセットで扱う ---- */
     {
-      id: 'vc1-arrow', scene: 1, dur: 9000, voiceAt: 0.3, subCues: [],
+      id: 'vc1-arrow', scene: 1, dur: 9000, voiceAt: 0.3,
       speech: '温度や重さは数字だけで表せます。でも、風や力や動きには、「大きさ」だけでなく「向き」も必要です。この二つを矢印にしたものがベクトルです。',
       enter: function () { vc1Enter(0); },
       tick: function (p, ms) { vc1Tick(0, ms); }
     },
     {
-      id: 'vc1-river', scene: 1, dur: 10000, voiceAt: 0.3, subCues: [],
+      id: 'vc1-river', scene: 1, dur: 10000, voiceAt: 0.3,
       speech: '川をまっすぐ向こう岸へ渡ろうとしても、川の流れが横から押すので、船は斜めに流されていきます。二つの矢印を足し合わせた向きに進むんです。',
       enter: function () { vc1Enter(1); },
       tick: function (p, ms) { vc1Tick(1, ms); }
     },
     {
-      id: 'vc1-balance', scene: 1, dur: 9200, voiceAt: 0.3, subCues: [],
-      speech: '三つの力がつり合うとき、矢印を頭からお尻へつないでいくと、ちょうど三角形が閉じます。',
+      id: 'vc1-balance', scene: 1, dur: 12500, voiceAt: 0.3,
+      speech: '看板を三本のロープで引っ張ってピタッと止めるような「力のつり合い」も矢印で確かめられます。向きと長さを保ったまま矢印をつなぎ直して元の点へ戻れば、合計がゼロ、つまり動かないんです。',
       enter: function () { vc1Enter(2); },
       tick: function (p, ms) { vc1Tick(2, ms); }
     },
     /* ---- Scene 2：矢印を足して、進路を操る ---- */
     {
-      id: 'vc2-comp', scene: 2, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: 'ベクトルは、横の成分と縦の成分に分けると、ただの足し算で計算できます。真向かいの桟橋に着くには、流れを打ち消すよう斜め上流へ向ければいいんです。',
+      id: 'vc2-comp', scene: 2, dur: 13500, voiceAt: 0.3,
+      speech: '今度は、川に流されずに真向かいの桟橋へまっすぐ渡りたいとします。矢印を「横の進み」と「縦の進み」の二つの数字、成分に分けると、ただの足し算で計算できます。川の流れを打ち消すよう斜め上流へ向ければいいんです。',
       enter: function () { vc2Enter(0); },
       tick: function (p, ms) { vc2Tick(0, ms); }
     },
     {
-      id: 'vc2-play', scene: 2, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'vc2-play', scene: 2, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'vcb',
       speech: '船の向きを左右に動かして、合成した矢印が真向かいの桟橋をまっすぐ指す角度を探してみましょう。',
       enter: function () { vc2Enter(1); },
       tick: function (p, ms) { vc2Tick(1, ms); }
     },
     {
-      id: 'vc2-flight', scene: 2, dur: 8500, voiceAt: 0.3, subCues: [],
+      id: 'vc2-flight', scene: 2, dur: 8500, voiceAt: 0.3,
       speech: '飛行機が横からの風を受けながら目的地へまっすぐ飛ぶときも、自動操縦がこのベクトルの足し算を毎秒計算しています。',
       enter: function () { vc2Enter(2); },
       tick: function (p, ms) { vc2Tick(2, ms); }
     },
     {
-      id: 'vc2-rel', scene: 2, dur: 10600, voiceAt: 0.3, subCues: [],
-      speech: 'すれ違う車の速さも、ベクトルの引き算で考えます。向かい合うと速く、同じ向きだと遅く感じるんです。',
+      id: 'vc2-rel', scene: 2, dur: 14500, voiceAt: 0.3,
+      speech: '足し算だけでなく、引き算も役立ちます。走っている車から見た相手の速さ、「相対速度」です。右向きをプラス、反対の左向きをマイナスで表すと、すれ違うときは「六十ひくマイナス五十」で百十になり、ものすごく速く感じるんです。',
       enter: function () { vc2Enter(3); },
       tick: function (p, ms) { vc2Tick(3, ms); }
     },
     /* ---- Scene 3：内積が「光の明るさ」を決める ---- */
     {
-      id: 'vc3-dot', scene: 3, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '二つの矢印がどれくらい同じ向きを向いているかを、一つの数字にする計算が「内積」です。向きがそろえば大きく、直角ならゼロになります。',
+      id: 'vc3-dot', scene: 3, dur: 12000, voiceAt: 0.3,
+      speech: '二つの矢印がどれくらい同じ向きを向いているかを、一つの数字にする計算が「内積」です。長さ一どうしの矢印なら、同じ向きで一、直角ならゼロになります。',
       enter: function () { vc3Enter(0); },
       tick: function (p, ms) { vc3Tick(0, ms); }
     },
     {
-      id: 'vc3-cg', scene: 3, dur: 9500, voiceAt: 0.3, subCues: [],
+      id: 'vc3-cg', scene: 3, dur: 9500, voiceAt: 0.3,
       speech: '3DゲームやCGで物の表面の明るさを決めるとき、面の真上を向く矢印と、太陽へ向かう矢印の内積を使います。真上から当たれば明るく、斜めなら暗くなるんです。',
       enter: function () { vc3Enter(1); },
       tick: function (p, ms) { vc3Tick(1, ms); }
     },
     {
-      id: 'vc3-work', scene: 3, dur: 9300, voiceAt: 0.3, subCues: [],
-      speech: '力の向きと動いた向きが同じほど、仕事は大きくなります。これも内積で計算できるんです。',
+      id: 'vc3-play', scene: 3, dur: 7500, voiceAt: 0.3,
+      interactive: true, interactiveKind: 'vcl',
+      speech: '太陽の位置を左右に動かして、内積の数字と面の明るさが同時に変わる様子を確かめてみましょう。',
       enter: function () { vc3Enter(2); },
       tick: function (p, ms) { vc3Tick(2, ms); }
     },
     {
-      id: 'vc3-play', scene: 3, dur: 7500, voiceAt: 0.3, subCues: [],
-      interactive: true, interactiveKind: 'vcl',
-      speech: '太陽の位置を左右に動かして、内積の数字と面の明るさが同時に変わる様子を確かめてみましょう。',
+      id: 'vc3-work', scene: 3, dur: 12500, voiceAt: 0.3,
+      speech: '物理で物を動かしたときのエネルギーの量を「仕事」と呼びますが、これも内積です。斜めに引っ張るより、進む向きと同じ向きに押すほど力がムダなく伝わり、仕事は大きくなるんです。',
       enter: function () { vc3Enter(3); },
       tick: function (p, ms) { vc3Tick(3, ms); }
     },
     /* ---- Scene 4：AIは「言葉や好み」もベクトルにする ---- */
     {
-      id: 'vc4-ai', scene: 4, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '実は、最新のAIやおすすめ機能も、ベクトルの世界です。映画のジャンルや言葉の意味を、たくさんの数字を並べた矢印に変換しています。',
+      id: 'vc4-ai', scene: 4, dur: 13500, voiceAt: 0.3,
+      speech: 'たとえば映画の「アクション度」を横、「感動度」を縦の数字にすれば、あなたの好みも各作品も一本の矢印で表せます。最新のAIやおすすめ機能は、このように特徴を数字の矢印にしているんです。',
       enter: function () { vc4Enter(0); },
       tick: function (p, ms) { vc4Tick(0, ms); }
     },
     {
-      id: 'vc4-play', scene: 4, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'vc4-play', scene: 4, dur: 8500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'vcs',
-      speech: '作品の矢印の角度を動かして、好みにどれくらい似ているか、内積で測る類似度を確かめてみましょう。',
+      speech: '向きが近いほど一に近づく「コサイン類似度」で、好みにどれくらい似ているか確かめてみましょう。',
       enter: function () { vc4Enter(1); },
       tick: function (p, ms) { vc4Tick(1, ms); }
     },
     {
-      id: 'vc4-word', scene: 4, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '言葉の矢印を使えば、「王様」から「男」を引いて「女」を足すと「女王」になる、といった意味の足し算までできてしまうんです。',
+      id: 'vc4-word', scene: 4, dur: 14500, voiceAt: 0.3,
+      speech: '言葉の矢印どうしを比べると、「男」から「王様」へ向かう矢印が「王族にする」という変化を表します。だから同じ矢印を「女」に足すと「女王」にたどり着く、つまり意味の足し算までできてしまうんです。',
       enter: function () { vc4Enter(2); },
       tick: function (p, ms) { vc4Tick(2, ms); }
     },
     {
-      id: 'vc4-dim', scene: 4, dur: 11100, voiceAt: 0.3, subCues: [],
-      speech: '言葉の意味は、何百もの数字を並べた矢印で表されます。次元が増えても、似ているかの計算は同じです。',
+      id: 'vc4-dim', scene: 4, dur: 15500, voiceAt: 0.3,
+      speech: '実際のAIでは、アクション度や感動度だけでなく、何百もの特徴を並べた「何百次元の矢印」を使います。実は内積は、同じ場所の数字どうしを掛けて全部足すだけで計算できるので、目で見えない何百次元でも向きの近さが一瞬で分かるんです。',
       enter: function () { vc4Enter(3); },
       tick: function (p, ms) { vc4Tick(3, ms); }
     },
     /* ---- Scene 5：跳ね返りの計算と、3D空間の制御 ---- */
     {
-      id: 'vc5-reflect', scene: 5, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: 'ゲームでボールが壁に跳ね返るときも、速度の矢印と壁の向きから内積を使って、跳ね返る向きを一瞬で計算しています。',
+      id: 'vc5-reflect', scene: 5, dur: 10700, voiceAt: 0.3,
+      speech: 'ゲームでボールが壁に跳ね返るとき、壁に沿う横の速さはそのままで、壁にぶつかる縦の速さだけを逆向きにひっくり返して計算しているんです。',
       enter: function () { vc5Enter(0); },
       tick: function (p, ms) { vc5Tick(0, ms); }
     },
     {
-      id: 'vc5-3d', scene: 5, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '横、縦に、高さを加えた三つの数字にすれば、そのまま3D空間のベクトルになります。ドローンの姿勢やロボットの腕も、すべて矢印のつり合いで動いているんです。',
+      id: 'vc5-normal', scene: 5, dur: 9300, voiceAt: 0.3,
+      speech: '斜めの壁でも、面に垂直な矢印、法線ベクトルを基準にすれば、同じように壁に向かう成分だけをひっくり返せるんです。',
       enter: function () { vc5Enter(1); },
       tick: function (p, ms) { vc5Tick(1, ms); }
     },
     {
-      id: 'vc5-normal', scene: 5, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '跳ね返りの計算には、面に垂直な矢印が必要です。これを法線ベクトルと呼びます。',
+      id: 'vc5-3d', scene: 5, dur: 13500, voiceAt: 0.3,
+      speech: '横、縦に、高さを加えた三つの数字にすれば、3D空間もそのまま計算できます。ドローンが風に流されず空中でピタッと止まるのも、風の矢印を逆向きの推力で打ち消しているからなんです。',
       enter: function () { vc5Enter(2); },
       tick: function (p, ms) { vc5Tick(2, ms); }
     },
     /* ---- Scene 6：矢印で空間と情報を操る ---- */
     {
-      id: 'vc6-recap', scene: 6, dur: 14000, voiceAt: 0.3, subCues: [],
+      id: 'vc6-recap', scene: 6, dur: 14000, voiceAt: 0.3,
       speech: '川を渡る船、進路の補正、3Dの光の明るさ、AIの好み検索、壁の跳ね返り、3D空間のドローン。どれもベクトルが働いていました。',
       enter: function () { vc6Enter(0); },
       tick: function (p, ms) { vc6Tick(0, ms); }
     },
     {
-      id: 'vc6-kinds-1', scene: 6, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'vc6-kinds-1', scene: 6, dur: 16000, voiceAt: 0.3,
       speech: 'ベクトルの使い方は、大きく五つあります。一つ目は、複数の力や動きを矢印で足し合わせること。二つ目は、内積で角度や光の当たり具合を測ること。三つ目は、言葉やデータの似ている度合いを比べること。',
       enter: function () { vc6Enter(1); },
       tick: function (p, ms) { vc6Tick(1, ms); }
     },
     {
-      id: 'vc6-kinds-2', scene: 6, dur: 13500, voiceAt: 0.3, subCues: [],
+      id: 'vc6-kinds-2', scene: 6, dur: 12400, voiceAt: 0.3,
       speech: '四つ目は、壁の反射や物理の動きを正確に計算すること。五つ目は、三つの成分で3D空間の位置と動きを操ることです。',
       enter: function () { vc6Enter(2); },
       tick: function (p, ms) { vc6Tick(2, ms); }
     },
     {
-      id: 'vc6-many', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
+      id: 'vc6-many', scene: 6, dur: 26500, voiceAt: 0.3,
       speech: '向きと大きさや特徴の並びを扱う場面なら、なんでも。風速マップ、海流予測、航空航路、ドローン制御、力のつり合い、橋の構造、3D照明、光の反射、ゲーム移動、物理エンジン、カメラ向き、衝突処理。AI意味検索、推薦システム、翻訳AI、画像特徴、音声認識、ロボット腕、磁場と電場、GPS速度、建築日照、宇宙軌道、VR空間、天気前線。',
       enter: function () { vc6Enter(3); },
       tick: function (p, ms) { vc6Tick(3, ms); }
     },
     {
-      id: 'vc6-close', scene: 6, dur: 13500, voiceAt: 0.5, subCues: [],
+      id: 'vc6-close', scene: 6, dur: 13500, voiceAt: 0.5,
       speech: '向きと大きさを束ねた一本の矢印が、空を飛ぶ力からAIの言葉の世界までをつないでいる。ベクトルは、現代の空間と情報を動かす言葉です。',
       enter: function () { vc6Enter(4); },
       tick: function (p, ms) { vc6Tick(4, ms); }

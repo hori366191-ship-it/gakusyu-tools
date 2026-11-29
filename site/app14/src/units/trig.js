@@ -13,22 +13,22 @@
   /*   audio/nemo/tr*.mp3 のサイズから算出。作り直したらここを更新する。   */
   /* ------------------------------------------------------------------ */
   var TR_AUDIO = {
-    'tr1-tree': 9324, 'tr1-ratio': 13488, 'tr1-calc': 6180,
-    'tr1-survey': 9636, 'tr1-roof': 8916,
-    'tr2-circle': 8676, 'tr2-wave': 9036, 'tr2-play': 6492, 'tr2-params': 8316,
-    'tr3-sound': 7956, 'tr3-synth': 5772, 'tr3-play': 7308, 'tr3-nc': 7788,
-    'tr4-move': 11148, 'tr4-play': 5892, 'tr4-rot': 8556, 'tr4-light': 6684,
-    'tr5-fourier': 12648, 'tr5-spectrum': 9036, 'tr5-nature': 11652,
-    'tr6-recap': 12876, 'tr6-kinds-1': 17388, 'tr6-kinds-2': 10308,
-    'tr6-many': 39636, 'tr6-close': 9996
+    'tr1-tree': 9528, 'tr1-ratio': 14904, 'tr1-calc': 5592,
+    'tr1-survey': 22488, 'tr1-roof': 20688,
+    'tr2-circle': 14688, 'tr2-wave': 9120, 'tr2-play': 6288, 'tr2-params': 8040,
+    'tr3-sound': 9912, 'tr3-synth': 6240, 'tr3-play': 16128, 'tr3-nc': 9960,
+    'tr4-move': 15312, 'tr4-play': 6384, 'tr4-rot': 22272, 'tr4-light': 30768,
+    'tr5-fourier': 20640, 'tr5-spectrum': 20856, 'tr5-nature': 16464,
+    'tr6-recap': 12504, 'tr6-kinds-1': 17280, 'tr6-kinds-2': 10104,
+    'tr6-many': 30912, 'tr6-close': 10344
   };
 
   /* 各ステップの設計尺（tick の進み具合を ms から決めるための定数） */
-  var TR1_DUR = [8500, 10000, 9000, 9000, 16000];
-  var TR2_DUR = [8500, 9500, 7500, 9000];
-  var TR3_DUR = [8500, 9500, 7500, 9000];
-  var TR4_DUR = [9500, 7000, 9000, 16000];
-  var TR5_DUR = [10500, 16000, 10000];
+  var TR1_DUR = [10100, 15500, 6200, 23100, 21300];
+  var TR2_DUR = [15400, 9700, 6900, 8600];
+  var TR3_DUR = [10500, 6800, 16700, 10600];
+  var TR4_DUR = [15900, 7000, 22900, 31400];
+  var TR5_DUR = [21200, 21500, 17100];
 
   var DEG = Math.PI / 180;
   var TAU = Math.PI * 2;
@@ -386,47 +386,77 @@
       trValueStrip(['離れた距離と、見上げる角度から高さを測る'], a * 0.82, H * 0.075);
 
     } else if (step === 1) {
-      /* 相似な直角三角形を 1→2→3 倍に重ねる（tan35° は一定） */
-      var O = [W * (g.narrow ? 0.12 : 0.14), H * 0.80];
-      var u = Math.min(W * 0.115, H * 0.155);
+      /* 相似な直角三角形を 1→2→3 倍に重ね、sin・cos・tan の3つの比を示す */
+      var O = [W * (g.narrow ? 0.08 : 0.10), H * (g.narrow ? 0.80 : 0.80)];
+      var u = Math.min(W * (g.narrow ? 0.115 : 0.11), H * 0.145);
       var k = Math.tan(35 * DEG);
-      var grow = trCue(p, 0.03, 0.52);
-      var labA = trCue(p, 0.30, 0.62);
-      var noteA = trCue(p, 0.62, 0.9);
+      var grow = trCue(p, 0.03, 0.45);
+      var labA = trCue(p, 0.28, 0.56);
+      var defA = trCue(p, 0.46, 0.78);
       for (i = 3; i >= 1; i--) {
         var rv = clamp(grow * 3 - (i - 1), 0, 1);
         if (rv <= 0.01) continue;
         var bx = O[0] + u * i * rv, hy = O[1] - u * i * rv * k;
         inkPts([[O[0], O[1]], [bx, O[1]]], {
-          color: C.ink, width: trLineW(), jitter: 0.25, seed: 120 + i, alpha: a
+          color: C.ink, width: i === 3 ? Math.max(1.8, 2.2 * f) : trLineW(), jitter: 0.25, seed: 120 + i, alpha: a * (i === 3 ? 1 : 0.55)
         });
         inkPts([[bx, O[1]], [bx, hy]], {
-          color: C.verm, width: Math.max(1.4, 1.7 * f), jitter: 0.25, seed: 130 + i, alpha: a
+          color: C.verm, width: i === 3 ? Math.max(1.9, 2.4 * f) : Math.max(1.3, 1.5 * f), jitter: 0.25, seed: 130 + i, alpha: a * (i === 3 ? 1 : 0.55)
         });
         inkPts([[O[0], O[1]], [bx, hy]], {
-          color: C.indigo, width: Math.max(1.2, 1.5 * f), jitter: 0.25, seed: 140 + i, alpha: a
+          color: C.indigo, width: i === 3 ? Math.max(1.8, 2.2 * f) : Math.max(1.2, 1.5 * f), jitter: 0.25, seed: 140 + i, alpha: a * (i === 3 ? 1 : 0.55)
         });
-        /* 直角の印（右下の角から内側へ小さな L 字） */
-        var m = Math.max(3.5, Math.min(u * i * 0.16, 9));
-        inkPts([[bx - m, O[1]], [bx - m, hy + m], [bx, hy + m]], {
-          color: C.ink, width: 1, jitter: 0.1, seed: 150 + i, alpha: a * 0.5
+        /* 直角の印（右下の角 (bx, O[1]) から内側へ小さな L 字） */
+        var m = Math.max(4, Math.min(u * i * 0.16, 10));
+        inkPts([[bx - m, O[1]], [bx - m, O[1] - m], [bx, O[1] - m]], {
+          color: C.ink, width: 1.1, jitter: 0.1, seed: 150 + i, alpha: a * (i === 3 ? 0.75 : 0.4)
         });
-        if (labA > 0.01) {
-          text(i + '倍', bx + as * 0.5, O[1] - as * 2.4, {
-            size: trNumSize(), align: 'left', color: C.light, alpha: a * labA, maxWidth: W * 0.16
+        if (labA > 0.01 && i < 3) {
+          text(i + '倍', bx, O[1] + as * 1.45, {
+            size: as, color: C.light, alpha: a * labA * 0.85, maxWidth: W * 0.14
           });
         }
       }
-      /* 35° の角 */
-      trAngleMark(O[0], O[1], Math.max(14, u * 0.9), 0, -35 * DEG, '35\u00B0', a * clamp(grow * 2, 0, 1));
+      /* 一番大きい三角形（3倍）に辺の名前を添える */
+      var bx3 = O[0] + u * 3, hy3 = O[1] - u * 3 * k;
       if (labA > 0.01) {
-        var yA = H * 0.055;
-        text('高さ \u00F7 底辺 = tan 35\u00B0 \u2248 0.70', W * 0.5, yA + trNumSize() * 0.62, {
-          size: trNumSize(), weight: 700, alpha: a * clamp(labA, 0, 1), maxWidth: W * 0.94
+        text('底辺', (O[0] + bx3) / 2, O[1] + as * 1.65, {
+          size: trNumSize(), color: C.ink, alpha: a * labA, weight: 700, maxWidth: W * 0.2
         });
-        if (noteA > 0.01) {
-          trHeading(['大きくしても小さくしても、', '辺の比は変わらない'], a * noteA * 0.95,
-            yA + trNumSize() * 1.5);
+        text('高さ', bx3 + as * 0.55, (O[1] + hy3) / 2, {
+          size: trNumSize(), align: 'left', color: C.verm, alpha: a * labA, weight: 700, maxWidth: W * 0.18
+        });
+        text('斜め', (O[0] + bx3) / 2 - as * 1.4, (O[1] + hy3) / 2 - as * 1.1, {
+          size: trNumSize(), align: 'right', color: C.indigo, alpha: a * labA, weight: 700, maxWidth: W * 0.2
+        });
+      }
+      /* 35° の角 */
+      trAngleMark(O[0], O[1], Math.max(14, u * 0.88), 0, -35 * DEG, '35\u00B0', a * clamp(grow * 2, 0, 1));
+      /* 見出し */
+      trHeading(['角度が同じなら、大きさに関わらず', '辺の比は変わらない'], a * clamp(grow * 2, 0, 1), H * 0.045);
+      /* 3つの定義（sin・cos・tan）を見やすく並べる */
+      if (defA > 0.01) {
+        var defs = [
+          { txt: 'sin ＝ 高さ ÷ 斜め', col: C.verm },
+          { txt: 'cos ＝ 底辺 ÷ 斜め', col: C.indigo },
+          { txt: 'tan ＝ 高さ ÷ 底辺', col: C.ink }
+        ];
+        if (g.narrow) {
+          var dyN = H * 0.23;
+          for (i = 0; i < 3; i++) {
+            var aDi = a * clamp(defA * 3 - i * 0.65, 0, 1);
+            text(defs[i].txt, W * 0.94, dyN + i * (trNumSize() * 1.65), {
+              size: trNumSize(), align: 'right', color: defs[i].col, weight: 700, alpha: aDi, maxWidth: W * 0.56
+            });
+          }
+        } else {
+          var rxD = W * 0.60, ryD = H * 0.36;
+          for (i = 0; i < 3; i++) {
+            var aDi2 = a * clamp(defA * 3 - i * 0.65, 0, 1);
+            text(defs[i].txt, rxD, ryD + i * (trNumSize() * 2.15), {
+              size: trNumSize() + 1, align: 'left', color: defs[i].col, weight: 700, alpha: aDi2, maxWidth: W * 0.36
+            });
+          }
         }
       }
 
@@ -485,69 +515,123 @@
       trValueStrip(['登らなくても、地上の 2 つから高さが分かる'], a * 0.82, H * 0.055);
 
     } else if (step === 3) {
-      /* 三角測量：三角形の網で位置を決める（平面図なので地面は描かない） */
-      var A = [W * 0.13, H * 0.86], B = [W * 0.52, H * 0.93], Cc = [W * 0.88, H * 0.80];
-      var P = [W * 0.36, H * (g.narrow ? 0.36 : 0.26)];
-      var Q = [W * 0.70, H * (g.narrow ? 0.46 : 0.38)];
-      var net = trCue(p, 0.02, 0.55);
-      var lab = trCue(p, 0.42, 0.75);
-      var note = trCue(p, 0.72, 0.98);
-      var lines = [[A, B], [A, P], [B, P], [B, Q], [Cc, Q], [A, Q], [Cc, P]];
-      for (i = 0; i < lines.length; i++) {
-        var rvL = clamp(net * lines.length - i, 0, 1);
-        if (rvL <= 0.01) continue;
-        inkPts([lines[i][0], [lerp(lines[i][0][0], lines[i][1][0], rvL), lerp(lines[i][0][1], lines[i][1][1], rvL)]], {
-          color: C.ink, width: Math.max(1.1, 1.3 * f), jitter: 0.3, seed: 160 + i, alpha: a * 0.72
+      /* 三角測量：基準線 A–B と両端の角で1つ目の三角形（山A）が確定し、網を広げる */
+      var A = [W * 0.13, H * 0.84], B = [W * 0.52, H * 0.90], Cc = [W * 0.88, H * 0.78];
+      var P = [W * 0.36, H * (g.narrow ? 0.37 : 0.29)];
+      var Q = [W * 0.72, H * (g.narrow ? 0.48 : 0.40)];
+      var rvBase = trCue(p, 0.02, 0.18);       /* 基準線 A–B（距離が既知） */
+      var rvTri1 = trCue(p, 0.16, 0.46);       /* 両端の角と山Aへの線 */
+      var rvNet = trCue(p, 0.48, 0.78);        /* 2つ目以降の三角形の網 */
+      var lab = trCue(p, 0.34, 0.62);
+      var note = trCue(p, 0.66, 0.94);
+
+      /* 基準線 A–B（朱で強調） */
+      if (rvBase > 0.01) {
+        inkPts([A, [lerp(A[0], B[0], rvBase), lerp(A[1], B[1], rvBase)]], {
+          color: C.verm, width: Math.max(2.2, 2.8 * f), jitter: 0.22, seed: 160, alpha: a * 0.95
+        });
+        text('A–B（距離が既知）', (A[0] + B[0]) / 2 - as * 0.6, (A[1] + B[1]) / 2 + as * 1.45, {
+          size: as, color: C.verm, weight: 700, alpha: a * rvBase, maxWidth: W * 0.45
         });
       }
+
+      /* 1つ目の三角形：A→P と B→P を朱寄りで描き、両端の角を朱で強調 */
+      if (rvTri1 > 0.01) {
+        var rAP = clamp(rvTri1 * 1.4, 0, 1);
+        var rBP = clamp(rvTri1 * 1.4 - 0.35, 0, 1);
+        inkPts([A, [lerp(A[0], P[0], rAP), lerp(A[1], P[1], rAP)]], {
+          color: C.verm, width: Math.max(1.5, 1.9 * f), jitter: 0.25, seed: 161, alpha: a * 0.88
+        });
+        if (rBP > 0.01) {
+          inkPts([B, [lerp(B[0], P[0], rBP), lerp(B[1], P[1], rBP)]], {
+            color: C.verm, width: Math.max(1.5, 1.9 * f), jitter: 0.25, seed: 162, alpha: a * 0.88
+          });
+        }
+        /* 両端の角度（∠PAB と ∠PBA）を朱の弧で強調 */
+        var angAB = Math.atan2(B[1] - A[1], B[0] - A[0]);
+        var angAP = Math.atan2(P[1] - A[1], P[0] - A[0]);
+        trAngleMark(A[0], A[1], Math.max(16, W * 0.036), angAB, angAP,
+          '角A', a * rAP, C.verm, as * 0.4, -as * 0.2);
+        var angBA = Math.atan2(A[1] - B[1], A[0] - B[0]);
+        var angBP = Math.atan2(P[1] - B[1], P[0] - B[0]);
+        if (rBP > 0.01) {
+          trAngleMark(B[0], B[1], Math.max(16, W * 0.036), angBP, angBA,
+            '角B', a * rBP, C.verm, -as * 0.5, -as * 0.3);
+        }
+      }
+
+      /* 2つ目以降の三角形の網（墨でつなげて地図を作る） */
+      var netLines = [[B, Q], [Cc, Q], [B, Cc], [P, Q], [Cc, P]];
+      if (rvNet > 0.01) {
+        for (i = 0; i < netLines.length; i++) {
+          var rvL = clamp(rvNet * netLines.length - i, 0, 1);
+          if (rvL <= 0.01) continue;
+          inkPts([netLines[i][0], [lerp(netLines[i][0][0], netLines[i][1][0], rvL), lerp(netLines[i][0][1], netLines[i][1][1], rvL)]], {
+            color: C.ink, width: Math.max(1.1, 1.3 * f), jitter: 0.28, seed: 163 + i, alpha: a * 0.62
+          });
+        }
+      }
+
       /* 山 */
-      var tr1Peak = function (pt, seed, al) {
-        var w = Math.max(10, W * 0.045);
+      var tr1Peak = function (pt, seed, al, col) {
+        var w = Math.max(10, W * 0.042);
         inkPts([[pt[0] - w, pt[1] + w * 0.55], [pt[0], pt[1]], [pt[0] + w, pt[1] + w * 0.55]], {
-          color: C.ink, width: Math.max(1.4, 1.7 * f), jitter: 0.3, seed: seed, alpha: al
+          color: col || C.ink, width: Math.max(1.4, 1.7 * f), jitter: 0.3, seed: seed, alpha: al
         });
         inkPts([[pt[0] - w * 0.28, pt[1] + w * 0.16], [pt[0], pt[1]], [pt[0] + w * 0.28, pt[1] + w * 0.16]], {
-          color: C.ink, width: 1.1, jitter: 0.2, seed: seed + 1, alpha: al * 0.65
+          color: col || C.ink, width: 1.1, jitter: 0.2, seed: seed + 1, alpha: al * 0.65
         });
       };
-      tr1Peak(P, 171, a);
-      tr1Peak(Q, 175, a);
-      text('山A', P[0], P[1] - as * 1.5, { size: as, color: C.ink, alpha: a * 0.85, weight: 700, maxWidth: W * 0.2 });
-      text('山B', Q[0], Q[1] - as * 1.5, { size: as, color: C.ink, alpha: a * 0.85, weight: 700, maxWidth: W * 0.2 });
+      tr1Peak(P, 171, a, rvTri1 > 0.7 ? C.verm : C.ink);
+      tr1Peak(Q, 175, a * (0.45 + 0.55 * rvNet), C.ink);
+      if (rvTri1 > 0.75) {
+        var pConf = clamp((rvTri1 - 0.75) / 0.25, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = a * pConf;
+        ctx.fillStyle = C.verm;
+        ctx.beginPath();
+        ctx.arc(P[0], P[1], Math.max(3.2, 4.2 * f), 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        text('山A（位置が確定！）', P[0], P[1] - as * 1.45, {
+          size: as, color: C.verm, alpha: a * pConf, weight: 700, maxWidth: W * 0.4
+        });
+      } else {
+        text('山A', P[0], P[1] - as * 1.45, { size: as, color: C.ink, alpha: a * 0.85, weight: 700, maxWidth: W * 0.2 });
+      }
+      text('山B', Q[0], Q[1] - as * 1.45, { size: as, color: C.ink, alpha: a * (0.5 + 0.4 * rvNet), weight: 700, maxWidth: W * 0.2 });
+
       /* 基準点 */
       var pts = [A, B, Cc], names = ['A', 'B', 'C'];
       for (i = 0; i < pts.length; i++) {
         ctx.save();
-        ctx.globalAlpha = a;
-        ctx.fillStyle = C.indigo;
+        ctx.globalAlpha = a * (i < 2 ? 1 : 0.45 + 0.55 * rvNet);
+        ctx.fillStyle = i < 2 ? C.verm : C.indigo;
         ctx.beginPath();
-        ctx.arc(pts[i][0], pts[i][1], Math.max(2, 2.6 * f), 0, TAU);
+        ctx.arc(pts[i][0], pts[i][1], Math.max(2.4, 3.2 * f), 0, TAU);
         ctx.fill();
         ctx.restore();
-        text(names[i], pts[i][0], pts[i][1] + as * 1.25,
-          { size: as, color: C.indigo, alpha: a, weight: 700 });
+        text(names[i], pts[i][0] + (i === 0 ? -as * 0.9 : (i === 2 ? as * 0.9 : 0)),
+          pts[i][1] + (i === 1 ? as * 1.35 : as * 0.9),
+          { size: as, color: i < 2 ? C.verm : C.indigo, alpha: a * (i < 2 ? 1 : 0.5 + 0.5 * rvNet), weight: 700 });
       }
       if (lab > 0.01) {
-        var hbN = trHeading(['山の位置が、三角形の網から決まる'], a * lab, H * 0.045);
+        var hbN = trHeading(['距離が既知の2地点と両端の角で、', '三角形が1つに決まる'], a * lab, H * 0.04);
         if (note > 0.01) {
-          text('地図づくりも GPS も、この三角測量が土台', W * 0.5, hbN + trAxisSize() * 0.9, {
+          text('三角形をつなげて地図を作る（三角測量）→ 位置測位の土台', W * 0.5, hbN + trAxisSize() * 0.85, {
             size: trAxisSize(), alpha: a * note * 0.92, maxWidth: W * 0.94
           });
         }
-      } else if (note > 0.01) {
-        text('地図づくりも GPS も、この三角測量が土台', W * 0.5, H * 0.14, {
-          size: trAxisSize(), alpha: a * note * 0.92, maxWidth: W * 0.94
-        });
       }
 
     } else {
-      /* 屋根の勾配：同じ間口なら、急なほど屋根が長い（材料が多い） */
-      var gy2 = H * 0.80;
-      var bw = W * (g.narrow ? 0.26 : 0.25);
-      var gap = W * (g.narrow ? 0.10 : 0.13);
-      var x1r = W * (g.narrow ? 0.10 : 0.13);
+      /* 屋根の勾配：家の横幅 10 m と角度から cos で斜めの長さを計算（急なほど材料が多い） */
+      var gy2 = H * (g.narrow ? 0.72 : 0.73);
+      var bw = W * (g.narrow ? 0.28 : 0.25);
+      var gap = W * (g.narrow ? 0.12 : 0.13);
+      var x1r = W * (g.narrow ? 0.08 : 0.13);
       var x2r = x1r + bw + gap;
-      var wallH = H * 0.13;
+      var wallH = H * 0.12;
       var roofA = trCue(p, 0.04, 0.34);
       var roofB = trCue(p, 0.24, 0.56);
       var cmpH = trCue(p, 0.58, 0.86);
@@ -564,37 +648,43 @@
         });
         trAngleMark(x0, rr, Math.min(bw * 0.22, H * 0.10), 0, -th * DEG, th + '\u00B0', a * rv * cmpH);
         var slope = (bw * 0.5) / Math.cos(th * DEG) * 2;
+        var slopeM = trFmt(slope / bw * 10, 1);
+        /* 家の横幅 10 m の寸法ガイドと根拠式を屋根図の下に明記 */
         if (g.narrow) {
-          text('tan ' + th + '\u00B0 = ' + trFmt(Math.tan(th * DEG), 2) +
-            ' ／ 屋根 ' + trFmt(slope / bw * 10, 1) + ' m',
-            x0 + bw * 0.5, gy2 + as * 1.9, {
-              size: trAxisSize(), color: C.ink, alpha: a * rv, maxWidth: bw * 1.9
+          text('家の横幅 10 m', x0 + bw * 0.5, gy2 + as * 1.35, {
+            size: trAxisSize(), color: C.indigo, weight: 700, alpha: a * rv, maxWidth: bw * 1.5
+          });
+          text('10÷cos' + th + '\u00B0≒' + slopeM + ' m',
+            x0 + bw * 0.5, gy2 + as * 2.75, {
+              size: trAxisSize(), color: th === 45 ? C.verm : C.ink, weight: 700, alpha: a * rv, maxWidth: bw * 1.7
             });
         } else {
-          text('tan ' + th + '\u00B0 = ' + trFmt(Math.tan(th * DEG), 2), x0 + bw * 0.5, gy2 + as * 2.2, {
-            size: trAxisSize(), color: C.ink, alpha: a * rv, maxWidth: bw * 1.6
+          trDimH(x0, x0 + bw, gy2 + as * 0.9, C.indigo, a * rv * 0.85);
+          text('家の横幅 10 m', x0 + bw * 0.5, gy2 + as * 2.15, {
+            size: trAxisSize(), color: C.indigo, weight: 700, alpha: a * rv, maxWidth: bw * 1.6
           });
-          text('屋根 ' + trFmt(slope / bw * 10, 1) + ' m', x0 + bw * 0.5, gy2 + as * 3.8, {
-            size: trAxisSize(), color: C.light, alpha: a * rv * cmpH, maxWidth: bw * 1.7
+          text('10 \u00F7 cos ' + th + '\u00B0 \u2252 ' + slopeM + ' m', x0 + bw * 0.5, gy2 + as * 3.75, {
+            size: trNumSize(), color: th === 45 ? C.verm : C.ink, weight: 700, alpha: a * rv * cmpH, maxWidth: bw * 1.75
+          });
+          text('（cos ' + th + '\u00B0 = ' + trFmt(Math.cos(th * DEG), 2) + '）', x0 + bw * 0.5, gy2 + as * 5.2, {
+            size: trAxisSize(), color: C.light, alpha: a * rv * cmpH, maxWidth: bw * 1.6
           });
         }
       };
       trGround(gy2, W * 0.05, W * 0.95, a * 0.9, 201);
       tr1Roof(x1r, 20, roofA, 210);
       tr1Roof(x2r, 45, roofB, 230);
-      text('ゆるい', x1r + bw * 0.5, H * 0.09, { size: trHeadSize('ゆるい'), alpha: a * roofA, weight: 700 });
-      text('急', x2r + bw * 0.5, H * 0.09, { size: trHeadSize('急'), alpha: a * roofB, weight: 700, color: C.verm });
-      if (cmpH > 0.01) {
-        text('同じ間口なら、急なほど屋根が長く、材料が多い', W * 0.5,
-          H * 0.09 + trHeadSize('急') * 1.6, {
-            size: trAxisSize(), weight: 700, alpha: a * cmpH, maxWidth: W * 0.94
-          });
-      }
+      text('ゆるい', x1r + bw * 0.5, H * 0.08, { size: trHeadSize('ゆるい'), alpha: a * roofA, weight: 700 });
+      text('急', x2r + bw * 0.5, H * 0.08, { size: trHeadSize('急'), alpha: a * roofB, weight: 700, color: C.verm });
+      text('条件：家の横幅 10 m（横幅 \u00F7 cos\u03B8 ＝ 屋根の斜めの長さ）', W * 0.5,
+        H * 0.08 + trHeadSize('急') * 1.45, {
+          size: trAxisSize(), color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+        });
       /* 屋根の長さの比較バー */
       if (cmpH > 0.01) {
         var barY = H * 0.30, barX = W * (g.narrow ? 0.62 : 0.60), barW = W * 0.22;
         if (barX + barW < trRightLimit()) {
-          text('屋根の長さ', barX, barY - as * 1.4, {
+          text('屋根の長さ（m）', barX, barY - as * 1.4, {
             size: as, align: 'left', color: C.light, alpha: a * cmpH, maxWidth: barW
           });
           inkPts([[barX, barY], [barX + barW * 0.75, barY]], {
@@ -603,8 +693,8 @@
           inkPts([[barX, barY + H * 0.05], [barX + barW, barY + H * 0.05]], {
             color: C.verm, width: Math.max(3, 4 * f), jitter: 0.2, seed: 241, alpha: a * cmpH
           });
-          text('10.6', barX + barW * 0.78, barY, { size: trAxisSize(), align: 'left', alpha: a * cmpH });
-          text('14.1', barX + barW + as * 0.4, barY + H * 0.05, { size: trAxisSize(), align: 'left', color: C.verm, alpha: a * cmpH });
+          text('10.6 m', barX + barW * 0.78, barY, { size: trAxisSize(), align: 'left', alpha: a * cmpH });
+          text('14.1 m', barX + barW + as * 0.4, barY + H * 0.05, { size: trAxisSize(), align: 'left', color: C.verm, alpha: a * cmpH });
         }
       }
     }
@@ -671,7 +761,8 @@
     var th = tr2ThetaDeg();
     var pr = tr2Params();
     var rad = th * DEG;
-    var sn = Math.sin(rad) * pr.amp, cs = Math.cos(rad);
+    var radW = rad * pr.freq;
+    var sn = Math.sin(radW) * pr.amp, cs = Math.cos(radW);
     var i, u, pts;
 
     /* --- 右：波のグラフ --- */
@@ -687,22 +778,23 @@
     text('+1', g.x0 - as * 0.5, g.yT, { size: as, align: 'right', color: C.light, alpha: a });
     text('\u22121', g.x0 - as * 0.5, g.yB, { size: as, align: 'right', color: C.light, alpha: a });
 
-    /* 波形：再生中は描かれた所まで、play/params は全体を薄く＋現在値まで濃く */
+    /* 波形：再生中は描かれた所まで、play/params は全体を薄く＋現在値まで濃く（周波数を反映） */
     var showAll = (step === 2 || step === 3);
     var trailDeg = showAll ? 360 : Math.min(360, th);
+    var segs = step === 3 ? 160 : 96;
     if (showAll) {
       pts = [];
-      for (i = 0; i <= 96; i++) {
-        u = i / 96 * 360;
-        pts.push([tr2WaveX(g, u), tr2WaveY(g, Math.sin(u * DEG) * pr.amp)]);
+      for (i = 0; i <= segs; i++) {
+        u = i / segs * 360;
+        pts.push([tr2WaveX(g, u), tr2WaveY(g, Math.sin(u * pr.freq * DEG) * pr.amp)]);
       }
       inkPts(pts, { color: C.ink, width: Math.max(1.2, 1.4 * f), jitter: 0.2, seed: 311, alpha: a * 0.35 });
     }
     pts = [];
-    var nT = Math.max(2, Math.round(96 * trailDeg / 360));
+    var nT = Math.max(2, Math.round(segs * trailDeg / 360));
     for (i = 0; i <= nT; i++) {
       u = trailDeg * i / nT;
-      pts.push([tr2WaveX(g, u), tr2WaveY(g, Math.sin(u * DEG) * pr.amp)]);
+      pts.push([tr2WaveX(g, u), tr2WaveY(g, Math.sin(u * pr.freq * DEG) * pr.amp)]);
     }
     inkPts(pts, { color: C.verm, width: Math.max(1.7, 2.1 * f), jitter: 0.25, seed: 312, alpha: a });
 
@@ -710,17 +802,27 @@
     var circ = [];
     for (i = 0; i <= 56; i++) circ.push([g.cx + Math.cos(i / 56 * TAU) * g.R, g.cy - Math.sin(i / 56 * TAU) * g.R]);
     inkPts(circ, { color: C.ink, width: Math.max(1.2, 1.45 * f), jitter: 0.3, seed: 321, alpha: a });
+    /* 振幅が変化しているときは、現在の半径の円も薄く示す */
+    if (step === 3 && Math.abs(pr.amp - 1) > 0.02) {
+      var circA = [];
+      for (i = 0; i <= 48; i++) {
+        circA.push([g.cx + Math.cos(i / 48 * TAU) * g.R * pr.amp, g.cy - Math.sin(i / 48 * TAU) * g.R * pr.amp]);
+      }
+      inkPts(circA, { color: C.verm, width: 1.1, jitter: 0.15, seed: 328, alpha: a * 0.45, dash: [4, 4] });
+    }
     inkPts([[g.cx - g.R * 1.14, g.cy], [g.cx + g.R * 1.14, g.cy]], {
       color: C.ink, width: 1.1, jitter: 0.15, seed: 322, alpha: a * 0.6
     });
     inkPts([[g.cx, g.cy - g.R * 1.14], [g.cx, g.cy + g.R * 1.14]], {
       color: C.ink, width: 1.1, jitter: 0.15, seed: 323, alpha: a * 0.6
     });
-    var px = g.cx + Math.cos(rad) * g.R;
-    var py = g.cy - Math.sin(rad) * g.R;
-    /* 半径 */
+    var rUse = g.R * pr.amp;
+    var px = g.cx + Math.cos(radW) * rUse;
+    var py = g.cy - Math.sin(radW) * rUse;
+    /* 直角三角形の斜辺（半径＝1）を強調 */
     inkPts([[g.cx, g.cy], [px, py]], {
-      color: C.ink, width: 1.2, jitter: 0.2, seed: 324, alpha: a * 0.55
+      color: C.ink, width: step === 0 ? Math.max(2.0, 2.5 * f) : Math.max(1.4, 1.7 * f),
+      jitter: 0.18, seed: 324, alpha: a * (step === 0 ? 0.95 : 0.72)
     });
     /* sin（朱の縦線）と cos（藍の横線） */
     inkPts([[px, g.cy], [px, py]], {
@@ -729,7 +831,24 @@
     inkPts([[g.cx, g.cy], [px, g.cy]], {
       color: C.indigo, width: Math.max(2, 2.6 * f), jitter: 0.2, seed: 326, alpha: a
     });
-    trAngleMark(g.cx, g.cy, g.R * 0.32, 0, -rad, th.toFixed(0) + '\u00B0', a * 0.95);
+    /* 円の中の直角三角形の直角マーク */
+    if (Math.abs(px - g.cx) > 10 && Math.abs(py - g.cy) > 10) {
+      var rm = Math.min(8, Math.abs(px - g.cx) * 0.35, Math.abs(py - g.cy) * 0.35);
+      var sxR = px > g.cx ? -1 : 1, syR = py < g.cy ? -1 : 1;
+      inkPts([[px + sxR * rm, g.cy], [px + sxR * rm, g.cy + syR * rm], [px, g.cy + syR * rm]], {
+        color: C.ink, width: 1, jitter: 0.1, seed: 329, alpha: a * 0.65
+      });
+    }
+    /* step 0 では斜辺＝半径1 を明示して Scene 1 の直角三角形と橋渡しする */
+    if (step === 0) {
+      text('半径 = 1', g.cx, g.cy + g.R + as * 1.55, {
+        size: trAxisSize(), color: C.ink, weight: 700, alpha: a * 0.9, maxWidth: g.R * 2.4
+      });
+    }
+    var dispDeg = ((radW / DEG) % 360 + 360) % 360;
+    if (step !== 3) {
+      trAngleMark(g.cx, g.cy, g.R * 0.32, 0, -dispDeg * DEG, dispDeg.toFixed(0) + '\u00B0', a * 0.95);
+    }
     ctx.save();
     ctx.globalAlpha = a;
     ctx.fillStyle = C.verm;
@@ -737,34 +856,35 @@
     ctx.arc(px, py, Math.max(2.2, 2.9 * f), 0, TAU);
     ctx.fill();
     ctx.restore();
-    /* 破線ガイド：円の点 → 波の点 */
-    inkPts([[px, py], [tr2WaveX(g, th), tr2WaveY(g, Math.sin(rad) * pr.amp)]], {
+    /* 破線ガイド：円の点 → 波の点（常に水平に一致） */
+    inkPts([[px, py], [tr2WaveX(g, th), tr2WaveY(g, sn)]], {
       color: C.light, width: 1, jitter: 0.1, seed: 327, alpha: a * 0.7, dash: [4, 4]
     });
     ctx.save();
     ctx.globalAlpha = a;
     ctx.fillStyle = C.verm;
     ctx.beginPath();
-    ctx.arc(tr2WaveX(g, th), tr2WaveY(g, Math.sin(rad) * pr.amp), Math.max(2.2, 2.9 * f), 0, TAU);
+    ctx.arc(tr2WaveX(g, th), tr2WaveY(g, sn), Math.max(2.2, 2.9 * f), 0, TAU);
     ctx.fill();
     ctx.restore();
 
     /* --- 上部の数値 --- */
     var lines;
-    if (g.narrow) {
-      lines = ['\u03B8 = ' + th.toFixed(0) + '\u00B0 ／ sin ' + trFmt(sn, 2),
-        'cos ' + trFmt(cs, 2) + (step === 3 ? ' ／ 周波数 ' + trFmt(pr.freq, 1) : '')];
+    if (step === 3) {
+      lines = g.narrow
+        ? ['振幅 ' + trFmt(pr.amp, 2) + ' ／ 細かさ ' + trFmt(pr.freq, 1) + '倍', '波の高さ ' + trFmt(sn, 2)]
+        : ['振幅（高さ） ' + trFmt(pr.amp, 2) + ' ／ 波の細かさ ' + trFmt(pr.freq, 1) + '倍 ／ 波の高さ ' + trFmt(sn, 2)];
+    } else if (g.narrow) {
+      lines = ['\u03B8 = ' + th.toFixed(0) + '\u00B0 ／ sin ' + trFmt(sn, 2), 'cos ' + trFmt(cs, 2)];
     } else {
-      lines = ['\u03B8 = ' + th.toFixed(0) + '\u00B0 ／ sin \u03B8 = ' + trFmt(sn, 2) +
-        ' ／ cos \u03B8 = ' + trFmt(cs, 2) +
-        (step === 3 ? ' ／ 振幅 ' + trFmt(pr.amp, 2) + '・周波数 ' + trFmt(pr.freq, 1) : '')];
+      lines = ['\u03B8 = ' + th.toFixed(0) + '\u00B0 ／ sin \u03B8 = ' + trFmt(sn, 2) + ' ／ cos \u03B8 = ' + trFmt(cs, 2)];
     }
     trValueStrip(lines, a, H * (g.narrow ? 0.075 : 0.09));
     var cap = '';
-    if (step === 0) cap = '横の位置が cos、高さが sin';
+    if (step === 0) cap = '半径1の直角三角形 → 横が cos、高さが sin';
     else if (step === 1) cap = '高さを右へ記録すると、サイン波になる';
     else if (step === 2) cap = '円の点と波の点は、いつも同じ高さ';
-    else cap = '振幅と周波数を変えれば、あらゆる波になる';
+    else cap = '振幅（高さ）と周波数（細かさ）を変えれば、あらゆる波になる';
     text(cap, W * 0.5, H * (g.narrow ? 0.95 : 0.90),
       { size: trNumSize(), alpha: a * 0.9, maxWidth: W * 0.94 });
     /* 未使用よけ */
@@ -887,11 +1007,11 @@
       var status = (d >= 175) ? '音が消えた！'
         : (d <= 5 ? '強め合って、2倍の大きさ' : 'ズレを変えると、強め合ったり打ち消したり');
       if (g.narrow) {
-        trValueStrip(['\u03B4 = ' + d + '\u00B0 ／ 大きさ ' + trFmt(size, 2),
+        trValueStrip(['波のズレ ' + d + '\u00B0 ／ 大きさ ' + trFmt(size, 2) + '倍',
           { text: status, size: trNumSize(), color: d >= 175 ? C.verm : C.ink }],
           a, H * 0.065);
       } else {
-        trValueStrip(['ズレ \u03B4 = ' + d + '\u00B0 ／ 合成波の大きさ 2|cos(\u03B4/2)| = ' + trFmt(size, 2)],
+        trValueStrip(['波のズレ ' + d + '\u00B0 ／ 合体した波の大きさ ' + trFmt(size, 2) + '倍'],
           a, H * 0.075);
         text(status, W * 0.5, H * 0.075 + trNumSize() * 1.5 + trHeadSize() * 0.7,
           {
@@ -909,7 +1029,7 @@
           0.18 * Math.sin(TAU * 5.3 * t + 2.2);
       };
       tr3RowLine(g, g.ys[0], '騒音', a, C.ink);
-      tr3RowLine(g, g.ys[1], '逆位相', a, C.indigo);
+      tr3RowLine(g, g.ys[1], '逆向きの波', a, C.indigo);
       tr3RowLine(g, g.ys[2], '残り', a, C.verm);
       pts = trWavePts(g.x0, g.x1, g.ys[0], g.amp * 0.9, noiseFn, 1);
       inkPts(pts, { color: C.ink, width: Math.max(1.3, 1.7 * f), jitter: 0.35, seed: 441, alpha: a * 0.85 });
@@ -1010,65 +1130,168 @@
       ctx.arc(g.cx, g.cy, hr, 0, TAU);
       ctx.fill();
       ctx.restore();
-      /* ラベル：vx / vy */
-      text('vx = ' + trFmt(vx, 1), (g.cx + tx) / 2, g.cy + as * 1.4, {
-        size: trNumSize(), color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.4
+      /* ラベル：横の速さ / 縦の速さ */
+      text('横の速さ ' + trFmt(vx, 1), (g.cx + tx) / 2, g.cy + as * 1.4, {
+        size: trNumSize(), color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.44
       });
-      text('vy = ' + trFmt(vy, 1), tx + as * 0.45, (g.cy + ty) / 2, {
-        size: trNumSize(), align: 'left', color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.3
+      text('縦の速さ ' + trFmt(vy, 1), tx + as * 0.45, (g.cy + ty) / 2, {
+        size: trNumSize(), align: 'left', color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.36
       });
       /* 数値帯 */
       if (g.narrow) {
-        trValueStrip(['速さ v = 10 ／ \u03B8 = ' + th.toFixed(0) + '\u00B0',
-          'vx ' + trFmt(vx, 1) + ' ／ vy ' + trFmt(vy, 1)], a, H * 0.065);
+        trValueStrip(['速さ = 10 ／ \u03B8 = ' + th.toFixed(0) + '\u00B0',
+          '横の速さ ' + trFmt(vx, 1) + ' ／ 縦の速さ ' + trFmt(vy, 1)], a, H * 0.045);
+        if (step === 0) {
+          text('課題：右+10・上+10を足すと斜めだけ約1.4倍速くなる', W * 0.5, H * 0.225, {
+            size: trAxisSize(), color: C.verm, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+          });
+          text('→ cos・sinで速さ10に統一', W * 0.5, H * 0.285, {
+            size: trAxisSize(), color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+          });
+        }
       } else {
-        trValueStrip(['速さ v = 10 ／ \u03B8 = ' + th.toFixed(0) + '\u00B0 ／ vx = ' + trFmt(vx, 1) +
-          ' ／ vy = ' + trFmt(vy, 1)], a, H * 0.09);
+        trValueStrip(['速さ = 10 ／ \u03B8 = ' + th.toFixed(0) + '\u00B0 ／ 横の速さ ' + trFmt(vx, 1) +
+          ' ／ 縦の速さ ' + trFmt(vy, 1)], a, H * 0.075);
+        if (step === 0) {
+          text('課題：そのまま右+10・上+10を足すと斜めだけ約1.4倍速くなる → cos・sinで速さ10に統一',
+            W * 0.5, H * 0.145, {
+              size: trAxisSize(), color: C.verm, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+            });
+        }
       }
-      text('どの向きでも、\u221A(vx\u00B2+vy\u00B2) = 10 で一定', W * 0.5, H * (g.narrow ? 0.94 : 0.90), {
-        size: trNumSize(), alpha: a * 0.9, maxWidth: W * 0.94
-      });
+      text(g.narrow ? 'どの向きでも、速さは 10 で一定' : '横＝10×cos\u03B8・縦＝10×sin\u03B8 → どの向きでも速さは 10 で一定',
+        W * 0.5, H * (g.narrow ? 0.94 : 0.90), {
+          size: trNumSize(), alpha: a * 0.9, maxWidth: W * 0.94
+        });
 
     } else if (step === 2) {
-      /* 3D の回転：立方体のワイヤーフレーム */
-      var phi = TAU * (0.15 + 0.85 * p);
-      var cxc = W * (g.narrow ? 0.42 : 0.40);
+      /* 3D の回転：立方体のワイヤーフレーム＋注目1頂点の回転前→回転後の角度・横縦ガイド */
+      var phi0 = TAU * 0.12;
+      var dPhi = TAU * 0.65 * trCue(p, 0.04, 0.92);
+      var phi = phi0 + dPhi;
+      var cxc = W * (g.narrow ? 0.30 : 0.31);
       var cyc = H * 0.55;
-      var s = Math.min(W * (g.narrow ? 0.10 : 0.11), H * 0.19);
+      var s = Math.min(W * (g.narrow ? 0.088 : 0.098), H * 0.175);
+      /* 回転の円のガイド（底面の円軌道） */
+      var orbit = [];
+      for (i = 0; i <= 48; i++) {
+        var oa = i / 48 * TAU;
+        orbit.push([cxc + Math.cos(oa) * s * 1.65, cyc + s * 1.05 + Math.sin(oa) * s * 0.42]);
+      }
+      inkPts(orbit, { color: C.verm, width: 1.1, jitter: 0.15, seed: 459, alpha: a * 0.42, dash: [4, 4] });
       var V = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
         [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]];
       var E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4],
         [0, 4], [1, 5], [2, 6], [3, 7]];
-      var prj = [];
-      for (i = 0; i < 8; i++) {
-        var cp = Math.cos(phi), sp = Math.sin(phi);
-        var x1 = V[i][0] * cp + V[i][2] * sp;
-        var z1 = -V[i][0] * sp + V[i][2] * cp;
+      var tr4Proj = function (pt3, ang) {
+        var cp = Math.cos(ang), sp = Math.sin(ang);
+        var x1 = pt3[0] * cp + pt3[2] * sp;
+        var z1 = -pt3[0] * sp + pt3[2] * cp;
         var tilt = 0.42;
-        var y1 = V[i][1] * Math.cos(tilt) - z1 * Math.sin(tilt);
-        var z2 = V[i][1] * Math.sin(tilt) + z1 * Math.cos(tilt);
+        var y1 = pt3[1] * Math.cos(tilt) - z1 * Math.sin(tilt);
+        var z2 = pt3[1] * Math.sin(tilt) + z1 * Math.cos(tilt);
         var per = 1 / (1 + z2 * 0.26);
-        prj.push([cxc + x1 * s * per, cyc - y1 * s * per]);
-      }
+        return [cxc + x1 * s * per, cyc - y1 * s * per];
+      };
+      var prj = [];
+      for (i = 0; i < 8; i++) prj.push(tr4Proj(V[i], phi));
       for (i = 0; i < E.length; i++) {
         inkPts([prj[E[i][0]], prj[E[i][1]]], {
-          color: C.ink, width: Math.max(1.2, 1.5 * f), jitter: 0.25, seed: 460 + i, alpha: a * 0.9
+          color: C.ink, width: Math.max(1.2, 1.5 * f), jitter: 0.25, seed: 460 + i, alpha: a * 0.85
         });
       }
-      var deg = (phi / DEG) % 360;
+      /* 注目1頂点（V[5]）の回転前の位置を薄藍で示し、現在位置を朱で強調 */
+      var pBefore = tr4Proj(V[5], phi0);
+      ctx.save();
+      ctx.globalAlpha = a * 0.55;
+      ctx.fillStyle = C.indigo;
+      ctx.beginPath();
+      ctx.arc(pBefore[0], pBefore[1], Math.max(2.6, 3.3 * f), 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = C.verm;
+      ctx.beginPath();
+      ctx.arc(prj[5][0], prj[5][1], Math.max(3.4, 4.4 * f), 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      text('点の集まり', cxc, cyc + s * 1.65, {
+        size: as, color: C.light, alpha: a * 0.9, maxWidth: W * 0.36
+      });
+
+      /* 右側：1頂点を円上で角度だけ回す 2D 拡大図（回転前→回転後の角度と横・縦ガイド） */
+      var rcx = W * (g.narrow ? 0.72 : 0.72);
+      var rcy = H * 0.54;
+      var rr = Math.min(W * (g.narrow ? 0.165 : 0.135), H * 0.23);
+      var rotCirc = [];
+      for (i = 0; i <= 48; i++) rotCirc.push([rcx + Math.cos(i / 48 * TAU) * rr, rcy - Math.sin(i / 48 * TAU) * rr]);
+      inkPts(rotCirc, { color: C.ink, width: 1.2, jitter: 0.2, seed: 468, alpha: a * 0.55 });
+      inkPts([[rcx - rr * 1.12, rcy], [rcx + rr * 1.12, rcy]], {
+        color: C.ink, width: 1, jitter: 0.1, seed: 469, alpha: a * 0.35
+      });
+      inkPts([[rcx, rcy - rr * 1.12], [rcx, rcy + rr * 1.12]], {
+        color: C.ink, width: 1, jitter: 0.1, seed: 470, alpha: a * 0.35
+      });
+      var aStart = 20 * DEG;
+      var aEnd = aStart + dPhi;
+      var bx0 = rcx + Math.cos(aStart) * rr, by0 = rcy - Math.sin(aStart) * rr;
+      var ax1 = rcx + Math.cos(aEnd) * rr, ay1 = rcy - Math.sin(aEnd) * rr;
+      /* 回転前の半径・点 */
+      inkPts([[rcx, rcy], [bx0, by0]], {
+        color: C.indigo, width: 1.2, jitter: 0.12, seed: 476, alpha: a * 0.55, dash: [4, 4]
+      });
+      ctx.save();
+      ctx.globalAlpha = a * 0.7;
+      ctx.fillStyle = C.indigo;
+      ctx.beginPath();
+      ctx.arc(bx0, by0, Math.max(2.6, 3.2 * f), 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      text('回転前', bx0 + as * 0.55, by0, {
+        size: as, align: 'left', color: C.indigo, alpha: a * 0.85, maxWidth: W * 0.18
+      });
+      /* 回転後の半径・点＋横(cos)と縦(sin)のガイド */
+      inkPts([[rcx, rcy], [ax1, ay1]], {
+        color: C.ink, width: Math.max(1.4, 1.7 * f), jitter: 0.15, seed: 477, alpha: a * 0.85
+      });
+      inkPts([[rcx, rcy], [ax1, rcy]], {
+        color: C.indigo, width: Math.max(2.0, 2.5 * f), jitter: 0.15, seed: 478, alpha: a * 0.95
+      });
+      inkPts([[ax1, rcy], [ax1, ay1]], {
+        color: C.verm, width: Math.max(2.0, 2.5 * f), jitter: 0.15, seed: 479, alpha: a * 0.95
+      });
+      if (dPhi > 0.08) {
+        trArc(rcx, rcy, rr * 0.42, -aStart, -aEnd, C.verm, a * 0.9, Math.max(1.5, 1.9 * f));
+      }
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = C.verm;
+      ctx.beginPath();
+      ctx.arc(ax1, ay1, Math.max(3.4, 4.4 * f), 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      text('横(cos)', (rcx + ax1) / 2, rcy + as * 1.25, {
+        size: as, color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: rr * 1.4
+      });
+      text('縦(sin)', ax1 + (ax1 >= rcx ? as * 0.55 : -as * 0.55), (rcy + ay1) / 2, {
+        size: as, align: ax1 >= rcx ? 'left' : 'right', color: C.verm, weight: 700, alpha: a * 0.95, maxWidth: rr * 1.1
+      });
+      text('1つの点の回転（円上の移動）', rcx, rcy - rr - as * 1.5, {
+        size: as, color: C.ink, weight: 700, alpha: a * 0.9, maxWidth: W * 0.44
+      });
+
+      var deg = (dPhi / DEG) % 360;
       if (g.narrow) {
         trValueStrip(['回転角 \u03B8 = ' + deg.toFixed(0) + '\u00B0',
-          'sin ' + trFmt(Math.sin(phi), 2) + ' ／ cos ' + trFmt(Math.cos(phi), 2)], a, H * 0.065);
+          '横(cos) ' + trFmt(Math.cos(aEnd), 2) + ' ／ 縦(sin) ' + trFmt(Math.sin(aEnd), 2)], a, H * 0.065);
       } else {
-        trValueStrip(['回転角 \u03B8 = ' + deg.toFixed(0) + '\u00B0 ／ sin ' + trFmt(Math.sin(phi), 2) +
-          ' ／ cos ' + trFmt(Math.cos(phi), 2)], a, H * 0.09);
+        trValueStrip(['1つの点を円上で \u03B8 = ' + deg.toFixed(0) + '\u00B0 回転 ／ 新しい横(cos) ' + trFmt(Math.cos(aEnd), 2) +
+          ' ／ 縦(sin) ' + trFmt(Math.sin(aEnd), 2)], a, H * 0.085);
       }
-      text(g.narrow ? 'x\u2032 = x cos\u03B8 \u2212 z sin\u03B8'
-        : 'x\u2032 = x cos\u03B8 \u2212 z sin\u03B8 ／ z\u2032 = x sin\u03B8 + z cos\u03B8',
+      text('各点の回転前→回転後を、円上の cos・sin で計算し直す',
         W * 0.5, H * (g.narrow ? 0.94 : 0.90), { size: trNumSize(), alpha: a * 0.9, maxWidth: W * 0.94 });
 
     } else {
-      /* 光の当たり方：面の法線と光の角度 → 明るさ cos\theta */
+      /* 光の当たり方：面の正面を向く矢印と光の角度 → 明るさ cos\theta */
       var alphaDeg = 68 * trCue(p, 0.04, 0.86);
       var ar = alphaDeg * DEG;
       var lx = W * (g.narrow ? 0.50 : 0.46), ly = H * (g.narrow ? 0.60 : 0.60);
@@ -1089,12 +1312,12 @@
         ctx.restore();
       }
       hatchPoly(face, { alpha: a * 0.42, stroke: C.ink, width: Math.max(1.2, 1.5 * f), seed: 471 });
-      /* 法線（面の中心から上） */
+      /* 面の正面を向く矢印 */
       var nx = lx + sw * 0.08, ny = ly - sh * 0.18;
       var nl = Math.min(H * 0.24, sw * 0.66);
       lineWithArrow(nx, ny, nx, ny - nl, C.indigo, Math.max(1.4, 1.8 * f), a);
-      text('法線', nx + as * 0.9, ny - nl * 0.98, {
-        size: as, align: 'left', color: C.indigo, alpha: a, maxWidth: W * 0.2
+      text('面の正面', nx + as * 0.9, ny - nl * 0.98, {
+        size: as, align: 'left', color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.26
       });
       /* 明るさのメーター（左。数値だけより伝わる） */
       var mX = W * 0.075, mW = Math.max(10, W * 0.028);
@@ -1118,18 +1341,23 @@
       text('明るさ', mX + mW * 0.5, mT - as * 1.4, {
         size: as, alpha: a, color: C.light, maxWidth: W * 0.2
       });
-      /* 光の矢印 */
+      /* 光の矢印（右上・表側から面へ向かって差し込む） */
       var ldx = Math.sin(ar) * nl, ldy = -Math.cos(ar) * nl;
-      lineWithArrow(nx - ldx, ny - ldy, nx, ny, C.verm, Math.max(2, 2.6 * f), a);
-      text('光', nx - ldx - as * 0.15, ny - ldy + as * 1.0,
+      lineWithArrow(nx + ldx, ny + ldy, nx, ny, C.verm, Math.max(2, 2.6 * f), a);
+      text('光', nx + ldx + as * 0.65, ny + ldy - as * 0.15,
         { size: as, color: C.verm, alpha: a, maxWidth: W * 0.14 });
       trAngleMark(nx, ny, Math.max(14, nl * 0.34), -Math.PI / 2, -Math.PI / 2 + ar,
         '\u03B8 = ' + alphaDeg.toFixed(0) + '\u00B0', a * 0.95, C.verm, as * 0.9, 0);
       trValueStrip(['明るさ = cos ' + alphaDeg.toFixed(0) + '\u00B0 = ' + trFmt(bright, 2)],
         a, H * (g.narrow ? 0.065 : 0.09));
-      text('光と面の角度が、明るさを決める', W * 0.5, H * (g.narrow ? 0.94 : 0.90), {
-        size: trNumSize(), alpha: a * 0.9, maxWidth: W * 0.94
-      });
+      text(g.narrow ? '正面 0\u00B0で最大、真横 90\u00B0で 0（cos）' : '正面（0\u00B0）で一番明るく、真横（90\u00B0）で暗くなる ＝ cos の性質',
+        W * 0.5, H * (g.narrow ? 0.875 : 0.875), {
+          size: trNumSize(), alpha: a * 0.9, maxWidth: W * 0.94
+        });
+      text('（→ ベクトル単元の「内積」につながる）',
+        W * 0.5, H * (g.narrow ? 0.95 : 0.935), {
+          size: trAxisSize(), color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.94
+        });
     }
   }
 
@@ -1176,93 +1404,159 @@
     var b = tr5Box();
     var i, u, pts, y0, y1;
 
-    if (step === 0 || step === 1) {
-      y0 = b.x0; y1 = b.x1;
-      var mid = (b.yT + b.yB) / 2, amp = (b.yB - b.yT) / 2 * 0.9;
-      if (step === 0) {
-        /* 時間軸（スペクトルでは周波数軸を使うので描かない） */
-        inkPts([[y0, mid], [y1, mid]], {
-          color: C.ink, width: 1.1, jitter: 0.15, seed: 501, alpha: a * 0.55
-        });
-        text('0', y0, b.yB + as * 1.3, { size: as, color: C.light, alpha: a });
-        text('1', (y0 + y1) / 2, b.yB + as * 1.3, { size: as, color: C.light, alpha: a });
-        text('2', y1, b.yB + as * 1.3, { size: as, color: C.light, alpha: a });
-        text('時間', y1, b.yT - as * 1.2, { size: as, color: C.light, alpha: a });
+    if (step === 0) {
+      /* 複雑な音の波を、低い・中くらい・高いの3本のサイン波に分解する */
+      var wx0 = W * (b.narrow ? 0.23 : 0.20);
+      var wx1 = Math.min(W * 0.93, trRightLimit());
+      var revTop = trCue(p, 0.02, 0.28);
+      var rev1 = trCue(p, 0.22, 0.44);
+      var rev2 = trCue(p, 0.36, 0.56);
+      var rev3 = trCue(p, 0.48, 0.68);
+      var cutA = trCue(p, 0.66, 0.92);
+
+      var compFn = function (t) {
+        return 0.65 * Math.sin(TAU * 1.0 * t) +
+          0.38 * Math.sin(TAU * 2.5 * t + 0.5) +
+          0.16 * Math.sin(TAU * 7.0 * t + 1.0);
+      };
+      var lowFn = function (t) { return 0.65 * Math.sin(TAU * 1.0 * t); };
+      var midFn = function (t) { return 0.38 * Math.sin(TAU * 2.5 * t + 0.5); };
+      var hiFn = function (t) { return 0.16 * Math.sin(TAU * 7.0 * t + 1.0); };
+
+      var rowY = [H * 0.26, H * 0.48, H * 0.62, H * 0.76];
+      var ampMain = H * 0.072;
+      var ampSub = H * 0.052;
+
+      trHeading(['複雑な音の波を、単純なサイン波に分解'], a, H * 0.045);
+
+      /* 上段：元の複雑な波 */
+      inkPts([[wx0, rowY[0]], [wx1, rowY[0]]], {
+        color: C.ink, width: 1, jitter: 0.12, seed: 501, alpha: a * 0.35
+      });
+      text('元の音の波', wx0 - as * 0.65, rowY[0], {
+        size: as, align: 'right', color: C.verm, weight: 700, alpha: a, maxWidth: wx0 - W * 0.03
+      });
+      pts = [];
+      for (i = 0; i <= 120; i++) {
+        u = i / 120;
+        if (u > revTop) break;
+        pts.push([lerp(wx0, wx1, u), rowY[0] - ampMain * compFn(u * 2)]);
+      }
+      if (pts.length >= 2) {
+        inkPts(pts, { color: C.verm, width: Math.max(1.9, 2.3 * f), jitter: 0.18, seed: 502, alpha: a });
       }
 
-      if (step === 0) {
-        var K = (p < 0.36) ? 1 : (p < 0.66 ? 3 : 5);
-        var rev = trCue(p, 0.04, 0.9);
-        /* 目標の矩形波（薄い墨の破線） */
+      /* 分解の矢印 */
+      if (rev1 > 0.01) {
+        var midX = (wx0 + wx1) / 2;
+        lineWithArrow(midX, rowY[0] + ampMain + H * 0.012, midX, rowY[1] - ampSub - H * 0.018,
+          C.ink, Math.max(1.3, 1.6 * f), a * rev1 * 0.8);
+        text('分解', midX + as * 0.9, (rowY[0] + ampMain + rowY[1] - ampSub) / 2, {
+          size: as, align: 'left', color: C.ink, weight: 700, alpha: a * rev1 * 0.9
+        });
+      }
+
+      /* 下の3段：低い・中くらい・高いサイン波 */
+      var subRows = [
+        { y: rowY[1], label: '低い波', fn: lowFn, rv: rev1, col: C.indigo, dim: 1 },
+        { y: rowY[2], label: '中くらい', fn: midFn, rv: rev2, col: C.indigo, dim: 1 },
+        { y: rowY[3], label: '高い波', fn: hiFn, rv: rev3, col: C.light, dim: 1 - cutA * 0.55 }
+      ];
+      for (var sr = 0; sr < 3; sr++) {
+        var it = subRows[sr];
+        if (it.rv <= 0.01) continue;
+        inkPts([[wx0, it.y], [wx1, it.y]], {
+          color: C.ink, width: 1, jitter: 0.12, seed: 510 + sr, alpha: a * it.rv * 0.3
+        });
+        text(it.label, wx0 - as * 0.65, it.y, {
+          size: as, align: 'right', color: it.col, weight: 700, alpha: a * it.rv * it.dim,
+          maxWidth: wx0 - W * 0.03
+        });
+        if (sr > 0) {
+          text('+', wx0 - as * 1.4, (subRows[sr - 1].y + it.y) / 2, {
+            size: trNumSize(), color: C.light, weight: 700, alpha: a * it.rv * 0.85
+          });
+        }
         pts = [];
         for (i = 0; i <= 120; i++) {
-          u = 2 * i / 120;
-          pts.push([lerp(y0, y1, i / 120), mid - amp * trSquare(u)]);
+          u = i / 120;
+          if (u > it.rv) break;
+          pts.push([lerp(wx0, wx1, u), it.y - ampSub * it.fn(u * 2)]);
         }
-        inkPts(pts, {
-          color: C.ink, width: 1.1, jitter: 0.1, seed: 502, alpha: a * 0.38, dash: [4, 4]
-        });
-        /* 項を1本ずつ薄く、合計を朱で */
-        var kk;
-        var vis = (p < 0.36) ? 1 : (p < 0.66 ? 2 : 3);
-        var amps = [1, 1 / 3, 1 / 5];
-        for (kk = 0; kk < vis; kk++) {
-          pts = [];
-          for (i = 0; i <= 120; i++) {
-            u = 2 * i / 120;
-            if (i / 120 > rev) break;
-            pts.push([lerp(y0, y1, i / 120), mid - amp * (4 / Math.PI) * amps[kk] * Math.sin((2 * kk + 1) * TAU * u)]);
-          }
+        if (pts.length >= 2) {
           inkPts(pts, {
-            color: C.indigo, width: 1, jitter: 0.15, seed: 510 + kk, alpha: a * 0.30
+            color: it.col, width: Math.max(1.5, 1.9 * f), jitter: 0.15, seed: 515 + sr,
+            alpha: a * it.dim, dash: (sr === 2 && cutA > 0.3) ? [4, 4] : null
           });
         }
-        pts = [];
-        for (i = 0; i <= 120; i++) {
-          u = 2 * i / 120;
-          if (i / 120 > rev) break;
-          pts.push([lerp(y0, y1, i / 120), mid - amp * trFourier(u, K)]);
-        }
-        inkPts(pts, { color: C.verm, width: Math.max(1.9, 2.3 * f), jitter: 0.2, seed: 520, alpha: a });
-        trValueStrip(['サイン波 ' + K + ' 本の重ね合わせ ／ K = ' + K], a,
-          H * (b.narrow ? 0.055 : 0.075));
-        trCaption(b.narrow ? ['MP3・写真の圧縮・Wi-Fi も', 'この分解と合体で成り立つ']
-          : ['MP3・写真の圧縮・Wi-Fi も、この分解と合体で成り立つ'],
-          a * 0.9);
-
-      } else {
-        /* スペクトル：周波数ごとの棒 */
-        var bars = 6, bx0 = b.x0, bx1 = b.x1;
-        var baseY = b.yB;
-        var hmax = (b.yB - b.yT) * 0.88;
-        inkPts([[bx0, baseY], [bx1, baseY]], {
-          color: C.ink, width: Math.max(1.2, 1.4 * f), jitter: 0.2, seed: 531, alpha: a * 0.8
-        });
-        inkPts([[bx0, baseY], [bx0, baseY - hmax - as]], {
-          color: C.ink, width: Math.max(1.2, 1.4 * f), jitter: 0.2, seed: 532, alpha: a * 0.8
-        });
-        var bw = (bx1 - bx0) / bars;
-        for (i = 0; i < bars; i++) {
-          var rvB = trCue(p, 0.05 + i * 0.1, 0.2 + i * 0.1);
-          var hgt = hmax * (1 / (2 * i + 1)) * rvB;
-          var xx = bx0 + bw * (i + 0.28), ww = bw * 0.44;
-          if (hgt > 0.5) {
-            hatchPoly([[xx, baseY], [xx + ww, baseY], [xx + ww, baseY - hgt], [xx, baseY - hgt]], {
-              alpha: a * 0.9, verm: false, stroke: C.indigo, width: 1.2, seed: 540 + i
-            });
-          }
-          text((2 * i + 1) + 'f', xx + ww / 2, baseY + as * 1.15, {
-            size: as, color: C.light, alpha: a, maxWidth: bw * 0.9
-          });
-        }
-        text('振幅', bx0 - as * 0.45, b.yT + as * 0.2, {
-          size: as, align: 'right', color: C.light, alpha: a
-        });
-        trValueStrip(['横軸が周波数、棒の高さが成分の強さ'], a,
-          H * (b.narrow ? 0.055 : 0.075));
-        trCaption(b.narrow ? ['1・3・5・7… の奇数倍', 'だけが残る']
-          : ['1・3・5・7… の奇数倍だけが残る'], a * 0.9);
       }
+
+      /* 高い波を少し削る（MP3の説明） */
+      if (cutA > 0.01) {
+        text(b.narrow ? '聞こえない高い波を削る → MP3' : '聞こえない高い波を少し削ってデータを軽くする（MP3）',
+          W * 0.5, H * 0.90, {
+            size: trNumSize(), color: C.verm, weight: 700, alpha: a * cutA, maxWidth: W * 0.94
+          });
+      }
+
+    } else if (step === 1) {
+      /* スペクトル：横軸＝低い音→高い音（周波数）、棒の高さ＝どれくらい混ざっているか */
+      var bars = 6, bx0 = b.x0, bx1 = b.x1;
+      var baseY = b.yB - H * 0.02;
+      var hmax = (baseY - b.yT) * 0.86;
+      var heights = [0.88, 0.62, 0.72, 0.40, 0.24, 0.11];
+      var bLabels = b.narrow
+        ? ['低', '', '中', '', '高', '超高']
+        : ['とても低い', '低い', 'やや低い', '中くらい', '高い', 'とても高い'];
+
+      inkPts([[bx0, baseY], [bx1, baseY]], {
+        color: C.ink, width: Math.max(1.2, 1.4 * f), jitter: 0.2, seed: 531, alpha: a * 0.8
+      });
+      inkPts([[bx0, baseY], [bx0, baseY - hmax - as]], {
+        color: C.ink, width: Math.max(1.2, 1.4 * f), jitter: 0.2, seed: 532, alpha: a * 0.8
+      });
+      var bw = (bx1 - bx0) / bars;
+      var pickA = trCue(p, 0.56, 0.84);
+      var pickIdx = 2; /* 取り出す1本のハイライト対象 */
+      for (i = 0; i < bars; i++) {
+        var rvB = trCue(p, 0.05 + i * 0.1, 0.22 + i * 0.1);
+        var hgt = hmax * heights[i] * rvB;
+        var xx = bx0 + bw * (i + 0.24), ww = bw * 0.52;
+        var isPick = (i === pickIdx && pickA > 0.05);
+        if (hgt > 0.5) {
+          hatchPoly([[xx, baseY], [xx + ww, baseY], [xx + ww, baseY - hgt], [xx, baseY - hgt]], {
+            alpha: a * (isPick ? 1 : (pickA > 0.3 ? 0.55 : 0.9)),
+            verm: isPick, stroke: isPick ? C.verm : C.indigo,
+            width: isPick ? 2.1 : 1.3, seed: 540 + i
+          });
+        }
+        if (bLabels[i]) {
+          text(bLabels[i], xx + ww / 2, baseY + as * 1.25, {
+            size: as, color: isPick ? C.verm : C.light, weight: isPick ? 700 : 600, alpha: a, maxWidth: bw * 1.1
+          });
+        }
+      }
+      /* 1本ハイライトの引き出し注記（声の識別・電波の取り出し） */
+      if (pickA > 0.01) {
+        var pxPick = bx0 + bw * (pickIdx + 0.5);
+        var pyPick = baseY - hmax * heights[pickIdx];
+        lineWithArrow(pxPick + bw * 0.65, pyPick - as * 1.9, pxPick + bw * 0.08, pyPick - as * 0.25,
+          C.verm, Math.max(1.3, 1.6 * f), a * pickA);
+        text(b.narrow ? '欲しい波だけ取り出す' : '声の識別・Wi-Fiやラジオ電波の取り出し',
+          Math.min(bx1, pxPick + bw * 0.72), pyPick - as * 2.2, {
+            size: as, align: b.narrow ? 'center' : 'left', color: C.verm, weight: 700,
+            alpha: a * pickA, maxWidth: (bx1 - pxPick) * 1.15
+          });
+      }
+      text('混ざり具合', bx0 - as * 0.45, b.yT + as * 0.2, {
+        size: as, align: 'right', color: C.light, alpha: a, maxWidth: bx0 - W * 0.02
+      });
+      text('低い波  →  高い波（周波数：1秒間の揺れの回数）', (bx0 + bx1) / 2, baseY + as * 2.7, {
+        size: as, color: C.ink, weight: 700, alpha: a * 0.85, maxWidth: bx1 - bx0
+      });
+      trHeading(['周波数ごとの棒グラフで、欲しい波を取り出す'], a, H * 0.045);
+      trCaption(b.narrow ? ['声の識別・電波の取り出しに活躍']
+        : ['声の識別や、Wi-Fi・ラジオの電波から欲しい信号だけを取り出せる'], a * 0.92, C.verm);
 
     } else {
       /* 潮の満ち引きと交流電気：自然のリズム */
@@ -1332,11 +1626,12 @@
       ctx.arc(dotX, dotY, Math.max(2.2, 2.9 * f), 0, TAU);
       ctx.fill();
       ctx.restore();
-      trValueStrip(b.narrow ? ['潮位 1.2 + 0.8 sin(\u03C9t)', '12.4 時間でひと往復']
-        : ['潮位 1.2 + 0.8 sin(\u03C9t) ／ 12.4 時間でひと往復'], a,
+      trValueStrip(b.narrow ? ['一定のリズムで繰り返すサイン波', '約12.4時間でひと往復']
+        : ['一定のリズムで繰り返すサイン波 ／ 約12.4時間でひと往復'], a,
         H * (b.narrow ? 0.055 : 0.075));
       trCaption(b.narrow ? ['潮の満ち引き・交流電気・季節の気温も', '三角関数の波']
         : ['潮の満ち引き・交流電気・季節の気温も、三角関数の波'], a * 0.9);
+      y0 = 0; y1 = 0;
     }
   }
 
@@ -1483,8 +1778,8 @@
   var TR6_K1_T = [5600, 10040, 14260];
   var TR6_K2_T = [300, 6640];
   var TR6_EX_T = [
-    4460, 5800, 7260, 8700, 10300, 11980, 13480, 15020, 16700, 18340, 19980, 21240,
-    22620, 24180, 25540, 26760, 28160, 29860, 31440, 32860, 34580, 36300, 37560, 38880
+    3920, 4840, 5880, 7140, 8390, 9600, 10810, 11970, 13340, 14520, 15750, 16570,
+    17870, 18960, 19950, 20740, 21760, 23160, 24270, 25390, 26640, 27920, 28790, 29930
   ];
 
   var TR6_EX_LABELS = [
@@ -2193,7 +2488,7 @@
   var TR6_TYPE_TEXT = [
     ['距離を測る', '測量・GPS'],
     ['回転と向き', 'ゲーム・3D'],
-    ['波を表す', '音・光・電気'],
+    ['波を表す', '音・潮・電気'],
     ['波を分解', '圧縮・通信'],
     ['周期を読む', '潮・季節']
   ];
@@ -2266,13 +2561,13 @@
     }
     if (k === 'tp') {
       var d = tr3DeltaDeg();
-      return 'ズレ \u03B4 = ' + d + '\u00B0 ／ 合成波の大きさ ' + trFmt(tr3SumSize(), 2);
+      return '波のズレ ' + d + '\u00B0 ／ 合体した波の大きさ ' + trFmt(tr3SumSize(), 2) + '倍';
     }
     if (k === 'td') {
       var th2 = ((S.tr4Theta % 360) + 360) % 360;
       var r2 = th2 * DEG;
-      return '\u03B8 = ' + th2 + '\u00B0 ／ vx = ' + trFmt(10 * Math.cos(r2), 1) +
-        ' ／ vy = ' + trFmt(10 * Math.sin(r2), 1);
+      return '\u03B8 = ' + th2 + '\u00B0 ／ 横の速さ ' + trFmt(10 * Math.cos(r2), 1) +
+        ' ／ 縦の速さ ' + trFmt(10 * Math.sin(r2), 1);
     }
     return '';
   }
@@ -2358,14 +2653,14 @@
     },
     tp: {
       title: '波のズレを動かしてみよう',
-      hint: 'スライダー（または ← → キー）で位相のズレを変えると、波が強め合ったり、ぴたりと消えたりします。',
+      hint: 'スライダー（または ← → キー）で波のズレを変えると、波が強め合ったり、ぴたりと消えたりします。',
       slider: {
-        box: stageSlider, range: nRange, labelEl: nLabel, labelText: '位相のズレ \u03B4',
+        box: stageSlider, range: nRange, labelEl: nLabel, labelText: '波のズレ',
         min: 0, max: 180, step: 5,
         get: function () { return tr3DeltaDeg(); },
         set: function (v) { tr3SetDelta(v); },
         format: function (v) { return String(tr3DeltaDeg()); },
-        valueText: function () { return 'ズレ ' + tr3DeltaDeg() + '度、合成波の大きさ ' + trFmt(tr3SumSize(), 2); }
+        valueText: function () { return '波のズレ ' + tr3DeltaDeg() + '度、合体した波の大きさ ' + trFmt(tr3SumSize(), 2) + '倍'; }
       },
       onShow: function () { if (nValue) nValue.textContent = tr3DeltaDeg() + '\u00B0'; },
       readout: function () { trSyncReadout(); }
@@ -2391,159 +2686,159 @@
   var STEPS_TRIG = [
     /* ---- Scene 1：届かない高さを測る ---- */
     {
-      id: 'tr1-tree', unit: 'trig', scene: 1, dur: 8500, voiceAt: 0.3, subCues: [],
+      id: 'tr1-tree', unit: 'trig', scene: 1, dur: 8500, voiceAt: 0.3,
       speech: '高い木や山の高さ。巻き尺で直接測るのは大変ですが、離れた距離と見上げる角度なら、地上で測れます。',
       enter: function () { tr1Enter(0); },
       tick: function (p, ms) { tr1Tick(0, ms); }
     },
     {
-      id: 'tr1-ratio', unit: 'trig', scene: 1, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '直角三角形は、角度が同じなら、大きくしても小さくしても、へんの長さの比が変わりません。この比が、サイン、コサイン、タンジェントです。',
+      id: 'tr1-ratio', unit: 'trig', scene: 1, dur: 10000, voiceAt: 0.3,
+      speech: '直角三角形は、角度が同じなら、大きくしても小さくしても、辺の長さの比が変わりません。斜めに対する高さがサイン、底辺がコサイン、底辺に対する高さがタンジェントです。',
       enter: function () { tr1Enter(1); },
       tick: function (p, ms) { tr1Tick(1, ms); }
     },
     {
-      id: 'tr1-calc', unit: 'trig', scene: 1, dur: 9000, voiceAt: 0.3, subCues: [],
+      id: 'tr1-calc', unit: 'trig', scene: 1, dur: 6400, voiceAt: 0.3,
       speech: 'だから、距離にタンジェントをかけるだけで、登らなくても高さが計算できるんです。',
       enter: function () { tr1Enter(2); },
       tick: function (p, ms) { tr1Tick(2, ms); }
     },
     {
-      id: 'tr1-survey', unit: 'trig', scene: 1, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '昔の日本地図づくりも、今のGPSの測位も、三角形をつないで距離を割り出す、三角測量が土台になっています。',
+      id: 'tr1-survey', unit: 'trig', scene: 1, dur: 9000, voiceAt: 0.3,
+      speech: '直接歩けない遠くの山の位置も測れます。距離が分かっている二つの地点から目標を見る角度をそれぞれ測れば、三角形の形が一つに決まり、山までの距離と位置が計算できるんです。こうして三角形をつなげて地図を作るのが三角測量で、今の位置測位の考え方の土台になっています。',
       enter: function () { tr1Enter(3); },
       tick: function (p, ms) { tr1Tick(3, ms); }
     },
     {
-      id: 'tr1-roof', unit: 'trig', scene: 1, dur: 10800, voiceAt: 0.3, subCues: [],
-      speech: '屋根の傾きは、水平に対する角度で決まります。同じ高さでも、急な屋根ほど材料が多く必要なんです。',
+      id: 'tr1-roof', unit: 'trig', scene: 1, dur: 10800, voiceAt: 0.3,
+      speech: '家の設計でも三角比が使われます。たとえば家の横幅を10メートルとすると、屋根の傾きとコサインを使って斜めの長さを先に計算できます。同じ横幅10メートルでも、角度を20度から45度へ急にするほど斜めが伸びて、必要な材料が多くなる見積もりまで立てられるんです。',
       enter: function () { tr1Enter(4); },
       tick: function (p, ms) { tr1Tick(4, ms); }
     },
     /* ---- Scene 2：円が回ると、波が生まれる ---- */
     {
-      id: 'tr2-circle', unit: 'trig', scene: 2, dur: 8500, voiceAt: 0.4, subCues: [],
-      speech: '今度は、観覧車のように円の上をぐるぐる回る点を考えましょう。横の位置がコサイン、高さがサインです。',
+      id: 'tr2-circle', unit: 'trig', scene: 2, dur: 8500, voiceAt: 0.4,
+      speech: '今度は、半径が1の円の上をぐるぐる回る点を考えましょう。円の中に直角三角形を作ると、斜めが1なので、横の位置がそのままコサイン、高さがそのままサインになるんです。',
       enter: function () { tr2Enter(0); },
       tick: function (p, ms) { tr2Tick(0, ms); }
     },
     {
-      id: 'tr2-wave', unit: 'trig', scene: 2, dur: 9500, voiceAt: 0.3, subCues: [],
+      id: 'tr2-wave', unit: 'trig', scene: 2, dur: 9500, voiceAt: 0.3,
       speech: '円を回しながら、その高さを右へ時間の流れに沿って記録すると、きれいな波が現れます。これがサイン波です。',
       enter: function () { tr2Enter(1); },
       tick: function (p, ms) { tr2Tick(1, ms); }
     },
     {
-      id: 'tr2-play', unit: 'trig', scene: 2, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'tr2-play', unit: 'trig', scene: 2, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'ta',
       speech: '円の上の点を動かして、角度と波の高さがどうつながるか、確かめてみましょう。',
       enter: function () { tr2Enter(2); },
       tick: function (p, ms) { tr2Tick(2, ms); }
     },
     {
-      id: 'tr2-params', unit: 'trig', scene: 2, dur: 9000, voiceAt: 0.3, subCues: [],
+      id: 'tr2-params', unit: 'trig', scene: 2, dur: 9000, voiceAt: 0.3,
       speech: '波の高さや細かさを変えれば、ゆったりした揺れから、細かな振動まで、あらゆる波を式で表せます。',
       enter: function () { tr2Enter(3); },
       tick: function (p, ms) { tr2Tick(3, ms); }
     },
     /* ---- Scene 3：音を足して、つくる・消す ---- */
     {
-      id: 'tr3-sound', unit: 'trig', scene: 3, dur: 8500, voiceAt: 0.3, subCues: [],
+      id: 'tr3-sound', unit: 'trig', scene: 3, dur: 8500, voiceAt: 0.3,
       speech: '音の正体は空気の波です。高い音ほど波が細かく、大きな音ほど波の振れ幅が大きくなります。',
       enter: function () { tr3Enter(0); },
       tick: function (p, ms) { tr3Tick(0, ms); }
     },
     {
-      id: 'tr3-synth', unit: 'trig', scene: 3, dur: 9500, voiceAt: 0.3, subCues: [],
+      id: 'tr3-synth', unit: 'trig', scene: 3, dur: 7000, voiceAt: 0.3,
       speech: '楽器の豊かな音色も、実は単純なサイン波を何本も足し合わせてできています。',
       enter: function () { tr3Enter(1); },
       tick: function (p, ms) { tr3Tick(1, ms); }
     },
     {
-      id: 'tr3-play', unit: 'trig', scene: 3, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'tr3-play', unit: 'trig', scene: 3, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'tp',
-      speech: '二つ目の波のズレを動かして、波が強め合ったり、ぴたりと消えたりする瞬間を探してみましょう。',
+      speech: '同じ位置で波の高さを足し合わせます。1周期を360度として、二つ目の波をちょうど半分の180度ずらすと山と谷が重なり、打ち消し合って音がぴたりと消えます。ズレを動かして確かめてみましょう。',
       enter: function () { tr3Enter(2); },
       tick: function (p, ms) { tr3Tick(2, ms); }
     },
     {
-      id: 'tr3-nc', unit: 'trig', scene: 3, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '逆向きの波をぶつけて雑音を打ち消す、ノイズキャンセリングイヤホンも、この波の足し算を使っているんです。',
+      id: 'tr3-nc', unit: 'trig', scene: 3, dur: 9000, voiceAt: 0.3,
+      speech: '外の騒音をマイクで拾い、山と谷をひっくり返した逆向きの波を同時に出して打ち消す、ノイズキャンセリングイヤホンもこの仕組みです。',
       enter: function () { tr3Enter(3); },
       tick: function (p, ms) { tr3Tick(3, ms); }
     },
     /* ---- Scene 4：ゲームとCGの動きを操る ---- */
     {
-      id: 'tr4-move', unit: 'trig', scene: 4, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: 'ゲームのキャラクターを斜めに動かすとき、横の移動はコサイン、縦の移動はサインで分けます。こうすると、どの向きでも同じ速さで進めます。',
+      id: 'tr4-move', unit: 'trig', scene: 4, dur: 9500, voiceAt: 0.3,
+      speech: 'ゲームのキャラクターを斜めに動かすとき、右と上に同じだけ進むと斜めだけ約1.4倍速くなってしまいます。そこで横をコサイン、縦をサインで分けると、どの向きでも同じ速さで進めるんです。',
       enter: function () { tr4Enter(0); },
       tick: function (p, ms) { tr4Tick(0, ms); }
     },
     {
-      id: 'tr4-play', unit: 'trig', scene: 4, dur: 7000, voiceAt: 0.3, subCues: [],
+      id: 'tr4-play', unit: 'trig', scene: 4, dur: 7000, voiceAt: 0.3,
       interactive: true, interactiveKind: 'td',
       speech: 'キャラクターの向きをぐるっと回して、横と縦の成分がどう入れ替わるか試してみましょう。',
       enter: function () { tr4Enter(1); },
       tick: function (p, ms) { tr4Tick(1, ms); }
     },
     {
-      id: 'tr4-rot', unit: 'trig', scene: 4, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '写真や3Dモデルの回転も、サインとコサインを組み合わせた計算で、すべての点の位置を正確に動かしています。',
+      id: 'tr4-rot', unit: 'trig', scene: 4, dur: 9000, voiceAt: 0.3,
+      speech: '写真や3Dモデルは、たくさんの『点の集まり』でできています。画面の中で物体をくるっと回すには、それぞれの点を円の上で角度だけ動かした新しい横と縦の位置を計算し直す必要があります。円上の位置を表すサインとコサインが、ここでも大活躍しているんです。',
       enter: function () { tr4Enter(2); },
       tick: function (p, ms) { tr4Tick(2, ms); }
     },
     {
-      id: 'tr4-light', unit: 'trig', scene: 4, dur: 8600, voiceAt: 0.3, subCues: [],
-      speech: 'CGの物体が明るく見えるかどうかも、光の向きと面の向きがつくる角度のコサインで決まります。',
+      id: 'tr4-light', unit: 'trig', scene: 4, dur: 11200, voiceAt: 0.3,
+      speech: 'CGで物の明るさを描くときも使います。光は正面から当たると一番明るく、斜めになるほど暗くなりますよね。面の正面を向く矢印と光の角度を測ると、0度で1、90度で0になるコサインの数値が、そのまま明るさを表してくれるんです。実はこの、2つの矢印の向きとコサインを組み合わせる計算が、あとの『ベクトル』の単元で学ぶ『内積』そのものにつながっているんです。',
       enter: function () { tr4Enter(3); },
       tick: function (p, ms) { tr4Tick(3, ms); }
     },
     /* ---- Scene 5：見えない波を分解し、自然を読む ---- */
     {
-      id: 'tr5-fourier', unit: 'trig', scene: 5, dur: 10500, voiceAt: 0.3, subCues: [],
-      speech: 'どんなに複雑な波でも、たくさんのサイン波に分解できます。音楽のエムピースリーや写真の圧縮、スマホの電波通信は、この分解と合体で成り立っています。',
+      id: 'tr5-fourier', unit: 'trig', scene: 5, dur: 10500, voiceAt: 0.3,
+      speech: '音楽をそのままデータにすると容量がとても大きくなります。そこでどんなに複雑な音の波も、高さの違う単純なサイン波の足し算に分解し、人の耳に聞こえない高い波を少し削って軽くするんです。これが音楽の圧縮、MP3の仕組みです。',
       enter: function () { tr5Enter(0); },
       tick: function (p, ms) { tr5Tick(0, ms); }
     },
     {
-      id: 'tr5-spectrum', unit: 'trig', scene: 5, dur: 10900, voiceAt: 0.3, subCues: [],
-      speech: '分解した波を、横軸を周波数にして棒グラフに並べると、どの高さの音がどれだけ含まれているかが一目で分かります。',
+      id: 'tr5-spectrum', unit: 'trig', scene: 5, dur: 10900, voiceAt: 0.3,
+      speech: '分解した波を、1秒間の揺れの回数、つまり『周波数』ごとに棒グラフへ並べると、どの高さの波がどれだけ混ざっているか一目で分かります。これを使えば、スマホの音声認識や、飛び交うWi-Fiやラジオの電波から欲しい信号だけを取り出すこともできるんです。',
       enter: function () { tr5Enter(1); },
       tick: function (p, ms) { tr5Tick(1, ms); }
     },
     {
-      id: 'tr5-nature', unit: 'trig', scene: 5, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '潮の満ち引きや季節の気温、家庭に届く交流の電気も、すべて三角関数の波。繰り返す自然のリズムを、数式で予測できるんです。',
+      id: 'tr5-nature', unit: 'trig', scene: 5, dur: 10000, voiceAt: 0.3,
+      speech: '波は音だけではありません。潮の満ち引きや季節の気温、向きが交互に入れ替わりながら家庭に届く交流の電気も、すべて三角関数の波。繰り返す自然のリズムを、数式で予測できるんです。',
       enter: function () { tr5Enter(2); },
       tick: function (p, ms) { tr5Tick(2, ms); }
     },
     /* ---- Scene 6：角度と波で世界を読み解く ---- */
     {
-      id: 'tr6-recap', unit: 'trig', scene: 6, dur: 14000, voiceAt: 0.3, subCues: [],
+      id: 'tr6-recap', unit: 'trig', scene: 6, dur: 13300, voiceAt: 0.3,
       speech: '木の測量、円とサイン波、音の打ち消し、ゲームの回転、電波の分解、潮の満ち引き。どれも三角比と三角関数が働いていました。',
       enter: function () { tr6Enter(0); },
       tick: function (p, ms) { tr6Tick(0, ms); }
     },
     {
-      id: 'tr6-kinds-1', unit: 'trig', scene: 6, dur: 16000, voiceAt: 0.3, subCues: [],
-      speech: '三角比と三角関数の使い方は、大きく五つあります。一つ目は、角度から遠い距離や高さを測ること。二つ目は、円運動や回転を計算すること。三つ目は、音や光などの波を表すこと。',
+      id: 'tr6-kinds-1', unit: 'trig', scene: 6, dur: 16000, voiceAt: 0.3,
+      speech: '三角比や三角関数の使い方は、大きく五つあります。一つ目は、角度から遠い距離や高さを測ること。二つ目は、円運動や回転を計算すること。三つ目は、音や潮の満ち引きなどの波を表すこと。',
       enter: function () { tr6Enter(1); },
       tick: function (p, ms) { tr6Tick(1, ms); }
     },
     {
-      id: 'tr6-kinds-2', unit: 'trig', scene: 6, dur: 13500, voiceAt: 0.3, subCues: [],
+      id: 'tr6-kinds-2', unit: 'trig', scene: 6, dur: 10900, voiceAt: 0.3,
       speech: '四つ目は、複雑な波を単純な波に分解して圧縮や通信に使うこと。五つ目は、繰り返す自然のリズムを予測することです。',
       enter: function () { tr6Enter(2); },
       tick: function (p, ms) { tr6Tick(2, ms); }
     },
     {
-      id: 'tr6-many', unit: 'trig', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
+      id: 'tr6-many', unit: 'trig', scene: 6, dur: 26500, voiceAt: 0.3,
       speech: '角度や波や回転がある場所なら、なんでも。測量、地図作成、GPS、屋根の勾配、橋の設計、天体の距離、楽器の音、消音イヤホン、音楽圧縮、画像圧縮、Wi-Fi、ラジオ波。交流電気、心電図、脳波、地震波、潮の満ち引き、日の出時刻、ゲーム移動、3D回転、ロボット関節、レーダー、MRI、太陽光角度。',
       enter: function () { tr6Enter(3); },
       tick: function (p, ms) { tr6Tick(3, ms); }
     },
     {
-      id: 'tr6-close', unit: 'trig', scene: 6, dur: 13500, voiceAt: 0.5, subCues: [],
+      id: 'tr6-close', unit: 'trig', scene: 6, dur: 11300, voiceAt: 0.5,
       speech: '三角形から始まり、やがて宇宙を満たす波までをつなぐ言葉。三角関数は、角度とリズムで世界を読み解く道具なんです。',
       enter: function () { tr6Enter(4); },
       tick: function (p, ms) { tr6Tick(4, ms); }

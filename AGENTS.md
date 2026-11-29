@@ -130,7 +130,7 @@ clasp.cmd -A "<AUTH_FILE>" login                          # 専用authの再認�
 
 ## 検証方法（site を含む）
 
-- app14のナレーションは生成前にVOICEVOXの `kana` で発音監査し、誤読しやすい語は言い換える（既知例: `docs/app14-発音チェック.md`）。キャンバス文字は軸11px・主要数値14px・見出し16px以上（1280）を守る。
+- app14のナレーションは Gemini 3.8 Flash TTS（奇数単元: 女性 `ja-jp-storyteller-1` / 偶数単元＋7.5: 男性 `ja-jp-tutor-4`、`-19.5 dBFS` ノーマライズ、男性単元は再生側 1.1 倍スロー）で生成し、新規・差替音声は直接聴取して発音・抑揚を確認する（旧 VOICEVOX 発音監査の履歴は `docs/app14-発音チェック.md`、今後の単元別改修順は `docs/app14-難易度ランキング.md`）。キャンバス文字は軸11px・主要数値14px・見出し16px以上（1280）を守る。
 
 ### オフラインテスト（`scripts/tests`）
 

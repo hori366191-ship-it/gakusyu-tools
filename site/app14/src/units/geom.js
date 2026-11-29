@@ -15,22 +15,22 @@
   /*   audio/nemo/gm*.mp3 のサイズから算出。作り直したらここを更新する。   */
   /* ------------------------------------------------------------------ */
   var GM_AUDIO = {
-    'gm1-coord': 7740, 'gm1-line': 9084, 'gm1-eq': 11892, 'gm1-circle': 6468,
-    'gm2-hit': 9276, 'gm2-cond': 11412, 'gm2-dist': 9084, 'gm2-play': 6780,
-    'gm3-region': 13608, 'gm3-lp': 12672, 'gm3-integer': 8484, 'gm3-play': 6108,
-    'gm4-bisect': 10812, 'gm4-voronoi': 10860, 'gm4-play': 6180,
-    'gm5-radio': 10836, 'gm5-gps': 9132, 'gm5-lane': 10548,
-    'gm6-recap': 13356, 'gm6-kinds-1': 18372, 'gm6-kinds-2': 10764,
-    'gm6-many': 42660, 'gm6-close': 9756
+    'gm1-coord': 7728, 'gm1-line': 12360, 'gm1-eq': 13176, 'gm1-circle': 16608,
+    'gm2-hit': 9744, 'gm2-cond': 10152, 'gm2-dist': 11904, 'gm2-play': 6840,
+    'gm3-region': 19416, 'gm3-lp': 21600, 'gm3-integer': 13344, 'gm3-play': 6120,
+    'gm4-bisect': 10728, 'gm4-voronoi': 14040, 'gm4-play': 8808,
+    'gm5-radio': 10056, 'gm5-gps': 18144, 'gm5-lane': 11376,
+    'gm6-recap': 13272, 'gm6-kinds-1': 17400, 'gm6-kinds-2': 11448,
+    'gm6-many': 31152, 'gm6-close': 11640
   };
 
   /* 各ステップの設計尺（ms） */
   var GM_DUR = {
-    1: [9500, 16000, 10000, 16000],
-    2: [10000, 9000, 16000, 7500],
-    3: [10500, 9500, 16000, 7500],
-    4: [9500, 9500, 7500],
-    5: [9500, 16000, 10000],
+    1: [8300, 13000, 13800, 17200],
+    2: [10300, 10800, 12500, 7400],
+    3: [20000, 22200, 13900, 6900],
+    4: [11300, 14600, 9400],
+    5: [10700, 18700, 12000],
     6: [14000, 16000, 13500, 26500, 13500]
   };
 
@@ -375,15 +375,15 @@
       }
     }
     if (tri > 0.01) {
-      /* 傾きの三角形：横3・縦3 */
+      /* 傾きの三角形：横の増え方3・縦の増え方3 */
       inkPts([[g.px(A[0]), g.py(A[1])], [g.px(B[0]), g.py(A[1])], [g.px(B[0]), g.py(B[1])]], {
         color: C.light, width: Math.max(1.1, 1.3 * f), jitter: 0.15, seed: 22,
         alpha: a * tri * 0.9, dash: [5, 4]
       });
-      text('Δx = 3', (g.px(A[0]) + g.px(B[0])) / 2, g.py(A[1]) + s * 1.35, {
+      text('横 +3', (g.px(A[0]) + g.px(B[0])) / 2, g.py(A[1]) + s * 1.35, {
         size: s, color: C.light, alpha: a * tri, maxWidth: g.u * 3
       });
-      text('Δy = 3', g.px(B[0]) + s * 0.6, (g.py(A[1]) + g.py(B[1])) / 2, {
+      text('縦 +3', g.px(B[0]) + s * 0.6, (g.py(A[1]) + g.py(B[1])) / 2, {
         size: s, color: C.light, alpha: a * tri, align: 'left', maxWidth: W * 0.2
       });
     }
@@ -392,10 +392,21 @@
     for (i = 0; i < 2; i++) {
       if (pts[i][2] <= 0.01) continue;
       gmDot(g.px(pts[i][0]), g.py(pts[i][1]), Math.max(2.6, 3.6 * f), C.verm, a * pts[i][2]);
-      text(names[i], g.px(pts[i][0]) + (i === 0 ? -s * 0.8 : s * 0.8), g.py(pts[i][1]) - s * 1.4, {
-        size: s, color: C.ink, alpha: a * pts[i][2], align: i === 0 ? 'right' : 'left',
-        maxWidth: W * 0.22
-      });
+      if (i === 0) {
+        text(names[i], g.px(pts[i][0]) - s * 0.7, g.py(pts[i][1]) - s * 2.4, {
+          size: s, color: C.ink, alpha: a * pts[i][2], align: 'right',
+          maxWidth: W * 0.22
+        });
+        text('切片 1', g.px(pts[i][0]) - s * 0.7, g.py(pts[i][1]) - s * 1.1, {
+          size: s, color: C.verm, alpha: a * pts[i][2], align: 'right', weight: 700,
+          maxWidth: W * 0.22
+        });
+      } else {
+        text(names[i], g.px(pts[i][0]) + s * 0.8, g.py(pts[i][1]) - s * 1.4, {
+          size: s, color: C.ink, alpha: a * pts[i][2], align: 'left',
+          maxWidth: W * 0.22
+        });
+      }
     }
     if (pred > 0.01) {
       gmDot(g.px(Cc[0]), g.py(Cc[1]), Math.max(2.4, 3.2 * f), C.verm, a * pred);
@@ -408,7 +419,8 @@
       });
     }
     gmPanel(L, [
-      '傾き = Δy ÷ Δx = 3 ÷ 3 = 1',
+      '傾き = 縦の増え方 ÷ 横の増え方',
+      '傾き = 3 ÷ 3 = 1',
       { text: 'y = x + 1（切片は 1）', color: C.verm, weight: 700 },
       '式があれば、先の点も計算できる'
     ], a);
@@ -461,39 +473,73 @@
 
   function gmS1Circle(g, a, p, L) {
     var f = gmF(), s = gmAxSize();
-    var grow = gmCue(p, 0.04, 0.66);
-    var spoke = gmCue(p, 0.30, 0.72);
-    var lab = gmCue(p, 0.66, 0.9);
+    var grow = gmCue(p, 0.04, 0.45);
+    var tri = gmCue(p, 0.34, 0.68);
+    var lab = gmCue(p, 0.60, 0.86);
     gmHeading(['円は、中心から等距離の点の集まり'], a);
     var cx = g.px(3), cy = g.py(2), r = 2 * g.u;
     gmDot(cx, cy, Math.max(2, 2.8 * f), C.ink, a * gmCue(p, 0.02, 0.14));
+    text('中心 (3, 2)', cx - s * 0.4, cy + s * 1.45, {
+      size: s, color: C.ink, alpha: a * gmCue(p, 0.04, 0.2), align: 'right', maxWidth: W * 0.28
+    });
     var pts = gmCirclePts(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + TAU, 90);
     inkPts(partial(pts, grow), {
       color: C.verm, width: Math.max(1.8, 2.2 * f), jitter: 0.22, seed: 41, alpha: a
     });
-    var i, ang, k;
-    for (i = 0; i < 6; i++) {
-      var at = i / 6;
-      if (spoke < at) break;
-      ang = -Math.PI / 2 + TAU * at;
-      k = clamp((spoke - at) * 6, 0, 1);
-      inkPts([[cx, cy], [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r]], {
-        color: C.indigo, width: Math.max(1, 1.3 * f), jitter: 0.2, seed: 42 + i,
-        alpha: a * k * 0.85
+    /* 中心 (3, 2) と円周の点 (4.6, 3.2) を結ぶ直角三角形（横差1.6・縦差1.2・半径2） */
+    var qx = g.px(4.6), qy = g.py(3.2);
+    if (tri > 0.01) {
+      /* 直角三角形の薄い塗り */
+      ctx.save();
+      ctx.globalAlpha = a * tri * 0.10;
+      ctx.fillStyle = C.indigo;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(qx, cy);
+      ctx.lineTo(qx, qy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      /* 横の差・縦の差（破線）と斜辺（半径・実線） */
+      inkPts([[cx, cy], [qx, cy]], {
+        color: C.indigo, width: Math.max(1.3, 1.6 * f), jitter: 0.12, seed: 42,
+        alpha: a * tri * 0.9, dash: [5, 4]
       });
-      gmDot(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, Math.max(1.6, 2.2 * f), C.indigo, a * k * 0.9);
+      inkPts([[qx, cy], [qx, qy]], {
+        color: C.indigo, width: Math.max(1.3, 1.6 * f), jitter: 0.12, seed: 43,
+        alpha: a * tri * 0.9, dash: [5, 4]
+      });
+      inkPts([[cx, cy], [qx, qy]], {
+        color: C.verm, width: Math.max(1.7, 2.1 * f), jitter: 0.14, seed: 44,
+        alpha: a * tri
+      });
+      /* 直角マーク */
+      var rm = Math.max(5, g.u * 0.22);
+      inkPts([[qx - rm, cy], [qx - rm, cy - rm], [qx, cy - rm]], {
+        color: C.indigo, width: 1.2, jitter: 0.08, seed: 45, alpha: a * tri * 0.85
+      });
+      gmDot(qx, qy, Math.max(2.4, 3.2 * f), C.verm, a * tri);
+      text('(x, y)', qx + s * 0.5, qy - s * 1.0, {
+        size: s, color: C.verm, alpha: a * tri, align: 'left', weight: 700, maxWidth: W * 0.2
+      });
     }
     if (lab > 0.01) {
-      var mAng = -Math.PI / 2 + TAU * 0.16;
-      text('r = 2', cx + Math.cos(mAng) * r * 0.55 + s * 0.4, cy + Math.sin(mAng) * r * 0.55 - s * 0.9, {
-        size: gmNumSize(), color: C.indigo, alpha: a * lab, weight: 700,
-        align: 'left', maxWidth: W * 0.2
+      text('横の差 x−3', (cx + qx) / 2, cy + s * 1.45, {
+        size: s, color: C.indigo, alpha: a * lab, weight: 700, maxWidth: W * 0.26
+      });
+      text('縦の差 y−2', qx + s * 0.55, (cy + qy) / 2, {
+        size: s, color: C.indigo, alpha: a * lab, align: 'left', weight: 700, maxWidth: W * 0.26
+      });
+      text('r = 2', (cx + qx) / 2 - s * 0.4, (cy + qy) / 2 - s * 1.1, {
+        size: gmNumSize(), color: C.verm, alpha: a * lab, weight: 700,
+        align: 'right', maxWidth: W * 0.22
       });
     }
     gmPanel(L, [
       '中心 (3, 2)、半径 r = 2',
-      { text: '(x−3)² + (y−2)² = 4', color: C.verm, weight: 700 },
-      '半径の二乗が、そのまま式になる'
+      { text: '(x−3)² + (y−2)² = 2²', color: C.verm, weight: 700 },
+      '横の差² ＋ 縦の差² ＝ 半径²',
+      '三平方の定理が、そのまま円の式'
     ], a);
   }
 
@@ -663,8 +709,11 @@
       size: s, color: C.ink, alpha: a * rev, maxWidth: W * 0.2
     });
 
-    /* 点 P */
+    /* 点 P（キャラ） */
     gmDot(g.px(P[0]), g.py(P[1]), Math.max(2.6, 3.6 * f), C.verm, a * rev);
+    text('キャラ', g.px(P[0]), g.py(P[1]) - s * 1.4, {
+      size: s, color: C.verm, alpha: a * rev, weight: 700, maxWidth: W * 0.2
+    });
 
     /* 垂線の足 */
     var t = ((P[0] - W1[0]) * dx + (P[1] - W1[1]) * dy) / (len * len);
@@ -674,34 +723,41 @@
 
     if (perp > 0.01) {
       inkPts([[g.px(P[0]), g.py(P[1])], [g.px(F[0]), g.py(F[1])]], {
-        color: C.verm, width: Math.max(1.4, 1.7 * f), jitter: 0.15, seed: 62,
+        color: C.verm, width: Math.max(1.5, 1.9 * f), jitter: 0.14, seed: 62,
         alpha: a * perp
       });
       gmDot(g.px(F[0]), g.py(F[1]), Math.max(1.8, 2.4 * f), C.verm, a * perp);
-      /* 直角の印 */
-      var ux = dx / len, uy = dy / len;
-      var m = Math.max(4, g.u * 0.22);
+      /* 直角の印（壁方向と垂線方向を正確に計算） */
+      var fx0 = g.px(F[0]), fy0 = g.py(F[1]);
+      var ux = (g.px(W2[0]) - g.px(W1[0])), uy = (g.py(W2[1]) - g.py(W1[1]));
+      var ul = Math.hypot(ux, uy) || 1;
+      ux /= ul; uy /= ul;
+      var nx = g.px(P[0]) - fx0, ny = g.py(P[1]) - fy0;
+      var nl = Math.hypot(nx, ny) || 1;
+      nx /= nl; ny /= nl;
+      var m = Math.max(5, g.u * 0.22);
       inkPts([
-        [g.px(F[0]) - ux * m, g.py(F[1]) + uy * m],
-        [g.px(F[0]) - ux * m - (g.px(P[0]) - g.px(F[0])) * 0.001, g.py(F[1]) + uy * m - m],
-        [g.px(F[0]) - (g.px(P[0]) - g.px(F[0])) * 0.001, g.py(F[1]) - m]
-      ], { color: C.light, width: 1, jitter: 0.1, seed: 63, alpha: a * perp * 0.7 });
+        [fx0 + ux * m, fy0 + uy * m],
+        [fx0 + ux * m + nx * m, fy0 + uy * m + ny * m],
+        [fx0 + nx * m, fy0 + ny * m]
+      ], { color: C.indigo, width: 1.2, jitter: 0.08, seed: 63, alpha: a * perp * 0.85 });
     }
     if (meas > 0.01) {
       var mx = (g.px(P[0]) + g.px(F[0])) / 2, my = (g.py(P[1]) + g.py(F[1])) / 2;
-      text('d = ' + gmFmt(dist, 2), mx + s * 0.8, my - s * 1.2, {
+      text('最短距離 d = ' + gmFmt(dist, 2), mx + s * 0.8, my - s * 1.1, {
         size: gmNumSize(), color: C.verm, alpha: a * meas, weight: 700,
-        align: 'left', maxWidth: W * 0.3
+        align: 'left', maxWidth: W * 0.34
       });
-      gmRing(g.px(P[0]), g.py(P[1]), thr * g.u, C.light, 1.2, a * meas * 0.8, [5, 5]);
+      gmRing(g.px(P[0]), g.py(P[1]), thr * g.u, C.indigo, 1.3, a * meas * 0.8, [5, 5]);
     }
 
     gmPanel(L, [
-      { text: 'd = |ax₀ + by₀ + c| ÷ √(a² + b²)', color: C.ink, weight: 700 },
-      { text: 'd = ' + gmFmt(dist, 2) + ' ／ しきい値 ' + gmFmt(thr, 2),
+      '壁までの最短距離 d（垂直に下ろした長さ）',
+      { text: 'd = ' + gmFmt(dist, 2) + ' ／ キャラの半径 ' + gmFmt(thr, 2),
         color: dist <= thr ? C.verm : C.ink, weight: 700 },
-      dist <= thr ? 'しきい値より近い → 当たり' : 'しきい値より遠い → セーフ',
-      '判定の形は、ゲームによって違う'
+      { text: dist <= thr ? '半径以下 → 壁に当たり！' : '半径より大きい → セーフ',
+        color: dist <= thr ? C.verm : C.indigo, weight: 700 },
+      '壁や床の判定は、点と直線の距離で決まる'
     ], a);
   }
 
@@ -711,14 +767,34 @@
   function gmS3Draw(a) {
     var k = S.gm.stepOf[3] | 0;
     var p = gmStepP(3);
-    /* 狭幅の体験ステップはスライダーに高さを取られるので、見出しを省いて図に回す */
+    /* 狭幅の体験ステップはスライダーに高さを取られるので、見出しを省いて前提と図に回す */
     var tight = (k === 3 && W < 620);
-    var L = gmLayout(k === 3 ? { slider: true, top: tight ? 0.06 : null } : {});
+    var narrowTop = tight ? 0.155 : (k === 0 ? 0.21 : 0.265);
+    var L = gmLayout(k === 3 ? { slider: true, top: W < 620 ? narrowTop : null } : { top: W < 620 ? narrowTop : null });
     var g = gmPlane(L.box, -0.7, 7.2, -0.7, 7.2);
-    if (!tight) gmHeading(['不等式の領域から、一番もうかる組合せを探す'], a);
+    var headEnd = tight ? H * 0.02 : gmHeading(['不等式の領域から、一番もうかる組合せを探す'], a);
+    /* 全4ステップ（狭幅含む）で制約と利益の前提を常設する */
+    var premS = L.narrow ? gmAxSize() : Math.max(14, gmAxSize());
+    var premY = tight ? (H * 0.045) : (headEnd + (L.narrow ? premS * 0.65 : premS * 0.80));
+    text('材料A在庫10（2x+y≤10）・材料B在庫11（x+2y≤11）', W / 2, premY, {
+      size: premS, color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.94
+    });
+    if (k >= 1) {
+      text('利益：Xは1個3万円・Yは1個4万円（P = 3x + 4y）', W / 2, premY + premS * (L.narrow ? 1.28 : 1.45), {
+        size: premS, color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.94
+      });
+    }
     gmGrid(g, a * 0.85);
     gmAxes(g, a);
     gmTicks(g, a);
+    /* 軸の意味（商品X・商品Yの個数）を明記 */
+    var axS = gmAxSize();
+    text('商品Xの個数', g.x1 - axS * 0.2, g.py(0) + axS * 2.25, {
+      size: axS, color: C.ink, alpha: a * 0.9, align: 'right', weight: 600, maxWidth: g.w * 0.6
+    });
+    text('商品Yの個数', g.px(0) + axS * 0.9, g.y0 + axS * 1.55, {
+      size: axS, color: C.ink, alpha: a * 0.9, align: 'left', weight: 600, maxWidth: g.w * 0.6
+    });
 
     var f = gmF();
     var i;
@@ -772,10 +848,10 @@
         }
       }
       gmPanel(L, [
-        '材料A：2x + y ≤ 10',
-        '材料B：x + 2y ≤ 11',
-        'x ≥ 0、y ≥ 0',
-        { text: '作れる組合せは、四角形の中', color: C.indigo, weight: 700 }
+        { text: '材料A（在庫10）：Xに2・Yに1 → 2x+y≤10', size: Math.max(11, 11.4 * gmF()), color: C.ink, weight: 600 },
+        { text: '材料B（在庫11）：Xに1・Yに2 → x+2y≤11', size: Math.max(11, 11.4 * gmF()), color: C.ink, weight: 600 },
+        'x ≥ 0、y ≥ 0（0個以上）',
+        { text: '作れる範囲（領域）は、四角形の中', color: C.indigo, weight: 700 }
       ], a);
 
     } else if (k === 1) {
@@ -799,24 +875,33 @@
           color: C.verm, width: Math.max(1.9, 2.3 * f), jitter: 0.2, seed: 78, alpha: a
         });
       }
+      /* y切片 (0, P/4) の上昇で利益が増えることを視覚化 */
+      var yInt = Pp / 4;
+      if (yInt >= g.ymin && yInt <= g.ymax) {
+        gmDot(g.px(0), g.py(yInt), Math.max(2.4, 3.2 * f), C.verm, a);
+        if (yInt > 0.6 && !L.narrow) {
+          lineWithArrow(g.px(0) - axS * 1.6, g.py(Math.max(0.2, yInt - 1.4)),
+            g.px(0) - axS * 1.6, g.py(yInt), C.verm, Math.max(1.3, 1.5 * f), a * 0.85);
+        }
+      }
       var bestA = gmCue(p, 0.62, 0.86);
       if (bestA > 0.01) {
         gmRing(g.px(3), g.py(4), Math.max(7, g.u * 0.46), C.verm, Math.max(1.4, 1.8 * f), a * bestA);
         gmDot(g.px(3), g.py(4), Math.max(2.6, 3.6 * f), C.verm, a * bestA);
-        text('P = 25', g.px(3) + g.u * 0.75, g.py(4) + gmAxSize() * 0.2, {
+        text('最大 P = 25', g.px(3) + g.u * 0.75, g.py(4) + gmAxSize() * 0.2, {
           size: gmNumSize(), color: C.verm, alpha: a * bestA, weight: 700,
-          align: 'left', maxWidth: W * 0.28
+          align: 'left', maxWidth: W * 0.32
         });
       }
-      text('P = ' + gmFmt(Pp, 1), g.px(1.0), g.py(-0.75 * 1.0 + Pp / 4) - gmAxSize() * 0.9, {
+      text('P = ' + gmFmt(Pp, 1) + ' 万円', g.px(1.0), g.py(-0.75 * 1.0 + Pp / 4) - gmAxSize() * 0.9, {
         size: gmNumSize(), color: C.verm, alpha: a * (g.u >= 26 ? 1 : 0),
-        weight: 700, align: 'left', maxWidth: W * 0.3
+        weight: 700, align: 'left', maxWidth: W * 0.34
       });
       gmPanel(L, [
-        '利益 P = 3x + 4y',
-        { text: 'y = −(3/4)x + P/4', color: C.verm, weight: 700 },
-        '直線を上へ動かすと、P が増える',
-        { text: '領域を最後に離れる角が最適', color: C.verm, weight: 700 }
+        '利益 P = 3x + 4y（同じ利益の直線）',
+        { text: 'y = −(3/4)x + P/4（上へ行くほど増える）', color: C.verm, weight: 700 },
+        'y切片 P/4 が大きいほど利益が大きい',
+        { text: '領域を最後に離れる頂点 (3, 4) が最大', color: C.verm, weight: 700 }
       ], a);
 
     } else if (k === 2) {
@@ -849,10 +934,10 @@
         }
       }
       gmPanel(L, [
-        '商品の数は整数（0, 1, 2 …）',
-        { text: '整数で最大は (3, 4)：P = 25', color: C.verm, weight: 700 },
-        '(2, 4) は 22、(3, 3) は 21',
-        '頂点が小数なら、近くの整数を比べる'
+        '商品の数は整数（0, 1, 2 …）しか作れない',
+        { text: '領域内の格子点から最大を選ぶ', color: C.verm, weight: 700 },
+        '(3, 4)→25万円／(2, 4)→22万円／(3, 3)→21万円',
+        '今回は頂点 (3, 4) が整数でそのまま最大'
       ], a);
 
     } else {
@@ -1000,18 +1085,51 @@
       }
     }
 
-    /* 境界線（垂直二等分線） */
+    /* 外心（3店舗のとき）を先に求めて境界線と延長線を分ける */
+    var cc = null;
+    if (sites.length === 3) cc = gmCircumcenter(sites[0], sites[1], sites[2]);
+
+    /* 境界線（垂直二等分線）：3店舗時は外心から伸びるボロノイ境界をくっきり実線、延長側は薄い点線 */
     var bi, bs, seg2;
     for (bi = 0; bi < sites.length; bi++) {
       for (var bj = bi + 1; bj < sites.length; bj++) {
-        bs = gmBisector(sites[bi], sites[bj]);
-        seg2 = gmClipSeg(bs[0][0], bs[0][1], bs[1][0], bs[1][1], rect);
-        if (!seg2) continue;
         var app = (k === 0) ? gmCue(p, 0.16, 0.46) : 1;
-        inkPts([[g.px(seg2[0][0]), g.py(seg2[0][1])], [g.px(seg2[1][0]), g.py(seg2[1][1])]], {
-          color: C.indigo, width: Math.max(1.3, 1.6 * f), jitter: 0.2, seed: 84 + bi * 3 + bj,
-          alpha: a * app * 0.85
-        });
+        if (sites.length === 3 && cc) {
+          var bk = 3 - bi - bj;
+          var sA = sites[bi], sB = sites[bj], sC = sites[bk];
+          var ddx = sB[0] - sA[0], ddy = sB[1] - sA[1];
+          var dlen = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+          var vx = -ddy / dlen, vy = ddx / dlen;
+          /* 外心から +v 方向へ少し進んだ点が sC より sA に近ければ +v がボロノイ境界側 */
+          var tx = cc[0] + vx * 0.25, ty = cc[1] + vy * 0.25;
+          var dA2 = (tx - sA[0]) * (tx - sA[0]) + (ty - sA[1]) * (ty - sA[1]);
+          var dC2 = (tx - sC[0]) * (tx - sC[0]) + (ty - sC[1]) * (ty - sC[1]);
+          if (dA2 > dC2) { vx = -vx; vy = -vy; }
+          /* 延長側（-v方向）は薄い点線 */
+          var extSeg = gmClipSeg(cc[0], cc[1], cc[0] - vx * 30, cc[1] - vy * 30, rect);
+          if (extSeg) {
+            inkPts([[g.px(extSeg[0][0]), g.py(extSeg[0][1])], [g.px(extSeg[1][0]), g.py(extSeg[1][1])]], {
+              color: C.indigo, width: 1, jitter: 0.12, seed: 84 + bi * 3 + bj,
+              alpha: a * app * 0.24, dash: [4, 5]
+            });
+          }
+          /* 本物のボロノイ境界（+v方向）はくっきり実線 */
+          var vorSeg = gmClipSeg(cc[0], cc[1], cc[0] + vx * 30, cc[1] + vy * 30, rect);
+          if (vorSeg) {
+            inkPts([[g.px(vorSeg[0][0]), g.py(vorSeg[0][1])], [g.px(vorSeg[1][0]), g.py(vorSeg[1][1])]], {
+              color: C.indigo, width: Math.max(1.7, 2.1 * f), jitter: 0.18, seed: 94 + bi * 3 + bj,
+              alpha: a * app * 0.95
+            });
+          }
+        } else {
+          bs = gmBisector(sites[bi], sites[bj]);
+          seg2 = gmClipSeg(bs[0][0], bs[0][1], bs[1][0], bs[1][1], rect);
+          if (!seg2) continue;
+          inkPts([[g.px(seg2[0][0]), g.py(seg2[0][1])], [g.px(seg2[1][0]), g.py(seg2[1][1])]], {
+            color: C.indigo, width: Math.max(1.5, 1.9 * f), jitter: 0.2, seed: 84 + bi * 3 + bj,
+            alpha: a * app * 0.9
+          });
+        }
       }
     }
 
@@ -1024,9 +1142,7 @@
       });
     }
 
-    /* 外心（3店舗のとき） */
-    var cc = null;
-    if (sites.length === 3) cc = gmCircumcenter(sites[0], sites[1], sites[2]);
+    /* 外心の強調描画 */
     var ccA = (k === 0) ? 0 : (k === 1 ? gmCue(p, 0.56, 0.82) : 1);
     if (cc && ccA > 0.01) {
       var rr = Math.sqrt(Math.pow(cc[0] - sites[0][0], 2) + Math.pow(cc[1] - sites[0][1], 2));
@@ -1165,15 +1281,27 @@
     var f = gmF(), s = gmAxSize();
     var L = gmLayout();
     var g = gmPlane(L.box, -0.4, 11.4, -0.6, 7.2);
-    var P = [5.4, 3.3];
-    var sats = [[1.6, 6.0], [9.4, 6.2], [5.8, 0.9]];
+    var P = [5.4, 2.7];
+    var sats = [[2.0, 4.4], [8.8, 4.6], [5.8, 0.7]];
+    /* 衛星1と衛星2の円のもう一つの交点 Q（S1-S2直線の対称点） */
+    var ux = sats[1][0] - sats[0][0], uy = sats[1][1] - sats[0][1];
+    var tt = ((P[0] - sats[0][0]) * ux + (P[1] - sats[0][1]) * uy) / (ux * ux + uy * uy);
+    var hx = sats[0][0] + ux * tt, hy = sats[0][1] + uy * tt;
+    var Q = [2 * hx - P[0], 2 * hy - P[1]];
+    var revStep = [
+      gmCue(p, 0.04, 0.26),
+      gmCue(p, 0.26, 0.48),
+      gmCue(p, 0.62, 0.80)
+    ];
+    var twoA = gmCue(p, 0.44, 0.60);
+    var fixA = gmCue(p, 0.78, 0.94);
     var i;
     gmHeading(['3つの距離が分かれば、位置は1点に決まる'], a);
     gmGrid(g, a * 0.7, 1);
     gmAxes(g, a * 0.7);
 
     for (i = 0; i < 3; i++) {
-      var rev = gmCue(p, 0.05 + i * 0.14, 0.38 + i * 0.14);
+      var rev = revStep[i];
       if (rev <= 0.01) continue;
       var cx = g.px(sats[i][0]), cy = g.py(sats[i][1]);
       var r = Math.sqrt(Math.pow(sats[i][0] - P[0], 2) + Math.pow(sats[i][1] - P[1], 2)) * g.u;
@@ -1183,8 +1311,8 @@
       ctx.rect(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0);
       ctx.clip();
       inkPts(partial(gmCirclePts(cx, cy, r, -Math.PI * 0.9, -Math.PI * 0.9 + TAU, 96), rev), {
-        color: C.indigo, width: Math.max(1.2, 1.5 * f), jitter: 0.22,
-        seed: 121 + i, alpha: a * 0.8
+        color: i === 2 ? C.verm : C.indigo, width: Math.max(1.2, 1.5 * f), jitter: 0.22,
+        seed: 121 + i, alpha: a * (i === 2 ? 0.88 : 0.78)
       });
       ctx.restore();
       /* 衛星のアイコン */
@@ -1198,24 +1326,48 @@
       });
       /* 距離 d_i の破線 */
       inkPts([[cx, cy], [g.px(P[0]), g.py(P[1])]], {
-        color: C.light, width: 1, jitter: 0.1, seed: 128 + i, alpha: a * rev * 0.6, dash: [4, 5]
+        color: C.light, width: 1, jitter: 0.1, seed: 128 + i, alpha: a * rev * 0.55, dash: [4, 5]
       });
     }
-    var fixA = gmCue(p, 0.56, 0.78);
+    /* 衛星2の段階で交点が2か所残ることを軽くハイライト */
+    if (twoA > 0.01) {
+      var qFade = 1 - fixA * 0.65;
+      gmRing(g.px(Q[0]), g.py(Q[1]), Math.max(5, s * 0.58), C.indigo,
+        Math.max(1.2, 1.5 * f), a * twoA * qFade, [3, 3]);
+      gmDot(g.px(Q[0]), g.py(Q[1]), Math.max(2.2, 3.0 * f), C.indigo, a * twoA * qFade);
+      if (g.u >= 26) {
+        text(fixA > 0.5 ? '候補（外れる）' : '候補1（2点残る）',
+          g.px(Q[0]) + s * 1.0, g.py(Q[1]) - s * 0.4, {
+            size: s, color: C.indigo, alpha: a * twoA * qFade, align: 'left', maxWidth: W * 0.30
+          });
+      }
+      if (fixA < 0.5) {
+        var pPre = twoA * (1 - fixA * 2);
+        gmRing(g.px(P[0]), g.py(P[1]), Math.max(5, s * 0.58), C.indigo,
+          Math.max(1.2, 1.5 * f), a * pPre, [3, 3]);
+        gmDot(g.px(P[0]), g.py(P[1]), Math.max(2.2, 3.0 * f), C.indigo, a * pPre);
+        if (g.u >= 26) {
+          text('候補2', g.px(P[0]) + s * 1.0, g.py(P[1]) + s * 0.4, {
+            size: s, color: C.indigo, alpha: a * pPre, align: 'left', maxWidth: W * 0.22
+          });
+        }
+      }
+    }
+    /* 衛星3を重ねて現在地を1点に確定 */
     if (fixA > 0.01) {
-      gmRing(g.px(P[0]), g.py(P[1]), Math.max(6, s * 0.7), C.verm,
-        Math.max(1.4, 1.8 * f), a * fixA);
+      gmRing(g.px(P[0]), g.py(P[1]), Math.max(6, s * 0.72), C.verm,
+        Math.max(1.5, 1.9 * f), a * fixA);
       gmDot(g.px(P[0]), g.py(P[1]), Math.max(2.6, 3.6 * f), C.verm, a * fixA);
-      pill(['現在地'], g.px(P[0]) + s * 1.1, g.py(P[1]) + s * 1.4, {
+      pill(['現在地（1点に確定）'], g.px(P[0]) + s * 1.1, g.py(P[1]) + s * 1.5, {
         size: gmNumSize(), color: C.verm, alpha: a * fixA * (g.u >= 26 ? 1 : 0),
-        align: 'left', bg: C.cream, maxW: W * 0.3
+        align: 'left', bg: C.cream, maxW: W * 0.36
       });
     }
     gmPanel(L, [
-      { text: '3つの円が交わる1点 = 現在地', color: C.verm, weight: 700 },
-      '3つの衛星からの距離 d₁, d₂, d₃',
-      'それぞれの円が、その距離を表す',
-      '2つなら2点、3つで1点に絞れる'
+      '電波の時間 → 衛星までの距離（円周上）',
+      '衛星2つ → 円の交点が2か所残る',
+      { text: '衛星3つ → 1点（現在地）に確定', color: C.verm, weight: 700 },
+      '3つの円を重ねて位置を絞り込む'
     ], a);
   }
 
@@ -1272,14 +1424,14 @@
         size: gmNumSize(), color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.4
       });
     }
-    text('白線までのズレを測り続ける', b.x0 + b.w * 0.5, botY + s * 1.9, {
+    text('車線の真ん中からのズレを測り続ける', b.x0 + b.w * 0.5, botY + s * 1.9, {
       size: gmAxSize(), color: C.ink, alpha: a * 0.9, maxWidth: W * 0.9
     });
     gmPanel(L, [
-      '道路の中心線：ax + by + c = 0',
-      { text: 'd = |ax₀ + by₀ + c| ÷ √(a² + b²)', color: C.verm, weight: 700 },
-      'd が 0 に戻るよう、ハンドルを制御',
-      '自動運転のレーンキープも距離の計算'
+      '車線の中心線までの最短距離 d を測る',
+      { text: '現在のズレ d = ' + gmFmt(d, 2) + ' m', color: C.verm, weight: 700 },
+      'd が 0 に戻るよう、ハンドルを細かく制御',
+      '自動運転のレーンキープも点と直線の距離'
     ], a);
   }
 
@@ -1291,8 +1443,8 @@
   var GM6_K1_T = [5080, 9460, 14340];
   var GM6_K2_T = [300, 5600];
   var GM6_EX_T = [
-    4540, 6120, 7740, 9240, 10960, 12660, 14380, 16020, 17780, 19240, 20860, 22620,
-    24040, 25420, 27220, 28760, 30360, 32140, 33760, 35620, 37240, 38860, 40440, 41960
+    3590, 4590, 5620, 6550, 7750, 8870, 10240, 11460, 12690, 13780, 14940, 16070,
+    17460, 18360, 19730, 20910, 22050, 23340, 24580, 26010, 27070, 28210, 29330, 30360
   ];
 
   var GM6_EX_LABELS = [
@@ -1813,50 +1965,50 @@
   var STEPS_GEOM = [
     /* ---- Scene 1：形を「数式」に翻訳する発明 ---- */
     {
-      id: 'gm1-coord', scene: 1, dur: 9500, voiceAt: 0.3, subCues: [],
+      id: 'gm1-coord', scene: 1, dur: 8500, voiceAt: 0.3,
       speech: '地図の縦と横の番地のように、平面に座標を引くと、すべての点の位置を二つの数字で表せます。',
       enter: function () { gmEnter(1, 0); },
       tick: function (p, ms) { gmTick(1, 0, ms); }
     },
     {
-      id: 'gm1-line', scene: 1, dur: 11000, voiceAt: 0.3, subCues: [],
-      speech: '二点が決まれば、まっすぐな線は一本に決まります。傾きと切片を求めれば、その先の点も計算できます。',
+      id: 'gm1-line', scene: 1, dur: 11000, voiceAt: 0.3,
+      speech: '二点が決まれば、まっすぐな線は一本に決まります。線の進み具合である傾きと、y軸と交わる高さ、切片を求めれば、その先の点も計算できます。',
       enter: function () { gmEnter(1, 1); },
       tick: function (p, ms) { gmTick(1, 1, ms); }
     },
     {
-      id: 'gm1-eq', scene: 1, dur: 10000, voiceAt: 0.3, subCues: [],
+      id: 'gm1-eq', scene: 1, dur: 10000, voiceAt: 0.3,
       speech: 'すると、まっすぐな線は一次の式、きれいな円は二乗の式に翻訳できます。形を数式にすれば、コンピュータでも計算で図形を操れるんです。',
       enter: function () { gmEnter(1, 2); },
       tick: function (p, ms) { gmTick(1, 2, ms); }
     },
     {
-      id: 'gm1-circle', scene: 1, dur: 8400, voiceAt: 0.3, subCues: [],
-      speech: '円は、中心からの距離がいつも同じ点の集まり。だから二乗の式で書けるんです。',
+      id: 'gm1-circle', scene: 1, dur: 11000, voiceAt: 0.3,
+      speech: '円は、中心からの距離がいつも同じ点の集まりです。中心と円周の点を結ぶ直角三角形に三平方の定理を使うと、横の差の二乗たす縦の差の二乗が半径の二乗、という式になるんです。',
       enter: function () { gmEnter(1, 3); },
       tick: function (p, ms) { gmTick(1, 3, ms); }
     },
     /* ---- Scene 2：ゲームの当たり判定は「円と距離」 ---- */
     {
-      id: 'gm2-hit', scene: 2, dur: 10000, voiceAt: 0.3, subCues: [],
+      id: 'gm2-hit', scene: 2, dur: 10000, voiceAt: 0.3,
       speech: 'アクションゲームでキャラが敵や弾にぶつかったかどうか。コンピュータは絵を見ているのではなく、二つの円の中心の距離を計算しています。',
       enter: function () { gmEnter(2, 0); },
       tick: function (p, ms) { gmTick(2, 0, ms); }
     },
     {
-      id: 'gm2-cond', scene: 2, dur: 9000, voiceAt: 0.3, subCues: [],
+      id: 'gm2-cond', scene: 2, dur: 9000, voiceAt: 0.3,
       speech: '中心どうしの距離が、二つの半径を足した長さ以下になった瞬間が「当たり」。たった一つの不等式で、毎秒何十回も判定しているんです。',
       enter: function () { gmEnter(2, 1); },
       tick: function (p, ms) { gmTick(2, 1, ms); }
     },
     {
-      id: 'gm2-dist', scene: 2, dur: 11000, voiceAt: 0.3, subCues: [],
-      speech: '円ではなく線で判定するときは、点と直線の距離を使います。当たり判定の形は、ゲームによって違うんです。',
+      id: 'gm2-dist', scene: 2, dur: 11500, voiceAt: 0.3,
+      speech: '壁や床など線で判定するときは、キャラから壁へ垂直に下ろした最短距離を使います。この距離がキャラの半径以下なら当たり、大きければセーフと判定するんです。',
       enter: function () { gmEnter(2, 2); },
       tick: function (p, ms) { gmTick(2, 2, ms); }
     },
     {
-      id: 'gm2-play', scene: 2, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'gm2-play', scene: 2, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'gmh',
       speech: '左の円を左右に動かして、中心の距離と半径の合計が重なる瞬間を確かめてみましょう。',
       enter: function () { gmEnter(2, 3); },
@@ -1864,25 +2016,25 @@
     },
     /* ---- Scene 3：不等式の領域で「一番もうかる計画」を解く ---- */
     {
-      id: 'gm3-region', scene: 3, dur: 10500, voiceAt: 0.3, subCues: [],
-      speech: '限られた材料Aと材料Bを使って、二種類の商品を作ります。それぞれの材料の上限を不等式で描くと、生産できる組み合わせは、たかっけいの領域に収まります。',
+      id: 'gm3-region', scene: 3, dur: 14500, voiceAt: 0.3,
+      speech: '限られた材料で利益を最大にする生産計画を考えます。商品XとYそれぞれに必要な材料の合計が在庫以下になる条件を不等式にすると、直線の内側の「作れる範囲、領域」が決まり、二つの条件が重なり合う領域の中だけが生産できるんです。',
       enter: function () { gmEnter(3, 0); },
       tick: function (p, ms) { gmTick(3, 0, ms); }
     },
     {
-      id: 'gm3-lp', scene: 3, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: 'ここに利益を表す直線を重ねて上へ動かしていくと、領域をギリギリ離れる端の頂点が、一番もうかる生産計画になるんです。これを線形計画法と呼びます。',
+      id: 'gm3-lp', scene: 3, dur: 16000, voiceAt: 0.3,
+      speech: '商品Xは一個三万円、商品Yは一個四万円もうかるとき、合計利益が同じになる個数の組を結ぶと斜めの直線になります。この直線は上へ平行移動するほど利益が増えるので、領域をギリギリ離れる端の頂点が一番もうかる計画になるんです。これを線形計画法と呼びます。',
       enter: function () { gmEnter(3, 1); },
       tick: function (p, ms) { gmTick(3, 1, ms); }
     },
     {
-      id: 'gm3-integer', scene: 3, dur: 10400, voiceAt: 0.3, subCues: [],
-      speech: '商品の数は整数です。小数の頂点が最適でも、近くの整数の組み合わせを調べる必要があります。',
+      id: 'gm3-integer', scene: 3, dur: 10800, voiceAt: 0.3,
+      speech: '商品の数は整数しか作れません。現実の計画では、領域の中にある格子点、つまり整数の組み合わせの中から一番もうかる点を選ぶ必要があるんです。',
       enter: function () { gmEnter(3, 2); },
       tick: function (p, ms) { gmTick(3, 2, ms); }
     },
     {
-      id: 'gm3-play', scene: 3, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'gm3-play', scene: 3, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'gml',
       speech: '利益のスライダーを動かして、領域に触れながら最も高くなる頂点を探してみましょう。',
       enter: function () { gmEnter(3, 3); },
@@ -1890,19 +2042,19 @@
     },
     /* ---- Scene 4：最寄りのお店を分ける「軌跡とボロノイ図」 ---- */
     {
-      id: 'gm4-bisect', scene: 4, dur: 9500, voiceAt: 0.3, subCues: [],
+      id: 'gm4-bisect', scene: 4, dur: 9500, voiceAt: 0.3,
       speech: '二つのお店からちょうど同じ距離にある点を集めると、まっすぐな垂直二等分線になります。ここが、どちらのお店が近いかの境界線です。',
       enter: function () { gmEnter(4, 0); },
       tick: function (p, ms) { gmTick(4, 0, ms); }
     },
     {
-      id: 'gm4-voronoi', scene: 4, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: 'お店が三つになると、三本の境界線は三角形のがいしんでぴったり交わります。こうして街を最寄りエリアに分けた地図を、ボロノイ図と言います。',
+      id: 'gm4-voronoi', scene: 4, dur: 11500, voiceAt: 0.3,
+      speech: 'お店が三つになると、三本の境界線は三つのお店からちょうど同じ距離にある点、がいしんでぴったり交わります。こうして街を最寄りエリアに分けた地図を、ボロノイ図と言います。',
       enter: function () { gmEnter(4, 1); },
       tick: function (p, ms) { gmTick(4, 1, ms); }
     },
     {
-      id: 'gm4-play', scene: 4, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'gm4-play', scene: 4, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'gmv',
       speech: '上のお店を左右に動かして、がいしんと最寄りエリアの境界がどう変わるか試してみましょう。',
       enter: function () { gmEnter(4, 2); },
@@ -1910,50 +2062,50 @@
     },
     /* ---- Scene 5：電波のカバーと、車線を守る距離計算 ---- */
     {
-      id: 'gm5-radio', scene: 5, dur: 9500, voiceAt: 0.3, subCues: [],
+      id: 'gm5-radio', scene: 5, dur: 9500, voiceAt: 0.3,
       speech: 'スマホの基地局やWi-Fiの配置も、円の方程式の応用です。電波が届く円をうまく重ねて、街に死角ができないように設計されています。',
       enter: function () { gmEnter(5, 0); },
       tick: function (p, ms) { gmTick(5, 0, ms); }
     },
     {
-      id: 'gm5-gps', scene: 5, dur: 11000, voiceAt: 0.3, subCues: [],
-      speech: 'GPSも同じです。三つの衛星からの距離が分かれば、三つの円が交わる一点として、自分の位置が決まります。',
+      id: 'gm5-gps', scene: 5, dur: 14500, voiceAt: 0.3,
+      speech: 'GPSは、衛星から届く電波の時間で「衛星までの距離」を測ります。ある衛星から一定の距離にある場所は円周上になりますが、二つの円では交点が二か所残るため、三つ目の円を重ねて現在地を一点に絞り込むんです。',
       enter: function () { gmEnter(5, 1); },
       tick: function (p, ms) { gmTick(5, 1, ms); }
     },
     {
-      id: 'gm5-lane', scene: 5, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '自動運転で車線の真ん中を走り続けるときも、点と直線の距離の公式を使って、白線からどれくらいズレているかを毎瞬間計算しているんです。',
+      id: 'gm5-lane', scene: 5, dur: 10500, voiceAt: 0.3,
+      speech: '自動運転で車線の真ん中を走り続けるときも、点と直線の距離を使って、車線の真ん中からどれくらいズレているかを毎瞬間計算しているんです。',
       enter: function () { gmEnter(5, 2); },
       tick: function (p, ms) { gmTick(5, 2, ms); }
     },
     /* ---- Scene 6：空間を計算で操る ---- */
     {
-      id: 'gm6-recap', scene: 6, dur: 14000, voiceAt: 0.3, subCues: [],
+      id: 'gm6-recap', scene: 6, dur: 14000, voiceAt: 0.3,
       speech: '座標の翻訳、ゲームの当たり判定、工場の最適計画、最寄りエリアの地図、基地局の円、車線の距離。どれも図形と方程式が支えていました。',
       enter: function () { gmEnter(6, 0); },
       tick: function (p, ms) { gmTick(6, 0, ms); }
     },
     {
-      id: 'gm6-kinds-1', scene: 6, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'gm6-kinds-1', scene: 6, dur: 16000, voiceAt: 0.3,
       speech: '図形と方程式の使い方は、大きく五つあります。一つ目は、形を式にしてコンピュータで描くこと。二つ目は、点や円の距離で接触やズレを判定すること。三つ目は、不等式の領域から一番よい計画を解くこと。',
       enter: function () { gmEnter(6, 1); },
       tick: function (p, ms) { gmTick(6, 1, ms); }
     },
     {
-      id: 'gm6-kinds-2', scene: 6, dur: 13500, voiceAt: 0.3, subCues: [],
+      id: 'gm6-kinds-2', scene: 6, dur: 12200, voiceAt: 0.3,
       speech: '四つ目は、条件を満たす点の軌跡からエリアの境界を引くこと。五つ目は、図形の性質を使って施設や基地局をムダなく配置することです。',
       enter: function () { gmEnter(6, 2); },
       tick: function (p, ms) { gmTick(6, 2, ms); }
     },
     {
-      id: 'gm6-many', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
+      id: 'gm6-many', scene: 6, dur: 26500, voiceAt: 0.3,
       speech: '形や位置を式で扱う場面なら、なんでも。当たり判定、CAD設計、フォント描画、生産計画、配送計画、シフト最適化、基地局配置、Wi-Fi設計、避難所エリア、店舗出店、救急車配置、車線維持。ロボ経路、障害物回避、ドローン範囲、建築の図面、重心設計、地図の検索、GPS交点、レーザー加工、画像認識、レーダー探知、測量網、光線追跡。',
       enter: function () { gmEnter(6, 3); },
       tick: function (p, ms) { gmTick(6, 3, ms); }
     },
     {
-      id: 'gm6-close', scene: 6, dur: 13500, voiceAt: 0.5, subCues: [],
+      id: 'gm6-close', scene: 6, dur: 12600, voiceAt: 0.5,
       speech: '目に見える形と、計算できる数式。その二つをつなぐ座標の発明が、現代の地図もゲームもものづくりも動かしています。',
       enter: function () { gmEnter(6, 4); },
       tick: function (p, ms) { gmTick(6, 4, ms); }

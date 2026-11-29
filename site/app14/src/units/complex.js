@@ -13,21 +13,21 @@
   /*   audio/nemo/cx*.mp3 のサイズから算出。作り直したらここを更新する。   */
   /* ------------------------------------------------------------------ */
   var CX_AUDIO = {
-    'cx1-neg': 9468, 'cx1-rot90': 11124, 'cx1-plane': 12012, 'cx1-add': 8532,
-    'cx2-mul': 13044, 'cx2-play': 7044, 'cx2-cg': 11172, 'cx2-compose': 7620,
-    'cx3-ac': 12828, 'cx3-phase': 12012, 'cx3-series': 9444, 'cx3-play': 8028,
-    'cx4-mandel': 14316, 'cx4-zoom': 9012, 'cx4-play': 8004,
-    'cx5-ctrl': 14340, 'cx5-pole': 8796, 'cx5-quantum': 13404,
-    'cx6-recap': 13596, 'cx6-kinds-1': 21468, 'cx6-kinds-2': 10284,
-    'cx6-many': 42468, 'cx6-close': 12324
+    'cx1-neg': 15120, 'cx1-rot90': 9648, 'cx1-plane': 12240, 'cx1-add': 8208,
+    'cx2-mul': 13776, 'cx2-play': 7656, 'cx2-cg': 15528, 'cx2-compose': 7200,
+    'cx3-ac': 13440, 'cx3-phase': 19416, 'cx3-series': 13512, 'cx3-play': 8472,
+    'cx4-mandel': 27768, 'cx4-zoom': 12432, 'cx4-play': 8136,
+    'cx5-ctrl': 22440, 'cx5-pole': 16104, 'cx5-quantum': 28728,
+    'cx6-recap': 14016, 'cx6-kinds-1': 20136, 'cx6-kinds-2': 13200,
+    'cx6-many': 32832, 'cx6-close': 13536
   };
 
   /* 各ステップの設計尺（tick の進み具合を ms から決めるための定数） */
-  var CX1_DUR = [9500, 10000, 9000, 16000];
-  var CX2_DUR = [10000, 7500, 9000, 16000];
-  var CX3_DUR = [10000, 10000, 16000, 7500];
-  var CX4_DUR = [10000, 16000, 7500];
-  var CX5_DUR = [10500, 16000, 10500];
+  var CX1_DUR = [15700, 10200, 12800, 8800];
+  var CX2_DUR = [14400, 8300, 7800, 16100];
+  var CX3_DUR = [14000, 20000, 9100, 14100];
+  var CX4_DUR = [28400, 13000, 8700];
+  var CX5_DUR = [23000, 16700, 29300];
 
   var DEG = Math.PI / 180;
   var TAU = Math.PI * 2;
@@ -179,7 +179,7 @@
   /* ================================================================== */
   function cx1Reset() { S.cx1Step = 0; S.cx1Ms = 0; S.cx1P = 0; }
   function cx2Reset() { S.cx2Step = 0; S.cx2Ms = 0; S.cx2P = 0; S.cxr = 60; }
-  function cx3Reset() { S.cx3Step = 0; S.cx3Ms = 0; S.cx3P = 0; S.cxa = 2.0; }
+  function cx3Reset() { S.cx3Step = 0; S.cx3Ms = 0; S.cx3P = 0; S.cxa = 45; }
   function cx4Reset() { S.cx4Step = 0; S.cx4Ms = 0; S.cx4P = 0; S.cxm = -0.5; }
   function cx5Reset() { S.cx5Step = 0; S.cx5Ms = 0; S.cx5P = 0; }
   function cx6Reset() {
@@ -390,7 +390,7 @@
         });
         cxAngleMark(P.X(0), P.Y(0), P.s * 0.55, 0, -Math.atan2(2, 3), '', a * rv3);
       }
-      cxValueStrip(['|z| = \u221A(3\u00B2+2\u00B2) = \u221A13 \u2248 3.6 ／ arg z \u2248 33.7\u00B0'],
+      cxValueStrip(['長さ |z| = \u221A(3\u00B2+2\u00B2) \u2248 3.6 ／ 角度 \u2248 33.7\u00B0'],
         a * cxCue(p, 0.30, 0.7), H * 0.075);
       cxCaption(b.narrow ? ['横が実数・縦が虚数。', '長さと角度で1つの数を表す']
         : ['横が実数・縦が虚数。長さと角度で1つの数を表す'], a * 0.92);
@@ -419,7 +419,7 @@
       pill(['(2+0.8i) + (0.8+1.6i) = 2.8+2.4i'], W * 0.5, H * (b3.narrow ? 0.19 : 0.20), {
         size: cxNumSize(), alpha: a * rC, maxW: W * 0.94, border: 'rgba(43,91,132,.32)'
       });
-      cxCaption(b3.narrow ? ['2つの回転や移動を', '1つの数にまとめられる'] : ['2つの回転や移動を、1つの数にまとめられる'],
+      cxCaption(b3.narrow ? ['2つの矢印の動きを', '1つの数でまとめて表せる'] : ['2つの矢印の動きを、1つの数でまとめて表せる'],
         a * 0.92);
     }
   }
@@ -502,7 +502,7 @@
     var ns = cxNumSize();
     var g, th, wv, i;
 
-    if (step === 0 || step === 1 || step === 3) {
+    if (step === 0 || step === 1 || step === 2) {
       g = cx2Geo();
       var r = g.s * 1.35;
       inkPts([[g.ox - r, g.oy], [g.ox + r, g.oy]], {
@@ -515,23 +515,38 @@
       text('虚', g.ox + as * 0.5, g.oy - r, { size: as, align: 'left', color: C.light, alpha: a });
 
       if (step === 0) {
-        th = 45 * cxCue(p, 0.06, 0.86);
+        /* まず1つの頂点の矢印が45°回り、続いて三角形全体が回る */
+        var ptRot = easeInOutCubic(cxCue(p, 0.05, 0.44));
+        var triRot = easeInOutCubic(cxCue(p, 0.42, 0.88));
+        var thPt = 45 * ptRot;
+        th = 45 * triRot;
         var rr0 = Math.sqrt(CX_TRI[0][0] * CX_TRI[0][0] + CX_TRI[0][1] * CX_TRI[0][1]) * g.s;
         var ang0 = Math.atan2(CX_TRI[0][1], CX_TRI[0][0]);
         cxArc(g.ox, g.oy, rr0, -ang0, -TAU, C.light, a * 0.22, 1);
         cx2Poly(g, CX_TRI, 0, C.light, a, { dash: [5, 4], seed: 867 });
-        cx2Poly(g, CX_TRI, th, C.verm, a, { fill: true, verm: true, seed: 868 });
-        var arcA = cxCue(p, 0.04, 0.9);
-        cxArc(g.ox, g.oy, rr0, -ang0, -(ang0 + th * DEG), C.verm, a * 0.8, Math.max(1.3, 1.6 * f));
-        var midA = -(ang0 + th * DEG * 0.5);
-        text('\u03B8 = ' + th.toFixed(0) + '\u00B0',
-          g.ox + Math.cos(midA) * rr0 * 1.22, g.oy + Math.sin(midA) * rr0 * 1.22, {
-            size: ns, alpha: a * arcA, color: C.verm, weight: 700, maxWidth: W * 0.3
+        /* 基準の1点（元の位置→45°回転）を矢印で分かりやすく見せる */
+        var p0x = g.X(CX_TRI[0][0]), p0y = g.Y(CX_TRI[0][1]);
+        var pRot = cx2Rot(CX_TRI[0], thPt);
+        var prx = g.X(pRot[0]), pry = g.Y(pRot[1]);
+        lineWithArrow(g.ox, g.oy, p0x, p0y, C.light, Math.max(1.3, 1.5 * f), a * 0.7);
+        lineWithArrow(g.ox, g.oy, prx, pry, C.indigo, Math.max(1.8, 2.2 * f), a * 0.95);
+        cxDot(prx, pry, Math.max(2.8, 3.6 * f), C.indigo, a);
+        /* 続いて三角形全体が同じ45°だけ回転 */
+        if (triRot > 0.01) {
+          cx2Poly(g, CX_TRI, th, C.verm, a * clamp(triRot * 3, 0, 1), { fill: true, verm: true, seed: 868 });
+        }
+        cxArc(g.ox, g.oy, rr0, -ang0, -(ang0 + thPt * DEG), C.verm, a * 0.85, Math.max(1.4, 1.7 * f));
+        var midA = -(ang0 + thPt * DEG * 0.5);
+        text('+' + thPt.toFixed(0) + '\u00B0',
+          g.ox + Math.cos(midA) * rr0 * 1.24, g.oy + Math.sin(midA) * rr0 * 1.24, {
+            size: ns, alpha: a * clamp(ptRot * 2.5, 0, 1), color: C.verm, weight: 700, maxWidth: W * 0.3
           });
-        cxValueStrip(['w = cos 45\u00B0 + i sin 45\u00B0 = 0.71 + 0.71i ／ |w| = 1、arg w = 45\u00B0'],
-          a * cxCue(p, 0.35, 0.8), H * 0.075);
-        cxCaption(g.narrow ? ['形はそのまま、', '向きだけ 45\u00B0回る']
-          : ['掛けても、形はそのまま。向きだけが 45\u00B0回る'], a * 0.92);
+        cxValueStrip([
+          '複素数のかけ算 ＝ 長さはかけ算（×1）、角度は足し算（+45\u00B0）',
+          { text: '1つの点が45\u00B0回る → すべての点に掛ければ図形全体が回る', size: as, alpha: 0.9 }
+        ], a * cxCue(p, 0.08, 0.35), H * 0.062);
+        cxCaption(g.narrow ? ['長さ×1、角度+45\u00B0で', '形そのまま回転']
+          : ['長さ×1・角度+45\u00B0の複素数を掛けると、形はそのまま向きだけ45\u00B0回る'], a * 0.92);
 
       } else if (step === 1) {
         th = ((S.cxr % 360) + 360) % 360;
@@ -542,20 +557,20 @@
         cx2Poly(g, CX_TRI, th, C.verm, a, { fill: true, verm: true, seed: 872 });
         cxArc(g.ox, g.oy, rr1, -ang1, -(ang1 + th * DEG), C.verm, a * 0.75, Math.max(1.3, 1.6 * f));
         var mid1 = -(ang1 + th * DEG * 0.5);
-        text('\u03B8 = ' + th.toFixed(0) + '\u00B0',
+        text('+' + th.toFixed(0) + '\u00B0',
           g.ox + Math.cos(mid1) * rr1 * 1.22, g.oy + Math.sin(mid1) * rr1 * 1.22, {
             size: as, alpha: a, color: C.verm, weight: 700, maxWidth: W * 0.28
           });
         var wv = [Math.cos(th * DEG), Math.sin(th * DEG)];
         var wpx = g.X(wv[0] * 1.55), wpy = g.Y(wv[1] * 1.55);
         lineWithArrow(g.ox, g.oy, wpx, wpy, C.indigo, Math.max(1.6, 2.0 * f), a * 0.9);
-        text('w', wpx + as * 0.6, wpy - as * 0.7, {
-          size: ns, align: 'left', color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.2
+        text('掛ける数 w', wpx + as * 0.6, wpy - as * 0.7, {
+          size: as, align: 'left', color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.28
         });
         cxValueStrip([
-          'w = cos ' + th.toFixed(0) + '\u00B0 + i sin ' + th.toFixed(0) + '\u00B0 = ' +
-          cxFmt(wv[0], 2) + ' + ' + cxFmt(wv[1], 2) + 'i',
-          { text: '|w| = 1（長さを変えない回転）', size: as, alpha: 0.9 }
+          '掛ける複素数 w ＝ 長さ 1、角度 ' + th.toFixed(0) + '\u00B0（' +
+          cxFmt(wv[0], 2) + (wv[1] >= 0 ? ' + ' : ' \u2212 ') + cxFmt(Math.abs(wv[1]), 2) + 'i）',
+          { text: '長さは 1 倍のまま、角度だけ +' + th.toFixed(0) + '\u00B0 回転する', size: as, alpha: 0.9 }
         ], a, H * 0.065);
         cxCaption(g.narrow ? ['スライダーで回転角を変えると、', '形を保ったまま回る']
           : ['スライダーで回転角を変えると、形を保ったまま回る'], a * 0.92);
@@ -593,7 +608,7 @@
       cxArc(cx0, cy0, R0, 0, -th, C.verm, a, Math.max(1.7, 2.1 * f));
       cxDot(cx0 + Math.cos(-th) * R0, cy0 + Math.sin(-th) * R0, Math.max(2.8, 3.6 * f), C.verm, a);
       cxDot(cx0, cy0, Math.max(1.6, 2.0 * f), C.ink, a * 0.7);
-      text('平面の回転', cx0, cy0 + R0 * 1.55, { size: as, color: C.light, alpha: a, maxWidth: W * 0.3 });
+      text('2D の回転（2つの数）', cx0, cy0 + R0 * 1.55, { size: as, color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.36 });
 
       /* 球（クォータニオンのイメージ） */
       var sx = W * (narrow2 ? 0.68 : 0.68), sy = H * (narrow2 ? 0.47 : 0.48);
@@ -623,22 +638,23 @@
       ctx.restore();
       cxDot(sx + Math.cos(th) * SR * 0.82, sy - Math.sin(th) * SR * 0.62,
         Math.max(2.6, 3.2 * f), C.verm, a * grow);
-      text('3D の回転', sx, sy + SR * 1.34, { size: as, color: C.light, alpha: a * grow, maxWidth: W * 0.3 });
+      text('3D の回転（4つの数）', sx, sy + SR * 1.34, { size: as, color: C.verm, alpha: a * grow, weight: 700, maxWidth: W * 0.36 });
       /* つなぎの矢印 */
       if (grow > 0.02) {
         lineWithArrow(cx0 + R0 * 1.15, cy0, sx - SR * 1.15, cy0, C.light, 1.2, a * grow * 0.8);
       }
-      cxValueStrip(['クォータニオン：4つの数で 3D の回転を表す'], a * cxCue(p, 0.45, 0.9), H * 0.075);
-      cxCaption(narrow2 ? ['ゲーム・CG・宇宙機の', '姿勢計算を支える']
-        : ['ゲーム・CG・宇宙機の姿勢計算を支える'], a * 0.92);
+      cxValueStrip([
+        '2Dの回転（2つの数）→ 3Dの回転（4つの数：クォータニオン）'
+      ], a * cxCue(p, 0.30, 0.8), H * 0.075);
+      cxCaption(narrow2 ? ['引っかからず滑らかに', '3D の姿勢を回せる']
+        : ['普通の角度計算のように引っかからず、ゲームや宇宙機の3D姿勢を滑らかに回せる'], a * 0.92);
     }
   }
 
   /* ================================================================== */
   /* Scene 3：家庭の電気（交流）のズレをひと目で表す                       */
+  /*   「同じ円上で回る2本の矢印（フェーザ）」と「右側の波のズレ」で直感化  */
   /* ================================================================== */
-  var CX3_R = 3.0;
-
   function cx3Enter(step) {
     cxEnter(3);
     cx3Reset();
@@ -650,11 +666,7 @@
     S.cx3Ms = ms;
     S.cx3P = clamp(ms / CX3_DUR[step], 0, 1);
   }
-  function cx3Z() {
-    return CX3_R + (S.cxa || 0);
-  }
-  function cx3AbsZ() { return Math.sqrt(CX3_R * CX3_R + (S.cxa || 0) * (S.cxa || 0)); }
-  function cx3PhiDeg() { return Math.atan2(S.cxa || 0, CX3_R) / DEG; }
+  function cx3PhiDeg() { return clamp(Math.round(S.cxa == null ? 45 : S.cxa), -90, 90); }
 
   function cx3Geo() {
     var narrow = W < 620;
@@ -662,100 +674,27 @@
     var bottom = H - Math.max(rs, 0) - H * 0.09;
     var plane, wave;
     if (narrow) {
-      plane = { x: W * 0.05, y: H * 0.27, w: W * 0.44, h: Math.max(H * 0.22, Math.min(H * 0.30, bottom - H * 0.58)) };
-      var wy = H * 0.60;
-      wave = { x: W * 0.12, y: wy, w: Math.min(W * 0.76, cxRightLimit() - W * 0.12), h: Math.max(H * 0.12, bottom - wy - H * 0.06) };
+      plane = { x: W * 0.06, y: H * 0.25, w: W * 0.42, h: Math.max(H * 0.22, Math.min(H * 0.30, bottom - H * 0.56)) };
+      var wy = H * 0.58;
+      wave = { x: W * 0.14, y: wy, w: Math.min(W * 0.76, cxRightLimit() - W * 0.14), h: Math.max(H * 0.13, bottom - wy - H * 0.06) };
     } else {
-      plane = { x: W * 0.04, y: H * 0.30, w: W * 0.40, h: Math.max(H * 0.34, Math.min(H * 0.46, bottom - H * 0.34)) };
-      var wid = Math.min(W * 0.44, cxRightLimit() - W * 0.50);
-      wave = { x: W * 0.50, y: H * 0.34, w: wid, h: Math.max(H * 0.30, Math.min(H * 0.42, bottom - H * 0.38)) };
+      plane = { x: W * 0.05, y: H * 0.28, w: W * 0.34, h: Math.max(H * 0.36, Math.min(H * 0.48, bottom - H * 0.32)) };
+      var wid = Math.min(W * 0.48, cxRightLimit() - W * 0.46);
+      wave = { x: W * 0.46, y: H * 0.28, w: wid, h: Math.max(H * 0.36, Math.min(H * 0.48, bottom - H * 0.32)) };
     }
     return { narrow: narrow, plane: plane, wave: wave, bottom: bottom };
   }
 
-  /* 右の波形（電圧＝墨、電流＝朱） */
-  function cx3Waves(g, a, phiDeg, iAmp, frac) {
-    var wv = g.wave;
-    if (wv.h < 8) return;
-    var mid = wv.y + wv.h * 0.5;
-    var amp = Math.min(wv.h * 0.36, H * 0.10);
-    var x0 = wv.x, x1 = wv.x + wv.w;
-    var as = cxAxisSize();
-    var f = cxF();
-    inkPts([[x0, mid], [x1, mid]], {
-      color: C.ink, width: 1.05, jitter: 0.16, seed: 901, alpha: a * 0.45
+  /* 左の円と軸（共通土台） */
+  function cx3CircleBase(cx0, cy0, R0, a) {
+    cxArc(cx0, cy0, R0, 0, -TAU, C.light, a * 0.30, 1.15);
+    inkPts([[cx0 - R0 * 1.22, cy0], [cx0 + R0 * 1.22, cy0]], {
+      color: C.ink, width: 1, jitter: 0.14, seed: 921, alpha: a * 0.35
     });
-    inkPts([[x0, mid + amp * 1.1], [x0, mid - amp * 1.1]], {
-      color: C.ink, width: 1.05, jitter: 0.16, seed: 902, alpha: a * 0.35
+    inkPts([[cx0, cy0 - R0 * 1.22], [cx0, cy0 + R0 * 1.22]], {
+      color: C.ink, width: 1, jitter: 0.14, seed: 925, alpha: a * 0.25
     });
-    var N = 120, i, u, pts;
-    function curve(ph, am) {
-      pts = [];
-      var lim = Math.max(2, Math.round(N * clamp(frac, 0, 1)));
-      for (i = 0; i <= lim; i++) {
-        u = clamp(frac, 0, 1) * i / lim;
-        pts.push([lerp(x0, x1, u), mid - amp * am * Math.cos(TAU * 2 * u - ph * DEG)]);
-      }
-      return pts;
-    }
-    inkPts(curve(0, 1), { color: C.ink, width: Math.max(1.5, 1.9 * f), jitter: 0.2, seed: 903, alpha: a });
-    inkPts(curve(phiDeg, iAmp), { color: C.verm, width: Math.max(1.6, 2.0 * f), jitter: 0.2, seed: 904, alpha: a });
-    text('電圧', x0 - as * 0.5, mid - amp * 1.05, { size: as, align: 'right', color: C.ink, alpha: a, maxWidth: W * 0.16 });
-    text('電流', x0 - as * 0.5, mid + amp * 1.05, { size: as, align: 'right', color: C.verm, alpha: a, maxWidth: W * 0.16 });
-    if (frac >= 0.98) {
-      /* 山のズレを破線で示す */
-      var xv = lerp(x0, x1, 0.5), xiP = lerp(x0, x1, 0.5) + wv.w * (phiDeg / 360);
-      inkPts([[xv, mid - amp * 1.05], [xv, mid + amp * 1.1]], {
-        color: C.ink, width: 1, jitter: 0.1, seed: 905, alpha: a * 0.4, dash: [3, 4]
-      });
-      if (Math.abs(phiDeg) > 3) {
-        inkPts([[xiP, mid - amp * Math.abs(iAmp) * 1.05], [xiP, mid + amp * 1.1]], {
-          color: C.verm, width: 1, jitter: 0.1, seed: 906, alpha: a * 0.45, dash: [3, 4]
-        });
-      }
-    }
-  }
-
-  /* 左の複素平面（R と X と Z） */
-  function cx3Plane(g, a, X, phiDeg, absZ, opt) {
-    opt = opt || {};
-    var b = g.plane, as = cxAxisSize(), f = cxF();
-    var P = cxBox(-1.0, Math.max(6.2, CX3_R + Math.abs(X) * 0.3), -Math.max(2.0, Math.abs(X) + 1.2),
-      Math.max(2.6, Math.abs(X) + 1.2), b.x, b.y, b.w, b.h);
-    cxAxes(P, a, { seed: 911, xLabel: 'R', yLabel: 'X' });
-    var zx = P.X(CX3_R), zy = P.Y(X);
-    if (opt.components !== false) {
-      inkPts([[P.X(0), P.Y(0)], [zx, P.Y(0)]], {
-        color: C.indigo, width: Math.max(1.8, 2.2 * f), jitter: 0.2, seed: 912, alpha: a
-      });
-      inkPts([[zx, P.Y(0)], [zx, zy]], {
-        color: C.verm, width: Math.max(1.8, 2.2 * f), jitter: 0.2, seed: 913, alpha: a
-      });
-    }
-    lineWithArrow(P.X(0), P.Y(0), zx, zy, C.ink, Math.max(1.9, 2.4 * f), a);
-    cxDot(zx, zy, Math.max(2.8, 3.6 * f), C.verm, a);
-    text('Z', zx + as * 0.6, zy - as * 0.7, {
-      size: cxNumSize(), align: 'left', color: C.ink, alpha: a, weight: 700, maxWidth: W * 0.2
-    });
-    text('R = 3', P.X(CX3_R * 0.5), P.Y(0) + as * 1.35,
-      { size: as, color: C.indigo, alpha: a, maxWidth: W * 0.3 });
-    if (Math.abs(X) > 0.3) {
-      text('X = ' + cxFmt(X, 1), zx + as * 0.55, P.Y(X * 0.5), {
-        size: as, align: 'left', color: C.verm, alpha: a, maxWidth: W * 0.26
-      });
-    }
-    if (Math.abs(phiDeg) > 4) {
-      var ra = Math.min(P.s * 0.85, b.w * 0.26);
-      cxArc(P.X(0), P.Y(0), ra, 0, -phiDeg * DEG, C.ink, a * 0.95);
-      text('\u03C6 = ' + cxFmt(phiDeg, 0) + '\u00B0',
-        P.X(0) + as * 1.1, P.Y(0) + as * 1.5, {
-          size: as, align: 'left', color: C.ink, alpha: a * 0.95, maxWidth: b.w * 0.45
-        });
-    }
-    text('|Z| = ' + cxFmt(absZ, 2) + ' \u03A9', b.x, b.y + b.h + as * 1.6, {
-      size: cxNumSize(), align: 'left', color: C.ink, alpha: a, weight: 700, maxWidth: b.w * 1.1
-    });
-    return P;
+    cxDot(cx0, cy0, Math.max(1.8, 2.2 * cxF()), C.ink, a * 0.75);
   }
 
   function cx3Draw(a) {
@@ -766,119 +705,247 @@
     var as = cxAxisSize();
     var ns = cxNumSize();
     var g = cx3Geo();
-    var X, absZ, phi;
+    var b0 = g.plane, wv0 = g.wave;
+    var cx0 = b0.x + b0.w * 0.5, cy0 = b0.y + b0.h * 0.5;
+    var A = Math.min(b0.w * 0.36, b0.h * 0.38, Math.max(10, wv0.h * 0.36));
+    var R0 = A;
+    var mid = g.narrow ? (wv0.y + wv0.h * 0.5) : cy0;
+    var x0 = wv0.x, x1 = wv0.x + wv0.w;
+    var i, u, N = 120;
 
     if (step === 0) {
-      /* 回る矢印の影が、サイン波になる */
-      var b0 = g.plane;
-      var cx0 = b0.x + b0.w * 0.5, cy0 = b0.y + b0.h * 0.5;
-      var wv0 = g.wave;
-      var A = Math.min(b0.w * 0.34, b0.h * 0.38, Math.max(8, wv0.h * 0.36));
-      var R0 = A;
+      /* cx3-ac：1本の回る矢印（電圧・藍）の横の影が交流の波になる */
       var ang = TAU * cxCue(p, 0.02, 0.92);
-      cxArc(cx0, cy0, R0, 0, -TAU, C.light, a * 0.28, 1.1);
-      inkPts([[cx0 - R0 * 1.2, cy0], [cx0 + R0 * 1.2, cy0]], {
-        color: C.ink, width: 1, jitter: 0.15, seed: 921, alpha: a * 0.35
-      });
-      inkPts([[cx0, cy0 - R0 * 1.2], [cx0, cy0 + R0 * 1.2]], {
-        color: C.ink, width: 1, jitter: 0.15, seed: 925, alpha: a * 0.22
-      });
+      cx3CircleBase(cx0, cy0, R0, a);
       var dpx = cx0 + Math.cos(-ang) * R0, dpy = cy0 + Math.sin(-ang) * R0;
-      lineWithArrow(cx0, cy0, dpx, dpy, C.verm, Math.max(1.7, 2.0 * f), a);
-      cxDot(cx0, cy0, Math.max(1.6, 2.0 * f), C.ink, a * 0.7);
-      text('回る矢印', cx0, cy0 + R0 * 1.38, { size: as, color: C.light, alpha: a, maxWidth: W * 0.3 });
+      lineWithArrow(cx0, cy0, dpx, dpy, C.indigo, Math.max(1.8, 2.2 * f), a);
+      text('回る矢印（電圧）', cx0, cy0 + R0 * 1.42, {
+        size: as, color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.34
+      });
 
-      /* 右：1周期のサイン波を描き出す */
       if (wv0.h >= 8) {
-        var mid = g.narrow ? (wv0.y + wv0.h * 0.5) : cy0;
-        var amp = A;
-        var x0 = wv0.x, x1 = wv0.x + wv0.w;
         inkPts([[x0, mid], [x1, mid]], {
           color: C.ink, width: 1.05, jitter: 0.15, seed: 922, alpha: a * 0.45
         });
-        var pts = [], N = 120, i, u;
+        var pts = [];
         for (i = 0; i <= N; i++) {
           u = i / N;
           if (u > ang / TAU) break;
-          pts.push([lerp(x0, x1, u), mid - amp * Math.sin(TAU * u)]);
+          pts.push([lerp(x0, x1, u), mid - A * Math.sin(TAU * u)]);
         }
-        inkPts(pts, { color: C.verm, width: Math.max(1.7, 2.1 * f), jitter: 0.2, seed: 923, alpha: a });
+        inkPts(pts, { color: C.indigo, width: Math.max(1.8, 2.2 * f), jitter: 0.18, seed: 923, alpha: a });
         if (!g.narrow && ang > 0.02) {
-          inkPts([[dpx, dpy], [lerp(x0, x1, ang / TAU), mid - amp * Math.sin(ang)]], {
-            color: C.light, width: 1, jitter: 0.1, seed: 924, alpha: a * 0.55, dash: [4, 4]
+          inkPts([[dpx, dpy], [lerp(x0, x1, ang / TAU), mid - A * Math.sin(ang)]], {
+            color: C.indigo, width: 1, jitter: 0.1, seed: 924, alpha: a * 0.5, dash: [4, 4]
           });
         }
         if (ang > 0.02) {
-          cxDot(lerp(x0, x1, ang / TAU), mid - amp * Math.sin(ang), Math.max(2.4, 3.0 * f), C.verm, a);
+          cxDot(lerp(x0, x1, ang / TAU), mid - A * Math.sin(ang), Math.max(2.6, 3.2 * f), C.indigo, a);
         }
-        text('時間', x1, mid + as * 2.1, { size: as, align: 'right', color: C.light, alpha: a });
+        text('時間', x1, mid + as * 2.0, { size: as, align: 'right', color: C.light, alpha: a });
       }
-      cxValueStrip(['交流は、複素平面を回る矢印を横から見た影'], a * cxCue(p, 0.25, 0.75), H * 0.075);
+      cxValueStrip(['交流は、複素数平面を回る矢印を横から見た影'], a * cxCue(p, 0.2, 0.7), H * 0.072);
       cxCaption(g.narrow ? ['プラスとマイナスを', '行き来する波']
-        : ['プラスとマイナスを行き来する波＝回転の影'], a * 0.92);
+        : ['プラスとマイナスを行き来する波 ＝ 回転する矢印の影'], a * 0.92);
 
-    } else if (step === 1 || step === 3) {
-      X = (step === 3) ? (S.cxa || 0) : 2.0;
-      absZ = Math.sqrt(CX3_R * CX3_R + X * X);
-      phi = Math.atan2(X, CX3_R) / DEG;
-      cx3Plane(g, a, X, phi, absZ, {});
-      cx3Waves(g, a, phi, 3 / absZ, step === 3 ? 1 : cxCue(p, 0.12, 0.86));
-      var lines;
-      if (g.narrow) {
-        lines = [
-          'Z = 3 + ' + cxFmt(X, 1) + 'i  ／  |Z| = ' + cxFmt(absZ, 2) + ' \u03A9',
-          { text: '\u03C6 = ' + cxFmt(phi, 1) + '\u00B0 ／ 電流 ' + cxFmt(3 / absZ, 2) + ' A', size: as }
-        ];
-      } else {
-        lines = ['Z = 3 + ' + cxFmt(X, 1) + 'i ／ |Z| = \u221A(3\u00B2+X\u00B2) = ' + cxFmt(absZ, 2) +
-          ' \u03A9 ／ \u03C6 = ' + cxFmt(phi, 1) + '\u00B0 ／ 電流 ' + cxFmt(3 / absZ, 2) + ' A'];
+    } else if (step === 1 || step === 2) {
+      /* cx3-phase / cx3-play：同じ円上で角度 φ ズレて回る2本の矢印（電圧＝藍・電流＝朱）と2本の波 */
+      var isPlay = (step === 2);
+      var phiDeg = isPlay ? cx3PhiDeg() : 45;
+      var phiRad = phiDeg * DEG;
+      /* アニメでは2本が一緒に1周回り、体験では見やすい基準角(55°)で角度ズレと波のズレを連動比較 */
+      var angV = isPlay ? (55 * DEG) : (TAU * cxCue(p, 0.04, 0.92));
+      var angI = angV - phiRad;
+      var rI = R0 * 0.78;
+      var vx = cx0 + Math.cos(-angV) * R0, vy = cy0 + Math.sin(-angV) * R0;
+      var ix = cx0 + Math.cos(-angI) * rI, iy = cy0 + Math.sin(-angI) * rI;
+
+      cx3CircleBase(cx0, cy0, R0, a);
+      cxArc(cx0, cy0, rI, 0, -TAU, C.verm, a * 0.16, 1);
+      /* 角度のズレ φ を2本の矢印の間の弧で強調 */
+      if (Math.abs(phiDeg) >= 3) {
+        var arcR = R0 * 0.42;
+        cxArc(cx0, cy0, arcR, -angV, -angI, C.verm, a * 0.92, Math.max(1.5, 1.9 * f));
+        if (!g.narrow) {
+          var midAng = -(angV + angI) * 0.5;
+          text('ズレ ' + (phiDeg > 0 ? '+' : '') + phiDeg + '\u00B0',
+            cx0 + Math.cos(midAng) * arcR * 1.55, cy0 + Math.sin(midAng) * arcR * 1.55, {
+              size: as, color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.28
+            });
+        }
       }
-      cxValueStrip(lines, a, H * 0.065);
-      var stat = Math.abs(X) < 0.26 ? '抵抗だけ：波の山がぴったり一致'
-        : (X > 0 ? 'コイル：電流が遅れる' : 'コンデンサ：電流が進む');
-      text(stat, W * 0.5, g.narrow ? H * 0.955 : H * 0.895, {
-        size: ns, weight: 700, alpha: a, maxWidth: W * 0.94,
-        color: Math.abs(X) < 0.26 ? C.ink : C.verm
+      /* 電圧の矢印（藍）と電流の矢印（朱） */
+      lineWithArrow(cx0, cy0, vx, vy, C.indigo, Math.max(1.9, 2.3 * f), a);
+      lineWithArrow(cx0, cy0, ix, iy, C.verm, Math.max(1.9, 2.3 * f), a);
+      cxDot(vx, vy, Math.max(2.6, 3.2 * f), C.indigo, a);
+      cxDot(ix, iy, Math.max(2.6, 3.2 * f), C.verm, a);
+      text('電圧', vx + Math.cos(-angV) * as * 1.3, vy + Math.sin(-angV) * as * 1.3, {
+        size: as, color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.2
       });
+      text('電流', ix + Math.cos(-angI) * as * 1.4, iy + Math.sin(-angI) * as * 1.4, {
+        size: as, color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.2
+      });
+      if (!g.narrow) {
+        text('一緒に回る2本の矢印', cx0, cy0 + R0 * 1.44, {
+          size: as, color: C.light, alpha: a * 0.92, maxWidth: W * 0.38
+        });
+      }
+
+      /* 右：2本の波（電圧＝藍、電流＝朱）をリアルタイム連動描画 */
+      if (wv0.h >= 8) {
+        inkPts([[x0, mid], [x1, mid]], {
+          color: C.ink, width: 1.05, jitter: 0.14, seed: 901, alpha: a * 0.45
+        });
+        inkPts([[x0, mid + A * 1.1], [x0, mid - A * 1.1]], {
+          color: C.ink, width: 1.05, jitter: 0.14, seed: 902, alpha: a * 0.35
+        });
+        var maxU = isPlay ? 1.0 : clamp(angV / TAU, 0.02, 1.0);
+        var ptsV = [], ptsI = [];
+        var lim = Math.max(2, Math.round(N * maxU));
+        for (i = 0; i <= lim; i++) {
+          u = maxU * i / lim;
+          ptsV.push([lerp(x0, x1, u), mid - A * Math.sin(TAU * u)]);
+          ptsI.push([lerp(x0, x1, u), mid - rI * Math.sin(TAU * u - phiRad)]);
+        }
+        inkPts(ptsV, { color: C.indigo, width: Math.max(1.8, 2.2 * f), jitter: 0.16, seed: 903, alpha: a });
+        inkPts(ptsI, { color: C.verm, width: Math.max(1.8, 2.2 * f), jitter: 0.16, seed: 904, alpha: a });
+
+        /* 左の2本の矢印先端と右の2本の波の現在位置を水平破線で結ぶ */
+        var curU = clamp(angV / TAU, 0, 1);
+        var curX = lerp(x0, x1, curU);
+        var curVy = mid - A * Math.sin(angV);
+        var curIy = mid - rI * Math.sin(angI);
+        if (!g.narrow) {
+          inkPts([[vx, vy], [curX, curVy]], {
+            color: C.indigo, width: 1, jitter: 0.08, seed: 905, alpha: a * 0.45, dash: [4, 4]
+          });
+          inkPts([[ix, iy], [curX, curIy]], {
+            color: C.verm, width: 1, jitter: 0.08, seed: 906, alpha: a * 0.45, dash: [4, 4]
+          });
+        }
+        cxDot(curX, curVy, Math.max(2.6, 3.2 * f), C.indigo, a);
+        cxDot(curX, curIy, Math.max(2.6, 3.2 * f), C.verm, a);
+
+        /* 山のズレを分かりやすく破線で示す（波が十分描かれたら） */
+        if (maxU >= 0.65 && Math.abs(phiDeg) >= 5) {
+          var peakVu = 0.25;
+          var peakIu = ((0.25 + phiDeg / 360) % 1 + 1) % 1;
+          var pvx = lerp(x0, x1, peakVu), pix = lerp(x0, x1, peakIu);
+          inkPts([[pvx, mid - A * 1.06], [pvx, mid]], {
+            color: C.indigo, width: 1, jitter: 0.08, seed: 907, alpha: a * 0.45, dash: [3, 4]
+          });
+          inkPts([[pix, mid - rI * 1.06], [pix, mid]], {
+            color: C.verm, width: 1, jitter: 0.08, seed: 908, alpha: a * 0.5, dash: [3, 4]
+          });
+          if (Math.abs(pix - pvx) > 10 && Math.abs(pix - pvx) < wv0.w * 0.45) {
+            lineWithArrow(pvx, mid - A * 1.14, pix, mid - A * 1.14, C.verm, 1.3, a * 0.85);
+            text('波のズレ', (pvx + pix) / 2, mid - A * 1.34, {
+              size: as, color: C.verm, alpha: a * 0.95, weight: 700, maxWidth: W * 0.25
+            });
+          }
+        }
+        text('電圧の波', x1, mid - A * 1.12, { size: as, align: 'right', color: C.indigo, alpha: a, weight: 700 });
+        text('電流の波', x1, mid + A * 1.16, { size: as, align: 'right', color: C.verm, alpha: a, weight: 700 });
+      }
+
+      var stat = Math.abs(phiDeg) < 4 ? '角度のズレ 0° → 電圧と電流の波がぴったりそろう！'
+        : (phiDeg > 0 ? '角度のズレ +' + phiDeg + '° → 電流の波が少し遅れてついてくる'
+          : '角度のズレ ' + phiDeg + '° → 電流の波が少し先へ進む');
+      cxValueStrip([
+        isPlay ? ('波のズレ角 ' + (phiDeg > 0 ? '+' : '') + phiDeg + '\u00B0（2本の矢印の角度のズレ）')
+          : '電圧（藍）と電流（朱）が、角度 45\u00B0 ズレたまま一緒に回る',
+        { text: stat, size: as, color: Math.abs(phiDeg) < 4 ? C.indigo : C.verm }
+      ], a, H * 0.062);
+      if (!isPlay) {
+        cxCaption(g.narrow ? ['矢印の角度のズレ ＝', '波のタイミングのズレ']
+          : ['2本の矢印の「角度のズレ」が、そのまま波のタイミングのズレになる'], a * 0.92);
+      }
 
     } else {
-      /* cx3-series：直列は複素数の足し算 */
-      var b2 = g.plane, f2 = cxF();
-      var P2 = cxBox(-1.0, 6.6, -1.2, 4.2, b2.x, b2.y, b2.w, b2.h);
-      cxAxes(P2, a, { seed: 931, xLabel: 'R', yLabel: 'X' });
-      var rS = cxCue(p, 0.06, 0.42), rT = cxCue(p, 0.40, 0.72), rU = cxCue(p, 0.68, 0.95);
-      var z1 = [3.0, 2.0], z2 = [2.0, 1.0];
-      lineWithArrow(P2.X(0), P2.Y(0), P2.X(z1[0]), P2.Y(z1[1]), C.indigo, Math.max(1.8, 2.2 * f2), a * rS);
-      if (rT > 0.01) {
-        lineWithArrow(P2.X(z1[0]), P2.Y(z1[1]), P2.X(z1[0] + z2[0]), P2.Y(z1[1] + z2[1]),
-          C.indigo, Math.max(1.8, 2.2 * f2), a * rT, [6, 4]);
-      }
-      if (rU > 0.01) {
-        lineWithArrow(P2.X(0), P2.Y(0), P2.X(z1[0] + z2[0]), P2.Y(z1[1] + z2[1]),
-          C.ink, Math.max(2.1, 2.6 * f2), a * rU);
-        cxDot(P2.X(5), P2.Y(3), Math.max(3.0, 3.8 * f2), C.verm, a * rU);
-      }
-      text('Z\u2081 = 3+2i', P2.X(1.6), P2.Y(1.0) - as * 1.3,
-        { size: as, color: C.indigo, alpha: a * rS, maxWidth: W * 0.34 });
-      text('Z\u2082 = 2+1i', P2.X(4.2), P2.Y(2.4) - as * 1.0,
-        { size: as, color: C.indigo, alpha: a * rT, maxWidth: W * 0.34 });
-      text('Z = 5+3i', P2.X(5.0) + as * 0.6, P2.Y(3) - as * 0.7,
-        { size: as, align: 'left', color: C.ink, alpha: a * rU, maxWidth: W * 0.3 });
+      /* cx3-series：2つの回る矢印 z₁, z₂ を足すと、合体した波（大きさもズレも一発！） */
+      var addP = easeInOutCubic(cxCue(p, 0.05, 0.36));
+      var rotP = cxCue(p, 0.34, 0.94);
+      var rotAng = TAU * rotP;
+      /* 2つの波の矢印（基準角 0° と +65°） */
+      var l1 = 0.56 * R0, l2 = 0.48 * R0;
+      var a1 = rotAng, a2 = rotAng + 65 * DEG;
+      var z1x = Math.cos(-a1) * l1, z1y = Math.sin(-a1) * l1;
+      var z2x = Math.cos(-a2) * l2, z2y = Math.sin(-a2) * l2;
+      var zx = z1x + z2x, zy = z1y + z2y;
+      var zLen = Math.hypot(zx, zy);
+      var zAng0 = Math.atan2(-zy, zx); /* 数学角 */
 
-      /* 右：式と大きさ */
-      var rw = g.wave;
-      pill(['Z = Z\u2081 + Z\u2082', '= (3+2i) + (2+1i) = 5 + 3i'], rw.x + rw.w * 0.5,
-        rw.y + rw.h * 0.38, {
-          size: ns, alpha: a * rT, maxW: Math.max(120, rw.w), border: 'rgba(43,91,132,.32)'
+      cx3CircleBase(cx0, cy0, R0, a);
+      /* 矢印1（藍）と矢印2（墨） */
+      lineWithArrow(cx0, cy0, cx0 + z1x, cy0 + z1y, C.indigo, Math.max(1.7, 2.0 * f), a * 0.9);
+      lineWithArrow(cx0, cy0, cx0 + z2x, cy0 + z2y, C.light, Math.max(1.7, 2.0 * f), a * 0.9);
+      /* 平行四辺形の破線と合体矢印 z₁+z₂（朱） */
+      if (addP > 0.02) {
+        inkPts([[cx0 + z1x, cy0 + z1y], [cx0 + z1x + z2x * addP, cy0 + z1y + z2y * addP]], {
+          color: C.light, width: 1.1, jitter: 0.1, seed: 931, alpha: a * addP * 0.75, dash: [4, 4]
         });
-      text('|Z| = \u221A34 \u2248 5.83 \u03A9 ／ \u03C6 \u2248 31.0\u00B0', rw.x + rw.w * 0.5,
-        rw.y + rw.h * 0.78, {
-          size: ns, alpha: a * rU, weight: 700, maxWidth: Math.max(120, rw.w)
+        inkPts([[cx0 + z2x, cy0 + z2y], [cx0 + z2x + z1x * addP, cy0 + z2y + z1y * addP]], {
+          color: C.indigo, width: 1.1, jitter: 0.1, seed: 932, alpha: a * addP * 0.55, dash: [4, 4]
         });
-      cxCaption(g.narrow ? ['直列回路は、', '矢印の足し算になる']
-        : ['直列回路は、矢印（複素数）の足し算になる'], a * 0.92);
+        lineWithArrow(cx0, cy0, cx0 + zx * addP, cy0 + zy * addP, C.verm, Math.max(2.2, 2.7 * f), a * addP);
+        cxDot(cx0 + zx * addP, cy0 + zy * addP, Math.max(2.8, 3.6 * f), C.verm, a * addP);
+      }
+      text('波1 (z\u2081)', cx0 + z1x * 1.18, cy0 + z1y * 1.18, {
+        size: as, color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.24
+      });
+      text('波2 (z\u2082)', cx0 + z2x * 1.24, cy0 + z2y * 1.24, {
+        size: as, color: C.light, alpha: a, weight: 700, maxWidth: W * 0.24
+      });
+      if (addP > 0.65) {
+        text('合体 z\u2081+z\u2082', cx0 + zx * 1.12, cy0 + zy * 1.12 - as * 0.6, {
+          size: as, color: C.verm, alpha: a * clamp((addP - 0.65) / 0.35, 0, 1), weight: 700, maxWidth: W * 0.28
+        });
+      }
+
+      /* 右：波1（薄藍・点線）＋波2（薄墨・点線）＝合体した波（朱・太い実線） */
+      if (wv0.h >= 8) {
+        inkPts([[x0, mid], [x1, mid]], {
+          color: C.ink, width: 1.05, jitter: 0.14, seed: 933, alpha: a * 0.45
+        });
+        var maxU2 = Math.max(0.02, rotP);
+        var lim2 = Math.max(2, Math.round(N * maxU2));
+        var w1 = [], w2 = [], wSum = [];
+        for (i = 0; i <= lim2; i++) {
+          u = maxU2 * i / lim2;
+          var s1 = l1 * Math.sin(TAU * u);
+          var s2 = l2 * Math.sin(TAU * u + 65 * DEG);
+          w1.push([lerp(x0, x1, u), mid - s1]);
+          w2.push([lerp(x0, x1, u), mid - s2]);
+          wSum.push([lerp(x0, x1, u), mid - (s1 + s2)]);
+        }
+        inkPts(w1, { color: C.indigo, width: 1.2, jitter: 0.12, seed: 934, alpha: a * 0.65, dash: [4, 4] });
+        inkPts(w2, { color: C.light, width: 1.2, jitter: 0.12, seed: 935, alpha: a * 0.65, dash: [4, 4] });
+        if (rotP > 0.01) {
+          inkPts(wSum, { color: C.verm, width: Math.max(2.0, 2.5 * f), jitter: 0.16, seed: 936, alpha: a });
+          var curX2 = lerp(x0, x1, maxU2);
+          var curY2 = mid - (l1 * Math.sin(rotAng) + l2 * Math.sin(rotAng + 65 * DEG));
+          if (!g.narrow) {
+            inkPts([[cx0 + zx, cy0 + zy], [curX2, curY2]], {
+              color: C.verm, width: 1, jitter: 0.08, seed: 937, alpha: a * 0.45, dash: [4, 4]
+            });
+          }
+          cxDot(curX2, curY2, Math.max(2.8, 3.5 * f), C.verm, a);
+        }
+        text('合体した波（z\u2081+z\u2082）', x1, mid - A * 1.12, {
+          size: as, align: 'right', color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.36
+        });
+        text('波1・波2（点線）', x1, mid + A * 1.15, {
+          size: as, align: 'right', color: C.light, alpha: a * 0.9, maxWidth: W * 0.36
+        });
+      }
+      if (zLen < 0 && zAng0 < 0) { /* 未使用よけ */ }
+      cxValueStrip([
+        '2つの波の重ね合わせ ＝ 複素数の矢印をそのまま足すだけ（z\u2081 + z\u2082）',
+        { text: '合体した波の大きさもタイミングのズレも、矢印1本で一発！', size: as, color: C.verm }
+      ], a, H * 0.062);
+      cxCaption(g.narrow ? ['矢印の足し算だけで、', '波の合体が求まる']
+        : ['複雑な波の足し算も、複素数の矢印を足すだけで一発で求まる'], a * 0.92);
     }
-    if (f < 0) return;
   }
 
   /* ================================================================== */
@@ -911,13 +978,15 @@
     }
     return { narrow: narrow, main: main, thumb: thumb, zoom: zoom, bottom: bottom };
   }
-  /* マンデルブロ集合の内側の点（粗いグリッド）。キャッシュする */
+  /* マンデルブロ集合の濃淡グリッド（発散回数に応じた4段階の濃淡をキャッシュ） */
   var cx4Cache = {}, cx4CacheN = 0;
-  function cx4Inside(re0, im0, halfW, halfH, cols, rows) {
-    var key = [re0.toFixed(5), im0.toFixed(5), halfW.toFixed(5), halfH.toFixed(5), cols, rows].join('|');
+  function cx4Inside(re0, im0, halfW, halfH, cols, rows, iterMax) {
+    var iter = iterMax || 40;
+    var key = [re0.toFixed(5), im0.toFixed(5), halfW.toFixed(5), halfH.toFixed(5), cols, rows, iter].join('|');
     var hit = cx4Cache[key];
     if (hit) return hit;
-    var pts = [], i, j, iter = 34;
+    /* 4段階バケツ: 0=淡藍(早発散), 1=中藍, 2=濃藍(境界ギリギリ), 3=墨藍(集合の内側) */
+    var buckets = [[], [], [], []], i, j;
     var dx = 2 * halfW / cols, dy = 2 * halfH / rows;
     for (j = 0; j < rows; j++) {
       for (i = 0; i < cols; i++) {
@@ -931,22 +1000,35 @@
           if (zr * zr + zi * zi > 4) break;
           n++;
         }
-        if (n >= iter) pts.push([cr, ci]);
+        if (n >= iter) buckets[3].push([cr, ci]);
+        else if (n >= iter * 0.42) buckets[2].push([cr, ci]);
+        else if (n >= iter * 0.18) buckets[1].push([cr, ci]);
+        else if (n >= 5) buckets[0].push([cr, ci]);
       }
     }
-    if (cx4CacheN > 10) { cx4Cache = {}; cx4CacheN = 0; }
-    cx4Cache[key] = pts;
+    if (cx4CacheN > 14) { cx4Cache = {}; cx4CacheN = 0; }
+    cx4Cache[key] = buckets;
     cx4CacheN++;
-    return pts;
+    return buckets;
   }
-  function cx4DrawMandel(P, a, re0, im0, halfW, halfH, cols, rows) {
-    var pts = cx4Inside(re0, im0, halfW, halfH, cols, rows);
-    var sz = Math.max(1.1, Math.min(P.s * (2 * halfW / cols) * 1.05, 3.0));
+  function cx4DrawMandel(P, a, re0, im0, halfW, halfH, cols, rows, iterMax) {
+    var buckets = cx4Inside(re0, im0, halfW, halfH, cols, rows, iterMax);
+    var sz = Math.max(1.2, Math.min(P.s * (2 * halfW / cols) * 1.12, 4.2));
+    var styles = [
+      { col: '#2B5B84', al: 0.14 },
+      { col: '#2B5B84', al: 0.34 },
+      { col: '#1D4466', al: 0.62 },
+      { col: '#222630', al: 0.86 }
+    ];
     ctx.save();
-    ctx.globalAlpha = a * 0.5;
-    ctx.fillStyle = C.light;
-    for (var i = 0; i < pts.length; i++) {
-      ctx.fillRect(P.X(pts[i][0]) - sz * 0.5, P.Y(pts[i][1]) - sz * 0.5, sz, sz);
+    for (var b = 0; b < 4; b++) {
+      var list = buckets[b];
+      if (!list.length) continue;
+      ctx.globalAlpha = a * styles[b].al;
+      ctx.fillStyle = styles[b].col;
+      for (var i = 0; i < list.length; i++) {
+        ctx.fillRect(P.X(list[i][0]) - sz * 0.5, P.Y(list[i][1]) - sz * 0.5, sz, sz);
+      }
     }
     ctx.restore();
   }
@@ -984,86 +1066,125 @@
       var cr = (step === 2) ? (S.cxm || 0) : -0.5;
       var ci = 0.30;
       var mn = g.main;
-      /* 左：c のまわり（固定した拡大図）で軌道を描く */
-      var wcx = -0.45, wcy = 0.30, half = 1.50;
-      var yspan = 3 * (mn.h / mn.w);
+      /* 左：半径2の境界円がはっきり見える視野 */
+      var wcx = -0.30, wcy = 0.10, half = 2.25;
+      var yspan = 2 * half * (mn.h / mn.w);
       var P = cxBox(wcx - half, wcx + half, wcy - yspan / 2, wcy + yspan / 2,
         mn.x, mn.y, mn.w, mn.h);
       var vis = cx4Vis(P, mn);
       cx4DrawMandel(P, a, vis.re0, vis.im0, vis.hw, vis.hh,
-        Math.max(28, Math.round(mn.w / 5)), Math.max(20, Math.round(mn.h / 5)));
+        Math.max(44, Math.round(mn.w / 3.8)), Math.max(30, Math.round(mn.h / 3.8)), 44);
       cxDrawPlaneFrame(P, a, mn);
-      var orb = cx4Orbit(cr, ci, 14);
-      var escaped = false, k;
-      for (k = 2; k < orb.length; k++) {
-        if (orb[k][0] * orb[k][0] + orb[k][1] * orb[k][1] > 4) { escaped = true; break; }
-      }
-      var reveal = (step === 2) ? 1 : cxCue(p, 0.12, 0.86);
-      var lim = Math.max(1, Math.round((orb.length - 1) * reveal));
-      var pts = [], i;
+
+      /* 半径2の点線円（「この円の外へ出たら発散！」） */
       ctx.save();
       ctx.beginPath();
       ctx.rect(mn.x, mn.y, mn.w, mn.h);
       ctx.clip();
-      for (i = 0; i <= lim; i++) pts.push([P.X(orb[i][0]), P.Y(orb[i][1])]);
-      inkPts(pts, {
-        color: escaped ? C.verm : C.indigo, width: Math.max(1.4, 1.8 * f), jitter: 0.18,
-        seed: 941, alpha: a * 0.92
+      var r2px = 2.0 * P.s;
+      var circPts = [], ci2;
+      for (ci2 = 0; ci2 <= 84; ci2++) {
+        var ca = TAU * ci2 / 84;
+        circPts.push([P.X(0) + Math.cos(ca) * r2px, P.Y(0) + Math.sin(ca) * r2px]);
+      }
+      inkPts(circPts, {
+        color: C.verm, width: Math.max(1.3, 1.6 * f), jitter: 0.14, seed: 940,
+        alpha: a * 0.72, dash: [6, 5]
       });
+      var orb = cx4Orbit(cr, ci, 14);
+      var escaped = false, k;
+      for (k = 1; k < orb.length; k++) {
+        if (orb[k][0] * orb[k][0] + orb[k][1] * orb[k][1] > 4) { escaped = true; break; }
+      }
+      /* step === 0 は最初の数秒で 0→1→2→3歩目をゆっくり見せてから残りを繋ぐ */
+      var lim;
+      if (step === 2) {
+        lim = orb.length - 1;
+      } else {
+        if (p < 0.14) lim = 0;
+        else if (p < 0.28) lim = 1;
+        else if (p < 0.42) lim = 2;
+        else if (p < 0.56) lim = 3;
+        else lim = Math.min(orb.length - 1, 3 + Math.round((orb.length - 4) * cxCue(p, 0.56, 0.90)));
+      }
+      lim = clamp(lim, 0, orb.length - 1);
+      var pts = [], i;
+      if (lim >= 1) {
+        for (i = 0; i <= lim; i++) pts.push([P.X(orb[i][0]), P.Y(orb[i][1])]);
+        inkPts(pts, {
+          color: escaped ? C.verm : '#F59E0B', width: Math.max(1.8, 2.2 * f), jitter: 0.14,
+          seed: 941, alpha: a * 0.95
+        });
+      }
+      /* 暗い集合内部でもくっきり読める白縁取りラベル描画ヘルパー */
+      function haloText(str, hx, hy, col, align) {
+        ctx.save();
+        ctx.globalAlpha = a * 0.96;
+        ctx.font = '700 ' + Math.round(as) + 'px ' + FONT;
+        ctx.textAlign = align || 'left';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(247, 244, 236, 0.94)';
+        ctx.strokeText(str, hx, hy);
+        ctx.fillStyle = col;
+        ctx.fillText(str, hx, hy);
+        ctx.restore();
+      }
       for (i = 0; i <= lim; i++) {
-        cxDot(P.X(orb[i][0]), P.Y(orb[i][1]), i === 0 ? 2.0 : Math.max(1.8, 2.4 * f),
-          i === lim ? C.verm : (escaped ? C.verm : C.indigo), a * (i === 0 ? 0.7 : 0.95));
+        var ox2 = P.X(orb[i][0]), oy2 = P.Y(orb[i][1]);
+        cxDot(ox2, oy2, i === 0 ? 3.0 : Math.max(2.6, 3.2 * f),
+          i === lim ? C.verm : (i === 0 ? C.ink : '#F59E0B'), a);
+        /* 前半（lim <= 4）では 0〜3歩目の番号を、後半は開始点 0 のみをくっきり表示 */
+        if ((lim <= 4 && i <= 3 && (step === 0 || i <= 1)) || i === 0) {
+          haloText(i === 0 ? '0' : (i + '歩'),
+            ox2 + (i === 0 ? as * 0.6 : -as * 0.6),
+            oy2 + (i === 0 ? as * 0.2 : -as * 1.15),
+            i === lim ? C.verm : C.ink,
+            i === 0 ? 'left' : 'right');
+        }
       }
       ctx.restore();
-      cxDot(P.X(cr), P.Y(ci), Math.max(3.0, 3.8 * f), C.verm, a);
-      text('c', P.X(cr) + as * 0.55, P.Y(ci) + as * 1.35, {
-        size: as, align: 'left', color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.2
-      });
-      text('c のまわりを拡大', mn.x + as * 0.4, mn.y - as * 0.8,
-        { size: as, align: 'left', color: C.light, alpha: a * 0.95, maxWidth: mn.w });
 
-      /* 右：集合の全体（小さな見取り図） */
+      cxDot(P.X(cr), P.Y(ci), Math.max(3.4, 4.2 * f), C.verm, a);
+      haloText('選んだ点 c', P.X(cr) + as * 0.7, P.Y(ci) - as * 1.25, C.verm, 'left');
+      text('選んだ1点 c のテスト（軌跡）', mn.x + as * 0.4, mn.y - as * 0.85,
+        { size: as, align: 'left', color: C.verm, alpha: a * 0.95, weight: 700, maxWidth: mn.w });
+
+      /* 右：集合の全体（全点 c をテストして塗り分けた地図） */
       if (g.thumb) {
         var th = g.thumb;
-        var PT = cxBox(-2.3, 1.0, -1.45, 1.45, th.x, th.y, th.w, th.h);
-        cx4DrawMandel(PT, a * 1.25, -0.5, 0, 1.75, 1.45, 40, 30);
+        var PT = cxBox(-2.2, 0.9, -1.35, 1.35, th.x, th.y, th.w, th.h);
+        cx4DrawMandel(PT, a * 1.1, -0.65, 0, 1.55, 1.35, 58, 46, 52);
         cxDrawPlaneFrame(PT, a * 0.9, th);
-        cxDot(PT.X(cr), PT.Y(ci), Math.max(2.4, 3.0 * f), C.verm, a);
-        cxDot(PT.X(-0.7436), PT.Y(0.1318), Math.max(1.8, 2.4 * f), C.light, a * 0.8);
-        /* 拡大している範囲 */
-        var rx0 = PT.X(wcx - half), rx1 = PT.X(wcx + half);
-        var ry0 = PT.Y(wcy + yspan / 2), ry1 = PT.Y(wcy - yspan / 2);
-        ctx.save();
-        ctx.globalAlpha = a * 0.6;
-        ctx.strokeStyle = C.verm;
-        ctx.lineWidth = 1.1;
-        ctx.strokeRect(rx0, ry0, Math.max(4, rx1 - rx0), Math.max(4, ry1 - ry0));
-        ctx.restore();
-        text('全体の中の位置', th.x + th.w / 2, th.y + th.h + as * 1.5,
-          { size: as, alpha: a * 0.9, maxWidth: th.w * 1.6 });
+        cxDot(PT.X(cr), PT.Y(ci), Math.max(2.8, 3.4 * f), C.verm, a);
+        text('全点 c をテストして塗り分けた地図', th.x + th.w / 2, th.y - as * 1.45,
+          { size: as, color: C.indigo, alpha: a * 0.95, weight: 700, maxWidth: th.w * 1.25 });
+        text('マンデルブロ集合', th.x + th.w / 2, th.y + th.h + as * 1.5,
+          { size: as, alpha: a * 0.92, weight: 700, maxWidth: th.w * 1.4 });
       }
+      var stepTag = (step === 0) ? ('（いま ' + lim + '歩目）') : '';
       var lines = [
-        'z\u2099\u208A\u2081 = z\u2099\u00B2 + c  （z\u2080 = 0、14歩）  c = ' +
-        cxFmt(cr, 2) + ' + 0.30i',
-        { text: escaped ? '|z| が 2 を超えた → 外へ発散' : '14歩とも |z| \u2264 2 → 内側に留まる',
+        'ルール：前の点を2乗して c を足す' + stepTag + ' ／ c = ' + cxFmt(cr, 2) + ' + 0.30i',
+        { text: escaped ? '半径2の円の外へ飛び出した → 外へ発散！' : 'ずっと半径2の円の中に留まる → 集合の内側',
           size: ns, color: escaped ? C.verm : C.indigo }
       ];
-      cxValueStrip(lines, a, H * 0.065);
+      cxValueStrip(lines, a, H * 0.062);
       if (step === 2) {
-        text('左右にドラッグ（または ← → キー）', W * 0.5, H * (g.narrow ? 0.955 : 0.905), {
+        text('左右にドラッグ（または ← → キー）で点 c を動かそう', W * 0.5, H * (g.narrow ? 0.955 : 0.905), {
           size: as, alpha: a * 0.9, maxWidth: W * 0.94
         });
       } else if (!g.narrow) {
-        cxCaption(['単純な計算の繰り返しが、複雑な模様を生む'], a * 0.92);
+        cxCaption(['0から始めて「2乗して c を足す」を繰り返すだけで、美しい模様が生まれる'], a * 0.92);
       }
 
     } else {
-      /* cx4-zoom：同じ模様が、拡大しても現れ続ける（4段のパネル） */
+      /* cx4-zoom：同じ模様が、拡大しても現れ続ける（高解像度＋濃淡付き4段パネル） */
       var zseeds = [
         { cx: -0.5, cy: 0, zf: 1 },
-        { cx: -1.75, cy: 0, zf: 6 },
-        { cx: -1.749, cy: 0, zf: 40 },
-        { cx: -0.1592, cy: 1.0322, zf: 45 }
+        { cx: -0.745, cy: 0.115, zf: 8 },
+        { cx: -0.7436, cy: 0.1318, zf: 36 },
+        { cx: -1.749, cy: 0.0, zf: 42 }
       ];
       var panels = [], pi;
       var zrs = sliderReserve();
@@ -1098,21 +1219,21 @@
           pbox.x, pbox.y, pbox.w, pbox.h);
         var vv = cx4Vis(PP, pbox);
         cx4DrawMandel(PP, a * pv, vv.re0, vv.im0, vv.hw, vv.hh,
-          Math.max(28, Math.round(pbox.w / 3)), Math.max(20, Math.round(pbox.h / 3)));
+          Math.max(48, Math.round(pbox.w / 2.2)), Math.max(36, Math.round(pbox.h / 2.2)), 76);
         ctx.save();
         ctx.globalAlpha = a * pv * 0.35;
         ctx.strokeStyle = C.ink;
         ctx.lineWidth = 1;
         ctx.strokeRect(pbox.x, pbox.y, pbox.w, pbox.h);
         ctx.restore();
-        text('\u00D7' + zf, pbox.x + as * 0.4, pbox.y - as * 0.75, {
+        text('\u00D7' + zf + '倍', pbox.x + as * 0.4, pbox.y - as * 0.75, {
           size: as, align: 'left', color: pi === 3 ? C.verm : C.ink, alpha: a * pv,
           weight: 700, maxWidth: pbox.w
         });
       }
-      cxValueStrip(['境界を拡大すると、また同じ形が現れる'], a * cxCue(p, 0.25, 0.8), H * 0.065);
-      cxCaption(g.narrow ? ['1行の式から、', '無限の複雑さ']
-        : ['1行の式から、無限の複雑さが生まれる'], a * 0.92);
+      cxValueStrip(['境界を拡大すると、同じような美しい模様がどこまでも現れる'], a * cxCue(p, 0.25, 0.8), H * 0.065);
+      cxCaption(g.narrow ? ['1行の計算から、', '無限の複雑さ']
+        : ['たった1行の計算から、無限の複雑さが生まれる'], a * 0.92);
     }
   }
 
@@ -1162,57 +1283,65 @@
       : { x: W * 0.50, y: H * 0.34, w: Math.min(W * 0.44, cxRightLimit() - W * 0.50), h: Math.max(H * 0.30, Math.min(H * 0.44, bottom - H * 0.38)) };
     return { narrow: narrow, plane: plane, wave: wave };
   }
-  /* 減衰・増幅する波：e^{a t} cos(ω t) を [0,4] で正規化 */
-  function cx5Env(at) { return Math.exp(at); }
-  function cx5Plot(g, a, av, color, frac, opt) {
+  /* 安全な単位円（長さ < 1：内側＝安全・縮む／長さ > 1：外側＝危険・暴走） */
+  function cx5UnitDisk(P, a) {
+    var r1 = P.s * 1.0;
+    var as = cxAxisSize();
+    /* 外側の薄い朱（危険圏） */
+    ctx.save();
+    ctx.globalAlpha = a * 0.05;
+    ctx.fillStyle = C.verm;
+    ctx.fillRect(P.X(P.xmin), P.Y(P.ymax), P.X(P.xmax) - P.X(P.xmin), P.Y(P.ymin) - P.Y(P.ymax));
+    /* 内側の薄い藍（安全圏：半径1の円） */
+    ctx.globalAlpha = a * 0.14;
+    ctx.fillStyle = C.indigo;
+    ctx.beginPath();
+    ctx.arc(P.X(0), P.Y(0), r1, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    cxArc(P.X(0), P.Y(0), r1, 0, TAU, C.indigo, a * 0.78, Math.max(1.4, 1.7 * cxF()));
+    text('安全な円（長さ 1）', P.X(0), P.Y(-1.0) + as * 1.55, {
+      size: as, color: C.indigo, alpha: a * 0.95, weight: 700, maxWidth: W * 0.34
+    });
+    text('外側：危険（暴走）', P.X(P.xmax) - as * 0.3, P.Y(P.ymax) + as * 1.35, {
+      size: as, align: 'right', color: C.verm, alpha: a * 0.9, weight: 700, maxWidth: W * 0.32
+    });
+  }
+
+  /* 離散かけ算の揺れ波形：r^n cos(n * deg) を右パネルに描く */
+  function cx5StepWave(g, a, rVal, degStep, color, frac, opt) {
     opt = opt || {};
-    var wv = g.wave, as = cxAxisSize(), i, u, pts = [];
+    var wv = g.wave, i, u, pts = [];
     if (wv.h < 8) return;
     var mid = wv.y + wv.h * 0.5;
-    var amp = Math.min(wv.h * 0.30, H * 0.085);
+    var amp = Math.min(wv.h * 0.34, H * 0.095);
     var x0 = wv.x, x1 = wv.x + wv.w;
-    var norm = Math.exp(Math.abs(av) * 4.0);
-    var N = 140, lim = Math.max(2, Math.round(N * clamp(frac, 0, 1)));
+    var steps = 12;
+    var norm = rVal > 1 ? Math.pow(rVal, steps * 0.72) : 1.0;
     if (opt.axis !== false) {
       inkPts([[x0, mid], [x1, mid]], {
-        color: C.ink, width: 1.05, jitter: 0.16, seed: 961, alpha: a * 0.4
+        color: C.ink, width: 1.05, jitter: 0.14, seed: 961, alpha: a * 0.42
       });
     }
+    var N = 120, lim = Math.max(2, Math.round(N * clamp(frac, 0, 1)));
     for (i = 0; i <= lim; i++) {
       u = clamp(frac, 0, 1) * i / lim;
-      var env = Math.exp(av * 4.0 * u) / norm;
-      pts.push([lerp(x0, x1, u), mid - amp * env * Math.cos(TAU * 2.2 * u) * 1.45]);
+      var n = u * steps;
+      var val = Math.pow(rVal, n) / norm * Math.cos(n * degStep * DEG);
+      pts.push([lerp(x0, x1, u), mid - amp * clamp(val, -1.25, 1.25)]);
     }
     inkPts(pts, {
-      color: color, width: Math.max(1.6, 2.0 * cxF()), jitter: 0.22, seed: opt.seed || 962, alpha: a
+      color: color, width: Math.max(1.7, 2.1 * cxF()), jitter: 0.16, seed: opt.seed || 962, alpha: a
     });
-    /* 包絡線 */
-    pts = [];
-    for (i = 0; i <= lim; i++) {
-      u = clamp(frac, 0, 1) * i / lim;
-      var env2 = Math.exp(av * 4.0 * u) / norm;
-      pts.push([lerp(x0, x1, u), mid - amp * env2 * 1.45]);
+    /* 各歩の点（0, 1, 2...）を打って「1歩ごとに掛ける」様子を直感化 */
+    if (opt.dots) {
+      for (i = 0; i <= steps; i++) {
+        u = i / steps;
+        if (u > clamp(frac, 0, 1) + 0.001) break;
+        var val2 = Math.pow(rVal, i) / norm * Math.cos(i * degStep * DEG);
+        cxDot(lerp(x0, x1, u), mid - amp * clamp(val2, -1.25, 1.25), Math.max(2.2, 2.8 * cxF()), color, a);
+      }
     }
-    inkPts(pts, {
-      color: C.light, width: 1, jitter: 0.1, seed: (opt.seed || 962) + 1, alpha: a * 0.6, dash: [4, 4]
-    });
-    if (as < 0) return;
-  }
-  function cx5HalfPlane(P, a, g) {
-    /* 左半面＝安全（藍）／右半面＝危険（朱） */
-    ctx.save();
-    ctx.globalAlpha = a * 0.055;
-    ctx.fillStyle = C.indigo;
-    ctx.fillRect(P.X(P.xmin), P.Y(P.ymax), P.X(0) - P.X(P.xmin), P.Y(P.ymin) - P.Y(P.ymax));
-    ctx.fillStyle = C.verm;
-    ctx.fillRect(P.X(0), P.Y(P.ymax), P.X(P.xmax) - P.X(0), P.Y(P.ymin) - P.Y(P.ymax));
-    ctx.restore();
-    var as = cxAxisSize();
-    text('安全（減衰）', P.X(0) - as * 0.6, P.Y(P.ymax) + as * 2.9,
-      { size: as, align: 'right', color: C.indigo, alpha: a * 0.9, maxWidth: W * 0.3 });
-    text('危険（増幅）', P.X(0) + as * 0.6, P.Y(P.ymax) + as * 2.9,
-      { size: as, align: 'left', color: C.verm, alpha: a * 0.9, maxWidth: W * 0.3 });
-    if (g && g.w < 0) return;
   }
 
   function cx5Draw(a) {
@@ -1225,130 +1354,193 @@
     var g = cx5Geo();
 
     if (step === 0) {
+      /* cx5-ctrl：単位円の内側(r=0.82：縮む安全) → 外側(r=1.16：広がる危険) */
       var b = g.plane;
-      var P = cxBox(-1.6, 1.6, -0.5, 2.0, b.x, b.y, b.w, b.h);
-      cx5HalfPlane(P, a, b);
-      cxAxes(P, a, { seed: 971, xLabel: '実（減衰）', yLabel: '虚（振動）' });
-      var av = 0.26 * Math.cos(Math.PI * cxCue(p, 0.04, 0.92));
-      var sx = P.X(av), sy = P.Y(1.4);
-      cxDot(sx, sy, Math.max(3.0, 3.8 * f), av < 0 ? C.indigo : C.verm, a);
-      text('s = ' + cxFmt(av, 2) + ' + 1.4i', sx + as * 0.6, sy - as * 1.5, {
-        size: as, align: 'left', color: av < 0 ? C.indigo : C.verm, alpha: a, weight: 700,
-        maxWidth: b.w * 0.72
+      var P = cxBox(-1.65, 1.65, -1.55, 1.55, b.x, b.y, b.w, b.h);
+      cx5UnitDisk(P, a);
+      cxAxes(P, a, { seed: 971, xLabel: '実', yLabel: '虚' });
+
+      var isSafe = (p < 0.72);
+      var subP = isSafe ? cxCue(p, 0.03, 0.68) : cxCue(p, 0.74, 0.98);
+      var rVal = isSafe ? 0.82 : 1.16;
+      var degStep = 45;
+      var col = isSafe ? C.indigo : C.verm;
+
+      /* 1歩ごとに掛ける複素数 w の点 */
+      var wx = rVal * Math.cos(degStep * DEG), wy = rVal * Math.sin(degStep * DEG);
+      lineWithArrow(P.X(0), P.Y(0), P.X(wx), P.Y(wy), col, Math.max(1.8, 2.2 * f), a);
+      cxDot(P.X(wx), P.Y(wy), Math.max(3.2, 4.0 * f), col, a);
+      text('長さ ' + cxFmt(rVal, 2), P.X(wx) + as * 0.6, P.Y(wy) - as * 1.1, {
+        size: as, align: 'left', color: col, alpha: a, weight: 700, maxWidth: b.w * 0.55
       });
-      cx5Plot(g, a, av, av < 0 ? C.indigo : C.verm, cxCue(p, 0.05, 0.95), {});
+
+      /* 1から始めて w を掛け続けた渦の軌跡（内向きに縮む vs 外向きに広がる） */
+      var nMax = isSafe ? 10 : 7;
+      var nShow = Math.max(1, Math.round(nMax * subP));
+      var spiral = [];
+      for (var k = 0; k <= nShow; k++) {
+        var rk = Math.pow(rVal, k);
+        var ak = k * degStep * DEG;
+        spiral.push([P.X(rk * Math.cos(ak)), P.Y(rk * Math.sin(ak))]);
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(b.x, b.y, b.w, b.h);
+      ctx.clip();
+      inkPts(spiral, { color: col, width: Math.max(1.4, 1.7 * f), jitter: 0.12, seed: 972, alpha: a * 0.88 });
+      for (k = 0; k <= nShow; k++) {
+        cxDot(spiral[k][0], spiral[k][1], k === nShow ? 3.4 : 2.2, col, a * 0.9);
+      }
+      ctx.restore();
+
+      /* 左と右の間に「1歩ごとの揺れ＝複素数を1回掛ける」のガイドを添える */
+      if (!g.narrow) {
+        var brY = g.wave.y + g.wave.h * 0.5;
+        lineWithArrow(g.plane.x + g.plane.w + W * 0.004, brY, g.wave.x - W * 0.006, brY,
+          C.light, Math.max(1.3, 1.6 * f), a * 0.85);
+        text('1歩ごとの揺れ＝複素数を1回掛ける', (g.plane.x + g.plane.w + g.wave.x) * 0.5,
+          g.wave.y - as * 1.6, {
+            size: as, color: C.ink, alpha: a * 0.92, weight: 700, maxWidth: W * 0.44
+          });
+      } else {
+        text('1歩ごとの揺れ＝複素数を1回掛ける', W * 0.5, g.wave.y - as * 1.0, {
+          size: as, color: C.ink, alpha: a * 0.92, weight: 700, maxWidth: W * 0.90
+        });
+      }
+
+      /* 右：揺れの時間変化（縮んで静まる vs 広がって暴走） */
+      cx5StepWave(g, a, rVal, degStep, col, subP, { dots: true, seed: 973 });
+      if (g.wave.h >= 8) {
+        text(isSafe ? '揺れがどんどん縮んで静まる！' : '揺れがどんどん広がって暴走！',
+          g.wave.x + g.wave.w * 0.5, g.wave.y + as * 1.2, {
+            size: ns, color: col, alpha: a, weight: 700, maxWidth: g.wave.w
+          });
+      }
       cxValueStrip([
-        'e^((a+ib)t) = e^(at) \u00B7 (cos bt + i sin bt)',
-        { text: av < 0 ? 'a < 0：左半分 → 揺れが静まる' : 'a > 0：右半分 → 揺れが爆発する',
-          size: ns, color: av < 0 ? C.indigo : C.verm }
-      ], a, H * 0.06);
-      cxCaption(g.narrow ? ['答えが左にあれば', '揺れは静まる']
-        : ['答えの点が左半分にあれば、揺れは静まる'], a * 0.92);
+        '1歩ごとに掛ける複素数の長さ r = ' + cxFmt(rVal, 2) + (isSafe ? '（1より小さい）' : '（1より大きい）'),
+        { text: isSafe ? '円の内側：掛けるたびに縮む → 揺れは静まる（安全）'
+          : '円の外側：掛けるたびに広がる → 揺れが暴走する（危険）', size: ns, color: col }
+      ], a, H * 0.058);
+      cxCaption(g.narrow ? ['長さ 1 未満なら縮んで安全', '1 を超えると暴走']
+        : ['長さが 1 より小さければ縮んで静まり、1 より大きいと暴走する'], a * 0.92);
 
     } else if (step === 1) {
+      /* cx5-pole：安全な円の内側での位置による違い（長さが小さいほど早く静まる） */
       var b1 = g.plane;
-      var P1 = cxBox(-1.6, 1.6, -0.2, 1.7, b1.x, b1.y, b1.w, b1.h);
-      cx5HalfPlane(P1, a, b1);
-      cxAxes(P1, a, { seed: 981, xLabel: '実（減衰の速さ）', yLabel: '虚' });
-      var poles = [[-0.30, 0.9], [-0.66, 0.9], [-1.04, 0.9]];
-      var cols = [C.verm, C.indigo, C.ink];
+      var P1 = cxBox(-1.45, 1.45, -1.40, 1.40, b1.x, b1.y, b1.w, b1.h);
+      cx5UnitDisk(P1, a);
+      cxAxes(P1, a, { seed: 981, xLabel: '実', yLabel: '虚' });
+      var items = [
+        { r: 0.88, deg: 42, col: C.verm, label: '0.88（ゆっくり）' },
+        { r: 0.72, deg: 52, col: C.indigo, label: '0.72（ちょうどよい）' },
+        { r: 0.50, deg: 62, col: C.ink, label: '0.50（すぐ静まる）' }
+      ];
       var i, rv;
       for (i = 0; i < 3; i++) {
-        rv = cxCue(p, 0.06 + i * 0.16, 0.30 + i * 0.16);
+        rv = cxCue(p, 0.05 + i * 0.16, 0.30 + i * 0.16);
         if (rv <= 0.01) continue;
-        cxDot(P1.X(poles[i][0]), P1.Y(poles[i][1]), Math.max(2.8, 3.4 * f), cols[i], a * rv);
-        text(cxFmt(poles[i][0], 2), P1.X(poles[i][0]), P1.Y(poles[i][1]) + as * 1.7,
-          { size: as, color: cols[i], alpha: a * rv, maxWidth: P1.s * 0.62 });
+        var it = items[i];
+        var px1 = P1.X(it.r * Math.cos(it.deg * DEG));
+        var py1 = P1.Y(it.r * Math.sin(it.deg * DEG));
+        lineWithArrow(P1.X(0), P1.Y(0), px1, py1, it.col, Math.max(1.4, 1.7 * f), a * rv * 0.85);
+        cxDot(px1, py1, Math.max(3.0, 3.6 * f), it.col, a * rv);
+        text('r=' + cxFmt(it.r, 2), px1 + as * 0.5, py1 - as * 0.8, {
+          size: as, align: 'left', color: it.col, alpha: a * rv, weight: 700, maxWidth: b1.w * 0.48
+        });
       }
-      /* 3本の波形を重ねる（左へ行くほど早く収まる） */
+      /* 右：3本の減衰波を重ねて比較 */
       var wv = g.wave;
       if (wv.h >= 8) {
-        var midY = wv.y + wv.h * 0.5;
-        var amp0 = Math.min(wv.h * 0.40, H * 0.115);
-        var x0 = wv.x, x1 = wv.x + wv.w;
-        inkPts([[x0, midY], [x1, midY]], {
-          color: C.ink, width: 1.05, jitter: 0.15, seed: 982, alpha: a * 0.4
-        });
         for (i = 0; i < 3; i++) {
-          rv = cxCue(p, 0.10 + i * 0.18, 0.50 + i * 0.18);
+          rv = cxCue(p, 0.10 + i * 0.18, 0.56 + i * 0.18);
           if (rv <= 0.01) continue;
-          var pts = [], k, u;
-          var aa = poles[i][0];
-          var lim = Math.max(2, Math.round(140 * rv));
-          for (k = 0; k <= lim; k++) {
-            u = rv * k / lim;
-            pts.push([lerp(x0, x1, u), midY - amp0 * Math.exp(aa * 4 * u) * Math.cos(TAU * 2.2 * u)]);
-          }
-          inkPts(pts, {
-            color: cols[i], width: Math.max(1.5, 1.9 * f), jitter: 0.2, seed: 983 + i, alpha: a * rv
+          cx5StepWave(g, a * rv, items[i].r, items[i].deg, items[i].col, rv, {
+            axis: i === 0, seed: 983 + i
           });
         }
+        text('長さが小さいほど早く静まる／角度が大きいほど細かく揺れる',
+          wv.x + wv.w * 0.5, wv.y + as * 1.1, {
+            size: as, color: C.ink, alpha: a * 0.92, weight: 700, maxWidth: wv.w
+          });
       }
-      cxValueStrip(['極が左に寄るほど、早く静まる（a = \u22120.30 ／ \u22120.66 ／ \u22121.04）'],
-        a * cxCue(p, 0.2, 0.7), H * 0.06);
-      cxCaption(g.narrow ? ['制御の設計は、', 'この位置を決める仕事']
-        : ['制御の設計は、この位置を決める仕事'], a * 0.92);
+      cxValueStrip(['安全な円の内側で、長さが小さいほど揺れは早く静まる（r = 0.88 ／ 0.72 ／ 0.50）'],
+        a * cxCue(p, 0.15, 0.6), H * 0.062);
+      cxCaption(g.narrow ? ['安全な円の内側に収めるのが', '制御設計の仕事']
+        : ['ロボットや飛行機の制御は、この複素数を安全な円の内側に収める仕事'], a * 0.92);
 
     } else {
-      /* cx5-quantum：強め合いと打ち消し */
-      var bx0 = W * (g.narrow ? 0.24 : 0.20);
-      var L = Math.min(W * (g.narrow ? 0.30 : 0.22), H * 0.17);
-      var yTop = H * 0.32;
+      /* cx5-quantum：強め合い（右+1＋右+1＝+2）と打ち消し合い（右+1＋左-1＝0） */
+      var bx0 = W * (g.narrow ? 0.30 : 0.24);
+      var L = Math.min(W * (g.narrow ? 0.28 : 0.20), H * 0.16);
+      var yTop = H * 0.30;
       var gap = Math.min(H * 0.072, L * 0.44);
-      var rev = cxCue(p, 0.06, 0.52);
-      var sumR = cxCue(p, 0.52, 0.86);
-      var i2;
-      /* 4本の矢印：上2本は同じ向き（正しい答え）、下2本は逆向き（まちがい） */
-      for (i2 = 0; i2 < 4; i2++) {
-        var cy2 = yTop + i2 * gap;
-        if (rev <= 0.01) continue;
-        if (i2 < 2) {
-          lineWithArrow(bx0, cy2, bx0 + L * rev, cy2, C.indigo, Math.max(1.6, 2.0 * f), a * rev);
-          text('+1', bx0 + L + as * 0.45, cy2, {
-            size: as, align: 'left', color: C.indigo, alpha: a * rev, maxWidth: W * 0.2
-          });
-        } else {
-          lineWithArrow(bx0 + L, cy2, bx0 + L - L * rev, cy2, C.verm, Math.max(1.6, 2.0 * f), a * rev);
-          text('\u22121', bx0 - as * 0.45, cy2, {
-            size: as, align: 'right', color: C.verm, alpha: a * rev, maxWidth: W * 0.2
-          });
-        }
-      }
+      var rev = cxCue(p, 0.06, 0.50);
+      var sumR = cxCue(p, 0.50, 0.86);
+
+      /* 基準の0ライン */
       inkPts([[bx0, yTop - gap * 0.55], [bx0, yTop + gap * 3.55]], {
-        color: C.light, width: 1, jitter: 0.1, seed: 992, alpha: a * 0.35, dash: [3, 4]
+        color: C.light, width: 1, jitter: 0.1, seed: 992, alpha: a * 0.42, dash: [3, 4]
       });
-      text('正しい答え', bx0 - as * 1.4, yTop + gap * 0.5, {
-        size: as, align: 'right', color: C.indigo, alpha: a * cxCue(p, 0.2, 0.6), maxWidth: W * 0.28
-      });
-      text('まちがい', bx0 + L + as * 2.2, yTop + gap * 2.5, {
-        size: as, align: 'left', color: C.verm, alpha: a * cxCue(p, 0.3, 0.7), maxWidth: W * 0.26
-      });
-      /* 合計：強め合った分だけ伸びる */
-      var sumY = yTop + gap * 4.3;
-      if (sumR > 0.01) {
-        lineWithArrow(bx0, sumY, bx0 + L * 2 * sumR, sumY, C.ink, Math.max(2.4, 3.0 * f), a * sumR);
-        text('合計 = 2  （|0\u27E9 の答えが残る）', bx0, sumY - as * 1.5, {
-          size: ns, align: 'left', color: C.ink, alpha: a * sumR, weight: 700, maxWidth: W * 0.62
+
+      /* 上2本（正しい答え）：2本とも右向き(+1)で同じ向き → 強め合って +2 */
+      if (rev > 0.01) {
+        lineWithArrow(bx0, yTop, bx0 + L * rev, yTop, C.indigo, Math.max(1.8, 2.2 * f), a * rev);
+        text('右向き (+1)', bx0 + L + as * 0.5, yTop, {
+          size: as, align: 'left', color: C.indigo, alpha: a * rev, weight: 700, maxWidth: W * 0.26
         });
-        text('まちがい同士は打ち消して 0', bx0, sumY + as * 2.0, {
-          size: as, align: 'left', color: C.verm, alpha: a * sumR * 0.95, maxWidth: W * 0.62
+        lineWithArrow(bx0, yTop + gap, bx0 + L * rev, yTop + gap, C.indigo, Math.max(1.8, 2.2 * f), a * rev);
+        text('右向き (+1)', bx0 + L + as * 0.5, yTop + gap, {
+          size: as, align: 'left', color: C.indigo, alpha: a * rev, weight: 700, maxWidth: W * 0.26
+        });
+
+        /* 下2本（まちがい）：右向き(+1) と 左向き(-1) の逆向きペア → 打ち消し合って 0！ */
+        lineWithArrow(bx0, yTop + gap * 2, bx0 + L * rev, yTop + gap * 2, C.verm, Math.max(1.8, 2.2 * f), a * rev);
+        text('右向き (+1)', bx0 + L + as * 0.5, yTop + gap * 2, {
+          size: as, align: 'left', color: C.verm, alpha: a * rev, weight: 700, maxWidth: W * 0.26
+        });
+        lineWithArrow(bx0, yTop + gap * 3, bx0 - L * rev, yTop + gap * 3, C.verm, Math.max(1.8, 2.2 * f), a * rev);
+        text('左向き (\u22121)', g.narrow ? (bx0 + as * 0.5) : (bx0 - L - as * 0.5), yTop + gap * 3, {
+          size: as, align: g.narrow ? 'left' : 'right', color: C.verm, alpha: a * rev, weight: 700, maxWidth: W * 0.28
         });
       }
-      /* 0 と 1 の重ね合わせ（右の小さな球） */
+
+      text('正しい答え', bx0 - as * 1.4, yTop + gap * 0.5, {
+        size: as, align: 'right', color: C.indigo, alpha: a * cxCue(p, 0.16, 0.5), weight: 700, maxWidth: W * 0.26
+      });
+      text('まちがい', bx0 + L + as * 6.4, yTop + gap * 2.5, {
+        size: as, align: 'left', color: C.verm, alpha: a * cxCue(p, 0.26, 0.6), weight: 700, maxWidth: W * 0.24
+      });
+
+      /* 合計：正しい答えは強め合って2倍、まちがい同士は逆向きで打ち消して 0 */
+      var sumY = yTop + gap * 4.35;
+      if (sumR > 0.01) {
+        lineWithArrow(bx0, sumY, bx0 + L * 2 * sumR, sumY, C.indigo, Math.max(2.4, 3.0 * f), a * sumR);
+        text('正しい答えの合計 ＝ +1 + (+1) ＝ 2（強め合って残る！）', bx0, sumY - as * 1.5, {
+          size: ns, align: 'left', color: C.indigo, alpha: a * sumR, weight: 700, maxWidth: W * 0.72
+        });
+        text('まちがいの合計 ＝ +1 + (\u22121) ＝ 0（逆向きで打ち消して消える！）', bx0, sumY + as * 2.0, {
+          size: as, align: 'left', color: C.verm, alpha: a * sumR * 0.95, weight: 700, maxWidth: W * 0.72
+        });
+      }
+      /* 答え 0 と 答え 1 の重ね合わせ（右の小さな円：矢印の回転で向きを操る） */
       if (!g.narrow) {
-        var qx = W * 0.82, qy = H * 0.36, qr = Math.min(W * 0.055, H * 0.10);
+        var qx = W * 0.83, qy = H * 0.38, qr = Math.min(W * 0.058, H * 0.105);
         cxArc(qx, qy, qr, 0, TAU, C.ink, a * 0.7, 1.2);
         lineWithArrow(qx, qy, qx, qy - qr * 0.9, C.indigo, 1.8, a);
         lineWithArrow(qx, qy, qx + qr * 0.9 * Math.cos(-0.9), qy + qr * 0.9 * Math.sin(-0.9),
           C.verm, 1.8, a);
-        text('|0\u27E9', qx - as * 0.6, qy - qr * 1.25,
-          { size: as, align: 'left', color: C.indigo, alpha: a, maxWidth: W * 0.16 });
-        text('|1\u27E9', qx + qr * 1.02, qy + qr * 0.22,
-          { size: as, align: 'left', color: C.verm, alpha: a, maxWidth: W * 0.16 });
+        text('答え 0', qx, qy - qr * 1.32,
+          { size: as, color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.16 });
+        text('答え 1', qx + qr * 1.05, qy + qr * 0.25,
+          { size: as, align: 'left', color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.16 });
+        text('矢印の向き(回転)で', qx, qy + qr * 1.48,
+          { size: Math.max(10, as * 0.9), color: C.light, alpha: a * 0.92, maxWidth: W * 0.24 });
+        text('強め合い・打ち消し合い', qx, qy + qr * 1.48 + as * 1.25,
+          { size: Math.max(10, as * 0.9), color: C.light, alpha: a * 0.92, maxWidth: W * 0.24 });
       }
-      cxValueStrip(['0 と 1 の重ね合わせを、複素数の矢印で表す'], a * cxCue(p, 0.2, 0.7), H * 0.06);
-      cxCaption(g.narrow ? ['波の干渉で、答えを', '絞り込んでいく']
-        : ['波の干渉で、答えを絞り込んでいく'], a * 0.92);
+      cxValueStrip(['「答え 0」と「答え 1」の重なりを、複素数の矢印（向き）で表す'], a * cxCue(p, 0.15, 0.6), H * 0.06);
+      cxCaption(g.narrow ? ['向きをそろえて強め合い、', '逆向きで打ち消す']
+        : ['矢印の向きを回転させて、正しい答えを強め合い、まちがいを打ち消す'], a * 0.92);
     }
   }
 
@@ -1493,7 +1685,7 @@
 
   var CX6_SAY_RECAP = '九十度回転のアイ、図形のかけ算回転、交流電気のズレ、マンデルブロの軌跡、揺れの安定判定、量子コンピュータ。どれも複素数が支えていました。';
   var CX6_SAY_K1 = '複素数の使い方は、大きく五つあります。一つ目は、図形の回転や拡大をシンプルなかけ算で表すこと。二つ目は、交流電気や電波の「強さとズレ」を一つの数にまとめること。三つ目は、振動や制御が安全に収まるか見極めること。';
-  var CX6_SAY_K2 = '四つ目は、複雑な波を分解して通信や音声処理に使うこと。五つ目は、量子の世界やフラクタルの法則を記述することです。';
+  var CX6_SAY_K2 = '四つ目は、複数の波を矢印の足し算で重ね合わせて、通信や音声処理に使うこと。五つ目は、量子の世界やフラクタルの法則を記述することです。';
   var CX6_SAY_MANY = '回転や波や振動を精密に扱う場面なら、なんでも。交流回路、送電網、モーター制御、スマホ通信、Wi-Fi変調、フーリエ変換、音声フィルタ、ノイズ除去、画像回転、3D姿勢、ドローン安定、航空機制御。ロボット制御、橋の耐震、流体力学、翼の揚力、MRI画像、レーダー処理、光学設計、量子計算、素粒子物理、フラクタル、半導体設計、自動運転。';
 
   /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
@@ -1501,8 +1693,8 @@
   var CX6_K1_T = [4560, 10060, 14980];
   var CX6_K2_T = [300, 5960];
   var CX6_EX_T = [
-    5360, 6920, 8260, 9880, 11500, 13200, 14740, 16240, 17680, 19240, 20920, 22480,
-    24100, 25720, 27300, 29020, 30760, 32520, 34000, 35640, 37140, 38820, 40160, 41980
+    2640, 5100, 5580, 7310, 8420, 10760, 11940, 13030, 14110, 15150, 16350, 17640,
+    19060, 20270, 21420, 22710, 24040, 25250, 26690, 27480, 29920, 30770, 31650, 32050
   ];
 
   var CX6_EX_LABELS = [
@@ -1524,7 +1716,7 @@
     ['かけ算で回転', 'CG・姿勢制御'],
     ['波の強さとズレ', '交流電気・電波'],
     ['安定を見極め', '制御・耐震'],
-    ['波を分解処理', '通信・音声'],
+    ['波を重ねて計算', '通信・音声'],
     ['量子と境界', '量子・フラクタル']
   ];
 
@@ -2068,16 +2260,16 @@
     }
   }
 
-  /* 結び：単位円上で e^{iπ} + 1 = 0 */
+  /* 結び：単位円上で i × i = −1（90° × 2 ＝ 180°） */
   function cx6DrawClose(c, w, h, a, st) {
     if (a <= 0.01) return;
     var f = cxF();
     var narrow = w < 620;
     var fs = cxNumSize();
+    var as = cxAxisSize();
     var ccx = w * (narrow ? 0.30 : 0.26), ccy = h * (narrow ? 0.52 : 0.52);
     var R = Math.min(w * (narrow ? 0.13 : 0.10), h * 0.26);
     var tan = clamp(st ? (st.tan || 0) : 0, 0, 1);
-    var i, u, pts;
 
     inkPts([[ccx - R * 1.3, ccy], [ccx + R * 1.3, ccy]], {
       color: C.ink, width: 1.05, jitter: 0.15, seed: 991, alpha: a * 0.5
@@ -2086,35 +2278,36 @@
       color: C.ink, width: 1.05, jitter: 0.15, seed: 992, alpha: a * 0.5
     });
     cxArc(ccx, ccy, R, 0, -TAU, C.light, a * 0.32, 1.1);
-    var ang = -Math.PI * clamp(tan / 0.9, 0, 1);
-    /* 1 から出発して −1 へ（π 回転） */
-    cxArc(ccx, ccy, R, 0, -Math.PI * clamp(tan / 0.75, 0, 1), C.verm, a, Math.max(1.9, 2.4 * f));
+    var ang = -Math.PI * clamp(tan / 0.85, 0, 1);
+    /* 1 → i (90°) → −1 (180°) の2段階回転 */
+    cxArc(ccx, ccy, R, 0, Math.max(-Math.PI / 2, ang), C.indigo, a, Math.max(1.9, 2.4 * f));
+    if (ang < -Math.PI / 2) {
+      cxArc(ccx, ccy, R, -Math.PI / 2, ang, C.verm, a, Math.max(1.9, 2.4 * f));
+    }
     var px = ccx + Math.cos(ang) * R, py = ccy + Math.sin(ang) * R;
-    cxDot(px, py, Math.max(3.0, 3.8 * f), C.verm, a * clamp(tan * 1.6, 0, 1));
+    cxDot(px, py, Math.max(3.2, 4.0 * f), C.verm, a * clamp(tan * 1.6, 0, 1));
     cxDot(ccx + R, ccy, Math.max(2.2, 2.8 * f), C.ink, a * 0.7);
-    cxDot(ccx - R, ccy, Math.max(2.2, 2.8 * f), C.ink, a * 0.7);
-    text('1', ccx + R, ccy + cxAxisSize() * 1.4, { size: cxAxisSize(), color: C.light, alpha: a });
-    text('\u22121', ccx - R, ccy + cxAxisSize() * 1.4, { size: cxAxisSize(), color: C.light, alpha: a });
+    cxDot(ccx, ccy - R, Math.max(2.4, 3.0 * f), C.indigo, a * 0.85);
+    cxDot(ccx - R, ccy, Math.max(2.2, 2.8 * f), C.verm, a * 0.85);
+    text('1', ccx + R + as * 0.4, ccy + as * 1.4, { size: as, color: C.light, alpha: a });
+    text('i', ccx + as * 0.9, ccy - R - as * 0.5, { size: as, color: C.indigo, alpha: a, weight: 700 });
+    text('\u22121', ccx - R - as * 0.4, ccy + as * 1.4, { size: as, color: C.verm, alpha: a, weight: 700 });
 
     cxHeading(['複素数は、', '見えない波の世界をひらく扉'], a * 0.95, h * 0.08);
-    /* e^(iπ) + 1 = 0（指数部分は小さく上付きで描く） */
-    var ex = w * (narrow ? 0.30 : 0.62), ey = h * (narrow ? 0.79 : 0.46);
+    /* i × i = −1（90° × 2 ＝ 180°） */
+    var ex = w * (narrow ? 0.50 : 0.64), ey = h * (narrow ? 0.78 : 0.46);
     var efs = Math.max(18, fs + 5);
-    var fa = a * clamp((tan - 0.30) / 0.4, 0, 1);
-    var wE = efs * 0.58;
-    text('e', ex, ey, { size: efs, weight: 700, color: C.verm, alpha: fa, align: 'left' });
-    text('i\u03C0', ex + wE, ey - efs * 0.48, {
-      size: efs * 0.62, weight: 700, color: C.verm, alpha: fa, align: 'left'
+    var fa = a * clamp((tan - 0.25) / 0.4, 0, 1);
+    text('i \u00D7 i = \u22121', ex, ey, {
+      size: efs, weight: 700, color: C.verm, alpha: fa, align: narrow ? 'center' : 'left', maxWidth: w * 0.45
     });
-    text('+ 1 = 0', ex + wE + efs * 0.72, ey, {
-      size: efs, weight: 700, color: C.verm, alpha: fa, align: 'left', maxWidth: w * 0.4
+    text('90\u00B0 \u00D7 2 ＝ 180\u00B0（回転のかけ算）', ex, ey + efs * 1.15, {
+      size: fs, alpha: a * clamp((tan - 0.50) / 0.4, 0, 1) * 0.95, color: C.indigo,
+      align: narrow ? 'center' : 'left', weight: 700, maxWidth: w * 0.5
     });
-    text('（オイラーの等式）', ex + wE + efs * 0.72, ey + efs * 1.05, {
-      size: fs, alpha: a * clamp((tan - 0.55) / 0.4, 0, 1) * 0.95, color: C.light,
-      align: 'left', maxWidth: w * 0.4
-    });
-    text('回転・波・振動の、共通の言葉', w * (narrow ? 0.5 : 0.62), h * (narrow ? 0.90 : 0.60), {
-      size: fs, alpha: a * clamp((tan - 0.55) / 0.4, 0, 1), color: C.ink, maxWidth: w * 0.5
+    text('回転・波・振動の、共通の言葉', ex, h * (narrow ? 0.92 : 0.64), {
+      size: fs, alpha: a * clamp((tan - 0.55) / 0.4, 0, 1), color: C.ink,
+      align: narrow ? 'center' : 'left', maxWidth: w * 0.5
     });
   }
 
@@ -2163,9 +2356,9 @@
     cxSyncReadout();
   }
   function cx3SetX(v) {
-    var x = clamp(Math.round(v * 2) / 2, -4, 4);
-    S.cxa = x;
-    if (nValue) nValue.textContent = cxFmt(x, 1);
+    var deg = clamp(Math.round(v / 5) * 5, -90, 90);
+    S.cxa = deg;
+    if (nValue) nValue.textContent = (deg > 0 ? '+' : '') + deg + '\u00B0';
     if (typeof syncCanvasA11y === 'function') syncCanvasA11y();
     cxSyncReadout();
   }
@@ -2184,10 +2377,9 @@
         cxFmt(Math.sin(th * DEG), 2) + 'i';
     }
     if (k === 'cxa') {
-      var X = S.cxa || 0;
-      var az = Math.sqrt(9 + X * X);
-      return 'X = ' + cxFmt(X, 1) + ' \u03A9 ／ |Z| = ' + cxFmt(az, 2) + ' \u03A9 ／ ズレ ' +
-        cxFmt(Math.atan2(X, 3) / DEG, 1) + '\u00B0';
+      var phi = cx3PhiDeg();
+      var stateTxt = Math.abs(phi) < 4 ? '波が一致' : (phi > 0 ? '電流が遅れる' : '電流が進む');
+      return '波のズレ角 ' + (phi > 0 ? '+' : '') + phi + '\u00B0 ／ ' + stateTxt;
     }
     if (k === 'cxm') {
       var cr = S.cxm || 0;
@@ -2235,8 +2427,8 @@
     var px = (ev.clientX - rect.left) * (W / Math.max(1, rect.width));
     var g = cx4Geo();
     var mn = g.main;
-    var wcx = -0.45, wcy = 0.30, half = 1.50;
-    var yspan = 3 * (mn.h / mn.w);
+    var wcx = -0.30, wcy = 0.10, half = 2.25;
+    var yspan = 2 * half * (mn.h / mn.w);
     var P = cxBox(wcx - half, wcx + half, wcy - yspan / 2, wcy + yspan / 2,
       mn.x, mn.y, mn.w, mn.h);
     var re = (px - P.ox) / Math.max(0.001, P.s);
@@ -2279,17 +2471,17 @@
       readout: function () { cxSyncReadout(); }
     },
     cxa: {
-      title: 'リアクタンスを動かしてみよう',
-      hint: 'スライダーで虚部 X を動かすと、複素矢印の傾きと、電気の波のズレが同時に変わります。X を0にすると、電圧と電流の山がそろいます。',
+      title: '波のズレを動かしてみよう',
+      hint: 'スライダー（または ← → キー）で波のズレ角を動かすと、2本の矢印の角度のズレと、右の2本の波のタイミングのズレが同時に変わります。0°にすると波の山がぴったりそろいます。',
       slider: {
-        box: stageSlider, range: nRange, labelEl: nLabel, labelText: 'リアクタンス X（\u03A9）',
-        min: -4, max: 4, step: 0.5,
-        get: function () { return S.cxa; },
+        box: stageSlider, range: nRange, labelEl: nLabel, labelText: '波のズレ角',
+        min: -90, max: 90, step: 5,
+        get: function () { return cx3PhiDeg(); },
         set: function (v) { cx3SetX(v); },
-        format: function (v) { return cxFmt(v, 1); },
+        format: function (v) { var d = Math.round(v); return (d > 0 ? '+' : '') + d + '\u00B0'; },
         valueText: function () { return cxPromptText(); }
       },
-      onShow: function () { if (nValue) nValue.textContent = cxFmt(S.cxa, 1); },
+      onShow: function () { var d = cx3PhiDeg(); if (nValue) nValue.textContent = (d > 0 ? '+' : '') + d + '\u00B0'; },
       readout: function () { cxSyncReadout(); }
     },
     cxm: {
@@ -2313,96 +2505,96 @@
   var STEPS_COMPLEX = [
     /* ---- Scene 1：「存在しない数」ではなく「回転の数」 ---- */
     {
-      id: 'cx1-neg', unit: 'complex', scene: 1, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: '二乗してマイナス一になる数、虚数アイ。想像上の数と呼ばれますが、実はとても分かりやすい図形の意味があります。',
+      id: 'cx1-neg', unit: 'complex', scene: 1, dur: 11500, voiceAt: 0.3,
+      speech: '二乗してマイナス一になる数、虚数アイ。まずはふつうの数直線で考えましょう。一にマイナス一を掛けると反対側のマイナス一へ、ちょうど百八十度くるっと半回転します。',
       enter: function () { cx1Enter(0); },
       tick: function (p, ms) { cx1Tick(0, ms); }
     },
     {
-      id: 'cx1-rot90', unit: 'complex', scene: 1, dur: 10000, voiceAt: 0.3, subCues: [],
+      id: 'cx1-rot90', unit: 'complex', scene: 1, dur: 10000, voiceAt: 0.3,
       speech: 'マイナス一をかけると百八十度回転するなら、二回かけてマイナス一になるアイは、ちょうど半分の「九十度回転」の合図なんです。',
       enter: function () { cx1Enter(1); },
       tick: function (p, ms) { cx1Tick(1, ms); }
     },
     {
-      id: 'cx1-plane', unit: 'complex', scene: 1, dur: 9000, voiceAt: 0.3, subCues: [],
+      id: 'cx1-plane', unit: 'complex', scene: 1, dur: 9000, voiceAt: 0.3,
       speech: '横に実数、縦に虚数を並べた地図が、複素数平面。数を線から平面へ広げたことで、角度と回転を自由に計算できるようになりました。',
       enter: function () { cx1Enter(2); },
       tick: function (p, ms) { cx1Tick(2, ms); }
     },
     {
-      id: 'cx1-add', unit: 'complex', scene: 1, dur: 10400, voiceAt: 0.3, subCues: [],
-      speech: '複素数の足し算は、矢印をつなげるだけ。二つの回転や移動を、一つの数でまとめて表せます。',
+      id: 'cx1-add', unit: 'complex', scene: 1, dur: 9100, voiceAt: 0.3,
+      speech: '複素数の足し算は、矢印をつなげるだけ。二つの矢印の動きを、一つの数でまとめて表せます。',
       enter: function () { cx1Enter(3); },
       tick: function (p, ms) { cx1Tick(3, ms); }
     },
     /* ---- Scene 2：複素数のかけ算で、図形をぐるっと回す ---- */
     {
-      id: 'cx2-mul', unit: 'complex', scene: 2, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '複素数どうしをかけると、長さはかけ算、角度は足し算になります。つまり、図形のすべての点に一つの複素数をかけるだけで、まとめて回転できるんです。',
+      id: 'cx2-mul', unit: 'complex', scene: 2, dur: 11500, voiceAt: 0.3,
+      speech: '複素数どうしをかけると、長さはかけ算、角度は足し算になります。長さが一の複素数を図形のすべての点に掛けるだけで、形や大きさを変えずにまとめて回転できるんです。',
       enter: function () { cx2Enter(0); },
       tick: function (p, ms) { cx2Tick(0, ms); }
     },
     {
-      id: 'cx2-play', unit: 'complex', scene: 2, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'cx2-play', unit: 'complex', scene: 2, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'cxr',
       speech: '回転角のスライダーを動かして、複素数のかけ算で図形が滑らかに回る様子を確かめてみましょう。',
       enter: function () { cx2Enter(1); },
       tick: function (p, ms) { cx2Tick(1, ms); }
     },
     {
-      id: 'cx2-cg', unit: 'complex', scene: 2, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '3DゲームやCG、宇宙船の姿勢計算では、この考え方をさらに立体へ広げたクォータニオンが使われ、滑らかな回転を支えています。',
+      id: 'cx2-compose', unit: 'complex', scene: 2, dur: 8100, voiceAt: 0.3,
+      speech: '回転を二回続けると、角度は足し算になります。かけ算の便利さが、ここにあるんです。',
       enter: function () { cx2Enter(2); },
       tick: function (p, ms) { cx2Tick(2, ms); }
     },
     {
-      id: 'cx2-compose', unit: 'complex', scene: 2, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: '回転を二回続けると、角度は足し算になります。かけ算の便利さが、ここにあるんです。',
+      id: 'cx2-cg', unit: 'complex', scene: 2, dur: 12500, voiceAt: 0.3,
+      speech: '3Dゲームや宇宙船で立体を自在に回すときは、この回転のかけ算を四つの数に広げた「クォータニオン」を使います。普通の角度計算のように途中で引っかからず、滑らかに姿勢を回せるんです。',
       enter: function () { cx2Enter(3); },
       tick: function (p, ms) { cx2Tick(3, ms); }
     },
     /* ---- Scene 3：家庭の電気（交流）のズレをひと目で表す ---- */
     {
-      id: 'cx3-ac', unit: 'complex', scene: 3, dur: 10000, voiceAt: 0.3, subCues: [],
+      id: 'cx3-ac', unit: 'complex', scene: 3, dur: 10000, voiceAt: 0.3,
       speech: 'コンセントに届く交流の電気は、プラスとマイナスを行き来する波です。実は、複素数平面をぐるぐる回る矢印を横から見た影と、まったく同じ動きなんです。',
       enter: function () { cx3Enter(0); },
       tick: function (p, ms) { cx3Tick(0, ms); }
     },
     {
-      id: 'cx3-phase', unit: 'complex', scene: 3, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '回路にコイルやコンデンサが入ると、電圧と電流の波にタイミングのズレが生まれます。複素数を使えば、強さとズレを一本の矢印でまとめて計算できるんです。',
+      id: 'cx3-phase', unit: 'complex', scene: 3, dur: 15500, voiceAt: 0.3,
+      speech: 'モーターなどの部品を通ると、電気を押す「電圧の波」と実際に流れる「電流の波」にタイミングのズレが生まれ、電気の効き方が変わります。複素数平面なら、このズレを二本の矢印の「角度のズレ」としてひと目で計算できるんです。',
       enter: function () { cx3Enter(1); },
       tick: function (p, ms) { cx3Tick(1, ms); }
     },
     {
-      id: 'cx3-series', unit: 'complex', scene: 3, dur: 11300, voiceAt: 0.3, subCues: [],
-      speech: 'コイルと抵抗が直列につながると、複素数の足し算でまとめられます。回路の計算が、矢印の計算になるんです。',
+      id: 'cx3-play', unit: 'complex', scene: 3, dur: 8200, voiceAt: 0.3,
+      interactive: true, interactiveKind: 'cxa',
+      speech: 'スライダーを動かして、二本の矢印の角度のズレと、右の波のタイミングのズレが連動する様子を確かめてみましょう。',
       enter: function () { cx3Enter(2); },
       tick: function (p, ms) { cx3Tick(2, ms); }
     },
     {
-      id: 'cx3-play', unit: 'complex', scene: 3, dur: 7500, voiceAt: 0.3, subCues: [],
-      interactive: true, interactiveKind: 'cxa',
-      speech: '虚部のスライダーを動かして、複素数の矢印の傾きと、電気の波のズレが連動する様子を見てみましょう。',
+      id: 'cx3-series', unit: 'complex', scene: 3, dur: 13000, voiceAt: 0.3,
+      speech: '複数の電気や電波の波を重ね合わせるときも、波のグラフをいちいち足す必要はありません。複素数の矢印をそのまま足すだけで、合体した波の強さとズレが一発で分かるんです。',
       enter: function () { cx3Enter(3); },
       tick: function (p, ms) { cx3Tick(3, ms); }
     },
     /* ---- Scene 4：たった一行の複素数が生む「無限の模様」 ---- */
     {
-      id: 'cx4-mandel', unit: 'complex', scene: 4, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '複素数を二乗して、決まった定数を足す。この単純な計算を繰り返したとき、点が内側に留まるか、外へ飛び出すかで色分けすると、美しいマンデルブロ集合が現れます。',
+      id: 'cx4-mandel', unit: 'complex', scene: 4, dur: 20500, voiceAt: 0.3,
+      speech: '複素数には、たった一つの単純なルールから自然界のような無限の模様を生む力もあります。平面上の点 c を一つ選び、「二乗して c を足す」をゼロから繰り返して、点が半径二の円の中にとどまるか外へ飛び出すか調べます。これを平面のすべての点で試して色分けすると、右のような不思議なマンデルブロ集合が現れるんです。',
       enter: function () { cx4Enter(0); },
       tick: function (p, ms) { cx4Tick(0, ms); }
     },
     {
-      id: 'cx4-zoom', unit: 'complex', scene: 4, dur: 10900, voiceAt: 0.3, subCues: [],
-      speech: '境界を拡大すると、同じような模様がどこまでも現れます。単純な式から、無限の複雑さが生まれるんです。',
+      id: 'cx4-zoom', unit: 'complex', scene: 4, dur: 12000, voiceAt: 0.3,
+      speech: '境界を拡大すると、同じような模様がどこまでも現れます。こうした図形を「フラクタル」と呼び、リアス式海岸や雲、CGの自然な地形づくりにも応用されているんです。',
       enter: function () { cx4Enter(1); },
       tick: function (p, ms) { cx4Tick(1, ms); }
     },
     {
-      id: 'cx4-play', unit: 'complex', scene: 4, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'cx4-play', unit: 'complex', scene: 4, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'cxm',
       speech: '点を左右に動かして、計算の軌跡が内側に収まる場所と、外へ弾け飛ぶ境目を探してみましょう。',
       enter: function () { cx4Enter(2); },
@@ -2410,50 +2602,50 @@
     },
     /* ---- Scene 5：飛行機を安定させ、量子コンピュータを動かす ---- */
     {
-      id: 'cx5-ctrl', unit: 'complex', scene: 5, dur: 10500, voiceAt: 0.3, subCues: [],
-      speech: '飛行機やドローン、ロボットが揺れたとき、すぐ落ち着くか暴走するかは、方程式の複素数の答えで決まります。点が左半分にあれば揺れは静まり、右に出ると危険になるんです。',
+      id: 'cx5-ctrl', unit: 'complex', scene: 5, dur: 18000, voiceAt: 0.3,
+      speech: '飛行機やドローンが風で揺れたとき、揺れは「行ったり来たりする回転」と「大きさの変化」の組み合わせなので、次の瞬間の揺れを「複素数を一回掛ける」ことで表せます。掛ける複素数の長さが一より小さければ揺れは縮んで静まり、一より大きいとどんどん広がって暴走してしまうんです。',
       enter: function () { cx5Enter(0); },
       tick: function (p, ms) { cx5Tick(0, ms); }
     },
     {
-      id: 'cx5-pole', unit: 'complex', scene: 5, dur: 10700, voiceAt: 0.3, subCues: [],
-      speech: '複素数の答えが左に寄るほど、揺れは早く静まります。制御の設計は、この位置を決める仕事なんです。',
+      id: 'cx5-pole', unit: 'complex', scene: 5, dur: 14000, voiceAt: 0.3,
+      speech: '長さが小さいほど揺れは早く静まり、角度が大きいほど細かく揺れます。機体の揺れのクセを表すこの複素数が、必ず安全な円の内側に収まるように、部品やプログラムを調整する仕事なんです。',
       enter: function () { cx5Enter(1); },
       tick: function (p, ms) { cx5Tick(1, ms); }
     },
     {
-      id: 'cx5-quantum', unit: 'complex', scene: 5, dur: 10500, voiceAt: 0.3, subCues: [],
-      speech: 'さらに最先端の量子コンピュータでは、ゼロと一が重なった状態を複素数で表します。波どうしを強め合ったり打ち消したりして、普通のコンピュータでは解けない計算に挑んでいるんです。',
+      id: 'cx5-quantum', unit: 'complex', scene: 5, dur: 18500, voiceAt: 0.3,
+      speech: 'まったく別の最先端、量子コンピュータでも複素数が主役です。普通のコンピュータはゼロか一を一つずつ計算しますが、量子コンピュータはゼロと一が同時に重なった状態を「向きを持つ複素数の波」で表します。矢印の向きを回転させて、正しい答えの波どうしは強め合い、まちがいの波どうしは逆向きで打ち消すことで、超高速に答えを浮かび上がらせるんです。',
       enter: function () { cx5Enter(2); },
       tick: function (p, ms) { cx5Tick(2, ms); }
     },
     /* ---- Scene 6：回転と波の共通言語 ---- */
     {
-      id: 'cx6-recap', unit: 'complex', scene: 6, dur: 14000, voiceAt: 0.3, subCues: [],
+      id: 'cx6-recap', unit: 'complex', scene: 6, dur: 14000, voiceAt: 0.3,
       speech: CX6_SAY_RECAP,
       enter: function () { cx6Enter(0); },
       tick: function (p, ms) { cx6Tick(0, ms); }
     },
     {
-      id: 'cx6-kinds-1', unit: 'complex', scene: 6, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'cx6-kinds-1', unit: 'complex', scene: 6, dur: 16000, voiceAt: 0.3,
       speech: CX6_SAY_K1,
       enter: function () { cx6Enter(1); },
       tick: function (p, ms) { cx6Tick(1, ms); }
     },
     {
-      id: 'cx6-kinds-2', unit: 'complex', scene: 6, dur: 13500, voiceAt: 0.3, subCues: [],
+      id: 'cx6-kinds-2', unit: 'complex', scene: 6, dur: 13500, voiceAt: 0.3,
       speech: CX6_SAY_K2,
       enter: function () { cx6Enter(2); },
       tick: function (p, ms) { cx6Tick(2, ms); }
     },
     {
-      id: 'cx6-many', unit: 'complex', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
+      id: 'cx6-many', unit: 'complex', scene: 6, dur: 26500, voiceAt: 0.3,
       speech: CX6_SAY_MANY,
       enter: function () { cx6Enter(3); },
       tick: function (p, ms) { cx6Tick(3, ms); }
     },
     {
-      id: 'cx6-close', unit: 'complex', scene: 6, dur: 13500, voiceAt: 0.5, subCues: [],
+      id: 'cx6-close', unit: 'complex', scene: 6, dur: 13500, voiceAt: 0.5,
       speech: '「そんな数はない」と思われがちな虚数が、実は電気も電波も回転も最も美しく表すカギだった。複素数は、見えない波の世界をひらく扉です。',
       enter: function () { cx6Enter(4); },
       tick: function (p, ms) { cx6Tick(4, ms); }

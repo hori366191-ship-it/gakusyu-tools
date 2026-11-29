@@ -58,6 +58,22 @@
     sqTop(a, sqNarrow() ? short : long, line2);
   }
 
+  /* 前提条件を狭幅・低高画面でも必ず常設表示する見出し */
+  function sqTopCond(a, long, short, cond) {
+    var head = sqShort() ? Math.max(12.5, sqHeadFs() * 0.80) : sqHeadFs();
+    var y1 = sqShort() ? 12 : Math.max(14, H * 0.068);
+    text(sqNarrow() ? short : long, W / 2, y1, {
+      size: head, weight: 700, alpha: a, maxWidth: W * 0.94
+    });
+    if (cond) {
+      var y2 = sqShort() ? (y1 + head * 1.12) : (y1 + head * 1.22);
+      text(cond, W / 2, y2, {
+        size: sqShort() ? Math.max(9.5, sqAxisFs() * 0.95) : sqAxisFs(),
+        color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+      });
+    }
+  }
+
   function sqNote(str, x, y, a, opt) {
     opt = opt || {};
     text(str, x, y, {
@@ -181,7 +197,7 @@
     var bw = Math.min(u * 0.80, step * 0.60);
     var i, p, cx, bh;
 
-    sqTop2(a, '決まったルールで並ぶ数の列＝数列', '並んだ数の列＝数列', 'a_n = n（1段ずつ増える）');
+    sqTop2(a, '決まったルールで並ぶ数の列＝数列', '並んだ数の列＝数列', 'n番目の数を a\u2099 と書く（a\u2081=1, a\u2082=2, …）');
 
     /* 縦の目盛り（段数）。高さに余裕があるときだけ添える */
     if (!sqShort()) {
@@ -196,6 +212,7 @@
       color: C.ink, width: Math.max(1.2, 1.5 * f), jitter: 0.3, seed: 71, alpha: a * 0.85
     });
 
+    var subNums = ['\u2081', '\u2082', '\u2083', '\u2084', '\u2085'];
     for (i = 0; i < 5; i++) {
       p = clamp(S.sq1Bar - i, 0, 1);
       if (p <= 0.01) continue;
@@ -207,7 +224,7 @@
           size: num, color: C.ink, weight: 700, maxWidth: step
         });
       }
-      sqNote('a_' + (i + 1), cx, baseY + as * 1.35, a, { size: as, maxWidth: step });
+      sqNote('a' + subNums[i], cx, baseY + as * 1.35, a, { size: as, maxWidth: step });
     }
 
     /* 6本目の位置に「10段目」を点線で予測表示 */
@@ -235,7 +252,7 @@
         lineWithArrow(px, baseY - ph + num * 2.9, px, baseY - ph + num * 1.4,
           C.verm, Math.max(1, 1.2 * f), a * pr * 0.8);
       }
-      sqNote('a_10', px, baseY + as * 1.35, a * pr, { size: as, color: C.verm, maxWidth: step });
+      sqNote('a\u2081\u2080', px, baseY + as * 1.35, a * pr, { size: as, color: C.verm, maxWidth: step });
       sqNote('…', box.x0 + step * 0.55 + 4.4 * step, baseY - 2.6 * u, a * pr, {
         size: num, color: C.light, maxWidth: step
       });
@@ -312,7 +329,8 @@
     function X(x) { return ccx + (x - 3.5) * s; }
     function Y(y) { return ccy - (y - 5.5) * s; }
 
-    sqTop(a, 'F(n+2) = F(n+1) + F(n)', '前の2つを足すと、次の数になる');
+    sqTop2(a, 'フィボナッチ数列：前の2つを足して次を作る', '前の2つを足して次を作る',
+      '正方形を並べて弧を描くと、自然界の渦になる');
 
     if (sqShort()) { sqDrawFiboBars(a, box); return; }
 
@@ -559,8 +577,8 @@
     var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
     var rows = [
-      { y: box.y0 + h * 0.32, label: '等差（+3）', formula: 'a(n+1) = a(n) + 3', vals: [2, 5, 8, 11], col: C.indigo },
-      { y: box.y0 + h * 0.70, label: '等比（×3）', formula: 'a(n+1) = 3 × a(n)', vals: [1, 3, 9, 27], col: C.verm }
+      { y: box.y0 + h * 0.32, label: '+3 ルール', formula: '次の数 = 今の数 + 3', vals: [2, 5, 8, 11], col: C.indigo },
+      { y: box.y0 + h * 0.70, label: '×3 ルール', formula: '次の数 = 今の数 × 3', vals: [1, 3, 9, 27], col: C.verm }
     ];
     var chipW = Math.min(w * 0.20, 108);
     var gap = Math.min(w * 0.06, 40);
@@ -570,7 +588,7 @@
     var i, r;
 
     sqTop2(a, 'a(n) から a(n+1) を決める式＝漸化式', 'a(n) → a(n+1) の式＝漸化式',
-      '初項と、次の1歩のルールだけあればよい');
+      '最初の数と、次の1歩のルールだけあればよい');
 
     for (r = 0; r < 2; r++) {
       var row = rows[r];
@@ -656,16 +674,16 @@
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
     var gapX = w * 0.07;
     var panelW = (w - gapX) / 2;
-    var gy0 = box.y0 + h * 0.20;
-    var gy1 = box.y1 - h * 0.05;
+    var gy0 = box.y0 + h * 0.22;
+    var gy1 = box.y1 - h * 0.16;
     var defs = [
-      { vals: [2, 4, 6, 8, 10], kind: 'indigo', max: 10, title: '等差（+2）', sub: 'a_n = 2n' },
-      { vals: [2, 6, 18, 54, 162], kind: 'verm', max: 162, title: '等比（×3）', sub: 'a_n = 2×3^(n-1)' }
+      { vals: [2, 4, 6, 8, 10], kind: 'indigo', max: 10, title: '等差数列（+2ずつ）', sub: '+2 ずつ足す並び' },
+      { vals: [2, 6, 18, 54, 162], kind: 'verm', max: 162, title: '等比数列（×3ずつ）', sub: '×3 ずつかける並び' }
     ];
     var i;
 
-    sqTop2(a, '足していく並びと、かけていく並び', '足す並びと、かける並び',
-      'S(n) = a1 + a2 + … + an（Σ は「全部足す」）');
+    sqTop2(a, '足していく等差数列、かけていく等比数列', '等差数列と等比数列',
+      '');
 
     for (i = 0; i < 2; i++) {
       var g = {
@@ -679,10 +697,11 @@
     }
 
     if (S.sq2Sum > 0.01) {
-      var cy = box.y1 - h * 0.005;
-      text('S = a1 + a2 + … + an', box.x0 + w / 2, cy, {
-        size: sqAxisFs() * 0.95, color: C.light, alpha: a * S.sq2Sum, maxWidth: w * 0.94
-      });
+      var cy = box.y1 - h * 0.015;
+      text(sqNarrow() ? '全部の合計 ＝ Σ（シグマ）：Σ k = 1+2+…+n' : '全部の合計を Σ（シグマ）で表す：Σ k = 1 + 2 + … + n',
+        box.x0 + w / 2, cy, {
+          size: sqNumFs(), color: C.verm, weight: 700, alpha: a * S.sq2Sum, maxWidth: w * 0.96
+        });
     }
   }
 
@@ -730,48 +749,60 @@
   function sqDrawGauss(a) {
     var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
-    var x0 = box.x0 + w * 0.02;
-    var barsW = w * 0.94;
-    var baseY = box.y1 - Math.max(14, h * 0.07);
-    var topY = box.y0 + h * (S.sq2Sum100 > 0.5 ? 0.30 : 0.10);
+    var x0 = box.x0 + w * 0.04;
+    var barsW = w * 0.92;
+    var baseY = box.y1 - Math.max(16, h * 0.08);
+    var topY = box.y0 + h * 0.30;
     var unit = (baseY - topY) / 108;
     var n = 100;
     var bw = barsW / n;
     var i, h1, h2;
 
-    sqTop(a, '1 + 2 + … + 100 = 5050', '並べ替えると、同じ高さの長方形になる');
+    sqTop(a, '1 + 2 + … + 100 = 5050', '階段を逆さにもう1つ重ねると、高さ101・幅100の長方形になる');
 
     for (i = 1; i <= n; i++) {
       var px = x0 + (i - 1) * bw;
       h1 = i * unit * easeOutCubic(clamp(S.sq2Part, 0, 1));
-      sqBar(px, baseY - h1, Math.max(1, bw * 0.86), h1, 'rgba(43,91,132,0.32)', a);
+      sqBar(px, baseY - h1, Math.max(1, bw * 0.86), h1, 'rgba(43,91,132,0.34)', a);
       h2 = (101 - i) * unit * S.sq2Pair;
       if (S.sq2Pair > 0.01 && h2 > 0.3) {
-        sqBar(px, baseY - h1 - h2, Math.max(1, bw * 0.86), h2, 'rgba(217,78,65,0.30)', a);
+        sqBar(px, baseY - h1 - h2, Math.max(1, bw * 0.86), h2, 'rgba(217,78,65,0.28)', a);
       }
     }
 
     sqNote('1', x0 + bw * 0.5, baseY + as * 1.35, a, { size: as, maxWidth: 26 });
+    sqNote('2', x0 + bw * 5.5, baseY + as * 1.35, a * 0.7, { size: as, maxWidth: 26 });
+    sqNote('99', x0 + barsW - bw * 6.5, baseY + as * 1.35, a * 0.7, { size: as, maxWidth: 34 });
     sqNote('100', x0 + barsW - bw * 0.5, baseY + as * 1.35, a, { size: as, maxWidth: 46 });
 
-    if (S.sq2Pair > 0.6) {
-      var pa = clamp((S.sq2Pair - 0.6) / 0.4, 0, 1);
-      var topLineY = baseY - 101 * unit;
+    var topLineY = baseY - 101 * unit;
+    if (S.sq2Pair > 0.5) {
+      var pa = clamp((S.sq2Pair - 0.5) / 0.5, 0, 1);
       ctx.save();
-      ctx.globalAlpha = a * pa * 0.5;
+      ctx.globalAlpha = a * pa * 0.58;
       ctx.strokeStyle = C.verm;
-      ctx.lineWidth = Math.max(1, 1.2 * f);
+      ctx.lineWidth = Math.max(1, 1.3 * f);
       ctx.setLineDash([5, 5]);
       ctx.strokeRect(x0, topLineY, barsW, baseY - topLineY);
       ctx.restore();
-      sqNote('ペアで 101 が 50組', box.x0 + w / 2, topLineY - num * 1.0, a * pa, {
-        size: sqNumFs(), color: C.verm, weight: 700, maxWidth: w * 0.9
-      });
+      /* 左右端で「1+100=101」「100+1=101」を示す */
+      if (!sqNarrow()) {
+        sqNote('1+100 = 101', x0 + as * 0.4, topLineY - as * 1.1, a * pa, {
+          size: as, align: 'left', color: C.verm, weight: 700, maxWidth: w * 0.30
+        });
+        sqNote('100+1 = 101', x0 + barsW - as * 0.4, topLineY - as * 1.1, a * pa, {
+          size: as, align: 'right', color: C.verm, weight: 700, maxWidth: w * 0.30
+        });
+      }
+      sqNote('高さ 101 × 幅 100 の長方形の半分（÷2）', box.x0 + w / 2,
+        topLineY + (baseY - topLineY) * 0.5, a * pa * 0.95, {
+          size: sqNarrow() ? as : sqNumFs(), color: C.ink, weight: 700, maxWidth: barsW * 0.92
+        });
     }
     if (S.sq2Sum100 > 0.01) {
-      text('50 × 101 = 5050', box.x0 + w / 2, topY - num * 1.6, {
-        size: sqHeadFs(), weight: 700, alpha: a * S.sq2Sum100,
-        color: C.ink, family: MATH_FONT, maxWidth: w * 0.9
+      text('101 × 50組（= 101 × 100 ÷ 2）= 5050', box.x0 + w / 2, topLineY - num * 2.2, {
+        size: sqNarrow() ? sqNumFs() : sqHeadFs() * 0.95, weight: 700, alpha: a * S.sq2Sum100,
+        color: C.verm, family: MATH_FONT, maxWidth: w * 0.96
       });
     }
   }
@@ -781,18 +812,26 @@
     var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
     var r = S.sqdR;
-    var y0 = box.y0 + h * 0.14, baseY = box.y1 - Math.max(16, h * 0.08);
+    var y0 = box.y0 + h * (sqShort() ? 0.24 : 0.20), baseY = box.y1 - Math.max(16, h * 0.08);
     var vals = [], sum = 0, i, mx = 1;
     for (i = 0; i < 8; i++) { var v = Math.pow(r, i); vals.push(v); sum += v; mx = Math.max(mx, v); }
     var bw = (w * 0.94) / 8;
     var x0 = box.x0 + w * 0.03;
 
-    text('r = ' + r.toFixed(1), box.x0 + w * 0.02, Math.max(15, H * 0.085), {
-      size: sqHeadFs(), weight: 700, alpha: a, align: 'left', maxWidth: w * 0.34
+    var topY = sqShort() ? 13 : Math.max(15, H * 0.072);
+    var hfs = sqShort() ? Math.max(13, sqHeadFs() * 0.82) : sqHeadFs();
+    text('r = ' + r.toFixed(1), box.x0 + w * 0.02, topY, {
+      size: hfs, weight: 700, alpha: a, align: 'left', maxWidth: w * 0.34
     });
-    text('S8 = ' + (sum < 100 ? sum.toFixed(2) : Math.round(sum)), box.x0 + w * 0.98, Math.max(15, H * 0.085), {
-      size: sqHeadFs(), weight: 700, alpha: a, align: 'right', color: C.verm, maxWidth: w * 0.52
+    text('S8 = ' + (sum < 100 ? sum.toFixed(2) : Math.round(sum)), box.x0 + w * 0.98, topY, {
+      size: hfs, weight: 700, alpha: a, align: 'right', color: C.verm, maxWidth: w * 0.52
     });
+    /* 前提常設：初項1・公比r・8項合計 */
+    text('条件：初項 1・公比 r の等比数列（8項の合計 S8）', W / 2,
+      sqShort() ? (topY + hfs * 1.15) : (topY + hfs * 1.28), {
+        size: sqShort() ? Math.max(9.5, as * 0.95) : as,
+        color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+      });
 
     for (i = 0; i < 8; i++) {
       var hh = (vals[i] / mx) * (baseY - y0);
@@ -830,8 +869,13 @@
     return out;
   }
   function sq3Pension() {
-    var pv = 120 * (1 - Math.pow(1.02, -20)) / 0.02;   /* 年120万を20年、利回り2% */
-    return { take: 2400, need: pv };
+    var pv = 120 * (1 - Math.pow(1.02, -20)) / 0.02;   /* 漸化式 P(n+1)=1.02*P(n)-120 が20年で0になる初期元本 */
+    var seq = [pv], p = pv, i;
+    for (i = 1; i <= 20; i++) {
+      p = 1.02 * p - 120;
+      seq.push(Math.max(0, p));
+    }
+    return { take: 2400, need: pv, seq: seq };
   }
 
   function sqDrawSave(a) {
@@ -934,47 +978,50 @@
   }
 
   function sqDrawPension(a) {
-    var f = fx(), box = sqBox(), as = sqAxisFs();
+    var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
     var pen = sq3Pension();
-    var rows = [
-      { label: '受取の合計', value: pen.take, col: 'verm', note: '年120万 × 20年' },
-      { label: '必要な元本', value: pen.need, col: 'indigo', note: '利回り2%で逆算' }
-    ];
-    var barX = box.x0 + w * 0.42;
-    var barW = w * 0.50;
-    var rh = h * 0.22;
-    var i;
+    var P = pen.seq;
+    var y0 = box.y0 + h * (sqNarrow() ? 0.28 : 0.22), baseY = box.y1 - Math.max(22, h * 0.14);
+    var bw = (w * 0.94) / 21;
+    var x0 = box.x0 + w * 0.03;
+    var maxP = pen.need;
+    var i, p, hh;
 
-    sqTop2(a, '受け取る額から、今いくら必要かを逆算', '受け取り額から元本を逆算',
-      '積立の漸化式を逆向きにたどる');
+    sqTop2(a, '毎年120万円取り崩しても、残り2%の利息がつく', '取り崩し＋2%運用の残高',
+      '残高 P(n+1) = 1.02 × P(n) − 120（万円）');
 
-    for (i = 0; i < 2; i++) {
-      var p = clamp(S.sq3Pen * 2 - i, 0, 1);
-      var cy = box.y0 + h * (0.26 + i * 0.34);
-      sqNote(rows[i].label, box.x0 + w * 0.02, cy - rh * 0.46, a * (0.35 + 0.65 * p), {
-        size: sqNumFs(), align: 'left', weight: 700, maxWidth: w * 0.38
-      });
-      sqNote(rows[i].note, box.x0 + w * 0.02, cy + rh * 0.06, a * (0.35 + 0.65 * p), {
-        size: as, align: 'left', maxWidth: w * 0.38
-      });
-      var bwid = (rows[i].value / pen.take) * barW * easeOutCubic(p);
-      sqCol(barX, cy - rh * 0.42, Math.max(2, bwid), rh * 0.84, rows[i].col, a);
-      if (p > 0.35) {
-        text(Math.round(rows[i].value) + '万', Math.min(barX + bwid + as * 0.5, box.x1 - as * 2.2), cy, {
-          size: sqNumFs(), weight: 700, alpha: a * p,
-          color: rows[i].col === 'verm' ? C.verm : C.ink, align: 'left', maxWidth: w * 0.26
-        });
+    var rev = clamp(S.sq3Pen, 0, 1) * 21;
+    var curve = [];
+    for (i = 0; i <= 20; i++) {
+      p = clamp(rev - i, 0, 1);
+      if (p <= 0.01) continue;
+      hh = (P[i] / maxP) * (baseY - y0) * easeOutCubic(p);
+      var x = x0 + i * bw;
+      sqCol(x + bw * 0.18, baseY - hh, bw * 0.64, hh, i === 0 ? 'verm' : 'indigo', a);
+      curve.push([x + bw * 0.5, baseY - hh]);
+      if (i % 5 === 0) {
+        sqNote(i === 0 ? '0年' : i + '年', x + bw * 0.5, baseY + as * 1.45, a, { size: as, maxWidth: bw * 4 });
       }
     }
+    if (curve.length >= 2) {
+      sqPoly(curve, a * 0.85, { color: C.verm, width: Math.max(1.5, 1.9 * f), seed: 118 });
+    }
+    inkPts([[x0, baseY], [x0 + bw * 21, baseY]], {
+      color: C.ink, width: Math.max(1.1, 1.4 * f), jitter: 0.25, seed: 119, alpha: a * 0.85
+    });
+
+    /* 最初の元本（約1962万円）と20年後のゼロを明示 */
+    text('最初 約1,962万円', x0 + bw * 0.5, y0 - num * 1.05, {
+      size: sqNumFs(), weight: 700, alpha: a, color: C.verm, align: 'left', maxWidth: w * 0.55
+    });
 
     if (S.sq3Pen > 0.55) {
       var d = clamp((S.sq3Pen - 0.55) / 0.45, 0, 1);
-      text('差 ' + Math.round(pen.take - pen.need) + '万円ぶん、運用が助ける', box.x0 + w / 2, box.y0 + h * 0.90, {
-        size: sqNumFs(), color: C.verm, alpha: a * d, weight: 700, maxWidth: w * 0.96
-      });
-      sqNote('120万 ×（1 − 1.02^(−20)）÷ 0.02 ≒ ' + Math.round(pen.need) + '万',
-        box.x0 + w / 2, box.y1 - h * 0.015, a * d, { size: sqAxisFs() * 0.95, maxWidth: w * 0.96 });
+      text(sqNarrow() ? '合計2,400万受取 → 20年で 0' : '20年間で合計 2,400万円受け取り、ちょうど 0 に（差 438万円は利息）',
+        box.x0 + w / 2, baseY + as * 3.2, {
+          size: sqNarrow() ? as : sqNumFs() * 0.92, color: C.verm, alpha: a * d, weight: 700, maxWidth: w * 0.96
+        });
     }
   }
 
@@ -996,36 +1043,42 @@
     var f = fx(), box = sqBox(), as = sqAxisFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
     var g = {
-      x0: box.x0 + w * 0.11, x1: box.x1 - w * 0.02,
-      yt: box.y0 + h * 0.18, yb: box.y1 - Math.max(22, h * 0.11)
+      x0: box.x0 + w * 0.13, x1: box.x1 - w * 0.02,
+      yt: box.y0 + h * 0.22, yb: box.y1 - Math.max(22, h * 0.12)
     };
     var pts = sqLogi(k, 25, 0.1);
     var N = 25;
     var i;
+    var isEco = (S.sqSubs[3] === 0);
 
-    text('x(n+1) = ' + k.toFixed(1) + ' × x(n) × (1 − x(n))', W / 2, Math.max(14, H * 0.078), {
-      size: sqHeadFs(), weight: 700, alpha: a, maxWidth: W * 0.94
-    });
+    text(sqNarrow()
+      ? '勢い ' + k.toFixed(1) + ' × 今の割合 × 残りの空き'
+      : '次の割合 ＝ 勢い ' + k.toFixed(1) + ' × 今の割合 × 残りの空き（100% − 今）',
+      W / 2, Math.max(14, H * 0.078), {
+        size: sqHeadFs() * (sqNarrow() ? 0.92 : 0.96), weight: 700, alpha: a, maxWidth: W * 0.94
+      });
 
-    /* 相のラベル（狭幅では k の値は式に含まれるので省く） */
+    /* 相のラベル */
     var ph = sqPhase(k);
-    var labY = Math.max(14, H * 0.078) + sqHeadFs() * 1.15;
+    var labY = Math.max(14, H * 0.078) + sqHeadFs() * 1.22;
     text(ph, box.x1, labY, {
       size: sqNumFs(), weight: 700, alpha: a, align: 'right',
       color: ph === 'カオス' ? C.verm : (ph === '振動' ? C.verm : C.indigo), maxWidth: w * 0.4
     });
     if (!sqNarrow()) {
-      sqNote('k = ' + k.toFixed(1), box.x0, labY, a, { size: as, align: 'left', maxWidth: w * 0.4 });
+      sqNote('勢い k = ' + k.toFixed(1) + '（少ないときは増え、満員に近いとブレーキ）', box.x0, labY, a, {
+        size: as, align: 'left', maxWidth: w * 0.72
+      });
     }
 
     sqAxes(g, a, {
-      yTicks: [{ v: 0, label: '0' }, { v: 0.5, label: '0.5' }, { v: 1, label: '1' }],
+      yTicks: [{ v: 0, label: '0%' }, { v: 0.5, label: '50%' }, { v: 1, label: '100%' }],
       xTicks: [{ v: 0, label: '0' }, { v: 0.2, label: '5' }, { v: 0.4, label: '10' },
         { v: 0.6, label: '15' }, { v: 0.8, label: '20' }, { v: 1, label: '25' }]
     });
     sqNote('世代 n', g.x1, g.yb + as * 2.7, a, { size: as, align: 'right', maxWidth: w * 0.3 });
     if (!sqNarrow()) {
-      sqNote('満員に対する割合', g.x0, g.yt - as * 1.5, a, { size: as, align: 'left', maxWidth: w * 0.6 });
+      sqNote('満員に対する割合', g.x0, g.yt - as * 1.4, a, { size: as, align: 'left', maxWidth: w * 0.5 });
     }
 
     /* 折れ線＋点 */
@@ -1045,7 +1098,7 @@
     }
 
     /* 定着先の点線（安定のとき） */
-    if (ph === '安定' && S.sq4N > N * 0.6) {
+    if (ph === '安定' && S.sq4N > N * 0.55) {
       var fx0 = 1 - 1 / k;
       var fy = g.yb - fx0 * (g.yb - g.yt);
       ctx.save();
@@ -1059,247 +1112,587 @@
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
-      sqNote(fx0.toFixed(2) + ' に落ち着く', g.x0 + (g.x1 - g.x0) * 0.46, fy - as * 1.4, a, {
-        size: sqNumFs(), color: C.verm, maxWidth: w * 0.46
+      sqNote(Math.round(fx0 * 100) + '% 付近に落ち着く', g.x0 + (g.x1 - g.x0) * 0.56, fy - as * 1.4, a, {
+        size: sqNumFs(), color: C.verm, weight: 700, maxWidth: w * 0.5
       });
+      if (isEco && !sqNarrow()) {
+        sqNote('少ないときは増える', g.x0 + (g.x1 - g.x0) * 0.14, g.yb - 0.18 * (g.yb - g.yt), a * 0.9, {
+          size: as, align: 'left', color: C.indigo, maxWidth: w * 0.34
+        });
+        sqNote('満員に近づくとエサ不足でブレーキ', g.x0 + (g.x1 - g.x0) * 0.58, fy + as * 1.6, a * 0.9, {
+          size: as, color: C.light, maxWidth: w * 0.44
+        });
+      }
     }
     if (extraA > 0.01 && !sqShort()) {
-      sqNote('同じ式なのに、k が変わるだけで姿が変わる', box.x0 + w / 2, box.y1 - h * 0.01, a * extraA, {
+      sqNote('同じ式なのに、勢い k が変わるだけで姿が激変する', box.x0 + w / 2, box.y1 - h * 0.01, a * extraA, {
         size: sqAxisFs() * 0.95, maxWidth: w * 0.94
       });
     }
   }
 
-  /* --- 4-4：分岐図 ---------------------------------------------------- */
+  /* --- 4-4：左＝時間ごとの折れ線、右＝勢い k ごとの落ち着いた場所（分岐図） --- */
   function sqDrawBifurcation(a) {
     var f = fx(), box = sqBox(), as = sqAxisFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
-    var g = {
-      x0: box.x0 + w * 0.09, x1: box.x1 - w * 0.03,
-      yt: box.y0 + h * 0.14, yb: box.y1 - Math.max(22, h * 0.11)
-    };
+    var narrow = sqNarrow();
     var sweep = clamp(S.sq4Bif, 0, 1);
-    var kEnd = lerp(1.75, 3.8, sweep);
-    var cols = 120, i, j;
-    var X = function (k) { return g.x0 + ((k - 1.5) / 2.3) * (g.x1 - g.x0); };
-    var Y = function (v) { return g.yb - clamp(v, 0, 1) * (g.yb - g.yt); };
+    /* 時間に応じて左パネルの注目 k が 2.4(一定) → 3.2(2つを行き来) → 3.7(カオス) と動く */
+    var kCur = sweep < 0.35
+      ? lerp(2.0, 2.7, sweep / 0.35)
+      : (sweep < 0.72 ? lerp(2.7, 3.3, (sweep - 0.35) / 0.37) : lerp(3.3, 3.75, (sweep - 0.72) / 0.28));
+    var kEnd = Math.max(1.85, kCur);
 
-    sqTop2(a, 'k を上げると、分かれ、やがて混沌になる（分岐図）', 'k を上げると混沌になる',
-      '横軸が成長係数 k、縦軸が落ち着いた先の値');
+    sqTopCond(a, '左：時間の変化 ／ 右：勢い k ごとに落ち着いた場所', '時間の変化と落ち着いた先',
+      '条件：島の生き物（定員100%）の漸化式・勢い k ごとに落ち着いた高さ');
 
+    var gapW = w * (narrow ? 0.14 : 0.15);
+    var leftW = w * (narrow ? 0.34 : 0.33);
+    var rightW = w - leftW - gapW;
+    var yt = box.y0 + h * (sqShort() ? 0.24 : 0.20);
+    var yb = box.y1 - Math.max(24, h * 0.14);
+
+    /* --- 左パネル：現在の勢い kCur での時間ごとの折れ線 --- */
+    var gL = { x0: box.x0 + as * 2.2, x1: box.x0 + leftW, yt: yt, yb: yb };
+    var ptsL = sqLogi(kCur, 24, 0.2);
+    sqAxes(gL, a, {
+      yTicks: [{ v: 0, label: '0%' }, { v: 1, label: '100%' }],
+      xTicks: [{ v: 0, label: '0' }, { v: 1, label: '時間' }]
+    });
+    var ph = sqPhase(kCur);
+    sqNote('k = ' + kCur.toFixed(1) + '（' + ph + '）', (gL.x0 + gL.x1) / 2, yt - as * 1.45, a, {
+      size: as, color: ph === 'カオス' ? C.verm : C.indigo, weight: 700, maxWidth: leftW
+    });
+    /* 落ち着いた後半（18..24）の範囲を薄朱枠で明示 */
+    var lateX0 = gL.x0 + (18 / 24) * (gL.x1 - gL.x0);
+    ctx.save();
+    ctx.globalAlpha = a * 0.10;
+    ctx.fillStyle = C.verm;
+    ctx.fillRect(lateX0, gL.yt, gL.x1 - lateX0, gL.yb - gL.yt);
+    ctx.restore();
+    var lineL = [], i, j;
+    for (i = 0; i <= 24; i++) {
+      lineL.push([gL.x0 + (i / 24) * (gL.x1 - gL.x0), gL.yb - clamp(ptsL[i], 0, 1) * (gL.yb - gL.yt)]);
+    }
+    sqPoly(lineL, a * 0.9, { color: ph === 'カオス' ? C.verm : C.ink, width: Math.max(1.3, 1.6 * f), seed: 125 });
+    /* 落ち着いた後半（18..24）を朱点で強調 */
+    for (i = 18; i <= 24; i++) {
+      sqDot(lineL[i][0], lineL[i][1], Math.max(2.2, 3.0 * f), C.verm, a);
+    }
+
+    /* --- 右パネル：勢い k ごとに落ち着いた数の場所（分岐図） --- */
+    var gR = { x0: box.x0 + leftW + gapW + as * 0.4, x1: box.x1 - w * 0.01, yt: yt, yb: yb };
+    var cols = 100;
+    var X = function (k) { return gR.x0 + ((k - 1.8) / 2.0) * (gR.x1 - gR.x0); };
+    var Y = function (v) { return gR.yb - clamp(v, 0, 1) * (gR.yb - gR.yt); };
+
+    /* 左の赤い点群から右の縦破線へ「後半の高さだけを写す →」ラベル付き矢印 */
+    var arrX0 = gL.x1 + gapW * 0.08, arrX1 = gR.x0 - gapW * 0.08;
+    var arrY = (yt + yb) / 2;
+    if (arrX1 - arrX0 > 8) {
+      lineWithArrow(arrX0, arrY, arrX1, arrY, C.verm, Math.max(1.5, 1.9 * f), a * 0.92);
+      var midArrX = (arrX0 + arrX1) / 2;
+      if (narrow) {
+        sqNote('後半の高さを', midArrX, arrY - as * 1.9, a * 0.95, { size: as * 0.92, color: C.verm, weight: 700, maxWidth: gapW * 1.05 });
+        sqNote('写す →', midArrX, arrY - as * 0.85, a * 0.95, { size: as * 0.92, color: C.verm, weight: 700, maxWidth: gapW * 1.05 });
+      } else {
+        sqNote('後半の高さ', midArrX, arrY - as * 2.1, a * 0.95, { size: as, color: C.verm, weight: 700, maxWidth: gapW * 1.08 });
+        sqNote('だけを写す →', midArrX, arrY - as * 0.95, a * 0.95, { size: as, color: C.verm, weight: 700, maxWidth: gapW * 1.08 });
+      }
+    }
+
+    sqNote('分岐図（勢い k ごとに縦に並べる）', (gR.x0 + gR.x1) / 2, yt - as * 1.45, a, {
+      size: as, color: C.ink, weight: 700, maxWidth: rightW
+    });
     for (i = 0; i < cols; i++) {
-      var k = lerp(1.62, kEnd, i / (cols - 1));
+      var k = lerp(1.82, kEnd, i / (cols - 1));
       if (k > kEnd) continue;
-      var x = k * 0.3 + 0.1;
+      var x = 0.25;
       for (j = 0; j < 60; j++) x = k * x * (1 - x);
       for (j = 0; j < 14; j++) {
         x = k * x * (1 - x);
-        sqDot(X(k), Y(x), Math.max(0.9, 1.15 * f), k > 3.57 ? C.verm : C.ink, a * 0.55);
+        sqDot(X(k), Y(x), Math.max(0.9, 1.2 * f), k > 3.55 ? C.verm : C.indigo, a * 0.65);
       }
     }
+    /* 現在の kCur の縦破線（左の折れ線と対応する場所） */
+    var curX = X(kCur);
+    ctx.save();
+    ctx.globalAlpha = a * 0.7;
+    ctx.strokeStyle = C.verm;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(curX, gR.yt);
+    ctx.lineTo(curX, gR.yb);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
 
-    sqAxes(g, a, {
-      xTicks: [{ v: (2.0 - 1.5) / 2.3, label: '2' }, { v: (3.0 - 1.5) / 2.3, label: '3' },
-        { v: (3.4 - 1.5) / 2.3, label: '3.4' }],
-      yTicks: [{ v: 0, label: '0' }, { v: 1, label: '1' }]
+    sqAxes(gR, a, {
+      xTicks: [{ v: (2.0 - 1.8) / 2.0, label: '2' }, { v: (3.0 - 1.8) / 2.0, label: '3' },
+        { v: (3.5 - 1.8) / 2.0, label: '3.5' }],
+      yTicks: []
     });
-    sqNote('k', g.x1, g.yb + as * 2.7, a, { size: as, align: 'right', maxWidth: 32 });
+    sqNote('勢い k', gR.x1, gR.yb + as * 2.5, a, { size: as, align: 'right', maxWidth: 60 });
 
-    if (sweep > 0.55) {
-      var la = clamp((sweep - 0.55) / 0.45, 0, 1);
-      sqNote('2つに分かれる', X(3.2), g.yt + as * 0.4, a * la, { size: as, color: C.verm, maxWidth: w * 0.32 });
+    /* 3ゾーンの分かりやすい日本語注記 */
+    sqNote('1本=一定', X(2.35), gR.yb - as * 1.2, a * 0.9, { size: as, color: C.indigo, weight: 700, maxWidth: rightW * 0.35 });
+    if (kEnd > 3.05) {
+      var la = clamp((kEnd - 3.05) / 0.2, 0, 1);
+      sqNote('2本=交互', X(3.22), gR.yt + as * 0.8, a * la, { size: as, color: C.verm, weight: 700, maxWidth: rightW * 0.32 });
     }
-    if (sweep > 0.88) {
-      var lb = clamp((sweep - 0.88) / 0.12, 0, 1);
-      sqNote('カオス', X(3.68), g.yt + as * 2.4, a * lb, {
-        size: sqNumFs(), color: C.verm, weight: 700, maxWidth: w * 0.26
+    if (kEnd > 3.55) {
+      var lb = clamp((kEnd - 3.55) / 0.15, 0, 1);
+      sqNote('カオス', X(3.68), gR.yt + as * 2.4, a * lb, {
+        size: sqNumFs() * 0.92, color: C.verm, weight: 700, maxWidth: rightW * 0.28
       });
     }
   }
 
   /* ================================================================== */
-  /* Scene 5：プログラムの速さとドミノの証明                              */
+  /* Scene 5：音階の秘密と、天気・AIの未来予測                            */
   /* ================================================================== */
+  /* --- 5-1：ピアノの音階＝等比数列（1オクターブ12半音で周波数2倍） ------- */
   function sqDrawAlgo(a) {
-    var f = fx(), box = sqBox(), as = sqAxisFs();
+    var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
-    var g = {
-      x0: box.x0 + w * 0.12, x1: box.x1 - w * 0.02,
-      yt: box.y0 + h * 0.22, yb: box.y1 - Math.max(22, h * 0.11)
-    };
-    var n = 20, i;
-    var maxV = 190;
-    var bw = (g.x1 - g.x0) / n;
-    var reveal = clamp(S.sq5Algo, 0, 1) * n;
+    var narrow = sqNarrow(), short = sqShort();
+    var prog = clamp(S.sq5Algo, 0, 1);
+    var i;
 
-    sqTop2(a, '手間の増え方を比べる：n² と n log n', 'n² と n log n の手間',
-      'データを並べ替える手数の比較');
+    sqTopCond(a, 'ピアノの音階は、毎回 ×1.059 の等比数列', 'ピアノの音階＝等比数列',
+      '条件：1オクターブ（12半音）で周波数2倍 ＝ 毎回 ×1.059 の等比数列');
 
-    /* 凡例（高さに余裕があるときだけ） */
-    if (!sqShort()) {
-      var lgY = box.y0 - h * 0.025;
-      sqBar(box.x1 - w * 0.46, lgY - 5, 11, 11, 'rgba(217,78,65,0.35)', a);
-      sqNote('総当たり', box.x1 - w * 0.46 + 16, lgY, a, { size: as, align: 'left', maxWidth: w * 0.20 });
-      sqBar(box.x1 - w * 0.21, lgY - 5, 11, 11, 'rgba(43,91,132,0.35)', a);
-      sqNote('分割統治', box.x1 - w * 0.21 + 16, lgY, a, { size: as, align: 'left', maxWidth: w * 0.20 });
+    /* 1オクターブ（13音：ド〜高いド）の鍵盤配置 */
+    var isBlack = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0];
+    var whiteIdx = [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6, 7];
+    var blackBoundary = { 1: 1, 3: 2, 6: 4, 8: 5, 10: 6 };
+    var whiteNames = ['ド', 'レ', 'ミ', 'ファ', 'ソ', 'ラ', 'シ', 'ド'];
+
+    var kbW = Math.min(w * (narrow ? 0.92 : 0.84), 860);
+    var kbX0 = box.x0 + (w - kbW) / 2;
+    var kw = kbW / 8;
+    var kbH = Math.min(h * (short ? 0.27 : 0.28), 118);
+    var kbTop = box.y1 - kbH - (short ? 4 : 10);
+
+    var barBase = kbTop - (short ? 8 : 14);
+    var barTop = box.y0 + h * (short ? 0.19 : 0.16);
+    var barAreaH = Math.max(24, barBase - barTop);
+
+    /* 各音の横中心・周波数・バー高さ */
+    var keyCx = [], freqs = [], barH = [];
+    for (i = 0; i <= 12; i++) {
+      if (isBlack[i]) {
+        keyCx.push(kbX0 + blackBoundary[i] * kw);
+      } else {
+        keyCx.push(kbX0 + (whiteIdx[i] + 0.5) * kw);
+      }
+      var fr = 261.63 * Math.pow(2, i / 12);
+      freqs.push(fr);
+      barH.push((fr / 523.25) * barAreaH * 0.90);
     }
 
-    for (i = 1; i <= n; i++) {
-      var p = clamp(reveal - (i - 1), 0, 1);
+    /* 基準ガイド線（262Hz＝1倍、523Hz＝2倍） */
+    var y262 = barBase - barH[0];
+    var y523 = barBase - barH[12];
+    ctx.save();
+    ctx.globalAlpha = a * 0.28;
+    ctx.strokeStyle = C.indigo;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(kbX0, y262); ctx.lineTo(kbX0 + kbW, y262);
+    ctx.stroke();
+    ctx.strokeStyle = C.verm;
+    ctx.beginPath();
+    ctx.moveTo(kbX0, y523); ctx.lineTo(kbX0 + kbW, y523);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    /* 周波数バーと指数カーブ（0〜12の順に伸びる） */
+    var bw = Math.min(kw * 0.36, narrow ? 10 : 22);
+    var curvePts = [];
+    for (i = 0; i <= 12; i++) {
+      var p = clamp(prog * 14 - i, 0, 1);
       if (p <= 0.01) continue;
-      var q = (i * (i - 1) / 2) / maxV;
-      var x = g.x0 + (i - 1) * bw;
-      sqBar(x + bw * 0.18, g.yb - q * (g.yb - g.yt) * easeOutCubic(p), bw * 0.64,
-        q * (g.yb - g.yt) * easeOutCubic(p), 'rgba(217,78,65,0.26)', a);
+      var hh = barH[i] * easeOutCubic(p);
+      var isKey = (i === 0 || i === 7 || i === 12);
+      var kind = (i === 12) ? 'verm' : 'indigo';
+      sqCol(keyCx[i] - bw / 2, barBase - hh, bw, hh, kind, a * (isKey ? 1 : 0.72));
+      curvePts.push([keyCx[i], barBase - hh]);
     }
-
-    /* n log2 n の曲線 */
-    var curve = [];
-    for (i = 1; i <= n; i++) {
-      if (i > reveal) break;
-      var v = (i * Math.log(i) / Math.log(2)) / maxV;
-      curve.push([g.x0 + (i - 0.5) * bw, g.yb - v * (g.yb - g.yt)]);
+    if (curvePts.length >= 2) {
+      sqPoly(curvePts, a * 0.92, { color: C.verm, width: Math.max(1.6, 2.1 * f), seed: 511, jitter: 0.15 });
     }
-    if (curve.length >= 2) {
-      sqPoly(curve, a, { color: C.indigo, width: Math.max(1.8, 2.2 * f), seed: 131 });
-    }
+    /* バー底辺の基準線 */
+    sqPoly([[kbX0, barBase], [kbX0 + kbW, barBase]], a * 0.7, { width: Math.max(1.1, 1.3 * f), seed: 512 });
 
-    sqAxes(g, a, {
-      xTicks: [{ v: 0, label: '1' }, { v: 0.25, label: '5' }, { v: 0.5, label: '10' },
-        { v: 0.75, label: '15' }, { v: 1, label: '20' }]
-    });
-    sqNote('データ数 n', g.x1, g.yb + as * 2.7, a, { size: as, align: 'right', maxWidth: w * 0.3 });
-
-    if (S.sq5Algo > 0.85) {
-      var la = clamp((S.sq5Algo - 0.85) / 0.15, 0, 1);
-      text('190 対 86', box.x0 + w / 2, g.yt - as * 1.7, {
-        size: sqNumFs(), weight: 700, alpha: a * la, color: C.ink, maxWidth: w * 0.8
+    /* 主要周波数の注記（ド 262Hz / 1半音ごとに×1.059 / ソ 392Hz / 高いド 523Hz） */
+    if (prog > 0.03) {
+      var a0 = clamp(prog * 10, 0, 1);
+      text('ド 262Hz', keyCx[0], y262 - (short ? as * 1.0 : num * 0.95), {
+        size: short ? as : num, weight: 700, color: C.indigo, alpha: a * a0,
+        align: 'left', maxWidth: kbW * 0.30
       });
+    }
+    if (prog > 0.25) {
+      var ar = clamp((prog - 0.25) / 0.22, 0, 1);
+      var mx = (keyCx[2] + keyCx[5]) / 2;
+      var my = barBase - barH[4] - (short ? as * 1.45 : num * 1.85);
+      text(narrow ? '1半音 ×1.059' : '1半音ごとに ×1.059', mx, my, {
+        size: short ? as : num, weight: 700, color: C.verm, alpha: a * ar, maxWidth: kbW * 0.42
+      });
+    }
+    if (prog > 0.52) {
+      var a7 = clamp((prog - 0.52) / 0.18, 0, 1);
+      var y392 = barBase - barH[7];
+      text(short ? 'ソ 392Hz(1.5倍)' : 'ソ 392Hz（約1.5倍）', keyCx[7], y392 - (short ? as * 1.05 : num * 1.0), {
+        size: short ? as : Math.min(num, as * 1.15), weight: 700, color: C.ink, alpha: a * a7,
+        maxWidth: kbW * 0.36
+      });
+    }
+    if (prog > 0.80) {
+      var a12 = clamp((prog - 0.80) / 0.18, 0, 1);
+      text(short ? '高いド 523Hz(2倍!)' : '高いド 523Hz（ちょうど2倍！）', keyCx[12], y523 - (short ? as * 0.95 : num * 1.05), {
+        size: short ? as : num, weight: 700, color: C.verm, alpha: a * a12,
+        align: 'right', maxWidth: kbW * 0.52
+      });
+    }
+
+    /* ピアノ鍵盤（白鍵8本） */
+    var litIdx = Math.floor(prog * 13);
+    for (i = 0; i < 8; i++) {
+      var wx = kbX0 + i * kw;
+      var wNote = [0, 2, 4, 5, 7, 9, 11, 12][i];
+      var isLit = (prog > 0.02 && wNote <= litIdx);
+      var isHi = (wNote === 12 && prog > 0.82) || (wNote === 0 && prog > 0.02);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = isHi ? (wNote === 12 ? 'rgba(217,78,65,0.20)' : 'rgba(43,91,132,0.16)')
+        : (isLit ? 'rgba(43,91,132,0.07)' : '#FFFFFF');
+      ctx.fillRect(wx, kbTop, kw, kbH);
+      ctx.strokeStyle = 'rgba(34,34,34,0.68)';
+      ctx.lineWidth = Math.max(1, 1.2 * f);
+      ctx.strokeRect(wx, kbTop, kw, kbH);
+      ctx.restore();
+      text(whiteNames[i], wx + kw / 2, kbTop + kbH * 0.82, {
+        size: short ? Math.max(9.5, as * 0.95) : as,
+        color: wNote === 12 ? C.verm : (wNote === 0 ? C.indigo : C.ink),
+        weight: (wNote === 0 || wNote === 12) ? 700 : 600,
+        alpha: a * 0.95, maxWidth: kw - 2
+      });
+    }
+
+    /* ピアノ鍵盤（黒鍵5本） */
+    var bKeys = [1, 3, 6, 8, 10];
+    var bkw = kw * 0.58, bkh = kbH * 0.58;
+    for (i = 0; i < bKeys.length; i++) {
+      var bn = bKeys[i];
+      var bx = keyCx[bn] - bkw / 2;
+      var bLit = (prog > 0.02 && bn <= litIdx);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = bLit ? '#3B4D63' : '#262626';
+      ctx.fillRect(bx, kbTop, bkw, bkh);
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, kbTop, bkw, bkh);
+      ctx.restore();
     }
   }
 
+  /* --- 5-2：ギターのフレット間隔＝等比数列（1半音ごとに弦長 ×0.944） ---- */
   function sqDrawOrder(a) {
     var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
-    var rows = [
-      { n: 10, quad: 45, fast: 33, label: 'n = 10' },
-      { n: 100, quad: 4950, fast: 664, label: 'n = 100' },
-      { n: 1000, quad: 499500, fast: 9966, label: 'n = 1000' }
-    ];
-    var narrow = sqNarrow();
-    var maxV = 499500;
-    var barX = box.x0 + w * (narrow ? 0.30 : 0.24);
-    var barW = w * (narrow ? 0.38 : w > 0 ? 0.46 : 0.46);
-    var labX = barX + barW + Math.max(4, w * 0.015);
-    var labW = Math.max(30, box.x1 - labX);
-    var rh = h * 0.22;
+    var narrow = sqNarrow(), short = sqShort();
+    var prog = clamp(S.sq5Order, 0, 1);
     var i;
 
-    sqTop2(a, '件数が10倍になると、手数は100倍になる', '件数10倍で手数100倍',
-      'n² と n log n の差は、待ち時間の差になる');
+    sqTopCond(a, 'ギターのフレット間隔も、毎回 ×0.944 の等比数列', 'ギターのフレット＝等比数列',
+      '条件：1半音ごとに弦の長さを ×0.944（12フレットでちょうど半分＝50%）');
 
-    for (i = 0; i < 3; i++) {
-      var p = clamp(S.sq5Order * 3 - i, 0, 1);
-      var cy = box.y0 + h * (0.16 + i * 0.27);
-      sqNote(rows[i].label, box.x0 + w * 0.015, cy + rh * 0.10, a * (0.4 + 0.6 * p), {
-        size: sqNumFs(), align: 'left', weight: 700, maxWidth: w * (narrow ? 0.27 : 0.22)
+    var x0 = box.x0 + w * 0.04;             /* 0フレット（ナット） */
+    var xB = box.x1 - w * 0.04;             /* ブリッジ（弦の終端） */
+    var L = xB - x0;                        /* 開放弦の長さ（100%） */
+    var fretX = function (k) { return x0 + L * (1 - Math.pow(2, -k / 12)); };
+    var x12 = fretX(12);                    /* ちょうど中央 = x0 + L * 0.5 */
+
+    var neckCy = box.y0 + h * (short ? 0.56 : 0.55);
+    var neckH = Math.min(h * (short ? 0.25 : 0.24), 96);
+    var neckTop = neckCy - neckH / 2;
+    var neckBot = neckCy + neckH / 2;
+    var boardEnd = x0 + L * 0.57;
+
+    /* ギターのボディ側（サウンドホール＋ブリッジ） */
+    var holeCx = x0 + L * 0.75;
+    var holeR = Math.min(neckH * 0.62, L * 0.11);
+    ctx.save();
+    ctx.globalAlpha = a * 0.10;
+    ctx.fillStyle = '#8B623C';
+    roundRectPath(x0 + L * 0.55, neckTop - neckH * 0.42, L * 0.48, neckH * 1.84, 14);
+    ctx.fill();
+    ctx.globalAlpha = a * 0.25;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = Math.max(1, 1.2 * f);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(holeCx, neckCy, holeR, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(34,34,34,0.12)';
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    /* 指板（0〜12フレット付近） */
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(139,98,60,0.16)';
+    ctx.fillRect(x0, neckTop, boardEnd - x0, neckH);
+    ctx.strokeStyle = 'rgba(34,34,34,0.72)';
+    ctx.lineWidth = Math.max(1.2, 1.4 * f);
+    ctx.strokeRect(x0, neckTop, boardEnd - x0, neckH);
+    ctx.restore();
+
+    /* 6本の弦（ナットからブリッジまで） */
+    for (i = 0; i < 6; i++) {
+      var sy = neckTop + neckH * ((i + 0.7) / 6.4);
+      sqPoly([[x0, sy], [xB, sy]], a * 0.45, {
+        color: C.ink, width: Math.max(0.8, (0.8 + i * 0.12) * f), seed: 520 + i, jitter: 0.08
       });
-      var qw = (rows[i].quad / maxV) * barW * easeOutCubic(p);
-      var fw = (rows[i].fast / maxV) * barW * easeOutCubic(p);
-      sqCol(barX, cy - rh * 0.52, Math.max(1.5, qw), rh * 0.42, 'verm', a);
-      sqCol(barX, cy + rh * 0.10, Math.max(1.5, fw), rh * 0.42, 'indigo', a);
-      if (p > 0.4) {
-        var lab = rows[i].quad >= 100000
-          ? (rows[i].quad / 10000).toFixed(1) + '万'
-          : rows[i].quad.toLocaleString('ja-JP');
-        var lab2 = rows[i].fast >= 100000
-          ? (rows[i].fast / 10000).toFixed(1) + '万'
-          : rows[i].fast.toLocaleString('ja-JP');
-        text(lab, labX, cy - rh * 0.31, {
-          size: Math.min(num, Math.max(9.5, labW * 0.42)), weight: 700, alpha: a * p,
-          align: 'left', color: C.verm, maxWidth: labW
-        });
-        text(lab2, labX, cy + rh * 0.31, {
-          size: Math.min(num, Math.max(9.5, labW * 0.42)), weight: 700, alpha: a * p,
-          align: 'left', color: C.indigo, maxWidth: labW
+    }
+    /* ブリッジ棒 */
+    ctx.save();
+    ctx.globalAlpha = a * 0.9;
+    ctx.fillStyle = C.ink;
+    ctx.fillRect(xB - 2.5, neckTop - 4, 5, neckH + 8);
+    ctx.restore();
+    sqNote('ブリッジ', xB, neckBot + as * (short ? 1.15 : 1.45), a * 0.85, {
+      size: short ? Math.max(9.5, as * 0.92) : as, align: 'right', maxWidth: w * 0.22
+    });
+
+    /* フレット0〜12の金属仕切り（左から順に現れ、等比で狭くなる） */
+    var fretLabelSet = narrow ? { 0: 1, 3: 1, 5: 1, 7: 1, 12: 1 } : { 0: 1, 1: 1, 2: 1, 3: 1, 5: 1, 7: 1, 10: 1, 12: 1 };
+    for (i = 0; i <= 12; i++) {
+      var fp = clamp(prog * 14 - i, 0, 1);
+      if (fp <= 0.01) continue;
+      var fxPos = fretX(i);
+      var isNut = (i === 0), isOct = (i === 12);
+      ctx.save();
+      ctx.globalAlpha = a * fp;
+      ctx.strokeStyle = isOct ? C.verm : (isNut ? C.indigo : C.ink);
+      ctx.lineWidth = isNut ? Math.max(3, 3.6 * f) : (isOct ? Math.max(2.4, 3.0 * f) : Math.max(1.1, 1.4 * f));
+      ctx.beginPath();
+      ctx.moveTo(fxPos, neckTop - (isOct ? 3 : 0));
+      ctx.lineTo(fxPos, neckBot + (isOct ? 3 : 0));
+      ctx.stroke();
+      ctx.restore();
+
+      /* ポジションマーク（3, 5, 7, 9は1点、12フレットは2点） */
+      if (i === 3 || i === 5 || i === 7 || i === 9) {
+        sqDot((fretX(i - 1) + fxPos) / 2, neckCy, Math.max(1.8, 2.6 * f), 'rgba(34,34,34,0.35)', a * fp);
+      } else if (isOct) {
+        var m12 = (fretX(11) + fxPos) / 2;
+        sqDot(m12, neckCy - neckH * 0.22, Math.max(2.0, 2.8 * f), C.verm, a * fp);
+        sqDot(m12, neckCy + neckH * 0.22, Math.max(2.0, 2.8 * f), C.verm, a * fp);
+      }
+
+      if (fretLabelSet[i]) {
+        text(isOct ? '12F' : (isNut ? '0F' : String(i)), fxPos, neckBot + as * (short ? 1.15 : 1.45), {
+          size: short ? Math.max(9.5, as * 0.92) : as,
+          color: isOct ? C.verm : (isNut ? C.indigo : C.light),
+          weight: (isNut || isOct) ? 700 : 600,
+          alpha: a * fp, maxWidth: 38
         });
       }
     }
 
-    if (S.sq5Order > 0.8) {
-      var la = clamp((S.sq5Order - 0.8) / 0.2, 0, 1);
-      text('同じ1000件で、約50倍の手数', box.x0 + w / 2, box.y1 - h * 0.01, {
-        size: sqHeadFs(), weight: 700, color: C.verm, alpha: a * la, maxWidth: w * 0.94
+    /* 上段：弦長100%（0フレット〜ブリッジ）の寸法線 */
+    var dimY1 = neckTop - (short ? 22 : 46);
+    var a100 = clamp(prog * 5, 0, 1);
+    if (a100 > 0.01) {
+      sqPoly([[x0, dimY1], [xB, dimY1]], a * a100 * 0.8, { color: C.indigo, width: Math.max(1.2, 1.5 * f), seed: 531 });
+      sqPoly([[x0, dimY1 - 4], [x0, dimY1 + 4]], a * a100 * 0.8, { color: C.indigo, width: 1.2, seed: 532 });
+      sqPoly([[xB, dimY1 - 4], [xB, dimY1 + 4]], a * a100 * 0.8, { color: C.indigo, width: 1.2, seed: 533 });
+      text('0フレット ＝ 弦長 100%（元の音）', (x0 + xB) / 2, dimY1 - (short ? as * 0.85 : as * 1.1), {
+        size: short ? Math.max(9.5, as * 0.95) : num * 0.92, weight: 700, color: C.indigo, alpha: a * a100,
+        maxWidth: L * 0.94
       });
+    }
+
+    /* 中段：12フレット＝弦長50%（1オクターブ高い音）の寸法線 */
+    var a50 = clamp((prog - 0.55) / 0.25, 0, 1);
+    if (a50 > 0.01) {
+      var dimY2 = neckTop - (short ? 9 : 20);
+      sqPoly([[x12, dimY2], [xB, dimY2]], a * a50 * 0.95, { color: C.verm, width: Math.max(1.6, 2.0 * f), seed: 534 });
+      sqPoly([[x12, dimY2 - 4], [x12, dimY2 + 4]], a * a50 * 0.95, { color: C.verm, width: 1.5, seed: 535 });
+      sqPoly([[xB, dimY2 - 4], [xB, dimY2 + 4]], a * a50 * 0.95, { color: C.verm, width: 1.5, seed: 536 });
+      text(short ? '12F＝弦長50%(2倍の音!)' : '12フレット ＝ 弦長 50%（1オクターブ高い・周波数2倍！）',
+        (x12 + xB) / 2, dimY2 - (short ? as * 0.78 : as * 0.95), {
+          size: short ? Math.max(9.5, as * 0.92) : num * 0.90, weight: 700, color: C.verm, alpha: a * a50,
+          maxWidth: (xB - x12) * 1.15
+        });
+    }
+
+    /* 下段：フレット幅の等比（×0.944）注記 */
+    var aRat = clamp((prog - 0.30) / 0.28, 0, 1);
+    if (aRat > 0.01) {
+      var mid01 = (fretX(0) + fretX(1)) / 2;
+      var mid12 = (fretX(1) + fretX(2)) / 2;
+      var mid23 = (fretX(2) + fretX(3)) / 2;
+      var arcY = neckBot + as * (short ? 2.15 : 2.95);
+      lineWithArrow(mid01, arcY, mid12, arcY, C.verm, Math.max(1.1, 1.4 * f), a * aRat);
+      lineWithArrow(mid12, arcY, mid23, arcY, C.verm, Math.max(1.1, 1.4 * f), a * aRat);
+      text('×0.944', (mid01 + mid23) / 2 + (short ? 14 : 20), arcY + as * (short ? 1.05 : 1.35), {
+        size: short ? as : num * 0.92, weight: 700, color: C.verm, alpha: a * aRat, maxWidth: w * 0.35
+      });
+    }
+    var aFin = clamp((prog - 0.72) / 0.25, 0, 1);
+    if (aFin > 0.01) {
+      text(narrow
+        ? '1半音ごとに ×0.944 → 12回でちょうど半分（50%）'
+        : '根元側ほど狭くなるフレット間隔 ＝ 毎回 ×0.944 の等比数列（0.944 の12乗 ＝ 0.50）',
+        box.x0 + w / 2, box.y1 - (short ? 2 : as * 0.45), {
+          size: short ? Math.max(9.5, as * 0.95) : num * 0.94, weight: 700, color: C.verm, alpha: a * aFin,
+          maxWidth: w * 0.98
+        });
     }
   }
 
+  /* --- 5-3：天気予報と生成AI＝ステップ漸化式（上下2段図解） ------------ */
   function sqDrawInduct(a) {
-    var f = fx(), box = sqBox(), as = sqAxisFs();
+    var f = fx(), box = sqBox(), as = sqAxisFs(), num = sqNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
-    var n = 10;
-    var span = w * (sqNarrow() ? 0.82 : 0.94);
-    var gap = span / n;
-    var tw = Math.min(gap * 0.50, 32);
-    var th = Math.min(h * (sqShort() ? 0.42 : 0.38), 120);
-    var baseY = box.y0 + h * (sqShort() ? 0.94 : 0.88);
-    var x0 = box.x0 + w * 0.03;
+    var narrow = sqNarrow(), short = sqShort();
+    var p1 = clamp(S.sq5Cond, 0, 1);        /* 上段：天気予報の進行 */
+    var p2 = clamp(S.sq5Dom, 0, 1);         /* 下段：生成AIの進行 */
     var i;
 
-    sqTop2(a, '数学的帰納法：ドミノが全部倒れる保証', '帰納法：ドミノの連鎖',
-      '① 最初の1枚が倒れる ② k枚目が倒れれば k+1枚目も倒れる');
+    sqTopCond(a, '天気予報と生成AIも、前の結果から次を決める漸化式', '天気予報・生成AI＝漸化式',
+      '仕組み：いまの状態（これまでの結果） → 次の1歩を計算・予測 → さらにその次へ');
 
-    for (i = 0; i < n; i++) {
-      var cx = x0 + gap * (i + 0.5);
-      var fall = clamp(S.sq5Dom - i, 0, 1);
-      var ang = easeInOutCubic(fall) * (Math.PI * 0.46);
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.translate(cx, baseY);
-      ctx.rotate(ang);
-      ctx.fillStyle = fall > 0.05 ? 'rgba(217,78,65,0.20)' : 'rgba(43,91,132,0.14)';
-      ctx.strokeStyle = fall > 0.05 ? C.verm : C.ink;
-      ctx.lineWidth = Math.max(1, 1.2 * f);
-      ctx.fillRect(-tw / 2, -th, tw, th);
-      ctx.strokeRect(-tw / 2, -th, tw, th);
-      ctx.restore();
-      text(String(i + 1), cx, baseY + Math.max(9.5, as * 1.05), {
-        size: Math.max(9.5, Math.min(as, gap * 0.5)), alpha: a * 0.8, color: C.light, maxWidth: gap
+    var padX = w * 0.025;
+    var bandX = box.x0 + padX;
+    var bandW = w - padX * 2;
+    var bandH = h * (short ? 0.38 : 0.38);
+    var yTop1 = box.y0 + h * (short ? 0.13 : 0.11);
+    var yTop2 = yTop1 + bandH + h * (short ? 0.06 : 0.07);
+
+    var chipW = Math.min(bandW * 0.185, narrow ? 62 : 132);
+    var chipH = Math.min(bandH * (short ? 0.42 : 0.40), narrow ? 24 : 46);
+    var gap = Math.min((bandW * 0.92 - chipW * 4) / 3, narrow ? 24 : 58);
+    var totalW = chipW * 4 + gap * 3;
+    var cxStart = bandX + (bandW - totalW) / 2 + chipW / 2;
+
+    /* ===== 上段：① 天気予報（数値予報） ===== */
+    ctx.save();
+    ctx.globalAlpha = a * 0.92;
+    roundRectPath(bandX, yTop1, bandW, bandH, 8);
+    ctx.fillStyle = 'rgba(43,91,132,0.05)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(43,91,132,0.28)';
+    ctx.lineWidth = Math.max(1, 1.2 * f);
+    ctx.stroke();
+    ctx.restore();
+
+    text(narrow ? '① 天気予報：前の状態から10分後を計算' : '① 天気予報（数値予報）：いまの気温・風・気圧から10分後を次々計算',
+      bandX + bandW / 2, yTop1 + (short ? as * 0.95 : num * 1.05), {
+        size: short ? Math.max(9.5, as * 0.95) : num * 0.95, weight: 700, color: C.indigo, alpha: a,
+        maxWidth: bandW * 0.96
       });
+
+    var wNodes = ['いま', '10分後', '20分後', '明日'];
+    var wArrows = ['計算', '計算', 'くり返し'];
+    var cy1 = yTop1 + bandH * (short ? 0.58 : 0.56);
+    for (i = 0; i < 4; i++) {
+      var v1 = clamp(p1 * 4.4 - i, 0, 1);
+      var cx1 = cxStart + i * (chipW + gap);
+      if (v1 > 0.02) {
+        var isEnd1 = (i === 3);
+        sqChip(cx1, cy1, chipW, chipH, wNodes[i], {
+          alpha: a * v1,
+          size: short ? Math.max(9.5, as) : num,
+          color: isEnd1 ? C.verm : C.indigo,
+          fill: isEnd1 ? 'rgba(217,78,65,0.12)' : '#FBF9F2',
+          stroke: isEnd1 ? C.verm : C.indigo
+        });
+      }
+      if (i < 3) {
+        var va1 = clamp(p1 * 4.4 - (i + 0.5), 0, 1);
+        if (va1 > 0.02) {
+          lineWithArrow(cx1 + chipW / 2 + 2, cy1, cx1 + chipW / 2 + gap - 2, cy1,
+            C.indigo, Math.max(1.2, 1.5 * f), a * va1 * 0.9);
+          sqNote(wArrows[i], cx1 + chipW / 2 + gap / 2, cy1 - chipH * 0.42, a * va1, {
+            size: short ? Math.max(9.5, as * 0.88) : as, color: C.indigo, maxWidth: gap + 12
+          });
+        }
+      }
     }
-    inkPts([[x0, baseY + 1], [x0 + gap * n, baseY + 1]], {
-      color: C.ink, width: Math.max(1.1, 1.4 * f), jitter: 0.25, seed: 141, alpha: a * 0.8
-    });
-    /* 2つの条件カード */
-    var cw = w * 0.44, ch = h * 0.18;
-    var cy0 = box.y0 + h * 0.16;
-    var conds = sqNarrow()
-      ? ['① 1枚目が倒れる', '② k→k+1 も倒れる']
-      : ['① 最初の1枚が倒れる', '② k枚目 → k+1枚目'];
-    for (i = 0; i < 2; i++) {
-      var on = clamp(S.sq5Cond - i, 0, 1);
-      if (on <= 0.01) continue;
-      var cx2 = box.x0 + w / 2 + (i === 0 ? -1 : 1) * (cw / 2 + w * 0.02);
-      ctx.save();
-      ctx.globalAlpha = a * on;
-      roundRectPath(cx2 - cw / 2, cy0 - ch / 2, cw, ch, 6);
-      ctx.fillStyle = '#FBF9F2';
-      ctx.fill();
-      ctx.strokeStyle = on > 0.6 ? 'rgba(217,78,65,.5)' : 'rgba(34,34,34,.18)';
-      ctx.lineWidth = Math.max(1, 1.1 * f);
-      ctx.stroke();
-      ctx.restore();
-      text(conds[i], cx2, cy0, {
-        size: Math.max(9.5, Math.min(sqNumFs(), cw * 0.13)), color: on > 0.6 ? C.verm : C.ink,
-        alpha: a * on, weight: 700, maxWidth: cw - 8
+    if (!short && p1 > 0.15) {
+      sqNote('気温・風・気圧', cxStart, cy1 + chipH / 2 + as * 1.05, a * clamp(p1 * 3, 0, 1), {
+        size: as, color: C.light, maxWidth: chipW * 1.4
       });
+      sqNote('前の結果を使って、次の状態を更新し続ける', bandX + bandW * 0.62, cy1 + chipH / 2 + as * 1.05,
+        a * clamp((p1 - 0.3) * 2, 0, 1), { size: as, color: C.light, maxWidth: bandW * 0.66 });
     }
 
-    if (S.sq5Dom > n * 0.8) {
-      var la = clamp((S.sq5Dom - n * 0.8) / 2, 0, 1);
-      sqNote('2条件がそろえば、無限の先まで倒れる', box.x0 + w / 2, box.y0 + h * (sqShort() ? 0.42 : 0.47), a * la, {
-        size: sqAxisFs() * 0.95, maxWidth: w * 0.94
+    /* ===== 下段：② 生成AI（文章予測） ===== */
+    ctx.save();
+    ctx.globalAlpha = a * 0.92;
+    roundRectPath(bandX, yTop2, bandW, bandH, 8);
+    ctx.fillStyle = 'rgba(217,78,65,0.05)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(217,78,65,0.30)';
+    ctx.lineWidth = Math.max(1, 1.2 * f);
+    ctx.stroke();
+    ctx.restore();
+
+    text(narrow ? '② 生成AI：これまでの並びから次の一語を予測' : '② 生成AI（文章予測）：これまでの言葉の並びから次の一語を順に予測',
+      bandX + bandW / 2, yTop2 + (short ? as * 0.95 : num * 1.05), {
+        size: short ? Math.max(9.5, as * 0.95) : num * 0.95, weight: 700, color: C.verm,
+        alpha: a * Math.max(0.35, clamp(p2 * 3, 0, 1)), maxWidth: bandW * 0.96
       });
+
+    var aiWords = ['今日は', 'いい', '天気', 'です'];
+    var cy2 = yTop2 + bandH * (short ? 0.56 : 0.52);
+    for (i = 0; i < 4; i++) {
+      var v2 = clamp(p2 * 4.4 - i, 0, 1);
+      var cx2 = cxStart + i * (chipW + gap);
+      if (v2 > 0.02) {
+        var isNext = (i === 3);
+        sqChip(cx2, cy2, chipW, chipH, aiWords[i], {
+          alpha: a * v2,
+          size: short ? Math.max(9.5, as) : num,
+          color: isNext ? C.verm : C.ink,
+          fill: isNext ? 'rgba(217,78,65,0.16)' : '#FBF9F2',
+          stroke: isNext ? C.verm : 'rgba(34,34,34,0.45)'
+        });
+      }
+      if (i < 3) {
+        var va2 = clamp(p2 * 4.4 - (i + 0.5), 0, 1);
+        if (va2 > 0.02) {
+          lineWithArrow(cx2 + chipW / 2 + 2, cy2, cx2 + chipW / 2 + gap - 2, cy2,
+            C.verm, Math.max(1.2, 1.5 * f), a * va2 * 0.9);
+          sqNote(short ? '予測' : '次を予測', cx2 + chipW / 2 + gap / 2, cy2 - chipH * 0.42, a * va2, {
+            size: short ? Math.max(9.5, as * 0.88) : as, color: C.verm, maxWidth: gap + 12
+          });
+        }
+      }
+    }
+
+    /* 「これまでの言葉の並び → 次の一語」ブラケット */
+    if (p2 > 0.55) {
+      var ba = clamp((p2 - 0.55) / 0.35, 0, 1);
+      var bxL = cxStart - chipW / 2;
+      var bxR = cxStart + 2 * (chipW + gap) + chipW / 2;
+      var byB = cy2 + chipH / 2 + (short ? 3 : 6);
+      sqPoly([[bxL, byB], [bxL, byB + (short ? 4 : 6)], [bxR, byB + (short ? 4 : 6)], [bxR, byB]],
+        a * ba * 0.75, { color: C.ink, width: 1.1, seed: 541, jitter: 0.1 });
+      text(short ? 'これまでの並び → 次の一語を予測' : 'これまでの言葉の並びから、次の一語「です」を予測',
+        bandX + bandW / 2, byB + (short ? as * 1.15 : as * 1.65), {
+          size: short ? Math.max(9.5, as * 0.92) : as, weight: 700, color: C.verm, alpha: a * ba,
+          maxWidth: bandW * 0.96
+        });
     }
   }
 
@@ -1311,8 +1704,8 @@
   var SQ6_K1_T = [5180, 9960, 14120];
   var SQ6_K2_T = [300, 5540];
   var SQ6_EX_T = [
-    4680, 6260, 7840, 9220, 10800, 12440, 13900, 15620, 17300, 18680, 20240, 21740,
-    23480, 24960, 26460, 28100, 29600, 30980, 32760, 34320, 35900, 37340, 38560, 40060
+    4110, 5460, 6630, 7900, 9140, 10470, 11640, 13050, 14390, 15640, 16930, 18060,
+    19960, 21050, 22310, 23550, 24680, 25890, 27250, 28630, 29900, 31010, 31960, 33200
   ];
   var SQ6_EX_LABELS = [
     '積立貯金', 'ローン', '奨学金', '年金試算', '人口予測', '生態系',
@@ -1321,7 +1714,7 @@
     '葉の並び', '貝の渦', '試合数', '利回り', '品質推移', '論理証明'
   ];
 
-  /* --- recap の6アイコン（渦・棒グラフ・貯金箱・折れ線・歯車・ドミノ） */
+  /* --- recap の6アイコン（渦・棒グラフ・貯金箱・折れ線・音階・天気とAI） */
   function sq6RecapIcon(kind, c, x, y, s) {
     var i, a, r;
     if (kind === 0) {
@@ -1373,29 +1766,33 @@
       c.lineTo(x + s * 0.78, y - s * 0.52);
       c.stroke();
     } else if (kind === 4) {
-      /* 歯車 */
+      /* 音階：ピアノの鍵盤と音符 */
       c.beginPath();
-      c.arc(x, y, s * 0.52, 0, Math.PI * 2);
+      c.rect(x - s * 0.86, y - s * 0.42, s * 1.72, s * 1.06);
       c.stroke();
-      for (i = 0; i < 8; i++) {
-        a = i / 8 * Math.PI * 2;
+      for (i = 1; i < 4; i++) {
         c.beginPath();
-        c.moveTo(x + Math.cos(a) * s * 0.62, y + Math.sin(a) * s * 0.62);
-        c.lineTo(x + Math.cos(a) * s * 0.92, y + Math.sin(a) * s * 0.92);
+        c.moveTo(x - s * 0.86 + i * s * 0.43, y - s * 0.42);
+        c.lineTo(x - s * 0.86 + i * s * 0.43, y + s * 0.64);
         c.stroke();
       }
+      c.fillRect(x - s * 0.56, y - s * 0.42, s * 0.24, s * 0.58);
+      c.fillRect(x + s * 0.30, y - s * 0.42, s * 0.24, s * 0.58);
     } else {
-      /* ドミノ */
-      for (i = 0; i < 3; i++) {
-        var ang = i === 0 ? 0.16 : (i === 1 ? 0.52 : 0.90);
-        c.save();
-        c.translate(x - s * 0.54 + i * s * 0.54, y + s * 0.70);
-        c.rotate(-ang);
-        c.beginPath();
-        c.rect(-s * 0.10, -s * 1.30, s * 0.20, s * 1.30);
-        c.stroke();
-        c.restore();
-      }
+      /* 天気・AI：雲と未来へ向かう矢印 */
+      c.beginPath();
+      c.arc(x - s * 0.34, y - s * 0.16, s * 0.34, Math.PI * 0.6, Math.PI * 1.9);
+      c.arc(x + s * 0.12, y - s * 0.24, s * 0.36, Math.PI * 1.0, Math.PI * 2.05);
+      c.arc(x + s * 0.48, y - s * 0.06, s * 0.26, Math.PI * 1.3, Math.PI * 0.5);
+      c.lineTo(x - s * 0.36, y + s * 0.20);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - s * 0.66, y + s * 0.58);
+      c.lineTo(x + s * 0.72, y + s * 0.58);
+      c.moveTo(x + s * 0.46, y + s * 0.38);
+      c.lineTo(x + s * 0.72, y + s * 0.58);
+      c.lineTo(x + s * 0.46, y + s * 0.78);
+      c.stroke();
     }
   }
 
@@ -1443,38 +1840,39 @@
       c.lineTo(x - s * 0.12, y - s * 0.48);
       c.stroke();
     } else if (kind === 3) {
-      /* 手間を測る：急な曲線と緩やかな曲線 */
+      /* 音や比を設計：鍵盤と音符（等比上昇） */
       c.beginPath();
-      c.moveTo(x - s * 0.88, y + s * 0.72);
-      c.lineTo(x + s * 0.88, y + s * 0.72);
-      c.moveTo(x - s * 0.88, y + s * 0.72);
-      c.lineTo(x - s * 0.88, y - s * 0.72);
+      c.rect(x - s * 0.88, y + s * 0.04, s * 1.76, s * 0.68);
       c.stroke();
-      c.beginPath();
-      for (i = 0; i <= 12; i++) {
-        var u = i / 12;
-        var px = x - s * 0.82 + u * s * 1.62;
-        var py = y + s * 0.66 - u * u * s * 1.30;
-        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      for (i = 1; i < 4; i++) {
+        c.beginPath();
+        c.moveTo(x - s * 0.88 + i * s * 0.44, y + s * 0.04);
+        c.lineTo(x - s * 0.88 + i * s * 0.44, y + s * 0.72);
+        c.stroke();
       }
-      c.stroke();
       c.beginPath();
-      for (i = 0; i <= 12; i++) {
-        var u2 = i / 12;
-        c.lineTo(x - s * 0.82 + u2 * s * 1.62, y + s * 0.66 - u2 * s * 0.62);
-      }
+      c.moveTo(x - s * 0.74, y - s * 0.12);
+      c.quadraticCurveTo(x + s * 0.10, y - s * 0.20, x + s * 0.76, y - s * 0.72);
       c.stroke();
     } else {
-      /* 連鎖で証明：3枚のドミノ */
+      /* 次の一歩を予測：連鎖ノードと予測矢印 */
       for (i = 0; i < 3; i++) {
-        c.save();
-        c.translate(x - s * 0.60 + i * s * 0.58, y + s * 0.70);
-        c.rotate(-(i === 0 ? 0.10 : (i === 1 ? 0.42 : 0.78)));
+        var nx = x - s * 0.72 + i * s * 0.72;
         c.beginPath();
-        c.rect(-s * 0.11, -s * 1.32, s * 0.22, s * 1.32);
+        c.arc(nx, y, s * 0.22, 0, Math.PI * 2);
         c.stroke();
-        c.restore();
+        if (i < 2) {
+          c.beginPath();
+          c.moveTo(nx + s * 0.26, y);
+          c.lineTo(nx + s * 0.48, y);
+          c.stroke();
+        }
       }
+      c.beginPath();
+      c.moveTo(x + s * 0.56, y - s * 0.20);
+      c.lineTo(x + s * 0.82, y);
+      c.lineTo(x + s * 0.56, y + s * 0.20);
+      c.stroke();
     }
   }
 
@@ -1890,15 +2288,15 @@
       { label: '積み上げ', lines: ['積み', '上げ'], draw: function (c, x, y, s) { sq6RecapIcon(1, c, x, y, s); } },
       { label: '貯金', draw: function (c, x, y, s) { sq6RecapIcon(2, c, x, y, s); } },
       { label: '増減', draw: function (c, x, y, s) { sq6RecapIcon(3, c, x, y, s); } },
-      { label: '計算量', draw: function (c, x, y, s) { sq6RecapIcon(4, c, x, y, s); } },
-      { label: 'ドミノ', draw: function (c, x, y, s) { sq6RecapIcon(5, c, x, y, s); } }
+      { label: '音階', draw: function (c, x, y, s) { sq6RecapIcon(4, c, x, y, s); } },
+      { label: '天気・AI', lines: ['天気', '・AI'], draw: function (c, x, y, s) { sq6RecapIcon(5, c, x, y, s); } }
     ],
     types: [
       { title: '規則を読む', sub: '並び・模様', draw: function (c, x, y, s) { sq6TypeGlyph(0, c, x, y, s); } },
       { title: 'すべて足す', sub: '和・シグマ', draw: function (c, x, y, s) { sq6TypeGlyph(1, c, x, y, s); } },
       { title: '次を模擬', sub: 'ローン・人口', draw: function (c, x, y, s) { sq6TypeGlyph(2, c, x, y, s); } },
-      { title: '手間を測る', sub: '計算量・高速化', draw: function (c, x, y, s) { sq6TypeGlyph(3, c, x, y, s); } },
-      { title: '連鎖で証明', sub: '帰納法・保証', draw: function (c, x, y, s) { sq6TypeGlyph(4, c, x, y, s); } }
+      { title: '音や比を設計', sub: 'ピアノ・ギター', draw: function (c, x, y, s) { sq6TypeGlyph(3, c, x, y, s); } },
+      { title: '次の一歩を予測', sub: '天気予報・生成AI', draw: function (c, x, y, s) { sq6TypeGlyph(4, c, x, y, s); } }
     ],
     examples: [],
     close: sq6DrawClose,
@@ -1963,8 +2361,8 @@
   /* --- Scene 2 --- */
   function sqEnterS2a() { sqEnter(2); sqS2(0); }
   function sqTickS2a(ms) {
-    S.sq2Arith = clamp((ms - 900) / 7600, 0, 1);
-    S.sq2Sum = clamp((ms - 9000) / 900, 0, 1);
+    S.sq2Arith = clamp((ms - 900) / 5600, 0, 1);
+    S.sq2Sum = clamp((ms - 5800) / 900, 0, 1);
   }
   function sqEnterS2b() { sqEnter(2); sqS2(1); }
   function sqTickS2b(ms) {
@@ -1972,9 +2370,9 @@
   }
   function sqEnterS2c() { sqEnter(2); sqS2(2); S.sq2Part = 0; S.sq2Pair = 0; S.sq2Sum100 = 0; }
   function sqTickS2c(ms) {
-    S.sq2Part = clamp((ms - 400) / 1600, 0, 1);
-    S.sq2Pair = clamp((ms - 2100) / 2500, 0, 1);
-    S.sq2Sum100 = clamp((ms - 4900) / 900, 0, 1);
+    S.sq2Part = clamp((ms - 500) / 2800, 0, 1);
+    S.sq2Pair = clamp((ms - 3800) / 4800, 0, 1);
+    S.sq2Sum100 = clamp((ms - 9800) / 1400, 0, 1);
   }
   function sqEnterS2d() { sqEnter(2); sqS2(3); }
   function sqTickS2d() { /* スライダーの値だけで決まる */ }
@@ -2014,22 +2412,22 @@
   function sqTickS4c() { S.sq4K = S.sqkK; S.sq4N = 25; }
   function sqEnterS4d() { sqEnter(4); sqS4(3); }
   function sqTickS4d(ms) {
-    S.sq4Bif = clamp((ms - 500) / 6400, 0, 1);
+    S.sq4Bif = clamp((ms - 600) / 11200, 0, 1);
   }
 
   /* --- Scene 5 --- */
   function sqEnterS5a() { sqEnter(5); sqS5(0); }
   function sqTickS5a(ms) {
-    S.sq5Algo = clamp((ms - 700) / 10200, 0, 1);
+    S.sq5Algo = clamp((ms - 400) / 9500, 0, 1);
   }
   function sqEnterS5b() { sqEnter(5); sqS5(1); }
   function sqTickS5b(ms) {
-    S.sq5Order = clamp((ms - 600) / 6400, 0, 1);
+    S.sq5Order = clamp((ms - 400) / 9500, 0, 1);
   }
   function sqEnterS5c() { sqEnter(5); sqS5(2); }
   function sqTickS5c(ms) {
-    S.sq5Cond = clamp((ms - 400) / 1600, 0, 2);
-    S.sq5Dom = clamp((ms - 2800) / 840, 0, 10);
+    S.sq5Cond = clamp((ms - 400) / 5500, 0, 1);
+    S.sq5Dom = clamp((ms - 4200) / 5800, 0, 1);
   }
 
   /* --- Scene 6（汎用エンジン） --- */
@@ -2155,13 +2553,13 @@
     },
     {
       id: 'sq1-fibo', scene: 1, dur: 15200, voiceAt: 0.3,
-      speech: '前の二つを足して次をつくる、フィボナッチ数列。一、一、二、三、五、八。実は、ひまわりの種や貝殻の渦にも現れるんです。',
+      speech: '前の二つを足して次をつくる、フィボナッチ数列。一、一、二、三、五、八と並ぶ数の正方形をつなげて弧を描くと、ひまわりの種や貝殻の渦と同じ形が現れるんです。',
       enter: sqEnterS1b,
       tick: function (p, ms) { sqTickS1b(ms); }
     },
     {
-      id: 'sq1-golden', scene: 1, dur: 12200, voiceAt: 0.3,
-      speech: 'フィボナッチ数列の隣り合う数の比は、黄金比とよばれる決まった数に近づきます。美術や建築の美しい比率にも使われているんです。',
+      id: 'sq1-golden', scene: 1, dur: 10800, voiceAt: 0.3,
+      speech: 'フィボナッチ数列の隣り合う数の比は、黄金比と呼ばれる決まった数に近づきます。美術や建築の美しい比率にも使われているんです。',
       enter: sqEnterS1g,
       tick: function (p, ms) { sqTickS1g(ms); }
     },
@@ -2174,26 +2572,26 @@
     /* ---- Scene 2：足し算の並び・かけ算の並び ---- */
     {
       id: 'sq2-arith', scene: 2, dur: 10500, voiceAt: 0.3,
-      speech: '毎回同じ数を足すのが等差数列。同じ数をかけるのが等比数列。並べた数を全部足すときは、シグマという記号を使います。',
+      speech: '毎回同じ数を足すのが等差数列。同じ数をかけるのが等比数列。並べた数を全部足す長い式を短く書くときは、合計を意味する『シグマ』という記号を使います。',
       enter: sqEnterS2a,
       tick: function (p, ms) { sqTickS2a(ms); }
     },
     {
-      id: 'sq2-ratio', scene: 2, dur: 8600, voiceAt: 0.3,
-      speech: '等比数列は、かけていく数、つまりこうひが、一より小さいか大きいかで、未来の姿ががらりと変わります。',
-      enter: sqEnterS2b,
-      tick: function (p, ms) { sqTickS2b(ms); }
-    },
-    {
       id: 'sq2-gauss', scene: 2, dur: 7400, voiceAt: 0.3,
-      speech: '一から百までを順に足すと五千五十。工夫すれば、面倒な足し算も一瞬で答えが出せます。',
+      speech: '等差数列の合計も工夫で一瞬です。一から百の階段を逆さにもう一つ重ねると、高さ百一、横幅百の長方形になるので、半分に割って一瞬で五千五十と出せるんです。',
       enter: sqEnterS2c,
       tick: function (p, ms) { sqTickS2c(ms); }
     },
     {
+      id: 'sq2-ratio', scene: 2, dur: 8600, voiceAt: 0.3,
+      speech: '等比数列は、かけていく数、つまり公比が、1より小さいか大きいかで、未来の姿ががらりと変わります。',
+      enter: sqEnterS2b,
+      tick: function (p, ms) { sqTickS2b(ms); }
+    },
+    {
       id: 'sq2-play', scene: 2, dur: 7300, voiceAt: 0.3,
       interactive: true, interactiveKind: 'sqd',
-      speech: 'こうひのスライダーを動かして、八つの棒の高さと、その合計がどう変わるか確かめてみましょう。',
+      speech: '公比のスライダーを動かして、8つの棒の高さと、その合計がどう変わるか確かめてみましょう。',
       enter: sqEnterS2d,
       tick: function (p, ms) { sqTickS2d(ms); }
     },
@@ -2213,26 +2611,26 @@
     },
     {
       id: 'sq3-loan', scene: 3, dur: 11000, voiceAt: 0.3,
-      speech: '住宅ローンや奨学金の返済も、まったく同じ仕組みです。利息を足して返済額を引く漸化式から、毎月の支払額が決まっているんです。',
+      speech: '住宅ローンや奨学金の返済も、まったく同じ仕組みです。利息を足して返済額を引く漸化式から、利息も一緒に返して十年でぴったりゼロにする、毎年の返済額が決まっているんです。',
       enter: sqEnterS3c,
       tick: function (p, ms) { sqTickS3c(ms); }
     },
     {
       id: 'sq3-pension', scene: 3, dur: 7700, voiceAt: 0.3,
-      speech: '年金の試算も同じ漸化式です。受け取る額と運用利回りから、今いくら必要かを逆算できます。',
+      speech: '年金の試算も同じ漸化式です。毎年百二十万円を二十年間受け取るには、ふつう二千四百万円必要です。でも残高に年利二パーセントの利息がつく漸化式で計算すると、最初は約千九百六十二万円あれば足りるんです。',
       enter: sqEnterS3d,
       tick: function (p, ms) { sqTickS3d(ms); }
     },
     /* ---- Scene 4：小さなルールから生まれる複雑な世界 ---- */
     {
       id: 'sq4-eco', scene: 4, dur: 10400, voiceAt: 0.3,
-      speech: '島にすむ生き物の数も、漸化式で模擬できます。増える力と、エサが足りなくなるブレーキを合わせた、たった一つの式です。',
+      speech: '島にすむ生き物の数も、漸化式で表せます。島がいっぱいの定員を百パーセントとし、今の割合と残りの空きスペースに増える勢い k をかける式にすると、数が少ないときは増え、満員に近づくとエサ不足でブレーキがかかるんです。',
       enter: sqEnterS4a,
       tick: function (p, ms) { sqTickS4a(ms); }
     },
     {
       id: 'sq4-chaos', scene: 4, dur: 11100, voiceAt: 0.3,
-      speech: '不思議なことに、増える勢いを少し大きくするだけで、数は上がったり下がったりを繰り返し、ついには予測できない動き、カオスになります。',
+      speech: '不思議なことに、まったく同じ決まったルールなのに、増える勢いを少し大きくするだけで、数は上がったり下がったりを繰り返し、ついにはランダムのように先が読めない『カオス』になるんです。',
       enter: sqEnterS4b,
       tick: function (p, ms) { sqTickS4b(ms); }
     },
@@ -2245,33 +2643,33 @@
     },
     {
       id: 'sq4-bifurcation', scene: 4, dur: 8200, voiceAt: 0.3,
-      speech: '増える勢いをさらに上げると、二つに分かれ、四つに分かれ、やがて規則が見えないカオスへ変わります。',
+      speech: '左のグラフで十分に時間が経ったあとの赤い点だけを抜き出し、勢い k ごとに右の図へ縦に並べたのが『分岐図』です。一定の数に落ち着くときは点が一か所なので線が一本、二つの数を行き来すると線が二本に分かれ、さらに勢いを上げると点が散らばって予測できないカオスになるんです。',
       enter: sqEnterS4d,
       tick: function (p, ms) { sqTickS4d(ms); }
     },
-    /* ---- Scene 5：プログラムの速さとドミノの証明 ---- */
+    /* ---- Scene 5：音階の秘密と、天気・AIの未来予測 ---- */
     {
-      id: 'sq5-algo', scene: 5, dur: 13600, voiceAt: 0.3,
-      speech: 'コンピュータがデータを並べ替えるとき、手間が数列の和のように増えると、件数が多くなった途端に急に遅くなります。手順を工夫すれば、その増え方を劇的に抑えられるんです。',
+      id: 'sq5-algo', scene: 5, dur: 12500, voiceAt: 0.3,
+      speech: 'ドから1オクターブ高いドまで、音の揺れ（周波数）はちょうど2倍になります。その間を12の半音に均等に分けるため、ピアノの鍵盤は1つ右へ進むごとに約1.059倍（2の12乗根）になる等比数列で設計されているんです。',
       enter: sqEnterS5a,
       tick: function (p, ms) { sqTickS5a(ms); }
     },
     {
-      id: 'sq5-order', scene: 5, dur: 9000, voiceAt: 0.3,
-      speech: '計算の手間が件数の二乗で増えるか、ログの速さで済むか。この違いが、アプリの待ち時間を大きく変えます。',
+      id: 'sq5-order', scene: 5, dur: 12500, voiceAt: 0.3,
+      speech: 'ギターの指板の金属の仕切り（フレット）が、根元側ほど狭くなっているのも同じ等比数列です。弦の長さを1半音ごとに一定の割合（約0.944倍）で短くしていくことで、どの音も正確に1オクターブで半分・周波数2倍になるよう作られているんです。',
       enter: sqEnterS5b,
       tick: function (p, ms) { sqTickS5b(ms); }
     },
     {
-      id: 'sq5-induct', scene: 5, dur: 14300, voiceAt: 0.3,
-      speech: 'そして、ルールがずっと先まで正しいと確かめる方法が、数学的帰納法。最初の一枚が倒れ、次へ必ず伝わるなら、無限のドミノもすべて倒れると保証できるんです。',
+      id: 'sq5-induct', scene: 5, dur: 15500, voiceAt: 0.3,
+      speech: 'もう一つ、私たちの毎日を支えるのが漸化式による未来予測です。天気予報は「いまの気温・風・気圧」から10分後の状態を計算し、その結果を使ってさらに10分後を計算し続けます。生成AIが「これまでの言葉の並び」から次の一語を順に予測して文章を作る仕組みも、前までの結果から次を決める数列・漸化式の仲間なんです。',
       enter: sqEnterS5c,
       tick: function (p, ms) { sqTickS5c(ms); }
     },
     /* ---- Scene 6：一歩ずつ未来をつなぐ ---- */
     {
       id: 'sq6-recap', scene: 6, dur: 12600, voiceAt: 0.3,
-      speech: '自然の渦、等差と等比、積立とローン、生き物の増減、計算の手間、ドミノの証明。どれも数列と漸化式が支えていました。',
+      speech: '自然の渦、等差と等比、積立とローン、生き物の増減、音楽の音階、天気や生成AIの予測。どれも数列と漸化式が支えていました。',
       enter: function () { sq6Enter(0); },
       tick: function (p, ms) { sq6Tick(0, ms); }
     },
@@ -2282,14 +2680,14 @@
       tick: function (p, ms) { sq6Tick(1, ms); }
     },
     {
-      id: 'sq6-kinds-2', scene: 6, dur: 10150, voiceAt: 0.3,
-      speech: '四つ目は、プログラムの計算量を数えて速さを比べること。五つ目は、連鎖の仕組みでずっと先まで正しさを証明することです。',
+      id: 'sq6-kinds-2', scene: 6, dur: 11200, voiceAt: 0.3,
+      speech: '四つ目は、ピアノの音階やギターのフレットのように音や比率を設計すること。五つ目は、天気予報や生成AIのように、前までの結果から次の一歩を予測し続けることです。',
       enter: function () { sq6Enter(2); },
       tick: function (p, ms) { sq6Tick(2, ms); }
     },
     {
-      id: 'sq6-many', scene: 6, dur: 40700, voiceAt: 0.3,
-      speech: 'ステップごとに変化がつながる場面なら、なんでも。積立貯金、住宅ローン、奨学金、年金試算、人口予測、生態系、感染症推移、薬の服用、在庫推移、渋滞モデル、気象予測、AI時系列。計算量、データ整列、暗号生成、デジタル音、画像処理、建物の段差、植物の葉、貝殻の渦、トーナメント、利回り、品質推移、ドミノ証明。',
+      id: 'sq6-many', scene: 6, dur: 34800, voiceAt: 0.3,
+      speech: 'ステップごとに変化がつながる場面なら、なんでも。積立貯金、住宅ローン、奨学金、年金試算、人口予測、生態系、感染症推移、薬の服用、在庫推移、渋滞モデル、気象予測、AI時系列。計算量、データ整列、擬似乱数、デジタル音、画像処理、建物の段差、植物の葉、貝殻の渦、トーナメント、利回り、品質推移、ドミノ証明。',
       enter: function () { sq6Enter(3); },
       tick: function (p, ms) { sq6Tick(3, ms); }
     },
@@ -2316,12 +2714,12 @@
       2: '足し算の並び・かけ算の並び',
       3: 'お金の積立とローンの設計図',
       4: '小さなルールから生まれる複雑な世界',
-      5: 'プログラムの速さとドミノの証明',
+      5: '音階の秘密と、天気・AIの未来予測',
       6: '一歩ずつ未来をつなぐ'
     },
     total: 6,
     endTitle: '「次の1歩のルール」が、未来の姿を描く',
-    endText: '自然の模様も、等差と等比の積み重ねも、毎月の積立とローンも、生態系のシミュレーションも。数列と漸化式は、1歩ずつ未来をつなぐ設計図です。',
+    endText: '自然の模様も、等差と等比の積み重ねも、毎年の積立とローンも、音階の設計や天気・AIの予測も。数列と漸化式は、1歩ずつ未来をつなぐ設計図です。',
     canvasLabel: '数列の図。棒グラフや折れ線が、決まったルールで次の値へつながっていきます。',
     cardMeta: '全6シーン・約5分',
     cardSvg:
@@ -2339,13 +2737,13 @@
       '</svg>',
     steps: STEPS_SEQ,
     audioMs: {
-      'sq1-steps': 12468, 'sq1-fibo': 15180, 'sq1-golden': 9984, 'sq1-next': 9564,
-      'sq2-arith': 10548, 'sq2-ratio': 9492, 'sq2-gauss': 7308, 'sq2-play': 7164,
-      'sq3-save': 12300, 'sq3-play': 6012, 'sq3-loan': 10908, 'sq3-pension': 7644,
-      'sq4-eco': 10380, 'sq4-chaos': 11028, 'sq4-play': 8052, 'sq4-bifurcation': 8148,
-      'sq5-algo': 13572, 'sq5-order': 8940, 'sq5-induct': 14244,
-      'sq6-recap': 12588, 'sq6-kinds-1': 17964, 'sq6-kinds-2': 10140,
-      'sq6-many': 40668, 'sq6-close': 9780
+      'sq1-steps': 12696, 'sq1-fibo': 16248, 'sq1-golden': 9960, 'sq1-next': 10752,
+      'sq2-arith': 12912, 'sq2-ratio': 9984, 'sq2-gauss': 13344, 'sq2-play': 6528,
+      'sq3-save': 12672, 'sq3-play': 6504, 'sq3-loan': 14160, 'sq3-pension': 19680,
+      'sq4-eco': 17256, 'sq4-chaos': 13080, 'sq4-play': 7368, 'sq4-bifurcation': 24048,
+      'sq5-algo': 18936, 'sq5-order': 22104, 'sq5-induct': 28224,
+      'sq6-recap': 13272, 'sq6-kinds-1': 17904, 'sq6-kinds-2': 14280,
+      'sq6-many': 34008, 'sq6-close': 9480
     },
     prompts: {
       sqd: {
@@ -2384,7 +2782,10 @@
           box: stageSlider, range: nRange, labelEl: nLabel, labelText: '成長係数 k',
           min: 1.5, max: 3.8, step: 0.1,
           get: function () { return S.sqkK; },
-          set: function (v) { S.sqkK = clamp(Math.round(v * 10) / 10, 1.5, 3.8); },
+          set: function (v) {
+            S.sqkK = clamp(Math.round(v * 10) / 10, 1.5, 3.8);
+            S.sq4K = S.sqkK;
+          },
           format: function (v) { return Number(v).toFixed(1); },
           valueText: function () { return '成長係数 ' + S.sqkK.toFixed(1); }
         },

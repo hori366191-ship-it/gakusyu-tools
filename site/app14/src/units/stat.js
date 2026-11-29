@@ -129,7 +129,7 @@
   /* Scene 1：平均だけで騙されないための見方                              */
   /* ================================================================== */
 
-  /* 年収（万円）の9人ぶん。9人目だけが外れ値になりうる */
+  /* 月収（万円）の9人ぶん。9人目だけが外れ値になりうる */
   var ST_SAL = [20, 22, 24, 25, 25, 26, 27, 29, 30];
   var ST_SAL_TOP = 60;      /* グラフの上限（万円） */
 
@@ -254,7 +254,7 @@
   /* --- 1-1：外れ値が平均を跳ね上げる ---------------------------------- */
   function stDrawMean(a) {
     stTop2(a, '平均値は、外れ値1つで大きく動く',
-      '平均は外れ値1つで大きく動く', '9人の年収（万円）で見てみましょう');
+      '平均は外れ値1つで大きく動く', '9人の月収（万円）で見てみましょう');
     var r = stDrawBars(a, { showMean: S.st1mean, hFrac: stNarrow() ? 0.76 : 0.76 });
     var mv = stMean(r.vals), sm = stSum(r.vals);
     var nf = stNumFs(), as = stAxisFs();
@@ -263,16 +263,16 @@
       size: nf, alpha: a * clamp(S.st1mean, 0, 1), weight: 700, maxWidth: W * 0.9
     });
     if (S.st1out > 0.05) {
-      text('中央値は ' + stMedian(r.vals).toFixed(0) + ' 万円のまま', W / 2, y + nf * 1.5, {
+      text('9人中、真ん中の人の月収は ' + stMedian(r.vals).toFixed(0) + ' 万円のまま', W / 2, y + nf * 1.5, {
         size: as, color: C.light, alpha: a * clamp(S.st1out, 0, 1), maxWidth: W * 0.9
       });
     }
   }
 
-  /* --- 1-2：給与の分布は中央値と並べて読む --------------------------- */
+  /* --- 1-2：月収の分布は中央値と並べて読む --------------------------- */
   function stDrawSalary(a) {
-    stTop2(a, '給与は平均と中央値を並べて読む',
-      '給与は中央値と並べて読む', '一部に極端に大きい数があると、平均は実態より高く見えます');
+    stTop2(a, '月収は平均と「真ん中の数（中央値）」を並べて読む',
+      '月収は中央値と並べて読む', '一部に極端に大きい数があると、平均は実態より高く見えます');
     var r = stDrawBars(a, { showMean: S.st1m2, showMedian: S.st1md, hFrac: 0.76 });
     var nf = stNumFs(), as = stAxisFs();
     var y = r.g.yb + Math.max(16, H * 0.05);
@@ -280,7 +280,7 @@
     text('平均 − 中央値 = ' + gap.toFixed(1) + ' 万円', W / 2, y, {
       size: nf, color: C.verm, alpha: a * clamp(S.st1md, 0, 1), weight: 700, maxWidth: W * 0.9
     });
-    stNote('9人のうち1人だけが飛び抜けている', W / 2, y + as * 1.6, a * clamp(S.st1md, 0, 1), {
+    stNote('9人のうち1人だけが月収250万円で飛び抜けている', W / 2, y + as * 1.6, a * clamp(S.st1md, 0, 1), {
       size: as, maxWidth: W * 0.86
     });
   }
@@ -288,11 +288,11 @@
   /* --- 1-3：中央値と箱ひげ図 ----------------------------------------- */
   function stDrawMedian(a) {
     stTop2(a, '真ん中の値・中央値と、箱ひげ図',
-      '中央値と箱ひげ図', '中央値は外れ値が1つ増えても動きません');
-    var r = stDrawBars(a, { showMedian: S.st1md, hFrac: stNarrow() ? 0.52 : 0.50 });
+      '中央値と箱ひげ図', '中央値は外れ値がどれだけ大きくなっても動きません');
+    var r = stDrawBars(a, { showMedian: S.st1md, hFrac: stNarrow() ? 0.46 : 0.46 });
     var b = stBox();
     var as = stAxisFs(), nf = stNumFs();
-    var by = r.g.yb + (b.y1 - r.g.yb) * 0.52;
+    var by = r.g.yb + (b.y1 - r.g.yb) * 0.50;
     var bx0 = r.g.x0, bx1 = r.g.x1;
     var vmax = 70;
     var xOf = function (val) { return bx0 + clamp(val, 0, vmax) / vmax * (bx1 - bx0); };
@@ -308,7 +308,7 @@
     };
     var q1 = qv(0.25), q2 = qv(0.5), q3 = qv(0.75);
     var lo = vals[0], hi = vals[vals.length - 1];
-    var h = Math.max(10, Math.min(26, (b.y1 - r.g.yb) * 0.22));
+    var h = Math.max(10, Math.min(24, (b.y1 - r.g.yb) * 0.20));
 
     /* ひげ・箱・中央値 */
     stPoly([[xOf(lo), by], [xOf(q1), by]], a * boxA, { width: 1.5, seed: 210, jitter: 0.1 });
@@ -327,6 +327,14 @@
       color: C.indigo, width: Math.max(1.8, 2.2 * fx()), seed: 215, jitter: 0
     });
 
+    /* 各部の直接ラベル（最小 / 真ん中50%（箱） / 中央値 / 最大（外れ値）） */
+    text('最小 20', xOf(lo) - as * 0.5, by, {
+      size: as, color: C.ink, alpha: a * boxA, weight: 700, align: 'right', maxWidth: W * 0.22
+    });
+    text('真ん中50%（箱）', (xOf(q1) + xOf(q3)) / 2, by - h * 0.5 - as * 0.95, {
+      size: as, color: C.indigo, alpha: a * boxA, weight: 700, maxWidth: W * 0.36
+    });
+
     /* 外れ値（250）は右端の外に点で示す */
     if (hi > vmax) {
       var ox = bx1 + Math.max(10, W * 0.012);
@@ -334,15 +342,16 @@
         color: C.verm, width: 1.1, dash: [3, 4], seed: 216, jitter: 0
       });
       stDot(ox, by, Math.max(2.4, 3.0 * fx()), C.verm, a * boxA);
-      text('250', ox, by - nf * 0.95, {
-        size: as, color: C.verm, alpha: a * boxA, weight: 700, maxWidth: W * 0.1
+      text('最大（外れ値）250', ox, by - h * 0.5 - as * 0.95, {
+        size: as, color: C.verm, alpha: a * boxA, weight: 700, align: 'right', maxWidth: W * 0.34
       });
     }
-    text('中央値 25', xOf(q2), by + h * 0.9 + nf * 0.7, {
+    text('中央値 25', xOf(q2), by + h * 0.5 + nf * 0.95, {
       size: nf, color: C.indigo, alpha: a * boxA, weight: 700, maxWidth: W * 0.3
     });
-    stNote('箱ひげ図：真ん中の線が中央値、箱が真ん中50%', W / 2, by + h * 0.9 + nf * 2.1,
-      a * boxA * 0.9, { size: as, maxWidth: W * 0.9 });
+    stNote('箱ひげ図：データを4等分し、真ん中50%が「箱」、両端までが「ひげ」', W / 2,
+      Math.min(b.y1 - as * 0.2, by + h * 0.5 + nf * 2.3),
+      a * boxA * 0.92, { size: as, maxWidth: W * 0.94 });
   }
 
   /* --- 1-4：標準偏差（同じ平均・違うばらつき） ------------------------ */
@@ -393,8 +402,8 @@
     text(label, bx0, yMid - hgt * 0.62, {
       size: nf, color: color, alpha: a, weight: 700, align: 'left', maxWidth: W * 0.5
     });
-    text('±1σ = ' + sigma, xOf(50 + sigma) + as * 0.4, yMid - hgt * 0.42, {
-      size: as, color: color, alpha: a * 0.95, align: 'left', maxWidth: W * 0.3
+    text('標準偏差 ±' + sigma + '点', xOf(50 + sigma) + as * 0.4, yMid - hgt * 0.42, {
+      size: as, color: color, alpha: a * 0.95, align: 'left', maxWidth: W * 0.36
     });
   }
 
@@ -509,17 +518,19 @@
     var i;
 
     /* 枠と0の線 */
+    var r = stCorr(pts);
+    var xLab = opt.xLabel || (r < -0.25 ? '外気温' : '勉強時間');
+    var yLab = opt.yLabel || (r < -0.25 ? 'コート売上' : 'テスト点数');
     stPoly([[gx0, gy1], [gx0 + size, gy1]], a * 0.85, { width: 1.3, seed: 401, jitter: 0.1 });
     stPoly([[gx0, gy1], [gx0, gy0]], a * 0.85, { width: 1.3, seed: 402, jitter: 0.1 });
     stPoly([[gx0, yOf(0)], [gx0 + size, yOf(0)]], a * 0.14, { width: 1, seed: 403, jitter: 0 });
     stPoly([[xOf(0), gy1], [xOf(0), gy0]], a * 0.14, { width: 1, seed: 404, jitter: 0 });
-    stNote('データA', gx0 + size / 2, gy1 + as * 1.3, a * 0.85, { size: as, maxWidth: size });
-    text('データB', gx0 - as * 0.6, gy0 + as * 0.6, {
-      size: as, color: C.light, alpha: a * 0.85, align: 'right', maxWidth: W * 0.2
+    stNote(xLab + ' →', gx0 + size / 2, gy1 + as * 1.3, a * 0.9, { size: as, maxWidth: size });
+    text(yLab, gx0 - as * 0.6, gy0 + as * 0.6, {
+      size: as, color: C.light, alpha: a * 0.9, align: 'right', maxWidth: W * 0.24
     });
 
-    /* 回帰直線（標準化した座標なので原点を通る） */
-    var r = stCorr(pts);
+    /* 全体の傾きの目安線（標準化した座標なので原点を通る） */
     var mx = 0, my = 0, sxx = 0, syy = 0;
     for (i = 0; i < pts.length; i++) { mx += pts[i][0]; my += pts[i][1]; }
     mx /= pts.length; my /= pts.length;
@@ -530,10 +541,21 @@
     var slope = 0;
     if (sxx > 1e-9) slope = r * Math.sqrt(syy / sxx);
     var lx0 = -R, lx1 = R;
+    var lineA = opt.lineA == null ? 0.55 : opt.lineA;
     stPoly([[xOf(lx0), yOf(my + slope * (lx0 - mx))], [xOf(lx1), yOf(my + slope * (lx1 - mx))]],
-      a * (opt.lineA == null ? 0.55 : opt.lineA), {
+      a * lineA, {
         color: C.verm, width: Math.max(1.5, 1.9 * fx()), seed: 410, jitter: 0.15
       });
+    if (lineA > 0.2 && !stShort()) {
+      text('全体の傾きの目安', gx0 + as * 0.6, gy1 - as * 0.9, {
+        size: as, color: C.verm, alpha: a * 0.85, align: 'left', maxWidth: size * 0.6
+      });
+    }
+    if (!stShort()) {
+      text('1点＝1人分', gx0 + as * 0.6, gy0 + as * 0.95, {
+        size: as, color: C.indigo, alpha: a * 0.9, weight: 700, align: 'left', maxWidth: size * 0.48
+      });
+    }
 
     /* 点 */
     for (i = 0; i < pts.length; i++) {
@@ -559,10 +581,13 @@
   }
 
   function stDrawScatterStep(a) {
-    stTop2(a, '散布図と相関係数', '散布図と相関係数', '点が右肩上がりに揃うほど、相関は強い');
     var r = S.st2r;
+    var sub = r < -0.25 ? '右肩下がりなら負の相関（例：外気温とコート売上）'
+      : (r > 0.25 ? '右肩上がりなら正の相関（例：勉強時間とテスト点数）'
+        : '点がバラバラなら無相関（赤い線は全体の傾きの目安）');
+    stTop2(a, '散布図と相関係数', '散布図と相関係数', sub);
     var pts = stScatterPts(r, 0);
-    stDrawScatter(a, pts, { showR: S.st2lab, lineA: 0.5 });
+    stDrawScatter(a, pts, { showR: S.st2lab, lineA: 0.55 });
   }
 
   function stDrawOutlier(a) {
@@ -736,8 +761,8 @@
     /* 50%ライン（当落ライン） */
     stPoly([[xOf(50), yc - Math.max(20, H * 0.10)], [xOf(50), yc + Math.max(20, H * 0.10)]],
       a * 0.75, { color: C.ink, width: Math.max(1.3, 1.6 * fx()), dash: [5, 4], seed: 620, jitter: 0 });
-    text('50%', xOf(50), yc - Math.max(24, H * 0.12), {
-      size: as, alpha: a * 0.85, maxWidth: W * 0.12
+    text('50%（過半数）', xOf(50), yc - Math.max(24, H * 0.12), {
+      size: as, alpha: a * 0.9, weight: 700, maxWidth: W * 0.28
     });
 
     /* 誤差の帯 */
@@ -767,12 +792,12 @@
       });
     }
 
-    /* 読み取り（式の変形を見せる） */
+    /* 読み取り（日本語でスッキリ表示） */
     var fy = yc + bandH * 0.5 + (narrow ? nf * 1.9 : nf * 2.3);
-    text('E = 1.96 √( 0.54×0.46 ÷ ' + Math.round(n) + ' ) = ' + E.toFixed(1) + '%', W / 2, fy, {
-      size: nf, alpha: a, maxWidth: W * 0.94, family: MATH_FONT
+    text('調査 ' + Math.round(n) + '人：調査結果 54.0% ± 誤差 ' + E.toFixed(1) + '%', W / 2, fy, {
+      size: nf, alpha: a, weight: 700, maxWidth: W * 0.94
     });
-    text('誤差 ±' + E.toFixed(1) + '% → ' + lo.toFixed(1) + '% 〜 ' + hi.toFixed(1) + '%', W / 2,
+    text('本当の支持率がありそうな幅：' + lo.toFixed(1) + '% 〜 ' + hi.toFixed(1) + '%', W / 2,
       fy + nf * 1.5, {
         size: nf, alpha: a, color: found ? C.verm : C.ink, weight: 700, maxWidth: W * 0.94
       });
@@ -788,27 +813,33 @@
   }
 
   function stDrawCI(a) {
-    stTop2(a, '人数が増えるほど、幅は狭くなる', '人数が増えると幅が狭くなる', '出口調査の信頼区間が、50%の右へ抜けていきます');
+    stTop2(a, '人数が増えるほど、誤差の幅は狭くなる', '人数が増えると幅が狭くなる', '出口調査の信頼区間が、50%の右へ抜けていきます');
     stCIDraw(a, S.st3n);
   }
 
   /* 偏った集め方（駅前だけ）との比較 */
   function stDrawBias(a) {
     stTop2(a, '偏った集め方では、人数を増やしてもずれる', '偏ると人数を増やしてもずれる',
-      '駅前だけで聞くと、推定値そのものがずれます');
+      '人数を増やして帯が細くなっても、真の54%から外れたままです');
     var b = stBox();
     var as = stAxisFs(), nf = stNumFs();
     var x0 = b.x0 + W * 0.10, x1 = b.x1 - W * 0.04;
     var min = 40, max = 70;
     var xOf = function (v) { return x0 + (clamp(v, min, max) - min) / (max - min) * (x1 - x0); };
+    var nBias = S.st3biasN || 100;
+    var eBias = stMargin(nBias);
     var rows = [
-      { y: b.y0 + (b.y1 - b.y0) * 0.30, label: '無作為に選ぶ', center: 54, e: stMargin(400), color: C.indigo },
-      { y: b.y0 + (b.y1 - b.y0) * 0.60, label: '駅前だけで聞く', center: 60.5, e: stMargin(400), color: C.verm }
+      { y: b.y0 + (b.y1 - b.y0) * 0.32, label: '無作為に選ぶ', center: 54, e: eBias, color: C.indigo },
+      { y: b.y0 + (b.y1 - b.y0) * 0.62, label: '駅前だけで聞く', center: 60.5, e: eBias, color: C.verm }
     ];
     var i;
+    var ap = a * clamp(S.st3bias, 0, 1);
+    text('調査人数：' + Math.round(nBias) + '人（誤差 ±' + eBias.toFixed(1) + '%）', W / 2,
+      b.y0 + (b.y1 - b.y0) * 0.04, {
+        size: nf, color: C.ink, alpha: ap, weight: 700, maxWidth: W * 0.9
+      });
     for (i = 0; i < rows.length; i++) {
       var r = rows[i];
-      var ap = a * clamp(S.st3bias, 0, 1);
       var lo = r.center - r.e, hi = r.center + r.e;
       stPoly([[x0, r.y], [x1, r.y]], ap * 0.35, { width: 1, seed: 640 + i, jitter: 0 });
       ctx.save();
@@ -830,21 +861,21 @@
         size: nf, color: r.color, alpha: ap, weight: 700, maxWidth: W * 0.2
       });
     }
-    /* 真の値 54% の線 */
-    stPoly([[xOf(54), b.y0 + (b.y1 - b.y0) * 0.18], [xOf(54), b.y0 + (b.y1 - b.y0) * 0.72]],
-      a * clamp(S.st3bias, 0, 1) * 0.7, {
+    /* 真の支持率 54% の線 */
+    stPoly([[xOf(54), b.y0 + (b.y1 - b.y0) * 0.20], [xOf(54), b.y0 + (b.y1 - b.y0) * 0.74]],
+      ap * 0.7, {
         color: C.ink, width: 1.3, dash: [5, 4], seed: 660, jitter: 0
       });
-    text('真の値 54%', xOf(54), b.y0 + (b.y1 - b.y0) * 0.14, {
-      size: as, alpha: a * clamp(S.st3bias, 0, 1), maxWidth: W * 0.3
+    text('真の支持率 54%', xOf(54), b.y0 + (b.y1 - b.y0) * 0.16, {
+      size: as, alpha: ap, maxWidth: W * 0.34
     });
-    stNote('ずれは人数を増やしても残る（偏りは誤差では消えない）', W / 2, b.y1 - as * 0.8,
-      a * clamp(S.st3bias, 0, 1), { size: as, color: C.verm, maxWidth: W * 0.94 });
+    stNote('人数が増えて帯が細くなっても、偏りによる「ずれ」は消えない', W / 2, b.y1 - as * 0.8,
+      ap, { size: as, color: C.verm, maxWidth: W * 0.94 });
   }
 
   function stDrawPlayS(a) {
     stTop2(a, '調査する人数を動かしてみよう', '人数を動かしてみよう',
-      'n を増やすと誤差は 1/√n で縮みます');
+      '人数を4倍にすると、誤差の幅はちょうど半分に縮みます');
     stCIDraw(a, S.stsN);
   }
 
@@ -857,12 +888,27 @@
   function stZ(x) { return (x - ST_MU) / ST_SIG; }
   function stPValue(x) { return 0.5 * (1 - erf(stZ(x) / Math.SQRT2)); }
 
+  /* Scene 4 共通：比較実験の問題条件バッジを上部に常設（狭幅含む） */
+  function st4CondBadge(a) {
+    var n = stNarrow(), sh = stShort();
+    var as = stAxisFs();
+    var txt = '条件：新旧2つの勉強法を100人で比較（差なし五分五分＝平均50人）';
+    var yHead = Math.max(14, H * 0.078);
+    var cy = sh ? (yHead + stHeadFs() * 0.5 + 11) : (yHead + stHeadFs() * 1.2 + as * 2.2);
+    var bw = n ? W * 0.94 : Math.min(W * 0.88, 660);
+    var bh = sh ? 18 : Math.max(24, as * 1.95);
+    stChip(W / 2, cy, bw, bh, txt, {
+      alpha: a * 0.96, size: n ? as : Math.max(11, as * 0.96),
+      color: C.indigo, stroke: 'rgba(43,91,132,.38)', fill: '#FBF9F2'
+    });
+  }
+
   function stBellGeo() {
     var b = stBox();
     var x0 = b.x0 + W * 0.02;
     var x1 = b.x1 - W * 0.01;
-    var yTop = b.y0 + H * 0.055;
-    var hf = stNarrow() ? 0.52 : 0.64;
+    var yTop = b.y0 + H * (stShort() ? 0.090 : 0.055);
+    var hf = stNarrow() ? 0.50 : 0.64;
     var yBase = yTop + (b.y1 - yTop) * hf;
     var vmin = 33, vmax = 70;
     return {
@@ -947,7 +993,12 @@
       var v = lerp(g.vmin, g.vmax, i / n);
       pts.push([g.xOf(v), g.yOf(v)]);
     }
+    /* 横軸と縦軸（縦軸＝起きやすさ（確率）） */
     stPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.85, { width: 1.4, seed: 701, jitter: 0.1 });
+    stPoly([[g.x0, g.yb], [g.x0, g.yt]], a * 0.65, { width: 1.2, seed: 703, jitter: 0.1 });
+    text('起きやすさ（確率）', g.x0 + as * 0.4, g.yt - as * 0.45, {
+      size: as, color: C.light, alpha: a * 0.88, align: 'left', maxWidth: W * 0.36
+    });
     stPoly(pts, a, { width: Math.max(1.8, 2.2 * fx()), seed: 702, jitter: 0.15 });
     var ticks = [40, 50, 60, 70];
     for (i = 0; i < ticks.length; i++) {
@@ -959,8 +1010,8 @@
       });
     }
     if (!stNarrow()) {
-      text('100人中の成功人数', W / 2, g.yb + as * 2.9, {
-        size: as, alpha: a * 0.8, maxWidth: W * 0.8
+      text('100人中「新しい方が良い」と答えた人数', W / 2, g.yb + as * 2.9, {
+        size: as, alpha: a * 0.82, maxWidth: W * 0.86
       });
     }
     /* 平均の線 */
@@ -970,8 +1021,8 @@
   }
 
   function stDrawTest(a) {
-    stTop2(a, '「効果なし」を仮定して、分布を描く', '効果なしを仮定して描く',
-      '効果がゼロなら、成功人数は平均50・標準偏差5の山になります');
+    stTop2(a, '新旧の比較（差がなければ50人前後）', '新旧の比較（差なし＝50人）',
+      '五分五分で偶然増える確率が5%未満になる境目 ＝ 59人以上');
     var g = stBellGeo();
     stDrawBellBase(a, g);
     var t5 = a * clamp(S.st4t5, 0, 1);
@@ -980,19 +1031,20 @@
       color: C.verm, width: 1.6, seed: 730, jitter: 0
     });
     var as = stAxisFs(), nf = stNumFs();
-    text('ここが5%（' + ST_CRIT.toFixed(1) + '人以上）', g.xOf(ST_CRIT) + as * 0.4, g.yt + nf * 0.4, {
+    text('右端5%（59人以上）', g.xOf(ST_CRIT) + as * 0.4, g.yt + nf * 0.4, {
       size: as, color: C.verm, alpha: t5, align: 'left', weight: 700, maxWidth: W * 0.34
     });
-    text('平均50・標準偏差5', g.x0, g.yt + nf * 0.2, {
-      size: as, color: C.light, alpha: a * 0.9, align: 'left', maxWidth: W * 0.4
+    text('差なし（五分五分）なら平均50人', g.x0 + as * 0.4, g.yt + nf * 1.35, {
+      size: as, color: C.light, alpha: a * 0.9, align: 'left', maxWidth: W * 0.42
     });
-    stNote('効果がなくても、5%はこの領域に入る', W / 2, g.yb + as * 4.6, t5 * 0.95, {
-      size: as, maxWidth: W * 0.9
+    stNote('全く差がなくても、100回に5回は偶然59人以上になる', W / 2, g.yb + as * 4.6, t5 * 0.95, {
+      size: as, maxWidth: W * 0.94
     });
   }
 
   function stDrawPValue(a) {
-    stTop2(a, 'p値＝偶然それ以上になる確率', 'p値＝偶然で起きる確率', '極端な結果ほど、偶然では説明しにくくなります');
+    stTop2(a, '偶然62人以上になる確率 ＝ たった0.8%（5%未満）', '偶然62人以上はたった0.8%',
+      'めったに起きない結果なので「偶然とは言いにくい」と判断します');
     var g = stBellGeo();
     stDrawBellBase(a, g);
     var x = 62;
@@ -1000,47 +1052,45 @@
     var p = stPValue(x);
     var ta = a * clamp(S.st4pv, 0, 1);
     stBellTail(a, g, x, C.verm, ta);
-    stPoly([[g.xOf(x), g.yb], [g.xOf(x), g.yt + nf * 0.6]], a * clamp(S.st4pv, 0, 1), {
+    stPoly([[g.xOf(x), g.yb], [g.xOf(x), g.yt + nf * 0.6]], ta, {
       color: C.verm, width: Math.max(1.8, 2.4 * fx()), seed: 740, jitter: 0.1
     });
-    text('観測 62人', g.xOf(x), g.yt + nf * 0.35, {
-      size: nf, color: C.verm, alpha: a * clamp(S.st4pv, 0, 1), weight: 700, maxWidth: W * 0.3
+    text('結果 62人', g.xOf(x), g.yt + nf * 0.35, {
+      size: nf, color: C.verm, alpha: ta, weight: 700, maxWidth: W * 0.3
     });
     var y = g.yb + as * 4.4;
-    text('p = ' + p.toFixed(3) + '  （5%未満）', W / 2, y, {
-      size: nf, color: C.verm, alpha: a * clamp(S.st4pv, 0, 1), weight: 700, maxWidth: W * 0.9
+    text('偶然62人以上になる確率 ＝ たった' + (p * 100).toFixed(1) + '%（5%未満）', W / 2, y, {
+      size: nf, color: C.verm, alpha: ta, weight: 700, maxWidth: W * 0.94
     });
-    stNote('めったに起きない = 偶然とは言いにくい', W / 2, y + as * 1.8,
-      a * clamp(S.st4pv, 0, 1) * 0.95, { size: as, maxWidth: W * 0.9 });
+    stNote('めったに起きない ＝ 偶然とは言いにくい（効果ありと判断）', W / 2, y + as * 1.8,
+      ta * 0.95, { size: as, maxWidth: W * 0.94 });
   }
 
   function stDrawAlpha(a) {
-    stTop2(a, '5%の基準には、誤りがつきまとう', '5%の基準と、その誤り',
-      '100回に5回は、効果がなくても偶然そう見えます');
+    stTop2(a, '5%の基準（59人以上）には、誤りがつきまとう', '5%の基準と、その誤り',
+      '全く効果がなくても、100回に5回は偶然59人以上になります');
     var g = stBellGeo();
     stDrawBellBase(a, g);
     var as = stAxisFs(), nf = stNumFs();
     var al = a * clamp(S.st4al, 0, 1);
-    stBellTail(a, g, ST_MU + 1.96 * ST_SIG, C.verm, al);
-    stBellTailLeft(a, g, ST_MU - 1.96 * ST_SIG, C.verm, al);
-    stPoly([[g.xOf(ST_MU - 1.96 * ST_SIG), g.yb], [g.xOf(ST_MU - 1.96 * ST_SIG), g.yOf(ST_MU - 1.96 * ST_SIG) - 4]],
-      al, { color: C.verm, width: 1.4, seed: 750, jitter: 0 });
-    stPoly([[g.xOf(ST_MU + 1.96 * ST_SIG), g.yb], [g.xOf(ST_MU + 1.96 * ST_SIG), g.yOf(ST_MU + 1.96 * ST_SIG) - 4]],
-      al, { color: C.verm, width: 1.4, seed: 751, jitter: 0 });
-    text('両端で5%', g.x0 + as * 1.2, g.yt + nf * 0.2, {
-      size: nf, color: C.verm, alpha: al, weight: 700, align: 'left', maxWidth: W * 0.3
+    /* 片側5%（59人以上）で Scene 4 全体と完全統一 */
+    stBellTail(a, g, ST_CRIT, C.verm, al);
+    stPoly([[g.xOf(ST_CRIT), g.yb], [g.xOf(ST_CRIT), g.yOf(ST_CRIT) - 4]],
+      al, { color: C.verm, width: 1.6, seed: 751, jitter: 0 });
+    text('右端5%（59人以上）', g.xOf(ST_CRIT) + as * 0.4, g.yt + nf * 0.4, {
+      size: nf, color: C.verm, alpha: al, weight: 700, align: 'left', maxWidth: W * 0.38
     });
-    stNote('40.2人以下 または 59.8人以上（100回に5回）', W / 2, g.yb + as * 4.4, al * 0.95, {
+    stNote('59人以上になる確率は、効果なしでも 5%（100回に5回）', W / 2, g.yb + as * 4.4, al * 0.95, {
       size: as, maxWidth: W * 0.94
     });
-    stNote('本当は効果がなくても「効果あり」と出てしまう', W / 2, g.yb + as * 6.0, al * 0.9, {
+    stNote('本当は効果がなくても、偶然「効果あり」と出てしまうことがある', W / 2, g.yb + as * 6.0, al * 0.95, {
       size: as, color: C.verm, maxWidth: W * 0.94
     });
   }
 
   function stDrawPlayT(a) {
-    stTop2(a, '赤い線を動かして、境目を探そう', '赤い線を動かして境目を探す',
-      '線が朱の領域に入ると「偶然とは言いにくい」');
+    stTop2(a, '赤い線を動かして、5%の境目（59人）を探そう', '赤い線を動かして境目を探す',
+      '偶然の確率が5%未満になると「偶然とは言いにくい」');
     var g = stBellGeo();
     stDrawBellBase(a, g);
     var x = clamp(S.sttX, 35, 70);
@@ -1058,14 +1108,15 @@
       size: nf, color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.25
     });
     var y = g.yb + (stNarrow() ? as * 3.4 : as * 5.2);
-    text('p = ' + (p < 0.001 ? '0.000' : p.toFixed(3)), W / 2 - W * 0.14, y, {
-      size: nf, alpha: a, weight: 700, maxWidth: W * 0.3
+    var pctStr = p * 100 < 0.1 ? '0.1%未満' : (p * 100).toFixed(1) + '%';
+    text('偶然の確率 ' + pctStr, W / 2 - W * 0.16, y, {
+      size: nf, alpha: a, weight: 700, maxWidth: W * 0.36
     });
-    stChip(W / 2 + W * 0.16, y, nf * 10.5, nf * 1.9, sig ? '偶然とは言いにくい' : '偶然の範囲', {
+    stChip(W / 2 + W * 0.17, y, nf * 10.8, nf * 1.9, sig ? '偶然とは言いにくい' : '偶然の範囲', {
       alpha: a, size: nf, color: sig ? C.verm : C.ink,
       stroke: sig ? 'rgba(217,78,65,.55)' : 'rgba(34,34,34,.28)'
     });
-    stNote('59人以上で 5% を下回る', W / 2, y + (stNarrow() ? nf * 1.5 : nf * 1.7), a * 0.9, {
+    stNote('59人以上で偶然の確率が 5% を下回る', W / 2, y + (stNarrow() ? nf * 1.5 : nf * 1.7), a * 0.9, {
       size: as, maxWidth: W * 0.9
     });
   }
@@ -1085,10 +1136,10 @@
   }());
 
   function stDrawQC(a) {
-    stTop2(a, '3σを超えた瞬間に、異常を見つける', '3σを超えたら異常',
-      '製品の寸法を記録し、管理限界から外れたら警告します');
+    stTop2(a, '標準偏差の3倍を超えた瞬間に、異常を見つける', '普段の枠を超えたら異常',
+      '普段の99.7%が収まる枠（標準偏差の3倍）から外れたら即座に警告');
     var b = stBox();
-    var x0 = b.x0 + W * 0.055, x1 = b.x1 - W * 0.02;
+    var x0 = b.x0 + W * 0.085, x1 = b.x1 - W * 0.02;
     var yt = b.y0 + H * 0.05, yb = b.y1 - H * 0.02;
     var as = stAxisFs(), nf = stNumFs();
     var vmin = ST_QC_MU - 5 * ST_QC_SIG, vmax = ST_QC_MU + 5 * ST_QC_SIG;
@@ -1096,7 +1147,7 @@
     var xOf = function (i) { return x0 + (i / (ST_QC.length - 1)) * (x1 - x0); };
     var n = clamp(Math.floor(S.st5n), 2, ST_QC.length);
 
-    /* 管理限界の帯 */
+    /* 管理限界の帯（99.7%が収まる普段のブレの枠） */
     var up = ST_QC_MU + 3 * ST_QC_SIG, lo = ST_QC_MU - 3 * ST_QC_SIG;
     ctx.save();
     ctx.globalAlpha = a * 0.10;
@@ -1112,9 +1163,12 @@
     stPoly([[x0, yOf(ST_QC_MU)], [x1, yOf(ST_QC_MU)]], a * 0.5, {
       width: 1.2, seed: 803, jitter: 0
     });
-    text('+3σ', x0 - as * 0.4, yOf(up), { size: as, color: C.indigo, alpha: a, align: 'right', maxWidth: W * 0.14 });
-    text('μ', x0 - as * 0.4, yOf(ST_QC_MU), { size: as, alpha: a * 0.8, align: 'right', maxWidth: W * 0.14 });
-    text('−3σ', x0 - as * 0.4, yOf(lo), { size: as, color: C.indigo, alpha: a, align: 'right', maxWidth: W * 0.14 });
+    text('上限', x0 - as * 0.4, yOf(up), { size: as, color: C.indigo, alpha: a, align: 'right', maxWidth: W * 0.14 });
+    text('目標サイズ', x0 - as * 0.4, yOf(ST_QC_MU), { size: as, alpha: a * 0.85, align: 'right', maxWidth: W * 0.16 });
+    text('下限', x0 - as * 0.4, yOf(lo), { size: as, color: C.indigo, alpha: a, align: 'right', maxWidth: W * 0.14 });
+    text('普段の99.7%が収まる枠（標準偏差の3倍）', x0 + as * 0.5, yOf(up) + as * 1.1, {
+      size: as, color: C.indigo, alpha: a * 0.88, align: 'left', maxWidth: (x1 - x0) * 0.8
+    });
 
     /* 折れ線 */
     var pts = [], i;
@@ -1132,23 +1186,23 @@
         color: C.verm, width: 1.2, dash: [3, 4], seed: 820, jitter: 0
       });
       stChip(Math.min(W - nf * 4.4, xOf(19) + nf * 1.6), yOf(ST_QC[19]) - nf * 1.1,
-        stNarrow() ? nf * 5.2 : nf * 7.4, nf * 1.9, '異常！', {
+        stNarrow() ? nf * 5.6 : nf * 8.2, nf * 1.9, '異常のサイン！', {
           alpha: wa, size: nf, color: C.verm, stroke: 'rgba(217,78,65,.55)'
         });
     }
     text('時間 →', x1, yb + as * 1.4, { size: as, alpha: a * 0.8, align: 'right', maxWidth: W * 0.2 });
-    stNote('不良品が出る前に、機械のズレに気づける', W / 2, b.y1 - as * 0.7, a * 0.92, {
+    stNote('完全に不良品になる前に、普段のブレの枠から外れたズレを早く見つけられる', W / 2, b.y1 - as * 0.7, a * 0.92, {
       size: as, maxWidth: W * 0.94
     });
   }
 
   function stDrawMed(a) {
     stTop2(a, '治験やA/Bテストも、統計が支える', '治験・A/Bテストも統計',
-      '2つの分布を比べ、差が偶然かを検定します');
+      '偽薬（プラセボ）と新薬の2つの分布を比べ、差が偶然かを検定します');
     var b = stBox();
     var as = stAxisFs(), nf = stNumFs();
     var x0 = b.x0 + W * 0.06, x1 = b.x1 - W * 0.02;
-    var yt = b.y0 + H * 0.07, yb = b.y1 - H * 0.05;
+    var yt = b.y0 + H * 0.09, yb = b.y1 - Math.max(as * 4.6, H * 0.12);
     var vmin = 20, vmax = 80;
     var xOf = function (v) { return x0 + (clamp(v, vmin, vmax) - vmin) / (vmax - vmin) * (x1 - x0); };
     function curve(mu, sig, color, alpha) {
@@ -1163,29 +1217,48 @@
       stPoly([[xOf(mu), yb], [xOf(mu), yb - (yb - yt) - 6]], a * alpha * 0.55, {
         color: color, width: 1.2, dash: [4, 4], seed: 832, jitter: 0
       });
-      text(mu + '点', xOf(mu), yb + as * 1.3, {
+      text(mu + '点', xOf(mu), yb + as * 1.25, {
         size: as, color: color, alpha: a * alpha, maxWidth: W * 0.16
       });
     }
     var pa = clamp(S.st5med, 0, 1);
     curve(42, 7, C.light, pa);
     curve(54, 7, C.verm, pa);
-    text('比較群（プラセボ）', xOf(42) - as * 0.5, yt - as * 1.35, {
-      size: as, color: C.light, alpha: a * pa, align: 'right', maxWidth: W * 0.4
+    text('偽薬（プラセボ）群', xOf(42) - as * 0.5, yt - as * 1.4, {
+      size: as, color: C.light, alpha: a * pa, align: 'right', maxWidth: W * 0.42
     });
-    text('投薬群', xOf(54) + as * 0.5, yt - as * 1.35, {
-      size: as, color: C.verm, alpha: a * pa, align: 'left', weight: 700, maxWidth: W * 0.3
+    text('新薬を飲んだ群', xOf(54) + as * 0.5, yt - as * 1.4, {
+      size: as, color: C.verm, alpha: a * pa, align: 'left', weight: 700, maxWidth: W * 0.36
     });
+    /* 2つの山の差（+12点）を矢印で明示 */
+    var yArr = yt + (yb - yt) * 0.14;
+    var ax0 = xOf(42) + 3, ax1 = xOf(54) - 3;
+    if (ax1 > ax0 + 8 && pa > 0.05) {
+      stPoly([[ax0, yArr], [ax1, yArr]], a * pa * 0.95, {
+        color: C.verm, width: Math.max(1.6, 2.0 * fx()), seed: 836, jitter: 0.08
+      });
+      var ah = Math.max(4.5, as * 0.45);
+      stPoly([[ax1 - ah, yArr - ah * 0.7], [ax1, yArr], [ax1 - ah, yArr + ah * 0.7]], a * pa * 0.95, {
+        color: C.verm, width: Math.max(1.5, 1.8 * fx()), seed: 837, jitter: 0
+      });
+      text('差 +12点', (ax0 + ax1) / 2, yArr - as * 0.95, {
+        size: as, color: C.verm, alpha: a * pa, weight: 700, maxWidth: W * 0.3
+      });
+    }
     var ca = a * clamp(S.st5check, 0, 1);
     if (ca > 0.01) {
-      var cx = W / 2, cy = yb - (yb - yt) * 0.55;
+      var cx = W / 2, cy = yb - (yb - yt) * 0.36;
       stPoly([[cx - nf * 0.7, cy], [cx - nf * 0.15, cy + nf * 0.6], [cx + nf * 0.9, cy - nf * 0.8]],
         ca, { color: C.verm, width: Math.max(2.0, 2.6 * fx()), seed: 840, jitter: 0.1 });
-      text('差は偶然ではない', cx, cy - nf * 1.5, {
+      text('差は偶然ではない', cx, cy - nf * 1.35, {
         size: nf, color: C.verm, alpha: ca, weight: 700, maxWidth: W * 0.7
       });
     }
-    stNote('思い込みを取り除き、確かな根拠を支える', W / 2, yb + as * 3.1, a * pa, {
+    /* 横軸ラベル */
+    text('症状の改善スコア（点）', (x0 + x1) / 2, yb + as * 2.55, {
+      size: as, color: C.ink, alpha: a * pa * 0.9, weight: 700, maxWidth: W * 0.8
+    });
+    stNote('思い込みを取り除き、確かな根拠を支える', W / 2, yb + as * 4.05, a * pa, {
       size: as, maxWidth: W * 0.94
     });
   }
@@ -1198,8 +1271,8 @@
   var ST6_K1_T = [4840, 9840, 15740];
   var ST6_K2_T = [300, 5520];
   var ST6_EX_T = [
-    4740, 6040, 7660, 9060, 10820, 12480, 14060, 15540, 16900, 18360, 19940, 21520,
-    23020, 24660, 26080, 27560, 29220, 30620, 32200, 33700, 35180, 36880, 38480, 40040
+    4100, 4920, 5990, 6930, 8140, 9260, 10390, 11370, 12280, 13260, 14470, 15550,
+    16730, 17840, 18830, 19880, 21010, 22010, 23060, 24040, 25030, 26190, 27300, 28370
   ];
   var ST6_EX_LABELS = [
     '偏差値', '所得分布', '成績分析', 'スポーツ', '顧客分析', '売上予測',
@@ -1864,8 +1937,17 @@
   /* --- Scene 2 --- */
   function stEnter2a() { stEnter(2); stSub(1, 0); S.st2r = 0; S.st2lab = 0; }
   function stTick2a(ms) {
-    S.st2r = clamp((ms - 900) / 3200, 0, 0.82);
-    S.st2lab = clamp((ms - 4300) / 700, 0, 1);
+    /* 正の相関（右肩上がり）→ 負の相関（右肩下がり）→ 無相関 → 正の相関の順で見せる */
+    if (ms < 3600) {
+      S.st2r = lerp(0, 0.82, clamp((ms - 600) / 2600, 0, 1));
+    } else if (ms < 6400) {
+      S.st2r = lerp(0.82, -0.78, clamp((ms - 3800) / 1800, 0, 1));
+    } else if (ms < 8800) {
+      S.st2r = lerp(-0.78, 0.0, clamp((ms - 6600) / 1500, 0, 1));
+    } else {
+      S.st2r = lerp(0.0, 0.82, clamp((ms - 8800) / 1600, 0, 1));
+    }
+    S.st2lab = clamp((ms - 1400) / 700, 0, 1);
   }
   function stEnter2b() { stEnter(2); stSub(1, 1); S.st2out = 0; S.st2lab = 1; }
   function stTick2b(ms) {
@@ -1889,13 +1971,21 @@
   function stEnter3b() { stEnter(3); stSub(2, 1); S.st3n = 100; }
   function stTick3b(ms) {
     var n;
-    if (ms < 3000) n = 100;
-    else if (ms < 6100) n = lerp(100, 400, clamp((ms - 3000) / 1200, 0, 1));
-    else n = lerp(400, 1600, clamp((ms - 6100) / 1400, 0, 1));
+    if (ms < 3200) n = 100;
+    else if (ms < 6800) n = lerp(100, 400, clamp((ms - 3200) / 1500, 0, 1));
+    else n = lerp(400, 1600, clamp((ms - 6800) / 1600, 0, 1));
     S.st3n = Math.round(n / 25) * 25;
   }
-  function stEnter3c() { stEnter(3); stSub(2, 2); S.st3bias = 0; }
-  function stTick3c(ms) { S.st3bias = clamp((ms - 900) / 2800, 0, 1); }
+  function stEnter3c() { stEnter(3); stSub(2, 2); S.st3bias = 0; S.st3biasN = 100; }
+  function stTick3c(ms) {
+    S.st3bias = clamp((ms - 600) / 1400, 0, 1);
+    /* 人数が 100 → 400 → 1600 人と増えて帯が細くなっても、ずれは残る */
+    var n;
+    if (ms < 2800) n = 100;
+    else if (ms < 6000) n = lerp(100, 400, clamp((ms - 2800) / 1600, 0, 1));
+    else n = lerp(400, 1600, clamp((ms - 6000) / 1800, 0, 1));
+    S.st3biasN = Math.round(n / 25) * 25;
+  }
   function stEnter3d() { stEnter(3); stSub(2, 3); }
   function stTick3d() { /* スライダーの値だけで決まる */ }
 
@@ -1955,6 +2045,7 @@
     else if (sub === 1) stDrawPValue(a);
     else if (sub === 2) stDrawAlpha(a);
     else stDrawPlayT(a);
+    st4CondBadge(a);
   }
   function stDrawScene5(a) {
     var sub = S.stSubs[4];
@@ -1993,7 +2084,8 @@
   function stReadoutT() {
     var x = Math.round(S.sttX);
     var p = stPValue(x);
-    stSetReadout('観測 ' + x + '人 ／ p = ' + (p < 0.001 ? '0.000' : p.toFixed(3)) +
+    var pctStr = p * 100 < 0.1 ? '0.1%未満' : (p * 100).toFixed(1) + '%';
+    stSetReadout('結果 ' + x + '人 ／ 偶然の確率 ' + pctStr +
       ' ／ ' + (p < 0.05 ? '偶然とは言いにくい（効果あり）' : '偶然の範囲'));
   }
 
@@ -2051,7 +2143,8 @@
         (stShotoku(n) ? '50%を超えて当確' : 'まだ当落は不明');
     }
     var x = Math.round(S.sttX), p = stPValue(x);
-    return '観測 ' + x + '人 ／ p = ' + (p < 0.001 ? '0.000' : p.toFixed(3)) +
+    var pctStr = p * 100 < 0.1 ? '0.1%未満' : (p * 100).toFixed(1) + '%';
+    return '結果 ' + x + '人 ／ 偶然の確率 ' + pctStr +
       ' ／ ' + (p < 0.05 ? '偶然とは言いにくい（効果あり）' : '偶然の範囲');
   }
   (function stGuardReadout() {
@@ -2086,31 +2179,31 @@
     },
     {
       id: 'st1-salary', scene: 1, dur: 12000, voiceAt: 0.3,
-      speech: '給与の分布のように、一部に極端に大きな数があると、平均は実態より高く見えます。中央値と並べて読むのが安全です。',
+      speech: '月収のように、一部に飛び抜けた人がいると、平均は実態より高く見えます。小さい順に並べた真ん中の数、中央値とくらべて読むのが安全です。',
       enter: stEnter1b,
       tick: function (p, ms) { stTick1b(ms); }
     },
     {
       id: 'st1-median', scene: 1, dur: 9500, voiceAt: 0.3,
-      speech: 'そんなとき頼りになるのが、真ん中の数である中央値。さらに、散らばり具合を測る標準偏差や箱ひげ図を合わせると、全体の姿が見えてきます。',
+      speech: 'この中央値は、外れ値がどれだけ極端に大きくなっても動きません。データを小さい順に四等分し、真ん中半分を『箱』、両端までを『ひげ』で表した箱ひげ図を使えば、全体の散らばり具合が一目で見えてきます。',
       enter: stEnter1c,
       tick: function (p, ms) { stTick1c(ms); }
     },
     {
-      id: 'st1-sd', scene: 1, dur: 11900, voiceAt: 0.3,
+      id: 'st1-sd', scene: 1, dur: 10900, voiceAt: 0.3,
       speech: '平均が同じでも、散らばりが違えば別の集団です。標準偏差は、データが平均からどれだけ離れているかの目安になります。',
       enter: stEnter1d,
       tick: function (p, ms) { stTick1d(ms); }
     },
     /* ---- Scene 2：二つのデータの関係を読む ---- */
     {
-      id: 'st2-scatter', scene: 2, dur: 9500, voiceAt: 0.3,
-      speech: '二つのデータの関係を見るときは、点を並べて散布図を描きます。右肩上がりなら正の相関、散らばっていれば無相関。強さをマイナス一から一の相関係数で表します。',
+      id: 'st2-scatter', scene: 2, dur: 13500, voiceAt: 0.3,
+      speech: 'たとえば横軸に勉強時間、縦軸に点数を取り、一人分を一点として並べるのが散布図です。片方が増えるともう片方も増える連動を正の相関、減る連動をマイナスの相関、バラバラなら無相関。強さをマイナス一から一の相関係数で表します。',
       enter: stEnter2a,
       tick: function (p, ms) { stTick2a(ms); }
     },
     {
-      id: 'st2-outlier', scene: 2, dur: 10100, voiceAt: 0.3,
+      id: 'st2-outlier', scene: 2, dur: 9600, voiceAt: 0.3,
       speech: '一つだけ離れた点があると、相関係数は大きく下がります。点を確かめずに数字だけを信じてはいけません。',
       enter: stEnter2b,
       tick: function (p, ms) { stTick2b(ms); }
@@ -2136,13 +2229,13 @@
       tick: function (p, ms) { stTick3a(ms); }
     },
     {
-      id: 'st3-ci', scene: 3, dur: 9500, voiceAt: 0.3,
-      speech: '調べた人数が増えるほど、本当の支持率がありそうな幅、信頼区間はぎゅっと狭くなり、五十パーセントを超える確信が持てるんです。',
+      id: 'st3-ci', scene: 3, dur: 13000, voiceAt: 0.3,
+      speech: '調査結果が五十四パーセントでも、人数が少ないと誤差の幅が広く、五十パーセントを下回るかもしれません。本当の支持率がありそうなこの幅を『信頼区間』と呼びます。人数を増やして幅が過半数の五十パーセントを超えれば、当選確実と確信できるんです。',
       enter: stEnter3b,
       tick: function (p, ms) { stTick3b(ms); }
     },
     {
-      id: 'st3-bias', scene: 3, dur: 11100, voiceAt: 0.3,
+      id: 'st3-bias', scene: 3, dur: 9500, voiceAt: 0.3,
       speech: 'ただし、駅前だけで聞いた調査のように、偏った集め方をすると、人数を増やしても正しい推定にはなりません。',
       enter: stEnter3c,
       tick: function (p, ms) { stTick3c(ms); }
@@ -2156,20 +2249,20 @@
     },
     /* ---- Scene 4：それは「偶然」か「本当の効果」か ---- */
     {
-      id: 'st4-test', scene: 4, dur: 10500, voiceAt: 0.3,
-      speech: '新しい学習法やサイトのデザインを変えたとき、成績が上がったのは本当の効果でしょうか、それともただの偶然でしょうか。これを判定するのが仮説検定です。',
+      id: 'st4-test', scene: 4, dur: 13500, voiceAt: 0.3,
+      speech: 'たとえば新旧二つの勉強法を百人で比べ、新しい方が良いと答えた人数を数えます。もし全く差がなく五分五分なら平均五十人ですが、偶然でも山の形のようにばらつき、五十九人以上になるのは右端の五パーセントだけ。こうした『偶然で起きる範囲』を確かめるのが仮説検定です。',
       enter: stEnter4a,
       tick: function (p, ms) { stTick4a(ms); }
     },
     {
-      id: 'st4-pvalue', scene: 4, dur: 9500, voiceAt: 0.3,
-      speech: 'もし効果がゼロなら五パーセント未満しか起きないほど極端な結果が出たとき、偶然とは言いにくい、つまり効果があると判断するんです。',
+      id: 'st4-pvalue', scene: 4, dur: 13000, voiceAt: 0.3,
+      speech: '統計ではよく、二十回に一回未満の五パーセントをめったに起きない境目にします。百人中六十二人なら偶然の確率はたった〇・八パーセント。五パーセント未満なので、偶然とは言いにくい、つまり効果ありと判断するんです。',
       enter: stEnter4b,
       tick: function (p, ms) { stTick4b(ms); }
     },
     {
-      id: 'st4-alpha', scene: 4, dur: 12400, voiceAt: 0.3,
-      speech: '五パーセントという基準は、百回に五回は、効果がなくても偶然そう見えるということ。判定には、この誤りがつきまといます。',
+      id: 'st4-alpha', scene: 4, dur: 13500, voiceAt: 0.3,
+      speech: 'ただし、五パーセントの基準で五十九人以上を効果ありとすると、百回に五回は、全く効果がなくても偶然五十九人以上になってしまいます。判定にはこの誤りがつきまとうんです。',
       enter: stEnter4c,
       tick: function (p, ms) { stTick4c(ms); }
     },
@@ -2182,14 +2275,14 @@
     },
     /* ---- Scene 5：工場の安全と、医療・社会を支える統計 ---- */
     {
-      id: 'st5-qc', scene: 5, dur: 10000, voiceAt: 0.3,
-      speech: '工場では、製品のサイズを常に記録し、標準偏差の三倍を超えた瞬間に異常を見つける品質管理が行われています。不良品が出る前に機械のズレに気づけるんです。',
+      id: 'st5-qc', scene: 5, dur: 13000, voiceAt: 0.3,
+      speech: '工場では、製品のサイズを常に記録し、普段のブレがほぼ収まる標準偏差の三倍の枠を超えた瞬間に異常を見つけます。完全に不良品になる前に、機械のズレに早く気づけるんです。',
       enter: stEnter5a,
       tick: function (p, ms) { stTick5a(ms); }
     },
     {
       id: 'st5-med', scene: 5, dur: 10500, voiceAt: 0.3,
-      speech: '新薬が本当に効くか確かめる治験や、アプリの使いやすさを比べるテストでも、統計が思い込みを取り除き、確かな根拠を支えています。',
+      speech: '新薬の効果を確かめる治験では、薬を飲んだ安心感などの思い込みを除くため、成分のない偽薬、プラセボを飲んだグループと回復スコアを比べ、その差が偶然でないかを検定します。アプリの画面を二案で比べるA/Bテストも同じ仕組みです。',
       enter: stEnter5b,
       tick: function (p, ms) { stTick5b(ms); }
     },
@@ -2207,7 +2300,7 @@
       tick: function (p, ms) { st6Tick(1, ms); }
     },
     {
-      id: 'st6-kinds-2', scene: 6, dur: 13500, voiceAt: 0.3,
+      id: 'st6-kinds-2', scene: 6, dur: 11600, voiceAt: 0.3,
       speech: '四つ目は、偶然か本当の効果かを検定で見極めること。五つ目は、日々のデータから異常や変化の兆しを早く見つけることです。',
       enter: function () { st6Enter(2); },
       tick: function (p, ms) { st6Tick(2, ms); }
@@ -2265,18 +2358,18 @@
       '</svg>',
     steps: STEPS_STAT,
     audioMs: {
-      'st1-mean': 10812, 'st1-salary': 10092, 'st1-median': 11964, 'st1-sd': 9996,
-      'st2-scatter': 13764, 'st2-outlier': 8172, 'st2-play': 6492, 'st2-causal': 10500,
-      'st3-poll': 11748, 'st3-ci': 10428, 'st3-bias': 9180, 'st3-play': 6156,
-      'st4-test': 11964, 'st4-pvalue': 9588, 'st4-alpha': 10524, 'st4-play': 8316,
-      'st5-qc': 12876, 'st5-med': 10788,
-      'st6-recap': 14076, 'st6-kinds-1': 19956, 'st6-kinds-2': 10260,
-      'st6-many': 40644, 'st6-close': 10884
+      'st1-mean': 9960, 'st1-salary': 11952, 'st1-median': 17592, 'st1-sd': 10008,
+      'st2-scatter': 21480, 'st2-outlier': 8664, 'st2-play': 6840, 'st2-causal': 10560,
+      'st3-poll': 11928, 'st3-ci': 19752, 'st3-bias': 8592, 'st3-play': 6648,
+      'st4-test': 24360, 'st4-pvalue': 18336, 'st4-alpha': 15552, 'st4-play': 7872,
+      'st5-qc': 15240, 'st5-med': 18216,
+      'st6-recap': 13800, 'st6-kinds-1': 19632, 'st6-kinds-2': 10656,
+      'st6-many': 29232, 'st6-close': 12192
     },
     prompts: {
       stc: {
         title: '相関係数を変えてみよう',
-        hint: 'スライダー（または左右の矢印キー）で r を動かすと、30点の散布図と回帰直線が同時に変わります。r を0やマイナスにすると、点はどう並ぶでしょう。',
+        hint: 'スライダー（または左右の矢印キー）で r を動かすと、30点の散布図と全体の傾きの目安線が同時に変わります。r を0やマイナスにすると、点はどう並ぶでしょう。',
         slider: {
           box: stageSlider, range: nRange, labelEl: nLabel, labelText: '相関係数 r',
           min: -1, max: 1, step: 0.05,
@@ -2289,7 +2382,7 @@
       },
       sts: {
         title: '調査する人数を変えてみよう',
-        hint: 'スライダーで標本サイズ n を動かすと、誤差 ±E と信頼区間の帯が変わります。誤差を半分にするには、人数を何倍にすればよいでしょう。',
+        hint: 'スライダーで人数を動かすと、誤差の幅と信頼区間が変わります。人数を4倍にすると誤差の幅がちょうど半分になるか確かめてみましょう。',
         slider: {
           box: stageSlider, range: nRange, labelEl: nLabel, labelText: '調査する人数 n',
           min: 25, max: 1600, step: 25,
@@ -2302,16 +2395,17 @@
       },
       stt: {
         title: '赤い線を動かしてみよう',
-        hint: '赤い線を左右にドラッグ（または矢印キー）すると、p値と判定が変わります。何人以上で「偶然とは言いにくい」になるか探してみましょう。',
+        hint: '赤い線を左右にドラッグ（または矢印キー）すると、偶然の確率と判定が変わります。何人以上で「偶然とは言いにくい」になるか探してみましょう。',
         drag: {
           min: 35, max: 70, step: 1,
-          label: '観測された成功人数の線。左右の矢印キーで1人ずつ動かせます。',
+          label: '成功人数の線。左右の矢印キーで1人ずつ動かせます。',
           get: function () { return S.sttX; },
           set: function (v) { stSetT(v); },
           valueNow: function () { return String(Math.round(S.sttX)); },
           valueText: function () {
             var x = Math.round(S.sttX), p = stPValue(x);
-            return '観測 ' + x + '人、p値 ' + (p < 0.001 ? '0.000' : p.toFixed(3)) +
+            var pctStr = p * 100 < 0.1 ? '0.1パーセント未満' : (p * 100).toFixed(1) + 'パーセント';
+            return '結果 ' + x + '人、偶然の確率 ' + pctStr +
               (p < 0.05 ? '、偶然とは言いにくい' : '、偶然の範囲');
           }
         },
@@ -2328,7 +2422,7 @@
       S.st1n = 0; S.st1out = 0; S.st1mean = 0; S.st1m2 = 0; S.st1md = 0; S.st1mt = 0;
       S.st1sd = 0;
       S.st2r = 0; S.st2lab = 0; S.st2out = 0; S.st2x = 0; S.st2arrow = 0;
-      S.st3poll = 0; S.st3pick = 0; S.st3n = 100; S.st3bias = 0;
+      S.st3poll = 0; S.st3pick = 0; S.st3n = 100; S.st3bias = 0; S.st3biasN = 100;
       S.st4t5 = 0; S.st4pv = 0; S.st4al = 0;
       S.st5n = 0; S.st5warn = 0; S.st5med = 0; S.st5check = 0;
       S.stcR = 0.80; S.stsN = 100; S.sttX = 56;

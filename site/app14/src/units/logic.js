@@ -13,21 +13,21 @@
   /*   audio/nemo/lg*.mp3 のサイズから算出。作り直したらここを更新する。   */
   /* ------------------------------------------------------------------ */
   var LG_AUDIO = {
-    'lg1-search': 12780, 'lg1-venn': 13392, 'lg1-play': 7596,
-    'lg2-ineq': 12036, 'lg2-overlap': 9528, 'lg2-three': 8784, 'lg2-play': 7668,
-    'lg3-if': 11796, 'lg3-counter': 13968, 'lg3-contra': 11436, 'lg3-converse': 10212,
-    'lg4-gate': 10980, 'lg4-adder': 7884, 'lg4-truth': 9228, 'lg4-play': 6900,
-    'lg5-demorgan': 16236, 'lg5-test': 10956, 'lg5-auto': 11100,
-    'lg6-recap': 13236, 'lg6-kinds-1': 19320, 'lg6-kinds-2': 10932,
-    'lg6-many': 43524, 'lg6-close': 8724
+    'lg1-search': 15192, 'lg1-venn': 11112, 'lg1-play': 8016,
+    'lg2-ineq': 10896, 'lg2-overlap': 9456, 'lg2-three': 8136, 'lg2-play': 7536,
+    'lg3-if': 11544, 'lg3-counter': 11904, 'lg3-contra': 20184, 'lg3-converse': 14400,
+    'lg4-gate': 16272, 'lg4-adder': 21600, 'lg4-truth': 9408, 'lg4-play': 7848,
+    'lg5-demorgan': 13752, 'lg5-test': 24528, 'lg5-auto': 10680,
+    'lg6-recap': 12048, 'lg6-kinds-1': 19560, 'lg6-kinds-2': 11496,
+    'lg6-many': 34680, 'lg6-close': 9960
   };
 
   /* 各ステップの設計尺（アニメーションの目安。実際の尺は音声込みで伸びる） */
-  var LG1_DUR = [9500, 9500, 7500];
-  var LG2_DUR = [9500, 9000, 16000, 7500];
-  var LG3_DUR = [9500, 10000, 10000, 16000];
-  var LG4_DUR = [10000, 9500, 16000, 7500];
-  var LG5_DUR = [10000, 16000, 10000];
+  var LG1_DUR = [15800, 11700, 8600];
+  var LG2_DUR = [11500, 10100, 8700, 8100];
+  var LG3_DUR = [12100, 12500, 20800, 15000];
+  var LG4_DUR = [16900, 22200, 10000, 8400];
+  var LG5_DUR = [14400, 25100, 11300];
 
   var TAU2 = Math.PI * 2;
 
@@ -415,12 +415,12 @@
       });
     }
 
-    /* 円の名前（上寄りの内側） */
-    text('A', g.cxA - g.r * 0.42, g.cy - g.r * 0.72, {
-      size: num, weight: 700, color: C.indigo, alpha: a * rev, maxWidth: g.r
+    /* 円の名前（上側に常時「A：送料無料」「B：評価4以上」を明記） */
+    text('A：送料無料', g.cxA - g.r * 0.28, g.cy - g.r - ax * 0.95, {
+      size: g.narrow ? ax : num, weight: 700, color: C.indigo, alpha: a * rev, maxWidth: g.r * 2.1
     });
-    text('B', g.cxB + g.r * 0.42, g.cy - g.r * 0.72, {
-      size: num, weight: 700, color: C.indigo, alpha: a * rev, maxWidth: g.r
+    text('B：評価4以上', g.cxB + g.r * 0.28, g.cy - g.r - ax * 0.95, {
+      size: g.narrow ? ax : num, weight: 700, color: C.indigo, alpha: a * rev, maxWidth: g.r * 2.1
     });
 
     /* 右上：領域の件数リスト（PC） */
@@ -502,7 +502,7 @@
     var narrow = W < 620;
     var rs = sliderReserve();
     var bot = H - Math.max(0, rs);
-    var y = bot * (rs > 0 ? 0.56 : (narrow ? 0.58 : 0.66));
+    var y = bot * (rs > 0 ? (narrow ? 0.58 : 0.56) : (narrow ? 0.60 : 0.66));
     var g = {
       narrow: narrow, rs: rs, bot: bot, y: y, n: 9,
       x0: W * (narrow ? 0.10 : 0.12),
@@ -510,6 +510,31 @@
     };
     g.xOf = function (v) { return lerp(g.x0, g.x1, clamp(v, 0, g.n) / g.n); };
     return g;
+  }
+
+  /* Scene 2 共通：ノートの予算・最低冊数の条件バッジを上部に常設（狭幅含む） */
+  function lg2CondBadge(a, B, isPlay) {
+    var narrow = W < 620;
+    var ax = lgAxis();
+    var txt = isPlay
+      ? '条件：予算 ' + B + '円（1冊150円＋送料200円）・最低3冊'
+      : '条件：予算950円以内（ノート1冊150円＋送料200円）・最低3冊';
+    var cy = narrow ? Math.max(30, H * 0.145) : Math.max(52, H * 0.105);
+    var bw = narrow ? W * 0.94 : Math.min(W * 0.88, 620);
+    var bh = narrow ? 17 : Math.max(24, ax * 1.95);
+    ctx.save();
+    ctx.globalAlpha = a * 0.96;
+    roundRectPath(W / 2 - bw / 2, cy - bh / 2, bw, bh, Math.min(7, bh * 0.35));
+    ctx.fillStyle = '#FBF9F2';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(43,91,132,.38)';
+    ctx.lineWidth = Math.max(1, 1.1 * lgF());
+    ctx.stroke();
+    ctx.restore();
+    text(txt, W / 2, cy + 0.5, {
+      size: narrow ? ax : Math.max(11, ax * 0.98), color: C.indigo,
+      weight: 700, alpha: a * 0.96, maxWidth: bw - 8
+    });
   }
 
   function lg2Bar(g, v0, v1, dir, y, color, alpha, seed) {
@@ -578,8 +603,12 @@
     var bars = [];
     if (step === 2) {
       bars.push({ v0: 3, v1: 9, dir: 'right', color: C.indigo, label: 'x ≥ 3（最低3冊）', seed: 620 });
-      bars.push({ v0: 0, v1: 5, dir: 'left', color: C.verm, label: '150x+200 ≤ 950 → x ≤ 5', seed: 630 });
-      bars.push({ v0: 0, v1: 4, dir: 'left', color: C.ink, label: '300x ≤ 1200 → x ≤ 4', seed: 640 });
+      bars.push({ v0: 0, v1: 5, dir: 'left', color: C.verm, label: '予算950円：150x+200 ≤ 950 → x ≤ 5', seed: 630 });
+      bars.push({
+        v0: 0, v1: 4, dir: 'left', color: C.ink,
+        label: g.narrow ? '重さ上限1200g（1冊300g）→ x ≤ 4' : '重さ上限1200g（1冊300g）：300x ≤ 1200 → x ≤ 4',
+        seed: 640
+      });
     } else {
       bars.push({ v0: 3, v1: 9, dir: 'right', color: C.indigo, label: 'x ≥ 3', seed: 620 });
       bars.push({
@@ -604,32 +633,33 @@
         text(br.label, (g.narrow ? W * 0.5 : (g.xOf(br.v0) + g.xOf(br.v1)) / 2),
           ys[i] - num * 0.95, {
             size: g.narrow ? ax : ax + 0.6, alpha: a * rev, color: br.color, weight: 700,
-            maxWidth: W * (g.narrow ? 0.92 : 0.5)
+            maxWidth: W * (g.narrow ? 0.92 : 0.62)
           });
       }
     }
 
-    /* 重なり区間のハッチ */
+    /* 重なり区間のハッチ（step === 2 は 3本目の条件 x ≤ 4 も反映する） */
     var lo = 3, ovA;
+    var effHi = (step === 2) ? Math.min(hi, 4) : hi;
     if (step === 0) ovA = lgCue(p, 0.62, 0.86);
     else if (step === 1) ovA = lgCue(p, 0.05, 0.30);
     else if (step === 2) ovA = lgCue(p, 0.66, 0.84);
     else ovA = 1;
-    var hasSol = (hi >= lo - 1e-9);
+    var hasSol = (effHi >= lo - 1e-9);
     if (ovA > 0.02 && hasSol) {
       var poly = [
         [g.xOf(lo), ys[ys.length - 1] - num * 0.6],
-        [g.xOf(hi), ys[ys.length - 1] - num * 0.6],
-        [g.xOf(hi), g.y + num * 0.4],
+        [g.xOf(effHi), ys[ys.length - 1] - num * 0.6],
+        [g.xOf(effHi), g.y + num * 0.4],
         [g.xOf(lo), g.y + num * 0.4]
       ];
       hatchPoly(poly, { verm: true, alpha: a * ovA * 0.9, stroke: C.verm, width: 1 });
     }
 
-    /* 整数解のバッジ */
+    /* 整数解のバッジ（step === 2 は上限4で絞り込む） */
     var showDots = (step !== 0) ? ovA : 0;
     if (showDots > 0.05) {
-      var sol = lg2Ints(B);
+      var sol = (step === 2) ? [3, 4] : lg2Ints(B);
       var by = g.y + num * (g.narrow ? 2.9 : 3.0);
       if (sol.length === 0) {
         text('条件を満たす解なし', W * 0.5, by, {
@@ -660,24 +690,27 @@
       }
     }
     if (step === 3 && !hasSol) {
-      text('予算が足りず、条件を満たす解なし！', W * 0.5, g.y - H * 0.24, {
-        size: num, color: C.verm, weight: 700, alpha: a, maxWidth: W * 0.92
-      });
+      text('予算が足りず、条件を満たす解なし！', W * 0.5,
+        Math.max(g.narrow ? 48 : 98, g.y - H * 0.24), {
+          size: num, color: C.verm, weight: 700, alpha: a, maxWidth: W * 0.92
+        });
     }
 
-    /* 見出し・注記 */
+    /* 見出し・前提条件バッジ・注記（全4ステップ・狭幅含む常設） */
+    var headY = g.narrow ? H * 0.025 : H * 0.042;
+    lg2CondBadge(a, B, step === 3);
     if (step === 0) {
-      lgValueStrip(['予算 950 円 ／ ノート 1 冊 150 円 ＋ 送料 200 円'], a * 0.92, H * 0.055);
+      lgValueStrip(['「以上」と「以下」を、数直線と不等式で表す'], a * 0.92, headY);
       lgCaption(['「以上」と「以下」を式にしたものが不等式'], a * lgCue(p, 0.70, 0.92),
         g.bot - num * 1.1);
     } else if (step === 1) {
-      lgValueStrip(['重なった区間だけが、すべての条件を満たす'], a * 0.92, H * 0.055);
+      lgValueStrip(['重なった区間だけが、すべての条件を満たす'], a * 0.92, headY);
       lgCaption(['「以上」と「以下」の重なりが答え'], a * 0.9, g.bot - num * 1.1);
     } else if (step === 2) {
-      lgValueStrip(['条件が3つでも、重なりを順に取れば絞れる'], a * 0.92, H * 0.055);
+      lgValueStrip(['条件が3つでも、重なりを順に取れば絞れる'], a * 0.92, headY);
       lgCaption(['3 ≤ x ≤ 4 → 3・4 冊'], a * lgCue(p, 0.74, 0.94), g.bot - num * 1.1, C.verm);
     } else {
-      lgValueStrip(['予算 B = ' + B + ' 円'], a * 0.92, H * 0.055);
+      lgValueStrip(['予算 B = ' + B + ' 円'], a * 0.92, headY);
       lgCaption([hasSol ? '予算を小さくすると、買える冊数が減る' : '予算が足りず、買える冊数はゼロ'],
         a * (g.narrow ? 0 : 1), g.bot - num * 1.1, hasSol ? C.ink : C.verm);
     }
@@ -721,11 +754,13 @@
     var extra = lgCue(p, 0.42, 0.66);
     var badge = lgCue(p, 0.62, 0.88);
 
-    /* 対偶：外側（Q でない）が内側（P でない）に含まれることを塗りで示す */
+    /* 対偶：具体例「正方形／長方形」のまま、外側を1色ずつ段階的に塗る */
     if (step === 2) {
-      var box = { x0: g.cx - R * 1.45, y0: g.cy - R * 1.45, w: R * 2.9, h: R * 2.9 };
-      var oa = lgCue(p, 0.10, 0.36);
-      var ia = lgCue(p, 0.30, 0.58);
+      var box = { x0: g.cx - R * 1.55, y0: g.cy - R * 1.40, w: R * 3.1, h: R * 2.8 };
+      /* 1段階目：赤＝長方形でない（一番外側） */
+      var oa = lgCue(p, 0.16, 0.40);
+      /* 2段階目：青＝正方形でない（正方形の外側ぜんぶ） */
+      var ia = lgCue(p, 0.44, 0.68);
       ctx.save();
       lgClipNotCircle(icx, icy, innerR, box);
       lgHatchBox(box, a * ia * 0.55, false);
@@ -739,9 +774,9 @@
     lgCircle(g.cx, g.cy, R, a * rev, 701);
     lgCircle(icx, icy, innerR, a * rev, 711);
 
-    /* 名前 */
-    var outerName = (step === 0) ? '長方形' : (step === 1 ? '偶数' : 'Q');
-    var innerName = (step === 0) ? '正方形' : (step === 1 ? '4の倍数' : 'P');
+    /* 名前（対偶も具体例のまま「正方形」「長方形」で説明する） */
+    var outerName = (step === 1) ? '偶数' : '長方形';
+    var innerName = (step === 1) ? '4の倍数' : '正方形';
     text(outerName, g.cx, g.cy - R * 0.60, {
       size: g.narrow ? num : num + 1, weight: 700, alpha: a * names, maxWidth: R * 1.5
     });
@@ -762,7 +797,7 @@
       }
       lgValueStrip(['内側の丸が外側にすっぽり入れば「真」'], a * 0.92, H * 0.055);
     } else if (step === 1) {
-      /* 反例：P（偶数）の中、Q（4の倍数）の外にある 6 */
+      /* 反例：偶数の中、4の倍数の外にある 6 */
       var bx = g.cx - R * 0.62, by = g.cy - R * 0.46;
       var pa = lgCue(p, 0.40, 0.58);
       if (pa > 0.01) {
@@ -784,14 +819,19 @@
       lgValueStrip(['「偶数ならば4の倍数」は正しい？'], a * 0.92, H * 0.055);
     } else {
       if (badge > 0.01) {
-        pill(['「Q でない」は「P でない」の中にある'], W * 0.5, H * 0.885, {
-          size: num, alpha: a * badge, maxW: W * 0.92, border: 'rgba(217,78,65,.45)'
+        pill(['赤「長方形でない」は、青「正方形でない」にすっぽり入る → 真偽一致！'], W * 0.5, H * 0.885, {
+          size: g.narrow ? ax : num, alpha: a * badge, maxW: W * 0.94, border: 'rgba(217,78,65,.45)'
         });
       }
-      lgValueStrip(['対偶：Q でない ならば P でない'], a * 0.92, H * 0.055);
-      text('外側を塗ると、包含の向きが見える', W * 0.5, g.cy + R * 1.18, {
-        size: ax, alpha: a * extra, color: C.ink, maxWidth: W * 0.94
-      });
+      lgValueStrip(['対偶（両方否定して逆）：「長方形でない ならば 正方形でない」'], a * 0.92, H * 0.055);
+      if (!g.narrow) {
+        text('赤：長方形でない', g.cx - R * 1.48, g.cy - R * 1.15, {
+          size: ax, align: 'left', weight: 700, alpha: a * lgCue(p, 0.20, 0.38), color: C.verm, maxWidth: W * 0.3
+        });
+        text('青：正方形でない', g.cx + R * 1.48, g.cy - R * 1.15, {
+          size: ax, align: 'right', weight: 700, alpha: a * lgCue(p, 0.46, 0.66), color: C.indigo, maxWidth: W * 0.3
+        });
+      }
     }
   }
 
@@ -800,10 +840,10 @@
     var narrow = W < 620;
     var num = lgNum(), ax = lgAxis(), f = lgF();
     var rows = [
-      { k: '命題', s: '偶数 → 4の倍数', t: '偽' },
-      { k: '逆', s: '4の倍数 → 偶数', t: '真' },
-      { k: '裏', s: '偶数でない → 4の倍数でない', t: '真' },
-      { k: '対偶', s: '4の倍数でない → 偶数でない', t: '偽' }
+      { k: '命題', sub: '元の文', s: '偶数 → 4の倍数', t: '偽' },
+      { k: '逆', sub: '矢印を逆に', s: '4の倍数 → 偶数', t: '真' },
+      { k: '裏', sub: '両方否定', s: '偶数でない → 4の倍数でない', t: '真' },
+      { k: '対偶', sub: '否定して逆', s: '4の倍数でない → 偶数でない', t: '偽' }
     ];
     var x0 = W * 0.06;
     var w = Math.min(W * 0.88, lgRight() - x0);
@@ -826,12 +866,18 @@
       ctx.lineWidth = Math.max(1, 1.1 * f);
       ctx.stroke();
       ctx.restore();
-      text(rows[i].k, x0 + w * 0.10, y + rowH * 0.5, {
+      text(rows[i].k, x0 + w * 0.11, y + rowH * (narrow ? 0.5 : 0.36), {
         size: ax + 1, weight: 700, color: (i === 3) ? C.verm : C.indigo,
-        alpha: a * on, maxWidth: w * 0.16
+        alpha: a * on, maxWidth: w * 0.18
       });
-      text(rows[i].s, x0 + w * 0.20, y + rowH * 0.5, {
-        size: narrow ? ax + 0.6 : num, align: 'left', alpha: a * on, maxWidth: w * 0.62
+      if (!narrow) {
+        text(rows[i].sub, x0 + w * 0.11, y + rowH * 0.68, {
+          size: Math.max(11, ax * 0.92), color: C.light,
+          alpha: a * on * 0.92, maxWidth: w * 0.18
+        });
+      }
+      text(rows[i].s, x0 + w * 0.23, y + rowH * 0.5, {
+        size: narrow ? ax + 0.6 : num, align: 'left', alpha: a * on, maxWidth: w * 0.60
       });
       text(rows[i].t, x0 + w * 0.92, y + rowH * 0.5, {
         size: num, weight: 700, align: 'right',
@@ -1040,8 +1086,67 @@
       color: C.ink, width: 1, jitter: 0.1, seed: 869, alpha: a * 0.3
     });
     if (big && !narrow) {
-      text('S = A ⊕ B ／ C = A ∧ B', box.x0 + bw / 2, yEnd + num * 1.1, {
-        size: num * 0.92, alpha: a * 0.9, maxWidth: bw
+      text('1の位 S ＝ 片方だけ1（XOR）', box.x0 + bw / 2, yEnd + num * 1.15, {
+        size: Math.max(11, lgAxis()), alpha: a * 0.95, color: C.ink, maxWidth: bw * 1.08
+      });
+      text('くり上がり C ＝ 両方1（AND）', box.x0 + bw / 2, yEnd + num * 2.35, {
+        size: Math.max(11, lgAxis()), alpha: a * 0.95, color: C.verm, maxWidth: bw * 1.08
+      });
+    }
+  }
+
+  /* ステップ0専用：AND（両方オンで光る）と XOR（片方だけオンで光る）の2つの基本ゲートを分かりやすく並べる */
+  function lg4BasicGates(A, B, a) {
+    var narrow = W < 620;
+    var f = lgF(), num = lgNum(), ax = lgAxis();
+    var x0 = W * (narrow ? 0.08 : 0.14);
+    var x1 = Math.min(W * (narrow ? 0.92 : 0.86), lgRight());
+    var bw = x1 - x0;
+    var rows = [
+      {
+        kind: 'and', name: 'AND（かつ）', desc: '両方オン（1と1）のときだけ光る',
+        out: A & B, yc: H * (narrow ? 0.34 : 0.36)
+      },
+      {
+        kind: 'xor', name: 'XOR（どちらか一方）', desc: '片方だけオン（0と1／1と0）で光る',
+        out: A ^ B, yc: H * (narrow ? 0.68 : 0.66)
+      }
+    ];
+    var gw = Math.min(bw * 0.18, H * 0.17);
+    var gh = gw * 0.92;
+    var gx = x0 + bw * 0.34;
+    var nodeX = x0 + bw * 0.10;
+    var lampX = x0 + bw * 0.64;
+    var i;
+    for (i = 0; i < 2; i++) {
+      var r = rows[i];
+      var yA = r.yc - gh * 0.28, yB = r.yc + gh * 0.28;
+      /* タイトル */
+      text(r.name, x0 + bw * 0.5, r.yc - gh * 0.88, {
+        size: num, weight: 700, color: i === 0 ? C.indigo : C.verm, alpha: a, maxWidth: bw
+      });
+      /* 入力 A, B */
+      lgDot(nodeX, yA, Math.max(4.5, 5.8 * f), A ? C.verm : C.light, a);
+      lgDot(nodeX, yB, Math.max(4.5, 5.8 * f), B ? C.verm : C.light, a);
+      text('A=' + A, nodeX - num * 0.8, yA, {
+        size: ax, align: 'right', weight: 700, color: A ? C.verm : C.light, alpha: a, maxWidth: bw * 0.18
+      });
+      text('B=' + B, nodeX - num * 0.8, yB, {
+        size: ax, align: 'right', weight: 700, color: B ? C.verm : C.light, alpha: a, maxWidth: bw * 0.18
+      });
+      lg4Wire([[nodeX, yA], [gx, yA]], A, a, 870 + i * 10);
+      lg4Wire([[nodeX, yB], [gx, yB]], B, a, 871 + i * 10);
+      /* ゲート */
+      lg4Gate(gx, r.yc, gw, gh, r.kind, a, C.ink);
+      /* 出力配線とランプ */
+      lg4Wire([[gx + gw * 0.92, r.yc], [lampX - gh * 0.38, r.yc]], r.out, a, 872 + i * 10);
+      lg4Lamp(lampX, r.yc, Math.max(9, gh * 0.36), r.out, a, f);
+      text(r.out ? 'ON（光る）' : 'OFF', lampX + Math.max(10, gh * 0.42) + ax * 0.4, r.yc, {
+        size: ax, align: 'left', weight: 700, color: r.out ? C.verm : C.light, alpha: a,
+        maxWidth: Math.max(40, x1 - lampX - gh * 0.45)
+      });
+      text(r.desc, x0 + bw * 0.5, r.yc + gh * 0.86, {
+        size: ax, color: C.light, alpha: a * 0.95, maxWidth: bw
       });
     }
   }
@@ -1079,21 +1184,22 @@
     B = seq[sel][1];
     var reveal = (step === 0) ? 1 : lgCue(p, 0.02, 0.22);
 
-    lg4Circuit(g.circuit, A, B, a * reveal);
-
     if (step === 0) {
-      lgValueStrip(['AND は両方1で1 ／ XOR は片方だけ1で1'], a * 0.92, H * 0.055);
-      text('“かつ”と“または”を、電気のスイッチで計算する', W * 0.5,
-        g.circuit.y1 + num * 1.2, {
-          size: ax, alpha: a * 0.9, maxWidth: W * 0.94
-        });
+      lgValueStrip(['基本の2つのゲート：AND（両方オン）と XOR（片方だけオン）'], a * 0.92, H * 0.055);
+      lg4BasicGates(A, B, a);
+      text('いまの入力：A = ' + A + ' ／ B = ' + B, W * 0.5, H * 0.91, {
+        size: num, weight: 700, alpha: a * 0.92, color: C.ink, maxWidth: W * 0.94
+      });
     } else {
+      lg4Circuit(g.circuit, A, B, a * reveal);
       var showTable = lgCue(p, step === 1 ? 0.30 : 0.06, step === 1 ? 0.55 : 0.24);
       if (showTable > 0.01) lg4Table(g.table, sel, a * showTable, step === 2);
       if (step === 1) {
-        lgValueStrip(['1 + 1 = (10)₂ = 2：2つのゲートで足し算'], a * 0.92, H * 0.055);
+        lgValueStrip(['2進法の 1 + 1 ＝ 10：ANDがくり上がり、XORが1の位'], a * 0.92, H * 0.055);
+        lgCaption(['両方1で光る AND＝2の位 ／ 片方だけで光る XOR＝1の位'], a * lgCue(p, 0.35, 0.60),
+          g.bot - num * 0.9, C.verm);
       } else if (step === 2) {
-        lgValueStrip(['入力4通り × 出力を、漏れなく並べる'], a * 0.92, H * 0.055);
+        lgValueStrip(['入力4通り × 出力を、漏れなく並べる（真理値表）'], a * 0.92, H * 0.055);
       } else {
         lgValueStrip(['入力 ' + A + ' と ' + B + ' ／ 和 ' + (A ^ B) + '・くり上がり ' + (A & B)],
           a * 0.92, H * 0.055);
@@ -1154,29 +1260,29 @@
     text('雨', cxA, g.cy, { size: num, weight: 700, alpha: a * rev, maxWidth: r * 1.2 });
     text('強風', cxB, g.cy, { size: num, weight: 700, alpha: a * rev, maxWidth: r * 1.2 });
 
-    /* 式カード（PC は右側、狭幅は図の下） */
+    /* 式カード（日本語カード主役・PC は右側、狭幅は図の下） */
     var cardX = g.narrow ? W * 0.5 : W * 0.72;
     var cardY = g.narrow ? H * 0.655 : H * 0.34;
     if (cards > 0.01) {
       pill(['「雨 または 強風」でない'], cardX, cardY, {
-        size: num, alpha: a * cards, maxW: W * (g.narrow ? 0.9 : 0.40), border: 'rgba(34,34,34,.2)'
+        size: num, alpha: a * cards, maxW: W * (g.narrow ? 0.9 : 0.42), border: 'rgba(34,34,34,.22)'
       });
       pill(['＝「雨でない かつ 強風でない」'], cardX,
-        g.narrow ? H * 0.825 : cardY + num * 2.9, {
-          size: num, alpha: a * cards, maxW: W * (g.narrow ? 0.9 : 0.42),
-          border: 'rgba(217,78,65,.4)', color: C.verm
+        g.narrow ? H * 0.815 : cardY + num * 3.0, {
+          size: num, alpha: a * cards, maxW: W * (g.narrow ? 0.9 : 0.44),
+          border: 'rgba(217,78,65,.45)', color: C.verm
         });
     }
-    lgValueStrip(['塗られていない所が「でない」'], a * 0.92, H * 0.055);
+    lgValueStrip(['赤く塗った外側が「でない」（雨も強風もない領域）'], a * 0.92, H * 0.055);
 
-    var eqA = lgCue(p, 0.74, 0.94);
+    var eqA = lgCue(p, 0.72, 0.92);
     if (eqA > 0.01) {
-      text('¬(A ∪ B) = ¬A ∩ ¬B', cardX, g.narrow ? H * 0.96 : cardY + num * 6.0, {
-        size: num, weight: 700, family: MATH_FONT, alpha: a * eqA, color: C.verm,
-        maxWidth: W * (g.narrow ? 0.94 : 0.40)
-      });
+      text('「または」を否定すると「かつ」に変わる（ド・モルガンの法則）',
+        g.narrow ? W * 0.5 : cardX, g.narrow ? H * 0.945 : cardY + num * 6.0, {
+          size: ax + 0.5, weight: 700, alpha: a * eqA, color: C.indigo,
+          maxWidth: W * (g.narrow ? 0.94 : 0.46)
+        });
     }
-    if (ax < 0) return;
   }
 
   /* 境界値テスト：0冊 / 5冊 / 6冊 */
@@ -1186,16 +1292,16 @@
     var num = lgNum(), ax = lgAxis(), f = lgF();
     var cards = [
       { n: 0, calc: '150×0+200 = 200 円', ok: false, why: '最低3冊に足りない' },
-      { n: 5, calc: '150×5+200 = 950 円', ok: true, why: '予算ちょうど' },
-      { n: 6, calc: '150×6+200 = 1,100 円', ok: false, why: '150円 超える' }
+      { n: 5, calc: '150×5+200 = 950 円', ok: true, why: 'ギリギリOK（上限ちょうど）' },
+      { n: 6, calc: '150×6+200 = 1,100 円', ok: false, why: '1つ超えてNG（150円超過）' }
     ];
     var i;
     var cols = 3;
     var gapX = W * (g.narrow ? 0.02 : 0.03);
     var areaW = Math.min(W * (g.narrow ? 0.94 : 0.90), lgRight() - W * 0.04);
     var cw = (areaW - gapX * 2) / cols;
-    var ch = g.narrow ? Math.min(H * 0.54, 140) : Math.min(H * 0.40, 210);
-    var y0 = g.narrow ? H * 0.24 : (H - ch) / 2;
+    var ch = g.narrow ? Math.min(H * 0.44, 126) : Math.min(H * 0.38, 200);
+    var y0 = g.narrow ? H * 0.27 : (H - ch) / 2;
     var gapY = 0;
     var x0 = (W - (cw * cols + gapX * (cols - 1))) / 2;
 
@@ -1220,7 +1326,7 @@
       text(cd.calc, cx + cw / 2, cy + ch * 0.50, {
         size: Math.max(9.5, ax), alpha: a * on, maxWidth: cw * 0.92
       });
-      text(cd.ok ? '購入できる' : cd.why, cx + cw / 2, cy + ch * 0.70, {
+      text(cd.why, cx + cw / 2, cy + ch * 0.70, {
         size: Math.max(9.5, ax), color: cd.ok ? C.indigo : C.verm,
         alpha: a * on, maxWidth: cw * 0.92
       });
@@ -1239,8 +1345,25 @@
       });
     }
 
-    lgValueStrip(['境界の3点（0・上限・上限＋1）を試す'], a * 0.92, H * 0.055);
-    text('条件を満たす範囲の「端」を、必ず確かめる', W * 0.5, g.bot - num * 1.0, {
+    /* 5冊と6冊の境界に「≤ と ＜ の書き間違いを検出」を添える */
+    var boundA = lgCue(p, 0.58, 0.78);
+    if (boundA > 0.01) {
+      var bx = x0 + 2 * cw + 1.5 * gapX;
+      inkPts([[bx, y0 - ax * 0.6], [bx, y0 + ch + ax * 0.6]], {
+        color: C.verm, width: Math.max(1.4, 1.8 * f), dash: [5, 4], jitter: 0.1, seed: 940, alpha: a * boundA * 0.9
+      });
+      var bLabelY = Math.min(g.bot - num * 2.5, y0 + ch + ax * (g.narrow ? 1.5 : 1.9));
+      pill(['5と6の境目：≤ と ＜ の書き間違いを検出'], g.narrow ? W * 0.5 : Math.min(bx, W * 0.68), bLabelY, {
+        size: g.narrow ? ax : ax + 0.5, alpha: a * boundA, color: C.verm,
+        maxW: W * (g.narrow ? 0.92 : 0.56), border: 'rgba(217,78,65,.45)'
+      });
+    }
+
+    lgValueStrip([
+      '境目の3点（0冊・ギリギリOKの5冊・1つ超えたNGの6冊）を試す',
+      { text: '前提：予算950円（1冊150円＋送料200円）・最低3冊', size: ax, color: C.indigo }
+    ], a * 0.92, H * 0.042);
+    text('条件が切り替わる「境目」はミスが起きやすい → 端の数で必ずテストする', W * 0.5, g.bot - num * 0.9, {
       size: ax + 0.6, alpha: a * lgCue(p, 0.78, 0.96), maxWidth: W * 0.94
     });
   }
@@ -1325,8 +1448,8 @@
   var LG6_K1_T = [4820, 9920, 15220];
   var LG6_K2_T = [300, 5760];
   var LG6_EX_T = [
-    5180, 6800, 8620, 10060, 11760, 13560, 15100, 16740, 18140, 19700, 21280, 23280,
-    24820, 26320, 28120, 29740, 31360, 32900, 34560, 36140, 37900, 40100, 41640, 43060
+    4690, 5960, 7410, 8390, 9620, 10990, 12090, 13420, 14450, 15650, 16750, 18350,
+    19830, 22200, 23510, 24770, 26090, 27350, 27540, 28640, 29920, 31640, 32810, 33920
   ];
   var LG6_EX_LABELS = [
     'ネット検索', '商品絞込', 'データ抽出', '条件分岐', 'CPU回路', '自動停止',
@@ -2078,19 +2201,19 @@
   var STEPS_LOGIC = [
     /* ---- Scene 1：かつ・または・でない で絞り込む ---- */
     {
-      id: 'lg1-search', unit: 'logic', scene: 1, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: 'ネット通販で「送料無料」かつ「評価四以上」とチェックを入れると、欲しい商品だけが一瞬で残ります。これが集合の考え方です。',
+      id: 'lg1-search', unit: 'logic', scene: 1, dur: 9500, voiceAt: 0.3,
+      speech: '条件に当てはまるものの集まりを『集合』と呼びます。ネット通販で「送料無料」かつ「評価四以上」とチェックを入れると、欲しい商品だけが一瞬で残ります。これが集合の考え方です。',
       enter: function () { lg1Enter(0); },
       tick: function (p, ms) { lg1Tick(0, ms); }
     },
     {
-      id: 'lg1-venn', unit: 'logic', scene: 1, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: '両方に入る部分が「かつ」、どちらかに入ればよいのが「または」、枠の外が「でない」。ベン図を描くと、条件のかさなりが一目で見えます。',
+      id: 'lg1-venn', unit: 'logic', scene: 1, dur: 9500, voiceAt: 0.3,
+      speech: '両方に入る部分が「かつ」、どちらかに入ればよいのが「または」、円の外が「でない」。ベン図を描くと、条件のかさなりが一目で見えます。',
       enter: function () { lg1Enter(1); },
       tick: function (p, ms) { lg1Tick(1, ms); }
     },
     {
-      id: 'lg1-play', unit: 'logic', scene: 1, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'lg1-play', unit: 'logic', scene: 1, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'lgv',
       speech: '条件の組み合わせを切り替えて、ベン図の塗られる場所と、ヒットする件数がどう変わるか確かめてみましょう。',
       enter: function () { lg1Enter(2); },
@@ -2098,25 +2221,25 @@
     },
     /* ---- Scene 2：不等式で「ちょうどよい範囲」を決める ---- */
     {
-      id: 'lg2-ineq', unit: 'logic', scene: 2, dur: 9500, voiceAt: 0.3, subCues: [],
+      id: 'lg2-ineq', unit: 'logic', scene: 2, dur: 9500, voiceAt: 0.3,
       speech: '予算は九百五十円以内、でもノートは最低三冊必要。こんな「以上・以下」の条件を式にしたものが、不等式です。',
       enter: function () { lg2Enter(0); },
       tick: function (p, ms) { lg2Tick(0, ms); }
     },
     {
-      id: 'lg2-overlap', unit: 'logic', scene: 2, dur: 9000, voiceAt: 0.3, subCues: [],
+      id: 'lg2-overlap', unit: 'logic', scene: 2, dur: 9000, voiceAt: 0.3,
       speech: '二つの範囲が重なった場所だけが、すべての条件を満たす答え。すう直線に並べれば、迷わず候補をしぼり込めます。',
       enter: function () { lg2Enter(1); },
       tick: function (p, ms) { lg2Tick(1, ms); }
     },
     {
-      id: 'lg2-three', unit: 'logic', scene: 2, dur: 10500, voiceAt: 0.3, subCues: [],
+      id: 'lg2-three', unit: 'logic', scene: 2, dur: 9000, voiceAt: 0.3,
       speech: '条件が三つ、四つと増えても、すう直線のかさなりを順に取っていけば、答えの範囲は必ず絞れます。',
       enter: function () { lg2Enter(2); },
       tick: function (p, ms) { lg2Tick(2, ms); }
     },
     {
-      id: 'lg2-play', unit: 'logic', scene: 2, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'lg2-play', unit: 'logic', scene: 2, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'lgi',
       speech: '予算のスライダーを動かして、買える冊数の範囲がどう広がったり、なくなったりするか確かめてみましょう。',
       enter: function () { lg2Enter(3); },
@@ -2124,50 +2247,50 @@
     },
     /* ---- Scene 3：「正しい」を確かめる反例と対偶 ---- */
     {
-      id: 'lg3-if', unit: 'logic', scene: 3, dur: 9500, voiceAt: 0.3, subCues: [],
+      id: 'lg3-if', unit: 'logic', scene: 3, dur: 9500, voiceAt: 0.3,
       speech: '「正方形ならば長方形である」のように、正しいか間違いかハッキリ決まる文を命題と言います。内側の丸が外側にすっぽり入れば、真です。',
       enter: function () { lg3Enter(0); },
       tick: function (p, ms) { lg3Tick(0, ms); }
     },
     {
-      id: 'lg3-counter', unit: 'logic', scene: 3, dur: 10000, voiceAt: 0.3, subCues: [],
+      id: 'lg3-counter', unit: 'logic', scene: 3, dur: 10000, voiceAt: 0.3,
       speech: 'でも、「偶数ならば四の倍数」は間違い。六のように、たった一つでも当てはまらない例、反例が見つかれば、命題は「ぎ」と決まります。',
       enter: function () { lg3Enter(1); },
       tick: function (p, ms) { lg3Tick(1, ms); }
     },
     {
-      id: 'lg3-contra', unit: 'logic', scene: 3, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '確かめにくい命題は、裏返して逆にした「対偶」で調べられます。元の命題と対偶は、いつも真偽がぴったり一致するんです。',
+      id: 'lg3-contra', unit: 'logic', scene: 3, dur: 14000, voiceAt: 0.3,
+      speech: '「長方形でない ならば 正方形でない」のように、両方否定して逆にしたのが対偶です。元の丸がすっぽり入るなら、外側の領域も逆向きにすっぽり入ります。元の文が確かめにくいときも、真偽が必ず一致する対偶に言い換えれば簡単に検証できるんです。',
       enter: function () { lg3Enter(2); },
       tick: function (p, ms) { lg3Tick(2, ms); }
     },
     {
-      id: 'lg3-converse', unit: 'logic', scene: 3, dur: 12100, voiceAt: 0.3, subCues: [],
-      speech: '逆と裏は、元の命題と真偽が変わることもあります。同じになるのは対偶だけ。ここを混同すると、証明が崩れます。',
+      id: 'lg3-converse', unit: 'logic', scene: 3, dur: 13500, voiceAt: 0.3,
+      speech: '矢印をひっくり返す「逆」や、両方否定するだけの「裏」は、元の命題と真偽が変わることもあります。必ず真偽が同じになるのは対偶だけ。ここを混同すると、証明が崩れます。',
       enter: function () { lg3Enter(3); },
       tick: function (p, ms) { lg3Tick(3, ms); }
     },
     /* ---- Scene 4：0と1の回路が「足し算」を生む ---- */
     {
-      id: 'lg4-gate', unit: 'logic', scene: 4, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: 'スマホやパソコンの頭脳であるCPUは、「かつ」や「または」を電気で計算する、小さな論理ゲートの集まりでできています。',
+      id: 'lg4-gate', unit: 'logic', scene: 4, dur: 13500, voiceAt: 0.3,
+      speech: 'スマホやパソコンの頭脳であるCPUは、小さな論理ゲートの集まりです。両方オンなら光るANDと、片方だけオンなら光るXOR。こうした単純なスイッチで、ゼロと一を計算しています。',
       enter: function () { lg4Enter(0); },
       tick: function (p, ms) { lg4Tick(0, ms); }
     },
     {
-      id: 'lg4-adder', unit: 'logic', scene: 4, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: 'たった二つのゲートを組み合わせるだけで、一足す一は二、という二進法の足し算回路が作れてしまうんです。',
+      id: 'lg4-adder', unit: 'logic', scene: 4, dur: 15000, voiceAt: 0.3,
+      speech: 'ゼロと一しかない二進法では、一足す一は一の位がゼロになり、次の二のくらいへ一、くりあがります。つまり、両方一のとき光るANDがくりあがり、片方だけのとき光るXORが一の位。たった二つのゲートで足し算回路ができるんです。',
       enter: function () { lg4Enter(1); },
       tick: function (p, ms) { lg4Tick(1, ms); }
     },
     {
-      id: 'lg4-truth', unit: 'logic', scene: 4, dur: 11100, voiceAt: 0.3, subCues: [],
+      id: 'lg4-truth', unit: 'logic', scene: 4, dur: 10300, voiceAt: 0.3,
       speech: '入力の組み合わせと出力を全部並べた表が、真理値表です。回路の動きは、この表で漏れなく確かめられます。',
       enter: function () { lg4Enter(2); },
       tick: function (p, ms) { lg4Tick(2, ms); }
     },
     {
-      id: 'lg4-play', unit: 'logic', scene: 4, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'lg4-play', unit: 'logic', scene: 4, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'lga',
       speech: '入力AとBの組み合わせを切り替えて、くり上がりと一の位の電球がどう光るか試してみましょう。',
       enter: function () { lg4Enter(3); },
@@ -2175,50 +2298,50 @@
     },
     /* ---- Scene 5：条件を整理し、ミスを防ぐ ---- */
     {
-      id: 'lg5-demorgan', unit: 'logic', scene: 5, dur: 10000, voiceAt: 0.3, subCues: [],
+      id: 'lg5-demorgan', unit: 'logic', scene: 5, dur: 10000, voiceAt: 0.3,
       speech: '「雨または強風、ではない」は、「雨でない、かつ、強風でない」と同じ。ド・モルガンの法則を使えば、複雑な条件をスッキリ整理してプログラムのバグを防げます。',
       enter: function () { lg5Enter(0); },
       tick: function (p, ms) { lg5Tick(0, ms); }
     },
     {
-      id: 'lg5-test', unit: 'logic', scene: 5, dur: 12900, voiceAt: 0.3, subCues: [],
-      speech: '条件の抜け漏れは、境界の数で試すと見つかります。ゼロ件、上限ちょうど、一つ超えた数。この三つを確かめるんです。',
+      id: 'lg5-test', unit: 'logic', scene: 5, dur: 14000, voiceAt: 0.3,
+      speech: '別の場面も見てみましょう。プログラムでは『五冊以下』を『五冊未満』と書き違えるなど、条件が切り替わる境目でバグが起きがちです。さっきの予算九百五十円のノートなら、中間の四冊だけでなく、最低数の境目やギリギリ買える五冊、一つ超えて買えない六冊といった『端の数』で必ずテストするんです。',
       enter: function () { lg5Enter(1); },
       tick: function (p, ms) { lg5Tick(1, ms); }
     },
     {
-      id: 'lg5-auto', unit: 'logic', scene: 5, dur: 10000, voiceAt: 0.3, subCues: [],
+      id: 'lg5-auto', unit: 'logic', scene: 5, dur: 10000, voiceAt: 0.3,
       speech: '車の自動ブレーキや医療の診断支援、データベースの高速検索まで。正確な条件の組み合わせが、安全な自動判断を支えているんです。',
       enter: function () { lg5Enter(2); },
       tick: function (p, ms) { lg5Tick(2, ms); }
     },
     /* ---- Scene 6：論理の力で迷わず選ぶ ---- */
     {
-      id: 'lg6-recap', unit: 'logic', scene: 6, dur: 14000, voiceAt: 0.3, subCues: [],
+      id: 'lg6-recap', unit: 'logic', scene: 6, dur: 12900, voiceAt: 0.3,
       speech: '検索のベン図、予算の不等式、反例と対偶、足し算の論理回路、条件の整理、安全な自動判定。どれも論理と条件が支えていました。',
       enter: function () { lg6Enter(0); },
       tick: function (p, ms) { lg6Tick(0, ms); }
     },
     {
-      id: 'lg6-kinds-1', unit: 'logic', scene: 6, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'lg6-kinds-1', unit: 'logic', scene: 6, dur: 16000, voiceAt: 0.3,
       speech: '論理と条件の使い方は、大きく五つあります。一つ目は、集合のかさなりでデータを正確に絞り込むこと。二つ目は、不等式で安全や予算のちょうどよい範囲を決めること。三つ目は、反例や対偶で主張の正しさを確かめること。',
       enter: function () { lg6Enter(1); },
       tick: function (p, ms) { lg6Tick(1, ms); }
     },
     {
-      id: 'lg6-kinds-2', unit: 'logic', scene: 6, dur: 13500, voiceAt: 0.3, subCues: [],
+      id: 'lg6-kinds-2', unit: 'logic', scene: 6, dur: 12400, voiceAt: 0.3,
       speech: '四つ目は、論理ゲートをつないでコンピュータの計算回路をつくること。五つ目は、複雑な条件を整理してプログラムや設計のミスを防ぐことです。',
       enter: function () { lg6Enter(2); },
       tick: function (p, ms) { lg6Tick(2, ms); }
     },
     {
-      id: 'lg6-many', unit: 'logic', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
+      id: 'lg6-many', unit: 'logic', scene: 6, dur: 26500, voiceAt: 0.3,
       speech: '条件を組み合わせて正しく判断する場面なら、なんでも。ネット検索、商品絞り込み、データベース、プログラム分岐、CPU回路、自動ブレーキ、信号機制御、エレベーター、予算設計、栄養バランス、薬の用量範囲、安全基準。バグ検証、法律の解釈、契約条件、医療トリアージ、迷惑フィルタ、アクセス権限、保険の適用、日程調整、試合の勝敗条件、パズル解法、AIルール、暗号回路。',
       enter: function () { lg6Enter(3); },
       tick: function (p, ms) { lg6Tick(3, ms); }
     },
     {
-      id: 'lg6-close', unit: 'logic', scene: 6, dur: 13500, voiceAt: 0.5, subCues: [],
+      id: 'lg6-close', unit: 'logic', scene: 6, dur: 11100, voiceAt: 0.5,
       speech: 'あいまいな言葉をスッキリした条件に変える力。論理の土台があれば、複雑な問題も迷わず一つずつ解きほぐせます。',
       enter: function () { lg6Enter(4); },
       tick: function (p, ms) { lg6Tick(4, ms); }

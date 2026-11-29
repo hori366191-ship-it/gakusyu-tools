@@ -13,21 +13,21 @@
   /*   audio/nemo/mn*.mp3 のサイズから算出。作り直したらここを更新する。   */
   /* ------------------------------------------------------------------ */
   var MN_AUDIO = {
-    'mn1-table': 11556, 'mn1-trans': 12924, 'mn1-mult': 10020,
-    'mn2-det': 14892, 'mn2-play': 9756, 'mn2-3d': 10272, 'mn2-inverse': 9732,
-    'mn3-graph': 15492, 'mn3-dijk': 10692, 'mn3-shortest-why': 8268, 'mn3-play': 6588,
-    'mn4-adj': 11028, 'mn4-pr': 10044, 'mn4-power': 10188, 'mn4-play': 7116,
-    'mn5-nn': 11556, 'mn5-learn': 7740, 'mn5-gpu': 12660,
-    'mn6-recap': 15108, 'mn6-kinds-1': 20148, 'mn6-kinds-2': 11148,
-    'mn6-many': 42252, 'mn6-close': 11868
+    'mn1-table': 12120, 'mn1-trans': 19728, 'mn1-mult': 13392,
+    'mn2-det': 12264, 'mn2-play': 9360, 'mn2-3d': 10752, 'mn2-inverse': 18552,
+    'mn3-graph': 19320, 'mn3-dijk': 20952, 'mn3-shortest-why': 10632, 'mn3-play': 6600,
+    'mn4-adj': 17520, 'mn4-pr': 16224, 'mn4-power': 8160, 'mn4-play': 7464,
+    'mn5-nn': 23040, 'mn5-learn': 13008, 'mn5-gpu': 14640,
+    'mn6-recap': 13680, 'mn6-kinds-1': 19848, 'mn6-kinds-2': 11856,
+    'mn6-many': 29352, 'mn6-close': 12720
   };
 
   /* 各ステップの設計尺（tick の進み具合を ms から決めるための定数） */
-  var MN1_DUR = [9000, 10500, 16000];
-  var MN2_DUR = [10000, 7500, 9000, 16000];
-  var MN3_DUR = [9500, 9500, 16000, 7500];
-  var MN4_DUR = [10000, 9500, 16000, 7500];
-  var MN5_DUR = [10500, 16000, 9500];
+  var MN1_DUR = [12700, 20300, 14000];
+  var MN2_DUR = [12900, 10000, 19200, 11400];
+  var MN3_DUR = [19900, 21600, 11200, 7200];
+  var MN4_DUR = [18100, 16800, 8100, 8800];
+  var MN5_DUR = [23600, 13600, 15200];
   var TAU2 = Math.PI * 2;
 
   /* ------------------------------------------------------------------ */
@@ -374,22 +374,28 @@
       else if (st1.u2 > 0.9) tag = '回転 35\u00B0';
       else if (st1.u1 > 0.9) tag = '拡大 1.7 倍';
       if (g.narrow) {
-        mnMatrixAt(g.mx, g.my, vals, a);
+        mnMatrixAt(g.mx, g.my, vals, a, { hi: function (r, c) { return c === 0 ? C.indigo : C.verm; } });
         if (tag) {
           text(tag, g.mx, g.my + H * 0.19, {
             size: mnAxisSize(), color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.36
           });
         }
+        text('左列＝横矢印、右列＝縦矢印の行き先', W * 0.5, H * 0.94, {
+          size: mnAxisSize(), color: C.light, alpha: a * 0.95, maxWidth: W * 0.94
+        });
       } else {
         text('A =', g.mx - W * 0.075, g.my, {
           size: mnNumSize(), align: 'right', color: C.ink, alpha: a, weight: 700, maxWidth: W * 0.1
         });
-        mnMatrixAt(g.mx + W * 0.012, g.my, vals, a);
+        mnMatrixAt(g.mx + W * 0.012, g.my, vals, a, { hi: function (r, c) { return c === 0 ? C.indigo : C.verm; } });
         if (tag) {
           text(tag, g.mx + W * 0.012, g.my + H * 0.115, {
             size: mnNumSize(), color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.4
           });
         }
+        text('左の列(藍)＝横の矢印の行き先 ／ 右の列(朱)＝縦の矢印の行き先', W * 0.5, H * 0.945, {
+          size: mnAxisSize(), color: C.ink, alpha: a * 0.92, weight: 700, maxWidth: W * 0.94
+        });
       }
       mnHeading(['4つの数字を変えるだけで', '拡大・回転・せん断'], a * 0.9, H * 0.035);
 
@@ -497,7 +503,8 @@
     }
 
     if (p > 0.72) {
-      var msg = narrow ? 'かける順番は1つの行列にまとまる' : 'S してから R も、P を1回かけるのと同じ';
+      var msg = narrow ? '回転→拡大も1つに（右側のRから先に適用）'
+        : 'R（回転）してから S（拡大）も、P を1回かけるのと同じ（右側のRから先に適用）';
       text(msg, W / 2, H * 0.955, {
         size: mnNumSize(), weight: 700, alpha: a * mnCue(p, 0.72, 0.86), maxWidth: W * 0.94
       });
@@ -570,23 +577,33 @@
       ];
       mnGrid(g, MM, a * mnCue(p, 0.02, 0.28), 3);
       mnSquare(MM, g, a * mnCue(p, 0.10, 0.42), false);
-      mnHouse(MM, g, a * mnCue(p, 0.30, 0.56), 861);
-      mnBasis(MM, g, a * mnCue(p, 0.24, 0.5) * 0.9);
+      mnHouse(g, MM, a * mnCue(p, 0.30, 0.56), 861);
+      mnBasis(g, MM, a * mnCue(p, 0.24, 0.5) * 0.9);
+      var sp = g.narrow ? Math.max(13, mnAxisSize() * 1.35) : mnNumSize() * 1.55;
+      var fsF = g.narrow ? mnAxisSize() : mnNumSize();
       if (g.narrow) {
         mnMatrixAt(g.mx, g.my - H * 0.02, [['1.4', '0.6'], ['0.3', '1.2']], a * mnCue(p, 0.02, 0.2), { seed: 886 });
+        text('a=1.4, b=0.6 / c=0.3, d=1.2', W * 0.5, yF - sp * 0.95, {
+          size: as, color: C.light, alpha: a * mnCue(p, 0.15, 0.35), maxWidth: W * 0.94
+        });
       } else {
         text('A =', g.mx - W * 0.075, g.my, {
           size: mnNumSize(), align: 'right', alpha: a * mnCue(p, 0.02, 0.2), weight: 700, maxWidth: W * 0.1
         });
         mnMatrixAt(g.mx + W * 0.012, g.my, [['1.4', '0.6'], ['0.3', '1.2']], a * mnCue(p, 0.02, 0.2), { seed: 886 });
+        /* a, b, c, d の対応をすぐ下に添えて ad - bc を一目で読めるように */
+        text('左上 a=1.4 ／ 右上 b=0.6', g.mx + W * 0.012, g.my + H * 0.125, {
+          size: as, color: C.indigo, alpha: a * mnCue(p, 0.12, 0.32), weight: 700, maxWidth: W * 0.34
+        });
+        text('左下 c=0.3 ／ 右下 d=1.2', g.mx + W * 0.012, g.my + H * 0.17, {
+          size: as, color: C.verm, alpha: a * mnCue(p, 0.12, 0.32), weight: 700, maxWidth: W * 0.34
+        });
       }
       var f1 = mnCue(p, 0.42, 0.60);
       var f2 = mnCue(p, 0.58, 0.74);
       var f3 = mnCue(p, 0.72, 0.88);
-      var sp = g.narrow ? Math.max(13, mnAxisSize() * 1.35) : mnNumSize() * 1.55;
-      var fsF = g.narrow ? mnAxisSize() : mnNumSize();
       if (f1 > 0.01) {
-        text('det A = ad \u2212 bc', W * 0.5, yF, {
+        text('行列式 det A = a\u00D7d \u2212 b\u00D7c', W * 0.5, yF, {
           size: fsF + (g.narrow ? 0 : 0.4), weight: 700, alpha: a * f1, maxWidth: W * 0.94
         });
       }
@@ -609,7 +626,7 @@
       mnGrid(g, M, a, 3);
       mnSquare(M, g, a * 0.62, s < 0);
       mnHouse(g, M, a, 872);
-      mnBasis(M, g, a * 0.9);
+      mnBasis(g, M, a * 0.9);
 
       var matVals = [[mnF1(s), '0.4'], ['0', '1.0']];
       var detStr = mnF1(s * 1.0 - 0.4 * 0);
@@ -648,9 +665,60 @@
           color: (Math.abs(s) < 0.05 || s < 0) ? C.verm : C.ink, maxWidth: W * 0.94
         });
       }
+      /* 体験でも見出しと行列式の前提を常設する */
+      mnHeading(g.narrow ? ['s で形と面積の倍率が変わる'] : ['行列の数字 s で、形と面積の倍率が変わる'],
+        a * 0.9, H * (g.narrow ? 0.025 : 0.03));
+      text('条件：元の正方形（面積 1）が何倍になるか ＝ 行列式 det A = ad \u2212 bc',
+        W * 0.5, H * (g.narrow ? 0.175 : 0.105), {
+          size: g.narrow ? as : Math.max(14, as), color: C.indigo, weight: 700, alpha: a, maxWidth: W * 0.94
+        });
 
     } else if (step === 2) {
-      /* 3D -> 2D：立方体を変換行列で平らな画面へ */
+      /* 逆行列：Aで1.5倍に広げた形を、逆行列 A⁻¹ で元の1倍の正方形へ戻す */
+      var inv = mnCue(p, 0.12, 0.66);
+      var M0 = MN2_A;
+      var t = inv;
+      /* 実際の見え方：A の変形を t だけ戻す（面積 1.5倍 → 1.0倍の正方形へ） */
+      var back = [
+        M0[0] + (1 - M0[0]) * t, M0[1] * (1 - t),
+        M0[2] * (1 - t), M0[3] + (1 - M0[3]) * t
+      ];
+      var curArea = back[0] * back[3] - back[1] * back[2];
+      mnGrid(g, back, a * 0.9, 3);
+      mnSquare(back, g, a * 0.6, false);
+      mnHouse(g, back, a, 893);
+      mnBasis(g, back, a * 0.85);
+
+      if (g.narrow) {
+        mnValueStrip([
+          'A で面積 1.5 倍 → 逆行列 A\u207B\u00B9 で元の 1.0 倍へ',
+          '現在の面積：' + mnF2(curArea) + ' 倍'
+        ], a * mnCue(p, 0.02, 0.2), H * 0.18);
+      } else {
+        text('A\u207B\u00B9 =', W * 0.13, H * 0.34, {
+          size: mnNumSize(), align: 'right', alpha: a * mnCue(p, 0.02, 0.2), weight: 700, maxWidth: W * 0.12
+        });
+        mnMatrixAt(W * 0.28, H * 0.34, [['0.80', '\u22120.40'], ['\u22120.20', '0.93']],
+          a * mnCue(p, 0.06, 0.26), { seed: 888 });
+        text('A（面積 1.5 倍）を元に戻す逆行列', W * 0.23, H * 0.49, {
+          size: as, color: C.indigo, alpha: a * mnCue(p, 0.10, 0.30), weight: 700, maxWidth: W * 0.38
+        });
+        text('現在の面積：' + mnF2(curArea) + ' 倍', W * 0.23, H * 0.56, {
+          size: mnNumSize(), color: C.verm, alpha: a * mnCue(p, 0.10, 0.30), weight: 700, maxWidth: W * 0.36
+        });
+        text('※面積 0 で潰れると、元に戻せない', W * 0.23, H * 0.63, {
+          size: as, color: C.light, alpha: a * mnCue(p, 0.20, 0.45), maxWidth: W * 0.38
+        });
+      }
+      if (p > 0.64) {
+        text('A\u207B\u00B9 をかけると、元の 1 倍の正方形にぴったり戻る', W / 2, H * (g.narrow ? 0.955 : 0.88), {
+          size: mnNumSize(), weight: 700, color: C.verm, alpha: a * mnCue(p, 0.64, 0.80), maxWidth: W * 0.94
+        });
+      }
+      mnHeading(['行列式が 0 でなければ、逆行列で元の形へ戻せる'], a * 0.9, H * 0.045);
+
+    } else {
+      /* 3D -> 2D：左の3D立方体を、右の平らな画面へ同じ立方体の2D投影として写す */
       var phi = TAU2 * (0.10 + 0.75 * p);
       var cxc = W * (g.narrow ? 0.28 : 0.27), cyc = H * (g.narrow ? 0.56 : 0.58);
       var sz = Math.min(W * (g.narrow ? 0.10 : 0.09), H * 0.16);
@@ -658,104 +726,60 @@
         [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]];
       var E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4],
         [0, 4], [1, 5], [2, 6], [3, 7]];
-      var prj = [];
+      var prj = [], proj2d = [];
+      /* 右：平らな画面フレーム */
+      var fx0 = W * (g.narrow ? 0.52 : 0.56), fx1 = Math.min(W * 0.94, mnRight());
+      var fy0 = H * (g.narrow ? 0.30 : 0.32), fy1 = H * (g.narrow ? 0.72 : 0.74);
+      var cx2 = (fx0 + fx1) / 2, cy2 = (fy0 + fy1) / 2;
+      var sz2 = Math.min((fx1 - fx0) * 0.26, (fy1 - fy0) * 0.28);
+
       for (i = 0; i < 8; i++) {
-        var cp = Math.cos(phi), sp = Math.sin(phi);
-        var X = V[i][0] * cp + V[i][2] * sp;
-        var Z = -V[i][0] * sp + V[i][2] * cp;
+        var cp = Math.cos(phi), sp2 = Math.sin(phi);
+        var X = V[i][0] * cp + V[i][2] * sp2;
+        var Z = -V[i][0] * sp2 + V[i][2] * cp;
         var tilt = 0.42;
         var Y = V[i][1] * Math.cos(tilt) - Z * Math.sin(tilt);
         var Z2 = V[i][1] * Math.sin(tilt) + Z * Math.cos(tilt);
         var per = 1 / (1 + Z2 * 0.26);
         prj.push([cxc + X * sz * per, cyc - Y * sz * per]);
+        proj2d.push([cx2 + X * sz2 * per, cy2 - Y * sz2 * per]);
       }
       for (i = 0; i < E.length; i++) {
         inkPts([prj[E[i][0]], prj[E[i][1]]], {
-          color: C.ink, width: Math.max(1.2, 1.5 * f), jitter: 0.25, seed: 900 + i, alpha: a * 0.9
+          color: C.ink, width: Math.max(1.3, 1.6 * f), jitter: 0.22, seed: 900 + i, alpha: a * 0.9
         });
       }
-      /* 右：平らな画面フレーム */
-      var fx0 = W * (g.narrow ? 0.52 : 0.56), fx1 = Math.min(W * 0.94, mnRight());
-      var fy0 = H * (g.narrow ? 0.30 : 0.32), fy1 = H * (g.narrow ? 0.72 : 0.74);
-      inkPts([[fx0, fy0], [fx1, fy0], [fx1, fy1], [fx0, fy1], [fx0, fy0]], {
-        color: C.indigo, width: Math.max(1.4, 1.8 * f), jitter: 0.25, seed: 920, alpha: a * 0.9
+      text('3D の立方体', cxc, cyc + sz * 1.65, {
+        size: as, color: C.ink, alpha: a * 0.9, weight: 700, maxWidth: W * 0.34
       });
-      /* 投影（立方体の頂点から画面へ破線） */
-      var litFrac = mnCue(p, 0.16, 0.62);
+
+      inkPts([[fx0, fy0], [fx1, fy0], [fx1, fy1], [fx0, fy1], [fx0, fy0]], {
+        color: C.indigo, width: Math.max(1.4, 1.8 * f), jitter: 0.22, seed: 920, alpha: a * 0.9
+      });
+      /* 投影（左の立方体の8頂点 → 右の画面上の対応する8頂点へ破線） */
+      var litFrac = mnCue(p, 0.14, 0.56);
       for (i = 0; i < 8; i++) {
-        var tgt = [fx0 + (fx1 - fx0) * (0.22 + 0.56 * (i % 4) / 3),
-          fy0 + (fy1 - fy0) * (0.28 + 0.44 * Math.floor(i / 4))];
         if (i / 8 > litFrac) continue;
-        inkPts([prj[i], tgt], {
-          color: C.light, width: 1, jitter: 0.1, seed: 930 + i, alpha: a * 0.45, dash: [4, 4]
+        inkPts([prj[i], proj2d[i]], {
+          color: C.light, width: 1, jitter: 0.1, seed: 930 + i, alpha: a * 0.42, dash: [4, 4]
         });
       }
-      var flat = mnCue(p, 0.40, 0.78);
+      /* 右の画面上に写った立方体の2D投影（朱） */
+      var flat = mnCue(p, 0.34, 0.72);
       if (flat > 0.01) {
-        var cx2 = (fx0 + fx1) / 2, cy2 = (fy0 + fy1) / 2;
-        var hw = (fx1 - fx0) * 0.24, hh = (fy1 - fy0) * 0.30;
-        /* 平らな画面に写った家（2D の絵） */
-        inkPts([
-          [cx2 - hw, cy2 + hh], [cx2 - hw, cy2 - hh * 0.25],
-          [cx2, cy2 - hh], [cx2 + hw, cy2 - hh * 0.25],
-          [cx2 + hw, cy2 + hh], [cx2 - hw, cy2 + hh]
-        ], {
-          color: C.verm, width: Math.max(1.5, 1.9 * f), jitter: 0.22, seed: 941, alpha: a * flat
-        });
-        text('画面（平ら）', (fx0 + fx1) / 2, fy0 - as * 1.2, {
-          size: as, color: C.indigo, alpha: a * flat, maxWidth: (fx1 - fx0) * 1.2
+        for (i = 0; i < E.length; i++) {
+          inkPts([proj2d[E[i][0]], proj2d[E[i][1]]], {
+            color: C.verm, width: Math.max(1.5, 1.9 * f), jitter: 0.18, seed: 941 + i, alpha: a * flat
+          });
+        }
+        text('画面（平らな 2D 投影）', cx2, fy0 - as * 1.2, {
+          size: as, color: C.indigo, alpha: a * flat, weight: 700, maxWidth: (fx1 - fx0) * 1.2
         });
       }
       mnValueStrip([
-        g.narrow ? '4\u00D74 行列で 3D \u2192 2D' : '4\u00D74 の行列で、3D の立体を平らな画面へ投影'
+        g.narrow ? '行列のかけ算で 3D \u2192 2D' : '行列のかけ算で、3D の立体を平らな画面へ投影する'
       ], a, g.narrow ? H * 0.14 : H * 0.10);
       mnHeading(['ゲームもCGも、画面へ写すのは行列'], a * 0.9, H * (g.narrow ? 0.78 : 0.045));
-
-    } else {
-      /* 逆行列：平行四辺形を正方形へ戻す */
-      var inv = mnCue(p, 0.10, 0.62);
-      var M0 = MN2_A;
-      /* 逆行列を少しずつかける（A^{-1} の t 乗に相当する見え方） */
-      var t = inv;
-      var IA = [MN2_A[3] / MN2_DET, -MN2_A[1] / MN2_DET, -MN2_A[2] / MN2_DET, MN2_A[0] / MN2_DET];
-      var MM2 = [
-        1 + (IA[0] - 1) * t, IA[1] * t,
-        IA[2] * t, 1 + (IA[3] - 1) * t
-      ];
-      /* 実際の見え方：A の変形を t だけ戻す（正方形へ） */
-      var back = [
-        M0[0] + (1 - M0[0]) * t, M0[1] * (1 - t),
-        M0[2] * (1 - t), M0[3] + (1 - M0[3]) * t
-      ];
-      mnGrid(g, back, a * 0.9, 3);
-      mnSquare(back, g, a * 0.6, false);
-      mnHouse(g, back, a, 893);
-      mnBasis(back, g, a * 0.8);
-
-      var yF2 = g.narrow ? H * 0.30 : H * 0.24;
-      if (g.narrow) {
-        mnValueStrip([
-          'A\u207B\u00B9 = (1/detA)\u00D7[[d, \u2212b], [\u2212c, a]]',
-          '= 0.67\u00D7[[1.2, \u22120.6], [\u22120.3, 1.4]]'
-        ], a * mnCue(p, 0.02, 0.2), H * 0.20);
-      } else {
-        text('A\u207B\u00B9 =', W * 0.13, H * 0.30, {
-          size: mnNumSize(), align: 'right', alpha: a * mnCue(p, 0.02, 0.2), weight: 700, maxWidth: W * 0.12
-        });
-        mnMatrixAt(W * 0.30, H * 0.30, [['0.80', '\u22120.40'], ['\u22120.20', '0.93']],
-          a * mnCue(p, 0.06, 0.26), { seed: 888 });
-        mnValueStrip([
-          'A\u207B\u00B9 = (1 / det A) \u00D7 [[d, \u2212b], [\u2212c, a]]',
-          '= (1/1.5) \u00D7 [[1.2, \u22120.6], [\u22120.3, 1.4]]'
-        ], a * mnCue(p, 0.10, 0.30), H * 0.62);
-      }
-      if (p > 0.66) {
-        text('A\u207B\u00B9 をかけると、元の正方形に戻る', W / 2, H * (g.narrow ? 0.955 : 0.88), {
-          size: mnNumSize(), weight: 700, alpha: a * mnCue(p, 0.66, 0.82), maxWidth: W * 0.94
-        });
-      }
-      mnHeading(['行列式が 0 でなければ、逆行列で戻せる'], a * 0.9, H * 0.045);
-      if (yF2 < 0) return;
     }
   }
 
@@ -840,16 +864,16 @@
           seed: 950 + i, alpha: edgeA
         });
       }
-      /* 重み（狭幅は小さめの文字で、辺から離す） */
+      /* 重み（狭幅は小さめの文字で、辺から離す。「分」を明記） */
       var mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
       var dx = p1[0] - p0[0], dy = p1[1] - p0[1];
       var len = Math.max(1, Math.sqrt(dx * dx + dy * dy));
       var nx = -dy / len, ny = dx / len;
-      var wfs = g.narrow ? Math.max(8.5, as * 0.86) : as;
-      var off = (e[3] || 1) * (wfs * 1.15 + 3);
-      text(String(e[2]), mx + nx * off, my + ny * off, {
+      var wfs = g.narrow ? Math.max(9.5, as * 0.90) : as;
+      var off = (e[3] || 1) * (wfs * 1.2 + 4);
+      text(String(e[2]) + '分', mx + nx * off, my + ny * off, {
         size: wfs, weight: 700, color: hi ? C.verm : C.ink,
-        alpha: a * (hi ? opt.path : 0.9), maxWidth: W * 0.12
+        alpha: a * (hi ? opt.path : 0.9), maxWidth: W * 0.16
       });
     }
     /* 頂点 */
@@ -868,10 +892,10 @@
       ctx.fill();
       ctx.stroke();
       ctx.restore();
-      /* 円の中は「暫定距離」（確定したら白抜き文字）、名前は円の上 */
+      /* 円の中は「暫定距離」（未到達は「?」、確定したら白抜き文字）、名前は円の上 */
       var dv = st.d[i];
       if (dv != null || !g.narrow) {
-        text((dv == null) ? '\u221E' : String(dv), p0[0], p0[1] + 0.5, {
+        text((dv == null) ? '?' : String(dv), p0[0], p0[1] + 0.5, {
           size: Math.max(10, Math.min(mnNumSize(), g.rad * 0.88)),
           weight: 700,
           color: fixed ? '#FBF9F2' : ((dv == null) ? C.light : C.indigo),
@@ -937,42 +961,82 @@
       if (netA > 0.01) {
         mn3Graph(g, a, { edgeA: netA * 0.9, state: MN3_STATES[0], showDist: distA > 0.01, distA: distA });
       }
-      text(g.narrow ? '駅＝点、道＝線' : '交差点＝点、道路＝線', W * 0.5, H * 0.955, {
+      if (distA > 0.01) {
+        text('線の数字＝移動時間（分） ／ ？＝未到達（\u221E）', W * 0.5, H * (g.narrow ? 0.17 : 0.12), {
+          size: as, color: C.indigo, alpha: a * distA, weight: 700, maxWidth: W * 0.94
+        });
+      }
+      text(g.narrow ? '駅＝点、道＝線（数字は分）' : '交差点＝点、道路＝線（数字はかかる時間）', W * 0.5, H * 0.955, {
         size: mnNumSize(), weight: 700, alpha: a * netA, maxWidth: W * 0.94
       });
       mnHeading(['点と線に置き換えると、つながりだけが見える'], a * 0.9, H * 0.045);
 
     } else if (step === 1) {
-      /* ダイクストラ：S から近い順に確定していく */
-      var kk = Math.min(6, Math.floor(mnCue(p, 0.06, 0.94) * 6.999));
+      /* ダイクストラ：各探索ステップをゆっくり見せ、「より短い道で書き換える」瞬間を明示 */
+      var kk = 0;
+      if (p < 0.14) kk = 0;
+      else if (p < 0.34) kk = 1;      /* S(0)確定 → B:2分, A:4分 */
+      else if (p < 0.58) kk = 2;      /* B(2)確定 → Aを 4分→3分 に書き換え！ */
+      else if (p < 0.80) kk = 3;      /* A(3)確定 → Dを 9分→5分 に書き換え！ */
+      else if (p < 0.92) kk = 4;      /* D(5)確定 → Cを 8分→6分、G:9分 */
+      else kk = 6;                    /* ゴール G=9分 確定 */
       var stt = MN3_STATES[kk];
-      mn3Graph(g, a, { state: stt, showDist: true });
-      var line = g.narrow
-        ? ['ステップ ' + kk + ' ／ 確定 ' + (kk === 0 ? 'なし' : MN3_NAMES[stt.fx[stt.fx.length - 1]] + '(' + stt.d[stt.fx[stt.fx.length - 1]] + ')')]
-        : ['ステップ ' + kk + ' ／ 確定：' + (kk === 0 ? 'なし' : stt.fx.map(function (i) { return MN3_NAMES[i] + '(' + stt.d[i] + ')'; }).join(' '))];
-      mnValueStrip(line, a, g.narrow ? H * 0.16 : H * 0.10);
-      text('近い点から順に、距離を確定していく', W * 0.5, H * 0.955, {
+      mn3Graph(g, a, { state: stt, showDist: true, path: kk === 6 ? 1 : 0 });
+      var stepMsg = [
+        'S = 0 分からスタート（他は ？＝未到達）',
+        'S から隣へ：B = 2 分、A = 4 分',
+        '一番近い B(2分) を確定 → A を 4分→3分 に書き換え！',
+        '次に近い A(3分) を確定 → D を 9分→5分 に書き換え！',
+        'D(5分) を確定 → C を 8分→6分 に書き換え、G = 9分',
+        '',
+        'ゴール G = 9 分が確定！（S→B→A→D→G）'
+      ][kk];
+      mnValueStrip([
+        { text: stepMsg, size: mnNumSize(), color: (kk === 2 || kk === 3 || kk === 6) ? C.verm : C.ink },
+        { text: '丸の中＝Sからの合計時間（？は未到達）／線の数字＝移動時間', size: g.narrow ? as : Math.max(14, as), color: C.indigo }
+      ], a, g.narrow ? H * 0.14 : H * 0.095);
+      text('近い順に確定し、より短い道を見つけたら数字を書き換える', W * 0.5, H * 0.955, {
         size: mnNumSize(), weight: 700, alpha: a, maxWidth: W * 0.94
       });
-      mnHeading(['カーナビの技：近い順に確定する'], a * 0.9, H * 0.045);
+      mnHeading(['カーナビの技：近い順に確定＆書き換え'], a * 0.9, H * 0.045);
 
     } else if (step === 2) {
-      /* なぜ近い順でよいのか：未確定の頂点との比較 */
-      var st2 = MN3_STATES[3];
-      mn3Graph(g, a, { state: st2, showDist: true });
-      var rv = mnCue(p, 0.10, 0.70);
-      var yB = g.narrow ? H * 0.18 : H * 0.16;
-      mnValueStrip([
-        { text: 'A は 3 分で確定（S\u2192B\u2192A = 2+1）', size: mnNumSize() },
-        { text: 'D = min(9, 3 + 2) = 5 ／ C = min(\u221E, 3 + 5) = 8', size: mnNumSize() }
+      /* なぜ近い順でよいのか：一番近い B(2分) と遠い道 A(4分以上) を図と声で100%同期 */
+      var g2 = g.narrow ? { narrow: g.narrow, x0: g.x0, x1: g.x1, y0: H * 0.44, y1: H * 0.90, rad: g.rad } : g;
+      var st2 = MN3_STATES[1]; /* S(0)確定、B=2分、A=4分 */
+      mn3Graph(g2, a, { state: st2, showDist: true });
+      /* S→B（2分：朱の太線）と S→A（4分：藍の破線）を強調 */
+      var pS = mn3Pt(0, g2), pA = mn3Pt(1, g2), pB = mn3Pt(2, g2);
+      var rv = mnCue(p, 0.08, 0.60);
+      if (rv > 0.01) {
+        inkPts([pS, pB], {
+          color: C.verm, width: Math.max(3.2, 4.4 * f), jitter: 0.16, seed: 970, alpha: a * rv
+        });
+        inkPts([pS, pA], {
+          color: C.indigo, width: Math.max(2.2, 2.8 * f), jitter: 0.16, seed: 971, alpha: a * rv * 0.85, dash: [6, 4]
+        });
+        inkPts([pA, pB], {
+          color: C.indigo, width: Math.max(1.8, 2.2 * f), jitter: 0.16, seed: 972, alpha: a * rv * 0.75, dash: [5, 5]
+        });
+      }
+      var yHeadEnd = mnHeading(['一番近い B（2分）より短い回り道はない', 'だから近い順に確定してよい'],
+        a * 0.9, g.narrow ? H * 0.015 : H * 0.045);
+      var yB = g.narrow ? (yHeadEnd + 1) : H * 0.12;
+      var yNext = mnValueStrip([
+        { text: '一番近い B は 2 分 ／ 別の候補 A はすでに 4 分', size: g.narrow ? as : mnNumSize(), color: C.ink },
+        { text: 'A（4分以上）を経由して B へ戻っても、必ず 2分 より長い！', size: g.narrow ? as : mnNumSize(), color: C.verm }
       ], a * rv, yB);
-      if (p > 0.62) {
-        pill(['確定した点から伸ばす道が、いちばん短い'], W * 0.5, g.narrow ? H * 0.90 : H * 0.90, {
-          size: mnNumSize(), alpha: a * mnCue(p, 0.62, 0.78), maxW: W * 0.9,
+      /* 図の読み方凡例はステップ全体で常設する */
+      text('丸の中＝Sからの合計時間（？は未到達）／線の数字＝移動時間',
+        W * 0.5, yNext + (g.narrow ? as * 0.55 : Math.max(14, as) * 0.65), {
+          size: g.narrow ? as : Math.max(14, as), color: C.indigo, weight: 700, alpha: a, maxWidth: W * 0.94
+        });
+      if (p > 0.56) {
+        pill(['他の道から戻っても 2分 より短くならない → B(2分) を確定！'], W * 0.5, H * 0.90, {
+          size: mnNumSize(), alpha: a * mnCue(p, 0.56, 0.76), maxW: W * 0.94,
           border: 'rgba(217,78,65,.35)', color: C.verm
         });
       }
-      mnHeading(['遠回りして近づく道はない', 'だから近い順で確定してよい'], a * 0.9, H * 0.045);
 
     } else {
       /* 体験：k を動かす */
@@ -984,12 +1048,15 @@
       var txt = 'k = ' + k2 + ' ／ ' +
         (cur == null ? 'S = 0 から開始' : MN3_NAMES[cur] + ' = ' + st3.d[cur] + ' 分で確定');
       if (k2 === 6) txt = 'k = 6 ／ 最短経路 S\u2192B\u2192A\u2192D\u2192G = 9 分';
-      mnValueStrip([txt], a, g.narrow ? H * 0.16 : H * 0.10);
+      mnValueStrip([
+        { text: txt, size: mnNumSize(), color: k2 === 6 ? C.verm : C.ink },
+        { text: '丸の中＝Sからの合計時間（？は未到達）／線の数字＝移動時間', size: g.narrow ? as : Math.max(14, as), color: C.indigo }
+      ], a, g.narrow ? H * 0.135 : H * 0.10);
       text('S \u2192 B \u2192 A \u2192 D \u2192 G（2+1+2+4 = 9 分）', W * 0.5, H * 0.955, {
         size: mnNumSize(), weight: 700, color: k2 === 6 ? C.verm : C.light,
         alpha: a, maxWidth: W * 0.94
       });
-      if (k2 < 6) mnHeading(['スライダーで、確定していく順を見る'], a * 0.9, H * 0.045);
+      if (k2 < 6) mnHeading(['スライダーで、確定していく順を見る'], a * 0.9, g.narrow ? H * 0.035 : H * 0.045);
     }
     if (f < 0) return;
   }
@@ -1125,23 +1192,29 @@
     var cx = W * 0.75, cy = H * 0.55;
     var rows = 4, cols = 4, r, c;
     if (alpha <= 0.01) return;
-    /* 列・行の見出し（カッコの外側） */
+    /* 列・行の見出し（カッコの外側：列＝出発、行＝到着を明示） */
+    text('出発（から）', cx, cy - rg * 2.95, {
+      size: mnAxisSize(), color: C.indigo, alpha: alpha * 0.95, weight: 700, maxWidth: W * 0.30
+    });
     for (c = 0; c < cols; c++) {
-      text(MN4_NAMES[c], cx + (c - 1.5) * cg, cy - rg * 2.25, {
-        size: fs * 0.92, align: 'center', color: C.light, alpha: alpha, maxWidth: cg
+      text(MN4_NAMES[c], cx + (c - 1.5) * cg, cy - rg * 2.20, {
+        size: fs * 0.92, align: 'center', color: C.indigo, alpha: alpha, weight: 700, maxWidth: cg
       });
     }
+    text('到着', cx - cg * 2.15, cy - rg * 2.20, {
+      size: mnAxisSize() * 0.9, color: C.light, alpha: alpha * 0.9, maxWidth: cg * 1.4
+    });
     for (r = 0; r < rows; r++) {
       text(MN4_NAMES[r], cx - cg * 2.15, cy + (r - 1.5) * rg, {
-        size: fs * 0.92, align: 'center', color: C.light, alpha: alpha, maxWidth: cg
+        size: fs * 0.92, align: 'center', color: C.light, alpha: alpha, weight: 700, maxWidth: cg
       });
     }
     mnMatrixAt(cx, cy, Mvals, alpha, {
       size: fs, colGap: cg, rowGap: rg, seed: 994,
       hi: function (rr, cc) { return hi ? hi(rr, cc) : null; }
     });
-    text('遷移行列 M（列の和が1）', cx, cy + rg * 2.5, {
-      size: mnAxisSize(), alpha: alpha, color: C.light, maxWidth: W * 0.34
+    text('つながり行列 M（各列の合計＝1）', cx, cy + rg * 2.5, {
+      size: mnAxisSize(), alpha: alpha, color: C.light, maxWidth: W * 0.36
     });
   }
 
@@ -1151,32 +1224,33 @@
     var p = S.mn4P || 0;
     var g = mn4Geo();
     var f = mnF();
+    var as = mnAxisSize();
 
     if (step === 0) {
-      /* リンク図と遷移行列の対応 */
-      var lk = mnCue(p, 0.10, 0.62);
-      var ma = mnCue(p, 0.34, 0.80);
-      mn4DrawGraph(g, a, { p: [0.25, 0.25, 0.25, 0.25], linkOn: lk });
+      /* リンク図とつながり行列の対応（Aから2か所へリンク → 0.5 ずつ） */
+      var lk = mnCue(p, 0.10, 0.56);
+      var ma = mnCue(p, 0.30, 0.72);
+      mn4DrawGraph(g, a, { p: [0.25, 0.25, 0.25, 0.25], linkOn: lk, hiNode: 0 });
       if (!g.narrow) {
         mn4DrawMatrix(g, a, [
           ['0', '0', '0.5', '0'],
           ['0.5', '0', '0', '0'],
           ['0.5', '1', '0', '1'],
           ['0', '0', '0.5', '0']
-        ], a * ma, function (r, c) { return (r === 1 && c === 0) ? C.verm : null; });
-        if (p > 0.66) {
-          text('つながっていれば数字、なければ 0', W * 0.74, H * 0.86, {
-            size: mnAxisSize(), alpha: a * mnCue(p, 0.66, 0.82), maxWidth: W * 0.32
+        ], a * ma, function (r, c) { return (c === 0 && (r === 1 || r === 2)) ? C.verm : null; });
+        if (p > 0.55) {
+          text('Aから2か所(B, C)へ分かれる → 半分ずつの 0.5', W * 0.74, H * 0.87, {
+            size: mnAxisSize(), color: C.verm, weight: 700, alpha: a * mnCue(p, 0.55, 0.78), maxWidth: W * 0.44
           });
         }
       } else {
-        mnValueStrip(['A\u2192B, C ／ B\u2192C ／ C\u2192A, D ／ D\u2192C',
-          '列の和が 1 の 4\u00D74 行列 M'], a * ma, H * 0.10);
+        mnValueStrip(['Aから2か所(B, C)へ → 半分ずつの 0.5',
+          'つながりがなければ 0 を書き込む'], a * ma, H * 0.10);
       }
       mnHeading(['リンクの地図は、そのまま行列になる'], a * 0.9, H * 0.045);
 
     } else if (step === 1) {
-      /* ページランク：粒が流れて C に集まる（重要度も少しずつ動かす） */
+      /* ページランク：最初の点数(25%ずつ)に M を何度もかけると C に集まる */
       var t1 = Math.min(6, Math.round(mnCue(p, 0.12, 0.92) * 6));
       var pv = mn4P(t1);
       mn4DrawGraph(g, a, { p: pv, hiNode: 2 });
@@ -1199,8 +1273,8 @@
           ctx.restore();
         }
       }
-      mnValueStrip([g.narrow ? 'リンクが集まる C が中心的'
-        : 'M を ' + t1 + ' 回かける ／ ' + MN4_NAMES.map(function (n3, i3) {
+      mnValueStrip([g.narrow ? '最初の点数(25%ずつ)に M を ' + t1 + ' 回かける'
+        : '最初の点数(25%ずつ)に M を ' + t1 + ' 回かける ／ ' + MN4_NAMES.map(function (n3, i3) {
           return n3 + ' ' + Math.round(pv[i3] * 100) + '%';
         }).join(' ')],
         a, H * 0.10);
@@ -1210,51 +1284,9 @@
         ['0.5', '1', '0', '1'],
         ['0', '0', '0.5', '0']
       ], a * 0.5, null);
-      mnHeading(['検索順位は、この行列を何度もかけて決める'], a * 0.9, H * 0.045);
+      mnHeading(['検索順位は、最初の点数に行列を何度もかけて決める'], a * 0.9, H * 0.045);
 
     } else if (step === 2) {
-      /* M と M^2：2歩のつながり */
-      var nw = W < 620;
-      var fsm = clamp(W * 0.021, 12, 20);
-      var cg2 = fsm * 2.5, rg2 = fsm * 1.75;
-      var m1x = nw ? W * 0.27 : W * 0.25, m2x = nw ? W * 0.72 : W * 0.70;
-      var my1 = nw ? H * 0.42 : H * 0.44;
-      var rv1 = mnCue(p, 0.04, 0.24), rv2 = mnCue(p, 0.34, 0.60), rv3 = mnCue(p, 0.58, 0.82);
-
-      text('M', m1x, my1 - rg2 * 2.3, { size: mnNumSize(), alpha: a * rv1, weight: 700, maxWidth: W * 0.1 });
-      mnMatrixAt(m1x, my1, [
-        ['0', '0', '0.5', '0'],
-        ['0.5', '0', '0', '0'],
-        ['0.5', '1', '0', '1'],
-        ['0', '0', '0.5', '0']
-      ], a * rv1, { size: fsm, colGap: cg2, rowGap: rg2, seed: 995 });
-      text('1歩で届く先', m1x, my1 + rg2 * 2.7, {
-        size: mnAxisSize(), color: C.light, alpha: a * rv1, maxWidth: W * 0.3
-      });
-
-      text('\u00D7', (m1x + m2x) / 2, my1, {
-        size: mnNumSize() * 1.3, alpha: a * rv2, weight: 700
-      });
-      text('M\u00B2', m2x, my1 - rg2 * 2.3, { size: mnNumSize(), alpha: a * rv2, weight: 700, maxWidth: W * 0.12 });
-      mnMatrixAt(m2x, my1, [
-        ['0.25', '0.50', '0', '0.50'],
-        ['0', '0', '0.25', '0'],
-        ['0.50', '0', '0.75', '0'],
-        ['0.25', '0.50', '0', '0.50']
-      ], a * rv2, { size: fsm, colGap: cg2, rowGap: rg2, seed: 996 });
-      text('2歩で届く先', m2x, my1 + rg2 * 2.7, {
-        size: mnAxisSize(), color: C.light, alpha: a * rv2, maxWidth: W * 0.3
-      });
-
-      if (rv3 > 0.01) {
-        var lines = nw
-          ? ['1歩：A\u2192B, C', '2歩：A\u2192C が 0.5', 'A\u2192A 0.25・A\u2192D 0.25']
-          : ['A から 2 歩：B 経由で C へ 0.5、C 経由で A へ 0.25・D へ 0.25'];
-        mnValueStrip(lines, a * rv3, nw ? H * 0.66 : H * 0.80);
-      }
-      mnHeading(['2乗すると、2歩で届く先が分かる'], a * 0.9, H * 0.045);
-
-    } else {
       /* 体験：t を動かして定常分布へ */
       var t = clamp(Math.round(S.mnrT), 0, 10);
       var pt = mn4P(t);
@@ -1268,13 +1300,79 @@
         ['0.5', '1', '0', '1'],
         ['0', '0', '0.5', '0']
       ], a * 0.55, null);
-      mnValueStrip([txt], a, g.narrow ? H * 0.10 : H * 0.12);
+      mnHeading(g.narrow ? ['掛ける回数 t で重要度が変わる'] : ['行列 M を掛ける回数 t を増やして、重要度の変化を見る'],
+        a * 0.9, H * (g.narrow ? 0.025 : 0.035));
+      mnValueStrip([
+        { text: '条件：初期人気（25%ずつ）にリンク行列 M を t 回掛ける', size: g.narrow ? as : Math.max(14, as), color: C.indigo },
+        { text: txt, size: mnNumSize() }
+      ], a, g.narrow ? H * 0.12 : H * 0.095);
       var settle = (t >= 8);
       text(settle ? '約 22 / 11 / 44 / 22 % に落ち着いた' : 'かけるたびに C へ集まっていく',
         W * 0.5, H * 0.955, {
           size: mnNumSize(), weight: 700, color: settle ? C.verm : C.ink,
           alpha: a, maxWidth: W * 0.94
         });
+
+    } else {
+      /* M → M^2：2歩のつながり（行・列に A B C D ラベルを添える） */
+      var nw = W < 620;
+      var fsm = nw ? clamp(W * 0.025, 10.5, 14) : clamp(W * 0.019, 12, 19);
+      var cg2 = fsm * 2.45, rg2 = fsm * 1.72;
+      var m1x = nw ? W * 0.28 : W * 0.26, m2x = nw ? W * 0.74 : W * 0.72;
+      var my1 = nw ? H * 0.44 : H * 0.48;
+      var rv1 = mnCue(p, 0.04, 0.24), rv2 = mnCue(p, 0.34, 0.60), rv3 = mnCue(p, 0.58, 0.82);
+
+      function drawRC(mx, my, alphaRC) {
+        var r2, c2;
+        for (c2 = 0; c2 < 4; c2++) {
+          text(MN4_NAMES[c2], mx + (c2 - 1.5) * cg2, my - rg2 * 2.15, {
+            size: Math.max(9.5, fsm * 0.88), color: C.indigo, alpha: alphaRC, weight: 700, maxWidth: cg2
+          });
+        }
+        for (r2 = 0; r2 < 4; r2++) {
+          text(MN4_NAMES[r2], mx - cg2 * 2.15, my + (r2 - 1.5) * rg2, {
+            size: Math.max(9.5, fsm * 0.88), color: C.light, alpha: alphaRC, weight: 700, maxWidth: cg2
+          });
+        }
+      }
+
+      text('M', m1x, my1 - rg2 * 2.95, { size: mnNumSize(), alpha: a * rv1, weight: 700, maxWidth: W * 0.1 });
+      drawRC(m1x, my1, a * rv1);
+      mnMatrixAt(m1x, my1, [
+        ['0', '0', '0.5', '0'],
+        ['0.5', '0', '0', '0'],
+        ['0.5', '1', '0', '1'],
+        ['0', '0', '0.5', '0']
+      ], a * rv1, { size: fsm, colGap: cg2, rowGap: rg2, seed: 995 });
+      text('1歩で届く先', m1x, my1 + rg2 * 2.65, {
+        size: mnAxisSize(), color: C.light, alpha: a * rv1, maxWidth: W * 0.3
+      });
+
+      text('2乗 (M\u00D7M)', (m1x + m2x) / 2, my1 - mnAxisSize() * 1.6, {
+        size: mnAxisSize(), color: C.verm, alpha: a * rv2, weight: 700, maxWidth: W * 0.2
+      });
+      text('\u2192', (m1x + m2x) / 2, my1, {
+        size: mnNumSize() * 1.5, color: C.verm, alpha: a * rv2, weight: 700
+      });
+      text('M\u00B2', m2x, my1 - rg2 * 2.95, { size: mnNumSize(), alpha: a * rv2, weight: 700, maxWidth: W * 0.12 });
+      drawRC(m2x, my1, a * rv2);
+      mnMatrixAt(m2x, my1, [
+        ['0.25', '0.50', '0', '0.50'],
+        ['0', '0', '0.25', '0'],
+        ['0.50', '0', '0.75', '0'],
+        ['0.25', '0.50', '0', '0.50']
+      ], a * rv2, { size: fsm, colGap: cg2, rowGap: rg2, seed: 996 });
+      text('2歩で届く先', m2x, my1 + rg2 * 2.65, {
+        size: mnAxisSize(), color: C.light, alpha: a * rv2, maxWidth: W * 0.3
+      });
+
+      if (rv3 > 0.01) {
+        var lines = nw
+          ? ['1歩：A\u2192B, C', '2歩：A\u2192C が 0.5', 'A\u2192A 0.25・A\u2192D 0.25']
+          : ['A から 2 歩：B 経由で C へ 0.5、C 経由で A へ 0.25・D へ 0.25'];
+        mnValueStrip(lines, a * rv3, nw ? H * 0.68 : H * 0.82);
+      }
+      mnHeading(['2乗すると、2歩で届く先が分かる'], a * 0.9, H * 0.045);
     }
   }
 
@@ -1326,9 +1424,10 @@
     var narrow = W < 620;
     return {
       narrow: narrow,
-      xs: [W * (narrow ? 0.14 : 0.12), W * (narrow ? 0.46 : 0.45), W * (narrow ? 0.80 : 0.80)],
+      /* 広幅ではネットワークを左寄り(0.10..0.52)に配置し、右隣に重みの表(行列)を並べる */
+      xs: [W * (narrow ? 0.14 : 0.10), W * (narrow ? 0.46 : 0.31), W * (narrow ? 0.80 : 0.52)],
       y0: H * (narrow ? 0.30 : 0.30),
-      y1: H * (narrow ? 0.74 : 0.76),
+      y1: H * (narrow ? 0.74 : 0.78),
       rad: Math.max(6, Math.min(W * 0.020, H * 0.032))
     };
   }
@@ -1345,6 +1444,7 @@
     var f = mnF(), as = mnAxisSize();
     var i, j;
     opt = opt || {};
+    var boost = opt.learnBoost || 0;
     /* 重みの線（W1） */
     for (i = 0; i < 4; i++) {
       for (j = 0; j < 3; j++) {
@@ -1359,7 +1459,7 @@
     }
     for (i = 0; i < 2; i++) {
       for (j = 0; j < 4; j++) {
-        var w2 = MN5_W2[i][j];
+        var w2 = MN5_W2[i][j] + (i === 0 ? boost * 0.55 : 0);
         inkPts([nd.hid[j], nd.out[i]], {
           color: i === 0 ? C.verm : C.light,
           width: Math.max(0.8, 0.7 + Math.abs(w2) * 1.6),
@@ -1396,8 +1496,16 @@
     text('犬', nd.out[1][0], nd.out[1][1] - g.rad - as * 1.1, {
       size: mnNumSize(), weight: 700, color: C.ink, alpha: a, maxWidth: W * 0.14
     });
-    /* 層の見出し */
-    text('入力', g.xs[0], g.y0 - as * 1.6, { size: as, color: C.light, alpha: a, maxWidth: W * 0.2 });
+    /* 層の見出しと入力特徴ラベル */
+    var featLabels = ['耳', '色', '形'];
+    for (i = 0; i < 3; i++) {
+      text(featLabels[i], nd.ins[i][0] - g.rad - as * 0.55, nd.ins[i][1] + 0.5, {
+        size: as, align: 'right', color: C.indigo, alpha: a * 0.92, weight: 700, maxWidth: W * 0.10
+      });
+    }
+    text(g.narrow ? '写真の特徴' : '写真の特徴（耳・色・形）', g.xs[0], g.y0 - as * 1.6, {
+      size: as, color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.24
+    });
     text('中間', g.xs[1], g.y0 - as * 1.6, { size: as, color: C.light, alpha: a, maxWidth: W * 0.2 });
     text('出力', g.xs[2], g.y0 - as * 1.6, { size: as, color: C.light, alpha: a, maxWidth: W * 0.2 });
   }
@@ -1408,10 +1516,11 @@
     var p = S.mn5P || 0;
     var g = mn5Geo();
     var f = mnF();
+    var as = mnAxisSize();
     var run = mn5Run();
 
     if (step === 0) {
-      /* ネットワーク -> 行列 -> 猫 94% */
+      /* ネットワークの線の強さ ＝ すぐ隣の「重みの行列（表）」 → 猫 94% */
       var rvN = mnCue(p, 0.02, 0.24);
       var rvH = mnCue(p, 0.24, 0.50);
       var rvY = mnCue(p, 0.48, 0.74);
@@ -1431,47 +1540,87 @@
           size: mnNumSize(), weight: 700, color: C.verm, alpha: a * rvCat, maxWidth: W * 0.2
         });
       }
-      var lines = g.narrow
-        ? ['h = \u03C3(W\u2081x)（4\u00D73）', 'y = W\u2082h（2\u00D74）']
-        : ['h = \u03C3(W\u2081 x) ：4\u00D73 行列 ／ y = W\u2082 h ：2\u00D74 行列'];
-      mnValueStrip(lines, a * mnCue(p, 0.20, 0.40), H * (g.narrow ? 0.12 : 0.13));
+      /* 右隣に「線の強さを並べた小さな行列（重みの表）」を実際に描く */
+      if (!g.narrow && rvH > 0.02) {
+        var mx = W * 0.77, my = H * 0.53;
+        text('線の強さの表（重み行列）', mx, my - H * 0.16, {
+          size: as, color: C.indigo, alpha: a * rvH, weight: 700, maxWidth: W * 0.34
+        });
+        text('猫の線', mx - W * 0.14, my - H * 0.032, {
+          size: as, align: 'right', color: C.verm, alpha: a * rvH, weight: 700, maxWidth: W * 0.12
+        });
+        text('犬の線', mx - W * 0.14, my + H * 0.032, {
+          size: as, align: 'right', color: C.light, alpha: a * rvH, weight: 700, maxWidth: W * 0.12
+        });
+        mnMatrixAt(mx + W * 0.015, my, [
+          ['1.7', '1.5', '1.3', '1.1'],
+          ['0.1', '0.2', '0.3', '0.4']
+        ], a * rvH, {
+          size: Math.max(12, Math.min(16, W * 0.013)),
+          hi: function (r) { return r === 0 ? C.verm : C.light; },
+          seed: 1051
+        });
+        text('太い線ほど大きい数字が入る', mx, my + H * 0.15, {
+          size: as, color: C.ink, alpha: a * rvH * 0.9, maxWidth: W * 0.34
+        });
+      }
+      mnValueStrip([
+        '入力×線の強さ（行列）→判定（写真の特徴を掛けて足し、猫・犬の点数を計算）'
+      ], a * mnCue(p, 0.12, 0.36), H * (g.narrow ? 0.12 : 0.13));
       mnHeading(['線の強さが、そのまま行列の数字'], a * 0.9, H * 0.045);
 
     } else if (step === 1) {
-      /* 学習：誤差 -> 重みを少し直す */
+      /* 学習：答えとのズレを減らすように、表の数字（線の太さ）を少しずつ書き直す */
       var rvE = mnCue(p, 0.04, 0.28);
-      var rvU = mnCue(p, 0.30, 0.58);
+      var rvU = mnCue(p, 0.26, 0.72);
       var rvA2 = mnCue(p, 0.56, 0.84);
-      mn5DrawNN(g, a, { wA: 1, showH: true, h: run.h, showY: true, y: run.y });
+      mn5DrawNN(g, a, { wA: 1, showH: true, h: run.h, showY: true, y: run.y, learnBoost: rvU });
       var err = 1 - run.cat;
-      var dy = 1 - run.cat;
+      var eta = 0.6, i2, curRow = [];
+      for (i2 = 0; i2 < 4; i2++) {
+        var delta = eta * err * run.h[i2] * rvU;
+        curRow.push((MN5_W2[0][i2] + delta).toFixed(2));
+      }
       if (rvE > 0.01) {
         mnValueStrip([
-          { text: '正解 1.00 ／ 出力 ' + run.cat.toFixed(2), size: mnNumSize() },
-          { text: 'ズレ（誤差）= ' + err.toFixed(2), size: mnNumSize(), color: C.verm }
-        ], a * rvE, H * (g.narrow ? 0.10 : 0.13));
+          { text: '正解 1.00 ／ いまの出力 ' + run.cat.toFixed(2) + '（ズレ ' + err.toFixed(2) + '）',
+            size: mnNumSize(), color: C.verm }
+        ], a * rvE, H * (g.narrow ? 0.12 : 0.13));
       }
-      if (rvU > 0.01) {
-        /* 重みの更新（猫の行だけ） */
-        var eta = 0.6, i2, newRow = [];
-        for (i2 = 0; i2 < 4; i2++) newRow.push(MN5_W2[0][i2] + eta * (1 - run.cat) * run.h[i2]);
-        var upTxt = g.narrow
-          ? ['W\u2082 の猫の行：' + newRow.map(function (v) { return v.toFixed(2); }).join(' ')]
-          : ['W\u2082 の猫の行 = ' + MN5_W2[0].map(function (v) { return v.toFixed(2); }).join(' ') +
-            '  \u2192  ' + newRow.map(function (v) { return v.toFixed(2); }).join(' ')];
-        mnValueStrip(upTxt, a * rvU, H * (g.narrow ? 0.19 : 0.24));
+      /* 右隣に書き換わっていく重み行列を表示 */
+      if (!g.narrow && rvU > 0.02) {
+        var mx2 = W * 0.77, my2 = H * 0.53;
+        text('猫の行の数字を少しずつ書き直す', mx2, my2 - H * 0.16, {
+          size: as, color: C.verm, alpha: a * rvU, weight: 700, maxWidth: W * 0.36
+        });
+        mnMatrixAt(mx2, my2, [
+          curRow,
+          ['0.10', '0.20', '0.30', '0.40']
+        ], a * rvU, {
+          size: Math.max(12, Math.min(15, W * 0.0125)),
+          hi: function (r) { return r === 0 ? C.verm : C.light; },
+          seed: 1052
+        });
+        text('1.70 → ' + curRow[0] + ' …（線の太さも少しアップ）', mx2, my2 + H * 0.15, {
+          size: as, color: C.indigo, alpha: a * rvU, weight: 700, maxWidth: W * 0.38
+        });
+      } else if (g.narrow && rvU > 0.02) {
+        mnValueStrip(['猫の行：' + curRow.join(' ')], a * rvU, H * 0.21);
       }
       if (rvA2 > 0.01) {
-        text(g.narrow ? '少し直すと、次の答えが近づく' : 'w \u2190 w + \u03B7\u00D7(正解 \u2212 出力)\u00D7h で、数字を少しずつ直す',
+        text('答えとのズレを減らすように、表の数字（線の太さ）を少しずつ書き直す',
           W * 0.5, H * 0.90, {
             size: mnNumSize(), weight: 700, color: C.verm, alpha: a * rvA2, maxWidth: W * 0.94
           });
       }
-      mnHeading(['AIの学習は、行列の数字を直すこと'], a * 0.9, H * 0.045);
+      mnHeading(['AIの学習は、行列の数字を少しずつ書き直すこと'], a * 0.9, H * 0.045);
 
     } else {
-      /* GPU：かけ算を並列に */
-      var rvG = mnCue(p, 0.05, 0.55);
+      /* GPU：12個のかけ算が「本当に一斉に並列で」光るアニメーション */
+      var rvAll = mnCue(p, 0.10, 0.38);
+      /* 一斉に光るパルス（全員が同じタイミングで同時に計算する） */
+      var pulse = 0.55 + 0.45 * Math.sin(clamp((p - 0.35) / 0.55, 0, 1) * Math.PI * 3);
+      var glow = rvAll * (p > 0.35 ? pulse : 1);
       var rows = 3, cols = 4, i3, j3;
       var bx0 = W * 0.12, bx1 = Math.min(W * 0.88, mnRight());
       var by0 = H * (g.narrow ? 0.30 : 0.32), by1 = H * (g.narrow ? 0.72 : 0.76);
@@ -1487,38 +1636,39 @@
       }
       for (i3 = 0; i3 < rows; i3++) {
         for (j3 = 0; j3 < cols; j3++) {
-          var u = clamp(rvG * (rows * cols) - (i3 * cols + j3), 0, 1);
-          if (u <= 0.01) continue;
+          if (rvAll <= 0.01) continue;
           var cx = gx + j3 * cw, cy = gy + i3 * chh;
           ctx.save();
-          ctx.globalAlpha = a * u * 0.9;
-          ctx.fillStyle = 'rgba(217,78,65,0.10)';
+          ctx.globalAlpha = a * rvAll * (0.55 + 0.45 * glow);
+          ctx.fillStyle = 'rgba(217,78,65,' + (0.10 + 0.14 * glow).toFixed(2) + ')';
           ctx.strokeStyle = C.verm;
-          ctx.lineWidth = Math.max(1, 1.2 * f);
+          ctx.lineWidth = Math.max(1.2, (1.4 + 0.6 * glow) * f);
           roundRectPath(cx - cs / 2, cy - cs / 2, cs, cs, Math.min(6, cs * 0.18));
           ctx.fill();
           ctx.stroke();
           ctx.restore();
           text('\u00D7', cx, cy, {
             size: Math.max(10, Math.min(cs * 0.62, mnNumSize() * 1.15)),
-            color: C.verm, alpha: a * u, weight: 700
+            color: C.verm, alpha: a * rvAll, weight: 700
           });
         }
       }
-      /* 各行の並列レーン（同時に走る矢印） */
-      for (j3 = 0; j3 < cols; j3++) {
-        if (!(rvG > j3 / cols)) continue;
-        var mx2 = gx + j3 * cw;
-        lineWithArrow(mx2, by1 + H * 0.055, mx2, by1 + H * 0.015,
-          C.verm, Math.max(1.2, 1.5 * f), a * 0.8);
+      /* 4本の並列レーン矢印も一斉に同時発進 */
+      if (rvAll > 0.2) {
+        var arrA = a * clamp((rvAll - 0.2) / 0.5, 0, 1);
+        for (j3 = 0; j3 < cols; j3++) {
+          var mx3 = gx + j3 * cw;
+          lineWithArrow(mx3, by1 + H * 0.055, mx3, by1 + H * 0.015,
+            C.verm, Math.max(1.3, 1.6 * f), arrA * 0.9);
+        }
       }
-      mnValueStrip([g.narrow ? '12個のかけ算を、12個の回路で同時に'
-        : '4\u00D73 = 12 個のかけ算を、12 個の回路が同時に処理する'], a,
+      mnValueStrip([g.narrow ? '12個のかけ算を一斉に同時計算！'
+        : '4\u00D73 = 12 個のかけ算を、12 個の回路が一斉に並列処理！'], a,
         g.narrow ? H * 0.12 : H * 0.14);
       text('GPU が AI に強い理由は、行列の並列計算', W * 0.5, H * 0.90, {
-        size: mnNumSize(), weight: 700, alpha: a * mnCue(p, 0.5, 0.7), maxWidth: W * 0.94
+        size: mnNumSize(), weight: 700, alpha: a * mnCue(p, 0.45, 0.65), maxWidth: W * 0.94
       });
-      mnHeading(['行列のかけ算は、同時にやれる'], a * 0.9, H * 0.045);
+      mnHeading(['行列のかけ算は、一斉に同時にやれる'], a * 0.9, H * 0.045);
     }
   }
 
@@ -1657,7 +1807,7 @@
   }
 
   var MN6_SAY_RECAP = '空間を動かす行列、面積の倍率、カーナビの最短経路、検索順位の計算、AIのネットワーク、並列の高速計算。どれも行列とネットワークが働いていました。';
-  var MN6_SAY_K1 = '行列とネットワークの使い方は、大きく五つあります。一つ目は、図形や3D空間をまとめて変形・投影すること。二つ目は、たくさんの連立方程式を一気に解くこと。三つ目は、地図や路線から最短の道筋を探すこと。';
+  var MN6_SAY_K1 = '行列とネットワークの使い方は、大きく五つあります。一つ目は、図形や3D空間をまとめて変形・投影すること。二つ目は、面積の倍率を測り、逆行列で元の形へ戻すこと。三つ目は、地図や路線から最短の道筋を探すこと。';
   var MN6_SAY_K2 = '四つ目は、SNSやウェブのつながりから中心や重要度を見つけること。五つ目は、巨大なデータとAIの計算を並列で高速にこなすことです。';
   var MN6_SAY_MANY = 'たくさんの数やつながりを一気に解く場面なら、なんでも。3Dゲーム、CG映画、画像加工、VR投影、カーナビ、乗換案内、宅配ルート、航空網、電力網、通信網、検索順位、SNS解析。生成AI、画像認識、翻訳AI、自動運転、ロボット制御、建築解析、産業連関、交通渋滞、感染症網、推薦機能、時間割作成、量子ゲート。';
 
@@ -1666,8 +1816,8 @@
   var MN6_K1_T = [5220, 9740, 12900];
   var MN6_K2_T = [300, 6160];
   var MN6_EX_T = [
-    5120, 6800, 8300, 9800, 11500, 12700, 14300, 15920, 17360, 18820, 20320, 21880,
-    23840, 25320, 26960, 28440, 30040, 31700, 33400, 35040, 36620, 38340, 39960, 41780
+    4560, 5590, 6610, 7490, 8540, 9260, 10290, 11230, 12110, 12890, 13840, 14850,
+    16760, 17860, 18860, 19900, 20880, 21970, 23050, 24100, 25240, 26340, 27440, 28590
   ];
 
   var MN6_EX_LABELS = [
@@ -2457,7 +2607,7 @@
   ];
   var MN6_TYPE_TEXT = [
     ['空間を変形', '3D・CG投影'],
-    ['まとめて解く', '連立・解析'],
+    ['面積と逆変換', '行列式・逆行列'],
     ['最短を探す', 'カーナビ・配送'],
     ['重要度を読む', '検索・SNS'],
     ['AIを動かす', 'ニューラル網']
@@ -2624,70 +2774,70 @@
   var STEPS_MATNET = [
     /* ---- Scene 1：数字の表が「空間」をまるごと動かす ---- */
     {
-      id: 'mn1-table', unit: 'matnet', scene: 1, dur: 9000, voiceAt: 0.3, subCues: [],
+      id: 'mn1-table', unit: 'matnet', scene: 1, dur: 9000, voiceAt: 0.3,
       speech: '数字を縦と横にずらっと並べた表を、行列と呼びます。ただの表に見えますが、実は、空間の形を一気に変える魔法の装置なんです。',
       enter: function () { mn1Enter(0); },
       tick: function (p, ms) { mn1Tick(0, ms); }
     },
     {
-      id: 'mn1-trans', unit: 'matnet', scene: 1, dur: 10500, voiceAt: 0.3, subCues: [],
-      speech: '中の四つの数字を変えるだけで、拡大したり、回転させたり、斜めに傾けたり。何万個もの点を、たった一つの行列のかけ算でまとめて動かせます。',
+      id: 'mn1-trans', unit: 'matnet', scene: 1, dur: 14500, voiceAt: 0.3,
+      speech: '左の列が「横の矢印の行き先」、右の列が「縦の矢印の行き先」を決めています。この四つの数字を変えるだけで、拡大したり、回転させたり、斜めに傾けたり。何万個もの点を、たった一つの行列のかけ算でまとめて動かせます。',
       enter: function () { mn1Enter(1); },
       tick: function (p, ms) { mn1Tick(1, ms); }
     },
     {
-      id: 'mn1-mult', unit: 'matnet', scene: 1, dur: 11900, voiceAt: 0.3, subCues: [],
-      speech: '行列を二つ続けてかけると、変形の合成になります。回転してから拡大する、といった操作も一つの行列にまとまるんです。',
+      id: 'mn1-mult', unit: 'matnet', scene: 1, dur: 12000, voiceAt: 0.3,
+      speech: '行列を二つ続けてかけると、変形の合成になります。何段階もの操作もあらかじめ一つの行列にまとめておけるので、何万もの点を一度の計算で素早く動かせるんです。',
       enter: function () { mn1Enter(2); },
       tick: function (p, ms) { mn1Tick(2, ms); }
     },
     /* ---- Scene 2：行列の数字と「面積の倍率」を体験する ---- */
     {
-      id: 'mn2-det', unit: 'matnet', scene: 2, dur: 10000, voiceAt: 0.3, subCues: [],
+      id: 'mn2-det', unit: 'matnet', scene: 2, dur: 10000, voiceAt: 0.3,
       speech: '行列で空間を変形したとき、元の正方形の面積が何倍になるかを表す数字が「行列式」です。マイナスなら裏返り、ゼロになるとペチャンコに潰れて元に戻せなくなります。',
       enter: function () { mn2Enter(0); },
       tick: function (p, ms) { mn2Tick(0, ms); }
     },
     {
-      id: 'mn2-play', unit: 'matnet', scene: 2, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'mn2-play', unit: 'matnet', scene: 2, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'mnm',
       speech: '行列の数字sを動かして、形が傾いたり、ゼロで真っ平らに潰れたり、マイナスで裏返る瞬間を確かめてみましょう。',
       enter: function () { mn2Enter(1); },
       tick: function (p, ms) { mn2Tick(1, ms); }
     },
     {
-      id: 'mn2-3d', unit: 'matnet', scene: 2, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '3Dゲームのキャラクターを動かし、カメラから見た立体を平らな画面に映し出す処理も、すべて行列のかけ算を連続でおこなっているんです。',
+      id: 'mn2-inverse', unit: 'matnet', scene: 2, dur: 14500, voiceAt: 0.3,
+      speech: '行列式がゼロでなければ、変形をぴったり打ち消して元の形に戻す「逆行列」が作れます。面積ゼロで潰れてしまうと元の位置が分からなくなり戻せませんが、戻せる行列なら、データを暗号化して元に戻す計算などにも活躍するんです。',
       enter: function () { mn2Enter(2); },
       tick: function (p, ms) { mn2Tick(2, ms); }
     },
     {
-      id: 'mn2-inverse', unit: 'matnet', scene: 2, dur: 11600, voiceAt: 0.3, subCues: [],
-      speech: '行列式がゼロでなければ、逆行列で元の形に戻せます。暗号や座標の変換で、この逆の操作が活躍します。',
+      id: 'mn2-3d', unit: 'matnet', scene: 2, dur: 9000, voiceAt: 0.3,
+      speech: '3Dゲームのキャラクターを動かし、カメラから見た立体を平らな画面に映し出す処理も、すべて行列のかけ算を連続でおこなっているんです。',
       enter: function () { mn2Enter(3); },
       tick: function (p, ms) { mn2Tick(3, ms); }
     },
     /* ---- Scene 3：点と線の地図で「最短ルート」を見つける ---- */
     {
-      id: 'mn3-graph', unit: 'matnet', scene: 3, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: '複雑な電車の路線図や道路網も、駅を「点」、道を「線」に置き換えると、つながりだけのスッキリした図になります。これをネットワーク、またはグラフと呼びます。',
+      id: 'mn3-graph', unit: 'matnet', scene: 3, dur: 17000, voiceAt: 0.3,
+      speech: 'ここからはもう一つの主役、つながりを表す「ネットワーク」を見てみましょう。複雑な電車の路線図や道路網も、駅を「点」、道を「線」に置き換えると、つながりだけのスッキリした図になります。これをネットワーク、またはグラフと呼びます。',
       enter: function () { mn3Enter(0); },
       tick: function (p, ms) { mn3Tick(0, ms); }
     },
     {
-      id: 'mn3-dijk', unit: 'matnet', scene: 3, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: 'カーナビや乗換案内が一瞬で最短ルートを見つけられるのは、スタートから近い点へ順に距離を確定していく、ダイクストラ法などのアルゴリズムのおかげです。',
+      id: 'mn3-dijk', unit: 'matnet', scene: 3, dur: 16500, voiceAt: 0.3,
+      speech: '道路網のルートを全部しらみつぶしに試すと何億通りにもなります。そこでカーナビは、各交差点にスタートからの仮の時間をメモしながら、一番近い点から順に確定し、より短い道を見つけたらメモを書き換えていく「ダイクストラ法」で一瞬で最短ルートを見つけるんです。',
       enter: function () { mn3Enter(1); },
       tick: function (p, ms) { mn3Tick(1, ms); }
     },
     {
-      id: 'mn3-shortest-why', unit: 'matnet', scene: 3, dur: 10200, voiceAt: 0.3, subCues: [],
-      speech: 'なぜ近い順に確定してよいのか。遠回りして近づく道はないからです。これが最短経路の算法の土台です。',
+      id: 'mn3-shortest-why', unit: 'matnet', scene: 3, dur: 10800, voiceAt: 0.3,
+      speech: '一番近いBの2分へ、他の遠い道、4分以上を経由して戻っても、必ず2分より長くなります。だから近い順に確定してよいんです。',
       enter: function () { mn3Enter(2); },
       tick: function (p, ms) { mn3Tick(2, ms); }
     },
     {
-      id: 'mn3-play', unit: 'matnet', scene: 3, dur: 7500, voiceAt: 0.3, subCues: [],
+      id: 'mn3-play', unit: 'matnet', scene: 3, dur: 7500, voiceAt: 0.3,
       interactive: true, interactiveKind: 'mnp',
       speech: '探索ステップを一つずつ進めて、最短の道筋がゴールまで確定していく流れを見てみましょう。',
       enter: function () { mn3Enter(3); },
@@ -2695,76 +2845,76 @@
     },
     /* ---- Scene 4：つながりを「行列」にして重要度を測る ---- */
     {
-      id: 'mn4-adj', unit: 'matnet', scene: 4, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '実は、ネットワークのつながり方は、そのまま行列に書き換えられます。矢印がつながっていれば数字を入れ、なければゼロにするだけです。',
+      id: 'mn4-adj', unit: 'matnet', scene: 4, dur: 16500, voiceAt: 0.3,
+      speech: 'ここからは、たくさんのウェブページの中から大事な記事を見つける仕組みです。ページどうしのリンクのつながり方は、そのまま行列に書き換えられます。Aから二か所へリンクが分かれているので、人気を半分ずつの〇・五と書き込みます。つながりがない場所はゼロです。',
       enter: function () { mn4Enter(0); },
       tick: function (p, ms) { mn4Tick(0, ms); }
     },
     {
-      id: 'mn4-pr', unit: 'matnet', scene: 4, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: '検索エンジンが何億ものページから大事な記事を上位に出すとき、この行列を何度もかけて、たくさんのリンクが集まるページを見つけ出すんです。',
+      id: 'mn4-pr', unit: 'matnet', scene: 4, dur: 14500, voiceAt: 0.3,
+      speech: '各ページが持つ人気を、リンク先のページへこの行列で配り直す計算を何度も繰り返すと、たくさんのリンクが集まる大事なページの点数が自然と高くなります。これが検索エンジンの順位づけの土台なんです。',
       enter: function () { mn4Enter(1); },
       tick: function (p, ms) { mn4Tick(1, ms); }
     },
     {
-      id: 'mn4-power', unit: 'matnet', scene: 4, dur: 12100, voiceAt: 0.3, subCues: [],
-      speech: '行列を二乗すると、二歩進んだつながりが分かります。三乗、四乗と繰り返すと、遠くの関係まで見えてくるんです。',
+      id: 'mn4-play', unit: 'matnet', scene: 4, dur: 7500, voiceAt: 0.3,
+      interactive: true, interactiveKind: 'mnr',
+      speech: '行列をかける回数を増やして、四つのページの重要度が一定の数に落ち着く様子を確かめてみましょう。',
       enter: function () { mn4Enter(2); },
       tick: function (p, ms) { mn4Tick(2, ms); }
     },
     {
-      id: 'mn4-play', unit: 'matnet', scene: 4, dur: 7500, voiceAt: 0.3, subCues: [],
-      interactive: true, interactiveKind: 'mnr',
-      speech: '行列をかける回数を増やして、四つのページの重要度が一定の数に落ち着く様子を確かめてみましょう。',
+      id: 'mn4-power', unit: 'matnet', scene: 4, dur: 9000, voiceAt: 0.3,
+      speech: '行列を二乗すると、二歩進んだつながりが分かります。三乗、四乗と繰り返すと、遠くの関係まで見えてくるんです。',
       enter: function () { mn4Enter(3); },
       tick: function (p, ms) { mn4Tick(3, ms); }
     },
     /* ---- Scene 5：AIの頭脳は「巨大な行列とネットワーク」 ---- */
     {
-      id: 'mn5-nn', unit: 'matnet', scene: 5, dur: 10500, voiceAt: 0.3, subCues: [],
-      speech: '写真から猫を見分けたり、文章を書いたりするAIのニューラルネットワーク。何層にもつながった線の強さを、巨大な行列にまとめて一気に計算しています。',
+      id: 'mn5-nn', unit: 'matnet', scene: 5, dur: 16000, voiceAt: 0.3,
+      speech: 'いま話題の生成AIや画像認識の頭脳、ニューラルネットワークも行列です。写真の特徴の数字に、線の強さ、つまり行列の数字を掛けて足し合わせることで、「猫か犬か」の判定点数を計算します。何層もの、線の強さを巨大な行列にまとめて、一気に計算しているんです。',
       enter: function () { mn5Enter(0); },
       tick: function (p, ms) { mn5Tick(0, ms); }
     },
     {
-      id: 'mn5-learn', unit: 'matnet', scene: 5, dur: 9600, voiceAt: 0.3, subCues: [],
-      speech: 'AIの学習とは、答えとのズレを小さくするように、行列の数字を少しずつ直していくことなんです。',
+      id: 'mn5-learn', unit: 'matnet', scene: 5, dur: 11500, voiceAt: 0.3,
+      speech: '最初は見分けられないAIも、猫の写真をたくさん見せて「正解とのズレ」を小さくするように、行列の数字を少しずつ書き直していきます。これがAIの学習なんです。',
       enter: function () { mn5Enter(1); },
       tick: function (p, ms) { mn5Tick(1, ms); }
     },
     {
-      id: 'mn5-gpu', unit: 'matnet', scene: 5, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: '画像処理用のチップであるGPUがAIに強いのも、何万個もの行列のかけ算を同時に並列でこなせるから。行列とネットワークが、現代のAIを動かしているんです。',
+      id: 'mn5-gpu', unit: 'matnet', scene: 5, dur: 13000, voiceAt: 0.3,
+      speech: 'もともと画面の何百万もの点の色を一斉に計算するために作られたチップがGPUです。この仕組みが、何万個もの行列のかけ算を同時にこなすAIの計算にぴったりはまったんです。',
       enter: function () { mn5Enter(2); },
       tick: function (p, ms) { mn5Tick(2, ms); }
     },
     /* ---- Scene 6：変換とつながりで世界を読み解く ---- */
     {
-      id: 'mn6-recap', unit: 'matnet', scene: 6, dur: 14000, voiceAt: 0.3, subCues: [],
+      id: 'mn6-recap', unit: 'matnet', scene: 6, dur: 14000, voiceAt: 0.3,
       speech: MN6_SAY_RECAP,
       enter: function () { mn6Enter(0); },
       tick: function (p, ms) { mn6Tick(0, ms); }
     },
     {
-      id: 'mn6-kinds-1', unit: 'matnet', scene: 6, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'mn6-kinds-1', unit: 'matnet', scene: 6, dur: 16500, voiceAt: 0.3,
       speech: MN6_SAY_K1,
       enter: function () { mn6Enter(1); },
       tick: function (p, ms) { mn6Tick(1, ms); }
     },
     {
-      id: 'mn6-kinds-2', unit: 'matnet', scene: 6, dur: 13500, voiceAt: 0.3, subCues: [],
+      id: 'mn6-kinds-2', unit: 'matnet', scene: 6, dur: 12700, voiceAt: 0.3,
       speech: MN6_SAY_K2,
       enter: function () { mn6Enter(2); },
       tick: function (p, ms) { mn6Tick(2, ms); }
     },
     {
-      id: 'mn6-many', unit: 'matnet', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
+      id: 'mn6-many', unit: 'matnet', scene: 6, dur: 26500, voiceAt: 0.3,
       speech: MN6_SAY_MANY,
       enter: function () { mn6Enter(3); },
       tick: function (p, ms) { mn6Tick(3, ms); }
     },
     {
-      id: 'mn6-close', unit: 'matnet', scene: 6, dur: 14000, voiceAt: 0.5, subCues: [],
+      id: 'mn6-close', unit: 'matnet', scene: 6, dur: 13700, voiceAt: 0.5,
       speech: 'たくさんのデータを束ねる行列と、関係を描くネットワーク。高校数学のその先にある現代社会の仕組みまで、すべて同じ一本の線でつながっているんです。',
       enter: function () { mn6Enter(4); },
       tick: function (p, ms) { mn6Tick(4, ms); }

@@ -5,6 +5,7 @@
   /* ------------------------------------------------------------------ */
   (function () {
     var rewindBtn = document.getElementById('rewind5');
+    var forwardBtn = document.getElementById('forward5');
     var rateBtn = document.getElementById('rateBtn');
     var memoBtn = document.getElementById('memoBtn');
     var glossaryBtn = document.getElementById('glossaryBtn');
@@ -34,7 +35,11 @@
     function applyPlayRate(r) {
       playRate = r;
       if (narrationAudio) {
-        try { narrationAudio.playbackRate = playRate; } catch (e) { /* noop */ }
+        try {
+          if ('preservesPitch' in narrationAudio) narrationAudio.preservesPitch = true;
+          if ('webkitPreservesPitch' in narrationAudio) narrationAudio.webkitPreservesPitch = true;
+          narrationAudio.playbackRate = (typeof effectivePlayRate === 'function') ? effectivePlayRate() : playRate;
+        } catch (e) { /* noop */ }
       }
       if (rateBtn) {
         rateBtn.textContent = playRate.toFixed(playRate % 0.25 === 0 && (playRate * 4) % 2 === 1 ? 2 : 1) + 'x';
@@ -54,10 +59,24 @@
       rewindBtn.addEventListener('click', function () {
         if (mode === 'idle') return;
         var cur = currentTimelineMs();
-        var nextMs = Math.max(0, cur - 5000);
+        var delta = Math.round(5000 * ((typeof unitVoiceScale === 'function') ? unitVoiceScale() : 1));
+        var nextMs = Math.max(0, cur - delta);
         var shouldResume = (mode === 'playing' || mode === 'waiting');
         if (mode === 'waiting') hidePrompt();
         if (mode === 'ended') endOverlay.hidden = true;
+        seekTo(nextMs, shouldResume);
+      });
+    }
+
+    if (forwardBtn) {
+      forwardBtn.addEventListener('click', function () {
+        if (mode === 'idle' || mode === 'ended') return;
+        var cur = currentTimelineMs();
+        var maxMs = (TL && TL.total) ? TL.total : cur;
+        var delta = Math.round(5000 * ((typeof unitVoiceScale === 'function') ? unitVoiceScale() : 1));
+        var nextMs = Math.min(maxMs, cur + delta);
+        var shouldResume = (mode === 'playing' || mode === 'waiting');
+        if (mode === 'waiting') hidePrompt();
         seekTo(nextMs, shouldResume);
       });
     }
@@ -111,7 +130,7 @@
       },
       cna: {
         goal: 'お題：切る角度を 55°（放物線）以上にして双曲線を出そう',
-        clearText: 'クリア！母線角 55° を超えると双曲線に変わる！',
+        clearText: 'クリア！斜面の傾き 55° を超えると双曲線に変わる！',
         check: function (v) { return v >= 56; }
       },
       cne: {
@@ -168,6 +187,24 @@
         goal: 'お題：繰り返しの段階を最大の 4 まで進めて雪の結晶を作ろう',
         clearText: 'クリア！面積はほぼ同じなのに、線の長さはどんどん伸びる！',
         check: function (v) { return v >= 4; }
+      },
+      npd: {
+        goal: 'お題：分け方を 100 回以上にして、力の倍率が天井 e（約 2.718）に近づく様子を見よう',
+        clearText: 'クリア！細かく分けるほど 2.71828… の天井にピタリと近づく！',
+        check: function (v) { return v >= 8; }
+      },
+      npa: {
+        goal: 'お題：赤い点をドラッグして x = 1.4 以上（または −0.5 以下）へ動かし、高さ y と傾き dy/dx がずっと同じ数字になるのを確かめよう',
+        clearText: 'クリア！どこへ動かしても「高さ y ＝ 傾き dy/dx」がピタッと一致し続ける！',
+        check: function () {
+          var x = (typeof S.npaA === 'number') ? S.npaA : 0.5;
+          return x >= 1.38 || x <= -0.48;
+        }
+      },
+      npk: {
+        goal: 'お題：冷める速さ k を魔法瓶（0.08以下）または紙コップ（0.25以上）へ動かして温度カーブを比べよう',
+        clearText: 'クリア！k の大きさで、室温 20℃ へ近づくスピードが大きく変わる！',
+        check: function (v) { return v <= 0.08 || v >= 0.25; }
       },
       lgv: {
         goal: 'お題：条件を切り替えて「Aでない」など別の領域を塗ってみよう',
@@ -281,7 +318,7 @@
       },
       vcl: {
         goal: 'お題：太陽を真上付近へ動かして、内積と明るさを最大にしよう',
-        clearText: 'クリア！法線と太陽が同じ向きになると内積が最大で一番明るい！',
+        clearText: 'クリア！面の向きと太陽が同じ向きになると内積が最大で一番明るい！',
         check: function () { return readoutEl && (readoutEl.textContent.indexOf('0.9') >= 0 || readoutEl.textContent.indexOf('1.0') >= 0); }
       },
       vcs: {
@@ -295,9 +332,9 @@
         check: function (v) { return Math.abs(v - 90) <= 6 || Math.abs(v - 180) <= 6; }
       },
       cxa: {
-        goal: 'お題：虚部を大きく動かして、電圧と電流の波のズレが広がる様子を見よう',
-        clearText: 'クリア！矢印の傾きがそのまま交流の波のタイミングのズレになる！',
-        check: function (v) { return Math.abs(v) >= 1.2; }
+        goal: 'お題：波のズレ角を ±70° 以上に大きく動かして、2本の矢印と波のズレが広がる様子を見よう',
+        clearText: 'クリア！2本の矢印の角度のズレがそのまま波のタイミングのズレになる！',
+        check: function (v) { return Math.abs(v) >= 70; }
       },
       cxm: {
         goal: 'お題：点 c を動かして、軌跡が外へ弾け飛ぶ境目（発散）を見よう',
@@ -546,7 +583,7 @@
         2: { title: '等差・等比数列と Σ（和の公式）', eqs: '等差の和：1 + 2 + … + n = n(n + 1)/2（n=100 で 5050）\n等比の和：Sₙ = a(1 − rⁿ) / (1 − r)（r ≠ 1）', body: '規則を見つけて公式化すると、何千個もの足し算を一瞬で計算できます。' },
         3: { title: '積立貯金・ローンの漸化式', eqs: 'aₙ₊₁ = (1 + r) aₙ + d（積立：＋d ／ 返済：−d）', body: '毎年の残高は「1次型の漸化式」で厳密に予測・逆算できます。' },
         4: { title: 'ロジスティック写像とカオス', eqs: 'xₙ₊₁ = k · xₙ (1 − xₙ)\nk < 3：収束 ／ 3 < k < 3.57：周期振動 ／ k ≧ 3.57：カオス', body: '単純な漸化式でも、係数 k が大きくなると初期値のわずかな差で予測不能になります。' },
-        5: { title: '計算量と数学的帰納法', eqs: '比較回数：1 + 2 + … + (n−1) = n(n−1)/2 ≒ O(n²)\n帰納法：(1) n=1 で成立  (2) n=k ⇒ n=k+1 で成立', body: 'ドミノ倒しのように「最初」と「次への連鎖」を示せば、無限の自然数で証明できます。' },
+        5: { title: '音階の等比数列と数値予測の漸化式', eqs: '12平均律：1半音ごとに 2^(1/12) ≒ 1.059 倍（12半音でちょうど2倍）\nギターのフレット間隔：毎回 2^(−1/12) ≒ 0.944 倍\n数値予報・AI予測：次の状態 = f(これまでの状態)', body: '楽器の音階は等比数列、天気予報や生成AIの予測は前の状態から次を計算する漸化式で動いています。' },
         6: { title: '主な Σ 公式', eqs: 'Σ k = n(n+1)/2\nΣ k² = n(n+1)(2n+1)/6', body: '「今の状態」から「次の一歩」をつなぐのが漸化式です。' }
       },
       limit: {
@@ -556,6 +593,14 @@
         4: { title: 'コッホ曲線の長さと面積', eqs: '長さ：Lₖ = (4/3)ᵏ → ∞（発散）\n面積：S = S₀ { 1 + (3/9) / (1 − 4/9) } = (8/5) S₀（収束！）', body: '長さは無限に発散するのに、囲む面積は有限の値に収まるのがフラクタルの不思議です。' },
         5: { title: 'ネイピア数 e と 0.999… = 1', eqs: 'e = lim[n→∞] (1 + 1/n)ⁿ ≒ 2.71828…\n0.999… = 9/10 + 9/100 + … = (9/10) / (1 − 1/10) = 1', body: '連続複利の極限から自然対数の底 e が生まれます。' },
         6: { title: '微分・積分はどちらも極限', eqs: "微分：f'(x) = lim[h→0] {f(x+h)−f(x)}/h\n積分：∫f(x)dx = lim[n→∞] Σ f(xₖ)Δx", body: '極限は、高校数学の微積分を厳密に支える土台です。' }
+      },
+      napier: {
+        1: { title: 'ネイピア数 e の定義（分割の極限）', eqs: 'e = lim[n→∞] (1 + 1/n)ⁿ ≒ 2.71828…\nn=1: 2.00 ／ n=2: 2.25 ／ n=10: 2.59 ／ n=1000: 2.717', body: '1回で2倍になる成長を細かく分けて重ねるほど増えますが、無限にはならず e ≒ 2.718 の天井に収束します。' },
+        2: { title: '連続複利と連続成長', eqs: '年利 r を t 年間連続複利：A = P · e^(r t)\nr × t = 1 のとき、ちょうど e ≒ 2.718 倍になる', body: '「今の量に比例して休みなく増え続ける成長」の標準単位がネイピア数 e です。' },
+        3: { title: '指数関数 eˣ の微分・積分', eqs: "(aˣ)' = (ln a) · aˣ\na = e のとき ln e = 1 ⇒ (eˣ)' = eˣ、∫ eˣ dx = eˣ + C", body: '高さと傾きがすべての点で一致する唯一の底が e。微積分が圧倒的に簡単になります。' },
+        4: { title: '自然界の増加（e^(kt)）と減衰・冷却（e^(−kt)）', eqs: '成長：y(t) = y₀ · e^(kt)（k × t = 1 でちょうど e ≒ 2.72 倍）\n冷却：T(t) = T_室 + (T₀ − T_室) · e^(−kt)', body: '速い細菌（数秒）もゆっくりな生物（数日）も銀行の複利（1年）も、速さの調整つまみ k を掛けるだけですべて同じ基準 e で表せます。' },
+        5: { title: '正規分布・ソフトマックス・オイラーの公式', eqs: '正規分布：f(x) ∝ e^(−x²/2)\nソフトマックス（AI確率）：pᵢ = e^(zᵢ) / Σ e^(zⱼ)\nオイラーの公式：e^(iθ) = cos θ + i sin θ', body: '統計の釣鐘カーブ、AIの確率計算、複素数の回転まで、e が数学と科学のハブになっています。' },
+        6: { title: 'ネイピア数 e のまとめ', eqs: 'e = lim (1 + 1/n)ⁿ ≒ 2.71828… ／ (eˣ)' + "' = eˣ", body: '自然の連続変化を読み解くための、円周率 π と並ぶもう1つの特別な定数です。' }
       },
       prob: {
         1: { title: '大数の法則', eqs: '試行回数 n → ∞ のとき、相対度数 (表の回数 / n) → 確率 p (= 0.5)', body: '少ない回数では大きくブレても、回数を増やすと理論上の確率に近づきます。' },
@@ -583,7 +628,7 @@
       },
       logic: {
         1: { title: '集合の演算（かつ・または・補集合）', eqs: '共通部分：A ∩ B（かつ）\n和集合：  A ∪ B（または）\n補集合：  Ā（でない）', body: 'データベース検索や商品フィルタは、すべて集合演算の組み合わせです。' },
-        2: { title: '連立不等式と共通範囲', eqs: '250x ≦ 950  ⇒  x ≦ 3.8\nx ≧ 3 と合わせると  3 ≦ x ≦ 3.8（整数なら x = 3）', body: '複数の条件を数直線に重ねて、すべてを満たす共通部分を取り出します。' },
+        2: { title: '連立不等式と共通範囲', eqs: '150x + 200 ≦ 950  ⇒  x ≦ 5\nx ≧ 3 と合わせると  3 ≦ x ≦ 5（整数なら 3・4・5冊）', body: '複数の条件を数直線に重ねて、すべてを満たす共通部分を取り出します。' },
         3: { title: '命題・反例・対偶', eqs: '元の命題：p ⇒ q\n逆：q ⇒ p ／ 裏：p̄ ⇒ q̄（真偽は一致しないことがある）\n対偶：q̄ ⇒ p̄（元の命題と真偽が必ず一致！）', body: '証明しにくい命題は、対偶に書き換えると一気に証明しやすくなることがあります。' },
         4: { title: '半加算器（論理ゲートによる足し算）', eqs: '1の位（和 S）＝ A XOR B\nくり上がり（C）＝ A AND B', body: 'AND や XOR など基本ゲートを組み合わせるだけで、CPUの足し算回路が作れます。' },
         5: { title: 'ド・モルガンの法則', eqs: 'not (A または B)  ⇔  (not A) かつ (not B)\nnot (A かつ B)    ⇔  (not A) または (not B)', body: '否定をカッコの中に配ると「かつ」と「または」が入れ替わります。プログラムの条件整理に必須です。' },
@@ -616,9 +661,9 @@
       complex: {
         1: { title: '虚数単位 i と複素数平面', eqs: 'i² = −1\nz = a + bi（横：実部 a、縦：虚部 b）\ni をかける ＝ 原点まわりに反時計回り 90° 回転', body: '数を数直線から平面へ広げると、−1倍（180°回転）の半分が ×i（90°回転）になります。' },
         2: { title: '極形式と複素数のかけ算（回転と拡大）', eqs: 'z = r(cos θ + i sin θ)\nz₁·z₂ = r₁r₂ { cos(θ₁+θ₂) + i sin(θ₁+θ₂) }\n「長さはかけ算、角度は足し算」', body: 'ド・モアブルの定理や3D回転のクォータニオン（四元数）へそのまま発展します。' },
-        3: { title: '交流回路とインピーダンス', eqs: 'Z = R + iX（R：抵抗、X：リアクタンス）\n直列回路の合成：Z = Z₁ + Z₂（複素数の足し算！）', body: '電圧と電流の「強さ」と「位相のズレ」を1本の複素数ベクトルでまとめて計算できます。' },
-        4: { title: 'マンデルブロ集合の漸化式', eqs: 'z₀ = 0、zₙ₊₁ = zₙ² + c\nn → ∞ で |zₙ| が発散しない c の集合', body: 'たった1行の複素数の漸化式から、拡大しても終わらない無限のフラクタル模様が生まれます。' },
-        5: { title: '制御工学の安定判別（特性方程式の解）', eqs: '極 s = σ + iω の実部 σ < 0（左半平面）⇒ 振動は減衰し安定\nσ > 0（右半平面）⇒ 揺れが増幅し暴走', body: '飛行機やロボットが安全に落ち着くかは、複素数解が左半分にあるかで決まります。' },
+        3: { title: '交流の波と複素数の矢印（インピーダンス）', eqs: '2本の回る矢印の角度差 ＝ 波のタイミングのズレ\n（電気工学の式：Z = R + iX、直列合成 Z = Z₁ + Z₂）', body: '電圧と電流の「強さ」と「タイミングのズレ」を複素数平面の矢印で表すと、波の重ね合わせも矢印の足し算で計算できます。' },
+        4: { title: 'マンデルブロ集合の漸化式', eqs: 'z₀ = 0、zₙ₊₁ = zₙ² + c\nn → ∞ で |zₙ| が半径 2 の円の外へ飛び出さない c の集合', body: 'たった1行の複素数の漸化式から、拡大しても終わらない無限のフラクタル模様が生まれます。' },
+        5: { title: '制御の安定判別（単位円と複素数）', eqs: '毎回掛ける複素数 z の長さ |z| < 1（円の内側）⇒ 揺れは縮んで安定\n|z| > 1（円の外側）⇒ 揺れが広がって暴走', body: '1歩ごとに掛ける複素数が半径1の円の内側に収まるかどうかで、飛行機やロボットの安定性が決まります。' },
         6: { title: 'オイラーの公式（数学の宝石）', eqs: 'e^(iθ) = cos θ + i sin θ\nθ = π のとき：e^(iπ) + 1 = 0', body: '指数・三角関数・複素数の3つを1本に結びつける美しい公式です。' }
       },
       matnet: {
@@ -674,6 +719,7 @@
       explog: ['複利計算', '金利', '人口爆発', '細胞分裂', 'SNS拡散', '感染症', '薬の代謝', '年代測定', '冷却速度', '充電曲線', '地震規模', '音のdB', '酸性pH', '星の等級', '情報量', '高速検索', '暗号強度', 'AI損失', 'カメラ絞り', '音階比', '経済成長', '負荷予測', '細菌増殖', '放射線'],
       seq: ['積立貯金', 'ローン', '奨学金', '年金試算', '人口予測', '生態系', '感染推移', '薬の服用', '在庫推移', '渋滞予測', '気象計算', '時系列AI', '計算量', 'データ整列', '擬似乱数', '音声処理', '画像処理', '階段設計', '葉の並び', '貝の渦', '試合数', '利回り', '品質推移', '論理証明'],
       limit: ['円周率', '薬の濃度', '連続複利', '定数e', '海岸線', '雪の結晶', '血管網', 'CG地形', '通信限界', '回路安定', '制御収束', '音の残響', 'AI収束', '物理平衡', '終端速度', '熱の平衡', '人口上限', '満充電', '確率収束', '数値計算', '振動減衰', '微分定義', '積分定義', '誤差検証'],
+      napier: ['連続複利', '細菌増殖', '感染推移', '飲料冷却', '薬の代謝', '充電曲線', '放射崩壊', '正規分布', 'AI確率', '株価予測', '人口予測', '音響減衰', 'バネ減衰', '熱伝導', '通信信号', '機械学習', '待ち行列', '故障予測', '保険数理', '化学反応', '露光調整', 'オイラー式', '交流回路', '量子波'],
       prob: ['降水確率', '地震確率', '医療検査', '保険料', 'パスワード', '迷惑対策', 'ゲーム設計', '作戦選択', '在庫判断', '混雑予測', '投資リスク', '品質検査', 'ABテスト', '翻訳AI', '将棋AI', '渋滞模擬', '株価予測', '待ち行列', '通信補正', '暗号鍵', '公平抽選', '遺伝確率', '放射崩壊', '台風進路'],
       stat: ['偏差値', '所得分布', '成績分析', 'スポーツ', '顧客分析', '売上予測', '出口調査', '視聴率', '世論調査', '新薬治験', 'ABテスト', '品質管理', '抜取検査', '異常検知', '医療統計', '疫学調査', '気候統計', '経済指標', '物価指数', '保険査定', '与信審査', '推薦AI', '教育評価', '政策検証'],
       num: ['ネット暗号', '電子決済', '個人番号', 'バーコード', 'QRコード', '書籍番号', 'カード検算', '口座番号', '2進法', '文字コード', '色の数値', 'デジタル音', 'ハッシュ', '電子署名', '分散台帳', '乱数生成', 'カレンダー', 'うるう年', '時間割', 'タイル割', '歯車の数', '音階比率', '衛星通信', 'データ修復'],
@@ -1067,9 +1113,10 @@
       integ: [{ key: 'diff', why: '積分の逆・変化の勢い' }, { key: 'stat', why: '面積＝確率から統計へ' }],
       quad: [{ key: 'conic', why: '放物線の仲間（楕円・双曲線）' }, { key: 'diff', why: '頂点を傾きゼロで探す' }],
       trig: [{ key: 'complex', why: '回転をかけ算にする世界' }, { key: 'vec', why: '角度と内積がつながる' }],
-      explog: [{ key: 'seq', why: '等比数列と複利がつながる' }, { key: 'limit', why: 'ネイピア数 e の正体へ' }],
+      explog: [{ key: 'napier', why: '連続成長の基準・ネイピア数 e へ' }, { key: 'seq', why: '等比数列と複利がつながる' }],
       seq: [{ key: 'limit', why: '無限に続けた先の極限へ' }, { key: 'explog', why: '倍々成長と対数の見方' }],
-      limit: [{ key: 'diff', why: '極限から生まれる微分' }, { key: 'integ', why: '無限の足し算＝積分' }],
+      limit: [{ key: 'napier', why: 'ネイピア数 e をじっくり掘り下げる' }, { key: 'diff', why: '極限から生まれる微分' }],
+      napier: [{ key: 'diff', why: '微分しても変わらない性質を使う' }, { key: 'complex', why: 'オイラーの公式で波と回転へ' }],
       prob: [{ key: 'stat', why: '確率からデータ推定・検定へ' }, { key: 'integ', why: '釣鐘カーブの面積を読む' }],
       stat: [{ key: 'prob', why: '偶然の土台にある確率' }, { key: 'quad', why: '最小二乗法と放物線' }],
       num: [{ key: 'logic', why: '2進法と論理回路がつながる' }, { key: 'matnet', why: '暗号と逆行列のつながり' }],
@@ -1107,6 +1154,7 @@
     /* ---- 7. コアフック登録 ---- */
     ENH.onSetMode = function (m, showChrome) {
       if (rewindBtn) rewindBtn.hidden = !showChrome;
+      if (forwardBtn) forwardBtn.hidden = !showChrome;
       if (rateBtn) rateBtn.hidden = !showChrome;
       if (memoBtn) memoBtn.hidden = !showChrome;
       if (glossaryBtn) glossaryBtn.hidden = !showChrome;

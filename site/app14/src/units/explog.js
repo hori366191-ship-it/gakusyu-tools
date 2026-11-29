@@ -348,7 +348,7 @@
     var ms = S.el.msOf[1], ax = elAxFs(), lab = elLabFs();
     var narrow = elNarrow();
     var lx = W * (narrow ? 0.26 : 0.29);
-    var yT = H * 0.28, yB = H * 0.85;
+    var yT = H * (narrow ? 0.32 : 0.28), yB = H * 0.85;
     var rows = [
       { n: 10, v: '10cm', note: '手のひら' },
       { n: 20, v: '105m', note: 'ビル' },
@@ -358,6 +358,10 @@
     var i, y;
 
     elTitle('42回折ると、月まで届く', a);
+    /* 前提常設：初期厚さ 0.1 mm と毎回2倍のルール */
+    text('条件：厚さ 0.1 mm の紙を毎回2倍に折り続ける', W / 2, H * (narrow ? 0.165 : 0.155), {
+      size: ax, color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+    });
     inkPts([[lx, yT - 14], [lx, yB + 8]], {
       color: C.ink, width: 1.5, jitter: 0.18, seed: 601, alpha: a * 0.7
     });
@@ -422,94 +426,108 @@
       text('38万km', mx, my + mr + 12, { size: ax, alpha: a * 0.7, maxWidth: W * 0.24 });
     }
 
-    /* 現在のカウンター（狭幅はタイトル直下に1行でまとめる） */
+    /* 現在のカウンター（狭幅は条件の直下に1行でまとめる） */
     var cn = Math.round(nNow);
     if (narrow) {
-      text('n = ' + cn + ' ／ 厚さ ' + elThickStr(cn), W / 2, H * 0.19, {
+      text('折った回数 ' + cn + '回 ／ 厚さ ' + elThickStr(cn), W / 2, H * 0.235, {
         size: ax, alpha: a * 0.9, maxWidth: W * 0.94
       });
     } else {
-      text('n = ' + cn, W * 0.07, H * 0.30, {
+      text(cn + ' 回目', W * 0.07, H * 0.30, {
         size: elNumFs(), align: 'left', alpha: a * 0.92
       });
       text('厚さ ' + elThickStr(cn), W * 0.07, H * 0.44, {
         size: lab, align: 'left', color: C.verm, alpha: a * 0.95, maxWidth: W * 0.30
       });
-      text('縦は対数目盛り', W * 0.07, H * 0.55, {
-        size: ax, align: 'left', alpha: a * 0.6, maxWidth: W * 0.30
+      text('10回ごとに約1,000倍！', W * 0.07, H * 0.55, {
+        size: ax, align: 'left', color: C.indigo, alpha: a * 0.85, maxWidth: W * 0.30
       });
     }
   }
 
-  /* --- el1-rice：米粒の倍々 ------------------------------------------ */
+  /* --- el1-rice：チェス盤 8×8 で1マスごとに倍々 ----------------------- */
   function elS1Rice(a) {
     var ms = S.el.msOf[1], ax = elAxFs(), lab = elLabFs();
     var narrow = elNarrow();
-    var N = 9;
+    var N = 8;
     var gx0 = W * (narrow ? 0.05 : 0.07);
-    var gy0 = H * 0.32;
-    var cell = Math.min(W * (narrow ? 0.34 : 0.36) / N, H * 0.52 / N);
-    var nNow = clamp((ms - 400) / 6600, 0, 1) * 60;
+    var gy0 = H * 0.28;
+    var cell = Math.min(W * (narrow ? 0.36 : 0.36) / N, H * 0.58 / N);
+    var nNow = clamp((ms - 400) / 6400, 0, 1) * 60;
+    var stepInt = Math.floor(nNow);
     var i, j, d;
 
-    elTitle('米粒も、倍々に増えていく', a);
+    elTitle('チェス盤の1マスごとに、米粒が倍々に増える', a);
 
     for (i = 0; i < N; i++) {
       for (j = 0; j < N; j++) {
         var cx = gx0 + j * cell, cy = gy0 + i * cell;
         var idx = i * N + j;
-        var start = idx === 0 ? 0 : Math.log(idx * 4) / Math.LN2;
-        var fill = clamp((nNow - start) / 6, 0, 1);
+        var filled = idx <= stepInt;
+        var isCur = idx === stepInt;
+        /* チェス盤の市松模様ベース */
         ctx.save();
-        ctx.globalAlpha = a * 0.10;
+        ctx.globalAlpha = a * ((i + j) % 2 === 0 ? 0.04 : 0.09);
+        ctx.fillStyle = C.ink;
+        ctx.fillRect(cx, cy, cell - 1, cell - 1);
+        ctx.globalAlpha = a * 0.22;
         ctx.strokeStyle = C.ink;
         ctx.lineWidth = 0.8;
         ctx.strokeRect(cx, cy, cell - 1, cell - 1);
         ctx.restore();
-        if (fill > 0.02) {
+        if (filled) {
+          var intens = clamp(0.14 + (idx / 60) * 0.55, 0.14, 0.72);
           ctx.save();
-          ctx.globalAlpha = a * 0.10 * fill;
-          ctx.fillStyle = C.ink;
-          ctx.fillRect(cx, cy, cell - 1, cell - 1);
+          ctx.globalAlpha = a * intens;
+          ctx.fillStyle = isCur ? C.verm : C.indigo;
+          ctx.fillRect(cx + 0.5, cy + 0.5, cell - 2, cell - 2);
           ctx.restore();
-          var dots = Math.min(6, Math.ceil(fill * 6));
-          var spots = [[0.5, 0.5], [0.27, 0.27], [0.73, 0.27], [0.27, 0.73], [0.73, 0.73], [0.5, 0.5]];
-          ctx.save();
-          ctx.globalAlpha = a * 0.85;
-          ctx.fillStyle = idx === 0 ? C.verm : C.ink;
-          for (d = 0; d < dots; d++) {
-            ctx.beginPath();
-            ctx.arc(cx + cell * spots[d][0], cy + cell * spots[d][1], Math.max(0.7, cell * 0.075), 0, Math.PI * 2);
-            ctx.fill();
+          if (idx < 4 && cell >= 18) {
+            /* 最初の4マスは 1, 2, 4, 8 を数字で直接見せる */
+            text(String(Math.pow(2, idx)), cx + cell / 2, cy + cell / 2, {
+              size: Math.max(9.5, Math.min(ax, cell * 0.45)), color: C.ink, weight: 700,
+              alpha: a * 0.95, maxWidth: cell - 2
+            });
+          } else {
+            var dots = Math.min(6, Math.max(1, Math.min(6, idx + 1)));
+            var spots = [[0.5, 0.5], [0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72], [0.5, 0.5]];
+            ctx.save();
+            ctx.globalAlpha = a * 0.85;
+            ctx.fillStyle = isCur ? '#FFFFFF' : C.ink;
+            for (d = 0; d < dots; d++) {
+              ctx.beginPath();
+              ctx.arc(cx + cell * spots[d][0], cy + cell * spots[d][1], Math.max(0.8, cell * 0.08), 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
           }
-          ctx.restore();
         }
       }
     }
+    text('1マスごとに 2倍（1→2→4→8…）', gx0 + (cell * N) / 2, gy0 + cell * N + 16, {
+      size: ax, alpha: a * 0.8, maxWidth: W * 0.44
+    });
 
     /* 右：カウンター */
-    var rx = W * (narrow ? 0.47 : 0.50);
+    var rx = W * (narrow ? 0.48 : 0.50);
     var rw = elSafeRight(W * 0.95) - rx;
-    var grains = Math.pow(2, nNow);
-    text('n = ' + Math.floor(nNow), rx, H * 0.32, {
+    var grains = Math.pow(2, stepInt);
+    text((stepInt + 1) + ' マス目（2^' + stepInt + '）', rx, H * 0.30, {
       size: elNumFs(), align: 'left', alpha: a * 0.92, maxWidth: rw
     });
-    text('2^n =', rx, H * 0.47, {
-      size: ax, align: 'left', alpha: a * 0.7, maxWidth: rw
+    text(elSci(grains) + ' 粒', rx, H * 0.46, {
+      size: lab, align: 'left', color: C.verm, weight: 700, alpha: a * 0.95, maxWidth: rw
     });
-    text(elSci(grains) + ' 粒', rx, H * 0.60, {
-      size: lab, align: 'left', color: C.verm, alpha: a * 0.95, maxWidth: rw
+    text('1粒 → 2粒 → 4粒 → 8粒 …', rx, H * 0.60, {
+      size: ax, align: 'left', alpha: a * 0.78, maxWidth: rw
     });
-    text('1粒 → 2粒 → 4粒 …', rx, H * 0.74, {
-      size: ax, align: 'left', alpha: a * 0.72, maxWidth: rw
-    });
-    var fa = clamp((ms - 5800) / 1200, 0, 1);
+    var fa = clamp((ms - 5600) / 1200, 0, 1);
     if (fa > 0.01) {
-      text('60回で 1.15×10^18 粒', rx, H * 0.86, {
-        size: ax, align: 'left', alpha: a * fa * 0.85, maxWidth: rw
+      text('60回で約115京粒（1.15×10^18）', rx, H * 0.76, {
+        size: ax, align: 'left', color: C.ink, weight: 700, alpha: a * fa * 0.92, maxWidth: rw
       });
-      text('地球上の米を超える', rx, H * 0.965, {
-        size: lab, align: 'left', color: C.verm, alpha: a * fa, maxWidth: rw
+      text('地球上の米を超える！', rx, H * 0.88, {
+        size: lab, align: 'left', color: C.verm, weight: 700, alpha: a * fa, maxWidth: rw
       });
     }
   }
@@ -1024,65 +1042,75 @@
 
     elTitle('人の耳も、対数で感じている', a);
 
-    var top = H * 0.32, bot = H * 0.74;
+    var top = H * 0.34, bot = H * 0.76;
     var w = narrow ? W * 0.42 : W * 0.40;
     var lx = W * 0.07;
     var rx = W * 0.55;
 
-    var levels = ['1', '10', '100', '1000'];
+    /* 音のエネルギー：1 → 10 → 100 → 1000 の桁違いの差を視覚化 */
+    var levels = ['×1', '×10', '×100', '×1000'];
+    var ratios = [0.018, 0.045, 0.16, 1.0];
+    inkPts([[lx - 4, bot], [lx + w, bot]], {
+      color: C.ink, width: 1.2, jitter: 0.15, seed: 949, alpha: a * 0.7
+    });
     for (i = 0; i < 4; i++) {
       var on = clamp((ms - (600 + i * 700)) / 600, 0, 1);
       var bw = w / 5;
-      var bx = lx + i * (bw + 4);
-      var hgt = (bot - top) * (0.18 + 0.22 * i);
+      var bx = lx + i * (bw + 5);
+      var hgt = Math.max(2.5, (bot - top) * ratios[i] * easeOutCubic(on));
       if (on > 0.02) {
         ctx.save();
-        ctx.globalAlpha = a * on * 0.11;
-        ctx.fillStyle = C.ink;
+        ctx.globalAlpha = a * on * (i === 3 ? 0.24 : 0.14);
+        ctx.fillStyle = i === 3 ? C.verm : C.ink;
         ctx.fillRect(bx, bot - hgt, bw, hgt);
         ctx.restore();
       }
-      inkPts([[bx, bot], [bx, bot - hgt]], {
-        color: C.verm, width: 1.3, jitter: 0.2, seed: 950 + i, alpha: a * Math.max(0.25, on)
+      inkPts([[bx, bot], [bx, bot - hgt], [bx + bw, bot - hgt], [bx + bw, bot]], {
+        color: i === 3 ? C.verm : C.ink, width: i === 3 ? 1.7 : 1.2, jitter: 0.15, seed: 950 + i,
+        alpha: a * Math.max(0.25, on)
       });
-      text(levels[i], bx + bw / 2, bot + 15, {
-        size: ax, alpha: a * Math.max(0.3, on) * 0.85, maxWidth: bw + 8
+      text(levels[i], bx + bw / 2, bot + 16, {
+        size: ax, color: i === 3 ? C.verm : C.ink, weight: i === 3 ? 700 : 600,
+        alpha: a * Math.max(0.3, on) * 0.9, maxWidth: bw + 14
       });
     }
-    text('音のエネルギー', lx + w / 2, top - 14, {
-      size: narrow ? ax : lab, alpha: a * 0.85, maxWidth: w
+    text('実際の音のエネルギー', lx + w / 2, top - 16, {
+      size: narrow ? ax : lab, alpha: a * 0.85, maxWidth: w + 20
     });
-    text('（10倍ずつ）', lx + w / 2, bot + 34, { size: ax, alpha: a * 0.65, maxWidth: w + 20 });
+    text('10倍 → 100倍 → 1000倍（桁違い）', lx + w / 2, bot + 36, {
+      size: ax, color: C.verm, alpha: a * 0.8, maxWidth: w + 36
+    });
 
+    /* 耳の感覚：10倍ごとに等間隔の +1 段階 */
     var steps = ['0', '+1', '+2', '+3'];
     for (i = 0; i < 4; i++) {
       var on2 = clamp((ms - (600 + i * 700)) / 600, 0, 1);
-      var sy = bot - (i + 1) * ((bot - top) / 5);
+      var sy = bot - (i + 1) * ((bot - top) / 4.4);
       inkPts([[rx, sy], [rx + w * 0.66, sy]], {
-        color: C.indigo, width: 1.7, jitter: 0.2, seed: 970 + i,
+        color: C.indigo, width: 1.9, jitter: 0.2, seed: 970 + i,
         alpha: a * Math.max(0.2, on2)
       });
       text(steps[i], rx + w * 0.72, sy, {
-        size: lab, align: 'left', color: C.indigo, alpha: a * Math.max(0.25, on2), maxWidth: w * 0.3
+        size: lab, align: 'left', color: C.indigo, weight: 700,
+        alpha: a * Math.max(0.25, on2), maxWidth: w * 0.3
       });
     }
-    text('耳に感じる段階', rx + w * 0.33, top - 14, {
+    text('耳に感じる段階', rx + w * 0.33, top - 16, {
       size: narrow ? ax : lab, alpha: a * 0.85, maxWidth: w
     });
-    text('10倍で +1段階', rx + w * 0.33, bot + 34, { size: ax, alpha: a * 0.7, maxWidth: w + 26 });
-    if (!narrow) {
-      text('（10dB）', rx + w * 0.33, bot + 50, { size: ax, alpha: a * 0.6, maxWidth: w + 26 });
-    }
+    text('10倍ごとに、等間隔で +1段階', rx + w * 0.33, bot + 36, {
+      size: ax, color: C.indigo, alpha: a * 0.85, maxWidth: w + 36
+    });
 
     var na = clamp((ms - 5200) / 1200, 0, 1);
     if (na > 0.01) {
       if (narrow) {
-        text('1000倍の音も 耳には +3段階', W / 2, H * 0.185, {
-          size: ax, color: C.verm, alpha: a * na, maxWidth: W * 0.94
+        text('1000倍の音も、耳には +3段階', W / 2, H * 0.19, {
+          size: ax, color: C.verm, weight: 700, alpha: a * na, maxWidth: W * 0.94
         });
       } else {
-        pill(['1000倍の音も', '耳には +3段階'], W / 2, H * 0.185, {
-          size: ax + 1.4, alpha: a * na, maxW: W * 0.62, border: 'rgba(34,34,34,.18)'
+        pill(['1000倍のエネルギーも', '耳には 等間隔の +3段階'], W / 2, H * 0.19, {
+          size: ax + 1.4, alpha: a * na, maxW: W * 0.68, border: 'rgba(34,34,34,.18)'
         });
       }
     }
@@ -1103,56 +1131,55 @@
     var ms = S.el.msOf[4], ax = elAxFs(), lab = elLabFs();
     var narrowQ = elNarrow();
     var i;
-    var bot = H * 0.78, top = H * 0.36;
-    var barW = Math.min(W * 0.12, H * 0.18);
-    var xs = [0.22, 0.45, 0.68];
+    var bot = H * 0.76, top = H * 0.34;
+    var barW = Math.min(W * 0.13, H * 0.19);
+    var xs = [0.22, 0.48, 0.74];
 
     elTitle('マグニチュードは、対数のものさし', a);
 
-    var labs = ['×1', '×32', '×1,000'];
+    /* 桁違いが視覚的に伝わる比率（×1, ×32, ×1,000） */
+    var labs = ['×1', '×約32', '×1,000'];
     var mags = [5, 6, 7];
+    var ratios = [0.025, 0.14, 1.0];
+    inkPts([[W * 0.10, bot], [W * 0.88, bot]], {
+      color: C.ink, width: 1.2, jitter: 0.15, seed: 1000, alpha: a * 0.65
+    });
     for (i = 0; i < 3; i++) {
       var on = clamp((ms - (800 + i * 900)) / 700, 0, 1);
       var bx = W * xs[i] - barW / 2;
-      var hgt = (bot - top) * (0.16 + 0.38 * i);
+      var hgt = Math.max(3, (bot - top) * ratios[i] * easeOutCubic(on));
       if (on > 0.02) {
         ctx.save();
-        ctx.globalAlpha = a * on * (i === 2 ? 0.20 : 0.12);
+        ctx.globalAlpha = a * on * (i === 2 ? 0.24 : 0.14);
         ctx.fillStyle = i === 2 ? C.verm : C.ink;
         ctx.fillRect(bx, bot - hgt, barW, hgt);
         ctx.restore();
       }
       inkPts([[bx, bot], [bx, bot - hgt], [bx + barW, bot - hgt], [bx + barW, bot]], {
-        color: i === 2 ? C.verm : C.ink, width: 1.5, jitter: 0.2, seed: 1001 + i, alpha: a * on
+        color: i === 2 ? C.verm : C.ink, width: i === 2 ? 1.8 : 1.4, jitter: 0.18, seed: 1001 + i, alpha: a * on
       });
       text('M' + mags[i], W * xs[i], bot + 18, {
-        size: lab, alpha: a * Math.max(0.35, on), maxWidth: barW + 30
+        size: lab, weight: 700, alpha: a * Math.max(0.35, on), maxWidth: barW + 30
       });
-      text(labs[i], W * xs[i], bot - hgt - 15, {
-        size: lab, color: i === 2 ? C.verm : C.ink, alpha: a * Math.max(0.25, on), maxWidth: W * 0.3
+      text(labs[i], W * xs[i], bot - hgt - 16, {
+        size: lab, weight: 700, color: i === 2 ? C.verm : C.ink, alpha: a * Math.max(0.25, on), maxWidth: W * 0.3
       });
     }
-    text('エネルギー（M5 を1として）', W * 0.45, narrowQ ? H * 0.255 : top - 22, {
-      size: ax, alpha: a * 0.68, maxWidth: W * 0.8
+    text('地震エネルギーの比べ方（M5 を 1 として）', W * 0.48, narrowQ ? H * 0.24 : top - 24, {
+      size: ax, alpha: a * 0.72, maxWidth: W * 0.88
     });
 
-    var na = clamp((ms - 4200) / 900, 0, 1);
+    var na = clamp((ms - 4000) / 900, 0, 1);
     if (na > 0.01) {
       if (narrowQ) {
-        text('+1 で 約32倍 ／ +2 で 1,000倍', W / 2, H * 0.955, {
-          size: ax, color: C.ink, alpha: a * na * 0.9, maxWidth: W * 0.94
+        text('+2で1,000倍（10倍×3回） ／ +1で約32倍', W / 2, H * 0.94, {
+          size: ax, color: C.verm, weight: 700, alpha: a * na * 0.95, maxWidth: W * 0.96
         });
       } else {
-        pill(['+1 で 約32倍', '+2 で ちょうど1,000倍'], W * 0.5, H * 0.87, {
-          size: ax + 1.2, alpha: a * na, maxW: W * 0.82, border: 'rgba(217,78,65,.3)'
+        pill(['+2 で 1,000倍（10倍が3回）', '+1 で その平方根の 約32倍（32×32 ≒ 1,000）'], W * 0.5, H * 0.88, {
+          size: ax + 1.2, alpha: a * na, maxW: W * 0.88, border: 'rgba(217,78,65,.35)'
         });
       }
-    }
-    var fa = clamp((ms - 6200) / 1000, 0, 1);
-    if (fa > 0.01) {
-      text('E = 10^1.5M に比例', W / 2, narrowQ ? H * 0.19 : H * 0.21, {
-        size: narrowQ ? ax : lab, alpha: a * fa * 0.9, maxWidth: W * 0.86, family: MATH_FONT
-      });
     }
   }
 
@@ -1171,6 +1198,10 @@
     var i;
 
     elTitle('マグニチュードを動かしてみよう', a);
+    /* 前提常設：Mとエネルギー倍率のルール */
+    text('ルール：Mが +2 でエネルギー1,000倍 ／ +1 で約32倍', W / 2, H * (elNarrow() ? 0.165 : 0.155), {
+      size: ax, color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+    });
 
     inkPts([[g.x0, g.y], [g.x1, g.y]], { color: C.ink, width: 1.6, jitter: 0.2, seed: 1101, alpha: a * 0.8 });
     for (i = 3; i <= 9; i++) {
@@ -1238,9 +1269,9 @@
     var ms = S.el.msOf[4], ax = elAxFs(), lab = elLabFs();
     var narrow = elNarrow();
     var rows = [
-      { t: '音の大きさ（dB）', a: '会話 60dB ／ 電車 110dB', b: '10^5 倍のエネルギー' },
-      { t: '酸性・アルカリ性（pH）', a: 'レモン pH2 ／ 石鹸 pH12', b: '10^10 倍のうすさ' },
-      { t: '星の明るさ（等級）', a: '1等星 ／ 6等星', b: '100倍の明るさ' }
+      { t: '音の大きさ（dB）', a: '会話 60dB ／ 電車 110dB', b: '音の強さの桁を数字に' },
+      { t: '酸性・アルカリ性（pH）', a: 'レモン pH2 ／ 水 pH7 ／ 石鹸 pH10', b: '酸っぱさの元になる濃度の桁' },
+      { t: '星の明るさ（等級）', a: '1等星 ／ 6等星', b: '星の明るさの桁（5差で100倍）' }
     ];
     var i;
 
@@ -1255,35 +1286,35 @@
         cx = W * 0.12;
         iw = W * 0.12;
         text(rows[i].t, W * 0.24, cy - 12, {
-          size: lab, align: 'left', alpha: al, maxWidth: W * 0.74
+          size: lab, align: 'left', weight: 700, alpha: al, maxWidth: W * 0.74
         });
-        text(rows[i].a, W * 0.24, cy + 3, {
+        text(rows[i].a, W * 0.24, cy + 4, {
           size: ax, align: 'left', alpha: al * 0.85, maxWidth: W * 0.74
         });
-        text(rows[i].b, W * 0.24, cy + 17, {
-          size: ax, align: 'left', color: C.verm, alpha: al, maxWidth: W * 0.74
+        text(rows[i].b, W * 0.24, cy + 19, {
+          size: ax, align: 'left', color: C.verm, weight: 700, alpha: al, maxWidth: W * 0.74
         });
       } else {
-        cx = W * (0.21 + i * 0.29);
-        cy = H * 0.44;
+        cx = W * (0.20 + i * 0.30);
+        cy = H * 0.42;
         iw = Math.min(W * 0.10, H * 0.17);
-        text(rows[i].t, cx, H * 0.70, {
-          size: lab, alpha: al, maxWidth: W * 0.28
+        text(rows[i].t, cx, H * 0.68, {
+          size: lab, weight: 700, alpha: al, maxWidth: W * 0.29
         });
-        text(rows[i].a, cx, H * 0.775, {
-          size: ax, alpha: al * 0.85, maxWidth: W * 0.28
+        text(rows[i].a, cx, H * 0.76, {
+          size: ax, alpha: al * 0.85, maxWidth: W * 0.29
         });
-        text(rows[i].b, cx, H * 0.845, {
-          size: ax, color: C.verm, alpha: al, maxWidth: W * 0.28
+        text(rows[i].b, cx, H * 0.835, {
+          size: ax, color: C.verm, weight: 700, alpha: al, maxWidth: W * 0.29
         });
       }
       elS4Glyph(i, cx, cy, iw * 0.5, a * Math.max(0.25, on));
     }
 
-    var na = clamp((ms - 5200) / 1400, 0, 1);
+    var na = clamp((ms - 5000) / 1200, 0, 1);
     if (na > 0.01) {
-      text('桁の数だけを数字にすれば、扱いやすい', W / 2, H * 0.95, {
-        size: ax, alpha: a * na * 0.75, maxWidth: W * 0.92
+      text('桁違いの倍率を、扱いやすい 1〜2桁の数字に収めている', W / 2, H * 0.945, {
+        size: ax, color: C.ink, weight: 700, alpha: a * na * 0.85, maxWidth: W * 0.94
       });
     }
   }
@@ -1342,49 +1373,61 @@
     var narrow = elNarrow();
     var i;
     var bright = [100, 39.8, 15.8, 6.31, 2.51, 1];
+    var bLabels = ['100倍', '約40倍', '約16倍', '約6倍', '約2.5倍', '1倍'];
 
     elTitle('星の明るさも、対数目盛り', a);
 
-    var bot = H * 0.76, top = H * 0.38;
-    var bw = (narrow ? W * 0.68 : W * 0.52) / 6;
+    var bot = H * 0.74, top = H * 0.36;
+    var bw = (narrow ? W * 0.74 : W * 0.58) / 6;
     var bx0 = (W - bw * 6) / 2;
 
+    inkPts([[bx0 - 6, bot], [bx0 + bw * 6 + 6, bot]], {
+      color: C.ink, width: 1.2, jitter: 0.15, seed: 1200, alpha: a * 0.65
+    });
     for (i = 0; i < 6; i++) {
       var on = clamp((ms - (700 + i * 380)) / 600, 0, 1);
-      var hgt = (bot - top) * (bright[i] / 100) * 0.95 + 1.5;
+      var hgt = Math.max(3, (bot - top) * (bright[i] / 100) * 0.94 * easeOutCubic(on));
       var bx = bx0 + i * bw;
       ctx.save();
-      ctx.globalAlpha = a * Math.max(0.14, on) * (i === 0 ? 0.20 : 0.11);
+      ctx.globalAlpha = a * Math.max(0.14, on) * (i === 0 ? 0.24 : 0.13);
       ctx.fillStyle = i === 0 ? C.verm : C.ink;
       ctx.fillRect(bx + bw * 0.16, bot - hgt, bw * 0.68, hgt);
       ctx.restore();
-      text(String(i + 1), bx + bw / 2, bot + 17, {
-        size: ax, alpha: a * Math.max(0.4, on) * 0.85, maxWidth: bw + 6
+      inkPts([[bx + bw * 0.16, bot], [bx + bw * 0.16, bot - hgt], [bx + bw * 0.84, bot - hgt], [bx + bw * 0.84, bot]], {
+        color: i === 0 ? C.verm : C.ink, width: i === 0 ? 1.6 : 1.1, jitter: 0.12, seed: 1201 + i,
+        alpha: a * Math.max(0.25, on)
       });
-      text(bright[i] === 1 ? '1' : String(bright[i]), bx + bw / 2, bot - hgt - 12, {
-        size: ax, alpha: a * Math.max(0.18, on) * 0.85, maxWidth: bw + 12
+      text((i + 1) + '等', bx + bw / 2, bot + 17, {
+        size: ax, weight: i === 0 || i === 5 ? 700 : 600,
+        color: i === 0 ? C.verm : C.ink, alpha: a * Math.max(0.4, on) * 0.9, maxWidth: bw + 8
       });
+      /* 1等星と6等星を強調し、間は分かりやすい丸め表記に */
+      if (!narrow || i === 0 || i === 4 || i === 5) {
+        text(bLabels[i], bx + bw / 2, bot - hgt - 13, {
+          size: ax, weight: i === 0 || i === 5 ? 700 : 600,
+          color: i === 0 ? C.verm : C.ink, alpha: a * Math.max(0.18, on) * 0.9, maxWidth: bw + 14
+        });
+      }
     }
-    text('等級', bx0 - 8, bot + 17, { size: ax, align: 'right', alpha: a * 0.65 });
-    text('明るさ（6等星 = 1）', W / 2, top - (elNarrow() ? 12 : 18), {
-      size: ax, alpha: a * 0.7, maxWidth: W * 0.86
+    text('明るさ（6等星を 1 として）', W / 2, top - (narrow ? 14 : 20), {
+      size: ax, alpha: a * 0.72, maxWidth: W * 0.86
     });
 
-    var na = clamp((ms - 3200) / 900, 0, 1);
+    var na = clamp((ms - 2800) / 900, 0, 1);
     if (na > 0.01) {
-      text('1等星は 6等星の 100倍', W / 2, H * (narrow ? 0.19 : 0.20), {
-        size: narrow ? ax : elNumFs(), color: C.verm, alpha: a * na, maxWidth: W * 0.94
+      text('1等級上がるごとに 約2.5倍', W / 2, H * (narrow ? 0.185 : 0.195), {
+        size: narrow ? lab : elNumFs(), color: C.verm, weight: 700, alpha: a * na, maxWidth: W * 0.94
       });
     }
-    var na2 = clamp((ms - 4600) / 1000, 0, 1);
+    var na2 = clamp((ms - 4400) / 1000, 0, 1);
     if (na2 > 0.01) {
       if (narrow) {
-        text('5等級ちがい=100倍 ／ 10等級ちがい=1万倍', W / 2, H * 0.955, {
-          size: ax, alpha: a * na2 * 0.9, maxWidth: W * 0.96
+        text('5等級で 100倍 ／ 10等級で 1万倍', W / 2, H * 0.94, {
+          size: ax, weight: 700, alpha: a * na2 * 0.95, maxWidth: W * 0.96
         });
       } else {
-        pill(['5等級ちがい = 100倍', '10等級ちがい = 1万倍'], W / 2, H * 0.885, {
-          size: ax + 1.2, alpha: a * na2, maxW: W * 0.86, border: 'rgba(34,34,34,.18)'
+        pill(['5等級ちがいで ちょうど100倍', '10等級ちがいで 1万倍（100×100）'], W / 2, H * 0.885, {
+          size: ax + 1.2, alpha: a * na2, maxW: W * 0.88, border: 'rgba(217,78,65,.30)'
         });
       }
     }
@@ -1402,115 +1445,173 @@
 
   function elS5Spread(a) {
     var ms = S.el.msOf[5], ax = elAxFs(), lab = elLabFs();
+    var narrow = elNarrow();
     var i;
-    var top = H * 0.36, bot = H * 0.79;
-    var half = W * 0.43;
+    var top = H * 0.36, bot = H * 0.77;
+    var half = W * (narrow ? 0.38 : 0.40);
     var boxes = [
-      { x0: W * 0.09, x1: W * 0.09 + half, log: false },
-      { x0: W * 0.55, x1: elSafeRight(W * 0.94), log: true }
+      { x0: W * (narrow ? 0.11 : 0.09), x1: W * (narrow ? 0.11 : 0.09) + half, log: false },
+      { x0: W * 0.56, x1: elSafeRight(W * 0.94), log: true }
+    ];
+    /* 急な増え方（1日1.4倍・朱）とゆるやかな増え方（1日1.2倍・藍）の2本を比べる */
+    var curves = [
+      { rate: 1.40, col: C.verm, name: '急な増え方', seed: 1300 },
+      { rate: 1.20, col: C.indigo, name: 'ゆるやか', seed: 1310 }
     ];
 
-    elTitle('対数グラフなら、勢いが一直線', a);
+    elTitle('対数グラフなら、勢いが傾きで一目で分かる', a);
 
     for (var b = 0; b < 2; b++) {
       var bx = boxes[b];
-      var yMax = bx.log ? 3.4 : 1600;
-      var X = function (t) { return lerp(bx.x0, bx.x1, t / 15); };
+      var yMax = bx.log ? 3.3 : 1600;
+      var X = function (t) { return lerp(bx.x0, bx.x1, t / 14); };
       var Y = (function (mx) {
         return function (v) { return bot - clamp(v / mx, 0, 1) * (bot - top); };
       }(yMax));
       elAxisL({ x0: bx.x0, x1: bx.x1, yT: top, yB: bot }, a);
-      for (i = 0; i <= 15; i += 5) {
+      for (i = 0; i <= 14; i += 7) {
         elTickLine(X(i), bot, 1, 4, a);
-        text(String(i), X(i), bot + 13, { size: ax, alpha: a * 0.7, maxWidth: W * 0.14 });
+        text(i + '日', X(i), bot + 14, { size: ax, alpha: a * 0.72, maxWidth: W * 0.14 });
       }
       if (!bx.log) {
         for (i = 0; i <= 1600; i += 800) {
           elTickLine(bx.x0, Y(i), -1, 4, a);
-          text(String(i), bx.x0 - 5, Y(i), { size: ax, align: 'right', alpha: a * 0.7, maxWidth: W * 0.16 });
+          text(String(i), bx.x0 - 5, Y(i), { size: ax, align: 'right', alpha: a * 0.72, maxWidth: W * 0.16 });
         }
       } else {
-        for (i = 0; i <= 3; i++) {
+        for (i = 1; i <= 3; i++) {
           elTickLine(bx.x0, Y(i), -1, 4, a);
-          text(i === 0 ? '1' : String(Math.pow(10, i)), bx.x0 - 5, Y(i), {
-            size: ax, align: 'right', alpha: a * 0.7, maxWidth: W * 0.16
+          text(String(Math.pow(10, i)), bx.x0 - 5, Y(i), {
+            size: ax, align: 'right', alpha: a * 0.78, maxWidth: W * 0.16
           });
         }
       }
-      text(bx.log ? '縦を対数に' : 'ふつうのグラフ', (bx.x0 + bx.x1) / 2, top - (elNarrow() ? 12 : 16), {
-        size: ax, alpha: a * 0.75, maxWidth: bx.x1 - bx.x0
-      });
+      text(bx.log ? '縦を対数（10倍が等間隔）' : 'ふつうのグラフ',
+        (bx.x0 + bx.x1) / 2, top - (narrow ? 14 : 18), {
+          size: ax, weight: 700, alpha: a * 0.85, maxWidth: bx.x1 - bx.x0 + 24
+        });
 
       var rev = b === 0
-        ? easeInOutCubic(clamp((ms - 500) / 2800, 0, 1))
-        : easeInOutCubic(clamp((ms - 3400) / 2600, 0, 1));
-      var pts = [];
-      for (i = 0; i <= 90; i++) {
-        var t = (i / 90) * 15 * rev;
-        var v = EL_I0 * Math.pow(EL_I_RATE, t);
-        pts.push([X(t), Y(bx.log ? Math.log(v) / Math.LN10 : v)]);
-      }
-      if (pts.length > 1) {
-        inkPts(pts, {
-          color: b === 0 ? C.verm : C.indigo, width: Math.max(1.8, 2.2 * fx()),
-          jitter: 0.2, seed: 1300 + b, alpha: a
-        });
+        ? easeInOutCubic(clamp((ms - 500) / 2600, 0, 1))
+        : easeInOutCubic(clamp((ms - 3200) / 2600, 0, 1));
+      for (var c = 0; c < 2; c++) {
+        var cv = curves[c];
+        var pts = [];
+        for (i = 0; i <= 84; i++) {
+          var t = (i / 84) * 14 * rev;
+          var v = EL_I0 * Math.pow(cv.rate, t);
+          var yVal = bx.log ? Math.log(v) / Math.LN10 : v;
+          if (!bx.log && v > yMax) { pts.push([X(t), Y(yMax)]); break; }
+          pts.push([X(t), Y(yVal)]);
+        }
+        if (pts.length > 1) {
+          inkPts(pts, {
+            color: cv.col, width: Math.max(1.8, 2.2 * fx()),
+            jitter: 0.18, seed: cv.seed + b, alpha: a
+          });
+          if (b === 1 && rev > 0.85) {
+            var lastP = pts[pts.length - 1];
+            text(cv.name, lastP[0] - 4, lastP[1] + (c === 0 ? -12 : 13), {
+              size: ax, align: 'right', color: cv.col, weight: 700,
+              alpha: a * clamp((rev - 0.85) / 0.15, 0, 1), maxWidth: bx.x1 - bx.x0
+            });
+          }
+        }
       }
     }
-    if (!elNarrow()) text('日数', W * 0.09 + half / 2, bot + 30, { size: ax, alpha: a * 0.62 });
 
-    var na = clamp((ms - 6600) / 1200, 0, 1);
+    var na = clamp((ms - 6000) / 1200, 0, 1);
     if (na > 0.01) {
-      text('I(t) = 10 × 1.4^t', W / 2, H * (elNarrow() ? 0.185 : 0.235), {
-        size: ax, alpha: a * na * 0.75, maxWidth: W * 0.9, family: MATH_FONT
-      });
-      text('1日で1.4倍 = 0.15桁ずつ', W / 2, H * 0.90, {
-        size: lab, color: C.verm, alpha: a * na, maxWidth: W * 0.94
-      });
+      text(narrow ? '同じ倍率＝同じ幅ずつ上がるから直線' : '毎回同じ倍率 ＝ 同じ幅ずつ上がるので直線になり、傾きで勢いを比べられる',
+        W / 2, H * 0.91, {
+          size: narrow ? ax : lab, color: C.verm, weight: 700, alpha: a * na, maxWidth: W * 0.96
+        });
     }
   }
 
   function elS5Search(a) {
     var ms = S.el.msOf[5], ax = elAxFs(), lab = elLabFs();
-    var k = clamp(Math.floor((ms - 800) / 560), 0, 20);
+    var narrow = elNarrow();
+    var k = clamp(Math.floor((ms - 800) / 520), 0, 20);
     var x0 = W * 0.10, x1 = elSafeRight(W * 0.90);
-    var bw = (x1 - x0), y = H * 0.44;
+    var bw = (x1 - x0), y = H * 0.49;
     var remain = Math.pow(0.5, k);
     var i;
 
-    elTitle('半分ずつ絞れば、20回で見つかる', a);
+    elTitle('半分ずつ絞る「二分探索」なら最大20回', a);
 
-    /* 元の帯 */
+    /* 端から探す場合との対比 */
+    text(k + ' 回目', x0, H * 0.21, {
+      size: elNumFs(), align: 'left', color: C.verm, weight: 700, alpha: a
+    });
+    text(narrow ? '端から探すと最悪100万回' : '端から順に探すと最悪 100万回 vs 二分探索は最大 20回',
+      x1, H * 0.21, {
+        size: ax, align: 'right', color: C.light, weight: 700, alpha: a * 0.9, maxWidth: bw * 0.78
+      });
+
+    /* 大前提：番号順に並んだ100万のデータ */
     ctx.save();
     ctx.globalAlpha = a * 0.08;
     ctx.fillStyle = C.ink;
-    ctx.fillRect(x0, y - 11, bw, 22);
+    ctx.fillRect(x0, y - 12, bw, 24);
     ctx.restore();
-    inkPts([[x0, y - 11], [x1, y - 11], [x1, y + 11], [x0, y + 11], [x0, y - 11]], {
+    inkPts([[x0, y - 12], [x1, y - 12], [x1, y + 12], [x0, y + 12], [x0, y - 12]], {
       color: C.ink, width: 1.2, jitter: 0.15, seed: 1401, alpha: a * 0.5
     });
-    text('1,000,000 件', x0 + 4, y - 24, {
-      size: ax, align: 'left', alpha: a * 0.7
+    text('番号順に並んだ 100万のデータ（1番 → 100万番）', x0 + 4, y - 24, {
+      size: ax, align: 'left', color: C.indigo, weight: 700, alpha: a * 0.85, maxWidth: bw
     });
 
-    /* 残っている範囲（中央に寄る）。1件でも見える最小幅を確保 */
+    /* 1回目：左半分を捨て、以降は左右交互に半分ずつ絞り込む */
+    var lo = 0, hi = 1, pLo = 0, pHi = 1;
+    for (i = 1; i <= k; i++) {
+      pLo = lo; pHi = hi;
+      var mid = (lo + hi) / 2;
+      if (i % 2 === 1) lo = mid; else hi = mid;
+    }
     var cx = (x0 + x1) / 2;
-    var wPrev = Math.max(10, bw * Math.min(1, remain * 2));
-    var wNow = Math.max(10, bw * remain);
-    if (k > 0) {
-      inkPts([[cx - wPrev / 2, y - 11], [cx + wPrev / 2, y - 11],
-        [cx + wPrev / 2, y + 11], [cx - wPrev / 2, y + 11], [cx - wPrev / 2, y - 11]], {
-        color: C.ink, width: 1, jitter: 0.1, seed: 1402, alpha: a * 0.28, dash: [3, 4]
+    /* 1回目以降の「50万番と大小比較 → 左半分を捨てる」吹き出し＆×印 */
+    if (k >= 1) {
+      /* 50万番の中央仕切り線 */
+      inkPts([[cx, y - 18], [cx, y + 16]], {
+        color: C.verm, width: 1.5, jitter: 0.1, seed: 1405, alpha: a * 0.85, dash: [3, 3]
       });
+      /* 捨てられた左半分に赤い×印 */
+      var lxMid = (x0 + cx) / 2;
+      var xsz = Math.min(11, H * 0.032);
+      inkPts([[lxMid - xsz, y - xsz], [lxMid + xsz, y + xsz]], {
+        color: C.verm, width: 2.0, jitter: 0.12, seed: 1406, alpha: a * 0.78
+      });
+      inkPts([[lxMid + xsz, y - xsz], [lxMid - xsz, y + xsz]], {
+        color: C.verm, width: 2.0, jitter: 0.12, seed: 1407, alpha: a * 0.78
+      });
+      /* 吹き出し（pill） */
+      pill(narrow ? ['50万番と比較', '→ 左半分を捨てる ×'] : ['50万番と大小比較 → 左半分を捨てる ×'],
+        cx, H * 0.315, {
+          size: ax, alpha: a * 0.96, maxW: bw * 0.96, border: 'rgba(217,78,65,.42)', color: C.verm
+        });
+    }
+
+    /* 残っている範囲（1つでも見える最小幅を確保） */
+    var rxL = lerp(x0, x1, lo), rxR = lerp(x0, x1, hi);
+    var rMid = (rxL + rxR) / 2;
+    var wNow = Math.max(10, rxR - rxL);
+    if (k > 0) {
+      var pxL = lerp(x0, x1, pLo), pxR = lerp(x0, x1, pHi);
+      if (pxR - pxL > 12) {
+        inkPts([[pxL, y - 12], [pxR, y - 12], [pxR, y + 12], [pxL, y + 12], [pxL, y - 12]], {
+          color: C.ink, width: 1, jitter: 0.1, seed: 1402, alpha: a * 0.25, dash: [3, 4]
+        });
+      }
     }
     ctx.save();
     ctx.globalAlpha = a * 0.85;
     ctx.fillStyle = C.verm;
-    ctx.fillRect(cx - wNow / 2, y - 11, wNow, 22);
+    ctx.fillRect(rMid - wNow / 2, y - 12, wNow, 24);
     ctx.restore();
 
-    text('残り ' + (k >= 20 ? 1 : elGroup(EL_SEARCH_N * remain)) + ' 件', cx, y + 30, {
-      size: lab, alpha: a * 0.85, maxWidth: bw * 0.9
+    text('残り ' + (k >= 20 ? 1 : elGroup(EL_SEARCH_N * remain)) + ' 個', cx, y + 29, {
+      size: lab, weight: 700, alpha: a * 0.92, maxWidth: bw * 0.9
     });
 
     /* 進行の目盛り（k = 0..20） */
@@ -1524,84 +1625,142 @@
       ctx.fillRect(tx - Math.max(1, bw / 220), ty, Math.max(2, bw / 110), on ? 14 : 8);
       ctx.restore();
       if (i % 5 === 0) {
-        text(String(i), tx, ty + 28, { size: ax, alpha: a * 0.7, maxWidth: W * 0.14 });
+        text(String(i), tx, ty + 27, { size: ax, alpha: a * 0.7, maxWidth: W * 0.14 });
       }
     }
-    if (!elNarrow()) text('絞り込んだ回数', cx, ty + 46, { size: ax, alpha: a * 0.62, maxWidth: bw * 0.9 });
+    if (!narrow) text('真ん中と大小比較して半分捨てる回数', cx, ty + 45, { size: ax, alpha: a * 0.65, maxWidth: bw * 0.9 });
 
-    text('k = ' + k + ' 回', x0, H * 0.22, {
-      size: elNumFs(), align: 'left', color: C.verm, alpha: a
-    });
-
-    var fa = clamp((ms - 12000) / 1200, 0, 1);
+    var fa = clamp((ms - 9500) / 1200, 0, 1);
     if (fa > 0.01) {
-      text('log2 100万 = 19.9 → 20回', W / 2, elNarrow() ? H * 0.965 : H * 0.955, {
-        size: ax, color: C.verm, alpha: a * fa, maxWidth: W * 0.94, family: MATH_FONT
-      });
+      text(narrow ? '2を20回かけると100万超 → 最大20回' : '2を20回かけると約105万（100万を超える） → 最大20回で必ず見つかる',
+        W / 2, narrow ? H * 0.955 : H * 0.945, {
+          size: ax, color: C.verm, weight: 700, alpha: a * fa, maxWidth: W * 0.96
+        });
     }
   }
 
   function elS5Binary(a) {
     var ms = S.el.msOf[5], ax = elAxFs(), lab = elLabFs();
     var narrowB = elNarrow();
-    var x0 = W * 0.06;
-    var xr = W * (narrowB ? 0.56 : 0.68);
-    var top = H * 0.32, bot = H * 0.78;
-    var i;
-    var levels = 6;
-    var midX = (x0 + xr) / 2;
+    var xL = W * (narrowB ? 0.05 : 0.07);
+    var xR = W * (narrowB ? 0.66 : 0.68);
+    var top = H * 0.30, bot = H * 0.70;
+    var depth = 5;   /* 0段(1) → 1段(2) → 2段(4) → 3段(8) → 4段(16) */
+    var lv, j;
 
-    elTitle('木の枝をたどる = 二分探索', a);
+    elTitle('2択を枝分かれさせた図＝二分木', a);
 
-    for (i = 0; i < levels; i++) {
-      var on = clamp((ms - (600 + i * 380)) / 600, 0, 1);
-      var y = top + (bot - top) * (i / (levels - 1 + 2));
-      var w = (xr - x0) * Math.pow(0.5, i);
-      if (on > 0.02) {
-        ctx.save();
-        ctx.globalAlpha = a * 0.13 * on;
-        ctx.fillStyle = i % 2 ? C.ink : C.verm;
-        ctx.fillRect(midX - w / 2, y - 4.5, w, 9);
-        ctx.restore();
+    /* 根元から1つの末端データへたどる探索ルート（左→右→左→右）を強調 */
+    var chosen = [0, 0, 1, 2, 5];
+
+    /* ノード座標を計算 */
+    var pos = [];
+    for (lv = 0; lv < depth; lv++) {
+      var cnt = Math.pow(2, lv);
+      var row = [];
+      var yy = lerp(top, bot, lv / (depth - 1));
+      var span = xR - xL;
+      for (j = 0; j < cnt; j++) {
+        row.push([xL + span * ((j + 0.5) / cnt), yy]);
       }
-      inkPts([[midX - w / 2, y - 4.5], [midX + w / 2, y - 4.5], [midX + w / 2, y + 4.5], [midX - w / 2, y + 4.5], [midX - w / 2, y - 4.5]], {
-        color: i === 0 ? C.verm : C.ink, width: 1.2, jitter: 0.15, seed: 1500 + i, alpha: a * Math.max(0.2, on)
-      });
-      text('2^' + i + ' = ' + elGroup(Math.pow(2, i)), elSafeRight(W * 0.97), y, {
-        size: ax, align: 'right', alpha: a * Math.max(0.2, on) * 0.85, maxWidth: W * 0.34
-      });
-      if (i > 0) {
-        var py = top + (bot - top) * ((i - 1) / (levels - 1 + 2));
-        inkPts([[midX, py + 6], [midX, y - 6]], {
-          color: C.ink, width: 1, jitter: 0.15, seed: 1520 + i, alpha: a * Math.max(0.2, on) * 0.55, dash: [3, 3]
+      pos.push(row);
+    }
+
+    /* 枝（親→子）を上から順に描く */
+    for (lv = 1; lv < depth; lv++) {
+      var onE = clamp((ms - (500 + lv * 650)) / 550, 0, 1);
+      if (onE <= 0.01) continue;
+      var cnt2 = Math.pow(2, lv);
+      for (j = 0; j < cnt2; j++) {
+        var pIdx = Math.floor(j / 2);
+        var pPt = pos[lv - 1][pIdx];
+        var cPt = pos[lv][j];
+        var isPath = (pIdx === chosen[lv - 1] && j === chosen[lv]);
+        var mx = lerp(pPt[0], cPt[0], easeOutCubic(onE));
+        var my = lerp(pPt[1], cPt[1], easeOutCubic(onE));
+        inkPts([pPt, [mx, my]], {
+          color: isPath ? C.verm : C.ink,
+          width: isPath ? Math.max(2.0, 2.4 * fx()) : 1.05,
+          jitter: 0.12, seed: 1500 + lv * 20 + j,
+          alpha: a * onE * (isPath ? 0.95 : 0.42)
         });
       }
     }
 
-    var ja = clamp((ms - 3200) / 900, 0, 1);
+    /* 分岐ルール「小さい← ／ →大きい」を根元（0段→1段）に明記 */
+    var brA = clamp((ms - 600) / 600, 0, 1);
+    if (brA > 0.01) {
+      var rootPt = pos[0][0];
+      text('小さい←', (rootPt[0] + pos[1][0][0]) / 2 - 12, (rootPt[1] + pos[1][0][1]) / 2 - 4, {
+        size: ax, align: 'right', color: C.verm, weight: 700, alpha: a * brA, maxWidth: W * 0.24
+      });
+      text('→大きい', (rootPt[0] + pos[1][1][0]) / 2 + 12, (rootPt[1] + pos[1][1][1]) / 2 - 4, {
+        size: ax, align: 'left', color: C.indigo, weight: 700, alpha: a * brA, maxWidth: W * 0.24
+      });
+    }
+
+    /* ノード（点）と右側の「段数・枝先」ラベル */
+    var labX = elSafeRight(W * 0.96);
+    for (lv = 0; lv < depth; lv++) {
+      var onN = clamp((ms - (350 + lv * 650)) / 500, 0, 1);
+      if (onN <= 0.01) continue;
+      var cnt3 = Math.pow(2, lv);
+      var rDot = lv <= 2 ? Math.max(3.2, 4.2 * fx()) : (lv === 3 ? Math.max(2.5, 3.2 * fx()) : Math.max(1.8, 2.4 * fx()));
+      for (j = 0; j < cnt3; j++) {
+        var pt = pos[lv][j];
+        var onPath = (j === chosen[lv]);
+        ctx.save();
+        ctx.globalAlpha = a * onN * (onPath ? 1 : 0.72);
+        ctx.fillStyle = onPath ? C.verm : C.indigo;
+        ctx.beginPath();
+        ctx.arc(pt[0], pt[1], onPath ? rDot * 1.18 : rDot, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      var yy2 = pos[lv][0][1];
+      text(lv + '段目：' + cnt3 + (lv === 4 ? '個' : '本'), labX, yy2, {
+        size: ax, align: 'right', color: lv === 0 ? C.verm : C.ink,
+        weight: lv === 0 || lv === 4 ? 700 : 600,
+        alpha: a * onN * 0.9, maxWidth: W * 0.30
+      });
+    }
+    /* 末端に「データ」ラベルを明記 */
+    var endLabA = clamp((ms - 2900) / 600, 0, 1);
+    if (endLabA > 0.01) {
+      text('末端＝データ', (xL + xR) / 2, bot + 16, {
+        size: ax, color: C.indigo, weight: 700, alpha: a * endLabA * 0.9, maxWidth: xR - xL
+      });
+    }
+
+    /* 20段目への省略と結論 */
+    var ja = clamp((ms - 4000) / 1000, 0, 1);
     if (ja > 0.01) {
-      var jy = H * 0.85;
-      inkPts([[midX, top + (bot - top) * (5 / 7) + 8], [midX, jy - 10]], {
-        color: C.ink, width: 1, jitter: 0.2, seed: 1540, alpha: a * ja * 0.55, dash: [3, 4]
+      var leafPt = pos[depth - 1][chosen[depth - 1]];
+      var jy = H * 0.84;
+      inkPts([[leafPt[0], leafPt[1] + 5], [leafPt[0], jy - 8]], {
+        color: C.verm, width: 1.4, jitter: 0.15, seed: 1590, alpha: a * ja * 0.85, dash: [3, 4]
       });
       ctx.save();
       ctx.globalAlpha = a * ja;
       ctx.fillStyle = C.verm;
       ctx.beginPath();
-      ctx.arc(midX, jy, Math.max(3.4, 4.6 * fx()), 0, Math.PI * 2);
+      ctx.arc(leafPt[0], jy, Math.max(3.4, 4.4 * fx()), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      text(narrowB ? '20段目で 1件' : '… この繰り返しが 20段', narrowB ? midX + 14 : midX + 14, jy, {
-        size: lab, align: 'left', color: C.verm, alpha: a * ja, maxWidth: W * 0.4
+      text('データ', leafPt[0] + 10, jy, {
+        size: ax, align: 'left', color: C.verm, weight: 700, alpha: a * ja, maxWidth: W * 0.22
       });
-      if (!narrowB) {
-        text('20段目で 1件', elSafeRight(W * 0.97), jy, {
-          size: ax, align: 'right', alpha: a * ja * 0.85, maxWidth: W * 0.3
+      text(narrowB ? '20段目：データ約100万' : '20段目の末端：約100万のデータ（2^20）', labX, jy, {
+        size: narrowB ? ax : lab, align: 'right', color: C.verm, weight: 700,
+        alpha: a * ja, maxWidth: W * 0.54
+      });
+      text(narrowB ? '根元からたった20歩で届く' : 'データベースもこの木の形 → 根元からたった20歩で目的のデータに届く',
+        W / 2, H * 0.94, {
+          size: narrowB ? ax : lab, color: C.ink, weight: 700, alpha: a * ja * 0.95, maxWidth: W * 0.96
         });
-      }
     }
-    text('葉の数 = 2^20 ≒ 100万', W / 2, H * 0.21, {
-      size: ax, alpha: a * 0.7, maxWidth: W * 0.9
+    text('「小さい← ／ →大きい」の2択で1段ごとに枝先が2倍', W / 2, H * 0.19, {
+      size: ax, color: C.indigo, weight: 700, alpha: a * 0.85, maxWidth: W * 0.94
     });
   }
 
@@ -1613,8 +1772,8 @@
   var EL6_K1_T = [4900, 9920, 14760];
   var EL6_K2_T = [300, 5420];
   var EL6_EX_T = [
-    4820, 6220, 7640, 9320, 10940, 12760, 14160, 15700, 17300, 19060, 20600, 22000,
-    23580, 25340, 26900, 28400, 29940, 31440, 33180, 34660, 36500, 38180, 39660, 41520
+    4630, 5950, 7150, 8680, 10110, 11800, 12970, 14410, 15730, 17290, 18600, 19850,
+    21440, 22980, 24410, 25750, 27090, 28300, 29820, 31170, 32710, 34030, 35260, 36860
   ];
 
   /* --- recap の線画（折紙 / コイン / 定規 / 地震波 / 直線 / 虫眼鏡） --- */
@@ -2273,159 +2432,159 @@
   var STEPS_EXPLOG = [
     /* ---- Scene 1：紙を折ると月まで届く？ ---- */
     {
-      id: 'el1-fold', scene: 1, dur: 8500, voiceAt: 0.3, subCues: [],
-      speech: '厚さ〇・一ミリの紙を半分に折ると、厚さは二倍。もう一度折ると四倍、三回で八倍になります。',
+      id: 'el1-fold', scene: 1, dur: 8500, voiceAt: 0.3,
+      speech: '厚さ0.1ミリの紙を半分に折ると、厚さは2倍。もう一度折ると4倍、3回で8倍になります。',
       enter: function () { elEnter(1, 0); },
       tick: function (p, ms) { elTick(1, 0, ms); }
     },
     {
-      id: 'el1-curve', scene: 1, dur: 9500, voiceAt: 0.3, subCues: [],
+      id: 'el1-curve', scene: 1, dur: 9500, voiceAt: 0.3,
       speech: '同じ数を何度もかけ続ける増え方を、指数関数と呼びます。最初はゆっくりでも、途中から一気に跳ね上がるんです。',
       enter: function () { elEnter(1, 1); },
       tick: function (p, ms) { elTick(1, 1, ms); }
     },
     {
-      id: 'el1-moon', scene: 1, dur: 8444, voiceAt: 0.3, subCues: [],
-      speech: 'もしこの紙を四十二回折れたら、厚さはなんと月までの距離、三十八万キロメートルを超えてしまいます。',
+      id: 'el1-moon', scene: 1, dur: 8444, voiceAt: 0.3,
+      speech: 'もしこの紙を42回折れたら、厚さはなんと月までの距離、38万キロメートルを超えてしまいます。',
       enter: function () { elEnter(1, 2); },
       tick: function (p, ms) { elTick(1, 2, ms); }
     },
     {
-      id: 'el1-rice', scene: 1, dur: 10988, voiceAt: 0.3, subCues: [],
-      speech: '昔話の米粒も同じです。一粒が二粒、二粒が四粒と倍々に増えれば、六十回で地球上の米を超えてしまいます。',
+      id: 'el1-rice', scene: 1, dur: 10988, voiceAt: 0.3,
+      speech: 'チェス盤の1マス目に米を1粒、2マス目に2粒、3マス目に4粒と倍々で置いていく昔話も同じです。60マス目まで続ければ、地球上の米を超えてしまいます。',
       enter: function () { elEnter(1, 3); },
       tick: function (p, ms) { elTick(1, 3, ms); }
     },
     {
-      id: 'el1-linear', scene: 1, dur: 8500, voiceAt: 0.3, subCues: [],
+      id: 'el1-linear', scene: 1, dur: 8500, voiceAt: 0.3,
       speech: '毎回同じ数を足す直線とは違い、かけ算で増える指数は、私たちの予想をはるかに超えるスピードで大きくなります。',
       enter: function () { elEnter(1, 4); },
       tick: function (p, ms) { elTick(1, 4, ms); }
     },
     /* ---- Scene 2：複利と半減期 ---- */
     {
-      id: 'el2-compound', scene: 2, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: '貯金や投資で、増えた利息にもさらに利息がつくのが複利です。時間が経つほど、指数のカーブで雪だるま式に増えていきます。',
+      id: 'el2-compound', scene: 2, dur: 9500, voiceAt: 0.3,
+      speech: '貯金や投資で、増えた利息にもさらに利息がつくのが複利です。元本だけに利息がつく単利と比べて、時間が経つほど指数のカーブで雪だるま式に増えていきます。',
       enter: function () { elEnter(2, 0); },
       tick: function (p, ms) { elTick(2, 0, ms); }
     },
     {
-      id: 'el2-play', scene: 2, dur: 7100, voiceAt: 0.3, subCues: [],
+      id: 'el2-play', scene: 2, dur: 7100, voiceAt: 0.3,
       interactive: true, interactiveKind: 'er',
-      speech: '年利のスライダーを動かして、三十年後にどれくらい差が開くか、確かめてみましょう。',
+      speech: '年利のスライダーを動かして、30年後にどれくらい差が開くか、確かめてみましょう。',
       enter: function () { elEnter(2, 1); },
       tick: function (p, ms) { elTick(2, 1, ms); }
     },
     {
-      id: 'el2-decay', scene: 2, dur: 9500, voiceAt: 0.3, subCues: [],
-      speech: '逆に、一定の時間が経つごとに半分へ減っていくのも指数関数。薬が体から抜ける速さや、放射性物質の半減期がこれにあたります。',
+      id: 'el2-decay', scene: 2, dur: 9500, voiceAt: 0.3,
+      speech: '逆に、一定の時間が経つごとに半分へ減っていくのも指数関数。量がちょうど半分になるまでにかかる時間を『半減期』と呼び、薬が体から抜ける速さや、放射性物質の減り方がこれにあたります。',
       enter: function () { elEnter(2, 2); },
       tick: function (p, ms) { elTick(2, 2, ms); }
     },
     {
-      id: 'el2-carbon', scene: 2, dur: 8300, voiceAt: 0.3, subCues: [],
-      speech: '残っている割合を測れば、逆算して、何千年も前の遺跡や化石の年代を知ることができるんです。',
+      id: 'el2-carbon', scene: 2, dur: 8300, voiceAt: 0.3,
+      speech: '生きている間は一定の割合で入っている炭素14が、死ぬと約5730年ごとに半分へ減り始めるので、残った割合から何千年も前の遺跡や化石の年代を逆算できるんです。',
       enter: function () { elEnter(2, 3); },
       tick: function (p, ms) { elTick(2, 3, ms); }
     },
     /* ---- Scene 3：桁違いを収める「対数」のものさし ---- */
     {
-      id: 'el3-problem', scene: 3, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '一センチのビー玉から百メートルの鉄塔まで、桁が違うものを普通の定規に並べると、小さいものは左端に潰れて見えなくなります。',
+      id: 'el3-problem', scene: 3, dur: 9000, voiceAt: 0.3,
+      speech: '1センチのビー玉から100メートルの鉄塔まで、桁が違うものを普通の定規に並べると、小さいものは左端に潰れて見えなくなります。',
       enter: function () { elEnter(3, 0); },
       tick: function (p, ms) { elTick(3, 0, ms); }
     },
     {
-      id: 'el3-log', scene: 3, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: 'そこで、十を何回かけたか、つまり桁の数を目盛りにします。十は一、百は二、千は三。これが対数、ログの考え方です。',
+      id: 'el3-log', scene: 3, dur: 10000, voiceAt: 0.3,
+      speech: 'そこで、10を何回かけたか、つまり桁の数を目盛りにします。10は1、100は2、1000は3。これが対数、ログの考え方です。',
       enter: function () { elEnter(3, 1); },
       tick: function (p, ms) { elTick(3, 1, ms); }
     },
     {
-      id: 'el3-play', scene: 3, dur: 7244, voiceAt: 0.3, subCues: [],
+      id: 'el3-play', scene: 3, dur: 7244, voiceAt: 0.3,
       interactive: true, interactiveKind: 'eu',
       speech: 'スライダーを動かして、普通の目盛りから対数の目盛りへ切り替わる様子を、見てみましょう。',
       enter: function () { elEnter(3, 2); },
       tick: function (p, ms) { elTick(3, 2, ms); }
     },
     {
-      id: 'el3-human', scene: 3, dur: 8500, voiceAt: 0.3, subCues: [],
-      speech: '実は、人の耳や目も対数のように感じています。音の強さが十倍になっても、耳には少し大きくなったくらいに感じるんです。',
+      id: 'el3-human', scene: 3, dur: 8500, voiceAt: 0.3,
+      speech: '実は、人の耳や目も対数のように感じています。音の強さが10倍になっても、耳には少し大きくなったくらいに感じるんです。',
       enter: function () { elEnter(3, 3); },
       tick: function (p, ms) { elTick(3, 3, ms); }
     },
     /* ---- Scene 4：地震と音と星の明るさ ---- */
     {
-      id: 'el4-quake', scene: 4, dur: 10000, voiceAt: 0.3, subCues: [],
-      speech: '地震の大きさを表すマグニチュードも、対数のものさしです。数字が一増えると、エネルギーは約三十二倍、二増えると千倍にもなります。',
+      id: 'el4-quake', scene: 4, dur: 10000, voiceAt: 0.3,
+      speech: '地震の大きさを表すマグニチュードも、対数のものさしです。数字が2増えるとエネルギーが1000倍になるように決められているため、1増えるだけでもそのルート、約32倍になるんです。',
       enter: function () { elEnter(4, 0); },
       tick: function (p, ms) { elTick(4, 0, ms); }
     },
     {
-      id: 'el4-play', scene: 4, dur: 7000, voiceAt: 0.3, subCues: [],
+      id: 'el4-play', scene: 4, dur: 7000, voiceAt: 0.3,
       interactive: true, interactiveKind: 'em',
       speech: 'マグニチュードを左右に動かして、数字のわずかな差が、どれほど大きなエネルギーの差になるか確かめてみましょう。',
       enter: function () { elEnter(4, 1); },
       tick: function (p, ms) { elTick(4, 1, ms); }
     },
     {
-      id: 'el4-db', scene: 4, dur: 9000, voiceAt: 0.3, subCues: [],
-      speech: '音の大きさを表すデシベル、酸性やアルカリ性のピーエイチ、星の一等星や二とうせいも、みんな対数のおかげで扱いやすい数字になっているんです。',
+      id: 'el4-db', scene: 4, dur: 9000, voiceAt: 0.3,
+      speech: '音の大きさを表すデシベル、酸性やアルカリ性のpH、星の一等星や二等星も、みんな対数のおかげで扱いやすい数字になっているんです。',
       enter: function () { elEnter(4, 2); },
       tick: function (p, ms) { elTick(4, 2, ms); }
     },
     {
-      id: 'el4-star', scene: 4, dur: 10532, voiceAt: 0.3, subCues: [],
-      speech: '星の明るさも対数です。一等星は六とうせいの百倍明るく、等級が十ちがうと、実に一万倍の差になります。',
+      id: 'el4-star', scene: 4, dur: 10532, voiceAt: 0.3,
+      speech: '星の等級は数字が小さいほど明るく、5等級ちがうとちょうど100倍になる対数の目盛りです。一等星は六等星の100倍、10等級ちがうと1万倍もの明るさの差になります。',
       enter: function () { elEnter(4, 3); },
       tick: function (p, ms) { elTick(4, 3, ms); }
     },
     /* ---- Scene 5：変化を見抜き、検索を速くする ---- */
     {
-      id: 'el5-spread', scene: 5, dur: 10500, voiceAt: 0.3, subCues: [],
-      speech: '感染症やニュースが指数関数で広がるとき、縦軸を対数にしたグラフに描くと、まっすぐな直線になります。傾きを見れば、広がる勢いがすぐ分かるんです。',
+      id: 'el5-spread', scene: 5, dur: 10500, voiceAt: 0.3,
+      speech: '感染症やニュースが毎回同じ倍率で広がるとき、ふつうのグラフでは最初がつぶれて勢いの違いが読めません。そこで縦軸を対数にすると、同じ幅ずつ上がって直線になり、傾きからゆるやかな増え方と急な増え方を一目で比べられるんです。',
       enter: function () { elEnter(5, 0); },
       tick: function (p, ms) { elTick(5, 0, ms); }
     },
     {
-      id: 'el5-search', scene: 5, dur: 11000, voiceAt: 0.3, subCues: [],
-      speech: 'コンピュータが百万個のデータから目的の一つを探すときも、毎回半分に絞り込めば、ログ二の百万、わずか二十回で見つかります。対数が検索を速くしているんです。',
+      id: 'el5-search', scene: 5, dur: 11000, voiceAt: 0.3,
+      speech: '対数は、大量のデータから素早く探し出す『二分探索』にも使われます。100万のデータを端から探すと最悪100万回かかりますが、番号順に並べておけば、真ん中と比べて大きいほうか小さいほうかを見分けるだけで毎回半分を捨てられます。2を20回かけると100万を超えるので、対数の20回以内で必ず見つかるんです。',
       enter: function () { elEnter(5, 1); },
       tick: function (p, ms) { elTick(5, 1, ms); }
     },
     {
-      id: 'el5-binary', scene: 5, dur: 10364, voiceAt: 0.3, subCues: [],
-      speech: '半分ずつ絞る探し方は、木の枝をたどる形にするとよく分かります。百万個でも、木の高さはたった二十段なんです。',
+      id: 'el5-binary', scene: 5, dur: 10364, voiceAt: 0.3,
+      speech: 'さっきの『右か左か』の2択を図にすると、枝分かれする木、二分木になります。1段おりるたびに枝先が2倍になり、20段目の末端にはおよそ100万のデータが並びます。だからデータベースもこの木の形に整理しておけば、根元からたった20歩で目的のデータにたどり着けるんです。',
       enter: function () { elEnter(5, 2); },
       tick: function (p, ms) { elTick(5, 2, ms); }
     },
     /* ---- Scene 6：桁を超えて世界を測る ---- */
     {
-      id: 'el6-recap', scene: 6, dur: 14000, voiceAt: 0.3, subCues: [],
+      id: 'el6-recap', scene: 6, dur: 14000, voiceAt: 0.3,
       speech: '紙折りの爆発、複利と半減期、対数のものさし、地震のマグニチュード、感染のグラフ、高速な検索。どれも指数と対数が働いていました。',
       enter: function () { elEnter(6, 0); },
       tick: function (p, ms) { elTick(6, 0, ms); }
     },
     {
-      id: 'el6-kinds-1', scene: 6, dur: 16000, voiceAt: 0.3, subCues: [],
+      id: 'el6-kinds-1', scene: 6, dur: 16000, voiceAt: 0.3,
       speech: '指数と対数の使い方は、大きく五つあります。一つ目は、倍々で増える爆発的な成長を表すこと。二つ目は、半分ずつ減る変化から年代などを測ること。三つ目は、桁違いの大きさを対数で扱いやすくすること。',
       enter: function () { elEnter(6, 1); },
       tick: function (p, ms) { elTick(6, 1, ms); }
     },
     {
-      id: 'el6-kinds-2', scene: 6, dur: 11300, voiceAt: 0.3, subCues: [],
+      id: 'el6-kinds-2', scene: 6, dur: 11300, voiceAt: 0.3,
       speech: '四つ目は、対数グラフで変化の勢いをまっすぐ見抜くこと。五つ目は、半分ずつ絞る計算で情報量や検索の速さを測ることです。',
       enter: function () { elEnter(6, 2); },
       tick: function (p, ms) { elTick(6, 2, ms); }
     },
     {
-      id: 'el6-many', scene: 6, dur: 26500, voiceAt: 0.3, subCues: [],
-      speech: '桁が変わるほどの変化がある場面なら、なんでも。複利計算、ローン金利、人口爆発、細胞分裂、SNS拡散、感染症、薬の代謝、年代測定、冷却の速さ、充電カーブ、地震規模、音のデシベル。酸性のピーエイチ、星の等級、情報ビット、データ検索、暗号強度、AIの損失、カメラ絞り、音階の周波数、経済成長、サーバー負荷、細菌の増殖、放射線量。',
+      id: 'el6-many', scene: 6, dur: 26500, voiceAt: 0.3,
+      speech: '桁が変わるほどの変化がある場面なら、なんでも。複利計算、ローン金利、人口爆発、細胞分裂、SNS拡散、感染症、薬の代謝、年代測定、冷却の速さ、充電カーブ、地震規模、音のデシベル。酸性のpH、星の等級、情報ビット、データ検索、暗号強度、AIの損失、カメラ絞り、音階の周波数、経済成長、サーバー負荷、細菌の増殖、放射線量。',
       enter: function () { elEnter(6, 3); },
       tick: function (p, ms) { elTick(6, 3, ms); }
     },
     {
-      id: 'el6-close', scene: 6, dur: 11212, voiceAt: 0.5, subCues: [],
+      id: 'el6-close', scene: 6, dur: 11212, voiceAt: 0.5,
       speech: 'どこまでも広がる指数の世界と、それを手のひらに収める対数のものさし。二つがあれば、桁違いの現実も落ち着いて読み解けます。',
       enter: function () { elEnter(6, 4); },
       tick: function (p, ms) { elTick(6, 4, ms); }
@@ -2466,14 +2625,14 @@
       '</svg>',
     steps: STEPS_EXPLOG,
     audioMs: {
-      'el1-fold': 8724, 'el1-curve': 9420, 'el1-moon': 8052, 'el1-rice': 10452,
-      'el1-linear': 8796,
-      'el2-compound': 9924, 'el2-play': 6492, 'el2-decay': 11124, 'el2-carbon': 7788,
-      'el3-problem': 9876, 'el3-log': 12924, 'el3-play': 6780, 'el3-human': 10092,
-      'el4-quake': 11268, 'el4-play': 7884, 'el4-db': 11400, 'el4-star': 9744,
-      'el5-spread': 12804, 'el5-search': 13512, 'el5-binary': 9816,
-      'el6-recap': 13452, 'el6-kinds-1': 18804, 'el6-kinds-2': 10692,
-      'el6-many': 41988, 'el6-close': 10332
+      'el1-fold': 9192, 'el1-curve': 8808, 'el1-moon': 8328, 'el1-rice': 13728,
+      'el1-linear': 9096,
+      'el2-compound': 13008, 'el2-play': 6096, 'el2-decay': 16848, 'el2-carbon': 15336,
+      'el3-problem': 10272, 'el3-log': 12480, 'el3-play': 6864, 'el3-human': 10560,
+      'el4-quake': 14088, 'el4-play': 8328, 'el4-db': 11592, 'el4-star': 14832,
+      'el5-spread': 20208, 'el5-search': 26352, 'el5-binary': 23760,
+      'el6-recap': 13152, 'el6-kinds-1': 18720, 'el6-kinds-2': 10608,
+      'el6-many': 37632, 'el6-close': 10776
     },
     prompts: {
       er: {

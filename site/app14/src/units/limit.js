@@ -53,6 +53,22 @@
     lmTop(a, lmNarrow() ? short : long, line2);
   }
 
+  /* 前提条件を狭幅・低高画面でも必ず常設表示する見出し */
+  function lmTopCond(a, long, short, cond) {
+    var head = lmShort() ? Math.max(12.5, lmHeadFs() * 0.80) : lmHeadFs();
+    var y1 = lmShort() ? 12 : Math.max(14, H * 0.068);
+    text(lmNarrow() ? short : long, W / 2, y1, {
+      size: head, weight: 700, alpha: a, maxWidth: W * 0.94
+    });
+    if (cond) {
+      var y2 = lmShort() ? (y1 + head * 1.12) : (y1 + head * 1.22);
+      text(cond, W / 2, y2, {
+        size: lmShort() ? Math.max(9.5, lmAxisFs() * 0.95) : lmAxisFs(),
+        color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+      });
+    }
+  }
+
   function lmNote(str, x, y, a, opt) {
     opt = opt || {};
     text(str, x, y, {
@@ -490,9 +506,9 @@
       var Y = function (v, gg, ym) { return gg.yb - (v / ym) * (gg.yb - gg.yt); };
       var Xn = function (n, gg) { return gg.x0 + (n - 1) / (N - 1) * (gg.x1 - gg.x0); };
 
-      lmNote(conv ? '収束（1 へ）' : '発散（どこまでも）',
+      lmNote(conv ? '収束（半分ずつ → 1へ）' : '発散（毎回 +0.5 ずつ足す）',
         (g.x0 + g.x1) / 2, g.yt - as * 1.5, a,
-        { size: as, weight: 700, color: conv ? C.indigo : C.verm, maxWidth: pw });
+        { size: as, weight: 700, color: conv ? C.indigo : C.verm, maxWidth: pw * 1.06 });
       lmPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.8, { width: Math.max(1.1, 1.3 * f), seed: 81 + i });
       lmPoly([[g.x0, g.yb], [g.x0, g.yt]], a * 0.8, { width: Math.max(1.1, 1.3 * f), seed: 83 + i });
 
@@ -519,8 +535,9 @@
         lineWithArrow(e2[0] - as * 0.6, e2[1] + as * 0.5, Math.min(g.x1, e2[0] + as * 0.4),
           Math.max(g.yt, e2[1] - as * 0.8), C.verm, Math.max(1.2, 1.5 * f), a * 0.85);
       }
-      lmNote(conv ? '上限 1 に収まる' : '上限なし', (g.x0 + g.x1) / 2, g.yb + as * (lmNarrow() ? 1.5 : 1.9),
-        a * clamp(prog * 2 - 1, 0, 1), { size: as, maxWidth: pw, color: conv ? C.indigo : C.verm });
+      lmNote(conv ? '上限 1 に収まる' : (lmNarrow() ? '毎回+0.5 → 上限なし' : '毎回 +0.5 ずつ足す → 上限なし'),
+        (g.x0 + g.x1) / 2, g.yb + as * (lmNarrow() ? 1.5 : 1.9),
+        a * clamp(prog * 2 - 1, 0, 1), { size: as, maxWidth: pw * 1.06, color: conv ? C.indigo : C.verm });
     }
   }
 
@@ -531,8 +548,9 @@
   function lmDrawZeno(a) {
     var f = fx(), box = lmBox(), as = lmAxisFs(), num = lmNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
+    var narrow = lmNarrow();
     var x0 = box.x0 + w * 0.06, x1 = box.x1 - w * 0.06;
-    var yLine = box.y0 + h * (lmNarrow() ? 0.50 : 0.48);
+    var yLine = box.y0 + h * (narrow ? 0.52 : 0.50);
     var uMax = 2.25;
     var X = function (v) { return x0 + (v / uMax) * (x1 - x0); };
     var t = clamp(S.lm1Zeno, 0, 4);
@@ -543,27 +561,58 @@
     var i, lgY = box.y0 + h * 0.05;
 
     lmTop2(a, 'アキレスは亀に追いつけるか', 'アキレスと亀',
-      '差は半分ずつ。無限に続いても、行き先は決まる');
+      '速さ2倍のアキレスが先頭1の亀を追う → 無限に区切っても合計は2');
 
-    /* 凡例（線の上に置き、点のラベルと重ねない） */
-    var lx1 = box.x0 + w * (lmNarrow() ? 0.24 : 0.28);
-    var lx2 = box.x0 + w * (lmNarrow() ? 0.58 : 0.72);
-    lmDot(lx1 - as * 1.5, lgY, Math.max(2.6, 3.6 * f), C.indigo, a);
-    lmNote('アキレス', lx1 - as * 0.1, lgY, a, { size: as, color: C.indigo, weight: 700, maxWidth: w * 0.34 });
-    lmDot(lx2 - as * 1.5, lgY, Math.max(2.2, 3.0 * f), C.verm, a);
-    lmNote('カメ', lx2 - as * 0.1, lgY, a, { size: as, color: C.verm, weight: 700, maxWidth: w * 0.26 });
+    /* 凡例（速さとスタート位置を明記） */
+    var lx1 = box.x0 + w * (narrow ? 0.22 : 0.26);
+    var lx2 = box.x0 + w * (narrow ? 0.68 : 0.72);
+    lmDot(lx1 - w * (narrow ? 0.16 : 0.14), lgY, Math.max(2.6, 3.6 * f), C.indigo, a);
+    lmNote(narrow ? 'アキレス(速さ2)' : 'アキレス（速さ2・0から）', lx1, lgY, a, {
+      size: as, color: C.indigo, weight: 700, maxWidth: w * 0.44
+    });
+    lmDot(lx2 - w * (narrow ? 0.21 : 0.18), lgY, Math.max(2.2, 3.0 * f), C.verm, a);
+    lmNote(narrow ? 'カメ(速さ1・1から)' : 'カメ（速さ1・先頭1から）', lx2, lgY, a, {
+      size: as, color: C.verm, weight: 700, maxWidth: w * 0.48
+    });
 
     lmPoly([[x0, yLine], [x1, yLine]], a * 0.85, { width: Math.max(1.2, 1.5 * f), seed: 101 });
     for (i = 0; i <= 4; i++) {
       var vv = i * 0.5;
       lmPoly([[X(vv), yLine], [X(vv), yLine + as * 0.42]], a * 0.5, { width: 1, seed: 103 + i, jitter: 0 });
-      lmNote(vv === 0 ? '0' : (vv === 2 ? '2' : ''), X(vv), yLine + as * 1.35, a * 0.85,
+      lmNote(vv === 0 ? '0' : (vv === 1 ? '1' : (vv === 2 ? '2' : '')), X(vv), yLine + as * 1.35, a * 0.85,
         { size: as, maxWidth: 24, color: vv === 2 ? C.verm : C.light });
+    }
+
+    /* アキレスが進む区間 +1, +1/2, +1/4 の弧とラベルを数直線上に明記 */
+    var segs = [
+      { a0: 0, a1: 1, lab: '+1', hMul: 0.14 },
+      { a0: 1, a1: 1.5, lab: '+1/2', hMul: 0.12 },
+      { a0: 1.5, a1: 1.75, lab: '+1/4', hMul: 0.10 }
+    ];
+    for (i = 0; i < segs.length; i++) {
+      var sp = clamp(t - i, 0, 1);
+      if (sp <= 0.02) continue;
+      var sx0 = X(segs[i].a0), sx1 = X(segs[i].a1);
+      var arch = Math.max(12, h * segs[i].hMul);
+      var arcPts = [];
+      for (var j = 0; j <= 12; j++) {
+        var fj = (j / 12) * sp;
+        arcPts.push([lerp(sx0, sx1, fj), yLine - Math.sin(fj * Math.PI) * arch]);
+      }
+      if (arcPts.length >= 2) {
+        lmPoly(arcPts, a * 0.85, { color: C.indigo, width: Math.max(1.2, 1.5 * f), seed: 112 + i, jitter: 0.15 });
+      }
+      if (sp > 0.45) {
+        text(segs[i].lab, (sx0 + sx1) / 2, yLine - arch - as * 0.75, {
+          size: Math.max(10, narrow ? as : num * 0.92), color: C.indigo, weight: 700,
+          alpha: a * clamp((sp - 0.45) / 0.55, 0, 1), family: MATH_FONT, maxWidth: Math.max(36, sx1 - sx0 + 18)
+        });
+      }
     }
 
     /* 差の区間 */
     var gapA = clamp(1 - t * 0.10, 0.3, 1);
-    lmPoly([[X(ax), yLine - as * 0.85], [X(tx), yLine - as * 0.85]], a * 0.6 * gapA,
+    lmPoly([[X(ax), yLine + as * 0.55], [X(tx), yLine + as * 0.55]], a * 0.6 * gapA,
       { color: C.verm, width: Math.max(1, 1.2 * f), seed: 111, dash: [4, 4] });
     var gapVal = Math.pow(0.5, Math.round(t));
 
@@ -572,20 +621,20 @@
     lmDot(X(tx), yLine, Math.max(2.6, 3.6 * f), C.verm, a);
 
     /* 追いつく地点 */
-    var endA = clamp((t - 3.0) / 0.8, 0, 1);
+    var endA = clamp((t - 2.6) / 0.8, 0, 1);
     if (endA > 0.01) {
       lmDash(X(2), box.y0 + h * 0.22, X(2), yLine + h * 0.10, C.verm, a * endA * 0.8, { dash: [4, 4] });
-      lmNote('追いつく地点', Math.min(X(2), box.x1 - w * 0.20), box.y0 + h * 0.19, a * endA, {
+      lmNote('距離2で追いつく！', Math.min(X(2), box.x1 - w * 0.18), box.y0 + h * 0.19, a * endA, {
         size: as, color: C.verm, weight: 700, maxWidth: w * 0.42
       });
     }
 
-    var cond = lmNarrow()
-      ? ['1 + 1/2 + 1/4 + … = 2', '差 ' + (gapVal >= 0.25 ? gapVal.toFixed(2) : gapVal.toFixed(3)) + ' → 0']
-      : ['1 + 1/2 + 1/4 + … = 1 ÷ (1 − 1/2) = 2', '差は 1/2, 1/4, 1/8 … と半分ずつ 0 へ'];
-    var ea = clamp((t - 1.6) / 1.2, 0, 1);
+    var cond = narrow
+      ? ['1 + 1/2 + 1/4 + … = 2', '距離 2 の地点で必ず追いつく']
+      : ['1 + 1/2 + 1/4 + … = 2（さっきと同じ足し算！）', '無限に区切っても合計は 2 → 距離 2 の地点で必ず追いつく'];
+    var ea = clamp((t - 1.4) / 1.2, 0, 1);
     for (i = 0; i < 2; i++) {
-      text(cond[i], box.x0 + w / 2, yLine + h * (0.30 + i * 0.11), {
+      text(cond[i], box.x0 + w / 2, yLine + h * (0.28 + i * 0.11), {
         size: i === 0 ? Math.min(num, Math.max(11, w * 0.055)) : as,
         weight: i === 0 ? 700 : 600, alpha: a * ea, color: i === 0 ? C.ink : C.light,
         family: MATH_FONT, maxWidth: w * 0.96
@@ -603,12 +652,12 @@
     var box = lmBox(), w = box.x1 - box.x0, h = box.y1 - box.y0;
     var narrow = lmNarrow();
     var sideW = lmWide() ? w * 0.34 : 0;
-    var d = Math.min(w - sideW - w * 0.05, h * (narrow ? 0.56 : 0.84));
+    var d = Math.min(w - sideW - w * 0.05, h * (narrow ? 0.50 : 0.78));
     var R = d / 2;
     return {
       box: box, w: w, h: h, sideW: sideW, narrow: narrow,
       cx: box.x0 + (narrow ? w / 2 : R + w * 0.02),
-      cy: box.y0 + h * (narrow ? 0.30 : 0.48),
+      cy: box.y0 + h * (narrow ? 0.34 : 0.50),
       R: R
     };
   }
@@ -646,8 +695,8 @@
     var ns = [3, 6, 12];
     var i;
 
-    lmTop2(a, '曲がった円を、まっすぐな線で測る', 'まっすぐな線で円を測る',
-      'アルキメデスは円に正多角形を入れた');
+    lmTopCond(a, '曲がった円を、まっすぐな線で測る', 'まっすぐな線で円を測る',
+      '条件：直径 1 の円（円周の長さ ＝ 円周率 π）');
 
     ctx.save();
     ctx.globalAlpha = a * 0.55;
@@ -657,6 +706,9 @@
     ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
+    /* 直径 = 1 のガイド */
+    lmDash(g.cx - g.R, g.cy, g.cx + g.R, g.cy, C.light, a * 0.45, { dash: [4, 4] });
+    lmNote('直径 1', g.cx, g.cy - as * 0.9, a * 0.78, { size: as, color: C.light, maxWidth: g.R * 1.4 });
 
     for (i = 0; i < 3; i++) {
       var p = clamp(reveal - i, 0, 1);
@@ -669,6 +721,11 @@
       });
     }
 
+    if (!g.narrow) {
+      lmNote('直径1の円の中の周長（→π）', g.box.x0 + g.w - g.sideW * 0.5, g.box.y0 + g.h * 0.08, a, {
+        size: as, color: C.verm, weight: 700, maxWidth: g.sideW * 0.98
+      });
+    }
     lm2List(a, g, [
       '正3角形 ' + lmPiIn(3).toFixed(3),
       '正6角形 ' + lmPiIn(6).toFixed(3),
@@ -676,8 +733,8 @@
     ], g.narrow);
 
     if (g.narrow) {
-      lmNote('角が増えるほど、円に近づく', g.box.x0 + g.w / 2, g.box.y1 - as * 0.2, a,
-        { size: as, maxWidth: g.w * 0.96 });
+      lmNote('直径1の円の中の周長（→π）', g.box.x0 + g.w / 2, g.box.y1 - as * 0.2, a,
+        { size: as, color: C.verm, weight: 700, maxWidth: g.w * 0.96 });
     }
   }
 
@@ -695,8 +752,8 @@
     var Y = function (v) { return g.yb - ((v - vMin) / (vMax - vMin)) * (g.yb - g.yt); };
     var i, pts = [];
 
-    lmTop2(a, '辺を増やすと、π = 3.14159… が見えてくる', '辺を増やすとπが見える',
-      '半径1の円に内接する正n角形の周長 ÷ 2');
+    lmTopCond(a, '辺を増やすと、π = 3.14159… が見えてくる', '辺を増やすとπが見える',
+      '条件：直径 1 の円（円周の長さ ＝ 円周率 π）');
 
     lmPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.85, { width: Math.max(1.1, 1.3 * f), seed: 221 });
     lmPoly([[g.x0, g.yb], [g.x0, g.yt]], a * 0.85, { width: Math.max(1.1, 1.3 * f), seed: 222 });
@@ -745,8 +802,8 @@
     var prog = easeInOutCubic(S.lm2Outer);
     var inner = lmPiIn(n), outer = lmPiOut(n);
 
-    lmTop2(a, '外からと内からで挟めば、範囲がはっきりする', '内と外で挟み撃ち',
-      '正12角形：' + inner.toFixed(3) + ' ≦ π ≦ ' + outer.toFixed(3));
+    lmTopCond(a, '外からと内からで挟めば、範囲がはっきりする', '内と外で挟み撃ち',
+      '条件：直径 1 の円（円周の長さ ＝ 円周率 π）');
 
     ctx.save();
     ctx.globalAlpha = a * 0.5;
@@ -756,6 +813,9 @@
     ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
+    /* 直径 = 1 のガイド */
+    lmDash(g.cx - g.R, g.cy, g.cx + g.R, g.cy, C.light, a * 0.45, { dash: [4, 4] });
+    lmNote('直径 1', g.cx, g.cy - as * 0.9, a * 0.78, { size: as, color: C.light, maxWidth: g.R * 1.4 });
 
     lmPoly(lmPolygonPts(g.cx, g.cy, g.R, n, 0), a * prog * 0.95, {
       color: C.indigo, width: Math.max(1.5, 1.9 * f), seed: 231
@@ -772,7 +832,7 @@
     ], g.narrow);
 
     if (!g.narrow) {
-      lmNote('挟まれた幅 ' + (outer - inner).toFixed(3) + ' の中に必ずある',
+      lmNote('正12角形：' + inner.toFixed(3) + ' ≦ π ≦ ' + outer.toFixed(3) + '（幅 ' + (outer - inner).toFixed(3) + '）',
         g.box.x0 + g.w / 2, g.box.y1 - g.h * 0.02, a * prog,
         { size: as, maxWidth: g.w * 0.94, color: C.verm });
     }
@@ -784,14 +844,21 @@
     var f = fx(), as = lmAxisFs(), num = lmNumFs();
     var n = clamp(Math.round(S.lmpN), 3, 60);
     var pin = lmPiIn(n), diff = Math.PI - pin;
+    var topY = lmShort() ? 13 : Math.max(15, H * 0.072);
+    var hfs = lmShort() ? Math.max(13, lmHeadFs() * 0.82) : lmHeadFs();
 
-    text('n = ' + n, g.box.x0, Math.max(15, H * 0.085), {
-      size: lmHeadFs(), weight: 700, alpha: a, align: 'left', maxWidth: g.w * 0.4
+    text('n = ' + n, g.box.x0, topY, {
+      size: hfs, weight: 700, alpha: a, align: 'left', maxWidth: g.w * 0.4
     });
-    text('πの近似 ' + pin.toFixed(3), g.box.x1, Math.max(15, H * 0.085), {
-      size: lmHeadFs() * 0.92, weight: 700, alpha: a, align: 'right',
+    text('πの近似 ' + pin.toFixed(3), g.box.x1, topY, {
+      size: hfs * 0.94, weight: 700, alpha: a, align: 'right',
       color: C.verm, maxWidth: g.w * 0.52
     });
+    text('条件：直径 1 の円（円周の長さ ＝ 円周率 π）', W / 2,
+      lmShort() ? (topY + hfs * 1.15) : (topY + hfs * 1.28), {
+        size: lmShort() ? Math.max(9.5, as * 0.95) : as,
+        color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+      });
 
     ctx.save();
     ctx.globalAlpha = a * 0.55;
@@ -801,6 +868,8 @@
     ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
+    lmDash(g.cx - g.R, g.cy, g.cx + g.R, g.cy, C.light, a * 0.42, { dash: [4, 4] });
+    lmNote('直径 1', g.cx, g.cy - as * 0.9, a * 0.72, { size: as, color: C.light, maxWidth: g.R * 1.4 });
 
     lmPoly(lmPolygonPts(g.cx, g.cy, g.R, n, 0), a * 0.95, {
       color: C.indigo, width: Math.max(1.4, 1.8 * f), seed: 241, jitter: 0.18
@@ -847,7 +916,7 @@
     var g = {
       x0: box.x0 + w * (lmNarrow() ? 0.16 : 0.11),
       x1: box.x1 - w * 0.04,
-      yt: box.y0 + h * 0.18,
+      yt: box.y0 + h * (lmShort() ? 0.24 : 0.20),
       yb: box.y1 - Math.max(22, h * 0.14)
     };
     var M = lm3Series(r, days + 1);
@@ -934,12 +1003,12 @@
   /* --- 3-2：上限 200mg で落ち着く ------------------------------------- */
   function lmDrawLimit(a) {
     var r = 0.5;
-    lmTop2(a, '飲み続けても、200mg を超えない', '飲み続けても200mgまで',
-      'M_n = 100 × (1 − 0.5^n) ÷ (1 − 0.5) → 200');
+    lmTopCond(a, '飲み続けても、200mg を超えない', '飲み続けても200mgまで',
+      '条件：毎日 100 mg 服用 ／ 残存率 50%');
     lm3Draw(a, r, 14, true, function (g, X, Y, lim) {
       var as = lmAxisFs();
       var ea = clamp((S.lm3Day - 10) / 3, 0, 1);
-      text('100 ÷ (1 − 0.5) = 200', g.x0 + (g.x1 - g.x0) / 2,
+      text('抜ける 100mg ＝ 飲む 100mg → 200mg で止まる', g.x0 + (g.x1 - g.x0) / 2,
         g.yb - (g.yb - g.yt) * 0.16, {
         size: Math.min(lmNumFs(), Math.max(11, (g.x1 - g.x0) * 0.08)), weight: 700,
         alpha: a * ea, color: C.verm, family: MATH_FONT, maxWidth: (g.x1 - g.x0)
@@ -951,17 +1020,24 @@
   function lmDrawPlay3(a) {
     var r = clamp(S.lmnR, 0.2, 0.8);
     var lim = LM3_D / (1 - r);
-    var num = lmNumFs();
-    text('残存率 ' + Math.round(r * 100) + '%', lmBox().x0, Math.max(15, H * 0.085), {
-      size: lmHeadFs(), weight: 700, alpha: a, align: 'left', maxWidth: lmBox().x1 - lmBox().x0
+    var as = lmAxisFs(), num = lmNumFs();
+    var topY = lmShort() ? 13 : Math.max(15, H * 0.072);
+    var hfs = lmShort() ? Math.max(13, lmHeadFs() * 0.82) : lmHeadFs();
+    var pct = Math.round(r * 100);
+    text('残存率 ' + pct + '%', lmBox().x0, topY, {
+      size: hfs, weight: 700, alpha: a, align: 'left', maxWidth: lmBox().x1 - lmBox().x0
     });
-    text('上限 ' + Math.round(lim) + 'mg', lmBox().x1, Math.max(15, H * 0.085), {
-      size: lmHeadFs(), weight: 700, alpha: a, align: 'right', color: C.verm,
+    text('上限 ' + Math.round(lim) + 'mg', lmBox().x1, topY, {
+      size: hfs, weight: 700, alpha: a, align: 'right', color: C.verm,
       maxWidth: (lmBox().x1 - lmBox().x0) * 0.5
     });
+    text('条件：毎日 100 mg 服用 ／ 残存率 ' + pct + '%', W / 2,
+      lmShort() ? (topY + hfs * 1.15) : (topY + hfs * 1.28), {
+        size: lmShort() ? Math.max(9.5, as * 0.95) : as,
+        color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
+      });
     lm3Draw(a, r, 14, true, function (g, X, Y) {
-      var as = lmAxisFs();
-      text('100 ÷ (1 − ' + r.toFixed(2) + ') = ' + Math.round(lim), g.x0 + (g.x1 - g.x0) / 2,
+      text('1日で抜ける量と飲む100mgがつり合う ＝ ' + Math.round(lim) + 'mg', g.x0 + (g.x1 - g.x0) / 2,
         g.yb - (g.yb - g.yt) * 0.08, {
         size: Math.min(num, Math.max(11, (g.x1 - g.x0) * 0.075)), weight: 700, alpha: a * 0.95,
         color: C.ink, family: MATH_FONT, maxWidth: (g.x1 - g.x0)
@@ -975,26 +1051,30 @@
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
     var lo = 80, hi = 260, lim = 200;
     var g = {
-      x0: box.x0 + w * 0.20, x1: box.x1 - w * 0.05,
-      yt: box.y0 + h * 0.22, yb: box.y1 - Math.max(24, h * 0.16)
+      x0: box.x0 + w * (W < 560 ? 0.18 : 0.25), x1: box.x1 - w * 0.05,
+      yt: box.y0 + h * (lmShort() ? 0.25 : 0.22), yb: box.y1 - Math.max(24, h * 0.16)
     };
     var yMax = 300;
     var Y = function (v) { return g.yb - (v / yMax) * (g.yb - g.yt); };
     var prog = easeInOutCubic(S.lm3Safe);
 
-    lmTop2(a, '効き目があり、副作用が出ない範囲に', '効く範囲に収める',
-      '上限が帯の中に入るよう、量と間隔を決める');
+    lmTopCond(a, '効き目があり、副作用が出ない範囲に', '効く範囲に収める',
+      '条件：毎日 100 mg 服用 ／ 残存率 50%');
 
-    /* 有効範囲の帯 */
+    /* 有効範囲の帯（80 mg〜260 mg）と縦軸の数値目盛り */
     lmBar(g.x0, Y(hi), g.x1 - g.x0, Y(lo) - Y(hi), 'rgba(43,91,132,0.10)', a * prog);
-    lmPoly([[g.x0, Y(hi)], [g.x1, Y(hi)]], a * prog * 0.5, { color: C.indigo, width: 1, seed: 261, dash: [4, 4] });
-    lmPoly([[g.x0, Y(lo)], [g.x1, Y(lo)]], a * prog * 0.5, { color: C.indigo, width: 1, seed: 262, dash: [4, 4] });
+    lmPoly([[g.x0, Y(hi)], [g.x1, Y(hi)]], a * prog * 0.55, { color: C.indigo, width: 1, seed: 261, dash: [4, 4] });
+    lmPoly([[g.x0, Y(lo)], [g.x1, Y(lo)]], a * prog * 0.55, { color: C.indigo, width: 1, seed: 262, dash: [4, 4] });
+    lmPoly([[g.x0 - as * 0.35, Y(hi)], [g.x0 + as * 0.35, Y(hi)]], a * prog * 0.8, { color: C.ink, width: 1.2, seed: 265, jitter: 0 });
+    lmPoly([[g.x0 - as * 0.35, Y(lo)], [g.x0 + as * 0.35, Y(lo)]], a * prog * 0.8, { color: C.ink, width: 1.2, seed: 266, jitter: 0 });
     if (W < 560) {
-      lmNote('副作用ライン', g.x1 - as * 0.3, Y(hi) - as * 0.95, a * prog, { size: as, align: 'right', maxWidth: (g.x1 - g.x0) * 0.65 });
-      lmNote('有効ライン', g.x1 - as * 0.3, Y(lo) + as * 1.05, a * prog, { size: as, align: 'right', maxWidth: (g.x1 - g.x0) * 0.65 });
+      lmNote('260 mg', g.x0 - as * 0.45, Y(hi), a * prog, { size: as, align: 'right', color: C.verm, weight: 700, maxWidth: w * 0.22 });
+      lmNote('80 mg', g.x0 - as * 0.45, Y(lo), a * prog, { size: as, align: 'right', color: C.indigo, weight: 700, maxWidth: w * 0.22 });
+      lmNote('副作用ライン (260 mg)', g.x1 - as * 0.3, Y(hi) - as * 0.95, a * prog, { size: as, align: 'right', color: C.verm, weight: 700, maxWidth: (g.x1 - g.x0) * 0.85 });
+      lmNote('効き始め (80 mg)', g.x1 - as * 0.3, Y(lo) + as * 1.05, a * prog, { size: as, align: 'right', color: C.indigo, weight: 700, maxWidth: (g.x1 - g.x0) * 0.85 });
     } else {
-      lmNote('これ以上で副作用', g.x0 - as * 0.5, Y(hi), a * prog, { size: as, align: 'right', maxWidth: w * 0.22 });
-      lmNote('これ以下だと効かない', g.x0 - as * 0.5, Y(lo), a * prog, { size: as, align: 'right', maxWidth: w * 0.22 });
+      lmNote('260 mg（副作用ライン）', g.x0 - as * 0.55, Y(hi), a * prog, { size: as, align: 'right', color: C.verm, weight: 700, maxWidth: w * 0.28 });
+      lmNote('80 mg（効き始め）', g.x0 - as * 0.55, Y(lo), a * prog, { size: as, align: 'right', color: C.indigo, weight: 700, maxWidth: w * 0.28 });
     }
 
     /* 上限ライン */
@@ -1192,7 +1272,7 @@
     var prog = clamp(S.lm4Nat, 0, 1);
 
     lmTop2(a, '雪の結晶も、海岸線も、血管も', '自然の中のフラクタル',
-      '同じ折り曲げを、無限に繰り返した形');
+      '3本で正三角形にして繰り返すと雪の結晶。拡大しても同じ形（フラクタル）');
 
     for (var pi = 0; pi < r.paths.length; pi++) {
       lmPoly(r.paths[pi], a, { color: C.ink, width: Math.max(1.2, 1.6 * fx()), seed: 291 + pi, jitter: 0.18 });
@@ -1211,74 +1291,111 @@
     }
   }
 
-  /* --- 4-4：長さは発散、面積は収束 ------------------------------------ */
+  /* --- 4-4：長さは発散、面積は外接円の中に収束 -------------------------- */
   function lmDrawArea(a) {
     var f = fx(), box = lmBox(), as = lmAxisFs(), num = lmNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
-    var gapX = w * 0.10;
-    var pw = (w - gapX) / 2;
-    var prog = S.lm4Area;
+    var narrow = lmNarrow();
+    var prog = clamp(S.lm4Area, 0, 1);
+    var kNow = Math.min(3, Math.floor(prog * 3.8));
     var i;
 
-    lmTop2(a, '長さは無限に伸び、面積は一定に収まる', '長さ無限・面積一定',
-      'コッホ曲線が囲む面積は 8/5 に収束する');
+    lmTop2(a, '長さは無限に伸び、面積は一定の数に収まる', '長さ無限・面積一定',
+      '毎回 4/3 倍で線は伸び続けるが、元の三角形を囲む円からは絶対に飛び出さない');
 
-    for (i = 0; i < 2; i++) {
-      var g = {
-        x0: box.x0 + i * (pw + gapX) + as * 1.3,
-        x1: box.x0 + i * (pw + gapX) + pw,
-        yt: box.y0 + h * 0.28,
-        yb: box.y1 - Math.max(26, h * 0.16)
-      };
-      var isLen = (i === 0);
-      var yMax = isLen ? 3.6 : 1.75;
-      var Y = function (v, gg, ym) { return gg.yb - (v / ym) * (gg.yb - gg.yt); };
-      var Xk = function (k, gg) { return gg.x0 + (k / 4) * (gg.x1 - gg.x0); };
+    /* --- 左（または上）：コッホ雪片と外接円 --- */
+    var leftW = narrow ? w : w * 0.46;
+    var areaH = narrow ? h * 0.48 : h * 0.78;
+    var cx = box.x0 + leftW * 0.50;
+    var cy = box.y0 + (narrow ? h * 0.34 : h * 0.53);
+    /* 正三角形の1辺を s とすると外接円の半径 R = s / sqrt(3) */
+    var R = Math.min(leftW * (narrow ? 0.32 : 0.40), areaH * 0.44);
+    var sTri = R * Math.sqrt(3);
+    /* 三角形の座標 (0,0)-(1,0)-(0.5, sqrt(3)/2) の外心は (0.5, sqrt(3)/6) */
+    var ptMap = function (u, v) {
+      return [cx + (u - 0.5) * sTri, cy - (v - Math.sqrt(3) / 6) * sTri];
+    };
 
-      lmNote(isLen ? '周の長さ（発散）' : '囲む面積（収束）',
-        (g.x0 + g.x1) / 2, g.yt - as * 1.5, a,
-        { size: as, weight: 700, color: isLen ? C.verm : C.indigo, maxWidth: pw });
-      lmPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.8, { width: Math.max(1.1, 1.3 * f), seed: 301 + i });
-      lmPoly([[g.x0, g.yb], [g.x0, g.yt]], a * 0.8, { width: Math.max(1.1, 1.3 * f), seed: 303 + i });
+    /* 外接円（朱の破線） */
+    ctx.save();
+    ctx.globalAlpha = a * 0.85;
+    ctx.strokeStyle = C.verm;
+    ctx.lineWidth = Math.max(1.4, 1.8 * f);
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
 
-      var pts = [];
-      for (var k = 0; k <= 4; k++) {
-        if (k > prog * 4.2) break;
-        var v = isLen ? Math.pow(4 / 3, k) : (1 + 0.6 * (1 - Math.pow(4 / 9, k)));
-        pts.push([Xk(k, g), Y(v, g, yMax)]);
+    /* コッホ雪片（段階 0→1→2→3） */
+    var P = [0, 0], Q = [1, 0], Rr = [0.5, Math.sqrt(3) / 2];
+    var sides = [lmKochPath(kNow, Q, P), lmKochPath(kNow, Rr, Q), lmKochPath(kNow, P, Rr)];
+    var polyAll = [];
+    for (i = 0; i < sides.length; i++) {
+      var one = [];
+      for (var j = 0; j < sides[i].length; j++) {
+        var mp = ptMap(sides[i][j][0], sides[i][j][1]);
+        one.push(mp);
+        if (j < sides[i].length - 1) polyAll.push(mp);
       }
-      if (pts.length >= 2) {
-        lmPoly(pts, a, { color: isLen ? C.verm : C.indigo, width: Math.max(1.6, 2.0 * f), seed: 305 + i });
-      }
-      for (var q = 0; q < pts.length; q++) {
-        lmDot(pts[q][0], pts[q][1], Math.max(1.8, 2.4 * f), isLen ? C.verm : C.indigo, a * 0.9);
-      }
-      if (isLen) {
-        if (pts.length) {
-          var e2 = pts[pts.length - 1];
-          lineWithArrow(e2[0] - as * 0.4, e2[1] + as * 0.3, Math.min(g.x1, e2[0] + as * 0.5),
-            Math.max(g.yt, e2[1] - as * 0.7), C.verm, Math.max(1.1, 1.4 * f), a * 0.85);
-        }
-        lmNote('→∞', g.x0 + (g.x1 - g.x0) * 0.42, g.yt + as * 0.4, a * 0.9,
-          { size: num, color: C.verm, weight: 700, maxWidth: 40 });
-      } else {
-        var ceil = Y(1.6, g, yMax);
-        lmDash(g.x0, ceil, g.x1, ceil, C.verm, a * 0.7, { dash: [5, 5] });
-        lmNote('8/5 = 1.6', g.x1 - as * 1.4, ceil - as * 1.2, a * 0.9,
-          { size: as, color: C.verm, maxWidth: pw * 0.6 });
-      }
-      lmNote('段階 k', g.x1, g.yb + as * 2.7, a * 0.85, { size: as, align: 'right', maxWidth: pw * 0.5 });
-      for (var t2 = 0; t2 <= 4; t2++) {
-        lmNote(String(t2), Xk(t2, g), g.yb + as * 1.4, a * 0.75, { size: as, maxWidth: 20 });
-      }
+      lmPoly(one, a, { color: C.indigo, width: Math.max(1.3, 1.7 * f), seed: 301 + i, jitter: 0.12 });
     }
-
-    if (!lmNarrow() && S.lm4Area > 0.8) {
-      var ca = clamp((S.lm4Area - 0.8) / 0.2, 0, 1);
-      text('無限が、有限の中に収まる', box.x0 + w / 2, box.y1 - h * 0.01, {
-        size: lmHeadFs() * 0.88, weight: 700, alpha: a * ca, color: C.ink, maxWidth: w * 0.94
-      });
+    /* 雪片の内部を薄く塗って面積を可視化 */
+    if (polyAll.length > 2) {
+      ctx.save();
+      ctx.globalAlpha = a * 0.14;
+      ctx.fillStyle = C.indigo;
+      ctx.beginPath();
+      ctx.moveTo(polyAll[0][0], polyAll[0][1]);
+      for (i = 1; i < polyAll.length; i++) ctx.lineTo(polyAll[i][0], polyAll[i][1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
+    lmNote('元の三角形を囲む円', cx, cy - R - as * 1.15, a, {
+      size: as, color: C.verm, weight: 700, maxWidth: leftW * 0.96
+    });
+    lmNote('この外へは絶対に飛び出さない', cx, cy + R + as * 1.25, a * 0.95, {
+      size: as, color: C.verm, weight: 700, maxWidth: leftW * 0.96
+    });
+
+    /* --- 右（または下）：周の長さ（∞）と囲む面積（一定に収束）の対比 --- */
+    var rx0 = narrow ? box.x0 + w * 0.04 : box.x0 + w * 0.52;
+    var rw = narrow ? w * 0.92 : w * 0.46;
+    var ry1 = narrow ? box.y0 + h * 0.68 : box.y0 + h * 0.30;
+    var ry2 = narrow ? box.y0 + h * 0.85 : box.y0 + h * 0.64;
+
+    /* 上段：線の長さ */
+    lmNote('周の長さ：1回ごとに 4/3 倍 → 無限に伸びる', rx0, ry1, a, {
+      size: narrow ? as : num * 0.92, align: 'left', color: C.verm, weight: 700, maxWidth: rw
+    });
+    var lenBarW = rw * clamp(0.28 + 0.68 * prog, 0.2, 0.96);
+    lmBar(rx0, ry1 + as * 1.1, lenBarW, Math.max(10, as * 1.25), 'rgba(217,78,65,0.24)', a);
+    lmPoly([[rx0, ry1 + as * 1.1], [rx0 + lenBarW, ry1 + as * 1.1],
+      [rx0 + lenBarW, ry1 + as * 1.1 + Math.max(10, as * 1.25)], [rx0, ry1 + as * 1.1 + Math.max(10, as * 1.25)]],
+      a * 0.9, { color: C.verm, width: 1.3, seed: 306, jitter: 0.1 });
+    lmNote('段階 ' + kNow + '：長さ ' + Math.pow(4 / 3, kNow).toFixed(2) + ' 倍 → ∞',
+      rx0, ry1 + as * 3.3, a * 0.92, { size: as, align: 'left', color: C.ink, maxWidth: rw });
+
+    /* 下段：囲む面積 */
+    lmNote('囲む面積：外の円より小さい一定の数に収まる', rx0, ry2, a, {
+      size: narrow ? as : num * 0.92, align: 'left', color: C.indigo, weight: 700, maxWidth: rw
+    });
+    var capW = rw * 0.78;
+    var areaFrac = 0.52 + 0.30 * (1 - Math.pow(4 / 9, prog * 3.5));
+    var areaBarW = capW * areaFrac;
+    lmBar(rx0, ry2 + as * 1.1, areaBarW, Math.max(10, as * 1.25), 'rgba(43,91,132,0.22)', a);
+    lmPoly([[rx0, ry2 + as * 1.1], [rx0 + areaBarW, ry2 + as * 1.1],
+      [rx0 + areaBarW, ry2 + as * 1.1 + Math.max(10, as * 1.25)], [rx0, ry2 + as * 1.1 + Math.max(10, as * 1.25)]],
+      a * 0.9, { color: C.indigo, width: 1.3, seed: 307, jitter: 0.1 });
+    /* 外接円の面積ライン（絶対に超えない天井） */
+    lmDash(rx0 + capW, ry2 + as * 0.8, rx0 + capW, ry2 + as * 2.8, C.verm, a * 0.85, { dash: [4, 3] });
+    lmNote('外の円の壁', rx0 + capW + 4, ry2 + as * 1.75, a * 0.9, {
+      size: as, align: 'left', color: C.verm, maxWidth: rw * 0.3
+    });
+    lmNote('増え方がどんどん小さくなり、一定の数で止まる',
+      rx0, ry2 + as * 3.3, a * 0.92, { size: as, align: 'left', color: C.ink, maxWidth: rw });
   }
 
   /* ================================================================== */
@@ -1286,87 +1403,75 @@
   /* ================================================================== */
   function lmEuler(n) { return Math.pow(1 + 1 / n, n); }
 
-  /* --- 5-1：連続複利とネイピア数 -------------------------------------- */
+  /* --- 5-1：連続複利とネイピア数（元本1円・年利100%の段階図解） --------- */
   function lmDrawEuler(a) {
     var f = fx(), box = lmBox(), as = lmAxisFs(), num = lmNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
+    var narrow = lmNarrow();
     var g = {
       x0: box.x0 + w * 0.16, x1: box.x1 - w * 0.05,
-      yt: box.y0 + h * 0.24, yb: box.y1 - Math.max(26, h * 0.16)
+      yt: box.y0 + h * 0.24, yb: box.y1 - Math.max(26, h * 0.18)
     };
-    var lo = 1.9, hi = 2.78;
+    var lo = 1.85, hi = 2.82;
     var Y = function (v) { return g.yb - ((v - lo) / (hi - lo)) * (g.yb - g.yt); };
     var ns = [1, 2, 12, 365];
-    var labels = ['1回', '2回', '12回', '365回'];
+    var labels = narrow ? ['年1回', '半年ごと', '毎月', '毎日'] : ['年1回(100%)', '半年ごと(50%×2)', '毎月(12回)', '毎日(365回)'];
     var i;
 
-    lmTop2(a, '細かく分けるほど、2.718… へ近づく', '細かく分けると e へ',
-      'E(n) = (1 + 1/n)^n の行き先');
+    lmTop2(a, '元本1円・年利100%の利息を細かく分けると？', '1円・年利100%を細かく分ける',
+      '年1回なら 2円 ／ 半年ごとに 50%×2 なら 1.5×1.5 = 2.25円');
 
     lmPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.85, { width: Math.max(1.1, 1.3 * f), seed: 311 });
     lmPoly([[g.x0, g.yb], [g.x0, g.yt]], a * 0.85, { width: Math.max(1.1, 1.3 * f), seed: 312 });
-    lmNote('2.0', g.x0 - as * 0.5, Y(2.0), a * 0.8, { size: as, align: 'right', maxWidth: 30 });
-    lmNote('2.7', g.x0 - as * 0.5, Y(2.7), a * 0.8, { size: as, align: 'right', maxWidth: 30 });
-    if (!lmNarrow()) {
-      lmNote('1.9', g.x0 - as * 0.5, g.yb, a * 0.55, { size: as, align: 'right', maxWidth: 30 });
-    }
+    lmNote('2.0円', g.x0 - as * 0.5, Y(2.0), a * 0.85, { size: as, align: 'right', maxWidth: 48 });
+    lmNote('2.5円', g.x0 - as * 0.5, Y(2.5), a * 0.85, { size: as, align: 'right', maxWidth: 48 });
 
-    lmDash(g.x0, Y(LM_E), g.x1, Y(LM_E), C.verm, a * 0.85, { dash: [6, 5] });
-    if (lmNarrow()) {
-      /* 狭幅は右端の最大バーの値と重ならないよう、左寄せで示す */
-      lmNote('e', g.x0 + as * 0.3, Y(LM_E) - as * 1.1, a,
-        { size: Math.min(num, Math.max(11, w * 0.055)), color: C.verm, weight: 700, align: 'left',
-          maxWidth: w * 0.3, family: MATH_FONT });
+    lmDash(g.x0, Y(LM_E), g.x1, Y(LM_E), C.verm, a * 0.9, { dash: [6, 5] });
+    if (narrow) {
+      lmNote('ネイピア数 e ≒ 2.718円', g.x0 + as * 0.3, Y(LM_E) - as * 1.15, a,
+        { size: as, color: C.verm, weight: 700, align: 'left', maxWidth: w * 0.7 });
     } else {
-      lmNote('e = 2.71828…', g.x1 - as * 0.6, Y(LM_E) - as * 1.2, a, {
-        size: Math.min(num, Math.max(11, w * 0.055)), color: C.verm, weight: 700, align: 'right',
-        maxWidth: w * 0.42, family: MATH_FONT
+      lmNote('上限：ネイピア数 e ≒ 2.718円', g.x0 + as * 0.5, Y(LM_E) - as * 1.15, a, {
+        size: num, color: C.verm, weight: 700, align: 'left', maxWidth: w * 0.65
       });
     }
 
-    var bw = (g.x1 - g.x0) / (ns.length + 1);
+    var bw = (g.x1 - g.x0) / (ns.length + 0.6);
     for (i = 0; i < ns.length; i++) {
       var p = clamp((S.lm5Euler - i) / 1, 0, 1);
       var v = lmEuler(ns[i]);
-      var bx = g.x0 + bw * (i + 1);
+      var bx = g.x0 + bw * (i + 0.8);
       var bh = (Y(lo) - Y(v)) * easeOutCubic(p);
       var base = Y(lo);
       if (p > 0.01) {
         ctx.save();
         ctx.globalAlpha = a;
-        ctx.fillStyle = 'rgba(43,91,132,0.18)';
-        ctx.fillRect(bx - bw * 0.30, base - bh, bw * 0.60, bh);
-        ctx.strokeStyle = C.indigo;
-        ctx.lineWidth = Math.max(1, 1.1 * f);
-        ctx.strokeRect(bx - bw * 0.30, base - bh, bw * 0.60, bh);
+        ctx.fillStyle = i === 3 ? 'rgba(217,78,65,0.20)' : 'rgba(43,91,132,0.18)';
+        ctx.fillRect(bx - bw * 0.28, base - bh, bw * 0.56, bh);
+        ctx.strokeStyle = i === 3 ? C.verm : C.indigo;
+        ctx.lineWidth = Math.max(1, 1.2 * f);
+        ctx.strokeRect(bx - bw * 0.28, base - bh, bw * 0.56, bh);
         ctx.restore();
-        text(v.toFixed(3), bx, Math.max(g.yt - as * 0.3, base - bh - num * 1.0), {
-          size: Math.min(num, Math.max(11, bw * 0.5)), weight: 700, alpha: a * p,
-          color: C.ink, maxWidth: bw * 1.4
+        var vStr = i === 0 ? '2.00円' : (i === 1 ? '2.25円' : v.toFixed(2) + '円');
+        text(vStr, bx, Math.max(g.yt - as * 0.2, base - bh - num * 1.0), {
+          size: Math.min(num, Math.max(11, bw * 0.34)), weight: 700, alpha: a * p,
+          color: i === 3 ? C.verm : C.ink, maxWidth: bw * 1.2
         });
       }
-      lmNote(labels[i], bx, g.yb + as * 1.5, a, { size: as, maxWidth: bw * 1.3 });
-    }
-    if (!lmNarrow()) {
-      lmNote('（n 分割）', g.x0 + (g.x1 - g.x0) * 0.30, g.yb + as * 3.1, a * 0.85,
-        { size: as, maxWidth: w * 0.4 });
+      lmNote(labels[i], bx, g.yb + as * 1.5, a, { size: as, maxWidth: bw * 1.15 });
     }
 
     var ea = S.lm5EDef;
     if (ea > 0.01) {
-      text('e = 1 + 1 + 1/2! + 1/3! + … = 2.71828…', box.x0 + w / 2, box.y0 + h * 0.03, {
-        size: Math.min(num, Math.max(11, w * 0.052)), weight: 700, alpha: a * ea,
-        color: C.ink, family: MATH_FONT, maxWidth: w * 0.96
-      });
-      if (!lmNarrow()) {
-        text('＝ どこまで細かくしても、無限にはならない', box.x0 + w / 2, box.y1 - h * 0.015, {
-          size: as, alpha: a * ea * 0.95, color: C.light, maxWidth: w * 0.96
+      text(narrow ? '毎秒でも無限にならず、2.718 に落ち着く' : '毎秒・一瞬と限りなく細かくしても無限にはならず、約 2.718 に落ち着く',
+        box.x0 + w / 2, box.y1 - h * 0.015, {
+          size: narrow ? as : num * 0.95, weight: 700, alpha: a * ea,
+          color: C.verm, maxWidth: w * 0.96
         });
-      }
     }
   }
 
-  /* --- 5-2：0.999… は 1 ---------------------------------------------- */
+  /* --- 5-2：0.999… は 1（スキマが 0 に縮まる極限で直感理解） ----------- */
   function lmDrawDecimal(a) {
     var f = fx(), box = lmBox(), as = lmAxisFs(), num = lmNumFs();
     var w = box.x1 - box.x0, h = box.y1 - box.y0;
@@ -1378,47 +1483,71 @@
     var i;
 
     lmTop2(a, '0.999… は、実はきっかり 1', '0.999… は 1',
-      '限りなく続く小数点の、行き先を考える');
+      '9を足し続けると、1とのスキマが限りなく 0 に縮まる');
 
     lmPoly([[x0, yLine], [x1, yLine]], a * 0.85, { width: Math.max(1.2, 1.5 * f), seed: 321 });
     var ticks = [0.9, 0.95, 1.0];
     for (i = 0; i < ticks.length; i++) {
       lmPoly([[X(ticks[i]), yLine], [X(ticks[i]), yLine + as * 0.42]], a * 0.5,
         { width: 1, seed: 323 + i, jitter: 0 });
-      lmNote(ticks[i].toFixed(2), X(ticks[i]), yLine + as * 1.35, a * 0.85,
+      lmNote(ticks[i] === 1 ? '1' : String(ticks[i]), X(ticks[i]), yLine + as * 1.35, a * 0.85,
         { size: as, maxWidth: 34 });
     }
 
     /* 0.9 → 0.99 → 0.999 → 1 の点 */
     var steps = [0.9, 0.99, 0.999, 1];
+    var sLabs = ['0.9', '0.99', '0.999', '1'];
     for (i = 0; i < steps.length; i++) {
       var on = clamp(S.lm5Dec - i, 0, 1);
       if (on <= 0.01) continue;
       var px = X(steps[i]);
-      var py = yLine - as * (i === 3 ? 2.9 : (i % 2 === 0 ? 0.9 : 1.9));
+      var py = yLine - as * (i === 3 ? 2.9 : (i % 2 === 0 ? 1.0 : 2.0));
       lmDash(px, yLine, px, py, i === 3 ? C.verm : C.ink, a * on * 0.5, { dash: [3, 3] });
       lmDot(px, yLine, Math.max(2.4, 3.3 * f), i === 3 ? C.verm : C.indigo, a * on);
-      lmNote(i === 3 ? '1' : steps[i].toFixed(3), px + (i === 3 ? as * 0.25 : -as * 0.25), py - as * 0.7, a * on, {
+      lmNote(sLabs[i], px + (i === 3 ? as * 0.25 : -as * 0.25), py - as * 0.7, a * on, {
         size: Math.min(num, Math.max(11, w * 0.055)), color: i === 3 ? C.verm : C.ink,
-        weight: 700, maxWidth: 60, family: MATH_FONT, align: i === 3 ? 'left' : 'right'
+        weight: 700, maxWidth: 64, family: MATH_FONT, align: i === 3 ? 'left' : 'right'
       });
     }
 
-    var eq = ['x = 0.999…', '10x = 9.999…', '10x − x = 9', '9x = 9 → x = 1'];
-    var top = yLine + (narrow ? h * 0.22 : h * 0.24);
-    var lh = Math.min(as * 2.1, (box.y1 - top) / 4);
-    for (i = 0; i < eq.length; i++) {
+    /* 数直線上に赤い両矢印で「1とのスキマ縮小」を強調 */
+    var gapIdx = clamp(Math.floor(S.lm5Dec) - 1, 0, 2);
+    if (S.lm5Dec >= 0.4) {
+      var gxA = X(steps[gapIdx]), gxB = X(1);
+      var gyArr = yLine + as * 2.55;
+      var gapLabel = ['スキマ 1/10 (0.1)', 'スキマ 1/100 (0.01)', 'スキマ 1/1000 → 0'][gapIdx];
+      var gAlp = a * clamp((S.lm5Dec - 0.4) / 0.5, 0, 1);
+      if (gxB - gxA > 14) {
+        lineWithArrow((gxA + gxB) / 2, gyArr, gxA, gyArr, C.verm, Math.max(1.4, 1.8 * f), gAlp);
+        lineWithArrow((gxA + gxB) / 2, gyArr, gxB, gyArr, C.verm, Math.max(1.4, 1.8 * f), gAlp);
+      } else {
+        lmPoly([[gxA, gyArr], [gxB, gyArr]], gAlp, { color: C.verm, width: Math.max(1.6, 2.0 * f), seed: 329 });
+      }
+      lmDash(gxA, yLine + 2, gxA, gyArr + 2, C.verm, gAlp * 0.5, { dash: [2, 3] });
+      lmDash(gxB, yLine + 2, gxB, gyArr + 2, C.verm, gAlp * 0.5, { dash: [2, 3] });
+      lmNote(gapLabel, Math.min(gxB - as * 0.5, (gxA + gxB) / 2), gyArr + as * 1.15, gAlp, {
+        size: as, color: C.verm, weight: 700, align: (gxB - gxA < 80) ? 'right' : 'center', maxWidth: w * 0.65
+      });
+    }
+
+    /* 極限の考え方（スキマが 0.1 → 0.01 → 0.001 → 0 へ縮まる） */
+    var lines = narrow
+      ? ['0.9 + 0.09 + 0.009 + …', '1とのスキマ：0.1 → 0.01 → 0.001 → 0', 'スキマが 0 になる → 行き先はきっかり 1']
+      : ['0.9 + 0.09 + 0.009 + … と 9 をどこまでも足し続ける', '1 とのスキマ： 0.1 → 0.01 → 0.001 → 限りなく 0', 'スキマが 0 に縮まるので、行き先はきっかり 1'];
+    var top = yLine + (narrow ? h * 0.30 : h * 0.30);
+    var lh = Math.min(num * 2.1, (box.y1 - top) / 3);
+    for (i = 0; i < lines.length; i++) {
       var ea = clamp(S.lm5Eq - i, 0, 1);
       if (ea <= 0.01) continue;
-      text(eq[i], box.x0 + w / 2, top + lh * i, {
-        size: i === 3 ? Math.min(num, Math.max(11, w * 0.062)) : Math.min(num * 0.92, Math.max(11, w * 0.055)),
-        weight: i === 3 ? 700 : 600, alpha: a * ea, color: i === 3 ? C.verm : C.ink,
-        family: MATH_FONT, maxWidth: w * 0.96
+      text(lines[i], box.x0 + w / 2, top + lh * i, {
+        size: i === 2 ? Math.min(num * 1.05, Math.max(12, w * 0.055)) : Math.min(num * 0.94, Math.max(11, w * 0.05)),
+        weight: 700, alpha: a * ea, color: i === 2 ? C.verm : C.ink,
+        maxWidth: w * 0.96
       });
     }
   }
 
-  /* --- 5-3：微分と積分の土台 ------------------------------------------ */
+  /* --- 5-3：微分と積分の土台（日本語主役でスッキリ整理） --------------- */
   function lm5CurvePts(g, xa, xb, n) {
     var out = [];
     for (var i = 0; i <= n; i++) {
@@ -1434,12 +1563,12 @@
     var narrow = lmNarrow();
     var p = easeInOutCubic(S.lm5Calc);
     var dx = lerp(0.45, 0.02, p);
-    var thirds = narrow ? 0 : w * 0.14;
+    var thirds = narrow ? 0 : w * 0.13;
     var panelW = narrow ? w : (w - thirds * 2) / 2;
     var panelH = narrow ? (h - 8) / 2 : h;
     var i;
 
-    lmTop2(a, '幅をゼロに近づける。それが極限', '幅をゼロに近づける',
+    lmTop2(a, 'どちらも「限りなく 0 に近づける」極限が土台', 'どちらも極限が土台',
       '');
 
     for (i = 0; i < 2; i++) {
@@ -1447,13 +1576,13 @@
       var py = narrow ? box.y0 + i * (panelH + 8) : box.y0;
       var g = {
         x0: px + as * 0.9, x1: px + panelW - as * 0.3,
-        yt: py + panelH * 0.20, yb: py + panelH - panelH * 0.14,
+        yt: py + panelH * 0.22, yb: py + panelH - panelH * 0.14,
         X: function (u) { return this.x0 + (u / 1.05) * (this.x1 - this.x0); },
         Y: function (v) { return this.yb - (v / 1.15) * (this.yb - this.yt); }
       };
 
-      lmNote(i === 0 ? '微分：割線 → 接線' : '積分：短冊 → 面積',
-        (g.x0 + g.x1) / 2, py + panelH * 0.06, a,
+      lmNote(i === 0 ? '微分：2点を近づけて一瞬の傾きを読む' : '積分：細い長方形を無限に増やす',
+        (g.x0 + g.x1) / 2, py + panelH * 0.07, a,
         { size: as, weight: 700, color: i === 0 ? C.indigo : C.verm, maxWidth: panelW });
 
       lmPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.75, { width: Math.max(1, 1.2 * f), seed: 331 + i });
@@ -1463,10 +1592,10 @@
       if (i === 0) {
         var xP = 0.72, yP = xP * xP;
         var xQ = Math.max(0.02, xP - dx), yQ = xQ * xQ;
-        /* 割線 */
+        /* 2点を結ぶ線 */
         lmPoly([[g.X(xQ), g.Y(yQ)], [g.X(xP), g.Y(yP)]], a * 0.95,
           { color: C.verm, width: Math.max(1.4, 1.7 * f), seed: 337 });
-        /* 接線（傾き 2*0.72 = 1.44）。枠の外へは出さない */
+        /* 接線（傾き 2*0.72 = 1.44） */
         var ta = clamp((p - 0.55) / 0.45, 0, 1);
         if (ta > 0.01) {
           var sx1 = Math.max(xP - 0.34, 0.06), sx2 = Math.min(1.02, xP + 0.30);
@@ -1475,10 +1604,8 @@
         }
         lmDot(g.X(xP), g.Y(yP), Math.max(2.2, 2.9 * f), C.indigo, a);
         lmDot(g.X(xQ), g.Y(yQ), Math.max(2, 2.6 * f), C.verm, a);
-        lmNote('Δx', (g.X(xQ) + g.X(xP)) / 2, g.Y(yP) + as * 1.4, a * 0.95,
-          { size: as, color: C.verm, maxWidth: panelW * 0.3 });
-        lmNote('Δx → 0', g.x1, g.yt - as * 0.4, a * 0.9,
-          { size: as, color: C.verm, align: 'right', maxWidth: panelW * 0.5 });
+        lmNote('2点の間隔 → 0', g.x1, g.yt - as * 0.35, a * 0.92,
+          { size: as, color: C.verm, align: 'right', weight: 700, maxWidth: panelW * 0.7 });
       } else {
         var n = Math.max(2, Math.round(lerp(2, 20, p)));
         var i2;
@@ -1491,25 +1618,25 @@
           lmPoly([[bx, g.yb], [bx, by], [bx + bw2, by], [bx + bw2, g.yb]], a * 0.45,
             { width: 1, seed: 341 + i2, jitter: 0 });
         }
-        lmNote('Δx → 0', g.x1, g.yt - as * 0.4, a * 0.9,
-          { size: as, color: C.verm, align: 'right', maxWidth: panelW * 0.5 });
+        lmNote('長方形の幅 → 0', g.x1, g.yt - as * 0.35, a * 0.92,
+          { size: as, color: C.verm, align: 'right', weight: 700, maxWidth: panelW * 0.7 });
       }
     }
 
     if (!narrow) {
       var cx = box.x0 + panelW + thirds;
       var cy = (box.y0 + box.y1) / 2;
-      text('lim', cx, cy - as * 0.4, {
-        size: Math.min(num * 1.5, 34), weight: 700, alpha: a, color: C.ink, family: MATH_FONT
+      text('極限', cx, cy - as * 0.5, {
+        size: Math.min(num * 1.45, 28), weight: 700, alpha: a, color: C.verm
       });
-      lmNote('Δx → 0', cx, cy + as * 1.6, a * 0.9, { size: as, maxWidth: thirds * 1.9 });
+      lmNote('幅を限りなく 0 へ', cx, cy + as * 1.6, a * 0.9, { size: as, color: C.ink, maxWidth: thirds * 2.0 });
       lineWithArrow(cx - thirds * 0.62, cy, box.x0 + panelW - as * 0.2, cy, C.light,
-        Math.max(1, 1.2 * f), a * 0.6);
+        Math.max(1, 1.2 * f), a * 0.65);
       lineWithArrow(cx + thirds * 0.62, cy, box.x0 + panelW + thirds * 2 + as * 0.1, cy, C.light,
-        Math.max(1, 1.2 * f), a * 0.6);
+        Math.max(1, 1.2 * f), a * 0.65);
     } else {
-      lmNote('どちらも「幅を0へ」＝極限が土台', box.x0 + w / 2, box.y1 - as * 0.15, a,
-        { size: as, maxWidth: w * 0.96 });
+      lmNote('どちらも「限りなく 0 へ」＝極限が土台', box.x0 + w / 2, box.y1 - as * 0.15, a,
+        { size: as, color: C.verm, weight: 700, maxWidth: w * 0.96 });
     }
   }
 
@@ -1521,8 +1648,8 @@
   var LM6_K1_T = [4460, 9620, 14800];
   var LM6_K2_T = [300, 5800];
   var LM6_EX_T = [
-    4580, 6020, 7560, 9080, 10560, 11980, 13540, 15100, 16780, 18500, 20120, 21820,
-    23380, 25440, 27140, 28680, 30260, 32000, 33880, 35740, 37300, 38860, 40460, 42180
+    4610, 5630, 6790, 7940, 9050, 10100, 11320, 12470, 13790, 15160, 16520, 17890,
+    19410, 21180, 22570, 23730, 24970, 26530, 27950, 29410, 30550, 31950, 33150, 34630
   ];
   var LM6_EX_LABELS = [
     '円周率', '薬の濃度', '連続複利', '定数e', '海岸線', '雪の結晶',
@@ -1886,7 +2013,8 @@
       var u = i / N;
       if (u > tan) break;
       var px = lerp(g.x0, g.x1, u);
-      var py = g.yb - (g.yb - g.yt) * Math.pow(u, 1.7) * 0.96;
+      var frac = (1 - Math.exp(-3.8 * u)) / (1 - Math.exp(-3.8));
+      var py = g.yb - (g.yb - g.yt) * frac * 0.96;
       pts.push([px, py]);
     }
     if (pts.length >= 2) {
@@ -2048,8 +2176,8 @@
   /* --- Scene 5 --- */
   function lmEnterS5a() { lmEnter(5); lmS5(0); }
   function lmTickS5a(ms) {
-    S.lm5Euler = clamp((ms - 600) / 950, 0, 4);
-    S.lm5EDef = clamp((ms - 9200) / 1400, 0, 1);
+    S.lm5Euler = clamp((ms - 800) / 3600, 0, 4);
+    S.lm5EDef = clamp((ms - 15500) / 1800, 0, 1);
   }
   function lmEnterS5b() { lmEnter(5); lmS5(1); }
   function lmTickS5b(ms) {
@@ -2178,38 +2306,38 @@
     },
     {
       id: 'lm1-geometric', scene: 1, dur: 10900, voiceAt: 0.3,
-      speech: '一たす二ぶんの一、四ぶんの一、八ぶんの一。半分ずつ足していく無限の和は、きっかり二に近づきます。',
+      speech: '1たす二分の一、四分の一、八分の一。半分ずつ足していく無限の和は、きっかり2に近づきます。',
       enter: lmEnterS1g,
       tick: function (p, ms) { lmTickS1g(ms); }
     },
     {
       id: 'lm1-diverge', scene: 1, dur: 10000, voiceAt: 0.3,
-      speech: '逆に、どこまでも大きくなり続けることもあります。近づくのか、あふれ出すのかを見極めるのが、極限の役割です。',
+      speech: '逆に、毎回0.5ずつ同じ数を足し続けると、上限なく大きくなり続けます。これを発散と呼びます。近づくのか、あふれ出すのかを見極めるのが、極限の役割です。',
       enter: lmEnterS1c,
       tick: function (p, ms) { lmTickS1c(ms); }
     },
     {
       id: 'lm1-zeno', scene: 1, dur: 9100, voiceAt: 0.3,
-      speech: 'アキレスが亀に追いつけないという昔のパラドックスも、無限に続く足し算の行き先を考えれば、きちんと追いつくと分かります。',
+      speech: '足の速いアキレスが先を歩く亀を追いかけても、亀のいた場所に着くころには亀も少し先へ進むため、『永遠に追いつけないのでは』という昔の謎があります。でもアキレスが亀の2倍の速さなら、進む距離はさっきと同じ1たす二分の一、四分の一となり、無限に区切っても合計は2。つまり距離2の地点で必ず追いつくんです。',
       enter: lmEnterS1d,
       tick: function (p, ms) { lmTickS1d(ms); }
     },
     /* ---- Scene 2：まっすぐな線で「丸」を測る ---- */
     {
       id: 'lm2-arch', scene: 2, dur: 9100, voiceAt: 0.3,
-      speech: '曲がった円の長さを正確に測るのは大変です。そこで古代の数学者アルキメデスは、円の中に正多角形を描きました。',
+      speech: '曲がった円の長さを正確に測るのは大変です。そこで古代の数学者アルキメデスは、直径1の円の中にまっすぐな辺の正多角形を描き、その周りの長さで円周率を測りました。',
       enter: lmEnterS2a,
       tick: function (p, ms) { lmTickS2a(ms); }
     },
     {
       id: 'lm2-pi', scene: 2, dur: 9900, voiceAt: 0.3,
-      speech: '辺の数を増やしていくと、角張った多角形はどんどん円に近づき、円周率、三点一四の本当の姿が見えてきます。',
+      speech: '辺の数を増やしていくと、角張った多角形はどんどん円に近づき、円周率、3.14の本当の姿が見えてきます。',
       enter: lmEnterS2b,
       tick: function (p, ms) { lmTickS2b(ms); }
     },
     {
       id: 'lm2-outer', scene: 2, dur: 8900, voiceAt: 0.3,
-      speech: '外側から囲む正多角形と、内側から囲む正多角形ではさめば、円周率がどの範囲にあるか、はっきり分かります。',
+      speech: '外側から囲む正多角形と、内側から囲む正多角形で挟めば、円周率がどの範囲にあるか、はっきり分かります。',
       enter: lmEnterS2c,
       tick: function (p, ms) { lmTickS2c(ms); }
     },
@@ -2229,7 +2357,7 @@
     },
     {
       id: 'lm3-limit', scene: 3, dur: 10700, voiceAt: 0.3,
-      speech: '毎日飲み続けても、体の中の薬は無限には増えません。極限を計算すると、二百ミリグラムという天井でぴたりと落ち着きます。',
+      speech: '二百ミリグラムまで溜まると、一日でその半分、つまり百ミリグラムが抜けます。毎日飲む百ミリグラムとちょうどつり合うので、それ以上は増えないんです。',
       enter: lmEnterS3b,
       tick: function (p, ms) { lmTickS3b(ms); }
     },
@@ -2262,38 +2390,38 @@
     },
     {
       id: 'lm4-nature', scene: 4, dur: 12100, voiceAt: 0.3,
-      speech: '雪の結晶、リアス海岸、ブロッコリーや血管の枝分かれ。こうした自然の複雑な形、フラクタルも、無限の繰り返しの極限で生まれます。',
+      speech: '三本の線で正三角形にして繰り返すと、雪の結晶になります。一部を拡大しても同じ形が現れるフラクタルは、海岸線やブロッコリー、血管の枝分かれにも見られるんです。',
       enter: lmEnterS4c,
       tick: function (p, ms) { lmTickS4c(ms); }
     },
     {
       id: 'lm4-area', scene: 4, dur: 9900, voiceAt: 0.3,
-      speech: 'コッホ曲線は、長さは無限に伸びるのに、囲む面積は一定の数に収まります。無限が有限の中に収まる不思議です。',
+      speech: '3等分した真ん中を2本の山に変えるため、線の長さは1回ごとに三分の四倍となり無限に伸び続けます。でも、元の三角形を囲む円の外へは絶対に飛び出さないので、囲む面積は一定の数に収まるんです。',
       enter: lmEnterS4d,
       tick: function (p, ms) { lmTickS4d(ms); }
     },
     /* ---- Scene 5：自然の定数 e と、微分・積分の土台 ---- */
     {
       id: 'lm5-euler', scene: 5, dur: 17300, voiceAt: 0.3,
-      speech: '利息を、一年に一回、毎月、毎日、毎秒と、限りなく細かく分けて計算したらどうなるでしょう。実は無限にはならず、二点七二、ネイピア数と呼ばれる不思議な数に落ち着きます。',
+      speech: '1円を預けて1年に1回、100パーセントの利息なら2円。半年ごとに50パーセントを2回なら、1.5かける1.5で2.25円。これを毎月、毎日、毎秒と限りなく細かくしても無限にはならず、2.718、ネイピア数と呼ばれる数に落ち着きます。自然の連続的な成長や微分積分の基準になる大切な定数なんです。',
       enter: lmEnterS5a,
       tick: function (p, ms) { lmTickS5a(ms); }
     },
     {
       id: 'lm5-decimal', scene: 5, dur: 9500, voiceAt: 0.3,
-      speech: '小数点以下に九が限りなく続く数は、実はきっかり一です。これも極限が教えてくれる、身近な不思議です。',
+      speech: '極限を使うと、有名な疑問『0.999…と9が無限に続く数は、1より少し小さいのか、それとも1と同じなのか』もはっきりします。9をどこまでも足し続けると、1とのスキマは十分の一、百分の一、千分の一と限りなく0に縮まるため、行き先はきっかり1になるんです。',
       enter: lmEnterS5b,
       tick: function (p, ms) { lmTickS5b(ms); }
     },
     {
       id: 'lm5-calc', scene: 5, dur: 10700, voiceAt: 0.3,
-      speech: 'そして、幅をゼロに近づけて接線を引く微分も、短冊を無限に細かくする積分も、どちらも極限の考え方が土台になっています。',
+      speech: 'さらに高校数学の主役である微分と積分も、極限が土台です。二点の間隔を限りなくゼロに縮めて一瞬の傾きを読むのが微分、細い長方形の幅を限りなくゼロに縮めて無限に足すのが積分なんです。',
       enter: lmEnterS5c,
       tick: function (p, ms) { lmTickS5c(ms); }
     },
     /* ---- Scene 6：無限の先を読み解く ---- */
     {
-      id: 'lm6-recap', scene: 6, dur: 13900, voiceAt: 0.3,
+      id: 'lm6-recap', scene: 6, dur: 13500, voiceAt: 0.3,
       speech: '半分ずつの正方形、多角形と円周率、体内の薬の上限、雪のフラクタル、ネイピア数、微分積分の土台。どれも極限が支えていました。',
       enter: function () { lm6Enter(0); },
       tick: function (p, ms) { lm6Tick(0, ms); }
@@ -2311,7 +2439,7 @@
       tick: function (p, ms) { lm6Tick(2, ms); }
     },
     {
-      id: 'lm6-many', scene: 6, dur: 42800, voiceAt: 0.3,
+      id: 'lm6-many', scene: 6, dur: 36600, voiceAt: 0.3,
       speech: '限りなく近づく先を読む場面なら、なんでも。円周率、薬の濃度、連続複利、ネイピア数、海岸線、雪の結晶、血管モデル、CG地形、通信の限界、回路の安定、制御の収束、音の残響。AI学習収束、物理の平衡、終端速度、熱のつり合い、人口の上限、電池の満充電、確率の収束、数値計算、橋の振動、微分の定義、積分の定義、誤差の検証。',
       enter: function () { lm6Enter(3); },
       tick: function (p, ms) { lm6Tick(3, ms); }
@@ -2358,14 +2486,14 @@
       '</svg>',
     steps: STEPS_LIMIT,
     audioMs: {
-      'lm1-half': 10740, 'lm1-converge': 12060, 'lm1-geometric': 9408,
-      'lm1-diverge': 9972, 'lm1-zeno': 9012,
-      'lm2-arch': 9084, 'lm2-pi': 9876, 'lm2-outer': 9912, 'lm2-play': 7812,
-      'lm3-med': 8292, 'lm3-limit': 10668, 'lm3-play': 5724, 'lm3-safe': 9300,
-      'lm4-koch': 9876, 'lm4-play': 5772, 'lm4-nature': 12084, 'lm4-area': 9876,
-      'lm5-euler': 17244, 'lm5-decimal': 9444, 'lm5-calc': 10620,
-      'lm6-recap': 13800, 'lm6-kinds-1': 18708, 'lm6-kinds-2': 10860,
-      'lm6-many': 42708, 'lm6-close': 10836
+      'lm1-half': 11280, 'lm1-converge': 11520, 'lm1-geometric': 9840,
+      'lm1-diverge': 15216, 'lm1-zeno': 26976,
+      'lm2-arch': 15720, 'lm2-pi': 9864, 'lm2-outer': 8520, 'lm2-play': 7800,
+      'lm3-med': 8664, 'lm3-limit': 10848, 'lm3-play': 6072, 'lm3-safe': 10224,
+      'lm4-koch': 9984, 'lm4-play': 5904, 'lm4-nature': 14232, 'lm4-area': 16704,
+      'lm5-euler': 29664, 'lm5-decimal': 24912, 'lm5-calc': 17640,
+      'lm6-recap': 12552, 'lm6-kinds-1': 18792, 'lm6-kinds-2': 11640,
+      'lm6-many': 35664, 'lm6-close': 11400
     },
     prompts: {
       lmp: {

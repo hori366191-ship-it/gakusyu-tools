@@ -13,21 +13,21 @@
   /*   audio/nemo/nm*.mp3 のサイズから算出。作り直したらここを更新する。   */
   /* ------------------------------------------------------------------ */
   var NM_AUDIO = {
-    'nm1-clock': 8652, 'nm1-mod': 9492, 'nm1-barcode': 10788, 'nm1-isbn': 8004,
-    'nm2-gcd': 10668, 'nm2-euclid': 11568, 'nm2-why': 7092, 'nm2-play': 7932,
-    'nm3-bit': 9420, 'nm3-play': 6924, 'nm3-media': 10620, 'nm3-hex': 9468,
-    'nm4-prime': 11796, 'nm4-rsa': 12444, 'nm4-play': 7836,
-    'nm5-https': 9372, 'nm5-qr': 10044, 'nm5-hash': 8796,
-    'nm6-recap': 13476, 'nm6-kinds-1': 18828, 'nm6-kinds-2': 9996,
-    'nm6-many': 41244, 'nm6-close': 9252
+    'nm1-clock': 8112, 'nm1-mod': 9120, 'nm1-barcode': 15480, 'nm1-isbn': 10512,
+    'nm2-gcd': 11160, 'nm2-euclid': 19200, 'nm2-why': 13248, 'nm2-play': 7680,
+    'nm3-bit': 18384, 'nm3-play': 6336, 'nm3-media': 18720, 'nm3-hex': 15528,
+    'nm4-prime': 25320, 'nm4-rsa': 17400, 'nm4-play': 7320,
+    'nm5-https': 9720, 'nm5-qr': 15480, 'nm5-hash': 19128,
+    'nm6-recap': 13632, 'nm6-kinds-1': 16896, 'nm6-kinds-2': 9936,
+    'nm6-many': 33384, 'nm6-close': 9936
   };
 
   /* 各ステップの設計尺（tick の進み具合を ms から決めるための定数） */
-  var NM1_DUR = [9000, 9000, 10500, 16000];
-  var NM2_DUR = [9500, 10500, 16000, 7500];
-  var NM3_DUR = [9500, 7500, 9000, 16000];
-  var NM4_DUR = [9500, 11000, 7500];
-  var NM5_DUR = [10000, 10000, 16000];
+  var NM1_DUR = [8700, 9700, 16100, 11100];
+  var NM2_DUR = [11800, 19800, 13800, 8300];
+  var NM3_DUR = [19000, 6900, 19300, 16100];
+  var NM4_DUR = [25900, 18000, 7900];
+  var NM5_DUR = [10300, 16100, 19700];
 
   var TAU = Math.PI * 2;
 
@@ -276,16 +276,16 @@
     nmDot(g.cx, g.cy, Math.max(2.4, 3.0 * f), C.ink, a);
 
     /* 式（広い画面は右、狭い画面は下） */
-    var eq = ['10時 + 5時間 = 15時', '15 ≡ 3 (mod 12)'];
+    var eq = ['10時 + 5時間 = 15時', '15 を 12 で割った余り ＝ 3時'];
     var note1 = '短針は、12で割った余りの位置で止まる';
-    var note2 = '15 − 12 = 3 ／ 0 は 12 と表示する';
+    var note2 = '15 ÷ 12 = 1 あまり 3 ／ 余り 0 は 12時';
     if (g.short) {
       /* 高さが足りない画面：時計の右に2行だけ置く */
       var sx2 = W * 0.55, sw2 = b.x1 - sx2;
-      text('10時 + 5時間', sx2 + sw2 / 2, g.cy - as * 1.6, {
+      text('10時 + 5時間 = 15時', sx2 + sw2 / 2, g.cy - as * 1.6, {
         size: Math.min(num, 12), weight: 700, alpha: a, maxWidth: sw2
       });
-      text('= 15時 ≡ 3 (mod 12)', sx2 + sw2 / 2, g.cy, {
+      text('15 ÷ 12 ＝ 余り 3時', sx2 + sw2 / 2, g.cy, {
         size: Math.min(num, 12), weight: 700, color: C.verm,
         alpha: a * clamp((p - 0.4) * 4, 0, 1), maxWidth: sw2
       });
@@ -331,7 +331,7 @@
     var chipW = Math.min((laneX1 - laneX0 - 6 * 6) / 7, 48);
     var chipH = Math.min(chipW * 0.86, rowH * 0.46);
 
-    nmTop(a, '余りでグループ分け＝合同式', '1〜21 を、3で割った余りごとに並べる');
+    nmTop(a, '余りでグループ分け＝合同式（mod）', '1〜21 を、3で割った余りごとに並べる');
 
     for (r = 0; r < rows; r++) {
       var cy = top + rowH * (r + 0.5);
@@ -359,8 +359,9 @@
     }
     if (p > 0.5) {
       var la = clamp((p - 0.5) * 3, 0, 1);
-      nmNote('n = 3q + r（r は 0・1・2）／ 同じ余りの数は、同じグループ', b.x0 + (b.x1 - b.x0) / 2,
-        b.y1 - as * 0.4, a * la, { size: as, maxWidth: b.x1 - b.x0, color: C.ink });
+      nmNote('同じ余りの数は同じグループ（例：4 と 7 は3で割った余りが同じ1 → 合同式で 4 ≡ 7 (mod 3)）',
+        b.x0 + (b.x1 - b.x0) / 2, b.y1 - as * 0.4, a * la,
+        { size: as, maxWidth: b.x1 - b.x0, color: C.ink });
     }
   }
 
@@ -392,7 +393,7 @@
     var sumBad = sum + (1);
     var badW = sumBad, badCheck = (badW + check) % 10;
 
-    nmTop(a, 'バーコードは「余り」で読み違いを見つける', '最後の1桁は、前の数字の重み付き和から決まる');
+    nmTop(a, 'バーコードは「余り」で読み違いを見つける', '10で割った余りが0になるよう、最後の1桁を決める');
 
     var short = nmShort();
     var bcodeH = short ? Math.min(H * 0.13, (b.y1 - b.y0) * 0.20) : Math.min(H * 0.15, (b.y1 - b.y0) * 0.26);
@@ -411,22 +412,22 @@
       size: num, weight: 700, alpha: a, color: C.verm, maxWidth: cw
     });
     if (!short) {
-      nmNote('重み 3 1 3 1 3 1 3 ／ 検査数字', bx + bw / 2, by + bcodeH + as * 2.7, a * 0.85,
-        { size: as, maxWidth: bw });
+      nmNote('前の7桁（重み 3・1 を交互に掛ける） ／ 最後の1桁（検査数字）', bx + bw / 2, by + bcodeH + as * 2.7, a * 0.85,
+        { size: as, maxWidth: bw * 1.15 });
     }
 
-    /* 計算カード */
+    /* 計算カード（核心に絞ってスッキリ表示） */
     var cy = by + bcodeH + (short ? as * 2.8 : as * 4.0);
     var leftW = wide ? (b.x1 - b.x0) * 0.52 : (b.x1 - b.x0);
     var lines = short
       ? [
-        '和 W = ' + sum + '  →  d8 = (10 − ' + (sum % 10) + ') mod 10 = ' + check,
-        '検算：' + (sum + check) + ' ≡ 0 (mod 10) ✓'
+        '前7桁の合計 ＝ ' + sum + ' → 最後の桁を ' + check + ' に決める',
+        '合計 ' + (sum + check) + '（10で割った余り 0 ✓）'
       ]
       : [
-        '和 W = 3×4 + 1×9 + 3×0 + 1×1 + 3×2 + 1×3 + 3×4 = ' + sum,
-        'W mod 10 = ' + (sum % 10) + '  →  d8 = (10 − ' + (sum % 10) + ') mod 10 = ' + check,
-        '検算：(W + d8) mod 10 = ' + (sum + check) + ' mod 10 = 0 ✓'
+        '前の7桁の重み付き合計 ＝ ' + sum + '（余り ' + (sum % 10) + '）',
+        '10で割り切れるように、最後の桁を ' + check + ' に決める',
+        '検算：' + sum + ' + ' + check + ' = ' + (sum + check) + ' → 10で割った余り 0 ✓'
       ];
     var ly = cy;
     for (i = 0; i < lines.length; i++) {
@@ -438,7 +439,7 @@
       ly += as * 1.55;
     }
 
-    /* 読み違いのデモ */
+    /* 読み違いのデモ（4桁目の 1 → 2） */
     var ea = clamp((p - 0.62) * 4, 0, 1);
     if (ea > 0.01) {
       var ex = wide ? b.x0 + (b.x1 - b.x0) * 0.56 : b.x0;
@@ -446,11 +447,11 @@
       if (wide) {
         nmCard(ex, cy - as * 0.9, b.x1 - ex, as * 5.2, { alpha: a * ea, hot: true });
       }
-      text('4 → 2 に読み違えると', ex + (wide ? (b.x1 - ex) / 2 : (b.x1 - b.x0) / 2), ey, {
+      text('4桁目の 1 → 2 に読み違えると', ex + (wide ? (b.x1 - ex) / 2 : (b.x1 - b.x0) / 2), ey, {
         size: as, weight: 700, alpha: a * ea, color: C.verm,
         maxWidth: wide ? b.x1 - ex - 8 : b.x1 - b.x0
       });
-      text('和 ' + badW + ' → (' + badW + ' + ' + check + ') mod 10 = ' + badCheck + ' ≠ 0', 
+      text('合計 ' + (badW + check) + ' → 10で割った余り ' + badCheck + '（0にならない！）',
         ex + (wide ? (b.x1 - ex) / 2 : (b.x1 - b.x0) / 2), ey + as * 1.5, {
           size: as, weight: 700, alpha: a * ea, color: C.ink,
           maxWidth: wide ? b.x1 - ex - 8 : b.x1 - b.x0
@@ -475,7 +476,7 @@
     for (i = 0; i < 12; i++) sum += digs[i] * (i % 2 === 0 ? 1 : 3);
     var check = (10 - (sum % 10)) % 10;
 
-    nmTop(a, '本の番号も、重み付きの余りで検査', '重み 1 と 3 を交互にかけて足し、最後に割り切れるかを見る');
+    nmTop(a, '本の番号も、最後の一桁まで足して10で割る', '重み 1 と 3 を交互にかけて足し、全部の合計が10で割り切れるか確かめる');
 
     var nAll = 13;
     var gap = nmNarrow() ? 2 : 4;
@@ -506,13 +507,13 @@
 
     var lines = nmNarrow()
       ? [
-        '重み付き和 = ' + sum + ' ／ 検査数字 = ' + check,
-        '（10 − ' + (sum % 10) + '）mod 10 = ' + check + ' ／ 全13桁で ' + (sum + check) + ' ≡ 0 ✓'
+        '前12桁の重み付き合計 ＝ ' + sum + ' ／ 最後の桁 ＝ ' + check,
+        '全13桁の合計 ＝ ' + (sum + check) + '（ちょうど10で割り切れる ✓）'
       ]
       : [
-        '重み付き和 = 9×1 + 7×3 + 8×1 + 4×3 + 0 + 6×3 + 5 + 1×3 + 9 + 2×3 + 4 + 7×3 = ' + sum,
-        '検査数字 = (10 − ' + (sum % 10) + ') mod 10 = ' + check,
-        '全13桁を通すと ' + (sum + check) + ' ≡ 0 (mod 10) ✓'
+        '前12桁の重み付き合計 ＝ ' + sum + '（10で割った余りは ' + (sum % 10) + '）',
+        'ちょうど10の倍数になるように、最後の桁を ' + check + ' に決める',
+        '全13桁の合計 ＝ ' + sum + ' + ' + check + ' = ' + (sum + check) + ' → 10で割り切れる ✓'
       ];
     var ly = cy + chh * 0.5 + as * 3.0;
     for (i = 0; i < lines.length; i++) {
@@ -647,20 +648,38 @@
     var as = nmAxisFs(), num = nmNumFs();
     var short = nmShort();
     var wide = !b.narrow;
+    var headEnd = nmTop(a, '端から正方形を切り取り、余りに置き換える', '割り切れた最後の正方形が、最大公約数');
+
+    /* 元サイズ（縦18 × 横30）の条件バッジを上部に常設（狭幅含む） */
+    var chipH = short ? 17 : Math.max(24, num * 1.75);
+    var chipY = short ? (headEnd + chipH * 0.5 + 2) : (headEnd + chipH * 0.5 + as * 0.55);
+    var chipW = b.narrow ? W * 0.86 : Math.min(W * 0.60, 340);
+    nmChip(W / 2, chipY, chipW, chipH, '条件：縦 18 × 横 30 の長方形', {
+      alpha: a * 0.96, size: short ? as : num, color: C.indigo, stroke: 'rgba(43,91,132,.38)'
+    });
+
+    var tileTop = Math.max(b.y0 + (b.y1 - b.y0) * 0.06, chipY + chipH * 0.5 + (short ? 4 : 8));
     var areaW = wide ? (b.x1 - b.x0) * 0.52 : (b.x1 - b.x0);
-    var areaH = (b.y1 - b.y0) * (wide ? 0.66 : (short ? 0.36 : 0.48));
-    var g = nm2Tiles(30, 18, b.x0, b.y0 + (b.y1 - b.y0) * 0.06, areaW, areaH,
+    var areaH = Math.max(36, (b.y1 - tileTop) * (wide ? 0.66 : (short ? 0.36 : 0.48)));
+    var g = nm2Tiles(30, 18, b.x0, tileTop, areaW, areaH,
       a, clamp((p - 0.06) * 1.5, 0, 1));
     var stp = nm2Steps(30, 18);
     var i;
 
-    nmTop(a, '端から正方形を切り取り、余りに置き換える', '割り切れた最後の正方形が、最大公約数');
+    /* 図にも元の寸法（縦18・横30）を常設して消えないようにする */
+    text('横 30', g.ox + 30 * g.s / 2, g.oy + 18 * g.s + as * (short ? 1.15 : 1.35), {
+      size: short ? as : num, weight: 700, alpha: a, color: C.indigo, maxWidth: areaW
+    });
+    text('縦 18', g.ox - as * 0.65, g.oy + 18 * g.s / 2, {
+      size: short ? as : num, weight: 700, alpha: a, color: C.indigo, align: 'right', maxWidth: W * 0.22
+    });
 
     /* 割り算の手順 */
     var lx = wide ? b.x0 + (b.x1 - b.x0) * 0.56 : b.x0;
-    var ly = wide ? b.y0 + (b.y1 - b.y0) * 0.10 : g.oy + 18 * g.s + as * (short ? 2.4 : 4.0);
+    var ly = wide ? Math.max(tileTop + (b.y1 - tileTop) * 0.06, b.y0 + (b.y1 - b.y0) * 0.10)
+      : g.oy + 18 * g.s + as * (short ? 2.6 : 3.8);
     var lw = b.x1 - lx;
-    var gap = Math.min(as * 1.9, (b.y1 - ly) / 5.4);
+    var gap = Math.min(as * 1.9, (b.y1 - ly) / 4.6);
     for (i = 0; i < stp.length; i++) {
       var rv = clamp((p - 0.14 - i * 0.16) * 4, 0, 1);
       var txt = stp[i].x + ' ÷ ' + stp[i].y + ' = ' + stp[i].q + ' あまり ' + stp[i].r;
@@ -674,8 +693,8 @@
     var ga = clamp((p - 0.74) * 4, 0, 1);
     if (ga > 0.01) {
       var gy = Math.min(b.y1 - as * (short ? 0.4 : 1.6), ly + stp.length * gap + gap * 0.4);
-      text('gcd(30, 18) = ' + gd, lx, gy, {
-        size: Math.min(nmHeadSize('gcd(30, 18) = 6'), num + 2), align: 'left', weight: 700,
+      text('最大公約数（gcd）＝ ' + gd, lx, gy, {
+        size: Math.min(nmHeadSize('最大公約数（gcd）＝ 6'), num + 1), align: 'left', weight: 700,
         color: C.verm, alpha: a * ga, maxWidth: lw
       });
       if (!short) {
@@ -700,7 +719,7 @@
     var rectH = rowH * 0.72;
     var f = fx();
 
-    nmTop(a, '余りに置き換えても、共通のタイルは変わらない', 'gcd(30,18) = gcd(18,12) = gcd(12,6) = 6');
+    nmTop(a, '余りに置き換えても、共通のタイルは変わらない', '最大公約数（gcd）はどれも 6（30と18 → 18と12 → 12と6）');
 
     if (nmShort()) {
       /* 高さが足りない画面：12×6 の1枚だけ描き、等式は右に置く */
@@ -725,7 +744,7 @@
       });
       var tx3 = ox3 + 12 * s3 + as * 1.8;
       var tw3 = Math.max(30, b.x1 - tx3);
-      var lines3 = ['gcd(30,18) = gcd(18,12)', '= gcd(12,6) = 6', '余りに置き換えても', '共通のタイルは同じ'];
+      var lines3 = ['最大公約数（gcd）は同じ', '30と18 → 18と12 → 12と6 ＝ 6', '18を切り取った残りの12も', '必ず同じタイルで敷き詰められる'];
       for (var q3 = 0; q3 < lines3.length; q3++) {
         text(lines3[q3], tx3, oy3 + as * (0.6 + q3 * 1.5), {
           size: as, align: 'left', alpha: a * clamp((p - 0.2 - q3 * 0.08) * 3, 0, 1),
@@ -808,8 +827,8 @@
       });
     }
     var gy = Math.min(b.y1 - as * (short ? 0.4 : 1.4), ly + stp.length * gap + gap * 0.4);
-    text('gcd(' + A + ', 18) = ' + gd, lx, gy, {
-      size: Math.min(nmHeadSize('gcd(36, 18) = 18'), num + 2), align: 'left', weight: 700,
+    text('最大公約数（gcd）＝ ' + gd, lx, gy, {
+      size: Math.min(nmHeadSize('最大公約数（gcd）＝ 18'), num + 1), align: 'left', weight: 700,
       color: C.verm, alpha: a, maxWidth: lw
     });
     if (!short) {
@@ -896,7 +915,7 @@
     var r = Math.min(stepX * 0.34, (b.y1 - b.y0) * 0.22, 44);
     var cy = b.y0 + (b.y1 - b.y0) * 0.40;
 
-    nmTop(a, 'コンピュータの中は、1と0だけ', '5つの電球の重みは 16・8・4・2・1');
+    nmTop(a, 'コンピュータの中は、1と0だけ（2進法）', '10進法は1・10・100（10倍ずつ）、2進法は1・2・4・8・16（2倍ずつ）');
 
     for (i = 0; i < n; i++) {
       var flick = (p < 0.45) ? (rnd(i * 5 + Math.floor(p * 30)) > 0.5 ? 1 : 0) : bits[i];
@@ -1039,7 +1058,13 @@
       ? b.y0 + Math.max(as * 2.6, (b.y1 - b.y0) * 0.16)
       : b.y0 + Math.max(as * 3.0, (b.y1 - b.y0) * 0.30);
 
-    nmTop(a, '16進法は、2進の4桁を1文字で表せる', '色の指定 #2B5B84 は、24ビットの数');
+    nmTop(a, '16進法は、2進の4桁（0〜15）を1文字で表す', '0〜9 に加え、10〜15 を A〜F の1文字に割り当てた表記');
+
+    /* 10=A 〜 15=F の対応表を1行で明示 */
+    text('16進法の対応：0〜9 と  10=A, 11=B, 12=C, 13=D, 14=E, 15=F',
+      b.x0 + (b.x1 - b.x0) / 2, b.y0 + as * 0.9, {
+        size: as, weight: 700, color: C.indigo, alpha: a * 0.96, maxWidth: b.x1 - b.x0
+      });
 
     if (narrow) {
       /* 狭い画面：1組を1行にして、3組を縦に積む */
@@ -1137,20 +1162,33 @@
     var b = nmBox();
     var as = nmAxisFs(), num = nmNumFs();
     var narrow = nmNarrow();
-    var gap = Math.max((b.x1 - b.x0) * 0.055, narrow ? 34 : 0);
+    var short = nmShort();
+    var gap = Math.max((b.x1 - b.x0) * 0.06, narrow ? 36 : 0);
     var cw = (b.x1 - b.x0 - gap * 2) / 3;
     var ch = Math.max(H * 0.17, as * 6.4);
-    var cy = b.y0 + (b.y1 - b.y0) * (b.narrow ? 0.18 : 0.24);
-    var short = nmShort();
-    var i, k;
+    var cy = b.y0 + (b.y1 - b.y0) * (b.narrow ? 0.22 : 0.26);
+    var i;
     var cVal = modPow(m, NM4_E, NM4_N);
     var m2 = modPow(cVal, NM4_D, NM4_N);
+    var m3 = m * m * m;
+
+    /* 素因数分解との繋がりを画面上部に明示 */
+    if (!short) {
+      nmChip(b.x0 + (b.x1 - b.x0) / 2, b.y0 + as * 1.4,
+        Math.min(b.x1 - b.x0, 480), Math.max(22, as * 2.1),
+        '秘密の土台：33 ＝ 3 × 11（素因数分解を知る本人だけが「7乗」を作れる）',
+        { alpha: a * clamp(p * 3, 0, 1), size: Math.max(10, as * 0.96), color: C.indigo, stroke: 'rgba(43,91,132,.36)' });
+    }
+
     var cards = [
-      { t: '平文 m', v: String(m), s: '送りたい数字', col: C.ink },
-      { t: '暗号文 c', v: String(cVal), s: 'c = m³ mod 33', col: C.verm },
-      { t: '復元 m′', v: String(m2), s: 'm′ = c⁷ mod 33', col: C.indigo }
+      { t: '元の数字 m', v: String(m), s: '送りたい数字', col: C.ink },
+      { t: '暗号文 c', v: String(cVal), s: '3乗して33で割った余り', col: C.verm },
+      { t: '戻した数字', v: String(m2), s: '7乗して33で割った余り', col: C.indigo }
     ];
-    var keys = [['公開鍵', '(3, 33)'], ['秘密鍵', '(7, 33)']];
+    var keys = [
+      ['公開鍵', '誰でも鍵かけ', '3乗の余り'],
+      ['秘密鍵', '本人だけ開ける', '7乗の余り']
+    ];
     for (i = 0; i < 3; i++) {
       var x = b.x0 + i * (cw + gap);
       var rv = clamp((p - 0.06 - i * 0.16) * 4, 0, 1);
@@ -1172,26 +1210,34 @@
         var ay = cy + ch * 0.5;
         lineWithArrow(ax0, ay, ax1, ay, i === 0 ? C.verm : C.indigo,
           Math.max(1.2, 1.5 * fx()), a * ka);
-        var ks = Math.max(9.5, Math.min(as * 0.9, 10.5));
+        var ks = Math.max(9.5, Math.min(as * 0.92, 11));
         var mx = (ax0 + ax1) / 2;
-        text(keys[i][0], mx, ay - ks * 2.35, {
-          size: ks, alpha: a * ka, color: i === 0 ? C.verm : C.indigo,
-          weight: 700, maxWidth: gap - 2
+        var kcol = i === 0 ? C.verm : C.indigo;
+        text(keys[i][0], mx, ay - ks * 2.45, {
+          size: ks, alpha: a * ka, color: kcol,
+          weight: 700, maxWidth: gap + 12
         });
         text(keys[i][1], mx, ay - ks * 1.15, {
-          size: ks, alpha: a * ka, color: i === 0 ? C.verm : C.indigo,
-          maxWidth: gap - 2
+          size: ks, alpha: a * ka, color: kcol,
+          weight: 700, maxWidth: gap + 16
+        });
+        text(keys[i][2], mx, ay + ks * 1.45, {
+          size: ks, alpha: a * ka, color: kcol,
+          maxWidth: gap + 12
         });
       }
     }
-    /* 計算の過程 */
+    /* 任意の m で常に正確な計算過程（ハードコード完全撤去） */
+    var c2 = (cVal * cVal) % NM4_N;
+    var c4 = (c2 * c2) % NM4_N;
     var lines = short
-      ? ['c = ' + m + '³ mod 33 = ' + cVal + ' ／ m′ = ' + cVal + '⁷ mod 33 = ' + m2]
+      ? ['暗号：' + m + '³ を33で割った余り＝' + cVal + ' ／ 元に戻す（復号）：' + cVal + '⁷ の余り＝' + m2]
       : [
-        '暗号化：m³ = ' + m + '³ = ' + (m * m * m) + ' = 33 × ' + Math.floor(m * m * m / 33) +
-          ' + ' + (m * m * m % 33) + '  → c = ' + cVal,
-        '復号：c⁷ = ' + cVal + '⁷ mod 33 = 16 × 4 × ' + cVal + ' = ' + (16 * 4 * cVal) +
-          ' ≡ ' + m2 + ' (mod 33)'
+        '暗号化（公開鍵・誰でも鍵かけ）：' + m + '³ = ' + m3 + ' ＝ 33 × ' + Math.floor(m3 / NM4_N) +
+          ' ＋ 余り ' + cVal,
+        '元に戻す（復号・秘密鍵）：' + cVal + '⁷ ＝ ' + cVal + '⁴×' + cVal + '²×' + cVal +
+          ' の余り → ' + c4 + '×' + c2 + '×' + cVal + ' ＝ ' + (c4 * c2 * cVal) +
+          ' → 33で割った余り ＝ ' + m2
       ];
     var ly = cy + ch + as * (short ? 1.5 : 2.0);
     for (i = 0; i < lines.length; i++) {
@@ -1199,17 +1245,12 @@
       text(lines[i], b.x0, ly, {
         size: as, align: 'left', alpha: a * lv, maxWidth: b.x1 - b.x0
       });
-      ly += as * 1.7;
+      ly += as * 1.75;
     }
     if (p > 0.72) {
       var la = clamp((p - 0.72) * 4, 0, 1);
-      if (!short) {
-        nmNote('（' + cVal + '² ≡ ' + ((cVal * cVal) % 33) + '、' + cVal + '⁴ ≡ ' +
-          modPow(cVal, 4, 33) + ' を使って計算）', b.x0, Math.min(b.y1 - as * 2.0, ly),
-          a * la * 0.9, { size: as, align: 'left', maxWidth: b.x1 - b.x0 });
-      }
-      text(m2 === m ? '✓ 秘密鍵を知る本人だけが、ぴったり元に戻せる' : '…', b.x0 + (b.x1 - b.x0) / 2,
-        b.y1 - as * 0.4, {
+      text(m2 === m ? '✓ 33＝3×11 の分解を知る本人だけが「7乗」でぴったり元に戻せる' : '…',
+        b.x0 + (b.x1 - b.x0) / 2, b.y1 - as * 0.4, {
           size: Math.min(nmHeadSize('✓ 秘密鍵を知る本人だけが、元に戻せる'), num),
           weight: 700, alpha: a * la, color: m2 === m ? C.verm : C.ink, maxWidth: b.x1 - b.x0
         });
@@ -1285,7 +1326,7 @@
   function nm4DrawRsa(a) {
     var p = S.nm4P || 0;
     var b = nmBox();
-    nmTop(a, '公開鍵で包み、秘密鍵で開ける', '平文 ' + 7 + ' → 暗号文 → 復元');
+    nmTop(a, '公開鍵で包み、秘密鍵で開ける', '元の数字 ' + 7 + ' → 暗号文 → 元に戻す（復号）');
     nm4Cards(a, 7, p);
   }
 
@@ -1293,7 +1334,7 @@
     var m = clamp(Math.round(S.nmrM || 7), 2, 31);
     var b = nmBox();
     var c = modPow(m, NM4_E, NM4_N);
-    nmTop(a, 'm = ' + m + ' を暗号にして、戻してみる', '暗号文 c = ' + c + ' ／ 復号すると ' + modPow(c, NM4_D, NM4_N));
+    nmTop(a, '元の数字 ' + m + ' を暗号にして、戻してみる', '暗号文 c = ' + c + ' ／ 元に戻す（復号）と ' + modPow(c, NM4_D, NM4_N));
     nm4Cards(a, m, 1);
   }
 
@@ -1477,28 +1518,37 @@
       }
     }
 
-    var tx = wide ? ox + cell * n + W * 0.06 : b.x0;
-    var ty = wide ? oy + cell * 2.4 : oy + cell * n + as * 3.0;
+    var tx = wide ? ox + cell * n + W * 0.05 : b.x0;
+    var ty = wide ? oy + cell * 1.4 : oy + cell * n + as * 2.4;
     var tw = wide ? b.x1 - tx : b.x1 - b.x0;
+    var alignT = wide ? 'left' : 'center';
+    var xT = wide ? tx : b.x0 + (b.x1 - b.x0) / 2;
+    /* 直感モデル：3つの数字と合計を記録しておけば1つ欠けても引き算で復元できる */
+    var mA = clamp((p - 0.12) * 3.5, 0, 1);
+    if (mA > 0.01) {
+      text('しくみの例（合計も記録する）', xT, ty, {
+        size: as, align: alignT, weight: 700, alpha: a * mA, color: C.indigo, maxWidth: tw
+      });
+      text('2, ？, 4（合計 11）→ 11−2−4 ＝ 5！', xT, ty + as * 1.65, {
+        size: Math.min(num, as * 1.15), align: alignT, weight: 700, alpha: a * mA, color: C.ink, maxWidth: tw
+      });
+    }
     var lines = [
-      '汚れたマスは、余りの式で計算',
-      '決まった数だけ、自動で直せる'
+      'QRは余りの計算でこの考えを応用',
+      '汚れたマス（朱色）を自動で復元できる'
     ];
     for (i = 0; i < lines.length; i++) {
-      var la = clamp((p - 0.55 - i * 0.1) * 3, 0, 1);
-      text(lines[i], wide ? tx : b.x0 + (b.x1 - b.x0) / 2, ty + i * as * 1.8, {
-        size: i === 0 ? num : as, align: wide ? 'left' : 'center',
-        weight: i === 0 ? 700 : 600, alpha: a * la * (i === 0 ? 1 : 0.9),
+      var la = clamp((p - 0.50 - i * 0.12) * 3, 0, 1);
+      text(lines[i], xT, ty + as * (4.0 + i * 1.8), {
+        size: i === 0 ? Math.min(num, as * 1.12) : as, align: alignT,
+        weight: i === 0 ? 700 : 600, alpha: a * la * (i === 0 ? 1 : 0.95),
         color: i === 0 ? C.verm : C.ink, maxWidth: tw
       });
     }
-    text('復元したマス：朱色', wide ? tx : b.x0 + (b.x1 - b.x0) / 2, ty + as * 4.3, {
-      size: as, align: wide ? 'left' : 'center', alpha: a * ra * 0.95, maxWidth: tw
-    });
     if (f < 0) return;
   }
 
-  /* ハッシュのキー（棚は key % 7） */
+  /* データの番号（棚は 番号 % 7） */
   var NM5_KEYS = [5, 12, 19, 26, 7, 14, 21, 9, 16, 23, 30, 11];
 
   function nm5DrawHash(a) {
@@ -1507,55 +1557,66 @@
     var rows = 7, i, k, r;
     var short = nmShort();
     var top = b.y0 + Math.max(as * (short ? 1.6 : 2.4), (b.y1 - b.y0) * 0.10);
-    var rowH = (b.y1 - top - as * (short ? 1.0 : 2.0)) / rows;
-    var labelW = Math.min(W * 0.16, 70);
+    var rowH = (b.y1 - top - as * (short ? 1.0 : 2.4)) / rows;
+    var labelW = Math.min(W * 0.16, 74);
     var x0 = b.x0 + labelW;
     var cw = Math.min(W * 0.10, 46);
     var chh = Math.min(rowH * (short ? 0.80 : 0.62), 30);
     var f = fx();
 
-    nmTop(a, 'データの棚も、余りで決められる', '同じ余りになった棚だけ、鎖をたどって探す');
+    nmTop(a, 'しまう時のルール：番号 ÷ 7 の余りの棚へ入れる（ハッシュ）', '例：番号26を探す → 26 ÷ 7 ＝ 余り5 → 5番の棚だけ見れば一発！');
 
     for (r = 0; r < rows; r++) {
       var cy = top + rowH * (r + 0.5);
       nmPoly([[x0 - 4, cy + rowH * 0.34], [b.x1, cy + rowH * 0.34]], a * 0.35,
         { width: 1, seed: 240 + r, jitter: 0.05 });
       text('棚 ' + r, b.x0, cy, {
-        size: as, align: 'left', alpha: a * 0.9, weight: 700, maxWidth: labelW - 2
+        size: as, align: 'left', alpha: a * 0.9, weight: 700,
+        color: r === 5 ? C.verm : C.ink, maxWidth: labelW - 2
       });
     }
-    /* キーを順に配置 */
+    /* データ番号を余りの棚に配置 */
     var counts = [];
     for (r = 0; r < rows; r++) counts.push(0);
+    var pos26 = null;
     for (i = 0; i < NM5_KEYS.length; i++) {
       var key = NM5_KEYS[i];
       var bucket = key % 7;
-      var cue = 0.06 + i * 0.055;
+      var cue = 0.06 + i * 0.05;
       var rv = clamp((p - cue) * 6, 0, 1);
       var col = counts[bucket];
       var cx = x0 + cw * 0.5 + col * (cw + 6);
       var cy2 = top + rowH * (bucket + 0.5);
       if (col > 0) {
-        nmPoly([[cx - cw - 6 + cw, cy2], [cx - cw * 0.5 + 2, cy2]], a * rv * 0.7,
-          { width: 1.2, seed: 260 + i, jitter: 0.1 });
+        nmPoly([[cx - cw - 6 + cw, cy2], [cx - cw * 0.5 + 2, cy2]], a * rv * 0.6,
+          { width: 1.1, seed: 260 + i, jitter: 0.1 });
       }
+      var isTarget = (key === 26);
+      if (isTarget) pos26 = [cx, cy2];
       if (rv > 0.01) {
         nmChip(cx, cy2, cw, chh, String(key), {
           alpha: a * rv, size: Math.min(num, Math.max(9, chh * 0.66)),
-          stroke: bucket === 5 ? 'rgba(217,78,65,.55)' : 'rgba(34,34,34,.30)',
+          fill: isTarget ? 'rgba(217,78,65,0.14)' : '#FBF9F2',
+          stroke: bucket === 5 ? 'rgba(217,78,65,.65)' : 'rgba(34,34,34,.30)',
           color: bucket === 5 ? C.verm : C.ink
         });
       }
       counts[bucket]++;
     }
-    var la = clamp((p - 0.72) * 3, 0, 1);
-    if (!short) {
-      nmNote('12個のキーが、7つの棚に分かれる（余り 0〜6）', b.x0 + (b.x1 - b.x0) / 2,
-        b.y1 - as * 1.5, a * la * 0.95, { size: as, maxWidth: b.x1 - b.x0 });
+    var la = clamp((p - 0.55) * 3, 0, 1);
+    if (pos26 && la > 0.01 && !nmNarrow()) {
+      text('← 26 ÷ 7 ＝ 余り 5', pos26[0] + cw * 0.65, pos26[1], {
+        size: as, align: 'left', weight: 700, alpha: a * la, color: C.verm,
+        maxWidth: Math.max(60, b.x1 - (pos26[0] + cw * 0.65))
+      });
     }
-    if (la > 0.3) {
-      text('同じ棚だけを見ればよい＝探す範囲が狭い', b.x0 + (b.x1 - b.x0) / 2, b.y1 - as * 0.35, {
-        size: as, alpha: a * la * 0.95, color: C.verm, maxWidth: b.x1 - b.x0
+    if (!short) {
+      nmNote('12個のデータ番号が、7で割った余り（0〜6）の棚に自動で入る', b.x0 + (b.x1 - b.x0) / 2,
+        b.y1 - as * 1.55, a * la * 0.95, { size: as, maxWidth: b.x1 - b.x0 });
+    }
+    if (la > 0.25) {
+      text('割った余りがデータの住所になる → 5番の棚だけ見れば一発で見つかる', b.x0 + (b.x1 - b.x0) / 2, b.y1 - as * 0.35, {
+        size: as, weight: 700, alpha: a * la * 0.95, color: C.verm, maxWidth: b.x1 - b.x0
       });
     }
     if (k < 0) return;
@@ -2065,8 +2126,8 @@
   var NM6_K1_T = [5080, 9980, 15480];
   var NM6_K2_T = [300, 5800];
   var NM6_EX_T = [
-    4420, 5980, 7480, 8880, 10300, 11880, 13880, 15420, 17400, 18840, 20200, 22000,
-    23660, 24940, 26360, 27940, 29660, 30940, 32340, 34160, 35820, 37100, 38760, 40400
+    4290, 4640, 7330, 9460, 11050, 12120, 13970, 14880, 15840, 17110, 19150, 19970,
+    20910, 21260, 21970, 23340, 24120, 25070, 26380, 28290, 28870, 29720, 30940, 32160
   ];
 
   var NM6_EX_LABELS = [
@@ -2161,7 +2222,7 @@
   function nmReadoutR() {
     var m = clamp(Math.round(S.nmrM || 7), 2, 31);
     var c = modPow(m, NM4_E, NM4_N);
-    nmUpdateReadout('平文 ' + m + ' ／ 暗号文 ' + c + ' ／ 復号 ' + modPow(c, NM4_D, NM4_N));
+    nmUpdateReadout('元の数字 ' + m + ' ／ 暗号文 ' + c + ' ／ 元に戻す（復号） ' + modPow(c, NM4_D, NM4_N));
     if (nValue) nValue.textContent = String(m);
   }
 
@@ -2222,13 +2283,13 @@
     },
     {
       id: 'nm1-barcode', scene: 1, dur: 10500, voiceAt: 0.3,
-      speech: '商品のバーコードの最後のひと桁は、前の数字を足した余りから決まっています。レジで読み間違えると余りが合わず、すぐエラーに気づけるんです。',
+      speech: '商品のバーコードの最後の一桁は、ミス発見専用の検査数字です。桁ごとに一倍・三倍と重みを変えて足した余りから決まっているので、一桁の読み違いや入れ違いもすぐ見抜けます。',
       enter: function () { nmE1(2); },
       tick: function (p, ms) { nmT1(2, ms); }
     },
     {
-      id: 'nm1-isbn', scene: 1, dur: 9900, voiceAt: 0.3,
-      speech: '本の番号にも同じ仕組みがあります。桁ごとに重みをかけて足し、最後の一桁で割り切れるかを見るんです。',
+      id: 'nm1-isbn', scene: 1, dur: 11500, voiceAt: 0.3,
+      speech: '本の番号にも同じ仕組みがあります。桁ごとに重みをかけて足し、最後の一桁まで全部足した合計が、ちょうど十で割り切れるかを確かめるんです。',
       enter: function () { nmE1(3); },
       tick: function (p, ms) { nmT1(3, ms); }
     },
@@ -2241,13 +2302,13 @@
     },
     {
       id: 'nm2-euclid', scene: 2, dur: 10500, voiceAt: 0.3,
-      speech: '短いへんと同じ正方形を端から切り取り、余った長方形に同じことを繰り返します。ぴったり割り切れた最後の正方形が、最大公約数です。',
+      speech: '短いへんと同じ正方形を端から切り取り、余った長方形に同じことを繰り返します。縦と横の両方を割り切る最大の数が最大公約数です。このように余りで割り算を繰り返して素早く見つける方法を、ユークリッドの互除法と呼びます。',
       enter: function () { nmE2(1); },
       tick: function (p, ms) { nmT2(1, ms); }
     },
     {
-      id: 'nm2-why', scene: 2, dur: 9000, voiceAt: 0.3,
-      speech: 'なぜ余りで置き換えてよいのか。割り切れる共通の数は、余りの計算でも変わらないからです。',
+      id: 'nm2-why', scene: 2, dur: 12000, voiceAt: 0.3,
+      speech: 'なぜ余りで置き換えてよいのか。三十と十八を同じ大きさのタイルで敷けるなら、十八を切り取った残りの十二も、必ず同じタイルでぴったり敷き詰められるからです。',
       enter: function () { nmE2(2); },
       tick: function (p, ms) { nmT2(2, ms); }
     },
@@ -2260,8 +2321,8 @@
     },
     /* ---- Scene 3：0と1だけで世界を表す「2進法」 ---- */
     {
-      id: 'nm3-bit', scene: 3, dur: 9500, voiceAt: 0.3,
-      speech: 'コンピュータの中にあるのは、電気のオンとオフ、つまり一とゼロだけ。この二種類の数字だけで数を表すのが二進法です。',
+      id: 'nm3-bit', scene: 3, dur: 13000, voiceAt: 0.3,
+      speech: 'コンピュータの中にあるのは、電気のオンとオフ、つまり一とゼロだけ。十進法が一、十、百と十倍ずつ増えるのに対し、二進法は一、二、四、八、十六と二倍ずつ増える重みを使います。',
       enter: function () { nmE3(0); },
       tick: function (p, ms) { nmT3(0, ms); }
     },
@@ -2274,26 +2335,26 @@
     },
     {
       id: 'nm3-media', scene: 3, dur: 9000, voiceAt: 0.3,
-      speech: '文字も、写真の色も、音楽も、すべて整数に変換してゼロと一で記録されます。デジタルの土台は整数の世界なんです。',
+      speech: '文字には番号表を割り当て、色は赤・緑・青の強さをゼロから二百五十五の数字に、音は波の高さを細かい時間ごとの数字に換えて、すべてゼロと一、ビットで記録します。デジタルの土台は整数の世界なんです。',
       enter: function () { nmE3(2); },
       tick: function (p, ms) { nmT3(2, ms); }
     },
     {
-      id: 'nm3-hex', scene: 3, dur: 11400, voiceAt: 0.3,
-      speech: '十六進法は、二進の四桁を一文字で表せます。画面の色の指定が、あの短い記号で書けるのはこのおかげです。',
+      id: 'nm3-hex', scene: 3, dur: 14000, voiceAt: 0.3,
+      speech: '二進法の四桁は、ゼロから十五までの十六通りを表せます。十から十五をAからFの一文字に割り当てたのが十六進法。だから長いゼロと一の並びを、画面の色コードのように短く書けるんです。',
       enter: function () { nmE3(3); },
       tick: function (p, ms) { nmT3(3, ms); }
     },
     /* ---- Scene 4：素数と余りがつくる「ネットの暗号」 ---- */
     {
       id: 'nm4-prime', scene: 4, dur: 9500, voiceAt: 0.3,
-      speech: '二つの素数をかけるのは一瞬です。でも、掛け合わせた巨大な数から元の二つの素数を見つけ出すのは、スーパーコンピュータでも気が遠くなるほど大変です。',
+      speech: 'ネット通販では事前に合鍵を手渡しできないため、誰でも鍵をかけられる『公開鍵』と、本人だけが開けられる『秘密鍵』に分ける公開鍵暗号を使います。支えているのは素数のかけ算。二つの素数をかけるのは一瞬ですが、掛け合わせた巨大な数から元の二つを見つけるのはスーパーコンピュータでも気が遠くなるほど大変なんです。',
       enter: function () { nmE4(0); },
       tick: function (p, ms) { nmT4(0, ms); }
     },
     {
-      id: 'nm4-rsa', scene: 4, dur: 11000, voiceAt: 0.3,
-      speech: 'この片道通行の性質と余りの計算を組み合わせたのが、公開鍵暗号です。公開の鍵で混ぜた数字は、秘密の鍵を知っている本人だけが元に戻せます。',
+      id: 'nm4-rsa', scene: 4, dur: 15500, voiceAt: 0.3,
+      speech: '送りたい数字を三乗して三十三で割った余りに変える『鍵かけルール』は世界中に公開しても安全です。元の数に戻す秘密の鍵、七乗を作るには、三十三を三かける十一に素因数分解する知識が本人だけに必要だからです。',
       enter: function () { nmE4(1); },
       tick: function (p, ms) { nmT4(1, ms); }
     },
@@ -2312,14 +2373,14 @@
       tick: function (p, ms) { nmT5(0, ms); }
     },
     {
-      id: 'nm5-qr', scene: 5, dur: 10000, voiceAt: 0.3,
-      speech: 'QRコードが少し汚れても読み取れるのも、整数の余りを使った誤り訂正の仕組みのおかげ。壊れたデータを計算で復元しているんです。',
+      id: 'nm5-qr', scene: 5, dur: 14000, voiceAt: 0.3,
+      speech: 'たとえば三つの数字の合計も一緒に記録しておけば、一つ汚れて読めなくなっても、残りの引き算で元に戻せます。QRコードもこの考え方を整数の余りで広げ、欠けた部分を計算で復元しているんです。',
       enter: function () { nmE5(1); },
       tick: function (p, ms) { nmT5(1, ms); }
     },
     {
-      id: 'nm5-hash', scene: 5, dur: 10700, voiceAt: 0.3,
-      speech: 'データをしまう棚の番号も、割った余りで決められます。同じ余りになったときだけ、少しだけ探せばよいのです。',
+      id: 'nm5-hash', scene: 5, dur: 12500, voiceAt: 0.3,
+      speech: '大量のデータから目的の番号を端から探すと時間がかかります。そこでデータをしまうときに、『番号を七で割った余り』の棚へ振り分けておくのがハッシュの仕組みです。番号二十六を探すときも、余り五から五番の棚だけを見れば一発で見つかります。',
       enter: function () { nmE5(2); },
       tick: function (p, ms) { nmT5(2, ms); }
     },
@@ -2337,7 +2398,7 @@
       tick: function (p, ms) { nm6Tick(1, ms); }
     },
     {
-      id: 'nm6-kinds-2', scene: 6, dur: 13500, voiceAt: 0.3,
+      id: 'nm6-kinds-2', scene: 6, dur: 10700, voiceAt: 0.3,
       speech: '四つ目は、素数の分解の難しさで通信を暗号化すること。五つ目は、余りのルールで欠けたデータを自動修復することです。',
       enter: function () { nm6Enter(2); },
       tick: function (p, ms) { nm6Tick(2, ms); }
@@ -2349,7 +2410,7 @@
       tick: function (p, ms) { nm6Tick(3, ms); }
     },
     {
-      id: 'nm6-close', scene: 6, dur: 13500, voiceAt: 0.5,
+      id: 'nm6-close', scene: 6, dur: 10900, voiceAt: 0.5,
       speech: '小学校からなじみのある割り算の余りと素数。その奥深いルールが、目には見えないデジタル社会の信頼を守り続けています。',
       enter: function () { nm6Enter(4); },
       tick: function (p, ms) { nm6Tick(4, ms); }
@@ -2427,17 +2488,17 @@
       },
       nmr: {
         title: '暗号にして、戻してみよう',
-        hint: 'スライダーで送りたい数字を動かすと、暗号文と復号結果が同時に変わります。秘密鍵（7, 33）で必ず元に戻ることを確かめましょう。',
+        hint: 'スライダーで送りたい数字を動かすと、暗号文と元に戻す（復号）結果が同時に変わります。秘密鍵（7, 33）で必ず元に戻ることを確かめましょう。',
         slider: {
-          box: stageSlider, range: nRange, labelEl: nLabel, labelText: '送る数字 m',
+          box: stageSlider, range: nRange, labelEl: nLabel, labelText: '元の数字 m',
           min: 2, max: 31, step: 1,
           get: function () { return S.nmrM; },
           set: function (v) { S.nmrM = clamp(Math.round(v), 2, 31); },
           format: function (v) { return String(Math.round(v)); },
           valueText: function () {
             var m = clamp(Math.round(S.nmrM), 2, 31);
-            return '平文 ' + m + '、暗号文 ' + modPow(m, NM4_E, NM4_N) +
-              '、復号 ' + modPow(modPow(m, NM4_E, NM4_N), NM4_D, NM4_N);
+            return '元の数字 ' + m + '、暗号文 ' + modPow(m, NM4_E, NM4_N) +
+              '、元に戻す（復号） ' + modPow(modPow(m, NM4_E, NM4_N), NM4_D, NM4_N);
           }
         },
         readout: nmReadoutR
