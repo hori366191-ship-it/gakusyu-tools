@@ -28,11 +28,17 @@
     var relatedBox = document.getElementById('relatedBox');
     var relatedList = document.getElementById('relatedList');
 
-    /* ---- 1. 再生速度（0.75x / 1.0x / 1.25x / 1.5x）と 5秒戻し ---- */
+    /* ---- 1. 再生速度（0.75x / 1.0x / 1.25x / 1.5x ＋ 長押し一時 2.0x）と 5秒移動 ---- */
     var RATES = [1.0, 1.25, 1.5, 0.75];
+    var RATE_ORDER = [0.75, 1.0, 1.25, 1.5];
     var rateIdx = 0;
+    var savedRateBeforeTemp = null;
 
-    function applyPlayRate(r) {
+    function formatRateLabel(r) {
+      return r.toFixed(r % 0.25 === 0 && (r * 4) % 2 === 1 ? 2 : 1) + 'x';
+    }
+
+    function applyPlayRate(r, isTemp) {
       playRate = r;
       if (narrationAudio) {
         try {
@@ -41,43 +47,54 @@
           narrationAudio.playbackRate = (typeof effectivePlayRate === 'function') ? effectivePlayRate() : playRate;
         } catch (e) { /* noop */ }
       }
-      if (rateBtn) {
-        rateBtn.textContent = playRate.toFixed(playRate % 0.25 === 0 && (playRate * 4) % 2 === 1 ? 2 : 1) + 'x';
+      if (!isTemp && rateBtn) {
+        rateBtn.textContent = formatRateLabel(playRate);
         rateBtn.classList.toggle('ctrl--active', playRate !== 1.0);
         rateBtn.setAttribute('aria-label', '再生速度 ' + rateBtn.textContent + '（クリックで変更）');
       }
     }
 
+    ENH.stepRate = function (dir) {
+      var base = (savedRateBeforeTemp !== null) ? savedRateBeforeTemp : playRate;
+      var curOrder = RATE_ORDER.indexOf(base);
+      if (curOrder < 0) curOrder = 1;
+      var nextOrder = clamp(curOrder + (dir > 0 ? 1 : -1), 0, RATE_ORDER.length - 1);
+      var nextR = RATE_ORDER[nextOrder];
+      rateIdx = RATES.indexOf(nextR);
+      if (rateIdx < 0) rateIdx = 0;
+      savedRateBeforeTemp = null;
+      applyPlayRate(nextR, false);
+      return formatRateLabel(nextR);
+    };
+    ENH.setTempRate = function (r) {
+      if (savedRateBeforeTemp === null) savedRateBeforeTemp = playRate;
+      applyPlayRate(r, true);
+    };
+    ENH.clearTempRate = function () {
+      if (savedRateBeforeTemp === null) return false;
+      var orig = savedRateBeforeTemp;
+      savedRateBeforeTemp = null;
+      applyPlayRate(orig, false);
+      return true;
+    };
+
     if (rateBtn) {
       rateBtn.addEventListener('click', function () {
+        savedRateBeforeTemp = null;
         rateIdx = (rateIdx + 1) % RATES.length;
-        applyPlayRate(RATES[rateIdx]);
+        applyPlayRate(RATES[rateIdx], false);
       });
     }
 
     if (rewindBtn) {
       rewindBtn.addEventListener('click', function () {
-        if (mode === 'idle') return;
-        var cur = currentTimelineMs();
-        var delta = Math.round(5000 * ((typeof unitVoiceScale === 'function') ? unitVoiceScale() : 1));
-        var nextMs = Math.max(0, cur - delta);
-        var shouldResume = (mode === 'playing' || mode === 'waiting');
-        if (mode === 'waiting') hidePrompt();
-        if (mode === 'ended') endOverlay.hidden = true;
-        seekTo(nextMs, shouldResume);
+        if (typeof skipSeconds === 'function') skipSeconds(-5, true);
       });
     }
 
     if (forwardBtn) {
       forwardBtn.addEventListener('click', function () {
-        if (mode === 'idle' || mode === 'ended') return;
-        var cur = currentTimelineMs();
-        var maxMs = (TL && TL.total) ? TL.total : cur;
-        var delta = Math.round(5000 * ((typeof unitVoiceScale === 'function') ? unitVoiceScale() : 1));
-        var nextMs = Math.min(maxMs, cur + delta);
-        var shouldResume = (mode === 'playing' || mode === 'waiting');
-        if (mode === 'waiting') hidePrompt();
-        seekTo(nextMs, shouldResume);
+        if (typeof skipSeconds === 'function') skipSeconds(5, true);
       });
     }
 
