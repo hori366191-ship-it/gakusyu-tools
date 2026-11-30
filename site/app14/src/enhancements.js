@@ -16,10 +16,6 @@
     var glossaryDetail = document.getElementById('glossaryDetail');
     var glossaryGrid = document.getElementById('glossaryGrid');
     var missionBadge = document.getElementById('missionBadge');
-    var quizBar = document.getElementById('quizBar');
-    var quizQ = document.getElementById('quizQ');
-    var quizOpts = document.getElementById('quizOpts');
-    var quizRes = document.getElementById('quizRes');
     var mathMemo = document.getElementById('mathMemo');
     var mathMemoTitle = document.getElementById('mathMemoTitle');
     var mathMemoEqs = document.getElementById('mathMemoEqs');
@@ -446,114 +442,7 @@
       }
     }
 
-    /* ---- 3. 予想してから答えを見る 3択クイズ ---- */
-    var QUIZ_HOOKS = {
-      'q1-brake': {
-        q: '予想してみよう：車の速さが 2 倍になると、止まるまでの距離は何倍？',
-        opts: ['2 倍', '4 倍', '8 倍'], ans: 1,
-        explain: '答えは「4 倍」！距離は速さの 2 乗に比例するからです。'
-      },
-      'el1-moon': {
-        q: '予想してみよう：厚さ 0.1 mm の紙を 42 回折ると、どれくらいの厚さ？',
-        opts: ['富士山の高さ', '地球 1 周ぶん', '月まで届く'], ans: 2,
-        explain: '答えは「月まで届く（約44万km）」！指数関数の爆発力です。'
-      },
-      'el4-quake': {
-        q: '予想してみよう：マグニチュードが 2 増えると、地震のエネルギーは何倍？',
-        opts: ['2 倍', '100 倍', '約 1000 倍'], ans: 2,
-        explain: '答えは「約 1000 倍」！対数の目盛りなので、わずかな差が桁違いになります。'
-      },
-      'pr2-birth': {
-        q: '予想してみよう：40 人のクラスに同じ誕生日のペアがいる確率は？',
-        opts: ['約 1 割', '約 5 割', '約 9 割'], ans: 2,
-        explain: '答えは「約 89%（およそ 9 割）」！ペアの数は 40×39÷2 = 780 組もあるからです。'
-      },
-      'pr3-bayes': {
-        q: '予想してみよう：精度 90% の検査で陽性！珍しい病気のとき、本当に病気の確率は？',
-        opts: ['約 90%', '約 50%', '約 15%'], ans: 2,
-        explain: '答えは「約 15%」！健康な人が圧倒的に多いため、偽陽性の人数の方が多くなります。'
-      },
-      'lm5-decimal': {
-        q: '予想してみよう：0.99999… と 9 が永遠に続く数は、1 と比べると？',
-        opts: ['1 より少し小さい', 'きっかり 1 と同じ', '比べられない'], ans: 1,
-        explain: '答えは「きっかり 1 と同じ」！1/3 = 0.333… を 3 倍しても納得できます。'
-      },
-      'cx1-rot90': {
-        q: '予想してみよう：2 回かけると −1 になる虚数 i を 1 回かけると、図形はどう動く？',
-        opts: ['90° 回転する', '180° 反転する', '2 倍に伸びる'], ans: 0,
-        explain: '答えは「90° 回転」！2 回回すと 180°（＝ −1 倍）になるからです。'
-      },
-      'sq2-gauss': {
-        q: '予想してみよう：1 から 100 まで全部足すと、合計はいくつ？',
-        opts: ['5000', '5050', '10000'], ans: 1,
-        explain: '答えは「5050」！(1+100)×100÷2 = 101×50 で一瞬です。'
-      }
-    };
-
-    var activeQuizId = '';
-    var pickedQuizOpt = -1;
-    var quizRevealed = false;
-
-    function hideQuiz() {
-      activeQuizId = '';
-      pickedQuizOpt = -1;
-      quizRevealed = false;
-      if (quizBar) quizBar.hidden = true;
-    }
-
-    function revealQuiz() {
-      if (!activeQuizId || quizRevealed || !quizOpts || !quizRes) return;
-      var qz = QUIZ_HOOKS[activeQuizId];
-      if (!qz) return;
-      quizRevealed = true;
-      var btns = quizOpts.querySelectorAll('.quiz-opt');
-      for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.remove('is-picked');
-        if (i === qz.ans) btns[i].classList.add('is-right');
-        else if (i === pickedQuizOpt) btns[i].classList.add('is-wrong');
-      }
-      quizRes.hidden = false;
-      if (pickedQuizOpt === qz.ans) {
-        quizRes.textContent = '🎉 予想的中！ ' + qz.explain;
-        playChime();
-      } else if (pickedQuizOpt >= 0) {
-        quizRes.textContent = '😮 意外だった？ ' + qz.explain;
-      } else {
-        quizRes.textContent = '💡 ' + qz.explain;
-      }
-    }
-
-    function setupQuiz(st) {
-      if (!st || !QUIZ_HOOKS[st.id] || !quizBar) { hideQuiz(); return; }
-      activeQuizId = st.id;
-      pickedQuizOpt = -1;
-      quizRevealed = false;
-      var qz = QUIZ_HOOKS[st.id];
-      quizQ.textContent = '🤔 ' + qz.q;
-      quizOpts.innerHTML = '';
-      quizRes.hidden = true;
-      quizRes.textContent = '';
-      for (var i = 0; i < qz.opts.length; i++) {
-        (function (optIdx) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'quiz-opt';
-          b.textContent = ['A. ', 'B. ', 'C. '][optIdx] + qz.opts[optIdx];
-          b.addEventListener('click', function () {
-            if (quizRevealed) return;
-            pickedQuizOpt = optIdx;
-            var all = quizOpts.querySelectorAll('.quiz-opt');
-            for (var k = 0; k < all.length; k++) all[k].classList.toggle('is-picked', k === optIdx);
-            quizRes.hidden = false;
-            quizRes.textContent = '予想を登録しました！映像で答えを確かめよう…';
-          });
-          quizOpts.appendChild(b);
-        }(i));
-      }
-      quizBar.hidden = false;
-    }
-
-    /* ---- 4. 高校数学メモ（公式・式変形の補足リファレンス） ---- */
+    /* ---- 3. 高校数学メモ（公式・式変形の補足リファレンス） ---- */
     var MATH_NOTES = {
       diff: {
         1: { title: '微分係数の定義（平均変化率の極限）', eqs: "平均変化率 = { f(a + h) − f(a) } / h\nf'(a) = lim[h→0] { f(a + h) − f(a) } / h", body: '時間差 h を限りなく 0 に近づけた極限が「その瞬間の速さ（接線の傾き）」です。' },
@@ -1176,7 +1065,6 @@
       if (memoBtn) memoBtn.hidden = !showChrome;
       if (glossaryBtn) glossaryBtn.hidden = !showChrome;
       if (!showChrome) {
-        hideQuiz();
         if (mathMemo) mathMemo.hidden = true;
         if (glossaryModal) glossaryModal.hidden = true;
       }
@@ -1184,25 +1072,21 @@
     };
 
     ENH.onGoStep = function (st) {
-      setupQuiz(st);
       updateMathMemo(st);
       if (missionBadge) missionBadge.hidden = true;
       confetti = [];
     };
 
     ENH.onEnterWaiting = function (st) {
-      hideQuiz();
       updateMathMemo(st);
       setupMission(promptKind());
     };
 
     ENH.onFinish = function (unitKey) {
-      hideQuiz();
       renderRelatedUnits(unitKey);
     };
 
     ENH.onReturnToUnits = function () {
-      hideQuiz();
       closeGlossary();
       memoOpen = false;
       if (memoBtn) {
@@ -1215,11 +1099,6 @@
     };
 
     ENH.onFrame = function (dt, st, localMs) {
-      /* クイズの自動答え合わせ（ステップ終盤 68% 地点） */
-      if (activeQuizId && !quizRevealed && st && st.id === activeQuizId && mode === 'playing') {
-        var slot = slotOf(st);
-        if (slot > 0 && localMs >= slot * 0.68) revealQuiz();
-      }
       /* 体験待機中のミッション達成判定 */
       if (mode === 'waiting') checkMission();
       /* 紙吹雪の更新 */
