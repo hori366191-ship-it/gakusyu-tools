@@ -212,6 +212,20 @@
       width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 15px; flex-shrink: 0;
     }
     #info-close:hover { background: rgba(255, 255, 255, 0.20); }
+    .price-box {
+      margin-top: 9px;
+      background: rgba(46, 184, 138, 0.12);
+      border: 1px solid rgba(94, 224, 178, 0.36);
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+    .price-head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      flex-wrap: wrap; gap: 4px 8px;
+    }
+    .price-lbl { font-size: 11px; font-weight: 700; color: #7ee8c4; letter-spacing: 0.03em; }
+    .price-val { font-size: 13.5px; font-weight: 700; color: #f2fff9; }
+    .price-note { font-size: 10.5px; line-height: 1.45; color: #b7d8cc; margin-top: 3px; }
     .sec-title {
       font-size: 11px; font-weight: 700; color: #7ec2ff;
       margin-top: 12px; margin-bottom: 4px; letter-spacing: 0.04em;
@@ -338,6 +352,13 @@
       </div>
       <button id="info-close" title="閉じる">✕</button>
     </div>
+    <div class="price-box">
+      <div class="price-head">
+        <span class="price-lbl">💴 一般的な価格の目安</span>
+        <span class="price-val" id="info-price"></span>
+      </div>
+      <div class="price-note" id="info-price-note"></div>
+    </div>
     <div class="sec-title">用途としくみ</div>
     <p id="info-desc"></p>
     <div class="sec-title">使い方のポイント</div>
@@ -383,7 +404,7 @@
     const statusBadge = document.getElementById('status-badge');
     const hoverTip = document.getElementById('hover-tip');
 
-    // === 生徒向け実験器具データベース（15種） ===
+    // === 生徒向け実験器具データベース（15種・価格目安付き） ===
     const EQUIPMENT_DB = [
       {
         id: 'pipette',
@@ -391,6 +412,8 @@
         name: 'マイクロピペット＆カルーセルスタンド',
         en: 'Micropipette (PIPETPRO P1000 / P200 / P20)',
         category: '分注・計量器具',
+        price: '約 2万〜4万円 / 1本',
+        priceNote: '定番高精度品。スタンド（約1〜2万円）と複数本揃えると約10〜15万円前後（※参考相場）',
         desc: '1μL（1000分の1mL）〜1000μL（1mL）というごく微量の液体を高い精度で量り取る、分子生物学実験の基本器具です。容量別に複数本を回転スタンドに立てて保管します。',
         usage: '先端に使い捨ての専用チップを装着し、プランジャーを「第1ストップ」まで押してから液体を吸い上げ、吐き出すときは「第2ストップ」まで押し切って最後の一滴まで出し切ります。',
         caution: '液体を吸ったまま横に倒したり逆さにすると、内部のピストンに試薬が逆流して故障・コンタミの原因になります。必ず立てた状態で扱います。',
@@ -402,6 +425,8 @@
         name: '卓上微量高速遠心機',
         en: 'Desktop Microcentrifuge (MICROFUGE M-240)',
         category: '分離・精製機器',
+        price: '約 15万〜40万円',
+        priceNote: '非冷却・卓上型。冷却機能付きモデルは約75万〜120万円以上（※参考相場）',
         desc: '1.5mL/2.0mLマイクロチューブを毎分約15,000回転（約20,000×g）の高速で回転させ、強い遠心力によって細胞・DNA・タンパク質の沈殿（ペレット）と上清を分離する装置です。',
         usage: 'アルミ製アングルローターにチューブをセットし、回転数（rpmまたはrcf）と時間を設定して蓋を閉め、STARTを押します。',
         caution: '最も重要なルールは「必ず対角線上に同じ重さのチューブを向かい合わせてバランスを取ること」です。バランスが崩れると激しい振動やローター破損の原因になります。',
@@ -413,6 +438,8 @@
         name: 'ボルテックスミキサー',
         en: 'Vortex Mixer (VORTEX-MIX 2)',
         category: '攪拌・混合機器',
+        price: '約 2万〜5.5万円',
+        priceNote: '定番のアナログ〜高耐久モデルの目安（※メーカー・仕様により変動）',
         desc: '上部の黒いゴムカップが高速に偏心振動することで、試験管やマイクロチューブ内の液体に渦（ボルテックス）を作り、試薬や沈殿を数秒で均一に混ぜ合わせる装置です。',
         usage: '「TOUCH」モードにして、チューブの底を黒いゴムカップに軽く押し当てると自動で振動が始まります。速度ダイヤルで強さを調整します。',
         caution: '蓋がしっかり閉まっていないチューブやガラス管を強く押し付けすぎると、液漏れや破損につながります。DNAなど壊れやすい高分子は弱め・短時間で扱います。',
@@ -424,6 +451,8 @@
         name: '分析天秤（精密電子天秤）',
         en: 'Analytical Balance (SHINWA AX-220 / 0.1 mg)',
         category: '計量機器',
+        price: '約 15万〜40万円',
+        priceNote: '最小表示0.1mgクラス。自動校正や上位機種では50万円以上になることも（※参考相場）',
         desc: '0.0001g（0.1mg）単位という極めて高い精度で粉末試薬などの質量を測定する精密天秤です。空調の風や人の呼吸によるわずかな気流でも数値が揺れるため、3面ガラス風防で囲まれています。',
         usage: '水準器で水平を確認し、計量皿に薬包紙や計量ボートを載せて「TARE（風袋引き）」で0.0000gにリセットしてから試薬を量り取ります。測定時はガラス扉を完全に閉めます。',
         caution: '計量皿に直接薬品をこぼさないこと。こぼした場合は電源を切らずに付属の刷毛とラボワイプで優しく清掃し、強い衝撃や過荷重を与えないよう注意します。',
@@ -435,6 +464,8 @@
         name: 'ホウケイ酸ガラス製メディウム瓶',
         en: 'Borosilicate Reagent Bottle (BOROLAB GL45)',
         category: 'ガラス容器',
+        price: '約 1,000〜2,500円 / 1本',
+        priceNote: '500mLクラスの耐熱ガラス瓶・キャップ付きの目安（※容量・メーカーにより変動）',
         desc: '熱膨張率が低く耐熱・耐薬品性に優れたホウケイ酸ガラス3.3製の試薬・培地保存瓶です。国際規格のGL45青いポリプロピレン製スクリューキャップと液切れリングが付いています。',
         usage: 'PBS緩衝液やLB液体培地などを調製し、オートクレーブ（高圧蒸気滅菌器）で滅菌・保存するのに広く使われます。',
         caution: 'オートクレーブ滅菌するときは、内圧上昇による破裂を防ぐため「必ず青いキャップを半回転〜1回転ほど緩めて」入れてください！また、急冷すると割れることがあります。',
@@ -446,6 +477,8 @@
         name: 'コニカルチューブ・チップ＆カラーラック群',
         en: 'Conical Tubes, Microtubes & Color Racks',
         category: '消耗品・容器',
+        price: 'ラック 約 1,000〜3,000円',
+        priceNote: '消耗品のチューブ・チップは1箱（数百本）あたり約2,000〜8,000円（※参考相場）',
         desc: '15mL/50mL遠沈管（コニカルチューブ）や1.5mLマイクロチューブ、ピペットチップを整理・保持するための耐薬品ポリプロピレン製ラック群です。色分けによりサンプルの取り違えを防ぎます。',
         usage: '遠心分離・培養・反応液の調製などあらゆる工程で使用します。チューブ側面と蓋の両方に、耐アルコール油性マーカーで「サンプル名・日付・氏名」を記入するのが鉄則です。',
         caution: '同じ見た目の透明液体が多いため、ラベル未記入のチューブは事故の元になります。使用後のピペットチップや生体試料チューブは感染性廃棄物へ分別します。',
@@ -457,6 +490,8 @@
         name: 'ラボワイプ（理化学用精密ワイパー）',
         en: 'Precision Lab Wiper (LABWIPES S-200)',
         category: '実験消耗品',
+        price: '約 200〜400円 / 1箱',
+        priceNote: '200枚入りの定番精密ワイパー（※まとめ買い時はさらに安価）',
         desc: '一般的なティッシュペーパーとは異なり、紙粉（ケバ・リント）や化学的溶出物がほとんど出ないように作られた研究室定番の精密ワイピングクロスです。',
         usage: '吸光度測定用キュベットや顕微鏡レンズの拭き取り、ピペット先端やpHメーター電極の水滴拭き取り、実験台の細かな清掃などに幅広く使われます。',
         caution: 'レンズ類を拭くときは傷防止のため、乾拭きではなくレンズ用エタノール等で軽く湿らせて一方向に優しく拭きます。',
@@ -468,6 +503,8 @@
         name: 'ニトリル検査用手袋（パウダーフリー）',
         en: 'Nitrile Examination Gloves (NITRILE PRO)',
         category: '個人保護具（PPE）',
+        price: '約 1,000〜2,000円 / 1箱',
+        priceNote: '100枚入り（パウダーフリー・使い捨て、※厚み・仕様により変動）',
         desc: '合成ゴム（ニトリルブタジエンゴム）製の使い捨て実験手袋です。天然ゴム（ラテックス）アレルギーを起こさず、耐薬品性・耐突刺性に優れています。',
         usage: '薬品や生体試料を扱う前に必ず自分の手に合ったサイズ（S/M/L）を着用します。',
         caution: '試薬が付いた手袋のままドアノブ・スマホ・PCキーボードを触らないこと！脱ぐときは外側の汚染面に素手が触れないよう、手首から裏返しながら外して廃棄します。',
@@ -479,6 +516,8 @@
         name: '実験ノート（ラボノート）＆卓上ツール',
         en: 'Laboratory Research Notebook & Bench Tools',
         category: '記録・基本ツール',
+        price: '各 約 1,500〜3,500円',
+        priceNote: '製本ラボノート・デジタルタイマー・ステンレス製ピンセット等の目安（※参考相場）',
         desc: '実験の日付・目的・手順・使用試薬のロット・測定データ・失敗や気づきまでを時系列で記録する、科学の再現性と知的財産を守る最重要ツールです。',
         usage: '改ざん防止のため「消せないボールペン」で記入し、書き間違えても修正液で消さず二重線で取り消して訂正印・日付を残します。卓上タイマーは反応時間の厳密管理に使います。',
         caution: '実験後に記憶でまとめて書くのではなく、実験しながらリアルタイムに条件や数値を記録する習慣をつけましょう。',
@@ -490,6 +529,8 @@
         name: '超低温槽・ディープフリーザー（-80℃）',
         en: 'Ultra-Low Temperature Freezer (-80°C)',
         category: '低温保存設備',
+        price: '約 180万〜350万円',
+        priceNote: '300〜700Lクラスの大型立型（小型卓上機は約50万〜70万円、※参考相場）',
         desc: '庫内を約-80℃に保ち、RNA・酵素・プラスミドDNA・大腸菌グリセロールストック・動物細胞などの貴重な生体試料を劣化させずに長期保存する大型冷凍庫です。',
         usage: '扉の温度点検記録表で毎日-80℃前後が維持されているか確認します。取り出すサンプルの位置（ラック番号・ボックス位置）を事前に調べてから開けます。',
         caution: '素手で金属ラックや凍結チューブに触れると一瞬で「低温火傷（凍傷）」を起こします。必ず防寒手袋を着用し、庫内温度上昇と霜付着を防ぐため扉は手早く閉めます。',
@@ -501,6 +542,8 @@
         name: '実験用冷蔵庫（4℃）＆スケジュール管理ボード',
         en: 'Laboratory Refrigerator (4°C) & Lab Whiteboard',
         category: '保存設備・管理',
+        price: '約 30万〜80万円',
+        priceNote: '精密温度制御を備えた研究・薬用保冷庫の目安（※容量・防爆仕様により変動）',
         desc: '抗体・培養培地・調製済み緩衝液・酵素反応用試薬などを4℃で冷蔵保存する実験専用冷蔵庫です。扉や壁のホワイトボードで試薬残量や実験スケジュールを共有します。',
         usage: '庫内にはラベルと所有者・調製日を明記した容器を整理して保管します。オレンジ色のバイオハザード標識により生体試料取扱区域であることを明示しています。',
         caution: '実験用冷蔵庫に飲料水や食べ物を絶対に保管してはいけません（誤飲・汚染事故防止）。また、引火性有機溶媒は防爆仕様でない冷蔵庫に入れてはいけません。',
@@ -512,6 +555,8 @@
         name: 'ドラフトチャンバー（局所排気装置）',
         en: 'Chemical Fume Hood',
         category: '安全・排気設備',
+        price: '約 150万〜250万円（本体）',
+        priceNote: '屋外への排気ダクト・配管工事費が別途数十万〜数百万円かかる場合あり（※参考相場）',
         desc: 'クロロホルム・メタノール・強酸（塩酸・硝酸）など、人体に有害な蒸気や悪臭・引火性ガスを発生する試薬を扱うための局所排気設備です。上部ダクトから屋外へ排気します。',
         usage: '必ず排気ファンをONにして風速計が正常であることを確認してから作業します。前面の透明ガラスサッシは作業できる最小限の高さ（通常30〜40cm程度）まで下げて使います。',
         caution: 'ドラフト内に顔を絶対に入れないこと。また、内部に不要な試薬瓶を溜め込むと気流が乱れて排気効率が大きく落ちるため、作業後は整理整頓します。',
@@ -523,6 +568,8 @@
         name: '耐火・鍵付き薬品保管庫',
         en: 'Lockable Chemical Safety Cabinet',
         category: '安全・薬品管理設備',
+        price: '約 15万〜40万円',
+        priceNote: 'スチール製施錠庫の目安（耐火・防爆仕様は約40万〜80万円以上、※参考相場）',
         desc: '毒物・劇物・危険物（引火性液体や強酸・強アルカリ）を地震時の転倒落下や盗難・誤用から守るために、施錠して厳重管理する専用スチールキャビネットです。',
         usage: '酸とアルカリ、可燃物と酸化剤など混合危険のある薬品は必ず別の段・別庫に分け、使用前後に「薬品管理簿」へ使用量と残量を記録して必ず施錠します。',
         caution: '鍵を差しっぱなしにしないこと。万一の地震に備え、棚には転落防止バーや耐震トレーを設置し、重量のある大きな瓶は必ず下段に置きます。',
@@ -534,6 +581,8 @@
         name: '実験用流し台・ガラス乾燥ペグボード＆水切りラック',
         en: 'Lab Sink, Gooseneck Faucet & Glassware Drying Rack',
         category: '洗浄・乾燥設備',
+        price: '流し台 約 15万〜40万円',
+        priceNote: '乾燥ペグボード約2〜5万円、三角フラスコ・ビーカーは各約500〜1,500円（※工事費別）',
         desc: '実験で使用した三角フラスコやビーカーなどのガラス器具を洗浄・純水すすぎ・自然乾燥させるシンクエリアです。背の高い器具も洗いやすいグースネック水栓を備えています。',
         usage: '洗剤で洗ったあと水道水でよくすすぎ、最後にイオン交換水（純水）で3回以上リンスしてから、ペグボードに逆さに掛けるかステンレス水切りラックで自然乾燥させます。',
         caution: '有機溶媒・重金属・強酸強アルカリ・感染性廃液は絶対に流し台へ捨てず、西壁の「廃液分別ガイド」に従って必ず専用廃液ポリタンクへ回収します。',
@@ -545,6 +594,8 @@
         name: '感染性廃棄物容器＆安全設備',
         en: 'Biohazard Waste Container & Lab Safety Gear',
         category: '廃棄・安全管理',
+        price: '廃棄容器 約 1,000〜2,000円 / 箱',
+        priceNote: '業務用消火器は約5,000〜1万円（感染性廃棄物の処理には別途専門業者の回収費）',
         desc: '微生物・培養細胞・血液などの生体試料に触れたピペットチップ、チューブ、ニトリル手袋などを一般ゴミと厳密に分けて廃棄するための専用バイオハザード容器です。',
         usage: 'バイオハザード容器へ投入する前に必要に応じてオートクレーブ滅菌を行い、規定の満杯ラインに達したら密封して専門業者または学内安全管理室へ引き渡します。',
         caution: '注射針や割れたガラス・パスツールピペットなどの鋭利物は段ボールを突き破る危険があるため、必ずプラスチック製の「耐貫通性専用容器」へ分別します。',
@@ -895,15 +946,180 @@
       );
     }
 
+    // === 選択器具のハイブリッド縁取り強調（ポストプロセス不使用・スマホ60fps維持） ===
+    const outlineGroup = new THREE.Group();
+    outlineGroup.name = 'SelectionOutlineGroup';
+    outlineGroup.visible = false;
+    scene.add(outlineGroup);
+
+    const smoothGeoCache = new WeakMap();
+    function getSmoothOutlineGeometry(origGeo) {
+      if (smoothGeoCache.has(origGeo)) return smoothGeoCache.get(origGeo);
+      const posAttr = origGeo.attributes.position;
+      const normAttr = origGeo.attributes.normal;
+      if (!posAttr || !normAttr) return origGeo;
+
+      // 同一空間座標の頂点法線を平均化し、箱型など鋭角エッジの角割れを防止
+      const acc = new Map();
+      const count = posAttr.count;
+      for (let i = 0; i < count; i++) {
+        const key = `${Math.round(posAttr.getX(i) * 10000)},${Math.round(posAttr.getY(i) * 10000)},${Math.round(posAttr.getZ(i) * 10000)}`;
+        let v = acc.get(key);
+        if (!v) {
+          v = [0, 0, 0];
+          acc.set(key, v);
+        }
+        v[0] += normAttr.getX(i);
+        v[1] += normAttr.getY(i);
+        v[2] += normAttr.getZ(i);
+      }
+
+      const smoothNormals = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const key = `${Math.round(posAttr.getX(i) * 10000)},${Math.round(posAttr.getY(i) * 10000)},${Math.round(posAttr.getZ(i) * 10000)}`;
+        const v = acc.get(key);
+        const len = Math.hypot(v[0], v[1], v[2]);
+        if (len > 1e-5) {
+          smoothNormals[i * 3] = v[0] / len;
+          smoothNormals[i * 3 + 1] = v[1] / len;
+          smoothNormals[i * 3 + 2] = v[2] / len;
+        } else {
+          smoothNormals[i * 3] = normAttr.getX(i);
+          smoothNormals[i * 3 + 1] = normAttr.getY(i);
+          smoothNormals[i * 3 + 2] = normAttr.getZ(i);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', posAttr);
+      geo.setAttribute('normal', new THREE.BufferAttribute(smoothNormals, 3));
+      if (origGeo.index) geo.setIndex(origGeo.index);
+      smoothGeoCache.set(origGeo, geo);
+      return geo;
+    }
+
+    // 不透明・金属用：距離連動の裏面法線押し出しアウトライン
+    const outlineOpaqueMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x58d4ff) },
+        uAlpha: { value: 0.92 },
+        uThickness: { value: 0.0046 },
+      },
+      vertexShader: `
+        uniform float uThickness;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vec3 wn = normalize(mat3(modelMatrix) * normal);
+          float dist = length(cameraPosition - wp.xyz);
+          float offset = clamp(dist * uThickness, 0.0024, 0.018);
+          wp.xyz += wn * offset;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uAlpha;
+        void main() {
+          gl_FragColor = vec4(uColor, uAlpha);
+        }
+      `,
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false,
+    });
+
+    // ガラス・透過用：透明感を保ったまま輪郭フチだけ光るフレネル・リム縁取り
+    const outlineGlassMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x70e0ff) },
+        uAlpha: { value: 0.90 },
+      },
+      vertexShader: `
+        varying vec3 vWorldNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uAlpha;
+        varying vec3 vWorldNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float rim = 1.0 - abs(dot(normalize(vWorldNormal), normalize(vViewDir)));
+          float edge = smoothstep(0.42, 0.90, rim);
+          if (edge < 0.03) discard;
+          gl_FragColor = vec4(uColor, edge * uAlpha * 0.92);
+        }
+      `,
+      side: THREE.FrontSide,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+
+    let highlightedEquipId = null;
+
+    function clearHighlight() {
+      highlightedEquipId = null;
+      outlineGroup.clear();
+      outlineGroup.visible = false;
+    }
+
+    function highlightEquipment(item) {
+      if (!item) {
+        clearHighlight();
+        return;
+      }
+      if (highlightedEquipId === item.id && outlineGroup.visible) return;
+      clearHighlight();
+      highlightedEquipId = item.id;
+
+      for (const srcMesh of interactiveMeshes) {
+        const info = findEquipmentInfo(srcMesh);
+        if (!info || info.id !== item.id) continue;
+        const rk = srcMesh.userData?.renderKind || srcMesh.parent?.userData?.renderKind || 'opaque';
+        // LCD・LED 自発光面は文字の可読性を守るため縁取り対象から除外
+        if (rk === 'emissive') continue;
+
+        srcMesh.updateWorldMatrix(true, false);
+        const isGlass = rk === 'glass';
+        const geo = isGlass ? srcMesh.geometry : getSmoothOutlineGeometry(srcMesh.geometry);
+        const mat = isGlass ? outlineGlassMat : outlineOpaqueMat;
+        const m = new THREE.Mesh(geo, mat);
+        m.matrixAutoUpdate = false;
+        m.matrix.copy(srcMesh.matrixWorld);
+        m.renderOrder = isGlass ? 12 : 10;
+        m.frustumCulled = false;
+        outlineGroup.add(m);
+      }
+      outlineGroup.visible = outlineGroup.children.length > 0;
+    }
+
     // === 器具解説パネル＆図鑑UI制御 ===
     const infoPanel = document.getElementById('info-panel');
     const catalogPanel = document.getElementById('catalog-panel');
     const catalogList = document.getElementById('catalog-list');
 
+    function closeInfoPanel() {
+      infoPanel.classList.remove('open');
+      clearHighlight();
+    }
+
     function showEquipmentInfo(item, moveCamera = true) {
       document.getElementById('info-cat').textContent = item.category;
       document.getElementById('info-title').textContent = item.name;
       document.getElementById('info-en').textContent = item.en;
+      document.getElementById('info-price').textContent = item.price || '—';
+      document.getElementById('info-price-note').textContent = item.priceNote || '';
       document.getElementById('info-desc').textContent = item.desc;
       document.getElementById('info-usage').textContent = item.usage;
       document.getElementById('info-caution').textContent = item.caution;
@@ -913,6 +1129,7 @@
         document.getElementById('btn-catalog').classList.remove('active');
       }
       infoPanel.classList.add('open');
+      highlightEquipment(item);
       if (moveCamera && item.camPos && item.camLook) {
         if (window.innerWidth <= 720) {
           // モバイル縦画面では下半分にボトムシートが出るため、少し引いて下向きにずらし対象を画面上半分のど真ん中へ収める
@@ -936,10 +1153,10 @@
       catalogList.appendChild(btn);
     });
 
-    document.getElementById('info-close').addEventListener('click', () => infoPanel.classList.remove('open'));
+    document.getElementById('info-close').addEventListener('click', closeInfoPanel);
     document.getElementById('btn-catalog').addEventListener('click', () => {
       const willOpen = !catalogPanel.classList.contains('open');
-      if (willOpen && window.innerWidth <= 720) infoPanel.classList.remove('open');
+      if (willOpen && window.innerWidth <= 720) closeInfoPanel();
       catalogPanel.classList.toggle('open', willOpen);
       document.getElementById('btn-catalog').classList.toggle('active', willOpen);
     });
@@ -1094,9 +1311,15 @@
       moveForward(-Math.sign(e.deltaY) * 0.28);
     }, { passive: false });
 
-    // キーボード移動（PC 用）
+    // キーボード移動（PC 用）＆ Escape で解説パネルと縁取りを解除
     const keys = new Set();
-    window.addEventListener('keydown', (e) => keys.add(e.code));
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && infoPanel.classList.contains('open')) {
+        closeInfoPanel();
+        return;
+      }
+      keys.add(e.code);
+    });
     window.addEventListener('keyup', (e) => keys.delete(e.code));
 
     // リサイズ対応
@@ -1147,6 +1370,13 @@
         if (keys.has('KeyE')) eyeHeight += speed * 0.7;
         if (keys.has('KeyQ')) eyeHeight -= speed * 0.7;
         clampPosition();
+      }
+
+      // 選択中の縁取りを穏やかに呼吸させるパルス演出
+      if (outlineGroup.visible) {
+        const pulse = 0.78 + 0.20 * Math.sin(performance.now() * 0.0038);
+        outlineOpaqueMat.uniforms.uAlpha.value = pulse;
+        outlineGlassMat.uniforms.uAlpha.value = pulse;
       }
 
       renderer.render(scene, camera);
