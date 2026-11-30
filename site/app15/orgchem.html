@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="360°見回せる3D有機化学・機器分析室（405号室）と扉で直結した実験器具室（405-B）で、80種類の実験器具を1つずつクリックして縁取り・価格目安・使い方を学べるインタラクティブ図鑑。" />
+  <meta name="theme-color" content="#141920" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <title>3D 有機化学・機器分析室＆実験器具室 — 80種の実験器具インタラクティブ図鑑</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #141920;
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+      color: #eef3f8;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #canvas-container {
+      width: 100%; height: 100%;
+      position: fixed; inset: 0;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    /* 左上ヘッダー */
+    #hud-top {
+      position: fixed; top: 12px; left: 12px; z-index: 20;
+      display: flex; flex-direction: column; gap: 8px;
+      pointer-events: none;
+      max-width: min(410px, calc(100vw - 24px));
+    }
+    .title-card {
+      background: rgba(15, 21, 30, 0.80);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 9px 13px;
+      pointer-events: auto;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.38);
+    }
+    .title-card h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; color: #f6f9fc; }
+    .title-card p { font-size: 11px; color: #a7b6c8; margin-top: 3px; line-height: 1.45; }
+
+    .top-actions { display: flex; gap: 7px; flex-wrap: wrap; pointer-events: auto; }
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(17, 24, 34, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #eaf2fb;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.16s, border-color 0.16s, transform 0.1s;
+    }
+    .btn:hover { background: rgba(45, 76, 118, 0.92); border-color: rgba(130, 195, 255, 0.55); }
+    .btn:active { transform: scale(0.97); }
+    .btn.active { background: rgba(34, 98, 168, 0.94); border-color: #7cc0ff; color: #ffffff; }
+
+    /* 右上コントロール */
+    #hud-right {
+      position: fixed; top: 12px; right: 12px; z-index: 20;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+      pointer-events: none;
+    }
+    .slider-box {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 7px;
+      background: rgba(15, 21, 30, 0.80);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px; color: #c7d6e6;
+    }
+    .slider-box input[type="range"] { width: 88px; accent-color: #6cb8ff; cursor: pointer; }
+    #status-badge {
+      pointer-events: auto;
+      background: rgba(15, 21, 30, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      color: #8fd1b5;
+    }
+
+    /* 下部視点ボタンバー */
+    #hud-bottom {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      gap: 7px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      max-width: calc(100vw - 20px);
+      scrollbar-width: none;
+      background: rgba(13, 19, 27, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 12px;
+      padding: 7px 10px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.44);
+    }
+    #hud-bottom::-webkit-scrollbar { display: none; }
+    #hud-bottom .btn { padding: 6px 11px; font-size: 11.5px; flex: 0 0 auto; }
+
+    /* ホバーツールチップ */
+    #hover-tip {
+      position: fixed; z-index: 30; pointer-events: none;
+      display: none;
+      background: rgba(12, 18, 28, 0.92);
+      border: 1px solid rgba(110, 185, 255, 0.55);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px; font-weight: 600; color: #f2f7ff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
+      transform: translate(14px, 14px);
+      white-space: nowrap;
+    }
+    #hover-tip .sub { display: block; font-size: 10px; font-weight: 400; color: #8fc7ff; margin-top: 1px; }
+
+    /* 器具図鑑ドロワー（左：部屋タブ＋検索ボックス付き） */
+    #catalog-panel {
+      position: fixed; top: 132px; left: 12px; bottom: 72px; width: 306px; z-index: 25;
+      background: rgba(13, 19, 28, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      display: flex; flex-direction: column;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.52);
+      transform: translateX(-350px);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+    #catalog-panel.open { transform: translateX(0); }
+    #catalog-panel h3 {
+      font-size: 13px; font-weight: 700; padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+      display: flex; justify-content: space-between; align-items: center;
+      color: #d7e9ff;
+    }
+    .cat-controls {
+      padding: 8px 9px 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .cat-tabs { display: flex; gap: 4px; }
+    .cat-tab {
+      flex: 1; padding: 5px 4px; font-size: 11px; font-weight: 700;
+      border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05); color: #b4c8de; cursor: pointer;
+    }
+    .cat-tab.active {
+      background: rgba(42, 114, 192, 0.85); border-color: #7cc0ff; color: #ffffff;
+    }
+    #cat-search {
+      width: 100%; padding: 6px 9px; font-size: 12px;
+      border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(7, 11, 18, 0.72); color: #f0f6ff; outline: none;
+      user-select: text; -webkit-user-select: text;
+    }
+    #cat-search:focus { border-color: #6cb8ff; }
+    #catalog-list {
+      flex: 1; overflow-y: auto; padding: 7px 8px;
+      display: flex; flex-direction: column; gap: 5px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .cat-item {
+      text-align: left; width: 100%;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 7px 9px;
+      cursor: pointer;
+      color: #e6eff9;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .cat-item:hover { background: rgba(58, 114, 178, 0.32); border-color: rgba(125, 194, 255, 0.45); }
+    .cat-item .ci-name { font-size: 12px; font-weight: 700; display: block; line-height: 1.35; }
+    .cat-item .ci-tag { font-size: 10.5px; color: #92aec9; margin-top: 2px; display: block; }
+    .room-pill {
+      display: inline-block; font-size: 9.5px; font-weight: 700; padding: 1px 5px;
+      border-radius: 4px; margin-right: 4px; vertical-align: 1px;
+    }
+    .room-pill.r405 { background: rgba(52, 130, 210, 0.32); color: #9ad0ff; }
+    .room-pill.r405b { background: rgba(46, 176, 128, 0.30); color: #84f0c4; }
+
+    /* 器具解説スライドパネル */
+    #info-panel {
+      position: fixed; top: 96px; right: 12px; width: 356px; max-height: calc(100vh - 178px);
+      z-index: 26;
+      background: rgba(13, 19, 28, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(130, 190, 255, 0.28);
+      border-radius: 14px;
+      padding: 15px 16px;
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.58);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      transform: translateX(400px);
+      transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #info-panel.open { transform: translateX(0); }
+    .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .cat-badge {
+      display: inline-block;
+      font-size: 10.5px; font-weight: 700;
+      padding: 2px 8px; border-radius: 99px;
+      background: rgba(56, 134, 214, 0.28);
+      border: 1px solid rgba(120, 190, 255, 0.45);
+      color: #a9d6ff;
+      margin-bottom: 5px;
+    }
+    #info-title { font-size: 16px; font-weight: 700; color: #ffffff; line-height: 1.3; }
+    #info-en { font-size: 11px; color: #8da6c0; margin-top: 2px; }
+    #info-close {
+      background: rgba(255, 255, 255, 0.09); border: none; color: #d8e4f0;
+      width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 15px; flex-shrink: 0;
+    }
+    #info-close:hover { background: rgba(255, 255, 255, 0.20); }
+    .price-box {
+      margin-top: 9px;
+      background: rgba(46, 184, 138, 0.12);
+      border: 1px solid rgba(94, 224, 178, 0.36);
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+    .price-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
+    .price-lbl { font-size: 11px; font-weight: 700; color: #7ee8c4; letter-spacing: 0.03em; }
+    .price-val { font-size: 13.5px; font-weight: 700; color: #f2fff9; }
+    .price-note { font-size: 10.5px; line-height: 1.45; color: #b7d8cc; margin-top: 3px; }
+    .sec-title {
+      font-size: 11px; font-weight: 700; color: #7ec2ff;
+      margin-top: 12px; margin-bottom: 4px; letter-spacing: 0.04em;
+    }
+    #info-desc, #info-usage { font-size: 12.5px; line-height: 1.62; color: #dde7f2; }
+    .caution-box {
+      margin-top: 11px;
+      background: rgba(215, 135, 32, 0.14);
+      border: 1px solid rgba(245, 172, 68, 0.42);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 12px; line-height: 1.55; color: #ffe4bc;
+    }
+    .caution-box strong { color: #ffca72; display: block; margin-bottom: 2px; font-size: 11.5px; }
+    .univ-box {
+      margin-top: 9px;
+      background: rgba(88, 130, 225, 0.14);
+      border: 1px solid rgba(130, 174, 255, 0.36);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 11.5px; line-height: 1.55; color: #d3e5ff;
+    }
+    .univ-box strong { color: #9cc4ff; display: block; margin-bottom: 2px; font-size: 11px; }
+
+    /* ローディング画面 */
+    #loader {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(14, 19, 26, 0.96);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      padding: 20px; text-align: center;
+    }
+    #loader-text { font-size: 13px; color: #cfdbe8; }
+    .bar-wrap { width: min(280px, 80vw); height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 99px; overflow: hidden; }
+    .bar { height: 100%; width: 6%; background: linear-gradient(90deg, #4f9ef8, #6de2c0); transition: width 0.2s; }
+
+    /* === モバイル・タブレット縦画面レスポンシブ対応 === */
+    @media (max-width: 720px) {
+      #hud-top { top: 8px; left: 8px; max-width: calc(100vw - 146px); gap: 6px; }
+      .title-card { padding: 6px 9px; }
+      .title-card h1 { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .title-card h1 .room-no { display: none; }
+      .title-card p { display: none; }
+      #hud-right { top: 8px; right: 8px; gap: 5px; }
+      .slider-box { padding: 5px 8px; font-size: 10.5px; }
+      .slider-box span.lbl-text { display: none; }
+      .slider-box input[type="range"] { width: 58px; }
+      #status-badge { display: none; }
+      .top-actions .btn { padding: 6px 9px; font-size: 11.5px; }
+      #hud-bottom { bottom: max(8px, env(safe-area-inset-bottom)); padding: 6px 8px; gap: 5px; }
+      #hud-bottom .btn { padding: 6px 10px; font-size: 11px; }
+
+      #catalog-panel {
+        top: auto; left: 8px; right: 8px; bottom: 64px;
+        width: auto; height: 58vh;
+        transform: translateY(calc(100% + 96px));
+        visibility: hidden; pointer-events: none;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.28s;
+      }
+      #catalog-panel.open {
+        transform: translateY(0); visibility: visible; pointer-events: auto;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+      }
+      #info-panel {
+        top: auto; left: 8px; right: 8px; bottom: 64px;
+        width: auto; max-height: 46vh;
+        transform: translateY(calc(100% + 96px));
+        visibility: hidden; pointer-events: none;
+        transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.30s;
+        padding: 12px 14px;
+      }
+      #info-panel.open {
+        transform: translateY(0); visibility: visible; pointer-events: auto;
+        transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+      }
+      #hover-tip { display: none !important; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="hover-tip"></div>
+
+  <div id="hud-top">
+    <div class="title-card">
+      <h1>⚗️ 3D 有機化学・実験器具室<span class="room-no">（405号室＋405-B）</span></h1>
+      <p>ドラッグで見回し ｜ 全80種の実験器具を個別にクリックで縁取り＆解説 ｜ 扉を通って隣室へ移動可能</p>
+    </div>
+    <div class="top-actions">
+      <a class="btn" href="../" title="学習ツール ポータルに戻る">← ポータル</a>
+      <a class="btn" href="./" title="別の研究室へ切り替える">🚪 研究室切替</a>
+      <button class="btn" id="btn-catalog">📖 実験器具図鑑 (80)</button>
+    </div>
+  </div>
+
+  <div id="hud-right">
+    <div class="slider-box" title="室内の明るさを調整">
+      <span>💡</span><span class="lbl-text">明るさ</span>
+      <input id="exposure-slider" type="range" min="0.45" max="1.35" step="0.02" value="0.88" />
+      <span id="exposure-val">0.88</span>
+    </div>
+    <div id="status-badge">初期化中...</div>
+  </div>
+
+  <div id="catalog-panel">
+    <h3>
+      <span>📖 実験器具インタラクティブ図鑑</span>
+      <button id="cat-close" style="cursor:pointer;background:none;border:none;color:#9ab;font-size:17px;padding:2px 6px;">✕</button>
+    </h3>
+    <div class="cat-controls">
+      <div class="cat-tabs">
+        <button class="cat-tab active" data-room="all">すべて (61)</button>
+        <button class="cat-tab" data-room="405">405号室 (30)</button>
+        <button class="cat-tab" data-room="405-B">405-B 器具室 (31)</button>
+      </div>
+      <input id="cat-search" type="search" placeholder="🔍 器具名・キーワード検索（例：ガスマスク、乳鉢）" />
+    </div>
+    <div id="catalog-list"></div>
+  </div>
+
+  <div id="info-panel">
+    <div class="panel-head">
+      <div>
+        <div class="cat-badge" id="info-cat">カテゴリ</div>
+        <h2 id="info-title">器具名</h2>
+        <div id="info-en">English Name</div>
+      </div>
+      <button id="info-close" title="閉じる">✕</button>
+    </div>
+    <div class="price-box">
+      <div class="price-head">
+        <span class="price-lbl">💴 一般的な価格の目安</span>
+        <span class="price-val" id="info-price"></span>
+      </div>
+      <div class="price-note" id="info-price-note"></div>
+    </div>
+    <div class="sec-title">用途としくみ</div>
+    <p id="info-desc"></p>
+    <div class="sec-title">使い方のポイント</div>
+    <p id="info-usage"></p>
+    <div class="caution-box">
+      <strong>⚠ 実験時の安全・注意点</strong>
+      <span id="info-caution"></span>
+    </div>
+    <div class="univ-box" id="info-univ-box">
+      <strong>🏫 リアル大学メモ</strong>
+      <span id="info-univ"></span>
+    </div>
+  </div>
+
+  <div id="hud-bottom">
+    <button class="btn" data-view="main">📷 405号室</button>
+    <button class="btn" data-view="stockroom">📦 実験器具室 (405-B)</button>
+    <button class="btn" data-view="rackwest">🗄️ 図鑑ラック正面</button>
+    <button class="btn" data-view="doorway">🚪 連絡ドア</button>
+    <button class="btn" data-view="glass">🧪 ガラス器具台</button>
+    <button class="btn" data-view="nmr">🧲 NMR・分析機器</button>
+  </div>
+
+  <div id="loader">
+    <div id="loader-text">3D 有機化学室＆実験器具室（全80種）を読み込み中...</div>
+    <div class="bar-wrap"><div class="bar" id="loader-bar"></div></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { EQUIPMENT_DB } from './orgchem/equipment_db.js?v=7';
+
+    const b2t = (bx, by, bz) => new THREE.Vector3(bx, bz, -by);
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || window.innerWidth <= 720;
+    const LM_INTENSITY = Math.PI * 3.0;
+    const ASSET_VER = '7';
+
+    // 登録件数をUIボタン＆タブへ自動反映（将来の追加時もズレゼロ）
+    const cntAll = EQUIPMENT_DB.length;
+    const cnt405 = EQUIPMENT_DB.filter((i) => i.room === '405').length;
+    const cnt405b = EQUIPMENT_DB.filter((i) => i.room === '405-B').length;
+    document.getElementById('btn-catalog').textContent = `📖 実験器具図鑑 (${cntAll})`;
+    document.querySelector('.cat-tab[data-room="all"]').textContent = `すべて (${cntAll})`;
+    document.querySelector('.cat-tab[data-room="405"]').textContent = `405号室 (${cnt405})`;
+    document.querySelector('.cat-tab[data-room="405-B"]').textContent = `405-B 器具室 (${cnt405b})`;
+
+    const container = document.getElementById('canvas-container');
+    const loaderEl = document.getElementById('loader');
+    const loaderBar = document.getElementById('loader-bar');
+    const loaderText = document.getElementById('loader-text');
+    const statusBadge = document.getElementById('status-badge');
+    const hoverTip = document.getElementById('hover-tip');
+
+    function findEquipmentInfo(obj) {
+      let cur = obj;
+      while (cur) {
+        const n = cur.name || '';
+        for (const item of EQUIPMENT_DB) {
+          if (item.prefixes.some((p) => n.startsWith(p))) return item;
+        }
+        cur = cur.parent;
+      }
+      return null;
+    }
+
+    // === 超軽量ダイレクト 1 パスレンダラー ===
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: isMobile ? 'default' : 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2.0));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.88;
+    renderer.shadowMap.enabled = false;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdce8f4);
+
+    // === 360° 昼空スカイドーム ===
+    (function addDaylightSkyDome() {
+      const c = document.createElement('canvas');
+      c.width = 16; c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0.00, '#7ab0e3');
+      g.addColorStop(0.28, '#a9cef0');
+      g.addColorStop(0.46, '#dcebfa');
+      g.addColorStop(0.54, '#f2f7fc');
+      g.addColorStop(0.72, '#e8f0f7');
+      g.addColorStop(1.00, '#dce6ef');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 16, 512);
+      const skyTex = new THREE.CanvasTexture(c);
+      skyTex.colorSpace = THREE.SRGBColorSpace;
+      const skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(28, 32, 16),
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, toneMapped: false })
+      );
+      skyDome.name = 'SkyDome_Daylight';
+      scene.add(skyDome);
+    })();
+
+    // === 360° パノラマ HDRI 環境マップ ===
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    new RGBELoader().load(
+      `./orgchem/orgchem_env_360.hdr?v=${ASSET_VER}`,
+      (hdrTex) => {
+        hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+        scene.environment = pmrem.fromEquirectangular(hdrTex).texture;
+        scene.environmentIntensity = 0.78;
+        hdrTex.dispose();
+        pmrem.dispose();
+      },
+      undefined,
+      () => {
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environmentIntensity = 0.45;
+        pmrem.dispose();
+      }
+    );
+
+    // === 6 枚の Cycles フルライトマップ自動読込（4k → 2k → draft 自動フォールバック） ===
+    const LIGHTMAP_NAMES = ['room_shell', 'bench_hero', 'furniture_large', 'props_details', 'stockroom_shell', 'stockroom_items'];
+    const lightmaps = {};
+    const texLoader = new THREE.TextureLoader();
+    const urlParams = new URLSearchParams(window.location.search);
+    const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
+    const reqTier = urlParams.get('lm');
+    let activeTierLabel = 'DRAFT';
+
+    function configureLM(tex) {
+      tex.flipY = false;
+      tex.channel = 1;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      return tex;
+    }
+
+    function loadTexWithFallback(urls) {
+      return new Promise((resolve) => {
+        let idx = 0;
+        const tryNext = () => {
+          if (idx >= urls.length) return resolve(null);
+          const { url, label } = urls[idx++];
+          texLoader.load(
+            url,
+            (tex) => { activeTierLabel = label; resolve(configureLM(tex)); },
+            undefined,
+            () => tryNext()
+          );
+        };
+        tryNext();
+      });
+    }
+
+    function loadAllLightmaps() {
+      const preferOrder = reqTier === '2k'
+        ? ['2k']
+        : (!isMobile && maxTexSize >= 4096 ? ['4k', '2k'] : ['2k']);
+      return Promise.all(
+        LIGHTMAP_NAMES.map(async (name) => {
+          const candidates = preferOrder.map((t) => ({
+            url: `./orgchem/lightmaps/${t}/lm_${name}.webp?v=${ASSET_VER}`,
+            label: t.toUpperCase(),
+          }));
+          const tex = await loadTexWithFallback(candidates);
+          if (tex) lightmaps[name] = tex;
+        })
+      );
+    }
+
+    // === カメラ＆視点プリセット ===
+    const camera = new THREE.PerspectiveCamera(isMobile ? 56 : 48, window.innerWidth / window.innerHeight, 0.05, 50);
+    let yaw = 0, pitch = 0, eyeHeight = 1.48;
+
+    const PRESETS = {
+      main:      { pos: [1.28, 0.46, 1.50], look: [3.32, 3.88, 1.04] },
+      stockroom: { pos: [-2.05, 0.55, 1.48], look: [-1.95, 4.35, 1.08] },
+      rackwest:  { pos: [-1.72, 3.12, 1.44], look: [-3.85, 3.12, 1.28] },
+      doorway:   { pos: [1.55, 3.75, 1.52], look: [-2.10, 4.35, 1.15] },
+      glass:     { pos: [2.05, 1.25, 1.38], look: [3.32, 2.55, 1.08] },
+      nmr:       { pos: [2.25, 3.55, 1.52], look: [2.35, 5.75, 1.22] },
+    };
+
+    function calcTargetPose(posArr, lookArr) {
+      const pos = b2t(...posArr);
+      const look = b2t(...lookArr);
+      const dir = look.clone().sub(pos).normalize();
+      return {
+        pos,
+        yaw: Math.atan2(-dir.x, -dir.z),
+        pitch: Math.asin(THREE.MathUtils.clamp(dir.y, -0.95, 0.95)),
+      };
+    }
+
+    function shortestAngleDelta(from, to) {
+      let d = (to - from) % (Math.PI * 2);
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+
+    let camAnim = null;
+    function flyToPose(posArr, lookArr, duration = 0.95, instant = false) {
+      const target = calcTargetPose(posArr, lookArr);
+      if (instant) {
+        camAnim = null;
+        camera.position.copy(target.pos);
+        eyeHeight = target.pos.y;
+        yaw = target.yaw;
+        pitch = target.pitch;
+        updateCameraRotation();
+        return;
+      }
+      camAnim = {
+        startTime: performance.now(),
+        duration: duration * 1000,
+        fromPos: camera.position.clone(),
+        toPos: target.pos,
+        fromYaw: yaw,
+        deltaYaw: shortestAngleDelta(yaw, target.yaw),
+        fromPitch: pitch,
+        toPitch: target.pitch,
+      };
+    }
+
+    function updateCameraRotation() {
+      camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+    }
+
+    // === マテリアル最適化＆Dual-UVハイブリッド変換 ===
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    const interactiveMeshes = [];
+    const matCache = new Map();
+
+    function convertMaterialForDualUV(origMat, lmGroup, renderKind, hasUV2) {
+      if (!origMat) return origMat;
+      const mn = origMat.name || '';
+      const cacheKey = `${origMat.uuid}|${lmGroup}|${renderKind}|${hasUV2 ? 1 : 0}`;
+      if (matCache.has(cacheKey)) return matCache.get(cacheKey);
+
+      let outMat;
+      const lmTex = hasUV2 ? (lightmaps[lmGroup] || null) : null;
+
+      if (renderKind === 'glass' || mn.includes('Glass') || mn.includes('Liquid') || mn.includes('Frost')) {
+        const isAmber = mn.includes('Amber');
+        const isWin = mn.includes('WindowGlass');
+        const isVisor = mn.includes('Visor');
+        const isFrost = mn.includes('Frost');
+        const isYellow = mn.includes('YellowOrg');
+        const isPaleYel = mn.includes('PaleYellow');
+        const isPink = mn.includes('PhenolPink');
+        const isPH4 = mn.includes('pH4Red');
+        const isPH7 = mn.includes('pH7Yellow');
+        const isPH10 = mn.includes('pH10Blue');
+        const isLiq = mn.includes('Liquid');
+
+        let col = new THREE.Color(0xf0fbff);
+        let opa = 0.16;
+        let rgh = 0.025;
+        if (isWin) { opa = 0.08; }
+        else if (isVisor) { col = new THREE.Color(0xdff0fc); opa = 0.24; rgh = 0.03; }
+        else if (isAmber) { col = new THREE.Color(0x582106); opa = 0.56; rgh = 0.04; }
+        else if (isFrost) { col = new THREE.Color(0xe6ecef); opa = 0.66; rgh = 0.40; }
+        else if (isPH4) { col = new THREE.Color(0xe82e40); opa = 0.78; rgh = 0.04; }
+        else if (isPH7) { col = new THREE.Color(0xf0c818); opa = 0.78; rgh = 0.04; }
+        else if (isPH10) { col = new THREE.Color(0x2870ee); opa = 0.78; rgh = 0.04; }
+        else if (isYellow) { col = new THREE.Color(0xf0c818); opa = 0.76; rgh = 0.04; }
+        else if (isPaleYel) { col = new THREE.Color(0xf4e478); opa = 0.54; rgh = 0.04; }
+        else if (isPink) { col = new THREE.Color(0xf268a8); opa = 0.64; rgh = 0.04; }
+        else if (isLiq) { col = new THREE.Color(0xd8f0ff); opa = 0.40; rgh = 0.03; }
+
+        outMat = new THREE.MeshStandardMaterial({
+          name: mn,
+          color: col,
+          roughness: rgh,
+          metalness: isLiq || isFrost ? 0.02 : 0.10,
+          transparent: true,
+          opacity: opa,
+          envMapIntensity: isWin ? 0.55 : 2.05,
+          depthWrite: false,
+          side: origMat.side,
+        });
+      } else if (mn.includes('CampusOutside')) {
+        outMat = new THREE.MeshBasicMaterial({ name: mn, visible: false });
+      } else if (renderKind === 'emissive' || mn.includes('LED') || mn.includes('LCD') || mn.includes('Screen_')) {
+        const emColor = mn.includes('Diffuser')
+          ? new THREE.Color(1.45, 1.48, 1.56)
+          : mn.includes('Screen_')
+            ? new THREE.Color(1.18, 1.20, 1.22)
+            : new THREE.Color(1.25, 1.30, 1.35);
+        outMat = new THREE.MeshBasicMaterial({
+          name: mn,
+          map: origMat.emissiveMap || origMat.map || null,
+          color: (origMat.emissiveMap || origMat.map) ? emColor : (origMat.emissive?.getHex() ? origMat.emissive.clone().multiplyScalar(1.4) : emColor),
+          side: origMat.side,
+          toneMapped: true,
+        });
+      } else if (renderKind === 'metal') {
+        outMat = origMat.clone();
+        if (lmTex) {
+          outMat.lightMap = lmTex;
+          outMat.lightMapIntensity = LM_INTENSITY * 0.92;
+        }
+        outMat.envMapIntensity = 0.88;
+      } else {
+        outMat = new THREE.MeshBasicMaterial({
+          name: mn,
+          map: origMat.map || null,
+          color: origMat.color ? origMat.color.clone() : new THREE.Color(0xffffff),
+          lightMap: lmTex,
+          lightMapIntensity: lmTex ? LM_INTENSITY : 1.0,
+          transparent: origMat.transparent || false,
+          opacity: origMat.opacity ?? 1.0,
+          alphaTest: origMat.alphaTest || 0,
+          side: origMat.side,
+          toneMapped: true,
+        });
+      }
+
+      matCache.set(cacheKey, outMat);
+      return outMat;
+    }
+
+    async function loadLabScene() {
+      loaderEl.style.display = 'flex';
+      loaderBar.style.width = '12%';
+      loaderText.textContent = 'Cycles ライトマップ（6枚）と 2 部屋連結 3D 空間を読み込み中...';
+
+      await loadAllLightmaps();
+      loaderBar.style.width = '38%';
+
+      gltfLoader.load(
+        `./orgchem/orgchem_baked.glb?v=${ASSET_VER}`,
+        (gltf) => {
+          const root = gltf.scene;
+          let meshCount = 0;
+
+          root.traverse((obj) => {
+            if (!obj.isMesh) return;
+            meshCount++;
+            const lmGroup = obj.userData?.lmGroup || obj.parent?.userData?.lmGroup || 'props_details';
+            const renderKind = obj.userData?.renderKind || obj.parent?.userData?.renderKind || 'opaque';
+            const hasUV2 = Boolean(obj.geometry && obj.geometry.attributes && obj.geometry.attributes.uv1);
+
+            if (findEquipmentInfo(obj)) interactiveMeshes.push(obj);
+
+            if (Array.isArray(obj.material)) {
+              obj.material = obj.material.map((m) => convertMaterialForDualUV(m, lmGroup, renderKind, hasUV2));
+            } else {
+              obj.material = convertMaterialForDualUV(obj.material, lmGroup, renderKind, hasUV2);
+            }
+          });
+
+          scene.add(root);
+          loaderBar.style.width = '100%';
+          setTimeout(() => { loaderEl.style.display = 'none'; }, 140);
+          statusBadge.textContent = `フルベイク ${activeTierLabel} (${meshCount}メッシュ / ${EQUIPMENT_DB.length}種解説)`;
+        },
+        (xhr) => {
+          if (xhr.total > 0) loaderBar.style.width = `${38 + Math.round((xhr.loaded / xhr.total) * 60)}%`;
+        },
+        (err) => {
+          console.error(err);
+          loaderText.textContent = '読み込みエラー: ローカルHTTPサーバー経由で開いてください';
+          statusBadge.textContent = 'GLB読込失敗';
+        }
+      );
+    }
+
+    // === 選択器具のハイブリッド縁取り強調（不透明・ガラス・ポスター対応） ===
+    const outlineGroup = new THREE.Group();
+    outlineGroup.name = 'SelectionOutlineGroup';
+    outlineGroup.visible = false;
+    scene.add(outlineGroup);
+
+    const smoothGeoCache = new WeakMap();
+    function getSmoothOutlineGeometry(origGeo) {
+      if (smoothGeoCache.has(origGeo)) return smoothGeoCache.get(origGeo);
+      const posAttr = origGeo.attributes.position;
+      const normAttr = origGeo.attributes.normal;
+      if (!posAttr || !normAttr) return origGeo;
+
+      const acc = new Map();
+      const count = posAttr.count;
+      for (let i = 0; i < count; i++) {
+        const key = `${Math.round(posAttr.getX(i) * 10000)},${Math.round(posAttr.getY(i) * 10000)},${Math.round(posAttr.getZ(i) * 10000)}`;
+        let v = acc.get(key);
+        if (!v) { v = [0, 0, 0]; acc.set(key, v); }
+        v[0] += normAttr.getX(i); v[1] += normAttr.getY(i); v[2] += normAttr.getZ(i);
+      }
+
+      const smoothNormals = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const key = `${Math.round(posAttr.getX(i) * 10000)},${Math.round(posAttr.getY(i) * 10000)},${Math.round(posAttr.getZ(i) * 10000)}`;
+        const v = acc.get(key);
+        const len = Math.hypot(v[0], v[1], v[2]);
+        if (len > 1e-5) {
+          smoothNormals[i * 3] = v[0] / len;
+          smoothNormals[i * 3 + 1] = v[1] / len;
+          smoothNormals[i * 3 + 2] = v[2] / len;
+        } else {
+          smoothNormals[i * 3] = normAttr.getX(i);
+          smoothNormals[i * 3 + 1] = normAttr.getY(i);
+          smoothNormals[i * 3 + 2] = normAttr.getZ(i);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', posAttr);
+      geo.setAttribute('normal', new THREE.BufferAttribute(smoothNormals, 3));
+      if (origGeo.index) geo.setIndex(origGeo.index);
+      smoothGeoCache.set(origGeo, geo);
+      return geo;
+    }
+
+    const outlineOpaqueMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x58d4ff) },
+        uAlpha: { value: 0.92 },
+        uThickness: { value: 0.0046 },
+      },
+      vertexShader: `
+        uniform float uThickness;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vec3 wn = normalize(mat3(modelMatrix) * normal);
+          float dist = length(cameraPosition - wp.xyz);
+          float offset = clamp(dist * uThickness, 0.0022, 0.018);
+          wp.xyz += wn * offset;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor; uniform float uAlpha;
+        void main() { gl_FragColor = vec4(uColor, uAlpha); }
+      `,
+      side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: true, toneMapped: false,
+    });
+
+    const outlineGlassMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x70e0ff) },
+        uAlpha: { value: 0.92 },
+      },
+      vertexShader: `
+        varying vec3 vWorldNormal; varying vec3 vViewDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor; uniform float uAlpha;
+        varying vec3 vWorldNormal; varying vec3 vViewDir;
+        void main() {
+          float rim = 1.0 - abs(dot(normalize(vWorldNormal), normalize(vViewDir)));
+          float edge = smoothstep(0.40, 0.88, rim);
+          if (edge < 0.03) discard;
+          gl_FragColor = vec4(uColor, edge * uAlpha * 0.94);
+        }
+      `,
+      side: THREE.FrontSide, transparent: true, depthWrite: false, depthTest: true,
+      blending: THREE.AdditiveBlending, toneMapped: false,
+    });
+
+    const outlinePosterMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x58d4ff) },
+        uAlpha: { value: 0.96 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vec3 wn = normalize(mat3(modelMatrix) * normal);
+          wp.xyz += wn * 0.004;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv;
+        void main() {
+          float d = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+          if (d > 0.036) discard;
+          gl_FragColor = vec4(uColor, uAlpha);
+        }
+      `,
+      side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: true, toneMapped: false,
+    });
+
+    let highlightedKey = null;
+    function clearHighlight() {
+      highlightedKey = null;
+      outlineGroup.clear();
+      outlineGroup.visible = false;
+    }
+
+    function getEquipNodeName(obj) {
+      let cur = obj;
+      while (cur) {
+        const n = cur.name || '';
+        for (const item of EQUIPMENT_DB) {
+          if (item.prefixes.some((p) => n.startsWith(p))) return n;
+        }
+        cur = cur.parent;
+      }
+      return obj?.name || '';
+    }
+
+    function highlightEquipment(item, targetPrefix = null) {
+      if (!item) { clearHighlight(); return; }
+      const activePrefix = item.perPrefixHighlight ? (targetPrefix || item.defaultPrefix || item.prefixes[0]) : null;
+      const key = `${item.id}:${activePrefix || '*'}`;
+      if (highlightedKey === key && outlineGroup.visible) return;
+      clearHighlight();
+      highlightedKey = key;
+
+      for (const srcMesh of interactiveMeshes) {
+        const info = findEquipmentInfo(srcMesh);
+        if (!info || info.id !== item.id) continue;
+        const nodeName = getEquipNodeName(srcMesh);
+        // 左右ガラス戸棚・見開きノート2冊のように離れた同種器具はタップした側だけ縁取る
+        if (activePrefix && !nodeName.startsWith(activePrefix)) continue;
+
+        const rk = srcMesh.userData?.renderKind || srcMesh.parent?.userData?.renderKind || 'opaque';
+        if (rk === 'emissive') continue;
+
+        srcMesh.updateWorldMatrix(true, false);
+        if (nodeName.startsWith('GHSPoster_') && rk === 'opaque') {
+          const card = new THREE.Mesh(srcMesh.geometry, outlinePosterMat);
+          card.matrixAutoUpdate = false;
+          card.matrix.copy(srcMesh.matrixWorld);
+          card.renderOrder = 13;
+          card.frustumCulled = false;
+          outlineGroup.add(card);
+          continue;
+        }
+
+        const isGlass = rk === 'glass';
+        const geo = isGlass ? srcMesh.geometry : getSmoothOutlineGeometry(srcMesh.geometry);
+        const m = new THREE.Mesh(geo, isGlass ? outlineGlassMat : outlineOpaqueMat);
+        m.matrixAutoUpdate = false;
+        m.matrix.copy(srcMesh.matrixWorld);
+        m.renderOrder = isGlass ? 12 : 10;
+        m.frustumCulled = false;
+        outlineGroup.add(m);
+      }
+      outlineGroup.visible = outlineGroup.children.length > 0;
+    }
+
+    // === 図鑑（部屋フィルター＆キーワード検索）＋解説UI ===
+    const infoPanel = document.getElementById('info-panel');
+    const catalogPanel = document.getElementById('catalog-panel');
+    const catalogList = document.getElementById('catalog-list');
+    const searchInput = document.getElementById('cat-search');
+    let activeRoomFilter = 'all';
+
+    function closeInfoPanel() {
+      infoPanel.classList.remove('open');
+      clearHighlight();
+    }
+
+    function showEquipmentInfo(item, moveCamera = true, clickedObj = null) {
+      document.getElementById('info-cat').textContent = `${item.room} ｜ ${item.category}`;
+      document.getElementById('info-title').textContent = item.name;
+      document.getElementById('info-en').textContent = item.en;
+      document.getElementById('info-price').textContent = item.price || '—';
+      document.getElementById('info-price-note').textContent = item.priceNote || '';
+      document.getElementById('info-desc').textContent = item.desc;
+      document.getElementById('info-usage').textContent = item.usage;
+      document.getElementById('info-caution').textContent = item.caution;
+      const univBox = document.getElementById('info-univ-box');
+      if (item.univ) {
+        document.getElementById('info-univ').textContent = item.univ;
+        univBox.style.display = 'block';
+      } else {
+        univBox.style.display = 'none';
+      }
+
+      if (window.innerWidth <= 720) {
+        catalogPanel.classList.remove('open');
+        document.getElementById('btn-catalog').classList.remove('active');
+      }
+      infoPanel.classList.add('open');
+
+      let matchedPrefix = null;
+      if (clickedObj && item.perPrefixHighlight) {
+        const nm = getEquipNodeName(clickedObj);
+        matchedPrefix = item.prefixes.find((p) => nm.startsWith(p)) || null;
+      }
+      highlightEquipment(item, matchedPrefix);
+
+      const alt = matchedPrefix && item.altViews ? item.altViews[matchedPrefix] : null;
+      const targetPos = alt ? alt.pos : item.camPos;
+      const targetLook = alt ? alt.look : item.camLook;
+      if (moveCamera && targetPos && targetLook) {
+        if (window.innerWidth <= 720) {
+          const p = targetPos, l = targetLook;
+          const dx = p[0] - l[0], dy = p[1] - l[1], dz = p[2] - l[2];
+          flyToPose(
+            [l[0] + dx * 1.24, l[1] + dy * 1.24, Math.min(2.35, l[2] + dz * 1.15 + 0.08)],
+            [l[0], l[1], Math.max(0.20, l[2] - 0.24)],
+            0.95
+          );
+        } else {
+          flyToPose(targetPos, targetLook, 0.95);
+        }
+      }
+    }
+
+    function renderCatalog() {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      catalogList.innerHTML = '';
+      const filtered = EQUIPMENT_DB.filter((item) => {
+        if (activeRoomFilter !== 'all' && item.room !== activeRoomFilter) return false;
+        if (!q) return true;
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.en.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.desc.toLowerCase().includes(q)
+        );
+      });
+      filtered.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.className = 'cat-item';
+        const pillCls = item.room === '405' ? 'r405' : 'r405b';
+        btn.innerHTML = `<span class="ci-name"><span class="room-pill ${pillCls}">${item.room}</span>${item.name}</span><span class="ci-tag">${item.category} ｜ ${item.price}</span>`;
+        btn.addEventListener('click', () => showEquipmentInfo(item, true));
+        catalogList.appendChild(btn);
+      });
+    }
+    renderCatalog();
+
+    document.querySelectorAll('.cat-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        activeRoomFilter = tab.dataset.room;
+        document.querySelectorAll('.cat-tab').forEach((t) => t.classList.toggle('active', t === tab));
+        renderCatalog();
+      });
+    });
+    searchInput.addEventListener('input', renderCatalog);
+
+    document.getElementById('info-close').addEventListener('click', closeInfoPanel);
+    document.getElementById('btn-catalog').addEventListener('click', () => {
+      const willOpen = !catalogPanel.classList.contains('open');
+      if (willOpen && window.innerWidth <= 720) closeInfoPanel();
+      catalogPanel.classList.toggle('open', willOpen);
+      document.getElementById('btn-catalog').classList.toggle('active', willOpen);
+    });
+    document.getElementById('cat-close').addEventListener('click', () => {
+      catalogPanel.classList.remove('open');
+      document.getElementById('btn-catalog').classList.remove('active');
+    });
+
+    const expSlider = document.getElementById('exposure-slider');
+    const expVal = document.getElementById('exposure-val');
+    expSlider.addEventListener('input', () => {
+      const v = parseFloat(expSlider.value);
+      renderer.toneMappingExposure = v;
+      expVal.textContent = v.toFixed(2);
+    });
+
+    document.querySelectorAll('#hud-bottom .btn[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.view];
+        if (!p) return;
+        flyToPose(p.pos, p.look, 0.95);
+        document.querySelectorAll('#hud-bottom .btn').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    // === PC マウス ＋ スマホ マルチタッチ ===
+    const dom = renderer.domElement;
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const activePointers = new Map();
+    let isDragging = false, lastX = 0, lastY = 0, movedDist = 0, pinchPrevDist = 0;
+
+    function clampPosition() {
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -3.85, 5.65);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -6.05, -0.35);
+      camera.position.y = THREE.MathUtils.clamp(eyeHeight, 0.75, 2.45);
+    }
+
+    function moveForward(step) {
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      fwd.y = 0;
+      if (fwd.lengthSq() > 1e-6) {
+        camera.position.addScaledVector(fwd.normalize(), step);
+        clampPosition();
+      }
+    }
+
+    function pickEquipmentHitAt(clientX, clientY) {
+      if (interactiveMeshes.length === 0) return null;
+      const rect = dom.getBoundingClientRect();
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      if (hits.length === 0) return null;
+      const info = findEquipmentInfo(hits[0].object);
+      return info ? { info, obj: hits[0].object } : null;
+    }
+
+    dom.addEventListener('pointerdown', (e) => {
+      dom.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        isDragging = true; lastX = e.clientX; lastY = e.clientY; movedDist = 0; pinchPrevDist = 0;
+      } else if (activePointers.size === 2) {
+        isDragging = false; camAnim = null;
+        const pts = Array.from(activePointers.values());
+        pinchPrevDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+
+    dom.addEventListener('pointermove', (e) => {
+      if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (pinchPrevDist > 0) moveForward((dist - pinchPrevDist) * 0.012);
+        pinchPrevDist = dist;
+        return;
+      }
+      if (isDragging && activePointers.size === 1) {
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        lastX = e.clientX; lastY = e.clientY;
+        movedDist += Math.hypot(dx, dy);
+        if (movedDist > 5) {
+          camAnim = null;
+          const sens = e.pointerType === 'touch' ? 0.0042 : 0.0032;
+          yaw -= dx * sens;
+          pitch = THREE.MathUtils.clamp(pitch - dy * sens, -1.25, 1.25);
+          updateCameraRotation();
+        }
+        hoverTip.style.display = 'none';
+        return;
+      }
+      if (e.pointerType === 'mouse' && activePointers.size === 0) {
+        const hit = pickEquipmentHitAt(e.clientX, e.clientY);
+        if (hit) {
+          hoverTip.innerHTML = `${hit.info.name}<span class="sub">${hit.info.room} ｜ クリックで縁取り＆解説</span>`;
+          hoverTip.style.left = `${e.clientX}px`;
+          hoverTip.style.top = `${e.clientY}px`;
+          hoverTip.style.display = 'block';
+          dom.style.cursor = 'pointer';
+        } else {
+          hoverTip.style.display = 'none';
+          dom.style.cursor = 'grab';
+        }
+      }
+    });
+
+    function onPointerEnd(e) {
+      const wasSingleTap = isDragging && activePointers.size === 1 && movedDist < 9;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) pinchPrevDist = 0;
+      if (activePointers.size === 0) isDragging = false;
+      if (wasSingleTap) {
+        const hit = pickEquipmentHitAt(e.clientX, e.clientY);
+        if (hit) showEquipmentInfo(hit.info, true, hit.obj);
+      }
+    }
+    dom.addEventListener('pointerup', onPointerEnd);
+    dom.addEventListener('pointercancel', onPointerEnd);
+
+    dom.addEventListener('wheel', (e) => {
+      e.preventDefault(); camAnim = null;
+      moveForward(-Math.sign(e.deltaY) * 0.28);
+    }, { passive: false });
+
+    const keys = new Set();
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement === searchInput) return;
+      if (e.code === 'Escape' && infoPanel.classList.contains('open')) { closeInfoPanel(); return; }
+      keys.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+    window.addEventListener('resize', () => {
+      const mobileNow = window.innerWidth <= 720;
+      if (mobileNow && catalogPanel.classList.contains('open') && infoPanel.classList.contains('open')) {
+        catalogPanel.classList.remove('open');
+        document.getElementById('btn-catalog').classList.remove('active');
+      }
+      camera.fov = mobileNow ? 56 : 48;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileNow ? 1.5 : 2.0));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    flyToPose(PRESETS.main.pos, PRESETS.main.look, 0, true);
+    document.querySelector('#hud-bottom .btn[data-view="main"]')?.classList.add('active');
+    loadLabScene();
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+      if (camAnim) {
+        const t = Math.min(1.0, (performance.now() - camAnim.startTime) / camAnim.duration);
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, ease);
+        eyeHeight = camera.position.y;
+        yaw = camAnim.fromYaw + camAnim.deltaYaw * ease;
+        pitch = THREE.MathUtils.lerp(camAnim.fromPitch, camAnim.toPitch, ease);
+        updateCameraRotation();
+        if (t >= 1.0) camAnim = null;
+      } else if (keys.size > 0) {
+        const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 2.6 : 1.35) * dt;
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        fwd.y = 0; fwd.normalize();
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        right.y = 0; right.normalize();
+        if (keys.has('KeyW') || keys.has('ArrowUp')) camera.position.addScaledVector(fwd, speed);
+        if (keys.has('KeyS') || keys.has('ArrowDown')) camera.position.addScaledVector(fwd, -speed);
+        if (keys.has('KeyD') || keys.has('ArrowRight')) camera.position.addScaledVector(right, speed);
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) camera.position.addScaledVector(right, -speed);
+        if (keys.has('KeyE')) eyeHeight += speed * 0.7;
+        if (keys.has('KeyQ')) eyeHeight -= speed * 0.7;
+        clampPosition();
+      }
+      if (outlineGroup.visible) {
+        const pulse = 0.78 + 0.20 * Math.sin(performance.now() * 0.0038);
+        outlineOpaqueMat.uniforms.uAlpha.value = pulse;
+        outlineGlassMat.uniforms.uAlpha.value = pulse;
+        outlinePosterMat.uniforms.uAlpha.value = pulse;
+      }
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="360°見回せる3D分子生物学研究室で、15種類の実験器具をクリックして用途・使い方・安全注意点を学べるインタラクティブ図鑑。" />
+  <meta name="theme-color" content="#141920" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <title>3D 分子生物学研究室 — 実験器具インタラクティブ図鑑</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #141920;
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+      color: #eef3f8;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #canvas-container {
+      width: 100%; height: 100%;
+      position: fixed; inset: 0;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    /* 左上ヘッダー（タイトル＋器具図鑑ボタン） */
+    #hud-top {
+      position: fixed; top: 12px; left: 12px; z-index: 20;
+      display: flex; flex-direction: column; gap: 8px;
+      pointer-events: none;
+      max-width: min(360px, calc(100vw - 24px));
+    }
+    .title-card {
+      background: rgba(15, 21, 30, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 10px;
+      padding: 9px 13px;
+      pointer-events: auto;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.38);
+    }
+    .title-card h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; color: #f6f9fc; }
+    .title-card p { font-size: 11px; color: #a7b6c8; margin-top: 3px; line-height: 1.45; }
+
+    .top-actions { display: flex; gap: 7px; flex-wrap: wrap; pointer-events: auto; }
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(17, 24, 34, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #eaf2fb;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.16s, border-color 0.16s, transform 0.1s;
+    }
+    .btn:hover { background: rgba(45, 76, 118, 0.92); border-color: rgba(130, 195, 255, 0.55); }
+    .btn:active { transform: scale(0.97); }
+    .btn.active { background: rgba(34, 98, 168, 0.94); border-color: #7cc0ff; color: #ffffff; }
+
+    /* 右上コントロール（照明の明るさ＋ステータス） */
+    #hud-right {
+      position: fixed; top: 12px; right: 12px; z-index: 20;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+      pointer-events: none;
+    }
+    .slider-box {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 7px;
+      background: rgba(15, 21, 30, 0.80);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px; color: #c7d6e6;
+    }
+    .slider-box input[type="range"] { width: 88px; accent-color: #6cb8ff; cursor: pointer; }
+    #status-badge {
+      pointer-events: auto;
+      background: rgba(15, 21, 30, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      color: #8fd1b5;
+    }
+
+    /* 下部視点ボタンバー（1行固定・狭い画面では横スクロール） */
+    #hud-bottom {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      gap: 7px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      max-width: calc(100vw - 20px);
+      scrollbar-width: none;
+      background: rgba(13, 19, 27, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 12px;
+      padding: 7px 10px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.44);
+    }
+    #hud-bottom::-webkit-scrollbar { display: none; }
+    #hud-bottom .btn { padding: 6px 11px; font-size: 11.5px; flex: 0 0 auto; }
+
+    /* ホバーツールチップ（PC マウス用） */
+    #hover-tip {
+      position: fixed; z-index: 30; pointer-events: none;
+      display: none;
+      background: rgba(12, 18, 28, 0.92);
+      border: 1px solid rgba(110, 185, 255, 0.55);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px; font-weight: 600; color: #f2f7ff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
+      transform: translate(14px, 14px);
+      white-space: nowrap;
+    }
+    #hover-tip .sub {
+      display: block; font-size: 10px; font-weight: 400; color: #8fc7ff; margin-top: 1px;
+    }
+
+    /* 器具図鑑ドロワー（左側） */
+    #catalog-panel {
+      position: fixed; top: 132px; left: 12px; bottom: 72px; width: 280px; z-index: 25;
+      background: rgba(13, 19, 28, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      display: flex; flex-direction: column;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.52);
+      transform: translateX(-320px);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+    #catalog-panel.open { transform: translateX(0); }
+    #catalog-panel h3 {
+      font-size: 13px; font-weight: 700; padding: 11px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+      display: flex; justify-content: space-between; align-items: center;
+      color: #d7e9ff;
+    }
+    #catalog-list {
+      flex: 1; overflow-y: auto; padding: 8px;
+      display: flex; flex-direction: column; gap: 5px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .cat-item {
+      text-align: left; width: 100%;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      color: #e6eff9;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .cat-item:hover { background: rgba(58, 114, 178, 0.32); border-color: rgba(125, 194, 255, 0.45); }
+    .cat-item .ci-name { font-size: 12px; font-weight: 700; display: block; }
+    .cat-item .ci-tag { font-size: 10.5px; color: #92aec9; margin-top: 2px; display: block; }
+
+    /* 器具解説スライドパネル（PC: 右側 / モバイル: 下ボトムシート） */
+    #info-panel {
+      position: fixed; top: 96px; right: 12px; width: 344px; max-height: calc(100vh - 178px);
+      z-index: 26;
+      background: rgba(13, 19, 28, 0.93);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(130, 190, 255, 0.28);
+      border-radius: 14px;
+      padding: 15px 16px;
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.58);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      transform: translateX(380px);
+      transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #info-panel.open { transform: translateX(0); }
+    .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .cat-badge {
+      display: inline-block;
+      font-size: 10.5px; font-weight: 700;
+      padding: 2px 8px; border-radius: 99px;
+      background: rgba(56, 134, 214, 0.28);
+      border: 1px solid rgba(120, 190, 255, 0.45);
+      color: #a9d6ff;
+      margin-bottom: 5px;
+    }
+    #info-title { font-size: 16px; font-weight: 700; color: #ffffff; line-height: 1.3; }
+    #info-en { font-size: 11px; color: #8da6c0; margin-top: 2px; }
+    #info-close {
+      background: rgba(255, 255, 255, 0.09); border: none; color: #d8e4f0;
+      width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 15px; flex-shrink: 0;
+    }
+    #info-close:hover { background: rgba(255, 255, 255, 0.20); }
+    .price-box {
+      margin-top: 9px;
+      background: rgba(46, 184, 138, 0.12);
+      border: 1px solid rgba(94, 224, 178, 0.36);
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+    .price-head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      flex-wrap: wrap; gap: 4px 8px;
+    }
+    .price-lbl { font-size: 11px; font-weight: 700; color: #7ee8c4; letter-spacing: 0.03em; }
+    .price-val { font-size: 13.5px; font-weight: 700; color: #f2fff9; }
+    .price-note { font-size: 10.5px; line-height: 1.45; color: #b7d8cc; margin-top: 3px; }
+    .sec-title {
+      font-size: 11px; font-weight: 700; color: #7ec2ff;
+      margin-top: 12px; margin-bottom: 4px; letter-spacing: 0.04em;
+    }
+    #info-desc, #info-usage { font-size: 12.5px; line-height: 1.62; color: #dde7f2; }
+    .caution-box {
+      margin-top: 12px;
+      background: rgba(215, 135, 32, 0.14);
+      border: 1px solid rgba(245, 172, 68, 0.42);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 12px; line-height: 1.55; color: #ffe4bc;
+    }
+    .caution-box strong { color: #ffca72; display: block; margin-bottom: 2px; font-size: 11.5px; }
+
+    /* ローディング画面 */
+    #loader {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(14, 19, 26, 0.96);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      padding: 20px; text-align: center;
+    }
+    #loader-text { font-size: 13px; color: #cfdbe8; }
+    .bar-wrap { width: min(280px, 80vw); height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 99px; overflow: hidden; }
+    .bar { height: 100%; width: 6%; background: linear-gradient(90deg, #4f9ef8, #6de2c0); transition: width 0.2s; }
+
+    /* === モバイル・タブレット縦画面レスポンシブ対応 (<= 720px) === */
+    @media (max-width: 720px) {
+      #hud-top { top: 8px; left: 8px; max-width: calc(100vw - 16px); gap: 6px; }
+      .title-card { padding: 7px 10px; }
+      .title-card h1 { font-size: 13px; }
+      .title-card p { display: none; }
+      #hud-right { top: 8px; right: 8px; gap: 5px; }
+      .slider-box { padding: 5px 8px; font-size: 10.5px; }
+      .slider-box span.lbl-text { display: none; }
+      .slider-box input[type="range"] { width: 64px; }
+      #status-badge { display: none; }
+      .top-actions .btn { padding: 6px 9px; font-size: 11.5px; }
+      #hud-bottom { bottom: max(8px, env(safe-area-inset-bottom)); padding: 6px 8px; gap: 5px; }
+      #hud-bottom .btn { padding: 6px 10px; font-size: 11px; }
+
+      /* スマホでは図鑑・解説をボトムシート型に切替（閉時は画面外へ完全収納） */
+      #catalog-panel {
+        top: auto; left: 8px; right: 8px; bottom: 64px;
+        width: auto; height: 56vh;
+        transform: translateY(calc(100% + 96px));
+        visibility: hidden;
+        pointer-events: none;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.28s;
+      }
+      #catalog-panel.open {
+        transform: translateY(0);
+        visibility: visible;
+        pointer-events: auto;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+      }
+
+      #info-panel {
+        top: auto; left: 8px; right: 8px; bottom: 64px;
+        width: auto; max-height: 45vh;
+        transform: translateY(calc(100% + 96px));
+        visibility: hidden;
+        pointer-events: none;
+        transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.30s;
+        padding: 12px 14px;
+      }
+      #info-panel.open {
+        transform: translateY(0);
+        visibility: visible;
+        pointer-events: auto;
+        transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+      }
+      #hover-tip { display: none !important; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="hover-tip"></div>
+
+  <div id="hud-top">
+    <div class="title-card">
+      <h1>🔬 3D 分子生物学研究室</h1>
+      <p>ドラッグ/スワイプで見回し ｜ 器具をクリック/タップで解説＆自動ズーム ｜ 2本指ピンチ/ホイールで前後移動</p>
+    </div>
+    <div class="top-actions">
+      <a class="btn" href="../" title="学習ツール ポータルに戻る">← ポータル</a>
+      <a class="btn" href="./" title="別の研究室へ切り替える">🚪 研究室切替</a>
+      <button class="btn" id="btn-catalog">📖 実験器具図鑑 (22)</button>
+    </div>
+  </div>
+
+  <div id="hud-right">
+    <div class="slider-box" title="室内の明るさを調整">
+      <span>💡</span><span class="lbl-text">明るさ</span>
+      <input id="exposure-slider" type="range" min="0.45" max="1.35" step="0.02" value="0.86" />
+      <span id="exposure-val">0.86</span>
+    </div>
+    <div id="status-badge">初期化中...</div>
+  </div>
+
+  <div id="catalog-panel">
+    <h3>
+      <span>📖 研究室の実験器具ガイド</span>
+      <button id="cat-close" style="cursor:pointer;background:none;border:none;color:#9ab;font-size:17px;padding:2px 6px;">✕</button>
+    </h3>
+    <div id="catalog-list"></div>
+  </div>
+
+  <div id="info-panel">
+    <div class="panel-head">
+      <div>
+        <div class="cat-badge" id="info-cat">カテゴリ</div>
+        <h2 id="info-title">器具名</h2>
+        <div id="info-en">English Name</div>
+      </div>
+      <button id="info-close" title="閉じる">✕</button>
+    </div>
+    <div class="price-box">
+      <div class="price-head">
+        <span class="price-lbl">💴 一般的な価格の目安</span>
+        <span class="price-val" id="info-price"></span>
+      </div>
+      <div class="price-note" id="info-price-note"></div>
+    </div>
+    <div class="sec-title">用途としくみ</div>
+    <p id="info-desc"></p>
+    <div class="sec-title">使い方のポイント</div>
+    <p id="info-usage"></p>
+    <div class="caution-box">
+      <strong>⚠ 実験時の安全・注意点</strong>
+      <span id="info-caution"></span>
+    </div>
+  </div>
+
+  <div id="hud-bottom">
+    <button class="btn" data-view="main">📷 基準視点</button>
+    <button class="btn" data-view="bench">🔬 中央実験台</button>
+    <button class="btn" data-view="sink">🚰 流し台・試薬棚</button>
+    <button class="btn" data-view="fume">🧪 ドラフト・薬品庫</button>
+    <button class="btn" data-view="door">🚪 出入口から見渡す</button>
+  </div>
+
+  <div id="loader">
+    <div id="loader-text">3D研究室データ（フルベイク軽量版）を読み込み中...</div>
+    <div class="bar-wrap"><div class="bar" id="loader-bar"></div></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // Blender(Z-up) -> Three.js(Y-up) 座標変換
+    const b2t = (bx, by, bz) => new THREE.Vector3(bx, bz, -by);
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || window.innerWidth <= 720;
+
+    // Cycles ライトマップ HDR スケール（export_web_baked.py の LM_MAX_VALUE = 3.0 と厳密一致）
+    // Three.js の MeshBasicMaterial / MeshStandardMaterial は lightMap に 1/PI を掛けるため Math.PI * 3.0 を指定
+    const LM_INTENSITY = Math.PI * 3.0;
+
+    const container = document.getElementById('canvas-container');
+    const loaderEl = document.getElementById('loader');
+    const loaderBar = document.getElementById('loader-bar');
+    const loaderText = document.getElementById('loader-text');
+    const statusBadge = document.getElementById('status-badge');
+    const hoverTip = document.getElementById('hover-tip');
+
+    // === 生徒向け実験器具データベース（22種・完全分離・価格目安付き） ===
+    const EQUIPMENT_DB = [
+      {
+        id: 'pipette',
+        prefixes: ['PipetteStand_'],
+        name: 'マイクロピペット＆カルーセルスタンド',
+        en: 'Micropipette (PIPETPRO P1000 / P200 / P20)',
+        category: '分注・計量器具',
+        price: '約 2万〜4万円 / 1本',
+        priceNote: '定番高精度品。スタンド（約1〜2万円）と複数本揃えると約10〜15万円前後（※参考相場）',
+        desc: '1μL（1000分の1mL）〜1000μL（1mL）というごく微量の液体を高い精度で量り取る、分子生物学実験の基本器具です。容量別に複数本を回転スタンドに立てて保管します。',
+        usage: '先端に使い捨ての専用チップを装着し、プランジャーを「第1ストップ」まで押してから液体を吸い上げ、吐き出すときは「第2ストップ」まで押し切って最後の一滴まで出し切ります。',
+        caution: '液体を吸ったまま横に倒したり逆さにすると、内部のピストンに試薬が逆流して故障・コンタミの原因になります。必ず立てた状態で扱います。',
+        camPos: [1.55, 1.85, 1.32], camLook: [1.92, 2.86, 1.02],
+      },
+      {
+        id: 'centrifuge',
+        prefixes: ['Centrifuge_'],
+        name: '卓上微量高速遠心機',
+        en: 'Desktop Microcentrifuge (MICROFUGE M-240)',
+        category: '分離・精製機器',
+        price: '約 15万〜40万円',
+        priceNote: '非冷却・卓上型。冷却機能付きモデルは約75万〜120万円以上（※参考相場）',
+        desc: '1.5mL/2.0mLマイクロチューブを毎分約15,000回転（約20,000×g）の高速で回転させ、強い遠心力によって細胞・DNA・タンパク質の沈殿（ペレット）と上清を分離する装置です。',
+        usage: 'アルミ製アングルローターにチューブをセットし、回転数（rpmまたはrcf）と時間を設定して蓋を閉め、STARTを押します。',
+        caution: '最も重要なルールは「必ず対角線上に同じ重さのチューブを向かい合わせてバランスを取ること」です。バランスが崩れると激しい振動やローター破損の原因になります。',
+        camPos: [2.05, 1.85, 1.34], camLook: [2.22, 2.76, 0.98],
+      },
+      {
+        id: 'vortex',
+        prefixes: ['VortexMixer'],
+        name: 'ボルテックスミキサー',
+        en: 'Vortex Mixer (VORTEX-MIX 2)',
+        category: '攪拌・混合機器',
+        price: '約 2万〜5.5万円',
+        priceNote: '定番のアナログ〜高耐久モデルの目安（※メーカー・仕様により変動）',
+        desc: '上部の黒いゴムカップが高速に偏心振動することで、試験管やマイクロチューブ内の液体に渦（ボルテックス）を作り、試薬や沈殿を数秒で均一に混ぜ合わせる装置です。',
+        usage: '「TOUCH」モードにして、チューブの底を黒いゴムカップに軽く押し当てると自動で振動が始まります。速度ダイヤルで強さを調整します。',
+        caution: '蓋がしっかり閉まっていないチューブやガラス管を強く押し付けすぎると、液漏れや破損につながります。DNAなど壊れやすい高分子は弱め・短時間で扱います。',
+        camPos: [2.42, 1.92, 1.24], camLook: [2.48, 2.66, 0.93],
+      },
+      {
+        id: 'balance',
+        prefixes: ['AnalyticalBalance'],
+        name: '分析天秤（精密電子天秤）',
+        en: 'Analytical Balance (SHINWA AX-220 / 0.1 mg)',
+        category: '計量機器',
+        price: '約 15万〜40万円',
+        priceNote: '最小表示0.1mgクラス。自動校正や上位機種では50万円以上になることも（※参考相場）',
+        desc: '0.0001g（0.1mg）単位という極めて高い精度で粉末試薬などの質量を測定する精密天秤です。空調の風や人の呼吸によるわずかな気流でも数値が揺れるため、3面ガラス風防で囲まれています。',
+        usage: '水準器で水平を確認し、計量皿に薬包紙や計量ボートを載せて「TARE（風袋引き）」で0.0000gにリセットしてから試薬を量り取ります。測定時はガラス扉を完全に閉めます。',
+        caution: '計量皿に直接薬品をこぼさないこと。こぼした場合は電源を切らずに付属の刷毛とラボワイプで優しく清掃し、強い衝撃や過荷重を与えないよう注意します。',
+        camPos: [2.72, 1.85, 1.28], camLook: [2.82, 2.82, 1.02],
+      },
+      {
+        id: 'gl45',
+        prefixes: ['GL45_'],
+        name: 'ホウケイ酸ガラス製メディウム瓶',
+        en: 'Borosilicate Reagent Bottle (BOROLAB GL45)',
+        category: 'ガラス容器',
+        price: '約 1,000〜2,500円 / 1本',
+        priceNote: '500mLクラスの耐熱ガラス瓶・キャップ付きの目安（※容量・メーカーにより変動）',
+        desc: '熱膨張率が低く耐熱・耐薬品性に優れたホウケイ酸ガラス3.3製の試薬・培地保存瓶です。国際規格のGL45青いポリプロピレン製スクリューキャップと液切れリングが付いています。',
+        usage: 'PBS緩衝液やLB液体培地などを調製し、オートクレーブ（高圧蒸気滅菌器）で滅菌・保存するのに広く使われます。',
+        caution: 'オートクレーブ滅菌するときは、内圧上昇による破裂を防ぐため「必ず青いキャップを半回転〜1回転ほど緩めて」入れてください！また、急冷すると割れることがあります。',
+        camPos: [3.60, 2.05, 1.32], camLook: [3.88, 3.00, 0.98],
+      },
+      {
+        id: 'racks',
+        prefixes: ['Rack_', 'TipBox_', 'SampleVial_'],
+        name: 'コニカルチューブ・チップ＆カラーラック群',
+        en: 'Conical Tubes, Microtubes & Color Racks',
+        category: '消耗品・容器',
+        price: 'ラック 約 1,000〜3,000円',
+        priceNote: '消耗品のチューブ・チップは1箱（数百本）あたり約2,000〜8,000円（※参考相場）',
+        desc: '15mL/50mL遠沈管（コニカルチューブ）や1.5mLマイクロチューブ、ピペットチップを整理・保持するための耐薬品ポリプロピレン製ラック群です。色分けによりサンプルの取り違えを防ぎます。',
+        usage: '遠心分離・培養・反応液の調製などあらゆる工程で使用します。チューブ側面と蓋の両方に、耐アルコール油性マーカーで「サンプル名・日付・氏名」を記入するのが鉄則です。',
+        caution: '同じ見た目の透明液体が多いため、ラベル未記入のチューブは事故の元になります。使用後のピペットチップや生体試料チューブは感染性廃棄物へ分別します。',
+        camPos: [3.22, 1.85, 1.30], camLook: [3.34, 2.74, 0.94],
+      },
+      {
+        id: 'miniflask',
+        prefixes: ['MiniFlask_'],
+        name: '三角フラスコ（培地・染色液調製用）',
+        en: 'Erlenmeyer Flask (Culture Media / Stain)',
+        category: 'ガラス容器',
+        price: '約 500〜1,500円 / 1本',
+        priceNote: '100〜300mLクラスの耐熱ホウケイ酸ガラス製の目安（※参考相場）',
+        desc: '底が広く口に向かってすぼまった円すい形の耐熱ガラス容器です。手首を回して液体を振っても中身がこぼれにくく、細胞培養培地（DMEM等）や染色液の調製・振とう培養に重宝します。',
+        usage: '試薬粉末と純水を入れて軽く旋回させて溶かし、必要に応じてマグネチックスターラーやアルミホイル蓋を使って滅菌・加熱します。',
+        caution: '底にヒビが入ったまま加熱・振とうすると割れて危険です。また、加熱直後はガラスが熱いため素手で持たず耐熱手袋を使います。',
+        camPos: [3.32, 2.40, 1.24], camLook: [3.55, 3.20, 0.91],
+      },
+      {
+        id: 'labwipes',
+        prefixes: ['Box_LabWipes', 'LabWipes_Tissue', 'SideDesk_LabWipes'],
+        defaultPrefix: 'Box_LabWipes',
+        perPrefixHighlight: true,
+        altViews: {
+          SideDesk_LabWipes: { pos: [1.10, 2.28, 1.15], look: [0.18, 2.38, 0.78] },
+        },
+        name: 'ラボワイプ（理化学用精密ワイパー）',
+        en: 'Precision Lab Wiper (LABWIPES S-200)',
+        category: '実験消耗品',
+        price: '約 200〜400円 / 1箱',
+        priceNote: '200枚入りの定番精密ワイパー（※まとめ買い時はさらに安価）',
+        desc: '一般的なティッシュペーパーとは異なり、紙粉（ケバ・リント）や化学的溶出物がほとんど出ないように作られた研究室定番の精密ワイピングクロスです。',
+        usage: '吸光度測定用キュベットや顕微鏡レンズの拭き取り、ピペット先端やpHメーター電極の水滴拭き取り、実験台の細かな清掃などに幅広く使われます。',
+        caution: 'レンズ類を拭くときは傷防止のため、乾拭きではなくレンズ用エタノール等で軽く湿らせて一方向に優しく拭きます。',
+        camPos: [3.75, 1.88, 1.24], camLook: [3.86, 2.52, 0.90],
+      },
+      {
+        id: 'nitrile',
+        prefixes: ['Box_Nitrile', 'Nitrile_Glove'],
+        name: 'ニトリル検査用手袋（パウダーフリー）',
+        en: 'Nitrile Examination Gloves (NITRILE PRO)',
+        category: '個人保護具（PPE）',
+        price: '約 1,000〜2,000円 / 1箱',
+        priceNote: '100枚入り（パウダーフリー・使い捨て、※厚み・仕様により変動）',
+        desc: '合成ゴム（ニトリルブタジエンゴム）製の使い捨て実験手袋です。天然ゴム（ラテックス）アレルギーを起こさず、耐薬品性・耐突刺性に優れています。',
+        usage: '薬品や生体試料を扱う前に必ず自分の手に合ったサイズ（S/M/L）を着用します。',
+        caution: '試薬が付いた手袋のままドアノブ・スマホ・PCキーボードを触らないこと！脱ぐときは外側の汚染面に素手が触れないよう、手首から裏返しながら外して廃棄します。',
+        camPos: [4.02, 1.82, 1.24], camLook: [4.08, 2.42, 0.90],
+      },
+      {
+        id: 'notebook',
+        prefixes: ['LabNotebook_'],
+        name: '実験ノート（ラボノート）',
+        en: 'Laboratory Research Notebook',
+        category: '記録・基本ツール',
+        price: '約 1,500〜3,000円 / 1冊',
+        priceNote: '糸かがり製本・通しページ番号付きの専用研究ノートの目安（※参考相場）',
+        desc: '実験の日付・目的・手順・使用試薬のロット・測定データ・失敗や気づきまでを時系列で記録する、科学の再現性と知的財産を守る最重要ツールです。',
+        usage: '改ざん防止のため「消せないボールペン」で記入し、書き間違えても修正液で消さず二重線で取り消して訂正印・日付を残します。ページを破り取るのは厳禁です。',
+        caution: '実験後に記憶でまとめて書くのではなく、実験しながらリアルタイムに条件や数値を記録する習慣をつけましょう。',
+        camPos: [3.38, 1.82, 1.28], camLook: [3.44, 2.38, 0.86],
+      },
+      {
+        id: 'timer',
+        prefixes: ['LabTimer_'],
+        name: '卓上デジタルタイマー',
+        en: 'Digital Laboratory Timer',
+        category: '計測・時間管理',
+        price: '約 1,500〜3,500円',
+        priceNote: 'カウントダウン＆カウントアップ対応・マグネット付き防滴型の目安（※参考相場）',
+        desc: '酵素反応・遠心時間・染色時間・インキュベーション時間など、秒単位の厳密な時間管理が求められる分子生物学実験に欠かせない卓上タイマーです。',
+        usage: '複数の反応を同時並行するときはチャンネル別タイマーを使い、反応開始と同時にボタンを押して時間が来たら速やかに次の操作へ移ります。',
+        caution: '試薬がついた手袋のまま操作するとボタンが汚染されるため、清潔な手袋またはラップ保護の上から押すなど衛生管理に注意します。',
+        camPos: [2.60, 1.98, 1.15], camLook: [2.66, 2.48, 0.89],
+      },
+      {
+        id: 'toolcup',
+        prefixes: ['ToolCup_', 'Tweezers_', 'Scissors_'],
+        name: 'ステンレスツールカップ＆ピンセット・ハサミ',
+        en: 'Stainless Tool Cup, Forceps & Lab Scissors',
+        category: '基本ツール',
+        price: '各 約 1,000〜3,500円',
+        priceNote: '耐薬品ステンレス製ピンセット・解剖バサミ・スタンドの目安（※参考相場）',
+        desc: 'メンブレンフィルターやゲル片、ろ紙、小型チューブの扱い、パラフィルムの切断などに使うステンレス製の精密ピンセット・実験用ハサミをまとめたツールスタンドです。',
+        usage: '目的に応じて先端の細い精密ピンセットや平型ピンセットを使い分けます。使用後はエタノールで拭き取って清潔に保管します。',
+        caution: '刃物や鋭いピンセット先端を上向きに出しすぎないこと。生体試料や酸に触れたまま放置すると腐食・コンタミの原因になります。',
+        camPos: [2.95, 2.45, 1.24], camLook: [3.12, 3.13, 0.94],
+      },
+      {
+        id: 'freezer',
+        prefixes: ['DeepFreezer_', 'Freezer_'],
+        name: '超低温槽・ディープフリーザー（-80℃）',
+        en: 'Ultra-Low Temperature Freezer (-80°C)',
+        category: '低温保存設備',
+        price: '約 180万〜350万円',
+        priceNote: '300〜700Lクラスの大型立型（小型卓上機は約50万〜70万円、※参考相場）',
+        desc: '庫内を約-80℃に保ち、RNA・酵素・プラスミドDNA・大腸菌グリセロールストック・動物細胞などの貴重な生体試料を劣化させずに長期保存する大型冷凍庫です。',
+        usage: '扉の温度点検記録表で毎日-80℃前後が維持されているか確認します。取り出すサンプルの位置（ラック番号・ボックス位置）を事前に調べてから開けます。',
+        caution: '素手で金属ラックや凍結チューブに触れると一瞬で「低温火傷（凍傷）」を起こします。必ず防寒手袋を着用し、庫内温度上昇と霜付着を防ぐため扉は手早く閉めます。',
+        camPos: [1.35, 3.85, 1.48], camLook: [1.19, 5.42, 1.32],
+      },
+      {
+        id: 'fridge',
+        prefixes: ['LabFridge_', 'Fridge_'],
+        name: '実験用冷蔵庫（4℃）',
+        en: 'Laboratory Refrigerator (4°C)',
+        category: '低温保存設備',
+        price: '約 30万〜80万円',
+        priceNote: '精密温度制御を備えた研究・薬用保冷庫の目安（※容量・防爆仕様により変動）',
+        desc: '抗体・培養培地・調製済み緩衝液・酵素反応用試薬などを4℃で冷蔵保存する実験専用冷蔵庫です。扉には温度確認・生体試料取扱の標識を掲示しています。',
+        usage: '庫内にはラベルと所有者・調製日を明記した容器を整理して保管します。開閉時間を短くして庫内温度の上昇を抑えます。',
+        caution: '実験用冷蔵庫に飲料水や食べ物を絶対に保管してはいけません（誤飲・汚染事故防止）。また、引火性有機溶媒は防爆仕様でない冷蔵庫に入れてはいけません。',
+        camPos: [4.25, 3.85, 1.45], camLook: [4.33, 5.45, 1.25],
+      },
+      {
+        id: 'whiteboard',
+        prefixes: ['Whiteboard_'],
+        name: '壁掛けホワイトボード（実験予定・PCRメモ）',
+        en: 'Laboratory Wall Whiteboard (Schedule & PCR Notes)',
+        category: '共有・管理設備',
+        price: '約 1万〜3万円',
+        priceNote: '壁掛けホーロー製（120×90cmクラス）の目安（※マグネット・マーカー別）',
+        desc: '研究室メンバー同士でPCRの反応条件、機器の予約状況、試薬の残量連絡、当番表や連絡事項をリアルタイムに共有するための大型壁掛けホワイトボードです。',
+        usage: '共通機器（遠心機・超低温槽・オートクレーブ等）のトラブル報告や、共通試薬の残りが少なくなったときの補充連絡などをすぐ書き込んで共有します。',
+        caution: '大切な実験条件や測定データは消えてしまう恐れがあるため、ホワイトボード上のメモだけで済ませず、必ず個人の実験ノートへ転記します。',
+        camPos: [3.65, 4.70, 1.52], camLook: [5.75, 4.70, 1.52],
+      },
+      {
+        id: 'fumehood',
+        prefixes: ['FumeHood_', 'Fume_'],
+        name: 'ドラフトチャンバー（局所排気装置）',
+        en: 'Chemical Fume Hood',
+        category: '安全・排気設備',
+        price: '約 150万〜250万円（本体）',
+        priceNote: '屋外への排気ダクト・配管工事費が別途数十万〜数百万円かかる場合あり（※参考相場）',
+        desc: 'クロロホルム・メタノール・強酸（塩酸・硝酸）など、人体に有害な蒸気や悪臭・引火性ガスを発生する試薬を扱うための局所排気設備です。上部ダクトから屋外へ排気します。',
+        usage: '必ず排気ファンをONにして風速計が正常であることを確認してから作業します。前面の透明ガラスサッシは作業できる最小限の高さ（通常30〜40cm程度）まで下げて使います。',
+        caution: 'ドラフト内に顔を絶対に入れないこと。また、内部に不要な試薬瓶を溜め込むと気流が乱れて排気効率が大きく落ちるため、作業後は整理整頓します。',
+        camPos: [3.65, 2.15, 1.48], camLook: [5.35, 2.12, 1.28],
+      },
+      {
+        id: 'chemcab',
+        prefixes: ['ChemCab_'],
+        name: '耐火・鍵付き薬品保管庫',
+        en: 'Lockable Chemical Safety Cabinet',
+        category: '安全・薬品管理設備',
+        price: '約 15万〜40万円',
+        priceNote: 'スチール製施錠庫の目安（耐火・防爆仕様は約40万〜80万円以上、※参考相場）',
+        desc: '毒物・劇物・危険物（引火性液体や強酸・強アルカリ）を地震時の転倒落下や盗難・誤用から守るために、施錠して厳重管理する専用スチールキャビネットです。',
+        usage: '酸とアルカリ、可燃物と酸化剤など混合危険のある薬品は必ず別の段・別庫に分け、使用前後に「薬品管理簿」へ使用量と残量を記録して必ず施錠します。',
+        caution: '鍵を差しっぱなしにしないこと。万一の地震に備え、棚には転落防止バーや耐震トレーを設置し、重量のある大きな瓶は必ず下段に置きます。',
+        camPos: [3.90, 3.50, 1.42], camLook: [5.45, 3.50, 1.15],
+      },
+      {
+        id: 'sink',
+        prefixes: ['Sink_'],
+        name: '実験用流し台＆グースネック水栓',
+        en: 'Laboratory Sink & Gooseneck Faucet',
+        category: '洗浄設備',
+        price: '約 15万〜40万円（本体）',
+        priceNote: '耐薬品ステンレス製実験用シンクの目安（※給排水工事費別）',
+        desc: '実験で使用したビーカーやフラスコなどのガラス器具を洗浄・すすぎ洗いするための専用シンクです。背の高い器具も洗いやすい高いアーチ型のグースネック水栓を備えています。',
+        usage: '中性洗剤と試験管ブラシで丁寧に洗い、水道水でよくすすいだあと、最後に純水（イオン交換水）で3回以上リンスして不純物を残さないようにします。',
+        caution: '有機溶媒・重金属・強酸強アルカリ・感染性廃液は絶対に流し台へ捨てず、西壁の「廃液分別ガイド」に従って必ず専用廃液ポリタンクへ回収します。',
+        camPos: [3.45, 4.45, 1.44], camLook: [3.42, 5.85, 0.86],
+      },
+      {
+        id: 'dryingrack',
+        prefixes: ['DryingRack_'],
+        name: 'ガラス乾燥ペグボード＆水切りラック',
+        en: 'Glassware Drying Pegboard & Dish Rack',
+        category: '洗浄・乾燥設備',
+        price: 'ペグボード 約 2万〜5万円',
+        priceNote: 'ステンレス水切りラック約1〜3万円、フラスコ・ビーカー各約500〜1,500円（※参考相場）',
+        desc: '洗浄・純水リンスを終えた三角フラスコ・ビーカー・メスシリンダーを逆さに掛けて自然乾燥させる壁掛けペグボードと水切りラックです。底部の受け皿へ水滴を逃がします。',
+        usage: 'ガラス器具をタオルで拭くと紙粉や油分が付着するため、純水ですすいだらペグピンや水切りラックへ伏せて自然乾燥（または乾燥機で乾燥）させます。',
+        caution: '乾いていないガラス器具を無理に斜め掛けすると滑り落ちて割れることがあります。奥のピンから安定する位置へ丁寧に掛けましょう。',
+        camPos: [2.75, 4.55, 1.44], camLook: [2.70, 5.95, 1.08],
+      },
+      {
+        id: 'biohazard',
+        prefixes: ['BiohazardBox_', 'TrashBin_'],
+        name: '感染性廃棄物容器（バイオハザードボックス）',
+        en: 'Biohazard Waste Container',
+        category: '廃棄・安全管理',
+        price: '約 1,000〜2,000円 / 1箱',
+        priceNote: '医療・研究用バイオハザード段ボール容器の目安（※回収・焼却処分費は別途）',
+        desc: '微生物・培養細胞・血液などの生体試料に触れたピペットチップ、チューブ、ニトリル手袋などを一般ゴミと厳密に分けて廃棄するための専用バイオハザード容器です。',
+        usage: '必要に応じてオートクレーブ滅菌を行い、規定の満杯ラインに達したら内袋と蓋を密封して専門業者または学内安全管理室へ引き渡します。',
+        caution: '注射針や割れたガラス・パスツールピペットなどの鋭利物は段ボールを突き破る危険があるため、必ずプラスチック製の「耐貫通性専用容器」へ分別します。',
+        camPos: [1.35, 2.65, 1.10], camLook: [0.35, 2.85, 0.28],
+      },
+      {
+        id: 'fireext',
+        prefixes: ['FireExt_'],
+        name: 'ABC 粉末消火器（実験室安全設備）',
+        en: 'ABC Dry Chemical Fire Extinguisher',
+        category: '防災・安全設備',
+        price: '約 5,000〜1万円',
+        priceNote: '業務用10型 ABC粉末消火器の目安（※定期点検・薬剤交換費は別途）',
+        desc: '普通火災（A）・油や有機溶媒などの油火災（B）・電気火災（C）のすべてに対応した実験室必携の消火器です。万一の際にすぐ手に取れるよう出入口ドア横に常設しています。',
+        usage: '①安全ピンを上に引き抜く → ②ホースを外して火元に向ける → ③レバーを強く握ってほうきで掃くように根元へ噴射します。',
+        caution: '実験室に入ったらまず消火器・非常口・洗眼器の場所を確認する習慣をつけましょう。天井まで燃え広がったら無理に消火せず直ちに避難・通報します。',
+        camPos: [3.55, 1.35, 1.12], camLook: [3.91, 0.18, 0.32],
+      },
+      {
+        id: 'poster',
+        prefixes: ['Poster_'],
+        name: '実験室安全ガイドライン＆廃液分別ポスター',
+        en: 'Lab Safety Guidelines & Waste Sorting Posters',
+        category: '安全掲示・ルール',
+        price: '約 1,000〜3,000円 / 枚',
+        priceNote: '耐水ラミネート掲示ポスターの目安（学内安全管理室配布の場合もあり）',
+        desc: '保護メガネ・白衣・手袋の着用ルールや、有機溶媒・重金属・酸アルカリ・感染性廃棄物の正しい分別方法を一目で確認できるよう壁面に掲示した安全ガイドです。',
+        usage: '慣れない試薬を扱う前や廃液をポリタンクへ捨てる前に、必ず分別区分（ハロゲン系／非ハロゲン系／無機廃液など）をポスターで再確認します。',
+        caution: '異なる種類の廃液を混ぜると発熱・有毒ガス発生・容器破裂を起こす危険があります。迷ったら絶対に捨てず指導教員に確認してください。',
+        camPos: [1.95, 2.98, 1.56], camLook: [0.02, 2.98, 1.64],
+      },
+    ];
+
+    function findEquipmentInfo(obj) {
+      let cur = obj;
+      while (cur) {
+        const n = cur.name || '';
+        for (const item of EQUIPMENT_DB) {
+          if (item.prefixes.some((p) => n.startsWith(p))) return item;
+        }
+        cur = cur.parent;
+      }
+      return null;
+    }
+
+    // === 超軽量ダイレクト 1 パスレンダラー（リアルタイム影・GTAO・Bloom 全撤廃） ===
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: isMobile ? 'default' : 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2.0));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.86; // Blender Cycles (exposure -0.18) 準拠の落ち着いた暗さ
+    renderer.shadowMap.enabled = false;  // Cycles フルライトマップ焼き込み済みのためリアルタイム影不要！
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdce8f4);
+
+    // === 窓外の爽やかな昼空スカイドーム（どの角度から窓を覗いても灰色や切れ目が見えない） ===
+    function addDaylightSkyDome() {
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0.00, '#7ab0e3'); // 天頂：澄んだ昼の青空
+      g.addColorStop(0.28, '#a9cef0'); // 上空：淡い青空
+      g.addColorStop(0.46, '#dcebfa'); // 窓上部：明るく爽やかな空色
+      g.addColorStop(0.54, '#f2f7fc'); // 地平線付近：柔らかな昼光白
+      g.addColorStop(0.72, '#e8f0f7'); // 下方：穏やかな明るい白霧
+      g.addColorStop(1.00, '#dce6ef');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 16, 512);
+
+      const skyTex = new THREE.CanvasTexture(c);
+      skyTex.colorSpace = THREE.SRGBColorSpace;
+      const skyGeo = new THREE.SphereGeometry(28, 32, 16);
+      const skyMat = new THREE.MeshBasicMaterial({
+        map: skyTex,
+        side: THREE.BackSide,
+        depthWrite: false,
+        toneMapped: false, // 室内の暗め露出設定でも窓外がくすんだ灰色にならない
+      });
+      const skyDome = new THREE.Mesh(skyGeo, skyMat);
+      skyDome.name = 'SkyDome_Daylight';
+      scene.add(skyDome);
+    }
+    addDaylightSkyDome();
+
+    // === 360° 研究室パノラマ HDRI 環境マップ（ガラス・ステンレスの 1 割反射専用） ===
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+
+    // アセットの配信バージョン（GLB 分離更新に合わせてキャッシュ更新）
+    const ASSET_VER = '2';
+
+    function loadEnvironmentHDRI() {
+      const rgbe = new RGBELoader();
+      rgbe.load(
+        `./assets/lab_env_360.hdr?v=${ASSET_VER}`,
+        (hdrTex) => {
+          hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+          const envRT = pmrem.fromEquirectangular(hdrTex);
+          scene.environment = envRT.texture;
+          scene.environmentIntensity = 0.72;
+          hdrTex.dispose();
+          pmrem.dispose();
+        },
+        undefined,
+        () => {
+          scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+          scene.environmentIntensity = 0.40;
+          pmrem.dispose();
+        }
+      );
+    }
+    loadEnvironmentHDRI();
+
+    // === 4 枚の Cycles フルライトマップ（UV2 専用：PC は 4K、スマホ・タブレットは自動で 2K） ===
+    const LIGHTMAP_NAMES = ['room_shell', 'bench_hero', 'furniture_large', 'props_details'];
+    const lightmaps = {};
+    const texLoader = new THREE.TextureLoader();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
+    const requestedTier = urlParams.get('lm');
+    const lmTier = (requestedTier === '4k' || requestedTier === '2k')
+      ? requestedTier
+      : (!isMobile && maxTexSize >= 4096 ? '4k' : '2k');
+
+    function configureLightmapTexture(tex) {
+      tex.flipY = false; // glTF の UV2 座標系（左上原点）と厳密一致
+      tex.channel = 1;   // TEXCOORD_1 (UV2) を明示
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      return tex;
+    }
+
+    function loadAllLightmaps() {
+      return Promise.all(
+        LIGHTMAP_NAMES.map(
+          (name) =>
+            new Promise((resolve) => {
+              texLoader.load(
+                `./assets/lightmaps/${lmTier}/lm_${name}.webp?v=${ASSET_VER}`,
+                (tex) => {
+                  lightmaps[name] = configureLightmapTexture(tex);
+                  resolve();
+                },
+                undefined,
+                () => {
+                  // 2K フォールバック
+                  texLoader.load(
+                    `./assets/lightmaps/2k/lm_${name}.webp?v=${ASSET_VER}`,
+                    (tex) => {
+                      lightmaps[name] = configureLightmapTexture(tex);
+                      resolve();
+                    },
+                    undefined,
+                    () => {
+                      console.warn(`[LM] Failed to load lm_${name}.webp`);
+                      resolve();
+                    }
+                  );
+                }
+              );
+            })
+        )
+      );
+    }
+
+    // === カメラ＆滑らか移動アニメーション管理 ===
+    const camera = new THREE.PerspectiveCamera(isMobile ? 56 : 50, window.innerWidth / window.innerHeight, 0.05, 50);
+    let yaw = 0, pitch = 0, eyeHeight = 1.48;
+
+    const PRESETS = {
+      main:  { pos: [1.12, 0.68, 1.48], look: [2.58, 4.30, 1.00] },
+      bench: { pos: [2.85, 1.48, 1.38], look: [3.28, 2.68, 0.96] },
+      sink:  { pos: [2.95, 4.10, 1.48], look: [3.15, 5.85, 1.18] },
+      fume:  { pos: [3.35, 1.95, 1.48], look: [5.35, 2.35, 1.25] },
+      door:  { pos: [4.55, 0.60, 1.52], look: [2.10, 3.80, 1.12] },
+    };
+
+    function calcTargetPose(posArr, lookArr) {
+      const pos = b2t(...posArr);
+      const look = b2t(...lookArr);
+      const dir = look.clone().sub(pos).normalize();
+      return {
+        pos,
+        yaw: Math.atan2(-dir.x, -dir.z),
+        pitch: Math.asin(THREE.MathUtils.clamp(dir.y, -0.95, 0.95)),
+      };
+    }
+
+    function shortestAngleDelta(from, to) {
+      let d = (to - from) % (Math.PI * 2);
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+
+    let camAnim = null;
+    function flyToPose(posArr, lookArr, duration = 1.0, instant = false) {
+      const target = calcTargetPose(posArr, lookArr);
+      if (instant) {
+        camAnim = null;
+        camera.position.copy(target.pos);
+        eyeHeight = target.pos.y;
+        yaw = target.yaw;
+        pitch = target.pitch;
+        updateCameraRotation();
+        return;
+      }
+      camAnim = {
+        startTime: performance.now(),
+        duration: duration * 1000,
+        fromPos: camera.position.clone(),
+        toPos: target.pos,
+        fromYaw: yaw,
+        deltaYaw: shortestAngleDelta(yaw, target.yaw),
+        fromPitch: pitch,
+        toPitch: target.pitch,
+      };
+    }
+
+    function updateCameraRotation() {
+      camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+    }
+
+    // === マテリアル最適化キャッシュ＆ハイブリッド変換 ===
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    const interactiveMeshes = [];
+    const matCache = new Map();
+
+    function convertMaterialForDualUV(origMat, lmGroup, renderKind, hasUV2) {
+      if (!origMat) return origMat;
+      const mn = origMat.name || '';
+      const cacheKey = `${origMat.uuid}|${lmGroup}|${renderKind}|${hasUV2 ? 1 : 0}`;
+      if (matCache.has(cacheKey)) return matCache.get(cacheKey);
+
+      let outMat;
+      const lmTex = hasUV2 ? (lightmaps[lmGroup] || null) : null;
+
+      if (renderKind === 'glass' || mn.includes('Glass') || mn.includes('Borosilicate') || mn.includes('Liquid') || mn.includes('Smoke_Poly')) {
+        // ガラス・液体・半透明樹脂: スマホでも超軽量な環境反射＋アルファ透過
+        const isAmber = mn.includes('Amber');
+        const isSmoke = mn.includes('Smoke');
+        const isWinGlass = mn.includes('Window_Glass');
+        const isLiquid = mn.includes('Liquid') || mn.includes('Media') || mn.includes('Stain') || mn.includes('Reagent') || mn.includes('Soap');
+        const isPoly = mn.includes('PP_Translucent') || mn.includes('Rack_') || mn.includes('TrashBag') || mn.includes('Clear_Storage') || mn.includes('ClearFile');
+        outMat = new THREE.MeshStandardMaterial({
+          name: mn,
+          color: isAmber
+            ? new THREE.Color(0x522208)
+            : isSmoke
+              ? new THREE.Color(0x4e5660)
+              : (isLiquid || isPoly)
+                ? origMat.color.clone()
+                : new THREE.Color(0xeef8ff),
+          roughness: isPoly ? 0.28 : (isAmber ? 0.07 : 0.04),
+          metalness: isPoly ? 0.0 : 0.06,
+          transparent: true,
+          opacity: isWinGlass ? 0.09 : isAmber ? 0.68 : isSmoke ? 0.56 : isLiquid ? 0.55 : isPoly ? 0.48 : 0.22,
+          envMapIntensity: isWinGlass ? 0.55 : isPoly ? 0.85 : 1.55,
+          depthWrite: false,
+          side: origMat.side,
+        });
+      } else if (mn.includes('CampusOutside')) {
+        // 旧窓外プレートは非表示にし、後ろの360°昼空スカイドームをシームレスに見せる
+        outMat = new THREE.MeshBasicMaterial({ name: mn, visible: false });
+      } else if (renderKind === 'emissive' || mn.includes('LED_Diffuser') || mn.includes('Freezer_LED') || mn.includes('_LCD') || mn.includes('Centrifuge_Panel')) {
+        // 自発光面: 超軽量 Unlit（AgX トーンマッピングで自然に柔らかく光る）
+        const emColor = mn.includes('LED_Diffuser')
+          ? new THREE.Color(1.45, 1.48, 1.56)
+          : mn.includes('Freezer_LED')
+            ? new THREE.Color(1.6, 0.28, 0.22)
+            : mn.includes('CampusOutside')
+              ? new THREE.Color(1.15, 1.18, 1.22)
+              : new THREE.Color(1.12, 1.15, 1.18);
+        outMat = new THREE.MeshBasicMaterial({
+          name: mn,
+          map: origMat.emissiveMap || origMat.map || null,
+          color: (origMat.emissiveMap || origMat.map) ? emColor : (origMat.emissive?.getHex() ? origMat.emissive.clone().multiplyScalar(1.4) : emColor),
+          side: origMat.side,
+          toneMapped: true,
+        });
+      } else if (renderKind === 'metal') {
+        // 高光沢金属（ステンレス流し台・水栓・アルミ・クローム）: 360° HDRI 鏡面反射＋Cycles UV2 ライトマップ
+        outMat = origMat.clone();
+        if (lmTex) {
+          outMat.lightMap = lmTex;
+          outMat.lightMapIntensity = LM_INTENSITY * 0.92;
+        }
+        outMat.envMapIntensity = 0.82;
+      } else {
+        // 不透明拡散（部屋の約 9 割）: UV1 高精細 Albedo × UV2 Cycles フルライトマップ（リアルタイム光源計算ゼロ！）
+        outMat = new THREE.MeshBasicMaterial({
+          name: mn,
+          map: origMat.map || null,
+          color: origMat.color ? origMat.color.clone() : new THREE.Color(0xffffff),
+          lightMap: lmTex,
+          lightMapIntensity: lmTex ? LM_INTENSITY : 1.0,
+          transparent: origMat.transparent || false,
+          opacity: origMat.opacity ?? 1.0,
+          alphaTest: origMat.alphaTest || 0,
+          side: origMat.side,
+          toneMapped: true,
+        });
+      }
+
+      matCache.set(cacheKey, outMat);
+      return outMat;
+    }
+
+    async function loadLabScene() {
+      loaderEl.style.display = 'flex';
+      loaderBar.style.width = '10%';
+      loaderText.textContent = `Cycles ${lmTier.toUpperCase()} ライトマップ（4枚）と 3D 研究室を読み込み中...`;
+
+      // ライトマップ 4 枚を並列先読み
+      await loadAllLightmaps();
+      loaderBar.style.width = '35%';
+
+      gltfLoader.load(
+        `./assets/lab_main.glb?v=${ASSET_VER}`,
+        (gltf) => {
+          const root = gltf.scene;
+          let meshCount = 0;
+
+          root.traverse((obj) => {
+            if (!obj.isMesh) return;
+            meshCount++;
+
+            // 親ノードまたは自身から glTF extras (lmGroup / renderKind) を取得
+            const lmGroup = obj.userData?.lmGroup || obj.parent?.userData?.lmGroup || 'props_details';
+            const renderKind = obj.userData?.renderKind || obj.parent?.userData?.renderKind || 'opaque';
+            const hasUV2 = Boolean(obj.geometry && obj.geometry.attributes && obj.geometry.attributes.uv1);
+
+            if (findEquipmentInfo(obj)) {
+              interactiveMeshes.push(obj);
+            }
+
+            if (Array.isArray(obj.material)) {
+              obj.material = obj.material.map((m) => convertMaterialForDualUV(m, lmGroup, renderKind, hasUV2));
+            } else {
+              obj.material = convertMaterialForDualUV(obj.material, lmGroup, renderKind, hasUV2);
+            }
+          });
+
+          scene.add(root);
+          loaderBar.style.width = '100%';
+          setTimeout(() => { loaderEl.style.display = 'none'; }, 140);
+          statusBadge.textContent = `フルベイク ${lmTier.toUpperCase()} (${meshCount}メッシュ / ${EQUIPMENT_DB.length}種解説)`;
+        },
+        (xhr) => {
+          if (xhr.total > 0) {
+            loaderBar.style.width = `${35 + Math.round((xhr.loaded / xhr.total) * 63)}%`;
+          }
+        },
+        (err) => {
+          console.error(err);
+          loaderText.textContent = '読み込みエラー: ローカルHTTPサーバー経由で開いてください';
+          statusBadge.textContent = 'GLB読込失敗';
+        }
+      );
+    }
+
+    // === 選択器具のハイブリッド縁取り強調（ポストプロセス不使用・スマホ60fps維持） ===
+    const outlineGroup = new THREE.Group();
+    outlineGroup.name = 'SelectionOutlineGroup';
+    outlineGroup.visible = false;
+    scene.add(outlineGroup);
+
+    const smoothGeoCache = new WeakMap();
+    function getSmoothOutlineGeometry(origGeo) {
+      if (smoothGeoCache.has(origGeo)) return smoothGeoCache.get(origGeo);
+      const posAttr = origGeo.attributes.position;
+      const normAttr = origGeo.attributes.normal;
+      if (!posAttr || !normAttr) return origGeo;
+
+      // 同一空間座標の頂点法線を平均化し、箱型など鋭角エッジの角割れを防止
+      const acc = new Map();
+      const count = posAttr.count;
+      for (let i = 0; i < count; i++) {
+        const key = `${Math.round(posAttr.getX(i) * 10000)},${Math.round(posAttr.getY(i) * 10000)},${Math.round(posAttr.getZ(i) * 10000)}`;
+        let v = acc.get(key);
+        if (!v) {
+          v = [0, 0, 0];
+          acc.set(key, v);
+        }
+        v[0] += normAttr.getX(i);
+        v[1] += normAttr.getY(i);
+        v[2] += normAttr.getZ(i);
+      }
+
+      const smoothNormals = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const key = `${Math.round(posAttr.getX(i) * 10000)},${Math.round(posAttr.getY(i) * 10000)},${Math.round(posAttr.getZ(i) * 10000)}`;
+        const v = acc.get(key);
+        const len = Math.hypot(v[0], v[1], v[2]);
+        if (len > 1e-5) {
+          smoothNormals[i * 3] = v[0] / len;
+          smoothNormals[i * 3 + 1] = v[1] / len;
+          smoothNormals[i * 3 + 2] = v[2] / len;
+        } else {
+          smoothNormals[i * 3] = normAttr.getX(i);
+          smoothNormals[i * 3 + 1] = normAttr.getY(i);
+          smoothNormals[i * 3 + 2] = normAttr.getZ(i);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', posAttr);
+      geo.setAttribute('normal', new THREE.BufferAttribute(smoothNormals, 3));
+      if (origGeo.index) geo.setIndex(origGeo.index);
+      smoothGeoCache.set(origGeo, geo);
+      return geo;
+    }
+
+    // 不透明・金属用：距離連動の裏面法線押し出しアウトライン
+    const outlineOpaqueMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x58d4ff) },
+        uAlpha: { value: 0.92 },
+        uThickness: { value: 0.0046 },
+      },
+      vertexShader: `
+        uniform float uThickness;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vec3 wn = normalize(mat3(modelMatrix) * normal);
+          float dist = length(cameraPosition - wp.xyz);
+          float offset = clamp(dist * uThickness, 0.0024, 0.018);
+          wp.xyz += wn * offset;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uAlpha;
+        void main() {
+          gl_FragColor = vec4(uColor, uAlpha);
+        }
+      `,
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false,
+    });
+
+    // ガラス・透過用：透明感を保ったまま輪郭フチだけ光るフレネル・リム縁取り
+    const outlineGlassMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x70e0ff) },
+        uAlpha: { value: 0.90 },
+      },
+      vertexShader: `
+        varying vec3 vWorldNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uAlpha;
+        varying vec3 vWorldNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float rim = 1.0 - abs(dot(normalize(vWorldNormal), normalize(vViewDir)));
+          float edge = smoothstep(0.42, 0.90, rim);
+          if (edge < 0.03) discard;
+          gl_FragColor = vec4(uColor, edge * uAlpha * 0.92);
+        }
+      `,
+      side: THREE.FrontSide,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+
+    // 平面カード（壁面ポスター等）用：UV 外周を太くクッキリ額縁ハイライトするシェーダー（文字視認性維持）
+    const outlinePosterMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x58d4ff) },
+        uAlpha: { value: 0.96 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vec3 wn = normalize(mat3(modelMatrix) * normal);
+          // 壁・ポスター面との Z-fighting を防ぐため手前へ 4mm 浮かせる
+          wp.xyz += wn * 0.004;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uAlpha;
+        varying vec2 vUv;
+        void main() {
+          float d = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+          if (d > 0.036) discard;
+          gl_FragColor = vec4(uColor, uAlpha);
+        }
+      `,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false,
+    });
+
+    let highlightedKey = null;
+
+    function clearHighlight() {
+      highlightedKey = null;
+      outlineGroup.clear();
+      outlineGroup.visible = false;
+    }
+
+    function getEquipNodeName(obj) {
+      let cur = obj;
+      while (cur) {
+        const n = cur.name || '';
+        for (const item of EQUIPMENT_DB) {
+          if (item.prefixes.some((p) => n.startsWith(p))) return n;
+        }
+        cur = cur.parent;
+      }
+      return obj?.name || '';
+    }
+
+    function highlightEquipment(item, targetPrefix = null) {
+      if (!item) {
+        clearHighlight();
+        return;
+      }
+      const activePrefix = item.perPrefixHighlight ? (targetPrefix || item.defaultPrefix || item.prefixes[0]) : null;
+      const key = `${item.id}:${activePrefix || '*'}`;
+      if (highlightedKey === key && outlineGroup.visible) return;
+      clearHighlight();
+      highlightedKey = key;
+
+      for (const srcMesh of interactiveMeshes) {
+        const info = findEquipmentInfo(srcMesh);
+        if (!info || info.id !== item.id) continue;
+        const nodeName = getEquipNodeName(srcMesh);
+        // ラボワイプのように同製品が離れた複数箇所にある場合は、タップされた側の箱だけ縁取る
+        if (activePrefix && !nodeName.startsWith(activePrefix)) continue;
+
+        const rk = srcMesh.userData?.renderKind || srcMesh.parent?.userData?.renderKind || 'opaque';
+        // LCD・LED 自発光面は文字の可読性を守るため縁取り対象から除外
+        if (rk === 'emissive') continue;
+
+        srcMesh.updateWorldMatrix(true, false);
+        const isFlatCard = nodeName.startsWith('Poster_');
+        if (isFlatCard) {
+          const card = new THREE.Mesh(srcMesh.geometry, outlinePosterMat);
+          card.matrixAutoUpdate = false;
+          card.matrix.copy(srcMesh.matrixWorld);
+          card.renderOrder = 13;
+          card.frustumCulled = false;
+          outlineGroup.add(card);
+          continue;
+        }
+
+        const isGlass = rk === 'glass';
+        const geo = isGlass ? srcMesh.geometry : getSmoothOutlineGeometry(srcMesh.geometry);
+        const mat = isGlass ? outlineGlassMat : outlineOpaqueMat;
+        const m = new THREE.Mesh(geo, mat);
+        m.matrixAutoUpdate = false;
+        m.matrix.copy(srcMesh.matrixWorld);
+        m.renderOrder = isGlass ? 12 : 10;
+        m.frustumCulled = false;
+        outlineGroup.add(m);
+      }
+      outlineGroup.visible = outlineGroup.children.length > 0;
+    }
+
+    // === 器具解説パネル＆図鑑UI制御 ===
+    const infoPanel = document.getElementById('info-panel');
+    const catalogPanel = document.getElementById('catalog-panel');
+    const catalogList = document.getElementById('catalog-list');
+
+    function closeInfoPanel() {
+      infoPanel.classList.remove('open');
+      clearHighlight();
+    }
+
+    function showEquipmentInfo(item, moveCamera = true, clickedObj = null) {
+      document.getElementById('info-cat').textContent = item.category;
+      document.getElementById('info-title').textContent = item.name;
+      document.getElementById('info-en').textContent = item.en;
+      document.getElementById('info-price').textContent = item.price || '—';
+      document.getElementById('info-price-note').textContent = item.priceNote || '';
+      document.getElementById('info-desc').textContent = item.desc;
+      document.getElementById('info-usage').textContent = item.usage;
+      document.getElementById('info-caution').textContent = item.caution;
+      // スマホ時は図鑑を自動で閉じて解説シートを見やすくする
+      if (window.innerWidth <= 720) {
+        catalogPanel.classList.remove('open');
+        document.getElementById('btn-catalog').classList.remove('active');
+      }
+      infoPanel.classList.add('open');
+
+      // クリックされた実オブジェクトに応じた個別プレフィックス＆視点切替（例：左サイドデスクのラボワイプ）
+      let matchedPrefix = null;
+      if (clickedObj && item.perPrefixHighlight) {
+        const nm = getEquipNodeName(clickedObj);
+        matchedPrefix = item.prefixes.find((p) => nm.startsWith(p)) || null;
+      }
+      highlightEquipment(item, matchedPrefix);
+
+      const alt = matchedPrefix && item.altViews ? item.altViews[matchedPrefix] : null;
+      const targetPos = alt ? alt.pos : item.camPos;
+      const targetLook = alt ? alt.look : item.camLook;
+      if (moveCamera && targetPos && targetLook) {
+        if (window.innerWidth <= 720) {
+          // モバイル縦画面では下半分にボトムシートが出るため、少し引いて下向きにずらし対象を画面上半分のど真ん中へ収める
+          const p = targetPos;
+          const l = targetLook;
+          const dx = p[0] - l[0], dy = p[1] - l[1], dz = p[2] - l[2];
+          const mobilePos = [l[0] + dx * 1.24, l[1] + dy * 1.24, Math.min(2.25, l[2] + dz * 1.15 + 0.08)];
+          const mobileLook = [l[0], l[1], Math.max(0.20, l[2] - 0.24)];
+          flyToPose(mobilePos, mobileLook, 1.0);
+        } else {
+          flyToPose(targetPos, targetLook, 1.0);
+        }
+      }
+    }
+
+    EQUIPMENT_DB.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.className = 'cat-item';
+      btn.innerHTML = `<span class="ci-name">${item.name}</span><span class="ci-tag">${item.category}</span>`;
+      btn.addEventListener('click', () => showEquipmentInfo(item, true));
+      catalogList.appendChild(btn);
+    });
+
+    document.getElementById('info-close').addEventListener('click', closeInfoPanel);
+    document.getElementById('btn-catalog').addEventListener('click', () => {
+      const willOpen = !catalogPanel.classList.contains('open');
+      if (willOpen && window.innerWidth <= 720) closeInfoPanel();
+      catalogPanel.classList.toggle('open', willOpen);
+      document.getElementById('btn-catalog').classList.toggle('active', willOpen);
+    });
+    document.getElementById('cat-close').addEventListener('click', () => {
+      catalogPanel.classList.remove('open');
+      document.getElementById('btn-catalog').classList.remove('active');
+    });
+
+    // 照明の明るさスライダー
+    const expSlider = document.getElementById('exposure-slider');
+    const expVal = document.getElementById('exposure-val');
+    expSlider.addEventListener('input', () => {
+      const v = parseFloat(expSlider.value);
+      renderer.toneMappingExposure = v;
+      expVal.textContent = v.toFixed(2);
+    });
+
+    // 下部視点ボタン（滑らか移動）
+    document.querySelectorAll('#hud-bottom .btn[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.view;
+        const p = PRESETS[key];
+        if (!p) return;
+        flyToPose(p.pos, p.look, 0.95);
+        document.querySelectorAll('#hud-bottom .btn').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    // === PC マウス ＋ スマホ マルチタッチ（1本指見回し・タップ解説・2本指ピンチ前後移動） ===
+    const dom = renderer.domElement;
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const activePointers = new Map();
+
+    let isDragging = false;
+    let downX = 0, downY = 0, lastX = 0, lastY = 0, movedDist = 0;
+    let pinchPrevDist = 0;
+
+    function clampPosition() {
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, 0.35, 5.45);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -5.85, -0.35);
+      camera.position.y = THREE.MathUtils.clamp(eyeHeight, 0.75, 2.35);
+    }
+
+    function moveForward(step) {
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      forward.y = 0;
+      if (forward.lengthSq() > 1e-6) {
+        forward.normalize();
+        camera.position.addScaledVector(forward, step);
+        clampPosition();
+      }
+    }
+
+    function pickEquipmentHitAt(clientX, clientY) {
+      if (interactiveMeshes.length === 0) return null;
+      const rect = dom.getBoundingClientRect();
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      if (hits.length === 0) return null;
+      const info = findEquipmentInfo(hits[0].object);
+      return info ? { info, obj: hits[0].object } : null;
+    }
+
+    dom.addEventListener('pointerdown', (e) => {
+      dom.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        isDragging = true;
+        downX = lastX = e.clientX;
+        downY = lastY = e.clientY;
+        movedDist = 0;
+        pinchPrevDist = 0;
+      } else if (activePointers.size === 2) {
+        isDragging = false;
+        camAnim = null;
+        const pts = Array.from(activePointers.values());
+        pinchPrevDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+
+    dom.addEventListener('pointermove', (e) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      // 2 本指ピンチで滑らか前後移動（スマホ・タブレット向け）
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (pinchPrevDist > 0) {
+          const delta = (dist - pinchPrevDist) * 0.012;
+          moveForward(delta);
+        }
+        pinchPrevDist = dist;
+        return;
+      }
+
+      if (isDragging && activePointers.size === 1) {
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        movedDist += Math.hypot(dx, dy);
+        if (movedDist > 5) {
+          camAnim = null; // ユーザー操作でカメラ自動移動を即座に引き継ぎ
+          const sens = e.pointerType === 'touch' ? 0.0042 : 0.0032;
+          yaw -= dx * sens;
+          pitch = THREE.MathUtils.clamp(pitch - dy * sens, -1.25, 1.25);
+          updateCameraRotation();
+        }
+        hoverTip.style.display = 'none';
+        return;
+      }
+
+      // PC マウスホバー時のツールチップ表示
+      if (e.pointerType === 'mouse' && activePointers.size === 0) {
+        const hit = pickEquipmentHitAt(e.clientX, e.clientY);
+        if (hit) {
+          hoverTip.innerHTML = `${hit.info.name}<span class="sub">クリックで解説＆ズーム</span>`;
+          hoverTip.style.left = `${e.clientX}px`;
+          hoverTip.style.top = `${e.clientY}px`;
+          hoverTip.style.display = 'block';
+          dom.style.cursor = 'pointer';
+        } else {
+          hoverTip.style.display = 'none';
+          dom.style.cursor = 'grab';
+        }
+      }
+    });
+
+    function onPointerEnd(e) {
+      const wasSingleTap = isDragging && activePointers.size === 1 && movedDist < 9;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) pinchPrevDist = 0;
+      if (activePointers.size === 0) isDragging = false;
+
+      if (wasSingleTap) {
+        const hit = pickEquipmentHitAt(e.clientX, e.clientY);
+        if (hit) {
+          showEquipmentInfo(hit.info, true, hit.obj);
+        }
+      }
+    }
+    dom.addEventListener('pointerup', onPointerEnd);
+    dom.addEventListener('pointercancel', onPointerEnd);
+
+    // ホイール前後移動（PC 用）
+    dom.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camAnim = null;
+      moveForward(-Math.sign(e.deltaY) * 0.28);
+    }, { passive: false });
+
+    // キーボード移動（PC 用）＆ Escape で解説パネルと縁取りを解除
+    const keys = new Set();
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && infoPanel.classList.contains('open')) {
+        closeInfoPanel();
+        return;
+      }
+      keys.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+    // リサイズ対応
+    window.addEventListener('resize', () => {
+      const mobileNow = window.innerWidth <= 720;
+      if (mobileNow && catalogPanel.classList.contains('open') && infoPanel.classList.contains('open')) {
+        catalogPanel.classList.remove('open');
+        document.getElementById('btn-catalog').classList.remove('active');
+      }
+      camera.fov = mobileNow ? 56 : 50;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileNow ? 1.5 : 2.0));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // === 初期視点セット＆モデル読み込み開始 ===
+    flyToPose(PRESETS.main.pos, PRESETS.main.look, 0, true);
+    document.querySelector('#hud-bottom .btn[data-view="main"]')?.classList.add('active');
+    loadLabScene();
+
+    // === アニメーションループ（超軽量ダイレクト 1 パス描画） ===
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+
+      if (camAnim) {
+        const t = Math.min(1.0, (performance.now() - camAnim.startTime) / camAnim.duration);
+        // Cubic Ease-In-Out による滑らかカメラ移動
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, ease);
+        eyeHeight = camera.position.y;
+        yaw = camAnim.fromYaw + camAnim.deltaYaw * ease;
+        pitch = THREE.MathUtils.lerp(camAnim.fromPitch, camAnim.toPitch, ease);
+        updateCameraRotation();
+        if (t >= 1.0) camAnim = null;
+      } else if (keys.size > 0) {
+        const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 2.6 : 1.35) * dt;
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        fwd.y = 0; fwd.normalize();
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        right.y = 0; right.normalize();
+        if (keys.has('KeyW') || keys.has('ArrowUp')) camera.position.addScaledVector(fwd, speed);
+        if (keys.has('KeyS') || keys.has('ArrowDown')) camera.position.addScaledVector(fwd, -speed);
+        if (keys.has('KeyD') || keys.has('ArrowRight')) camera.position.addScaledVector(right, speed);
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) camera.position.addScaledVector(right, -speed);
+        if (keys.has('KeyE')) eyeHeight += speed * 0.7;
+        if (keys.has('KeyQ')) eyeHeight -= speed * 0.7;
+        clampPosition();
+      }
+
+      // 選択中の縁取りを穏やかに呼吸させるパルス演出
+      if (outlineGroup.visible) {
+        const pulse = 0.78 + 0.20 * Math.sin(performance.now() * 0.0038);
+        outlineOpaqueMat.uniforms.uAlpha.value = pulse;
+        outlineGlassMat.uniforms.uAlpha.value = pulse;
+        outlinePosterMat.uniforms.uAlpha.value = pulse;
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
