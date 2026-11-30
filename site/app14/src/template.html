@@ -49,6 +49,15 @@ body{
 @supports (height:100dvh){
   .stage{width:min(100%, max(300px, calc((100dvh - 240px) * 16 / 9)))}
 }
+/* 字幕非表示モード（ENABLE_SUBTITLES = false）：字幕枠とボタンを隠し、浮いた高さ分だけ動画を拡大する */
+body.no-subtitles .subtitle,
+body.no-subtitles #fsSubBtn{display:none !important}
+body.no-subtitles .stage{
+  width:min(100%, max(300px, calc((100vh - 170px) * 16 / 9)));
+}
+@supports (height:100dvh){
+  body.no-subtitles .stage{width:min(100%, max(300px, calc((100dvh - 170px) * 16 / 9)))}
+}
 #stage{
   position:absolute; left:0; top:0; display:block; width:100%; height:auto; aspect-ratio:16/9;
   touch-action:auto; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
@@ -512,6 +521,14 @@ body.is-fs-waiting .stage-center-hud{opacity:0; visibility:hidden; pointer-event
       width:min(100%, max(320px, calc((100dvh - 76px) * 16 / 9)));
     }
   }
+  body.no-subtitles:not(.is-fs) .stage{
+    width:min(100%, max(320px, calc((100vh - 54px) * 16 / 9)));
+  }
+  @supports (height:100dvh){
+    body.no-subtitles:not(.is-fs) .stage{
+      width:min(100%, max(320px, calc((100dvh - 54px) * 16 / 9)));
+    }
+  }
   body:not(.is-fs) .stage.overlay-open{
     width:100%; min-height:calc(100vh - 50px); min-height:calc(100dvh - 50px);
     aspect-ratio:auto;
@@ -549,14 +566,14 @@ body.is-fs .stage{
   }
 }
 /* 全画面＋字幕 ON 時は下端に字幕専用の余白を確保し、図の下端・グラフ軸が字幕で隠れないようにする */
-body.is-fs:not(.is-fs-sub-off):not(.is-fs-waiting) .stage-wrap{
+body.is-fs:not(.no-subtitles):not(.is-fs-sub-off):not(.is-fs-waiting) .stage-wrap{
   padding-bottom:calc(env(safe-area-inset-bottom) + 40px);
 }
-body.is-fs:not(.is-fs-sub-off):not(.is-fs-waiting) .stage{
+body.is-fs:not(.no-subtitles):not(.is-fs-sub-off):not(.is-fs-waiting) .stage{
   width:min(100%, calc((100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 40px) * 16 / 9));
 }
 @supports (height:100dvh){
-  body.is-fs:not(.is-fs-sub-off):not(.is-fs-waiting) .stage{
+  body.is-fs:not(.no-subtitles):not(.is-fs-sub-off):not(.is-fs-waiting) .stage{
     width:min(100%, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 40px) * 16 / 9));
   }
 }
@@ -666,6 +683,142 @@ body:not(.is-fs) #fsSubBtn{display:none}
 @media (prefers-reduced-motion: reduce){
   .btn,.ctrl,.stage-play,.stage-fs,body.is-fs .top,body.is-fs .subtitle,body.is-fs .seek,body.is-fs .controls{transition:none}
 }
+/* ---- 起動時の単元選択画面（#start）：PC・スマホ・縦横すべて画面いっぱいに選択肢テーブルを広げる ---- */
+body.is-unit-select .app{
+  max-width:none; width:100%; min-height:100vh; min-height:100dvh;
+  padding:calc(env(safe-area-inset-top) + 10px) max(12px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 10px) max(12px, env(safe-area-inset-left));
+  gap:6px;
+}
+body.is-unit-select .top{display:none !important}
+body.is-unit-select .stage-wrap{
+  flex:1 1 auto; display:flex; align-items:stretch; justify-content:stretch;
+  width:100%; min-height:0;
+}
+body.is-unit-select .stage,
+body.is-unit-select .stage.overlay-open{
+  flex:1 1 auto; width:100% !important; max-width:none; min-height:0 !important;
+  aspect-ratio:auto !important; border:none; border-radius:0; box-shadow:none;
+  background:transparent; overflow:visible; display:flex; flex-direction:column;
+}
+body.is-unit-select #stage{display:none}
+body.is-unit-select #start{
+  position:static; inset:auto; flex:1 1 auto;
+  display:flex; flex-direction:column; align-items:stretch; justify-content:stretch;
+  padding:0; background:transparent; backdrop-filter:none; overflow:visible;
+}
+body.is-unit-select #start .overlay__card{
+  width:100%; max-width:none; max-height:none; flex:1 1 auto;
+  overflow:visible; padding:0; gap:8px;
+  display:flex; flex-direction:column; align-items:stretch;
+}
+body.is-unit-select #start .overlay__card > h2{
+  width:auto; max-width:none; margin:0;
+  font-size:clamp(16px, 2.2vw, 24px); line-height:1.3; text-align:center;
+}
+body.is-unit-select #start .overlay__card > p{
+  width:auto; max-width:none; margin:0;
+  font-size:clamp(11.5px, 1.25vw, 14px); line-height:1.45; text-align:center;
+}
+body.is-unit-select .unit-cards{
+  flex:1 1 auto; width:100%; margin-top:2px;
+  display:grid; grid-template-columns:repeat(5, minmax(0, 1fr));
+  grid-auto-rows:minmax(min-content, 1fr);
+  gap:clamp(6px, 0.9vw, 12px);
+  align-content:stretch; justify-content:stretch;
+}
+body.is-unit-select .unit-card{
+  width:100%; height:100%;
+  flex-direction:column; align-items:center; justify-content:center; text-align:center;
+  padding:clamp(8px, 1.1vw, 14px) clamp(6px, 0.9vw, 12px);
+  gap:4px;
+}
+body.is-unit-select .unit-card__icon{width:clamp(42px, 5vw, 66px)}
+body.is-unit-select .unit-card__name{font-size:clamp(13.5px, 1.45vw, 18px)}
+body.is-unit-select .unit-card__sub{
+  font-size:clamp(10.5px, 1.05vw, 13px); white-space:normal; overflow:visible; text-overflow:clip;
+}
+body.is-unit-select .unit-card__meta{font-size:clamp(10px, 0.95vw, 11.5px)}
+body.is-unit-select .unit-card__badge{
+  position:absolute; top:5px; right:6px; margin-top:0; font-size:9.5px;
+}
+body.is-unit-select .controls{
+  justify-content:flex-end; padding:0; gap:4px;
+}
+@media (min-width:1440px){
+  body.is-unit-select .unit-cards{grid-template-columns:repeat(6, minmax(0, 1fr))}
+}
+@media (max-width:1023px){
+  body.is-unit-select .unit-cards{grid-template-columns:repeat(4, minmax(0, 1fr))}
+}
+@media (max-width:860px) and (orientation:portrait){
+  body.is-unit-select .unit-cards{grid-template-columns:repeat(3, minmax(0, 1fr))}
+}
+@media (max-width:679px){
+  body.is-unit-select .app{
+    padding:calc(env(safe-area-inset-top) + 8px) max(8px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 10px) max(8px, env(safe-area-inset-left));
+    gap:6px;
+  }
+  body.is-unit-select .unit-cards,
+  body.is-unit-select .unit-cards.is-many{
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    grid-auto-rows:auto;
+    align-content:start;
+    gap:7px;
+  }
+  body.is-unit-select .unit-card,
+  body.is-unit-select .unit-cards.is-many .unit-card{
+    flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    padding:10px 7px 9px; gap:3px;
+  }
+  body.is-unit-select .unit-card__icon,
+  body.is-unit-select .unit-cards.is-many .unit-card__icon{width:40px}
+  body.is-unit-select .unit-card__text,
+  body.is-unit-select .unit-cards.is-many .unit-card__text{flex:0 1 auto; width:100%}
+  body.is-unit-select .unit-card__name,
+  body.is-unit-select .unit-cards.is-many .unit-card__name{font-size:13.5px}
+  body.is-unit-select .unit-card__sub,
+  body.is-unit-select .unit-cards.is-many .unit-card__sub{
+    font-size:10.5px; line-height:1.3; white-space:normal; overflow:visible; text-overflow:clip;
+  }
+  body.is-unit-select .unit-card__badge{position:absolute; top:4px; right:5px; font-size:8.5px; padding:1px 4px}
+}
+@media (max-width:340px){
+  body.is-unit-select .unit-cards,
+  body.is-unit-select .unit-cards.is-many{grid-template-columns:minmax(0, 1fr)}
+}
+@media (max-height:520px) and (orientation:landscape){
+  body.is-unit-select .app{
+    padding:calc(env(safe-area-inset-top) + 4px) max(8px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 6px) max(8px, env(safe-area-inset-left));
+    gap:4px;
+  }
+  body.is-unit-select #start .overlay__card{gap:4px}
+  body.is-unit-select #start .overlay__card > h2{font-size:15px}
+  body.is-unit-select #start .overlay__card > p{font-size:11px; line-height:1.3}
+  body.is-unit-select .unit-cards,
+  body.is-unit-select .unit-cards.is-many{
+    grid-template-columns:repeat(6, minmax(0, 1fr));
+    grid-auto-rows:minmax(min-content, 1fr);
+    align-content:stretch;
+    gap:5px;
+  }
+  body.is-unit-select .unit-card,
+  body.is-unit-select .unit-cards.is-many .unit-card{
+    flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    padding:5px 4px; gap:2px; border-radius:9px;
+  }
+  body.is-unit-select .unit-card__icon,
+  body.is-unit-select .unit-cards.is-many .unit-card__icon{width:30px}
+  body.is-unit-select .unit-card__name,
+  body.is-unit-select .unit-cards.is-many .unit-card__name{font-size:12px}
+  body.is-unit-select .unit-card__sub,
+  body.is-unit-select .unit-cards.is-many .unit-card__sub{font-size:9.5px; line-height:1.22; white-space:normal}
+  body.is-unit-select .unit-card__meta{font-size:9px}
+  body.is-unit-select .unit-card__badge{position:absolute; top:2px; right:3px; font-size:8px; padding:0 3px}
+}
+@media (max-height:520px) and (orientation:landscape) and (max-width:740px){
+  body.is-unit-select .unit-cards,
+  body.is-unit-select .unit-cards.is-many{grid-template-columns:repeat(5, minmax(0, 1fr))}
+}
 </style>
 </head>
 <body>
@@ -770,11 +923,6 @@ body:not(.is-fs) #fsSubBtn{display:none}
               </span>
             </button>
           </div>
-          <label class="unit-novoice" for="startNoVoice">
-            <input id="startNoVoice" type="checkbox">
-            読み上げなしで見る
-          </label>
-          <p class="overlay__note">音声が使えない環境でも、字幕で最後まで進みます。</p>
         </div>
       </div>
 
@@ -831,10 +979,6 @@ body:not(.is-fs) #fsSubBtn{display:none}
     <button id="fsBtn" class="ctrl ctrl--pill" type="button" aria-pressed="false" hidden>全画面</button>
     <span id="sceneLabel" class="scene-label" hidden>Scene 1 / 6</span>
     <span class="spacer"></span>
-    <label id="voiceField" class="voice" for="voiceToggle" hidden>
-      <input id="voiceToggle" type="checkbox" checked>
-      読み上げ
-    </label>
     <span id="voiceNote" class="voice-note"></span>
     <span class="voice-credit">ナレーション：Gemini 3.8 Flash TTS（AI音声）</span>
   </footer>
@@ -886,6 +1030,8 @@ body:not(.is-fs) #fsSubBtn{display:none}
   var FONT = '"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif';
   var MATH_FONT = '"Times New Roman","KaTeX_Main",serif';
   var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* 字幕表示の切替フラグ（false＝字幕を非表示にして動画へ集中。true に戻して再ビルドするだけで通常字幕・全画面字幕・字幕ボタン・Cキーが復活） */
+  var ENABLE_SUBTITLES = false;
   var FADE_MS = 220;              /* 場面・色のクロスフェードの時定数（ms） */
   var LIMIT_CUE = 10600;          /* s1-limit：朱の接線を引く時刻（ステップ内ms） */
   var METER_CUE = 5160;           /* s1-limit：メーターで答えを出す時刻（ステップ内ms） */
@@ -930,6 +1076,7 @@ body:not(.is-fs) #fsSubBtn{display:none}
   var stageBox = document.getElementById('stageBox');
   var ctx = canvas.getContext('2d');
   var subEl = document.getElementById('sub');
+  if (document.body) document.body.classList.toggle('no-subtitles', !ENABLE_SUBTITLES);
   var sceneEl = document.getElementById('sceneLabel');
   var playBtn = document.getElementById('play');
   var stagePlay = document.getElementById('stagePlay');
@@ -950,7 +1097,6 @@ body:not(.is-fs) #fsSubBtn{display:none}
   var seekTicks = document.getElementById('seekTicks');
   var prevBtn = document.getElementById('prev');
   var nextBtn = document.getElementById('next');
-  var voiceToggle = document.getElementById('voiceToggle');
   var voiceNote = document.getElementById('voiceNote');
   var startOverlay = document.getElementById('start');
   var endOverlay = document.getElementById('end');
@@ -974,12 +1120,10 @@ body:not(.is-fs) #fsSubBtn{display:none}
   var seekRange = document.getElementById('seekRange');
   var seekTime = document.getElementById('seekTime');
   var seekRow = document.getElementById('seekRow');
-  var voiceField = document.getElementById('voiceField');
   var unitTitleEl = document.getElementById('unitTitle');
   var unitShortEl = document.getElementById('unitShort');
   var unitTitleBox = document.getElementById('unitTitleBox');
   var backToUnitsBtn = document.getElementById('backToUnits');
-  var startNoVoiceEl = document.getElementById('startNoVoice');
   var endUnitsBtn = document.getElementById('endUnits');
   var endTitleEl = document.getElementById('endTitle');
   var endTextEl = document.getElementById('endText');
@@ -1129,13 +1273,14 @@ body:not(.is-fs) #fsSubBtn{display:none}
 
   function updateVoiceNote() {
     if (!speechSupported) {
-      voiceNote.textContent = 'この端末は音声再生に対応していません（字幕で進みます）';
-      voiceToggle.disabled = true;
-      voiceToggle.checked = false;
+      if (voiceNote) {
+        voiceNote.textContent = ENABLE_SUBTITLES
+          ? 'この端末は音声再生に対応していません（字幕で進みます）'
+          : 'この端末は音声再生に対応していません（アニメーションで進みます）';
+      }
       return;
     }
-    voiceToggle.disabled = false;
-    voiceNote.textContent = '';
+    if (voiceNote) voiceNote.textContent = '';
   }
 
   function stopNarrationAudio() {
@@ -12403,6 +12548,7 @@ body:not(.is-fs) #fsSubBtn{display:none}
   /* 再生制御                                                            */
   /* ------------------------------------------------------------------ */
   function setSubtitle(str) {
+    if (!ENABLE_SUBTITLES || !subEl) return;
     if (subEl.textContent !== str) subEl.textContent = str;
   }
 
@@ -12419,11 +12565,9 @@ body:not(.is-fs) #fsSubBtn{display:none}
     if (playBtn) playBtn.hidden = !showChrome;
     if (nextBtn) nextBtn.hidden = !showChrome;
     if (sceneEl) sceneEl.hidden = !showChrome;
-    if (voiceField) voiceField.hidden = !showChrome;
-    if (voiceToggle) voiceToggle.hidden = !showChrome;
     if (stageFsBtn) stageFsBtn.hidden = !showChrome;
     if (fsBtn) fsBtn.hidden = !showChrome;
-    if (fsSubBtn) fsSubBtn.hidden = !showChrome;
+    if (fsSubBtn) fsSubBtn.hidden = !showChrome || !ENABLE_SUBTITLES;
     var label = '再開', aria = '再開';
     if (m === 'playing') { label = '一時停止'; aria = '一時停止'; }
     else if (m === 'waiting') { label = '続ける'; aria = '解説を続ける'; }
@@ -12474,6 +12618,12 @@ body:not(.is-fs) #fsSubBtn{display:none}
     if (!stageBox) return;
     var open = !startOverlay.hidden || !endOverlay.hidden;
     if (stageBox.classList) stageBox.classList.toggle('overlay-open', open);
+    if (document.body) {
+      var wasSel = document.body.classList.contains('is-unit-select');
+      var nowSel = !startOverlay.hidden;
+      document.body.classList.toggle('is-unit-select', nowSel);
+      if (wasSel && !nowSel && typeof onResize === 'function') onResize();
+    }
   }
 
   /* 体験（interactiveKind）のレジストリ。
@@ -12985,9 +13135,8 @@ body:not(.is-fs) #fsSubBtn{display:none}
     if (ENH.onEnterWaiting) ENH.onEnterWaiting(STEPS[idx]);
   }
 
-  function begin(withVoice) {
-    voiceOn = !!withVoice;
-    voiceToggle.checked = voiceOn;
+  function begin() {
+    voiceOn = true;
     startOverlay.hidden = true;
     endOverlay.hidden = true;
     goStep(0);
@@ -13669,7 +13818,7 @@ body:not(.is-fs) #fsSubBtn{display:none}
   document.addEventListener('webkitfullscreenchange', onNativeFsChange);
   if (stageFsBtn) stageFsBtn.addEventListener('click', function (ev) { ev.stopPropagation(); toggleFullScreen(); });
   if (fsBtn) fsBtn.addEventListener('click', toggleFullScreen);
-  if (fsSubBtn) {
+  if (fsSubBtn && ENABLE_SUBTITLES) {
     fsSubBtn.addEventListener('click', function () {
       var off = document.body.classList.toggle('is-fs-sub-off');
       fsSubBtn.textContent = off ? '字幕 OFF' : '字幕 ON';
@@ -13748,12 +13897,11 @@ body:not(.is-fs) #fsSubBtn{display:none}
   prevBtn.addEventListener('click', prevScene);
   nextBtn.addEventListener('click', nextScene);
   continueBtn.addEventListener('click', function () { hidePrompt(); goStep(idx + 1); });
-  /* 単元カード → 選択した単元を頭から再生（読み上げなしのチェックを反映） */
+  /* 単元カード → 選択した単元を頭から再生（常に読み上げ ON） */
   var unitCards = document.querySelectorAll('.unit-card');
   for (var uci = 0; uci < unitCards.length; uci++) {
     unitCards[uci].addEventListener('click', function () {
-      var noVoice = !!(startNoVoiceEl && startNoVoiceEl.checked);
-      selectUnit(this.getAttribute('data-unit'), !noVoice);
+      selectUnit(this.getAttribute('data-unit'), true);
     });
   }
   /* 単元が7枚以上あるときだけ、狭い画面でもカードを2列に詰める（is-many） */
@@ -13818,11 +13966,6 @@ body:not(.is-fs) #fsSubBtn{display:none}
       });
     }
   }
-
-  voiceToggle.addEventListener('change', function () {
-    voiceOn = voiceToggle.checked;
-    if (!voiceOn) { cancelSpeech(); }
-  });
 
   xRange.addEventListener('input', function () {
     var v = parseFloat(xRange.value);
@@ -14024,17 +14167,9 @@ body:not(.is-fs) #fsSubBtn{display:none}
     } else if (ev.shiftKey && (ev.key === 'N' || ev.code === 'KeyN')) {
       ev.preventDefault();
       nextScene();
-    /* ミュート＝読み上げ ON/OFF（M） */
-    } else if (ev.key === 'm' || ev.key === 'M') {
-      ev.preventDefault();
-      if (voiceToggle) {
-        voiceToggle.checked = !voiceToggle.checked;
-        voiceToggle.dispatchEvent(new Event('change', { bubbles: true }));
-        showStageToast(voiceToggle.checked ? '読み上げ ON' : '読み上げ OFF');
-      }
     /* 全画面中の字幕 ON/OFF（C） */
     } else if (ev.key === 'c' || ev.key === 'C') {
-      if (isFsActive() && fsSubBtn) {
+      if (ENABLE_SUBTITLES && isFsActive() && fsSubBtn) {
         ev.preventDefault();
         fsSubBtn.click();
         showStageToast(document.body.classList.contains('is-fs-sub-off') ? '字幕 OFF' : '字幕 ON');
@@ -14259,8 +14394,7 @@ body:not(.is-fs) #fsSubBtn{display:none}
     btn.appendChild(text);
 
     btn.addEventListener('click', function () {
-      var noVoice = !!(startNoVoiceEl && startNoVoiceEl.checked);
-      selectUnit(key, !noVoice);
+      selectUnit(key, true);
     });
 
     var order = (typeof unit.order === 'number') ? unit.order : EXT_CARDS.length;

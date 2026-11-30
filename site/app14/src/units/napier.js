@@ -1,7 +1,7 @@
 /* ================================================================== */
 /* 単元7.5「ネイピア数 e — 増え続ける世界の基準」(key: napier)         */
 /*   状態はすべて S.np* （resetState で毎回初期化する）                */
-/*   23ステップ / 6シーン / 体験3つ（npd・npa・npk）                   */
+/*   24ステップ / 6シーン / 体験3つ（npd・npa・npk）                   */
 /*   シークで同じ絵になるよう、時刻 ms から決定論的に描画する。        */
 /* ================================================================== */
 (function () {
@@ -12,8 +12,8 @@
   /* ------------------------------------------------------------------ */
   var NP_AUDIO = {
     'np1-drink': 13680, 'np1-half': 23496, 'np1-split': 30480, 'np1-play': 9048,
-    'np2-bank': 27048, 'np2-continuous': 17064, 'np2-rate': 18960,
-    'np3-why': 18528, 'np3-deriv': 34104, 'np3-play': 15312, 'np3-easy': 19584,
+    'np2-bank': 27048, 'np2-continuous': 17064,
+    'np3-why': 18528, 'np3-deriv': 34104, 'np3-bridge': 49800, 'np3-bridge2': 40608, 'np3-play': 15312, 'np3-easy': 19584,
     'np4-grow': 53040, 'np4-cool': 15072, 'np4-play': 10320, 'np4-decay': 11256,
     'np5-normal': 13344, 'np5-ai': 18504, 'np5-euler': 13440,
     'np6-recap': 12288, 'np6-kinds-1': 17472, 'np6-kinds-2': 9984,
@@ -23,8 +23,8 @@
   /* 各シーンの基準尺（tick の進み具合を ms から決める） */
   var NP_DUR = [
     [14300, 24100, 31100, 9600],
-    [27600, 17700, 19600],
-    [19100, 34700, 15900, 20200],
+    [27600, 17700],
+    [19100, 34700, 50400, 41200, 15900, 20200],
     [53600, 15700, 10900, 11900],
     [13900, 19100, 14000]
   ];
@@ -759,71 +759,11 @@
     }
   }
 
-  function npDrawS2Rate(a, ms) {
-    var b = npBox(), w = b.x1 - b.x0, h = b.y1 - b.y0;
-    var as = npAxisFs(), num = npNumFs();
-    var pCurve = easeOutCubic(npRamp(ms, 800, 8800));
-    var pBadge = easeOutCubic(npRamp(ms, 8200, 11200));
-
-    npHead(a, '年利 r と年数 t の掛け算を、e の右上に乗せるだけ',
-      '条件：連続成長の公式 ＝ 元金 × e^(r × t)（例：年利10% × 10年 → e^1 ≒ 2.72倍）');
-
-    var g = {
-      x0: b.x0 + w * 0.10, x1: b.x1 - w * 0.14,
-      yt: b.y0 + h * 0.08, yb: b.y1 - as * 2.2
-    };
-    var gw = g.x1 - g.x0, gh = g.yb - g.yt;
-    function xOf(t) { return g.x0 + (t / 10) * gw; }
-    function yOf(v) { return g.yb - ((v - 0.8) / 2.3) * gh; }
-
-    npPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.85, { seed: 221, jitter: 0.18 });
-    npPoly([[g.x0, g.yb], [g.x0, g.yt]], a * 0.85, { seed: 222, jitter: 0.18 });
-    var xs = [0, 5, 10], i;
-    for (i = 0; i < xs.length; i++) {
-      npNote(xs[i] + '年', xOf(xs[i]), g.yb + as * 1.15, a);
-    }
-    var yts = [1.0, 2.0, 2.72];
-    for (i = 0; i < yts.length; i++) {
-      var py = yOf(yts[i]);
-      npPoly([[g.x0 - 4, py], [g.x0 + 4, py]], a * 0.5, { width: 1, jitter: 0, seed: 223 + i });
-      npNote(yts[i].toFixed(i === 2 ? 2 : 1) + '倍', g.x0 - as * 0.6, py, a * 0.9, {
-        align: 'right', color: i === 2 ? C.verm : C.light, maxWidth: 52
-      });
-    }
-
-    /* 単利 1 + 0.1t の参考点線 */
-    npDash(xOf(0), yOf(1), xOf(10), yOf(2), C.light, a * 0.7, { dash: [5, 5] });
-    npNote('単利 2.0倍', xOf(10) + as * 0.4, yOf(2), a * 0.85, { align: 'left', color: C.light, maxWidth: w * 0.20 });
-
-    /* 連続複利 e^(0.1 t) */
-    var pts = [], steps = 60, maxI = Math.max(2, Math.floor(steps * pCurve));
-    for (i = 0; i <= maxI; i++) {
-      var t = (i / steps) * 10;
-      pts.push([xOf(t), yOf(Math.exp(0.1 * t))]);
-    }
-    npPoly(pts, a, { color: C.verm, width: Math.max(2.2, 2.6 * fx()), seed: 226 });
-    var ep = pts[pts.length - 1];
-    npDot(ep[0], ep[1], Math.max(4, 4.5 * fx()), C.verm, a);
-
-    /* 10年目の縦ガイドと式チップ */
-    if (pBadge > 0.01) {
-      npDash(xOf(10), g.yb, xOf(10), yOf(NP_E), C.verm, a * 0.65 * pBadge, { dash: [4, 4] });
-      text('e^1 ≒ 2.72倍', xOf(10) + as * 0.4, yOf(NP_E), {
-        size: num, color: C.verm, weight: 700, align: 'left', alpha: a * pBadge, maxWidth: w * 0.22
-      });
-      npChip(g.x0 + gw * 0.38, g.yt + gh * 0.24, Math.min(gw * 0.68, 280), Math.max(26, num * 1.9),
-        '年利 0.10 × 10年 = 1 → e^1', {
-          alpha: a * pBadge, color: C.indigo, stroke: C.indigo, size: as
-        });
-    }
-  }
-
   function npDrawScene2(a) {
     var step = S.np2Step | 0;
     var ms = S.np2Ms || 0;
     if (step === 0) npDrawS2Bank(a, ms);
-    else if (step === 1) npDrawS2Continuous(a, ms);
-    else npDrawS2Rate(a, ms);
+    else npDrawS2Continuous(a, ms);
   }
 
   /* ================================================================== */
@@ -966,6 +906,369 @@
       text(r.sub, rx0 + 10, cy + ch * 0.22, {
         size: as, align: 'left', color: r.hi ? C.verm : C.light, weight: r.hi ? 700 : 600, alpha: al, maxWidth: rw - 20
       });
+    }
+  }
+
+  function npDrawS3Bridge(a) {
+    var b = npBox(), w = b.x1 - b.x0, h = b.y1 - b.y0;
+    var as = npAxisFs(), num = npNumFs(), hf = npHeadFs();
+    var u = clamp(S.np3P || 0, 0, 1);
+
+    /* 音声進行（u = 0..1）に同期した段階：
+       0: 1/2日 → 1: 1/3 → 2: 1/4 → 3: 1/10 → 4: 1/100 → 5: 極限(dx, dy) → 6: 結論(dy/dx = y) */
+    var pTri = easeOutCubic(clamp((u - 0.14) / 0.10, 0, 1));
+    var pMorph = easeOutCubic(clamp((u - 0.42) / 0.24, 0, 1));
+    var isLimit = (u >= 0.63);
+    var pLimNote = easeOutCubic(clamp((u - 0.63) / 0.08, 0, 1));
+    var pConc = easeOutCubic(clamp((u - 0.76) / 0.10, 0, 1));
+
+    var fracDen = 2;
+    if (u >= 0.59) fracDen = 100;
+    else if (u >= 0.54) fracDen = 10;
+    else if (u >= 0.49) fracDen = 4;
+    else if (u >= 0.44) fracDen = 3;
+
+    var lblDt = isLimit ? 'dx' : ('1/' + fracDen + ' 日');
+    var lblDyGraph = isLimit ? 'dy = y × dx' : ('y × 1/' + fracDen);
+    var eqHead = isLimit ? '無限に細かく分けると（極限）' : ('1/' + fracDen + ' ずつ分けて効かせると');
+    var eqMain = isLimit ? 'dy ＝ y × dx' : ('y の増加量 ＝ y × 1/' + fracDen);
+
+    npHead(a, 'なぜ e は「高さ ＝ 傾き」になるのか？',
+      '1日で+100%を細かく分けると微分へつながる');
+
+    /* 左：時間幅が 1/2 → 1/3 → 1/4 → 1/10 → 1/100 → dx へ縮み、斜辺が接線へ一致するグラフ */
+    var g = { x0: b.x0 + w * 0.04, x1: b.x0 + w * 0.50, yt: b.y0 + h * 0.07, yb: b.y1 - as * 2.0 };
+    var xMin = -0.25, xMax = 1.45, yMax = 4.2;
+    var tr = npS3Axes(g, a, xMin, xMax, yMax);
+    npPlotExp(tr, NP_E, 1, xMin, xMax, yMax, C.ink, a * 0.85, { width: Math.max(1.9, 2.3 * fx()), seed: 341 });
+
+    var t0 = 0.55, y0 = Math.exp(t0);
+    var px0 = tr.xOf(t0), py0 = tr.yOf(y0);
+    /* 今の高さ y（青縦線） */
+    npPoly([[px0, g.yb], [px0, py0]], a * 0.88, { color: C.indigo, width: Math.max(1.8, 2.2 * fx()), seed: 342 });
+    npNote('今の高さ y', px0 - as * 0.45, (g.yb + py0) * 0.52, a * 0.92, {
+      align: 'right', color: C.indigo, weight: 700, maxWidth: (px0 - g.x0) * 0.95
+    });
+
+    /* 直角三角形：1/2(0.50) → 1/3(0.33) → 1/4(0.25) → 極小(0.11) と滑らかに縮小 */
+    if (pTri > 0.02) {
+      var dt = lerp(0.50, 0.11, pMorph);
+      var dy = y0 * dt;
+      var px1 = tr.xOf(t0 + dt), py1 = tr.yOf(y0 + dy);
+
+      ctx.save();
+      ctx.globalAlpha = a * pTri * 0.13;
+      ctx.fillStyle = C.verm;
+      ctx.beginPath();
+      ctx.moveTo(px0, py0);
+      ctx.lineTo(px1, py0);
+      ctx.lineTo(px1, py1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      npPoly([[px0, py0], [px1, py0]], a * pTri, { color: C.indigo, width: Math.max(1.8, 2.1 * fx()), seed: 343 });
+      npPoly([[px1, py0], [px1, py1]], a * pTri, { color: C.verm, width: Math.max(1.8, 2.1 * fx()), seed: 344 });
+      npPoly([[px0, py0], [px1, py1]], a * pTri, { color: C.verm, width: Math.max(2.0, 2.4 * fx()), seed: 345 });
+
+      /* 左グラフ上の数式ラベルも右側と同じく 1/2 → 1/3 → … → dx / dy = y × dx へ連動変化 */
+      npNote(lblDt, px0 + 4, py0 + as * 1.15, a * pTri, {
+        align: 'left', color: C.indigo, weight: 700, maxWidth: Math.max(48, g.x1 - px0)
+      });
+      npNote(lblDyGraph, px1 + as * 0.45, (py0 + py1) * 0.5, a * pTri, {
+        align: 'left', color: C.verm, weight: 700, maxWidth: Math.max(54, g.x1 - px1 + 30)
+      });
+    }
+
+    /* 結論フェーズ：点 (t0, y0) の赤い接線が斜辺とピタリ重なる */
+    if (pConc > 0.02) {
+      var txA = t0 - 0.42, tyA = y0 + y0 * (txA - t0);
+      var txB = t0 + 0.58, tyB = y0 + y0 * (txB - t0);
+      npPoly([[tr.xOf(txA), tr.yOf(tyA)], [tr.xOf(txB), tr.yOf(tyB)]], a * pConc * 0.92, {
+        color: C.verm, width: Math.max(1.7, 2.1 * fx()), seed: 346, dash: [6, 4]
+      });
+      npNote('接線の傾き dy/dx ＝ y', tr.xOf(t0 + 0.02), tr.yOf(Math.min(yMax - 0.35, y0 + 1.38)), a * pConc, {
+        align: 'center', color: C.verm, weight: 700, maxWidth: (g.x1 - g.x0) * 0.78
+      });
+    }
+    npDot(px0, py0, Math.max(3.8, 4.4 * fx()), C.verm, a);
+
+    /* 右：変身する式カード（上段）＋ 結論カード（下段）の2段構成 */
+    var rx0 = b.x0 + w * 0.54, rx1 = b.x1 - w * 0.01;
+    var rw = rx1 - rx0;
+    var rcx = rx0 + rw * 0.5;
+
+    /* 上段カード：y の増加量 = y × 1/2 → 1/3 → 1/4 → 1/10 → 1/100 → dy = y × dx */
+    var topY = b.y0 + h * 0.09;
+    var topH = clamp(h * 0.38, 48, 96);
+    var topActive = (pTri > 0.05 && pConc < 0.35);
+    var topFill = topActive ? 'rgba(43,91,132,.09)' : '#FBF9F2';
+    var topStroke = topActive ? C.indigo : 'rgba(34,34,34,.28)';
+    var topA = a * (0.25 + 0.75 * pTri);
+    npRoundBar(rx0, topY, rw, topH, 10, topFill, topStroke, topA);
+    if (topActive) {
+      /* 今話しているカードを示す左端アクセントバー */
+      npRoundBar(rx0, topY + 6, 4, topH - 12, 2, C.indigo, C.indigo, topA);
+    }
+    text(eqHead, rcx, topY + topH * 0.22, {
+      size: as, color: C.indigo, weight: 700, alpha: topA, maxWidth: rw - 20
+    });
+    text(eqMain, rcx, topY + topH * (isLimit ? 0.54 : 0.62), {
+      size: Math.min(hf * 1.02, num * 1.15), color: isLimit ? C.verm : C.ink,
+      weight: 700, alpha: topA, maxWidth: rw - 20
+    });
+    if (pLimNote > 0.02) {
+      text('※ dy は極小の y の増加量、dx は極小の時間', rcx, topY + topH * 0.84, {
+        size: Math.max(9.5, as * 0.88), color: C.light, weight: 600,
+        alpha: a * pLimNote, maxWidth: rw - 16
+      });
+    }
+
+    /* 矢印＋下段の結論カード：dy / dx = y（傾き = 今の高さ！） */
+    var midY = topY + topH + clamp(h * 0.08, 12, 22);
+    if (pConc > 0.02) {
+      text('↓ 両辺を dx で割ると', rcx, midY, {
+        size: as, color: C.verm, weight: 700, alpha: a * pConc, maxWidth: rw - 12
+      });
+      var botY = midY + clamp(h * 0.07, 10, 18);
+      var botH = clamp(h * 0.33, 44, 84);
+      npRoundBar(rx0, botY, rw, botH, 10, 'rgba(217,78,65,.11)', C.verm, a * pConc);
+      npRoundBar(rx0, botY + 6, 4, botH - 12, 2, C.verm, C.verm, a * pConc);
+      text('dy / dx ＝ y', rcx, botY + botH * 0.38, {
+        size: Math.min(hf * 1.15, num * 1.28), color: C.verm, weight: 700,
+        alpha: a * pConc, maxWidth: rw - 20
+      });
+      text('その瞬間の傾き ＝ 今の高さ！', rcx, botY + botH * 0.76, {
+        size: Math.min(num, as * 1.08), color: C.verm, weight: 700,
+        alpha: a * pConc, maxWidth: rw - 20
+      });
+    }
+  }
+
+  function npDrawS3Worldline(a) {
+    var b = npBox(), w = b.x1 - b.x0, h = b.y1 - b.y0;
+    var as = npAxisFs(), num = npNumFs(), hf = npHeadFs();
+    var u = clamp(S.np3P || 0, 0, 1);
+
+    /* 前ステップ np3-bridge 終了フレームと1ピクセル単位で一致する画角からスタートし、
+       u = 0.08 → 0.34 でそのままカメラが後ろへズームアウトする */
+    var pZoom = easeInOutCubic(clamp((u - 0.08) / 0.26, 0, 1));
+    var pPrevLbl = 1 - easeOutCubic(clamp((u - 0.08) / 0.14, 0, 1)); /* 前ステップの細かい文字ラベルを自然に消す */
+    var pDay1 = easeOutCubic(clamp((u - 0.20) / 0.12, 0, 1));
+    var pDay2 = easeOutCubic(clamp((u - 0.34) / 0.12, 0, 1));
+    var pDayX = easeOutCubic(clamp((u - 0.48) / 0.12, 0, 1));
+    var pTan = easeOutCubic(clamp((u - 0.64) / 0.16, 0, 1));
+    var pEnd = easeOutCubic(clamp((u - 0.78) / 0.12, 0, 1));
+
+    npHead(a, '点滴が何日も続いた世界線が「y = e^x」',
+      '1日ごとに e 倍ずつ伸び、どの瞬間も「傾き ＝ 高さ」');
+
+    /* 左グラフ枠 g：前ステップ npDrawS3Bridge と完全一致（4%〜50%、枠が1pxも動かない） */
+    var g = { x0: b.x0 + w * 0.04, x1: b.x0 + w * 0.50, yt: b.y0 + h * 0.07, yb: b.y1 - as * 2.0 };
+    var xMin = lerp(-0.25, -0.15, pZoom);
+    var xMax = lerp(1.45, 2.55, pZoom);
+    var yMax = lerp(4.2, 10.8, pZoom);
+    function xOf(x) { return g.x0 + ((x - xMin) / (xMax - xMin)) * (g.x1 - g.x0); }
+    function yOf(y) { return g.yb - (y / yMax) * (g.yb - g.yt); }
+    var x0px = xOf(0);
+
+    /* 軸（前ステップ npS3Axes と同じ seed 301/302 でブレゼロ） */
+    npPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.8, { seed: 301, jitter: 0.16 });
+    npPoly([[x0px, g.yb], [x0px, g.yt]], a * 0.8, { seed: 302, jitter: 0.16 });
+    npNote('0', x0px - as * 0.6, g.yb + as * 1.0, a * 0.85, { align: 'right' });
+
+    /* 横軸目盛り：開始時は「1」、ズームアウトが進むと「1日」「2日」へ自然に切替 */
+    var x1Axis = xOf(1);
+    npPoly([[x1Axis, g.yb - 3], [x1Axis, g.yb + 3]], a * 0.55, { width: 1, jitter: 0, seed: 303 });
+    npNote(pZoom > 0.35 ? '1日' : '1', x1Axis, g.yb + as * 1.0, a * 0.88, { color: C.ink });
+    if (xMax >= 2.04) {
+      var pAxis2 = easeOutCubic(clamp((xMax - 2.04) / 0.25, 0, 1));
+      var x2Axis = xOf(2);
+      npPoly([[x2Axis, g.yb - 3], [x2Axis, g.yb + 3]], a * 0.55 * pAxis2, { width: 1, jitter: 0, seed: 354 });
+      npNote('2日', x2Axis, g.yb + as * 1.0, a * 0.88 * pAxis2, { color: C.ink });
+    }
+
+    /* 縦軸目盛り：1 は常時追従、2・4 はズームアウトでフェードアウト、5・10 はフェードイン */
+    var y1pAxis = yOf(1);
+    npPoly([[x0px - 3, y1pAxis], [x0px + 3, y1pAxis]], a * 0.45, { width: 1, jitter: 0, seed: 305 });
+    npNote('1', x0px - as * 0.6, y1pAxis, a * 0.8, { align: 'right', maxWidth: 28 });
+
+    var pOldY = 1 - easeOutCubic(clamp((pZoom - 0.18) / 0.38, 0, 1));
+    if (pOldY > 0.02) {
+      var oldYs = [2, 4];
+      for (var oi = 0; oi < oldYs.length; oi++) {
+        var oyp = yOf(oldYs[oi]);
+        npPoly([[x0px - 3, oyp], [x0px + 3, oyp]], a * 0.45 * pOldY, { width: 1, jitter: 0, seed: 306 + oi * 2 });
+        npNote(String(oldYs[oi]), x0px - as * 0.6, oyp, a * 0.8 * pOldY, { align: 'right', maxWidth: 28 });
+      }
+    }
+    var pNewY = easeOutCubic(clamp((pZoom - 0.35) / 0.45, 0, 1));
+    if (pNewY > 0.02) {
+      var newYs = [5, 10];
+      for (var ni = 0; ni < newYs.length; ni++) {
+        if (newYs[ni] > yMax) continue;
+        var nyp = yOf(newYs[ni]);
+        npPoly([[x0px - 3, nyp], [x0px + 3, nyp]], a * 0.45 * pNewY, { width: 1, jitter: 0, seed: 356 + ni });
+        npNote(String(newYs[ni]), x0px - as * 0.6, nyp, a * 0.8 * pNewY, { align: 'right', maxWidth: 28 });
+      }
+    }
+
+    /* y = e^x の世界線カーブ（前ステップと同じ seed 341 でそのまま伸びる） */
+    npPlotExp({ xOf: xOf, yOf: yOf }, NP_E, 1, xMin, xMax, yMax, C.ink, a * 0.86, {
+      width: Math.max(1.9, 2.3 * fx()), seed: 341
+    });
+
+    /* 前ステップで見ていた x = 0.55 の要素（青縦線・極小三角形・赤い接線）を
+       同じ世界座標のままカメラと一緒に縮小させて引き継ぐ！ */
+    var t0 = 0.55, y0 = Math.exp(t0);
+    var px0 = xOf(t0), py0 = yOf(y0);
+    var dt = 0.11, dy = y0 * dt;
+    var px1 = xOf(t0 + dt), py1 = yOf(y0 + dy);
+
+    /* 青縦線（ズーム後は 1日/2日 の縦線へ主役を譲るよう控えめに残す） */
+    var prevBarA = a * lerp(0.88, 0.28, pZoom);
+    npPoly([[px0, g.yb], [px0, py0]], prevBarA, { color: C.indigo, width: Math.max(1.4, 1.8 * fx()), seed: 342 });
+    if (pPrevLbl > 0.02) {
+      npNote('今の高さ y', px0 - as * 0.45, (g.yb + py0) * 0.52, a * 0.92 * pPrevLbl, {
+        align: 'right', color: C.indigo, weight: 700, maxWidth: (px0 - g.x0) * 0.95
+      });
+    }
+
+    /* 極小三角形（曲線上に貼り付いたまま一緒に小さくなる） */
+    ctx.save();
+    ctx.globalAlpha = a * 0.14;
+    ctx.fillStyle = C.verm;
+    ctx.beginPath();
+    ctx.moveTo(px0, py0);
+    ctx.lineTo(px1, py0);
+    ctx.lineTo(px1, py1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    npPoly([[px0, py0], [px1, py0]], a * lerp(1, 0.72, pZoom), { color: C.indigo, width: Math.max(1.4, 1.8 * fx()), seed: 343 });
+    npPoly([[px1, py0], [px1, py1]], a * lerp(1, 0.72, pZoom), { color: C.verm, width: Math.max(1.4, 1.8 * fx()), seed: 344 });
+    npPoly([[px0, py0], [px1, py1]], a * lerp(1, 0.82, pZoom), { color: C.verm, width: Math.max(1.6, 2.0 * fx()), seed: 345 });
+    if (pPrevLbl > 0.02) {
+      npNote('dx', px0 + 4, py0 + as * 1.15, a * pPrevLbl, { align: 'left', color: C.indigo, weight: 700, maxWidth: 48 });
+      npNote('dy = y × dx', px1 + as * 0.45, (py0 + py1) * 0.5, a * pPrevLbl, { align: 'left', color: C.verm, weight: 700, maxWidth: 80 });
+      npNote('接線の傾き dy/dx ＝ y', xOf(t0 + 0.02), yOf(Math.min(yMax - 0.35, y0 + 1.38)), a * pPrevLbl, {
+        align: 'center', color: C.verm, weight: 700, maxWidth: (g.x1 - g.x0) * 0.78
+      });
+    }
+
+    /* x = 0.55 の赤い接線（前ステップの seed 346 のまま引き継ぎ、カメラと一緒に縮小） */
+    var tx0A = t0 - 0.42, ty0A = y0 + y0 * (tx0A - t0);
+    var tx0B = t0 + 0.58, ty0B = y0 + y0 * (tx0B - t0);
+    npPoly([[xOf(tx0A), yOf(ty0A)], [xOf(tx0B), yOf(ty0B)]], a * lerp(0.92, 0.85, pZoom), {
+      color: C.verm, width: Math.max(1.7, 2.1 * fx()), seed: 346, dash: [6, 4]
+    });
+    npDot(px0, py0, Math.max(3.4, 4.2 * fx()), C.verm, a);
+
+    /* スタート点 (0, 1) */
+    if (pDay1 > 0.02) {
+      npDot(xOf(0), yOf(1), Math.max(3.2, 3.8 * fx()), C.indigo, a * pDay1);
+    }
+
+    /* 1日後：(1, e) と ×e */
+    if (pDay1 > 0.02) {
+      var x1p = xOf(1), y1p = yOf(NP_E);
+      npPoly([[x1p, g.yb], [x1p, y1p]], a * pDay1 * 0.78, { color: C.indigo, width: Math.max(1.5, 1.8 * fx()), seed: 361 });
+      npDot(x1p, y1p, Math.max(4.0, 4.6 * fx()), C.indigo, a * pDay1);
+      npNote('e (2.72)', x1p + as * 0.45, y1p + as * 0.15, a * pDay1, {
+        align: 'left', color: C.indigo, weight: 700, maxWidth: (g.x1 - x1p) * 0.95
+      });
+      npNote('× e', (xOf(0) + x1p) * 0.5, g.yb - as * 0.85, a * pDay1 * 0.92, {
+        color: C.indigo, weight: 700
+      });
+    }
+
+    /* 2日後：(2, e²) と 2つ目の ×e */
+    if (pDay2 > 0.02 && xMax >= 2.05) {
+      var e2 = NP_E * NP_E;
+      var x2p = xOf(2), y2p = yOf(e2);
+      npPoly([[x2p, g.yb], [x2p, y2p]], a * pDay2 * 0.78, { color: C.indigo, width: Math.max(1.5, 1.8 * fx()), seed: 362 });
+      npDot(x2p, y2p, Math.max(4.0, 4.6 * fx()), C.verm, a * pDay2);
+      npNote('e² (7.39)', x2p - as * 0.5, y2p - as * 0.85, a * pDay2, {
+        align: 'right', color: C.verm, weight: 700, maxWidth: (x2p - g.x0) * 0.65
+      });
+      npNote('× e', (xOf(1) + x2p) * 0.5, g.yb - as * 0.85, a * pDay2 * 0.92, {
+        color: C.verm, weight: 700
+      });
+    }
+
+    /* x日後：y = e^x ラベル */
+    if (pDayX > 0.02) {
+      var lx = xOf(Math.min(xMax - 0.12, 2.34));
+      var ly = yOf(Math.min(yMax - 0.45, Math.exp(2.34)));
+      text('y = e^x', lx - as * 0.5, ly + as * 0.4, {
+        size: num, color: C.ink, weight: 700, align: 'right', alpha: a * pDayX, maxWidth: 90
+      });
+    }
+
+    /* 元の x=0.55 の接線からさらに 1.0, 1.55, 2.0 へと赤い接線が延長されていく */
+    if (pTan > 0.02) {
+      var tanXs = [1.0, 1.55, 2.0];
+      for (var ti = 0; ti < tanXs.length; ti++) {
+        var tx = tanXs[ti];
+        if (tx > xMax - 0.15) continue;
+        var tLocal = easeOutCubic(clamp((pTan - ti * 0.22) / 0.42, 0, 1));
+        if (tLocal <= 0.02) continue;
+        var ty = Math.exp(tx);
+        var half = tx >= 1.8 ? 0.30 : 0.42;
+        var xa = tx - half, ya = ty + ty * (xa - tx);
+        var xb = tx + half, yb = ty + ty * (xb - tx);
+        if (ya < 0) { xa = tx - ty / ty; ya = 0; }
+        if (yb > yMax) { xb = tx + (yMax - ty) / ty; yb = yMax; }
+        npPoly([[xOf(xa), yOf(ya)], [xOf(xb), yOf(yb)]], a * tLocal * 0.95, {
+          color: C.verm, width: Math.max(2.0, 2.3 * fx()), seed: 366 + ti, dash: [6, 3]
+        });
+        npDot(xOf(tx), yOf(ty), Math.max(3.6, 4.2 * fx()), C.verm, a * tLocal);
+      }
+      npNote('どこでも 傾き＝高さ', xOf(0.88), yOf(Math.min(yMax - 1.1, 6.2)), a * pTan, {
+        align: 'center', color: C.verm, weight: 700, maxWidth: (g.x1 - g.x0) * 0.68
+      });
+    }
+
+    /* 右パネル：前ステップと同じ幅（54%〜99%）に揃えて完全一体感を保つ */
+    var rx0 = b.x0 + w * 0.54, rx1 = b.x1 - w * 0.01;
+    var rw = rx1 - rx0, rcx = rx0 + rw * 0.5;
+
+    var topY = b.y0 + h * 0.09;
+    var topH = clamp(h * 0.40, 52, 102);
+    var topActive = (pDay1 > 0.05 && pTan < 0.35);
+    var topA = a * (0.20 + 0.80 * Math.max(pDay1, pDayX));
+    npRoundBar(rx0, topY, rw, topH, 10, topActive ? 'rgba(43,91,132,.09)' : '#FBF9F2',
+      topActive ? C.indigo : 'rgba(34,34,34,.26)', topA);
+    if (topActive) npRoundBar(rx0, topY + 6, 4, topH - 12, 2, C.indigo, C.indigo, topA);
+    text('パワードリンクが何日も続くと…', rcx, topY + topH * 0.21, {
+      size: as, color: C.indigo, weight: 700, alpha: topA, maxWidth: rw - 18
+    });
+    var chainStr = pDayX > 0.2 ? '1日: e → 2日: e² → x日: e^x' : (pDay2 > 0.2 ? '1日後: e → 2日後: e²' : '1日後: e 倍（2.72）');
+    text(chainStr, rcx, topY + topH * 0.52, {
+      size: Math.min(num, as * 1.08), color: C.ink, weight: 700, alpha: topA, maxWidth: rw - 16
+    });
+    if (pDayX > 0.05) {
+      text('世界線の式：y ＝ e^x', rcx, topY + topH * 0.81, {
+        size: num, color: C.indigo, weight: 700, alpha: a * pDayX, maxWidth: rw - 18
+      });
+    }
+
+    if (pTan > 0.05) {
+      var botY = topY + topH + clamp(h * 0.10, 14, 24);
+      var botH = clamp(h * 0.38, 48, 96);
+      npRoundBar(rx0, botY, rw, botH, 10, 'rgba(217,78,65,.11)', C.verm, a * pTan);
+      npRoundBar(rx0, botY + 6, 4, botH - 12, 2, C.verm, C.verm, a * pTan);
+      text('どの瞬間も「傾き＝高さ」の延長', rcx, botY + botH * 0.22, {
+        size: as, color: C.verm, weight: 700, alpha: a * pTan, maxWidth: rw - 18
+      });
+      text('dy / dx ＝ y ＝ e^x', rcx, botY + botH * 0.54, {
+        size: Math.min(hf * 1.08, num * 1.22), color: C.verm, weight: 700, alpha: a * pTan, maxWidth: rw - 18
+      });
+      if (pEnd > 0.02) {
+        text('e の定義そのものが y = e^x ！', rcx, botY + botH * 0.83, {
+          size: Math.max(9.5, as * 0.94), color: C.ink, weight: 700, alpha: a * pEnd, maxWidth: rw - 16
+        });
+      }
     }
   }
 
@@ -1151,7 +1454,9 @@
     var ms = S.np3Ms || 0;
     if (step === 0) npDrawS3Why(a, ms);
     else if (step === 1) npDrawS3Deriv(a, ms);
-    else if (step === 2) npDrawS3Play(a);
+    else if (step === 2) npDrawS3Bridge(a);
+    else if (step === 3) npDrawS3Worldline(a);
+    else if (step === 4) npDrawS3Play(a);
     else npDrawS3Easy(a, ms);
   }
 
@@ -2153,7 +2458,7 @@
   }
 
   /* ================================================================== */
-  /* ステップ定義（23ステップ・subCues なし）                            */
+  /* ステップ定義（24ステップ・subCues なし）                            */
   /* ================================================================== */
   var STEPS_NAPIER = [
     /* ---- Scene 1：パワードリンクでつかむ e の正体 ---- */
@@ -2195,12 +2500,6 @@
       enter: function () { npE2(1); },
       tick: function (p, ms) { npT2(1, ms); }
     },
-    {
-      id: 'np2-rate', scene: 2, dur: 14500, voiceAt: 0.3,
-      speech: 'たとえば年利十パーセントで十年間ずっと連続で増え続けると、利率かける年数がちょうど一なので、十年後にはほぼ e 倍の二・七二倍になります。利率と時間の掛け算を e の右上に乗せるだけで、どんな連続成長も一発で計算できるんです。',
-      enter: function () { npE2(2); },
-      tick: function (p, ms) { npT2(2, ms); }
-    },
     /* ---- Scene 3：ネイピア数 e 最大の武器：微分しても形が変わらない ---- */
     {
       id: 'np3-why', scene: 3, dur: 12000, voiceAt: 0.3,
@@ -2215,17 +2514,29 @@
       tick: function (p, ms) { npT3(1, ms); }
     },
     {
-      id: 'np3-play', scene: 3, dur: 11000, voiceAt: 0.3,
-      interactive: true, interactiveKind: 'npa',
-      speech: 'グラフ上の赤い点を左右にドラッグして動かしてみましょう。今の高さyの値と、その場所の傾き、つまり微分した値が、どこへ動かしてもぴったり同じ数字になり続けるのを確かめてみましょう。',
+      id: 'np3-bridge', scene: 3, dur: 44000, voiceAt: 0.3,
+      speech: 'でも、なぜパワードリンクや複利から出てきた e が、ちょうど「高さイコール傾き」になるんでしょう。実は偶然ではありません。一日で今の力が百パーセント増えるドリンクを、半分飲んで、二分の一日、つまり十二時間だけ効かせると、y の増加量は「y かける二分の一」になりますよね。では、三分の一、四分の一と、もっともっと細かく分けて、ごく短い時間 dx だけ効かせるとどうなるでしょう。そのときの極小の y の増加量 dy は、「y かける dx」になります。ここで両辺を dx で割ってみると、dx ぶんの dy イコール y。つまり微分した傾きが、ちょうど今の高さ y と同じになるんです。',
       enter: function () { npE3(2); },
       tick: function (p, ms) { npT3(2, ms); }
     },
     {
-      id: 'np3-easy', scene: 3, dur: 14000, voiceAt: 0.3,
-      speech: '自然界の増殖や冷却は、今の量に比例する速さで変化します。底が二や十だと微分のたびに余計な倍率がくっつきますが、e なら微分しても積分しても式の形がそのまま変わりません。だから科学や工学の方程式がいちばんシンプルに解けるんです。',
+      id: 'np3-bridge2', scene: 3, dur: 36000, voiceAt: 0.3,
+      speech: 'さて、今は一日の中で細かく分けていく話をしましたが、このように細かく点滴のように飲み続けていくと、一日後には e 倍のパワーになり、二日後にはさらにその e 倍、つまり e の二乗になります。x 日後には e の x 乗になるわけです。つまり、冒頭のパワードリンクの話が、ずーっと何日も続いた世界線が「y イコール e の x 乗」であり、それは今お話ししたように、微分した傾きが常に今の高さになる世界線の延長なんです。e の定義そのものが、y イコール e の x 乗の関数を表していたんですね。',
       enter: function () { npE3(3); },
       tick: function (p, ms) { npT3(3, ms); }
+    },
+    {
+      id: 'np3-play', scene: 3, dur: 11000, voiceAt: 0.3,
+      interactive: true, interactiveKind: 'npa',
+      speech: 'グラフ上の赤い点を左右にドラッグして動かしてみましょう。今の高さyの値と、その場所の傾き、つまり微分した値が、どこへ動かしてもぴったり同じ数字になり続けるのを確かめてみましょう。',
+      enter: function () { npE3(4); },
+      tick: function (p, ms) { npT3(4, ms); }
+    },
+    {
+      id: 'np3-easy', scene: 3, dur: 14000, voiceAt: 0.3,
+      speech: '自然界の増殖や冷却は、今の量に比例する速さで変化します。底が二や十だと微分のたびに余計な倍率がくっつきますが、e なら微分しても積分しても式の形がそのまま変わりません。だから科学や工学の方程式がいちばんシンプルに解けるんです。',
+      enter: function () { npE3(5); },
+      tick: function (p, ms) { npT3(5, ms); }
     },
     /* ---- Scene 4：自然界の「増える・減る」をぜんぶ表す e ---- */
     {
