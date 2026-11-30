@@ -44,11 +44,15 @@ body{
   background:var(--cream);
   border:1px solid var(--hair);
   box-shadow:0 10px 30px -22px rgba(34,34,34,.5);
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
 }
 @supports (height:100dvh){
   .stage{width:min(100%, max(300px, calc((100dvh - 240px) * 16 / 9)))}
 }
-#stage{position:absolute; left:0; top:0; display:block; width:100%; height:auto; aspect-ratio:16/9; touch-action:auto}
+#stage{
+  position:absolute; left:0; top:0; display:block; width:100%; height:auto; aspect-ratio:16/9;
+  touch-action:auto; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
+}
 .stage.overlay-open{min-height:min(380px, 68vh)}
 #stage.tappable{cursor:pointer; touch-action:manipulation}
 #stage.draggable{touch-action:none; cursor:grab}
@@ -95,6 +99,29 @@ body{
 }
 .stage-toast.is-show{opacity:.95; transform:translate(-50%,0)}
 body.is-fs .stage-toast{top:calc(env(safe-area-inset-top) + 12px); z-index:126}
+/* ---- スマホ 1 タップ時の画面中央 3 ボタン（前シーン / 再生・一時停止 / 次シーン） ---- */
+.stage-center-hud{
+  position:absolute; left:50%; top:50%; z-index:6;
+  transform:translate(-50%,-50%);
+  display:flex; align-items:center; gap:clamp(16px,5.5vw,34px);
+  opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity .18s;
+}
+body.is-touch-hud .stage-center-hud{opacity:1; visibility:visible; pointer-events:auto}
+body.is-fs-waiting .stage-center-hud{opacity:0; visibility:hidden; pointer-events:none}
+.stage-center-btn{
+  display:grid; place-items:center; padding:0; border:none; border-radius:50%;
+  background:rgba(34,34,34,.62); color:#FBF9F2;
+  box-shadow:0 4px 16px -6px rgba(0,0,0,.55);
+  cursor:pointer; touch-action:manipulation;
+  transition:transform .12s, background .15s;
+}
+.stage-center-btn--main{width:clamp(50px,12vw,62px); height:clamp(50px,12vw,62px); background:rgba(34,34,34,.72)}
+.stage-center-btn--sub{width:clamp(38px,9vw,46px); height:clamp(38px,9vw,46px)}
+.stage-center-btn:active{transform:scale(.93); background:rgba(34,34,34,.84)}
+.stage-center-btn:focus-visible{outline:2px solid var(--indigo); outline-offset:2px}
+.stage-center-btn--main svg{width:54%; height:54%; display:block; pointer-events:none}
+.stage-center-btn--sub svg{width:50%; height:50%; display:block; pointer-events:none}
 
 /* ---- ステージ右下のフローティング再生（下部の #play と同じ操作） ---- */
 .stage-play{
@@ -275,6 +302,7 @@ body.is-fs .stage-toast{top:calc(env(safe-area-inset-top) + 12px); z-index:126}
 
 /* ---- seek ---- */
 .seek{position:relative; display:flex; align-items:center; gap:10px; padding:0 2px}
+.seek__track{position:relative; flex:1 1 auto; min-width:0; display:flex; align-items:center}
 .seek__tip{
   position:absolute; bottom:calc(100% + 4px); left:0; z-index:120;
   transform:translateX(-50%);
@@ -283,8 +311,17 @@ body.is-fs .stage-toast{top:calc(env(safe-area-inset-top) + 12px); z-index:126}
   font-size:11.5px; line-height:1.4; white-space:nowrap;
   pointer-events:none; box-shadow:0 4px 12px -6px rgba(0,0,0,.45);
 }
+.seek__ticks{
+  position:absolute; left:8px; right:8px; top:50%; height:10px;
+  transform:translateY(-50%); pointer-events:none; z-index:2;
+}
+.seek__tick{
+  position:absolute; top:0; bottom:0; width:2px; margin-left:-1px;
+  background:rgba(247,244,236,.95); border-radius:1px;
+  box-shadow:0 0 0 .7px rgba(34,34,34,.35);
+}
 .seek input[type=range]{
-  flex:1 1 auto; min-width:0; height:28px; margin:0;
+  width:100%; min-width:0; height:28px; margin:0;
   accent-color:var(--indigo); background:transparent;
 }
 .seek input[type=range]:focus-visible{outline:2px solid var(--indigo); outline-offset:3px; border-radius:6px}
@@ -545,6 +582,8 @@ body.is-fs .stage.overlay-open{
 }
 /* 全画面の再生中かつ HUD 非表示のときは動画上のカーソルも隠す（YouTube 準拠） */
 body.is-fs:not(.is-fs-hud):not(.is-fs-waiting) #stage{cursor:none}
+/* 全画面中のキャンバスはブラウザのスクロール・長押し割り込みを完全に抑止する */
+body.is-fs #stage{touch-action:none}
 /* 全画面中の右上解除ボタン：HUD 非表示時も薄く残し、いつでも即戻せる */
 body.is-fs .stage-fs{
   position:fixed;
@@ -689,6 +728,17 @@ body:not(.is-fs) #fsSubBtn{display:none}
       <div id="stageTapFb" class="stage-tap-fb" aria-hidden="true"></div>
       <div id="stageSkipFb" class="stage-skip-fb" aria-hidden="true"></div>
       <div id="stageToast" class="stage-toast" aria-hidden="true"></div>
+      <div id="stageCenterHud" class="stage-center-hud" aria-label="再生コントロール">
+        <button id="stagePrevBtn" class="stage-center-btn stage-center-btn--sub" type="button" aria-label="前のシーンへ">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6h2.2v12H6zm3.5 6L18 6v12z" fill="currentColor"/></svg>
+        </button>
+        <button id="stageCenterPlay" class="stage-center-btn stage-center-btn--main" type="button" aria-label="一時停止">
+          <svg id="stageCenterPlayIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"></svg>
+        </button>
+        <button id="stageNextBtn" class="stage-center-btn stage-center-btn--sub" type="button" aria-label="次のシーンへ">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.8 6H18v12h-2.2zM6 6l8.5 6L6 18z" fill="currentColor"/></svg>
+        </button>
+      </div>
 
       <div id="start" class="overlay">
         <div class="overlay__card">
@@ -779,7 +829,10 @@ body:not(.is-fs) #fsSubBtn{display:none}
 
   <section id="seekRow" class="seek" aria-label="再生位置" hidden>
     <div id="seekTip" class="seek__tip" hidden aria-hidden="true"></div>
-    <input id="seekRange" type="range" min="0" max="120" step="0.1" value="0" aria-label="再生位置">
+    <div class="seek__track">
+      <input id="seekRange" type="range" min="0" max="120" step="0.1" value="0" aria-label="再生位置">
+      <div id="seekTicks" class="seek__ticks" aria-hidden="true"></div>
+    </div>
     <span id="seekTime" class="seek__time">0:00 / 0:00</span>
   </section>
 
@@ -912,7 +965,13 @@ body:not(.is-fs) #fsSubBtn{display:none}
   var stageTapFb = document.getElementById('stageTapFb');
   var stageSkipFb = document.getElementById('stageSkipFb');
   var stageToast = document.getElementById('stageToast');
+  var stageCenterHud = document.getElementById('stageCenterHud');
+  var stageCenterPlay = document.getElementById('stageCenterPlay');
+  var stageCenterPlayIcon = document.getElementById('stageCenterPlayIcon');
+  var stagePrevBtn = document.getElementById('stagePrevBtn');
+  var stageNextBtn = document.getElementById('stageNextBtn');
   var seekTip = document.getElementById('seekTip');
+  var seekTicks = document.getElementById('seekTicks');
   var prevBtn = document.getElementById('prev');
   var nextBtn = document.getElementById('next');
   var voiceToggle = document.getElementById('voiceToggle');
@@ -12034,6 +12093,23 @@ body:not(.is-fs) #fsSubBtn{display:none}
   var seekDragging = false;
   var seekResume = false;
 
+  function renderSeekTicks() {
+    if (!seekTicks) return;
+    seekTicks.innerHTML = '';
+    if (!TL || !TL.total || !STEPS || !STEPS.length) return;
+    var prevSc = STEPS[0].scene;
+    for (var i = 1; i < STEPS.length; i++) {
+      var sc = STEPS[i].scene;
+      if (sc === prevSc) continue;
+      prevSc = sc;
+      var pct = clamp((TL.start[i] / TL.total) * 100, 0.5, 99.5);
+      var el = document.createElement('span');
+      el.className = 'seek__tick';
+      el.style.left = pct.toFixed(2) + '%';
+      seekTicks.appendChild(el);
+    }
+  }
+
   function buildTimeline() {
     TL.start = [];
     var t = 0;
@@ -12042,6 +12118,7 @@ body:not(.is-fs) #fsSubBtn{display:none}
       t += slotOf(STEPS[i]);
     }
     TL.total = t;
+    renderSeekTicks();
     updateSeekUI(currentTimelineMs(), true);
   }
 
@@ -12386,6 +12463,7 @@ body:not(.is-fs) #fsSubBtn{display:none}
     syncCanvasA11y();
     syncStageOverlay();
     if (m !== 'playing' && typeof endTemp2x === 'function') endTemp2x();
+    if (typeof syncTouchHudMode === 'function') syncTouchHudMode(m, prevMode);
     if (typeof syncFsMode === 'function') syncFsMode(m, prevMode);
     if (ENH.onSetMode) ENH.onSetMode(m, showChrome);
   }
@@ -12395,17 +12473,25 @@ body:not(.is-fs) #fsSubBtn{display:none}
   var ICON_PAUSE = '<rect x="7.2" y="5" width="3.5" height="14" rx="1.1" fill="currentColor"/>' +
     '<rect x="13.3" y="5" width="3.5" height="14" rx="1.1" fill="currentColor"/>';
   function syncStagePlay(m) {
-    if (!stagePlay) return;
-    var show = (m === 'waiting');
-    stagePlay.hidden = !show;
     var playing = (m === 'playing');
     var ic = playing ? 'pause' : 'play';
-    if (stagePlayIcon && stagePlayIcon.getAttribute('data-ic') !== ic) {
-      stagePlayIcon.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
-      stagePlayIcon.setAttribute('data-ic', ic);
-    }
     var lbl = playing ? '一時停止' : (m === 'waiting' ? '解説を続ける' : '再生');
-    if (stagePlay.getAttribute('aria-label') !== lbl) stagePlay.setAttribute('aria-label', lbl);
+    if (stagePlay) {
+      var show = (m === 'waiting');
+      stagePlay.hidden = !show;
+      if (stagePlayIcon && stagePlayIcon.getAttribute('data-ic') !== ic) {
+        stagePlayIcon.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+        stagePlayIcon.setAttribute('data-ic', ic);
+      }
+      if (stagePlay.getAttribute('aria-label') !== lbl) stagePlay.setAttribute('aria-label', lbl);
+    }
+    if (stageCenterPlay && stageCenterPlayIcon) {
+      if (stageCenterPlayIcon.getAttribute('data-ic') !== ic) {
+        stageCenterPlayIcon.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+        stageCenterPlayIcon.setAttribute('data-ic', ic);
+      }
+      if (stageCenterPlay.getAttribute('aria-label') !== lbl) stageCenterPlay.setAttribute('aria-label', lbl);
+    }
   }
 
   function syncStageOverlay() {
@@ -13261,16 +13347,90 @@ body:not(.is-fs) #fsSubBtn{display:none}
       touchChainTimer = 0;
     }, 700);
   }
+  /* ---- スマホ（タッチ）1 タップ時の画面中央 3 ボタン制御（通常画面＆全画面で統一） ---- */
+  var touchHudTimer = 0;
+  function clearTouchHudTimer() {
+    if (touchHudTimer) { window.clearTimeout(touchHudTimer); touchHudTimer = 0; }
+  }
+  function scheduleTouchHudHide() {
+    clearTouchHudTimer();
+    if (!document.body.classList.contains('is-touch-hud')) return;
+    if (mode !== 'playing') return;
+    touchHudTimer = window.setTimeout(function () {
+      document.body.classList.remove('is-touch-hud');
+      touchHudTimer = 0;
+    }, FS_HUD_HIDE_MS);
+  }
+  function showTouchHud() {
+    if (mode !== 'playing' && mode !== 'paused') return;
+    document.body.classList.add('is-touch-hud');
+    if (isFsActive()) {
+      clearTouchHudTimer();
+      showFsHud();
+    } else {
+      scheduleTouchHudHide();
+    }
+  }
+  function hideTouchHud() {
+    clearTouchHudTimer();
+    document.body.classList.remove('is-touch-hud');
+    if (isFsActive()) hideFsHud();
+  }
+  function syncTouchHudMode(m, prevMode) {
+    if (m === 'idle' || m === 'waiting' || m === 'ended') {
+      clearTouchHudTimer();
+      document.body.classList.remove('is-touch-hud');
+      return;
+    }
+    if (!document.body.classList.contains('is-touch-hud')) return;
+    if (m === 'paused') {
+      clearTouchHudTimer();
+    } else if (m === 'playing' && prevMode !== 'playing') {
+      if (!isFsActive()) scheduleTouchHudHide();
+    }
+  }
   function handleSingleTouchTap() {
     if (mode !== 'playing' && mode !== 'paused') return;
-    if (isFsActive()) {
-      if (document.body.classList.contains('is-fs-hud')) hideFsHud();
-      else showFsHud();
-    } else {
-      var willPlay = (mode === 'paused');
+    /* 通常画面・全画面ともに YouTube モバイルどおり：タップはオーバーレイの出し入れのみ（動画は止めない） */
+    var open = isFsActive()
+      ? (document.body.classList.contains('is-fs-hud') || document.body.classList.contains('is-touch-hud'))
+      : document.body.classList.contains('is-touch-hud');
+    if (open) hideTouchHud();
+    else showTouchHud();
+  }
+
+  /* スマホ長押し 2.0x 中にコンテキストメニューが出ないように抑止する */
+  canvas.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+  if (stageBox) {
+    stageBox.addEventListener('contextmenu', function (ev) {
+      if (mode === 'playing' || mode === 'paused') ev.preventDefault();
+    });
+  }
+  if (stageCenterPlay) {
+    stageCenterPlay.addEventListener('click', function (ev) {
+      ev.stopPropagation();
       togglePlay();
-      showTapFeedback(willPlay);
-    }
+      if (mode === 'playing') showTouchHud();
+      else {
+        clearTouchHudTimer();
+        document.body.classList.add('is-touch-hud');
+        if (isFsActive()) showFsHud();
+      }
+    });
+  }
+  if (stagePrevBtn) {
+    stagePrevBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      prevScene();
+      showTouchHud();
+    });
+  }
+  if (stageNextBtn) {
+    stageNextBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      nextScene();
+      showTouchHud();
+    });
   }
 
   canvas.addEventListener('pointerdown', function (ev) {
@@ -13428,6 +13588,8 @@ body:not(.is-fs) #fsSubBtn{display:none}
   }
   function hideFsHud() {
     clearFsHudTimer();
+    clearTouchHudTimer();
+    document.body.classList.remove('is-touch-hud');
     if (!isFsActive()) return;
     document.body.classList.remove('is-fs-hud');
   }
@@ -13438,7 +13600,7 @@ body:not(.is-fs) #fsSubBtn{display:none}
     if (mode !== 'playing' || fsHudHover || fsHudInteracting) return;
     fsHudTimer = window.setTimeout(function () {
       if (isFsActive() && mode === 'playing' && !fsHudHover && !fsHudInteracting) {
-        document.body.classList.remove('is-fs-hud');
+        document.body.classList.remove('is-fs-hud', 'is-touch-hud');
       }
       fsHudTimer = 0;
     }, FS_HUD_HIDE_MS);
