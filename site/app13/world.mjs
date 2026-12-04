@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs';
 import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs';
 import { createMoonModels } from './moon-models.mjs';
-import { createCutawayCap } from './interiors.mjs';
-import { interiorFor } from './interior-data.mjs';
 
 const noiseSource = /* glsl */`
 float hash(vec3 p) {
@@ -25,12 +23,11 @@ float fbm(vec3 p) {
 }`;
 
 const surfaceVertex = /* glsl */`
-varying vec3 worldPoint, nView, vView, terrain, localPoint;
+varying vec3 worldPoint, nView, vView, terrain;
 varying vec2 mapUV;
 void main() {
   mapUV = uv;
   terrain = position;
-  localPoint = position;
   worldPoint = (modelMatrix * vec4(position,1.)).xyz;
   nView = normalize(normalMatrix * normal);
   vec4 view = modelViewMatrix * vec4(position,1.);
@@ -39,14 +36,13 @@ void main() {
 }`;
 
 const surfaceFragment = /* glsl */`
-varying vec3 worldPoint, nView, vView, terrain, localPoint;
+varying vec3 worldPoint, nView, vView, terrain;
 varying vec2 mapUV;
 uniform int body;
 uniform int detailLevel;
 uniform vec3 tint, air;
 uniform vec3 planetCenter, axis, sunLocal, sunPosition;
 uniform float planetRadius, clock, cloudShift, observationMix;
-uniform float cutHalfAngle, cutYaw, cutSpin;
 uniform sampler2D observationMap;
 ${noiseSource}
 ${saturnRings}
@@ -108,14 +104,6 @@ float ringTransmission(vec3 point) {
 
 void main() {
   vec3 p = normalize(terrain);
-  // 切り取りくさび: ローカル座標を cutSpin で axial 空間へ回し、水平方位角で判定する。
-  if (cutHalfAngle > .0005) {
-    float ca = cos(cutSpin), sa = sin(cutSpin);
-    vec3 axialPoint = vec3(ca*p.x + sa*p.z, p.y, -sa*p.x + ca*p.z);
-    float delta = atan(axialPoint.z, axialPoint.x) - cutYaw;
-    delta = atan(sin(delta), cos(delta));
-    if (abs(delta) < cutHalfAngle) discard;
-  }
   vec3 n = normalize(nView);
   vec3 view = normalize(vView);
   vec3 light = normalize(mat3(viewMatrix) * (sunPosition-worldPoint));
@@ -223,19 +211,10 @@ void main() {
 }`;
 
 const airFragment = /* glsl */`
-varying vec3 worldPoint, localPoint, nView, vView;
+varying vec3 worldPoint, nView, vView;
 uniform vec3 tint, sunPosition;
 uniform float power;
-uniform float cutHalfAngle, cutYaw, cutSpin;
 void main() {
-  // 切り口の手前で大気が白くもやらないよう、くさび内のグロウは描かない。
-  if (cutHalfAngle > .0005) {
-    float ca = cos(cutSpin), sa = sin(cutSpin);
-    vec3 axialPoint = vec3(ca*localPoint.x + sa*localPoint.z, localPoint.y, -sa*localPoint.x + ca*localPoint.z);
-    float delta = atan(axialPoint.z, axialPoint.x) - cutYaw;
-    delta = atan(sin(delta), cos(delta));
-    if (abs(delta) < cutHalfAngle) discard;
-  }
   vec3 toSun = normalize(mat3(viewMatrix) * (sunPosition-worldPoint));
   vec3 n = normalize(nView);
   float facing = abs(dot(n,normalize(vView)));
@@ -366,7 +345,6 @@ export function createWorld(scene) {
         sunPosition: { value: sunPosition },
         observationMap: { value: null }, observationMix: { value: 0 },
         sunLocal: { value: new THREE.Vector3(1, 0, 0) }, cloudShift: { value: 0 },
-        cutHalfAngle: { value: 0 }, cutYaw: { value: 0 }, cutSpin: { value: 0 },
       },
       vertexShader: surfaceVertex, fragmentShader: surfaceFragment,
     }));
@@ -380,7 +358,6 @@ export function createWorld(scene) {
           tint: { value: new THREE.Color(params[0]) }, power: { value: params[1] },
           planetCenter: { value: root.position }, planetRadius: { value: radius }, detailLevel: { value: 2 },
           sunPosition: { value: sunPosition },
-          cutHalfAngle: { value: 0 }, cutYaw: { value: 0 }, cutSpin: { value: 0 },
         },
         vertexShader: surfaceVertex, fragmentShader: earth ? earthAirFragment : airFragment,
       }));
@@ -392,8 +369,7 @@ export function createWorld(scene) {
     if (earth) {
       clouds = new THREE.Mesh(sphere, new THREE.ShaderMaterial({
         transparent: true, depthWrite: false,
-        uniforms: { detailLevel: { value: 2 }, sunPosition: { value: sunPosition },
-          cutHalfAngle: { value: 0 }, cutYaw: { value: 0 }, cutSpin: { value: 0 } },
+        uniforms: { detailLevel: { value: 2 }, sunPosition: { value: sunPosition } },
         vertexShader: surfaceVertex, fragmentShader: cloudsFragment(noiseSource),
       }));
       clouds.scale.copy(surface.scale).multiplyScalar(1.016);
@@ -406,10 +382,6 @@ export function createWorld(scene) {
     return { body, root, axial, surface, haze, clouds, axis, radius, position: root.position, au: new THREE.Vector3() };
   });
   const haloOffset = new THREE.Vector3();
-  // 内部観察用の断面キャップは1つを共用し、対象モデルの axial へ付け替える。
-  const cap = createCutawayCap();
-  let interiorState = null;
-  let interiorClock = 0;
   const moons = createMoonModels(scene, models, sunPosition);
   const targets = new Map([...models, ...moons.models].map(model => [model.body.id, model]));
   const localAxis = new THREE.Vector3(0, 1, 0), inverseTilt = new THREE.Quaternion();
@@ -447,75 +419,10 @@ export function createWorld(scene) {
             .applyQuaternion(inverseTilt.copy(model.axial.quaternion).invert())
             .applyAxisAngle(localAxis, -spin);
         }
-        // 断面カット: 対象モデルだけに角度を渡し、他は 0 に戻して閉じる。
-        const cut = interiorState && interiorState.model === model ? interiorState : null;
-        const half = cut ? cut.halfAngle : 0;
-        const yaw = cut ? cut.yaw : 0;
-        for (const layer of [model.surface, model.clouds]) {
-          if (!layer) continue;
-          const u = layer.material.uniforms;
-          if (!u.cutHalfAngle) continue;
-          u.cutHalfAngle.value = half;
-          u.cutYaw.value = yaw;
-          u.cutSpin.value = layer.rotation.y;
-        }
-        if (model.haze) {
-          const u = model.haze.material.uniforms;
-          u.cutHalfAngle.value = half;
-          u.cutYaw.value = yaw;
-          u.cutSpin.value = 0;
-        }
       }
       moons.place(days, cameraAU, focus);
-      if (interiorState?.model && !interiorState.model.parent) {
-        const target = interiorState.model;
-        if (cap.group.parent !== target.axial) target.axial.add(cap.group);
-        // 扁平率も含めて球殻と完全に同じスケールにする。
-        cap.group.scale.copy(target.surface.scale);
-        cap.apply({
-          yaw: interiorState.yaw, halfAngle: interiorState.halfAngle,
-          layers: interiorState.layers,
-          highlightLayer: interiorState.highlightLayer ?? -1,
-          detailLevel: interiorState.detailLevel ?? 2,
-          opacity: 1, clock: interiorClock,
-        });
-      } else if (cap.group.parent) {
-        cap.group.removeFromParent();
-        cap.hide();
-      }
-    },
-    setInterior(model, state) {
-      if (!model || !state || state.halfAngle <= .0005) {
-        interiorState = null;
-        cap.hide();
-        if (cap.group.parent) cap.group.removeFromParent();
-        moons.setInterior(null);
-        return;
-      }
-      const next = {
-        model, yaw: state.yaw ?? 0, halfAngle: state.halfAngle,
-        highlightLayer: state.highlightLayer ?? -1, detailLevel: state.detailLevel ?? 2,
-        layers: interiorFor(model.body.id)?.layers, clock: state.clock ?? 0,
-      };
-      interiorState = next;
-      if (model.parent) {
-        // 衛星は moon-models 側の共用キャップへ任せる。
-        cap.hide();
-        if (cap.group.parent) cap.group.removeFromParent();
-        moons.setInterior(model, next);
-      } else {
-        moons.setInterior(null);
-        if (cap.group.parent !== model.axial) model.axial.add(cap.group);
-        cap.group.scale.copy(model.surface.scale);
-        cap.apply({
-          yaw: next.yaw, halfAngle: next.halfAngle, layers: next.layers,
-          highlightLayer: next.highlightLayer, detailLevel: next.detailLevel,
-          opacity: 1, clock: interiorClock,
-        });
-      }
     },
     updateEffects(time, camera) {
-      interiorClock = time;
       models[0].surface.material.uniforms.clock.value = time;
       camera.getWorldDirection(haloOffset);
       halo.position.copy(sunPosition).addScaledVector(haloOffset, sunRadius / 15);
@@ -537,9 +444,5 @@ export function createWorld(scene) {
       });
     },
     disposeMoons() { moons.dispose(); },
-    dispose() {
-      cap.dispose();
-      moons.dispose();
-    },
   };
 }

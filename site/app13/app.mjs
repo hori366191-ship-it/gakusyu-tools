@@ -5,7 +5,6 @@ import { moonReadings, moonsOf } from './moons.mjs';
 import { moonMemos } from './moon-observations.mjs';
 import { moonMapNote } from './moon-maps.mjs';
 import { GLOSSARY } from './glossary.mjs';
-import { interiorFor, hasInterior } from './interior-data.mjs';
 
 const $ = id => document.getElementById(id);
 const learn = $('learn-dialog'), help = $('help-dialog');
@@ -28,11 +27,6 @@ const visualSources = {
   neptune: '観測地図：ハッブル宇宙望遠鏡が捉えた雲頂{{cloudTop}}。観測範囲外は生成描画で補っています。',
 };
 const chart = createOrbitChart($('orbit-chart'), $('chart-frame'), $('inner-zoom'));
-const interiorToggle = $('interior-toggle'), interiorPanel = $('interior-panel');
-const interiorLayers = $('interior-layers'), interiorDetail = $('interior-detail');
-const interiorNote = $('interior-note');
-// パネルのチップを作り直した天体を覚えておき、毎回の再生成を避ける。
-let interiorBodyId = '';
 
 const TERM_TOKEN = /\{\{([a-zA-Z][\w-]*)\}\}/g;
 
@@ -60,97 +54,6 @@ export function renderRich(host, text) {
   }
   host.append(source.slice(cursor));
   return host;
-}
-
-// 選択中の層（-1 は未選択）に応じて詳細欄を描き直す。
-function renderInteriorDetail(data, index) {
-  interiorDetail.replaceChildren();
-  const layer = index >= 0 ? data.layers[index] : undefined;
-  if (!layer) {
-    renderRich(interiorDetail, data.summary);
-    return;
-  }
-  const head = document.createElement('div');
-  head.className = 'interior-detail-head';
-  const name = document.createElement('h4');
-  name.textContent = layer.name;
-  const state = document.createElement('span');
-  state.className = 'interior-state';
-  renderRich(state, layer.state);
-  head.append(name, state);
-  const values = document.createElement('dl');
-  for (const [term, value] of [['深さ', layer.depthText], ['温度', layer.tempText], ['組成', layer.composition]]) {
-    const dt = document.createElement('dt'), dd = document.createElement('dd');
-    dt.textContent = term;
-    renderRich(dd, value);
-    values.append(dt, dd);
-  }
-  const text = document.createElement('p');
-  renderRich(text, layer.text);
-  interiorDetail.append(head, values, text);
-}
-
-// 表面から中心へ掘り下げる順（layers は内側→外側なので逆順）にチップを作る。
-function buildInteriorChips(data) {
-  const chips = data.layers.map((layer, index) => ({ layer, index })).reverse().map(({ layer, index }) => {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'interior-layer';
-    chip.dataset.layerIndex = String(index);
-    chip.style.setProperty('--layer-color', layer.color);
-    chip.setAttribute('aria-pressed', 'false');
-    const dot = document.createElement('span');
-    dot.className = 'layer-dot';
-    dot.setAttribute('aria-hidden', 'true');
-    const label = document.createElement('span');
-    label.textContent = layer.name;
-    chip.append(dot, label);
-    chip.addEventListener('click', () => {
-      if (!flight) return;
-      const current = flight.interiorLayer;
-      flight.selectInteriorLayer(index === current ? -1 : index);
-    });
-    return chip;
-  });
-  interiorLayers.replaceChildren(...chips);
-}
-
-// viewer から渡される内部観察の状態をボタン・パネルへ反映する。
-function syncInterior(state) {
-  const mode = $('mission').dataset.mode;
-  const bodyId = state?.bodyId || flight?.observation()?.id;
-  // 惑星だけでなく衛星も bodyId から直接判定する（planetById には衛星が無い）。
-  const supported = mode === 'follow' && Boolean(bodyId) && hasInterior(bodyId);
-  interiorToggle.hidden = !supported;
-  const on = supported && Boolean(state?.on);
-  interiorToggle.setAttribute('aria-pressed', String(on));
-  interiorToggle.textContent = on ? '内部を閉じる' : '内部を見る';
-  $('mission').dataset.interior = on ? 'on' : 'off';
-  if (!supported) {
-    interiorPanel.hidden = true;
-    interiorBodyId = '';
-    return;
-  }
-  const data = interiorFor(bodyId);
-  if (!data) {
-    interiorPanel.hidden = true;
-    return;
-  }
-  if (interiorBodyId !== bodyId) {
-    interiorBodyId = bodyId;
-    buildInteriorChips(data);
-    renderRich(interiorNote, data.note);
-  }
-  if (!on) {
-    interiorPanel.hidden = true;
-    return;
-  }
-  interiorPanel.hidden = false;
-  const current = Number.isInteger(state?.layer) ? state.layer : -1;
-  for (const chip of interiorLayers.children) {
-    chip.setAttribute('aria-pressed', String(Number(chip.dataset.layerIndex) === current));
-  }
-  renderInteriorDetail(data, current);
 }
 
 function show(dialog) {
@@ -258,8 +161,6 @@ function showMoonControls(body) {
     else moonOpen.removeAttribute('aria-haspopup');
   }
   if (parent) parentBack.textContent = `${parent.name}に戻る`;
-  // 天体が切り替わったら内部観察ボタンの表示も更新する。
-  syncInterior(flight?.interior);
 }
 
 for (const body of BODIES) {
@@ -284,12 +185,6 @@ for (const body of BODIES) {
 }
 
 $('help-open').addEventListener('click', () => show(help));
-interiorToggle.addEventListener('click', () => {
-  if (!flight) return;
-  const next = !flight.interior.on;
-  flight.setInterior(next);
-  $('announce').textContent = next ? '天体の内部を表示します。' : '内部の表示を閉じました。';
-});
 const termDialog = $('term-dialog'), termTitle = $('term-title'), termText = $('term-text'), termSource = $('term-source');
 let termOpener = null;
 document.addEventListener('click', event => {
@@ -375,10 +270,6 @@ function fallback() {
   $('overview-back').hidden = true;
   $('compare-earth').hidden = true;
   $('compare-note').hidden = true;
-  interiorToggle.hidden = true;
-  interiorPanel.hidden = true;
-  interiorBodyId = '';
-  delete $('mission').dataset.interior;
   chart.useFallback();
   for (const id of ['pause', 'time-rate']) $(id).disabled = true;
   for (const card of destinations.values()) card.disabled = false;
@@ -386,7 +277,7 @@ function fallback() {
 
 try {
   const { createViewer } = await import('./viewer.mjs');
-  flight = createViewer($, chart, fallback, showMoonControls, syncInterior);
+  flight = createViewer($, chart, fallback, showMoonControls);
   $('load-status').hidden = true;
   for (const card of destinations.values()) card.disabled = false;
 } catch (error) {

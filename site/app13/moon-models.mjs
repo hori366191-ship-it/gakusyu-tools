@@ -2,35 +2,25 @@ import * as THREE from 'three';
 import { SCENE_UNITS_PER_AU, positionAt, sceneRadius } from './bodies.mjs';
 import { MOONS, moonOffsetAt, moonOrbitNormal } from './moons.mjs';
 import { MOON_MAPS } from './moon-maps.mjs';
-import { createCutawayCap } from './interiors.mjs';
 
 const up = new THREE.Vector3(0, 1, 0);
 const vertex = /* glsl */`
-varying vec3 viewNormal, worldPoint, terrain;
+varying vec3 viewNormal, worldPoint;
 varying vec2 mapUV;
 void main() {
   mapUV = uv;
-  terrain = position;
   viewNormal = normalize(normalMatrix * normal);
   worldPoint = (modelMatrix * vec4(position, 1.)).xyz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`;
 
 const fragment = /* glsl */`
-varying vec3 viewNormal, worldPoint, terrain;
+varying vec3 viewNormal, worldPoint;
 varying vec2 mapUV;
 uniform vec3 tint, sunlight;
 uniform sampler2D surfaceMap;
 uniform bool hasSurfaceMap;
-uniform float cutHalfAngle, cutYaw;
 void main() {
-  // 衛星ローカル位置の水平方位角でくさび内を切り取る。
-  if (cutHalfAngle > .0005) {
-    vec3 lp = normalize(terrain);
-    float delta = atan(lp.z, lp.x) - cutYaw;
-    delta = atan(sin(delta), cos(delta));
-    if (abs(delta) < cutHalfAngle) discard;
-  }
   vec3 normal = normalize(viewNormal);
   vec3 light = normalize(mat3(viewMatrix) * (sunlight - worldPoint));
   float day = max(0., dot(normal, light));
@@ -81,7 +71,6 @@ export function createMoonModels(scene, planets, sunlight) {
       uniforms: {
         tint: { value: new THREE.Color(body.color) }, sunlight: { value: sunlight },
         surfaceMap: { value: null }, hasSurfaceMap: { value: false },
-        cutHalfAngle: { value: 0 }, cutYaw: { value: 0 },
       },
     }));
     surface.scale.fromArray(shape).multiplyScalar(shapeScale);
@@ -99,9 +88,6 @@ export function createMoonModels(scene, planets, sunlight) {
   const attitude = new THREE.Matrix4();
   let shown = [];
   let activeGroup, level = 0;
-  // 衛星用の断面キャップは1つを共用し、対象の surface へ付け替える。
-  const cap = createCutawayCap();
-  let interiorState = null;
   const loader = new THREE.TextureLoader();
   let mapTarget, mapTexture, request = 0, disposed = false;
 
@@ -143,7 +129,6 @@ export function createMoonModels(scene, planets, sunlight) {
         activeGroup = group;
         shown = groups.get(group) ?? [];
       }
-      const cut = interiorState && shown.includes(interiorState.model) ? interiorState : null;
       for (const model of shown) {
         const { body, parent, surface, axis, basis, custom, au, radius } = model;
         offset.fromArray(moonOffsetAt(body, days)).applyQuaternion(basis);
@@ -157,41 +142,11 @@ export function createMoonModels(scene, planets, sunlight) {
           across.crossVectors(towardParent, axis).normalize();
           surface.quaternion.setFromRotationMatrix(attitude.makeBasis(towardParent, axis, across));
         }
-        // 対象以外の衛星はくさびを閉じる。
-        const active = cut && cut.model === model;
-        const uniforms = surface.material.uniforms;
-        uniforms.cutHalfAngle.value = active ? cut.halfAngle : 0;
-        uniforms.cutYaw.value = active ? cut.yaw : 0;
       }
-      if (cut) {
-        // キャップは表面メッシュの子にして position / quaternion / scale を継承させる。
-        if (cap.group.parent !== cut.model.surface) cut.model.surface.add(cap.group);
-        cap.group.position.set(0, 0, 0);
-        cap.group.quaternion.identity();
-        cap.group.scale.set(1, 1, 1);
-        cap.apply({
-          yaw: cut.yaw, halfAngle: cut.halfAngle, layers: cut.layers,
-          highlightLayer: cut.highlightLayer ?? -1, detailLevel: cut.detailLevel ?? 2,
-          opacity: 1, clock: cut.clock ?? 0,
-        });
-      } else if (cap.group.parent) {
-        cap.group.removeFromParent();
-        cap.hide();
-      }
-    },
-    setInterior(model, state) {
-      if (!model || !state || state.halfAngle <= .0005) {
-        interiorState = null;
-        cap.hide();
-        if (cap.group.parent) cap.group.removeFromParent();
-        return;
-      }
-      interiorState = { ...state, model };
     },
     setQuality(next) { level = next; },
     dispose() {
       disposed = true;
-      cap.dispose();
       showMap();
       sphere.dispose();
       lowSphere.dispose();
