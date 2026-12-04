@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#080b18">
   <title>星巡り — 幻想太陽系</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="./app.css?v=20261204-interior">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
@@ -51,9 +51,19 @@
       <div><p id="radar-title" class="eyebrow">接近観察</p><h2 id="radar-name"></h2><p id="radar-task"></p></div>
       <button id="inspect" class="primary" type="button">観察メモ <span aria-hidden="true">↗</span></button>
     </section>
+    <section id="interior-panel" class="interior-panel" aria-labelledby="interior-heading" hidden>
+      <div class="interior-head">
+        <h3 id="interior-heading">内部構造</h3>
+        <span class="interior-badge">推定モデル</span>
+      </div>
+      <div id="interior-layers" class="interior-layers" role="group" aria-label="内部の層"></div>
+      <div id="interior-detail" class="interior-detail"></div>
+      <p id="interior-note" class="interior-note"></p>
+    </section>
     <div class="view-actions">
       <button id="moon-open" class="chip" type="button" hidden>衛星</button>
       <button id="parent-back" class="chip" type="button" hidden></button>
+      <button id="interior-toggle" class="chip" type="button" aria-pressed="false" hidden>内部を見る</button>
       <button id="compare-earth" class="chip compare-chip" type="button" aria-pressed="false" hidden>地球と比較</button>
       <button id="overview-back" class="chip overview-back" type="button" hidden><span aria-hidden="true">◎</span> 真上から見る</button>
     </div>
@@ -132,6 +142,8 @@
       <p>カードを選ぶと、真上の位置から同じ3D空間を通って天体に近づきます。到着後は太陽に照らされた面が見える位置から公転に追随します。ステージをドラッグするか矢印キーで、その天体を中心に回り込み、裏側や極の向きも見られます。「真上から見る」を押すと徐々に離れ、全軌道を見渡せる位置へ戻ります。時刻はリセットされません。</p>
       <h3>惑星を回る衛星を見る</h3>
       <p>代表的な21個の衛星は、視野に入り、惑星に隠れていないときに見えます。通過を待つなら、まず時間の速さを「1日/秒」にしてみましょう。右下の「衛星」から選べば、見えていない衛星にも近づけます。到着したら「観察メモ」で詳細を読み、右下から惑星に戻れます。</p>
+      <h3>天体の内部を見る</h3>
+      <p>対応する天体では「内部を見る」で、球の4分の1を切り取った断面に内部構造を表示します。地震波・重力・磁場などの観測から推定したモデルで、直接見たものではありません。地球の地殻のように薄い層は、見やすくするため実際より厚く拡大しています。「地球と比較」と同時に使うと、比較用の地球の内部も並べて見られます。</p>
       <h3>科学モデルと演出</h3>
       <p>軌道は、ケプラーの法則<button type="button" class="term" data-term="kepler" aria-label="用語の説明: ケプラーの法則" aria-haspopup="dialog">?</button>が示すとおり、太陽を焦点とする楕円軌道<button type="button" class="term" data-term="ellipse" aria-label="用語の説明: 楕円軌道" aria-haspopup="dialog">?</button>です。離心率<button type="button" class="term" data-term="eccentricity" aria-label="用語の説明: 離心率" aria-haspopup="dialog">?</button>・軌道傾斜<button type="button" class="term" data-term="inclination" aria-label="用語の説明: 軌道傾斜" aria-haspopup="dialog">?</button>・公転周期を反映していますが、初期配置は演出用で、惑星同士の重力や正確な暦は再現しません。自転は恒星に対する周期の近似、惑星の傾きは公転面に対する概略です。20日/秒・100日/秒では自転も同じ倍率で速くなり、目で追えない場合があります。</p>
       <p>軌道の距離と天体の平均半径に同じ縮尺を使っています。1 AU<button type="button" class="term" data-term="au" aria-label="用語の説明: 天文単位" aria-haspopup="dialog">?</button> は約1億4,960万 km です。接近時は天体を拡大せず、カメラとの距離を変えています。8惑星には観測画像をもとにした地図を使い、金星の未観測部分は画像生成AIで補完しています。地球の雲・環・大気・星雲などは観察用の描画です。接近時に流れる塵や小石は観察用の演出で、実寸・実際の密度ではありません。</p>
@@ -148,6 +160,6 @@
     <p id="term-text" class="dialog-copy"></p>
     <p class="term-source"><a id="term-source" href="#" target="_blank" rel="noopener" hidden>出典</a></p>
   </dialog>
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./app.mjs?v=20261204-interior"></script>
 </body>
 </html>

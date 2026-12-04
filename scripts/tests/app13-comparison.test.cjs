@@ -149,7 +149,7 @@ test('the viewer keeps the overlay out of world data and places it on the camera
   // Only the settled arrival view shows it; everything else hides it.
   assert.match(viewer, /if \(mode !== 'follow'\) setComparison\(false\)/);
   assert.match(viewer, /compareVisibility > \.004/);
-  assert.match(viewer, /comparison\.hide\(\)/);
+  assert.match(viewer, /comparison\??\.hide(?:\(\)|\?\.\(\))/);
   // The disc fades in only when the pair has been fitted into the frame.
   assert.match(viewer, /compareFade = fitUnits > baseUnits \* 1\.002 \? \.92 : 0/);
   // Reduced-motion users get the final distance immediately, with no tween.

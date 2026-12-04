@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAP_LEVELS, preferredMapSize } from './texture-policy.mjs';
+import { MAP_LEVELS, preferredMapSize } from './texture-policy.mjs?v=20261204-interior';
 
 export function makePlanetMaps(models, maxTextureSize, anisotropy) {
   const loader = new THREE.TextureLoader();

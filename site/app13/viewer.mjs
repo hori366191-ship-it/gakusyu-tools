@@ -1,15 +1,16 @@
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU } from './bodies.mjs';
-import { makeSky } from './sky.mjs';
-import { createWorld } from './world.mjs';
-import { makeDust } from './dust.mjs';
-import { makePlanetMaps } from './planet-maps.mjs';
+import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261204-interior';
+import { makeSky } from './sky.mjs?v=20261204-interior';
+import { createWorld } from './world.mjs?v=20261204-interior';
+import { makeDust } from './dust.mjs?v=20261204-interior';
+import { makePlanetMaps } from './planet-maps.mjs?v=20261204-interior';
 import {
   easedTravel, observationDistance, orbitAngles, orbitDirection, orbitPitchBounds, overheadPose, satelliteTransferPoint, travelDistance,
-} from './views.mjs';
-import { comparisonCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs';
-import { createEarthComparison } from './comparison.mjs';
-import { approachStreak } from './dust-field.mjs';
+} from './views.mjs?v=20261204-interior';
+import { comparisonCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261204-interior';
+import { createEarthComparison } from './comparison.mjs?v=20261204-interior';
+import { approachStreak } from './dust-field.mjs?v=20261204-interior';
+import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261204-interior';
 
 const up = new THREE.Vector3(0, 1, 0);
 const sunView = new THREE.Vector3(-15, 8.7, 14).normalize();
@@ -18,7 +19,7 @@ const qualityNames = ['軽量', '省電力', 'バランス', '高精細'];
 const dayFormat = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 1 });
 const ringExtents = { saturn: 2.34, uranus: 2.03 };
 
-export function createViewer($, chart, onContextLost, onObservation) {
+export function createViewer($, chart, onContextLost, onObservation, onInteriorChange) {
   const mission = $('mission'), stage = $('flight-view'), radar = $('radar'), back = $('overview-back');
   const coarse = matchMedia('(pointer: coarse)'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ alpha: false, antialias: true });
@@ -53,6 +54,10 @@ export function createViewer($, chart, onContextLost, onObservation) {
   const aimQuaternion = new THREE.Quaternion();
   let mode = 'overview', visit, orbitOpacity = 1;
   let compareOn = false, compareBlend = 0, compareFade = 0;
+  // 内部観察（1/4 カットアウェイ）の状態。blend は開閉のなめらかさ用。
+  let interiorOn = false, interiorBlend = 0, interiorYaw = 0, interiorLayer = -1;
+  const interiorLocal = new THREE.Vector3(), interiorInverse = new THREE.Quaternion();
+  const comparePosition = new THREE.Vector3(), compareRight = new THREE.Vector3();
   // The fit only changes with the target, projection or base distance, so the
   // bisection result is cached instead of being solved every frame.
   const compareFit = { model: undefined, fov: 0, aspect: 0, base: 0, units: 0 };
@@ -67,6 +72,68 @@ export function createViewer($, chart, onContextLost, onObservation) {
   let perfTime = 0, perfFrames = 0, fastWindows = 0, warmup = 1.4, active = true;
   let dustPrimed = false, dustSkipStreak = false;
   const modal = () => Boolean(document.querySelector('dialog[open]'));
+
+  // 現在の対象天体が内部観察に対応しているか。
+  function interiorSupported() {
+    return mode === 'follow' && Boolean(visit) && hasInterior(visit.model.body.id);
+  }
+
+  function interiorSnapshot() {
+    return {
+      on: interiorOn && mode === 'follow',
+      blend: interiorBlend,
+      layer: interiorLayer,
+      supported: interiorSupported(),
+      bodyId: mode === 'follow' && visit ? visit.model.body.id : null,
+    };
+  }
+
+  function notifyInterior() {
+    onInteriorChange?.(interiorSnapshot());
+  }
+
+  // 別天体への移動や真上への復帰では内部観察を閉じる。
+  function resetInterior() {
+    const changed = interiorOn || interiorLayer !== -1 || interiorBlend > 0;
+    interiorOn = false;
+    interiorLayer = -1;
+    interiorBlend = 0;
+    if (changed) notifyInterior();
+  }
+
+  // 内部観察の ON / OFF。ON にする瞬間にカメラ方位を天体基準空間で固定する。
+  function setInterior(next) {
+    const want = Boolean(next);
+    if (want) {
+      if (!interiorSupported()) return false;
+      if (!interiorOn) {
+        world.positionAt(visit.model, days, bodyAU);
+        interiorLocal.subVectors(cameraAU, bodyAU);
+        const base = visit.model.parent ? visit.model.surface.quaternion : visit.model.axial.quaternion;
+        interiorLocal.applyQuaternion(interiorInverse.copy(base).invert());
+        // 表面を左に残し、断面を右へ立てるため約20°斜めから切る。
+        interiorYaw = wrapAngle(computeCutYaw(interiorLocal.x, interiorLocal.z) + 0.34);
+      }
+      interiorOn = true;
+    } else {
+      interiorOn = false;
+    }
+    notifyInterior();
+    return interiorOn;
+  }
+
+  // -1（未選択）または有効な層インデックスだけを受け付ける。
+  function selectInteriorLayer(index) {
+    let next = -1;
+    if (interiorSupported() && Number.isInteger(index) && index >= 0) {
+      const layers = interiorFor(visit.model.body.id)?.layers;
+      if (layers && index < layers.length) next = index;
+    }
+    if (next === interiorLayer) return interiorLayer;
+    interiorLayer = next;
+    notifyInterior();
+    return interiorLayer;
+  }
 
   function updateOverviewPoint(inner = chart.inner()) {
     const box = chart.frameBounds();
@@ -130,6 +197,8 @@ export function createViewer($, chart, onContextLost, onObservation) {
       $('radar-name').textContent = body.name;
       $('radar-task').textContent = body.parentId ? `${visit.model.parent.body.name}の衛星` : body.task;
     }
+    // 到着時に内部観察の可否を UI へ知らせる。
+    if (mode === 'follow') notifyInterior();
     onObservation?.(mode === 'follow' ? visit.model.body : undefined);
   }
 
@@ -160,6 +229,7 @@ export function createViewer($, chart, onContextLost, onObservation) {
 
   function toOverview() {
     if (!active || mode === 'overview' || mode === 'return') return;
+    resetInterior();
     orbitYaw = orbitPitch = 0;
     visit.local = visit.model.parent ? localRoute(visit.model.parent, visit.model.axis) : undefined;
     visit.start = cameraAU.clone().sub(world.positionAt(visit.model, days, bodyAU));
@@ -198,6 +268,7 @@ export function createViewer($, chart, onContextLost, onObservation) {
   function travelTo(id, edgeOn = false) {
     const model = world.target(id);
     if (!model || !active) return;
+    resetInterior();
     const same = mode === 'follow' && visit?.model === model;
     const from = mode === 'follow' ? visit?.model : undefined;
     const local = model.parent && from === model.parent ? localRoute(model.parent, model.axis)
@@ -236,6 +307,17 @@ export function createViewer($, chart, onContextLost, onObservation) {
         compareBlend = wantCompare > compareBlend
           ? Math.min(wantCompare, compareBlend + step)
           : Math.max(wantCompare, compareBlend - step);
+      }
+    }
+    // 内部観察の開閉。0.45s でイージングし、低モーション設定では即時。
+    const wantInterior = interiorOn && mode === 'follow' && visit && hasInterior(visit.model.body.id) ? 1 : 0;
+    if (interiorBlend !== wantInterior) {
+      if (reduced.matches) interiorBlend = wantInterior;
+      else {
+        const step = Math.min(.06, Math.max(0, dt)) / .45;
+        interiorBlend = wantInterior > interiorBlend
+          ? Math.min(wantInterior, interiorBlend + step)
+          : Math.max(wantInterior, interiorBlend - step);
       }
     }
     if (mode === 'overview') {
@@ -372,6 +454,24 @@ export function createViewer($, chart, onContextLost, onObservation) {
   }
 
   function draw(time) {
+    try {
+      renderFrame(time);
+    } catch (error) {
+      // 例外で無言のままフリーズしないよう、次フレームを止めて既存の
+      // フォールバック経路（WebGL 喪失時と同じ）へ安全に遷移する。
+      active = false;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
+      console.error('Solar Explorer: 描画ループでエラーが発生しました', error);
+      try {
+        onContextLost();
+      } catch (fallbackError) {
+        console.error('Solar Explorer: フォールバックにも失敗しました', fallbackError);
+      }
+    }
+  }
+
+  function renderFrame(time) {
     if (!active) return;
     frame = requestAnimationFrame(draw);
     const elapsed = previousTime === undefined ? 1 / 60 : Math.max(.001, (time - previousTime) / 1000);
@@ -387,6 +487,15 @@ export function createViewer($, chart, onContextLost, onObservation) {
     }
     prevAU.copy(cameraAU);
     pose(dialogOpen ? 0 : elapsed);
+    // 内部観察の状態を世界側へ渡す。対象外・閉じているときは null。
+    const cutOpen = mode === 'follow' && visit && interiorBlend > .0005;
+    world?.setInterior?.(cutOpen ? visit.model : null, {
+      halfAngle: CUT_HALF_ANGLE * easedTravel(interiorBlend),
+      yaw: interiorYaw,
+      highlightLayer: interiorLayer,
+      detailLevel: level >= 2 ? 2 : level,
+      clock,
+    });
     world.place(days, spinDays, cameraAU, orbitOpacity, visit?.model);
     // The dust field lives camera-relative: a +ΔAU camera step slides it the
     // other way. The previous frame is projected with last frame's view, so
@@ -399,8 +508,24 @@ export function createViewer($, chart, onContextLost, onObservation) {
       ? (compareBlend - compareFade) / (1 - compareFade) : compareBlend);
     if (mode === 'follow' && visit && compareVisibility > .004) {
       targetScene.copy(bodyAU).sub(cameraAU).multiplyScalar(SCENE_UNITS_PER_AU);
-      comparison.place(targetScene, camera, comparisonPair(visit.model).offset, compareVisibility);
-    } else comparison.hide();
+      const pair = comparisonPair(visit.model);
+      let interiorArg;
+      if (compareOn && interiorBlend > .0005) {
+        // 比較用地球からカメラへの方向を地球の axial 空間へ回して yaw を求める。
+        compareRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+        comparePosition.copy(targetScene).addScaledVector(compareRight, pair.offset);
+        interiorLocal.copy(camera.position).sub(comparePosition);
+        interiorLocal.applyQuaternion(interiorInverse.copy(earthModel.axial.quaternion).invert());
+        interiorArg = {
+          halfAngle: CUT_HALF_ANGLE * easedTravel(interiorBlend),
+          yaw: wrapAngle(computeCutYaw(interiorLocal.x, interiorLocal.z) + 0.34),
+          highlightLayer: interiorLayer,
+          detailLevel: level >= 2 ? 2 : level,
+          clock,
+        };
+      }
+      comparison?.place?.(targetScene, camera, pair.offset, compareVisibility, interiorArg);
+    } else comparison?.hide?.();
     currentViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const travelProgress = visit?.duration ? Math.min(1, visit.elapsed / visit.duration) : 1;
     const approach = mode === 'travel' && visit ? approachStreak(travelProgress, visit.same) : 0;
@@ -530,5 +655,10 @@ export function createViewer($, chart, onContextLost, onObservation) {
     observation: () => mode === 'follow' ? visit.model.body : undefined,
     ringEdgeOn: () => mode === 'follow' && visit.edgeOn,
     comparison: () => compareOn,
+    setInterior,
+    selectInteriorLayer,
+    get interior() { return interiorSnapshot(); },
+    get interiorLayer() { return interiorLayer; },
+    get interiorSupported() { return interiorSupported(); },
   };
 }

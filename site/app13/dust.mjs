@@ -1,5 +1,5 @@
 ﻿import * as THREE from 'three';
-import { GRAIN_COUNTS, STREAK_ALPHA_FLOOR, grainLayout, wrapOffset } from './dust-field.mjs';
+import { GRAIN_COUNTS, STREAK_ALPHA_FLOOR, grainLayout, wrapOffset } from './dust-field.mjs?v=20261204-interior';
 
 /**
  * 接近中に横を抜ける塵と小石。

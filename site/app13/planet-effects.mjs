@@ -38,13 +38,22 @@ float cloudsAt(vec3 p, bool detailed) {
 }`;
 
 export const cloudsFragment = noise => /* glsl */`
-varying vec3 worldPoint, nView, vView, terrain;
+varying vec3 worldPoint, nView, vView, terrain, localPoint;
 uniform int detailLevel;
 uniform vec3 sunPosition;
+uniform float cutHalfAngle, cutYaw, cutSpin;
 ${noise}
 ${earthClouds}
 void main() {
   vec3 p = normalize(terrain);
+  // 切り取りくさび内の雲は描かない（球殻と同じ角度定義）。
+  if (cutHalfAngle > .0005) {
+    float ca = cos(cutSpin), sa = sin(cutSpin);
+    vec3 axialPoint = vec3(ca*p.x + sa*p.z, p.y, -sa*p.x + ca*p.z);
+    float delta = atan(axialPoint.z, axialPoint.x) - cutYaw;
+    delta = atan(sin(delta), cos(delta));
+    if (abs(delta) < cutHalfAngle) discard;
+  }
   float density = cloudsAt(p, detailLevel > 0);
   if (density < .008) discard;
   vec3 light = normalize(mat3(viewMatrix) * (sunPosition-worldPoint));
@@ -61,12 +70,21 @@ void main() {
 }`;
 
 export const earthAirFragment = /* glsl */`
-varying vec3 worldPoint;
+varying vec3 worldPoint, localPoint;
 uniform vec3 planetCenter, sunPosition;
 uniform float planetRadius;
 uniform int detailLevel;
+uniform float cutHalfAngle, cutYaw, cutSpin;
 const float shell = 1.047;
 void main() {
+  // 切り口の手前で大気が白くもやらないよう、くさび内のグロウは描かない。
+  if (cutHalfAngle > .0005) {
+    float ca = cos(cutSpin), sa = sin(cutSpin);
+    vec3 axialPoint = vec3(ca*localPoint.x + sa*localPoint.z, localPoint.y, -sa*localPoint.x + ca*localPoint.z);
+    float delta = atan(axialPoint.z, axialPoint.x) - cutYaw;
+    delta = atan(sin(delta), cos(delta));
+    if (abs(delta) < cutHalfAngle) discard;
+  }
   vec3 ro = (cameraPosition - planetCenter) / planetRadius;
   vec3 d = normalize(worldPoint - cameraPosition);
   vec3 sun = normalize(sunPosition-planetCenter);

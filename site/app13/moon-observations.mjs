@@ -1,4 +1,4 @@
-import { MOONS, MOON_ORBITS, MOON_RADII } from './moons.mjs';
+import { MOONS, MOON_ORBITS, MOON_RADII } from './moons.mjs?v=20261204-interior';
 
 // 描画で見つける手掛かりと、実物の観測・探査で分かったことを分ける。
 const notes = {

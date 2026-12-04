@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { COMPARISON_NAME } from './comparison-layout.mjs';
+import { COMPARISON_NAME } from './comparison-layout.mjs?v=20261204-interior';
+import { createCutawayCap } from './interiors.mjs?v=20261204-interior';
+import { interiorFor } from './interior-data.mjs?v=20261204-interior';
 
 // A display-only Earth for size comparison. It lives in its own group, is
 // never added to the world's body/moon arrays, and never feeds orbits, time,
@@ -7,9 +9,10 @@ import { COMPARISON_NAME } from './comparison-layout.mjs';
 // at the target's depth, so both spheres share one scale.
 const vertexShader = /* glsl */`
 varying vec2 mapUV;
-varying vec3 viewNormal, worldPoint;
+varying vec3 viewNormal, worldPoint, localPos;
 void main() {
   mapUV = uv;
+  localPos = position;
   viewNormal = normalize(normalMatrix * normal);
   worldPoint = (modelMatrix * vec4(position, 1.)).xyz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
@@ -17,12 +20,22 @@ void main() {
 
 const fragmentShader = /* glsl */`
 varying vec2 mapUV;
-varying vec3 viewNormal, worldPoint;
+varying vec3 viewNormal, worldPoint, localPos;
 uniform sampler2D surfaceMap;
 uniform bool hasSurfaceMap;
 uniform vec3 tint, sunPosition;
 uniform float opacity;
+uniform float cutHalfAngle, cutYaw, cutSpin;
 void main() {
+  // 球殻と同じ角度定義でくさび内を切り取る。キャップが切り口を塞ぐ。
+  if (cutHalfAngle > .0005) {
+    vec3 lp = normalize(localPos);
+    float ca = cos(cutSpin), sa = sin(cutSpin);
+    vec3 axialPoint = vec3(ca*lp.x + sa*lp.z, lp.y, -sa*lp.x + ca*lp.z);
+    float delta = atan(axialPoint.z, axialPoint.x) - cutYaw;
+    delta = atan(sin(delta), cos(delta));
+    if (abs(delta) < cutHalfAngle) discard;
+  }
   vec3 normal = normalize(viewNormal);
   vec3 view = normalize(mat3(viewMatrix) * (-worldPoint));
   vec3 light = normalize(mat3(viewMatrix) * (sunPosition - worldPoint));
@@ -45,6 +58,7 @@ export function createEarthComparison({ radius, polarRadius, axis, spin, sunPosi
       surfaceMap: { value: null }, hasSurfaceMap: { value: false },
       tint: { value: new THREE.Color('#75b5ff') }, sunPosition: { value: sunPosition },
       opacity: { value: 0 },
+      cutHalfAngle: { value: 0 }, cutYaw: { value: 0 }, cutSpin: { value: 0 },
     },
     vertexShader, fragmentShader,
   }));
@@ -53,8 +67,14 @@ export function createEarthComparison({ radius, polarRadius, axis, spin, sunPosi
   mesh.material.depthTest = false;
   mesh.scale.set(radius, polarRadius > 0 ? polarRadius : radius, radius);
   mesh.name = COMPARISON_NAME;
-  mesh.renderOrder = 10;
+  // 球殻はキャップの上（11）に描き、断面キャップは 10 で下に置く。
+  mesh.renderOrder = 11;
   group.add(mesh);
+
+  // 比較用地球の断面キャップ。depthTest を切って常に内部が見えるようにする。
+  const cap = createCutawayCap({ depthTest: false, transparent: true, renderOrder: 10 });
+  group.add(cap.group);
+  const earthLayers = interiorFor('earth')?.layers;
 
   let texture, requested = false, disposed = false;
   function loadMap() {
@@ -78,18 +98,38 @@ export function createEarthComparison({ radius, polarRadius, axis, spin, sunPosi
     group, mesh,
     prepare: loadMap,
     // targetPosition is a camera-relative scene point; camera is at the origin.
-    place(targetPosition, camera, offset, opacity) {
+    // interior は { halfAngle, yaw, highlightLayer, detailLevel, clock }。
+    place(targetPosition, camera, offset, opacity, interior) {
       loadMap();
       right.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
       group.position.copy(targetPosition).addScaledVector(right, offset);
       mesh.quaternion.copy(axis);
-      if (spin) mesh.rotateY(spin());
-      mesh.material.uniforms.opacity.value = opacity;
+      const spinAngle = spin ? spin() : 0;
+      if (spinAngle) mesh.rotateY(spinAngle);
+      const uniforms = mesh.material.uniforms;
+      uniforms.opacity.value = opacity;
+      const halfAngle = interior?.halfAngle ?? 0;
+      uniforms.cutHalfAngle.value = halfAngle;
+      uniforms.cutYaw.value = interior?.yaw ?? 0;
+      uniforms.cutSpin.value = spinAngle;
       group.visible = opacity > .004;
+      if (halfAngle > .0005) {
+        // キャップは球殻と同じ中心・スケールに置く（回転は axial 基準）。
+        cap.group.position.set(0, 0, 0);
+        cap.group.quaternion.copy(axis);
+        cap.group.scale.copy(mesh.scale);
+        cap?.apply?.({
+          yaw: interior.yaw ?? 0, halfAngle, layers: earthLayers,
+          highlightLayer: interior.highlightLayer ?? -1,
+          detailLevel: interior.detailLevel ?? 2,
+          opacity, clock: interior.clock ?? 0,
+        });
+      } else cap?.hide?.();
     },
-    hide() { group.visible = false; },
+    hide() { group.visible = false; cap?.hide?.(); },
     dispose() {
       disposed = true;
+      cap?.dispose?.();
       texture?.dispose();
       mesh.geometry.dispose();
       mesh.material.dispose();
