@@ -13,7 +13,7 @@ const { join } = require('node:path');
 const APP = join(__dirname, '..', '..', 'site', 'app13');
 const read = name => readFileSync(join(APP, name), 'utf8');
 const TOKEN = /\{\{([a-zA-Z][\w-]*)\}\}/g;
-const DISPLAY_FILES = ['bodies.mjs', 'observations.mjs', 'moon-observations.mjs', 'moon-maps.mjs', 'app.mjs', 'index.html'];
+const DISPLAY_FILES = ['bodies.mjs', 'observations.mjs', 'moon-observations.mjs', 'moon-maps.mjs', 'interior-data.mjs', 'app.mjs', 'index.html'];
 // app.mjs は {{key}} を分解する正規表現そのものを持つため、{{ の残留確認から外す。
 const TOKEN_FREE_FILES = DISPLAY_FILES.filter(name => name !== 'app.mjs');
 
