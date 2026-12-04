@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { COMPARISON_NAME } from './comparison-layout.mjs?v=20261204-interior';
-import { createCutawayCap } from './interiors.mjs?v=20261204-interior';
-import { interiorFor } from './interior-data.mjs?v=20261204-interior';
+import { COMPARISON_NAME } from './comparison-layout.mjs?v=20261204-interior2';
+import { createCutawayCap } from './interiors.mjs?v=20261204-interior2';
+import { interiorFor } from './interior-data.mjs?v=20261204-interior2';
 
 // A display-only Earth for size comparison. It lives in its own group, is
 // never added to the world's body/moon arrays, and never feeds orbits, time,

@@ -100,14 +100,29 @@ test('visualOuter は狭義単調増加で、最外層は 1.0、各層の表示�
   }
 });
 
-test('color / accentColor は #rrggbb 形式、glow は 0..1', async () => {
-  const { data } = await load();
+test('color / accentColor は #rrggbb 形式、glow は 0..1', async () => {  const { data } = await load();
   for (const id of EXPECTED_IDS) {
     for (const layer of data.INTERIORS[id].layers) {
       assert.match(layer.color, COLOR, `${id}.${layer.id}.color=${layer.color}`);
       assert.match(layer.accentColor, COLOR, `${id}.${layer.id}.accentColor=${layer.accentColor}`);
       assert.ok(Number.isFinite(layer.glow), `${id}.${layer.id}.glow が数値ではありません`);
       assert.ok(layer.glow >= 0 && layer.glow <= 1, `${id}.${layer.id}.glow=${layer.glow} が 0..1 の範囲外です`);
+    }
+  }
+});
+
+test('INTERIOR_MATERIALS は凍結され、全層が有効な material を持つ', async () => {
+  const { data } = await load();
+  assert.ok(Array.isArray(data.INTERIOR_MATERIALS), 'INTERIOR_MATERIALS が配列ではありません');
+  assert.ok(Object.isFrozen(data.INTERIOR_MATERIALS), 'INTERIOR_MATERIALS は凍結されている必要があります');
+  assert.ok(data.INTERIOR_MATERIALS.length >= 9, 'INTERIOR_MATERIALS が少なすぎます');
+  for (const id of EXPECTED_IDS) {
+    for (const layer of data.INTERIORS[id].layers) {
+      assert.equal(typeof layer.material, 'string', `${id}.${layer.id}.material が文字列ではありません`);
+      assert.ok(
+        data.INTERIOR_MATERIALS.includes(layer.material),
+        `${id}.${layer.id}.material=${layer.material} は INTERIOR_MATERIALS にありません`,
+      );
     }
   }
 });
@@ -255,7 +270,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const APP_DIR = path.join(__dirname, '..', '..', 'site', 'app13');
-const VERSION_QUERY = 'v=20261204-interior';
+const VERSION_QUERY = 'v=20261204-interior2';
 const RELATIVE_SPEC = /(['"])(\.\/[A-Za-z0-9._-]+\.mjs)(\?[^'"]*)?\1/g;
 
 test('すべての相対 import に同一の ?v= が付いている', () => {
@@ -277,6 +292,6 @@ test('すべての相対 import に同一の ?v= が付いている', () => {
 
 test('index.html は css と app.mjs を同一バージョンで読み込む', () => {
   const html = fs.readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
-  assert.match(html, /href="\.\/app\.css\?v=20261204-interior"/);
-  assert.match(html, /src="\.\/app\.mjs\?v=20261204-interior"/);
+  assert.match(html, /href="\.\/app\.css\?v=20261204-interior2"/);
+  assert.match(html, /src="\.\/app\.mjs\?v=20261204-interior2"/);
 });

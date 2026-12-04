@@ -1,11 +1,11 @@
-import { BODIES, readingsFor } from './bodies.mjs?v=20261204-interior';
-import { createOrbitChart } from './orbit-chart.mjs?v=20261204-interior';
-import { detailsFor } from './observations.mjs?v=20261204-interior';
-import { moonReadings, moonsOf } from './moons.mjs?v=20261204-interior';
-import { moonMemos } from './moon-observations.mjs?v=20261204-interior';
-import { moonMapNote } from './moon-maps.mjs?v=20261204-interior';
-import { GLOSSARY } from './glossary.mjs?v=20261204-interior';
-import { interiorFor, hasInterior } from './interior-data.mjs?v=20261204-interior';
+import { BODIES, readingsFor } from './bodies.mjs?v=20261204-interior2';
+import { createOrbitChart } from './orbit-chart.mjs?v=20261204-interior2';
+import { detailsFor } from './observations.mjs?v=20261204-interior2';
+import { moonReadings, moonsOf } from './moons.mjs?v=20261204-interior2';
+import { moonMemos } from './moon-observations.mjs?v=20261204-interior2';
+import { moonMapNote } from './moon-maps.mjs?v=20261204-interior2';
+import { GLOSSARY } from './glossary.mjs?v=20261204-interior2';
+import { interiorFor, hasInterior } from './interior-data.mjs?v=20261204-interior2';
 
 const $ = id => document.getElementById(id);
 const learn = $('learn-dialog'), help = $('help-dialog');
@@ -385,7 +385,7 @@ function fallback() {
 }
 
 try {
-  const { createViewer } = await import('./viewer.mjs?v=20261204-interior');
+  const { createViewer } = await import('./viewer.mjs?v=20261204-interior2');
   flight = createViewer($, chart, fallback, showMoonControls, syncInterior);
   $('load-status').hidden = true;
   for (const card of destinations.values()) card.disabled = false;

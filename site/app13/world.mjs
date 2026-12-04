@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261204-interior';
-import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261204-interior';
-import { createMoonModels } from './moon-models.mjs?v=20261204-interior';
-import { createCutawayCap } from './interiors.mjs?v=20261204-interior';
-import { interiorFor } from './interior-data.mjs?v=20261204-interior';
+import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261204-interior2';
+import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261204-interior2';
+import { createMoonModels } from './moon-models.mjs?v=20261204-interior2';
+import { createCutawayCap } from './interiors.mjs?v=20261204-interior2';
+import { interiorFor } from './interior-data.mjs?v=20261204-interior2';
 
 const noiseSource = /* glsl */`
 float hash(vec3 p) {

@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261204-interior';
-import { makeSky } from './sky.mjs?v=20261204-interior';
-import { createWorld } from './world.mjs?v=20261204-interior';
-import { makeDust } from './dust.mjs?v=20261204-interior';
-import { makePlanetMaps } from './planet-maps.mjs?v=20261204-interior';
+import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261204-interior2';
+import { makeSky } from './sky.mjs?v=20261204-interior2';
+import { createWorld } from './world.mjs?v=20261204-interior2';
+import { makeDust } from './dust.mjs?v=20261204-interior2';
+import { makePlanetMaps } from './planet-maps.mjs?v=20261204-interior2';
 import {
   easedTravel, observationDistance, orbitAngles, orbitDirection, orbitPitchBounds, overheadPose, satelliteTransferPoint, travelDistance,
-} from './views.mjs?v=20261204-interior';
-import { comparisonCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261204-interior';
-import { createEarthComparison } from './comparison.mjs?v=20261204-interior';
-import { approachStreak } from './dust-field.mjs?v=20261204-interior';
-import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261204-interior';
+} from './views.mjs?v=20261204-interior2';
+import { comparisonCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261204-interior2';
+import { createEarthComparison } from './comparison.mjs?v=20261204-interior2';
+import { approachStreak } from './dust-field.mjs?v=20261204-interior2';
+import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261204-interior2';
 
 const up = new THREE.Vector3(0, 1, 0);
 const sunView = new THREE.Vector3(-15, 8.7, 14).normalize();
