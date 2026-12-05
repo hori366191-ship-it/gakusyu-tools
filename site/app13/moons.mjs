@@ -1,4 +1,4 @@
-import { AU_KM, formatTemperature, orbitalPoint, RAD, TAU } from './bodies.mjs?v=20261206-phase3';
+import { AU_KM, formatTemperature, orbitalPoint, RAD, TAU } from './bodies.mjs?v=20261206-geocentric';
 
 export const MOON_ORBITS = 'https://ssd.jpl.nasa.gov/sats/elem/';
 export const MOON_RADII = 'https://ssd.jpl.nasa.gov/sats/phys_par/';

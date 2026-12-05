@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261206-phase3';
-import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261206-phase3';
-import { createMoonModels } from './moon-models.mjs?v=20261206-phase3';
-import { createCutawayCap } from './interiors.mjs?v=20261206-phase3';
-import { interiorFor } from './interior-data.mjs?v=20261206-phase3';
-import { createGuides } from './guides.mjs?v=20261206-phase3';
-import { createOverviewEffects } from './overview-effects.mjs?v=20261206-phase3';
+import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261206-geocentric';
+import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261206-geocentric';
+import { createMoonModels } from './moon-models.mjs?v=20261206-geocentric';
+import { createCutawayCap } from './interiors.mjs?v=20261206-geocentric';
+import { interiorFor } from './interior-data.mjs?v=20261206-geocentric';
+import { createGuides } from './guides.mjs?v=20261206-geocentric';
+import { createOverviewEffects } from './overview-effects.mjs?v=20261206-geocentric';
 
 const noiseSource = /* glsl */`
 float hash(vec3 p) {
@@ -417,6 +417,10 @@ export function createWorld(scene) {
   // 真上ビューの演出（光速パルス・ケプラー扇形）は太陽中心の tracks に置く。
   const overviewEffects = createOverviewEffects();
   tracks.add(overviewEffects.group);
+  // 地球中心の軌跡グループは地球の現在位置へ毎フレーム配置する。
+  scene.add(overviewEffects.geocentricGroup);
+  const earthModel = models.find(model => model.body.id === 'earth');
+  let geocentricOn = false;
   const targets = new Map([...models, ...moons.models].map(model => [model.body.id, model]));
   const localAxis = new THREE.Vector3(0, 1, 0), inverseTilt = new THREE.Quaternion();
   const sunRadius = models[0].radius;
@@ -436,6 +440,8 @@ export function createWorld(scene) {
         // ケプラー扇形など、自前で不透明度を管理する演出は上書きしない。
         if (!track.material || track.userData?.fixedOpacity) continue;
         track.material.opacity = .63 * orbitOpacity;
+        // 地球中心モード中は太陽中心の惑星軌道リングを隠し、地球中心の軌跡だけを見せる。
+        if (track.isLineLoop) track.visible = !geocentricOn;
       }
       for (const model of models) {
         // The physical camera moves in heliocentric AU. Use its position as
@@ -476,6 +482,7 @@ export function createWorld(scene) {
           u.cutSpin.value = 0;
         }
       }
+      overviewEffects.geocentricGroup.position.copy(earthModel.position);
       moons.place(days, cameraAU, focus);
       guides.place(days, cameraAU, focus);
       if (interiorState?.model && !interiorState.model.parent) {
@@ -556,6 +563,8 @@ export function createWorld(scene) {
     setOverviewEffects(state) {
       overviewEffects.setPulse(state?.pulse);
       overviewEffects.setKepler(state?.kepler);
+      geocentricOn = Boolean(state?.geocentric?.enabled);
+      overviewEffects.setGeocentric(state?.geocentric ?? { enabled: false });
     },
     updateGuides(dt, paused, reducedMotion, camera, width, height) {
       guides.update(dt, paused, reducedMotion);

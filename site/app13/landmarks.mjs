@@ -1,8 +1,8 @@
 // 接近ビューで名所を 3D 位置から画面座標へ投影する純粋寄りの描画補助。
 // Three.js の行列とカメラを使うが、DOM には触れない。
 import * as THREE from 'three';
-import { latLonToUnitVector, landmarksFor } from './landmarks-data.mjs?v=20261206-phase3';
-import { isInCutWedge } from './interior-data.mjs?v=20261206-phase3';
+import { latLonToUnitVector, landmarksFor } from './landmarks-data.mjs?v=20261206-geocentric';
+import { isInCutWedge } from './interior-data.mjs?v=20261206-geocentric';
 
 // 画面の端に寄りすぎたピンは操作しづらいので、UI 保護マージン内だけ返す。
 const MARGIN = Object.freeze({ top: 56, bottom: 148, side: 28 });

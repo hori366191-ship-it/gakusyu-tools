@@ -1,7 +1,7 @@
 // 「地球から見る望遠鏡」モードの純粋計算。Three.js に依存しない。
 // 地球の位置と対象惑星の位置から、実距離・視直径・満ち欠け・離角・見かけの動きを求める。
-import { BODIES, AU_KM, positionAt, sceneRadius } from './bodies.mjs?v=20261206-phase3';
-import { dateToJ2000Days, realPositionAt } from './ephemeris.mjs?v=20261206-phase3';
+import { BODIES, AU_KM, positionAt, sceneRadius } from './bodies.mjs?v=20261206-geocentric';
+import { dateToJ2000Days, realPositionAt } from './ephemeris.mjs?v=20261206-geocentric';
 
 const DEG = 180 / Math.PI;
 const RAD = Math.PI / 180;

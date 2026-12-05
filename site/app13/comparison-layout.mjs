@@ -1,6 +1,6 @@
 // Pure placement math for the "compare with Earth" overlay. No three.js import:
 // the viewer uses these results with the live camera, tests use them directly.
-import { RAD } from './bodies.mjs?v=20261206-phase3';
+import { RAD } from './bodies.mjs?v=20261206-geocentric';
 
 // The comparison disc is Earth's real radius, so the horizontal gap has to
 // look like a deliberate inset rather than two touching spheres.

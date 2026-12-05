@@ -243,7 +243,7 @@ const { spawnSync } = require('node:child_process');
 
 const APP_DIR = path.join(__dirname, '..', '..', 'site', 'app13');
 const readApp = name => fs.readFileSync(path.join(APP_DIR, name), 'utf8');
-const VERSION_QUERY = 'v=20261206-phase3';
+const VERSION_QUERY = 'v=20261206-geocentric';
 
 test('index.html に物理ガイド・体感パネルの要素がそろっている', () => {
   const html = readApp('index.html');
@@ -265,8 +265,8 @@ test('index.html に物理ガイド・体感パネルの要素がそろってい
   assert.match(html, /id="stand-sun-visual"/);
   assert.match(html, /地球から/);
   assert.match(html, /この星から/);
-  assert.match(html, /href="\.\/app\.css\?v=20261206-phase3"/);
-  assert.match(html, /src="\.\/app\.mjs\?v=20261206-phase3"/);
+  assert.match(html, /href="\.\/app\.css\?v=20261206-geocentric"/);
+  assert.match(html, /src="\.\/app\.mjs\?v=20261206-geocentric"/);
 });
 
 test('app13 の .mjs は localStorage を使わない', () => {
@@ -302,7 +302,7 @@ test('guides.mjs は構文が通り、必要な構成要素を持つ', () => {
   assert.equal(result.status, 0, result.stderr);
   const source = readApp('guides.mjs');
   assert.match(source, /export function createGuides/);
-  assert.match(source, /from '\.\/guide-math\.mjs\?v=20261206-phase3'/);
+  assert.match(source, /from '\.\/guide-math\.mjs\?v=20261206-geocentric'/);
   assert.match(source, /sampleSpinArcPoints/);
   assert.match(source, /sampleMoonOrbitLoop/);
   assert.match(source, /isRetrogradeMoon/);

@@ -1,26 +1,27 @@
 import * as THREE from 'three';
-import { BODIES, SCENE_UNITS_PER_AU, setPositionProvider } from './bodies.mjs?v=20261206-phase3';
-import { MOONS } from './moons.mjs?v=20261206-phase3';
-import { makeSky } from './sky.mjs?v=20261206-phase3';
-import { createWorld } from './world.mjs?v=20261206-phase3';
-import { makeDust } from './dust.mjs?v=20261206-phase3';
-import { makePlanetMaps } from './planet-maps.mjs?v=20261206-phase3';
+import { BODIES, SCENE_UNITS_PER_AU, setPositionProvider } from './bodies.mjs?v=20261206-geocentric';
+import { MOONS } from './moons.mjs?v=20261206-geocentric';
+import { makeSky } from './sky.mjs?v=20261206-geocentric';
+import { createWorld } from './world.mjs?v=20261206-geocentric';
+import { makeDust } from './dust.mjs?v=20261206-geocentric';
+import { makePlanetMaps } from './planet-maps.mjs?v=20261206-geocentric';
 import {
   dateToJ2000Days, formatCalendarDate, formatIsoDate, realPositionAt,
-} from './ephemeris.mjs?v=20261206-phase3';
+} from './ephemeris.mjs?v=20261206-geocentric';
 import {
   TELESCOPE_TARGETS, computeMinimapLayout, computeTelescopeView, sampleGeocentricTrack,
-} from './telescope-math.mjs?v=20261206-phase3';
+} from './telescope-math.mjs?v=20261206-geocentric';
 import {
   easedTravel, observationDistance, orbitAngles, orbitDirection, orbitPitchBounds, overheadPose, satelliteTransferPoint, travelDistance,
-} from './views.mjs?v=20261206-phase3';
-import { comparisonBodyCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261206-phase3';
-import { createEarthComparison } from './comparison.mjs?v=20261206-phase3';
-import { approachStreak } from './dust-field.mjs?v=20261206-phase3';
-import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261206-phase3';
-import { LIGHT_PULSE_MAX_AU, computeOverviewTiltPose, lightPulseRadiusAU } from './light-travel.mjs?v=20261206-phase3';
-import { hasLandmarks } from './landmarks-data.mjs?v=20261206-phase3';
-import { projectLandmarks } from './landmarks.mjs?v=20261206-phase3';
+} from './views.mjs?v=20261206-geocentric';
+import { comparisonBodyCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261206-geocentric';
+import { createEarthComparison } from './comparison.mjs?v=20261206-geocentric';
+import { approachStreak } from './dust-field.mjs?v=20261206-geocentric';
+import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261206-geocentric';
+import { LIGHT_PULSE_MAX_AU, computeOverviewTiltPose, lightPulseRadiusAU } from './light-travel.mjs?v=20261206-geocentric';
+import { GEOCENTRIC_PRESETS, geocentricPresetFor } from './geocentric-orbits.mjs?v=20261206-geocentric';
+import { hasLandmarks } from './landmarks-data.mjs?v=20261206-geocentric';
+import { projectLandmarks } from './landmarks.mjs?v=20261206-geocentric';
 
 const up = new THREE.Vector3(0, 1, 0);
 const sunView = new THREE.Vector3(-15, 8.7, 14).normalize();
@@ -43,7 +44,7 @@ const COMPARISON_MAPS = {
 const ringInnerRatios = { saturn: 1.21 / 2.34, uranus: 1.53 / 2.03 };
 const ringColors = { saturn: '#e8d7ae', uranus: '#9fd6e0' };
 
-export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels, onOverviewState, onCompareChange, onLandmarksChange, onLandmarkPins, onEphemerisChange, onTelescopeState) {
+export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels, onOverviewState, onCompareChange, onLandmarksChange, onLandmarkPins, onEphemerisChange, onTelescopeState, onGeocentricChange) {
   const mission = $('mission'), stage = $('flight-view'), radar = $('radar'), back = $('overview-back');
   const coarse = matchMedia('(pointer: coarse)'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ alpha: false, antialias: true });
@@ -73,6 +74,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   const aim = new THREE.Vector3(), direction = new THREE.Vector3();
   const sunward = new THREE.Vector3(), flank = new THREE.Vector3(), eye = new THREE.Vector3();
   const cameraAU = new THREE.Vector3(), bodyAU = new THREE.Vector3(), overviewAU = new THREE.Vector3();
+  const earthAU = new THREE.Vector3(), geocentricTarget = new THREE.Vector3();
   const parentAU = new THREE.Vector3(), arrivalAU = new THREE.Vector3();
   const prevAU = new THREE.Vector3(), stepAU = new THREE.Vector3();
   const currentViewProjection = new THREE.Matrix4(), prevViewProjection = new THREE.Matrix4();
@@ -92,6 +94,11 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   let overviewTiltDeg = 0;
   const pulse = { active: false, elapsedSec: 0, speedScale: 60, radiusAU: 0 };
   const kepler = { enabled: false, bodyId: 'mercury' };
+  // 地球中心（天動説視点）の状態。既定の軌跡は「今から描く（live）」。
+  const geocentric = { enabled: false, bodyId: 'venus', trailMode: 'live', trailStartDays: 0 };
+  // 全軌道から地球中心へ移るときの第1段階（内惑星へズームイン）の予約。
+  // 値が入っている間はUI上「押下中」として扱い、再押下でキャンセルできる。
+  let pendingGeocentric = null;
   let nextOverviewNotify = 0;
   const tiltEye = new THREE.Vector3(), tiltLook = new THREE.Vector3();
   const tiltMatrix = new THREE.Matrix4();
@@ -104,7 +111,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   // visit, so orbit growth and the sunlit side still drive the base view.
   let orbitYaw = 0, orbitPitch = 0, baseElevation = 0;
   const drag = { id: null, x: 0, y: 0 };
-  let width = 1, height = 1, priorInner = false, zoom;
+  let width = 1, height = 1, priorInner = chart.inner(), zoom;
   let level = coarse.matches ? 1 : 3, ceiling = coarse.matches ? 2 : 3;
   let days = 0, spinDays = 0, clock = 0, paused = false, rate = Number($('time-rate').value);
   let frame, previousTime, nextChart = 0, nextReadout = 0;
@@ -306,12 +313,41 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
         speedScale: pulse.speedScale, radiusAU: pulse.radiusAU,
       },
       kepler: { enabled: kepler.enabled, bodyId: kepler.bodyId },
+      geocentric: {
+        enabled: geocentric.enabled, bodyId: geocentric.bodyId,
+        trailMode: geocentric.trailMode, trailStartDays: geocentric.trailStartDays,
+        pending: Boolean(pendingGeocentric),
+      },
       days,
     };
   }
 
   function notifyOverview() {
     onOverviewState?.(overviewSnapshot());
+  }
+
+  // 地球中心モードの状態スナップショット。
+  function geocentricSnapshot() {
+    const preset = geocentricPresetFor(geocentric.bodyId);
+    return {
+      enabled: geocentric.enabled,
+      pending: Boolean(pendingGeocentric),
+      bodyId: geocentric.bodyId,
+      trailMode: geocentric.trailMode,
+      trailStartDays: geocentric.trailStartDays,
+      days,
+      preset: {
+        id: preset.id, name: preset.name, shortName: preset.shortName,
+        note: preset.note, color: preset.color, viewSpanAU: preset.viewSpanAU,
+        spanDays: preset.spanDays, spanYears: preset.spanYears,
+        recommendedSpeed: preset.recommendedSpeed,
+      },
+    };
+  }
+
+  function notifyGeocentric() {
+    onGeocentricChange?.(geocentricSnapshot());
+    notifyOverview();
   }
 
   // 公開 API: 真上ビュー演出の操作。
@@ -357,14 +393,105 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     return { ...overviewSnapshot().kepler };
   }
 
+  // 地球中心モード用のカメラ高度。プリセットの viewSpanAU が枠に収まる距離を求める。
+  // views.mjs の overheadPose はそのまま（太陽中心の契約を変えない）。
+  function geocentricPoseBase() {
+    const preset = geocentricPresetFor(geocentric.bodyId);
+    const box = chart.frameBounds();
+    const widthAU = Math.max(1, box.width);
+    const heightAU = Math.max(1, box.height);
+    const padding = Math.min(29, Math.min(widthAU, heightAU) * .085);
+    const unit = Math.max(1, Math.min(widthAU, heightAU) / 2 - padding) / preset.viewSpanAU;
+    const altitude = height / (2 * Math.tan(camera.fov * Math.PI / 360) * unit);
+    return [
+      (width / 2 - box.left - box.width / 2) / unit,
+      altitude,
+      (height / 2 - box.top - box.height / 2) / unit,
+    ];
+  }
+
+  // 第1段階（内惑星へのズームイン）が終わった瞬間に地球中心モードを ON にし、
+  // 太陽から地球の上空へ 1.6 秒かけてスライド移動を始める。
+  function resumePendingGeocentric() {
+    if (pendingGeocentric === null) return;
+    pendingGeocentric = null;
+    geocentric.enabled = mode === 'overview';
+    if (!geocentric.enabled) {
+      notifyGeocentric();
+      return;
+    }
+    updateOverviewPoint(chart.inner());
+    zoom = { from: cameraAU.clone(), elapsed: 0, duration: 1.6 };
+    notifyGeocentric();
+  }
+
+  // 公開 API: 地球中心モードの切替。ON の間は地球が画面中央に静止する。
+  function setGeocentricMode({ enabled = false, bodyId, trailMode, resetLive = false } = {}) {
+    const previousBodyId = geocentric.bodyId;
+    if (typeof bodyId === 'string' && GEOCENTRIC_PRESETS[bodyId]) geocentric.bodyId = bodyId;
+    if (trailMode === 'full' || trailMode === 'live') geocentric.trailMode = trailMode;
+    const was = geocentric.enabled;
+    const on = Boolean(enabled) && mode === 'overview';
+    const changedBody = geocentric.bodyId !== previousBodyId;
+    if (!on) {
+      // 太陽中心へ戻す要求では2段階演出の予約も破棄する。
+      pendingGeocentric = null;
+      geocentric.enabled = false;
+      notifyGeocentric();
+      return geocentricSnapshot();
+    }
+    // 新しく ON にするたび、既定は「今から描く（live）」でゼロから描き始める。
+    if (!was) {
+      if (trailMode !== 'full') geocentric.trailMode = 'live';
+      geocentric.trailStartDays = days;
+    } else if (resetLive || trailMode === 'live') {
+      geocentric.trailStartDays = days;
+    }
+    if (!was && !chart.inner()) {
+      // 第1段階: 全軌道から内惑星の拡大へ 2.2 秒かけて寄る（太陽中心のまま）。
+      pendingGeocentric = geocentric.bodyId;
+      geocentric.enabled = false;
+      chart.setInner(true);
+      priorInner = true;
+      updateOverviewPoint(true);
+      zoom = { from: cameraAU.clone(), elapsed: 0, duration: 2.2 };
+      notifyGeocentric();
+      return geocentricSnapshot();
+    }
+    if (!was) {
+      // すでに内惑星の拡大中: 太陽から地球中心へ 1.6 秒で滑らかに移る。
+      pendingGeocentric = null;
+      updateOverviewPoint(chart.inner());
+      zoom = { from: cameraAU.clone(), elapsed: 0, duration: 1.6 };
+    } else if (changedBody) {
+      // 地球中心内での注目惑星の切替は 1.8 秒でゆったり。
+      updateOverviewPoint(chart.inner());
+      zoom = { from: cameraAU.clone(), elapsed: 0, duration: 1.8 };
+    }
+    geocentric.enabled = true;
+    notifyGeocentric();
+    return geocentricSnapshot();
+  }
+
+  function getGeocentricState() {
+    return geocentricSnapshot();
+  }
+
   // 接近へ移るときは真上ビュー用の演出を解除する。
   function resetOverviewEffects() {
-    const changed = overviewTiltDeg !== 0 || pulse.active || kepler.enabled;
+    const changed = overviewTiltDeg !== 0 || pulse.active || kepler.enabled || geocentric.enabled;
+    // 接近・望遠鏡へ移るときは地球中心への2段階演出も予約ごと破棄する。
+    const hadPending = pendingGeocentric !== null;
+    pendingGeocentric = null;
     overviewTiltDeg = 0;
     pulse.active = false;
     pulse.radiusAU = 0;
     kepler.enabled = false;
-    if (changed) notifyOverview();
+    if (geocentric.enabled) {
+      geocentric.enabled = false;
+      notifyGeocentric();
+    } else if (hadPending) notifyGeocentric();
+    if (changed && !geocentric.enabled) notifyOverview();
   }
 
   function setGuides(next) {
@@ -652,7 +779,8 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     dustSkipStreak = true;
     $('quality-status').textContent = `自動品質・${qualityNames[level]}`;
     mission.dataset.quality = ['lite', 'eco', 'balanced', 'high'][level];
-    updateOverviewPoint(mode === 'return' ? false : chart.inner());
+    // 真上へ戻る移動は既定の内惑星拡大を目標にする。
+    updateOverviewPoint(mode === 'return' ? true : chart.inner());
   }
 
   function toOverview() {
@@ -669,9 +797,11 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     visit.initialOpacity = orbitOpacity;
     visit.elapsed = 0;
     visit.duration = reduced.matches ? 0 : 3.1;
-    chart.reset();
-    priorInner = false;
-    updateOverviewPoint(false);
+    // 戻り先は既定の内惑星拡大。地球中心の予約が残っていれば破棄する。
+    pendingGeocentric = null;
+    chart.setInner(true);
+    priorInner = true;
+    updateOverviewPoint(true);
     showMode('return');
     $('announce').textContent = '真上の視点へ移動します。';
   }
@@ -774,9 +904,50 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     }
 
     if (mode === 'overview') {
-      if (chart.inner() !== priorInner) {        priorInner = chart.inner();
-        zoom = { from: cameraAU.clone(), elapsed: 0 };
+      if (chart.inner() !== priorInner) {
+        // 手動で「全軌道を表示」へ戻したら2段階演出の予約は破棄する。
+        const hadPending = pendingGeocentric !== null;
+        if (!chart.inner()) pendingGeocentric = null;
+        priorInner = chart.inner();
+        zoom = { from: cameraAU.clone(), elapsed: 0, duration: 2.2 };
         updateOverviewPoint();
+        if (hadPending && pendingGeocentric === null) notifyGeocentric();
+      }
+      if (geocentric.enabled) {
+        // 地球を原点に固定し、太陽と全惑星を地球の周りで回す。
+        const base = geocentricPoseBase();
+        world.positionAt(earthModel, days, earthAU);
+        if (overviewTiltDeg > 0) {
+          const tilted = computeOverviewTiltPose(base, overviewTiltDeg);
+          tiltEye.fromArray(tilted.cameraAU).add(earthAU);
+          tiltLook.fromArray(tilted.lookAtAU).add(earthAU);
+          if (zoom) {
+            zoom.elapsed += dt;
+            const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / (zoom.duration ?? 2.2));
+            const e = easedTravel(t);
+            cameraAU.lerpVectors(zoom.from, tiltEye, e);
+            cameraAU.y = travelDistance(zoom.from.y, tiltEye.y, e);
+            if (t === 1) zoom = undefined;
+          } else cameraAU.copy(tiltEye);
+          tiltMatrix.lookAt(cameraAU, tiltLook, up);
+          camera.quaternion.setFromRotationMatrix(tiltMatrix);
+          orbitOpacity = 1;
+          setDepth(cameraAU.distanceTo(tiltLook) * SCENE_UNITS_PER_AU);
+          return;
+        }
+        geocentricTarget.set(base[0], base[1], base[2]).add(earthAU);
+        if (zoom) {
+          zoom.elapsed += dt;
+          const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / (zoom.duration ?? 2.2));
+          const e = easedTravel(t);
+          cameraAU.lerpVectors(zoom.from, geocentricTarget, e);
+          cameraAU.y = travelDistance(zoom.from.y, geocentricTarget.y, e);
+          if (t === 1) zoom = undefined;
+        } else cameraAU.copy(geocentricTarget);
+        camera.quaternion.copy(lookingDown);
+        orbitOpacity = 1;
+        setDepth(base[1] * SCENE_UNITS_PER_AU);
+        return;
       }
       if (overviewTiltDeg > 0) {
         // 注視点を同じにして、真上から +Z 側へ円弧上を傾ける。
@@ -785,11 +956,11 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
         tiltLook.fromArray(tilted.lookAtAU);
         if (zoom) {
           zoom.elapsed += dt;
-          const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / .72);
+          const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / (zoom.duration ?? 2.2));
           const e = easedTravel(t);
           cameraAU.lerpVectors(zoom.from, tiltEye, e);
           cameraAU.y = travelDistance(zoom.from.y, tiltEye.y, e);
-          if (t === 1) zoom = undefined;
+          if (t === 1) { zoom = undefined; resumePendingGeocentric(); }
         } else cameraAU.copy(tiltEye);
         tiltMatrix.lookAt(cameraAU, tiltLook, up);
         camera.quaternion.setFromRotationMatrix(tiltMatrix);
@@ -799,11 +970,15 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       }
       if (zoom) {
         zoom.elapsed += dt;
-        const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / .72);
+        const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / (zoom.duration ?? 2.2));
         const e = easedTravel(t);
         cameraAU.lerpVectors(zoom.from, overviewAU, e);
         cameraAU.y = travelDistance(zoom.from.y, overviewAU.y, e);
-        if (t === 1) zoom = undefined;
+        if (t === 1) {
+          zoom = undefined;
+          // 第1段階のズームが終わったら地球中心モードを開始する。
+          resumePendingGeocentric();
+        }
       } else cameraAU.copy(overviewAU);
       camera.quaternion.copy(lookingDown);
       orbitOpacity = 1;
@@ -908,7 +1083,9 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       screen.copy(model.position).project(camera);
       return screen.z >= -1 && screen.z <= 1 ? [(screen.x + 1) * width / 2, (1 - screen.y) * height / 2] : null;
     });
-    chart.present(positions, { overview, opacity, moving: Boolean(zoom) || !overview || overviewTiltDeg > 0,
+    const moving = Boolean(zoom) || !overview || overviewTiltDeg > 0
+      || geocentric.enabled || pendingGeocentric !== null;
+    chart.present(positions, { overview, opacity, moving, geocentric: geocentric.enabled,
       target: mode === 'travel' && progress > .19 ? visit.model.body.id : undefined });
   }
 
@@ -984,6 +1161,10 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     world?.setOverviewEffects?.({
       pulse: { active: overviewOn && pulse.active, radiusAU: pulse.radiusAU },
       kepler: { enabled: overviewOn && kepler.enabled, bodyId: kepler.bodyId, baseDays: days },
+      geocentric: {
+        enabled: overviewOn && geocentric.enabled, bodyId: geocentric.bodyId,
+        currentDays: days, trailMode: geocentric.trailMode, trailStartDays: geocentric.trailStartDays,
+      },
     });
     world.place(days, spinDays, cameraAU, orbitOpacity, visit?.model);
     // The dust field lives camera-relative: a +ΔAU camera step slides it the
@@ -1192,6 +1373,9 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   $('time-rate').addEventListener('change', event => { rate = Number(event.target.value); });
   chart.useScene();
   resize();
+  // 初期カメラは既定の内惑星拡大に合わせて置く。
+  priorInner = chart.inner();
+  updateOverviewPoint(priorInner);
   cameraAU.copy(overviewAU);
   $('pause').disabled = $('time-rate').disabled = false;
   frame = requestAnimationFrame(draw);
@@ -1218,6 +1402,8 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     stopLightPulse,
     setLightPulseSpeed,
     setKeplerMode,
+    setGeocentricMode,
+    getGeocentricState,
     setTimeRate,
     setPaused,
     setEphemerisMode,

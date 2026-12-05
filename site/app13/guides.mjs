@@ -1,9 +1,9 @@
 // 3D物理ガイドレイヤー（自転軸・赤道面・自転方向・公転面・衛星軌道）の描画。
 // 計算は guide-math.mjs に任せ、ここでは Three.js のオブジェクト生成と配置だけを行う。
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261206-phase3';
-import { guideSpecFor, isRetrogradeMoon, sampleMoonOrbitLoop, sampleSpinArcPoints } from './guide-math.mjs?v=20261206-phase3';
-import { moonsOf } from './moons.mjs?v=20261206-phase3';
+import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261206-geocentric';
+import { guideSpecFor, isRetrogradeMoon, sampleMoonOrbitLoop, sampleSpinArcPoints } from './guide-math.mjs?v=20261206-geocentric';
+import { moonsOf } from './moons.mjs?v=20261206-geocentric';
 
 const AXIS_COLOR = '#7de2ff';
 const EQUATOR_COLOR = '#7de2ff';

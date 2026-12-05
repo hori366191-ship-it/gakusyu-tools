@@ -1,5 +1,5 @@
-import { BODIES, TAU, orbitalPoint, positionAt } from './bodies.mjs?v=20261206-phase3';
-import { chartProjection } from './views.mjs?v=20261206-phase3';
+import { BODIES, TAU, orbitalPoint, positionAt } from './bodies.mjs?v=20261206-geocentric';
+import { chartProjection } from './views.mjs?v=20261206-geocentric';
 
 const element = (name, attrs = {}) => {
   const node = document.createElementNS('http://www.w3.org/2000/svg', name);
@@ -39,7 +39,18 @@ export function createOrbitChart(svg, frame, zoom) {
     };
   });
   let width = 0, height = 0, bounds, projection;
-  let inner = false, last = 0, liveScene = false;
+  // 初期表示は内惑星の拡大。開いた直後から中心の4惑星を掴みやすくする。
+  let inner = true, last = 0, liveScene = false;
+
+  // 内惑星拡大の状態をトグルボタンと svg へ同期する。
+  function syncInnerUi() {
+    zoom.setAttribute('aria-pressed', String(inner));
+    zoom.textContent = inner ? '全軌道を表示' : '内惑星を拡大';
+    svg.setAttribute('aria-label', inner
+      ? '太陽と内惑星4つの軌道を地球の公転面の真上から拡大表示。印は実寸ではありません。'
+      : '太陽と8惑星の軌道を地球の公転面の真上から実際の距離比で表示。印は実寸ではありません。');
+  }
+  syncInnerUi();
 
   function frameBounds() {
     const box = frame.getBoundingClientRect(), viewport = svg.getBoundingClientRect();
@@ -90,9 +101,10 @@ export function createOrbitChart(svg, frame, zoom) {
 
   // In 3D mode coordinates come directly from the render camera, not the
   // fallback orbit diagram. Dots and text are screen-size annotations only.
-  function present(positions, { overview, opacity, target, moving }) {
+  // geocentric の間は太陽中心の平面ガイド（十字・AU バー）を隠す。
+  function present(positions, { overview, opacity, target, moving, geocentric }) {
     if (!projection) return;
-    guide.style.display = overview && !moving ? '' : 'none';
+    guide.style.display = overview && !moving && !geocentric ? '' : 'none';
     const [cx, cy] = positions[0] || projectFlat([0, 0, 0]);
     labels.style.opacity = dots.style.opacity = opacity;
     items.forEach(({ body, leader, label, dot }, i) => {
@@ -131,11 +143,7 @@ export function createOrbitChart(svg, frame, zoom) {
   function setInner(value) {
     if (inner === value) return;
     inner = value;
-    zoom.setAttribute('aria-pressed', String(inner));
-    zoom.textContent = inner ? '全軌道を表示' : '内惑星を拡大';
-    svg.setAttribute('aria-label', inner
-      ? '太陽と内惑星4つの軌道を地球の公転面の真上から拡大表示。印は実寸ではありません。'
-      : '太陽と8惑星の軌道を地球の公転面の真上から実際の距離比で表示。印は実寸ではありません。');
+    syncInnerUi();
     size();
   }
   zoom.addEventListener('click', () => setInner(!inner));
@@ -144,7 +152,7 @@ export function createOrbitChart(svg, frame, zoom) {
   observer.observe(frame);
   size();
   return {
-    frameBounds, present, inner: () => inner, reset: () => setInner(false),
+    frameBounds, present, inner: () => inner, setInner, reset: () => setInner(false),
     useScene() { liveScene = true; paths.style.display = 'none'; },
     useFallback() {
       liveScene = false;

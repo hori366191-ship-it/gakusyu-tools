@@ -1,7 +1,7 @@
 // 3D物理ガイドレイヤー用の純粋データ・幾何計算モジュール。
 // Three.js には依存せず、天体データ（bodies.mjs / moons.mjs）と幾何計算だけを扱う。
-import { BODIES, RAD, TAU } from './bodies.mjs?v=20261206-phase3';
-import { MOONS, moonOffsetAt } from './moons.mjs?v=20261206-phase3';
+import { BODIES, RAD, TAU } from './bodies.mjs?v=20261206-geocentric';
+import { MOONS, moonOffsetAt } from './moons.mjs?v=20261206-geocentric';
 
 // 視覚的なガイドの基準半径（天体半径比）。標準値。
 const DEFAULT_RADII = Object.freeze({

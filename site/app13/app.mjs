@@ -1,21 +1,22 @@
-import { BODIES, readingsFor } from './bodies.mjs?v=20261206-phase3';
-import { createOrbitChart } from './orbit-chart.mjs?v=20261206-phase3';
-import { detailsFor } from './observations.mjs?v=20261206-phase3';
-import { moonReadings, moonsOf, MOONS } from './moons.mjs?v=20261206-phase3';
-import { moonMemos } from './moon-observations.mjs?v=20261206-phase3';
-import { moonMapNote } from './moon-maps.mjs?v=20261206-phase3';
-import { GLOSSARY } from './glossary.mjs?v=20261206-phase3';
-import { interiorFor, hasInterior } from './interior-data.mjs?v=20261206-phase3';
+import { BODIES, readingsFor } from './bodies.mjs?v=20261206-geocentric';
+import { createOrbitChart } from './orbit-chart.mjs?v=20261206-geocentric';
+import { detailsFor } from './observations.mjs?v=20261206-geocentric';
+import { moonReadings, moonsOf, MOONS } from './moons.mjs?v=20261206-geocentric';
+import { moonMemos } from './moon-observations.mjs?v=20261206-geocentric';
+import { moonMapNote } from './moon-maps.mjs?v=20261206-geocentric';
+import { GLOSSARY } from './glossary.mjs?v=20261206-geocentric';
+import { interiorFor, hasInterior } from './interior-data.mjs?v=20261206-geocentric';
 import {
   clampStandInput, computeStandMetrics, formatBrightnessRatio, formatJumpMeters,
   formatPlanetAge, formatSunRatio, formatWeightKg,
-} from './experience.mjs?v=20261206-phase3';
+} from './experience.mjs?v=20261206-geocentric';
 import {
   KEPLER_PRESETS, KEPLER_VIEW_SPEEDS, computeKeplerSectors, computeLiveKeplerSector,
   computeTravelTimes, formatDistanceAU, lightWaveEvents,
-} from './light-travel.mjs?v=20261206-phase3';
-import { EPHEMERIS_EVENTS, formatIsoDate } from './ephemeris.mjs?v=20261206-phase3';
-import { TELESCOPE_PRESETS, TELESCOPE_TARGETS } from './telescope-math.mjs?v=20261206-phase3';
+} from './light-travel.mjs?v=20261206-geocentric';
+import { EPHEMERIS_EVENTS, formatIsoDate } from './ephemeris.mjs?v=20261206-geocentric';
+import { GEOCENTRIC_PRESETS, GEOCENTRIC_TARGET_IDS, geocentricPresetFor } from './geocentric-orbits.mjs?v=20261206-geocentric';
+import { TELESCOPE_PRESETS, TELESCOPE_TARGETS } from './telescope-math.mjs?v=20261206-geocentric';
 
 const $ = id => document.getElementById(id);
 const learn = $('learn-dialog'), help = $('help-dialog');
@@ -56,10 +57,14 @@ const tiltToggle = $('tilt-toggle'), keplerToggle = $('kepler-toggle');
 const ephemerisToggle = $('ephemeris-toggle'), telescopeToggle = $('telescope-toggle');
 const overviewTools = $('overview-tools');
 const overviewRoot = $('overview');
+const geocentricToggle = $('geocentric-toggle'), geocentricPanel = $('geocentric-panel');
+const geocentricTargets = $('geocentric-targets');
+const chartCaption = document.querySelector('.chart-caption');
+const chartCaptionDefault = chartCaption?.innerHTML ?? '';
 const overviewPanels = {
   pulse: $('pulse-panel'), travel: $('travel-panel'),
   tilt: $('tilt-panel'), kepler: $('kepler-panel'),
-  ephemeris: $('ephemeris-panel'),
+  ephemeris: $('ephemeris-panel'), geocentric: $('geocentric-panel'),
 };
 let overviewState = {
   tiltDeg: 0,
@@ -70,6 +75,16 @@ let overviewState = {
 let pulseSpeed = 60;
 let openPanel = '';
 const INNER_KEPLER_BODIES = ['mercury', 'venus', 'earth', 'mars'];
+
+// 地球中心（天動説視点）の UI 状態。
+// 既定の軌跡は「今から描く（live）」。pending は2段階遷移の第1段階を表す。
+let geocentricState = {
+  enabled: false, pending: false, bodyId: 'venus', trailMode: 'live', trailStartDays: 0,
+  days: 0, preset: geocentricPresetFor('venus'),
+};
+// 地球中心ONへの遷移を検知してパネルを開くための直前状態。
+let geocentricWasOn = false;
+let geocentricSpeedRestore = null;
 
 // 接近ビューの名所ピンと比較相手セレクタ。
 const landmarkPinsHost = $('landmark-pins');
@@ -295,6 +310,9 @@ function closeOverviewPanels() {
 
 function showOverviewPanel(name) {
   if (!overviewPanels[name]) return;
+  // 太陽中心専用の演出（光速パルス・面積速度）を開くときだけ地球中心を解除する。
+  // 3D斜め・実暦・移動時間は地球中心のまま併用できる。
+  if ((name === 'pulse' || name === 'kepler') && geocentricState.enabled) flight?.setGeocentricMode?.({ enabled: false });
   openPanel = name;
   for (const [key, panel] of Object.entries(overviewPanels)) panel.hidden = key !== name;
   // スマホでは開いている間だけリストを畳み、パネルを下端へ寄せる。
@@ -452,6 +470,57 @@ function syncOverview(state) {
   if (openPanel === 'pulse') renderPulse();
   else if (openPanel === 'travel') renderTravel();
   else if (openPanel === 'kepler') renderKepler();
+}
+
+// ---- 地球中心（天動説視点）の UI ----
+
+function geocentricPreset() {
+  return geocentricState.preset ?? geocentricPresetFor(geocentricState.bodyId);
+}
+
+function updateGeocentricSpeedButton() {
+  const button = $('geocentric-speed-btn');
+  if (!button) return;
+  const speed = geocentricPreset().recommendedSpeed;
+  const playing = Boolean(flight) && flight.timeRate === speed && !flight.timePaused;
+  button.textContent = playing ? '元の速度に戻す' : `▶ ${speed}日/秒で見る`;
+  // 未再生のときだけ主役ボタンとして金色に呼吸させる。
+  button.classList.toggle('is-cta', !playing);
+}
+
+function syncGeocentric(state) {
+  if (state) {
+    geocentricState = {
+      ...geocentricState,
+      ...state,
+      preset: state.preset ?? geocentricState.preset,
+    };
+  }
+  const overviewMode = $('mission').dataset.mode === 'overview';
+  // 第1段階（内惑星へのズーム）の予約中も押下状態にして、再押下でキャンセルできる。
+  const pending = Boolean(geocentricState.pending);
+  const on = (Boolean(geocentricState.enabled) || pending) && overviewMode;
+  geocentricToggle.setAttribute('aria-pressed', String(on));
+  overviewRoot.dataset.geocentric = on ? 'on' : 'off';
+  // 第1段階が終わって地球中心が ON になった瞬間にパネルを開く。
+  const enabled = Boolean(geocentricState.enabled) && overviewMode;
+  if (enabled && !geocentricWasOn) showOverviewPanel('geocentric');
+  geocentricWasOn = enabled;
+  for (const button of geocentricTargets.children) {
+    button.setAttribute('aria-pressed', String(button.dataset.target === geocentricState.bodyId));
+  }
+  const preset = geocentricPreset();
+  $('geocentric-note').textContent = preset.note;
+  $('geocentric-trail-full').setAttribute('aria-pressed', String(geocentricState.trailMode !== 'live'));
+  $('geocentric-trail-live').setAttribute('aria-pressed', String(geocentricState.trailMode === 'live'));
+  $('geocentric-live-reset').hidden = geocentricState.trailMode !== 'live';
+  updateGeocentricSpeedButton();
+  if (chartCaption) {
+    const caption = on
+      ? '<span aria-hidden="true">⊕</span> 地球を中心（天動説視点） <b>·</b> 軌道は実際の距離比、点は実寸ではありません'
+      : chartCaptionDefault;
+    if (chartCaption.innerHTML !== caption) chartCaption.innerHTML = caption;
+  }
 }
 
 // ---- 実暦モードと望遠鏡モードの UI ----
@@ -821,6 +890,26 @@ for (const select of [$('travel-from'), $('travel-to')]) {
 $('travel-from').value = 'sun';
 $('travel-to').value = 'earth';
 
+// 地球中心パネルの注目惑星チップ（金星・火星・水星・木星・土星）。
+for (const id of GEOCENTRIC_TARGET_IDS) {
+  const preset = GEOCENTRIC_PRESETS[id];
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'chip';
+  button.dataset.target = id;
+  button.setAttribute('aria-pressed', 'false');
+  button.textContent = preset.shortName;
+  button.addEventListener('click', () => {
+    if (!flight) return;
+    flight.setGeocentricMode({
+      enabled: true, bodyId: id,
+      resetLive: geocentricState.trailMode === 'live',
+    });
+    showOverviewPanel('geocentric');
+  });
+  geocentricTargets.append(button);
+}
+
 pulseToggle.addEventListener('click', () => {
   if (!flight) return;
   const next = !overviewState.pulse?.active;
@@ -859,11 +948,63 @@ keplerToggle.addEventListener('click', () => {
   }
   $('announce').textContent = next ? '面積速度の比較を表示します。' : '面積速度の表示を閉じました。';
 });
+
+// 地球中心（天動説視点）のトグルとパネル操作。
+geocentricToggle.addEventListener('click', () => {
+  if (!flight) return;
+  // 予約中（第1段階）も押下状態なので、再押下でキャンセルできる。
+  const pressed = geocentricToggle.getAttribute('aria-pressed') === 'true';
+  if (!pressed) {
+    flight.setGeocentricMode({ enabled: true, bodyId: geocentricState.bodyId });
+    $('announce').textContent = '地球を中心にした視点へ切り替えます。';
+  } else {
+    flight.setGeocentricMode({ enabled: false });
+    closeOverviewPanels();
+    $('announce').textContent = '太陽中心の視点に戻しました。';
+  }
+});
+$('geocentric-speed-btn').addEventListener('click', () => {
+  if (!flight) return;
+  const speed = geocentricPreset().recommendedSpeed;
+  const playing = flight.timeRate === speed && !flight.timePaused;
+  if (playing) {
+    const restore = geocentricSpeedRestore;
+    geocentricSpeedRestore = null;
+    if (restore) {
+      flight.setTimeRate(restore.rate);
+      flight.setPaused(restore.paused);
+    } else {
+      flight.setPaused(false);
+    }
+    $('announce').textContent = '元の再生速度に戻しました。';
+  } else {
+    if (!geocentricSpeedRestore) geocentricSpeedRestore = { rate: flight.timeRate, paused: flight.timePaused };
+    flight.setTimeRate(speed);
+    flight.setPaused(false);
+    $('announce').textContent = `${speed}日/秒で再生して、軌跡を描きます。`;
+  }
+  updateGeocentricSpeedButton();
+});
+$('geocentric-trail-full').addEventListener('click', () => {
+  if (!flight) return;
+  flight.setGeocentricMode({ enabled: true, bodyId: geocentricState.bodyId, trailMode: 'full' });
+  showOverviewPanel('geocentric');
+});
+$('geocentric-trail-live').addEventListener('click', () => {
+  if (!flight) return;
+  flight.setGeocentricMode({ enabled: true, bodyId: geocentricState.bodyId, trailMode: 'live', resetLive: true });
+  showOverviewPanel('geocentric');
+});
+$('geocentric-live-reset').addEventListener('click', () => {
+  flight?.setGeocentricMode?.({ enabled: true, bodyId: geocentricState.bodyId, trailMode: 'live', resetLive: true });
+});
 for (const [name, panel] of Object.entries(overviewPanels)) {
   panel.querySelector('[data-close]')?.addEventListener('click', () => {
+    if (name === 'geocentric') flight?.setGeocentricMode?.({ enabled: false });
     closeOverviewPanels();
     const toggle = name === 'pulse' ? pulseToggle : name === 'travel' ? travelToggle
-      : name === 'tilt' ? tiltToggle : name === 'kepler' ? keplerToggle : ephemerisToggle;
+      : name === 'tilt' ? tiltToggle : name === 'kepler' ? keplerToggle
+        : name === 'geocentric' ? geocentricToggle : ephemerisToggle;
     toggle.focus({ preventScroll: true });
   });
 }
@@ -968,7 +1109,9 @@ $('kepler-speed-btn').addEventListener('click', () => {
 });
 // 再生速度・一時停止が変わったら、ボタンの表示も追従させる。
 $('time-rate').addEventListener('change', updateKeplerSpeedButton);
+$('time-rate').addEventListener('change', updateGeocentricSpeedButton);
 $('pause').addEventListener('click', updateKeplerSpeedButton);
+$('pause').addEventListener('click', updateGeocentricSpeedButton);
 for (const select of [$('travel-from'), $('travel-to')]) {
   select.addEventListener('change', renderTravel);
 }
@@ -1146,7 +1289,9 @@ function fallback() {
   // 真上ビュー専用の演出・パネルも閉じる（3D が無いと操作できない）。
   closeOverviewPanels();
   overviewTools.hidden = true;
-  for (const toggle of [pulseToggle, travelToggle, tiltToggle, keplerToggle, ephemerisToggle, telescopeToggle]) {
+  geocentricToggle.hidden = true;
+  geocentricState.enabled = false;
+  for (const toggle of [pulseToggle, travelToggle, tiltToggle, keplerToggle, ephemerisToggle, telescopeToggle, geocentricToggle]) {
     toggle.setAttribute('aria-pressed', 'false');
     toggle.hidden = true;
   }
@@ -1163,10 +1308,11 @@ function fallback() {
 }
 
 try {
-  const { createViewer } = await import('./viewer.mjs?v=20261206-phase3');
-  flight = createViewer($, chart, fallback, showMoonControls, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins, syncEphemeris, syncTelescope);
+  const { createViewer } = await import('./viewer.mjs?v=20261206-geocentric');
+  flight = createViewer($, chart, fallback, showMoonControls, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins, syncEphemeris, syncTelescope, syncGeocentric);
   $('load-status').hidden = true;
   syncOverview(flight?.overviewState);
+  syncGeocentric(flight?.getGeocentricState?.());
   syncCompare(flight?.comparisonState);
   syncLandmarks(flight?.landmarks);
   syncEphemeris(flight?.getEphemerisState?.());
