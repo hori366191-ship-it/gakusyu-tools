@@ -1,16 +1,20 @@
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261205-phase1';
-import { makeSky } from './sky.mjs?v=20261205-phase1';
-import { createWorld } from './world.mjs?v=20261205-phase1';
-import { makeDust } from './dust.mjs?v=20261205-phase1';
-import { makePlanetMaps } from './planet-maps.mjs?v=20261205-phase1';
+import { BODIES, SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261206-phase2';
+import { MOONS } from './moons.mjs?v=20261206-phase2';
+import { makeSky } from './sky.mjs?v=20261206-phase2';
+import { createWorld } from './world.mjs?v=20261206-phase2';
+import { makeDust } from './dust.mjs?v=20261206-phase2';
+import { makePlanetMaps } from './planet-maps.mjs?v=20261206-phase2';
 import {
   easedTravel, observationDistance, orbitAngles, orbitDirection, orbitPitchBounds, overheadPose, satelliteTransferPoint, travelDistance,
-} from './views.mjs?v=20261205-phase1';
-import { comparisonCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261205-phase1';
-import { createEarthComparison } from './comparison.mjs?v=20261205-phase1';
-import { approachStreak } from './dust-field.mjs?v=20261205-phase1';
-import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261205-phase1';
+} from './views.mjs?v=20261206-phase2';
+import { comparisonBodyCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261206-phase2';
+import { createEarthComparison } from './comparison.mjs?v=20261206-phase2';
+import { approachStreak } from './dust-field.mjs?v=20261206-phase2';
+import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261206-phase2';
+import { LIGHT_PULSE_MAX_AU, computeOverviewTiltPose, lightPulseRadiusAU } from './light-travel.mjs?v=20261206-phase2';
+import { hasLandmarks } from './landmarks-data.mjs?v=20261206-phase2';
+import { projectLandmarks } from './landmarks.mjs?v=20261206-phase2';
 
 const up = new THREE.Vector3(0, 1, 0);
 const sunView = new THREE.Vector3(-15, 8.7, 14).normalize();
@@ -18,8 +22,22 @@ const lookingDown = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,
 const qualityNames = ['軽量', '省電力', 'バランス', '高精細'];
 const dayFormat = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 1 });
 const ringExtents = { saturn: 2.34, uranus: 2.03 };
+const bodyById = new Map([...BODIES, ...MOONS].map(body => [body.id, body]));
+// 比較側に使う代表テクスチャ。用意の無い天体は色と陰影だけで表示する。
+const COMPARISON_MAPS = {
+  earth: './textures/earth-1024.webp',
+  mercury: './textures/mercury-1024.webp',
+  venus: './textures/venus-720.webp',
+  mars: './textures/mars-1024.webp',
+  jupiter: './textures/jupiter-1024.webp',
+  saturn: './textures/saturn-720.webp',
+  uranus: './textures/uranus-720.webp',
+  neptune: './textures/neptune-720.webp',
+};
+const ringInnerRatios = { saturn: 1.21 / 2.34, uranus: 1.53 / 2.03 };
+const ringColors = { saturn: '#e8d7ae', uranus: '#9fd6e0' };
 
-export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels) {
+export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels, onOverviewState, onCompareChange, onLandmarksChange, onLandmarkPins) {
   const mission = $('mission'), stage = $('flight-view'), radar = $('radar'), back = $('overview-back');
   const coarse = matchMedia('(pointer: coarse)'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ alpha: false, antialias: true });
@@ -41,6 +59,10 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     anisotropy: renderer.capabilities.getMaxAnisotropy(),
   });
   scene.add(comparison.group);
+  let compareTargetId = 'earth';
+  let compareBodyModel = earthModel;
+  let compareRadius = earthModel.viewingRadius ?? earthModel.radius;
+  let compareSignature = '';
   const planetMaps = makePlanetMaps(world.models, renderer.capabilities.maxTextureSize, renderer.capabilities.getMaxAnisotropy());
   const aim = new THREE.Vector3(), direction = new THREE.Vector3();
   const sunward = new THREE.Vector3(), flank = new THREE.Vector3(), eye = new THREE.Vector3();
@@ -58,6 +80,15 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   let interiorOn = false, interiorBlend = 0, interiorYaw = 0, interiorLayer = -1;
   // 3D物理ガイドの状態。
   let guidesOn = false, guideSignature = '';
+  // 名所ピンの状態。
+  let landmarksOn = false, landmarkSignature = '';
+  // 真上ビューの Phase 2 演出（3Dチルト・光速パルス・ケプラー扇形）。
+  let overviewTiltDeg = 0;
+  const pulse = { active: false, elapsedSec: 0, speedScale: 60, radiusAU: 0 };
+  const kepler = { enabled: false, bodyId: 'mercury' };
+  let nextOverviewNotify = 0;
+  const tiltEye = new THREE.Vector3(), tiltLook = new THREE.Vector3();
+  const tiltMatrix = new THREE.Matrix4();
   const interiorLocal = new THREE.Vector3(), interiorInverse = new THREE.Quaternion();
   const comparePosition = new THREE.Vector3(), compareRight = new THREE.Vector3();
   // The fit only changes with the target, projection or base distance, so the
@@ -110,6 +141,76 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     onGuideLabels?.(labels);
   }
 
+  // 真上ビュー演出の状態スナップショット（app 側の HUD 更新用）。
+  function overviewSnapshot() {
+    return {
+      tiltDeg: overviewTiltDeg,
+      pulse: {
+        active: pulse.active, elapsedSec: pulse.elapsedSec,
+        speedScale: pulse.speedScale, radiusAU: pulse.radiusAU,
+      },
+      kepler: { enabled: kepler.enabled, bodyId: kepler.bodyId },
+      days,
+    };
+  }
+
+  function notifyOverview() {
+    onOverviewState?.(overviewSnapshot());
+  }
+
+  // 公開 API: 真上ビュー演出の操作。
+  function setOverviewTilt(deg) {
+    const next = Math.min(72, Math.max(0, Number.isFinite(deg) ? deg : 0));
+    if (next === overviewTiltDeg) return overviewTiltDeg;
+    overviewTiltDeg = next;
+    if (mode === 'overview' && next === 0) {
+      cameraAU.copy(overviewAU);
+      camera.quaternion.copy(lookingDown);
+    }
+    notifyOverview();
+    return overviewTiltDeg;
+  }
+
+  function startLightPulse(speedScale = 60) {
+    if (Number.isFinite(speedScale) && speedScale > 0) pulse.speedScale = speedScale;
+    pulse.active = true;
+    pulse.elapsedSec = 0;
+    pulse.radiusAU = 0;
+    notifyOverview();
+    return overviewSnapshot().pulse;
+  }
+
+  function stopLightPulse() {
+    pulse.active = false;
+    pulse.radiusAU = 0;
+    notifyOverview();
+    return overviewSnapshot().pulse;
+  }
+
+  function setLightPulseSpeed(scale) {
+    if (!Number.isFinite(scale) || scale <= 0) return pulse.speedScale;
+    pulse.speedScale = scale;
+    notifyOverview();
+    return pulse.speedScale;
+  }
+
+  function setKeplerMode({ enabled = false, bodyId } = {}) {
+    kepler.enabled = Boolean(enabled) && mode === 'overview';
+    if (typeof bodyId === 'string' && bodyId) kepler.bodyId = bodyId;
+    notifyOverview();
+    return { ...overviewSnapshot().kepler };
+  }
+
+  // 接近へ移るときは真上ビュー用の演出を解除する。
+  function resetOverviewEffects() {
+    const changed = overviewTiltDeg !== 0 || pulse.active || kepler.enabled;
+    overviewTiltDeg = 0;
+    pulse.active = false;
+    pulse.radiusAU = 0;
+    kepler.enabled = false;
+    if (changed) notifyOverview();
+  }
+
   function setGuides(next) {
     const want = Boolean(next) && mode === 'follow' && Boolean(visit) && active;
     if (want === guidesOn) return guidesOn;
@@ -130,6 +231,49 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     world?.setGuides?.(false);
     publishGuideLabels([]);
     if (changed) onGuidesChange?.(guideSnapshot());
+  }
+
+  // 名所ピンの状態。接近中で名所のある天体だけ有効。
+  function landmarkSupported() {
+    return mode === 'follow' && Boolean(visit) && hasLandmarks(visit.model.body.id);
+  }
+
+  function landmarkSnapshot() {
+    return {
+      on: landmarksOn && mode === 'follow' && Boolean(visit),
+      supported: landmarkSupported(),
+      bodyId: mode === 'follow' && visit ? visit.model.body.id : null,
+    };
+  }
+
+  function publishLandmarks(pins) {
+    const signature = pins.map(pin => `${pin.id}:${Math.round(pin.x)}:${Math.round(pin.y)}`).join('|');
+    if (signature === landmarkSignature) return;
+    landmarkSignature = signature;
+    onLandmarkPins?.(pins);
+  }
+
+  function setLandmarks(next) {
+    const want = Boolean(next) && landmarkSupported() && active;
+    if (want === landmarksOn) {
+      if (!want) publishLandmarks([]);
+      return landmarksOn;
+    }
+    landmarksOn = want;
+    if (!want) publishLandmarks([]);
+    onLandmarksChange?.(landmarkSnapshot());
+    return landmarksOn;
+  }
+
+  function toggleLandmarks() {
+    return setLandmarks(!landmarksOn);
+  }
+
+  function resetLandmarks() {
+    const changed = landmarksOn;
+    landmarksOn = false;
+    publishLandmarks([]);
+    if (changed) onLandmarksChange?.(landmarkSnapshot());
   }
 
   // 別天体への移動や真上への復帰では内部観察を閉じる。
@@ -192,26 +336,106 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     }
   }
 
+  function comparisonExtent() {
+    const ring = ringExtents[compareBodyModel.body.id] ?? 1;
+    return compareRadius * ring;
+  }
+
   function comparisonPair(model) {
     return comparisonLayout({
       targetRadius: model.viewingRadius ?? model.radius,
-      earthRadius: earthModel.radius,
+      earthRadius: comparisonExtent(),
       ringExtent: ringExtents[model.body.id] ?? 1,
     });
   }
 
+  // 比較相手の表示仕様を world のモデルから組み立てる。
+  function comparisonSpec(id) {
+    const model = world.target(id);
+    const body = model?.body ?? bodyById.get(id);
+    if (!body) return null;
+    const isSun = body.id === 'sun';
+    const radius = model?.radius ?? 1;
+    const shapeScale = model?.surface
+      ? model.surface.scale.toArray().map(value => value / radius)
+      : [1, 1, 1];
+    return {
+      id: body.id,
+      radius,
+      shapeScale,
+      color: isSun ? '#ffd9a0' : body.color,
+      isSun,
+      textureUrl: isSun ? null
+        : body.parentId ? `./textures/moons/${body.id}.webp`
+          : COMPARISON_MAPS[body.id] ?? null,
+      ringExtent: ringExtents[body.id] ?? 1,
+      ringInner: ringInnerRatios[body.id] ?? .52,
+      ringColor: ringColors[body.id] ?? '#e8dcc0',
+      axis: model?.parent ? model.surface.quaternion : model?.axial?.quaternion,
+      spin: model?.surface ? () => model.surface.rotation.y : undefined,
+    };
+  }
+
+  function compareSnapshot() {
+    const on = compareOn && mode === 'follow';
+    const body = compareBodyModel?.body;
+    return {
+      on,
+      compareId: compareTargetId,
+      compareName: body?.name ?? '',
+      compareKm: body?.km ?? 0,
+      caption: on && visit ? comparisonBodyCaption(
+        visit.model.body.name, visit.model.body.km, body?.name ?? '地球', body?.km ?? 0,
+      ) : '',
+    };
+  }
+
+  function notifyCompare() {
+    const state = compareSnapshot();
+    const signature = JSON.stringify(state);
+    if (signature === compareSignature) return;
+    compareSignature = signature;
+    onCompareChange?.(state);
+  }
+
+  function setComparisonTarget(bodyId) {
+    const model = world.target(bodyId);
+    if (!model || !bodyById.has(bodyId)) return false;
+    compareTargetId = model.body.id;
+    compareBodyModel = model;
+    compareRadius = model.viewingRadius ?? model.radius;
+    const spec = comparisonSpec(compareTargetId);
+    if (spec) comparison?.setBody?.(spec);
+    compareFit.model = undefined;
+    compareFit.other = undefined;
+    if (compareOn) {
+      const state = compareSnapshot();
+      const note = $('compare-note');
+      note.textContent = state.caption;
+      note.hidden = false;
+    }
+    notifyCompare();
+    return true;
+  }
+
   function setComparison(next) {
+    const wasOn = compareOn;
     compareOn = Boolean(next) && active && mode === 'follow' && Boolean(visit);
+    // 比較を開くたびに前回の相手を引き継がず、必ず既定（地球・地球観察時は月）から始める。
+    if (compareOn && !wasOn) {
+      setComparisonTarget(visit.model.body.id === 'earth' ? 'moon' : 'earth');
+    }
     $('compare-earth').setAttribute('aria-pressed', String(compareOn));
     const note = $('compare-note');
     if (compareOn) {
-      const { body } = visit.model;
-      note.textContent = comparisonCaption(body.name, body.km);
+      note.textContent = compareSnapshot().caption;
       note.hidden = false;
       // Start fetching the map while the camera eases back, so the disc is
       // already textured when it becomes visible.
       comparison.prepare();
     } else note.hidden = true;
+    notifyCompare();
+    return compareOn;
   }
 
   function showMode(next) {
@@ -228,6 +452,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     if (mode !== 'follow') setComparison(false);
     // 真上・フォールバック・真上へ戻る移動では物理ガイドを閉じる。
     if (mode === 'overview' || mode === 'fallback' || mode === 'return') resetGuides();
+    if (mode === 'overview' || mode === 'fallback' || mode === 'return') resetLandmarks();
     $('compare-earth').hidden = mode !== 'follow';
     const status = $('flight-status');
     if (mode === 'overview') status.textContent = '太陽系・真上';
@@ -243,6 +468,8 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     if (mode === 'follow') notifyInterior();
     onObservation?.(mode === 'follow' ? visit.model.body : undefined);
     onGuidesChange?.(guideSnapshot());
+    onLandmarksChange?.(landmarkSnapshot());
+    notifyCompare();
   }
 
   function resize() {
@@ -328,6 +555,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     if (same) visit.start.sub(world.positionAt(model, days, bodyAU));
     zoom = undefined;
     showMode('travel');
+    resetOverviewEffects();
     $('announce').textContent = `${model.body.name}に接近します。`;
     back.focus({ preventScroll: true });
   }
@@ -368,6 +596,25 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
         priorInner = chart.inner();
         zoom = { from: cameraAU.clone(), elapsed: 0 };
         updateOverviewPoint();
+      }
+      if (overviewTiltDeg > 0) {
+        // 注視点を同じにして、真上から +Z 側へ円弧上を傾ける。
+        const tilted = computeOverviewTiltPose([overviewAU.x, overviewAU.y, overviewAU.z], overviewTiltDeg);
+        tiltEye.fromArray(tilted.cameraAU);
+        tiltLook.fromArray(tilted.lookAtAU);
+        if (zoom) {
+          zoom.elapsed += dt;
+          const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / .72);
+          const e = easedTravel(t);
+          cameraAU.lerpVectors(zoom.from, tiltEye, e);
+          cameraAU.y = travelDistance(zoom.from.y, tiltEye.y, e);
+          if (t === 1) zoom = undefined;
+        } else cameraAU.copy(tiltEye);
+        tiltMatrix.lookAt(cameraAU, tiltLook, up);
+        camera.quaternion.setFromRotationMatrix(tiltMatrix);
+        orbitOpacity = 1;
+        setDepth(cameraAU.distanceTo(tiltLook) * SCENE_UNITS_PER_AU);
+        return;
       }
       if (zoom) {
         zoom.elapsed += dt;
@@ -436,15 +683,18 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     } else {
       if (compareBlend > .0001) {
         const baseUnits = distance * SCENE_UNITS_PER_AU;
+        const otherExtent = comparisonExtent();
         if (compareFit.model !== model || compareFit.fov !== camera.fov
-          || compareFit.aspect !== camera.aspect || compareFit.base !== baseUnits) {
+          || compareFit.aspect !== camera.aspect || compareFit.base !== baseUnits
+          || compareFit.other !== otherExtent) {
           compareFit.model = model;
           compareFit.fov = camera.fov;
           compareFit.aspect = camera.aspect;
           compareFit.base = baseUnits;
+          compareFit.other = otherExtent;
           compareFit.units = comparisonDistance({
             baseDistance: baseUnits, targetRadius: model.viewingRadius ?? model.radius,
-            earthRadius: earthModel.radius, ringExtent: ringExtents[model.body.id] ?? 1,
+            earthRadius: otherExtent, ringExtent: ringExtents[model.body.id] ?? 1,
             fov: camera.fov, aspect: camera.aspect,
           });
         }
@@ -477,7 +727,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       screen.copy(model.position).project(camera);
       return screen.z >= -1 && screen.z <= 1 ? [(screen.x + 1) * width / 2, (1 - screen.y) * height / 2] : null;
     });
-    chart.present(positions, { overview, opacity, moving: Boolean(zoom) || !overview,
+    chart.present(positions, { overview, opacity, moving: Boolean(zoom) || !overview || overviewTiltDeg > 0,
       target: mode === 'travel' && progress > .19 ? visit.model.body.id : undefined });
   }
 
@@ -528,6 +778,15 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       spinDays += stepDays;
       if (!reduced.matches) clock += dt;
     }
+    // 光速パルスは時間停止中でも実時間で進め、光の到達を観察できるようにする。
+    if (pulse.active) {
+      pulse.elapsedSec += dt;
+      pulse.radiusAU = lightPulseRadiusAU(pulse.elapsedSec, pulse.speedScale);
+      if (pulse.radiusAU >= LIGHT_PULSE_MAX_AU) {
+        pulse.radiusAU = LIGHT_PULSE_MAX_AU;
+        pulse.active = false;
+      }
+    }
     prevAU.copy(cameraAU);
     pose(dialogOpen ? 0 : elapsed);
     // 内部観察の状態を世界側へ渡す。対象外・閉じているときは null。
@@ -540,6 +799,11 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       clock,
     });
     world?.setGuides?.(guidesOn && mode === 'follow');
+    const overviewOn = mode === 'overview';
+    world?.setOverviewEffects?.({
+      pulse: { active: overviewOn && pulse.active, radiusAU: pulse.radiusAU },
+      kepler: { enabled: overviewOn && kepler.enabled, bodyId: kepler.bodyId, baseDays: days },
+    });
     world.place(days, spinDays, cameraAU, orbitOpacity, visit?.model);
     // The dust field lives camera-relative: a +ΔAU camera step slides it the
     // other way. The previous frame is projected with last frame's view, so
@@ -552,6 +816,20 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     } else {
       publishGuideLabels([]);
     }
+    // 名所ピンの投影。接近中でピン ON のときだけ更新する。
+    if (mode === 'follow' && visit && landmarksOn && landmarkSupported()) {
+      publishLandmarks(projectLandmarks({
+        model: visit.model,
+        bodyId: visit.model.body.id,
+        isMoon: Boolean(visit.model.parent),
+        camera, width, height,
+        interior: cutOpen ? {
+          blend: interiorBlend,
+          halfAngle: CUT_HALF_ANGLE * easedTravel(interiorBlend),
+          yaw: interiorYaw,
+        } : null,
+      }));
+    } else publishLandmarks([]);
     // Same view-space depth as the target, offset along the camera's right:
     // both spheres then share one scale while dragging or orbiting.
     const compareVisibility = easedTravel(compareFade > 0
@@ -560,12 +838,15 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       targetScene.copy(bodyAU).sub(cameraAU).multiplyScalar(SCENE_UNITS_PER_AU);
       const pair = comparisonPair(visit.model);
       let interiorArg;
-      if (compareOn && interiorBlend > .0005) {
-        // 比較用地球からカメラへの方向を地球の axial 空間へ回して yaw を求める。
+      if (compareOn && interiorBlend > .0005 && hasInterior(compareTargetId)) {
+        // 比較用天体からカメラへの方向を、その天体の軸空間へ回して yaw を求める。
         compareRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
         comparePosition.copy(targetScene).addScaledVector(compareRight, pair.offset);
         interiorLocal.copy(camera.position).sub(comparePosition);
-        interiorLocal.applyQuaternion(interiorInverse.copy(earthModel.axial.quaternion).invert());
+        const base = compareBodyModel.parent
+          ? compareBodyModel.surface.quaternion
+          : compareBodyModel.axial.quaternion;
+        interiorLocal.applyQuaternion(interiorInverse.copy(base).invert());
         interiorArg = {
           halfAngle: CUT_HALF_ANGLE * easedTravel(interiorBlend),
           yaw: wrapAngle(computeCutYaw(interiorLocal.x, interiorLocal.z) + 0.34),
@@ -604,6 +885,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     // Ready for next frame's streak comparison.
     prevViewProjection.copy(currentViewProjection);
     if (time >= nextChart) { updateMarkers(); nextChart = time + 25; }
+    if (time >= nextOverviewNotify) { notifyOverview(); nextOverviewNotify = time + 140; }
     if (!dialogOpen) tuneQuality(elapsed);
   }
 
@@ -689,11 +971,38 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     setComparison(!compareOn);
   });
   $('pause').addEventListener('click', () => {
-    paused = !paused;
+    setPaused(!paused);
+  });
+  function setPaused(next) {
+    const value = Boolean(next);
+    if (paused === value) return paused;
+    paused = value;
     $('pause').setAttribute('aria-pressed', String(paused));
     $('pause').setAttribute('aria-label', paused ? '時間を再開' : '時間を一時停止');
     $('pause').firstElementChild.textContent = paused ? '▶' : 'Ⅱ';
-  });
+    return paused;
+  }
+
+  // 再生速度を差し替える。選択肢にない速度は一時的な option を足して同期する。
+  function setTimeRate(value) {
+    if (!Number.isFinite(value) || value <= 0) return rate;
+    const select = $('time-rate');
+    for (const option of [...select.options]) {
+      if (option.dataset.temporary !== undefined) option.remove();
+    }
+    rate = value;
+    let option = [...select.options].find(item => Number(item.value) === rate);
+    if (!option) {
+      option = document.createElement('option');
+      option.value = String(rate);
+      option.textContent = `${rate} 日/秒`;
+      option.dataset.temporary = '';
+      select.append(option);
+    }
+    select.value = String(rate);
+    return rate;
+  }
+
   $('time-rate').addEventListener('change', event => { rate = Number(event.target.value); });
   chart.useScene();
   resize();
@@ -713,5 +1022,21 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     setGuides,
     toggleGuides,
     get guides() { return guideSnapshot(); },
+    setComparisonTarget,
+    get comparisonState() { return compareSnapshot(); },
+    setLandmarks,
+    toggleLandmarks,
+    get landmarks() { return landmarkSnapshot(); },
+    setOverviewTilt,
+    startLightPulse,
+    stopLightPulse,
+    setLightPulseSpeed,
+    setKeplerMode,
+    setTimeRate,
+    setPaused,
+    get timeRate() { return rate; },
+    get timePaused() { return paused; },
+    getDays: () => days,
+    get overviewState() { return overviewSnapshot(); },
   };
 }

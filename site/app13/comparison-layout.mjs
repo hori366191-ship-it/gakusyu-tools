@@ -1,6 +1,6 @@
 // Pure placement math for the "compare with Earth" overlay. No three.js import:
 // the viewer uses these results with the live camera, tests use them directly.
-import { RAD } from './bodies.mjs?v=20261205-phase1';
+import { RAD } from './bodies.mjs?v=20261206-phase2';
 
 // The comparison disc is Earth's real radius, so the horizontal gap has to
 // look like a deliberate inset rather than two touching spheres.
@@ -86,4 +86,22 @@ export function comparisonCaption(name, km, earthKm = EARTH_MEAN_RADIUS_KM) {
   if (ratio < .01) return `${name}の直径は地球の約1/${Math.round(1 / ratio)}`;
   const digits = ratio >= 10 ? 0 : ratio >= 1 ? 1 : 2;
   return `${name}の直径は地球の約${decimals[digits].format(ratio)}倍`;
+}
+
+// 任意の2天体を並べるときの短い説明。相手が地球なら従来の文言をそのまま使う。
+export function comparisonBodyCaption(targetName, targetKm, otherName, otherKm = EARTH_MEAN_RADIUS_KM) {
+  if (!otherName || otherName === '地球' || otherName === '地球（比較用）') {
+    return comparisonCaption(targetName, targetKm, otherKm);
+  }
+  if (!(targetKm > 0) || !(otherKm > 0)) return `${targetName}と${otherName}を並べて表示`;
+  const ratio = targetKm / otherKm;
+  if (Math.abs(ratio - 1) < .015) return `${targetName}と${otherName}はほぼ同じ大きさ`;
+  if (ratio >= 1) {
+    const digits = ratio >= 10 ? 0 : 1;
+    return `${targetName}の直径は${otherName}の約${decimals[digits].format(ratio)}倍`;
+  }
+  const inverse = 1 / ratio;
+  if (inverse >= 2) return `${targetName}の直径は${otherName}の約1/${Math.round(inverse)}`;
+  const digits = ratio >= .1 ? 1 : 2;
+  return `${targetName}の直径は${otherName}の約${decimals[digits].format(ratio)}倍`;
 }

@@ -1,15 +1,19 @@
-import { BODIES, readingsFor } from './bodies.mjs?v=20261205-phase1';
-import { createOrbitChart } from './orbit-chart.mjs?v=20261205-phase1';
-import { detailsFor } from './observations.mjs?v=20261205-phase1';
-import { moonReadings, moonsOf } from './moons.mjs?v=20261205-phase1';
-import { moonMemos } from './moon-observations.mjs?v=20261205-phase1';
-import { moonMapNote } from './moon-maps.mjs?v=20261205-phase1';
-import { GLOSSARY } from './glossary.mjs?v=20261205-phase1';
-import { interiorFor, hasInterior } from './interior-data.mjs?v=20261205-phase1';
+import { BODIES, readingsFor } from './bodies.mjs?v=20261206-phase2';
+import { createOrbitChart } from './orbit-chart.mjs?v=20261206-phase2';
+import { detailsFor } from './observations.mjs?v=20261206-phase2';
+import { moonReadings, moonsOf, MOONS } from './moons.mjs?v=20261206-phase2';
+import { moonMemos } from './moon-observations.mjs?v=20261206-phase2';
+import { moonMapNote } from './moon-maps.mjs?v=20261206-phase2';
+import { GLOSSARY } from './glossary.mjs?v=20261206-phase2';
+import { interiorFor, hasInterior } from './interior-data.mjs?v=20261206-phase2';
 import {
   clampStandInput, computeStandMetrics, formatBrightnessRatio, formatJumpMeters,
   formatPlanetAge, formatSunRatio, formatWeightKg,
-} from './experience.mjs?v=20261205-phase1';
+} from './experience.mjs?v=20261206-phase2';
+import {
+  KEPLER_PRESETS, KEPLER_VIEW_SPEEDS, computeKeplerSectors, computeLiveKeplerSector,
+  computeTravelTimes, formatDistanceAU, lightWaveEvents,
+} from './light-travel.mjs?v=20261206-phase2';
 
 const $ = id => document.getElementById(id);
 const learn = $('learn-dialog'), help = $('help-dialog');
@@ -43,6 +47,38 @@ const standToggle = $('stand-toggle'), standPanel = $('stand-panel');
 const guideToggle = $('guide-toggle'), guideLabelHost = $('guide-labels');
 let standOpen = false, standWeight = 50, standAge = 14, standBodyId = '';
 const guideLabelPool = [];
+
+// 真上ビュー Phase 2（光速パルス・移動時間・3D斜め・面積速度）の UI 状態。
+const pulseToggle = $('pulse-toggle'), travelToggle = $('travel-toggle');
+const tiltToggle = $('tilt-toggle'), keplerToggle = $('kepler-toggle');
+const overviewTools = $('overview-tools');
+const overviewRoot = $('overview');
+const overviewPanels = {
+  pulse: $('pulse-panel'), travel: $('travel-panel'),
+  tilt: $('tilt-panel'), kepler: $('kepler-panel'),
+};
+let overviewState = {
+  tiltDeg: 0,
+  pulse: { active: false, elapsedSec: 0, speedScale: 60, radiusAU: 0 },
+  kepler: { enabled: false, bodyId: 'mercury' },
+  days: 0,
+};
+let pulseSpeed = 60;
+let openPanel = '';
+const INNER_KEPLER_BODIES = ['mercury', 'venus', 'earth', 'mars'];
+
+// 接近ビューの名所ピンと比較相手セレクタ。
+const landmarkPinsHost = $('landmark-pins');
+const landmarkToggle = $('landmark-toggle');
+const landmarkCard = $('landmark-card');
+const compareBar = $('compare-bar'), compareSelect = $('compare-select');
+const KIND_LABELS = {
+  spot: '黒点・渦', basin: '盆地', mountain: '山', region: '地域', trench: '海溝',
+  island: '島', desert: '砂漠', valley: '峡谷', cap: '極冠', band: '帯',
+  cloud: '雲', ring: '環', sea: '海', crater: 'クレーター', volcano: '火山',
+  ridge: '稜線', plume: '噴出',
+};
+let landmarkPinData = new Map();
 
 const TERM_TOKEN = /\{\{([a-zA-Z][\w-]*)\}\}/g;
 
@@ -244,8 +280,253 @@ function renderGuideLabels(labels) {
   }
 }
 
-function show(dialog) {
-  if (dialog.open) return;
+// 真上ビュー専用パネルは1つだけ開く。
+function closeOverviewPanels() {
+  openPanel = '';
+  for (const panel of Object.values(overviewPanels)) panel.hidden = true;
+  stopKeplerTicker();
+  // スマホ配置用: パネルが閉じたら観察先リストを即座に戻す。
+  delete overviewRoot.dataset.overviewPanel;
+}
+
+function showOverviewPanel(name) {
+  if (!overviewPanels[name]) return;
+  openPanel = name;
+  for (const [key, panel] of Object.entries(overviewPanels)) panel.hidden = key !== name;
+  // スマホでは開いている間だけリストを畳み、パネルを下端へ寄せる。
+  overviewRoot.dataset.overviewPanel = 'open';
+  if (name === 'pulse') renderPulse();
+  else if (name === 'travel') renderTravel();
+  else if (name === 'kepler') renderKepler();
+  if (name === 'kepler') startKeplerTicker();
+  else stopKeplerTicker();
+}
+
+function renderPulse() {
+  const pulse = overviewState.pulse ?? {};
+  const radius = pulse.radiusAU ?? 0;
+  $('pulse-readout').textContent = `${(pulse.elapsedSec ?? 0).toFixed(1)} 秒 · ${radius.toFixed(2)} AU`;
+  for (const button of overviewPanels.pulse.querySelectorAll('[data-speed]')) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.speed) === (pulse.speedScale ?? pulseSpeed)));
+  }
+  const rows = lightWaveEvents(overviewState.days ?? 0).map(event => {
+    const item = document.createElement('li');
+    if (radius >= event.distanceAU) item.className = 'is-reached';
+    const name = document.createElement('span');
+    name.textContent = event.name;
+    const time = document.createElement('span');
+    time.textContent = `${event.distanceAU.toFixed(2)} AU · ${event.label}`;
+    item.append(name, time);
+    return item;
+  });
+  $('pulse-list').replaceChildren(...rows);
+}
+
+function renderTravel() {
+  const result = computeTravelTimes($('travel-from').value, $('travel-to').value, overviewState.days ?? 0);
+  if (!result) return;
+  $('travel-distance').textContent = `現在距離 ${formatDistanceAU(result.distanceAU)}`;
+  const rows = result.rows.map(row => {
+    const wrap = document.createElement('div');
+    const label = document.createElement('dt');
+    label.textContent = row.name;
+    const note = document.createElement('span');
+    note.textContent = row.note;
+    label.append(note);
+    const value = document.createElement('dd');
+    value.textContent = row.label;
+    wrap.append(label, value);
+    return wrap;
+  });
+  $('travel-rows').replaceChildren(...rows);
+}
+
+function renderKepler() {
+  const bodyId = $('kepler-body').value;
+  const spanDays = KEPLER_PRESETS[bodyId] ?? 30;
+  $('kepler-span').textContent = String(spanDays);
+  updateKeplerLive();
+  updateKeplerSpeedButton();
+  const result = computeKeplerSectors(bodyId, 0, { spanDays });
+  if (!result) {
+    $('kepler-compare').replaceChildren();
+    return;
+  }
+  const cards = ['perihelion', 'aphelion'].map(role => {
+    const sector = result.sectors.find(item => item.role === role);
+    const card = document.createElement('article');
+    card.className = 'kepler-card';
+    card.dataset.role = role;
+    const head = document.createElement('h4');
+    head.textContent = role === 'perihelion' ? '近日点' : '遠日点';
+    const values = document.createElement('dl');
+    for (const [term, text] of [
+      ['距離', `${sector.avgRadiusAU.toFixed(2)} AU`],
+      ['移動幅', `${sector.arcLengthAU.toFixed(2)} AU`],
+    ]) {
+      const item = document.createElement('div');
+      const dt = document.createElement('dt');
+      dt.textContent = term;
+      const dd = document.createElement('dd');
+      dd.textContent = text;
+      item.append(dt, dd);
+      values.append(item);
+    }
+    card.append(head, values);
+    return card;
+  });
+  $('kepler-compare').replaceChildren(...cards);
+}
+
+// 中段のリアルタイムカード。惑星が動くと距離・移動幅は変わるが、面積は同じまま。
+function updateKeplerLive() {
+  const bodyId = $('kepler-body').value;
+  const spanDays = KEPLER_PRESETS[bodyId] ?? 30;
+  const live = computeLiveKeplerSector(bodyId, flight?.getDays?.() ?? 0, { spanDays });
+  if (!live) return;
+  $('kepler-live-radius').textContent = `${live.currentRadiusAU.toFixed(2)} AU`;
+  $('kepler-live-arc').textContent = `${live.arcLengthAU.toFixed(2)} AU`;
+  $('kepler-live-area').textContent = `${live.areaAU2.toFixed(4)} AU²`;
+}
+
+function updateKeplerSpeedButton() {
+  const button = $('kepler-speed-btn');
+  const bodyId = $('kepler-body').value;
+  const speed = KEPLER_VIEW_SPEEDS[bodyId] ?? 15;
+  const playing = Boolean(flight) && flight.timeRate === speed && !flight.timePaused;
+  button.dataset.speed = String(speed);
+  button.textContent = playing ? '元の速度に戻す' : `${speed}日/秒で見る`;
+  button.setAttribute('aria-pressed', String(playing));
+}
+
+let keplerTicker = 0;
+function stopKeplerTicker() {
+  if (!keplerTicker) return;
+  clearInterval(keplerTicker);
+  keplerTicker = 0;
+}
+function startKeplerTicker() {
+  if (keplerTicker) return;
+  keplerTicker = setInterval(() => {
+    if (openPanel !== 'kepler' || $('mission').dataset.mode !== 'overview') {
+      stopKeplerTicker();
+      return;
+    }
+    updateKeplerLive();
+    updateKeplerSpeedButton();
+  }, 150);
+}
+
+// 対象が内惑星なら拡大表示、外惑星なら全体表示へ寄せる。
+function applyKeplerZoom(bodyId) {
+  const inner = INNER_KEPLER_BODIES.includes(bodyId);
+  if (inner && !chart.inner()) $('inner-zoom').click();
+  else if (!inner) chart.reset();
+}
+
+// viewer から届く真上ビュー演出の状態をチップとパネルへ反映する。
+function syncOverview(state) {
+  if (state) {
+    overviewState = {
+      ...overviewState,
+      ...state,
+      pulse: state.pulse ?? overviewState.pulse,
+      kepler: state.kepler ?? overviewState.kepler,
+    };
+  }
+  if ($('mission').dataset.mode !== 'overview') {
+    if (openPanel) closeOverviewPanels();
+    return;
+  }
+  pulseToggle.setAttribute('aria-pressed', String(Boolean(overviewState.pulse?.active)));
+  tiltToggle.setAttribute('aria-pressed', String(overviewState.tiltDeg > 0));
+  keplerToggle.setAttribute('aria-pressed', String(Boolean(overviewState.kepler?.enabled)));
+  const slider = $('overview-tilt');
+  if (document.activeElement !== slider) slider.value = String(Math.round(overviewState.tiltDeg));
+  $('overview-tilt-value').textContent = `${Math.round(overviewState.tiltDeg)}°`;
+  if (openPanel === 'pulse') renderPulse();
+  else if (openPanel === 'travel') renderTravel();
+  else if (openPanel === 'kepler') renderKepler();
+}
+
+// 名所ピンと名所カード。ピンは投影結果をそのまま位置へ反映する。
+function syncLandmarkActive() {
+  const active = landmarkCard.hidden ? '' : landmarkCard.dataset.landmark;
+  for (const pin of landmarkPinsHost.children) {
+    pin.classList.toggle('is-active', Boolean(active) && pin.dataset.landmark === active);
+  }
+}
+
+function closeLandmarkCard() {
+  landmarkCard.hidden = true;
+  delete landmarkCard.dataset.landmark;
+  syncLandmarkActive();
+}
+
+function openLandmark(id) {
+  const pin = landmarkPinData.get(id);
+  if (!pin) return;
+  landmarkCard.hidden = false;
+  landmarkCard.dataset.landmark = id;
+  $('landmark-kind').textContent = KIND_LABELS[pin.kind] ?? pin.kind;
+  $('landmark-name').textContent = pin.name;
+  $('landmark-coords').textContent = `緯度 ${pin.lat.toFixed(1)}° / 経度 ${pin.lon.toFixed(1)}°${pin.ring ? '（環）' : ''}`;
+  $('landmark-summary').textContent = pin.summary;
+  const note = $('landmark-note');
+  note.textContent = pin.note || '';
+  note.hidden = !pin.note;
+  syncLandmarkActive();
+}
+
+function renderLandmarkPins(pins) {
+  const list = Array.isArray(pins) ? pins : [];
+  landmarkPinData = new Map(list.map(pin => [pin.id, pin]));
+  landmarkPinsHost.replaceChildren(...list.map(pin => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'landmark-pin';
+    button.dataset.landmark = pin.id;
+    button.style.left = `${pin.x.toFixed(1)}px`;
+    button.style.top = `${pin.y.toFixed(1)}px`;
+    button.setAttribute('aria-label', `${pin.name}の解説を開く`);
+    button.textContent = pin.ring ? '◌' : '●';
+    button.addEventListener('click', () => openLandmark(pin.id));
+    return button;
+  }));
+  if (landmarkCard.dataset.landmark && !landmarkPinData.has(landmarkCard.dataset.landmark)) {
+    closeLandmarkCard();
+  }
+  syncLandmarkActive();
+}
+
+function syncLandmarks(state) {
+  const supported = Boolean(state?.supported);
+  const on = supported && Boolean(state?.on);
+  landmarkToggle.hidden = !supported;
+  landmarkToggle.setAttribute('aria-pressed', String(on));
+  landmarkToggle.textContent = on ? '名所ピンを閉じる' : '名所ピン';
+  if (!on) {
+    renderLandmarkPins([]);
+    closeLandmarkCard();
+  }
+}
+
+// 比較相手セレクタ。観察中の天体と同じものは選べない。
+function refreshCompareOptions() {
+  const current = flight?.observation()?.id;
+  for (const option of compareSelect.options) {
+    option.disabled = Boolean(current) && option.value === current;
+  }
+}
+
+function syncCompare(state) {
+  const on = Boolean(state?.on) && $('mission').dataset.mode === 'follow';
+  compareBar.hidden = !on;
+  if (state?.compareId) compareSelect.value = state.compareId;
+  refreshCompareOptions();
+}
+
+function show(dialog) {  if (dialog.open) return;
   dialog.showModal();
 }
 
@@ -338,6 +619,7 @@ function openMemo(body, inRange) {
 }
 
 function showMoonControls(body) {
+  closeLandmarkCard();
   if (moonDialog.open) moonDialog.close();
   const moons = moonsOf(body?.id);
   const parent = planetById.get(body?.parentId);
@@ -377,6 +659,156 @@ for (const body of BODIES) {
   destinations.set(body.id, button);
   $('destination-list').append(button);
 }
+
+// 移動時間パネルの出発・到着は太陽＋8惑星。既定は太陽→地球。
+for (const select of [$('travel-from'), $('travel-to')]) {
+  select.replaceChildren(...BODIES.map(body => {
+    const option = document.createElement('option');
+    option.value = body.id;
+    option.textContent = body.name;
+    return option;
+  }));
+}
+$('travel-from').value = 'sun';
+$('travel-to').value = 'earth';
+
+pulseToggle.addEventListener('click', () => {
+  if (!flight) return;
+  const next = !overviewState.pulse?.active;
+  if (next) {
+    flight.startLightPulse(pulseSpeed);
+    showOverviewPanel('pulse');
+  } else {
+    flight.stopLightPulse();
+    closeOverviewPanels();
+  }
+  $('announce').textContent = next ? '光速パルスを発射しました。' : '光速パルスを止めました。';
+});
+travelToggle.addEventListener('click', () => {
+  if (openPanel === 'travel') closeOverviewPanels();
+  else showOverviewPanel('travel');
+});
+tiltToggle.addEventListener('click', () => {
+  if (!flight) return;
+  const next = overviewState.tiltDeg > 0 ? 0 : 52;
+  flight.setOverviewTilt(next);
+  if (next > 0) showOverviewPanel('tilt');
+  else closeOverviewPanels();
+  $('announce').textContent = next > 0 ? '斜めから見た立体表示にしました。' : '真上からの表示に戻しました。';
+});
+keplerToggle.addEventListener('click', () => {
+  if (!flight) return;
+  const bodyId = $('kepler-body').value;
+  const next = !overviewState.kepler?.enabled;
+  if (next) {
+    applyKeplerZoom(bodyId);
+    flight.setKeplerMode({ enabled: true, bodyId });
+    showOverviewPanel('kepler');
+  } else {
+    flight.setKeplerMode({ enabled: false, bodyId });
+    closeOverviewPanels();
+  }
+  $('announce').textContent = next ? '面積速度の比較を表示します。' : '面積速度の表示を閉じました。';
+});
+for (const [name, panel] of Object.entries(overviewPanels)) {
+  panel.querySelector('[data-close]')?.addEventListener('click', () => {
+    closeOverviewPanels();
+    const toggle = name === 'pulse' ? pulseToggle : name === 'travel' ? travelToggle
+      : name === 'tilt' ? tiltToggle : keplerToggle;
+    toggle.focus({ preventScroll: true });
+  });
+}
+for (const button of $('pulse-panel').querySelectorAll('[data-speed]')) {
+  button.addEventListener('click', () => {
+    pulseSpeed = Number(button.dataset.speed);
+    flight?.setLightPulseSpeed?.(pulseSpeed);
+    renderPulse();
+  });
+}
+$('pulse-restart').addEventListener('click', () => {
+  if (!flight) return;
+  flight.startLightPulse(pulseSpeed);
+  renderPulse();
+});
+$('overview-tilt').addEventListener('input', event => {
+  const value = Number(event.target.value);
+  $('overview-tilt-value').textContent = `${value}°`;
+  flight?.setOverviewTilt?.(value);
+});
+$('tilt-reset').addEventListener('click', () => {
+  flight?.setOverviewTilt?.(0);
+  $('overview-tilt').value = '0';
+  $('overview-tilt-value').textContent = '0°';
+});
+$('kepler-body').addEventListener('change', event => {
+  const bodyId = event.target.value;
+  applyKeplerZoom(bodyId);
+  flight?.setKeplerMode?.({ enabled: true, bodyId });
+  renderKepler();
+});
+
+// ワンタップで推奨速度の再生へ。すでに推奨速度で再生中なら元の速度へ戻す。
+let keplerSpeedRestore = null;
+$('kepler-speed-btn').addEventListener('click', () => {
+  if (!flight) return;
+  const bodyId = $('kepler-body').value;
+  const speed = KEPLER_VIEW_SPEEDS[bodyId] ?? 15;
+  const playing = flight.timeRate === speed && !flight.timePaused;
+  if (playing) {
+    const restore = keplerSpeedRestore;
+    keplerSpeedRestore = null;
+    if (restore) {
+      flight.setTimeRate(restore.rate);
+      flight.setPaused(restore.paused);
+    } else {
+      flight.setPaused(false);
+    }
+    $('announce').textContent = '元の再生速度に戻しました。';
+  } else {
+    if (!keplerSpeedRestore) keplerSpeedRestore = { rate: flight.timeRate, paused: flight.timePaused };
+    flight.setTimeRate(speed);
+    flight.setPaused(false);
+    $('announce').textContent = `${speed}日/秒で再生して、扇形の伸縮を見ます。`;
+  }
+  updateKeplerSpeedButton();
+});
+// 再生速度・一時停止が変わったら、ボタンの表示も追従させる。
+$('time-rate').addEventListener('change', updateKeplerSpeedButton);
+$('pause').addEventListener('click', updateKeplerSpeedButton);
+for (const select of [$('travel-from'), $('travel-to')]) {
+  select.addEventListener('change', renderTravel);
+}
+
+// 比較相手セレクタ（太陽・惑星9＋衛星21）。
+function fillCompareGroup(label, bodies) {
+  const group = document.createElement('optgroup');
+  group.label = label;
+  group.append(...bodies.map(body => {
+    const option = document.createElement('option');
+    option.value = body.id;
+    option.textContent = body.name;
+    return option;
+  }));
+  compareSelect.append(group);
+}
+fillCompareGroup('太陽・惑星', BODIES);
+fillCompareGroup('衛星', MOONS);
+compareSelect.value = 'earth';
+landmarkToggle.addEventListener('click', () => {
+  if (!flight) return;
+  const next = !flight.landmarks?.on;
+  flight.toggleLandmarks?.();
+  $('announce').textContent = next ? '名所ピンを表示します。' : '名所ピンを閉じました。';
+});
+$('landmark-close').addEventListener('click', () => {
+  closeLandmarkCard();
+  landmarkToggle.focus({ preventScroll: true });
+});
+compareSelect.addEventListener('change', () => {
+  if (!flight?.setComparisonTarget?.(compareSelect.value)) return;
+  $('announce').textContent = `${compareSelect.selectedOptions[0]?.textContent ?? '比較相手'}と大きさを比べます。`;
+  refreshCompareOptions();
+});
 
 $('help-open').addEventListener('click', () => show(help));
 interiorToggle.addEventListener('click', () => {
@@ -510,15 +942,31 @@ function fallback() {
   renderGuideLabels([]);
   guideLabelHost.replaceChildren();
   guideLabelPool.length = 0;
+  // 真上ビュー専用の演出・パネルも閉じる（3D が無いと操作できない）。
+  closeOverviewPanels();
+  overviewTools.hidden = true;
+  for (const toggle of [pulseToggle, travelToggle, tiltToggle, keplerToggle]) {
+    toggle.setAttribute('aria-pressed', 'false');
+    toggle.hidden = true;
+  }
+  // 名所ピン・名所カード・比較セレクタも隠す。
+  landmarkToggle.hidden = true;
+  landmarkToggle.setAttribute('aria-pressed', 'false');
+  renderLandmarkPins([]);
+  closeLandmarkCard();
+  compareBar.hidden = true;
   chart.useFallback();
   for (const id of ['pause', 'time-rate']) $(id).disabled = true;
   for (const card of destinations.values()) card.disabled = false;
 }
 
 try {
-  const { createViewer } = await import('./viewer.mjs?v=20261205-phase1');
-  flight = createViewer($, chart, fallback, showMoonControls, syncInterior, syncGuides, renderGuideLabels);
+  const { createViewer } = await import('./viewer.mjs?v=20261206-phase2');
+  flight = createViewer($, chart, fallback, showMoonControls, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins);
   $('load-status').hidden = true;
+  syncOverview(flight?.overviewState);
+  syncCompare(flight?.comparisonState);
+  syncLandmarks(flight?.landmarks);
   for (const card of destinations.values()) card.disabled = false;
 } catch (error) {
   console.warn('Solar Explorer: 3D unavailable', error);

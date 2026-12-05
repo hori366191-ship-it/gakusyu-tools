@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261205-phase1';
-import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261205-phase1';
-import { createMoonModels } from './moon-models.mjs?v=20261205-phase1';
-import { createCutawayCap } from './interiors.mjs?v=20261205-phase1';
-import { interiorFor } from './interior-data.mjs?v=20261205-phase1';
-import { createGuides } from './guides.mjs?v=20261205-phase1';
+import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261206-phase2';
+import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261206-phase2';
+import { createMoonModels } from './moon-models.mjs?v=20261206-phase2';
+import { createCutawayCap } from './interiors.mjs?v=20261206-phase2';
+import { interiorFor } from './interior-data.mjs?v=20261206-phase2';
+import { createGuides } from './guides.mjs?v=20261206-phase2';
+import { createOverviewEffects } from './overview-effects.mjs?v=20261206-phase2';
 
 const noiseSource = /* glsl */`
 float hash(vec3 p) {
@@ -413,6 +414,9 @@ export function createWorld(scene) {
   let interiorClock = 0;
   const moons = createMoonModels(scene, models, sunPosition);
   const guides = createGuides(scene, models, moons);
+  // 真上ビューの演出（光速パルス・ケプラー扇形）は太陽中心の tracks に置く。
+  const overviewEffects = createOverviewEffects();
+  tracks.add(overviewEffects.group);
   const targets = new Map([...models, ...moons.models].map(model => [model.body.id, model]));
   const localAxis = new THREE.Vector3(0, 1, 0), inverseTilt = new THREE.Quaternion();
   const sunRadius = models[0].radius;
@@ -428,7 +432,11 @@ export function createWorld(scene) {
       sunPosition.copy(cameraAU).multiplyScalar(-SCENE_UNITS_PER_AU);
       tracks.position.copy(sunPosition);
       tracks.visible = orbitOpacity > .007;
-      for (const track of tracks.children) track.material.opacity = .63 * orbitOpacity;
+      for (const track of tracks.children) {
+        // ケプラー扇形など、自前で不透明度を管理する演出は上書きしない。
+        if (!track.material || track.userData?.fixedOpacity) continue;
+        track.material.opacity = .63 * orbitOpacity;
+      }
       for (const model of models) {
         // The physical camera moves in heliocentric AU. Use its position as
         // the rendering origin so a near-surface view doesn't lose precision.
@@ -540,6 +548,10 @@ export function createWorld(scene) {
       });
     },
     setGuides(config) { guides.setEnabled(Boolean(config?.on ?? config)); },
+    setOverviewEffects(state) {
+      overviewEffects.setPulse(state?.pulse);
+      overviewEffects.setKepler(state?.kepler);
+    },
     updateGuides(dt, paused, reducedMotion, camera, width, height) {
       guides.update(dt, paused, reducedMotion);
       return guides.projectLabels(camera, width, height);
@@ -549,6 +561,7 @@ export function createWorld(scene) {
       cap?.dispose?.();
       guides.dispose();
       moons.dispose();
+      overviewEffects.dispose();
     },
   };
 }

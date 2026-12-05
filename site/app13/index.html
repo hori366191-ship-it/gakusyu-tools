@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#080b18">
   <title>星巡り — 幻想太陽系</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./app.css?v=20261205-phase1">
+  <link rel="stylesheet" href="./app.css?v=20261206-phase2">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
@@ -16,6 +16,7 @@
   <main id="mission" class="mission" data-mode="overview">
     <div id="flight-view" class="flight-view" aria-hidden="true"></div>
     <div id="guide-labels" class="guide-labels" aria-hidden="true"></div>
+    <div id="landmark-pins" class="landmark-pins" aria-hidden="true"></div>
     <div class="screen-shade" aria-hidden="true"></div>
     <svg id="orbit-chart" role="img" aria-label="太陽と8惑星を地球の公転面の真上から表示。点は天体の位置を示す目印です。"></svg>
     <header class="topbar">
@@ -34,6 +35,12 @@
         <h1 id="hero-title" tabindex="-1">太陽系を<br>真上から</h1>
         <p class="hero-copy">軌道の広がりを見渡し、<br>気になる天体に近づいてみよう。</p>
         <button id="inner-zoom" class="chip" type="button" aria-pressed="false">内惑星を拡大</button>
+        <div id="overview-tools" class="overview-tools" role="group" aria-label="真上ビューの観測ツール">
+          <button id="pulse-toggle" class="chip" type="button" aria-pressed="false">光速パルス</button>
+          <button id="travel-toggle" class="chip" type="button" aria-pressed="false">移動時間</button>
+          <button id="tilt-toggle" class="chip" type="button" aria-pressed="false">3D斜め</button>
+          <button id="kepler-toggle" class="chip" type="button" aria-pressed="false">面積速度</button>
+        </div>
       </div>
       <div class="chart-shell">
         <p class="chart-caption"><span aria-hidden="true">⊕</span> 地球の公転面の真上 <b>·</b> 軌道は実際の距離比、点は実寸ではありません</p>
@@ -45,6 +52,75 @@
         <p id="load-status" class="loading" role="status">接近ビューを準備中…</p>
         <noscript><p class="loading">表示には JavaScript が必要です。</p></noscript>
       </nav>
+
+      <section id="pulse-panel" class="overview-panel" aria-label="光速パルス" hidden>
+        <div class="overview-panel-head">
+          <h3>光速パルス</h3>
+          <button class="chip icon-chip" type="button" data-close aria-label="光速パルスを閉じる">×</button>
+        </div>
+        <div class="speed-group" role="group" aria-label="光の進む速さ">
+          <button class="chip" type="button" data-speed="1" aria-pressed="false">1×</button>
+          <button class="chip" type="button" data-speed="60" aria-pressed="true">60×</button>
+          <button class="chip" type="button" data-speed="600" aria-pressed="false">600×</button>
+        </div>
+        <p id="pulse-readout" class="overview-readout">0.0 秒 · 0.00 AU</p>
+        <ul id="pulse-list" class="pulse-list" aria-label="光の到達"></ul>
+        <button id="pulse-restart" class="chip" type="button">再発射</button>
+      </section>
+
+      <section id="travel-panel" class="overview-panel" aria-label="移動時間" hidden>
+        <div class="overview-panel-head">
+          <h3>移動時間</h3>
+          <button class="chip icon-chip" type="button" data-close aria-label="移動時間を閉じる">×</button>
+        </div>
+        <div class="travel-selects">
+          <label class="sr-only" for="travel-from">出発</label>
+          <select id="travel-from" aria-label="出発する天体"></select>
+          <span aria-hidden="true">→</span>
+          <label class="sr-only" for="travel-to">到着</label>
+          <select id="travel-to" aria-label="到着する天体"></select>
+        </div>
+        <p id="travel-distance" class="overview-readout"></p>
+        <dl id="travel-rows" class="travel-rows"></dl>
+      </section>
+
+      <section id="tilt-panel" class="overview-panel" aria-label="3D斜め" hidden>
+        <div class="overview-panel-head">
+          <h3>3D斜め</h3>
+          <button class="chip icon-chip" type="button" data-close aria-label="3D斜めを閉じる">×</button>
+        </div>
+        <label class="overview-slider" for="overview-tilt"><span>チルト角</span><output id="overview-tilt-value" for="overview-tilt">0°</output></label>
+        <input id="overview-tilt" type="range" min="0" max="72" step="1" value="0">
+        <button id="tilt-reset" class="chip" type="button">真上に戻す</button>
+      </section>
+
+      <section id="kepler-panel" class="overview-panel" aria-label="面積速度" hidden>
+        <div class="overview-panel-head">
+          <h3>面積速度</h3>
+          <button class="chip icon-chip" type="button" data-close aria-label="面積速度を閉じる">×</button>
+        </div>
+        <div class="kepler-controls">
+          <label class="sr-only" for="kepler-body">対象の惑星</label>
+          <select id="kepler-body" aria-label="対象の惑星">
+            <option value="mercury" selected>水星</option>
+            <option value="venus">金星</option>
+            <option value="earth">地球</option>
+            <option value="mars">火星</option>
+            <option value="jupiter">木星</option>
+            <option value="saturn">土星</option>
+          </select>
+          <button id="kepler-speed-btn" class="chip" type="button">5日/秒で見る</button>
+        </div>
+        <article class="kepler-card kepler-live" data-role="live">
+          <h4>今の <span id="kepler-span">10</span> 日間<small>面積は同じまま</small></h4>
+          <dl>
+            <div><dt>太陽距離</dt><dd id="kepler-live-radius">-</dd></div>
+            <div><dt>移動幅</dt><dd id="kepler-live-arc">-</dd></div>
+            <div><dt>面積</dt><dd id="kepler-live-area">-</dd></div>
+          </dl>
+        </article>
+        <div id="kepler-compare" class="kepler-compare"></div>
+      </section>
     </section>
 
     <p class="sky-note"><span></span> 星雲は演出上の遠景</p>
@@ -106,6 +182,7 @@
       <button id="moon-open" class="chip" type="button" hidden>衛星</button>
       <button id="parent-back" class="chip" type="button" hidden></button>
       <button id="guide-toggle" class="chip" type="button" aria-pressed="false" hidden>物理ガイド</button>
+      <button id="landmark-toggle" class="chip" type="button" aria-pressed="false" hidden>名所ピン</button>
       <button id="stand-toggle" class="chip" type="button" aria-pressed="false" hidden>立ったら体感</button>
       <button id="interior-toggle" class="chip" type="button" aria-pressed="false" hidden>内部を見る</button>
       <button id="compare-earth" class="chip compare-chip" type="button" aria-pressed="false" hidden>地球と比較</button>
@@ -113,6 +190,19 @@
     </div>
     <p id="look-hint" class="look-hint">ドラッグで見回す</p>
     <p id="compare-note" class="compare-note" hidden></p>
+    <div id="compare-bar" class="compare-bar" hidden>
+      <label class="sr-only" for="compare-select">比較する天体</label>
+      <select id="compare-select" aria-label="比較する天体"></select>
+    </div>
+    <section id="landmark-card" class="landmark-card" aria-label="名所" hidden>
+      <div class="landmark-head">
+        <div><p class="eyebrow" id="landmark-kind"></p><h3 id="landmark-name"></h3></div>
+        <button id="landmark-close" class="chip icon-chip" type="button" aria-label="名所を閉じる">×</button>
+      </div>
+      <p id="landmark-coords" class="landmark-coords"></p>
+      <p id="landmark-summary" class="landmark-summary"></p>
+      <p id="landmark-note" class="landmark-note" hidden></p>
+    </section>
     <p id="announce" class="sr-only" role="status"></p>
 
     <footer class="deck">
@@ -190,6 +280,10 @@
       <p>対応する天体では「内部を見る」で、球の4分の1を切り取った断面に内部構造を表示します。地震波・重力・磁場などの観測から推定したモデルで、直接見たものではありません。地球の地殻のように薄い層は、見やすくするため実際より厚く拡大しています。「地球と比較」と同時に使うと、比較用の地球の内部も並べて見られます。</p>
       <h3>物理ガイド</h3>
       <p>接近中に「物理ガイド」を押すと、天体の自転軸（シアンの線）、赤道面（シアンの輪）、自転の向き（弧と矢印）、公転面（淡いアンバーの輪）を重ねて表示します。自転が逆向きの金星・天王星は弧がコーラル色になり、地軸の傾きと公転面のずれが読み取れます。惑星の周りでは衛星の軌道も表示し、公転と逆向きに回るトリトンはマゼンタで示します。</p>
+      <h3>真上ビューの観察ツール</h3>
+      <p>真上からは「光速パルス」「移動時間」「3D斜め」「面積速度」を重ねられます。光速パルスは太陽から光が広がる様子を倍速で見せ、移動時間は4つの移動手段の所要時間を比べます。3D斜めは視点を倒して立体感を出し、面積速度は近日点と遠日点で形は違っても同じ日数で掃く面積が同じことを示します。</p>
+      <h3>名所ピンと2天体の比較</h3>
+      <p>接近中は「名所ピン」で代表的な地形の位置を表示し、ピンを押すと短い解説を読めます。位置は代表的な座標で、細かな位置とは異なります。「地球と比較」は比較相手を選べ、観察中の天体と別の天体を同じ縮尺で並べます。比較用の天体は大きさを見るための表示で、実際の位置関係を示すものではありません。</p>
       <h3>もしこの星に立ったら</h3>
       <p>「立ったら体感」を押すと、体重と年齢から、その天体での重さ・ジャンプの高さ・公転年齢・1日の長さを計算します。表面重力と脱出速度は NASA・JPL の公表値による代表値です。ガス惑星は1気圧の雲頂、太陽は光球での値で、実際に立つことはできません。フォボスのように重力が極端に小さい天体では、強く跳ぶと脱出速度に近づくことを注記します。内部観察とは同時に表示されません。</p>
       <h3>科学モデルと演出</h3>
@@ -208,6 +302,6 @@
     <p id="term-text" class="dialog-copy"></p>
     <p class="term-source"><a id="term-source" href="#" target="_blank" rel="noopener" hidden>出典</a></p>
   </dialog>
-  <script type="module" src="./app.mjs?v=20261205-phase1"></script>
+  <script type="module" src="./app.mjs?v=20261206-phase2"></script>
 </body>
 </html>
