@@ -1079,3 +1079,42 @@ html[data-theme="forest"] .oc-table th {
 html[data-theme="forest"] .oc-table td { border-bottom-color: var(--color-border-mist); }
 html[data-theme="forest"] .oc-table .oc-ok { color: #2f6b4f !important; }
 html[data-theme="forest"] .oc-table .oc-ng { color: #a33a2b !important; }
+
+/* 暗記シート: 紙の面とmintの選択地で落ち着かせる */
+html[data-theme="forest"] .mem-bar,
+html[data-theme="forest"] .mem-filter-bar {
+  background: var(--color-cream-paper);
+  border: 1px solid var(--color-border-mist);
+  border-radius: var(--radius-cards);
+}
+html[data-theme="forest"] .mem-bar { box-shadow: none; }
+html[data-theme="forest"] .mem-toggle,
+html[data-theme="forest"] .mem-reset,
+html[data-theme="forest"] .mem-scope__btn,
+html[data-theme="forest"] .mem-select {
+  border: 1px solid var(--color-border-mist);
+  background: var(--color-cream-paper);
+  color: var(--color-forest-ink);
+}
+html[data-theme="forest"] .mem-toggle[aria-pressed="true"],
+html[data-theme="forest"] .mem-scope__btn[aria-pressed="true"] {
+  background: var(--color-mint-veil);
+  color: var(--color-forest-ink);
+  border-color: var(--color-forest-ink);
+}
+html[data-theme="forest"] .mem-mask {
+  /* マスクは淡いセージグレー（トグルONはmintのまま） */
+  background: #dfeae2;
+  color: var(--color-forest-ink);
+  border-color: var(--color-forest-ink);
+}
+html[data-theme="forest"] {
+  /* 詳細行の赤シート帯はマスクと同じセージ。スキャンラインはmintで締める */
+  --mem-sheet: #dfeae2;
+  --mem-scan-core: #ffffff;
+  --mem-scan-edge: #b1dbb8;
+  --mem-scan-glow: rgba(177, 219, 184, .75);
+}
+html[data-theme="forest"] body.mem-hide-detail .mem-target--detail:not(.is-revealed) {
+  background: #dfeae2;
+}

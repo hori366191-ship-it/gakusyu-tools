@@ -6,7 +6,7 @@
  * 外部API・ブラウザ・CDNには接続しない。本番 site/app10 の data.js / draw.js /
  * catalog.js / index-manifest.js / index-audit.js を Node で読み込み、新版の
  * 分類・総炭素数・級・異性体・索引監査・配線を静的に確認する。docs は
- * design-lab/app10-next に分離し、本番16ファイルとの一致も確認する。
+ * design-lab/app10-next に分離し、本番18ファイルとの一致も確認する。
  * 実際のクリック操作は test サブエージェントが担当する。
  */
 'use strict';
@@ -20,10 +20,10 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const APP = path.join(ROOT, 'site', 'app10');
 const NEXT = path.join(ROOT, 'design-lab', 'app10-next');
 
-// 本番として配信する16ファイル（順序はindex.htmlの読込順を含む）
+// 本番として配信する18ファイル（順序はindex.htmlの読込順を含む）
 const PRODUCTION_FILES = [
-  'index.html', 'app.css', 'data.js', 'draw.js', 'chain-descriptor.js',
-  'catalog.js', 'motion.js', 'app.js', 'favicon.svg', 'ledger.html',
+  'index.html', 'memorize.html', 'app.css', 'data.js', 'draw.js', 'chain-descriptor.js',
+  'catalog.js', 'motion.js', 'app.js', 'memorize.js', 'favicon.svg', 'ledger.html',
   'ledger.js', 'external-coverage.js', 'index-manifest.js', 'index-audit.js',
   'independent-audit.js', 'ocr-audit.js'
 ];
@@ -1989,8 +1989,8 @@ test('[static] ②の分類・置換基カードは320/390でも最低2列、C0�
   assert.ok(ledger.includes('収録・検証の詳細'));
 });
 
-test('[static] 公開16 assetだけを配信し、ローカル絶対パス・認証パスを含まない', () => {
-  assert.deepEqual(fs.readdirSync(APP).sort(), PRODUCTION_FILES.slice().sort(), '本番は16ファイルのみ');
+test('[static] 公開18 assetだけを配信し、ローカル絶対パス・認証パスを含まない', () => {
+  assert.deepEqual(fs.readdirSync(APP).sort(), PRODUCTION_FILES.slice().sort(), '本番は18ファイルのみ');
   const banned = [
     { name: 'Windows absolute path', re: /(^|[^A-Za-z0-9])[A-Za-z]:[\\/]/ },
     { name: 'Users path', re: /\/Users\// },
@@ -2072,7 +2072,7 @@ test('[static] 教材出典URLに依存する検索・行・テストはlogical 
   assert.ok(ledgerJs.includes('entry ID') || ledgerJs.includes('source ID'));
 });
 
-test('[static] 本番16ファイルはdesign-labとHTML正規化後・非HTML byteで一致する', () => {
+test('[static] 本番18ファイルはdesign-labとHTML正規化後・非HTML byteで一致する', () => {
   assert.equal(fs.existsSync(path.join(NEXT, 'README.md')), true, 'docsはdesign-labに分離');
   for (const file of PRODUCTION_FILES) {
     const production = fs.readFileSync(path.join(APP, file));
@@ -3699,13 +3699,13 @@ test('[chain] アルコール級helper: メタノール例外・sp3・非アル�
   ], [[0, 1, 1], [1, 2, 2], [2, 3, 1]]), none, 'N–O');
 });
 
-test('[chain] 級タグ追加後も旧amineDegrees・47shape・427routes・カード呼出・16ファイルを維持する', () => {
+test('[chain] 級タグ追加後も旧amineDegrees・47shape・427routes・カード呼出・18ファイルを維持する', () => {
   assert.deepEqual(C.chainDescriptorFor('diethylenetriamine').groups.amineDegrees, { 1: 2, 2: 1, 3: 0 });
   assert.deepEqual(C.chainDescriptorFor('trimethylamine').groups.amineDegrees, { 1: 0, 2: 0, 3: 1 });
   assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 47, '①shapeは47件のまま');
   assert.equal(Object.keys(D.COMPOUNDS).length, 427, '化合物は427件のまま');
   assert.equal(Object.keys(D.COMPOUNDS).filter((id) => C.routeFor(id)).length, 427, 'route欠落0');
-  assert.equal(PRODUCTION_FILES.length, 16, '本番16ファイル');
+  assert.equal(PRODUCTION_FILES.length, 18, '本番18ファイル');
   for (const file of PRODUCTION_FILES) {
     assert.equal(fs.existsSync(path.join(APP, file)), true, file + ' が存在する');
   }

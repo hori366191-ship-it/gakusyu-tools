@@ -28,6 +28,14 @@
   --oc-header-bg: linear-gradient(135deg, #0f3f4a 0%, #146d75 100%);
   --oc-header-ink: #ffffff;
   --oc-header-line: transparent;
+  /* 暗記シートのスキャンワイプ（開く/隠す）で共通利用するモーション設定。
+     テーマ側（site/themes/*.css）で配色だけ差し替える。 */
+  --mem-dur: .30s;
+  --mem-ease: cubic-bezier(.4, 0, .2, 1);
+  --mem-sheet: #e4eceb;
+  --mem-scan-core: #ffffff;
+  --mem-scan-edge: #7ff3ff;
+  --mem-scan-glow: rgba(94, 234, 255, .75);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -1672,4 +1680,312 @@ html[data-theme="forest"] .oc-reactions__level { border-color: var(--color-borde
   .oc-reactions__fact { grid-template-columns: 1fr; gap: 0; }
   .oc-reactions__fact dt { font-size: 10.5px; }
   .oc-reactions__figure .oc-svg { max-height: 240px; }
+}
+
+/* ============================================================
+   暗記シート（memorize.html）
+   - 絞り込み（mem-filter-bar）は通常フロー、暗記トグル（mem-bar）だけをスティッキーに分離
+   - 3つの独立した隠しモード（構造式・名称・詳細）
+   - マスクと個別トグル
+   ============================================================ */
+/* 絞り込みバー: スクロールしても固定しない独立ボックス */
+.mem-filter-bar {
+  margin: 14px 0 0;
+  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  background: var(--oc-panel);
+  border: var(--oc-panel-border);
+  border-radius: var(--oc-radius);
+}
+.mem-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-height: 52px;
+  max-height: 60px;
+  background: var(--oc-panel);
+  border: var(--oc-panel-border);
+  border-radius: var(--oc-radius);
+  box-shadow: var(--oc-shadow);
+  min-width: 0;
+}
+.mem-bar__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.mem-bar > .mem-bar__row { flex: 1 1 auto; flex-wrap: nowrap; }
+.mem-bar__label {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: var(--oc-muted);
+}
+.mem-toolbar { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.mem-bar .mem-toolbar { flex: 0 1 auto; flex-wrap: nowrap; }
+.mem-toggle,
+.mem-reset,
+.mem-scope__btn {
+  border: 1px solid var(--oc-line);
+  border-radius: 999px;
+  background: var(--oc-panel);
+  color: var(--oc-ink);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mem-toggle:hover,
+.mem-reset:hover,
+.mem-scope__btn:hover { border-color: var(--oc-accent); }
+.mem-toggle:focus-visible,
+.mem-reset:focus-visible,
+.mem-scope__btn:focus-visible,
+.mem-select:focus-visible {
+  outline: 2px solid var(--oc-accent);
+  outline-offset: 1px;
+}
+.mem-toggle[aria-pressed="true"],
+.mem-scope__btn[aria-pressed="true"] {
+  background: var(--oc-accent-bg);
+  color: var(--oc-accent-ink);
+  border-color: var(--oc-accent);
+}
+.mem-reset { margin-left: 2px; }
+.mem-scope { display: flex; gap: 0; min-width: 0; }
+.mem-scope__btn { border-radius: 0; }
+.mem-scope__btn:first-child { border-radius: 999px 0 0 999px; }
+.mem-scope__btn:last-child { border-radius: 0 999px 999px 0; border-left: 0; }
+.mem-scope__btn[aria-pressed="true"] + .mem-scope__btn { border-left: 1px solid var(--oc-accent); }
+.mem-select {
+  flex: 0 1 200px;
+  min-width: 0;
+  max-width: 260px;
+  border: 1px solid var(--oc-line);
+  border-radius: 999px;
+  background: var(--oc-panel);
+  color: var(--oc-ink);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.mem-search { flex: 1 1 180px; min-width: 0; }
+.mem-bar .oc-count-pill { margin-left: auto; flex: 0 0 auto; }
+.mem-results { margin-top: 10px; }
+
+/* 隠しターゲット（名称・構造式）: 高さを保ったまま中身を不可視にし、マスクを重ねる。
+   マスクは「隠すモードON」の間ずっとレイアウト上に置き、.is-revealed の
+   トグルで斜め clip-path のスキャンワイプを開く/閉じる両方向に再生する。 */
+.mem-target { position: relative; min-width: 0; }
+.mem-target__body {
+  min-width: 0;
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--mem-dur) var(--mem-ease),
+              transform var(--mem-dur) var(--mem-ease);
+}
+.mem-target--name { border-radius: var(--oc-radius-sm); }
+.mem-target--structure { border-radius: var(--oc-radius-sm); padding-top: 2px; }
+.mem-mask {
+  display: none;
+  /* 暗記辞典にならった落ち着いたカード色（標準テーマ） */
+  color: #103c3a;
+  background: #e4eceb;
+  border: 1px dashed #6a8f8c;
+}
+body.mem-hide-name .mem-target--name,
+body.mem-hide-structure .mem-target--structure { cursor: pointer; }
+
+/* 隠すモードON: マスクを常時配置し、clip-path のワイプだけを動かす */
+body.mem-hide-name .mem-target--name > .mem-mask,
+body.mem-hide-structure .mem-target--structure > .mem-mask {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: var(--oc-radius-sm);
+  overflow: hidden;
+  pointer-events: none; /* タップは .mem-target 側で受ける */
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  transition: clip-path var(--mem-dur) var(--mem-ease);
+  will-change: clip-path;
+}
+/* 構造式マスクは簡略式・図の左右余白（13px）に合わせて外枠と重ねない */
+body.mem-hide-structure .mem-target--structure > .mem-mask {
+  inset: 0 13px;
+}
+body.mem-hide-name .mem-target--name > .mem-mask::before,
+body.mem-hide-structure .mem-target--structure > .mem-mask::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .65;
+}
+
+/* 開く: 左端が右へ抜けて「切り裂かれる」ように消える。
+   隠す: 同じトランジションの逆再生で右から左へスッと閉じる。 */
+body.mem-hide-name .mem-target--name.is-revealed > .mem-mask,
+body.mem-hide-structure .mem-target--structure.is-revealed > .mem-mask {
+  clip-path: polygon(100% 0, 100% 0, 109% 100%, 109% 100%);
+}
+
+/* 本文は未表示でも高さを保ったままフェード＋わずかな拡大で出す */
+body.mem-hide-name .mem-target--name:not(.is-revealed) > .mem-target__body,
+body.mem-hide-structure .mem-target--structure:not(.is-revealed) > .mem-target__body {
+  opacity: 0;
+  transform: scale(.985);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.mem-hide-name .mem-target--name.is-revealed > .mem-target__body,
+body.mem-hide-structure .mem-target--structure.is-revealed > .mem-target__body {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+/* ワイプ境界を追いかける発光スキャンライン。マスクの clip に切られないよう
+   ターゲット直下の疑似要素として置き、left をマスクと同じ速度で動かす。 */
+body.mem-hide-name .mem-target--name::after,
+body.mem-hide-structure .mem-target--structure::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(180deg,
+    rgba(255, 255, 255, 0) 0%,
+    var(--mem-scan-edge) 28%,
+    var(--mem-scan-core) 52%,
+    var(--mem-scan-edge) 76%,
+    rgba(255, 255, 255, 0) 100%);
+  box-shadow: 0 0 14px 3px var(--mem-scan-glow);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: left var(--mem-dur) var(--mem-ease),
+              opacity .1s linear;
+}
+body.mem-hide-structure .mem-target--structure::after { left: 13px; }
+body.mem-hide-name .mem-target--name.is-revealed::after { left: 100%; }
+body.mem-hide-structure .mem-target--structure.is-revealed::after { left: calc(100% - 13px); }
+/* is-animating はタップ時だけ付く（初期描画・絞り込みでは走らせない）。
+   上の body.mem-hide-* 側セレクタ（詳細度 0,2,2）に opacity:0 で負けないよう、
+   同じ body.mem-hide-* を前置した詳細度 0,3,2 で上書きする。 */
+body.mem-hide-name .mem-target--name.is-animating::after,
+body.mem-hide-structure .mem-target--structure.is-animating::after { opacity: 1; }
+
+/* 詳細は項目ごとの値だけを伏せる（見出しラベルは残す）。
+   赤シート帯を値の上に重ね、右端を支点に縮めて左→右へ剥がす。 */
+.mem-target--detail {
+  position: relative;
+  display: inline;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.mem-target--detail .mem-target__body { display: inline; }
+body.mem-hide-detail .mem-target--detail::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+  z-index: 1;
+  border-radius: 4px;
+  background: var(--mem-sheet);
+  transform-origin: right center;
+  transform: scaleX(1);
+  pointer-events: none;
+  transition: transform var(--mem-dur) var(--mem-ease);
+}
+body.mem-hide-detail .mem-target--detail.is-revealed::before { transform: scaleX(0); }
+body.mem-hide-detail .mem-target--detail:not(.is-revealed) {
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.mem-hide-detail .mem-target--detail:not(.is-revealed)::selection { background: transparent; }
+.mem-target--name:focus-visible,
+.mem-target--structure:focus-visible,
+.mem-target--detail:focus-visible {
+  outline: 2px solid var(--oc-accent);
+  outline-offset: 2px;
+}
+
+/* 名称隠し中は、図のキャプションとSVG内の名称テキストも伏せる */
+body.mem-hide-name .oc-mem-card:not(.is-name-revealed) .oc-fig__caption { visibility: hidden; }
+body.mem-hide-name .oc-mem-card:not(.is-name-revealed) .oc-mem-svg-spoiler { visibility: hidden; }
+
+/* モーション控えめ設定: スキャンワイプを即時切替にし、発光ラインは出さない */
+@media (prefers-reduced-motion: reduce) {
+  .mem-target__body,
+  .mem-mask,
+  body.mem-hide-detail .mem-target--detail::before,
+  body.mem-hide-name .mem-target--name::after,
+  body.mem-hide-structure .mem-target--structure::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  .mem-mask { will-change: auto; }
+  .mem-target.is-animating::after { opacity: 0 !important; }
+  .mem-target::after { display: none !important; }
+}
+
+.mem-results .oc-cards { padding-top: 2px; }
+/* dual（フル＋骨格）でも1枚が画面に収まる高さに抑える。拡大ダイアログは別枠。 */
+.oc-mem-card .oc-fig .oc-svg { max-height: 165px; }
+/* dual（図が2つ以上）はPC幅で横並び2列にし、カードの縦長化を抑える */
+@media (min-width: 761px) {
+  .oc-mem-card .oc-card__figs:has(> .oc-fig + .oc-fig) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .mem-filter-bar { padding: 8px 10px; border-radius: var(--oc-radius-sm); }
+  .mem-bar {
+    margin-top: 6px;
+    padding: 5px 8px;
+    min-height: 48px;
+    max-height: 56px;
+    border-radius: var(--oc-radius-sm);
+  }
+  .mem-bar__row { gap: 6px; }
+  .mem-bar .mem-toolbar { gap: 4px; }
+  .mem-bar .mem-toggle,
+  .mem-bar .mem-reset { padding: 4px 8px; font-size: 11px; }
+  .mem-bar .oc-count-pill { padding: 4px 8px; font-size: 11px; }
+  .mem-filter-bar .mem-select { flex: 1 1 100%; max-width: none; }
+  .mem-filter-bar .mem-search { flex: 1 1 100%; }
+  .mem-results .oc-cards { grid-template-columns: minmax(0, 1fr); }
+  .oc-mem-card .oc-fig .oc-svg { max-height: 145px; }
+}
+@media (max-width: 430px) {
+  .mem-toggle,
+  .mem-reset,
+  .mem-scope__btn { padding: 5px 10px; font-size: 11.5px; }
+  .mem-bar .mem-toggle,
+  .mem-bar .mem-reset { padding: 4px 7px; font-size: 10.5px; }
 }

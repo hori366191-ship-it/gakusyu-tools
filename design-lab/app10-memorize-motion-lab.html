@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>有機化学 暗記アニメーション試着室</title>
+<!-- 本番資産をそのまま参照する（site/ と design-lab/app10-next/ は編集しない） -->
+<script src="../site/themes/theme.js"></script>
+<link rel="stylesheet" href="../site/themes/pop.css">
+<link rel="stylesheet" href="../site/themes/forest.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=M+PLUS+1+Code:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site/app10/app.css">
+<style>
+/* ============================================================
+   有機化学 暗記アニメーション試着室 — 試作ページ専用スタイル
+   既存 app.css の .oc-* / .mem-* を土台に、隠す/開くの
+   モーションだけをここで重ねる。--lab-dur で速度を一括制御。
+   ============================================================ */
+
+:root {
+  --lab-dur: .34s;
+  --lab-ease: cubic-bezier(.4, 0, .2, 1);
+  --lab-mask-bg: #e4eceb;
+  --lab-mask-ink: #103c3a;
+  --lab-mask-line: #6a8f8c;
+}
+
+body.lab-page { background: var(--oc-bg); }
+
+/* ---------- ヒーロー ---------- */
+.lab-hero { max-width: 1220px; margin: 0 auto; padding: 24px 24px 10px; }
+.lab-hero h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.lab-hero p { margin: 6px 0 0; font-size: 12.5px; color: var(--oc-muted); line-height: 1.7; }
+
+/* ---------- スティッキー操作バー ---------- */
+.lab-bar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: var(--oc-panel);
+  border-bottom: 1px solid var(--oc-line);
+  box-shadow: 0 6px 18px rgba(21, 38, 58, .07);
+}
+.lab-bar__in {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 9px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.lab-group { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.lab-group__label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  color: var(--oc-muted);
+  white-space: nowrap;
+}
+.lab-group--grow { flex: 1 1 220px; }
+.lab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--oc-line);
+  border-radius: 999px;
+  background: var(--oc-panel-2);
+  color: var(--oc-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+.lab-btn:hover { border-color: var(--oc-accent); }
+.lab-btn:focus-visible { outline: 2px solid var(--oc-accent); outline-offset: 2px; }
+.lab-btn[aria-pressed="true"] { background: var(--oc-accent); border-color: var(--oc-accent); color: #fff; }
+.lab-select {
+  min-height: 34px;
+  min-width: 0;
+  max-width: 240px;
+  border: 1px solid var(--oc-line);
+  border-radius: 999px;
+  background: var(--oc-panel);
+  color: var(--oc-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 12px;
+}
+
+/* ---------- 候補グリッド ---------- */
+.lab-wrap { max-width: 1220px; margin: 0 auto; padding: 18px 24px 64px; }
+.lab-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+/* ---------- 候補カード ---------- */
+.lab-card { position: relative; }
+.lab-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 13px;
+  background: var(--oc-panel-2);
+  border-bottom: 1px dashed var(--oc-line);
+  flex-wrap: wrap;
+}
+.lab-card__title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; min-width: 0; }
+.lab-card__num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--oc-accent-bg);
+  color: var(--oc-accent-ink);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.lab-card__acts { display: flex; gap: 5px; flex-wrap: wrap; }
+.lab-card__acts .lab-btn { min-height: 28px; padding: 3px 10px; font-size: 11px; }
+
+/* ---------- 隠しターゲット共通 ----------
+   本番の body.mem-hide-* は visibility:hidden / 背景塗りで
+   トランジションを打ち消すため、試着室では使わない。
+   代わりに各ターゲットの is-open の有無で隠す/開くを表現し、
+   初期状態（is-open なし）を「すべて隠す」と同じ見た目にしている。 */
+.lab-card .mem-target { position: relative; border-radius: var(--oc-radius-sm); }
+.lab-card .mem-target:focus-visible { outline: 2px solid var(--oc-accent); outline-offset: 2px; }
+
+.lab-card .mem-mask {
+  display: flex;               /* app.css の display:none を上書き */
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: var(--oc-radius-sm);
+  color: var(--lab-mask-ink);
+  background: var(--lab-mask-bg);
+  border: 1px dashed var(--lab-mask-line);
+  overflow: hidden;
+  will-change: transform, opacity, clip-path;
+  transition-property: transform, opacity, clip-path, filter, box-shadow, visibility;
+  transition-duration: var(--lab-dur);
+  transition-timing-function: var(--lab-ease);
+}
+/* 開いている間は下の「拡大」ボタンを塞がない */
+.lab-card .mem-target.is-open > .mem-mask { pointer-events: none; }
+
+.lab-card .mem-target__body {
+  transition: transform var(--lab-dur) var(--lab-ease),
+              opacity var(--lab-dur) var(--lab-ease),
+              filter var(--lab-dur) var(--lab-ease);
+}
+
+/* 詳細行: テキストの上に帯マスクを重ねる */
+.lab-card .lab-detail { display: block; position: relative; border-radius: 4px; cursor: pointer; }
+.lab-card .lab-detail .mem-target__body { display: inline; }
+.lab-card .lab-detail::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+  z-index: 1;
+  border-radius: 4px;
+  background: var(--lab-mask-bg);
+  transition: transform var(--lab-dur) var(--lab-ease),
+              opacity var(--lab-dur) var(--lab-ease),
+              filter var(--lab-dur) var(--lab-ease);
+}
+
+/* ============================================================
+   案1: スキャンワイプ（anim-scan）
+   ============================================================ */
+.anim-scan .mem-mask { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+/* 左端を右へ抜くことで「左から右へ切り裂かれる」ように消える。
+   閉じるときは右から左へ戻る（同じトランジションの逆再生）。 */
+.anim-scan .mem-target.is-open > .mem-mask {
+  clip-path: polygon(100% 0, 100% 0, 109% 100%, 109% 100%);
+}
+.anim-scan .mem-target--name .mem-target__body,
+.anim-scan .mem-target--structure .mem-target__body {
+  opacity: 0;
+  transform: scale(.985);
+}
+.anim-scan .mem-target.is-open > .mem-target__body { opacity: 1; transform: scale(1); }
+
+/* 剥がれる境界を走る発光スキャンライン（マスクの clip に切られないよう
+   ターゲット直下の要素として置き、left をマスクと同じ速度で動かす） */
+.anim-scan .lab-scanline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0) 0%,
+    #7ff3ff 28%,
+    #ffffff 52%,
+    #7ff3ff 76%,
+    rgba(255,255,255,0) 100%);
+  box-shadow: 0 0 14px 3px rgba(94, 234, 255, .75);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: left var(--lab-dur) var(--lab-ease),
+              opacity .1s linear;
+}
+.anim-scan .mem-target.is-open > .lab-scanline { left: 100%; }
+.anim-scan .mem-target.is-animating > .lab-scanline { opacity: 1; }
+
+/* 詳細: 赤シートの帯が左から右へ剥がれる（右端を支点に縮む） */
+.anim-scan .lab-detail::before { transform-origin: right center; }
+.anim-scan .lab-detail.is-open::before { transform: scaleX(0); }
+
+/* ============================================================
+   案2: 3D カードフリップ（anim-flip）
+   ============================================================ */
+.anim-flip .mem-target { perspective: 900px; }
+.anim-flip .mem-mask {
+  transform-origin: 50% 0%;
+  backface-visibility: hidden;
+  transform: rotateX(0deg);
+}
+.anim-flip .mem-target.is-open > .mem-mask { transform: rotateX(90deg); }
+.anim-flip .mem-target--name .mem-target__body,
+.anim-flip .mem-target--structure .mem-target__body {
+  transform-origin: 50% 0%;
+  backface-visibility: hidden;
+  transform: rotateX(-90deg);
+  opacity: 0;
+}
+.anim-flip .mem-target.is-open > .mem-target__body { transform: rotateX(0deg); opacity: 1; }
+
+/* 裏返る瞬間に横切る光沢 */
+.anim-flip .mem-mask::after {
+  content: '';
+  position: absolute;
+  inset: -20% -40%;
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0) 0%,
+    rgba(255,255,255,.65) 50%,
+    rgba(255,255,255,0) 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.anim-flip .mem-target.is-animating > .mem-mask::after {
+  animation: lab-sheen var(--lab-dur) ease-in-out both;
+}
+@keyframes lab-sheen {
+  0% { transform: translateX(-130%) skewX(-14deg); opacity: 0; }
+  25% { opacity: .55; }
+  100% { transform: translateX(130%) skewX(-14deg); opacity: 0; }
+}
+
+/* 詳細: 縦にパタッと裏返る */
+.anim-flip .lab-detail { perspective: 600px; }
+.anim-flip .lab-detail::before { transform-origin: 50% 0; backface-visibility: hidden; }
+.anim-flip .lab-detail.is-open::before { transform: rotateX(90deg); }
+
+/* ============================================================
+   案3: フォーカス・イン（anim-focus）
+   ============================================================ */
+.anim-focus .mem-mask { transform: scale(1); opacity: 1; filter: blur(0); }
+.anim-focus .mem-target.is-open > .mem-mask {
+  transform: scale(1.03);
+  opacity: 0;
+  filter: blur(6px);
+}
+.anim-focus .mem-target--name .mem-target__body,
+.anim-focus .mem-target--structure .mem-target__body {
+  filter: blur(10px);
+  transform: scale(.95);
+  opacity: 0;
+}
+.anim-focus .mem-target.is-open > .mem-target__body { filter: blur(0); transform: scale(1); opacity: 1; }
+
+/* 詳細: 文字のボケが晴れる */
+.anim-focus .lab-detail .mem-target__body { filter: blur(6px); opacity: 0; }
+.anim-focus .lab-detail.is-open .mem-target__body { filter: blur(0); opacity: 1; }
+.anim-focus .lab-detail.is-open::before { opacity: 0; transform: scale(1.02); }
+
+/* ============================================================
+   案4: 付箋めくり（anim-peel）
+   ============================================================ */
+.anim-peel .mem-target { perspective: 1000px; }
+.anim-peel .mem-mask {
+  transform-origin: 0% 0%;
+  transform: rotate(0) translateY(0);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  transition-timing-function: cubic-bezier(.22, 1.35, .36, 1);
+}
+.anim-peel .mem-target.is-open > .mem-mask {
+  transform: rotate(-13deg) translateY(-112%);
+  box-shadow: 0 20px 28px rgba(0, 0, 0, .18);
+  visibility: hidden;   /* transition により、めくり終わってから消える */
+}
+/* めくれ角の小さな折り返し */
+.anim-peel .mem-mask::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(135deg, rgba(0,0,0,.16), rgba(255,255,255,.7));
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+.anim-peel .mem-target--name .mem-target__body,
+.anim-peel .mem-target--structure .mem-target__body {
+  transform: translateY(4px);
+  opacity: .4;
+}
+.anim-peel .mem-target.is-open > .mem-target__body { transform: translateY(0); opacity: 1; }
+
+/* 詳細: マスキングテープが右へペリッと剥がれる */
+.anim-peel .lab-detail::before {
+  transform-origin: 0% 50%;
+  transition-timing-function: cubic-bezier(.22, 1.35, .36, 1);
+}
+.anim-peel .lab-detail.is-open::before { transform: translateX(106%) rotate(4deg); opacity: 0; }
+
+/* ============================================================
+   案5: ケミカル・リビール（anim-chem）
+   ============================================================ */
+/* タップ地点から円形の波紋でマスクが弾け開く。
+   マスク側に「穴」を開ける radial-gradient を使い、--chem-r を
+   @property 登録して穴の半径をアニメーションさせる。 */
+@property --chem-r {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+.anim-chem .mem-target--structure > .mem-mask {
+  --chem-r: 0%;
+  -webkit-mask-image: radial-gradient(circle at var(--chem-x, 50%) var(--chem-y, 50%),
+    transparent 0, transparent var(--chem-r), #000 calc(var(--chem-r) + 1px));
+  mask-image: radial-gradient(circle at var(--chem-x, 50%) var(--chem-y, 50%),
+    transparent 0, transparent var(--chem-r), #000 calc(var(--chem-r) + 1px));
+  transition-property: transform, opacity, clip-path, filter, box-shadow, visibility, --chem-r;
+}
+.anim-chem .mem-target--structure.is-open > .mem-mask { --chem-r: 150%; }
+/* 名称はシャープな横ワイプ */
+.anim-chem .mem-target--name > .mem-mask { transform-origin: right center; }
+.anim-chem .mem-target--name.is-open > .mem-mask { transform: scaleX(0); }
+
+/* 結合線がシュッと描かれ、原子テキストがわずかに遅れてポップイン */
+.anim-chem .mem-target--structure .oc-svg .oc-bond:not(.oc-bond--coordinate) {
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 1200;
+  transition: stroke-dashoffset var(--lab-dur) var(--lab-ease);
+}
+.anim-chem .mem-target--structure.is-open .oc-svg .oc-bond:not(.oc-bond--coordinate) {
+  stroke-dashoffset: 0;
+}
+.anim-chem .mem-target--structure .oc-svg text {
+  opacity: 0;
+  transition: opacity calc(var(--lab-dur) * .55) ease;
+}
+.anim-chem .mem-target--structure.is-open .oc-svg text {
+  opacity: 1;
+  transition-delay: calc(var(--lab-dur) * .45);
+}
+
+/* 波動の外縁リング */
+.anim-chem .mem-target--structure::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 2px rgba(17, 107, 115, .5), 0 0 22px rgba(17, 107, 115, .35);
+  opacity: 0;
+  pointer-events: none;
+}
+.anim-chem .mem-target--structure.is-animating::after {
+  animation: lab-chem-ring var(--lab-dur) ease-out both;
+}
+@keyframes lab-chem-ring {
+  0% { opacity: 0; transform: scale(.97); }
+  30% { opacity: .85; }
+  100% { opacity: 0; transform: scale(1.015); }
+}
+
+/* 詳細は横ワイプで統一 */
+.anim-chem .lab-detail::before { transform-origin: right center; }
+.anim-chem .lab-detail.is-open::before { transform: scaleX(0); }
+
+/* ---------- レスポンシブ ---------- */
+@media (max-width: 860px) {
+  .lab-cards { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+@media (max-width: 760px) {
+  .lab-hero { padding: 18px 12px 6px; }
+  .lab-hero h1 { font-size: 18px; }
+  /* スマホではバーを1段のまま横スクロールさせ、画面を占領しない */
+  .lab-bar__in {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 12px 9px;
+    gap: 12px;
+    scrollbar-width: thin;
+  }
+  .lab-group, .lab-group--grow { flex: 0 0 auto; }
+  .lab-select { max-width: none; min-width: 150px; }
+  .lab-wrap { padding: 12px 12px 48px; }
+}
+@media (max-width: 430px) {
+  .lab-wrap { padding-left: 8px; padding-right: 8px; }
+  .lab-btn { font-size: 11px; padding: 5px 10px; }
+  .lab-card__title { font-size: 12px; }
+}
+
+/* ---------- モーション控えめ設定 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .lab-card .mem-mask,
+  .lab-card .mem-target__body,
+  .lab-card .lab-detail::before,
+  .anim-scan .lab-scanline,
+  .anim-chem .mem-target--structure .oc-svg .oc-bond,
+  .anim-chem .mem-target--structure .oc-svg text {
+    transition: none !important;
+    animation: none !important;
+  }
+  .anim-scan .mem-target.is-animating > .lab-scanline,
+  .anim-chem .mem-target--structure.is-animating::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+</style>
+</head>
+<body class="oc-app lab-page">
+
+<header class="lab-hero">
+  <h1>有機化学 暗記アニメーション試着室</h1>
+  <p>本物の化合物カードで「隠す／開く」の5候補を叩き比べる試作ページです。各部位をタップするたびに、開く・隠すの両方向が再生されます。速度を「じっくり」にすると動きのディテールまで確認できます。</p>
+</header>
+
+<div class="lab-bar" role="region" aria-label="比較条件の切り替え">
+  <div class="lab-bar__in">
+    <div class="lab-group" role="group" aria-label="テーマ">
+      <span class="lab-group__label">テーマ</span>
+      <button type="button" class="lab-btn" data-theme-set="pop" aria-pressed="false">ポップ</button>
+      <button type="button" class="lab-btn" data-theme-set="default" aria-pressed="true">標準</button>
+      <button type="button" class="lab-btn" data-theme-set="forest" aria-pressed="false">フォレスト</button>
+    </div>
+
+    <div class="lab-group" role="group" aria-label="再生速度">
+      <span class="lab-group__label">速度</span>
+      <button type="button" class="lab-btn" data-speed="0.24s" aria-pressed="false">キレ重視 0.24s</button>
+      <button type="button" class="lab-btn" data-speed="0.34s" aria-pressed="true">標準 0.34s</button>
+      <button type="button" class="lab-btn" data-speed="0.70s" aria-pressed="false">じっくり 0.70s</button>
+    </div>
+
+    <div class="lab-group" role="group" aria-label="全体操作">
+      <span class="lab-group__label">全体</span>
+      <button type="button" class="lab-btn" data-lab-all="hide">全カードを隠す</button>
+      <button type="button" class="lab-btn" data-lab-all="show">全カードを開く</button>
+    </div>
+
+    <div class="lab-group lab-group--grow" role="group" aria-label="比較対象の化合物">
+      <label class="lab-group__label" for="lab-compound">化合物</label>
+      <select id="lab-compound" class="lab-select">
+        <option value="phenol" selected>フェノール</option>
+        <option value="ethanol">エタノール</option>
+        <option value="benzene">ベンゼン</option>
+        <option value="glucose">グルコース</option>
+        <option value="aspirin">アセチルサリチル酸</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<main class="lab-wrap">
+  <div class="lab-cards" id="lab-cards"></div>
+</main>
+
+<dialog class="oc-fig-dialog" id="lab-zoom" aria-labelledby="lab-zoom-title">
+  <div class="oc-fig-dialog__head">
+    <h2 id="lab-zoom-title">構造式</h2>
+    <button type="button" class="oc-fig-dialog__close" id="lab-zoom-close" aria-label="拡大表示を閉じる">閉じる</button>
+  </div>
+  <div class="oc-fig-dialog__body" id="lab-zoom-body"></div>
+  <p class="oc-fig-dialog__note">Escapeキーまたは「閉じる」で元の位置に戻ります。</p>
+</dialog>
+
+<noscript>
+  <p style="padding:20px;text-align:center">このページはJavaScriptを有効にすると利用できます。</p>
+</noscript>
+
+<script src="../site/app10/data.js"></script>
+<script src="../site/shared/organic-structure.js"></script>
+<script src="../site/app10/draw.js"></script>
+<script>
+/* ============================================================
+   試着室のロジック
+   - 化合物データは site/app10/data.js をそのまま使う（複製しない）
+   - 描画は site/app10/draw.js（= shared/organic-structure.js）
+   - 状態は「開いているか」だけ。連続タップ時は CSS トランジションが
+     そのまま逆再生されるので破綻しない。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var D = window.OCData;
+  var R = window.OCDraw;
+  var cardsRoot = document.getElementById('lab-cards');
+
+  if (!D || !R || !cardsRoot) {
+    if (cardsRoot) {
+      cardsRoot.innerHTML = '<p class="oc-empty"><strong>読み込みに失敗しました</strong>' +
+        'site/app10 の data.js / draw.js を確認してください。</p>';
+    }
+    return;
+  }
+
+  var CANDIDATES = [
+    { anim: 'anim-scan',  num: '案1', title: 'スキャンワイプ' },
+    { anim: 'anim-flip',  num: '案2', title: '3D カードフリップ' },
+    { anim: 'anim-focus', num: '案3', title: 'フォーカス・イン' },
+    { anim: 'anim-peel',  num: '案4', title: '付箋めくり' },
+    { anim: 'anim-chem',  num: '案5', title: 'ケミカル・リビール' }
+  ];
+
+  var state = { compound: 'phenol' };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  /* ---------------- カード中身（本番 memorize.html と同じ構造） ---------------- */
+
+  function detailRowsOf(c) {
+    var rows = [
+      { label: '性質', value: c.properties },
+      { label: '主な用途', value: c.uses },
+      { label: '主な反応', value: c.reactions || c.nature }
+    ];
+    if (c.nature && rows[2].value !== c.nature) {
+      rows.push({ label: '自然界・由来', value: c.nature });
+    } else if (c.hazards) {
+      rows.push({ label: '危険性', value: c.hazards });
+    }
+    return rows.filter(function (r) { return !!r.value; }).slice(0, 4);
+  }
+
+  function detailRowHtml(row) {
+    return '<div class="oc-fact"><strong>' + esc(row.label) + '</strong>' +
+      '<span class="mem-target mem-target--detail lab-detail" role="button" tabindex="0"' +
+      ' data-mem-target="detail" aria-expanded="false" aria-label="' + esc(row.label + 'を表示') + '">' +
+      '<span class="mem-target__body">' + esc(row.value) + '</span>' +
+      '</span></div>';
+  }
+
+  function condensedHtml(c) {
+    if (!R.condensedTextFor) return '';
+    var condensed = R.condensedTextFor(c);
+    if (!condensed || (!condensed.text && !condensed.note)) return '';
+    var text = condensed.text && R.wrapCondensedText
+      ? R.wrapCondensedText(condensed.text, 20).join('\n')
+      : condensed.text;
+    return '<div class="oc-condensed-text" aria-label="簡略構造式"><strong>簡略構造式</strong>' +
+      (text ? '<code>' + esc(text) + '</code>' : '') +
+      (condensed.note ? '<span>' + esc(condensed.note) + '</span>' : '') +
+      '</div>';
+  }
+
+  function cardContent(id) {
+    var c = D.COMPOUNDS[id];
+    if (!c) return '<p class="oc-empty">化合物が見つかりません。</p>';
+    var cat = D.categoryById(c.category);
+    var catLabel = cat ? cat.name : c.category;
+    if (c.subcategory) catLabel += '・' + c.subcategory;
+    var formulaText = c.formulaDisplay || R.formatFormula(c.formula);
+    var formulaLabel = c.formulaVariable ? '組成・一般式' : '分子式';
+    var figs = R.renderCompound(c) || '';
+
+    return '' +
+      '<div class="oc-card__top">' +
+        '<div class="oc-card__eyebrow"><span>' + esc(catLabel) + '</span></div>' +
+        '<div class="mem-target mem-target--name" role="button" tabindex="0"' +
+          ' data-mem-target="name" aria-expanded="false" aria-label="名称を表示">' +
+          '<div class="mem-target__body">' +
+            '<h3 class="oc-card__name">' + esc(c.name) + '</h3>' +
+            '<div class="oc-card__formula">' + formulaLabel + '：' + esc(formulaText) + '</div>' +
+          '</div>' +
+          '<span class="mem-mask" aria-hidden="true">名称を表示</span>' +
+          '<span class="lab-scanline" aria-hidden="true"></span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mem-target mem-target--structure" role="button" tabindex="0"' +
+        ' data-mem-target="structure" aria-expanded="false" aria-label="構造式を表示">' +
+        '<div class="mem-target__body">' +
+          condensedHtml(c) +
+          (figs ? '<div class="oc-card__figs">' + figs + '</div>' : '') +
+        '</div>' +
+        '<span class="mem-mask" aria-hidden="true">構造式を表示</span>' +
+        '<span class="lab-scanline" aria-hidden="true"></span>' +
+      '</div>' +
+      '<div class="oc-facts">' + detailRowsOf(c).map(detailRowHtml).join('') + '</div>';
+  }
+
+  function buildCards() {
+    cardsRoot.innerHTML = CANDIDATES.map(function (cand) {
+      // oc-mem-card を付けると本番 memorize と同じ図の高さ制限・2列配置が効く
+      return '<article class="oc-card oc-mem-card lab-card ' + cand.anim + '" data-anim="' + cand.anim + '">' +
+        '<div class="lab-card__head">' +
+          '<div class="lab-card__title"><span class="lab-card__num">' + cand.num + '</span>' +
+            esc(cand.title) + '</div>' +
+          '<div class="lab-card__acts">' +
+            '<button type="button" class="lab-btn" data-card-act="hide">すべて隠す</button>' +
+            '<button type="button" class="lab-btn" data-card-act="show">すべて開く</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="lab-card__body" data-card-body>' + cardContent(state.compound) + '</div>' +
+      '</article>';
+    }).join('');
+  }
+
+  function applyCompound(id) {
+    state.compound = id;
+    Array.prototype.forEach.call(cardsRoot.querySelectorAll('.lab-card'), function (card) {
+      var body = card.querySelector('[data-card-body]');
+      if (body) body.innerHTML = cardContent(id);
+    });
+  }
+
+  /* ---------------- 開閉 ---------------- */
+
+  function durationMs() {
+    var raw = getComputedStyle(document.documentElement).getPropertyValue('--lab-dur').trim();
+    var num = parseFloat(raw);
+    if (!isFinite(num)) return 340;
+    return raw.indexOf('ms') >= 0 ? num : num * 1000;
+  }
+
+  // 一時クラスを付け直して、疑似要素のアニメーションを毎回先頭から再生する。
+  function pulse(target) {
+    target.classList.remove('is-animating');
+    // 強制リフローでアニメーションをリセット
+    void target.offsetWidth;
+    target.classList.add('is-animating');
+    if (target._pulseTimer) clearTimeout(target._pulseTimer);
+    target._pulseTimer = setTimeout(function () {
+      target.classList.remove('is-animating');
+    }, durationMs() + 60);
+  }
+
+  function setChemOrigin(target, event) {
+    var rect = target.getBoundingClientRect();
+    var x = 50;
+    var y = 50;
+    if (event && typeof event.clientX === 'number' && rect.width && rect.height) {
+      x = ((event.clientX - rect.left) / rect.width) * 100;
+      y = ((event.clientY - rect.top) / rect.height) * 100;
+      x = Math.max(0, Math.min(100, x));
+      y = Math.max(0, Math.min(100, y));
+    }
+    target.style.setProperty('--chem-x', x.toFixed(1) + '%');
+    target.style.setProperty('--chem-y', y.toFixed(1) + '%');
+  }
+
+  function toggle(target, event) {
+    var open = !target.classList.contains('is-open');
+    if (open && target.classList.contains('mem-target--structure')) {
+      setChemOrigin(target, event);
+    }
+    target.classList.toggle('is-open', open);
+    target.setAttribute('aria-expanded', String(open));
+    pulse(target);
+  }
+
+  function setCard(card, open, event) {
+    Array.prototype.forEach.call(card.querySelectorAll('.mem-target'), function (target) {
+      if (open && target.classList.contains('mem-target--structure')) {
+        setChemOrigin(target, event);
+      }
+      target.classList.toggle('is-open', open);
+      target.setAttribute('aria-expanded', String(open));
+      pulse(target);
+    });
+  }
+
+  /* ---------------- 拡大ダイアログ ---------------- */
+
+  var zoom = {
+    dialog: document.getElementById('lab-zoom'),
+    title: document.getElementById('lab-zoom-title'),
+    body: document.getElementById('lab-zoom-body'),
+    close: document.getElementById('lab-zoom-close')
+  };
+
+  function openZoom(card, zoomBtn) {
+    if (!zoom.dialog || !zoom.body) return;
+    var fig = zoomBtn.closest ? zoomBtn.closest('.oc-fig') : null;
+    var svg = fig ? fig.querySelector('svg') : card.querySelector('svg');
+    if (!svg) return;
+    var c = D.COMPOUNDS[state.compound];
+    var nameTarget = card.querySelector('.mem-target--name');
+    var nameShown = nameTarget && nameTarget.classList.contains('is-open');
+    zoom.title.textContent = (!c || !nameShown) ? '構造式' : c.name + 'の構造式';
+    zoom.body.innerHTML = '';
+    var clone = svg.cloneNode(true);
+    clone.setAttribute('class', 'oc-svg');
+    zoom.body.appendChild(clone);
+    if (typeof zoom.dialog.showModal === 'function') zoom.dialog.showModal();
+    else zoom.dialog.setAttribute('open', 'open');
+    document.body.classList.add('oc-dialog-open');
+    if (zoom.close) zoom.close.focus();
+  }
+
+  function closeZoom() {
+    if (!zoom.dialog) return;
+    if (typeof zoom.dialog.close === 'function') zoom.dialog.close();
+    else zoom.dialog.removeAttribute('open');
+    document.body.classList.remove('oc-dialog-open');
+  }
+
+  if (zoom.close) zoom.close.addEventListener('click', closeZoom);
+  if (zoom.dialog) {
+    zoom.dialog.addEventListener('click', function (e) {
+      if (e.target === zoom.dialog) closeZoom();
+    });
+    // Escape などの閉じる操作でも本文を片付ける
+    zoom.dialog.addEventListener('close', function () {
+      document.body.classList.remove('oc-dialog-open');
+    });
+  }
+
+  /* ---------------- イベント ---------------- */
+
+  function onCardClick(event) {
+    var actBtn = event.target.closest ? event.target.closest('[data-card-act]') : null;
+    if (actBtn) {
+      var actCard = actBtn.closest('.lab-card');
+      if (actCard) setCard(actCard, actBtn.getAttribute('data-card-act') === 'show', event);
+      return;
+    }
+
+    var card = event.target.closest ? event.target.closest('.lab-card') : null;
+    if (!card) return;
+
+    var zoomBtn = event.target.closest ? event.target.closest('[data-zoom]') : null;
+    var structureTarget = event.target.closest ? event.target.closest('.mem-target--structure') : null;
+
+    // 構造式が隠れている間の「拡大」は、まず表示だけ行う
+    if (zoomBtn) {
+      if (!structureTarget) return;
+      if (!structureTarget.classList.contains('is-open')) {
+        toggle(structureTarget, event);
+        return;
+      }
+      openZoom(card, zoomBtn);
+      return;
+    }
+
+    var target = event.target.closest ? event.target.closest('.mem-target') : null;
+    if (!target) return;
+    toggle(target, event);
+  }
+
+  function onCardKey(event) {
+    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+    var target = event.target.closest ? event.target.closest('.mem-target') : null;
+    if (!target) return;
+    event.preventDefault();
+    toggle(target, null);
+  }
+
+  cardsRoot.addEventListener('click', onCardClick);
+  cardsRoot.addEventListener('keydown', onCardKey);
+
+  /* ---------------- 操作バー ---------------- */
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-lab-all]'), function (btn) {
+    btn.addEventListener('click', function () {
+      var open = btn.getAttribute('data-lab-all') === 'show';
+      Array.prototype.forEach.call(cardsRoot.querySelectorAll('.lab-card'), function (card) {
+        setCard(card, open, null);
+      });
+    });
+  });
+
+  var speedButtons = document.querySelectorAll('[data-speed]');
+  Array.prototype.forEach.call(speedButtons, function (btn) {
+    btn.addEventListener('click', function () {
+      var dur = btn.getAttribute('data-speed');
+      document.documentElement.style.setProperty('--lab-dur', dur);
+      Array.prototype.forEach.call(speedButtons, function (other) {
+        other.setAttribute('aria-pressed', String(other === btn));
+      });
+    });
+  });
+
+  var themeButtons = document.querySelectorAll('[data-theme-set]');
+  function syncThemeButtons() {
+    var current = (typeof window.getGakusyuTheme === 'function') ? window.getGakusyuTheme() : 'default';
+    Array.prototype.forEach.call(themeButtons, function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-theme-set') === current));
+    });
+  }
+  Array.prototype.forEach.call(themeButtons, function (btn) {
+    btn.addEventListener('click', function () {
+      var theme = btn.getAttribute('data-theme-set');
+      if (typeof window.setGakusyuTheme === 'function') window.setGakusyuTheme(theme);
+      syncThemeButtons();
+    });
+  });
+  window.addEventListener('gakusyu-theme-change', syncThemeButtons);
+
+  var compoundSelect = document.getElementById('lab-compound');
+  if (compoundSelect) {
+    if (D.COMPOUNDS[state.compound]) compoundSelect.value = state.compound;
+    compoundSelect.addEventListener('change', function () {
+      applyCompound(compoundSelect.value);
+    });
+  }
+
+  /* ---------------- 起動 ---------------- */
+  buildCards();
+  syncThemeButtons();
+})();
+</script>
+</body>
+</html>

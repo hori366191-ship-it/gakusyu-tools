@@ -1004,3 +1004,42 @@ html[data-theme="pop"] .oc-table th { background: var(--color-cream-paper); font
 html[data-theme="pop"] .oc-table td { border-bottom-color: var(--color-chalk-gray); }
 html[data-theme="pop"] .oc-ok { color: #1f7a4d !important; }
 html[data-theme="pop"] .oc-ng { color: #a33a2b !important; }
+
+/* 暗記シート: 極太枠とフラットな影でポップに統一 */
+html[data-theme="pop"] .mem-bar,
+html[data-theme="pop"] .mem-filter-bar {
+  background: var(--color-frost-white);
+  border: 2px solid var(--color-charcoal-ink);
+  border-radius: var(--radius-sm);
+}
+html[data-theme="pop"] .mem-bar { box-shadow: 4px 4px 0 var(--color-charcoal-ink); }
+html[data-theme="pop"] .mem-toggle,
+html[data-theme="pop"] .mem-reset,
+html[data-theme="pop"] .mem-scope__btn,
+html[data-theme="pop"] .mem-select {
+  border: 1.5px solid var(--color-charcoal-ink);
+  color: var(--color-charcoal-ink);
+  background: var(--color-frost-white);
+}
+html[data-theme="pop"] .mem-toggle[aria-pressed="true"],
+html[data-theme="pop"] .mem-scope__btn[aria-pressed="true"] {
+  background: var(--color-sky-crayon);
+  color: var(--color-charcoal-ink);
+  border-color: var(--color-charcoal-ink);
+}
+html[data-theme="pop"] .mem-mask {
+  /* ポップでもマスクは暗記辞典風のクリーム系グレー（トグルONはskyのまま） */
+  background: #e8e4da;
+  color: var(--color-charcoal-ink);
+  border-color: var(--color-charcoal-ink);
+}
+html[data-theme="pop"] {
+  /* 詳細行の赤シート帯はマスクと同じクリーム。スキャンラインはskyで締める */
+  --mem-sheet: #e8e4da;
+  --mem-scan-core: #ffffff;
+  --mem-scan-edge: #6fc2ff;
+  --mem-scan-glow: rgba(111, 194, 255, .7);
+}
+html[data-theme="pop"] body.mem-hide-detail .mem-target--detail:not(.is-revealed) {
+  background: #e8e4da;
+}

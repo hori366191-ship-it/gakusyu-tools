@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>有機化学 暗記シート</title>
+<meta name="description" content="有機化学ビルダーの収録化合物を、構造式・名称・詳細に分けて隠し、1項目ずつめくって覚える暗記シートです。">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="../themes/theme.js"></script>
+<link rel="stylesheet" href="../themes/pop.css">
+<link rel="stylesheet" href="../themes/forest.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=M+PLUS+1+Code:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body class="oc-app">
+<a class="oc-skip" href="#mem-cards">暗記シートへスキップ</a>
+
+<header class="oc-header">
+  <div class="oc-header__in">
+    <div class="oc-brand">
+      <div class="oc-brandmark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round">
+          <polygon points="32,6 55,19 55,45 32,58 9,45 9,19"/>
+          <path d="M32 6 L32 20 M55 19 L43 26 M55 45 L43 38 M32 58 L32 44 M9 45 L21 38 M9 19 L21 26" stroke-width="2.2" opacity=".85"/>
+          <circle cx="32" cy="32" r="3.2" fill="#ffffff" stroke="none"/>
+        </svg>
+      </div>
+      <div>
+        <h1>有機化学 暗記シート</h1>
+        <p>構造式・名称・詳細を隠して、めくって覚える。</p>
+      </div>
+    </div>
+    <div class="oc-header__links">
+      <a class="oc-header__link" href="./index.html">← 有機化学ビルダー</a>
+      <a class="oc-header__link" href="./ledger.html">収録台帳</a>
+    </div>
+  </div>
+</header>
+
+<main class="oc-wrap">
+  <div class="mem-filter-bar" role="region" aria-label="暗記シートの絞り込み">
+    <div class="mem-bar__row">
+      <label class="mem-bar__label" for="mem-category">分野</label>
+      <select id="mem-category" class="mem-select"></select>
+      <div class="mem-scope" role="group" aria-label="収録範囲">
+        <button type="button" class="mem-scope__btn" data-mem-scope="required" aria-pressed="true">標準</button>
+        <button type="button" class="mem-scope__btn" data-mem-scope="all" aria-pressed="false">すべて</button>
+      </div>
+      <button type="button" class="mem-toggle" id="mem-shuffle" aria-pressed="false">シャッフル</button>
+      <div class="oc-search-field mem-search">
+        <input type="search" id="mem-search" class="oc-search-input" autocomplete="off" spellcheck="false" maxlength="80" aria-label="物質名・分子式・別名で絞り込む" placeholder="物質名・分子式・別名">
+        <button type="button" class="oc-search-clear" id="mem-search-clear" aria-label="検索語を消す" hidden>×</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mem-bar" role="region" aria-label="暗記シートの操作">
+    <div class="mem-bar__row">
+      <span class="mem-bar__label">隠す</span>
+      <div class="mem-toolbar" role="group" aria-label="隠す項目">
+        <button type="button" class="mem-toggle" data-mem-toggle="structure" aria-pressed="false">構造式</button>
+        <button type="button" class="mem-toggle" data-mem-toggle="name" aria-pressed="false">名称</button>
+        <button type="button" class="mem-toggle" data-mem-toggle="detail" aria-pressed="false">詳細</button>
+        <button type="button" class="mem-reset" id="mem-reset">すべて隠す</button>
+      </div>
+      <span class="oc-count-pill" id="mem-count" aria-live="polite">0 件</span>
+    </div>
+  </div>
+
+  <section class="oc-panel mem-results" aria-label="暗記シートの化合物">
+    <div class="oc-results__body">
+      <div class="oc-cards" id="mem-cards"></div>
+    </div>
+  </section>
+
+  <footer class="oc-footer">
+    <p><a href="./index.html">有機化学ビルダー</a> ・ <a href="./ledger.html">収録台帳</a> ・ <a href="../credits.html">クレジット</a></p>
+  </footer>
+</main>
+
+<noscript>
+  <p style="padding:20px;text-align:center">このアプリはJavaScriptを有効にすると利用できます。</p>
+</noscript>
+
+<dialog class="oc-fig-dialog" id="fig-dialog" aria-labelledby="fig-dialog-title">
+  <div class="oc-fig-dialog__head">
+    <h2 id="fig-dialog-title">構造式</h2>
+    <button type="button" class="oc-fig-dialog__close" id="fig-dialog-close" aria-label="拡大表示を閉じる">閉じる</button>
+  </div>
+  <div class="oc-fig-dialog__body" id="fig-dialog-body"></div>
+  <p class="oc-fig-dialog__note">Escapeキーまたは「閉じる」で元の位置に戻ります。</p>
+</dialog>
+
+<script src="./data.js"></script>
+<script src="../shared/organic-structure.js"></script>
+<script src="./draw.js"></script>
+<script src="./chain-descriptor.js"></script>
+<script src="./catalog.js"></script>
+<script src="./memorize.js"></script>
+</body>
+</html>
