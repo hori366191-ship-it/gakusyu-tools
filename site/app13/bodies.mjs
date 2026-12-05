@@ -4,6 +4,14 @@ export const TAU = 2 * Math.PI;
 export const RAD = Math.PI / 180;
 export const AU_KM = 149597870.7;
 export const SCENE_UNITS_PER_AU = 1000;
+
+// 実暦モードなど、外部の位置関数へ差し替えるための差し込み口（既定は null）。
+let positionProvider = null;
+
+export function setPositionProvider(fn) {
+  positionProvider = typeof fn === 'function' ? fn : null;
+}
+
 export const BODIES = [
   { id: 'sun', name: '太陽', en: 'SUN', kind: '恒星', color: '#ffc987', km: 695700, spin: 25.38, tilt: 7.25,
     intro: '自ら光を放つ太陽系の中心。太陽は高温のプラズマ{{plasma}}でできています。',
@@ -73,6 +81,7 @@ export function orbitalPoint(body, mean) {
 }
 
 export function positionAt(body, days) {
+  if (positionProvider && body.a) return positionProvider(body, days);
   if (!body.a) return [0, 0, 0];
   const mean = body.phase * RAD + TAU * ((days % body.period) / body.period);
   return orbitalPoint(body, mean);

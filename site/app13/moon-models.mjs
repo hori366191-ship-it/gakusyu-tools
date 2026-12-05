@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU, positionAt, sceneRadius } from './bodies.mjs?v=20261206-phase2';
-import { MOONS, moonOffsetAt, moonOrbitNormal } from './moons.mjs?v=20261206-phase2';
-import { MOON_MAPS } from './moon-maps.mjs?v=20261206-phase2';
-import { createCutawayCap } from './interiors.mjs?v=20261206-phase2';
+import { SCENE_UNITS_PER_AU, positionAt, sceneRadius } from './bodies.mjs?v=20261206-phase3';
+import { MOONS, moonOffsetAt, moonOrbitNormal } from './moons.mjs?v=20261206-phase3';
+import { MOON_MAPS } from './moon-maps.mjs?v=20261206-phase3';
+import { createCutawayCap } from './interiors.mjs?v=20261206-phase3';
 
 const up = new THREE.Vector3(0, 1, 0);
 const vertex = /* glsl */`
@@ -189,7 +189,7 @@ export function createMoonModels(scene, planets, sunlight) {
       interiorState = { ...state, model };
     },
     setQuality(next) { level = next; },
-    // ガイド描画用に、現在の衛星の位置・向き・親惑星方向をまとめて返す。
+    // ガイド描画用に、現在の衛星の位置・向き・主星方向をまとめて返す。
     getGuideData(parentId) {
       const list = groups.get(parentId) ?? [];
       return list.map(model => ({

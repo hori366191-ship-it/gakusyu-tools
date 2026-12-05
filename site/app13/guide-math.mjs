@@ -1,7 +1,7 @@
 // 3D物理ガイドレイヤー用の純粋データ・幾何計算モジュール。
 // Three.js には依存せず、天体データ（bodies.mjs / moons.mjs）と幾何計算だけを扱う。
-import { BODIES, RAD, TAU } from './bodies.mjs?v=20261206-phase2';
-import { MOONS, moonOffsetAt } from './moons.mjs?v=20261206-phase2';
+import { BODIES, RAD, TAU } from './bodies.mjs?v=20261206-phase3';
+import { MOONS, moonOffsetAt } from './moons.mjs?v=20261206-phase3';
 
 // 視覚的なガイドの基準半径（天体半径比）。標準値。
 const DEFAULT_RADII = Object.freeze({
@@ -52,8 +52,8 @@ function axisLabelFor(body, isSun, isMoon, tiltDeg, spinSign) {
 }
 
 function spinLabelFor(isMoon, isSynchronous, spinSign) {
-  if (isMoon && isSynchronous) return '潮汐ロック（常に親惑星向き）';
-  if (spinSign < 0) return '自転：西向き（逆行）';
+  if (isMoon && isSynchronous) return '潮汐ロック（常に主星向き）';
+  if (spinSign < 0) return '自転：西向き（逆向き）';
   return '自転：東向き（順行）';
 }
 
@@ -127,7 +127,7 @@ export function sampleMoonOrbitLoop(moon, segments = 96) {
   return points;
 }
 
-// 軌道傾斜が90°を超える衛星は逆行（トリトンなど）。
+// 軌道傾斜が90°を超える衛星は逆向き（トリトンなど）。
 export function isRetrogradeMoon(moon) {
   return moon.i > 90;
 }

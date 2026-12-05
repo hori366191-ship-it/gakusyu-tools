@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRAIN_COUNTS, STREAK_ALPHA_FLOOR, grainLayout, wrapOffset } from './dust-field.mjs?v=20261206-phase2';
+import { GRAIN_COUNTS, STREAK_ALPHA_FLOOR, grainLayout, wrapOffset } from './dust-field.mjs?v=20261206-phase3';
 
 /**
  * 接近中に横を抜ける塵と小石。
@@ -196,17 +196,23 @@ export function makeDust(scene) {
   layers.forEach(layer => scene.add(layer.mesh));
   let quality = -1;
   let lastTime, spinTime = 0;
+  let enabled = true;
 
   const applyQuality = level => {
     quality = level;
     layers.forEach(layer => {
       const count = Math.min(layer.total, GRAIN_COUNTS[layer.spec.name][level] ?? 0);
       layer.geometry.instanceCount = count;
-      layer.mesh.visible = count > 0;
+      layer.mesh.visible = enabled && count > 0;
     });
   };
 
   return {
+    // 望遠鏡ビューなどでは塵を完全に消す。
+    setEnabled(next) {
+      enabled = Boolean(next);
+      layers.forEach(layer => { layer.mesh.visible = enabled && layer.geometry.instanceCount > 0; });
+    },
     setQuality(level) {
       if (level === quality) return;
       applyQuality(THREE.MathUtils.clamp(Math.round(level), 0, 3));
@@ -216,6 +222,7 @@ export function makeDust(scene) {
       layers.forEach(layer => layer.material.uniforms.uResolution.value.set(w, h));
     },
     update({ shift, prevViewProjection, streak = 0, reduced = false, time = 0, pixelRatio = 1 }) {
+      if (!enabled) return;
       if (lastTime !== undefined && !reduced) {
         spinTime += Math.min(.1, Math.max(0, (time - lastTime) / 1000));
       }

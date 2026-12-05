@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { COMPARISON_NAME } from './comparison-layout.mjs?v=20261206-phase2';
-import { createCutawayCap } from './interiors.mjs?v=20261206-phase2';
-import { interiorFor } from './interior-data.mjs?v=20261206-phase2';
+import { COMPARISON_NAME } from './comparison-layout.mjs?v=20261206-phase3';
+import { createCutawayCap } from './interiors.mjs?v=20261206-phase3';
+import { interiorFor } from './interior-data.mjs?v=20261206-phase3';
 
 // 大きさ比べ用の表示専用モデル。world の天体配列には加えず、
 // 呼び出し側がカメラ右方向・対象と同じ奥行きに置く。

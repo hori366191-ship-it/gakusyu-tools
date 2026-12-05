@@ -1,20 +1,26 @@
 import * as THREE from 'three';
-import { BODIES, SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261206-phase2';
-import { MOONS } from './moons.mjs?v=20261206-phase2';
-import { makeSky } from './sky.mjs?v=20261206-phase2';
-import { createWorld } from './world.mjs?v=20261206-phase2';
-import { makeDust } from './dust.mjs?v=20261206-phase2';
-import { makePlanetMaps } from './planet-maps.mjs?v=20261206-phase2';
+import { BODIES, SCENE_UNITS_PER_AU, setPositionProvider } from './bodies.mjs?v=20261206-phase3';
+import { MOONS } from './moons.mjs?v=20261206-phase3';
+import { makeSky } from './sky.mjs?v=20261206-phase3';
+import { createWorld } from './world.mjs?v=20261206-phase3';
+import { makeDust } from './dust.mjs?v=20261206-phase3';
+import { makePlanetMaps } from './planet-maps.mjs?v=20261206-phase3';
+import {
+  dateToJ2000Days, formatCalendarDate, formatIsoDate, realPositionAt,
+} from './ephemeris.mjs?v=20261206-phase3';
+import {
+  TELESCOPE_TARGETS, computeMinimapLayout, computeTelescopeView, sampleGeocentricTrack,
+} from './telescope-math.mjs?v=20261206-phase3';
 import {
   easedTravel, observationDistance, orbitAngles, orbitDirection, orbitPitchBounds, overheadPose, satelliteTransferPoint, travelDistance,
-} from './views.mjs?v=20261206-phase2';
-import { comparisonBodyCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261206-phase2';
-import { createEarthComparison } from './comparison.mjs?v=20261206-phase2';
-import { approachStreak } from './dust-field.mjs?v=20261206-phase2';
-import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261206-phase2';
-import { LIGHT_PULSE_MAX_AU, computeOverviewTiltPose, lightPulseRadiusAU } from './light-travel.mjs?v=20261206-phase2';
-import { hasLandmarks } from './landmarks-data.mjs?v=20261206-phase2';
-import { projectLandmarks } from './landmarks.mjs?v=20261206-phase2';
+} from './views.mjs?v=20261206-phase3';
+import { comparisonBodyCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261206-phase3';
+import { createEarthComparison } from './comparison.mjs?v=20261206-phase3';
+import { approachStreak } from './dust-field.mjs?v=20261206-phase3';
+import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261206-phase3';
+import { LIGHT_PULSE_MAX_AU, computeOverviewTiltPose, lightPulseRadiusAU } from './light-travel.mjs?v=20261206-phase3';
+import { hasLandmarks } from './landmarks-data.mjs?v=20261206-phase3';
+import { projectLandmarks } from './landmarks.mjs?v=20261206-phase3';
 
 const up = new THREE.Vector3(0, 1, 0);
 const sunView = new THREE.Vector3(-15, 8.7, 14).normalize();
@@ -37,7 +43,7 @@ const COMPARISON_MAPS = {
 const ringInnerRatios = { saturn: 1.21 / 2.34, uranus: 1.53 / 2.03 };
 const ringColors = { saturn: '#e8d7ae', uranus: '#9fd6e0' };
 
-export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels, onOverviewState, onCompareChange, onLandmarksChange, onLandmarkPins) {
+export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels, onOverviewState, onCompareChange, onLandmarksChange, onLandmarkPins, onEphemerisChange, onTelescopeState) {
   const mission = $('mission'), stage = $('flight-view'), radar = $('radar'), back = $('overview-back');
   const coarse = matchMedia('(pointer: coarse)'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ alpha: false, antialias: true });
@@ -105,6 +111,156 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   let perfTime = 0, perfFrames = 0, fastWindows = 0, warmup = 1.4, active = true;
   let dustPrimed = false, dustSkipStreak = false;
   const modal = () => Boolean(document.querySelector('dialog[open]'));
+  // 実暦モード（JPL 近似暦）の状態。ON のとき位置計算を実暦へ差し替える。
+  let ephemerisOn = false;
+  // 望遠鏡モードの状態。
+  let telescopeTargetId = 'venus';
+  let nextTelescopeNotify = 0;
+  const telescopeTrackCache = { key: '', value: null };
+
+  // 実暦モードの状態スナップショット。
+  function ephemerisSnapshot() {
+    return {
+      on: ephemerisOn,
+      days,
+      dateLabel: formatCalendarDate(days),
+      isoDate: formatIsoDate(days),
+    };
+  }
+
+  function notifyEphemeris() {
+    onEphemerisChange?.(ephemerisSnapshot());
+  }
+
+  // 経過日数の表示。実暦中は暦日、通常は経過日数。
+  function updateElapsedReadout() {
+    $('elapsed-days').textContent = ephemerisOn
+      ? formatCalendarDate(days)
+      : `経過 ${dayFormat.format(days)} 日`;
+  }
+
+  function setEphemerisMode(enabled, dateOrIso) {
+    const want = Boolean(enabled);
+    if (want) {
+      setPositionProvider(realPositionAt);
+      days = dateToJ2000Days(dateOrIso ?? new Date());
+      ephemerisOn = true;
+    } else {
+      setPositionProvider(null);
+      days = 0;
+      ephemerisOn = false;
+    }
+    updateElapsedReadout();
+    notifyEphemeris();
+    return ephemerisSnapshot();
+  }
+
+  function setEphemerisDate(dateOrIso) {
+    return setEphemerisMode(true, dateOrIso);
+  }
+
+  function getEphemerisState() {
+    return ephemerisSnapshot();
+  }
+
+  // 望遠鏡ビューの状態スナップショット。HUD はこれだけを見て描き直す。
+  function telescopeSnapshot() {
+    const active = mode === 'telescope';
+    if (!active) {
+      return {
+        active: false, on: ephemerisOn, targetId: telescopeTargetId,
+        dateLabel: formatCalendarDate(days), info: null, minimap: null, track: null,
+      };
+    }
+    const view = computeTelescopeView(telescopeTargetId, days);
+    if (!view) {
+      return {
+        active: true, on: ephemerisOn, targetId: telescopeTargetId,
+        dateLabel: formatCalendarDate(days), info: null, minimap: null, track: null,
+      };
+    }
+    // 内惑星は見かけの折り返しが短いので、軌跡は火星と外惑星だけで作る。
+    const outer = telescopeTargetId !== 'venus' && telescopeTargetId !== 'mercury';
+    let track = null;
+    if (outer) {
+      const key = `${telescopeTargetId}:${Math.round(days)}`;
+      if (telescopeTrackCache.key !== key) {
+        telescopeTrackCache.key = key;
+        telescopeTrackCache.value = sampleGeocentricTrack(telescopeTargetId, days);
+      }
+      track = telescopeTrackCache.value;
+    }
+    return {
+      active: true,
+      on: ephemerisOn,
+      targetId: telescopeTargetId,
+      dateLabel: ephemerisOn ? formatCalendarDate(days) : '',
+      info: {
+        name: view.name,
+        distanceAU: view.distanceAU,
+        angularDiameterArcsec: view.angularDiameterArcsec,
+        illuminatedPercent: view.illuminatedPercent,
+        elongationDeg: view.elongationDeg,
+        side: view.side,
+        configurationLabel: view.configurationLabel,
+        motionLabel: view.motionLabel,
+        isApparentReverse: view.isApparentReverse,
+        tooCloseToSun: view.tooCloseToSun,
+      },
+      minimap: computeMinimapLayout(telescopeTargetId, days),
+      track,
+    };
+  }
+
+  function notifyTelescope() {
+    onTelescopeState?.(telescopeSnapshot());
+  }
+
+  function enterTelescope(bodyId = 'venus', { date, speedDaysPerSec } = {}) {
+    const id = TELESCOPE_TARGETS.includes(bodyId) ? bodyId : 'venus';
+    telescopeTargetId = id;
+    telescopeTrackCache.key = '';
+    if (date != null) setEphemerisMode(true, date);
+    if (Number.isFinite(speedDaysPerSec) && speedDaysPerSec > 0) {
+      setTimeRate(speedDaysPerSec);
+      setPaused(false);
+    }
+    resetOverviewEffects();
+    setComparison(false);
+    resetInterior();
+    resetGuides();
+    resetLandmarks();
+    orbitYaw = orbitPitch = 0;
+    showMode('telescope');
+    world.setHiddenBody?.('earth');
+    notifyOverview();
+    $('announce').textContent = `${bodyById.get(id)?.name ?? '惑星'}を地球から見ます。`;
+    notifyTelescope();
+    return telescopeSnapshot();
+  }
+
+  function exitTelescope() {
+    if (mode !== 'telescope') return false;
+    world.setHiddenBody?.(null);
+    cameraAU.copy(overviewAU);
+    camera.quaternion.copy(lookingDown);
+    camera.fov = camera.aspect < .82 ? 55 : 51;
+    camera.updateProjectionMatrix();
+    orbitOpacity = 1;
+    showMode('overview');
+    notifyOverview();
+    $('announce').textContent = '太陽系を真上から表示しました。';
+    notifyTelescope();
+    return true;
+  }
+
+  function setTelescopeTarget(bodyId) {
+    if (!TELESCOPE_TARGETS.includes(bodyId)) return false;
+    telescopeTargetId = bodyId;
+    telescopeTrackCache.key = '';
+    if (mode === 'telescope') notifyTelescope();
+    return true;
+  }
 
   // 現在の対象天体が内部観察に対応しているか。
   function interiorSupported() {
@@ -444,7 +600,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     // Touch dragging must not scroll or zoom the page while the arrival view
     // is in orbit mode; everywhere else the normal page gestures stay.
     stage.style.touchAction = mode === 'follow' ? 'none' : '';
-    back.hidden = mode === 'overview';
+    back.hidden = mode === 'overview' || mode === 'telescope';
     back.disabled = mode === 'return';
     radar.hidden = mode !== 'follow';
     // The comparison only makes sense for a settled arrival view. Moving to
@@ -456,6 +612,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     $('compare-earth').hidden = mode !== 'follow';
     const status = $('flight-status');
     if (mode === 'overview') status.textContent = '太陽系・真上';
+    else if (mode === 'telescope') status.textContent = '地球から見る望遠鏡';
     else if (mode === 'travel') status.textContent = `接近中・${visit.model.body.name}`;
     else if (mode === 'return') status.textContent = '真上へ移動中';
     else {
@@ -470,13 +627,14 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     onGuidesChange?.(guideSnapshot());
     onLandmarksChange?.(landmarkSnapshot());
     notifyCompare();
+    notifyTelescope();
   }
 
   function resize() {
     width = stage.clientWidth; height = stage.clientHeight;
     if (!width || !height) return;
     camera.aspect = width / height;
-    camera.fov = camera.aspect < .82 ? 55 : 51;
+    camera.fov = mode === 'telescope' ? 28 : camera.aspect < .82 ? 55 : 51;
     camera.updateProjectionMatrix();
     skyCamera.aspect = camera.aspect;
     skyCamera.fov = camera.fov;
@@ -499,6 +657,10 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
 
   function toOverview() {
     if (!active || mode === 'overview' || mode === 'return') return;
+    if (mode === 'telescope') {
+      exitTelescope();
+      return;
+    }
     resetInterior();
     orbitYaw = orbitPitch = 0;
     visit.local = visit.model.parent ? localRoute(visit.model.parent, visit.model.axis) : undefined;
@@ -591,9 +753,28 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
           : Math.max(wantInterior, interiorBlend - step);
       }
     }
+    // 望遠鏡ビュー: 地球→対象惑星の方向に、実距離に比例した光学等価距離から眺める。
+    if (mode === 'telescope') {
+      const view = computeTelescopeView(telescopeTargetId, days);
+      if (view) {
+        direction.fromArray(view.targetAU).sub(targetScene.fromArray(view.earthAU)).normalize();
+        cameraAU.fromArray(view.targetAU)
+          .addScaledVector(direction, -view.virtualCameraDistanceScene / SCENE_UNITS_PER_AU);
+        aim.copy(direction);
+        viewMatrix.lookAt(camera.position, aim, up);
+        camera.quaternion.setFromRotationMatrix(viewMatrix);
+        if (camera.fov !== 28) {
+          camera.fov = 28;
+          camera.updateProjectionMatrix();
+        }
+        orbitOpacity = 0;
+        setDepth(view.virtualCameraDistanceScene, false);
+      }
+      return;
+    }
+
     if (mode === 'overview') {
-      if (chart.inner() !== priorInner) {
-        priorInner = chart.inner();
+      if (chart.inner() !== priorInner) {        priorInner = chart.inner();
         zoom = { from: cameraAU.clone(), elapsed: 0 };
         updateOverviewPoint();
       }
@@ -862,6 +1043,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     const approach = mode === 'travel' && visit ? approachStreak(travelProgress, visit.same) : 0;
     const streaking = dustPrimed && !dustSkipStreak;
     dustSkipStreak = false;
+    dust.setEnabled?.(mode !== 'telescope');
     dust.update({
       shift: stepAU,
       prevViewProjection,
@@ -870,7 +1052,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     });
     dustPrimed = true;
     if (time >= nextReadout) {
-      $('elapsed-days').textContent = `経過 ${dayFormat.format(days)} 日`;
+      updateElapsedReadout();
       nextReadout = time + 180;
     }
     planetMaps.update(time, dt, camera, level, coarse.matches, visit?.model.parent ?? visit?.model);
@@ -886,6 +1068,10 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     prevViewProjection.copy(currentViewProjection);
     if (time >= nextChart) { updateMarkers(); nextChart = time + 25; }
     if (time >= nextOverviewNotify) { notifyOverview(); nextOverviewNotify = time + 140; }
+    if (mode === 'telescope' && time >= nextTelescopeNotify) {
+      notifyTelescope();
+      nextTelescopeNotify = time + 120;
+    }
     if (!dialogOpen) tuneQuality(elapsed);
   }
 
@@ -1034,6 +1220,13 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     setKeplerMode,
     setTimeRate,
     setPaused,
+    setEphemerisMode,
+    setEphemerisDate,
+    getEphemerisState,
+    enterTelescope,
+    exitTelescope,
+    setTelescopeTarget,
+    get telescopeState() { return telescopeSnapshot(); },
     get timeRate() { return rate; },
     get timePaused() { return paused; },
     getDays: () => days,

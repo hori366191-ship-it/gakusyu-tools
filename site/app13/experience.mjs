@@ -1,8 +1,8 @@
 // 「もしこの星に立ったら？」体感パネル用の純粋データ・計算モジュール。
 // Three.js には依存せず、天体データ（bodies.mjs / moons.mjs）だけを参照する。
 // 物性値は NASA Planetary Fact Sheet / JPL SSD に基づく代表値。
-import { BODIES } from './bodies.mjs?v=20261206-phase2';
-import { MOONS } from './moons.mjs?v=20261206-phase2';
+import { BODIES } from './bodies.mjs?v=20261206-phase3';
+import { MOONS } from './moons.mjs?v=20261206-phase3';
 
 // 地球の基準値。
 export const EARTH_GRAVITY = 9.80665; // 地球の表面重力 [m/s²]
@@ -21,7 +21,7 @@ const INPUT_LIMITS = Object.freeze({
 // 全30天体（太陽1＋惑星8＋衛星21）の体感用データ。
 // g: 表面重力 [m/s²] / escapeKms: 脱出速度 [km/s]
 // surfaceType: 'solid' | 'gas' | 'star'
-// solarDayHours: 太陽日 [hours]（太陽は null）
+// solarDayHours: 1日の長さ [hours]（太陽は null）
 const RAW_STAND_DATA = {
   // 太陽
   sun: { g: 274.0, escapeKms: 617.7, surfaceType: 'star', solarDayHours: null,
@@ -119,7 +119,7 @@ export function hasStandData(bodyId) {
   return Object.hasOwn(STAND_DATA, bodyId);
 }
 
-// 太陽日を読みやすい文字列にする（例: 「24.0時間」「約9時間56分」「約116.8地球日」）。
+// 1日の長さを読みやすい文字列にする（例: 「24.0時間」「約9時間56分」「約116.8地球日」）。
 function formatDayLabel(hours) {
   if (hours == null) return '—';
   if (hours < 48) {
@@ -178,7 +178,7 @@ export function computeStandMetrics(bodyId, input = {}) {
   const jumpFlightSeconds = (2 * JUMP_INITIAL_SPEED) / data.g;
   const nearEscape = JUMP_INITIAL_SPEED >= data.escapeKms * 1000 * NEAR_ESCAPE_FRACTION;
 
-  // 太陽の周りを1周する日数。衛星は親惑星の公転周期を使う。
+  // 太陽の周りを1周する日数。衛星は主星の公転周期を使う。
   const solarOrbitDays = isSun ? null : (isMoon ? parent.period : body.period);
   const planetAge = solarOrbitDays == null ? null : (ageYears * EARTH_YEAR_DAYS) / solarOrbitDays;
 

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261206-phase2';
-import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261206-phase2';
-import { createMoonModels } from './moon-models.mjs?v=20261206-phase2';
-import { createCutawayCap } from './interiors.mjs?v=20261206-phase2';
-import { interiorFor } from './interior-data.mjs?v=20261206-phase2';
-import { createGuides } from './guides.mjs?v=20261206-phase2';
-import { createOverviewEffects } from './overview-effects.mjs?v=20261206-phase2';
+import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261206-phase3';
+import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261206-phase3';
+import { createMoonModels } from './moon-models.mjs?v=20261206-phase3';
+import { createCutawayCap } from './interiors.mjs?v=20261206-phase3';
+import { interiorFor } from './interior-data.mjs?v=20261206-phase3';
+import { createGuides } from './guides.mjs?v=20261206-phase3';
+import { createOverviewEffects } from './overview-effects.mjs?v=20261206-phase3';
 
 const noiseSource = /* glsl */`
 float hash(vec3 p) {
@@ -494,6 +494,11 @@ export function createWorld(scene) {
         cap.group.removeFromParent();
         cap?.hide?.();
       }
+    },
+    // 望遠鏡ビューなどで特定の惑星モデルを隠す。null で全復帰。
+    setHiddenBody(id) {
+      const hide = id ? String(id) : null;
+      for (const model of models) model.root.visible = !hide || model.body.id !== hide;
     },
     setInterior(model, state) {
       if (!model || !state || state.halfAngle <= .0005) {

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#080b18">
   <title>星巡り — 幻想太陽系</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./app.css?v=20261206-phase2">
+  <link rel="stylesheet" href="./app.css?v=20261206-phase3">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
@@ -40,6 +40,8 @@
           <button id="travel-toggle" class="chip" type="button" aria-pressed="false">移動時間</button>
           <button id="tilt-toggle" class="chip" type="button" aria-pressed="false">3D斜め</button>
           <button id="kepler-toggle" class="chip" type="button" aria-pressed="false">面積速度</button>
+          <button id="ephemeris-toggle" class="chip" type="button" aria-pressed="false">実暦</button>
+          <button id="telescope-toggle" class="chip" type="button" aria-pressed="false">望遠鏡</button>
         </div>
       </div>
       <div class="chart-shell">
@@ -120,6 +122,21 @@
           </dl>
         </article>
         <div id="kepler-compare" class="kepler-compare"></div>
+      </section>
+
+      <section id="ephemeris-panel" class="overview-panel" aria-label="実暦" hidden>
+        <div class="overview-panel-head">
+          <h3>実暦</h3>
+          <button class="chip icon-chip" type="button" data-close aria-label="実暦を閉じる">×</button>
+        </div>
+        <button id="ephemeris-active-btn" class="chip" type="button" aria-pressed="false">実暦を使う</button>
+        <div class="ephemeris-date-row">
+          <label class="sr-only" for="ephemeris-date">日付</label>
+          <input id="ephemeris-date" type="date" min="1800-01-01" max="2050-12-31" value="2026-12-06">
+          <button id="ephemeris-today" class="chip" type="button">今日</button>
+        </div>
+        <div id="ephemeris-events" class="ephemeris-events" role="group" aria-label="天文イベント"></div>
+        <p class="overview-note">NASA/JPL 平均軌道要素（1800〜2050年）による近似位置</p>
       </section>
     </section>
 
@@ -205,6 +222,37 @@
     </section>
     <p id="announce" class="sr-only" role="status"></p>
 
+    <section id="telescope-hud" class="telescope-hud" aria-label="地球から見る望遠鏡" hidden>
+      <div class="telescope-reticle" aria-hidden="true"></div>
+      <div id="telescope-panel" class="telescope-panel">
+        <div class="telescope-presets" role="group" aria-label="学習プリセット">
+          <button id="telescope-preset-venus" class="chip" type="button" aria-pressed="false">金星の満ち欠け</button>
+          <button id="telescope-preset-mars" class="chip" type="button" aria-pressed="false">火星の折り返し</button>
+        </div>
+        <label class="sr-only" for="telescope-target">観察する惑星</label>
+        <select id="telescope-target" aria-label="観察する惑星"></select>
+        <div class="telescope-metrics">
+          <div class="telescope-metric"><span>距離</span><strong id="telescope-distance">-</strong></div>
+          <div class="telescope-metric"><span>見かけの大きさ</span><strong id="telescope-size">-</strong></div>
+          <div class="telescope-metric"><span>満ち欠け</span><strong id="telescope-phase">-</strong></div>
+          <div class="telescope-metric"><span>太陽離角</span><strong id="telescope-elongation">-</strong></div>
+        </div>
+        <div class="telescope-badges">
+          <span id="telescope-motion" class="telescope-badge">-</span>
+          <span id="telescope-sun-warn" class="telescope-badge telescope-warn" hidden>太陽に近すぎます</span>
+        </div>
+        <p id="telescope-date" class="telescope-date"></p>
+        <button id="telescope-back" class="chip" type="button">真上へ戻る</button>
+      </div>
+      <div id="telescope-diagrams" class="telescope-diagrams">
+        <svg id="telescope-minimap" class="telescope-minimap" viewBox="-110 -110 220 220" role="img" aria-label="真上から見た太陽・地球・対象惑星の位置"></svg>
+        <div id="telescope-track-wrap" class="telescope-track-wrap" hidden>
+          <svg id="telescope-track" class="telescope-track" viewBox="0 0 160 90" role="img" aria-label="地球から見た黄経・黄緯の軌跡"></svg>
+          <span class="telescope-track-note">±90日の見かけの動き</span>
+        </div>
+      </div>
+    </section>
+
     <footer class="deck">
       <div class="deck-readout">
         <span class="status-light"></span><span id="flight-status">太陽系・真上</span>
@@ -282,6 +330,10 @@
       <p>接近中に「物理ガイド」を押すと、天体の自転軸（シアンの線）、赤道面（シアンの輪）、自転の向き（弧と矢印）、公転面（淡いアンバーの輪）を重ねて表示します。自転が逆向きの金星・天王星は弧がコーラル色になり、地軸の傾きと公転面のずれが読み取れます。惑星の周りでは衛星の軌道も表示し、公転と逆向きに回るトリトンはマゼンタで示します。</p>
       <h3>真上ビューの観察ツール</h3>
       <p>真上からは「光速パルス」「移動時間」「3D斜め」「面積速度」を重ねられます。光速パルスは太陽から光が広がる様子を倍速で見せ、移動時間は4つの移動手段の所要時間を比べます。3D斜めは視点を倒して立体感を出し、面積速度は近日点と遠日点で形は違っても同じ日数で掃く面積が同じことを示します。</p>
+      <h3>実暦モード</h3>
+      <p>「実暦」を押すと、惑星の位置を NASA/JPL の平均軌道要素（1800〜2050年）で計算した実際の配置に切り替えます。日付を選ぶか「今日」を押すと、その日の太陽系を真上から見られます。プリセットから火星大接近や金星の太陽面通過などの日付へジャンプできます。位置は近似で、惑星同士の引力による細かな揺れは再現しません。</p>
+      <h3>地球から見る望遠鏡</h3>
+      <p>「望遠鏡」を押すと、地球から見た惑星を望遠鏡の視野で観察します。倍率は固定のまま、地球との距離に応じて見かけの大きさが変わります。近づくと大きく欠けて見え、遠ざかると小さく丸く見える様子や、火星が地球に追い越される間にうしろへ戻る折り返しを確かめられます。右のミニ図は真上からの位置関係、下の軌跡は±90日の見かけの動きです。太陽に近いときは観察しにくい旨を表示します。</p>
       <h3>名所ピンと2天体の比較</h3>
       <p>接近中は「名所ピン」で代表的な地形の位置を表示し、ピンを押すと短い解説を読めます。位置は代表的な座標で、細かな位置とは異なります。「地球と比較」は比較相手を選べ、観察中の天体と別の天体を同じ縮尺で並べます。比較用の天体は大きさを見るための表示で、実際の位置関係を示すものではありません。</p>
       <h3>もしこの星に立ったら</h3>
@@ -302,6 +354,6 @@
     <p id="term-text" class="dialog-copy"></p>
     <p class="term-source"><a id="term-source" href="#" target="_blank" rel="noopener" hidden>出典</a></p>
   </dialog>
-  <script type="module" src="./app.mjs?v=20261206-phase2"></script>
+  <script type="module" src="./app.mjs?v=20261206-phase3"></script>
 </body>
 </html>

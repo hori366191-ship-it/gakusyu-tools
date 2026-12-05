@@ -293,7 +293,7 @@ test('新規モジュールに禁止語・localStorage が含まれない', () =
     const text = readFileSync(join(APP, name), 'utf8');
     for (const word of banned) assert.ok(!text.includes(word), `${name} に「${word}」が含まれています`);
     assert.ok(!text.includes('localStorage'), `${name} が localStorage を使っています`);
-    assert.match(text, /\.mjs\?v=20261206-phase2/, `${name} の相対importに版識別子がない`);
+    assert.match(text, /\.mjs\?v=20261206-phase3/, `${name} の相対importに版識別子がない`);
   }
 });
 
@@ -318,7 +318,7 @@ test('landmarks.mjs と overview-effects.mjs が構文を通し、投影・演�
   assert.match(landmarks, /landmarksFor/);
   assert.match(landmarks, /isInCutWedge/);
   assert.match(landmarks, /ringRadius/);
-  assert.match(landmarks, /import .*landmarks-data\.mjs\?v=20261206-phase2/);
+  assert.match(landmarks, /import .*landmarks-data\.mjs\?v=20261206-phase3/);
 
   const effects = appRead('overview-effects.mjs');
   assert.match(effects, /export function createOverviewEffects/);
@@ -391,17 +391,17 @@ test('app.mjs / index.html / 名所モジュールに禁止語と localStorage �
   }
 });
 
-test('全 .mjs の相対 import と index.html が ?v=20261206-phase2 で揃う', () => {
+test('全 .mjs の相対 import と index.html が ?v=20261206-phase3 で揃う', () => {
   const spec = /(['"])(\.\/[A-Za-z0-9._-]+\.mjs)(\?[^'"]*)?\1/g;
   let count = 0;
   for (const name of readdirSync(APP).filter(file => file.endsWith('.mjs'))) {
     for (const match of appRead(name).matchAll(spec)) {
       count++;
-      assert.equal(match[3], '?v=20261206-phase2', `${name} の ${match[2]} の版が古いままです`);
+      assert.equal(match[3], '?v=20261206-phase3', `${name} の ${match[2]} の版が古いままです`);
     }
   }
   assert.ok(count >= 40, `相対 import が少なすぎます (${count})`);
   const html = appRead('index.html');
-  assert.match(html, /href="\.\/app\.css\?v=20261206-phase2"/);
-  assert.match(html, /src="\.\/app\.mjs\?v=20261206-phase2"/);
+  assert.match(html, /href="\.\/app\.css\?v=20261206-phase3"/);
+  assert.match(html, /src="\.\/app\.mjs\?v=20261206-phase3"/);
 });

@@ -1,10 +1,10 @@
 // 真上ビュー用の 3D 演出。太陽を中心に広がる光速パルスと、
 // ケプラー第2法則（面積速度一定）の扇形を描く。Three.js に依存する描画層。
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261206-phase2';
+import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261206-phase3';
 import {
   LIGHT_PULSE_MAX_AU, computeKeplerSectors, computeLiveKeplerSector,
-} from './light-travel.mjs?v=20261206-phase2';
+} from './light-travel.mjs?v=20261206-phase3';
 
 const PULSE_SEGMENTS = 128;
 // 固定基準の2扇形。近日点はゴールド、遠日点はシアンで淡く敷く。

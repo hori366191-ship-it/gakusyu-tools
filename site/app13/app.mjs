@@ -1,19 +1,21 @@
-import { BODIES, readingsFor } from './bodies.mjs?v=20261206-phase2';
-import { createOrbitChart } from './orbit-chart.mjs?v=20261206-phase2';
-import { detailsFor } from './observations.mjs?v=20261206-phase2';
-import { moonReadings, moonsOf, MOONS } from './moons.mjs?v=20261206-phase2';
-import { moonMemos } from './moon-observations.mjs?v=20261206-phase2';
-import { moonMapNote } from './moon-maps.mjs?v=20261206-phase2';
-import { GLOSSARY } from './glossary.mjs?v=20261206-phase2';
-import { interiorFor, hasInterior } from './interior-data.mjs?v=20261206-phase2';
+import { BODIES, readingsFor } from './bodies.mjs?v=20261206-phase3';
+import { createOrbitChart } from './orbit-chart.mjs?v=20261206-phase3';
+import { detailsFor } from './observations.mjs?v=20261206-phase3';
+import { moonReadings, moonsOf, MOONS } from './moons.mjs?v=20261206-phase3';
+import { moonMemos } from './moon-observations.mjs?v=20261206-phase3';
+import { moonMapNote } from './moon-maps.mjs?v=20261206-phase3';
+import { GLOSSARY } from './glossary.mjs?v=20261206-phase3';
+import { interiorFor, hasInterior } from './interior-data.mjs?v=20261206-phase3';
 import {
   clampStandInput, computeStandMetrics, formatBrightnessRatio, formatJumpMeters,
   formatPlanetAge, formatSunRatio, formatWeightKg,
-} from './experience.mjs?v=20261206-phase2';
+} from './experience.mjs?v=20261206-phase3';
 import {
   KEPLER_PRESETS, KEPLER_VIEW_SPEEDS, computeKeplerSectors, computeLiveKeplerSector,
   computeTravelTimes, formatDistanceAU, lightWaveEvents,
-} from './light-travel.mjs?v=20261206-phase2';
+} from './light-travel.mjs?v=20261206-phase3';
+import { EPHEMERIS_EVENTS, formatIsoDate } from './ephemeris.mjs?v=20261206-phase3';
+import { TELESCOPE_PRESETS, TELESCOPE_TARGETS } from './telescope-math.mjs?v=20261206-phase3';
 
 const $ = id => document.getElementById(id);
 const learn = $('learn-dialog'), help = $('help-dialog');
@@ -51,11 +53,13 @@ const guideLabelPool = [];
 // 真上ビュー Phase 2（光速パルス・移動時間・3D斜め・面積速度）の UI 状態。
 const pulseToggle = $('pulse-toggle'), travelToggle = $('travel-toggle');
 const tiltToggle = $('tilt-toggle'), keplerToggle = $('kepler-toggle');
+const ephemerisToggle = $('ephemeris-toggle'), telescopeToggle = $('telescope-toggle');
 const overviewTools = $('overview-tools');
 const overviewRoot = $('overview');
 const overviewPanels = {
   pulse: $('pulse-panel'), travel: $('travel-panel'),
   tilt: $('tilt-panel'), kepler: $('kepler-panel'),
+  ephemeris: $('ephemeris-panel'),
 };
 let overviewState = {
   tiltDeg: 0,
@@ -298,6 +302,7 @@ function showOverviewPanel(name) {
   if (name === 'pulse') renderPulse();
   else if (name === 'travel') renderTravel();
   else if (name === 'kepler') renderKepler();
+  else if (name === 'ephemeris') renderEphemerisPanel();
   if (name === 'kepler') startKeplerTicker();
   else stopKeplerTicker();
 }
@@ -447,6 +452,150 @@ function syncOverview(state) {
   if (openPanel === 'pulse') renderPulse();
   else if (openPanel === 'travel') renderTravel();
   else if (openPanel === 'kepler') renderKepler();
+}
+
+// ---- 実暦モードと望遠鏡モードの UI ----
+
+const ephemerisDate = $('ephemeris-date');
+const telescopeTarget = $('telescope-target');
+const telescopeHud = $('telescope-hud');
+const INNER_EVENT_BODIES = ['mercury', 'venus', 'earth', 'mars'];
+let ephemerisState = { on: false, days: 0, dateLabel: '', isoDate: '' };
+let telescopeState = { active: false, targetId: 'venus', info: null, minimap: null, track: null };
+
+// 実暦プリセットは一度だけ生成する。
+function buildEphemerisEvents() {
+  const host = $('ephemeris-events');
+  host.replaceChildren(...EPHEMERIS_EVENTS.map(event => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip ephemeris-event';
+    button.dataset.event = event.id;
+    button.title = event.note;
+    button.textContent = event.name;
+    button.addEventListener('click', () => {
+      // 内側の惑星イベントは内惑星を拡大し、木星・土星は全軌道表示へ寄せる。
+      if (INNER_EVENT_BODIES.includes(event.focus)) {
+        if (!chart.inner()) $('inner-zoom').click();
+      } else chart.reset();
+      flight?.setEphemerisMode?.(true, event.date);
+      $('announce').textContent = `${event.name}の配置を表示します。`;
+    });
+    return button;
+  }));
+}
+
+function renderEphemerisPanel() {
+  const button = $('ephemeris-active-btn');
+  button.setAttribute('aria-pressed', String(ephemerisState.on));
+  button.textContent = ephemerisState.on ? '実暦をやめる' : '実暦を使う';
+  if (ephemerisState.on && document.activeElement !== ephemerisDate && ephemerisState.isoDate) {
+    ephemerisDate.value = ephemerisState.isoDate;
+  }
+}
+
+function syncEphemeris(state) {
+  if (state) ephemerisState = state;
+  ephemerisToggle.setAttribute('aria-pressed', String(Boolean(ephemerisState.on)));
+  $('mission').dataset.ephemeris = ephemerisState.on ? 'on' : 'off';
+  // 実暦 OFF のときは入力中の日付を保ち、ON のときだけ現在の暦日へ合わせる。
+  if (ephemerisState.on && document.activeElement !== ephemerisDate && ephemerisState.isoDate) {
+    ephemerisDate.value = ephemerisState.isoDate;
+  }
+  $('ephemeris-active-btn').textContent = ephemerisState.on ? '実暦をやめる' : '実暦を使う';
+  $('ephemeris-active-btn').setAttribute('aria-pressed', String(Boolean(ephemerisState.on)));
+  if (openPanel === 'ephemeris') renderEphemerisPanel();
+}
+
+// 真上ミニ図（正規化座標 -1..1 を ±100 に写す）。
+function renderTelescopeMinimap(layout) {
+  const svg = $('telescope-minimap');
+  if (!layout) {
+    svg.replaceChildren();
+    return;
+  }
+  const [ex, ey] = layout.earth.map(value => value * 100);
+  const [tx, ty] = layout.target.map(value => value * 100);
+  const [sx, sy] = layout.sightPoint.map(value => value * 100);
+  svg.innerHTML = `
+    <circle class="mm-orbit" cx="0" cy="0" r="${(layout.earthOrbitRatio * 100).toFixed(1)}"/>
+    <circle class="mm-orbit mm-target-orbit" cx="0" cy="0" r="${(layout.targetOrbitRatio * 100).toFixed(1)}"/>
+    <line class="mm-light" x1="0" y1="0" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}"/>
+    <line class="mm-sight" x1="${ex.toFixed(1)}" y1="${ey.toFixed(1)}" x2="${sx.toFixed(1)}" y2="${sy.toFixed(1)}"/>
+    <circle class="mm-sun" cx="0" cy="0" r="7"/>
+    <circle class="mm-earth" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.2"/>
+    <circle class="mm-target" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="4.6"/>`;
+}
+
+// ±90日の見かけの軌跡。順向きはシアン、折り返しはコーラルで分けて描く。
+function renderTelescopeTrack(track) {
+  const wrap = $('telescope-track-wrap');
+  const svg = $('telescope-track');
+  if (!track?.points?.length) {
+    wrap.hidden = true;
+    svg.replaceChildren();
+    return;
+  }
+  wrap.hidden = false;
+  const lons = track.points.map(point => point.relLonDeg);
+  const lats = track.points.map(point => point.latDeg);
+  const minX = Math.min(...lons), maxX = Math.max(...lons);
+  const minY = Math.min(...lats), maxY = Math.max(...lats);
+  const scale = Math.min(146 / Math.max(1e-3, maxX - minX), 68 / Math.max(1e-3, maxY - minY));
+  const cx0 = (minX + maxX) / 2, cy0 = (minY + maxY) / 2;
+  const map = (lon, lat) => [80 + (lon - cx0) * scale, 45 - (lat - cy0) * scale];
+
+  const runs = [];
+  let run = [], runReverse = null;
+  const flush = () => {
+    if (run.length > 1) runs.push({ reverse: runReverse, points: run.join(' ') });
+    run = [];
+  };
+  for (const point of track.points) {
+    const reverse = Boolean(point.isReverse);
+    if (runReverse !== reverse) {
+      flush();
+      runReverse = reverse;
+    }
+    const [x, y] = map(point.relLonDeg, point.latDeg);
+    run.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  flush();
+
+  const current = track.points[track.centerIndex] ?? track.points[0];
+  const [nowX, nowY] = map(current.relLonDeg, current.latDeg);
+  svg.innerHTML = runs
+    .map(part => `<polyline class="track-line${part.reverse ? ' is-reverse' : ''}" points="${part.points}"/>`)
+    .join('')
+    + `<circle class="track-now" cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.4"/>`;
+}
+
+function syncTelescope(state) {
+  if (!state) return;
+  telescopeState = state;
+  const active = Boolean(state.active);
+  telescopeHud.hidden = !active;
+  telescopeToggle.setAttribute('aria-pressed', String(active));
+  if (!active) return;
+  if (state.targetId) telescopeTarget.value = state.targetId;
+  for (const preset of TELESCOPE_PRESETS) {
+    $(`telescope-preset-${preset.bodyId}`)?.setAttribute('aria-pressed', String(state.targetId === preset.bodyId));
+  }
+  const info = state.info;
+  $('telescope-distance').textContent = info ? `${info.distanceAU.toFixed(3)} AU` : '-';
+  $('telescope-size').textContent = info ? `${info.angularDiameterArcsec.toFixed(1)}″` : '-';
+  $('telescope-phase').textContent = info ? `${info.illuminatedPercent.toFixed(1)} %` : '-';
+  $('telescope-elongation').textContent = info
+    ? `${info.elongationDeg.toFixed(1)}°（${info.configurationLabel}）` : '-';
+  const motion = $('telescope-motion');
+  motion.textContent = info ? info.motionLabel : '-';
+  motion.classList.toggle('is-reverse', Boolean(info?.isApparentReverse));
+  $('telescope-sun-warn').hidden = !info?.tooCloseToSun;
+  $('telescope-date').textContent = state.on
+    ? (state.dateLabel ? `${state.dateLabel} の位置` : '')
+    : 'デモ配置（実暦オフ）';
+  renderTelescopeMinimap(state.minimap);
+  renderTelescopeTrack(state.track);
 }
 
 // 名所ピンと名所カード。ピンは投影結果をそのまま位置へ反映する。
@@ -714,7 +863,7 @@ for (const [name, panel] of Object.entries(overviewPanels)) {
   panel.querySelector('[data-close]')?.addEventListener('click', () => {
     closeOverviewPanels();
     const toggle = name === 'pulse' ? pulseToggle : name === 'travel' ? travelToggle
-      : name === 'tilt' ? tiltToggle : keplerToggle;
+      : name === 'tilt' ? tiltToggle : name === 'kepler' ? keplerToggle : ephemerisToggle;
     toggle.focus({ preventScroll: true });
   });
 }
@@ -747,8 +896,53 @@ $('kepler-body').addEventListener('change', event => {
   renderKepler();
 });
 
-// ワンタップで推奨速度の再生へ。すでに推奨速度で再生中なら元の速度へ戻す。
-let keplerSpeedRestore = null;
+// 実暦パネル: 開閉・有効化・日付・今日・プリセット。
+ephemerisToggle.addEventListener('click', () => {
+  if (openPanel === 'ephemeris') closeOverviewPanels();
+  else showOverviewPanel('ephemeris');
+  $('announce').textContent = openPanel === 'ephemeris' ? '実暦の設定を開きました。' : '実暦の設定を閉じました。';
+});
+$('ephemeris-active-btn').addEventListener('click', () => {
+  if (!flight) return;
+  flight.setEphemerisMode(!ephemerisState.on, ephemerisDate.value || undefined);
+  $('announce').textContent = ephemerisState.on ? '実暦の位置に切り替えました。' : '実暦を解除しました。';
+});
+ephemerisDate.addEventListener('change', event => {
+  if (!flight) return;
+  flight.setEphemerisMode(true, event.target.value);
+  $('announce').textContent = `${event.target.value} の配置を表示します。`;
+});
+$('ephemeris-today').addEventListener('click', () => {
+  if (!flight) return;
+  flight.setEphemerisMode(true, new Date());
+  ephemerisDate.value = formatIsoDate(flight.getEphemerisState().days);
+  $('announce').textContent = '今日の配置を表示します。';
+});
+buildEphemerisEvents();
+
+// 望遠鏡モード: プリセット・対象切替・真上へ戻る。
+telescopeToggle.addEventListener('click', () => {
+  if (!flight) return;
+  if (telescopeState.active) flight.exitTelescope();
+  else flight.enterTelescope(telescopeTarget.value || 'venus');
+  $('announce').textContent = telescopeState.active
+    ? '望遠鏡ビューを閉じました。' : '地球から見る望遠鏡に切り替えました。';
+});
+for (const preset of TELESCOPE_PRESETS) {
+  $(`telescope-preset-${preset.bodyId}`)?.addEventListener('click', () => {
+    if (!flight) return;
+    flight.enterTelescope(preset.bodyId, { date: preset.date, speedDaysPerSec: preset.speedDaysPerSec });
+    $('announce').textContent = `${preset.name}を見ています。`;
+  });
+}
+telescopeTarget.addEventListener('change', event => {
+  flight?.setTelescopeTarget?.(event.target.value);
+});
+$('telescope-back').addEventListener('click', () => {
+  flight?.exitTelescope?.();
+});
+
+// ワンタップで推奨速度の再生へ。すでに推奨速度で再生中なら元の速度へ戻す。let keplerSpeedRestore = null;
 $('kepler-speed-btn').addEventListener('click', () => {
   if (!flight) return;
   const bodyId = $('kepler-body').value;
@@ -794,6 +988,13 @@ function fillCompareGroup(label, bodies) {
 fillCompareGroup('太陽・惑星', BODIES);
 fillCompareGroup('衛星', MOONS);
 compareSelect.value = 'earth';
+// 望遠鏡の対象は7惑星のみ。
+telescopeTarget.replaceChildren(...TELESCOPE_TARGETS.map(id => {
+  const option = document.createElement('option');
+  option.value = id;
+  option.textContent = planetById.get(id)?.name ?? id;
+  return option;
+}));
 landmarkToggle.addEventListener('click', () => {
   if (!flight) return;
   const next = !flight.landmarks?.on;
@@ -945,10 +1146,11 @@ function fallback() {
   // 真上ビュー専用の演出・パネルも閉じる（3D が無いと操作できない）。
   closeOverviewPanels();
   overviewTools.hidden = true;
-  for (const toggle of [pulseToggle, travelToggle, tiltToggle, keplerToggle]) {
+  for (const toggle of [pulseToggle, travelToggle, tiltToggle, keplerToggle, ephemerisToggle, telescopeToggle]) {
     toggle.setAttribute('aria-pressed', 'false');
     toggle.hidden = true;
   }
+  telescopeHud.hidden = true;
   // 名所ピン・名所カード・比較セレクタも隠す。
   landmarkToggle.hidden = true;
   landmarkToggle.setAttribute('aria-pressed', 'false');
@@ -961,12 +1163,14 @@ function fallback() {
 }
 
 try {
-  const { createViewer } = await import('./viewer.mjs?v=20261206-phase2');
-  flight = createViewer($, chart, fallback, showMoonControls, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins);
+  const { createViewer } = await import('./viewer.mjs?v=20261206-phase3');
+  flight = createViewer($, chart, fallback, showMoonControls, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins, syncEphemeris, syncTelescope);
   $('load-status').hidden = true;
   syncOverview(flight?.overviewState);
   syncCompare(flight?.comparisonState);
   syncLandmarks(flight?.landmarks);
+  syncEphemeris(flight?.getEphemerisState?.());
+  syncTelescope(flight?.telescopeState);
   for (const card of destinations.values()) card.disabled = false;
 } catch (error) {
   console.warn('Solar Explorer: 3D unavailable', error);

@@ -1,6 +1,6 @@
 // 代表的な名所データと、球面上の位置を扱う純粋関数。
 // Three.js の SphereGeometry と同じ座標系（緯度・経度）を使う。
-import { RAD } from './bodies.mjs?v=20261206-phase2';
+import { RAD } from './bodies.mjs?v=20261206-phase3';
 
 // 緯度・経度 [度] を単位ベクトルへ変換する。SphereGeometry 準拠。
 export function latLonToUnitVector(latDeg, lonDeg) {

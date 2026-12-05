@@ -1,9 +1,9 @@
 // 3D物理ガイドレイヤー（自転軸・赤道面・自転方向・公転面・衛星軌道）の描画。
 // 計算は guide-math.mjs に任せ、ここでは Three.js のオブジェクト生成と配置だけを行う。
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261206-phase2';
-import { guideSpecFor, isRetrogradeMoon, sampleMoonOrbitLoop, sampleSpinArcPoints } from './guide-math.mjs?v=20261206-phase2';
-import { moonsOf } from './moons.mjs?v=20261206-phase2';
+import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261206-phase3';
+import { guideSpecFor, isRetrogradeMoon, sampleMoonOrbitLoop, sampleSpinArcPoints } from './guide-math.mjs?v=20261206-phase3';
+import { moonsOf } from './moons.mjs?v=20261206-phase3';
 
 const AXIS_COLOR = '#7de2ff';
 const EQUATOR_COLOR = '#7de2ff';
@@ -175,7 +175,7 @@ export function createGuides(scene, models, moons) {
   tidal.add(tidalCone);
   moonAxis.add(tidal);
 
-  // 親惑星ごとの衛星軌道リングを事前に作る。
+  // 主星ごとの衛星軌道リングを事前に作る。
   const parentIds = [...new Set(moons.models.map(model => model.body.parentId))];
   for (const parentId of parentIds) {
     const moonsList = moonsOf(parentId)
@@ -218,7 +218,7 @@ export function createGuides(scene, models, moons) {
     if (!enabled) hideAll();
   }
 
-  // 対象天体とその親惑星から、表示するガイドを決めて位置を合わせる。
+  // 対象天体とその主星から、表示するガイドを決めて位置を合わせる。
   function place(days, cameraAU, focus) {
     focusModel = focus ?? null;
     moonSpecForFocus = null;
@@ -311,7 +311,7 @@ export function createGuides(scene, models, moons) {
         if (moonModel.parent !== groupParent) continue;
         const body = moonModel.body;
         const retro = isRetrogradeMoon(body);
-        const text = retro ? `${body.name}（逆行）` : body.name;
+        const text = retro ? `${body.name}（逆向き）` : body.name;
         const anchor = moonModel.surface.position.clone();
         place(anchor, `moon-${body.id}`, text, retro ? 'moon-retro' : 'moon', 2);
       }
