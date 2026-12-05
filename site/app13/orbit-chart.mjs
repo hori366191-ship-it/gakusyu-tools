@@ -1,5 +1,5 @@
-import { BODIES, TAU, orbitalPoint, positionAt } from './bodies.mjs?v=20261204-interior2';
-import { chartProjection } from './views.mjs?v=20261204-interior2';
+import { BODIES, TAU, orbitalPoint, positionAt } from './bodies.mjs?v=20261205-phase1';
+import { chartProjection } from './views.mjs?v=20261205-phase1';
 
 const element = (name, attrs = {}) => {
   const node = document.createElementNS('http://www.w3.org/2000/svg', name);

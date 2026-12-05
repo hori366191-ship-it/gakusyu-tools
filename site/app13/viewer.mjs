@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261204-interior2';
-import { makeSky } from './sky.mjs?v=20261204-interior2';
-import { createWorld } from './world.mjs?v=20261204-interior2';
-import { makeDust } from './dust.mjs?v=20261204-interior2';
-import { makePlanetMaps } from './planet-maps.mjs?v=20261204-interior2';
+import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261205-phase1';
+import { makeSky } from './sky.mjs?v=20261205-phase1';
+import { createWorld } from './world.mjs?v=20261205-phase1';
+import { makeDust } from './dust.mjs?v=20261205-phase1';
+import { makePlanetMaps } from './planet-maps.mjs?v=20261205-phase1';
 import {
   easedTravel, observationDistance, orbitAngles, orbitDirection, orbitPitchBounds, overheadPose, satelliteTransferPoint, travelDistance,
-} from './views.mjs?v=20261204-interior2';
-import { comparisonCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261204-interior2';
-import { createEarthComparison } from './comparison.mjs?v=20261204-interior2';
-import { approachStreak } from './dust-field.mjs?v=20261204-interior2';
-import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261204-interior2';
+} from './views.mjs?v=20261205-phase1';
+import { comparisonCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261205-phase1';
+import { createEarthComparison } from './comparison.mjs?v=20261205-phase1';
+import { approachStreak } from './dust-field.mjs?v=20261205-phase1';
+import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261205-phase1';
 
 const up = new THREE.Vector3(0, 1, 0);
 const sunView = new THREE.Vector3(-15, 8.7, 14).normalize();
@@ -19,7 +19,7 @@ const qualityNames = ['軽量', '省電力', 'バランス', '高精細'];
 const dayFormat = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 1 });
 const ringExtents = { saturn: 2.34, uranus: 2.03 };
 
-export function createViewer($, chart, onContextLost, onObservation, onInteriorChange) {
+export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels) {
   const mission = $('mission'), stage = $('flight-view'), radar = $('radar'), back = $('overview-back');
   const coarse = matchMedia('(pointer: coarse)'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ alpha: false, antialias: true });
@@ -56,6 +56,8 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   let compareOn = false, compareBlend = 0, compareFade = 0;
   // 内部観察（1/4 カットアウェイ）の状態。blend は開閉のなめらかさ用。
   let interiorOn = false, interiorBlend = 0, interiorYaw = 0, interiorLayer = -1;
+  // 3D物理ガイドの状態。
+  let guidesOn = false, guideSignature = '';
   const interiorLocal = new THREE.Vector3(), interiorInverse = new THREE.Quaternion();
   const comparePosition = new THREE.Vector3(), compareRight = new THREE.Vector3();
   // The fit only changes with the target, projection or base distance, so the
@@ -90,6 +92,44 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
 
   function notifyInterior() {
     onInteriorChange?.(interiorSnapshot());
+  }
+
+  // 物理ガイドの状態スナップショット。接近観察中だけ有効。
+  function guideSnapshot() {
+    return {
+      on: guidesOn && mode === 'follow',
+      supported: mode === 'follow' && Boolean(visit) && active,
+      bodyId: mode === 'follow' && visit ? visit.model.body.id : null,
+    };
+  }
+
+  function publishGuideLabels(labels) {
+    const signature = labels.map(label => `${label.id}:${Math.round(label.x)}:${Math.round(label.y)}`).join('|');
+    if (signature === guideSignature) return;
+    guideSignature = signature;
+    onGuideLabels?.(labels);
+  }
+
+  function setGuides(next) {
+    const want = Boolean(next) && mode === 'follow' && Boolean(visit) && active;
+    if (want === guidesOn) return guidesOn;
+    guidesOn = want;
+    world?.setGuides?.(guidesOn);
+    if (!want) publishGuideLabels([]);
+    onGuidesChange?.(guideSnapshot());
+    return guidesOn;
+  }
+
+  function toggleGuides() {
+    return setGuides(!guidesOn);
+  }
+
+  function resetGuides() {
+    const changed = guidesOn;
+    guidesOn = false;
+    world?.setGuides?.(false);
+    publishGuideLabels([]);
+    if (changed) onGuidesChange?.(guideSnapshot());
   }
 
   // 別天体への移動や真上への復帰では内部観察を閉じる。
@@ -186,6 +226,8 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     // The comparison only makes sense for a settled arrival view. Moving to
     // another target, a parent or the overhead view resets it.
     if (mode !== 'follow') setComparison(false);
+    // 真上・フォールバック・真上へ戻る移動では物理ガイドを閉じる。
+    if (mode === 'overview' || mode === 'fallback' || mode === 'return') resetGuides();
     $('compare-earth').hidden = mode !== 'follow';
     const status = $('flight-status');
     if (mode === 'overview') status.textContent = '太陽系・真上';
@@ -200,6 +242,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     // 到着時に内部観察の可否を UI へ知らせる。
     if (mode === 'follow') notifyInterior();
     onObservation?.(mode === 'follow' ? visit.model.body : undefined);
+    onGuidesChange?.(guideSnapshot());
   }
 
   function resize() {
@@ -496,12 +539,19 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       detailLevel: level >= 2 ? 2 : level,
       clock,
     });
+    world?.setGuides?.(guidesOn && mode === 'follow');
     world.place(days, spinDays, cameraAU, orbitOpacity, visit?.model);
     // The dust field lives camera-relative: a +ΔAU camera step slides it the
     // other way. The previous frame is projected with last frame's view, so
     // orbit drags and body-follow motion do not need a rotation approximation.
     stepAU.subVectors(cameraAU, prevAU).multiplyScalar(-SCENE_UNITS_PER_AU);
     camera.updateMatrixWorld();
+    // 物理ガイドのラベル投影。ON のときだけ更新し、OFF では空にする。
+    if (mode === 'follow' && guidesOn) {
+      publishGuideLabels(world?.updateGuides?.(dt, paused || dialogOpen, reduced.matches, camera, width, height) ?? []);
+    } else {
+      publishGuideLabels([]);
+    }
     // Same view-space depth as the target, offset along the camera's right:
     // both spheres then share one scale while dragging or orbiting.
     const compareVisibility = easedTravel(compareFade > 0
@@ -660,5 +710,8 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     get interior() { return interiorSnapshot(); },
     get interiorLayer() { return interiorLayer; },
     get interiorSupported() { return interiorSupported(); },
+    setGuides,
+    toggleGuides,
+    get guides() { return guideSnapshot(); },
   };
 }

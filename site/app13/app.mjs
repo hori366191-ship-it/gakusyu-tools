@@ -1,11 +1,15 @@
-import { BODIES, readingsFor } from './bodies.mjs?v=20261204-interior2';
-import { createOrbitChart } from './orbit-chart.mjs?v=20261204-interior2';
-import { detailsFor } from './observations.mjs?v=20261204-interior2';
-import { moonReadings, moonsOf } from './moons.mjs?v=20261204-interior2';
-import { moonMemos } from './moon-observations.mjs?v=20261204-interior2';
-import { moonMapNote } from './moon-maps.mjs?v=20261204-interior2';
-import { GLOSSARY } from './glossary.mjs?v=20261204-interior2';
-import { interiorFor, hasInterior } from './interior-data.mjs?v=20261204-interior2';
+import { BODIES, readingsFor } from './bodies.mjs?v=20261205-phase1';
+import { createOrbitChart } from './orbit-chart.mjs?v=20261205-phase1';
+import { detailsFor } from './observations.mjs?v=20261205-phase1';
+import { moonReadings, moonsOf } from './moons.mjs?v=20261205-phase1';
+import { moonMemos } from './moon-observations.mjs?v=20261205-phase1';
+import { moonMapNote } from './moon-maps.mjs?v=20261205-phase1';
+import { GLOSSARY } from './glossary.mjs?v=20261205-phase1';
+import { interiorFor, hasInterior } from './interior-data.mjs?v=20261205-phase1';
+import {
+  clampStandInput, computeStandMetrics, formatBrightnessRatio, formatJumpMeters,
+  formatPlanetAge, formatSunRatio, formatWeightKg,
+} from './experience.mjs?v=20261205-phase1';
 
 const $ = id => document.getElementById(id);
 const learn = $('learn-dialog'), help = $('help-dialog');
@@ -33,6 +37,12 @@ const interiorLayers = $('interior-layers'), interiorDetail = $('interior-detail
 const interiorNote = $('interior-note');
 // パネルのチップを作り直した天体を覚えておき、毎回の再生成を避ける。
 let interiorBodyId = '';
+
+// 体感パネルと物理ガイドの UI 状態。スライダー値はセッション中だけ保持する。
+const standToggle = $('stand-toggle'), standPanel = $('stand-panel');
+const guideToggle = $('guide-toggle'), guideLabelHost = $('guide-labels');
+let standOpen = false, standWeight = 50, standAge = 14, standBodyId = '';
+const guideLabelPool = [];
 
 const TERM_TOKEN = /\{\{([a-zA-Z][\w-]*)\}\}/g;
 
@@ -153,6 +163,87 @@ function syncInterior(state) {
   renderInteriorDetail(data, current);
 }
 
+// 体感パネルの開閉。内部観察とは相互排他。
+function setStand(on) {
+  const supported = Boolean(flight?.observation());
+  standOpen = Boolean(on) && supported;
+  $('mission').dataset.stand = standOpen ? 'on' : 'off';
+  standToggle.setAttribute('aria-pressed', String(standOpen));
+  standToggle.textContent = standOpen ? '体感を閉じる' : '立ったら体感';
+  standPanel.hidden = !standOpen;
+  if (standOpen) renderStand();
+  else standBodyId = '';
+}
+
+// 現在の天体とスライダー値で指標カードを更新する。
+function renderStand() {
+  const body = flight?.observation();
+  if (!body) { setStand(false); return; }
+  const { weightKg, ageYears } = clampStandInput({ weightKg: standWeight, ageYears: standAge });
+  const metrics = computeStandMetrics(body.id, { weightKg, ageYears });
+  if (!metrics) { setStand(false); return; }
+  standBodyId = metrics.id;
+  $('stand-name').textContent = metrics.name;
+  $('stand-weight-result').textContent = formatWeightKg(metrics.apparentWeightKg);
+  $('stand-jump-result').textContent = formatJumpMeters(metrics.jumpMeters);
+  $('stand-age-result').textContent = formatPlanetAge(metrics.planetAge);
+  $('stand-day-result').textContent = metrics.dayLabel;
+  const note = $('stand-note');
+  note.textContent = metrics.note || '';
+  note.hidden = !metrics.note;
+  const target = $('stand-sun-target');
+  const ratio = metrics.sunAngularRatio;
+  const visual = $('stand-sun-visual'), readings = $('stand-sun-readings');
+  if (ratio == null) {
+    // 太陽自身は比較円・数値のエリアごと隠し、テキストだけ残す。
+    visual.hidden = true;
+    readings.hidden = true;
+  } else {
+    visual.hidden = false;
+    readings.hidden = false;
+    const earthPx = 26;
+    const scale = Math.min(2.8, Math.max(0.07, ratio));
+    target.hidden = false;
+    target.style.width = `${(earthPx * scale).toFixed(1)}px`;
+    target.style.height = `${(earthPx * scale).toFixed(1)}px`;
+  }
+  $('stand-sun-ratio').textContent = formatSunRatio(ratio);
+  $('stand-sun-brightness').textContent = formatBrightnessRatio(metrics.sunBrightnessRatio);
+  $('stand-sun-caption').textContent = ratio == null
+    ? '太陽そのもの。光球に立つことはできません。'
+    : '地球から見た太陽を基準にした見かけの大きさ';
+}
+
+// ガイドの状態をボタンへ反映する（viewer から通知される）。
+function syncGuides(state) {
+  const supported = Boolean(state?.supported ?? flight?.guides?.supported);
+  const on = supported && Boolean(state?.on);
+  guideToggle.hidden = !supported;
+  guideToggle.setAttribute('aria-pressed', String(on));
+  guideToggle.textContent = on ? 'ガイドを閉じる' : '物理ガイド';
+  standToggle.hidden = !supported;
+  if (!supported) renderGuideLabels([]);
+}
+
+// 3D→2D ラベルは DOM を再利用し、transform だけで位置を更新する。
+function renderGuideLabels(labels) {
+  const list = Array.isArray(labels) ? labels : [];
+  while (guideLabelPool.length < list.length) {
+    const node = document.createElement('span');
+    node.className = 'guide-label';
+    guideLabelHost.append(node);
+    guideLabelPool.push(node);
+  }
+  for (let i = 0; i < guideLabelPool.length; i++) {
+    const node = guideLabelPool[i], label = list[i];
+    if (!label) { node.hidden = true; continue; }
+    node.hidden = false;
+    node.textContent = label.text;
+    node.dataset.tone = label.tone;
+    node.style.transform = `translate3d(${label.x.toFixed(1)}px, ${label.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+  }
+}
+
 function show(dialog) {
   if (dialog.open) return;
   dialog.showModal();
@@ -258,8 +349,12 @@ function showMoonControls(body) {
     else moonOpen.removeAttribute('aria-haspopup');
   }
   if (parent) parentBack.textContent = `${parent.name}に戻る`;
-  // 天体が切り替わったら内部観察ボタンの表示も更新する。
+  // 天体が切り替わったら内部観察・ガイドの表示も更新する。
   syncInterior(flight?.interior);
+  syncGuides(flight?.guides);
+  const mode = $('mission').dataset.mode;
+  if (body) { if (standOpen) renderStand(); }
+  else if (mode !== 'travel' && mode !== 'return') setStand(false);
 }
 
 for (const body of BODIES) {
@@ -287,8 +382,36 @@ $('help-open').addEventListener('click', () => show(help));
 interiorToggle.addEventListener('click', () => {
   if (!flight) return;
   const next = !flight.interior.on;
+  if (next) setStand(false);
   flight?.setInterior?.(next);
   $('announce').textContent = next ? '天体の内部を表示します。' : '内部の表示を閉じました。';
+});
+guideToggle.addEventListener('click', () => {
+  if (!flight) return;
+  const next = !flight.guides?.on;
+  flight?.toggleGuides?.();
+  $('announce').textContent = next ? '物理ガイドを表示します。' : '物理ガイドを閉じました。';
+});
+standToggle.addEventListener('click', () => {
+  if (!flight) return;
+  const next = !standOpen;
+  if (next) flight?.setInterior?.(false);
+  setStand(next);
+  $('announce').textContent = next ? '体感パネルを表示します。' : '体感パネルを閉じました。';
+});
+$('stand-close').addEventListener('click', () => {
+  setStand(false);
+  standToggle.focus({ preventScroll: true });
+});
+$('stand-weight').addEventListener('input', event => {
+  standWeight = Number(event.target.value);
+  $('stand-weight-value').textContent = `${standWeight} kg`;
+  if (standOpen) renderStand();
+});
+$('stand-age').addEventListener('input', event => {
+  standAge = Number(event.target.value);
+  $('stand-age-value').textContent = `${standAge} 歳`;
+  if (standOpen) renderStand();
 });
 const termDialog = $('term-dialog'), termTitle = $('term-title'), termText = $('term-text'), termSource = $('term-source');
 let termOpener = null;
@@ -379,14 +502,22 @@ function fallback() {
   interiorPanel.hidden = true;
   interiorBodyId = '';
   delete $('mission').dataset.interior;
+  // 体感・ガイドも初期化する。
+  setStand(false);
+  delete $('mission').dataset.stand;
+  guideToggle.hidden = true;
+  standToggle.hidden = true;
+  renderGuideLabels([]);
+  guideLabelHost.replaceChildren();
+  guideLabelPool.length = 0;
   chart.useFallback();
   for (const id of ['pause', 'time-rate']) $(id).disabled = true;
   for (const card of destinations.values()) card.disabled = false;
 }
 
 try {
-  const { createViewer } = await import('./viewer.mjs?v=20261204-interior2');
-  flight = createViewer($, chart, fallback, showMoonControls, syncInterior);
+  const { createViewer } = await import('./viewer.mjs?v=20261205-phase1');
+  flight = createViewer($, chart, fallback, showMoonControls, syncInterior, syncGuides, renderGuideLabels);
   $('load-status').hidden = true;
   for (const card of destinations.values()) card.disabled = false;
 } catch (error) {

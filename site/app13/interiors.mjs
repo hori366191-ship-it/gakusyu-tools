@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 // 内部層データは呼び出し側から渡されるが、モジュールの対応関係を明示するため参照する。
-import { INTERIOR_MATERIALS, interiorFor } from './interior-data.mjs?v=20261204-interior2';
+import { INTERIOR_MATERIALS, interiorFor } from './interior-data.mjs?v=20261205-phase1';
 
 const MAX_LAYERS = 6;
 const CAP_RADIUS = 0.9985;

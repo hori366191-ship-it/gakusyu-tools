@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU, positionAt, sceneRadius } from './bodies.mjs?v=20261204-interior2';
-import { MOONS, moonOffsetAt, moonOrbitNormal } from './moons.mjs?v=20261204-interior2';
-import { MOON_MAPS } from './moon-maps.mjs?v=20261204-interior2';
-import { createCutawayCap } from './interiors.mjs?v=20261204-interior2';
+import { SCENE_UNITS_PER_AU, positionAt, sceneRadius } from './bodies.mjs?v=20261205-phase1';
+import { MOONS, moonOffsetAt, moonOrbitNormal } from './moons.mjs?v=20261205-phase1';
+import { MOON_MAPS } from './moon-maps.mjs?v=20261205-phase1';
+import { createCutawayCap } from './interiors.mjs?v=20261205-phase1';
 
 const up = new THREE.Vector3(0, 1, 0);
 const vertex = /* glsl */`
@@ -189,6 +189,22 @@ export function createMoonModels(scene, planets, sunlight) {
       interiorState = { ...state, model };
     },
     setQuality(next) { level = next; },
+    // ガイド描画用に、現在の衛星の位置・向き・親惑星方向をまとめて返す。
+    getGuideData(parentId) {
+      const list = groups.get(parentId) ?? [];
+      return list.map(model => ({
+        id: model.body.id,
+        body: model.body,
+        parentId: model.body.parentId,
+        au: model.au.clone(),
+        basis: model.basis.clone(),
+        axis: model.axis.clone(),
+        radius: model.radius,
+        position: model.surface.position.clone(),
+        quaternion: model.surface.quaternion.clone(),
+        parentAu: model.parent.au.clone(),
+      }));
+    },
     dispose() {
       disposed = true;
       cap?.dispose?.();

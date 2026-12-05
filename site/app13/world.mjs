@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261204-interior2';
-import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261204-interior2';
-import { createMoonModels } from './moon-models.mjs?v=20261204-interior2';
-import { createCutawayCap } from './interiors.mjs?v=20261204-interior2';
-import { interiorFor } from './interior-data.mjs?v=20261204-interior2';
+import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261205-phase1';
+import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261205-phase1';
+import { createMoonModels } from './moon-models.mjs?v=20261205-phase1';
+import { createCutawayCap } from './interiors.mjs?v=20261205-phase1';
+import { interiorFor } from './interior-data.mjs?v=20261205-phase1';
+import { createGuides } from './guides.mjs?v=20261205-phase1';
 
 const noiseSource = /* glsl */`
 float hash(vec3 p) {
@@ -403,7 +404,7 @@ export function createWorld(scene) {
     if (body.id === 'saturn' || body.id === 'uranus') axial.add(rings(body, radius, sunPosition));
     root.add(axial);
     scene.add(root);
-    return { body, root, axial, surface, haze, clouds, axis, radius, position: root.position, au: new THREE.Vector3() };
+    return { body, root, axial, surface, haze, clouds, axis, orbitalNormal, radius, position: root.position, au: new THREE.Vector3() };
   });
   const haloOffset = new THREE.Vector3();
   // 内部観察用の断面キャップは1つを共用し、対象モデルの axial へ付け替える。
@@ -411,6 +412,7 @@ export function createWorld(scene) {
   let interiorState = null;
   let interiorClock = 0;
   const moons = createMoonModels(scene, models, sunPosition);
+  const guides = createGuides(scene, models, moons);
   const targets = new Map([...models, ...moons.models].map(model => [model.body.id, model]));
   const localAxis = new THREE.Vector3(0, 1, 0), inverseTilt = new THREE.Quaternion();
   const sunRadius = models[0].radius;
@@ -467,6 +469,7 @@ export function createWorld(scene) {
         }
       }
       moons.place(days, cameraAU, focus);
+      guides.place(days, cameraAU, focus);
       if (interiorState?.model && !interiorState.model.parent) {
         const target = interiorState.model;
         if (cap.group.parent !== target.axial) target.axial.add(cap.group);
@@ -536,9 +539,15 @@ export function createWorld(scene) {
         }
       });
     },
+    setGuides(config) { guides.setEnabled(Boolean(config?.on ?? config)); },
+    updateGuides(dt, paused, reducedMotion, camera, width, height) {
+      guides.update(dt, paused, reducedMotion);
+      return guides.projectLabels(camera, width, height);
+    },
     disposeMoons() { moons.dispose(); },
     dispose() {
       cap?.dispose?.();
+      guides.dispose();
       moons.dispose();
     },
   };

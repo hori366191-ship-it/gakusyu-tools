@@ -1,4 +1,4 @@
-import { BODIES, RAD } from './bodies.mjs?v=20261204-interior2';
+import { BODIES, RAD } from './bodies.mjs?v=20261205-phase1';
 
 export const OUTER_LIMIT_AU = Math.max(...BODIES.filter(body => body.a).map(body => body.a * (1 + body.e)));
 const INNER_LIMIT_AU = 1.76;

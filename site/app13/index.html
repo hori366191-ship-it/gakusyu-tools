@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#080b18">
   <title>星巡り — 幻想太陽系</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./app.css?v=20261204-interior2">
+  <link rel="stylesheet" href="./app.css?v=20261205-phase1">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
@@ -15,6 +15,7 @@
 <body class="solar-app">
   <main id="mission" class="mission" data-mode="overview">
     <div id="flight-view" class="flight-view" aria-hidden="true"></div>
+    <div id="guide-labels" class="guide-labels" aria-hidden="true"></div>
     <div class="screen-shade" aria-hidden="true"></div>
     <svg id="orbit-chart" role="img" aria-label="太陽と8惑星を地球の公転面の真上から表示。点は天体の位置を示す目印です。"></svg>
     <header class="topbar">
@@ -60,9 +61,52 @@
       <div id="interior-detail" class="interior-detail"></div>
       <p id="interior-note" class="interior-note"></p>
     </section>
+    <section id="stand-panel" class="stand-panel" aria-label="もしこの星に立ったら" hidden>
+      <div class="stand-head">
+        <div><p class="eyebrow">もしこの星に立ったら</p><h3 id="stand-name"></h3></div>
+        <button id="stand-close" class="chip icon-chip" type="button" aria-label="体感パネルを閉じる">×</button>
+      </div>
+      <div class="stand-sliders">
+        <div class="stand-slider">
+          <label for="stand-weight"><span>体重</span><output id="stand-weight-value" for="stand-weight">50 kg</output></label>
+          <input id="stand-weight" type="range" min="10" max="150" step="1" value="50">
+        </div>
+        <div class="stand-slider">
+          <label for="stand-age"><span>年齢</span><output id="stand-age-value" for="stand-age">14 歳</output></label>
+          <input id="stand-age" type="range" min="1" max="100" step="1" value="14">
+        </div>
+      </div>
+      <div class="stand-metrics">
+        <div class="stand-metric"><span>重さ</span><strong id="stand-weight-result"></strong></div>
+        <div class="stand-metric"><span>ジャンプ</span><strong id="stand-jump-result"></strong></div>
+        <div class="stand-metric"><span>この星で何歳</span><strong id="stand-age-result"></strong></div>
+        <div class="stand-metric"><span>1日の長さ</span><strong id="stand-day-result"></strong></div>
+      </div>
+      <div class="stand-sun">
+        <p class="stand-sun-title">この星から見た太陽</p>
+        <div id="stand-sun-visual" class="stand-sun-visual" aria-hidden="true">
+          <span class="stand-sun-item">
+            <span class="stand-sun-earth"></span>
+            <small>地球から</small>
+          </span>
+          <span class="stand-sun-item">
+            <span id="stand-sun-target" class="stand-sun-target"></span>
+            <small>この星から</small>
+          </span>
+        </div>
+        <dl id="stand-sun-readings" class="stand-sun-readings">
+          <div><dt>視直径</dt><dd id="stand-sun-ratio"></dd></div>
+          <div><dt>明るさ</dt><dd id="stand-sun-brightness"></dd></div>
+        </dl>
+        <p id="stand-sun-caption" class="stand-sun-caption"></p>
+      </div>
+      <p id="stand-note" class="stand-note" hidden></p>
+    </section>
     <div class="view-actions">
       <button id="moon-open" class="chip" type="button" hidden>衛星</button>
       <button id="parent-back" class="chip" type="button" hidden></button>
+      <button id="guide-toggle" class="chip" type="button" aria-pressed="false" hidden>物理ガイド</button>
+      <button id="stand-toggle" class="chip" type="button" aria-pressed="false" hidden>立ったら体感</button>
       <button id="interior-toggle" class="chip" type="button" aria-pressed="false" hidden>内部を見る</button>
       <button id="compare-earth" class="chip compare-chip" type="button" aria-pressed="false" hidden>地球と比較</button>
       <button id="overview-back" class="chip overview-back" type="button" hidden><span aria-hidden="true">◎</span> 真上から見る</button>
@@ -144,6 +188,10 @@
       <p>代表的な21個の衛星は、視野に入り、惑星に隠れていないときに見えます。通過を待つなら、まず時間の速さを「1日/秒」にしてみましょう。右下の「衛星」から選べば、見えていない衛星にも近づけます。到着したら「観察メモ」で詳細を読み、右下から惑星に戻れます。</p>
       <h3>天体の内部を見る</h3>
       <p>対応する天体では「内部を見る」で、球の4分の1を切り取った断面に内部構造を表示します。地震波・重力・磁場などの観測から推定したモデルで、直接見たものではありません。地球の地殻のように薄い層は、見やすくするため実際より厚く拡大しています。「地球と比較」と同時に使うと、比較用の地球の内部も並べて見られます。</p>
+      <h3>物理ガイド</h3>
+      <p>接近中に「物理ガイド」を押すと、天体の自転軸（シアンの線）、赤道面（シアンの輪）、自転の向き（弧と矢印）、公転面（淡いアンバーの輪）を重ねて表示します。自転が逆向きの金星・天王星は弧がコーラル色になり、地軸の傾きと公転面のずれが読み取れます。惑星の周りでは衛星の軌道も表示し、公転と逆向きに回るトリトンはマゼンタで示します。</p>
+      <h3>もしこの星に立ったら</h3>
+      <p>「立ったら体感」を押すと、体重と年齢から、その天体での重さ・ジャンプの高さ・公転年齢・1日の長さを計算します。表面重力と脱出速度は NASA・JPL の公表値による代表値です。ガス惑星は1気圧の雲頂、太陽は光球での値で、実際に立つことはできません。フォボスのように重力が極端に小さい天体では、強く跳ぶと脱出速度に近づくことを注記します。内部観察とは同時に表示されません。</p>
       <h3>科学モデルと演出</h3>
       <p>軌道は、ケプラーの法則<button type="button" class="term" data-term="kepler" aria-label="用語の説明: ケプラーの法則" aria-haspopup="dialog">?</button>が示すとおり、太陽を焦点とする楕円軌道<button type="button" class="term" data-term="ellipse" aria-label="用語の説明: 楕円軌道" aria-haspopup="dialog">?</button>です。離心率<button type="button" class="term" data-term="eccentricity" aria-label="用語の説明: 離心率" aria-haspopup="dialog">?</button>・軌道傾斜<button type="button" class="term" data-term="inclination" aria-label="用語の説明: 軌道傾斜" aria-haspopup="dialog">?</button>・公転周期を反映していますが、初期配置は演出用で、惑星同士の重力や正確な暦は再現しません。自転は恒星に対する周期の近似、惑星の傾きは公転面に対する概略です。20日/秒・100日/秒では自転も同じ倍率で速くなり、目で追えない場合があります。</p>
       <p>軌道の距離と天体の平均半径に同じ縮尺を使っています。1 AU<button type="button" class="term" data-term="au" aria-label="用語の説明: 天文単位" aria-haspopup="dialog">?</button> は約1億4,960万 km です。接近時は天体を拡大せず、カメラとの距離を変えています。8惑星には観測画像をもとにした地図を使い、金星の未観測部分は画像生成AIで補完しています。地球の雲・環・大気・星雲などは観察用の描画です。接近時に流れる塵や小石は観察用の演出で、実寸・実際の密度ではありません。</p>
@@ -160,6 +208,6 @@
     <p id="term-text" class="dialog-copy"></p>
     <p class="term-source"><a id="term-source" href="#" target="_blank" rel="noopener" hidden>出典</a></p>
   </dialog>
-  <script type="module" src="./app.mjs?v=20261204-interior2"></script>
+  <script type="module" src="./app.mjs?v=20261205-phase1"></script>
 </body>
 </html>
