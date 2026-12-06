@@ -245,13 +245,13 @@ test('app13 の全モジュールと index.html が禁止語・localStorage を�
     for (const match of source.matchAll(/from\s+'([^']+)'/g)) {
       const spec = match[1];
       if (!spec.startsWith('.')) continue;
-      assert.equal(spec, `${spec.replace(/[?#].*$/, '')}?v=20261206-geocentric`, `${file} の import 版指定が不一致: ${spec}`);
+      assert.equal(spec, `${spec.replace(/[?#].*$/, '')}?v=20261206-phase4`, `${file} の import 版指定が不一致: ${spec}`);
     }
   }
 
   const html = readFileSync(join(APP, 'index.html'), 'utf8');
-  assert.match(html, /href="\.\/app\.css\?v=20261206-geocentric"/);
-  assert.match(html, /src="\.\/app\.mjs\?v=20261206-geocentric"/);
+  assert.match(html, /href="\.\/app\.css\?v=20261206-phase4"/);
+  assert.match(html, /src="\.\/app\.mjs\?v=20261206-phase4"/);
 });
 
 test('真上ビューに実暦・望遠鏡チップと実暦パネルがある', () => {

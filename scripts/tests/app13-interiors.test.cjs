@@ -270,7 +270,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const APP_DIR = path.join(__dirname, '..', '..', 'site', 'app13');
-const VERSION_QUERY = 'v=20261206-geocentric';
+const VERSION_QUERY = 'v=20261206-phase4';
 const RELATIVE_SPEC = /(['"])(\.\/[A-Za-z0-9._-]+\.mjs)(\?[^'"]*)?\1/g;
 
 test('すべての相対 import に同一の ?v= が付いている', () => {
@@ -292,6 +292,6 @@ test('すべての相対 import に同一の ?v= が付いている', () => {
 
 test('index.html は css と app.mjs を同一バージョンで読み込む', () => {
   const html = fs.readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
-  assert.match(html, /href="\.\/app\.css\?v=20261206-geocentric"/);
-  assert.match(html, /src="\.\/app\.mjs\?v=20261206-geocentric"/);
+  assert.match(html, /href="\.\/app\.css\?v=20261206-phase4"/);
+  assert.match(html, /src="\.\/app\.mjs\?v=20261206-phase4"/);
 });

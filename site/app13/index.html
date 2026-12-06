@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#080b18">
   <title>星巡り — 幻想太陽系</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./app.css?v=20261206-geocentric">
+  <link rel="stylesheet" href="./app.css?v=20261206-phase4">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
@@ -24,7 +24,12 @@
         <span class="emblem" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="7"/><ellipse cx="16" cy="16" rx="14" ry="5" transform="rotate(-33 16 16)"/><circle cx="25" cy="8" r="2" class="emblem-dot"/></svg></span>
         <span><b>星巡り</b><small>SOLAR EXPLORER</small></span>
       </a>
-      <div class="top-actions">
+      <div class="top-actions topbar-actions">
+        <button id="snapshot-btn" class="chip snapshot-btn" type="button" aria-label="観測スナップショットを撮影">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h3l1.4-2h7.2L17 8h3v11H4V8Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="13" r="3.4" stroke="currentColor" stroke-width="1.6"/></svg>
+          <span>撮影</span>
+        </button>
+        <button id="mission-open" class="chip mission-open" type="button" aria-haspopup="dialog">ミッション<span id="mission-badge" class="mission-badge">0/10</span></button>
         <button id="help-open" class="chip icon-chip" type="button" aria-label="観察方法とモデルの説明">?</button>
       </div>
     </header>
@@ -45,6 +50,9 @@
           <button id="kepler-toggle" class="chip" type="button" aria-pressed="false">面積速度</button>
           <button id="ephemeris-toggle" class="chip" type="button" aria-pressed="false">実暦</button>
           <button id="telescope-toggle" class="chip" type="button" aria-pressed="false">望遠鏡</button>
+        </div>
+        <div class="hero-extra-actions">
+          <button id="small-bodies-toggle" class="chip chip-wide" type="button" aria-pressed="false">準惑星・小惑星帯・ハレー彗星</button>
         </div>
       </div>
       <div class="chart-shell">
@@ -156,6 +164,27 @@
         </div>
         <p id="geocentric-note" class="overview-readout"></p>
         <p class="overview-note">現代の軌道計算を地球基準へ座標変換した軌跡です</p>
+      </section>
+
+      <section id="small-bodies-panel" class="overview-panel small-bodies-panel" aria-label="準惑星・小惑星帯・ハレー彗星" hidden>
+        <div class="overview-panel-head">
+          <h3>準惑星・小惑星帯・ハレー彗星</h3>
+          <button class="chip icon-chip" type="button" data-close aria-label="小天体パネルを閉じる">×</button>
+        </div>
+        <div class="sb-toggles" role="group" aria-label="表示する小天体">
+          <button id="sb-belt-toggle" class="chip" type="button" aria-pressed="true">小惑星帯</button>
+          <button id="sb-orbits-toggle" class="chip" type="button" aria-pressed="true">軌道線</button>
+          <button id="sb-outer-toggle" class="chip" type="button" aria-pressed="true">外縁まで引く</button>
+        </div>
+        <div class="sb-targets" role="group" aria-label="小天体へ接近">
+          <button id="sb-go-ceres" class="chip" type="button">ケレス</button>
+          <button id="sb-go-pluto" class="chip" type="button">冥王星</button>
+          <button id="sb-go-halley" class="chip" type="button">ハレー彗星</button>
+        </div>
+        <button id="sb-halley-perihelion" class="chip sb-gold" type="button">近日点（尾が最大）へ</button>
+        <p id="sb-halley-status" class="overview-readout">-</p>
+        <p class="overview-note">彗星の尾は太陽風と光の圧力で太陽と反対側へ押し流されます。見やすさのため長さと明るさを強調しています。</p>
+        <button id="sb-off" class="chip" type="button">表示をOFF</button>
       </section>
     </section>
 
@@ -359,14 +388,36 @@
       <p>接近中は「名所ピン」で代表的な地形の位置を表示し、ピンを押すと短い解説を読めます。位置は代表的な座標で、細かな位置とは異なります。「地球と比較」は比較相手を選べ、観察中の天体と別の天体を同じ縮尺で並べます。比較用の天体は大きさを見るための表示で、実際の位置関係を示すものではありません。</p>
       <h3>もしこの星に立ったら</h3>
       <p>「立ったら体感」を押すと、体重と年齢から、その天体での重さ・ジャンプの高さ・公転年齢・1日の長さを計算します。表面重力と脱出速度は NASA・JPL の公表値による代表値です。ガス惑星は1気圧の雲頂、太陽は光球での値で、実際に立つことはできません。フォボスのように重力が極端に小さい天体では、強く跳ぶと脱出速度に近づくことを注記します。内部観察とは同時に表示されません。</p>
+      <h3>探査ミッション帳・撮影</h3>
+      <p>画面右上の「撮影」で、いま見ている太陽系や天体を日時・距離の刻印つき画像として保存できます。一時停止中でも撮影できます。「ミッション」を押すと10個の探査ミッションを確認でき、接近観察や比較、内部観察、望遠鏡、地球中心、面積速度、ハレー彗星、撮影などの操作で自動的に達成されます。達成状況はこのページを開いている間だけ保持され、共用端末でも次に使う人へ残りません。</p>
+      <h3>準惑星・小惑星帯・ハレー彗星</h3>
+      <p>真上ビューの「準惑星・小惑星帯・ハレー彗星」を押すと、火星と木星の間に広がる小惑星帯、準惑星のケレスと冥王星、周期彗星のハレー彗星を重ねて表示します。小惑星帯は点の集まりで、密度と大きさは見やすさのための演出です。ハレー彗星は太陽に近づくとコマと尾が伸び、尾は太陽と反対側へ向きます。「近日点（尾が最大）へ」で尾が最も長く見える時刻と位置へ移動します。接近中は拡大しすぎないよう、尾の長さと明るさを強調しています。</p>
       <h3>科学モデルと演出</h3>
-      <p>軌道は、ケプラーの法則<button type="button" class="term" data-term="kepler" aria-label="用語の説明: ケプラーの法則" aria-haspopup="dialog">?</button>が示すとおり、太陽を焦点とする楕円軌道<button type="button" class="term" data-term="ellipse" aria-label="用語の説明: 楕円軌道" aria-haspopup="dialog">?</button>です。離心率<button type="button" class="term" data-term="eccentricity" aria-label="用語の説明: 離心率" aria-haspopup="dialog">?</button>・軌道傾斜<button type="button" class="term" data-term="inclination" aria-label="用語の説明: 軌道傾斜" aria-haspopup="dialog">?</button>・公転周期を反映していますが、初期配置は演出用で、惑星同士の重力や正確な暦は再現しません。自転は恒星に対する周期の近似、惑星の傾きは公転面に対する概略です。20日/秒・100日/秒では自転も同じ倍率で速くなり、目で追えない場合があります。</p>
+      <p>軌道は、ケプラーの法則<button type="button" class="term" data-term="kepler" aria-label="用語の説明: ケプラーの法則" aria-haspopup="dialog">?</button>が示すとおり、太陽を一方の中心に置く楕円軌道<button type="button" class="term" data-term="ellipse" aria-label="用語の説明: 楕円軌道" aria-haspopup="dialog">?</button>です。離心率<button type="button" class="term" data-term="eccentricity" aria-label="用語の説明: 離心率" aria-haspopup="dialog">?</button>・軌道傾斜<button type="button" class="term" data-term="inclination" aria-label="用語の説明: 軌道傾斜" aria-haspopup="dialog">?</button>・公転周期を反映していますが、初期配置は演出用で、惑星同士の重力や正確な暦は再現しません。自転は恒星に対する周期の近似、惑星の傾きは公転面に対する概略です。20日/秒・100日/秒では自転も同じ倍率で速くなり、目で追えない場合があります。</p>
       <p>軌道の距離と天体の平均半径に同じ縮尺を使っています。1 AU<button type="button" class="term" data-term="au" aria-label="用語の説明: 天文単位" aria-haspopup="dialog">?</button> は約1億4,960万 km です。接近時は天体を拡大せず、カメラとの距離を変えています。8惑星には観測画像をもとにした地図を使い、金星の未観測部分は画像生成AIで補完しています。地球の雲・環・大気・星雲などは観察用の描画です。接近時に流れる塵や小石は観察用の演出で、実寸・実際の密度ではありません。</p>
       <p>右下の「地球と比較」を押すと、対象の右側に半透明の地球を同じ縮尺で並べ、大きさを見比べられます。この地球の位置は大きさを比べるための表示で、実際の位置関係や距離を示すものではありません。対象が小さいときやスマートフォンでは、両方が収まるように視点を引きます。</p>
       <p>衛星も同じ縮尺です。惑星の周りの軌道は平均値を使った近似で、初期位置は演出用です。日食・月食や公転面の長期変化は再現しません。衛星の接近ビューでは、観測画像を基に、欠損した範囲だけを画像生成AI（OpenAI）で補っています。「観察メモ」の地図で、観測画像を使った範囲と補完した範囲を確認できます。ネレイドは地形を判別できる写真がないため全面が生成画像です。</p>
       <p><a href="../credits.html#solar-references">天体データの出典・クレジット</a></p>
     </div>
   </dialog>
+  <dialog id="mission-dialog" class="dialog mission-dialog" aria-labelledby="mission-title">
+    <div class="dialog-head">
+      <div><p class="eyebrow">MISSION LOG</p><h2 id="mission-title">探査ミッション帳</h2></div>
+      <form method="dialog"><button id="mission-close" class="chip icon-chip" aria-label="ミッション帳を閉じる">×</button></form>
+    </div>
+    <div class="mission-summary">
+      <div class="mission-rank-box">
+        <span id="mission-rank" class="mission-rank">見習い観測員</span>
+        <p id="mission-progress-text" class="mission-progress-text">0 / 10 達成</p>
+        <div class="mission-progress" role="presentation"><i id="mission-progress-fill"></i></div>
+      </div>
+      <p id="mission-visit-summary" class="mission-visit-summary"></p>
+    </div>
+    <div id="mission-list" class="mission-list"></div>
+    <p class="mission-note">※達成記録はこのページを開いている間だけ保持されます。</p>
+  </dialog>
+  <div id="mission-toast" class="mission-toast" role="status" aria-live="polite" hidden></div>
+  <div id="snapshot-flash" class="snapshot-flash" aria-hidden="true"></div>
   <dialog id="term-dialog" aria-labelledby="term-title">
     <div class="dialog-head">
       <h2 id="term-title"></h2>
@@ -375,6 +426,6 @@
     <p id="term-text" class="dialog-copy"></p>
     <p class="term-source"><a id="term-source" href="#" target="_blank" rel="noopener" hidden>出典</a></p>
   </dialog>
-  <script type="module" src="./app.mjs?v=20261206-geocentric"></script>
+  <script type="module" src="./app.mjs?v=20261206-phase4"></script>
 </body>
 </html>

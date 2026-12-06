@@ -1,7 +1,7 @@
 // 光速パルス・移動時間メーター・ケプラー第2法則・真上3Dチルトの純粋計算。
 // Three.js に依存せず、天体データ（bodies.mjs）だけを参照する。
 // 距離は軌道要素から求めた3Dユークリッド距離 [AU] を使う。
-import { AU_KM, BODIES, positionAt, RAD } from './bodies.mjs?v=20261206-geocentric';
+import { AU_KM, BODIES, positionAt, RAD } from './bodies.mjs?v=20261206-phase4';
 
 // 光速 [km/s]（定義値）。
 export const LIGHT_KM_PER_SEC = 299792.458;

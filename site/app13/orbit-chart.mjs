@@ -1,5 +1,5 @@
-import { BODIES, TAU, orbitalPoint, positionAt } from './bodies.mjs?v=20261206-geocentric';
-import { chartProjection } from './views.mjs?v=20261206-geocentric';
+import { BODIES, TAU, orbitalPoint, positionAt } from './bodies.mjs?v=20261206-phase4';
+import { chartProjection } from './views.mjs?v=20261206-phase4';
 
 const element = (name, attrs = {}) => {
   const node = document.createElementNS('http://www.w3.org/2000/svg', name);
@@ -17,8 +17,10 @@ export function createOrbitChart(svg, frame, zoom) {
   const paths = element('g', { class: 'chart-paths' });
   const labels = element('g', { class: 'chart-labels' });
   const dots = element('g', { class: 'chart-dots' });
+  const smallLayer = element('g', { class: 'small-bodies-layer' });
+  smallLayer.setAttribute('hidden', '');
   guide.append(crossX, crossY, bar, measure);
-  svg.append(guide, paths, labels, dots);
+  svg.append(guide, paths, labels, dots, smallLayer);
   const items = BODIES.map((body, i) => {
     const path = i === 0 ? undefined : element('path');
     if (path) {
@@ -102,14 +104,15 @@ export function createOrbitChart(svg, frame, zoom) {
   // In 3D mode coordinates come directly from the render camera, not the
   // fallback orbit diagram. Dots and text are screen-size annotations only.
   // geocentric の間は太陽中心の平面ガイド（十字・AU バー）を隠す。
-  function present(positions, { overview, opacity, target, moving, geocentric }) {
+  function present(positions, { overview, opacity, target, moving, geocentric, smallBodies }) {
     if (!projection) return;
     guide.style.display = overview && !moving && !geocentric ? '' : 'none';
     const [cx, cy] = positions[0] || projectFlat([0, 0, 0]);
     labels.style.opacity = dots.style.opacity = opacity;
     items.forEach(({ body, leader, label, dot }, i) => {
       const mark = positions[i];
-      const show = opacity > .015 && mark && (!overview || !inner || i <= 4)
+      // 地球中心モードでは広域カメラで外惑星まで映るので、内惑星限定を解除する。
+      const show = opacity > .015 && mark && (!overview || !inner || geocentric || i <= 4)
         && (!target || body.id === target)
         && mark[0] >= -6 && mark[0] <= width + 6 && mark[1] >= -6 && mark[1] <= height + 6;
       for (const node of [leader, label, dot]) node.style.display = show ? '' : 'none';
@@ -138,6 +141,39 @@ export function createOrbitChart(svg, frame, zoom) {
       assign(label, { x: lx, y: ly + 4, 'text-anchor': left ? 'end' : 'start' });
       assign(leader, { x1: x, y1: y, x2: lx + (left ? 4 : -4), y2: ly });
     });
+    presentSmallBodies(smallBodies, { overview, opacity });
+  }
+
+  // 小天体は 3D カメラの投影結果（screen）をそのまま使い、画面内だけ点とラベルを出す。
+  // screen が無い 2D フォールバック時のみ projectFlat で投影する。
+  function presentSmallBodies(list, { overview, opacity }) {
+    if (!list || !list.length || !overview || opacity <= .015) {
+      smallLayer.replaceChildren();
+      smallLayer.setAttribute('hidden', '');
+      return;
+    }
+    smallLayer.removeAttribute('hidden');
+    const nodes = [];
+    for (const item of list) {
+      // screen === null はカメラ背面。奥行きの外にあるので描かない。
+      if (item.screen === null) continue;
+      const [x, y] = item.screen ?? projectFlat(item.au);
+      if (x < -8 || x > width + 8 || y < -8 || y > height + 8) continue;
+      const dot = element('circle', { cx: x.toFixed(2), cy: y.toFixed(2), r: 2.4 });
+      dot.style.fill = item.accent || '#d8c8a8';
+      dot.style.opacity = String(0.85 * opacity);
+      // 画面右端では見切れないよう、ラベルを左側へ振り向ける。
+      const left = x > width - 86;
+      const label = element('text', {
+        x: (left ? x - 7 : x + 7).toFixed(2), y: (y + 3.4).toFixed(2),
+        'text-anchor': left ? 'end' : 'start',
+      });
+      label.textContent = item.name;
+      label.style.fill = item.accent || '#d8c8a8';
+      label.style.opacity = String(0.72 * opacity);
+      nodes.push(dot, label);
+    }
+    smallLayer.replaceChildren(...nodes);
   }
 
   function setInner(value) {

@@ -1,27 +1,29 @@
 import * as THREE from 'three';
-import { BODIES, SCENE_UNITS_PER_AU, setPositionProvider } from './bodies.mjs?v=20261206-geocentric';
-import { MOONS } from './moons.mjs?v=20261206-geocentric';
-import { makeSky } from './sky.mjs?v=20261206-geocentric';
-import { createWorld } from './world.mjs?v=20261206-geocentric';
-import { makeDust } from './dust.mjs?v=20261206-geocentric';
-import { makePlanetMaps } from './planet-maps.mjs?v=20261206-geocentric';
+import { BODIES, SCENE_UNITS_PER_AU, setPositionProvider } from './bodies.mjs?v=20261206-phase4';
+import { MOONS } from './moons.mjs?v=20261206-phase4';
+import { makeSky } from './sky.mjs?v=20261206-phase4';
+import { createWorld } from './world.mjs?v=20261206-phase4';
+import { makeDust } from './dust.mjs?v=20261206-phase4';
+import { makePlanetMaps } from './planet-maps.mjs?v=20261206-phase4';
 import {
   dateToJ2000Days, formatCalendarDate, formatIsoDate, realPositionAt,
-} from './ephemeris.mjs?v=20261206-geocentric';
+} from './ephemeris.mjs?v=20261206-phase4';
 import {
   TELESCOPE_TARGETS, computeMinimapLayout, computeTelescopeView, sampleGeocentricTrack,
-} from './telescope-math.mjs?v=20261206-geocentric';
+} from './telescope-math.mjs?v=20261206-phase4';
 import {
   easedTravel, observationDistance, orbitAngles, orbitDirection, orbitPitchBounds, overheadPose, satelliteTransferPoint, travelDistance,
-} from './views.mjs?v=20261206-geocentric';
-import { comparisonBodyCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261206-geocentric';
-import { createEarthComparison } from './comparison.mjs?v=20261206-geocentric';
-import { approachStreak } from './dust-field.mjs?v=20261206-geocentric';
-import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261206-geocentric';
-import { LIGHT_PULSE_MAX_AU, computeOverviewTiltPose, lightPulseRadiusAU } from './light-travel.mjs?v=20261206-geocentric';
-import { GEOCENTRIC_PRESETS, geocentricPresetFor } from './geocentric-orbits.mjs?v=20261206-geocentric';
-import { hasLandmarks } from './landmarks-data.mjs?v=20261206-geocentric';
-import { projectLandmarks } from './landmarks.mjs?v=20261206-geocentric';
+} from './views.mjs?v=20261206-phase4';
+import { comparisonBodyCaption, comparisonDistance, comparisonLayout } from './comparison-layout.mjs?v=20261206-phase4';
+import { createEarthComparison } from './comparison.mjs?v=20261206-phase4';
+import { approachStreak } from './dust-field.mjs?v=20261206-phase4';
+import { CUT_HALF_ANGLE, computeCutYaw, hasInterior, interiorFor, wrapAngle } from './interior-data.mjs?v=20261206-phase4';
+import { LIGHT_PULSE_MAX_AU, computeOverviewTiltPose, lightPulseRadiusAU } from './light-travel.mjs?v=20261206-phase4';
+import { GEOCENTRIC_PRESETS, geocentricPresetFor } from './geocentric-orbits.mjs?v=20261206-phase4';
+import { hasLandmarks } from './landmarks-data.mjs?v=20261206-phase4';
+import { projectLandmarks } from './landmarks.mjs?v=20261206-phase4';
+import { halleyPerihelionDays } from './small-bodies-data.mjs?v=20261206-phase4';
+import { composeSnapshotCanvas } from './snapshot.mjs?v=20261206-phase4';
 
 const up = new THREE.Vector3(0, 1, 0);
 const sunView = new THREE.Vector3(-15, 8.7, 14).normalize();
@@ -44,7 +46,7 @@ const COMPARISON_MAPS = {
 const ringInnerRatios = { saturn: 1.21 / 2.34, uranus: 1.53 / 2.03 };
 const ringColors = { saturn: '#e8d7ae', uranus: '#9fd6e0' };
 
-export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels, onOverviewState, onCompareChange, onLandmarksChange, onLandmarkPins, onEphemerisChange, onTelescopeState, onGeocentricChange) {
+export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels, onOverviewState, onCompareChange, onLandmarksChange, onLandmarkPins, onEphemerisChange, onTelescopeState, onGeocentricChange, onSmallBodiesChange, onMissionEvent) {
   const mission = $('mission'), stage = $('flight-view'), radar = $('radar'), back = $('overview-back');
   const coarse = matchMedia('(pointer: coarse)'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ alpha: false, antialias: true });
@@ -124,6 +126,13 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   let telescopeTargetId = 'venus';
   let nextTelescopeNotify = 0;
   const telescopeTrackCache = { key: '', value: null };
+  // 小天体レイヤーの状態。outerZoom は全軌道表示のときのカメラ高度の倍率。
+  let smallBodiesOn = false;
+  const smallBodyOptions = { belt: true, orbits: true, outerZoom: true };
+  let smallBodySignature = '';
+  let saturnEdgeNotified = false;
+  let nextSmallBodiesNotify = 0;
+  let pendingSnapshot = null;
 
   // 実暦モードの状態スナップショット。
   function ephemerisSnapshot() {
@@ -477,6 +486,73 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     return geocentricSnapshot();
   }
 
+  // ---- 小天体レイヤー ----
+  function smallBodySnapshot() {
+    const state = world?.getSmallBodiesState?.() ?? {};
+    return {
+      on: smallBodiesOn,
+      belt: smallBodyOptions.belt,
+      orbits: smallBodyOptions.orbits,
+      outerZoom: smallBodyOptions.outerZoom,
+      halley: state.halley ?? null,
+      count: state.count ?? 0,
+    };
+  }
+
+  function notifySmallBodies(force = false) {
+    const state = smallBodySnapshot();
+    const signature = JSON.stringify(state);
+    if (!force && signature === smallBodySignature) return state;
+    smallBodySignature = signature;
+    onSmallBodiesChange?.(state);
+    return state;
+  }
+
+  function smallBodiesNeedOuterZoom() {
+    return smallBodiesOn && smallBodyOptions.outerZoom && !chart.inner() && !geocentric.enabled;
+  }
+
+  function setSmallBodies(on, opts = {}) {
+    const next = Boolean(on);
+    const beforeZoom = smallBodiesNeedOuterZoom();
+    if (opts.belt !== undefined) smallBodyOptions.belt = Boolean(opts.belt);
+    if (opts.orbits !== undefined) smallBodyOptions.orbits = Boolean(opts.orbits);
+    if (opts.outerZoom !== undefined) smallBodyOptions.outerZoom = Boolean(opts.outerZoom);
+    smallBodiesOn = next;
+    const heightChanged = beforeZoom !== smallBodiesNeedOuterZoom();
+    world?.setSmallBodies?.(smallBodiesOn, {
+      belt: smallBodyOptions.belt, orbits: smallBodyOptions.orbits,
+      geocentric: geocentric.enabled,
+    });
+    if (mode === 'overview') {
+      updateOverviewPoint();
+      if (heightChanged && !reduced.matches) {
+        zoom = { from: cameraAU.clone(), elapsed: 0, duration: 1.2 };
+      }
+    }
+    return notifySmallBodies(true);
+  }
+
+  function getSmallBodiesState() {
+    return smallBodySnapshot();
+  }
+
+  // ハレー彗星の近日点へ。実暦では 1986 年 2 月 9 日を使う。
+  function jumpHalleyPerihelion() {
+    if (!active) return smallBodySnapshot();
+    setSmallBodies(true, { belt: true, orbits: true });
+    if (ephemerisOn) {
+      setEphemerisDate('1986-02-09');
+    } else {
+      days = halleyPerihelionDays(false);
+      updateElapsedReadout();
+    }
+    // 真上ビューのまま時刻を進め、次フレームの world.place で尾を伸ばす。
+    notifySmallBodies(true);
+    onMissionEvent?.({ type: 'small-bodies-comet' });
+    return smallBodySnapshot();
+  }
+
   // 接近へ移るときは真上ビュー用の演出を解除する。
   function resetOverviewEffects() {
     const changed = overviewTiltDeg !== 0 || pulse.active || kepler.enabled || geocentric.enabled;
@@ -606,11 +682,17 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     const box = chart.frameBounds();
     if (box.width < 1 || box.height < 1) return;
     overviewAU.fromArray(overheadPose(width, height, box, camera.fov, inner));
+    // 小天体 ON かつ全軌道表示では、外縁の軌道まで画面に収まる高さへ広げる。
+    if (inner === false && smallBodiesOn && smallBodyOptions.outerZoom && !geocentric.enabled) {
+      overviewAU.y *= 1.42;
+    }
   }
 
-  function setDepth(distance, satellite = false) {
-    // Deimos has a mean radius of only ~0.00004 scene units.
-    const near = THREE.MathUtils.clamp(distance * .03, satellite ? .000001 : .0003, 2400);
+  function setDepth(distance, satellite = false, smallBody = false) {
+    // Deimos has a mean radius of only ~0.00004 scene units. Halley's nucleus
+    // is even smaller, so the near plane floor drops further for small bodies.
+    const floor = smallBody ? 1e-7 : satellite ? 1e-6 : .0003;
+    const near = THREE.MathUtils.clamp(distance * .03, floor, 2400);
     const far = Math.max(45000, cameraAU.length() * SCENE_UNITS_PER_AU + 36000);
     if (Math.abs(camera.near - near) > near * .001 || Math.abs(camera.far - far) > far * .001) {
       camera.near = near;
@@ -830,6 +912,9 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   function travelTo(id, edgeOn = false) {
     const model = world.target(id);
     if (!model || !active) return;
+    // 小天体を選んだら、レイヤーを自動でオンにして接近観察へ移る。
+    if (model.isSmallBody && !smallBodiesOn) setSmallBodies(true);
+    saturnEdgeNotified = false;
     resetInterior();
     const same = mode === 'follow' && visit?.model === model;
     const from = mode === 'follow' ? visit?.model : undefined;
@@ -1004,7 +1089,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       }
       camera.quaternion.copy(startRotation).slerp(lookingDown, easedTravel((progress - .15) / .85));
       orbitOpacity = initialOpacity + (1 - initialOpacity) * easedTravel((progress - .24) / .60);
-      setDepth((local ? cameraAU.distanceTo(bodyAU) : dist) * SCENE_UNITS_PER_AU, Boolean(model.parent));
+      setDepth((local ? cameraAU.distanceTo(bodyAU) : dist) * SCENE_UNITS_PER_AU, Boolean(model.parent), Boolean(model.isSmallBody));
       if (progress === 1) finishReturn();
       return;
     }
@@ -1018,7 +1103,9 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     } else {
       eye.y += .27;
     }
-    const distance = observationDistance(model.viewingRadius ?? model.radius, rings, camera.aspect, camera.fov) / SCENE_UNITS_PER_AU;
+    const distance = model.isSmallBody && model.body.id === 'halley'
+      ? model.viewingRadius * 10.5 / SCENE_UNITS_PER_AU
+      : observationDistance(model.viewingRadius ?? model.radius, rings, camera.aspect, camera.fov) / SCENE_UNITS_PER_AU;
     let dist = distance;
     eye.normalize();
     // Apply the manual orbit as an offset from this body's arrival pose.
@@ -1066,7 +1153,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     targetLook(model, rings);
     camera.quaternion.copy(startRotation).slerp(aimQuaternion, same ? e : easedTravel(progress / .52));
     orbitOpacity = mode === 'follow' ? 0 : initialOpacity * (1 - easedTravel((progress - .15) / .57));
-    setDepth(dist * SCENE_UNITS_PER_AU, Boolean(model.parent));
+    setDepth(dist * SCENE_UNITS_PER_AU, Boolean(model.parent), Boolean(model.isSmallBody));
     if (mode === 'travel' && progress === 1) {
       showMode('follow');
       $('announce').textContent = `${model.body.name}に到着しました。観察メモを開けます。`;
@@ -1085,8 +1172,20 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     });
     const moving = Boolean(zoom) || !overview || overviewTiltDeg > 0
       || geocentric.enabled || pendingGeocentric !== null;
+    // 小天体も 9 天体とまったく同じ 3D カメラ透視投影で画面座標へ落とす。
+    // 手計算の縮尺補正では斜め視点やズーム中に実際の位置から離れてしまう。
+    const smallBodyPositions = smallBodiesOn && !geocentric.enabled
+      ? (world.getSmallBodyPositions?.() ?? []).map(item => {
+        screen.copy(item.position).project(camera);
+        const mark = screen.z >= -1 && screen.z <= 1
+          ? [(screen.x + 1) * width / 2, (1 - screen.y) * height / 2]
+          : null;
+        return { ...item, screen: mark };
+      })
+      : null;
     chart.present(positions, { overview, opacity, moving, geocentric: geocentric.enabled,
-      target: mode === 'travel' && progress > .19 ? visit.model.body.id : undefined });
+      target: mode === 'travel' && progress > .19 ? visit.model.body.id : undefined,
+      smallBodies: smallBodyPositions });
   }
 
   function tuneQuality(elapsed) {
@@ -1166,7 +1265,12 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
         currentDays: days, trailMode: geocentric.trailMode, trailStartDays: geocentric.trailStartDays,
       },
     });
-    world.place(days, spinDays, cameraAU, orbitOpacity, visit?.model);
+    world.place(days, spinDays, cameraAU, orbitOpacity, visit?.model, ephemerisOn, geocentric.enabled);
+    // 土星の環がほぼ真横になった瞬間をミッション達成として一度だけ通知する。
+    if (mode === 'follow' && visit?.model?.body?.id === 'saturn' && visit.edgeOn && !saturnEdgeNotified) {
+      saturnEdgeNotified = true;
+      onMissionEvent?.({ type: 'saturn-edge' });
+    }
     // The dust field lives camera-relative: a +ΔAU camera step slides it the
     // other way. The previous frame is projected with last frame's view, so
     // orbit drags and body-follow motion do not need a rotation approximation.
@@ -1245,10 +1349,28 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     renderer.render(skyScene, skyCamera);
     renderer.clearDepth();
     renderer.render(scene, camera);
+    // 撮影予約は「描画直後の同一タスク」で 2D キャンバスへ合成する。
+    // preserveDrawingBuffer に頼らず、必ず実画面を写せる。
+    if (pendingSnapshot) {
+      const request = pendingSnapshot;
+      pendingSnapshot = null;
+      const meta = getSnapshotMeta();
+      let canvas = null;
+      try {
+        canvas = composeSnapshotCanvas(renderer.domElement, meta);
+      } catch (error) {
+        console.warn('Solar Explorer: スナップショットの合成に失敗しました', error);
+      }
+      request.resolve({ canvas, meta });
+    }
     // Ready for next frame's streak comparison.
     prevViewProjection.copy(currentViewProjection);
     if (time >= nextChart) { updateMarkers(); nextChart = time + 25; }
     if (time >= nextOverviewNotify) { notifyOverview(); nextOverviewNotify = time + 140; }
+    if (smallBodiesOn && time >= nextSmallBodiesNotify) {
+      notifySmallBodies();
+      nextSmallBodiesNotify = time + 400;
+    }
     if (mode === 'telescope' && time >= nextTelescopeNotify) {
       notifyTelescope();
       nextTelescopeNotify = time + 120;
@@ -1371,6 +1493,57 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   }
 
   $('time-rate').addEventListener('change', event => { rate = Number(event.target.value); });
+
+  // ---- 観測スナップショット ----
+  function getSnapshotMeta() {
+    const small = Boolean(mode === 'follow' && visit?.model?.isSmallBody);
+    let bodyId = '', bodyName = '', bodyEn = '';
+    if (mode === 'follow' && visit) {
+      bodyId = visit.model.body.id;
+      bodyName = visit.model.body.name;
+      bodyEn = visit.model.body.en || '';
+    } else if (mode === 'telescope') {
+      bodyId = telescopeTargetId;
+      bodyName = bodyById.get(telescopeTargetId)?.name || '';
+      bodyEn = bodyById.get(telescopeTargetId)?.en || '';
+    } else if (mode === 'overview' && geocentric.enabled) {
+      bodyId = geocentric.bodyId;
+      bodyName = geocentricPresetFor(geocentric.bodyId)?.name || '';
+      bodyEn = bodyById.get(geocentric.bodyId)?.en || '';
+    }
+    const distanceAU = mode === 'follow' ? cameraAU.distanceTo(bodyAU) : null;
+    const distanceKm = Number.isFinite(distanceAU) ? distanceAU * 149597870.7 : null;
+    let shotMode = mode;
+    if (small) shotMode = 'comet';
+    if (mode === 'follow' && interiorOn) shotMode = 'interior';
+    if (mode === 'overview' && geocentric.enabled) shotMode = 'geocentric';
+    return {
+      mode: shotMode,
+      bodyId,
+      bodyName,
+      bodyEn,
+      isSmallBody: small,
+      distanceAU,
+      distanceKm,
+      calendarLabel: ephemerisOn ? formatCalendarDate(days) : '',
+      elapsedDays: days,
+      ephemerisOn,
+      compareName: compareOn ? compareSnapshot().compareName : '',
+      interiorOn: interiorOn && mode === 'follow',
+      smallBodiesOn,
+      geocentricTargetName: geocentric.enabled ? geocentricPresetFor(geocentric.bodyId)?.name || '' : '',
+      telescopeTargetName: mode === 'telescope' ? bodyById.get(telescopeTargetId)?.name || '' : '',
+      title: bodyName,
+      en: bodyEn,
+      subtitle: shotMode === 'comet' ? '小天体ビュー' : '',
+    };
+  }
+
+  function captureSnapshot() {
+    if (!active) return Promise.resolve({ canvas: null, meta: getSnapshotMeta() });
+    return new Promise(resolve => { pendingSnapshot = { resolve }; });
+  }
+
   chart.useScene();
   resize();
   // 初期カメラは既定の内惑星拡大に合わせて置く。
@@ -1412,6 +1585,11 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     enterTelescope,
     exitTelescope,
     setTelescopeTarget,
+    setSmallBodies,
+    getSmallBodiesState,
+    jumpHalleyPerihelion,
+    captureSnapshot,
+    getSnapshotMeta,
     get telescopeState() { return telescopeSnapshot(); },
     get timeRate() { return rate; },
     get timePaused() { return paused; },

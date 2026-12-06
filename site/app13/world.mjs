@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261206-geocentric';
-import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261206-geocentric';
-import { createMoonModels } from './moon-models.mjs?v=20261206-geocentric';
-import { createCutawayCap } from './interiors.mjs?v=20261206-geocentric';
-import { interiorFor } from './interior-data.mjs?v=20261206-geocentric';
-import { createGuides } from './guides.mjs?v=20261206-geocentric';
-import { createOverviewEffects } from './overview-effects.mjs?v=20261206-geocentric';
+import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261206-phase4';
+import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261206-phase4';
+import { createMoonModels } from './moon-models.mjs?v=20261206-phase4';
+import { createCutawayCap } from './interiors.mjs?v=20261206-phase4';
+import { interiorFor } from './interior-data.mjs?v=20261206-phase4';
+import { createGuides } from './guides.mjs?v=20261206-phase4';
+import { createOverviewEffects } from './overview-effects.mjs?v=20261206-phase4';
+import { createSmallBodies } from './small-bodies.mjs?v=20261206-phase4';
 
 const noiseSource = /* glsl */`
 float hash(vec3 p) {
@@ -414,6 +415,8 @@ export function createWorld(scene) {
   let interiorClock = 0;
   const moons = createMoonModels(scene, models, sunPosition);
   const guides = createGuides(scene, models, moons);
+  // 準惑星・小惑星帯・ハレー彗星の描画。targets には models と別枠で登録する。
+  const smallBodies = createSmallBodies(scene, tracks, sunPosition);
   // 真上ビューの演出（光速パルス・ケプラー扇形）は太陽中心の tracks に置く。
   const overviewEffects = createOverviewEffects();
   tracks.add(overviewEffects.group);
@@ -421,7 +424,10 @@ export function createWorld(scene) {
   scene.add(overviewEffects.geocentricGroup);
   const earthModel = models.find(model => model.body.id === 'earth');
   let geocentricOn = false;
-  const targets = new Map([...models, ...moons.models].map(model => [model.body.id, model]));
+  let lastEphemerisOn = false;
+  const targets = new Map(
+    [...models, ...moons.models, ...smallBodies.models].map(model => [model.body.id, model]),
+  );
   const localAxis = new THREE.Vector3(0, 1, 0), inverseTilt = new THREE.Quaternion();
   const sunRadius = models[0].radius;
   halo.scale.setScalar(sunRadius / 15);
@@ -430,9 +436,11 @@ export function createWorld(scene) {
     sunPosition,
     target: id => targets.get(id),
     positionAt(model, days, out) {
+      if (model.isSmallBody) return smallBodies.positionAt(model, days, lastEphemerisOn, out);
       return model.parent ? moons.positionAt(model, days, out) : out.fromArray(positionAt(model.body, days));
     },
-    place(days, spinDays, cameraAU, orbitOpacity, focus) {
+    place(days, spinDays, cameraAU, orbitOpacity, focus, ephemerisOn = false, geocentricOn = false) {
+      lastEphemerisOn = ephemerisOn;
       sunPosition.copy(cameraAU).multiplyScalar(-SCENE_UNITS_PER_AU);
       tracks.position.copy(sunPosition);
       tracks.visible = orbitOpacity > .007;
@@ -485,6 +493,7 @@ export function createWorld(scene) {
       overviewEffects.geocentricGroup.position.copy(earthModel.position);
       moons.place(days, cameraAU, focus);
       guides.place(days, cameraAU, focus);
+      smallBodies.place(days, spinDays, cameraAU, orbitOpacity, ephemerisOn, geocentricOn);
       if (interiorState?.model && !interiorState.model.parent) {
         const target = interiorState.model;
         if (cap.group.parent !== target.axial) target.axial.add(cap.group);
@@ -547,9 +556,11 @@ export function createWorld(scene) {
       const sunDistance = camera.position.distanceTo(sunPosition) / sunRadius;
       halo.material.uniforms.close.value = 1 - THREE.MathUtils.smoothstep(sunDistance, 1.7, 7.7);
       halo.visible = sunDistance < 18.7;
+      smallBodies.updateEffects(time, camera);
     },
     setQuality(level) {
       moons.setQuality(level);
+      smallBodies.setQuality(level);
       models.forEach(model => {
         model.surface.geometry = level >= 2 ? sphere : lowSphere;
         for (const layer of [model.surface, model.haze, model.clouds]) {
@@ -571,11 +582,29 @@ export function createWorld(scene) {
       return guides.projectLabels(camera, width, height);
     },
     disposeMoons() { moons.dispose(); },
+    // 小天体レイヤーの表示切替。belt / orbits は個別に制御できる。
+    setSmallBodies(on, opts = {}) {
+      return smallBodies.setVisible(on, opts);
+    },
+    getSmallBodyPositions() {
+      return smallBodies.models.map(model => ({
+        id: model.body.id,
+        name: model.body.name,
+        au: [model.au.x, model.au.y, model.au.z],
+        // 画面側で惑星と同じ 3D カメラ投影に通せるよう、シーン座標も渡す。
+        position: model.position,
+        accent: model.body.accent || model.body.color,
+      }));
+    },
+    getSmallBodiesState() {
+      return smallBodies.getState();
+    },
     dispose() {
       cap?.dispose?.();
       guides.dispose();
       moons.dispose();
       overviewEffects.dispose();
+      smallBodies.dispose();
     },
   };
 }

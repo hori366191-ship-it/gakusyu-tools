@@ -1,22 +1,27 @@
-import { BODIES, readingsFor } from './bodies.mjs?v=20261206-geocentric';
-import { createOrbitChart } from './orbit-chart.mjs?v=20261206-geocentric';
-import { detailsFor } from './observations.mjs?v=20261206-geocentric';
-import { moonReadings, moonsOf, MOONS } from './moons.mjs?v=20261206-geocentric';
-import { moonMemos } from './moon-observations.mjs?v=20261206-geocentric';
-import { moonMapNote } from './moon-maps.mjs?v=20261206-geocentric';
-import { GLOSSARY } from './glossary.mjs?v=20261206-geocentric';
-import { interiorFor, hasInterior } from './interior-data.mjs?v=20261206-geocentric';
+import { BODIES, readingsFor } from './bodies.mjs?v=20261206-phase4';
+import { createOrbitChart } from './orbit-chart.mjs?v=20261206-phase4';
+import { detailsFor } from './observations.mjs?v=20261206-phase4';
+import { moonReadings, moonsOf, MOONS } from './moons.mjs?v=20261206-phase4';
+import { moonMemos } from './moon-observations.mjs?v=20261206-phase4';
+import { moonMapNote } from './moon-maps.mjs?v=20261206-phase4';
+import { GLOSSARY } from './glossary.mjs?v=20261206-phase4';
+import { interiorFor, hasInterior } from './interior-data.mjs?v=20261206-phase4';
 import {
   clampStandInput, computeStandMetrics, formatBrightnessRatio, formatJumpMeters,
   formatPlanetAge, formatSunRatio, formatWeightKg,
-} from './experience.mjs?v=20261206-geocentric';
+} from './experience.mjs?v=20261206-phase4';
 import {
   KEPLER_PRESETS, KEPLER_VIEW_SPEEDS, computeKeplerSectors, computeLiveKeplerSector,
   computeTravelTimes, formatDistanceAU, lightWaveEvents,
-} from './light-travel.mjs?v=20261206-geocentric';
-import { EPHEMERIS_EVENTS, formatIsoDate } from './ephemeris.mjs?v=20261206-geocentric';
-import { GEOCENTRIC_PRESETS, GEOCENTRIC_TARGET_IDS, geocentricPresetFor } from './geocentric-orbits.mjs?v=20261206-geocentric';
-import { TELESCOPE_PRESETS, TELESCOPE_TARGETS } from './telescope-math.mjs?v=20261206-geocentric';
+} from './light-travel.mjs?v=20261206-phase4';
+import { EPHEMERIS_EVENTS, formatIsoDate } from './ephemeris.mjs?v=20261206-phase4';
+import { GEOCENTRIC_PRESETS, GEOCENTRIC_TARGET_IDS, geocentricPresetFor } from './geocentric-orbits.mjs?v=20261206-phase4';
+import { TELESCOPE_PRESETS, TELESCOPE_TARGETS } from './telescope-math.mjs?v=20261206-phase4';
+import { createMissionTracker } from './missions.mjs?v=20261206-phase4';
+import {
+  SMALL_BODY_BY_ID, smallBodyPositionAt, smallBodyReadings,
+} from './small-bodies-data.mjs?v=20261206-phase4';
+import { buildSnapshotFilename, downloadSnapshotCanvas } from './snapshot.mjs?v=20261206-phase4';
 
 const $ = id => document.getElementById(id);
 const learn = $('learn-dialog'), help = $('help-dialog');
@@ -75,6 +80,19 @@ let overviewState = {
 let pulseSpeed = 60;
 let openPanel = '';
 const INNER_KEPLER_BODIES = ['mercury', 'venus', 'earth', 'mars'];
+
+// 小天体レイヤーと探査ミッション帳の UI 状態。
+const smallBodiesToggle = $('small-bodies-toggle');
+const smallBodiesPanel = $('small-bodies-panel');
+const sbBeltToggle = $('sb-belt-toggle'), sbOrbitsToggle = $('sb-orbits-toggle');
+const sbOuterToggle = $('sb-outer-toggle');
+const snapshotBtn = $('snapshot-btn'), snapshotFlash = $('snapshot-flash');
+const missionDialog = $('mission-dialog'), missionList = $('mission-list');
+const missionBadge = $('mission-badge'), missionToast = $('mission-toast');
+const missionTracker = createMissionTracker();
+let missionToastTimer = 0;
+let smallBodiesState = { on: false, belt: true, orbits: true, outerZoom: true, halley: null };
+overviewPanels.smallBodies = smallBodiesPanel;
 
 // 地球中心（天動説視点）の UI 状態。
 // 既定の軌跡は「今から描く（live）」。pending は2段階遷移の第1段階を表す。
@@ -269,14 +287,20 @@ function renderStand() {
     : '地球から見た太陽を基準にした見かけの大きさ';
 }
 
+// 小天体の観察中かどうか。惑星・衛星向けの操作を出さないための判定。
+function observingSmallBody() {
+  return Boolean(SMALL_BODY_BY_ID[flight?.observation()?.id]);
+}
+
 // ガイドの状態をボタンへ反映する（viewer から通知される）。
 function syncGuides(state) {
   const supported = Boolean(state?.supported ?? flight?.guides?.supported);
   const on = supported && Boolean(state?.on);
-  guideToggle.hidden = !supported;
+  const small = observingSmallBody();
+  guideToggle.hidden = small || !supported;
   guideToggle.setAttribute('aria-pressed', String(on));
   guideToggle.textContent = on ? 'ガイドを閉じる' : '物理ガイド';
-  standToggle.hidden = !supported;
+  standToggle.hidden = small || !supported;
   if (!supported) renderGuideLabels([]);
 }
 
@@ -783,7 +807,197 @@ function renderDetails(entry) {
   host.append(note);
 }
 
+// ---- 探査ミッション帳 ----
+function showMissionToast(missions) {
+  if (!missionToast || !missions.length) return;
+  missionToast.textContent = `達成: ${missions.map(mission => mission.title).join(' / ')}`;
+  missionToast.hidden = false;
+  missionToast.classList.remove('is-open');
+  void missionToast.offsetWidth;
+  missionToast.classList.add('is-open');
+  clearTimeout(missionToastTimer);
+  missionToastTimer = setTimeout(() => {
+    missionToast.hidden = true;
+    missionToast.classList.remove('is-open');
+  }, 3800);
+}
+
+function recordMission(event) {
+  const newly = missionTracker.record(event);
+  if (newly.length) {
+    renderMission();
+    showMissionToast(newly);
+  }
+  return newly;
+}
+
+function runMissionAction(action) {
+  if (missionDialog.open) missionDialog.close();
+  if (!action) return;
+  switch (action.type) {
+    case 'travel': flight?.travelTo(action.target); break;
+    case 'compare':
+      flight?.travelTo(action.target);
+      flight?.setComparisonTarget?.(action.compareWith);
+      break;
+    case 'interior': flight?.travelTo(action.target); break;
+    case 'telescope': flight?.enterTelescope?.(action.target); break;
+    case 'geocentric':
+      flight?.setGeocentricMode?.({ enabled: true, bodyId: action.target });
+      showOverviewPanel('geocentric');
+      break;
+    case 'kepler':
+      flight?.setKeplerMode?.({ enabled: true, bodyId: 'mercury' });
+      showOverviewPanel('kepler');
+      break;
+    case 'comet':
+      if (flight) flight.setSmallBodies(true);
+      flight?.travelTo('halley');
+      break;
+    case 'snapshot': takeSnapshot(); break;
+    default: break;
+  }
+}
+
+function renderMission() {
+  const summary = missionTracker.snapshot();
+  missionBadge.textContent = `${summary.completedCount}/${summary.total}`;
+  $('mission-rank').textContent = summary.rank.title;
+  $('mission-progress-text').textContent = `${summary.completedCount} / ${summary.total} 達成`;
+  $('mission-progress-fill').style.width = `${(summary.completedCount / summary.total) * 100}%`;
+  $('mission-visit-summary').textContent =
+    `訪問: 惑星 ${summary.visitedBodyCount}・衛星 ${summary.visitedMoonCount}・小天体 ${summary.visitedSmallCount}`;
+  missionList.replaceChildren(...summary.items.map(mission => {
+    const card = document.createElement('article');
+    card.className = mission.completed ? 'mission-card is-done' : 'mission-card';
+    const head = document.createElement('div');
+    head.className = 'mission-card-head';
+    const title = document.createElement('h3');
+    title.textContent = mission.title;
+    const tag = document.createElement('span');
+    tag.className = mission.completed ? 'mission-stamp' : 'mission-cat';
+    tag.textContent = mission.completed ? '達成' : mission.category;
+    head.append(title, tag);
+    const copy = document.createElement('p');
+    copy.textContent = mission.description;
+    card.append(head, copy);
+    if (!mission.completed) {
+      const hint = document.createElement('p');
+      hint.className = 'mission-hint';
+      hint.textContent = `ヒント: ${mission.hint}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chip mission-go';
+      button.textContent = mission.action.label;
+      button.addEventListener('click', () => runMissionAction(mission.action));
+      card.append(hint, button);
+    }
+    return card;
+  }));
+}
+
+// ---- 小天体レイヤー ----
+function syncSmallBodies(state) {
+  if (state) smallBodiesState = { ...smallBodiesState, ...state };
+  const on = Boolean(smallBodiesState.on);
+  smallBodiesToggle.setAttribute('aria-pressed', String(on));
+  sbBeltToggle.setAttribute('aria-pressed', String(smallBodiesState.belt !== false));
+  sbOrbitsToggle.setAttribute('aria-pressed', String(smallBodiesState.orbits !== false));
+  sbOuterToggle.setAttribute('aria-pressed', String(smallBodiesState.outerZoom !== false));
+  const halley = smallBodiesState.halley;
+  $('sb-halley-status').textContent = halley && Number.isFinite(halley.distanceAU)
+    ? `太陽からの距離 ${halley.distanceAU.toFixed(2)} AU — ${halley.statusLabel}`
+    : '小天体レイヤーを表示すると尾の状態が出ます。';
+}
+
+function applySmallBodies(next, opts = {}) {
+  const state = flight?.setSmallBodies?.(next, opts);
+  syncSmallBodies(state ?? { ...smallBodiesState, on: Boolean(next), ...opts });
+  return smallBodiesState;
+}
+
+function openSmallBodyMemo(body) {
+  const days = flight?.getDays?.() ?? 0;
+  const ephemerisOn = Boolean(flight?.getEphemerisState?.().on);
+  const position = smallBodyPositionAt(body, days, ephemerisOn);
+  $('learn-kind').textContent = `${body.kind} / ${body.en}`;
+  $('learn-title').textContent = body.name;
+  renderRich($('learn-intro'), body.intro);
+  renderRich($('learn-visual'), '描画：小天体の見え方をコードで再現したモデルです。追加の画像テクスチャは使っていません。');
+  coverage.open = false;
+  coverage.hidden = true;
+  coverageImage.removeAttribute('src');
+  coverage.dataset.moon = '';
+  const values = smallBodyReadings(body, position).map(([term, value]) => {
+    const item = document.createElement('div');
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    renderRich(dt, term);
+    dd.textContent = value;
+    item.append(dt, dd);
+    return item;
+  });
+  $('learn-values').replaceChildren(...values);
+  renderRich($('learn-task'), body.task);
+  renderRich($('learn-why'), body.why);
+  $('edge-on').hidden = true;
+  const detailCards = {
+    ceres: {
+      title: '白い塩の輝き（オッカトル・クレーター）',
+      text: 'ケレスの表面にある明るい斑点は、地下から染み出した塩の層が太陽光を反射していると考えられています。暗い灰色の地表との強い明暗差が、この小さな準惑星の見どころです。',
+    },
+    pluto: {
+      title: 'ハート形の氷原（トンボー地域）',
+      text: '冥王星の正面に見える明るいハート形の領域はトンボー地域と呼ばれ、窒素の氷が広がる平原です。その周囲には暗い赤褐色の領域が広がり、二色のコントラストが印象的です。',
+    },
+    halley: {
+      title: '太陽風と2本の尾',
+      text: '彗星の核の氷が昇華すると、ガスとちりが太陽風と光の圧力で太陽と反対側へ押し流され、青白いイオンの尾と淡黄金色のダストの尾ができます。尾の向きは公転の向きではなく、常に太陽と反対側です。',
+    },
+  };
+  const card = detailCards[body.id] ?? detailCards.halley;
+  renderDetails({
+    items: [{ title: card.title, text: card.text }],
+    sources: [{ label: 'JPL Small-Body Database', href: 'https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html' }],
+  });
+  const why = $('learn-why')?.closest('details');
+  if (why) why.open = false;
+  show(learn);
+  const scroller = $('learn-scroll') || learn;
+  scroller.scrollTop = 0;
+  if (scroller !== learn) learn.scrollTop = 0;
+}
+
+// 接近観察の開始をミッションへ記録する。
+function handleObservation(body) {
+  showMoonControls(body);
+  if (!body) return;
+  const kind = SMALL_BODY_BY_ID[body.id] ? 'small' : body.parentId ? 'moon' : 'body';
+  recordMission({ type: 'visit', bodyId: body.id, kind });
+}
+
+async function takeSnapshot() {
+  if (!flight?.captureSnapshot) return;
+  if (snapshotFlash) {
+    snapshotFlash.classList.remove('is-on');
+    void snapshotFlash.offsetWidth;
+    snapshotFlash.classList.add('is-on');
+    setTimeout(() => snapshotFlash.classList.remove('is-on'), 460);
+  }
+  try {
+    const { canvas, meta } = await flight.captureSnapshot();
+    if (!canvas) throw new Error('canvas unavailable');
+    await downloadSnapshotCanvas(canvas, buildSnapshotFilename(meta));
+    recordMission({ type: 'snapshot' });
+    $('announce').textContent = '観測スナップショットを保存しました。';
+  } catch (error) {
+    console.warn('Solar Explorer: スナップショットを保存できませんでした', error);
+    $('announce').textContent = 'スナップショットを保存できませんでした。';
+  }
+}
+
 function openMemo(body, inRange) {
+  const smallBody = SMALL_BODY_BY_ID[body?.id];
+  if (smallBody) { openSmallBodyMemo(smallBody); return; }
   const parent = planetById.get(body.parentId);
   const memo = parent ? moonMemos[body.id] : body;
   if (inRange && !parent) {
@@ -839,6 +1053,16 @@ function openMemo(body, inRange) {
 function showMoonControls(body) {
   closeLandmarkCard();
   if (moonDialog.open) moonDialog.close();
+  // 小天体の観察中は惑星・衛星向けの操作を隠す。
+  if (body && SMALL_BODY_BY_ID[body.id]) {
+    for (const id of ['moon-open', 'parent-back', 'guide-toggle', 'landmark-toggle', 'stand-toggle', 'interior-toggle', 'compare-earth']) {
+      $(id).hidden = true;
+    }
+    syncInterior(flight?.interior);
+    syncGuides(flight?.guides);
+    setStand(false);
+    return;
+  }
   const moons = moonsOf(body?.id);
   const parent = planetById.get(body?.parentId);
   moonOpen.hidden = moons.length === 0;
@@ -905,6 +1129,7 @@ for (const id of GEOCENTRIC_TARGET_IDS) {
       enabled: true, bodyId: id,
       resetLive: geocentricState.trailMode === 'live',
     });
+    recordMission({ type: 'geocentric', on: true, targetId: id });
     showOverviewPanel('geocentric');
   });
   geocentricTargets.append(button);
@@ -942,6 +1167,7 @@ keplerToggle.addEventListener('click', () => {
     applyKeplerZoom(bodyId);
     flight.setKeplerMode({ enabled: true, bodyId });
     showOverviewPanel('kepler');
+    recordMission({ type: 'kepler', on: true });
   } else {
     flight.setKeplerMode({ enabled: false, bodyId });
     closeOverviewPanels();
@@ -956,6 +1182,7 @@ geocentricToggle.addEventListener('click', () => {
   const pressed = geocentricToggle.getAttribute('aria-pressed') === 'true';
   if (!pressed) {
     flight.setGeocentricMode({ enabled: true, bodyId: geocentricState.bodyId });
+    recordMission({ type: 'geocentric', on: true, targetId: geocentricState.bodyId });
     $('announce').textContent = '地球を中心にした視点へ切り替えます。';
   } else {
     flight.setGeocentricMode({ enabled: false });
@@ -1004,7 +1231,8 @@ for (const [name, panel] of Object.entries(overviewPanels)) {
     closeOverviewPanels();
     const toggle = name === 'pulse' ? pulseToggle : name === 'travel' ? travelToggle
       : name === 'tilt' ? tiltToggle : name === 'kepler' ? keplerToggle
-        : name === 'geocentric' ? geocentricToggle : ephemerisToggle;
+        : name === 'geocentric' ? geocentricToggle
+          : name === 'smallBodies' ? smallBodiesToggle : ephemerisToggle;
     toggle.focus({ preventScroll: true });
   });
 }
@@ -1065,7 +1293,10 @@ buildEphemerisEvents();
 telescopeToggle.addEventListener('click', () => {
   if (!flight) return;
   if (telescopeState.active) flight.exitTelescope();
-  else flight.enterTelescope(telescopeTarget.value || 'venus');
+  else {
+    flight.enterTelescope(telescopeTarget.value || 'venus');
+    recordMission({ type: 'telescope', targetId: telescopeTarget.value || 'venus' });
+  }
   $('announce').textContent = telescopeState.active
     ? '望遠鏡ビューを閉じました。' : '地球から見る望遠鏡に切り替えました。';
 });
@@ -1073,11 +1304,13 @@ for (const preset of TELESCOPE_PRESETS) {
   $(`telescope-preset-${preset.bodyId}`)?.addEventListener('click', () => {
     if (!flight) return;
     flight.enterTelescope(preset.bodyId, { date: preset.date, speedDaysPerSec: preset.speedDaysPerSec });
+    recordMission({ type: 'telescope', targetId: preset.bodyId });
     $('announce').textContent = `${preset.name}を見ています。`;
   });
 }
 telescopeTarget.addEventListener('change', event => {
   flight?.setTelescopeTarget?.(event.target.value);
+  recordMission({ type: 'telescope', targetId: event.target.value });
 });
 $('telescope-back').addEventListener('click', () => {
   flight?.exitTelescope?.();
@@ -1152,7 +1385,57 @@ compareSelect.addEventListener('change', () => {
   if (!flight?.setComparisonTarget?.(compareSelect.value)) return;
   $('announce').textContent = `${compareSelect.selectedOptions[0]?.textContent ?? '比較相手'}と大きさを比べます。`;
   refreshCompareOptions();
+  recordMission({ type: 'compare', primaryId: flight.observation()?.id, secondaryId: compareSelect.value });
 });
+
+// ---- 探査ミッション帳・撮影・小天体の操作 ----
+$('mission-open').addEventListener('click', () => {
+  renderMission();
+  show(missionDialog);
+});
+snapshotBtn.addEventListener('click', takeSnapshot);
+smallBodiesToggle.addEventListener('click', () => {
+  const on = smallBodiesToggle.getAttribute('aria-pressed') === 'true';
+  if (on) {
+    applySmallBodies(false);
+    closeOverviewPanels();
+    $('announce').textContent = '小天体レイヤーを隠しました。';
+  } else {
+    applySmallBodies(true);
+    showOverviewPanel('smallBodies');
+    $('announce').textContent = '準惑星・小惑星帯・ハレー彗星を表示します。';
+  }
+});
+sbBeltToggle.addEventListener('click', () => {
+  applySmallBodies(true, { belt: sbBeltToggle.getAttribute('aria-pressed') !== 'true' });
+});
+sbOrbitsToggle.addEventListener('click', () => {
+  applySmallBodies(true, { orbits: sbOrbitsToggle.getAttribute('aria-pressed') !== 'true' });
+});
+sbOuterToggle.addEventListener('click', () => {
+  applySmallBodies(true, { outerZoom: sbOuterToggle.getAttribute('aria-pressed') !== 'true' });
+});
+$('sb-off').addEventListener('click', () => {
+  applySmallBodies(false);
+  closeOverviewPanels();
+  $('announce').textContent = '小天体レイヤーを隠しました。';
+});
+for (const [id, bodyId] of [['sb-go-ceres', 'ceres'], ['sb-go-pluto', 'pluto'], ['sb-go-halley', 'halley']]) {
+  $(id).addEventListener('click', () => {
+    if (!flight) return;
+    applySmallBodies(true);
+    flight.travelTo(bodyId);
+    closeOverviewPanels();
+  });
+}
+$('sb-halley-perihelion').addEventListener('click', () => {
+  if (!flight) return;
+  const state = flight.jumpHalleyPerihelion?.();
+  syncSmallBodies(state);
+  $('announce').textContent = 'ハレー彗星の近日点へ移動します。';
+});
+renderMission();
+syncSmallBodies();
 
 $('help-open').addEventListener('click', () => show(help));
 interiorToggle.addEventListener('click', () => {
@@ -1160,6 +1443,7 @@ interiorToggle.addEventListener('click', () => {
   const next = !flight.interior.on;
   if (next) setStand(false);
   flight?.setInterior?.(next);
+  if (next) recordMission({ type: 'interior', on: true, bodyId: flight.observation()?.id });
   $('announce').textContent = next ? '天体の内部を表示します。' : '内部の表示を閉じました。';
 });
 guideToggle.addEventListener('click', () => {
@@ -1169,7 +1453,7 @@ guideToggle.addEventListener('click', () => {
   $('announce').textContent = next ? '物理ガイドを表示します。' : '物理ガイドを閉じました。';
 });
 standToggle.addEventListener('click', () => {
-  if (!flight) return;
+  if (!flight || observingSmallBody()) return;
   const next = !standOpen;
   if (next) flight?.setInterior?.(false);
   setStand(next);
@@ -1289,6 +1573,8 @@ function fallback() {
   // 真上ビュー専用の演出・パネルも閉じる（3D が無いと操作できない）。
   closeOverviewPanels();
   overviewTools.hidden = true;
+  smallBodiesToggle.hidden = true;
+  snapshotBtn.hidden = true;
   geocentricToggle.hidden = true;
   geocentricState.enabled = false;
   for (const toggle of [pulseToggle, travelToggle, tiltToggle, keplerToggle, ephemerisToggle, telescopeToggle, geocentricToggle]) {
@@ -1308,8 +1594,8 @@ function fallback() {
 }
 
 try {
-  const { createViewer } = await import('./viewer.mjs?v=20261206-geocentric');
-  flight = createViewer($, chart, fallback, showMoonControls, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins, syncEphemeris, syncTelescope, syncGeocentric);
+  const { createViewer } = await import('./viewer.mjs?v=20261206-phase4');
+  flight = createViewer($, chart, fallback, handleObservation, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins, syncEphemeris, syncTelescope, syncGeocentric, syncSmallBodies, event => recordMission(event));
   $('load-status').hidden = true;
   syncOverview(flight?.overviewState);
   syncGeocentric(flight?.getGeocentricState?.());
@@ -1317,6 +1603,7 @@ try {
   syncLandmarks(flight?.landmarks);
   syncEphemeris(flight?.getEphemerisState?.());
   syncTelescope(flight?.telescopeState);
+  syncSmallBodies(flight?.getSmallBodiesState?.());
   for (const card of destinations.values()) card.disabled = false;
 } catch (error) {
   console.warn('Solar Explorer: 3D unavailable', error);

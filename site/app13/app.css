@@ -512,7 +512,7 @@
   .overview-panel .icon-chip { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
   .overview-panel select { min-height: 34px; }
   .pulse-list li { font-size: 11px; }
-  .chart-shell { inset: max(232px, calc(env(safe-area-inset-top) + 221px)) 7px calc(281px + env(safe-area-inset-bottom)) 7px; }
+  .chart-shell { inset: max(302px, calc(env(safe-area-inset-top) + 290px)) 7px calc(281px + env(safe-area-inset-bottom)) 7px; }
   .chart-caption { font-size: 10px; }
   .destinations { inset-inline: var(--edge); bottom: calc(91px + env(safe-area-inset-bottom)); width: auto; padding: 10px; }
   .destination-list button { display: flex; justify-content: center; gap: 5px; min-height: 44px; }
@@ -720,7 +720,8 @@
 @media (max-width: 760px) {
   .overview-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
   .overview-tools .chip { width: 100%; padding-inline: 4px; }
-  .chart-shell { inset: max(256px, calc(env(safe-area-inset-top) + 245px)) 7px calc(281px + env(safe-area-inset-bottom)) 7px; }
+  /* 小天体ボタンを含むヒーローの下端と重ならない高さまで図を下げる。 */
+  .chart-shell { inset: max(302px, calc(env(safe-area-inset-top) + 290px)) 7px calc(281px + env(safe-area-inset-bottom)) 7px; }
   .telescope-reticle { top: 50%; width: min(66vw, 280px); }
   #telescope-panel {
     left: var(--edge); right: var(--edge); width: auto; top: auto;
@@ -736,3 +737,132 @@
   .telescope-track-wrap { display: none !important; }
   .telescope-date { display: none; }
 }
+
+/* ---- 小天体レイヤー ---- */
+.hero-extra-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.hero-extra-actions .chip { margin-top: 0; min-height: 38px; padding-inline: 11px; font-size: 12.5px; }
+.chip-wide { width: 100%; justify-content: center; }
+.small-bodies-panel .sb-toggles,
+.small-bodies-panel .sb-targets {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+}
+.small-bodies-panel .sb-toggles .chip,
+.small-bodies-panel .sb-targets .chip { min-height: 32px; padding-inline: 4px; font-size: 11px; }
+.sb-gold {
+  color: #2b1a02; border-color: #ffe2a3cc;
+  background: linear-gradient(135deg, #ffeec0 0%, #ffd070 46%, #f6b73f 100%);
+  box-shadow: 0 0 0 1px #ffe9b055, 0 8px 22px -12px #ffc75fa8;
+  font-size: 12px; letter-spacing: .03em;
+}
+.sb-gold:hover { border-color: #fff2c9; }
+/* 小天体の点とラベル。図の上に控えめに重ねる。 */
+.small-bodies-layer { pointer-events: none; }
+.small-bodies-layer text { font-size: 10px; font-weight: 700; letter-spacing: .02em; }
+
+/* トップバーの撮影・ミッション */
+.topbar-actions { flex-wrap: nowrap; }
+.snapshot-btn svg { width: 17px; height: 17px; flex: none; }
+.snapshot-btn span { font-size: 12.5px; }
+.mission-open { gap: 7px; }
+.mission-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 34px;
+  padding: 1px 6px; border-radius: 999px; background: #ffce9922; border: 1px solid #ffce9955;
+  color: var(--accent); font-size: 10.5px; font-variant-numeric: tabular-nums;
+}
+
+/* ---- 探査ミッション帳 ---- */
+.mission-dialog { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.mission-dialog:not([open]) { display: none; }
+.mission-summary { display: grid; gap: 6px; padding: 10px 12px; background: #171f36; border-radius: 10px; }
+.mission-rank-box { display: grid; gap: 4px; }
+.mission-rank { color: var(--accent); font-size: 15px; font-weight: 700; letter-spacing: .04em; }
+.mission-progress-text { color: var(--muted); font-size: 11.5px; }
+.mission-progress { height: 6px; border-radius: 999px; background: #0b1122; overflow: hidden; }
+.mission-progress i {
+  display: block; height: 100%; width: 0; border-radius: inherit;
+  background: linear-gradient(90deg, #ffe0a8, #ffc75a); transition: width .45s ease;
+}
+.mission-visit-summary { color: var(--muted); font-size: 11px; }
+.mission-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; gap: 8px; padding-inline-end: 3px;
+}
+.mission-card {
+  display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: #131b31;
+}
+.mission-card.is-done { border-color: #ffce9955; background: #1c2030; }
+.mission-card-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.mission-card-head h3 { font-size: 13.5px; letter-spacing: .02em; }
+.mission-cat { flex: none; color: var(--muted); font-size: 10.5px; }
+.mission-stamp {
+  flex: none; padding: 1px 8px; border-radius: 999px; color: #2b1a02; background: var(--accent);
+  font-size: 10.5px; font-weight: 700; letter-spacing: .05em;
+}
+.mission-card p { color: var(--muted); font-size: 11.5px; margin: 0; }
+.mission-hint { color: #d9c9a8; }
+.mission-go { justify-self: start; min-height: 34px; padding-inline: 11px; font-size: 11.5px; margin-top: 2px; }
+.mission-note { flex: none; color: var(--muted); font-size: 10.5px; }
+.mission-toast {
+  position: fixed; z-index: 40; top: max(18px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  max-width: min(520px, calc(100vw - 28px)); padding: 9px 16px; border-radius: 10px;
+  background: #1c2030f2; border: 1px solid #ffce9988; color: var(--accent);
+  font-size: 12.5px; font-weight: 700; text-align: center; pointer-events: none;
+  box-shadow: 0 12px 34px #0008;
+}
+.mission-toast.is-open { animation: mission-toast-in .35s ease; }
+@keyframes mission-toast-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.snapshot-flash { position: fixed; inset: 0; z-index: 39; pointer-events: none; opacity: 0; background: #ffffff; }
+.snapshot-flash.is-on { animation: snapshot-flash .46s ease-out; }
+@keyframes snapshot-flash {
+  0% { opacity: .82; }
+  100% { opacity: 0; }
+}
+
+@media (min-width: 761px) {
+  .hero-extra-actions { width: min(312px, calc(100vw - 32px)); }
+  .hero-extra-actions .chip { min-height: 34px; padding-inline: 6px; font-size: 12px; }
+}
+@media (max-width: 760px) {
+  .topbar { gap: 6px; }
+  .top-actions.topbar-actions { gap: 5px; flex-wrap: nowrap; }
+  .topbar-actions .chip { min-height: 36px; min-width: 36px; padding-inline: 7px; font-size: 10.5px; }
+  .topbar-actions .icon-chip { width: 36px; padding: 0; }
+  .snapshot-btn { padding-inline: 7px; gap: 4px; }
+  .snapshot-btn svg { width: 15px; height: 15px; }
+  .snapshot-btn span { font-size: 10.5px; }
+  .mission-open { gap: 4px; }
+  .mission-badge { min-width: 30px; padding: 0 4px; font-size: 9.5px; }
+  .hero-extra-actions { margin-top: 5px; }
+  .hero-extra-actions .chip { width: 100%; min-height: 34px; font-size: 10.5px; padding-inline: 7px; }
+  .small-bodies-panel .sb-toggles .chip,
+  .small-bodies-panel .sb-targets .chip { font-size: 10px; min-height: 30px; }
+  .mission-dialog { max-height: calc(100% - 26px); }
+  .mission-card { padding: 8px 10px; }
+  .mission-card-head h3 { font-size: 12.5px; }
+}
+@media (max-width: 380px) {
+  .snapshot-btn span { display: none; }
+  .mission-open { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mission-progress i { transition: none; }
+  .mission-toast.is-open { animation: none; }
+  .snapshot-flash.is-on { animation: none; opacity: 0; }
+}
+
+/* PC: 小天体パネルを少し詰め、注記と OFF ボタンまでスクロールなしで収める。 */
+@media (min-width: 761px) {
+  #small-bodies-panel { gap: 3px; padding: 7px 9px; }
+  #small-bodies-panel .overview-panel-head h3 { font-size: 12.5px; }
+  #small-bodies-panel .sb-toggles .chip,
+  #small-bodies-panel .sb-targets .chip { min-height: 28px; font-size: 10.5px; }
+  #small-bodies-panel .sb-gold { min-height: 29px; font-size: 11.5px; }
+  #small-bodies-panel .overview-readout { font-size: 10.5px; }
+  #small-bodies-panel .overview-note { font-size: 9.5px; line-height: 1.4; }
+  #small-bodies-panel #sb-off { min-height: 28px; font-size: 10.5px; }
+}
+
