@@ -461,7 +461,7 @@ test('credits.html に JPL Small-Body Database と既存の近似位置の出典
   assert.match(credits, /JPL Approximate Positions of the Major Planets \(1800–2050\)/);
 });
 
-test('全 .mjs と index.html の版識別子が 20261206-phase4 で統一され、禁止語がない', () => {
+test('全 .mjs と index.html の版識別子が 20261206-interplanetary で統一され、禁止語がない', () => {
   const { readdirSync } = require('node:fs');
   const allBanned = [...BANNED, '焦点'];
   const files = readdirSync(APP);
@@ -480,14 +480,14 @@ test('全 .mjs と index.html の版識別子が 20261206-phase4 で統一され
       if (!spec.startsWith('.')) continue;
       assert.equal(
         spec,
-        `${spec.replace(/[?#].*$/, '')}?v=20261206-phase4`,
+        `${spec.replace(/[?#].*$/, '')}?v=20261206-interplanetary`,
         `${file} の import 版指定が不一致: ${spec}`,
       );
     }
   }
   const html = readFileSync(join(APP, 'index.html'), 'utf8');
-  assert.match(html, /href="\.\/app\.css\?v=20261206-phase4"/);
-  assert.match(html, /src="\.\/app\.mjs\?v=20261206-phase4"/);
+  assert.match(html, /href="\.\/app\.css\?v=20261206-interplanetary"/);
+  assert.match(html, /src="\.\/app\.mjs\?v=20261206-interplanetary"/);
 });
 
 // ---- 第5段階: 小天体ラベルの 3D 投影・地球中心モードの惑星ラベル ----

@@ -1,8 +1,8 @@
 // 「もしこの星に立ったら？」体感パネル用の純粋データ・計算モジュール。
 // Three.js には依存せず、天体データ（bodies.mjs / moons.mjs）だけを参照する。
 // 物性値は NASA Planetary Fact Sheet / JPL SSD に基づく代表値。
-import { BODIES } from './bodies.mjs?v=20261206-phase4';
-import { MOONS } from './moons.mjs?v=20261206-phase4';
+import { BODIES } from './bodies.mjs?v=20261206-interplanetary';
+import { MOONS } from './moons.mjs?v=20261206-interplanetary';
 
 // 地球の基準値。
 export const EARTH_GRAVITY = 9.80665; // 地球の表面重力 [m/s²]

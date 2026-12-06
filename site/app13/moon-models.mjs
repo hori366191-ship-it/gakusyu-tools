@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU, positionAt, sceneRadius } from './bodies.mjs?v=20261206-phase4';
-import { MOONS, moonOffsetAt, moonOrbitNormal } from './moons.mjs?v=20261206-phase4';
-import { MOON_MAPS } from './moon-maps.mjs?v=20261206-phase4';
-import { createCutawayCap } from './interiors.mjs?v=20261206-phase4';
+import { SCENE_UNITS_PER_AU, positionAt, sceneRadius } from './bodies.mjs?v=20261206-interplanetary';
+import { MOONS, moonOffsetAt, moonOrbitNormal } from './moons.mjs?v=20261206-interplanetary';
+import { MOON_MAPS } from './moon-maps.mjs?v=20261206-interplanetary';
+import { createCutawayCap } from './interiors.mjs?v=20261206-interplanetary';
 
 const up = new THREE.Vector3(0, 1, 0);
 const vertex = /* glsl */`

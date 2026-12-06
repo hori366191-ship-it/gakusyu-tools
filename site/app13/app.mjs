@@ -1,27 +1,27 @@
-import { BODIES, readingsFor } from './bodies.mjs?v=20261206-phase4';
-import { createOrbitChart } from './orbit-chart.mjs?v=20261206-phase4';
-import { detailsFor } from './observations.mjs?v=20261206-phase4';
-import { moonReadings, moonsOf, MOONS } from './moons.mjs?v=20261206-phase4';
-import { moonMemos } from './moon-observations.mjs?v=20261206-phase4';
-import { moonMapNote } from './moon-maps.mjs?v=20261206-phase4';
-import { GLOSSARY } from './glossary.mjs?v=20261206-phase4';
-import { interiorFor, hasInterior } from './interior-data.mjs?v=20261206-phase4';
+import { BODIES, readingsFor } from './bodies.mjs?v=20261206-interplanetary';
+import { createOrbitChart } from './orbit-chart.mjs?v=20261206-interplanetary';
+import { detailsFor } from './observations.mjs?v=20261206-interplanetary';
+import { moonReadings, moonsOf, MOONS } from './moons.mjs?v=20261206-interplanetary';
+import { moonMemos } from './moon-observations.mjs?v=20261206-interplanetary';
+import { moonMapNote } from './moon-maps.mjs?v=20261206-interplanetary';
+import { GLOSSARY } from './glossary.mjs?v=20261206-interplanetary';
+import { interiorFor, hasInterior } from './interior-data.mjs?v=20261206-interplanetary';
 import {
   clampStandInput, computeStandMetrics, formatBrightnessRatio, formatJumpMeters,
   formatPlanetAge, formatSunRatio, formatWeightKg,
-} from './experience.mjs?v=20261206-phase4';
+} from './experience.mjs?v=20261206-interplanetary';
 import {
   KEPLER_PRESETS, KEPLER_VIEW_SPEEDS, computeKeplerSectors, computeLiveKeplerSector,
   computeTravelTimes, formatDistanceAU, lightWaveEvents,
-} from './light-travel.mjs?v=20261206-phase4';
-import { EPHEMERIS_EVENTS, formatIsoDate } from './ephemeris.mjs?v=20261206-phase4';
-import { GEOCENTRIC_PRESETS, GEOCENTRIC_TARGET_IDS, geocentricPresetFor } from './geocentric-orbits.mjs?v=20261206-phase4';
-import { TELESCOPE_PRESETS, TELESCOPE_TARGETS } from './telescope-math.mjs?v=20261206-phase4';
-import { createMissionTracker } from './missions.mjs?v=20261206-phase4';
+} from './light-travel.mjs?v=20261206-interplanetary';
+import { EPHEMERIS_EVENTS, formatIsoDate } from './ephemeris.mjs?v=20261206-interplanetary';
+import { GEOCENTRIC_PRESETS, GEOCENTRIC_TARGET_IDS, geocentricPresetFor } from './geocentric-orbits.mjs?v=20261206-interplanetary';
+import { TELESCOPE_PRESETS, TELESCOPE_TARGETS } from './telescope-math.mjs?v=20261206-interplanetary';
+import { createMissionTracker } from './missions.mjs?v=20261206-interplanetary';
 import {
   SMALL_BODY_BY_ID, smallBodyPositionAt, smallBodyReadings,
-} from './small-bodies-data.mjs?v=20261206-phase4';
-import { buildSnapshotFilename, downloadSnapshotCanvas } from './snapshot.mjs?v=20261206-phase4';
+} from './small-bodies-data.mjs?v=20261206-interplanetary';
+import { buildSnapshotFilename, downloadSnapshotCanvas } from './snapshot.mjs?v=20261206-interplanetary';
 
 const $ = id => document.getElementById(id);
 const learn = $('learn-dialog'), help = $('help-dialog');
@@ -116,6 +116,15 @@ const KIND_LABELS = {
   ridge: '稜線', plume: '噴出',
 };
 let landmarkPinData = new Map();
+
+// 星間ダイレクトフライト・夜空の星・自動グランドツアーの UI。
+const skyMarkersToggle = $('sky-markers-toggle'), warpOpen = $('warp-open');
+const skyMarkerHost = $('sky-markers');
+const flightHud = $('flight-hud');
+const tourBanner = $('tour-banner');
+const warpDialog = $('warp-dialog');
+const skyMarkerPool = [];
+let grandTourActive = false;
 
 const TERM_TOKEN = /\{\{([a-zA-Z][\w-]*)\}\}/g;
 
@@ -967,6 +976,120 @@ function openSmallBodyMemo(body) {
   if (scroller !== learn) learn.scrollTop = 0;
 }
 
+// ---- 星間フライト・夜空の星・自動グランドツアー ----
+
+// 飛行中の航路・段階・進捗・残り距離を HUD に反映する。
+function syncFlightTelemetry(state) {
+  const active = Boolean(state?.active);
+  flightHud.hidden = !active;
+  if (!active) return;
+  $('flight-route').textContent = state.routeText ?? '';
+  $('flight-phase').textContent = state.phaseLabel ?? '';
+  $('flight-distance').textContent = state.distanceText ?? '';
+  $('flight-light').textContent = state.lightTimeText ?? '';
+  const progress = Math.max(0, Math.min(1, Number(state.progress) || 0));
+  $('flight-bar-fill').style.width = `${Math.round(progress * 100)}%`;
+}
+
+// 夜空マーカーは DOM を使い回し、位置は transform だけで更新する。
+function renderSkyMarkers(list) {
+  const items = Array.isArray(list) ? list : [];
+  while (skyMarkerPool.length < items.length) {
+    const marker = document.createElement('button');
+    marker.type = 'button';
+    marker.className = 'sky-marker';
+    marker.hidden = true;
+    const name = document.createElement('strong');
+    const distance = document.createElement('span');
+    marker.append(name, distance);
+    marker.addEventListener('click', () => {
+      const id = marker.dataset.body;
+      if (!id) return;
+      renderSkyMarkers([]);
+      flight?.travelTo(id);
+    });
+    skyMarkerPool.push(marker);
+    skyMarkerHost.append(marker);
+  }
+  skyMarkerPool.forEach((marker, index) => {
+    const item = items[index];
+    if (!item) { marker.hidden = true; return; }
+    marker.hidden = false;
+    marker.dataset.body = item.id;
+    marker.style.transform = `translate3d(${item.labelX}px, ${item.labelY}px, 0)`;
+    marker.style.setProperty('--marker-accent', item.accent || '#9fd6e0');
+    marker.classList.toggle('is-dimmed', Boolean(item.dimmed));
+    const [name, distance] = marker.children;
+    name.textContent = item.name ?? '';
+    distance.textContent = item.distanceShort ?? '';
+    marker.setAttribute('aria-label', `${item.name ?? ''}へ飛ぶ（${item.distanceShort ?? ''}）`);
+  });
+}
+
+// グランドツアーの進捗と開始/停止ボタンの表示を揃える。
+function syncGrandTour(state) {
+  grandTourActive = Boolean(state?.active);
+  tourBanner.hidden = !grandTourActive;
+  $('mission').classList.toggle('is-touring', grandTourActive);
+  if (grandTourActive) {
+    const index = Number(state.index) || 0;
+    const total = Number(state.total) || 0;
+    const current = state.currentName || state.stopName || '';
+    $('tour-text').textContent = `グランドツアー ${index}/${total}${current ? ` · ${current}` : ''}`;
+  }
+  const tourBtn = $('warp-tour-btn');
+  tourBtn.textContent = grandTourActive ? 'グランドツアーを停止' : 'グランドツアーを開始';
+  tourBtn.setAttribute('aria-pressed', String(grandTourActive));
+}
+
+// 行き先カード 1 枚。現在地は選べない。
+function warpCard(entry) {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'warp-card';
+  card.dataset.body = entry.id;
+  if (entry.current) {
+    card.classList.add('is-current');
+    card.disabled = true;
+  }
+  const dot = document.createElement('span');
+  dot.className = 'warp-dot';
+  dot.style.setProperty('--planet', entry.accent || '#9fd6e0');
+  dot.setAttribute('aria-hidden', 'true');
+  const name = document.createElement('strong');
+  name.textContent = entry.name;
+  const distance = document.createElement('span');
+  distance.className = 'warp-distance';
+  // 現在地は距離ではなく「現在地」と示し、光時間も出さない。
+  distance.textContent = entry.current ? '現在地' : entry.distanceText;
+  const light = document.createElement('small');
+  light.className = 'warp-light';
+  light.textContent = entry.current ? '' : entry.lightText;
+  light.hidden = Boolean(entry.current);
+  card.append(dot, name, distance, light);
+  card.addEventListener('click', () => {
+    if (entry.current) return;
+    warpDialog.close();
+    flight?.travelTo(entry.id);
+  });
+  return card;
+}
+
+// 行き先ダイアログを現在の位置関係で作り直して開く。
+function openWarpDialog() {
+  if (!flight?.getInterplanetaryDestinations) return;
+  const info = flight.getInterplanetaryDestinations();
+  $('warp-from').textContent = info.originName || '太陽系';
+  const nextBtn = $('warp-next-btn');
+  nextBtn.textContent = info.nextName ? `次の星へ飛ぶ（${info.nextName}）` : '次の星へ飛ぶ';
+  nextBtn.disabled = !info.nextId;
+  nextBtn.dataset.body = info.nextId ?? '';
+  $('warp-bodies').replaceChildren(...info.bodies.map(warpCard));
+  $('warp-small-bodies').replaceChildren(...info.smallBodies.map(warpCard));
+  syncGrandTour(flight.grandTour ?? { active: false });
+  show(warpDialog);
+}
+
 // 接近観察の開始をミッションへ記録する。
 function handleObservation(body) {
   showMoonControls(body);
@@ -1053,6 +1176,20 @@ function openMemo(body, inRange) {
 function showMoonControls(body) {
   closeLandmarkCard();
   if (moonDialog.open) moonDialog.close();
+  // 星間フライト系の操作は接近観察中だけ出す（小天体の観察時も含む）。
+  skyMarkersToggle.hidden = !body;
+  warpOpen.hidden = !body;
+  if (!body) {
+    skyMarkersToggle.setAttribute('aria-pressed', 'false');
+    flight?.setSkyMarkers?.(false);
+    renderSkyMarkers([]);
+    const mode = $('mission').dataset.mode;
+    // 真上・望遠鏡・フォールバックへ移ったときだけツアーを止める。
+    // 星間移動中（travel/return）は巡回を継続する。
+    if (grandTourActive && (mode === 'overview' || mode === 'telescope' || mode === 'fallback')) {
+      syncGrandTour(flight?.stopGrandTour?.() ?? { active: false });
+    }
+  }
   // 小天体の観察中は惑星・衛星向けの操作を隠す。
   if (body && SMALL_BODY_BY_ID[body.id]) {
     for (const id of ['moon-open', 'parent-back', 'guide-toggle', 'landmark-toggle', 'stand-toggle', 'interior-toggle', 'compare-earth']) {
@@ -1510,6 +1647,33 @@ coverage.addEventListener('toggle', () => {
     coverageImage.src = new URL(`./textures/moons/${coverage.dataset.moon}-coverage.png`, import.meta.url).href;
   }
 });
+skyMarkersToggle.addEventListener('click', () => {
+  if (!flight?.toggleSkyMarkers) return;
+  const on = flight.toggleSkyMarkers();
+  skyMarkersToggle.setAttribute('aria-pressed', String(on));
+  if (!on) renderSkyMarkers([]);
+  $('announce').textContent = on ? '夜空に他の天体の方角を表示します。' : '夜空の星を消しました。';
+});
+warpOpen.addEventListener('click', openWarpDialog);
+$('warp-next-btn').addEventListener('click', () => {
+  const id = $('warp-next-btn').dataset.body;
+  if (!id) return;
+  warpDialog.close();
+  flight?.travelTo(id);
+});
+$('warp-tour-btn').addEventListener('click', () => {
+  if (!flight) return;
+  // 開始・停止のどちらでもダイアログを閉じ、背後の3D飛行を見せる。
+  warpDialog.close();
+  const state = grandTourActive ? flight.stopGrandTour?.() : flight.startGrandTour?.();
+  syncGrandTour(state ?? { active: false });
+});
+$('tour-next').addEventListener('click', () => {
+  syncGrandTour(flight?.nextGrandTourStop?.() ?? { active: false });
+});
+$('tour-stop').addEventListener('click', () => {
+  syncGrandTour(flight?.stopGrandTour?.() ?? { active: false });
+});
 $('overview-back').addEventListener('click', () => flight?.overview());
 moonOpen.addEventListener('click', () => {
   const planet = flight?.observation();
@@ -1587,6 +1751,13 @@ function fallback() {
   landmarkToggle.setAttribute('aria-pressed', 'false');
   renderLandmarkPins([]);
   closeLandmarkCard();
+  // 星間フライト系の UI も 3D が無いと使えないため片付ける。
+  skyMarkersToggle.hidden = true;
+  skyMarkersToggle.setAttribute('aria-pressed', 'false');
+  warpOpen.hidden = true;
+  renderSkyMarkers([]);
+  flightHud.hidden = true;
+  syncGrandTour({ active: false });
   compareBar.hidden = true;
   chart.useFallback();
   for (const id of ['pause', 'time-rate']) $(id).disabled = true;
@@ -1594,8 +1765,8 @@ function fallback() {
 }
 
 try {
-  const { createViewer } = await import('./viewer.mjs?v=20261206-phase4');
-  flight = createViewer($, chart, fallback, handleObservation, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins, syncEphemeris, syncTelescope, syncGeocentric, syncSmallBodies, event => recordMission(event));
+  const { createViewer } = await import('./viewer.mjs?v=20261206-interplanetary');
+  flight = createViewer($, chart, fallback, handleObservation, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins, syncEphemeris, syncTelescope, syncGeocentric, syncSmallBodies, event => recordMission(event), syncFlightTelemetry, renderSkyMarkers, syncGrandTour);
   $('load-status').hidden = true;
   syncOverview(flight?.overviewState);
   syncGeocentric(flight?.getGeocentricState?.());
@@ -1604,6 +1775,8 @@ try {
   syncEphemeris(flight?.getEphemerisState?.());
   syncTelescope(flight?.telescopeState);
   syncSmallBodies(flight?.getSmallBodiesState?.());
+  syncGrandTour(flight?.grandTour ?? { active: false });
+  renderSkyMarkers([]);
   for (const card of destinations.values()) card.disabled = false;
 } catch (error) {
   console.warn('Solar Explorer: 3D unavailable', error);

@@ -2,7 +2,7 @@
 // 座標系とスケールは bodies.mjs に合わせ、描画側から同じ変換で扱えるようにする。
 import {
   TAU, RAD, AU_KM, SCENE_UNITS_PER_AU, orbitalPoint,
-} from './bodies.mjs?v=20261206-phase4';
+} from './bodies.mjs?v=20261206-interplanetary';
 
 const SMALL_BODY_LIST = [
   {

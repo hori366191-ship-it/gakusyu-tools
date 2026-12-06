@@ -10,7 +10,7 @@ const { join } = require('node:path');
 
 const APP = join(__dirname, '..', '..', 'site', 'app13');
 const read = name => readFileSync(join(APP, name), 'utf8');
-const VERSION_QUERY = '?v=20261206-phase4';
+const VERSION_QUERY = '?v=20261206-interplanetary';
 const radius = point => Math.hypot(point[0], point[1], point[2]);
 
 const geocentric = import('../../site/app13/geocentric-orbits.mjs');
@@ -213,6 +213,6 @@ test('禁止語・localStorage がなく、相対 import の版が統一され�
     }
   }
   const html = read('index.html');
-  assert.match(html, /href="\.\/app\.css\?v=20261206-phase4"/);
-  assert.match(html, /src="\.\/app\.mjs\?v=20261206-phase4"/);
+  assert.match(html, /href="\.\/app\.css\?v=20261206-interplanetary"/);
+  assert.match(html, /src="\.\/app\.mjs\?v=20261206-interplanetary"/);
 });

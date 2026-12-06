@@ -1,13 +1,13 @@
 // 真上ビュー用の 3D 演出。太陽を中心に広がる光速パルスと、
 // ケプラー第2法則（面積速度一定）の扇形を描く。Three.js に依存する描画層。
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261206-phase4';
+import { SCENE_UNITS_PER_AU } from './bodies.mjs?v=20261206-interplanetary';
 import {
   LIGHT_PULSE_MAX_AU, computeKeplerSectors, computeLiveKeplerSector,
-} from './light-travel.mjs?v=20261206-phase4';
+} from './light-travel.mjs?v=20261206-interplanetary';
 import {
   geocentricPresetFor, sampleGeocentricSunOrbit, sampleGeocentricTrail,
-} from './geocentric-orbits.mjs?v=20261206-phase4';
+} from './geocentric-orbits.mjs?v=20261206-interplanetary';
 
 const PULSE_SEGMENTS = 128;
 // 地球中心の軌跡バッファ。GC を避けるため最大点数を固定して再利用する。

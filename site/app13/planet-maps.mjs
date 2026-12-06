@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MAP_LEVELS, preferredMapSize } from './texture-policy.mjs?v=20261206-phase4';
+import { MAP_LEVELS, preferredMapSize } from './texture-policy.mjs?v=20261206-interplanetary';
 
 export function makePlanetMaps(models, maxTextureSize, anisotropy) {
   const loader = new THREE.TextureLoader();

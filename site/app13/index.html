@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#080b18">
   <title>星巡り — 幻想太陽系</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./app.css?v=20261206-phase4">
+  <link rel="stylesheet" href="./app.css?v=20261206-interplanetary">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
@@ -17,6 +17,7 @@
     <div id="flight-view" class="flight-view" aria-hidden="true"></div>
     <div id="guide-labels" class="guide-labels" aria-hidden="true"></div>
     <div id="landmark-pins" class="landmark-pins" aria-hidden="true"></div>
+    <div id="sky-markers" class="sky-markers"></div>
     <div class="screen-shade" aria-hidden="true"></div>
     <svg id="orbit-chart" role="img" aria-label="太陽と8惑星を地球の公転面の真上から表示。点は天体の位置を示す目印です。"></svg>
     <header class="topbar">
@@ -251,9 +252,21 @@
       <button id="stand-toggle" class="chip" type="button" aria-pressed="false" hidden>立ったら体感</button>
       <button id="interior-toggle" class="chip" type="button" aria-pressed="false" hidden>内部を見る</button>
       <button id="compare-earth" class="chip compare-chip" type="button" aria-pressed="false" hidden>地球と比較</button>
+      <button id="sky-markers-toggle" class="chip" type="button" aria-pressed="false" hidden>夜空の星</button>
+      <button id="warp-open" class="chip" type="button" hidden>別の星へ</button>
       <button id="overview-back" class="chip overview-back" type="button" hidden><span aria-hidden="true">◎</span> 真上から見る</button>
     </div>
     <p id="look-hint" class="look-hint">ドラッグで見回す</p>
+    <section id="flight-hud" class="flight-hud" aria-label="星間フライトの航路" hidden>
+      <div class="flight-hud-head"><strong id="flight-route"></strong><span id="flight-phase" class="flight-phase"></span></div>
+      <div class="flight-bar" role="presentation"><i id="flight-bar-fill"></i></div>
+      <div class="flight-hud-foot"><span id="flight-distance"></span><span id="flight-light"></span></div>
+    </section>
+    <section id="tour-banner" class="tour-banner" aria-label="自動グランドツアー" hidden>
+      <span id="tour-text" class="tour-text"></span>
+      <button id="tour-next" class="chip" type="button">次の星へ</button>
+      <button id="tour-stop" class="chip" type="button">停止</button>
+    </section>
     <p id="compare-note" class="compare-note" hidden></p>
     <div id="compare-bar" class="compare-bar" hidden>
       <label class="sr-only" for="compare-select">比較する天体</label>
@@ -361,6 +374,23 @@
     <div id="moon-list" class="moon-list"></div>
   </dialog>
 
+  <dialog id="warp-dialog" class="dialog warp-dialog" aria-labelledby="warp-title">
+    <div class="dialog-head">
+      <div><p class="eyebrow">INTERPLANETARY FLIGHT</p><h2 id="warp-title">別の星へ飛ぶ</h2></div>
+      <form method="dialog"><button class="chip icon-chip" aria-label="行き先選択を閉じる">×</button></form>
+    </div>
+    <p class="warp-current">現在地 <strong id="warp-from">太陽系</strong></p>
+    <div class="warp-actions warp-quick">
+      <button id="warp-next-btn" class="chip warp-next" type="button">次の星へ飛ぶ</button>
+      <button id="warp-tour-btn" class="chip" type="button" aria-pressed="false">グランドツアーを開始</button>
+    </div>
+    <h3 class="warp-heading">太陽と8惑星</h3>
+    <div id="warp-bodies" class="warp-bodies"></div>
+    <h3 class="warp-heading">小天体</h3>
+    <div id="warp-small-bodies" class="warp-bodies"></div>
+    <p class="warp-note">距離は今の位置からの実距離、時間は光が届くまでのおおよその時間です。</p>
+  </dialog>
+
   <dialog id="help-dialog" aria-labelledby="help-title">
     <div class="dialog-head">
       <div><p class="eyebrow">OBSERVATION GUIDE</p><h2 id="help-title">観察方法とモデルの説明</h2></div>
@@ -392,6 +422,8 @@
       <p>画面右上の「撮影」で、いま見ている太陽系や天体を日時・距離の刻印つき画像として保存できます。一時停止中でも撮影できます。「ミッション」を押すと10個の探査ミッションを確認でき、接近観察や比較、内部観察、望遠鏡、地球中心、面積速度、ハレー彗星、撮影などの操作で自動的に達成されます。達成状況はこのページを開いている間だけ保持され、共用端末でも次に使う人へ残りません。</p>
       <h3>準惑星・小惑星帯・ハレー彗星</h3>
       <p>真上ビューの「準惑星・小惑星帯・ハレー彗星」を押すと、火星と木星の間に広がる小惑星帯、準惑星のケレスと冥王星、周期彗星のハレー彗星を重ねて表示します。小惑星帯は点の集まりで、密度と大きさは見やすさのための演出です。ハレー彗星は太陽に近づくとコマと尾が伸び、尾は太陽と反対側へ向きます。「近日点（尾が最大）へ」で尾が最も長く見える時刻と位置へ移動します。接近中は拡大しすぎないよう、尾の長さと明るさを強調しています。</p>
+      <h3>星間フライト・夜空の星・グランドツアー</h3>
+      <p>接近観察中に「別の星へ」を押すと、今いる天体から別の天体へ、太陽を貫通しない3段階の曲線軌道で直接移動できます。行き先カードには今の位置からの実距離と、光が届くまでのおおよその時間を表示します。「夜空の星」を押すと、観察中の天体の周囲に他の惑星や小天体の方角が重なって見え、押すとその天体へすぐ飛べます。「グランドツアーを開始」を押すと、太陽系の天体を順番に自動で巡り、到着ごとにしばらく滞在してから次の星へ進みます。画面をドラッグするか「停止」でいつでも止められます。</p>
       <h3>科学モデルと演出</h3>
       <p>軌道は、ケプラーの法則<button type="button" class="term" data-term="kepler" aria-label="用語の説明: ケプラーの法則" aria-haspopup="dialog">?</button>が示すとおり、太陽を一方の中心に置く楕円軌道<button type="button" class="term" data-term="ellipse" aria-label="用語の説明: 楕円軌道" aria-haspopup="dialog">?</button>です。離心率<button type="button" class="term" data-term="eccentricity" aria-label="用語の説明: 離心率" aria-haspopup="dialog">?</button>・軌道傾斜<button type="button" class="term" data-term="inclination" aria-label="用語の説明: 軌道傾斜" aria-haspopup="dialog">?</button>・公転周期を反映していますが、初期配置は演出用で、惑星同士の重力や正確な暦は再現しません。自転は恒星に対する周期の近似、惑星の傾きは公転面に対する概略です。20日/秒・100日/秒では自転も同じ倍率で速くなり、目で追えない場合があります。</p>
       <p>軌道の距離と天体の平均半径に同じ縮尺を使っています。1 AU<button type="button" class="term" data-term="au" aria-label="用語の説明: 天文単位" aria-haspopup="dialog">?</button> は約1億4,960万 km です。接近時は天体を拡大せず、カメラとの距離を変えています。8惑星には観測画像をもとにした地図を使い、金星の未観測部分は画像生成AIで補完しています。地球の雲・環・大気・星雲などは観察用の描画です。接近時に流れる塵や小石は観察用の演出で、実寸・実際の密度ではありません。</p>
@@ -426,6 +458,6 @@
     <p id="term-text" class="dialog-copy"></p>
     <p class="term-source"><a id="term-source" href="#" target="_blank" rel="noopener" hidden>出典</a></p>
   </dialog>
-  <script type="module" src="./app.mjs?v=20261206-phase4"></script>
+  <script type="module" src="./app.mjs?v=20261206-interplanetary"></script>
 </body>
 </html>

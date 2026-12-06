@@ -1,7 +1,7 @@
 // 地球中心（天動説視点）の軌跡計算。Three.js に依存しない純粋計算だけを置く。
 // 太陽中心の座標（bodies.mjs の positionAt）から地球の位置を引くことで、
 // 地球を原点に固定したときの見かけの動きを求める。
-import { BODIES, positionAt } from './bodies.mjs?v=20261206-phase4';
+import { BODIES, positionAt } from './bodies.mjs?v=20261206-interplanetary';
 
 const EARTH = BODIES.find(body => body.id === 'earth');
 const BY_ID = new Map(BODIES.map(body => [body.id, body]));

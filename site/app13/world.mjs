@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261206-phase4';
-import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261206-phase4';
-import { createMoonModels } from './moon-models.mjs?v=20261206-phase4';
-import { createCutawayCap } from './interiors.mjs?v=20261206-phase4';
-import { interiorFor } from './interior-data.mjs?v=20261206-phase4';
-import { createGuides } from './guides.mjs?v=20261206-phase4';
-import { createOverviewEffects } from './overview-effects.mjs?v=20261206-phase4';
-import { createSmallBodies } from './small-bodies.mjs?v=20261206-phase4';
+import { BODIES, RAD, TAU, SCENE_UNITS_PER_AU, orbitalPoint, positionAt, sceneRadii } from './bodies.mjs?v=20261206-interplanetary';
+import { cloudsFragment, earthAirFragment, earthClouds, saturnRings } from './planet-effects.mjs?v=20261206-interplanetary';
+import { createMoonModels } from './moon-models.mjs?v=20261206-interplanetary';
+import { createCutawayCap } from './interiors.mjs?v=20261206-interplanetary';
+import { interiorFor } from './interior-data.mjs?v=20261206-interplanetary';
+import { createGuides } from './guides.mjs?v=20261206-interplanetary';
+import { createOverviewEffects } from './overview-effects.mjs?v=20261206-interplanetary';
+import { createSmallBodies } from './small-bodies.mjs?v=20261206-interplanetary';
 
 const noiseSource = /* glsl */`
 float hash(vec3 p) {

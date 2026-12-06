@@ -2,11 +2,11 @@
 // 位置計算は small-bodies-data.mjs の純粋関数に任せ、ここでは Three.js の
 // メッシュ・シェーダー・粒子へ変換する。追加の画像テクスチャは使わない。
 import * as THREE from 'three';
-import { SCENE_UNITS_PER_AU, sceneRadius } from './bodies.mjs?v=20261206-phase4';
+import { SCENE_UNITS_PER_AU, sceneRadius } from './bodies.mjs?v=20261206-interplanetary';
 import {
   ASTEROID_BELT_COUNTS, SMALL_BODIES, computeCometTailState,
   generateAsteroidBeltSeeds, sampleSmallBodyOrbit, smallBodyPositionAt,
-} from './small-bodies-data.mjs?v=20261206-phase4';
+} from './small-bodies-data.mjs?v=20261206-interplanetary';
 
 const up = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;

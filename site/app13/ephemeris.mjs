@@ -2,7 +2,7 @@
 // 出典: NASA / JPL "Approximate Positions of the Major Planets"（Table 1: 1800–2050 AD,
 // E. M. Standish 1992）。平均黄経 L0 / 近日点黄経 wBar0 とその世紀あたり変化率を用いる。
 // 座標系は bodies.mjs の orbitalPoint と同一（黄道面、x = cos、-z = sin 側で黄経が増える）。
-import { BODIES, orbitalPoint } from './bodies.mjs?v=20261206-phase4';
+import { BODIES, orbitalPoint } from './bodies.mjs?v=20261206-interplanetary';
 
 export const J2000_JD = 2451545.0;
 export const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
