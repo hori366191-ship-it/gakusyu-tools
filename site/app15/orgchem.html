@@ -329,8 +329,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
       }
     }
   </script>
@@ -427,6 +427,7 @@
     import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     import { EQUIPMENT_DB } from './orgchem/equipment_db.js?v=7';
+    import { createHairlineStainlessMaterial, stripOrgchemSinkOldStainless } from './js/seamless_sink.js?v=1';
 
     const b2t = (bx, by, bz) => new THREE.Vector3(bx, bz, -by);
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || window.innerWidth <= 720;
@@ -473,6 +474,9 @@
     renderer.toneMappingExposure = 0.88;
     renderer.shadowMap.enabled = false;
     container.appendChild(renderer.domElement);
+
+    // 斜め視のテクスチャ潰れを抑える異方性フィルタ（ステンレス ヘアライン用）
+    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy() || 4, 8);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xdce8f4);
@@ -634,7 +638,7 @@
 
     // === マテリアル最適化＆Dual-UVハイブリッド変換 ===
     const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+    dracoLoader.setDecoderPath('./vendor/three/examples/jsm/libs/draco/gltf/');
     const gltfLoader = new GLTFLoader();
     gltfLoader.setDRACOLoader(dracoLoader);
 
@@ -761,6 +765,24 @@
           });
 
           scene.add(root);
+          // ステンレスシンクを継ぎ目ゼロの一体成型（1 枚連続トポロジー）へ差し替え
+          root.updateMatrixWorld(true);
+          try {
+            const seamlessSink = stripOrgchemSinkOldStainless(
+              root,
+              createHairlineStainlessMaterial({ envMapIntensity: 0.92, anisotropy: maxAniso })
+            );
+            if (seamlessSink) {
+              seamlessSink.userData = {
+                ...(seamlessSink.userData || {}),
+                lmGroup: 'furniture_large',
+                renderKind: 'metal',
+              };
+              interactiveMeshes.push(seamlessSink);
+            }
+          } catch (err) {
+            console.warn('一体成型シンクの生成に失敗したため、旧シンク表示で継続します', err);
+          }
           loaderBar.style.width = '100%';
           setTimeout(() => { loaderEl.style.display = 'none'; }, 140);
           statusBadge.textContent = `フルベイク ${activeTierLabel} (${meshCount}メッシュ / ${EQUIPMENT_DB.length}種解説)`;
@@ -1204,6 +1226,49 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileNow ? 1.5 : 2.0));
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
+
+    // === 検証・撮影用の軽量読み取りフック（本番 UI には表示しない） ===
+    window.__ORGCHEM_DEBUG__ = {
+      // 現在のハイライト状態（キー・アウトラインメッシュ数・ワールド AABB）
+      getHighlightInfo() {
+        const meshes = [];
+        outlineGroup.traverse((o) => { if (o.isMesh) meshes.push(o); });
+        let box = null;
+        if (meshes.length > 0) {
+          outlineGroup.updateMatrixWorld(true);
+          const b = new THREE.Box3();
+          for (const m of meshes) b.expandByObject(m);
+          const size = b.getSize(new THREE.Vector3());
+          box = {
+            min: [b.min.x, b.min.y, b.min.z],
+            max: [b.max.x, b.max.y, b.max.z],
+            size: [size.x, size.y, size.z],
+          };
+        }
+        return { highlightedKey, outlineMeshCount: meshes.length, box };
+      },
+      // 撮影・検証用：指定座標へ瞬時にカメラを移す（Blender 座標）
+      flyInstant(posArr, lookArr) {
+        flyToPose(posArr, lookArr, 0, true);
+        return true;
+      },
+      // 図鑑と同じ経路で設備を選択（カメラ移動あり）
+      selectItem(itemId) {
+        const item = EQUIPMENT_DB.find((it) => it.id === itemId);
+        if (!item) return false;
+        showEquipmentInfo(item, true);
+        return true;
+      },
+      // HUD をまとめて表示／非表示（サムネイル撮影用）
+      setHudVisible(visible) {
+        const ids = ['hud-top', 'hud-right', 'hud-bottom', 'hover-tip', 'catalog-panel', 'info-panel'];
+        for (const id of ids) {
+          const el = document.getElementById(id);
+          if (el) el.style.display = visible ? '' : 'none';
+        }
+        return true;
+      },
+    };
 
     flyToPose(PRESETS.main.pos, PRESETS.main.look, 0, true);
     document.querySelector('#hud-bottom .btn[data-view="main"]')?.classList.add('active');

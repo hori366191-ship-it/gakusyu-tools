@@ -337,6 +337,22 @@ python3 src/run_iteration.py \
    - **半艶木目・黒革など艶が主役の部屋**: `MeshBasicMaterial` 一律では質感が平面的になるため、`MeshStandardMaterial`＋`applySpecularOnlyIBL()`（Three.js r170 では `iblIrradiance += getIBLIrradiance( geometryNormal );` を無効化して拡散の二重加算を防止）＋`LM_MAX_VALUE = 4.5` を用いる。
    - **点在する同種設備の独立選択**: 六法全書・ネームプレート・卓上マイク・椅子・ベンチ・壁パネルなど同一プレフィックスで離れた複数箇所に点在するアイテムは、GLB のノード結合（低ドローコール）を維持したまま Three.js ビューア側で連結成分＋近接 AABB クラスタリングを行い、クリックした 1 個体だけを縁取り・カメラフォーカスする。
    - **Colab セル 4 投入前の CLI 引数突き合わせ＆旧エラーログ清掃**: セル 4 から呼ぶ全スクリプト（`generate_textures.py` / `build_all.py` / `run_final_bake.py`）の必須引数（`--project-root` 等）を必ず事前に突き合わせ、セル冒頭で前回の `output/bake_error.log` を削除してから実行する（古いエラーとの混同防止）。
+7. **実戦（考古学実習室 `arch_lab`・WSL2＋`google-colab-cli` 開通）から得たコンソール完結運用＆画質ガードレール**
+   - **WSL2（Ubuntu）＋Google 公式 `google-colab-cli` による完全コンソール完結パイプライン（新標準）**:
+     - ブラウザ 1 タブ＋Google Drive 手動往復に代わり、WSL2（`Ubuntu`・`uv`・`google-colab-cli`・ヘッドレス用 `keyrings.alt` の `PlaintextKeyring`）から **`colab new -s <name> --gpu T4` → `colab upload` → `colab exec -s <name> --timeout 1800 -f <script.py>` → `colab ls` → `colab download` → `colab stop -s <name>`** でローカル端末から完全自動完結する。
+     - `colab exec` は位置引数ではなく **`-f <file>`** でスクリプトを実行し、PowerShell 5.1 → WSL 間のスクリプト転送は Python `subprocess.run(..., input=utf8_lf)` 経由で BOM・CRLF・日本語文字化けを完全に防ぐ。`tar` パッケージには必ず `skill/`（`highpoly_modeling_helpers.py` 等）を同梱する。
+     - **10 分シェル上限の安全突破（2 段分割＋リモートデタッチ起動）**: 4K 本番ベイク（T4 OptiX 全 4 枚・約 20 分・消費約 `0.49 CU`）は、Step 3-A（約 1.5 分：Blender 5.3 導入＋ビルド＋360° HDRI）と Step 3-B（4K/2K ベイク＋WebP＋監査＋ZIP）へ分割し、Step 3-B はリモート側で `subprocess.Popen(..., start_new_session=True)` によりデタッチ起動＋原子的 `os.replace(tar_tmp, tar_path)` で完了アーカイブを書き出す。ローカル側は 15 分タイマー後に `colab ls` で完了アーカイブを検知→即 `colab download`→即 `colab stop` を実行し、終了後に必ず **`colab sessions` と `colab usage` で `Active assignments: 0`** を確認する。
+   - **明るい白壁・白床の空間における「過剰 PBR × 無遮蔽 HDRI による暗部白浮き」防止**:
+     - 暗い木目空間（模擬法廷）と異なり、白壁・白床の明るい実習室で大型家具・収蔵棚・ラック・床まで広範囲に `MeshStandardMaterial`（PBR）化すると、遮蔽のない明るい 360° HDRI が棚奥・机下へ加算されて暗部 `p5` が約 3 倍白浮きし（実測 `0.147 → 0.433`）、全体が白くてのっぺりする。
+     - 対策：明るい空間では木製家具・棚・ラック・床・コンテナ等の不透明面は **`MeshBasicMaterial`（Cycles ライトマップ 100% 忠実再現）** を標準とし、PBR は最小限の光沢素材（金属・ガラス・黒曜石・レンズ等）に限定する。さらにヘッドレス検証で **Cycles 元絵 vs WebGL 画面の輝度統計（`mean / std / p5 / p50 / p95`）を比較**し、白浮き・露出過多を数値検知する。
+   - **金属の glTF `roughnessMap` チョーク化バグ根治＆本物ステンレス表現**:
+     - Blender 5.x の glTF 出力は `ShaderNodeMapRange → Roughness` を変換できず、元の高輝度ニュートラル画像（約 `0.88`）をそのまま `metallicRoughnessTexture` に出力してステンレス等がつや消し白チョーク化する（`glb_audit.json` の `LEFTOVER_ROUGHNESS_MAP`）。
+     - 対策：Blender 側は `metallic >= 0.30` の金属マテリアルでは `Roughness` にノードを繋がず `default_value`（`0.22〜0.26`）を直接設定し不要な `Normal` バンプも外す。Three.js 側はクリーンな `MeshStandardMaterial`（`roughnessMap = null`）を組み、**ライトマップ連動 IBL 遮蔽（`applyLightMapOccludedMetalIBL`：`radiance` へライトマップ輝度由来の遮蔽係数を乗算）** で槽内の深い暗がりと縁・水栓の鋭い銀ハイライトを両立させる。
+   - **全構造部材 × 全小物の「3D AABB 衝突ゼロ検査」＆「片面シート法線 `+Z` 強制」**:
+     - 棚板・踏み板・天板へのコンテナ・段ボール箱・包みの貫通や横重なり（接写だけでは見落としやすい）を防ぐため、ビルド直後に構造部材 × 全小物の 3D AABB 交差スキャンを実行し **衝突 0 件** をハードゲートとする。
+     - 机上平置き図面などの片面オープンメッシュは `bmesh.ops.recalc_face_normals()` で法線が `-Z` 下向きに反転して黒ベイクになるため、面法線 `normal.z > 0` のチェック＆反転補正を必須化する。
+   - **ステンレスシンク等は分割箱禁止・一体成型（連続トポロジー）にする**:
+     - シンク天板・槽・バックガードを複数の `create_box` で並べると境界のベベル溝と UV 分割線が継ぎ目として目立つ。1 枚の連続押し出し／くり抜き＋丸角 R フィレットの一体成型メッシュ（連続ヘアライン UV＋滑らかな AO）で造形する。
 
 ---
 

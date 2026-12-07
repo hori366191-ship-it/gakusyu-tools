@@ -328,8 +328,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
       }
     }
   </script>
@@ -420,12 +420,13 @@
     import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     import { EQUIPMENT_DB } from './archaeology/equipment_db.js?v=2';
+    import { createHairlineStainlessMaterial, stripArchSinkOldStainless } from './js/seamless_sink.js?v=1';
 
     // Blender 座標 (X, Y=奥行き, Z=高さ) → Three.js 座標 (X, Y=高さ, Z=-奥行き)
     const b2t = (bx, by, bz) => new THREE.Vector3(bx, bz, -by);
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || window.innerWidth <= 720;
     const LM_INTENSITY = Math.PI * 4.5; // LM_MAX_VALUE = 4.5（Step 2 再ベイク準拠）
-    const ASSET_VER = '2';
+    const ASSET_VER = '3';
 
     // 登録件数をUIへ自動反映（データ追加時もズレゼロ）
     document.getElementById('btn-catalog').textContent = `📖 実習室設備図鑑 (${EQUIPMENT_DB.length})`;
@@ -628,7 +629,7 @@
 
     // === マテリアル最適化＆Dual-UVハイブリッド変換 ===
     const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+    dracoLoader.setDecoderPath('./vendor/three/examples/jsm/libs/draco/gltf/');
     const gltfLoader = new GLTFLoader();
     gltfLoader.setDRACOLoader(dracoLoader);
 
@@ -863,6 +864,24 @@
           });
 
           scene.add(root);
+          // ステンレスシンクを継ぎ目ゼロの一体成型（1 枚連続トポロジー）へ差し替え
+          root.updateMatrixWorld(true);
+          try {
+            const seamlessSink = stripArchSinkOldStainless(
+              root,
+              createHairlineStainlessMaterial({ envMapIntensity: 0.95, anisotropy: maxAniso })
+            );
+            if (seamlessSink) {
+              seamlessSink.userData = {
+                ...(seamlessSink.userData || {}),
+                lmGroup: 'bench_hero',
+                renderKind: 'metal',
+              };
+              interactiveMeshes.push(seamlessSink);
+            }
+          } catch (err) {
+            console.warn('一体成型シンクの生成に失敗したため、旧シンク表示で継続します', err);
+          }
           // 個体クラスタ分解（アウトライン用の軽量データのみ生成。失敗しても通常表示には影響させない）
           try {
             root.updateMatrixWorld(true);
