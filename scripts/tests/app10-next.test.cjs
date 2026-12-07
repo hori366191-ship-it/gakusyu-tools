@@ -1651,17 +1651,18 @@ test('[chain] アルデヒドだけ −CHO を主表示にし、①の炭化水�
 
   const js = read('app.js');
   const familyFn = js.slice(js.indexOf('function renderChainFamilyList'), js.indexOf('function genCard'));
-  assert.ok(familyFn.includes('C.chainFamilyPick(f.id, state.chainShape)'), '②は分類ごとの表示を使う');
+  assert.ok(familyFn.includes('C.chainFamilyPick(f.id, state.chainCarbon)'), '①は分類ごとの表示を使う');
   assert.ok(familyFn.includes('pick.main') && familyFn.includes('pick.sub'));
-  assert.equal(familyFn.includes('state.chainShape ='), false, '②から①を書き換えない');
+  assert.equal(familyFn.includes('state.chainCarbon ='), false, '①から②の総炭素数を書き換えない');
   const previewFn = js.slice(js.indexOf('function renderChainPreview'), js.indexOf('function chainCardBadges'));
   assert.equal(previewFn.includes('O–H ではありません'), false, 'O–H説明を常時繰り返さない');
   assert.ok(js.includes("aldehyde: ['R−C(=O)−H'"), '一般構造カードも同じ表記');
   assert.ok(read('index.html').includes('O–Hではありません'), '詳細折畳みにO–H説明を残す');
-  const leftFn = js.slice(js.indexOf('function renderChainLeftFigure'), js.indexOf('function renderChainFamilyList'));
-  assert.equal(leftFn.includes('CHO'), false, '左①はCHOを描かず骨格だけ');
+  const leftFn = js.slice(js.indexOf('function renderChainFamilyList'), js.indexOf('function genCard'));
+  assert.equal(leftFn.includes('CHO'), false, '左①はCHOを描かない');
+  assert.equal(leftFn.includes('renderStructure'), false, '左①は骨格SVGを描かない');
   const resultFn = js.slice(js.indexOf('function renderChainResults'), js.indexOf('/* ------------------------------------------------------------------\n   * 芳香族・環式'));
-  assert.ok(resultFn.includes('C.CHAIN_FAMILY_LABEL[state.chainFamily]'), '結果見出しは分類名（アルデヒド）');
+  assert.ok(js.includes('C.CHAIN_FAMILY_LABEL') && resultFn.includes('chainFamilyLabel(family)'), '結果見出しは分類名（アルデヒド）');
   assert.equal((resultFn.match(/class="oc-cards/g) || []).length, 1, '2列グリッドを維持');
 });
 
@@ -1871,9 +1872,9 @@ test('[chain] 全157件の①到達と全427件のroute維持・旧API互換', (
   assert.deepEqual(C.auditCoverage().missing, []);
   assert.equal(C.auditCoverage().modes.chain, 157);
   const ledger = read('ledger.js');
-  assert.ok(ledger.includes('cpartial'));
-  assert.ok(ledger.includes('route.partialC'));
-  assert.ok(ledger.includes('chainDescriptorLabel'));
+  assert.ok(ledger.includes("q.push('c='"), '台帳リンクは新URLのcを使う');
+  assert.ok(ledger.includes('route.totalCarbon'), '台帳は総炭素数からcを決める');
+  assert.ok(ledger.includes('C.CHAIN_FAMILY_LABEL'), '台帳の分類名は既存APIを使う');
 });
 
 test('[chain] ①previewは親炭化水素を明示Hの構造式で分離し、②は一般fragmentのみ', () => {
@@ -1905,13 +1906,13 @@ test('[chain] ①previewは親炭化水素を明示Hの構造式で分離し、�
   const previewFn = js.slice(js.indexOf('function renderChainPreview'), js.indexOf('function chainCardBadges'));
   assert.equal(previewFn.includes('renderStructure'), false, '②に骨格SVGを出さない');
   assert.equal(previewFn.includes('renderCompound'), false, '②に分子図を出さない');
-  assert.ok(js.includes('function renderChainLeftFigure'));
+  assert.ok(js.includes('function renderChainPreview'));
   assert.equal(js.includes('oc-attach-mark'), false, '炭素の点線circleを描画しない');
   assert.equal(js.includes('markAttachmentSvg'), false, 'attachment markのSVG注入を撤去');
   assert.equal(js.includes('oc-attach-legend'), false, '○凡例を撤去');
-  assert.ok(js.includes('oc-frag-tile--single'), '選択後の①を大きく表示');
-  assert.ok(js.includes('oc-frag-preview--single'), '①previewの単一骨格を横幅いっぱいに');
-  assert.ok(/\.oc-frag-tile--single\s+\.oc-frag-tile__fig\s+svg\s*\{[^}]*max-height:\s*230px/s.test(read('app.css')), '①previewの図を大きく');
+  assert.equal(js.includes('function renderChainLeftFigure'), false, '旧・親炭化水素パネルを残さない');
+  assert.ok(js.includes('function renderCarbonList'), '②は分類ごとの総炭素数のみ');
+  assert.ok(js.includes('C.chainCarbonsForFamily'), '②の炭素数は分類から作る');
   for (const d of C.CHAIN_DESCRIPTOR_LIST) {
     const tiles = C.chainDescriptorPreview(d.id);
     if (d.zeroKind === 'direct') {
@@ -1966,8 +1967,10 @@ test('[static] ②の分類・置換基カードは320/390でも最低2列、総
   assert.ok(/#chain-shape-list\s+\.oc-frag-formula\s*\{[^}]*overflow-wrap:\s*normal/s.test(css), 'shape文字は化学単位の区切りで折り返す');
   assert.equal(/#chain-shape-list\s+\.oc-frag-formula[^{]*\{[^}]*overflow-wrap:\s*anywhere/s.test(css), false, '文字の途中で無条件に切らない');
   assert.equal(css.includes('ellipsis'), false, '省略記号で意味を欠落させない');
-  assert.ok(js.includes('esc(chemBreakable(text))'), 'compact構造文字を化学単位で折り返す');
+  assert.ok(js.includes('esc(chemBreakable(pick.main))'), '分類カードの官能基の形を化学単位で折り返す');
   assert.ok(js.includes('R.chemBreakable'), '折返し処理をdraw.jsと共有する');
+  assert.ok(js.includes("data-chain-carbon=\"all\""), '②は「すべて」ボタンをもつ');
+  assert.ok(js.includes('oc-carbon__sub'), '②のC数ボタンに件数を添える');
   assert.ok(/\.oc-preset-row\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s.test(css), '環式②preset行は2列');
   assert.equal(/@media[^{]*\{[\s\S]*?\.oc-preset-row\s*\{[^}]*grid-template-columns:\s*(minmax\(0,\s*1fr\)|1fr)/s.test(css), false, 'preset行をmobileで1列へ落とさない');
   assert.equal(/\.oc-family-list\s*\{[^}]*grid-template-columns:\s*repeat\(2,/s.test(css), false, 'その他モードのfamily listへ2列を波及させない');
@@ -2109,22 +2112,25 @@ test('[static] 本番18ファイルはdesign-labとHTML正規化後・非HTML by
   }
 });
 
-test('[chain] 旧totalC URLは一意なら移行し、複数なら通知せず選択解除だけ行う', () => {
+test('[chain] 旧totalC URLは新UIの分類＋総炭素数へ移行し、通知しない', () => {
   const js = read('app.js');
-  assert.ok(js.includes("params.get('cpartial')"));
-  assert.ok(js.includes("params.get('shape')"));
-  assert.ok(js.includes('chainCandidatesForLegacy'));
+  assert.ok(js.includes("params.get('cpartial')"), '旧cpartialを読む');
+  assert.ok(js.includes("params.get('shape')"), '旧shapeを読む');
+  assert.ok(js.includes('chainDescriptorById(shapeParam)'), '旧shapeから総炭素数を復元');
   assert.equal(js.includes('先頭の物質へは自動で移動しません'), false, '案内文を出さない');
   assert.ok(js.includes('applyRoute(C.routeFor(focusParam))'), 'focusは正確な経路へ復元');
-  assert.ok(js.includes("url.searchParams.set('cpartial'"));
-  assert.ok(js.includes("url.searchParams.delete('c')"));
+  assert.ok(js.includes("url.searchParams.set('c', String(state.chainCarbon))"), '新URLはc=で書く');
+  assert.ok(js.includes("url.searchParams.delete('cpartial')"), '旧cpartialは引き継がない');
+  assert.ok(js.includes("url.searchParams.delete('shape')"), '旧shapeは引き継がない');
   assert.ok(js.includes("url.searchParams.delete('structure')"));
-  assert.equal(js.includes("url.searchParams.set('c', String(state.chainCarbon))"), false);
   assert.ok(js.includes('legacySkeletonRoute'), '旧ind互換を残す');
   assert.ok(js.includes('legacyPresetForGroup'), '旧骨格+groupの移行を残す');
   assert.equal(js.includes('旧URLの骨格「'), false, '移行通知を出さない');
   const html = read('index.html');
-  assert.ok(html.includes('chain-shape-list'));
+  assert.ok(html.includes('id="chain-family-list"'), '①は化合物の種類');
+  assert.ok(html.includes('id="carbon-list"'), '②は総炭素数');
+  assert.equal(html.includes('chain-shape-list'), false, '旧・骨格の形リストを残さない');
+  assert.equal(html.includes('chain-left-figure'), false, '旧・親炭化水素プレビューを残さない');
   assert.equal(html.includes('chain-structure-list'), false);
 });
 
@@ -2146,11 +2152,12 @@ test('[static] index.htmlは4モード・テーマ共有・クレジット・fav
   assert.ok(html.includes('C=O・C≡N の炭素も含めて、分子全体の C の数で選びます。'), '常時表示は短い数え方1文');
   assert.equal(html.includes('oc-selection'), false, '選択中statusの3重表示を残さない');
   assert.equal(html.includes('oc-attach-legend'), false, '○凡例を残さない');
-  assert.ok(html.includes('chain-shape-list'));
+  assert.ok(html.includes('id="chain-family-list"'), '①は化合物の種類');
   assert.equal(html.includes('chain-structure-list'), false, '旧・構造条件のUIを残さない');
   const js = read('app.js');
-  assert.ok(js.includes('chainShapeOptions'));
-  assert.ok(js.includes('chainDescriptorFamilyValid'));
+  assert.ok(js.includes('chainFamilyOptions'));
+  assert.ok(js.includes('chainIdsForFamilyCarbon'));
+  assert.ok(js.includes('chainCarbonsForFamily'));
   assert.equal(js.includes('飽和鎖式'), false, '旧・飽和/不飽和の選択を残さない');
   assert.equal(js.includes('data-carbon='), false, '旧・総炭素数の選択を残さない');
   const css = read('app.css');
@@ -2248,7 +2255,7 @@ test('[static] READMEが機能・収録数・公開昇格・保全・未確認�
  * 新版: 鎖式の選択モデル / 環式プリセット / 二重表示 / 2カラム
  * ------------------------------------------------------------------ */
 
-test('[chain] 分類順・初期値・総炭素数の選択肢が分類に依存しない', () => {
+test('[chain] 16分類・初期値・分類ごとの総炭素数の選択肢', () => {
   assert.deepEqual(C.CHAIN_FAMILIES.map((f) => f.id), [
     'alkane', 'alkene', 'alkyne', 'halogen',
     'alcohol', 'polyol', 'ether', 'aldehyde', 'ketone', 'carboxylic', 'anhydride', 'ester',
@@ -2256,46 +2263,56 @@ test('[chain] 分類順・初期値・総炭素数の選択肢が分類に依存
   ]);
   const js = read('app.js');
   assert.match(js, /chainFamily:\s*'alkane'/, '初期分類はアルカン');
-  assert.match(js, /chainPartialC:\s*2/, '初期の総炭素数はC2');
-  assert.match(js, /chainShape:\s*'d-ethane-c2'/, '初期の骨格はエタン由来を明示');
-  assert.equal(js.includes('ensureFamilyStructure'), false, '②から①を書き換える旧補正を残さない');
-  const partials = C.chainPartialOptions();
-  assert.ok(partials.includes(1) && partials.includes(2) && partials.includes(20));
-  assert.equal(partials.includes(0), false, 'C0は選択肢に残さない');
-  assert.equal(C.chainPartialOptions().join(','), partials.join(','), 'C選択肢は毎回同じ');
-  const c2 = C.chainShapeOptions(2).map((d) => d.id);
-  for (const shape of ['d-ethane-c2', 'd-ethene-c2', 'd-ethyne-c2', 'd-methanex2-c2']) {
-    assert.ok(c2.includes(shape), 'C2の骨格に ' + shape + ' が必要');
+  assert.match(js, /chainCarbon:\s*2/, '初期の総炭素数はC2');
+  assert.equal(js.includes('chainShape:'), false, '骨格の形のstateを残さない');
+  assert.equal(js.includes('ensureFamilyStructure'), false, '旧補正を残さない');
+
+  // 16分類すべてに { id, label, count, carbons } がそろう。
+  const options = C.chainFamilyOptions();
+  assert.equal(options.length, 16);
+  for (const f of options) {
+    assert.ok(f.id && f.label, '分類のid/label');
+    assert.ok(f.count > 0, f.id + ' の件数');
+    assert.ok(Array.isArray(f.carbons) && f.carbons.length > 0, f.id + ' の総炭素数');
+    assert.deepEqual(f.carbons, f.carbons.slice().sort((a, b) => a - b), f.id + ' は昇順');
+    assert.equal(f.carbons.includes(0), false, f.id + ' にC0を含めない');
+    assert.equal(f.count, f.carbons.reduce((n, c) => n + C.chainIdsForFamilyCarbon(f.id, c).length, 0), f.id + ' の件数合計');
   }
-  assert.equal(C.chainDescriptorLabel('d-ethane-c2'), 'エタン由来');
-  assert.equal(C.chainDescriptorLabel('d-ethene-c2'), 'エテン由来');
-  assert.equal(C.chainDescriptorLabel('d-ethyne-c2'), 'エチン由来');
-  assert.equal(C.chainDescriptorLabel('d-methanex2-c2'), 'メチル基×2');
-  assert.equal(C.chainDescriptorLabel('d-h-c1'), 'Hが結合');
-  assert.equal(C.chainDescriptorLabel('d-direct-c2'), '官能基どうしが直接結合');
-  assert.equal(C.chainDescriptorById(C.INITIAL_CHAIN_SHAPE).partialC, 2);
-  assert.equal(C.chainDescriptorFamilyValid('d-ethane-c2', 'alkane'), true);
-  assert.equal(C.chainDescriptorFamilyValid('d-ethyne-c2', 'alkane'), false);
-  for (const partial of partials) {
-    for (const d of C.chainShapeOptions(partial)) {
-      assert.equal(d.partialC, partial);
-      assert.ok(d.compoundIds.length > 0);
-      assert.ok(d.label && d.label.length > 0);
-      for (const family of C.chainFamiliesForDescriptor(d.id)) {
-        assert.ok(C.chainIdsForDescriptor(d.id, family.id).length > 0, `0件の分類を表示しない: ${d.id} ${family.id}`);
-        assert.equal(C.chainDescriptorFamilyValid(d.id, family.id), true);
-      }
+  // 例: ケトンはC3〜C5のみ、エーテルはC2〜C4のみ。
+  assert.deepEqual(C.chainCarbonsForFamily('ketone').map((e) => e.c), [3, 4, 5]);
+  assert.deepEqual(C.chainCarbonsForFamily('ether').map((e) => e.c), [2, 3, 4]);
+  assert.deepEqual(C.chainCarbonsForFamily('alkane').map((e) => e.c), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20]);
+
+  // 全分類×全炭素数で、chainIdsForDescriptor と重複・取りこぼし0。
+  for (const f of options) {
+    for (const c of f.carbons) {
+      const ids = C.chainIdsForFamilyCarbon(f.id, c).slice().sort();
+      const expected = [];
+      C.CHAIN_DESCRIPTOR_LIST
+        .filter((d) => d.partialC === c)
+        .forEach((d) => C.chainIdsForDescriptor(d.id, f.id).forEach((id) => expected.push(id)));
+      assert.deepEqual(ids, expected.slice().sort(), f.id + ' C' + c + ' の取りこぼし');
     }
+    const all = C.chainIdsForFamilyCarbon(f.id, 'all');
+    assert.equal(all.length, f.count, f.id + ' のすべて件数');
+    assert.deepEqual(all.slice().sort(), f.carbons.reduce((acc, c) => acc.concat(C.chainIdsForFamilyCarbon(f.id, c)), []).slice().sort(), f.id + ' のすべて');
   }
-  assert.equal(C.chainDescriptorFamilyValid('d-ethane-c2', 'ether'), false, '0件の分類を選ばせない');
-  assert.ok(js.includes('C.chainFamiliesForDescriptor'), '表示はchainFamiliesForDescriptorで0件を除外');
-  assert.ok(js.includes('C.chainPartialOptions'), '炭素選択肢はデスクリプタから作る');
-  assert.ok(js.includes("state.chainShape = '';"), '無効時は骨格の形を解除する');
+  // 代表件数（仕様の例）。
+  assert.equal(C.chainIdsForFamilyCarbon('alcohol', 4).length, 4);
+  assert.equal(C.chainIdsForFamilyCarbon('ester', 4).length, 4);
+  assert.equal(C.chainIdsForFamilyCarbon('carboxylic', 4).length, 10);
+  // 'all' は総炭素数の昇順に並ぶ。
+  const allAlcohol = C.chainIdsForFamilyCarbon('alcohol', 'all');
+  const carbonsOf = (ids) => ids.map((id) => C.chainDescriptorFor(id).partialC);
+  assert.deepEqual(carbonsOf(allAlcohol), carbonsOf(allAlcohol).slice().sort((a, b) => a - b), 'すべては総炭素数の昇順');
+  assert.ok(js.includes('C.chainFamilyOptions'), '①は16分類をAPIから作る');
+  assert.ok(js.includes('C.chainCarbonsForFamily'), '②は分類ごとの炭素数を使う');
+  assert.ok(js.includes('C.chainIdsForFamilyCarbon'), '③は分類×総炭素数で引く');
+  assert.ok(js.includes('reconcileChainCarbon'), '分類切替時に炭素数を寄せる');
   assert.equal(js.includes('骨格の形を選んでください'), false, '未選択の案内文を出さない');
-  assert.equal(js.includes('state.chainCarbon ='), false, '新UIで総炭素数を選択しない');
 });
 
-test('[chain] ①変更は②だけを解除し、上流デスクリプタを変更しない', () => {
+test('[chain] 分類切替は総炭素数だけを寄せ、デスクリプタを変更しない', () => {
   const before = JSON.stringify(C.CHAIN_DESCRIPTOR_BY_COMPOUND);
   const indexBefore = JSON.stringify(C.CHAIN_INDEX);
   const ethanolBefore = JSON.stringify(C.classify('ethanol'));
@@ -2306,28 +2323,25 @@ test('[chain] ①変更は②だけを解除し、上流デスクリプタを変
   C.chainDescriptorPreview('d-methanex2-c2');
   C.chainPartialOptions();
   C.chainFamiliesFor(2, 'saturated');
+  C.chainFamilyOptions();
+  C.chainCarbonsForFamily('alcohol');
+  C.chainIdsForFamilyCarbon('alcohol', 'all');
   assert.equal(JSON.stringify(C.CHAIN_DESCRIPTOR_BY_COMPOUND), before, '選択ヘルパーがデスクリプタを書き換えない');
   assert.equal(JSON.stringify(C.CHAIN_INDEX), indexBefore, '旧・総炭素数インデックスも書き換えない');
   assert.equal(JSON.stringify(C.classify('ethanol')), ethanolBefore, '分類結果を書き換えない');
   const js = read('app.js');
-  const partialFn = js.slice(js.indexOf('function selectChainPartial'), js.indexOf('function selectChainShape'));
-  const shapeFn = js.slice(js.indexOf('function selectChainShape'), js.indexOf('function selectRingSystem'));
-  const familyFn = js.slice(js.indexOf('function selectChainFamily'), js.indexOf('function selectChainPartial'));
-  assert.ok(partialFn.includes("state.chainShape = '';"), 'C変更で骨格の形を解除する');
-  assert.ok(partialFn.includes("state.chainFamily = '';"), 'C変更で分類も解除する');
-  assert.equal(partialFn.includes('notice'), false, '解除時に通知文を出さない');
-  assert.ok(partialFn.includes('state.focus = \'\';'), '解除後もfocusは正規経路に任せる');
-  assert.equal(shapeFn.includes('state.chainPartialC ='), false, '骨格選択でC数を書き換えない');
-  assert.ok(shapeFn.includes('chainDescriptorFamilyValid'), '骨格変更時は分類の有効性だけ確認する');
-  assert.equal(shapeFn.includes('骨格の形が変わったため'), false, '骨格変更では分類解除の案内文を出さない');
-  assert.ok(shapeFn.includes("state.chainFamily = '';"), '骨格変更で無効な分類は解除する');
-  assert.equal(shapeFn.includes('notice'), false, '骨格変更時に通知文を出さない');
-  assert.ok(shapeFn.includes('update();'), '骨格変更後も再描画する');
-  assert.equal(familyFn.includes('state.chainShape ='), false, '②から①の骨格を書き換えない');
-  assert.equal(familyFn.includes('state.chainPartialC ='), false, '②から①のC数を書き換えない');
-  assert.ok(familyFn.includes('chainDescriptorFamilyValid'), '②は有効な分類だけ選ぶ');
-  assert.ok(js.includes('if (!C.chainDescriptorFamilyValid(state.chainShape, family)) return;'),
-    '非表示分類へのstaleイベントは①を変えない');
+  const familyFn = js.slice(js.indexOf('function selectChainFamily'), js.indexOf('function selectChainCarbon'));
+  const carbonFn = js.slice(js.indexOf('function selectChainCarbon'), js.indexOf('function selectRingSystem'));
+  assert.ok(familyFn.includes('reconcileChainCarbon'), '分類変更で炭素数を寄せる');
+  assert.equal(familyFn.includes("state.chainCarbon = 'all'"), false, '分類変更でallを解除しない');
+  assert.equal(familyFn.includes('notice'), false, '分類変更で通知文を出さない');
+  assert.ok(familyFn.includes('update();'), '分類変更後に再描画する');
+  assert.ok(carbonFn.includes('C.chainCarbonsForFamily'), '炭素数は分類の範囲だけ選ぶ');
+  assert.ok(carbonFn.includes("if (!n || !options.some"), '範囲外の炭素数は無視する');
+  assert.equal(carbonFn.includes('notice'), false, '炭素数変更で通知しない');
+  assert.ok(js.includes("data-chain-family"), '①のカードはdata-chain-family');
+  assert.ok(js.includes("data-chain-carbon"), '②のボタンはdata-chain-carbon');
+  assert.equal(js.includes("data-chain-shape"), false, '旧・骨格の形の選択を残さない');
 });
 
 test('[ui] 不具合以外の通知・未選択案内は出さず、検証エラーだけ残す', () => {
@@ -2355,10 +2369,11 @@ test('[ui] 不具合以外の通知・未選択案内は出さず、検証エラ
   ]) {
     assert.equal(js.includes(phrase), false, '案内文を残さない: ' + phrase);
   }
-  // 未選択時は空文字で描画し、件数だけ正直に残す。
+  // 0件の分類・炭素数は作らないので、結果は常に1件以上。件数だけ正直に残す。
   const chainResults = js.slice(js.indexOf('function renderChainResults('), js.indexOf('function ringSystem('));
-  assert.ok(chainResults.includes("els.resultCount.textContent = '0 種類';"), '未選択でも0件を正直に表示');
-  assert.ok(chainResults.includes("els.results.innerHTML = '';"), '未選択の空カードを残さない');
+  assert.ok(chainResults.includes('els.resultCount.textContent = ids.length'), '件数は常に正直に表示');
+  assert.ok(chainResults.includes('C.chainIdsForFamilyCarbon'), '結果は分類×総炭素数で引く');
+  assert.ok(chainResults.includes('els.resultDescription.textContent'), '結果の説明文を組み立てる');
   assert.ok(js.includes('この条件では0種類です'), '0件は結果見出しで示す');
   assert.equal(js.includes('登録データの範囲を示しています'), false, '0件の長い免責を残さない');
   // 未確認ラベルはデータ状態として残す（不具合を隠さない）。
@@ -2376,23 +2391,23 @@ test('[ui] 登録データ検証エラーと構造式の失敗表示は残す', 
   assert.equal(read('draw.js').includes('function renderStructure'), false, '薄いアダプタに描画ロジックを置かない');
 });
 
-test('[url] 通知を出さずにURL復元と選択解除だけを維持する', () => {
+test('[url] 新URLと旧URLを通知せず復元し、選択解除だけを維持する', () => {
   const js = read('app.js');
   const readQuery = js.slice(js.indexOf('function readQuery('), js.indexOf('function writeQuery('));
   assert.equal(readQuery.includes('notice'), false, 'URL復元で通知しない');
   assert.ok(readQuery.includes('applyRoute(C.routeFor(focusParam))'), 'focusは正確な経路へ復元');
   assert.ok(readQuery.includes('state.focus = focusParam'), 'focusを保持');
-  assert.ok(readQuery.includes('C.chainDescriptorById'), '未収録shapeは適用しない');
-  assert.ok(readQuery.includes("state.chainShape = '';"), '未収録shapeは選択解除だけ行う');
-  assert.ok(readQuery.includes("state.chainFamily = '';"), '不正な分類は選択解除だけ行う');
-  assert.ok(readQuery.includes('chainCandidatesForLegacy'), '旧URLの移行判定を維持');
+  assert.ok(readQuery.includes("params.get('c')"), '新URLのcを読む');
+  assert.ok(readQuery.includes("params.get('family')"), '新URLのfamilyを読む');
+  assert.ok(readQuery.includes("carbonParam === 'all'"), 'c=allを読む');
+  assert.ok(readQuery.includes('C.chainDescriptorById'), '旧shapeから総炭素数を復元');
+  assert.ok(readQuery.includes('C.chainFamiliesForDescriptor'), 'shapeから分類を補完');
   assert.ok(readQuery.includes('legacySkeletonRoute'), '旧骨格URLの移行を維持');
-  assert.ok(readQuery.includes('matches.length === 1'), '一意な旧URLだけ自動移行');
   assert.ok(readQuery.includes('chainRoutes.every'), '複数候補は条件だけ移行して先頭を選ばない');
-  const selectPartial = js.slice(js.indexOf('function selectChainPartial'), js.indexOf('function selectChainShape'));
-  assert.equal(selectPartial.includes('notice'), false, 'C数変更で通知しない');
-  assert.ok(selectPartial.includes("state.chainShape = '';"), 'C数変更で骨格の形を解除');
-  assert.ok(selectPartial.includes("state.chainFamily = '';"), 'C数変更で分類を解除');
+  const selectCarbon = js.slice(js.indexOf('function selectChainCarbon'), js.indexOf('function selectRingSystem'));
+  assert.equal(selectCarbon.includes('notice'), false, '炭素数変更で通知しない');
+  assert.ok(selectCarbon.includes("state.chainCarbon = 'all'"), 'すべてを選べる');
+  assert.ok(selectCarbon.includes('reconcileChainCarbon') === false, '炭素数変更では寄せ直さない');
 });
 
 test('[ring] 追加なしは骨格単体だけを返す', () => {
@@ -2591,7 +2606,7 @@ test('[static] 2カラム維持・図の縦併記・拡大dialog・3テーマ', 
   assert.ok(html.includes('id="fig-dialog"'));
   assert.ok(html.includes('id="fig-dialog-close"'));
   assert.ok(html.includes('aria-labelledby="fig-dialog-title"'));
-  assert.ok(html.includes('id="chain-left-figure"'), '鎖式①側の炭素配分例');
+  assert.ok(html.includes('id="chain-family-list"'), '鎖式①は化合物の種類');
   assert.ok(html.includes('id="ring-left-figure"'), '環式①側の固定骨格');
   assert.ok(!html.includes('id="mode-note"'), '旧mode-noteを削除');
   assert.ok(html.includes('oc-mode__main'));
@@ -2784,7 +2799,9 @@ test('[static] 右②は置換基fragmentのみ・骨格は①側', () => {
   assert.equal(preview.includes('renderStructure'), false, '右previewにSVGを出さない');
   assert.equal(preview.includes('renderCompound'), false, '右previewにbenzeneを出さない');
   assert.ok(js.includes('function renderRingLeftFigure'));
-  assert.ok(js.includes('function renderChainLeftFigure'));
+  assert.ok(js.includes('function renderChainFamilyList'));
+  assert.ok(js.includes('function renderCarbonList'));
+  assert.equal(js.includes('function renderChainLeftFigure'), false, '鎖式の親炭化水素パネルは撤去');
   assert.ok(js.includes('ringSubPreviewHtml'));
 });
 
@@ -2847,8 +2864,9 @@ test('[chain] 選択カードはcompact・①プレビューは明示Hの構造�
   assert.equal(separate.length, 2);
   assert.notEqual(separate[0].structure, separate[1].structure, '独立fragmentは別graph');
   const js = read('app.js');
-  assert.ok(js.includes('oc-shape__fig') && js.includes('oc-shape__name'), '上段図・下段名');
-  assert.ok(js.includes('oc-shape__gap'), 'fragment間のすき間');
+  assert.ok(js.includes('oc-fam__fig') && js.includes('oc-fam__name'), '上段図・下段名');
+  assert.ok(js.includes('oc-tag--count'), '分類カードに総件数バッジ');
+  assert.ok(js.includes('oc-carbon__sub'), '総炭素数ボタンに件数');
 });
 
 test('[chain] ethane/methane/propane/neohexane/but-2-yneの①プレビューが正しい構造式', () => {
@@ -2922,8 +2940,8 @@ test('[chain] 総C1の「Hが結合」と総C2の「官能基どうしが直接�
   assert.ok(read('app.js').includes('focusParam'), '旧URLはfocus優先');
   assert.equal(C.chainPartialOptions().includes(0), false, 'C0は選択肢に残さない');
   const js = read('app.js');
-  assert.ok(js.includes('官能基どうしが直接結合'), '直結の説明');
-  assert.ok(js.includes('Hを補った親炭化水素の図には置き換えません'), 'H親図に偽装しない');
+  assert.ok(read('index.html').includes('官能基どうしが炭素を介さず直接結合する場合'), '直結の説明');
+  assert.ok(read('index.html').includes('Hを補った親炭化水素の図に一括して偽装しません'), 'H親図に偽装しない');
 });
 
 test('[figures] ②の一般構造は実二重結合線で示し、選択カードは括弧表記を使わない', () => {
@@ -3568,7 +3586,7 @@ test('[static] ②見出しの「?」は320/390でも右端に残り、見出し
   const heads = [...html.matchAll(/<div class="oc-panel__head([^"]*)">/g)].map((m) => m[1]);
   assert.equal(heads.filter((c) => /oc-panel__head--guide/.test(c)).length, 1, '専用classは②だけ');
   const guideHead = html.slice(html.indexOf('oc-panel__head--guide'), html.indexOf('oc-panel__head--guide') + 600);
-  assert.ok(guideHead.includes('化合物分類を選ぶ') && guideHead.includes('id="chain-family-guide-open"'), '②見出しと?が同じhead');
+  assert.ok(guideHead.includes('化合物の種類を選ぶ') && guideHead.includes('id="chain-family-guide-open"'), '①見出しと?が同じhead');
   const css = read('app.css');
   assert.ok(/\.oc-panel__head--guide\s*\{[^}]*flex-wrap:\s*nowrap/s.test(css), '②だけnowrap');
   assert.ok(/\.oc-panel__head--guide h2\s*\{[^}]*min-width:\s*0/s.test(css), '見出しは左列内で折返し可能');

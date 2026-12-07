@@ -63,21 +63,29 @@
     ether: { main: '−O−', sub: 'エーテル', note: '炭素を2つのRに分けて数える。C–C結合を保つ表記ではない。' },
     aldehyde: { main: '−CHO', sub: 'アルデヒド', note: '末端のカルボニル基。R−C(=O)−H。' },
     ketone: { main: '−CO−', sub: 'ケトン', note: 'C=Oが炭素鎖の途中にある。' },
-    carboxylic: { main: '−COOH', sub: 'カルボン酸', note: 'COOHの炭素は官能基側。炭化水素部分のC数とは別に数える。' },
+    carboxylic: { main: '−COOH', sub: 'カルボン酸', note: 'COOHの炭素も総炭素数に含める。' },
     anhydride: { main: '−CO−O−CO−', sub: 'カルボン酸無水物', note: '2分子のカルボン酸から水がとれた構造。' },
     ester: { main: '−COO−', sub: 'エステル', note: 'カルボン酸とアルコールの脱水縮合でできる構造。' },
     amine: { main: '−NH₂ など', sub: 'アミン（1〜3級）', note: 'Nに結合する炭化水素基の数で第一級〜第三級に分ける。' },
-    nitrile: { main: '−C≡N', sub: 'ニトリル', note: 'CNの炭素は官能基側。炭化水素部分のC数とは別に数える。' },
+    nitrile: { main: '−C≡N', sub: 'ニトリル', note: 'CNの炭素も総炭素数に含める。' },
     nitro: { main: '−NO₂', sub: 'ニトロ化合物', note: 'ニトロ基を炭素に結合した化合物。' },
     'amino-alcohol': { main: '−OH ＋ −NH₂', sub: 'アミノアルコール', note: 'アミノ基とヒドロキシ基を併せもつ多官能化合物。' }
   };
 
-  function chainFamilyPick(family, shape) {
+  // 選択カードの上段（官能基の形）を返す。第2引数は総炭素数（数値/'all'）でも、
+  // 後方互換のため旧デスクリプタIDでもよい。
+  function chainFamilyPick(family, shapeOrCarbon) {
     var pick = CHAIN_FAMILY_PICK[family] || { main: CHAIN_FAMILY_LABEL[family] || family, sub: '', note: '' };
-    if (family === 'alkane' && shape) {
-      var d = chainDescriptorById(shape);
+    if (family === 'alkane' && shapeOrCarbon != null) {
+      var carbon = null;
+      if (typeof shapeOrCarbon === 'number') carbon = shapeOrCarbon;
+      else if (/^\d+$/.test(String(shapeOrCarbon))) carbon = Number(shapeOrCarbon);
+      else {
+        var d = chainDescriptorById(String(shapeOrCarbon));
+        if (d) carbon = d.partialC;
+      }
       // C1のアルカンは C−C を要求しない（メタン CH₄）。
-      if (d && d.partialC === 1) {
+      if (carbon === 1) {
         return { main: 'CH₄', sub: pick.sub, note: '炭素1個のアルカン（メタン）。C−C結合はない。' };
       }
     }
@@ -945,6 +953,50 @@
     return ((CHAIN_INDEX[family] || {})[carbon] || []).slice();
   }
 
+  /* ------------------------------------------------------------------
+   * 鎖式（新UI）: 化合物分類（16）→ 総炭素数 → 化合物
+   * ------------------------------------------------------------------
+   * 分子全体の総炭素数（官能基炭素を含む）だけで絞り込む。
+   * 「骨格の形（〜由来）」の細分化はUIから外し、分類×総炭素数の
+   * 2ステップで探せるようにする。既存APIは互換のため残す。
+   */
+  function chainCarbonsForFamily(family) {
+    var table = CHAIN_INDEX[family] || {};
+    return Object.keys(table)
+      .map(Number)
+      .sort(function (a, b) { return a - b; })
+      .filter(function (c) { return (table[c] || []).length > 0; })
+      .map(function (c) { return { c: c, count: table[c].length }; });
+  }
+
+  // carbon === 'all' または null は分類内の全件。
+  // 並びは総炭素数の昇順 → 同炭素数内は data.js の既存順。
+  function chainIdsForFamilyCarbon(family, carbon) {
+    if (carbon === 'all' || carbon == null) {
+      var out = [];
+      chainCarbonsForFamily(family).forEach(function (entry) {
+        out = out.concat(chainIds(family, entry.c));
+      });
+      return out;
+    }
+    var n = Number(carbon);
+    if (!n) return [];
+    return chainIds(family, n);
+  }
+
+  function chainFamilyOptions() {
+    return CHAIN_FAMILIES.map(function (f) {
+      var carbons = chainCarbonsForFamily(f.id);
+      var count = carbons.reduce(function (n, entry) { return n + entry.count; }, 0);
+      return {
+        id: f.id,
+        label: f.label,
+        count: count,
+        carbons: carbons.map(function (entry) { return entry.c; })
+      };
+    });
+  }
+
   function otherMembers(groupId) {
     var g = OTHER_GROUP_MAP[groupId];
     return g ? (g.ids || []).filter(function (id) { return !!D.COMPOUNDS[id]; }) : [];
@@ -1086,6 +1138,9 @@
     CHAIN_FAMILIES: CHAIN_FAMILIES,
     CHAIN_FAMILY_LABEL: CHAIN_FAMILY_LABEL,
     chainFamilyPick: chainFamilyPick,
+    chainFamilyOptions: chainFamilyOptions,
+    chainCarbonsForFamily: chainCarbonsForFamily,
+    chainIdsForFamilyCarbon: chainIdsForFamilyCarbon,
     CHAIN_INDEX: CHAIN_INDEX,
     AMINE_DEGREE: AMINE_DEGREE,
     RING_SYSTEMS: RING_SYSTEMS,

@@ -897,6 +897,12 @@ a { color: var(--oc-accent); }
 .oc-carbon.is-current { background: var(--oc-accent); border-color: var(--oc-accent); color: #fff; }
 .oc-carbon__main { font-family: var(--oc-font-mono); font-size: 17px; font-weight: 700; line-height: 1; white-space: nowrap; }
 .oc-carbon__sub { font-size: 10px; opacity: .65; }
+/* 鎖式②の「すべて」は文字ボタン。C数のボタンと同じ高さに収める。
+   3文字＋2〜3桁の件数が1列に収まらないため、常に2列ぶんを使う。 */
+.oc-carbon__sub { font-variant-numeric: tabular-nums; }
+.oc-carbon--all { grid-column: span 2; justify-content: center; gap: 7px; white-space: nowrap; }
+.oc-carbon--all .oc-carbon__main { font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0; }
+.oc-carbon--all .oc-carbon__sub { font-size: 10px; }
 .oc-carbon:focus-visible { outline: 2px solid var(--oc-accent); outline-offset: 1px; }
 .oc-carbon--none { grid-column: 1 / -1; align-self: start; justify-content: flex-start; min-width: 0; }
 .oc-carbon--none .oc-carbon__main { font-family: inherit; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow-wrap: normal; }
@@ -1320,12 +1326,18 @@ body.oc-dialog-open { overflow: hidden; }
   #carbon-list { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
   #carbon-list .oc-carbon { min-height: 44px; padding: 4px 1px; justify-content: center; }
   #carbon-list .oc-carbon__main { font-size: clamp(9px, 2.6vw, 12px); }
+  /* 「すべて」は3文字のため、狭い画面では1行ぶん使って切らない。 */
+  #carbon-list .oc-carbon--all { grid-column: 1 / -1; justify-content: center; }
+  #carbon-list .oc-carbon--all .oc-carbon__main { font-size: 11px; }
+  #carbon-list .oc-carbon--all .oc-carbon__sub { font-size: 9px; }
   .oc-ring-preview { grid-template-columns: minmax(0, 1fr); }
   .oc-panel__body { max-height: 64vh; overflow-y: auto; overflow-x: hidden; }
 }
 /* 2列カードが狭くなる幅では、複数fragmentを縦に積む。
    横並びのまま各トラックを潰すと文字式の化学単位が切れる。 */
 @media (max-width: 620px) {
+  /* 幅が狭いと6列では「C10」「C20」や2桁件数がはみ出す。1列38px以上を確保する。 */
+  #carbon-list { grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)); gap: 3px; }
   .oc-shape__halves { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .oc-shape__gap {
     justify-self: stretch;
@@ -1340,6 +1352,9 @@ body.oc-dialog-open { overflow: hidden; }
   .oc-top { gap: 6px; }
   .oc-cards { gap: 6px; }
   .oc-family-list { grid-template-columns: minmax(0, 1fr); }
+  /* 320pxでは6列だと「C10」「C20」や2桁件数がはみ出す。38px以上を確保する。
+     760px側の6列指定より後に置き、狭幅だけ上書きする。 */
+  #carbon-list { grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)); gap: 3px; }
   .oc-carbon-grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 5px; }
   .oc-panel__body { max-height: 58vh; }
   .oc-fig { padding: 5px 5px 6px; border-radius: 7px; }

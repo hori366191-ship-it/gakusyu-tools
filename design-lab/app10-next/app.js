@@ -21,11 +21,8 @@
 
   var state = {
     mode: 'chain',
-    chainPartialC: 2,
-    chainShape: 'd-ethane-c2',
-    chainFamily: 'alkane',
-    chainStructure: 'all', // 旧URLの移行判定用（新UIでは選択しない）
-    chainCarbon: null, // 旧URLの総炭素数（新UIでは選択しない）
+    chainFamily: 'alkane', // 鎖式①: 化合物の種類（16分類）
+    chainCarbon: 2,        // 鎖式②: 分子全体の総炭素数（数値 または 'all'）
     ringSystem: 'benzene',
     ringPreset: 'none',
     otherCategory: 'sugar',
@@ -57,9 +54,7 @@
     otherLeftBody: otherBodies[0] || null,
     otherRightBody: otherBodies[1] || null,
     carbonList: document.getElementById('carbon-list'),
-    chainShapeList: document.getElementById('chain-shape-list'),
     chainFamilyList: document.getElementById('chain-family-list'),
-    chainLeftFigure: document.getElementById('chain-left-figure'),
     chainPreview: document.getElementById('chain-preview'),
     ringList: document.getElementById('ring-list'),
     ringGroupList: document.getElementById('ring-group-list'),
@@ -339,173 +334,54 @@
     if (els.chainFamilyList) els.chainFamilyList.innerHTML = '';
   }
 
-  function chainShapeLabel(shape) {
-    return shape ? C.chainDescriptorLabel(shape) : '';
+  function chainFamilyLabel(family) {
+    return C.CHAIN_FAMILY_LABEL[family] || family;
   }
 
-  function reconcileChainFamily() {
-    if (!state.chainShape) {
-      state.chainFamily = '';
-      return;
-    }
-    if (state.chainFamily && !C.chainDescriptorFamilyValid(state.chainShape, state.chainFamily)) {
-      state.chainFamily = '';
+  // 選んだ分類に無い総炭素数は、その分類の最小炭素数へ寄せる。
+  // 'all'（すべて）は分類を切り替えても維持する。
+  function reconcileChainCarbon() {
+    var options = C.chainCarbonsForFamily(state.chainFamily);
+    if (!options.length) return;
+    if (state.chainCarbon === 'all') return;
+    var n = Number(state.chainCarbon);
+    if (!n || !options.some(function (e) { return e.c === n; })) {
+      state.chainCarbon = options[0].c;
     }
   }
 
   function renderCarbonList() {
-    // ①は分子全体の総炭素数のC数。分類（②）には依存しない。
-    var options = C.chainPartialOptions();
-    if (!options.length) options = [state.chainPartialC];
-    if (options.indexOf(state.chainPartialC) === -1) {
-      state.chainPartialC = options.indexOf(C.INITIAL_CHAIN_PARTIAL) !== -1 ? C.INITIAL_CHAIN_PARTIAL : options[0];
-    }
-    var active = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-chain-partial]') : null;
-    var activeCarbon = active ? active.getAttribute('data-chain-partial') : null;
-    els.carbonList.innerHTML = options.map(function (n) {
-      return '<button type="button" class="oc-carbon' + (n === state.chainPartialC ? ' is-current' : '') +
-        '" data-chain-partial="' + n + '" aria-pressed="' + (n === state.chainPartialC ? 'true' : 'false') + '">' +
-        '<span class="oc-carbon__main">' + esc('C' + n) + '</span></button>';
+    reconcileChainCarbon();
+    var options = C.chainCarbonsForFamily(state.chainFamily);
+    var total = options.reduce(function (n, e) { return n + e.count; }, 0);
+    var active = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-chain-carbon]') : null;
+    var activeCarbon = active ? active.getAttribute('data-chain-carbon') : null;
+    var html = '<button type="button" class="oc-carbon oc-carbon--all' + (state.chainCarbon === 'all' ? ' is-current' : '') +
+      '" data-chain-carbon="all" aria-pressed="' + (state.chainCarbon === 'all' ? 'true' : 'false') + '">' +
+      '<span class="oc-carbon__main">すべて</span>' +
+      '<span class="oc-carbon__sub">' + total + '</span></button>';
+    html += options.map(function (e) {
+      return '<button type="button" class="oc-carbon' + (e.c === state.chainCarbon ? ' is-current' : '') +
+        '" data-chain-carbon="' + e.c + '" aria-pressed="' + (e.c === state.chainCarbon ? 'true' : 'false') + '">' +
+        '<span class="oc-carbon__main">' + esc('C' + e.c) + '</span>' +
+        '<span class="oc-carbon__sub">' + e.count + '</span></button>';
     }).join('');
+    els.carbonList.innerHTML = html;
     if (activeCarbon) {
-      var focusBtn = els.carbonList.querySelector('[data-chain-partial="' + activeCarbon + '"]');
+      var focusBtn = els.carbonList.querySelector('[data-chain-carbon="' + activeCarbon + '"]');
       if (focusBtn) focusBtn.focus();
     }
   }
 
-  function fragmentFigureSvg(figure, marks, label, compact) {
-    if (!figure) return '';
-    if (figure.kind === 'formula') {
-      var text = figure.text || '';
-      var cls = 'oc-frag-formula';
-      if (compact) {
-        var len = text.length;
-        cls += len > 14 ? ' oc-frag-formula--xs' : (len > 10 ? ' oc-frag-formula--sm' : '');
-      }
-      return '<span class="' + cls + '">' + esc(chemBreakable(text)) + '</span>';
-    }
-    if (figure.kind === 'hydrogen') {
-      return '<span class="oc-frag-h">' + esc(figure.text || 'H') + '</span>';
-    }
-    if (figure.kind === 'graph' && figure.structure) {
-      return R.renderStructure(figure.structure, label || '親炭化水素');
-    }
-    return '';
-  }
-
-  function shapeCardFigureHtml(fig) {
-    if (!fig) return '';
-    if (fig.kind === 'none') return '<span class="oc-shape__none">炭化水素部分なし</span>';
-    if (fig.kind === 'hydrogen') return '<span class="oc-shape__formula oc-shape__formula--h">H</span>';
-    if (fig.kind === 'single') {
-      return fragmentFigureSvg(fig.figure, fig.figure ? fig.figure.marks : [], fig.label, true);
-    }
-    if (fig.kind === 'multi') {
-      // 同じfragmentを並べても、間に結合線を描かない。各fragmentの
-      // ダッシュ（−）を中央のすき間へ向け、別の分子であることを示す。
-      return '<span class="oc-shape__halves">' + fig.halves.map(function (half) {
-        return '<span class="oc-shape__half">' + fragmentFigureSvg(half, half ? half.marks : [], '', true) + '</span>';
-      }).join('<span class="oc-shape__gap" aria-hidden="true"></span>') + '</span>';
-    }
-    return '';
-  }
-
-  function renderChainShapeList() {
-    if (!els.chainShapeList) return;
-    var shapes = C.chainShapeOptions(state.chainPartialC);
-    if (state.chainShape && !shapes.some(function (d) { return d.id === state.chainShape; })) {
-      state.chainShape = '';
-      state.chainFamily = '';
-    }
-    var active = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-chain-shape]') : null;
-    var activeShape = active ? active.getAttribute('data-chain-shape') : null;
-    if (!shapes.length) {
-      els.chainShapeList.innerHTML = '<p class="oc-empty-note">この炭素数に該当する炭化水素骨格がありません。炭素数を変えてください。</p>';
-      return;
-    }
-    els.chainShapeList.innerHTML = shapes.map(function (d) {
-      var fig = C.chainShapeFigure(d.id);
-      return '<button type="button" class="oc-pick oc-shape' + (d.id === state.chainShape ? ' is-current' : '') + '" data-chain-shape="' + esc(d.id) + '" aria-pressed="' +
-        (d.id === state.chainShape ? 'true' : 'false') + '">' +
-        '<span class="oc-shape__fig">' + shapeCardFigureHtml(fig) + '</span>' +
-        '<span class="oc-shape__name">' + esc(d.label) + '</span>' +
-        '<span class="oc-tag oc-tag--count">' + d.compoundIds.length + '</span></button>';
-    }).join('');
-    if (activeShape) {
-      var focusShape = els.chainShapeList.querySelector('[data-chain-shape="' + activeShape + '"]');
-      if (focusShape) focusShape.focus();
-    }
-  }
-
-  function renderFragmentTile(tile, single) {
-    var fig;
-    if (tile.kind === 'hydrogen') {
-      fig = '<span class="oc-frag-h">' + esc(tile.figure && tile.figure.text ? tile.figure.text : 'H') + '</span>';
-    } else {
-      fig = fragmentFigureSvg(tile.figure || (tile.structure ? { kind: 'graph', structure: tile.structure } : null), tile.marks, tile.label);
-    }
-    var cls = 'oc-frag-tile' + (single ? ' oc-frag-tile--single' : '') +
-      (tile.kind === 'hydrogen' ? ' oc-frag-tile--h' : '') +
-      (tile.structure ? ' oc-frag-tile--explicit' : '');
-    return '<div class="' + cls + '">' +
-      '<div class="oc-frag-tile__fig">' + fig + '</div>' +
-      '<div class="oc-frag-tile__label">' + esc(tile.label) +
-      (tile.origin ? '<span>' + esc(tile.origin) + '</span>' : '') +
-      (tile.note ? '<span class="oc-frag-tile__note">' + esc(tile.note) + '</span>' : '') +
-      '</div></div>';
-  }
-
-  function renderChainLeftFigure() {
-    if (!els.chainLeftFigure) return;
-    if (!state.chainShape) {
-      els.chainLeftFigure.innerHTML = '<span class="oc-left-figure__label">親炭化水素</span>';
-      return;
-    }
-    var fig = C.chainShapeFigure(state.chainShape);
-    var label = chainShapeLabel(state.chainShape);
-    if (fig && fig.kind === 'none') {
-      els.chainLeftFigure.innerHTML = '<span class="oc-left-figure__label">親炭化水素</span>' +
-        '<div class="oc-left-figure__none">炭化水素部分なし</div>' +
-        '<p class="oc-left-figure__note"><b>' + esc(label) + '</b>。官能基どうしが直接結合しています。Hを補った親炭化水素の図には置き換えません。</p>';
-      return;
-    }
-    var tiles = C.chainDescriptorPreview(state.chainShape);
-    var html = '<span class="oc-left-figure__label">親炭化水素</span><div class="oc-frag-preview' +
-      (tiles.length === 1 ? ' oc-frag-preview--single' : '') + '">';
-    tiles.forEach(function (tile, i) {
-      if (i) html += '<span class="oc-frag-plus" aria-hidden="true">＋</span>';
-      html += renderFragmentTile(tile, tiles.length === 1);
-    });
-    html += '</div>';
-    var hasContracted = tiles.some(function (t) { return t.contracted; });
-    var isHydrogen = tiles.length === 1 && tiles[0].kind === 'hydrogen';
-    html += '<p class="oc-left-figure__note">' +
-      (isHydrogen ? '炭化水素部分はH（R=H）です。' : '官能基を外し、Hを補った親炭化水素です。') +
-      (tiles.length > 1 ? ' fragmentどうしの間に結合はありません。' : '') +
-      (hasContracted ? ' 長い鎖は繰返し（CH₂の括弧）で圧縮しています。' : '') +
-      '</p>';
-    els.chainLeftFigure.innerHTML = html;
-  }
-
   function renderChainFamilyList() {
-    if (!state.chainShape) {
-      els.chainFamilyList.innerHTML = '';
-      return;
-    }
-    var families = C.chainFamiliesForDescriptor(state.chainShape);
-    if (state.chainFamily && !families.some(function (f) { return f.id === state.chainFamily; })) {
-      reconcileChainFamily();
-    }
+    if (!els.chainFamilyList) return;
+    var families = C.chainFamilyOptions();
     var active = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-chain-family]') : null;
     var activeFamily = active ? active.getAttribute('data-chain-family') : null;
-    if (!families.length) {
-      els.chainFamilyList.innerHTML = '<p class="oc-empty-note">この骨格に該当する鎖式の分類がありません。</p>';
-      return;
-    }
     els.chainFamilyList.innerHTML = families.map(function (f) {
       // 表示だけ分類ごとに差し替える（上段=官能基の簡単な形、下段=分類名）。
       // 選択値・結果の分類名は f.id / CHAIN_FAMILY_LABEL のまま変えない。
-      var pick = C.chainFamilyPick(f.id, state.chainShape);
+      var pick = C.chainFamilyPick(f.id, state.chainCarbon);
       return '<button type="button" class="oc-pick oc-fam' + (f.id === state.chainFamily ? ' is-current' : '') + '" data-chain-family="' + esc(f.id) + '" aria-pressed="' +
         (f.id === state.chainFamily ? 'true' : 'false') + '">' +
         '<span class="oc-fam__fig">' + esc(chemBreakable(pick.main)) + '</span>' +
@@ -566,54 +442,57 @@
     return general ? general[1] : '';
   }
 
-  function renderChainPreview() {
-    if (!state.chainShape || !state.chainFamily) {
-      els.chainPreview.innerHTML = '<span class="oc-preview__label">化合物分類</span>';
-      return;
+  // 選択中の総炭素数の要約文（「すべて」は範囲と件数）。
+  function chainCarbonSummary() {
+    var options = C.chainCarbonsForFamily(state.chainFamily);
+    var total = options.reduce(function (n, e) { return n + e.count; }, 0);
+    if (!options.length) return '';
+    if (state.chainCarbon === 'all') {
+      var first = options[0].c;
+      var last = options[options.length - 1].c;
+      var range = first === last ? 'C' + first : 'C' + first + '〜C' + last;
+      return 'すべての炭素数（' + range + '）／全 ' + total + ' 種';
     }
+    var hit = options.filter(function (e) { return e.c === Number(state.chainCarbon); })[0];
+    return 'C' + state.chainCarbon + '／' + (hit ? hit.count : 0) + ' 種';
+  }
+
+  function renderChainPreview() {
     var family = state.chainFamily;
-    var label = C.CHAIN_FAMILY_LABEL[family] || family;
-    var ids = C.chainIdsForDescriptor(state.chainShape, family);
-    var roles = C.chainDescriptorRoles(state.chainShape, family);
-    var html = '<span class="oc-preview__label">' + esc(label) + 'の一般構造</span>' +
-      '<p class="oc-gen-lead">総炭素数: <b>C' + state.chainPartialC + '</b>（骨格: ' + esc(chainShapeLabel(state.chainShape)) + '）</p>';
+    var label = chainFamilyLabel(family);
+    var meta = C.CHAIN_FAMILIES.filter(function (f) { return f.id === family; })[0];
+    var options = C.chainCarbonsForFamily(family);
+    var carbonArg = state.chainCarbon === 'all' ? null : Number(state.chainCarbon);
+    var html = '<span class="oc-preview__label">' + esc(label) + 'の特徴</span>' +
+      '<p class="oc-gen-lead">' + esc(meta ? meta.note : '') + '</p>' +
+      '<p class="oc-gen-lead">' + esc(chainCarbonSummary()) + '</p>';
     var functionalFigure = R.renderFunctionalFigure(family, {
-      partialC: state.chainPartialC,
+      partialC: carbonArg,
       label: label + 'の一般構造（結合線）'
     });
     if (functionalFigure) {
       html += '<div class="oc-gen-figure">' + functionalFigure + '</div>' +
         '<p class="oc-gen-figure__note">C=O・C≡Nは結合線で表示しています。選択カードの −CO− などは縮合表記です。</p>';
     }
-
     if (family === 'amine') {
+      var ids = C.chainIdsForFamilyCarbon(family, state.chainCarbon);
       var degreeCounts = { 1: 0, 2: 0, 3: 0 };
       ids.forEach(function (id) {
         var role = C.chainRoleFor(id);
         if (role && role.indexOf('amine-') === 0) degreeCounts[Number(role.slice(6))]++;
       });
-      html += '<p class="oc-gen-lead">Nに結合する炭化水素基の数で級が決まります。一般構造は常に3つ表示し、該当しない級は条件不足と明記します。</p>' +
-        '<div class="oc-gen-grid">' +
+      html += '<div class="oc-gen-grid">' +
         genCard('第一級アミン', 'R–NH₂', degreeCounts[1] + ' 種', 'NにRが1つ。', degreeCounts[1] === 0) +
         genCard('第二級アミン', 'R–NH–R′', degreeCounts[2] + ' 種', 'NにRが2つ。左右を入れ替えても同じ化合物。', degreeCounts[2] === 0) +
         genCard('第三級アミン', 'R–N(R′)–R″', degreeCounts[3] + ' 種',
           degreeCounts[3] === 0 ? 'この条件では第三級アミンがありません。Nに3つの炭化水素基が必要です。' : 'NにRが3つ。',
           degreeCounts[3] === 0) +
         '</div>';
-      els.chainPreview.innerHTML = html;
-      return;
     }
-
-    html += '<div class="oc-gen-grid">' + roles.map(function (r) {
-      return genCard(r.label, generalForRole(r.role)[0], r.count + ' 種', roleNote(r.role), r.count === 0);
-    }).join('') + '</div>';
-    if (roles.length > 1) {
-      html += '<div class="oc-note-box"><p>この分類には ' +
-        roles.map(function (r) { return esc(r.label) + '（' + r.count + '件）'; }).join(' / ') +
-        ' が含まれます。</p></div>';
-    }
-    if (!ids.length) {
-      html += '<p class="oc-preview__hint">この条件に該当する登録済み化合物はありません。</p>';
+    if (options.length > 1) {
+      html += '<div class="oc-note-box"><p>この種類の総炭素数: ' +
+        options.map(function (e) { return 'C' + e.c + '（' + e.count + '件）'; }).join(' / ') +
+        '。</p></div>';
     }
     els.chainPreview.innerHTML = html;
   }
@@ -630,16 +509,19 @@
   }
 
   function renderChainResults() {
-    if (!state.chainShape || !state.chainFamily) {
-      els.resultDescription.textContent = '';
-      els.resultCount.textContent = '0 種類';
-      els.results.innerHTML = '';
-      return;
+    var family = state.chainFamily;
+    var label = chainFamilyLabel(family);
+    var options = C.chainCarbonsForFamily(family);
+    var ids = C.chainIdsForFamilyCarbon(family, state.chainCarbon);
+    var carbonText;
+    if (state.chainCarbon === 'all') {
+      var first = options.length ? options[0].c : 0;
+      var last = options.length ? options[options.length - 1].c : 0;
+      carbonText = 'すべての炭素数（' + (first === last ? 'C' + first : 'C' + first + '〜C' + last) + '）';
+    } else {
+      carbonText = 'C' + state.chainCarbon;
     }
-    var ids = C.chainIdsForDescriptor(state.chainShape, state.chainFamily);
-    var label = C.CHAIN_FAMILY_LABEL[state.chainFamily] || state.chainFamily;
-    els.resultDescription.textContent = '鎖式 ／ 総炭素数 C' + state.chainPartialC +
-      '・' + chainShapeLabel(state.chainShape) + ' ／ ' + label;
+    els.resultDescription.textContent = '鎖式 ／ ' + label + ' ／ ' + carbonText;
     els.resultCount.textContent = ids.length + ' 種類';
     if (!ids.length) {
       els.results.innerHTML = '<div class="oc-empty"><strong>この条件では0種類です</strong></div>';
@@ -1551,8 +1433,6 @@
 
   function renderChainPanels() {
     renderCarbonList();
-    renderChainShapeList();
-    renderChainLeftFigure();
     renderChainFamilyList();
     renderChainPreview();
   }
@@ -1600,8 +1480,8 @@
     } else {
       var left = els.chainLeftBody;
       var right = els.chainRightBody;
-      var renderLeft = function () { renderCarbonList(); renderChainShapeList(); renderChainLeftFigure(); };
-      var renderRight = function () { renderChainFamilyList(); renderChainPreview(); };
+      var renderLeft = function () { renderChainFamilyList(); };
+      var renderRight = function () { renderCarbonList(); renderChainPreview(); };
       if (state.mode === 'ring') {
         left = els.ringLeftBody;
         right = els.ringRightBody;
@@ -1642,35 +1522,24 @@
   }
 
   function selectChainFamily(family) {
-    if (!state.chainShape) return;
-    // ②から①（炭化水素部分・骨格）を書き換えない。
-    if (!C.chainDescriptorFamilyValid(state.chainShape, family)) return;
+    if (!C.CHAIN_FAMILY_LABEL[family]) return;
     state.chainFamily = family;
     state.focus = '';
+    // 選択中の炭素数がこの分類に無ければ最小の炭素数へ寄せる（'all' は維持）。
+    reconcileChainCarbon();
     update();
   }
 
-  function selectChainPartial(n) {
-    var value = Number(n);
-    if (C.chainPartialOptions().indexOf(value) === -1) return;
-    if (value === state.chainPartialC) return;
-    state.chainPartialC = value;
-    // ①のC数が変わると、それまでの骨格の形は原則として別のC数用になる。
-    // 勝手に別の骨格へ飛ばさず、shapeと②を解除して選び直してもらう。
-    state.chainShape = '';
-    state.chainFamily = '';
-    state.focus = '';
-    update();
-  }
-
-  function selectChainShape(shape) {
-    var descriptor = C.chainDescriptorById(shape);
-    if (!descriptor) return;
-    if (descriptor.partialC !== state.chainPartialC) return;
-    var previousFamily = state.chainFamily;
-    state.chainShape = shape;
-    if (previousFamily && !C.chainDescriptorFamilyValid(shape, previousFamily)) {
-      state.chainFamily = '';
+  function selectChainCarbon(carbon) {
+    var options = C.chainCarbonsForFamily(state.chainFamily);
+    if (!options.length) return;
+    if (carbon === 'all') {
+      state.chainCarbon = 'all';
+    } else {
+      var n = Number(carbon);
+      if (!n || !options.some(function (e) { return e.c === n; })) return;
+      if (n === state.chainCarbon) return;
+      state.chainCarbon = n;
     }
     state.focus = '';
     update();
@@ -1714,10 +1583,11 @@
     if (!route) return false;
     if (route.mode === 'chain') {
       state.mode = 'chain';
-      if (route.partialC != null) state.chainPartialC = route.partialC;
-      if (route.shape && C.chainDescriptorById(route.shape)) state.chainShape = route.shape;
-      if (route.family) state.chainFamily = route.family;
-      reconcileChainFamily();
+      if (route.family && C.CHAIN_FAMILY_LABEL[route.family]) state.chainFamily = route.family;
+      // 旧routeは partialC、新routeは totalCarbon を使う（どちらも総炭素数）。
+      var carbon = route.totalCarbon != null ? route.totalCarbon : route.partialC;
+      if (carbon != null && carbon !== '') state.chainCarbon = carbon;
+      reconcileChainCarbon();
     } else if (route.mode === 'ring') {
       state.mode = 'ring';
       if (route.system) state.ringSystem = route.system;
@@ -1748,20 +1618,6 @@
     return hit ? hit.id : 'none';
   }
 
-  function chainCandidatesForLegacy(totalCarbon, family, structure) {
-    return Object.keys(D.COMPOUNDS).filter(function (id) {
-      if (C.classify(id).mode !== 'chain') return false;
-      if (totalCarbon != null && !isNaN(totalCarbon) && C.carbonCount(D.COMPOUNDS[id]) !== totalCarbon) return false;
-      if (family && C.classify(id).family !== family) return false;
-      if (structure && structure !== 'all') {
-        var unsat = C.hasCCMultipleBond(D.COMPOUNDS[id]);
-        if (structure === 'unsaturated' && !unsat) return false;
-        if (structure === 'saturated' && unsat) return false;
-      }
-      return true;
-    });
-  }
-
   function readQuery() {
     var params = null;
     try { params = new URLSearchParams(location.search); } catch (e) { params = null; }
@@ -1787,54 +1643,31 @@
         state.focus = focusParam;
         return;
       }
-      var shapeParam = params.get('shape');
-      var cpartialRaw = params.get('cpartial');
-      var cpartial = cpartialRaw == null ? null : Number(cpartialRaw);
-      if (shapeParam) {
+      // 新URL: ?mode=chain&family=<family>&c=<N|all>
+      var familyParam = params.get('family');
+      var carbonParam = params.get('c');
+      var cpartialRaw = params.get('cpartial'); // 旧URL互換
+      var shapeParam = params.get('shape');     // 旧URL互換（総炭素数の決定にだけ使う）
+      if (familyParam && C.CHAIN_FAMILY_LABEL[familyParam]) state.chainFamily = familyParam;
+      if (carbonParam === 'all') {
+        state.chainCarbon = 'all';
+      } else if (carbonParam != null && carbonParam !== '' && !isNaN(Number(carbonParam))) {
+        state.chainCarbon = Number(carbonParam);
+      } else if (cpartialRaw != null && cpartialRaw !== '' && !isNaN(Number(cpartialRaw))) {
+        state.chainCarbon = Number(cpartialRaw);
+      } else if (shapeParam) {
         var descriptor = C.chainDescriptorById(shapeParam);
         if (descriptor) {
-          state.chainPartialC = descriptor.partialC;
-          state.chainShape = descriptor.id;
-          var famParam = params.get('family');
-          if (famParam && C.chainDescriptorFamilyValid(descriptor.id, famParam)) {
-            state.chainFamily = famParam;
-          } else {
-            state.chainFamily = '';
+          state.chainCarbon = descriptor.partialC;
+          if (!familyParam) {
+            // shapeから分類が一意に決まる場合だけ補完する。
+            var fams = C.chainFamiliesForDescriptor(descriptor.id);
+            if (fams.length === 1) state.chainFamily = fams[0].id;
           }
-          return;
         }
-        state.chainPartialC = (cpartialRaw != null && C.chainPartialOptions().indexOf(cpartial) !== -1)
-          ? cpartial : C.INITIAL_CHAIN_PARTIAL;
-        state.chainShape = '';
-        state.chainFamily = '';
-        return;
       }
-      if (cpartialRaw != null && C.chainPartialOptions().indexOf(cpartial) !== -1) {
-        state.chainPartialC = cpartial;
-        state.chainShape = '';
-        state.chainFamily = '';
-        return;
-      }
-      // 旧URL（?mode=chain&c=<総炭素数>&family=...&structure=...）の移行。
-      var legacyC = params.get('c');
-      var legacyCarbon = legacyC == null ? null : Number(legacyC);
-      var legacyFamily = params.get('family');
-      var legacyStructure = params.get('structure');
-      if (legacyC != null || legacyFamily || legacyStructure) {
-        var matches = chainCandidatesForLegacy(legacyCarbon, legacyFamily, legacyStructure);
-        if (matches.length === 1) {
-          applyRoute(C.routeFor(matches[0]));
-          state.focus = matches[0];
-          return;
-        }
-        state.chainPartialC = C.INITIAL_CHAIN_PARTIAL;
-        state.chainShape = '';
-        state.chainFamily = '';
-        return;
-      }
-      state.chainPartialC = C.INITIAL_CHAIN_PARTIAL;
-      state.chainShape = C.INITIAL_CHAIN_SHAPE;
-      state.chainFamily = 'alkane';
+      // 旧URL（?structure=saturated など）は総炭素数＋分類だけで復元する。
+      reconcileChainCarbon();
       return;
     }
     if (mode === 'ring' && params.get('system') && C.RING_SYSTEM_MAP[params.get('system')]) {
@@ -1917,9 +1750,9 @@
           var partial = chainRoutes[0].partialC;
           var samePartial = chainRoutes.every(function (r) { return r.partialC === partial; });
           state.mode = 'chain';
-          state.chainPartialC = samePartial ? partial : C.INITIAL_CHAIN_PARTIAL;
-          state.chainShape = '';
-          state.chainFamily = '';
+          if (chainRoutes[0].family) state.chainFamily = chainRoutes[0].family;
+          state.chainCarbon = samePartial ? partial : 'all';
+          reconcileChainCarbon();
           return;
         }
       }
@@ -1954,10 +1787,10 @@
       } else if (state.mode === 'chain') {
         if (state.chainFamily) url.searchParams.set('family', state.chainFamily);
         else url.searchParams.delete('family');
-        url.searchParams.set('cpartial', String(state.chainPartialC));
-        if (state.chainShape) url.searchParams.set('shape', state.chainShape);
-        else url.searchParams.delete('shape');
-        url.searchParams.delete('c');
+        url.searchParams.set('c', String(state.chainCarbon));
+        // 旧UIのパラメータは新URLへ引き継がない。
+        url.searchParams.delete('cpartial');
+        url.searchParams.delete('shape');
         url.searchParams.delete('structure');
         url.searchParams.delete('system');
         url.searchParams.delete('preset');
@@ -1995,17 +1828,10 @@
     if (!btn) return;
     selectChainFamily(btn.getAttribute('data-chain-family'));
   });
-  if (els.chainShapeList) {
-    els.chainShapeList.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-chain-shape]');
-      if (!btn) return;
-      selectChainShape(btn.getAttribute('data-chain-shape'));
-    });
-  }
   els.carbonList.addEventListener('click', function (e) {
-    var btn = e.target.closest('[data-chain-partial]');
+    var btn = e.target.closest('[data-chain-carbon]');
     if (!btn) return;
-    selectChainPartial(btn.getAttribute('data-chain-partial'));
+    selectChainCarbon(btn.getAttribute('data-chain-carbon'));
   });
   els.ringList.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-ring-system]');
@@ -2496,15 +2322,8 @@
     els.searchInput.value = state.searchQuery || '';
     syncSearchClear();
   }
-  if (C.chainPartialOptions().indexOf(state.chainPartialC) === -1) {
-    state.chainPartialC = C.INITIAL_CHAIN_PARTIAL;
-    state.chainShape = C.INITIAL_CHAIN_SHAPE;
-  }
-  if (!state.chainShape || !C.chainDescriptorById(state.chainShape)) {
-    state.chainShape = '';
-    state.chainFamily = '';
-  }
-  reconcileChainFamily();
+  if (!C.CHAIN_FAMILY_LABEL[state.chainFamily]) state.chainFamily = 'alkane';
+  reconcileChainCarbon();
   if (state.mode === 'other' && !C.otherFamilies(state.otherCategory).some(function (g) { return g.id === state.otherFamily; })) {
     var groups = C.otherFamilies(state.otherCategory);
     if (groups.length) state.otherFamily = groups[0].id;

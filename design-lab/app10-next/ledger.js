@@ -58,8 +58,7 @@
     var q = ['mode=' + encodeURIComponent(route.mode)];
     if (route.mode === 'chain') {
       q.push('family=' + encodeURIComponent(route.family));
-      q.push('cpartial=' + encodeURIComponent(route.partialC));
-      if (route.shape) q.push('shape=' + encodeURIComponent(route.shape));
+      q.push('c=' + encodeURIComponent(route.totalCarbon != null ? route.totalCarbon : route.partialC));
     } else if (route.mode === 'ring') {
       q.push('system=' + encodeURIComponent(route.system));
       if (route.preset) q.push('preset=' + encodeURIComponent(route.preset));
@@ -74,7 +73,7 @@
   function routeLabel(id) {
     var route = C && C.routeFor ? C.routeFor(id) : null;
     if (!route) return '個別登録';
-    if (route.mode === 'chain') return '鎖式・' + (C.CHAIN_FAMILY_LABEL[route.family] || route.family) + '・総炭素数C' + route.partialC + '（' + (C.chainDescriptorLabel(route.shape) || '—') + '）';
+    if (route.mode === 'chain') return '鎖式・' + (C.CHAIN_FAMILY_LABEL[route.family] || route.family) + '・総炭素数C' + (route.totalCarbon != null ? route.totalCarbon : route.partialC);
     if (route.mode === 'ring') return '環式・' + (C.RING_SYSTEM_MAP[route.system] ? C.RING_SYSTEM_MAP[route.system].label : route.system);
     var g = C.OTHER_GROUP_MAP[route.family];
     return 'その他・' + (g ? g.label : route.category);
