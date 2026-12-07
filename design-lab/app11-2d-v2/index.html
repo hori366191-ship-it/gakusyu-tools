@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>有機反応マップ 2D v2 — 6 島 158 物質</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand__title">有機反応マップ</span>
+      <span class="brand__sub">2D v2</span>
+    </div>
+
+    <div class="searchbox">
+      <label class="searchbox__label" for="search">検索</label>
+      <input id="search" class="searchbox__input" type="search" autocomplete="off" spellcheck="false"
+        placeholder="物質名・示性式・分子式（全 427）" aria-label="物質を検索">
+      <div class="results" id="results" hidden></div>
+    </div>
+
+    <div class="tools" role="toolbar" aria-label="表示操作">
+      <div class="seg" role="group" aria-label="ズーム">
+        <button type="button" class="btn" data-act="zoom-out" aria-label="縮小" title="縮小 (−)">−</button>
+        <button type="button" class="btn" data-act="zoom-in" aria-label="拡大" title="拡大 (＋)">＋</button>
+        <button type="button" class="btn" data-act="fit" title="全体表示 (0)">全体</button>
+      </div>
+      <div class="seg" role="group" aria-label="表示切替">
+        <button type="button" class="btn" data-act="mode-primary" aria-pressed="false">主要 88</button>
+        <button type="button" class="btn is-active" data-act="mode-all" aria-pressed="true">すべて 158</button>
+      </div>
+      <div class="seg" role="group" aria-label="未接続一覧">
+        <button type="button" class="btn" data-act="drawer">未接続 269</button>
+      </div>
+      <div class="seg" role="group" aria-label="テーマ切替">
+        <button type="button" class="btn" data-act="theme-default" aria-pressed="false">標準</button>
+        <button type="button" class="btn" data-act="theme-pop" aria-pressed="false">ポップ</button>
+        <button type="button" class="btn" data-act="theme-forest" aria-pressed="false">フォレスト</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="islandbar" id="islandbar" aria-label="島へジャンプ"></nav>
+
+  <main class="stage" id="stage" aria-label="有機反応マップ">
+    <div class="world" id="world">
+      <div class="layer layer--islands" id="islands" aria-hidden="true"></div>
+      <svg class="layer layer--wires wires" id="wires" aria-hidden="true" focusable="false"></svg>
+      <div class="layer layer--chips" id="chips"></div>
+      <div class="layer layer--nodes" id="nodes"></div>
+      <div class="layer layer--labels" id="labels" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <aside class="card" id="card" hidden aria-live="polite" aria-label="詳細"></aside>
+
+  <div class="drawer" id="drawer" hidden aria-label="未接続物質一覧">
+    <div class="drawer__scrim" data-drawer-close></div>
+    <section class="drawer__panel">
+      <header class="drawer__head">
+        <div>
+          <h2 class="drawer__title">未接続の物質</h2>
+          <p class="drawer__sub">全 427 物質のうち地図に未接続の 269。 <span class="drawer__count">269 件</span></p>
+        </div>
+        <button type="button" class="card__close" data-drawer-close aria-label="閉じる">×</button>
+      </header>
+      <div class="drawer__filter">
+        <input type="search" class="drawer__search" placeholder="分野・物質名で絞り込み" aria-label="未接続物質を絞り込み">
+      </div>
+      <div class="drawer__body"></div>
+    </section>
+  </div>
+</div>
+
+<script src="../../site/themes/theme.js"></script>
+<script src="../../site/shared/organic-structure.js"></script>
+<script src="./structures-core.js"></script>
+<script src="./structures-arom-poly.js"></script>
+<script src="./structures-sec-core.js"></script>
+<script src="./structures-sec-bio-poly.js"></script>
+<script src="./map-data.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
