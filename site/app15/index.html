@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="360°見回せる3D大学施設（分子生物学研究室・有機化学＆実験器具室・法学部 模擬法廷・文学部 考古学実習室）を選んで、計140種類の実験器具・法廷設備・考古資料をクリックで学べるインタラクティブ図鑑。" />
+  <meta name="description" content="360°見回せる3D大学施設（分子生物学研究室・有機化学＆実験器具室・法学部 模擬法廷・文学部 考古学実習室・経済／データサイエンスゼミ室）を選んで、計160種類の実験器具・法廷設備・考古資料・金融分析機器をクリックで学べるインタラクティブ図鑑。" />
   <meta name="theme-color" content="#101620" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-  <title>3D 大学施設・研究室 — 実験器具＆法廷設備＆考古資料インタラクティブ図鑑</title>
+  <title>3D 大学施設・研究室 — 実験器具＆法廷設備＆考古資料＆経済データ分析機器インタラクティブ図鑑</title>
   <script>
-    // URL パラメータ ?room=bio / ?room=orgchem / ?room=mootcourt / ?room=archaeology で直接入室可能にする
+    // URL パラメータ ?room=bio / ?room=orgchem / ?room=mootcourt / ?room=archaeology / ?room=econds で直接入室可能にする
     (function () {
       const params = new URLSearchParams(window.location.search);
       const room = params.get('room');
@@ -28,6 +28,10 @@
         params.delete('room');
         const qs = params.toString();
         window.location.replace('./archaeology.html' + (qs ? '?' + qs : ''));
+      } else if (room === 'econds') {
+        params.delete('room');
+        const qs = params.toString();
+        window.location.replace('./econds.html' + (qs ? '?' + qs : ''));
       }
     })();
   </script>
@@ -46,7 +50,7 @@
     }
 
     .page {
-      max-width: 1160px;
+      max-width: 1260px;
       margin: 0 auto;
       padding: max(20px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
       min-height: 100vh;
@@ -117,6 +121,10 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 22px;
+    }
+    /* PC（>= 980px）は 5 枚のカードを 3 列で均等に並べる（3 + 2） */
+    @media (min-width: 980px) {
+      .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
 
     .lab-card {
@@ -306,12 +314,12 @@
   <main class="page">
     <header class="topbar">
       <a class="back-btn" href="../">← 学習ツール ポータルへ戻る</a>
-      <span class="total-pill">🏫 4 施設・全 140 種（分子生物学 22 ＋ 有機化学 80 ＋ 模擬法廷 18 ＋ 考古学実習室 20）</span>
+      <span class="total-pill">🏫 5 施設・全 160 種（分子生物学 22 ＋ 有機化学 80 ＋ 模擬法廷 18 ＋ 考古学実習室 20 ＋ 経済・DS ゼミ室 20）</span>
     </header>
 
     <section class="hero">
       <h1>🏫 3D 大学施設・研究室 — クリックで学ぶ 3D 図鑑</h1>
-      <p>入りたい施設を選んでください。360°見回せる写真品質の 3D 空間で、実験器具・法廷設備・考古資料をクリック／タップすると用途・使い方・注意点・価格の目安を学べます。理系の研究室から文系の模擬法廷・考古学実習室まで、キャンパスをめぐる感覚で覗いてみましょう。</p>
+      <p>入りたい施設を選んでください。360°見回せる写真品質の 3D 空間で、実験器具・法廷設備・考古資料・金融分析機器をクリック／タップすると用途・使い方・注意点・価格の目安を学べます。理系の研究室から文系の模擬法廷・考古学実習室、経済・データサイエンスのゼミ室まで、キャンパスをめぐる感覚で覗いてみましょう。</p>
     </section>
 
     <section class="grid" aria-label="研究室の選択">
@@ -399,7 +407,6 @@
           <img src="./thumbs/archaeology.webp" alt="3D 考古学実習室（403号室）のプレビュー" width="960" height="540" />
           <div class="thumb-grad"></div>
           <span class="room-tag">🏺 403号室・文学部 歴史学科</span>
-          <span class="new-badge">NEW</span>
           <span class="count-overlay">全 20 種解説</span>
         </div>
         <div class="card-body">
@@ -415,6 +422,33 @@
           </div>
           <div class="card-footer">
             <span class="card-meta">実習室 1 室・PC 4K / スマホ 2K</span>
+            <span class="enter-btn">入室する →</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- 5. 経済学部・データサイエンス学部 経済・データサイエンスゼミ室（406号室） -->
+      <a class="lab-card" href="./econds.html" id="card-econds">
+        <div class="thumb-wrap">
+          <img src="./thumbs/econds.webp" alt="3D 経済・データサイエンスゼミ室（406号室）のプレビュー" width="960" height="540" />
+          <div class="thumb-grad"></div>
+          <span class="room-tag">📊 406号室・経済／データサイエンス</span>
+          <span class="new-badge">NEW</span>
+          <span class="count-overlay">全 20 種解説</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">経済・データサイエンスゼミ室</h2>
+          <p class="card-desc">
+            経済学部・データサイエンス学部のゼミが使う 406 号室（全 20 種）を再現。金融情報専用端末（Bloomberg 端末）・GPU 搭載の DS 解析ワークステーション・大型ゼミテーブル・75 型 4K 発表モニター＆板書・会社四季報と専門書架から、A3 複合機・コーヒーステーションまで 360° 観察できます。
+          </p>
+          <div class="chips">
+            <span class="chip">金融情報専用端末</span>
+            <span class="chip">GPU解析PC・Python/R</span>
+            <span class="chip">会社四季報・専門書架</span>
+            <span class="chip">75型発表モニター・板書</span>
+          </div>
+          <div class="card-footer">
+            <span class="card-meta">ゼミ室 1 室・PC 4K / スマホ 2K</span>
             <span class="enter-btn">入室する →</span>
           </div>
         </div>
