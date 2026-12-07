@@ -940,8 +940,12 @@
         });
       }
 
-      var key = fragments.map(function (f) { return f.key; }).sort().join('*');
-      if (!fragments.length) key = 'direct';
+      // 分類は分子全体の総炭素数（totalC）で行う。同じ官能基・断片でも
+      // 総炭素数が違えば別の骨格（別デスクリプタ）として区別する。
+      var totalC = graph.atoms.filter(function (a) { return a.el === 'C'; }).length;
+      var baseKey = fragments.map(function (f) { return f.key; }).sort().join('*');
+      if (!fragments.length) baseKey = 'direct';
+      var key = baseKey + '@c' + totalC;
       var descriptor = byKey[key];
       if (!descriptor) {
         descriptor = {
@@ -997,12 +1001,12 @@
 
       var family = familyOf(id);
       var role = roleFor(family, groups);
-      var totalC = graph.atoms.filter(function (a) { return a.el === 'C'; }).length;
       var formulaC = formulaCarbonCount(c.formula);
-      var partialC = totalC - coreIndices.length;
-      var independentPartial = formulaC == null ? null : formulaC - coreIndices.length;
+      // 部分炭素数は分子全体の総炭素数に統一する（官能基側の炭素も含める）。
+      var partialC = totalC;
+      var independentPartial = formulaC;
       if (independentPartial !== null && independentPartial !== partialC) {
-        warnings.push(id + ': 部分炭素数の不一致 graph=' + partialC + ' formula=' + independentPartial);
+        warnings.push(id + ': 総炭素数の不一致 graph=' + partialC + ' formula=' + independentPartial);
       }
       var formulaOk = false;
       try { formulaOk = R.formulaOfGraph(graph) === c.formula; } catch (e) { formulaOk = false; }

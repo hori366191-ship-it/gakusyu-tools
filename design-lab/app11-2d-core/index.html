@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>有機反応マップ 2D 構造最適化プロトタイプ（脂肪族コア）</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<div class="shell">
+  <header class="bar">
+    <h1 class="bar__title">有機反応マップ <span>2D 構造最適化プロトタイプ（脂肪族コア）</span></h1>
+    <div class="bar__tools" role="toolbar" aria-label="表示操作">
+      <div class="seg" role="group" aria-label="ズーム">
+        <button type="button" class="btn" data-act="zoom-out" aria-label="縮小">−</button>
+        <button type="button" class="btn" data-act="zoom-in" aria-label="拡大">＋</button>
+        <button type="button" class="btn" data-act="fit">全体表示</button>
+      </div>
+      <div class="seg" role="group" aria-label="表示切替">
+        <button type="button" class="btn" data-act="mode-all" aria-pressed="true">すべて 24</button>
+        <button type="button" class="btn" data-act="mode-primary" aria-pressed="false">主要骨格 17</button>
+      </div>
+      <div class="seg" role="group" aria-label="テーマ切替">
+        <button type="button" class="btn" data-act="theme-default" aria-pressed="false">標準</button>
+        <button type="button" class="btn" data-act="theme-pop" aria-pressed="true">ポップ</button>
+        <button type="button" class="btn" data-act="theme-forest" aria-pressed="false">フォレスト</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="world" id="world">
+      <div class="islands" id="islands" aria-hidden="true"></div>
+      <svg class="wires" id="wires" aria-hidden="true" focusable="false"></svg>
+      <div class="nodes" id="nodes"></div>
+      <div class="labels" id="labels"></div>
+    </div>
+  </main>
+
+  <aside class="card" id="card" hidden aria-live="polite" aria-label="詳細"></aside>
+</div>
+
+<script src="../themes/theme.js"></script>
+<script src="../../site/shared/organic-structure.js"></script>
+<script src="./data.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

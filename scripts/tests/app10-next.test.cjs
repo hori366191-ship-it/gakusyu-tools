@@ -588,7 +588,7 @@ test('[data] 独立PubChem確認7物質のidentity・接続・電荷・立体met
   assert.equal(dDesc.role, 'diester', 'ジエステルを一価エステルと表示しない');
   assert.notEqual(dDesc.role, 'monoester');
   assert.equal(dDesc.groups.ester, 2);
-  assert.equal(dDesc.descriptorId, 'd-methanex2-c2');
+  assert.equal(dDesc.descriptorId, 'd-methanex2-c4');
   assert.equal(C.chainRoleLabel('diester'), '二価エステル（ジエステル）');
   assert.equal(C.chainDescriptorFor('dimethyl-oxalate').monoester, undefined);
 
@@ -687,8 +687,8 @@ test('[data] 独立PubChem確認7物質のidentity・接続・電荷・立体met
     assert.ok(plan.exception.reason.length >= 6);
   }
 
-  assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 47, '新規shapeを増やさない');
-  assert.ok(['d-methanex2-c2', 'd-propane-c3', 'd-ethanex2-c4'].every((id) => C.CHAIN_DESCRIPTOR_BY_ID[id]));
+  assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 64, '総炭素数で分割後に新規shapeを増やさない');
+  assert.ok(['d-methanex2-c4', 'd-propane-c3', 'd-ethanex2-c4'].every((id) => C.CHAIN_DESCRIPTOR_BY_ID[id]));
   for (const id of Object.keys(D.COMPOUNDS)) assert.ok(C.routeFor(id), id + ' のrouteがない');
 
   const searches = {
@@ -1451,16 +1451,16 @@ test('[search2] 検索モードは入力DOMを結果外に置き、IME確定時�
 test('[chain] 157件すべてが検証済みexact graphからデスクリプタを持つ', () => {
   const chainIds = Object.keys(D.COMPOUNDS).filter((id) => C.classify(id).mode === 'chain');
   assert.equal(chainIds.length, 157);
-  assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 47, '位置異性体4組＋C0の直結を分離した実測デスクリプタ数');
+  assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 64, '総炭素数×骨格の実測デスクリプタ数');
   assert.deepEqual(C.CHAIN_DESCRIPTOR_WARNINGS, []);
   // 件数だけで受理しない: 全デスクリプタのexact tree canonicalが相異なり、
   // 同じkeyへ別構造が混ざっていないことを確認する。
-  const exactKeys = new Set(C.CHAIN_DESCRIPTOR_LIST.map((d) => d.uniqueFragments.map((f) => f.skeleton + '|' + f.doubleBonds + '|' + f.tripleBonds + 'x' + (f.count || 1)).join('*')));
+  const exactKeys = new Set(C.CHAIN_DESCRIPTOR_LIST.map((d) => d.partialC + ':' + d.uniqueFragments.map((f) => f.skeleton + '|' + f.doubleBonds + '|' + f.tripleBonds + 'x' + (f.count || 1)).join('*')));
   assert.equal(exactKeys.size, C.CHAIN_DESCRIPTOR_LIST.length, 'exact canonical multisetが重複しない');
   assert.equal(new Set(C.CHAIN_DESCRIPTOR_LIST.map((d) => d.id)).size, C.CHAIN_DESCRIPTOR_LIST.length);
   for (const d of C.CHAIN_DESCRIPTOR_LIST) {
     assert.ok(d.key && d.id, 'descriptor key/id');
-    if (d.id === 'd-direct-c0') assert.equal(d.uniqueFragments.length, 0, '官能基どうしの直結はH断片にしない');
+    if (d.id === 'd-direct-c2') assert.equal(d.uniqueFragments.length, 0, '官能基どうしの直結はH断片にしない');
     else assert.ok(d.uniqueFragments.length > 0, d.id + ' の断片');
     assert.equal(d.compoundIds.length > 0, true, d.id + ' の化合物');
   }
@@ -1476,8 +1476,9 @@ test('[chain] 157件すべてが検証済みexact graphからデスクリプタ�
     assert.ok(d, id + ': 鎖式デスクリプタがない');
     assert.equal(d.descriptorId, C.chainDescriptorById(d.descriptorId).id);
     assert.equal(d.formulaOk, true, id + ': graph分子式の独立照合');
-    assert.equal(d.independentPartial, d.partialC, id + ': 部分C数（分子全体C－functional core C）の独立照合');
-    assert.equal(d.fragments.reduce((n, f) => n + f.carbonCount, 0), d.partialC, id + ': 断片C数の合計');
+    assert.equal(d.partialC, d.totalC, id + ': 分類C数は分子全体の総炭素数');
+    assert.equal(d.independentPartial, d.partialC, id + ': 総炭素数の独立照合');
+    assert.equal(d.fragments.reduce((n, f) => n + f.carbonCount, 0), d.totalC - d.coreC, id + ': 断片C数の合計＝総C−coreC');
     const route = C.routeFor(id);
     assert.equal(route.mode, 'chain');
     assert.equal(route.partialC, d.partialC, id + ': routeのpartialC');
@@ -1493,39 +1494,39 @@ test('[chain] 157件すべてが検証済みexact graphからデスクリプタ�
   assert.equal(reached.size, 157, '全157件が①から到達可能');
 });
 
-test('[chain] 34件の代表mapping（部分C数・断片数・ラベル）', () => {
+test('[chain] 34件の代表mapping（総炭素数・断片数・ラベル）', () => {
   const expected = {
     ethanol: [2, 1, 'エタン由来'],
     methanol: [1, 1, 'メタン由来'],
-    'acetic-acid': [1, 1, 'メタン由来'],
-    'propionic-acid': [2, 1, 'エタン由来'],
-    acetone: [2, 2, 'メチル基×2'],
-    'methyl-acetate': [2, 2, 'メチル基×2'],
-    'methyl-formate': [1, 2, 'H＋メチル基'],
-    acetonitrile: [1, 1, 'メタン由来'],
-    'acetic-anhydride': [2, 2, 'メチル基×2'],
+    'acetic-acid': [2, 1, 'メタン由来'],
+    'propionic-acid': [3, 1, 'エタン由来'],
+    acetone: [3, 2, 'メチル基×2'],
+    'methyl-acetate': [3, 2, 'メチル基×2'],
+    'methyl-formate': [2, 2, 'H＋メチル基'],
+    acetonitrile: [2, 1, 'メタン由来'],
+    'acetic-anhydride': [4, 2, 'メチル基×2'],
     'dimethyl-ether': [2, 2, 'メチル基×2'],
     dimethylamine: [2, 2, 'メチル基×2'],
     trimethylamine: [3, 3, 'メチル基×3'],
-    triacetin: [6, 4, 'プロパン骨格＋メチル基×3'],
-    'pyruvic-acid': [1, 1, 'メタン由来'],
-    'adipoyl-chloride': [4, 1, 'ブタン由来'],
-    'oxalic-acid': [0, 0, '官能基どうしが直接結合'],
-    'formic-acid': [0, 1, 'Hが結合'],
-    formaldehyde: [0, 1, 'Hが結合'],
+    triacetin: [9, 4, 'プロパン骨格＋メチル基×3'],
+    'pyruvic-acid': [3, 1, 'メタン由来'],
+    'adipoyl-chloride': [6, 1, 'ブタン由来'],
+    'oxalic-acid': [2, 0, '官能基どうしが直接結合'],
+    'formic-acid': [1, 1, 'Hが結合'],
+    formaldehyde: [1, 1, 'Hが結合'],
     glycerol: [3, 1, 'プロパン由来'],
     'ethylene-glycol': [2, 1, 'エタン由来'],
     'propylene-glycol': [3, 1, 'プロパン由来'],
-    'lactic-acid': [2, 1, 'エタン由来'],
-    'citric-acid': [3, 1, 'プロパン由来'],
-    'tartaric-acid': [2, 1, 'エタン由来'],
-    'ethyl-acetate': [3, 2, 'エチル基＋メチル基'],
-    'methyl-propionate': [3, 2, 'エチル基＋メチル基'],
+    'lactic-acid': [3, 1, 'エタン由来'],
+    'citric-acid': [6, 1, 'プロパン由来'],
+    'tartaric-acid': [4, 1, 'エタン由来'],
+    'ethyl-acetate': [4, 2, 'エチル基＋メチル基'],
+    'methyl-propionate': [4, 2, 'エチル基＋メチル基'],
     'butan-1-ol': [4, 1, 'ブタン由来'],
     '2-methylpropan-1-ol': [4, 1, '2-メチルプロパン由来'],
     'but-1-ene': [4, 1, 'ブタ-1-エン由来'],
     isobutene: [4, 1, '2-メチルプロペン由来'],
-    'dimethyl-oxalate': [2, 2, 'メチル基×2'],
+    'dimethyl-oxalate': [4, 2, 'メチル基×2'],
     '1,3-dibromopropane': [3, 1, 'プロパン由来'],
     diethylenetriamine: [4, 2, 'エチル基×2'],
     'propan-1-ol': [3, 1, 'プロパン由来']
@@ -1533,26 +1534,27 @@ test('[chain] 34件の代表mapping（部分C数・断片数・ラベル）', ()
   assert.equal(Object.keys(expected).length, 34);
   for (const [id, want] of Object.entries(expected)) {
     const d = C.chainDescriptorFor(id);
-    assert.equal(d.partialC, want[0], id + ' の部分C数');
-    assert.equal(d.fragments.reduce((n, f) => n + (f.carbonCount ? 1 : 1), 0), want[1], id + ' の断片数');
+    assert.equal(d.partialC, want[0], id + ' の総炭素数');
+    assert.equal(d.totalC, want[0], id + ' のtotalCと一致');
+    assert.equal(d.fragments.reduce((n) => n + 1, 0), want[1], id + ' の断片数');
     assert.equal(C.chainDescriptorLabel(d.descriptorId), want[2], id + ' のラベル');
   }
   assert.equal(C.chainDescriptorFor('triacetin').groups.ester, 3, 'triacetinはエステル3つ');
-  assert.equal(C.chainDescriptorFor('triacetin').independentPartial, 6, '総C9－カルボニルC3＝C6（C3ではない）');
-  assert.equal(C.chainDescriptorFor('pyruvic-acid').independentPartial, 1, 'ピルビン酸はC1');
-  assert.equal(C.chainDescriptorFor('adipoyl-chloride').independentPartial, 4, 'アジポイルクロリドはブタンC4');
+  assert.equal(C.chainDescriptorFor('triacetin').independentPartial, 9, 'トリアセチンは総C9');
+  assert.equal(C.chainDescriptorFor('pyruvic-acid').independentPartial, 3, 'ピルビン酸は総C3');
+  assert.equal(C.chainDescriptorFor('adipoyl-chloride').independentPartial, 6, 'アジポイルクロリドは総C6');
   const ethylFormate = C.chainDescriptorFor('ethyl-formate');
-  assert.equal(ethylFormate.partialC, 2);
+  assert.equal(ethylFormate.partialC, 3);
   assert.equal(C.chainDescriptorLabel(ethylFormate.descriptorId), 'H＋エチル基', 'ギ酸エチルはH＋エチル');
 });
 
 test('[chain] アルデヒドだけ −CHO を主表示にし、①の炭化水素部分・分類ID・エステルは変えない', () => {
-  // ①の炭化水素部分デスクリプタ → ②アルデヒド（methyl C1 / ethyl C2 / H C0）。
+  // ①の炭化水素部分デスクリプタ → ②アルデヒド（総C2 / 総C3 / 総C1）。
   const methyl = C.chainDescriptorFor('ethanal');
-  assert.equal(methyl.partialC, 1, 'メチルC1');
+  assert.equal(methyl.partialC, 2, 'エタナールは総C2');
   assert.equal(methyl.totalC, 2, 'エタナールは分子全体C2');
-  assert.equal(methyl.coreC, 1, 'CHOの炭素は官能基側');
-  assert.equal(methyl.descriptorId, 'd-methane-c1', 'CHO内のaldehydic Hは①のHにしない');
+  assert.equal(methyl.coreC, 1, 'CHOの炭素はcoreとして数えるが総Cに含む');
+  assert.equal(methyl.descriptorId, 'd-methane-c2', 'CHO内のaldehydic Hは①のHにしない');
   assert.equal(C.chainDescriptorLabel(methyl.descriptorId), 'メタン由来');
   assert.equal(methyl.coreHydrogen.rHydrogen, false);
   assert.equal(methyl.coreHydrogen.details[0].type, 'aldehyde');
@@ -1561,28 +1563,28 @@ test('[chain] アルデヒドだけ −CHO を主表示にし、①の炭化水�
   assert.deepEqual(C.chainIdsForDescriptor(methyl.descriptorId, 'aldehyde'), ['ethanal']);
 
   const ethyl = C.chainDescriptorFor('propanal');
-  assert.equal(ethyl.partialC, 2, 'エチルC2');
+  assert.equal(ethyl.partialC, 3, 'プロパナールは総C3');
   assert.equal(ethyl.totalC, 3, 'プロパナールは分子全体C3');
   assert.equal(ethyl.coreC, 1);
-  assert.equal(ethyl.descriptorId, 'd-ethane-c2', 'CHO内のaldehydic Hは①のHにしない');
+  assert.equal(ethyl.descriptorId, 'd-ethane-c3', 'CHO内のaldehydic Hは①のHにしない');
   assert.equal(C.chainDescriptorLabel(ethyl.descriptorId), 'エタン由来');
   assert.equal(ethyl.coreHydrogen.rHydrogen, false);
   assert.deepEqual(C.chainIdsForDescriptor(ethyl.descriptorId, 'aldehyde'), ['propanal']);
 
   const hydrogen = C.chainDescriptorFor('formaldehyde');
-  assert.equal(hydrogen.partialC, 0, 'H（炭化水素基なし）');
+  assert.equal(hydrogen.partialC, 1, 'ホルムアルデヒドは総C1');
   assert.equal(hydrogen.totalC, 1, 'ホルムアルデヒドは分子全体C1');
   assert.equal(hydrogen.coreC, 1);
-  assert.equal(hydrogen.descriptorId, 'd-h-c0');
+  assert.equal(hydrogen.descriptorId, 'd-h-c1');
   assert.equal(hydrogen.coreHydrogen.details[0].fixedHydrogens, 1, 'CHO固定H1');
   assert.equal(hydrogen.coreHydrogen.details[0].rHydrogens, 1, 'HCHOの残りH1はR=H');
   assert.deepEqual(C.chainIdsForDescriptor(hydrogen.descriptorId, 'aldehyde'), ['formaldehyde']);
 
-  // CHOの炭素を二重に引かない（部分C = 全体C − coreC = 断片Cの合計）。
+  // 総炭素数は分子全体のC数、断片Cは総C−coreCで二重計上しない。
   for (const [id, d] of [['ethanal', methyl], ['propanal', ethyl], ['formaldehyde', hydrogen]]) {
-    assert.equal(d.partialC, d.totalC - d.coreC, id + ' の二重減算なし');
+    assert.equal(d.partialC, d.totalC, id + ' の分類C数は総炭素数');
     assert.equal(d.independentPartial, d.partialC, id + ' の独立照合');
-    assert.equal(d.fragments.reduce((n, f) => n + f.carbonCount, 0), d.partialC, id + ' の断片C合計');
+    assert.equal(d.fragments.reduce((n, f) => n + f.carbonCount, 0), d.totalC - d.coreC, id + ' の断片C合計');
     assert.equal(d.role, 'aldehyde', id + ' の結果roleはアルデヒド');
     assert.equal(C.classify(id).family, 'aldehyde', id + ' のfamily IDはaldehydeのまま');
     const route = C.routeFor(id);
@@ -1592,7 +1594,7 @@ test('[chain] アルデヒドだけ −CHO を主表示にし、①の炭化水�
   }
 
   // ②は −CHO を主表示、分類名「アルデヒド」を下段に。結果の分類名も保持。
-  assert.deepEqual(C.chainFamilyPick('aldehyde', 'd-methane-c1'), {
+  assert.deepEqual(C.chainFamilyPick('aldehyde', 'd-methane-c2'), {
     main: '−CHO',
     sub: 'アルデヒド',
     note: '末端のカルボニル基。R−C(=O)−H。'
@@ -1614,35 +1616,37 @@ test('[chain] アルデヒドだけ −CHO を主表示にし、①の炭化水�
         : (family.id === 'amino-alcohol' ? 'アミノアルコール' : C.CHAIN_FAMILY_LABEL[family.id]));
     assert.equal(pick.sub, sub);
   }
-  assert.deepEqual(C.chainFamiliesForDescriptor('d-methane-c1').map((f) => f.id).sort(),
-    ['alcohol', 'aldehyde', 'alkane', 'amine', 'carboxylic', 'halogen', 'nitrile', 'nitro'],
-    'methyl選択からアルデヒドとカルボン酸などを②で選べる');
+  assert.deepEqual(C.chainFamiliesForDescriptor('d-methane-c2').map((f) => f.id).sort(),
+    ['aldehyde', 'carboxylic', 'nitrile'],
+    '総C2のメチル選択からアルデヒド・カルボン酸・ニトリルを②で選べる');
   assert.equal(C.chainDescriptorFor('ethanal').descriptorId, C.chainDescriptorFor('acetic-acid').descriptorId,
     'methyl+CHOとmethyl+COOHは同じ①methyl選択');
-  assert.equal(C.chainDescriptorFor('methanol').descriptorId, C.chainDescriptorFor('ethanal').descriptorId);
+  assert.equal(C.chainDescriptorFor('methanol').descriptorId, 'd-methane-c1', 'メタノールは総C1');
+  assert.notEqual(C.chainDescriptorFor('methanol').descriptorId, C.chainDescriptorFor('ethanal').descriptorId,
+    '総炭素数が違えば別shape（メタノールC1 / エタナールC2）');
   assert.notEqual(C.chainDescriptorFor('ethanal').descriptorId, C.chainDescriptorFor('propanal').descriptorId,
     'エタナールを別shapeへ追い出さない（C1 methylのまま）');
   // formateのcarbonyl C–HはR=Hとして①に必要。CHO固定Hとは別扱い。
   const formic = C.chainDescriptorFor('formic-acid');
-  assert.equal(formic.descriptorId, 'd-h-c0');
+  assert.equal(formic.descriptorId, 'd-h-c1');
   assert.equal(formic.coreHydrogen.details[0].type, 'carboxyl');
   assert.equal(formic.coreHydrogen.details[0].rHydrogens, 1, 'HCOOHのHはR=H');
   const methylFormate = C.chainDescriptorFor('methyl-formate');
-  assert.equal(methylFormate.descriptorId, 'd-h+methane-c1');
+  assert.equal(methylFormate.descriptorId, 'd-h+methane-c2');
   assert.equal(methylFormate.coreHydrogen.details[0].type, 'ester');
   assert.equal(methylFormate.coreHydrogen.details[0].rHydrogens, 1, 'HCOORのHはR=H');
   assert.ok(methylFormate.fragments.some((f) => f.isHydrogen), 'formateのH断片を失わない');
-  assert.equal(C.chainDescriptorFor('ethyl-formate').descriptorId, 'd-ethane+h-c2');
-  assert.equal(C.chainDescriptorFor('propyl-formate').descriptorId, 'd-h+propane-c3');
+  assert.equal(C.chainDescriptorFor('ethyl-formate').descriptorId, 'd-ethane+h-c3');
+  assert.equal(C.chainDescriptorFor('propyl-formate').descriptorId, 'd-h+propane-c4');
 
   // アルデヒド以外も「上段=簡単な形／下段=分類名」に統一（C(=O)は使わない）。
   assert.equal(C.classify('methyl-acetate').family, 'ester', 'エステルfamilyは不変');
-  assert.equal(C.chainDescriptorFor('methyl-acetate').descriptorId, 'd-methanex2-c2', 'エステルdescriptorは不変');
-  assert.equal(C.chainDescriptorLabel('d-methanex2-c2'), 'メチル基×2');
+  assert.equal(C.chainDescriptorFor('methyl-acetate').descriptorId, 'd-methanex2-c3', 'エステルdescriptorは総C3');
+  assert.equal(C.chainDescriptorLabel('d-methanex2-c3'), 'メチル基×2');
   assert.equal(C.chainDescriptorFor('methyl-acetate').role, 'monoester');
-  assert.deepEqual(C.chainIdsForDescriptor('d-methanex2-c2', 'ester'), ['methyl-acetate', 'dimethyl-oxalate'],
-    '同じshapeのエステルは結果カードで区別する');
-  assert.equal(C.chainDescriptorFor('ethyl-acetate').descriptorId, 'd-ethane+methane-c3',
+  assert.deepEqual(C.chainIdsForDescriptor('d-methanex2-c3', 'ester'), ['methyl-acetate'],
+    '総C3のメチル×2はエステルとして酢酸メチル');
+  assert.equal(C.chainDescriptorFor('ethyl-acetate').descriptorId, 'd-ethane+methane-c4',
     'エステルのacyl/alkoxyは①で分けない既存挙動');
 
   const js = read('app.js');
@@ -1663,12 +1667,12 @@ test('[chain] アルデヒドだけ −CHO を主表示にし、①の炭化水�
 
 test('[chain] −CHO固定Hとギ酸/ギ酸エステルR=Hを独立に分離する', () => {
   const cases = [
-    ['ethanal', 'd-methane-c1', 'メタン由来', 'aldehyde', 1, 0, false],
-    ['propanal', 'd-ethane-c2', 'エタン由来', 'aldehyde', 1, 0, false],
-    ['formaldehyde', 'd-h-c0', 'Hが結合', 'aldehyde', 1, 1, true],
-    ['formic-acid', 'd-h-c0', 'Hが結合', 'carboxyl', 0, 1, true],
-    ['methyl-formate', 'd-h+methane-c1', 'H＋メチル基', 'ester', 0, 1, true],
-    ['ethyl-formate', 'd-ethane+h-c2', 'H＋エチル基', 'ester', 0, 1, true]
+    ['ethanal', 'd-methane-c2', 'メタン由来', 'aldehyde', 1, 0, false],
+    ['propanal', 'd-ethane-c3', 'エタン由来', 'aldehyde', 1, 0, false],
+    ['formaldehyde', 'd-h-c1', 'Hが結合', 'aldehyde', 1, 1, true],
+    ['formic-acid', 'd-h-c1', 'Hが結合', 'carboxyl', 0, 1, true],
+    ['methyl-formate', 'd-h+methane-c2', 'H＋メチル基', 'ester', 0, 1, true],
+    ['ethyl-formate', 'd-ethane+h-c3', 'H＋エチル基', 'ester', 0, 1, true]
   ];
   for (const [id, shape, label, coreType, fixed, rH, needH] of cases) {
     const d = C.chainDescriptorFor(id);
@@ -1680,12 +1684,13 @@ test('[chain] −CHO固定Hとギ酸/ギ酸エステルR=Hを独立に分離す�
     assert.equal(d.coreHydrogen.rHydrogen, needH, id + ' のH断片要否');
     assert.equal(d.fragments.some((f) => f.isHydrogen), needH, id + ' のH断片');
   }
-  assert.equal(C.chainDescriptorFor('ethanal').descriptorId, C.chainDescriptorFor('methanol').descriptorId);
+  assert.notEqual(C.chainDescriptorFor('ethanal').descriptorId, C.chainDescriptorFor('methanol').descriptorId,
+    'エタナールC2とメタノールC1は別shape');
   assert.equal(C.chainDescriptorFor('ethanal').descriptorId, C.chainDescriptorFor('acetic-acid').descriptorId);
-  assert.equal(C.chainDescriptorFamilyValid('d-methane-c1', 'aldehyde'), true);
-  assert.equal(C.chainDescriptorFamilyValid('d-methane-c1', 'carboxylic'), true);
-  assert.deepEqual(C.chainIdsForDescriptor('d-methane-c1', 'aldehyde'), ['ethanal']);
-  assert.ok(C.chainIdsForDescriptor('d-methane-c1', 'carboxylic').includes('acetic-acid'));
+  assert.equal(C.chainDescriptorFamilyValid('d-methane-c2', 'aldehyde'), true);
+  assert.equal(C.chainDescriptorFamilyValid('d-methane-c2', 'carboxylic'), true);
+  assert.deepEqual(C.chainIdsForDescriptor('d-methane-c2', 'aldehyde'), ['ethanal']);
+  assert.ok(C.chainIdsForDescriptor('d-methane-c2', 'carboxylic').includes('acetic-acid'));
   assert.equal(C.chainDescriptorFor('ethanal').descriptorId !== C.chainDescriptorFor('propanal').descriptorId, true);
 });
 
@@ -1721,13 +1726,13 @@ test('[chain] 同じ骨格はまとめ、分岐・不飽和の別骨格は分け
     { wl: 'same-hash', skeleton: '(()())', doubleBonds: 0, tripleBonds: 0 }
   ), false, 'WL hashが同じでも実同型でなければ別断片');
   const c2 = C.chainShapeOptions(2).map((d) => d.label);
-  assert.deepEqual(c2.slice(0, 4), ['エタン由来', 'エテン由来', 'エチン由来', 'メチル基×2']);
-  const c0 = C.chainShapeOptions(0);
-  assert.equal(c0.length, 2, 'C0は「Hが結合」と「官能基どうしが直接結合」を分ける');
-  assert.deepEqual(c0.map((d) => d.id), ['d-direct-c0', 'd-h-c0']);
-  assert.deepEqual(c0.map((d) => d.label), ['官能基どうしが直接結合', 'Hが結合']);
-  assert.deepEqual(c0[0].compoundIds.sort(), ['oxalic-acid']);
-  assert.deepEqual(c0[1].compoundIds.sort(), ['formaldehyde', 'formic-acid']);
+  assert.deepEqual(c2, ['官能基どうしが直接結合', 'エタン由来', 'メタン由来', 'エテン由来', 'エチン由来', 'メチル基×2', 'H＋メチル基']);
+  const c1 = C.chainShapeOptions(1);
+  assert.equal(c1.length, 2, 'C1は「Hが結合」と「メタン骨格」を分ける');
+  assert.deepEqual(c1.map((d) => d.id), ['d-methane-c1', 'd-h-c1']);
+  assert.deepEqual(c1.map((d) => d.label), ['メタン由来', 'Hが結合']);
+  assert.deepEqual(c1[0].compoundIds.sort(), ['carbon-tetrachloride', 'chloroform', 'chloromethane', 'dichloromethane', 'iodoform', 'methane', 'methanol', 'methylamine', 'nitromethane']);
+  assert.deepEqual(c1[1].compoundIds.sort(), ['formaldehyde', 'formic-acid']);
 });
 
 test('[chain] 4組の位置異性体を別shape・別label・別親図にし、原子順序に依存しない', () => {
@@ -1828,15 +1833,17 @@ test('[chain] 多官能28件のroleとC数をgraphで確認する', () => {
   const appJs = read('app.js');
   assert.ok(appJs.includes("diester: ['R–COO"), '②previewにジエステルの一般形');
   assert.ok(appJs.includes("'amine-1-2': ['H₂N–R–NH–R′–NH₂ など'"), '②previewに混合級アミンの一般形');
-  const c0Roles = C.chainDescriptorRoles('d-direct-c0', 'carboxylic');
-  assert.deepEqual(c0Roles.map((r) => r.role), ['dicarboxy'], 'シュウ酸はC0の直結shape');
+  const c0Roles = C.chainDescriptorRoles('d-direct-c2', 'carboxylic');
+  assert.deepEqual(c0Roles.map((r) => r.role), ['dicarboxy'], 'シュウ酸は総C2の直結shape');
   assert.equal(c0Roles.find((r) => r.role === 'dicarboxy').label, '二価カルボン酸（2COOH）');
-  assert.deepEqual(C.chainDescriptorRoles('d-h-c0', 'carboxylic').map((r) => r.role), ['monocarboxy'], 'ギ酸はHが結合');
-  const c3Roles = C.chainDescriptorRoles('d-propane-c3', 'carboxylic');
+  assert.deepEqual(C.chainDescriptorRoles('d-h-c1', 'carboxylic').map((r) => r.role), ['monocarboxy'], 'ギ酸は総C1のHが結合');
+  const c3Roles = C.chainDescriptorRoles('d-methane-c3', 'carboxylic');
   assert.ok(c3Roles.length > 1, '一価の一般式だけを当てはめない');
-  assert.ok(c3Roles.some((r) => r.role === 'monocarboxy'));
   assert.ok(c3Roles.some((r) => r.role === 'dicarboxy'));
-  assert.ok(c3Roles.some((r) => r.role === 'hydroxy-polycarboxy'));
+  assert.ok(c3Roles.some((r) => r.role === 'keto-acid'));
+  const ethaneC3Roles = C.chainDescriptorRoles('d-ethane-c3', 'carboxylic');
+  assert.ok(ethaneC3Roles.some((r) => r.role === 'monocarboxy'));
+  assert.ok(ethaneC3Roles.some((r) => r.role === 'hydroxy-acid'));
 });
 
 test('[chain] 全157件の①到達と全427件のroute維持・旧API互換', () => {
@@ -1883,17 +1890,17 @@ test('[chain] ①previewは親炭化水素を明示Hの構造式で分離し、�
     assert.equal((svg.match(/data-el="C"/g) || []).length, 1, 'メチル親graphのC');
     assert.equal((svg.match(/data-el="H"/g) || []).length, 4, 'Hを明示（CH₄の4H）');
   }
-  const tri = C.chainDescriptorPreview('d-methanex3+propane-c6');
+  const tri = C.chainDescriptorPreview('d-methanex3+propane-c9');
   assert.equal(tri.length, 4, 'プロパン＋メチル×3を4断片に分離');
   assert.equal(tri[0].label, 'プロパン骨格');
   assert.equal(tri[0].marks.length, 3);
   assert.equal((R.renderStructure(tri[0].structure, tri[0].label).match(/data-el="H"/g) || []).length, 8, 'プロパンC3H8のH');
   assert.deepEqual(tri.slice(1).map((t) => t.label), ['メチル基', 'メチル基', 'メチル基']);
-  const h = C.chainDescriptorPreview('d-h+methane-c1');
+  const h = C.chainDescriptorPreview('d-h+methane-c2');
   assert.equal(h.length, 2);
   assert.equal(h[0].kind, 'hydrogen');
   assert.equal(h[1].label, 'メチル基');
-  assert.equal(C.chainDescriptorPreview('d-direct-c0').length, 0, 'シュウ酸はH親図を作らない');
+  assert.equal(C.chainDescriptorPreview('d-direct-c2').length, 0, 'シュウ酸はH親図を作らない');
   const js = read('app.js');
   const previewFn = js.slice(js.indexOf('function renderChainPreview'), js.indexOf('function chainCardBadges'));
   assert.equal(previewFn.includes('renderStructure'), false, '②に骨格SVGを出さない');
@@ -1948,7 +1955,7 @@ test('[chain] 2列は全結果を通した同一グリッドで、グループ�
   assert.ok(/@media \(max-width: 430px\)[\s\S]*?\.oc-cards\s*\{[^}]*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s.test(css));
 });
 
-test('[static] ②の分類・置換基カードは320/390でも最低2列、C0だけfull-row', () => {
+test('[static] ②の分類・置換基カードは320/390でも最低2列、総炭素数C1から表示', () => {
   const css = read('app.css');
   const js = read('app.js');
   assert.ok(/#chain-family-list\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s.test(css), '鎖式②は2列');
@@ -1973,7 +1980,7 @@ test('[static] ②の分類・置換基カードは320/390でも最低2列、C0�
   assert.ok(/#carbon-list\s+\.oc-carbon__main\s*\{[^}]*font-size:\s*clamp\(/s.test(css), 'C20まで収まる数値font');
   assert.equal(css.includes('ellipsis'), false, '文字をellipsisで欠落させない');
   const options = C.chainPartialOptions();
-  assert.deepEqual(options, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20], '実在optionsだけ');
+  assert.deepEqual(options, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20], '実在する総炭素数のみ（C0なし）');
   for (const n of [11, 12, 13, 14, 15, 16, 17, 18, 19]) assert.equal(options.includes(n), false, 'C' + n + 'のdummyを作らない');
   assert.ok(/\.oc-carbon--none\s+\.oc-carbon__main\s*\{[^}]*white-space:\s*nowrap/s.test(css), 'C0ラベルを1本で表示');
   const html = read('index.html');
@@ -2136,7 +2143,7 @@ test('[static] index.htmlは4モード・テーマ共有・クレジット・fav
   assert.ok(html.includes('./ledger.html'));
   assert.ok(html.includes('合成') && html.includes('手順'), '実合成・実験手順ではない注意をfooterに残す');
   assert.ok(html.includes('数え方・図について'), '詳細折畳みに数え方・図の説明を残す');
-  assert.ok(html.includes('C=O・C≡Nの炭素は官能基側に数えます'), '常時表示は短い数え方1文');
+  assert.ok(html.includes('C=O・C≡N の炭素も含めて、分子全体の C の数で選びます。'), '常時表示は短い数え方1文');
   assert.equal(html.includes('oc-selection'), false, '選択中statusの3重表示を残さない');
   assert.equal(html.includes('oc-attach-legend'), false, '○凡例を残さない');
   assert.ok(html.includes('chain-shape-list'));
@@ -2241,7 +2248,7 @@ test('[static] READMEが機能・収録数・公開昇格・保全・未確認�
  * 新版: 鎖式の選択モデル / 環式プリセット / 二重表示 / 2カラム
  * ------------------------------------------------------------------ */
 
-test('[chain] 分類順・初期値・炭化水素部分Cの選択肢が分類に依存しない', () => {
+test('[chain] 分類順・初期値・総炭素数の選択肢が分類に依存しない', () => {
   assert.deepEqual(C.CHAIN_FAMILIES.map((f) => f.id), [
     'alkane', 'alkene', 'alkyne', 'halogen',
     'alcohol', 'polyol', 'ether', 'aldehyde', 'ketone', 'carboxylic', 'anhydride', 'ester',
@@ -2249,11 +2256,12 @@ test('[chain] 分類順・初期値・炭化水素部分Cの選択肢が分類�
   ]);
   const js = read('app.js');
   assert.match(js, /chainFamily:\s*'alkane'/, '初期分類はアルカン');
-  assert.match(js, /chainPartialC:\s*2/, '初期の炭化水素部分はC2');
+  assert.match(js, /chainPartialC:\s*2/, '初期の総炭素数はC2');
   assert.match(js, /chainShape:\s*'d-ethane-c2'/, '初期の骨格はエタン由来を明示');
   assert.equal(js.includes('ensureFamilyStructure'), false, '②から①を書き換える旧補正を残さない');
   const partials = C.chainPartialOptions();
-  assert.ok(partials.includes(0) && partials.includes(1) && partials.includes(2) && partials.includes(20));
+  assert.ok(partials.includes(1) && partials.includes(2) && partials.includes(20));
+  assert.equal(partials.includes(0), false, 'C0は選択肢に残さない');
   assert.equal(C.chainPartialOptions().join(','), partials.join(','), 'C選択肢は毎回同じ');
   const c2 = C.chainShapeOptions(2).map((d) => d.id);
   for (const shape of ['d-ethane-c2', 'd-ethene-c2', 'd-ethyne-c2', 'd-methanex2-c2']) {
@@ -2263,8 +2271,8 @@ test('[chain] 分類順・初期値・炭化水素部分Cの選択肢が分類�
   assert.equal(C.chainDescriptorLabel('d-ethene-c2'), 'エテン由来');
   assert.equal(C.chainDescriptorLabel('d-ethyne-c2'), 'エチン由来');
   assert.equal(C.chainDescriptorLabel('d-methanex2-c2'), 'メチル基×2');
-  assert.equal(C.chainDescriptorLabel('d-h-c0'), 'Hが結合');
-  assert.equal(C.chainDescriptorLabel('d-direct-c0'), '官能基どうしが直接結合');
+  assert.equal(C.chainDescriptorLabel('d-h-c1'), 'Hが結合');
+  assert.equal(C.chainDescriptorLabel('d-direct-c2'), '官能基どうしが直接結合');
   assert.equal(C.chainDescriptorById(C.INITIAL_CHAIN_SHAPE).partialC, 2);
   assert.equal(C.chainDescriptorFamilyValid('d-ethane-c2', 'alkane'), true);
   assert.equal(C.chainDescriptorFamilyValid('d-ethyne-c2', 'alkane'), false);
@@ -2789,7 +2797,7 @@ function svgCount(svg, re) {
 }
 
 test('[chain] 選択カードはcompact・①プレビューは明示Hの構造式で全shape成功', () => {
-  assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 47);
+  assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 64);
   for (const d of C.CHAIN_DESCRIPTOR_LIST) {
     const card = C.chainShapeFigure(d.id);
     assert.ok(card, d.id + ' の選択カード図');
@@ -2893,28 +2901,27 @@ test('[chain] ethane/methane/propane/neohexane/but-2-yneの①プレビューが
   assert.equal(Object.keys(D.COMPOUNDS).filter((id) => D.COMPOUNDS[id].name.includes('ネオヘキサン')).length, 1, '物質レコードを重複追加しない');
 });
 
-test('[chain] C0は「Hが結合」と「官能基どうしが直接結合」を分ける', () => {
-  const h = C.chainDescriptorById('d-h-c0');
-  const direct = C.chainDescriptorById('d-direct-c0');
+test('[chain] 総C1の「Hが結合」と総C2の「官能基どうしが直接結合」を分ける', () => {
+  const h = C.chainDescriptorById('d-h-c1');
+  const direct = C.chainDescriptorById('d-direct-c2');
   assert.equal(h.label, 'Hが結合');
   assert.deepEqual(h.compoundIds.sort(), ['formaldehyde', 'formic-acid']);
   assert.equal(direct.label, '官能基どうしが直接結合');
   assert.deepEqual(direct.compoundIds, ['oxalic-acid']);
   assert.equal(direct.uniqueFragments.length, 0, 'H断片を作らない');
   assert.equal(direct.fragments, undefined);
-  assert.equal(C.chainDescriptorFor('oxalic-acid').descriptorId, 'd-direct-c0');
-  assert.equal(C.chainDescriptorFor('formic-acid').descriptorId, 'd-h-c0');
-  assert.equal(C.chainDescriptorFor('formaldehyde').descriptorId, 'd-h-c0');
+  assert.equal(C.chainDescriptorFor('oxalic-acid').descriptorId, 'd-direct-c2');
+  assert.equal(C.chainDescriptorFor('formic-acid').descriptorId, 'd-h-c1');
+  assert.equal(C.chainDescriptorFor('formaldehyde').descriptorId, 'd-h-c1');
   assert.equal(C.chainDescriptorFor('oxalic-acid').coreHydrogen.rHydrogen, false, 'R=Hはない');
-  assert.deepEqual(C.chainDescriptorRoles('d-direct-c0', 'carboxylic').map((r) => r.role), ['dicarboxy']);
-  assert.deepEqual(C.chainDescriptorRoles('d-h-c0', 'carboxylic').map((r) => r.role), ['monocarboxy']);
-  assert.equal(C.chainDescriptorPreview('d-h-c0')[0].kind, 'hydrogen');
-  assert.equal(C.chainDescriptorPreview('d-direct-c0').length, 0);
-  assert.equal(C.routeFor('oxalic-acid').shape, 'd-direct-c0', 'focusは新shapeへ移行');
+  assert.deepEqual(C.chainDescriptorRoles('d-direct-c2', 'carboxylic').map((r) => r.role), ['dicarboxy']);
+  assert.deepEqual(C.chainDescriptorRoles('d-h-c1', 'carboxylic').map((r) => r.role), ['monocarboxy']);
+  assert.equal(C.chainDescriptorPreview('d-h-c1')[0].kind, 'hydrogen');
+  assert.equal(C.chainDescriptorPreview('d-direct-c2').length, 0);
+  assert.equal(C.routeFor('oxalic-acid').shape, 'd-direct-c2', 'focusは新shapeへ移行');
   assert.ok(read('app.js').includes('focusParam'), '旧URLはfocus優先');
-  assert.ok(C.chainPartialOptions().includes(0));
+  assert.equal(C.chainPartialOptions().includes(0), false, 'C0は選択肢に残さない');
   const js = read('app.js');
-  assert.ok(js.includes('炭化水素部分なし'), 'C0の大項目');
   assert.ok(js.includes('官能基どうしが直接結合'), '直結の説明');
   assert.ok(js.includes('Hを補った親炭化水素の図には置き換えません'), 'H親図に偽装しない');
 });
@@ -3042,7 +3049,7 @@ test('[layout] shape複数fragmentは等分トラックで子SVGを幅100%にし
   assert.equal(/\.oc-shape__fig\s*\{[^}]*overflow:\s*hidden/s.test(css), false, 'hiddenで切らない');
 });
 
-test('[text] chemBreakableは化学単位の区切りだけで折り、47shapeの文字を欠落させない', () => {
+test('[text] chemBreakableは化学単位の区切りだけで折り、64shapeの文字を欠落させない', () => {
   assert.deepEqual(R.chemBreakable('CH₃(CH₂)₁₈CH₃').split('\u200b'), ['CH₃', '(CH₂)₁₈', 'CH₃']);
   assert.deepEqual(R.chemBreakable('CH₃−CH₂−CH₂−').split('\u200b'), ['CH₃−', 'CH₂−', 'CH₂−']);
   assert.equal(R.chemBreakable('CH₃(CH₂)₁₈CH₃').replace(/\u200b/g, ''), 'CH₃(CH₂)₁₈CH₃');
@@ -3059,8 +3066,8 @@ test('[text] chemBreakableは化学単位の区切りだけで折り、47shape�
     const maxSegment = Math.max(...broken.split('\u200b').map((s) => s.length));
     assert.ok(maxSegment <= 8, '化学単位の最大長: ' + t + ' (' + maxSegment + ')');
   }
-  assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 47, 'shape候補数は維持');
-  assert.equal(new Set(C.CHAIN_DESCRIPTOR_LIST.map((d) => d.id)).size, 47);
+  assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 64, 'shape候補数は維持');
+  assert.equal(new Set(C.CHAIN_DESCRIPTOR_LIST.map((d) => d.id)).size, 64);
   for (const rs of C.RING_SYSTEMS) {
     for (const p of rs.presets) {
       const card = C.ringPresetCard(p);
@@ -3699,10 +3706,10 @@ test('[chain] アルコール級helper: メタノール例外・sp3・非アル�
   ], [[0, 1, 1], [1, 2, 2], [2, 3, 1]]), none, 'N–O');
 });
 
-test('[chain] 級タグ追加後も旧amineDegrees・47shape・427routes・カード呼出・18ファイルを維持する', () => {
+test('[chain] 級タグ追加後も旧amineDegrees・64shape・427routes・カード呼出・18ファイルを維持する', () => {
   assert.deepEqual(C.chainDescriptorFor('diethylenetriamine').groups.amineDegrees, { 1: 2, 2: 1, 3: 0 });
   assert.deepEqual(C.chainDescriptorFor('trimethylamine').groups.amineDegrees, { 1: 0, 2: 0, 3: 1 });
-  assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 47, '①shapeは47件のまま');
+  assert.equal(C.CHAIN_DESCRIPTOR_LIST.length, 64, '①shapeは64件');
   assert.equal(Object.keys(D.COMPOUNDS).length, 427, '化合物は427件のまま');
   assert.equal(Object.keys(D.COMPOUNDS).filter((id) => C.routeFor(id)).length, 427, 'route欠落0');
   assert.equal(PRODUCTION_FILES.length, 18, '本番18ファイル');

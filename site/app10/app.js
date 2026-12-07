@@ -354,7 +354,7 @@
   }
 
   function renderCarbonList() {
-    // ①は「官能基に結合する炭化水素部分」のC数。分類（②）には依存しない。
+    // ①は分子全体の総炭素数のC数。分類（②）には依存しない。
     var options = C.chainPartialOptions();
     if (!options.length) options = [state.chainPartialC];
     if (options.indexOf(state.chainPartialC) === -1) {
@@ -364,8 +364,8 @@
     var activeCarbon = active ? active.getAttribute('data-chain-partial') : null;
     els.carbonList.innerHTML = options.map(function (n) {
       return '<button type="button" class="oc-carbon' + (n === state.chainPartialC ? ' is-current' : '') +
-        (n === 0 ? ' oc-carbon--none' : '') + '" data-chain-partial="' + n + '" aria-pressed="' + (n === state.chainPartialC ? 'true' : 'false') + '">' +
-        '<span class="oc-carbon__main">' + esc(n === 0 ? '炭化水素部分なし' : 'C' + n) + '</span></button>';
+        '" data-chain-partial="' + n + '" aria-pressed="' + (n === state.chainPartialC ? 'true' : 'false') + '">' +
+        '<span class="oc-carbon__main">' + esc('C' + n) + '</span></button>';
     }).join('');
     if (activeCarbon) {
       var focusBtn = els.carbonList.querySelector('[data-chain-partial="' + activeCarbon + '"]');
@@ -538,7 +538,7 @@
     ether: ['R–O–R′', '炭素を2つのRに分けて数える。C–C結合を保つ表記ではない。'],
     aldehyde: ['R−C(=O)−H', '末端のカルボニル基。C=Oの炭素にHが結合する（O–Hではない）。'],
     ketone: ['R–CO–R′', 'C=Oが炭素鎖の途中にある。'],
-    monocarboxy: ['R–COOH', 'COOHの炭素は官能基側。炭化水素部分のC数とは別に数える。'],
+    monocarboxy: ['R–COOH', 'COOHの炭素も含めて、分子全体のCの数で数える。'],
     dicarboxy: ['HOOC–R–COOH', 'COOHが2つ。シュウ酸（Rなし）も一価カルボン酸と混ぜず、この役割で表示する。'],
     'hydroxy-acid': ['HO–R–COOH', 'ヒドロキシ基とカルボキシ基を併せもつ。一価カルボン酸の一般式だけを当てはめない。'],
     'hydroxy-polycarboxy': ['HOOC–R(OH)–COOH など', 'ヒドロキシ基と2つ以上のカルボキシ基をもつ。'],
@@ -552,7 +552,7 @@
     'amine-2': ['R–NH–R′', 'Nに炭化水素基が2つ。左右を入れ替えても同じ化合物。'],
     'amine-3': ['R–N(R′)–R″', 'Nに炭化水素基が3つ。'],
     'amine-1-2': ['H₂N–R–NH–R′–NH₂ など', '第一級アミン2個と第二級アミン1個を併せもつ。多い方の級だけに丸めない。'],
-    nitrile: ['R–C≡N', 'CNの炭素は官能基側。炭化水素部分のC数とは別に数える。'],
+    nitrile: ['R–C≡N', 'C≡Nの炭素も含めて、分子全体のCの数で数える。'],
     nitro: ['R–NO₂', 'ニトロ基を炭素に結合した化合物。'],
     'amino-alcohol': ['HO–R–NH₂', 'アミノ基とヒドロキシ基を併せもつ多官能化合物。']
   };
@@ -576,8 +576,7 @@
     var ids = C.chainIdsForDescriptor(state.chainShape, family);
     var roles = C.chainDescriptorRoles(state.chainShape, family);
     var html = '<span class="oc-preview__label">' + esc(label) + 'の一般構造</span>' +
-      '<p class="oc-gen-lead">炭化水素部分: <b>' + esc(chainShapeLabel(state.chainShape)) + '</b>' +
-      '（C' + state.chainPartialC + '）／ 分子全体のC数は結果カードに表示</p>';
+      '<p class="oc-gen-lead">総炭素数: <b>C' + state.chainPartialC + '</b>（骨格: ' + esc(chainShapeLabel(state.chainShape)) + '）</p>';
     var functionalFigure = R.renderFunctionalFigure(family, {
       partialC: state.chainPartialC,
       label: label + 'の一般構造（結合線）'
@@ -626,7 +625,7 @@
     if (role) badges.push(C.chainRoleLabel(role));
     C.alcoholDegreeTags(id).forEach(function (tag) { badges.push(tag); });
     badges.push(c.formulaDisplay || R.formatFormula(c.formula));
-    badges.push('分子全体 C' + C.carbonCount(c));
+    badges.push('総炭素数 C' + C.carbonCount(c));
     return badges;
   }
 
@@ -639,7 +638,7 @@
     }
     var ids = C.chainIdsForDescriptor(state.chainShape, state.chainFamily);
     var label = C.CHAIN_FAMILY_LABEL[state.chainFamily] || state.chainFamily;
-    els.resultDescription.textContent = '鎖式 ／ C' + state.chainPartialC +
+    els.resultDescription.textContent = '鎖式 ／ 総炭素数 C' + state.chainPartialC +
       '・' + chainShapeLabel(state.chainShape) + ' ／ ' + label;
     els.resultCount.textContent = ids.length + ' 種類';
     if (!ids.length) {

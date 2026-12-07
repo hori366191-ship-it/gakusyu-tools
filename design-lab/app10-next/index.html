@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>有機化学ビルダー（探し方版）</title>
-<meta name="description" content="鎖式は官能基に結合する炭化水素部分のC数と骨格、芳香族・環式は固定骨格＋置換基、その他はfamilyから有機化合物を探せる学習ツールです。">
+<meta name="description" content="鎖式は分子全体の総炭素数と骨格、芳香族・環式は固定骨格＋置換基、その他はfamilyから有機化合物を探せる学習ツールです。">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="../../site/themes/theme.js"></script>
 <link rel="stylesheet" href="../../site/themes/pop.css">
@@ -45,7 +45,7 @@
   <nav class="oc-modes" aria-label="探し方のモード">
     <button type="button" class="oc-mode" data-mode="chain" aria-pressed="true">
       <strong class="oc-mode__main">鎖式</strong>
-      <span class="oc-mode__sub">炭化水素部分から探す</span>
+      <span class="oc-mode__sub">総炭素数から探す</span>
     </button>
     <button type="button" class="oc-mode" data-mode="ring" aria-pressed="false">
       <strong class="oc-mode__main">芳香族・<wbr>環式</strong>
@@ -65,21 +65,21 @@
   <section class="oc-top" id="chain-panels" aria-label="鎖式の条件">
     <article class="oc-panel">
       <div class="oc-panel__head">
-        <h2><span class="oc-num">1</span>炭化水素部分を選ぶ</h2>
+        <h2><span class="oc-num">1</span>総炭素数を選ぶ</h2>
       </div>
       <div class="oc-panel__body">
-        <p class="oc-control-label" id="carbon-label">炭化水素部分の炭素数（官能基の炭素を除く）</p>
+        <p class="oc-control-label" id="carbon-label">分子全体の炭素数（総炭素数）</p>
         <div class="oc-carbon-grid" id="carbon-list" role="group" aria-labelledby="carbon-label"></div>
         <p class="oc-control-label" id="chain-shape-label" style="margin-top:12px">骨格の形（つながり・分かれ方）</p>
         <div class="oc-family-list" id="chain-shape-list" role="group" aria-labelledby="chain-shape-label"></div>
         <div class="oc-left-figure" id="chain-left-figure" aria-live="polite"></div>
-        <p class="oc-panel-foot">C=O・C≡Nの炭素は官能基側に数えます。</p>
+        <p class="oc-panel-foot">C=O・C≡N の炭素も含めて、分子全体の C の数で選びます。</p>
         <details class="oc-help">
           <summary>数え方・図について</summary>
           <div class="oc-help__body">
-            <p><b>炭化水素部分のC数:</b> 官能基に結合する炭化水素部分の炭素数です。カルボニル基（C=O）とニトリル基（C≡N）の炭素は官能基側に含め、OHをもつ炭素は炭化水素部分に残します。分子全体の炭素数は結果カードに表示します。</p>
+            <p><b>分子全体の炭素数（総炭素数）:</b> C=O・C≡N の炭素も含めて、分子全体の C の数で分類します。ホルムアルデヒド・ギ酸は C1、アセトアルデヒド・酢酸は C2、アセトンは C3 になります。同じ総炭素数の中で骨格の形（つながり・分かれ方）を選びます。</p>
             <p><b>複数fragment:</b> メチル基が2つある場合は、1つの分子としてつながった「ジメチル」ではなく、接続点のダッシュ（−）で分けた「メチル基×2」として表示します。独立したfragmentの間に結合線は描きません。</p>
-            <p><b>C0（炭化水素部分なし）:</b> Hが結合する場合（ギ酸・ホルムアルデヒドのR=H）と、官能基どうしが炭素を介さず直接結合する場合（シュウ酸）を別の形として区別します。Hを補った親炭化水素の図に一括して偽装しません。</p>
+            <p><b>官能基の炭素も総炭素数に含む:</b> ギ酸・ホルムアルデヒドは C1、シュウ酸は C2 として数えます。官能基どうしが炭素を介さず直接結合する場合は、Hを補った親炭化水素の図に一括して偽装しません。</p>
             <p><b>アルデヒド:</b> R−C(=O)−H。C=Oの炭素にHが結合しており、O–Hではありません。</p>
             <p><b>図:</b> 選択カードは簡単な形（文字式または小さな構造図）で並べ、選択後は原子とHを明示した構造式で表示します。長い鎖は繰返し（CH₂の括弧）で圧縮し、各図の「拡大」で確認できます。</p>
           </div>
@@ -188,7 +188,7 @@
   <section class="oc-info" aria-label="使い方と収録範囲">
     <section>
       <h2>4つの探し方</h2>
-      <p><strong>鎖式</strong>は、炭化水素部分の炭素数と骨格、化合物分類を選びます。</p>
+      <p><strong>鎖式</strong>は、分子全体の総炭素数と骨格、化合物分類を選びます。</p>
       <p><strong>芳香族・環式</strong>は、固定した骨格と置換基の組み合わせを選びます。</p>
       <p><strong>その他</strong>は、categoryとfamilyから、糖類・アミノ酸・脂質・高分子・材料などを探します。単一の固定分子式をもたないfamily・材料・混合物は、純物質カードに偽装しません。</p>
       <p><strong>検索</strong>は、物質名の一部から登録済みの化合物を探します。</p>

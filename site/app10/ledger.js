@@ -74,7 +74,7 @@
   function routeLabel(id) {
     var route = C && C.routeFor ? C.routeFor(id) : null;
     if (!route) return '個別登録';
-    if (route.mode === 'chain') return '鎖式・' + (C.CHAIN_FAMILY_LABEL[route.family] || route.family) + '・炭化水素部分C' + route.partialC + '（' + (C.chainDescriptorLabel(route.shape) || '—') + '）';
+    if (route.mode === 'chain') return '鎖式・' + (C.CHAIN_FAMILY_LABEL[route.family] || route.family) + '・総炭素数C' + route.partialC + '（' + (C.chainDescriptorLabel(route.shape) || '—') + '）';
     if (route.mode === 'ring') return '環式・' + (C.RING_SYSTEM_MAP[route.system] ? C.RING_SYSTEM_MAP[route.system].label : route.system);
     var g = C.OTHER_GROUP_MAP[route.family];
     return 'その他・' + (g ? g.label : route.category);
