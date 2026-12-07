@@ -767,6 +767,41 @@
     });
   }
 
+  // 芳香族マップの合流枝。coFrom 側だけを角丸枠へスナップし、終点は junction に接続する（矢印なし）。
+  // 主経路は classConnector をそのまま使い、枝だけをこの純関数で作る。
+  function aromaticBranchConnector(edge, opts) {
+    var o = opts || {};
+    var byId = o.nodeById || {};
+    var rx = typeof o.rx === 'number' ? o.rx : CONNECTOR.NODE_RX;
+    var gap = typeof o.gap === 'number' ? o.gap : CONNECTOR.EDGE_GAP;
+    var pts = normalizePoints(edge.branchPoints);
+    if (pts.length < 2) return { points: pts, arrow: false, shaft: pts, arrowHead: null, length: 0, ends: [] };
+    var co = byId[edge.coFrom];
+    var rect = nodeRect(co, 204, 144, CONNECTOR.CLASS_STROKE);
+    var off = endpointOffsets(0, rect.stroke, gap, 'butt');
+    var snapped = snapEndpoint(pts, 0, rect, rx, off.cap);
+    if (edge.junction) {
+      snapped[snapped.length - 1] = { x: edge.junction[0], y: edge.junction[1] };
+    }
+    return {
+      points: snapped,
+      arrow: false,
+      shaft: snapped,
+      arrowHead: null,
+      tier: 'class',
+      length: edgeLength(snapped),
+      ends: rect ? [{
+        compoundId: edge.coFrom,
+        index: 0,
+        border: { x: pts[0].x, y: pts[0].y },
+        rect: rect,
+        nodeStroke: rect.stroke,
+        offset: off.cap,
+        role: 'cap'
+      }] : []
+    };
+  }
+
   function maxPaintHalf(connector) {
     var w = CONNECTOR.MAX_PAINT_STROKE[connector.tier] || CONNECTOR.MAX_PAINT_STROKE.primary;
     return w / 2;
@@ -1419,6 +1454,7 @@
     connectorMetadata: connectorMetadata,
     reactionConnectors: reactionConnectors,
     classConnector: classConnector,
+    aromaticBranchConnector: aromaticBranchConnector,
     shiftBorderAlongSide: shiftBorderAlongSide,
     portPointOnOutline: portPointOnOutline,
     separateSharedPorts: separateSharedPorts,

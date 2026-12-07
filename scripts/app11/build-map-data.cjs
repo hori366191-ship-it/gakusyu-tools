@@ -23,6 +23,7 @@ const path = require('node:path');
 
 const S = require('./source-data.cjs');
 const F = require('./layout-format.cjs');
+const OS = require(path.join(S.ROOT, 'site', 'shared', 'organic-structure.js')).canonical;
 
 const OUT_DIR = path.join(S.ROOT, 'site', 'app11');
 const OUT_DATA = path.join(OUT_DIR, 'data.js');
@@ -32,8 +33,11 @@ const OUT_COVERED_IDS = path.join(OUT_DIR, 'coverage-ids.js');
 const LAYOUT_PATH = path.join(S.SRC, 'layout.json');
 const ROUTES_PATH = path.join(S.SRC, 'routes.json');
 const CLASS_MAP_PATH = path.join(S.SRC, 'class-map.json');
+const AROMATIC_MAP_PATH = path.join(S.SRC, 'aromatic-map.json');
 const CLASS_NODE_COUNT = 12;
 const CLASS_EDGE_COUNT = 16;
+const AROMATIC_NODE_COUNT = 17;
+const AROMATIC_EDGE_COUNT = 20;
 
 // 高校標準の追加反応で使う任意のメタデータ。旧 86 反応には付かないため、
 // 存在するときだけ data.js へ投影する（旧データの出力は変えない）。
@@ -375,10 +379,209 @@ function buildClassMap() {
   };
 }
 
+/*
+ * 芳香族化合物の反応経路（site-src/app11/aromatic-map.json）を、既存の物質・反応とは
+ * 独立した aromaticMap キーへ変換する。完全構造式（全原子・全結合）を custom/expanded で
+ * 持ち、原子価・組成一致をビルド時に検証する。資料URLは正本だけに残し、公開 data.js には
+ * 資料名・節・確認日だけを出す。D.meta は変更しない。
+ */
+function buildAromaticMap(source) {
+  const raw = readJson(AROMATIC_MAP_PATH);
+  if (raw.version !== 1) throw new Error('aromatic-map.json の版が未対応: ' + raw.version);
+  if (!raw.structures || typeof raw.structures !== 'object') throw new Error('aromatic-map.json に structures がない');
+  if (!Array.isArray(raw.nodes) || raw.nodes.length !== AROMATIC_NODE_COUNT) {
+    throw new Error('aromatic-map.json の物質数が ' + AROMATIC_NODE_COUNT + ' ではない: ' + (raw.nodes || []).length);
+  }
+  if (!Array.isArray(raw.edges) || raw.edges.length !== AROMATIC_EDGE_COUNT) {
+    throw new Error('aromatic-map.json の変換数が ' + AROMATIC_EDGE_COUNT + ' ではない: ' + (raw.edges || []).length);
+  }
+  if (!Array.isArray(raw.sources) || !raw.sources.length) throw new Error('aromatic-map.json に資料がない');
+
+  const sourceById = new Map();
+  raw.sources.forEach((s) => {
+    if (sourceById.has(s.id)) throw new Error('aromatic-map.json の資料IDが重複: ' + s.id);
+    if (!s.book || !s.section || !s.checkedAt) throw new Error('aromatic-map.json の資料情報が不足: ' + s.id);
+    sourceById.set(s.id, s);
+  });
+  const publicSources = (ids, owner) => {
+    if (!Array.isArray(ids) || !ids.length) throw new Error(owner + ' に資料がない');
+    return ids.map((id) => {
+      const s = sourceById.get(id);
+      if (!s) throw new Error(owner + ' の資料IDが未定義: ' + id);
+      return s.book + ' ' + s.section + '（' + s.checkedAt + ' 確認）';
+    });
+  };
+
+  const frame = raw.frame;
+  const area = raw.area;
+  const inRect = (x, y, r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+
+  const validateStructure = (id, spec, formula) => {
+    if (!spec || spec.type !== 'custom' || spec.mode !== 'expanded') {
+      throw new Error('aromatic-map.json の構造式は custom/expanded のみ: ' + id);
+    }
+    if (!Array.isArray(spec.atoms) || !spec.atoms.length) throw new Error(id + ' の構造式に原子がない');
+    if (!Array.isArray(spec.bonds)) throw new Error(id + ' の構造式に結合がない');
+    spec.atoms.forEach((a, i) => {
+      if (!a || !a.el) throw new Error(id + ' の原子が不正: #' + i);
+      if (!isFinite(a.x) || !isFinite(a.y)) throw new Error(id + ' の座標が不正: #' + i);
+      if (a.h) throw new Error(id + ' の原子は水素を明示する（h=0）: #' + i);
+      if (a.label) throw new Error(id + ' に略記ラベルを使わない: #' + i);
+    });
+    spec.bonds.forEach((b, i) => {
+      if (!Number.isInteger(b.a) || !Number.isInteger(b.b) ||
+        b.a < 0 || b.b < 0 || b.a >= spec.atoms.length || b.b >= spec.atoms.length || b.a === b.b) {
+        throw new Error(id + ' の結合の原子番号が不正: #' + i);
+      }
+      if ([1, 2, 3].indexOf(b.order) === -1) throw new Error(id + ' の結合次数が不正: #' + i);
+      if (b.ring && (!b.ringCenter || !isFinite(b.ringCenter.x) || !isFinite(b.ringCenter.y))) {
+        throw new Error(id + ' の環の中心がない: #' + i);
+      }
+    });
+    const computed = OS.formulaOfStructure(spec);
+    if (!computed || computed !== formula) {
+      throw new Error('aromatic-map.json の ' + id + ' の組成が不一致: ' + computed + ' != ' + formula);
+    }
+    const valence = OS._internal.checkValence(OS.buildStructure(spec));
+    if (!valence.ok) throw new Error('aromatic-map.json の ' + id + ' の原子価が不正: ' + valence.errors.join(' / '));
+  };
+
+  const nodeIds = new Set();
+  const nodes = raw.nodes.map((n) => {
+    if (nodeIds.has(n.id)) throw new Error('aromatic-map.json の物質IDが重複: ' + n.id);
+    nodeIds.add(n.id);
+    const compound = source.compounds.get(n.id);
+    if (!compound) throw new Error('aromatic-map.json の物質が既存 data にない: ' + n.id);
+    if (!(n.w > 0 && n.h > 0) || !inRect(n.x, n.y, frame) || !inRect(n.x + n.w, n.y + n.h, frame)) {
+      throw new Error('aromatic-map.json の物質が枠の外: ' + n.id);
+    }
+    const structure = raw.structures[n.id];
+    if (!structure) throw new Error('aromatic-map.json の構造式がない: ' + n.id);
+    validateStructure(n.id, structure, compound.formula);
+    if (!n.label) throw new Error('aromatic-map.json の図上表示名がない: ' + n.id);
+    return {
+      id: n.id,
+      name: compound.name,
+      label: n.label,
+      formula: compound.formula,
+      x: n.x,
+      y: n.y,
+      w: n.w,
+      h: n.h,
+      structure: structure,
+      sources: publicSources(n.sourceIds, '物質 ' + n.id)
+    };
+  });
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+
+  const edgeIds = new Set();
+  const edges = raw.edges.map((e) => {
+    if (edgeIds.has(e.id)) throw new Error('aromatic-map.json の変換IDが重複: ' + e.id);
+    edgeIds.add(e.id);
+    if (!nodeById.has(e.from)) throw new Error('aromatic-map.json の変換元が未定義: ' + e.id + ' -> ' + e.from);
+    if (!nodeById.has(e.to)) throw new Error('aromatic-map.json の変換先が未定義: ' + e.id + ' -> ' + e.to);
+    if (e.coFrom && !nodeById.has(e.coFrom)) throw new Error('aromatic-map.json の合流元が未定義: ' + e.id);
+    if (!source.types[e.type]) throw new Error('aromatic-map.json の変換種別が未定義: ' + e.id + ' -> ' + e.type);
+    if (!Array.isArray(e.points) || e.points.length < 2) throw new Error('aromatic-map.json の経路が不足: ' + e.id);
+    const checkPoints = (list, owner) => list.forEach((p) => {
+      if (!Array.isArray(p) || p.length !== 2 || !inRect(p[0], p[1], frame)) {
+        throw new Error('aromatic-map.json の経路点が枠の外: ' + owner);
+      }
+    });
+    checkPoints(e.points, e.id);
+    if (e.branchPoints) {
+      if (!Array.isArray(e.branchPoints) || e.branchPoints.length < 2) {
+        throw new Error('aromatic-map.json の合流経路が不足: ' + e.id);
+      }
+      checkPoints(e.branchPoints, e.id + ' の合流経路');
+      if (!e.junction || !inRect(e.junction[0], e.junction[1], frame)) {
+        throw new Error('aromatic-map.json の合流点が不正: ' + e.id);
+      }
+    } else if (e.junction) {
+      throw new Error('aromatic-map.json の合流点に対応する枝がない: ' + e.id);
+    }
+    const lp = e.labelPos;
+    if (!lp || !inRect(lp.x, lp.y, frame) || ['start', 'middle', 'end'].indexOf(lp.anchor) === -1) {
+      throw new Error('aromatic-map.json のラベル位置が不正: ' + e.id);
+    }
+    if (!e.label || !e.conditions || !e.summary || !e.note) {
+      throw new Error('aromatic-map.json の変換情報が不足: ' + e.id);
+    }
+    const out = {
+      id: e.id,
+      from: e.from,
+      to: e.to,
+      type: e.type,
+      label: e.label,
+      conditions: e.conditions,
+      summary: e.summary,
+      note: e.note,
+      labelPos: { x: lp.x, y: lp.y, anchor: lp.anchor },
+      points: e.points,
+      sources: publicSources(e.sourceIds, '変換 ' + e.id)
+    };
+    if (e.coFrom) out.coFrom = e.coFrom;
+    if (e.branchPoints) {
+      out.branchPoints = e.branchPoints;
+      out.junction = e.junction;
+    }
+    return out;
+  });
+
+  // 弱連結1成分であること（ベンゼン起点で全17物質が連結）。
+  const parent = new Map(nodes.map((n) => [n.id, n.id]));
+  const find = (id) => {
+    let root = id;
+    while (parent.get(root) !== root) root = parent.get(root);
+    while (parent.get(id) !== id) {
+      const next = parent.get(id);
+      parent.set(id, root);
+      id = next;
+    }
+    return root;
+  };
+  edges.forEach((e) => {
+    [e.from, e.coFrom, e.to].filter(Boolean).forEach((id) => {
+      const a = find(e.from);
+      const b = find(id);
+      if (a !== b) parent.set(a, b);
+    });
+  });
+  const roots = new Set(nodes.map((n) => find(n.id)));
+  if (roots.size !== 1) throw new Error('aromatic-map.json が弱連結1成分ではない: ' + roots.size);
+
+  const sourceStrings = [];
+  nodes.concat(edges).forEach((item) => {
+    item.sources.forEach((s) => {
+      if (sourceStrings.indexOf(s) === -1) sourceStrings.push(s);
+    });
+  });
+  sourceStrings.sort((a, b) => {
+    const na = parseFloat((a.match(/(\d+\.\d+)/) || [])[1] || '0');
+    const nb = parseFloat((b.match(/(\d+\.\d+)/) || [])[1] || '0');
+    return na - nb;
+  });
+
+  return {
+    title: raw.title,
+    note: raw.note,
+    verifiedAt: raw.verifiedAt,
+    sourceBook: raw.sourceBook,
+    area: { x: area.x, y: area.y, w: area.w, h: area.h },
+    frame: { x: frame.x, y: frame.y, w: frame.w, h: frame.h },
+    nodeCount: nodes.length,
+    edgeCount: edges.length,
+    nodes,
+    edges,
+    sources: sourceStrings
+  };
+}
+
 function build() {
   const source = S.loadSource();
   const { layout, routes } = requireLayout();
   const classMap = buildClassMap();
+  const aromaticMap = buildAromaticMap(source);
 
   const layoutRegionIds = new Set(layout.regions.map((r) => r.id));
   for (const region of source.map.regions) {
@@ -596,7 +799,8 @@ function build() {
     compounds,
     reactions,
     species,
-    classMap
+    classMap,
+    aromaticMap
   };
 
   return data;
@@ -611,6 +815,7 @@ function renderData(data) {
   lines.push(' * 物質名・示性式・分類・ID とビルダーの focus 経路は site/app10 からオフラインで抽出した値で、');
   lines.push(' * 実行時に app10 の実装を読み込むことはない。反応の内容は site-src/app11/reactions.json が正本。');
   lines.push(' * 12分類の一般図は site-src/app11/class-map.json が正本で、classMap キーに独立して出力する。');
+  lines.push(' * 芳香族の反応経路は site-src/app11/aromatic-map.json が正本で、aromaticMap キーに独立して出力する。');
   lines.push(' * 反応式（reactions.json の equation）が参照する無機speciesは site-src/app11/species.json が正本で、species キーに出力する。');
   lines.push(' * 座標・反応マーカー・経路の全点列は site-src/app11/layout.json / routes.json に固定されている。');
   lines.push(' */');
@@ -633,7 +838,8 @@ function renderData(data) {
   data.reactions.forEach((r) => lines.push('    ' + JSON.stringify(r) + ','));
   lines.push('  ];');
   lines.push('  var CLASS_MAP = ' + JSON.stringify(data.classMap) + ';');
-  lines.push('  return { meta: META, states: STATES, regions: REGIONS, types: TYPES, species: SPECIES, compounds: COMPOUNDS, reactions: REACTIONS, classMap: CLASS_MAP };');
+  lines.push('  var AROMATIC_MAP = ' + JSON.stringify(data.aromaticMap) + ';');
+  lines.push('  return { meta: META, states: STATES, regions: REGIONS, types: TYPES, species: SPECIES, compounds: COMPOUNDS, reactions: REACTIONS, classMap: CLASS_MAP, aromaticMap: AROMATIC_MAP };');
   lines.push('});');
   lines.push('');
   return lines.join('\n');

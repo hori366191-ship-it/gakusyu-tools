@@ -101,6 +101,19 @@
     classMapData.nodes.forEach(function (n) { classNodeById[n.id] = n; });
     classMapData.edges.forEach(function (e) { classEdgeById[e.id] = e; });
   }
+  // 芳香族化合物の反応経路。classMap と同じく独立レイヤーに描き、D.compounds / D.reactions には混ぜない。
+  var aromaticNodeIndex = {};
+  var aromaticEdgeIndex = {};
+  var aromaticEdgePathIndex = {};
+  var aromaticNodeById = {};
+  var aromaticEdgeById = {};
+  var aromaticLayer = null;
+  var aromaticHitCandidates = [];
+  var aromaticMapData = D.aromaticMap || null;
+  if (aromaticMapData) {
+    aromaticMapData.nodes.forEach(function (n) { aromaticNodeById[n.id] = n; });
+    aromaticMapData.edges.forEach(function (e) { aromaticEdgeById[e.id] = e; });
+  }
   var activeEdgeLayer = null;
   // アカデミック（大学レベルの追加反応＋専用配置）は通常データを書き換えない。
   // 学術表示では、通常 427 の座標を positions で投影した「学術配置」だけを描く。
@@ -1619,6 +1632,279 @@
       '、' + e.label + '、条件 ' + e.conditions;
   }
 
+  /* ---------------- aromatic map (17 compounds / 20 conversions) ---------------- */
+
+  function aromaticNodeLabel(n) {
+    var shown = n.label || n.name;
+    return shown + '。分子式 ' + n.formula + '。芳香族化合物の反応経路の物質。';
+  }
+
+  function aromaticNodeFontSize(name) {
+    // ノード幅 204 の内側（188）に収める。12 文字以上は 10px に落とす。
+    return String(name || '').length >= 12 ? 10 : 11;
+  }
+
+  function aromaticEdgeLabel(e) {
+    var from = aromaticNodeById[e.from];
+    var to = aromaticNodeById[e.to];
+    return '芳香族の変換 ' + (from ? (from.label || from.name) : e.from) + ' から ' + (to ? (to.label || to.name) : e.to) +
+      '、' + e.label + '、条件 ' + e.conditions;
+  }
+
+  function aromaticEdgeTitle(e) {
+    var from = aromaticNodeById[e.from];
+    var to = aromaticNodeById[e.to];
+    var fromName = from ? (from.label || from.name) : e.from;
+    var toName = to ? (to.label || to.name) : e.to;
+    if (e.coFrom) {
+      var co = aromaticNodeById[e.coFrom];
+      return fromName + ' ＋ ' + (co ? (co.label || co.name) : e.coFrom) + ' → ' + toName;
+    }
+    return fromName + ' → ' + toName;
+  }
+
+  // SD.renderStructure の SVG 文字列から viewBox と内側要素を取り出し、
+  // SVG 名前空間を保ったままノード内のネスト <svg> に描く。失敗時は空の枠だけを残す。
+  function aromaticStructureGroup(n) {
+    var group = document.createElementNS(SVG_NS, 'svg');
+    group.setAttribute('class', 'rp-aromap__struct');
+    group.setAttribute('x', n.x + 6);
+    group.setAttribute('y', n.y + 4);
+    group.setAttribute('width', n.w - 12);
+    group.setAttribute('height', n.h - 26);
+    group.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    group.setAttribute('aria-hidden', 'true');
+    if (!SD) return group;
+    var markup;
+    try {
+      markup = SD.renderStructure(n.structure, n.name);
+    } catch (err) {
+      errMsg(err && err.message);
+      return group;
+    }
+    var vb = /viewBox="([^"]+)"/.exec(markup);
+    if (vb) group.setAttribute('viewBox', vb[1]);
+    if (typeof DOMParser !== 'function') return group;
+    // renderStructure の <svg> には xmlns が無い。XML パースでは子要素が SVG 名前空間に
+    // ならない（=ブラウザで描画されない）ため、必ず補ってからパースする。
+    if (!/xmlns\s*=/.test(markup)) {
+      markup = markup.replace(/<svg\b/, '<svg xmlns="' + SVG_NS + '"');
+    }
+    try {
+      var doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
+      var root = doc && doc.documentElement;
+      if (!root || root.namespaceURI !== SVG_NS || root.getElementsByTagName('parsererror').length) return group;
+      for (var i = 0; i < root.childNodes.length; i++) {
+        group.appendChild(document.importNode(root.childNodes[i], true));
+      }
+      ensureSvgNamespace(group);
+    } catch (err) {
+      errMsg(err && err.message);
+    }
+    return group;
+  }
+
+  // 取り込んだ要素が SVG 名前空間でない場合は、同じ名前・属性・子要素で作り直す。
+  // （xmlns 補完で通常は不要だが、描画されない事故を残さないための最終保証。）
+  function ensureSvgNamespace(root) {
+    var items = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll('*')) : [];
+    items.forEach(function (node) {
+      if (node.namespaceURI === SVG_NS) return;
+      var fixed = document.createElementNS(SVG_NS, node.nodeName);
+      Array.prototype.slice.call(node.attributes || []).forEach(function (attr) {
+        fixed.setAttribute(attr.name, attr.value);
+      });
+      while (node.firstChild) fixed.appendChild(node.firstChild);
+      if (node.parentNode) node.parentNode.replaceChild(fixed, node);
+    });
+    return root;
+  }
+
+  // 芳香族の反応経路を独立レイヤーに描く。主経路は一般図と同じ connector を使い、
+  // 合流枝（coFrom → junction）は矢印なしの別 connector として同じ変換グループに入れる。
+  function buildAromaticMap() {
+    if (!aromaticMapData) return;
+    aromaticLayer = el('g', { 'class': 'rp-aromap', 'aria-label': aromaticMapData.title });
+    var frame = aromaticMapData.frame;
+    aromaticLayer.appendChild(el('rect', {
+      'class': 'rp-aromap__frame',
+      x: frame.x,
+      y: frame.y,
+      width: frame.w,
+      height: frame.h,
+      rx: 18,
+      'aria-hidden': 'true'
+    }));
+    var capsuleX = frame.x + 28;
+    var capsuleY = frame.y + 24;
+    var caption = el('g', { 'class': 'rp-aromap__caption', 'aria-hidden': 'true' });
+    caption.appendChild(el('rect', {
+      'class': 'rp-aromap__caption-box',
+      x: capsuleX,
+      y: capsuleY,
+      width: 280,
+      height: 40,
+      rx: 8
+    }));
+    var captionTitle = el('text', {
+      'class': 'rp-aromap__caption-title',
+      x: capsuleX + 8,
+      y: capsuleY + 16
+    });
+    captionTitle.textContent = aromaticMapData.title;
+    caption.appendChild(captionTitle);
+    var captionNote = el('text', {
+      'class': 'rp-aromap__caption-note',
+      x: capsuleX + 8,
+      y: capsuleY + 32
+    });
+    captionNote.textContent = aromaticMapData.note;
+    caption.appendChild(captionNote);
+    aromaticLayer.appendChild(caption);
+
+    var edgeLayer = el('g', { 'class': 'rp-aromap__edges' });
+    var connectors = aromaticMapData.edges.map(function (e) {
+      var main = Core.classConnector(e, { nodeById: aromaticNodeById });
+      var branch = e.branchPoints ? Core.aromaticBranchConnector(e, { nodeById: aromaticNodeById }) : null;
+      return { e: e, main: main, branch: branch };
+    });
+    Core.enforcePaintClearance(connectors.map(function (item) { return item.main; })
+      .concat(connectors.filter(function (item) { return item.branch; }).map(function (item) { return item.branch; })));
+    aromaticHitCandidates = [];
+    connectors.forEach(function (item, order) {
+      var e = item.e;
+      var main = item.main;
+      var mainD = Core.routePath(main.shaft || main.points, [], []);
+      var group = el('g', {
+        'class': 'rp-classmap__edge-group rp-aromap__edge-group',
+        'data-kind': 'aromatic-edge',
+        'data-id': e.id,
+        role: 'button',
+        tabindex: '0',
+        'aria-label': aromaticEdgeLabel(e)
+      });
+      var hitShape = connectorHitShape(main, mainD);
+      group.appendChild(el('path', {
+        'class': 'rp-classmap__edge-hit rp-aromap__edge-hit',
+        'data-kind': 'aromatic-edge',
+        'data-id': e.id,
+        d: hitShape.d
+      }));
+      var pathAttrs = {
+        'class': 'rp-classmap__edge rp-aromap__edge',
+        d: mainD,
+        'data-from': e.from,
+        'data-to': e.to
+      };
+      if (e.coFrom) pathAttrs['data-co-from'] = e.coFrom;
+      var path = el('path', pathAttrs);
+      group.appendChild(path);
+      var paths = [path];
+      aromaticHitCandidates.push(hitCandidate('aromatic-edge', e.id, order, hitShape));
+      if (main.arrowHead) {
+        group.appendChild(el('path', {
+          'class': 'rp-classmap__arrowhead rp-aromap__arrowhead',
+          d: Core.arrowHeadPath(main.arrowHead)
+        }));
+      }
+      if (item.branch) {
+        var branchD = Core.routePath(item.branch.shaft || item.branch.points, [], []);
+        var branchHitShape = connectorHitShape(item.branch, branchD);
+        group.appendChild(el('path', {
+          'class': 'rp-classmap__edge-hit rp-aromap__edge-hit',
+          'data-kind': 'aromatic-edge',
+          'data-id': e.id,
+          d: branchHitShape.d
+        }));
+        var branchPathAttrs = {
+          'class': 'rp-classmap__edge rp-aromap__edge rp-aromap__edge--branch',
+          d: branchD,
+          'data-from': e.from,
+          'data-to': e.to
+        };
+        if (e.coFrom) branchPathAttrs['data-co-from'] = e.coFrom;
+        var branchPath = el('path', branchPathAttrs);
+        group.appendChild(branchPath);
+        paths.push(branchPath);
+        aromaticHitCandidates.push(hitCandidate('aromatic-edge', e.id, order + 0.5, branchHitShape));
+        if (e.junction) {
+          group.appendChild(el('circle', {
+            'class': 'rp-aromap__junction',
+            cx: e.junction[0],
+            cy: e.junction[1],
+            r: 3.4,
+            'aria-hidden': 'true'
+          }));
+        }
+      }
+      var pos = e.labelPos;
+      var label = el('text', {
+        'class': 'rp-classmap__label rp-aromap__label',
+        x: pos.x,
+        y: pos.y,
+        'text-anchor': pos.anchor
+      });
+      var first = el('tspan', { x: pos.x, y: pos.y });
+      first.textContent = e.label;
+      label.appendChild(first);
+      if (e.conditions) {
+        var second = el('tspan', { x: pos.x, y: pos.y + 12 });
+        second.textContent = e.conditions;
+        label.appendChild(second);
+      }
+      group.appendChild(label);
+      edgeLayer.appendChild(group);
+      aromaticEdgeIndex[e.id] = group;
+      aromaticEdgePathIndex[e.id] = paths;
+    });
+
+    var nodeLayer = el('g', { 'class': 'rp-aromap__nodes' });
+    aromaticMapData.nodes.forEach(function (n) {
+      var g = el('g', {
+        'class': 'rp-classmap__node rp-aromap__node',
+        'data-kind': 'aromatic',
+        'data-id': n.id,
+        role: 'button',
+        tabindex: '0',
+        'aria-label': aromaticNodeLabel(n)
+      });
+      g.appendChild(el('rect', {
+        'class': 'rp-classmap__node-box rp-aromap__node-box',
+        x: n.x,
+        y: n.y,
+        width: n.w,
+        height: n.h,
+        rx: 9
+      }));
+      g.appendChild(aromaticStructureGroup(n));
+      var nodeLabel = n.label || n.name;
+      var text = el('text', {
+        'class': 'rp-aromap__node-label',
+        x: n.x + n.w / 2,
+        y: n.y + n.h - 10,
+        'text-anchor': 'middle',
+        'font-size': aromaticNodeFontSize(nodeLabel)
+      });
+      // 極端に長い名称でもノード幅からはみ出さないよう、必要な場合だけ字間と字形を詰める。
+      if (String(nodeLabel).length * aromaticNodeFontSize(nodeLabel) > n.w - 12) {
+        text.setAttribute('textLength', n.w - 12);
+        text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+      }
+      text.textContent = nodeLabel;
+      g.appendChild(text);
+      nodeLayer.appendChild(g);
+      aromaticNodeIndex[n.id] = g;
+    });
+    aromaticLayer.appendChild(edgeLayer);
+    aromaticLayer.appendChild(nodeLayer);
+    viewport.appendChild(aromaticLayer);
+    // 芳香族の変換線は、通常・学術・配置案のどの当たり判定からも同じ実体として開ける。
+    // activeHitCandidates は既存の分岐文字列を変えず、各配列へ候補を共有する。
+    hitCandidates = hitCandidates.concat(aromaticHitCandidates);
+    academicHitCandidates = academicHitCandidates.concat(aromaticHitCandidates);
+    proposedHitCandidates = proposedHitCandidates.concat(aromaticHitCandidates);
+  }
+
   function compoundLabel(c) {
     var parts = [c.name, c.formula];
     if (c.pathState === 'unverified') parts.push('反応経路は未確認');
@@ -2001,15 +2287,25 @@
         selectedInfo = { name: selected.name };
       } else if (selected.kind === 'class-edge') {
         selectedInfo = { name: selected.name };
+      } else if (selected.kind === 'aromatic') {
+        selectedInfo = { name: selected.name };
+      } else if (selected.kind === 'aromatic-edge') {
+        selectedInfo = { name: selected.name };
       }
     }
     var text;
     if (selected && (selected.kind === 'class' || selected.kind === 'class-edge')) {
       text = '官能基変換の一般図 / ' + selected.name + '（' + Math.round(view.scale * 100) + '%）';
+    } else if (selected && (selected.kind === 'aromatic' || selected.kind === 'aromatic-edge')) {
+      text = '芳香族の反応経路 / ' + selected.name + '（' + Math.round(view.scale * 100) + '%）';
     } else {
       text = Core.positionText(view, activeRegions(), activeCompounds(), selectedInfo, modeCanvas(), viewSize.w, viewSize.h, activeRegion);
       var classText = Core.classMapPosition(view, classMapData, viewSize.w, viewSize.h);
       if (classText) text = classText;
+      else {
+        var aromaticText = Core.classMapPosition(view, aromaticMapData, viewSize.w, viewSize.h);
+        if (aromaticText) text = aromaticText;
+      }
     }
     var note = Core.levelNote(level);
     positionFullValue = text;
@@ -2059,14 +2355,18 @@
     if (document.body && document.body.style) {
       document.body.style.setProperty('--rp-position-h', positionBox.h + 'px');
     }
-    var jump = document.getElementById('rp-classmap-jump');
-    if (jump && jump.offsetParent !== null) {
-      jumpBox.w = Math.round(jump.offsetWidth || 0);
-      jumpBox.h = Math.round(jump.offsetHeight || 0);
-    } else {
-      jumpBox.w = 0;
-      jumpBox.h = 0;
-    }
+    var jumpIds = ['rp-classmap-jump', 'rp-aromap-jump'];
+    var jumpW = 0;
+    var jumpH = 0;
+    jumpIds.forEach(function (jumpId) {
+      var jumpEl = document.getElementById(jumpId);
+      if (!jumpEl || jumpEl.offsetParent === null) return;
+      jumpW = Math.max(jumpW, Math.round(jumpEl.offsetWidth || 0));
+      if (jumpH) jumpH += 6;
+      jumpH += Math.round(jumpEl.offsetHeight || 0);
+    });
+    jumpBox.w = jumpW;
+    jumpBox.h = jumpH;
   }
 
   function openPositionPopover() {
@@ -2154,6 +2454,30 @@
       var first = classNodeIndex[classMapData.nodes[0].id];
       // 「一般図へ」直後のプログラムfocusは、直後の全体fitを維持する。
       // 発火済み・同一要素の場合は focusin が来ないため、抑制フラグを立てない。
+      if (document.activeElement !== first) {
+        programmaticFocusTarget = first;
+        first.focus();
+      }
+    }
+  }
+  // 芳香族の反応経路へ移動する。一般図と同じ枠組み（下帯予約・倍率下限なし・programmatic focus）。
+  function focusAromaticMap(focusFirst) {
+    if (!aromaticMapData) return;
+    clearRegionSelection();
+    clearSelection();
+    var posH = positionBox.h || 48;
+    var jumpH = jumpBox.h || 0;
+    var top = fitTopInset();
+    function fitWithBottom(bottom) {
+      var innerH = Math.max(140, viewSize.h - bottom - top);
+      var fit = Core.fitRect(aromaticMapData.area, viewSize.w, innerH, 14, 0, 1.2);
+      return Core.clampPan(insetFitView(fit, top), viewSize.w, viewSize.h, modeCanvas());
+    }
+    var target = fitWithBottom(12 + posH + (jumpH ? jumpH + 10 : 0));
+    if (jumpH && Core.detailLevel(target.scale) > 0) target = fitWithBottom(12 + posH);
+    animateTo(target);
+    if (focusFirst && aromaticMapData.nodes.length && aromaticNodeIndex[aromaticMapData.nodes[0].id]) {
+      var first = aromaticNodeIndex[aromaticMapData.nodes[0].id];
       if (document.activeElement !== first) {
         programmaticFocusTarget = first;
         first.focus();
@@ -2318,6 +2642,8 @@
     if (kind === 'reaction') return activeReactionIndex()[id] || null;
     if (kind === 'class-edge') return classEdgeIndex[id] || null;
     if (kind === 'class') return classNodeIndex[id] || null;
+    if (kind === 'aromatic-edge') return aromaticEdgeIndex[id] || null;
+    if (kind === 'aromatic') return aromaticNodeIndex[id] || null;
     return nodeIndex[id] || null;
   }
 
@@ -2713,6 +3039,25 @@
       animateTo(Core.centerOn({ x: lp.x - 40, y: lp.y - 20 }, { w: 80, h: 40 }, view.scale, viewSize.w, viewSize.h));
       return;
     }
+    if (kind === 'aromatic') {
+      var an = aromaticNodeById[id];
+      if (!an) return;
+      var ans = Core.worldToScreen(view, an.x + an.w / 2, an.y + an.h / 2);
+      var anmargin = 60;
+      if (ans.x >= anmargin && ans.x <= viewSize.w - anmargin && ans.y >= anmargin && ans.y <= viewSize.h - anmargin) return;
+      animateTo(Core.centerOn({ x: an.x, y: an.y }, { w: an.w, h: an.h }, view.scale, viewSize.w, viewSize.h));
+      return;
+    }
+    if (kind === 'aromatic-edge') {
+      var ae = aromaticEdgeById[id];
+      if (!ae) return;
+      var alp = ae.labelPos;
+      var aes = Core.worldToScreen(view, alp.x, alp.y);
+      var aemargin = 60;
+      if (aes.x >= aemargin && aes.x <= viewSize.w - aemargin && aes.y >= aemargin && aes.y <= viewSize.h - aemargin) return;
+      animateTo(Core.centerOn({ x: alp.x - 40, y: alp.y - 20 }, { w: 80, h: 40 }, view.scale, viewSize.w, viewSize.h));
+      return;
+    }
     var c = kind === 'compound' ? compoundAt(id) : findReaction(id);
     if (!c) return;
     var cx = kind === 'compound' ? c.x + nodeW(c) / 2 : c.x;
@@ -2820,6 +3165,39 @@
       render();
       return;
     }
+    if (kind === 'aromatic') {
+      var an = aromaticNodeById[id];
+      var anel = aromaticNodeIndex[id];
+      if (an && anel) {
+        anel.classList.add('is-selected');
+        selected = { kind: 'aromatic', id: id, name: an.label || an.name, el: anel };
+      }
+      clearReactionStroke();
+      updateEdgeHighlight();
+      updateClassEdgeHighlight();
+      updateAromaticEdgeHighlight();
+      render();
+      return;
+    }
+    if (kind === 'aromatic-edge') {
+      var ae = aromaticEdgeById[id];
+      var aeel = aromaticEdgeIndex[id];
+      if (ae && aeel) {
+        aeel.classList.add('is-selected');
+        selected = {
+          kind: 'aromatic-edge',
+          id: id,
+          name: aromaticEdgeTitle(ae) + '（' + ae.label + '）',
+          el: aeel
+        };
+      }
+      clearReactionStroke();
+      updateEdgeHighlight();
+      updateClassEdgeHighlight();
+      updateAromaticEdgeHighlight();
+      render();
+      return;
+    }
     var elm = kind === 'compound' ? nodeIndex[id] : activeReactionIndex()[id];
     if (elm) {
       elm.classList.add('is-selected');
@@ -2829,6 +3207,7 @@
     else clearReactionStroke();
     updateEdgeHighlight();
     updateClassEdgeHighlight();
+    updateAromaticEdgeHighlight();
     render();
   }
 
@@ -2839,6 +3218,7 @@
     clearReactionStroke();
     updateEdgeHighlight();
     updateClassEdgeHighlight();
+    updateAromaticEdgeHighlight();
     render();
   }
 
@@ -2871,6 +3251,26 @@
       }
       if (active) path.classList.add('is-active');
       else path.classList.remove('is-active');
+    });
+  }
+
+  // 芳香族マップの変換線（主経路と合流枝）を一斉に強調する。
+  function updateAromaticEdgeHighlight() {
+    Object.keys(aromaticEdgePathIndex).forEach(function (key) {
+      var paths = aromaticEdgePathIndex[key] || [];
+      var active = false;
+      if (selected && selected.kind === 'aromatic-edge') {
+        active = key === selected.id;
+      }
+      var nodes = paths.length ? [paths[0].getAttribute('data-from'), paths[0].getAttribute('data-to'),
+        paths[0].getAttribute('data-co-from')] : [];
+      if (selected && selected.kind === 'aromatic') {
+        active = nodes.indexOf(selected.id) !== -1;
+      }
+      paths.forEach(function (path) {
+        if (active) path.classList.add('is-active');
+        else path.classList.remove('is-active');
+      });
     });
   }
 
@@ -2920,13 +3320,17 @@
     if (kind === 'compound') html = compoundCard(id);
     else if (kind === 'class') html = classCard(id);
     else if (kind === 'class-edge') html = classEdgeCard(id);
+    else if (kind === 'aromatic') html = aromaticCard(id);
+    else if (kind === 'aromatic-edge') html = aromaticEdgeCard(id);
     else html = reactionCard(id);
     if (!html) return;
     // カードは現在位置の上に出るため、全文popoverが背後に残らないよう閉じる。
     closePositionPopover(false);
     cardEyebrow.textContent = kind === 'compound' ? '物質'
       : kind === 'class' ? '一般図'
-        : kind === 'class-edge' ? '一般図の変換' : '反応';
+        : kind === 'class-edge' ? '一般図の変換'
+          : kind === 'aromatic' ? '芳香族の物質'
+            : kind === 'aromatic-edge' ? '芳香族の変換' : '反応';
     cardDetail.innerHTML = html;
     card.hidden = false;
     var heading = cardDetail.querySelector('h2');
@@ -3254,6 +3658,68 @@
     html += '</dl>';
     html += '<h3>資料</h3><p class="rp-card__note">' + e.sources.map(esc).join('／') + '</p>';
     html += '<p class="rp-card__note">資料のURL・本文・図は転載していません。適用は局所構造の一般化で、具体物質の反応ではありません。</p>';
+    return html;
+  }
+
+  // 芳香族マップの物質カード。完全構造式・分子式・この図の変換・ビルダー導線を出す。
+  function aromaticCard(id) {
+    var n = aromaticNodeById[id];
+    if (!n) return '';
+    var c = compoundById[id] || null;
+    var formula = c ? c.formula : n.formula;
+    var ins = aromaticMapData.edges.filter(function (e) { return e.to === id; });
+    var outs = aromaticMapData.edges.filter(function (e) { return e.from === id || e.coFrom === id; });
+    var edgeList = function (list) {
+      if (!list.length) return '<p class="rp-empty">この図に該当する変換はありません。</p>';
+      return '<ul class="rp-card__links">' + list.map(function (e) {
+        return '<li><button type="button" class="rp-link" data-kind="aromatic-edge" data-id="' + esc(e.id) + '">' +
+          esc(aromaticEdgeTitle(e)) + '（' + esc(e.label) + '／' + esc(e.conditions) + '）</button></li>';
+      }).join('') + '</ul>';
+    };
+    var html = '';
+    html += '<h2 id="rp-card-title">' + esc(n.name) + '</h2>';
+    html += structureFigure(n.structure, n.name + 'の構造式', '構造式（完全構造）',
+      '水素原子まで明示した構造式です。');
+    html += '<p class="rp-card__note">分子式: <strong>' + esc(formula) + '</strong></p>';
+    html += '<p class="rp-card__note">' + esc(aromaticMapData.note) + '</p>';
+    html += '<h3>この図での位置</h3>' + '<dl class="rp-card__facts">' +
+      '<div><dt>この物質へ進む変換</dt><dd>' + ins.length + ' 件</dd></div>' +
+      '<div><dt>この物質から進む変換</dt><dd>' + outs.length + ' 件</dd></div>' +
+      '</dl>';
+    html += '<h3>この物質へ進む変換（' + ins.length + ' 件）</h3>' + edgeList(ins);
+    html += '<h3>この物質から進む変換（' + outs.length + ' 件）</h3>' + edgeList(outs);
+    if (c && c.builder && c.builder.href) {
+      html += '<h3>ビルダーで開く</h3>';
+      html += '<a class="rp-build-link" href="' + esc(c.builder.href) + '" target="_blank" rel="noopener">' +
+        '有機化学ビルダーで開く（focus=' + esc(c.id) + '）</a>';
+    }
+    html += '<h3>資料</h3><p class="rp-card__note">' + n.sources.map(esc).join('／') + '</p>';
+    html += '<p class="rp-card__note">資料のURL・本文・図は転載していません。構造式は全原子・全結合を明示した完全構造です。</p>';
+    return html;
+  }
+
+  // 芳香族マップの変換カード。条件・要約・中間体メモ・共通説明・資料を出す。
+  function aromaticEdgeCard(id) {
+    var e = aromaticEdgeById[id];
+    if (!e) return '';
+    var from = aromaticNodeById[e.from];
+    var to = aromaticNodeById[e.to];
+    var co = e.coFrom ? aromaticNodeById[e.coFrom] : null;
+    var type = D.types[e.type] || { label: e.label, summary: '', schematic: '' };
+    var title = (from ? from.name : e.from) +
+      (co ? ' ＋ ' + (co.name || e.coFrom) : '') + ' → ' + (to ? to.name : e.to);
+    var html = '';
+    html += '<h2 id="rp-card-title">' + esc(e.label) + ': ' + esc(title) + '</h2>';
+    html += '<p class="rp-card__note">芳香族化合物の反応経路の1変換（この図の収録物質・変換のみ）。</p>';
+    html += typeCommon(type);
+    html += '<h3>この変換</h3><dl class="rp-dl">';
+    html += '<div><dt>向き</dt><dd>' + esc(title) + '</dd></div>';
+    html += '<div><dt>条件</dt><dd>' + esc(e.conditions) + '</dd></div>';
+    html += '<div><dt>要約</dt><dd>' + esc(e.summary) + '</dd></div>';
+    html += '<div><dt>中間体・注意</dt><dd>' + esc(e.note) + '</dd></div>';
+    html += '</dl>';
+    html += '<h3>資料</h3><p class="rp-card__note">' + e.sources.map(esc).join('／') + '</p>';
+    html += '<p class="rp-card__note">資料のURL・本文・図は転載していません。条件は学習用の代表例で、実験手順を示すものではありません。</p>';
     return html;
   }
 
@@ -4063,6 +4529,8 @@
     if (!kind || !id) return false;
     if (kind === 'compound') return !!compoundById[id];
     if (kind === 'reaction') return !!activeReactionIndex()[id];
+    if (kind === 'aromatic') return !!aromaticNodeById[id];
+    if (kind === 'aromatic-edge') return !!aromaticEdgeById[id];
     return kind === 'class' || kind === 'class-edge';
   }
 
@@ -4160,6 +4628,13 @@
       classNoteEl.textContent = D.meta.classMapNote + ' 資料: ' + D.classMap.sourceBook +
         ' の各節（' + D.classMap.verifiedAt + ' 確認）。';
     }
+    var aromaticNoteEl = document.getElementById('rp-aromap-note');
+    if (aromaticNoteEl && D.aromaticMap) {
+      aromaticNoteEl.textContent = '「' + D.aromaticMap.title + '」は ' + D.aromaticMap.nodeCount +
+        ' 物質・' + D.aromaticMap.edgeCount + ' 変換を、完全構造式（全原子・全結合）で示した独立の図です。' +
+        D.aromaticMap.note + ' 資料: ' + D.aromaticMap.sourceBook +
+        ' の各節（' + D.aromaticMap.verifiedAt + ' 確認）。';
+    }
     var dataEl = document.getElementById('rp-data-note-long');
     if (dataEl) {
       dataEl.textContent = D.meta.dataNote + ' 反応の根拠は ' + D.meta.sourceBook +
@@ -4249,6 +4724,7 @@
     initProposedLayout();
     buildNodes();
     buildClassMap();
+    buildAromaticMap();
     ensureActiveLayer();
     buildChips();
     buildLists();
@@ -4322,6 +4798,11 @@
     if (classJump) {
       if (!classMapData) classJump.hidden = true;
       else classJump.addEventListener('click', function (e) { focusClassMap(e.detail === 0); });
+    }
+    var aromaticJump = document.getElementById('rp-aromap-jump');
+    if (aromaticJump) {
+      if (!aromaticMapData) aromaticJump.hidden = true;
+      else aromaticJump.addEventListener('click', function (e) { focusAromaticMap(e.detail === 0); });
     }
     if (aboutButton && aboutEl) aboutButton.addEventListener('click', openAbout);
     if (aboutClose && aboutEl) aboutClose.addEventListener('click', function () { closeAbout(); });

@@ -1157,3 +1157,96 @@ html[data-theme="forest"] { --rp-academic: #4f6b2f; --rp-academic-bg: #eef5e4; }
 .rp-card__tier--academic { color: var(--rp-academic); font-weight: 700; }
 .rp-academic-note { border-left: 3px solid var(--rp-academic); padding-left: 10px; }
 .rp-academic-steps li { margin-bottom: 2px; }
+
+/* ---------- svg: aromatic map (17 compounds / 20 conversions) ---------- */
+/* 芳香族の反応経路は独立レイヤー。外枠・見出し帯・変換線・完全構造式のノードを持つ。
+   色はテーマ変数だけを使い、標準・ポップ・フォレストで同じ規則にする。 */
+.rp-aromap__frame {
+  fill: var(--rp-panel);
+  fill-opacity: .6;
+  stroke: var(--rp-region-line);
+  stroke-width: 1.3;
+  stroke-dasharray: 7 5;
+}
+.rp-aromap__caption { pointer-events: none; }
+.rp-aromap__caption-box {
+  fill: var(--rp-panel);
+  fill-opacity: .86;
+  stroke: var(--rp-region-line);
+  stroke-width: 1;
+}
+.rp-aromap__caption-title { fill: var(--rp-ink); font-size: 13px; font-weight: 700; }
+.rp-aromap__caption-note { fill: var(--rp-muted); font-size: 10.5px; }
+.rp-aromap__node-box {
+  fill: var(--rp-panel);
+  stroke: var(--rp-node-line);
+  stroke-width: 1.4;
+}
+/* 物質名はノード下部。text-anchor はここで宣言せず、描画側の指定に任せる。 */
+.rp-aromap__node-label {
+  fill: var(--rp-node-ink);
+  font-weight: 700;
+  dominant-baseline: middle;
+}
+.rp-aromap__label {
+  fill: var(--rp-muted);
+  font-size: 10.5px;
+  dominant-baseline: middle;
+  paint-order: stroke;
+  stroke: var(--rp-panel);
+  stroke-width: 2.6px;
+  stroke-linejoin: round;
+}
+.rp-aromap__node:hover .rp-aromap__node-box { stroke: var(--rp-accent); filter: drop-shadow(0 0 1.6px var(--rp-accent)); }
+.rp-aromap__node:focus { outline: none; }
+.rp-aromap__node:focus-visible .rp-aromap__node-box { stroke: var(--rp-focus); filter: drop-shadow(0 0 2.2px var(--rp-focus)); }
+.rp-aromap__node.is-selected .rp-aromap__node-box { stroke: var(--rp-accent-2); filter: drop-shadow(0 0 2px var(--rp-accent-2)); }
+.rp-aromap__edge-group { cursor: pointer; }
+.rp-aromap__edge-group:focus { outline: none; }
+.rp-aromap__edge-group:focus-visible .rp-aromap__edge { stroke: var(--rp-focus); stroke-width: 2.6; opacity: 1; }
+.rp-aromap__edge-group:hover .rp-aromap__edge { stroke: var(--rp-accent-2); stroke-width: 2.4; opacity: 1; }
+.rp-aromap__edge-group.is-selected .rp-aromap__edge { stroke: var(--rp-select-line); stroke-width: 3; opacity: 1; }
+.rp-aromap__junction { fill: var(--rp-accent); stroke: var(--rp-panel); stroke-width: 1; pointer-events: none; }
+.rp-aromap__edge-group.is-selected .rp-aromap__junction { fill: var(--rp-select-line); }
+.rp-aromap__edge-group:hover .rp-aromap__junction,
+.rp-aromap__edge-group:focus-visible .rp-aromap__junction { fill: var(--rp-accent-2); }
+/* 接続ノード選択などで線が is-active になったとき、合流点の丸も同じ強調色にする。 */
+.rp-aromap__edge.is-active ~ .rp-aromap__junction { fill: var(--rp-focus); }
+/* 完全構造式（ネスト SVG）。水素まで明示した原子・結合・電荷を読める太さにする。 */
+.rp-aromap__struct { pointer-events: none; overflow: visible; }
+.rp-aromap__struct .rp-struct-bond { stroke: var(--rp-node-ink); fill: none; stroke-width: 2.2; }
+.rp-aromap__struct .rp-struct-bond--h { stroke: var(--rp-muted); stroke-width: 1.9; }
+.rp-aromap__struct .rp-struct-atom {
+  fill: var(--rp-node-ink);
+  stroke: var(--rp-panel);
+  stroke-width: 1.8;
+  paint-order: stroke;
+  font-family: 'Zen Kaku Gothic New', 'Arial', sans-serif;
+  font-weight: 700;
+}
+.rp-aromap__struct .rp-struct-h {
+  fill: var(--rp-muted);
+  stroke: var(--rp-panel);
+  stroke-width: 1.5;
+  paint-order: stroke;
+  font-family: 'Zen Kaku Gothic New', 'Arial', sans-serif;
+  font-weight: 500;
+}
+.rp-aromap__struct .rp-struct-charge { fill: var(--rp-accent-2); font-weight: 800; }
+/* LOD: 低倍率では外枠・薄いノード枠・線だけ。構造式・物質名・変換ラベルは隠す。 */
+.rp-map[data-level="0"] .rp-aromap__struct,
+.rp-map[data-level="0"] .rp-aromap__node-label,
+.rp-map[data-level="0"] .rp-aromap__label { display: none; }
+.rp-map[data-level="0"] .rp-aromap__node-box { opacity: .82; }
+.rp-map[data-level="0"] .rp-aromap__edge { opacity: .22; }
+.rp-map[data-level="0"] .rp-aromap__junction { opacity: .4; }
+.rp-map[data-level="1"] .rp-aromap__label { opacity: .8; }
+.rp-map[data-level="2"] .rp-aromap__label { opacity: 1; }
+
+/* 芳香族の反応経路への導線。官能基変換の一般図ボタンの直上に右寄せで置く。 */
+.rp-aromap-jump {
+  bottom: calc(12px + var(--rp-position-h, 50px) + 10px + 42px);
+  max-width: calc(100% - 20px);
+  white-space: normal;
+  text-align: center;
+}
