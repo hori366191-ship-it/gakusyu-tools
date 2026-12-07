@@ -1,13 +1,25 @@
-/* 統一 2D 有機反応マップ v2 — 描画・検索・仮想化・詳細カード */
+﻿/* 統一 2D 有機反応マップ v2 — 描画・検索・仮想化・詳細カード・特別図・学術モード */
 (function () {
   'use strict';
 
-  var D = window.RP2DV2_MAP;
+  /* MAP = 6 島マップの座標データ（RP2DV2_MAP）
+   * DATA = 物質・反応の正本メタデータ（RPMapData） */
+  var MAP = window.RP2DV2_MAP;
+  // 既存コードとの互換のため D は 6 島マップの別名（件数はデータから生成する）。
+  var D = MAP;
+  var DATA = window.RPMapData || null;
+  var A = window.RPMapAcademic || null;
+  var Core = window.RPMapCore || null;
+  var SD = window.RPStructure || null;
+  var Groups = window.RPReactionGroups || null;
   var OS = window.GakusyuOrganicStructure && window.GakusyuOrganicStructure.canonical;
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var LOD_SCALE = 0.34;
   var VIEW_MARGIN = 240;
   var MIN_K = 0.1, MAX_K = 2.4;
+  var DRAG_THRESHOLD = 5;
+  var FOCUS_PARAM_MAX = 256;
+  var ACADEMIC_LAYOUT_VERSION = 2;
 
   var stage = document.getElementById('stage');
   var world = document.getElementById('world');
@@ -20,9 +32,30 @@
   var drawerEl = document.getElementById('drawer');
   var searchEl = document.getElementById('search');
   var resultsEl = document.getElementById('results');
+  var searchStatusEl = document.getElementById('search-status');
   var islandbarEl = document.getElementById('islandbar');
+  var backbarEl = document.getElementById('backbar');
+  var viewbadgeEl = document.getElementById('viewbadge');
+  var specialSvg = document.getElementById('special-maps');
+  var overlayEl = document.getElementById('academic-overlay');
+  var aboutEl = document.getElementById('rp-about');
+  var aboutButton = document.getElementById('rp-about-open');
+  var aboutClose = document.getElementById('rp-about-close');
+  var eqDialogEl = document.getElementById('rp-eq-dialog');
+  var eqDialogTitle = document.getElementById('rp-eq-dialog-title');
+  var eqDialogBody = document.getElementById('rp-eq-dialog-body');
+  var eqDialogClose = document.getElementById('rp-eq-dialog-close');
+  var positionEl = document.getElementById('rp-position');
+  var positionTrigger = document.getElementById('rp-position-trigger');
+  var positionPopover = document.getElementById('rp-position-popover');
+  var positionFull = document.getElementById('rp-position-full');
+  var positionFullNote = document.getElementById('rp-position-full-note');
+  var positionLive = document.getElementById('rp-position-live');
 
-  if (!D || !OS) {
+  var reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var ISLAND_NO = '①②③④⑤⑥⑦⑧⑨';
+
+  if (!MAP || !OS) {
     if (stage) stage.textContent = 'データまたは共有構造描画モジュールを読み込めませんでした。';
     return;
   }
@@ -31,27 +64,109 @@
    * インデックス
    * ------------------------------------------------------------------ */
   var PRIMARY_EXTRA = { 'ethyne': 1, 'oleic-acid': 1, 'sodium-oleate': 1, 'pva': 1 };
-  var nodeById = new Map(D.nodes.map(function (n) { return [n.id, n]; }));
-  var islandById = new Map(D.islands.map(function (i) { return [i.id, i]; }));
+  var nodeById = new Map(MAP.nodes.map(function (n) { return [n.id, n]; }));
+  var islandById = new Map(MAP.islands.map(function (i) { return [i.id, i]; }));
+  var edgeById = new Map(MAP.edges.map(function (e) { return [e.id, e]; }));
+
+  var fullById = Object.create(null);
+  if (DATA && Array.isArray(DATA.compounds)) {
+    DATA.compounds.forEach(function (c) { fullById[c.id] = c; });
+  }
+  var regionsById = Object.create(null);
+  if (DATA && DATA.regions) DATA.regions.forEach(function (r) { regionsById[r.id] = r; });
+
   var compInfo = new Map();
-  D.nodes.forEach(function (n) { compInfo.set(n.id, { id: n.id, name: n.name, label: n.label, formula: n.formula, tier: n.tier, builder: n.builder, node: n }); });
-  D.isolated.forEach(function (c) { compInfo.set(c.id, { id: c.id, name: c.name, label: c.label, formula: c.formula, tier: c.tier, builder: c.builder, isolated: c }); });
+  MAP.nodes.forEach(function (n) {
+    compInfo.set(n.id, {
+      id: n.id, name: n.name, label: n.label, formula: n.formula,
+      full: fullById[n.id] || null, node: n, isolated: null
+    });
+  });
+  MAP.isolated.forEach(function (c) {
+    compInfo.set(c.id, {
+      id: c.id, name: c.name, label: c.label, formula: c.formula,
+      full: fullById[c.id] || null, node: null, isolated: c
+    });
+  });
   var allCompounds = Array.from(compInfo.values());
 
   var state = {
-    mode: 'all',
+    mode: 'all',          // 6 島の表示量（all / primary）
+    displayMode: 'normal', // 通常 / アカデミック
     theme: 'default',
+    selectedKind: null,
     selectedId: null,
     selectedEdge: null,
-    k: 1,
-    tx: 0,
-    ty: 0
+    k: 1, tx: 0, ty: 0
   };
   var svgCache = Object.create(null);
   var nodeEls = Object.create(null);
   var edgeEls = Object.create(null);
   var chipEls = Object.create(null);
   var labelEls = Object.create(null);
+  var returnFocus = null;
+  var eqDialogOpener = null;
+  var previewReaction = null;
+
+  /* 学術（アカデミック）モードの状態 */
+  var academicEnabled = false;
+  var academicDisabledReason = '';
+  var academicReactions = [];
+  var academicAll = [];
+  var normalReactionById = Object.create(null);
+  var academicReactionById = Object.create(null);
+  var activeReactionById = Object.create(null);
+  var normalIncoming = Object.create(null);
+  var normalOutgoing = Object.create(null);
+  var academicIncoming = Object.create(null);
+  var academicOutgoing = Object.create(null);
+  var academicNewlyConnectedIds = Object.create(null);
+  var academicHasIds = Object.create(null);
+  var normalGrouping = null;
+  var academicGrouping = null;
+
+  /* 特別図（一般図・芳香族）の状態 */
+  var classNodeById = Object.create(null);
+  var classEdgeById = Object.create(null);
+  var aromaticNodeById = Object.create(null);
+  var aromaticEdgeById = Object.create(null);
+  var classNodeEls = Object.create(null);
+  var classEdgeEls = Object.create(null);
+  var aromaticNodeEls = Object.create(null);
+  var aromaticEdgeEls = Object.create(null);
+  var specialLayout = { class: null, aromatic: null };
+  var bandTop = MAP.meta.worldH + 70;
+  var extendedWorldH = MAP.meta.worldH;
+
+  /* ドラッグ直後の 1 クリックだけを確実に抑止するガード（5px 未満のタップは通常のクリック） */
+  var suppressTimer = null;
+  var pendingClickGuard = null;
+  function clearClickGuard() {
+    if (pendingClickGuard) {
+      document.removeEventListener('click', pendingClickGuard, true);
+      pendingClickGuard = null;
+    }
+    clearTimeout(suppressTimer);
+    suppressTimer = null;
+  }
+  function suppressClick() {
+    clearClickGuard();
+    var handler = function (ev) {
+      clearClickGuard();
+      ev.stopPropagation();
+      ev.preventDefault();
+    };
+    pendingClickGuard = handler;
+    document.addEventListener('click', handler, true);
+    suppressTimer = setTimeout(clearClickGuard, 400);
+  }
+
+  function islandNo(id) {
+    var isl = islandById.get(id);
+    return isl ? (ISLAND_NO.charAt(isl.colorIndex) || String(isl.colorIndex + 1)) : '';
+  }
+  function islandTitle(id) { var i = islandById.get(id); return i ? i.title : ''; }
+  function regionName(id) { return regionsById[id] ? regionsById[id].name : id; }
 
   /* ------------------------------------------------------------------
    * 構造式 SVG
@@ -157,13 +272,120 @@
   }
 
   /* ------------------------------------------------------------------
-   * レイヤー生成
+   * アカデミック（大学レベル）データの検証
    * ------------------------------------------------------------------ */
-  world.style.width = D.meta.worldW + 'px';
-  world.style.height = D.meta.worldH + 'px';
-  wiresEl.setAttribute('width', D.meta.worldW);
-  wiresEl.setAttribute('height', D.meta.worldH);
-  wiresEl.setAttribute('viewBox', '0 0 ' + D.meta.worldW + ' ' + D.meta.worldH);
+  // build-academic-data.cjs と同じ FNV-1a 32bit。通常ノードの座標・寸法だけで作る。
+  function academicBaseHash(compounds) {
+    var lines = compounds.map(function (c) {
+      return c.id + ':' + c.x + ',' + c.y + ',' + (c.w == null ? '' : c.w) + ',' + (c.h == null ? '' : c.h);
+    }).sort().join('\n');
+    var hash = 0x811c9dc5;
+    for (var i = 0; i < lines.length; i++) {
+      hash ^= lines.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return ('0000000' + hash.toString(16)).slice(-8);
+  }
+
+  // fail-closed: どれか 1 つでも崩れたらアカデミックを無効にする。
+  function academicProblem() {
+    if (!A || !A.base || !A.layout || !Array.isArray(A.reactions)) return 'アカデミックデータが未収録です。';
+    if (A.layout.version !== ACADEMIC_LAYOUT_VERSION) return 'アカデミック配置データの版が古いため、無効にしました。';
+    if (!DATA || !DATA.meta) return '通常データが未収録です。';
+    if (A.base.normalVersion !== DATA.meta.version) return '通常データとアカデミックデータの版が一致しないため、無効にしました。';
+    if (A.base.compoundCount !== DATA.meta.compoundCount) return '物質数が通常データと一致しないため、無効にしました。';
+    if (A.base.reactionCount !== DATA.meta.reactionCount) return '反応数が通常データと一致しないため、無効にしました。';
+    if (A.base.heldReactionCount !== DATA.meta.heldReactionCount) return '保留反応数が通常データと一致しないため、無効にしました。';
+    if (academicBaseHash(DATA.compounds) !== A.base.nodeHash) return '通常データの配置がアカデミックデータと整合しないため、無効にしました。';
+    return null;
+  }
+
+  function initAcademicData() {
+    var reason = academicProblem();
+    academicEnabled = !reason;
+    academicDisabledReason = reason || '';
+    normalGrouping = buildGrouping(DATA ? DATA.reactions : []);
+
+    (DATA ? DATA.reactions : []).forEach(function (r) {
+      normalReactionById[r.id] = r;
+    });
+    (DATA && DATA.reactions ? DATA.reactions : []).forEach(function (r) {
+      buildIncidence(normalIncoming, normalOutgoing, r);
+    });
+
+    if (!academicEnabled) {
+      academicReactions = [];
+      academicAll = DATA ? DATA.reactions.slice() : [];
+      return;
+    }
+    academicReactions = A.reactions.slice();
+    academicAll = academicReactions.concat(DATA.reactions);
+    academicGrouping = buildGrouping(academicAll);
+    academicReactions.forEach(function (r) {
+      academicReactionById[r.id] = r;
+      buildIncidence(academicIncoming, academicOutgoing, r);
+      r.substrates.concat(r.products).forEach(function (id) {
+        if (fullById[id]) academicHasIds[id] = true;
+      });
+    });
+    // 通常は孤立していたが学術反応で新たに接続された物質
+    (DATA ? DATA.compounds : []).forEach(function (c) {
+      if (c.incoming + c.outgoing === 0 && academicHasIds[c.id]) academicNewlyConnectedIds[c.id] = true;
+    });
+  }
+
+  function buildIncidence(incoming, outgoing, r) {
+    (r.substrates || []).forEach(function (id) { (outgoing[id] || (outgoing[id] = [])).push(r); });
+    (r.products || []).forEach(function (id) { (incoming[id] || (incoming[id] = [])).push(r); });
+  }
+
+  function buildGrouping(list) {
+    if (!Groups || typeof Groups.build !== 'function' || !Array.isArray(list) || !list.length) return null;
+    try { return Groups.build(list); } catch (e) { return null; }
+  }
+
+  function activeReactionList() {
+    return state.displayMode === 'academic' ? academicAll : (DATA ? DATA.reactions : []);
+  }
+  function activeGrouping() {
+    return state.displayMode === 'academic' ? academicGrouping : normalGrouping;
+  }
+  function activeIncoming(id) {
+    var list = (normalIncoming[id] || []).slice();
+    if (state.displayMode === 'academic') list = list.concat(academicIncoming[id] || []);
+    return list;
+  }
+  function activeOutgoing(id) {
+    var list = (normalOutgoing[id] || []).slice();
+    if (state.displayMode === 'academic') list = list.concat(academicOutgoing[id] || []);
+    return list;
+  }
+  function findReaction(id) {
+    if (state.displayMode === 'academic' && academicReactionById[id]) return academicReactionById[id];
+    if (normalReactionById[id]) return normalReactionById[id];
+    if (academicReactionById[id]) return academicReactionById[id];
+    return null;
+  }
+  function groupOfReaction(rid) {
+    if (!Groups || !activeGrouping()) return null;
+    return Groups.getGroup(activeGrouping(), rid);
+  }
+  function displayIdFor(rid) {
+    var g = groupOfReaction(rid);
+    return g ? g.representativeId : rid;
+  }
+  function hasAcademicFor(id) {
+    return state.displayMode === 'academic' && !!academicHasIds[id];
+  }
+
+  /* ------------------------------------------------------------------
+   * レイヤー生成（6 島）
+   * ------------------------------------------------------------------ */
+  world.style.width = MAP.meta.worldW + 'px';
+  world.style.height = MAP.meta.worldH + 'px';
+  wiresEl.setAttribute('width', MAP.meta.worldW);
+  wiresEl.setAttribute('height', MAP.meta.worldH);
+  wiresEl.setAttribute('viewBox', '0 0 ' + MAP.meta.worldW + ' ' + MAP.meta.worldH);
 
   var defs = document.createElementNS(SVG_NS, 'defs');
   ['primary', 'secondary'].forEach(function (tier) {
@@ -183,7 +405,7 @@
   });
   wiresEl.appendChild(defs);
 
-  D.islands.forEach(function (isl) {
+  MAP.islands.forEach(function (isl) {
     var el = document.createElement('section');
     el.className = 'island island--' + isl.id;
     el.style.left = isl.x + 'px';
@@ -207,7 +429,7 @@
     islandsEl.appendChild(el);
   });
 
-  D.nodes.forEach(function (n) {
+  MAP.nodes.forEach(function (n) {
     var el = document.createElement('div');
     el.className = 'node node--' + n.tier;
     el.style.left = n.x + 'px';
@@ -215,8 +437,9 @@
     el.style.width = n.w + 'px';
     el.style.height = n.h + 'px';
     el.setAttribute('data-id', n.id);
+    if (academicHasIds[n.id]) el.setAttribute('data-has-academic', '1');
     el.setAttribute('role', 'button');
-    el.setAttribute('tabindex', '-1');
+    el.setAttribute('tabindex', '0');
     el.setAttribute('aria-label', n.name + ' の詳細');
     var fig = document.createElement('div');
     fig.className = 'node__fig';
@@ -227,17 +450,29 @@
     formula.className = 'node__formula';
     formula.textContent = formatFormula(n.formula);
     el.appendChild(fig); el.appendChild(name); el.appendChild(formula);
-    el.addEventListener('click', function (ev) { ev.stopPropagation(); selectNode(n.id); });
+    el.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      returnFocus = el;
+      selectNode(n.id);
+    });
+    el.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+        ev.preventDefault();
+        returnFocus = el;
+        selectNode(n.id);
+      }
+    });
     nodesEl.appendChild(el);
     nodeEls[n.id] = { el: el, fig: fig, mounted: false };
   });
 
-  D.edges.forEach(function (e) {
+  MAP.edges.forEach(function (e) {
     var g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('class', 'wire wire--' + e.tier + ' wire--' + e.orientation);
     g.setAttribute('data-edge', e.id);
     g.setAttribute('role', 'button');
-    g.setAttribute('tabindex', '-1');
+    g.setAttribute('tabindex', '0');
+    g.setAttribute('aria-label', (compInfo.get(e.from) || {}).label + ' から ' + (compInfo.get(e.to) || {}).label + ' への反応');
     var hit = document.createElementNS(SVG_NS, 'line');
     hit.setAttribute('x1', e.points[0][0]); hit.setAttribute('y1', e.points[0][1]);
     hit.setAttribute('x2', e.points[1][0]); hit.setAttribute('y2', e.points[1][1]);
@@ -248,7 +483,18 @@
     line.setAttribute('class', 'wire__line');
     line.setAttribute('marker-end', 'url(#arrow-' + e.tier + ')');
     g.appendChild(hit); g.appendChild(line);
-    g.addEventListener('click', function (ev) { ev.stopPropagation(); selectEdge(e); });
+    g.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      returnFocus = g;
+      selectEdge(e);
+    });
+    g.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+        ev.preventDefault();
+        returnFocus = g;
+        selectEdge(e);
+      }
+    });
     wiresEl.appendChild(g);
     edgeEls[e.id] = g;
 
@@ -258,33 +504,441 @@
       lab.style.left = e.labelPos.x + 'px';
       lab.style.top = e.labelPos.y + 'px';
       lab.textContent = e.label;
+      lab.setAttribute('data-elabel', e.id);
+      lab.setAttribute('title', (compInfo.get(e.from) || {}).label + ' → ' + (compInfo.get(e.to) || {}).label + '：' + e.label);
+      lab.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var target = edgeById.get(e.id);
+        if (target) { returnFocus = lab; selectEdge(target); }
+      });
       labelsEl.appendChild(lab);
       labelEls[e.id] = lab;
     }
   });
 
-  D.chips.forEach(function (c) {
+  MAP.chips.forEach(function (c) {
     var el = document.createElement('button');
     el.type = 'button';
-    el.className = 'chip chip--' + c.tier;
+    el.className = 'chip chip--' + c.tier +
+      (c.isCrossIsland ? ' chip--cross' : '') +
+      (c.targetIsland ? ' chip--to-' + c.targetIsland : '') +
+      (c.direction === 'in' ? ' chip--in' : '');
     el.style.left = c.x + 'px';
     el.style.top = c.y + 'px';
     el.style.width = c.w + 'px';
     el.style.height = c.h + 'px';
-    el.textContent = c.label;
-    el.title = c.label + '（' + c.reactionIds.length + ' 反応）';
+    if (c.isCrossIsland && c.targetIsland) {
+      var no = document.createElement('span');
+      no.className = 'chip__no';
+      no.setAttribute('aria-hidden', 'true');
+      no.textContent = islandNo(c.targetIsland);
+      el.appendChild(no);
+    }
+    var txt = document.createElement('span');
+    txt.className = 'chip__text';
+    txt.textContent = c.label;
+    el.appendChild(txt);
+    el.title = chipTitle(c);
+    el.setAttribute('aria-label', chipTitle(c));
     el.addEventListener('click', function (ev) {
       ev.stopPropagation();
-      if (c.targetId && nodeById.has(c.targetId)) {
-        if (state.mode === 'primary') setMode('all', true);
-        selectNode(c.targetId);
-      } else {
-        selectChip(c);
-      }
+      returnFocus = el;
+      activateChip(c);
     });
     chipsEl.appendChild(el);
     chipEls[c.id] = el;
   });
+
+  function chipTitle(c) {
+    var tgt = c.targetId ? compInfo.get(c.targetId) : null;
+    var name = tgt ? (tgt.name || tgt.label) : 'アミノ酸類';
+    var rx = c.reactionIds.map(function (rid) {
+      var r = normalReactionById[rid] || academicReactionById[rid];
+      return r ? (r.typeLabel || r.type) : '';
+    }).filter(Boolean);
+    var rxText = rx.length ? '（' + rx.join('・') + '）' : '';
+    if (!c.targetIsland) return name + rxText;
+    var verb = c.direction === 'in' ? ' から移動：' : ' へ移動：';
+    return islandNo(c.targetIsland) + ' ' + islandTitle(c.targetIsland) + verb + name + rxText;
+  }
+
+  function activateChip(c) {
+    if (c.targetId && nodeById.has(c.targetId)) {
+      jumpToNode(c.targetId, { fromId: c.from, viaChip: c });
+    } else {
+      selectChip(c);
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * 特別図（官能基変換の一般図 / 芳香族の反応経路）
+   * ------------------------------------------------------------------ */
+  function svgNode(tag, attrs) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    return node;
+  }
+
+  function buildSpecialMaps() {
+    if (!specialSvg) return;
+    if (DATA && DATA.classMap) {
+      DATA.classMap.nodes.forEach(function (n) { classNodeById[n.id] = n; });
+      DATA.classMap.edges.forEach(function (e) { classEdgeById[e.id] = e; });
+    }
+    if (DATA && DATA.aromaticMap) {
+      DATA.aromaticMap.nodes.forEach(function (n) { aromaticNodeById[n.id] = n; });
+      DATA.aromaticMap.edges.forEach(function (e) { aromaticEdgeById[e.id] = e; });
+    }
+    var cm = DATA && DATA.classMap;
+    var am = DATA && DATA.aromaticMap;
+    if (!cm && !am) { specialSvg.style.display = 'none'; return; }
+
+    var cmFrame = cm ? cm.frame : null;
+    var amFrame = am ? am.frame : null;
+    var gap = 60;
+    var classX = 0;
+    var aromX = cmFrame ? cmFrame.w + gap : 0;
+    var bandW = aromX + (amFrame ? amFrame.w : 0);
+    var bandH = Math.max(cmFrame ? cmFrame.h : 0, amFrame ? amFrame.h : 0) + 24;
+    specialSvg.setAttribute('width', bandW);
+    specialSvg.setAttribute('height', bandH);
+    specialSvg.style.width = bandW + 'px';
+    specialSvg.style.height = bandH + 'px';
+    specialSvg.style.top = bandTop + 'px';
+    extendedWorldH = bandTop + bandH;
+
+    if (cm && cmFrame) {
+      specialLayout['class'] = { x: classX, y: bandTop, w: cmFrame.w, h: cmFrame.h };
+      specialSvg.appendChild(buildClassMap(cm, classX, 0));
+    }
+    if (am && amFrame) {
+      specialLayout.aromatic = { x: aromX, y: bandTop, w: amFrame.w, h: amFrame.h };
+      specialSvg.appendChild(buildAromaticMap(am, aromX, 0));
+    }
+    renderAcademicOverlay(null);
+  }
+
+  function captionBox(frame, ox, oy, title, note, width) {
+    var g = svgNode('g', { 'aria-hidden': 'true' });
+    g.appendChild(svgNode('rect', {
+      class: 'classmap__caption-box', x: frame.x + 28, y: frame.y + 24,
+      width: width, height: 40, rx: 8
+    }));
+    var t = svgNode('text', { class: 'classmap__caption-title', x: frame.x + 36, y: frame.y + 40 });
+    t.textContent = title;
+    g.appendChild(t);
+    var n = svgNode('text', { class: 'classmap__caption-note', x: frame.x + 36, y: frame.y + 56 });
+    n.textContent = note;
+    g.appendChild(n);
+    return g;
+  }
+
+  function buildClassMap(md, ox, oy) {
+    var frame = md.frame;
+    var layer = svgNode('g', {
+      class: 'classmap',
+      'aria-label': md.title,
+      transform: 'translate(' + (ox - frame.x) + ',' + (oy - frame.y) + ')'
+    });
+    layer.appendChild(svgNode('rect', {
+      class: 'classmap__frame', x: frame.x, y: frame.y,
+      width: frame.w, height: frame.h, rx: 18, 'aria-hidden': 'true'
+    }));
+    layer.appendChild(captionBox(frame, ox, oy, md.title, md.note, 250));
+
+    var edgeLayer = svgNode('g', { class: 'classmap__edges' });
+    var connectors = md.edges.map(function (e) {
+      return { e: e, cc: Core.classConnector(e, { nodeById: classNodeById }) };
+    });
+    Core.enforcePaintClearance(connectors.map(function (item) { return item.cc; }));
+    connectors.forEach(function (item) {
+      var e = item.e;
+      var cc = item.cc;
+      var d = Core.routePath(cc.shaft || cc.points, [], []);
+      var group = svgNode('g', {
+        class: 'classmap__edge-group',
+        role: 'button', tabindex: '0',
+        'aria-label': (classNodeById[e.from] || {}).name + ' から ' + (classNodeById[e.to] || {}).name +
+          ' への' + e.label + '、条件 ' + e.conditions
+      });
+      group.appendChild(svgNode('path', { class: 'classmap__edge-hit', d: d }));
+      group.appendChild(svgNode('path', { class: 'classmap__edge', d: d, 'data-from': e.from, 'data-to': e.to }));
+      if (cc.arrowHead) group.appendChild(svgNode('path', { class: 'classmap__arrowhead', d: Core.arrowHeadPath(cc.arrowHead) }));
+      var pos = e.labelPos;
+      var label = svgNode('text', { class: 'classmap__label', x: pos.x, y: pos.y, 'text-anchor': pos.anchor });
+      var first = svgNode('tspan', { x: pos.x, y: pos.y });
+      first.textContent = e.label;
+      label.appendChild(first);
+      if (e.conditions) {
+        var second = svgNode('tspan', { x: pos.x, y: pos.y + 12 });
+        second.textContent = e.conditions;
+        label.appendChild(second);
+      }
+      group.appendChild(label);
+      bindSpecialOpen(group, 'class-edge', e.id);
+      edgeLayer.appendChild(group);
+      classEdgeEls[e.id] = group;
+    });
+
+    var nodeLayer = svgNode('g', { class: 'classmap__nodes' });
+    md.nodes.forEach(function (n) {
+      var g = svgNode('g', {
+        class: 'classmap__node-group', role: 'button', tabindex: '0',
+        'aria-label': n.name + '。' + n.summary + '。' + n.scope
+      });
+      g.appendChild(svgNode('rect', {
+        class: 'classmap__node-box', x: n.x, y: n.y, width: n.w, height: n.h, rx: 9
+      }));
+      var text = svgNode('text', {
+        class: 'classmap__node-label', x: n.x + n.w / 2, y: n.y + n.h / 2 + 1, 'text-anchor': 'middle'
+      });
+      text.textContent = n.name;
+      g.appendChild(text);
+      bindSpecialOpen(g, 'class', n.id);
+      nodeLayer.appendChild(g);
+      classNodeEls[n.id] = g;
+    });
+    layer.appendChild(edgeLayer);
+    layer.appendChild(nodeLayer);
+    return layer;
+  }
+
+  function buildAromaticMap(md, ox, oy) {
+    var frame = md.frame;
+    var layer = svgNode('g', {
+      class: 'aromap',
+      'aria-label': md.title,
+      transform: 'translate(' + (ox - frame.x) + ',' + (oy - frame.y) + ')'
+    });
+    layer.appendChild(svgNode('rect', {
+      class: 'aromap__frame', x: frame.x, y: frame.y,
+      width: frame.w, height: frame.h, rx: 18, 'aria-hidden': 'true'
+    }));
+    layer.appendChild(captionBox(frame, ox, oy, md.title, md.note, 280));
+
+    var edgeLayer = svgNode('g', { class: 'aromap__edges' });
+    var connectors = md.edges.map(function (e) {
+      return {
+        e: e,
+        main: Core.classConnector(e, { nodeById: aromaticNodeById }),
+        branch: e.branchPoints ? Core.aromaticBranchConnector(e, { nodeById: aromaticNodeById }) : null
+      };
+    });
+    Core.enforcePaintClearance(connectors.map(function (item) { return item.main; })
+      .concat(connectors.filter(function (item) { return item.branch; }).map(function (item) { return item.branch; })));
+    connectors.forEach(function (item) {
+      var e = item.e;
+      var mainD = Core.routePath(item.main.shaft || item.main.points, [], []);
+      var group = svgNode('g', {
+        class: 'aromap__edge-group', role: 'button', tabindex: '0',
+        'aria-label': '芳香族の変換 ' + (aromaticNodeById[e.from] || {}).name + ' から ' +
+          (aromaticNodeById[e.to] || {}).name + '、' + e.label + '、条件 ' + e.conditions
+      });
+      group.appendChild(svgNode('path', { class: 'aromap__edge-hit', d: mainD }));
+      group.appendChild(svgNode('path', { class: 'aromap__edge', d: mainD, 'data-from': e.from, 'data-to': e.to }));
+      if (item.main.arrowHead) {
+        group.appendChild(svgNode('path', { class: 'aromap__arrowhead', d: Core.arrowHeadPath(item.main.arrowHead) }));
+      }
+      if (item.branch) {
+        var branchD = Core.routePath(item.branch.shaft || item.branch.points, [], []);
+        group.appendChild(svgNode('path', { class: 'aromap__edge-hit', d: branchD }));
+        group.appendChild(svgNode('path', { class: 'aromap__edge aromap__edge--branch', d: branchD, 'data-from': e.from, 'data-to': e.to }));
+        if (e.junction) {
+          group.appendChild(svgNode('circle', { class: 'aromap__junction', cx: e.junction[0], cy: e.junction[1], r: 3.4, 'aria-hidden': 'true' }));
+        }
+      }
+      var pos = e.labelPos;
+      var label = svgNode('text', { class: 'aromap__label', x: pos.x, y: pos.y, 'text-anchor': pos.anchor });
+      var first = svgNode('tspan', { x: pos.x, y: pos.y });
+      first.textContent = e.label;
+      label.appendChild(first);
+      if (e.conditions) {
+        var second = svgNode('tspan', { x: pos.x, y: pos.y + 12 });
+        second.textContent = e.conditions;
+        label.appendChild(second);
+      }
+      group.appendChild(label);
+      bindSpecialOpen(group, 'aromatic-edge', e.id);
+      edgeLayer.appendChild(group);
+      aromaticEdgeEls[e.id] = group;
+    });
+
+    var nodeLayer = svgNode('g', { class: 'aromap__nodes' });
+    md.nodes.forEach(function (n) {
+      var g = svgNode('g', {
+        class: 'aromap__node-group', role: 'button', tabindex: '0',
+        'aria-label': (n.label || n.name) + '。分子式 ' + n.formula + '。芳香族化合物の反応経路の物質。'
+      });
+      g.appendChild(svgNode('rect', {
+        class: 'aromap__node-box', x: n.x, y: n.y, width: n.w, height: n.h, rx: 9
+      }));
+      g.appendChild(aromaticStructureGroup(n));
+      var nodeLabel = n.label || n.name;
+      var fontSize = String(nodeLabel).length >= 12 ? 10 : 11;
+      var text = svgNode('text', {
+        class: 'aromap__node-label', x: n.x + n.w / 2, y: n.y + n.h - 10,
+        'text-anchor': 'middle', 'font-size': fontSize
+      });
+      if (String(nodeLabel).length * fontSize > n.w - 12) {
+        text.setAttribute('textLength', n.w - 12);
+        text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+      }
+      text.textContent = nodeLabel;
+      g.appendChild(text);
+      bindSpecialOpen(g, 'aromatic', n.id);
+      nodeLayer.appendChild(g);
+      aromaticNodeEls[n.id] = g;
+    });
+    layer.appendChild(edgeLayer);
+    layer.appendChild(nodeLayer);
+    return layer;
+  }
+
+  function aromaticStructureGroup(n) {
+    var group = document.createElementNS(SVG_NS, 'svg');
+    group.setAttribute('class', 'aromap__struct rp-aromap__struct rp-struct-svg');
+    group.setAttribute('x', n.x + 6);
+    group.setAttribute('y', n.y + 4);
+    group.setAttribute('width', n.w - 12);
+    group.setAttribute('height', n.h - 26);
+    group.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    group.setAttribute('aria-hidden', 'true');
+    if (!SD) return group;
+    var markup;
+    try { markup = SD.renderStructure(n.structure, n.name); }
+    catch (e) { return group; }
+    var vb = /viewBox="([^"]+)"/.exec(markup);
+    if (vb) group.setAttribute('viewBox', vb[1]);
+    if (typeof DOMParser !== 'function') return group;
+    if (!/xmlns\s*=/.test(markup)) markup = markup.replace(/<svg\b/, '<svg xmlns="' + SVG_NS + '"');
+    try {
+      var doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
+      var root = doc && doc.documentElement;
+      if (!root || root.namespaceURI !== SVG_NS || root.getElementsByTagName('parsererror').length) return group;
+      for (var i = 0; i < root.childNodes.length; i++) {
+        group.appendChild(document.importNode(root.childNodes[i], true));
+      }
+      ensureSvgNamespace(group);
+    } catch (e) { /* noop */ }
+    return group;
+  }
+
+  // 取り込んだ要素が SVG 名前空間でない場合は、同じ名前・属性・子要素で作り直す。
+  function ensureSvgNamespace(root) {
+    var items = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll('*')) : [];
+    items.forEach(function (node) {
+      if (node.namespaceURI === SVG_NS) return;
+      var fixed = document.createElementNS(SVG_NS, node.nodeName);
+      Array.prototype.slice.call(node.attributes || []).forEach(function (attr) {
+        fixed.setAttribute(attr.name, attr.value);
+      });
+      while (node.firstChild) fixed.appendChild(node.firstChild);
+      if (node.parentNode) node.parentNode.replaceChild(fixed, node);
+    });
+    return root;
+  }
+
+  function bindSpecialOpen(group, kind, id) {
+    group.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (suppressTimer) return;
+      returnFocus = group;
+      selectSpecial(kind, id);
+    });
+    group.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+        ev.preventDefault();
+        returnFocus = group;
+        selectSpecial(kind, id);
+      }
+    });
+  }
+
+  function clearSpecialSelection() {
+    Object.keys(classNodeEls).forEach(function (id) { classNodeEls[id].classList.remove('is-active'); });
+    Object.keys(classEdgeEls).forEach(function (id) { classEdgeEls[id].classList.remove('is-active'); });
+    Object.keys(aromaticNodeEls).forEach(function (id) { aromaticNodeEls[id].classList.remove('is-active'); });
+    Object.keys(aromaticEdgeEls).forEach(function (id) { aromaticEdgeEls[id].classList.remove('is-active'); });
+  }
+
+  function selectSpecial(kind, id) {
+    state.selectedKind = kind;
+    state.selectedId = null;
+    state.selectedEdge = id;
+    clearHighlight();
+    clearSpecialSelection();
+    if (kind === 'class') {
+      if (classNodeEls[id]) classNodeEls[id].classList.add('is-active');
+      Object.keys(classEdgeEls).forEach(function (eid) {
+        var e = classEdgeById[eid];
+        if (e && (e.from === id || e.to === id)) classEdgeEls[eid].classList.add('is-active');
+      });
+    } else if (kind === 'class-edge') {
+      if (classEdgeEls[id]) classEdgeEls[id].classList.add('is-active');
+      var ce = classEdgeById[id];
+      if (ce) {
+        if (classNodeEls[ce.from]) classNodeEls[ce.from].classList.add('is-active');
+        if (classNodeEls[ce.to]) classNodeEls[ce.to].classList.add('is-active');
+      }
+    } else if (kind === 'aromatic') {
+      if (aromaticNodeEls[id]) aromaticNodeEls[id].classList.add('is-active');
+      Object.keys(aromaticEdgeEls).forEach(function (eid) {
+        var e = aromaticEdgeById[eid];
+        if (e && (e.from === id || e.to === id || e.coFrom === id)) aromaticEdgeEls[eid].classList.add('is-active');
+      });
+    } else if (kind === 'aromatic-edge') {
+      if (aromaticEdgeEls[id]) aromaticEdgeEls[id].classList.add('is-active');
+      var ae = aromaticEdgeById[id];
+      if (ae) {
+        if (aromaticNodeEls[ae.from]) aromaticNodeEls[ae.from].classList.add('is-active');
+        if (aromaticNodeEls[ae.to]) aromaticNodeEls[ae.to].classList.add('is-active');
+        if (ae.coFrom && aromaticNodeEls[ae.coFrom]) aromaticNodeEls[ae.coFrom].classList.add('is-active');
+      }
+    }
+    openCard(kind, id);
+  }
+
+  function fitSpecialMap(kind) {
+    var rect = specialLayout[kind === 'aromatic' ? 'aromatic' : 'class'];
+    if (!rect) return;
+    cancelAnim();
+    animateTo(fitRect(rect.x - 12, rect.y - 12, rect.w + 24, rect.h + 24, 30), 340);
+  }
+
+  /* ------------------------------------------------------------------
+   * アカデミックのオーバーレイ（紫の破線プレビュー）
+   * ------------------------------------------------------------------ */
+  function nodeCenter(id) {
+    var n = nodeById.get(id);
+    if (!n) return null;
+    return { x: n.x + n.w / 2, y: n.y + n.h / 2 };
+  }
+
+  function renderAcademicOverlay(activeId) {
+    if (!overlayEl) return;
+    while (overlayEl.firstChild) overlayEl.removeChild(overlayEl.firstChild);
+    if (state.displayMode !== 'academic' || !academicEnabled) return;
+    overlayEl.setAttribute('width', MAP.meta.worldW);
+    overlayEl.setAttribute('height', MAP.meta.worldH);
+    overlayEl.setAttribute('viewBox', '0 0 ' + MAP.meta.worldW + ' ' + MAP.meta.worldH);
+    academicReactions.forEach(function (r) {
+      var pairs = [];
+      (r.substrates || []).forEach(function (sid) {
+        (r.products || []).forEach(function (pid) { pairs.push([sid, pid]); });
+      });
+      pairs.forEach(function (pair) {
+        var a = nodeCenter(pair[0]);
+        var b = nodeCenter(pair[1]);
+        if (!a || !b) return;
+        var line = document.createElementNS(SVG_NS, 'line');
+        line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
+        line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
+        line.setAttribute('class', 'academic-line' + (activeId === r.id ? ' is-active' : ''));
+        line.setAttribute('data-rid', r.id);
+        overlayEl.appendChild(line);
+      });
+    });
+  }
 
   /* ------------------------------------------------------------------
    * 表示モード / テーマ
@@ -292,17 +946,17 @@
   function nodeVisible(n) { return state.mode === 'all' || n.tier === 'primary' || PRIMARY_EXTRA[n.id] === 1; }
   function applyModeVisibility() {
     var visible = new Set();
-    D.nodes.forEach(function (n) {
+    MAP.nodes.forEach(function (n) {
       var ok = nodeVisible(n);
       nodeEls[n.id].el.classList.toggle('is-hidden', !ok);
       if (ok) visible.add(n.id);
     });
-    D.edges.forEach(function (e) {
+    MAP.edges.forEach(function (e) {
       var ok = visible.has(e.from) && visible.has(e.to);
       edgeEls[e.id].classList.toggle('is-hidden', !ok);
       if (labelEls[e.id]) labelEls[e.id].classList.toggle('is-hidden', !ok);
     });
-    D.chips.forEach(function (c) {
+    MAP.chips.forEach(function (c) {
       var ok = visible.has(c.from) && (!c.targetId || visible.has(c.targetId) || state.mode === 'all');
       chipEls[c.id].classList.toggle('is-hidden', !ok);
     });
@@ -345,6 +999,7 @@
     world.style.transform = 'translate(' + state.tx + 'px,' + state.ty + 'px) scale(' + state.k + ')';
     world.classList.toggle('is-lod-min', state.k < LOD_SCALE);
     updateLOD();
+    scheduleViewBadge();
   }
 
   function updateLOD() {
@@ -354,7 +1009,7 @@
     var y0 = (-state.ty) / state.k - VIEW_MARGIN;
     var x1 = (rect.width - state.tx) / state.k + VIEW_MARGIN;
     var y1 = (rect.height - state.ty) / state.k + VIEW_MARGIN;
-    D.nodes.forEach(function (n) {
+    MAP.nodes.forEach(function (n) {
       var ref = nodeEls[n.id];
       if (!ref) return;
       var visible = nodeVisible(n);
@@ -375,8 +1030,10 @@
 
   function clampView() {
     var rect = stage.getBoundingClientRect();
-    var w = D.meta.worldW * state.k;
-    var h = D.meta.worldH * state.k;
+    var viewW = MAP.meta.worldW;
+    var viewH = Math.max(MAP.meta.worldH, extendedWorldH);
+    var w = viewW * state.k;
+    var h = viewH * state.k;
     var margin = 160;
     if (w <= rect.width) state.tx = (rect.width - w) / 2;
     else state.tx = Math.min(margin, Math.max(rect.width - w - margin, state.tx));
@@ -393,8 +1050,20 @@
   }
 
   var anim = null;
+  function cancelAnim() {
+    if (anim) { cancelAnimationFrame(anim); anim = null; }
+  }
+  function prefersReduce() {
+    return !!(reduceQuery && reduceQuery.matches);
+  }
   function animateTo(target, ms) {
-    if (anim) cancelAnimationFrame(anim);
+    cancelAnim();
+    if (prefersReduce()) {
+      state.k = target.k; state.tx = target.tx; state.ty = target.ty;
+      clampView();
+      applyTransform();
+      return;
+    }
     var from = { k: state.k, tx: state.tx, ty: state.ty };
     var t0 = performance.now();
     ms = ms || 280;
@@ -412,7 +1081,7 @@
   }
 
   function fitAll() {
-    animateTo(fitRect(0, 0, D.meta.worldW, D.meta.worldH, 56));
+    animateTo(fitRect(0, 0, MAP.meta.worldW, MAP.meta.worldH, 56));
   }
   function fitIsland(id) {
     var isl = islandById.get(id);
@@ -420,14 +1089,155 @@
     animateTo(fitRect(isl.x - 20, isl.y - 20, isl.w + 40, isl.h + 40, 30));
   }
 
+  /* カード幅（372px）に隠れないよう、デスクトップでは残り領域の中央へ寄せる */
+  function stageCenter(cardOpen) {
+    var rect = stage.getBoundingClientRect();
+    var reserve = 0;
+    if (window.innerWidth > 760) reserve = 372 + 28;
+    else if (cardOpen) reserve = 0;
+    var cx = Math.max(120, (rect.width - reserve) / 2);
+    return { cx: cx, cy: rect.height / 2, width: rect.width, height: rect.height };
+  }
+
   function focusNode(id, opts) {
     var n = nodeById.get(id);
     if (!n) return;
     if (state.mode === 'primary' && !nodeVisible(n)) setMode('all', true);
     var k = Math.max(0.52, Math.min(1.1, state.k));
-    var rect = stage.getBoundingClientRect();
-    animateTo({ k: k, tx: rect.width / 2 - (n.x + n.w / 2) * k, ty: rect.height / 2 - (n.y + n.h / 2) * k }, 320);
+    var c = stageCenter(true);
+    animateTo({ k: k, tx: c.cx - (n.x + n.w / 2) * k, ty: c.cy - (n.y + n.h / 2) * k }, 320);
     selectNode(id, opts);
+  }
+
+  /* ------------------------------------------------------------------
+   * 他島ジャンプ（履歴つき）
+   * ------------------------------------------------------------------ */
+  var jumpHistory = [];
+  var pulseTimer = null;
+
+  function pulseNode(id) {
+    Object.keys(nodeEls).forEach(function (key) { nodeEls[key].el.classList.remove('is-arrived'); });
+    var ref = nodeEls[id];
+    if (!ref) return;
+    ref.el.classList.add('is-arrived');
+    clearTimeout(pulseTimer);
+    pulseTimer = setTimeout(function () { ref.el.classList.remove('is-arrived'); }, 1400);
+  }
+
+  function jumpToNode(id, opts) {
+    opts = opts || {};
+    var n = nodeById.get(id);
+    if (!n) return;
+    if (state.mode === 'primary' && !nodeVisible(n)) setMode('all', true);
+    var fromId = opts.fromId;
+    if (fromId && fromId !== id && nodeById.has(fromId)) {
+      jumpHistory.push({ id: fromId, view: { k: state.k, tx: state.tx, ty: state.ty } });
+      if (jumpHistory.length > 12) jumpHistory.shift();
+      renderBackbar();
+    }
+    focusNode(id, opts);
+    pulseNode(id);
+  }
+
+  function renderBackbar() {
+    if (!backbarEl) return;
+    backbarEl.innerHTML = '';
+    if (!jumpHistory.length) { backbarEl.hidden = true; return; }
+    var top = jumpHistory[jumpHistory.length - 1];
+    var info = compInfo.get(top.id);
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'backbar__btn';
+    b.textContent = '← 元の物質（' + (info ? (info.label || info.name) : top.id) + '）へ戻る';
+    b.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      jumpBack();
+    });
+    backbarEl.appendChild(b);
+    backbarEl.hidden = false;
+  }
+
+  function jumpBack() {
+    var prev = jumpHistory.pop();
+    if (!prev) { renderBackbar(); return; }
+    var n = nodeById.get(prev.id);
+    if (n && state.mode === 'primary' && !nodeVisible(n)) setMode('all', true);
+    if (prev.view) animateTo({ k: prev.view.k, tx: prev.view.tx, ty: prev.view.ty }, 320);
+    returnFocus = nodeEls[prev.id] ? nodeEls[prev.id].el : returnFocus;
+    selectNode(prev.id);
+    pulseNode(prev.id);
+    renderBackbar();
+  }
+
+  /* 右下の現在位置＋拡大率バッジ / 島チップのアクティブ同期 */
+  var viewTick = null;
+  function scheduleViewBadge() {
+    if (viewTick) return;
+    viewTick = requestAnimationFrame(function () { viewTick = null; updateViewBadge(); });
+  }
+  function updateViewBadge() {
+    var rect = stage.getBoundingClientRect();
+    var wx = (rect.width / 2 - state.tx) / state.k;
+    var wy = (rect.height / 2 - state.ty) / state.k;
+    var found = null;
+    for (var i = 0; i < MAP.islands.length; i++) {
+      var isl = MAP.islands[i];
+      if (wx >= isl.x && wx <= isl.x + isl.w && wy >= isl.y && wy <= isl.y + isl.h) { found = isl; break; }
+    }
+    var special = null;
+    if (specialLayout['class'] && wy >= bandTop && wy <= bandTop + specialLayout['class'].h &&
+        wx >= specialLayout['class'].x && wx <= specialLayout['class'].x + specialLayout['class'].w) {
+      special = '官能基変換の一般図';
+    } else if (specialLayout.aromatic && wy >= bandTop && wy <= bandTop + specialLayout.aromatic.h &&
+        wx >= specialLayout.aromatic.x && wx <= specialLayout.aromatic.x + specialLayout.aromatic.w) {
+      special = '芳香族の反応経路';
+    }
+    var pct = Math.round(state.k * 100);
+    var label = special ? special + '（' + pct + '%）'
+      : found ? islandNo(found.id) + ' ' + found.title + '（' + pct + '%）'
+        : '全体表示（' + pct + '%）';
+    if (viewbadgeEl) viewbadgeEl.textContent = label;
+    syncIslandActive(found ? found.id : null);
+    updatePositionInfo(label, special, found, pct);
+  }
+
+  function updatePositionInfo(label, special, found, pct) {
+    if (!positionFull) return;
+    var sel = null;
+    if (state.selectedKind === 'compound' && state.selectedId) {
+      var ci = compInfo.get(state.selectedId);
+      if (ci) sel = '物質: ' + ci.name;
+    } else if (state.selectedEdge) {
+      var r = findReaction(state.selectedId || state.selectedEdge);
+      if (r) sel = '反応: ' + (r.typeLabel || r.type);
+    }
+    if (!sel && state.selectedKind === 'class-edge') {
+      var ce = classEdgeById[state.selectedEdge]; if (ce) sel = '一般図の変換: ' + ce.label;
+    }
+    if (!sel && state.selectedKind === 'aromatic') {
+      var an = aromaticNodeById[state.selectedId]; if (an) sel = '芳香族: ' + (an.label || an.name);
+    }
+    var detail = pct >= 160 ? '詳細（構造式を表示）' : pct >= 34 ? '中程度' : '俯瞰（分野名中心）';
+    var modeText = state.displayMode === 'academic' ? 'アカデミック（大学レベルを含む）' : '通常';
+    var total = DATA ? DATA.meta.compoundCount : allCompounds.length;
+    var iso = MAP.isolated.length;
+    var isoText = state.displayMode === 'academic'
+      ? (iso - Object.keys(academicNewlyConnectedIds).length) + ' 件（＋学術接続 ' + Object.keys(academicNewlyConnectedIds).length + '）'
+      : iso + ' 件';
+    positionFull.textContent = label + (sel ? ' ／ ' + sel : '');
+    positionFullNote.textContent = 'ズーム: ' + detail + ' ／ 表示モード: ' + modeText +
+      ' ／ 収録: 物質 ' + total + '・反応 ' + (state.displayMode === 'academic' ? academicAll.length : (DATA ? DATA.meta.reactionCount : 0)) +
+      '・未接続 ' + isoText + (special ? '。特別図を表示中。' : '。');
+    if (positionLive) positionLive.textContent = positionFull.textContent;
+  }
+
+  function syncIslandActive(id) {
+    if (!islandbarEl) return;
+    Array.prototype.forEach.call(islandbarEl.querySelectorAll('[data-act="island"]'), function (b) {
+      var on = b.getAttribute('data-island') === id;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
 
   function zoomBy(factor, cx, cy) {
@@ -445,65 +1255,164 @@
 
   stage.addEventListener('wheel', function (ev) {
     ev.preventDefault();
+    cancelAnim();
     var rect = stage.getBoundingClientRect();
     var factor = Math.exp(-ev.deltaY * 0.0016);
     zoomBy(factor, ev.clientX - rect.left, ev.clientY - rect.top);
   }, { passive: false });
 
-  var drag = null;
-  stage.addEventListener('pointerdown', function (ev) {
-    if (ev.button !== 0) return;
-    if (ev.target.closest('.node, .chip, .wire')) return;
-    drag = { x: ev.clientX, y: ev.clientY, tx: state.tx, ty: state.ty, id: ev.pointerId };
-    stage.setPointerCapture(ev.pointerId);
-    stage.classList.add('is-panning');
-  });
-  stage.addEventListener('pointermove', function (ev) {
-    if (!drag || ev.pointerId !== drag.id) return;
-    state.tx = drag.tx + ev.clientX - drag.x;
-    state.ty = drag.ty + ev.clientY - drag.y;
-    applyTransform();
-  });
-  function endDrag(ev) {
-    if (!drag) return;
-    try { stage.releasePointerCapture(drag.id); } catch (e) { /* noop */ }
-    drag = null;
-    stage.classList.remove('is-panning');
-    clampView();
-    applyTransform();
+  /* ------------------------------------------------------------------
+   * パン（ノード・チップ・ワイヤ・特別図・島背景のどこからでも）＋ 2 本指ピンチ
+   * ------------------------------------------------------------------ */
+  var pointers = new Map();
+  var pan = null;
+  var pinch = null;
+
+  function isUiTarget(target) {
+    return !!(target && target.closest && target.closest('.card, .drawer, input, textarea, .backbar, .specialnav, .rp-position'));
   }
-  stage.addEventListener('pointerup', endDrag);
-  stage.addEventListener('pointercancel', endDrag);
+
+  function pinchStart() {
+    var pts = Array.from(pointers.values());
+    if (pts.length < 2) return null;
+    var rect = stage.getBoundingClientRect();
+    var dx = pts[1].x - pts[0].x;
+    var dy = pts[1].y - pts[0].y;
+    return {
+      dist: Math.max(1, Math.sqrt(dx * dx + dy * dy)),
+      cx: (pts[0].x + pts[1].x) / 2 - rect.left,
+      cy: (pts[0].y + pts[1].y) / 2 - rect.top,
+      k: state.k, tx: state.tx, ty: state.ty
+    };
+  }
+
+  stage.addEventListener('pointerdown', function (ev) {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    if (isUiTarget(ev.target)) return;
+    clearClickGuard();
+    cancelAnim();
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pointers.size === 1) {
+      pan = { x: ev.clientX, y: ev.clientY, tx: state.tx, ty: state.ty, id: ev.pointerId, moved: false, captured: false };
+      pinch = null;
+    } else if (pointers.size === 2) {
+      pan = null;
+      pinch = pinchStart();
+      stage.classList.add('is-dragging');
+    }
+    /* 選択開始の抑止。クリック可能な要素では click を壊さないよう触らない */
+    if (ev.cancelable && !(ev.target.closest && ev.target.closest(
+      '.node, .chip, .wire, .elabel, .classmap__node-group, .classmap__edge-group, .aromap__node-group, .aromap__edge-group'))) {
+      ev.preventDefault();
+    }
+  });
+
+  stage.addEventListener('pointermove', function (ev) {
+    if (!pointers.has(ev.pointerId)) return;
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+
+    if (pinch && pointers.size >= 2) {
+      var pts = Array.from(pointers.values());
+      var rect = stage.getBoundingClientRect();
+      var dx = pts[1].x - pts[0].x;
+      var dy = pts[1].y - pts[0].y;
+      var dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+      var cx = (pts[0].x + pts[1].x) / 2 - rect.left;
+      var cy = (pts[0].y + pts[1].y) / 2 - rect.top;
+      var k = Math.max(MIN_K, Math.min(MAX_K, pinch.k * (dist / pinch.dist)));
+      var wx = (pinch.cx - pinch.tx) / pinch.k;
+      var wy = (pinch.cy - pinch.ty) / pinch.k;
+      state.k = k;
+      state.tx = cx - wx * k;
+      state.ty = cy - wy * k;
+      applyTransform();
+      return;
+    }
+
+    if (!pan || ev.pointerId !== pan.id) return;
+    var mx = ev.clientX - pan.x;
+    var my = ev.clientY - pan.y;
+    if (!pan.moved) {
+      if (Math.abs(mx) < DRAG_THRESHOLD && Math.abs(my) < DRAG_THRESHOLD) return;
+      pan.moved = true;
+      stage.classList.add('is-dragging');
+      try { window.getSelection().removeAllRanges(); } catch (e) { /* noop */ }
+      try { stage.setPointerCapture(pan.id); pan.captured = true; } catch (e) { /* noop */ }
+    }
+    state.tx = pan.tx + mx;
+    state.ty = pan.ty + my;
+    applyTransform();
+  });
+
+  function endPointer(ev) {
+    var wasPan = pan && pan.id === ev.pointerId ? pan : null;
+    pointers.delete(ev.pointerId);
+    try { stage.releasePointerCapture(ev.pointerId); } catch (e) { /* noop */ }
+    if (wasPan && wasPan.moved) {
+      suppressClick();
+      clampView();
+      applyTransform();
+    }
+    if (pinch) { clampView(); applyTransform(); }
+    pan = null;
+    if (pointers.size < 2) pinch = null;
+    if (!pointers.size) stage.classList.remove('is-dragging');
+  }
+  stage.addEventListener('pointerup', endPointer);
+  stage.addEventListener('pointercancel', endPointer);
   stage.addEventListener('dblclick', function (ev) {
-    if (ev.target.closest('.node, .chip, .wire')) return;
-    zoomBy(1.35, ev.clientX - stage.getBoundingClientRect().left, ev.clientY - stage.getBoundingClientRect().top);
+    if (isUiTarget(ev.target)) return;
+    if (ev.target.closest('.node, .chip, .wire, .classmap__node-group, .classmap__edge-group, .aromap__node-group, .aromap__edge-group')) return;
+    var r = stage.getBoundingClientRect();
+    zoomBy(1.35, ev.clientX - r.left, ev.clientY - r.top);
   });
 
   window.addEventListener('resize', function () { clampView(); applyTransform(); });
 
+  /* ------------------------------------------------------------------
+   * キーボード（Escape 優先順位 / ショートカット）
+   * ------------------------------------------------------------------ */
+  function isTypingTarget(t) {
+    var tag = (t.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable;
+  }
+  function isOverlayTarget(t) {
+    if (t.closest && t.closest('.card, .drawer')) return true;
+    return !!(t.closest && t.closest('.rp-about, .rp-eq-dialog, .rp-position__popover'));
+  }
+
   document.addEventListener('keydown', function (ev) {
-    var tag = (ev.target.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea') {
-      if (ev.key === 'Escape') ev.target.blur();
+    var target = ev.target;
+    if (isTypingTarget(target)) {
+      if (ev.key === 'Escape') target.blur();
       return;
     }
+    if (ev.key === 'Escape') {
+      // eq-dialog → about → position-popover → drawer → card の順で閉じる。
+      if (eqDialogEl && eqDialogEl.open) return;
+      if (aboutEl && aboutEl.open) return;
+      if (positionPopover && !positionPopover.hidden) { ev.preventDefault(); closePositionPopover(true); return; }
+      if (drawerEl && !drawerEl.hidden) { ev.preventDefault(); closeDrawer(); return; }
+      if (cardEl && !cardEl.hidden) { ev.preventDefault(); closeCard(true); return; }
+      return;
+    }
+    if (isOverlayTarget(target)) return;
     if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); zoomBy(1.2); }
     else if (ev.key === '-' || ev.key === '_') { ev.preventDefault(); zoomBy(1 / 1.2); }
-    else if (ev.key === '0') { ev.preventDefault(); fitAll(); }
-    else if (ev.key === 'ArrowLeft') { state.tx += 80; clampView(); applyTransform(); }
-    else if (ev.key === 'ArrowRight') { state.tx -= 80; clampView(); applyTransform(); }
-    else if (ev.key === 'ArrowUp') { state.ty += 80; clampView(); applyTransform(); }
-    else if (ev.key === 'ArrowDown') { state.ty -= 80; clampView(); applyTransform(); }
-    else if (ev.key === 'Escape') { closeCard(); closeDrawer(); }
+    else if (ev.key === '0' || ev.key === 'Home') { ev.preventDefault(); fitAll(); }
+    else if (ev.key === 'ArrowLeft') { ev.preventDefault(); cancelAnim(); state.tx += 80; clampView(); applyTransform(); }
+    else if (ev.key === 'ArrowRight') { ev.preventDefault(); cancelAnim(); state.tx -= 80; clampView(); applyTransform(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); cancelAnim(); state.ty += 80; clampView(); applyTransform(); }
+    else if (ev.key === 'ArrowDown') { ev.preventDefault(); cancelAnim(); state.ty -= 80; clampView(); applyTransform(); }
     else if (ev.key === '/') { ev.preventDefault(); searchEl.focus(); }
   });
 
   /* ------------------------------------------------------------------
-   * カード
+   * 共通ユーティリティ
    * ------------------------------------------------------------------ */
   function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
   function formatFormula(f) {
@@ -516,83 +1425,665 @@
     if (/^https?:/.test(href)) return href;
     return '../../app10/index.html' + href.replace(/^\.\.\/app10\/index\.html/, '');
   }
-  function islandTitle(id) { var i = islandById.get(id); return i ? i.title : ''; }
-
-  function reactionsOfNode(id) {
-    var map = new Map();
-    function add(rid, partner, dir, via) {
-      if (!map.has(rid)) map.set(rid, { id: rid, partners: [], dir: dir, via: via });
-      var e = map.get(rid);
-      if (partner && e.partners.indexOf(partner) < 0) e.partners.push(partner);
-    }
-    D.edges.forEach(function (e) {
-      if (e.from === id) e.reactionIds.forEach(function (rid) { add(rid, e.to, 'out', 'edge'); });
-      else if (e.to === id) e.reactionIds.forEach(function (rid) { add(rid, e.from, 'in', 'edge'); });
-    });
-    D.chips.forEach(function (c) {
-      if (c.from === id) c.reactionIds.forEach(function (rid) { add(rid, c.targetId, 'out', 'chip'); });
-      else if (c.targetId === id) c.reactionIds.forEach(function (rid) { add(rid, c.from, 'in', 'chip'); });
-    });
-    return Array.from(map.values());
+  function byTypeThenId(a, b) {
+    if (a.typeLabel !== b.typeLabel) return a.typeLabel < b.typeLabel ? -1 : 1;
+    return a.id < b.id ? -1 : 1;
   }
 
-  function openCard(html) {
-    cardEl.innerHTML = html;
+  /* ------------------------------------------------------------------
+   * カード
+   * ------------------------------------------------------------------ */
+  function cardHead(eyebrow) {
+    return '<div class="card__head"><p class="card__eyebrow">' + esc(eyebrow) +
+      '</p><button type="button" class="card__close" data-close aria-label="閉じる">×</button></div>';
+  }
+
+  function openCard(kind, id) {
+    closeEquationDialog(false);
+    var html = '';
+    var eyebrow = '';
+    if (kind === 'compound') { html = compoundCard(id); eyebrow = (nodeById.has(id) ? '物質 / ' + islandTitle(nodeById.get(id).island) : '未接続物質 / ' + regionName((fullById[id] || {}).region)); }
+    else if (kind === 'class') { html = classCard(id); eyebrow = '官能基変換の一般図'; }
+    else if (kind === 'class-edge') { html = classEdgeCard(id); eyebrow = '一般図の変換'; }
+    else if (kind === 'aromatic') { html = aromaticCard(id); eyebrow = '芳香族の物質'; }
+    else if (kind === 'aromatic-edge') { html = aromaticEdgeCard(id); eyebrow = '芳香族の変換'; }
+    else { html = reactionCard(id); eyebrow = '反応'; }
+    if (!html) return;
+    closePositionPopover(false);
+    cardEl.innerHTML = cardHead(eyebrow) + html;
     cardEl.hidden = false;
     cardEl.classList.add('is-open');
     cardEl.scrollTop = 0;
+    var heading = cardEl.querySelector('h2');
+    if (heading) {
+      heading.setAttribute('tabindex', '-1');
+      try { heading.focus({ preventScroll: true }); } catch (e) { heading.focus(); }
+    }
   }
-  function closeCard() {
+
+  function closeCard(restore) {
+    if (cardEl.hidden) return;
+    closeEquationDialog(false);
     cardEl.hidden = true;
     cardEl.classList.remove('is-open');
+    cardEl.innerHTML = '';
     state.selectedId = null;
     state.selectedEdge = null;
-    highlight(null, null);
+    state.selectedKind = null;
+    previewReaction = null;
+    clearHighlight();
+    clearSpecialSelection();
+    renderAcademicOverlay(null);
+    if (restore !== false && returnFocus && document.contains(returnFocus) && returnFocus.focus) {
+      try { returnFocus.focus({ preventScroll: true }); } catch (e) { returnFocus.focus(); }
+    }
+    returnFocus = null;
   }
 
   function highlight(nodeId, edgeId) {
     Object.keys(nodeEls).forEach(function (id) {
       nodeEls[id].el.classList.toggle('is-active', id === nodeId);
     });
-    D.edges.forEach(function (e) {
+    MAP.edges.forEach(function (e) {
       edgeEls[e.id].classList.toggle('is-active', e.id === edgeId || (nodeId && (e.from === nodeId || e.to === nodeId)));
     });
-    D.chips.forEach(function (c) {
+    MAP.chips.forEach(function (c) {
       chipEls[c.id].classList.toggle('is-active', nodeId && (c.from === nodeId || c.targetId === nodeId));
     });
   }
+  function clearHighlight() { highlight(null, null); }
 
+  /* ---- 物質カード ---- */
+  function stateBadge(st) {
+    var label = DATA && DATA.states && DATA.states[st] ? DATA.states[st].label : st;
+    return '<span class="rp-status rp-status--' + esc(st) + '">' + esc(label) + '</span>';
+  }
+  function structureFigure(spec, ariaLabel, caption, note) {
+    if (!SD || !spec) return '';
+    var svg;
+    try { svg = SD.renderStructure(spec, ariaLabel); }
+    catch (e) {
+      return '<figure class="rp-struct rp-struct--fallback"><figcaption class="rp-struct__caption">' +
+        esc(caption) + '</figcaption><p class="rp-struct__note">構造図を表示できませんでした。</p></figure>';
+    }
+    var vb = /viewBox="([^"]+)"/.exec(svg);
+    var width = vb ? parseFloat(String(vb[1]).trim().split(/\s+/)[2]) : 0;
+    var wide = width > 460;
+    var styleParts = [];
+    if (wide) styleParts.push('--rp-struct-width:' + Math.ceil(width) + 'px');
+    var style = styleParts.length ? ' style="' + styleParts.join(';') + '"' : '';
+    return '<figure class="rp-struct' + (wide ? ' rp-struct--wide' : '') + '">' +
+      '<figcaption class="rp-struct__caption">' + esc(caption) + '</figcaption>' +
+      '<div class="rp-struct__canvas"' + style + '>' + svg + '</div>' +
+      (note ? '<p class="rp-struct__note">' + esc(note) + '</p>' : '') + '</figure>';
+  }
+
+  // isConnected=true は 6 島の完全構造式（4 モジュール）を主図にし、投影式があれば併記する。
+  function structureFigureBlock(c, isConnected) {
+    if (!SD) {
+      return '<p class="rp-struct-missing">構造データを読み込めないため、構造図を表示していません。</p>';
+    }
+    var view = null;
+    try { view = SD.structureView(c); } catch (e) { view = null; }
+    if (isConnected) {
+      var html = '<figure class="rp-struct"><figcaption class="rp-struct__caption">構造式（完全構造）</figcaption>' +
+        '<div class="rp-struct__canvas">' + getSvg(c.id, c.name) + '</div>' +
+        '<p class="rp-struct__note">水素原子まで明示した構造式です。</p></figure>';
+      if (view && view.kind === 'projection' && view.figures && view.figures.length) {
+        html += '<div class="rp-struct-group"><p class="rp-struct__heading">' + esc(view.caption) + '</p>' +
+          view.figures.map(function (fig) {
+            return structureFigure(fig.structure, c.name + 'の' + fig.label, fig.label, fig.note || '');
+          }).join('') + '</div>';
+      }
+      return html;
+    }
+    // 孤立 269 物質も構造図・投影式を表示する
+    if (!view || !view.figures || !view.figures.length) {
+      return '<p class="rp-struct-missing">' + esc((view && view.caption) || '構造データ未整備') +
+        ': ' + esc((view && view.note) || '構造データが未整備です。') + '</p>';
+    }
+    if (view.kind === 'projection' && view.figures.length > 1) {
+      return '<div class="rp-struct-group"><p class="rp-struct__heading">' + esc(view.caption) + '</p>' +
+        view.figures.map(function (fig) {
+          return structureFigure(fig.structure, c.name + 'の' + fig.label, fig.label, fig.note || '');
+        }).join('') + '</div>';
+    }
+    return view.figures.map(function (fig) {
+      var caption = fig.label || view.caption;
+      return structureFigure(fig.structure, c.name + 'の' + caption, caption, fig.note || view.note || '');
+    }).join('');
+  }
+
+  function structureDetailState(c) {
+    if (!SD) return 'missing';
+    var view;
+    try { view = SD.structureView(c); } catch (e) { return 'missing'; }
+    if (!view) return 'missing';
+    if (view.kind === 'fallback') return 'fallback';
+    if (view.kind === 'missing') return 'missing';
+    return 'full';
+  }
+
+  function compoundCard(id) {
+    var c = fullById[id];
+    if (!c) return '';
+    var connected = nodeById.has(id);
+    var ins = activeIncoming(id).slice().sort(byTypeThenId);
+    var outs = activeOutgoing(id).slice().sort(byTypeThenId);
+    var academicLinked = state.displayMode === 'academic' && ins.concat(outs).some(function (r) { return !!r.academic; });
+    var region = regionsById[c.region];
+    var detail = structureDetailState(c);
+    var html = '';
+    html += '<h2 id="rp-card-title">' + esc(c.name) + '</h2>';
+    html += structureFigureBlock(c, connected);
+    var stateNote;
+    if (c.recordState !== 'confirmed') stateNote = '独立資料での確認が済んでいません。';
+    else if (detail === 'fallback') stateNote = '物質データは確認済み。詳細構造は未収録です。';
+    else if (detail === 'missing') stateNote = '物質データは確認済み。構造データは未整備です。';
+    else stateNote = '構造データは確認済み。';
+    html += '<p>' + stateBadge(c.recordState) + ' <span class="rp-card__note">' + stateNote + '</span></p>';
+    html += '<p class="rp-card__note">示性式: <strong>' + esc(c.formulaDisplay || c.formula) +
+      '</strong> ／ 分子式: <strong>' + esc(c.formula) + '</strong></p>';
+    html += '<p class="rp-card__note">分野: ' + esc(regionName(c.region)) +
+      (c.curriculum ? ' ／ 高校化学の必須物質リストに収録' : '') + '</p>';
+    if (region && region.note) html += '<p class="rp-card__note">' + esc(region.note) + '</p>';
+    html += '<dl class="rp-card__facts">' +
+      '<div><dt>製法（入ってくる反応）</dt><dd>' + ins.length + ' 件</dd></div>' +
+      '<div><dt>生成先（出ていく反応）</dt><dd>' + outs.length + ' 件</dd></div>' +
+      '<div><dt>地図での分類</dt><dd>' + esc(regionName(c.region)) + '</dd></div>' +
+      '</dl>';
+    html += '<h3>ビルダーで開く</h3>';
+    if (c.builder && c.builder.href) {
+      html += '<a class="rp-build-link" href="' + esc(builderHref(c.builder.href)) + '" target="_blank" rel="noopener">' +
+        '有機化学ビルダーで開く（focus=' + esc(c.id) + '）</a>';
+    } else {
+      html += '<p class="rp-empty">ビルダー収録外: この物質はビルダーの収録IDと対応していないため、リンクを表示しません。</p>';
+    }
+    if (connected) {
+      html += '<div class="card__actions"><button type="button" class="btn" data-focus="' + esc(id) + '">この物質へズーム</button></div>';
+    }
+    html += '<h3>この物質の製法（' + ins.length + ' 件）</h3>' + compoundReactionList(ins, id, 'in');
+    html += '<h3>この物質からの生成物（' + outs.length + ' 件）</h3>' + compoundReactionList(outs, id, 'out');
+    if (c.pathState === 'covered' || (academicLinked && c.pathState !== 'out-of-scope')) {
+      html += '<p class="rp-verification">反応経路: 製法 ' + ins.length + ' 件・生成先 ' + outs.length +
+        ' 件を、収録した反応' + (academicLinked ? 'とアカデミック（大学レベル）の経路' : '') + 'から表示しています。</p>';
+    } else {
+      html += '<p class="rp-verification">反応経路の状態: ' +
+        esc(DATA.states[c.pathState] ? DATA.states[c.pathState].label : c.pathState) + '。' +
+        esc(DATA.states[c.pathState] ? DATA.states[c.pathState].note : '') + '</p>';
+    }
+    return html;
+  }
+
+  function compoundReactionList(list, nodeId, dir) {
+    var c = fullById[nodeId];
+    if (!list.length) {
+      return '<p class="rp-empty">' + esc(Core.emptyReason(c ? c.pathState : 'unverified', dir, DATA.states)) + '</p>';
+    }
+    var selfNode = nodeById.get(nodeId);
+    return '<ul class="rp-card__links">' + list.map(function (r) {
+      var partners = r.substrates.concat(r.products).filter(function (p) { return p !== nodeId; });
+      var partnerHtml = partners.map(function (pid) {
+        var pc = compInfo.get(pid);
+        if (!pc) return '';
+        var badge = '';
+        var pn = nodeById.get(pid);
+        if (pn && selfNode && pn.island !== selfNode.island) {
+          badge = '<span class="linkbtn__island" aria-hidden="true">' + islandNo(pn.island) + '</span>';
+        }
+        return '<button type="button" class="linkbtn" data-focus="' + esc(pid) + '" data-from="' + esc(nodeId) + '">' +
+          badge + esc(pc.label || pc.name) + '</button>';
+      }).join('・');
+      return '<li><button type="button" class="rp-link" data-reaction="' + esc(r.id) + '">' + esc(reactionSummary(r)) + '</button>' +
+        (r.academic ? ' <span class="rp-item__tag rp-item__tag--academic">アカデミック</span>' : '') +
+        (partnerHtml ? '<div class="reactionrow__partners">相手: ' + partnerHtml + '</div>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  /* ---- 反応カード ---- */
+  function compoundName(id) { return fullById[id] ? fullById[id].label : id; }
+  function compoundInline(id) {
+    var c = fullById[id];
+    if (!c) return esc(id);
+    return '<button type="button" class="rp-link rp-link--inline" data-focus="' + esc(id) + '">' + esc(c.label) + '</button>';
+  }
+  function reactionSummary(r) {
+    var subs = r.substrates.map(compoundName);
+    var prods = r.products.length ? r.products.map(compoundName) : [r.productNote || '生成物の記載なし'];
+    return r.typeLabel + ': ' + subs.join(' ＋ ') + ' → ' + prods.join(' ＋ ');
+  }
+  function regionSpan(r) {
+    var set = {};
+    r.substrates.concat(r.products).forEach(function (id) {
+      var c = fullById[id];
+      if (c) set[regionName(c.region)] = true;
+    });
+    var names = Object.keys(set);
+    return names.length ? names.join(' → ') : '—';
+  }
+  function typeFor(type) {
+    return (DATA && DATA.types && DATA.types[type]) || (A && A.types && A.types[type]) || null;
+  }
+  function typeCommon(type) {
+    if (!type) return '';
+    var html = '<div class="rp-common">';
+    html += '<h3>共通の説明 — ' + esc(type.label) + '</h3>';
+    html += '<p>' + esc(type.summary) + '</p>';
+    if (type.schematic) {
+      html += '<p class="rp-schematic">' + esc(type.schematic) + '</p>';
+      html += '<span class="rp-figcap">模式図（原子団・結合の変化）。電子の動きを示す機構図は収録していません。</span>';
+    }
+    html += '</div>';
+    return html;
+  }
+  function reactionEducationLabel(level) {
+    if (level === 'high-school-standard') return '高校標準';
+    if (level === 'high-school-extension') return '高校発展';
+    return '';
+  }
+  function reactionEvidenceNote(r) {
+    var note;
+    if (r.evidenceKind === 'general-rule-application') {
+      note = (r.academic ? '大学レベルの' : '高校化学の') + '一般則を既存の物質に適用した経路です。個別の実験で確認したものではありません。';
+    } else if (r.evidenceKind === 'source-illustrated-transformation') {
+      note = '資料が個別例として示す変換です。一般則を無条件に当てはめたものではありません。';
+    } else {
+      note = '独立資料の本文で確認済み。';
+    }
+    if (r.stepKind === 'multi-step') note += ' 多段階の総括として示し、中間体は物質として収録していません。';
+    return note;
+  }
+  function reactionStateBadge(r) {
+    if (!r.academic && r.state === 'confirmed' &&
+        (r.evidenceKind === 'general-rule-application' || r.evidenceKind === 'source-illustrated-transformation')) {
+      var states = DATA.states || {};
+      var listed = states.listed || states.collected;
+      var label = (listed && listed.label) || '収録済';
+      return '<span class="rp-status">' + esc(label) + '</span>';
+    }
+    return stateBadge(r.state);
+  }
+
+  /* 反応式（構造式）SVG */
+  var EQUATION_MODE_NOTES = {
+    B: '係数・副生成物まで含む反応式です。元素収支は本ツールで計算しています。',
+    N: '元素収支は合うが、塩の生成・中和・後処理などを省略した総括式です。',
+    T: '反応物と生成物の構造だけを示す変換図です。試薬由来の生成物・プロトン源・保護基の脱着などは省略しており、完全な反応式ではありません。',
+    P: '繰り返し単位 n で示す重合の模式式です。末端を省略しており、有限の鎖の完全な反応式ではありません。'
+  };
+  var REACTION_EQUATION_OPTS = { row: 200, maxWidth: 300, minScale: 0.55 };
+  var REACTION_EQUATION_STACK_OPTS = { row: 200, maxWidth: 300, minScale: 0.55, stack: true };
+  var EQUATION_STACK_MIN_WIDTH = 600;
+  function svgViewBoxWidth(svg) {
+    var vb = /viewBox="([^"]+)"/.exec(svg);
+    if (!vb) return 0;
+    var parts = String(vb[1]).trim().split(/\s+/);
+    var width = parseFloat(parts[2]);
+    return isFinite(width) ? width : 0;
+  }
+  function buildReactionEquationSvg(eq, ariaLabel) {
+    return SD.renderEquation(eq, ariaLabel, REACTION_EQUATION_OPTS);
+  }
+  function buildCardEquationSvg(eq, ariaLabel) {
+    var svg = buildReactionEquationSvg(eq, ariaLabel);
+    if (svgViewBoxWidth(svg) > EQUATION_STACK_MIN_WIDTH) svg = SD.renderEquation(eq, ariaLabel, REACTION_EQUATION_STACK_OPTS);
+    return svg;
+  }
+  function buildGeneralEquationSvg(eq, ariaLabel) {
+    var svg = SD.renderEquation(eq, ariaLabel);
+    if (svgViewBoxWidth(svg) > EQUATION_STACK_MIN_WIDTH) svg = SD.renderEquation(eq, ariaLabel, { stack: true });
+    return svg;
+  }
+  function equationFigureMarkup(svg, caption, note, openLabel) {
+    return '<figure class="rp-struct rp-eq-fig">' +
+      (caption ? '<figcaption class="rp-struct__caption">' + esc(caption) + '</figcaption>' : '') +
+      '<button type="button" class="rp-eq-open" data-eq-open="1" aria-haspopup="dialog" aria-label="' +
+      esc(openLabel) + '"><span class="rp-struct__canvas">' + svg + '</span></button>' +
+      (note ? '<p class="rp-struct__note">' + esc(note) + '</p>' : '') + '</figure>';
+  }
+  function compoundEquationItem(id, coef) {
+    var c = fullById[id];
+    if (!c) return { coef: coef, name: id, structure: null, fallback: true };
+    var spec = c.structure || null;
+    var fallback = !spec;
+    try {
+      var view = SD.structureView(c);
+      var fig = view && view.figures && view.figures[0];
+      if (fig && fig.structure) spec = fig.structure;
+      if (view && (view.kind === 'fallback' || view.kind === 'missing')) fallback = true;
+    } catch (e) { /* 登録 spec のまま */ }
+    return { coef: coef, name: c.label || c.name || id, structure: spec, fallback: fallback };
+  }
+  function equationItemOf(item) {
+    if (item.kind === 'species') {
+      var sp = DATA.species && DATA.species[item.id];
+      if (!sp) return { coef: item.coef, name: item.id, structure: null, fallback: true };
+      return { coef: item.coef, name: sp.name || item.id, structure: sp.structure || null, fallback: !sp.structure };
+    }
+    if (item.kind === 'text') return { coef: item.coef, name: item.text, structure: null, fallback: true };
+    return compoundEquationItem(item.id, item.coef);
+  }
+  function equationItems(list) { return (list || []).map(equationItemOf); }
+  function derivedReactionEquation(r) {
+    var left = r.substrates.map(function (id) { return compoundEquationItem(id, 1); });
+    var right = r.products.length ? r.products.map(function (id) { return compoundEquationItem(id, 1); })
+      : [{ coef: 1, name: r.productNote || '生成物の記載なし', structure: null, fallback: true }];
+    return { arrow: 'to', above: '', below: '', left: left, right: right };
+  }
+  function itemsHaveFallback(items) { return (items || []).some(function (item) { return item.fallback; }); }
+  function reactionEquationPlan(r) {
+    var eq = r.equation;
+    if (!eq) {
+      return {
+        caption: '主な物質の変換（係数・副生成物省略）',
+        note: '係数・副生成物を省略し、反応物と主生成物の構造だけを示します。完全な反応式ではありません。',
+        sources: [],
+        equations: [{ label: '', eq: derivedReactionEquation(r) }]
+      };
+    }
+    var caption = eq.title || (eq.mode === 'N' ? '正味の反応式（総括）'
+      : eq.mode === 'B' ? '反応式（構造式）' : eq.mode === 'P' ? '重合反応の模式式' : '構造変換図');
+    var note = [eq.explanation, EQUATION_MODE_NOTES[eq.mode]].filter(Boolean).join(' ');
+    var equations;
+    if (eq.variants && eq.variants.length) {
+      equations = eq.variants.map(function (variant) {
+        return {
+          label: variant.label,
+          eq: { arrow: variant.arrow, above: eq.above, below: eq.below, left: equationItems(variant.left), right: equationItems(variant.right) }
+        };
+      });
+    } else {
+      equations = [{ label: '', eq: { arrow: eq.arrow, above: eq.above, below: eq.below, left: equationItems(eq.left), right: equationItems(eq.right) } }];
+    }
+    return { caption: caption, note: note, sources: (eq.sources && eq.sources.length) ? eq.sources : (r.sources || []), equations: equations };
+  }
+  function equationFigureBlock(equation, caption, note, aria, openLabel) {
+    var svg;
+    try { svg = buildCardEquationSvg(equation, aria); } catch (e) { svg = ''; }
+    if (!svg) {
+      return '<figure class="rp-struct rp-struct--fallback"><figcaption class="rp-struct__caption">' +
+        esc(caption) + '</figcaption><p class="rp-struct__note">反応式を表示できませんでした。根拠のない式を推定して表示することはありません。</p></figure>';
+    }
+    return equationFigureMarkup(svg, caption, note, openLabel || '反応式を拡大');
+  }
+  function reactionEquationFigure(r, ariaExtra) {
+    if (!SD || !SD.renderEquation) {
+      return '<p class="rp-struct-missing">構造データを読み込めないため、反応式を表示していません。</p>';
+    }
+    var plan = reactionEquationPlan(r);
+    var note = plan.note;
+    var anyFallback = plan.equations.some(function (entry) {
+      return itemsHaveFallback(entry.eq.left) || itemsHaveFallback(entry.eq.right);
+    });
+    if (anyFallback) note += ' 示性式・名称で表示している項目があります（構造式ではありません）。';
+    if (plan.sources && plan.sources.length) note += ' 式の根拠: ' + plan.sources.join('／');
+    var ariaBase = '反応式（構造式）。' + r.substrates.map(compoundName).join('と') + 'から' +
+      (r.products.length ? r.products.map(compoundName).join('と') : (r.productNote || '生成物')) + 'へ。' + (ariaExtra || '');
+    return plan.equations.map(function (entry) {
+      var caption = entry.label ? plan.caption + '（' + entry.label + '）' : plan.caption;
+      var openLabel = ariaExtra ? '反応式を拡大。' + ariaBase + (entry.label || '') : '反応式を拡大';
+      return equationFigureBlock(entry.eq, caption, note, ariaBase + (entry.label || ''), openLabel);
+    }).join('');
+  }
+
+  function reactionTierMeta(r) {
+    if (r.academic) {
+      return '<p class="rp-card__tier rp-card__tier--academic">' +
+        (r.educationLevel === 'high-school-standard' ? '高校標準（大学レベルから移行）' : '大学レベル（アカデミック）') +
+        (r.stepKind === 'multi-step' ? '／多段階の総括' : '／一段階（direct）') + '</p>';
+    }
+    var eduLabel = reactionEducationLabel(r.educationLevel);
+    return '<p class="rp-card__tier rp-card__tier--' + (r.tier === 'primary' ? 'primary' : 'secondary') + '">' +
+      (r.tier === 'primary' ? '主要経路（太い実線）' : '補助経路（細い点線）') + (eduLabel ? '／' + eduLabel : '') + '</p>';
+  }
+  function reactionEvidenceRow(r) {
+    if (r.academic) {
+      return '<p><span class="rp-status rp-status--academic">アカデミック</span> <span class="rp-card__note">' + esc(reactionEvidenceNote(r)) + '</span></p>';
+    }
+    return '<p>' + reactionStateBadge(r) + ' <span class="rp-card__note">' + esc(reactionEvidenceNote(r)) + '</span></p>';
+  }
+
+  function reactionCard(id) {
+    var g = groupOfReaction(id);
+    if (!g || g.size <= 1) {
+      var one = findReaction(id);
+      return one ? reactionCardOne(one) : '';
+    }
+    return reactionCardGroup(g);
+  }
+
+  function reactionCardOne(r) {
+    var type = typeFor(r.type) || { label: r.typeLabel, summary: '', schematic: '' };
+    var subText = r.substrates.map(compoundName).join(' ＋ ');
+    var prodText = r.products.length ? r.products.map(compoundName).join(' ＋ ') : (r.productNote || '生成物の記載なし');
+    var subs = r.substrates.map(compoundInline).join(' ＋ ');
+    var prods = r.products.length ? r.products.map(compoundInline).join(' ＋ ') : esc(r.productNote || '生成物の記載なし');
+    var html = '';
+    html += '<h2 id="rp-card-title">' + esc(type.label) + 'の反応</h2>';
+    html += reactionTierMeta(r);
+    html += '<p class="rp-card__formula">' + esc(subText) + ' → ' + esc(prodText) + '</p>';
+    html += reactionEvidenceRow(r);
+    if (r.scope) html += '<h3>適用範囲</h3><p>' + esc(r.scope) + '</p>';
+    if (r.stepKind === 'multi-step' && r.steps && r.steps.length) {
+      html += '<h3>段階（総括）</h3><ol class="rp-card__list rp-academic-steps">' +
+        r.steps.map(function (step) { return '<li>' + esc(step) + '</li>'; }).join('') + '</ol>' +
+        '<p class="rp-card__note">地図の線は総括した経路で、中間体は物質として収録していません。</p>';
+    }
+    if (r.academic && r.basedOnHeld) {
+      html += '<p class="rp-card__note">保留反応 ' + esc(r.basedOnHeld) + ' と同じ組合せを含むが、新しい出典で確認した内容として別に記録している。</p>';
+    }
+    html += '<p class="card__actions"><button type="button" class="btn" data-action="fit-reaction" data-id="' +
+      esc(r.id) + '">この反応の端点を表示</button></p>';
+    html += typeCommon(type);
+    html += '<h3>この反応の個別情報</h3>';
+    html += reactionEquationFigure(r);
+    html += '<dl class="rp-dl">';
+    html += '<div><dt>基質</dt><dd>' + subs + '</dd></div>';
+    html += '<div><dt>試薬</dt><dd>' + ((r.reagents && r.reagents.length) ? esc(r.reagents.join('・')) : '個別の記載なし') + '</dd></div>';
+    html += '<div><dt>生成物</dt><dd>' + prods +
+      (r.productNote && r.products.length ? '<br><span class="rp-card__note">' + esc(r.productNote) + '</span>' : '') + '</dd></div>';
+    html += '<div><dt>条件</dt><dd>' + (r.conditions ? esc(r.conditions) : '個別の記載なし') + '</dd></div>';
+    html += '<div><dt>例外・注意</dt><dd>' + (r.note ? esc(r.note) : '個別の記載なし') + '</dd></div>';
+    html += '<div><dt>分野</dt><dd>' + esc(regionSpan(r)) + '</dd></div>';
+    html += '</dl>';
+    html += '<p class="rp-verification">検証記録: ' + ((r.sources && r.sources.length) ? esc(r.sources.join('／')) : '記録なし') + '。</p>';
+    html += '<p class="rp-card__note">実験の実施手順・試薬量・濃度・装置の使い方は収録していません。</p>';
+    return html;
+  }
+
+  function reactionMemberHeading(r) {
+    var conditions = r.conditions ? String(r.conditions) : '';
+    if (conditions && conditions.length <= 24) return conditions;
+    if (r.reagents && r.reagents.length) return r.reagents[0];
+    if (conditions) return conditions.slice(0, 22) + '…';
+    return '条件の記載なし';
+  }
+
+  function reactionCardGroup(group) {
+    var members = group.members || [];
+    if (!members.length) return '';
+    var rep = group.members && group.members.length ? group.members[0] : null;
+    var commonType = members.every(function (m) { return m.type === members[0].type; }) ? typeFor(members[0].type) : null;
+    var subText = rep ? rep.substrates.map(compoundName).join(' ＋ ') : '';
+    var prodText = rep ? (rep.products.length ? rep.products.map(compoundName).join(' ＋ ') : (rep.productNote || '生成物の記載なし')) : '';
+    var html = '';
+    html += '<h2 id="rp-card-title">' + esc('条件別の反応 ' + members.length + '件') + '</h2>';
+    html += '<p class="rp-card__tier rp-card__tier--group">' + esc(group.typeLabel) + '／同じ基質と生成物の反応を、条件ごとにまとめています。</p>';
+    html += '<p class="rp-card__formula">' + esc(subText) + ' → ' + esc(prodText) + '</p>';
+    html += '<p class="card__actions"><button type="button" class="btn" data-action="fit-reaction" data-id="' +
+      esc(group.representativeId) + '">この反応の端点を表示</button></p>';
+    if (commonType) html += typeCommon(commonType);
+    members.forEach(function (r) {
+      html += '<section class="rp-card__group-member" data-reaction-id="' + esc(r.id) + '">';
+      html += '<h3 class="rp-card__group-heading">' + esc(reactionMemberHeading(r)) + '</h3>';
+      html += reactionTierMeta(r);
+      html += reactionEvidenceRow(r);
+      if (r.scope) html += '<p class="rp-card__note">適用範囲: ' + esc(r.scope) + '</p>';
+      if (r.stepKind === 'multi-step' && r.steps && r.steps.length) {
+        html += '<ol class="rp-card__list rp-academic-steps">' + r.steps.map(function (step) { return '<li>' + esc(step) + '</li>'; }).join('') + '</ol>';
+      }
+      html += reactionEquationFigure(r, '、条件 ' + reactionMemberHeading(r));
+      html += '<dl class="rp-dl">';
+      html += '<div><dt>試薬</dt><dd>' + ((r.reagents && r.reagents.length) ? esc(r.reagents.join('・')) : '個別の記載なし') + '</dd></div>';
+      html += '<div><dt>生成物</dt><dd>' + (r.products.length ? r.products.map(compoundInline).join(' ＋ ') : esc(r.productNote || '生成物の記載なし')) + '</dd></div>';
+      html += '<div><dt>条件</dt><dd>' + (r.conditions ? esc(r.conditions) : '個別の記載なし') + '</dd></div>';
+      html += '<div><dt>例外・注意</dt><dd>' + (r.note ? esc(r.note) : '個別の記載なし') + '</dd></div>';
+      html += '<div><dt>分野</dt><dd>' + esc(regionSpan(r)) + '</dd></div>';
+      html += '</dl>';
+      html += '<p class="rp-verification">検証記録: ' + ((r.sources && r.sources.length) ? esc(r.sources.join('／')) : '記録なし') + '。</p>';
+      html += '</section>';
+    });
+    html += '<p class="rp-card__note">実験の実施手順・試薬量・濃度・装置の使い方は収録していません。</p>';
+    return html;
+  }
+
+  /* ---- 特別図のカード ---- */
+  function rDefsList(defs) {
+    if (!defs || !defs.length) return '';
+    return '<ul class="rp-card__list rp-rdefs">' + defs.map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul>';
+  }
+  function classStructureFigure(n) {
+    if (!SD) return '<p class="rp-struct-missing">構造データを読み込めないため、一般構造を表示していません。</p>';
+    var html = structureFigure(n.structure, n.name + 'の一般構造', '一般構造（分類の共通骨格）',
+      '原子団と結合の変化を示す一般構造です。具体物質の構造ではありません。');
+    if (!html) html = '<p class="rp-struct-missing">一般構造を表示できませんでした。</p>';
+    html += '<h3>Rの定義</h3>' + rDefsList(n.rDefs);
+    return html;
+  }
+  function classCard(id) {
+    var n = classNodeById[id];
+    if (!n || !DATA.classMap) return '';
+    var ins = DATA.classMap.edges.filter(function (e) { return e.to === id; });
+    var outs = DATA.classMap.edges.filter(function (e) { return e.from === id; });
+    function edgeText(e) {
+      return (classNodeById[e.from] || {}).name + ' → ' + (classNodeById[e.to] || {}).name + '（' + e.label + '／' + e.conditions + '）';
+    }
+    function edgeList(list) {
+      if (!list.length) return '<p class="rp-empty">この図に該当する変換はありません。</p>';
+      return '<ul class="rp-card__links">' + list.map(function (e) {
+        return '<li><button type="button" class="rp-link" data-kind="class-edge" data-id="' + esc(e.id) + '">' + esc(edgeText(e)) + '</button></li>';
+      }).join('') + '</ul>';
+    }
+    var html = '<h2 id="rp-card-title">' + esc(n.name) + '</h2>';
+    html += '<p class="rp-card__note">官能基変換の一般図 — 分類の説明であり、個別物質の反応ではありません。</p>';
+    html += '<p>' + stateBadge('confirmed') + ' <span class="rp-card__note">分類間の代表的な変換として、独立資料の各節で確認済み。個別反応 ' +
+      DATA.meta.confirmedReactionCount + ' 件には加算しません。</span></p>';
+    html += '<h3>この分類の一般構造</h3>' + classStructureFigure(n);
+    html += '<h3>一般適用範囲</h3><p>' + esc(n.scope) + '</p>';
+    html += '<h3>例外・注意</h3><ul class="rp-card__list">' + n.exceptions.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
+    html += '<h3>この分類へ進む変換（' + ins.length + ' 件）</h3>' + edgeList(ins);
+    html += '<h3>この分類から進む変換（' + outs.length + ' 件）</h3>' + edgeList(outs);
+    html += '<h3>資料</h3><p class="rp-card__note">' + n.sources.map(esc).join('／') + '</p>';
+    return html;
+  }
+  function equationHasFormal(eq) {
+    var found = false;
+    ['left', 'right'].forEach(function (side) {
+      (eq[side] || []).forEach(function (item) {
+        (item.structure.atoms || []).forEach(function (a) {
+          if (a.label === '[O]' || a.label === '[H]') found = true;
+        });
+      });
+    });
+    return found;
+  }
+  function classEdgeCard(id) {
+    var e = classEdgeById[id];
+    if (!e) return '';
+    var from = classNodeById[e.from];
+    var to = classNodeById[e.to];
+    var type = DATA.types[e.type] || { label: e.label, summary: '', schematic: '' };
+    var html = '<h2 id="rp-card-title">' + esc(e.label) + ': ' + esc(from ? from.name : e.from) + ' → ' + esc(to ? to.name : e.to) + '</h2>';
+    html += '<p class="rp-card__note">官能基変換の一般図の1経路 — 分類間の一般化であり、個別物質の反応ではありません。</p>';
+    html += '<p>' + stateBadge('confirmed') + ' <span class="rp-card__note">独立資料の各節で確認済み。個別反応 ' + DATA.meta.confirmedReactionCount + ' 件には加算しません。</span></p>';
+    var eqSvg = '';
+    try { eqSvg = buildGeneralEquationSvg(e.equation, '一般反応式（構造式）'); } catch (err) { eqSvg = ''; }
+    html += '<h3>一般反応式（構造式）</h3>';
+    if (eqSvg) html += equationFigureMarkup(eqSvg, '一般反応式（構造式）',
+      '係数・副生成物・矢印を含む一般化した反応式です。具体物質の反応条件を示すものではありません。', '一般反応式を拡大');
+    else html += '<p class="rp-empty">一般反応式を表示できませんでした。</p>';
+    html += '<h3>Rの定義（この式）</h3>' + rDefsList(e.rDefs);
+    if (equationHasFormal(e.equation)) {
+      html += '<p class="rp-card__note">式の [O]・[H] は酸化・還元の形式当量で、試薬の単原子を意味しません。電子の移動を示す機構図ではなく、結合変化を示す模式反応式です。</p>';
+    }
+    html += typeCommon(type);
+    html += '<p class="rp-card__note">共通説明は同じ反応種別に共通する模式です。この変換の反応物・生成物・係数は、上の一般反応式を正とします。</p>';
+    html += '<h3>この一般変換</h3><dl class="rp-dl">';
+    html += '<div><dt>向き</dt><dd>' + esc(from ? from.name : e.from) + ' → ' + esc(to ? to.name : e.to) + '</dd></div>';
+    html += '<div><dt>条件</dt><dd>' + esc(e.conditions) + '</dd></div>';
+    html += '<div><dt>適用</dt><dd>一般図ではこの向きの代表的な変換として扱う。分類内のすべての物質に無条件で当てはまる変換ではない。</dd></div>';
+    html += '<div><dt>注意</dt><dd>' + esc(e.note) + '</dd></div></dl>';
+    html += '<h3>資料</h3><p class="rp-card__note">' + e.sources.map(esc).join('／') + '</p>';
+    return html;
+  }
+  function aromaticCard(id) {
+    var n = aromaticNodeById[id];
+    if (!n || !DATA.aromaticMap) return '';
+    var c = fullById[id] || null;
+    var formula = c ? c.formula : n.formula;
+    var ins = DATA.aromaticMap.edges.filter(function (e) { return e.to === id; });
+    var outs = DATA.aromaticMap.edges.filter(function (e) { return e.from === id || e.coFrom === id; });
+    function edgeList(list) {
+      if (!list.length) return '<p class="rp-empty">この図に該当する変換はありません。</p>';
+      return '<ul class="rp-card__links">' + list.map(function (e) {
+        var from = aromaticNodeById[e.from]; var to = aromaticNodeById[e.to];
+        var co = e.coFrom ? aromaticNodeById[e.coFrom] : null;
+        var title = (from ? (from.label || from.name) : e.from) + (co ? ' ＋ ' + (co.label || co.name) : '') + ' → ' + (to ? (to.label || to.name) : e.to);
+        return '<li><button type="button" class="rp-link" data-kind="aromatic-edge" data-id="' + esc(e.id) + '">' + esc(title) + '（' + esc(e.label) + '／' + esc(e.conditions) + '）</button></li>';
+      }).join('') + '</ul>';
+    }
+    var html = '<h2 id="rp-card-title">' + esc(n.name) + '</h2>';
+    html += structureFigure(n.structure, n.name + 'の構造式', '構造式（完全構造）', '水素原子まで明示した構造式です。');
+    html += '<p class="rp-card__note">分子式: <strong>' + esc(formula) + '</strong></p>';
+    html += '<p class="rp-card__note">' + esc(DATA.aromaticMap.note) + '</p>';
+    html += '<dl class="rp-card__facts">' +
+      '<div><dt>この物質へ進む変換</dt><dd>' + ins.length + ' 件</dd></div>' +
+      '<div><dt>この物質から進む変換</dt><dd>' + outs.length + ' 件</dd></div></dl>';
+    html += '<h3>この物質へ進む変換（' + ins.length + ' 件）</h3>' + edgeList(ins);
+    html += '<h3>この物質から進む変換（' + outs.length + ' 件）</h3>' + edgeList(outs);
+    if (c && c.builder && c.builder.href) {
+      html += '<h3>ビルダーで開く</h3><a class="rp-build-link" href="' + esc(builderHref(c.builder.href)) + '" target="_blank" rel="noopener">有機化学ビルダーで開く（focus=' + esc(c.id) + '）</a>';
+    }
+    if (nodeById.has(id)) {
+      html += '<p class="card__actions"><button type="button" class="btn" data-focus="' + esc(id) + '">6 島マップでこの物質へ移動</button></p>';
+    }
+    html += '<h3>資料</h3><p class="rp-card__note">' + n.sources.map(esc).join('／') + '</p>';
+    return html;
+  }
+  function aromaticEdgeCard(id) {
+    var e = aromaticEdgeById[id];
+    if (!e) return '';
+    var from = aromaticNodeById[e.from];
+    var to = aromaticNodeById[e.to];
+    var co = e.coFrom ? aromaticNodeById[e.coFrom] : null;
+    var type = DATA.types[e.type] || { label: e.label, summary: '', schematic: '' };
+    var title = (from ? from.name : e.from) + (co ? ' ＋ ' + (co.name || e.coFrom) : '') + ' → ' + (to ? to.name : e.to);
+    var html = '<h2 id="rp-card-title">' + esc(e.label) + ': ' + esc(title) + '</h2>';
+    html += '<p class="rp-card__note">芳香族化合物の反応経路の1変換（この図の収録物質・変換のみ）。</p>';
+    html += typeCommon(type);
+    html += '<dl class="rp-dl">';
+    html += '<div><dt>向き</dt><dd>' + esc(title) + '</dd></div>';
+    html += '<div><dt>条件</dt><dd>' + esc(e.conditions) + '</dd></div>';
+    html += '<div><dt>要約</dt><dd>' + esc(e.summary) + '</dd></div>';
+    html += '<div><dt>中間体・注意</dt><dd>' + esc(e.note) + '</dd></div></dl>';
+    html += '<h3>資料</h3><p class="rp-card__note">' + e.sources.map(esc).join('／') + '</p>';
+    return html;
+  }
+
+  /* ------------------------------------------------------------------
+   * 物質・反応・チップの選択
+   * ------------------------------------------------------------------ */
   function selectNode(id, opts) {
     var info = compInfo.get(id);
     if (!info) return;
+    state.selectedKind = 'compound';
     state.selectedId = id;
     state.selectedEdge = null;
+    previewReaction = null;
+    clearSpecialSelection();
     highlight(id, null);
-    if (info.isolated) { renderIsolatedCard(info); return; }
-    var n = nodeById.get(id);
-    var rels = reactionsOfNode(id);
-    var svg = getSvg(id, n.name);
-    var relHtml = rels.length ? rels.map(function (r) {
-      var rx = D.reactions[r.id] || {};
-      var partners = r.partners.map(function (p) {
-        var pc = compInfo.get(p);
-        return pc ? '<button type="button" class="linkbtn" data-focus="' + esc(p) + '">' + esc(pc.label || pc.name) + '</button>' : '';
-      }).join('・');
-      return '<li><button type="button" class="reactionrow" data-reaction="' + esc(r.id) + '">' +
-        '<span class="reactionrow__type">' + esc(rx.typeLabel || rx.type || '反応') + '</span>' +
-        '<span class="reactionrow__cond">' + esc(rx.conditions || '') + '</span></button>' +
-        (partners ? '<div class="reactionrow__partners">相手: ' + partners + '</div>' : '') + '</li>';
-    }).join('') : '<li class="muted">この図に接続反応はありません。</li>';
-    openCard(
-      '<div class="card__head"><div><p class="card__eyebrow">' + esc(islandTitle(n.island)) + ' / ' + (n.tier === 'primary' ? '主要' : '補助') + '</p>' +
-      '<h2 class="card__title">' + esc(n.name) + '</h2><p class="card__formula">' + esc(formatFormula(n.formula)) + '</p></div>' +
-      '<button type="button" class="card__close" data-close aria-label="閉じる">×</button></div>' +
-      '<div class="card__figure">' + svg + '</div>' +
-      '<div class="card__actions">' +
-      (n.builder ? '<a class="btn btn--primary" href="' + esc(builderHref(n.builder)) + '" target="_blank" rel="noopener">有機化学ビルダーで開く</a>' : '') +
-      '<button type="button" class="btn" data-focus="' + esc(id) + '">この物質へズーム</button></div>' +
-      '<h3 class="card__h3">この図での反応（' + rels.length + '）</h3><ul class="reactionlist">' + relHtml + '</ul>'
-    );
+    renderAcademicOverlay(null);
+    openCard('compound', id);
     if (!opts || !opts.noHistory) {
       try {
         var u = new URL(location.href);
@@ -602,90 +2093,443 @@
     }
   }
 
-  function renderIsolatedCard(info) {
-    var c = info.isolated;
-    var svg = getSvg(c.id, c.name);
-    openCard(
-      '<div class="card__head"><div><p class="card__eyebrow">未接続物質 / ' + esc(c.regionName || '') + '</p>' +
-      '<h2 class="card__title">' + esc(c.name) + '</h2><p class="card__formula">' + esc(formatFormula(c.formula)) + '</p></div>' +
-      '<button type="button" class="card__close" data-close aria-label="閉じる">×</button></div>' +
-      '<div class="card__figure">' + svg + '</div>' +
-      '<p class="card__note">この物質は 2D 反応マップの 158 接続物質には含まれません（全 427 物質中）。' +
-      '構造を確認し、ビルダーで反応経路を試せます。</p>' +
-      '<div class="card__actions">' +
-      (c.builder ? '<a class="btn btn--primary" href="' + esc(builderHref(c.builder)) + '" target="_blank" rel="noopener">有機化学ビルダーで開く</a>' : '') +
-      '</div>'
-    );
+  function selectEdge(e) {
+    state.selectedKind = 'reaction';
+    state.selectedId = e.reactionIds[0] || e.id;
+    state.selectedEdge = e.id;
+    previewReaction = null;
+    clearSpecialSelection();
+    highlight(null, e.id);
+    renderAcademicOverlay(null);
+    if (e.reactionIds.length) openCard('reaction', displayIdFor(e.reactionIds[0]));
   }
 
-  function selectEdge(e) {
-    state.selectedEdge = e.id;
-    state.selectedId = null;
-    highlight(null, e.id);
-    renderEdgeCard(e);
+  function selectChip(c) {
+    state.selectedKind = 'compound';
+    state.selectedId = c.from;
+    state.selectedEdge = null;
+    previewReaction = null;
+    clearSpecialSelection();
+    highlight(c.from, null);
+    var from = compInfo.get(c.from);
+    var target = c.targetId ? compInfo.get(c.targetId) : null;
+    var where = target && c.targetIsland
+      ? '（' + islandNo(c.targetIsland) + ' ' + islandTitle(c.targetIsland) + ' の ' + (target.label || target.name) + '）'
+      : (target ? '（' + (target.label || target.name) + '）' : '（反応の行き先は分類：アミノ酸類）');
+    var jumpBtn = (c.targetId && nodeById.has(c.targetId))
+      ? '<div class="card__actions card__actions--tight"><button type="button" class="btn btn--primary" data-focus="' +
+        esc(c.targetId) + '" data-from="' + esc(c.from) + '">' + islandNo(c.targetIsland) + ' ' +
+        esc(target ? (target.label || target.name) : c.targetId) + ' へ移動</button></div>'
+      : '';
+    var html = '<div class="card__head"><div><p class="card__eyebrow">' +
+      (c.direction === 'in' ? 'よそから受け取る反応' : '移動チップ / 相手試薬') + ' / ' + esc(islandTitle((nodeById.get(c.from) || {}).island)) + '</p>' +
+      '<h2 id="rp-card-title">' + esc((from ? from.name : c.from) + ' の反応') + '</h2>' +
+      '<p class="rp-card__formula">行き先: ' + esc(where) + '</p></div>' +
+      '<button type="button" class="card__close" data-close aria-label="閉じる">×</button></div>' + jumpBtn +
+      '<ul class="rxlist">' + reactionRows(c.reactionIds) + '</ul>';
+    cardEl.innerHTML = html;
+    cardEl.hidden = false;
+    cardEl.classList.add('is-open');
+    cardEl.scrollTop = 0;
   }
 
   function reactionRows(ids) {
     return ids.map(function (rid) {
-      var r = D.reactions[rid];
+      var r = findReaction(rid);
       if (!r) return '';
       var subs = r.substrates.map(function (s) { var c = compInfo.get(s); return c ? (c.label || c.name) : s; }).join(' + ');
       var prods = r.products.map(function (p) { var c = compInfo.get(p); return c ? (c.label || c.name) : p; }).join(' + ');
       return '<li class="rx"><div class="rx__top"><span class="rx__type">' + esc(r.typeLabel || r.type) + '</span>' +
-        '<span class="rx__tier">' + (r.tier === 'primary' ? '主要' : '補助') + '</span></div>' +
+        '<span class="rx__tier">' + (r.academic ? '大学' : (r.tier === 'primary' ? '主要' : '補助')) + '</span></div>' +
         '<p class="rx__eq">' + esc(subs || '—') + ' → ' + esc(prods || 'アミノ酸類') + '</p>' +
         '<p class="rx__cond">' + esc(r.conditions || '') + '</p>' +
         (r.note ? '<p class="rx__note">' + esc(r.note) + '</p>' : '') +
-        (r.sources && r.sources.length ? '<p class="rx__src">資料: ' + esc(r.sources.join(' / ')) + '</p>' : '') +
-        '</li>';
+        (r.sources && r.sources.length ? '<p class="rx__src">資料: ' + esc(r.sources.join(' / ')) + '</p>' : '') + '</li>';
     }).join('');
   }
 
-  function renderEdgeCard(e) {
-    var from = compInfo.get(e.from), to = compInfo.get(e.to);
-    openCard(
-      '<div class="card__head"><div><p class="card__eyebrow">反応 / ' + esc(islandTitle(e.island)) + '</p>' +
-      '<h2 class="card__title">' + esc(from ? from.name : e.from) + ' → ' + esc(to ? to.name : e.to) + '</h2>' +
-      '<p class="card__formula">' + e.reactionIds.length + ' 条件</p></div>' +
-      '<button type="button" class="card__close" data-close aria-label="閉じる">×</button></div>' +
-      '<div class="card__actions card__actions--tight">' +
-      '<button type="button" class="btn" data-focus="' + esc(e.from) + '">' + esc(from ? from.label : e.from) + '</button>' +
-      '<button type="button" class="btn" data-focus="' + esc(e.to) + '">' + esc(to ? to.label : e.to) + '</button></div>' +
-      '<ul class="rxlist">' + reactionRows(e.reactionIds) + '</ul>'
-    );
+  function fitReactionEndpoints(id) {
+    var r = findReaction(id);
+    if (!r) return;
+    var ids = [];
+    r.substrates.concat(r.products).forEach(function (pid) {
+      if (nodeById.has(pid) && ids.indexOf(pid) < 0) ids.push(pid);
+    });
+    if (!ids.length) return;
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    ids.forEach(function (pid) {
+      var n = nodeById.get(pid);
+      minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + n.w); maxY = Math.max(maxY, n.y + n.h);
+    });
+    animateTo(fitRect(minX - 40, minY - 40, (maxX - minX) + 80, (maxY - minY) + 80, 40), 340);
   }
 
-  function selectChip(c) {
-    var from = compInfo.get(c.from);
-    openCard(
-      '<div class="card__head"><div><p class="card__eyebrow">相手試薬 / 移動</p>' +
-      '<h2 class="card__title">' + esc(from ? from.name : c.from) + ' の反応</h2></div>' +
-      '<button type="button" class="card__close" data-close aria-label="閉じる">×</button></div>' +
-      '<ul class="rxlist">' + reactionRows(c.reactionIds) + '</ul>'
-    );
-    highlight(c.from, null);
-  }
-
+  /* ------------------------------------------------------------------
+   * カード内イベント
+   * ------------------------------------------------------------------ */
   cardEl.addEventListener('click', function (ev) {
-    if (ev.target.closest('[data-close]')) { closeCard(); return; }
+    if (ev.target.closest('[data-close]')) { closeCard(true); return; }
+    var eqBtn = ev.target.closest('[data-eq-open]');
+    if (eqBtn) { ev.preventDefault(); openEquationDialog(eqBtn); return; }
+    var action = ev.target.closest('[data-action="fit-reaction"]');
+    if (action) { ev.preventDefault(); fitReactionEndpoints(action.getAttribute('data-id')); return; }
+    var kindBtn = ev.target.closest('[data-kind]');
+    if (kindBtn) {
+      var k = kindBtn.getAttribute('data-kind');
+      var kid = kindBtn.getAttribute('data-id');
+      if (k === 'class' || k === 'class-edge' || k === 'aromatic' || k === 'aromatic-edge') {
+        selectSpecial(k, kid);
+      } else {
+        openCard(k, kid);
+      }
+      return;
+    }
     var f = ev.target.closest('[data-focus]');
-    if (f) { focusNode(f.dataset.focus); return; }
+    if (f) {
+      var targetId = f.dataset.focus;
+      if (nodeById.has(targetId)) {
+        if (f.dataset.from) jumpToNode(targetId, { fromId: f.dataset.from });
+        else focusNode(targetId);
+      } else {
+        selectNode(targetId);
+      }
+      return;
+    }
     var r = ev.target.closest('[data-reaction]');
     if (r) {
       var rid = r.dataset.reaction;
-      var rel = D.reactions[rid];
-      if (rel) {
-        var fromId = rel.substrates[0], toId = rel.products[0];
-        var edge = D.edges.find(function (x) { return x.reactionIds.indexOf(rid) >= 0; });
-        if (edge) selectEdge(edge);
-        else {
-          openCard('<div class="card__head"><div><p class="card__eyebrow">反応</p><h2 class="card__title">' +
-            esc(rel.typeLabel || rel.type) + '</h2></div><button type="button" class="card__close" data-close aria-label="閉じる">×</button></div>' +
-            '<ul class="rxlist">' + reactionRows([rid]) + '</ul>');
-        }
+      var rel = findReaction(rid);
+      if (!rel) return;
+      var cur = state.selectedId;
+      var edges = MAP.edges.filter(function (x) { return x.reactionIds.indexOf(rid) >= 0; });
+      var edge = null;
+      if (cur) {
+        edge = edges.filter(function (x) { return x.from === cur || x.to === cur; })[0] || null;
       }
+      if (!edge) edge = edges[0] || null;
+      if (edge) { selectEdge(edge); return; }
+      var chips = MAP.chips.filter(function (x) { return x.reactionIds.indexOf(rid) >= 0; });
+      var chip = null;
+      if (cur) {
+        chip = chips.filter(function (x) { return x.from === cur || x.targetId === cur; })[0] || null;
+      }
+      if (!chip) chip = chips[0] || null;
+      if (chip) { selectChip(chip); return; }
+      state.selectedKind = 'reaction';
+      state.selectedId = displayIdFor(rid);
+      state.selectedEdge = null;
+      openCard('reaction', displayIdFor(rid));
     }
   });
+
+  function previewReactionLine(rid) {
+    previewReaction = rid;
+    MAP.edges.forEach(function (e) {
+      edgeEls[e.id].classList.toggle('is-active', e.reactionIds.indexOf(rid) >= 0);
+    });
+    renderAcademicOverlay(rid);
+  }
+  function clearReactionPreview() {
+    if (!previewReaction) return;
+    previewReaction = null;
+    highlight(state.selectedKind === 'compound' ? state.selectedId : null, state.selectedEdge);
+    renderAcademicOverlay(state.selectedKind === 'reaction' ? state.selectedId : null);
+  }
+  cardEl.addEventListener('pointerover', function (ev) {
+    var b = ev.target.closest('[data-reaction]');
+    if (b) previewReactionLine(b.getAttribute('data-reaction'));
+  });
+  cardEl.addEventListener('pointerout', function (ev) {
+    if (ev.target.closest('[data-reaction]')) clearReactionPreview();
+  });
+  cardEl.addEventListener('focusin', function (ev) {
+    var b = ev.target.closest('[data-reaction]');
+    if (b) previewReactionLine(b.getAttribute('data-reaction'));
+  });
+  cardEl.addEventListener('focusout', function (ev) {
+    if (ev.target.closest('[data-reaction]')) clearReactionPreview();
+  });
+
+  /* ------------------------------------------------------------------
+   * 反応式の拡大ダイアログ
+   * ------------------------------------------------------------------ */
+  function clearEquationDialogBody() {
+    if (!eqDialogBody) return;
+    while (eqDialogBody.firstChild) eqDialogBody.removeChild(eqDialogBody.firstChild);
+  }
+  function prepareEquationDialogSvg(source) {
+    var clone = source.cloneNode(true);
+    if (clone.removeAttribute) clone.removeAttribute('id');
+    var withId = clone.querySelectorAll ? clone.querySelectorAll('[id]') : [];
+    Array.prototype.forEach.call(withId, function (node) { node.removeAttribute('id'); });
+    var vb = clone.getAttribute ? clone.getAttribute('viewBox') : '';
+    var parts = vb ? String(vb).trim().split(/[\s,]+/) : [];
+    var width = parseFloat(parts[2]);
+    var height = parseFloat(parts[3]);
+    if (isFinite(width) && isFinite(height) && width > 0 && height > 0) {
+      clone.setAttribute('width', String(Math.ceil(width)));
+      clone.setAttribute('height', String(Math.ceil(height)));
+      if (clone.style) { clone.style.width = Math.ceil(width) + 'px'; clone.style.height = Math.ceil(height) + 'px'; }
+    }
+    return clone;
+  }
+  function openEquationDialog(trigger) {
+    if (!eqDialogEl || !eqDialogBody || !trigger) return;
+    var source = trigger.querySelector ? trigger.querySelector('.rp-struct__canvas svg') : null;
+    if (!source) return;
+    clearEquationDialogBody();
+    eqDialogBody.appendChild(prepareEquationDialogSvg(source));
+    var fig = trigger.closest ? trigger.closest('.rp-eq-fig') : null;
+    var cap = fig && fig.querySelector ? fig.querySelector('.rp-struct__caption') : null;
+    if (eqDialogTitle) eqDialogTitle.textContent = (cap && cap.textContent ? String(cap.textContent).trim() : '') || '反応式';
+    eqDialogOpener = trigger;
+    closePositionPopover(false);
+    if (typeof eqDialogEl.showModal === 'function') eqDialogEl.showModal();
+    else eqDialogEl.setAttribute('open', '');
+    if (eqDialogClose) eqDialogClose.focus();
+  }
+  function closeEquationDialog(restoreFocus) {
+    var opener = eqDialogOpener;
+    eqDialogOpener = null;
+    if (eqDialogEl) {
+      if (eqDialogEl.open && typeof eqDialogEl.close === 'function') eqDialogEl.close();
+      else if (eqDialogEl.open) eqDialogEl.removeAttribute('open');
+    }
+    clearEquationDialogBody();
+    if (restoreFocus !== false && opener && !cardEl.hidden && document.contains(opener) && opener.focus) opener.focus();
+  }
+  function onEquationDialogClose() {
+    var opener = eqDialogOpener;
+    eqDialogOpener = null;
+    clearEquationDialogBody();
+    if (opener && !cardEl.hidden && document.contains(opener) && opener.focus) opener.focus();
+  }
+
+  /* ------------------------------------------------------------------
+   * このアプリについて（#rp-about）
+   * ------------------------------------------------------------------ */
+  function openAbout() {
+    if (!aboutEl) return;
+    closeEquationDialog(false);
+    closeCard(false);
+    closePositionPopover(false);
+    if (typeof aboutEl.showModal === 'function') aboutEl.showModal();
+    else aboutEl.setAttribute('open', '');
+  }
+  function closeAbout() {
+    if (aboutEl && aboutEl.open) aboutEl.close();
+  }
+
+  function activateListEntity(kind, id) {
+    closeAbout();
+    returnFocus = aboutButton || searchEl;
+    if (kind === 'compound') {
+      if (nodeById.has(id)) jumpToNode(id, { fromId: null });
+      else selectNode(id);
+    } else {
+      var rid = displayIdFor(id);
+      state.selectedKind = 'reaction';
+      state.selectedId = rid;
+      state.selectedEdge = null;
+      openCard('reaction', rid);
+      var r = findReaction(rid);
+      if (r) fitReactionEndpoints(rid);
+    }
+  }
+
+  function setSearchStatus(text) {
+    if (searchStatusEl && searchStatusEl.textContent !== text) searchStatusEl.textContent = text;
+  }
+
+  function buildNotice() {
+    if (!DATA) return;
+    var breakdown = normalEvidenceBreakdown();
+    var summary = '物質 ' + DATA.meta.compoundCount + ' 件（うち高校化学の必須 ' + DATA.meta.requiredCount +
+      ' 件）を収録。反応に関与する ' + DATA.meta.connectedCount + ' 物質と収録反応 ' +
+      DATA.meta.reactionCount + ' 件' + (breakdown ? '（' + breakdown + '）' : '') +
+      'を1つのネットワークとして配置し、残り ' + DATA.meta.isolatedCount + ' 物質は外縁の棚に表示しています。';
+    var note = '確認できなかった反応 ' + DATA.meta.heldReactionCount +
+      ' 件は公開データに含めていません。孤立ノードは、確認済みの経路が見つかっていないことを示し、「生成しない」という意味ではありません。' +
+      (DATA.classMap ? ' ' + DATA.meta.classMapNote : '');
+    var summaryEl = document.getElementById('rp-data-summary');
+    var noteEl = document.getElementById('rp-data-note');
+    if (summaryEl) summaryEl.textContent = summary;
+    if (noteEl) noteEl.textContent = note;
+    var status = document.getElementById('rp-data-status');
+    if (status) {
+      status.textContent = 'データ版 ' + DATA.meta.version + ' ／ 物質 ' + DATA.meta.compoundCount +
+        ' 件 ／ 収録反応 ' + DATA.meta.reactionCount + ' 件（非公開の保留 ' + DATA.meta.heldReactionCount + ' 件）';
+    }
+    var scopeEl = document.getElementById('rp-scope-note');
+    if (scopeEl) scopeEl.textContent = DATA.meta.scopeNote;
+    var classNoteEl = document.getElementById('rp-classmap-note');
+    if (classNoteEl && DATA.classMap) {
+      classNoteEl.textContent = DATA.meta.classMapNote + ' 資料: ' + DATA.classMap.sourceBook + ' の各節（' + DATA.classMap.verifiedAt + ' 確認）。';
+    }
+    var aromaticNoteEl = document.getElementById('rp-aromap-note');
+    if (aromaticNoteEl && DATA.aromaticMap) {
+      aromaticNoteEl.textContent = '「' + DATA.aromaticMap.title + '」は ' + DATA.aromaticMap.nodeCount + ' 物質・' +
+        DATA.aromaticMap.edgeCount + ' 変換を、完全構造式（全原子・全結合）で示した独立の図です。' + DATA.aromaticMap.note +
+        ' 資料: ' + DATA.aromaticMap.sourceBook + ' の各節（' + DATA.aromaticMap.verifiedAt + ' 確認）。';
+    }
+    var dataEl = document.getElementById('rp-data-note-long');
+    if (dataEl) {
+      dataEl.textContent = DATA.meta.dataNote + ' 反応の根拠は ' + DATA.meta.sourceBook +
+        ' の各節本文などを用い、資料名と確認日（' + DATA.meta.verifiedAt + '）を各反応のカードに記録しています。';
+    }
+  }
+
+  function buildStates() {
+    var el = document.getElementById('rp-states');
+    if (!el || !DATA) return;
+    Object.keys(DATA.states).forEach(function (key) {
+      var row = document.createElement('div');
+      var dt = document.createElement('dt');
+      dt.textContent = DATA.states[key].label;
+      var dd = document.createElement('dd');
+      dd.textContent = DATA.states[key].note;
+      row.appendChild(dt); row.appendChild(dd);
+      el.appendChild(row);
+    });
+  }
+
+  function buildRegionLegend() {
+    var el = document.getElementById('rp-region-legend');
+    if (!el || !DATA) return;
+    DATA.regions.forEach(function (region) {
+      var li = document.createElement('li');
+      var dot = document.createElement('span');
+      dot.className = 'rp-region-legend__dot rp-c' + region.colorIndex;
+      var name = document.createElement('span');
+      name.textContent = region.name;
+      var count = document.createElement('span');
+      count.className = 'rp-region-legend__count';
+      count.textContent = region.count;
+      li.appendChild(dot); li.appendChild(name); li.appendChild(count);
+      el.appendChild(li);
+    });
+  }
+
+  function buildLists() {
+    var listAllEl = document.getElementById('rp-list-all');
+    if (!listAllEl || !DATA) return;
+    DATA.regions.forEach(function (region) {
+      var members = DATA.compounds.filter(function (c) { return c.region === region.id; });
+      if (!members.length) return;
+      var group = document.createElement('section');
+      group.className = 'rp-list__group';
+      var h = document.createElement('h3');
+      h.textContent = region.name;
+      var count = document.createElement('span');
+      count.textContent = members.length + ' 件';
+      h.appendChild(count);
+      group.appendChild(h);
+      var ul = document.createElement('ul');
+      ul.className = 'rp-list__items';
+      members.forEach(function (c) { ul.appendChild(compoundListItem(c)); });
+      group.appendChild(ul);
+      listAllEl.appendChild(group);
+    });
+    var reactionGroup = document.createElement('section');
+    reactionGroup.className = 'rp-list__group';
+    var rh = document.createElement('h3');
+    rh.textContent = '反応';
+    var rcount = document.createElement('span');
+    rcount.textContent = state.displayMode === 'academic'
+      ? academicAll.length + ' 件（通常 ' + DATA.reactions.length + ' ＋ 大学レベル ' + academicReactions.length + '）'
+      : normalReactionCountLabel();
+    rh.appendChild(rcount);
+    reactionGroup.appendChild(rh);
+    var rul = document.createElement('ul');
+    rul.className = 'rp-list__items';
+    activeReactionList().slice().sort(byTypeThenId).forEach(function (r) {
+      var li = document.createElement('li');
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rp-item';
+      b.setAttribute('data-list-kind', 'reaction');
+      b.setAttribute('data-list-id', r.id);
+      var name = document.createElement('span');
+      name.className = 'rp-item__name';
+      name.textContent = reactionSummary(r);
+      var meta = document.createElement('span');
+      meta.className = 'rp-item__meta';
+      meta.textContent = r.conditions || '条件の記載なし';
+      b.appendChild(name); b.appendChild(meta);
+      b.addEventListener('click', function () { activateListEntity('reaction', r.id); });
+      li.appendChild(b);
+      rul.appendChild(li);
+    });
+    reactionGroup.appendChild(rul);
+    listAllEl.appendChild(reactionGroup);
+  }
+
+  function compoundListItem(c) {
+    var li = document.createElement('li');
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rp-item';
+    b.setAttribute('data-list-kind', 'compound');
+    b.setAttribute('data-list-id', c.id);
+    var name = document.createElement('span');
+    name.className = 'rp-item__name';
+    name.textContent = c.name;
+    var ins = activeIncoming(c.id).length;
+    var outs = activeOutgoing(c.id).length;
+    var academicLinked = state.displayMode === 'academic' && c.incoming + c.outgoing === 0 && ins + outs > 0;
+    if (academicLinked) {
+      var acTag = document.createElement('span');
+      acTag.className = 'rp-item__tag rp-item__tag--academic';
+      acTag.textContent = '学術接続';
+      name.appendChild(acTag);
+    } else if (c.pathState !== 'covered' && c.pathState !== 'confirmed') {
+      var tag = document.createElement('span');
+      tag.className = 'rp-item__tag rp-item__tag--pending';
+      tag.textContent = c.pathState === 'out-of-scope' ? '収録外' : '未確認';
+      name.appendChild(tag);
+    }
+    var meta = document.createElement('span');
+    meta.className = 'rp-item__meta';
+    meta.innerHTML = esc(c.formula) + ' ／ 製法 <b>' + ins + '</b> ・ 生成先 <b>' + outs + '</b>';
+    b.appendChild(name); b.appendChild(meta);
+    b.addEventListener('click', function () { activateListEntity('compound', c.id); });
+    li.appendChild(b);
+    return li;
+  }
+
+  function refreshLists() {
+    var listAllEl = document.getElementById('rp-list-all');
+    if (!listAllEl) return;
+    while (listAllEl.firstChild) listAllEl.removeChild(listAllEl.firstChild);
+    buildLists();
+    applyAboutSearch(searchEl ? searchEl.value : '');
+  }
+
+  function normalReactionCounts() {
+    var counts = { confirmed: 0, general: 0, illustrated: 0 };
+    if (!DATA) return counts;
+    DATA.reactions.forEach(function (r) {
+      if (r.evidenceKind === 'general-rule-application') counts.general++;
+      else if (r.evidenceKind === 'source-illustrated-transformation') counts.illustrated++;
+      else counts.confirmed++;
+    });
+    return counts;
+  }
+  function normalEvidenceBreakdown(sep) {
+    var counts = normalReactionCounts();
+    if (!counts.general && !counts.illustrated) return '';
+    var parts = [];
+    if (counts.confirmed) parts.push('資料で確認 ' + counts.confirmed);
+    if (counts.illustrated) parts.push('資料が示す変換 ' + counts.illustrated);
+    if (counts.general) parts.push('一般則の適用 ' + counts.general);
+    return parts.join(sep || '／');
+  }
+  function normalReactionCountLabel() {
+    var breakdown = normalEvidenceBreakdown(' ＋ ');
+    if (!breakdown) return DATA.reactions.length + ' 件（すべて独立資料で確認済み）';
+    return DATA.reactions.length + ' 件（' + breakdown + '）';
+  }
 
   /* ------------------------------------------------------------------
    * 検索（全 427）
@@ -720,8 +2564,10 @@
       return;
     }
     resultsEl.innerHTML = list.map(function (c, i) {
-      var where = c.node ? ('地図 / ' + islandTitle(c.node.island)) : ('未接続 / ' + (c.isolated ? c.isolated.regionName : ''));
-      return '<button type="button" class="result" data-idx="' + i + '"><span class="result__name">' + esc(c.name) +
+      var where = c.node ? ('地図 / ' + islandTitle(c.node.island)) : ('未接続 / ' + regionName((fullById[c.id] || {}).region));
+      var ac = state.displayMode === 'academic' && academicNewlyConnectedIds[c.id]
+        ? ' <span class="rp-item__tag rp-item__tag--academic">学術接続</span>' : '';
+      return '<button type="button" class="result" data-idx="' + i + '"><span class="result__name">' + esc(c.name) + ac +
         '</span><span class="result__meta">' + esc(formatFormula(c.formula)) + ' ・ ' + esc(where) + '</span></button>';
     }).join('');
     resultsEl.hidden = false;
@@ -731,20 +2577,63 @@
     if (!c) return;
     resultsEl.hidden = true;
     searchEl.blur();
+    returnFocus = searchEl;
     if (c.node) {
       if (state.mode === 'primary' && !nodeVisible(c.node)) setMode('all', true);
       focusNode(c.id);
     } else {
       selectNode(c.id);
-      openDrawerFor(c);
     }
+  }
+
+  // 検索ボックスと #rp-about の一覧を連動させる（件数ステータス・一致強調つき）
+  function applyAboutSearch(query) {
+    var q = normalizeQuery(query);
+    var listAllEl = document.getElementById('rp-list-all');
+    var listResultsEl = document.getElementById('rp-list-results');
+    var listStatusEl = document.getElementById('rp-list-status');
+    if (!listAllEl || !listResultsEl) return;
+    Object.keys(nodeEls).forEach(function (id) { nodeEls[id].el.classList.remove('is-match'); });
+    if (!q) {
+      listResultsEl.hidden = true;
+      listResultsEl.innerHTML = '';
+      listAllEl.hidden = false;
+      if (listStatusEl) listStatusEl.textContent = '';
+      return;
+    }
+    var found = search(query).slice();
+    found.forEach(function (c) { if (c.node && nodeEls[c.id]) nodeEls[c.id].el.classList.add('is-match'); });
+    listAllEl.hidden = true;
+    listResultsEl.hidden = false;
+    listResultsEl.innerHTML = '';
+    if (listStatusEl) listStatusEl.textContent = found.length + ' 件の物質が一致しました。';
+    if (!found.length) {
+      listResultsEl.innerHTML = '<p class="rp-empty">一致する物質がありません。名称・示性式・ID の一部で検索できます。</p>';
+      return;
+    }
+    var group = document.createElement('section');
+    group.className = 'rp-list__group';
+    var h = document.createElement('h3');
+    h.textContent = '検索結果';
+    var count = document.createElement('span');
+    count.textContent = found.length + ' 件';
+    h.appendChild(count);
+    group.appendChild(h);
+    var ul = document.createElement('ul');
+    ul.className = 'rp-list__items';
+    found.forEach(function (c) { ul.appendChild(compoundListItem(fullById[c.id] || c.id)); });
+    group.appendChild(ul);
+    listResultsEl.appendChild(group);
   }
 
   var searchTimer = null;
   searchEl.addEventListener('input', function () {
     clearTimeout(searchTimer);
     var q = searchEl.value;
-    searchTimer = setTimeout(function () { renderResults(search(q), q.trim()); }, 90);
+    var list = search(q);
+    renderResults(list, q.trim());
+    setSearchStatus(q.trim() ? (list.length ? list.length + ' 件' : '一致なし') : '');
+    applyAboutSearch(q);
   });
   searchEl.addEventListener('keydown', function (ev) {
     if (ev.key === 'ArrowDown' && searchRows.length) {
@@ -753,9 +2642,17 @@
       if (first) first.focus();
     } else if (ev.key === 'Enter') {
       ev.preventDefault();
-      chooseSearch(searchRows[0]);
+      if (!normalizeQuery(searchEl.value)) return;
+      var found = search(searchEl.value);
+      if (!found.length) { setSearchStatus('一致なし'); return; }
+      closeAbout();
+      chooseSearch(found[0]);
     } else if (ev.key === 'Escape') {
-      resultsEl.hidden = true; searchEl.blur();
+      resultsEl.hidden = true;
+      searchEl.value = '';
+      setSearchStatus('');
+      applyAboutSearch('');
+      searchEl.blur();
     }
   });
   resultsEl.addEventListener('click', function (ev) {
@@ -767,12 +2664,15 @@
    * 未接続 269 ドロワー
    * ------------------------------------------------------------------ */
   var drawerQuery = '';
+  var drawerAcademicOnly = false;
+  var drawerReturnFocus = null;
   function renderDrawer() {
     var groups = new Map();
     var q = normalizeQuery(drawerQuery);
-    D.isolated.forEach(function (c) {
+    MAP.isolated.forEach(function (c) {
       if (q && normalizeQuery([c.name, c.label, c.formula, c.id].join(' ')).indexOf(q) < 0) return;
-      if (!groups.has(c.region)) groups.set(c.region, { name: c.regionName, items: [] });
+      if (state.displayMode === 'academic' && drawerAcademicOnly && !academicNewlyConnectedIds[c.id]) return;
+      if (!groups.has(c.region)) groups.set(c.region, { name: regionName(c.region) || c.regionName, items: [] });
       groups.get(c.region).items.push(c);
     });
     var count = 0;
@@ -780,7 +2680,9 @@
       count += g.items.length;
       return '<section class="drawer__group"><h3>' + esc(g.name) + ' <span>' + g.items.length + '</span></h3><div class="drawer__grid">' +
         g.items.map(function (c) {
-          return '<button type="button" class="drawer__item" data-id="' + esc(c.id) + '">' + esc(c.label || c.name) +
+          var tag = state.displayMode === 'academic' && academicNewlyConnectedIds[c.id]
+            ? ' <span class="rp-item__tag rp-item__tag--academic">学術接続</span>' : '';
+          return '<button type="button" class="drawer__item" data-id="' + esc(c.id) + '">' + esc(c.label || c.name) + tag +
             '<span>' + esc(formatFormula(c.formula)) + '</span></button>';
         }).join('') + '</div></section>';
     }).join('');
@@ -791,18 +2693,33 @@
     drawerEl.hidden = false;
     drawerEl.classList.add('is-open');
     document.body.classList.add('drawer-open');
+    if (state.displayMode !== 'academic') drawerAcademicOnly = false;
     renderDrawer();
     var i = drawerEl.querySelector('.drawer__search');
     if (i) { i.value = drawerQuery; i.focus(); }
   }
   function openDrawerFor(c) {
-    drawerQuery = '';
+    drawerQuery = c ? String(c.label || c.name || '') : '';
+    drawerEl.hidden = false;
+    drawerEl.classList.add('is-open');
+    document.body.classList.add('drawer-open');
     renderDrawer();
+    var i = drawerEl.querySelector('.drawer__search');
+    if (i) {
+      i.value = drawerQuery;
+      i.focus();
+      if (i.select) i.select();
+    }
   }
   function closeDrawer() {
     drawerEl.hidden = true;
     drawerEl.classList.remove('is-open');
     document.body.classList.remove('drawer-open');
+    var origin = drawerReturnFocus;
+    drawerReturnFocus = null;
+    if (origin && document.contains(origin) && origin.focus) {
+      try { origin.focus({ preventScroll: true }); } catch (e) { origin.focus(); }
+    }
   }
   drawerEl.addEventListener('input', function (ev) {
     if (ev.target.classList.contains('drawer__search')) {
@@ -812,6 +2729,8 @@
   });
   drawerEl.addEventListener('click', function (ev) {
     if (ev.target.closest('[data-drawer-close]')) { closeDrawer(); return; }
+    var acad = ev.target.closest('[data-drawer-academic]');
+    if (acad) { drawerAcademicOnly = !drawerAcademicOnly; acad.classList.toggle('is-active', drawerAcademicOnly); renderDrawer(); return; }
     var b = ev.target.closest('[data-id]');
     if (b) {
       selectNode(b.dataset.id);
@@ -820,7 +2739,7 @@
   });
 
   /* ------------------------------------------------------------------
-   * ツールバー
+   * ツールバー・島バー
    * ------------------------------------------------------------------ */
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-act]');
@@ -831,40 +2750,293 @@
     else if (act === 'fit') fitAll();
     else if (act === 'mode-primary') setMode('primary');
     else if (act === 'mode-all') setMode('all');
-    else if (act === 'drawer') openDrawer();
+    else if (act === 'drawer') { drawerReturnFocus = b; openDrawer(); }
     else if (act.indexOf('theme-') === 0) setTheme(act.slice(6));
     else if (act === 'island') { fitIsland(b.dataset.island); }
+    else if (act === 'classmap-jump') fitSpecialMap('class');
+    else if (act === 'aromap-jump') fitSpecialMap('aromatic');
   });
 
-  D.islands.slice().sort(function (a, b) { return a.colorIndex - b.colorIndex; }).forEach(function (isl) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'islandchip islandchip--' + isl.id;
-    b.setAttribute('data-act', 'island');
-    b.setAttribute('data-island', isl.id);
-    b.innerHTML = '<span class="islandchip__no">' + (isl.colorIndex + 1) + '</span>' + esc(isl.title);
-    islandbarEl.appendChild(b);
-  });
+  function buildIslandbar() {
+    MAP.islands.slice().sort(function (a, b) { return a.colorIndex - b.colorIndex; }).forEach(function (isl) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'islandchip islandchip--' + isl.id;
+      b.setAttribute('data-act', 'island');
+      b.setAttribute('data-island', isl.id);
+      b.setAttribute('aria-pressed', 'false');
+      b.innerHTML = '<span class="islandchip__no">' + (isl.colorIndex + 1) + '</span>' + esc(isl.title);
+      islandbarEl.appendChild(b);
+    });
+    // 区切り線の後ろに特別図へのジャンプチップを置く
+    var sep = document.createElement('span');
+    sep.className = 'islandbar__sep';
+    sep.setAttribute('aria-hidden', 'true');
+    islandbarEl.appendChild(sep);
+    [['classmap-jump', '官能基変換の一般図'], ['aromap-jump', '芳香族の反応経路']].forEach(function (pair) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'islandchip islandchip--special';
+      b.setAttribute('data-act', pair[0]);
+      b.textContent = pair[1];
+      islandbarEl.appendChild(b);
+    });
+  }
+
+  /* 件数はデータから動的生成（ハードコード禁止） */
+  function syncCounts() {
+    var total = (MAP.meta && MAP.meta.compoundCount) || (MAP.nodes.length + MAP.isolated.length);
+    var connected = MAP.nodes.length;
+    var isolated = D.isolated.length;
+    var newly = Object.keys(academicNewlyConnectedIds).length;
+    var display = (MAP.meta && MAP.meta.primaryDisplayCount) || connected;
+    var primaryBtn = document.querySelector('[data-act="mode-primary"]');
+    if (primaryBtn) primaryBtn.textContent = '主要 ' + display;
+    var allBtn = document.querySelector('[data-act="mode-all"]');
+    if (allBtn) allBtn.textContent = 'すべて ' + connected;
+    var drawerBtn = document.querySelector('[data-act="drawer"]');
+    if (drawerBtn) {
+      drawerBtn.textContent = state.displayMode === 'academic' && academicEnabled
+        ? '未接続 ' + (isolated - newly) + '（＋学術接続 ' + newly + '）'
+        : '未接続 ' + isolated;
+    }
+    var sub = drawerEl.querySelector('.drawer__sub');
+    if (sub) {
+      sub.innerHTML = state.displayMode === 'academic' && academicEnabled
+        ? '全 ' + total + ' 物質のうち地図に未接続の ' + (isolated - newly) + ' と、学術接続で新たにつながった ' + newly +
+          '。 <span class="drawer__count">' + isolated + ' 件</span>'
+        : '全 ' + total + ' 物質のうち地図に未接続の ' + isolated + '。 <span class="drawer__count">' + isolated + ' 件</span>';
+    }
+    if (searchEl) searchEl.placeholder = '物質名・示性式・分子式（全 ' + total + '）';
+  }
+
+  /* ------------------------------------------------------------------
+   * 表示モード切替（通常 / アカデミック）
+   * ------------------------------------------------------------------ */
+  function updateModeButtons() {
+    var normal = document.getElementById('rp-mode-normal');
+    var acad = document.getElementById('rp-mode-academic');
+    if (normal) normal.setAttribute('aria-pressed', state.displayMode === 'normal' ? 'true' : 'false');
+    if (acad) {
+      acad.setAttribute('aria-pressed', state.displayMode === 'academic' ? 'true' : 'false');
+      acad.disabled = !academicEnabled;
+      acad.setAttribute('aria-disabled', academicEnabled ? 'false' : 'true');
+      acad.title = academicEnabled
+        ? '通常 ' + MAP.meta.connectedCount + ' 物質の配置を保ったまま、大学レベルの追加 ' + academicReactions.length + ' 反応も表示します。'
+        : (academicDisabledReason || 'アカデミックデータが未収録、または通常データと整合しません。');
+    }
+  }
+
+  function updateAcademicNotice() {
+    var note = document.getElementById('rp-academic-note');
+    var scope = document.getElementById('rp-academic-scope');
+    if (!note) return;
+    if (!academicEnabled || state.displayMode !== 'academic') {
+      if (!academicEnabled && academicDisabledReason) {
+        note.hidden = false;
+        note.textContent = academicDisabledReason;
+      } else {
+        note.hidden = true;
+        note.textContent = '';
+      }
+      if (scope) { scope.hidden = true; scope.textContent = ''; }
+      return;
+    }
+    note.hidden = false;
+    var newly = Object.keys(academicNewlyConnectedIds).length;
+    note.textContent = 'アカデミック表示: 通常 ' + DATA.reactions.length + ' 反応に、大学レベルの追加反応 ' +
+      academicReactions.length + ' 件を加えた全 ' + academicAll.length + ' 反応を扱います。通常は孤立していた物質のうち ' +
+      newly + ' 件が学術反応で新たにつながっています（この配置自体は 6 島のまま変えません）。';
+    if (scope) {
+      scope.hidden = false;
+      scope.textContent = 'アカデミック表示では、通常は孤立していた物質のうち学術反応でつながったものを「学術接続」として示します。' +
+        '未接続のままの物質は「生成しない」という意味ではありません。';
+    }
+  }
+
+  function modeHasEntity(kind, id) {
+    if (!kind || !id) return false;
+    if (kind === 'compound') return !!compInfo.get(id);
+    if (kind === 'reaction') {
+      // 学術専用反応は通常モードには存在しない（切替時にカードを閉じる）。
+      if (state.displayMode === 'academic') return !!(normalReactionById[id] || academicReactionById[id]);
+      return !!normalReactionById[id];
+    }
+    if (kind === 'class' || kind === 'class-edge') return !!classNodeById[id] || !!classEdgeById[id];
+    if (kind === 'aromatic' || kind === 'aromatic-edge') return !!aromaticNodeById[id] || !!aromaticEdgeById[id];
+    return false;
+  }
+
+  function setDisplayMode(next, opts) {
+    opts = opts || {};
+    if (next === 'academic' && !academicEnabled) return;
+    if (next === state.displayMode) return;
+    var logical = state.selectedKind ? { kind: state.selectedKind, id: state.selectedId || state.selectedEdge } : null;
+    var cardOpen = !cardEl.hidden;
+    closeEquationDialog(false);
+    closePositionPopover(false);
+    state.displayMode = next;
+    document.body.classList.toggle('is-academic-mode', next === 'academic');
+    if (next !== 'academic') drawerAcademicOnly = false;
+    refreshLists();
+    syncCounts();
+    updateModeButtons();
+    updateAcademicNotice();
+    renderAcademicOverlay(null);
+    applyAboutSearch(searchEl ? searchEl.value : '');
+    var keep = logical && modeHasEntity(logical.kind, logical.id);
+    if (keep) {
+      if (logical.kind === 'compound') selectNode(logical.id, { noHistory: true });
+      else if (logical.kind === 'reaction') openCard('reaction', displayIdFor(findReaction(logical.id).id));
+      else selectSpecial(logical.kind, logical.id);
+    } else if (cardOpen) {
+      closeCard(false);
+    }
+    if (opts.fit !== false) scheduleViewBadge();
+  }
+
+  function readModeParam(search) {
+    var raw = String(search == null ? '' : search);
+    var value;
+    try { value = new URLSearchParams(raw.charAt(0) === '?' ? raw.slice(1) : raw).get('mode'); }
+    catch (e) { return null; }
+    return value === 'academic' ? 'academic' : null;
+  }
+
+  /* ------------------------------------------------------------------
+   * 現在位置ポップオーバー
+   * ------------------------------------------------------------------ */
+  function openPositionPopover() {
+    if (!positionPopover) return;
+    positionPopover.hidden = false;
+    if (positionTrigger) positionTrigger.setAttribute('aria-expanded', 'true');
+    try { positionPopover.focus({ preventScroll: true }); } catch (e) { positionPopover.focus(); }
+  }
+  function closePositionPopover(restore) {
+    if (!positionPopover || positionPopover.hidden) return;
+    positionPopover.hidden = true;
+    if (positionTrigger) {
+      positionTrigger.setAttribute('aria-expanded', 'false');
+      if (restore) positionTrigger.focus({ preventScroll: true });
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * 初期フォーカス（?focus= の厳密検証）
+   * ------------------------------------------------------------------ */
+  function readFocusParam(search) {
+    var raw = String(search == null ? '' : search);
+    var focus;
+    try { focus = new URLSearchParams(raw.charAt(0) === '?' ? raw.slice(1) : raw).get('focus'); }
+    catch (e) { return null; }
+    if (focus == null) return null;
+    if (!focus.length || focus.length > FOCUS_PARAM_MAX) return null;
+    return focus;
+  }
+  // 収録済みの物質 ID だけを受け付ける（__proto__ / constructor 等を除外）。
+  function ownsCompoundId(id) {
+    return typeof id === 'string' && Object.prototype.hasOwnProperty.call(fullById, id);
+  }
+
+  function applyInitialFocus() {
+    var id = readFocusParam(window.location ? window.location.search : '');
+    if (!id || !ownsCompoundId(id)) return false;
+    if (nodeById.has(id)) {
+      if (nodeById.get(id).tier !== 'primary') setMode('all', true);
+      focusNode(id, { noHistory: true });
+    } else {
+      selectNode(id, { noHistory: true });
+    }
+    return true;
+  }
 
   /* ------------------------------------------------------------------
    * 初期化
    * ------------------------------------------------------------------ */
-  state.mode = 'all';
-  state.theme = currentTheme();
-  syncThemeButtons(state.theme);
-  applyModeVisibility();
-  requestAnimationFrame(function () {
-    fitAll();
-    var focus = null;
-    try { focus = new URL(location.href).searchParams.get('focus'); } catch (e) { /* noop */ }
-    if (focus && compInfo.has(focus)) {
-      if (nodeById.has(focus)) {
-        var n = nodeById.get(focus);
-        if (n.tier !== 'primary') setMode('all', true);
-        setTimeout(function () { focusNode(focus); }, 120);
-      } else {
-        setTimeout(function () { selectNode(focus); }, 120);
-      }
+  function init() {
+    initAcademicData();
+    // 学術反応をもつ 6 島ノードに控えめなマークを付ける（表示はモード時のみ）。
+    MAP.nodes.forEach(function (n) {
+      if (academicHasIds[n.id] && nodeEls[n.id]) nodeEls[n.id].el.setAttribute('data-has-academic', '1');
+    });
+    buildSpecialMaps();
+    buildIslandbar();
+    buildNotice();
+    buildStates();
+    buildRegionLegend();
+    buildLists();
+
+    state.displayMode = 'normal';
+    document.body.classList.remove('is-academic-mode');
+    state.theme = currentTheme();
+    syncThemeButtons(state.theme);
+    syncCounts();
+    updateModeButtons();
+    updateAcademicNotice();
+    applyModeVisibility();
+
+    // 表示モードのボタン
+    var normalBtn = document.getElementById('rp-mode-normal');
+    var acadBtn = document.getElementById('rp-mode-academic');
+    if (normalBtn) normalBtn.addEventListener('click', function () { setDisplayMode('normal'); });
+    if (acadBtn) acadBtn.addEventListener('click', function () { setDisplayMode('academic'); });
+
+    // 特別図ジャンプ
+    var classJump = document.getElementById('rp-classmap-jump');
+    if (classJump) {
+      if (!specialLayout['class']) classJump.hidden = true;
+      else classJump.addEventListener('click', function () { fitSpecialMap('class'); });
     }
-  });
+    var aromJump = document.getElementById('rp-aromap-jump');
+    if (aromJump) {
+      if (!specialLayout.aromatic) aromJump.hidden = true;
+      else aromJump.addEventListener('click', function () { fitSpecialMap('aromatic'); });
+    }
+
+    // about / eq dialog / position
+    if (aboutButton && aboutEl) aboutButton.addEventListener('click', openAbout);
+    if (aboutClose && aboutEl) aboutClose.addEventListener('click', function () { closeAbout(); });
+    if (eqDialogEl) {
+      eqDialogEl.addEventListener('close', onEquationDialogClose);
+      if (eqDialogClose) eqDialogClose.addEventListener('click', function () { closeEquationDialog(true); });
+    }
+    if (positionTrigger && positionPopover) {
+      positionTrigger.addEventListener('click', function () {
+        if (positionPopover.hidden) openPositionPopover();
+        else closePositionPopover(true);
+      });
+    }
+
+    // ドロワーのフィルタに学術接続トグルを追加
+    var filterEl = drawerEl.querySelector('.drawer__filter');
+    if (filterEl) {
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'drawer__acad';
+      toggle.setAttribute('data-drawer-academic', '1');
+      toggle.setAttribute('aria-pressed', 'false');
+      toggle.textContent = '学術接続のみ';
+      toggle.addEventListener('click', function () {
+        drawerAcademicOnly = !drawerAcademicOnly;
+        toggle.classList.toggle('is-active', drawerAcademicOnly);
+        toggle.setAttribute('aria-pressed', drawerAcademicOnly ? 'true' : 'false');
+        renderDrawer();
+      });
+      filterEl.appendChild(toggle);
+    }
+
+    requestAnimationFrame(function () {
+      fitAll();
+      // URL の ?mode=academic は有効な学術データがあるときだけ受け付ける。
+      if (academicEnabled && readModeParam(window.location ? window.location.search : '') === 'academic') {
+        setDisplayMode('academic', { fit: false });
+        fitAll();
+      }
+      setTimeout(applyInitialFocus, 120);
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
+

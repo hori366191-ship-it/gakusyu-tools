@@ -3,26 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>有機反応マップ 完全構造式 6島マップ</title>
-<meta name="description" content="高校有機化学の158物質・162反応を完全構造式つきでたどる6島マップ。">
+<title>有機反応マップ 完全構造式 6島マップ（試験版）</title>
+<meta name="description" content="高校有機化学の158物質・162反応を完全構造式つきでたどる6島マップ。官能基変換の一般図と芳香族の反応経路、大学レベルの追加反応も同じ画面で読めます。">
 <link rel="icon" href="../favicon.svg">
 <script src="../../themes/theme.js"></script>
 <link rel="stylesheet" href="../../themes/pop.css">
 <link rel="stylesheet" href="../../themes/forest.css">
 <link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="../structure.css">
 </head>
 <body>
+<a class="rp-skip" href="#stage">地図へスキップ</a>
 <div class="app">
   <header class="topbar">
     <div class="brand">
       <span class="brand__title">有機反応マップ</span>
       <span class="brand__sub">完全構造式</span>
+      <span class="brand__pill">試験版</span>
     </div>
 
     <div class="searchbox">
       <label class="searchbox__label" for="search">検索</label>
       <input id="search" class="searchbox__input" type="search" autocomplete="off" spellcheck="false"
         placeholder="物質名・示性式・分子式（全 427）" aria-label="物質を検索">
+      <span class="searchbox__status" id="search-status" role="status" aria-live="polite"></span>
       <div class="results" id="results" hidden></div>
     </div>
 
@@ -36,6 +40,10 @@
         <button type="button" class="btn" data-act="mode-primary" aria-pressed="false">主要 88</button>
         <button type="button" class="btn is-active" data-act="mode-all" aria-pressed="true">すべて 158</button>
       </div>
+      <div class="seg" role="group" aria-label="表示モード">
+        <button type="button" class="btn" id="rp-mode-normal" aria-pressed="true">通常</button>
+        <button type="button" class="btn" id="rp-mode-academic" aria-pressed="false" disabled>アカデミック</button>
+      </div>
       <div class="seg" role="group" aria-label="未接続一覧">
         <button type="button" class="btn" data-act="drawer">未接続 269</button>
       </div>
@@ -48,7 +56,11 @@
 
     <nav class="topbar__links" aria-label="関連リンク">
       <a class="topbar__link" href="../">従来の地図</a>
-      <a class="topbar__link" href="../../app10/">ビルダー</a>
+      <a class="topbar__link" href="../../app10/">有機化学ビルダー</a>
+      <a class="topbar__link" href="../../app10/ledger.html">収録台帳</a>
+      <a class="topbar__link" href="../../credits.html">クレジット</a>
+      <button type="button" class="topbar__link topbar__link--button" id="rp-about-open"
+        aria-haspopup="dialog" aria-controls="rp-about">このアプリについて</button>
     </nav>
   </header>
 
@@ -58,13 +70,31 @@
     <div class="world" id="world">
       <div class="layer layer--islands" id="islands" aria-hidden="true"></div>
       <svg class="layer layer--wires wires" id="wires" aria-hidden="true" focusable="false"></svg>
+      <svg class="special-maps" id="special-maps" aria-label="官能基変換の一般図と芳香族の反応経路"></svg>
+      <svg class="academic-overlay" id="academic-overlay" aria-hidden="true" focusable="false"></svg>
       <div class="layer layer--chips" id="chips"></div>
       <div class="layer layer--nodes" id="nodes"></div>
       <div class="layer layer--labels" id="labels" aria-hidden="true"></div>
     </div>
+    <div class="backbar" id="backbar" hidden></div>
+    <div class="specialnav" aria-label="特別図へのジャンプ">
+      <button type="button" class="specialnav__btn" id="rp-classmap-jump">官能基変換の一般図へ</button>
+      <button type="button" class="specialnav__btn" id="rp-aromap-jump">芳香族の反応経路へ</button>
+    </div>
+    <div class="rp-position" id="rp-position">
+      <button type="button" class="viewbadge rp-position__trigger" id="rp-position-trigger"
+        aria-expanded="false" aria-controls="rp-position-popover">
+        <span id="viewbadge">全体表示</span>
+      </button>
+      <div class="rp-position__popover" id="rp-position-popover" role="region" aria-label="現在位置の全文" tabindex="-1" hidden>
+        <p class="rp-position__full" id="rp-position-full"></p>
+        <p class="rp-position__full-note" id="rp-position-full-note"></p>
+      </div>
+      <span class="rp-position__live" id="rp-position-live" role="status" aria-live="polite"></span>
+    </div>
   </main>
 
-  <aside class="card" id="card" hidden aria-live="polite" aria-label="詳細"></aside>
+  <aside class="card" id="card" role="dialog" aria-label="物質・反応の詳細" hidden aria-live="polite"></aside>
 
   <div class="drawer" id="drawer" hidden aria-label="未接続物質一覧">
     <div class="drawer__scrim" data-drawer-close></div>
@@ -84,8 +114,90 @@
   </div>
 </div>
 
+<dialog class="rp-about" id="rp-about" aria-labelledby="rp-about-title">
+  <div class="rp-about__bar">
+    <h2 class="rp-about__title" id="rp-about-title">このアプリについて</h2>
+    <button type="button" class="rp-about__close" id="rp-about-close">閉じる</button>
+  </div>
+  <div class="rp-about__body">
+
+  <div class="rp-notice" id="rp-data-notice">
+    <p><strong>試験版です。</strong><span id="rp-data-summary">収録データを確認中…</span></p>
+    <p class="rp-notice__sub" id="rp-data-note"></p>
+  </div>
+  <p class="rp-notice__sub rp-academic-note" id="rp-academic-note" hidden></p>
+
+  <section class="rp-list" id="rp-list" aria-labelledby="rp-list-title" tabindex="-1">
+    <div class="rp-list__head">
+      <h2 id="rp-list-title">物質と反応の一覧</h2>
+      <p class="rp-list__status" id="rp-list-status" role="status" aria-live="polite"></p>
+    </div>
+    <div id="rp-list-results" class="rp-list__results" hidden></div>
+    <div id="rp-list-all" class="rp-list__all"></div>
+  </section>
+
+  <section class="rp-info" aria-label="状態区分と注意">
+    <div class="rp-info__block">
+      <h2>状態の区別</h2>
+      <dl class="rp-states" id="rp-states"></dl>
+      <p>判断できないものは「未確認」に置き、「不可能」「生成しない」とは表示しません。物質だけを収録した孤立ノードも、未確認として表示します。</p>
+      <p id="rp-academic-scope" hidden></p>
+    </div>
+    <div class="rp-info__block">
+      <h2>データと検証</h2>
+      <p>物質名・示性式・分類・ID とビルダーの focus 経路は、有機化学ビルダーの公開データからオフラインで抽出しました。地図が実行時にビルダーの実装を読み込むことはありません。</p>
+      <p>反応は独自データとして持ち、個別例として資料本文で確認できたものと、高校化学の一般則を既存の物質に適用した経路を区別して収録します。どちらも根拠を確認できなかった反応は公開データに含めません。</p>
+      <p>構造図は有機化学ビルダーの登録済み構造データからオフラインで抽出し、app11内の描画器で表示しています。反応メモなどの自由文は取り込んでいません。</p>
+      <p id="rp-classmap-note"></p>
+      <p id="rp-aromap-note"></p>
+      <p id="rp-scope-note"></p>
+      <p id="rp-data-note-long"></p>
+      <p>学習に必要な触媒・温度などの条件は記載しますが、試薬量・濃度・具体的な操作手順・装置の使い方は扱いません。</p>
+    </div>
+    <div class="rp-info__block">
+      <h2>図の読み方</h2>
+      <ul class="rp-legend" aria-label="地図の凡例">
+        <li><span class="rp-legend__key rp-legend__key--node"></span>物質（四角）</li>
+        <li><span class="rp-legend__key rp-legend__key--hub"></span>主要物質</li>
+        <li><span class="rp-legend__key rp-legend__key--primary"></span>主要経路（太い実線）</li>
+        <li><span class="rp-legend__key rp-legend__key--secondary"></span>補助経路（細い点線）</li>
+        <li><span class="rp-legend__key rp-legend__key--academic"></span>アカデミック（大学レベルの追加経路）</li>
+        <li><span class="rp-legend__key rp-legend__key--pending"></span>確認済みの経路がない物質（破線の枠）</li>
+      </ul>
+      <ul class="rp-region-legend" id="rp-region-legend" aria-label="分野の色"></ul>
+      <p>四角は物質、反応名の位置が反応です。四角の上端の色帯が分野を表します。太い実線は入試を想定した主要系列、細い点線は同族体・組合せ・代表系列と重なる補助経路です。反応名の位置で線が合流し、生成物へ向かう矢印をたどると、どの物質からどの物質へ進むかが分かります。矢印は生成物側だけに付きます。選択中の反応は太さと色で強調し、主要／補助の区別は変えません。</p>
+      <p>地図の下帯には、12分類の「官能基変換の一般図」と17物質の「芳香族の反応経路」を独立して置いています。どちらも個別物質の反応ではなく、分類・反応型の一般化です。</p>
+      <p>模式図は原子団・結合の変化を示す図で、電子の動きを示す機構図とは区別しています。この地図に機構図は収録していません。</p>
+    </div>
+  </section>
+
+  <footer class="rp-footer">
+    <p><a href="../../app10/">有機化学ビルダー</a> ・ <a href="../../app10/ledger.html">収録台帳</a> ・ <a href="../../credits.html">クレジット</a></p>
+    <p id="rp-data-status">収録データを確認中…</p>
+    <p>このアプリは物質と反応のつながりを学ぶための教材であり、実際の合成・実験の手順を示すものではありません。危険性の判断には最新の安全データシートや専門家の助言を確認してください。</p>
+  </footer>
+
+  </div>
+</dialog>
+
+<dialog class="rp-eq-dialog" id="rp-eq-dialog" aria-labelledby="rp-eq-dialog-title">
+  <div class="rp-eq-dialog__bar">
+    <h2 class="rp-eq-dialog__title" id="rp-eq-dialog-title">反応式</h2>
+    <button type="button" class="rp-eq-dialog__close" id="rp-eq-dialog-close">閉じる</button>
+  </div>
+  <div class="rp-eq-dialog__body" id="rp-eq-dialog-body"></div>
+</dialog>
+
+<noscript>
+  <p style="padding:20px;text-align:center">このアプリはJavaScriptを有効にすると利用できます。</p>
+</noscript>
+
 <script src="../data.js"></script>
+<script src="../academic-data.js"></script>
+<script src="../reaction-groups.js"></script>
+<script src="../map-core.js"></script>
 <script src="../../shared/organic-structure.js"></script>
+<script src="../structure-draw.js"></script>
 <script src="./structures-core.js"></script>
 <script src="./structures-arom-poly.js"></script>
 <script src="./structures-sec-core.js"></script>

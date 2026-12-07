@@ -5,7 +5,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   return {
  "meta": {
-  "version": "2026-12-08.2",
+  "version": "2026-12-08.3",
   "compoundCount": 427,
   "connectedCount": 158,
   "isolatedCount": 269,
@@ -2543,8 +2543,12 @@
      176
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 138,
+    "y": 231,
+    "anchor": "middle"
+   },
+   "label": "水和",
    "type": "hydration",
    "lane": 0,
    "reactionIds": [
@@ -2597,8 +2601,12 @@
      176
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 438,
+    "y": 231,
+    "anchor": "middle"
+   },
+   "label": "水和",
    "type": "hydration",
    "lane": 0,
    "reactionIds": [
@@ -2651,8 +2659,12 @@
      286
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1024,
+    "y": 231,
+    "anchor": "middle"
+   },
+   "label": "還元",
    "type": "reduction",
    "lane": -14,
    "reactionIds": [
@@ -2676,8 +2688,12 @@
      176
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1052,
+    "y": 231,
+    "anchor": "middle"
+   },
+   "label": "酸化",
    "type": "oxidation",
    "lane": 14,
    "reactionIds": [
@@ -2762,8 +2778,12 @@
      286
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1531.5,
+    "y": 231,
+    "anchor": "middle"
+   },
+   "label": "エステル化",
    "type": "esterification",
    "lane": -14,
    "reactionIds": [
@@ -2787,8 +2807,12 @@
      176
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1361,
+    "y": 247,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": 14,
    "reactionIds": [
@@ -2812,8 +2836,12 @@
      528
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 447,
+    "y": 473,
+    "anchor": "middle"
+   },
+   "label": "水素付加",
    "type": "hydrogenation",
    "lane": 0,
    "reactionIds": [
@@ -2925,8 +2953,12 @@
      528
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1024,
+    "y": 473,
+    "anchor": "middle"
+   },
+   "label": "脱離",
    "type": "elimination",
    "lane": -14,
    "reactionIds": [
@@ -2950,8 +2982,12 @@
      418
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1052,
+    "y": 473,
+    "anchor": "middle"
+   },
+   "label": "水和",
    "type": "hydration",
    "lane": 14,
    "reactionIds": [
@@ -3004,8 +3040,12 @@
      528
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1638,
+    "y": 473,
+    "anchor": "middle"
+   },
+   "label": "分解",
    "type": "decomposition",
    "lane": 0,
    "reactionIds": [
@@ -3087,8 +3127,12 @@
      660
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1047,
+    "y": 715,
+    "anchor": "middle"
+   },
+   "label": "水素付加",
    "type": "hydrogenation",
    "lane": 0,
    "reactionIds": [
@@ -3112,8 +3156,12 @@
      770
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1656,
+    "y": 715,
+    "anchor": "middle"
+   },
+   "label": "ラジカル置換",
    "type": "radical-substitution",
    "lane": 0,
    "reactionIds": [
@@ -3137,8 +3185,12 @@
      902
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 147,
+    "y": 957,
+    "anchor": "middle"
+   },
+   "label": "金属反応",
    "type": "metal-reaction",
    "lane": 0,
    "reactionIds": [
@@ -3162,8 +3214,12 @@
      902
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 438,
+    "y": 957,
+    "anchor": "middle"
+   },
+   "label": "酸化",
    "type": "oxidation",
    "lane": 0,
    "reactionIds": [
@@ -3245,8 +3301,12 @@
      1012
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1018,
+    "y": 957,
+    "anchor": "middle"
+   },
+   "label": "沈殿",
    "type": "precipitation",
    "lane": 0,
    "reactionIds": [
@@ -3300,8 +3360,12 @@
      1254
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1338,
+    "y": 1199,
+    "anchor": "middle"
+   },
+   "label": "付加",
    "type": "addition",
    "lane": 0,
    "reactionIds": [
@@ -3325,8 +3389,12 @@
      1254
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1624,
+    "y": 1199,
+    "anchor": "middle"
+   },
+   "label": "酸化",
    "type": "oxidation",
    "lane": -14,
    "reactionIds": [
@@ -3350,8 +3418,12 @@
      1144
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1652,
+    "y": 1199,
+    "anchor": "middle"
+   },
+   "label": "還元",
    "type": "reduction",
    "lane": 14,
    "reactionIds": [
@@ -3375,8 +3447,12 @@
      1386
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1038,
+    "y": 1441,
+    "anchor": "middle"
+   },
+   "label": "酸化",
    "type": "oxidation",
    "lane": 0,
    "reactionIds": [
@@ -3516,8 +3592,12 @@
      286
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1940,
+    "y": 231,
+    "anchor": "middle"
+   },
+   "label": "中和",
    "type": "neutralization",
    "lane": -14,
    "reactionIds": [
@@ -3541,8 +3621,12 @@
      176
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1968,
+    "y": 231,
+    "anchor": "middle"
+   },
+   "label": "中和",
    "type": "neutralization",
    "lane": 14,
    "reactionIds": [
@@ -3595,8 +3679,12 @@
      286
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 3440,
+    "y": 231,
+    "anchor": "middle"
+   },
+   "label": "縮合",
    "type": "condensation",
    "lane": -14,
    "reactionIds": [
@@ -3620,8 +3708,12 @@
      176
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 3477,
+    "y": 231,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": 14,
    "reactionIds": [
@@ -3674,8 +3766,12 @@
      418
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1954,
+    "y": 473,
+    "anchor": "middle"
+   },
+   "label": "酸化",
    "type": "oxidation",
    "lane": 0,
    "reactionIds": [
@@ -3728,8 +3824,12 @@
      528
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 2554,
+    "y": 473,
+    "anchor": "middle"
+   },
+   "label": "置換",
    "type": "substitution",
    "lane": 0,
    "reactionIds": [
@@ -3840,8 +3940,12 @@
      770
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 2540,
+    "y": 715,
+    "anchor": "middle"
+   },
+   "label": "中和",
    "type": "neutralization",
    "lane": -14,
    "reactionIds": [
@@ -3865,8 +3969,12 @@
      660
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 2568,
+    "y": 715,
+    "anchor": "middle"
+   },
+   "label": "中和",
    "type": "neutralization",
    "lane": 14,
    "reactionIds": [
@@ -3977,8 +4085,12 @@
      770
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 3153.5,
+    "y": 715,
+    "anchor": "middle"
+   },
+   "label": "エステル化",
    "type": "esterification",
    "lane": -14,
    "reactionIds": [
@@ -4002,8 +4114,12 @@
      660
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 3177,
+    "y": 731,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": 14,
    "reactionIds": [
@@ -4085,8 +4201,12 @@
      902
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 2554,
+    "y": 957,
+    "anchor": "middle"
+   },
+   "label": "置換",
    "type": "substitution",
    "lane": 0,
    "reactionIds": [
@@ -4110,8 +4230,12 @@
      902
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 2854,
+    "y": 957,
+    "anchor": "middle"
+   },
+   "label": "酸化",
    "type": "oxidation",
    "lane": 0,
    "reactionIds": [
@@ -4135,8 +4259,12 @@
      1012
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 3454,
+    "y": 957,
+    "anchor": "middle"
+   },
+   "label": "脱離",
    "type": "elimination",
    "lane": 0,
    "reactionIds": [
@@ -4189,8 +4317,12 @@
      1144
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 2563,
+    "y": 1199,
+    "anchor": "middle"
+   },
+   "label": "ジアゾ化",
    "type": "diazotization",
    "lane": 0,
    "reactionIds": [
@@ -4214,8 +4346,12 @@
      1144
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 3167.5,
+    "y": 1199,
+    "anchor": "middle"
+   },
+   "label": "芳香族置換",
    "type": "aromatic-substitution",
    "lane": 0,
    "reactionIds": [
@@ -4384,8 +4520,12 @@
      418
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 3783.5,
+    "y": 473,
+    "anchor": "middle"
+   },
+   "label": "エステル化",
    "type": "esterification",
    "lane": 0,
    "reactionIds": [
@@ -4409,8 +4549,12 @@
      418
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 4070,
+    "y": 473,
+    "anchor": "middle"
+   },
+   "label": "中和",
    "type": "neutralization",
    "lane": 0,
    "reactionIds": [
@@ -4492,8 +4636,12 @@
      528
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 4665,
+    "y": 473,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": -14,
    "reactionIds": [
@@ -4517,8 +4665,12 @@
      418
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 4697.5,
+    "y": 489,
+    "anchor": "middle"
+   },
+   "label": "エステル化",
    "type": "esterification",
    "lane": 14,
    "reactionIds": [
@@ -4542,8 +4694,12 @@
      418
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 5270,
+    "y": 473,
+    "anchor": "middle"
+   },
+   "label": "中和",
    "type": "neutralization",
    "lane": 0,
    "reactionIds": [
@@ -4742,8 +4898,12 @@
      770
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 4669.5,
+    "y": 715,
+    "anchor": "middle"
+   },
+   "label": "エステル化",
    "type": "esterification",
    "lane": -14,
    "reactionIds": [
@@ -4767,8 +4927,12 @@
      660
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 4688.5,
+    "y": 731,
+    "anchor": "middle"
+   },
+   "label": "けん化",
    "type": "saponification",
    "lane": 14,
    "reactionIds": [
@@ -4909,8 +5073,12 @@
      1012
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 4665,
+    "y": 957,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": -14,
    "reactionIds": [
@@ -4934,8 +5102,12 @@
      902
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 4697.5,
+    "y": 973,
+    "anchor": "middle"
+   },
+   "label": "エステル化",
    "type": "esterification",
    "lane": 14,
    "reactionIds": [
@@ -4988,8 +5160,12 @@
      1994
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 447,
+    "y": 2049,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": 0,
    "reactionIds": [
@@ -5013,8 +5189,12 @@
      1994
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 738,
+    "y": 2049,
+    "anchor": "middle"
+   },
+   "label": "還元",
    "type": "reduction",
    "lane": 0,
    "reactionIds": [
@@ -5038,8 +5218,12 @@
      1994
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1038,
+    "y": 2049,
+    "anchor": "middle"
+   },
+   "label": "置換",
    "type": "substitution",
    "lane": 0,
    "reactionIds": [
@@ -5063,8 +5247,12 @@
      2236
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 147,
+    "y": 2291,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": 0,
    "reactionIds": [
@@ -5146,8 +5334,12 @@
      2236
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 747,
+    "y": 2291,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": 0,
    "reactionIds": [
@@ -5171,8 +5363,12 @@
      2346
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1038,
+    "y": 2291,
+    "anchor": "middle"
+   },
+   "label": "置換",
    "type": "substitution",
    "lane": 0,
    "reactionIds": [
@@ -5225,8 +5421,12 @@
      2104
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 1954,
+    "y": 2049,
+    "anchor": "middle"
+   },
+   "label": "酸化",
    "type": "oxidation",
    "lane": 0,
    "reactionIds": [
@@ -5308,8 +5508,12 @@
      2346
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 2249,
+    "y": 2291,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": -14,
    "reactionIds": [
@@ -5333,8 +5537,12 @@
      2236
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 2277,
+    "y": 2307,
+    "anchor": "middle"
+   },
+   "label": "ペプチド",
    "type": "peptide-bond",
    "lane": 14,
    "reactionIds": [
@@ -5358,8 +5566,12 @@
      2346
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 2549,
+    "y": 2291,
+    "anchor": "middle"
+   },
+   "label": "ペプチド",
    "type": "peptide-bond",
    "lane": -14,
    "reactionIds": [
@@ -5383,8 +5595,12 @@
      2236
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 2577,
+    "y": 2307,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": 14,
    "reactionIds": [
@@ -5611,8 +5827,12 @@
      2104
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 5279,
+    "y": 2049,
+    "anchor": "middle"
+   },
+   "label": "加水分解",
    "type": "hydrolysis",
    "lane": 0,
    "reactionIds": [
@@ -5694,8 +5914,12 @@
      2346
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 5270,
+    "y": 2291,
+    "anchor": "middle"
+   },
+   "label": "縮合",
    "type": "condensation",
    "lane": 0,
    "reactionIds": [
@@ -5893,8 +6117,12 @@
      2720
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 5274.5,
+    "y": 2775,
+    "anchor": "middle"
+   },
+   "label": "縮重合",
    "type": "condensation-polymerization",
    "lane": 0,
    "reactionIds": [
@@ -5977,8 +6205,12 @@
      3072
     ]
    ],
-   "labelPos": null,
-   "label": "",
+   "labelPos": {
+    "x": 4974.5,
+    "y": 3017,
+    "anchor": "middle"
+   },
+   "label": "縮重合",
    "type": "condensation-polymerization",
    "lane": 0,
    "reactionIds": [
@@ -5995,12 +6227,14 @@
    "x": 926,
    "y": 664,
    "w": 74,
-   "h": 16,
-   "label": "→ 1,2-ジブ",
+   "h": 18,
+   "label": "→ 1,2-ジBrエタン",
    "reactionIds": [
     "ethene-bromine-addition"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:ethene>ethanal",
@@ -6009,26 +6243,30 @@
    "x": 1036,
    "y": 664,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ エタナール",
    "reactionIds": [
     "ethene-wacker-oxidation"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:ethene>polyethylene",
    "from": "ethene",
    "targetId": "polyethylene",
    "x": 926,
-   "y": 681,
+   "y": 684,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ ポリエチレン",
    "reactionIds": [
     "ethene-polymerization"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:ethyne>1,2-dibromoethene",
@@ -6037,12 +6275,14 @@
    "x": 926,
    "y": 906,
    "w": 74,
-   "h": 16,
-   "label": "→ 1,2-ジブ",
+   "h": 18,
+   "label": "→ 1,2-ジBrエテン",
    "reactionIds": [
     "ethyne-bromine-addition"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:ethyne>ethanal",
@@ -6051,68 +6291,78 @@
    "x": 1036,
    "y": 906,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ エタナール",
    "reactionIds": [
     "alkyne-hydration-ethyne-ethanal"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:ethyne>ethane",
    "from": "ethyne",
    "targetId": "ethane",
    "x": 926,
-   "y": 923,
+   "y": 926,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ エタン",
    "reactionIds": [
     "ethyne-full-hydrogenation"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:ethyne>polyacetylene",
    "from": "ethyne",
    "targetId": "polyacetylene",
    "x": 1036,
-   "y": 923,
+   "y": 926,
    "w": 74,
-   "h": 16,
-   "label": "→ ポリアセチレ",
+   "h": 18,
+   "label": "→ ポリアセチレン",
    "reactionIds": [
     "polyacetylene-polymerization"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:ethyne>vinyl-acetate",
    "from": "ethyne",
    "targetId": "vinyl-acetate",
    "x": 926,
-   "y": 940,
+   "y": 946,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸ビニル",
    "reactionIds": [
     "ethyne-acetic-acid-vinyl-acetate"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:ethyne>vinyl-chloride",
    "from": "ethyne",
    "targetId": "vinyl-chloride",
    "x": 1036,
-   "y": 940,
+   "y": 946,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 塩化ビニル",
    "reactionIds": [
     "ethyne-hydrogen-chloride"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:ethanol>acetic-acid",
@@ -6121,13 +6371,15 @@
    "x": 926,
    "y": 422,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸",
    "reactionIds": [
     "ethanol-oxidation-acetic",
     "ethanol-dichromate-oxidation-acetic-acid"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:ethanol>ethyl-butyrate",
@@ -6136,54 +6388,62 @@
    "x": 1036,
    "y": 422,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酪酸エチル",
    "reactionIds": [
     "butanoic-acid-ethanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:ethanol>ethyl-formate",
    "from": "ethanol",
    "targetId": "ethyl-formate",
    "x": 926,
-   "y": 439,
+   "y": 442,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ ギ酸エチル",
    "reactionIds": [
     "formic-acid-ethanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:ethanol>ethyl-propionate",
    "from": "ethanol",
    "targetId": "ethyl-propionate",
    "x": 1036,
-   "y": 439,
+   "y": 442,
    "w": 74,
-   "h": 16,
-   "label": "→ プロピオン酸",
+   "h": 18,
+   "label": "→ プロピオン酸Et",
    "reactionIds": [
     "propionic-acid-ethanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:ethanol>sodium-ethoxide",
    "from": "ethanol",
    "targetId": "sodium-ethoxide",
    "x": 926,
-   "y": 456,
+   "y": 462,
    "w": 74,
-   "h": 16,
-   "label": "→ ナトリウムエ",
+   "h": 18,
+   "label": "→ ナトリウムエトキシド",
    "reactionIds": [
     "ethanol-sodium"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:acetic-acid>butyl-acetate",
@@ -6192,12 +6452,14 @@
    "x": 1226,
    "y": 180,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸ブチル",
    "reactionIds": [
     "acetic-acid-butanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:acetic-acid>isoamyl-acetate",
@@ -6206,69 +6468,79 @@
    "x": 1336,
    "y": 180,
    "w": 74,
-   "h": 16,
-   "label": "→ 酢酸イソアミ",
+   "h": 18,
+   "label": "→ 酢酸イソアミル",
    "reactionIds": [
     "acetic-acid-isoamyl-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:acetic-acid>methyl-acetate",
    "from": "acetic-acid",
    "targetId": "methyl-acetate",
    "x": 1226,
-   "y": 197,
+   "y": 200,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸メチル",
    "reactionIds": [
     "acetic-acid-methanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:acetic-acid>sodium-acetate",
    "from": "acetic-acid",
    "targetId": "sodium-acetate",
    "x": 1336,
-   "y": 197,
+   "y": 200,
    "w": 74,
-   "h": 16,
-   "label": "→ 酢酸ナトリウ",
+   "h": 18,
+   "label": "→ 酢酸ナトリウム",
    "reactionIds": [
     "acetic-acid-neutralization",
     "acetic-acid-sodium-carbonate"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:acetic-acid>triacetin",
    "from": "acetic-acid",
    "targetId": "triacetin",
    "x": 1226,
-   "y": 214,
+   "y": 220,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ トリアセチン",
    "reactionIds": [
     "acetic-acid-glycerol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:acetic-acid>vinyl-acetate",
    "from": "acetic-acid",
    "targetId": "vinyl-acetate",
    "x": 1336,
-   "y": 214,
+   "y": 220,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸ビニル",
    "reactionIds": [
     "ethyne-acetic-acid-vinyl-acetate"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:methanol>dimethyl-oxalate",
@@ -6277,12 +6549,14 @@
    "x": 26,
    "y": 1148,
    "w": 74,
-   "h": 16,
-   "label": "→ シュウ酸ジメ",
+   "h": 18,
+   "label": "→ シュウ酸ジメチル",
    "reactionIds": [
     "oxalic-acid-methanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:methanol>methyl-acetate",
@@ -6291,54 +6565,62 @@
    "x": 136,
    "y": 1148,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸メチル",
    "reactionIds": [
     "acetic-acid-methanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:methanol>methyl-formate",
    "from": "methanol",
    "targetId": "methyl-formate",
    "x": 26,
-   "y": 1165,
+   "y": 1168,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ ギ酸メチル",
    "reactionIds": [
     "formic-acid-methanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:methanol>methyl-propionate",
    "from": "methanol",
    "targetId": "methyl-propionate",
    "x": 136,
-   "y": 1165,
+   "y": 1168,
    "w": 74,
-   "h": 16,
-   "label": "→ プロピオン酸",
+   "h": 18,
+   "label": "→ プロピオン酸Me",
    "reactionIds": [
     "propionic-acid-methanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:methanol>methyl-salicylate",
    "from": "methanol",
    "targetId": "methyl-salicylate",
    "x": 26,
-   "y": 1182,
+   "y": 1188,
    "w": 74,
-   "h": 16,
-   "label": "→ サリチル酸メ",
+   "h": 18,
+   "label": "→ サリチル酸メチル",
    "reactionIds": [
     "salicylic-acid-methyl-esterification"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:butan-1-ol>butyl-acetate",
@@ -6347,12 +6629,14 @@
    "x": 1526,
    "y": 1148,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸ブチル",
    "reactionIds": [
     "acetic-acid-butanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:3-methylbutan-1-ol>isoamyl-acetate",
@@ -6361,12 +6645,14 @@
    "x": 326,
    "y": 1390,
    "w": 74,
-   "h": 16,
-   "label": "→ 酢酸イソアミ",
+   "h": 18,
+   "label": "→ 酢酸イソアミル",
    "reactionIds": [
     "acetic-acid-isoamyl-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:formic-acid>ethyl-formate",
@@ -6375,12 +6661,14 @@
    "x": 326,
    "y": 906,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ ギ酸エチル",
    "reactionIds": [
     "formic-acid-ethanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:formic-acid>methyl-formate",
@@ -6389,12 +6677,14 @@
    "x": 436,
    "y": 906,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ ギ酸メチル",
    "reactionIds": [
     "formic-acid-methanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:propionic-acid>ethyl-propionate",
@@ -6403,12 +6693,14 @@
    "x": 926,
    "y": 1390,
    "w": 74,
-   "h": 16,
-   "label": "→ プロピオン酸",
+   "h": 18,
+   "label": "→ プロピオン酸Et",
    "reactionIds": [
     "propionic-acid-ethanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:propionic-acid>methyl-propionate",
@@ -6417,12 +6709,14 @@
    "x": 1036,
    "y": 1390,
    "w": 74,
-   "h": 16,
-   "label": "→ プロピオン酸",
+   "h": 18,
+   "label": "→ プロピオン酸Me",
    "reactionIds": [
     "propionic-acid-methanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:butanoic-acid>ethyl-butyrate",
@@ -6431,12 +6725,14 @@
    "x": 1526,
    "y": 1632,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酪酸エチル",
    "reactionIds": [
     "butanoic-acid-ethanol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": true
   },
   {
    "id": "chip:acetic-anhydride>acetanilide",
@@ -6445,12 +6741,14 @@
    "x": 1526,
    "y": 180,
    "w": 74,
-   "h": 16,
-   "label": "→ アセトアニリ",
+   "h": 18,
+   "label": "→ アセトアニリド",
    "reactionIds": [
     "aniline-acetic-anhydride"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:acetic-anhydride>aspirin",
@@ -6459,26 +6757,30 @@
    "x": 1636,
    "y": 180,
    "w": 74,
-   "h": 16,
-   "label": "→ アセチルサリ",
+   "h": 18,
+   "label": "→ アセチルサリチル酸",
    "reactionIds": [
     "salicylic-acid-acetylation"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:acetic-anhydride>cellulose-acetate",
    "from": "acetic-anhydride",
    "targetId": "cellulose-acetate",
    "x": 1526,
-   "y": 197,
+   "y": 200,
    "w": 74,
-   "h": 16,
-   "label": "→ セルロースア",
+   "h": 18,
+   "label": "→ セルロースアセテート",
    "reactionIds": [
     "cellulose-acetylation"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "sugar",
+   "isCrossIsland": true
   },
   {
    "id": "chip:propene>cumene",
@@ -6487,12 +6789,14 @@
    "x": 326,
    "y": 422,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ クメン",
    "reactionIds": [
     "benzene-propene-cumene"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:propene>polypropylene",
@@ -6501,12 +6805,14 @@
    "x": 436,
    "y": 422,
    "w": 74,
-   "h": 16,
-   "label": "→ ポリプロピレ",
+   "h": 18,
+   "label": "→ ポリプロピレン",
    "reactionIds": [
     "propene-polymerization"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:isobutene>2-chloro-2-methylpropane",
@@ -6515,12 +6821,14 @@
    "x": 26,
    "y": 1632,
    "w": 74,
-   "h": 16,
-   "label": "→ 2-クロロ-",
+   "h": 18,
+   "label": "→ 2-クロロ-2-メチルプロパン",
    "reactionIds": [
     "isobutene-hydrogen-chloride"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:isobutene>iir",
@@ -6529,12 +6837,14 @@
    "x": 136,
    "y": 1632,
    "w": 74,
-   "h": 16,
-   "label": "→ ブチルゴム",
+   "h": 18,
+   "label": "→ IIR",
    "reactionIds": [
     "iir-copolymerization"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:formaldehyde>melamine-resin",
@@ -6543,12 +6853,14 @@
    "x": 326,
    "y": 1148,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ メラミン樹脂",
    "reactionIds": [
     "melamine-resin-condensation"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:formaldehyde>phenol-resin",
@@ -6557,26 +6869,30 @@
    "x": 436,
    "y": 1148,
    "w": 74,
-   "h": 16,
-   "label": "→ フェノール樹",
+   "h": 18,
+   "label": "→ フェノール樹脂",
    "reactionIds": [
     "phenol-resin-condensation"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:formaldehyde>urea-resin",
    "from": "formaldehyde",
    "targetId": "urea-resin",
    "x": 326,
-   "y": 1165,
+   "y": 1168,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 尿素樹脂",
    "reactionIds": [
     "urea-resin-condensation"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:acetone>iodoform",
@@ -6585,12 +6901,14 @@
    "x": 26,
    "y": 180,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ ヨードホルム",
    "reactionIds": [
     "acetone-iodoform"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:aspirin>acetic-acid",
@@ -6599,12 +6917,14 @@
    "x": 3342,
    "y": 664,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸",
    "reactionIds": [
     "aspirin-hydrolysis"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:methyl-salicylate>methanol",
@@ -6613,12 +6933,14 @@
    "x": 3042,
    "y": 906,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ メタノール",
    "reactionIds": [
     "methyl-salicylate-hydrolysis"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:benzene>benzenesulfonic-acid",
@@ -6627,12 +6949,14 @@
    "x": 3042,
    "y": 1390,
    "w": 74,
-   "h": 16,
-   "label": "→ ベンゼンスル",
+   "h": 18,
+   "label": "→ ベンゼンスルホン酸",
    "reactionIds": [
     "benzene-sulfonation"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:benzene>cumene",
@@ -6641,26 +6965,30 @@
    "x": 3152,
    "y": 1390,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ クメン",
    "reactionIds": [
     "benzene-propene-cumene"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:benzene>cyclohexane",
    "from": "benzene",
    "targetId": "cyclohexane",
    "x": 3042,
-   "y": 1407,
+   "y": 1410,
    "w": 74,
-   "h": 16,
-   "label": "→ シクロヘキサ",
+   "h": 18,
+   "label": "→ シクロヘキサン",
    "reactionIds": [
     "arene-hydrogenation-benzene-cyclohexane"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:phenol>2,4,6-tribromophenol",
@@ -6669,12 +6997,14 @@
    "x": 2442,
    "y": 906,
    "w": 74,
-   "h": 16,
-   "label": "→ 2,4,6-",
+   "h": 18,
+   "label": "→ 2,4,6-トリブロモフェノール",
    "reactionIds": [
     "phenol-bromination"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:phenol>p-hydroxyazobenzene",
@@ -6683,54 +7013,62 @@
    "x": 2552,
    "y": 906,
    "w": 74,
-   "h": 16,
-   "label": "→ p-ヒドロキ",
+   "h": 18,
+   "label": "→ p-ヒドロキシアゾベンゼン",
    "reactionIds": [
     "diazonium-phenol-coupling"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:phenol>phenol-resin",
    "from": "phenol",
    "targetId": "phenol-resin",
    "x": 2442,
-   "y": 923,
+   "y": 926,
    "w": 74,
-   "h": 16,
-   "label": "→ フェノール樹",
+   "h": 18,
+   "label": "→ フェノール樹脂",
    "reactionIds": [
     "phenol-resin-condensation"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:phenol>phenolphthalein",
    "from": "phenol",
    "targetId": "phenolphthalein",
    "x": 2552,
-   "y": 923,
+   "y": 926,
    "w": 74,
-   "h": 16,
-   "label": "→ フェノールフ",
+   "h": 18,
+   "label": "→ フェノールフタレイン",
    "reactionIds": [
     "phenol-phthalein"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:phenol>phenyl-acetate",
    "from": "phenol",
    "targetId": "phenyl-acetate",
    "x": 2442,
-   "y": 940,
+   "y": 946,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸フェニル",
    "reactionIds": [
     "phenol-acetylation"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:aniline>acetanilide",
@@ -6739,12 +7077,14 @@
    "x": 2442,
    "y": 1390,
    "w": 74,
-   "h": 16,
-   "label": "→ アセトアニリ",
+   "h": 18,
+   "label": "→ アセトアニリド",
    "reactionIds": [
     "aniline-acetic-anhydride"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:cumene-hydroperoxide>acetone",
@@ -6753,12 +7093,14 @@
    "x": 2742,
    "y": 906,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ アセトン",
    "reactionIds": [
     "cumene-hydroperoxide-decomposition"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:styrene>polystyrene",
@@ -6767,12 +7109,14 @@
    "x": 3342,
    "y": 1148,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ ポリスチレン",
    "reactionIds": [
     "styrene-polymerization"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:styrene>sbr",
@@ -6781,12 +7125,14 @@
    "x": 3452,
    "y": 1148,
    "w": 74,
-   "h": 16,
-   "label": "→ スチレン-ブ",
+   "h": 18,
+   "label": "→ SBR",
    "reactionIds": [
     "styrene-butadiene-copolymerization"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:p-xylene>terephthalic-acid",
@@ -6795,12 +7141,14 @@
    "x": 1842,
    "y": 1390,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ テレフタル酸",
    "reactionIds": [
     "p-xylene-oxidation"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:chlorobenzene>sodium-phenoxide",
@@ -6809,12 +7157,14 @@
    "x": 3042,
    "y": 1148,
    "w": 74,
-   "h": 16,
-   "label": "→ ナトリウムフ",
+   "h": 18,
+   "label": "→ ナトリウムフェノキシド",
    "reactionIds": [
     "chlorobenzene-dow-phenol"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": false
   },
   {
    "id": "chip:glycerol>triacetin",
@@ -6823,12 +7173,14 @@
    "x": 4558,
    "y": 664,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ トリアセチン",
    "reactionIds": [
     "acetic-acid-glycerol-esterification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": false
   },
   {
    "id": "chip:tristearin>sodium-stearate",
@@ -6837,12 +7189,14 @@
    "x": 4258,
    "y": 664,
    "w": 74,
-   "h": 16,
-   "label": "→ ステアリン酸",
+   "h": 18,
+   "label": "→ ステアリン酸ナトリウム",
    "reactionIds": [
     "tristearin-saponification"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "lipid",
+   "isCrossIsland": false
   },
   {
    "id": "chip:triolein>sodium-oleate",
@@ -6851,12 +7205,14 @@
    "x": 4858,
    "y": 664,
    "w": 74,
-   "h": 16,
-   "label": "→ オレイン酸ナ",
+   "h": 18,
+   "label": "→ オレイン酸ナトリウム",
    "reactionIds": [
     "triolein-saponification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "lipid",
+   "isCrossIsland": false
   },
   {
    "id": "chip:triolein>tristearin",
@@ -6865,12 +7221,14 @@
    "x": 4968,
    "y": 664,
    "w": 74,
-   "h": 16,
-   "label": "→ トリステアリ",
+   "h": 18,
+   "label": "→ トリステアリン",
    "reactionIds": [
     "triolein-hydrogenation"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "lipid",
+   "isCrossIsland": false
   },
   {
    "id": "chip:ethylene-glycol>pet",
@@ -6879,12 +7237,14 @@
    "x": 5158,
    "y": 1148,
    "w": 74,
-   "h": 16,
-   "label": "→ ポリエチレン",
+   "h": 18,
+   "label": "→ PET",
    "reactionIds": [
     "pet-condensation"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:ethyl-propionate>ethanol",
@@ -6893,12 +7253,14 @@
    "x": 5158,
    "y": 180,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ エタノール",
    "reactionIds": [
     "ethyl-propionate-saponification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:ethyl-propionate>propionic-acid",
@@ -6907,12 +7269,14 @@
    "x": 5268,
    "y": 180,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ プロピオン酸",
    "reactionIds": [
     "ethyl-propionate-saponification"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:adipoyl-chloride>nylon66",
@@ -6921,12 +7285,14 @@
    "x": 3658,
    "y": 1148,
    "w": 74,
-   "h": 16,
-   "label": "→ ナイロン-6",
+   "h": 18,
+   "label": "→ ナイロン-6,6",
    "reactionIds": [
     "nylon66-acid-chloride-condensation"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:lactose>glucose",
@@ -6935,12 +7301,14 @@
    "x": 26,
    "y": 2482,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ グルコース",
    "reactionIds": [
     "lactose-hydrolysis"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "sugar",
+   "isCrossIsland": false
   },
   {
    "id": "chip:starch>glucose",
@@ -6949,12 +7317,14 @@
    "x": 326,
    "y": 2482,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ グルコース",
    "reactionIds": [
     "starch-hydrolysis-glucose"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "sugar",
+   "isCrossIsland": false
   },
   {
    "id": "chip:glucose>ethanol",
@@ -6963,12 +7333,14 @@
    "x": 626,
    "y": 2240,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ エタノール",
    "reactionIds": [
     "glucose-fermentation"
    ],
-   "tier": "primary"
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:cellulose>acetic-acid",
@@ -6977,12 +7349,14 @@
    "x": 926,
    "y": 2240,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸",
    "reactionIds": [
     "cellulose-acetylation"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
   },
   {
    "id": "chip:fructose>glucose",
@@ -6991,12 +7365,14 @@
    "x": 326,
    "y": 1998,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ グルコース",
    "reactionIds": [
     "fructose-base-isomerization"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "sugar",
+   "isCrossIsland": false
   },
   {
    "id": "chip:protein>",
@@ -7005,12 +7381,14 @@
    "x": 2142,
    "y": 1998,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ アミノ酸類",
    "reactionIds": [
     "protein-hydrolysis"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": null,
+   "isCrossIsland": false
   },
   {
    "id": "chip:6-aminohexanoic-acid>nylon6",
@@ -7019,12 +7397,14 @@
    "x": 2442,
    "y": 1998,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ ナイロン-6",
    "reactionIds": [
     "nylon6-from-aminoacid"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "polymer",
+   "isCrossIsland": true
   },
   {
    "id": "chip:pvac>acetic-acid",
@@ -7033,12 +7413,99 @@
    "x": 5158,
    "y": 1998,
    "w": 74,
-   "h": 16,
+   "h": 18,
    "label": "→ 酢酸",
    "reactionIds": [
     "pvac-hydrolysis"
    ],
-   "tier": "secondary"
+   "tier": "secondary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
+  },
+  {
+   "id": "chip-in:ethene>polyethylene",
+   "from": "polyethylene",
+   "targetId": "ethene",
+   "direction": "in",
+   "x": 3658,
+   "y": 3208,
+   "w": 74,
+   "h": 18,
+   "label": "← エテン",
+   "reactionIds": [
+    "ethene-polymerization"
+   ],
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
+  },
+  {
+   "id": "chip-in:propene>polypropylene",
+   "from": "polypropylene",
+   "targetId": "propene",
+   "direction": "in",
+   "x": 3958,
+   "y": 3208,
+   "w": 74,
+   "h": 18,
+   "label": "← プロペン",
+   "reactionIds": [
+    "propene-polymerization"
+   ],
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
+  },
+  {
+   "id": "chip-in:styrene>polystyrene",
+   "from": "polystyrene",
+   "targetId": "styrene",
+   "direction": "in",
+   "x": 4258,
+   "y": 3208,
+   "w": 74,
+   "h": 18,
+   "label": "← スチレン",
+   "reactionIds": [
+    "styrene-polymerization"
+   ],
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": true
+  },
+  {
+   "id": "chip-in:ethyne>polyacetylene",
+   "from": "polyacetylene",
+   "targetId": "ethyne",
+   "direction": "in",
+   "x": 4558,
+   "y": 3208,
+   "w": 74,
+   "h": 18,
+   "label": "← エチン",
+   "reactionIds": [
+    "polyacetylene-polymerization"
+   ],
+   "tier": "primary",
+   "targetIsland": "aliphatic",
+   "isCrossIsland": true
+  },
+  {
+   "id": "chip-in:phenol>phenol-resin",
+   "from": "phenol-resin",
+   "targetId": "phenol",
+   "direction": "in",
+   "x": 5158,
+   "y": 3208,
+   "w": 74,
+   "h": 18,
+   "label": "← フェノール",
+   "reactionIds": [
+    "phenol-resin-condensation"
+   ],
+   "tier": "primary",
+   "targetIsland": "aromatic",
+   "isCrossIsland": true
   }
  ],
  "isolated": [

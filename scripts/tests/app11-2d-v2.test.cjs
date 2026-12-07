@@ -446,3 +446,406 @@ test('[link] builder.href は 2d から ../../app10/ に解決される', () => 
     assert.equal(resolved, 'site/app10/index.html', c.id + ' の遷移先');
   }
 });
+
+/* ==================================================================
+ * 5. 操作系（文字選択の抑止・ドラッグパン・ピンチ・ジャンプ導線）
+ * ================================================================== */
+
+const CSS = read('app.css');
+const JS = read('app.js');
+const HTML = read('index.html');
+
+test('[css] 地図描画層の文字選択を抑止し、詳細カード等は選択可能なまま', () => {
+  const layers = ['.stage', '.world', '.island', '.island__head', '.island__title',
+    '.island__note', '.wires', '.node', '.elabel', '.chip'];
+  const block = CSS.match(/[^{}]*\{[^}]*user-select:\s*none[^}]*\}/g) || [];
+  const joined = block.map((b) => b.split('{')[0]).join(',');
+  for (const sel of layers) {
+    assert.ok(joined.includes(sel), sel + ' に user-select: none');
+  }
+  assert.ok(/-webkit-user-select:\s*none/.test(CSS), '-webkit-user-select: none');
+
+  for (const sel of ['.card', '.searchbox__input', '.drawer__input', '.drawer__search']) {
+    const re = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^{}]*\\{[^}]*user-select');
+    assert.equal(re.test(CSS), false, sel + ' は user-select を上書きしない');
+  }
+});
+
+test('[css] グラブ/グラビングのカーソルとチップ・ラベルの操作性', () => {
+  assert.match(CSS, /\.stage\s*\{[^}]*cursor:\s*grab/, '.stage は grab');
+  assert.match(CSS, /\.stage\.is-dragging[^{]*\{[^}]*cursor:\s*grabbing/, 'ドラッグ中は grabbing');
+  assert.match(CSS, /\.chip__text\s*\{[^}]*text-overflow:\s*ellipsis[^}]*\}/, 'チップ文字は語中で切らず省略記号');
+  assert.match(CSS, /\.chip__text\s*\{[^}]*overflow:\s*hidden/, 'チップ文字は overflow hidden');
+  assert.match(CSS, /\.elabel\s*\{[^}]*pointer-events:\s*auto/, 'ラベルはクリック可能');
+  assert.match(CSS, /\.elabel\s*\{[^}]*cursor:\s*pointer/, 'ラベルは pointer カーソル');
+  assert.match(CSS, /\.wire:hover\s+\.wire__line\s*\{[^}]*stroke:\s*var\(--accent\)/, 'エッジのホバー強調');
+  assert.match(CSS, /\.chip--cross\s*\{/, '他島ジャンプチップのスタイル');
+  assert.match(CSS, /\.node\.is-arrived\s*\{/, '到着ノードのパルス');
+  assert.match(CSS, /\.chip__no\s*\{/, '島番号バッジ');
+  assert.match(CSS, /\.backbar\s*\{/, '戻る導線のフローティングバー');
+  assert.match(CSS, /\.viewbadge\s*\{/, '現在位置バッジ');
+  assert.match(CSS, /\.islandchip\.is-active/, '島チップのアクティブ状態');
+});
+
+test('[js] ノード・チップ・ワイヤ上からもドラッグパンできる', () => {
+  const downStart = JS.indexOf("stage.addEventListener('pointerdown'");
+  const down = JS.slice(downStart, JS.indexOf("stage.addEventListener('pointermove'"));
+  assert.ok(downStart > 0, 'stage の pointerdown');
+  assert.equal(/closest\('\.node, \.chip, \.wire'\)\s*\)\s*return/.test(down), false,
+    'ノード等でドラッグ開始を止める早期 return が残っていない');
+  assert.ok(/isUiTarget\(ev\.target\)/.test(down), 'カード・ドロワー・入力だけを除外');
+  assert.ok(/ev\.preventDefault\(\)/.test(down), '押下時の選択開始を抑止');
+  assert.match(JS, /DRAG_THRESHOLD\s*=\s*5/, '5px しきい値');
+  assert.ok(/suppressClick/.test(JS), 'suppressClick ガード');
+  assert.ok(/addEventListener\('click', handler, true\)/.test(JS), 'ドラッグ後のクリック抑止（キャプチャ）');
+  assert.ok(/clearClickGuard/.test(JS), '新しい操作でガードを解除');
+  assert.ok(/removeAllRanges/.test(JS), '選択開始の解除');
+  assert.match(JS, /ev\.button !== 0/, '主ボタン判定');
+  assert.ok(/pinchStart/.test(JS) && /pointers\s*=\s*new Map\(\)/.test(JS), 'Pointer Events でピンチ追跡');
+});
+
+test('[js] ホイールズーム・矢印パンがアニメーションを止める', () => {
+  assert.ok(/function cancelAnim/.test(JS), 'cancelAnim');
+  const wheel = JS.slice(JS.indexOf("addEventListener('wheel'"), JS.indexOf("addEventListener('wheel'") + 400);
+  assert.ok(wheel.includes('cancelAnim()'), 'ホイールで進行中アニメーションをキャンセル');
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+    const idx = JS.indexOf("'" + key + "'");
+    assert.ok(idx > 0, key + ' のパン');
+    const seg = JS.slice(idx - 60, idx + 160);
+    assert.ok(seg.includes('preventDefault()'), key + ' で二重スクロール防止');
+  }
+  assert.ok(/closest\('\.card, \.drawer'\)/.test(JS), 'カード・ドロワー内では地図パンしない');
+});
+
+test('[js] 他島ジャンプ・履歴・戻る導線', () => {
+  assert.ok(/function jumpToNode/.test(JS), 'jumpToNode');
+  assert.ok(/jumpHistory/.test(JS), 'ジャンプ履歴');
+  assert.ok(/function jumpBack/.test(JS), '戻る処理');
+  assert.ok(/元の物質（/.test(JS), '「元の物質へ戻る」文言');
+  assert.ok(/function focusNode/.test(JS), 'focusNode');
+  assert.match(JS, /372 \+ 28/, 'カード幅を避けて左寄りにセンタリング');
+  assert.ok(/function pulseNode/.test(JS) && /is-arrived/.test(JS), '到着パルス');
+  assert.ok(/chip__no/.test(JS), 'チップの島番号バッジ');
+  assert.ok(/chipTitle/.test(JS), 'チップ title の生成');
+  assert.ok(/へ移動：/.test(JS) && /から移動：/.test(JS), 'title に島名と移動方向');
+  assert.ok(/linkbtn__island/.test(JS), 'カード相手ボタンの島番号バッジ');
+});
+
+test('[html/css/js] キーボード操作とダイアログ', () => {
+  assert.match(JS, /setAttribute\('tabindex', '0'\)/g, 'tabindex=0');
+  assert.ok(JS.includes("el.setAttribute('tabindex', '0')"), 'ノードの tabindex');
+  assert.ok(/g\.setAttribute\('tabindex', '0'\)/.test(JS), 'ワイヤの tabindex');
+  assert.ok(/ev\.key === 'Enter'/.test(JS) && /ev\.key === ' '/.test(JS), 'Enter / Space で選択');
+  assert.match(HTML, /id="card"[^>]*role="dialog"/, 'カードは role="dialog"');
+  assert.ok(HTML.includes('id="backbar"'), '戻るバー');
+  assert.ok(HTML.includes('id="viewbadge"'), '現在位置バッジ');
+});
+
+test('[js] バグ修正: ドロワー・反応選択・件数の動的生成', () => {
+  const drawerFn = JS.slice(JS.indexOf('function openDrawerFor'), JS.indexOf('function closeDrawer'));
+  assert.ok(drawerFn.includes('drawerEl.hidden = false'), 'openDrawerFor が実際に開く');
+  assert.ok(drawerFn.includes("classList.add('is-open')"), 'openDrawerFor が is-open を付ける');
+
+  const cardClick = JS.slice(JS.indexOf("cardEl.addEventListener('click'"), JS.indexOf('検索（全 427）'));
+  assert.ok(/x\.from === cur \|\| x\.to === cur/.test(cardClick), '現在ノードのエッジを優先');
+  assert.ok(/x\.from === cur \|\| x\.targetId === cur/.test(cardClick), '現在ノードのチップを優先');
+
+  assert.equal(JS.includes('158 接続物質'), false, '未接続カードの件数はハードコードしない');
+  assert.ok(/D\.isolated\.length/.test(JS), '件数はデータから生成');
+  assert.ok(/function syncCounts/.test(JS), '件数の動的同期');
+  assert.ok(/state\.selectedId = c\.from/.test(JS), 'selectChip も選択状態を持つ');
+});
+
+test('[data] チップ: 他島判定・正確な略称・高分子への入口', () => {
+  for (const c of MAP.chips) {
+    if (!c.targetId) continue;
+    const tgt = MAP.nodes.find((n) => n.id === c.targetId);
+    if (!tgt) continue;
+    const src = MAP.nodes.find((n) => n.id === c.from);
+    assert.equal(c.targetIsland, tgt.island, c.id + ' の targetIsland');
+    assert.equal(c.isCrossIsland, tgt.island !== src.island, c.id + ' の isCrossIsland');
+  }
+  const pet = MAP.chips.filter((c) => c.targetId === 'pet');
+  assert.ok(pet.length > 0, 'pet への導線');
+  for (const c of pet) {
+    assert.equal(/ポリエチレン/.test(c.label), false, 'pet に「ポリエチレン」を使わない');
+    assert.ok(/PET/.test(c.label), 'pet は PET');
+  }
+  const entry = [
+    ['polyethylene', 'ethene'], ['polypropylene', 'propene'], ['polystyrene', 'styrene'],
+    ['polyacetylene', 'ethyne'], ['phenol-resin', 'phenol']
+  ];
+  for (const [poly, mono] of entry) {
+    const c = MAP.chips.find((x) => x.from === poly && x.targetId === mono && x.direction === 'in');
+    assert.ok(c, poly + ' への入口チップ');
+    assert.ok(c.isCrossIsland, poly + ' の入口は他島');
+    assert.equal(c.h, 18, poly + ' のチップ高さ');
+  }
+  assert.equal(MAP.chips.length, 80, 'チップは 80 本');
+});
+
+test('[data] 縦エッジ 58 本の反応ラベルが衝突 0・自エッジ 65px 以内', () => {
+  const vs = MAP.edges.filter((e) => e.orientation === 'v');
+  assert.equal(vs.length, 58);
+  const rectOfLabel = (e) => {
+    const w = String(e.label || '').length * 9 + 10;
+    return { x: e.labelPos.x - w / 2, y: e.labelPos.y - 7, w, h: 14 };
+  };
+  const placed = MAP.edges.filter((e) => e.labelPos && e.label).map((e) => ({ id: e.id, r: rectOfLabel(e) }));
+  const hits = [];
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) {
+      if (overlapRect(placed[i].r, placed[j].r, 0)) hits.push(placed[i].id + '/' + placed[j].id);
+    }
+    for (const n of MAP.nodes) {
+      if (overlapRect(placed[i].r, rectOf(n), 0)) hits.push(placed[i].id + '/' + n.id);
+    }
+  }
+  assert.deepEqual(hits, []);
+  for (const e of vs) {
+    assert.ok(e.label && e.labelPos, e.id + ' のラベル');
+    assert.ok(Math.abs(e.labelPos.y - e.points[0][1]) <= 65, e.id + ' のラベル距離');
+  }
+});
+
+test('[data] 高分子 5 物質の入口チップは島内・重なり 0 を保つ', () => {
+  const polys = ['polyethylene', 'polypropylene', 'polystyrene', 'polyacetylene', 'phenol-resin'];
+  for (const id of polys) {
+    const n = MAP.nodes.find((x) => x.id === id);
+    const isl = MAP.islands.find((x) => x.id === n.island);
+    const chips = MAP.chips.filter((c) => c.from === id);
+    assert.ok(chips.length >= 1, id + ' のチップ');
+    for (const c of chips) {
+      assert.ok(c.x >= isl.x && c.y >= isl.y && c.x + c.w <= isl.x + isl.w && c.y + c.h <= isl.y + isl.h,
+        c.id + ' は島枠内');
+      for (const other of MAP.nodes) {
+        assert.equal(overlapRect({ x: c.x, y: c.y, w: c.w, h: c.h }, rectOf(other), 0), false,
+          c.id + ' と ' + other.id);
+      }
+    }
+  }
+});
+
+/* ==================================================================
+ * 6. 現行 site/app11 とのパリティ（ヘッダー導線・about・eq・特別図・学術）
+ * ================================================================== */
+
+const ACADEMIC = require(path.join(APP, 'academic-data.js'));
+const GROUPS = require(path.join(APP, 'reaction-groups.js'));
+const SHARED = require(path.join(ROOT, 'site', 'shared', 'organic-structure.js'));
+const RENDERER = SHARED.createRenderer({ structurePrefix: 'rp-struct-', equationPrefix: 'rp-eq-' });
+const CORE = require(path.join(APP, 'map-core.js'));
+
+test('[parity] index.html が structure.css と app11 の全モジュールを所定順で読み込む', () => {
+  assert.ok(HTML.includes('href="../structure.css"'), 'structure.css');
+  const order = [
+    'src="../data.js"',
+    'src="../academic-data.js"',
+    'src="../reaction-groups.js"',
+    'src="../map-core.js"',
+    'src="../../shared/organic-structure.js"',
+    'src="../structure-draw.js"',
+    'src="./structures-core.js"',
+    'src="./structures-arom-poly.js"',
+    'src="./structures-sec-core.js"',
+    'src="./structures-sec-bio-poly.js"',
+    'src="./map-data.js"',
+    'src="./app.js"'
+  ];
+  let last = -1;
+  for (const needle of order) {
+    const idx = HTML.indexOf(needle);
+    assert.ok(idx > last, needle + ' の読み込み順');
+    last = idx;
+  }
+});
+
+test('[parity] スキップリンク・noscript・試験版バッジ・全ヘッダー導線・about/eq ダイアログ', () => {
+  assert.match(HTML, /<a class="rp-skip" href="#stage">/, 'スキップリンク');
+  assert.ok(HTML.includes('<noscript>'), 'noscript');
+  assert.ok(HTML.includes('brand__pill'), '試験版バッジ');
+  for (const needle of ['href="../"', 'href="../../app10/"', 'href="../../app10/ledger.html"', 'href="../../credits.html"']) {
+    assert.ok(HTML.includes(needle), needle);
+  }
+  assert.match(HTML, /id="rp-about-open"[\s\S]*?aria-haspopup="dialog"[\s\S]*?aria-controls="rp-about"/, 'about 起動ボタン');
+  assert.match(HTML, /<dialog class="rp-about" id="rp-about" aria-labelledby="rp-about-title">/, 'about ダイアログ');
+  for (const id of ['rp-data-notice', 'rp-data-summary', 'rp-data-note', 'rp-academic-note',
+    'rp-list', 'rp-list-status', 'rp-list-results', 'rp-list-all', 'rp-states',
+    'rp-academic-scope', 'rp-classmap-note', 'rp-aromap-note', 'rp-scope-note',
+    'rp-data-note-long', 'rp-region-legend', 'rp-data-status']) {
+    assert.ok(HTML.includes('id="' + id + '"'), id);
+  }
+  assert.match(HTML, /<dialog class="rp-eq-dialog" id="rp-eq-dialog" aria-labelledby="rp-eq-dialog-title">/, 'eq ダイアログ');
+  assert.ok(HTML.includes('id="rp-eq-dialog-body"'), 'eq body');
+});
+
+test('[parity] ツールバー・検索・現在位置・特別図ジャンプの id がそろう', () => {
+  assert.ok(HTML.includes('id="rp-mode-normal"') && HTML.includes('id="rp-mode-academic"'), '表示モード');
+  assert.match(HTML, /id="rp-mode-academic"[^>]*disabled/, '学術ボタンは初期 disabled');
+  assert.match(HTML, /id="search-status"[^>]*role="status"[^>]*aria-live="polite"/, '検索ステータス');
+  assert.match(HTML, /id="rp-position-trigger"[^>]*aria-expanded="false"[^>]*aria-controls="rp-position-popover"/, '現在位置トリガー');
+  assert.ok(HTML.includes('id="rp-position-popover"') && HTML.includes('id="rp-position-live"'), 'ポップオーバー・live');
+  assert.ok(HTML.includes('id="rp-classmap-jump"') && HTML.includes('id="rp-aromap-jump"'), 'クイックジャンプ');
+  assert.ok(HTML.includes('id="special-maps"') && HTML.includes('id="academic-overlay"'), '特別図・学術オーバーレイ層');
+});
+
+test('[parity] app.css が --rp-* を 3 テーマで別名定義する', () => {
+  const vars = ['--rp-panel', '--rp-panel-2', '--rp-line', '--rp-ink', '--rp-node-ink',
+    '--rp-muted', '--rp-accent', '--rp-accent-2', '--rp-focus', '--rp-font-mono'];
+  for (const v of vars) {
+    const count = (CSS.match(new RegExp(v.replace(/[-]/g, '\\-') + '\\s*:', 'g')) || []).length;
+    assert.ok(count >= 3, v + ' は 3 テーマ分（実測 ' + count + '）');
+  }
+  assert.ok(CSS.includes('@media (prefers-reduced-motion: reduce)'), 'prefers-reduced-motion');
+});
+
+test('[parity] 学術データの fail-closed 検証（hash・版・件数・layout v2）', () => {
+  assert.ok(JS.includes('function academicBaseHash'), 'academicBaseHash');
+  assert.match(JS, /ACADEMIC_LAYOUT_VERSION\s*=\s*2/, 'layout version 2');
+  for (const key of ['normalVersion', 'compoundCount', 'reactionCount', 'heldReactionCount', 'nodeHash']) {
+    assert.ok(JS.includes('A.base.' + key), 'A.base.' + key);
+  }
+  assert.match(JS, /hash\s*=\s*Math\.imul\(hash, 0x01000193\)/, 'FNV-1a 32bit');
+  // 実データでも hash が一致し、通常 162 + 大学 152 = 314 になる。
+  assert.equal(ACADEMIC.layout.version, 2);
+  assert.equal(ACADEMIC.base.nodeHash, '08d4c2f0');
+  assert.equal(D.reactions.length + ACADEMIC.reactions.length, 314);
+});
+
+test('[parity] RPReactionGroups で条件別にグループ化し、学術 314 反応を扱う', () => {
+  const built = GROUPS.build(D.reactions.concat(ACADEMIC.reactions));
+  assert.equal(built.reactionCount, 314);
+  assert.ok(built.groupCount < 314, '条件別に集約される');
+  assert.ok(JS.includes('Groups.build'), 'Groups.build を利用');
+  assert.ok(JS.includes('Groups.getGroup'), 'Groups.getGroup を利用');
+  assert.ok(JS.includes('条件別の反応'), 'グループカード見出し');
+  assert.ok(/academicAll\s*=/.test(JS) && JS.includes('academicReactions.concat(DATA.reactions)'), '通常＋大学を統合');
+});
+
+test('[parity] 構造式反応式 SVG（renderEquation / 2段 stack / 600px しきい値）', () => {
+  assert.ok(JS.includes('SD.renderEquation'), 'renderEquation');
+  assert.ok(JS.includes('REACTION_EQUATION_OPTS'), '行高オプション');
+  assert.match(JS, /row:\s*200,\s*maxWidth:\s*300,\s*minScale:\s*0\.55/, '共通オプション');
+  assert.match(JS, /EQUATION_STACK_MIN_WIDTH\s*=\s*600/, '600px で 2 段');
+  assert.ok(JS.includes('stack: true'), 'stack オプション');
+  assert.ok(JS.includes('data-eq-open'), '式ボタン');
+  assert.ok(JS.includes('openEquationDialog') && JS.includes('prepareEquationDialogSvg'), '拡大ダイアログ');
+  assert.ok(JS.includes('data-action="fit-reaction"'), '端点フィット');
+});
+
+test('[parity] 孤立 269 物質も構造図・投影式を表示する', () => {
+  assert.ok(JS.includes('structureView'), 'structureView');
+  assert.ok(JS.includes('structureFigureBlock'), 'structureFigureBlock');
+  assert.ok(/structureFigureBlock\(c,\s*connected\)/.test(JS), '接続/孤立を分岐');
+  assert.ok(JS.includes('孤立 269 物質も構造図'), '孤立物質の構造表示');
+  let missing = 0;
+  for (const c of D.compounds) {
+    const view = RENDERER.structureView(c);
+    if (!view || !view.figures || !view.figures.length) missing++;
+  }
+  assert.equal(missing, 0, '全 427 物質が構造図/投影式を持つ');
+  // 代表的な投影式つき物質
+  const glucose = D.compounds.find((c) => c.id === 'glucose');
+  assert.ok(RENDERER.structureView(glucose).figures.length >= 2, 'グルコースの複数投影式');
+});
+
+test('[parity] 特別図は 6 島の下帯に独立描画し、6 島座標を変えない', () => {
+  assert.ok(JS.includes('MAP.meta.worldH + 70'), '6 島の下帯');
+  assert.ok(JS.includes('Core.classConnector'), '一般図 connector');
+  assert.ok(JS.includes('Core.aromaticBranchConnector'), '芳香族の合流枝');
+  assert.ok(JS.includes('Core.routePath') && JS.includes('Core.arrowHeadPath'), '経路・矢印');
+  assert.ok(JS.includes('ensureSvgNamespace'), 'SVG 名前空間の補完');
+  assert.ok(JS.includes('translate('), 'ローカル平行移動');
+  assert.ok(JS.includes('fitSpecialMap'), 'ジャンプフィット');
+  assert.match(JS, /function buildClassMap/, '一般図の描画');
+  assert.match(JS, /function buildAromaticMap/, '芳香族図の描画');
+  assert.equal(D.classMap.nodes.length, 12);
+  assert.equal(D.classMap.edges.length, 16);
+  assert.equal(D.aromaticMap.nodes.length, 17);
+  assert.equal(D.aromaticMap.edges.length, 20);
+  assert.ok(D.aromaticMap.edges.some((e) => e.coFrom && e.junction), 'ジアゾカップリング合流枝');
+});
+
+test('[parity] 学術接続 97 物質と未接続 172 の動的件数', () => {
+  const isolated = D.compounds.filter((c) => c.incoming + c.outgoing === 0);
+  assert.equal(isolated.length, 269);
+  const touched = new Set();
+  for (const r of ACADEMIC.reactions) {
+    r.substrates.concat(r.products).forEach((id) => touched.add(id));
+  }
+  const newly = isolated.filter((c) => touched.has(c.id));
+  assert.equal(newly.length, 97);
+  assert.ok(JS.includes('academicNewlyConnectedIds'), '学術接続の集合');
+  assert.ok(JS.includes('学術接続'), '学術接続バッジ');
+  assert.ok(JS.includes('data-drawer-academic'), 'ドロワーの学術接続フィルタ');
+  assert.ok(JS.includes("'未接続 ' + (isolated - newly)"), 'ツールバー件数の動的更新');
+});
+
+test('[parity] ?mode=academic と ?focus= の厳密検証', () => {
+  assert.ok(JS.includes("value === 'academic'"), 'academic クエリ');
+  assert.match(JS, /FOCUS_PARAM_MAX\s*=\s*256/, 'focus 最大長 256');
+  assert.ok(JS.includes('Object.prototype.hasOwnProperty.call(fullById, id)'), 'プロトタイプ汚染の排除');
+  assert.ok(JS.includes('readFocusParam'), 'focus 読み取り');
+  assert.ok(JS.includes('applyInitialFocus'), 'focus 適用');
+  assert.ok(JS.includes('setDisplayMode'), 'モード切替');
+  assert.ok(JS.includes('updateModeButtons') && JS.includes('aria-disabled'), 'モードボタン');
+});
+
+test('[parity] prefers-reduced-motion を JS/CSS の両方で尊重する', () => {
+  assert.ok(JS.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'JS の判定');
+  assert.ok(JS.includes('function prefersReduce'), 'prefersReduce');
+  const animate = JS.slice(JS.indexOf('function animateTo'), JS.indexOf('function fitAll'));
+  assert.ok(animate.includes('prefersReduce()'), 'カメラアニメーションを省略');
+  assert.ok(CSS.includes('@media (prefers-reduced-motion: reduce)'), 'CSS のアニメーション停止');
+});
+
+test('[parity] Escape の優先順位と起点フォーカス復帰', () => {
+  const escIdx = JS.indexOf("if (ev.key === 'Escape')");
+  assert.ok(escIdx > 0);
+  const block = JS.slice(escIdx, escIdx + 700);
+  const order = ['eqDialogEl.open', 'aboutEl.open', 'positionPopover.hidden', 'drawerEl.hidden', 'cardEl.hidden'];
+  let last = -1;
+  for (const needle of order) {
+    const idx = block.indexOf(needle);
+    assert.ok(idx > last, 'Escape 順序: ' + needle);
+    last = idx;
+  }
+  assert.ok(JS.includes('function closeCard(restore)') && JS.includes('returnFocus.focus'), '起点フォーカス復帰');
+  assert.ok(JS.includes('closePositionPopover') && JS.includes('closeDrawer'), '各モーダルの終了処理');
+});
+
+test('[parity] キーボード: Home/0・/・+/- と入力中の奪取防止', () => {
+  assert.match(JS, /ev\.key === '0' \|\| ev\.key === 'Home'/, 'Home/0 で全体表示');
+  assert.ok(/ev\.key === '\/'/.test(JS), '/ で検索フォーカス');
+  assert.ok(JS.includes("ev.key === '+' || ev.key === '='") && JS.includes("ev.key === '-' || ev.key === '_'"), '+/- ズーム');
+  assert.ok(JS.includes('isTypingTarget') && JS.includes('isOverlayTarget'), '入力・オーバーレイ中は奪わない');
+});
+
+test('[parity] 芳香族図のネスト構造式に rp-struct-svg が付き、結合線スタイルが当たる', () => {
+  // 結合線が消える回帰: ネスト SVG に rp-struct-svg が無いと stroke が適用されない。
+  assert.match(JS, /group\.setAttribute\('class', 'aromap__struct rp-aromap__struct rp-struct-svg'\)/, 'ネスト SVG のクラス');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-bond\s*\{[^}]*stroke:\s*var\(--rp-node-ink\)/, '結合線');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-bond--h\s*\{[^}]*stroke:\s*var\(--rp-muted\)/, '水素結合線');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-atom\s*\{[^}]*fill:\s*var\(--rp-node-ink\)/, '原子文字');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-h\s*\{[^}]*fill:\s*var\(--rp-muted\)/, '水素文字');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-charge\s*\{/, '電荷');
+  for (const theme of ['', 'html[data-theme="pop"]', 'html[data-theme="forest"]']) {
+    if (theme) assert.ok(CSS.includes(theme), theme);
+  }
+  // カード内の単体ボタンは枠線つき
+  assert.match(CSS, /\.card \.btn\s*\{[^}]*border:\s*1px solid var\(--line\)/, 'カード内ボタンの枠線');
+  assert.match(CSS, /\.card \.btn\s*\{[^}]*border-radius:\s*8px/, 'カード内ボタンの角丸');
+});
+
+test('[parity] 芳香族 17 物質の構造式は結合を持つ（描画対象）', () => {
+  assert.equal(D.aromaticMap.nodes.length, 17);
+  let withBonds = 0;
+  for (const n of D.aromaticMap.nodes) {
+    assert.ok(n.structure, n.id + ' の構造');
+    assert.ok(Array.isArray(n.structure.bonds) && n.structure.bonds.length > 0, n.id + ' の結合');
+    withBonds++;
+  }
+  assert.equal(withBonds, 17);
+});
+
+

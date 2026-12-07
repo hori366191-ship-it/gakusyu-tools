@@ -265,6 +265,67 @@ check(chipWire === 0, 'チップと矢印線の重なり 0', String(chipWire));
 check(chipOutside === 0, 'チップは島枠内', String(chipOutside));
 check(chipFar === 0, 'チップは対応ノードから 90px 以内', String(chipFar));
 
+/* ---------------- チップのラベル・他島導線 ---------------- */
+const chipByTarget = new Map();
+MAP.chips.forEach(c => {
+  if (c.targetId) {
+    if (!chipByTarget.has(c.targetId)) chipByTarget.set(c.targetId, []);
+    chipByTarget.get(c.targetId).push(c);
+  }
+});
+/* 誤誘導ラベル: pet は PET（ポリエチレンではない） */
+const petChips = chipByTarget.get('pet') || [];
+check(petChips.length > 0, 'pet への移動チップが存在');
+check(petChips.every(c => !/ポリエチレン/.test(c.label)), 'pet のラベルに「ポリエチレン」を使わない', petChips.map(c => c.label).join(','));
+check(petChips.every(c => /PET/.test(c.label)), 'pet のラベルは PET', petChips.map(c => c.label).join(','));
+
+const SHORT_ABBR = { pvc: 'PVC', pmma: 'PMMA', ptfe: 'PTFE', sbr: 'SBR', iir: 'IIR', pan: 'PAN', br: 'BR', pvac: 'PVAc', pva: 'PVA' };
+let abbrBad = 0;
+for (const id of Object.keys(SHORT_ABBR)) {
+  for (const c of chipByTarget.get(id) || []) {
+    if (!check(c.label.indexOf(SHORT_ABBR[id]) >= 0, '略称ラベルが正確: ' + id, c.label)) abbrBad++;
+  }
+}
+check(abbrBad === 0, '紛らわしい略称ラベル 0', String(abbrBad));
+
+let crossBad = 0;
+for (const c of MAP.chips) {
+  if (!c.targetId) continue;
+  const tgt = MAP.nodes.find(n => n.id === c.targetId);
+  if (!tgt) continue;
+  const srcIsland = islandOf[c.from];
+  const cross = tgt.island !== srcIsland;
+  if (c.targetIsland !== tgt.island) { crossBad++; failures.push('chip targetIsland mismatch: ' + c.id); }
+  if (!!c.isCrossIsland !== cross) { crossBad++; failures.push('chip isCrossIsland mismatch: ' + c.id); }
+}
+check(crossBad === 0, '他島ジャンプ判定が正しい', String(crossBad));
+
+/* 受信側（高分子）への入口チップ */
+const ENTRY = [
+  ['polyethylene', 'ethene'],
+  ['polypropylene', 'propene'],
+  ['polystyrene', 'styrene'],
+  ['polyacetylene', 'ethyne'],
+  ['phenol-resin', 'phenol']
+];
+let entryMissing = 0;
+for (const [polyId, monomerId] of ENTRY) {
+  const found = MAP.chips.find(c => c.from === polyId && c.targetId === monomerId && c.direction === 'in');
+  if (!found) { entryMissing++; failures.push('entry chip missing: ' + polyId + ' -> ' + monomerId); continue; }
+  check(found.isCrossIsland === true, '入口チップは他島ジャンプ: ' + polyId, String(found.isCrossIsland));
+}
+check(entryMissing === 0, '高分子への入口チップが 5 本そろう', String(entryMissing));
+
+/* ---------------- 縦エッジの反応ラベル ---------------- */
+let vNoLabel = 0, vFar = 0;
+for (const e of MAP.edges.filter(x => x.orientation === 'v')) {
+  if (!e.label || !e.labelPos) { vNoLabel++; failures.push('vertical edge without label: ' + e.id); continue; }
+  const dist = Math.abs(e.labelPos.y - e.points[0][1]);
+  if (dist > 65) { vFar++; failures.push('vertical label far from edge: ' + e.id + ' ' + dist); }
+}
+check(vNoLabel === 0, '縦エッジ 58 本に反応ラベル', String(vNoLabel));
+check(vFar === 0, '縦ラベルは自エッジから 65px 以内', String(vFar));
+
 /* ---------------- SVG generation ---------------- */
 /* 高分子ダミー端点 C の厳密判定（app.js と同一条件）
  * Na⁺ / Ag / Cu など金属表記を除去対象に巻き込まない。 */
