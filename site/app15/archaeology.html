@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="360°見回せる3D考古学実習室（文学部 歴史学科・403号室）で、復元途中の縄文土器・土器片整理トレイ・双眼実体顕微鏡・真弧・発掘調査報告書など20種類の実習設備を1つずつクリックして縁取り・価格目安・使い方を学べるインタラクティブ図鑑。" />
+  <meta name="theme-color" content="#161a1e" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <title>3D 考古学実習室（文学部 歴史学科・403号室） — 20種の実習設備インタラクティブ図鑑</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #161a1e;
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+      color: #eef3f8;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #canvas-container {
+      width: 100%; height: 100%;
+      position: fixed; inset: 0;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    /* AgX High Contrast 相当のコントラスト強調は 3D キャンバスのみ（HUD には掛けない） */
+    #canvas-container canvas { filter: contrast(1.18) brightness(0.95) saturate(1.06); }
+
+    /* 左上ヘッダー */
+    #hud-top {
+      position: fixed; top: 12px; left: 12px; z-index: 20;
+      display: flex; flex-direction: column; gap: 8px;
+      pointer-events: none;
+      max-width: min(410px, calc(100vw - 24px));
+    }
+    .title-card {
+      background: rgba(15, 19, 25, 0.80);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 9px 13px;
+      pointer-events: auto;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.38);
+    }
+    .title-card h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; color: #f7f4ee; }
+    .title-card h1 .room-no {
+      font-size: 11px; font-weight: 700; color: #e8c98a;
+      border: 1px solid rgba(226, 190, 118, 0.45);
+      background: rgba(210, 168, 86, 0.16);
+      border-radius: 5px; padding: 1px 6px; margin-left: 6px;
+      vertical-align: 2px;
+    }
+    .title-card p { font-size: 11px; color: #a9b4c1; margin-top: 3px; line-height: 1.45; }
+
+    .top-actions { display: flex; gap: 7px; flex-wrap: wrap; pointer-events: auto; }
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(17, 23, 31, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #eaf2fb;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.16s, border-color 0.16s, transform 0.1s;
+    }
+    .btn:hover { background: rgba(58, 78, 106, 0.92); border-color: rgba(226, 196, 132, 0.55); }
+    .btn:active { transform: scale(0.97); }
+    .btn.active { background: rgba(126, 98, 42, 0.94); border-color: #e6c87e; color: #ffffff; }
+
+    /* 右上コントロール */
+    #hud-right {
+      position: fixed; top: 12px; right: 12px; z-index: 20;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+      pointer-events: none;
+    }
+    .slider-box {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 7px;
+      background: rgba(15, 19, 25, 0.80);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px; color: #c7d1dc;
+    }
+    .slider-box input[type="range"] { width: 88px; accent-color: #e6c87e; cursor: pointer; }
+    #status-badge {
+      pointer-events: auto;
+      background: rgba(15, 19, 25, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      color: #d9c08a;
+    }
+
+    /* 下部視点ボタンバー */
+    #hud-bottom {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      gap: 7px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      max-width: calc(100vw - 20px);
+      scrollbar-width: none;
+      background: rgba(14, 18, 24, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 12px;
+      padding: 7px 10px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.44);
+    }
+    #hud-bottom::-webkit-scrollbar { display: none; }
+    #hud-bottom .btn { padding: 6px 11px; font-size: 11.5px; flex: 0 0 auto; }
+
+    /* ホバーツールチップ */
+    #hover-tip {
+      position: fixed; z-index: 30; pointer-events: none;
+      display: none;
+      background: rgba(12, 17, 24, 0.92);
+      border: 1px solid rgba(226, 196, 132, 0.55);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px; font-weight: 600; color: #f6f2ea;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
+      transform: translate(14px, 14px);
+      white-space: nowrap;
+    }
+    #hover-tip .sub { display: block; font-size: 10px; font-weight: 400; color: #e6c87e; margin-top: 1px; }
+
+    /* 設備図鑑ドロワー（検索ボックス付き） */
+    #catalog-panel {
+      position: fixed; top: 132px; left: 12px; bottom: 72px; width: 306px; z-index: 25;
+      background: rgba(13, 17, 23, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      display: flex; flex-direction: column;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.52);
+      transform: translateX(-350px);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+    #catalog-panel.open { transform: translateX(0); }
+    #catalog-panel h3 {
+      font-size: 13px; font-weight: 700; padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+      display: flex; justify-content: space-between; align-items: center;
+      color: #f0e3c8;
+    }
+    .cat-controls {
+      padding: 8px 9px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    #cat-search {
+      width: 100%; padding: 6px 9px; font-size: 12px;
+      border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(7, 10, 16, 0.72); color: #f0f6ff; outline: none;
+      user-select: text; -webkit-user-select: text;
+    }
+    #cat-search:focus { border-color: #e6c87e; }
+    #catalog-list {
+      flex: 1; overflow-y: auto; padding: 7px 8px;
+      display: flex; flex-direction: column; gap: 5px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .cat-item {
+      text-align: left; width: 100%;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 7px 9px;
+      cursor: pointer;
+      color: #e6eff9;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .cat-item:hover { background: rgba(120, 96, 48, 0.34); border-color: rgba(226, 196, 132, 0.45); }
+    .cat-item .ci-name { font-size: 12px; font-weight: 700; display: block; line-height: 1.35; }
+    .cat-item .ci-tag { font-size: 10.5px; color: #98a7b8; margin-top: 2px; display: block; }
+    .room-pill {
+      display: inline-block; font-size: 9.5px; font-weight: 700; padding: 1px 5px;
+      border-radius: 4px; margin-right: 4px; vertical-align: 1px;
+    }
+    .room-pill.r403 { background: rgba(196, 106, 62, 0.32); color: #f5c39a; }
+
+    /* 設備解説スライドパネル */
+    #info-panel {
+      position: fixed; top: 96px; right: 12px; width: 356px; max-height: calc(100vh - 178px);
+      z-index: 26;
+      background: rgba(13, 17, 23, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(226, 196, 132, 0.28);
+      border-radius: 14px;
+      padding: 15px 16px;
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.58);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      transform: translateX(400px);
+      transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #info-panel.open { transform: translateX(0); }
+    .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .cat-badge {
+      display: inline-block;
+      font-size: 10.5px; font-weight: 700;
+      padding: 2px 8px; border-radius: 99px;
+      background: rgba(196, 158, 82, 0.24);
+      border: 1px solid rgba(226, 196, 132, 0.45);
+      color: #f0d8a8;
+      margin-bottom: 5px;
+    }
+    #info-title { font-size: 16px; font-weight: 700; color: #ffffff; line-height: 1.3; }
+    #info-en { font-size: 11px; color: #8f9dad; margin-top: 2px; }
+    #info-close {
+      background: rgba(255, 255, 255, 0.09); border: none; color: #d8e4f0;
+      width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 15px; flex-shrink: 0;
+    }
+    #info-close:hover { background: rgba(255, 255, 255, 0.20); }
+    .price-box {
+      margin-top: 9px;
+      background: rgba(46, 184, 138, 0.12);
+      border: 1px solid rgba(94, 224, 178, 0.36);
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+    .price-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
+    .price-lbl { font-size: 11px; font-weight: 700; color: #7ee8c4; letter-spacing: 0.03em; }
+    .price-val { font-size: 13.5px; font-weight: 700; color: #f2fff9; }
+    .price-note { font-size: 10.5px; line-height: 1.45; color: #b7d8cc; margin-top: 3px; }
+    .sec-title {
+      font-size: 11px; font-weight: 700; color: #e6c87e;
+      margin-top: 12px; margin-bottom: 4px; letter-spacing: 0.04em;
+    }
+    #info-desc, #info-usage { font-size: 12.5px; line-height: 1.62; color: #dde7f2; }
+    .caution-box {
+      margin-top: 11px;
+      background: rgba(215, 135, 32, 0.14);
+      border: 1px solid rgba(245, 172, 68, 0.42);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 12px; line-height: 1.55; color: #ffe4bc;
+    }
+    .caution-box strong { color: #ffca72; display: block; margin-bottom: 2px; font-size: 11.5px; }
+    .univ-box {
+      margin-top: 9px;
+      background: rgba(88, 130, 225, 0.14);
+      border: 1px solid rgba(130, 174, 255, 0.36);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 11.5px; line-height: 1.55; color: #d3e5ff;
+    }
+    .univ-box strong { color: #9cc4ff; display: block; margin-bottom: 2px; font-size: 11px; }
+
+    /* ローディング画面 */
+    #loader {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(14, 18, 23, 0.96);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      padding: 20px; text-align: center;
+    }
+    #loader-text { font-size: 13px; color: #cfd7e0; }
+    .bar-wrap { width: min(280px, 80vw); height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 99px; overflow: hidden; }
+    .bar { height: 100%; width: 6%; background: linear-gradient(90deg, #d8b46a, #f0e0b8); transition: width 0.2s; }
+
+    /* === モバイル・タブレット縦画面レスポンシブ対応 === */
+    @media (max-width: 720px) {
+      #hud-top { top: 8px; left: 8px; max-width: calc(100vw - 146px); gap: 6px; }
+      .title-card { padding: 6px 9px; }
+      .title-card h1 { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .title-card h1 .room-no { display: none; }
+      .title-card p { display: none; }
+      #hud-right { top: 8px; right: 8px; gap: 5px; }
+      .slider-box { padding: 5px 8px; font-size: 10.5px; }
+      .slider-box span.lbl-text { display: none; }
+      .slider-box input[type="range"] { width: 58px; }
+      #status-badge { display: none; }
+      .top-actions .btn { padding: 6px 9px; font-size: 11.5px; }
+      #hud-bottom { bottom: max(8px, env(safe-area-inset-bottom)); padding: 6px 8px; gap: 5px; }
+      #hud-bottom .btn { padding: 6px 10px; font-size: 11px; }
+
+      #catalog-panel {
+        top: auto; left: 8px; right: 8px; bottom: 64px;
+        width: auto; height: 58vh;
+        transform: translateY(calc(100% + 96px));
+        visibility: hidden; pointer-events: none;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.28s;
+      }
+      #catalog-panel.open {
+        transform: translateY(0); visibility: visible; pointer-events: auto;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+      }
+      #info-panel {
+        top: auto; left: 8px; right: 8px; bottom: 64px;
+        width: auto; max-height: 46vh;
+        transform: translateY(calc(100% + 96px));
+        visibility: hidden; pointer-events: none;
+        transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.30s;
+        padding: 12px 14px;
+      }
+      #info-panel.open {
+        transform: translateY(0); visibility: visible; pointer-events: auto;
+        transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+      }
+      #hover-tip { display: none !important; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="hover-tip"></div>
+
+  <div id="hud-top">
+    <div class="title-card">
+      <h1>🏺 考古学実習室<span class="room-no">403号室</span></h1>
+      <p>ドラッグで見回し ｜ 全20種の実習設備を個別にクリックで縁取り＆解説 ｜ 作業台から洗浄シンク・収蔵棚まで歩いて移動</p>
+    </div>
+    <div class="top-actions">
+      <a class="btn" href="../" title="学習ツール ポータルに戻る">← ポータルへ</a>
+      <a class="btn" href="./" title="別の施設へ切り替える">🚪 施設切替</a>
+      <button class="btn" id="btn-catalog">📖 実習室設備図鑑 (20)</button>
+    </div>
+  </div>
+
+  <div id="hud-right">
+    <div class="slider-box" title="室内の明るさを調整">
+      <span>💡</span><span class="lbl-text">明るさ</span>
+      <input id="exposure-slider" type="range" min="0.40" max="1.25" step="0.01" value="0.74" />
+      <span id="exposure-val">0.74</span>
+    </div>
+    <div id="status-badge">初期化中...</div>
+  </div>
+
+  <div id="catalog-panel">
+    <h3>
+      <span>📖 実習室設備インタラクティブ図鑑</span>
+      <button id="cat-close" style="cursor:pointer;background:none;border:none;color:#9ab;font-size:17px;padding:2px 6px;">✕</button>
+    </h3>
+    <div class="cat-controls">
+      <input id="cat-search" type="search" placeholder="🔍 設備名・キーワード検索（例：土器、顕微鏡、真弧）" />
+    </div>
+    <div id="catalog-list"></div>
+  </div>
+
+  <div id="info-panel">
+    <div class="panel-head">
+      <div>
+        <div class="cat-badge" id="info-cat">カテゴリ</div>
+        <h2 id="info-title">設備名</h2>
+        <div id="info-en">English Name</div>
+      </div>
+      <button id="info-close" title="閉じる">✕</button>
+    </div>
+    <div class="price-box">
+      <div class="price-head">
+        <span class="price-lbl">💴 一般的な価格の目安</span>
+        <span class="price-val" id="info-price"></span>
+      </div>
+      <div class="price-note" id="info-price-note"></div>
+    </div>
+    <div class="sec-title">役割としくみ</div>
+    <p id="info-desc"></p>
+    <div class="sec-title">運用のポイント</div>
+    <p id="info-usage"></p>
+    <div class="caution-box">
+      <strong>⚠ 使うときの注意点</strong>
+      <span id="info-caution"></span>
+    </div>
+    <div class="univ-box" id="info-univ-box">
+      <strong>🏫 リアル大学メモ</strong>
+      <span id="info-univ"></span>
+    </div>
+  </div>
+
+  <div id="hud-bottom">
+    <button class="btn" data-view="overview">🏛️ 全体全景</button>
+    <button class="btn" data-view="pottery">🏺 復元土器・実測台</button>
+    <button class="btn" data-view="microscope">🔬 実体顕微鏡・図面</button>
+    <button class="btn" data-view="sink">🚰 洗浄シンク・収蔵棚</button>
+    <button class="btn" data-view="back">🧭 背面・発掘用具</button>
+  </div>
+
+  <div id="loader">
+    <div id="loader-text">3D 考古学実習室（403号室・全20種）を読み込み中...</div>
+    <div class="bar-wrap"><div class="bar" id="loader-bar"></div></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { EQUIPMENT_DB } from './archaeology/equipment_db.js?v=2';
+
+    // Blender 座標 (X, Y=奥行き, Z=高さ) → Three.js 座標 (X, Y=高さ, Z=-奥行き)
+    const b2t = (bx, by, bz) => new THREE.Vector3(bx, bz, -by);
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || window.innerWidth <= 720;
+    const LM_INTENSITY = Math.PI * 4.5; // LM_MAX_VALUE = 4.5（Step 2 再ベイク準拠）
+    const ASSET_VER = '2';
+
+    // 登録件数をUIへ自動反映（データ追加時もズレゼロ）
+    document.getElementById('btn-catalog').textContent = `📖 実習室設備図鑑 (${EQUIPMENT_DB.length})`;
+
+    const container = document.getElementById('canvas-container');
+    const loaderEl = document.getElementById('loader');
+    const loaderBar = document.getElementById('loader-bar');
+    const loaderText = document.getElementById('loader-text');
+    const statusBadge = document.getElementById('status-badge');
+    const hoverTip = document.getElementById('hover-tip');
+
+    function findEquipmentInfo(obj) {
+      let cur = obj;
+      while (cur) {
+        const n = cur.name || '';
+        for (const item of EQUIPMENT_DB) {
+          if (item.prefixes.some((p) => n.startsWith(p))) return item;
+        }
+        cur = cur.parent;
+      }
+      return null;
+    }
+
+    // === 超軽量ダイレクト 1 パスレンダラー ===
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: isMobile ? 'default' : 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2.0));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.74;
+    renderer.shadowMap.enabled = false;
+    container.appendChild(renderer.domElement);
+
+    // 斜め視のテクスチャ潰れ（有孔ボードの縦筋・カーペット地紋・木目）を抑える異方性フィルタ
+    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy() || 4, 8);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdde5ec);
+
+    // === 360° 昼空スカイドーム（GLB の Mat_OutsideSky を隠してこちらを見せる） ===
+    (function addDaylightSkyDome() {
+      const c = document.createElement('canvas');
+      c.width = 16; c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0.00, '#79a9d8');
+      g.addColorStop(0.26, '#a6c9e8');
+      g.addColorStop(0.45, '#d6e5f2');
+      g.addColorStop(0.53, '#eef3f4');
+      g.addColorStop(0.70, '#e6ece6');
+      g.addColorStop(1.00, '#dae0d4');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 16, 512);
+      const skyTex = new THREE.CanvasTexture(c);
+      skyTex.colorSpace = THREE.SRGBColorSpace;
+      const skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(28, 32, 16),
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, toneMapped: false })
+      );
+      skyDome.name = 'SkyDome_Daylight';
+      scene.add(skyDome);
+    })();
+
+    // === 360° パノラマ HDRI 環境マップ ===
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    new RGBELoader().load(
+      `./archaeology/room_env_360.hdr?v=${ASSET_VER}`,
+      (hdrTex) => {
+        hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+        scene.environment = pmrem.fromEquirectangular(hdrTex).texture;
+        scene.environmentIntensity = 0.58;
+        hdrTex.dispose();
+        pmrem.dispose();
+      },
+      undefined,
+      () => {
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environmentIntensity = 0.45;
+        pmrem.dispose();
+      }
+    );
+
+    // === 4 枚の Cycles フルライトマップ自動読込（4k → 2k 自動フォールバック） ===
+    const LIGHTMAP_NAMES = ['room_shell', 'bench_hero', 'furniture_large', 'props_details'];
+    const lightmaps = {};
+    const texLoader = new THREE.TextureLoader();
+    const urlParams = new URLSearchParams(window.location.search);
+    const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
+    const reqTier = urlParams.get('lm');
+    let activeTierLabel = 'DRAFT';
+
+    function configureLM(tex) {
+      tex.flipY = false;
+      tex.channel = 1;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      tex.anisotropy = maxAniso;
+      return tex;
+    }
+
+    function loadTexWithFallback(urls) {
+      return new Promise((resolve) => {
+        let idx = 0;
+        const tryNext = () => {
+          if (idx >= urls.length) return resolve(null);
+          const { url, label } = urls[idx++];
+          texLoader.load(
+            url,
+            (tex) => { activeTierLabel = label; resolve(configureLM(tex)); },
+            undefined,
+            () => tryNext()
+          );
+        };
+        tryNext();
+      });
+    }
+
+    function loadAllLightmaps() {
+      // ?lm=2k / ?lm=4k の手動指定を優先し、無指定は端末性能で自動選択
+      const preferOrder = reqTier === '4k'
+        ? ['4k', '2k']
+        : reqTier === '2k'
+          ? ['2k']
+          : (!isMobile && maxTexSize >= 4096 ? ['4k', '2k'] : ['2k']);
+      return Promise.all(
+        LIGHTMAP_NAMES.map(async (name) => {
+          const candidates = preferOrder.map((t) => ({
+            url: `./archaeology/lightmaps/${t}/lm_${name}.webp?v=${ASSET_VER}`,
+            label: t.toUpperCase(),
+          }));
+          const tex = await loadTexWithFallback(candidates);
+          if (tex) lightmaps[name] = tex;
+        })
+      );
+    }
+
+    // === カメラ＆視点プリセット（Blender 座標） ===
+    const camera = new THREE.PerspectiveCamera(isMobile ? 56 : 48, window.innerWidth / window.innerHeight, 0.05, 50);
+    let yaw = 0, pitch = 0, eyeHeight = 1.50;
+
+    const PRESETS = {
+      overview:   { pos: [0.0, -3.72, 1.56], look: [0.0, 2.20, 1.08] },
+      pottery:    { pos: [-0.72, -1.65, 1.38], look: [0.12, -0.30, 0.84] },
+      microscope: { pos: [-0.65, 0.08, 1.40], look: [0.22, 1.25, 0.86] },
+      sink:       { pos: [-0.45, 0.85, 1.48], look: [-1.15, 3.85, 1.22] },
+      back:       { pos: [0.35, 2.10, 1.52], look: [-0.85, -3.90, 1.15] },
+    };
+
+    function calcTargetPose(posArr, lookArr) {
+      const pos = b2t(...posArr);
+      const look = b2t(...lookArr);
+      const dir = look.clone().sub(pos).normalize();
+      return {
+        pos,
+        yaw: Math.atan2(-dir.x, -dir.z),
+        pitch: Math.asin(THREE.MathUtils.clamp(dir.y, -0.95, 0.95)),
+      };
+    }
+
+    function shortestAngleDelta(from, to) {
+      let d = (to - from) % (Math.PI * 2);
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+
+    let camAnim = null;
+    function flyToPose(posArr, lookArr, duration = 0.95, instant = false) {
+      const target = calcTargetPose(posArr, lookArr);
+      if (instant) {
+        camAnim = null;
+        camera.position.copy(target.pos);
+        eyeHeight = target.pos.y;
+        yaw = target.yaw;
+        pitch = target.pitch;
+        updateCameraRotation();
+        return;
+      }
+      camAnim = {
+        startTime: performance.now(),
+        duration: duration * 1000,
+        fromPos: camera.position.clone(),
+        toPos: target.pos,
+        fromYaw: yaw,
+        deltaYaw: shortestAngleDelta(yaw, target.yaw),
+        fromPitch: pitch,
+        toPitch: target.pitch,
+      };
+    }
+
+    function updateCameraRotation() {
+      camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+    }
+
+    // === マテリアル最適化＆Dual-UVハイブリッド変換 ===
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    const interactiveMeshes = [];
+    const matCache = new Map();
+
+    // 拡散 IBL（irradiance）を弱め、鏡面 IBL だけを活かす。
+    // Cycles ベイク済み lightMap と拡散 IBL の二重加算による白っぽさ・暗部浮きを防ぐ。
+    function applySpecularOnlyIBL(mat, diffuseKeep = 0.12) {
+      mat.onBeforeCompile = (shader) => {
+        const k = diffuseKeep.toFixed(2);
+        // three r170 の実チャンクは iblIrradiance（旧版は irradiance）。両対応で置換する
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            'iblIrradiance += getIBLIrradiance( geometryNormal );',
+            `iblIrradiance += getIBLIrradiance( geometryNormal ) * ${k};`
+          )
+          .replace(
+            'irradiance += getIBLIrradiance( geometryNormal );',
+            `irradiance += getIBLIrradiance( geometryNormal ) * ${k};`
+          );
+      };
+      mat.customProgramCacheKey = () => `spec_only_ibl_${diffuseKeep}`;
+    }
+
+    // 金属の鏡面 IBL をベイク済みライトマップの明暗で遮蔽する。
+    // 部屋の暗い場所にあるステンレスが、環境マップだけで白く浮くのを防ぎ、
+    // Cycles の陰影に沿った「本物の SUS304」の反射を作る。
+    function applyLightMapOccludedMetalIBL(mat) {
+      mat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            'iblIrradiance += getIBLIrradiance( geometryNormal );',
+            'iblIrradiance += getIBLIrradiance( geometryNormal ) * 0.08;'
+          )
+          .replace(
+            'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
+            `#ifdef USE_LIGHTMAP
+            float _lmOcc = clamp(dot(lightMapTexel.rgb, vec3(0.2126, 0.7152, 0.0722)) * 2.1, 0.16, 1.18);
+            radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * _lmOcc;
+          #else
+            radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
+          #endif`
+          );
+      };
+      mat.customProgramCacheKey = () => 'metal_lm_occ_ibl_v1';
+    }
+
+    const applyAniso = (tex) => {
+      if (tex && tex.anisotropy !== maxAniso) {
+        tex.anisotropy = maxAniso;
+        tex.needsUpdate = true;
+      }
+    };
+
+    function convertMaterialForDualUV(origMat, lmGroup, renderKind, hasUV2) {
+      if (!origMat) return origMat;
+      const mn = origMat.name || '';
+      const cacheKey = `${origMat.uuid}|${lmGroup}|${renderKind}|${hasUV2 ? 1 : 0}`;
+      if (matCache.has(cacheKey)) return matCache.get(cacheKey);
+
+      let outMat;
+      const lmTex = hasUV2 ? (lightmaps[lmGroup] || null) : null;
+
+      if (renderKind === 'glass' || mn.includes('Glass') || mn.includes('Liquid')) {
+        // 403号室のガラス類（窓・扉の覗き窓）
+        let col = new THREE.Color(0xf0fbff);
+        let opa = 0.12;
+        let rgh = 0.03;
+        let envI = 0.75;
+        if (mn.includes('Mat_Window_Glass_Clear')) {
+          opa = 0.08; rgh = 0.025; envI = 0.55;
+        } else if (mn.includes('Mat_Window_Glass_Frosted')) {
+          col = new THREE.Color(0xe8eff5); opa = 0.34; rgh = 0.42; envI = 0.45;
+        } else if (mn.includes('Mat_Door_VisionGlass')) {
+          opa = 0.12; rgh = 0.03; envI = 0.75;
+        }
+
+        outMat = new THREE.MeshStandardMaterial({
+          name: mn,
+          color: col,
+          roughness: rgh,
+          metalness: 0.10,
+          transparent: true,
+          opacity: opa,
+          envMapIntensity: envI,
+          depthWrite: false,
+          side: origMat.side,
+        });
+      } else if (mn.includes('Mat_OutsideSky')) {
+        // ベイク済みスカイドームは非表示にして、Three.js 側の 360° 空を見せる
+        outMat = new THREE.MeshBasicMaterial({ name: mn, visible: false });
+      } else if (renderKind === 'emissive' || mn.includes('LED_Diffuser') || mn.includes('ExitSign_Glow') || mn.includes('LED_RingGlow')) {
+        // 発光面はライトマップを焼き込まず、ベース色＋発光色で自己発光させる
+        let emColor;
+        if (mn.includes('Mat_LED_Diffuser')) {
+          emColor = new THREE.Color(1.42, 1.40, 1.36);
+        } else if (mn.includes('Mat_ExitSign_Glow')) {
+          emColor = new THREE.Color(1.22, 1.26, 1.22);
+        } else if (mn.includes('Mat_LED_RingGlow')) {
+          emColor = new THREE.Color(1.55, 1.58, 1.62);
+        } else {
+          emColor = new THREE.Color(1.25, 1.30, 1.35);
+        }
+        outMat = new THREE.MeshBasicMaterial({
+          name: mn,
+          map: origMat.emissiveMap || origMat.map || null,
+          color: (origMat.emissiveMap || origMat.map) ? emColor : (origMat.emissive?.getHex() ? origMat.emissive.clone().multiplyScalar(1.4) : emColor),
+          side: origMat.side,
+          toneMapped: true,
+        });
+      } else if (renderKind === 'metal') {
+        // 誤った高輝度 roughnessMap / metalnessMap / normalMap を引き継がず、
+        // 物理的に正しい金属パラメータだけで組み直す（滑らかで引き締まった反射）。
+        let mColor = origMat.color ? origMat.color.clone() : new THREE.Color(0x9aa2aa);
+        let metalness = 0.82;
+        let roughness = 0.28;
+        let envI = 0.78;
+        if (mn.includes('Stainless') || mn.includes('Trowel')) {
+          // ステンレス（SUS304）の重厚なクールシルバー
+          mColor = new THREE.Color(0xadb6be);
+          metalness = 0.90; roughness = 0.22; envI = 0.92;
+        } else if (mn.includes('Aluminium')) {
+          // アルミサッシ
+          mColor = new THREE.Color(0xb4bac0);
+          metalness = 0.80; roughness = 0.34; envI = 0.72;
+        } else if (mn.includes('Steel_Dark') || mn.includes('DarkSteel')) {
+          // ダークスチール
+          mColor = new THREE.Color(0x52575d);
+          metalness = 0.72; roughness = 0.38; envI = 0.65;
+        }
+        outMat = new THREE.MeshStandardMaterial({
+          name: mn,
+          map: null,
+          color: mColor,
+          metalness,
+          roughness,
+          envMapIntensity: envI,
+          lightMap: lmTex,
+          lightMapIntensity: lmTex ? LM_INTENSITY * 0.90 : 1.0,
+          toneMapped: true,
+          side: origMat.side,
+        });
+        applyLightMapOccludedMetalIBL(outMat);
+      } else if (renderKind === 'opaque' && (
+        mn.includes('Mat_Stone_Obsidian') || mn.includes('Mat_Microscope_ObjectiveLens') ||
+        mn.includes('Mat_Stone_AxeGreen')
+      )) {
+        // 本当に鋭い艶が必要な鉱物・レンズだけ PBR を維持する。
+        // 木部・収蔵棚・コンテナ・塩ビ床・壁・天井・段ボール等は下の超軽量 Basic に戻し、
+        // Cycles ベイクの深い陰影と色味をそのまま再現する（暗部の白浮き防止）。
+        let rgh, envI;
+        if (mn.includes('Mat_Stone_Obsidian')) {
+          // 黒曜石のガラス質光沢
+          rgh = 0.16;
+          envI = 1.25;
+        } else if (mn.includes('Mat_Microscope_ObjectiveLens')) {
+          // 対物レンズのコーティング
+          rgh = 0.08;
+          envI = 1.45;
+        } else {
+          // 磨製石器（緑色片岩）の半艶
+          rgh = 0.30;
+          envI = 0.65;
+        }
+        outMat = new THREE.MeshStandardMaterial({
+          name: mn,
+          map: origMat.map || null,
+          color: origMat.color ? origMat.color.clone() : new THREE.Color(0xffffff),
+          roughness: rgh,
+          metalness: 0.0,
+          envMapIntensity: envI,
+          lightMap: lmTex,
+          lightMapIntensity: lmTex ? LM_INTENSITY : 1.0,
+          transparent: origMat.transparent || false,
+          opacity: origMat.opacity ?? 1.0,
+          alphaTest: origMat.alphaTest || 0,
+          side: origMat.side,
+          toneMapped: true,
+        });
+        applySpecularOnlyIBL(outMat, 0.08);
+      } else {
+        outMat = new THREE.MeshBasicMaterial({
+          name: mn,
+          map: origMat.map || null,
+          color: origMat.color ? origMat.color.clone() : new THREE.Color(0xffffff),
+          lightMap: lmTex,
+          lightMapIntensity: lmTex ? LM_INTENSITY : 1.0,
+          transparent: origMat.transparent || false,
+          opacity: origMat.opacity ?? 1.0,
+          alphaTest: origMat.alphaTest || 0,
+          side: origMat.side,
+          toneMapped: true,
+        });
+      }
+
+      applyAniso(origMat.map);
+      applyAniso(origMat.emissiveMap);
+
+      matCache.set(cacheKey, outMat);
+      return outMat;
+    }
+
+    async function loadLabScene() {
+      loaderEl.style.display = 'flex';
+      loaderBar.style.width = '12%';
+      loaderText.textContent = 'Cycles ライトマップ（4枚）と考古学実習室 3D 空間を読み込み中...';
+
+      await loadAllLightmaps();
+      loaderBar.style.width = '38%';
+
+      gltfLoader.load(
+        `./archaeology/arch_lab_baked.glb?v=${ASSET_VER}`,
+        (gltf) => {
+          const root = gltf.scene;
+          let meshCount = 0;
+
+          root.traverse((obj) => {
+            if (!obj.isMesh) return;
+            meshCount++;
+            const lmGroup = obj.userData?.lmGroup || obj.parent?.userData?.lmGroup || 'props_details';
+            const renderKind = obj.userData?.renderKind || obj.parent?.userData?.renderKind || 'opaque';
+            const hasUV2 = Boolean(obj.geometry && obj.geometry.attributes && obj.geometry.attributes.uv1);
+
+            if (findEquipmentInfo(obj)) interactiveMeshes.push(obj);
+
+            if (Array.isArray(obj.material)) {
+              obj.material = obj.material.map((m) => convertMaterialForDualUV(m, lmGroup, renderKind, hasUV2));
+            } else {
+              obj.material = convertMaterialForDualUV(obj.material, lmGroup, renderKind, hasUV2);
+            }
+          });
+
+          scene.add(root);
+          // 個体クラスタ分解（アウトライン用の軽量データのみ生成。失敗しても通常表示には影響させない）
+          try {
+            root.updateMatrixWorld(true);
+            buildInstanceClusters();
+          } catch (err) {
+            console.warn('個体クラスタ分解に失敗したため、設備全体の縁取りで継続します', err);
+          }
+          loaderBar.style.width = '100%';
+          setTimeout(() => { loaderEl.style.display = 'none'; }, 140);
+          statusBadge.textContent = `フルベイク ${activeTierLabel} (${meshCount}メッシュ / ${EQUIPMENT_DB.length}種解説)`;
+        },
+        (xhr) => {
+          if (xhr.total > 0) loaderBar.style.width = `${38 + Math.round((xhr.loaded / xhr.total) * 60)}%`;
+        },
+        (err) => {
+          console.error(err);
+          loaderText.textContent = '読み込みエラー: ローカルHTTPサーバー経由で開いてください';
+          statusBadge.textContent = 'GLB読込失敗';
+        }
+      );
+    }
+
+    // === 選択設備のハイブリッド縁取り強調（不透明・ガラス・薄板対応） ===
+    const outlineGroup = new THREE.Group();
+    outlineGroup.name = 'SelectionOutlineGroup';
+    outlineGroup.visible = false;
+    scene.add(outlineGroup);
+
+    const smoothGeoCache = new WeakMap();
+    function getSmoothOutlineGeometry(origGeo) {
+      if (smoothGeoCache.has(origGeo)) return smoothGeoCache.get(origGeo);
+      const posAttr = origGeo.attributes.position;
+      const normAttr = origGeo.attributes.normal;
+      if (!posAttr || !normAttr) return origGeo;
+
+      // 同一座標の法線を平均化（押し出し縁取りの割れを防ぐ）
+      const acc = new Map();
+      const count = posAttr.count;
+      for (let i = 0; i < count; i++) {
+        const key = `${Math.round(posAttr.getX(i) * 10000)},${Math.round(posAttr.getY(i) * 10000)},${Math.round(posAttr.getZ(i) * 10000)}`;
+        let v = acc.get(key);
+        if (!v) { v = [0, 0, 0]; acc.set(key, v); }
+        v[0] += normAttr.getX(i); v[1] += normAttr.getY(i); v[2] += normAttr.getZ(i);
+      }
+
+      const smoothNormals = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const key = `${Math.round(posAttr.getX(i) * 10000)},${Math.round(posAttr.getY(i) * 10000)},${Math.round(posAttr.getZ(i) * 10000)}`;
+        const v = acc.get(key);
+        const len = Math.hypot(v[0], v[1], v[2]);
+        if (len > 1e-5) {
+          smoothNormals[i * 3] = v[0] / len;
+          smoothNormals[i * 3 + 1] = v[1] / len;
+          smoothNormals[i * 3 + 2] = v[2] / len;
+        } else {
+          smoothNormals[i * 3] = normAttr.getX(i);
+          smoothNormals[i * 3 + 1] = normAttr.getY(i);
+          smoothNormals[i * 3 + 2] = normAttr.getZ(i);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', posAttr);
+      geo.setAttribute('normal', new THREE.BufferAttribute(smoothNormals, 3));
+      if (origGeo.index) geo.setIndex(origGeo.index);
+      smoothGeoCache.set(origGeo, geo);
+      return geo;
+    }
+
+    const outlineOpaqueMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x63dff0) },
+        uAlpha: { value: 0.92 },
+        uThickness: { value: 0.0046 },
+        uMaxOffset: { value: 0.018 },
+      },
+      vertexShader: `
+        uniform float uThickness;
+        uniform float uMaxOffset;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vec3 wn = normalize(mat3(modelMatrix) * normal);
+          float dist = length(cameraPosition - wp.xyz);
+          float offset = clamp(dist * uThickness, 0.0022, uMaxOffset);
+          wp.xyz += wn * offset;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor; uniform float uAlpha;
+        void main() { gl_FragColor = vec4(uColor, uAlpha); }
+      `,
+      side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: true, toneMapped: false,
+    });
+
+    // 壁面・長大な什器は縁取りを太めにして見失わないようにする
+    const outlineOpaqueVariants = new Map();
+    function getOpaqueOutlineMat(maxDim) {
+      if (maxDim <= 4.5) return outlineOpaqueMat;
+      const key = maxDim > 7 ? 'xl' : 'l';
+      if (outlineOpaqueVariants.has(key)) return outlineOpaqueVariants.get(key);
+      const mat = outlineOpaqueMat.clone();
+      mat.uniforms.uThickness.value = key === 'xl' ? 0.0090 : 0.0068;
+      mat.uniforms.uMaxOffset.value = key === 'xl' ? 0.040 : 0.028;
+      outlineOpaqueVariants.set(key, mat);
+      return mat;
+    }
+
+    const outlineGlassMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x7ee6f5) },
+        uAlpha: { value: 0.92 },
+      },
+      vertexShader: `
+        varying vec3 vWorldNormal; varying vec3 vViewDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor; uniform float uAlpha;
+        varying vec3 vWorldNormal; varying vec3 vViewDir;
+        void main() {
+          float rim = 1.0 - abs(dot(normalize(vWorldNormal), normalize(vViewDir)));
+          float edge = smoothstep(0.40, 0.88, rim);
+          if (edge < 0.03) discard;
+          gl_FragColor = vec4(uColor, edge * uAlpha * 0.94);
+        }
+      `,
+      side: THREE.FrontSide, transparent: true, depthWrite: false, depthTest: true,
+      blending: THREE.AdditiveBlending, toneMapped: false,
+    });
+
+    // 薄板・平面掲示（壁面の写真・図面等）用：外形バウンディングボックスの縁だけを光らせる
+    const outlineFlatMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x63dff0) },
+        uAlpha: { value: 0.96 },
+        uMin: { value: new THREE.Vector3() },
+        uSize: { value: new THREE.Vector3(1, 1, 1) },
+        uMask: { value: new THREE.Vector3(1, 1, 1) },
+      },
+      vertexShader: `
+        varying vec3 vLocal;
+        void main() {
+          vLocal = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor; uniform float uAlpha;
+        uniform vec3 uMin; uniform vec3 uSize; uniform vec3 uMask;
+        varying vec3 vLocal;
+        void main() {
+          vec3 p = (vLocal - uMin) / max(uSize, vec3(1e-5));
+          vec3 d = abs(p - 0.5) * 2.0 * uMask;
+          float edge = max(d.x, max(d.y, d.z));
+          if (edge < 0.955) discard;
+          gl_FragColor = vec4(uColor, uAlpha);
+        }
+      `,
+      side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: true, toneMapped: false,
+    });
+
+    // 壁面パネル用：実寸法ベース（約 3.2cm 幅）で外形 4 辺だけを光らせる。
+    // 横長パネルでも上下・左右の枠線幅が均等になり、薄い厚み方向は塗りつぶさない。
+    const outlineWallMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0x63dff0) },
+        uAlpha: { value: 0.96 },
+        uMin: { value: new THREE.Vector3() },
+        uSize: { value: new THREE.Vector3(1, 1, 1) },
+        uMask: { value: new THREE.Vector3(1, 1, 1) }, // 広い 2 軸=1 / 最も薄い厚み軸=0
+        uBorder: { value: 0.032 },
+      },
+      vertexShader: `
+        varying vec3 vLocal;
+        void main() {
+          vLocal = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor; uniform float uAlpha;
+        uniform vec3 uMin; uniform vec3 uSize; uniform vec3 uMask; uniform float uBorder;
+        varying vec3 vLocal;
+        void main() {
+          // 広い 2 軸それぞれで、端までの実距離が uBorder 以内なら枠線として描画する。
+          // 薄い厚み軸（uMask=0）は判定から除外し、正面全体の塗りつぶしを防ぐ。
+          vec3 rel = vLocal - uMin;
+          vec3 toMax = (uMin + uSize) - vLocal;
+          vec3 dist = min(rel, toMax);
+          float ex = (uMask.x > 0.5 && dist.x <= uBorder) ? 1.0 : 0.0;
+          float ey = (uMask.y > 0.5 && dist.y <= uBorder) ? 1.0 : 0.0;
+          float ez = (uMask.z > 0.5 && dist.z <= uBorder) ? 1.0 : 0.0;
+          if (max(ex, max(ey, ez)) < 0.5) discard;
+          gl_FragColor = vec4(uColor, uAlpha);
+        }
+      `,
+      side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: true, toneMapped: false,
+    });
+
+    const flatGeoCache = new WeakMap();
+    function getFlatOutlineParams(origGeo) {
+      if (flatGeoCache.has(origGeo)) return flatGeoCache.get(origGeo);
+      if (!origGeo.boundingBox) origGeo.computeBoundingBox();
+      const bb = origGeo.boundingBox;
+      const size = new THREE.Vector3();
+      bb.getSize(size);
+      const maxExt = Math.max(size.x, size.y, size.z) || 1;
+      const minExt = Math.min(size.x, size.y, size.z);
+      // 最も薄い軸が最大軸の 1.2% 未満なら「平面掲示」とみなす
+      const isFlat = minExt < maxExt * 0.012;
+      const mask = new THREE.Vector3(
+        size.x > minExt * 3 ? 1 : 0,
+        size.y > minExt * 3 ? 1 : 0,
+        size.z > minExt * 3 ? 1 : 0
+      );
+      const res = { isFlat, min: bb.min.clone(), size, mask };
+      if (isFlat) {
+        if (mask.x === 0 && mask.y === 0 && mask.z === 0) mask.set(1, 1, 1);
+      }
+      flatGeoCache.set(origGeo, res);
+      return res;
+    }
+
+    // === 同種設備の「個体クラスタ」分解（アウトライン専用サブジオメトリのみ生成） ===
+    // GLB・ライトマップ・本メッシュの描画には一切触れない。位置が離れて点在する設備
+    // （土器片トレイ・プラコンテナ・壁面掲示・壁クリップボード・補助机）を
+    // ジオメトリの連結成分＋ワールド AABB の隙間距離で個体ごとに分ける。
+    const clusterData = new Map(); // item.id -> { clusters, faceToCluster, meshes }
+
+    // Three.js 座標 → Blender 座標（b2t の逆変換）
+    const t2b = (v) => [v.x, -v.z, v.y];
+
+    // 1mm 精度の頂点座標キー（Draco 展開後の非共有頂点でも同一パーツが繋がるようにする）
+    const Q_OFF = 16384; // ±16.384m を 1mm 精度で表現
+    function quantKey(x, y, z) {
+      const qx = THREE.MathUtils.clamp(Math.round(x * 1000) + Q_OFF, 0, 32767);
+      const qy = THREE.MathUtils.clamp(Math.round(y * 1000) + Q_OFF, 0, 32767);
+      const qz = THREE.MathUtils.clamp(Math.round(z * 1000) + Q_OFF, 0, 32767);
+      return (qx * 32768 + qy) * 32768 + qz;
+    }
+
+    // 2 つのワールド AABB の最短距離（3 軸の隙間のユークリッド距離）
+    function boxGap(a, b) {
+      const dx = Math.max(0, a.min.x - b.max.x, b.min.x - a.max.x);
+      const dy = Math.max(0, a.min.y - b.max.y, b.min.y - a.max.y);
+      const dz = Math.max(0, a.min.z - b.max.z, b.min.z - a.max.z);
+      return Math.hypot(dx, dy, dz);
+    }
+
+    // 壁面タグ（壁面掲示のように壁ごとに分離したい設備で使用）
+    // 0=北壁 / 1=南壁 / 2=東壁 / 3=西壁 / 4=下がり天井幕板（その他）
+    const WALL_KEY_UNIT = 35184372088832; // 32768^3（quantKey の取り得る最大値 + 1）
+    function wallTagOf(wx, wz) {
+      // 固定順序ではなく 4 壁面平面への最小距離で判定する。
+      // コーナー付近でも西壁パネルの三角形が北壁に吸われず、斜めに分断されない。
+      const dN = Math.abs(wz - (-4.188));
+      const dS = Math.abs(wz - 4.188);
+      const dE = Math.abs(wx - 3.088);
+      const dW = Math.abs(wx - (-3.088));
+      const dMin = Math.min(dN, dS, dE, dW);
+      if (dMin >= 0.28) return 4; // 下がり天井幕板など
+      if (dMin === dN) return 0;  // 北壁
+      if (dMin === dS) return 1;  // 南壁
+      if (dMin === dE) return 2;  // 東壁
+      return 3;                   // 西壁
+    }
+
+    // 1 メッシュ内の三角形を 1mm 頂点共有で連結成分へ分解する
+    function extractMeshComponents(mesh, splitByWallSide = false) {
+      const geo = mesh.geometry;
+      const posAttr = geo?.attributes?.position;
+      if (!posAttr) return [];
+      const nrmAttr = geo?.attributes?.normal || null;
+      const index = geo.index ? geo.index.array : null;
+      const triCount = Math.floor((index ? index.length : posAttr.count) / 3);
+      if (triCount === 0) return [];
+
+      mesh.updateWorldMatrix(true, false);
+      const mw = mesh.matrixWorld;
+
+      // 三角形ごとの壁面タグ（splitByWallSide 時は異なる壁面同士をコーナー接触でも連結させない）
+      let triTag = null;
+      if (splitByWallSide) {
+        triTag = new Uint8Array(triCount);
+        const c = new THREE.Vector3();
+        for (let t = 0; t < triCount; t++) {
+          const o = t * 3;
+          c.set(0, 0, 0);
+          for (let k = 0; k < 3; k++) {
+            const vi = index ? index[o + k] : o + k;
+            c.x += posAttr.getX(vi);
+            c.y += posAttr.getY(vi);
+            c.z += posAttr.getZ(vi);
+          }
+          c.multiplyScalar(1 / 3).applyMatrix4(mw);
+          triTag[t] = wallTagOf(c.x, c.z);
+        }
+      }
+
+      // 頂点ノードの Union-Find（座標キー、splitByWallSide 時は壁面タグ込みのキーで統合）
+      const parent = [];
+      const find = (x) => {
+        while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+        return x;
+      };
+      const union = (a, b) => {
+        a = find(a); b = find(b);
+        if (a !== b) parent[b] = a;
+      };
+      const nodeMap = new Map();
+      const nodeFor = (tag, vi) => {
+        const q = quantKey(posAttr.getX(vi), posAttr.getY(vi), posAttr.getZ(vi));
+        const key = triTag ? tag * WALL_KEY_UNIT + q : q;
+        let id = nodeMap.get(key);
+        if (id === undefined) {
+          id = parent.length;
+          parent.push(id);
+          nodeMap.set(key, id);
+        }
+        return id;
+      };
+
+      for (let t = 0; t < triCount; t++) {
+        const o = t * 3;
+        const tag = triTag ? triTag[t] : 0;
+        const a = nodeFor(tag, index ? index[o] : o);
+        const b = nodeFor(tag, index ? index[o + 1] : o + 1);
+        const c = nodeFor(tag, index ? index[o + 2] : o + 2);
+        union(a, b); union(b, c);
+      }
+
+      // 連結成分ごとに三角形をまとめ、ワールド座標 AABB を計算
+      const v = new THREE.Vector3();
+      const rootToComp = new Map();
+      const comps = [];
+      for (let t = 0; t < triCount; t++) {
+        const o = t * 3;
+        const root = find(nodeFor(triTag ? triTag[t] : 0, index ? index[o] : o));
+        let comp = rootToComp.get(root);
+        if (!comp) {
+          comp = { triCount: 0, triIndices: [], box: new THREE.Box3() };
+          rootToComp.set(root, comp);
+          comps.push(comp);
+        }
+        comp.triCount++;
+        comp.triIndices.push(t);
+        for (let k = 0; k < 3; k++) {
+          const vi = index ? index[o + k] : o + k;
+          v.set(posAttr.getX(vi), posAttr.getY(vi), posAttr.getZ(vi)).applyMatrix4(mw);
+          comp.box.expandByPoint(v);
+        }
+      }
+
+      // アウトライン用サブジオメトリ（元メッシュのローカル座標で抽出）
+      const rk = mesh.userData?.renderKind || mesh.parent?.userData?.renderKind || 'opaque';
+      return comps.map((comp) => {
+        const triIndices = Int32Array.from(comp.triIndices);
+        const positions = new Float32Array(triIndices.length * 9);
+        const normals = nrmAttr ? new Float32Array(triIndices.length * 9) : null;
+        let p = 0;
+        for (let i = 0; i < triIndices.length; i++) {
+          const o = triIndices[i] * 3;
+          for (let k = 0; k < 3; k++) {
+            const vi = index ? index[o + k] : o + k;
+            positions[p] = posAttr.getX(vi);
+            positions[p + 1] = posAttr.getY(vi);
+            positions[p + 2] = posAttr.getZ(vi);
+            if (normals) {
+              normals[p] = nrmAttr.getX(vi);
+              normals[p + 1] = nrmAttr.getY(vi);
+              normals[p + 2] = nrmAttr.getZ(vi);
+            }
+            p += 3;
+          }
+        }
+        const subGeo = new THREE.BufferGeometry();
+        subGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        if (normals) subGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+        else subGeo.computeVertexNormals();
+        subGeo.computeBoundingBox();
+        return { srcMesh: mesh, triIndices, subGeo, renderKind: rk, box: comp.box };
+      });
+    }
+
+    // separateInstances 指定の設備を個体クラスタへ分解（GLB 読み込み後に 1 度だけ実行）
+    function buildInstanceClusters() {
+      for (const item of EQUIPMENT_DB) {
+        if (!item.separateInstances || clusterData.has(item.id)) continue;
+        const meshes = [];
+        for (const m of interactiveMeshes) {
+          const info = findEquipmentInfo(m);
+          if (!info || info.id !== item.id) continue;
+          const rk = m.userData?.renderKind || m.parent?.userData?.renderKind || 'opaque';
+          if (rk === 'emissive' || m.name.startsWith('BG_')) continue;
+          meshes.push(m);
+        }
+        if (meshes.length === 0) continue;
+
+        const comps = [];
+        for (const m of meshes) comps.push(...extractMeshComponents(m, Boolean(item.splitByWallSide)));
+        if (comps.length === 0) continue;
+
+        const gap = item.clusterGap ?? 0.1;
+        const n = comps.length;
+        const parent = new Int32Array(n);
+        for (let i = 0; i < n; i++) parent[i] = i;
+        const find = (x) => {
+          while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+          return x;
+        };
+        const union = (a, b) => {
+          a = find(a); b = find(b);
+          if (a !== b) parent[b] = a;
+        };
+
+        // clusterGap >= 0: 別メッシュ（_opaque / _metal 等）を横断して近接成分を 1 個体に統合
+        if (gap >= 0 && n > 1) {
+          const centers = comps.map((c) => c.box.getCenter(new THREE.Vector3()));
+          const radii = comps.map((c) => c.box.getSize(new THREE.Vector3()).length() * 0.5);
+          for (let i = 0; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+              // 外接球で明らかに離れている組はスキップ
+              if (centers[i].distanceTo(centers[j]) - radii[i] - radii[j] > gap) continue;
+              if (boxGap(comps[i].box, comps[j].box) <= gap) union(i, j);
+            }
+          }
+        }
+        // clusterGap < 0: 各連結成分をそのまま 1 個体クラスタとする
+
+        const groups = new Map();
+        for (let i = 0; i < n; i++) {
+          const r = find(i);
+          let g = groups.get(r);
+          if (!g) { g = []; groups.set(r, g); }
+          g.push(i);
+        }
+
+        const clusters = [];
+        for (const idxs of groups.values()) {
+          const box = new THREE.Box3();
+          const parts = [];
+          for (const i of idxs) {
+            box.union(comps[i].box);
+            parts.push({
+              srcMesh: comps[i].srcMesh,
+              triIndices: comps[i].triIndices,
+              subGeo: comps[i].subGeo,
+              renderKind: comps[i].renderKind,
+            });
+          }
+          clusters.push({
+            box,
+            center: box.getCenter(new THREE.Vector3()),
+            size: box.getSize(new THREE.Vector3()),
+            parts,
+          });
+        }
+
+        // 並び順を安定化（x → y → z）
+        clusters.sort((a, b) =>
+          (a.center.x - b.center.x) || (a.center.y - b.center.y) || (a.center.z - b.center.z));
+        clusters.forEach((c, i) => { c.clusterIndex = i; });
+
+        // faceIndex → clusterIndex のルックアップテーブル
+        const faceToCluster = new Map();
+        for (const m of meshes) {
+          const geo = m.geometry;
+          const posAttr = geo?.attributes?.position;
+          const triCount = Math.floor((geo?.index ? geo.index.count : (posAttr?.count || 0)) / 3);
+          faceToCluster.set(m, new Int32Array(triCount).fill(-1));
+        }
+        for (const c of clusters) {
+          for (const p of c.parts) {
+            const table = faceToCluster.get(p.srcMesh);
+            if (!table) continue;
+            for (const t of p.triIndices) if (t < table.length) table[t] = c.clusterIndex;
+          }
+        }
+
+        clusterData.set(item.id, { clusters, faceToCluster, meshes });
+      }
+    }
+
+    function findNearestCluster(clusters, point) {
+      let best = clusters[0];
+      let bestD = Infinity;
+      for (const c of clusters) {
+        const d = c.center.distanceToSquared(point);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+      return best;
+    }
+
+    let highlightedKey = null;
+    function clearHighlight() {
+      highlightedKey = null;
+      outlineGroup.clear();
+      outlineGroup.visible = false;
+    }
+
+    function getEquipNodeName(obj) {
+      let cur = obj;
+      while (cur) {
+        const n = cur.name || '';
+        for (const item of EQUIPMENT_DB) {
+          if (item.prefixes.some((p) => n.startsWith(p))) return n;
+        }
+        cur = cur.parent;
+      }
+      return obj?.name || '';
+    }
+
+    // 1 つのサブジオメトリ（クラスタの一部）にアウトラインを付ける
+    function addClusterPartOutline(part, opaqueMat, forceFlat = false) {
+      const srcMesh = part.srcMesh;
+      srcMesh.updateWorldMatrix(true, false);
+      const rk = part.renderKind;
+
+      if (rk === 'glass') {
+        const m = new THREE.Mesh(part.subGeo, outlineGlassMat);
+        m.matrixAutoUpdate = false;
+        m.matrix.copy(srcMesh.matrixWorld);
+        m.renderOrder = 12;
+        m.frustumCulled = false;
+        outlineGroup.add(m);
+        return;
+      }
+
+      const flat = getFlatOutlineParams(part.subGeo);
+      // forceFlat: 壁面パネルは表裏どちらからも見える外形線で縁取る
+      if (flat.isFlat || forceFlat) {
+        let mat;
+        if (forceFlat) {
+          // 壁面パネルは実寸法ベースの枠線マテリアルを使う。
+          // uMask は最も薄い軸（厚み軸）を 0、広い 2 軸を 1 にする。薄軸に 1 を入れると
+          // 正規化 edge が全面 1.0 になり、パネル正面が真っ青に塗りつぶされるため。
+          mat = outlineWallMat.clone();
+          mat.uniforms.uMin.value.copy(flat.min);
+          mat.uniforms.uSize.value.copy(flat.size);
+          const sx = flat.size.x, sy = flat.size.y, sz = flat.size.z;
+          const minAxis = (sx <= sy && sx <= sz) ? 0 : (sy <= sz ? 1 : 2);
+          mat.uniforms.uMask.value.set(
+            minAxis === 0 ? 0 : 1,
+            minAxis === 1 ? 0 : 1,
+            minAxis === 2 ? 0 : 1
+          );
+          // 同一平面の z ファイティングも避ける
+          mat.polygonOffset = true;
+          mat.polygonOffsetFactor = -2;
+          mat.polygonOffsetUnits = -2;
+        } else {
+          mat = outlineFlatMat.clone();
+          mat.uniforms.uMin.value.copy(flat.min);
+          mat.uniforms.uSize.value.copy(flat.size);
+          mat.uniforms.uMask.value.copy(flat.mask);
+        }
+        const m = new THREE.Mesh(part.subGeo, mat);
+        m.matrixAutoUpdate = false;
+        m.matrix.copy(srcMesh.matrixWorld);
+        m.renderOrder = 13;
+        m.frustumCulled = false;
+        outlineGroup.add(m);
+        return;
+      }
+
+      const m = new THREE.Mesh(getSmoothOutlineGeometry(part.subGeo), opaqueMat);
+      m.matrixAutoUpdate = false;
+      m.matrix.copy(srcMesh.matrixWorld);
+      m.renderOrder = 10;
+      m.frustumCulled = false;
+      outlineGroup.add(m);
+    }
+
+    function highlightEquipment(item, cluster = null) {
+      if (!item) { clearHighlight(); return; }
+      const key = cluster ? `${item.id}#${cluster.clusterIndex}` : item.id;
+      if (highlightedKey === key && outlineGroup.visible) return;
+      clearHighlight();
+      highlightedKey = key;
+
+      // separateInstances: 選択した 1 クラスタの parts だけを縁取る
+      if (cluster) {
+        const clusterMaxDim = Math.max(cluster.size.x, cluster.size.y, cluster.size.z);
+        const opaqueMat = getOpaqueOutlineMat(clusterMaxDim);
+        const forceFlat = Boolean(item.splitByWallSide);
+        for (const part of cluster.parts) addClusterPartOutline(part, opaqueMat, forceFlat);
+        outlineGroup.visible = outlineGroup.children.length > 0;
+        return;
+      }
+
+      // 同一 prefix のメッシュは GLB 側で 1 ノードに統合されているため、全メッシュをまとめて縁取る
+      for (const srcMesh of interactiveMeshes) {
+        const info = findEquipmentInfo(srcMesh);
+        if (!info || info.id !== item.id) continue;
+
+        const rk = srcMesh.userData?.renderKind || srcMesh.parent?.userData?.renderKind || 'opaque';
+        if (rk === 'emissive' || srcMesh.name.startsWith('BG_')) continue;
+
+        srcMesh.updateWorldMatrix(true, false);
+
+        const isGlass = rk === 'glass';
+        if (isGlass) {
+          const m = new THREE.Mesh(srcMesh.geometry, outlineGlassMat);
+          m.matrixAutoUpdate = false;
+          m.matrix.copy(srcMesh.matrixWorld);
+          m.renderOrder = 12;
+          m.frustumCulled = false;
+          outlineGroup.add(m);
+          continue;
+        }
+
+        const flat = getFlatOutlineParams(srcMesh.geometry);
+        if (flat.isFlat) {
+          const mat = outlineFlatMat.clone();
+          mat.uniforms.uMin.value.copy(flat.min);
+          mat.uniforms.uSize.value.copy(flat.size);
+          mat.uniforms.uMask.value.copy(flat.mask);
+          const m = new THREE.Mesh(srcMesh.geometry, mat);
+          m.matrixAutoUpdate = false;
+          m.matrix.copy(srcMesh.matrixWorld);
+          m.renderOrder = 13;
+          m.frustumCulled = false;
+          outlineGroup.add(m);
+          continue;
+        }
+
+        const m = new THREE.Mesh(getSmoothOutlineGeometry(srcMesh.geometry), getOpaqueOutlineMat(Math.max(flat.size.x, flat.size.y, flat.size.z)));
+        m.matrixAutoUpdate = false;
+        m.matrix.copy(srcMesh.matrixWorld);
+        m.renderOrder = 10;
+        m.frustumCulled = false;
+        outlineGroup.add(m);
+      }
+      outlineGroup.visible = outlineGroup.children.length > 0;
+    }
+
+    // === 図鑑（キーワード検索）＋解説UI ===
+    const infoPanel = document.getElementById('info-panel');
+    const catalogPanel = document.getElementById('catalog-panel');
+    const catalogList = document.getElementById('catalog-list');
+    const searchInput = document.getElementById('cat-search');
+
+    function closeInfoPanel() {
+      infoPanel.classList.remove('open');
+      clearHighlight();
+    }
+
+    // 従来の 11 種／代表個体向けのカメラ移動
+    function applyEquipmentCamera(item) {
+      if (window.innerWidth <= 720) {
+        // 縦長画面では被写体が画面中央に収まるよう少し引き気味にする
+        const p = item.camPos, l = item.camLook;
+        const dx = p[0] - l[0], dy = p[1] - l[1], dz = p[2] - l[2];
+        flyToPose(
+          [l[0] + dx * 1.24, l[1] + dy * 1.24, Math.min(2.45, l[2] + dz * 1.15 + 0.08)],
+          [l[0], l[1], Math.max(0.20, l[2] - 0.24)],
+          0.95
+        );
+      } else {
+        flyToPose(item.camPos, item.camLook, 0.95);
+      }
+    }
+
+    // 離れた個体クラスタへ寄るカメラ（室内安全範囲にクランプ）
+    function flyToCluster(cluster) {
+      const mobile = window.innerWidth <= 720;
+      const target = cluster.center.clone();
+      const diag = cluster.size.length() || 0.3;
+      const maxDim = Math.max(cluster.size.x, cluster.size.y, cluster.size.z);
+      // 大きな壁面（最大辺 > 3m）は壁手前 2.2m から見る
+      let dist = maxDim > 3.0 ? 2.2 : THREE.MathUtils.clamp(diag * 2.1, 0.90, 2.35);
+      if (mobile) dist = Math.min(2.6, dist * 1.2);
+
+      // 部屋中央 (0, 1.35, 0) 側から対象を見る方向（対象が中央付近なら現在のカメラ側から）
+      const roomCenter = new THREE.Vector3(0, 1.35, 0);
+      const dir = target.clone().sub(roomCenter);
+      dir.y = 0;
+      if (dir.lengthSq() < 0.09) {
+        dir.copy(camera.position).sub(target);
+        dir.y = 0;
+      }
+      if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
+      dir.normalize();
+
+      const pos = target.clone().addScaledVector(dir, -dist);
+      pos.y = THREE.MathUtils.clamp(Math.max(target.y + dist * 0.45, 1.05), 0.95, 2.35);
+      pos.x = THREE.MathUtils.clamp(pos.x, -2.65, 2.65);
+      pos.z = THREE.MathUtils.clamp(pos.z, -3.75, 3.75);
+      pos.y = THREE.MathUtils.clamp(pos.y, 0.90, 2.35);
+
+      const lookY = mobile ? Math.max(0.2, target.y - 0.18) : target.y;
+      flyToPose(t2b(pos), t2b(new THREE.Vector3(target.x, lookY, target.z)), 0.95);
+    }
+
+    function showEquipmentInfo(item, moveCamera = true, hit = null) {
+      document.getElementById('info-cat').textContent = `${item.room}号室 ｜ ${item.category}`;
+      document.getElementById('info-title').textContent = item.name;
+      document.getElementById('info-en').textContent = item.en;
+      document.getElementById('info-price').textContent = item.price || '—';
+      document.getElementById('info-price-note').textContent = item.priceNote || '';
+      document.getElementById('info-desc').textContent = item.desc;
+      document.getElementById('info-usage').textContent = item.usage;
+      document.getElementById('info-caution').textContent = item.caution;
+      const univBox = document.getElementById('info-univ-box');
+      if (item.univ) {
+        document.getElementById('info-univ').textContent = item.univ;
+        univBox.style.display = 'block';
+      } else {
+        univBox.style.display = 'none';
+      }
+
+      if (window.innerWidth <= 720) {
+        catalogPanel.classList.remove('open');
+        document.getElementById('btn-catalog').classList.remove('active');
+      }
+      infoPanel.classList.add('open');
+
+      // separateInstances: クリックした個体（クラスタ）だけを対象にする
+      if (item.separateInstances) {
+        const data = clusterData.get(item.id);
+        if (data && data.clusters.length > 0) {
+          const lookTarget = item.camLook ? b2t(...item.camLook) : null;
+          let cluster = null;
+          if (hit) {
+            const table = data.faceToCluster.get(hit.obj);
+            const idx = (table && hit.faceIndex != null) ? table[hit.faceIndex] : -1;
+            if (idx >= 0 && data.clusters[idx]) cluster = data.clusters[idx];
+            else if (hit.point) cluster = findNearestCluster(data.clusters, hit.point);
+          }
+          if (!cluster) cluster = lookTarget ? findNearestCluster(data.clusters, lookTarget) : data.clusters[0];
+
+          highlightEquipment(item, cluster);
+          if (moveCamera) {
+            // 図鑑選択・代表個体は従来カメラ、離れた個体はそのクラスタへ寄る
+            const isRepresentative = lookTarget ? cluster.center.distanceTo(lookTarget) <= 0.65 : false;
+            if ((!hit || isRepresentative) && item.camPos && item.camLook) applyEquipmentCamera(item);
+            else flyToCluster(cluster);
+          }
+          return;
+        }
+      }
+
+      highlightEquipment(item);
+
+      if (moveCamera && item.camPos && item.camLook) applyEquipmentCamera(item);
+    }
+
+    function renderCatalog() {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      catalogList.innerHTML = '';
+      const filtered = EQUIPMENT_DB.filter((item) => {
+        if (!q) return true;
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.en.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.desc.toLowerCase().includes(q)
+        );
+      });
+      filtered.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.className = 'cat-item';
+        btn.innerHTML = `<span class="ci-name"><span class="room-pill r403">${item.room}</span>${item.name}</span><span class="ci-tag">${item.category} ｜ ${item.price}</span>`;
+        btn.addEventListener('click', () => showEquipmentInfo(item, true));
+        catalogList.appendChild(btn);
+      });
+    }
+    renderCatalog();
+
+    searchInput.addEventListener('input', renderCatalog);
+
+    document.getElementById('info-close').addEventListener('click', closeInfoPanel);
+    document.getElementById('btn-catalog').addEventListener('click', () => {
+      const willOpen = !catalogPanel.classList.contains('open');
+      if (willOpen && window.innerWidth <= 720) closeInfoPanel();
+      catalogPanel.classList.toggle('open', willOpen);
+      document.getElementById('btn-catalog').classList.toggle('active', willOpen);
+    });
+    document.getElementById('cat-close').addEventListener('click', () => {
+      catalogPanel.classList.remove('open');
+      document.getElementById('btn-catalog').classList.remove('active');
+    });
+
+    const expSlider = document.getElementById('exposure-slider');
+    const expVal = document.getElementById('exposure-val');
+    expSlider.addEventListener('input', () => {
+      const v = parseFloat(expSlider.value);
+      renderer.toneMappingExposure = v;
+      expVal.textContent = v.toFixed(2);
+    });
+
+    document.querySelectorAll('#hud-bottom .btn[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.view];
+        if (!p) return;
+        flyToPose(p.pos, p.look, 0.95);
+        document.querySelectorAll('#hud-bottom .btn').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    // === PC マウス ＋ スマホ マルチタッチ ===
+    const dom = renderer.domElement;
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const activePointers = new Map();
+    let isDragging = false, lastX = 0, lastY = 0, movedDist = 0, pinchPrevDist = 0;
+
+    // 移動範囲は 403 号室の内寸（Three.js 座標）にクランプ
+    function clampPosition() {
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -2.75, 2.75);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -3.85, 3.85);
+      camera.position.y = THREE.MathUtils.clamp(eyeHeight, 0.75, 2.55);
+    }
+
+    function moveForward(step) {
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      fwd.y = 0;
+      if (fwd.lengthSq() > 1e-6) {
+        camera.position.addScaledVector(fwd.normalize(), step);
+        clampPosition();
+      }
+    }
+
+    function pickEquipmentHitAt(clientX, clientY) {
+      if (interactiveMeshes.length === 0) return null;
+      const rect = dom.getBoundingClientRect();
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      if (hits.length === 0) return null;
+      const h = hits[0];
+      const info = findEquipmentInfo(h.object);
+      return info ? { info, obj: h.object, faceIndex: h.faceIndex, point: h.point.clone() } : null;
+    }
+
+    dom.addEventListener('pointerdown', (e) => {
+      dom.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        isDragging = true; lastX = e.clientX; lastY = e.clientY; movedDist = 0; pinchPrevDist = 0;
+      } else if (activePointers.size === 2) {
+        isDragging = false; camAnim = null;
+        const pts = Array.from(activePointers.values());
+        pinchPrevDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+
+    dom.addEventListener('pointermove', (e) => {
+      if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (pinchPrevDist > 0) moveForward((dist - pinchPrevDist) * 0.012);
+        pinchPrevDist = dist;
+        return;
+      }
+      if (isDragging && activePointers.size === 1) {
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        lastX = e.clientX; lastY = e.clientY;
+        movedDist += Math.hypot(dx, dy);
+        if (movedDist > 5) {
+          camAnim = null;
+          const sens = e.pointerType === 'touch' ? 0.0042 : 0.0032;
+          yaw -= dx * sens;
+          pitch = THREE.MathUtils.clamp(pitch - dy * sens, -1.25, 1.25);
+          updateCameraRotation();
+        }
+        hoverTip.style.display = 'none';
+        return;
+      }
+      if (e.pointerType === 'mouse' && activePointers.size === 0) {
+        const hit = pickEquipmentHitAt(e.clientX, e.clientY);
+        if (hit) {
+          hoverTip.innerHTML = `${hit.info.name}<span class="sub">${hit.info.room}号室 ｜ クリックで縁取り＆解説</span>`;
+          hoverTip.style.left = `${e.clientX}px`;
+          hoverTip.style.top = `${e.clientY}px`;
+          hoverTip.style.display = 'block';
+          dom.style.cursor = 'pointer';
+        } else {
+          hoverTip.style.display = 'none';
+          dom.style.cursor = 'grab';
+        }
+      }
+    });
+
+    function onPointerEnd(e) {
+      const wasSingleTap = isDragging && activePointers.size === 1 && movedDist < 9;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) pinchPrevDist = 0;
+      if (activePointers.size === 0) isDragging = false;
+      if (wasSingleTap) {
+        const hit = pickEquipmentHitAt(e.clientX, e.clientY);
+        if (hit) showEquipmentInfo(hit.info, true, hit);
+      }
+    }
+    dom.addEventListener('pointerup', onPointerEnd);
+    dom.addEventListener('pointercancel', onPointerEnd);
+
+    dom.addEventListener('wheel', (e) => {
+      e.preventDefault(); camAnim = null;
+      moveForward(-Math.sign(e.deltaY) * 0.28);
+    }, { passive: false });
+
+    const keys = new Set();
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement === searchInput) return;
+      if (e.code === 'Escape' && infoPanel.classList.contains('open')) { closeInfoPanel(); return; }
+      keys.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+    window.addEventListener('resize', () => {
+      const mobileNow = window.innerWidth <= 720;
+      if (mobileNow && catalogPanel.classList.contains('open') && infoPanel.classList.contains('open')) {
+        catalogPanel.classList.remove('open');
+        document.getElementById('btn-catalog').classList.remove('active');
+      }
+      camera.fov = mobileNow ? 56 : 48;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileNow ? 1.5 : 2.0));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // === 検証用の軽量読み取りフック（本番 UI には表示しない） ===
+    window.__ARCH_DEBUG__ = {
+      // 全 separateInstances 設備のクラスタ数と中心一覧
+      getClusterSummary() {
+        return EQUIPMENT_DB.filter((it) => it.separateInstances).map((it) => {
+          const data = clusterData.get(it.id);
+          return {
+            id: it.id,
+            count: data ? data.clusters.length : 0,
+            centers: data ? data.clusters.map((c) => [c.center.x, c.center.y, c.center.z]) : [],
+          };
+        });
+      },
+      // 指定クラスタを選択してハイライト＆フォーカス（テスト用）
+      selectCluster(itemId, clusterIdx) {
+        const item = EQUIPMENT_DB.find((it) => it.id === itemId);
+        const data = clusterData.get(itemId);
+        if (!item || !data || !data.clusters[clusterIdx]) return false;
+        const cluster = data.clusters[clusterIdx];
+        highlightEquipment(item, cluster);
+        flyToCluster(cluster);
+        return true;
+      },
+      // 現在のハイライト状態（キー・アウトラインメッシュ数・ワールド AABB）
+      getHighlightInfo() {
+        const meshes = [];
+        outlineGroup.traverse((o) => { if (o.isMesh) meshes.push(o); });
+        let box = null;
+        if (meshes.length > 0) {
+          outlineGroup.updateMatrixWorld(true);
+          const b = new THREE.Box3();
+          for (const m of meshes) b.expandByObject(m);
+          const size = b.getSize(new THREE.Vector3());
+          box = {
+            min: [b.min.x, b.min.y, b.min.z],
+            max: [b.max.x, b.max.y, b.max.z],
+            size: [size.x, size.y, size.z],
+          };
+        }
+        return { highlightedKey, outlineMeshCount: meshes.length, box };
+      },
+      // 撮影・検証用：指定座標へ瞬時にカメラを移す（Blender 座標）
+      flyInstant(posArr, lookArr) {
+        flyToPose(posArr, lookArr, 0, true);
+        return true;
+      },
+      // 図鑑と同じ経路で設備を選択（カメラ移動あり）
+      selectItem(itemId) {
+        const item = EQUIPMENT_DB.find((it) => it.id === itemId);
+        if (!item) return false;
+        showEquipmentInfo(item, true);
+        return true;
+      },
+      // HUD をまとめて表示／非表示（サムネイル撮影用）
+      setHudVisible(visible) {
+        const ids = ['hud-top', 'hud-right', 'hud-bottom', 'hover-tip', 'catalog-panel', 'info-panel'];
+        for (const id of ids) {
+          const el = document.getElementById(id);
+          if (el) el.style.display = visible ? '' : 'none';
+        }
+        return true;
+      },
+    };
+
+    flyToPose(PRESETS.overview.pos, PRESETS.overview.look, 0, true);
+    document.querySelector('#hud-bottom .btn[data-view="overview"]')?.classList.add('active');
+    loadLabScene();
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+      if (camAnim) {
+        const t = Math.min(1.0, (performance.now() - camAnim.startTime) / camAnim.duration);
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, ease);
+        eyeHeight = camera.position.y;
+        yaw = camAnim.fromYaw + camAnim.deltaYaw * ease;
+        pitch = THREE.MathUtils.lerp(camAnim.fromPitch, camAnim.toPitch, ease);
+        updateCameraRotation();
+        if (t >= 1.0) camAnim = null;
+      } else if (keys.size > 0) {
+        const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 2.6 : 1.35) * dt;
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        fwd.y = 0; fwd.normalize();
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        right.y = 0; right.normalize();
+        if (keys.has('KeyW') || keys.has('ArrowUp')) camera.position.addScaledVector(fwd, speed);
+        if (keys.has('KeyS') || keys.has('ArrowDown')) camera.position.addScaledVector(fwd, -speed);
+        if (keys.has('KeyD') || keys.has('ArrowRight')) camera.position.addScaledVector(right, speed);
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) camera.position.addScaledVector(right, -speed);
+        if (keys.has('KeyE')) eyeHeight += speed * 0.7;
+        if (keys.has('KeyQ')) eyeHeight -= speed * 0.7;
+        clampPosition();
+      }
+      if (outlineGroup.visible) {
+        const pulse = 0.78 + 0.20 * Math.sin(performance.now() * 0.0038);
+        outlineOpaqueMat.uniforms.uAlpha.value = pulse;
+        outlineGlassMat.uniforms.uAlpha.value = pulse;
+        outlineGroup.traverse((o) => {
+          if (o.material && o.material.uniforms && o.material.uniforms.uAlpha) {
+            if (o.material !== outlineOpaqueMat && o.material !== outlineGlassMat) o.material.uniforms.uAlpha.value = pulse;
+          }
+        });
+      }
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
