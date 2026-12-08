@@ -11,15 +11,31 @@
   'use strict';
 
   /* 音声の実測長（ビルド後に自動更新される。手で書き換えない） */
-  var STD_AUDIO_MS = { /*__AUTO_AUDIO_MS__*/ };
+  var STD_AUDIO_MS = {
+    /*__AUTO_AUDIO_MS__*/
+    'is1-def': 11518,
+    'is1-dist': 13222,
+    'is1-bridge': 12350,
+    'is2-vase': 11039,
+    'is2-3dp': 11410,
+    'is2-play': 6847,
+    'is3-bell': 11317,
+    'is3-area': 22935,
+    'is3-play': 6693,
+    'is4-cg': 13596,
+    'is4-space1': 18829,
+    'is4-space2': 15457,
+    'is5-recap': 12976,
+    'is5-close': 9208,
+  };
 
   /* ------------------------------------------------------------------ */
   /* 各ステップの設計尺（draw の進み具合を p から決めるための定数）       */
   /* ------------------------------------------------------------------ */
   var IS1_DUR = [9000, 9500, 8000];
   var IS2_DUR = [9000, 8500, 7000];
-  var IS3_DUR = [9000, 10000, 7000];
-  var IS4_DUR = [9500, 10000];
+  var IS3_DUR = [8500, 11500, 7000];
+  var IS4_DUR = [9500, 10000, 9500];
   var IS5_DUR = [9500, 8000];
 
   /* 体験（スライダー）の範囲と初期値 */
@@ -800,34 +816,149 @@
     isDot(x + s * 1.1, y, Math.max(1.6, s * 0.16), C.verm, alpha);
   }
 
-  function is4DrawSpace(a, p) {
-    var narrow = isNarrow();
-    isHeading('加速度を積み上げると、現在地が分かる', a);
-    /* 星（決定的な配置） */
-    var i;
-    for (i = 0; i < 40; i++) {
+  /* 星（決定的な配置）。宇宙の2コマで共通に使う */
+  function is4Stars(a, topFrac, spanFrac) {
+    for (var i = 0; i < 40; i++) {
       var sx = W * (0.04 + rnd(i * 3.1) * 0.92);
-      var sy = H * (0.18 + rnd(i * 7.7) * 0.34);
+      var sy = H * (topFrac + rnd(i * 7.7) * spanFrac);
       isDot(sx, sy, Math.max(0.8, 1.2 * fx()), C.light, a * (0.25 + rnd(i * 5.3) * 0.35));
     }
+  }
+
+  /* Scene 4-2：船の中で測れるのは「加速度」だけ */
+  function is4DrawSpace1(a, p) {
+    var narrow = isNarrow();
+    /* 狭幅のステージは横長（約364×205）なので、船は左・速さの図は右に並べる */
+    var cx = W * (narrow ? 0.22 : 0.27);
+    var cy = H * (narrow ? 0.45 : 0.32);
+    var s = narrow ? Math.max(9, Math.min(W * 0.055, H * 0.10))
+      : Math.max(18, Math.min(W * 0.070, H * 0.095));
+    var bh = s * 0.55;
+
+    isHeading('船の中で測れるのは、加速度だけ', a);
+    is4Stars(a * isCue(p, 0.02, 0.24), 0.15, 0.22);
+
+    /* 宇宙船と、船内の加速度センサー */
+    var sh = a * isCue(p, 0.04, 0.22);
+    is4Ship(cx, cy, s, C.ink, sh);
+    var sw = a * isCue(p, 0.16, 0.34);
+    if (sw > 0.02) {
+      var bw = s * 0.90;
+      ctx.save();
+      ctx.globalAlpha = sw * 0.85;
+      roundRectPath(cx - bw / 2, cy - bh / 2, bw, bh, Math.min(6, bh * 0.28));
+      ctx.fillStyle = 'rgba(43,91,132,0.12)';
+      ctx.fill();
+      ctx.strokeStyle = C.indigo;
+      ctx.lineWidth = Math.max(1, 1.1 * fx());
+      ctx.stroke();
+      ctx.restore();
+      isDot(cx, cy, Math.max(2, 2.4 * fx()), C.verm, sw);
+    }
+
+    /* 進行方向と逆向きに「押される」矢印 */
+    var pa = a * isCue(p, 0.26, 0.46);
+    var ay = narrow ? cy + s * 0.35 : cy + s * 1.75;
+    if (narrow) {
+      isArrow(cx + s * 0.35, ay, cx - s * 1.55, ay, C.verm, pa, Math.max(1.2, 1.4 * fx()));
+    } else {
+      isArrow(cx + s * 0.9, ay, cx - s * 1.05, ay, C.verm, pa, Math.max(1.2, 1.4 * fx()));
+    }
+
+    /* 加速度センサーの名札（狭幅は船の右、広い画面は船の下） */
+    var la = a * isCue(p, 0.14, 0.30);
+    if (narrow) {
+      text('加速度センサー', cx + s * 0.95 + 8, cy, {
+        size: 11, weight: 700, alpha: la, color: C.indigo, align: 'left', maxWidth: W * 0.42
+      });
+      text('後ろへ押される', cx, cy + s * 1.25, {
+        size: 11, weight: 700, alpha: pa, color: C.verm, maxWidth: W * 0.45
+      });
+    } else {
+      text('加速度センサー', cx, cy + s * 1.05 + Math.max(7, 6 * fx()), {
+        size: fsNote(), weight: 700, alpha: la, color: C.indigo, maxWidth: W * 0.3
+      });
+      text('後ろへ押される', cx, ay + Math.max(13, 13 * fx()), {
+        size: fsNote(), weight: 700, alpha: pa, color: C.verm, maxWidth: W * 0.3
+      });
+    }
+
+    /* 加速度が一定なら、速さは1秒ごとに同じだけ増える */
+    var q = isCue(p, 0.36, 0.68);
+    var x0 = W * (narrow ? 0.52 : 0.47);
+    var x1 = W * (narrow ? 0.95 : 0.93);
+    var yTitle = H * (narrow ? 0.36 : 0.29);
+    var ty = H * (narrow ? 0.50 : 0.40);
+    var rowGap = H * (narrow ? 0.10 : 0.075);
+    var numW = (x1 - x0) * (narrow ? 0.28 : 0.10);
+    var xb = x0 + (x1 - x0) * (narrow ? 0.24 : 0.22);
+    var ux = Math.max(6, (x1 - xb - numW) / 3);
+    var bh2 = Math.max(9, H * (narrow ? 0.054 : 0.026));
+    var i, ra, ry, wlen;
+    text(narrow ? '1秒ごとに同じだけ増える' : '加速度が同じなら、速さは1秒ごとに同じだけ増える',
+      x0, yTitle, {
+        size: narrow ? 11 : fsNote(), weight: 700, alpha: q, color: C.ink,
+        align: 'left', maxWidth: x1 - x0
+      });
+    for (i = 0; i < 3; i++) {
+      ra = q * isCue(p, 0.42 + i * 0.06, 0.52 + i * 0.06);
+      ry = ty + i * rowGap;
+      wlen = ux * (i + 1);
+      text((i + 1) + '秒後', x0, ry, {
+        size: fsAxis(), alpha: ra, color: C.light, align: 'left', maxWidth: xb - x0 - 6
+      });
+      isFillPoly([[xb, ry - bh2 / 2], [xb, ry + bh2 / 2],
+        [xb + wlen, ry + bh2 / 2], [xb + wlen, ry - bh2 / 2]], 'rgba(217,78,65,0.16)', ra);
+      inkPts([[xb, ry - bh2 / 2], [xb + wlen, ry - bh2 / 2], [xb + wlen, ry + bh2 / 2],
+        [xb, ry + bh2 / 2], [xb, ry - bh2 / 2]], {
+        color: C.verm, width: Math.max(0.9, 1 * fx()), jitter: 0.1, seed: 451 + i, alpha: ra * 0.9
+      });
+      text('速さ ' + (i + 1) * 3, xb + wlen + Math.max(5, 6 * fx()), ry, {
+        size: fsValue(), weight: 700, alpha: ra, color: C.verm, align: 'left',
+        maxWidth: Math.max(24, x1 - xb - wlen)
+      });
+    }
+
+    pill(['加速度 ＝ 1秒ごとに増える速さ'], W * 0.5, H * (narrow ? 0.80 : 0.70), {
+      size: narrow ? 11.5 : 12.5, weight: 700, color: C.verm,
+      alpha: a * isCue(p, 0.44, 0.60),
+      bg: 'rgba(247,244,236,.94)', border: 'rgba(217,78,65,.35)', maxW: W * 0.88
+    });
+    isCaption(['車が発進するとき、体が後ろへ押される感覚が「加速度」'],
+      a * isCue(p, 0.52, 0.72), C.ink);
+  }
+
+  /* Scene 4-3：加速度→速さ→現在地の2段階の積み上げ */
+  function is4DrawSpace2(a, p) {
+    var narrow = isNarrow();
+    var i, u;
+    isHeading('加速度→速さ→現在地の2段階', a);
+    is4Stars(a, 0.15, 0.24);
+
     /* 軌道（点線）と宇宙船 */
-    var q = easeInOutCubic(isCue(p, 0.06, 0.72));
-    var pts = [], u;
+    var q = easeInOutCubic(isCue(p, 0.06, 0.62));
+    var pts = [];
     for (i = 0; i <= 48; i++) {
       u = i / 48;
-      pts.push([W * (0.12 + 0.62 * u), H * (0.46 - 0.20 * Math.sin(Math.PI * u * 0.92))]);
+      pts.push([W * (0.12 + 0.62 * u), H * (0.44 - 0.18 * Math.sin(Math.PI * u * 0.92))]);
     }
     var vis = partial(pts, q);
     for (i = 0; i < vis.length; i += 2) {
       isDot(vis[i][0], vis[i][1], Math.max(1, 1.2 * fx()), C.indigo, a * 0.5);
     }
     var last = vis.length ? vis[vis.length - 1] : pts[0];
-    is4Ship(last[0], last[1], Math.max(7, H * 0.035), C.ink, a);
+    is4Ship(last[0], last[1], narrow ? Math.max(9, Math.min(W * 0.03, H * 0.05))
+      : Math.max(7, H * 0.032), C.ink, a);
+    text('現在地', last[0] + (narrow ? Math.max(14, W * 0.04) : Math.max(16, W * 0.035)),
+      last[1] - (narrow ? Math.max(9, H * 0.03) : Math.max(12, H * 0.028)), {
+        size: narrow ? 11 : fsNote(), weight: 700, alpha: a * isCue(p, 0.12, 0.30),
+        color: C.indigo, maxWidth: W * 0.2
+      });
 
-    /* 積み上げの2段（加速度→速度、速度→現在地） */
+    /* 積み上げの2段（加速度→速さ、速さ→現在地） */
     var rows = [
-      { y: H * (narrow ? 0.66 : 0.68), from: '加速度', to: '速度', col: C.verm },
-      { y: H * (narrow ? 0.80 : 0.82), from: '速度', to: '現在地', col: C.indigo }
+      { y: H * (narrow ? 0.66 : 0.68), from: '加速度', to: '速さ', col: C.verm },
+      { y: H * (narrow ? 0.80 : 0.82), from: '速さ', to: '現在地', col: C.indigo }
     ];
     var as = fsAxis();
     for (var r = 0; r < rows.length; r++) {
@@ -854,13 +985,17 @@
         size: as, weight: 700, alpha: a * 0.95, color: row.col, align: 'left', maxWidth: W * 0.2
       });
     }
+    isCaption(narrow ? ['加速度を2回積み上げると、現在地が出る']
+      : ['1回目の積み上げで速さ、2回目で現在地', 'センサーの加速度だけで、自分の位置が分かる'],
+      a * isCue(p, 0.55, 0.75), C.ink);
   }
 
   function is4Draw(a) {
     var step = S.is4Step | 0;
     var p = S.is4P || 0;
     if (step === 0) is4DrawCG(a, p);
-    else is4DrawSpace(a, p);
+    else if (step === 1) is4DrawSpace1(a, p);
+    else is4DrawSpace2(a, p);
   }
 
   /* ================================================================== */
@@ -1080,7 +1215,7 @@
   };
 
   /* ================================================================== */
-  /* 13ステップ（5シーン：3＋3＋3＋2＋2）                                 */
+  /* 14ステップ（5シーン：3＋3＋3＋3＋2）                                 */
   /* ================================================================== */
   var STEPS_INTEG_STD = [
     /* ---- Scene 1：積分ってざっくり何？ ---- */
@@ -1124,14 +1259,14 @@
     },
     /* ---- Scene 3：データの「上位何パーセント」を知る ---- */
     {
-      id: 'is3-bell', unit: 'integ_std', scene: 3, dur: 9000, voiceAt: 0.25,
-      speech: 'テストの点数や工場の部品の大きさを集めると、真ん中が多くて端が少ない、釣鐘のような山のグラフになります。',
+      id: 'is3-bell', unit: 'integ_std', scene: 3, dur: 8500, voiceAt: 0.25,
+      speech: 'テストの点数や工場の部品の大きさを集めて、点数ごとの人数を棒グラフに並べると、真ん中が多くて端が少ない、釣鐘のような山の形になります。',
       enter: function () { is3Enter(0); },
       tick: function (p) { is3Tick(0, p); }
     },
     {
-      id: 'is3-area', unit: 'integ_std', scene: 3, dur: 10000, voiceAt: 0.25,
-      speech: '六十点以上の人の割合を知るには、六十点より右側の面積を全部足し合わせます。工場で不良品が出る確率や、保険料の計算もこの「端の面積」から決めているんです。',
+      id: 'is3-area', unit: 'integ_std', scene: 3, dur: 11500, voiceAt: 0.25,
+      speech: '六十点以上の人数を知るには、六十点より右の棒を全部足し合わせます。棒を細かくして滑らかな曲線にすると、その合計が「右側の面積」になり、全体を百パーセントと見ればそのまま上位何パーセントかになります。工場で不良品が出る確率や保険料も、この端の面積から決めているんです。',
       enter: function () { is3Enter(1); },
       tick: function (p) { is3Tick(1, p); }
     },
@@ -1150,10 +1285,16 @@
       tick: function (p) { is4Tick(0, p); }
     },
     {
-      id: 'is4-space', unit: 'integ_std', scene: 4, dur: 10000, voiceAt: 0.25,
-      speech: 'GPSの届かない宇宙空間でも、宇宙船は体にかかる加速を積み上げて今の速さを出し、さらにその速さを積み上げて自分の現在地を計算し続けているんです。',
+      id: 'is4-space1', unit: 'integ_std', scene: 4, dur: 10000, voiceAt: 0.25,
+      speech: '次は宇宙の場面です。GPSの届かない宇宙空間で、宇宙船はどうやって自分の位置を知るのでしょうか。車が発進するとき体が後ろへ押されるように、一秒ごとに速さがどれだけ増えるか、つまり「加速度」だけは船の中のセンサーで測れるんです。',
       enter: function () { is4Enter(1); },
       tick: function (p) { is4Tick(1, p); }
+    },
+    {
+      id: 'is4-space2', unit: 'integ_std', scene: 4, dur: 9500, voiceAt: 0.25,
+      speech: 'そこで、測り続けた加速度を時間で積み上げて「今の速さ」を出し、さらにその速さを積み上げて「進んだ距離、つまり現在地」を出します。二段階の積分が、宇宙船の道しるべになっているんです。',
+      enter: function () { is4Enter(2); },
+      tick: function (p) { is4Tick(2, p); }
     },
     /* ---- Scene 5：まとめ：積み上げて全体を知るレンズ ---- */
     {
@@ -1192,7 +1333,7 @@
     },
     endTitle: '細かく分けて全部足せば、全体の姿が見える',
     endText: '曲がった立体の体積も、データの割合も、CGのリアルな光も、宇宙船の現在地も。すべて「細かく分けて全部足し合わせる」積分の力でした。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。曲線の下の短冊、面積と進んだ距離、細かくする3段階、花瓶の輪切りと円盤の積み上げ、3Dプリンタの積層、点数分布の釣鐘と右側の面積、基準線を動かす体験、部屋に集まる光、宇宙船の軌道と加速度の積み上げ、まとめの曲線と3枚のカードを5つのシーンで表示します。',
+    canvasLabel: '紙に描いた手描き風のアニメーション。曲線の下の短冊、面積と進んだ距離、細かくする3段階、花瓶の輪切りと円盤の積み上げ、3Dプリンタの積層、点数分布の釣鐘と右側の面積、基準線を動かす体験、部屋に集まる光、宇宙船の加速度センサー、加速度から現在地への2段階の積み上げと軌道、まとめの曲線と3枚のカードを5つのシーンで表示します。',
     /* 事例図鑑のアイコンは厳密版（積分）と同じ絵を使う */
     exGlyph: i6ExGlyph,
     steps: STEPS_INTEG_STD,

@@ -18,11 +18,11 @@
   /* ------------------------------------------------------------------ */
   var STD_AUDIO_MS = {
     /*__AUTO_AUDIO_MS__*/
-    'trs1-def': 11532,
+    'trs1-def': 21676,
     'trs1-wave': 12612,
     'trs1-bridge': 9708,
     'trs2-map': 10356,
-    'trs2-game': 8820,
+    'trs2-game': 19304,
     'trs2-play': 7548,
     'trs3-sound': 12780,
     'trs3-nc': 13620,
@@ -1312,8 +1312,8 @@
   var STEPS_TRIG_STD = [
     /* ---- Scene 1：三角関数ってざっくり何？ ---- */
     {
-      id: 'trs1-def', unit: 'trig_std', scene: 1, dur: 10000, voiceAt: 0.25,
-      speech: '三角関数は、ざっくり言うと「角度を、高さや横の長さへ変える」ための道具です。角度さえ分かれば、登れない木や山の高さも地上から計算できます。',
+      id: 'trs1-def', unit: 'trig_std', scene: 1, dur: 11500, voiceAt: 0.25,
+      speech: '三角関数は、ざっくり言うと「角度を、高さや横の長さへ変える」ための道具です。直角三角形は、角度が同じなら大きくしても小さくしても「横と高さの比」が変わりません。だから地上の距離と見上げる角度さえ測れば、登れない木や山の高さも計算できるんです。',
       enter: function () { trs1Enter(0); },
       tick: function (p, ms) { trs1Tick(0, ms); }
     },
@@ -1337,8 +1337,8 @@
       tick: function (p, ms) { trs2Tick(0, ms); }
     },
     {
-      id: 'trs2-game', unit: 'trig_std', scene: 2, dur: 9500, voiceAt: 0.25,
-      speech: 'ゲームのキャラを斜めに動かすときも、角度から横と縦の進み方を分けることで、どの向きに歩いてもスピードが一定に保たれています。',
+      id: 'trs2-game', unit: 'trig_std', scene: 2, dur: 10500, voiceAt: 0.25,
+      speech: 'ゲームのキャラを斜めに動かすとき、右に一、上に一とそのまま進むと、斜めだけ約一・四倍も速くなってしまいます。そこで角度から横と縦の進み方をちょうどよく分けることで、どの向きに歩いてもスピードが一定に保たれているんです。',
       enter: function () { trs2Enter(1); },
       tick: function (p, ms) { trs2Tick(1, ms); }
     },

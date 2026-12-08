@@ -1357,8 +1357,8 @@
       tick: function (p, ms) { vcs3Tick(0, ms); }
     },
     {
-      id: 'vcs3-cg', unit: 'vec_std', scene: 3, dur: 9500, voiceAt: 0.25,
-      speech: '3DゲームやCGで物の表面の明るさを決めるとき、面の真上を向く矢印と太陽へ向かう矢印の向きを比べます。正面から当たれば明るく、斜めになるほど暗く描かれるんです。',
+      id: 'vcs3-cg', unit: 'vec_std', scene: 3, dur: 10000, voiceAt: 0.25,
+      speech: '3DゲームやCGで物の表面の明るさを決めるとき、地面や壁の正面を向く矢印と、太陽へ向かう矢印の向きを比べます。正面から当たれば一番明るく、斜めになるほど暗く描かれるんです。',
       enter: function () { vcs3Enter(1); },
       tick: function (p, ms) { vcs3Tick(1, ms); }
     },
@@ -1377,8 +1377,8 @@
       tick: function (p, ms) { vcs4Tick(0, ms); }
     },
     {
-      id: 'vcs4-word', unit: 'vec_std', scene: 4, dur: 9000, voiceAt: 0.25,
-      speech: '最新の生成AIは言葉の意味まで矢印にしています。男から王様へ向かう矢印を女に足すと女王にたどり着くように、矢印の足し算と向き比べで言葉の意味を理解しているんです。',
+      id: 'vcs4-word', unit: 'vec_std', scene: 4, dur: 11500, voiceAt: 0.25,
+      speech: '最新の生成AIは言葉の意味まで矢印にしています。「男」から「王様」へ向かう矢印が「王族にする」という意味の変化を表すため、同じ変化の矢印を「女」に足すと「女王」にたどり着く。矢印の足し算と向き比べで言葉の意味を理解しているんです。',
       enter: function () { vcs4Enter(1); },
       tick: function (p, ms) { vcs4Tick(1, ms); }
     },

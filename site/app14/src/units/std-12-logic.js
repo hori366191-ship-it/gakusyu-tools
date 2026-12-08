@@ -19,9 +19,9 @@
 
   /* 各ステップの設計尺（tick の進み具合を ms から決める） */
   var S1_DUR = [10000, 10500, 7500];
-  var S2_DUR = [10000, 7000, 9500];
+  var S2_DUR = [10000, 7000, 10500];
   var S3_DUR = [10000, 9500];
-  var S4_DUR = [10000, 7000, 9500];
+  var S4_DUR = [10000, 11500, 7000, 9500];
   var S5_DUR = [9500, 7500];
 
   /* ------------------------------------------------------------------ */
@@ -750,14 +750,14 @@
       });
     }
 
-    /* 条件2：x ≤ 5（予算950円） */
+    /* 条件2：x ≤ 5（1冊180円・予算950円） */
     var r2 = lgsCue(p, 0.28, 0.56);
     var y2 = y - H * 0.215;
     if (r2 > 0.01) {
       lgsBarArrow(xOf(5), lerp(xOf(5), xOf(0), r2), y2, 'left', C.verm, a * r2, 630);
-      text('予算 950 円（x ≤ 5）', xOf(0) + ns * 0.6, y2 - ns * 0.95, {
+      text('1冊 180 円・予算 950 円（x ≤ 5）', xOf(0) + ns * 0.6, y2 - ns * 0.95, {
         size: as, align: 'left', color: C.verm, weight: 700,
-        alpha: a * r2, maxWidth: W * 0.6
+        alpha: a * r2, maxWidth: W * 0.66
       });
     }
 
@@ -797,7 +797,8 @@
       });
     }
 
-    lgsTopStrip(['予算以内 かつ 最低3冊 → 3〜5 冊'], a * 0.95,
+    lgsTopStrip(['ノート1冊 180 円 ／ 予算 950 円 → 5 冊まで',
+      '5 冊 = 900 円・6 冊 = 1080 円で予算オーバー'], a * 0.95,
       Math.max(hb, narrow ? H * 0.135 : H * 0.145));
     lgsCaption(['重なった範囲だけを見れば、迷わず候補が絞れる'], a * lgsCue(p, 0.80, 0.98),
       C.ink, H * (narrow ? 0.94 : 0.918));
@@ -992,7 +993,141 @@
     lgsCaption(['「両方オン」「片方だけオン」だけの組み合わせ'], a * lgsCue(p, 0.70, 0.95));
   }
 
-  /* step1：半加算器。2つの電球が足し算になる */
+  /* step1：なぜ2つのスイッチで足し算ができるのか（1＋1＝10 の橋渡し） */
+  function lgs4AdderDraw(a, p) {
+    var narrow = W < 620;
+    var as = lgsAs(), ns = lgsVal(), f = fx();
+    var hb = lgsHeading('1＋1 が 10 になる理由', a * 0.95, H * 0.05);
+    var caP = lgsCue(p, 0.03, 0.30);
+    var caA = lgsCue(p, 0.24, 0.55);
+    var caX = lgsCue(p, 0.48, 0.78);
+    var caF = lgsCue(p, 0.72, 0.95);
+    var i;
+
+    /* --- 二進法の筆算（1＋1＝10） --- */
+    var bx0 = W * 0.06;
+    var bw = W * (narrow ? 0.88 : 0.34);
+    var by0 = narrow ? Math.max(hb + H * 0.02, H * 0.15) : H * 0.205;
+    var bh = H * (narrow ? 0.20 : 0.40);
+    var cx1 = bx0 + bw * (narrow ? 0.64 : 0.62);
+    var cx2 = cx1 - bw * (narrow ? 0.22 : 0.26);
+    var ry0 = by0 + bh * 0.20;
+    var ry1 = by0 + bh * 0.41;
+    var ry2 = by0 + bh * 0.60;
+    var lineY = by0 + bh * 0.72;
+    var ry3 = by0 + bh * 0.87;
+
+    if (caP > 0.01) {
+      lgsFrame(bx0, by0, bw, bh, a * caP, 'rgba(34,34,34,.22)', 881);
+      text('二進法の筆算', bx0 + bw * 0.5, by0 - as * 1.35, {
+        size: Math.max(12, as + 1), weight: 700, alpha: a * caP, maxWidth: bw
+      });
+      text('くり上がり', bx0 + bw * 0.04, ry0, {
+        size: as, align: 'left', color: C.verm, weight: 700,
+        alpha: a * caP * 0.95, maxWidth: bw * 0.36
+      });
+      text('1', cx2, ry0, {
+        size: ns, weight: 700, color: C.verm, alpha: a * caP, maxWidth: bw * 0.14
+      });
+      text('1', cx1, ry1, {
+        size: ns, weight: 700, alpha: a * caP, maxWidth: bw * 0.14
+      });
+      text('+', cx1 - bw * 0.18, ry2, {
+        size: ns, weight: 700, alpha: a * caP, maxWidth: bw * 0.10
+      });
+      text('1', cx1, ry2, {
+        size: ns, weight: 700, alpha: a * caP, maxWidth: bw * 0.14
+      });
+      inkPts([[cx2 - bw * 0.10, lineY], [cx1 + bw * 0.10, lineY]], {
+        color: C.ink, width: Math.max(1.2, 1.5 * f), jitter: 0.15, seed: 882, alpha: a * caP
+      });
+      text('1', cx2, ry3, {
+        size: ns, weight: 700, color: C.verm, alpha: a * caP, maxWidth: bw * 0.14
+      });
+      text('0', cx1, ry3, {
+        size: ns, weight: 700, color: C.verm, alpha: a * caP, maxWidth: bw * 0.14
+      });
+    }
+
+    /* --- 2つの条件スイッチと、それぞれが受け持つ電球 --- */
+    var x0 = W * (narrow ? 0.06 : 0.46);
+    var x1 = Math.min(W * 0.94, lgsRight());
+    var bw2 = x1 - x0;
+    var gw = Math.min(bw2 * (narrow ? 0.20 : 0.15), H * (narrow ? 0.085 : 0.095));
+    var gh = gw * 0.95;
+    var nodeX = x0 + bw2 * (narrow ? 0.10 : 0.09);
+    var gx = x0 + bw2 * (narrow ? 0.36 : 0.38);
+    var lampX = x0 + bw2 * (narrow ? 0.68 : 0.70);
+    var lr = Math.max(8, gh * 0.36);
+    var rows = [
+      { kind: 'and', on: true, name: '両方オン（AND）', cap: 'くり上がり 1', col: C.indigo },
+      { kind: 'xor', on: false, name: '片方だけオン（XOR）', cap: '一の位 0', col: C.verm }
+    ];
+    var ycs = narrow ? [H * 0.50, H * 0.645] : [H * 0.285, H * 0.545];
+
+    for (i = 0; i < 2; i++) {
+      var r = rows[i];
+      var al = a * (i === 0 ? caA : caX);
+      if (al <= 0.01) continue;
+      var yc = ycs[i];
+      var yA = yc - gh * 0.30, yB = yc + gh * 0.30;
+      text(r.name, x0, yc - gh * 1.28, {
+        size: narrow ? as : Math.max(12, as + 0.5), align: 'left', weight: 700,
+        color: r.col, alpha: al, maxWidth: bw2 * 0.94
+      });
+      lgsDot(nodeX, yA, Math.max(4.5, 5.8 * f), C.verm, al);
+      lgsDot(nodeX, yB, Math.max(4.5, 5.8 * f), C.verm, al);
+      if (narrow) {
+        text('1', nodeX - as * 0.55, yA, {
+          size: as, align: 'right', weight: 700, color: C.verm, alpha: al, maxWidth: W * 0.06
+        });
+        text('1', nodeX - as * 0.55, yB, {
+          size: as, align: 'right', weight: 700, color: C.verm, alpha: al, maxWidth: W * 0.06
+        });
+      } else {
+        text('A=1', nodeX - as * 0.5, yA, {
+          size: as, align: 'right', weight: 700, color: C.verm, alpha: al, maxWidth: bw2 * 0.18
+        });
+        text('B=1', nodeX - as * 0.5, yB, {
+          size: as, align: 'right', weight: 700, color: C.verm, alpha: al, maxWidth: bw2 * 0.18
+        });
+      }
+      lgsWire([[nodeX, yA], [gx, yA]], true, al, 883 + i * 10);
+      lgsWire([[nodeX, yB], [gx, yB]], true, al, 884 + i * 10);
+      lgsGate(gx, yc, gw, gh, r.kind, al, C.ink);
+      text(r.kind === 'and' ? 'AND' : 'XOR', gx - as * 0.55, yc, {
+        size: as, align: 'right', color: C.light, weight: 700, alpha: al, maxWidth: as * 4
+      });
+      lgsWire([[gx + gw * 0.92, yc], [lampX - lr, yc]], r.on, al, 885 + i * 10);
+      lgsLamp(lampX, yc, lr, r.on, al);
+      text(r.cap, lampX + lr + as * 0.5, yc, {
+        size: narrow ? as : Math.max(12, as + 0.5), align: 'left', weight: 700,
+        color: r.col, alpha: al,
+        maxWidth: Math.max(24, x1 - (lampX + lr + as * 0.5))
+      });
+    }
+
+    if (caF > 0.01) {
+      text('入力はどちらも 1 → 一の位 0・くり上がり 1', W * 0.5, H * 0.725, {
+        size: narrow ? as : Math.max(12, as + 0.5), color: C.light,
+        alpha: a * caF * 0.95, maxWidth: W * 0.92
+      });
+      if (narrow) {
+        pill(['1＋1 ＝ 10（二進法）＝ 2'], W * 0.5, H * 0.795, {
+          size: ns, alpha: a * caF, maxW: W * 0.86,
+          border: 'rgba(217,78,65,.45)', color: C.verm
+        });
+      } else {
+        text('1＋1 ＝ 10（二進法）＝ 2', W * 0.5, H * 0.79, {
+          size: ns + 1, weight: 700, color: C.verm, alpha: a * caF, maxWidth: W * 0.8
+        });
+      }
+    }
+    lgsCaption(['「両方オン」がくり上がり、「片方だけオン」が一の位を分担する'],
+      a * caF, C.ink, H * (narrow ? 0.925 : 0.918));
+  }
+
+  /* step2：半加算器。2つの電球が足し算になる */
   function lgs4PlayDraw(a) {
     var narrow = W < 620;
     var as = lgsAs(), ns = lgsVal(), f = fx();
@@ -1122,7 +1257,7 @@
       a * 0.95, narrow ? H * 0.045 : H * 0.075);
   }
 
-  /* step2：自動ブレーキの条件フロー */
+  /* step3：自動ブレーキの条件フロー */
   function lgs4AutoDraw(a, p) {
     var narrow = W < 620;
     var as = lgsAs(), ns = lgsVal(), f = fx();
@@ -1341,7 +1476,8 @@
       else lgs3CheckDraw(a, p);
     } else if (n === 4) {
       if (step === 0) lgs4CpuDraw(a, p);
-      else if (step === 1) lgs4PlayDraw(a);
+      else if (step === 1) lgs4AdderDraw(a, p);
+      else if (step === 2) lgs4PlayDraw(a);
       else lgs4AutoDraw(a, p);
     } else if (n === 5) {
       if (step === 0) lgs5RecapDraw(a, p);
@@ -1418,7 +1554,7 @@
   };
 
   /* ================================================================== */
-  /* 13ステップ                                                          */
+  /* 14ステップ                                                          */
   /* ================================================================== */
   var STEPS_LOGIC_STD = [
     /* ---- Scene 1：論理ってざっくり何？ ---- */
@@ -1455,8 +1591,8 @@
       tick: function (p, ms) { lgs2Tick(1, ms); }
     },
     {
-      id: 'lgs2-range', unit: 'logic_std', scene: 2, dur: 9500, voiceAt: 0.25,
-      speech: '予算は九百五十円以内、でもノートは最低三冊必要。こんな複数の条件も、数直線の上で重なった範囲だけを見れば、迷わず候補を絞り込めるんです。',
+      id: 'lgs2-range', unit: 'logic_std', scene: 2, dur: 10500, voiceAt: 0.25,
+      speech: '一冊百八十円のノートを買うとき、予算が九百五十円以内なら買えるのは五冊まで。さらに最低三冊は必要という条件を重ねると、数直線の上で重なった三冊から五冊の範囲に迷わず絞り込めるんです。',
       enter: function () { lgs2Enter(2); },
       tick: function (p, ms) { lgs2Tick(2, ms); }
     },
@@ -1481,17 +1617,23 @@
       tick: function (p, ms) { lgs4Tick(0, ms); }
     },
     {
-      id: 'lgs4-play', unit: 'logic_std', scene: 4, dur: 7000, voiceAt: 0.25,
-      interactive: true, interactiveKind: 'lgs_gate',
-      speech: '二つの入力スイッチの組み合わせをスライダーで切り替えて、くり上がりと一の位の電球がどう光るか試してみましょう。',
+      id: 'lgs4-adder', unit: 'logic_std', scene: 4, dur: 11500, voiceAt: 0.25,
+      speech: 'ゼロと一だけで数を表す二進法では、一たす一は一の位がゼロになり、次の位へ一がくり上がります。つまり「両方オンなら光るスイッチ」がくり上がり、「片方だけオンなら光るスイッチ」が一の位。たった二つの条件スイッチを組み合わせるだけで、足し算回路ができてしまうんです。',
       enter: function () { lgs4Enter(1); },
       tick: function (p, ms) { lgs4Tick(1, ms); }
     },
     {
-      id: 'lgs4-auto', unit: 'logic_std', scene: 4, dur: 9500, voiceAt: 0.25,
-      speech: 'この単純な条件スイッチを何億個も組み合わせるだけで、複雑な計算も、ゲームの映像も、車の自動ブレーキや医療の診断支援まで全部安全に動いているんです。',
+      id: 'lgs4-play', unit: 'logic_std', scene: 4, dur: 7000, voiceAt: 0.25,
+      interactive: true, interactiveKind: 'lgs_gate',
+      speech: '二つの入力スイッチの組み合わせをスライダーで切り替えて、くり上がりと一の位の電球がどう光るか試してみましょう。',
       enter: function () { lgs4Enter(2); },
       tick: function (p, ms) { lgs4Tick(2, ms); }
+    },
+    {
+      id: 'lgs4-auto', unit: 'logic_std', scene: 4, dur: 9500, voiceAt: 0.25,
+      speech: 'この単純な条件スイッチを何億個も組み合わせるだけで、複雑な計算も、ゲームの映像も、車の自動ブレーキや医療の診断支援まで全部安全に動いているんです。',
+      enter: function () { lgs4Enter(3); },
+      tick: function (p, ms) { lgs4Tick(3, ms); }
     },
     /* ---- Scene 5：まとめ ---- */
     {

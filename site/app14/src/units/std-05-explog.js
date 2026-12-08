@@ -19,8 +19,8 @@
     'els3-sense': 14724,
     'els3-mag': 16332,
     'els3-play': 7500,
-    'els4-graph': 10644,
-    'els4-search': 16524,
+    'els4-graph': 20863,
+    'els4-search': 21075,
     'els5-recap': 12108,
     'els5-close': 9324,
   };
@@ -1373,14 +1373,14 @@
     },
     /* ---- Scene 4：勢いを比べ、百万件から二十回で探し出す ---- */
     {
-      id: 'els4-graph', unit: 'explog_std', scene: 4, dur: 9500, voiceAt: 0.25,
-      speech: '感染症やニュースが毎回同じ倍率で広がるとき、縦軸を対数にすると増え方がまっすぐな線になり、勢いの違いを一目で比べられます。',
+      id: 'els4-graph', unit: 'explog_std', scene: 4, dur: 11500, voiceAt: 0.25,
+      speech: '感染症やニュースが毎回同じ倍率で広がるとき、ふつうのグラフでは最初が下に潰れて勢いの違いが読めません。そこで縦軸を「十倍ごとに同じ幅」の対数にすると、同じ倍率の増え方がまっすぐな線になり、傾きだけで勢いを一目で比べられるんです。',
       enter: function () { es4Enter(0); },
       tick: function (p, ms) { es4Tick(0, ms); }
     },
     {
-      id: 'els4-search', unit: 'explog_std', scene: 4, dur: 10500, voiceAt: 0.25,
-      speech: '対数は大量データの検索でも大活躍します。百万件のデータでも、真ん中と比べて毎回半分ずつ候補を捨てていけば、二を二十回掛けると百万を超えるので、たった二十回の質問で必ず見つかるんです。',
+      id: 'els4-search', unit: 'explog_std', scene: 4, dur: 11500, voiceAt: 0.25,
+      speech: '対数は大量データの検索でも大活躍します。百万件のデータも、あらかじめ番号順に並べておけば、真ん中と比べて大きい方か小さい方か見るだけで毎回半分を捨てられます。二を二十回掛けると百万を超えるので、たった二十回の質問で必ず見つかるんです。',
       enter: function () { es4Enter(1); },
       tick: function (p, ms) { es4Tick(1, ms); }
     },

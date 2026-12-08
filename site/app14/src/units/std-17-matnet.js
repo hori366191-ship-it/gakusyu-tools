@@ -16,13 +16,29 @@
   /* ------------------------------------------------------------------ */
   /* 音声の実測長（build 時に自動で埋まる。空なら dur だけで進行する）     */
   /* ------------------------------------------------------------------ */
-  var STD_AUDIO_MS = { /*__AUTO_AUDIO_MS__*/ };
+  var STD_AUDIO_MS = {
+    /*__AUTO_AUDIO_MS__*/
+    'mns1-def': 11359,
+    'mns1-why': 10816,
+    'mns1-bridge': 11288,
+    'mns2-3d': 13937,
+    'mns2-play': 9439,
+    'mns2-comp': 11323,
+    'mns3-net': 18736,
+    'mns3-pr': 14440,
+    'mns3-play': 6853,
+    'mns4-ai': 16578,
+    'mns4-learn': 15315,
+    'mns4-gpu': 15203,
+    'mns5-recap': 14039,
+    'mns5-close': 8916,
+  };
 
   /* 各ステップの設計尺（tick の進み具合を ms から決める） */
   var T1_DUR = [9500, 9000, 7500];
   var T2_DUR = [10000, 8000, 9000];
-  var T3_DUR = [9500, 10000, 8000];
-  var T4_DUR = [10000, 9500];
+  var T3_DUR = [11500, 10000, 8000];
+  var T4_DUR = [10000, 9500, 9500];
   var T5_DUR = [9000, 7500];
 
   /* ------------------------------------------------------------------ */
@@ -902,6 +918,23 @@
       });
     }
 
+    /* 表に具体的に何を書くのか：リンクの本数と数字の対応例 */
+    var exA = a * ma * mnsCue(p, 0.46, 0.78);
+    if (exA > 0.01) {
+      if (narrow) {
+        text('Aから2か所へリンク → 0.5', W * 0.5, H * 0.578, {
+          size: mnsNote(), weight: 700, color: C.verm, alpha: exA, maxWidth: W * 0.90
+        });
+        text('つながりなければ → 0', W * 0.5, H * 0.578 + mnsNote() * 1.75, {
+          size: mnsNote(), weight: 700, color: C.verm, alpha: exA, maxWidth: W * 0.90
+        });
+      } else {
+        text('Aから2か所へリンク → 0.5 ／ つながりなし → 0', W * 0.27, H * 0.845, {
+          size: mnsNote(), weight: 700, color: C.verm, alpha: exA, maxWidth: W * 0.44
+        });
+      }
+    }
+
     mnsTop([narrow ? '4ページのリンクを、4×4の表に'
       : '4つのページのリンクを、そのまま4×4の数字の表に書き換える'],
       a * mnsCue(p, 0.16, 0.5), Math.max(hb + mnsVal() * 0.5, H * (narrow ? 0.215 : 0.17)));
@@ -1144,8 +1177,126 @@
       : '写真の数字に、巨大な行列を何層も掛け合わせて「猫か犬か」を計算'],
       a * mnsCue(p, 0.24, 0.6), Math.max(hb + mnsVal() * 0.5, H * (narrow ? 0.215 : 0.17)));
     if (!narrow) {
-      mnsCaption(['間違いが減るように、表の数字を少しずつ書き直すのが「学習」'], a * 0.9);
+      mnsCaption(['写真の特徴の数字を、巨大な行列に通すと「猫か犬か」の点数が出る'], a * 0.9);
     }
+  }
+
+  /* 学習：正解とのズレを逆に戻して、表の数字を書き換える */
+  function mns4LearnDraw(a, p) {
+    var narrow = W < 620;
+    var as = mnsAxis(), f = fx();
+    var hb = mnsHead('学習 ＝ ズレを小さくするように表を直す', a * 0.95, H * (narrow ? 0.04 : 0.055));
+    var rvMat = mnsCue(p, 0.02, 0.24);
+    var rvErr = mnsCue(p, 0.16, 0.46);
+    var rvAdj = mnsCue(p, 0.42, 0.72);
+    var rvUp = mnsCue(p, 0.66, 0.94);
+
+    /* ズレを小さくする向きへ、表の数字が少しずつ書き換わる */
+    var sh = 0.16 * easeInOutCubic(rvAdj);
+    var vals = [
+      [mnsF2(0.62 + sh), mnsF2(-0.31 + sh * 0.5)],
+      [mnsF2(0.18 - sh * 0.5), mnsF2(0.87 + sh)]
+    ];
+
+    var r = Math.max(22, Math.min(W * (narrow ? 0.115 : 0.072), H * 0.085));
+    var mx = narrow ? W * 0.5 : W * 0.24;
+    var my = narrow ? H * 0.395 : H * 0.52;
+    var jx = narrow ? W * 0.5 : W * 0.72;
+    var jy = narrow ? H * 0.655 : H * 0.52;
+    var mh = mnsMatrix(mx, my, vals, a * rvMat, {
+      size: narrow ? Math.max(12, Math.min(18, W * 0.042)) : Math.max(15, Math.min(21, W * 0.016)),
+      seed: 1710,
+      hi: function (rr, cc) {
+        return (rvAdj > 0.02 && rvAdj < 0.99 && ((rr === 0 && cc === 0) || (rr === 1 && cc === 1)))
+          ? C.verm : null;
+      }
+    });
+    text('行列（表の数字）', mx, my + mh / 2 + as * (narrow ? 1.3 : 1.6), {
+      size: as, color: C.light, alpha: a * rvMat, maxWidth: W * (narrow ? 0.8 : 0.32)
+    });
+    text('数字を少しずつ書き換え', mx, my + mh / 2 + as * 3.2, {
+      size: as, weight: 700, color: C.verm, alpha: a * rvAdj, maxWidth: W * (narrow ? 0.8 : 0.32)
+    });
+
+    /* 行列 → 判定（推論の流れ） */
+    if (narrow) {
+      lineWithArrow(W * 0.5, H * 0.485, W * 0.5, jy - r - as * 0.7, C.indigo,
+        Math.max(1.2, 1.5 * f), a * rvMat * 0.9);
+      text('×行列', W * 0.5 + as * 1.2, H * 0.515, {
+        size: as, align: 'left', color: C.indigo, alpha: a * rvMat, maxWidth: W * 0.32
+      });
+    } else {
+      lineWithArrow(W * 0.40, my, jx - r - as * 0.9, my, C.indigo,
+        Math.max(1.3, 1.7 * f), a * rvMat * 0.9);
+      text('×行列', (W * 0.40 + jx - r) / 2, my - as * 1.4, {
+        size: as, color: C.indigo, alpha: a * rvMat, maxWidth: W * 0.2
+      });
+    }
+
+    /* 判定の円（学習で 58% → 94% へ上がる） */
+    var jA = a * mnsCue(p, 0.24, 0.50);
+    var pct = Math.round(58 + 36 * rvUp);
+    if (jA > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = jA * 0.96;
+      ctx.fillStyle = '#FBF9F2';
+      ctx.strokeStyle = C.verm;
+      ctx.lineWidth = Math.max(1.4, 1.9 * f);
+      ctx.beginPath();
+      ctx.arc(jx, jy, r, 0, MNS_TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      text('猫', jx, jy - as * 0.85, {
+        size: mnsVal(), weight: 700, color: C.verm, alpha: jA, maxWidth: r * 1.5
+      });
+      text(pct + '%', jx, jy + as * 0.95, {
+        size: mnsVal(), weight: 700, color: rvUp > 0.5 ? C.verm : C.ink, alpha: jA,
+        maxWidth: r * 1.5
+      });
+      text('正解：猫', jx + r + as * 0.7, jy - as * 0.6, {
+        size: as, align: 'left', weight: 700, color: C.ink, alpha: jA,
+        maxWidth: narrow ? W * 0.28 : W * 0.18
+      });
+      if (!narrow) {
+        text('AIの判定', jx, jy + r + as * 1.35, {
+          size: as, color: C.light, alpha: jA, maxWidth: W * 0.24
+        });
+      }
+    }
+
+    /* 誤差（正解とのズレ）が逆向きに戻り、表の数字を直す */
+    var erA = a * rvErr * 0.95;
+    if (erA > 0.01) {
+      if (narrow) {
+        mnsLinkDraw([W * 0.34, jy - r * 0.15], [W * 0.33, H * 0.44], erA, -W * 0.12,
+          C.indigo, Math.max(1.2, 1.5 * f), 1720);
+        text('ズレ', W * 0.115, H * 0.535, {
+          size: as, weight: 700, color: C.indigo, alpha: erA, maxWidth: W * 0.18
+        });
+      } else {
+        mnsLinkDraw([jx - as * 0.9, jy - r - as * 0.3], [mx + 50, my - mh * 0.5 - 8], erA,
+          H * 0.085, C.indigo, Math.max(1.3, 1.7 * f), 1720);
+        text('正解とのズレが戻る', (jx + mx) / 2, my - mh * 0.5 - H * 0.115, {
+          size: mnsNote(), weight: 700, color: C.indigo, alpha: erA, maxWidth: W * 0.30
+        });
+      }
+    }
+
+    /* 精度が上がったことを示す */
+    var imA = a * mnsCue(p, 0.66, 0.94);
+    if (imA > 0.01) {
+      text(narrow ? '正解に近づく：58% → 94%' : '同じ写真で、正解に近づく：判定 58% → 94%',
+        W * 0.5, H * (narrow ? 0.80 : 0.86), {
+          size: mnsVal(), weight: 700, color: C.verm, alpha: imA, maxWidth: W * 0.94
+        });
+    }
+
+    mnsTop([narrow ? 'ズレを戻して、表の数字を直す'
+      : '正解とのズレが小さくなる向きに、巨大な行列の数字を少しずつ書き直す'],
+      a * mnsCue(p, 0.22, 0.58), Math.max(hb + mnsVal() * 0.5, H * (narrow ? 0.215 : 0.17)));
+    mnsCaption(narrow ? ['表の数字を調整し続けること、それが学習']
+      : ['何億もの数字を「正解に近づく向き」へ調整し続けること、それがAIの学習'], a * 0.9);
   }
 
   function mns4GPUDraw(a, p) {
@@ -1216,6 +1367,7 @@
     var step = S.mns4Step | 0;
     var p = S.mns4P || 0;
     if (step === 0) mns4AIDraw(a, p);
+    else if (step === 1) mns4LearnDraw(a, p);
     else mns4GPUDraw(a, p);
   }
 
@@ -1375,7 +1527,7 @@
   };
 
   /* ================================================================== */
-  /* 13ステップ                                                          */
+  /* 14ステップ                                                          */
   /* ================================================================== */
   var STEPS_MATNET_STD = [
     /* ---- Scene 1：行列ってざっくり何？ ---- */
@@ -1419,8 +1571,8 @@
     },
     /* ---- Scene 3：ウェブのつながりを表にして大事な記事を見つける ---- */
     {
-      id: 'mns3-net', unit: 'matnet_std', scene: 3, dur: 9500, voiceAt: 0.25,
-      speech: '行列が動かせるのは図形だけではありません。たくさんのウェブページがどの記事へリンクを張っているかという『つながり』も、そのまま数字の表、行列に書き換えられます。',
+      id: 'mns3-net', unit: 'matnet_std', scene: 3, dur: 11500, voiceAt: 0.25,
+      speech: '行列が動かせるのは図形だけではありません。たくさんのウェブページがどの記事へリンクを張っているかというつながりも表にできます。たとえばページAから二か所へリンクが分かれていれば人気を半分ずつの〇・五と書き、つながりがなければゼロと書くんです。',
       enter: function () { mns3Enter(0); },
       tick: function (p, ms) { mns3Tick(0, ms); }
     },
@@ -1440,15 +1592,21 @@
     /* ---- Scene 4：生成AIとGPUの心臓部も巨大な行列 ---- */
     {
       id: 'mns4-ai', unit: 'matnet_std', scene: 4, dur: 10000, voiceAt: 0.25,
-      speech: '話題の画像認識AIや生成AIの頭脳も行列そのものです。写真や言葉の数字に、巨大な行列を何層も掛け合わせて『猫か犬か』や『次の言葉』を一気に計算し、間違いが減るように表の数字を少しずつ書き直して学習します。',
+      speech: '話題の画像認識AIや生成AIの頭脳も行列そのものです。写真の特徴の数字に、巨大な行列を何層も掛け合わせて足し合わせることで、「猫か犬か」の判定点数や次の言葉を一気に計算しています。',
       enter: function () { mns4Enter(0); },
       tick: function (p, ms) { mns4Tick(0, ms); }
     },
     {
-      id: 'mns4-gpu', unit: 'matnet_std', scene: 4, dur: 9500, voiceAt: 0.25,
-      speech: 'もともとゲームの画面の何百万もの点の色を一斉に計算するために作られたチップがGPUです。この仕組みが巨大な行列を一気に掛けるAIの計算にぴったりはまり、今のAI革命が起きたんです。',
+      id: 'mns4-learn', unit: 'matnet_std', scene: 4, dur: 9500, voiceAt: 0.25,
+      speech: '最初は見分けられないAIも、猫の写真をたくさん見せて「正解とのズレ」が小さくなるように、この行列の数字を少しずつ書き直していきます。表の数字を調整し続けること、それがAIの学習なんです。',
       enter: function () { mns4Enter(1); },
       tick: function (p, ms) { mns4Tick(1, ms); }
+    },
+    {
+      id: 'mns4-gpu', unit: 'matnet_std', scene: 4, dur: 9500, voiceAt: 0.25,
+      speech: 'もともとゲームの画面の何百万もの点の色を一斉に計算するために作られたチップがGPUです。この仕組みが巨大な行列を一気に掛けるAIの計算にぴったりはまり、今のAI革命が起きたんです。',
+      enter: function () { mns4Enter(2); },
+      tick: function (p, ms) { mns4Tick(2, ms); }
     },
     /* ---- Scene 5：まとめ ---- */
     {
@@ -1538,7 +1696,7 @@
     total: 5,
     endTitle: '大量の計算を、ひとまとめに動かす力',
     endText: '3Dゲームの世界を動かすことも、検索エンジンが大事な記事を見つけることも、生成AIとGPUが動くことも。すべて大量の計算をひとまとめにする行列の力でした。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。2×2の数字の表が点や図形を一斉に変換する様子、1個ずつ計算と表で一斉計算の比較、3Dゲーム・検索・AIの3枚カード、回転する立体メッシュと平らな画面への投影、格子と家が表の数字で傾き回転する体験、3つの操作を1つの行列にまとめる図、4ページのリンク図とつながり行列、ページランクの反復による重要度の棒グラフ、巨大な行列を通るAIの判定、GPUの並列コア、まとめの3枚カードを5つのシーンで表示します。',
+    canvasLabel: '紙に描いた手描き風のアニメーション。2×2の数字の表が点や図形を一斉に変換する様子、1個ずつ計算と表で一斉計算の比較、3Dゲーム・検索・AIの3枚カード、回転する立体メッシュと平らな画面への投影、格子と家が表の数字で傾き回転する体験、3つの操作を1つの行列にまとめる図、4ページのリンク図とつながり行列と数字の書き方の例、ページランクの反復による重要度の棒グラフ、巨大な行列を通るAIの判定、正解とのズレを戻して表の数字を書き換える学習、GPUの並列コア、まとめの3枚カードを5つのシーンで表示します。',
     /* 厳密版（matnet）の事例図鑑アイコンをそのまま使う。未登録なら null */
     exGlyph: function (a, b, c, d, e) {
       return UNITS.matnet && UNITS.matnet.exGlyph ? UNITS.matnet.exGlyph(a, b, c, d, e) : null;

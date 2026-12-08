@@ -13,17 +13,19 @@
   var STD_AUDIO_MS = {
     /*__AUTO_AUDIO_MS__*/
     'qs1-def': 10644,
-    'qs1-ex': 11532,
+    'qs1-ex': 15778,
     'qs1-bridge': 11268,
     'qs2-throw': 8292,
     'qs2-brake': 13260,
     'qs2-arch': 13956,
-    'qs3-fence': 11004,
-    'qs3-peak': 11724,
+    'qs3-fence': 14424,
+    'qs3-tradeoff': 22901,
+    'qs3-peak': 18741,
     'qs3-play': 6492,
     'qs4-dish': 13500,
     'qs4-play': 7716,
-    'qs4-fit': 14316,
+    'qs4-fit1': 25257,
+    'qs4-fit2': 17941,
     'qs5-recap': 11316,
     'qs5-close': 9660,
   };
@@ -33,8 +35,8 @@
   /* ------------------------------------------------------------------ */
   var QS1_DUR = [9500, 9500, 7500];
   var QS2_DUR = [9000, 9500, 8500];
-  var QS3_DUR = [9000, 8500, 6500];
-  var QS4_DUR = [9500, 7000, 10500];
+  var QS3_DUR = [9000, 10500, 8500, 6500];
+  var QS4_DUR = [9500, 7000, 12000, 11000];
   var QS5_DUR = [9500, 8000];
 
   /* ------------------------------------------------------------------ */
@@ -116,6 +118,7 @@
     S.qs2Arc = 0; S.qs2Curve = 0; S.qs2Gap = 0; S.qs2Arch = 0;
     S.qs3Curve = 0; S.qs3Vertex = 0; S.qs3X = 3;
     S.qs4Rays = 0; S.qs4Focus = 0; S.qs4X = 1.6; S.qs4Fit = 0;
+    S.qs4Sq = 0; S.qs4Slope = 0.5;
     S.qs5Cards = 0; S.qs5Rev = 0;
   }
 
@@ -134,6 +137,7 @@
     S.qs2Arc = 0; S.qs2Curve = 0; S.qs2Gap = 0; S.qs2Arch = 0;
     S.qs3Curve = 0; S.qs3Vertex = 0; S.qs3X = 3;
     S.qs4Rays = 0; S.qs4Focus = 0; S.qs4X = 1.6; S.qs4Fit = 0;
+    S.qs4Sq = 0; S.qs4Slope = 0.5;
     S.qs5Cards = 0; S.qs5Rev = 0;
   }
 
@@ -668,7 +672,7 @@
     S.qs3P = 0;
     S.qs3Curve = 0;
     S.qs3Vertex = 0;
-    if (step === 2) S.qs3X = 3;
+    if (step === 3) S.qs3X = 3;
   }
 
   function qs3Tick(step, ms) {
@@ -680,6 +684,10 @@
       S.qs3Curve = 0;
       S.qs3Vertex = qsCue(p, 0.10, 0.55);
     } else if (step === 1) {
+      /* 縦2m・5m・8m の3つの花壇を順に見せる */
+      S.qs3Curve = 0;
+      S.qs3Vertex = 0;
+    } else if (step === 2) {
       S.qs3Curve = easeOutCubic(qsCue(p, 0.03, 0.60));
       S.qs3Vertex = qsCue(p, 0.56, 0.80);
     } else {
@@ -688,71 +696,243 @@
     }
   }
 
-  /* 花壇の平面図（壁が上、フェンスが左右と下） */
-  function qs3Plot(x, px, py, pw, ph, alpha, highlight) {
+  /* 数値ラベル用（5.0 → 5、3.5 → 3.5） */
+  function qs3Fmt(v) {
+    var r = Math.round(v * 10) / 10;
+    return Math.abs(r - Math.round(r)) < 0.05 ? String(Math.round(r)) : r.toFixed(1);
+  }
+
+  /* 花壇の平面図。
+     上辺は「壁」で、壁そのものがフェンスの代わりになるのでフェンスを積まない。
+     フェンス（濃い線＋ブロック）は 左辺・下辺・右辺 の3辺（コの字）だけ描く。
+     px,py,pw,ph は寸法ラベル込みの枠。dims=true で「縦 x」「横 20−2x」「縦 x」を書き込む。
+     rev は 0〜1 で 壁 → フェンス → 寸法 の順に現れる。 */
+  function qs3Plot(x, px, py, pw, ph, alpha, highlight, dims, small, rev) {
+    if (alpha <= 0.02) return;
+    var rv = rev == null ? 1 : clamp(rev, 0, 1);
     var w = 20 - 2 * x;
-    var sx = pw / 18;
-    var sy = ph / 9;
-    var rw = w * sx;
-    var rh = x * sy;
-    var rx = px + (pw - rw) / 2;
-    var ry = py;
-    /* 壁 */
-    inkPts([[px - 2, py - 3], [px + pw + 2, py - 3]], {
-      color: C.ink, width: Math.max(2, 2.4 * fx()), jitter: 0.15, seed: 3101, alpha: alpha
+    var col = highlight ? C.verm : C.indigo;
+    var lfs = small ? Math.max(9.5, 10.2 * fx()) : fsAxis();
+
+    /* 壁・フェンス・寸法のための余白 */
+    var padTop = ph * (small ? 0.16 : 0.17);
+    var padBot = ph * (dims ? 0.26 : (small ? 0.05 : 0.08));
+    var padSide = pw * (dims ? 0.135 : (small ? 0.02 : 0.05));
+
+    var ax = px + padSide;
+    var aw = Math.max(20, pw - padSide * 2);
+    var ay = py + padTop;
+    var ah = Math.max(16, ph - padTop - padBot);
+    var sx = aw / 18;
+    var sy = ah / 9;
+    var rw = Math.max(5, w * sx);
+    var rh = Math.max(5, x * sy);
+    var rx = ax + (aw - rw) / 2;
+    var ry = ay;
+
+    /* --- 壁（上辺のみ）--- */
+    var wallA = alpha * easeOutCubic(clamp(rv / 0.24, 0, 1));
+    if (wallA > 0.02) {
+      var wy = ry - Math.max(1.5, ph * 0.006);
+      var hh = Math.max(2.5, ph * 0.030);
+      /* 花壇の塗りは壁に接するだけ（上辺にフェンス線は引かない） */
+      qsFill(rx, ry, rw, rh, col, wallA * 0.10);
+      inkPts([[px + pw * 0.03, wy], [px + pw * 0.97, wy]], {
+        color: C.ink, width: Math.max(2, 2.6 * fx()), jitter: 0.16, seed: 3101, alpha: wallA
+      });
+      /* 壁のハッチング（壁の向こう側） */
+      var hn = small ? 6 : 9, hi;
+      for (hi = 0; hi < hn; hi++) {
+        var hx = lerp(px + pw * 0.05, px + pw * 0.95, hn === 1 ? 0 : hi / (hn - 1));
+        inkPts([[hx - hh * 0.8, wy - hh], [hx, wy]], {
+          color: C.ink, width: 1, jitter: 0.12, seed: 3110 + hi, alpha: wallA * 0.55
+        });
+      }
+      if (pw >= 120) {
+        text('壁', px + pw * 0.045, wy - hh * 2.0, {
+          size: lfs, weight: 700, color: C.ink, align: 'left',
+          alpha: wallA * 0.85, maxWidth: pw * 0.22
+        });
+      }
+    }
+
+    /* --- フェンス（左・下・右の3辺だけ＝コの字） --- */
+    var fenceA = alpha * easeOutCubic(clamp((rv - 0.20) / 0.42, 0, 1));
+    if (fenceA > 0.02) {
+      var fw = Math.max(1.8, 2.2 * fx());
+      inkPts([[rx, ry], [rx, ry + rh], [rx + rw, ry + rh], [rx + rw, ry]], {
+        color: col, width: fw * 1.45, jitter: 0.16, seed: 3102, alpha: fenceA
+      });
+      /* ブロック（杭）表現：左右の辺は横向き、下辺は縦向き */
+      var post = clamp(ph * 0.020, 2.2, 7);
+      var step = Math.max(9, ph * 0.085);
+      var nv = Math.max(2, Math.round(rh / step));
+      var nh = Math.max(2, Math.round(rw / step));
+      var j;
+      /* 上端（壁との取り合い）には杭を描かない＝上辺にフェンスを積まない */
+      for (j = 1; j <= nv; j++) {
+        var yy = ry + rh * j / nv;
+        inkPts([[rx - post, yy], [rx + post, yy]], {
+          color: col, width: 1.1, jitter: 0.1, seed: 3130 + j, alpha: fenceA * 0.85
+        });
+        inkPts([[rx + rw - post, yy], [rx + rw + post, yy]], {
+          color: col, width: 1.1, jitter: 0.1, seed: 3160 + j, alpha: fenceA * 0.85
+        });
+      }
+      for (j = 1; j < nh; j++) {
+        var xx = rx + rw * j / nh;
+        inkPts([[xx, ry + rh - post], [xx, ry + rh + post]], {
+          color: col, width: 1.1, jitter: 0.1, seed: 3190 + j, alpha: fenceA * 0.85
+        });
+      }
+    }
+
+    /* --- 寸法（縦 x ／ 横 20−2x ／ 縦 x）--- */
+    var dimA = alpha * easeOutCubic(clamp((rv - 0.55) / 0.42, 0, 1));
+    if (dims && dimA > 0.02) {
+      var vtxt = '縦 ' + qs3Fmt(x) + 'm';
+      var wtxt = '横 ' + qs3Fmt(w) + 'm';
+      text(vtxt, rx - padSide * 0.52, ry + rh / 2, {
+        size: lfs, weight: 700, color: col, alpha: dimA,
+        maxWidth: Math.max(18, padSide * 0.96)
+      });
+      text(vtxt, rx + rw + padSide * 0.52, ry + rh / 2, {
+        size: lfs, weight: 700, color: col, alpha: dimA,
+        maxWidth: Math.max(18, padSide * 0.96)
+      });
+      /* 下辺の寸法線 */
+      var my = ry + rh + padBot * 0.18;
+      var tick = Math.max(2.5, padBot * 0.11);
+      inkPts([[rx, my], [rx + rw, my]], {
+        color: col, width: 1.2, jitter: 0.12, seed: 3210, alpha: dimA * 0.85
+      });
+      inkPts([[rx, my - tick], [rx, my + tick]], {
+        color: col, width: 1.2, jitter: 0.12, seed: 3211, alpha: dimA * 0.85
+      });
+      inkPts([[rx + rw, my - tick], [rx + rw, my + tick]], {
+        color: col, width: 1.2, jitter: 0.12, seed: 3212, alpha: dimA * 0.85
+      });
+      text(wtxt, rx + rw / 2, ry + rh + padBot * 0.64, {
+        size: lfs, weight: 700, color: col, alpha: dimA,
+        maxWidth: Math.max(pw * 0.80, 30)
+      });
+    }
+  }
+
+  /* 前提：壁ぎわの花壇は「縦＋横＋縦＝20m」 */
+  function qs3FenceDraw(a, p) {
+    var narrow = qsNarrow();
+    var x = 5;
+    var w = 20 - 2 * x;
+    var px = W * (narrow ? 0.12 : 0.26);
+    var pw = W * (narrow ? 0.76 : 0.48);
+    var py = H * (narrow ? 0.155 : 0.160);
+    var ph = H * (narrow ? 0.34 : 0.40);
+    var eqY = H * (narrow ? 0.485 : 0.545);
+    var barY = H * (narrow ? 0.575 : 0.645);
+    var noteY = H * (narrow ? 0.680 : 0.755);
+
+    pill(['20mのフェンスで、壁ぎわに長方形の花壇をつくる'], W * 0.5, H * 0.075, {
+      size: narrow ? 11.2 : 13.4, weight: 700, color: C.ink,
+      bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
+      alpha: a, maxW: W * 0.90
     });
-    /* 花壇 */
-    qsFill(rx, ry, rw, rh, highlight ? C.verm : C.indigo, alpha * 0.10);
-    inkPts([
-      [rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh], [rx, ry]
-    ], {
-      color: highlight ? C.verm : C.indigo, width: Math.max(1.5, 1.8 * fx()),
-      jitter: 0.2, seed: 3102, alpha: alpha
+
+    qsPanel(px - W * 0.02, H * 0.115, pw + W * 0.04, H * (narrow ? 0.30 : 0.345), a, true);
+    qs3Plot(x, px, py, pw, ph, a, true, true, false, easeOutCubic(qsCue(p, 0.05, 0.85)));
+
+    /* 3辺の合計が20m であることを文字でも示す */
+    var sa = a * qsCue(p, 0.55, 0.78);
+    if (sa > 0.02) {
+      text('縦 ' + qs3Fmt(x) + 'm ＋ 横 ' + qs3Fmt(w) + 'm ＋ 縦 ' + qs3Fmt(x) + 'm ＝ 20m',
+        W * 0.5, eqY, {
+          size: fsValue(), weight: 700, color: C.verm, alpha: sa, maxWidth: W * 0.92
+        });
+    }
+
+    /* 3辺の長さを割合で並べた帯（縦5m・横10m・縦5m で合計20m） */
+    var barA = a * qsCue(p, 0.62, 0.86);
+    if (barA > 0.02) {
+      var bx0 = W * (narrow ? 0.06 : 0.18);
+      var bw = W * (narrow ? 0.64 : 0.60);
+      var bh = H * (narrow ? 0.030 : 0.038);
+      var segs = [
+        { v: x, lab: '縦 ' + qs3Fmt(x) + 'm', col: C.verm },
+        { v: w, lab: '横 ' + qs3Fmt(w) + 'm', col: C.indigo },
+        { v: x, lab: '縦 ' + qs3Fmt(x) + 'm', col: C.verm }
+      ];
+      var sx0 = bx0, k, sg, sw;
+      for (k = 0; k < segs.length; k++) {
+        sg = segs[k];
+        sw = bw * sg.v / 20;
+        qsFill(sx0, barY - bh / 2, sw, bh, sg.col, barA * 0.22);
+        inkPts([[sx0, barY - bh / 2], [sx0 + sw, barY - bh / 2],
+          [sx0 + sw, barY + bh / 2], [sx0, barY + bh / 2], [sx0, barY - bh / 2]], {
+            color: sg.col, width: 1.4, jitter: 0.14, seed: 3300 + k, alpha: barA * 0.9
+          });
+        text(sg.lab, sx0 + sw / 2, barY, {
+          size: fsNote(), weight: 700, color: sg.col, alpha: barA, maxWidth: sw * 0.92
+        });
+        sx0 += sw;
+      }
+      text('＝ 20m', bx0 + bw + W * (narrow ? 0.095 : 0.070), barY, {
+        size: fsValue(), weight: 700, color: C.ink, alpha: barA, maxWidth: W * 0.18
+      });
+    }
+
+    text('壁側はフェンスがいらないので、コの字の3辺だけ', W * 0.5, noteY, {
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.66, 0.88), maxWidth: W * 0.92
     });
-    /* 横の長さラベル */
-    text('横 ' + w.toFixed(1) + 'm', rx + rw / 2, ry + rh / 2, {
-      size: fsAxis(), weight: 600, color: highlight ? C.verm : C.ink,
-      alpha: alpha, maxWidth: rw - 4
+
+    text('縦と横のかね合いで、面積は大きくも小さくもなる', W * 0.5, H * 0.925, {
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.72, 0.92), maxWidth: W * 0.92
     });
   }
 
-  function qs3FenceDraw(a, p) {
+  /* 縦を2m・5m・8m と変えたときの面積の移り変わり（32 → 50 → 32） */
+  function qs3TradeoffDraw(a, p) {
     var narrow = qsNarrow();
-    var margin = W * 0.05;
-    var gap = W * 0.03;
-    var pw = (W * 0.90 - gap * 2) / 3;
-    var top = H * (narrow ? 0.22 : 0.24);
-    var ph = H * (narrow ? 0.26 : 0.28);
+    var gap = W * (narrow ? 0.022 : 0.03);
+    var margin = W * (narrow ? 0.04 : 0.05);
+    var pw = (W * (narrow ? 0.92 : 0.90) - gap * 2) / 3;
+    var top = H * (narrow ? 0.175 : 0.19);
+    var ph = H * (narrow ? 0.29 : 0.33);
     var xs = [2, 5, 8];
-    var i;
+    var i, x, area, hl, ca, px;
 
-    pill(['20mのフェンスで、いちばん広い花壇は？'], W * 0.5, H * 0.075, {
-      size: narrow ? 12 : 14, weight: 700, color: C.ink,
+    pill(['縦をのばすと、横はどんどん短くなる'], W * 0.5, H * 0.075, {
+      size: narrow ? 11.2 : 13.4, weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.90
     });
 
     for (i = 0; i < 3; i++) {
-      var px = margin + i * (pw + gap);
-      var x = xs[i];
-      var area = qs3Area(x);
-      var hl = (x === 5);
-      var ca = a * qsCue(p, 0.05 + i * 0.10, 0.22 + i * 0.10);
+      x = xs[i];
+      area = qs3Area(x);
+      hl = (x === 5);
+      ca = a * qsCue(p, 0.06 + i * 0.14, 0.24 + i * 0.14);
       if (ca <= 0.02) continue;
-      qsPanel(px, top, pw, ph, ca, hl);
-      qs3Plot(x, px + pw * 0.10, top + ph * 0.16, pw * 0.80, ph * 0.50, ca, hl);
-      text('縦 x = ' + x + 'm', px + pw / 2, top + ph + H * 0.045, {
-        size: fsNote(), weight: 700, color: hl ? C.verm : C.ink, alpha: ca, maxWidth: pw - 6
-      });
-      text('面積 ' + area + 'm²', px + pw / 2, top + ph + H * 0.090, {
-        size: fsValue(), weight: 700, color: hl ? C.verm : C.ink, alpha: ca, maxWidth: pw - 4
+      px = margin + i * (pw + gap);
+      qsPanel(px, top, pw, ph + H * (narrow ? 0.17 : 0.15), ca, hl);
+      qs3Plot(x, px + pw * 0.06, top + H * 0.045, pw * 0.88, ph, ca, hl, false, true, 1);
+      text('縦' + qs3Fmt(x) + 'm ／ 横' + qs3Fmt(20 - 2 * x) + 'm',
+        px + pw / 2, top + ph + H * 0.085, {
+          size: fsNote(), weight: 700, color: hl ? C.verm : C.ink, alpha: ca, maxWidth: pw * 0.96
+        });
+      text('面積 ' + area + 'm²', px + pw / 2, top + ph + H * 0.135, {
+        size: fsValue(), weight: 700, color: hl ? C.verm : C.ink, alpha: ca, maxWidth: pw * 0.94
       });
     }
 
-    text('細長すぎても、横長すぎても面積は小さくなる',
-      W * 0.5, H * 0.905, {
-        size: fsNote(), weight: 600, color: C.ink, alpha: a * 0.9, maxWidth: W * 0.90
+    var ga = a * qsCue(p, 0.60, 0.80);
+    if (ga > 0.02) {
+      text('面積 32 → 50 → 32', W * 0.5, H * (narrow ? 0.745 : 0.725), {
+        size: fsValue(), weight: 700, color: C.ink, alpha: ga, maxWidth: W * 0.80
       });
+    }
+    text('途中でふくらんで、また縮む', W * 0.5, H * 0.905, {
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.66, 0.86), maxWidth: W * 0.90
+    });
   }
 
   function qs3GraphBox(narrow) {
@@ -778,7 +958,7 @@
         color: C.light, width: 1, jitter: 0.1, seed: 3210 + i, alpha: a * 0.45
       });
     }
-    text('縦 x（m）', (box.x0 + box.x1) / 2, box.yBase + H * 0.050, {
+    text('縦 x（m）', (box.x0 + box.x1) / 2, box.yBase + H * 0.082, {
       size: fsAxis(), weight: 600, color: C.light, alpha: a, maxWidth: W * 0.40
     });
     text('面積', box.x0 - W * 0.012, box.yTop + H * 0.012, {
@@ -871,7 +1051,7 @@
       /* 上：平面図、下：グラフ */
       var pxx = W * 0.16, pyy = H * 0.185, pww = W * 0.68, phh = H * 0.20;
       qsPanel(W * 0.08, H * 0.165, W * 0.84, H * 0.245, a, false);
-      qs3Plot(x, pxx, pyy, pww, phh, a, best);
+      qs3Plot(x, pxx, pyy, pww, phh, a, best, false, true, 1);
       text('縦 ' + x.toFixed(1) + 'm ／ 横 ' + (20 - 2 * x).toFixed(1) + 'm ／ 面積 ' + area.toFixed(1) + 'm²',
         W * 0.5, H * 0.445, {
           size: fsNote(), weight: 700, color: best ? C.verm : C.ink, alpha: a, maxWidth: W * 0.88
@@ -881,7 +1061,7 @@
     } else {
       /* 左：平面図、右：グラフ */
       qsPanel(W * 0.04, H * 0.20, W * 0.42, H * 0.56, a, false);
-      qs3Plot(x, W * 0.10, H * 0.26, W * 0.30, H * 0.36, a, best);
+      qs3Plot(x, W * 0.10, H * 0.26, W * 0.30, H * 0.36, a, best, false, false, 1);
       text('縦 ' + x.toFixed(1) + 'm ／ 横 ' + (20 - 2 * x).toFixed(1) + 'm',
         W * 0.25, H * 0.665, {
           size: fsValue(), weight: 700, color: best ? C.verm : C.ink, alpha: a, maxWidth: W * 0.38
@@ -898,7 +1078,8 @@
   function qs3Draw(a) {
     var step = S.qs3Step | 0;
     if (step === 0) qs3FenceDraw(a, S.qs3P || 0);
-    else if (step === 1) qs3PeakDraw(a, S.qs3P || 0);
+    else if (step === 1) qs3TradeoffDraw(a, S.qs3P || 0);
+    else if (step === 2) qs3PeakDraw(a, S.qs3P || 0);
     else qs3PlayDraw(a, S.qs3P || 0);
   }
 
@@ -912,6 +1093,8 @@
     S.qs4Rays = 0;
     S.qs4Focus = 0;
     S.qs4Fit = 0;
+    S.qs4Sq = 0;
+    S.qs4Slope = 0.5;
     if (step === 1) S.qs4X = 1.6;
   }
 
@@ -924,14 +1107,26 @@
       S.qs4Rays = easeOutCubic(qsCue(p, 0.05, 0.70));
       S.qs4Focus = qsCue(p, 0.58, 0.82);
       S.qs4Fit = 0;
+      S.qs4Sq = 0;
     } else if (step === 1) {
       S.qs4Rays = 1;
       S.qs4Focus = 1;
       S.qs4Fit = 0;
-    } else {
+      S.qs4Sq = 0;
+    } else if (step === 2) {
+      /* 散布図 → 予測線 → ズレの矢印 → 2乗して合計 */
       S.qs4Rays = 0;
-      S.qs4Focus = qsCue(p, 0.55, 0.80);
-      S.qs4Fit = easeOutCubic(qsCue(p, 0.04, 0.64));
+      S.qs4Focus = 0;
+      S.qs4Fit = easeOutCubic(qsCue(p, 0.20, 0.44));
+      S.qs4Sq = qsCue(p, 0.44, 0.74);
+      S.qs4Slope = 0.5;
+    } else {
+      /* 傾きを揺らして谷をたどり、最後は谷底（ベストな線）に収束 */
+      S.qs4Rays = 0;
+      S.qs4Focus = 0;
+      S.qs4Fit = easeOutCubic(qsCue(p, 0.03, 0.60));
+      S.qs4Sq = 1;
+      S.qs4Slope = clamp(0.5 + 0.36 * Math.cos(p * Math.PI * 3.1) * (1 - p), 0.05, 0.95);
     }
   }
 
@@ -1044,112 +1239,240 @@
       });
   }
 
-  function qs4FitDraw(a, p) {
-    var narrow = qsNarrow();
-    var fitA = S.qs4Fit || 0;
+  /* 散布図の点（正規化座標）と、予測線・ズレ・2乗の合計 */
+  var QS4_PTS = [
+    [0.12, 0.276], [0.28, 0.182], [0.46, 0.491], [0.64, 0.471], [0.82, 0.750]
+  ];
+  var QS4_RES = [3, -4, 2, -3, 2];            /* 点が線より上なら＋（2乗すると 9/16/4/9/4） */
+  function qs4LineY(x) { return 0.10 + 0.717 * x; }
+  /* 傾きの目盛り s（0〜1）→ 予測線の傾き */
+  function qs4SlopeK(s) { return 0.40 + 0.634 * s; }
+  function qs4Err(k) {
+    var sum = 0, j, d;
+    for (j = 0; j < QS4_PTS.length; j++) {
+      d = QS4_PTS[j][1] - (0.10 + k * QS4_PTS[j][0]);
+      sum += d * d;
+    }
+    return sum;
+  }
 
-    pill(['ズレを2乗して足すと、下にへこんだ谷になる'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.5 : 13.6, weight: 700, color: C.ink,
+  /* 予測線のズレは「上＝＋・下＝−」で打ち消し合う → 2乗して合計する */
+  function qs4Fit1Draw(a, p) {
+    var narrow = qsNarrow();
+    var sb = narrow
+      ? { x0: W * 0.16, x1: W * 0.92, y0: H * 0.185, y1: H * 0.445 }
+      : { x0: W * 0.10, x1: W * 0.50, y0: H * 0.235, y1: H * 0.720 };
+    var i, t, pts = [], nx, ny, dy;
+
+    function SX(v) { return sb.x0 + v * (sb.x1 - sb.x0); }
+    function SY(v) { return sb.y1 - v * (sb.y1 - sb.y0); }
+
+    pill(['ばらついた点に、1本の予測線を引きたい'], W * 0.5, H * 0.075, {
+      size: narrow ? 11.2 : 13.4, weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
 
-    /* 左（上）：散布図と予測線 */
-    var sb;
-    if (narrow) sb = { x0: W * 0.18, x1: W * 0.92, y0: H * 0.20, y1: H * 0.46 };
-    else sb = { x0: W * 0.10, x1: W * 0.46, y0: H * 0.24, y1: H * 0.78 };
-    var i, t, pts = [];
-    var data = [
-      [0.12, 0.18], [0.28, 0.30], [0.40, 0.44],
-      [0.55, 0.52], [0.68, 0.66], [0.84, 0.74]
-    ];
-    function SX(v) { return sb.x0 + v * (sb.x1 - sb.x0); }
-    function SY(v) { return sb.y1 - v * (sb.y1 - sb.y0); }
-    function LINE(v) { return 0.12 + 0.76 * v; }
+    qsAxisH(sb.x0, sb.x1, sb.y1, a, 4401);
+    qsAxisV(sb.x0, sb.y0, sb.y1, a, 4402);
+    text('気温', (sb.x0 + sb.x1) / 2, sb.y1 + H * 0.045, {
+      size: fsAxis(), weight: 600, color: C.light, alpha: a, maxWidth: W * 0.30
+    });
+    text('アイスの売上', sb.x0 + W * 0.004, sb.y0 - H * 0.038, {
+      size: fsAxis(), weight: 600, color: C.light, align: 'left', alpha: a,
+      maxWidth: narrow ? W * 0.50 : W * 0.34
+    });
 
-    qsAxisH(sb.x0, sb.x1, sb.y1, a, 4201);
-    qsAxisV(sb.x0, sb.y0, sb.y1, a, 4202);
-    text(narrow ? 'ばらついたデータ' : 'ばらついたデータに、合う線は？',
-      (sb.x0 + sb.x1) / 2, sb.y0 - H * 0.045, {
-        size: fsNote(), weight: 600, color: C.ink, alpha: a, maxWidth: W * 0.40
-      });
-
-    for (i = 0; i < data.length; i++) {
-      var dx = SX(data[i][0]), dy = SY(data[i][1]);
-      var ly = SY(LINE(data[i][0]));
-      var ra = a * qsCue(fitA, 0.10 + i * 0.07, 0.32 + i * 0.07);
-      if (ra > 0.02) {
-        inkPts([[dx, dy], [dx, ly]], {
-          color: C.verm, width: 1.1, jitter: 0.15, seed: 4210 + i, alpha: ra * 0.6, dash: [4, 4]
-        });
-        qsDot(dx, dy, Math.max(2.2, 2.6 * fx()), C.indigo, ra);
-      }
+    /* 点 */
+    for (i = 0; i < QS4_PTS.length; i++) {
+      var pa = a * qsCue(p, 0.05 + i * 0.04, 0.16 + i * 0.04);
+      if (pa <= 0.02) continue;
+      qsDot(SX(QS4_PTS[i][0]), SY(QS4_PTS[i][1]), Math.max(2.4, 2.8 * fx()), C.indigo, pa);
     }
-    if (fitA > 0.2) {
+
+    /* 予測線 */
+    var lineA = a * (S.qs4Fit || 0);
+    if (lineA > 0.02) {
       for (i = 0; i <= 30; i++) {
-        t = 0.02 + 0.94 * i / 30;
-        pts.push([SX(t), SY(LINE(t))]);
+        t = 0.03 + 0.94 * i / 30;
+        pts.push([SX(t), SY(qs4LineY(t))]);
       }
       inkPts(pts, {
-        color: C.ink, width: Math.max(1.8, 2.1 * fx()),
-        jitter: 0.2, seed: 4220, alpha: a * qsCue(fitA, 0.18, 0.50)
+        color: C.ink, width: Math.max(1.9, 2.2 * fx()), jitter: 0.18, seed: 4410, alpha: lineA
+      });
+      text('予測線', SX(0.88), SY(qs4LineY(0.88)) + H * 0.045, {
+        size: fsNote(), weight: 700, color: C.ink, alpha: lineA, maxWidth: W * 0.20
       });
     }
 
-    /* 右（下）：誤差の合計の谷 */
-    var vb;
-    if (narrow) vb = { x0: W * 0.18, x1: W * 0.92, y0: H * 0.57, y1: H * 0.85 };
-    else vb = { x0: W * 0.56, x1: W * 0.92, y0: H * 0.30, y1: H * 0.80 };
-    function VX(v) { return vb.x0 + v * (vb.x1 - vb.x0); }
-    function VY(v) { return vb.y1 - (0.16 + 2.9 * v) * (vb.y1 - vb.y0); }
-    qsAxisH(vb.x0, vb.x1, vb.y1, a, 4301);
-    qsAxisV(vb.x0, vb.y0, vb.y1, a, 4302);
-    text(narrow ? '誤差の合計' : 'ズレを2乗して足した誤差',
-      (vb.x0 + vb.x1) / 2, vb.y0 - H * 0.045, {
-        size: fsNote(), weight: 600, color: C.ink, alpha: a, maxWidth: W * 0.40
+    /* ズレの矢印（上＝＋／下＝−） */
+    var resA = a * (S.qs4Sq || 0);
+    if (resA > 0.02) {
+      for (i = 0; i < QS4_PTS.length; i++) {
+        var rr = qsCue(S.qs4Sq || 0, i * 0.11, 0.28 + i * 0.11);
+        if (rr <= 0.02) continue;
+        var vx = SX(QS4_PTS[i][0]);
+        var yl = SY(qs4LineY(QS4_PTS[i][0]));
+        var yp = SY(QS4_PTS[i][1]);
+        var up = QS4_PTS[i][1] > qs4LineY(QS4_PTS[i][0]);
+        var col = up ? C.verm : C.indigo;
+        lineWithArrow(vx, yl, vx, up ? yp + 2 : yp - 2, col, 1.3, a * rr * 0.9);
+        text((up ? '＋' : '−') + Math.abs(QS4_RES[i]),
+          vx + W * 0.026, (yl + yp) / 2, {
+            size: fsAxis(), weight: 700, color: col, align: 'left',
+            alpha: a * rr, maxWidth: W * 0.12
+          });
+      }
+    }
+
+    /* 説明（広い画面は右、狭い画面は下） */
+    if (narrow) {
+      nx = W * 0.5; ny = H * 0.520; dy = H * 0.055;
+    } else {
+      nx = W * 0.72; ny = H * 0.290; dy = H * 0.075;
+    }
+    var nA = a * qsCue(S.qs4Sq || 0, 0.55, 0.78);
+    var qA = a * qsCue(S.qs4Sq || 0, 0.78, 0.96);
+    if (nA > 0.02) {
+      text('ズレをそのまま足すと', nx, ny, {
+        size: fsNote(), weight: 600, color: C.ink, alpha: nA, maxWidth: W * 0.42
       });
+      text('＋3 −4 ＋2 −3 ＋2 ＝ 0', nx, ny + dy, {
+        size: fsValue(), weight: 700, color: C.ink, alpha: nA, maxWidth: W * 0.42
+      });
+      inkPts([[nx - W * 0.13, ny + dy], [nx + W * 0.13, ny + dy]], {
+        color: C.verm, width: 1.6, jitter: 0.1, seed: 4420, alpha: nA * 0.9
+      });
+      text('＋と−で打ち消し合う', nx, ny + dy * 1.85, {
+        size: fsNote(), weight: 700, color: C.verm, alpha: nA, maxWidth: W * 0.42
+      });
+    }
+    if (qA > 0.02) {
+      text('そこで、ズレを2乗して全部＋に', nx, ny + dy * 3.0, {
+        size: fsNote(), weight: 600, color: C.ink, alpha: qA, maxWidth: W * 0.44
+      });
+      text('9＋16＋4＋9＋4 ＝ 42', nx, ny + dy * 3.9, {
+        size: fsValue(), weight: 700, color: C.indigo, alpha: qA, maxWidth: W * 0.42
+      });
+      text('これが「間違いの大きさ」', nx, ny + dy * 4.7, {
+        size: fsNote(), weight: 600, color: C.indigo, alpha: qA, maxWidth: W * 0.42
+      });
+    }
+  }
+
+  /* 傾きを変えると「ズレの2乗の合計」は下にへこんだ谷になる */
+  function qs4Fit2Draw(a, p) {
+    var narrow = qsNarrow();
+    var s = clamp(S.qs4Slope == null ? 0.5 : S.qs4Slope, 0.02, 0.98);
+    var k = qs4SlopeK(s);
+    var sb, vb, i, t;
+
+    if (narrow) {
+      sb = { x0: W * 0.16, x1: W * 0.90, y0: H * 0.170, y1: H * 0.410 };
+      vb = { x0: W * 0.16, x1: W * 0.90, y0: H * 0.545, y1: H * 0.820 };
+    } else {
+      sb = { x0: W * 0.08, x1: W * 0.42, y0: H * 0.235, y1: H * 0.700 };
+      vb = { x0: W * 0.56, x1: W * 0.94, y0: H * 0.285, y1: H * 0.700 };
+    }
+    function SX(v) { return sb.x0 + v * (sb.x1 - sb.x0); }
+    function SY(v) { return sb.y1 - v * (sb.y1 - sb.y0); }
+
+    var curveA = S.qs4Fit || 0;
+    var eMin = qs4Err(0.717);
+    var eMax = Math.max(qs4Err(qs4SlopeK(0)), qs4Err(qs4SlopeK(1)), eMin + 0.001);
+    function VX(v) { return vb.x0 + v * (vb.x1 - vb.x0); }
+    function VY(v) {
+      var u = clamp((v - eMin) / (eMax - eMin), 0, 1);
+      return vb.y1 - (0.08 + 0.88 * u) * (vb.y1 - vb.y0);
+    }
+
+    pill(['傾きを変えると、ズレの2乗の合計は谷になる'], W * 0.5, H * 0.075, {
+      size: narrow ? 11.2 : 13.4, weight: 700, color: C.ink,
+      bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
+      alpha: a, maxW: W * 0.92
+    });
+
+    /* 左：いまの傾きの予測線とズレ */
+    qsAxisH(sb.x0, sb.x1, sb.y1, a, 4501);
+    qsAxisV(sb.x0, sb.y0, sb.y1, a, 4502);
+    text('気温', (sb.x0 + sb.x1) / 2, sb.y1 + H * 0.045, {
+      size: fsAxis(), weight: 600, color: C.light, alpha: a, maxWidth: W * 0.30
+    });
+    text('売上', sb.x0 + W * 0.004, sb.y0 - H * 0.038, {
+      size: fsAxis(), weight: 600, color: C.light, align: 'left', alpha: a, maxWidth: W * 0.24
+    });
+
+    var xEnd = Math.min(0.97, (1.0 - 0.10) / k);
+    var lpts = [];
+    lpts.push([SX(0.03), SY(0.10 + k * 0.03)]);
+    lpts.push([SX(xEnd), SY(0.10 + k * xEnd)]);
+    inkPts(lpts, {
+      color: C.ink, width: Math.max(1.9, 2.2 * fx()), jitter: 0.18, seed: 4510,
+      alpha: a * (0.28 + 0.72 * curveA)
+    });
+
+    for (i = 0; i < QS4_PTS.length; i++) {
+      var px2 = SX(QS4_PTS[i][0]);
+      var yl2 = SY(0.10 + k * QS4_PTS[i][0]);
+      var yp2 = SY(QS4_PTS[i][1]);
+      inkPts([[px2, yl2], [px2, yp2]], {
+        color: C.verm, width: 1.2, jitter: 0.12, seed: 4520 + i, alpha: a * 0.6, dash: [4, 4]
+      });
+      qsDot(px2, yp2, Math.max(2.2, 2.6 * fx()), C.indigo, a);
+    }
+    text('ズレが伸び縮みする', sb.x0 + (sb.x1 - sb.x0) * 0.5, sb.y0 - H * 0.038, {
+      size: fsAxis(), weight: 600, color: C.verm, alpha: a * 0.85, maxWidth: W * 0.36
+    });
+
+    /* 右：傾きとズレの2乗の合計（下にへこんだ谷） */
+    qsAxisH(vb.x0, vb.x1, vb.y1, a, 4531);
+    qsAxisV(vb.x0, vb.y0, vb.y1, a, 4532);
+    text('傾き', (vb.x0 + vb.x1) / 2, vb.y1 + H * 0.045, {
+      size: fsAxis(), weight: 600, color: C.light, alpha: a, maxWidth: W * 0.30
+    });
+    text('ズレの2乗の合計', vb.x0 + W * 0.004, vb.y0 - H * 0.038, {
+      size: fsAxis(), weight: 600, color: C.light, align: 'left', alpha: a,
+      maxWidth: W * 0.50
+    });
 
     var vpts = [];
-    for (i = 0; i <= 50; i++) {
-      t = i / 50;
-      vpts.push([VX(t), VY((t - 0.5) * (t - 0.5))]);
+    for (i = 0; i <= 40; i++) {
+      t = i / 40;
+      vpts.push([VX(t), VY(qs4Err(qs4SlopeK(t)))]);
     }
-    var vvis = partial(vpts, fitA);
+    var vvis = partial(vpts, curveA);
     if (vvis.length > 1) {
       inkPts(vvis, {
-        color: C.indigo, width: Math.max(1.9, 2.2 * fx()),
-        jitter: 0.2, seed: 4303, alpha: a
-      });
-    }
-    if (fitA > 0.5) {
-      var bx = VX(0.5), by = VY(0);
-      qsDot(bx, by, Math.max(2.8, 3.2 * fx()), C.verm, a * qsCue(fitA, 0.5, 0.7));
-      pill(['谷底＝いちばん合う線'], bx, by + H * 0.060, {
-        size: narrow ? 10.5 : 11.5, weight: 700, color: C.verm,
-        alpha: a * qsCue(fitA, 0.5, 0.7),
-        bg: 'rgba(247,244,236,.95)', border: 'rgba(217,78,65,.30)', maxW: W * 0.40
+        color: C.indigo, width: Math.max(1.9, 2.2 * fx()), jitter: 0.2, seed: 4540, alpha: a
       });
     }
 
-    if (!narrow) {
-      text('一番低い谷底を選ぶと、', W * 0.5, H * 0.90, {
-        size: fsNote(), weight: 600, color: C.ink, alpha: a * 0.9, maxWidth: W * 0.30
-      });
-      text('いちばん当てはまる予測線が決まる', W * 0.5, H * 0.945, {
-        size: fsNote(), weight: 600, color: C.ink, alpha: a * 0.9, maxWidth: W * 0.34
-      });
-    } else {
-      text('一番低い谷底が、いちばん当てはまる予測線', W * 0.5, H * 0.935, {
-        size: fsNote(), weight: 600, color: C.ink, alpha: a * 0.9, maxWidth: W * 0.92
+    /* いまの傾きの位置 */
+    var cx2 = VX(s), cy2 = VY(qs4Err(qs4SlopeK(s)));
+    inkPts([[cx2, vb.y1], [cx2, cy2]], {
+      color: C.ink, width: 1, jitter: 0.12, seed: 4550, alpha: a * 0.45, dash: [4, 4]
+    });
+    qsDot(cx2, cy2, Math.max(2.8, 3.2 * fx()), C.verm, a);
+
+    var nearA = a * clamp(1 - Math.abs(s - 0.5) / 0.10, 0, 1);
+    if (nearA > 0.02) {
+      pill(['谷底＝ベストな予測線'], cx2, cy2 - H * 0.080, {
+        size: narrow ? 10.5 : 11.5, weight: 700, color: C.verm, alpha: nearA,
+        bg: 'rgba(247,244,236,.95)', border: 'rgba(217,78,65,.30)', maxW: W * 0.42
       });
     }
+
+    text('一番低い谷底の傾きが、データに最も合う線', W * 0.5, H * 0.925, {
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.30, 0.60), maxWidth: W * 0.92
+    });
   }
 
   function qs4Draw(a) {
     var step = S.qs4Step | 0;
     if (step === 0) qs4DishDraw(a, S.qs4P || 0, false);
     else if (step === 1) qs4DishDraw(a, S.qs4P || 0, true);
-    else qs4FitDraw(a, S.qs4P || 0);
+    else if (step === 2) qs4Fit1Draw(a, S.qs4P || 0);
+    else qs4Fit2Draw(a, S.qs4P || 0);
   }
 
   /* ================================================================== */
@@ -1415,7 +1738,7 @@
     },
     {
       id: 'qs1-ex', unit: 'quad_std', scene: 1, dur: 9500, voiceAt: 0.25,
-      speech: 'ボールを投げたときの弧も、車のブレーキ距離もこのカーブです。スピードが二倍になると止まる距離は二かける二の四倍にも伸びてしまいます。',
+      speech: 'ボールを投げたときの弧も、車のブレーキ距離もこのカーブです。スピードが二倍になると、止まるまでの時間も二倍になり、その間に進む勢いも二倍なので、止まる距離は二かける二の四倍にも伸びてしまうんです。',
       enter: function () { qs1Enter(1); },
       tick: function (p, ms) { qs1Tick(1, ms); }
     },
@@ -1447,22 +1770,28 @@
     /* ---- Scene 3：いちばん広い・一番ムダのない形を探す ---- */
     {
       id: 'qs3-fence', unit: 'quad_std', scene: 3, dur: 9000, voiceAt: 0.25,
-      speech: '長さ二十メートルのフェンスで、壁ぎわになるべく広い花壇を作るとき。縦を細長くしすぎても、横長にしすぎても面積は小さくなります。',
+      speech: '長さ二十メートルのフェンスを使って、家の壁ぎわに長方形の花壇を作ります。壁側はフェンスがいらないので、残りの三つの辺、つまり縦が二本と横が一本で合計二十メートルになります。',
       enter: function () { qs3Enter(0); },
       tick: function (p, ms) { qs3Tick(0, ms); }
     },
     {
-      id: 'qs3-peak', unit: 'quad_std', scene: 3, dur: 8500, voiceAt: 0.25,
-      speech: '縦の長さと面積の関係をグラフにすると、上にふくらんだ山のような放物線になります。山のてっぺんの頂点が、一番広いベストな答えなんです。',
+      id: 'qs3-tradeoff', unit: 'quad_std', scene: 3, dur: 10500, voiceAt: 0.25,
+      speech: '縦を長くすると、フェンスの残りが減るぶん横はどんどん短くなります。たとえば縦二メートルなら横十六メートルで面積三十二、縦五メートルなら横十メートルで面積五十、縦八メートルなら横四メートルで面積三十二と、途中でふくらんでまた縮むんです。',
       enter: function () { qs3Enter(1); },
       tick: function (p, ms) { qs3Tick(1, ms); }
+    },
+    {
+      id: 'qs3-peak', unit: 'quad_std', scene: 3, dur: 8500, voiceAt: 0.25,
+      speech: 'このように、増える縦と減る横を掛け合わせるから、縦の長さと面積の関係をグラフにすると、上にふくらんだ山のような放物線になります。だから山のてっぺん、縦五メートルのときが一番広いベストな答えだと一発で分かるんです。',
+      enter: function () { qs3Enter(2); },
+      tick: function (p, ms) { qs3Tick(2, ms); }
     },
     {
       id: 'qs3-play', unit: 'quad_std', scene: 3, dur: 6500, voiceAt: 0.25,
       interactive: true, interactiveKind: 'qs_fence',
       speech: '縦の長さを動かして、花壇の面積が一番大きくなる山のてっぺんを探してみましょう。',
-      enter: function () { qs3Enter(2); },
-      tick: function (p, ms) { qs3Tick(2, ms); }
+      enter: function () { qs3Enter(3); },
+      tick: function (p, ms) { qs3Tick(3, ms); }
     },
     /* ---- Scene 4：電波を1点に集め、データに合う線を決める ---- */
     {
@@ -1479,10 +1808,16 @@
       tick: function (p, ms) { qs4Tick(1, ms); }
     },
     {
-      id: 'qs4-fit', unit: 'quad_std', scene: 4, dur: 10500, voiceAt: 0.25,
-      speech: 'データ分析でバラついた点に一番合う直線を引くときも、ズレを二乗して足すと下にへこんだ谷の放物線になり、一番低い谷底を選べば最も当てはまる予測線が決まるんです。',
+      id: 'qs4-fit1', unit: 'quad_std', scene: 4, dur: 12000, voiceAt: 0.25,
+      speech: '次はデータ分析の場面です。たとえば気温とアイスの売上のようにバラついた点から、全体の傾向を表す一本の予測線を引きたいとします。このとき点と線のズレをそのまま足すと、上へのプラスと下へのマイナスで打ち消し合ってしまいます。そこでズレを二乗して全部プラスにし、合計を「間違いの大きさ」にするんです。',
       enter: function () { qs4Enter(2); },
       tick: function (p, ms) { qs4Tick(2, ms); }
+    },
+    {
+      id: 'qs4-fit2', unit: 'quad_std', scene: 4, dur: 11000, voiceAt: 0.25,
+      speech: '予測線の傾きを少しずつ変えながら、この「ズレの二乗の合計」を右のグラフに並べていくと、下にへこんだ谷の放物線になります。一番低い谷底の傾きを選べば、データに最もぴったり合う予測線が決まるんです。',
+      enter: function () { qs4Enter(3); },
+      tick: function (p, ms) { qs4Tick(3, ms); }
     },
     /* ---- Scene 5：まとめ ---- */
     {
@@ -1566,7 +1901,7 @@
     },
     endTitle: '2乗が作るカーブで、一番良い場所が見つかる',
     endText: 'ボールやブレーキの予測も、一番広い形探しも、電波を集めるアンテナも、データの予測線も。すべて2乗が作る放物線の力でした。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。左右対称の放物線と頂点、ボールの軌道と速度2倍で距離4倍の比較、晴れと雨のブレーキ距離カーブ、アーチ橋の力の流れ、花壇の面積と山の頂点、パラボラアンテナの反射、データに合う線と誤差の谷、まとめの3枚のカードを5つのシーンで表示します。',
+    canvasLabel: '紙に描いた手描き風のアニメーション。左右対称の放物線と頂点、ボールの軌道と速度2倍で距離4倍の比較、晴れと雨のブレーキ距離カーブ、アーチ橋の力の流れ、壁ぎわの花壇と3つの面積くらべ・山の頂点、パラボラアンテナの反射、散布図のズレと誤差の谷、まとめの3枚のカードを5つのシーンで表示します。',
     exGlyph: q6ExGlyph,
     steps: STEPS_QUAD_STD,
     audioMs: STD_AUDIO_MS,

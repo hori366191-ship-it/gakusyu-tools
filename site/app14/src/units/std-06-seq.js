@@ -18,13 +18,13 @@
     'sqs1-def': 8916,
     'sqs1-fibo': 16020,
     'sqs1-bridge': 11196,
-    'sqs2-piano': 12756,
+    'sqs2-piano': 17730,
     'sqs2-guitar': 11532,
     'sqs2-ratio': 10236,
     'sqs3-save': 14364,
     'sqs3-play': 6780,
     'sqs3-loan': 11844,
-    'sqs4-weather': 18084,
+    'sqs4-weather': 21960,
     'sqs4-ai': 17172,
     'sqs5-recap': 11340,
     'sqs5-close': 8268,
@@ -1355,8 +1355,8 @@
     },
     /* ---- Scene 2：自然の渦と、楽器の音階をつくるルール ---- */
     {
-      id: 'sqs2-piano', unit: 'seq_std', scene: 2, dur: 10000, voiceAt: 0.25,
-      speech: 'ピアノの鍵盤は、ドから一オクターブ高いドまで音の揺れがちょうど二倍になるように、隣へ一つ進むごとに同じ倍率で約一・〇六倍になるルールで並んでいます。',
+      id: 'sqs2-piano', unit: 'seq_std', scene: 2, dur: 11000, voiceAt: 0.25,
+      speech: 'ピアノの鍵盤は、ドから一オクターブ高いドまで音の揺れがちょうど二倍になります。その間には十二個の半音があるため、十二回掛けてちょうど二倍になる倍率、およそ一・〇六倍ずつ隣へ進むルールで設計されているんです。',
       enter: function () { sqs2Enter(0); },
       tick: function (p, ms) { sqs2Tick(0, ms); }
     },
@@ -1394,8 +1394,8 @@
     },
     /* ---- Scene 4：天気予報と生成AIも「次の一歩」の連続 ---- */
     {
-      id: 'sqs4-weather', unit: 'seq_std', scene: 4, dur: 10000, voiceAt: 0.25,
-      speech: '毎日の天気予報も、いまの気温や風から十分後の状態を計算し、その結果を使ってさらに十分後を計算し続ける、次の一歩のくり返しです。ただ、わずかなズレも何歩も繰り返すと広がるため、何週間も先の予測は難しくなります。',
+      id: 'sqs4-weather', unit: 'seq_std', scene: 4, dur: 11500, voiceAt: 0.25,
+      speech: '毎日の天気予報も、今の気温や風から十分後の状態を計算し、その結果を使ってさらに十分後を計算し続ける、次の一歩のくり返しです。ただ、今の観測にわずかなズレがあると何百歩もくり返すうちに大きく広がってしまうため、何週間も先の予測は難しくなるんです。',
       enter: function () { sqs4Enter(0); },
       tick: function (p, ms) { sqs4Tick(0, ms); }
     },

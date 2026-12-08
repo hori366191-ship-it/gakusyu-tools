@@ -20,13 +20,29 @@
   /* ------------------------------------------------------------------ */
   /* 音声の実測長（build 時に自動で埋まる。空なら dur だけで進行する）     */
   /* ------------------------------------------------------------------ */
-  var STD_AUDIO_MS = { /*__AUTO_AUDIO_MS__*/ };
+  var STD_AUDIO_MS = {
+    /*__AUTO_AUDIO_MS__*/
+    'prs1-def': 10212,
+    'prs1-law': 15540,
+    'prs1-bridge': 10908,
+    'prs2-pass': 16044,
+    'prs2-branch': 12094,
+    'prs3-ev': 14388,
+    'prs3-play': 7884,
+    'prs3-use': 20298,
+    'prs4-rare1': 18693,
+    'prs4-rare2': 19673,
+    'prs4-play': 8196,
+    'prs4-update': 12397,
+    'prs5-recap': 12132,
+    'prs5-close': 10116,
+  };
 
   /* 各ステップの設計尺（tick の進み具合を ms から決める） */
   var P1_DUR = [10500, 10000, 7000];
   var P2_DUR = [10000, 9500];
   var P3_DUR = [10000, 7000, 9500];
-  var P4_DUR = [10000, 7000, 9500];
+  var P4_DUR = [11000, 11500, 7000, 9500];
   var P5_DUR = [9500, 7000];
 
   /* ------------------------------------------------------------------ */
@@ -780,12 +796,12 @@
     S.prs4P = clamp(ms / (P4_DUR[step] || 9500), 0, 1);
   }
 
-  function prs4GridGeo() {
+  function prs4GridGeo(wFrac) {
     var b = prsBox();
     var n = prsNarrow();
     var cols = 40, rows = 25;
     var y0 = b.y0 + H * 0.03;
-    var maxW = (b.x1 - b.x0) * (n ? 0.56 : 0.60);
+    var maxW = (b.x1 - b.x0) * (wFrac == null ? (n ? 0.56 : 0.60) : wFrac);
     var maxH = Math.max(36, b.y1 - y0 - H * 0.02);
     var cw = Math.min(maxW / cols, maxH / rows);
     return {
@@ -941,6 +957,166 @@
     }
   }
 
+  /* 1000人のドット格子（病気10人＝朱、健康990人＝グレー）と検査の前提カード */
+  function prs4DotsDraw(a, p) {
+    var b = prsBox();
+    var as = prsAs(), vs = prsVal();
+    var narrow = prsNarrow();
+    var hb = prsHeading('千人に十人。全体の内訳から見る', a * 0.95, H * 0.05);
+    var total = 1000, nSick = 10, sickFrom = total - nSick;
+    var g = prs4GridGeo(narrow ? 0.94 : 0.60);
+    var top = hb + as * 1.3;
+    if (g.y0 < top) g.y0 = top;
+    g.y1 = g.y0 + g.gh;
+    var i, c, r, x, y;
+
+    /* 健康な人を先に、病気の10人をあとから浮かび上がらせる */
+    for (i = 0; i < total; i++) {
+      var isSick = i >= sickFrom;
+      var on = isSick
+        ? prsCue(p, 0.58 + (i - sickFrom) * 0.02, 0.70 + (i - sickFrom) * 0.02)
+        : prsCue(p, 0.02, 0.55);
+      if (on <= 0.01) continue;
+      c = i % g.cols;
+      r = Math.floor(i / g.cols);
+      x = g.x0 + c * g.cw;
+      y = g.y0 + r * g.cw;
+      prsBar(x + g.cw * 0.12, y + g.cw * 0.12, g.cw * 0.76, g.cw * 0.76,
+        isSick ? 'rgba(217,78,65,0.85)' : 'rgba(34,34,34,0.18)', a * on);
+    }
+    ctx.save();
+    ctx.globalAlpha = a * 0.16;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(g.x0, g.y0, g.gw, g.gh);
+    ctx.restore();
+
+    var rows = [
+      { col: 'rgba(217,78,65,0.85)', t: '病気の人：10人', tc: C.verm },
+      { col: 'rgba(34,34,34,0.18)', t: '健康な人：990人', tc: C.ink },
+      { col: 'rgba(217,78,65,0.45)', t: '感度 90%（病気→陽性）', tc: C.verm },
+      { col: 'rgba(43,91,132,0.45)', t: '誤陽性 5%（健康→陽性）', tc: C.indigo }
+    ];
+
+    if (!narrow) {
+      text('1マス ＝ 1人（1000人）', (g.x0 + g.x1) / 2, g.y0 - as * 1.3, {
+        size: as, weight: 700, alpha: a * 0.95, maxWidth: g.gw
+      });
+      var cx0 = g.x1 + W * 0.045;
+      var cardW = Math.max(120, b.x1 - cx0);
+      var cardH = as * 2.3 * rows.length + as * 3.6;
+      ctx.save();
+      ctx.globalAlpha = a * 0.85;
+      ctx.strokeStyle = 'rgba(34,34,34,0.24)';
+      ctx.lineWidth = Math.max(1, 1.1 * fx());
+      roundRectPath(cx0, g.y0, cardW, cardH, Math.min(9, cardW * 0.04));
+      ctx.stroke();
+      ctx.restore();
+      text('検査の前提', cx0 + cardW / 2, g.y0 + as * 1.8, {
+        size: Math.max(11, vs * 0.92), weight: 700, alpha: a, maxWidth: cardW * 0.9
+      });
+      for (i = 0; i < rows.length; i++) {
+        var ry = g.y0 + as * 4.2 + i * as * 2.3;
+        prsBar(cx0 + as * 0.9, ry - as * 0.45, as * 0.9, as * 0.9, rows[i].col, a);
+        text(rows[i].t, cx0 + as * 2.5, ry, {
+          size: as, align: 'left', color: rows[i].tc, alpha: a, maxWidth: cardW - as * 3.2
+        });
+      }
+    } else {
+      var cy0 = g.y1 + as * 2.6;
+      var cw2 = b.x1 - b.x0 - W * 0.02;
+      var cx2 = b.x0 + W * 0.01;
+      var ch2 = as * 2.3 * rows.length + as * 3.4;
+      ctx.save();
+      ctx.globalAlpha = a * 0.85;
+      ctx.strokeStyle = 'rgba(34,34,34,0.24)';
+      ctx.lineWidth = Math.max(1, 1.1 * fx());
+      roundRectPath(cx2, cy0, cw2, ch2, Math.min(8, cw2 * 0.03));
+      ctx.stroke();
+      ctx.restore();
+      text('検査の前提', cx2 + cw2 / 2, cy0 + as * 1.6, {
+        size: Math.max(11, vs * 0.92), weight: 700, alpha: a, maxWidth: cw2 * 0.9
+      });
+      for (i = 0; i < rows.length; i++) {
+        var ry2 = cy0 + as * 4.0 + i * as * 2.3;
+        prsBar(cx2 + as * 1.0, ry2 - as * 0.45, as * 0.9, as * 0.9, rows[i].col, a);
+        text(rows[i].t, cx2 + as * 2.6, ry2, {
+          size: as, align: 'left', color: rows[i].tc, alpha: a, maxWidth: cw2 - as * 3.4
+        });
+      }
+    }
+
+    prsCaption(prsNarrow()
+      ? ['千人に十人。だから健康な人は990人もいる']
+      : ['千人に十人。健康な人が990人もいることが、次の計算の出発点になる'],
+      a * prsCue(p, 0.55, 0.85) * 0.9);
+  }
+
+  /* 陽性59人の内訳（本当の陽性9人 / 誤陽性 約50人）と 9÷59≒15% の直感バー */
+  function prs4CountDraw(a, p) {
+    var b = prsBox();
+    var as = prsAs(), vs = prsVal();
+    var narrow = prsNarrow();
+    var hb = prsHeading('陽性でも、本当に病気は15%ほど', a * 0.95, H * 0.05);
+    var rowW = b.x1 - b.x0;
+    var colC = [b.x0 + rowW * 0.27, b.x0 + rowW * 0.73];
+    var statY = hb + as * (narrow ? 3.4 : 4.4);
+    var stats = [
+      { v: '9人', c: '病気で正しく陽性', color: C.verm },
+      { v: '約50人', c: '健康なのに誤って陽性', color: C.indigo }
+    ];
+    var i;
+    for (i = 0; i < 2; i++) {
+      var rv = prsCue(p, 0.04 + i * 0.08, 0.26 + i * 0.08);
+      if (rv <= 0.01) continue;
+      text(stats[i].v, colC[i], statY, {
+        size: Math.max(14, vs * 1.6), weight: 700, color: stats[i].color,
+        alpha: a * rv, maxWidth: rowW * 0.42
+      });
+      text(stats[i].c, colC[i], statY + as * 2.4, {
+        size: as, alpha: a * rv * 0.95, maxWidth: rowW * 0.44
+      });
+    }
+
+    var tp = 9, posN = 59;
+    var barX = b.x0 + rowW * (narrow ? 0.04 : 0.08);
+    var barW = rowW * (narrow ? 0.92 : 0.84);
+    var barH = Math.max(24, Math.min(H * 0.075, 72));
+    var barTop = statY + as * (narrow ? 7.6 : 6.8);
+    var reveal = prsCue(p, 0.20, 0.58);
+    var tpW = barW * tp / posN;
+
+    /* 全体（陽性59人）を薄く、本当に病気の9人を朱で */
+    prsBar(barX, barTop, barW, barH, 'rgba(43,91,132,0.16)', a * reveal);
+    prsBar(barX, barTop, tpW * reveal, barH, 'rgba(217,78,65,0.62)', a * reveal);
+    inkPts([[barX, barTop], [barX + barW, barTop],
+      [barX + barW, barTop + barH], [barX, barTop + barH], [barX, barTop]], {
+      color: C.ink, width: Math.max(1.1, 1.3 * fx()), jitter: 0.16, seed: 417,
+      alpha: a * reveal * 0.7
+    });
+    if (reveal > 0.01) {
+      text('9人', barX + tpW / 2, barTop - as * 1.5, {
+        size: as, weight: 700, color: C.verm, alpha: a * reveal, maxWidth: tpW * 1.8
+      });
+      text('約50人', barX + tpW + (barW - tpW) / 2, barTop - as * 1.5, {
+        size: as, weight: 700, color: C.indigo, alpha: a * reveal, maxWidth: (barW - tpW) * 0.9
+      });
+    }
+    text('陽性 59人（9人 ＋ 約50人）', barX + barW / 2, barTop + barH + as * 1.7, {
+      size: as, weight: 700, alpha: a * reveal * 0.95, maxWidth: barW
+    });
+
+    var da = prsCue(p, 0.48, 0.78);
+    pill(['9 ÷ 59 ≒ 15%'], W / 2, barTop + barH + as * (narrow ? 5.8 : 5.4), {
+      size: as * 1.08, alpha: a * da, maxW: Math.min(W * 0.86, 480),
+      border: 'rgba(217,78,65,.42)'
+    });
+
+    prsCaption(prsNarrow()
+      ? ['陽性が出ても、本当に病気は15%ほど']
+      : ['陽性が出ても、本当に病気なのはおよそ15%だけ'], a * prsCue(p, 0.60, 0.9) * 0.9);
+  }
+
   function prs4UpdateDraw(a, p) {
     var b = prsBox();
     var as = prsAs(), vs = prsVal();
@@ -1051,8 +1227,9 @@
     if (a <= 0.01) return;
     var step = S.prs4Step | 0;
     var p = S.prs4P || 0;
-    if (step === 0) prs4RareDraw(a, p, false);
-    else if (step === 1) prs4RareDraw(a, p, true);
+    if (step === 0) prs4DotsDraw(a, p);
+    else if (step === 1) prs4CountDraw(a, p);
+    else if (step === 2) prs4RareDraw(a, p, true);
     else prs4UpdateDraw(a, p);
   }
 
@@ -1303,7 +1480,7 @@
   };
 
   /* ================================================================== */
-  /* 13ステップ                                                          */
+  /* 14ステップ                                                          */
   /* ================================================================== */
   var STEPS_PROB_STD = [
     /* ---- Scene 1：確率ってざっくり何？ ---- */
@@ -1353,30 +1530,36 @@
       tick: function (p, ms) { prs3Tick(1, ms); }
     },
     {
-      id: 'prs3-use', unit: 'prob_std', scene: 3, dur: 9500, voiceAt: 0.25,
-      speech: '保険料の設計も、お店の仕入れ数も、同じ平均でもコツコツ型と一発勝負型で結果のブレが違うことを見抜くのも、すべて期待値と確率が土台になっています。',
+      id: 'prs3-use', unit: 'prob_std', scene: 3, dur: 12000, voiceAt: 0.25,
+      speech: 'たとえば「二割で千円」と「二パーセントで一万円」のくじは、平均の戻りはどちらも同じ二百円です。でも後者は九十八パーセントがハズレで結果のブレがずっと大きくなります。保険料の設計やお店の仕入れでは、平均だけでなくこのブレの大きさも見て判断しているんです。',
       enter: function () { prs3Enter(2); },
       tick: function (p, ms) { prs3Tick(2, ms); }
     },
     /* ---- Scene 4：検査結果のワナを見抜く「もともとの珍しさ」 ---- */
     {
-      id: 'prs4-rare', unit: 'prob_std', scene: 4, dur: 10000, voiceAt: 0.25,
-      speech: 'とても珍しい病気の検査で「陽性」が出ても、本当に病気とは限りません。健康な人の数が圧倒的に多いため、わずかな誤判定の人数の方が、本当の患者さんより多くなってしまうからです。',
+      id: 'prs4-rare1', unit: 'prob_std', scene: 4, dur: 11000, voiceAt: 0.25,
+      speech: 'とても珍しい病気の検査で「陽性」が出たとき、本当に病気の確率はどれくらいでしょう。たとえば千人の中に病気の人は十人だけ、健康な人は九百九十人いて、健康な人の五パーセントが誤って陽性になる検査だとします。',
       enter: function () { prs4Enter(0); },
       tick: function (p, ms) { prs4Tick(0, ms); }
+    },
+    {
+      id: 'prs4-rare2', unit: 'prob_std', scene: 4, dur: 11500, voiceAt: 0.25,
+      speech: '病気の十人のうち正しく陽性になるのは九人。一方、健康な九百九十人の五パーセント、およそ五十人も誤って陽性になってしまいます。つまり陽性全体およそ五十九人のうち、本当に病気の人はわずか十五パーセントほどなんです。',
+      enter: function () { prs4Enter(1); },
+      tick: function (p, ms) { prs4Tick(1, ms); }
     },
     {
       id: 'prs4-play', unit: 'prob_std', scene: 4, dur: 7000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'prs_rare',
       speech: '千人あたりの病気の人数を動かして、陽性が出たときに本当に病気である確率がどう変わるか確かめてみましょう。',
-      enter: function () { prs4Enter(1); },
-      tick: function (p, ms) { prs4Tick(1, ms); }
+      enter: function () { prs4Enter(2); },
+      tick: function (p, ms) { prs4Tick(2, ms); }
     },
     {
       id: 'prs4-update', unit: 'prob_std', scene: 4, dur: 9500, voiceAt: 0.25,
       speech: '検査の正確さだけでなく「もともとの珍しさ」も合わせて確率を見直す。この考え方は医療の診断だけでなく、迷惑メールの自動判定やAIの予測精度も高めているんです。',
-      enter: function () { prs4Enter(2); },
-      tick: function (p, ms) { prs4Tick(2, ms); }
+      enter: function () { prs4Enter(3); },
+      tick: function (p, ms) { prs4Tick(3, ms); }
     },
     /* ---- Scene 5：まとめ ---- */
     {
@@ -1462,7 +1645,7 @@
     total: 5,
     endTitle: '偶然にだまされないための判断基準',
     endText: 'パスワードの安全を守ることも、保険や仕入れの損得を見抜くことも、検査結果のワナを見抜くことも。すべて偶然を見通す確率の力でした。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。コインを投げた回数と表の割合の折れ線、10回と100回と500回の比較、割合と通り数のカード、暗証番号と長いパスワードの通り数の棒、色の選び方と暗号の例、くじの期待値の棒、当たり確率を動かす体験、コツコツ型と一発勝負型のブレの比較、1000人の点の格子と陽性の内訳、病人数を動かす体験、珍しさと的中率の曲線、まとめの3枚のカードを5つのシーンで表示します。',
+    canvasLabel: '紙に描いた手描き風のアニメーション。コインを投げた回数と表の割合の折れ線、10回と100回と500回の比較、割合と通り数のカード、暗証番号と長いパスワードの通り数の棒、色の選び方と暗号の例、くじの期待値の棒、当たり確率を動かす体験、コツコツ型と一発勝負型のブレの比較、1000人の点の格子と検査の前提カード、本当の陽性9人と誤陽性約50人の内訳バー、病人数を動かす体験、珍しさと的中率の曲線、まとめの3枚のカードを5つのシーンで表示します。',
     /* 厳密版（prob）の事例図鑑アイコンを遅延参照する（未登録なら null） */
     exGlyph: function (a, b, c, d, e) {
       return UNITS.prob && UNITS.prob.exGlyph ? UNITS.prob.exGlyph(a, b, c, d, e) : null;

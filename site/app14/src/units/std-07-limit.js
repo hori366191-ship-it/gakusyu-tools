@@ -19,14 +19,14 @@
     'lms1-def': 9876,
     'lms1-div': 15252,
     'lms1-bridge': 9660,
-    'lms2-med': 16020,
+    'lms2-med': 25935,
     'lms2-play': 6228,
     'lms2-safe': 10812,
     'lms3-arch': 16476,
     'lms3-play': 7596,
     'lms3-cg': 13764,
     'lms4-calc': 14244,
-    'lms4-ai': 14076,
+    'lms4-ai': 21687,
     'lms5-recap': 12804,
     'lms5-close': 9420,
   };
@@ -1056,8 +1056,8 @@
     },
     /* ---- Scene 2：お薬の安全な量と間隔を決める ---- */
     {
-      id: 'lms2-med', unit: 'limit_std', scene: 2, dur: 10500, voiceAt: 0.25,
-      speech: '毎日百ミリグラムのお薬を飲むとしましょう。一日たつと体から半分が抜け、半分だけが残ります。最初は少しずつ増えますが、二百ミリグラムまで溜まると、抜ける量と飲む量がちょうどつり合います。',
+      id: 'lms2-med', unit: 'limit_std', scene: 2, dur: 12000, voiceAt: 0.25,
+      speech: '毎日百ミリグラムのお薬を飲むとしましょう。一日たつと体から半分が抜け、半分だけが残ります。最初は百、百五十、百七十五と少しずつ増えますが、二百ミリグラムまで溜まると、一日で抜ける半分、つまり百ミリグラムと毎日飲む量がちょうど同じになり、それ以上は増えないんです。',
       enter: function () { lms2Enter(0); },
       tick: function (p, ms) { lms2Tick(0, ms); }
     },
@@ -1102,8 +1102,8 @@
       tick: function (p, ms) { lms4Tick(0, ms); }
     },
     {
-      id: 'lms4-ai', unit: 'limit_std', scene: 4, dur: 9500, voiceAt: 0.25,
-      speech: 'さらにAIの学習でも、間違いを減らす計算をくり返したとき「ちゃんと正しい答えに落ち着くか、それとも暴走するか」を見極めるのに、行き先を調べる極限の考え方が欠かせないんです。',
+      id: 'lms4-ai', unit: 'limit_std', scene: 4, dur: 11500, voiceAt: 0.25,
+      speech: 'さらにAIの学習でも、間違いを減らすために一歩ずつ設定を直していきます。このとき一歩を大きくしすぎると谷底を行き過ぎて逆に暴走してしまいます。ちゃんと正しい答えへ落ち着く一歩の大きさを決めるのに、行き先を見極める極限の考え方が欠かせないんです。',
       enter: function () { lms4Enter(1); },
       tick: function (p, ms) { lms4Tick(1, ms); }
     },

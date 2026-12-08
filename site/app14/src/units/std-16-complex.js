@@ -1332,8 +1332,8 @@
   var STEPS_COMPLEX_STD = [
     /* ---- Scene 1：複素数ってざっくり何？ ---- */
     {
-      id: 'cxs1-def', unit: 'complex_std', scene: 1, dur: 9500, voiceAt: 0.25,
-      speech: '複素数は、ざっくり言うと「伸び縮みと回転を、たった1回のかけ算で表すための数」です。ふつうの数でも、マイナス1を掛けると180度くるっと半回転します。',
+      id: 'cxs1-def', unit: 'complex_std', scene: 1, dur: 10500, voiceAt: 0.25,
+      speech: '複素数は、ざっくり言うと「伸び縮みと回転を、たった一回のかけ算で表すための数」です。ふつうの数でも、一にマイナス一を掛けると反対側のマイナス一へ、ちょうど百八十度くるっと半回転します。',
       enter: function () { cs1Enter(0); },
       tick: function (p, ms) { cs1Tick(0, ms); }
     },
@@ -1397,8 +1397,8 @@
     },
     /* ---- Scene 4：ドローンや飛行機の「揺れ」を止める ---- */
     {
-      id: 'cxs4-shrink', unit: 'complex_std', scene: 4, dur: 11000, voiceAt: 0.25,
-      speech: '飛行機やドローンが風で揺れたとき、揺れは「行ったり来たりする回転」と「大きさの変化」の組み合わせ。掛ける複素数の長さが1より小さければ揺れは縮んで止まり、1より大きいと広がって暴走します。',
+      id: 'cxs4-shrink', unit: 'complex_std', scene: 4, dur: 12500, voiceAt: 0.25,
+      speech: '飛行機やドローンが風で揺れたとき、行ったり来たりする揺れは回る矢印で表せるので、次の瞬間の揺れを「複素数を一回掛ける」ことで計算できます。掛ける複素数の長さが一より小さければ揺れは毎回縮んで止まり、一より大きいと毎回広がって暴走してしまうんです。',
       enter: function () { cs4Enter(0); },
       tick: function (p, ms) { cs4Tick(0, ms); }
     },
@@ -1454,7 +1454,7 @@
       return csExGlyphFallback.apply(this, arguments);
     },
     steps: STEPS_COMPLEX_STD,
-    audioMs: {},
+    audioMs: { 'cxs1-def': 16593, 'cxs1-i': 9440, 'cxs1-plane': 11620, 'cxs1-bridge': 11066, 'cxs2-rot': 8934, 'cxs2-play': 6860, 'cxs2-3d': 14650, 'cxs3-wave': 12296, 'cxs3-shift': 11694, 'cxs3-play': 8536, 'cxs4-shrink': 22055, 'cxs4-safe': 12430, 'cxs5-recap': 13071, 'cxs5-close': 11109 },
     prompts: CS_PROMPTS,
     draw: function () {
       if (S.cxs1A > 0.01) cs1Draw(S.cxs1A);
