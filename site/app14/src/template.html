@@ -239,14 +239,53 @@ body.is-fs-waiting .stage-center-hud{opacity:0; visibility:hidden; pointer-event
 .unit-card__name{font-size:clamp(13.5px,1.45vw,16px); font-weight:700; line-height:1.25}
 .unit-card__sub{font-size:clamp(10.5px,1.05vw,12px); color:#5b5850; line-height:1.3}
 .unit-card__meta{font-size:10.5px; color:var(--light); letter-spacing:.03em}
-.unit-card__badge{
+/* 右肩上がりのバッジは横並びで重ならないようコンテナにまとめる。
+   「標準・厳密」「厳密のみ」「難(修正予定)」を同じ列に並べる。 */
+.unit-card__badges{
   position:absolute; top:4px; right:5px;
+  display:flex; align-items:center; gap:4px;
+  max-width:calc(100% - 10px); pointer-events:none;
+}
+.unit-card__badge{
   font-size:9px; font-weight:700; line-height:1.3; letter-spacing:.01em;
   padding:1px 4px; border-radius:999px;
   color:var(--verm); background:rgba(217,78,65,.10);
   border:1px solid rgba(217,78,65,.34);
   white-space:nowrap; pointer-events:none;
 }
+/* 標準版・厳密版の両方が見られる単元（落ち着いた藍系） */
+.unit-card__badge.is-dual{
+  color:#3a4a86; background:rgba(61,84,150,.10);
+  border-color:rgba(61,84,150,.34);
+}
+/* 標準版がまだ無く、厳密版だけ見られる単元（控えめなグレー系） */
+.unit-card__badge.is-strict-only{
+  color:#6b675e; background:rgba(34,34,34,.06);
+  border-color:rgba(34,34,34,.18);
+}
+/* ---- 標準版 / 厳密版 のセグメント切替 ---- */
+.mode-seg{
+  display:inline-flex; padding:3px; gap:2px; border-radius:999px;
+  background:rgba(34,34,34,.06); border:1px solid var(--hair);
+}
+.mode-seg__btn{
+  appearance:none; border:0; background:transparent; color:#5b5850;
+  font:inherit; font-size:clamp(11.5px,1.15vw,13px); font-weight:700;
+  line-height:1.2; padding:5px 14px; border-radius:999px; cursor:pointer;
+  transition:background .16s, color .16s, box-shadow .16s;
+}
+.mode-seg__btn:hover{color:var(--ink)}
+.mode-seg__btn:focus-visible{outline:2px solid var(--indigo); outline-offset:2px}
+.mode-seg__btn.is-active{
+  color:var(--ink); background:var(--paper);
+  box-shadow:0 1px 2px rgba(34,34,34,.16);
+}
+.mode-seg__note{
+  font-size:clamp(10.5px,1.05vw,12px) !important; color:var(--light) !important;
+  line-height:1.4 !important; margin:0 !important; text-align:center;
+}
+#start .mode-seg{width:fit-content; margin:6px auto 0; align-self:center}
+.mode-seg--top{margin-right:8px; vertical-align:middle}
 .unit-novoice{display:flex; align-items:center; gap:6px; font-size:clamp(12px,1.2vw,13.5px); color:#4a473f; cursor:pointer; margin-top:2px}
 .unit-novoice input{width:16px; height:16px; accent-color:var(--indigo)}
 @media (max-width:900px){
@@ -257,7 +296,8 @@ body.is-fs-waiting .stage-center-hud{opacity:0; visibility:hidden; pointer-event
   .unit-cards{grid-template-columns:minmax(0, 1fr); gap:10px}
   .unit-card{flex-direction:row; align-items:center; gap:12px; text-align:left; padding:10px 12px}
   .unit-card__icon{flex:0 0 auto; width:56px}
-  .unit-card__badge{position:static; align-self:flex-start; margin-top:2px; font-size:9px}
+  .unit-card__badges{position:static; align-self:flex-start; margin-top:2px}
+  .unit-card__badge{font-size:9px}
 }
 /* 単元が7枚以上（.is-many）のときだけ、狭幅でも2列に詰める */
 @media (max-width:560px){
@@ -690,6 +730,8 @@ body.is-unit-select .app{
   gap:6px;
 }
 body.is-unit-select .top{display:none !important}
+/* 単元選択中は、まだ解説が始まっていないので空の字幕枠を出さない */
+body.is-unit-select .subtitle{display:none !important}
 body.is-unit-select .stage-wrap{
   flex:1 1 auto; display:flex; align-items:stretch; justify-content:stretch;
   width:100%; min-height:0;
@@ -738,8 +780,24 @@ body.is-unit-select .unit-card__sub{
   font-size:clamp(10.5px, 1.05vw, 13px); white-space:normal; overflow:visible; text-overflow:clip;
 }
 body.is-unit-select .unit-card__meta{font-size:clamp(10px, 0.95vw, 11.5px)}
-body.is-unit-select .unit-card__badge{
-  position:absolute; top:5px; right:6px; margin-top:0; font-size:9.5px;
+body.is-unit-select .unit-card__badges{
+  position:absolute; top:5px; right:6px; margin-top:0;
+}
+body.is-unit-select .unit-card__badge{font-size:9.5px}
+/* カードが1〜2枚のときは、縦に間延びさせず中央にほどよく収める。
+   3枚以上（全17単元など）では従来どおり画面いっぱいを埋める */
+body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))){
+  flex:0 0 auto;
+  grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));
+  grid-auto-rows:auto;
+  align-content:center;
+  justify-content:center;
+  max-width:min(620px, 100%);
+  margin:2px auto 0;
+}
+body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card{
+  height:auto;
+  min-height:clamp(120px, 18vh, 176px);
 }
 body.is-unit-select .controls{
   justify-content:flex-end; padding:0; gap:4px;
@@ -780,7 +838,8 @@ body.is-unit-select .controls{
   body.is-unit-select .unit-cards.is-many .unit-card__sub{
     font-size:10.5px; line-height:1.3; white-space:normal; overflow:visible; text-overflow:clip;
   }
-  body.is-unit-select .unit-card__badge{position:absolute; top:4px; right:5px; font-size:8.5px; padding:1px 4px}
+  body.is-unit-select .unit-card__badges{position:absolute; top:4px; right:5px}
+  body.is-unit-select .unit-card__badge{font-size:8.5px; padding:1px 4px}
 }
 @media (max-width:340px){
   body.is-unit-select .unit-cards,
@@ -813,7 +872,8 @@ body.is-unit-select .controls{
   body.is-unit-select .unit-card__sub,
   body.is-unit-select .unit-cards.is-many .unit-card__sub{font-size:9.5px; line-height:1.22; white-space:normal}
   body.is-unit-select .unit-card__meta{font-size:9px}
-  body.is-unit-select .unit-card__badge{position:absolute; top:2px; right:3px; font-size:8px; padding:0 3px}
+  body.is-unit-select .unit-card__badges{position:absolute; top:2px; right:3px}
+  body.is-unit-select .unit-card__badge{font-size:8px; padding:0 3px}
 }
 @media (max-height:520px) and (orientation:landscape) and (max-width:740px){
   body.is-unit-select .unit-cards,
@@ -830,6 +890,10 @@ body.is-unit-select .controls{
     </div>
     <div class="top__actions">
       <p class="keyhint">Space/K：再生・一時停止　←→：5秒移動　J/L：10秒　F：全画面</p>
+      <div id="topModeSeg" class="mode-seg mode-seg--top" role="group" aria-label="難易度の切替" hidden>
+        <button class="mode-seg__btn is-active" type="button" data-mode="standard" aria-pressed="true">標準版</button>
+        <button class="mode-seg__btn" type="button" data-mode="strict" aria-pressed="false">厳密版</button>
+      </div>
       <button id="backToUnits" class="back-units" type="button" hidden>← 単元を選ぶ</button>
     </div>
   </header>
@@ -878,9 +942,14 @@ body.is-unit-select .controls{
       <div id="start" class="overlay">
         <div class="overlay__card">
           <h2>数学は世の中でどのように使われるか</h2>
-          <p>数学が世の中でどのように使われるかを解説するアプリです。微分から2次曲線・複素数まで、全17単元を収録しています。</p>
+          <p>数学が世の中でどのように使われるかを解説するアプリです。微分から2次曲線・複素数まで、全17単元を収録しています。単元ごとに「標準版（直感と使い道）」と「厳密版（基礎からくわしく）」の2つの見方で学べます。</p>
+          <p id="startModeNote" class="mode-seg__note">標準版：直感と使い道（約2〜3分）／ 厳密版：基礎からくわしく（約5〜6分）</p>
+          <div id="startModeSeg" class="mode-seg" role="group" aria-label="難易度の切替">
+            <button class="mode-seg__btn is-active" type="button" data-mode="standard" aria-pressed="true">標準版</button>
+            <button class="mode-seg__btn" type="button" data-mode="strict" aria-pressed="false">厳密版</button>
+          </div>
           <div class="unit-cards">
-            <button class="unit-card" type="button" data-unit="diff">
+            <button class="unit-card" type="button" data-unit="diff" data-pair="diff" data-strict-sub="— 今の速さを切り取る">
               <span class="unit-card__icon" aria-hidden="true">
                 <svg viewBox="0 0 120 72" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M8 62 C 34 62 44 52 58 34 C 72 16 92 10 112 10"/>
@@ -894,7 +963,7 @@ body.is-unit-select .controls{
                 <span class="unit-card__meta">全6シーン・約6分</span>
               </span>
             </button>
-            <button class="unit-card" type="button" data-unit="integ">
+            <button class="unit-card" type="button" data-unit="integ" data-pair="integ" data-strict-sub="— 小さな変化を積み上げる">
               <span class="unit-card__icon" aria-hidden="true">
                 <svg viewBox="0 0 120 72" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M8 62 C 34 62 44 52 58 34 C 72 16 92 10 112 10"/>
@@ -908,7 +977,7 @@ body.is-unit-select .controls{
                 <span class="unit-card__meta">全6シーン・約5分</span>
               </span>
             </button>
-            <button class="unit-card" type="button" data-unit="quad">
+            <button class="unit-card" type="button" data-unit="quad" data-pair="quad" data-strict-sub="— 放物線とベストな場所">
               <span class="unit-card__icon" aria-hidden="true">
                 <svg viewBox="0 0 120 72" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M10 62 C 34 22 86 22 110 62"/>
@@ -928,7 +997,7 @@ body.is-unit-select .controls{
 
       <div id="end" class="overlay" hidden>
         <div class="overlay__card">
-          <p class="eyebrow">全 6 シーン</p>
+          <p class="eyebrow" id="endSceneCount">全 6 シーン</p>
           <h2 id="endTitle">傾きを読めば、ほんの少し先が見える</h2>
           <p id="endText">速さも、接線も、山の頂点も、AIの谷も、ロケットの姿勢も。その瞬間の傾きを読み取るのが微分。今の変化から、少し先の未来が見えてきます。</p>
           <div class="overlay__actions">
@@ -1127,6 +1196,9 @@ body.is-unit-select .controls{
   var endUnitsBtn = document.getElementById('endUnits');
   var endTitleEl = document.getElementById('endTitle');
   var endTextEl = document.getElementById('endText');
+  var endSceneCountEl = document.getElementById('endSceneCount');
+  var startModeSeg = document.getElementById('startModeSeg');
+  var topModeSeg = document.getElementById('topModeSeg');
 
   var W = 0, H = 0, DPR = 1, paperTex = null;
 
@@ -1245,7 +1317,10 @@ body.is-unit-select .controls{
   /* 男性ボイス単元（偶数単元＋7.5）は内部的に音声長 1.1倍（再生速度 1/1.1 ≒ 0.9091倍）で
      ゆっくり再生する（MP3は無変更、UI上の 1.0x 等の速度表示もそのまま維持） */
   var MALE_VOICE_UNITS = {
-    integ: 1, trig: 1, seq: 1, napier: 1, prob: 1, num: 1, geom: 1, vec: 1, matnet: 1
+    integ: 1, trig: 1, seq: 1, napier: 1, prob: 1, num: 1, geom: 1, vec: 1, matnet: 1,
+    /* 標準版（*_std）も同じ偶数単元構成なので、厳密版とまったく同じ 1/1.1 を適用する */
+    integ_std: 1, trig_std: 1, seq_std: 1, napier_std: 1, prob_std: 1,
+    num_std: 1, geom_std: 1, vec_std: 1, matnet_std: 1
   };
   function unitVoiceScale() {
     return MALE_VOICE_UNITS[UNIT] ? (1 / 1.1) : 1.0;
@@ -12129,6 +12204,210 @@ body.is-unit-select .controls{
   var UNIT = 'diff';
   var STEPS = UNITS[UNIT].steps;
 
+  /* ------------------------------------------------------------------ */
+  /* 標準版 / 厳密版 の2モード管理                                        */
+  /*   単元キーはペア（standard / strict）で持つ。                        */
+  /*   例：diff → diff_std、complex → complex_std                        */
+  /*   対象モードの単元が未登録なら相手モードへフォールバックする。        */
+  /*   選んだモード（COURSE_MODE）は localStorage に保存しない。          */
+  /* ------------------------------------------------------------------ */
+  var COURSE_MODE = 'standard';
+  var UNIT_PAIRS = {
+    diff: { standard: 'diff_std', strict: 'diff' },
+    integ: { standard: 'integ_std', strict: 'integ' },
+    quad: { standard: 'quad_std', strict: 'quad' },
+    trig: { standard: 'trig_std', strict: 'trig' },
+    explog: { standard: 'explog_std', strict: 'explog' },
+    seq: { standard: 'seq_std', strict: 'seq' },
+    limit: { standard: 'limit_std', strict: 'limit' },
+    napier: { standard: 'napier_std', strict: 'napier' },
+    prob: { standard: 'prob_std', strict: 'prob' },
+    stat: { standard: 'stat_std', strict: 'stat' },
+    num: { standard: 'num_std', strict: 'num' },
+    logic: { standard: 'logic_std', strict: 'logic' },
+    geom: { standard: 'geom_std', strict: 'geom' },
+    vec: { standard: 'vec_std', strict: 'vec' },
+    conic: { standard: 'conic_std', strict: 'conic' },
+    complex: { standard: 'complex_std', strict: 'complex' },
+    matnet: { standard: 'matnet_std', strict: 'matnet' }
+  };
+  /* カードの短い副題（標準版 / 厳密版で言い回しを変える）。
+     未登録のペアはカード側の静的な副題をそのまま使う。 */
+  var CARD_MODE_TEXT = {
+    diff: {
+      standard: { name: '微分', sub: '— その瞬間の変化の勢い' },
+      strict: { name: '微分', sub: '— 今の速さを切り取る' }
+    },
+    complex: {
+      standard: { name: '複素数', sub: '— 伸び縮みと回転のかけ算' },
+      strict: { name: '複素数', sub: '— 回転を「かけ算」にする数' }
+    }
+  };
+
+  /* 単元キーからペアキー（'diff' / 'complex' など）を返す。ペア外は null */
+  function pairKeyOf(unitKey) {
+    if (!unitKey) return null;
+    if (UNIT_PAIRS[unitKey]) return unitKey;
+    for (var p in UNIT_PAIRS) {
+      if (!Object.prototype.hasOwnProperty.call(UNIT_PAIRS, p)) continue;
+      if (UNIT_PAIRS[p].standard === unitKey || UNIT_PAIRS[p].strict === unitKey) return p;
+    }
+    return null;
+  }
+
+  /* ペアキーとモードから実際の単元キーを返す。未登録なら相手側へフォールバック */
+  function resolveUnitForMode(pairKey, mode) {
+    var pair = UNIT_PAIRS[pairKey];
+    if (!pair) return pairKey;
+    var want = (mode === 'strict') ? pair.strict : pair.standard;
+    var alt = (mode === 'strict') ? pair.standard : pair.strict;
+    if (UNITS[want]) return want;
+    if (UNITS[alt]) return alt;
+    return want;
+  }
+
+  /* 標準版・厳密版の両方が UNITS に登録されているか（例：両方ある単元だけ切替可能） */
+  function hasBothModes(pairKey) {
+    var pair = UNIT_PAIRS[pairKey];
+    if (!pair) return false;
+    return !!(UNITS[pair.standard] && UNITS[pair.strict]);
+  }
+
+  /* カードのメタ情報（シーン数・およその尺）を単元データから作る。
+     st.dur の合計だけだと音声が長い単元で実尺とずれるため、
+     AUDIO_MS（実測）と voiceAt の待ち＋余白も加味して概算する。 */
+  function unitCardMeta(u) {
+    if (!u) return '';
+    var ms = 0;
+    for (var i = 0; i < u.steps.length; i++) {
+      var st = u.steps[i];
+      if (!st) continue;
+      var audioLen = (AUDIO_MS && AUDIO_MS[st.id]) || 0;
+      var slot;
+      if (audioLen) {
+        /* 音声あり: 実測尺 + 頭出し(voiceAt) + 余白 と dur の大きい方 */
+        slot = Math.max(st.dur || 0, (st.voiceAt || 0) * 1000 + audioLen + 260);
+      } else {
+        /* 音声未登録: 設計尺 + 小さな余白で概算（破綻させない） */
+        slot = (st.dur || 0) + 400;
+      }
+      if (st.minSlot && slot < st.minSlot) slot = st.minSlot;
+      ms += slot;
+    }
+    var min = Math.max(1, Math.round(ms / 60000));
+    return '全' + u.total + 'シーン・約' + min + '分';
+  }
+
+  /* バッジを入れる横並びコンテナ（.unit-card__badges）を用意する */
+  function ensureBadgeHost(card) {
+    var host = card.querySelector('.unit-card__badges');
+    if (host) return host;
+    host = document.createElement('span');
+    host.className = 'unit-card__badges';
+    /* 旧実装が直接付けたバッジが残っていたら取り除く */
+    for (var si = card.children.length - 1; si >= 0; si--) {
+      var child = card.children[si];
+      if (child.className && child.className.split(' ').indexOf('unit-card__badge') >= 0) {
+        card.removeChild(child);
+      }
+    }
+    card.appendChild(host);
+    return host;
+  }
+
+  /* 指定クラスのバッジを「あれば更新・無ければ追加・不要なら削除」する */
+  function setBadge(host, cls, text, show) {
+    var el = host.querySelector('.unit-card__badge.' + cls);
+    if (!show) {
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+      return;
+    }
+    if (!el) {
+      el = document.createElement('span');
+      el.className = 'unit-card__badge ' + cls;
+      host.appendChild(el);
+    }
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  /* セグメントの active 表示・カードの副題/メタ・難バッジを両方そろえる */
+  function syncCourseModeUI() {
+    var segs = [startModeSeg, topModeSeg];
+    for (var si = 0; si < segs.length; si++) {
+      var seg = segs[si];
+      if (!seg) continue;
+      var btns = seg.querySelectorAll('.mode-seg__btn');
+      for (var bi = 0; bi < btns.length; bi++) {
+        var on = btns[bi].getAttribute('data-mode') === COURSE_MODE;
+        btns[bi].classList.toggle('is-active', on);
+        btns[bi].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+    var hardMap = (typeof HARD_REVISE_UNITS !== 'undefined' && HARD_REVISE_UNITS) ? HARD_REVISE_UNITS : {};
+    var cards = document.querySelectorAll('.unit-card[data-pair]');
+    for (var ci = 0; ci < cards.length; ci++) {
+      var card = cards[ci];
+      var pair = card.getAttribute('data-pair');
+      var key = resolveUnitForMode(pair, COURSE_MODE);
+      var u = UNITS[key];
+      card.setAttribute('data-unit', key);
+      /* 実際に開く単元（key）が標準版か厳密版かで副題を決める。
+         標準版が未登録でも COURSE_MODE が standard のままだと厳密版の
+         副題と食い違うため、解決後の key から実効モードを出す。 */
+      var effMode = (UNIT_PAIRS[pair] && key === UNIT_PAIRS[pair].standard) ? 'standard' : 'strict';
+      var txt = CARD_MODE_TEXT[pair] && CARD_MODE_TEXT[pair][effMode];
+      var nameEl = card.querySelector('.unit-card__name');
+      var subEl = card.querySelector('.unit-card__sub');
+      var metaEl = card.querySelector('.unit-card__meta');
+      /* 厳密版の副題を初回に保持する（静的カードはHTML初期値が厳密版） */
+      if (subEl && card.dataset.strictSub == null) {
+        card.dataset.strictSub = subEl.textContent || '';
+      }
+      if (txt) {
+        if (nameEl) nameEl.textContent = txt.name;
+        if (subEl) subEl.textContent = txt.sub;
+      } else if (subEl) {
+        /* 標準版は UNITS[key].sub、厳密版は保持した strictSub を使う */
+        var sub = '';
+        if (effMode === 'standard' && u && u.sub) {
+          sub = u.sub;
+        } else {
+          sub = card.dataset.strictSub || '';
+        }
+        if (sub) {
+          /* 副題の先頭は「— 」に統一（二重付与しない） */
+          if (sub.indexOf('—') !== 0) sub = '— ' + sub;
+          subEl.textContent = sub;
+        }
+      }
+      if (metaEl) metaEl.textContent = unitCardMeta(u);
+
+      /* バッジは .unit-card__badges に横並びで出す（重なり防止）。
+         - 標準・厳密: 両モードある単元は、どちらのモード表示中でも常に出す
+         - 厳密のみ: 標準版が無い単元を標準版モードで見ているときだけ出す
+         - 難(修正予定): 従来どおり厳密版モードのときだけ出す */
+      var badgesEl = ensureBadgeHost(card);
+      var dual = hasBothModes(pair);
+      setBadge(badgesEl, 'is-dual', '標準・厳密', dual);
+      setBadge(badgesEl, 'is-strict-only', '厳密のみ', !dual && COURSE_MODE === 'standard');
+      setBadge(badgesEl, 'is-hard', '難(修正予定)', COURSE_MODE === 'strict' && !!hardMap[pair]);
+    }
+  }
+
+  /* モード切替。再生中などに切り替えたら、同じペアの相手モードへ即移動する */
+  function setCourseMode(nextMode) {
+    var next = (nextMode === 'strict') ? 'strict' : 'standard';
+    var changed = next !== COURSE_MODE;
+    COURSE_MODE = next;
+    var active = (mode === 'playing' || mode === 'paused' || mode === 'waiting');
+    syncCourseModeUI();
+    if (!changed || !active) return;
+    var pk = pairKeyOf(UNIT);
+    if (!pk) return;
+    var nextKey = resolveUnitForMode(pk, COURSE_MODE);
+    if (nextKey && nextKey !== UNIT) selectUnit(nextKey, true);
+  }
+
   function sceneStart(scene) {
     for (var i = 0; i < STEPS.length; i++) {
       if (STEPS[i].scene === scene) return i;
@@ -12195,6 +12474,12 @@ body.is-unit-select .controls{
       padReal = FORMULA_PAUSE_IDS[st.id];
     }
     var pad = Math.round(padReal * vs);
+    /* 音声が未登録のステップは、st.dur をそのまま尺にする（シーン末だけ少し余白） */
+    if (!AUDIO_MS[st.id]) {
+      var slotNoAudio = st.dur + (isSceneEndStep(st) ? 400 : 0);
+      if (st.minSlot && slotNoAudio < st.minSlot) slotNoAudio = st.minSlot;
+      return slotNoAudio;
+    }
     var slot = Math.max(st.dur, (st.voiceAt || 0) * 1000 + (AUDIO_MS[st.id] || 0) + pad);
     /* 音声が短くなっても、既存の間・間合いは詰めない（下限を明示） */
     if (st.minSlot && slot < st.minSlot) slot = st.minSlot;
@@ -12558,6 +12843,12 @@ body.is-unit-select .controls{
     /* 再生中・一時停止中・体験待ち中・終了画面で「単元を選ぶ」を出す
        （終了画面は #end が被さるので、その下のヘッダーからも戻れるようにする） */
     if (backToUnitsBtn) backToUnitsBtn.hidden = !(m === 'playing' || m === 'paused' || m === 'waiting' || m === 'ended');
+    /* 再生中ヘッダーのモード切替は、再生中・一時停止中・体験待ちのうち、
+       標準版・厳密版の両方がある単元のときだけ出す（厳密版のみの単元では隠す） */
+    if (topModeSeg) {
+      var modeActive = (m === 'playing' || m === 'paused' || m === 'waiting');
+      topModeSeg.hidden = !(modeActive && hasBothModes(pairKeyOf(UNIT)));
+    }
     /* 単元の選択画面（idle）では、前の単元のプレイヤーUIを残さない */
     var showChrome = (m === 'playing' || m === 'paused' || m === 'waiting' || m === 'ended');
     if (seekRow) seekRow.hidden = !showChrome;
@@ -13123,6 +13414,7 @@ body.is-unit-select .controls{
       if (endTextEl) endTextEl.textContent = u.endText;
     }
     endOverlay.hidden = false;
+    if (endSceneCountEl) endSceneCountEl.textContent = '全 ' + SCENE_TOTAL + ' シーン';
     setMode('ended');
     updateSeekUI(TL.total, true);
     if (ENH.onFinish) ENH.onFinish(UNIT);
@@ -13180,6 +13472,9 @@ body.is-unit-select .controls{
     STEPS = u.steps;
     SCENE_TITLES = u.sceneTitles;
     SCENE_TOTAL = u.total;
+
+    /* 標準版・厳密版の両方がある単元だけ、ヘッダーの切替を出す */
+    if (topModeSeg) topModeSeg.hidden = !hasBothModes(pairKeyOf(UNIT));
 
     /* 3. 字幕・タイムラインを作り直す（#seekRange.max も更新される） */
     buildAllSubs(STEPS);
@@ -13897,11 +14192,14 @@ body.is-unit-select .controls{
   prevBtn.addEventListener('click', prevScene);
   nextBtn.addEventListener('click', nextScene);
   continueBtn.addEventListener('click', function () { hidePrompt(); goStep(idx + 1); });
-  /* 単元カード → 選択した単元を頭から再生（常に読み上げ ON） */
+  /* 単元カード → 選択した単元を頭から再生（常に読み上げ ON）
+     ペア付きカードは、いまのモード（標準版 / 厳密版）の単元へ解決して起動する */
   var unitCards = document.querySelectorAll('.unit-card');
   for (var uci = 0; uci < unitCards.length; uci++) {
     unitCards[uci].addEventListener('click', function () {
-      selectUnit(this.getAttribute('data-unit'), true);
+      var pair = this.getAttribute('data-pair');
+      var key = pair ? resolveUnitForMode(pair, COURSE_MODE) : this.getAttribute('data-unit');
+      selectUnit(key, true);
     });
   }
   /* 単元が7枚以上あるときだけ、狭い画面でもカードを2列に詰める（is-many） */
@@ -13916,6 +14214,21 @@ body.is-unit-select .controls{
   }
   if (backToUnitsBtn) backToUnitsBtn.addEventListener('click', returnToUnits);
   if (endUnitsBtn) endUnitsBtn.addEventListener('click', returnToUnits);
+
+  /* 標準版 / 厳密版 のセグメント（単元選択画面と再生中ヘッダーの両方） */
+  function bindModeSeg(seg) {
+    if (!seg) return;
+    seg.addEventListener('click', function (ev) {
+      var t = ev.target;
+      while (t && t !== seg && typeof t.getAttribute !== 'function') t = t.parentNode;
+      if (!t || t === seg || typeof t.getAttribute !== 'function') return;
+      var m = t.getAttribute('data-mode');
+      if (m) setCourseMode(m);
+    });
+  }
+  bindModeSeg(startModeSeg);
+  bindModeSeg(topModeSeg);
+  syncCourseModeUI();
   document.getElementById('again').addEventListener('click', restartAll);
   buildSceneJumps();
 
@@ -14273,6 +14586,13 @@ body.is-unit-select .controls{
   /* ------------------------------------------------------------------ */
   var EXT_CARDS = [];
 
+  /* 拡張単元（src/units/*.js）が持ち込む追加データ。
+     - EXT_MATH_NOTES  : 高校数学メモ（enhancements.js の updateMathMemo が最優先で参照）
+     - EXT_MISSION_GOALS : ミッション定義（enhancements.js が MISSION_GOALS より優先）
+     残りの単元を1ファイル完結で追加できるようにするための拡張フック。 */
+  var EXT_MATH_NOTES = {};
+  var EXT_MISSION_GOALS = {};
+
   function registerExternalUnit(unit) {
     if (!unit || typeof unit !== 'object') {
       throw new Error('registerExternalUnit: unit object is required');
@@ -14340,20 +14660,53 @@ body.is-unit-select .controls{
       alphas: Array.isArray(unit.alphas) ? unit.alphas.slice() : []
     });
 
+    /* 拡張フック：単元ファイル1つで高校数学メモ・ミッションも足せるようにする */
+    if (unit.mathNotes) EXT_MATH_NOTES[key] = unit.mathNotes;
+    if (unit.missionGoals) {
+      for (k in unit.missionGoals) {
+        if (!Object.prototype.hasOwnProperty.call(unit.missionGoals, k)) continue;
+        EXT_MISSION_GOALS[k] = unit.missionGoals[k];
+      }
+    }
+
     addExternalUnitCard(unit, key);
   }
 
   /* 説明の難易度ランキング上位（今後1つずつ調整予定）の単元バッジ対象 */
   var HARD_REVISE_UNITS = { complex: 1, matnet: 1, num: 1, conic: 1, logic: 1 };
 
-  /* 開始画面の .unit-cards にカードを足す（order 順。7枚以上で is-many） */
+  /* 開始画面の .unit-cards にカードを足す（order 順。7枚以上で is-many）
+     - hiddenCard の単元はカードを作らない（JS定義だけ温存する単元向け）
+     - 同じペア（data-pair）のカードが既にあれば重複作成しない */
   function addExternalUnitCard(unit, key) {
+    if (unit.hiddenCard === true) {
+      /* カードは作らないが、標準版/厳密版の表示（副題・実尺）は最新化する */
+      syncCourseModeUI();
+      return;
+    }
     var host = document.querySelector('.unit-cards');
     if (!host || !document.createElement) return;
+    var pair = pairKeyOf(key) || key;
+    if (host.querySelector('.unit-card[data-pair="' + pair + '"]')) {
+      /* すでにペアのカードがある（例：complex_std と complex）→ 表示だけ更新 */
+      syncCourseModeUI();
+      return;
+    }
     var btn = document.createElement('button');
     btn.className = 'unit-card';
     btn.type = 'button';
     btn.setAttribute('data-unit', key);
+    btn.setAttribute('data-pair', pair);
+
+    /* 厳密版の副題を保持しておく（標準版へ切り替えたときに戻せるようにする） */
+    var strictKey = (UNIT_PAIRS[pair] && UNIT_PAIRS[pair].strict) || key;
+    var strictUnit = UNITS[strictKey] || unit;
+    var strictSub = strictUnit.sub || '';
+    if (!strictSub && strictUnit.title && strictUnit.title.indexOf('—') >= 0) {
+      strictSub = strictUnit.title.slice(strictUnit.title.indexOf('—')).trim();
+    }
+    if (strictSub && strictSub.indexOf('—') !== 0) strictSub = '— ' + strictSub;
+    btn.dataset.strictSub = strictSub;
 
     var icon = document.createElement('span');
     icon.className = 'unit-card__icon';
@@ -14385,16 +14738,11 @@ body.is-unit-select .controls{
       metaEl.textContent = unit.cardMeta;
       text.appendChild(metaEl);
     }
-    if (HARD_REVISE_UNITS[key]) {
-      var badgeEl = document.createElement('span');
-      badgeEl.className = 'unit-card__badge';
-      badgeEl.textContent = '難(修正予定)';
-      text.appendChild(badgeEl);
-    }
+    /* 「難(修正予定)」バッジは syncCourseModeUI がモードに応じて付け外しする */
     btn.appendChild(text);
 
     btn.addEventListener('click', function () {
-      selectUnit(key, true);
+      selectUnit(resolveUnitForMode(pair, COURSE_MODE), true);
     });
 
     var order = (typeof unit.order === 'number') ? unit.order : EXT_CARDS.length;
@@ -14404,6 +14752,7 @@ body.is-unit-select .controls{
     for (var ci = 0; ci < EXT_CARDS.length; ci++) host.appendChild(EXT_CARDS[ci].el);
 
     syncUnitCards();
+    syncCourseModeUI();
   }
 
   /*__EXTERNAL_UNITS__*/

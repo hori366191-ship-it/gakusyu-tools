@@ -4,7 +4,7 @@
 
 - **正本**:
   - `src/template.html`（アプリ本体・プレイヤー UI・既存 3 単元：微分・積分・二次関数）
-  - `src/units/*.js`（追加 14 単元の断片）
+  - `src/units/*.js`（追加 14 単元の厳密版断片、および全 17 単元の標準版断片 `std-*.js`）
   - `src/glossary-data.js`（24 事例ミニ図鑑データ）
   - `src/enhancements.js`（再生操作・お題ミッション・公式メモ・24 事例図鑑・関連単元ナビ）
 - **生成物**: `index.html`。`node site/app14/build.mjs` で生成する。**直接編集しない**
@@ -28,7 +28,14 @@ node scripts/app14/check-units.cjs # 全17単元のステップ・尺・24事例
 ## 品質ルール
 
 - **文字サイズ**: キャンバス文字は 1280px 時に軸ラベル・注記 11px 以上／主要な数値・式 14px 以上／結論・見出し 16px 以上。狭幅（W<560）は軸 9.5px 以上／主要 11px 以上。重なりは位置・行間・カード幅で解消し、縮小で逃げない
-- **ナレーション音声**: Gemini 3.8 Flash TTS（奇数単元: 女性 `ja-jp-storyteller-1` / 偶数単元＋7.5: 男性 `ja-jp-tutor-4`、`-19.5 dBFS` 均一ノーマライズ、男性単元は再生側 1.1 倍スロー）で生成し、新規・差替音声は直接聴取して発音・抑揚を確認する
+- **標準版 / 厳密版 2モード構成**: 起動時の単元選択画面（`#start`）および再生中ヘッダーの切替トグルで、既定の **標準版**（`src/units/std-*.js`、各単元 5 シーン・約 2〜3 分：冒頭でざっくり定義してから世の中の使い道を展開）と **厳密版**（現行の 6 シーン・約 5〜6 分：基礎から詳しく解説）をいつでも切り替えられる（`localStorage` 不使用）。
+- **ナレーション音声（厳守ルール・他ボイス代替禁止）**:
+  - **モデル・エンドポイント固定**: Gemini API の `gemini-3.8-flash-tts`（`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent`、環境変数 `GEMINI_API_KEY` を使用）。Cloud TTS の Chirp 3 HD など**別ボイス・別モデルへの代替は禁止**。
+  - **固定ボイス割当**:
+    - 奇数単元（女性 `ja-jp-storyteller-1`）：`diff` / `quad` / `explog` / `limit` / `stat` / `logic` / `conic` / `complex`（各 `*_std` 含む）
+    - 偶数単元＋7.5（男性 `ja-jp-tutor-4`）：`integ` / `trig` / `seq` / `napier` / `prob` / `num` / `geom` / `vec` / `matnet`（各 `*_std` 含む）
+  - **後処理・再生仕様**: `-19.5 dBFS` 均一ノーマライズ・24kHz mono 96kbps MP3 化・男性単元（厳密版・標準版 `*_std` とも）は `MALE_VOICE_UNITS` により再生側 1.1 倍スロー。新規・差替音声は直接聴取して発音・抑揚を確認する。
+  - **生成スクリプト**: 標準版の一括生成および `AUDIO_MS` 実測長同期は `python scripts/app14/generate-tts.py`（`--dry-run` / `--unit <key>` / `--force` 対応）を使用する。
 - **式変形の可視化**: 展開・因数分解・平方完成・代入などの各段階を飛ばさず画面に順に表示し、読み上げと同期させる
 - **単元カード難易度バッジ**: `src/template.html` の `HARD_REVISE_UNITS` に登録した上位単元は単元選択カードに `難(修正予定)` を表示する（改修完了ごとに順次解除し `docs/app14-難易度ランキング.md` を更新）
 

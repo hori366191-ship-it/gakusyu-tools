@@ -130,7 +130,7 @@ clasp.cmd -A "<AUTH_FILE>" login                          # 専用authの再認�
 
 ## 検証方法（site を含む）
 
-- app14のナレーションは Gemini 3.8 Flash TTS（奇数単元: 女性 `ja-jp-storyteller-1` / 偶数単元＋7.5: 男性 `ja-jp-tutor-4`、`-19.5 dBFS` ノーマライズ、男性単元は再生側 1.1 倍スロー）で生成し、新規・差替音声は直接聴取して発音・抑揚を確認する（旧 VOICEVOX 発音監査の履歴は `docs/app14-発音チェック.md`、今後の単元別改修順は `docs/app14-難易度ランキング.md`）。キャンバス文字は軸11px・主要数値14px・見出し16px以上（1280）を守る。UIは「字幕は `ENABLE_SUBTITLES = false` で既定非表示（1行切替で復元可能）・読み上げチェックボックスなしの常時音声ON・起動時の単元選択画面は全画面グリッド表示」を正とする（詳細は `site/app14/README.md`）。
+- app14は「標準版（既定・`std-*.js`、5シーン約2〜3分・ざっくり定義→実用展開）」と「厳密版（現行6シーン）」の2モード切替構成。ナレーションは Gemini API の `gemini-3.8-flash-tts`（`v1beta/generateContent` + `GEMINI_API_KEY`、奇数単元: 女性 `ja-jp-storyteller-1` / 偶数単元＋7.5: 男性 `ja-jp-tutor-4`、**他ボイスへの代替禁止**、`-19.5 dBFS` ノーマライズ、男性単元は厳密版・標準版とも `MALE_VOICE_UNITS` で再生側 1.1 倍スロー、`scripts/app14/generate-tts.py` で生成）で生成し、新規・差替音声は直接聴取して発音・抑揚を確認する（旧 VOICEVOX 発音監査の履歴は `docs/app14-発音チェック.md`、今後の単元別改修順は `docs/app14-難易度ランキング.md`）。キャンバス文字は軸11px・主要数値14px・見出し16px以上（1280）を守る。UIは「字幕は `ENABLE_SUBTITLES = false` で既定非表示（1行切替で復元可能）・読み上げチェックボックスなしの常時音声ON・起動時の単元選択画面は全画面グリッド表示」を正とする（詳細は `site/app14/README.md`）。
 
 ### オフラインテスト（`scripts/tests`）
 

@@ -10,6 +10,7 @@
  *   - 各ステップの dur が正の整数か
  *   - AUDIO_MS とステップIDの対応（音声が未登録のIDは警告のみ）
  *   - 24事例ラベル（*_EX_LABELS）が各24件・表示幅5以内か
+ *   - 標準版（*_std）単元も同様に点検（src/units/std-*.js と index.html の両方から収集）
  *   - 単元ごとのステップ数と設計尺（m:ss）
  * 失敗時は exit 1、成功時は exit 0。
  */
@@ -128,14 +129,16 @@ function parseSteps(src, marker) {
       dur: dur ? Number(dur[1]) : null,
       scene: scene ? Number(scene[1]) : null,
       voiceAt: voiceAt ? Number(voiceAt[1]) : 0,
-      minSlot: minSlot ? Number(minSlot[1]) : 0
+      minSlot: minSlot ? Number(minSlot[1]) : 0,
+      /* 標準版ファイルでは各ステップが unit: 'diff_std' を持つ（標準版単元キーの判定に使う） */
+      unit: (obj.match(/\bunit:\s*'([^']*)'/) || [])[1] || null
     };
   });
 }
 
-function parseAudioMs(src) {
+function parseAudioMs(src, quiet) {
   const b = blockOf(src, 'var AUDIO_MS =', '{');
-  if (!b) { fail('AUDIO_MS が見つかりません'); return {}; }
+  if (!b) { if (!quiet) fail('AUDIO_MS が見つかりません'); return {}; }
   const map = {};
   const re = /'([A-Za-z0-9_-]+)'\s*:\s*([0-9]+)/g;
   let m;
@@ -186,8 +189,8 @@ if (!fs.existsSync(TARGET)) {
 }
 const src = fs.readFileSync(TARGET, 'utf8');
 /* 外部単元の audioMs ブロックおよび *_AUDIO_MS 変数もすべてマージして点検する */
-function parseAllAudioMs(src) {
-  const map = parseAudioMs(src);
+function parseAllAudioMs(src, quiet) {
+  const map = parseAudioMs(src, quiet);
   const reBlock = /(?:\baudioMs:\s*|\bvar\s+[A-Z0-9_]*AUDIO[A-Z0-9_]*\s*=\s*)\{/g;
   let bm;
   while ((bm = reBlock.exec(src))) {
@@ -255,6 +258,116 @@ for (const unit of units) {
     (noAudio ? ' / 音声未登録 ' + noAudio + '件' : '')
   );
 }
+
+/* ---- 標準版（*_std）単元の点検 ---- */
+/* 標準版はビルド前の site/app14/src/units/std-*.js に分かれている。
+   index.html 側にも取り込まれている分があるため、まず src/units から拾い、
+   そこに無いキーだけ index.html から補充する（同じ単元を二重に点検しない）。 */
+const UNITS_DIR = path.join(ROOT, 'site', 'app14', 'src', 'units');
+const AUDIO_DIR = path.join(ROOT, 'site', 'app14', 'audio', 'nemo');
+
+let audioFiles = null;
+function mp3Exists(id) {
+  if (!audioFiles) {
+    audioFiles = new Set();
+    try {
+      for (const f of fs.readdirSync(AUDIO_DIR)) {
+        if (/\.mp3$/i.test(f)) audioFiles.add(f);
+      }
+    } catch (e) {
+      /* 音声フォルダが無い環境でも点検自体は続ける（欠落は警告で報告） */
+    }
+  }
+  return audioFiles.has(id + '.mp3');
+}
+
+function collectStdUnits(text, collected) {
+  const re = /var\s+(STEPS_[A-Z0-9_]+_STD)\s*=/g;
+  /* STD_AUDIO_MS などの *_AUDIO_MS 変数と audioMs: {...} をまとめて拾う
+     （標準版ファイルは var AUDIO_MS を持たないので、その欠落はエラーにしない） */
+  const audio = parseAllAudioMs(text, true);
+  let m;
+  while ((m = re.exec(text))) {
+    const steps = parseSteps(text, 'var ' + m[1] + ' =');
+    if (!steps.length) continue;
+    const km = text.slice(m.index).match(/\bkey:\s*'([A-Za-z0-9_]+_std)'/);
+    const key = (steps[0] && steps[0].unit) || (km ? km[1] : m[1].toLowerCase());
+    if (collected.has(key)) continue;
+    collected.set(key, { key, steps, audio });
+  }
+}
+
+const stdUnits = new Map();
+if (fs.existsSync(UNITS_DIR)) {
+  for (const name of fs.readdirSync(UNITS_DIR).sort()) {
+    if (!/^std-.*\.js$/.test(name)) continue;
+    collectStdUnits(fs.readFileSync(path.join(UNITS_DIR, name), 'utf8'), stdUnits);
+  }
+}
+/* index.html に実際に組み込まれている標準版のキーを集める。
+   ビルドは「音声完備」の std-*.js だけを結合するため、src に在っても
+   未結合（音声生成待ち）の単元はここに入らない。 */
+const bundledStdKeys = new Set();
+const indexStd = new Map();
+collectStdUnits(src, indexStd);
+for (const k of indexStd.keys()) bundledStdKeys.add(k);
+for (const unit of stdUnits.values()) unit.bundled = bundledStdKeys.has(unit.key);
+
+if (!stdUnits.size) {
+  notes.push('標準版（*_std）単元: 見つかりませんでした');
+}
+let pendingStd = 0;
+for (const unit of stdUnits.values()) {
+  let total = 0;
+  const noAudio = [];
+  const missingMp3 = [];
+  for (const st of unit.steps) {
+    if (!st.id) { fail(unit.key + ': id の無いステップがあります'); continue; }
+    if (seen.has(st.id)) {
+      fail('ステップIDが重複: ' + st.id + '（' + seen.get(st.id) + ' と ' + unit.key + '）');
+    } else {
+      seen.set(st.id, unit.key);
+    }
+    if (typeof st.dur !== 'number' || !isFinite(st.dur) || st.dur <= 0 ||
+      Math.floor(st.dur) !== st.dur) {
+      fail(unit.key + ' / ' + st.id + ': dur が正の整数ではありません（' + st.dur + '）');
+    }
+    const hasLocal = Object.prototype.hasOwnProperty.call(unit.audio, st.id);
+    const hasGlobal = Object.prototype.hasOwnProperty.call(audioMs, st.id);
+    if (!hasLocal && !hasGlobal) noAudio.push(st.id);
+    const audioLen = hasLocal ? unit.audio[st.id] : (hasGlobal ? audioMs[st.id] : 0);
+    if (!mp3Exists(st.id)) missingMp3.push(st.id);
+    const dur = st.dur || 0;
+    let slot = Math.max(dur, (st.voiceAt || 0) * 1000 + audioLen + 260);
+    if (st.minSlot && slot < st.minSlot) slot = st.minSlot;
+    total += slot;
+  }
+  if (!unit.bundled) {
+    /* index.html に未結合＝音声生成待ち。重複・dur だけ点検し、警告には混ぜない */
+    pendingStd++;
+    notes.push(
+      unit.key + ': 未公開（音声生成待ち）' + unit.steps.length + 'ステップ' +
+      (noAudio.length ? ' / AUDIO_MS 未登録 ' + noAudio.length + '件' : '') +
+      (missingMp3.length ? ' / MP3 未配置 ' + missingMp3.length + '件' : '')
+    );
+    continue;
+  }
+  /* 本番公開分（index.html に結合済み）は厳密版と同じく警告対象にする */
+  if (noAudio.length) {
+    warn(unit.key + ': AUDIO_MS 未登録 ' + noAudio.length + '件（例: ' +
+      noAudio.slice(0, 3).join(', ') + '）');
+  }
+  if (missingMp3.length) {
+    warn(unit.key + ': MP3 未配置 ' + missingMp3.length + '件（例: ' +
+      missingMp3.slice(0, 3).join(', ') + '）');
+  }
+  notes.push(
+    unit.key + ': ' + unit.steps.length + 'ステップ / 設計尺 ' + clock(total) +
+    '（' + Math.round(total / 1000) + '秒）' +
+    (noAudio.length ? ' / 音声未登録 ' + noAudio.length + '件' : '')
+  );
+}
+notes.push('標準版: 本番公開 ' + bundledStdKeys.size + ' 件 / 未公開（音声生成待ち）' + pendingStd + ' 件');
 
 /* AUDIO_MS 側にしか無いID（ステップ未登録）は情報として出す */
 const stepIds = new Set(seen.keys());

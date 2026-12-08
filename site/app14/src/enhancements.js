@@ -24,6 +24,14 @@
     var relatedBox = document.getElementById('relatedBox');
     var relatedList = document.getElementById('relatedList');
 
+    /* 標準版の単元キー（例：diff_std）から、元の単元キー（例：diff）を得る。
+       標準版は「厳密版の単元データを共有する」ため、辞書・ミッション・
+       関連単元の参照は元キーへフォールバックさせる。 */
+    function baseUnitKey(unitKey) {
+      var k = String(unitKey || '');
+      return k.replace(/_std$/, '');
+    }
+
     /* ---- 1. 再生速度（0.75x / 1.0x / 1.25x / 1.5x ＋ 長押し一時 2.0x）と 5秒移動 ---- */
     var RATES = [1.0, 1.25, 1.5, 0.75];
     var RATE_ORDER = [0.75, 1.0, 1.25, 1.5];
@@ -353,6 +361,28 @@
         goal: 'お題：点 c を動かして、軌跡が外へ弾け飛ぶ境目（発散）を見よう',
         clearText: 'クリア！少し境界を超えるだけで軌跡が一気に飛び出す！',
         check: function () { return readoutEl && (readoutEl.textContent.indexOf('発散') >= 0 || readoutEl.textContent.indexOf('外') >= 0); }
+      },
+      /* 標準版（微分）のミッション。キーは標準版単元の PROMPTS と同じにする */
+      ds_g: {
+        goal: 'お題：重力を 7.0 以下に軽くして、いちばん高く跳ぶジャンプを作ろう',
+        clearText: 'クリア！重力が小さいほど、ボールは高く・長く跳ぶんだね！',
+        check: function () { return S.s3G <= 7.05; }
+      },
+      ds_p: {
+        goal: 'お題：利益がいちばん高くなる価格（山のてっぺん）を見つけよう',
+        clearText: 'クリア！接線が水平（傾き 0）になる価格が、いちばんの利益だね！',
+        check: function () { return Math.abs(S.s4X - S4_TOP_X) <= 1.5; }
+      },
+      /* 標準版（複素数）のミッション */
+      cxs_r: {
+        goal: 'お題：回転角を 90°（× i）または 180°（× −1）に動かしてみよう',
+        clearText: 'クリア！かけるだけで図形全体が滑らかに回転した！',
+        check: function (v) { return Math.abs(v - 90) <= 6 || Math.abs(v - 180) <= 6; }
+      },
+      cxs_a: {
+        goal: 'お題：波のズレ角を ±70° 以上に大きく動かして、2本の波のズレを広げよう',
+        clearText: 'クリア！2本の波の角度のズレが、そのままタイミングのズレになる！',
+        check: function (v) { return Math.abs(v) >= 70; }
       }
     };
 
@@ -411,12 +441,21 @@
       return null;
     }
 
+    /* ミッション定義の引き当て。拡張単元（registerExternalUnit の
+       missionGoals）が先、その次に本体内の MISSION_GOALS を見る。 */
+    function missionGoalOf(kind) {
+      if (!kind) return null;
+      var ext = (typeof EXT_MISSION_GOALS !== 'undefined' && EXT_MISSION_GOALS) ? EXT_MISSION_GOALS[kind] : null;
+      if (ext) return ext;
+      return MISSION_GOALS[kind] || null;
+    }
+
     function setupMission(kind) {
       activeMissionKind = kind || '';
       missionCleared = false;
       confetti = [];
       if (!missionBadge) return;
-      var m = MISSION_GOALS[activeMissionKind];
+      var m = missionGoalOf(activeMissionKind);
       if (!m) {
         missionBadge.hidden = true;
         return;
@@ -428,7 +467,7 @@
 
     function checkMission() {
       if (mode !== 'waiting' || missionCleared || !activeMissionKind) return;
-      var m = MISSION_GOALS[activeMissionKind];
+      var m = missionGoalOf(activeMissionKind);
       if (!m || !missionBadge) return;
       var v = getPromptValue(activeMissionKind);
       var ok = false;
@@ -585,7 +624,11 @@
     var memoOpen = false;
     function updateMathMemo(st) {
       if (!mathMemo || !memoOpen) return;
-      var uNotes = MATH_NOTES[UNIT];
+      /* 拡張単元の mathNotes が最優先。無ければ本体の MATH_NOTES、
+         さらに標準版（*_std）は元の単元キーのメモへフォールバックする */
+      var uNotes = (typeof EXT_MATH_NOTES !== 'undefined' && EXT_MATH_NOTES[UNIT]) ||
+        MATH_NOTES[UNIT] ||
+        MATH_NOTES[baseUnitKey(UNIT)];
       var sc = st ? st.scene : 1;
       var note = uNotes && (uNotes[sc] || uNotes[1]);
       if (!note) { mathMemo.hidden = true; return; }
@@ -899,8 +942,11 @@
     }
 
     function renderGlossarySvg(unitKey, index) {
-      var cacheKey = unitKey + ':' + index;
+      /* 標準版（*_std）は元の単元キーのアイコンを描く */
+      var runKey = UNIT_GLOSSARY_LABELS[unitKey] ? unitKey : baseUnitKey(unitKey);
+      var cacheKey = runKey + ':' + index;
       if (glyphSvgCache[cacheKey]) return glyphSvgCache[cacheKey];
+      unitKey = runKey;
 
       var rec = createSvgRecorder();
       var origCtx = ctx;
@@ -937,19 +983,21 @@
     var glossaryPrevMode = 'paused';
     function openGlossary(unitKey, focusIndex) {
       if (!glossaryModal || !glossaryGrid || !glossaryDetail) return;
-      var labels = UNIT_GLOSSARY_LABELS[unitKey];
-      var bucket = (typeof GLOSSARY_DATA !== 'undefined' && GLOSSARY_DATA[unitKey]) ? GLOSSARY_DATA[unitKey] : {};
+      /* 標準版（*_std）は 24事例の見出し・解説を元の単元キーから引く */
+      var runKey = UNIT_GLOSSARY_LABELS[unitKey] ? unitKey : baseUnitKey(unitKey);
+      var labels = UNIT_GLOSSARY_LABELS[runKey];
+      var bucket = (typeof GLOSSARY_DATA !== 'undefined' && GLOSSARY_DATA[runKey]) ? GLOSSARY_DATA[runKey] : {};
       var u = UNITS[unitKey];
       if (!labels || !labels.length) return;
       glossaryPrevMode = mode;
       if (mode === 'playing') pausePlayback();
-      glossaryTitle.textContent = (u ? (u.short || u.title) : unitKey) + ' — 世の中の24事例ミニ図鑑';
+      glossaryTitle.textContent = (u ? (u.short || u.title) : runKey) + ' — 世の中の24事例ミニ図鑑';
       glossaryGrid.innerHTML = '';
 
       function showItem(i) {
         var lb = labels[i];
         var item = bucket[lb];
-        var svg = renderGlossarySvg(unitKey, i);
+        var svg = renderGlossarySvg(runKey, i);
         var whatTxt = (item && item.what) ? item.what : '';
         var exTxt = (item && item.ex) ? item.ex : '';
         glossaryDetail.innerHTML =
@@ -971,7 +1019,7 @@
           b.type = 'button';
           b.className = 'glossary-item';
           b.innerHTML =
-            '<span class="glossary-item__icon">' + renderGlossarySvg(unitKey, idx2) + '</span>' +
+            '<span class="glossary-item__icon">' + renderGlossarySvg(runKey, idx2) + '</span>' +
             '<span class="glossary-item__label">' + escXml(labels[idx2]) + '</span>';
           b.addEventListener('click', function () { showItem(idx2); });
           glossaryGrid.appendChild(b);
@@ -1036,12 +1084,17 @@
 
     function renderRelatedUnits(unitKey) {
       if (!relatedBox || !relatedList) return;
-      var rel = RELATED_UNITS[unitKey];
+      /* 標準版（*_std）のときは、関連先にも標準版があればそちらへ誘導する */
+      var base = baseUnitKey(unitKey);
+      var wantStd = (base !== unitKey);
+      var rel = RELATED_UNITS[unitKey] || RELATED_UNITS[base];
       relatedList.innerHTML = '';
       if (!rel || !rel.length) { relatedBox.hidden = true; return; }
       for (var i = 0; i < rel.length; i++) {
         (function (item) {
-          var u = UNITS[item.key];
+          var targetKey = item.key;
+          if (wantStd && UNITS[item.key + '_std']) targetKey = item.key + '_std';
+          var u = UNITS[targetKey];
           if (!u) return;
           var b = document.createElement('button');
           b.type = 'button';
@@ -1049,7 +1102,7 @@
           b.textContent = (u.short || u.title) + '（' + item.why + '）→';
           b.addEventListener('click', function () {
             closeGlossary();
-            selectUnit(item.key, voiceOn);
+            selectUnit(targetKey, voiceOn);
           });
           relatedList.appendChild(b);
         }(rel[i]));
