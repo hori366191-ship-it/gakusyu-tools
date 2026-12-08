@@ -848,4 +848,283 @@ test('[parity] 芳香族 17 物質の構造式は結合を持つ（描画対象�
   assert.equal(withBonds, 17);
 });
 
+/* ==================================================================
+ * 7. パン境界（引き戻し撤廃）・接続ピル・フォーカス経路
+ * ================================================================== */
+
+function extractFn(src, name) {
+  const start = src.indexOf('function ' + name + '(');
+  assert.ok(start >= 0, name + ' が app.js にある');
+  let depth = 0;
+  for (let i = src.indexOf('{', start); i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}') { depth--; if (!depth) return src.slice(start, i + 1); }
+  }
+  throw new Error(name + ' の終端が見つからない');
+}
+
+function makeClamp(windowInnerWidth) {
+  const src = extractFn(JS, 'clampWithin');
+  return new Function('window', src + '\nreturn clampWithin;')({ innerWidth: windowInnerWidth });
+}
+
+test('[view] clampWithin はズームアウト時に画面中央へ引き戻さない', () => {
+  const rect = { width: 1280, height: 900 };
+  const clamp = makeClamp(1280);
+  const worldW = MAP.meta.worldW;
+  const worldH = MAP.meta.worldH;
+  const k = 0.1;
+  const w = worldW * k;
+
+  // 任意の位置（全体表示の中央ではない）がそのまま保持される
+  const kept = clamp(k, -300, -50, rect, worldW, worldH);
+  assert.equal(kept.k, k);
+  assert.equal(kept.tx, -300, '置いた tx を保持');
+  assert.equal(kept.ty, -50, '置いた ty を保持');
+  assert.notEqual(kept.tx, (rect.width - w) / 2, '中央へ強制しない');
+
+  // 右端は画面端から keep だけ残る位置まで戻せる
+  const far = clamp(k, 5000, 5000, rect, worldW, worldH);
+  assert.equal(far.tx, rect.width - 120);
+  assert.equal(far.ty, rect.height - 120);
+
+  // 左端も keep だけ残る位置で止まる（中央へは寄せない）
+  const neg = clamp(k, -99999, -99999, rect, worldW, worldH);
+  assert.ok(Math.abs(neg.tx - (120 - w)) < 1e-9, 'minTx = keep - worldW * k');
+  assert.ok(Math.abs(neg.ty - (120 - worldH * k)) < 1e-9, 'minTy = keepH - worldH * k');
+});
+
+test('[view] 右カード回避の左寄せ位置が保持される（400px の余裕）', () => {
+  const rect = { width: 1280, height: 900 };
+  const clamp = makeClamp(1280);
+  const worldW = MAP.meta.worldW;
+  const worldH = MAP.meta.worldH;
+  const k = 0.1;
+  const w = worldW * k;
+  // 地図の右端を詳細カードの左（1280 - 400 = 880）に合わせる位置
+  const tx = (rect.width - 400) - w;
+  const r = clamp(k, tx, 0, rect, worldW, worldH);
+  assert.ok(Math.abs(r.tx - tx) < 1e-9, '右端をカード手前まで寄せた位置を保持');
+  // モバイル（<= 760px）では右パッドを取らないので下限は同じ考え方
+  const mobile = makeClamp(500);
+  const m = mobile(k, -99999, 0, rect, worldW, worldH);
+  assert.ok(Math.abs(m.tx - (120 - w)) < 1e-9, 'モバイルの下限');
+});
+
+test('[view] extendedWorldW / MIN_K / 丸めの配線', () => {
+  assert.match(JS, /var MIN_K = 0\.08/, 'MIN_K は 0.08');
+  assert.ok(JS.includes('extendedWorldW = Math.max(MAP.meta.worldW, bandW)'), 'bandW を extendedWorldW に保持');
+  assert.ok(JS.includes('Math.max(MAP.meta.worldW, extendedWorldW)'), 'clampCoords が extendedWorldW を反映');
+  assert.ok(JS.includes('Math.max(MAP.meta.worldH, extendedWorldH)'), 'clampCoords が extendedWorldH を反映');
+  assert.match(JS, /function clampCoords\(/, 'clampCoords');
+  assert.match(JS, /function clampWithin\(/, '純粋関数 clampWithin');
+});
+
+test('[view] pointerup の後出し引き戻しが無く、lostpointercapture を登録する', () => {
+  const endStart = JS.indexOf('function endPointer');
+  const end = JS.slice(endStart, JS.indexOf("stage.addEventListener('pointerup'"));
+  assert.ok(end.length > 0, 'endPointer');
+  assert.equal(/clampView\(\)/.test(end), false, 'pointerup で clampView しない');
+  assert.equal(/clampCoords\(/.test(end), false, 'pointerup で clampCoords しない');
+
+  const moveStart = JS.indexOf("stage.addEventListener('pointermove'");
+  const move = JS.slice(moveStart, JS.indexOf('function endPointer'));
+  assert.ok((move.match(/clampCoords\(/g) || []).length >= 2, 'パン・ピンチ中に毎フレーム丸める');
+
+  assert.ok(/stage\.addEventListener\('lostpointercapture', endPointer\)/.test(JS), 'lostpointercapture 登録');
+
+  const anim = JS.slice(JS.indexOf('function animateTo'), JS.indexOf('function fitAll'));
+  assert.ok(/var dest = clampCoords\(/.test(anim), '補間前に目標を丸める');
+  assert.equal(/clampView\(\)/.test(anim), false, '完了フレームで丸め直さない');
+});
+
+/* ---------------- 接続サマリーピル ---------------- */
+
+const chipOwners = new Map();
+for (const c of MAP.chips) {
+  if (!chipOwners.has(c.from)) chipOwners.set(c.from, []);
+  chipOwners.get(c.from).push(c);
+}
+
+test('[chip] 1 ノード最大 2 個の方向付きピルへ集約する', () => {
+  assert.equal(MAP.chips.length, 80);
+  assert.equal(chipOwners.size, 43, 'ピルを持つノードは 43');
+  for (const [owner, list] of chipOwners) {
+    const ins = list.filter((c) => c.direction === 'in');
+    const outs = list.filter((c) => c.direction !== 'in');
+    assert.equal(ins.length + outs.length, list.length, owner + ' の向き別集約');
+    assert.ok(ins.length <= 1, owner + ' の入口は 1 グループ');
+    assert.ok(outs.length >= 1 || ins.length >= 1);
+  }
+  assert.ok(JS.includes('chipsByOwner[c.from]'), 'オーナー別にチップを集約');
+  assert.ok(JS.includes("['in', function (c) { return c.direction === 'in'; }]"), '向き別に 2 ピルへ');
+  assert.ok(JS.includes("dir === 'in' ? '↙' : '↗'"), '向きを矢印で明示');
+  assert.ok(JS.includes("'入口 ' + list.length + '件'"), '入口の件数表記');
+  assert.ok(JS.includes("'他経路 ' + list.length + '件'"), '出口の他経路表記');
+});
+
+test('[chip] 省略なし・ツールチップ・クリックでつながり全体を強調', () => {
+  assert.ok(JS.includes('chipPillTitle'), 'ツールチップ生成');
+  assert.ok(JS.includes('&apos;') === false);
+  assert.ok(JS.includes("ownerLabel + 'への入口（' + list.length + '件）'"), '入口ツールチップ見出し');
+  assert.ok(JS.includes("ownerLabel + 'から他への経路（' + list.length + '件）'"), '出口ツールチップ見出し');
+  assert.ok(JS.includes("el.title = title") && JS.includes("el.setAttribute('aria-label', title)"), 'title/aria-label');
+  assert.ok(JS.includes("CHIP_PILL_NAME_MAX = 10"), '長い名前のしきい値');
+  assert.ok(JS.includes("no + 'へ 1件'"), '長い名前はぶつ切りせず件数＋ツールチップ');
+  assert.ok(/selectNode\(ownerId\)/.test(JS), 'ピルクリックは選択物質のフォーカスへ');
+
+  const pillRule = (CSS.match(/\.chip-pill\s*\{[^}]*\}/) || [''])[0];
+  assert.ok(pillRule.length > 0, '.chip-pill の定義');
+  assert.equal(pillRule.includes('text-overflow'), false, 'ピルは省略記号を使わない');
+  assert.equal(pillRule.includes('overflow: hidden'), false, 'ピルは切り取らない');
+  assert.match(CSS, /\.chip-pill--in\s*\{[^}]*dashed/, '入口は破線');
+  assert.match(CSS, /\.chip-pill--out\s*\{[^}]*#d96b27/, '出口はオレンジ');
+  assert.match(CSS, /\.chip-group\.is-hidden\s*\{[^}]*display:\s*none/, '表示切替に同期');
+});
+
+test('[chip] 既存 mode 切替は表示中ノードのピルだけを残す', () => {
+  assert.ok(JS.includes('Object.keys(chipGroupEls).forEach'), 'ピルグループの表示同期');
+  assert.ok(JS.includes('chipGroupEls[ownerId].classList.toggle'), 'グループの is-hidden 切替');
+});
+
+/* ---------------- フォーカス（隠れていた経路線） ---------------- */
+
+test('[html] #focus-routes / #focus-labels を #wires と #nodes の間に置く', () => {
+  const iWires = HTML.indexOf('id="wires"');
+  const iRoutes = HTML.indexOf('id="focus-routes"');
+  const iLabels = HTML.indexOf('id="focus-labels"');
+  const iNodes = HTML.indexOf('id="nodes"');
+  assert.ok(iWires > 0 && iRoutes > iWires, 'focus-routes は wires の後');
+  assert.ok(iLabels > iRoutes, 'focus-labels は focus-routes の後');
+  assert.ok(iNodes > iLabels, 'focus-labels は nodes より前（z-index で最前面）');
+  assert.match(HTML, /<svg class="layer layer--focus-routes" id="focus-routes" aria-hidden="false"/, 'routes は読み上げ対象');
+  assert.match(HTML, /<div class="layer layer--focus-labels" id="focus-labels"><\/div>/, 'labels 層');
+});
+
+test('[css] フォーカス層・強調・トーンダウン・スケール非依存のスタイル', () => {
+  assert.match(CSS, /\.layer--focus-routes\s*\{[^}]*z-index:\s*5/, 'routes は wires より上');
+  assert.match(CSS, /\.layer--focus-labels\s*\{[^}]*z-index:\s*10/, 'labels は最前面');
+  assert.match(CSS, /\.focus-route\s*\{[^}]*vector-effect:\s*non-scaling-stroke/, '線幅はスケール非依存');
+  assert.match(CSS, /\.focus-route--in\s*\{[^}]*#1f7ab8/, '入口は青');
+  assert.match(CSS, /\.focus-route--out\s*\{[^}]*#d96b27/, '出口はオレンジ');
+  assert.match(CSS, /\.focus-route--acad\s*\{[^}]*dasharray/, '学術は破線');
+  assert.match(CSS, /\.focus-pill\s*\{[^}]*var\(--focus-inv/, 'ラベルは逆スケール');
+  assert.match(CSS, /\.node\.is-rel-in\s*\{[^}]*#1f7ab8/, '原料ノード');
+  assert.match(CSS, /\.node\.is-rel-out\s*\{[^}]*#d96b27/, '生成物ノード');
+  assert.match(CSS, /\.node\.is-rel-both\s*\{/, '双方向ノード');
+  assert.match(CSS, /\.node__dir\s*\{/, '方向バッジ');
+  assert.match(CSS, /\.world\.has-focus[^{]*\{[^}]*opacity:\s*0\.22/, '無関係要素のトーンダウン');
+  assert.match(CSS, /\.world\.is-lod-min\.has-focus \.node\.is-rel-in \.node__name/, '俯瞰でも名称が読める');
+  assert.match(CSS, /\.world\.is-lod-min \.elabel\.is-rel-in/, '強調ラベルは LOD でも残る');
+  // 俯瞰時のノード名・方向バッジはノード幅内に収め、重なりを抑える
+  const lodName = (CSS.match(/\.world\.is-lod-min\.has-focus \.node\.is-active \.node__name,[\s\S]*?\{[^}]*\}/) || [''])[0];
+  assert.ok(lodName.includes('white-space: normal'), '名称は折り返す');
+  assert.ok(lodName.includes('max-width: 100%'), 'ノード幅からはみ出さない');
+  assert.ok(lodName.includes('transform: none'), '名称を拡大しない');
+  const dirRule = (CSS.match(/\.node__dir \{[^}]*\}/) || [''])[0];
+  assert.ok(dirRule.includes('font-size: 9px') && dirRule.includes('padding: 1px 5px'), '方向バッジをコンパクトに');
+  assert.ok(dirRule.includes('var(--focus-ui-inv'), '方向バッジは控えめな倍率');
+  assert.ok(JS.includes('Math.min(2.2, Math.max(1, 0.42 /'), '--focus-ui-inv の上限は控えめ');
+});
+
+test('[js] renderFocusNetwork は向き別に実線・ラベル・オーバーレイを強調する', () => {
+  const fn = extractFn(JS, 'renderFocusNetwork');
+  assert.ok(fn.includes("if (e.to === nodeId) cls = 'is-rel-in';"), '入ってくる実線');
+  assert.ok(fn.includes("else if (e.from === nodeId) cls = 'is-rel-out';"), '出ていく実線');
+  assert.ok(fn.includes("edgeEls[e.id].classList.add(cls)"), '実線の強調');
+  assert.ok(fn.includes("labelEls[e.id].classList.add(cls)"), 'エッジラベルの強調');
+  assert.ok(fn.includes("world.classList.add('has-focus')"), 'has-focus');
+  assert.ok(fn.includes('drawFocusRoute'), 'オーバーレイ描画');
+  assert.ok(fn.includes("both[pid] ? 'both'"), '双方向の判定');
+  assert.ok(JS.includes('function clearFocusNetwork'), '解除処理');
+  const clear = extractFn(JS, 'clearFocusNetwork');
+  assert.ok(clear.includes("world.classList.remove('has-focus')"), 'has-focus を外す');
+  assert.ok(clear.includes('node__dir'), '方向バッジを消す');
+  assert.ok(clear.includes('focusLabelsEl.innerHTML'), 'ラベルを消す');
+
+  const route = extractFn(JS, 'drawFocusRoute');
+  assert.ok(route.includes("'M ' + p1.x + ',' + p1.y + ' Q ' + cx + ',' + cy + ' ' + p2.x + ',' + p2.y"), '2 次ベジェ');
+  assert.ok(route.includes("'url(#focus-arrow-' + kind + ')'"), '向きの矢印マーカー');
+  assert.ok(route.includes('nodeBorderPoint'), '枠外周の交点から伸ばす');
+  assert.ok(route.includes('pickFocusLabelPoint'), 'ラベル位置は衝突回避で選ぶ');
+  assert.ok(route.includes('spot.x'), '選んだ位置にラベルを置く');
+  assert.equal(route.includes('newBounds') === false, true);
+
+  // 並行する曲線ラベルの衝突回避（t 候補を順に試す）
+  const pick = extractFn(JS, 'pickFocusLabelPoint');
+  assert.ok(JS.includes('FOCUS_LABEL_T = [0.5, 0.38, 0.62, 0.3, 0.7, 0.44, 0.56]'), 't 候補の順序');
+  assert.ok(/FOCUS_LABEL_MIN_GAP = \d+/.test(JS), '最小間隔');
+  assert.ok(pick.includes('focusLabelPoints.push'), '配置済みラベルを記録');
+  assert.ok(pick.includes('kOverride'), '目標倍率で距離判定できる');
+  assert.ok(JS.includes('function layoutFocusLabels'), '最終倍率で再配置');
+  assert.ok(extractFn(JS, 'clearFocusNetwork').includes('focusLabelRecords = []'), '解除時に記録をリセット');
+});
+
+test('[js] fitFocusedNetwork はカードを避けて自動ズームアウトする', () => {
+  const fn = extractFn(JS, 'fitFocusedNetwork');
+  assert.ok(fn.includes('rect.width - 400'), 'デスクトップはカード幅 400 を除く');
+  assert.ok(fn.includes('rect.height * 0.44'), 'モバイルは上側 44%');
+  assert.ok(fn.includes('Math.min(0.85'), '寄りすぎない上限 0.85');
+  assert.ok(fn.includes('MIN_K'), '下限は MIN_K');
+  assert.ok(fn.includes('pad = 56'), '余白 56px');
+  assert.match(fn, /animateTo\([^)]*,\s*340\)/, '滑らかに 340ms で移動');
+  assert.ok(/opts\.fitNetwork !== false/.test(JS) || JS.includes('opts.fitNetwork !== false'), 'fitNetwork の分岐');
+  assert.ok(JS.includes('focusNode(targetId, { fitNetwork: false })'), '「この物質へズーム」は単体拡大');
+});
+
+test('[data] 実線に無い経路が存在し、オーバーレイ描画の対象になる', () => {
+  const nodeById = new Map(MAP.nodes.map((n) => [n.id, n]));
+  const edgeSet = new Set(MAP.edges.map((e) => e.from + '->' + e.to));
+  function relations(id) {
+    const rel = { in: new Map(), out: new Map() };
+    for (const r of D.reactions) {
+      if (r.products.includes(id)) {
+        r.substrates.forEach((s) => {
+          if (s !== id && nodeById.has(s)) {
+            if (!rel.in.has(s)) rel.in.set(s, []);
+            rel.in.get(s).push(r.id);
+          }
+        });
+      }
+      if (r.substrates.includes(id)) {
+        r.products.forEach((p) => {
+          if (p !== id && nodeById.has(p)) {
+            if (!rel.out.has(p)) rel.out.set(p, []);
+            rel.out.get(p).push(r.id);
+          }
+        });
+      }
+    }
+    return rel;
+  }
+  // エチン: 10 本の出口のうち 6 本は実線が無い
+  const ethyne = relations('ethyne');
+  const overlayOut = [...ethyne.out.keys()].filter((p) => !edgeSet.has('ethyne->' + p));
+  assert.ok(overlayOut.length >= 5, 'エチンのオーバーレイ出口（' + overlayOut.length + '）');
+  // エタノール: 入口・出口の両方に実線の無い相手がいる
+  const ethanol = relations('ethanol');
+  assert.ok([...ethanol.in.keys()].some((p) => !edgeSet.has(p + '->ethanol')), '入口のオーバーレイ');
+  assert.ok([...ethanol.out.keys()].some((p) => !edgeSet.has('ethanol->' + p)), '出口のオーバーレイ');
+  // 双方向の関連（酢酸 ⇄ 酢酸エチル 等）が存在する
+  const acetic = relations('acetic-acid');
+  const both = [...acetic.in.keys()].filter((p) => acetic.out.has(p));
+  assert.ok(both.length > 0, 'is-rel-both の対象が実在');
+});
+
+/* ---------------- design-lab ミラーの同期 ---------------- */
+
+test('[sync] design-lab ミラーは本番と同一（builderHref の基点のみ差）', () => {
+  const LAB = path.join(ROOT, 'design-lab', 'app11-2d-v2');
+  const labJs = fs.readFileSync(path.join(LAB, 'app.js'), 'utf8');
+  const labCss = fs.readFileSync(path.join(LAB, 'app.css'), 'utf8');
+  const labHtml = fs.readFileSync(path.join(LAB, 'index.html'), 'utf8');
+  const expectedJs = JS.replace("return '../../app10/index.html'",
+    "return '../../site/app10/index.html'");
+  assert.equal(labJs, expectedJs, 'app.js は基点以外一致');
+  assert.equal(labCss, CSS, 'app.css は完全一致');
+  for (const id of ['focus-routes', 'focus-labels']) {
+    assert.ok(labHtml.includes('id="' + id + '"'), 'design-lab の ' + id);
+  }
+});
+
 

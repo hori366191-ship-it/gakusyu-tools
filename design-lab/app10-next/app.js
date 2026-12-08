@@ -81,12 +81,12 @@
   }
 
   /* ------------------------------------------------------------------
-   * 反応経路マップ（app11）への深いリンク
+   * 反応経路マップ（app11 完全構造式版）への深いリンク
    * - 反応経路マップに収録した物質IDだけをリンクにする（未収録はリンクなし）。
    * - 収録IDの一覧は app11 が生成する小さな manifest（coverage-ids.js）を読み、
    *   実行時に app11 の data.js は読み込まない。manifest が無ければリンクを出さない。
-   * - リンク先の基準は manifest の script src から求める。design-lab のように同じ
-   *   app.js を別の深さから配信しても、site/app11 を指す。
+   * - リンク先の基準は manifest の script src から求め、そこから完全構造式版（2d/）へ向ける。
+   *   design-lab のように同じ app.js を別の深さから配信しても、site/app11/2d を指す。
    * ------------------------------------------------------------------ */
   var COVERED_IDS = (window.RP_COVERED_COMPOUND_IDS && typeof window.RP_COVERED_COMPOUND_IDS === 'object')
     ? window.RP_COVERED_COMPOUND_IDS : null;
@@ -118,7 +118,7 @@
     if (!coveredCompound(id)) return '';
     var base = mapLinkBase(doc);
     if (!base) return '';
-    return base + '?focus=' + encodeURIComponent(id);
+    return base + '2d/?focus=' + encodeURIComponent(id);
   }
 
   function mapLinkHtml(id, doc) {

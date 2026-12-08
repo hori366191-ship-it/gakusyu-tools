@@ -811,11 +811,11 @@ test('[static] 分野ごとに主要物質があり、ラベルは地図に収�
 
 test('[static] app10 は右上の収録台帳と同じ領域に試験版へのリンクをもつ', () => {
   const prod = fs.readFileSync(path.join(APP10, 'index.html'), 'utf8');
-  assert.ok(prod.includes('href="../app11/"'), '本番 app10 の導線');
+  assert.ok(prod.includes('href="../app11/2d/"'), '本番 app10 の導線');
   assert.ok(prod.includes('反応経路マップ（試験版）'));
   const linkBlock = prod.split('oc-header__links')[1].split('</div>')[0];
   assert.ok(linkBlock.includes('./ledger.html'), '収録台帳と同じ領域');
-  assert.ok(linkBlock.includes('../app11/'), '収録台帳と同じ領域に地図リンク');
+  assert.ok(linkBlock.includes('../app11/2d/'), '収録台帳と同じ領域に地図リンク');
   // design-lab は本番と正規化後に一致する
   const lab = fs.readFileSync(path.join(LAB, 'index.html'), 'utf8');
   const normalized = lab
@@ -824,7 +824,7 @@ test('[static] app10 は右上の収録台帳と同じ領域に試験版への�
     .split('../../site/shared/').join('../shared/')
     .split('../../site/credits.html').join('../credits.html');
   assert.equal(normalized, prod, 'design-lab/app10-next/index.html が本番と一致する');
-  assert.ok(lab.includes('href="../../site/app11/"'), 'design-lab 側の相対パス');
+  assert.ok(lab.includes('href="../../site/app11/2d/"'), 'design-lab 側の相対パス');
 });
 
 test('[static] ポータル・GAS・Worker・テーマには触れていない（独立性）', () => {

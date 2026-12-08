@@ -191,6 +191,9 @@ button, input, a { font-family: inherit; }
 .layer--chips { z-index: 2; }
 .layer--nodes { z-index: 2; }
 .layer--labels { z-index: 2; pointer-events: none; }
+/* 隠れていた経路線（オーバーレイ）と反応名ラベル。ラベルは常に最前面でクリック可能 */
+.layer--focus-routes { z-index: 5; overflow: visible; pointer-events: none; }
+.layer--focus-labels { z-index: 10; overflow: visible; pointer-events: none; }
 
 /* ---------------- islands ---------------- */
 .island {
@@ -315,6 +318,111 @@ button, input, a { font-family: inherit; }
 .chip--to-sugar { --chip-cross: #b0598f; --chip-cross-soft: rgba(176, 89, 143, 0.1); }
 .chip--to-amino { --chip-cross: #5f72b8; --chip-cross-soft: rgba(95, 114, 184, 0.1); }
 .chip--to-polymer { --chip-cross: #4a8a6b; --chip-cross-soft: rgba(74, 138, 107, 0.1); }
+
+/* ノード直下の方向付き接続サマリーピル（1 ノード最大 2 個・省略なし） */
+.chip-group {
+  position: absolute; display: flex; flex-wrap: wrap; gap: 3px 4px;
+  align-items: flex-start; pointer-events: none;
+}
+.chip-group.is-hidden { display: none; }
+.chip-group.is-active .chip-pill { border-color: var(--focus); }
+.chip-pill {
+  position: relative; display: inline-flex; align-items: center; gap: 3px;
+  max-width: 100%; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surf); color: var(--muted);
+  font-size: 9.5px; font-weight: 700; line-height: 1.5; white-space: nowrap;
+  box-shadow: 0 1px 1px rgba(20, 24, 28, 0.05); cursor: pointer; pointer-events: auto;
+}
+.chip-pill__text { white-space: nowrap; }
+.chip-pill__arrow { font-size: 10px; line-height: 1; }
+/* 入口（受け取る）: 青系破線 */
+.chip-pill--in {
+  border: 1.5px dashed #1f7ab8; color: #1f5f8f; background: rgba(31, 122, 184, 0.08);
+}
+.chip-pill--in .chip-pill__arrow { color: #1f7ab8; }
+/* 出口・他経路: オレンジ系 */
+.chip-pill--out {
+  border: 1.5px solid #d96b27; color: #9a4b16; background: rgba(217, 107, 39, 0.08);
+}
+.chip-pill--out .chip-pill__arrow { color: #d96b27; }
+.chip-pill:hover { box-shadow: 0 0 0 2px var(--accent-soft); }
+.chip-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chip__no--aliphatic { background: #3a7f9c; }
+.chip__no--aromatic { background: #9c6a3a; }
+.chip__no--lipid { background: #7d8f3f; }
+.chip__no--sugar { background: #b0598f; }
+.chip__no--amino { background: #5f72b8; }
+.chip__no--polymer { background: #4a8a6b; }
+
+/* ---------------- focus（関連経路・関連物質の強調） ---------------- */
+.focus-route-group { cursor: pointer; }
+.focus-route {
+  fill: none; stroke-width: 3; stroke-linecap: round;
+  vector-effect: non-scaling-stroke; pointer-events: none;
+}
+.focus-route--in { stroke: #1f7ab8; filter: drop-shadow(0 0 2px rgba(31, 122, 184, 0.35)); }
+.focus-route--out { stroke: #d96b27; filter: drop-shadow(0 0 2px rgba(217, 107, 39, 0.35)); }
+.focus-route--acad { stroke: #7a4bb8; stroke-dasharray: 8 5; }
+.focus-route__hit {
+  fill: none; stroke: transparent; stroke-width: 18;
+  vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer;
+}
+.focus-pill {
+  position: absolute; display: inline-flex; align-items: center; justify-content: center;
+  padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  transform: translate(-50%, -50%) scale(var(--focus-inv, 1)); transform-origin: center;
+  font-size: 10.5px; font-weight: 800; line-height: 1.4; cursor: pointer;
+  pointer-events: auto; box-shadow: 0 1px 3px rgba(20, 24, 28, 0.18);
+}
+.focus-pill--in { border: 1.5px solid #1f7ab8; color: #134a6e; background: #eaf4fb; }
+.focus-pill--out { border: 1.5px solid #d96b27; color: #7d3a0d; background: #fdf1e7; }
+.focus-pill--acad { border: 1.5px dashed #7a4bb8; color: #4c2b7a; background: #f4effb; }
+.focus-pill:hover { box-shadow: 0 0 0 2px var(--accent-soft); }
+.focus-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* 中心ノード・関連ノードの方向別強調 */
+.node.is-active { z-index: 8; }
+.node.is-rel-in { border: 2px solid #1f7ab8; z-index: 6; }
+.node.is-rel-out { border: 2px solid #d96b27; z-index: 6; }
+.node.is-rel-both {
+  border: 2px solid #2a9d8f; box-shadow: 0 0 0 2px rgba(42, 157, 143, 0.3); z-index: 6;
+}
+.node__dir {
+  position: absolute; left: 50%; top: -11px;
+  transform: translateX(-50%) scale(var(--focus-ui-inv, 1)); transform-origin: center bottom;
+  padding: 1px 5px; border-radius: 999px; white-space: nowrap;
+  font-size: 9px; font-weight: 800; line-height: 1.4; color: #fff;
+  background: #1f7ab8; pointer-events: none;
+}
+.node__dir--out { background: #d96b27; }
+.node__dir--both { background: #2a9d8f; }
+
+/* 無関係な要素をトーンダウン（クリックは可能なまま） */
+.world.has-focus .node:not(.is-active):not(.is-rel-in):not(.is-rel-out):not(.is-rel-both),
+.world.has-focus .chip-group:not(.is-active),
+.world.has-focus .elabel:not(.is-rel-in):not(.is-rel-out),
+.world.has-focus .wire:not(.is-rel-in):not(.is-rel-out) {
+  opacity: 0.22;
+}
+.world.has-focus .wire.is-rel-in .wire__line { stroke: #1f7ab8; stroke-width: 3; }
+.world.has-focus .wire.is-rel-out .wire__line { stroke: #d96b27; stroke-width: 3; }
+.world.has-focus .elabel.is-rel-in { border-color: #1f7ab8; color: #134a6e; background: #eaf4fb; }
+.world.has-focus .elabel.is-rel-out { border-color: #d96b27; color: #7d3a0d; background: #fdf1e7; }
+
+/* 俯瞰ズームでも関連ノード名・方向バッジ・強調ラベルはくっきり読める */
+.world.is-lod-min .chip-group { display: none; }
+.world.is-lod-min .elabel.is-rel-in,
+.world.is-lod-min .elabel.is-rel-out { display: block; }
+.world.is-lod-min.has-focus .node.is-active .node__name,
+.world.is-lod-min.has-focus .node.is-rel-in .node__name,
+.world.is-lod-min.has-focus .node.is-rel-out .node__name,
+.world.is-lod-min.has-focus .node.is-rel-both .node__name {
+  /* ノード幅からはみ出さないよう折り返し、隣接ノード名と重ならない大きさに収める */
+  font-size: 22px; white-space: normal; max-width: 100%; overflow: hidden; text-overflow: clip;
+  transform: none; line-height: 1.1;
+  background: var(--nd-bg); border-radius: 4px; padding: 0 3px;
+}
+.world.is-lod-min.has-focus .node__dir { display: inline-flex; font-size: 9px; }
 
 /* ---------------- card ---------------- */
 .card {

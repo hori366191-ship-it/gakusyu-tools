@@ -16,7 +16,7 @@
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var LOD_SCALE = 0.34;
   var VIEW_MARGIN = 240;
-  var MIN_K = 0.1, MAX_K = 2.4;
+  var MIN_K = 0.08, MAX_K = 2.4;
   var DRAG_THRESHOLD = 5;
   var FOCUS_PARAM_MAX = 256;
   var ACADEMIC_LAYOUT_VERSION = 2;
@@ -28,6 +28,8 @@
   var nodesEl = document.getElementById('nodes');
   var labelsEl = document.getElementById('labels');
   var chipsEl = document.getElementById('chips');
+  var focusRoutesEl = document.getElementById('focus-routes');
+  var focusLabelsEl = document.getElementById('focus-labels');
   var cardEl = document.getElementById('card');
   var drawerEl = document.getElementById('drawer');
   var searchEl = document.getElementById('search');
@@ -102,7 +104,9 @@
   var svgCache = Object.create(null);
   var nodeEls = Object.create(null);
   var edgeEls = Object.create(null);
-  var chipEls = Object.create(null);
+  var chipGroupEls = Object.create(null);
+  var chipPillEls = Object.create(null);
+  var chipsByOwner = Object.create(null);
   var labelEls = Object.create(null);
   var returnFocus = null;
   var eqDialogOpener = null;
@@ -137,6 +141,7 @@
   var specialLayout = { class: null, aromatic: null };
   var bandTop = MAP.meta.worldH + 70;
   var extendedWorldH = MAP.meta.worldH;
+  var extendedWorldW = MAP.meta.worldW;
 
   /* ドラッグ直後の 1 クリックだけを確実に抑止するガード（5px 未満のタップは通常のクリック） */
   var suppressTimer = null;
@@ -453,13 +458,24 @@
     el.addEventListener('click', function (ev) {
       ev.stopPropagation();
       returnFocus = el;
-      selectNode(n.id);
+      // 別の物質を選択中なら、強調された関連ノードへの移動として履歴を積む
+      if (state.selectedKind === 'compound' && state.selectedId && state.selectedId !== n.id &&
+          nodeById.has(state.selectedId)) {
+        jumpToNode(n.id, { fromId: state.selectedId });
+      } else {
+        selectNode(n.id);
+      }
     });
     el.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
         ev.preventDefault();
         returnFocus = el;
-        selectNode(n.id);
+        if (state.selectedKind === 'compound' && state.selectedId && state.selectedId !== n.id &&
+            nodeById.has(state.selectedId)) {
+          jumpToNode(n.id, { fromId: state.selectedId });
+        } else {
+          selectNode(n.id);
+        }
       }
     });
     nodesEl.appendChild(el);
@@ -516,37 +532,139 @@
     }
   });
 
+  /* ------------------------------------------------------------------
+   * ジャンプチップ（ノード直下の方向付き接続サマリーピル）
+   * 80 件のチップデータはそのまま保持し、描画だけを 1 ノード最大 2 個へ集約する。
+   * - 入口ピル（direction === 'in'）: 青系破線
+   * - 出口・他経路ピル（それ以外）: オレンジ系
+   * 文字は省略せず、収まらない場合は件数表現＋ツールチップで全文を示す。
+   * ------------------------------------------------------------------ */
+  var reactionTypeById = Object.create(null);
+  if (DATA && Array.isArray(DATA.reactions)) {
+    DATA.reactions.forEach(function (r) { reactionTypeById[r.id] = r.typeLabel || r.type || ''; });
+  }
+  if (A && Array.isArray(A.reactions)) {
+    A.reactions.forEach(function (r) { reactionTypeById[r.id] = r.typeLabel || r.type || ''; });
+  }
   MAP.chips.forEach(function (c) {
+    (chipsByOwner[c.from] || (chipsByOwner[c.from] = [])).push(c);
+  });
+
+  var CHIP_PILL_NAME_MAX = 10;
+
+  function chipPartnerId(c) { return c.targetId || null; }
+  function chipPartnerIsland(c) {
+    var tgt = chipPartnerId(c) ? nodeById.get(c.targetId) : null;
+    return (tgt && tgt.island) || c.targetIsland || null;
+  }
+  function chipPartnerLabel(c) {
+    if (!c.targetId) return 'アミノ酸類';
+    var ci = compInfo.get(c.targetId);
+    return ci ? (ci.label || ci.name || c.targetId) : c.targetId;
+  }
+  function uniqueChipIslands(list) {
+    var seen = Object.create(null), out = [];
+    list.forEach(function (c) {
+      var isl = chipPartnerIsland(c);
+      if (!isl || seen[isl]) return;
+      seen[isl] = true;
+      out.push(isl);
+    });
+    return out;
+  }
+  function chipIslandDot(isl) {
+    var dot = document.createElement('span');
+    dot.className = 'chip__no chip__no--' + isl;
+    dot.setAttribute('aria-hidden', 'true');
+    dot.textContent = islandNo(isl);
+    return dot;
+  }
+
+  /* ピル全体のツールチップ（相手・反応名を省略せずに列挙する） */
+  function chipPillTitle(ownerId, dir, list) {
+    var owner = compInfo.get(ownerId);
+    var ownerLabel = owner ? (owner.name || owner.label) : ownerId;
+    var detail = list.map(function (c) {
+      var isl = chipPartnerIsland(c);
+      var rx = (c.reactionIds || []).map(function (rid) { return reactionTypeById[rid]; }).filter(Boolean);
+      return (dir === 'in' ? '← ' : '→ ') + (isl ? islandNo(isl) + ' ' : '') +
+        chipPartnerLabel(c) + (rx.length ? '（' + rx.join('・') + '）' : '');
+    });
+    var head = dir === 'in'
+      ? ownerLabel + 'への入口（' + list.length + '件）'
+      : ownerLabel + 'から他への経路（' + list.length + '件）';
+    return head + '：' + detail.join('／');
+  }
+
+  function buildChipPill(ownerId, dir, list) {
     var el = document.createElement('button');
     el.type = 'button';
-    el.className = 'chip chip--' + c.tier +
-      (c.isCrossIsland ? ' chip--cross' : '') +
-      (c.targetIsland ? ' chip--to-' + c.targetIsland : '') +
-      (c.direction === 'in' ? ' chip--in' : '');
-    el.style.left = c.x + 'px';
-    el.style.top = c.y + 'px';
-    el.style.width = c.w + 'px';
-    el.style.height = c.h + 'px';
-    if (c.isCrossIsland && c.targetIsland) {
-      var no = document.createElement('span');
-      no.className = 'chip__no';
-      no.setAttribute('aria-hidden', 'true');
-      no.textContent = islandNo(c.targetIsland);
-      el.appendChild(no);
-    }
+    el.className = 'chip-pill chip-pill--' + dir;
+    el.setAttribute('data-chip-owner', ownerId);
+    el.setAttribute('data-chip-dir', dir);
+
+    var arrow = document.createElement('span');
+    arrow.className = 'chip-pill__arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = dir === 'in' ? '↙' : '↗';
+    el.appendChild(arrow);
+
     var txt = document.createElement('span');
-    txt.className = 'chip__text';
-    txt.textContent = c.label;
+    txt.className = 'chip-pill__text';
+
+    if (list.length === 1) {
+      var c = list[0];
+      var isl = chipPartnerIsland(c);
+      var label = chipPartnerLabel(c);
+      var no = isl ? islandNo(isl) : '';
+      if (label.length > CHIP_PILL_NAME_MAX) {
+        // 長い相手名はぶつ切りにせず、方向と件数で示してツールチップに全文を残す
+        txt.textContent = dir === 'in' ? no + 'から 1件' : no + 'へ 1件';
+      } else {
+        txt.textContent = dir === 'in' ? no + label + 'から' : no + label;
+      }
+    } else {
+      txt.textContent = dir === 'in' ? '入口 ' + list.length + '件' : '他経路 ' + list.length + '件';
+    }
     el.appendChild(txt);
-    el.title = chipTitle(c);
-    el.setAttribute('aria-label', chipTitle(c));
+
+    if (list.length > 1) {
+      uniqueChipIslands(list).forEach(function (i) { el.appendChild(chipIslandDot(i)); });
+    }
+
+    var title = chipPillTitle(ownerId, dir, list);
+    el.title = title;
+    el.setAttribute('aria-label', title);
     el.addEventListener('click', function (ev) {
       ev.stopPropagation();
       returnFocus = el;
-      activateChip(c);
+      // まずつながり全体（隠れていた経路線と関連物質）を強調して俯瞰表示する
+      selectNode(ownerId);
     });
-    chipsEl.appendChild(el);
-    chipEls[c.id] = el;
+    return el;
+  }
+
+  Object.keys(chipsByOwner).forEach(function (ownerId) {
+    var n = nodeById.get(ownerId);
+    if (!n) return;
+    var list = chipsByOwner[ownerId];
+    var group = document.createElement('div');
+    group.className = 'chip-group';
+    group.setAttribute('data-chip-group', ownerId);
+    group.style.left = n.x + 'px';
+    group.style.top = (n.y + n.h + 4) + 'px';
+    group.style.width = n.w + 'px';
+    [['in', function (c) { return c.direction === 'in'; }],
+      ['out', function (c) { return c.direction !== 'in'; }]].forEach(function (pair) {
+      var dir = pair[0];
+      var members = list.filter(pair[1]);
+      if (!members.length) return;
+      var pill = buildChipPill(ownerId, dir, members);
+      group.appendChild(pill);
+      chipPillEls[ownerId + ':' + dir] = { el: pill, ownerId: ownerId, dir: dir, chips: members };
+    });
+    chipsEl.appendChild(group);
+    chipGroupEls[ownerId] = group;
   });
 
   function chipTitle(c) {
@@ -606,6 +724,8 @@
     specialSvg.style.height = bandH + 'px';
     specialSvg.style.top = bandTop + 'px';
     extendedWorldH = bandTop + bandH;
+    // 一般図＋芳香族図の帯幅もワールド幅として追跡し、パンの境界計算に使う
+    extendedWorldW = Math.max(MAP.meta.worldW, bandW);
 
     if (cm && cmFrame) {
       specialLayout['class'] = { x: classX, y: bandTop, w: cmFrame.w, h: cmFrame.h };
@@ -956,9 +1076,9 @@
       edgeEls[e.id].classList.toggle('is-hidden', !ok);
       if (labelEls[e.id]) labelEls[e.id].classList.toggle('is-hidden', !ok);
     });
-    MAP.chips.forEach(function (c) {
-      var ok = visible.has(c.from) && (!c.targetId || visible.has(c.targetId) || state.mode === 'all');
-      chipEls[c.id].classList.toggle('is-hidden', !ok);
+    // 表示中ノードに紐づく接続ピルだけを表示する
+    Object.keys(chipGroupEls).forEach(function (ownerId) {
+      chipGroupEls[ownerId].classList.toggle('is-hidden', !visible.has(ownerId));
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-act^="mode-"]'), function (btn) {
       btn.classList.toggle('is-active', btn.dataset.act === 'mode-' + state.mode);
@@ -998,6 +1118,12 @@
   function applyTransform() {
     world.style.transform = 'translate(' + state.tx + 'px,' + state.ty + 'px) scale(' + state.k + ')';
     world.classList.toggle('is-lod-min', state.k < LOD_SCALE);
+    // 反応名ピルは画面一定サイズ（俯瞰でも読める）、
+    // ノード名・方向バッジは控えめに拡大して隣接ノードとの重なりを抑える
+    var inv = Math.min(20, Math.max(1, 1 / (state.k || 1)));
+    var uiInv = Math.min(2.2, Math.max(1, 0.42 / (state.k || 1)));
+    world.style.setProperty('--focus-inv', String(inv));
+    world.style.setProperty('--focus-ui-inv', String(uiInv));
     updateLOD();
     scheduleViewBadge();
   }
@@ -1028,17 +1154,40 @@
     });
   }
 
+  /* 純粋な座標クランプ。
+   * 地図が画面内に keep（最低 120px または地図の半分）だけ残っていれば、
+   * ユーザーが置いた位置をそのまま保持する。全画面表示だからと中央へ引き戻さない。
+   * rightPad はデスクトップの詳細カード（372 + 28 = 400px）を避けて右端を左へ寄せる余裕。 */
+  function clampWithin(k, tx, ty, rect, worldW, worldH) {
+    var w = worldW * k;
+    var h = worldH * k;
+    var keep = Math.min(120, w * 0.5);
+    var keepH = Math.min(120, h * 0.5);
+    var rightPad = (window.innerWidth > 760) ? 400 : 0;
+    var minTx = Math.min(keep - w, (rect.width - rightPad) - w);
+    var maxTx = rect.width - keep;
+    var minTy = keepH - h;
+    var maxTy = rect.height - keepH;
+    if (minTx > maxTx) { var t = (minTx + maxTx) / 2; minTx = t; maxTx = t; }
+    if (minTy > maxTy) { var u = (minTy + maxTy) / 2; minTy = u; maxTy = u; }
+    return {
+      k: k,
+      tx: Math.max(minTx, Math.min(maxTx, tx)),
+      ty: Math.max(minTy, Math.min(maxTy, ty))
+    };
+  }
+
+  /* 現在のビューをワールド寸法（特別図の帯を含む）で丸める */
+  function clampCoords(k, tx, ty, rectOverride) {
+    var rect = rectOverride || stage.getBoundingClientRect();
+    var worldW = Math.max(MAP.meta.worldW, extendedWorldW);
+    var worldH = Math.max(MAP.meta.worldH, extendedWorldH);
+    return clampWithin(k, tx, ty, rect, worldW, worldH);
+  }
+
   function clampView() {
-    var rect = stage.getBoundingClientRect();
-    var viewW = MAP.meta.worldW;
-    var viewH = Math.max(MAP.meta.worldH, extendedWorldH);
-    var w = viewW * state.k;
-    var h = viewH * state.k;
-    var margin = 160;
-    if (w <= rect.width) state.tx = (rect.width - w) / 2;
-    else state.tx = Math.min(margin, Math.max(rect.width - w - margin, state.tx));
-    if (h <= rect.height) state.ty = (rect.height - h) / 2;
-    else state.ty = Math.min(margin, Math.max(rect.height - h - margin, state.ty));
+    var c = clampCoords(state.k, state.tx, state.ty);
+    state.k = c.k; state.tx = c.tx; state.ty = c.ty;
   }
 
   function fitRect(x, y, w, h, pad) {
@@ -1058,9 +1207,10 @@
   }
   function animateTo(target, ms) {
     cancelAnim();
+    // 補間の前に目標値を丸めておく（完了フレームでのガクッとした引き戻しを無くす）
+    var dest = clampCoords(target.k, target.tx, target.ty);
     if (prefersReduce()) {
-      state.k = target.k; state.tx = target.tx; state.ty = target.ty;
-      clampView();
+      state.k = dest.k; state.tx = dest.tx; state.ty = dest.ty;
       applyTransform();
       return;
     }
@@ -1070,12 +1220,12 @@
     function step(now) {
       var p = Math.min(1, (now - t0) / ms);
       var e = p < 0.5 ? 2 * p * p : -1 + (4 - 2 * p) * p;
-      state.k = from.k + (target.k - from.k) * e;
-      state.tx = from.tx + (target.tx - from.tx) * e;
-      state.ty = from.ty + (target.ty - from.ty) * e;
+      state.k = from.k + (dest.k - from.k) * e;
+      state.tx = from.tx + (dest.tx - from.tx) * e;
+      state.ty = from.ty + (dest.ty - from.ty) * e;
       applyTransform();
       if (p < 1) anim = requestAnimationFrame(step);
-      else { anim = null; clampView(); applyTransform(); }
+      else { anim = null; applyTransform(); }
     }
     anim = requestAnimationFrame(step);
   }
@@ -1103,9 +1253,13 @@
     var n = nodeById.get(id);
     if (!n) return;
     if (state.mode === 'primary' && !nodeVisible(n)) setMode('all', true);
-    var k = Math.max(0.52, Math.min(1.1, state.k));
-    var c = stageCenter(true);
-    animateTo({ k: k, tx: c.cx - (n.x + n.w / 2) * k, ty: c.cy - (n.y + n.h / 2) * k }, 320);
+    // 単体を拡大するのは「この物質へズーム」を明示したときだけ。
+    // それ以外は selectNode 側でつながり全体の俯瞰フィットを行う。
+    if (opts && opts.fitNetwork === false) {
+      var k = Math.max(0.62, Math.min(1.1, state.k));
+      var c = stageCenter(true);
+      animateTo({ k: k, tx: c.cx - (n.x + n.w / 2) * k, ty: c.cy - (n.y + n.h / 2) * k }, 320);
+    }
     selectNode(id, opts);
   }
 
@@ -1302,7 +1456,7 @@
     }
     /* 選択開始の抑止。クリック可能な要素では click を壊さないよう触らない */
     if (ev.cancelable && !(ev.target.closest && ev.target.closest(
-      '.node, .chip, .wire, .elabel, .classmap__node-group, .classmap__edge-group, .aromap__node-group, .aromap__edge-group'))) {
+      '.node, .chip, .chip-pill, .wire, .elabel, .focus-route-group, .focus-pill, .classmap__node-group, .classmap__edge-group, .aromap__node-group, .aromap__edge-group'))) {
       ev.preventDefault();
     }
   });
@@ -1325,6 +1479,9 @@
       state.k = k;
       state.tx = cx - wx * k;
       state.ty = cy - wy * k;
+      // ピンチ中も毎フレーム丸める（手を離した瞬間に位置が飛ばない）
+      var cc = clampCoords(state.k, state.tx, state.ty);
+      state.tx = cc.tx; state.ty = cc.ty;
       applyTransform();
       return;
     }
@@ -1341,6 +1498,9 @@
     }
     state.tx = pan.tx + mx;
     state.ty = pan.ty + my;
+    // パン中も毎フレーム丸める（pointerup で後から位置を飛ばさない）
+    var pc = clampCoords(state.k, state.tx, state.ty);
+    state.tx = pc.tx; state.ty = pc.ty;
     applyTransform();
   });
 
@@ -1349,22 +1509,29 @@
     pointers.delete(ev.pointerId);
     try { stage.releasePointerCapture(ev.pointerId); } catch (e) { /* noop */ }
     if (wasPan && wasPan.moved) {
+      // 位置は pointermove で既に丸めてあるため、ここでは何もしない（後出し引き戻しの撤廃）
       suppressClick();
-      clampView();
-      applyTransform();
     }
-    if (pinch) { clampView(); applyTransform(); }
     pan = null;
     if (pointers.size < 2) pinch = null;
     if (!pointers.size) stage.classList.remove('is-dragging');
   }
   stage.addEventListener('pointerup', endPointer);
   stage.addEventListener('pointercancel', endPointer);
+  // ブラウザ都合でキャプチャが失われたときも、pointers に古いポインタを残さない
+  stage.addEventListener('lostpointercapture', endPointer);
   stage.addEventListener('dblclick', function (ev) {
     if (isUiTarget(ev.target)) return;
-    if (ev.target.closest('.node, .chip, .wire, .classmap__node-group, .classmap__edge-group, .aromap__node-group, .aromap__edge-group')) return;
+    if (ev.target.closest('.node, .chip, .chip-pill, .wire, .elabel, .classmap__node-group, .classmap__edge-group, .aromap__node-group, .aromap__edge-group, .focus-route-group, .focus-pill')) return;
     var r = stage.getBoundingClientRect();
     zoomBy(1.35, ev.clientX - r.left, ev.clientY - r.top);
+  });
+
+  // ドラッグなしの空クリックで選択解除（フォーカス・方向バッジ・経路線もすべて消す）
+  stage.addEventListener('click', function (ev) {
+    if (isUiTarget(ev.target)) return;
+    if (ev.target.closest('.node, .chip, .chip-pill, .wire, .elabel, .classmap__node-group, .classmap__edge-group, .aromap__node-group, .aromap__edge-group, .focus-route-group, .focus-pill, .special-maps, .academic-overlay')) return;
+    if (cardEl && !cardEl.hidden) closeCard(true);
   });
 
   window.addEventListener('resize', function () { clampView(); applyTransform(); });
@@ -1472,6 +1639,7 @@
     state.selectedKind = null;
     previewReaction = null;
     clearHighlight();
+    clearFocusNetwork();
     clearSpecialSelection();
     renderAcademicOverlay(null);
     if (restore !== false && returnFocus && document.contains(returnFocus) && returnFocus.focus) {
@@ -1487,11 +1655,420 @@
     MAP.edges.forEach(function (e) {
       edgeEls[e.id].classList.toggle('is-active', e.id === edgeId || (nodeId && (e.from === nodeId || e.to === nodeId)));
     });
-    MAP.chips.forEach(function (c) {
-      chipEls[c.id].classList.toggle('is-active', nodeId && (c.from === nodeId || c.targetId === nodeId));
+    Object.keys(chipPillEls).forEach(function (key) {
+      var pill = chipPillEls[key];
+      pill.el.classList.toggle('is-active', !!nodeId && pill.ownerId === nodeId);
+    });
+    Object.keys(chipGroupEls).forEach(function (ownerId) {
+      chipGroupEls[ownerId].classList.toggle('is-active', ownerId === nodeId);
     });
   }
   function clearHighlight() { highlight(null, null); }
+
+  /* ------------------------------------------------------------------
+   * フォーカス（隠れていた経路線・関連物質の強調＋俯瞰フィット）
+   * ------------------------------------------------------------------ */
+  var focusInfo = null;
+  /* 既に配置した反応名ピルの位置（並行経路のラベル衝突を避けるために保持） */
+  var focusLabelPoints = [];
+  var focusLabelRecords = [];
+  var FOCUS_LABEL_MIN_GAP = 78; // スクリーン換算の最小間隔(px)
+  var FOCUS_LABEL_CLEARANCE = 6; // ピル同士の最小すき間(px)
+  var FOCUS_LABEL_T = [0.5, 0.38, 0.62, 0.3, 0.7, 0.44, 0.56];
+
+  function quadraticPoint(p1, cp, p2, t) {
+    var mt = 1 - t;
+    return {
+      x: mt * mt * p1.x + 2 * mt * t * cp.x + t * t * p2.x,
+      y: mt * mt * p1.y + 2 * mt * t * cp.y + t * t * p2.y
+    };
+  }
+
+  /* ベジェ上の t 候補を順に試し、既存ラベルから最も離れた位置を選ぶ。
+   * 距離はスクリーン換算し、ピル幅の半分同士＋すき間を確保できる候補を優先する。 */
+  function pickFocusLabelPoint(p1, cp, p2, kOverride, width) {
+    var k = kOverride || state.k || 1;
+    var half = (width || 60) / 2;
+    var best = null, bestScore = -Infinity, bestT = FOCUS_LABEL_T[0];
+    for (var i = 0; i < FOCUS_LABEL_T.length; i++) {
+      var t = FOCUS_LABEL_T[i];
+      var pt = quadraticPoint(p1, cp, p2, t);
+      var score = Infinity;
+      for (var j = 0; j < focusLabelPoints.length; j++) {
+        var other = focusLabelPoints[j];
+        var dx = pt.x - other.x;
+        var dy = pt.y - other.y;
+        var d = Math.sqrt(dx * dx + dy * dy) * k;
+        var need = Math.max(FOCUS_LABEL_MIN_GAP, half + (other.w || 60) / 2);
+        if (d - need < score) score = d - need;
+      }
+      if (score >= FOCUS_LABEL_CLEARANCE) { best = pt; bestScore = score; bestT = t; break; }
+      if (score > bestScore) { bestScore = score; best = pt; bestT = t; }
+    }
+    focusLabelPoints.push({ x: best.x, y: best.y, w: width || 60 });
+    return { x: best.x, y: best.y, t: bestT, score: bestScore, index: focusLabelPoints.length - 1 };
+  }
+
+  /* 最終的なズーム倍率でラベル位置を再計算する（パララックスのない正確な画面距離で判定） */
+  function layoutFocusLabels(k) {
+    focusLabelPoints = [];
+    focusLabelRecords.forEach(function (rec, idx) {
+      var box = rec.el.getBoundingClientRect ? rec.el.getBoundingClientRect() : null;
+      var width = box && box.width ? box.width : rec.el.offsetWidth || 60;
+      var spot = pickFocusLabelPoint(rec.p1, rec.cp, rec.p2, k, width);
+      var x = spot.x, y = spot.y;
+      // t 候補だけでは足りないときは、ベジェの法線方向へ少しずらして重なりを逃がす
+      if (spot.score < FOCUS_LABEL_CLEARANCE && focusLabelRecords.length > 1) {
+        var t = spot.t;
+        var tx = 2 * (1 - t) * (rec.cp.x - rec.p1.x) + 2 * t * (rec.p2.x - rec.cp.x);
+        var ty = 2 * (1 - t) * (rec.cp.y - rec.p1.y) + 2 * t * (rec.p2.y - rec.cp.y);
+        var len = Math.sqrt(tx * tx + ty * ty) || 1;
+        var shift = Math.min(40, FOCUS_LABEL_CLEARANCE - spot.score) / (k || 1);
+        var sign = idx % 2 ? -1 : 1;
+        x += (-ty / len) * shift * sign;
+        y += (tx / len) * shift * sign;
+        focusLabelPoints[spot.index] = { x: x, y: y, w: width };
+      }
+      rec.el.style.left = x + 'px';
+      rec.el.style.top = y + 'px';
+    });
+  }
+
+  function focusMarkerDefs() {
+    if (!focusRoutesEl || focusRoutesEl.querySelector('defs')) return;
+    var defs = document.createElementNS(SVG_NS, 'defs');
+    [['focus-arrow-in', '#1f7ab8'], ['focus-arrow-out', '#d96b27'], ['focus-arrow-acad', '#7a4bb8']]
+      .forEach(function (pair) {
+        var marker = document.createElementNS(SVG_NS, 'marker');
+        marker.setAttribute('id', pair[0]);
+        marker.setAttribute('viewBox', '0 0 10 10');
+        marker.setAttribute('refX', '9');
+        marker.setAttribute('refY', '5');
+        marker.setAttribute('markerWidth', '8');
+        marker.setAttribute('markerHeight', '8');
+        marker.setAttribute('orient', 'auto-start-reverse');
+        var p = document.createElementNS(SVG_NS, 'path');
+        p.setAttribute('d', 'M0,0 L10,5 L0,10 z');
+        p.setAttribute('fill', pair[1]);
+        marker.appendChild(p);
+        defs.appendChild(marker);
+      });
+    focusRoutesEl.appendChild(defs);
+  }
+
+  /* ノードの中心から相手方向を見たときの、枠外周との交点 */
+  function nodeBorderPoint(from, to) {
+    var cx = from.x + from.w / 2, cy = from.y + from.h / 2;
+    var tx = to.x + to.w / 2, ty = to.y + to.h / 2;
+    var dx = tx - cx, dy = ty - cy;
+    if (!dx && !dy) return { x: cx, y: cy };
+    var sx = dx ? (from.w / 2) / Math.abs(dx) : Infinity;
+    var sy = dy ? (from.h / 2) / Math.abs(dy) : Infinity;
+    var s = Math.min(sx, sy);
+    return { x: cx + dx * s, y: cy + dy * s };
+  }
+
+  function newBounds() { return { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }; }
+  function expandBounds(b, x, y) {
+    if (!b) return;
+    if (x < b.minX) b.minX = x;
+    if (y < b.minY) b.minY = y;
+    if (x > b.maxX) b.maxX = x;
+    if (y > b.maxY) b.maxY = y;
+  }
+  function expandBoundsWithNode(b, id) {
+    var n = nodeById.get(id);
+    if (!n) return;
+    expandBounds(b, n.x, n.y);
+    expandBounds(b, n.x + n.w, n.y + n.h);
+  }
+
+  function nodeDirBadge(dir) {
+    var badge = document.createElement('span');
+    badge.className = 'node__dir node__dir--' + dir;
+    badge.setAttribute('aria-hidden', 'true');
+    badge.textContent = dir === 'in' ? '← 原料' : dir === 'out' ? '生成 →' : '⇄ 原料・生成';
+    return badge;
+  }
+
+  function markRelatedNode(id, dir) {
+    var ref = nodeEls[id];
+    if (!ref) return;
+    ref.el.classList.remove('is-rel-in', 'is-rel-out', 'is-rel-both');
+    ref.el.classList.add('is-rel-' + dir);
+    var old = ref.el.querySelector('.node__dir');
+    if (old) old.remove();
+    ref.el.appendChild(nodeDirBadge(dir));
+  }
+
+  /* 対象物質の関連反応を向き別に集約する（対向の相手ノード ID ごとに反応 ID を保持） */
+  function collectFocusRelations(nodeId) {
+    var rel = { in: Object.create(null), out: Object.create(null) };
+    function add(bucket, partnerId, rid) {
+      (bucket[partnerId] || (bucket[partnerId] = [])).push(rid);
+    }
+    activeIncoming(nodeId).forEach(function (r) {
+      (r.substrates || []).forEach(function (sid) {
+        if (sid === nodeId || !nodeById.has(sid)) return;
+        add(rel.in, sid, r.id);
+      });
+    });
+    activeOutgoing(nodeId).forEach(function (r) {
+      (r.products || []).forEach(function (pid) {
+        if (pid === nodeId || !nodeById.has(pid)) return;
+        add(rel.out, pid, r.id);
+      });
+    });
+    return rel;
+  }
+
+  function focusRouteReactionNames(rids) {
+    var seen = Object.create(null), names = [];
+    rids.forEach(function (rid) {
+      var label = reactionTypeById[rid] || '';
+      if (!label || seen[label]) return;
+      seen[label] = true;
+      names.push(label);
+    });
+    return names;
+  }
+
+  /* 実線エッジに存在しない経路を、外周交点から弓なりカーブで描く */
+  function drawFocusRoute(selectedId, partnerId, dir, rids, bendIndex, both) {
+    var a = nodeById.get(selectedId);
+    var b = nodeById.get(partnerId);
+    if (!a || !b || !focusRoutesEl) return null;
+    var fromNode = dir === 'in' ? b : a;
+    var toNode = dir === 'in' ? a : b;
+    var p1 = nodeBorderPoint(fromNode, toNode);
+    var p2 = nodeBorderPoint(toNode, fromNode);
+    var mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    var nx = -(p2.y - p1.y), ny = (p2.x - p1.x);
+    var len = Math.sqrt(nx * nx + ny * ny) || 1;
+    nx /= len; ny /= len;
+    var sign = dir === 'in' ? 1 : -1;
+    if (both) sign *= 0.5;
+    var bend = (34 + (bendIndex || 0) * 16) * sign;
+    var cx = mx + nx * bend, cy = my + ny * bend;
+
+    var names = focusRouteReactionNames(rids);
+    var hasAcademicOnly = rids.length > 0 && rids.every(function (rid) {
+      var r = findReaction(rid);
+      return !!(r && r.academic);
+    });
+    var kind = hasAcademicOnly ? 'acad' : dir;
+
+    var g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('class', 'focus-route-group focus-route-group--' + kind);
+    g.setAttribute('data-focus-partner', partnerId);
+    g.setAttribute('role', 'button');
+    g.setAttribute('tabindex', '0');
+    var label = names.length ? (names.length > 1 ? names[0] + ' ほか' + (names.length - 1) + '件' : names[0]) : '反応';
+    var title = (dir === 'in' ? '入口の経路：' : '出口の経路：') + names.join('／');
+    g.setAttribute('aria-label', title);
+    g.setAttribute('title', title);
+
+    var hit = document.createElementNS(SVG_NS, 'path');
+    hit.setAttribute('class', 'focus-route__hit');
+    hit.setAttribute('d', 'M ' + p1.x + ',' + p1.y + ' Q ' + cx + ',' + cy + ' ' + p2.x + ',' + p2.y);
+    g.appendChild(hit);
+
+    var path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('class', 'focus-route focus-route--' + kind);
+    path.setAttribute('d', 'M ' + p1.x + ',' + p1.y + ' Q ' + cx + ',' + cy + ' ' + p2.x + ',' + p2.y);
+    path.setAttribute('marker-end', 'url(#focus-arrow-' + kind + ')');
+    g.appendChild(path);
+
+    g.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      returnFocus = g;
+      selectReactionById(rids[0], partnerId);
+    });
+    g.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+        ev.preventDefault();
+        selectReactionById(rids[0], partnerId);
+      }
+    });
+    focusRoutesEl.appendChild(g);
+
+    // 反応名ピルはベジェ上の空いている位置を選んで置く（並行経路のラベル同士の衝突を避ける）
+    var spot = pickFocusLabelPoint(p1, { x: cx, y: cy }, p2, state.k, label.length * 7 + 14);
+    if (focusLabelsEl) {
+      var pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'focus-pill focus-pill--' + kind;
+      pill.style.left = spot.x + 'px';
+      pill.style.top = spot.y + 'px';
+      pill.setAttribute('data-focus-partner', partnerId);
+      pill.textContent = label;
+      pill.title = title;
+      pill.setAttribute('aria-label', title);
+      pill.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        returnFocus = pill;
+        selectReactionById(rids[0], partnerId);
+      });
+      focusLabelsEl.appendChild(pill);
+      focusLabelRecords.push({ el: pill, p1: p1, cp: { x: cx, y: cy }, p2: p2 });
+    }
+    return { points: [p1, { x: cx, y: cy }, p2] };
+  }
+
+  function clearFocusNetwork() {
+    if (!world) return;
+    world.classList.remove('has-focus');
+    Object.keys(nodeEls).forEach(function (id) {
+      nodeEls[id].el.classList.remove('is-rel-in', 'is-rel-out', 'is-rel-both');
+    });
+    MAP.edges.forEach(function (e) {
+      edgeEls[e.id].classList.remove('is-rel-in', 'is-rel-out');
+      if (labelEls[e.id]) labelEls[e.id].classList.remove('is-rel-in', 'is-rel-out');
+    });
+    Array.prototype.forEach.call(world.querySelectorAll('.node__dir'), function (b) { b.remove(); });
+    if (focusRoutesEl) while (focusRoutesEl.firstChild) focusRoutesEl.removeChild(focusRoutesEl.firstChild);
+    if (focusLabelsEl) focusLabelsEl.innerHTML = '';
+    focusLabelPoints = [];
+    focusLabelRecords = [];
+    focusInfo = null;
+  }
+
+  function renderFocusNetwork(nodeId) {
+    clearFocusNetwork();
+    if (!nodeId || !nodeById.has(nodeId)) return null;
+    var rel = collectFocusRelations(nodeId);
+    var partners = Object.keys(rel.in).concat(Object.keys(rel.out));
+    if (!partners.length) return null;
+
+    // 主要表示モードで隠れている相手は、つながりが見えるよう全体表示へ切り替える
+    if (state.mode === 'primary' && partners.some(function (pid) { return !nodeVisible(nodeById.get(pid)); })) {
+      setMode('all', true);
+    }
+
+    world.classList.add('has-focus');
+    var center = nodeEls[nodeId];
+    if (center) center.el.classList.add('is-active');
+
+    var both = Object.create(null);
+    Object.keys(rel.in).forEach(function (pid) { if (rel.out[pid]) both[pid] = true; });
+    partners.forEach(function (pid) {
+      markRelatedNode(pid, both[pid] ? 'both' : (rel.out[pid] ? 'out' : 'in'));
+    });
+
+    // 既存の実線エッジ・エッジラベルを向き別に強調する
+    MAP.edges.forEach(function (e) {
+      var cls = null;
+      if (e.to === nodeId) cls = 'is-rel-in';
+      else if (e.from === nodeId) cls = 'is-rel-out';
+      if (!cls) return;
+      edgeEls[e.id].classList.add(cls);
+      if (labelEls[e.id]) labelEls[e.id].classList.add(cls);
+    });
+
+    focusMarkerDefs();
+    var bounds = newBounds();
+    expandBoundsWithNode(bounds, nodeId);
+    partners.forEach(function (pid) { expandBoundsWithNode(bounds, pid); });
+
+    // 実線に無い経路だけをオーバーレイ曲線として追加する
+    var routes = [];
+    ['in', 'out'].forEach(function (dir) {
+      Object.keys(rel[dir]).forEach(function (pid, i) {
+        var covered = MAP.edges.some(function (e) {
+          return dir === 'in' ? (e.from === pid && e.to === nodeId) : (e.from === nodeId && e.to === pid);
+        });
+        if (covered) return;
+        var route = drawFocusRoute(nodeId, pid, dir, rel[dir][pid], i, !!both[pid]);
+        if (!route) return;
+        route.points.forEach(function (p) { expandBounds(bounds, p.x, p.y); });
+        routes.push(route);
+      });
+    });
+
+    // フィットしない場合でも、現在の倍率でラベルの衝突を避け直す
+    layoutFocusLabels(state.k);
+    focusInfo = { nodeId: nodeId, rel: rel, bounds: bounds, routes: routes };
+    return focusInfo;
+  }
+
+  /* 選択物質と関連経路がカードを避けて画面に収まるまで自動ズームアウトする */
+  function fitFocusedNetwork(nodeId, info) {
+    info = info || focusInfo;
+    if (!info || info.nodeId !== nodeId) return;
+    var b = info.bounds;
+    if (!isFinite(b.minX) || !isFinite(b.minY)) return;
+    var rect = stage.getBoundingClientRect();
+    var availW, availH;
+    if (window.innerWidth > 760) {
+      // 右の詳細カード（372 + 28 = 400px）を除いた可視領域
+      availW = Math.max(200, rect.width - 400);
+      availH = rect.height;
+    } else {
+      // モバイルは下側カードを避けて上側だけを使う
+      availW = rect.width;
+      availH = Math.max(160, rect.height * 0.44);
+    }
+    var pad = 56;
+    var w = Math.max(1, b.maxX - b.minX);
+    var h = Math.max(1, b.maxY - b.minY);
+    var k = Math.min((availW - pad * 2) / w, (availH - pad * 2) / h);
+    // 狭い範囲でも寄りすぎないよう上限 0.85、複数島にまたがる経路は MIN_K まで引いて収める
+    k = Math.max(MIN_K, Math.min(0.85, k));
+    var cx = (b.minX + b.maxX) / 2;
+    var cy = (b.minY + b.maxY) / 2;
+    // 目標倍率でラベル位置を決め直してから移動する（画面距離での衝突回避）
+    layoutFocusLabels(k);
+    animateTo({ k: k, tx: availW / 2 - cx * k, ty: availH / 2 - cy * k }, 340);
+  }
+
+  /* 反応カード（実線・オーバーレイ線のクリック）を開く */
+  function selectReactionById(rid, partnerId) {
+    var r = findReaction(rid);
+    if (!r) return;
+    var disp = displayIdFor(rid);
+    state.selectedKind = 'reaction';
+    state.selectedId = disp;
+    state.selectedEdge = null;
+    previewReaction = null;
+    clearSpecialSelection();
+    clearHighlight();
+    renderFocusReaction(r, partnerId);
+    openCard('reaction', disp);
+    fitReactionEndpoints(rid);
+  }
+
+  /* 反応の端点（基質・生成物）だけを強調する */
+  function renderFocusReaction(r, partnerId) {
+    clearFocusNetwork();
+    var subs = (r.substrates || []).filter(function (id) { return nodeById.has(id); });
+    var prods = (r.products || []).filter(function (id) { return nodeById.has(id); });
+    if (!subs.length && !prods.length) return;
+    world.classList.add('has-focus');
+    var both = Object.create(null);
+    subs.forEach(function (id) { if (prods.indexOf(id) >= 0) both[id] = true; });
+    subs.forEach(function (id) { markRelatedNode(id, both[id] ? 'both' : 'in'); });
+    prods.forEach(function (id) { if (!both[id]) markRelatedNode(id, 'out'); });
+
+    MAP.edges.forEach(function (e) {
+      var hit = e.reactionIds.indexOf(r.id) >= 0;
+      edgeEls[e.id].classList.toggle('is-rel-in', hit && prods.indexOf(e.to) >= 0);
+      edgeEls[e.id].classList.toggle('is-rel-out', hit && prods.indexOf(e.to) < 0);
+      if (labelEls[e.id]) {
+        labelEls[e.id].classList.toggle('is-rel-in', hit && prods.indexOf(e.to) >= 0);
+        labelEls[e.id].classList.toggle('is-rel-out', hit && prods.indexOf(e.to) < 0);
+      }
+    });
+
+    // 実線に無い端点ペアはオーバーレイ曲線で補う
+    subs.forEach(function (sid) {
+      prods.forEach(function (pid, i) {
+        if (sid === pid) return;
+        var covered = MAP.edges.some(function (e) { return e.from === sid && e.to === pid; });
+        if (covered) return;
+        drawFocusRoute(sid, pid, 'out', [r.id], i, false);
+      });
+    });
+  }
 
   /* ---- 物質カード ---- */
   function stateBadge(st) {
@@ -2083,7 +2660,10 @@
     clearSpecialSelection();
     highlight(id, null);
     renderAcademicOverlay(null);
+    // 関連物質・隠れていた経路線を強調し、必要ならカードを避けて俯瞰フィットする
+    var finfo = nodeById.has(id) ? renderFocusNetwork(id) : clearFocusNetwork();
     openCard('compound', id);
+    if (nodeById.has(id) && (!opts || opts.fitNetwork !== false)) fitFocusedNetwork(id, finfo);
     if (!opts || !opts.noHistory) {
       try {
         var u = new URL(location.href);
@@ -2099,8 +2679,11 @@
     state.selectedEdge = e.id;
     previewReaction = null;
     clearSpecialSelection();
+    clearHighlight();
     highlight(null, e.id);
     renderAcademicOverlay(null);
+    var r = e.reactionIds.length ? findReaction(e.reactionIds[0]) : null;
+    if (r) renderFocusReaction(r, null);
     if (e.reactionIds.length) openCard('reaction', displayIdFor(e.reactionIds[0]));
   }
 
@@ -2110,6 +2693,7 @@
     state.selectedEdge = null;
     previewReaction = null;
     clearSpecialSelection();
+    clearFocusNetwork();
     highlight(c.from, null);
     var from = compInfo.get(c.from);
     var target = c.targetId ? compInfo.get(c.targetId) : null;
@@ -2162,7 +2746,16 @@
       minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
       maxX = Math.max(maxX, n.x + n.w); maxY = Math.max(maxY, n.y + n.h);
     });
-    animateTo(fitRect(minX - 40, minY - 40, (maxX - minX) + 80, (maxY - minY) + 80, 40), 340);
+    var rect = stage.getBoundingClientRect();
+    var availW, availH;
+    if (window.innerWidth > 760) { availW = Math.max(200, rect.width - 400); availH = rect.height; }
+    else { availW = rect.width; availH = Math.max(160, rect.height * 0.44); }
+    var pad = 48;
+    var w = Math.max(1, maxX - minX), h = Math.max(1, maxY - minY);
+    var k = Math.min((availW - pad * 2) / w, (availH - pad * 2) / h);
+    k = Math.max(MIN_K, Math.min(0.85, k));
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    animateTo({ k: k, tx: availW / 2 - cx * k, ty: availH / 2 - cy * k }, 340);
   }
 
   /* ------------------------------------------------------------------
@@ -2190,7 +2783,7 @@
       var targetId = f.dataset.focus;
       if (nodeById.has(targetId)) {
         if (f.dataset.from) jumpToNode(targetId, { fromId: f.dataset.from });
-        else focusNode(targetId);
+        else focusNode(targetId, { fitNetwork: false });
       } else {
         selectNode(targetId);
       }

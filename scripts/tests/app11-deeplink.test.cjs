@@ -108,7 +108,7 @@ const SITE_SCRIPTS = [
 
 test('[app10] 収録済みIDだけリンクし、未収録・prototype・manifest不在はリンクなし', () => {
   const api = loadApp10Link(COVERED, SITE_SCRIPTS);
-  assert.equal(api.mapLinkHref('benzene'), '../app11/?focus=benzene', '収録済みIDの相対リンク');
+  assert.equal(api.mapLinkHref('benzene'), '../app11/2d/?focus=benzene', '収録済みIDの相対リンク');
   assert.equal(api.mapLinkHref('no-such-compound'), '', '未収録はリンクなし');
   assert.equal(api.mapLinkHref(''), '', '空IDはリンクなし');
   assert.equal(api.mapLinkHref('__proto__'), '', '__proto__ は除外');
@@ -118,7 +118,7 @@ test('[app10] 収録済みIDだけリンクし、未収録・prototype・manifes
   assert.ok(html.includes('target="_blank"'), '別タブで開く');
   assert.ok(html.includes('rel="noopener"'));
   assert.ok(html.includes('反応経路マップで表示'), 'リンクの用途をラベルに出す');
-  assert.ok(html.includes('href="../app11/?focus=benzene"'));
+  assert.ok(html.includes('href="../app11/2d/?focus=benzene"'));
   assert.equal(api.mapLinkHtml('no-such-compound'), '', '未収録はHTMLを出さない');
 
   const missing = loadApp10Link(null, SITE_SCRIPTS);
@@ -134,8 +134,8 @@ test('[app10] 全427物質のhrefはapp11でfocusとして復元でき、IDは�
   for (const c of D11.compounds) {
     const href = api.mapLinkHref(c.id);
     assert.ok(href, c.id + ' のリンクがない');
-    assert.equal(href.indexOf('../app11/?focus='), 0, c.id + ' のリンク先');
-    assert.equal(decodeURIComponent(href.slice('../app11/?focus='.length)), c.id, c.id + ' のID復元');
+    assert.equal(href.indexOf('../app11/2d/?focus='), 0, c.id + ' のリンク先');
+    assert.equal(decodeURIComponent(href.slice('../app11/2d/?focus='.length)), c.id, c.id + ' のID復元');
   }
   const probe = Object.assign({}, COVERED);
   probe["a&b'c<d"] = true;
@@ -144,15 +144,15 @@ test('[app10] 全427物質のhrefはapp11でfocusとして復元でき、IDは�
   assert.ok(html.includes('%26'), '& をURLエンコードする');
   assert.ok(html.includes('%3C'), '< をURLエンコードする');
   assert.ok(html.includes('&#39;'), "' をHTMLエスケープする");
-  assert.equal(html.includes("href=\"../app11/?focus=a&b"), false, 'href に生の & を残さない');
+  assert.equal(html.includes("href=\"../app11/2d/?focus=a&b"), false, 'href に生の & を残さない');
 });
 
 test('[app10] design-lab から配信してもリンク先は site/app11 になる', () => {
   const lab = loadApp10Link(COVERED, [
     './data.js', './motion.js', '../../site/app11/coverage-ids.js', './app.js'
   ]);
-  assert.equal(lab.mapLinkHref('benzene'), '../../site/app11/?focus=benzene');
-  assert.ok(lab.mapLinkHtml('benzene').includes('href="../../site/app11/?focus=benzene"'));
+  assert.equal(lab.mapLinkHref('benzene'), '../../site/app11/2d/?focus=benzene');
+  assert.ok(lab.mapLinkHtml('benzene').includes('href="../../site/app11/2d/?focus=benzene"'));
 });
 
 test('[app10] 物質カードのfooterだけにリンクを足し、family/材料カードには足さない', () => {
