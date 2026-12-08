@@ -203,18 +203,46 @@ a.btn:hover { color: var(--accent-ink); }
 .card, .drawer__body, .rp-position__popover { touch-action: pan-y; }
 .stage.is-dragging, .stage.is-panning { cursor: grabbing; }
 .stage.is-dragging .node, .stage.is-dragging .chip, .stage.is-dragging .elabel { cursor: grabbing; }
-.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-/* 合成レイヤーを常時確保するとメモリを食うため、パン・ズーム・アニメ中だけ will-change を付ける */
-.world.is-moving { will-change: transform; }
-.layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-.layer--islands { z-index: 0; }
-.layer--wires { z-index: 1; overflow: visible; }
-.layer--chips { z-index: 2; }
-.layer--nodes { z-index: 2; }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+/* 移動中はレイヤーを昇格したまま、重いペイントと HitTest を一時停止する */
+.world.is-moving .node,
+.world.is-moving .elabel,
+.world.is-moving .focus-pill,
+.world.is-moving .chip { box-shadow: none; transition: none; }
+.world.is-moving .focus-route,
+.world.is-moving .classmap__node-group,
+.world.is-moving .aromap__node-group { filter: none; }
+.world.is-moving .classmap__struct .rp-struct-atom,
+.world.is-moving .classmap__struct .rp-struct-h,
+.world.is-moving .aromap__struct .rp-struct-atom,
+.world.is-moving .aromap__struct .rp-struct-h { stroke: none; paint-order: normal; }
+.world.is-moving #wires,
+.world.is-moving #nodes,
+.world.is-moving #labels,
+.world.is-moving #focus-routes,
+.world.is-moving #chips,
+.world.is-moving #special-maps { pointer-events: none; }
+/* 子要素が pointer-events: auto でも、移動中は HitTest を明示的に止める */
+.world.is-moving .node,
+.world.is-moving .chip,
+.world.is-moving .chip-pill,
+.world.is-moving .elabel,
+.world.is-moving .focus-pill,
+.world.is-moving .wire,
+.world.is-moving .wire__hit,
+.world.is-moving .focus-route-group,
+.world.is-moving .focus-route__hit { pointer-events: none; }
+.layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.layer--islands { z-index: 0; pointer-events: none; }
+.layer--wires { z-index: 1; overflow: visible; pointer-events: none; }
+.layer--chips { z-index: 2; pointer-events: none; }
+.layer--nodes { z-index: 2; pointer-events: none; }
 .layer--labels { z-index: 2; pointer-events: none; }
 /* 隠れていた経路線（オーバーレイ）と反応名ラベル。ラベルは常に最前面でクリック可能 */
 .layer--focus-routes { z-index: 5; overflow: visible; pointer-events: none; }
 .layer--focus-labels { z-index: 10; overflow: visible; pointer-events: none; }
+/* コンテナ層は透過し、操作を受ける子要素だけが HitTest 対象になる */
+.node { pointer-events: auto; }
 
 /* ---------------- islands ---------------- */
 .island {
@@ -245,7 +273,7 @@ a.btn:hover { color: var(--accent-ink); }
 /* ---------------- wires ---------------- */
 .wires { position: absolute; }
 .wire { pointer-events: visiblePainted; }
-.wire__hit { stroke: transparent; stroke-width: 16; fill: none; pointer-events: stroke; cursor: pointer; }
+.wire__hit { stroke: transparent; stroke-width: 18; vector-effect: non-scaling-stroke; fill: none; pointer-events: stroke; cursor: pointer; }
 .wire__line { stroke: var(--wire); fill: none; stroke-width: 1.5; stroke-linecap: round; }
 .wire--primary .wire__line { stroke: var(--wire-strong); stroke-width: 2; }
 .wire:hover .wire__line { stroke: var(--accent); stroke-width: 2.6; }
@@ -254,6 +282,12 @@ a.btn:hover { color: var(--accent-ink); }
 .wire:focus-visible .wire__line { stroke: var(--focus); stroke-width: 3; stroke-dasharray: 5 3; }
 .wire-arrow--primary { fill: var(--wire-strong); }
 .wire-arrow--secondary { fill: var(--wire); }
+.wire-arrow--hover { fill: var(--accent); }
+/* 経路線ホバー: 太線＋アクセント色＋専用マーカー。反応名ラベルと両端ノードも連動する */
+.wire.is-hover .wire__line { stroke: var(--accent); stroke-width: 3.2; }
+.wire.is-hover .wire__hit { cursor: pointer; }
+.elabel.is-hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+.node.is-edge-hover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 
 .elabel {
   position: absolute; transform: translate(-50%, -50%);
@@ -288,6 +322,10 @@ a.btn:hover { color: var(--accent-ink); }
 }
 .node.is-hidden { display: none; }
 .node__fig { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; contain: layout paint; }
+.node__fig .oc-img {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+  pointer-events: none; user-select: none; -webkit-user-drag: none;
+}
 .node__fig .oc-svg { width: 100%; height: 100%; }
 .node__fig.is-empty::after {
   content: ""; display: block; width: 60%; height: 44%; border-radius: 6px;
@@ -315,6 +353,7 @@ a.btn:hover { color: var(--accent-ink); }
   background: var(--surf); color: var(--muted); font-size: 9.5px; font-weight: 700;
   white-space: nowrap; overflow: hidden; cursor: pointer;
   box-shadow: 0 1px 1px rgba(20, 24, 28, 0.04);
+  pointer-events: auto;
 }
 .chip__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip__no {
@@ -388,9 +427,15 @@ a.btn:hover { color: var(--accent-ink); }
 .focus-route--out { stroke: #d96b27; filter: drop-shadow(0 0 2px rgba(217, 107, 39, 0.35)); }
 .focus-route--acad { stroke: #7a4bb8; stroke-dasharray: 8 5; }
 .focus-route__hit {
-  fill: none; stroke: transparent; stroke-width: 18;
+  fill: none; stroke: transparent; stroke-width: 20;
   vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer;
 }
+/* カーブ線・ピルの双方向ホバー */
+.focus-route-group.is-hover .focus-route { stroke-width: 5; opacity: 1; }
+.focus-route-group.is-hover .focus-route--in { stroke: #1f7ab8; filter: drop-shadow(0 0 3px rgba(31, 122, 184, 0.6)); }
+.focus-route-group.is-hover .focus-route--out { stroke: #d96b27; filter: drop-shadow(0 0 3px rgba(217, 107, 39, 0.6)); }
+.focus-route-group.is-hover .focus-route--acad { stroke: #7a4bb8; }
+.focus-pill.is-hover { box-shadow: 0 0 0 3px var(--accent-soft); transform: translate(-50%, -50%) scale(calc(var(--focus-inv, 1) * 1.08)); }
 .focus-pill {
   position: absolute; display: inline-flex; align-items: center; justify-content: center;
   padding: 2px 7px; border-radius: 999px; white-space: nowrap;

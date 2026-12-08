@@ -285,6 +285,161 @@
   }
 
   /* ------------------------------------------------------------------
+   * マップ上の構造式を高解像度ビットマップへキャッシュする
+   * （DOM 内の inline SVG をやめ、158 ノード分の paint-order: stroke と
+   *   3,700 図形の再ペイント負荷をなくす。詳細カードと getSvg はベクターのまま）
+   * ------------------------------------------------------------------ */
+  var OC_BITMAP_MAX = 440;
+  var OC_BITMAP_SCALE = 2.5;
+  var ocBitmapCache = Object.create(null);
+  var ocPending = Object.create(null);
+
+  function bitmapTheme() {
+    return document.documentElement.getAttribute('data-theme') || 'default';
+  }
+  function bitmapKey(id) { return bitmapTheme() + '|' + id; }
+  var ocPaletteCache = null;
+  function ocPalette() {
+    var theme = bitmapTheme();
+    if (ocPaletteCache && ocPaletteCache.theme === theme) return ocPaletteCache.value;
+    var cs = getComputedStyle(document.documentElement);
+    function val(name, fallback) {
+      var v = cs.getPropertyValue(name);
+      return (v && v.trim()) || fallback;
+    }
+    var value = {
+      ink: val('--svg-ink', '#22303a'),
+      muted: val('--svg-muted', '#5d6b76'),
+      bg: val('--nd-bg', '#ffffff'),
+      accent: val('--accent-ink', '#c2703a'),
+      font: val('--font', 'sans-serif')
+    };
+    ocPaletteCache = { theme: theme, value: value };
+    return value;
+  }
+  /* 外部 CSS に依存しない自己完結 SVG を作る（テーマ実色をインライン化） */
+  function selfContainedSvg(svg, p) {
+    var style = '<style>' + [
+      '.oc-bond{stroke:' + p.ink + ';fill:none}',
+      '.oc-bond--h{stroke:' + p.muted + '}',
+      '.oc-bond--coordinate{stroke:' + p.ink + ';stroke-dasharray:5 4;opacity:.75}',
+      '.oc-atom{fill:' + p.ink + ';stroke:' + p.bg + ';stroke-width:4.5;paint-order:stroke;font-family:' + p.font + ';font-weight:500}',
+      '.oc-h{fill:' + p.muted + ';stroke:' + p.bg + ';stroke-width:4;paint-order:stroke;font-family:' + p.font + ';font-weight:500}',
+      '.oc-charge{fill:' + p.accent + ';font-family:' + p.font + ';font-weight:800}',
+      '.poly-bracket{stroke:' + p.accent + ';stroke-width:2.4;stroke-linecap:round}',
+      '.poly-bracket__n{fill:' + p.accent + ';font-family:' + p.font + ';font-size:15px;font-weight:800}'
+    ].join('') + '</style>';
+    // viewBox から実寸の width/height を必ず与える（無いと 300x150 の既定サイズでアスペクトが崩れる）
+    var vw = 180, vh = 98;
+    var vb = /viewBox="([^"]+)"/.exec(svg);
+    if (vb) {
+      var parts = vb[1].trim().split(/\s+/).map(Number);
+      if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) { vw = parts[2]; vh = parts[3]; }
+    }
+    var open = /<svg([^>]*)>/.exec(svg);
+    if (!open) return svg;
+    var attrs = open[1];
+    if (!/\bwidth=/.test(attrs)) attrs += ' width="' + vw + '"';
+    if (!/\bheight=/.test(attrs)) attrs += ' height="' + vh + '"';
+    return svg.replace(open[0], '<svg' + attrs + '>' + style);
+  }
+  function applyNodeBitmap(ref, entry) {
+    if (!ref || !entry || ref.bitmapUrl === entry.url) return;
+    var img = document.createElement('img');
+    img.className = 'oc-img';
+    img.alt = '';
+    img.draggable = false;
+    img.decoding = 'async';
+    img.src = entry.url;
+    ref.fig.innerHTML = '';
+    ref.fig.appendChild(img);
+    ref.bitmapUrl = entry.url;
+    ref.svgMounted = false;
+  }
+  function applyBitmapsFor(id) {
+    var entry = ocBitmapCache[bitmapKey(id)];
+    var ref = nodeEls[id];
+    if (entry && ref && ref.inView) applyNodeBitmap(ref, entry);
+  }
+  /* 自己完結 SVG → Blob → Image → Canvas → PNG。失敗時は SVG 表示のままフォールバック。 */
+  function requestNodeBitmap(id) {
+    var key = bitmapKey(id);
+    if (ocBitmapCache[key] || ocPending[key]) return;
+    if (typeof Blob !== 'function' || typeof Image !== 'function' || !URL || !URL.createObjectURL) return;
+    ocPending[key] = true;
+    var name = (nodeById.get(id) || {}).name || id;
+    var markup = selfContainedSvg(getSvg(id, name), ocPalette());
+    var objUrl = null;
+    try {
+      objUrl = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }));
+    } catch (e) {
+      ocPending[key] = false;
+      return;
+    }
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var vb = /viewBox="([^"]+)"/.exec(getSvg(id, name));
+        var vw = 180, vh = 98;
+        if (vb) {
+          var parts = vb[1].trim().split(/\s+/).map(Number);
+          if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) { vw = parts[2]; vh = parts[3]; }
+        }
+        var scale = Math.max(1, Math.min(OC_BITMAP_SCALE, OC_BITMAP_MAX / Math.max(vw, vh)));
+        var cw = Math.max(1, Math.round(vw * scale));
+        var ch = Math.max(1, Math.round(vh * scale));
+        var canvas = document.createElement('canvas');
+        canvas.width = cw; canvas.height = ch;
+        var ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('canvas 2d 非対応');
+        ctx.drawImage(img, 0, 0, cw, ch);
+        var data = canvas.toDataURL('image/png');
+        if (ocPending[key]) ocBitmapCache[key] = { url: data, theme: bitmapTheme() };
+      } catch (e) {
+        /* 失敗時は SVG フォールバックを維持 */
+      } finally {
+        if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (e) { /* noop */ } }
+        ocPending[key] = false;
+      }
+      applyBitmapsFor(id);
+    };
+    img.onerror = function () {
+      if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (e) { /* noop */ } }
+      ocPending[key] = false;
+    };
+    img.src = objUrl;
+  }
+  /* テーマ切替時はキャッシュを捨て、表示中ノードを新テーマ色で作り直す */
+  function invalidateNodeBitmaps() {
+    ocBitmapCache = Object.create(null);
+    ocPending = Object.create(null);
+    ocPaletteCache = null;
+    Object.keys(nodeEls).forEach(function (id) {
+      var ref = nodeEls[id];
+      ref.bitmapUrl = null;
+      ref.svgMounted = false;
+      ref.inView = false;
+      if (ref.fig) ref.fig.innerHTML = '';
+    });
+    updateLOD();
+  }
+  /* 起動後はアイドル時間に 4〜6 物質ずつ裏でプリレンダする */
+  function idleCallback(cb) {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(cb, { timeout: 2000 });
+    else setTimeout(cb, 200);
+  }
+  function prefetchNodeBitmaps() {
+    var queue = MAP.nodes.map(function (n) { return n.id; });
+    var index = 0;
+    function chunk() {
+      var end = Math.min(queue.length, index + 6);
+      for (; index < end; index++) requestNodeBitmap(queue[index]);
+      if (index < queue.length) idleCallback(chunk);
+    }
+    idleCallback(chunk);
+  }
+
+  /* ------------------------------------------------------------------
    * アカデミック（大学レベル）データの検証
    * ------------------------------------------------------------------ */
   // build-academic-data.cjs と同じ FNV-1a 32bit。通常ノードの座標・寸法だけで作る。
@@ -416,6 +571,20 @@
     marker.appendChild(path);
     defs.appendChild(marker);
   });
+  // ホバー中の経路線はアクセント色の専用マーカーに切り替える
+  var hoverMarker = document.createElementNS(SVG_NS, 'marker');
+  hoverMarker.setAttribute('id', 'arr-hover');
+  hoverMarker.setAttribute('viewBox', '0 0 10 10');
+  hoverMarker.setAttribute('refX', '9');
+  hoverMarker.setAttribute('refY', '5');
+  hoverMarker.setAttribute('markerWidth', '7');
+  hoverMarker.setAttribute('markerHeight', '7');
+  hoverMarker.setAttribute('orient', 'auto-start-reverse');
+  var hoverPath = document.createElementNS(SVG_NS, 'path');
+  hoverPath.setAttribute('d', 'M0,0 L10,5 L0,10 z');
+  hoverPath.setAttribute('class', 'wire-arrow wire-arrow--hover');
+  hoverMarker.appendChild(hoverPath);
+  defs.appendChild(hoverMarker);
   wiresEl.appendChild(defs);
 
   MAP.islands.forEach(function (isl) {
@@ -521,6 +690,8 @@
     });
     wiresEl.appendChild(g);
     edgeEls[e.id] = g;
+    g.addEventListener('pointerenter', function () { setWireHover(e, true); });
+    g.addEventListener('pointerleave', function () { setWireHover(e, false); });
 
     if (e.labelPos && e.label) {
       var lab = document.createElement('span');
@@ -537,8 +708,64 @@
       });
       labelsEl.appendChild(lab);
       labelEls[e.id] = lab;
+      lab.addEventListener('pointerenter', function () { setWireHover(e, true); });
+      lab.addEventListener('pointerleave', function () { setWireHover(e, false); });
     }
   });
+
+  /* ---- 経路線の双方向ホバー連動（線 ⇔ 反応名ラベル ⇔ 両端ノード） ---- */
+  function edgeMarkerUrl(e) {
+    return 'url(#arrow-' + (e.tier === 'primary' ? 'primary' : 'secondary') + ')';
+  }
+  function setWireHover(e, on) {
+    var g = edgeEls[e.id];
+    if (g) {
+      g.classList.toggle('is-hover', on);
+      var line = g.querySelector('.wire__line');
+      if (line) line.setAttribute('marker-end', on ? 'url(#arr-hover)' : edgeMarkerUrl(e));
+    }
+    var lab = labelEls[e.id];
+    if (lab) lab.classList.toggle('is-hover', on);
+    [e.from, e.to].forEach(function (nid) {
+      var ref = nodeEls[nid];
+      if (ref) ref.el.classList.toggle('is-edge-hover', on);
+    });
+  }
+  function setFocusHover(group, on) {
+    if (!group) return;
+    var partner = group.getAttribute('data-focus-partner');
+    group.classList.toggle('is-hover', on);
+    if (focusLabelsEl) {
+      Array.prototype.forEach.call(focusLabelsEl.querySelectorAll('.focus-pill'), function (p) {
+        if (p.getAttribute('data-focus-partner') === partner) p.classList.toggle('is-hover', on);
+      });
+    }
+    if (partner && nodeEls[partner]) nodeEls[partner].el.classList.toggle('is-edge-hover', on);
+    if (state.selectedId && nodeEls[state.selectedId]) nodeEls[state.selectedId].el.classList.toggle('is-edge-hover', on);
+  }
+  function setPillHover(pill, on) {
+    if (!pill) return;
+    var partner = pill.getAttribute('data-focus-partner');
+    pill.classList.toggle('is-hover', on);
+    if (focusRoutesEl) {
+      Array.prototype.forEach.call(focusRoutesEl.querySelectorAll('.focus-route-group'), function (g) {
+        if (g.getAttribute('data-focus-partner') === partner) g.classList.toggle('is-hover', on);
+      });
+    }
+    if (partner && nodeEls[partner]) nodeEls[partner].el.classList.toggle('is-edge-hover', on);
+    if (state.selectedId && nodeEls[state.selectedId]) nodeEls[state.selectedId].el.classList.toggle('is-edge-hover', on);
+  }
+  /* ズーム・パン開始やホバー解除で状態を必ずリセットする */
+  function clearAllHover() {
+    MAP.edges.forEach(function (e) { setWireHover(e, false); });
+    if (focusRoutesEl) {
+      Array.prototype.forEach.call(focusRoutesEl.querySelectorAll('.focus-route-group'), function (g) { g.classList.remove('is-hover'); });
+    }
+    if (focusLabelsEl) {
+      Array.prototype.forEach.call(focusLabelsEl.querySelectorAll('.focus-pill'), function (p) { p.classList.remove('is-hover'); });
+    }
+    Object.keys(nodeEls).forEach(function (id) { nodeEls[id].el.classList.remove('is-edge-hover'); });
+  }
 
   /* ------------------------------------------------------------------
    * ジャンプチップ（ノード直下の方向付き接続サマリーピル）
@@ -1215,17 +1442,20 @@
   /* ------------------------------------------------------------------
    * ビュー（パン・ズーム・仮想化）
    * ------------------------------------------------------------------ */
-  /* transform の書き込みだけを行う（rAF 集約時にも使う） */
+  /* transform の書き込みだけを行う（rAF 集約時にも使う）。
+   * gesture 中は is-lod-min のトグルも行わず、DOM 変更をゼロにして 60fps を保つ。 */
   var lodMinState = null;
   var lastFocusInv = '';
-  function writeTransform() {
-    world.style.transform = 'translate(' + state.tx + 'px,' + state.ty + 'px) scale(' + state.k + ')';
+  function syncLodClass() {
     var isMin = state.k < LOD_SCALE;
-    // is-lod-min は変化したときだけ切り替える（毎フレームの classList 書き込みを避ける）
     if (isMin !== lodMinState) {
       lodMinState = isMin;
       world.classList.toggle('is-lod-min', isMin);
     }
+  }
+  function writeTransform(isGesture) {
+    world.style.transform = 'translate(' + state.tx + 'px,' + state.ty + 'px) scale(' + state.k + ')';
+    if (!isGesture) syncLodClass();
     // 反応名ピルは画面一定サイズ（俯瞰でも読める）。--focus-inv はラベル層だけに書く。
     var inv = String(Math.min(20, Math.max(1, 1 / (state.k || 1))));
     if (inv !== lastFocusInv && focusLabelsEl) {
@@ -1253,44 +1483,40 @@
   }
 
   var transformRaf = null;
-  var lodTimer = null;
-  var lastLodAt = 0;
-  var LOD_THROTTLE_MS = 120;
+  var zoomSettleTimer = null;
 
-  /* ジェスチャー中は重い updateLOD（全ノードの SVG DOM 書き換え）を 120ms 間隔へ間引く。
-   * モバイル CPU で pointermove ごとに走らせるとフレーム落ちするため。 */
-  function scheduleGestureLOD() {
-    var now = Date.now();
-    var elapsed = now - lastLodAt;
-    if (elapsed >= LOD_THROTTLE_MS) { lastLodAt = now; updateLOD(); return; }
-    if (lodTimer == null) {
-      lodTimer = setTimeout(function () {
-        lodTimer = null;
-        lastLodAt = Date.now();
-        updateLOD();
-      }, LOD_THROTTLE_MS - elapsed);
-    }
+  /* ズーム・パン停止後に LOD・バッジ・is-lod-min を 1 回だけ確定する */
+  function scheduleZoomSettle() {
+    if (zoomSettleTimer) clearTimeout(zoomSettleTimer);
+    zoomSettleTimer = setTimeout(function () {
+      zoomSettleTimer = null;
+      world.classList.remove('is-moving');
+      syncLodClass();
+      updateLOD();
+      scheduleViewBadge(true);
+    }, 140);
   }
 
   function applyTransform(opts) {
     if (opts && opts.gesture) {
       // ジェスチャー中は transform を rAF 1 回に集約（毎 move の同期書き込みを避ける）
       world.classList.add('is-moving');
+      clearAllHover();
       if (transformRaf == null) {
         transformRaf = requestAnimationFrame(function () {
           transformRaf = null;
-          writeTransform();
+          writeTransform(true);
         });
       }
-      scheduleGestureLOD();
+      // ズーム中の updateLOD（DOM 書き換え）は行わず、停止後の確定に任せる
       scheduleViewBadge(!!opts.settle);
       return;
     }
     if (transformRaf != null) { cancelAnimationFrame(transformRaf); transformRaf = null; }
-    if (lodTimer != null) { clearTimeout(lodTimer); lodTimer = null; }
-    lastLodAt = Date.now();
+    if (zoomSettleTimer) { clearTimeout(zoomSettleTimer); zoomSettleTimer = null; }
     world.classList.remove('is-moving');
-    writeTransform();
+    writeTransform(false);
+    syncLodClass();
     updateLOD();
     scheduleViewBadge(true);
   }
@@ -1308,17 +1534,25 @@
       if (!ref) return;
       var visible = nodeVisible(n);
       var inView = visible && showSvg && n.x + n.w >= x0 && n.x <= x1 && n.y + n.h >= y0 && n.y <= y1;
+      ref.inView = inView;
       if (inView) {
-        // 一度生成した構造式 SVG は破棄せず保持し、表示だけ切り替える
-        if (!ref.svgMounted) {
-          ref.fig.innerHTML = getSvg(n.id, n.name);
-          ref.svgMounted = true;
+        // 高解像度ビットマップが用意できていれば <img class="oc-img">、無ければ SVG で仮表示する
+        var entry = ocBitmapCache[bitmapKey(n.id)];
+        if (entry) {
+          applyNodeBitmap(ref, entry);
+        } else {
+          if (!ref.svgMounted) {
+            ref.fig.innerHTML = getSvg(n.id, n.name);
+            ref.svgMounted = true;
+            ref.bitmapUrl = null;
+          }
+          requestNodeBitmap(n.id);
         }
         if (ref.emptyState !== false) {
           ref.emptyState = false;
           ref.fig.classList.remove('is-empty');
         }
-      } else if (ref.svgMounted && ref.emptyState !== true) {
+      } else if (ref.emptyState !== true) {
         ref.emptyState = true;
         ref.fig.classList.add('is-empty');
       }
@@ -1400,6 +1634,7 @@
     var t0 = performance.now();
     ms = ms || 280;
     world.classList.add('is-moving');
+    clearAllHover();
     function step(now) {
       var p = Math.min(1, (now - t0) / ms);
       var e = p < 0.5 ? 2 * p * p : -1 + (4 - 2 * p) * p;
@@ -1407,7 +1642,7 @@
       state.tx = from.tx + (dest.tx - from.tx) * e;
       state.ty = from.ty + (dest.ty - from.ty) * e;
       // アニメ中の毎フレームは transform だけ書く（LOD は完了時に 1 回）
-      writeTransform();
+      writeTransform(true);
       if (p < 1) anim = requestAnimationFrame(step);
       else { anim = null; applyTransform(); }
     }
@@ -1587,12 +1822,13 @@
     state.ty = cy - wy * k;
     clampView();
     applyTransform(opts);
+    // 連打しても同期の重い確定はせず、停止後にまとめて 1 回だけ行う
+    if (opts && opts.gesture) scheduleZoomSettle();
   }
 
   /* ホイールは 1 フレーム 1 回にまとめ、停止後に LOD とバッジを 1 回だけ確定する */
   var wheelRaf = null;
   var wheelAccum = null;
-  var wheelStopTimer = null;
   function flushWheel() {
     wheelRaf = null;
     var acc = wheelAccum;
@@ -1610,16 +1846,8 @@
     wheelAccum.cx = ev.clientX - rect.left;
     wheelAccum.cy = ev.clientY - rect.top;
     if (wheelRaf == null) wheelRaf = requestAnimationFrame(flushWheel);
-    if (wheelStopTimer) clearTimeout(wheelStopTimer);
-    wheelStopTimer = setTimeout(function () {
-      wheelStopTimer = null;
-      if (wheelRaf != null) { cancelAnimationFrame(wheelRaf); flushWheel(); }
-      // 停止後に LOD とバッジを 1 回だけ確定する
-      lastLodAt = Date.now();
-      world.classList.remove('is-moving');
-      updateLOD();
-      scheduleViewBadge(true);
-    }, 140);
+    // 連続ホイールのたびにタイマーを張り直し、止まって 140ms 後に 1 回だけ確定する
+    scheduleZoomSettle();
   }, { passive: false });
 
   /* ------------------------------------------------------------------
@@ -1795,7 +2023,7 @@
     if (isUiTarget(ev.target)) return;
     if (ev.target.closest('.node, .chip, .chip-pill, .wire, .elabel, .classmap__node-group, .classmap__edge-group, .aromap__node-group, .aromap__edge-group, .focus-route-group, .focus-pill')) return;
     var r = stage.getBoundingClientRect();
-    zoomBy(1.35, ev.clientX - r.left, ev.clientY - r.top);
+    zoomBy(1.35, ev.clientX - r.left, ev.clientY - r.top, { gesture: true });
   });
 
   // ドラッグなしの空クリックで選択解除（フォーカス・方向バッジ・経路線もすべて消す）
@@ -1835,8 +2063,8 @@
       return;
     }
     if (isOverlayTarget(target)) return;
-    if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); zoomBy(1.2); }
-    else if (ev.key === '-' || ev.key === '_') { ev.preventDefault(); zoomBy(1 / 1.2); }
+    if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); zoomBy(1.2, null, null, { gesture: true }); }
+    else if (ev.key === '-' || ev.key === '_') { ev.preventDefault(); zoomBy(1 / 1.2, null, null, { gesture: true }); }
     else if (ev.key === '0' || ev.key === 'Home') { ev.preventDefault(); fitAll(); }
     else if (ev.key === 'ArrowLeft') { ev.preventDefault(); cancelAnim(); state.tx += 80; clampView(); applyTransform(); }
     else if (ev.key === 'ArrowRight') { ev.preventDefault(); cancelAnim(); state.tx -= 80; clampView(); applyTransform(); }
@@ -2187,6 +2415,8 @@
       }
     });
     focusRoutesEl.appendChild(g);
+    g.addEventListener('pointerenter', function () { setFocusHover(g, true); });
+    g.addEventListener('pointerleave', function () { setFocusHover(g, false); });
 
     // 反応名ピルはベジェ上の空いている位置を選んで置く（並行経路のラベル同士の衝突を避ける）
     var spot = pickFocusLabelPoint(p1, { x: cx, y: cy }, p2, state.k, label.length * 7 + 14);
@@ -2206,6 +2436,8 @@
         selectReactionById(rids[0], partnerId);
       });
       focusLabelsEl.appendChild(pill);
+      pill.addEventListener('pointerenter', function () { setPillHover(pill, true); });
+      pill.addEventListener('pointerleave', function () { setPillHover(pill, false); });
       focusLabelRecords.push({ el: pill, p1: p1, cp: { x: cx, y: cy }, p2: p2 });
     }
     return { points: [p1, { x: cx, y: cy }, p2] };
@@ -3724,8 +3956,8 @@
     var b = ev.target.closest('[data-act]');
     if (!b) return;
     var act = b.dataset.act;
-    if (act === 'zoom-in') zoomBy(1.22);
-    else if (act === 'zoom-out') zoomBy(1 / 1.22);
+    if (act === 'zoom-in') zoomBy(1.22, null, null, { gesture: true });
+    else if (act === 'zoom-out') zoomBy(1 / 1.22, null, null, { gesture: true });
     else if (act === 'fit') fitAll();
     else if (act === 'mode-primary') setMode('primary');
     else if (act === 'mode-all') setMode('all');
@@ -4013,6 +4245,12 @@
       filterEl.appendChild(toggle);
     }
 
+    // テーマ切替を監視し、ビットマップキャッシュを新テーマ色で作り直す
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(function () { invalidateNodeBitmaps(); })
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+
     requestAnimationFrame(function () {
       measureStageRect();
       fitAll();
@@ -4026,6 +4264,8 @@
         }
       }
       setTimeout(applyInitialFocus, 120);
+      // 初回ズームインの引っかかりを避けるため、アイドル時間に分散プリレンダする
+      idleCallback(prefetchNodeBitmaps);
     });
   }
 

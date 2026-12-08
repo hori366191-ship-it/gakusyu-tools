@@ -979,8 +979,8 @@ test('[pan] タッチの暗黙 Pointer Capture と衝突せず、5px 超でも�
   // パン開始時は毎フレーム rAF 集約で反映する（同期 DOM 書き換えを避ける）
   const move = JS.slice(JS.indexOf("window.addEventListener('pointermove'"), JS.indexOf('function endPointer'));
   assert.ok(/applyTransform\(\{ gesture: true \}\)/.test(move), 'ジェスチャー中は rAF 集約で反映');
-  assert.ok(/function scheduleGestureLOD/.test(JS), 'LOD をスロットルする');
-  assert.ok(/lastLodAt/.test(JS) && /LOD_THROTTLE_MS/.test(JS), 'LOD の間引き時間を持つ');
+  assert.equal(/function scheduleGestureLOD/.test(JS), false, 'ズーム中の LOD 割り込みを廃止');
+  assert.ok(/function scheduleZoomSettle/.test(JS), '停止後に 1 回だけ確定する');
 });
 
 test('[pan] 2 本指ピンチから 1 本指を離しても残りの指でパンが継続する', () => {
@@ -1322,11 +1322,14 @@ test('[perf] CSS 変数の毎フレーム書込を廃止し、必要要素だけ
 test('[perf] ホイールとアニメーションは rAF 集約し、LOD は停止・完了時に 1 回だけ確定', () => {
   const wheel = JS.slice(JS.indexOf("stage.addEventListener('wheel'"), JS.indexOf("stage.addEventListener('wheel'") + 1400);
   assert.ok(wheel.includes('requestAnimationFrame(flushWheel)'), 'rAF 集約');
-  assert.ok(wheel.includes('wheelStopTimer'), '停止デバウンス');
-  assert.ok(wheel.includes('updateLOD()'), '停止後に LOD を確定');
-  assert.ok(wheel.includes('scheduleViewBadge(true)'), '停止後にバッジを確定');
+  assert.ok(wheel.includes('scheduleZoomSettle()'), '停止デバウンス');
+  assert.ok(extractFn(JS, 'flushWheel').includes('zoomBy(acc.factor, acc.cx, acc.cy, { gesture: true })'), 'ジェスチャー経路でズーム');
+  const settle = extractFn(JS, 'scheduleZoomSettle');
+  assert.ok(settle.includes('syncLodClass()'), '停止後に is-lod-min を確定');
+  assert.ok(settle.includes('updateLOD()'), '停止後に LOD を確定');
+  assert.ok(settle.includes('scheduleViewBadge(true)'), '停止後にバッジを確定');
   const anim = extractFn(JS, 'animateTo');
-  assert.ok(anim.includes('writeTransform()'), 'アニメ中は transform のみ');
+  assert.ok(anim.includes('writeTransform(true)'), 'アニメ中は transform のみ');
   assert.equal(/updateLOD\(/.test(anim), false, 'アニメ中の毎フレーム LOD をしない');
   assert.ok(anim.includes('applyTransform()'), '完了時に 1 回確定');
 });
@@ -1339,18 +1342,18 @@ test('[perf] 構造式 SVG は破棄せず保持し、LOD は表示切替だけ'
   assert.ok(lod.includes('is-offscreen'), '画面外の特別図をスキップ');
 });
 
-test('[perf] stage 矩形キャッシュ・will-change の動的付与・contain の安全な指定', () => {
+test('[perf] stage 矩形キャッシュ・will-change 常時付与・contain の安全な指定', () => {
   assert.ok(/function measureStageRect/.test(JS) && /function cachedStageRect/.test(JS), '矩形キャッシュ');
   for (const fnName of ['clampCoords', 'updateLOD', 'zoomBy', 'updateViewBadge']) {
     assert.ok(extractFn(JS, fnName).includes('cachedStageRect'), fnName + ' はキャッシュを使う');
   }
-  assert.ok(JS.includes("world.classList.add('is-moving')"), '移動中だけ will-change');
+  assert.ok(JS.includes("world.classList.add('is-moving')"), '移動中の軽量モード');
   assert.ok(JS.includes("world.classList.remove('is-moving')"));
-  assert.equal(/will-change:\s*transform;\s*\}/.test(CSS) && /\.world\s*\{[^}]*will-change/.test(CSS), false, '常時 will-change をやめる');
-  assert.match(CSS, /\.world\.is-moving\s*\{[^}]*will-change:\s*transform/, '.is-moving で付与');
+  // レイヤー昇格・降格スパイクを防ぐため will-change は常時付与する
+  assert.match(CSS, /\.world\s*\{[^}]*will-change:\s*transform/, '.world は常時 will-change');
   assert.match(CSS, /\.node__fig\s*\{[^}]*contain:\s*layout paint/, '.node__fig は layout paint');
   assert.match(CSS, /\.island\s*\{[^}]*contain:\s*layout paint/, '.island は layout paint');
-  const nodeRule = (CSS.match(/\.node\s*\{[^}]*\}/) || [''])[0];
+  const nodeRule = (CSS.match(/\.node\s*\{[^}]*contain:[^}]*\}/) || [''])[0];
   assert.ok(nodeRule.includes('contain: layout style'), '.node は layout style');
   assert.equal(nodeRule.includes('paint'), false, '.node に paint を付けない');
 });
@@ -1450,6 +1453,91 @@ test('[css] 島バーの特別図チップは通常時は白基調、アクテ�
   assert.ok(active.includes('color: #fff'), 'アクティブ時は白文字');
   assert.match(CSS, /\.islandchip--special\.is-active::before\s*\{[^}]*background:\s*#fff/, 'アクティブ時のドット');
   assert.equal(/\.islandchip--special\s*\{[^}]*background:\s*var\(--accent-soft\)/.test(CSS), false, '通常時に青背景を当てない');
+});
+
+test('[hover] 経路線・ラベル・両端ノードの双方向ホバーと当たり判定', () => {
+  assert.match(CSS, /\.wire__hit\s*\{[^}]*stroke-width:\s*18[^}]*vector-effect:\s*non-scaling-stroke/, '線は画面 18px で当たる');
+  assert.match(CSS, /\.focus-route__hit\s*\{[^}]*stroke-width:\s*20[^}]*vector-effect:\s*non-scaling-stroke/, 'カーブ線は 20px');
+  assert.equal(/id="wires"[^>]*aria-hidden="true"/.test(HTML), false, '#wires に aria-hidden を付けない');
+  assert.equal(/id="labels"[^>]*aria-hidden="true"/.test(HTML), false, '#labels に aria-hidden を付けない');
+  // ホバー専用マーカー
+  assert.ok(JS.includes("hoverMarker.setAttribute('id', 'arr-hover')"), '#arr-hover マーカー');
+  assert.ok(JS.includes("'url(#arr-hover)'"), 'ホバー時にマーカーを差し替え');
+  // 双方向ホバー
+  for (const fnName of ['setWireHover', 'setFocusHover', 'setPillHover', 'clearAllHover']) {
+    assert.ok(new RegExp('function ' + fnName).test(JS), fnName);
+  }
+  assert.ok(JS.includes("g.addEventListener('pointerenter', function () { setWireHover(e, true); })"), '線のホバー開始');
+  assert.ok(JS.includes("lab.addEventListener('pointerenter', function () { setWireHover(e, true); })"), 'ラベルのホバー開始');
+  assert.ok(JS.includes("setFocusHover(g, true)") && JS.includes("setPillHover(pill, true)"), 'カーブ線とピルの連動');
+  assert.ok(JS.includes("classList.toggle('is-edge-hover', on)"), '両端ノードの連動');
+  assert.ok(JS.includes("classList.toggle('is-hover', on)"), '.is-hover の付与');
+  assert.ok(JS.includes("g.addEventListener('pointerleave'"), 'ホバー解除');
+  const gesture = extractFn(JS, 'applyTransform');
+  assert.ok(gesture.includes('clearAllHover()'), 'ズーム・パン開始でホバー解除');
+  // クリックで反応カードを開く
+  assert.ok(JS.includes('selectEdge(e)'), '線クリックで selectEdge');
+  assert.ok(JS.includes('selectReactionById(rids[0], partnerId)'), 'カーブ線で反応詳細');
+  assert.match(CSS, /\.wire\.is-hover \.wire__line\s*\{[^}]*stroke:\s*var\(--accent\)/, 'ホバーでアクセント色');
+  assert.match(CSS, /\.elabel\.is-hover\s*\{/, 'ラベルのホバー');
+  assert.match(CSS, /\.node\.is-edge-hover\s*\{/, 'ノードの連動ハイライト');
+  assert.match(CSS, /\.focus-pill\.is-hover\s*\{/, 'ピルのホバー');
+});
+
+test('[layer] 透過レイヤーが経路線のホバー・クリックを塞がず、移動中は HitTest を止める', () => {
+  // コンテナ層はすべて pointer-events: none
+  for (const sel of ['.layer', '.layer--islands', '.layer--wires', '.layer--focus-routes', '.layer--nodes', '.layer--chips', '.layer--labels', '.layer--focus-labels']) {
+    const re = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{[^}]*pointer-events:\\s*none');
+    assert.ok(re.test(CSS), sel + ' は透過する');
+  }
+  // 操作を受ける子要素だけが auto / stroke
+  assert.match(CSS, /\.node\s*\{[^}]*pointer-events:\s*auto/, '.node は操作可能');
+  assert.match(CSS, /\.chip\s*\{[^}]*pointer-events:\s*auto/, '.chip は操作可能');
+  assert.match(CSS, /\.elabel\s*\{[^}]*pointer-events:\s*auto/, '.elabel は操作可能');
+  assert.match(CSS, /\.focus-pill\s*\{[^}]*pointer-events:\s*auto/, '.focus-pill は操作可能');
+  assert.match(CSS, /\.wire__hit\s*\{[^}]*pointer-events:\s*stroke/, '線は stroke で受ける');
+  assert.match(CSS, /\.focus-route__hit\s*\{[^}]*pointer-events:\s*stroke/, 'カーブ線は stroke で受ける');
+  // 移動中は子要素も含めて HitTest を止める（auto の再 enabling を打ち消す）
+  const moving = CSS.slice(CSS.indexOf('.world.is-moving .node,'), CSS.indexOf('.world.is-moving .focus-route__hit'));
+  for (const sel of ['.node', '.chip', '.elabel', '.focus-pill', '.wire__hit', '.focus-route__hit']) {
+    assert.ok(CSS.includes('.world.is-moving ' + sel), '移動中 ' + sel + ' を無効化');
+  }
+  assert.ok(moving.length > 0);
+  // 空クリックの選択解除・ドラッグパンは stage 側で受ける（レイヤー透過で target が stage に届く）
+  assert.ok(JS.includes("stage.addEventListener('click'"), 'stage の空クリック処理');
+  assert.ok(JS.includes("stage.addEventListener('pointerdown'"), 'stage のパン開始');
+});
+
+test('[perf] マップ構造式は高解像度ビットマップ（.oc-img）キャッシュで描画する', () => {
+  assert.ok(JS.includes("img.className = 'oc-img'"), '.oc-img への差し替え');
+  assert.ok(JS.includes('new Blob(') && JS.includes('createObjectURL'), '自己完結 SVG の Blob');
+  assert.ok(JS.includes("toDataURL('image/png')"), 'PNG 化');
+  assert.ok(JS.includes('getContext(\'2d\')') || JS.includes('getContext("2d")'), 'オフスクリーン Canvas');
+  assert.ok(JS.includes('OC_BITMAP_MAX') && JS.includes('OC_BITMAP_SCALE'), '高解像度スケール');
+  assert.ok(JS.includes('OC_BITMAP_SCALE = 2.5') && JS.includes('OC_BITMAP_MAX = 440'), '2.5 倍・最大 440px');
+  assert.ok(JS.includes('bitmapTheme()') && JS.includes("getAttribute('data-theme')"), 'テーマをキャッシュキーに含む');
+  assert.ok(JS.includes('--svg-ink') && JS.includes('--svg-muted') && JS.includes('--nd-bg'), 'テーマ実色を取得');
+  assert.ok(JS.includes('MutationObserver'), 'テーマ切替を監視');
+  assert.ok(JS.includes('invalidateNodeBitmaps'), 'テーマ切替で再生成');
+  assert.ok(JS.includes('revokeObjectURL'), 'Blob URL を解放');
+  assert.ok(JS.includes('requestIdleCallback'), 'アイドル時プリレンダ');
+  assert.ok(JS.includes('prefetchNodeBitmaps'), '分散プリレンダ');
+  assert.ok(JS.includes('ocBitmapCache[bitmapKey(n.id)]'), 'LOD はビットマップを優先');
+  assert.match(CSS, /\.node__fig \.oc-img\s*\{[^}]*object-fit:\s*contain/, 'oc-img の CSS');
+  assert.match(CSS, /\.node__fig \.oc-img\s*\{[^}]*pointer-events:\s*none/, 'oc-img は HitTest 対象外');
+});
+
+test('[perf] .world.is-moving は重いペイントと HitTest を停止する', () => {
+  const block = CSS.slice(CSS.indexOf('.world.is-moving'), CSS.indexOf('.world.is-moving') + 2200);
+  assert.ok(block.includes('box-shadow: none'), 'ノード等の影を停止');
+  assert.ok(block.includes('transition: none'), 'トランジションを停止');
+  assert.ok(block.includes('filter: none'), 'フィルターを停止');
+  assert.ok(block.includes('stroke: none') && block.includes('paint-order: normal'), '構造式の縁取りを停止');
+  for (const id of ['#wires', '#nodes', '#labels', '#focus-routes', '#chips', '#special-maps']) {
+    assert.ok(block.includes(id), id + ' の HitTest 停止');
+  }
+  assert.match(block, /pointer-events:\s*none/, '移動中はポインターを無効化');
+  assert.ok(JS.includes("world.classList.add('is-moving')") && JS.includes("world.classList.remove('is-moving')"));
 });
 
 test('[sync] design-lab ミラーは本番と同一（builderHref の基点のみ差）', () => {
