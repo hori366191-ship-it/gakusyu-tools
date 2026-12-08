@@ -146,6 +146,9 @@
   /* ドラッグ直後の 1 クリックだけを確実に抑止するガード（5px 未満のタップは通常のクリック） */
   var suppressTimer = null;
   var pendingClickGuard = null;
+  /* タッチスワイプでは合成 click が来ないため、ガードは短命（80ms）にして
+   * 人間が次に押す本物のタップを絶対に殺さないようにする。 */
+  var SUPPRESS_CLICK_MS = 80;
   function clearClickGuard() {
     if (pendingClickGuard) {
       document.removeEventListener('click', pendingClickGuard, true);
@@ -157,14 +160,18 @@
   function suppressClick() {
     clearClickGuard();
     var handler = function (ev) {
+      // 地図ステージ外（ツールバー・島バー・カード・ドロワー等）のクリックは絶対に握り潰さない
+      if (!stage.contains(ev.target)) { clearClickGuard(); return; }
       clearClickGuard();
       ev.stopPropagation();
       ev.preventDefault();
     };
     pendingClickGuard = handler;
     document.addEventListener('click', handler, true);
-    suppressTimer = setTimeout(clearClickGuard, 400);
+    suppressTimer = setTimeout(clearClickGuard, SUPPRESS_CLICK_MS);
   }
+  // 画面のどこでも新しい操作が始まった瞬間に、前回ドラッグの後始末ガードを解除する
+  document.addEventListener('pointerdown', clearClickGuard, true);
 
   function islandNo(id) {
     var isl = islandById.get(id);
@@ -1115,7 +1122,8 @@
   /* ------------------------------------------------------------------
    * ビュー（パン・ズーム・仮想化）
    * ------------------------------------------------------------------ */
-  function applyTransform() {
+  /* transform の書き込みだけを行う（rAF 集約時にも使う） */
+  function writeTransform() {
     world.style.transform = 'translate(' + state.tx + 'px,' + state.ty + 'px) scale(' + state.k + ')';
     world.classList.toggle('is-lod-min', state.k < LOD_SCALE);
     // 反応名ピルは画面一定サイズ（俯瞰でも読める）、
@@ -1124,6 +1132,45 @@
     var uiInv = Math.min(2.2, Math.max(1, 0.42 / (state.k || 1)));
     world.style.setProperty('--focus-inv', String(inv));
     world.style.setProperty('--focus-ui-inv', String(uiInv));
+  }
+
+  var transformRaf = null;
+  var lodTimer = null;
+  var lastLodAt = 0;
+  var LOD_THROTTLE_MS = 120;
+
+  /* ジェスチャー中は重い updateLOD（全ノードの SVG DOM 書き換え）を 120ms 間隔へ間引く。
+   * モバイル CPU で pointermove ごとに走らせるとフレーム落ちするため。 */
+  function scheduleGestureLOD() {
+    var now = Date.now();
+    var elapsed = now - lastLodAt;
+    if (elapsed >= LOD_THROTTLE_MS) { lastLodAt = now; updateLOD(); return; }
+    if (lodTimer == null) {
+      lodTimer = setTimeout(function () {
+        lodTimer = null;
+        lastLodAt = Date.now();
+        updateLOD();
+      }, LOD_THROTTLE_MS - elapsed);
+    }
+  }
+
+  function applyTransform(opts) {
+    if (opts && opts.gesture) {
+      // ジェスチャー中は transform を rAF 1 回に集約（毎 move の同期書き込みを避ける）
+      if (transformRaf == null) {
+        transformRaf = requestAnimationFrame(function () {
+          transformRaf = null;
+          writeTransform();
+        });
+      }
+      scheduleGestureLOD();
+      scheduleViewBadge();
+      return;
+    }
+    if (transformRaf != null) { cancelAnimationFrame(transformRaf); transformRaf = null; }
+    if (lodTimer != null) { clearTimeout(lodTimer); lodTimer = null; }
+    lastLodAt = Date.now();
+    writeTransform();
     updateLOD();
     scheduleViewBadge();
   }
@@ -1417,10 +1464,16 @@
 
   /* ------------------------------------------------------------------
    * パン（ノード・チップ・ワイヤ・特別図・島背景のどこからでも）＋ 2 本指ピンチ
+   *
+   * タッチは pointerdown した子要素にブラウザが暗黙の Pointer Capture を張るため、
+   * setPointerCapture を呼ぶと子要素がキャプチャを失って lostpointercapture（bubbles）が
+   * stage までバブルし、パンが 5px で強制終了する。これを構造的に避けるため、
+   * キャプチャには頼らず pointermove / pointerup / pointercancel を window で追跡する。
    * ------------------------------------------------------------------ */
   var pointers = new Map();
   var pan = null;
   var pinch = null;
+  var STALE_POINTER_MS = 15000;
 
   function isUiTarget(target) {
     return !!(target && target.closest && target.closest('.card, .drawer, input, textarea, .backbar, .specialnav, .rp-position'));
@@ -1440,16 +1493,53 @@
     };
   }
 
+  /* 前回操作の取りこぼし（マウスのボタン離し・長時間前のタッチ）を掃除する */
+  function pruneStalePointers(ev) {
+    var now = Date.now();
+    var drop = [];
+    pointers.forEach(function (pt, id) {
+      if (now - pt.t > STALE_POINTER_MS) { drop.push(id); return; }
+      // マウスは pointerup を取りこぼしても「ボタン非押下」なら残骸と判断できる
+      if (ev.pointerType === 'mouse' && pt.type === 'mouse' && ev.buttons === 0 && id !== ev.pointerId) {
+        drop.push(id);
+      }
+    });
+    drop.forEach(function (id) { pointers.delete(id); });
+  }
+
+  /* 残っている指の本数に合わせて pan / pinch を組み直す。
+   * 2 本指ピンチから 1 本離したとき、残りの指でそのままパンを継続できるようにする。 */
+  function rebasePointers() {
+    if (pointers.size >= 2) {
+      pan = null;
+      pinch = pinchStart();
+      stage.classList.add('is-dragging');
+      return;
+    }
+    pinch = null;
+    if (pointers.size === 1) {
+      var remainId = null;
+      pointers.forEach(function (pt, id) { remainId = id; });
+      var pt = pointers.get(remainId);
+      pan = { x: pt.x, y: pt.y, tx: state.tx, ty: state.ty, id: remainId, moved: true };
+      stage.classList.add('is-dragging');
+      return;
+    }
+    pan = null;
+    stage.classList.remove('is-dragging');
+  }
+
   stage.addEventListener('pointerdown', function (ev) {
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
     if (isUiTarget(ev.target)) return;
     clearClickGuard();
     cancelAnim();
-    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    pruneStalePointers(ev);
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, t: Date.now(), type: ev.pointerType });
     if (pointers.size === 1) {
-      pan = { x: ev.clientX, y: ev.clientY, tx: state.tx, ty: state.ty, id: ev.pointerId, moved: false, captured: false };
+      pan = { x: ev.clientX, y: ev.clientY, tx: state.tx, ty: state.ty, id: ev.pointerId, moved: false };
       pinch = null;
-    } else if (pointers.size === 2) {
+    } else if (pointers.size >= 2) {
       pan = null;
       pinch = pinchStart();
       stage.classList.add('is-dragging');
@@ -1461,9 +1551,10 @@
     }
   });
 
-  stage.addEventListener('pointermove', function (ev) {
+  /* window で追跡するため、stage の外へ指がはみ出しても追従・終了できる */
+  window.addEventListener('pointermove', function (ev) {
     if (!pointers.has(ev.pointerId)) return;
-    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, t: Date.now(), type: ev.pointerType });
 
     if (pinch && pointers.size >= 2) {
       var pts = Array.from(pointers.values());
@@ -1482,7 +1573,7 @@
       // ピンチ中も毎フレーム丸める（手を離した瞬間に位置が飛ばない）
       var cc = clampCoords(state.k, state.tx, state.ty);
       state.tx = cc.tx; state.ty = cc.ty;
-      applyTransform();
+      applyTransform({ gesture: true });
       return;
     }
 
@@ -1494,32 +1585,50 @@
       pan.moved = true;
       stage.classList.add('is-dragging');
       try { window.getSelection().removeAllRanges(); } catch (e) { /* noop */ }
-      try { stage.setPointerCapture(pan.id); pan.captured = true; } catch (e) { /* noop */ }
     }
     state.tx = pan.tx + mx;
     state.ty = pan.ty + my;
     // パン中も毎フレーム丸める（pointerup で後から位置を飛ばさない）
     var pc = clampCoords(state.k, state.tx, state.ty);
     state.tx = pc.tx; state.ty = pc.ty;
-    applyTransform();
+    applyTransform({ gesture: true });
   });
 
   function endPointer(ev) {
+    if (!pointers.has(ev.pointerId)) return;
     var wasPan = pan && pan.id === ev.pointerId ? pan : null;
     pointers.delete(ev.pointerId);
-    try { stage.releasePointerCapture(ev.pointerId); } catch (e) { /* noop */ }
     if (wasPan && wasPan.moved) {
-      // 位置は pointermove で既に丸めてあるため、ここでは何もしない（後出し引き戻しの撤廃）
+      // 位置は pointermove で既に丸めてあるため、ここでは動かさない（後出し引き戻しの撤廃）
       suppressClick();
     }
-    pan = null;
-    if (pointers.size < 2) pinch = null;
-    if (!pointers.size) stage.classList.remove('is-dragging');
+    rebasePointers();
+    // 全指が離れたら transform・LOD・バッジを確定する（位置は変えない）
+    if (!pointers.size) applyTransform();
   }
-  stage.addEventListener('pointerup', endPointer);
-  stage.addEventListener('pointercancel', endPointer);
-  // ブラウザ都合でキャプチャが失われたときも、pointers に古いポインタを残さない
-  stage.addEventListener('lostpointercapture', endPointer);
+
+  /* タブ切替・通知割り込み等で pointerup を取りこぼしても固まらないよう全消しする */
+  function resetPointers() {
+    pointers.clear();
+    pan = null;
+    pinch = null;
+    stage.classList.remove('is-dragging');
+    applyTransform();
+  }
+
+  window.addEventListener('pointerup', endPointer);
+  window.addEventListener('pointercancel', endPointer);
+  window.addEventListener('blur', resetPointers);
+
+  // 子要素（タッチの暗黙キャプチャ）からバブルしてくる lostpointercapture は無視する
+  stage.addEventListener('lostpointercapture', function (ev) {
+    if (ev.target !== stage) return;
+    endPointer(ev);
+  });
+
+  // iOS Safari のページ全体ピンチズームが地図操作に割り込むのを防ぐ
+  stage.addEventListener('gesturestart', function (ev) { ev.preventDefault(); }, { passive: false });
+  stage.addEventListener('gesturechange', function (ev) { ev.preventDefault(); }, { passive: false });
   stage.addEventListener('dblclick', function (ev) {
     if (isUiTarget(ev.target)) return;
     if (ev.target.closest('.node, .chip, .chip-pill, .wire, .elabel, .classmap__node-group, .classmap__edge-group, .aromap__node-group, .aromap__edge-group, .focus-route-group, .focus-pill')) return;

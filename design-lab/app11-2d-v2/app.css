@@ -75,7 +75,7 @@ html[data-theme="forest"] {
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; }
+html, body { height: 100%; overscroll-behavior: none; }
 body {
   margin: 0;
   overflow: hidden;
@@ -182,6 +182,11 @@ button, input, a { font-family: inherit; }
   background-image: radial-gradient(var(--line-soft) 1px, transparent 1px);
   background-size: 24px 24px;
 }
+/* 地図層のタッチはブラウザのスクロール／ピンチに奪わせない。
+ * 子要素（.node / .chip-pill / <svg> / .island 等）の上からなぞってもパンが続くようにする。 */
+.stage, .stage .world, .stage .world * { touch-action: none; }
+/* 操作パネル側は通常どおり縦スクロールできるままにする */
+.card, .drawer__body, .rp-position__popover { touch-action: pan-y; }
 .stage.is-dragging, .stage.is-panning { cursor: grabbing; }
 .stage.is-dragging .node, .stage.is-dragging .chip, .stage.is-dragging .elabel { cursor: grabbing; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }

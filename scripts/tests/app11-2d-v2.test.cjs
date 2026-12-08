@@ -489,7 +489,7 @@ test('[css] グラブ/グラビングのカーソルとチップ・ラベルの�
 
 test('[js] ノード・チップ・ワイヤ上からもドラッグパンできる', () => {
   const downStart = JS.indexOf("stage.addEventListener('pointerdown'");
-  const down = JS.slice(downStart, JS.indexOf("stage.addEventListener('pointermove'"));
+  const down = JS.slice(downStart, JS.indexOf("window.addEventListener('pointermove'"));
   assert.ok(downStart > 0, 'stage の pointerdown');
   assert.equal(/closest\('\.node, \.chip, \.wire'\)\s*\)\s*return/.test(down), false,
     'ノード等でドラッグ開始を止める早期 return が残っていない');
@@ -502,6 +502,22 @@ test('[js] ノード・チップ・ワイヤ上からもドラッグパンでき
   assert.ok(/removeAllRanges/.test(JS), '選択開始の解除');
   assert.match(JS, /ev\.button !== 0/, '主ボタン判定');
   assert.ok(/pinchStart/.test(JS) && /pointers\s*=\s*new Map\(\)/.test(JS), 'Pointer Events でピンチ追跡');
+});
+
+test('[click] ドラッグ直後のガードがツールバー等の本物のタップを殺さない', () => {
+  const fnStart = JS.indexOf('function suppressClick');
+  const block = JS.slice(fnStart, JS.indexOf('function islandNo'));
+  assert.ok(fnStart > 0, 'suppressClick');
+  // 1) 握り潰すのは stage 内のクリックだけ
+  assert.ok(/if \(!stage\.contains\(ev\.target\)\) \{ clearClickGuard\(\); return; \}/.test(block),
+    'stage 外のクリックは握り潰さない');
+  // 2) どこで操作が始まっても古いガードを解除する
+  assert.ok(/document\.addEventListener\('pointerdown', clearClickGuard, true\)/.test(JS),
+    'document の pointerdown でガード解除');
+  // 3) ガード寿命は 80ms（タッチスワイプ後に本物のタップを殺さない）
+  assert.match(JS, /SUPPRESS_CLICK_MS\s*=\s*80/, 'ガード寿命は 80ms');
+  assert.ok(/setTimeout\(clearClickGuard, SUPPRESS_CLICK_MS\)/.test(block), '80ms で自動解除');
+  assert.equal(/setTimeout\(clearClickGuard, 400\)/.test(JS), false, '400ms の旧寿命が残っていない');
 });
 
 test('[js] ホイールズーム・矢印パンがアニメーションを止める', () => {
@@ -920,22 +936,85 @@ test('[view] extendedWorldW / MIN_K / 丸めの配線', () => {
   assert.match(JS, /function clampWithin\(/, '純粋関数 clampWithin');
 });
 
-test('[view] pointerup の後出し引き戻しが無く、lostpointercapture を登録する', () => {
+test('[view] pointerup の後出し引き戻しが無く、lostpointercapture を安全に扱う', () => {
   const endStart = JS.indexOf('function endPointer');
-  const end = JS.slice(endStart, JS.indexOf("stage.addEventListener('pointerup'"));
+  const end = JS.slice(endStart, JS.indexOf('function resetPointers'));
   assert.ok(end.length > 0, 'endPointer');
   assert.equal(/clampView\(\)/.test(end), false, 'pointerup で clampView しない');
   assert.equal(/clampCoords\(/.test(end), false, 'pointerup で clampCoords しない');
 
-  const moveStart = JS.indexOf("stage.addEventListener('pointermove'");
+  const moveStart = JS.indexOf("window.addEventListener('pointermove'");
   const move = JS.slice(moveStart, JS.indexOf('function endPointer'));
+  assert.ok(moveStart > 0, 'window の pointermove');
   assert.ok((move.match(/clampCoords\(/g) || []).length >= 2, 'パン・ピンチ中に毎フレーム丸める');
 
-  assert.ok(/stage\.addEventListener\('lostpointercapture', endPointer\)/.test(JS), 'lostpointercapture 登録');
+  // lostpointercapture は登録していても、子要素からのバブルを必ず無視すること
+  assert.ok(/addEventListener\('lostpointercapture'/.test(JS), 'lostpointercapture を安全に扱う');
+  assert.ok(/if \(ev\.target !== stage\) return;/.test(JS), '子要素バブルの lostpointercapture を無視');
 
   const anim = JS.slice(JS.indexOf('function animateTo'), JS.indexOf('function fitAll'));
   assert.ok(/var dest = clampCoords\(/.test(anim), '補間前に目標を丸める');
   assert.equal(/clampView\(\)/.test(anim), false, '完了フレームで丸め直さない');
+});
+
+test('[pan] タッチの暗黙 Pointer Capture と衝突せず、5px 超でもパンが継続する', () => {
+  // setPointerCapture を呼ばない（呼ぶとタッチ時に子要素の暗黙キャプチャが外れ、
+  // lostpointercapture がバブルしてパンが 5px で強制終了する）
+  assert.equal(/\.setPointerCapture\(/.test(JS), false, 'setPointerCapture を呼ばない');
+  assert.equal(/releasePointerCapture/.test(JS), false, 'releasePointerCapture も呼ばない');
+
+  // stage ではなく window で move / up / cancel を追跡する
+  assert.ok(/window\.addEventListener\('pointermove'/.test(JS), 'window の pointermove');
+  assert.ok(/window\.addEventListener\('pointerup', endPointer\)/.test(JS), 'window の pointerup');
+  assert.ok(/window\.addEventListener\('pointercancel', endPointer\)/.test(JS), 'window の pointercancel');
+
+  // パン開始時は毎フレーム rAF 集約で反映する（同期 DOM 書き換えを避ける）
+  const move = JS.slice(JS.indexOf("window.addEventListener('pointermove'"), JS.indexOf('function endPointer'));
+  assert.ok(/applyTransform\(\{ gesture: true \}\)/.test(move), 'ジェスチャー中は rAF 集約で反映');
+  assert.ok(/function scheduleGestureLOD/.test(JS), 'LOD をスロットルする');
+  assert.ok(/lastLodAt/.test(JS) && /LOD_THROTTLE_MS/.test(JS), 'LOD の間引き時間を持つ');
+});
+
+test('[pan] 2 本指ピンチから 1 本指を離しても残りの指でパンが継続する', () => {
+  assert.ok(/function rebasePointers/.test(JS), 'rebasePointers');
+  const start = JS.indexOf('function rebasePointers');
+  const block = JS.slice(start, JS.indexOf("stage.addEventListener('pointerdown'") > start
+    ? JS.indexOf("stage.addEventListener('pointerdown'") : start + 1200);
+  assert.ok(block.length > 0, 'rebasePointers 本体');
+  assert.ok(/pointers\.size >= 2/.test(block), '2 本以上ならピンチを張り直す');
+  assert.ok(/pointers\.size === 1/.test(block), '1 本ならパンを再生成する');
+  assert.ok(/pinch = null/.test(block), 'パン再生成時にピンチを解除する');
+  assert.ok(/id: remainId/.test(block), '残った指の id でパンを組み直す');
+  assert.ok(/pointers\.size === 0|stage\.classList\.remove\('is-dragging'\)/.test(block), '全指離脱でドラッグ解除');
+
+  // endPointer が「常に pan = null」で終わらせない（旧バグの再発防止）
+  const end = JS.slice(JS.indexOf('function endPointer'), JS.indexOf('function resetPointers'));
+  assert.ok(/rebasePointers\(\)/.test(end), 'endPointer が rebasePointers を呼ぶ');
+  assert.equal(/^\s*pan = null;$/m.test(end), false, 'endPointer で無条件に pan = null しない');
+});
+
+test('[pan] window blur でポインタ状態がリセットされる', () => {
+  assert.ok(/window\.addEventListener\('blur', resetPointers\)/.test(JS), 'blur でリセット');
+  const start = JS.indexOf('function resetPointers');
+  const block = JS.slice(start, JS.indexOf("window.addEventListener('pointerup', endPointer)"));
+  assert.ok(/pointers\.clear\(\)/.test(block), 'pointers を空にする');
+  assert.ok(/pan = null/.test(block) && /pinch = null/.test(block), 'pan / pinch を破棄');
+  assert.ok(/remove\('is-dragging'\)/.test(block), 'is-dragging を外す');
+});
+
+test('[pan] Safari 独自ジェスチャー（ページピンチ）を抑止する', () => {
+  assert.ok(/addEventListener\('gesturestart', function \(ev\) \{ ev\.preventDefault\(\); \}, \{ passive: false \}\)/.test(JS),
+    'gesturestart を preventDefault');
+  assert.ok(/addEventListener\('gesturechange'/.test(JS), 'gesturechange も抑止');
+});
+
+test('[css] モバイルでスクロール／ピンチに奪われない', () => {
+  assert.match(CSS, /html,\s*body\s*\{[^}]*overscroll-behavior:\s*none/, 'html, body に overscroll-behavior: none');
+  assert.match(CSS, /\.stage\s*,\s*\.stage\s+\.world\s*,\s*\.stage\s+\.world\s+\*\s*\{[^}]*touch-action:\s*none/, '.stage 配下は touch-action: none');
+  assert.ok(/\.stage\s*\{[^}]*touch-action:\s*none/.test(CSS), '.stage 自身も touch-action: none');
+  // 操作パネルは縦スクロールを維持する
+  const panel = (CSS.match(/\.card,\s*\.drawer__body,\s*\.rp-position__popover\s*\{[^}]*\}/) || [''])[0];
+  assert.ok(/touch-action:\s*pan-y/.test(panel), 'カード・ドロワー・ポップオーバーは縦スクロール維持');
 });
 
 /* ---------------- 接続サマリーピル ---------------- */
