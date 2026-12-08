@@ -203,7 +203,9 @@ a.btn:hover { color: var(--accent-ink); }
 .card, .drawer__body, .rp-position__popover { touch-action: pan-y; }
 .stage.is-dragging, .stage.is-panning { cursor: grabbing; }
 .stage.is-dragging .node, .stage.is-dragging .chip, .stage.is-dragging .elabel { cursor: grabbing; }
-.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* 合成レイヤーを常時確保するとメモリを食うため、パン・ズーム・アニメ中だけ will-change を付ける */
+.world.is-moving { will-change: transform; }
 .layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .layer--islands { z-index: 0; }
 .layer--wires { z-index: 1; overflow: visible; }
@@ -218,6 +220,7 @@ a.btn:hover { color: var(--accent-ink); }
 .island {
   position: absolute; border: 1.5px solid var(--island-line); border-radius: 18px;
   background: var(--island-bg);
+  contain: layout paint;
 }
 .island__head { position: absolute; left: 14px; top: 8px; right: 14px; display: flex; align-items: baseline; gap: 8px; }
 .island__no {
@@ -265,12 +268,14 @@ a.btn:hover { color: var(--accent-ink); }
 .elabel.is-hidden { display: none; }
 
 /* ---------------- nodes ---------------- */
+/* 外へはみ出す方向バッジ（.node__dir）があるため、.node には paint を付けない */
 .node {
   position: absolute; display: flex; flex-direction: column; align-items: center;
   padding: 6px 8px 7px; border: 1px solid var(--nd-line); border-radius: 11px;
   background: var(--nd-bg); box-shadow: 0 1px 2px rgba(20, 24, 28, 0.06);
   cursor: pointer; user-select: none;
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  contain: layout style;
 }
 .node:hover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); z-index: 3; }
 .node.is-active { border-color: var(--focus); box-shadow: 0 0 0 3px rgba(194, 112, 58, 0.22); z-index: 4; }
@@ -282,7 +287,7 @@ a.btn:hover { color: var(--accent-ink); }
   100% { box-shadow: 0 0 0 0 rgba(194, 112, 58, 0); }
 }
 .node.is-hidden { display: none; }
-.node__fig { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.node__fig { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; contain: layout paint; }
 .node__fig .oc-svg { width: 100%; height: 100%; }
 .node__fig.is-empty::after {
   content: ""; display: block; width: 60%; height: 44%; border-radius: 6px;
@@ -608,9 +613,15 @@ body.drawer-open { overflow: hidden; }
   .card__figure { margin: 8px 0 2px; padding: 6px; min-height: 0; }
   .card__h3 { margin: 10px 0 4px; }
   .card__note { margin-top: 6px; line-height: 1.55; }
-  /* カード内の構造式はコンパクト表示でも物質名・示性式・反応リストの頭が収まる高さに抑える */
-  .card .rp-struct__canvas .oc-svg { max-height: 115px; }
-  .card.is-expanded .rp-struct__canvas .oc-svg { max-height: 200px; }
+  /* カード内の構造式は 6 島・孤立・特別図ともに同じ上限に統一する */
+  .card .rp-struct__canvas .oc-svg,
+  .card .rp-struct__canvas .rp-struct-svg,
+  .card .rp-struct--wide .rp-struct__canvas .rp-struct-svg,
+  .card .rp-struct--wide .rp-struct__canvas .oc-svg { max-height: 100px; }
+  .card.is-expanded .rp-struct__canvas .oc-svg,
+  .card.is-expanded .rp-struct__canvas .rp-struct-svg,
+  .card.is-expanded .rp-struct--wide .rp-struct__canvas .rp-struct-svg,
+  .card.is-expanded .rp-struct--wide .rp-struct__canvas .oc-svg { max-height: 156px; }
   .card__expand { display: inline-flex; position: absolute; right: 30px; top: -2px; }
   .drawer__panel { width: 100%; }
   .node__name { font-size: 11px; }
@@ -720,8 +731,9 @@ html[data-theme="forest"] {
 .searchbox__status { position: absolute; right: 8px; top: 8px; font-size: 10px; color: var(--muted); pointer-events: none; }
 .searchbox__status:empty { display: none; }
 
-/* 特別図レイヤー（6島の下帯） */
+/* 特別図レイヤー（6島の下帯）。画面外では描画をスキップする */
 .special-maps { position: absolute; left: 0; top: 0; overflow: visible; z-index: 1; }
+.special-maps.is-offscreen { visibility: hidden; }
 .academic-overlay { position: absolute; left: 0; top: 0; z-index: 1; overflow: visible; pointer-events: none; }
 .academic-line { stroke: var(--rp-academic); stroke-width: 2; fill: none; stroke-dasharray: 6 4; opacity: .42; }
 .academic-line.is-active { stroke-width: 3.4; opacity: 1; }
@@ -740,15 +752,23 @@ body.is-academic-mode .node[data-has-academic="1"]::after {
 .classmap__arrowhead, .aromap__arrowhead { fill: var(--accent); stroke: none; }
 .classmap__label, .aromap__label { fill: var(--muted); font-size: 9.5px; font-weight: 700; }
 .classmap__label tspan:first-child, .aromap__label tspan:first-child { fill: var(--ink); }
-.classmap__node-box, .aromap__node-box { fill: var(--surf); stroke: var(--line); stroke-width: 1.4; }
-.classmap__node-label { fill: var(--ink); font-size: 12px; font-weight: 700; }
-.aromap__node-label { fill: var(--ink); font-weight: 700; }
+.classmap__node-box, .aromap__node-box { fill: var(--nd-bg); stroke: var(--nd-line); stroke-width: 1.4; }
+.classmap__node-label { fill: var(--ink); font-size: 11px; font-weight: 700; font-family: var(--font); }
+.aromap__node-label { fill: var(--ink); font-weight: 700; font-family: var(--font); }
 .aromap__junction { fill: var(--accent); }
 .classmap__edge-group, .classmap__node-group, .aromap__edge-group, .aromap__node-group { cursor: pointer; }
 .classmap__edge-hit, .aromap__edge-hit { stroke: transparent; stroke-width: 16; fill: none; }
+/* メイン 6 島と同じホバー・フォーカス・到着パルス */
 .classmap__edge-group:hover .classmap__edge, .aromap__edge-group:hover .aromap__edge { stroke: var(--accent-ink); stroke-width: 2.6; }
-.classmap__edge-group.is-active .classmap__edge, .aromap__edge-group.is-active .aromap__edge { stroke: var(--focus); stroke-width: 3; opacity: 1; }
-.classmap__node-group.is-active .classmap__node-box, .aromap__node-group.is-active .aromap__node-box {
+.classmap__node-group:hover .classmap__node-box, .aromap__node-group:hover .aromap__node-box {
+  stroke: var(--accent); stroke-width: 2; filter: drop-shadow(0 0 2px var(--accent-soft));
+}
+.classmap__edge-group.is-active .classmap__edge, .aromap__edge-group.is-active .aromap__edge,
+.classmap__edge-group.is-selected .classmap__edge, .aromap__edge-group.is-selected .aromap__edge {
+  stroke: var(--focus); stroke-width: 3; opacity: 1;
+}
+.classmap__node-group.is-active .classmap__node-box, .aromap__node-group.is-active .aromap__node-box,
+.classmap__node-group.is-selected .classmap__node-box, .aromap__node-group.is-selected .aromap__node-box {
   stroke: var(--focus); stroke-width: 2.4;
 }
 .classmap__edge-group:focus-visible, .classmap__node-group:focus-visible,
@@ -757,6 +777,46 @@ body.is-academic-mode .node[data-has-academic="1"]::after {
 .aromap__edge-group:focus-visible .aromap__edge { stroke: var(--focus); stroke-width: 3; }
 .classmap__node-group:focus-visible .classmap__node-box,
 .aromap__node-group:focus-visible .aromap__node-box { stroke: var(--focus); stroke-width: 2.4; }
+
+/* 選択時の強調とトーンダウンはメイン 6 島と統一（青=原料 / オレンジ=生成物 / 緑=両方向） */
+.classmap.has-focus .classmap__node-group:not(.is-selected):not(.is-rel-in):not(.is-rel-out):not(.is-rel-both),
+.classmap.has-focus .classmap__edge-group:not(.is-selected):not(.is-rel-in):not(.is-rel-out),
+.aromap.has-focus .aromap__node-group:not(.is-selected):not(.is-rel-in):not(.is-rel-out):not(.is-rel-both),
+.aromap.has-focus .aromap__edge-group:not(.is-selected):not(.is-rel-in):not(.is-rel-out) {
+  opacity: 0.22;
+}
+.classmap__node-group.is-rel-in .classmap__node-box, .aromap__node-group.is-rel-in .aromap__node-box {
+  stroke: #1f7ab8; stroke-width: 2.2;
+}
+.classmap__node-group.is-rel-out .classmap__node-box, .aromap__node-group.is-rel-out .aromap__node-box {
+  stroke: #d96b27; stroke-width: 2.2;
+}
+.classmap__node-group.is-rel-both .classmap__node-box, .aromap__node-group.is-rel-both .aromap__node-box {
+  stroke: #2a9d8f; stroke-width: 2.2; filter: drop-shadow(0 0 2px rgba(42, 157, 143, 0.35));
+}
+.classmap__edge-group.is-rel-in .classmap__edge, .aromap__edge-group.is-rel-in .aromap__edge {
+  stroke: #1f7ab8; stroke-width: 2.6;
+}
+.classmap__edge-group.is-rel-out .classmap__edge, .aromap__edge-group.is-rel-out .aromap__edge {
+  stroke: #d96b27; stroke-width: 2.6;
+}
+.classmap__node-group.is-arrived .classmap__node-box, .aromap__node-group.is-arrived .aromap__node-box {
+  animation: special-arrive 1.35s ease-out;
+}
+@keyframes special-arrive {
+  0% { stroke: var(--focus); stroke-width: 3.2; }
+  45% { stroke: var(--focus); stroke-width: 4; }
+  100% { stroke: var(--nd-line); stroke-width: 1.4; }
+}
+
+/* 低倍率では構造式を隠し、分類名・物質名を中央へ大きく表示する（メイン 6 島の LOD と統一） */
+.world.is-lod-min .classmap__struct,
+.world.is-lod-min .aromap__struct { display: none; }
+.classmap__node-label--lod, .aromap__node-label--lod { display: none; }
+.world.is-lod-min .classmap__node-label:not(.classmap__node-label--lod),
+.world.is-lod-min .aromap__node-label:not(.aromap__node-label--lod) { display: none; }
+.world.is-lod-min .classmap__node-label--lod,
+.world.is-lod-min .aromap__node-label--lod { display: block; font-size: 15px; font-weight: 800; }
 
 /* 右下の現在位置（クリック可能） */
 .rp-position { position: absolute; right: 14px; bottom: 14px; z-index: 22; }
@@ -793,7 +853,27 @@ body.is-academic-mode .node[data-has-academic="1"]::after {
 
 /* 島バーの特別図ジャンプ */
 .islandbar__sep { flex: 0 0 auto; width: 1px; align-self: center; height: 18px; background: var(--line); margin: 0 2px; }
-.islandchip--special { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+.islandchip--special {
+  border-color: var(--line-soft);
+  border-style: dashed;
+  background: var(--surf);
+  color: var(--ink);
+}
+/* 特別図らしさを控えめなドットで示す（通常時は白基調のまま） */
+.islandchip--special::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); flex: 0 0 auto;
+}
+.islandchip--special:hover { border-color: var(--accent); background: var(--surf); }
+/* 表示中の特別図だけアクセント色で明確に強調する（3 テーマ共通トークン） */
+.islandchip--special.is-active {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.islandchip--special.is-active::before { background: #fff; }
 
 /* ============================================================
  * 付加ダイアログ・一覧・カード部品（現行 app11 と同等の見た目）
@@ -936,29 +1016,78 @@ body.is-academic-mode .node[data-has-academic="1"]::after {
 }
 .drawer__acad.is-active { border-color: var(--rp-academic); color: var(--rp-academic); background: var(--rp-academic-bg); }
 
-/* 6 島の完全構造式（oc-svg）をカード内で縮小表示 */
-.rp-struct__canvas .oc-svg { display: block; width: 100%; height: auto; max-height: 320px; overflow: visible; }
-.card .rp-struct__canvas { display: block; max-width: 100%; }
+/* 6 島の完全構造式（oc-svg）・孤立/特別図（rp-struct-svg）をカード内で自然サイズに収める。
+   小さな分子がカード幅いっぱいに巨大化しないよう、viewBox 由来の自然幅を上限にする。 */
+.card .rp-struct__canvas {
+  display: flex; justify-content: center; align-items: center;
+  max-width: 100%; overflow: hidden;
+}
+.card .rp-struct__canvas .oc-svg,
+.card .rp-struct__canvas .rp-struct-svg {
+  display: block; width: auto; height: auto;
+  max-width: min(100%, var(--rp-struct-natural, 100%));
+  max-height: 156px; overflow: visible;
+}
+/* 長い図（rp-struct--wide）もカード内でははみ出さず同じ上限に収める */
+.card .rp-struct--wide .rp-struct__canvas .rp-struct-svg,
+.card .rp-struct--wide .rp-struct__canvas .oc-svg {
+  width: auto; max-width: 100%; max-height: 156px;
+}
+.card .rp-struct { margin: 6px 0 8px; padding: 6px 8px; }
+.card .rp-struct__canvas { min-height: 0; }
+.card .rp-struct__caption { margin: 0 0 4px; }
+.card .rp-struct__note { margin-top: 4px; }
+.card .rp-struct-group .rp-struct { margin: 4px 0 6px; }
 
-/* 芳香族図のネスト構造式: 結合線・原子文字を 3 テーマで確実に描画する。
+/* 芳香族図・一般図のネスト構造式: 結合線・原子文字・R ラベルを 3 テーマで確実に描画する。
    （structure.css の .rp-struct-svg 指定に加えた明示的な保証） */
-.aromap__struct .rp-struct-bond { stroke: var(--rp-node-ink); fill: none; }
-.aromap__struct .rp-struct-bond--h { stroke: var(--rp-muted); }
-.aromap__struct .rp-struct-bond--coordinate { stroke: var(--rp-node-ink); stroke-dasharray: 5 4; opacity: .75; }
-.aromap__struct .rp-struct-atom {
+.aromap__struct .rp-struct-bond, .classmap__struct .rp-struct-bond { stroke: var(--rp-node-ink); fill: none; }
+.aromap__struct .rp-struct-bond--h, .classmap__struct .rp-struct-bond--h { stroke: var(--rp-muted); }
+.aromap__struct .rp-struct-bond--coordinate, .classmap__struct .rp-struct-bond--coordinate { stroke: var(--rp-node-ink); stroke-dasharray: 5 4; opacity: .75; }
+.aromap__struct .rp-struct-atom, .classmap__struct .rp-struct-atom {
   fill: var(--rp-node-ink); stroke: var(--rp-panel); stroke-width: 4.5;
   paint-order: stroke; font-weight: 500;
 }
-.aromap__struct .rp-struct-h {
+.aromap__struct .rp-struct-h, .classmap__struct .rp-struct-h {
   fill: var(--rp-muted); stroke: var(--rp-panel); stroke-width: 4;
   paint-order: stroke; font-weight: 500;
 }
-.aromap__struct .rp-struct-charge { fill: var(--rp-accent-2); font-weight: 800; }
-.aromap__struct .rp-struct-condensed { fill: var(--rp-node-ink); }
-.aromap__struct .rp-struct-bracket { stroke: var(--rp-node-ink); fill: none; }
-.aromap__struct .rp-struct-vertex { fill: var(--rp-node-ink); stroke: none; }
+.aromap__struct .rp-struct-charge, .classmap__struct .rp-struct-charge { fill: var(--rp-accent-2); font-weight: 800; }
+.aromap__struct .rp-struct-condensed, .classmap__struct .rp-struct-condensed { fill: var(--rp-node-ink); }
+.aromap__struct .rp-struct-bracket, .classmap__struct .rp-struct-bracket { stroke: var(--rp-node-ink); fill: none; }
+.aromap__struct .rp-struct-vertex, .classmap__struct .rp-struct-vertex { fill: var(--rp-node-ink); stroke: none; }
+/* R / R′ / R1〜R6 などの置換基ラベルも 3 テーマで読めるようにする */
+.aromap__struct .rp-struct-r, .classmap__struct .rp-struct-r,
+.aromap__struct .rp-struct-substituent, .classmap__struct .rp-struct-substituent {
+  fill: var(--rp-accent-2); font-weight: 700;
+}
+html[data-theme="pop"] .aromap__struct .rp-struct-atom,
+html[data-theme="pop"] .classmap__struct .rp-struct-atom,
+html[data-theme="forest"] .aromap__struct .rp-struct-atom,
+html[data-theme="forest"] .classmap__struct .rp-struct-atom { fill: var(--rp-node-ink); }
+html[data-theme="pop"] .aromap__struct .rp-struct-h,
+html[data-theme="pop"] .classmap__struct .rp-struct-h,
+html[data-theme="forest"] .aromap__struct .rp-struct-h,
+html[data-theme="forest"] .classmap__struct .rp-struct-h { fill: var(--rp-muted); }
+html[data-theme="pop"] .aromap__struct .rp-struct-bond,
+html[data-theme="pop"] .classmap__struct .rp-struct-bond,
+html[data-theme="forest"] .aromap__struct .rp-struct-bond,
+html[data-theme="forest"] .classmap__struct .rp-struct-bond { stroke: var(--rp-node-ink); }
 
 /* カード内の単体ボタン（.seg の外）は枠線つきのボタンとして表示する */
 .card .btn { border: 1px solid var(--line); border-radius: 8px; background: var(--surf); color: var(--ink); }
 .card .btn:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 .card .btn.btn--primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+/* モバイルのカード内構造式サイズ（後段の PC 指定より優先させる） */
+@media (max-width: 760px) {
+  .card .rp-struct__canvas .oc-svg,
+  .card .rp-struct__canvas .rp-struct-svg,
+  .card .rp-struct--wide .rp-struct__canvas .rp-struct-svg,
+  .card .rp-struct--wide .rp-struct__canvas .oc-svg { max-height: 100px; }
+  .card.is-expanded .rp-struct__canvas .oc-svg,
+  .card.is-expanded .rp-struct__canvas .rp-struct-svg,
+  .card.is-expanded .rp-struct--wide .rp-struct__canvas .rp-struct-svg,
+  .card.is-expanded .rp-struct--wide .rp-struct__canvas .oc-svg { max-height: 156px; }
+}
+

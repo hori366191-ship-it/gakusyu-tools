@@ -847,12 +847,12 @@ test('[parity] キーボード: Home/0・/・+/- と入力中の奪取防止', (
 
 test('[parity] 芳香族図のネスト構造式に rp-struct-svg が付き、結合線スタイルが当たる', () => {
   // 結合線が消える回帰: ネスト SVG に rp-struct-svg が無いと stroke が適用されない。
-  assert.match(JS, /group\.setAttribute\('class', 'aromap__struct rp-aromap__struct rp-struct-svg'\)/, 'ネスト SVG のクラス');
-  assert.match(CSS, /\.aromap__struct \.rp-struct-bond\s*\{[^}]*stroke:\s*var\(--rp-node-ink\)/, '結合線');
-  assert.match(CSS, /\.aromap__struct \.rp-struct-bond--h\s*\{[^}]*stroke:\s*var\(--rp-muted\)/, '水素結合線');
-  assert.match(CSS, /\.aromap__struct \.rp-struct-atom\s*\{[^}]*fill:\s*var\(--rp-node-ink\)/, '原子文字');
-  assert.match(CSS, /\.aromap__struct \.rp-struct-h\s*\{[^}]*fill:\s*var\(--rp-muted\)/, '水素文字');
-  assert.match(CSS, /\.aromap__struct \.rp-struct-charge\s*\{/, '電荷');
+  assert.match(JS, /nestedStructureGroup\(n\.structure, n\.name,\s*'aromap__struct rp-aromap__struct rp-struct-svg'/, 'ネスト SVG のクラス');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-bond,\s*\.classmap__struct \.rp-struct-bond\s*\{[^}]*stroke:\s*var\(--rp-node-ink\)/, '結合線');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-bond--h,\s*\.classmap__struct \.rp-struct-bond--h\s*\{[^}]*stroke:\s*var\(--rp-muted\)/, '水素結合線');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-atom,\s*\.classmap__struct \.rp-struct-atom\s*\{[^}]*fill:\s*var\(--rp-node-ink\)/, '原子文字');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-h,\s*\.classmap__struct \.rp-struct-h\s*\{[^}]*fill:\s*var\(--rp-muted\)/, '水素文字');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-charge,\s*\.classmap__struct \.rp-struct-charge\s*\{/, '電荷');
   for (const theme of ['', 'html[data-theme="pop"]', 'html[data-theme="forest"]']) {
     if (theme) assert.ok(CSS.includes(theme), theme);
   }
@@ -1205,8 +1205,9 @@ test('[css/html/js] モバイルの物質カードは圧縮し、広げる／た
   assert.ok(JS.includes('data-expand') && JS.includes('setCardExpanded('), '展開トグルの配線');
   assert.ok(JS.includes("cardEl.classList.toggle('is-expanded'"), 'is-expanded を切り替える');
   assert.ok(JS.includes('resetCardExpand()'), '別物質選択・閉じるときに戻す');
-  assert.match(CSS, /\.card \.rp-struct__canvas \.oc-svg\s*\{[^}]*max-height:\s*115px/, '構造式は 115px');
-  assert.match(CSS, /\.card\.is-expanded \.rp-struct__canvas \.oc-svg\s*\{[^}]*max-height:\s*200px/, '展開時は 200px');
+  assert.match(CSS, /\.card \.rp-struct__canvas \.oc-svg,[\s\S]*?\.rp-struct-svg[\s\S]*?max-height:\s*156px/, '構造式は 156px');
+  assert.match(CSS, /\.card\.is-expanded [^{]*\.rp-struct__canvas \.rp-struct-svg[\s\S]*?max-height:\s*156px/, '展開時も 156px');
+  assert.match(CSS, /\.card \.rp-struct__canvas \.oc-svg,[\s\S]*?max-height:\s*100px/, 'モバイル通常は 100px');
   assert.match(CSS, /body\.card-open \.specialnav,[\s\S]*?body\.card-open \.rp-position\s*\{[^}]*display:\s*none/, 'カード表示中は補助 UI を隠す');
   assert.ok(JS.includes("document.body.classList.add('card-open')"), 'カード表示の body クラス');
 });
@@ -1250,7 +1251,187 @@ test('[data] 実線に無い経路が存在し、オーバーレイ描画の対�
   assert.ok(both.length > 0, 'is-rel-both の対象が実在');
 });
 
-/* ---------------- design-lab ミラーの同期 ---------------- */
+/* ==================================================================
+ * 8. 特別図の構造式・改称・軽量化・UI 統一・カードサイズ
+ * ================================================================== */
+
+test('[classmap] 一般図は縦レイアウトを拡張し、一般構造式と分類名を重ねず描く', () => {
+  assert.ok(JS.includes('CLASS_DISPLAY_SCALE_Y'), '縦倍率を持つ');
+  assert.ok(JS.includes('CLASS_DISPLAY_NODE_H'), 'ノード高さを持つ');
+  const fn = extractFn(JS, 'buildClassMap');
+  assert.ok(fn.includes('classDisplayY('), 'Y 座標を一貫スケーリング');
+  assert.ok(fn.includes('viewFrame'), 'フレーム高さもスケーリング');
+  assert.ok(fn.includes('nestedStructureGroup(n.structure'), '一般構造式を埋め込む');
+  assert.ok(fn.includes("'classmap__struct rp-classmap__struct rp-struct-svg'"), 'クラス名（3 テーマ用）');
+  assert.ok(fn.includes('bn.y + vn.h - 9') || fn.includes('vn.y + vn.h - 9'), '分類名を下部に置く');
+  assert.ok(fn.includes('classmap__node-label--lod'), 'LOD 用の中央ラベル');
+  // 拡張後もノード同士・ラベルとノードが重ならない（Y ピッチ 130 × 1.62、高さ 90）
+  const S = 1.62, H = 90;
+  const ys = [...new Set(D.classMap.nodes.map((n) => n.y))].sort((a, b) => a - b);
+  for (let i = 1; i < ys.length; i++) assert.ok((ys[i] - ys[i - 1]) * S >= H + 8, '行間 ' + ys[i]);
+  const rows = ys.map((y) => ({ y: D.classMap.frame.y + (y - D.classMap.frame.y) * S, h: H }));
+  for (const e of D.classMap.edges) {
+    const ly = D.classMap.frame.y + (e.labelPos.y - D.classMap.frame.y) * S;
+    for (const row of rows) {
+      const inside = ly > row.y && ly < row.y + row.h;
+      if (inside) {
+        // ラベルの左端がノード領域より左にあること（横方向に重ならない）
+        const left = e.labelPos.anchor === 'middle' ? e.labelPos.x - 80 : e.labelPos.x;
+        assert.ok(left < 4470 - 20, e.id + ' のラベルが行 ' + row.y + ' のノードと重なる');
+      }
+    }
+  }
+});
+
+test('[classmap] 一般図の構造式は芳香族図と共通の描画関数を使い、3 テーマで R ラベルも読める', () => {
+  assert.ok(/function nestedStructureGroup/.test(JS), '汎用のネスト構造式');
+  const fn = extractFn(JS, 'aromaticStructureGroup');
+  assert.ok(fn.includes('nestedStructureGroup('), '芳香族図は共通関数を使う');
+  for (const theme of ['', 'html[data-theme="pop"]', 'html[data-theme="forest"]']) {
+    if (theme) assert.ok(CSS.includes(theme), theme);
+  }
+  assert.match(CSS, /\.aromap__struct \.rp-struct-atom, \.classmap__struct \.rp-struct-atom/, '原子文字は共通');
+  assert.match(CSS, /\.aromap__struct \.rp-struct-bond, \.classmap__struct \.rp-struct-bond/, '結合線は共通');
+  assert.match(CSS, /\.rp-struct-r, \.classmap__struct \.rp-struct-r|\.classmap__struct \.rp-struct-r/, 'R ラベル');
+  assert.match(CSS, /\.classmap__struct \.rp-struct-bond--h/, '水素結合線');
+});
+
+test('[rename] 芳香族の反応経路(簡易版) にデータ・HTML・JS の表示文言を統一', () => {
+  const AM = D.aromaticMap;
+  assert.equal(AM.title, '芳香族の反応経路(簡易版)');
+  assert.equal(AM.nodeCount, 17);
+  assert.equal(AM.edgeCount, 20);
+  assert.ok(HTML.includes('芳香族の反応経路(簡易版)'), 'HTML の文言');
+  assert.ok(JS.includes("special = '芳香族の反応経路(簡易版)'"), '現在位置の文言');
+  assert.ok(/\[\[.*aromap-jump.*芳香族の反応経路\(簡易版\)/.test(JS), '島バーチップの文言');
+  assert.ok(JS.includes('captionBox(frame, ox, oy, md.title, md.note, 330)') ||
+    /captionBox\(frame, ox, oy, md\.title, md\.note, 330\)/.test(JS), '見出し帯を 330 に広げる');
+  assert.equal(JS.includes('芳香族化合物の反応経路'), false, '旧称を残さない');
+});
+
+test('[perf] CSS 変数の毎フレーム書込を廃止し、必要要素だけ・同値時に書かない', () => {
+  assert.equal(/world\.style\.setProperty\('--focus-inv'/.test(JS), false, 'world に書かない');
+  assert.ok(/focusLabelsEl\.style\.setProperty\('--focus-inv'/.test(JS), '#focus-labels にだけ書く');
+  assert.ok(JS.includes('lastFocusInv'), '同値ガード');
+  assert.ok(JS.includes('focusDirEls'), '方向バッジは参照リスト');
+  assert.ok(/focusDirEls\.push\(/.test(JS), '生成時にリストへ追加');
+  assert.equal(JS.includes("querySelectorAll('.node__dir')"), false, '都度の全走査をしない');
+  assert.ok(JS.includes('badge.__uiInv === uiInv'), '同値時は書かない');
+});
+
+test('[perf] ホイールとアニメーションは rAF 集約し、LOD は停止・完了時に 1 回だけ確定', () => {
+  const wheel = JS.slice(JS.indexOf("stage.addEventListener('wheel'"), JS.indexOf("stage.addEventListener('wheel'") + 1400);
+  assert.ok(wheel.includes('requestAnimationFrame(flushWheel)'), 'rAF 集約');
+  assert.ok(wheel.includes('wheelStopTimer'), '停止デバウンス');
+  assert.ok(wheel.includes('updateLOD()'), '停止後に LOD を確定');
+  assert.ok(wheel.includes('scheduleViewBadge(true)'), '停止後にバッジを確定');
+  const anim = extractFn(JS, 'animateTo');
+  assert.ok(anim.includes('writeTransform()'), 'アニメ中は transform のみ');
+  assert.equal(/updateLOD\(/.test(anim), false, 'アニメ中の毎フレーム LOD をしない');
+  assert.ok(anim.includes('applyTransform()'), '完了時に 1 回確定');
+});
+
+test('[perf] 構造式 SVG は破棄せず保持し、LOD は表示切替だけ', () => {
+  const lod = extractFn(JS, 'updateLOD');
+  assert.equal(/innerHTML = ''/.test(lod), false, 'SVG を破棄しない');
+  assert.ok(lod.includes('svgMounted'), '保持フラグ');
+  assert.ok(lod.includes("classList.add('is-empty')"), '表示切替のみ');
+  assert.ok(lod.includes('is-offscreen'), '画面外の特別図をスキップ');
+});
+
+test('[perf] stage 矩形キャッシュ・will-change の動的付与・contain の安全な指定', () => {
+  assert.ok(/function measureStageRect/.test(JS) && /function cachedStageRect/.test(JS), '矩形キャッシュ');
+  for (const fnName of ['clampCoords', 'updateLOD', 'zoomBy', 'updateViewBadge']) {
+    assert.ok(extractFn(JS, fnName).includes('cachedStageRect'), fnName + ' はキャッシュを使う');
+  }
+  assert.ok(JS.includes("world.classList.add('is-moving')"), '移動中だけ will-change');
+  assert.ok(JS.includes("world.classList.remove('is-moving')"));
+  assert.equal(/will-change:\s*transform;\s*\}/.test(CSS) && /\.world\s*\{[^}]*will-change/.test(CSS), false, '常時 will-change をやめる');
+  assert.match(CSS, /\.world\.is-moving\s*\{[^}]*will-change:\s*transform/, '.is-moving で付与');
+  assert.match(CSS, /\.node__fig\s*\{[^}]*contain:\s*layout paint/, '.node__fig は layout paint');
+  assert.match(CSS, /\.island\s*\{[^}]*contain:\s*layout paint/, '.island は layout paint');
+  const nodeRule = (CSS.match(/\.node\s*\{[^}]*\}/) || [''])[0];
+  assert.ok(nodeRule.includes('contain: layout style'), '.node は layout style');
+  assert.equal(nodeRule.includes('paint'), false, '.node に paint を付けない');
+});
+
+test('[perf] 一覧は初回 openAbout まで遅延し、バッジは 100ms 間引き・live は確定時のみ', () => {
+  const init = extractFn(JS, 'init');
+  assert.equal(/buildLists\(\);/.test(init), false, '起動時に buildLists しない');
+  assert.ok(/function ensureLists/.test(JS), 'ensureLists');
+  const about = extractFn(JS, 'openAbout');
+  assert.ok(about.includes('ensureLists()'), '初回 openAbout で生成');
+  assert.match(JS, /VIEW_BADGE_MS\s*=\s*100/, '100ms 間引き');
+  const badge = extractFn(JS, 'scheduleViewBadge');
+  assert.ok(badge.includes('setTimeout'), 'requestAnimationFrame ではなく間引き');
+  assert.ok(extractFn(JS, 'updatePositionInfo').includes('if (live && positionLive'), 'live は確定時のみ');
+});
+
+test('[ui] 特別図も選択時に強調・トーンダウンし、LOD で構造式を隠す', () => {
+  assert.ok(/specialSvg\.querySelectorAll\('\.classmap, \.aromap'\)/.test(JS), '図ごとに has-focus');
+  assert.ok(JS.includes("layer.classList.add('has-focus')"), '選択で has-focus');
+  assert.ok(JS.includes("classList.add('is-selected')"), '選択ノード');
+  assert.ok(JS.includes("classList.add('is-rel-in')") && JS.includes("classList.add('is-rel-out')"), '原料・生成物');
+  assert.ok(JS.includes("classList.add('is-rel-both')"), '両方向');
+  assert.match(CSS, /\.classmap\.has-focus \.classmap__node-group:not\(\.is-selected\)[\s\S]*?opacity:\s*0\.22/, 'トーンダウン');
+  assert.match(CSS, /\.aromap\.has-focus \.aromap__node-group:not\(\.is-selected\)[\s\S]*?opacity:\s*0\.22/, '芳香族もトーンダウン');
+  assert.match(CSS, /\.classmap__node-group\.is-rel-in \.classmap__node-box[\s\S]*?#1f7ab8/, '原料は青');
+  assert.match(CSS, /\.classmap__node-group\.is-rel-out \.classmap__node-box[\s\S]*?#d96b27/, '生成物はオレンジ');
+  assert.match(CSS, /\.classmap__node-group\.is-rel-both \.classmap__node-box[\s\S]*?#2a9d8f/, '両方向は緑');
+  assert.match(CSS, /\.classmap__node-group:hover \.classmap__node-box, \.aromap__node-group:hover \.aromap__node-box/, 'ホバー統一');
+  assert.match(CSS, /\.classmap__node-group\.is-arrived \.classmap__node-box/, '到着パルス');
+  assert.match(CSS, /\.world\.is-lod-min \.classmap__struct,[\s\S]*?\.world\.is-lod-min \.aromap__struct\s*\{[^}]*display:\s*none/, 'LOD で構造式を隠す');
+  assert.match(CSS, /\.world\.is-lod-min \.classmap__node-label--lod[\s\S]*?font-size:\s*15px/, 'LOD で分類名を拡大');
+});
+
+test('[ui] 島バーの特別図チップも現在位置に同期する', () => {
+  const sync = extractFn(JS, 'syncIslandActive');
+  assert.ok(sync.includes('classmap-jump') && sync.includes('aromap-jump'), '特別図チップ');
+  assert.ok(sync.includes("b.classList.toggle('is-active', want)"), 'is-active を同期');
+  assert.ok(sync.includes("b.setAttribute('aria-pressed', want ? 'true' : 'false')"), 'aria-pressed を同期');
+  assert.ok(JS.includes('syncIslandActive(found ? found.id : null, specialKind)'), '現在位置から判定');
+});
+
+test('[card] 構造式は自然幅を上限に中央寄せし、PC 156px / モバイル 100px・展開 156px に統一', () => {
+  assert.ok(JS.includes("'--rp-struct-natural:'"), 'viewBox 由来の自然幅');
+  const fig = extractFn(JS, 'structureFigure');
+  assert.ok(fig.includes("'--rp-struct-natural:'"), 'カード埋め込み時に付与');
+  assert.match(CSS, /\.card \.rp-struct__canvas\s*\{[^}]*display:\s*flex[^}]*justify-content:\s*center[^}]*align-items:\s*center/, '中央寄せ');
+  const cardSvg = (CSS.match(/\.card \.rp-struct__canvas \.oc-svg,\n\.card \.rp-struct__canvas \.rp-struct-svg \{[^}]*\}/) || [''])[0];
+  assert.ok(cardSvg, 'PC は 156px');
+  assert.ok(cardSvg.includes('width: auto') && cardSvg.includes('max-width: min(100%, var(--rp-struct-natural, 100%))'), '自然幅');
+  assert.ok(cardSvg.includes('max-height: 156px'), 'PC の上限 156px');
+  assert.match(CSS, /\.card \.rp-struct--wide \.rp-struct__canvas \.rp-struct-svg,[\s\S]*?max-height:\s*156px/, 'wide も同じ上限');
+  assert.match(CSS, /@media \(max-width: 760px\)[\s\S]*?max-height:\s*100px/, 'モバイル通常 100px');
+});
+
+
+
+test('[ui] メイン 6 島と特別図の選択は相互排他で、#routebar が残留しない', () => {
+  const special = extractFn(JS, 'selectSpecial');
+  assert.ok(special.includes('clearFocusNetwork()'), '特別図選択でメインのフォーカスをクリア');
+  assert.ok(special.includes('clearHighlight()'), 'メインの強調をクリア');
+  assert.ok(special.includes('state.showingAllRoutes = false'), '全経路表示の状態を戻す');
+  for (const fnName of ['selectNode', 'selectEdge', 'selectChip', 'selectReactionById']) {
+    assert.ok(extractFn(JS, fnName).includes('clearSpecialSelection()'), fnName + ' で特別図の強調をクリア');
+  }
+  const clear = extractFn(JS, 'clearSpecialFocus');
+  assert.ok(clear.includes("layer.classList.remove('has-focus')"), 'has-focus を外す');
+  assert.ok(/clearSpecialSelection\(\)/.test(JS), 'clearSpecialSelection は clearSpecialFocus を呼ぶ');
+  assert.ok(extractFn(JS, 'syncRoutebar').includes("state.selectedKind === 'compound'"), 'routebar は compound 選択時だけ表示');
+});
+
+test('[css] 島バーの特別図チップは通常時は白基調、アクティブ時だけ強調', () => {
+  const normal = (CSS.match(/\.islandchip--special\s*\{[^}]*\}/) || [''])[0];
+  assert.ok(normal.includes('background: var(--surf)'), '通常時は surface');
+  assert.ok(normal.includes('color: var(--ink)'), '通常時は通常文字色');
+  assert.match(CSS, /\.islandchip--special::before\s*\{[^}]*background:\s*var\(--accent\)/, '特別図のドット');
+  const active = (CSS.match(/\.islandchip--special\.is-active\s*\{[^}]*\}/) || [''])[0];
+  assert.ok(active.includes('background: var(--accent)'), 'アクティブ時はアクセント背景');
+  assert.ok(active.includes('color: #fff'), 'アクティブ時は白文字');
+  assert.match(CSS, /\.islandchip--special\.is-active::before\s*\{[^}]*background:\s*#fff/, 'アクティブ時のドット');
+  assert.equal(/\.islandchip--special\s*\{[^}]*background:\s*var\(--accent-soft\)/.test(CSS), false, '通常時に青背景を当てない');
+});
 
 test('[sync] design-lab ミラーは本番と同一（builderHref の基点のみ差）', () => {
   const LAB = path.join(ROOT, 'design-lab', 'app11-2d-v2');

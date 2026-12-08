@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>有機反応マップ 完全構造式 6島マップ（試験版）</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="description" content="高校有機化学の158物質・162反応を完全構造式つきでたどる6島マップ。官能基変換の一般図と芳香族の反応経路、大学レベルの追加反応も同じ画面で読めます。">
+<meta name="description" content="高校有機化学の158物質・162反応を完全構造式つきでたどる6島マップ。官能基変換の一般図と芳香族の反応経路(簡易版)、大学レベルの追加反応も同じ画面で読めます。">
 <link rel="icon" href="data:,">
 <script src="../../site/themes/theme.js"></script>
 <link rel="stylesheet" href="../../site/themes/pop.css">
@@ -72,7 +72,7 @@
       <svg class="layer layer--wires wires" id="wires" aria-hidden="true" focusable="false"></svg>
       <svg class="layer layer--focus-routes" id="focus-routes" aria-hidden="false" focusable="false"></svg>
       <div class="layer layer--focus-labels" id="focus-labels"></div>
-      <svg class="special-maps" id="special-maps" aria-label="官能基変換の一般図と芳香族の反応経路"></svg>
+      <svg class="special-maps" id="special-maps" aria-label="官能基変換の一般図と芳香族の反応経路(簡易版)"></svg>
       <svg class="academic-overlay" id="academic-overlay" aria-hidden="true" focusable="false"></svg>
       <div class="layer layer--chips" id="chips"></div>
       <div class="layer layer--nodes" id="nodes"></div>
@@ -83,7 +83,7 @@
     </div>
     <div class="specialnav" aria-label="特別図へのジャンプ">
       <button type="button" class="specialnav__btn" id="rp-classmap-jump">官能基変換の一般図へ</button>
-      <button type="button" class="specialnav__btn" id="rp-aromap-jump">芳香族の反応経路へ</button>
+      <button type="button" class="specialnav__btn" id="rp-aromap-jump">芳香族の反応経路(簡易版)へ</button>
     </div>
     <div class="rp-position" id="rp-position">
       <button type="button" class="viewbadge rp-position__trigger" id="rp-position-trigger"
@@ -170,7 +170,7 @@
       </ul>
       <ul class="rp-region-legend" id="rp-region-legend" aria-label="分野の色"></ul>
       <p>四角は物質、反応名の位置が反応です。四角の上端の色帯が分野を表します。太い実線は入試を想定した主要系列、細い点線は同族体・組合せ・代表系列と重なる補助経路です。反応名の位置で線が合流し、生成物へ向かう矢印をたどると、どの物質からどの物質へ進むかが分かります。矢印は生成物側だけに付きます。選択中の反応は太さと色で強調し、主要／補助の区別は変えません。</p>
-      <p>地図の下帯には、12分類の「官能基変換の一般図」と17物質の「芳香族の反応経路」を独立して置いています。どちらも個別物質の反応ではなく、分類・反応型の一般化です。</p>
+      <p>地図の下帯には、12分類の「官能基変換の一般図」と17物質の「芳香族の反応経路(簡易版)」を独立して置いています。どちらも個別物質の反応ではなく、分類・反応型の一般化です。</p>
       <p>模式図は原子団・結合の変化を示す図で、電子の動きを示す機構図とは区別しています。この地図に機構図は収録していません。</p>
     </div>
   </section>

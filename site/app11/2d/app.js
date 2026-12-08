@@ -697,7 +697,7 @@
   }
 
   /* ------------------------------------------------------------------
-   * 特別図（官能基変換の一般図 / 芳香族の反応経路）
+   * 特別図（官能基変換の一般図 / 芳香族の反応経路(簡易版)）
    * ------------------------------------------------------------------ */
   function svgNode(tag, attrs) {
     var node = document.createElementNS(SVG_NS, tag);
@@ -725,7 +725,8 @@
     var classX = 0;
     var aromX = cmFrame ? cmFrame.w + gap : 0;
     var bandW = aromX + (amFrame ? amFrame.w : 0);
-    var bandH = Math.max(cmFrame ? cmFrame.h : 0, amFrame ? amFrame.h : 0) + 24;
+    var classH = cmFrame ? cmFrame.h * CLASS_DISPLAY_SCALE_Y : 0;
+    var bandH = Math.max(classH, amFrame ? amFrame.h : 0) + 24;
     specialSvg.setAttribute('width', bandW);
     specialSvg.setAttribute('height', bandH);
     specialSvg.style.width = bandW + 'px';
@@ -736,7 +737,7 @@
     extendedWorldW = Math.max(MAP.meta.worldW, bandW);
 
     if (cm && cmFrame) {
-      specialLayout['class'] = { x: classX, y: bandTop, w: cmFrame.w, h: cmFrame.h };
+      specialLayout['class'] = { x: classX, y: bandTop, w: cmFrame.w, h: classH };
       specialSvg.appendChild(buildClassMap(cm, classX, 0));
     }
     if (am && amFrame) {
@@ -761,26 +762,54 @@
     return g;
   }
 
+  /* 一般図は正本（class-map.json）の座標契約を変えず、表示時だけ縦方向へ拡張する。
+   * ノードを 40px から 90px へ高くし、Y 座標・フレーム高・エッジ折れ点・ラベル Y を
+   * 同じ倍率でスケーリングすることで、全ノード・エッジ・ラベルが重ならないまま
+   * 一般構造式を描く余地を確保する。 */
+  var CLASS_DISPLAY_SCALE_Y = 1.62;
+  var CLASS_DISPLAY_NODE_H = 90;
+  function classDisplayY(y, frame) { return frame.y + (y - frame.y) * CLASS_DISPLAY_SCALE_Y; }
+
   function buildClassMap(md, ox, oy) {
     var frame = md.frame;
+    var viewFrame = { x: frame.x, y: frame.y, w: frame.w, h: frame.h * CLASS_DISPLAY_SCALE_Y };
+    var viewNodes = Object.create(null);
+    md.nodes.forEach(function (n) {
+      viewNodes[n.id] = {
+        id: n.id, name: n.name, structure: n.structure,
+        x: n.x, y: classDisplayY(n.y, frame), w: n.w, h: CLASS_DISPLAY_NODE_H
+      };
+    });
+    function viewEdge(e) {
+      return {
+        id: e.id, from: e.from, to: e.to,
+        points: (e.points || []).map(function (p) { return [p[0], classDisplayY(p[1], frame)]; }),
+        labelPos: {
+          x: e.labelPos.x, y: classDisplayY(e.labelPos.y, frame), anchor: e.labelPos.anchor
+        },
+        label: e.label, conditions: e.conditions
+      };
+    }
     var layer = svgNode('g', {
       class: 'classmap',
       'aria-label': md.title,
       transform: 'translate(' + (ox - frame.x) + ',' + (oy - frame.y) + ')'
     });
     layer.appendChild(svgNode('rect', {
-      class: 'classmap__frame', x: frame.x, y: frame.y,
-      width: frame.w, height: frame.h, rx: 18, 'aria-hidden': 'true'
+      class: 'classmap__frame', x: viewFrame.x, y: viewFrame.y,
+      width: viewFrame.w, height: viewFrame.h, rx: 18, 'aria-hidden': 'true'
     }));
     layer.appendChild(captionBox(frame, ox, oy, md.title, md.note, 250));
 
     var edgeLayer = svgNode('g', { class: 'classmap__edges' });
     var connectors = md.edges.map(function (e) {
-      return { e: e, cc: Core.classConnector(e, { nodeById: classNodeById }) };
+      var ve = viewEdge(e);
+      return { e: e, ve: ve, cc: Core.classConnector(ve, { nodeById: viewNodes }) };
     });
     Core.enforcePaintClearance(connectors.map(function (item) { return item.cc; }));
     connectors.forEach(function (item) {
       var e = item.e;
+      var ve = item.ve;
       var cc = item.cc;
       var d = Core.routePath(cc.shaft || cc.points, [], []);
       var group = svgNode('g', {
@@ -792,7 +821,7 @@
       group.appendChild(svgNode('path', { class: 'classmap__edge-hit', d: d }));
       group.appendChild(svgNode('path', { class: 'classmap__edge', d: d, 'data-from': e.from, 'data-to': e.to }));
       if (cc.arrowHead) group.appendChild(svgNode('path', { class: 'classmap__arrowhead', d: Core.arrowHeadPath(cc.arrowHead) }));
-      var pos = e.labelPos;
+      var pos = ve.labelPos;
       var label = svgNode('text', { class: 'classmap__label', x: pos.x, y: pos.y, 'text-anchor': pos.anchor });
       var first = svgNode('tspan', { x: pos.x, y: pos.y });
       first.textContent = e.label;
@@ -810,18 +839,30 @@
 
     var nodeLayer = svgNode('g', { class: 'classmap__nodes' });
     md.nodes.forEach(function (n) {
+      var vn = viewNodes[n.id];
       var g = svgNode('g', {
         class: 'classmap__node-group', role: 'button', tabindex: '0',
         'aria-label': n.name + '。' + n.summary + '。' + n.scope
       });
       g.appendChild(svgNode('rect', {
-        class: 'classmap__node-box', x: n.x, y: n.y, width: n.w, height: n.h, rx: 9
+        class: 'classmap__node-box', x: vn.x, y: vn.y, width: vn.w, height: vn.h, rx: 9
       }));
+      // 上部に一般構造式、下部に分類名を置く
+      g.appendChild(nestedStructureGroup(n.structure, n.name,
+        'classmap__struct rp-classmap__struct rp-struct-svg',
+        { x: vn.x + 6, y: vn.y + 4, w: vn.w - 12, h: vn.h - 24 }));
       var text = svgNode('text', {
-        class: 'classmap__node-label', x: n.x + n.w / 2, y: n.y + n.h / 2 + 1, 'text-anchor': 'middle'
+        class: 'classmap__node-label', x: vn.x + vn.w / 2, y: vn.y + vn.h - 9, 'text-anchor': 'middle'
       });
       text.textContent = n.name;
       g.appendChild(text);
+      // 低倍率では構造式を隠し、分類名を中央へ大きく出す
+      var lodText = svgNode('text', {
+        class: 'classmap__node-label classmap__node-label--lod',
+        x: vn.x + vn.w / 2, y: vn.y + vn.h / 2 + 4, 'text-anchor': 'middle'
+      });
+      lodText.textContent = n.name;
+      g.appendChild(lodText);
       bindSpecialOpen(g, 'class', n.id);
       nodeLayer.appendChild(g);
       classNodeEls[n.id] = g;
@@ -842,7 +883,7 @@
       class: 'aromap__frame', x: frame.x, y: frame.y,
       width: frame.w, height: frame.h, rx: 18, 'aria-hidden': 'true'
     }));
-    layer.appendChild(captionBox(frame, ox, oy, md.title, md.note, 280));
+    layer.appendChild(captionBox(frame, ox, oy, md.title, md.note, 330));
 
     var edgeLayer = svgNode('g', { class: 'aromap__edges' });
     var connectors = md.edges.map(function (e) {
@@ -895,7 +936,7 @@
     md.nodes.forEach(function (n) {
       var g = svgNode('g', {
         class: 'aromap__node-group', role: 'button', tabindex: '0',
-        'aria-label': (n.label || n.name) + '。分子式 ' + n.formula + '。芳香族化合物の反応経路の物質。'
+        'aria-label': (n.label || n.name) + '。分子式 ' + n.formula + '。芳香族の反応経路(簡易版)の物質。'
       });
       g.appendChild(svgNode('rect', {
         class: 'aromap__node-box', x: n.x, y: n.y, width: n.w, height: n.h, rx: 9
@@ -913,6 +954,13 @@
       }
       text.textContent = nodeLabel;
       g.appendChild(text);
+      // 低倍率では構造式を隠し、物質名を中央へ大きく出す
+      var lodText = svgNode('text', {
+        class: 'aromap__node-label aromap__node-label--lod',
+        x: n.x + n.w / 2, y: n.y + n.h / 2 + 4, 'text-anchor': 'middle'
+      });
+      lodText.textContent = nodeLabel;
+      g.appendChild(lodText);
       bindSpecialOpen(g, 'aromatic', n.id);
       nodeLayer.appendChild(g);
       aromaticNodeEls[n.id] = g;
@@ -922,18 +970,19 @@
     return layer;
   }
 
-  function aromaticStructureGroup(n) {
+  /* 特別図ノード用のネスト構造式（芳香族図・一般図で共用） */
+  function nestedStructureGroup(structure, name, className, box) {
     var group = document.createElementNS(SVG_NS, 'svg');
-    group.setAttribute('class', 'aromap__struct rp-aromap__struct rp-struct-svg');
-    group.setAttribute('x', n.x + 6);
-    group.setAttribute('y', n.y + 4);
-    group.setAttribute('width', n.w - 12);
-    group.setAttribute('height', n.h - 26);
+    group.setAttribute('class', className);
+    group.setAttribute('x', box.x);
+    group.setAttribute('y', box.y);
+    group.setAttribute('width', box.w);
+    group.setAttribute('height', box.h);
     group.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     group.setAttribute('aria-hidden', 'true');
-    if (!SD) return group;
+    if (!SD || !structure) return group;
     var markup;
-    try { markup = SD.renderStructure(n.structure, n.name); }
+    try { markup = SD.renderStructure(structure, name); }
     catch (e) { return group; }
     var vb = /viewBox="([^"]+)"/.exec(markup);
     if (vb) group.setAttribute('viewBox', vb[1]);
@@ -949,6 +998,12 @@
       ensureSvgNamespace(group);
     } catch (e) { /* noop */ }
     return group;
+  }
+
+  function aromaticStructureGroup(n) {
+    return nestedStructureGroup(n.structure, n.name,
+      'aromap__struct rp-aromap__struct rp-struct-svg',
+      { x: n.x + 6, y: n.y + 4, w: n.w - 12, h: n.h - 26 });
   }
 
   // 取り込んだ要素が SVG 名前空間でない場合は、同じ名前・属性・子要素で作り直す。
@@ -982,47 +1037,82 @@
     });
   }
 
-  function clearSpecialSelection() {
-    Object.keys(classNodeEls).forEach(function (id) { classNodeEls[id].classList.remove('is-active'); });
-    Object.keys(classEdgeEls).forEach(function (id) { classEdgeEls[id].classList.remove('is-active'); });
-    Object.keys(aromaticNodeEls).forEach(function (id) { aromaticNodeEls[id].classList.remove('is-active'); });
-    Object.keys(aromaticEdgeEls).forEach(function (id) { aromaticEdgeEls[id].classList.remove('is-active'); });
+  /* 特別図の選択強調（メイン 6 島と同じ is-selected / is-rel-in / is-rel-out / is-rel-both） */
+  var specialPulseTimer = null;
+
+  function specialNodeEls(kind) { return kind === 'class' || kind === 'class-edge' ? classNodeEls : aromaticNodeEls; }
+  function specialEdgeEls(kind) { return kind === 'class' || kind === 'class-edge' ? classEdgeEls : aromaticEdgeEls; }
+  function specialEdgeById(kind) { return kind === 'class' || kind === 'class-edge' ? classEdgeById : aromaticEdgeById; }
+
+  function clearSpecialFocus() {
+    if (specialSvg) {
+      Array.prototype.forEach.call(specialSvg.querySelectorAll('.classmap, .aromap'), function (layer) {
+        layer.classList.remove('has-focus');
+      });
+    }
+    [classNodeEls, classEdgeEls, aromaticNodeEls, aromaticEdgeEls].forEach(function (map) {
+      Object.keys(map).forEach(function (id) {
+        map[id].classList.remove('is-active', 'is-selected', 'is-rel-in', 'is-rel-out', 'is-rel-both', 'is-arrived');
+      });
+    });
+  }
+  function clearSpecialSelection() { clearSpecialFocus(); }
+
+  function pulseSpecialNode(el) {
+    if (!el) return;
+    el.classList.add('is-arrived');
+    clearTimeout(specialPulseTimer);
+    specialPulseTimer = setTimeout(function () { el.classList.remove('is-arrived'); }, 1400);
   }
 
   function selectSpecial(kind, id) {
     state.selectedKind = kind;
     state.selectedId = null;
     state.selectedEdge = id;
+    state.showingAllRoutes = false;
+    // メイン 6 島の選択・強調・フォーカスネットワーク・#routebar を必ずクリアする
     clearHighlight();
-    clearSpecialSelection();
-    if (kind === 'class') {
-      if (classNodeEls[id]) classNodeEls[id].classList.add('is-active');
-      Object.keys(classEdgeEls).forEach(function (eid) {
-        var e = classEdgeById[eid];
-        if (e && (e.from === id || e.to === id)) classEdgeEls[eid].classList.add('is-active');
+    clearFocusNetwork();
+    clearSpecialFocus();
+    var nodes = specialNodeEls(kind);
+    var edges = specialEdgeEls(kind);
+    var edgeById = specialEdgeById(kind);
+    var layer = specialSvg ? specialSvg.querySelector(kind === 'class' || kind === 'class-edge' ? '.classmap' : '.aromap') : null;
+    var inNodes = Object.create(null);
+    var outNodes = Object.create(null);
+    var markIn = function (nid) { if (nid) inNodes[nid] = true; };
+    var markOut = function (nid) { if (nid) outNodes[nid] = true; };
+
+    if (kind === 'class' || kind === 'aromatic') {
+      if (nodes[id]) { nodes[id].classList.add('is-selected'); pulseSpecialNode(nodes[id]); }
+      Object.keys(edges).forEach(function (eid) {
+        var e = edgeById[eid];
+        if (!e) return;
+        var touchesCo = kind === 'aromatic' && e.coFrom === id;
+        if (e.to === id || touchesCo) {
+          edges[eid].classList.add('is-rel-in');
+          markIn(e.from);
+        } else if (e.from === id) {
+          edges[eid].classList.add('is-rel-out');
+          markOut(e.to);
+        }
       });
-    } else if (kind === 'class-edge') {
-      if (classEdgeEls[id]) classEdgeEls[id].classList.add('is-active');
-      var ce = classEdgeById[id];
-      if (ce) {
-        if (classNodeEls[ce.from]) classNodeEls[ce.from].classList.add('is-active');
-        if (classNodeEls[ce.to]) classNodeEls[ce.to].classList.add('is-active');
-      }
-    } else if (kind === 'aromatic') {
-      if (aromaticNodeEls[id]) aromaticNodeEls[id].classList.add('is-active');
-      Object.keys(aromaticEdgeEls).forEach(function (eid) {
-        var e = aromaticEdgeById[eid];
-        if (e && (e.from === id || e.to === id || e.coFrom === id)) aromaticEdgeEls[eid].classList.add('is-active');
-      });
-    } else if (kind === 'aromatic-edge') {
-      if (aromaticEdgeEls[id]) aromaticEdgeEls[id].classList.add('is-active');
-      var ae = aromaticEdgeById[id];
-      if (ae) {
-        if (aromaticNodeEls[ae.from]) aromaticNodeEls[ae.from].classList.add('is-active');
-        if (aromaticNodeEls[ae.to]) aromaticNodeEls[ae.to].classList.add('is-active');
-        if (ae.coFrom && aromaticNodeEls[ae.coFrom]) aromaticNodeEls[ae.coFrom].classList.add('is-active');
+    } else {
+      if (edges[id]) edges[id].classList.add('is-selected');
+      var se = edgeById[id];
+      if (se) {
+        markIn(se.from);
+        if (se.coFrom) markIn(se.coFrom);
+        markOut(se.to);
       }
     }
+
+    Object.keys(nodes).forEach(function (nid) {
+      if (inNodes[nid] && outNodes[nid]) nodes[nid].classList.add('is-rel-both');
+      else if (inNodes[nid]) nodes[nid].classList.add('is-rel-in');
+      else if (outNodes[nid]) nodes[nid].classList.add('is-rel-out');
+    });
+    if (layer) layer.classList.add('has-focus');
     openCard(kind, id);
   }
 
@@ -1126,15 +1216,40 @@
    * ビュー（パン・ズーム・仮想化）
    * ------------------------------------------------------------------ */
   /* transform の書き込みだけを行う（rAF 集約時にも使う） */
+  var lodMinState = null;
+  var lastFocusInv = '';
   function writeTransform() {
     world.style.transform = 'translate(' + state.tx + 'px,' + state.ty + 'px) scale(' + state.k + ')';
-    world.classList.toggle('is-lod-min', state.k < LOD_SCALE);
-    // 反応名ピルは画面一定サイズ（俯瞰でも読める）、
-    // ノード名・方向バッジは控えめに拡大して隣接ノードとの重なりを抑える
-    var inv = Math.min(20, Math.max(1, 1 / (state.k || 1)));
-    var uiInv = Math.min(2.2, Math.max(1, 0.42 / (state.k || 1)));
-    world.style.setProperty('--focus-inv', String(inv));
-    world.style.setProperty('--focus-ui-inv', String(uiInv));
+    var isMin = state.k < LOD_SCALE;
+    // is-lod-min は変化したときだけ切り替える（毎フレームの classList 書き込みを避ける）
+    if (isMin !== lodMinState) {
+      lodMinState = isMin;
+      world.classList.toggle('is-lod-min', isMin);
+    }
+    // 反応名ピルは画面一定サイズ（俯瞰でも読める）。--focus-inv はラベル層だけに書く。
+    var inv = String(Math.min(20, Math.max(1, 1 / (state.k || 1))));
+    if (inv !== lastFocusInv && focusLabelsEl) {
+      lastFocusInv = inv;
+      focusLabelsEl.style.setProperty('--focus-inv', inv);
+    }
+    // 方向バッジは生成済みの要素にだけ、値が変わったときだけ書く。
+    var uiInv = String(Math.min(2.2, Math.max(1, 0.42 / (state.k || 1))));
+    for (var i = 0; i < focusDirEls.length; i++) {
+      var badge = focusDirEls[i];
+      if (!badge || badge.__uiInv === uiInv) continue;
+      badge.__uiInv = uiInv;
+      badge.style.setProperty('--focus-ui-inv', uiInv);
+    }
+  }
+
+  /* stage の矩形は resize 時だけ測り直して使い回す */
+  var stageRectCache = null;
+  function measureStageRect() {
+    stageRectCache = stage.getBoundingClientRect();
+    return stageRectCache;
+  }
+  function cachedStageRect() {
+    return stageRectCache || measureStageRect();
   }
 
   var transformRaf = null;
@@ -1160,6 +1275,7 @@
   function applyTransform(opts) {
     if (opts && opts.gesture) {
       // ジェスチャー中は transform を rAF 1 回に集約（毎 move の同期書き込みを避ける）
+      world.classList.add('is-moving');
       if (transformRaf == null) {
         transformRaf = requestAnimationFrame(function () {
           transformRaf = null;
@@ -1167,19 +1283,21 @@
         });
       }
       scheduleGestureLOD();
-      scheduleViewBadge();
+      scheduleViewBadge(!!opts.settle);
       return;
     }
     if (transformRaf != null) { cancelAnimationFrame(transformRaf); transformRaf = null; }
     if (lodTimer != null) { clearTimeout(lodTimer); lodTimer = null; }
     lastLodAt = Date.now();
+    world.classList.remove('is-moving');
     writeTransform();
     updateLOD();
-    scheduleViewBadge();
+    scheduleViewBadge(true);
   }
 
+  var specialOffscreen = null;
   function updateLOD() {
-    var rect = stage.getBoundingClientRect();
+    var rect = cachedStageRect();
     var showSvg = state.k >= LOD_SCALE;
     var x0 = (-state.tx) / state.k - VIEW_MARGIN;
     var y0 = (-state.ty) / state.k - VIEW_MARGIN;
@@ -1191,17 +1309,31 @@
       var visible = nodeVisible(n);
       var inView = visible && showSvg && n.x + n.w >= x0 && n.x <= x1 && n.y + n.h >= y0 && n.y <= y1;
       if (inView) {
-        if (!ref.mounted) {
+        // 一度生成した構造式 SVG は破棄せず保持し、表示だけ切り替える
+        if (!ref.svgMounted) {
           ref.fig.innerHTML = getSvg(n.id, n.name);
-          ref.mounted = true;
+          ref.svgMounted = true;
         }
-        ref.fig.classList.remove('is-empty');
-      } else if (ref.mounted) {
-        ref.fig.innerHTML = '';
-        ref.mounted = false;
+        if (ref.emptyState !== false) {
+          ref.emptyState = false;
+          ref.fig.classList.remove('is-empty');
+        }
+      } else if (ref.svgMounted && ref.emptyState !== true) {
+        ref.emptyState = true;
         ref.fig.classList.add('is-empty');
       }
     });
+    // 画面外の特別図は描画をスキップする（1,032 要素の負荷を避ける）
+    if (specialSvg) {
+      var off = !(specialLayout['class'] || specialLayout.aromatic) ||
+        (bandTop > y1) ||
+        (bandTop + (extendedWorldH - bandTop) < y0) ||
+        (extendedWorldW < x0) || (0 > x1);
+      if (off !== specialOffscreen) {
+        specialOffscreen = off;
+        specialSvg.classList.toggle('is-offscreen', off);
+      }
+    }
   }
 
   /* 純粋な座標クランプ。
@@ -1229,7 +1361,7 @@
 
   /* 現在のビューをワールド寸法（特別図の帯を含む）で丸める */
   function clampCoords(k, tx, ty, rectOverride) {
-    var rect = rectOverride || stage.getBoundingClientRect();
+    var rect = rectOverride || cachedStageRect();
     var worldW = Math.max(MAP.meta.worldW, extendedWorldW);
     var worldH = Math.max(MAP.meta.worldH, extendedWorldH);
     return clampWithin(k, tx, ty, rect, worldW, worldH);
@@ -1242,7 +1374,7 @@
 
   function fitRect(x, y, w, h, pad) {
     pad = pad || 48;
-    var rect = stage.getBoundingClientRect();
+    var rect = cachedStageRect();
     var k = Math.min((rect.width - pad * 2) / w, (rect.height - pad * 2) / h);
     k = Math.max(MIN_K, Math.min(MAX_K, k));
     return { k: k, tx: rect.width / 2 - (x + w / 2) * k, ty: rect.height / 2 - (y + h / 2) * k };
@@ -1267,13 +1399,15 @@
     var from = { k: state.k, tx: state.tx, ty: state.ty };
     var t0 = performance.now();
     ms = ms || 280;
+    world.classList.add('is-moving');
     function step(now) {
       var p = Math.min(1, (now - t0) / ms);
       var e = p < 0.5 ? 2 * p * p : -1 + (4 - 2 * p) * p;
       state.k = from.k + (dest.k - from.k) * e;
       state.tx = from.tx + (dest.tx - from.tx) * e;
       state.ty = from.ty + (dest.ty - from.ty) * e;
-      applyTransform();
+      // アニメ中の毎フレームは transform だけ書く（LOD は完了時に 1 回）
+      writeTransform();
       if (p < 1) anim = requestAnimationFrame(step);
       else { anim = null; applyTransform(); }
     }
@@ -1294,7 +1428,7 @@
   /* カード幅（372px）に隠れないよう、デスクトップでは残り領域の中央へ寄せる。
    * モバイルでは下に開いているカードの高さを差し引き、上側の可視領域中央へ寄せる。 */
   function stageCenter(cardOpen) {
-    var rect = stage.getBoundingClientRect();
+    var rect = cachedStageRect();
     var rightReserve = 0;
     var bottomReserve = 0;
     if (window.innerWidth > 760) rightReserve = 372 + 28;
@@ -1351,12 +1485,20 @@
 
   /* 右下の現在位置＋拡大率バッジ / 島チップのアクティブ同期 */
   var viewTick = null;
-  function scheduleViewBadge() {
+  var viewLiveWanted = false;
+  var VIEW_BADGE_MS = 100;
+  function scheduleViewBadge(live) {
+    if (live) viewLiveWanted = true;
     if (viewTick) return;
-    viewTick = requestAnimationFrame(function () { viewTick = null; updateViewBadge(); });
+    viewTick = setTimeout(function () {
+      viewTick = null;
+      var want = viewLiveWanted;
+      viewLiveWanted = false;
+      updateViewBadge(want);
+    }, VIEW_BADGE_MS);
   }
-  function updateViewBadge() {
-    var rect = stage.getBoundingClientRect();
+  function updateViewBadge(live) {
+    var rect = cachedStageRect();
     var wx = (rect.width / 2 - state.tx) / state.k;
     var wy = (rect.height / 2 - state.ty) / state.k;
     var found = null;
@@ -1365,23 +1507,26 @@
       if (wx >= isl.x && wx <= isl.x + isl.w && wy >= isl.y && wy <= isl.y + isl.h) { found = isl; break; }
     }
     var special = null;
+    var specialKind = null;
     if (specialLayout['class'] && wy >= bandTop && wy <= bandTop + specialLayout['class'].h &&
         wx >= specialLayout['class'].x && wx <= specialLayout['class'].x + specialLayout['class'].w) {
       special = '官能基変換の一般図';
+      specialKind = 'class';
     } else if (specialLayout.aromatic && wy >= bandTop && wy <= bandTop + specialLayout.aromatic.h &&
         wx >= specialLayout.aromatic.x && wx <= specialLayout.aromatic.x + specialLayout.aromatic.w) {
-      special = '芳香族の反応経路';
+      special = '芳香族の反応経路(簡易版)';
+      specialKind = 'aromatic';
     }
     var pct = Math.round(state.k * 100);
     var label = special ? special + '（' + pct + '%）'
       : found ? islandNo(found.id) + ' ' + found.title + '（' + pct + '%）'
         : '全体表示（' + pct + '%）';
-    if (viewbadgeEl) viewbadgeEl.textContent = label;
-    syncIslandActive(found ? found.id : null);
-    updatePositionInfo(label, special, found, pct);
+    if (viewbadgeEl && viewbadgeEl.textContent !== label) viewbadgeEl.textContent = label;
+    syncIslandActive(found ? found.id : null, specialKind);
+    updatePositionInfo(label, special, found, pct, live);
   }
 
-  function updatePositionInfo(label, special, found, pct) {
+  function updatePositionInfo(label, special, found, pct, live) {
     if (!positionFull) return;
     var sel = null;
     if (state.selectedKind === 'compound' && state.selectedId) {
@@ -1404,25 +1549,35 @@
     var isoText = state.displayMode === 'academic'
       ? (iso - Object.keys(academicNewlyConnectedIds).length) + ' 件（＋学術接続 ' + Object.keys(academicNewlyConnectedIds).length + '）'
       : iso + ' 件';
-    positionFull.textContent = label + (sel ? ' ／ ' + sel : '');
-    positionFullNote.textContent = 'ズーム: ' + detail + ' ／ 表示モード: ' + modeText +
+    var full = label + (sel ? ' ／ ' + sel : '');
+    if (positionFull.textContent !== full) positionFull.textContent = full;
+    var note = 'ズーム: ' + detail + ' ／ 表示モード: ' + modeText +
       ' ／ 収録: 物質 ' + total + '・反応 ' + (state.displayMode === 'academic' ? academicAll.length : (DATA ? DATA.meta.reactionCount : 0)) +
       '・未接続 ' + isoText + (special ? '。特別図を表示中。' : '。');
-    if (positionLive) positionLive.textContent = positionFull.textContent;
+    if (positionFullNote && positionFullNote.textContent !== note) positionFullNote.textContent = note;
+    // aria-live は操作が止まって確定したときだけ更新する
+    if (live && positionLive && positionLive.textContent !== full) positionLive.textContent = full;
   }
 
-  function syncIslandActive(id) {
+  function syncIslandActive(id, specialKind) {
     if (!islandbarEl) return;
     Array.prototype.forEach.call(islandbarEl.querySelectorAll('[data-act="island"]'), function (b) {
       var on = b.getAttribute('data-island') === id;
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    // 特別図チップも現在位置に応じてアクティブ状態を同期する
+    Array.prototype.forEach.call(islandbarEl.querySelectorAll('[data-act="classmap-jump"], [data-act="aromap-jump"]'), function (b) {
+      var want = (b.getAttribute('data-act') === 'classmap-jump' && specialKind === 'class') ||
+        (b.getAttribute('data-act') === 'aromap-jump' && specialKind === 'aromatic');
+      b.classList.toggle('is-active', want);
+      b.setAttribute('aria-pressed', want ? 'true' : 'false');
+    });
   }
 
-  function zoomBy(factor, cx, cy) {
+  function zoomBy(factor, cx, cy, opts) {
     resetShowingAllRoutes();
-    var rect = stage.getBoundingClientRect();
+    var rect = cachedStageRect();
     if (cx == null) { cx = rect.width / 2; cy = rect.height / 2; }
     var k = Math.max(MIN_K, Math.min(MAX_K, state.k * factor));
     var wx = (cx - state.tx) / state.k;
@@ -1431,15 +1586,40 @@
     state.tx = cx - wx * k;
     state.ty = cy - wy * k;
     clampView();
-    applyTransform();
+    applyTransform(opts);
   }
 
+  /* ホイールは 1 フレーム 1 回にまとめ、停止後に LOD とバッジを 1 回だけ確定する */
+  var wheelRaf = null;
+  var wheelAccum = null;
+  var wheelStopTimer = null;
+  function flushWheel() {
+    wheelRaf = null;
+    var acc = wheelAccum;
+    wheelAccum = null;
+    if (!acc) return;
+    zoomBy(acc.factor, acc.cx, acc.cy, { gesture: true });
+  }
   stage.addEventListener('wheel', function (ev) {
     ev.preventDefault();
     cancelAnim();
-    var rect = stage.getBoundingClientRect();
+    var rect = cachedStageRect();
     var factor = Math.exp(-ev.deltaY * 0.0016);
-    zoomBy(factor, ev.clientX - rect.left, ev.clientY - rect.top);
+    if (!wheelAccum) wheelAccum = { factor: 1, cx: 0, cy: 0 };
+    wheelAccum.factor *= factor;
+    wheelAccum.cx = ev.clientX - rect.left;
+    wheelAccum.cy = ev.clientY - rect.top;
+    if (wheelRaf == null) wheelRaf = requestAnimationFrame(flushWheel);
+    if (wheelStopTimer) clearTimeout(wheelStopTimer);
+    wheelStopTimer = setTimeout(function () {
+      wheelStopTimer = null;
+      if (wheelRaf != null) { cancelAnimationFrame(wheelRaf); flushWheel(); }
+      // 停止後に LOD とバッジを 1 回だけ確定する
+      lastLodAt = Date.now();
+      world.classList.remove('is-moving');
+      updateLOD();
+      scheduleViewBadge(true);
+    }, 140);
   }, { passive: false });
 
   /* ------------------------------------------------------------------
@@ -1625,7 +1805,7 @@
     if (cardEl && !cardEl.hidden) closeCard(true);
   });
 
-  window.addEventListener('resize', function () { clampView(); applyTransform(); });
+  window.addEventListener('resize', function () { measureStageRect(); clampView(); applyTransform(); });
 
   /* ------------------------------------------------------------------
    * キーボード（Escape 優先順位 / ショートカット）
@@ -1777,6 +1957,8 @@
    * フォーカス（隠れていた経路線・関連物質の強調＋俯瞰フィット）
    * ------------------------------------------------------------------ */
   var focusInfo = null;
+  /* 生成済みの方向バッジ（毎回 querySelectorAll で探さないための参照リスト） */
+  var focusDirEls = [];
   /* 既に配置した反応名ピルの位置（並行経路のラベル衝突を避けるために保持） */
   var focusLabelPoints = [];
   var focusLabelRecords = [];
@@ -1904,9 +2086,15 @@
     if (!ref) return;
     ref.el.classList.remove('is-rel-in', 'is-rel-out', 'is-rel-both');
     ref.el.classList.add('is-rel-' + dir);
-    var old = ref.el.querySelector('.node__dir');
-    if (old) old.remove();
-    ref.el.appendChild(nodeDirBadge(dir));
+    var old = ref.dirEl;
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var badge = nodeDirBadge(dir);
+    ref.dirEl = badge;
+    // 現在倍率を反映しておく（writeTransform は値が変わった要素にだけ書く）
+    badge.__uiInv = String(Math.min(2.2, Math.max(1, 0.42 / (state.k || 1))));
+    badge.style.setProperty('--focus-ui-inv', badge.__uiInv);
+    ref.el.appendChild(badge);
+    focusDirEls.push(badge);
   }
 
   /* 対象物質の関連反応を向き別に集約する（対向の相手ノード ID ごとに反応 ID を保持） */
@@ -2033,7 +2221,10 @@
       edgeEls[e.id].classList.remove('is-rel-in', 'is-rel-out');
       if (labelEls[e.id]) labelEls[e.id].classList.remove('is-rel-in', 'is-rel-out');
     });
-    Array.prototype.forEach.call(world.querySelectorAll('.node__dir'), function (b) { b.remove(); });
+    // 方向バッジ（.node__dir）は参照リストから外して DOM も消す
+    focusDirEls.forEach(function (b) { if (b.parentNode) b.parentNode.removeChild(b); });
+    focusDirEls = [];
+    Object.keys(nodeEls).forEach(function (id) { nodeEls[id].dirEl = null; });
     if (focusRoutesEl) while (focusRoutesEl.firstChild) focusRoutesEl.removeChild(focusRoutesEl.firstChild);
     if (focusLabelsEl) focusLabelsEl.innerHTML = '';
     focusLabelPoints = [];
@@ -2254,6 +2445,8 @@
     var width = vb ? parseFloat(String(vb[1]).trim().split(/\s+/)[2]) : 0;
     var wide = width > 460;
     var styleParts = [];
+    // viewBox 由来の自然幅を上限にする（小さな分子をカード幅いっぱいに広げない）
+    if (width > 0) styleParts.push('--rp-struct-natural:' + Math.ceil(width) + 'px');
     if (wide) styleParts.push('--rp-struct-width:' + Math.ceil(width) + 'px');
     var style = styleParts.length ? ' style="' + styleParts.join(';') + '"' : '';
     return '<figure class="rp-struct' + (wide ? ' rp-struct--wide' : '') + '">' +
@@ -2270,8 +2463,12 @@
     var view = null;
     try { view = SD.structureView(c); } catch (e) { view = null; }
     if (isConnected) {
+      var svgConnected = getSvg(c.id, c.name);
+      var cvb = /viewBox="([^"]+)"/.exec(svgConnected);
+      var cw = cvb ? parseFloat(String(cvb[1]).trim().split(/\s+/)[2]) : 0;
+      var cstyle = cw > 0 ? ' style="--rp-struct-natural:' + Math.ceil(cw) + 'px"' : '';
       var html = '<figure class="rp-struct"><figcaption class="rp-struct__caption">構造式（完全構造）</figcaption>' +
-        '<div class="rp-struct__canvas">' + getSvg(c.id, c.name) + '</div>' +
+        '<div class="rp-struct__canvas"' + cstyle + '>' + svgConnected + '</div>' +
         '<p class="rp-struct__note">水素原子まで明示した構造式です。</p></figure>';
       if (view && view.kind === 'projection' && view.figures && view.figures.length) {
         html += '<div class="rp-struct-group"><p class="rp-struct__heading">' + esc(view.caption) + '</p>' +
@@ -2803,7 +3000,7 @@
     var type = DATA.types[e.type] || { label: e.label, summary: '', schematic: '' };
     var title = (from ? from.name : e.from) + (co ? ' ＋ ' + (co.name || e.coFrom) : '') + ' → ' + (to ? to.name : e.to);
     var html = '<h2 id="rp-card-title">' + esc(e.label) + ': ' + esc(title) + '</h2>';
-    html += '<p class="rp-card__note">芳香族化合物の反応経路の1変換（この図の収録物質・変換のみ）。</p>';
+    html += '<p class="rp-card__note">芳香族の反応経路(簡易版)の1変換（この図の収録物質・変換のみ）。</p>';
     html += typeCommon(type);
     html += '<dl class="rp-dl">';
     html += '<div><dt>向き</dt><dd>' + esc(title) + '</dd></div>';
@@ -3084,6 +3281,9 @@
     closeEquationDialog(false);
     closeCard(false);
     closePositionPopover(false);
+    // 収録一覧は初回表示のここで生成する（起動時の 3,500 要素生成を避ける）
+    ensureLists();
+    applyAboutSearch(searchEl ? searchEl.value : '');
     if (typeof aboutEl.showModal === 'function') aboutEl.showModal();
     else aboutEl.setAttribute('open', '');
   }
@@ -3181,7 +3381,9 @@
     });
   }
 
+  var listsBuilt = false;
   function buildLists() {
+    listsBuilt = true;
     var listAllEl = document.getElementById('rp-list-all');
     if (!listAllEl || !DATA) return;
     DATA.regions.forEach(function (region) {
@@ -3268,7 +3470,14 @@
     return li;
   }
 
+  /* 一覧（3,500 要素）は起動時に作らず、#rp-about を初めて開いたときに 1 回だけ生成する */
+  function ensureLists() {
+    if (listsBuilt) return;
+    buildLists();
+  }
+
   function refreshLists() {
+    if (!listsBuilt) return;
     var listAllEl = document.getElementById('rp-list-all');
     if (!listAllEl) return;
     while (listAllEl.firstChild) listAllEl.removeChild(listAllEl.firstChild);
@@ -3543,11 +3752,12 @@
     sep.className = 'islandbar__sep';
     sep.setAttribute('aria-hidden', 'true');
     islandbarEl.appendChild(sep);
-    [['classmap-jump', '官能基変換の一般図'], ['aromap-jump', '芳香族の反応経路']].forEach(function (pair) {
+    [['classmap-jump', '官能基変換の一般図'], ['aromap-jump', '芳香族の反応経路(簡易版)']].forEach(function (pair) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'islandchip islandchip--special';
       b.setAttribute('data-act', pair[0]);
+      b.setAttribute('aria-pressed', 'false');
       b.textContent = pair[1];
       islandbarEl.appendChild(b);
     });
@@ -3740,7 +3950,7 @@
     buildNotice();
     buildStates();
     buildRegionLegend();
-    buildLists();
+    // buildLists() は初回 openAbout() まで遅延する
 
     state.displayMode = 'normal';
     document.body.classList.remove('is-academic-mode');
@@ -3804,6 +4014,7 @@
     }
 
     requestAnimationFrame(function () {
+      measureStageRect();
       fitAll();
       // ?mode=academic は 3D マップ（リンク先）へ引き継ぐ。2D は学術データを読み込まない。
       if (readModeParam(window.location ? window.location.search : '') === 'academic') {
