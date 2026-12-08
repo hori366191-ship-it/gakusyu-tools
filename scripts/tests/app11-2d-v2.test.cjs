@@ -483,7 +483,7 @@ test('[css] グラブ/グラビングのカーソルとチップ・ラベルの�
   assert.match(CSS, /\.chip--cross\s*\{/, '他島ジャンプチップのスタイル');
   assert.match(CSS, /\.node\.is-arrived\s*\{/, '到着ノードのパルス');
   assert.match(CSS, /\.chip__no\s*\{/, '島番号バッジ');
-  assert.match(CSS, /\.backbar\s*\{/, '戻る導線のフローティングバー');
+  assert.match(CSS, /\.routebar\s*\{/, '全経路ボタンのフローティングバー');
   assert.match(CSS, /\.viewbadge\s*\{/, '現在位置バッジ');
   assert.match(CSS, /\.islandchip\.is-active/, '島チップのアクティブ状態');
 });
@@ -534,18 +534,23 @@ test('[js] ホイールズーム・矢印パンがアニメーションを止め
   assert.ok(/closest\('\.card, \.drawer'\)/.test(JS), 'カード・ドロワー内では地図パンしない');
 });
 
-test('[js] 他島ジャンプ・履歴・戻る導線', () => {
+test('[js] 他島ジャンプは維持し、旧「元の物質へ戻る」バーは撤去済み', () => {
   assert.ok(/function jumpToNode/.test(JS), 'jumpToNode');
-  assert.ok(/jumpHistory/.test(JS), 'ジャンプ履歴');
-  assert.ok(/function jumpBack/.test(JS), '戻る処理');
-  assert.ok(/元の物質（/.test(JS), '「元の物質へ戻る」文言');
-  assert.ok(/function focusNode/.test(JS), 'focusNode');
+  assert.ok(/function focusNode/.test(JS), 'フォーカス移動は維持');
   assert.match(JS, /372 \+ 28/, 'カード幅を避けて左寄りにセンタリング');
-  assert.ok(/function pulseNode/.test(JS) && /is-arrived/.test(JS), '到着パルス');
+  assert.ok(/function pulseNode/.test(JS) && /is-arrived/.test(JS), '到着パルスは維持');
   assert.ok(/chip__no/.test(JS), 'チップの島番号バッジ');
   assert.ok(/chipTitle/.test(JS), 'チップ title の生成');
   assert.ok(/へ移動：/.test(JS) && /から移動：/.test(JS), 'title に島名と移動方向');
   assert.ok(/linkbtn__island/.test(JS), 'カード相手ボタンの島番号バッジ');
+  // 撤去済み: 履歴・戻る処理・戻るボタン文言・DOM 参照
+  assert.equal(/jumpHistory/.test(JS), false, 'ジャンプ履歴は残さない');
+  assert.equal(/function jumpBack/.test(JS), false, '戻る処理は残さない');
+  assert.equal(/function renderBackbar/.test(JS), false, '戻るバー描画は残さない');
+  assert.equal(JS.includes('元の物質（'), false, '「元の物質へ戻る」文言は残さない');
+  assert.equal(JS.includes('backbarEl'), false, 'backbar の DOM 参照は残さない');
+  assert.equal(JS.includes('.backbar'), false, 'パン除外セレクタに .backbar を残さない');
+  assert.equal(/'backbar'/.test(JS), false, 'backbar の getElementById は残さない');
 });
 
 test('[html/css/js] キーボード操作とダイアログ', () => {
@@ -554,7 +559,8 @@ test('[html/css/js] キーボード操作とダイアログ', () => {
   assert.ok(/g\.setAttribute\('tabindex', '0'\)/.test(JS), 'ワイヤの tabindex');
   assert.ok(/ev\.key === 'Enter'/.test(JS) && /ev\.key === ' '/.test(JS), 'Enter / Space で選択');
   assert.match(HTML, /id="card"[^>]*role="dialog"/, 'カードは role="dialog"');
-  assert.ok(HTML.includes('id="backbar"'), '戻るバー');
+  assert.equal(HTML.includes('id="backbar"'), false, '旧「元の物質へ戻る」バーは無い');
+  assert.equal(CSS.includes('.backbar'), false, 'backbar のスタイルは無い');
   assert.ok(HTML.includes('id="viewbadge"'), '現在位置バッジ');
 });
 

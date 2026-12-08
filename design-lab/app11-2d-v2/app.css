@@ -547,18 +547,7 @@ a.btn:hover { color: var(--accent-ink); }
 body.drawer-open { overflow: hidden; }
 
 /* ---------------- floating UI ---------------- */
-.backbar { position: absolute; left: 14px; bottom: 14px; z-index: 26; display: flex; gap: 6px; }
-.backbar[hidden] { display: none; }
-.backbar__btn {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 6px 12px; border: 1px solid var(--accent); border-radius: 999px;
-  background: var(--surf); color: var(--accent-ink);
-  font-size: 11.5px; font-weight: 800; cursor: pointer; box-shadow: var(--shadow);
-}
-.backbar__btn:hover { background: var(--accent-soft); }
-.backbar__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-
-/* 全経路を表示 ⇔ 選択物質に戻る のフローティングボタン（backbar と並べる） */
+/* 全経路を表示 ⇔ 選択物質に戻る のフローティングボタン */
 .routebar { position: absolute; left: 14px; bottom: 14px; z-index: 26; display: flex; gap: 6px; }
 .routebar[hidden] { display: none; }
 .routebar__btn {
@@ -569,8 +558,6 @@ body.drawer-open { overflow: hidden; }
 }
 .routebar__btn:hover { background: var(--accent-soft); }
 .routebar__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-/* backbar が同時に出ているときは上下に積み、重ならないようにする */
-.backbar:not([hidden]) ~ .routebar { bottom: 52px; }
 .viewbadge {
   position: absolute; right: 14px; bottom: 14px; z-index: 20; pointer-events: none;
   padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px;
@@ -582,7 +569,7 @@ body.drawer-open { overflow: hidden; }
 /* キーボード操作の可視化 */
 .btn:focus-visible, .islandchip:focus-visible, .card__close:focus-visible,
 .chip:focus-visible, .reactionrow:focus-visible, .linkbtn:focus-visible,
-.drawer__item:focus-visible, .result:focus-visible, .backbar__btn:focus-visible {
+.drawer__item:focus-visible, .result:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
 }
 
@@ -630,8 +617,6 @@ body.drawer-open { overflow: hidden; }
   .viewbadge { bottom: auto; top: 8px; right: 8px; font-size: 10px; }
   /* 全経路ボタンはステージ上部左（カード・下部 UI と重ならない） */
   .routebar { left: 8px; right: auto; bottom: auto; top: 8px; }
-  /* 戻るバーはその下に置き、上下に積んで重ならないようにする */
-  .backbar { left: 8px; bottom: auto; top: 44px; }
   /* カードが開いている間は右下の補助 UI を隠してカードの端・裏に干渉させない */
   body.card-open .specialnav,
   body.card-open .rp-position { display: none; }

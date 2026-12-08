@@ -36,7 +36,6 @@
   var resultsEl = document.getElementById('results');
   var searchStatusEl = document.getElementById('search-status');
   var islandbarEl = document.getElementById('islandbar');
-  var backbarEl = document.getElementById('backbar');
   var viewbadgeEl = document.getElementById('viewbadge');
   var specialSvg = document.getElementById('special-maps');
   var overlayEl = document.getElementById('academic-overlay');
@@ -1326,9 +1325,8 @@
   }
 
   /* ------------------------------------------------------------------
-   * 他島ジャンプ（履歴つき）
+   * 他島ジャンプ（対象へフォーカス移動して到着を強調する）
    * ------------------------------------------------------------------ */
-  var jumpHistory = [];
   var pulseTimer = null;
 
   function pulseNode(id) {
@@ -1347,44 +1345,8 @@
     if (state.mode === 'primary' && !nodeVisible(n)) setMode('all', true);
     // 別の島の物質へ移動する操作は、現在の倍率を保ったまま対象を中央へ寄せる（ズームアウトはしない）
     opts.center = true;
-    var fromId = opts.fromId;
-    if (fromId && fromId !== id && nodeById.has(fromId)) {
-      jumpHistory.push({ id: fromId, view: { k: state.k, tx: state.tx, ty: state.ty } });
-      if (jumpHistory.length > 12) jumpHistory.shift();
-      renderBackbar();
-    }
     focusNode(id, opts);
     pulseNode(id);
-  }
-
-  function renderBackbar() {
-    if (!backbarEl) return;
-    backbarEl.innerHTML = '';
-    if (!jumpHistory.length) { backbarEl.hidden = true; return; }
-    var top = jumpHistory[jumpHistory.length - 1];
-    var info = compInfo.get(top.id);
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'backbar__btn';
-    b.textContent = '← 元の物質（' + (info ? (info.label || info.name) : top.id) + '）へ戻る';
-    b.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      jumpBack();
-    });
-    backbarEl.appendChild(b);
-    backbarEl.hidden = false;
-  }
-
-  function jumpBack() {
-    var prev = jumpHistory.pop();
-    if (!prev) { renderBackbar(); return; }
-    var n = nodeById.get(prev.id);
-    if (n && state.mode === 'primary' && !nodeVisible(n)) setMode('all', true);
-    if (prev.view) animateTo({ k: prev.view.k, tx: prev.view.tx, ty: prev.view.ty }, 320);
-    returnFocus = nodeEls[prev.id] ? nodeEls[prev.id].el : returnFocus;
-    selectNode(prev.id);
-    pulseNode(prev.id);
-    renderBackbar();
   }
 
   /* 右下の現在位置＋拡大率バッジ / 島チップのアクティブ同期 */
@@ -1494,7 +1456,7 @@
   var STALE_POINTER_MS = 15000;
 
   function isUiTarget(target) {
-    return !!(target && target.closest && target.closest('.card, .drawer, input, textarea, .backbar, .routebar, .specialnav, .rp-position'));
+    return !!(target && target.closest && target.closest('.card, .drawer, input, textarea, .routebar, .specialnav, .rp-position'));
   }
 
   function pinchStart() {
