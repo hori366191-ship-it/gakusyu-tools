@@ -99,6 +99,8 @@
     selectedKind: null,
     selectedId: null,
     selectedEdge: null,
+    // フローティングボタンで全経路を表示中か（選択物質に戻るで解除）
+    showingAllRoutes: false,
     k: 1, tx: 0, ty: 0
   };
   var svgCache = Object.create(null);
@@ -1028,6 +1030,7 @@
   function fitSpecialMap(kind) {
     var rect = specialLayout[kind === 'aromatic' ? 'aromatic' : 'class'];
     if (!rect) return;
+    resetShowingAllRoutes();
     cancelAnim();
     animateTo(fitRect(rect.x - 12, rect.y - 12, rect.w + 24, rect.h + 24, 30), 340);
   }
@@ -1095,6 +1098,7 @@
 
   function setMode(mode, keepView) {
     state.mode = mode;
+    resetShowingAllRoutes();
     applyModeVisibility();
     updateLOD();
     if (!keepView) fitAll();
@@ -1278,31 +1282,42 @@
   }
 
   function fitAll() {
+    resetShowingAllRoutes();
     animateTo(fitRect(0, 0, MAP.meta.worldW, MAP.meta.worldH, 56));
   }
   function fitIsland(id) {
     var isl = islandById.get(id);
     if (!isl) return;
+    resetShowingAllRoutes();
     animateTo(fitRect(isl.x - 20, isl.y - 20, isl.w + 40, isl.h + 40, 30));
   }
 
-  /* カード幅（372px）に隠れないよう、デスクトップでは残り領域の中央へ寄せる */
+  /* カード幅（372px）に隠れないよう、デスクトップでは残り領域の中央へ寄せる。
+   * モバイルでは下に開いているカードの高さを差し引き、上側の可視領域中央へ寄せる。 */
   function stageCenter(cardOpen) {
     var rect = stage.getBoundingClientRect();
-    var reserve = 0;
-    if (window.innerWidth > 760) reserve = 372 + 28;
-    else if (cardOpen) reserve = 0;
-    var cx = Math.max(120, (rect.width - reserve) / 2);
-    return { cx: cx, cy: rect.height / 2, width: rect.width, height: rect.height };
+    var rightReserve = 0;
+    var bottomReserve = 0;
+    if (window.innerWidth > 760) rightReserve = 372 + 28;
+    else if (cardOpen && cardEl && !cardEl.hidden) bottomReserve = cardEl.offsetHeight + 16;
+    var cx = Math.max(120, (rect.width - rightReserve) / 2);
+    var cy = Math.max(80, (rect.height - bottomReserve) / 2);
+    return { cx: cx, cy: cy, width: rect.width, height: rect.height };
   }
 
   function focusNode(id, opts) {
     var n = nodeById.get(id);
     if (!n) return;
     if (state.mode === 'primary' && !nodeVisible(n)) setMode('all', true);
-    // 単体を拡大するのは「この物質へズーム」を明示したときだけ。
-    // それ以外は selectNode 側でつながり全体の俯瞰フィットを行う。
-    if (opts && opts.fitNetwork === false) {
+    opts = opts || {};
+    // 物質を選ぶだけでは自動ズームアウトしない。
+    // 移動を伴う操作（検索・他島ジャンプ・初期フォーカス）は現在の倍率のまま中央へ寄せる。
+    if (opts.center) {
+      var kc = Math.max(MIN_K, Math.min(MAX_K, state.k));
+      var cc = stageCenter(true);
+      animateTo({ k: kc, tx: cc.cx - (n.x + n.w / 2) * kc, ty: cc.cy - (n.y + n.h / 2) * kc }, 320);
+    } else if (opts.fitNetwork === false) {
+      // 「この物質へズーム」「選択物質に戻る」は、カードを避けた可視領域の中央でくっきり見せる。
       var k = Math.max(0.62, Math.min(1.1, state.k));
       var c = stageCenter(true);
       animateTo({ k: k, tx: c.cx - (n.x + n.w / 2) * k, ty: c.cy - (n.y + n.h / 2) * k }, 320);
@@ -1330,6 +1345,8 @@
     var n = nodeById.get(id);
     if (!n) return;
     if (state.mode === 'primary' && !nodeVisible(n)) setMode('all', true);
+    // 別の島の物質へ移動する操作は、現在の倍率を保ったまま対象を中央へ寄せる（ズームアウトはしない）
+    opts.center = true;
     var fromId = opts.fromId;
     if (fromId && fromId !== id && nodeById.has(fromId)) {
       jumpHistory.push({ id: fromId, view: { k: state.k, tx: state.tx, ty: state.ty } });
@@ -1442,6 +1459,7 @@
   }
 
   function zoomBy(factor, cx, cy) {
+    resetShowingAllRoutes();
     var rect = stage.getBoundingClientRect();
     if (cx == null) { cx = rect.width / 2; cy = rect.height / 2; }
     var k = Math.max(MIN_K, Math.min(MAX_K, state.k * factor));
@@ -1476,7 +1494,7 @@
   var STALE_POINTER_MS = 15000;
 
   function isUiTarget(target) {
-    return !!(target && target.closest && target.closest('.card, .drawer, input, textarea, .backbar, .specialnav, .rp-position'));
+    return !!(target && target.closest && target.closest('.card, .drawer, input, textarea, .backbar, .routebar, .specialnav, .rp-position'));
   }
 
   function pinchStart() {
@@ -1557,6 +1575,7 @@
     pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, t: Date.now(), type: ev.pointerType });
 
     if (pinch && pointers.size >= 2) {
+      resetShowingAllRoutes();
       var pts = Array.from(pointers.values());
       var rect = stage.getBoundingClientRect();
       var dx = pts[1].x - pts[0].x;
@@ -1583,6 +1602,7 @@
     if (!pan.moved) {
       if (Math.abs(mx) < DRAG_THRESHOLD && Math.abs(my) < DRAG_THRESHOLD) return;
       pan.moved = true;
+      resetShowingAllRoutes();
       stage.classList.add('is-dragging');
       try { window.getSelection().removeAllRanges(); } catch (e) { /* noop */ }
     }
@@ -1711,8 +1731,20 @@
    * ------------------------------------------------------------------ */
   function cardHead(eyebrow) {
     return '<div class="card__head"><p class="card__eyebrow">' + esc(eyebrow) +
-      '</p><button type="button" class="card__close" data-close aria-label="閉じる">×</button></div>';
+      '</p><button type="button" class="card__expand" data-expand aria-expanded="false" aria-label="カードを広げる">広げる</button>' +
+      '<button type="button" class="card__close" data-close aria-label="閉じる">×</button></div>';
   }
+
+  /* モバイル専用の「広げる / たたむ」。カードの高さだけを切り替える。 */
+  function setCardExpanded(expanded) {
+    cardEl.classList.toggle('is-expanded', !!expanded);
+    var btn = cardEl.querySelector('[data-expand]');
+    if (!btn) return;
+    btn.textContent = expanded ? 'たたむ' : '広げる';
+    btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    btn.setAttribute('aria-label', expanded ? 'カードをたたむ' : 'カードを広げる');
+  }
+  function resetCardExpand() { setCardExpanded(false); }
 
   function openCard(kind, id) {
     closeEquationDialog(false);
@@ -1727,8 +1759,10 @@
     if (!html) return;
     closePositionPopover(false);
     cardEl.innerHTML = cardHead(eyebrow) + html;
+    resetCardExpand();
     cardEl.hidden = false;
     cardEl.classList.add('is-open');
+    document.body.classList.add('card-open');
     cardEl.scrollTop = 0;
     var heading = cardEl.querySelector('h2');
     if (heading) {
@@ -1742,10 +1776,13 @@
     closeEquationDialog(false);
     cardEl.hidden = true;
     cardEl.classList.remove('is-open');
+    cardEl.classList.remove('is-expanded');
+    document.body.classList.remove('card-open');
     cardEl.innerHTML = '';
     state.selectedId = null;
     state.selectedEdge = null;
     state.selectedKind = null;
+    state.showingAllRoutes = false;
     previewReaction = null;
     clearHighlight();
     clearFocusNetwork();
@@ -2040,6 +2077,7 @@
     focusLabelPoints = [];
     focusLabelRecords = [];
     focusInfo = null;
+    syncRoutebar();
   }
 
   function renderFocusNetwork(nodeId) {
@@ -2113,9 +2151,10 @@
       availW = Math.max(200, rect.width - 400);
       availH = rect.height;
     } else {
-      // モバイルは下側カードを避けて上側だけを使う
+      // モバイルは下側に開いているカードの実高さを差し引いた上側だけを使う
+      var cardH = cardEl && !cardEl.hidden ? cardEl.offsetHeight + 16 : 0;
       availW = rect.width;
-      availH = Math.max(160, rect.height * 0.44);
+      availH = Math.max(160, rect.height - cardH);
     }
     var pad = 56;
     var w = Math.max(1, b.maxX - b.minX);
@@ -2130,6 +2169,61 @@
     animateTo({ k: k, tx: availW / 2 - cx * k, ty: availH / 2 - cy * k }, 340);
   }
 
+  /* ------------------------------------------------------------------
+   * フローティングボタン（「全経路を表示」⇔「選択物質に戻る」）
+   * 自動ズームアウトはせず、押したときだけ全経路／選択物質へ視点を動かす。
+   * ------------------------------------------------------------------ */
+  var routebarEl = document.getElementById('routebar');
+  var routebarBtn = document.getElementById('routebar-btn');
+
+  function focusedRouteCount(info) {
+    info = info || focusInfo;
+    if (!info || !info.rel) return 0;
+    return Object.keys(info.rel.in).length + Object.keys(info.rel.out).length;
+  }
+
+  /* 関連物質を持つ物質を選択中だけボタンを出す。ラベルは現在の視点状態を表す。 */
+  function syncRoutebar() {
+    if (!routebarEl || !routebarBtn) return;
+    var show = state.selectedKind === 'compound' && !!state.selectedId &&
+      !!focusInfo && focusInfo.nodeId === state.selectedId && focusedRouteCount(focusInfo) > 0;
+    routebarEl.hidden = !show;
+    routebarBtn.textContent = state.showingAllRoutes ? '選択物質に戻る' : '全経路を表示';
+    routebarBtn.setAttribute('aria-pressed', state.showingAllRoutes ? 'true' : 'false');
+  }
+
+  /* 手動パン・ズーム・別物質選択などで「全経路表示」を解除する。 */
+  function resetShowingAllRoutes() {
+    if (!state.showingAllRoutes) return;
+    state.showingAllRoutes = false;
+    syncRoutebar();
+  }
+
+  /* 選択物質・全関連物質・全隠れ経路線がカードを除いた可視領域に収まるまでズームアウトする */
+  function showAllRoutes() {
+    if (!state.selectedId || !focusInfo) return;
+    state.showingAllRoutes = true;
+    fitFocusedNetwork(state.selectedId, focusInfo);
+    syncRoutebar();
+  }
+
+  /* 選択物質へズームインして戻す（カードを避けた可視領域の中央） */
+  function returnToSelectedNode() {
+    if (!state.selectedId) return;
+    state.showingAllRoutes = false;
+    focusNode(state.selectedId, { fitNetwork: false, noHistory: true });
+    syncRoutebar();
+  }
+
+  if (routebarBtn) {
+    routebarBtn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (state.showingAllRoutes) returnToSelectedNode();
+      else showAllRoutes();
+    });
+  }
+
   /* 反応カード（実線・オーバーレイ線のクリック）を開く */
   function selectReactionById(rid, partnerId) {
     var r = findReaction(rid);
@@ -2137,6 +2231,8 @@
     var disp = displayIdFor(rid);
     state.selectedKind = 'reaction';
     state.selectedId = disp;
+    state.showingAllRoutes = false;
+    syncRoutebar();
     state.selectedEdge = null;
     previewReaction = null;
     clearSpecialSelection();
@@ -2769,10 +2865,12 @@
     clearSpecialSelection();
     highlight(id, null);
     renderAcademicOverlay(null);
-    // 関連物質・隠れていた経路線を強調し、必要ならカードを避けて俯瞰フィットする
-    var finfo = nodeById.has(id) ? renderFocusNetwork(id) : clearFocusNetwork();
+    // 関連物質・隠れていた経路線を強調する（視点は動かさない＝自動ズームアウトしない）
+    if (nodeById.has(id)) renderFocusNetwork(id);
+    else clearFocusNetwork();
     openCard('compound', id);
-    if (nodeById.has(id) && (!opts || opts.fitNetwork !== false)) fitFocusedNetwork(id, finfo);
+    state.showingAllRoutes = false;
+    syncRoutebar();
     if (!opts || !opts.noHistory) {
       try {
         var u = new URL(location.href);
@@ -2786,6 +2884,8 @@
     state.selectedKind = 'reaction';
     state.selectedId = e.reactionIds[0] || e.id;
     state.selectedEdge = e.id;
+    state.showingAllRoutes = false;
+    syncRoutebar();
     previewReaction = null;
     clearSpecialSelection();
     clearHighlight();
@@ -2800,6 +2900,8 @@
     state.selectedKind = 'compound';
     state.selectedId = c.from;
     state.selectedEdge = null;
+    state.showingAllRoutes = false;
+    syncRoutebar();
     previewReaction = null;
     clearSpecialSelection();
     clearFocusNetwork();
@@ -2818,11 +2920,14 @@
       (c.direction === 'in' ? 'よそから受け取る反応' : '移動チップ / 相手試薬') + ' / ' + esc(islandTitle((nodeById.get(c.from) || {}).island)) + '</p>' +
       '<h2 id="rp-card-title">' + esc((from ? from.name : c.from) + ' の反応') + '</h2>' +
       '<p class="rp-card__formula">行き先: ' + esc(where) + '</p></div>' +
+      '<button type="button" class="card__expand" data-expand aria-expanded="false" aria-label="カードを広げる">広げる</button>' +
       '<button type="button" class="card__close" data-close aria-label="閉じる">×</button></div>' + jumpBtn +
       '<ul class="rxlist">' + reactionRows(c.reactionIds) + '</ul>';
     cardEl.innerHTML = html;
+    resetCardExpand();
     cardEl.hidden = false;
     cardEl.classList.add('is-open');
+    document.body.classList.add('card-open');
     cardEl.scrollTop = 0;
   }
 
@@ -2872,6 +2977,7 @@
    * ------------------------------------------------------------------ */
   cardEl.addEventListener('click', function (ev) {
     if (ev.target.closest('[data-close]')) { closeCard(true); return; }
+    if (ev.target.closest('[data-expand]')) { setCardExpanded(!cardEl.classList.contains('is-expanded')); return; }
     var eqBtn = ev.target.closest('[data-eq-open]');
     if (eqBtn) { ev.preventDefault(); openEquationDialog(eqBtn); return; }
     var action = ev.target.closest('[data-action="fit-reaction"]');
@@ -3282,7 +3388,7 @@
     returnFocus = searchEl;
     if (c.node) {
       if (state.mode === 'primary' && !nodeVisible(c.node)) setMode('all', true);
-      focusNode(c.id);
+      focusNode(c.id, { center: true });
     } else {
       selectNode(c.id);
     }
@@ -3518,14 +3624,23 @@
   function updateModeButtons() {
     var normal = document.getElementById('rp-mode-normal');
     var acad = document.getElementById('rp-mode-academic');
-    if (normal) normal.setAttribute('aria-pressed', state.displayMode === 'normal' ? 'true' : 'false');
+    if (normal) {
+      var on = state.displayMode === 'normal';
+      normal.setAttribute('aria-pressed', on ? 'true' : 'false');
+      normal.classList.toggle('is-active', on);
+    }
     if (acad) {
       acad.setAttribute('aria-pressed', state.displayMode === 'academic' ? 'true' : 'false');
-      acad.disabled = !academicEnabled;
-      acad.setAttribute('aria-disabled', academicEnabled ? 'false' : 'true');
-      acad.title = academicEnabled
-        ? '通常 ' + MAP.meta.connectedCount + ' 物質の配置を保ったまま、大学レベルの追加 ' + academicReactions.length + ' 反応も表示します。'
-        : (academicDisabledReason || 'アカデミックデータが未収録、または通常データと整合しません。');
+      if (acad.tagName === 'A') {
+        // アカデミックは 3D マップへのリンク。無効化もクリック抑止もしない。
+        acad.title = '通常の 2D マップを保ったまま、大学レベルの追加反応も扱う 3D マップへ移動します。';
+      } else {
+        acad.disabled = !academicEnabled;
+        acad.setAttribute('aria-disabled', academicEnabled ? 'false' : 'true');
+        acad.title = academicEnabled
+          ? '通常 ' + MAP.meta.connectedCount + ' 物質の配置を保ったまま、大学レベルの追加 ' + academicReactions.length + ' 反応も表示します。'
+          : (academicDisabledReason || 'アカデミックデータが未収録、または通常データと整合しません。');
+      }
     }
   }
 
@@ -3533,14 +3648,11 @@
     var note = document.getElementById('rp-academic-note');
     var scope = document.getElementById('rp-academic-scope');
     if (!note) return;
+    // アカデミックは 3D 画面（../3d/）へ移したため、2D では注記を出さない。
+    // academic-data.js を読み込まない公開構成でもエラー注記を表示しない。
     if (!academicEnabled || state.displayMode !== 'academic') {
-      if (!academicEnabled && academicDisabledReason) {
-        note.hidden = false;
-        note.textContent = academicDisabledReason;
-      } else {
-        note.hidden = true;
-        note.textContent = '';
-      }
+      note.hidden = true;
+      note.textContent = '';
       if (scope) { scope.hidden = true; scope.textContent = ''; }
       return;
     }
@@ -3645,7 +3757,7 @@
     if (!id || !ownsCompoundId(id)) return false;
     if (nodeById.has(id)) {
       if (nodeById.get(id).tier !== 'primary') setMode('all', true);
-      focusNode(id, { noHistory: true });
+      focusNode(id, { noHistory: true, center: true });
     } else {
       selectNode(id, { noHistory: true });
     }
@@ -3677,11 +3789,13 @@
     updateAcademicNotice();
     applyModeVisibility();
 
-    // 表示モードのボタン
+    // 表示モードのボタン（アカデミックは 3D への <a> なので遷移はブラウザに任せる）
     var normalBtn = document.getElementById('rp-mode-normal');
     var acadBtn = document.getElementById('rp-mode-academic');
     if (normalBtn) normalBtn.addEventListener('click', function () { setDisplayMode('normal'); });
-    if (acadBtn) acadBtn.addEventListener('click', function () { setDisplayMode('academic'); });
+    if (acadBtn && acadBtn.tagName !== 'A') {
+      acadBtn.addEventListener('click', function () { setDisplayMode('academic'); });
+    }
 
     // 特別図ジャンプ
     var classJump = document.getElementById('rp-classmap-jump');
@@ -3729,10 +3843,14 @@
 
     requestAnimationFrame(function () {
       fitAll();
-      // URL の ?mode=academic は有効な学術データがあるときだけ受け付ける。
-      if (academicEnabled && readModeParam(window.location ? window.location.search : '') === 'academic') {
-        setDisplayMode('academic', { fit: false });
-        fitAll();
+      // ?mode=academic は 3D マップ（リンク先）へ引き継ぐ。2D は学術データを読み込まない。
+      if (readModeParam(window.location ? window.location.search : '') === 'academic') {
+        var acadLink = document.getElementById('rp-mode-academic');
+        var acadHref = acadLink && acadLink.getAttribute && acadLink.getAttribute('href');
+        if (acadHref) {
+          window.location.replace(acadHref);
+          return;
+        }
       }
       setTimeout(applyInitialFocus, 120);
     });

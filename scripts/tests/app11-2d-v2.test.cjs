@@ -425,8 +425,9 @@ test('[link] app11 本家と 2d は相互リンクでつながる', () => {
   assert.match(main, /class="rp-header__links"[\s\S]*?href="\.\/2d\/"/, 'リンクはヘッダー内');
 
   const two = read('index.html');
-  assert.ok(/href="\.\.\/"/.test(two), '2d から従来の地図へ戻る');
-  assert.equal(resolveUrl('site/app11/2d/index.html', '../'), 'site/app11');
+  assert.ok(two.includes('href="../3d/"'), '2d からアカデミック（3D）へのリンク');
+  assert.equal(resolveUrl('site/app11/2d/index.html', '../3d/'), 'site/app11/3d');
+  assert.equal(/href="\.\.\/"/.test(two), false, '2d から旧 2D（../）へのリンクを持たない');
   assert.ok(two.includes('href="../../app10/"'), '2d からビルダーへのリンク');
   assert.equal(resolveUrl('site/app11/2d/index.html', '../../app10/'), 'site/app10');
 });
@@ -656,7 +657,6 @@ test('[parity] index.html が structure.css と app11 の全モジュールを�
   assert.ok(HTML.includes('href="../structure.css"'), 'structure.css');
   const order = [
     'src="../data.js"',
-    'src="../academic-data.js"',
     'src="../reaction-groups.js"',
     'src="../map-core.js"',
     'src="../../shared/organic-structure.js"',
@@ -680,7 +680,7 @@ test('[parity] スキップリンク・noscript・試験版バッジ・全ヘッ
   assert.match(HTML, /<a class="rp-skip" href="#stage">/, 'スキップリンク');
   assert.ok(HTML.includes('<noscript>'), 'noscript');
   assert.ok(HTML.includes('brand__pill'), '試験版バッジ');
-  for (const needle of ['href="../"', 'href="../../app10/"', 'href="../../app10/ledger.html"', 'href="../../credits.html"']) {
+  for (const needle of ['href="../3d/"', 'href="../../app10/"', 'href="../../app10/ledger.html"', 'href="../../credits.html"']) {
     assert.ok(HTML.includes(needle), needle);
   }
   assert.match(HTML, /id="rp-about-open"[\s\S]*?aria-haspopup="dialog"[\s\S]*?aria-controls="rp-about"/, 'about 起動ボタン');
@@ -696,8 +696,10 @@ test('[parity] スキップリンク・noscript・試験版バッジ・全ヘッ
 });
 
 test('[parity] ツールバー・検索・現在位置・特別図ジャンプの id がそろう', () => {
-  assert.ok(HTML.includes('id="rp-mode-normal"') && HTML.includes('id="rp-mode-academic"'), '表示モード');
-  assert.match(HTML, /id="rp-mode-academic"[^>]*disabled/, '学術ボタンは初期 disabled');
+  assert.ok(/class="btn is-active" id="rp-mode-normal"[^>]*aria-pressed="true"/.test(HTML), '通常は強調表示');
+  assert.ok(/<a class="btn" id="rp-mode-academic" href="\.\.\/3d\/">アカデミック<\/a>/.test(HTML), 'アカデミックは 3D へのリンク');
+  assert.equal(/id="rp-mode-academic"[^>]*(?:disabled|aria-disabled)/.test(HTML), false, '学術リンクは無効化しない');
+  assert.equal(HTML.includes('academic-data.js'), false, '2D は学術配置データを読み込まない');
   assert.match(HTML, /id="search-status"[^>]*role="status"[^>]*aria-live="polite"/, '検索ステータス');
   assert.match(HTML, /id="rp-position-trigger"[^>]*aria-expanded="false"[^>]*aria-controls="rp-position-popover"/, '現在位置トリガー');
   assert.ok(HTML.includes('id="rp-position-popover"') && HTML.includes('id="rp-position-live"'), 'ポップオーバー・live');
@@ -1139,16 +1141,68 @@ test('[js] renderFocusNetwork は向き別に実線・ラベル・オーバー�
   assert.ok(extractFn(JS, 'clearFocusNetwork').includes('focusLabelRecords = []'), '解除時に記録をリセット');
 });
 
-test('[js] fitFocusedNetwork はカードを避けて自動ズームアウトする', () => {
+test('[js] 物質選択では自動ズームアウトせず、視点はユーザー操作に任せる', () => {
+  const select = extractFn(JS, 'selectNode');
+  assert.equal(/fitFocusedNetwork\(/.test(select), false, 'selectNode から fitFocusedNetwork を呼ばない');
+  assert.ok(select.includes('renderFocusNetwork(id)'), '関連物質・経路線の強調は行う');
+  assert.ok(select.includes('syncRoutebar()'), 'フローティングボタンを同期する');
+  const focus = extractFn(JS, 'focusNode');
+  assert.ok(focus.includes('opts.center'), '検索・他島ジャンプは現在の倍率のまま中央へ寄せる');
+  assert.ok(focus.includes('opts.fitNetwork === false'), '「選択物質に戻る」などは拡大して戻る');
+  assert.ok(JS.includes('focusNode(targetId, { fitNetwork: false })'), '「この物質へズーム」は単体拡大');
+  assert.ok(JS.includes('focusNode(c.id, { center: true })'), '検索結果ジャンプはフォーカス移動');
+});
+
+test('[js] fitFocusedNetwork はカード高さを避けて全経路を収める', () => {
   const fn = extractFn(JS, 'fitFocusedNetwork');
   assert.ok(fn.includes('rect.width - 400'), 'デスクトップはカード幅 400 を除く');
-  assert.ok(fn.includes('rect.height * 0.44'), 'モバイルは上側 44%');
+  assert.ok(fn.includes('cardEl.offsetHeight + 16'), 'モバイルは開いているカードの実高さを差し引く');
   assert.ok(fn.includes('Math.min(0.85'), '寄りすぎない上限 0.85');
   assert.ok(fn.includes('MIN_K'), '下限は MIN_K');
   assert.ok(fn.includes('pad = 56'), '余白 56px');
   assert.match(fn, /animateTo\([^)]*,\s*340\)/, '滑らかに 340ms で移動');
-  assert.ok(/opts\.fitNetwork !== false/.test(JS) || JS.includes('opts.fitNetwork !== false'), 'fitNetwork の分岐');
-  assert.ok(JS.includes('focusNode(targetId, { fitNetwork: false })'), '「この物質へズーム」は単体拡大');
+});
+
+test('[js/html] フローティングボタン「全経路を表示」⇔「選択物質に戻る」', () => {
+  assert.match(HTML, /<div class="routebar" id="routebar" hidden>/, 'routebar の器');
+  assert.match(HTML, /id="routebar-btn"[^>]*>全経路を表示<\/button>/, '初期ラベルは全経路を表示');
+  const show = extractFn(JS, 'showAllRoutes');
+  assert.ok(show.includes('state.showingAllRoutes = true'), '全経路表示の状態を持つ');
+  assert.ok(show.includes('fitFocusedNetwork(state.selectedId'), '全経路を可視領域へ収める');
+  const back = extractFn(JS, 'returnToSelectedNode');
+  assert.ok(back.includes('state.showingAllRoutes = false'));
+  assert.ok(back.includes("focusNode(state.selectedId, { fitNetwork: false"), '選択物質へズームインして戻る');
+  const sync = extractFn(JS, 'syncRoutebar');
+  assert.ok(sync.includes("state.showingAllRoutes ? '選択物質に戻る' : '全経路を表示'"), 'ラベルを状態で切り替える');
+  assert.ok(sync.includes('focusedRouteCount(focusInfo) > 0'), '関連物質を持つ選択中だけ表示');
+  const reset = extractFn(JS, 'resetShowingAllRoutes');
+  assert.ok(reset.includes('state.showingAllRoutes = false'), '手動操作・別選択で解除');
+  assert.ok(JS.includes('function focusedRouteCount'), '関連物質の有無を数える');
+  // 手動パン・ズーム・島切替・全体表示でリセットする
+  for (const fnName of ['zoomBy', 'fitAll', 'fitIsland', 'fitSpecialMap', 'setMode']) {
+    assert.ok(extractFn(JS, fnName).includes('resetShowingAllRoutes'), fnName + ' でリセット');
+  }
+  assert.ok(JS.includes("pan.moved = true;\n      resetShowingAllRoutes();"), 'ドラッグでリセット');
+  assert.match(CSS, /\.routebar\s*\{[^}]*position:\s*absolute/, 'routebar はステージ上に浮かせる');
+  assert.match(CSS, /\.routebar\[hidden\]\s*\{[^}]*display:\s*none/, '非選択時は隠す');
+  assert.match(CSS, /\.routebar__btn\s*\{[^}]*border-radius:\s*999px/, 'ピル状のボタン');
+});
+
+test('[css/html/js] モバイルの物質カードは圧縮し、広げる／たたむで展開する', () => {
+  assert.match(CSS, /@media \(max-width: 760px\)[\s\S]*?\.card\s*\{[^}]*max-height:\s*min\(34vh,\s*270px\)/, '通常時は 34vh / 270px');
+  assert.match(CSS, /@media \(max-width: 420px\)[\s\S]*?\.card\s*\{[^}]*max-height:\s*min\(34vh,\s*260px\)/, '420px 以下も 34vh');
+  assert.match(CSS, /\.card\.is-expanded\s*\{[^}]*max-height:\s*68vh/, '展開時は 68vh');
+  assert.match(CSS, /\.card__expand\s*\{[^}]*display:\s*none/, 'PC では非表示');
+  assert.match(CSS, /@media \(max-width: 760px\)[\s\S]*?\.card__expand\s*\{[^}]*display:\s*inline-flex/, 'モバイルで表示');
+  assert.ok(JS.includes("btn.textContent = expanded ? 'たたむ' : '広げる'"), 'ラベルを切替');
+  assert.ok(JS.includes("btn.setAttribute('aria-expanded', expanded ? 'true' : 'false')"), 'aria-expanded を更新');
+  assert.ok(JS.includes('data-expand') && JS.includes('setCardExpanded('), '展開トグルの配線');
+  assert.ok(JS.includes("cardEl.classList.toggle('is-expanded'"), 'is-expanded を切り替える');
+  assert.ok(JS.includes('resetCardExpand()'), '別物質選択・閉じるときに戻す');
+  assert.match(CSS, /\.card \.rp-struct__canvas \.oc-svg\s*\{[^}]*max-height:\s*115px/, '構造式は 115px');
+  assert.match(CSS, /\.card\.is-expanded \.rp-struct__canvas \.oc-svg\s*\{[^}]*max-height:\s*200px/, '展開時は 200px');
+  assert.match(CSS, /body\.card-open \.specialnav,[\s\S]*?body\.card-open \.rp-position\s*\{[^}]*display:\s*none/, 'カード表示中は補助 UI を隠す');
+  assert.ok(JS.includes("document.body.classList.add('card-open')"), 'カード表示の body クラス');
 });
 
 test('[data] 実線に無い経路が存在し、オーバーレイ描画の対象になる', () => {

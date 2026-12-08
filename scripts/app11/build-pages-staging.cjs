@@ -287,11 +287,17 @@ function verify(out, data) {
   }
   if (!threeD.includes('src="./sphere-app.js"')) fail('3D が球ビューの app を読んでいない');
   if (threeD.indexOf('./academic-facts.js') > threeD.indexOf('./sphere-app.js')) fail('3D の script 読み込み順が不正');
-  if (!threeD.includes('href="../"')) fail('3D から 2D 通常画面への戻りリンクがない');
+  if (!threeD.includes('href="../2d/"')) fail('3D から新しい 2D マップへの戻りリンクがない');
   if (threeD.includes('id="r3d-layer"')) fail('3D に層切替 UI が残っている');
   if (threeD.includes('academic-facts.js') && /\.\.\/\.\.\/site\//.test(threeD)) {
     fail('3D が設計ラボ前提の相対パスを参照している');
   }
+
+  // 新しい 2D マップは 3D へのリンクを持ち、学術データ（配信除外）と旧 2D へのリンクを持たない。
+  const twoD = readStaged(out, path.join('app11', '2d', 'index.html'));
+  if (!twoD.includes('href="../3d/"')) fail('2D マップに 3D へのリンクがない');
+  if (twoD.includes('academic-data.js')) fail('2D マップが配信除外の academic-data.js を参照している');
+  if (twoD.includes('href="../"')) fail('2D マップに旧 2D マップ（../）へのリンクが残っている');
 
   // 球ビューは通常＋大学を常時合成し、事実データが無ければ fail-closed。
   if (!threeDjs.includes("var LAYER = 'academic'")) fail('3D が通常＋大学の固定層になっていない');

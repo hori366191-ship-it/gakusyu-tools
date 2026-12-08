@@ -168,7 +168,7 @@ test('[staging] 公開 3D は球ビューで常時合成、層切替 UI も desi
   assert.ok(html.includes('src="./academic-facts.js"'));
   assert.equal(/<script[^>]+src="[^"]*academic-data\.js"/.test(html), false);
   assert.equal(html.includes('id="r3d-layer"'), false, '層切替の要素を持たない');
-  assert.ok(html.includes('id="r3d-back"') && html.includes('href="../"'), '2D 通常画面への戻り');
+  assert.ok(html.includes('id="r3d-back"') && html.includes('href="../2d/"'), '新しい 2D マップへの戻り');
   assert.ok(html.includes('2Dの全体マップ'));
   assert.equal(html.includes('design-lab'), false, '公開ページが設計ラボを参照している');
   assert.equal(html.includes('noindex'), false, '公開ページに noindex が残っている');

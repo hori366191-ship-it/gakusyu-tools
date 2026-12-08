@@ -42,8 +42,8 @@
         <button type="button" class="btn is-active" data-act="mode-all" aria-pressed="true">すべて 158</button>
       </div>
       <div class="seg" role="group" aria-label="表示モード">
-        <button type="button" class="btn" id="rp-mode-normal" aria-pressed="true">通常</button>
-        <button type="button" class="btn" id="rp-mode-academic" aria-pressed="false" disabled>アカデミック</button>
+        <button type="button" class="btn is-active" id="rp-mode-normal" aria-pressed="true">通常</button>
+        <a class="btn" id="rp-mode-academic" href="../../site/app11/3d/">アカデミック</a>
       </div>
       <div class="seg" role="group" aria-label="未接続一覧">
         <button type="button" class="btn" data-act="drawer">未接続 269</button>
@@ -56,7 +56,6 @@
     </div>
 
     <nav class="topbar__links" aria-label="関連リンク">
-      <a class="topbar__link" href="../../site/app11/">従来の地図</a>
       <a class="topbar__link" href="../../site/app10/">有機化学ビルダー</a>
       <a class="topbar__link" href="../../site/app10/ledger.html">収録台帳</a>
       <a class="topbar__link" href="../../site/credits.html">クレジット</a>
@@ -80,6 +79,9 @@
       <div class="layer layer--labels" id="labels" aria-hidden="true"></div>
     </div>
     <div class="backbar" id="backbar" hidden></div>
+    <div class="routebar" id="routebar" hidden>
+      <button type="button" class="routebar__btn" id="routebar-btn" aria-pressed="false">全経路を表示</button>
+    </div>
     <div class="specialnav" aria-label="特別図へのジャンプ">
       <button type="button" class="specialnav__btn" id="rp-classmap-jump">官能基変換の一般図へ</button>
       <button type="button" class="specialnav__btn" id="rp-aromap-jump">芳香族の反応経路へ</button>
@@ -196,7 +198,6 @@
 </noscript>
 
 <script src="../../site/app11/data.js"></script>
-<script src="../../site/app11/academic-data.js"></script>
 <script src="../../site/app11/reaction-groups.js"></script>
 <script src="../../site/app11/map-core.js"></script>
 <script src="../../site/shared/organic-structure.js"></script>

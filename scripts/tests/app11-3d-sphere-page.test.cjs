@@ -173,7 +173,7 @@ test('[page] 公開版のデータと detail / renderer をそのまま読み、
 });
 
 test('[page] 公開ページとして 2D へ戻れ、試作の noindex や design-lab 参照を持たない', () => {
-  assert.ok(html.includes('id="r3d-back"') && html.includes('href="../"'));
+  assert.ok(html.includes('id="r3d-back"') && html.includes('href="../2d/"'));
   assert.ok(html.includes('2Dの全体マップ'));
   assert.equal(html.includes('noindex'), false, '公開ページに noindex が残っている');
   assert.equal(/ローカル試作/.test(html), false, '試作の文言が残っている');

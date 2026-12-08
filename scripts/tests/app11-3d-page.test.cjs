@@ -361,7 +361,10 @@ test('[controls] 検索・未接続・操作説明の要素があり、層切替
   assert.ok(html.includes('role="combobox"'));
   // 公開版は通常＋大学の常時合成。層切替の UI を持たない。
   assert.equal(html.includes('r3d-layer'), false);
-  assert.ok(html.includes('href="../"'));
+  // 戻りリンクは公開中の site/app11/3d が新しい 2D マップ（../2d/）を指す。
+  // （legacy は凍結スナップショットなので変更しない）
+  const siteHtml = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
+  assert.ok(siteHtml.includes('href="../2d/"'));
 });
 
 test('[shared] 3D は site/app11 の宣言データだけを読み、academic の x/y を使わない', () => {
