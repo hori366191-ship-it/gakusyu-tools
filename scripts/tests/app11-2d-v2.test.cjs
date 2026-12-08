@@ -1205,9 +1205,9 @@ test('[css/html/js] モバイルの物質カードは圧縮し、広げる／た
   assert.ok(JS.includes('data-expand') && JS.includes('setCardExpanded('), '展開トグルの配線');
   assert.ok(JS.includes("cardEl.classList.toggle('is-expanded'"), 'is-expanded を切り替える');
   assert.ok(JS.includes('resetCardExpand()'), '別物質選択・閉じるときに戻す');
-  assert.match(CSS, /\.card \.rp-struct__canvas \.oc-svg,[\s\S]*?\.rp-struct-svg[\s\S]*?max-height:\s*156px/, '構造式は 156px');
-  assert.match(CSS, /\.card\.is-expanded [^{]*\.rp-struct__canvas \.rp-struct-svg[\s\S]*?max-height:\s*156px/, '展開時も 156px');
-  assert.match(CSS, /\.card \.rp-struct__canvas \.oc-svg,[\s\S]*?max-height:\s*100px/, 'モバイル通常は 100px');
+  assert.match(CSS, /\.card \.rp-struct:not\(\.rp-eq-fig\) \.rp-struct__canvas \.oc-svg,[\s\S]*?max-height:\s*156px/, '構造式は 156px');
+  assert.match(CSS, /\.card\.is-expanded \.rp-struct:not\(\.rp-eq-fig\)[\s\S]*?max-height:\s*156px/, '展開時も 156px');
+  assert.match(CSS, /\.card \.rp-struct:not\(\.rp-eq-fig\) \.rp-struct__canvas \.oc-svg,[\s\S]*?max-height:\s*100px/, 'モバイル通常は 100px');
   assert.match(CSS, /body\.card-open \.specialnav,[\s\S]*?body\.card-open \.rp-position\s*\{[^}]*display:\s*none/, 'カード表示中は補助 UI を隠す');
   assert.ok(JS.includes("document.body.classList.add('card-open')"), 'カード表示の body クラス');
 });
@@ -1396,13 +1396,32 @@ test('[card] 構造式は自然幅を上限に中央寄せし、PC 156px / モ�
   assert.ok(JS.includes("'--rp-struct-natural:'"), 'viewBox 由来の自然幅');
   const fig = extractFn(JS, 'structureFigure');
   assert.ok(fig.includes("'--rp-struct-natural:'"), 'カード埋め込み時に付与');
-  assert.match(CSS, /\.card \.rp-struct__canvas\s*\{[^}]*display:\s*flex[^}]*justify-content:\s*center[^}]*align-items:\s*center/, '中央寄せ');
-  const cardSvg = (CSS.match(/\.card \.rp-struct__canvas \.oc-svg,\n\.card \.rp-struct__canvas \.rp-struct-svg \{[^}]*\}/) || [''])[0];
+  assert.match(CSS, /\.card \.rp-struct:not\(\.rp-eq-fig\) \.rp-struct__canvas\s*\{[^}]*display:\s*flex[^}]*justify-content:\s*center[^}]*align-items:\s*center/, '中央寄せ');
+  const cardSvg = (CSS.match(/\.card \.rp-struct:not\(\.rp-eq-fig\) \.rp-struct__canvas \.oc-svg,\n\.card \.rp-struct:not\(\.rp-eq-fig\) \.rp-struct__canvas \.rp-struct-svg:not\(\.rp-eq-svg\) \{[^}]*\}/) || [''])[0];
   assert.ok(cardSvg, 'PC は 156px');
   assert.ok(cardSvg.includes('width: auto') && cardSvg.includes('max-width: min(100%, var(--rp-struct-natural, 100%))'), '自然幅');
   assert.ok(cardSvg.includes('max-height: 156px'), 'PC の上限 156px');
-  assert.match(CSS, /\.card \.rp-struct--wide \.rp-struct__canvas \.rp-struct-svg,[\s\S]*?max-height:\s*156px/, 'wide も同じ上限');
+  assert.match(CSS, /\.card \.rp-struct--wide:not\(\.rp-eq-fig\) \.rp-struct__canvas \.rp-struct-svg:not\(\.rp-eq-svg\),[\s\S]*?max-height:\s*156px/, 'wide も同じ上限');
   assert.match(CSS, /@media \(max-width: 760px\)[\s\S]*?max-height:\s*100px/, 'モバイル通常 100px');
+});
+
+test('[card] 反応式カード（.rp-eq-fig / .rp-eq-svg）は単体構造式の縮小対象外', () => {
+  // 単体構造式の縮小セレクタは :not(.rp-eq-fig) / :not(.rp-eq-svg) で厳密に除外する
+  const shrinkSelectors = CSS.match(/[^{}]*max-height:\s*(?:100px|156px)[^{}]*\{/g) || [];
+  for (const block of shrinkSelectors) {
+    if (/\.rp-struct__canvas|rp-struct-svg|\.oc-svg/.test(block)) {
+      assert.ok(block.includes(':not(.rp-eq-fig)'), 'e.q. 除外: ' + block.trim().slice(0, 80));
+    }
+  }
+  // 反応式は横幅いっぱい・縦は自然サイズを明示的に復元する
+  assert.match(CSS, /\.card \.rp-eq-fig \.rp-struct__canvas\s*\{[^}]*display:\s*block[^}]*overflow:\s*hidden/, 'eq canvas は block');
+  const eqRule = (CSS.match(/\.card \.rp-eq-fig \.rp-struct__canvas svg,\n\.card \.rp-eq-fig \.rp-struct__canvas \.rp-eq-svg \{[^}]*\}/) || [''])[0];
+  assert.ok(eqRule, '反応式 SVG の保護ルール');
+  for (const decl of ['width: 100%', 'max-width: 100%', 'height: auto', 'max-height: none', 'overflow: visible']) {
+    assert.ok(eqRule.includes(decl), decl);
+  }
+  // 反応式の SVG は .rp-eq-svg クラスを持ち、単体構造式とは別扱いになる
+  assert.ok(JS.includes('renderEquation'), '反応式 SVG の生成');
 });
 
 

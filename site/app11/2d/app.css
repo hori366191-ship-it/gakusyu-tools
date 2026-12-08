@@ -614,14 +614,14 @@ body.drawer-open { overflow: hidden; }
   .card__h3 { margin: 10px 0 4px; }
   .card__note { margin-top: 6px; line-height: 1.55; }
   /* カード内の構造式は 6 島・孤立・特別図ともに同じ上限に統一する */
-  .card .rp-struct__canvas .oc-svg,
-  .card .rp-struct__canvas .rp-struct-svg,
-  .card .rp-struct--wide .rp-struct__canvas .rp-struct-svg,
-  .card .rp-struct--wide .rp-struct__canvas .oc-svg { max-height: 100px; }
-  .card.is-expanded .rp-struct__canvas .oc-svg,
-  .card.is-expanded .rp-struct__canvas .rp-struct-svg,
-  .card.is-expanded .rp-struct--wide .rp-struct__canvas .rp-struct-svg,
-  .card.is-expanded .rp-struct--wide .rp-struct__canvas .oc-svg { max-height: 156px; }
+  .card .rp-struct:not(.rp-eq-fig) .rp-struct__canvas .oc-svg,
+  .card .rp-struct:not(.rp-eq-fig) .rp-struct__canvas .rp-struct-svg:not(.rp-eq-svg),
+  .card .rp-struct--wide:not(.rp-eq-fig) .rp-struct__canvas .rp-struct-svg:not(.rp-eq-svg),
+  .card .rp-struct--wide:not(.rp-eq-fig) .rp-struct__canvas .oc-svg { max-height: 100px; }
+  .card.is-expanded .rp-struct:not(.rp-eq-fig) .rp-struct__canvas .oc-svg,
+  .card.is-expanded .rp-struct:not(.rp-eq-fig) .rp-struct__canvas .rp-struct-svg:not(.rp-eq-svg),
+  .card.is-expanded .rp-struct--wide:not(.rp-eq-fig) .rp-struct__canvas .rp-struct-svg:not(.rp-eq-svg),
+  .card.is-expanded .rp-struct--wide:not(.rp-eq-fig) .rp-struct__canvas .oc-svg { max-height: 156px; }
   .card__expand { display: inline-flex; position: absolute; right: 30px; top: -2px; }
   .drawer__panel { width: 100%; }
   .node__name { font-size: 11px; }
@@ -1017,27 +1017,36 @@ body.is-academic-mode .node[data-has-academic="1"]::after {
 .drawer__acad.is-active { border-color: var(--rp-academic); color: var(--rp-academic); background: var(--rp-academic-bg); }
 
 /* 6 島の完全構造式（oc-svg）・孤立/特別図（rp-struct-svg）をカード内で自然サイズに収める。
-   小さな分子がカード幅いっぱいに巨大化しないよう、viewBox 由来の自然幅を上限にする。 */
-.card .rp-struct__canvas {
+   反応式カード（.rp-eq-fig / .rp-eq-svg）は横幅いっぱいに表示するため、この縮小対象から厳密に除外する。 */
+.card .rp-struct:not(.rp-eq-fig) .rp-struct__canvas {
   display: flex; justify-content: center; align-items: center;
   max-width: 100%; overflow: hidden;
 }
-.card .rp-struct__canvas .oc-svg,
-.card .rp-struct__canvas .rp-struct-svg {
+.card .rp-struct:not(.rp-eq-fig) .rp-struct__canvas .oc-svg,
+.card .rp-struct:not(.rp-eq-fig) .rp-struct__canvas .rp-struct-svg:not(.rp-eq-svg) {
   display: block; width: auto; height: auto;
   max-width: min(100%, var(--rp-struct-natural, 100%));
   max-height: 156px; overflow: visible;
 }
 /* 長い図（rp-struct--wide）もカード内でははみ出さず同じ上限に収める */
-.card .rp-struct--wide .rp-struct__canvas .rp-struct-svg,
-.card .rp-struct--wide .rp-struct__canvas .oc-svg {
+.card .rp-struct--wide:not(.rp-eq-fig) .rp-struct__canvas .rp-struct-svg:not(.rp-eq-svg),
+.card .rp-struct--wide:not(.rp-eq-fig) .rp-struct__canvas .oc-svg {
   width: auto; max-width: 100%; max-height: 156px;
 }
 .card .rp-struct { margin: 6px 0 8px; padding: 6px 8px; }
-.card .rp-struct__canvas { min-height: 0; }
+.card .rp-struct:not(.rp-eq-fig) .rp-struct__canvas { min-height: 0; }
 .card .rp-struct__caption { margin: 0 0 4px; }
 .card .rp-struct__note { margin-top: 4px; }
 .card .rp-struct-group .rp-struct { margin: 4px 0 6px; }
+
+/* 反応式カードの反応式 SVG は縮小せず、カード幅いっぱいで読める状態を復元する
+   （structure.css の本来の表示。2 段スタックも縦に潰さない） */
+.card .rp-eq-fig .rp-struct__canvas { display: block; overflow: hidden; }
+.card .rp-eq-fig .rp-struct__canvas svg,
+.card .rp-eq-fig .rp-struct__canvas .rp-eq-svg {
+  display: block; width: 100%; max-width: 100%; height: auto;
+  max-height: none; overflow: visible;
+}
 
 /* 芳香族図・一般図のネスト構造式: 結合線・原子文字・R ラベルを 3 テーマで確実に描画する。
    （structure.css の .rp-struct-svg 指定に加えた明示的な保証） */
@@ -1081,13 +1090,13 @@ html[data-theme="forest"] .classmap__struct .rp-struct-bond { stroke: var(--rp-n
 
 /* モバイルのカード内構造式サイズ（後段の PC 指定より優先させる） */
 @media (max-width: 760px) {
-  .card .rp-struct__canvas .oc-svg,
-  .card .rp-struct__canvas .rp-struct-svg,
-  .card .rp-struct--wide .rp-struct__canvas .rp-struct-svg,
-  .card .rp-struct--wide .rp-struct__canvas .oc-svg { max-height: 100px; }
-  .card.is-expanded .rp-struct__canvas .oc-svg,
-  .card.is-expanded .rp-struct__canvas .rp-struct-svg,
-  .card.is-expanded .rp-struct--wide .rp-struct__canvas .rp-struct-svg,
-  .card.is-expanded .rp-struct--wide .rp-struct__canvas .oc-svg { max-height: 156px; }
+  .card .rp-struct:not(.rp-eq-fig) .rp-struct__canvas .oc-svg,
+  .card .rp-struct:not(.rp-eq-fig) .rp-struct__canvas .rp-struct-svg:not(.rp-eq-svg),
+  .card .rp-struct--wide:not(.rp-eq-fig) .rp-struct__canvas .rp-struct-svg:not(.rp-eq-svg),
+  .card .rp-struct--wide:not(.rp-eq-fig) .rp-struct__canvas .oc-svg { max-height: 100px; }
+  .card.is-expanded .rp-struct:not(.rp-eq-fig) .rp-struct__canvas .oc-svg,
+  .card.is-expanded .rp-struct:not(.rp-eq-fig) .rp-struct__canvas .rp-struct-svg:not(.rp-eq-svg),
+  .card.is-expanded .rp-struct--wide:not(.rp-eq-fig) .rp-struct__canvas .rp-struct-svg:not(.rp-eq-svg),
+  .card.is-expanded .rp-struct--wide:not(.rp-eq-fig) .rp-struct__canvas .oc-svg { max-height: 156px; }
 }
 
