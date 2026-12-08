@@ -56138,8 +56138,9 @@ body.is-unit-select .controls{
 
   /* 上部の式・数値（1行目は数値サイズ、2行目以降は注記サイズ） */
   function npsTopStrip(lines, alpha, yTop) {
-    if (alpha <= 0.01) return;
+    /* 描画後の次行 Y を常に返す（npsHeading と同じ規約） */
     var y = yTop == null ? H * 0.075 : yTop;
+    if (alpha <= 0.01) return y;
     for (var i = 0; i < lines.length; i++) {
       var str = String(lines[i]);
       var s = (i === 0 && str.length <= 36) ? npsVal() : npsNote();
@@ -56149,6 +56150,7 @@ body.is-unit-select .controls{
       });
       y += s * 1.65;
     }
+    return y;
   }
 
   /* 下部キャプション */
@@ -56838,6 +56840,7 @@ body.is-unit-select .controls{
   function nps3PlayDraw(a, p) {
     var narrow = W < 620;
     var as = npsAs(), ns = npsVal(), f = fx();
+    var rs = Math.max(sliderReserve(), 0);
     var x = clamp(typeof S.npsX === 'number' ? S.npsX : 0.5, -1, 2);
     var y = Math.exp(x);
     var hb = npsTopStrip([
@@ -56848,7 +56851,9 @@ body.is-unit-select .controls{
     var x1 = Math.min(W * 0.90, npsRight());
     var yTop = Math.max(hb + H * 0.04, H * (narrow ? 0.30 : 0.27));
     var yBot = H * (narrow ? 0.78 : 0.80);
-    var xMin = -1, xMax = 2, yMax = 9.2;
+    /* 左下スライダーと横軸が重ならないよう下辺を引き上げる */
+    if (rs > 0) yBot = Math.min(yBot, H - rs - H * 0.04);
+    var xMin = -1.2, xMax = 2.2, yMax = 9.2;
     var i;
     function xOf(xv) { return lerp(x0, x1, (xv - xMin) / (xMax - xMin)); }
     function yOf(yv) { return yBot - (yv / yMax) * (yBot - yTop); }
@@ -56883,24 +56888,33 @@ body.is-unit-select .controls{
     inkPts([[px, yBot], [px, py]], {
       color: C.indigo, width: Math.max(2.0, 2.6 * f), jitter: 0.18, seed: 933, alpha: a
     });
-    /* 接線（傾き = y） */
-    var dx = Math.min(0.45, (yMax - y) / y * 0.9);
-    inkPts([[xOf(x - dx), yOf(y - y * dx)], [xOf(x + dx), yOf(y + y * dx)]], {
+    /* 接線（傾き = y）。両端で軸からはみ出さないよう左右の幅を別々に制限する */
+    var dxL = Math.min(0.42, x - xMin);
+    var dxR = Math.min(0.42, xMax - x, Math.max(0.05, (yMax - y) / y * 0.92));
+    var txL = x - dxL, tyL = Math.max(0, y - y * dxL);
+    var txR = x + dxR, tyR = Math.min(yMax, y + y * dxR);
+    inkPts([[xOf(txL), yOf(tyL)], [xOf(txR), yOf(tyR)]], {
       color: C.verm, width: Math.max(2.0, 2.6 * f), jitter: 0.2, seed: 934, alpha: a
     });
     npsDot(px, py, Math.max(3.0, 4.0 * f), C.verm, a);
 
     var hLeft = x >= 0.2;
-    text('高さ ' + npsFmt(y, 2), hLeft ? px - as * 0.7 : px + as * 0.7, (yBot + py) * 0.5, {
-      size: ns, align: hLeft ? 'right' : 'left', color: C.indigo, weight: 700, alpha: a,
-      maxWidth: hLeft ? Math.max(W * 0.26, px - x0) : Math.max(W * 0.26, x1 - px)
-    });
-    text('傾き ' + npsFmt(y, 2), xOf(x + dx), yOf(y + y * dx) - as * 1.1, {
+    /* 高さが低いときも横軸に被らないよう下辺でクランプ */
+    text('高さ ' + npsFmt(y, 2), hLeft ? px - as * 0.7 : px + as * 0.7,
+      Math.min(yBot - as * 0.9, (yBot + py) * 0.5), {
+        size: ns, align: hLeft ? 'right' : 'left', color: C.indigo, weight: 700, alpha: a,
+        maxWidth: hLeft ? Math.max(W * 0.26, px - x0) : Math.max(W * 0.26, x1 - px)
+      });
+    /* 右端でも上部見出しに被らないよう上辺でクランプ */
+    text('傾き ' + npsFmt(y, 2), xOf(txR), Math.max(yTop + as * 0.9, yOf(tyR) - as * 1.1), {
       size: ns, align: 'right', color: C.verm, weight: 700, alpha: a, maxWidth: W * 0.36
     });
 
-    npsCaption(narrow ? ['赤い点を動かしても、', '高さと傾きはいつも同じ']
-      : ['赤い点をどこへ動かしても、高さと傾きはいつも同じ数字'], a * 0.92);
+    /* スライダー表示中は下部キャプションが重なるため非表示にする */
+    if (rs <= 0) {
+      npsCaption(narrow ? ['赤い点を動かしても、', '高さと傾きはいつも同じ']
+        : ['赤い点をどこへ動かしても、高さと傾きはいつも同じ数字'], a * 0.92);
+    }
   }
 
   function nps3Draw(a) {
