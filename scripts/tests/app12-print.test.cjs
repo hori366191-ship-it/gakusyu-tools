@@ -1224,9 +1224,9 @@ test('[portal] ツールに「学習プリント」カードをapp9の直後に�
   assert.ok(app9At > 0, 'app9カードがある');
   assert.ok(app12At > app9At, 'app9の後ろに置く');
 
-  // カードの並び: 公式・暗記辞典 → 原稿用紙メーカー(app9) → 学習プリント(app12)
+  // カードの並び: 公式・暗記辞典 → 原稿用紙メーカー(app9) → 学習プリント(app12) → 3D 大学施設・研究室図鑑(app15) 等
   const cards = toolSection.split('<a class="card').slice(1);
-  assert.equal(cards.length, 3, 'ツールのカードは3枚');
+  assert.ok(cards.length >= 3, 'ツールのカードは3枚以上');
   assert.ok(cards[1].includes('href="./app9/"'), '2枚目はapp9');
   assert.ok(cards[2].includes('href="./app12/"'), '3枚目が学習プリント（app9の直後）');
   assert.ok(cards[2].includes('<h3 class="card__title">学習プリント</h3>'), '名称は厳密に「学習プリント」');
