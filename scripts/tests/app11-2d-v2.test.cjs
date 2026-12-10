@@ -1467,8 +1467,8 @@ test('[hover] 経路線・ラベル・両端ノードの双方向ホバーと当
   for (const fnName of ['setWireHover', 'setFocusHover', 'setPillHover', 'clearAllHover']) {
     assert.ok(new RegExp('function ' + fnName).test(JS), fnName);
   }
-  assert.ok(JS.includes("g.addEventListener('pointerenter', function () { setWireHover(e, true); })"), '線のホバー開始');
-  assert.ok(JS.includes("lab.addEventListener('pointerenter', function () { setWireHover(e, true); })"), 'ラベルのホバー開始');
+  assert.ok(JS.includes("g.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'touch') return; setWireHover(e, true); })"), '線のホバー開始');
+  assert.ok(JS.includes("lab.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'touch') return; setWireHover(e, true); })"), 'ラベルのホバー開始');
   assert.ok(JS.includes("setFocusHover(g, true)") && JS.includes("setPillHover(pill, true)"), 'カーブ線とピルの連動');
   assert.ok(JS.includes("classList.toggle('is-edge-hover', on)"), '両端ノードの連動');
   assert.ok(JS.includes("classList.toggle('is-hover', on)"), '.is-hover の付与');
@@ -1538,6 +1538,97 @@ test('[perf] .world.is-moving は重いペイントと HitTest を停止する',
   }
   assert.match(block, /pointer-events:\s*none/, '移動中はポインターを無効化');
   assert.ok(JS.includes("world.classList.add('is-moving')") && JS.includes("world.classList.remove('is-moving')"));
+});
+
+test('[perf] clearAllHover はホバー無しで早期リターンし、全エッジ走査・無条件 marker-end 書換をしない', () => {
+  const fn = extractFn(JS, 'clearAllHover');
+  assert.ok(fn.includes('if (!hoveredEdgeId && !hoveredFocusKey) return;'), 'ホバー無しは即リターン');
+  assert.equal(/MAP\.edges\.forEach/.test(fn), false, '全エッジを走査しない');
+  assert.equal(/Object\.keys\(nodeEls\)/.test(fn), false, '全ノードを走査しない');
+  assert.ok(JS.includes('var hoveredEdgeId = null;') && JS.includes('var hoveredFocusKey = null;'), 'ホバー状態を追跡する');
+  const wire = extractFn(JS, 'setWireHover');
+  assert.ok(wire.includes("line.getAttribute('marker-end') !== nextMarker"), 'marker-end は同値ガード付き');
+  assert.ok(wire.includes('hoveredEdgeId = on ? e.id'), 'ホバー開始・解除で追跡を更新する');
+  // ピンチ中の pointermove はキャッシュ矩形を使い、毎フレームの同期レイアウトを起こさない
+  const move = JS.slice(JS.indexOf("window.addEventListener('pointermove'"), JS.indexOf('function endPointer'));
+  assert.ok(move.includes('getStageRect()'), 'pointermove は getStageRect を使う');
+  assert.equal(/stage\.getBoundingClientRect\(\)/.test(move), false, 'pointermove 内に getBoundingClientRect は無い');
+  assert.ok(extractFn(JS, 'getStageRect').includes('cachedStageRect'), 'getStageRect はキャッシュ矩形を返す');
+  assert.ok(extractFn(JS, 'pinchStart').includes('getStageRect()'), 'pinchStart もキャッシュ矩形を使う');
+});
+
+test('[perf] settle 競合の解消・is-lod-min ヒステリシス・特別図マージン・resize デバウンス・丸め', () => {
+  assert.ok(extractFn(JS, 'cancelZoomSettle').includes('clearTimeout(zoomSettleTimer)'), 'settle キャンセル本体');
+  assert.ok(extractFn(JS, 'applyTransform').includes('cancelZoomSettle()'), 'applyTransform gesture でキャンセル');
+  const down = JS.slice(JS.indexOf("stage.addEventListener('pointerdown'"), JS.indexOf("window.addEventListener('pointermove'"));
+  assert.ok(down.includes('cancelZoomSettle()'), '新規操作開始（pointerdown）でキャンセル');
+  assert.ok(extractFn(JS, 'animateTo').includes('cancelZoomSettle()'), 'アニメーション開始でキャンセル');
+
+  const lod = extractFn(JS, 'syncLodClass');
+  assert.ok(lod.includes('state.k < 0.32'), '縮小時は 0.32 で is-lod-min ON');
+  assert.ok(lod.includes('state.k > 0.36'), '拡大時は 0.36 で is-lod-min OFF');
+  assert.ok(lod.includes('state.k < LOD_SCALE'), '初期起動時は 0.34 基準');
+
+  const upd = extractFn(JS, 'updateLOD');
+  assert.ok(upd.includes('Math.max(VIEW_MARGIN, Math.round(240 / Math.max(state.k, MIN_K)))'), '特別図マージンは画面基準');
+  assert.ok(upd.includes('specialOffscreen === false'), '表示中はさらに余裕を持たせるヒステリシス');
+
+  const resize = JS.slice(JS.indexOf("window.addEventListener('resize'"), JS.indexOf("window.addEventListener('resize'") + 700);
+  assert.ok(resize.includes('clearTimeout(resizeTimer)'), 'resize はデバウンスする');
+  assert.ok(resize.includes('}, 100);'), 'デバウンスは 100ms');
+  assert.ok(resize.includes('requestAnimationFrame'), 'resize は rAF 集約する');
+
+  const write = extractFn(JS, 'writeTransform');
+  assert.ok(write.includes('Math.round(state.tx)') && write.includes('Math.round(state.ty)'), 'tx / ty を整数丸めする');
+  assert.ok(write.includes("!world.classList.contains('has-focus')"), 'フォーカス無し時は変数書込をスキップ');
+  assert.ok(write.indexOf("contains('has-focus')") < write.indexOf("setProperty('--focus-inv'"), 'ガード後にだけ --focus-inv を書く');
+  assert.ok(write.indexOf("contains('has-focus')") < write.indexOf("setProperty('--focus-ui-inv'"), 'ガード後にだけ --focus-ui-inv を書く');
+});
+
+test('[css] モバイルの will-change 除外と .world.is-moving:not(.is-lod-min) の限定', () => {
+  assert.match(CSS, /@media \(max-width: 760px\), \(pointer: coarse\) \{\s*\.world \{[^}]*will-change:\s*auto/, 'モバイルでは will-change: auto');
+  assert.match(CSS, /\.world \{[^}]*will-change:\s*transform/, 'PC 基準の will-change: transform は維持');
+  assert.ok(CSS.includes('.world.is-moving:not(.is-lod-min) .node'), '影・トランジション停止は is-lod-min 時は限定');
+  assert.ok(CSS.includes('.world.is-moving:not(.is-lod-min) .focus-route'), 'フィルタ停止は is-lod-min 時は限定');
+  assert.ok(CSS.includes('.world.is-moving:not(.is-lod-min) .classmap__struct .rp-struct-atom'), '縁取り停止は is-lod-min 時は限定');
+  // 移動中の pointer-events 無効化は is-lod-min でも維持する（HitTest 防止）
+  assert.match(CSS, /\.world\.is-moving \.node,[\s\S]*?pointer-events:\s*none/, 'is-lod-min でも HitTest を止める');
+  assert.equal(/\.world\.is-moving:not\(\.is-lod-min\)[^{}]*pointer-events/.test(CSS), false, 'pointer-events 側に :not(.is-lod-min) を付けない');
+});
+
+test('[perf] ビットマップ差し替えは decode() / replaceChildren で無閃光化し、is-lod-min 中は DOM を触らない', () => {
+  const fn = extractFn(JS, 'applyNodeBitmap');
+  assert.ok(fn.includes('img.decode().then'), 'decode() 完了後に差し替える');
+  assert.ok(fn.includes('ref.fig.replaceChildren(img)'), 'replaceChildren でアトミックに差し替える');
+  assert.equal(/ref\.fig\.innerHTML/.test(fn), false, '先に空にする innerHTML 差し替えはしない');
+  assert.ok(/img\.onload = swap/.test(fn) && /img\.complete/.test(fn), '非対応環境は onload / complete で差し替える');
+  assert.ok(fn.includes("world.classList.contains('is-lod-min')"), 'is-lod-min 中は DOM 差し替えを抑止する');
+  assert.ok(extractFn(JS, 'applyBitmapsFor').includes("!world.classList.contains('is-lod-min')"), 'applyBitmapsFor でも is-lod-min 中は抑止する');
+});
+
+test('[perf] タッチ時の疑似ホバー閃光を抑止し、is-moving 付与に重複ガードがある', () => {
+  // .wire / .elabel / .focus-route-group / .focus-pill の enter・leave 全 8 ハンドラでタッチを即リターンする
+  assert.equal((JS.match(/if \(ev\.pointerType === 'touch'\) return;/g) || []).length, 8, 'タッチガードは enter / leave の全 8 ハンドラにある');
+  for (const needle of [
+    "g.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'touch') return; setWireHover(e, true); })",
+    "g.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'touch') return; setWireHover(e, false); })",
+    "lab.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'touch') return; setWireHover(e, true); })",
+    "lab.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'touch') return; setWireHover(e, false); })",
+    "g.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'touch') return; setFocusHover(g, true); })",
+    "g.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'touch') return; setFocusHover(g, false); })",
+    "pill.addEventListener('pointerenter', function (ev) { if (ev.pointerType === 'touch') return; setPillHover(pill, true); })",
+    "pill.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'touch') return; setPillHover(pill, false); })"
+  ]) {
+    assert.ok(JS.includes(needle), needle);
+  }
+  // マウス・ペンのホバー連動はそのまま維持される（touch 以外は即リターンしない）
+  assert.ok(JS.includes('setWireHover(e, true)') && JS.includes('setFocusHover(g, true)') && JS.includes('setPillHover(pill, true)'), 'マウス・ペンのホバーは維持');
+
+  // applyTransform gesture では is-moving を重複付与しない（パン・ピンチ中の class Mutation を防ぐ）
+  const apply = extractFn(JS, 'applyTransform');
+  assert.ok(apply.includes("if (!world.classList.contains('is-moving')) world.classList.add('is-moving');"), 'is-moving 付与に重複ガードがある');
+  const gesture = apply.slice(apply.indexOf('opts.gesture'), apply.indexOf('return;'));
+  assert.equal((gesture.match(/world\.classList\.add\('is-moving'\)/g) || []).length, 1, 'gesture 中の無条件 add は残っていない');
 });
 
 test('[sync] design-lab ミラーは本番と同一（builderHref の基点のみ差）', () => {

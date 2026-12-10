@@ -204,18 +204,25 @@ a.btn:hover { color: var(--accent-ink); }
 .stage.is-dragging, .stage.is-panning { cursor: grabbing; }
 .stage.is-dragging .node, .stage.is-dragging .chip, .stage.is-dragging .elabel { cursor: grabbing; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
-/* 移動中はレイヤーを昇格したまま、重いペイントと HitTest を一時停止する */
-.world.is-moving .node,
-.world.is-moving .elabel,
-.world.is-moving .focus-pill,
-.world.is-moving .chip { box-shadow: none; transition: none; }
-.world.is-moving .focus-route,
-.world.is-moving .classmap__node-group,
-.world.is-moving .aromap__node-group { filter: none; }
-.world.is-moving .classmap__struct .rp-struct-atom,
-.world.is-moving .classmap__struct .rp-struct-h,
-.world.is-moving .aromap__struct .rp-struct-atom,
-.world.is-moving .aromap__struct .rp-struct-h { stroke: none; paint-order: normal; }
+/* モバイルでは巨大な .world の常時レイヤー昇格を外す（GPU テクスチャ上限超過による白タイルフラッシュ防止）。
+ * PC デスクトップでは 60fps 維持のため上の will-change: transform を維持する。 */
+@media (max-width: 760px), (pointer: coarse) {
+  .world { will-change: auto; }
+}
+/* 移動中はレイヤーを昇格したまま、重いペイントと HitTest を一時停止する。
+ * ただし影・フィルタ・縁取りの無効化は is-lod-min 時は行わず、指の出し入れでの面全体のパカパカ切替を防ぐ
+ * （ズームアウト時は構造式・チップ・ラベルが非表示で元々軽い）。HitTest 停止は is-lod-min でも維持する。 */
+.world.is-moving:not(.is-lod-min) .node,
+.world.is-moving:not(.is-lod-min) .elabel,
+.world.is-moving:not(.is-lod-min) .focus-pill,
+.world.is-moving:not(.is-lod-min) .chip { box-shadow: none; transition: none; }
+.world.is-moving:not(.is-lod-min) .focus-route,
+.world.is-moving:not(.is-lod-min) .classmap__node-group,
+.world.is-moving:not(.is-lod-min) .aromap__node-group { filter: none; }
+.world.is-moving:not(.is-lod-min) .classmap__struct .rp-struct-atom,
+.world.is-moving:not(.is-lod-min) .classmap__struct .rp-struct-h,
+.world.is-moving:not(.is-lod-min) .aromap__struct .rp-struct-atom,
+.world.is-moving:not(.is-lod-min) .aromap__struct .rp-struct-h { stroke: none; paint-order: normal; }
 .world.is-moving #wires,
 .world.is-moving #nodes,
 .world.is-moving #labels,
