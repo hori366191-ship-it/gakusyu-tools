@@ -263,6 +263,13 @@ body.is-fs-waiting .stage-center-hud{opacity:0; visibility:hidden; pointer-event
   color:#6b675e; background:rgba(34,34,34,.06);
   border-color:rgba(34,34,34,.18);
 }
+/* 決定版（標準版1本に統合済み・鮮やかな朱〜アンバーで一目で分かる） */
+.unit-card__badge.is-definitive{
+  color:#fff; font-weight:700; letter-spacing:.03em;
+  background:linear-gradient(135deg, #c84b2c, #d97724);
+  border-color:rgba(163,52,18,.55);
+  box-shadow:0 1px 3px rgba(180,70,20,.32);
+}
 /* ---- 標準版 / 厳密版 のセグメント切替 ---- */
 .mode-seg{
   display:inline-flex; padding:3px; gap:2px; border-radius:999px;
@@ -943,7 +950,7 @@ body.is-unit-select .controls{
         <div class="overlay__card">
           <h2>数学は世の中でどのように使われるか</h2>
           <p>数学が世の中でどのように使われるかを解説するアプリです。微分から2次曲線・複素数まで、全17単元を収録しています。単元ごとに「標準版（直感と使い道）」と「厳密版（基礎からくわしく）」の2つの見方で学べます。</p>
-          <p id="startModeNote" class="mode-seg__note">標準版：直感と使い道（約2〜3分）／ 厳密版：基礎からくわしく（約5〜6分）</p>
+          <p id="startModeNote" class="mode-seg__note">標準版（おすすめ）：しくみと世の中の使い道 ／ 厳密版：数式までくわしく</p>
           <div id="startModeSeg" class="mode-seg" role="group" aria-label="難易度の切替">
             <button class="mode-seg__btn is-active" type="button" data-mode="standard" aria-pressed="true">標準版</button>
             <button class="mode-seg__btn" type="button" data-mode="strict" aria-pressed="false">厳密版</button>
@@ -12212,6 +12219,10 @@ body.is-unit-select .controls{
   /*   選んだモード（COURSE_MODE）は localStorage に保存しない。          */
   /* ------------------------------------------------------------------ */
   var COURSE_MODE = 'standard';
+  /* 決定版（標準版1本に統合済み）の単元。ここに pair キーを足すだけで、
+     カード・起動解決・再生中ヘッダーの切替がすべて自動で決定版にそろう。
+     厳密版データ自体は温存する（図鑑 exGlyph 等が参照するため）。 */
+  var UNIFIED_STD_UNITS = { trig: true, complex: true, matnet: true };
   var UNIT_PAIRS = {
     diff: { standard: 'diff_std', strict: 'diff' },
     integ: { standard: 'integ_std', strict: 'integ' },
@@ -12255,10 +12266,16 @@ body.is-unit-select .controls{
     return null;
   }
 
-  /* ペアキーとモードから実際の単元キーを返す。未登録なら相手側へフォールバック */
+  /* ペアキーとモードから実際の単元キーを返す。未登録なら相手側へフォールバック。
+     決定版（UNIFIED_STD_UNITS）は上部タブの選択によらず常に標準版（*_std）を返す */
   function resolveUnitForMode(pairKey, mode) {
     var pair = UNIT_PAIRS[pairKey];
     if (!pair) return pairKey;
+    if (UNIFIED_STD_UNITS && UNIFIED_STD_UNITS[pairKey]) {
+      if (UNITS[pair.standard]) return pair.standard;
+      if (UNITS[pair.strict]) return pair.strict;
+      return pair.standard;
+    }
     var want = (mode === 'strict') ? pair.strict : pair.standard;
     var alt = (mode === 'strict') ? pair.standard : pair.strict;
     if (UNITS[want]) return want;
@@ -12266,10 +12283,12 @@ body.is-unit-select .controls{
     return want;
   }
 
-  /* 標準版・厳密版の両方が UNITS に登録されているか（例：両方ある単元だけ切替可能） */
+  /* 標準版・厳密版の両方が UNITS に登録されているか（例：両方ある単元だけ切替可能）。
+     決定版は常に切替不可（再生中ヘッダーのセグメントもこれで隠れる） */
   function hasBothModes(pairKey) {
     var pair = UNIT_PAIRS[pairKey];
     if (!pair) return false;
+    if (UNIFIED_STD_UNITS && UNIFIED_STD_UNITS[pairKey]) return false;
     return !!(UNITS[pair.standard] && UNITS[pair.strict]);
   }
 
@@ -12387,10 +12406,13 @@ body.is-unit-select .controls{
          - 厳密のみ: 標準版が無い単元を標準版モードで見ているときだけ出す
          - 難(修正予定): 従来どおり厳密版モードのときだけ出す */
       var badgesEl = ensureBadgeHost(card);
+      var unified = !!(UNIFIED_STD_UNITS && UNIFIED_STD_UNITS[pair]);
       var dual = hasBothModes(pair);
-      setBadge(badgesEl, 'is-dual', '標準・厳密', dual);
-      setBadge(badgesEl, 'is-strict-only', '厳密のみ', !dual && COURSE_MODE === 'standard');
-      setBadge(badgesEl, 'is-hard', '難(修正予定)', COURSE_MODE === 'strict' && !!hardMap[pair]);
+      /* 決定版はどちらのタブ表示中も「決定版」だけを出し、他バッジは出さない */
+      setBadge(badgesEl, 'is-definitive', '決定版', unified);
+      setBadge(badgesEl, 'is-dual', '標準・厳密', !unified && dual);
+      setBadge(badgesEl, 'is-strict-only', '厳密のみ', !unified && !dual && COURSE_MODE === 'standard');
+      setBadge(badgesEl, 'is-hard', '難(修正予定)', !unified && COURSE_MODE === 'strict' && !!hardMap[pair]);
     }
   }
 
@@ -14673,7 +14695,7 @@ body.is-unit-select .controls{
   }
 
   /* 説明の難易度ランキング上位（今後1つずつ調整予定）の単元バッジ対象 */
-  var HARD_REVISE_UNITS = { complex: 1, matnet: 1, num: 1, conic: 1, logic: 1 };
+  var HARD_REVISE_UNITS = { num: 1, conic: 1, logic: 1 };
 
   /* 開始画面の .unit-cards にカードを足す（order 順。7枚以上で is-many）
      - hiddenCard の単元はカードを作らない（JS定義だけ温存する単元向け）
