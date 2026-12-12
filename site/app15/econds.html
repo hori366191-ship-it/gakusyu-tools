@@ -569,7 +569,7 @@
     }
 
     // === カメラ＆視点プリセット（Blender 座標） ===
-    const camera = new THREE.PerspectiveCamera(isMobile ? 56 : 48, window.innerWidth / window.innerHeight, 0.05, 50);
+    const camera = new THREE.PerspectiveCamera(isMobile ? 56 : 48, window.innerWidth / window.innerHeight, 0.12, 35);
     let yaw = 0, pitch = 0, eyeHeight = 1.50;
 
     const PRESETS = {
@@ -678,6 +678,13 @@
 
       let outMat;
       const lmTex = hasUV2 ? (lightmaps[lmGroup] || null) : null;
+      // GLB は全マテリアルが DoubleSide で書き出されており裏面描画が Z-fighting を悪化させる。
+      // 両面表示が必要な薄葉・紙類と透過マテリアルだけ DoubleSide を維持し、それ以外は FrontSide に統一する
+      // （ガラスブランチは下で従来どおり origMat.side を使う）。
+      const keepDoubleSide =
+        mn.includes('Mat_Detail_Leaf') || mn.includes('Mat_Newspaper_Econ') ||
+        mn.includes('Mat_Detail_Handout') || mn.includes('Mat_Paper_Report');
+      const resolvedSide = keepDoubleSide || origMat.transparent ? origMat.side : THREE.FrontSide;
 
       // 発光ブランチへ通すのは「本当に光る面」だけに限定する。
       // ベイク出力では発光ノード（renderKind='emissive'）に、非発光のモニターベゼル
@@ -745,7 +752,7 @@
           name: mn,
           map: origMat.emissiveMap || origMat.map || null,
           color: (origMat.emissiveMap || origMat.map) ? emColor : (origMat.emissive?.getHex() ? origMat.emissive.clone().multiplyScalar(1.4) : emColor),
-          side: origMat.side,
+          side: resolvedSide,
           toneMapped: true,
         });
         // 液晶（Mat_Screen_*）はノート PC のアルミ蓋とほぼ同一平面に重なるため、
@@ -786,7 +793,7 @@
           lightMap: lmTex,
           lightMapIntensity: lmTex ? LM_INTENSITY * 0.90 : 1.0,
           toneMapped: true,
-          side: origMat.side,
+          side: resolvedSide,
         });
         applyLightMapOccludedMetalIBL(outMat);
       } else {
@@ -799,9 +806,22 @@
           transparent: origMat.transparent || false,
           opacity: origMat.opacity ?? 1.0,
           alphaTest: origMat.alphaTest || 0,
-          side: origMat.side,
+          side: resolvedSide,
           toneMapped: true,
         });
+      }
+
+      // 壁面・表面貼付カード類は背面の壁・筐体とほぼ同一平面のため、手前側へ深度オフセットする
+      // （液晶 Mat_Screen_* は発光ブランチで -3 を設定済みのためそちらを維持する）。
+      const offset2Mats = [
+        'Mat_Whiteboard_EconSurface', 'Mat_NoticeBoard_Surface', 'Mat_Detail_WallClock',
+        'Mat_RoomPlate_406', 'Mat_ExitSign', 'Mat_Keyboard_BloombergFace', 'Mat_FinCalc_Face',
+        'Mat_Detail_ResumeCover', 'Mat_ResumeCover', 'Mat_LED_Diffuser',
+      ];
+      if (!mn.includes('Mat_Screen_') && offset2Mats.some((n) => mn.includes(n))) {
+        outMat.polygonOffset = true;
+        outMat.polygonOffsetFactor = -2;
+        outMat.polygonOffsetUnits = -2;
       }
 
       applyAniso(origMat.map);
@@ -809,6 +829,536 @@
 
       matCache.set(cacheKey, outMat);
       return outMat;
+    }
+
+    // === ランタイム Z-fighting 外科手術（GLB ロード直後に 1 回だけ実行） ===
+    // UV2（ライトマップ）は壊さない：頂点の微小平行移動・微小スケール・不要三角形の
+    // インデックス除外のみを行う。判定は「ノード/祖先名 + マテリアル名」で行う。
+    function fixRuntimeZFighting(root) {
+      const stats = {
+        books: null, laptops: null, cards: null, stacks: null, finReport: null,
+        seminarTable: null, chairs: null, doorKick: null, doorFrame: null,
+        rack: null, cabinets: null, baseboard: null, sash: null, errors: [],
+      };
+      const section = (key, fn) => {
+        try { stats[key] = fn() || {}; }
+        catch (err) { stats.errors.push(key + ':' + String((err && err.message) || err)); }
+      };
+
+      const meshes = [];
+      root.traverse((obj) => { if (obj.isMesh) meshes.push(obj); });
+      const hasAnc = (obj, kw) => { let c = obj; while (c) { if ((c.name || '').includes(kw)) return true; c = c.parent; } return false; };
+      const matNamesOf = (obj) => Array.isArray(obj.material) ? obj.material.map((m) => m.name || '') : [obj.material?.name || ''];
+      const hasMat = (obj, kw) => matNamesOf(obj).some((n) => n.includes(kw));
+
+      function triVertexIndices(geo) {
+        const idx = geo.index;
+        const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(geo.attributes.position.count / 3);
+        const indices = new Int32Array(triCount * 3);
+        for (let t = 0; t < triCount; t++) {
+          for (let k = 0; k < 3; k++) indices[t * 3 + k] = idx ? idx.getX(t * 3 + k) : t * 3 + k;
+        }
+        return { indices, triCount };
+      }
+      function worldPositions(mesh) {
+        const p = mesh.geometry.attributes.position;
+        const out = new Array(p.count);
+        const v = new THREE.Vector3();
+        for (let i = 0; i < p.count; i++) {
+          v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(mesh.matrixWorld);
+          out[i] = [v.x, v.y, v.z];
+        }
+        return out;
+      }
+      function triWorld(wpos, indices, t) {
+        const a = wpos[indices[t * 3]], b = wpos[indices[t * 3 + 1]], c = wpos[indices[t * 3 + 2]];
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        const min = [Math.min(a[0], b[0], c[0]), Math.min(a[1], b[1], c[1]), Math.min(a[2], b[2], c[2])];
+        const max = [Math.max(a[0], b[0], c[0]), Math.max(a[1], b[1], c[1]), Math.max(a[2], b[2], c[2])];
+        return {
+          area: len / 2,
+          normal: len > 0 ? [nx / len, ny / len, nz / len] : [0, 0, 0],
+          centroid: [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3],
+          min, max, size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
+        };
+      }
+      const triVertsOf = (indices, t) => [indices[t * 3], indices[t * 3 + 1], indices[t * 3 + 2]];
+      // 頂点を共有しない面も、ワールド座標が一致（0.1mm 量子化）すれば同一部品とみなす連結成分。
+      // 188 三角形チャンク順は Draco 展開後に崩れるため、この空間接続で 1 冊単位に分離する。
+      function spatialComponents(wpos, indices, triCount) {
+        const parent = new Int32Array(triCount);
+        for (let i = 0; i < triCount; i++) parent[i] = i;
+        const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+        const union = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[a] = b; };
+        const first = new Map();
+        for (let t = 0; t < triCount; t++) {
+          for (let k = 0; k < 3; k++) {
+            const p = wpos[indices[t * 3 + k]];
+            const key = Math.round(p[0] * 10000) + ',' + Math.round(p[1] * 10000) + ',' + Math.round(p[2] * 10000);
+            const f = first.get(key);
+            if (f !== undefined) union(t, f); else first.set(key, t);
+          }
+        }
+        const groups = new Map();
+        for (let t = 0; t < triCount; t++) {
+          const r = find(t);
+          let g = groups.get(r);
+          if (!g) { g = []; groups.set(r, g); }
+          g.push(t);
+        }
+        const comps = [];
+        for (const list of groups.values()) {
+          const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+          for (const t of list) {
+            for (let k = 0; k < 3; k++) {
+              const p = wpos[indices[t * 3 + k]];
+              for (let a = 0; a < 3; a++) { if (p[a] < min[a]) min[a] = p[a]; if (p[a] > max[a]) max[a] = p[a]; }
+            }
+          }
+          comps.push({
+            tris: list, min, max,
+            size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
+            center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
+          });
+        }
+        return comps;
+      }
+      function removeTriangles(mesh, removed) {
+        if (!removed || removed.size === 0) return 0;
+        const geo = mesh.geometry;
+        const { indices, triCount } = triVertexIndices(geo);
+        const keep = [];
+        for (let t = 0; t < triCount; t++) {
+          if (removed.has(t)) continue;
+          keep.push(indices[t * 3], indices[t * 3 + 1], indices[t * 3 + 2]);
+        }
+        geo.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1));
+        geo.computeBoundingBox();
+        geo.computeBoundingSphere();
+        return removed.size;
+      }
+      // offsets: Map<vertexIndex, THREE.Vector3（ワールド平行移動量）>
+      function applyVertexOffsets(mesh, offsets) {
+        if (!offsets || offsets.size === 0) return 0;
+        const geo = mesh.geometry;
+        const pos = geo.attributes.position;
+        const inv = mesh.matrixWorld.clone().invert();
+        const v = new THREE.Vector3();
+        for (const [vi, off] of offsets) {
+          if (vi < 0 || vi >= pos.count) continue;
+          v.set(pos.getX(vi), pos.getY(vi), pos.getZ(vi)).applyMatrix4(mesh.matrixWorld).add(off).applyMatrix4(inv);
+          pos.setXYZ(vi, v.x, v.y, v.z);
+        }
+        pos.needsUpdate = true;
+        geo.computeBoundingBox();
+        geo.computeBoundingSphere();
+        return offsets.size;
+      }
+      // 選んだ三角形の頂点へ cb(vi, worldPos, triInfo) のオフセットを 1 回だけ適用する（重複移動なし）
+      function offsetsForTris(wpos, indices, triList, cb) {
+        const map = new Map();
+        for (const t of triList) {
+          const info = triWorld(wpos, indices, t);
+          for (const vi of triVertsOf(indices, t)) {
+            if (map.has(vi)) continue;
+            const off = cb(vi, wpos[vi], info, t);
+            if (off) map.set(vi, new THREE.Vector3(off[0], off[1], off[2]));
+          }
+        }
+        return map;
+      }
+
+      // 1. 専門書架 2 段目：会社四季報と完全貫通する通常本を除去
+      section('books', () => {
+        let meshesHit = 0, level2Books = 0, atlasBooks = 0, removedBooks = 0, removedTris = 0;
+        for (const mesh of meshes) {
+          if (!hasAnc(mesh, 'EconBookshelf') || !hasMat(mesh, 'Mat_Books_EconAtlas')) continue;
+          meshesHit++;
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          const comps = spatialComponents(wpos, indices, triCount);
+          const lvl = comps.filter((c) => c.center[1] >= 0.45 && c.center[1] <= 0.78);
+          const big = lvl.filter((c) => c.size[2] >= 0.058);
+          const small = lvl.filter((c) => c.size[2] < 0.058);
+          level2Books += lvl.length;
+          atlasBooks += big.length;
+          const removed = new Set();
+          for (const s of small) {
+            const hit = big.some((b) => {
+              const oz = Math.min(s.max[2], b.max[2]) - Math.max(s.min[2], b.min[2]);
+              const ox = Math.min(s.max[0], b.max[0]) - Math.max(s.min[0], b.min[0]);
+              const oy = Math.min(s.max[1], b.max[1]) - Math.max(s.min[1], b.min[1]);
+              return oz > 0.004 && ox > 0 && oy > 0;
+            });
+            if (!hit) continue;
+            removedBooks++;
+            for (const t of s.tris) if (!removed.has(t)) { removed.add(t); removedTris++; }
+          }
+          removeTriangles(mesh, removed);
+        }
+        return { meshesHit, level2Books, atlasBooks, removedBooks, removedTris };
+      });
+
+      // 2. ゼミ生用ノート PC 液晶を面法線方向へ +3.5mm
+      section('laptops', () => {
+        let movedMeshes = 0, movedTris = 0;
+        for (const mesh of meshes) {
+          if (!hasAnc(mesh, 'StudentLaptop')) continue;
+          if (!hasMat(mesh, 'Mat_Screen_LaptopJupyter') && !hasMat(mesh, 'Mat_Screen_LaptopFinance')) continue;
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          const all = [];
+          for (let t = 0; t < triCount; t++) all.push(t);
+          const offs = offsetsForTris(wpos, indices, all, (vi, p, info) => {
+            const n = info.normal;
+            return [n[0] * 0.0035, n[1] * 0.0035, n[2] * 0.0035];
+          });
+          applyVertexOffsets(mesh, offs);
+          movedMeshes++;
+          movedTris += triCount;
+        }
+        return { meshes: movedMeshes, tris: movedTris };
+      });
+
+      // 3. 壁面カード・モニター画面・時計文字盤・表紙・キーボード面の物理前出し
+      section('cards', () => {
+        const normalCards = [
+          ['Mat_Whiteboard_EconSurface', 0.004], ['Mat_NoticeBoard_Surface', 0.004],
+          ['Mat_Detail_WallClock', 0.003], ['Mat_Screen_Pres75', 0.003],
+          ['Mat_Screen_BloombergL', 0.003], ['Mat_Screen_BloombergR', 0.003], ['Mat_Screen_DSL', 0.003],
+        ];
+        const upCards = [
+          ['Mat_Detail_ResumeCover', 0.004], ['Mat_ResumeCover', 0.004],
+          ['Mat_Keyboard_BloombergFace', 0.0025], ['Mat_FinCalc_Face', 0.0025],
+        ];
+        let moved = 0, movedTris = 0;
+        const byMat = {};
+        const allCardMats = [...normalCards.map((c) => c[0]), ...upCards.map((c) => c[0]), 'Mat_Screen_DSR'];
+        for (const mesh of meshes) {
+          if (!allCardMats.some((mn) => hasMat(mesh, mn))) continue;
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          const applyTo = (name, triList, cb) => {
+            if (!triList.length) return;
+            applyVertexOffsets(mesh, offsetsForTris(wpos, indices, triList, cb));
+            moved++;
+            movedTris += triList.length;
+            byMat[name] = (byMat[name] || 0) + triList.length;
+          };
+          if (hasMat(mesh, 'Mat_Screen_DSR')) {
+            // DS 画面カード（大面積2面）と小 LED（108面・極小）を面積で分離する
+            const bigTris = [];
+            for (let t = 0; t < triCount; t++) if (triWorld(wpos, indices, t).area > 0.005) bigTris.push(t);
+            applyTo('Mat_Screen_DSR', bigTris, (vi, p, info) => {
+              const n = info.normal;
+              return [n[0] * 0.003, n[1] * 0.003, n[2] * 0.003];
+            });
+            continue;
+          }
+          let done = false;
+          for (const [mn, dist] of normalCards) {
+            if (!hasMat(mesh, mn) || triCount > 12) continue;
+            const all = [];
+            for (let t = 0; t < triCount; t++) all.push(t);
+            applyTo(mn, all, (vi, p, info) => {
+              const n = info.normal;
+              return [n[0] * dist, n[1] * dist, n[2] * dist];
+            });
+            done = true;
+            break;
+          }
+          if (done) continue;
+          for (const [mn, dist] of upCards) {
+            if (!hasMat(mesh, mn) || triCount > 12) continue;
+            const all = [];
+            for (let t = 0; t < triCount; t++) all.push(t);
+            applyTo(mn, all, () => [0, dist, 0]);
+            break;
+          }
+        }
+        return { meshes: moved, tris: movedTris, byMat };
+      });
+
+      // 4. 配布レジュメ束の内部埋没水平面を除去（最上面・最下面・側面は残す）
+      section('stacks', () => {
+        let removedTris = 0;
+        const details = [];
+        const run = (mesh, regionTest) => {
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          let minY = Infinity, maxY = -Infinity;
+          const regionTris = [];
+          for (let t = 0; t < triCount; t++) {
+            const info = triWorld(wpos, indices, t);
+            if (!regionTest(info)) continue;
+            regionTris.push(t);
+            for (const vi of triVertsOf(indices, t)) {
+              const y = wpos[vi][1];
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+          if (!regionTris.length || !Number.isFinite(minY)) return 0;
+          const removed = new Set();
+          for (const t of regionTris) {
+            const info = triWorld(wpos, indices, t);
+            if (Math.abs(info.normal[1]) > 0.85 && info.centroid[1] > minY + 0.0012 && info.centroid[1] < maxY - 0.0012) removed.add(t);
+            // テーブル天板に接する最下面の下向き面も除去する（天板越しに見えず、近接干渉を減らす）
+            if (info.normal[1] < -0.85 && info.centroid[1] < minY + 0.0015) removed.add(t);
+          }
+          removeTriangles(mesh, removed);
+          return removed.size;
+        };
+        for (const mesh of meshes) {
+          if (hasAnc(mesh, 'BG_props_details') && hasMat(mesh, 'Mat_Detail_PlainPaper')) {
+            const n = run(mesh, (info) => info.centroid[0] < 0.50);
+            removedTris += n;
+            details.push({ mesh: mesh.name, removed: n });
+          } else if (hasAnc(mesh, 'PresClicker') && hasMat(mesh, 'Mat_Paper_Plain')) {
+            const n = run(mesh, () => true);
+            removedTris += n;
+            details.push({ mesh: mesh.name, removed: n });
+          }
+        }
+        return { removedTris, details };
+      });
+
+      // 5. 有価証券報告書の見開きページ：持ち上げると黒ベイクの帯が露出するため元の位置のまま（補正なし）
+      section('finReport', () => {
+        return { tris: 0, skipped: true };
+      });
+
+      // 6. ゼミテーブル配線ボックス：Rim（外枠・幅広）+Y 3mm / Lid（内蓋）+Y 6.5mm
+      section('seminarTable', () => {
+        let rimTris = 0, lidTris = 0;
+        for (const mesh of meshes) {
+          if (!hasAnc(mesh, 'SeminarTable') || !hasMat(mesh, 'Mat_Furniture_Aluminium')) continue;
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          const comps = spatialComponents(wpos, indices, triCount).filter((c) =>
+            c.size[0] >= 0.25 && c.size[0] <= 0.35 && c.size[2] >= 0.30 && c.size[2] <= 0.45 &&
+            c.center[1] >= 0.72 && c.center[1] <= 0.76);
+          for (const comp of comps) {
+            const isRim = comp.size[0] > 0.305;
+            const dist = isRim ? 0.003 : 0.0065;
+            applyVertexOffsets(mesh, offsetsForTris(wpos, indices, comp.tris, () => [0, dist, 0]));
+            if (isRim) rimTris += comp.tris.length; else lidTris += comp.tris.length;
+          }
+        }
+        return { rimTris, lidTris };
+      });
+
+      // 7. 人間工学チェア脚付け根の重複 ArmBoss 除去
+      //    実測では同一位置の5重コピーが空間接続で1成分に合体するため、成分内でも
+      //    ワールド頂点署名（巻き順込み）が完全一致する重複三角形を除去する。
+      section('chairs', () => {
+        let candidateComps = 0, removedDuplicateComps = 0, removedTris = 0;
+        for (const mesh of meshes) {
+          if (!hasAnc(mesh, 'ErgoChair') || !hasMat(mesh, 'Mat_Plastic_Black')) continue;
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          const candidates = spatialComponents(wpos, indices, triCount).filter((c) =>
+            c.center[1] >= 0.06 && c.center[1] <= 0.12 && c.size[0] < 0.10 && c.size[1] < 0.06 && c.size[2] < 0.10);
+          candidateComps += candidates.length;
+          const removed = new Set();
+          const byCenter = new Map();
+          for (const c of candidates) {
+            const key = c.center.map((v) => Math.round(v / 0.003)).join(',');
+            if (byCenter.has(key)) {
+              for (const t of c.tris) removed.add(t);
+              removedDuplicateComps++;
+            } else byCenter.set(key, c);
+          }
+          for (const c of candidates) {
+            if (c.tris.every((t) => removed.has(t))) continue;
+            const seen = new Set();
+            for (const t of c.tris) {
+              if (removed.has(t)) continue;
+              const key = triVertsOf(indices, t).map((vi) => {
+                const p = wpos[vi];
+                return Math.round(p[0] * 10000) + ',' + Math.round(p[1] * 10000) + ',' + Math.round(p[2] * 10000);
+              }).join('|');
+              if (seen.has(key)) removed.add(t); else seen.add(key);
+            }
+          }
+          removedTris += removeTriangles(mesh, removed);
+        }
+        return { candidateComps, removedDuplicateComps, removedTris };
+      });
+
+      // 8a. 出入口ドア蹴り板を室内方向（-Z）へ 3.5mm
+      section('doorKick', () => {
+        let movedTris = 0;
+        for (const mesh of meshes) {
+          if (!hasAnc(mesh, 'BG_room_shell') || !hasMat(mesh, 'Mat_Steel_Trim')) continue;
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          const comps = spatialComponents(wpos, indices, triCount).filter((c) =>
+            Math.abs(c.center[0] + 2.45) < 0.06 && Math.abs(c.center[1] - 0.14) < 0.06 &&
+            Math.abs(c.center[2] - 3.04) < 0.06 && c.size[0] > 0.8);
+          for (const comp of comps) {
+            applyVertexOffsets(mesh, offsetsForTris(wpos, indices, comp.tris, () => [0, 0, -0.0035]));
+            movedTris += comp.tris.length;
+          }
+        }
+        return { tris: movedTris };
+      });
+
+      // 8b. 出入口ドア枠上枠（centroidY > 2.04）を室内方向（-Z）へ 1.5mm シフト
+      section('doorFrame', () => {
+        let movedTris = 0;
+        for (const mesh of meshes) {
+          if (!hasAnc(mesh, 'BG_room_shell') || !hasMat(mesh, 'Mat_Door_SteelPaint')) continue;
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          const sel = [];
+          for (let t = 0; t < triCount; t++) if (triWorld(wpos, indices, t).centroid[1] > 2.04) sel.push(t);
+          applyVertexOffsets(mesh, offsetsForTris(wpos, indices, sel, () => [0, 0, -0.0015]));
+          movedTris += sel.length;
+        }
+        return { tris: movedTris };
+      });
+
+      // 8c. サーバーラック外筐の天板・底板と扉枠の上下バーを 1.5mm 内側へ縮小
+      section('rack', () => {
+        let plates = 0, bars = 0;
+        for (const mesh of meshes) {
+          if (!hasAnc(mesh, 'ServerRack')) continue;
+          const isBlack = hasMat(mesh, 'Mat_Rack_MatteBlack');
+          const isAlu = hasMat(mesh, 'Mat_Furniture_Aluminium');
+          if (!isBlack && !isAlu) continue;
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          for (const comp of spatialComponents(wpos, indices, triCount)) {
+            if (isBlack && comp.size[1] <= 0.035 && comp.size[0] > 0.5 && comp.size[2] > 0.5) {
+              const offs = offsetsForTris(wpos, indices, comp.tris, (vi, p) => [
+                -(p[0] - comp.center[0]) * (0.003 / comp.size[0]), 0,
+                -(p[2] - comp.center[2]) * (0.003 / comp.size[2]),
+              ]);
+              applyVertexOffsets(mesh, offs);
+              plates++;
+            } else if (isAlu && comp.size[1] < 0.05 && comp.size[2] > 0.5 && comp.size[0] < 0.06) {
+              const offs = offsetsForTris(wpos, indices, comp.tris, (vi, p) => [
+                0, 0, -(p[2] - comp.center[2]) * (0.003 / comp.size[2]),
+              ]);
+              applyVertexOffsets(mesh, offs);
+              bars++;
+            }
+          }
+        }
+        return { topBottomPlates: plates, frameBars: bars };
+      });
+
+      // 8d. キャビネット正面扉：コーヒー台・白書キャビネットは室内方向へ前出し。
+      //     西壁 DS キャビネット扉（bgCabinetDoors）は本体に埋没し真っ黒にベイクされているため、
+      //     前出しすると全面が黒 Z-fighting になる → 三角形を除外して非表示にする。
+      section('cabinets', () => {
+        const rules = [
+          ['coffeeDoors', 'CoffeeStation', 'Mat_Bookshelf_Oak', (c) => c.size[2] < 0.05, [0, 0, -0.005]],
+          ['bgCabinetDoors', 'BG_furniture_large', 'Mat_Bookshelf_Oak', (c) => c.size[0] < 0.05, [0.004, 0, 0]],
+          ['whitePaperDoors', 'WhitePaper', 'Mat_Hero_OakCabinet', (c) => c.size[0] < 0.05, [-0.004, 0, 0]],
+        ];
+        const out = {};
+        for (const [key, anc, mat, test, off] of rules) {
+          let doors = 0, tris = 0;
+          for (const mesh of meshes) {
+            if (!hasAnc(mesh, anc) || !hasMat(mesh, mat)) continue;
+            const { indices, triCount } = triVertexIndices(mesh.geometry);
+            const wpos = worldPositions(mesh);
+            const removed = new Set();
+            for (const comp of spatialComponents(wpos, indices, triCount)) {
+              if (!test(comp)) continue;
+              if (key === 'bgCabinetDoors') {
+                for (const t of comp.tris) removed.add(t);
+              } else {
+                applyVertexOffsets(mesh, offsetsForTris(wpos, indices, comp.tris, () => off));
+              }
+              doors++;
+              tris += comp.tris.length;
+            }
+            if (removed.size) removeTriangles(mesh, removed);
+          }
+          out[key] = { doors, tris, ...(key === 'bgCabinetDoors' ? { hidden: true } : {}) };
+        }
+        return out;
+      });
+
+      // 9a. 巾木・廻り縁：東西バーは Z 両端、南北バーは X 両端を 4mm ずつ縮小。
+      //     周回バーは空間接続で1成分に合体するため、三角形の長手方向で各バーを判別する。
+      section('baseboard', () => {
+        let movedVertices = 0, compsHit = 0, trisHit = 0;
+        for (const mesh of meshes) {
+          if (!hasAnc(mesh, 'BG_room_shell') || !hasMat(mesh, 'Mat_Baseboard_Vinyl')) continue;
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          for (const comp of spatialComponents(wpos, indices, triCount)) {
+            const ewVerts = new Set(), nsVerts = new Set();
+            let hit = 0;
+            for (const t of comp.tris) {
+              const info = triWorld(wpos, indices, t);
+              const isEW = info.size[2] > 0.25 && info.size[0] < 0.09;
+              const isNS = info.size[0] > 0.25 && info.size[2] < 0.09;
+              if (!isEW && !isNS) continue;
+              hit++;
+              for (const vi of triVertsOf(indices, t)) { if (isEW) ewVerts.add(vi); if (isNS) nsVerts.add(vi); }
+            }
+            if (!ewVerts.size && !nsVerts.size) continue;
+            const offsets = new Map();
+            const ensure = (vi) => {
+              let o = offsets.get(vi);
+              if (!o) { o = new THREE.Vector3(); offsets.set(vi, o); }
+              return o;
+            };
+            if (comp.size[2] > 0) {
+              for (const vi of ewVerts) ensure(vi).z = -(wpos[vi][2] - comp.center[2]) * (0.008 / comp.size[2]);
+            }
+            if (comp.size[0] > 0) {
+              for (const vi of nsVerts) ensure(vi).x = -(wpos[vi][0] - comp.center[0]) * (0.008 / comp.size[0]);
+            }
+            applyVertexOffsets(mesh, offsets);
+            movedVertices += offsets.size;
+            compsHit++;
+            trisHit += hit;
+          }
+        }
+        return { movedVertices, comps: compsHit, tris: trisHit };
+      });
+
+      // 9b. 窓サッシ：縦枠バー（縦長・細い三角形の頂点）を Y 両端 3mm ずつ縮小
+      section('sash', () => {
+        let movedVertices = 0, compsHit = 0, trisHit = 0;
+        for (const mesh of meshes) {
+          if (!hasAnc(mesh, 'BG_room_shell') || !hasMat(mesh, 'Mat_Aluminium_Sash')) continue;
+          const { indices, triCount } = triVertexIndices(mesh.geometry);
+          const wpos = worldPositions(mesh);
+          for (const comp of spatialComponents(wpos, indices, triCount)) {
+            if (comp.size[1] <= 0.5) continue;
+            const verts = new Set();
+            let hit = 0;
+            for (const t of comp.tris) {
+              const info = triWorld(wpos, indices, t);
+              if (!(info.size[1] > 0.25 && info.size[0] < 0.09 && info.size[2] < 0.09)) continue;
+              hit++;
+              for (const vi of triVertsOf(indices, t)) verts.add(vi);
+            }
+            if (!verts.size) continue;
+            const offsets = new Map();
+            for (const vi of verts) {
+              offsets.set(vi, new THREE.Vector3(0, -(wpos[vi][1] - comp.center[1]) * (0.006 / comp.size[1]), 0));
+            }
+            applyVertexOffsets(mesh, offsets);
+            movedVertices += offsets.size;
+            compsHit++;
+            trisHit += hit;
+          }
+        }
+        return { movedVertices, comps: compsHit, tris: trisHit };
+      });
+
+      window.__ZFIGHT_FIX_STATS = stats;
     }
 
     async function loadLabScene() {
@@ -840,6 +1390,14 @@
               obj.material = convertMaterialForDualUV(obj.material, lmGroup, renderKind, hasUV2);
             }
           });
+
+          // ランタイム Z-fighting 補正（失敗しても表示は止めない。統計は window.__ZFIGHT_FIX_STATS に格納）
+          root.updateMatrixWorld(true);
+          try {
+            fixRuntimeZFighting(root);
+          } catch (err) {
+            window.__ZFIGHT_FIX_STATS = { error: String((err && err.message) || err) };
+          }
 
           scene.add(root);
           // 個体クラスタ分解（アウトライン用の軽量データのみ生成。失敗しても通常表示には影響させない）
