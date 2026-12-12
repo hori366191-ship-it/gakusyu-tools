@@ -3,7 +3,7 @@
 /*   src/units/std-11-num.js                                          */
 /*   厳密版 num.js とは完全に分離したキー・状態・プロンプトを使う。        */
 /*   （key: num_std / S.nms* / ステップID nms1-* / プロンプト            */
-/*     nms_msg・nms_bit / アルファ S.nms1A〜S.nms5A）                     */
+/*     nms_digits・nms_bit / アルファ S.nms1A〜S.nms5A）                  */
 /*   build.mjs が template.html の IIFE 内（registerExternalUnit の位置） */
 /*   へ結合する独立した断片。外側とは registerExternalUnit だけでつながる。 */
 /* ================================================================== */
@@ -12,8 +12,6 @@
 
   var NMS_TAU = Math.PI * 2;
 
-  /* RSA の小さなモデル（3乗して33で割る／7乗で戻す） */
-  var NMS_E = 3, NMS_N = 33, NMS_D = 7;
   var NMS_OK = '#2E7D32';   /* 正しい判定の緑 */
 
   /* ------------------------------------------------------------------ */
@@ -21,27 +19,39 @@
   /* ------------------------------------------------------------------ */
   var STD_AUDIO_MS = {
     /*__AUTO_AUDIO_MS__*/
-    'nms1-def': 12358,
-    'nms1-clock': 13778,
+    'nms1-def': 12348,
+    'nms1-clock': 13788,
     'nms1-bridge': 12396,
-    'nms2-barcode': 20078,
-    'nms2-qr': 14258,
-    'nms3-prime': 15857,
-    'nms3-lock': 20400,
-    'nms3-play': 9742,
-    'nms4-bit': 14792,
-    'nms4-play': 6091,
-    'nms4-media': 15432,
-    'nms5-recap': 12506,
-    'nms5-close': 9598,
+    'nms2-barcode': 20076,
+    'nms2-qr': 14268,
+    'nms3-easy': 25930,
+    'nms3-scale': 47870,
+    'nms3-play': 10680,
+    'nms3-why-oneway': 29260,
+    'nms3-how-prime': 39360,
+    'nms4-bit': 14796,
+    'nms4-play': 6084,
+    'nms4-media': 15444,
+    'nms5-recap': 12516,
+    'nms5-close': 9588,
   };
 
   /* 各ステップの設計尺（tick の進み具合を ms から決める） */
   var NMS1_DUR = [10000, 9500, 7500];
   var NMS2_DUR = [10000, 9500];
-  var NMS3_DUR = [10000, 9500, 7000];
+  var NMS3_DUR = [12000, 18000, 9000, 14000, 18000];
   var NMS4_DUR = [10000, 7000, 9500];
   var NMS5_DUR = [9500, 7500];
+
+  /* 桁数スライダーの6段階（かける時間は一瞬のまま、戻す時間だけが爆発的に増える） */
+  var NMS_DIGIT_LEVELS = [
+    { digits: 2, label: '2桁', eq: '2 × 7 = 14', mulTime: '0.0001秒（一瞬）', mulFrac: 0.04, facTime: '0.0001秒（すぐバレる！）', facFrac: 0.05, note: 'これなら誰でもすぐ「2 × 7」と分かってしまう' },
+    { digits: 5, label: '5桁', eq: '103 × 107 = 11,021', mulTime: '0.0001秒（一瞬）', mulFrac: 0.04, facTime: '暗算はムリ（PCなら一瞬）', facFrac: 0.14, note: '人間には大変だが、コンピュータならすぐ解ける' },
+    { digits: 20, label: '20桁', eq: '10桁 × 10桁 ＝ 20桁', mulTime: '0.0001秒（一瞬）', mulFrac: 0.05, facTime: 'パソコンで数秒', facFrac: 0.28, note: 'まだ普通のパソコンでも数秒で元の2つが見つかる' },
+    { digits: 100, label: '100桁', eq: '50桁 × 50桁 ＝ 100桁', mulTime: '0.0002秒（一瞬）', mulFrac: 0.06, facTime: 'スパコンで数年', facFrac: 0.56, note: '桁が増えると、戻す手間だけ一気に跳ね上がる' },
+    { digits: 300, label: '300桁', eq: '150桁 × 150桁 ＝ 300桁', mulTime: '0.0005秒（一瞬）', mulFrac: 0.07, facTime: '何万年〜何億年', facFrac: 0.80, note: 'もはや現実的な時間では元に戻せない' },
+    { digits: 600, label: '600桁', eq: '300桁 × 300桁 ＝ 600桁', mulTime: '0.001秒（一瞬！）', mulFrac: 0.08, facTime: '何億年以上（宇宙が終わっても無理！）', facFrac: 0.98, note: '本番のネット暗号レベル！行くのは一瞬、戻るのだけは不可能' }
+  ];
 
   /* ================================================================== */
   /* 小道具（文字サイズは 1280 で 軸11px・数値14px・見出し16px を下限に）  */
@@ -345,7 +355,7 @@
   function nmsResetAll() {
     var i;
     for (i = 1; i <= 5; i++) { S['nms' + i + 'A'] = 0; S['nms' + i + 'AT'] = 0; }
-    S.nmsMsg = 7;
+    S.nmsDigIdx = 0;
     S.nmsBit = 13;
     nms1Reset(); nms2Reset(); nms3Reset(); nms4Reset(); nms5Reset();
   }
@@ -416,11 +426,11 @@
     var rcx = rx0 + cw / 2;
     nmsCard(rx0, top, cw, ch, a * rvB, false);
     var bsz = Math.min(cw * 0.20, ch * 0.26, H * 0.085);
-    text('33', rcx, top + ch * 0.34, {
+    text('600桁', rcx, top + ch * 0.34, {
       size: Math.min(bsz * 1.55, ch * 0.30), weight: 700, alpha: a * rvB,
       color: C.indigo, maxWidth: cw * 0.9
     });
-    text('= 3 × 11', rcx, top + ch * 0.54, {
+    text('= 素数 × 素数', rcx, top + ch * 0.54, {
       size: Math.min(num, Math.max(11, cw * 0.14)), weight: 700, alpha: a * rvB,
       color: C.ink, maxWidth: cw * 0.9
     });
@@ -731,7 +741,7 @@
   }
 
   /* ================================================================== */
-  /* Scene 3：世界じゅうに見られても破られない片道鍵                      */
+  /* Scene 3：「掛けた答え」でロックし「元の2つの素数」で外す              */
   /* ================================================================== */
   function nms3Enter(step) {
     nmsEnter(3);
@@ -743,209 +753,487 @@
     S.nms3P = clamp(ms / (NMS3_DUR[step] || 9500), 0, 1);
   }
 
-  function nms3PrimeDraw(a, p) {
+  /* 桁数レベルの現在値（0〜5）と対応する段階データ */
+  function nmsDigIdxVal() {
+    var v = S.nmsDigIdx;
+    if (v == null || !isFinite(v)) v = 0;
+    return clamp(Math.round(v), 0, 5);
+  }
+  function nmsDigLevel(idx) {
+    var i = (idx == null) ? nmsDigIdxVal() : clamp(Math.round(idx), 0, 5);
+    return NMS_DIGIT_LEVELS[i];
+  }
+
+  /* 水平比較バー（背景トラック＋塗りバー） */
+  function nms3Bar(x, y, w, h, frac, color, alpha) {
+    var f;
+    if (alpha <= 0.01 || w < 4 || h < 2) return;
+    f = clamp(isFinite(frac) ? frac : 0, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(34,34,34,0.10)';
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, Math.max(2, w * f), h);
+    ctx.restore();
+  }
+
+  /* 下部キャプション（行数ぶんを b.y1 の内側に収める前提で呼ぶ） */
+  function nms3CaptionLines(lines, y, size, alpha, color) {
+    var i;
+    if (alpha <= 0.01 || !lines.length) return;
+    for (i = 0; i < lines.length; i++) {
+      text(lines[i], W / 2, y + i * size * 1.45, {
+        size: size, alpha: alpha, color: color || C.ink, maxWidth: W * 0.94
+      });
+    }
+  }
+
+  /* Step 0：2 × 7 ＝ 14 の算数クイズ（進むのは一瞬、戻すのもすぐバレる） */
+  function nms3EasyDraw(a, p) {
     var b = nmsBox();
-    var as = nmsAs(), num = nmsVal(), f = fx();
+    var as = nmsAs(), num = nmsVal();
     var narrow = b.narrow;
-    var hb = nmsHeading('掛け算は一瞬、分解は何百年', a * 0.95, H * 0.05);
+    var hb = nmsHeading('まずは算数クイズ：2 × 7 ＝ 14', a * 0.95, H * 0.05);
+    var capSize = Math.max(9.5, as * 0.98);
+    var capLines = narrow
+      ? ['「これなら簡単すぎる…', '本当に秘密を守れるの？」']
+      : ['「これなら簡単すぎる…本当に秘密を守れるの？」'];
+    var capH = capLines.length * capSize * 1.45 + as * 0.8;
+    var top = Math.max(hb + H * 0.02, b.y0 + H * 0.01);
+    var bottom = Math.max(top + 30, b.y1 - capH);
+    var gap = W * (narrow ? 0.05 : 0.06);
+    var cw = Math.max(20, (b.x1 - b.x0 - gap) / 2);
+    var ch = Math.max(24, bottom - top);
+    var rvL = nmsCue(p, 0.05, 0.32);
+    var rvR = nmsCue(p, 0.30, 0.58);
+    var rvC = nmsCue(p, 0.62, 0.88);
+    var eqSize = Math.min(num + 6, Math.max(13, cw * 0.12));
+    var subSize = Math.min(num, Math.max(11, cw * 0.09));
 
-    var top = Math.max(hb + H * 0.03, b.y0 + H * 0.01);
-    var gap = W * (narrow ? 0.055 : 0.06);
-    var cw = (b.x1 - b.x0 - gap) / 2;
-    var ch = Math.min((b.y1 - top - as * 4.6) * 0.94, H * 0.44);
-    var rv0 = nmsCue(p, 0.04, 0.34);
-    var rv1 = nmsCue(p, 0.26, 0.58);
-    var rv2 = nmsCue(p, 0.58, 0.90);
+    /* 左（青系）：かける */
+    nmsCard(b.x0, top, cw, ch, a * rvL, false);
+    text('かける（進む）', b.x0 + cw / 2, top + ch * 0.22, {
+      size: as, weight: 700, alpha: a * rvL, color: C.indigo, maxWidth: cw * 0.92
+    });
+    text('2 × 7 ＝ 14', b.x0 + cw / 2, top + ch * 0.53, {
+      size: eqSize, weight: 700, alpha: a * rvL, color: C.indigo, maxWidth: cw * 0.92
+    });
+    text('一瞬でわかる！', b.x0 + cw / 2, top + ch * 0.82, {
+      size: subSize, weight: 700, alpha: a * rvL, color: C.indigo, maxWidth: cw * 0.92
+    });
 
-    var cards = [
-      { x: b.x0, head: 'かけるのは一瞬', eq: '17 × 23 = 391', sub: '0.001 秒', rv: rv0, hot: false },
-      { x: b.x0 + cw + gap, head: '元の2つを探すのは至難', eq: '391 = ? × ?', sub: '何百年', rv: rv1, hot: true }
+    /* 右（赤枠）：もどす */
+    var rx = b.x0 + cw + gap;
+    nmsCard(rx, top, cw, ch, a * rvR, true);
+    text('もどす（逆向き）', rx + cw / 2, top + ch * 0.22, {
+      size: as, weight: 700, alpha: a * rvR, color: C.verm, maxWidth: cw * 0.92
+    });
+    text('14 ＝ ? × ?', rx + cw / 2, top + ch * 0.53, {
+      size: eqSize, weight: 700, alpha: a * rvR, color: C.verm, maxWidth: cw * 0.92
+    });
+    text('すぐ 2 × 7 ってバレる！', rx + cw / 2, top + ch * 0.82, {
+      size: subSize, weight: 700, alpha: a * rvR, color: C.verm, maxWidth: cw * 0.92
+    });
+
+    nms3CaptionLines(capLines, bottom + as * 0.4 + capSize * 0.7, capSize, a * rvC * 0.95, C.ink);
+  }
+
+  /* Step 1：桁数を増やすと「一方通行」になる3段エスカレーション */
+  function nms3ScaleDraw(a, p) {
+    var b = nmsBox();
+    var as = nmsAs(), num = nmsVal();
+    var narrow = b.narrow;
+    var hb = nmsHeading('桁数を増やすと、一気に「一方通行」になる！', a * 0.95, H * 0.05);
+    var capSize = Math.max(9.5, as * 0.98);
+    var capLines = narrow
+      ? ['行くのは一瞬、戻るのだけは不可能', '── 素数の「一方通行」']
+      : ['行くのは一瞬、戻るのだけは不可能 ── 素数の「一方通行」'];
+    var capH = capLines.length * capSize * 1.45 + as * 0.8;
+    var top = Math.max(hb + H * 0.02, b.y0 + H * 0.01);
+    var bottom = Math.max(top + 40, b.y1 - capH);
+    var totalH = Math.max(30, bottom - top);
+    var contentH = Math.min(totalH, Math.max(30, H * 0.68));
+    var startY = top + (totalH - contentH) / 2;
+    var gapY = Math.max(5, contentH * 0.045);
+    var availH = Math.max(24, contentH - gapY * 2);
+    var h1 = availH * 0.25;
+    var h2 = availH * 0.27;
+    var h3 = Math.max(20, availH - h1 - h2);
+    var y1 = startY;
+    var y2 = y1 + h1 + gapY;
+    var y3 = y2 + h2 + gapY;
+    var rv0 = nmsCue(p, 0.04, 0.28);
+    var rv1 = nmsCue(p, 0.24, 0.50);
+    var rv2 = nmsCue(p, 0.48, 0.76);
+    var rvC = nmsCue(p, 0.78, 0.95);
+    var badgeW = narrow ? 48 : 92;
+    var textX = b.x0 + badgeW + 8;
+    var textW = Math.max(40, b.x1 - textX - 6);
+    var badgeSize = Math.min(num, Math.max(11, badgeW * 0.30));
+    var eqSize = Math.min(num + 1, Math.max(10.5, textW * 0.045));
+    var subSize = Math.max(9, Math.min(as, textW * 0.040));
+    var rows = [
+      { badge: '1桁', eq: '2 × 7 ＝ 14', sub: narrow ? 'かける：一瞬 ／ もどす：すぐバレる' : 'かける：一瞬　もどす：すぐバレる', y: y1, h: h1, rv: rv0 },
+      { badge: '3桁', eq: '103 × 107 ＝ 11,021', sub: narrow ? 'かける：数秒 ／ もどす：暗算はムリ！' : 'かける：数秒　もどす：暗算はムリ！', y: y2, h: h2, rv: rv1 }
     ];
-    for (var i = 0; i < cards.length; i++) {
-      var cd = cards[i];
-      nmsCard(cd.x, top, cw, ch, a * cd.rv, cd.hot);
-      text(cd.head, cd.x + cw / 2, top + ch * 0.22, {
-        size: as, weight: 700, alpha: a * cd.rv, color: cd.hot ? C.verm : C.ink, maxWidth: cw * 0.92
+    var i, cy;
+
+    for (i = 0; i < rows.length; i++) {
+      var rw = rows[i];
+      cy = rw.y + rw.h / 2;
+      nmsCard(b.x0, rw.y, b.x1 - b.x0, rw.h, a * rw.rv, false);
+      text(rw.badge, b.x0 + badgeW / 2, cy + badgeSize * 0.35, {
+        size: badgeSize, weight: 700, alpha: a * rw.rv, color: C.indigo, maxWidth: badgeW * 0.9
       });
-      text(cd.eq, cd.x + cw / 2, top + ch * 0.53, {
-        size: Math.min(num + 2, Math.max(12, cw * 0.14)), weight: 700, alpha: a * cd.rv,
-        color: cd.hot ? C.verm : C.ink, maxWidth: cw * 0.92
+      text(rw.eq, textX, cy - (narrow ? eqSize * 0.15 : as * 0.75), {
+        size: eqSize, align: 'left', weight: 700, alpha: a * rw.rv, color: C.ink, maxWidth: textW
       });
-      text(cd.sub, cd.x + cw / 2, top + ch * 0.82, {
-        size: Math.min(nmsTitle(), Math.max(13, cw * 0.14)), weight: 700, alpha: a * cd.rv,
-        color: cd.hot ? C.verm : C.indigo, maxWidth: cw * 0.92
+      text(rw.sub, textX, cy + (narrow ? subSize * 1.05 : as * 1.15), {
+        size: subSize, align: 'left', alpha: a * rw.rv * 0.95, color: C.light, maxWidth: textW
       });
     }
 
-    /* 手間の比較バー */
-    var by = top + ch + as * 2.2;
-    var bx = b.x0 + Math.min(W * 0.20, 110);
-    var bw = Math.max(40, b.x1 - bx - as * 7);
-    var bars = [
-      { label: 'かけ算', v: 0.10, col: 'rgba(43,91,132,0.45)', text: '一瞬' },
-      { label: '素因数分解', v: 0.96, col: 'rgba(217,78,65,0.55)', text: '爆発的に増える' }
-    ];
-    for (var k = 0; k < bars.length; k++) {
-      var yy = by + k * as * 2.5;
-      if (yy > b.y1 - as * 0.8) break;
-      text(bars[k].label, b.x0, yy, {
-        size: as, align: 'left', weight: 700, alpha: a * rv2, color: C.ink, maxWidth: bx - b.x0 - 4
-      });
-      ctx.save();
-      ctx.globalAlpha = a * rv2;
-      ctx.fillStyle = bars[k].col;
-      ctx.fillRect(bx, yy - as * 0.62, Math.max(3, bw * bars[k].v), as * 1.24);
-      ctx.restore();
-      text(bars[k].text, bx + bw + as * 0.5, yy, {
-        size: as, align: 'left', alpha: a * rv2 * 0.95, color: C.light,
-        maxWidth: Math.max(50, b.x1 - bx - bw - as * 0.6)
-      });
-    }
-    if (f < 0) return;
+    /* 600桁（赤枠ハイライト）：式＋2本の比較バー */
+    nmsCard(b.x0, y3, b.x1 - b.x0, h3, a * rv2, true);
+    var eqY = y3 + Math.max(14, h3 * 0.24);
+    text('600桁', b.x0 + badgeW / 2, eqY, {
+      size: badgeSize, weight: 700, alpha: a * rv2, color: C.verm, maxWidth: badgeW * 0.9
+    });
+    text('300桁 × 300桁 ＝ 600桁', textX, eqY, {
+      size: eqSize, align: 'left', weight: 700, alpha: a * rv2, color: C.verm, maxWidth: textW
+    });
+    var labelW = narrow ? 88 : 150;
+    var barX = textX + labelW + 8;
+    var barW = Math.max(30, b.x1 - barX - 4);
+    var bh = Math.max(5, Math.min(16, h3 * 0.15));
+    var barGap = Math.max(4, h3 * 0.13);
+    var barY1 = y3 + h3 * 0.42;
+    var barY2 = barY1 + bh + barGap;
+    var barLabels = narrow
+      ? ['かける：0.001秒', 'もどす：何億年！']
+      : ['かける：0.001秒', 'もどす：何百年・何億年！'];
+    var barSize = Math.max(9, Math.min(as, labelW * 0.11));
+    text(barLabels[0], barX - 8, barY1 + bh * 0.72, {
+      size: barSize, align: 'right', weight: 700, alpha: a * rv2, color: C.indigo, maxWidth: labelW
+    });
+    nms3Bar(barX, barY1, barW, bh, 0.06, C.indigo, a * rv2);
+    text(barLabels[1], barX - 8, barY2 + bh * 0.72, {
+      size: barSize, align: 'right', weight: 700, alpha: a * rv2, color: C.verm, maxWidth: labelW
+    });
+    nms3Bar(barX, barY2, barW, bh, 0.97, C.verm, a * rv2);
+
+    nms3CaptionLines(capLines, bottom + as * 0.4 + capSize * 0.7, capSize, a * rvC * 0.95, C.ink);
   }
 
-  function nms3LockDraw(a, p) {
-    var b = nmsBox();
-    var as = nmsAs(), num = nmsVal(), f = fx();
-    var narrow = b.narrow;
-    var hb = nmsHeading('誰でも閉められる公開鍵、本人だけ開ける秘密鍵', a * 0.95, H * 0.05);
-
-    var top = Math.max(hb + H * 0.06, b.y0 + H * 0.04);
-    var cy = top + Math.min((b.y1 - top) * 0.30, H * 0.16);
-    var cols = [b.x0 + (b.x1 - b.x0) * 0.14, W * 0.5, b.x1 - (b.x1 - b.x0) * 0.14];
-    var ls = Math.min(W * 0.06, H * 0.10, 42);
-    var rvA = nmsCue(p, 0.05, 0.32);
-    var rvB = nmsCue(p, 0.30, 0.58);
-    var rvC = nmsCue(p, 0.56, 0.84);
-    var rvN = nmsCue(p, 0.80, 0.98);
-
-    /* 公開鍵（開いた錠） */
-    nmsLock(cols[0], cy, ls, true, a * rvA, C.indigo);
-    text('公開鍵', cols[0], cy + ls * 1.9, {
-      size: Math.min(nmsTitle(), Math.max(13, ls * 0.42)), weight: 700, alpha: a * rvA,
-      color: C.indigo, maxWidth: W * 0.30
-    });
-    text('世界に配る', cols[0], cy + ls * 2.7, {
-      size: Math.max(9.5, as * 0.95), alpha: a * rvA * 0.95, color: C.light, maxWidth: W * 0.30
-    });
-
-    /* 暗号文（閉じた錠） */
-    nmsLock(cols[1], cy, ls * 1.08, false, a * rvB, C.verm);
-    text('暗号文', cols[1], cy + ls * 2.05, {
-      size: Math.min(nmsTitle(), Math.max(13, ls * 0.42)), weight: 700, alpha: a * rvB,
-      color: C.verm, maxWidth: W * 0.30
-    });
-
-    /* 秘密鍵（鍵穴の開いた錠） */
-    nmsLock(cols[2], cy, ls, true, a * rvC, C.verm);
-    text('秘密鍵', cols[2], cy + ls * 1.9, {
-      size: Math.min(nmsTitle(), Math.max(13, ls * 0.42)), weight: 700, alpha: a * rvC,
-      color: C.verm, maxWidth: W * 0.30
-    });
-    text('本人だけ', cols[2], cy + ls * 2.7, {
-      size: Math.max(9.5, as * 0.95), alpha: a * rvC * 0.95, color: C.light, maxWidth: W * 0.30
-    });
-
-    /* 矢印 */
-    var ay = cy - ls * 0.2;
-    lineWithArrow(cols[0] + ls * 0.85, ay, cols[1] - ls * 0.90, ay, C.indigo,
-      Math.max(1.3, 1.6 * f), a * clamp(rvA * 1.1, 0, 1));
-    text('閉める', (cols[0] + cols[1]) / 2, ay - as * 1.3, {
-      size: Math.max(9.5, as * 0.95), alpha: a * rvA * 0.95, color: C.indigo, maxWidth: W * 0.20
-    });
-    lineWithArrow(cols[1] + ls * 0.90, ay, cols[2] - ls * 0.85, ay, C.verm,
-      Math.max(1.3, 1.6 * f), a * clamp(rvB * 1.1, 0, 1));
-    text('開ける', (cols[1] + cols[2]) / 2, ay - as * 1.3, {
-      size: Math.max(9.5, as * 0.95), alpha: a * rvB * 0.95, color: C.verm, maxWidth: W * 0.20
-    });
-
-    var sy = Math.min(b.y1 - as * 1.2, cy + ls * 3.8);
-    text('中身をのぞかれても、秘密鍵を知らないと開けられない', W / 2, sy, {
-      size: as, weight: 700, alpha: a * rvN, color: C.ink, maxWidth: b.x1 - b.x0
-    });
-
-    var ny = Math.min(b.y1 - as * 0.3, sy + as * 2.0);
-    text('これがネットショッピングを守る公開鍵暗号', W / 2, ny, {
-      size: as, alpha: a * rvN * 0.95, color: C.light, maxWidth: b.x1 - b.x0
-    });
-    if (narrow && num < 0) return;
-  }
-
+  /* Step 2（体験）：桁数スライダーで「一方通行」の差を確かめる */
   function nms3PlayDraw(a) {
     var b = nmsBox();
-    var as = nmsAs(), num = nmsVal(), f = fx();
+    var as = nmsAs(), num = nmsVal();
     var narrow = b.narrow;
-    var hb = nmsHeading('送る数字を動かして、暗号文と復号をためそう', a * 0.95, H * 0.05);
+    var hb = nmsHeading('桁数を変えて「一方通行」の差を確かめよう', a * 0.95, H * 0.05);
+    var lv = nmsDigLevel();
+    var top = Math.max(hb + H * 0.015, b.y0 + H * 0.008);
+    var avail = Math.max(30, b.y1 - top);
+    var compact = avail < 130;
+    var cardH = Math.max(22, avail * 0.24);
+    var gap1 = Math.max(4, avail * 0.05);
+    var labelSize = compact ? Math.max(8.5, as * 0.9) : as;
+    var barH = Math.max(6, Math.min(20, avail * 0.085));
+    var barGap = Math.max(5, avail * 0.06);
 
-    var m = nmsMsgVal();
-    var c = modPow(m, NMS_E, NMS_N);
-    var m2 = modPow(c, NMS_D, NMS_N);
+    /* 上段コンパクトカード（桁数バッジ＋式） */
+    nmsCard(b.x0, top, b.x1 - b.x0, cardH, a, false);
+    var badgeW = narrow ? 62 : 110;
+    var badgeH = Math.max(14, cardH * 0.62);
+    var bx0 = b.x0 + 8;
+    var by0 = top + (cardH - badgeH) / 2;
+    ctx.save();
+    ctx.globalAlpha = a;
+    roundRectPath(bx0, by0, badgeW, badgeH, Math.min(8, badgeH * 0.3));
+    ctx.fillStyle = C.indigo;
+    ctx.fill();
+    ctx.restore();
+    /* バッジ内中央に収まるよう文字サイズをバッジ高さで制限する */
+    var badgeSize = Math.min(num, badgeH * 0.58);
+    text(lv.label, bx0 + badgeW / 2, by0 + badgeH / 2, {
+      size: badgeSize, weight: 700, alpha: a, color: '#FFFFFF', maxWidth: badgeW * 0.92
+    });
+    var eqX = bx0 + badgeW + 10;
+    var eqSize = Math.min(num + 1, Math.max(10.5, (b.x1 - eqX - 6) * 0.052));
+    text(lv.eq, eqX, top + cardH / 2 + eqSize * 0.35, {
+      size: eqSize, align: 'left', weight: 700, alpha: a, color: C.ink, maxWidth: b.x1 - eqX - 6
+    });
 
-    var top = Math.max(hb + H * 0.05, b.y0 + H * 0.02);
-    var gap = Math.max((b.x1 - b.x0) * (narrow ? 0.05 : 0.06), 24);
-    var cw = (b.x1 - b.x0 - gap * 2) / 3;
-    var ch = Math.min((b.y1 - top - as * 5.0) * 0.92, H * 0.26);
-    if (ch < as * 5) ch = Math.max(as * 5, (b.y1 - top) * 0.44);
+    /* 中段：2本の水平比較バー */
+    var y = top + cardH + gap1;
+    var labelW1 = (b.x1 - b.x0) * 0.42;
+    var labelW2 = (b.x1 - b.x0) * 0.56;
+    text('かける時間', b.x0, y + labelSize * 0.7, {
+      size: labelSize, align: 'left', weight: 700, alpha: a, color: C.indigo, maxWidth: labelW1
+    });
+    text(lv.mulTime, b.x1, y + labelSize * 0.7, {
+      size: labelSize, align: 'right', weight: 700, alpha: a, color: C.indigo, maxWidth: labelW2
+    });
+    var barY1 = y + labelSize * 1.15;
+    nms3Bar(b.x0, barY1, b.x1 - b.x0, barH, lv.mulFrac, C.indigo, a);
 
-    var cards = [
-      { t: '元の数字', v: String(m), s: '送りたい数字', col: C.ink },
-      { t: '暗号文', v: String(c), s: '3乗して33で割った余り', col: C.verm },
-      { t: '戻した数字', v: String(m2), s: '7乗して33で割った余り', col: C.indigo }
-    ];
-    var keys = [
-      ['公開鍵', '3乗の余り'],
-      ['秘密鍵', '7乗の余り']
-    ];
-    var i, x;
+    var y2 = barY1 + barH + barGap;
+    text('元の2つに戻す時間', b.x0, y2 + labelSize * 0.7, {
+      size: labelSize, align: 'left', weight: 700, alpha: a, color: C.verm, maxWidth: labelW1
+    });
+    text(lv.facTime, b.x1, y2 + labelSize * 0.7, {
+      size: labelSize, align: 'right', weight: 700, alpha: a, color: C.verm, maxWidth: labelW2
+    });
+    var barY2 = y2 + labelSize * 1.15;
+    nms3Bar(b.x0, barY2, b.x1 - b.x0, barH, lv.facFrac, C.verm, a);
 
+    /* 下段：補足（b.y1 の内側に収める） */
+    var noteSize = Math.max(8.5, Math.min(as, (b.x1 - b.x0) / Math.max(12, lv.note.length * 0.98)));
+    var noteY = barY2 + barH + Math.max(5, avail * 0.05) + noteSize * 0.7;
+    if (noteY + noteSize * 0.4 > b.y1) noteY = Math.max(barY2 + barH + 4, b.y1 - noteSize * 0.9);
+    text(lv.note, W / 2, noteY, {
+      size: noteSize, weight: 700, alpha: a * 0.95, color: C.light, maxWidth: b.x1 - b.x0
+    });
+  }
+
+  /* Step 3 の横フロー（箱 → 矢印＋ラベル → 箱 → 矢印＋ラベル → 箱） */
+  function nms3Flow(x, w, cy, boxH, items, labels, alpha, hot, lastColor, labelYAbs) {
+    var b = nmsBox();
+    var as = nmsAs(), num = nmsVal(), f = fx();
+    var innerX = x + 10;
+    var innerW = Math.max(30, w - 20);
+    var arrowW = innerW * 0.17;
+    var boxW = Math.max(16, (innerW - arrowW * 2) / 3);
+    var labelSize = Math.max(8.5, Math.min(as * 0.95, arrowW * 0.15));
+    var itemSize = Math.max(10, Math.min(num, boxW * 0.18));
+    var i, bx, ax0, ax1, mx;
     for (i = 0; i < 3; i++) {
-      x = b.x0 + i * (cw + gap);
-      nmsCard(x, top, cw, ch, a, i === 1);
-      text(cards[i].t, x + cw / 2, top + ch * 0.22, {
-        size: as, alpha: a, color: C.light, maxWidth: cw - 6
-      });
-      text(cards[i].v, x + cw / 2, top + ch * 0.50, {
-        size: Math.min(nmsTitle() + 4, Math.max(num + 6, cw * 0.32)), weight: 700, alpha: a,
-        color: i === 2 ? (m2 === m ? C.indigo : C.verm) : cards[i].col, maxWidth: cw - 8
-      });
-      text(cards[i].s, x + cw / 2, top + ch * 0.80, {
-        size: Math.max(9.5, as * 0.92), alpha: a * 0.9, maxWidth: cw - 6
+      bx = innerX + i * (boxW + arrowW);
+      nmsCard(bx, cy - boxH / 2, boxW, boxH, alpha, false);
+      text(items[i], bx + boxW / 2, cy + itemSize * 0.35, {
+        size: itemSize, weight: 700, alpha: alpha,
+        color: (i === 2 ? lastColor : C.ink), maxWidth: boxW * 0.92
       });
       if (i < 2) {
-        var ax0 = x + cw + 2, ax1 = x + cw + gap - 2;
-        var ay = top + ch * 0.46;
-        lineWithArrow(ax0, ay, ax1, ay, i === 0 ? C.verm : C.indigo,
-          Math.max(1.2, 1.5 * f), a);
-        var mx = (ax0 + ax1) / 2;
-        var ks = Math.max(9.5, Math.min(as * 0.9, 11));
-        text(keys[i][0], mx, ay - ks * 2.3, {
-          size: ks, alpha: a, color: i === 0 ? C.verm : C.indigo, weight: 700, maxWidth: gap + 12
-        });
-        text(keys[i][1], mx, ay + ks * 1.6, {
-          size: ks, alpha: a * 0.95, color: i === 0 ? C.verm : C.indigo, maxWidth: gap + 14
+        ax0 = bx + boxW + 3;
+        ax1 = bx + boxW + arrowW - 3;
+        lineWithArrow(ax0, cy, ax1, cy, hot ? C.verm : C.indigo,
+          Math.max(1.2, 1.5 * f), alpha);
+        mx = (ax0 + ax1) / 2;
+        /* 狭幅では箱の下（カード内側の指定位置）に置いてタイトルと重ねない */
+        var ly = b.narrow
+          ? ((labelYAbs != null) ? labelYAbs : cy + boxH / 2 + labelSize * 1.05)
+          : cy - boxH / 2 - labelSize * 0.55;
+        text(labels[i], mx, ly, {
+          size: labelSize, weight: 700, alpha: alpha,
+          color: hot ? C.verm : C.indigo, maxWidth: arrowW + 22
         });
       }
     }
+  }
 
-    var ly = Math.min(b.y1 - as * 3.8, top + ch + as * 2.2);
-    text('暗号化：' + m + '³ を 33 で割った余り ＝ ' + c, W / 2, ly, {
-      size: as, weight: 700, alpha: a, color: C.ink, maxWidth: b.x1 - b.x0
+  /* Step 3：単純なロックは逆手順で外される／欲しいのは一方通行のロック */
+  function nms3WhyOnewayDraw(a, p) {
+    var b = nmsBox();
+    var as = nmsAs(), num = nmsVal();
+    var narrow = b.narrow;
+    var hb = nmsHeading('単純なロックは「逆の手順」で外されてしまう', a * 0.95, H * 0.05);
+    var capSize = Math.max(9.5, Math.min(as * 0.98, (b.x1 - b.x0) / 20));
+    var capLines = narrow
+      ? ['かけ方が見られても、外し方だけ作れない「一方通行」が必要']
+      : ['かけ方が見られても、外し方だけ作れない「一方通行」が必要'];
+    var capH = capSize * 1.45 + as * 0.8;
+    var top = Math.max(hb + H * 0.02, b.y0 + H * 0.01);
+    var bottom = Math.max(top + 40, b.y1 - capH);
+    var totalH = Math.max(30, bottom - top);
+    var gapC = Math.max(6, totalH * 0.06);
+    var cardH = Math.max(24, (totalH - gapC) / 2);
+    var y1 = top;
+    var y2 = top + cardH + gapC;
+    var rv1 = nmsCue(p, 0.05, 0.38);
+    var rv2 = nmsCue(p, 0.36, 0.70);
+    var rvC = nmsCue(p, 0.74, 0.95);
+    var titleSize = Math.min(num, Math.max(10.5, (b.x1 - b.x0) * 0.034));
+    var boxH = Math.max(18, Math.min(46, cardH * (narrow ? 0.32 : 0.36)));
+    var titleOff = narrow ? Math.max(12, cardH * 0.20) : Math.max(15, cardH * 0.24);
+    var titleY1 = y1 + titleOff;
+    var titleY2 = y2 + titleOff;
+    /* 狭幅ではボックスをカード上寄りにし、下ラベルはカード内側下部へ */
+    var flowY1 = y1 + cardH * (narrow ? 0.48 : 0.64);
+    var flowY2 = y2 + cardH * (narrow ? 0.48 : 0.64);
+    if (flowY1 + boxH / 2 > y1 + cardH - 4) flowY1 = y1 + cardH - 4 - boxH / 2;
+    if (flowY2 + boxH / 2 > y2 + cardH - 4) flowY2 = y2 + cardH - 4 - boxH / 2;
+    var w = b.x1 - b.x0;
+
+    /* 上段：単純なロック */
+    nmsCard(b.x0, y1, w, cardH, a * rv1, false);
+    text(narrow ? '単純なロック（×）' : '単純なロック（× すぐ外される）', b.x0 + 12, titleY1, {
+      size: titleSize, align: 'left', weight: 700, alpha: a * rv1, color: C.light, maxWidth: w - 24
     });
-    text('復号：' + c + '⁷ を 33 で割った余り ＝ ' + m2 + (m2 === m ? ' ✓ ぴったり戻った！' : ''),
-      W / 2, ly + as * 1.7, { size: as, weight: 700, alpha: a, color: m2 === m ? C.indigo : C.verm, maxWidth: b.x1 - b.x0 });
-    text('33 = 3 × 11 の分解を知る本人だけが「7乗」を作れる', W / 2, ly + as * 3.4, {
-      size: as, alpha: a * 0.95, color: C.light, maxWidth: b.x1 - b.x0
+    nms3Flow(b.x0, w, flowY1, boxH,
+      ['元の数字', '別の数字', 'バレた ×'],
+      narrow ? ['＋5でロック', '−5で外せる！'] : ['＋5でロック', '−5で誰でも外せる！'],
+      a * rv1, false, C.verm, narrow ? y1 + cardH * 0.84 : null);
+
+    /* 下段：一方通行のロック */
+    nmsCard(b.x0, y2, w, cardH, a * rv2, true);
+    text(narrow ? '欲しい仕組み（○）' : '欲しい仕組み（○ 一方通行のロック）', b.x0 + 12, titleY2, {
+      size: titleSize, align: 'left', weight: 700, alpha: a * rv2, color: C.verm, maxWidth: w - 24
     });
-    if (f < 0) return;
+    nms3Flow(b.x0, w, flowY2, boxH,
+      ['元の数字', '暗号', '安全 ✓'],
+      narrow ? ['ロック：誰でもOK', '外す：本人だけ'] : ['ロック：誰でもOK', '外す：本人だけ！'],
+      a * rv2, true, C.indigo, narrow ? y2 + cardH * 0.84 : null);
+
+    nms3CaptionLines(capLines, bottom + as * 0.4 + capSize * 0.7, capSize, a * rvC * 0.95, C.ink);
+  }
+
+  /* Step 4：「掛けた答え」でロックをかけ「元の2つの素数」で外す見取り図 */
+  function nms3HowPrimeDraw(a, p) {
+    var b = nmsBox();
+    var as = nmsAs(), num = nmsVal(), f = fx();
+    var narrow = b.narrow;
+    var hb = nmsHeading('「掛けた答え」でロックをかけ、「元の2つの素数」で外す', a * 0.95, H * 0.05);
+    var capSize = Math.max(9.5, as * 0.98);
+    var capLines = narrow
+      ? ['600桁から元の2つに戻せないから秘密が守られる']
+      : ['600桁の数から元の2つの素数に戻せないから、秘密が守られる'];
+    var capH = capLines.length * capSize * 1.45 + as * 0.8;
+    /* ラベルが見出しと矢印の双方から離れるよう上部帯を広く取る */
+    var arrowBand = narrow ? 32 : Math.max(40, as * 2.8);
+    var cardsTop = Math.max(hb + arrowBand, b.y0 + H * 0.01);
+    var arrowY = cardsTop - 8;
+    var contentBottom = Math.max(cardsTop + 40, b.y1 - capH);
+    var totalH = Math.max(30, contentBottom - cardsTop);
+    var gapB = Math.max(5, totalH * 0.06);
+    var bottomCardH = Math.max(32, totalH * (narrow ? 0.36 : 0.34));
+    var topCardH = Math.max(26, totalH - bottomCardH - gapB);
+    var totalW = b.x1 - b.x0;
+    var gapX = Math.max(8, totalW * (narrow ? 0.04 : 0.05));
+    var leftW = totalW * (narrow ? 0.29 : 0.27);
+    var rightW = leftW;
+    var centerW = Math.max(30, totalW - leftW - rightW - gapX * 2);
+    var leftX = b.x0;
+    var centerX = leftX + leftW + gapX;
+    var rightX = centerX + centerW + gapX;
+    var bottomY = cardsTop + topCardH + gapB;
+    var rvR = nmsCue(p, 0.05, 0.26);
+    var rvA = nmsCue(p, 0.22, 0.40);
+    var rvL = nmsCue(p, 0.34, 0.54);
+    var rvM = nmsCue(p, 0.50, 0.70);
+    var rvE = nmsCue(p, 0.64, 0.84);
+    var rvC = nmsCue(p, 0.82, 0.97);
+    var titleSize = Math.min(num, Math.max(10.5, leftW * 0.13));
+    var lineSize = Math.max(9, Math.min(as, leftW * 0.10));
+
+    /* 上部矢印：右カード左端〜左カード右端への長い水平破線（右→左） */
+    var arrX0 = rightX - 2;
+    var arrX1 = leftX + leftW + 2;
+    nmsPoly([[arrX0, arrowY], [arrX1, arrowY]], a * rvA, {
+      color: C.indigo, width: Math.max(1.2, 1.5 * f), seed: 913, dash: [6, 4]
+    });
+    /* 左向き矢印頭 */
+    nmsPoly([[arrX1 + 8, arrowY - 5], [arrX1, arrowY], [arrX1 + 8, arrowY + 5]], a * rvA, {
+      color: C.indigo, width: Math.max(1.2, 1.5 * f), seed: 914
+    });
+    /* ラベルは矢印の上側・画面中央に離して置く（文字と矢印を重ねない） */
+    var arrLabelSize = Math.max(8.5, Math.min(as, W * 0.045));
+    text(narrow ? '600桁の答えだけ渡す' : '600桁の答えだけ渡す（0.001秒）',
+      W / 2, arrowY - arrLabelSize * 1.05 - 2, {
+        size: arrLabelSize, weight: 700, alpha: a * rvA, color: C.indigo,
+        maxWidth: W * 0.9
+      });
+
+    /* 左右カード共通の行位置（狭幅では行間を詰めて3行＋注記が収まるように） */
+    var cardTitleOff = narrow ? Math.max(12, topCardH * 0.22) : Math.max(14, topCardH * 0.24);
+    var leftStep = Math.max(lineSize * (narrow ? 1.30 : 1.35), topCardH * 0.20);
+
+    /* 左カード：送る人 */
+    nmsCard(leftX, cardsTop, leftW, topCardH, a * rvL, false);
+    var lcx = leftX + leftW / 2;
+    text(narrow ? '送る人' : '送る人（スマホ）', lcx, cardsTop + cardTitleOff, {
+      size: titleSize, weight: 700, alpha: a * rvL, color: C.indigo, maxWidth: leftW * 0.92
+    });
+    var leftLines = narrow
+      ? ['600桁で', 'ロックして', '右へ送信 →']
+      : ['600桁の数を使って', 'データにロックをかけて', '右へ送信 →'];
+    var li;
+    for (li = 0; li < leftLines.length; li++) {
+      text(leftLines[li], lcx, cardsTop + cardTitleOff + leftStep * (li + 1), {
+        size: lineSize, alpha: a * rvL * 0.95, color: C.ink, maxWidth: leftW * 0.92
+      });
+    }
+
+    /* 右カード：受け取る人（本人） */
+    nmsCard(rightX, cardsTop, rightW, topCardH, a * rvR, false);
+    var rcx = rightX + rightW / 2;
+    text(narrow ? '受け取る人' : '受け取る人（本人）', rcx, cardsTop + cardTitleOff, {
+      size: titleSize, weight: 700, alpha: a * rvR, color: C.indigo, maxWidth: rightW * 0.92
+    });
+    var rightLines = ['秘密の「2つの', '巨大な素数」を保持'];
+    for (li = 0; li < rightLines.length; li++) {
+      text(rightLines[li], rcx, cardsTop + cardTitleOff + leftStep * (li + 1), {
+        size: lineSize, alpha: a * rvR * 0.95, color: C.ink, maxWidth: rightW * 0.92
+      });
+    }
+    var recvNote = narrow ? ['外す手順を作れる ✓'] : ['元の2つの素数で', '外す手順を作れる ✓'];
+    var noteBaseY = cardsTop + topCardH - Math.max(5, topCardH * 0.08) - (recvNote.length - 1) * lineSize * 1.45;
+    for (li = 0; li < recvNote.length; li++) {
+      text(recvNote[li], rcx, noteBaseY + li * lineSize * 1.45, {
+        size: lineSize, weight: 700, alpha: a * rvR, color: NMS_OK, maxWidth: rightW * 0.92
+      });
+    }
+
+    /* 中央上部：ロック済みデータの通過（狭幅では下部の見ている人カードから離すため上寄り） */
+    var mcx = centerX + centerW / 2;
+    var lockSize = Math.max(10, Math.min(centerW * (narrow ? 0.16 : 0.20), topCardH * (narrow ? 0.30 : 0.34), narrow ? 20 : 38));
+    var lockCy = cardsTop + topCardH * (narrow ? 0.24 : 0.32);
+    nmsLock(mcx, lockCy, lockSize, false, a * rvM, C.verm);
+    text(narrow ? 'ロック済み' : 'ロック済みのデータ', mcx, lockCy + lockSize * 1.35, {
+      size: lineSize, weight: 700, alpha: a * rvM, color: C.verm, maxWidth: centerW * 0.96
+    });
+    if (narrow) {
+      text('データ', mcx, lockCy + lockSize * 1.35 + lineSize * 1.45, {
+        size: lineSize, alpha: a * rvM * 0.95, color: C.verm, maxWidth: centerW * 0.96
+      });
+    }
+    lineWithArrow(leftX + leftW + 3, lockCy, centerX - 3, lockCy, C.indigo,
+      Math.max(1.2, 1.5 * f), a * rvM);
+    lineWithArrow(centerX + centerW + 3, lockCy, rightX - 3, lockCy, C.verm,
+      Math.max(1.2, 1.5 * f), a * rvM);
+
+    /* 中央下部（赤枠）：途中で見ている人 */
+    nmsCard(centerX, bottomY, centerW, bottomCardH, a * rvE, true);
+    var eTitleSize = Math.min(num, Math.max(10, centerW * 0.10));
+    var eLineSize = Math.max(8.5, Math.min(as, centerW * 0.085));
+    text('途中で見ている人', mcx, bottomY + Math.max(12, bottomCardH * 0.28), {
+      size: eTitleSize, weight: 700, alpha: a * rvE, color: C.verm, maxWidth: centerW * 0.94
+    });
+    var eLines = narrow
+      ? ['600桁を見ても戻せない', '（何億年！）→ 外せない ×']
+      : ['600桁を見ても元の2つに戻せない（何億年！）', '→ 外せない ×'];
+    for (li = 0; li < eLines.length; li++) {
+      text(eLines[li], mcx, bottomY + Math.max(12, bottomCardH * 0.28) + eLineSize * 1.35 * (li + 1), {
+        size: eLineSize, alpha: a * rvE * 0.95, color: C.ink, maxWidth: centerW * 0.94
+      });
+    }
+
+    nms3CaptionLines(capLines, contentBottom + as * 0.4 + capSize * 0.7, capSize, a * rvC * 0.95, C.ink);
   }
 
   function nms3Draw(a) {
     if (a <= 0.01) return;
     var step = S.nms3Step | 0;
     var p = S.nms3P || 0;
-    if (step === 0) nms3PrimeDraw(a, p);
-    else if (step === 1) nms3LockDraw(a, p);
-    else nms3PlayDraw(a);
+    if (step === 0) nms3EasyDraw(a, p);
+    else if (step === 1) nms3ScaleDraw(a, p);
+    else if (step === 2) nms3PlayDraw(a);
+    else if (step === 3) nms3WhyOnewayDraw(a, p);
+    else nms3HowPrimeDraw(a, p);
   }
 
   /* ================================================================== */
@@ -974,6 +1262,16 @@
     var top = Math.max(hb + H * 0.06, b.y0 + H * 0.03);
     var cy = top + Math.min((b.y1 - top) * 0.36, H * 0.24);
     var r = Math.min(stepX * 0.32, (b.y1 - top) * 0.16, 44);
+    /* 電球下の0/1ラベル（cy + r * 1.95）と式が重ならないよう式を下げる。
+       下が足りない場合は電球中心を少し上げ、半径をわずかに縮める */
+    var eqTarget = Math.max(cy + r * 2.0 + as * 1.5, cy + r * 2.65);
+    var eqCap = b.y1 - as * 2.2;
+    if (eqTarget > eqCap) {
+      cy = Math.max(top + r * 1.2, cy - (eqTarget - eqCap));
+      r = Math.max(8, r * 0.9);
+      eqTarget = Math.max(cy + r * 2.0 + as * 1.5, cy + r * 2.65);
+    }
+    var eqY = Math.min(eqCap, eqTarget);
 
     text('13 を 5つのスイッチでつくる', W / 2, hb + as * 1.2, {
       size: Math.min(num, as * 1.18), weight: 700, alpha: a, color: C.indigo, maxWidth: b.x1 - b.x0
@@ -983,7 +1281,6 @@
       var on = (p < 0.42) ? (flick > 0.5 ? 1 : 0) : bits[i];
       nmsBulb(x0 + i * stepX, cy, r, on, a, String(bits[i]), String(16 >> i));
     }
-    var eqY = Math.min(b.y1 - as * 2.8, cy + r * 2.0);
     var la = nmsCue(p, 0.40, 0.62);
     text('13 = 8 + 4 + 1 = (' + nmsBinStr(N) + ')₂', W / 2, eqY, {
       size: Math.min(num + 1, as * 1.2), weight: 700, alpha: a * la, color: C.ink, maxWidth: b.x1 - b.x0
@@ -1007,13 +1304,22 @@
     var top = Math.max(hb + H * 0.06, b.y0 + H * 0.02);
     var cy = top + Math.min((b.y1 - top) * 0.38, H * 0.24);
     var r = Math.min(stepX * 0.32, (b.y1 - top) * 0.16, 44);
+    /* 電球下の0/1ラベル（cy + r * 1.95）と式が重ならないよう式を下げる。
+       下が足りない場合は電球中心を少し上げ、半径をわずかに縮める */
+    var eqTarget = Math.max(cy + r * 2.0 + as * 1.5, cy + r * 2.65);
+    var eqCap = b.y1 - as * 2.2;
+    if (eqTarget > eqCap) {
+      cy = Math.max(top + r * 1.2, cy - (eqTarget - eqCap));
+      r = Math.max(8, r * 0.9);
+      eqTarget = Math.max(cy + r * 2.0 + as * 1.5, cy + r * 2.65);
+    }
+    var eqY = Math.min(eqCap, eqTarget);
     var i, sum = 0, terms = [];
 
     for (i = 0; i < 5; i++) {
       nmsBulb(x0 + i * stepX, cy, r, bits[i], a, String(bits[i]), String(16 >> i));
       if (bits[i]) { sum += (16 >> i); terms.push(String(16 >> i)); }
     }
-    var eqY = Math.min(b.y1 - as * 2.9, cy + r * 2.0);
     var eq = N + ' = ' + (terms.length ? terms.join(' + ') : '0') + ' = (' + nmsBinStr(N) + ')₂';
     text(eq, W / 2, eqY, {
       size: Math.min(num + 1, as * 1.2), weight: 700, alpha: a, color: C.ink, maxWidth: b.x1 - b.x0
@@ -1132,7 +1438,7 @@
     var hb = nmsHeading('3つの場面、1つの道具', a * 0.95, H * 0.05);
     var i;
     var titles = ['ミスを見つける', '秘密を守る', 'すべて0と1で運ぶ'];
-    var subs = ['バーコード・QR', '素数の公開鍵', '文字・写真・音'];
+    var subs = ['バーコード・QR', '素数の暗号', '文字・写真・音'];
     var top = Math.max(hb + H * 0.04, b.y0);
 
     if (narrow) {
@@ -1213,16 +1519,12 @@
   }
 
   /* ================================================================== */
-  /* 体験（nms_msg / nms_bit）の状態とプロンプト                          */
+  /* 体験（nms_digits / nms_bit）の状態とプロンプト                       */
   /* ================================================================== */
-  function nmsMsgVal() {
-    var v = S.nmsMsg;
-    if (v == null || !isFinite(v)) v = 7;
-    return clamp(Math.round(v), 2, 15);
-  }
-  function nmsSetMsg(v) {
-    S.nmsMsg = clamp(Math.round(v), 2, 15);
-    if (nValue) nValue.textContent = String(nmsMsgVal());
+  /* 桁数スライダーの現在段階（nmsDigIdxVal / nmsDigLevel は Scene 3 節で定義） */
+  function nmsSetDigIdx(v) {
+    S.nmsDigIdx = clamp(Math.round(v), 0, 5);
+    if (nValue) nValue.textContent = nmsDigLevel().label;
   }
 
   function nmsBitVal() {
@@ -1235,11 +1537,9 @@
     if (nValue) nValue.textContent = String(nmsBitVal());
   }
 
-  function nmsMsgText() {
-    var m = nmsMsgVal();
-    var c = modPow(m, NMS_E, NMS_N);
-    var r = modPow(c, NMS_D, NMS_N);
-    return '送る数字 ' + m + ' ／ 暗号文 ' + c + ' ／ 復号すると ' + r;
+  function nmsDigText() {
+    var lv = nmsDigLevel();
+    return '桁数 ' + lv.label + ' ／ かける ' + lv.mulTime + ' ／ もどす ' + lv.facTime;
   }
   function nmsBitText() {
     var n = nmsBitVal();
@@ -1248,7 +1548,7 @@
 
   function nmsPromptText() {
     var k = promptKind();
-    if (k === 'nms_msg') return nmsMsgText();
+    if (k === 'nms_digits') return nmsDigText();
     if (k === 'nms_bit') return nmsBitText();
     return '';
   }
@@ -1261,18 +1561,18 @@
   }
 
   var NMS_PROMPTS = {
-    nms_msg: {
-      title: '送る数字を動かしてみよう',
-      hint: 'スライダー（または ← → キー）で送りたい数字を動かすと、公開鍵で暗号の数字に変わり、秘密鍵でぴったり元の数字に戻ります。',
+    nms_digits: {
+      title: '桁数を変えて「一方通行」を確かめよう',
+      hint: 'スライダー（または ← → キー）で桁数を2桁から600桁まで増やすと、かけ算は一瞬のままなのに、元の2つの素数に戻す時間だけが爆発的に増えていきます。',
       slider: {
-        box: stageSlider, range: nRange, labelEl: nLabel, labelText: '送る数字',
-        min: 2, max: 15, step: 1,
-        get: function () { return nmsMsgVal(); },
-        set: function (v) { nmsSetMsg(v); },
-        format: function (v) { return String(Math.round(v)); },
-        valueText: function () { return nmsMsgText(); }
+        box: stageSlider, range: nRange, labelEl: nLabel, labelText: '数字の桁数',
+        min: 0, max: 5, step: 1,
+        get: function () { return nmsDigIdxVal(); },
+        set: function (v) { nmsSetDigIdx(v); },
+        format: function (v) { return nmsDigLevel(v).label; },
+        valueText: function () { return nmsDigText(); }
       },
-      onShow: function () { if (nValue) nValue.textContent = String(nmsMsgVal()); },
+      onShow: function () { if (nValue) nValue.textContent = nmsDigLevel().label; },
       readout: function () { nmsSyncReadout(); }
     },
     nms_bit: {
@@ -1292,7 +1592,7 @@
   };
 
   /* ================================================================== */
-  /* 13ステップ                                                          */
+  /* 15ステップ                                                          */
   /* ================================================================== */
   var STEPS_NUM_STD = [
     /* ---- Scene 1：整数と暗号ってざっくり何？ ---- */
@@ -1327,25 +1627,37 @@
       enter: function () { nms2Enter(1); },
       tick: function (p, ms) { nms2Tick(1, ms); }
     },
-    /* ---- Scene 3：世界じゅうに見られても破られない片道鍵 ---- */
+    /* ---- Scene 3：「掛けた答え」でロックし「元の2つの素数」で外す ---- */
     {
-      id: 'nms3-prime', unit: 'num_std', scene: 3, dur: 10000, voiceAt: 0.25,
-      speech: 'ネット通販でカード番号を送るとき、相手に合鍵を手渡しできません。そこで使うのが「二つの大きな素数を掛けるのは一瞬なのに、掛け合わせた数から元の二つを見つけるのは何百年もかかる」という片道ルールです。',
+      id: 'nms3-easy', unit: 'num_std', scene: 3, dur: 12000, voiceAt: 0.25,
+      speech: 'ここで、かんたんなかけ算クイズです。素数の「二かける七」はいくつでしょう。これは誰でも一瞬で「十四」と答えられますよね。では逆向き。「十四は、何と何を掛けた数でしょう」と聞かれたらどうでしょう。これも「二かける七だ」と、すぐバレてしまいますよね。「こんなの、秘密を守る暗号になんてなるの？」と思うはずです。',
       enter: function () { nms3Enter(0); },
       tick: function (p, ms) { nms3Tick(0, ms); }
     },
     {
-      id: 'nms3-lock', unit: 'num_std', scene: 3, dur: 11500, voiceAt: 0.25,
-      speech: '掛け合わせた巨大な数だけを世界中に公開しても、元の二つの素数はバレません。だから誰でも鍵をかけられる「公開鍵」を全員に配り、元の素数を作った本人だけが「秘密鍵」で開ける。これがネットショッピングやメッセージを守る公開鍵暗号なんです。',
+      id: 'nms3-scale', unit: 'num_std', scene: 3, dur: 18000, voiceAt: 0.25,
+      speech: 'では、少しだけ桁数を増やしてみましょう。三桁の素数どうし、「百三かける百七」です。筆算すれば何秒かで「一万千二十一」と計算できます。でも逆に、「一万千二十一は、どの素数とどの素数を掛けた数でしょう」とだけ聞かれたらどうでしょう。二で割れるか、三か、七かと順番に試すしかなく、急に大変になります。さらに、桁数をぐんと増やして「三百桁の素数どうし」を掛けると、答えは六百桁の巨大な数になります。これ、コンピュータならかけ算は〇・〇〇一秒、一瞬で終わります。ところが逆に、六百桁の数から元の二つを探し出すには、世界中のコンピュータを合わせても、何百年、何億年とかかっても終わらないんです。',
       enter: function () { nms3Enter(1); },
       tick: function (p, ms) { nms3Tick(1, ms); }
     },
     {
-      id: 'nms3-play', unit: 'num_std', scene: 3, dur: 7000, voiceAt: 0.25,
-      interactive: true, interactiveKind: 'nms_msg',
-      speech: '送りたい数字を動かして、公開鍵で暗号の数字に変わり、秘密鍵でぴったり元の数字へ戻る様子を確かめてみましょう。',
+      id: 'nms3-play', unit: 'num_std', scene: 3, dur: 9000, voiceAt: 0.25,
+      interactive: true, interactiveKind: 'nms_digits',
+      speech: 'スライダーで数字の桁数を増やして、かけ算の時間はほとんど変わらないのに、元の素数に戻す時間だけが爆発的に増えていく様子を確かめてみましょう。',
       enter: function () { nms3Enter(2); },
       tick: function (p, ms) { nms3Tick(2, ms); }
+    },
+    {
+      id: 'nms3-why-oneway', unit: 'num_std', scene: 3, dur: 14000, voiceAt: 0.25,
+      speech: 'スマホでメッセージやパスワードを送るとき、途中で誰かに見られても中身が読めないように、データを別の数字に変えてロックをかけます。でもたとえば、「数字に五を足す」みたいな単純なロックだと、ロックのかけ方が知られた瞬間に「じゃあ五を引けばいいんだ」と、誰にでも外されてしまいますよね。だから欲しいのは、ロックのかけ方が誰に見られても、外し方だけは作った本人しかわからない「一方通行のロック」なんです。',
+      enter: function () { nms3Enter(3); },
+      tick: function (p, ms) { nms3Tick(3, ms); }
+    },
+    {
+      id: 'nms3-how-prime', unit: 'num_std', scene: 3, dur: 18000, voiceAt: 0.25,
+      speech: 'ここで、さっきの素数の「一方通行」がそのまま役に立ちます。データを受け取る人は、自分だけが知っている「二つの巨大な素数」を用意し、それを掛け合わせた「六百桁の答え」だけを相手に渡します。送る人は、その「六百桁の数」を使ってデータにロックをかけて送ります。でも、そのロックを外す手順を組み立てるには、掛け合わせる前の「元の二つの素数」が絶対に必要になるように仕組みが作られているんです。途中で誰かが「六百桁の数」をのぞき見ても、元の二つの素数に戻すのに何億年もかかるから、絶対にロックを外せないんです。',
+      enter: function () { nms3Enter(4); },
+      tick: function (p, ms) { nms3Tick(4, ms); }
     },
     /* ---- Scene 4：文字も写真も音も、すべて整数でできている ---- */
     {
@@ -1388,7 +1700,7 @@
   var NMS_MATH_NOTES = {
     1: {
       title: '余りと素数',
-      eqs: '15 ÷ 12 = 1 あまり 3\n17 × 23 = 391（一瞬）\n391 = 17 × 23 を見つけるのは大変',
+      eqs: '15 ÷ 12 = 1 あまり 3\n2 × 7 = 14（すぐ分解できる）\n300桁 × 300桁 = 600桁（分解は何億年）',
       body: '整数の性質は「割り算の余り」と「素数（1と自分以外で割れない数）」の2つが主役です。'
     },
     2: {
@@ -1397,9 +1709,9 @@
       body: '余りがルール通りかを確かめるだけで、読み違いや欠けたデータに気づけます。'
     },
     3: {
-      title: '公開鍵暗号と素因数分解',
-      eqs: '暗号化：c = m³ mod 33\n復号：m = c⁷ mod 33\n33 = 3 × 11 を知る人だけが「7乗」を作れる',
-      body: 'かけ算は誰でもすぐできますが、大きな数の素因数分解は非常に困難。この片道性が秘密を守ります。'
+      title: '素数の「一方通行」と暗号',
+      eqs: 'かける：300桁 × 300桁 ＝ 600桁（0.001秒）\nもどす：600桁 → 元の2つの素数（何億年以上）\n※この仕組みを「公開鍵暗号（RSA暗号）」と呼ぶ',
+      body: '「掛けた答え（600桁）」でロックをかけ、ロックを外す手順は「元の2つの素数」を知る本人だけが作れるように設計されています。'
     },
     4: {
       title: '2進法とビット',
@@ -1417,13 +1729,10 @@
   /* ミッション（体験のお題）                                             */
   /* ================================================================== */
   var NMS_MISSION_GOALS = {
-    nms_msg: {
-      goal: 'お題：暗号にしても数字が変わらない「送る数字」を探そう',
-      clearText: 'クリア！10・11・12 は暗号にしても同じ数になる！',
-      check: function (v) {
-        var m = Math.round(v);
-        return m === 10 || m === 11 || m === 12;
-      }
+    nms_digits: {
+      goal: 'お題：桁数を600桁まで増やして、かけ算と「元に戻す時間」の圧倒的な差を見てみよう',
+      clearText: 'クリア！600桁ではかけ算は0.001秒、もどすのは何億年以上！',
+      check: function (v) { return Math.round(v) >= 5; }
     },
     nms_bit: {
       goal: 'お題：5つの電球を全部点けて 31 を作ってみよう',
@@ -1447,14 +1756,14 @@
     sceneTitles: {
       1: '整数と暗号ってざっくり何？',
       2: 'ミスを一瞬で見つけ・直す仕組み',
-      3: '世界じゅうに見られても破られない片道鍵',
+      3: 'なぜ「素数」がネットの秘密を守れるの？',
       4: '文字も写真も音も、すべて整数でできている',
       5: 'まとめ：デジタル社会を支える整数の力'
     },
     total: 5,
     endTitle: '「余り」と素数が、デジタル社会を正確で安全にする',
     endText: 'バーコードやQRコードのミス防止も、ネット通販を守る素数の鍵も、文字や写真を運ぶゼロと一も。すべて整数の性質が生み出した仕組みでした。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。余りの時計と素数の粒、十時から五時間後で三時になる時計、バーコードと検査数字のミス発見、汚れて復元されるQRコード、素数の掛け算と分解の難しさ、公開鍵と秘密鍵の南京錠、送る数字を暗号にして戻す体験、5つの電球で表す2進法、文字・写真・音が0と1になる図、まとめの3枚のカードを5つのシーンで表示します。',
+    canvasLabel: '紙に描いた手描き風のアニメーション。余りの時計と素数の粒、十時から五時間後で三時になる時計、バーコードと検査数字のミス発見、汚れて復元されるQRコード、2かける7の算数クイズから桁数を増やすと一方通行になる様子と桁数スライダー体験、単純なロックと一方通行のロックの比較、掛けた答えでロックして元の2つの素数で外す仕組みの見取り図、5つの電球で表す2進法、文字・写真・音が0と1になる図、まとめの3枚のカードを5つのシーンで表示します。',
     /* 厳密版（num）の事例図鑑アイコンをそのまま使う。未登録なら null */
     exGlyph: function (a, b, c, d, e) {
       return UNITS.num && UNITS.num.exGlyph ? UNITS.num.exGlyph(a, b, c, d, e) : null;
