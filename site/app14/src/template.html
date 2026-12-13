@@ -12226,7 +12226,11 @@ body.is-unit-select .controls{
   /* 決定版（標準版1本に統合済み）の単元。ここに pair キーを足すだけで、
      カード・起動解決・再生中ヘッダーの切替がすべて自動で決定版にそろう。
      厳密版データ自体は温存する（図鑑 exGlyph 等が参照するため）。 */
-  var UNIFIED_STD_UNITS = { integ: true, quad: true, trig: true, geom: true, complex: true, matnet: true };
+  var UNIFIED_STD_UNITS = {
+    diff: true, integ: true, quad: true, trig: true, explog: true, seq: true,
+    prob: true, num: true, logic: true, geom: true, vec: true, conic: true,
+    complex: true, matnet: true
+  };
   /* 刷新済みのため意図的に両モードを残す単元（極限・ネイピア数 e） */
   var DUAL_COMPLETED_UNITS = { limit: true, napier: true };
   var UNIT_PAIRS = {
@@ -12414,7 +12418,7 @@ body.is-unit-select .controls{
       var dual = hasBothModes(pair);
       var dualDone = !!(DUAL_COMPLETED_UNITS && DUAL_COMPLETED_UNITS[pair]);
       var planned = !unified && !dualDone;
-      /* 決定版（6単元）は「決定版」のみ、刷新済みの両モード単元（極限・e）は「標準・厳密」のみ。
+      /* 決定版（UNIFIED_STD_UNITS）は「決定版」のみ、刷新済みの両モード単元（極限・e）は「標準・厳密」のみ。
          修正予定の単元は元バッジ（標準・厳密／厳密のみ）と「修正予定」の2つを並べる */
       setBadge(badgesEl, 'is-definitive', '決定版', unified);
       setBadge(badgesEl, 'is-dual', '標準・厳密', !unified && dual);
