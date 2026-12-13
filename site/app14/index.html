@@ -46819,12 +46819,25 @@ body.is-unit-select .controls{
       ctx.strokeRect(ppx - bh2, ppy - bh2, bh2 * 2, bh2 * 2);
       ctx.restore();
       dsDot(ppx, ppy, 2.6 * fx(), C.verm, a);
-      text('P', ppx + bh2 + 7, ppy - bh2 - 2, {
-        size: dsAs(), color: C.verm, weight: 700, alpha: a, align: 'left', maxWidth: 24
+      text('P', ppx - bh2 - 6, ppy - bh2 - 2, {
+        size: dsAs(), color: C.verm, weight: 700, alpha: a, align: 'right', maxWidth: 24
       });
-      /* 赤枠 → レンズへの薄い破線（段階ズームの接続） */
-      dsLine(ppx - bh2, ppy - bh2, cx - R * 0.74, cy - R * 0.67, C.verm, a * 0.45, 1.3, [5, 5]);
-      dsLine(ppx + bh2, ppy - bh2, cx - R * 0.42, cy - R * 0.91, C.verm, a * 0.45, 1.3, [5, 5]);
+      /* 赤枠右側2頂点からレンズ円への厳密な接線（幾何計算による接続） */
+      var tangentPt = function (px, py, isUpper) {
+        var dx = px - cx, dy = py - cy;
+        var d = Math.hypot(dx, dy);
+        if (!(d > R)) return null;
+        var base = Math.atan2(dy, dx);
+        var phi = Math.acos(R / d);
+        var a1 = base + phi, a2 = base - phi;
+        var y1 = cy + R * Math.sin(a1), y2 = cy + R * Math.sin(a2);
+        var ang = isUpper ? (y1 < y2 ? a1 : a2) : (y1 > y2 ? a1 : a2);
+        return [cx + R * Math.cos(ang), cy + R * Math.sin(ang)];
+      };
+      var upPt = tangentPt(ppx + bh2, ppy - bh2, true);
+      var loPt = tangentPt(ppx + bh2, ppy + bh2, false);
+      if (upPt) dsLine(ppx + bh2, ppy - bh2, upPt[0], upPt[1], C.verm, a * 0.55, 1.4, [5, 5]);
+      if (loPt) dsLine(ppx + bh2, ppy + bh2, loPt[0], loPt[1], C.verm, a * 0.55, 1.4, [5, 5]);
     }
 
     /* レンズ内（クリップ）：方眼 → 斜め接線 → 青い曲線 */
@@ -53660,56 +53673,143 @@ body.is-unit-select .controls{
 
   function es1HalfDraw(a, p) {
     var narrow = esNarrow();
-    var headEnd = esHeading('半分に割り続けると／遺跡の年代がわかる！', a);
-    esTopStrip(['炭素の半減期は 5,700 年'], a * esCue(p, 0.02, 0.12), headEnd + H * 0.01);
-    var by = Math.max(headEnd + H * 0.13, H * 0.30);
-    var bh = H * (narrow ? 0.37 : 0.44);
-    var bx = esX0() + W * 0.04;
-    var bw = (esX1() - esX0()) - W * 0.04;
-    var TMAX = ES_HALF_LIFE * 4;
-    var P = esBox(0, TMAX, 0, 110, bx, by, bw, bh);
-    var tMax = TMAX * esCue(p, 0.05, 0.85);
-    var i;
-    esAxes(P, a, '経過時間（年）', '残量（%）');
-    for (i = 0; i <= 4; i++) {
-      text(esNum(i * ES_HALF_LIFE) + '年', P.X(i * ES_HALF_LIFE),
-        P.y0 + P.h + esAs() * 1.6, {
-          size: esAs(), color: C.light, alpha: a * 0.8, maxWidth: P.w * 0.24
+    var headEnd = esHeading('半分に割り続けると／薬の間隔も遺跡の年代もわかる！', a);
+    var titleH = esVal() * 1.9;
+    var tickSpace = esAs() * 2.6;
+    var blockTop = headEnd + H * 0.03;
+    /* スマホの横長キャンバスでも収まるよう、左右2パネル並列にする（狭幅時は横幅を広げて余裕を作る） */
+    var medBx = narrow ? W * 0.065 : W * 0.135;
+    var carbBx = narrow ? W * 0.535 : W * 0.585;
+    var medBw = narrow ? W * 0.39 : W * 0.335;
+    var plotY = blockTop + titleH + esVal() * 1.0;
+    /* カード下端が H*0.72 に入るよう、残りの高さをそのまま plot 高さにする */
+    var bh = H * 0.71 - (plotY + tickSpace);
+    var medPanelA = a;
+    var carbPanelA = a * esCue(p, 0.40, 0.50);
+    var tMaxMed = 18 * esCue(p, 0.05, 0.46);
+    var tMaxCarb = (ES_HALF_LIFE * 3) * esCue(p, 0.45, 0.85);
+
+    /* 1枚分の描画（枠・見出し・軸・目盛り・曲線・マイルストーン点） */
+    function drawHalfPanel(opt) {
+      var P = esBox(0, opt.tFull, 0, 110, opt.bx, plotY, opt.bw, bh);
+      var pa = opt.panelA;
+      if (pa <= 0.01) return P;
+      var j;
+      /* パネル背景カード（狭幅時は外側余白を詰めて内側を広くする） */
+      var padL = W * (narrow ? 0.015 : 0.025);
+      var padR = W * (narrow ? 0.015 : 0.035);
+      var outerX = opt.bx - padL;
+      var outerW = opt.bw + padL + padR;
+      var outerTop = opt.top + esVal() * 0.15;
+      var outerBot = plotY + bh + tickSpace;
+      esCard(outerX + outerW / 2, (outerTop + outerBot) / 2, outerW, outerBot - outerTop, pa, opt.color, 'rgba(255,255,255,0.45)');
+      /* 小見出し */
+      text(opt.title, opt.bx + opt.bw / 2, opt.top + titleH * 0.55, {
+        size: esVal(), weight: 700, color: opt.color, alpha: pa, maxWidth: opt.bw * 0.95
+      });
+      /* 軸線だけ描き、縦軸ラベルはY軸上端の左寄せに自前配置する */
+      esAxes(P, pa, null, null);
+      text('残量（%）', P.x0, P.y0 - esAs() * 0.85, {
+        size: esAs(), align: 'left', color: C.light, alpha: pa * 0.8, maxWidth: P.w * 0.4
+      });
+      for (j = 0; j < opt.ticks.length; j++) {
+        var tk = opt.ticks[j];
+        var tlx = clamp(P.X(tk.t), P.x0 + P.w * 0.08, P.x0 + P.w * 0.92);
+        text(tk.lab, tlx, P.y0 + P.h + esAs() * 1.6, {
+          size: esAs(), color: C.light, alpha: pa * 0.85, maxWidth: P.w * 0.32
         });
+      }
+      if (opt.dash25) {
+        var qA = pa * esCue(p, 0.62, 0.76);
+        if (qA > 0.02) {
+          esLine(P.x0, P.Y(25), P.x0 + P.w, P.Y(25), C.light, esLW() * 0.8, qA, [6, 5], 51);
+        }
+      }
+      esPlot(P, opt.fn, 0, opt.tNow, 70, {
+        color: opt.color, width: Math.max(2, 2.2 * fx()), alpha: pa, seed: opt.seed
+      });
+      for (j = 0; j < opt.miles.length; j++) {
+        var m = opt.miles[j];
+        if (opt.tNow < m.t) continue;
+        var pct = 100 * Math.pow(0.5, m.t / opt.half);
+        var mx = P.X(m.t), my = P.Y(pct);
+        var ma = pa * esCue(p, m.p0, m.p1);
+        if (ma <= 0.01) continue;
+        esDot(mx, my, Math.max(3, 4 * fx()), opt.color, ma);
+        if (m.pillLab) {
+          /* 炭素の25%は点の上側にピルで置く */
+          pill([m.lab], mx, my - esVal() * 1.65, {
+            size: esAs(), weight: 700, alpha: ma, maxW: P.w * 0.3, border: 'rgba(60,70,160,.4)'
+          });
+        } else {
+          /* ラベルは曲線の右上（100%だけ点の右横）の空き領域へ逃がす */
+          var lx = mx + m.dx * P.w;
+          var ly = my + esAs() * 0.2;
+          if (m.up === 2) ly = my - esVal() * 1.1;
+          else if (m.up === 3) ly = my - esVal() * 1.25;
+          text(m.lab, lx, ly, {
+            size: Math.max(11, esVal()), weight: 700, color: C.ink, alpha: ma,
+            align: m.align || 'center', maxWidth: P.w * 0.3
+          });
+        }
+      }
+      return P;
     }
-    /* 残量25%ライン */
-    var qA = a * esCue(p, 0.55, 0.75);
-    if (qA > 0.02) {
-      esLine(P.x0, P.Y(25), P.x0 + P.w, P.Y(25), C.light, esLW() * 0.8, qA, [6, 5], 51);
-    }
-    esPlot(P, function (t) { return 100 * Math.pow(0.5, t / ES_HALF_LIFE); }, 0, tMax, 70, {
-      color: C.indigo, width: Math.max(2, 2.2 * fx()), alpha: a, seed: 52
+
+    /* 左：体の中の薬（6時間ごとに半分） */
+    var Pmed = drawHalfPanel({
+      panelA: medPanelA, color: C.verm, title: '体の中の薬（6時間で半分）',
+      bx: medBx, bw: medBw, top: blockTop,
+      tFull: 18, half: 6, tNow: tMaxMed, seed: 52, dash25: false,
+      fn: function (t) { return 100 * Math.pow(0.5, t / 6); },
+      ticks: [
+        { t: 0, lab: '0' }, { t: 6, lab: '6' }, { t: 12, lab: '12' }, { t: 18, lab: '18時間' }
+      ],
+      miles: [
+        { t: 0, lab: '100%', dx: 0.05, up: 1, align: 'left', p0: 0.05, p1: 0.16 },
+        { t: 6, lab: '50%', dx: 0.04, up: 2, align: 'left', p0: 0.18, p1: 0.29 },
+        { t: 12, lab: '25%', dx: 0.04, up: 2, align: 'left', p0: 0.31, p1: 0.42 },
+        /* 狭幅時は12.5%を少し右へ寄せ、25%ラベルと近接させない */
+        { t: 18, lab: '12.5%', dx: narrow ? -0.02 : -0.03, up: 3, p0: 0.40, p1: 0.48 }
+      ]
     });
-    var miles = [
-      { t: 0, lab: '100%', dy: 1.8 },
-      { t: ES_HALF_LIFE, lab: '50%（5,700年後）', dy: -1.8 },
-      { t: ES_HALF_LIFE * 2, lab: '25%（11,400年後）', dy: -1.8 },
-      { t: ES_HALF_LIFE * 3, lab: '12.5%（17,100年後）', dy: -1.8 }
-    ];
-    for (i = 0; i < miles.length; i++) {
-      var m = miles[i];
-      if (tMax < m.t) continue;
-      var pct = 100 * Math.pow(0.5, m.t / ES_HALF_LIFE);
-      var mx = P.X(m.t), my = P.Y(pct);
-      var ma = a * esCue(p, 0.05 + 0.75 * i / 3, 0.16 + 0.75 * i / 3);
-      esDot(mx, my, Math.max(3, 4 * fx()), C.indigo, ma);
-      var lx = clamp(mx, P.x0 + P.w * 0.14, P.x0 + P.w * 0.86);
-      text(m.lab, lx, my + esVal() * m.dy, {
-        size: esAs(), weight: 700, color: C.ink, alpha: ma, maxWidth: P.w * 0.34
+    /* 右：遺跡の炭素（5,700年ごとに半分） */
+    drawHalfPanel({
+      panelA: carbPanelA, color: C.indigo, title: '遺跡の炭素（5,700年で半分）',
+      bx: carbBx, bw: medBw, top: blockTop,
+      tFull: ES_HALF_LIFE * 3, half: ES_HALF_LIFE, tNow: tMaxCarb, seed: 53, dash25: true,
+      fn: function (t) { return 100 * Math.pow(0.5, t / ES_HALF_LIFE); },
+      /* 狭幅時は横軸目盛りが隣接接触しないよう短い表記にする */
+      ticks: narrow ? [
+        { t: 0, lab: '0' }, { t: ES_HALF_LIFE, lab: '5.7千' },
+        { t: ES_HALF_LIFE * 2, lab: '1.1万' }, { t: ES_HALF_LIFE * 3, lab: '1.7万年' }
+      ] : [
+        { t: 0, lab: '0' }, { t: ES_HALF_LIFE, lab: '5,700' },
+        { t: ES_HALF_LIFE * 2, lab: '11,400' }, { t: ES_HALF_LIFE * 3, lab: '17,100年' }
+      ],
+      miles: [
+        { t: 0, lab: '100%', dx: 0.05, up: 1, align: 'left', p0: 0.45, p1: 0.55 },
+        { t: ES_HALF_LIFE, lab: '50%', dx: 0.04, up: 2, align: 'left', p0: 0.58, p1: 0.68 },
+        { t: ES_HALF_LIFE * 2, lab: '25%', pillLab: true, p0: 0.71, p1: 0.80 },
+        { t: ES_HALF_LIFE * 3, lab: '12.5%', dx: narrow ? -0.02 : -0.03, up: 3, p0: 0.82, p1: 0.90 }
+      ]
+    });
+    /* 薬パネルの補足（曲線の下の空き領域。狭幅では短くする） */
+    var supA = a * esCue(p, 0.30, 0.45);
+    if (supA > 0.01) {
+      /* 狭幅時は補足が曲線に掛からないよう少し下に置く */
+      text(narrow ? '飲む間隔がわかる' : '安全に飲める間隔がわかる',
+        Pmed.X(narrow ? 7.5 : 8.0), Pmed.Y(narrow ? 9 : 15), {
+        size: Math.max(11, esAs()), weight: 700, color: C.verm, alpha: supA, maxWidth: Pmed.w * 0.55
       });
     }
-    if (p > 0.66) {
-      pill(['残量 25% → 約 11,400 年前の遺跡！'], W * 0.5, by + bh + esVal() * 2.6, {
-        size: esNote(), alpha: a * esCue(p, 0.66, 0.82),
+    if (p > 0.68) {
+      pill(['残量 25% → 約 11,400 年前の遺跡！'], W * 0.5, H * 0.80, {
+        size: esNote(), alpha: a * esCue(p, 0.68, 0.82),
         maxW: W * 0.92, border: 'rgba(60,70,160,.4)'
       });
     }
-    esCaption(['残っている割合を調べるだけで、何万年前かが逆算できる'], a * esCue(p, 0.85, 0.97));
+    esCaption(['薬の間隔も、遺跡の年代も「半分こ」から逆算できる'], a * esCue(p, 0.85, 0.97));
   }
 
   function es1Draw(a) {
@@ -53743,8 +53843,10 @@ body.is-unit-select .controls{
 
   /* 定規本体。appear は対象ごとの出現率配列（0/1） */
   function esRulerDraw(a, u, appear) {
-    var x0 = esX0() + W * 0.03;
-    var x1 = esX1() - W * 0.03;
+    /* 両端ラベル（2行表記の名前）がはみ出さないよう、定規を内側に寄せる */
+    var pad = W * (esNarrow() ? 0.095 : 0.085);
+    var x0 = esX0() + pad;
+    var x1 = esX1() - pad;
     var y = H * (esNarrow() ? 0.37 : 0.39);
     var i;
     /* 軸 */
@@ -53776,24 +53878,42 @@ body.is-unit-select .controls{
       var labY = y + vs * 1.6 + drop;
       esLine(tx, y, tx, y + esAs() * 1.2, C.verm, esLW(), a * ap, null, 70 + i);
       esDot(tx, y, Math.max(3, 4 * fx()), C.verm, a * ap);
-      var lx = clamp(tx, x0 + W * 0.07, x1 - W * 0.07);
       /* 潰れているときは1行表記（重ならない）、広がったら2行表記へフェード切替 */
       var twoA = clamp((u - 0.4) / 0.15, 0, 1);
+      /* 1行表記だけは長い文字列が端からはみ出さないよう寄せる */
+      var lx1 = clamp(tx, W * 0.14, W * 0.86);
+      /* 左端に潰れる対象は左寄せで並べ、引き出し線が文字を貫通しないようにする */
+      var lxText = x0 + W * 0.022;
       if (twoA < 1) {
-        text(t.name + ' (' + t.val + ')', lx, labY, {
-          size: vs, weight: 700, color: C.ink, alpha: a * ap * (1 - twoA), maxWidth: W * 0.34
-        });
+        if (i < 4) {
+          text(t.name + ' (' + t.val + ')', lxText, labY, {
+            size: vs, weight: 700, color: C.ink, alpha: a * ap * (1 - twoA),
+            align: 'left', maxWidth: W * 0.42
+          });
+        } else {
+          text(t.name + ' (' + t.val + ')', lx1, labY, {
+            size: vs, weight: 700, color: C.ink, alpha: a * ap * (1 - twoA), maxWidth: W * 0.42
+          });
+        }
       }
+      /* 2行表記は目盛りの真下に厳密に中央揃えする（クランプしない） */
       if (twoA > 0) {
-        text(t.name, lx, labY, {
+        text(t.name, tx, labY, {
           size: vs, weight: 700, color: C.ink, alpha: a * ap * twoA, maxWidth: W * 0.3
         });
-        text(t.val, lx, labY + vs * 1.15, {
+        text(t.val, tx, labY + vs * 1.15, {
           size: esAs(), color: C.light, alpha: a * ap * twoA, maxWidth: W * 0.3
         });
       }
       if (drop > 4) {
-        esLine(tx, y + esAs(), lx, labY - vs * 0.4, C.light, esLW() * 0.6, a * ap * 0.7, null, 80 + i);
+        if (twoA < 1 && i < 4) {
+          /* L字に曲げてラベルの左端へ繋ぐ（文字の上を線が通らない） */
+          esLine(tx, y + esAs(), tx, labY, C.light, esLW() * 0.6, a * ap * 0.7, null, 80 + i);
+          esLine(tx, labY, lxText - 4, labY, C.light, esLW() * 0.6, a * ap * 0.7, null, 81 + i);
+        } else {
+          var dropX = twoA > 0 ? tx : lx1;
+          esLine(tx, y + esAs(), dropX, labY - vs * 0.4, C.light, esLW() * 0.6, a * ap * 0.7, null, 80 + i);
+        }
       }
     }
     return {
@@ -53966,31 +54086,87 @@ body.is-unit-select .controls{
   }
 
   function es3PlayDraw(a, p) {
-    esHeading('体験：マグニチュードを上げてみよう', a);
     void p;
     var m = es3Mag();
     var ratio = esMagRatio(m);
     var narrow = esNarrow();
-    var cx = narrow ? W * 0.5 : W * 0.34;
-    var cy = narrow ? H * 0.42 : H * 0.50;
-    var rBase = Math.min(W, H) * 0.045;
-    var r = clamp(rBase * Math.pow(ratio, 0.16), rBase, Math.min(W * 0.30, H * 0.24));
-    esCircle(cx, cy, r, a, 'rgba(217,78,65,0.28)', C.verm);
-    esDot(cx, cy, Math.max(3, r * 0.08), C.verm, a);
-    var tx = narrow ? W * 0.5 : W * 0.66;
-    var ty = narrow ? cy + r + esVal() * 2.6 : cy - esVal() * 2.2;
-    text('M' + m.toFixed(1), tx, ty, {
-      size: esTitle(), weight: 700, color: C.verm, alpha: a, maxWidth: W * 0.6
+    var cx = narrow ? W * 0.50 : W * 0.33;
+    var cy = narrow ? H * 0.31 : H * 0.52;
+    /* エネルギー円の半径は面積比そのまま（上限で潰さない） */
+    var rBase = Math.max(4.5, Math.min(W, H) * 0.007);
+    var r = rBase * Math.sqrt(ratio);
+    var fillA = lerp(0.28, 0.84, clamp((m - 4.0) / 4.5, 0, 1));
+    /* 最背面：エネルギー円。巨大化したら全面赤塗りで負荷を避ける */
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(217, 78, 65, ' + fillA + ')';
+    if (r > Math.hypot(W, H) * 1.05) {
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      ctx.strokeStyle = C.verm;
+      ctx.lineWidth = Math.max(1.2, 1.5 * fx());
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    /* 基準となる M4.0 の小さな丸を常に残す（最初との対比用） */
+    esCircle(cx, cy, rBase, a, C.verm, '#FFFFFF');
+    if (m >= 5.5) {
+      pill(['M4.0'], cx, cy + rBase + esVal() * 1.55, {
+        size: esAs(), weight: 700, alpha: a, maxW: W * 0.24, border: 'rgba(217,78,65,.35)'
+      });
+    } else {
+      text('M4.0（基準）', cx, cy + rBase + esVal() * 1.1, {
+        size: Math.max(11, esAs()), weight: 700, color: C.ink, alpha: a, maxWidth: W * 0.24
+      });
+    }
+    /* 最前面：赤に覆われても読めるよう、見出しの背面に和紙帯を敷く（右上ボタンを避ける） */
+    var headTxt = narrow ? '体験：マグニチュードを／上げてみよう' : '体験：マグニチュードを上げてみよう';
+    var headLines = (narrow && headTxt.length > 14) ? 2 : 1;
+    var hs = esTitle();
+    var headCxY = H * 0.055 + hs * 0.7;
+    var plateTop = headCxY - hs * 0.85;
+    var plateH = hs * 1.7 + (headLines - 1) * hs * 1.55;
+    var plateW = W * (narrow ? 0.70 : 0.60);
+    esCard(W * 0.5, plateTop + plateH / 2, plateW, plateH, a, 'rgba(217,78,65,.35)', 'rgba(251, 249, 242, 0.92)');
+    esHeading(headTxt, a);
+    /* 最前面：固定位置の和紙カード（半径に依存させない）。上下余白を均等にする */
+    var cardX = narrow ? W * 0.50 : W * 0.68;
+    var cardY = narrow ? H * 0.65 : H * 0.50;
+    var cardW = Math.min(W * 0.92, narrow ? W * 0.84 : W * 0.44);
+    var lh1 = esTitle() * 1.15;
+    var lh2 = esVal() * 1.35;
+    var lh3 = esAs() * 1.35;
+    var hasExtra = (m >= 6.8);
+    var lh4 = hasExtra ? esVal() * 1.35 : 0;
+    var contentH = lh1 + lh2 + lh3 + lh4;
+    var padY = Math.max(esVal() * 0.85, esTitle() * 0.55);
+    var cardH = contentH + padY * 2;
+    esCard(cardX, cardY, cardW, cardH, a, 'rgba(217,78,65,.45)', 'rgba(251, 249, 242, 0.94)');
+    var ty = cardY - contentH / 2 + lh1 / 2;
+    text('M' + m.toFixed(1), cardX, ty, {
+      size: esTitle(), weight: 700, color: C.verm, alpha: a, maxWidth: cardW * 0.92
     });
-    text('M4.0 の ' + esRatioStr(ratio), tx, ty + esVal() * 2.0, {
-      size: esVal(), weight: 700, alpha: a, maxWidth: W * 0.6
+    ty += lh1 / 2 + lh2 / 2;
+    text('M4.0 の ' + esRatioStr(ratio), cardX, ty, {
+      size: esVal(), weight: 700, alpha: a, maxWidth: cardW * 0.92
     });
-    text('（M4.0 → 1倍 ／ M6.0 → 1,000倍 ／ M8.0 → 1,000,000倍）', tx, ty + esVal() * 3.6, {
-      size: esAs(), color: C.light, alpha: a * 0.9, maxWidth: W * (narrow ? 0.92 : 0.52)
+    ty += lh2 / 2 + lh3 / 2;
+    text('（M4.0 → 1倍 ／ M6.0 → 1,000倍 ／ M8.0 → 1,000,000倍）', cardX, ty, {
+      size: esAs(), color: C.light, alpha: a * 0.9, maxWidth: cardW * 0.92
     });
+    if (hasExtra) {
+      ty += lh3 / 2 + lh4 / 2;
+      text('画面を突き破るエネルギー！', cardX, ty, {
+        size: esVal(), weight: 700, color: C.verm, alpha: a, maxWidth: cardW * 0.92
+      });
+    }
+    /* 最前面：クリアピル（和紙カードとは離れた下部に置く） */
     if (m >= 5.95) {
       pill(['クリア！M が 2 増えるとエネルギーは 1000倍！'], W * 0.5,
-        narrow ? H * 0.86 : H * 0.84, {
+        narrow ? H * 0.895 : H * 0.85, {
           size: esNote(), alpha: a, maxW: W * 0.92, border: 'rgba(217,78,65,.35)'
         });
     }

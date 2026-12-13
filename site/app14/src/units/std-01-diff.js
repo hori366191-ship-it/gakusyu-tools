@@ -571,12 +571,25 @@
       ctx.strokeRect(ppx - bh2, ppy - bh2, bh2 * 2, bh2 * 2);
       ctx.restore();
       dsDot(ppx, ppy, 2.6 * fx(), C.verm, a);
-      text('P', ppx + bh2 + 7, ppy - bh2 - 2, {
-        size: dsAs(), color: C.verm, weight: 700, alpha: a, align: 'left', maxWidth: 24
+      text('P', ppx - bh2 - 6, ppy - bh2 - 2, {
+        size: dsAs(), color: C.verm, weight: 700, alpha: a, align: 'right', maxWidth: 24
       });
-      /* 赤枠 → レンズへの薄い破線（段階ズームの接続） */
-      dsLine(ppx - bh2, ppy - bh2, cx - R * 0.74, cy - R * 0.67, C.verm, a * 0.45, 1.3, [5, 5]);
-      dsLine(ppx + bh2, ppy - bh2, cx - R * 0.42, cy - R * 0.91, C.verm, a * 0.45, 1.3, [5, 5]);
+      /* 赤枠右側2頂点からレンズ円への厳密な接線（幾何計算による接続） */
+      var tangentPt = function (px, py, isUpper) {
+        var dx = px - cx, dy = py - cy;
+        var d = Math.hypot(dx, dy);
+        if (!(d > R)) return null;
+        var base = Math.atan2(dy, dx);
+        var phi = Math.acos(R / d);
+        var a1 = base + phi, a2 = base - phi;
+        var y1 = cy + R * Math.sin(a1), y2 = cy + R * Math.sin(a2);
+        var ang = isUpper ? (y1 < y2 ? a1 : a2) : (y1 > y2 ? a1 : a2);
+        return [cx + R * Math.cos(ang), cy + R * Math.sin(ang)];
+      };
+      var upPt = tangentPt(ppx + bh2, ppy - bh2, true);
+      var loPt = tangentPt(ppx + bh2, ppy + bh2, false);
+      if (upPt) dsLine(ppx + bh2, ppy - bh2, upPt[0], upPt[1], C.verm, a * 0.55, 1.4, [5, 5]);
+      if (loPt) dsLine(ppx + bh2, ppy + bh2, loPt[0], loPt[1], C.verm, a * 0.55, 1.4, [5, 5]);
     }
 
     /* レンズ内（クリップ）：方眼 → 斜め接線 → 青い曲線 */
