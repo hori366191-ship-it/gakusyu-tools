@@ -1390,10 +1390,11 @@
     var formSize = narrow
       ? Math.min(num, Math.max(9.5, G.colW * 0.078))
       : Math.min(num, Math.max(10.5, G.colW * 0.088));
-    var r0 = nmsCue(p, 0.03, 0.25);
-    var r1 = nmsCue(p, 0.25, 0.55);
-    var r2 = nmsCue(p, 0.60, 0.90);
-    var glow = nmsCue(p, 0.80, 0.98);
+    var r0 = nmsCue(p, 0.04, 0.09);
+    var r1A = nmsCue(p, 0.445, 0.480);
+    var r1B = nmsCue(p, 0.515, 0.550);
+    var r2 = nmsCue(p, 0.650, 0.688);
+    var glow = nmsCue(p, 0.745, 0.785);
 
     /* 上段中央：共通の黄色（みんなに見える） */
     var c0w = Math.min(b.x1 - b.x0, narrow ? (b.x1 - b.x0) * 0.86 : W * 0.40);
@@ -1423,7 +1424,7 @@
     var i, rw;
     for (i = 0; i < rows.length; i++) {
       rw = rows[i];
-      var rv = rw.h === 1 ? r1 : r2;
+      var rv = rw.h === 1 ? (rw.x === G.lx ? r1A : r1B) : r2;
       var by = top + rowH * (rw.h === 1 ? 1.06 : 2.06);
       var bh2 = rowH * 0.88;
       nmsCard(rw.x, by, G.colW, bh2, a * rv, rw.h === 2 && glow > 0.05);
@@ -1454,14 +1455,14 @@
 
     /* 中央の通信路：オレンジと緑が交差交換＋盗み見 */
     var cy1 = top + rowH * 1.06 + rowH * 0.44;
-    var exA = nmsCue(p, 0.45, 0.68);
+    var exA = nmsCue(p, 0.575, 0.605);
     if (exA > 0.01) {
       var ax0 = G.lx + G.colW + 3, ax1 = G.rx - 3;
       var dy = Math.min(as * 0.9, rowH * 0.10);
       lineWithArrow(ax0, cy1 - dy, ax1, cy1 + dy, C.indigo, Math.max(1.2, 1.5 * f), a * exA);
       lineWithArrow(ax1, cy1 - dy, ax0, cy1 + dy, C.verm, Math.max(1.2, 1.5 * f), a * exA);
     }
-    var spyA = nmsCue(p, 0.52, 0.78);
+    var spyA = nmsCue(p, 0.808, 0.842);
     var spyDy = Math.min(as * 0.9, rowH * 0.10);
     text('オレンジと緑', G.midX, cy1 + spyDy + as * 1.15, {
       size: Math.max(9.5, as * 0.92), weight: 700, alpha: a * spyA,
@@ -1473,7 +1474,7 @@
     });
 
     /* 中段→下段の矢印＋仕上げラベル */
-    var dA = nmsCue(p, 0.58, 0.78);
+    var dA = nmsCue(p, 0.625, 0.655);
     if (dA > 0.01) {
       var ly1 = top + rowH * 1.94, ly2 = top + rowH * 2.06;
       lineWithArrow(G.lx + G.colW / 2, ly1, G.lx + G.colW / 2, ly2 - 2, C.indigo, Math.max(1.2, 1.5 * f), a * dA);
@@ -1501,10 +1502,15 @@
     var formSize = narrow
       ? Math.min(num, Math.max(9.5, G.colW * 0.078))
       : Math.min(num, Math.max(10.5, G.colW * 0.088));
-    var r0 = nmsCue(p, 0.03, 0.24);
-    var r1 = nmsCue(p, 0.24, 0.54);
-    var r2 = nmsCue(p, 0.56, 0.86);
-    var r3 = nmsCue(p, 0.80, 0.98);
+    var r0 = nmsCue(p, 0.095, 0.125);
+    var r1A = nmsCue(p, 0.195, 0.220);
+    var r1A2 = nmsCue(p, 0.262, 0.287);
+    var r1B = nmsCue(p, 0.320, 0.345);
+    var r1B2 = nmsCue(p, 0.382, 0.407);
+    var r2A = nmsCue(p, 0.455, 0.485);
+    var r2B = nmsCue(p, 0.568, 0.595);
+    var r3 = nmsCue(p, 0.675, 0.710);
+    var r3Sub = nmsCue(p, 0.775, 0.810);
 
     /* 上段中央：共通のタネ 23の時計 ＆ 数字の5 */
     var c0w = Math.min(b.x1 - b.x0, narrow ? (b.x1 - b.x0) * 0.86 : W * 0.40);
@@ -1532,21 +1538,24 @@
     var i, rw;
     for (i = 0; i < rows.length; i++) {
       rw = rows[i];
-      var rv = rw.h === 1 ? r1 : r2;
+      var rv = rw.h === 1 ? (rw.x === G.lx ? r1A : r1B) : (rw.x === G.lx ? r2A : r2B);
+      var rv2 = rw.h === 1 ? (rw.x === G.lx ? r1A2 : r1B2) : rv;
       var by = top + rowH * (rw.h === 1 ? 1.06 : 2.06);
       var bh2 = rowH * 0.88;
       nmsCard(rw.x, by, G.colW, bh2, a * rv, rw.h === 2 && r3 > 0.05);
-      /* 狭幅では見出し・1行目・2行目（秘密のカギ）を等間隔に分け、重ねない */
-      text(rw.title, rw.x + G.colW / 2, by + bh2 * (narrow ? 0.17 : 0.20), {
-        size: narrow ? Math.max(9.5, as * 0.82) : Math.max(10.5, as * 0.98), weight: 700, alpha: a * rv,
-        color: C.light, maxWidth: G.colW * 0.92
-      });
-      text(rw.line1, rw.x + G.colW / 2, by + bh2 * (narrow ? 0.47 : 0.48), {
-        size: formSize, weight: 700, alpha: a * rv, color: C.ink, maxWidth: G.colW * 0.94
-      });
-      if (rw.line2) {
+      if (a * rv > 0.01) {
+        /* 狭幅では見出し・1行目・2行目（秘密のカギ）を等間隔に分け、重ねない */
+        text(rw.title, rw.x + G.colW / 2, by + bh2 * (narrow ? 0.17 : 0.20), {
+          size: narrow ? Math.max(9.5, as * 0.82) : Math.max(10.5, as * 0.98), weight: 700, alpha: a * rv,
+          color: C.light, maxWidth: G.colW * 0.92
+        });
+        text(rw.line1, rw.x + G.colW / 2, by + bh2 * (narrow ? 0.47 : 0.48), {
+          size: formSize, weight: 700, alpha: a * rv, color: C.ink, maxWidth: G.colW * 0.94
+        });
+      }
+      if (rw.line2 && a * rv2 > 0.01) {
         text(rw.line2, rw.x + G.colW / 2, by + bh2 * (narrow ? 0.80 : 0.78), {
-          size: formSize, weight: 700, alpha: a * rv, color: C.verm, maxWidth: G.colW * 0.94
+          size: formSize, weight: 700, alpha: a * rv2, color: C.verm, maxWidth: G.colW * 0.94
         });
       }
       if (rw.h === 2 && r3 > 0.05) {
@@ -1561,14 +1570,14 @@
 
     /* 中央：交換と盗み見 */
     var cy1 = top + rowH * 1.06 + rowH * 0.44;
-    var exA = nmsCue(p, 0.44, 0.66);
+    var exA = nmsCue(p, 0.405, 0.435);
     if (exA > 0.01) {
       var ax0 = G.lx + G.colW + 3, ax1 = G.rx - 3;
       var dy = Math.min(as * 0.9, rowH * 0.10);
       lineWithArrow(ax0, cy1 - dy, ax1, cy1 + dy, C.indigo, Math.max(1.2, 1.5 * f), a * exA);
       lineWithArrow(ax1, cy1 - dy, ax0, cy1 + dy, C.verm, Math.max(1.2, 1.5 * f), a * exA);
     }
-    var spyA = nmsCue(p, 0.50, 0.74);
+    var spyA = nmsCue(p, 0.815, 0.848);
     var spyDy = Math.min(as * 0.9, rowH * 0.10);
     text('2 と 10 だけ', G.midX, cy1 + spyDy + as * (narrow ? 1.05 : 1.15), {
       size: narrow ? Math.max(9.5, as * 0.82) : Math.max(9.5, as * 0.92), weight: 700, alpha: a * spyA,
@@ -1594,7 +1603,7 @@
     });
     text('何百桁の素数時計なら「何回掛けたか」の逆算に何億年＝絶対に分離できない！',
       W / 2, banY + as * (narrow ? 1.55 : 2.1), {
-        size: narrow ? Math.max(9.5, as * 0.85) : Math.max(9.5, as * 0.95), weight: 700, alpha: a * r3,
+        size: narrow ? Math.max(9.5, as * 0.85) : Math.max(9.5, as * 0.95), weight: 700, alpha: a * r3Sub,
         color: C.indigo, maxWidth: (b.x1 - b.x0) * 0.96
       });
     if (f < 0) return;
@@ -1768,6 +1777,7 @@
     var closeSize = Math.min(nmsTitle(), Math.max(12.5, as * 1.22));
     var closeH = closeSize * 2.6;
     var cardsBottom = b.y1 - closeH;
+    var cardCues = [[0.02, 0.06], [0.22, 0.26], [0.39, 0.43]];
 
     if (narrow) {
       var cw = b.x1 - b.x0;
@@ -1776,7 +1786,7 @@
       var gap = H * 0.02;
       for (i = 0; i < 3; i++) {
         nms5Card(b.x0, top + i * (chh + gap), cw, chh, titles[i], subs[i], i,
-          a * nmsCue(p, 0.08 + i * 0.16, 0.32 + i * 0.16));
+          a * nmsCue(p, cardCues[i][0], cardCues[i][1]));
       }
     } else {
       var gapX = W * 0.018;
@@ -1784,10 +1794,10 @@
       var cardH = Math.min(H * 0.36, (cardsBottom - top) * 0.94);
       for (i = 0; i < 3; i++) {
         nms5Card(b.x0 + i * (cardW + gapX), top, cardW, cardH, titles[i], subs[i], i,
-          a * nmsCue(p, 0.08 + i * 0.16, 0.32 + i * 0.16));
+          a * nmsCue(p, cardCues[i][0], cardCues[i][1]));
       }
     }
-    var sa = nmsCue(p, 0.58, 0.92);
+    var sa = nmsCue(p, 0.67, 0.72);
     var sy = b.y1 - closeSize * 1.35;
     text('余りと素数のルールが、正確で安全なデジタル社会を支える', W / 2, sy, {
       size: closeSize, weight: 700, alpha: a * sa,
