@@ -1084,7 +1084,9 @@
 
     function renderRelatedUnits(unitKey) {
       if (!relatedBox || !relatedList) return;
-      /* 標準版（*_std）のときは、関連先にも標準版があればそちらへ誘導する */
+      /* 標準版（*_std）のときは、関連先にも標準版があればそちらへ誘導する。
+         決定版（UNIFIED_STD_UNITS）は厳密版を視聴後でも必ず標準版を開くよう、
+         同一スコープの resolveUnitForMode で解決する */
       var base = baseUnitKey(unitKey);
       var wantStd = (base !== unitKey);
       var rel = RELATED_UNITS[unitKey] || RELATED_UNITS[base];
@@ -1092,8 +1094,10 @@
       if (!rel || !rel.length) { relatedBox.hidden = true; return; }
       for (var i = 0; i < rel.length; i++) {
         (function (item) {
-          var targetKey = item.key;
-          if (wantStd && UNITS[item.key + '_std']) targetKey = item.key + '_std';
+          var targetKey = (typeof resolveUnitForMode === 'function')
+            ? resolveUnitForMode(item.key, wantStd ? 'standard' : 'strict')
+            : item.key;
+          if (!UNITS[targetKey] && wantStd && UNITS[item.key + '_std']) targetKey = item.key + '_std';
           var u = UNITS[targetKey];
           if (!u) return;
           var b = document.createElement('button');
