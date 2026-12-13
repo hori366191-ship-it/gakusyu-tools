@@ -240,7 +240,7 @@ body.is-fs-waiting .stage-center-hud{opacity:0; visibility:hidden; pointer-event
 .unit-card__sub{font-size:clamp(10.5px,1.05vw,12px); color:#5b5850; line-height:1.3}
 .unit-card__meta{font-size:10.5px; color:var(--light); letter-spacing:.03em}
 /* 右肩上がりのバッジは横並びで重ならないようコンテナにまとめる。
-   「標準・厳密」「厳密のみ」「難(修正予定)」を同じ列に並べる。 */
+   「決定版」「標準・厳密」「修正予定」を同じ列に並べる。 */
 .unit-card__badges{
   position:absolute; top:4px; right:5px;
   display:flex; align-items:center; gap:4px;
@@ -269,6 +269,11 @@ body.is-fs-waiting .stage-center-hud{opacity:0; visibility:hidden; pointer-event
   background:linear-gradient(135deg, #c84b2c, #d97724);
   border-color:rgba(163,52,18,.55);
   box-shadow:0 1px 3px rgba(180,70,20,.32);
+}
+/* 修正予定（決定版より控えめなウォームグレー系） */
+.unit-card__badge.is-planned{
+  color:#7a6348; background:rgba(122,99,72,.08);
+  border-color:rgba(122,99,72,.28);
 }
 /* ---- 標準版 / 厳密版 のセグメント切替 ---- */
 .mode-seg{
@@ -12222,7 +12227,9 @@ body.is-unit-select .controls{
   /* 決定版（標準版1本に統合済み）の単元。ここに pair キーを足すだけで、
      カード・起動解決・再生中ヘッダーの切替がすべて自動で決定版にそろう。
      厳密版データ自体は温存する（図鑑 exGlyph 等が参照するため）。 */
-  var UNIFIED_STD_UNITS = { trig: true, complex: true, matnet: true };
+  var UNIFIED_STD_UNITS = { integ: true, quad: true, trig: true, geom: true, complex: true, matnet: true };
+  /* 刷新済みのため意図的に両モードを残す単元（極限・ネイピア数 e） */
+  var DUAL_COMPLETED_UNITS = { limit: true, napier: true };
   var UNIT_PAIRS = {
     diff: { standard: 'diff_std', strict: 'diff' },
     integ: { standard: 'integ_std', strict: 'integ' },
@@ -12305,7 +12312,9 @@ body.is-unit-select .controls{
       var slot;
       if (audioLen) {
         /* 音声あり: 実測尺 + 頭出し(voiceAt) + 余白 と dur の大きい方 */
-        slot = Math.max(st.dur || 0, (st.voiceAt || 0) * 1000 + audioLen + 260);
+        var audioSlot = (st.voiceAt || 0) * 1000 + audioLen + 260;
+        /* 体験ステップは音声終了後すぐ（pad 後）にスライダーを出すため、仮尺 st.dur で引き延ばさない */
+        slot = st.interactive ? audioSlot : Math.max(st.dur || 0, audioSlot);
       } else {
         /* 音声未登録: 設計尺 + 小さな余白で概算（破綻させない） */
         slot = (st.dur || 0) + 400;
@@ -12349,7 +12358,7 @@ body.is-unit-select .controls{
     if (el.textContent !== text) el.textContent = text;
   }
 
-  /* セグメントの active 表示・カードの副題/メタ・難バッジを両方そろえる */
+  /* セグメントの active 表示・カードの副題/メタ・バッジを両方そろえる */
   function syncCourseModeUI() {
     var segs = [startModeSeg, topModeSeg];
     for (var si = 0; si < segs.length; si++) {
@@ -12362,7 +12371,6 @@ body.is-unit-select .controls{
         btns[bi].setAttribute('aria-pressed', on ? 'true' : 'false');
       }
     }
-    var hardMap = (typeof HARD_REVISE_UNITS !== 'undefined' && HARD_REVISE_UNITS) ? HARD_REVISE_UNITS : {};
     var cards = document.querySelectorAll('.unit-card[data-pair]');
     for (var ci = 0; ci < cards.length; ci++) {
       var card = cards[ci];
@@ -12401,18 +12409,14 @@ body.is-unit-select .controls{
       }
       if (metaEl) metaEl.textContent = unitCardMeta(u);
 
-      /* バッジは .unit-card__badges に横並びで出す（重なり防止）。
-         - 標準・厳密: 両モードある単元は、どちらのモード表示中でも常に出す
-         - 厳密のみ: 標準版が無い単元を標準版モードで見ているときだけ出す
-         - 難(修正予定): 従来どおり厳密版モードのときだけ出す */
       var badgesEl = ensureBadgeHost(card);
       var unified = !!(UNIFIED_STD_UNITS && UNIFIED_STD_UNITS[pair]);
-      var dual = hasBothModes(pair);
-      /* 決定版はどちらのタブ表示中も「決定版」だけを出し、他バッジは出さない */
+      var dualDone = !!(DUAL_COMPLETED_UNITS && DUAL_COMPLETED_UNITS[pair]);
+      var planned = !unified && !dualDone;
+      /* 決定版（6単元）は「決定版」、刷新済みの両モード単元（極限・e）は「標準・厳密」、残りすべては「修正予定」を出す */
       setBadge(badgesEl, 'is-definitive', '決定版', unified);
-      setBadge(badgesEl, 'is-dual', '標準・厳密', !unified && dual);
-      setBadge(badgesEl, 'is-strict-only', '厳密のみ', !unified && !dual && COURSE_MODE === 'standard');
-      setBadge(badgesEl, 'is-hard', '難(修正予定)', !unified && COURSE_MODE === 'strict' && !!hardMap[pair]);
+      setBadge(badgesEl, 'is-dual', '標準・厳密', !unified && dualDone && hasBothModes(pair));
+      setBadge(badgesEl, 'is-planned', '修正予定', planned);
     }
   }
 
@@ -12502,7 +12506,9 @@ body.is-unit-select .controls{
       if (st.minSlot && slotNoAudio < st.minSlot) slotNoAudio = st.minSlot;
       return slotNoAudio;
     }
-    var slot = Math.max(st.dur, (st.voiceAt || 0) * 1000 + (AUDIO_MS[st.id] || 0) + pad);
+    var audioSlot = (st.voiceAt || 0) * 1000 + (AUDIO_MS[st.id] || 0) + pad;
+    /* 体験ステップは音声終了後すぐ（pad 後）にスライダーを出すため、仮尺 st.dur で引き延ばさない */
+    var slot = st.interactive ? audioSlot : Math.max(st.dur, audioSlot);
     /* 音声が短くなっても、既存の間・間合いは詰めない（下限を明示） */
     if (st.minSlot && slot < st.minSlot) slot = st.minSlot;
     return slot;
@@ -14694,9 +14700,6 @@ body.is-unit-select .controls{
     addExternalUnitCard(unit, key);
   }
 
-  /* 説明の難易度ランキング上位（今後1つずつ調整予定）の単元バッジ対象 */
-  var HARD_REVISE_UNITS = { num: 1, conic: 1, logic: 1 };
-
   /* 開始画面の .unit-cards にカードを足す（order 順。7枚以上で is-many）
      - hiddenCard の単元はカードを作らない（JS定義だけ温存する単元向け）
      - 同じペア（data-pair）のカードが既にあれば重複作成しない */
@@ -14760,7 +14763,7 @@ body.is-unit-select .controls{
       metaEl.textContent = unit.cardMeta;
       text.appendChild(metaEl);
     }
-    /* 「難(修正予定)」バッジは syncCourseModeUI がモードに応じて付け外しする */
+    /* バッジは syncCourseModeUI が単元種別に応じて付け外しする */
     btn.appendChild(text);
 
     btn.addEventListener('click', function () {

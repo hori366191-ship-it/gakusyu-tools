@@ -32,8 +32,8 @@
 
   /* 各ステップの設計尺（ms）。tick はこの尺で進み具合を決める */
   var T1_DUR = [22000, 22000, 24000];
-  var T2_DUR = [28000, 16000, 18000];
-  var T3_DUR = [22000, 14000, 18000];
+  var T2_DUR = [28000, 8200, 18000];
+  var T3_DUR = [22000, 10800, 18000];
   var T4_DUR = [24000];
   var T5_DUR = [22000];
 
@@ -310,7 +310,7 @@
       });
       var ix0 = bx + bw * 0.13, ix1 = bx + bw * 0.93;
       var iyB = by + bh * 0.87, iyT = by + bh * 0.28;
-      var yMax = kind === 0 ? 1.25 : 3.2;
+      var yMax = kind === 0 ? 1.25 : 4.3;
       var X = function (i) { return ix0 + (ix1 - ix0) * (i - 0.5) / 8; };
       var Y = function (v) { return iyB - (iyB - iyT) * clamp(v / yMax, 0, 1); };
 
@@ -328,8 +328,8 @@
           size: as, align: 'right', color: C.verm, alpha: aa * 0.95, maxWidth: bw * 0.55
         });
       } else {
-        text('天井なし', ix1, iyT + as * 0.2, {
-          size: as, align: 'right', color: C.verm, alpha: aa * 0.95, maxWidth: bw * 0.5
+        text('天井なし', ix0 + bw * 0.04, iyT + as * 0.4, {
+          size: as, align: 'left', color: C.verm, alpha: aa * 0.95, maxWidth: bw * 0.5
         });
       }
 
@@ -340,7 +340,6 @@
         lmsFillRect(cx - barW * 0.5, cy, barW, iyB - cy,
           kind === 0 ? 'rgba(43,91,132,0.16)' : 'rgba(217,78,65,0.16)', aa, 760 + i);
         pts.push([cx, cy]);
-        if (kind === 1 && v > yMax) break;
       }
       if (pts.length >= 2) {
         inkPts(pts, {
@@ -350,6 +349,20 @@
       }
       var last = pts[pts.length - 1];
       if (last) lmsDot(last[0], last[1], Math.max(2.4, 3.0 * fx()), kind === 0 ? C.indigo : C.verm, aa);
+      /* 天井なし：8 本目の先へ突き抜ける赤い破線矢印 */
+      if (kind === 1 && pts.length >= 8) {
+        var ax1 = Math.min(bx + bw * 0.97, last[0] + bw * 0.055);
+        var ay1 = Math.max(by + bh * 0.19, last[1] - (iyB - iyT) * 0.16);
+        inkPts([[last[0], last[1]], [ax1, ay1]], {
+          color: C.verm, width: Math.max(1.6, 2.0 * fx()), jitter: 0.15, seed: 773, alpha: aa, dash: [6, 4]
+        });
+        inkPts([[ax1 - bw * 0.045, ay1 + as * 0.9], [ax1, ay1], [ax1 - as * 0.9, ay1 + as * 0.55]], {
+          color: C.verm, width: Math.max(1.4, 1.8 * fx()), jitter: 0.1, seed: 774, alpha: aa
+        });
+        text('↑ 無限へ', ax1 - bw * 0.01, ay1 - as * 1.05, {
+          size: as, align: 'right', weight: 700, color: C.verm, alpha: aa, maxWidth: bw * 0.4
+        });
+      }
 
       if (kind === 0) {
         text('0.5, 0.75, 0.875, …', bx + bw * 0.5, by + bh * 0.955, {
@@ -539,33 +552,53 @@
       size: ns, weight: 700, align: 'right', color: C.verm, alpha: a, maxWidth: W * 0.5
     });
 
-    /* 階段状の増加 */
-    var upto = play ? XN : Math.max(0, Math.floor(lmsCue(p, 0.04, 0.90) * (XN + 1)));
-    prevX = X(0); prevY = Y(0);
-    for (n = 1; n <= upto; n++) {
-      amt = lms2Amt(n, r);
-      px = X(n); py = Y(amt);
-      inkPts([[prevX, prevY], [px, prevY]], {
-        color: C.indigo, width: Math.max(1.7, 2.1 * fx()), jitter: 0.14, seed: 771 + n, alpha: a * 0.9
-      });
-      inkPts([[px, prevY], [px, py]], {
-        color: C.indigo, width: Math.max(1.7, 2.1 * fx()), jitter: 0.14, seed: 781 + n, alpha: a * 0.9
-      });
-      lmsDot(px, py, Math.max(2.0, 2.6 * fx()), C.indigo, a);
-      prevX = px; prevY = py;
-    }
-
-    /* 最初の 3 日の値（ねらいの説明） */
-    if (!play) {
-      var labels = [[1, 100], [2, 150], [3, 175]], j;
-      for (j = 0; j < labels.length; j++) {
-        if (labels[j][0] > upto) break;
-        text(String(labels[j][1]), X(labels[j][0]), Y(labels[j][1]) - as * 1.4, {
-          size: as, color: C.indigo, alpha: a * (upto >= labels[j][0] ? 0.95 : 0), maxWidth: W * 0.16
-        });
+    /* のこぎり波：毎朝 +100mg 飲んで垂直に上がり、1日かけて残存率 r 倍まで減衰する */
+    var dayProg = play ? XN : lmsCue(p, 0.04, 0.90) * XN;
+    var uptoFull = Math.min(XN, Math.floor(dayProg));
+    var dayFrac = play ? 1 : (dayProg - uptoFull);
+    var drawDays = play ? XN : Math.min(XN, uptoFull + (dayFrac > 0.001 ? 1 : 0));
+    var wavePts = [[X(0), Y(0)]], peakPts = [];
+    var dDay, dAmt, dValley, dMx, dVx, dK, dU, uEnd;
+    for (dDay = 1; dDay <= drawDays; dDay++) {
+      dAmt = lms2Amt(dDay, r);              /* 飲んだ直後の量（山） */
+      dValley = dAmt - 100;                 /* 飲む直前の残量（谷）= 前日の山 × r */
+      dMx = X(dDay - 1); dVx = X(dDay);
+      wavePts.push([dMx, Y(dValley)]);      /* 谷から垂直に立ち上がる */
+      wavePts.push([dMx, Y(dAmt)]);
+      peakPts.push([dMx, Y(dAmt)]);
+      uEnd = (!play && dDay > uptoFull) ? dayFrac : 1;
+      for (dK = 0; dK <= 6; dK++) {
+        dU = uEnd * dK / 6;
+        wavePts.push([dMx + (dVx - dMx) * dU, Y(dAmt * Math.pow(r, dU))]);
       }
     }
+    if (wavePts.length >= 2) {
+      inkPts(wavePts, {
+        color: C.indigo, width: Math.max(1.7, 2.1 * fx()), jitter: 0.14, seed: 771, alpha: a * 0.9
+      });
+    }
+    var pkI;
+    for (pkI = 0; pkI < peakPts.length; pkI++) {
+      lmsDot(peakPts[pkI][0], peakPts[pkI][1], Math.max(2.0, 2.6 * fx()), C.indigo, a);
+    }
 
+    /* 最初 3 日の山・谷の数値（半分抜けて、また 100 飲む） */
+    if (!play) {
+      var labDay, labAmt, labEndValley;
+      var fmtVal = function (v) { return (v % 1 === 0) ? String(Math.round(v)) : v.toFixed(1); };
+      for (labDay = 1; labDay <= 3 && labDay <= drawDays; labDay++) {
+        labAmt = lms2Amt(labDay, r);
+        labEndValley = labAmt * r;   /* その日の終わりに減った谷（山 × 残存率） */
+        text(fmtVal(labAmt), X(labDay - 1) + as * 0.45, Y(labAmt) - as * 0.9, {
+          size: as, align: 'left', weight: 700, color: C.indigo, alpha: a, maxWidth: W * 0.14
+        });
+        if (labDay <= uptoFull) {
+          text(fmtVal(labEndValley), X(labDay), Y(labEndValley) + as * 1.35, {
+            size: as, align: 'center', color: C.light, alpha: a, maxWidth: W * 0.14
+          });
+        }
+      }
+    }
     text('日数', bx1, byB + as * 1.5, { size: as, align: 'right', color: C.light, alpha: a, maxWidth: W * 0.2 });
 
     if (play) {
@@ -830,29 +863,83 @@
       size: as, color: C.light, alpha: a, maxWidth: W * 0.6
     });
 
-    /* 右：粗いメッシュの球 → 細かいメッシュの球 */
-    var lon = 4 + Math.round(t * 16), lat = 2 + Math.round(t * 8);
-    inkPts(lmsCirclePts(cx2, cy2, R2, 72), {
-      color: C.indigo, width: Math.max(1.4, 1.8 * fx()), jitter: 0.3, seed: 883, alpha: a * 0.9
-    });
-    /* 経線 */
-    for (i = 1; i < lon; i++) {
-      var phi = Math.PI * i / lon, pts = [];
-      for (j = 0; j <= 20; j++) {
-        var th = Math.PI * j / 20;
-        pts.push([cx2 + R2 * Math.sin(th) * Math.cos(phi), cy2 - R2 * Math.cos(th)]);
-      }
-      inkPts(pts, {
-        color: C.indigo, width: 1, jitter: 0.2, seed: 884 + i, alpha: a * (0.28 + t * 0.42)
-      });
+    /* 球メッシュ：粗い多面体 → なめらかな球（三角形ポリゴンで描く） */
+    var lon = 6 + Math.round(t * 14);
+    var lat = 3 + Math.round(t * 7);
+    var tiltX = 22 * Math.PI / 180;
+    var rotY = t * 0.4;
+    var cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
+    var cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    /* 球面座標 (th, phi) → 3D点 → Y軸回転 → X軸回転（傾き）→ 正射影 */
+    function sphPt(th, phi) {
+      var px0 = Math.sin(th) * Math.cos(phi);
+      var py0 = Math.cos(th);
+      var pz0 = Math.sin(th) * Math.sin(phi);
+      var px1 = px0 * cosY + pz0 * sinY;
+      var pz1 = -px0 * sinY + pz0 * cosY;
+      var py2 = py0 * cosX - pz1 * sinX;
+      var pz2 = py0 * sinX + pz1 * cosX;
+      return [cx2 + px1 * R2, cy2 - py2 * R2, pz2, px1, py2];
     }
-    /* 緯線 */
-    for (i = 1; i < lat; i++) {
-      var yv = cy2 - R2 * Math.cos(Math.PI * i / lat);
-      var half = R2 * Math.sin(Math.PI * i / lat);
-      inkPts([[cx2 - half, yv], [cx2 + half, yv]], {
-        color: C.indigo, width: 1, jitter: 0.2, seed: 891 + i, alpha: a * (0.28 + t * 0.42)
-      });
+    var grid = [], gi2, gj2;
+    for (gi2 = 0; gi2 <= lat; gi2++) {
+      var grow = [];
+      for (gj2 = 0; gj2 < lon; gj2++) {
+        grow.push(sphPt(Math.PI * gi2 / lat, LMS_TAU * gj2 / lon));
+      }
+      grid.push(grow);
+    }
+    /* 四角パッチを対角線で2枚の三角形へ分割（極周辺は1枚の三角形） */
+    var tris = [], ti2, tj2;
+    for (ti2 = 0; ti2 < lat; ti2++) {
+      for (tj2 = 0; tj2 < lon; tj2++) {
+        var tj3 = (tj2 + 1) % lon;
+        var q00 = grid[ti2][tj2], q01 = grid[ti2][tj3];
+        var q10 = grid[ti2 + 1][tj2], q11 = grid[ti2 + 1][tj3];
+        if (ti2 === 0) tris.push([q00, q11, q10]);
+        else if (ti2 === lat - 1) tris.push([q00, q01, q10]);
+        else { tris.push([q00, q01, q11]); tris.push([q00, q11, q10]); }
+      }
+    }
+    /* 正面を向く三角形だけを陰影付きで塗る（背面カリング＋z順ソート） */
+    var lx3 = -0.45, ly3 = 0.75, lz3 = 0.65;
+    var ll3 = Math.sqrt(lx3 * lx3 + ly3 * ly3 + lz3 * lz3);
+    lx3 /= ll3; ly3 /= ll3; lz3 /= ll3;
+    var front = [], triI, tri;
+    for (triI = 0; triI < tris.length; triI++) {
+      tri = tris[triI];
+      var ax3 = tri[0][3], ay3 = tri[0][4], az3 = tri[0][2];
+      var ex3 = tri[1][3] - ax3, ey3 = tri[1][4] - ay3, ez3 = tri[1][2] - az3;
+      var fx3 = tri[2][3] - ax3, fy3 = tri[2][4] - ay3, fz3 = tri[2][2] - az3;
+      var nx3 = ey3 * fz3 - ez3 * fy3;
+      var ny3 = ez3 * fx3 - ex3 * fz3;
+      var nz3 = ex3 * fy3 - ey3 * fx3;
+      var nl3 = Math.sqrt(nx3 * nx3 + ny3 * ny3 + nz3 * nz3) || 1;
+      nx3 /= nl3; ny3 /= nl3; nz3 /= nl3;
+      if (nz3 <= 0.02) continue;
+      var shade3 = clamp(nx3 * lx3 + ny3 * ly3 + nz3 * lz3, 0, 1);
+      front.push({ p: tri, sh: shade3, z: (tri[0][2] + tri[1][2] + tri[2][2]) / 3 });
+    }
+    front.sort(function (u, v) { return u.z - v.z; });
+    if (a > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.lineWidth = Math.max(0.7, 0.9 * fx());
+      ctx.strokeStyle = 'rgba(43,91,132,0.55)';
+      for (triI = 0; triI < front.length; triI++) {
+        tri = front[triI].p;
+        var sh3 = front[triI].sh;
+        ctx.fillStyle = 'rgba(' + Math.round(70 + 105 * sh3) + ',' +
+          Math.round(115 + 90 * sh3) + ',' + Math.round(155 + 75 * sh3) + ',0.92)';
+        ctx.beginPath();
+        ctx.moveTo(tri[0][0], tri[0][1]);
+        ctx.lineTo(tri[1][0], tri[1][1]);
+        ctx.lineTo(tri[2][0], tri[2][1]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
     }
     text('三角形を細かく → なめらかな曲面', cx2, cy2 + R2 + as * 1.9, {
       size: as, weight: 600, color: C.ink, alpha: a, maxWidth: W * 0.7
@@ -1153,7 +1240,7 @@
       tick: function (p, ms) { lmsSceneTick(2, 0, p, ms, T2_DUR[0]); }
     },
     {
-      id: 'lms2-play', unit: 'limit_std', scene: 2, dur: 16000, voiceAt: 0.25,
+      id: 'lms2-play', unit: 'limit_std', scene: 2, dur: 8200, voiceAt: 0.25,
       interactive: true, interactiveKind: 'lms_keep',
       speech: '一日たって体に残る割合をスライダーで動かして、お薬の上限がどれくらい劇的に変わるか確かめてみましょう。',
       enter: function () { lmsSceneEnter(2, 1); },
@@ -1173,7 +1260,7 @@
       tick: function (p, ms) { lmsSceneTick(3, 0, p, ms, T3_DUR[0]); }
     },
     {
-      id: 'lms3-play', unit: 'limit_std', scene: 3, dur: 14000, voiceAt: 0.25,
+      id: 'lms3-play', unit: 'limit_std', scene: 3, dur: 10800, voiceAt: 0.25,
       interactive: true, interactiveKind: 'lms_sides',
       speech: '正多角形の辺の数をスライダーで増やして、角張った形が円に近づき、円周率三・一四の正体が見えてくる様子を確かめてみましょう。',
       enter: function () { lmsSceneEnter(3, 1); },
