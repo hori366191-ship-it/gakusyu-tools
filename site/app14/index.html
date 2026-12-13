@@ -48604,7 +48604,7 @@ body.is-unit-select .controls{
     var gx1 = W * (narrow ? 0.94 : 0.94);
     var gyB = H * (narrow ? 0.88 : 0.80);
     var gyT = H * (narrow ? 0.62 : 0.30);
-    var vMax = 100, dMax = 50;
+    var vMax = 100, dMax = 56;
 
     function GX(v) { return gx0 + (v / vMax) * (gx1 - gx0); }
     function GY(d) { return gyB - clamp(d / dMax, 0, 1) * (gyB - gyT); }
@@ -48666,7 +48666,7 @@ body.is-unit-select .controls{
       var cp = [], k, uu;
       for (k = 0; k <= 48; k++) {
         uu = k / 48 * cv;
-        cp.push([GX(uu * vMax), GY(0.005 * (uu * vMax) * (uu * vMax))]);
+        var vv = uu * vMax; cp.push([GX(vv), GY(vv * vv / 180)]);
       }
       if (cp.length > 1) {
         inkPts(cp, { color: C.indigo, width: Math.max(1.9, 2.2 * fx()), jitter: 0.2, seed: 1403, alpha: a });
