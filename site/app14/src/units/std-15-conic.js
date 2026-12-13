@@ -273,7 +273,7 @@
   function cnsResetAll() {
     var i;
     for (i = 1; i <= 5; i++) { S['cns' + i + 'A'] = 0; S['cns' + i + 'AT'] = 0; }
-    S.cnsCone = 15;
+    S.cnsCone = 30;
     S.cnsTD = 1.2;
     cns1Reset();
     cns2Reset();
@@ -451,7 +451,9 @@
   function cnsDrawCone(g, deg, a, opt) {
     if (a <= 0.01) return;
     opt = opt || {};
-    var f = fx(), cx = g.cx, cy = g.cy, R = g.R, HH = g.HH;
+    var f = fx(), cx = g.cx, cy = g.cy;
+    /* 極小計測の瞬間（W=H=1等）でも ctx.ellipse が IndexSizeError にならない下限ガード */
+    var R = Math.max(1, g.R), HH = Math.max(1, g.HH);
     var lw = Math.max(1.3, 1.7 * f);
     var al = clamp(deg, 0, 90) * Math.PI / 180;
 
@@ -479,12 +481,20 @@
     csLine(cx, cy - HH * 1.2, cx, cy + HH * 1.2, a * 0.30,
       { width: 1, dash: [4, 6], seed: 305, jitter: 0 });
 
-    /* 切断線（朱）：切断面の角度をそのまま線の傾きにする */
+    /* 切断線（朱）：切断面の角度をそのまま線の傾きにする。
+       線・帯とも円錐の外接矩形（＋帯の厚み分）の内側に収め、上端へ飛び出させない */
     var py = cy - HH * 0.42;
     var dx = Math.cos(al), dy = -Math.sin(al);
     var hw = (g.leftW || W * 0.44) * 0.46;
     var vh = (g.bottom || H) * 0.46;
+    var band = Math.max(3, R * 0.13);
     var L = Math.min(hw / Math.max(0.18, Math.abs(dx)), vh / Math.max(0.18, Math.abs(dy)));
+    var topLimC = Math.max((g.top != null ? g.top : H * 0.05) + band + 2, cy - HH * 1.12);
+    var botLimC = Math.min(cy + HH * 1.12, (g.bottom != null ? g.bottom : cy + HH * 1.12) - band);
+    if (dx > 0.001) L = Math.min(L, (R * 1.28) / dx);
+    if (dx < -0.001) L = Math.min(L, (R * 1.28) / -dx);
+    if (dy < -0.001) L = Math.min(L, Math.max(1, py - topLimC) / -dy);
+    if (dy > 0.001) L = Math.min(L, Math.max(1, botLimC - py) / dy);
     var hit45 = Math.round(deg) === 45;
 
     /* 切断面の薄い帯（断面がのっている平面） */
@@ -509,10 +519,7 @@
     if (hit45) {
       csGlow(cx + dx * L * 0.62, py + dy * L * 0.62, Math.max(3, 4 * f), C.verm, a);
     }
-    /* 円錐の壁（45°）の目安線 */
-    csLine(cx + R, cy - HH, cx + R * 0.34, cy - HH * 0.66, a * 0.5, {
-      color: C.verm, width: Math.max(1, 1.1 * f), dash: [4, 5], seed: 312
-    });
+    /* 円錐の壁（45°）の目安の浮遊破線は出さない（45° のときは切断線自体が壁と平行） */
   }
 
   /* 断面パネル（右側）：曲線＋角度＋形のバッジ */
@@ -521,10 +528,17 @@
     var k = cnsConeKind(deg);
     var col = k === 1 ? C.ink : (k === 2 ? C.ink : (k === 3 ? C.verm : C.indigo));
     var shape = cnsSectionShape(deg);
-    cnsFitDraw(shape.lists, box, a, {
+    /* 曲線はカード枠の内側へクリップし、上下端が枠を突き抜けないようにする */
+    ctx.save();
+    roundRectPath(box.cx - box.w / 2 - 4, box.cy - box.h / 2 - 4, box.w + 8, box.h + 8, 10);
+    ctx.clip();
+    cnsFitDraw(shape.lists, {
+      cx: box.cx, cy: box.cy, w: Math.max(10, box.w - 14), h: Math.max(10, box.h - 14)
+    }, a, {
       color: col,
       width: Math.max(1.7, (k === 3 ? 2.9 : 2.2) * fx())
     });
+    ctx.restore();
     /* 断面パネルの枠 */
     ctx.save();
     ctx.globalAlpha = a * 0.18;
@@ -538,13 +552,13 @@
     if (showBadge == null || showBadge) {
       var bw = Math.min(box.w * 1.18, W * 0.30);
       var bh = Math.max(22, csVal() * 1.9);
-      csChip(box.cx, box.cy - box.h / 2 - 20, bw, bh, cnsConeLabel(deg), a, {
+      csChip(box.cx, box.cy - box.h / 2 - (csNarrow() ? 15 : 20), bw, bh, cnsConeLabel(deg), a, {
         color: k === 3 ? C.verm : (k === 4 ? C.indigo : C.ink),
         stroke: k === 3 ? 'rgba(217,78,65,.75)' : 'rgba(34,34,34,.34)',
         size: Math.max(11, Math.min(csVal(), bw / 7.2))
       });
     }
-    text('切る角度 ' + Math.round(deg) + '°', box.cx, box.cy + box.h / 2 + 18, {
+    text('切る角度 ' + Math.round(deg) + '°', box.cx, box.cy + box.h / 2 + (csNarrow() ? 11 : 18), {
       size: csNote(), weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: box.w * 1.3
     });
   }
@@ -567,22 +581,22 @@
   function cns1Geo() {
     var narrow = csNarrow();
     var reserve = csReserve();
-    var top = H * (narrow ? 0.20 : 0.18);
-    var bottom = H - reserve - Math.max(24, H * 0.105);
+    var top = H * (narrow ? 0.34 : 0.18);
+    var bottom = H - reserve - Math.max(30, H * (narrow ? 0.165 : 0.105));
     var leftW = W * (narrow ? 0.52 : 0.44);
     var cx = leftW * 0.5;
     var cy = (top + bottom) * 0.5;
-    var R = Math.min(leftW * 0.32, (bottom - top) * 0.25);
-    var HH = R * 1.45;
+    var R = Math.min(leftW * (narrow ? 0.27 : 0.32), (bottom - top) * (narrow ? 0.22 : 0.25));
+    var HH = R * (narrow ? 1.38 : 1.45);
     var rc = narrow ? W * 0.775 : W * 0.72;
     var bw = W * (narrow ? 0.40 : 0.34);
-    var bh = (bottom - top) * 0.50;
+    var bh = (bottom - top) * (narrow ? 0.38 : 0.50);
     return {
       narrow: narrow, top: top, bottom: bottom, leftW: leftW,
       cx: cx, cy: cy, R: R, HH: HH,
       bot: H - reserve - Math.max(12, H * 0.03),
       rightCx: rc, rightCy: cy,
-      sect: { cx: rc, cy: cy + (bottom - top) * 0.02, w: bw * 0.96, h: bh }
+      sect: { cx: rc, cy: cy + (bottom - top) * (narrow ? -0.01 : 0.02), w: bw * 0.96, h: bh }
     };
   }
 
@@ -661,14 +675,15 @@
           size: Math.max(10.5, Math.min(csVal(), cw / (names[i].length + 1.6)))
         });
     }
-    csTopStrip(['45° は円錐の壁と平行 ― ここだけ「放物線」'],
-      a * csCue(p, 0.52, 0.78), Math.max(hb + csVal() * 0.5, H * 0.155));
+    csTopStrip([g.narrow ? '45°＝壁と平行（ここだけ放物線）' : '45° は円錐の壁と平行 ― ここだけ「放物線」'],
+      a * csCue(p, 0.52, 0.78),
+      g.narrow ? hb + csNote() * 0.35 : Math.max(hb + csVal() * 0.5, H * 0.155));
   }
 
   function cns1PlayDraw(a) {
     var g = cns1Geo();
     csHeading('角度を動かして、4兄弟の切り替わりを見よう', a * 0.95, H * 0.055);
-    var deg = clamp(S.cnsCone == null ? 15 : S.cnsCone, 0, 90);
+    var deg = clamp(S.cnsCone == null ? 30 : S.cnsCone, 0, 90);
     cnsDrawCone(g, deg, a, {});
     cnsDrawSectionPanel(g, deg, a, true);
 
@@ -884,13 +899,15 @@
     csGlow(f2[0], f2[1], sp * (1 + receive * 0.5), C.verm, a * (0.5 + receive * 0.5));
     csDot(f2[0], f2[1], Math.max(3.2, 4.2 * f), C.verm, a);
 
+    /* 文字は楕円の下側の空きへ置き、輪郭線・赤線と重ねない */
+    var belowY = cy + bPx + csNote() * 1.35;
     if (mode === 0) {
-      text('もしもし…', f1[0], f1[1] + csNote() * 2.1, {
-        size: csNote(), weight: 700, alpha: a, color: C.light, maxWidth: aPx * 0.9
+      text('もしもし…', f1[0], belowY, {
+        size: csNote(), weight: 700, alpha: a, color: C.light, maxWidth: cPx * 1.9
       });
-      text('はっきり聞こえる！', f2[0], f2[1] + csNote() * 2.1, {
+      text('はっきり聞こえる！', f2[0], belowY, {
         size: csNote(), weight: 700, alpha: a * (0.4 + receive * 0.6),
-        color: C.verm, maxWidth: aPx * 0.9
+        color: C.verm, maxWidth: cPx * 1.9
       });
     } else {
       /* 結石（右の焦点）と破砕の光 */
@@ -905,12 +922,12 @@
             f2[0] + Math.cos(ang) * len * 1.5, f2[1] + Math.sin(ang) * len * 1.5,
             a * burst, { color: C.verm, width: Math.max(1.3, 1.7 * f), seed: 570 + j });
         }
-        text('パリン！', f2[0], f2[1] - csNote() * 2.2, {
-          size: csNote(), weight: 700, alpha: a * burst, color: C.verm, maxWidth: 70
+        text('パリン！', f2[0], belowY, {
+          size: csNote(), weight: 700, alpha: a * burst, color: C.verm, maxWidth: cPx * 1.75
         });
       }
-      text('弱い衝撃波を出す', f1[0], f1[1] + csNote() * 2.1, {
-        size: csNote(), weight: 700, alpha: a, color: C.light, maxWidth: aPx * 1.1
+      text('弱い衝撃波を出す', f1[0], belowY, {
+        size: csNote(), weight: 700, alpha: a, color: C.light, maxWidth: cPx * 1.75
       });
     }
   }
@@ -920,23 +937,40 @@
     var hb = csHeading('焦点の波は、必ずもう一方の焦点へ集まる', a * 0.95, H * 0.055);
     var top = Math.max(hb + H * 0.035, H * 0.19);
     var bottom = H - Math.max(26, H * 0.085);
-    var mid = (top + bottom) * 0.5;
-    var band = csNote() * 2.6;          /* 2枚の図のあいだの見出し帯 */
-    var h1 = Math.max(20, (mid - band * 0.5 - top) * 0.5);
-    var h2 = Math.max(20, (bottom - (mid + band * 0.5)) * 0.5);
-    var cx = W * 0.5;
-    /* 楕円の半高は 0.8a なので、a を帯の内側に収める */
-    var aPx = Math.min(W * (narrow ? 0.40 : 0.30), h1);
-    var aPx2 = Math.min(aPx, h2);
+    var note = csNote();
+    /* PC・スマホとも左右2列（左：ささやき回廊／右：結石破砕）。楕円の下に
+       文字行を2行分あけ、見出しと楕円・文字が重ならないよう配分する */
+    var titleH = note * (narrow ? 3.4 : 2.5);
+    var labelH = note * 3.3;
+    var availH = Math.max(40, bottom - top - titleH - labelH);
+    var colW = W * 0.5;
+    var aPx = Math.min(colW * 0.40, availH / 1.6);
+    aPx = Math.max(28, aPx);
+    var blockH = aPx * 1.6 + labelH;
+    var cy = top + titleH + Math.max(0, (availH - blockH) * 0.5) + aPx * 0.8;
+    var cxL = W * 0.25, cxR = W * 0.75;
 
-    cns2ReflectPanel(cx, top + h1, aPx, aPx * 0.60, p, a, 0);
-    text('ささやき回廊', cx, mid - band * 0.16, {
-      size: csNote(), weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: W * 0.9
-    });
-    cns2ReflectPanel(cx, mid + band * 0.5 + h2, aPx2, aPx2 * 0.60, p, a, 1);
-    text('結石破砕（メスを使わず、石だけに力を集める）', cx, bottom + csNote() * 1.15, {
-      size: csNote(), weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: W * 0.94
-    });
+    if (narrow) {
+      text('ささやき回廊', cxL, top + note * 0.9, {
+        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+      });
+      text('結石破砕', cxR, top + note * 0.9, {
+        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+      });
+      text('メスを使わず、石だけに力を集める', cxR, top + note * 2.2, {
+        size: note, alpha: a * 0.85, color: C.light, maxWidth: colW * 0.94
+      });
+    } else {
+      text('ささやき回廊', cxL, top + note * 0.85, {
+        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+      });
+      text('結石破砕（メスを使わず、石だけに力を集める）', cxR, top + note * 0.85, {
+        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.94
+      });
+    }
+
+    cns2ReflectPanel(cxL, cy, aPx, aPx * 0.60, p, a, 0);
+    cns2ReflectPanel(cxR, cy, aPx, aPx * 0.60, p, a, 1);
   }
 
   function cns2Draw(a) {
@@ -970,6 +1004,25 @@
       pts.push([vx + y * y / (4 * pPx), vy - y]);
     }
     return pts;
+  }
+
+  /* 光線の途中点に進行方向の小さな矢じりを付ける（先端が進行方向を向く） */
+  function cnsRayArrow(x1, y1, x2, y2, frac, color, a) {
+    if (a <= 0.01) return;
+    var dx = x2 - x1, dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (!(len > 8)) return;
+    var ux = dx / len, uy = dy / len;
+    var px = x1 + dx * frac, py = y1 + dy * frac;
+    var s = Math.max(5, Math.min(9, len * 0.16));
+    var bx = px - ux * s, by = py - uy * s;
+    var wx = -uy * s * 0.62, wy = ux * s * 0.62;
+    csLine(px, py, bx + wx, by + wy, a, {
+      color: color, width: Math.max(1.2, 1.5 * fx()), seed: 690, jitter: 0.05
+    });
+    csLine(px, py, bx - wx, by - wy, a, {
+      color: color, width: Math.max(1.2, 1.5 * fx()), seed: 691, jitter: 0.05
+    });
   }
 
   function cns3DishDraw(a, p) {
@@ -1045,10 +1098,16 @@
         csLine(xStart, cy - yy, lerp(xStart, xHit, t), cy - yy, a * rayA * 0.85, {
           color: C.indigo, width: Math.max(1.1, 1.4 * f), seed: 611 + i2, dash: [6, 4]
         });
+        if (t > 0.35) {
+          cnsRayArrow(xStart, cy - yy, xHit, cy - yy, t * 0.45, C.indigo, a * rayA);
+        }
         var tt = csCue(p, 0.58 + i2 * 0.03, 0.86 + i2 * 0.03);
         if (tt > 0.01) {
           csLine(xHit, cy - yy, lerp(xHit, F1[0], tt), lerp(cy - yy, F1[1], tt),
             a * rayA, { color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 621 + i2 });
+          if (tt > 0.35) {
+            cnsRayArrow(xHit, cy - yy, F1[0], F1[1], tt * 0.5, C.verm, a * rayA);
+          }
         }
       }
     }
@@ -1085,21 +1144,33 @@
         csLine(W * 0.93, cy - yy, lerp(W * 0.93, xHit, tt), cy - yy, a * 0.7, {
           color: C.indigo, width: Math.max(1.1, 1.4 * f), seed: 641 + i, dash: [6, 4]
         });
+        if (tt > 0.35) {
+          cnsRayArrow(W * 0.93, cy - yy, xHit, cy - yy, tt * 0.45, C.indigo, a * 0.7);
+        }
         if (tt > 0.5) {
           var u = csCue(t, 0.55 + i * 0.05, 0.9 + i * 0.05);
           csLine(xHit, cy - yy, lerp(xHit, F[0], u), lerp(cy - yy, F[1], u), a * 0.9, {
             color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 651 + i
           });
+          if (u > 0.35) {
+            cnsRayArrow(xHit, cy - yy, F[0], F[1], u * 0.5, C.verm, a * 0.9);
+          }
         }
       } else {
         csLine(F[0], F[1], lerp(F[0], xHit, tt), lerp(F[1], cy - yy, tt), a * 0.9, {
           color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 661 + i
         });
+        if (tt > 0.35) {
+          cnsRayArrow(F[0], F[1], xHit, cy - yy, tt * 0.5, C.verm, a * 0.9);
+        }
         if (tt > 0.5) {
           var u2 = csCue(t, 0.55 + i * 0.05, 0.92 + i * 0.05);
           csLine(xHit, cy - yy, lerp(xHit, W * 0.93, u2), cy - yy, a * 0.85, {
             color: C.indigo, width: Math.max(1.2, 1.5 * f), seed: 671 + i
           });
+          if (u2 > 0.35) {
+            cnsRayArrow(xHit, cy - yy, W * 0.93, cy - yy, u2 * 0.5, C.indigo, a * 0.85);
+          }
         }
       }
     }
@@ -1189,6 +1260,64 @@
     return csHyperPts(p1, p2, d, Math.max(0.18, t), 26);
   }
 
+  /* 発信源 T を厳密に通る双曲線の枝：
+     d = |T-f1|-|T-f2|、a=|d|/2、c=|f2-f1|/2、中心=2焦点の中点、軸方向=u。
+     (side*a*cosh(t), b*sinh(t)) を軸方向へ回転・平行移動して描く。
+     T に対応する tT を必ず点列に含め、両側へ span だけ伸ばす（枠外なら縮める）。 */
+  function cnsHyperThrough(f1, f2, T, top, bottom, margin) {
+    var m = margin == null ? 12 : margin;
+    var dx = f2[0] - f1[0], dy = f2[1] - f1[1];
+    var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / dist, uy = dy / dist;
+    var vx = -uy, vy = ux;
+    var mx = (f1[0] + f2[0]) * 0.5, my = (f1[1] + f2[1]) * 0.5;
+    var c = dist / 2;
+    var d = csDist(T[0], T[1], f1[0], f1[1]) - csDist(T[0], T[1], f2[0], f2[1]);
+    var a = Math.min(Math.abs(d) / 2, c * 0.985);
+    if (!(a > 0.5)) return [];
+    var b = Math.sqrt(Math.max(1e-6, c * c - a * a));
+    var side = d >= 0 ? 1 : -1;
+    var relX = T[0] - mx, relY = T[1] - my;
+    var yT = relX * vx + relY * vy;
+    var tT = csAsinh(clamp(yT / b, -3, 3));
+    var ptAt = function (t) {
+      var X = side * a * Math.cosh(t);
+      var Y = b * Math.sinh(t);
+      return [mx + ux * X + vx * Y, my + uy * X + vy * Y];
+    };
+    var inFrame = function (p) {
+      return isFinite(p[0]) && isFinite(p[1]) &&
+        p[0] >= m && p[0] <= W - m && p[1] >= top && p[1] <= bottom;
+    };
+    var segOk = function (t1, t2) {
+      var k, t;
+      for (k = 0; k <= 10; k++) {
+        t = t1 + (t2 - t1) * k / 10;
+        if (!inFrame(ptAt(t))) return false;
+      }
+      return true;
+    };
+    /* T から両方向へ、枠内に収まる限りいっぱいに伸ばす */
+    var tLo = tT, tHi = tT, guard, nt;
+    for (guard = 0; guard < 40; guard++) {
+      nt = tLo - 0.08;
+      if (!segOk(nt, tLo)) break;
+      tLo = nt;
+    }
+    for (guard = 0; guard < 40; guard++) {
+      nt = tHi + 0.08;
+      if (!segOk(tHi, nt)) break;
+      tHi = nt;
+    }
+    var n = 48, ts = [], i, t;
+    for (i = 0; i <= n; i++) ts.push(tLo + (tHi - tLo) * i / n);
+    ts.push(tT);
+    ts.sort(function (p, q) { return p - q; });
+    var pts = [];
+    for (i = 0; i < ts.length; i++) pts.push(ptAt(ts[i]));
+    return pts;
+  }
+
   /* 観測点（受信局）のマーク */
   function cns4Station(x, y, label, a, col, f) {
     var r = Math.max(3.2, 4.4 * f);
@@ -1213,12 +1342,17 @@
     var cx = W * 0.5;
     var half = W * (narrow ? 0.30 : 0.27);
     var A = [cx - half, cy], B = [cx + half, cy];
-    var S0 = [cx + half * 0.22, cy - H * (narrow ? 0.22 : 0.20)];
+    /* 距離差の比率を見やすく誇張した双曲線（A 側の枝）上に雷を置く。
+       a = 0.58c とすると b が小さくなり、頂点から上下へはっきりカーブする */
+    var aDraw = half * 0.58;
+    var bDraw = Math.sqrt(Math.max(1, half * half - aDraw * aDraw));
+    var sY = cy - Math.min(H * (narrow ? 0.22 : 0.20), half * 0.72);
+    var sX = aDraw * Math.sqrt(1 + Math.pow((sY - cy) / bDraw, 2));
+    var S0 = [cx - sX, sY];
     var stA = a * csCue(p, 0.02, 0.20);
     var boltA = a * csCue(p, 0.10, 0.26);
     var wave = csCue(p, 0.16, 0.46);
     var hypA = csCue(p, 0.42, 0.78);
-    var dPx = csDist(S0[0], S0[1], B[0], B[1]) - csDist(S0[0], S0[1], A[0], A[1]);
 
     /* 波紋（発信源から） */
     if (wave > 0.01) {
@@ -1237,13 +1371,12 @@
       }
     }
 
-    /* 双曲線（A 側を囲む枝） */
+    /* 双曲線（A 側の枝）：下部説明文より上でクリップし、左端は A さんの内側に収める */
     if (hypA > 0.01) {
       var topLim = Math.max(hb + H * 0.03, H * 0.19);
-      var botLim = H * 0.88;
-      var tMax = cnsHyperTFor(A, B, -dPx, topLim, botLim, 12);
-      csPoly(csHyperFit(A, B, -dPx, topLim, botLim, 12), a * hypA, {
-        color: C.verm, width: Math.max(2.0, 2.6 * f), seed: 701, jitter: 0.2
+      var botLim = H * 0.905 - csNote() * 3.4;
+      csPoly(csHyperFit(A, B, -2 * aDraw, topLim, botLim, A[0] + half * 0.18), a * hypA, {
+        color: C.verm, width: Math.max(2.0, 2.6 * f), seed: 701, jitter: 0.15
       });
     }
 
@@ -1255,16 +1388,30 @@
       });
     }
 
-    /* 雷（発信源） */
+    /* 雷（発信源）：ギザギザの稲妻マーク（⚡）を塗りで描く */
     if (boltA > 0.01) {
-      var j, ang, len;
-      for (j = 0; j < 6; j++) {
-        ang = -Math.PI * 0.5 + j * 0.5 - 1.25;
-        len = Math.max(9, 13 * f) * boltA;
-        csLine(S0[0], S0[1], S0[0] + Math.cos(ang) * len, S0[1] + Math.sin(ang) * len,
-          a * boltA, { color: C.verm, width: Math.max(1.3, 1.7 * f), seed: 710 + j });
+      var bs = Math.max(13, 19 * f) * boltA;
+      var boltPts = [
+        [0.30, -0.62], [-0.34, 0.10], [-0.04, 0.10],
+        [-0.26, 0.62], [0.38, -0.14], [0.06, -0.14]
+      ];
+      var j;
+      ctx.save();
+      ctx.globalAlpha = a * boltA;
+      ctx.fillStyle = C.verm;
+      ctx.strokeStyle = 'rgba(146,38,28,0.9)';
+      ctx.lineWidth = Math.max(1, 1.3 * f);
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (j = 0; j < boltPts.length; j++) {
+        var bx2 = S0[0] + boltPts[j][0] * bs;
+        var by2 = S0[1] + boltPts[j][1] * bs;
+        if (j === 0) ctx.moveTo(bx2, by2); else ctx.lineTo(bx2, by2);
       }
-      csDot(S0[0], S0[1], Math.max(3.4, 4.4 * f), C.verm, a * boltA);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
       text('雷', S0[0] + csNote() * 2.6, S0[1] - csNote() * 1.6, {
         size: csNote(), weight: 700, alpha: a * boltA, color: C.verm, maxWidth: 40
       });
@@ -1339,28 +1486,28 @@
     var hb = csHeading('観測点を3つにすると、1点で確定する', a * 0.95, H * 0.055);
     var cx = W * 0.5;
     var top = Math.max(hb + H * 0.05, H * 0.22);
-    var bottom = H * 0.88;
+    var bottom = H * (narrow ? 0.84 : 0.88);
     var cy = (top + bottom) * 0.5;
     var half = Math.min(W * (narrow ? 0.30 : 0.26), H * 0.30);
     var A = [cx - half, cy - H * 0.03];
     var B = [cx + half, cy - H * 0.03];
-    var C = [cx, cy + Math.min(H * 0.22, half * 0.86)];
-    var S0 = [cx - half * 0.10, cy - Math.min(H * 0.20, half * 1.15)];
+    var C = [cx, cy + (narrow ? Math.min(H * 0.155, half * 0.68) : Math.min(H * 0.22, half * 0.86))];
+    var S0 = [cx - half * 0.45, cy - Math.min(H * 0.20, half * 1.15)];
     var app1 = csCue(p, 0.06, 0.40);
     var app2 = csCue(p, 0.36, 0.66);
     var lock = csCue(p, 0.64, 0.86);
 
-    var dAB = csDist(S0[0], S0[1], A[0], A[1]) - csDist(S0[0], S0[1], B[0], B[1]);
-    var dBC = csDist(S0[0], S0[1], B[0], B[1]) - csDist(S0[0], S0[1], C[0], C[1]);
-
+    /* T（発信源）を厳密に通る2本の双曲線：A-B の距離差と B-C の距離差。
+       どちらも媒介変数の点列に tT を含むため、T でピタッと交差する。 */
+    var clipBot = bottom - 4;
     if (app1 > 0.01) {
-      csPoly(csHyperFit(A, B, dAB, top, bottom, 12), a * app1, {
-        color: C.indigo, width: Math.max(1.8, 2.3 * f), seed: 741, jitter: 0.2
+      csPoly(cnsHyperThrough(A, B, S0, top, clipBot, 12), a * app1, {
+        color: C.indigo, width: Math.max(1.8, 2.3 * f), seed: 741, jitter: 0.08
       });
     }
     if (app2 > 0.01) {
-      csPoly(csHyperFit(B, C, dBC, top, bottom, 12), a * app2, {
-        color: '#D98A2B', width: Math.max(1.8, 2.3 * f), seed: 742, jitter: 0.2
+      csPoly(cnsHyperThrough(B, C, S0, top, clipBot, 12), a * app2, {
+        color: '#D98A2B', width: Math.max(1.8, 2.3 * f), seed: 742, jitter: 0.08
       });
     }
 
@@ -1386,7 +1533,7 @@
     }
 
     text(lock > 0.4 ? '★ 発信源ここ！（座標特定）' : '二本の双曲線の交点を探そう',
-      cx, bottom + csNote() * 1.2, {
+      cx, narrow ? H * 0.935 : bottom + csNote() * 1.2, {
         size: lock > 0.4 ? csVal() : csNote(), weight: 700,
         alpha: a * csCue(p, 0.20, 0.5), color: lock > 0.4 ? C.verm : C.ink,
         maxWidth: W * 0.94
@@ -1436,86 +1583,133 @@
     });
   }
 
-  /* 大型望遠鏡（放物面鏡＋双曲面小鏡）のミニ図 */
+  /* 大型望遠鏡（カセグレン式）：主鏡（中央に穴）→ 手前の副鏡で折り返し →
+     主鏡の穴を通って左後方の接眼レンズへ集まる正しい光路 */
   function cns5Telescope(x0, y0, w, h, a, p) {
     if (a <= 0.01) return;
     var f = fx();
-    var cy = y0 + h * 0.52;
-    var pPx = Math.max(8, h * 0.16);
-    var vx = x0 + w * 0.16;
-    var yMax = Math.min(h * 0.42, Math.sqrt(Math.max(1, (x0 + w * 0.94 - vx) * 4 * pPx)));
-    csPoly(cnsParaPts(vx, cy, pPx, yMax, 80), a * 0.95, {
+    var narrow = csNarrow();
+    var cy = y0 + h * (narrow ? 0.42 : 0.44);
+    var pPx = Math.max(10, w * 0.30);
+    var vx = x0 + w * 0.30;
+    var yMax = Math.min(h * (narrow ? 0.30 : 0.36), Math.sqrt(Math.max(1, (x0 + w * 0.94 - vx) * 4 * pPx)));
+    var holeY = Math.max(5, h * 0.075);
+    var F = [vx + pPx, cy];
+    /* 副鏡は主鏡の焦点より手前（光軸上）。主鏡へ向かう光が折り返す面は
+       主鏡側（左）へ凸にする */
+    var mx = vx + pPx * 0.42;
+    var i, yy, xHit, frac, secX, secY, rSec, bulge, secPts, ptsUp, ptsDn, u2;
+
+    /* 入射光が副鏡面に当たる高さから副鏡の大きさを決める */
+    rSec = 0;
+    for (i = 0; i < 4; i++) {
+      yy = [-0.72, -0.50, 0.50, 0.72][i] * yMax;
+      xHit = vx + yy * yy / (4 * pPx);
+      frac = (F[0] - mx) / Math.max(1, F[0] - xHit);
+      secY = yy * frac;
+      if (Math.abs(secY) > rSec) rSec = Math.abs(secY);
+    }
+    rSec = Math.min(h * 0.30, rSec * 1.08 + 3);
+    bulge = Math.max(4, rSec * 0.38);
+
+    /* 主鏡：中央の小さな穴を避けて上下2つの弧で描く */
+    ptsUp = [];
+    ptsDn = [];
+    for (i = 0; i <= 80; i++) {
+      yy = -yMax + (2 * yMax) * i / 80;
+      if (Math.abs(yy) < holeY) continue;
+      u2 = [vx + yy * yy / (4 * pPx), cy - yy];
+      if (yy < 0) ptsUp.push(u2); else ptsDn.push(u2);
+    }
+    csPoly(ptsUp, a * 0.95, {
       color: C.ink, width: Math.max(1.5, 1.9 * f), seed: 801
     });
-    var F = [vx + pPx, cy];
-    /* 双曲面の小鏡（焦点の手前） */
-    var mx = F[0] - Math.max(8, pPx * 0.55);
-    csArc(mx, cy, Math.max(6, h * 0.10), Math.PI * 0.62, Math.PI * 1.38, C.indigo, a, Math.max(1.4, 1.8 * f));
-    /* 光路 */
-    var i, yy;
-    for (i = 0; i < 4; i++) {
-      yy = (-0.66 + i * 0.44) * yMax;
-      csLine(x0 + w * 0.95, cy - yy, vx + yy * yy / (4 * pPx), cy - yy,
-        a * 0.45, { color: C.light, width: 1, seed: 810 + i, dash: [5, 5] });
-      csLine(vx + yy * yy / (4 * pPx), cy - yy, mx, cy - yy * 0.28,
-        a * 0.55, { color: C.indigo, width: Math.max(1, 1.3 * f), seed: 820 + i });
+    csPoly(ptsDn, a * 0.95, {
+      color: C.ink, width: Math.max(1.5, 1.9 * f), seed: 802
+    });
+
+    /* 双曲面小鏡（副鏡）：左へ凸の小さな弧。支柱で光軸に支える */
+    secPts = [];
+    for (i = 0; i <= 24; i++) {
+      yy = -rSec + (2 * rSec) * i / 24;
+      secPts.push([mx - bulge * Math.sqrt(Math.max(0, 1 - (yy / rSec) * (yy / rSec))), cy - yy]);
     }
-    csLine(mx, cy, x0 + w * 0.06, cy + h * 0.30, a * 0.7, {
-      color: C.verm, width: Math.max(1.2, 1.6 * f), seed: 830
+    csPoly(secPts, a * 0.95, {
+      color: C.indigo, width: Math.max(1.5, 1.9 * f), seed: 803
     });
-    csDot(x0 + w * 0.06, cy + h * 0.30, Math.max(2.4, 3.2 * f), C.verm, a);
-    text('放物面鏡', vx + w * 0.10, cy + yMax * 0.98, {
-      size: csNote(), alpha: a * 0.9, color: C.ink, maxWidth: w * 0.4
+    csLine(mx + bulge * 0.4, cy - rSec, mx + bulge * 0.4, cy + rSec, a * 0.35, {
+      color: C.indigo, width: 1, seed: 804, dash: [3, 4]
     });
-    text('双曲面小鏡', mx + csNote() * 2.2, cy - h * 0.22, {
-      size: csNote(), alpha: a * 0.9, color: C.indigo, maxWidth: w * 0.42
+
+    /* 接眼レンズ（主鏡の左後方・光軸上） */
+    var E = [vx - w * 0.17, cy];
+    ctx.save();
+    ctx.globalAlpha = a * 0.95;
+    ctx.strokeStyle = C.verm;
+    ctx.lineWidth = Math.max(1.2, 1.6 * f);
+    ctx.beginPath();
+    ctx.ellipse(E[0], E[1], Math.max(3.5, 5 * f), Math.max(7, h * 0.085), 0, 0, CNS_TAU);
+    ctx.stroke();
+    ctx.restore();
+    csDot(E[0], E[1], Math.max(2.4, 3.2 * f), C.verm, a);
+
+    /* 光路：右から平行光 → 主鏡 → 副鏡で左向きに折り返し → 穴 → 接眼レンズ */
+    for (i = 0; i < 4; i++) {
+      yy = [-0.72, -0.50, 0.50, 0.72][i] * yMax;
+      xHit = vx + yy * yy / (4 * pPx);
+      frac = (F[0] - mx) / Math.max(1, F[0] - xHit);
+      secY = yy * frac;
+      secX = mx - bulge * Math.sqrt(Math.max(0, 1 - (secY / rSec) * (secY / rSec)));
+      csLine(x0 + w * 0.97, cy - yy, xHit, cy - yy,
+        a * 0.5, { color: C.light, width: 1, seed: 810 + i, dash: [5, 5] });
+      csLine(xHit, cy - yy, secX, cy - secY,
+        a * 0.65, { color: C.indigo, width: Math.max(1, 1.3 * f), seed: 820 + i });
+      csLine(secX, cy - secY, E[0], E[1],
+        a * 0.75, { color: C.verm, width: Math.max(1.1, 1.4 * f), seed: 830 + i });
+    }
+
+    /* ラベル：鏡・光路と重ならない位置に分ける */
+    text('放物面鏡', vx + w * (narrow ? 0.05 : 0.07),
+      cy + yMax + csNote() * (narrow ? 0.85 : 1.1), {
+      size: csNote(), alpha: a * 0.95, color: C.ink, maxWidth: w * 0.34
     });
-    text('接眼レンズ', x0 + w * 0.02, cy + h * 0.42, {
-      size: csNote(), alpha: a * 0.9, color: C.verm, maxWidth: w * 0.36, align: 'left'
+    text('双曲面小鏡', mx + bulge + csNote() * 2.6, cy - rSec - csNote() * 0.7, {
+      size: csNote(), alpha: a * 0.95, color: C.indigo, maxWidth: w * 0.40, align: 'left'
+    });
+    text('接眼レンズ', E[0], cy + (narrow ? Math.max(12, h * 0.22) : h * 0.20), {
+      size: csNote(), alpha: a * 0.95, color: C.verm, maxWidth: w * 0.34
     });
   }
 
   function cns5WrapDraw(a, p) {
     var narrow = csNarrow();
     var hb = csHeading('円錐の切り口が、宇宙と暮らしをつなぐ', a * 0.95, H * 0.055);
-    var gap = narrow ? H * 0.012 : W * 0.02;
+    var gap = Math.min(W * 0.02, 18);
     var cardA = csCue(p, 0.06, 0.34);
     var teleA = csCue(p, 0.46, 0.82);
     var i, x, y, w, h;
 
-    if (narrow) {
-      w = W * 0.88;
-      h = Math.min(H * 0.105, (H * 0.44) / 3 - gap);
-      y = hb + H * 0.02;
-      x = W * 0.5 - w / 2;
-      var titles = ['楕円', '放物線', '双曲線'];
-      var subs = ['合計が同じ → 惑星・医療', '平行な波 ⇔ 1つの焦点', '差が同じ → 位置の特定'];
-      for (i = 0; i < 3; i++) {
-        csCard(x, y + i * (h + gap), w, h, titles[i], subs[i], i, a * cardA);
-      }
-      var teleTop = y + 3 * (h + gap) + H * 0.02;
-      cns5Telescope(W * 0.06, teleTop, W * 0.88,
-        Math.min(H * 0.30, Math.max(50, H * 0.97 - teleTop - H * 0.02)), a * teleA, p);
-    } else {
-      w = W * 0.29;
-      h = H * 0.20;
-      y = hb + H * 0.035;
-      var t2 = ['楕円', '放物線', '双曲線'];
-      var s2 = ['合計が同じ → 惑星・医療', '平行な波 ⇔ 1つの焦点', '差が同じ → 位置の特定'];
-      for (i = 0; i < 3; i++) {
-        x = W * 0.5 - (w * 3 + gap * 2) / 2 + i * (w + gap);
-        csCard(x, y, w, h, t2[i], s2[i], i, a * cardA);
-      }
-      cns5Telescope(W * 0.22, H * 0.56, W * 0.56, H * 0.32, a * teleA, p);
-      text('大型天体望遠鏡：放物面で集め、双曲面で折り返す', W * 0.5, H * 0.905, {
-        size: csNote(), weight: 700, alpha: a * teleA, color: C.ink, maxWidth: W * 0.9
-      });
+    /* スマホでも PC でも横3列。カード → 望遠鏡図 → キャプションの順に分離する */
+    w = Math.min(W * (narrow ? 0.30 : 0.29), (W * 0.96 - gap * 2) / 3);
+    h = narrow ? Math.max(46, H * 0.21) : H * 0.20;
+    y = hb + H * (narrow ? 0.015 : 0.03);
+    var titles = ['楕円', '放物線', '双曲線'];
+    var subs = narrow
+      ? ['惑星・医療', '1つの焦点', '位置の特定']
+      : ['合計が同じ → 惑星・医療', '平行な波 ⇔ 1つの焦点', '差が同じ → 位置の特定'];
+    for (i = 0; i < 3; i++) {
+      x = W * 0.5 - (w * 3 + gap * 2) / 2 + i * (w + gap);
+      csCard(x, y, w, h, titles[i], subs[i], i, a * cardA);
     }
-    if (narrow) {
-      text('たった1つの立体の切り口が、暮らしと宇宙をつなぐ', W * 0.5, H * 0.935, {
-        size: csNote(), weight: 700, alpha: a * teleA, color: C.ink, maxWidth: W * 0.94
-      });
-    }
+    var teleTop = y + h + H * (narrow ? 0.015 : 0.03);
+    var teleBot = H * (narrow ? 0.86 : 0.875);
+    cns5Telescope(narrow ? W * 0.04 : W * 0.16, teleTop,
+      W * (narrow ? 0.92 : 0.68), Math.max(60, teleBot - teleTop), a * teleA, p);
+    text(narrow ? 'たった1つの立体の切り口が、暮らしと宇宙をつなぐ'
+      : '大型天体望遠鏡：放物面で集め、双曲面で折り返す', W * 0.5,
+      narrow ? H * 0.94 : teleBot + csNote() * 1.3, {
+      size: csNote(), weight: 700, alpha: a * teleA, color: C.ink, maxWidth: W * 0.94
+    });
   }
 
   function cns5Draw(a) {
@@ -1538,7 +1732,7 @@
   }
 
   function cnsConeText() {
-    var deg = Math.round(S.cnsCone == null ? 15 : S.cnsCone);
+    var deg = Math.round(S.cnsCone == null ? 30 : S.cnsCone);
     return '切る角度 ' + deg + '° ／ ' + cnsConeLabel(deg) +
       '（0°円・45°放物線・46°以上双曲線）';
   }

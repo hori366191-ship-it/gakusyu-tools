@@ -54910,8 +54910,12 @@ body.is-unit-select .controls{
     var lines = [str], i;
     if (W < 620 && str.length > 15) {
       var ix = str.indexOf('＝');
+      var ix2 = str.indexOf('、');
       if (ix > 0 && ix < str.length - 1) {
         lines = [str.slice(0, ix + 1).trim(), str.slice(ix + 1).trim()];
+      } else if (ix2 > 1 && ix2 < str.length - 2) {
+        /* 読点の位置で切る（例：「フレット間隔は、」／「先端へ行くほど広がる」） */
+        lines = [str.slice(0, ix2 + 1).trim(), str.slice(ix2 + 1).trim()];
       } else {
         var cut = Math.ceil(str.length / 2);
         lines = [str.slice(0, cut), str.slice(cut)];
@@ -55022,20 +55026,35 @@ body.is-unit-select .controls{
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     var i, k, t, px, py, ang, rr;
-    if (kind === 'sun') {
-      /* ひまわり：渦＋花びら */
+    if (kind === 'sunny') {
+      /* 晴れの太陽：丸＋放射線（ひまわりの渦とは別物） */
+      ctx.save();
+      ctx.strokeStyle = '#E07B39';
+      ctx.beginPath();
+      ctx.arc(x, y, s * 0.34, 0, Math.PI * 2);
+      ctx.stroke();
+      for (i = 0; i < 8; i++) {
+        ang = i / 8 * Math.PI * 2 + Math.PI / 8;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(ang) * s * 0.48, y + Math.sin(ang) * s * 0.48);
+        ctx.lineTo(x + Math.cos(ang) * s * 0.66, y + Math.sin(ang) * s * 0.66);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (kind === 'sun') {
+      /* ひまわり：渦＋花びら（カード枠・文字に触れないよう従来の約0.72倍に縮小） */
       for (i = 0; i < 12; i++) {
         ang = i / 12 * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(x + Math.cos(ang) * s * 0.52, y + Math.sin(ang) * s * 0.52);
-        ctx.lineTo(x + Math.cos(ang) * s * 0.88, y + Math.sin(ang) * s * 0.88);
+        ctx.moveTo(x + Math.cos(ang) * s * 0.38, y + Math.sin(ang) * s * 0.38);
+        ctx.lineTo(x + Math.cos(ang) * s * 0.63, y + Math.sin(ang) * s * 0.63);
         ctx.stroke();
       }
       ctx.beginPath();
       for (k = 0; k <= 36; k++) {
         t = k / 36;
         ang = t * Math.PI * 3;
-        rr = s * (0.08 + 0.40 * t);
+        rr = s * (0.06 + 0.29 * t);
         px = x + Math.cos(ang) * rr;
         py = y + Math.sin(ang) * rr;
         if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
@@ -55051,34 +55070,44 @@ body.is-unit-select .controls{
       for (i = 0; i < 4; i++) {
         ctx.fillRect(x - kw * 2.5 + (i + 1) * kw - kw * 0.22, y - kh / 2, kw * 0.44, kh * 0.58);
       }
-    } else if (kind === 'weather') {
-      /* 天気：雲＋太陽 */
+    } else if (kind === 'weather' || kind === 'rain') {
+      /* 天気／雨：ふわっと丸い雲（左丸・中央大丸・右丸＋平らな底辺を閉じたパス）。
+         weather は左上に小さな太陽丸、rain は雲の下に斜めの雨粒線3本 */
+      if (kind === 'weather') {
+        ctx.beginPath();
+        ctx.arc(x - s * 0.52, y - s * 0.30, s * 0.17, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.beginPath();
-      ctx.arc(x - s * 0.18, y + s * 0.12, s * 0.34, Math.PI * 0.7, Math.PI * 1.9);
-      ctx.arc(x + s * 0.28, y - s * 0.05, s * 0.42, Math.PI * 1.4, Math.PI * 0.15);
-      ctx.arc(x + s * 0.42, y + s * 0.20, s * 0.30, Math.PI * 1.8, Math.PI * 0.65);
+      ctx.moveTo(x - s * 0.58, y + s * 0.30);
+      ctx.bezierCurveTo(x - s * 0.66, y + s * 0.02, x - s * 0.48, y - s * 0.18, x - s * 0.28, y - s * 0.16);
+      ctx.bezierCurveTo(x - s * 0.18, y - s * 0.46, x + s * 0.22, y - s * 0.48, x + s * 0.30, y - s * 0.14);
+      ctx.bezierCurveTo(x + s * 0.52, y - s * 0.22, x + s * 0.66, y + s * 0.02, x + s * 0.60, y + s * 0.30);
+      ctx.lineTo(x - s * 0.58, y + s * 0.30);
+      ctx.closePath();
       ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x - s * 0.55, y + s * 0.28);
-      ctx.lineTo(x + s * 0.62, y + s * 0.28);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x - s * 0.48, y - s * 0.42, s * 0.20, 0, Math.PI * 2);
-      ctx.stroke();
+      if (kind === 'rain') {
+        for (i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(x - s * 0.28 + i * s * 0.30, y + s * 0.42);
+          ctx.lineTo(x - s * 0.40 + i * s * 0.30, y + s * 0.62);
+          ctx.stroke();
+        }
+      }
     } else if (kind === 'chat') {
-      /* チャット画面 */
-      roundRectPath(x - s * 0.72, y - s * 0.62, s * 1.44, s * 1.05, s * 0.16);
+      /* チャット画面（吹き出しを少し上げてしっぽを短くし、下の文字と被らせない） */
+      roundRectPath(x - s * 0.66, y - s * 0.70, s * 1.32, s * 0.95, s * 0.16);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(x - s * 0.30, y + s * 0.43);
-      ctx.lineTo(x - s * 0.30, y + s * 0.72);
-      ctx.lineTo(x + s * 0.08, y + s * 0.43);
+      ctx.moveTo(x - s * 0.26, y + s * 0.25);
+      ctx.lineTo(x - s * 0.26, y + s * 0.50);
+      ctx.lineTo(x + s * 0.06, y + s * 0.25);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(x - s * 0.45, y - s * 0.18);
-      ctx.lineTo(x + s * 0.45, y - s * 0.18);
-      ctx.moveTo(x - s * 0.45, y + s * 0.08);
-      ctx.lineTo(x + s * 0.25, y + s * 0.08);
+      ctx.moveTo(x - s * 0.40, y - s * 0.28);
+      ctx.lineTo(x + s * 0.40, y - s * 0.28);
+      ctx.moveTo(x - s * 0.40, y - s * 0.02);
+      ctx.lineTo(x + s * 0.22, y - s * 0.02);
       ctx.stroke();
     } else if (kind === 'money') {
       /* お金：コイン */
@@ -55182,7 +55211,7 @@ body.is-unit-select .controls{
   function sqs1HookDraw(a, p) {
     var narrow = W < 620;
     var as = sqsAs(), ns = sqsVal();
-    sqsHeading('バラバラの四つに、共通の秘密がある？', a * 0.95, H * 0.05);
+    var headEnd = sqsHeading('バラバラの四つに、共通の秘密がある？', a * 0.95, H * 0.05);
     var items = [
       { kind: 'sun', label: 'ひまわりの渦', sub: '種のうずまき' },
       { kind: 'piano', label: 'ピアノの鍵盤', sub: '音の並び' },
@@ -55193,11 +55222,13 @@ body.is-unit-select .controls{
     var cw, chh;
     if (narrow) {
       cw = W * 0.42; chh = H * 0.20;
+      /* 見出し（2行）の下端から十分に空けて2×2カードを配置する */
+      var gyTop = Math.max(H * 0.17, headEnd + H * 0.045);
       for (i = 0; i < 4; i++) {
         ap = a * sqsCue(p, 0.04 + i * 0.10, 0.18 + i * 0.10);
         if (ap <= 0.01) continue;
         var gx = W * 0.06 + (i % 2) * (cw + W * 0.04);
-        var gy = H * 0.16 + Math.floor(i / 2) * (chh + H * 0.03);
+        var gy = gyTop + Math.floor(i / 2) * (chh + H * 0.03);
         sqsFrame(gx, gy, cw, chh, ap, 10);
         sqsGlyph(items[i].kind, gx + cw / 2, gy + chh * 0.38, Math.min(cw, chh) * 0.42, ap);
         text(items[i].label, gx + cw / 2, gy + chh * 0.76, {
@@ -55212,12 +55243,13 @@ body.is-unit-select .controls{
         ap = a * sqsCue(p, 0.04 + i * 0.10, 0.18 + i * 0.10);
         if (ap <= 0.01) continue;
         var gx2 = x0 + i * (cw + W * 0.025);
-        sqsFrame(gx2, H * 0.17, cw, chh, ap, 12);
-        sqsGlyph(items[i].kind, gx2 + cw / 2, H * 0.17 + chh * 0.40, Math.min(cw, chh) * 0.46, ap);
-        text(items[i].label, gx2 + cw / 2, H * 0.17 + chh * 0.74, {
+        var gy2 = Math.max(H * 0.17, headEnd + H * 0.045);
+        sqsFrame(gx2, gy2, cw, chh, ap, 12);
+        sqsGlyph(items[i].kind, gx2 + cw / 2, gy2 + chh * 0.38, Math.min(cw, chh) * 0.46, ap);
+        text(items[i].label, gx2 + cw / 2, gy2 + chh * 0.74, {
           size: ns, weight: 700, alpha: ap, maxWidth: cw * 0.94
         });
-        text(items[i].sub, gx2 + cw / 2, H * 0.17 + chh * 0.89, {
+        text(items[i].sub, gx2 + cw / 2, gy2 + chh * 0.89, {
           size: as, alpha: ap * 0.85, color: C.light, maxWidth: cw * 0.94
         });
       }
@@ -55350,7 +55382,7 @@ body.is-unit-select .controls{
   function sqs1RulesDraw(a, p) {
     var narrow = W < 620;
     var as = sqsAs(), ns = sqsVal();
-    sqsHeading('基本の2パターン：足す／かける', a * 0.95, H * 0.05);
+    var headEnd = sqsHeading('基本の2パターン：足す／かける', a * 0.95, H * 0.05);
     var panels = [
       { title: '足し算の並び（＋2）', vals: [3, 5, 7, 9, 11], max: 11, col: C.indigo, op: '+2', note: '一定の段差で階段を上る' },
       { title: '掛け算の並び（×2）', vals: [1, 2, 4, 8, 16], max: 16, col: C.verm, op: '×2', note: '倍率で急カーブを描く' }
@@ -55359,9 +55391,11 @@ body.is-unit-select .controls{
     for (var pi = 0; pi < 2; pi++) {
       var pn = panels[pi];
       var px, py, pw, ph;
+      /* 狭幅でもPCと同じ左右2列並列（上下積みだと棒グラフが潰れるため） */
       if (narrow) {
-        pw = W * 0.84; ph = H * 0.24;
-        px = W * 0.08; py = pi === 0 ? H * 0.17 : H * 0.50;
+        pw = W * 0.44; ph = H * 0.46;
+        px = pi === 0 ? W * 0.04 : W * 0.52;
+        py = Math.max(H * 0.17, headEnd + H * 0.03);
       } else {
         pw = W * 0.40; ph = H * 0.44;
         px = pi === 0 ? W * 0.06 : W * 0.54; py = H * 0.20;
@@ -55373,7 +55407,8 @@ body.is-unit-select .controls{
         size: ns, weight: 700, alpha: pap, color: pn.col, maxWidth: pw * 0.94
       });
       var baseY = py + ph - as * 2.6;
-      var topY = py + ns * 2.0;
+      /* 棒グラフ上端の余白を広げ、 tallest バーの上の +2/×2 がカード枠内に収まるようにする */
+      var topY = py + ns * 2.0 + as * 3.4;
       var bw = pw * 0.68 / 5;
       var bx0 = px + pw * 0.16;
       var tops = [];
@@ -55411,10 +55446,14 @@ body.is-unit-select .controls{
         });
       }
     }
-    if (!narrow) {
+    {
       var vap = a * sqsCue(p, 0.45, 0.75);
       if (vap > 0.01) {
-        text('VS', W / 2, H * 0.42, { size: sqsTitle(), weight: 700, alpha: vap, color: C.light, maxWidth: W * 0.06 });
+        var vsY = narrow ? Math.max(H * 0.17, headEnd + H * 0.03) + H * 0.23 : H * 0.42;
+        text('VS', W / 2, vsY, {
+          size: narrow ? ns : sqsTitle(), weight: 700, alpha: vap, color: C.light,
+          maxWidth: narrow ? W * 0.035 : W * 0.06
+        });
       }
     }
   }
@@ -55522,11 +55561,12 @@ body.is-unit-select .controls{
   function sqs2GuitarDraw(a, p) {
     var narrow = W < 620;
     var as = sqsAs(), ns = sqsVal();
-    sqsHeading('フレット間隔は、先端へ行くほど広がる', a * 0.95, H * 0.05);
-    /* ネック図：左＝先端（ナット）、右＝ボディ側 */
+    var headEnd = sqsHeading('フレット間隔は、先端へ行くほど広がる', a * 0.95, H * 0.05);
+    /* ネック図：左＝先端（ナット）、右＝ボディ側（ボディの曲線のための右余白を確保） */
     var nx0 = W * (narrow ? 0.07 : 0.10);
-    var nx1 = W * (narrow ? 0.93 : 0.88);
-    var ny = H * (narrow ? 0.30 : 0.28);
+    var nx1 = W * (narrow ? 0.80 : 0.82);
+    /* 見出しの下端から、矢印ラベル（赤矢印の上）が収まる分だけ下げてネックを置く */
+    var ny = Math.max(H * (narrow ? 0.30 : 0.28), headEnd + as * 6.4 + H * 0.015);
     var nh = H * (narrow ? 0.10 : 0.12);
     var L = nx1 - nx0;
     var i, ap;
@@ -55538,8 +55578,18 @@ body.is-unit-select .controls{
       ctx.fillStyle = 'rgba(217,78,65,0.16)';
       ctx.strokeStyle = 'rgba(34,34,34,0.45)';
       ctx.lineWidth = Math.max(1.1, 1.2 * fx());
+      /* ネック右端に繋がるギターボディの曲線＋丸いサウンドホール */
       ctx.beginPath();
-      ctx.ellipse(nx1 + L * 0.015, ny + nh / 2, L * 0.055, nh * 0.85, 0, 0, Math.PI * 2);
+      ctx.moveTo(nx1 - 2, ny + nh * 0.16);
+      ctx.bezierCurveTo(nx1 + L * 0.10, ny - nh * 0.28, nx1 + L * 0.17, ny + nh * 0.28, nx1 + L * 0.12, ny + nh * 0.60);
+      ctx.bezierCurveTo(nx1 + L * 0.17, ny + nh * 0.98, nx1 + L * 0.07, ny + nh * 1.26, nx1 - 2, ny + nh * 0.84);
+      ctx.lineTo(nx1 - 2, ny + nh * 0.16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(120,72,40,0.40)';
+      ctx.beginPath();
+      ctx.arc(nx1 + L * 0.055, ny + nh / 2, nh * 0.30, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -55598,8 +55648,9 @@ body.is-unit-select .controls{
       { label: 'さらに先端へ', ratio: 1.12 },
       { label: '先端側の間隔', ratio: 1.19 }
     ];
-    var by0 = narrow ? H * 0.50 : H * 0.48;
-    var rowH = (narrow ? H * 0.055 : H * 0.062);
+    /* 「ボディ側（弦が短い）」ラベルの下からバーを始め、×1.00 と絶対に被らせない */
+    var by0 = Math.max(H * (narrow ? 0.54 : 0.48), ny + nh + as * 3.4);
+    var rowH = (narrow ? H * 0.050 : H * 0.062);
     var barX = narrow ? W * 0.30 : W * 0.34;
     var barMaxW = narrow ? W * 0.52 : W * 0.44;
     for (i = 0; i < bars.length; i++) {
@@ -55649,8 +55700,10 @@ body.is-unit-select .controls{
       text('倍率 r = ' + r.toFixed(1), W * (narrow ? 0.03 : 0.06), H * 0.075, {
         size: sqsTitle(), weight: 700, alpha: a, align: 'left', maxWidth: W * 0.36
       });
-      text('8歩目までの合計 ＝ ' + sqsSumFmt(sum), W * (narrow ? 0.97 : 0.94), H * 0.075, {
-        size: sqsTitle(), weight: 700, alpha: a, align: 'right', color: C.verm, maxWidth: W * 0.54
+      /* 合計は右上の全画面ボタン [ ] を避けて少し左へ寄せる */
+      text('8歩目までの合計 ＝ ' + sqsSumFmt(sum), W * 0.86, H * 0.075, {
+        size: sqsTitle(), weight: 700, alpha: a, align: 'right', color: C.verm,
+        maxWidth: narrow ? W * 0.44 : W * 0.54
       });
       text('条件：初項 1 に、毎回 r をかける（8本）', W / 2, H * 0.075 + sqsTitle() * 1.35, {
         size: as, weight: 700, alpha: a * 0.95, color: C.indigo, maxWidth: W * 0.96
@@ -55866,7 +55919,8 @@ body.is-unit-select .controls{
     var bx0 = W * (narrow ? 0.13 : 0.10);
     var bx1 = W * (narrow ? 0.86 : 0.84);
     var by0 = H * (narrow ? 0.26 : 0.24);
-    var by1 = H * (narrow ? 0.72 : 0.74);
+    /* 狭幅はグラフ下端を上げ、横軸目盛りと下部テキストの間に余白を確保する */
+    var by1 = H * (narrow ? 0.68 : 0.74);
     var P = sqsBox(0, SQS_PENSION_YEARS, 0, SQS_PENSION_TOTAL, bx0, by0, bx1 - bx0, by1 - by0);
     var i;
     sqsPoly([[P.X(0), P.Y(0)], [P.X(SQS_PENSION_YEARS), P.Y(0)]], C.ink, 1.1, a * 0.5, 701);
@@ -55892,7 +55946,10 @@ body.is-unit-select .controls{
         sqsFillRect(P.X(i) - bw / 2, P.Y(v), bw, P.Y(0) - P.Y(v), SQS_BLUE, ba * 0.9);
         sqsFrame(P.X(i) - bw / 2, P.Y(v), bw, P.Y(0) - P.Y(v), ba * 0.6, 1);
       }
-      if (i % 2 === 0 || i === SQS_PENSION_YEARS) {
+      /* 横軸目盛り：狭幅は 0 / 5 / 10年 に間引き、下部テキストと被らせない */
+      var showTick = narrow ? (i % 5 === 0 || i === SQS_PENSION_YEARS)
+        : (i % 2 === 0 || i === SQS_PENSION_YEARS);
+      if (showTick) {
         text(String(i) + '年目', P.X(i), P.Y(0) + as * 1.45, {
           size: as, color: C.light, alpha: ba, maxWidth: W * 0.13
         });
@@ -55912,7 +55969,8 @@ body.is-unit-select .controls{
     }
     var ea = a * sqsCue(p, 0.82, 1.0);
     if (ea > 0.01) {
-      text('10年目でちょうど0円に着地！', P.X(SQS_PENSION_YEARS), P.Y(0) - as * 2.6, {
+      /* 10年目の赤点の右上、折れ線の上側の空きスペースへ置く（左端まで線を避ける高さ） */
+      text('10年目でちょうど0円に着地！', P.X(SQS_PENSION_YEARS), P.Y(path[narrow ? 3 : 6]) - as * 1.2, {
         size: ns, weight: 700, alpha: ea, align: 'right', color: C.verm, maxWidth: W * 0.5
       });
       sqsDot(P.X(SQS_PENSION_YEARS), P.Y(0), Math.max(4, 5 * fx()), C.verm, ea);
@@ -55920,7 +55978,7 @@ body.is-unit-select .controls{
     /* 下部の内訳とローンのアイコン */
     var ba2 = a * sqsCue(p, 0.60, 0.9);
     if (ba2 > 0.01) {
-      var iy = narrow ? H * 0.83 : H * 0.83;
+      var iy = narrow ? H * 0.86 : H * 0.83;
       sqsGlyph('house', W * (narrow ? 0.14 : 0.16), iy, 30 * fx(), ba2);
       text('元本 約1,947万円 ＋ 運用中の利息 約453万円 ＝ 2,400万円', W / 2 + (narrow ? W * 0.06 : W * 0.02), iy - as * 0.8, {
         size: ns, weight: 700, alpha: ba2, color: C.indigo, maxWidth: narrow ? W * 0.72 : W * 0.66
@@ -55941,22 +55999,6 @@ body.is-unit-select .controls{
   /* ================================================================== */
   /* Scene 4：公式がない未来をたどる――天気予報と生成AI                    */
   /* ================================================================== */
-
-  /* 日本列島っぽい島の輪郭（天気パネル用） */
-  function sqsJapan(x, y, s, alpha) {
-    if (alpha <= 0.01) return;
-    var ptsRel = [
-      [-0.55, 0.45], [-0.30, 0.30], [-0.05, 0.42], [0.18, 0.18], [0.42, 0.30],
-      [0.55, 0.05], [0.38, -0.12], [0.22, -0.05], [0.05, -0.28], [-0.18, -0.15],
-      [-0.42, -0.30], [-0.55, -0.05]
-    ];
-    var pts = [];
-    for (var i = 0; i < ptsRel.length; i++) {
-      pts.push([x + ptsRel[i][0] * s, y + ptsRel[i][1] * s]);
-    }
-    pts.push(pts[0]);
-    sqsPoly(pts, C.indigo, sqsLW(), alpha, 801);
-  }
 
   /* 4-1：10分後のバトンリレー */
   function sqs4WeatherDraw(a, p) {
@@ -55988,7 +56030,24 @@ body.is-unit-select .controls{
       var gy = y0 + row * (ph + gapY);
       centers.push([gx + pw / 2, gy + ph / 2]);
       sqsFrame(gx, gy, pw, ph, ap, 10);
-      sqsJapan(gx + pw / 2, gy + ph * 0.42, Math.min(pw, ph) * 0.55, ap);
+      /* 天気図：等圧線風の薄いカーブ＋少しずつ右へ移動する雲（最終カードは太陽） */
+      var wcx = gx + pw / 2, wcy = gy + ph * 0.42;
+      var wsz = Math.min(pw, ph) * 0.42;
+      var iso1 = [], iso2, kk;
+      for (kk = 0; kk <= 4; kk++) {
+        iso1.push([gx + pw * (0.10 + kk * 0.20), gy + ph * 0.16 + Math.sin(kk * 1.1 + i) * ph * 0.025]);
+      }
+      sqsPoly(iso1, C.light, 1.1, ap * 0.45, 810 + i);
+      iso2 = [];
+      for (kk = 0; kk <= 4; kk++) {
+        iso2.push([gx + pw * (0.10 + kk * 0.20), gy + ph * 0.66 + Math.sin(kk * 1.3 + i * 0.7) * ph * 0.025]);
+      }
+      sqsPoly(iso2, C.light, 1.1, ap * 0.45, 820 + i);
+      if (i === panels.length - 1) {
+        sqsGlyph('sunny', wcx, wcy, wsz * 1.15, ap);
+      } else {
+        sqsGlyph('weather', wcx - pw * 0.14 + i * pw * 0.055, wcy, wsz, ap);
+      }
       text(panels[i].label, gx + pw / 2, gy + ph * 0.78, {
         size: ns, weight: 700, alpha: ap, color: panels[i].label === '今' ? C.indigo : C.ink,
         maxWidth: pw * 0.94
@@ -56031,19 +56090,20 @@ body.is-unit-select .controls{
     var as = sqsAs(), ns = sqsVal();
     sqsHeading('0.1℃のズレが、大きな分かれ道に', a * 0.95, H * 0.05);
     var bx0 = W * (narrow ? 0.14 : 0.12);
-    var bx1 = W * (narrow ? 0.90 : 0.88);
+    /* 右端に余白を残し、縦は下端を少し上げて「雨」アイコンと7日目目盛りの衝突を避ける */
+    var bx1 = W * (narrow ? 0.86 : 0.86);
     var by0 = H * (narrow ? 0.26 : 0.24);
-    var by1 = H * (narrow ? 0.72 : 0.74);
-    var P = sqsBox(0, 7, -4, 4, bx0, by0, bx1 - bx0, by1 - by0);
+    var by1 = H * (narrow ? 0.70 : 0.74);
+    var P = sqsBox(0, 7, -4.5, 4, bx0, by0, bx1 - bx0, by1 - by0);
     var i;
     /* 軸と目盛り */
     sqsPoly([[P.X(0), P.Y(0)], [P.X(7), P.Y(0)]], C.ink, 1.1, a * 0.5, 901);
     var days = [0, 1, 3, 5, 7];
     for (i = 0; i < days.length; i++) {
-      text(String(days[i]) + '日目', P.X(days[i]), P.Y(-4) + as * 1.5, {
+      text(String(days[i]) + '日目', P.X(days[i]), P.Y(-4.5) + as * 1.5, {
         size: as, color: C.light, alpha: a * 0.9, maxWidth: W * 0.14
       });
-      sqsPoly([[P.X(days[i]), P.Y(-4)], [P.X(days[i]), P.Y(4)]],
+      sqsPoly([[P.X(days[i]), P.Y(-4.5)], [P.X(days[i]), P.Y(4)]],
         'rgba(34,34,34,0.14)', 1, a * 0.7, 910 + i, [3, 4]);
     }
     /* 2本の予報ルート：青＝正しい、オレンジ＝0.1℃ズレた開始 */
@@ -56059,10 +56119,10 @@ body.is-unit-select .controls{
       sqsPoly(sqsPartial(blue, prog), C.indigo, sqsLW() + 0.6, a, 920);
       sqsPoly(sqsPartial(orange, prog), '#E07B39', sqsLW() + 0.6, a, 921);
     }
-    /* スタートの0.1℃ズレの注記 */
+    /* スタートの0.1℃ズレの注記（折れ線の上側の空き空間へ置き、線に刺させない） */
     var sa = a * sqsCue(p, 0.08, 0.3);
     if (sa > 0.01) {
-      text('スタートで0.1℃だけ違う', P.X(0) + as * 0.8, blue[0][1] - as * 2.2, {
+      text('スタートで0.1℃だけ違う', P.X(0) + as * 0.8, P.Y(4) + as * 1.1, {
         size: as, weight: 700, alpha: sa, align: 'left', color: '#C85A1E', maxWidth: W * 0.4
       });
       sqsDot(P.X(0), blue[0][1], 3.4, C.indigo, sa);
@@ -56071,13 +56131,15 @@ body.is-unit-select .controls{
     /* 段階の注記 */
     var na1 = a * sqsCue(p, 0.30, 0.5);
     if (na1 > 0.01) {
-      text('1日目：ほとんど重なる', P.X(1), blue[1][1] + as * 3.4, {
+      /* 基準線（グレー横線）の下側の空き空間へ置く */
+      text('1日目：ほとんど重なる', P.X(1), P.Y(0) + as * 2.6, {
         size: as, alpha: na1, color: C.light, maxWidth: W * 0.3
       });
     }
     var na2 = a * sqsCue(p, 0.50, 0.7);
     if (na2 > 0.01) {
-      text('3日目から、じわじわ離れる', P.X(3), orange[3][1] - as * 2.4, {
+      /* オレンジ線の下・基準線の上の空き空間へ置く（青線にもオレンジ線にも触れない） */
+      text('3日目から、じわじわ離れる', P.X(3), orange[3][1] + as * 1.4, {
         size: as, weight: 700, alpha: na2, color: '#C85A1E', maxWidth: W * 0.36
       });
     }
@@ -56087,15 +56149,17 @@ body.is-unit-select .controls{
       var exBlue = blue[7], exOr = orange[7];
       sqsDot(exBlue[0], exBlue[1], Math.max(4, 5 * fx()), C.indigo, ea);
       sqsDot(exOr[0], exOr[1], Math.max(4, 5 * fx()), '#E07B39', ea);
-      sqsGlyph('sun', exBlue[0] - (narrow ? W * 0.02 : W * 0.015), exBlue[1] - as * 2.2, 20 * fx(), ea);
-      text('晴れ', exBlue[0], exBlue[1] - as * 4.6, {
+      /* 晴れは丸＋放射線の太陽、雨は雲＋雨粒線（右端・目盛りと衝突しない位置へ） */
+      sqsGlyph('sunny', exBlue[0] - W * 0.015, exBlue[1] - as * 1.7, 16 * fx(), ea);
+      text('晴れ', exBlue[0], exBlue[1] - as * 3.0, {
         size: ns, weight: 700, alpha: ea, color: C.indigo, align: 'right', maxWidth: W * 0.16
       });
-      sqsGlyph('weather', exOr[0] - (narrow ? W * 0.02 : W * 0.015), exOr[1] + as * 2.4, 20 * fx(), ea);
-      text('雨', exOr[0], exOr[1] + as * 4.8, {
+      sqsGlyph('rain', exOr[0] - W * 0.015, exOr[1] + as * 1.6, 16 * fx(), ea);
+      text('雨', exOr[0], exOr[1] + as * 3.1, {
         size: ns, weight: 700, alpha: ea, color: '#C85A1E', align: 'right', maxWidth: W * 0.16
       });
-      text('7日目：大きく枝分かれ', P.X(7), P.Y(4) - as * 0.8, {
+      /* 狭幅ではスタート注記と同線に置かず一段下げ、右上の「晴れ」とも離す */
+      text('7日目：大きく枝分かれ', P.X(7), P.Y(4) + (narrow ? as * 3.4 : as * 1.1), {
         size: ns, weight: 700, alpha: ea, align: 'right', color: C.verm, maxWidth: W * 0.4
       });
     }
@@ -63299,9 +63363,10 @@ body.is-unit-select .controls{
       }
       ctx.strokeStyle = C.verm;
       ctx.beginPath();
-      ctx.moveTo(x + s * 0.30, y + s * 0.02);
-      ctx.lineTo(x + s * 0.46, y + s * 0.24);
-      ctx.lineTo(x + s * 0.86, y - s * 0.34);
+      /* 右端の縦バーから少し離し、バー下端より下で折り返す */
+      ctx.moveTo(x + s * 0.62, y + s * 0.12);
+      ctx.lineTo(x + s * 0.74, y + s * 0.44);
+      ctx.lineTo(x + s * 1.06, y - s * 0.24);
       ctx.stroke();
     } else if (kind === 1) {
       /* 南京錠 */
@@ -63316,17 +63381,26 @@ body.is-unit-select .controls{
       ctx.arc(x, y + s * 0.28, Math.max(1.2, s * 0.08), 0, NMS_TAU);
       ctx.fill();
     } else {
-      /* 絵の具：黄・赤・青の3点（秘密のカギ交換） */
+      /* 時計の文字盤＋下に黄・赤・青の3色丸（時計の掛け算・混ぜ合わせ） */
       var cols = ['#E8C547', '#D94E41', '#2B5B84'], ci;
+      var clockR = Math.max(3, s * 0.40);
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = Math.max(1.1, 1.3 * f);
+      ctx.beginPath();
+      ctx.arc(x, y - s * 0.34, clockR, 0, NMS_TAU);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, y - s * 0.34);
+      ctx.lineTo(x, y - s * 0.34 - clockR * 0.68);
+      ctx.moveTo(x, y - s * 0.34);
+      ctx.lineTo(x + clockR * 0.55, y - s * 0.34 + clockR * 0.30);
+      ctx.stroke();
       for (ci = 0; ci < 3; ci++) {
         ctx.fillStyle = cols[ci];
         ctx.beginPath();
-        ctx.arc(x - s * 0.52 + ci * s * 0.52, y, Math.max(2.5, s * 0.30), 0, NMS_TAU);
+        ctx.arc(x - s * 0.52 + ci * s * 0.52, y + s * 0.42, Math.max(2.5, s * 0.24), 0, NMS_TAU);
         ctx.fill();
       }
-      text('×', x, y - s * 0.48, {
-        size: Math.max(11, s * 0.55), weight: 700, color: C.verm, alpha: alpha
-      });
     }
     ctx.restore();
   }
@@ -63513,7 +63587,7 @@ body.is-unit-select .controls{
     var top = Math.max(hb + H * 0.03, b.y0 + H * 0.005);
     var availH = b.y1 - top;
     var badgeH = as * 2.1;
-    var cardH = (availH - badgeH - H * 0.035) * 0.88;
+    var cardH = (availH - badgeH - H * (narrow ? 0.02 : 0.035)) * (narrow ? 0.97 : 0.88);
     if (cardH < H * 0.30) cardH = Math.max(H * 0.30, availH - badgeH - H * 0.03);
     var gap = W * (narrow ? 0.05 : 0.055);
     var cw = (b.x1 - b.x0 - gap) / 2;
@@ -63521,7 +63595,7 @@ body.is-unit-select .controls{
     var rvB = nmsCue(p, 0.24, 0.52);
     var rvS = nmsCue(p, 0.50, 0.85);
     var pad = cw * 0.09;
-    var subSize = Math.max(9.5, as * 0.92);
+    var subSize = narrow ? Math.max(9.5, as * 0.85) : Math.max(9.5, as * 0.92);
 
     /* 左：バーコードスキャン（エラー検出シールド） */
     nmsCard(b.x0, top, cw, cardH, a * rvA, false);
@@ -63530,17 +63604,21 @@ body.is-unit-select .controls{
       size: Math.min(num, Math.max(11, cw * 0.13)), weight: 700, alpha: a * rvA,
       color: C.ink, maxWidth: cw * 0.92
     });
-    var barsY = top + as * 2.6;
-    var barsH = Math.min(cardH * 0.34, H * 0.16);
+    var barsY = top + as * (narrow ? 2.0 : 2.6);
+    var barsH = narrow ? Math.min(cardH * 0.22, H * 0.11) : Math.min(cardH * 0.34, H * 0.16);
     nms2Bars(b.x0 + pad, barsY, cw - pad * 2, barsH, a * rvA, -1, 8);
     /* スキャン線 */
     nmsPoly([[b.x0 + pad * 0.6, barsY + barsH * 0.5], [b.x0 + cw - pad * 0.6, barsY + barsH * 0.5]],
       a * rvA * 0.85, { color: C.verm, width: Math.max(1.4, 1.7 * f), seed: 131, jitter: 0.1 });
-    text('少し曲がって読まれても…', lcx, barsY + barsH + as * 1.5, {
+    /* 狭幅ではイラストを小さく上に寄せ、サブ文とチェック丸を分離する */
+    var subLY = barsY + barsH + as * (narrow ? 1.05 : 1.5);
+    text('少し曲がって読まれても…', lcx, subLY, {
       size: subSize, alpha: a * rvA * 0.95, color: C.light, maxWidth: cw * 0.92
     });
-    var chkR = Math.min(as * 1.05, cardH * 0.09);
-    var chkY = top + cardH - as * 3.0;
+    var chkR = narrow ? Math.min(as * 0.8, cardH * 0.07) : Math.min(as * 1.05, cardH * 0.09);
+    var chkY = narrow
+      ? Math.min(subLY + as * 1.35, top + cardH - as * 2.45)
+      : top + cardH - as * 3.0;
     nmsCheckMark(lcx, chkY, chkR, a * rvA, NMS_OK);
     text('ピッと止まって、間違った値段にしない', lcx, top + cardH - as * 1.1, {
       size: Math.min(as, Math.max(10, cw * 0.115)), weight: 700, alpha: a * rvA,
@@ -63555,9 +63633,9 @@ body.is-unit-select .controls{
       size: Math.min(num, Math.max(11, cw * 0.13)), weight: 700, alpha: a * rvB,
       color: C.ink, maxWidth: cw * 0.92
     });
-    var phW = Math.min(cw * 0.36, H * 0.16);
-    var phH = Math.min(cardH * 0.42, phW * 2.0);
-    var phX = rcx - phW / 2, phY = top + as * 2.5;
+    var phW = narrow ? Math.min(cw * 0.28, H * 0.12) : Math.min(cw * 0.36, H * 0.16);
+    var phH = narrow ? Math.min(cardH * 0.27, phW * 1.9) : Math.min(cardH * 0.42, phW * 2.0);
+    var phX = rcx - phW / 2, phY = top + as * (narrow ? 2.1 : 2.5);
     ctx.save();
     ctx.globalAlpha = a * rvB * 0.95;
     ctx.strokeStyle = C.ink;
@@ -63567,10 +63645,13 @@ body.is-unit-select .controls{
     ctx.restore();
     var lockS = Math.min(phW * 0.62, phH * 0.34, H * 0.075);
     nmsLock(rcx, phY + phH * 0.52, lockS, false, a * rvB, C.verm);
-    text('パスワードやカード情報も', rcx, phY + phH + as * 1.5, {
+    var subRY = phY + phH + as * (narrow ? 1.05 : 1.5);
+    text('パスワードやカード情報も', rcx, subRY, {
       size: subSize, alpha: a * rvB * 0.95, color: C.light, maxWidth: cw * 0.92
     });
-    chkY = top + cardH - as * 3.0;
+    chkY = narrow
+      ? Math.min(subRY + as * 1.35, top + cardH - as * 2.45)
+      : top + cardH - as * 3.0;
     nmsCheckMark(rcx, chkY, chkR, a * rvB, NMS_OK);
     text('途中で誰にも盗み見られない', rcx, top + cardH - as * 1.1, {
       size: Math.min(as, Math.max(10, cw * 0.115)), weight: 700, alpha: a * rvB,
@@ -63736,10 +63817,14 @@ body.is-unit-select .controls{
       size: Math.max(9.5, as * 0.95), weight: 700, alpha: a, color: C.verm, maxWidth: cw * 1.7
     });
     if (badOn) {
-      nmsPoly([
-        [bx + cw * (badIdx + 0.28), dY - as * 1.05],
-        [bx + cw * (badIdx + 0.72), dY - as * 0.55]
-      ], a * nmsCue(p, 0.55, 0.70), { color: C.verm, width: Math.max(1.6, 2.0 * f), seed: 141, jitter: 0 });
+      /* 誤読桁の下に「2 → 1」を赤太字で示し、バーの上に小さな赤の×を添える */
+      var badA = a * nmsCue(p, 0.55, 0.70);
+      text('2 → 1', bx + cw * (badIdx + 0.5), dY + as * 1.75, {
+        size: Math.max(9.5, as * 0.95), weight: 700, alpha: badA, color: C.verm, maxWidth: cw * 1.35
+      });
+      text('×', bx + cw * (badIdx + 0.5), top - as * 0.38, {
+        size: Math.max(9.5, as * 0.9), weight: 700, alpha: badA, color: C.verm, maxWidth: cw * 0.6
+      });
     }
 
     var ly = top + bh + as * (narrow ? 4.6 : 4.2);
@@ -63786,9 +63871,10 @@ body.is-unit-select .controls{
 
     var top = Math.max(hb + H * 0.025, b.y0 + H * 0.005);
     var availH = b.y1 - top;
-    var leftW = wide ? (b.x1 - b.x0) * 0.54 : (b.x1 - b.x0);
+    /* 狭幅でもPCと同じ左右2分割（左：数字・式、右：QRコード） */
+    var leftW = (b.x1 - b.x0) * (wide ? 0.54 : 0.52);
     var leftX = b.x0;
-    var leftCx = wide ? b.x0 + leftW / 2 : W / 2;
+    var leftCx = b.x0 + leftW / 2;
 
     /* 左上：［3］［5］［2］＋［合計：10］ */
     var ma = nmsCue(p, 0.05, 0.28);
@@ -63833,18 +63919,19 @@ body.is-unit-select .controls{
         color: C.verm, maxWidth: cardW3 * 1.6
       });
     } else if (restored) {
-      /* 復活後は矢印がカード下端をさすよう、ラベルは矢印の右横に緑で出す */
-      text('5 が復活！', midX + cardW3 * 1.05, cardsY + cardH3 + as * 1.25, {
+      /* 真ん中の5カードの真下に中央揃えで出す（右端カードの下にずらさない） */
+      text('5 が復活！', midX, cardsY + cardH3 + as * 1.25, {
         size: Math.max(9.5, as * 0.95), weight: 700, alpha: a * nmsCue(p, 0.62, 0.80),
         color: NMS_OK, maxWidth: cardW3 * 1.6
       });
     }
 
-    /* 引き算の矢印と式 */
-    var eqY = cardsY + cardH3 + as * 3.1;
+    /* 引き算の矢印と式（矢印はラベルと重ならないよう左下から5カード左下へ） */
+    var eqY = cardsY + cardH3 + as * (narrow ? 2.7 : 3.1);
     var ea = nmsCue(p, 0.42, 0.62);
     if (ea > 0.05) {
-      lineWithArrow(leftCx, eqY - as * 1.5, midX, cardsY + cardH3 + as * 0.6,
+      lineWithArrow(leftCx - cardW3 * 0.62, eqY - as * 1.5,
+        midX - cardW3 * 0.38, cardsY + cardH3 + as * 0.55,
         NMS_OK, Math.max(1.2, 1.5 * f), a * ea);
     }
     text('10 − 3 − 2 ＝ 5', leftCx, eqY, {
@@ -63859,15 +63946,18 @@ body.is-unit-select .controls{
     /* QRコード（欠け → 復元で緑チェック） */
     var n = 11;
     var qrSide, qrX, qrY;
+    /* 右側領域（左カラムと重ならない範囲）にQRを収める */
+    var qrGap = (b.x1 - b.x0) * (narrow ? 0.06 : 0.04);
+    var qrRightW = (b.x1 - b.x0) - leftW - qrGap;
     if (wide) {
-      qrSide = Math.min(W * 0.30, availH * 0.78);
+      qrSide = Math.min(W * 0.30, availH * 0.78, qrRightW);
       qrX = b.x1 - qrSide;
       qrY = top + (availH - qrSide) * 0.42;
     } else {
-      qrSide = Math.min(b.x1 - b.x0, availH * 0.34, H * 0.30);
-      qrX = b.x0 + (b.x1 - b.x0 - qrSide) / 2;
-      qrY = Math.min(eqY + as * 3.2, b.y1 - qrSide - as * 2.0);
-      if (qrY < top + as * 2) qrY = top + as * 2;
+      qrSide = Math.min(qrRightW, availH - as * 2.6);
+      if (qrSide < 40) qrSide = Math.min(qrRightW, 40);
+      qrX = b.x0 + leftW + qrGap + (qrRightW - qrSide) / 2;
+      qrY = top + Math.max(0, (availH - qrSide - as * 1.8) * 0.38);
     }
     var cell = qrSide / n;
     var bcx = qrX + qrSide * 0.56, bcy = qrY + qrSide * 0.44;
@@ -64288,7 +64378,7 @@ body.is-unit-select .controls{
     var contentBottom = Math.max(cardsTop + 40, b.y1 - capH);
     var totalH = Math.max(30, contentBottom - cardsTop);
     var gapB = Math.max(5, totalH * 0.06);
-    var bottomCardH = Math.max(32, totalH * (narrow ? 0.36 : 0.34));
+    var bottomCardH = Math.max(32, totalH * (narrow ? 0.38 : 0.34));
     var topCardH = Math.max(26, totalH - bottomCardH - gapB);
     var totalW = b.x1 - b.x0;
     var gapX = Math.max(8, totalW * (narrow ? 0.04 : 0.05));
@@ -64328,7 +64418,7 @@ body.is-unit-select .controls{
 
     /* 左右カード共通の行位置（狭幅では行間を詰めて3行＋注記が収まるように） */
     var cardTitleOff = narrow ? Math.max(12, topCardH * 0.22) : Math.max(14, topCardH * 0.24);
-    var leftStep = Math.max(lineSize * (narrow ? 1.30 : 1.35), topCardH * 0.20);
+    var leftStep = Math.max(lineSize * (narrow ? 1.20 : 1.35), topCardH * 0.20);
 
     /* 左カード：送る人 */
     nmsCard(leftX, cardsTop, leftW, topCardH, a * rvL, false);
@@ -64388,14 +64478,18 @@ body.is-unit-select .controls{
     nmsCard(centerX, bottomY, centerW, bottomCardH, a * rvE, true);
     var eTitleSize = Math.min(num, Math.max(10, centerW * 0.10));
     var eLineSize = Math.max(8.5, Math.min(as, centerW * 0.085));
-    text('途中で見ている人', mcx, bottomY + Math.max(12, bottomCardH * 0.28), {
+    /* 狭幅では見出し＋1行の2行に絞り、枠内に収めて下部キャプションと分離する */
+    var eTitleY = bottomY + (narrow
+      ? bottomCardH * 0.32
+      : Math.max(12, bottomCardH * 0.28));
+    text('途中で見ている人', mcx, eTitleY, {
       size: eTitleSize, weight: 700, alpha: a * rvE, color: C.verm, maxWidth: centerW * 0.94
     });
     var eLines = narrow
-      ? ['600桁を見ても戻せない', '（何億年！）→ 外せない ×']
+      ? ['600桁から戻せず外せない ×']
       : ['600桁を見ても元の2つに戻せない（何億年！）', '→ 外せない ×'];
     for (li = 0; li < eLines.length; li++) {
-      text(eLines[li], mcx, bottomY + Math.max(12, bottomCardH * 0.28) + eLineSize * 1.35 * (li + 1), {
+      text(eLines[li], mcx, eTitleY + eLineSize * 1.45 * (li + 1), {
         size: eLineSize, alpha: a * rvE * 0.95, color: C.ink, maxWidth: centerW * 0.94
       });
     }
@@ -64429,7 +64523,7 @@ body.is-unit-select .controls{
 
   /* 絵の具／時計掛け算 共通：3段レイアウトの左右ボックス位置 */
   function nms4Cols(b) {
-    var gapC = (b.x1 - b.x0) * (b.narrow ? 0.22 : 0.17);
+    var gapC = (b.x1 - b.x0) * (b.narrow ? 0.25 : 0.17);
     var colW = ((b.x1 - b.x0) - gapC) / 2;
     return { gapC: gapC, colW: colW, lx: b.x0, rx: b.x1 - colW, midX: (b.x0 + b.x1) / 2 };
   }
@@ -64442,7 +64536,9 @@ body.is-unit-select .controls{
     var availH = b.y1 - top;
     var rowH = availH / 3;
     var G = nms4Cols(b);
-    var formSize = Math.min(num, Math.max(10.5, G.colW * 0.088));
+    var formSize = narrow
+      ? Math.min(num, Math.max(9.5, G.colW * 0.078))
+      : Math.min(num, Math.max(10.5, G.colW * 0.088));
     var r0 = nmsCue(p, 0.03, 0.25);
     var r1 = nmsCue(p, 0.25, 0.55);
     var r2 = nmsCue(p, 0.60, 0.90);
@@ -64456,12 +64552,14 @@ body.is-unit-select .controls{
     nmsCard(c0x, c0y, c0w, c0h, a * r0, false);
     var br0 = Math.min(c0w * 0.11, rowH * 0.24, 30);
     nmsBucket(c0x + c0w * 0.20, c0y + c0h * 0.48, br0, '#E8C547', a * r0);
-    text('共通の黄色', c0x + c0w * 0.62, c0y + c0h * 0.36, {
-      size: Math.min(nmsTitle(), Math.max(12, c0w * 0.10)), weight: 700, alpha: a * r0,
+    text('共通の黄色', c0x + c0w * 0.62, c0y + c0h * (narrow ? 0.32 : 0.36), {
+      size: narrow
+        ? Math.min(nmsTitle(), Math.max(11, c0w * 0.08))
+        : Math.min(nmsTitle(), Math.max(12, c0w * 0.10)), weight: 700, alpha: a * r0,
       color: C.ink, maxWidth: c0w * 0.62
     });
-    text('みんなに見える', c0x + c0w * 0.62, c0y + c0h * 0.66, {
-      size: as, alpha: a * r0 * 0.95, color: C.light, maxWidth: c0w * 0.62
+    text('みんなに見える', c0x + c0w * 0.62, c0y + c0h * (narrow ? 0.70 : 0.66), {
+      size: narrow ? Math.max(9.5, as * 0.85) : as, alpha: a * r0 * 0.95, color: C.light, maxWidth: c0w * 0.62
     });
 
     /* 中段：A 黄＋秘密の赤＝オレンジ ／ B 黄＋秘密の青＝緑 */
@@ -64478,23 +64576,24 @@ body.is-unit-select .controls{
       var by = top + rowH * (rw.h === 1 ? 1.06 : 2.06);
       var bh2 = rowH * 0.88;
       nmsCard(rw.x, by, G.colW, bh2, a * rv, rw.h === 2 && glow > 0.05);
-      text(rw.title, rw.x + G.colW / 2, by + as * 1.05, {
-        size: Math.max(10.5, as * 0.98), weight: 700, alpha: a * rv,
+      /* 狭幅では見出しを上端に小さく、式を中央下寄りに置いて重ねない */
+      text(rw.title, rw.x + G.colW / 2, by + (narrow ? as * 0.78 : as * 1.05), {
+        size: narrow ? Math.max(9.5, as * 0.82) : Math.max(10.5, as * 0.98), weight: 700, alpha: a * rv,
         color: C.light, maxWidth: G.colW * 0.9
       });
-      var br = Math.min(G.colW * 0.17, bh2 * 0.26, 28);
+      var br = Math.min(G.colW * 0.17, bh2 * (narrow ? 0.24 : 0.26), 28);
       var bcx = rw.x + G.colW * 0.22;
-      var bcy = by + bh2 * 0.42;
+      var bcy = by + bh2 * (narrow ? 0.52 : 0.42);
       if (rw.h === 2 && glow > 0.01) {
         nmsArc(bcx, bcy, br * 1.45, 0, NMS_TAU, C.verm, a * glow * 0.7, Math.max(1.3, 1.6 * f));
       }
       nmsBucket(bcx, bcy, br, rw.col, a * rv);
       var tx = rw.x + G.colW * 0.40;
       var tw = G.colW * 0.58;
-      text(rw.line1, tx + tw / 2, by + bh2 * 0.36, {
+      text(rw.line1, tx + tw / 2, by + bh2 * (narrow ? 0.50 : 0.36), {
         size: formSize, weight: 700, alpha: a * rv, color: C.ink, maxWidth: tw
       });
-      text(rw.line2, tx + tw / 2, by + bh2 * 0.36 + as * 1.55, {
+      text(rw.line2, tx + tw / 2, by + bh2 * (narrow ? 0.50 : 0.36) + as * (narrow ? 1.30 : 1.55), {
         size: formSize, weight: 700, alpha: a * rv, color: rw.resCol, maxWidth: tw
       });
       if (rw.h === 2 && glow > 0.05) {
@@ -64544,11 +64643,13 @@ body.is-unit-select .controls{
     var hb = nmsHeading('絵の具を「23の時計」の掛け算に変えると…', a * 0.95, H * 0.05);
     var top = Math.max(hb + H * 0.03, b.y0 + H * 0.005);
     var availH = b.y1 - top;
-    var bannerH = as * 3.6;
+    var bannerH = as * (narrow ? 3.2 : 3.6);
     var rowsH = availH - bannerH - as * 0.8;
     var rowH = rowsH / 3;
     var G = nms4Cols(b);
-    var formSize = Math.min(num, Math.max(10.5, G.colW * 0.088));
+    var formSize = narrow
+      ? Math.min(num, Math.max(9.5, G.colW * 0.078))
+      : Math.min(num, Math.max(10.5, G.colW * 0.088));
     var r0 = nmsCue(p, 0.03, 0.24);
     var r1 = nmsCue(p, 0.24, 0.54);
     var r2 = nmsCue(p, 0.56, 0.86);
@@ -64560,12 +64661,14 @@ body.is-unit-select .controls{
     var c0y = top + rowH * 0.06;
     var c0h = rowH * 0.88;
     nmsCard(c0x, c0y, c0w, c0h, a * r0, false);
-    text('23 の時計', c0x + c0w / 2, c0y + c0h * 0.34, {
-      size: Math.min(nmsTitle(), Math.max(12, c0w * 0.11)), weight: 700, alpha: a * r0,
+    text('23 の時計', c0x + c0w / 2, c0y + c0h * (narrow ? 0.30 : 0.34), {
+      size: narrow
+        ? Math.min(nmsTitle(), Math.max(10.5, as * 1.0))
+        : Math.min(nmsTitle(), Math.max(12, c0w * 0.11)), weight: 700, alpha: a * r0,
       color: C.indigo, maxWidth: c0w * 0.92
     });
-    text('共通のタネ：数字の 5', c0x + c0w / 2, c0y + c0h * 0.68, {
-      size: as, alpha: a * r0 * 0.95, color: C.ink, maxWidth: c0w * 0.92
+    text('共通のタネ：数字の 5', c0x + c0w / 2, c0y + c0h * (narrow ? 0.68 : 0.68), {
+      size: narrow ? Math.max(9.5, as * 0.85) : as, alpha: a * r0 * 0.95, color: C.ink, maxWidth: c0w * 0.92
     });
 
     /* 中段：A 5×5＝25→余り2 ／ B 5×5×5＝125→余り10 */
@@ -64582,21 +64685,24 @@ body.is-unit-select .controls{
       var by = top + rowH * (rw.h === 1 ? 1.06 : 2.06);
       var bh2 = rowH * 0.88;
       nmsCard(rw.x, by, G.colW, bh2, a * rv, rw.h === 2 && r3 > 0.05);
-      text(rw.title, rw.x + G.colW / 2, by + bh2 * 0.20, {
-        size: Math.max(10.5, as * 0.98), weight: 700, alpha: a * rv,
+      /* 狭幅では見出し・1行目・2行目（秘密のカギ）を等間隔に分け、重ねない */
+      text(rw.title, rw.x + G.colW / 2, by + bh2 * (narrow ? 0.17 : 0.20), {
+        size: narrow ? Math.max(9.5, as * 0.82) : Math.max(10.5, as * 0.98), weight: 700, alpha: a * rv,
         color: C.light, maxWidth: G.colW * 0.92
       });
-      text(rw.line1, rw.x + G.colW / 2, by + bh2 * 0.48, {
+      text(rw.line1, rw.x + G.colW / 2, by + bh2 * (narrow ? 0.47 : 0.48), {
         size: formSize, weight: 700, alpha: a * rv, color: C.ink, maxWidth: G.colW * 0.94
       });
       if (rw.line2) {
-        text(rw.line2, rw.x + G.colW / 2, by + bh2 * 0.78, {
+        text(rw.line2, rw.x + G.colW / 2, by + bh2 * (narrow ? 0.80 : 0.78), {
           size: formSize, weight: 700, alpha: a * rv, color: C.verm, maxWidth: G.colW * 0.94
         });
       }
       if (rw.h === 2 && r3 > 0.05) {
-        text('秘密のカギ 8', rw.x + G.colW / 2, by + bh2 * 0.78, {
-          size: Math.min(nmsTitle(), Math.max(12, G.colW * 0.11)), weight: 700,
+        text('秘密のカギ 8', rw.x + G.colW / 2, by + bh2 * (narrow ? 0.80 : 0.78), {
+          size: narrow
+            ? Math.max(9.5, as * 0.95)
+            : Math.min(nmsTitle(), Math.max(12, G.colW * 0.11)), weight: 700,
           alpha: a * r3, color: '#7A4E2D', maxWidth: G.colW * 0.94
         });
       }
@@ -64613,17 +64719,17 @@ body.is-unit-select .controls{
     }
     var spyA = nmsCue(p, 0.50, 0.74);
     var spyDy = Math.min(as * 0.9, rowH * 0.10);
-    text('2 と 10 だけ', G.midX, cy1 + spyDy + as * 1.15, {
-      size: Math.max(9.5, as * 0.92), weight: 700, alpha: a * spyA,
+    text('2 と 10 だけ', G.midX, cy1 + spyDy + as * (narrow ? 1.05 : 1.15), {
+      size: narrow ? Math.max(9.5, as * 0.82) : Math.max(9.5, as * 0.92), weight: 700, alpha: a * spyA,
       color: C.light, maxWidth: G.gapC * 0.94
     });
-    text('秘密は不明！', G.midX, cy1 + spyDy + as * 2.3, {
-      size: Math.max(9.5, as * 0.92), weight: 700, alpha: a * spyA,
+    text('秘密は不明！', G.midX, cy1 + spyDy + as * (narrow ? 2.2 : 2.3), {
+      size: narrow ? Math.max(9.5, as * 0.82) : Math.max(9.5, as * 0.92), weight: 700, alpha: a * spyA,
       color: C.verm, maxWidth: G.gapC * 0.94
     });
     if (r3 > 0.01) {
       text('一致！', G.midX, top + rowH * 2.50, {
-        size: Math.max(10.5, as * 1.05), weight: 700, alpha: a * r3,
+        size: narrow ? Math.max(9.5, as * 0.95) : Math.max(10.5, as * 1.05), weight: 700, alpha: a * r3,
         color: NMS_OK, maxWidth: G.gapC * 0.94
       });
     }
@@ -64631,13 +64737,13 @@ body.is-unit-select .controls{
     /* 下部バナー */
     var banY = top + rowsH + as * 0.7;
     nmsCard(b.x0, banY - as * 0.9, b.x1 - b.x0, bannerH, a * r3, true);
-    text('どちらも「5を6回掛けた数」の余り ＝ 秘密のカギ 8', W / 2, banY + as * 0.45, {
-      size: Math.min(num, as * 1.12), weight: 700, alpha: a * r3,
+    text('どちらも「5を6回掛けた数」の余り ＝ 秘密のカギ 8', W / 2, banY + as * (narrow ? 0.25 : 0.45), {
+      size: narrow ? Math.max(9.5, as * 0.95) : Math.min(num, as * 1.12), weight: 700, alpha: a * r3,
       color: C.verm, maxWidth: (b.x1 - b.x0) * 0.96
     });
     text('何百桁の素数時計なら「何回掛けたか」の逆算に何億年＝絶対に分離できない！',
-      W / 2, banY + as * 2.1, {
-        size: Math.max(9.5, as * 0.95), weight: 700, alpha: a * r3,
+      W / 2, banY + as * (narrow ? 1.55 : 2.1), {
+        size: narrow ? Math.max(9.5, as * 0.85) : Math.max(9.5, as * 0.95), weight: 700, alpha: a * r3,
         color: C.indigo, maxWidth: (b.x1 - b.x0) * 0.96
       });
     if (f < 0) return;
@@ -68664,10 +68770,10 @@ body.is-unit-select .controls{
   }
 
   /* 小さな角丸チップ（数字ひとつで表せる量など） */
-  function vcsChip(label, x, y, alpha, color, highlight) {
+  function vcsChip(label, x, y, alpha, color, highlight, widthScale) {
     if (alpha <= 0.01) return;
     var s = vcsAs();
-    var w = Math.min(W * 0.86, Math.max(62, label.length * s * 1.02 + 24));
+    var w = Math.min(W * 0.86, Math.max(62, label.length * s * 1.02 + 24)) * (widthScale == null ? 1 : widthScale);
     var h = Math.max(24, s * 2.1);
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -68930,70 +69036,75 @@ body.is-unit-select .controls{
       a * vcsCue(p, 0.02, 0.22), yTop + as * 1.1);
     var top = Math.max(H * 0.21, yb + as * 1.9);
 
-    var startX = W * (A.narrow ? 0.17 : 0.24);
-    var cy = top + (A.bot - top) * 0.30;
-    var u = Math.max(14, Math.min((A.right - startX) / 5.8, (A.bot - cy) / 3.8, H * 0.070));
-    var endX = startX + 5 * u;
+    /* 川は横流れ（右へ）で統一：下の岸から上の桟橋へまっすぐ渡ろうとし、右へ押される */
+    var oy = A.bot - H * (A.narrow ? 0.05 : 0.06);
+    var u = Math.max(14, Math.min((oy - top) / 6.4, W * (A.narrow ? 0.085 : 0.075), H * 0.072));
+    var farY = oy - 5 * u;
+    var pierX = W * 0.5 - 1.5 * u;
+    var landX = pierX + 3 * u;
+    var bankL = pierX - 2.3 * u;
+    var bankR = landX + 2.3 * u;
 
     var rBank = vcsCue(p, 0.00, 0.18);
     var rBoat = vcsCue(p, 0.12, 0.34);
     var rRiver = vcsCue(p, 0.30, 0.52);
     var rDrift = vcsCue(p, 0.50, 0.84);
 
-    /* 岸（左右の縦線）と水面 */
-    vcsSeg(startX, cy - 2.4 * u, startX, cy + 3.6 * u, C.ink, Math.max(1.8, 2.2 * f),
+    /* 岸（上下の横線）と水面 */
+    vcsSeg(bankL, oy, bankR, oy, C.ink, Math.max(1.8, 2.2 * f),
       a * rBank, 830);
-    vcsSeg(endX, cy - 2.4 * u, endX, cy + 4.2 * u, C.ink, Math.max(1.8, 2.2 * f),
+    vcsSeg(bankL, farY, bankR, farY, C.ink, Math.max(1.8, 2.2 * f),
       a * rBank, 831);
     var i;
     for (i = 0; i < 4; i++) {
-      var wx = startX + (i + 1) * (endX - startX) / 5;
-      vcsSeg(wx, cy - 2.2 * u, wx, cy + 3.4 * u, C.light, 1, a * rBank * 0.35, 834 + i, [3, 7]);
+      var wy = farY + (i + 1) * u;
+      vcsSeg(bankL + W * 0.02, wy, bankR - W * 0.02, wy, C.light, 0.9,
+        a * rBank * 0.25, 834 + i, [3, 9]);
     }
-    /* 流れの向き（下流＝下） */
+    /* 流れの向き（右＝下流） */
     if (rBank > 0.01) {
-      vcsArrow(endX - (endX - startX) * 0.5, cy + 2.4 * u,
-        endX - (endX - startX) * 0.5, cy + 3.2 * u, C.light, Math.max(1.4, 1.7 * f), a * rBank * 0.7);
-      text('流れ', endX - (endX - startX) * 0.5 + as * 1.2, cy + 2.8 * u, {
+      vcsArrow(landX + 0.7 * u, farY + 1.1 * u,
+        bankR - 0.4 * u, farY + 1.1 * u, C.light, Math.max(1.4, 1.7 * f), a * rBank * 0.7);
+      text('流れ', landX + 0.7 * u, farY + 1.1 * u + as * 1.5, {
         size: as, align: 'left', color: C.light, alpha: a * rBank * 0.9, maxWidth: W * 0.2
       });
     }
 
-    /* 桟橋（真向かい） */
-    vcsSeg(endX - W * 0.022, cy, endX + W * 0.022, cy, C.ink, Math.max(2, 2.6 * f), a * rBank, 836);
-    text('桟橋', endX + W * 0.028, cy - as * 1.2, {
-      size: as, align: 'left', alpha: a * rBank * 0.95, maxWidth: W * 0.22
+    /* 桟橋（真向かい＝真上） */
+    vcsSeg(pierX - W * 0.022, farY, pierX + W * 0.022, farY, C.ink, Math.max(2, 2.6 * f), a * rBank, 836);
+    text('桟橋', pierX - W * 0.026, farY - as * 1.1, {
+      size: as, align: 'right', alpha: a * rBank * 0.95, maxWidth: W * 0.22
     });
-    text('岸', startX - W * 0.022, cy - as * 1.2, {
-      size: as, align: 'right', alpha: a * rBank * 0.9, color: C.light, maxWidth: W * 0.2
+    text('岸', bankL + as * 0.4, oy + as * 1.7, {
+      size: as, align: 'left', alpha: a * rBank * 0.9, color: C.light, maxWidth: W * 0.2
     });
 
-    /* ボートの力（藍）＝まっすぐ右岸へ */
-    vcsArrow(startX, cy, lerp(startX, endX, rBoat), cy, C.indigo, vcsAW(), a);
+    /* ボートの力（藍）＝まっすぐ上の桟橋へ */
+    vcsArrow(pierX, oy, pierX, lerp(oy, farY, rBoat), C.indigo, vcsAW(), a);
     if (rBoat > 0.5) {
-      text('ボートの力 5', (startX + endX) / 2, cy - as * 1.5, {
-        size: ns, color: C.indigo, weight: 700, alpha: a * rBoat, maxWidth: W * 0.4
+      text(A.narrow ? 'ボート 5' : 'ボートの力 5', pierX - as * 0.8, (oy + farY) / 2, {
+        size: ns, align: 'right', color: C.indigo, weight: 700, alpha: a * rBoat, maxWidth: W * 0.4
       });
     }
 
-    /* 川の流れ（薄墨）＝下流へ */
-    vcsArrow(startX, cy, startX, cy + 3 * u * rRiver, C.light, vcsAW(), a);
+    /* 川の流れ（薄墨）＝右へ */
+    vcsArrow(pierX, oy, pierX + 3 * u * rRiver, oy, C.light, vcsAW(), a);
     if (rRiver > 0.5) {
-      text('川の流れ 3', startX - as * 0.7, cy + 1.5 * u, {
-        size: ns, align: 'right', color: C.light, weight: 700,
+      text('川の流れ 3', pierX + 1.5 * u, oy + as * 1.7, {
+        size: ns, color: C.light, weight: 700,
         alpha: a * rRiver, maxWidth: W * 0.42
       });
     }
 
-    /* 実際のコース（斜め下流へ）と着地点 */
+    /* 実際のコース（右斜め上へ流される）と着地点 */
     if (rDrift > 0.01) {
-      var ax = startX, ay = cy;
-      var tx = lerp(startX, endX, rDrift);
-      var ty = cy + 3 * u * rDrift;
+      var ax = pierX, ay = oy;
+      var tx = lerp(pierX, landX, rDrift);
+      var ty = lerp(oy, farY, rDrift);
       vcsSeg(ax, ay, tx, ty, C.verm, Math.max(1.6, 2 * f), a * 0.85, 838, [6, 5]);
       var bs = Math.min(16, u * 0.9);
-      var bang = Math.atan2(ty - ay, tx - ax);
-      vcsBoatGlyph(lerp(ax, tx, 0.62), lerp(ay, ty, 0.62), bang, bs, a * rDrift, C.indigo);
+      /* 船体はボートの力（真上）向きのまま、位置だけ流されるコース上を進む */
+      vcsBoatGlyph(lerp(ax, tx, 0.62), lerp(ay, ty, 0.62), -Math.PI / 2, bs, a * rDrift, C.indigo);
       if (rDrift > 0.8) {
         vcsDot(tx, ty, Math.max(3, 3.6 * f), C.verm, a * 0.9);
         text('流されて到着', tx + W * 0.012, ty + as * 1.5, {
@@ -69013,9 +69124,10 @@ body.is-unit-select .controls{
       a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
     var top = Math.max(H * 0.21, yb + as * 1.9);
 
-    var ox = W * (A.narrow ? 0.20 : 0.26);
     var oy = A.bot - H * (A.narrow ? 0.05 : 0.06);
-    var u = Math.max(14, Math.min(H * 0.070, (oy - top) / 5.0, (A.right - ox) / 4.4, W * 0.072));
+    var u = Math.max(14, Math.min(H * 0.070, (oy - top) / 5.0, W * (A.narrow ? 0.090 : 0.075)));
+    /* 図のブロック（出発点〜合成の先っぽ）を画面中央へ寄せる */
+    var ox = W * 0.5 - 1.5 * u;
     var tipY = oy - 4 * u;
     var endX = ox + 3 * u;
 
@@ -69078,9 +69190,10 @@ body.is-unit-select .controls{
     var yb = vcsTopStrip(lines, a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
     var top = Math.max(H * 0.22, yb + as * 1.8);
 
-    var ox = W * (A.narrow ? 0.22 : 0.24);
     var oy = A.bot - H * (A.narrow ? 0.04 : 0.05);
-    var u = Math.max(14, Math.min((oy - top) / 5.2, (A.right - ox) / 4.6, H * 0.078));
+    var u = Math.max(14, Math.min((oy - top) / 5.2, H * 0.078, W * (A.narrow ? 0.085 : 0.075)));
+    /* 図のブロック（出発点〜合体の先っぽ）を画面中央へ寄せる */
+    var ox = W * 0.5 - 1.5 * u;
     var gx = ox + 3 * u, gy = oy - 4 * u;
 
     vcsGrid(ox, oy, ox + 4 * u, oy - 5 * u, u, a * vcsCue(p, 0.02, 0.3), 900);
@@ -69263,7 +69376,8 @@ body.is-unit-select .controls{
       var tx = lerp(startX, landX, rPath);
       vcsSeg(startX, oy, tx, riverTop, C.verm, Math.max(1.5, 1.9 * f), a * 0.8, 870, [6, 5]);
       var bs = Math.min(15, u * 0.9);
-      var bang = Math.atan2(riverTop - oy, landX - startX);
+      /* 船体は青い矢印（ボートの力＝斜め上流）向きに傾けたまま、位置だけ合成の進路に沿う */
+      var bang = Math.atan2(by - oy, bx - startX);
       vcsBoatGlyph(lerp(startX, landX, 0.58), lerp(oy, riverTop, 0.58), bang, bs, a, C.indigo);
       vcsDot(landX, riverTop, Math.max(2.6, 3.2 * f), ok ? C.verm : C.light, a * 0.9);
     }
@@ -69345,11 +69459,13 @@ body.is-unit-select .controls{
     var rFlip = vcsCue(p, 0.56, 0.76);
     var rOut = vcsCue(p, 0.72, 0.92);
 
-    /* 壁 */
-    vcsSeg(wallX, top - H * 0.10, wallX, A.bot + H * 0.06, C.ink, Math.max(2, 2.6 * f), a * rWall, 880);
+    /* 壁（上端は見出しの下に下げ、見出し線へ突き刺さない） */
+    var wallTop = top + as * 1.8;
+    var wallBot = A.bot + H * 0.02;
+    vcsSeg(wallX, wallTop, wallX, wallBot, C.ink, Math.max(2, 2.6 * f), a * rWall, 880);
     var i;
     for (i = 0; i < 10; i++) {
-      var hy2 = top - H * 0.09 + (A.bot - top + H * 0.14) * i / 9;
+      var hy2 = wallTop + (wallBot - wallTop - H * 0.030) * i / 9;
       vcsSeg(wallX, hy2, wallX + W * 0.024, hy2 + H * 0.030, C.light, 1, a * rWall * 0.4, 882 + i);
     }
     text('壁', wallX + W * 0.032, hy - 2.6 * u, {
@@ -69379,9 +69495,10 @@ body.is-unit-select .controls{
           size: as, color: C.verm, weight: 700, alpha: a * rComp, maxWidth: W * 0.30
         });
         if (!narrow) {
-          text('沿う ＋2（そのまま）', wallX - as * 0.7, hy + u, {
-            size: as, align: 'right', color: C.indigo, weight: 700,
-            alpha: a * rComp, maxWidth: W * 0.42
+          /* 反射矢印と重ならないよう、壁の右側の空きスペースへ置く */
+          text('沿う ＋2（そのまま）', wallX + W * 0.034, hy + u, {
+            size: as, align: 'left', color: C.indigo, weight: 700,
+            alpha: a * rComp, maxWidth: W * 0.38
           });
         }
       }
@@ -69455,9 +69572,30 @@ body.is-unit-select .controls{
       a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
     var top = Math.max(H * 0.21, yb + as * 1.9);
 
+    /* 広幅は縦割り（見出し→矢印→ゲージ→カード）。狭幅は上段を左右並列＋下段1列にし、L<0で潰れないようにする */
+    var cardH = Math.max(24, as * 2.1);
+    var cardStep = cardH + as * 0.9;
+    var lastCardY = A.bot - cardH * 0.5 - as * 0.4;
+    var firstCardY = lastCardY - (A.narrow ? cardStep : 0);
+    var gaugeY = firstCardY - cardH * 0.5 - as * 3.4;
+    var arrowTopBound = top + as * 2.4;
+    var arrowBotBound = gaugeY - as * 3.4;
     var ox = W * 0.5;
-    var oy = top + (A.bot - top) * (A.narrow ? 0.56 : 0.58);
-    var L = Math.min((oy - top) * 0.86, W * (A.narrow ? 0.30 : 0.20), H * 0.30);
+    var oy = (arrowTopBound + arrowBotBound) / 2;
+    var L = Math.max(16, Math.min((arrowBotBound - arrowTopBound) / 2, W * 0.20, H * 0.32));
+    var gaugeW = Math.min(W * 0.66, W - 60);
+    var gaugeX = (W - gaugeW) / 2;
+    if (A.narrow) {
+      /* 狭幅：左に2本の矢印、右にゲージ（上段並列）。下段にカード4枚を横1列 */
+      firstCardY = A.bot - cardH * 0.6;
+      var cardsTop = firstCardY - cardH * 0.5;
+      ox = W * 0.28;
+      oy = (top + cardsTop) / 2;
+      L = Math.max(18, Math.min(H * 0.16, W * 0.12));
+      gaugeX = W * 0.50;
+      gaugeW = W * 0.44;
+      gaugeY = oy;
+    }
 
     var deg = 180 * easeInOutCubic(vcsCue(p, 0.06, 0.86));
     var rad = deg * VCS_DEG;
@@ -69481,25 +69619,23 @@ body.is-unit-select .controls{
         size: ns, color: C.light, weight: 700, alpha: a * 0.9, maxWidth: W * 0.24
       });
 
-    /* 内積ゲージ */
-    var gw = Math.min(W * 0.66, W - 60);
-    vcsSignedGauge((W - gw) / 2, oy + (A.bot - oy) * 0.45, gw, cosv, a * vcsCue(p, 0.2, 0.5));
+    /* 内積ゲージ（広幅は矢印の下・カードの上、狭幅は右側並列） */
+    vcsSignedGauge(gaugeX, gaugeY, gaugeW, cosv, a * vcsCue(p, 0.2, 0.5));
 
     /* 4つの目安 */
     var marks = [
       { t: '0° → ＋1.0', d: 0 }, { t: '45° → ＋0.7', d: 45 },
       { t: '90° → 0.0', d: 90 }, { t: '180° → −1.0', d: 180 }
     ];
-    var my = A.bot - (A.narrow ? H * 0.10 : H * 0.075);
     var mi;
     for (mi = 0; mi < marks.length; mi++) {
       var near = Math.abs(deg - marks[mi].d) < 12;
       var cx2 = A.narrow
-        ? W * (0.28 + (mi % 2) * 0.44)
+        ? W * (0.14 + mi * 0.24)
         : W * (0.16 + mi * 0.226);
-      var cy2 = A.narrow ? my + Math.floor(mi / 2) * as * 2.2 : my;
+      var cy2 = firstCardY;
       vcsChip(marks[mi].t, cx2, cy2, a * vcsCue(p, 0.24 + mi * 0.05, 0.5 + mi * 0.05),
-        near ? C.verm : null, near);
+        near ? C.verm : null, near, A.narrow ? 0.72 : 1);
     }
 
     vcsCaption(['2本の矢印の向きの近さが、たった1つの数字になる'],
@@ -69532,10 +69668,10 @@ body.is-unit-select .controls{
     var rNrm = vcsCue(p, 0.46, 0.7);
     var rVal = vcsCue(p, 0.64, 0.9);
 
-    /* 面の塗り（明るさ） */
+    /* 面の塗り（明るさ）：右上の太陽に最もそろう上面がいちばん明るく、右面が斜め光で中間、背を向ける左面が影 */
     vcsPolyFill([pA, pB, pC, pD], C.verm, a * rCube * 0.30);
-    vcsPolyFill([pD, pC, pF, pE], C.verm, a * rCube * 0.13);
-    vcsPolyFill([pB, pG, pF, pC], C.ink, a * rCube * 0.20);
+    vcsPolyFill([pB, pG, pF, pC], C.verm, a * rCube * 0.14);
+    vcsPolyFill([pD, pC, pF, pE], C.ink, a * rCube * 0.22);
 
     var faces = [[pA, pB, pC, pD], [pD, pC, pF, pE], [pB, pG, pF, pC]];
     var fi;
@@ -69547,17 +69683,24 @@ body.is-unit-select .controls{
       }
     }
 
-    /* 太陽 */
-    var sunX = clamp(cx + hw * 1.55, W * 0.12, W * 0.88);
-    var sunY = cy - hh * 3.0;
+    /* 太陽（右上寄り：上面の法線に近く、右面へ斜めに当たり、左面には背を向ける向き） */
+    var sunX = clamp(cx + hw * 1.3, W * 0.12, W * 0.88);
+    var sunY = cy - hh * 3.05;
     if (rSun > 0.01) {
       vcsSunGlyph(sunX, sunY, Math.max(6, 8 * f), a * rSun);
-      vcsArrow(cx + hw * 0.5, cy - hh * 2.0, lerp(cx + hw * 0.5, sunX, rSun),
-        lerp(cy - hh * 2.0, sunY, rSun), C.verm, Math.max(1.6, 1.9 * f), a * rSun);
+      vcsArrow(cx + hw * 0.45, cy - hh * 2.05, lerp(cx + hw * 0.45, sunX, rSun),
+        lerp(cy - hh * 2.05, sunY, rSun), C.verm, Math.max(1.6, 1.9 * f), a * rSun);
       if (rSun > 0.6) {
-        text('太陽へ向かう矢印', clamp(sunX, W * 0.16, W * 0.84), sunY + as * 2.4, {
-          size: as, color: C.verm, alpha: a * rSun, maxWidth: W * 0.5
-        });
+        /* 太陽の真右（狭幅は少し下右）へ置き、見出しにも赤い矢印にも触れさせない */
+        if (A.narrow) {
+          text('太陽へ向かう矢印', Math.min(sunX, W * 0.76), sunY + as * 2.4, {
+            size: as, align: 'left', color: C.verm, alpha: a * rSun, maxWidth: W * 0.5
+          });
+        } else {
+          text('太陽へ向かう矢印', sunX + as * 1.8, sunY + as * 0.4, {
+            size: as, align: 'left', color: C.verm, alpha: a * rSun, maxWidth: W * 0.5
+          });
+        }
       }
     }
 
@@ -69580,7 +69723,7 @@ body.is-unit-select .controls{
       }
     }
 
-    /* 面ごとの内積と明るさ */
+    /* 面ごとの内積と明るさ（正面＝上面＋0.95／斜め＝右面＋0.45／裏＝左面−0.30） */
     var vals = [
       { label: '正面の面', value: '＋0.95 → 明るい', color: C.verm },
       { label: '斜めの面', value: '＋0.45 → 中間', color: C.ink },
@@ -69639,8 +69782,13 @@ body.is-unit-select .controls{
 
     vcsArc(cx, nY, Math.min(Ln, Ls) * 0.5, -Math.PI / 2, -Math.PI / 2 + rad,
       C.light, a * 0.75, vcsLW());
-    text('θ ' + Math.abs(deg) + '°', cx + Math.sin(rad / 2) * Math.min(Ln, Ls) * 0.66,
-      nY - Math.cos(rad / 2) * Math.min(Ln, Ls) * 0.66, {
+    /* 角度ラベルが面の上辺の線に触れないよう、上辺より下（弧の内側寄り）へ逃がす */
+    var thR = Math.min(Ln, Ls) * 0.66;
+    var thX = cx + Math.sin(rad / 2) * thR;
+    var thY = nY - Math.cos(rad / 2) * thR;
+    var faceTopY = cy - hh * 2.0;
+    if (thY < faceTopY + as * 1.8) thY = faceTopY + as * 1.8;
+    text('θ ' + Math.abs(deg) + '°', thX, thY, {
         size: as, color: C.light, weight: 700, alpha: a, maxWidth: W * 0.2
       });
 
@@ -69689,9 +69837,10 @@ body.is-unit-select .controls{
       a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
     var top = Math.max(H * 0.21, yb + as * 1.9);
 
-    var ox = W * (A.narrow ? 0.26 : 0.22);
     var oy = A.bot - H * (A.narrow ? 0.05 : 0.07);
-    var unit = Math.min((A.right - ox) / 11.5, (oy - top) / 11.0, W * 0.075);
+    var unit = Math.min((oy - top) / 11.0, W * (A.narrow ? 0.068 : 0.070));
+    /* 軸のブロック（原点〜軸の先）を画面中央へ寄せる */
+    var ox = A.narrow ? Math.max(W * 0.16, W * 0.5 - 5.4 * unit) : (W * 0.5 - 5.4 * unit);
 
     /* 軸 */
     vcsArrow(ox, oy, ox + 10.8 * unit, oy, C.light, Math.max(1.4, 1.8 * f), a * 0.8);
@@ -69762,52 +69911,60 @@ body.is-unit-select .controls{
       }
     }
 
-    /* 生き物クラスター（左上方向） */
+    /* 生き物クラスター（左上方向）。ラベルは点の外側へ逃がし、矢印線と交差させない */
     var pets = [
-      { name: '犬', tag: '[0.82, −0.14, 0.55, …]', st: '[0.82, …]', dx: -0.62, dy: -1.00 },
-      { name: '猫', tag: '[0.79, −0.18, 0.60, …]', st: '[0.79, …]', dx: -0.36, dy: -0.84 },
-      { name: '子犬', tag: '[0.85, −0.10, 0.66, …]', st: '[0.85, …]', dx: -0.84, dy: -0.62 }
+      { name: '犬', tag: '[0.82, −0.14, 0.55, …]', st: '[0.82,…]', dx: -0.62, dy: -1.00,
+        nx: 0, ny: -1.35, na: 'center', cx: 0, cy: -3.9, ca: 'center' },
+      { name: '猫', tag: '[0.79, −0.18, 0.60, …]', st: '[0.79,…]', dx: -0.36, dy: -0.84,
+        nx: 1.2, ny: -1.2, na: 'left', cx: 1.2, cy: -3.9, ca: 'left' },
+      { name: '子犬', tag: '[0.85, −0.10, 0.66, …]', st: '[0.85,…]', dx: -0.84, dy: -0.62,
+        nx: -1.2, ny: -1.2, na: 'right', cx: -1.2, cy: -3.4, ca: 'right' }
     ];
+    var petR = A.narrow ? 0.96 : 1.05;
+    if (A.narrow) pets[0].cy = -2.7; /* 狭幅限定：「犬」の座標を見出し2行目から離す */
     var i, px, py;
     for (i = 0; i < pets.length; i++) {
       var r = rPet;
-      px = ox + pets[i].dx * L * 1.05 * r;
-      py = oy + pets[i].dy * L * 1.05 * r;
+      px = ox + pets[i].dx * L * petR * r;
+      py = oy + pets[i].dy * L * petR * r;
       if (r > 0.01) {
         vcsSeg(ox, oy, px, py, C.indigo, Math.max(1.3, 1.6 * f), a * r * 0.75, 872 + i);
         vcsDot(px, py, Math.max(3.4, 4.2 * f), C.indigo, a * r);
-        text(pets[i].name, px, py - as * 1.3, {
-          size: ns, weight: 700, color: C.indigo, alpha: a * r, maxWidth: W * 0.2
+        text(pets[i].name, px + pets[i].nx * as, py + pets[i].ny * as, {
+          size: ns, align: pets[i].na, weight: 700, color: C.indigo, alpha: a * r, maxWidth: W * 0.24
         });
         if (rTag > 0.05) {
           text(A.narrow ? pets[i].st : pets[i].tag,
-            A.narrow ? px - as * 0.5 : px, py + as * 2.5, {
+            px + pets[i].cx * as, py + pets[i].cy * as, {
               size: as * 0.95, color: C.light, alpha: a * rTag * 0.85,
-              align: A.narrow ? 'right' : 'center', maxWidth: W * 0.34
+              align: pets[i].ca, maxWidth: W * 0.36
             });
         }
       }
     }
 
-    /* 道具クラスター（右上方向） */
+    /* 道具クラスター（右上方向）。ラベルは点の外側へ逃がし、矢印線と交差させない */
     var devs = [
-      { name: 'スマホ', tag: '[−0.60, 0.72, −0.11, …]', st: '[−0.60, …]', dx: 0.72, dy: -0.72 },
-      { name: 'パソコン', tag: '[−0.66, 0.68, −0.05, …]', st: '[−0.66, …]', dx: 0.98, dy: -0.44 }
+      { name: 'スマホ', tag: '[−0.60, 0.72, −0.11, …]', st: '[−0.60,…]', dx: 0.72, dy: -0.72,
+        nx: 0, ny: -1.35, na: 'center', cx: 0, cy: -3.9, ca: 'center' },
+      { name: 'パソコン', tag: '[−0.66, 0.68, −0.05, …]', st: '[−0.66,…]', dx: 0.98, dy: -0.44,
+        nx: 0, ny: -1.35, na: 'center', cx: 0, cy: 2.6, ca: 'center' }
     ];
+    var devR = A.narrow ? 0.96 : 1.02;
     for (i = 0; i < devs.length; i++) {
-      px = ox + devs[i].dx * L * 1.02 * rDev;
-      py = oy + devs[i].dy * L * 1.02 * rDev;
+      px = ox + devs[i].dx * L * devR * rDev;
+      py = oy + devs[i].dy * L * devR * rDev;
       if (rDev > 0.01) {
         vcsSeg(ox, oy, px, py, C.verm, Math.max(1.3, 1.6 * f), a * rDev * 0.75, 876 + i);
         vcsDot(px, py, Math.max(3.4, 4.2 * f), C.verm, a * rDev);
-        text(devs[i].name, px, py - as * 1.3, {
-          size: ns, weight: 700, color: C.verm, alpha: a * rDev, maxWidth: W * 0.22
+        text(devs[i].name, px + devs[i].nx * as, py + devs[i].ny * as, {
+          size: ns, align: devs[i].na, weight: 700, color: C.verm, alpha: a * rDev, maxWidth: W * 0.26
         });
         if (rTag > 0.05) {
           text(A.narrow ? devs[i].st : devs[i].tag,
-            A.narrow ? px + as * 0.5 : px, py + as * 2.5, {
+            px + devs[i].cx * as, py + devs[i].cy * as, {
               size: as * 0.95, color: C.light, alpha: a * rTag * 0.85,
-              align: A.narrow ? 'left' : 'center', maxWidth: W * 0.36
+              align: devs[i].ca, maxWidth: W * 0.36
             });
         }
       }
@@ -69873,15 +70030,16 @@ body.is-unit-select .controls{
       });
       /* 王様 → 女王（同じ矢印を平行移動） */
       vcsArrow(bx0, by0, bx0 + ex * rAna, by0 - ey * rAna, C.verm, vcsAW(), a * rAna);
-      vcsSeg(bx0, by0, bx0, by0 + H * 0.12, C.light, 1, a * rAna * 0.45, 882, [4, 5]);
-      vcsSeg(bx0 + ex, by0 - ey, bx0 + ex, by0 + H * 0.12 - ey, C.light, 1, a * rAna * 0.45, 883, [4, 5]);
+      /* 補助点線は始点（男→王様）と終点（女→女王）を両端ぴたっと結ぶ */
+      vcsSeg(bx0, by0, bx0, by0 + ey + H * 0.12, C.light, 1, a * rAna * 0.45, 882, [4, 5]);
+      vcsSeg(bx0 + ex * rAna, by0 - ey * rAna,
+        bx0 + ex * rAna, by0 + H * 0.12 + ey - ey * rAna, C.light, 1, a * rAna * 0.45, 883, [4, 5]);
       text('王様', bx0 - as * 0.7, by0 + as * 0.4, {
         size: ns, align: 'right', alpha: a * rAna, weight: 700, maxWidth: W * 0.14
       });
       text('女王', bx0 + ex + as * 0.8, by0 - ey, {
         size: ns, align: 'left', color: C.verm, alpha: a * rAna, weight: 700, maxWidth: W * 0.14
       });
-      vcsDot(bx0 + ex, by0 + H * 0.12 - ey, Math.max(3.4, 4 * f), C.ink, a * rAna * 0.6);
       if (rLab > 0.3) {
         text('男→女 の矢印を 王様 に足す', W * 0.75, A.bot - H * 0.05, {
           size: as, color: C.verm, alpha: a * rLab, maxWidth: W * 0.44
@@ -70551,7 +70709,7 @@ body.is-unit-select .controls{
   function cnsResetAll() {
     var i;
     for (i = 1; i <= 5; i++) { S['cns' + i + 'A'] = 0; S['cns' + i + 'AT'] = 0; }
-    S.cnsCone = 15;
+    S.cnsCone = 30;
     S.cnsTD = 1.2;
     cns1Reset();
     cns2Reset();
@@ -70729,7 +70887,9 @@ body.is-unit-select .controls{
   function cnsDrawCone(g, deg, a, opt) {
     if (a <= 0.01) return;
     opt = opt || {};
-    var f = fx(), cx = g.cx, cy = g.cy, R = g.R, HH = g.HH;
+    var f = fx(), cx = g.cx, cy = g.cy;
+    /* 極小計測の瞬間（W=H=1等）でも ctx.ellipse が IndexSizeError にならない下限ガード */
+    var R = Math.max(1, g.R), HH = Math.max(1, g.HH);
     var lw = Math.max(1.3, 1.7 * f);
     var al = clamp(deg, 0, 90) * Math.PI / 180;
 
@@ -70757,12 +70917,20 @@ body.is-unit-select .controls{
     csLine(cx, cy - HH * 1.2, cx, cy + HH * 1.2, a * 0.30,
       { width: 1, dash: [4, 6], seed: 305, jitter: 0 });
 
-    /* 切断線（朱）：切断面の角度をそのまま線の傾きにする */
+    /* 切断線（朱）：切断面の角度をそのまま線の傾きにする。
+       線・帯とも円錐の外接矩形（＋帯の厚み分）の内側に収め、上端へ飛び出させない */
     var py = cy - HH * 0.42;
     var dx = Math.cos(al), dy = -Math.sin(al);
     var hw = (g.leftW || W * 0.44) * 0.46;
     var vh = (g.bottom || H) * 0.46;
+    var band = Math.max(3, R * 0.13);
     var L = Math.min(hw / Math.max(0.18, Math.abs(dx)), vh / Math.max(0.18, Math.abs(dy)));
+    var topLimC = Math.max((g.top != null ? g.top : H * 0.05) + band + 2, cy - HH * 1.12);
+    var botLimC = Math.min(cy + HH * 1.12, (g.bottom != null ? g.bottom : cy + HH * 1.12) - band);
+    if (dx > 0.001) L = Math.min(L, (R * 1.28) / dx);
+    if (dx < -0.001) L = Math.min(L, (R * 1.28) / -dx);
+    if (dy < -0.001) L = Math.min(L, Math.max(1, py - topLimC) / -dy);
+    if (dy > 0.001) L = Math.min(L, Math.max(1, botLimC - py) / dy);
     var hit45 = Math.round(deg) === 45;
 
     /* 切断面の薄い帯（断面がのっている平面） */
@@ -70787,10 +70955,7 @@ body.is-unit-select .controls{
     if (hit45) {
       csGlow(cx + dx * L * 0.62, py + dy * L * 0.62, Math.max(3, 4 * f), C.verm, a);
     }
-    /* 円錐の壁（45°）の目安線 */
-    csLine(cx + R, cy - HH, cx + R * 0.34, cy - HH * 0.66, a * 0.5, {
-      color: C.verm, width: Math.max(1, 1.1 * f), dash: [4, 5], seed: 312
-    });
+    /* 円錐の壁（45°）の目安の浮遊破線は出さない（45° のときは切断線自体が壁と平行） */
   }
 
   /* 断面パネル（右側）：曲線＋角度＋形のバッジ */
@@ -70799,10 +70964,17 @@ body.is-unit-select .controls{
     var k = cnsConeKind(deg);
     var col = k === 1 ? C.ink : (k === 2 ? C.ink : (k === 3 ? C.verm : C.indigo));
     var shape = cnsSectionShape(deg);
-    cnsFitDraw(shape.lists, box, a, {
+    /* 曲線はカード枠の内側へクリップし、上下端が枠を突き抜けないようにする */
+    ctx.save();
+    roundRectPath(box.cx - box.w / 2 - 4, box.cy - box.h / 2 - 4, box.w + 8, box.h + 8, 10);
+    ctx.clip();
+    cnsFitDraw(shape.lists, {
+      cx: box.cx, cy: box.cy, w: Math.max(10, box.w - 14), h: Math.max(10, box.h - 14)
+    }, a, {
       color: col,
       width: Math.max(1.7, (k === 3 ? 2.9 : 2.2) * fx())
     });
+    ctx.restore();
     /* 断面パネルの枠 */
     ctx.save();
     ctx.globalAlpha = a * 0.18;
@@ -70816,13 +70988,13 @@ body.is-unit-select .controls{
     if (showBadge == null || showBadge) {
       var bw = Math.min(box.w * 1.18, W * 0.30);
       var bh = Math.max(22, csVal() * 1.9);
-      csChip(box.cx, box.cy - box.h / 2 - 20, bw, bh, cnsConeLabel(deg), a, {
+      csChip(box.cx, box.cy - box.h / 2 - (csNarrow() ? 15 : 20), bw, bh, cnsConeLabel(deg), a, {
         color: k === 3 ? C.verm : (k === 4 ? C.indigo : C.ink),
         stroke: k === 3 ? 'rgba(217,78,65,.75)' : 'rgba(34,34,34,.34)',
         size: Math.max(11, Math.min(csVal(), bw / 7.2))
       });
     }
-    text('切る角度 ' + Math.round(deg) + '°', box.cx, box.cy + box.h / 2 + 18, {
+    text('切る角度 ' + Math.round(deg) + '°', box.cx, box.cy + box.h / 2 + (csNarrow() ? 11 : 18), {
       size: csNote(), weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: box.w * 1.3
     });
   }
@@ -70845,22 +71017,22 @@ body.is-unit-select .controls{
   function cns1Geo() {
     var narrow = csNarrow();
     var reserve = csReserve();
-    var top = H * (narrow ? 0.20 : 0.18);
-    var bottom = H - reserve - Math.max(24, H * 0.105);
+    var top = H * (narrow ? 0.34 : 0.18);
+    var bottom = H - reserve - Math.max(30, H * (narrow ? 0.165 : 0.105));
     var leftW = W * (narrow ? 0.52 : 0.44);
     var cx = leftW * 0.5;
     var cy = (top + bottom) * 0.5;
-    var R = Math.min(leftW * 0.32, (bottom - top) * 0.25);
-    var HH = R * 1.45;
+    var R = Math.min(leftW * (narrow ? 0.27 : 0.32), (bottom - top) * (narrow ? 0.22 : 0.25));
+    var HH = R * (narrow ? 1.38 : 1.45);
     var rc = narrow ? W * 0.775 : W * 0.72;
     var bw = W * (narrow ? 0.40 : 0.34);
-    var bh = (bottom - top) * 0.50;
+    var bh = (bottom - top) * (narrow ? 0.38 : 0.50);
     return {
       narrow: narrow, top: top, bottom: bottom, leftW: leftW,
       cx: cx, cy: cy, R: R, HH: HH,
       bot: H - reserve - Math.max(12, H * 0.03),
       rightCx: rc, rightCy: cy,
-      sect: { cx: rc, cy: cy + (bottom - top) * 0.02, w: bw * 0.96, h: bh }
+      sect: { cx: rc, cy: cy + (bottom - top) * (narrow ? -0.01 : 0.02), w: bw * 0.96, h: bh }
     };
   }
 
@@ -70939,14 +71111,15 @@ body.is-unit-select .controls{
           size: Math.max(10.5, Math.min(csVal(), cw / (names[i].length + 1.6)))
         });
     }
-    csTopStrip(['45° は円錐の壁と平行 ― ここだけ「放物線」'],
-      a * csCue(p, 0.52, 0.78), Math.max(hb + csVal() * 0.5, H * 0.155));
+    csTopStrip([g.narrow ? '45°＝壁と平行（ここだけ放物線）' : '45° は円錐の壁と平行 ― ここだけ「放物線」'],
+      a * csCue(p, 0.52, 0.78),
+      g.narrow ? hb + csNote() * 0.35 : Math.max(hb + csVal() * 0.5, H * 0.155));
   }
 
   function cns1PlayDraw(a) {
     var g = cns1Geo();
     csHeading('角度を動かして、4兄弟の切り替わりを見よう', a * 0.95, H * 0.055);
-    var deg = clamp(S.cnsCone == null ? 15 : S.cnsCone, 0, 90);
+    var deg = clamp(S.cnsCone == null ? 30 : S.cnsCone, 0, 90);
     cnsDrawCone(g, deg, a, {});
     cnsDrawSectionPanel(g, deg, a, true);
 
@@ -71162,13 +71335,15 @@ body.is-unit-select .controls{
     csGlow(f2[0], f2[1], sp * (1 + receive * 0.5), C.verm, a * (0.5 + receive * 0.5));
     csDot(f2[0], f2[1], Math.max(3.2, 4.2 * f), C.verm, a);
 
+    /* 文字は楕円の下側の空きへ置き、輪郭線・赤線と重ねない */
+    var belowY = cy + bPx + csNote() * 1.35;
     if (mode === 0) {
-      text('もしもし…', f1[0], f1[1] + csNote() * 2.1, {
-        size: csNote(), weight: 700, alpha: a, color: C.light, maxWidth: aPx * 0.9
+      text('もしもし…', f1[0], belowY, {
+        size: csNote(), weight: 700, alpha: a, color: C.light, maxWidth: cPx * 1.9
       });
-      text('はっきり聞こえる！', f2[0], f2[1] + csNote() * 2.1, {
+      text('はっきり聞こえる！', f2[0], belowY, {
         size: csNote(), weight: 700, alpha: a * (0.4 + receive * 0.6),
-        color: C.verm, maxWidth: aPx * 0.9
+        color: C.verm, maxWidth: cPx * 1.9
       });
     } else {
       /* 結石（右の焦点）と破砕の光 */
@@ -71183,12 +71358,12 @@ body.is-unit-select .controls{
             f2[0] + Math.cos(ang) * len * 1.5, f2[1] + Math.sin(ang) * len * 1.5,
             a * burst, { color: C.verm, width: Math.max(1.3, 1.7 * f), seed: 570 + j });
         }
-        text('パリン！', f2[0], f2[1] - csNote() * 2.2, {
-          size: csNote(), weight: 700, alpha: a * burst, color: C.verm, maxWidth: 70
+        text('パリン！', f2[0], belowY, {
+          size: csNote(), weight: 700, alpha: a * burst, color: C.verm, maxWidth: cPx * 1.75
         });
       }
-      text('弱い衝撃波を出す', f1[0], f1[1] + csNote() * 2.1, {
-        size: csNote(), weight: 700, alpha: a, color: C.light, maxWidth: aPx * 1.1
+      text('弱い衝撃波を出す', f1[0], belowY, {
+        size: csNote(), weight: 700, alpha: a, color: C.light, maxWidth: cPx * 1.75
       });
     }
   }
@@ -71198,23 +71373,40 @@ body.is-unit-select .controls{
     var hb = csHeading('焦点の波は、必ずもう一方の焦点へ集まる', a * 0.95, H * 0.055);
     var top = Math.max(hb + H * 0.035, H * 0.19);
     var bottom = H - Math.max(26, H * 0.085);
-    var mid = (top + bottom) * 0.5;
-    var band = csNote() * 2.6;          /* 2枚の図のあいだの見出し帯 */
-    var h1 = Math.max(20, (mid - band * 0.5 - top) * 0.5);
-    var h2 = Math.max(20, (bottom - (mid + band * 0.5)) * 0.5);
-    var cx = W * 0.5;
-    /* 楕円の半高は 0.8a なので、a を帯の内側に収める */
-    var aPx = Math.min(W * (narrow ? 0.40 : 0.30), h1);
-    var aPx2 = Math.min(aPx, h2);
+    var note = csNote();
+    /* PC・スマホとも左右2列（左：ささやき回廊／右：結石破砕）。楕円の下に
+       文字行を2行分あけ、見出しと楕円・文字が重ならないよう配分する */
+    var titleH = note * (narrow ? 3.4 : 2.5);
+    var labelH = note * 3.3;
+    var availH = Math.max(40, bottom - top - titleH - labelH);
+    var colW = W * 0.5;
+    var aPx = Math.min(colW * 0.40, availH / 1.6);
+    aPx = Math.max(28, aPx);
+    var blockH = aPx * 1.6 + labelH;
+    var cy = top + titleH + Math.max(0, (availH - blockH) * 0.5) + aPx * 0.8;
+    var cxL = W * 0.25, cxR = W * 0.75;
 
-    cns2ReflectPanel(cx, top + h1, aPx, aPx * 0.60, p, a, 0);
-    text('ささやき回廊', cx, mid - band * 0.16, {
-      size: csNote(), weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: W * 0.9
-    });
-    cns2ReflectPanel(cx, mid + band * 0.5 + h2, aPx2, aPx2 * 0.60, p, a, 1);
-    text('結石破砕（メスを使わず、石だけに力を集める）', cx, bottom + csNote() * 1.15, {
-      size: csNote(), weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: W * 0.94
-    });
+    if (narrow) {
+      text('ささやき回廊', cxL, top + note * 0.9, {
+        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+      });
+      text('結石破砕', cxR, top + note * 0.9, {
+        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+      });
+      text('メスを使わず、石だけに力を集める', cxR, top + note * 2.2, {
+        size: note, alpha: a * 0.85, color: C.light, maxWidth: colW * 0.94
+      });
+    } else {
+      text('ささやき回廊', cxL, top + note * 0.85, {
+        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+      });
+      text('結石破砕（メスを使わず、石だけに力を集める）', cxR, top + note * 0.85, {
+        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.94
+      });
+    }
+
+    cns2ReflectPanel(cxL, cy, aPx, aPx * 0.60, p, a, 0);
+    cns2ReflectPanel(cxR, cy, aPx, aPx * 0.60, p, a, 1);
   }
 
   function cns2Draw(a) {
@@ -71248,6 +71440,25 @@ body.is-unit-select .controls{
       pts.push([vx + y * y / (4 * pPx), vy - y]);
     }
     return pts;
+  }
+
+  /* 光線の途中点に進行方向の小さな矢じりを付ける（先端が進行方向を向く） */
+  function cnsRayArrow(x1, y1, x2, y2, frac, color, a) {
+    if (a <= 0.01) return;
+    var dx = x2 - x1, dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (!(len > 8)) return;
+    var ux = dx / len, uy = dy / len;
+    var px = x1 + dx * frac, py = y1 + dy * frac;
+    var s = Math.max(5, Math.min(9, len * 0.16));
+    var bx = px - ux * s, by = py - uy * s;
+    var wx = -uy * s * 0.62, wy = ux * s * 0.62;
+    csLine(px, py, bx + wx, by + wy, a, {
+      color: color, width: Math.max(1.2, 1.5 * fx()), seed: 690, jitter: 0.05
+    });
+    csLine(px, py, bx - wx, by - wy, a, {
+      color: color, width: Math.max(1.2, 1.5 * fx()), seed: 691, jitter: 0.05
+    });
   }
 
   function cns3DishDraw(a, p) {
@@ -71323,10 +71534,16 @@ body.is-unit-select .controls{
         csLine(xStart, cy - yy, lerp(xStart, xHit, t), cy - yy, a * rayA * 0.85, {
           color: C.indigo, width: Math.max(1.1, 1.4 * f), seed: 611 + i2, dash: [6, 4]
         });
+        if (t > 0.35) {
+          cnsRayArrow(xStart, cy - yy, xHit, cy - yy, t * 0.45, C.indigo, a * rayA);
+        }
         var tt = csCue(p, 0.58 + i2 * 0.03, 0.86 + i2 * 0.03);
         if (tt > 0.01) {
           csLine(xHit, cy - yy, lerp(xHit, F1[0], tt), lerp(cy - yy, F1[1], tt),
             a * rayA, { color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 621 + i2 });
+          if (tt > 0.35) {
+            cnsRayArrow(xHit, cy - yy, F1[0], F1[1], tt * 0.5, C.verm, a * rayA);
+          }
         }
       }
     }
@@ -71363,21 +71580,33 @@ body.is-unit-select .controls{
         csLine(W * 0.93, cy - yy, lerp(W * 0.93, xHit, tt), cy - yy, a * 0.7, {
           color: C.indigo, width: Math.max(1.1, 1.4 * f), seed: 641 + i, dash: [6, 4]
         });
+        if (tt > 0.35) {
+          cnsRayArrow(W * 0.93, cy - yy, xHit, cy - yy, tt * 0.45, C.indigo, a * 0.7);
+        }
         if (tt > 0.5) {
           var u = csCue(t, 0.55 + i * 0.05, 0.9 + i * 0.05);
           csLine(xHit, cy - yy, lerp(xHit, F[0], u), lerp(cy - yy, F[1], u), a * 0.9, {
             color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 651 + i
           });
+          if (u > 0.35) {
+            cnsRayArrow(xHit, cy - yy, F[0], F[1], u * 0.5, C.verm, a * 0.9);
+          }
         }
       } else {
         csLine(F[0], F[1], lerp(F[0], xHit, tt), lerp(F[1], cy - yy, tt), a * 0.9, {
           color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 661 + i
         });
+        if (tt > 0.35) {
+          cnsRayArrow(F[0], F[1], xHit, cy - yy, tt * 0.5, C.verm, a * 0.9);
+        }
         if (tt > 0.5) {
           var u2 = csCue(t, 0.55 + i * 0.05, 0.92 + i * 0.05);
           csLine(xHit, cy - yy, lerp(xHit, W * 0.93, u2), cy - yy, a * 0.85, {
             color: C.indigo, width: Math.max(1.2, 1.5 * f), seed: 671 + i
           });
+          if (u2 > 0.35) {
+            cnsRayArrow(xHit, cy - yy, W * 0.93, cy - yy, u2 * 0.5, C.indigo, a * 0.85);
+          }
         }
       }
     }
@@ -71467,6 +71696,64 @@ body.is-unit-select .controls{
     return csHyperPts(p1, p2, d, Math.max(0.18, t), 26);
   }
 
+  /* 発信源 T を厳密に通る双曲線の枝：
+     d = |T-f1|-|T-f2|、a=|d|/2、c=|f2-f1|/2、中心=2焦点の中点、軸方向=u。
+     (side*a*cosh(t), b*sinh(t)) を軸方向へ回転・平行移動して描く。
+     T に対応する tT を必ず点列に含め、両側へ span だけ伸ばす（枠外なら縮める）。 */
+  function cnsHyperThrough(f1, f2, T, top, bottom, margin) {
+    var m = margin == null ? 12 : margin;
+    var dx = f2[0] - f1[0], dy = f2[1] - f1[1];
+    var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / dist, uy = dy / dist;
+    var vx = -uy, vy = ux;
+    var mx = (f1[0] + f2[0]) * 0.5, my = (f1[1] + f2[1]) * 0.5;
+    var c = dist / 2;
+    var d = csDist(T[0], T[1], f1[0], f1[1]) - csDist(T[0], T[1], f2[0], f2[1]);
+    var a = Math.min(Math.abs(d) / 2, c * 0.985);
+    if (!(a > 0.5)) return [];
+    var b = Math.sqrt(Math.max(1e-6, c * c - a * a));
+    var side = d >= 0 ? 1 : -1;
+    var relX = T[0] - mx, relY = T[1] - my;
+    var yT = relX * vx + relY * vy;
+    var tT = csAsinh(clamp(yT / b, -3, 3));
+    var ptAt = function (t) {
+      var X = side * a * Math.cosh(t);
+      var Y = b * Math.sinh(t);
+      return [mx + ux * X + vx * Y, my + uy * X + vy * Y];
+    };
+    var inFrame = function (p) {
+      return isFinite(p[0]) && isFinite(p[1]) &&
+        p[0] >= m && p[0] <= W - m && p[1] >= top && p[1] <= bottom;
+    };
+    var segOk = function (t1, t2) {
+      var k, t;
+      for (k = 0; k <= 10; k++) {
+        t = t1 + (t2 - t1) * k / 10;
+        if (!inFrame(ptAt(t))) return false;
+      }
+      return true;
+    };
+    /* T から両方向へ、枠内に収まる限りいっぱいに伸ばす */
+    var tLo = tT, tHi = tT, guard, nt;
+    for (guard = 0; guard < 40; guard++) {
+      nt = tLo - 0.08;
+      if (!segOk(nt, tLo)) break;
+      tLo = nt;
+    }
+    for (guard = 0; guard < 40; guard++) {
+      nt = tHi + 0.08;
+      if (!segOk(tHi, nt)) break;
+      tHi = nt;
+    }
+    var n = 48, ts = [], i, t;
+    for (i = 0; i <= n; i++) ts.push(tLo + (tHi - tLo) * i / n);
+    ts.push(tT);
+    ts.sort(function (p, q) { return p - q; });
+    var pts = [];
+    for (i = 0; i < ts.length; i++) pts.push(ptAt(ts[i]));
+    return pts;
+  }
+
   /* 観測点（受信局）のマーク */
   function cns4Station(x, y, label, a, col, f) {
     var r = Math.max(3.2, 4.4 * f);
@@ -71491,12 +71778,17 @@ body.is-unit-select .controls{
     var cx = W * 0.5;
     var half = W * (narrow ? 0.30 : 0.27);
     var A = [cx - half, cy], B = [cx + half, cy];
-    var S0 = [cx + half * 0.22, cy - H * (narrow ? 0.22 : 0.20)];
+    /* 距離差の比率を見やすく誇張した双曲線（A 側の枝）上に雷を置く。
+       a = 0.58c とすると b が小さくなり、頂点から上下へはっきりカーブする */
+    var aDraw = half * 0.58;
+    var bDraw = Math.sqrt(Math.max(1, half * half - aDraw * aDraw));
+    var sY = cy - Math.min(H * (narrow ? 0.22 : 0.20), half * 0.72);
+    var sX = aDraw * Math.sqrt(1 + Math.pow((sY - cy) / bDraw, 2));
+    var S0 = [cx - sX, sY];
     var stA = a * csCue(p, 0.02, 0.20);
     var boltA = a * csCue(p, 0.10, 0.26);
     var wave = csCue(p, 0.16, 0.46);
     var hypA = csCue(p, 0.42, 0.78);
-    var dPx = csDist(S0[0], S0[1], B[0], B[1]) - csDist(S0[0], S0[1], A[0], A[1]);
 
     /* 波紋（発信源から） */
     if (wave > 0.01) {
@@ -71515,13 +71807,12 @@ body.is-unit-select .controls{
       }
     }
 
-    /* 双曲線（A 側を囲む枝） */
+    /* 双曲線（A 側の枝）：下部説明文より上でクリップし、左端は A さんの内側に収める */
     if (hypA > 0.01) {
       var topLim = Math.max(hb + H * 0.03, H * 0.19);
-      var botLim = H * 0.88;
-      var tMax = cnsHyperTFor(A, B, -dPx, topLim, botLim, 12);
-      csPoly(csHyperFit(A, B, -dPx, topLim, botLim, 12), a * hypA, {
-        color: C.verm, width: Math.max(2.0, 2.6 * f), seed: 701, jitter: 0.2
+      var botLim = H * 0.905 - csNote() * 3.4;
+      csPoly(csHyperFit(A, B, -2 * aDraw, topLim, botLim, A[0] + half * 0.18), a * hypA, {
+        color: C.verm, width: Math.max(2.0, 2.6 * f), seed: 701, jitter: 0.15
       });
     }
 
@@ -71533,16 +71824,30 @@ body.is-unit-select .controls{
       });
     }
 
-    /* 雷（発信源） */
+    /* 雷（発信源）：ギザギザの稲妻マーク（⚡）を塗りで描く */
     if (boltA > 0.01) {
-      var j, ang, len;
-      for (j = 0; j < 6; j++) {
-        ang = -Math.PI * 0.5 + j * 0.5 - 1.25;
-        len = Math.max(9, 13 * f) * boltA;
-        csLine(S0[0], S0[1], S0[0] + Math.cos(ang) * len, S0[1] + Math.sin(ang) * len,
-          a * boltA, { color: C.verm, width: Math.max(1.3, 1.7 * f), seed: 710 + j });
+      var bs = Math.max(13, 19 * f) * boltA;
+      var boltPts = [
+        [0.30, -0.62], [-0.34, 0.10], [-0.04, 0.10],
+        [-0.26, 0.62], [0.38, -0.14], [0.06, -0.14]
+      ];
+      var j;
+      ctx.save();
+      ctx.globalAlpha = a * boltA;
+      ctx.fillStyle = C.verm;
+      ctx.strokeStyle = 'rgba(146,38,28,0.9)';
+      ctx.lineWidth = Math.max(1, 1.3 * f);
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (j = 0; j < boltPts.length; j++) {
+        var bx2 = S0[0] + boltPts[j][0] * bs;
+        var by2 = S0[1] + boltPts[j][1] * bs;
+        if (j === 0) ctx.moveTo(bx2, by2); else ctx.lineTo(bx2, by2);
       }
-      csDot(S0[0], S0[1], Math.max(3.4, 4.4 * f), C.verm, a * boltA);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
       text('雷', S0[0] + csNote() * 2.6, S0[1] - csNote() * 1.6, {
         size: csNote(), weight: 700, alpha: a * boltA, color: C.verm, maxWidth: 40
       });
@@ -71617,28 +71922,28 @@ body.is-unit-select .controls{
     var hb = csHeading('観測点を3つにすると、1点で確定する', a * 0.95, H * 0.055);
     var cx = W * 0.5;
     var top = Math.max(hb + H * 0.05, H * 0.22);
-    var bottom = H * 0.88;
+    var bottom = H * (narrow ? 0.84 : 0.88);
     var cy = (top + bottom) * 0.5;
     var half = Math.min(W * (narrow ? 0.30 : 0.26), H * 0.30);
     var A = [cx - half, cy - H * 0.03];
     var B = [cx + half, cy - H * 0.03];
-    var C = [cx, cy + Math.min(H * 0.22, half * 0.86)];
-    var S0 = [cx - half * 0.10, cy - Math.min(H * 0.20, half * 1.15)];
+    var C = [cx, cy + (narrow ? Math.min(H * 0.155, half * 0.68) : Math.min(H * 0.22, half * 0.86))];
+    var S0 = [cx - half * 0.45, cy - Math.min(H * 0.20, half * 1.15)];
     var app1 = csCue(p, 0.06, 0.40);
     var app2 = csCue(p, 0.36, 0.66);
     var lock = csCue(p, 0.64, 0.86);
 
-    var dAB = csDist(S0[0], S0[1], A[0], A[1]) - csDist(S0[0], S0[1], B[0], B[1]);
-    var dBC = csDist(S0[0], S0[1], B[0], B[1]) - csDist(S0[0], S0[1], C[0], C[1]);
-
+    /* T（発信源）を厳密に通る2本の双曲線：A-B の距離差と B-C の距離差。
+       どちらも媒介変数の点列に tT を含むため、T でピタッと交差する。 */
+    var clipBot = bottom - 4;
     if (app1 > 0.01) {
-      csPoly(csHyperFit(A, B, dAB, top, bottom, 12), a * app1, {
-        color: C.indigo, width: Math.max(1.8, 2.3 * f), seed: 741, jitter: 0.2
+      csPoly(cnsHyperThrough(A, B, S0, top, clipBot, 12), a * app1, {
+        color: C.indigo, width: Math.max(1.8, 2.3 * f), seed: 741, jitter: 0.08
       });
     }
     if (app2 > 0.01) {
-      csPoly(csHyperFit(B, C, dBC, top, bottom, 12), a * app2, {
-        color: '#D98A2B', width: Math.max(1.8, 2.3 * f), seed: 742, jitter: 0.2
+      csPoly(cnsHyperThrough(B, C, S0, top, clipBot, 12), a * app2, {
+        color: '#D98A2B', width: Math.max(1.8, 2.3 * f), seed: 742, jitter: 0.08
       });
     }
 
@@ -71664,7 +71969,7 @@ body.is-unit-select .controls{
     }
 
     text(lock > 0.4 ? '★ 発信源ここ！（座標特定）' : '二本の双曲線の交点を探そう',
-      cx, bottom + csNote() * 1.2, {
+      cx, narrow ? H * 0.935 : bottom + csNote() * 1.2, {
         size: lock > 0.4 ? csVal() : csNote(), weight: 700,
         alpha: a * csCue(p, 0.20, 0.5), color: lock > 0.4 ? C.verm : C.ink,
         maxWidth: W * 0.94
@@ -71714,86 +72019,133 @@ body.is-unit-select .controls{
     });
   }
 
-  /* 大型望遠鏡（放物面鏡＋双曲面小鏡）のミニ図 */
+  /* 大型望遠鏡（カセグレン式）：主鏡（中央に穴）→ 手前の副鏡で折り返し →
+     主鏡の穴を通って左後方の接眼レンズへ集まる正しい光路 */
   function cns5Telescope(x0, y0, w, h, a, p) {
     if (a <= 0.01) return;
     var f = fx();
-    var cy = y0 + h * 0.52;
-    var pPx = Math.max(8, h * 0.16);
-    var vx = x0 + w * 0.16;
-    var yMax = Math.min(h * 0.42, Math.sqrt(Math.max(1, (x0 + w * 0.94 - vx) * 4 * pPx)));
-    csPoly(cnsParaPts(vx, cy, pPx, yMax, 80), a * 0.95, {
+    var narrow = csNarrow();
+    var cy = y0 + h * (narrow ? 0.42 : 0.44);
+    var pPx = Math.max(10, w * 0.30);
+    var vx = x0 + w * 0.30;
+    var yMax = Math.min(h * (narrow ? 0.30 : 0.36), Math.sqrt(Math.max(1, (x0 + w * 0.94 - vx) * 4 * pPx)));
+    var holeY = Math.max(5, h * 0.075);
+    var F = [vx + pPx, cy];
+    /* 副鏡は主鏡の焦点より手前（光軸上）。主鏡へ向かう光が折り返す面は
+       主鏡側（左）へ凸にする */
+    var mx = vx + pPx * 0.42;
+    var i, yy, xHit, frac, secX, secY, rSec, bulge, secPts, ptsUp, ptsDn, u2;
+
+    /* 入射光が副鏡面に当たる高さから副鏡の大きさを決める */
+    rSec = 0;
+    for (i = 0; i < 4; i++) {
+      yy = [-0.72, -0.50, 0.50, 0.72][i] * yMax;
+      xHit = vx + yy * yy / (4 * pPx);
+      frac = (F[0] - mx) / Math.max(1, F[0] - xHit);
+      secY = yy * frac;
+      if (Math.abs(secY) > rSec) rSec = Math.abs(secY);
+    }
+    rSec = Math.min(h * 0.30, rSec * 1.08 + 3);
+    bulge = Math.max(4, rSec * 0.38);
+
+    /* 主鏡：中央の小さな穴を避けて上下2つの弧で描く */
+    ptsUp = [];
+    ptsDn = [];
+    for (i = 0; i <= 80; i++) {
+      yy = -yMax + (2 * yMax) * i / 80;
+      if (Math.abs(yy) < holeY) continue;
+      u2 = [vx + yy * yy / (4 * pPx), cy - yy];
+      if (yy < 0) ptsUp.push(u2); else ptsDn.push(u2);
+    }
+    csPoly(ptsUp, a * 0.95, {
       color: C.ink, width: Math.max(1.5, 1.9 * f), seed: 801
     });
-    var F = [vx + pPx, cy];
-    /* 双曲面の小鏡（焦点の手前） */
-    var mx = F[0] - Math.max(8, pPx * 0.55);
-    csArc(mx, cy, Math.max(6, h * 0.10), Math.PI * 0.62, Math.PI * 1.38, C.indigo, a, Math.max(1.4, 1.8 * f));
-    /* 光路 */
-    var i, yy;
-    for (i = 0; i < 4; i++) {
-      yy = (-0.66 + i * 0.44) * yMax;
-      csLine(x0 + w * 0.95, cy - yy, vx + yy * yy / (4 * pPx), cy - yy,
-        a * 0.45, { color: C.light, width: 1, seed: 810 + i, dash: [5, 5] });
-      csLine(vx + yy * yy / (4 * pPx), cy - yy, mx, cy - yy * 0.28,
-        a * 0.55, { color: C.indigo, width: Math.max(1, 1.3 * f), seed: 820 + i });
+    csPoly(ptsDn, a * 0.95, {
+      color: C.ink, width: Math.max(1.5, 1.9 * f), seed: 802
+    });
+
+    /* 双曲面小鏡（副鏡）：左へ凸の小さな弧。支柱で光軸に支える */
+    secPts = [];
+    for (i = 0; i <= 24; i++) {
+      yy = -rSec + (2 * rSec) * i / 24;
+      secPts.push([mx - bulge * Math.sqrt(Math.max(0, 1 - (yy / rSec) * (yy / rSec))), cy - yy]);
     }
-    csLine(mx, cy, x0 + w * 0.06, cy + h * 0.30, a * 0.7, {
-      color: C.verm, width: Math.max(1.2, 1.6 * f), seed: 830
+    csPoly(secPts, a * 0.95, {
+      color: C.indigo, width: Math.max(1.5, 1.9 * f), seed: 803
     });
-    csDot(x0 + w * 0.06, cy + h * 0.30, Math.max(2.4, 3.2 * f), C.verm, a);
-    text('放物面鏡', vx + w * 0.10, cy + yMax * 0.98, {
-      size: csNote(), alpha: a * 0.9, color: C.ink, maxWidth: w * 0.4
+    csLine(mx + bulge * 0.4, cy - rSec, mx + bulge * 0.4, cy + rSec, a * 0.35, {
+      color: C.indigo, width: 1, seed: 804, dash: [3, 4]
     });
-    text('双曲面小鏡', mx + csNote() * 2.2, cy - h * 0.22, {
-      size: csNote(), alpha: a * 0.9, color: C.indigo, maxWidth: w * 0.42
+
+    /* 接眼レンズ（主鏡の左後方・光軸上） */
+    var E = [vx - w * 0.17, cy];
+    ctx.save();
+    ctx.globalAlpha = a * 0.95;
+    ctx.strokeStyle = C.verm;
+    ctx.lineWidth = Math.max(1.2, 1.6 * f);
+    ctx.beginPath();
+    ctx.ellipse(E[0], E[1], Math.max(3.5, 5 * f), Math.max(7, h * 0.085), 0, 0, CNS_TAU);
+    ctx.stroke();
+    ctx.restore();
+    csDot(E[0], E[1], Math.max(2.4, 3.2 * f), C.verm, a);
+
+    /* 光路：右から平行光 → 主鏡 → 副鏡で左向きに折り返し → 穴 → 接眼レンズ */
+    for (i = 0; i < 4; i++) {
+      yy = [-0.72, -0.50, 0.50, 0.72][i] * yMax;
+      xHit = vx + yy * yy / (4 * pPx);
+      frac = (F[0] - mx) / Math.max(1, F[0] - xHit);
+      secY = yy * frac;
+      secX = mx - bulge * Math.sqrt(Math.max(0, 1 - (secY / rSec) * (secY / rSec)));
+      csLine(x0 + w * 0.97, cy - yy, xHit, cy - yy,
+        a * 0.5, { color: C.light, width: 1, seed: 810 + i, dash: [5, 5] });
+      csLine(xHit, cy - yy, secX, cy - secY,
+        a * 0.65, { color: C.indigo, width: Math.max(1, 1.3 * f), seed: 820 + i });
+      csLine(secX, cy - secY, E[0], E[1],
+        a * 0.75, { color: C.verm, width: Math.max(1.1, 1.4 * f), seed: 830 + i });
+    }
+
+    /* ラベル：鏡・光路と重ならない位置に分ける */
+    text('放物面鏡', vx + w * (narrow ? 0.05 : 0.07),
+      cy + yMax + csNote() * (narrow ? 0.85 : 1.1), {
+      size: csNote(), alpha: a * 0.95, color: C.ink, maxWidth: w * 0.34
     });
-    text('接眼レンズ', x0 + w * 0.02, cy + h * 0.42, {
-      size: csNote(), alpha: a * 0.9, color: C.verm, maxWidth: w * 0.36, align: 'left'
+    text('双曲面小鏡', mx + bulge + csNote() * 2.6, cy - rSec - csNote() * 0.7, {
+      size: csNote(), alpha: a * 0.95, color: C.indigo, maxWidth: w * 0.40, align: 'left'
+    });
+    text('接眼レンズ', E[0], cy + (narrow ? Math.max(12, h * 0.22) : h * 0.20), {
+      size: csNote(), alpha: a * 0.95, color: C.verm, maxWidth: w * 0.34
     });
   }
 
   function cns5WrapDraw(a, p) {
     var narrow = csNarrow();
     var hb = csHeading('円錐の切り口が、宇宙と暮らしをつなぐ', a * 0.95, H * 0.055);
-    var gap = narrow ? H * 0.012 : W * 0.02;
+    var gap = Math.min(W * 0.02, 18);
     var cardA = csCue(p, 0.06, 0.34);
     var teleA = csCue(p, 0.46, 0.82);
     var i, x, y, w, h;
 
-    if (narrow) {
-      w = W * 0.88;
-      h = Math.min(H * 0.105, (H * 0.44) / 3 - gap);
-      y = hb + H * 0.02;
-      x = W * 0.5 - w / 2;
-      var titles = ['楕円', '放物線', '双曲線'];
-      var subs = ['合計が同じ → 惑星・医療', '平行な波 ⇔ 1つの焦点', '差が同じ → 位置の特定'];
-      for (i = 0; i < 3; i++) {
-        csCard(x, y + i * (h + gap), w, h, titles[i], subs[i], i, a * cardA);
-      }
-      var teleTop = y + 3 * (h + gap) + H * 0.02;
-      cns5Telescope(W * 0.06, teleTop, W * 0.88,
-        Math.min(H * 0.30, Math.max(50, H * 0.97 - teleTop - H * 0.02)), a * teleA, p);
-    } else {
-      w = W * 0.29;
-      h = H * 0.20;
-      y = hb + H * 0.035;
-      var t2 = ['楕円', '放物線', '双曲線'];
-      var s2 = ['合計が同じ → 惑星・医療', '平行な波 ⇔ 1つの焦点', '差が同じ → 位置の特定'];
-      for (i = 0; i < 3; i++) {
-        x = W * 0.5 - (w * 3 + gap * 2) / 2 + i * (w + gap);
-        csCard(x, y, w, h, t2[i], s2[i], i, a * cardA);
-      }
-      cns5Telescope(W * 0.22, H * 0.56, W * 0.56, H * 0.32, a * teleA, p);
-      text('大型天体望遠鏡：放物面で集め、双曲面で折り返す', W * 0.5, H * 0.905, {
-        size: csNote(), weight: 700, alpha: a * teleA, color: C.ink, maxWidth: W * 0.9
-      });
+    /* スマホでも PC でも横3列。カード → 望遠鏡図 → キャプションの順に分離する */
+    w = Math.min(W * (narrow ? 0.30 : 0.29), (W * 0.96 - gap * 2) / 3);
+    h = narrow ? Math.max(46, H * 0.21) : H * 0.20;
+    y = hb + H * (narrow ? 0.015 : 0.03);
+    var titles = ['楕円', '放物線', '双曲線'];
+    var subs = narrow
+      ? ['惑星・医療', '1つの焦点', '位置の特定']
+      : ['合計が同じ → 惑星・医療', '平行な波 ⇔ 1つの焦点', '差が同じ → 位置の特定'];
+    for (i = 0; i < 3; i++) {
+      x = W * 0.5 - (w * 3 + gap * 2) / 2 + i * (w + gap);
+      csCard(x, y, w, h, titles[i], subs[i], i, a * cardA);
     }
-    if (narrow) {
-      text('たった1つの立体の切り口が、暮らしと宇宙をつなぐ', W * 0.5, H * 0.935, {
-        size: csNote(), weight: 700, alpha: a * teleA, color: C.ink, maxWidth: W * 0.94
-      });
-    }
+    var teleTop = y + h + H * (narrow ? 0.015 : 0.03);
+    var teleBot = H * (narrow ? 0.86 : 0.875);
+    cns5Telescope(narrow ? W * 0.04 : W * 0.16, teleTop,
+      W * (narrow ? 0.92 : 0.68), Math.max(60, teleBot - teleTop), a * teleA, p);
+    text(narrow ? 'たった1つの立体の切り口が、暮らしと宇宙をつなぐ'
+      : '大型天体望遠鏡：放物面で集め、双曲面で折り返す', W * 0.5,
+      narrow ? H * 0.94 : teleBot + csNote() * 1.3, {
+      size: csNote(), weight: 700, alpha: a * teleA, color: C.ink, maxWidth: W * 0.94
+    });
   }
 
   function cns5Draw(a) {
@@ -71816,7 +72168,7 @@ body.is-unit-select .controls{
   }
 
   function cnsConeText() {
-    var deg = Math.round(S.cnsCone == null ? 15 : S.cnsCone);
+    var deg = Math.round(S.cnsCone == null ? 30 : S.cnsCone);
     return '切る角度 ' + deg + '° ／ ' + cnsConeLabel(deg) +
       '（0°円・45°放物線・46°以上双曲線）';
   }

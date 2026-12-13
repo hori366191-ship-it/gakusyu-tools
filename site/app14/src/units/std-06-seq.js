@@ -193,8 +193,12 @@
     var lines = [str], i;
     if (W < 620 && str.length > 15) {
       var ix = str.indexOf('＝');
+      var ix2 = str.indexOf('、');
       if (ix > 0 && ix < str.length - 1) {
         lines = [str.slice(0, ix + 1).trim(), str.slice(ix + 1).trim()];
+      } else if (ix2 > 1 && ix2 < str.length - 2) {
+        /* 読点の位置で切る（例：「フレット間隔は、」／「先端へ行くほど広がる」） */
+        lines = [str.slice(0, ix2 + 1).trim(), str.slice(ix2 + 1).trim()];
       } else {
         var cut = Math.ceil(str.length / 2);
         lines = [str.slice(0, cut), str.slice(cut)];
@@ -305,20 +309,35 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     var i, k, t, px, py, ang, rr;
-    if (kind === 'sun') {
-      /* ひまわり：渦＋花びら */
+    if (kind === 'sunny') {
+      /* 晴れの太陽：丸＋放射線（ひまわりの渦とは別物） */
+      ctx.save();
+      ctx.strokeStyle = '#E07B39';
+      ctx.beginPath();
+      ctx.arc(x, y, s * 0.34, 0, Math.PI * 2);
+      ctx.stroke();
+      for (i = 0; i < 8; i++) {
+        ang = i / 8 * Math.PI * 2 + Math.PI / 8;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(ang) * s * 0.48, y + Math.sin(ang) * s * 0.48);
+        ctx.lineTo(x + Math.cos(ang) * s * 0.66, y + Math.sin(ang) * s * 0.66);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (kind === 'sun') {
+      /* ひまわり：渦＋花びら（カード枠・文字に触れないよう従来の約0.72倍に縮小） */
       for (i = 0; i < 12; i++) {
         ang = i / 12 * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(x + Math.cos(ang) * s * 0.52, y + Math.sin(ang) * s * 0.52);
-        ctx.lineTo(x + Math.cos(ang) * s * 0.88, y + Math.sin(ang) * s * 0.88);
+        ctx.moveTo(x + Math.cos(ang) * s * 0.38, y + Math.sin(ang) * s * 0.38);
+        ctx.lineTo(x + Math.cos(ang) * s * 0.63, y + Math.sin(ang) * s * 0.63);
         ctx.stroke();
       }
       ctx.beginPath();
       for (k = 0; k <= 36; k++) {
         t = k / 36;
         ang = t * Math.PI * 3;
-        rr = s * (0.08 + 0.40 * t);
+        rr = s * (0.06 + 0.29 * t);
         px = x + Math.cos(ang) * rr;
         py = y + Math.sin(ang) * rr;
         if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
@@ -334,34 +353,44 @@
       for (i = 0; i < 4; i++) {
         ctx.fillRect(x - kw * 2.5 + (i + 1) * kw - kw * 0.22, y - kh / 2, kw * 0.44, kh * 0.58);
       }
-    } else if (kind === 'weather') {
-      /* 天気：雲＋太陽 */
+    } else if (kind === 'weather' || kind === 'rain') {
+      /* 天気／雨：ふわっと丸い雲（左丸・中央大丸・右丸＋平らな底辺を閉じたパス）。
+         weather は左上に小さな太陽丸、rain は雲の下に斜めの雨粒線3本 */
+      if (kind === 'weather') {
+        ctx.beginPath();
+        ctx.arc(x - s * 0.52, y - s * 0.30, s * 0.17, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.beginPath();
-      ctx.arc(x - s * 0.18, y + s * 0.12, s * 0.34, Math.PI * 0.7, Math.PI * 1.9);
-      ctx.arc(x + s * 0.28, y - s * 0.05, s * 0.42, Math.PI * 1.4, Math.PI * 0.15);
-      ctx.arc(x + s * 0.42, y + s * 0.20, s * 0.30, Math.PI * 1.8, Math.PI * 0.65);
+      ctx.moveTo(x - s * 0.58, y + s * 0.30);
+      ctx.bezierCurveTo(x - s * 0.66, y + s * 0.02, x - s * 0.48, y - s * 0.18, x - s * 0.28, y - s * 0.16);
+      ctx.bezierCurveTo(x - s * 0.18, y - s * 0.46, x + s * 0.22, y - s * 0.48, x + s * 0.30, y - s * 0.14);
+      ctx.bezierCurveTo(x + s * 0.52, y - s * 0.22, x + s * 0.66, y + s * 0.02, x + s * 0.60, y + s * 0.30);
+      ctx.lineTo(x - s * 0.58, y + s * 0.30);
+      ctx.closePath();
       ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x - s * 0.55, y + s * 0.28);
-      ctx.lineTo(x + s * 0.62, y + s * 0.28);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x - s * 0.48, y - s * 0.42, s * 0.20, 0, Math.PI * 2);
-      ctx.stroke();
+      if (kind === 'rain') {
+        for (i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(x - s * 0.28 + i * s * 0.30, y + s * 0.42);
+          ctx.lineTo(x - s * 0.40 + i * s * 0.30, y + s * 0.62);
+          ctx.stroke();
+        }
+      }
     } else if (kind === 'chat') {
-      /* チャット画面 */
-      roundRectPath(x - s * 0.72, y - s * 0.62, s * 1.44, s * 1.05, s * 0.16);
+      /* チャット画面（吹き出しを少し上げてしっぽを短くし、下の文字と被らせない） */
+      roundRectPath(x - s * 0.66, y - s * 0.70, s * 1.32, s * 0.95, s * 0.16);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(x - s * 0.30, y + s * 0.43);
-      ctx.lineTo(x - s * 0.30, y + s * 0.72);
-      ctx.lineTo(x + s * 0.08, y + s * 0.43);
+      ctx.moveTo(x - s * 0.26, y + s * 0.25);
+      ctx.lineTo(x - s * 0.26, y + s * 0.50);
+      ctx.lineTo(x + s * 0.06, y + s * 0.25);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(x - s * 0.45, y - s * 0.18);
-      ctx.lineTo(x + s * 0.45, y - s * 0.18);
-      ctx.moveTo(x - s * 0.45, y + s * 0.08);
-      ctx.lineTo(x + s * 0.25, y + s * 0.08);
+      ctx.moveTo(x - s * 0.40, y - s * 0.28);
+      ctx.lineTo(x + s * 0.40, y - s * 0.28);
+      ctx.moveTo(x - s * 0.40, y - s * 0.02);
+      ctx.lineTo(x + s * 0.22, y - s * 0.02);
       ctx.stroke();
     } else if (kind === 'money') {
       /* お金：コイン */
@@ -465,7 +494,7 @@
   function sqs1HookDraw(a, p) {
     var narrow = W < 620;
     var as = sqsAs(), ns = sqsVal();
-    sqsHeading('バラバラの四つに、共通の秘密がある？', a * 0.95, H * 0.05);
+    var headEnd = sqsHeading('バラバラの四つに、共通の秘密がある？', a * 0.95, H * 0.05);
     var items = [
       { kind: 'sun', label: 'ひまわりの渦', sub: '種のうずまき' },
       { kind: 'piano', label: 'ピアノの鍵盤', sub: '音の並び' },
@@ -476,11 +505,13 @@
     var cw, chh;
     if (narrow) {
       cw = W * 0.42; chh = H * 0.20;
+      /* 見出し（2行）の下端から十分に空けて2×2カードを配置する */
+      var gyTop = Math.max(H * 0.17, headEnd + H * 0.045);
       for (i = 0; i < 4; i++) {
         ap = a * sqsCue(p, 0.04 + i * 0.10, 0.18 + i * 0.10);
         if (ap <= 0.01) continue;
         var gx = W * 0.06 + (i % 2) * (cw + W * 0.04);
-        var gy = H * 0.16 + Math.floor(i / 2) * (chh + H * 0.03);
+        var gy = gyTop + Math.floor(i / 2) * (chh + H * 0.03);
         sqsFrame(gx, gy, cw, chh, ap, 10);
         sqsGlyph(items[i].kind, gx + cw / 2, gy + chh * 0.38, Math.min(cw, chh) * 0.42, ap);
         text(items[i].label, gx + cw / 2, gy + chh * 0.76, {
@@ -495,12 +526,13 @@
         ap = a * sqsCue(p, 0.04 + i * 0.10, 0.18 + i * 0.10);
         if (ap <= 0.01) continue;
         var gx2 = x0 + i * (cw + W * 0.025);
-        sqsFrame(gx2, H * 0.17, cw, chh, ap, 12);
-        sqsGlyph(items[i].kind, gx2 + cw / 2, H * 0.17 + chh * 0.40, Math.min(cw, chh) * 0.46, ap);
-        text(items[i].label, gx2 + cw / 2, H * 0.17 + chh * 0.74, {
+        var gy2 = Math.max(H * 0.17, headEnd + H * 0.045);
+        sqsFrame(gx2, gy2, cw, chh, ap, 12);
+        sqsGlyph(items[i].kind, gx2 + cw / 2, gy2 + chh * 0.38, Math.min(cw, chh) * 0.46, ap);
+        text(items[i].label, gx2 + cw / 2, gy2 + chh * 0.74, {
           size: ns, weight: 700, alpha: ap, maxWidth: cw * 0.94
         });
-        text(items[i].sub, gx2 + cw / 2, H * 0.17 + chh * 0.89, {
+        text(items[i].sub, gx2 + cw / 2, gy2 + chh * 0.89, {
           size: as, alpha: ap * 0.85, color: C.light, maxWidth: cw * 0.94
         });
       }
@@ -633,7 +665,7 @@
   function sqs1RulesDraw(a, p) {
     var narrow = W < 620;
     var as = sqsAs(), ns = sqsVal();
-    sqsHeading('基本の2パターン：足す／かける', a * 0.95, H * 0.05);
+    var headEnd = sqsHeading('基本の2パターン：足す／かける', a * 0.95, H * 0.05);
     var panels = [
       { title: '足し算の並び（＋2）', vals: [3, 5, 7, 9, 11], max: 11, col: C.indigo, op: '+2', note: '一定の段差で階段を上る' },
       { title: '掛け算の並び（×2）', vals: [1, 2, 4, 8, 16], max: 16, col: C.verm, op: '×2', note: '倍率で急カーブを描く' }
@@ -642,9 +674,11 @@
     for (var pi = 0; pi < 2; pi++) {
       var pn = panels[pi];
       var px, py, pw, ph;
+      /* 狭幅でもPCと同じ左右2列並列（上下積みだと棒グラフが潰れるため） */
       if (narrow) {
-        pw = W * 0.84; ph = H * 0.24;
-        px = W * 0.08; py = pi === 0 ? H * 0.17 : H * 0.50;
+        pw = W * 0.44; ph = H * 0.46;
+        px = pi === 0 ? W * 0.04 : W * 0.52;
+        py = Math.max(H * 0.17, headEnd + H * 0.03);
       } else {
         pw = W * 0.40; ph = H * 0.44;
         px = pi === 0 ? W * 0.06 : W * 0.54; py = H * 0.20;
@@ -656,7 +690,8 @@
         size: ns, weight: 700, alpha: pap, color: pn.col, maxWidth: pw * 0.94
       });
       var baseY = py + ph - as * 2.6;
-      var topY = py + ns * 2.0;
+      /* 棒グラフ上端の余白を広げ、 tallest バーの上の +2/×2 がカード枠内に収まるようにする */
+      var topY = py + ns * 2.0 + as * 3.4;
       var bw = pw * 0.68 / 5;
       var bx0 = px + pw * 0.16;
       var tops = [];
@@ -694,10 +729,14 @@
         });
       }
     }
-    if (!narrow) {
+    {
       var vap = a * sqsCue(p, 0.45, 0.75);
       if (vap > 0.01) {
-        text('VS', W / 2, H * 0.42, { size: sqsTitle(), weight: 700, alpha: vap, color: C.light, maxWidth: W * 0.06 });
+        var vsY = narrow ? Math.max(H * 0.17, headEnd + H * 0.03) + H * 0.23 : H * 0.42;
+        text('VS', W / 2, vsY, {
+          size: narrow ? ns : sqsTitle(), weight: 700, alpha: vap, color: C.light,
+          maxWidth: narrow ? W * 0.035 : W * 0.06
+        });
       }
     }
   }
@@ -805,11 +844,12 @@
   function sqs2GuitarDraw(a, p) {
     var narrow = W < 620;
     var as = sqsAs(), ns = sqsVal();
-    sqsHeading('フレット間隔は、先端へ行くほど広がる', a * 0.95, H * 0.05);
-    /* ネック図：左＝先端（ナット）、右＝ボディ側 */
+    var headEnd = sqsHeading('フレット間隔は、先端へ行くほど広がる', a * 0.95, H * 0.05);
+    /* ネック図：左＝先端（ナット）、右＝ボディ側（ボディの曲線のための右余白を確保） */
     var nx0 = W * (narrow ? 0.07 : 0.10);
-    var nx1 = W * (narrow ? 0.93 : 0.88);
-    var ny = H * (narrow ? 0.30 : 0.28);
+    var nx1 = W * (narrow ? 0.80 : 0.82);
+    /* 見出しの下端から、矢印ラベル（赤矢印の上）が収まる分だけ下げてネックを置く */
+    var ny = Math.max(H * (narrow ? 0.30 : 0.28), headEnd + as * 6.4 + H * 0.015);
     var nh = H * (narrow ? 0.10 : 0.12);
     var L = nx1 - nx0;
     var i, ap;
@@ -821,8 +861,18 @@
       ctx.fillStyle = 'rgba(217,78,65,0.16)';
       ctx.strokeStyle = 'rgba(34,34,34,0.45)';
       ctx.lineWidth = Math.max(1.1, 1.2 * fx());
+      /* ネック右端に繋がるギターボディの曲線＋丸いサウンドホール */
       ctx.beginPath();
-      ctx.ellipse(nx1 + L * 0.015, ny + nh / 2, L * 0.055, nh * 0.85, 0, 0, Math.PI * 2);
+      ctx.moveTo(nx1 - 2, ny + nh * 0.16);
+      ctx.bezierCurveTo(nx1 + L * 0.10, ny - nh * 0.28, nx1 + L * 0.17, ny + nh * 0.28, nx1 + L * 0.12, ny + nh * 0.60);
+      ctx.bezierCurveTo(nx1 + L * 0.17, ny + nh * 0.98, nx1 + L * 0.07, ny + nh * 1.26, nx1 - 2, ny + nh * 0.84);
+      ctx.lineTo(nx1 - 2, ny + nh * 0.16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(120,72,40,0.40)';
+      ctx.beginPath();
+      ctx.arc(nx1 + L * 0.055, ny + nh / 2, nh * 0.30, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -881,8 +931,9 @@
       { label: 'さらに先端へ', ratio: 1.12 },
       { label: '先端側の間隔', ratio: 1.19 }
     ];
-    var by0 = narrow ? H * 0.50 : H * 0.48;
-    var rowH = (narrow ? H * 0.055 : H * 0.062);
+    /* 「ボディ側（弦が短い）」ラベルの下からバーを始め、×1.00 と絶対に被らせない */
+    var by0 = Math.max(H * (narrow ? 0.54 : 0.48), ny + nh + as * 3.4);
+    var rowH = (narrow ? H * 0.050 : H * 0.062);
     var barX = narrow ? W * 0.30 : W * 0.34;
     var barMaxW = narrow ? W * 0.52 : W * 0.44;
     for (i = 0; i < bars.length; i++) {
@@ -932,8 +983,10 @@
       text('倍率 r = ' + r.toFixed(1), W * (narrow ? 0.03 : 0.06), H * 0.075, {
         size: sqsTitle(), weight: 700, alpha: a, align: 'left', maxWidth: W * 0.36
       });
-      text('8歩目までの合計 ＝ ' + sqsSumFmt(sum), W * (narrow ? 0.97 : 0.94), H * 0.075, {
-        size: sqsTitle(), weight: 700, alpha: a, align: 'right', color: C.verm, maxWidth: W * 0.54
+      /* 合計は右上の全画面ボタン [ ] を避けて少し左へ寄せる */
+      text('8歩目までの合計 ＝ ' + sqsSumFmt(sum), W * 0.86, H * 0.075, {
+        size: sqsTitle(), weight: 700, alpha: a, align: 'right', color: C.verm,
+        maxWidth: narrow ? W * 0.44 : W * 0.54
       });
       text('条件：初項 1 に、毎回 r をかける（8本）', W / 2, H * 0.075 + sqsTitle() * 1.35, {
         size: as, weight: 700, alpha: a * 0.95, color: C.indigo, maxWidth: W * 0.96
@@ -1149,7 +1202,8 @@
     var bx0 = W * (narrow ? 0.13 : 0.10);
     var bx1 = W * (narrow ? 0.86 : 0.84);
     var by0 = H * (narrow ? 0.26 : 0.24);
-    var by1 = H * (narrow ? 0.72 : 0.74);
+    /* 狭幅はグラフ下端を上げ、横軸目盛りと下部テキストの間に余白を確保する */
+    var by1 = H * (narrow ? 0.68 : 0.74);
     var P = sqsBox(0, SQS_PENSION_YEARS, 0, SQS_PENSION_TOTAL, bx0, by0, bx1 - bx0, by1 - by0);
     var i;
     sqsPoly([[P.X(0), P.Y(0)], [P.X(SQS_PENSION_YEARS), P.Y(0)]], C.ink, 1.1, a * 0.5, 701);
@@ -1175,7 +1229,10 @@
         sqsFillRect(P.X(i) - bw / 2, P.Y(v), bw, P.Y(0) - P.Y(v), SQS_BLUE, ba * 0.9);
         sqsFrame(P.X(i) - bw / 2, P.Y(v), bw, P.Y(0) - P.Y(v), ba * 0.6, 1);
       }
-      if (i % 2 === 0 || i === SQS_PENSION_YEARS) {
+      /* 横軸目盛り：狭幅は 0 / 5 / 10年 に間引き、下部テキストと被らせない */
+      var showTick = narrow ? (i % 5 === 0 || i === SQS_PENSION_YEARS)
+        : (i % 2 === 0 || i === SQS_PENSION_YEARS);
+      if (showTick) {
         text(String(i) + '年目', P.X(i), P.Y(0) + as * 1.45, {
           size: as, color: C.light, alpha: ba, maxWidth: W * 0.13
         });
@@ -1195,7 +1252,8 @@
     }
     var ea = a * sqsCue(p, 0.82, 1.0);
     if (ea > 0.01) {
-      text('10年目でちょうど0円に着地！', P.X(SQS_PENSION_YEARS), P.Y(0) - as * 2.6, {
+      /* 10年目の赤点の右上、折れ線の上側の空きスペースへ置く（左端まで線を避ける高さ） */
+      text('10年目でちょうど0円に着地！', P.X(SQS_PENSION_YEARS), P.Y(path[narrow ? 3 : 6]) - as * 1.2, {
         size: ns, weight: 700, alpha: ea, align: 'right', color: C.verm, maxWidth: W * 0.5
       });
       sqsDot(P.X(SQS_PENSION_YEARS), P.Y(0), Math.max(4, 5 * fx()), C.verm, ea);
@@ -1203,7 +1261,7 @@
     /* 下部の内訳とローンのアイコン */
     var ba2 = a * sqsCue(p, 0.60, 0.9);
     if (ba2 > 0.01) {
-      var iy = narrow ? H * 0.83 : H * 0.83;
+      var iy = narrow ? H * 0.86 : H * 0.83;
       sqsGlyph('house', W * (narrow ? 0.14 : 0.16), iy, 30 * fx(), ba2);
       text('元本 約1,947万円 ＋ 運用中の利息 約453万円 ＝ 2,400万円', W / 2 + (narrow ? W * 0.06 : W * 0.02), iy - as * 0.8, {
         size: ns, weight: 700, alpha: ba2, color: C.indigo, maxWidth: narrow ? W * 0.72 : W * 0.66
@@ -1224,22 +1282,6 @@
   /* ================================================================== */
   /* Scene 4：公式がない未来をたどる――天気予報と生成AI                    */
   /* ================================================================== */
-
-  /* 日本列島っぽい島の輪郭（天気パネル用） */
-  function sqsJapan(x, y, s, alpha) {
-    if (alpha <= 0.01) return;
-    var ptsRel = [
-      [-0.55, 0.45], [-0.30, 0.30], [-0.05, 0.42], [0.18, 0.18], [0.42, 0.30],
-      [0.55, 0.05], [0.38, -0.12], [0.22, -0.05], [0.05, -0.28], [-0.18, -0.15],
-      [-0.42, -0.30], [-0.55, -0.05]
-    ];
-    var pts = [];
-    for (var i = 0; i < ptsRel.length; i++) {
-      pts.push([x + ptsRel[i][0] * s, y + ptsRel[i][1] * s]);
-    }
-    pts.push(pts[0]);
-    sqsPoly(pts, C.indigo, sqsLW(), alpha, 801);
-  }
 
   /* 4-1：10分後のバトンリレー */
   function sqs4WeatherDraw(a, p) {
@@ -1271,7 +1313,24 @@
       var gy = y0 + row * (ph + gapY);
       centers.push([gx + pw / 2, gy + ph / 2]);
       sqsFrame(gx, gy, pw, ph, ap, 10);
-      sqsJapan(gx + pw / 2, gy + ph * 0.42, Math.min(pw, ph) * 0.55, ap);
+      /* 天気図：等圧線風の薄いカーブ＋少しずつ右へ移動する雲（最終カードは太陽） */
+      var wcx = gx + pw / 2, wcy = gy + ph * 0.42;
+      var wsz = Math.min(pw, ph) * 0.42;
+      var iso1 = [], iso2, kk;
+      for (kk = 0; kk <= 4; kk++) {
+        iso1.push([gx + pw * (0.10 + kk * 0.20), gy + ph * 0.16 + Math.sin(kk * 1.1 + i) * ph * 0.025]);
+      }
+      sqsPoly(iso1, C.light, 1.1, ap * 0.45, 810 + i);
+      iso2 = [];
+      for (kk = 0; kk <= 4; kk++) {
+        iso2.push([gx + pw * (0.10 + kk * 0.20), gy + ph * 0.66 + Math.sin(kk * 1.3 + i * 0.7) * ph * 0.025]);
+      }
+      sqsPoly(iso2, C.light, 1.1, ap * 0.45, 820 + i);
+      if (i === panels.length - 1) {
+        sqsGlyph('sunny', wcx, wcy, wsz * 1.15, ap);
+      } else {
+        sqsGlyph('weather', wcx - pw * 0.14 + i * pw * 0.055, wcy, wsz, ap);
+      }
       text(panels[i].label, gx + pw / 2, gy + ph * 0.78, {
         size: ns, weight: 700, alpha: ap, color: panels[i].label === '今' ? C.indigo : C.ink,
         maxWidth: pw * 0.94
@@ -1314,19 +1373,20 @@
     var as = sqsAs(), ns = sqsVal();
     sqsHeading('0.1℃のズレが、大きな分かれ道に', a * 0.95, H * 0.05);
     var bx0 = W * (narrow ? 0.14 : 0.12);
-    var bx1 = W * (narrow ? 0.90 : 0.88);
+    /* 右端に余白を残し、縦は下端を少し上げて「雨」アイコンと7日目目盛りの衝突を避ける */
+    var bx1 = W * (narrow ? 0.86 : 0.86);
     var by0 = H * (narrow ? 0.26 : 0.24);
-    var by1 = H * (narrow ? 0.72 : 0.74);
-    var P = sqsBox(0, 7, -4, 4, bx0, by0, bx1 - bx0, by1 - by0);
+    var by1 = H * (narrow ? 0.70 : 0.74);
+    var P = sqsBox(0, 7, -4.5, 4, bx0, by0, bx1 - bx0, by1 - by0);
     var i;
     /* 軸と目盛り */
     sqsPoly([[P.X(0), P.Y(0)], [P.X(7), P.Y(0)]], C.ink, 1.1, a * 0.5, 901);
     var days = [0, 1, 3, 5, 7];
     for (i = 0; i < days.length; i++) {
-      text(String(days[i]) + '日目', P.X(days[i]), P.Y(-4) + as * 1.5, {
+      text(String(days[i]) + '日目', P.X(days[i]), P.Y(-4.5) + as * 1.5, {
         size: as, color: C.light, alpha: a * 0.9, maxWidth: W * 0.14
       });
-      sqsPoly([[P.X(days[i]), P.Y(-4)], [P.X(days[i]), P.Y(4)]],
+      sqsPoly([[P.X(days[i]), P.Y(-4.5)], [P.X(days[i]), P.Y(4)]],
         'rgba(34,34,34,0.14)', 1, a * 0.7, 910 + i, [3, 4]);
     }
     /* 2本の予報ルート：青＝正しい、オレンジ＝0.1℃ズレた開始 */
@@ -1342,10 +1402,10 @@
       sqsPoly(sqsPartial(blue, prog), C.indigo, sqsLW() + 0.6, a, 920);
       sqsPoly(sqsPartial(orange, prog), '#E07B39', sqsLW() + 0.6, a, 921);
     }
-    /* スタートの0.1℃ズレの注記 */
+    /* スタートの0.1℃ズレの注記（折れ線の上側の空き空間へ置き、線に刺させない） */
     var sa = a * sqsCue(p, 0.08, 0.3);
     if (sa > 0.01) {
-      text('スタートで0.1℃だけ違う', P.X(0) + as * 0.8, blue[0][1] - as * 2.2, {
+      text('スタートで0.1℃だけ違う', P.X(0) + as * 0.8, P.Y(4) + as * 1.1, {
         size: as, weight: 700, alpha: sa, align: 'left', color: '#C85A1E', maxWidth: W * 0.4
       });
       sqsDot(P.X(0), blue[0][1], 3.4, C.indigo, sa);
@@ -1354,13 +1414,15 @@
     /* 段階の注記 */
     var na1 = a * sqsCue(p, 0.30, 0.5);
     if (na1 > 0.01) {
-      text('1日目：ほとんど重なる', P.X(1), blue[1][1] + as * 3.4, {
+      /* 基準線（グレー横線）の下側の空き空間へ置く */
+      text('1日目：ほとんど重なる', P.X(1), P.Y(0) + as * 2.6, {
         size: as, alpha: na1, color: C.light, maxWidth: W * 0.3
       });
     }
     var na2 = a * sqsCue(p, 0.50, 0.7);
     if (na2 > 0.01) {
-      text('3日目から、じわじわ離れる', P.X(3), orange[3][1] - as * 2.4, {
+      /* オレンジ線の下・基準線の上の空き空間へ置く（青線にもオレンジ線にも触れない） */
+      text('3日目から、じわじわ離れる', P.X(3), orange[3][1] + as * 1.4, {
         size: as, weight: 700, alpha: na2, color: '#C85A1E', maxWidth: W * 0.36
       });
     }
@@ -1370,15 +1432,17 @@
       var exBlue = blue[7], exOr = orange[7];
       sqsDot(exBlue[0], exBlue[1], Math.max(4, 5 * fx()), C.indigo, ea);
       sqsDot(exOr[0], exOr[1], Math.max(4, 5 * fx()), '#E07B39', ea);
-      sqsGlyph('sun', exBlue[0] - (narrow ? W * 0.02 : W * 0.015), exBlue[1] - as * 2.2, 20 * fx(), ea);
-      text('晴れ', exBlue[0], exBlue[1] - as * 4.6, {
+      /* 晴れは丸＋放射線の太陽、雨は雲＋雨粒線（右端・目盛りと衝突しない位置へ） */
+      sqsGlyph('sunny', exBlue[0] - W * 0.015, exBlue[1] - as * 1.7, 16 * fx(), ea);
+      text('晴れ', exBlue[0], exBlue[1] - as * 3.0, {
         size: ns, weight: 700, alpha: ea, color: C.indigo, align: 'right', maxWidth: W * 0.16
       });
-      sqsGlyph('weather', exOr[0] - (narrow ? W * 0.02 : W * 0.015), exOr[1] + as * 2.4, 20 * fx(), ea);
-      text('雨', exOr[0], exOr[1] + as * 4.8, {
+      sqsGlyph('rain', exOr[0] - W * 0.015, exOr[1] + as * 1.6, 16 * fx(), ea);
+      text('雨', exOr[0], exOr[1] + as * 3.1, {
         size: ns, weight: 700, alpha: ea, color: '#C85A1E', align: 'right', maxWidth: W * 0.16
       });
-      text('7日目：大きく枝分かれ', P.X(7), P.Y(4) - as * 0.8, {
+      /* 狭幅ではスタート注記と同線に置かず一段下げ、右上の「晴れ」とも離す */
+      text('7日目：大きく枝分かれ', P.X(7), P.Y(4) + (narrow ? as * 3.4 : as * 1.1), {
         size: ns, weight: 700, alpha: ea, align: 'right', color: C.verm, maxWidth: W * 0.4
       });
     }
