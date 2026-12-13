@@ -34,7 +34,8 @@ export function makePlanetMaps(models, maxTextureSize, anisotropy) {
   let nextSurvey = 0;
 
   function load(entry, size, ready) {
-    const key = `${entry.model.body.id}-${size}`;
+    const prefix = entry.model.body.id === 'earth' ? 'earth-day' : entry.model.body.id;
+    const key = `${prefix}-${size}`;
     loader.load(new URL(`./textures/${key}.webp`, import.meta.url).href, texture => {
       if (stopped) { texture.dispose(); return; }
       texture.colorSpace = THREE.SRGBColorSpace;
