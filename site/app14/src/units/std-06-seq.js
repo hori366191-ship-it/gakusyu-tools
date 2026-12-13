@@ -564,16 +564,19 @@
   function sqs1FiboDraw(a, p) {
     var narrow = W < 620;
     var as = sqsAs(), ns = sqsVal();
-    sqsHeading('「前2つを足す」だけで、渦が生まれる', a * 0.95, H * 0.05);
-    /* 数字の並び（弧の矢印つき） */
-    var nY = H * (narrow ? 0.24 : 0.22);
+    var headEnd = sqsHeading('「前2つを足す」だけで、渦が生まれる', a * 0.95, narrow ? H * 0.025 : H * 0.05);
+    /* 数字の並び（弧の矢印つき）。狭幅は見出し下に赤ラベル→赤矢印→カード列を順に積む */
     var n0 = W * (narrow ? 0.07 : 0.10), n1 = W * (narrow ? 0.93 : 0.90);
+    var sz = Math.max(narrow ? 22 : 26, Math.min(ns * (narrow ? 2.0 : 2.4), (n1 - n0) / SQS_FIB.length * 0.72));
+    var baseNY = H * (narrow ? 0.24 : 0.22);
+    var labY = narrow ? headEnd + as * 0.75 : baseNY - as * 4.2;
+    var arrowY = narrow ? labY + as * 1.1 : baseNY - sz * 0.62;
+    var nY = narrow ? arrowY + sz * 0.65 : baseNY;
     var i, ap;
     for (i = 0; i < SQS_FIB.length; i++) {
       ap = a * sqsCue(p, 0.04 + i * 0.07, 0.14 + i * 0.07);
       if (ap <= 0.01) continue;
       var nx = lerp(n0, n1, i / (SQS_FIB.length - 1));
-      var sz = Math.max(26, Math.min(ns * 2.4, (n1 - n0) / SQS_FIB.length * 0.72));
       sqsFrame(nx - sz / 2, nY - sz / 2, sz, sz, ap, 6);
       text(String(SQS_FIB[i]), nx, nY, { size: ns, weight: 700, alpha: ap, maxWidth: sz * 0.95 });
       /* 前2つを足す弧：i から i+2 へ */
@@ -581,52 +584,51 @@
         var ax2 = lerp(n0, n1, (i + 2) / (SQS_FIB.length - 1));
         var aap = a * sqsCue(p, 0.30 + i * 0.07, 0.44 + i * 0.07);
         if (aap > 0.01) {
-          sqsArrow(nx + sz * 0.3, nY - sz * 0.62, ax2 - sz * 0.3, nY - sz * 0.62, C.verm, aap * 0.85, 1.3);
+          sqsArrow(nx + sz * 0.3, arrowY, ax2 - sz * 0.3, arrowY, C.verm, aap * 0.85, 1.3);
         }
       }
     }
     var labA = a * sqsCue(p, 0.55, 0.8);
     if (labA > 0.01) {
-      text('すぐ前の二つを足して、次をつくる', W / 2, nY - as * 4.2, {
+      text('すぐ前の二つを足して、次をつくる', W / 2, labY, {
         size: as, weight: 700, alpha: labA, color: C.verm, maxWidth: W * 0.94
       });
     }
     /* 黄金比の正方形タイルと螺旋 */
     var bw2 = narrow ? W * 0.86 : W * 0.52;
-    var bh2 = narrow ? H * 0.34 : H * 0.42;
+    var bh2 = narrow ? H * 0.30 : H * 0.42;
     var bx = narrow ? (W - bw2) / 2 : W * 0.06;
-    var by = narrow ? H * 0.36 : H * 0.34;
+    var by = narrow ? Math.max(H * 0.43, nY + sz / 2 + as * 0.55) : H * 0.34;
     var u = Math.min(bw2 / 13, bh2 / 8);
     var ox = bx + (bw2 - 13 * u) / 2;
     var oy = by + (bh2 - 8 * u) / 2;
     var squares = [
-      { x: 0, y: 0, s: 8 }, { x: 8, y: 0, s: 5 }, { x: 10, y: 5, s: 3 },
-      { x: 8, y: 6, s: 2 }, { x: 8, y: 5, s: 1 }, { x: 9, y: 5, s: 1 }
+      { x: 9, y: 5, s: 1 }, { x: 8, y: 5, s: 1 }, { x: 8, y: 6, s: 2 },
+      { x: 10, y: 5, s: 3 }, { x: 8, y: 0, s: 5 }, { x: 0, y: 0, s: 8 }
     ];
-    var fills = ['rgba(43,91,132,0.10)', 'rgba(217,78,65,0.10)', 'rgba(224,123,57,0.12)',
-      'rgba(43,91,132,0.16)', 'rgba(217,78,65,0.16)', 'rgba(224,123,57,0.18)'];
+    var fills = ['rgba(224,123,57,0.18)', 'rgba(217,78,65,0.16)', 'rgba(43,91,132,0.16)',
+      'rgba(224,123,57,0.12)', 'rgba(217,78,65,0.10)', 'rgba(43,91,132,0.10)'];
     for (i = 0; i < squares.length; i++) {
       var sq = squares[i];
       ap = a * sqsCue(p, 0.18 + i * 0.09, 0.30 + i * 0.09);
       if (ap <= 0.01) continue;
       sqsFillRect(ox + sq.x * u, oy + sq.y * u, sq.s * u, sq.s * u, fills[i], ap);
       sqsFrame(ox + sq.x * u, oy + sq.y * u, sq.s * u, sq.s * u, ap, 2);
-      if (sq.s >= 2) {
-        text(String(sq.s), ox + (sq.x + sq.s / 2) * u, oy + (sq.y + sq.s / 2) * u, {
-          size: as, alpha: ap * 0.9, color: C.light, maxWidth: sq.s * u * 0.9
-        });
-      }
+      text(String(sq.s), ox + (sq.x + sq.s / 2) * u, oy + (sq.y + sq.s / 2) * u, {
+        size: sq.s === 1 ? Math.max(9, Math.min(as, u * 0.78)) : as,
+        weight: 700, alpha: ap * 0.95, color: C.ink, maxWidth: sq.s * u * 0.9
+      });
     }
     /* 螺旋（四分円弧のつながり）を p でぐるっと描く */
     var spiralA = a * sqsCue(p, 0.45, 0.98);
     if (spiralA > 0.01) {
       var segs = [
-        { cx: 8, cy: 8, r: 8, a0: Math.PI, a1: Math.PI * 1.5 },
-        { cx: 8, cy: 5, r: 5, a0: Math.PI * 1.5, a1: Math.PI * 2 },
-        { cx: 10, cy: 5, r: 3, a0: 0, a1: Math.PI * 0.5 },
-        { cx: 10, cy: 6, r: 2, a0: Math.PI * 0.5, a1: Math.PI },
-        { cx: 9, cy: 6, r: 1, a0: Math.PI, a1: Math.PI * 1.5 },
-        { cx: 9, cy: 6, r: 1, a0: Math.PI * 1.5, a1: Math.PI * 2 }
+        { cx: 9, cy: 6, r: 1, a0: Math.PI * 2, a1: Math.PI * 1.5 },
+        { cx: 9, cy: 6, r: 1, a0: Math.PI * 1.5, a1: Math.PI },
+        { cx: 10, cy: 6, r: 2, a0: Math.PI, a1: Math.PI * 0.5 },
+        { cx: 10, cy: 5, r: 3, a0: Math.PI * 0.5, a1: 0 },
+        { cx: 8, cy: 5, r: 5, a0: Math.PI * 2, a1: Math.PI * 1.5 },
+        { cx: 8, cy: 8, r: 8, a0: Math.PI * 1.5, a1: Math.PI }
       ];
       ctx.save();
       ctx.globalAlpha = spiralA;
@@ -639,14 +641,14 @@
         if (local <= 0) break;
         var sweep = (sg.a1 - sg.a0) * local;
         ctx.beginPath();
-        ctx.arc(ox + sg.cx * u, oy + sg.cy * u, sg.r * u, sg.a0, sg.a0 + sweep, sweep < 0);
+        ctx.arc(ox + sg.cx * u, oy + sg.cy * u, sg.r * u, sg.a0, sg.a0 + sweep, sweep < 0); /* sweep<0: 内→外・反時計回り */
         ctx.stroke();
       }
       ctx.restore();
     }
     /* 右側（狭幅は下）の説明 */
     var tx = narrow ? W / 2 : W * 0.67;
-    var ty = narrow ? H * 0.78 : H * 0.42;
+    var ty = narrow ? Math.max(H * 0.84, by + bh2 + as * 1.45) : H * 0.42;
     var ta = a * sqsCue(p, 0.62, 0.9);
     if (ta > 0.01) {
       sqsGlyph('sun', tx + (narrow ? -W * 0.30 : -W * 0.10), ty, 26 * fx(), ta * 0.85);
@@ -893,7 +895,8 @@
       fretX.push(nx0 + L * 0.94 * (1 - Math.pow(2, -i / 12)) / maxFrac);
     }
     for (i = 0; i <= fretN; i++) {
-      ap = a * sqsCue(p, 0.12 + i * 0.04, 0.22 + i * 0.04);
+      var stepIdx = fretN - i;
+      ap = a * sqsCue(p, 0.12 + stepIdx * 0.04, 0.22 + stepIdx * 0.04);
       if (ap <= 0.01) continue;
       ctx.save();
       ctx.globalAlpha = ap;
@@ -974,27 +977,13 @@
     var r = sqsRatio();
     var dat = sqsRatioVals(r);
     var vals = dat.vals, sum = dat.sum;
-    var mx = 1, i;
-    for (i = 0; i < 8; i++) mx = Math.max(mx, vals[i]);
-    var ymax = mx * 1.18;
+    var i;
+    /* 固定スケール：初項 1（1歩目）の棒の高さが r によらず常に不動 */
+    var ymax = 6.0;
     var rs = Math.max(sliderReserve(), 0);
-    /* 見出しと合計 */
-    if (a > 0.01) {
-      text('倍率 r = ' + r.toFixed(1), W * (narrow ? 0.03 : 0.06), H * 0.075, {
-        size: sqsTitle(), weight: 700, alpha: a, align: 'left', maxWidth: W * 0.36
-      });
-      /* 合計は右上の全画面ボタン [ ] を避けて少し左へ寄せる */
-      text('8歩目までの合計 ＝ ' + sqsSumFmt(sum), W * 0.86, H * 0.075, {
-        size: sqsTitle(), weight: 700, alpha: a, align: 'right', color: C.verm,
-        maxWidth: narrow ? W * 0.44 : W * 0.54
-      });
-      text('条件：初項 1 に、毎回 r をかける（8本）', W / 2, H * 0.075 + sqsTitle() * 1.35, {
-        size: as, weight: 700, alpha: a * 0.95, color: C.indigo, maxWidth: W * 0.96
-      });
-    }
     /* グラフ領域（スライダーの上端を避ける） */
-    var gx0 = W * (narrow ? 0.06 : 0.08);
-    var gx1 = W * (narrow ? 0.94 : 0.92);
+    var gx0 = narrow ? Math.max(W * 0.125, as * 3.8) : W * 0.08;
+    var gx1 = narrow ? W * 0.95 : W * 0.92;
     var gy0 = H * 0.25;
     var gy1 = H * 0.80 - rs;
     if (gy1 - gy0 < H * 0.22) { gy0 = H * 0.22; gy1 = H * 0.82 - rs; }
@@ -1002,28 +991,7 @@
     var bw = (P.X(1) - P.X(0)) * 0.62;
     var col = r > 1 ? C.verm : C.indigo;
     var fill = r > 1 ? SQS_VERM_LT : SQS_BLUE;
-    for (i = 0; i < 8; i++) {
-      var v = vals[i];
-      var hh = P.Y(0) - P.Y(v);
-      var bx = P.X(i) + (P.X(1) - P.X(0)) * 0.19;
-      sqsFillRect(bx, P.Y(v), bw, hh, fill, a * 0.92);
-      sqsFrame(bx, P.Y(v), bw, hh, a * 0.65, 2);
-      /* 値ラベル（狭幅では1・4・8本目だけ表示して重なりを防ぐ） */
-      if (!narrow || i === 0 || i === 3 || i === 7) {
-        text(sqsTermFmt(v), bx + bw / 2, Math.max(P.Y(v) - ns * 0.75, gy0 + ns * 0.4), {
-          size: Math.min(ns, Math.max(as, bw * 0.55)), weight: 700, alpha: a,
-          color: col, maxWidth: bw * 1.45
-        });
-      }
-      text(String(i + 1), bx + bw / 2, P.Y(0) + as * 1.35, {
-        size: as, alpha: a * 0.9, color: C.light, maxWidth: bw * 1.2
-      });
-    }
-    sqsPoly([[P.X(0), P.Y(0)], [P.X(8), P.Y(0)]], C.ink, 1.3, a * 0.6, 501);
-    text('歩目の番号', W / 2, P.Y(0) + as * 3.0, {
-      size: as, alpha: a * 0.8, color: C.light, maxWidth: W * 0.7
-    });
-    /* 収束・一定・爆発のガイド */
+    /* 収束・一定・爆発のガイド（和紙カード内に収めるため先に決める） */
     var guide = '';
     if (r < 0.95) guide = (r <= 0.55)
       ? 'どんどん半分になって、合計は 2 に近づく！'
@@ -1031,14 +999,103 @@
     else if (r <= 1.05) guide = '倍率1なら、ずっと同じ1が並ぶ';
     else if (r >= 1.45) guide = '一気に爆発！';
     else guide = 'ぐんぐん伸びていく！';
-    if (guide && a > 0.01) {
-      text(guide, W / 2, gy0 - as * 0.4, {
-        size: ns, weight: 700, alpha: a, color: col, maxWidth: W * 0.94
+    var subGuide = (r < 0.95 && r > 0.55)
+      ? 'ずっと続けても合計は約 ' + sqsSumFmt(1 / (1 - r)) + ' まで' : '';
+    /* 上部ヘッダーの和紙カード配置（右上の全画面ボタンを避ける） */
+    var titleSz = sqsTitle();
+    var btnReserve = narrow ? 46 : 64;
+    var cardX = W * (narrow ? 0.02 : 0.03);
+    var cardRight = Math.max(cardX + W * 0.4, W - btnReserve - W * 0.02);
+    var headTitleY = Math.max(titleSz * 1.05 + 4, H * 0.075);
+    var condY = headTitleY + titleSz * 1.35;
+    var guideY = condY + as * 2.2;
+    var subY = guideY + ns * 1.5;
+    var cardY = Math.max(2, headTitleY - titleSz * 1.15 - as * 0.4);
+    var cardBot = (subGuide ? subY : (guide ? guideY : condY)) + as * 1.5;
+    var headerBot = cardBot;
+    var overflowLabels = [];
+    for (i = 0; i < 8; i++) {
+      var v = vals[i];
+      /* 天井を突き抜けてもキャップせず、画面上端 y=0 までそのまま伸ばす */
+      var barTop = Math.max(0, P.Y(v));
+      var hh = P.Y(0) - barTop;
+      var bx = P.X(i) + (P.X(1) - P.X(0)) * 0.19;
+      sqsFillRect(bx, barTop, bw, hh, fill, a * 0.92);
+      sqsFrame(bx, barTop, bw, hh, a * 0.65, 2);
+      /* 値ラベル（狭幅では1・4・8本目だけ表示して重なりを防ぐ）。
+         突き抜けた棒のラベルはカード直下のピルへ回すため一旦退避する */
+      if (!narrow || i === 0 || i === 3 || i === 7) {
+        if (P.Y(v) < headerBot + as * 1.6) {
+          overflowLabels.push({ v: v, cx: bx + bw / 2 });
+        } else {
+          text(sqsTermFmt(v), bx + bw / 2, Math.max(P.Y(v) - ns * 0.75, gy0 + ns * 0.4), {
+            size: Math.min(ns, Math.max(as, bw * 0.55)), weight: 700, alpha: a,
+            color: col, maxWidth: bw * 1.45
+          });
+        }
+      }
+      text(String(i + 1), bx + bw / 2, P.Y(0) + as * 1.35, {
+        size: as, alpha: a * 0.9, color: C.light, maxWidth: bw * 1.2
       });
-      /* r<1 のとき、合計が近づく上限イメージ（初項/(1−r)）も添える */
-      if (r < 0.95 && r > 0.55) {
-        text('ずっと続けても合計は約 ' + sqsSumFmt(1 / (1 - r)) + ' まで', W / 2, gy0 + as * 1.9, {
+    }
+    /* 基準線 1（初項の高さが不動であることの目安） */
+    sqsPoly([[P.X(0), P.Y(1)], [P.X(8), P.Y(1)]], 'rgba(43,91,132,0.35)', 1.2, a * 0.9, 502, [5, 4]);
+    if (a > 0.01) {
+      if (narrow) {
+        text('基準 1', P.X(0) - 4, P.Y(1), {
+          size: as, alpha: a * 0.9, color: C.indigo, align: 'right', maxWidth: gx0 - 6
+        });
+      } else {
+        text('基準 1', P.X(0) + as * 0.6, P.Y(1) - as * 0.95, {
+          size: as, alpha: a * 0.9, color: C.indigo, align: 'left', maxWidth: W * 0.18
+        });
+      }
+    }
+    sqsPoly([[P.X(0), P.Y(0)], [P.X(8), P.Y(0)]], C.ink, 1.3, a * 0.6, 501);
+    text('歩目の番号', W / 2, P.Y(0) + as * 3.0, {
+      size: as, alpha: a * 0.8, color: C.light, maxWidth: W * 0.7
+    });
+    /* 上部ヘッダー＆ガイドを最前面の半透明和紙カードに収める
+       （棒が画面上端まで突き抜けても文字が読めるようにする） */
+    if (a > 0.01) {
+      sqsFillCard(cardX, cardY, cardRight - cardX, cardBot - cardY,
+        'rgba(251,249,242,0.92)', a, 10);
+      sqsFrame(cardX, cardY, cardRight - cardX, cardBot - cardY, a * 0.8, 10);
+      text('倍率 r = ' + r.toFixed(1), cardX + as * 1.2, headTitleY, {
+        size: titleSz, weight: 700, alpha: a, align: 'left', maxWidth: W * 0.36
+      });
+      /* 合計は右上の全画面ボタン [ ] を避けて少し左へ寄せる */
+      text('8歩目までの合計 ＝ ' + sqsSumFmt(sum), cardRight - as * 1.2, headTitleY, {
+        size: titleSz, weight: 700, alpha: a, align: 'right', color: C.verm,
+        maxWidth: narrow ? W * 0.44 : W * 0.54
+      });
+      text('条件：初項 1 に、毎回 r をかける（8本）', W / 2, condY, {
+        size: as, weight: 700, alpha: a * 0.95, color: C.indigo, maxWidth: W * 0.96
+      });
+      if (guide) {
+        text(guide, W / 2, guideY, {
+          size: ns, weight: 700, alpha: a, color: col, maxWidth: W * 0.94
+        });
+      }
+      if (subGuide) {
+        text(subGuide, W / 2, subY, {
           size: as, alpha: a * 0.9, color: C.light, maxWidth: W * 0.9
+        });
+      }
+    }
+    /* 突き抜けた棒の数値ラベル：和紙カードのすぐ下に半透明ピルでくっきり表示 */
+    if (a > 0.01) {
+      for (i = 0; i < overflowLabels.length; i++) {
+        var olab = sqsTermFmt(overflowLabels[i].v);
+        var osz = Math.min(ns, Math.max(as, bw * 0.55));
+        var ocy = headerBot + ns * 0.95;
+        var opw = Math.max(bw * 1.1, olab.length * osz * 0.72 + as * 1.2);
+        var oph = osz * 1.9;
+        var opx = clamp(overflowLabels[i].cx - opw / 2, 4, Math.max(4, W - opw - 4));
+        sqsFillCard(opx, ocy - oph / 2, opw, oph, 'rgba(251,249,242,0.92)', a, oph * 0.45);
+        sqsFrame(opx, ocy - oph / 2, opw, oph, a * 0.7, oph * 0.45);
+        text(olab, opx + opw / 2, ocy, {
+          size: osz, weight: 700, alpha: a, color: col, maxWidth: opw * 0.95
         });
       }
     }
@@ -1062,6 +1119,13 @@
     var i;
     sqsPoly([[P.X(0), P.Y(0)], [P.X(SQS_YEARS), P.Y(0)]], C.ink, 1.1, a * 0.5, 601);
     sqsPoly([[P.X(0), P.Y(0)], [P.X(0), P.Y(maxV)]], C.ink, 1.1, a * 0.5, 602);
+    /* 縦軸の固定目盛り（500万円スケール） */
+    var vTicks = [[0, '0'], [200, '200万'], [400, '400万']];
+    for (i = 0; i < vTicks.length; i++) {
+      text(vTicks[i][1], bx0 - as * 0.6, P.Y(vTicks[i][0]), {
+        size: as, color: C.light, alpha: a * 0.9, align: 'right', maxWidth: W * 0.16
+      });
+    }
     for (i = 0; i <= 4; i++) {
       var yr = i * 5;
       text(String(yr) + '年', P.X(yr), P.Y(0) + as * 1.45, {
@@ -1078,6 +1142,14 @@
       sqsFillRect(x, P.Y(dep), bw, P.Y(0) - P.Y(dep), SQS_BLUE, a * 0.9);
       if (v > dep) sqsFillRect(x, P.Y(v), bw, P.Y(dep) - P.Y(v), SQS_ORANGE, a * 0.9);
       sqsFrame(x, P.Y(v), bw, P.Y(0) - P.Y(v), a * 0.55, 1);
+    }
+    /* 元本 200万円の高さの破線（棒の上に重ねて見せる） */
+    sqsPoly([[P.X(0), P.Y(200)], [P.X(SQS_YEARS), P.Y(200)]],
+      'rgba(43,91,132,0.35)', 1.2, a * 0.9, 603, [5, 4]);
+    if (a > 0.01) {
+      text('元本 200万', P.X(0) + as * 0.6, P.Y(200) - as * 1.0, {
+        size: as, alpha: a * 0.9, color: C.indigo, align: 'left', maxWidth: W * 0.2
+      });
     }
     return P;
   }
@@ -1107,8 +1179,8 @@
     var path = sqsSavePath(sqsRate() / 100);
     var final = path[SQS_YEARS];
     var interest = Math.max(0, final - SQS_YEARS * SQS_DEPOSIT);
-    var maxV = Math.max(final * 1.15, SQS_YEARS * SQS_DEPOSIT * 1.05);
-    var bx0 = W * (narrow ? 0.12 : 0.10);
+    var maxV = 500;
+    var bx0 = Math.max(W * (narrow ? 0.14 : 0.11), as * 4.4);
     var bx1 = W * (narrow ? 0.94 : 0.90);
     var by0 = bottom + as * 2.4;
     var by1 = H * (narrow ? 0.80 : 0.82);
@@ -1135,6 +1207,10 @@
     var final = path[SQS_YEARS];
     var interest = Math.max(0, final - SQS_YEARS * SQS_DEPOSIT);
     var rs = Math.max(sliderReserve(), 0);
+    /* 狭幅の KPI／凡例の縦位置（PC版は現状維持） */
+    var kpiLabY = narrow ? Math.max(as * 0.85, H * 0.045) : H * 0.065;
+    var kpiValY = narrow ? kpiLabY + as * 1.35 : H * 0.065 + as * 1.8;
+    var legY = narrow ? kpiValY + ns * 0.6 + as * 1.1 : 0;
     /* 上部の3つの数値 */
     if (a > 0.01) {
       var stats = [
@@ -1146,11 +1222,11 @@
       if (narrow) {
         /* 狭幅は横並びのまま幅を均等に割る */
         for (i = 0; i < 3; i++) {
-          var cx = W * (0.20 + i * 0.30);
-          text(stats[i].label, cx, H * 0.055, {
+          var cx = W * (0.16 + i * 0.29);
+          text(stats[i].label, cx, kpiLabY, {
             size: as, alpha: a * 0.9, color: C.light, maxWidth: W * 0.28
           });
-          text(stats[i].val, cx, H * 0.055 + as * 1.6, {
+          text(stats[i].val, cx, kpiValY, {
             size: ns, weight: 700, alpha: a, color: stats[i].col, maxWidth: W * 0.30
           });
         }
@@ -1166,13 +1242,13 @@
         }
       }
     }
-    var maxV = Math.max(210, final * 1.12);
-    var bx0 = W * (narrow ? 0.12 : 0.10);
+    var maxV = 500;
+    var bx0 = Math.max(W * (narrow ? 0.14 : 0.11), as * 4.4);
     var bx1 = W * (narrow ? 0.94 : 0.90);
-    var by0 = H * (narrow ? 0.22 : 0.24);
+    var by0 = narrow ? Math.max(H * 0.24, legY + as * 1.2) : H * 0.24;
     var by1 = H * 0.82 - rs;
-    if (by1 - by0 < H * 0.25) by0 = H * 0.20;
-    sqsSaveLegend(a, bx0, by0 - as * 1.2);
+    if (by1 - by0 < H * 0.25) by0 = narrow ? legY + as * 1.1 : H * 0.20;
+    sqsSaveLegend(a, bx0, narrow ? legY : by0 - as * 1.2);
     sqsSaveBars(a, bx0, by0, bx1, by1, path, maxV, SQS_YEARS);
     /* 年利に応じたひとこと */
     var guide = '';
