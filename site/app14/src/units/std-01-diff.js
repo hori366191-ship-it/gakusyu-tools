@@ -1,7 +1,7 @@
 /* ================================================================== */
 /* 単元01「微分 — その瞬間の「変化の勢い」を知る道具」（標準版）        */
 /*   src/units/std-01-diff.js                                          */
-/*   台本 docs/app14-scripts/01-微分.md（全6シーン・16ステップ）に準拠  */
+/*   台本 docs/app14-scripts/01-微分.md（全6シーン・15ステップ）に準拠  */
 /*   したゼロベース刷新版。                                            */
 /*   共通ヘルパ（W/H/ctx/C/text/clamp/fx など）だけを使い、6 シーンを  */
 /*   すべて単元側で自前描画する。                                      */
@@ -27,7 +27,6 @@
     'ds2-peak': 36530,
     'ds3-wobble': 31560,
     'ds3-brake': 32040,
-    'ds3-play': 15440,
     'ds4-hill': 20840,
     'ds4-zero': 31720,
     'ds4-play': 10756,
@@ -42,7 +41,7 @@
   /* ------------------------------------------------------------------ */
   var DS1_DUR = [17000, 19000, 24000, 15000];
   var DS2_DUR = [21000, 23000];
-  var DS3_DUR = [22000, 22000, 16000];
+  var DS3_DUR = [22000, 22000];
   var DS4_DUR = [16000, 19000, 14000];
   var DS5_DUR = [21000, 24000, 21000];
   var DS6_DUR = [22000];
@@ -176,70 +175,47 @@
     ctx.restore();
   }
 
-  /* ロケット（ノズル基部が原点。ang は画面角 rad、時計回り正） */
-  function dsRocket(cx, cy, s, ang, a, opt) {
-    opt = opt || {};
-    if (a <= 0.01 || s < 1) return;
+  /* ロケット線画（厳密版 drawS5Rocket から移植。cx,cy=中心、rl=半長、ang=傾きrad） */
+  function ds3StrictRocket(cx, cy, rl, ang, a) {
+    if (a <= 0.01 || rl < 4) return;
+    var rw = rl * 0.30;
     ctx.save();
+    ctx.globalAlpha = a;
     ctx.translate(cx, cy);
     ctx.rotate(ang);
-    ctx.globalAlpha = a;
-    ctx.lineWidth = dsLw(1.4);
     ctx.strokeStyle = C.ink;
-    /* 逆噴射の炎 */
-    var fl = opt.flame || 0;
-    if (fl > 0.01) {
-      ctx.save();
-      ctx.globalAlpha = a * Math.min(1, fl);
-      var g = ctx.createLinearGradient(0, 0, 0, s * 1.15);
-      g.addColorStop(0, 'rgba(245,170,60,.95)');
-      g.addColorStop(1, 'rgba(245,170,60,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(-s * 0.26, s * 0.05);
-      ctx.quadraticCurveTo(0, s * 1.15 * (0.7 + 0.3 * fl), s * 0.26, s * 0.05);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-    /* 機体 */
+    ctx.fillStyle = '#FDFBF5';
+    ctx.lineWidth = Math.max(1.6, 2 * fx());
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    /* 機体（丸いノーズ） */
     ctx.beginPath();
-    ctx.moveTo(0, -s * 1.5);
-    ctx.lineTo(s * 0.36, -s * 0.55);
-    ctx.lineTo(s * 0.36, s * 0.02);
-    ctx.lineTo(-s * 0.36, s * 0.02);
-    ctx.lineTo(-s * 0.36, -s * 0.55);
+    ctx.moveTo(0, -rl);
+    ctx.quadraticCurveTo(rw * 1.0, -rl * 0.50, rw * 0.72, rl * 0.44);
+    ctx.quadraticCurveTo(0, rl * 0.6, -rw * 0.72, rl * 0.44);
+    ctx.quadraticCurveTo(-rw * 1.0, -rl * 0.50, 0, -rl);
     ctx.closePath();
-    ctx.fillStyle = '#F4F0E6';
     ctx.fill();
     ctx.stroke();
-    /* 機首（朱） */
+    /* 丸窓 */
     ctx.beginPath();
-    ctx.moveTo(0, -s * 1.5);
-    ctx.lineTo(s * 0.22, -s * 0.86);
-    ctx.lineTo(-s * 0.22, -s * 0.86);
-    ctx.closePath();
-    ctx.fillStyle = C.verm;
-    ctx.fill();
-    /* フィン */
+    ctx.arc(0, -rl * 0.30, rw * 0.36, 0, Math.PI * 2);
+    ctx.stroke();
+    /* 左右のシャープなフィン */
     ctx.beginPath();
-    ctx.moveTo(-s * 0.36, -s * 0.1);
-    ctx.lineTo(-s * 0.68, s * 0.16);
-    ctx.lineTo(-s * 0.36, s * 0.26);
-    ctx.closePath();
-    ctx.fillStyle = C.indigo;
-    ctx.fill();
+    ctx.moveTo(-rw * 0.60, rl * 0.10);
+    ctx.lineTo(-rw * 1.55, rl * 0.68);
+    ctx.lineTo(-rw * 0.62, rl * 0.50);
+    ctx.moveTo(rw * 0.60, rl * 0.10);
+    ctx.lineTo(rw * 1.55, rl * 0.68);
+    ctx.lineTo(rw * 0.62, rl * 0.50);
+    ctx.stroke();
+    /* 下部2ノズル */
     ctx.beginPath();
-    ctx.moveTo(s * 0.36, -s * 0.1);
-    ctx.lineTo(s * 0.68, s * 0.16);
-    ctx.lineTo(s * 0.36, s * 0.26);
-    ctx.closePath();
-    ctx.fill();
-    /* 窓 */
-    ctx.beginPath();
-    ctx.arc(0, -s * 0.78, Math.max(1.4, s * 0.13), 0, DS_TAU);
-    ctx.fillStyle = '#CFE0EA';
-    ctx.fill();
+    ctx.moveTo(-rw * 0.30, rl * 0.56);
+    ctx.lineTo(-rw * 0.36, rl * 0.78);
+    ctx.moveTo(rw * 0.30, rl * 0.56);
+    ctx.lineTo(rw * 0.36, rl * 0.78);
     ctx.stroke();
     ctx.restore();
   }
@@ -294,11 +270,6 @@
       S['ds' + i + 'P'] = 0;
     }
     S.dsScene = 0;
-    /* 体験①（ロケット） */
-    S.ds3Kd = 0;
-    S.ds3T0 = 0;
-    S.ds3Ck = -1;
-    S.ds3Cv = null;
     /* 体験②（値段） */
     S.dsPrice = 90;
   }
@@ -553,27 +524,64 @@
   /* 拡大すると直線に見える */
   function ds1DrawZoom(a, p) {
     var pad = dsPad(), narrow = dsNarrow();
-    var zoom = 1 + 27 * easeInOutCubic(clamp(p / 0.85, 0, 1));
+    /* 点 P（レンズ中心）。ローカル座標 t=1.0、傾き ds1V(1.0)=2.1 */
+    var TPZ = 1.0;
+    var yP = ds1F(TPZ);
+    var mxV = ds1V(TPZ);
+    /* 縦横等倍ズーム 1→14 */
+    var zoom = 1 + 13 * easeInOutCubic(clamp(p / 0.85, 0, 1));
     var titleH = dsTtl() * 1.6;
     var cx, cy, R;
     if (narrow) {
       cx = W / 2;
-      R = Math.min(W * 0.17, H * 0.22);
+      R = Math.min(W * 0.36, H * 0.20);
       cy = pad + titleH + R + dsAs() * 0.4;
     } else {
-      cx = W * 0.42;
+      cx = W * 0.44;
       cy = H * 0.52;
-      R = Math.min(W * 0.26, H * 0.34);
+      R = Math.min(W * 0.20, H * 0.33);
     }
-    var mxV = ds1V(DS1_TP);
-    var span = 1.15 / zoom; /* レンズ内の横方向の時間幅 */
-    var ky = R * 0.52 / 1.15;
+    /* 1倍時の縦横スケール。接線の画面角 = atan(mxV*sy/sx) ≒ 41°（斜め右上がり） */
+    var sx = (R * 0.82 / 1.15) * zoom;
+    var sy = (R * 0.34 / 1.15) * zoom;
+    var X = function (t) { return cx + (t - TPZ) * sx; };
+    var Y = function (y) { return cy - (y - yP) * sy; };
 
     text('虫眼鏡で点 P を拡大', W / 2, pad + dsAs() * 0.3, {
       size: dsTtl() * (narrow ? 0.92 : 1), color: C.ink, weight: 700, alpha: a, maxWidth: W - pad * 2
     });
 
-    /* レンズ内 */
+    /* 広幅：左に元のグラフ全体図＋点 P の赤枠から虫眼鏡への破線接続 */
+    if (!narrow) {
+      var mw = W * 0.17, mh = H * 0.34;
+      var mx0 = pad, my0 = H * 0.28;
+      var mmx = function (t) { return mx0 + 14 + (mw - 24) * clamp(t / 2.3, 0, 1); };
+      var mmy = function (y) { return my0 + mh - 16 - (mh - 30) * clamp(y / ds1F(2.3), 0, 1); };
+      text('元のグラフ', mx0 + mw / 2, my0 - dsAs() * 0.9, {
+        size: dsAs(), color: C.light, weight: 700, alpha: a, maxWidth: mw
+      });
+      dsLine(mx0 + 10, mmy(0), mx0 + mw - 6, mmy(0), 'rgba(34,34,34,.30)', a, 1.1);
+      dsLine(mmx(0), my0 + 4, mmx(0), my0 + mh - 10, 'rgba(34,34,34,.30)', a, 1.1);
+      dsPlot(ds1F, 0, 2.3, 50, mmx, mmy, C.indigo, a, 2.2);
+      var ppx = mmx(TPZ), ppy = mmy(yP), bh2 = Math.max(7, 9 * fx());
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = C.verm;
+      ctx.lineWidth = dsLw(2.2);
+      ctx.strokeRect(ppx - bh2, ppy - bh2, bh2 * 2, bh2 * 2);
+      ctx.restore();
+      dsDot(ppx, ppy, 2.6 * fx(), C.verm, a);
+      text('P', ppx + bh2 + 7, ppy - bh2 - 2, {
+        size: dsAs(), color: C.verm, weight: 700, alpha: a, align: 'left', maxWidth: 24
+      });
+      /* 赤枠 → レンズへの薄い破線（段階ズームの接続） */
+      dsLine(ppx - bh2, ppy - bh2, cx - R * 0.74, cy - R * 0.67, C.verm, a * 0.45, 1.3, [5, 5]);
+      dsLine(ppx + bh2, ppy - bh2, cx - R * 0.42, cy - R * 0.91, C.verm, a * 0.45, 1.3, [5, 5]);
+    }
+
+    /* レンズ内（クリップ）：方眼 → 斜め接線 → 青い曲線 */
+    var tSpan = (R * 1.35) / sx;
+    var t1 = TPZ - tSpan, t2 = TPZ + tSpan;
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, DS_TAU);
@@ -583,29 +591,45 @@
     ctx.fill();
     ctx.clip();
     ctx.globalAlpha = a;
-    /* 接線（水平）を先に描き、曲線を上から重ねる
-       ＝ 拡大するほど曲線が接線に重なって「直線に見える」 */
+    /* 方眼グリッド（間隔 0.25）。zoom が上がるとマスが大きくなって外へ流れる */
+    var gi, gv;
+    ctx.strokeStyle = 'rgba(43,91,132,.16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (gi = -40; gi <= 40; gi++) {
+      gv = TPZ + gi * 0.25;
+      if (X(gv) < cx - R - 2 || X(gv) > cx + R + 2) continue;
+      ctx.moveTo(X(gv), cy - R);
+      ctx.lineTo(X(gv), cy + R);
+    }
+    for (gi = -40; gi <= 40; gi++) {
+      gv = yP + gi * 0.25;
+      if (Y(gv) < cy - R - 2 || Y(gv) > cy + R + 2) continue;
+      ctx.moveTo(cx - R, Y(gv));
+      ctx.lineTo(cx + R, Y(gv));
+    }
+    ctx.stroke();
+    /* 斜め右上がりの赤い接線（先に描く） */
     ctx.strokeStyle = C.verm;
     ctx.lineWidth = dsLw(2.4);
-    ctx.setLineDash([]);
+    ctx.setLineDash([7 * fx(), 5 * fx()]);
     ctx.beginPath();
-    ctx.moveTo(cx - R, cy);
-    ctx.lineTo(cx + R, cy);
+    ctx.moveTo(X(t1), Y(yP + mxV * (t1 - TPZ)));
+    ctx.lineTo(X(t2), Y(yP + mxV * (t2 - TPZ)));
     ctx.stroke();
-    /* 曲線（接線からのズレを拡大表示） */
-    var tx, dev, pxv, pyv;
+    ctx.setLineDash([]);
+    /* 青い曲線（ds1F そのもの）。拡大するほど斜め接線に重なる */
     ctx.strokeStyle = C.indigo;
-    ctx.lineWidth = dsLw(2.2);
+    ctx.lineWidth = dsLw(2.6);
     ctx.beginPath();
-    for (var i = 0; i <= 80; i++) {
-      tx = DS1_TP + (-span + 2 * span * i / 80);
-      dev = ds1F(tx) - ds1F(DS1_TP) - mxV * (tx - DS1_TP);
-      pxv = cx + (tx - DS1_TP) / span * (R * 0.86);
-      pyv = cy - dev * ky;
+    for (var i = 0; i <= 90; i++) {
+      var tx = t1 + (t2 - t1) * i / 90;
+      var pxv = X(tx), pyv = Y(ds1F(tx));
       if (i === 0) ctx.moveTo(pxv, pyv); else ctx.lineTo(pxv, pyv);
     }
     ctx.stroke();
     ctx.restore();
+
     /* レンズの縁と持ち手 */
     ctx.save();
     ctx.globalAlpha = a;
@@ -617,7 +641,7 @@
     ctx.restore();
     dsLine(cx + R * 0.72, cy + R * 0.72, cx + R * 1.25, cy + R * 1.25, 'rgba(34,34,34,.55)', a, dsLw(3.4));
     dsDot(cx, cy, 4 * fx(), C.ink, a);
-    text('P', cx - dsAs() * 0.4, cy - dsAs() * 1.5, {
+    text('P', cx - dsAs() * 0.5, cy - dsAs() * 1.1, {
       size: dsAs(), color: C.ink, weight: 700, alpha: a, align: 'right', maxWidth: 30
     });
     text('拡大倍率 ×' + dsFmt(zoom, 0), cx, cy + R + (narrow ? dsAs() * 1.1 : R * 0.34), {
@@ -629,7 +653,7 @@
       var ph = dsNote() * 3.4;
       var py = H - pad - ph;
       dsPanel(pad, py, W - pad * 2, ph, a, { r: 10 });
-      text('まっすぐな直線 ＝ 接線', W / 2, py + dsNote() * 1.0, {
+      text('まっすぐな斜めの直線 ＝ 接線', W / 2, py + dsNote() * 1.0, {
         size: dsNote(), color: C.ink, weight: 700, alpha: a, maxWidth: W - pad * 2 - 10
       });
       text('その傾き ＝ 一瞬のスピード（40 km/h）', W / 2, py + dsNote() * 2.4, {
@@ -644,14 +668,14 @@
     text('どこまで拡大しても', txX + txW / 2, ty + dsAs() * 0.2, {
       size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: txW - 10
     });
-    text('まっすぐな直線 ＝ 接線', txX + txW / 2, ty + dsAs() * 1.9, {
+    text('まっすぐな斜めの直線 ＝ 接線', txX + txW / 2, ty + dsAs() * 1.9, {
       size: dsNote(), color: C.ink, weight: 700, alpha: a, maxWidth: txW - 10
     });
-    text('その傾き ＝ 一瞬のスピード', txX + txW / 2, ty + dsAs() * 3.6, {
+    text('その傾き ＝ 一瞬のスピード（40 km/h）', txX + txW / 2, ty + dsAs() * 3.6, {
       size: dsNote(), color: C.verm, weight: 700, alpha: a, maxWidth: txW - 10
     });
-    text('40 km/h', txX + txW / 2, ty + dsAs() * 5.2, {
-      size: dsVal() * 1.3, color: C.ink, weight: 700, alpha: a, maxWidth: txW - 10
+    text('カーブが接線にピタッと重なる', txX + txW / 2, ty + dsAs() * 5.2, {
+      size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: txW - 10
     });
   }
 
@@ -780,34 +804,6 @@
     return 28 * Math.exp(-1.55 * t) * Math.cos(DS_TAU * t / 2.6);
   }
 
-  /* 体験①の減衰振動：θ'' = -kθ - kd θ'（k = 0.45 → 臨界 kd ≒ 1.34） */
-  var DS3_K = 0.45;
-  function ds3Sim(kd, t) {
-    var dt = 1 / 160;
-    var n = Math.max(0, Math.round(t / dt));
-    var th = 28 * Math.PI / 180, om = 0, i, acc;
-    for (i = 0; i < n; i++) {
-      acc = -DS3_K * th - kd * om;
-      om += acc * dt;
-      th += om * dt;
-    }
-    return th * 180 / Math.PI;
-  }
-  function ds3CurveFor(kd) {
-    if (S.ds3Ck === kd && S.ds3Cv) return S.ds3Cv;
-    var arr = [], i;
-    for (i = 0; i <= 96; i++) arr.push(ds3Sim(kd, 8 * i / 96));
-    S.ds3Ck = kd;
-    S.ds3Cv = arr;
-    return arr;
-  }
-  function ds3State(kd) {
-    if (kd < 0.3) return { txt: 'グラグラ暴走！', col: C.verm };
-    if (kd >= 0.8 && kd <= 1.4) return { txt: '★ 一発でピタッと静止！', col: '#2E7D4F' };
-    if (kd < 0.8) return { txt: 'まだ揺れが残る…', col: '#C98A2E' };
-    return { txt: 'ブレーキが強すぎ（ゆっくり戻る）', col: C.indigo };
-  }
-
   /* 角度グラフの共通描画 */
   function ds3Graph(x, y, w, h, fn, a, opt) {
     opt = opt || {};
@@ -833,32 +829,144 @@
 
   function ds3DrawWobble(a, p) {
     var pad = dsPad(), narrow = dsNarrow();
-    var top = pad + (narrow ? 22 : 30);
     var tt = 8 * clamp(p / 0.9, 0, 1);
-    var gx, gw;
+    var deg = ds3Wobble(tt);
+    var th = deg * Math.PI / 180;
+    var omDeg = 28 * (DS_TAU / 1.7) * Math.cos(DS_TAU * tt / 1.7);
+    var om = omDeg * Math.PI / 180;
+    var i;
+
+    /* 配置（広幅：左ゲージ＋右ロケット / 狭幅：上ゲージ＋下ロケット） */
+    var lx, barW, cx, cy, rl, y1, y2, noteY, headY;
     if (narrow) {
-      gx = pad + 66; gw = W - pad * 2 - 72;
+      lx = pad; barW = W - pad * 2;
+      cx = W / 2; cy = H * 0.66;
+      rl = Math.min(W * 0.26, H * 0.15);
+      headY = pad + dsAs() * 0.9;
+      y1 = H * 0.20; y2 = H * 0.32; noteY = H * 0.42;
     } else {
-      gx = pad + W * 0.26; gw = W - gx - pad - 10;
+      lx = W * 0.055; barW = W * 0.40;
+      cx = W * 0.745; cy = H * 0.50;
+      rl = Math.max(30, H * 0.19);
+      headY = H * 0.16;
+      y1 = H * 0.34; y2 = H * 0.58; noteY = H * 0.79;
     }
-    var gh = H * (narrow ? 0.62 : 0.66);
-    /* ロケット（角度だけ見る制御＝暴走） */
-    var rxc = pad + (narrow ? 34 : W * 0.12);
-    var ryc = top + gh * 0.62;
-    var rs = narrow ? Math.min(W * 0.075, gh * 0.16) : Math.min(W * 0.055, gh * 0.13);
-    var ang = ds3Wobble(tt) * Math.PI / 180;
-    dsLine(rxc - rs * 1.6, ryc + 2, rxc + rs * 1.6, ryc + 2, 'rgba(34,34,34,.35)', a, 1.4);
-    dsRocket(rxc, ryc, rs, ang, a, { flame: 0.7 });
-    /* 角度グラフ */
-    ds3Graph(gx, top, gw, gh, ds3Wobble, a, {
-      label: '✕ 角度だけ見る制御', labelColor: C.verm, trace: tt, traceColor: C.verm
-    });
-    /* タグ */
-    dsChip(narrow ? W / 2 : gx + gw / 2, top + gh + (narrow ? 22 : 30),
-      Math.min(W - pad * 2, 340), dsVal() * 2.1, '勢いが余って反対へ倒れすぎ → 暴走',
-      { alpha: a, color: C.verm, size: dsNote() });
-    text('角度だけ', rxc, ryc + rs * 2.2,
-      { size: dsAs(), color: C.ink, weight: 700, alpha: a, maxWidth: 70 });
+    var rw = rl * 0.30;
+    var vs = dsVal(), as = dsAs();
+    var barH = Math.max(8, 10 * fx());
+
+    /* ---- 左：2つの横軸ゲージバー ---- */
+    text('角度だけを見る制御（✕ 勢いを読んでいない）', lx, headY,
+      { size: dsTtl() * (narrow ? 0.9 : 1), weight: 700, color: C.ink, align: 'left', alpha: a, maxWidth: narrow ? W - pad * 2 : W * 0.52 });
+
+    var degStr = (deg >= 0.05 ? '+' : '') + deg.toFixed(1) + '°';
+    text('① 今の角度', lx, y1 - vs * 1.15,
+      { size: as, weight: 700, color: C.indigo, align: 'left', alpha: a, maxWidth: barW * 0.62 });
+    text(degStr, lx + barW, y1 - vs * 1.15,
+      { size: vs, weight: 700, color: C.indigo, align: 'right', alpha: a });
+    ctx.save();
+    ctx.globalAlpha = a * 0.25;
+    ctx.fillStyle = C.light;
+    roundRectPath(lx, y1 - barH / 2, barW, barH, barH / 2);
+    ctx.fill();
+    ctx.globalAlpha = a * 0.65;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(lx + barW / 2, y1 - barH * 0.9);
+    ctx.lineTo(lx + barW / 2, y1 + barH * 0.9);
+    ctx.stroke();
+    var r1 = clamp(th / 0.50, -1, 1);
+    ctx.globalAlpha = a * 0.85;
+    ctx.fillStyle = C.indigo;
+    var b1x = r1 >= 0 ? lx + barW / 2 : lx + barW / 2 + r1 * (barW / 2);
+    roundRectPath(b1x, y1 - barH / 2, Math.max(2, Math.abs(r1) * (barW / 2)), barH, barH / 2);
+    ctx.fill();
+    ctx.restore();
+
+    var omStr = (omDeg >= 0.5 ? '+' : '') + omDeg.toFixed(0) + ' °/秒';
+    text('② 倒れる勢い（微分）', lx, y2 - vs * 1.15,
+      { size: as, weight: 700, color: C.verm, align: 'left', alpha: a, maxWidth: barW * 0.66 });
+    text(omStr, lx + barW, y2 - vs * 1.15,
+      { size: vs, weight: 700, color: C.verm, align: 'right', alpha: a });
+    ctx.save();
+    ctx.globalAlpha = a * 0.25;
+    ctx.fillStyle = C.light;
+    roundRectPath(lx, y2 - barH / 2, barW, barH, barH / 2);
+    ctx.fill();
+    ctx.globalAlpha = a * 0.65;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(lx + barW / 2, y2 - barH * 0.9);
+    ctx.lineTo(lx + barW / 2, y2 + barH * 0.9);
+    ctx.stroke();
+    var r2 = clamp(om / 1.85, -1, 1);
+    ctx.globalAlpha = a * 0.9;
+    ctx.fillStyle = C.verm;
+    var b2x = r2 >= 0 ? lx + barW / 2 : lx + barW / 2 + r2 * (barW / 2);
+    roundRectPath(b2x, y2 - barH / 2, Math.max(2, Math.abs(r2) * (barW / 2)), barH, barH / 2);
+    ctx.fill();
+    ctx.restore();
+
+    text('→ 角度だけ見て逆噴射 → 勢いが余って左右に暴走', lx, noteY,
+      { size: vs, weight: 700, color: C.verm, alpha: a, align: 'left', maxWidth: narrow ? W - pad * 2 : W * 0.50 });
+
+    /* ---- 右：ロケット本体と角度・勢いの可視化 ---- */
+    ctx.save();
+    ctx.globalAlpha = a * 0.55;
+    ctx.strokeStyle = C.light;
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - rl * 1.45);
+    ctx.lineTo(cx, cy + rl * 1.4);
+    ctx.stroke();
+    ctx.restore();
+
+    if (Math.abs(th) > 0.015) {
+      ctx.save();
+      ctx.globalAlpha = a * 0.85;
+      ctx.strokeStyle = C.indigo;
+      ctx.lineWidth = Math.max(1.5, 1.8 * fx());
+      ctx.beginPath();
+      ctx.arc(cx, cy, rl * 1.08, -Math.PI / 2, -Math.PI / 2 + th, th < 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (Math.abs(om) > 0.04) {
+      var tipX = cx + Math.sin(th) * (rl * 1.24);
+      var tipY = cy - Math.cos(th) * (rl * 1.24);
+      var tanX = Math.cos(th), tanY = Math.sin(th);
+      var vLen = clamp(Math.abs(om) * rl * 0.58, 12, rl * 0.65);
+      var dir = om >= 0 ? 1 : -1;
+      dsArrow(tipX, tipY, tipX + tanX * dir * vLen, tipY + tanY * dir * vLen,
+        C.verm, a * 0.95, Math.max(1.8, 2.2 * fx()));
+      text('倒れる勢い', clamp(tipX + tanX * dir * (vLen * 0.5), W * 0.06, W * 0.92),
+        Math.max(as * 1.2, tipY - as * 1.25),
+        { size: as, weight: 700, color: C.verm, alpha: a * 0.9, maxWidth: 110 });
+    }
+
+    /* 横向き噴射：角度だけを見て逆噴射するので、側は th の符号だけで決める */
+    var jetSide = th >= 0 ? 1 : -1;
+    var axX = Math.sin(th), axY = -Math.cos(th);
+    var nx = -jetSide * Math.cos(th), ny = -jetSide * Math.sin(th);
+    var jbx = cx + axX * (-rl * 0.28) + nx * (rw * 0.85);
+    var jby = cy + axY * (-rl * 0.28) + ny * (rw * 0.85);
+    var jetA = 0.35 + 0.65 * clamp(Math.abs(th) / 0.30, 0, 1);
+    for (i = 0; i < 5; i++) {
+      var d = rw * (0.55 + i * 0.62);
+      ctx.save();
+      ctx.globalAlpha = a * jetA * (1 - i * 0.17);
+      ctx.fillStyle = C.verm;
+      ctx.beginPath();
+      ctx.arc(jbx + nx * d, jby + ny * d, Math.max(1.5, (2.6 - i * 0.34) * fx()), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ds3StrictRocket(cx, cy, rl, th, a);
   }
 
   function ds3DrawBrake(a, p) {
@@ -918,106 +1026,6 @@
     dsChip(W / 2, gy2 + dsVal() * 3.0, Math.min(W - pad * 2, 420), dsVal() * 2.0,
       '勢いを読んで早めにブレーキ → ピタッと立つ！',
       { alpha: a, color: '#2E7D4F', size: dsNote() });
-  }
-
-  /* 体験①：微分のブレーキ力スライダー */
-  function ds3DrawPlay(a, p) {
-    var pad = dsPad(), narrow = dsNarrow();
-    var top = pad + (narrow ? 18 : 26);
-    var statusH = narrow ? 20 : 26;
-    var gap = narrow ? 8 : 16;
-    var bottom = H - pad - statusH - 4;
-    var avail = W - pad * 2 - gap;
-    var lw = avail * (narrow ? 0.40 : 0.38), rw = avail - lw;
-    var hh = bottom - top;
-
-    /* 左：ロケット */
-    dsPanel(pad, top, lw, hh, a, { r: 12 });
-    text('ロケットの姿勢', pad + lw / 2, top + dsAs() * 1.0,
-      { size: dsAs(), color: C.light, weight: 700, alpha: a, maxWidth: lw - 8 });
-    var pivotY = top + hh * (narrow ? 0.74 : 0.78);
-    var rs = narrow ? Math.min(lw * 0.30, hh * 0.26) : Math.min(lw * 0.26, hh * 0.30);
-    dsLine(pad + lw * 0.12, pivotY + 2, pad + lw * 0.88, pivotY + 2, 'rgba(34,34,34,.35)', a, 1.4);
-    /* 垂直の基準線 */
-    dsLine(pad + lw / 2, pivotY - rs * 1.75, pad + lw / 2, pivotY + 6, 'rgba(34,34,34,.18)', a, 1, [4, 4]);
-
-    var kd = clamp(S.ds3Kd, 0, 2);
-    var tNow = ((S.now - S.ds3T0) % 8500) / 1000;
-    if (tNow < 0) tNow = 0;
-    var th = ds3Sim(kd, tNow);
-    var st = ds3State(kd);
-    var flame = (Math.abs(th) > 1.5 && kd > 0.05) ? clamp(0.4 + Math.abs(th) / 30, 0, 1) : 0;
-    /* 角度の弧（垂直からどれだけ傾いたか） */
-    var arcR = rs * 1.5;
-    if (Math.abs(th) > 1) {
-      ctx.save();
-      ctx.globalAlpha = a * 0.8;
-      ctx.strokeStyle = st.col;
-      ctx.lineWidth = dsLw(1.4);
-      ctx.beginPath();
-      ctx.arc(pad + lw / 2, pivotY, arcR, -Math.PI / 2,
-        -Math.PI / 2 + th * Math.PI / 180, th < 0);
-      ctx.stroke();
-      ctx.restore();
-    }
-    dsRocket(pad + lw / 2, pivotY, rs, th * Math.PI / 180, a, { flame: flame });
-    /* 横風の矢印（再生の最初だけ） */
-    var windA = a * clamp(1 - tNow / 3.5, 0, 1);
-    if (windA > 0.02) {
-      var wy = top + hh * 0.30;
-      dsArrow(pad + lw * 0.14, wy, pad + lw * 0.46, wy + 4, C.indigo, windA, 1.8);
-      text('横風', pad + lw * 0.30, wy - dsAs() * 1.1,
-        { size: dsAs(), color: C.indigo, weight: 700, alpha: windA, maxWidth: lw * 0.4 });
-    }
-    /* 角度の数値 */
-    text('角度 ' + dsSigned(th, 0) + '°', pad + lw / 2, bottom - dsAs() * 0.9,
-      { size: dsVal(), color: st.col, weight: 700, alpha: a, maxWidth: lw - 8 });
-
-    /* 右：角度の時間変化 */
-    var rx = pad + lw + gap;
-    dsPanel(rx, top, rw, hh, a, { r: 12 });
-    text('角度の時間変化', rx + rw / 2, top + dsAs() * 1.0,
-      { size: dsAs(), color: C.light, weight: 700, alpha: a, maxWidth: rw - 8 });
-    var gy0 = top + hh * 0.46, gyh = hh * 0.40;
-    dsLine(rx + 8, gy0, rx + rw - 8, gy0, 'rgba(34,34,34,.26)', a, 1, [4, 4]);
-    text('0°', rx + rw - 10, gy0 - dsAs() * 0.9,
-      { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'right', maxWidth: 40 });
-    var cv = ds3CurveFor(kd);
-    var gmx = function (i) { return rx + 10 + (rw - 20) * (i / 96); };
-    var gmy = function (v) { return gy0 - clamp(v / 40, -1, 1) * (gyh * 0.9); };
-    /* 全体の波形（うすく）＋現在までの軌跡 */
-    ctx.save();
-    ctx.globalAlpha = a * 0.34;
-    ctx.strokeStyle = C.indigo;
-    ctx.lineWidth = dsLw(1.6);
-    ctx.beginPath();
-    for (var i = 0; i <= 96; i++) {
-      var xx = gmx(i), yy = gmy(cv[i]);
-      if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
-    }
-    ctx.stroke();
-    ctx.restore();
-    var iMax = Math.min(96, Math.round(tNow / 8 * 96));
-    ctx.save();
-    ctx.globalAlpha = a * 0.95;
-    ctx.strokeStyle = st.col;
-    ctx.lineWidth = dsLw(2.4);
-    ctx.beginPath();
-    for (i = 0; i <= iMax; i++) {
-      xx = gmx(i); yy = gmy(cv[i]);
-      if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
-    }
-    ctx.stroke();
-    ctx.restore();
-    dsDot(gmx(iMax), gmy(cv[iMax]), 4 * fx(), st.col, a);
-    text('8 秒間', rx + rw / 2, top + hh - dsAs() * 0.9,
-      { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: rw - 10 });
-
-    /* 下部ステータス帯 */
-    dsLine(pad, H - pad - statusH, W - pad, H - pad - statusH, 'rgba(34,34,34,.14)', a, 1);
-    dsChip(W / 2, H - pad - statusH / 2 - 1, Math.min(W - pad * 2, narrow ? 320 : 460),
-      statusH - 4, '微分のブレーキ力 kd = ' + dsFmt(kd, 1) + ' ／ ' + st.txt,
-      { alpha: a, color: st.col, size: dsNote() });
   }
 
   /* ================================================================== */
@@ -1196,12 +1204,11 @@
   /* Scene 5：霧の中で AI が賢くなる仕組み                                */
   /* ================================================================== */
   function ds5Err(x) {
-    var d = x - 0.63;
-    return 0.90 + 1.35 * d * d + 0.055 * Math.sin(d * 14);
+    var d = x - 0.56;
+    return 0.90 + 1.35 * d * d;
   }
   function ds5Slope(x) {
-    var h = 0.0015;
-    return (ds5Err(x + h) - ds5Err(x - h)) / (2 * h);
+    return 2.70 * (x - 0.56);
   }
 
   function ds5Geo() {
@@ -1292,7 +1299,7 @@
     ds5Knobs(g, a);
     /* 地形（谷の形が分かるように少し濃く） */
     dsPlot(ds5Err, 0.02, 0.98, 90, m.mx, m.my, C.indigo, a * 0.95, 2.6);
-    var aiX = m.mx(0.34), aiY = m.my(ds5Err(0.34));
+    var aiX = m.mx(0.22), aiY = m.my(ds5Err(0.22));
     ds5AI(aiX, aiY, Math.min(16 * fx(), g.h * 0.20), a);
     ds5Fog(g, a, aiX, aiY - g.h * 0.06, 0.95);
     /* 霧の説明（地形の上部の余白に置く） */
@@ -1306,11 +1313,11 @@
     var g = ds5Geo(), m = ds5TerrainMap(g);
     dsPlot(ds5Err, 0.02, 0.98, 90, m.mx, m.my, C.indigo, a * 0.95, 2.6);
     /* 降りていく足取り（12 歩） */
-    var x = 0.30, i, steps = [], sl;
+    var x = 0.14, i, steps = [], sl;
     steps.push(x);
     for (i = 0; i < 11; i++) {
       sl = ds5Slope(x);
-      x = clamp(x - sl * 0.085, 0.02, 0.98);
+      x = clamp(x - sl * 0.11, 0.02, 0.98);
       steps.push(x);
     }
     var k = p * (steps.length - 1);
@@ -1322,11 +1329,14 @@
     for (i = 0; i <= cur; i++) {
       dsDot(m.mx(steps[i]), m.my(ds5Err(steps[i])), 3.2 * fx(), 'rgba(43,91,132,.55)', a);
     }
-    /* 現在地の接線（傾き矢印） */
-    var sN = clamp(ds5Slope(px) / 4, -1, 1);
-    var aw = g.w * 0.07;
-    dsLine(m.mx(px) - aw, py + sN * aw * 0.9, m.mx(px) + aw, py - sN * aw * 0.9,
-      C.verm, a, 2.6);
+    /* 現在地の接線（ピクセル座標から厳密に計算し、谷底では水平になる） */
+    var eps = 0.002;
+    var dX = m.mx(px + eps) - m.mx(px - eps);
+    var dY = m.my(ds5Err(px + eps)) - m.my(ds5Err(px - eps));
+    var tLen = Math.hypot(dX, dY) || 1;
+    var ux = dX / tLen, uy = dY / tLen;
+    var seg = Math.min(g.w * 0.11, 90 * fx());
+    dsLine(m.mx(px) - ux * seg, py - uy * seg, m.mx(px) + ux * seg, py + uy * seg, C.verm, a, 2.8);
     ds5AI(m.mx(px), py, Math.min(16 * fx(), g.h * 0.20), a);
     /* 霧は少しずつ晴れる */
     ds5Fog(g, a, m.mx(px), py - g.h * 0.06, 0.88 - 0.74 * clamp(p, 0, 1));
@@ -1369,7 +1379,7 @@
     var mx = function (x) { return x0 + 8 + (w - 16) * clamp(x, 0, 1); };
     var my = function (e) {
       var base = top + h - 8;
-      return base - (1 - clamp((e - 0.88) / 0.58, 0, 1)) * (h - 14) * 0.92;
+      return base - clamp((e - 0.88) / 0.52, 0, 1) * (h - 32) * 0.82;
     };
     dsPlot(ds5Err, 0.05, 0.95, 40, mx, my, 'rgba(43,91,132,.55)', a, 1.6);
     var t = (S.now / 1000 + idx * 0.7) % 4.4;
@@ -1524,8 +1534,7 @@
   function dsScene3(a) {
     var step = S.ds3Step, p = S.ds3P;
     if (step === 0) ds3DrawWobble(a, p);
-    else if (step === 1) ds3DrawBrake(a, p);
-    else ds3DrawPlay(a, p);
+    else ds3DrawBrake(a, p);
   }
 
   function dsScene4(a) {
@@ -1549,22 +1558,6 @@
   /* ================================================================== */
   /* 体験（スライダー）とミッション                                      */
   /* ================================================================== */
-  function dsSetKd(v) {
-    S.ds3Kd = clamp(Math.round(v * 10) / 10, 0, 2);
-    S.ds3T0 = S.now; /* スライダー変更で t = 0 から再生し直す */
-  }
-  function dsRockOut() {
-    if (!readoutEl) return;
-    var kd = clamp(S.ds3Kd, 0, 2);
-    var st = ds3State(kd);
-    var want = '微分のブレーキ力 ' + kd.toFixed(1) + ' ／ ' + st.txt;
-    if (readoutEl.textContent !== want) readoutEl.textContent = want;
-  }
-  function dsRockText() {
-    var kd = clamp(S.ds3Kd, 0, 2);
-    return 'kd ' + kd.toFixed(1) + ' ／ ' + ds3State(kd).txt;
-  }
-
   function dsSetPrice(v) {
     S.dsPrice = clamp(Math.round(v), 60, 180);
   }
@@ -1582,22 +1575,6 @@
   }
 
   var DS_PROMPTS = {
-    ds_rocket: {
-      title: '微分のブレーキ力を調整しよう',
-      hint: 'スライダー（または ← → キー）で「勢いを読むブレーキ（微分の効き具合）」を変えます。0 だと風のあと左右にグラグラ揺れ続け、ちょうどいい強さ（0.8〜1.4）にすると一発でピタッと止まります。',
-      slider: {
-        box: stageSlider, range: nRange, labelEl: nLabel, labelText: '微分のブレーキ力',
-        min: 0, max: 2, step: 0.1,
-        get: function () { return clamp(S.ds3Kd, 0, 2); },
-        set: function (v) { dsSetKd(v); },
-        format: function (v) { return v.toFixed(1); },
-        valueText: function () { return dsRockText(); }
-      },
-      onShow: function () {
-        if (nValue) nValue.textContent = clamp(S.ds3Kd, 0, 2).toFixed(1);
-      },
-      readout: function () { dsRockOut(); }
-    },
     ds_price: {
       title: '値段を動かして頂上を探そう',
       hint: 'スライダー（または ← → キー）で商品の値段を動かすと、山の上の点と接線が動きます。接線がぴったり水平（傾き 0）になる場所が、一番もうかる値段です。',
@@ -1617,11 +1594,6 @@
   };
 
   var DS_MISSION_GOALS = {
-    ds_rocket: {
-      goal: 'お題：微分のブレーキ力を調整して、風を受けても 1 回でピタッと止まる強さを見つけよう',
-      clearText: 'クリア！勢い（微分）を読むから、一発でピタッと止まる！',
-      check: function (v) { return v >= 0.8 && v <= 1.4; }
-    },
     ds_price: {
       goal: 'お題：値段を動かして、接線の傾きがぴったり 0 になる一番お得な値段を見つけよう',
       clearText: 'クリア！傾き 0 の頂点が、一番利益が大きい値段！',
@@ -1666,7 +1638,7 @@
   };
 
   /* ================================================================== */
-  /* 16 ステップ                                                         */
+  /* 15 ステップ                                                         */
   /* ================================================================== */
   var STEPS_DIFF_STD = [
     /* ---- Scene 1：止まった一瞬の「スピード」をどう測る？ ---- */
@@ -1719,13 +1691,6 @@
       speech: 'そこでコンピュータは、今の角度だけでなく、微分を使って「いまどれくらいの勢いで動きつつあるか」も毎瞬間読み取ります。まっすぐへ戻る勢いが強すぎると思ったら、直立する少し手前で早めに逆噴射を弱めてブレーキをかけるんです。この「変化の勢いを読むブレーキ」のおかげで、ロケットは強風の中でもピタッとまっすぐ立て直せます。ドローンの空中静止や車の自動運転のハンドル操作も、同じ微分の仕組みで動いています。',
       enter: function () { dsEnter(3, 1); },
       tick: function (p, ms) { dsTick(3, 1, ms, p); }
-    },
-    {
-      id: 'ds3-play', unit: 'diff_std', scene: 3, dur: 16000, voiceAt: 0.25,
-      interactive: true, interactiveKind: 'ds_rocket',
-      speech: 'スライダーで「勢いを読むブレーキ（微分の効き具合）」の強さを変えてみましょう。ゼロだと風が吹いたあと左右にグラグラ揺れ続けますが、ちょうどいい強さにすると、一発でピタッとまっすぐ止まりますよ。',
-      enter: function () { dsEnter(3, 2); },
-      tick: function (p, ms) { dsTick(3, 2, ms, p); }
     },
     /* ---- Scene 4：「一番得する答え」を一発で見つける ---- */
     {
@@ -1797,7 +1762,7 @@
     },
     endTitle: '傾きと傾きゼロで、変わり続ける世界が読める',
     endText: '流行のピークの先読みも、風で倒れないロケットの姿勢制御も、一番得する値段探しも、霧の中で誤差最小の谷底を目指す AI の学習も。すべて「今の変化の勢い＝傾き」を読み取る、たった一つのレンズでつながっていました。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。写真で止まった車とスピードメーター、時間と距離のグラフで割線が接線へ収束する様子、虫眼鏡で拡大すると直線に見える接線、流行グラフを滑る接線と4段階のタグ、角度だけで制御して暴走するロケットと微分で早めにブレーキをかける比較、微分のブレーキ力を変える体験、値段と利益の山で傾きゼロの頂上を探す体験、霧の誤差地形を一歩ずつ下るAI、歩幅の3つの比較、そして4つの世界をつなぐまとめを6つのシーンで表示します。',
+    canvasLabel: '紙に描いた手描き風のアニメーション。写真で止まった車とスピードメーター、時間と距離のグラフで割線が接線へ収束する様子、虫眼鏡で拡大すると直線に見える接線、流行グラフを滑る接線と4段階のタグ、角度だけで制御して暴走するロケットと微分で早めにブレーキをかける比較、値段と利益の山で傾きゼロの頂上を探す体験、霧の誤差地形を一歩ずつ下るAI、歩幅の3つの比較、そして4つの世界をつなぐまとめを6つのシーンで表示します。',
     exGlyph: s6ExGlyph,
     steps: STEPS_DIFF_STD,
     audioMs: STD_AUDIO_MS,
