@@ -104,19 +104,21 @@ export function createOrbitChart(svg, frame, zoom) {
   // In 3D mode coordinates come directly from the render camera, not the
   // fallback orbit diagram. Dots and text are screen-size annotations only.
   // geocentric の間は太陽中心の平面ガイド（十字・AU バー）を隠す。
-  function present(positions, { overview, opacity, target, moving, geocentric, smallBodies }) {
+  function present(positions, { overview, opacity, target, moving, geocentric, smallBodies, showAll }) {
     if (!projection) return;
     guide.style.display = overview && !moving && !geocentric ? '' : 'none';
     const [cx, cy] = positions[0] || projectFlat([0, 0, 0]);
     labels.style.opacity = dots.style.opacity = opacity;
     items.forEach(({ body, leader, label, dot }, i) => {
       const mark = positions[i];
-      // 地球中心モードでは広域カメラで外惑星まで映るので、内惑星限定を解除する。
+      // 地球中心モード・自由ズーム・3D斜め視点では外惑星まで映るので、内惑星限定を解除する。
       const show = opacity > .015 && mark && (!overview || !inner || geocentric || i <= 4)
+        || (opacity > .015 && mark && showAll);
+      const visible = show
         && (!target || body.id === target)
         && mark[0] >= -6 && mark[0] <= width + 6 && mark[1] >= -6 && mark[1] <= height + 6;
-      for (const node of [leader, label, dot]) node.style.display = show ? '' : 'none';
-      if (!show) return;
+      for (const node of [leader, label, dot]) node.style.display = visible ? '' : 'none';
+      if (!visible) return;
       const [x, y] = mark;
       assign(dot, { cx: x, cy: y });
       let lx, ly, left;

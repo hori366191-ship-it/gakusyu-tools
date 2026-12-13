@@ -6,37 +6,54 @@ import { createCutawayCap } from './interiors.mjs?v=20261206-interplanetary';
 
 const up = new THREE.Vector3(0, 1, 0);
 const vertex = /* glsl */`
-varying vec3 viewNormal, worldPoint, terrain;
+varying vec3 viewNormal, worldPoint, terrain, poleView;
 varying vec2 mapUV;
 void main() {
   mapUV = uv;
   terrain = position;
   viewNormal = normalize(normalMatrix * normal);
+  poleView = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
   worldPoint = (modelMatrix * vec4(position, 1.)).xyz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`;
 
 const fragment = /* glsl */`
-varying vec3 viewNormal, worldPoint, terrain;
+varying vec3 viewNormal, worldPoint, terrain, poleView;
 varying vec2 mapUV;
 uniform vec3 tint, sunlight;
 uniform sampler2D surfaceMap;
 uniform bool hasSurfaceMap;
+uniform sampler2D normalMap;
+uniform bool hasNormalMap;
 uniform float cutHalfAngle, cutYaw;
+vec3 perturbMoonNormal(vec3 localP, vec3 viewN, vec2 uv) {
+  vec3 mapN = texture2D(normalMap, uv).xyz * 2.0 - 1.0;
+  mapN.xy *= 0.95;
+  vec3 viewT = cross(viewN, normalize(poleView));
+  float tLen = length(viewT);
+  if (tLen < 0.002) return viewN;
+  viewT /= tLen;
+  vec3 viewB = normalize(cross(viewN, viewT));
+  float polarFade = smoothstep(0.995, 0.92, abs(localP.y));
+  return normalize(viewN + (viewT * mapN.x + viewB * mapN.y) * polarFade);
+}
 void main() {
+  vec3 lp = normalize(terrain);
   // 衛星ローカル位置の水平方位角でくさび内を切り取る。
   if (cutHalfAngle > .0005) {
-    vec3 lp = normalize(terrain);
     float delta = atan(lp.z, lp.x) - cutYaw;
     delta = atan(sin(delta), cos(delta));
     if (abs(delta) < cutHalfAngle) discard;
   }
-  vec3 normal = normalize(viewNormal);
+  vec3 nGeo = normalize(viewNormal);
+  vec3 normal = hasNormalMap ? perturbMoonNormal(lp, nGeo, mapUV) : nGeo;
   vec3 light = normalize(mat3(viewMatrix) * (sunlight - worldPoint));
-  float day = max(0., dot(normal, light));
+  float dayGeo = dot(nGeo, light);
+  float day = max(0., mix(dayGeo, dot(normal, light), smoothstep(-.06, .16, dayGeo)));
   vec3 albedo = hasSurfaceMap ? texture2D(surfaceMap, mapUV).rgb : tint * .76;
-  vec3 color = albedo * (.019 + .98*pow(day, .72));
-  gl_FragColor = vec4(color,1.);
+  vec3 color = albedo * (.010 + 1.04 * pow(day, .78));
+  gl_FragColor = vec4(color, 1.);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
@@ -81,6 +98,7 @@ export function createMoonModels(scene, planets, sunlight) {
       uniforms: {
         tint: { value: new THREE.Color(body.color) }, sunlight: { value: sunlight },
         surfaceMap: { value: null }, hasSurfaceMap: { value: false },
+        normalMap: { value: null }, hasNormalMap: { value: false },
         cutHalfAngle: { value: 0 }, cutYaw: { value: 0 },
       },
     }));
@@ -103,7 +121,7 @@ export function createMoonModels(scene, planets, sunlight) {
   const cap = createCutawayCap();
   let interiorState = null;
   const loader = new THREE.TextureLoader();
-  let mapTarget, mapTexture, request = 0, disposed = false;
+  let mapTarget, mapTexture, normalTexture, request = 0, disposed = false;
 
   function showMap(focus) {
     const target = focus?.parent && MOON_MAPS[focus.body.id] ? focus : undefined;
@@ -112,9 +130,13 @@ export function createMoonModels(scene, planets, sunlight) {
       const { uniforms } = mapTarget.surface.material;
       uniforms.hasSurfaceMap.value = false;
       uniforms.surfaceMap.value = null;
+      uniforms.hasNormalMap.value = false;
+      uniforms.normalMap.value = null;
     }
     mapTexture?.dispose();
     mapTexture = undefined;
+    normalTexture?.dispose();
+    normalTexture = undefined;
     mapTarget = target;
     const token = ++request;
     if (!target) return;
@@ -127,6 +149,17 @@ export function createMoonModels(scene, planets, sunlight) {
       uniforms.surfaceMap.value = texture;
       uniforms.hasSurfaceMap.value = true;
     });
+    if (target.body.id === 'moon') {
+      loader.load(new URL('./textures/moons/moon-normal-1024.webp', import.meta.url).href, texture => {
+        if (disposed || token !== request) { texture.dispose(); return; }
+        texture.colorSpace = THREE.NoColorSpace;
+        texture.wrapS = THREE.RepeatWrapping;
+        normalTexture = texture;
+        const { uniforms } = target.surface.material;
+        uniforms.normalMap.value = texture;
+        uniforms.hasNormalMap.value = true;
+      });
+    }
   }
 
   return {

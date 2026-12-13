@@ -1,13 +1,35 @@
 import * as THREE from 'three';
 import { MAP_LEVELS, preferredMapSize } from './texture-policy.mjs?v=20261206-interplanetary';
 
+// 地球の多層マップ・地球型惑星の法線マップ・太陽表面マップを補助ロードする定義。
+const EXTRA_MAPS = {
+  sun: [
+    { file: 'sun-2048.webp', target: 'surface', uniform: 'observationMap', flag: 'observationMix', srgb: true },
+  ],
+  earth: [
+    { file: 'earth-night-2048.webp', target: 'surface', uniform: 'nightMap', flag: 'hasNightMap', srgb: true },
+    { file: 'earth-clouds-2048.webp', hiFile: 'earth-clouds-4096.webp', target: 'both', uniform: 'cloudMap', flag: 'hasCloudMap', srgb: false },
+    { file: 'earth-specular-2048.webp', target: 'surface', uniform: 'specularMap', flag: 'hasSpecularMap', srgb: false },
+    { file: 'earth-normal-2048.webp', target: 'surface', uniform: 'normalMap', flag: 'hasNormalMap', srgb: false },
+  ],
+  mercury: [
+    { file: 'mercury-normal-1024.webp', target: 'surface', uniform: 'normalMap', flag: 'hasNormalMap', srgb: false },
+  ],
+  mars: [
+    { file: 'mars-normal-2048.webp', target: 'surface', uniform: 'normalMap', flag: 'hasNormalMap', srgb: false },
+  ],
+};
+
 export function makePlanetMaps(models, maxTextureSize, anisotropy) {
   const loader = new THREE.TextureLoader();
   const eye = new THREE.Vector3(), projected = new THREE.Vector3(), offset = new THREE.Vector3();
   const entries = models.filter(model => MAP_LEVELS[model.body.id]).map(model => ({
     model, previewSize: MAP_LEVELS[model.body.id][0], requestedPreview: false, angular: 0, size: 0, blend: 0,
   }));
+  const modelById = new Map(models.map(model => [model.body.id, model]));
   const failed = new Set();
+  const extraLoaded = new Set();
+  const extraTextures = [];
   let detail, pending, desired, stopped = false;
   let nextSurvey = 0;
 
@@ -26,6 +48,33 @@ export function makePlanetMaps(models, maxTextureSize, anisotropy) {
     });
   }
 
+  function requestExtras(bodyId) {
+    if (extraLoaded.has(bodyId) || !EXTRA_MAPS[bodyId]) return;
+    const model = modelById.get(bodyId);
+    if (!model) return;
+    extraLoaded.add(bodyId);
+    const preferHiRes = maxTextureSize >= 4096 && !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+    for (const spec of EXTRA_MAPS[bodyId]) {
+      const file = (spec.hiFile && preferHiRes) ? spec.hiFile : spec.file;
+      loader.load(new URL(`./textures/${file}`, import.meta.url).href, texture => {
+        if (stopped) { texture.dispose(); return; }
+        texture.colorSpace = spec.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.anisotropy = Math.min(4, anisotropy);
+        texture.needsUpdate = true;
+        extraTextures.push(texture);
+        const surfU = model.surface.material.uniforms;
+        if (surfU[spec.uniform]) surfU[spec.uniform].value = texture;
+        if (surfU[spec.flag]) surfU[spec.flag].value = 1;
+        if (spec.target === 'both' && model.clouds) {
+          const cloudU = model.clouds.material.uniforms;
+          if (cloudU[spec.uniform]) cloudU[spec.uniform].value = texture;
+          if (cloudU[spec.flag]) cloudU[spec.flag].value = 1;
+        }
+      });
+    }
+  }
+
   function assign(entry, texture) {
     entry.model.surface.material.uniforms.observationMap.value = texture || null;
     if (!texture) entry.blend = 0;
@@ -41,8 +90,16 @@ export function makePlanetMaps(models, maxTextureSize, anisotropy) {
     });
   }
 
+  // 起動直後の主役となる地球は初期表示から高品位な昼夜・雲・法線・海面反射を準備する。
+  const earthEntry = entries.find(e => e.model.body.id === 'earth');
+  if (earthEntry) {
+    requestPreview(earthEntry);
+    requestExtras('earth');
+  }
+
   function survey(camera, quality, coarse, focus) {
     camera.getWorldDirection(eye);
+    if (focus?.body?.id) requestExtras(focus.body.id);
     for (const entry of entries) {
       const { model } = entry;
       if (model !== focus) { entry.angular = entry.size = 0; continue; }
@@ -94,6 +151,7 @@ export function makePlanetMaps(models, maxTextureSize, anisotropy) {
       stopped = true;
       detail?.texture.dispose();
       for (const entry of entries) entry.preview?.dispose();
+      for (const tex of extraTextures) tex.dispose();
     },
   };
 }

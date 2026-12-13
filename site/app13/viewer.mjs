@@ -51,14 +51,17 @@ const COMPARISON_MAPS = {
 const ringInnerRatios = { saturn: 1.21 / 2.34, uranus: 1.53 / 2.03 };
 const ringColors = { saturn: '#e8d7ae', uranus: '#9fd6e0' };
 
-export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels, onOverviewState, onCompareChange, onLandmarksChange, onLandmarkPins, onEphemerisChange, onTelescopeState, onGeocentricChange, onSmallBodiesChange, onMissionEvent, onFlightTelemetry, onSkyMarkers, onGrandTourChange) {
+export function createViewer($, chart, onContextLost, onObservation, onInteriorChange, onGuidesChange, onGuideLabels, onOverviewState, onCompareChange, onLandmarksChange, onLandmarkPins, onEphemerisChange, onTelescopeState, onGeocentricChange, onSmallBodiesChange, onMissionEvent, onFlightTelemetry, onSkyMarkers, onGrandTourChange, onTelemetry, onStageTap) {
   const mission = $('mission'), stage = $('flight-view'), radar = $('radar'), back = $('overview-back');
   const coarse = matchMedia('(pointer: coarse)'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ alpha: false, antialias: true });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(), skyScene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(51, 1, 1, 190000);
   const skyCamera = new THREE.PerspectiveCamera(51, 1, .1, 5200);
-  const sky = makeSky(new THREE.Vector3(.22, -.965, -.15).normalize());
+  const sky = makeSky();
   skyScene.add(sky.group);
   renderer.autoClear = false;
   const world = createWorld(scene);
@@ -104,8 +107,16 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   let guidesOn = false, guideSignature = '';
   // 名所ピンの状態。
   let landmarksOn = false, landmarkSignature = '';
-  // 真上ビューの Phase 2 演出（3Dチルト・光速パルス・ケプラー扇形）。
+  // 真上ビューの自由3D回転（ヨー・チルト）・無縫合フォーカス補間と Phase 2 演出。
   let overviewTiltDeg = 0;
+  let overviewYaw = 0;
+  let overviewYawVel = 0, overviewTiltVel = 0;
+  let overviewFocusBlend = 0;
+  let lastExitedBodyId = '';
+  const overviewFocusFrom = new THREE.Vector3();
+  const INNER_TO_SOLAR_AU = 11.5;
+  const SOLAR_TO_INNER_AU = 8.5;
+  const SUN_ENTER_AU = 0.22;
   const pulse = { active: false, elapsedSec: 0, speedScale: 60, radiusAU: 0 };
   const kepler = { enabled: false, bodyId: 'mercury' };
   // 地球中心（天動説視点）の状態。既定の軌跡は「今から描く（live）」。
@@ -114,8 +125,9 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   // 値が入っている間はUI上「押下中」として扱い、再押下でキャンセルできる。
   let pendingGeocentric = null;
   let nextOverviewNotify = 0;
-  const tiltEye = new THREE.Vector3(), tiltLook = new THREE.Vector3();
+  const tiltEye = new THREE.Vector3(), tiltLook = new THREE.Vector3(), overviewUp = new THREE.Vector3();
   const tiltMatrix = new THREE.Matrix4();
+  const telescopeQuat = new THREE.Quaternion(), telescopeEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   const interiorLocal = new THREE.Vector3(), interiorInverse = new THREE.Quaternion();
   const comparePosition = new THREE.Vector3(), compareRight = new THREE.Vector3();
   // The fit only changes with the target, projection or base distance, so the
@@ -124,18 +136,31 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
   // Manual view offsets are measured from the arrival pose of the current
   // visit, so orbit growth and the sunlit side still drive the base view.
   let orbitYaw = 0, orbitPitch = 0, baseElevation = 0;
+  // 対数スケールズーム（接近ビュー・俯瞰ビュー共通）とドラッグ回転の慣性。
+  let followZoomLog = 0, followZoomTarget = 0;
+  let overviewZoomLog = 0, overviewZoomTarget = 0;
+  let yawVel = 0, pitchVel = 0;
+  let wheelBoost = 1, wheelSign = 0, lastWheelAt = 0;
+  let zoomOutOverflow = 0;
+  const pointers = new Map();
+  let pinchPrevDist = 0;
+  let tapCandidate = null;
   const drag = { id: null, x: 0, y: 0 };
+  let nextHudTelemetryAt = 0;
   let width = 1, height = 1, priorInner = chart.inner(), zoom;
   let level = coarse.matches ? 1 : 3, ceiling = coarse.matches ? 2 : 3;
   let days = 0, spinDays = 0, clock = 0, paused = false, rate = Number($('time-rate').value);
   let frame, previousTime, nextChart = 0, nextReadout = 0;
   let perfTime = 0, perfFrames = 0, fastWindows = 0, warmup = 1.4, active = true;
   let dustPrimed = false, dustSkipStreak = false;
-  const modal = () => Boolean(document.querySelector('dialog[open]'));
+  // 観察メモ（#learn-dialog）は非モーダルサイドパネルとして開き、背後の3D操作を許可する。
+  const modal = () => Boolean(document.querySelector('dialog[open]:not(#learn-dialog)'));
   // 実暦モード（JPL 近似暦）の状態。ON のとき位置計算を実暦へ差し替える。
   let ephemerisOn = false;
-  // 望遠鏡モードの状態。
+  // 望遠鏡モードの状態（自由ズーム・ドラッグ視線オフセット対応）。
   let telescopeTargetId = 'venus';
+  let telescopeZoomLog = 0, telescopeZoomTarget = 0;
+  let telescopeYaw = 0, telescopePitch = 0;
   let nextTelescopeNotify = 0;
   const telescopeTrackCache = { key: '', value: null };
   // 小天体レイヤーの状態。outerZoom は全軌道表示のときのカメラ高度の倍率。
@@ -268,6 +293,8 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     resetGuides();
     resetLandmarks();
     orbitYaw = orbitPitch = 0;
+    telescopeZoomLog = telescopeZoomTarget = 0;
+    telescopeYaw = telescopePitch = 0;
     showMode('telescope');
     world.setHiddenBody?.('earth');
     notifyOverview();
@@ -295,6 +322,8 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     if (!TELESCOPE_TARGETS.includes(bodyId)) return false;
     telescopeTargetId = bodyId;
     telescopeTrackCache.key = '';
+    telescopeZoomLog = telescopeZoomTarget = 0;
+    telescopeYaw = telescopePitch = 0;
     if (mode === 'telescope') notifyTelescope();
     return true;
   }
@@ -380,14 +409,18 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     notifyOverview();
   }
 
-  // 公開 API: 真上ビュー演出の操作。
+  // 公開 API: 真上ビュー演出の操作（自由ドラッグで -179°〜+179° まで回転可能）。
   function setOverviewTilt(deg) {
-    const next = Math.min(72, Math.max(0, Number.isFinite(deg) ? deg : 0));
-    if (next === overviewTiltDeg) return overviewTiltDeg;
+    const next = Math.min(179, Math.max(-179, Number.isFinite(deg) ? deg : 0));
     overviewTiltDeg = next;
-    if (mode === 'overview' && next === 0) {
-      cameraAU.copy(overviewAU);
-      camera.quaternion.copy(lookingDown);
+    overviewTiltVel = 0;
+    if (next === 0) {
+      overviewYaw = 0;
+      overviewYawVel = 0;
+      if (mode === 'overview') {
+        cameraAU.copy(overviewAU);
+        camera.quaternion.copy(lookingDown);
+      }
     }
     notifyOverview();
     return overviewTiltDeg;
@@ -576,11 +609,14 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
 
   // 接近へ移るときは真上ビュー用の演出を解除する。
   function resetOverviewEffects() {
-    const changed = overviewTiltDeg !== 0 || pulse.active || kepler.enabled || geocentric.enabled;
+    const changed = overviewTiltDeg !== 0 || overviewYaw !== 0 || pulse.active || kepler.enabled || geocentric.enabled;
     // 接近・望遠鏡へ移るときは地球中心への2段階演出も予約ごと破棄する。
     const hadPending = pendingGeocentric !== null;
     pendingGeocentric = null;
     overviewTiltDeg = 0;
+    overviewYaw = 0;
+    overviewYawVel = 0;
+    overviewTiltVel = 0;
     pulse.active = false;
     pulse.radiusAU = 0;
     kepler.enabled = false;
@@ -746,11 +782,12 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     return Math.max(model.viewingRadius ?? model.radius, 1e-9) / SCENE_UNITS_PER_AU;
   }
 
-  function setDepth(distance, satellite = false, smallBody = false) {    // Deimos has a mean radius of only ~0.00004 scene units. Halley's nucleus
+  function setDepth(distance, satellite = false, smallBody = false, surfaceRadiusUnits = 0) {    // Deimos has a mean radius of only ~0.00004 scene units. Halley's nucleus
     // is even smaller, so the near plane floor drops further for small bodies.
-    const floor = smallBody ? 1e-7 : satellite ? 1e-6 : .0003;
-    const near = THREE.MathUtils.clamp(distance * .03, floor, 2400);
-    const far = Math.max(45000, cameraAU.length() * SCENE_UNITS_PER_AU + 36000);
+    const floor = smallBody ? 1e-7 : satellite ? 1e-6 : .00008;
+    const clearance = surfaceRadiusUnits > 0 ? Math.max(floor, distance - surfaceRadiusUnits) : distance;
+    const near = THREE.MathUtils.clamp(Math.min(distance * .03, clearance * .24), floor, 2400);
+    const far = Math.max(65000, cameraAU.length() * SCENE_UNITS_PER_AU * 2.6 + 120000);
     if (Math.abs(camera.near - near) > near * .001 || Math.abs(camera.far - far) > far * .001) {
       camera.near = near;
       camera.far = far;
@@ -845,6 +882,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     compareOn = Boolean(next) && active && mode === 'follow' && Boolean(visit);
     // 比較を開くたびに前回の相手を引き継がず、必ず既定（地球・地球観察時は月）から始める。
     if (compareOn && !wasOn) {
+      followZoomTarget = 0;
       setComparisonTarget(visit.model.body.id === 'earth' ? 'moon' : 'earth');
     }
     $('compare-earth').setAttribute('aria-pressed', String(compareOn));
@@ -867,9 +905,8 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     if (next !== 'travel' && next !== 'telescope') applyFov(baseFov());
     if (next !== 'follow') hideSkyMarkers();
     mission.dataset.mode = mode;
-    // Touch dragging must not scroll or zoom the page while the arrival view
-    // is in orbit mode; everywhere else the normal page gestures stay.
-    stage.style.touchAction = mode === 'follow' ? 'none' : '';
+    // タッチ操作（1本指回転・2本指ピンチ）でブラウザのページズームが割り込まないようにする。
+    stage.style.touchAction = (mode === 'follow' || mode === 'overview' || mode === 'telescope') ? 'none' : '';
     back.hidden = mode === 'overview' || mode === 'telescope';
     back.disabled = mode === 'return';
     radar.hidden = mode !== 'follow';
@@ -922,20 +959,56 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     dustSkipStreak = true;
     $('quality-status').textContent = `自動品質・${qualityNames[level]}`;
     mission.dataset.quality = ['lite', 'eco', 'balanced', 'high'][level];
-    // 真上へ戻る移動は既定の内惑星拡大を目標にする。
-    updateOverviewPoint(mode === 'return' ? true : chart.inner());
+    // 真上へ戻る移動は太陽系全体の真上図を目標にする。
+    updateOverviewPoint(mode === 'return' ? false : chart.inner());
   }
 
   function toOverview() {
-    if (!active || mode === 'overview' || mode === 'return') return;
+    if (!active || mode === 'return') return;
     // 真上へ戻る操作も自動グランドツアーを止める。
     stopGrandTour();
     if (mode === 'telescope') {
       exitTelescope();
+    }
+    if (mode === 'overview') {
+      // すでに太陽系ビューのときも、斜め・裏側・ズーム中・内惑星・地球中心を解除して必ず真上の太陽系全体図へ戻す。
+      if (geocentric.enabled) {
+        geocentric.enabled = false;
+        notifyGeocentric();
+      }
+      pendingGeocentric = null;
+      overviewFocusBlend = 0;
+      lastExitedBodyId = '';
+      overviewYaw = 0;
+      overviewTiltDeg = 0;
+      overviewYawVel = overviewTiltVel = 0;
+      overviewZoomLog = overviewZoomTarget = 0;
+      chart.setInner(false);
+      priorInner = false;
+      updateOverviewPoint(false);
+      if (reduced.matches) {
+        zoom = undefined;
+        cameraAU.copy(overviewAU);
+        camera.quaternion.copy(lookingDown);
+      } else {
+        zoom = { from: cameraAU.clone(), fromQuat: camera.quaternion.clone(), elapsed: 0, duration: 1.05 };
+      }
+      $('flight-status').textContent = '太陽系・全軌道';
+      notifyOverview();
+      $('announce').textContent = '太陽系全体を真上から表示します。';
       return;
     }
     resetInterior();
     orbitYaw = orbitPitch = 0;
+    yawVel = pitchVel = 0;
+    overviewYaw = 0;
+    overviewTiltDeg = 0;
+    overviewYawVel = overviewTiltVel = 0;
+    overviewFocusBlend = 0;
+    lastExitedBodyId = '';
+    followZoomLog = followZoomTarget = 0;
+    overviewZoomLog = overviewZoomTarget = 0;
+    zoomOutOverflow = 0;
     visit.local = visit.model.parent ? localRoute(visit.model.parent, visit.model.axis) : undefined;
     visit.start = cameraAU.clone().sub(world.positionAt(visit.model, days, bodyAU));
     visit.startRotation = camera.quaternion.clone();
@@ -944,14 +1017,14 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     visit.returnForward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
     visit.initialOpacity = orbitOpacity;
     visit.elapsed = 0;
-    visit.duration = reduced.matches ? 0 : 3.1;
-    // 戻り先は既定の内惑星拡大。地球中心の予約が残っていれば破棄する。
+    visit.duration = reduced.matches ? 0 : 2.6;
+    // 戻り先は太陽系全体（太陽〜海王星）の真上図。地球中心の予約が残っていれば破棄する。
     pendingGeocentric = null;
-    chart.setInner(true);
-    priorInner = true;
-    updateOverviewPoint(true);
+    chart.setInner(false);
+    priorInner = false;
+    updateOverviewPoint(false);
     showMode('return');
-    $('announce').textContent = '真上の視点へ移動します。';
+    $('announce').textContent = '太陽系全体の真上の視点へ移動します。';
   }
 
   function finishReturn() {
@@ -999,6 +1072,9 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     // A new pose always starts from the manual view that is on screen now;
     // the offsets themselves reset so arrival keeps the sunlit default.
     orbitYaw = orbitPitch = 0;
+    yawVel = pitchVel = 0;
+    followZoomLog = followZoomTarget = 0;
+    zoomOutOverflow = 0;
     const rings = ringExtents[id] ?? 1;
     visit = {
       model, rings, edgeOn, same, local,
@@ -1248,20 +1324,136 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     if (mode === 'telescope') {
       const view = computeTelescopeView(telescopeTargetId, days);
       if (view) {
+        if (Math.abs(telescopeZoomTarget - telescopeZoomLog) > 1e-4) {
+          const k = reduced.matches ? 1 : 1 - Math.exp(-10.5 * Math.max(0, dt));
+          telescopeZoomLog += (telescopeZoomTarget - telescopeZoomLog) * k;
+        } else telescopeZoomLog = telescopeZoomTarget;
         direction.fromArray(view.targetAU).sub(targetScene.fromArray(view.earthAU)).normalize();
         cameraAU.fromArray(view.targetAU)
           .addScaledVector(direction, -view.virtualCameraDistanceScene / SCENE_UNITS_PER_AU);
         aim.copy(direction);
         viewMatrix.lookAt(camera.position, aim, up);
         camera.quaternion.setFromRotationMatrix(viewMatrix);
-        if (camera.fov !== 28) {
-          camera.fov = 28;
-          camera.updateProjectionMatrix();
+        if (Math.abs(telescopeYaw) > 1e-5 || Math.abs(telescopePitch) > 1e-5) {
+          telescopeEuler.set(telescopePitch, telescopeYaw, 0, 'YXZ');
+          telescopeQuat.setFromEuler(telescopeEuler);
+          camera.quaternion.multiply(telescopeQuat);
+        }
+        if (Math.abs(telescopeZoomLog) < 1e-4) {
+          if (camera.fov !== 28) {
+            camera.fov = 28;
+            camera.updateProjectionMatrix();
+          }
+        } else {
+          const nextFov = THREE.MathUtils.clamp(28 * Math.pow(10, telescopeZoomLog), 2.5, 78);
+          if (Math.abs(camera.fov - nextFov) > 0.02) {
+            camera.fov = nextFov;
+            camera.updateProjectionMatrix();
+          }
         }
         orbitOpacity = 0;
         setDepth(view.virtualCameraDistanceScene, false);
       }
       return;
+    }
+
+    // 接近ビューで天体から大きく引いたときの、内惑星/太陽系ビューへの離脱距離（AU）。
+    function followExitDistanceAU(model) {
+      const id = model.parent?.body?.id ?? model.body.id;
+      if (id === 'sun') return 0.34;
+      if (id === 'mercury' || id === 'venus' || id === 'earth' || id === 'mars') return 0.55;
+      if (id === 'jupiter' || id === 'saturn') return 2.2;
+      return 5.0;
+    }
+
+    // 拡大率に応じて内惑星UI ⇄ 太陽系UI をカメラ位置・距離不変のまま切り替える。
+    function syncOverviewScaleTier(wantInner) {
+      if (chart.inner() === wantInner) return;
+      const oldY = Math.max(overviewAU.y, 0.1);
+      chart.setInner(wantInner);
+      priorInner = wantInner;
+      updateOverviewPoint(wantInner);
+      const newY = Math.max(overviewAU.y, 0.1);
+      const shift = Math.log10(oldY / newY);
+      overviewZoomLog += shift;
+      overviewZoomTarget += shift;
+      const status = $('flight-status');
+      if (mode === 'overview' && status) {
+        status.textContent = wantInner ? '太陽系・内惑星' : '太陽系・全軌道';
+      }
+      notifyOverview();
+    }
+
+    // 接近ビュー（天体UI）から現在のカメラ位置・角度そのまま太陽系ビュー（内惑星/太陽系UI）へ無縫合切替。
+    function exitFollowSeamless() {
+      if (!visit || mode !== 'follow') return false;
+      const exited = visit.model;
+      world.positionAt(exited, days, bodyAU);
+      const rel = scratchAU.subVectors(cameraAU, bodyAU);
+      const dist = Math.max(rel.length(), 0.25);
+      const tiltRad = Math.acos(THREE.MathUtils.clamp(rel.y / dist, -1, 1));
+      const flat = Math.hypot(rel.x, rel.z);
+      overviewTiltDeg = tiltRad * 180 / Math.PI;
+      overviewYaw = flat > 1e-6 ? Math.atan2(rel.x, rel.z) : 0;
+      overviewYawVel = yawVel;
+      overviewTiltVel = 0;
+      yawVel = pitchVel = 0;
+      overviewFocusFrom.copy(bodyAU);
+      overviewFocusBlend = 1;
+      lastExitedBodyId = exited.body.id;
+      const remain = Math.max(0, followZoomTarget - followZoomLog);
+      const wantInner = dist < INNER_TO_SOLAR_AU;
+      pendingGeocentric = null;
+      chart.setInner(wantInner);
+      priorInner = wantInner;
+      updateOverviewPoint(wantInner);
+      overviewZoomLog = Math.log10(dist / Math.max(overviewAU.y, 0.1));
+      overviewZoomTarget = overviewZoomLog + remain;
+      orbitOpacity = 1;
+      resetInterior();
+      visit = undefined;
+      zoom = undefined;
+      showMode('overview');
+      const status = $('flight-status');
+      if (status) status.textContent = wantInner ? '太陽系・内惑星' : '太陽系・全軌道';
+      notifyOverview();
+      return true;
+    }
+
+    // 太陽系ビューから現在のカメラ位置・角度・距離そのまま指定天体の接近ビュー（天体UI）へ無縫合進入。
+    function enterBodySeamless(id, focusCenter) {
+      const model = world.target(id);
+      if (!model || !active) return false;
+      const rings = ringExtents[id] ?? 1;
+      world.positionAt(model, days, bodyAU);
+      const rel = scratchAU.subVectors(cameraAU, focusCenter ?? bodyAU);
+      const dist = Math.max(rel.length(), clearanceAU(model) * 1.3);
+      const curDir = rel.clone().divideScalar(dist);
+      const arrival = arrivalView(model, rings, false, bodyAU);
+      const baseAng = orbitAngles([arrival.eye.x, arrival.eye.y, arrival.eye.z]);
+      const curAng = orbitAngles([curDir.x, curDir.y, curDir.z]);
+      baseElevation = baseAng.elevation;
+      orbitYaw = curAng.azimuth - baseAng.azimuth;
+      const [low, high] = orbitPitchBounds(baseElevation);
+      orbitPitch = Math.min(high, Math.max(low, curAng.elevation - baseAng.elevation));
+      yawVel = overviewYawVel;
+      pitchVel = 0;
+      overviewYawVel = overviewTiltVel = 0;
+      overviewFocusBlend = 0;
+      lastExitedBodyId = '';
+      const remain = Math.min(0, overviewZoomTarget - overviewZoomLog);
+      followZoomLog = Math.log10(dist / Math.max(arrival.distance, 1e-12));
+      followZoomTarget = followZoomLog + remain;
+      zoomOutOverflow = 0;
+      visit = {
+        model, rings, edgeOn: false, same: false, local: undefined,
+        start: cameraAU.clone(), startRotation: camera.quaternion.clone(), initialOpacity: orbitOpacity,
+        elapsed: 1, duration: 0,
+      };
+      zoom = undefined;
+      resetOverviewEffects();
+      showMode('follow');
+      return true;
     }
 
     if (mode === 'overview') {
@@ -1270,33 +1462,91 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
         const hadPending = pendingGeocentric !== null;
         if (!chart.inner()) pendingGeocentric = null;
         priorInner = chart.inner();
+        overviewZoomLog = overviewZoomTarget = 0;
+        overviewFocusBlend = 0;
         zoom = { from: cameraAU.clone(), elapsed: 0, duration: 2.2 };
         updateOverviewPoint();
         if (hadPending && pendingGeocentric === null) notifyGeocentric();
       }
+      // 天体UIからの無縫合離脱直後は、注視点を天体位置→太陽中心へ滑らかに寄せる。
+      if (overviewFocusBlend > 0) {
+        if (reduced.matches) overviewFocusBlend = 0;
+        else overviewFocusBlend = Math.max(0, overviewFocusBlend - dt / 0.85);
+        if (overviewFocusBlend === 0) lastExitedBodyId = '';
+      }
+      // ドラッグ離脱後の自由回転慣性を滑らかに減衰させる。
+      if (drag.id === null && !reduced.matches && dt > 0) {
+        if (Math.abs(overviewYawVel) > 1e-4 || Math.abs(overviewTiltVel) > 1e-3) {
+          overviewYaw += overviewYawVel * dt;
+          overviewTiltDeg = Math.max(-179, Math.min(179, overviewTiltDeg + overviewTiltVel * dt));
+          const damp = Math.exp(-5.4 * dt);
+          overviewYawVel *= damp;
+          overviewTiltVel *= damp;
+        }
+      }
+      // 俯瞰ビューの対数ズームを滑らかに追従させる。
+      if (Math.abs(overviewZoomTarget - overviewZoomLog) > 1e-4) {
+        const k = reduced.matches ? 1 : 1 - Math.exp(-10.5 * Math.max(0, dt));
+        overviewZoomLog += (overviewZoomTarget - overviewZoomLog) * k;
+      } else overviewZoomLog = overviewZoomTarget;
+      const ovScale = Math.pow(10, overviewZoomLog);
+      const offsetScale = Math.min(1, ovScale);
+      const curDistAU = (geocentric.enabled ? geocentricPoseBase()[1] : overviewAU.y) * ovScale;
+      // 拡大率に応じた自動スケール切替（内惑星UI ⇄ 太陽系UI、さらに拡大で天体UIへ）。
+      if (!zoom && !geocentric.enabled) {
+        if (chart.inner() && curDistAU > INNER_TO_SOLAR_AU) {
+          syncOverviewScaleTier(false);
+        } else if (!chart.inner() && curDistAU < SOLAR_TO_INNER_AU) {
+          syncOverviewScaleTier(true);
+        }
+        const zoomingIn = overviewZoomTarget <= overviewZoomLog + 1e-4;
+        if (zoomingIn && overviewFocusBlend > 0.25 && lastExitedBodyId) {
+          const prevModel = world.target(lastExitedBodyId);
+          if (prevModel && curDistAU < followExitDistanceAU(prevModel) * 0.84) {
+            if (enterBodySeamless(lastExitedBodyId, overviewFocusFrom)) return;
+          }
+        } else if (zoomingIn && curDistAU < SUN_ENTER_AU) {
+          if (enterBodySeamless('sun')) return;
+        }
+      }
+      const focusE = easedTravel(overviewFocusBlend);
+      const angled = Math.abs(overviewTiltDeg) > 1e-3 || Math.abs(overviewYaw) > 1e-4 || focusE > 0;
+      const applyOverviewSphere = (cx, cy, cz, dist) => {
+        const fx = cx * (1 - focusE) + overviewFocusFrom.x * focusE;
+        const fy = cy * (1 - focusE) + overviewFocusFrom.y * focusE;
+        const fz = cz * (1 - focusE) + overviewFocusFrom.z * focusE;
+        const tiltRad = overviewTiltDeg * Math.PI / 180;
+        const sinT = Math.sin(tiltRad), cosT = Math.cos(tiltRad);
+        const sinY = Math.sin(overviewYaw), cosY = Math.cos(overviewYaw);
+        tiltLook.set(fx, fy, fz);
+        tiltEye.set(
+          fx + dist * sinT * sinY,
+          fy + dist * cosT,
+          fz + dist * sinT * cosY,
+        );
+        overviewUp.set(-cosT * sinY, sinT, -cosT * cosY).normalize();
+      };
       if (geocentric.enabled) {
         // 地球を原点に固定し、太陽と全惑星を地球の周りで回す。
         const base = geocentricPoseBase();
+        const dist = base[1] * Math.pow(10, overviewZoomLog);
         world.positionAt(earthModel, days, earthAU);
-        if (overviewTiltDeg > 0) {
-          const tilted = computeOverviewTiltPose(base, overviewTiltDeg);
-          tiltEye.fromArray(tilted.cameraAU).add(earthAU);
-          tiltLook.fromArray(tilted.lookAtAU).add(earthAU);
+        if (angled) {
+          applyOverviewSphere(base[0] * offsetScale + earthAU.x, earthAU.y, base[2] * offsetScale + earthAU.z, dist);
           if (zoom) {
             zoom.elapsed += dt;
             const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / (zoom.duration ?? 2.2));
             const e = easedTravel(t);
             cameraAU.lerpVectors(zoom.from, tiltEye, e);
-            cameraAU.y = travelDistance(zoom.from.y, tiltEye.y, e);
             if (t === 1) zoom = undefined;
           } else cameraAU.copy(tiltEye);
-          tiltMatrix.lookAt(cameraAU, tiltLook, up);
+          tiltMatrix.lookAt(cameraAU, tiltLook, overviewUp);
           camera.quaternion.setFromRotationMatrix(tiltMatrix);
           orbitOpacity = 1;
           setDepth(cameraAU.distanceTo(tiltLook) * SCENE_UNITS_PER_AU);
           return;
         }
-        geocentricTarget.set(base[0], base[1], base[2]).add(earthAU);
+        geocentricTarget.set(base[0] * offsetScale, dist, base[2] * offsetScale).add(earthAU);
         if (zoom) {
           zoom.elapsed += dt;
           const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / (zoom.duration ?? 2.2));
@@ -1307,23 +1557,20 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
         } else cameraAU.copy(geocentricTarget);
         camera.quaternion.copy(lookingDown);
         orbitOpacity = 1;
-        setDepth(base[1] * SCENE_UNITS_PER_AU);
+        setDepth(dist * SCENE_UNITS_PER_AU);
         return;
       }
-      if (overviewTiltDeg > 0) {
-        // 注視点を同じにして、真上から +Z 側へ円弧上を傾ける。
-        const tilted = computeOverviewTiltPose([overviewAU.x, overviewAU.y, overviewAU.z], overviewTiltDeg);
-        tiltEye.fromArray(tilted.cameraAU);
-        tiltLook.fromArray(tilted.lookAtAU);
+      const dist = overviewAU.y * Math.pow(10, overviewZoomLog);
+      if (angled) {
+        applyOverviewSphere(overviewAU.x * offsetScale, 0, overviewAU.z * offsetScale, dist);
         if (zoom) {
           zoom.elapsed += dt;
           const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / (zoom.duration ?? 2.2));
           const e = easedTravel(t);
           cameraAU.lerpVectors(zoom.from, tiltEye, e);
-          cameraAU.y = travelDistance(zoom.from.y, tiltEye.y, e);
           if (t === 1) { zoom = undefined; resumePendingGeocentric(); }
         } else cameraAU.copy(tiltEye);
-        tiltMatrix.lookAt(cameraAU, tiltLook, up);
+        tiltMatrix.lookAt(cameraAU, tiltLook, overviewUp);
         camera.quaternion.setFromRotationMatrix(tiltMatrix);
         orbitOpacity = 1;
         setDepth(cameraAU.distanceTo(tiltLook) * SCENE_UNITS_PER_AU);
@@ -1333,17 +1580,24 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
         zoom.elapsed += dt;
         const t = reduced.matches ? 1 : Math.min(1, zoom.elapsed / (zoom.duration ?? 2.2));
         const e = easedTravel(t);
-        cameraAU.lerpVectors(zoom.from, overviewAU, e);
-        cameraAU.y = travelDistance(zoom.from.y, overviewAU.y, e);
+        scratchAU.set(overviewAU.x * offsetScale, dist, overviewAU.z * offsetScale);
+        cameraAU.lerpVectors(zoom.from, scratchAU, e);
+        if (zoom.from.y > 0.01 && scratchAU.y > 0.01) {
+          cameraAU.y = travelDistance(zoom.from.y, scratchAU.y, e);
+        }
+        if (zoom.fromQuat) camera.quaternion.copy(zoom.fromQuat).slerp(lookingDown, e);
+        else camera.quaternion.copy(lookingDown);
         if (t === 1) {
           zoom = undefined;
           // 第1段階のズームが終わったら地球中心モードを開始する。
           resumePendingGeocentric();
         }
-      } else cameraAU.copy(overviewAU);
-      camera.quaternion.copy(lookingDown);
+      } else {
+        cameraAU.set(overviewAU.x * offsetScale, dist, overviewAU.z * offsetScale);
+        camera.quaternion.copy(lookingDown);
+      }
       orbitOpacity = 1;
-      setDepth(cameraAU.y * SCENE_UNITS_PER_AU);
+      setDepth(Math.max(Math.abs(cameraAU.y), cameraAU.length()) * SCENE_UNITS_PER_AU);
       return;
     }
 
@@ -1459,6 +1713,23 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       direction.copy(relative).normalize().lerp(eye, easedTravel((progress - (same ? 0 : .27)) / (same ? 1 : .73))).normalize();
       cameraAU.copy(bodyAU).addScaledVector(direction, dist);
     } else {
+      // ドラッグ離脱後の滑らかな宇宙慣性と対数ズーム補間。
+      if (drag.id === null && !reduced.matches && dt > 0) {
+        if (Math.abs(yawVel) > 1e-4 || Math.abs(pitchVel) > 1e-4) {
+          orbitYaw += yawVel * dt;
+          const [low, high] = orbitPitchBounds(baseElevation);
+          orbitPitch = Math.min(high, Math.max(low, orbitPitch + pitchVel * dt));
+          const damp = Math.exp(-5.4 * dt);
+          yawVel *= damp;
+          pitchVel *= damp;
+          eye.fromArray(orbitDirection(angles, orbitYaw, orbitPitch));
+        }
+      }
+      if (Math.abs(followZoomTarget - followZoomLog) > 1e-4) {
+        const k = reduced.matches ? 1 : 1 - Math.exp(-10.5 * Math.max(0, dt));
+        followZoomLog += (followZoomTarget - followZoomLog) * k;
+      } else followZoomLog = followZoomTarget;
+      const zoomMul = Math.pow(10, followZoomLog);
       if (compareBlend > .0001) {
         const distance = arrival.distance;
         const baseUnits = distance * SCENE_UNITS_PER_AU;
@@ -1484,12 +1755,25 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
         dist = (baseUnits + (Math.max(baseUnits, fitUnits) - baseUnits) * easedTravel(compareBlend))
           / SCENE_UNITS_PER_AU;
       }
+      dist *= zoomMul;
       cameraAU.copy(bodyAU).addScaledVector(eye, dist);
+      // 接近ビューで天体近傍を越えて引き続けたら、そのまま内惑星UI／太陽系UIへ無縫合切替する。
+      if (!compareOn && !interiorOn && followZoomTarget >= followZoomLog - 1e-4 && dist > followExitDistanceAU(model)) {
+        if (exitFollowSeamless()) return;
+      }
     }
     targetLook(model, rings);
     camera.quaternion.copy(startRotation).slerp(aimQuaternion, same ? e : easedTravel(progress / (local ? .30 : .52)));
-    orbitOpacity = mode === 'follow' ? 0 : initialOpacity * (1 - easedTravel((progress - .15) / .57));
-    setDepth(dist * SCENE_UNITS_PER_AU, Boolean(model.parent), Boolean(model.isSmallBody));
+    // 接近ビューで大きく引いたときは、太陽系の軌道線をふわっと浮かび上がらせる。
+    orbitOpacity = mode === 'follow'
+      ? THREE.MathUtils.clamp((followZoomLog - 1.15) / 1.0, 0, .82)
+      : initialOpacity * (1 - easedTravel((progress - .15) / .57));
+    setDepth(
+      dist * SCENE_UNITS_PER_AU,
+      Boolean(model.parent),
+      Boolean(model.isSmallBody),
+      mode === 'follow' ? (model.viewingRadius ?? model.radius) : 0,
+    );
     if (mode === 'travel' && progress === 1) {
       showMode('follow');
       $('announce').textContent = `${model.body.name}に到着しました。観察メモを開けます。`;
@@ -1506,8 +1790,10 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       screen.copy(model.position).project(camera);
       return screen.z >= -1 && screen.z <= 1 ? [(screen.x + 1) * width / 2, (1 - screen.y) * height / 2] : null;
     });
-    const moving = Boolean(zoom) || !overview || overviewTiltDeg > 0
+    const moving = Boolean(zoom) || !overview || Math.abs(overviewTiltDeg) > .1
+      || Math.abs(overviewYaw) > .01 || Math.abs(overviewZoomLog) > .02
       || geocentric.enabled || pendingGeocentric !== null;
+    const showAll = !chart.inner() || geocentric.enabled || overviewZoomLog > .12 || Math.abs(overviewTiltDeg) > 15;
     // 小天体も 9 天体とまったく同じ 3D カメラ透視投影で画面座標へ落とす。
     // 手計算の縮尺補正では斜め視点やズーム中に実際の位置から離れてしまう。
     const smallBodyPositions = smallBodiesOn && !geocentric.enabled
@@ -1519,7 +1805,7 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
         return { ...item, screen: mark };
       })
       : null;
-    chart.present(positions, { overview, opacity, moving, geocentric: geocentric.enabled,
+    chart.present(positions, { overview, opacity, moving, showAll, geocentric: geocentric.enabled,
       target: mode === 'travel' && progress > .19 ? visit.model.body.id : undefined,
       smallBodies: smallBodyPositions });
   }
@@ -1681,6 +1967,26 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
       updateElapsedReadout();
       nextReadout = time + 180;
     }
+    if (onTelemetry && time >= nextHudTelemetryAt) {
+      nextHudTelemetryAt = time + 160;
+      const focused = (mode === 'follow' || mode === 'travel') ? visit?.model : null;
+      const sunDistanceAU = focused ? focused.au.length() : cameraAU.length();
+      const cameraDistAU = focused ? cameraAU.distanceTo(bodyAU) : cameraAU.length();
+      onTelemetry({
+        mode,
+        scaleTier: mode === 'follow' ? 'body' : (chart.inner() ? 'inner' : 'solar'),
+        geocentricOn: geocentric.enabled,
+        bodyId: focused?.body?.id ?? '',
+        bodyName: focused?.body?.name ?? (geocentric.enabled ? '地球中心ビュー' : '太陽系全景'),
+        bodyEn: focused?.body?.en ?? 'SOLAR SYSTEM',
+        sunDistanceAU,
+        cameraDistanceKm: cameraDistAU * 149597870.7,
+        lightSeconds: sunDistanceAU * 499.00478,
+        zoomFactor: mode === 'follow' ? Math.pow(10, -followZoomLog) : Math.pow(10, -overviewZoomLog),
+        ephemerisOn,
+        dateText: ephemerisOn ? formatCalendarDate(days) : `${dayFormat.format(days)} 日目`,
+      });
+    }
     planetMaps.update(time, dt, camera, level, coarse.matches, visit?.model.parent ?? visit?.model);
     // Keep the decorative sky outside the physical depth/frustum budget.
     skyCamera.quaternion.copy(camera.quaternion);
@@ -1739,50 +2045,296 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     resize();
   };
   const resetFrameTime = () => { previousTime = undefined; dustSkipStreak = true; };
-  const orbiting = () => active && mode === 'follow' && !modal();
-  const rotate = (dx, dy) => {
+  const followOrbit = () => active && mode === 'follow' && !modal();
+  const orbiting = () => followOrbit() || (active && (mode === 'overview' || mode === 'telescope') && !modal());
+  const zoomable = () => active && (mode === 'follow' || mode === 'overview' || mode === 'telescope') && !modal();
+  // 接近ビューの最小・最大対数ズーム限界：地表スレスレ（ISS高度級）から太陽系外縁（400 AU）まで連続解放。
+  const followZoomBounds = () => {
+    if (!visit) return [-1.2, 4.5];
+    const m = visit.model;
+    const baseDist = arrivalView(m, visit.rings, visit.edgeOn).distance;
+    const radiusAU = (m.viewingRadius ?? m.radius) / SCENE_UNITS_PER_AU;
+    const minFactor = m.body.id === 'sun' ? 1.18 : visit.rings > 1 ? 1.12 : 1.06;
+    const minDist = Math.max(radiusAU * minFactor, baseDist * 0.05);
+    const minLog = Math.log10(minDist / Math.max(baseDist, 1e-12));
+    const maxLog = Math.max(2.6, Math.log10(400 / Math.max(baseDist, 1e-12)));
+    return [minLog, maxLog];
+  };
+  // 太陽系全景の最小・最大対数ズーム限界：太陽近傍（0.04 AU）から太陽系外縁のはるか外側（800 AU）まで連続解放。
+  const overviewZoomBounds = () => {
+    const baseY = geocentric.enabled ? geocentricPoseBase()[1] : Math.max(overviewAU.y, 0.2);
+    const minLog = Math.log10(0.04 / Math.max(baseY, 0.1));
+    const maxLog = Math.log10(800 / Math.max(baseY, 0.1));
+    return [Math.min(-1.5, minLog), Math.max(1.5, maxLog)];
+  };
+  const stepZoom = deltaLog => {
+    if (!zoomable() || !Number.isFinite(deltaLog) || Math.abs(deltaLog) < 1e-6) return;
+    stopGrandTour();
+    if (mode === 'follow') {
+      const [minLog, maxLog] = followZoomBounds();
+      followZoomTarget = Math.max(minLog, Math.min(maxLog, followZoomTarget + deltaLog));
+    } else if (mode === 'overview') {
+      // ズームアニメーション中に手動スクロールしたら即座にユーザー操作へ引き継ぐ。
+      if (zoom) zoom = undefined;
+      const [minLog, maxLog] = overviewZoomBounds();
+      overviewZoomTarget = Math.max(minLog, Math.min(maxLog, overviewZoomTarget + deltaLog));
+    } else if (mode === 'telescope') {
+      telescopeZoomTarget = Math.max(-1.05, Math.min(0.45, telescopeZoomTarget + deltaLog * 0.85));
+    }
+  };
+  const resetZoom = () => {
+    followZoomTarget = 0;
+    overviewZoomTarget = 0;
+    overviewYaw = 0;
+    overviewTiltDeg = 0;
+    overviewYawVel = overviewTiltVel = 0;
+    telescopeZoomTarget = 0;
+    telescopeYaw = telescopePitch = 0;
+    zoomOutOverflow = 0;
+    if (mode === 'overview') notifyOverview();
+  };
+  const rotate = (dx, dy, dtSec = 0) => {
     // 手動で見回し始めたら自動グランドツアーの巡回を止める。
     stopGrandTour();
     const scale = Math.PI / Math.max(240, height);
-    orbitYaw -= dx * scale;
-    const [low, high] = orbitPitchBounds(baseElevation);
-    orbitPitch = Math.min(high, Math.max(low, orbitPitch + dy * scale));
+    if (mode === 'follow') {
+      const dYaw = -dx * scale;
+      const dPitch = dy * scale;
+      orbitYaw += dYaw;
+      const [low, high] = orbitPitchBounds(baseElevation);
+      orbitPitch = Math.min(high, Math.max(low, orbitPitch + dPitch));
+      if (dtSec > 0.002 && dtSec < 0.12 && !reduced.matches) {
+        yawVel = yawVel * 0.45 + (dYaw / dtSec) * 0.55;
+        pitchVel = pitchVel * 0.45 + (dPitch / dtSec) * 0.55;
+      }
+    } else if (mode === 'overview') {
+      if (zoom) zoom = undefined;
+      const dYaw = -dx * scale;
+      // 天頂角は増えるほど仰角が下がるため、惑星UIと同じ上下ドラッグ感になるよう負符号にする。
+      const dTilt = -dy * (180 / Math.max(240, height));
+      overviewYaw += dYaw;
+      overviewTiltDeg = Math.max(-179, Math.min(179, overviewTiltDeg + dTilt));
+      if (dtSec > 0.002 && dtSec < 0.12 && !reduced.matches) {
+        overviewYawVel = overviewYawVel * 0.45 + (dYaw / dtSec) * 0.55;
+        overviewTiltVel = overviewTiltVel * 0.45 + (dTilt / dtSec) * 0.55;
+      }
+    } else if (mode === 'telescope') {
+      const fovScale = (camera.fov / 28) * 0.55;
+      const maxPan = 0.62;
+      telescopeYaw = Math.max(-maxPan, Math.min(maxPan, telescopeYaw - dx * scale * fovScale));
+      telescopePitch = Math.max(-maxPan, Math.min(maxPan, telescopePitch - dy * scale * fovScale));
+    }
+  };
+  const pinchDistance = () => {
+    if (pointers.size < 2) return 0;
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const isUiOverlay = target => target instanceof Element
+    && Boolean(target.closest('button, a, select, input, textarea, dialog, [role="button"], .overview-panel, .interior-panel, .stand-panel, .telescope-panel, .popover-panel, .explore-drawer, .dossier-panel, .topbar, .deck, .view-actions, .radar, .landmark-card, .sky-markers, .landmark-pins, .hero, .destinations, .hud-restore'));
+  // 画面上のタップ／ホバー位置に最も近い天体（惑星・太陽・衛星・小天体）を判定する。
+  const pickBodyAt = (clientX, clientY) => {
+    if (!active || (mode !== 'overview' && mode !== 'follow') || modal()) return null;
+    const rect = stage.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return null;
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const baseHit = coarse.matches ? 36 : 28;
+    const currentId = mode === 'follow' ? visit?.model?.body?.id : '';
+    const focal = (height * 0.5) / Math.tan(camera.fov * Math.PI / 360);
+    let bestId = null;
+    let bestDist = Infinity;
+    const consider = (id, pos, radiusUnits = 0, minHit = baseHit) => {
+      if (!id || id === currentId) return;
+      screen.copy(pos).project(camera);
+      if (screen.z < -1 || screen.z > 1) return;
+      const sx = (screen.x + 1) * width / 2;
+      const sy = (1 - screen.y) * height / 2;
+      const camDist = pos.length();
+      const pxRadius = camDist > 1e-9 ? (radiusUnits / camDist) * focal : 0;
+      const limit = Math.max(minHit, Math.min(160, pxRadius * 1.15));
+      const d = Math.hypot(sx - px, sy - py);
+      if (d <= limit && d < bestDist) {
+        bestDist = d;
+        bestId = id;
+      }
+    };
+    if (mode === 'overview') {
+      for (const m of world.models) {
+        consider(m.body.id, m.position, m.viewingRadius ?? m.radius, baseHit);
+      }
+      if (smallBodiesOn && !geocentric.enabled) {
+        for (const item of (world.getSmallBodyPositions?.() ?? [])) {
+          consider(item.id, item.position, 0, baseHit);
+        }
+      }
+    } else if (mode === 'follow') {
+      // 視界内に表示されている衛星（現在観察中の天体以外）と、遠方の他惑星を対象にする。
+      for (const m of (world.moonModels ?? [])) {
+        if (!m.root?.visible) continue;
+        consider(m.body.id, m.position, m.viewingRadius ?? m.radius, coarse.matches ? 30 : 22);
+      }
+      for (const m of world.models) {
+        consider(m.body.id, m.position, m.viewingRadius ?? m.radius, coarse.matches ? 26 : 18);
+      }
+    }
+    return bestId;
   };
   const endDrag = event => {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinchPrevDist = 0;
+    if (tapCandidate && tapCandidate.id === event.pointerId) {
+      const moved = Math.hypot(event.clientX - tapCandidate.x, event.clientY - tapCandidate.y);
+      const elapsed = performance.now() - tapCandidate.at;
+      if (moved < 8 && elapsed < 360 && !tapCandidate.pinched) {
+        const picked = pickBodyAt(event.clientX, event.clientY);
+        if (picked) {
+          stage.style.cursor = '';
+          travelTo(picked);
+        } else {
+          onStageTap?.();
+        }
+      }
+      tapCandidate = null;
+    }
     if (event.pointerId !== drag.id) return;
     drag.id = null;
-    if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+    if (mission.hasPointerCapture(event.pointerId)) mission.releasePointerCapture(event.pointerId);
   };
   const startDrag = event => {
-    if (drag.id !== null || !event.isPrimary || !orbiting()) return;
+    if (!zoomable()) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (isUiOverlay(event.target)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2) {
+      // 2本指ピンチ開始: 回転ドラッグを解除してズームに専念させる。
+      if (drag.id !== null && mission.hasPointerCapture(drag.id)) mission.releasePointerCapture(drag.id);
+      drag.id = null;
+      yawVel = pitchVel = 0;
+      overviewYawVel = overviewTiltVel = 0;
+      if (tapCandidate) tapCandidate.pinched = true;
+      pinchPrevDist = pinchDistance();
+      event.preventDefault();
+      return;
+    }
+    if (pointers.size === 1) {
+      tapCandidate = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), pinched: false };
+    }
+    if (drag.id !== null || !event.isPrimary || !orbiting()) return;
     drag.id = event.pointerId;
     drag.x = event.clientX;
     drag.y = event.clientY;
-    stage.setPointerCapture(event.pointerId);
+    drag.at = performance.now();
+    yawVel = pitchVel = 0;
+    overviewYawVel = overviewTiltVel = 0;
+    mission.setPointerCapture(event.pointerId);
     event.preventDefault();
   };
   const moveDrag = event => {
-    if (event.pointerId !== drag.id) return;
+    if (pointers.has(event.pointerId)) {
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    }
+    if (pointers.size >= 2) {
+      const dist = pinchDistance();
+      if (pinchPrevDist > 4 && dist > 4) {
+        const deltaLog = Math.log10(pinchPrevDist / dist) * 1.42;
+        stepZoom(deltaLog);
+      }
+      pinchPrevDist = dist;
+      event.preventDefault();
+      return;
+    }
+    if (event.pointerId !== drag.id) {
+      if (event.pointerType === 'mouse' && drag.id === null) {
+        if (!isUiOverlay(event.target) && pickBodyAt(event.clientX, event.clientY)) {
+          stage.style.cursor = 'pointer';
+        } else if (stage.style.cursor) {
+          stage.style.cursor = '';
+        }
+      }
+      return;
+    }
+    const now = performance.now();
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     if (!dx && !dy) return;
+    const dtSec = (now - (drag.at || now)) / 1000;
     drag.x = event.clientX;
     drag.y = event.clientY;
-    rotate(dx, dy);
+    drag.at = now;
+    rotate(dx, dy, dtSec);
+  };
+  const onWheel = event => {
+    if (!zoomable() || isUiOverlay(event.target)) return;
+    event.preventDefault();
+    const raw = event.deltaMode === 1 ? event.deltaY * 33
+      : event.deltaMode === 2 ? event.deltaY * 400 : event.deltaY;
+    const now = performance.now();
+    let deltaLog;
+    if (event.ctrlKey) {
+      // トラックパッドのピンチジェスチャ
+      deltaLog = Math.max(-50, Math.min(50, raw)) * 0.0056;
+    } else if (Math.abs(raw) >= 50 && Number.isInteger(raw)) {
+      // マウスホイール（ノッチあり）: 連続回転時は何桁もの移動に軽快に加速
+      const sign = Math.sign(raw);
+      wheelBoost = (now - lastWheelAt < 170 && sign === wheelSign)
+        ? Math.min(3.5, wheelBoost + 0.28) : 1;
+      wheelSign = sign;
+      deltaLog = sign * 0.095 * wheelBoost * Math.min(2.5, Math.abs(raw) / 100);
+    } else {
+      // トラックパッドの細かな連続スクロール
+      deltaLog = Math.max(-140, Math.min(140, raw)) * 0.0016;
+    }
+    lastWheelAt = now;
+    stepZoom(deltaLog);
   };
   const keySteps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const keyOrbit = event => {
+    if (event.target instanceof Element && event.target.closest('button, a, select, input, textarea, [contenteditable]')) return;
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && zoomable()) {
+      if (event.key === '+' || event.key === '=') { event.preventDefault(); stepZoom(-0.12); return; }
+      if (event.key === '-' || event.key === '_') { event.preventDefault(); stepZoom(0.12); return; }
+      if (event.key === '0') { event.preventDefault(); resetZoom(); return; }
+    }
     const step = keySteps[event.key];
     if (!step || event.altKey || event.ctrlKey || event.metaKey || !orbiting()) return;
-    if (event.target instanceof Element && event.target.closest('button, a, select, input, textarea, [contenteditable]')) return;
     event.preventDefault();
     rotate(step[0] * 36, step[1] * 36);
   };
-  stage.addEventListener('pointerdown', startDrag);
-  stage.addEventListener('pointermove', moveDrag);
-  stage.addEventListener('pointerup', endDrag);
-  stage.addEventListener('pointercancel', endDrag);
-  stage.addEventListener('lostpointercapture', endDrag);
+  // 起動直後に指定天体の接近ビューへ即配置する（美しい地球スタート用）。
+  function enterBodyImmediate(id, opts = {}) {
+    const model = world.target(id);
+    if (!model || !active) return false;
+    const rings = ringExtents[id] ?? 1;
+    world.positionAt(model, days, bodyAU);
+    const arrival = arrivalView(model, rings, false, bodyAU);
+    orbitYaw = opts.yaw ?? 0;
+    orbitPitch = opts.pitch ?? 0;
+    yawVel = pitchVel = 0;
+    followZoomLog = followZoomTarget = opts.zoomLog ?? 0;
+    zoomOutOverflow = 0;
+    const angles = orbitAngles([arrival.eye.x, arrival.eye.y, arrival.eye.z]);
+    baseElevation = angles.elevation;
+    eye.fromArray(orbitDirection(angles, orbitYaw, orbitPitch));
+    const dist = arrival.distance * Math.pow(10, followZoomLog);
+    cameraAU.copy(bodyAU).addScaledVector(eye, dist);
+    targetLook(model, rings);
+    camera.quaternion.copy(aimQuaternion);
+    visit = {
+      model, rings, edgeOn: false, same: false, local: undefined,
+      start: cameraAU.clone(), startRotation: camera.quaternion.clone(), initialOpacity: 0,
+      elapsed: 1, duration: 0,
+    };
+    orbitOpacity = 0;
+    setDepth(dist * SCENE_UNITS_PER_AU, Boolean(model.parent), Boolean(model.isSmallBody));
+    showMode('follow');
+    return true;
+  }
+  mission.addEventListener('pointerdown', startDrag);
+  mission.addEventListener('pointermove', moveDrag);
+  mission.addEventListener('pointerup', endDrag);
+  mission.addEventListener('pointercancel', endDrag);
+  mission.addEventListener('lostpointercapture', endDrag);
+  mission.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', keyOrbit);
   coarse.addEventListener('change', pointerModeChanged);
   document.addEventListener('visibilitychange', resetFrameTime);
@@ -1799,11 +2351,12 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
     coarse.removeEventListener('change', pointerModeChanged);
     document.removeEventListener('visibilitychange', resetFrameTime);
     window.removeEventListener('keydown', keyOrbit);
-    stage.removeEventListener('pointerdown', startDrag);
-    stage.removeEventListener('pointermove', moveDrag);
-    stage.removeEventListener('pointerup', endDrag);
-    stage.removeEventListener('pointercancel', endDrag);
-    stage.removeEventListener('lostpointercapture', endDrag);
+    mission.removeEventListener('pointerdown', startDrag);
+    mission.removeEventListener('pointermove', moveDrag);
+    mission.removeEventListener('pointerup', endDrag);
+    mission.removeEventListener('pointercancel', endDrag);
+    mission.removeEventListener('lostpointercapture', endDrag);
+    mission.removeEventListener('wheel', onWheel);
     stage.style.touchAction = '';
     renderer.domElement.remove();
     onContextLost();
@@ -1899,14 +2452,16 @@ export function createViewer($, chart, onContextLost, onObservation, onInteriorC
 
   chart.useScene();
   resize();
-  // 初期カメラは既定の内惑星拡大に合わせて置く。
+  // 初期表示は昼夜境界・都市光・オーロラが輝く美しい地球の接近ビューから始める。
   priorInner = chart.inner();
   updateOverviewPoint(priorInner);
   cameraAU.copy(overviewAU);
+  enterBodyImmediate('earth', { yaw: -0.44, pitch: 0.14, zoomLog: -0.04 });
   $('pause').disabled = $('time-rate').disabled = false;
   frame = requestAnimationFrame(draw);
   return {
-    travelTo, overview: toOverview,
+    travelTo, overview: toOverview, enterBodyImmediate,
+    zoomBy: stepZoom, resetZoom,
     observation: () => mode === 'follow' ? visit.model.body : undefined,
     ringEdgeOn: () => mode === 'follow' && visit.edgeOn,
     comparison: () => compareOn,

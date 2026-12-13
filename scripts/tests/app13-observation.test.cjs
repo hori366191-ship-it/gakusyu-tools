@@ -98,9 +98,10 @@ test('the arrival view is the only drag surface and touch gestures are scoped to
   // The canvas layer sits behind the page; the shade must not swallow drags.
   assert.match(css, /\.screen-shade\s*\{[^}]*pointer-events:\s*none/);
   assert.match(css, /#orbit-chart\s*\{[^}]*pointer-events:\s*none/);
-  // Dragging is wired for pointer capture with a lost-capture cleanup.
-  assert.match(viewer, /stage\.addEventListener\('pointerdown', startDrag\)/);
-  assert.match(viewer, /stage\.setPointerCapture\(event\.pointerId\)/);
-  assert.match(viewer, /stage\.addEventListener\('lostpointercapture', endDrag\)/);
+  // Dragging & pinch zoom are wired on mission with pointer capture and lost-capture cleanup.
+  assert.match(viewer, /mission\.addEventListener\('pointerdown', startDrag\)/);
+  assert.match(viewer, /mission\.setPointerCapture\(event\.pointerId\)/);
+  assert.match(viewer, /mission\.addEventListener\('lostpointercapture', endDrag\)/);
+  assert.match(viewer, /mission\.addEventListener\('wheel', onWheel/);
   assert.match(viewer, /mode === 'follow' && !modal\(\)/);
 });

@@ -1,299 +1,985 @@
+/* 星巡り — 太陽系アトラス（すりガラス宇宙UI） */
 .solar-app {
-  --ink: #f5f4ff; --muted: #bdc5dc; --accent: #ffce99; --accent-ink: #25170f;
-  --border: #a9b8ec44; --panel: #10172ae8; --chip: #111a2ec9; --edge: clamp(16px, 4vw, 60px);
-  margin: 0; color: var(--ink); background: #080b18; color-scheme: dark;
-  font: 500 14px/1.6 "Yu Gothic", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+  --bg: #03050a;
+  --ink: #f4f7ff;
+  --muted: #9aa7c2;
+  --dim: #6f7c99;
+  --accent: #f5cd89;
+  --accent-ink: #1a1206;
+  --ice: #8bd8ff;
+  --border: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --glass-bg: rgba(9, 13, 24, 0.58);
+  --glass-bg-strong: rgba(7, 11, 21, 0.78);
+  --glass-chip: rgba(12, 17, 30, 0.56);
+  --glass-inset: rgba(255, 255, 255, 0.08);
+  --glass-blur: blur(18px) saturate(145%);
+  --panel: var(--glass-bg-strong);
+  --chip: var(--glass-chip);
+  --edge: clamp(14px, 2.8vw, 38px);
+  --serif: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  color-scheme: dark;
+  font: 500 13.5px/1.6 "Yu Gothic", "Hiragino Kaku Gothic ProN", system-ui, -apple-system, sans-serif;
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
 }
 .solar-app *, .solar-app *::before, .solar-app *::after { box-sizing: border-box; }
 .solar-app [hidden] { display: none !important; }
 .solar-app button, .solar-app select { font: inherit; touch-action: manipulation; }
 .solar-app button { cursor: pointer; }
-.solar-app button:disabled, .solar-app select:disabled { cursor: default; opacity: .58; }
+.solar-app button:disabled, .solar-app select:disabled { cursor: default; opacity: .45; }
 .solar-app a { color: inherit; }
-.solar-app :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.solar-app p, .solar-app h1, .solar-app h2, .solar-app h3 { margin: 0; }
+.solar-app :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.solar-app p, .solar-app h1, .solar-app h2, .solar-app h3, .solar-app h4 { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; white-space: nowrap; clip-path: inset(50%); overflow: hidden; }
+
+/* 共通すりガラス質感 */
+.glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 var(--glass-inset), 0 14px 40px rgba(0, 0, 0, 0.52);
+}
+.ic { width: 15px; height: 15px; flex: none; display: block; }
+
+/* 宇宙キャンバス全面レイアウト */
 .mission {
-  position: relative; isolation: isolate; min-height: 490px; height: 100vh; height: 100dvh; overflow: hidden;
-  background: radial-gradient(ellipse at 65% 42%, #1c2548 0%, #0b1227 40%, #070916 79%);
+  position: relative;
+  isolation: isolate;
+  min-height: 490px;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
 }
 .flight-view, .flight-view canvas, .screen-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
 .flight-view { z-index: -2; }
 .flight-view canvas { display: block; }
-.mission[data-mode="follow"] #flight-view {
-  cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
+.mission:is([data-mode="follow"],[data-mode="overview"],[data-mode="telescope"]) #flight-view {
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.mission[data-mode="follow"] #flight-view:active { cursor: grabbing; }
+.mission:is([data-mode="follow"],[data-mode="overview"],[data-mode="telescope"]) #flight-view:active { cursor: grabbing; }
+
+/* 上下端のごく控えめな可読性ビネット（宇宙の漆黒を濁らせない） */
+.screen-shade {
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(3, 5, 10, 0.55) 0%, transparent 15%, transparent 82%, rgba(3, 5, 10, 0.68) 100%);
+}
+.screen-shade::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity .45s ease;
+  background: radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(3, 5, 10, 0.52) 100%);
+}
+.mission:is([data-mode="overview"],[data-mode="fallback"]) .screen-shade::before { opacity: 1; }
+
+/* 鑑賞モード（HUD非表示） */
+.topbar, .overview, .radar, .deck, .look-hint, .compare-note, .compare-bar,
+.interior-panel, .stand-panel, .landmark-card, .flight-hud, .tour-banner {
+  transition: opacity .32s ease, transform .32s ease;
+}
+.mission[data-hud="hidden"] .topbar,
+.mission[data-hud="hidden"] .overview,
+.mission[data-hud="hidden"] .radar,
+.mission[data-hud="hidden"] .deck,
+.mission[data-hud="hidden"] .look-hint,
+.mission[data-hud="hidden"] .compare-note,
+.mission[data-hud="hidden"] .compare-bar,
+.mission[data-hud="hidden"] .interior-panel,
+.mission[data-hud="hidden"] .stand-panel,
+.mission[data-hud="hidden"] .landmark-card,
+.mission[data-hud="hidden"] .flight-hud,
+.mission[data-hud="hidden"] .tour-banner {
+  opacity: 0;
+  pointer-events: none;
+}
+.hud-restore {
+  position: absolute;
+  z-index: 12;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  min-height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .08em;
+}
+.hud-restore:hover { border-color: rgba(245, 205, 137, 0.55); color: var(--accent); }
+
+/* 操作ヒント・比較注記 */
 .look-hint {
-  display: none; position: absolute; z-index: 2; pointer-events: none;
-  left: 50%; transform: translateX(-50%); top: max(88px, calc(env(safe-area-inset-top) + 72px));
-  color: var(--muted); font-size: 11px; letter-spacing: .12em; white-space: nowrap;
-  text-shadow: 0 1px 8px #050713;
+  display: none;
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(68px, calc(env(safe-area-inset-top) + 56px));
+  color: rgba(205, 218, 245, 0.62);
+  font-size: 10.5px;
+  letter-spacing: .14em;
+  white-space: nowrap;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85);
 }
 .mission[data-mode="follow"] .look-hint { display: block; }
 .compare-note {
-  position: absolute; z-index: 2; pointer-events: none; left: 50%; transform: translateX(-50%);
-  top: max(112px, calc(env(safe-area-inset-top) + 96px)); max-width: calc(100% - var(--edge) * 2);
-  color: var(--accent); font-size: 11px; letter-spacing: .05em; white-space: nowrap; text-align: center;
-  text-shadow: 0 1px 8px #050713;
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(92px, calc(env(safe-area-inset-top) + 78px));
+  max-width: calc(100% - var(--edge) * 2);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  white-space: nowrap;
+  text-align: center;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
 }
-.screen-shade {
-  z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg,#080b18bf 0%,transparent 17%,transparent 78%,#080b18e8 100%);
-}
-.screen-shade::before {
-  content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease;
-  background: linear-gradient(90deg,#080b18a6 0%,transparent 62%),
-    linear-gradient(180deg,#080b1899 0%,transparent 20%,transparent 72%,#080b18e8 100%);
-}
-.mission:is([data-mode="overview"],[data-mode="fallback"]) .screen-shade::before { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .screen-shade::before { transition: none; }
-}
+
+/* トップバー（左：ブランド＋テレメトリ／右：観測ツール＋補助操作） */
 .topbar {
-  position: absolute; z-index: 3; top: max(20px, env(safe-area-inset-top)); inset-inline: var(--edge);
-  display: flex; justify-content: space-between; gap: 8px; align-items: center; pointer-events: none;
+  position: absolute;
+  z-index: 8;
+  top: max(14px, env(safe-area-inset-top));
+  inset-inline: var(--edge);
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  pointer-events: none;
 }
 .topbar > * { pointer-events: auto; }
-.home-link { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; line-height: 1.14; }
-.home-link b { font-size: 19px; letter-spacing: .08em; }
-.home-link small { display: block; color: var(--muted); font: 600 9px/1.3 system-ui, sans-serif; letter-spacing: .18em; margin-top: 4px; }
-.emblem { display: grid; width: 37px; height: 37px; place-items: center; color: var(--accent); }
-.emblem svg { width: 32px; height: 32px; stroke: currentColor; stroke-width: 1.4; overflow: visible; }
-.emblem-dot { fill: currentColor; stroke: #121529; }
-.top-actions, .deck-controls, .time-controls, .dialog-end { display: flex; gap: 8px; align-items: center; }
+.brand-cluster {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  line-height: 1.1;
+  flex: none;
+}
+.home-link b {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: .1em;
+}
+.home-link small {
+  display: block;
+  color: var(--muted);
+  font: 600 8.5px/1.2 system-ui, sans-serif;
+  letter-spacing: .24em;
+  margin-top: 3px;
+}
+.emblem {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  color: var(--accent);
+}
+.emblem svg { width: 28px; height: 28px; stroke: currentColor; stroke-width: 1.35; overflow: visible; }
+.emblem-dot { fill: currentColor; stroke: var(--bg); }
+
+/* 観測テレメトリ（コンパクト計器ピル） */
+.hud-telemetry {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.46);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.hud-telemetry div {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+.hud-telemetry dt {
+  color: var(--dim);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  line-height: 1.2;
+}
+.hud-telemetry dd {
+  margin: 0;
+  color: rgba(244, 247, 255, 0.92);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+/* チップ・ボタン体系（繊細なすりガラス・ピル型） */
+.top-actions, .deck-controls, .time-controls, .dialog-end { display: flex; gap: 7px; align-items: center; }
 .chip, .primary, .ghost {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px;
-  padding: 0 13px; border: 1px solid var(--border); border-radius: 9px; color: var(--ink); background: var(--chip);
-  white-space: nowrap; font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--glass-chip);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  transition: border-color .18s ease, background-color .18s ease, color .18s ease, box-shadow .18s ease;
 }
-.chip:hover, .ghost:hover { border-color: var(--accent); }
-.chip[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 48%, transparent); }
-.icon-chip { width: 44px; padding: 0; font-size: 17px !important; }
-.primary { color: var(--accent-ink); background: var(--accent); border-color: transparent; min-height: 46px; }
-.primary:hover { background: color-mix(in srgb, var(--accent), #fff 28%); }
+.chip:hover, .ghost:hover {
+  border-color: rgba(245, 205, 137, 0.5);
+  background: rgba(20, 28, 48, 0.72);
+}
+.chip[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: rgba(245, 205, 137, 0.52);
+  background: rgba(245, 205, 137, 0.12);
+  box-shadow: inset 0 1px 0 rgba(245, 205, 137, 0.18);
+}
+.icon-chip { width: 36px; padding: 0; font-size: 15px !important; }
+.primary {
+  color: var(--accent-ink);
+  background: linear-gradient(135deg, #fbe0ad, #f0bc68);
+  border-color: rgba(255, 232, 185, 0.75);
+  min-height: 40px;
+}
+.primary:hover { background: linear-gradient(135deg, #ffebc4, #f7cb80); }
 .ghost { background: transparent; }
-.mission:not([data-mode="overview"]):not([data-mode="fallback"]) .overview { visibility: hidden; }
-.hero { position: absolute; left: var(--edge); top: clamp(105px, 18vh, 188px); }
-.eyebrow {
-  display: flex; align-items: center; gap: 10px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .19em;
+
+/* 観測ツール ポップオーバー */
+.tools-anchor { position: relative; }
+.tools-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
 }
-.hero .eyebrow span { width: 23px; height: 1px; background: var(--accent); }
-.hero h1 {
-  margin: .26em 0 .33em; font: 700 clamp(39px, 5.4vw, 84px)/1.1 "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
-  letter-spacing: .035em; text-shadow: 0 5px 36px #080b18a8;
+.popover-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(332px, calc(100vw - 24px));
+  max-height: min(74dvh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--glass-bg-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 15;
 }
-.hero-copy { color: var(--muted); font-size: clamp(13px, 1.25vw, 17px); line-height: 1.7; letter-spacing: .025em; }
-.hero .chip { margin-top: 18px; }
-.loading { margin-top: 6px !important; color: var(--muted); font-size: 11px; }
-.overview-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.hero .overview-tools .chip { margin-top: 0; min-height: 38px; padding-inline: 11px; font-size: 12.5px; }
-/* 内惑星の拡大と地球中心を横並びにし、6チップの観測ツールとは別の行に保つ。 */
+.pop-section { display: flex; flex-direction: column; gap: 7px; }
+.pop-heading {
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.pop-divider { height: 1px; background: var(--border); margin: 2px 0; }
+.mission[data-mode="follow"] .pop-overview-only { display: none; }
+.mission:not([data-mode="follow"]) .pop-follow-only { display: none; }
+
+/* ポップオーバー内のボタングリッド */
 .hero-primary-actions {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
-.hero-primary-actions .chip { margin-top: 0; }
-/* 地球中心パネルの主役ボタン。未再生時だけ金色に呼吸させて視線を集める。 */
+.overview-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.hero-extra-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-wide { width: 100%; justify-content: center; }
+.popover-panel .chip {
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 11.5px;
+}
+.popover-panel .time-controls { width: 100%; }
+.popover-panel .time-controls .icon-chip { flex: none; width: 38px; border-radius: 10px; }
+.popover-panel #time-rate {
+  flex: 1;
+  min-width: 0;
+  border-radius: 10px;
+  background: rgba(16, 22, 38, 0.88);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.popover-panel .deck-hint {
+  text-align: left;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 既存テスト契約を満たす基本 .view-actions と、ポップオーバー内の整列上書き */
+.view-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  max-width: calc(100% - var(--edge) * 2);
+}
+.popover-panel .view-actions {
+  position: static;
+  max-width: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.popover-panel .view-actions .overview-back { grid-column: 1 / -1; }
+.overview-back { color: var(--accent); border-color: rgba(245, 205, 137, 0.38); }
+
+/* 太陽系全景（overview） */
+.mission:not([data-mode="overview"]):not([data-mode="fallback"]) .overview { visibility: hidden; }
+.overview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hero {
+  position: absolute;
+  left: var(--edge);
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  pointer-events: none;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .22em;
+}
+.eyebrow span { width: 20px; height: 1px; background: var(--accent); opacity: .75; }
+.hero h1 {
+  margin: .22em 0 .18em;
+  font: 500 clamp(26px, 3.2vw, 44px)/1.12 var(--serif);
+  letter-spacing: .05em;
+  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.85);
+}
+.hero-copy {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  letter-spacing: .03em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.loading { margin-top: 6px !important; color: var(--muted); font-size: 11px; }
+
+/* 太陽系軌道図を画面いっぱいに広げる */
+.chart-shell {
+  position: absolute;
+  inset: 76px clamp(20px, 3vw, 56px) 84px clamp(20px, 3vw, 56px);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.chart-caption {
+  color: rgba(154, 167, 194, 0.78);
+  font-size: 10.5px;
+  line-height: 1.45;
+  text-align: center;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+.chart-caption span, .chart-caption b { color: var(--accent); }
+.chart-caption b { margin-inline: 4px; }
+.overview[data-geocentric="on"] .chart-caption { color: var(--accent); }
+.chart-frame { width: 100%; min-height: 0; flex: 1; }
+#orbit-chart { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.chart-guide line { stroke: rgba(164, 190, 240, 0.18); stroke-dasharray: 2 6; }
+.chart-guide path { stroke: rgba(229, 226, 255, 0.48); stroke-width: 1.2; fill: none; }
+.chart-guide text { fill: rgba(208, 215, 235, 0.82); font-size: 10px; letter-spacing: .12em; }
+.chart-paths path { fill: none; stroke-width: 1.15; opacity: .58; }
+.chart-labels line { stroke: rgba(227, 222, 241, 0.5); stroke-width: .7; }
+.chart-labels text { font-size: 11.5px; font-weight: 600; paint-order: stroke; stroke: #03050a; stroke-width: 3px; stroke-linejoin: round; }
+.chart-dots circle { stroke: #03050a; stroke-width: 1.2; }
+
+/* 真上ビューの各種観測パネル（左サイドに浮遊） */
+.overview-panel {
+  position: absolute;
+  z-index: 4;
+  left: var(--edge);
+  top: max(186px, calc(env(safe-area-inset-top) + 174px));
+  width: min(308px, calc(100vw - 28px));
+  max-height: calc(100% - 280px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border-radius: 15px;
+  pointer-events: auto;
+}
+.overview-panel-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; }
+.overview-panel-head h3 { color: var(--accent); font-size: 12.5px; font-weight: 700; letter-spacing: .08em; }
+.overview-panel .icon-chip { width: 30px; min-width: 30px; height: 30px; min-height: 30px; font-size: 14px !important; }
+.overview-readout { flex: none; color: var(--muted); font-size: 11.5px; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+.overview-panel select {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(14, 20, 36, 0.88);
+  color: var(--ink);
+}
+.overview-panel .chip { border-radius: 10px; min-height: 32px; font-size: 11.5px; }
+.speed-group { display: flex; flex: none; gap: 6px; }
+.speed-group .chip { flex: 1; min-width: 0; padding-inline: 6px; }
+.pulse-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.pulse-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.pulse-list li.is-reached { color: var(--ink); background: rgba(139, 216, 255, 0.14); }
+.travel-selects { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
+.travel-selects > span { color: var(--muted); }
+.travel-rows { margin: 0; display: grid; gap: 4px; }
+.travel-rows div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.travel-rows dt { color: var(--muted); font-size: 11px; }
+.travel-rows dt span { display: block; color: var(--dim); font-size: 9.5px; line-height: 1.3; }
+.travel-rows dd { margin: 0; color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.overview-slider { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: 12px; }
+.overview-slider output { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.overview-panel input[type="range"] { width: 100%; accent-color: var(--accent); }
+.kepler-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.kepler-card { padding: 7px 8px; border: 1px solid var(--border); border-radius: 10px; background: rgba(12, 18, 32, 0.65); }
+.kepler-card[data-role="perihelion"] { border-color: rgba(245, 205, 137, 0.42); }
+.kepler-card[data-role="aphelion"] { border-color: rgba(139, 216, 255, 0.42); }
+.kepler-card h4 { font-size: 11px; color: var(--ink); }
+.kepler-card[data-role="perihelion"] h4 { color: var(--accent); }
+.kepler-card[data-role="aphelion"] h4 { color: var(--ice); }
+.kepler-card dl { margin: 4px 0 0; display: grid; gap: 2px; }
+.kepler-card dl div { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; }
+.kepler-card dt { color: var(--muted); }
+.kepler-card dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kepler-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.kepler-controls select { min-width: 0; }
+.kepler-controls .chip { flex: none; padding-inline: 8px; white-space: nowrap; }
+.kepler-live { border-color: rgba(245, 205, 137, 0.38); background: rgba(245, 205, 137, 0.07); }
+.kepler-live h4 { display: flex; align-items: baseline; gap: 5px; color: var(--accent); }
+.kepler-live h4 small { margin-left: auto; color: var(--muted); font-size: 9.5px; font-weight: 400; }
+.kepler-live dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.kepler-live dl div { flex-direction: column; align-items: flex-start; gap: 0; font-size: 10px; }
+.kepler-live dd { font-size: 12px; font-weight: 700; color: var(--accent); }
+.overview-note { flex: none; color: var(--muted); font-size: 10px; text-align: center; line-height: 1.45; }
+
+/* 地球中心パネルの主役CTA（未再生時だけ金色に呼吸） */
 .geocentric-speed {
-  position: relative; overflow: hidden; width: 100%; min-height: 42px;
-  font-size: 12.5px; letter-spacing: .04em;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 38px;
+  font-size: 12px;
+  letter-spacing: .04em;
 }
 .geocentric-speed.is-cta {
-  color: #2b1a02; border-color: #ffe2a3cc;
-  background: linear-gradient(135deg, #ffeec0 0%, #ffd070 46%, #f6b73f 100%);
-  box-shadow: 0 0 0 1px #ffe9b055, 0 8px 22px -10px #ffc75fa8;
+  color: #241602;
+  border-color: rgba(255, 226, 163, 0.8);
+  background: linear-gradient(135deg, #ffeec0 0%, #f5cd89 48%, #e5a94c 100%);
+  box-shadow: 0 0 0 1px rgba(255, 233, 176, 0.32), 0 8px 22px -10px rgba(245, 205, 137, 0.72);
   animation: geocentric-cta-pulse 3.6s ease-in-out infinite;
 }
 .geocentric-speed.is-cta:hover { border-color: #fff2c9; }
 .geocentric-speed.is-cta::after {
-  content: ""; position: absolute; inset: -40% -60%; pointer-events: none;
+  content: "";
+  position: absolute;
+  inset: -40% -60%;
+  pointer-events: none;
   background: linear-gradient(105deg, transparent 38%, #ffffffb8 50%, transparent 62%);
   transform: translateX(-70%);
   animation: geocentric-cta-shimmer 4.2s ease-in-out infinite;
 }
 @keyframes geocentric-cta-pulse {
-  0%, 100% { box-shadow: 0 0 0 1px #ffe9b044, 0 6px 18px -13px #ffc75a99; }
-  50% { box-shadow: 0 0 0 1px #ffe9b0a6, 0 10px 26px -9px #ffc75ad6; }
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 233, 176, 0.25), 0 6px 18px -12px rgba(245, 205, 137, 0.6); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 233, 176, 0.65), 0 10px 26px -8px rgba(245, 205, 137, 0.85); }
 }
 @keyframes geocentric-cta-shimmer {
   0%, 55% { transform: translateX(-70%); }
   88%, 100% { transform: translateX(70%); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .geocentric-speed.is-cta { animation: none; }
-  .geocentric-speed.is-cta::after { animation: none; opacity: 0; }
-}
 .geocentric-targets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-.geocentric-targets .chip { min-height: 30px; padding-inline: 3px; font-size: 11px; }
-.geocentric-trail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; }
-.geocentric-trail .chip { min-height: 32px; padding-inline: 6px; font-size: 11px; }
-.overview[data-geocentric="on"] .chart-caption { color: #ffd98a; }
-.overview-panel {
-  position: absolute; z-index: 2; left: var(--edge);
-  top: clamp(400px, 54vh, 620px);
-  width: min(312px, calc(100vw - 32px));
-  max-height: calc(100% - clamp(400px, 54vh, 620px) - 88px);
-  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; overflow-y: auto;
-  background: var(--panel); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent);
-  border-radius: 12px; overscroll-behavior: contain;
+.geocentric-targets .chip { min-height: 29px; padding-inline: 3px; font-size: 10.5px; }
+.geocentric-trail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 5px; }
+.geocentric-trail .chip { min-height: 30px; padding-inline: 6px; font-size: 10.5px; }
+
+/* 実暦パネル */
+.ephemeris-date-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.ephemeris-date-row input[type="date"] {
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(14, 20, 36, 0.88);
+  color: var(--ink);
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
 }
-.overview-panel-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; }
-.overview-panel-head h3 { color: var(--accent); font-size: 13px; letter-spacing: .05em; }
-.overview-panel .icon-chip { width: 32px; min-width: 32px; height: 32px; min-height: 32px; font-size: 15px; }
-.overview-readout { flex: none; color: var(--muted); font-size: 12px; letter-spacing: .03em; }
-.overview-panel select {
-  width: 100%; min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
-  background: #171f36; color: var(--ink);
+#ephemeris-panel { gap: 6px; }
+.ephemeris-events { display: grid; gap: 3px; }
+.ephemeris-events .chip {
+  justify-content: flex-start;
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: 11px;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
 }
-.speed-group { display: flex; flex: none; gap: 6px; }
-.speed-group .chip { flex: 1; min-width: 0; min-height: 34px; padding-inline: 6px; font-size: 12px; }
-.pulse-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
-.pulse-list li {
-  display: flex; justify-content: space-between; gap: 8px; padding: 2px 5px; border-radius: 5px;
-  color: var(--muted); font-size: 11.5px;
+
+/* 小天体パネル */
+.small-bodies-panel .sb-toggles,
+.small-bodies-panel .sb-targets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
 }
-.pulse-list li.is-reached { color: var(--ink); background: color-mix(in srgb, #6ce5ff 16%, transparent); }
-.travel-selects { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
-.travel-selects > span { color: var(--muted); }
-.travel-rows { margin: 0; display: grid; gap: 3px; }
-.travel-rows div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.travel-rows dt { color: var(--muted); font-size: 11px; }
-.travel-rows dt span { display: block; color: #8d97b5; font-size: 9.5px; line-height: 1.35; }
-.travel-rows dd { margin: 0; color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
-.overview-slider { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: 12px; }
-.overview-slider output { color: var(--ink); font-weight: 700; }
-.overview-panel input[type="range"] { width: 100%; accent-color: var(--accent); }
-.kepler-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.kepler-card { padding: 7px 8px; border: 1px solid var(--border); border-radius: 8px; background: #131b31; }
-.kepler-card[data-role="perihelion"] { border-color: #ffbe6b88; }
-.kepler-card[data-role="aphelion"] { border-color: #6ce5ff88; }
-.kepler-card h4 { font-size: 11.5px; color: var(--ink); }
-.kepler-card[data-role="perihelion"] h4 { color: #ffbe6b; }
-.kepler-card[data-role="aphelion"] h4 { color: #6ce5ff; }
-.kepler-card dl { margin: 4px 0 0; display: grid; gap: 2px; }
-.kepler-card dl div { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; }
-.kepler-card dt { color: var(--muted); }
-.kepler-card dd { margin: 0; color: var(--ink); }
-.kepler-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
-.kepler-controls select { min-width: 0; }
-.kepler-controls .chip { flex: none; min-height: 34px; padding-inline: 8px; font-size: 11.5px; white-space: nowrap; }
-.kepler-live { border-color: #ffe29a66; background: #1b2340; }
-.kepler-live h4 { display: flex; align-items: baseline; gap: 5px; color: #ffe29a; }
-.kepler-live h4 small { margin-left: auto; color: var(--muted); font-size: 9.5px; font-weight: 400; }
-.kepler-live dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.kepler-live dl div { flex-direction: column; align-items: flex-start; gap: 0; font-size: 10px; }
-.kepler-live dd { font-size: 12.5px; font-weight: 700; color: #ffe29a; }
-.overview-note { flex: none; color: var(--muted); font-size: 10.5px; text-align: center; }
-.chart-shell {
-  position: absolute; inset: 100px clamp(214px, 24vw, 365px) 91px clamp(206px, 22vw, 340px);
-  display: flex; flex-direction: column; pointer-events: none;
+.small-bodies-panel .sb-toggles .chip,
+.small-bodies-panel .sb-targets .chip { min-height: 30px; padding-inline: 4px; font-size: 11px; }
+.sb-gold {
+  color: #241602;
+  border-color: rgba(255, 226, 163, 0.8);
+  background: linear-gradient(135deg, #ffeec0 0%, #f5cd89 48%, #e5a94c 100%);
+  box-shadow: 0 6px 20px -10px rgba(245, 205, 137, 0.65);
+  font-size: 11.5px;
 }
-.chart-caption { color: var(--muted); font-size: 11px; line-height: 1.45; text-align: center; text-shadow: 0 1px 5px #050713; }
-.chart-caption span, .chart-caption b { color: var(--accent); }
-.chart-caption b { margin-inline: 4px; }
-.chart-frame { width: 100%; min-height: 0; flex: 1; }
-#orbit-chart { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.chart-guide line { stroke: #b4c6f036; stroke-dasharray: 2 6; }
-.chart-guide path { stroke: #e5e2ff8c; stroke-width: 1.3; fill: none; }
-.chart-guide text { fill: #d0d7eb; font-size: 10px; letter-spacing: .12em; }
-.chart-paths path { fill: none; stroke-width: 1.2; opacity: .61; }
-.chart-labels line { stroke: #e3def19c; stroke-width: .7; }
-.chart-labels text { font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #080b18; stroke-width: 3px; stroke-linejoin: round; }
-.chart-dots circle { stroke: #101529; stroke-width: 1.3; }
-.sky-note { position: absolute; top: 86px; right: var(--edge); color: var(--muted); font-size: 10px; letter-spacing: .1em; pointer-events: none; text-shadow: 0 1px 6px #000; }
-.sky-note span { display: inline-block; width: 5px; height: 5px; margin: 0 7px 2px 0; transform: rotate(45deg); background: #c1a8ef; }
+.sb-gold:hover { border-color: #fff2c9; }
+.small-bodies-layer { pointer-events: none; }
+.small-bodies-layer text { font-size: 10px; font-weight: 600; letter-spacing: .03em; }
+
+/* 接近観察の左下天体タイトル（背景ボックスを廃したミニマル浮遊） */
 .radar {
-  position: absolute; left: var(--edge); bottom: 98px; background: var(--panel); border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--accent); border-radius: 11px; padding: 13px 15px;
-  display: flex; align-items: center; gap: 13px; max-width: min(460px, calc(100% - var(--edge) * 2 - 285px));
+  position: absolute;
+  z-index: 4;
+  left: var(--edge);
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 66px));
+  max-width: min(440px, calc(100vw - var(--edge) * 2));
+  pointer-events: none;
 }
-.radar h2 { font-size: 20px; }
-.radar p:not(.eyebrow) { font-size: 12px; color: var(--muted); }
-.radar .primary { min-height: 44px; flex: none; }
-.view-actions {
-  position: absolute; right: var(--edge); bottom: 98px; display: flex; gap: 8px; align-items: center;
-  flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; max-width: calc(100% - var(--edge) * 2);
+.radar-meta { display: flex; flex-direction: column; gap: 4px; }
+.radar-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
-/* PC では左下の #radar と重ならない幅に収め、チップを少し詰める。 */
-@media (min-width: 761px) {
-  .view-actions { gap: 6px; max-width: calc(100% - var(--edge) * 2 - 470px); }
-  .view-actions .chip { padding-inline: 9px; gap: 5px; font-size: 12.5px; }
-
-  /* 左カラムは幅 312px（パネルと同じ）に揃え、チップが中央の軌道図へ
-     はみ出さないようにする。主役ボタンは2列、観測ツールは3列×2行。 */
-  .hero-primary-actions {
-    width: min(312px, calc(100vw - 32px));
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .overview-tools {
-    width: min(312px, calc(100vw - 32px));
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .hero .overview-tools .chip {
-    min-height: 34px; padding-inline: 6px; font-size: 12px; gap: 4px;
-  }
-
-  /* 真上ビューのパネルはヒーロー（見出しと観測ツール）の直下へ縦に積む。
-     絶対配置のままだと観測ツールの上に重なり、チップを押せなくなるため、
-     #overview を縦フローにしてパネルの位置をヒーローの高さへ追従させる。
-     パネルは残りの高さに収まらない分だけ内部スクロールする。 */
-  .overview {
-    position: absolute; inset: 0; display: flex; flex-direction: column;
-    align-items: flex-start; padding-bottom: 92px; pointer-events: none;
-  }
-  .hero {
-    position: static; flex: none; pointer-events: auto;
-    margin: clamp(105px, 18vh, 188px) 0 0 var(--edge);
-  }
-  .destinations { pointer-events: auto; }
-  .overview-panel {
-    position: static; flex: 0 1 auto; min-height: 0; max-height: none;
-    margin: 12px 0 0 var(--edge); padding: 9px 11px; gap: 6px; pointer-events: auto;
-  }
-  .overview-panel select { min-height: 32px; }
-  .travel-rows { gap: 2px; }
-  .travel-rows dt span { line-height: 1.25; }
-  .kepler-card { padding: 6px 8px; }
-  .kepler-card dl { gap: 1px; }
+.radar h2 {
+  font: 500 clamp(26px, 3.2vw, 40px)/1.12 var(--serif);
+  letter-spacing: .06em;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.9);
+}
+.radar p:not(.eyebrow) {
+  font-size: 12px;
+  color: rgba(208, 219, 240, 0.82);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+  max-width: 38ch;
+}
+.inspect-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--accent);
+  border-color: rgba(245, 205, 137, 0.42);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .05em;
+  transition: border-color .18s ease, background-color .18s ease, transform .18s ease;
+}
+.inspect-pill:hover {
+  border-color: rgba(245, 205, 137, 0.8);
+  background: rgba(245, 205, 137, 0.14);
+  transform: translateY(-1px);
 }
 
-/* 縦に余裕がない PC では、パネルを開いている間だけ説明文を畳んで
-   パネル全行がスクロールなしで収まる高さを確保する。 */
-@media (min-width: 761px) and (max-height: 940px) {
-  .overview[data-overview-panel="open"] .hero-copy { display: none; }
+/* 星を選ぶ統合ドロワー（衛星・太陽と8惑星・小天体・星間フライトを1つに統合） */
+.destinations.explore-drawer {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: max(74px, calc(env(safe-area-inset-bottom) + 64px));
+  transform: translate(-50%, 12px) scale(.98);
+  width: min(468px, calc(100vw - 24px));
+  max-height: min(74dvh, 580px);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 15px;
+  border-radius: 18px;
+  background: var(--glass-bg-strong);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .22s ease, transform .24s cubic-bezier(.22, 1, .36, 1), visibility .22s ease;
 }
-.interior-panel {
-  position: absolute; z-index: 2; left: var(--edge); top: max(84px, calc(env(safe-area-inset-top) + 68px));
-  width: min(328px, 31vw); max-height: calc(100% - 290px); overflow-y: auto;
-  display: flex; flex-direction: column; gap: 9px; padding: 12px 13px;
-  background: var(--panel); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent);
-  border-radius: 11px; overscroll-behavior: contain;
+.destinations.explore-drawer[data-open="true"],
+.mission[data-mode="fallback"] .destinations.explore-drawer {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, 0) scale(1);
+}
+.destination-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+.destination-head h2 {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  margin-top: 2px;
+}
+.drawer-sub {
+  margin-top: 2px !important;
+  color: var(--muted);
+  font-size: 11px;
+}
+.drawer-sub strong { color: var(--accent); font-weight: 700; }
+.destination-head-right { display: flex; align-items: center; gap: 8px; }
+.destination-head-right span {
+  color: var(--muted);
+  letter-spacing: .12em;
+  font: 600 10.5px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.destination-head .icon-chip { width: 30px; min-width: 30px; height: 30px; min-height: 30px; }
+.drawer-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 10px 2px 4px 0;
+}
+.drawer-section { display: flex; flex-direction: column; gap: 6px; }
+.drawer-heading {
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+.drawer-moon-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.drawer-moon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(139, 216, 255, 0.28);
+  background: rgba(16, 24, 42, 0.64);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: border-color .16s ease, background-color .16s ease;
+}
+.drawer-moon-btn:hover {
+  border-color: rgba(245, 205, 137, 0.65);
+  background: rgba(245, 205, 137, 0.14);
+}
+.drawer-moon-btn.is-parent {
+  color: var(--accent);
+  border-color: rgba(245, 205, 137, 0.45);
+  background: rgba(245, 205, 137, 0.1);
+}
+.drawer-moon-btn.is-current {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(245, 205, 137, 0.14);
+}
+.destination-list, .drawer-small-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.destination-list button, .drawer-small-list button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  padding: 7px 4px;
+  min-height: 62px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(16, 22, 38, 0.56);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+}
+.destination-list button:hover, .drawer-small-list button:hover {
+  border-color: rgba(245, 205, 137, 0.55);
+  background: rgba(245, 205, 137, 0.1);
+  transform: translateY(-1px);
+}
+.destination-list button.is-visited { border-color: rgba(139, 216, 255, 0.34); }
+.destination-list button.is-current, .drawer-small-list button.is-current {
+  border-color: rgba(245, 205, 137, 0.72);
+  background: rgba(245, 205, 137, 0.12);
+}
+.destination-list small, .drawer-small-list small {
+  color: var(--dim);
+  font: 600 8.5px/1.15 system-ui, sans-serif;
+  letter-spacing: .08em;
+  font-variant-numeric: tabular-nums;
+}
+.dest-meta {
+  display: block;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.drawer-note {
+  color: var(--dim);
+  font-size: 10px;
+  line-height: 1.45;
+}
+.planet-dot {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 31%, #fff9, transparent 34%), linear-gradient(135deg, var(--planet), #060913 118%);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--planet) 40%, transparent);
+}
+.drawer-footer {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+}
+.drawer-footer .chip { border-radius: 10px; min-height: 34px; font-size: 11.5px; }
+.drawer-next {
+  color: var(--accent-ink);
+  background: linear-gradient(135deg, #ffeec0, #f0bc68);
+  border-color: rgba(255, 232, 185, 0.78);
+}
+.drawer-next:hover { background: linear-gradient(135deg, #fff4d4, #f7cb80); color: var(--accent-ink); }
+
+/* 下部デッキ＋中央浮遊ナビゲーションドック */
+.deck {
+  position: absolute;
+  z-index: 7;
+  inset-inline: var(--edge);
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.deck > * { pointer-events: auto; }
+.deck-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+.status-light {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7cf0c8;
+  box-shadow: 0 0 10px rgba(124, 240, 200, 0.72);
+  flex: none;
+}
+.separator { height: 10px; width: 1px; background: rgba(255, 255, 255, 0.16); }
+
+.hud-dock {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+}
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+.dock-btn:hover { background: rgba(255, 255, 255, 0.08); }
+.dock-btn[aria-expanded="true"] {
+  background: rgba(139, 216, 255, 0.14);
+  border-color: rgba(139, 216, 255, 0.35);
+  color: var(--ice);
+}
+.dock-accent {
+  color: var(--accent);
+  background: rgba(245, 205, 137, 0.1);
+  border-color: rgba(245, 205, 137, 0.28);
+}
+.dock-accent:hover {
+  background: rgba(245, 205, 137, 0.2);
+  border-color: rgba(245, 205, 137, 0.52);
+}
+.dock-zoom {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 2px;
+  padding-left: 4px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+.dock-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+}
+.dock-icon:hover { background: rgba(255, 255, 255, 0.1); color: var(--accent); }
+
+/* 内部構造・立ったら体感パネル（左サイドにすりガラス浮遊） */
+.interior-panel, .stand-panel {
+  position: absolute;
+  z-index: 5;
+  left: var(--edge);
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  width: min(322px, 31vw);
+  max-height: calc(100% - 245px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 14px;
+  border-radius: 16px;
 }
 .interior-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; }
-.interior-head h3 { color: var(--ink); font-size: 14px; letter-spacing: .04em; }
+.interior-head h3 { color: var(--ink); font-size: 14px; letter-spacing: .05em; }
 .interior-badge {
-  flex: none; padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 999px; color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: .04em;
+  flex: none;
+  padding: 2px 9px;
+  border: 1px solid rgba(245, 205, 137, 0.38);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
 }
-/* 層チップ行は flex で潰れないよう常に自然な高さを確保する。 */
 .interior-layers { display: flex; flex: none; flex-wrap: wrap; gap: 6px; }
 .interior-layer {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--chip); color: var(--ink);
-  font-size: 12px; font-weight: 700; white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(16, 22, 38, 0.56);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .interior-layer[aria-pressed="true"] {
-  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+  color: var(--accent);
+  border-color: rgba(245, 205, 137, 0.52);
+  background: rgba(245, 205, 137, 0.12);
 }
 .layer-dot {
-  flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--layer-color, var(--accent));
-  box-shadow: 0 0 8px color-mix(in srgb, var(--layer-color, var(--accent)) 45%, transparent);
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--layer-color, var(--accent));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--layer-color, var(--accent)) 55%, transparent);
 }
-/* 詳細だけが伸び縮みし、長いときはこの中でスクロールする。 */
 .interior-detail { flex: 1 1 auto; min-height: 0; overflow-y: auto; color: var(--muted); font-size: 12px; }
 .interior-detail-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
 .interior-detail h4 { color: var(--ink); font-size: 14px; }
@@ -303,591 +989,600 @@
 .interior-detail dd { margin: 0; color: var(--ink); font-size: 12px; overflow-wrap: anywhere; }
 .interior-detail p { margin-top: 6px; }
 .interior-note { flex: none; padding-top: 7px; border-top: 1px solid var(--border); color: var(--muted); font-size: 10.5px; }
-/* 3D物理ガイドのラベル。位置は transform だけで更新し、当たり判定は持たない。 */
-.guide-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-.guide-label {
-  position: absolute; left: 0; top: 0; padding: 2px 7px; border-radius: 6px;
-  background: #080b18b8; border: 1px solid #7de2ff55; color: #bdefff;
-  font-size: 11px; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
-  text-shadow: 0 1px 6px #000; will-change: transform;
-}
-.guide-label[data-tone="retro"] { color: #ffbfa8; border-color: #ff9b7366; }
-.guide-label[data-tone="plane"] { color: #ffe1a8; border-color: #f6c97866; }
-.guide-label[data-tone="moon"] { color: #bcdcff; border-color: #78c8ff55; }
-.guide-label[data-tone="moon-retro"] { color: #ffb3d4; border-color: #ff75b577; }
-/* 名所ピン。コンテナは操作を透過し、ピンだけがクリックを受ける。 */
-.landmark-pins { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-.landmark-pin {
-  position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; padding: 0;
-  display: grid; place-items: center; border-radius: 50%; border: 1px solid #ffd9a0aa;
-  background: #0a1020cc; color: #ffe2ae; font-size: 10px; line-height: 1; min-width: 26px;
-  pointer-events: auto; box-shadow: 0 0 10px #ffbe6b44;
-}
-.landmark-pin:hover, .landmark-pin:focus-visible { border-color: var(--accent); background: #1a2238; }
-/* 選択中（解説カードを開いている）ピンは明るく発光させる。 */
-.landmark-pin.is-active {
-  color: #fff6e2; border-color: var(--accent); background: #2b3552;
-  box-shadow: 0 0 0 2px #ffbe6b66, 0 0 16px #ffbe6baa;
-  transform: translate(-50%, -50%) scale(1.14);
-}
-.landmark-card {
-  position: absolute; z-index: 3; right: var(--edge); top: max(74px, calc(env(safe-area-inset-top) + 62px));
-  width: min(300px, calc(100vw - var(--edge) * 2)); padding: 11px 13px;
-  background: var(--panel); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent);
-  border-radius: 11px;
-}
-.landmark-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.landmark-head h3 { font-size: 16px; }
-.landmark-head .icon-chip { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
-.landmark-coords { margin-top: 4px; color: var(--muted); font-size: 10.5px; letter-spacing: .04em; }
-.landmark-summary { margin-top: 7px; font-size: 12px; line-height: 1.65; }
-.landmark-note { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); font-size: 10.5px; }
-/* 比較相手セレクタ。比較 ON のときだけ通知の直下に出す。 */
-.compare-bar {
-  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%);
-  top: max(134px, calc(env(safe-area-inset-top) + 118px));
-  display: flex; justify-content: center;
-}
-.compare-bar select {
-  min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border);
-  background: var(--panel); color: var(--ink); max-width: min(320px, calc(100vw - 32px));
-}
-/* 夜空の他天体マーカー。位置は transform だけで更新する。 */
-.sky-markers { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-.sky-marker {
-  position: absolute; left: 0; top: 0; padding: 3px 8px 4px 10px; min-height: 30px;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 0;
-  border: 1px solid color-mix(in srgb, var(--marker-accent, #9fd6e0) 45%, transparent);
-  border-inline-start: 2px solid var(--marker-accent, #9fd6e0); border-radius: 8px;
-  background: #080b18bf; color: #eaf0ff; line-height: 1.24; white-space: nowrap;
-  pointer-events: auto; will-change: transform; text-align: left;
-}
-.sky-marker strong { font-size: 11.5px; font-weight: 700; letter-spacing: .02em; }
-.sky-marker span { color: var(--muted); font-size: 9.5px; }
-.sky-marker.is-dimmed { opacity: .45; }
-.sky-marker:hover, .sky-marker:focus-visible { opacity: 1; border-color: var(--marker-accent, #9fd6e0); }
-/* 星間フライトの HUD とグランドツアーの帯。どちらも画面上部中央。 */
-.flight-hud {
-  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%);
-  top: max(70px, calc(env(safe-area-inset-top) + 62px));
-  width: min(380px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 5px;
-  padding: 9px 12px; background: var(--panel); border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--accent); border-radius: 10px; pointer-events: none;
-}
-.flight-hud-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-#flight-route { font-size: 13px; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; }
-.flight-phase { flex: none; color: var(--accent); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
-.flight-bar { height: 5px; border-radius: 999px; background: #0b1122; overflow: hidden; }
-.flight-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #ffce99, #ffad5c); }
-.flight-hud-foot { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 10.5px; }
-.tour-banner {
-  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%);
-  top: max(70px, calc(env(safe-area-inset-top) + 62px));
-  display: flex; align-items: center; gap: 7px; padding: 5px 7px 5px 13px;
-  max-width: calc(100% - 24px); background: var(--panel); border: 1px solid #ffcf9955;
-  border-radius: 999px; pointer-events: auto;
-}
-.tour-text { min-width: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tour-banner .chip { flex: none; min-height: 32px; padding-inline: 10px; font-size: 11px; }
-.mission.is-touring .flight-hud { top: max(124px, calc(env(safe-area-inset-top) + 116px)); }
-/* 行き先ダイアログ。 */
-.warp-dialog { width: min(560px, calc(100vw - 28px)); }
-.warp-current { color: var(--muted); font-size: 12px; }
-.warp-current strong { color: var(--accent); }
-.warp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.warp-next { color: var(--accent-ink); background: linear-gradient(180deg, #ffe0b6, #ffbe7d); border-color: #ffce99; }
-.warp-heading { margin-top: 10px; color: var(--accent); font-size: 12px; letter-spacing: .05em; }
-.warp-bodies { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 6px; margin-top: 6px; }
-.warp-card {
-  display: grid; grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: "dot name" "dot distance" "dot light";
-  align-items: center; column-gap: 7px; min-width: 0; padding: 6px 9px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--chip);
-  color: var(--ink); text-align: left; line-height: 1.3;
-}
-.warp-card:hover, .warp-card:focus-visible { border-color: var(--accent); background: #1a2238; }
-.warp-card.is-current { border-color: var(--accent); }
-.warp-dot {
-  grid-area: dot; width: 13px; height: 13px; border-radius: 50%;
-  background: var(--planet, #9fd6e0); box-shadow: 0 0 8px color-mix(in srgb, var(--planet, #9fd6e0) 55%, transparent);
-}
-.warp-card strong { grid-area: name; font-size: 12.5px; }
-.warp-distance { grid-area: distance; color: var(--ink); font-size: 10.5px; overflow-wrap: anywhere; }
-.warp-light { grid-area: light; color: var(--muted); font-size: 10px; }
-.warp-note { margin-top: 8px; color: var(--muted); font-size: 10px; }
-@media (prefers-reduced-motion: no-preference) {
-  .flight-bar i { transition: width .14s linear; }
-}
-/* 体感パネルは内部構造パネルと統一した幻想ダークの半透明カード。 */
-.stand-panel {
-  position: absolute; z-index: 2; left: var(--edge); top: max(84px, calc(env(safe-area-inset-top) + 68px));
-  width: min(324px, 31vw); max-height: calc(100% - 290px); overflow-y: auto;
-  display: flex; flex-direction: column; gap: 9px; padding: 12px 13px;
-  background: var(--panel); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent);
-  border-radius: 11px; overscroll-behavior: contain;
-}
+
 .stand-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.stand-head h3 { font-size: 16px; letter-spacing: .04em; }
-.stand-head .icon-chip { flex: none; width: 36px; min-width: 36px; height: 36px; min-height: 36px; }
+.stand-head h3 { font-family: var(--serif); font-size: 17px; letter-spacing: .05em; }
+.stand-head .icon-chip { flex: none; width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
 .stand-sliders { display: grid; gap: 6px; }
 .stand-slider { display: grid; gap: 2px; min-width: 0; }
 .stand-sliders label { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; }
-.stand-sliders output { color: var(--ink); font-weight: 700; }
+.stand-sliders output { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .stand-sliders input[type="range"] { width: 100%; margin: 0 0 4px; accent-color: var(--accent); }
 .stand-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.stand-metric { padding: 7px 9px; background: #171f36; border-radius: 7px; min-width: 0; }
-.stand-metric span { display: block; color: var(--muted); font-size: 10.5px; }
-.stand-metric strong { display: block; margin-top: 2px; font-size: 14px; overflow-wrap: anywhere; }
-.stand-sun { padding: 8px 9px; border: 1px solid var(--border); border-radius: 8px; }
-.stand-sun-title { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.stand-metric {
+  padding: 7px 9px;
+  background: rgba(16, 22, 38, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  min-width: 0;
+}
+.stand-metric span { display: block; color: var(--muted); font-size: 10px; }
+.stand-metric strong { display: block; margin-top: 2px; font-size: 13.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stand-sun { padding: 8px 9px; border: 1px solid var(--border); border-radius: 11px; background: rgba(8, 12, 22, 0.45); }
+.stand-sun-title { color: var(--accent); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; }
 .stand-sun-visual {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: 22px;
-  min-height: 76px; margin: 4px 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  min-height: 70px;
+  margin: 4px 0;
 }
 .stand-sun-item { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
-.stand-sun-item small { color: var(--muted); font-size: 9.5px; letter-spacing: .03em; white-space: nowrap; }
+.stand-sun-item small { color: var(--muted); font-size: 9.5px; white-space: nowrap; }
 .stand-sun-earth {
-  flex: none; width: 26px; height: 26px; border-radius: 50%;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   background: radial-gradient(circle at 50% 42%, #fffdf5, #ffe9b8 56%, #f3d79a);
   box-shadow: 0 0 0 1px #fff3cf66, 0 0 16px #ffe9b877;
 }
 .stand-sun-target {
-  flex: none; border-radius: 50%;
+  flex: none;
+  border-radius: 50%;
   background: radial-gradient(circle at 50% 42%, #fff6d6, #ffcf6e 54%, #ff8a24);
   box-shadow: 0 0 20px #ffb64daa;
 }
 .stand-sun-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; margin: 0; }
 .stand-sun-readings dt { color: var(--muted); font-size: 10px; }
-.stand-sun-readings dd { margin: 0; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.stand-sun-readings dd { margin: 0; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stand-sun-caption { margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.45; }
 .stand-note { padding-top: 7px; border-top: 1px solid var(--border); color: var(--muted); font-size: 10.5px; }
-.overview-back { color: var(--accent); border-color: #ffcf9970; }
-.moon-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.deck {
-  position: absolute; inset-inline: var(--edge); bottom: max(17px, env(safe-area-inset-bottom)); padding-top: 12px;
-  border-top: 1px solid var(--border); display: grid; align-items: center; gap: 12px;
-  grid-template-columns: 1fr auto 1fr; font-size: 12px; color: var(--muted);
+
+/* 3D物理ガイド・名所ピン・夜空マーカー */
+.guide-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.guide-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(6, 10, 20, 0.72);
+  border: 1px solid rgba(139, 216, 255, 0.35);
+  color: #cbeeff;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px #000;
+  will-change: transform;
 }
-.deck-readout { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.status-light { width: 6px; height: 6px; border-radius: 50%; background: #86e8c7; box-shadow: 0 0 9px #77e2c69a; flex: none; }
-.separator { height: 11px; width: 1px; background: var(--border); }
-.deck-hint { text-align: right; }
+.guide-label[data-tone="retro"] { color: #ffbfa8; border-color: rgba(255, 155, 115, 0.45); }
+.guide-label[data-tone="plane"] { color: var(--accent); border-color: rgba(245, 205, 137, 0.42); }
+.guide-label[data-tone="moon"] { color: #bcdcff; border-color: rgba(139, 216, 255, 0.38); }
+.guide-label[data-tone="moon-retro"] { color: #ffb3d4; border-color: rgba(255, 117, 181, 0.45); }
+
+.landmark-pins { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.landmark-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(245, 205, 137, 0.65);
+  background: rgba(8, 12, 22, 0.78);
+  color: var(--accent);
+  font-size: 10px;
+  line-height: 1;
+  min-width: 26px;
+  pointer-events: auto;
+  box-shadow: 0 0 12px rgba(245, 205, 137, 0.3);
+}
+.landmark-pin:hover, .landmark-pin:focus-visible { border-color: var(--accent); background: rgba(245, 205, 137, 0.22); }
+.landmark-pin.is-active {
+  color: #fff8e8;
+  border-color: var(--accent);
+  background: rgba(245, 205, 137, 0.32);
+  box-shadow: 0 0 0 2px rgba(245, 205, 137, 0.42), 0 0 16px rgba(245, 205, 137, 0.65);
+  transform: translate(-50%, -50%) scale(1.15);
+}
+.landmark-card {
+  position: absolute;
+  z-index: 6;
+  right: var(--edge);
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  width: min(300px, calc(100vw - var(--edge) * 2));
+  padding: 12px 14px;
+  border-radius: 15px;
+}
+.landmark-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.landmark-head h3 { font-family: var(--serif); font-size: 16px; }
+.landmark-head .icon-chip { width: 30px; min-width: 30px; height: 30px; min-height: 30px; }
+.landmark-coords { margin-top: 4px; color: var(--muted); font-size: 10.5px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.landmark-summary { margin-top: 7px; font-size: 12px; line-height: 1.65; }
+.landmark-note { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); font-size: 10.5px; }
+
+.compare-bar {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(116px, calc(env(safe-area-inset-top) + 102px));
+  display: flex;
+  justify-content: center;
+  padding: 3px;
+  border-radius: 999px;
+}
+.compare-bar select {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  max-width: min(320px, calc(100vw - 32px));
+}
+.compare-bar select option { background: #0c1222; color: var(--ink); }
+
+.sky-markers { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.sky-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 9px 4px 10px;
+  min-height: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid color-mix(in srgb, var(--marker-accent, #8bd8ff) 40%, transparent);
+  border-inline-start: 2px solid var(--marker-accent, #8bd8ff);
+  border-radius: 9px;
+  background: rgba(6, 10, 20, 0.72);
+  color: #eaf0ff;
+  line-height: 1.24;
+  white-space: nowrap;
+  pointer-events: auto;
+  will-change: transform;
+  text-align: left;
+}
+.sky-marker strong { font-size: 11px; font-weight: 700; }
+.sky-marker span { color: var(--muted); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.sky-marker.is-dimmed { opacity: .45; }
+.sky-marker:hover, .sky-marker:focus-visible { opacity: 1; border-color: var(--marker-accent, #8bd8ff); }
+
+/* 星間フライトHUD・グランドツアー帯 */
+.flight-hud {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(68px, calc(env(safe-area-inset-top) + 56px));
+  width: min(370px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  pointer-events: none;
+}
+.flight-hud-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+#flight-route { font-size: 12.5px; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; }
+.flight-phase { flex: none; color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+.flight-bar { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.flight-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--ice)); }
+.flight-hud-foot { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+
+.tour-banner {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(68px, calc(env(safe-area-inset-top) + 56px));
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px 4px 14px;
+  max-width: calc(100% - 24px);
+  border-color: rgba(245, 205, 137, 0.36);
+  border-radius: 999px;
+  pointer-events: auto;
+}
+.tour-text { min-width: 0; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tour-banner .chip { flex: none; min-height: 30px; padding-inline: 10px; font-size: 11px; }
+.mission.is-touring .flight-hud { top: max(118px, calc(env(safe-area-inset-top) + 106px)); }
+
+/* 地球から見る望遠鏡 */
+.telescope-hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.telescope-reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(62vmin, 430px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(245, 205, 137, 0.28);
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px rgba(3, 5, 10, 0.55);
+}
+.telescope-reticle::after {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  border: 1px dashed rgba(245, 205, 137, 0.16);
+  border-radius: 50%;
+}
+.telescope-panel {
+  position: absolute;
+  left: var(--edge);
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  width: min(304px, 42vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 15px;
+  pointer-events: auto;
+}
+.telescope-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.telescope-presets .chip { min-height: 32px; padding-inline: 6px; font-size: 11px; border-radius: 10px; }
+.telescope-panel select {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(14, 20, 36, 0.88);
+  color: var(--ink);
+}
+.telescope-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.telescope-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+  background: rgba(12, 18, 32, 0.62);
+  min-width: 0;
+}
+.telescope-metric span { color: var(--muted); font-size: 9.5px; }
+.telescope-metric strong { font-size: 12.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.telescope-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.telescope-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(139, 216, 255, 0.4);
+  color: var(--ice);
+  font-size: 10.5px;
+}
+.telescope-badge.is-reverse { border-color: rgba(255, 138, 122, 0.55); color: #ff9a8a; }
+.telescope-warn { border-color: rgba(245, 205, 137, 0.55); color: var(--accent); }
+.telescope-date { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+#telescope-back { align-self: stretch; min-height: 34px; border-radius: 10px; }
+.telescope-diagrams {
+  position: absolute;
+  right: var(--edge);
+  bottom: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+.telescope-minimap {
+  width: 150px;
+  height: 150px;
+  background: rgba(7, 11, 21, 0.72);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.telescope-track-wrap {
+  width: 150px;
+  padding: 5px;
+  background: rgba(7, 11, 21, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.telescope-track { width: 100%; height: 78px; }
+.telescope-track-note { color: var(--muted); font-size: 9px; text-align: center; }
+.mm-orbit { fill: none; stroke: rgba(143, 166, 227, 0.34); stroke-width: 1; stroke-dasharray: 2 4; }
+.mm-target-orbit { stroke: rgba(245, 205, 137, 0.38); }
+.mm-light { stroke: rgba(245, 205, 137, 0.55); stroke-width: 1.2; }
+.mm-sight { stroke: rgba(139, 216, 255, 0.65); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.mm-sun { fill: #ffcf6e; }
+.mm-earth { fill: #75b5ff; }
+.mm-target { fill: #ec936f; }
+.track-line { fill: none; stroke: var(--ice); stroke-width: 1.4; }
+.track-line.is-reverse { stroke: #ff8a7a; }
+.track-now { fill: #fff6d6; stroke: var(--accent); stroke-width: 1.5; }
+.mission[data-mode="telescope"] .view-actions,
+.mission[data-mode="telescope"] .look-hint,
+.mission[data-mode="telescope"] .compare-note { display: none; }
+
+/* 全ダイアログ共通のすりガラス設計 */
 .solar-app dialog {
-  width: min(525px, calc(100% - 26px)); max-height: min(740px, calc(100% - 26px)); overflow: auto; overscroll-behavior: contain;
-  color: var(--ink); background: #10172a; border: 1px solid #8699d364; border-radius: 16px;
-  padding: clamp(15px, 4vw, 29px); box-shadow: 0 24px 90px #0009;
+  width: min(525px, calc(100% - 26px));
+  max-height: min(760px, calc(100% - 26px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  color: var(--ink);
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  padding: clamp(16px, 3vw, 24px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 28px 90px rgba(0, 0, 0, 0.72);
 }
-.solar-app dialog::backdrop { background: #060917bb; }
-#learn-dialog { display: flex; flex-direction: column; overflow: hidden; }
+.solar-app dialog::backdrop {
+  background: rgba(3, 5, 10, 0.64);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.dialog-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dialog-head h2 {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(20px, 3.6vw, 28px);
+  margin-top: 2px;
+  letter-spacing: .05em;
+}
+.solar-app .dialog-copy { color: var(--muted); margin: 11px 0 14px; line-height: 1.7; }
+.solar-app .visual-note { color: var(--muted); font-size: 11px; margin: -4px 0 12px; }
+.visual-note a { margin-inline-start: .55em; text-underline-offset: .18em; color: var(--ice); }
+
+/* 観察メモ：PC右サイドパネル（非モーダルで3D操作と両立） */
+#learn-dialog.dossier-panel {
+  position: fixed;
+  z-index: 16;
+  top: max(68px, calc(env(safe-area-inset-top) + 56px));
+  right: var(--edge);
+  bottom: max(74px, calc(env(safe-area-inset-bottom) + 64px));
+  left: auto;
+  margin: 0;
+  width: min(392px, 34vw);
+  height: calc(100dvh - max(68px, calc(env(safe-area-inset-top) + 56px)) - max(74px, calc(env(safe-area-inset-bottom) + 64px)));
+  max-height: calc(100dvh - 130px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 16px 18px;
+  border-radius: 18px;
+  animation: dossier-in-right .26s cubic-bezier(.22, 1, .36, 1);
+}
 #learn-dialog:not([open]) { display: none; }
 #learn-dialog .dialog-head { flex: none; padding-bottom: 11px; border-bottom: 1px solid var(--border); }
+@keyframes dossier-in-right {
+  from { opacity: 0; transform: translateX(22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
 .learn-scroll {
-  flex: 1 1 auto; min-height: 0; padding-top: 13px; padding-inline-end: 3px;
-  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 12px;
+  padding-inline-end: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .learn-scroll:focus-visible { outline-offset: -2px; border-radius: 8px; }
 .learn-scroll .dialog-copy { margin-top: 0; }
 #learn-details:empty { display: none; }
-#learn-details { margin-top: 15px; padding-top: 13px; border-top: 1px solid var(--border); }
-#learn-details h3 { color: var(--accent); font-size: 13px; letter-spacing: .04em; }
+#learn-details { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--border); }
+#learn-details h3 { color: var(--accent); font-size: 12.5px; letter-spacing: .06em; }
 #learn-details h4 { margin-top: 11px; font-size: 12px; letter-spacing: .05em; }
-#learn-details p { margin-top: 4px; color: var(--muted); }
-.dialog-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-.dialog-head h2 { font-size: clamp(19px, 5.5vw, 29px); margin-top: 2px; letter-spacing: .04em; }
-.solar-app .dialog-copy { color: var(--muted); margin: 12px 0 15px; }
-.solar-app .visual-note { color: var(--muted); font-size: 11px; margin: -5px 0 13px; }
-.visual-note a { margin-inline-start: .55em; text-underline-offset: .18em; }
+#learn-details p { margin-top: 4px; color: var(--muted); line-height: 1.68; }
+
+.readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0 0 14px; }
+.readings div {
+  background: rgba(16, 22, 38, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 8px 10px;
+  border-radius: 10px;
+  min-width: 0;
+}
+.readings dt { font-size: 10.5px; color: var(--muted); }
+.readings dd {
+  margin: 3px 0 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.observation {
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(14, 20, 36, 0.45);
+}
+.observation h3, .manual h3 { color: var(--accent); font-size: 12.5px; letter-spacing: .05em; }
+.observation > p { margin: 4px 0 8px; }
+.observation details { border-top: 1px solid var(--border); padding-top: 6px; }
+.observation summary { cursor: pointer; min-height: 30px; padding-top: 3px; }
+.observation details p, .manual p { color: var(--muted); line-height: 1.7; }
+.dialog-end { flex-wrap: wrap; margin-top: 13px; }
+.manual h3 { margin-top: 14px; }
+.manual p { margin-top: 5px; }
+.manual a { color: var(--ice); text-underline-offset: .18em; }
+.learn-coverage { margin: -4px 0 13px; color: var(--muted); font-size: 12px; }
+.learn-coverage summary { cursor: pointer; padding: 6px 0; color: var(--ice); }
+.learn-coverage figure { margin: 2px 0 0; }
+.learn-coverage img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }
+.learn-coverage figcaption { margin-top: 4px; font-size: 11px; }
+
+/* 用語 ? アイコンとダイアログ */
 .solar-app .term {
-  position: relative; display: inline-grid; place-items: center; width: 1rem; height: 1rem; padding: 0;
-  margin-inline-start: .16em; border: 1px solid currentColor; border-radius: 50%;
-  color: var(--accent); background: transparent; font: 700 .7em/1 system-ui, sans-serif;
-  vertical-align: baseline; opacity: .8;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  margin-inline-start: .18em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--accent);
+  background: transparent;
+  font: 700 .7em/1 system-ui, sans-serif;
+  vertical-align: baseline;
+  opacity: .84;
 }
 /* 見た目の丸は変えず、指で押しやすいように当たり判定だけ広げる。 */
 .solar-app .term::after { content: ''; position: absolute; inset: -8px; }
-.solar-app .term:hover, .solar-app .term:focus-visible { opacity: 1; border-color: var(--accent); }
+.solar-app .term:hover, .solar-app .term:focus-visible { opacity: 1; border-color: var(--accent); background: rgba(245, 205, 137, 0.14); }
 .readings dt .term { vertical-align: -.1em; }
 #term-dialog { width: min(360px, calc(100% - 26px)); max-width: 360px; }
 #term-dialog .dialog-head { padding-bottom: 9px; border-bottom: 1px solid var(--border); }
 #term-dialog .dialog-copy { margin: 12px 0 0; }
 #term-dialog .term-source { margin: 10px 0 0; font-size: 12px; }
 #term-dialog .term-source a { color: var(--accent); text-underline-offset: .18em; }
-.learn-coverage { margin: -4px 0 13px; color: var(--muted); font-size: 12px; }
-.learn-coverage summary { cursor: pointer; padding: 6px 0; }
-.learn-coverage figure { margin: 2px 0 0; }
-.learn-coverage img { display: block; width: 100%; height: auto; border: 1px solid var(--border); }
-.learn-coverage figcaption { margin-top: 4px; }
-.destinations {
-  position: absolute; width: clamp(228px, 24vw, 325px); right: var(--edge); bottom: 98px;
-  padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-}
-.destination-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
-.destination-head h2 { color: var(--ink); font-size: 13px; }
-.destination-head span { color: var(--muted); letter-spacing: .12em; font: 600 10px/1.2 system-ui, sans-serif; }
-.destination-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.destination-list button {
-  display: grid; justify-items: center; align-content: center; gap: 4px; padding: 6px 2px; min-height: 61px; border-radius: 8px;
-  border: 1px solid var(--border); background: #171f36; color: var(--ink);
-  font-size: 12px;
-}
-.destination-list button:hover { border-color: var(--accent); }
-.destination-list button.is-visited { border-color: #85bba99c; }
-.destination-list small { color: var(--muted); font: 600 9px/1.2 system-ui, sans-serif; letter-spacing: .12em; }
-.planet-dot {
-  display: block; width: 16px; height: 16px; border-radius: 50%;
-  background: radial-gradient(circle at 34% 31%, #fff7, transparent 32%), linear-gradient(135deg, var(--planet), #0b1024 118%);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--planet) 25%, transparent);
-}
-.readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0 0 14px; }
-.readings div { background: #171f36; padding: 8px 10px; border-radius: 7px; min-width: 0; }
-.readings dt { font-size: 11px; color: var(--muted); }
-.readings dd { margin: 3px 0 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
-.observation { padding: 11px 13px; border: 1px solid var(--border); border-radius: 9px; }
-.observation h3, .manual h3 { color: var(--accent); font-size: 13px; }
-.observation > p { margin: 3px 0 8px; }
-.observation details { border-top: 1px solid var(--border); padding-top: 6px; }
-.observation summary { cursor: pointer; min-height: 30px; padding-top: 3px; }
-.observation details p, .manual p { color: var(--muted); }
-.dialog-end { flex-wrap: wrap; margin-top: 13px; }
-.manual h3 { margin-top: 12px; }
-.manual p { margin-top: 6px; }
-@media (max-width: 760px) {
-  .topbar { top: max(11px, env(safe-area-inset-top)); }
-  .top-actions .chip { font-size: 12px; padding-inline: 9px; }
-  .sky-note { top: max(60px, calc(env(safe-area-inset-top) + 49px)); font-size: 9px; }
-  .mission:is([data-mode="overview"],[data-mode="fallback"]) .sky-note { display: none; }
-  .look-hint { top: max(63px, calc(env(safe-area-inset-top) + 50px)); font-size: 10px; letter-spacing: .08em; }
-  .compare-note { top: max(86px, calc(env(safe-area-inset-top) + 73px)); font-size: 10px; letter-spacing: .03em; max-width: calc(100% - 24px); }
-  .hero { top: max(71px, calc(env(safe-area-inset-top) + 60px)); right: var(--edge); }
-  .hero h1 { font-size: clamp(26px, 6.3vw, 41px); margin: 6px 0 0; }
-  .hero h1 br, .hero-copy { display: none; }
-  #inner-zoom { margin: 0; position: static; min-height: 36px; font-size: 10.5px; padding-inline: 7px; }
-  .hero-primary-actions { margin-top: 8px; gap: 5px; }
-  .hero-primary-actions .chip { min-height: 36px; font-size: 10.5px; padding-inline: 7px; }
-  .geocentric-speed { min-height: 38px; font-size: 11.5px; }
-  .geocentric-targets .chip { min-height: 30px; font-size: 10px; }
-  .geocentric-trail .chip { min-height: 30px; font-size: 10px; padding-inline: 4px; }
-  .overview-tools { flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-  .overview-tools .chip { flex: none; margin: 0; min-height: 36px; padding-inline: 7px; font-size: 10.5px; }
-  .overview-panel {
-    left: var(--edge); right: var(--edge); width: auto; top: auto;
-    bottom: calc(283px + env(safe-area-inset-bottom));
-    max-height: min(32vh, 230px); padding: 9px 11px; gap: 7px;
-  }
-  .overview-panel-head h3 { font-size: 12px; }
-  .overview-panel .icon-chip { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
-  .overview-panel select { min-height: 34px; }
-  .pulse-list li { font-size: 11px; }
-  .chart-shell { inset: max(302px, calc(env(safe-area-inset-top) + 290px)) 7px calc(281px + env(safe-area-inset-bottom)) 7px; }
-  .chart-caption { font-size: 10px; }
-  .destinations { inset-inline: var(--edge); bottom: calc(91px + env(safe-area-inset-bottom)); width: auto; padding: 10px; }
-  .destination-list button { display: flex; justify-content: center; gap: 5px; min-height: 44px; }
-  .destination-list button small { display: none; }
-  .radar { inset-inline: var(--edge); max-width: none; bottom: calc(142px + env(safe-area-inset-bottom)); gap: 8px; padding: 9px 12px; }
-  .radar h2 { font-size: 18px; }
-  .view-actions { bottom: calc(88px + env(safe-area-inset-bottom)); }
-  .view-actions .chip { font-size: 12px; padding-inline: 9px; }
-  /* 機能が増えても下部の帯を1行に保ち、観察メモと重ならないようにする。 */
-  .view-actions { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-  .view-actions::-webkit-scrollbar { display: none; }
-  .view-actions .chip { flex: none; }
-  .deck {
-    grid-template-columns: minmax(0,1fr) auto; gap: 3px 7px; bottom: max(8px, env(safe-area-inset-bottom)); padding-top: 6px;
-  }
-  .deck-readout { gap: 3px 6px; }
-  .deck-hint { grid-column: 1; grid-row: 2; text-align: left; }
-  .deck-controls { grid-column: 2; grid-row: 1 / span 2; }
-  .deck-controls .chip { font-size: 12px; }
-  /* 内部観察パネルは下端の操作列の上に置き、中央の天体を広く空ける。 */
-  .interior-panel {
-    left: var(--edge); right: var(--edge); top: auto; bottom: calc(142px + env(safe-area-inset-bottom));
-    width: auto; max-height: min(34vh, 270px); padding: 9px 11px; gap: 7px;
-  }
-  .interior-head h3 { font-size: 12px; }
-  .interior-badge { font-size: 9px; }
-  .interior-head, .interior-layers, .interior-note { flex: none; }
-  .interior-layers { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-  .interior-layers::-webkit-scrollbar { display: none; }
-  .interior-layer { flex: none; min-height: 36px; padding-inline: 9px; }
-  .interior-detail { flex: 1 1 auto; min-height: 0; overflow-y: auto; font-size: 11px; }
-  .interior-note { font-size: 10px; }
-  /* 内部観察中は観察メモの帯を畳み、操作ボタンも1行に保つ。 */
-  .mission[data-interior="on"] .radar { display: none; }
-  .mission[data-interior="on"] .view-actions {
-    flex-wrap: nowrap; gap: 5px; justify-content: flex-start; overflow-x: auto; padding-bottom: 2px;
-    scrollbar-width: none;
-  }
-  .mission[data-interior="on"] .view-actions::-webkit-scrollbar { display: none; }
-  .mission[data-interior="on"] .view-actions .chip {
-    flex: none; min-width: auto; padding-inline: 7px; font-size: 11px;
-  }
-  /* 体感パネルも内部構造パネルと同じ位置に収め、中央の天体を確保する。 */
-  .stand-panel {
-    left: var(--edge); right: var(--edge); top: auto; bottom: calc(142px + env(safe-area-inset-bottom));
-    width: auto; max-height: min(40vh, 320px); padding: 9px 11px; gap: 7px;
-  }
-  .stand-head h3 { font-size: 14px; }
-  .stand-sliders input[type="range"] { min-height: 26px; }
-  .stand-metric strong { font-size: 13px; }
-  .stand-sun-visual { min-height: 54px; }
-  .guide-label { font-size: 10px; padding: 1px 5px; }
-  .landmark-pin { width: 30px; height: 30px; min-width: 30px; }
-  .landmark-card {
-    left: var(--edge); right: var(--edge); width: auto;
-    top: max(86px, calc(env(safe-area-inset-top) + 74px));
-    max-height: 32vh; overflow-y: auto; padding: 9px 11px;
-  }
-  .landmark-head h3 { font-size: 14px; }
-  .compare-bar { top: max(112px, calc(env(safe-area-inset-top) + 99px)); }
-  .compare-bar select { min-height: 32px; font-size: 12px; }
-  .flight-hud { width: calc(100% - 24px); padding: 8px 10px; gap: 4px; }
-  #flight-route { font-size: 12px; }
-  .flight-hud-foot { font-size: 10px; }
-  .tour-banner { left: 12px; right: 12px; transform: none; justify-content: space-between; padding: 5px 6px 5px 11px; }
-  .tour-text { font-size: 10.5px; }
-  .tour-banner .chip { min-height: 30px; padding-inline: 8px; font-size: 10.5px; }
-  .warp-bodies { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* スマホでは上部2ボタンを1列・同幅にして折り返し時の不揃いをなくす。 */
-  .warp-quick { display: grid; grid-template-columns: 1fr; gap: 6px; }
-  .warp-quick .chip { width: 100%; }
-  .sky-marker { padding: 2px 6px 3px 8px; min-height: 28px; }
-  .sky-marker strong { font-size: 10.5px; }
-  .sky-marker span { font-size: 9px; }
-  .mission[data-stand="on"] .radar { display: none; }
-  .mission[data-stand="on"] .view-actions {
-    flex-wrap: nowrap; gap: 5px; justify-content: flex-start; overflow-x: auto; padding-bottom: 2px;
-    scrollbar-width: none;
-  }
-  .mission[data-stand="on"] .view-actions::-webkit-scrollbar { display: none; }
-  .mission[data-stand="on"] .view-actions .chip {
-    flex: none; min-width: auto; padding-inline: 7px; font-size: 11px;
-  }
-}
-@media (max-width: 430px) {
-  #learn-dialog .dialog-end { gap: 7px; }
-  #learn-dialog .dialog-end .chip { flex: 1 1 100%; }
-}
-@media (max-width: 760px) and (max-height: 650px) {
-  .mission:is([data-mode="overview"],[data-mode="fallback"]) { min-height: 630px; }
-  .radar p:not(.eyebrow) { font-size: 11px; }
-}
-@media (max-width: 360px) {
-  .hero h1 { font-size: 24px; }
-  .view-actions .chip { font-size: 11px; padding-inline: 6px; }
-  .interior-layer { font-size: 11px; padding-inline: 7px; }
-}
-@media (min-width: 761px) and (max-height: 610px) {
-  .mission { min-height: 420px; }
-  .hero { top: 82px; }
-  .hero h1 { font-size: clamp(35px, 8vh, 55px); }
-  .chart-shell { top: 76px; bottom: 70px; }
-  .destinations { bottom: 78px; }
-  .destination-list button { min-height: 48px; }
-  .destination-list button small { display: none; }
-  .radar p:not(.eyebrow) { display: none; }
-  .radar, .view-actions { bottom: 75px; }
-}
-/* スマホ縦画面: 体感パネルをコンパクトにし、体重・年齢を2列へ並べる。 */
-@media (max-width: 720px) {
-  /* 真上ビューのパネルを開いている間は観察先リストを畳み、パネルを
-     デッキ直上へ寄せて中央の太陽系＆ケプラー扇形を広く見せる。 */
-  .overview[data-overview-panel="open"] .destinations { display: none; }
-  .overview[data-overview-panel="open"] .overview-panel {
-    top: auto; bottom: calc(96px + env(safe-area-inset-bottom));
-    max-height: min(46vh, 340px);
-  }
-  .stand-panel {
-    max-height: min(52vh, 390px);
-    padding: 8px 10px;
-    gap: 5px;
-  }
-  .stand-head h3 { font-size: 13px; }
-  .stand-head .icon-chip { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
-  .stand-sliders { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .stand-slider { gap: 0; }
-  .stand-sliders label { font-size: 10px; }
-  .stand-sliders input[type="range"] { min-height: 22px; margin-bottom: 2px; }
-  .stand-metrics { gap: 4px; }
-  .stand-metric { padding: 5px 7px; }
-  .stand-metric span { font-size: 9.5px; }
-  .stand-metric strong { margin-top: 0; font-size: 12px; }
-  .stand-sun { padding: 6px 8px; }
-  .stand-sun-visual { min-height: 64px; margin: 2px 0; gap: 18px; }
-  .stand-sun-readings { gap: 2px 8px; }
-  .stand-note { padding-top: 5px; font-size: 10px; }
-}
-/* ---- 実暦パネル ---- */
-.ephemeris-date-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
-.ephemeris-date-row input[type="date"] {
-  min-height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px;
-  background: #171f36; color: var(--ink); color-scheme: dark;
-}
-/* 5件のプリセットと注記まで、パネル内スクロールなしで一望できるよう詰める。 */
-#ephemeris-panel { gap: 6px; }
-.ephemeris-events { display: grid; gap: 2px; }
-.ephemeris-events .chip {
-  justify-content: flex-start; min-height: 24px; padding: 2px 7px; font-size: 11px;
-  white-space: normal; text-align: left; line-height: 1.25;
-}
 
-/* ---- 地球から見る望遠鏡 ---- */
-.telescope-hud { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-.telescope-reticle {
-  position: absolute; left: 50%; top: 50%; width: min(62vmin, 430px); aspect-ratio: 1;
-  transform: translate(-50%, -50%); border: 1px solid #ffce9940; border-radius: 50%;
-  pointer-events: none; box-shadow: inset 0 0 90px #05071366;
+/* 衛星一覧・行き先ダイアログ */
+.moon-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.moon-list .chip { border-radius: 11px; min-height: 40px; }
+.warp-dialog { width: min(560px, calc(100vw - 28px)); }
+.warp-current { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.warp-current strong { color: var(--accent); }
+.warp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.warp-next { color: var(--accent-ink); background: linear-gradient(135deg, #ffeec0, #f0bc68); border-color: rgba(255, 232, 185, 0.8); }
+.warp-heading { margin-top: 12px; color: var(--accent); font-size: 11.5px; letter-spacing: .08em; }
+.warp-bodies { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 6px; margin-top: 6px; }
+.warp-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "dot name" "dot distance" "dot light";
+  align-items: center;
+  column-gap: 8px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 11px;
+  background: rgba(16, 22, 38, 0.56);
+  color: var(--ink);
+  text-align: left;
+  line-height: 1.3;
 }
-.telescope-reticle::after {
-  content: ""; position: absolute; inset: 7%; border: 1px dashed #ffce9924; border-radius: 50%;
+.warp-card:hover, .warp-card:focus-visible { border-color: rgba(245, 205, 137, 0.55); background: rgba(245, 205, 137, 0.1); }
+.warp-card.is-current { border-color: var(--accent); }
+.warp-dot {
+  grid-area: dot;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--planet, #8bd8ff);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--planet, #8bd8ff) 55%, transparent);
 }
-.telescope-panel {
-  position: absolute; left: var(--edge); top: max(84px, calc(env(safe-area-inset-top) + 68px));
-  width: min(306px, 42vw); display: flex; flex-direction: column; gap: 8px; padding: 11px 12px;
-  background: var(--panel); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent);
-  border-radius: 12px; pointer-events: auto;
-}
-.telescope-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.telescope-presets .chip { min-height: 34px; padding-inline: 6px; font-size: 11.5px; }
-.telescope-panel select {
-  width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
-  background: #171f36; color: var(--ink);
-}
-.telescope-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-.telescope-metric {
-  display: flex; flex-direction: column; gap: 1px; padding: 5px 7px;
-  border: 1px solid var(--border); border-radius: 7px; background: #131b31; min-width: 0;
-}
-.telescope-metric span { color: var(--muted); font-size: 9.5px; }
-.telescope-metric strong { font-size: 12.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.telescope-badges { display: flex; flex-wrap: wrap; gap: 5px; }
-.telescope-badge {
-  padding: 3px 8px; border-radius: 999px; border: 1px solid #6ce5ff55; color: #6ce5ff; font-size: 10.5px;
-}
-.telescope-badge.is-reverse { border-color: #ff8a7a88; color: #ff9a8a; }
-.telescope-warn { border-color: #ffbe6b88; color: #ffbe6b; }
-.telescope-date { color: var(--muted); font-size: 10.5px; }
-#telescope-back { align-self: stretch; min-height: 34px; }
-.telescope-diagrams {
-  position: absolute; right: var(--edge); bottom: 98px;
-  display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
-}
-.telescope-minimap {
-  width: 150px; height: 150px; background: #0d1426cc; border: 1px solid var(--border); border-radius: 12px;
-}
-.telescope-track-wrap {
-  width: 150px; padding: 4px; background: #0d1426cc; border: 1px solid var(--border); border-radius: 10px;
-  display: flex; flex-direction: column; gap: 2px;
-}
-.telescope-track { width: 100%; height: 78px; }
-.telescope-track-note { color: var(--muted); font-size: 9px; text-align: center; }
-.mm-orbit { fill: none; stroke: #8fa6e355; stroke-width: 1; stroke-dasharray: 2 4; }
-.mm-target-orbit { stroke: #ffce9955; }
-.mm-light { stroke: #ffce9988; stroke-width: 1.2; }
-.mm-sight { stroke: #6ce5ff99; stroke-width: 1.2; stroke-dasharray: 4 3; }
-.mm-sun { fill: #ffcf6e; }
-.mm-earth { fill: #75b5ff; }
-.mm-target { fill: #ec936f; }
-.track-line { fill: none; stroke: #6ce5ff; stroke-width: 1.4; }
-.track-line.is-reverse { stroke: #ff8a7a; }
-.track-now { fill: #fff6d6; stroke: #ffce99; stroke-width: 1.5; }
-.mission[data-mode="telescope"] .view-actions,
-.mission[data-mode="telescope"] .look-hint,
-.mission[data-mode="telescope"] .compare-note,
-.mission[data-mode="telescope"] .sky-note { display: none; }
-
-/* スマホ: 6チップを3列2行に収め、図と重ならない高さを確保する。 */
-@media (max-width: 760px) {
-  .overview-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-  .overview-tools .chip { width: 100%; padding-inline: 4px; }
-  /* 小天体ボタンを含むヒーローの下端と重ならない高さまで図を下げる。 */
-  .chart-shell { inset: max(302px, calc(env(safe-area-inset-top) + 290px)) 7px calc(281px + env(safe-area-inset-bottom)) 7px; }
-  .telescope-reticle { top: 50%; width: min(66vw, 280px); }
-  #telescope-panel {
-    left: var(--edge); right: var(--edge); width: auto; top: auto;
-    bottom: calc(94px + env(safe-area-inset-bottom)); max-height: 36vh; overflow-y: auto;
-    padding: 9px 10px; gap: 6px;
-  }
-  .telescope-presets .chip { min-height: 32px; font-size: 11px; }
-  .telescope-metric { padding: 4px 6px; }
-  .telescope-metric span { font-size: 9px; }
-  .telescope-metric strong { font-size: 11.5px; }
-  .telescope-diagrams { right: 10px; top: max(64px, calc(env(safe-area-inset-top) + 52px)); bottom: auto; }
-  .telescope-minimap { width: 92px; height: 92px; }
-  .telescope-track-wrap { display: none !important; }
-  .telescope-date { display: none; }
-}
-
-/* ---- 小天体レイヤー ---- */
-.hero-extra-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.hero-extra-actions .chip { margin-top: 0; min-height: 38px; padding-inline: 11px; font-size: 12.5px; }
-.chip-wide { width: 100%; justify-content: center; }
-.small-bodies-panel .sb-toggles,
-.small-bodies-panel .sb-targets {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
-}
-.small-bodies-panel .sb-toggles .chip,
-.small-bodies-panel .sb-targets .chip { min-height: 32px; padding-inline: 4px; font-size: 11px; }
-.sb-gold {
-  color: #2b1a02; border-color: #ffe2a3cc;
-  background: linear-gradient(135deg, #ffeec0 0%, #ffd070 46%, #f6b73f 100%);
-  box-shadow: 0 0 0 1px #ffe9b055, 0 8px 22px -12px #ffc75fa8;
-  font-size: 12px; letter-spacing: .03em;
-}
-.sb-gold:hover { border-color: #fff2c9; }
-/* 小天体の点とラベル。図の上に控えめに重ねる。 */
-.small-bodies-layer { pointer-events: none; }
-.small-bodies-layer text { font-size: 10px; font-weight: 700; letter-spacing: .02em; }
+.warp-card strong { grid-area: name; font-size: 12.5px; }
+.warp-distance { grid-area: distance; color: var(--ink); font-size: 10.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.warp-light { grid-area: light; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.warp-note { margin-top: 10px; color: var(--muted); font-size: 10.5px; }
 
 /* トップバーの撮影・ミッション */
 .topbar-actions { flex-wrap: nowrap; }
-.snapshot-btn svg { width: 17px; height: 17px; flex: none; }
-.snapshot-btn span { font-size: 12.5px; }
-.mission-open { gap: 7px; }
+.snapshot-btn svg { width: 15px; height: 15px; flex: none; }
+.snapshot-btn span { font-size: 12px; }
+.mission-open { gap: 6px; }
 .mission-badge {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 34px;
-  padding: 1px 6px; border-radius: 999px; background: #ffce9922; border: 1px solid #ffce9955;
-  color: var(--accent); font-size: 10.5px; font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(245, 205, 137, 0.14);
+  border: 1px solid rgba(245, 205, 137, 0.35);
+  color: var(--accent);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ---- 探査ミッション帳 ---- */
+/* 探査ミッション帳 */
 .mission-dialog { display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
 .mission-dialog:not([open]) { display: none; }
-.mission-summary { display: grid; gap: 6px; padding: 10px 12px; background: #171f36; border-radius: 10px; }
+.mission-summary {
+  display: grid;
+  gap: 6px;
+  padding: 11px 13px;
+  background: rgba(16, 22, 38, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+}
 .mission-rank-box { display: grid; gap: 4px; }
-.mission-rank { color: var(--accent); font-size: 15px; font-weight: 700; letter-spacing: .04em; }
-.mission-progress-text { color: var(--muted); font-size: 11.5px; }
-.mission-progress { height: 6px; border-radius: 999px; background: #0b1122; overflow: hidden; }
+.mission-rank { color: var(--accent); font-family: var(--serif); font-size: 16px; font-weight: 600; letter-spacing: .05em; }
+.mission-progress-text { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.mission-progress { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .mission-progress i {
-  display: block; height: 100%; width: 0; border-radius: inherit;
-  background: linear-gradient(90deg, #ffe0a8, #ffc75a); transition: width .45s ease;
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--ice));
+  transition: width .45s ease;
 }
 .mission-visit-summary { color: var(--muted); font-size: 11px; }
 .mission-list {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  display: grid; gap: 8px; padding-inline-end: 3px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: grid;
+  gap: 8px;
+  padding-inline-end: 3px;
 }
 .mission-card {
-  display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px;
-  border: 1px solid var(--border); background: #131b31;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(14, 20, 36, 0.52);
 }
-.mission-card.is-done { border-color: #ffce9955; background: #1c2030; }
+.mission-card.is-done { border-color: rgba(245, 205, 137, 0.42); background: rgba(245, 205, 137, 0.08); }
 .mission-card-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.mission-card-head h3 { font-size: 13.5px; letter-spacing: .02em; }
-.mission-cat { flex: none; color: var(--muted); font-size: 10.5px; }
+.mission-card-head h3 { font-size: 13px; letter-spacing: .02em; }
+.mission-cat { flex: none; color: var(--muted); font-size: 10px; }
 .mission-stamp {
-  flex: none; padding: 1px 8px; border-radius: 999px; color: #2b1a02; background: var(--accent);
-  font-size: 10.5px; font-weight: 700; letter-spacing: .05em;
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: var(--accent-ink);
+  background: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
 }
 .mission-card p { color: var(--muted); font-size: 11.5px; margin: 0; }
-.mission-hint { color: #d9c9a8; }
-.mission-go { justify-self: start; min-height: 34px; padding-inline: 11px; font-size: 11.5px; margin-top: 2px; }
+.mission-hint { color: #e2cfa8; }
+.mission-go { justify-self: start; min-height: 32px; padding-inline: 11px; font-size: 11px; margin-top: 2px; }
 .mission-note { flex: none; color: var(--muted); font-size: 10.5px; }
+
 .mission-toast {
-  position: fixed; z-index: 40; top: max(18px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-  max-width: min(520px, calc(100vw - 28px)); padding: 9px 16px; border-radius: 10px;
-  background: #1c2030f2; border: 1px solid #ffce9988; color: var(--accent);
-  font-size: 12.5px; font-weight: 700; text-align: center; pointer-events: none;
-  box-shadow: 0 12px 34px #0008;
+  position: fixed;
+  z-index: 40;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(520px, calc(100vw - 28px));
+  padding: 9px 18px;
+  border-radius: 999px;
+  border-color: rgba(245, 205, 137, 0.55);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
 }
 .mission-toast.is-open { animation: mission-toast-in .35s ease; }
 @keyframes mission-toast-in {
@@ -901,47 +1596,193 @@
   100% { opacity: 0; }
 }
 
-@media (min-width: 761px) {
-  .hero-extra-actions { width: min(312px, calc(100vw - 32px)); }
-  .hero-extra-actions .chip { min-height: 34px; padding-inline: 6px; font-size: 12px; }
+/* 繊細なダークスクロールバー */
+.solar-app ::-webkit-scrollbar { width: 5px; height: 5px; }
+.solar-app ::-webkit-scrollbar-track { background: transparent; }
+.solar-app ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+.solar-app ::-webkit-scrollbar-thumb:hover { background: rgba(245, 205, 137, 0.42); }
+
+/* 中幅画面（タブレット・狭めPC）でのテレメトリ整理 */
+@media (max-width: 1080px) {
+  .hud-telemetry div:nth-child(4) { display: none; }
+  .hud-telemetry { gap: 10px; padding: 4px 11px; }
 }
+@media (max-width: 900px) {
+  .hud-telemetry { display: none; }
+}
+
+/* スマホ・モバイル（<= 760px） */
 @media (max-width: 760px) {
-  .topbar { gap: 6px; }
+  .topbar { top: max(10px, env(safe-area-inset-top)); gap: 6px; }
+  .home-link b { font-size: 16px; }
+  .home-link small { display: none; }
+  .emblem { width: 28px; height: 28px; }
+  .emblem svg { width: 24px; height: 24px; }
   .top-actions.topbar-actions { gap: 5px; flex-wrap: nowrap; }
-  .topbar-actions .chip { min-height: 36px; min-width: 36px; padding-inline: 7px; font-size: 10.5px; }
-  .topbar-actions .icon-chip { width: 36px; padding: 0; }
-  .snapshot-btn { padding-inline: 7px; gap: 4px; }
-  .snapshot-btn svg { width: 15px; height: 15px; }
-  .snapshot-btn span { font-size: 10.5px; }
-  .mission-open { gap: 4px; }
-  .mission-badge { min-width: 30px; padding: 0 4px; font-size: 9.5px; }
-  .hero-extra-actions { margin-top: 5px; }
-  .hero-extra-actions .chip { width: 100%; min-height: 34px; font-size: 10.5px; padding-inline: 7px; }
-  .small-bodies-panel .sb-toggles .chip,
-  .small-bodies-panel .sb-targets .chip { font-size: 10px; min-height: 30px; }
-  .mission-dialog { max-height: calc(100% - 26px); }
-  .mission-card { padding: 8px 10px; }
-  .mission-card-head h3 { font-size: 12.5px; }
-}
-@media (max-width: 380px) {
+  .topbar-actions .chip { min-height: 34px; min-width: 34px; padding-inline: 9px; font-size: 11px; }
+  .topbar-actions .icon-chip { width: 34px; padding: 0; }
   .snapshot-btn span { display: none; }
-  .mission-open { font-size: 10px; }
+  .snapshot-btn { width: 34px; padding: 0; }
+  .mission-open { gap: 4px; padding-inline: 8px; }
+  .mission-badge { min-width: 28px; padding: 0 4px; font-size: 9.5px; }
+
+  .popover-panel {
+    position: fixed;
+    top: max(54px, calc(env(safe-area-inset-top) + 46px));
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: min(70dvh, 480px);
+  }
+  .overview-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .overview-tools .chip { width: 100%; padding-inline: 4px; font-size: 11px; }
+
+  .look-hint { top: max(54px, calc(env(safe-area-inset-top) + 44px)); font-size: 9.5px; letter-spacing: .08em; }
+  .compare-note { top: max(76px, calc(env(safe-area-inset-top) + 66px)); font-size: 10px; max-width: calc(100% - 20px); }
+  .compare-bar { top: max(100px, calc(env(safe-area-inset-top) + 90px)); }
+  .compare-bar select { min-height: 30px; font-size: 11.5px; }
+
+  .hero { top: max(58px, calc(env(safe-area-inset-top) + 48px)); right: var(--edge); }
+  .hero h1 { font-size: clamp(22px, 6vw, 32px); margin: 4px 0 0; }
+  .hero-copy { display: none; }
+  .chart-shell { inset: max(112px, calc(env(safe-area-inset-top) + 102px)) 6px calc(86px + env(safe-area-inset-bottom)) 6px; }
+  .chart-caption { font-size: 9.5px; }
+
+  .overview-panel {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    top: auto;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    max-height: min(44dvh, 320px);
+    padding: 10px 11px;
+    gap: 7px;
+  }
+
+  .radar {
+    left: 14px;
+    right: 14px;
+    max-width: none;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+  .radar h2 { font-size: 24px; }
+  .radar p:not(.eyebrow) { font-size: 11px; }
+  .inspect-pill { min-height: 32px; padding: 0 11px; font-size: 11px; }
+
+  .deck {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    inset-inline: 10px;
+  }
+  .deck-readout { display: none; }
+  .hud-dock { max-width: 100%; }
+  .dock-btn { min-height: 34px; padding: 0 11px; font-size: 11.5px; }
+  .dock-icon { width: 30px; height: 30px; }
+
+  .destinations.explore-drawer {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    width: calc(100vw - 20px);
+    max-height: min(68dvh, 520px);
+    padding: 12px;
+  }
+  .destination-list button, .drawer-small-list button { min-height: 52px; padding: 6px 4px; gap: 2px; }
+  .destination-list button small { display: none; }
+
+  /* スマホの観察メモは下引き出しシート（上半分で天体を見ながら読める） */
+  #learn-dialog.dossier-panel {
+    top: auto;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 10px;
+    width: auto;
+    height: auto;
+    max-height: 62dvh;
+    border-radius: 20px 20px 16px 16px;
+    padding: 14px 15px;
+    animation: dossier-in-bottom .26s cubic-bezier(.22, 1, .36, 1);
+  }
+  @keyframes dossier-in-bottom {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .interior-panel, .stand-panel {
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: min(44dvh, 330px);
+    padding: 10px 12px;
+    gap: 7px;
+  }
+  .interior-layers { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .interior-layers::-webkit-scrollbar { display: none; }
+  .mission[data-interior="on"] .radar { display: none; }
+  .mission[data-stand="on"] .radar { display: none; }
+  .mission[data-stand="on"] .view-actions { flex-wrap: nowrap; overflow-x: auto; }
+
+  .guide-label { font-size: 10px; padding: 1px 6px; }
+  .landmark-pin { width: 30px; height: 30px; min-width: 30px; }
+  .landmark-card {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    top: max(68px, calc(env(safe-area-inset-top) + 58px));
+    max-height: 32dvh;
+    overflow-y: auto;
+    padding: 10px 12px;
+  }
+  .flight-hud { top: max(56px, calc(env(safe-area-inset-top) + 48px)); width: calc(100% - 24px); padding: 8px 11px; }
+  .tour-banner { top: max(56px, calc(env(safe-area-inset-top) + 48px)); left: 12px; right: 12px; transform: none; justify-content: space-between; }
+  .warp-bodies { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .warp-quick { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .warp-quick .chip { width: 100%; }
+
+  .telescope-reticle { top: 44%; width: min(64vw, 270px); }
+  #telescope-panel {
+    left: var(--edge);
+    right: var(--edge);
+    width: auto;
+    top: auto;
+    bottom: calc(94px + env(safe-area-inset-bottom));
+    max-height: 36vh;
+    overflow-y: auto;
+    padding: 9px 10px;
+    gap: 6px;
+  }
+  .telescope-diagrams { right: 10px; top: max(58px, calc(env(safe-area-inset-top) + 48px)); bottom: auto; }
+  .telescope-minimap { width: 92px; height: 92px; }
+  .telescope-track-wrap { display: none !important; }
+  .telescope-date { display: none; }
 }
+
+/* スマホ縦画面: 体感パネルをコンパクトにし、体重・年齢を2列へ並べる。 */
+@media (max-width: 720px) {
+  .stand-sliders { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stand-slider { gap: 0; }
+  .stand-sliders label { font-size: 10px; }
+  .stand-metrics { gap: 5px; }
+  .stand-metric { padding: 5px 7px; }
+  .stand-sun-visual { min-height: 56px; margin: 2px 0; gap: 18px; }
+}
+
+@media (max-width: 400px) {
+  #tools-open span:first-of-type { display: none; }
+  .dock-btn { padding: 0 9px; font-size: 11px; }
+  #learn-dialog .dialog-end .chip { flex: 1 1 100%; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mission-progress i { transition: none; }
-  .mission-toast.is-open { animation: none; }
-  .snapshot-flash.is-on { animation: none; opacity: 0; }
+  .screen-shade::before,
+  .topbar, .overview, .radar, .deck, .look-hint, .compare-note, .compare-bar,
+  .interior-panel, .stand-panel, .landmark-card, .flight-hud, .tour-banner,
+  .destinations.explore-drawer, .mission-progress i { transition: none; }
+  .geocentric-speed.is-cta { animation: none; }
+  .geocentric-speed.is-cta::after { animation: none; opacity: 0; }
+  .mission-toast.is-open, .snapshot-flash.is-on, #learn-dialog.dossier-panel { animation: none; }
 }
-
-/* PC: 小天体パネルを少し詰め、注記と OFF ボタンまでスクロールなしで収める。 */
-@media (min-width: 761px) {
-  #small-bodies-panel { gap: 3px; padding: 7px 9px; }
-  #small-bodies-panel .overview-panel-head h3 { font-size: 12.5px; }
-  #small-bodies-panel .sb-toggles .chip,
-  #small-bodies-panel .sb-targets .chip { min-height: 28px; font-size: 10.5px; }
-  #small-bodies-panel .sb-gold { min-height: 29px; font-size: 11.5px; }
-  #small-bodies-panel .overview-readout { font-size: 10.5px; }
-  #small-bodies-panel .overview-note { font-size: 9.5px; line-height: 1.4; }
-  #small-bodies-panel #sb-off { min-height: 28px; font-size: 10.5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .flight-bar i { transition: width .14s linear; }
 }
-

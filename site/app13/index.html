@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="description" content="太陽系を実縮尺で見渡し、太陽と8つの惑星の姿や動きを観察する3D科学学習ツール。">
-  <meta name="theme-color" content="#080b18">
-  <title>星巡り — 幻想太陽系</title>
+  <meta name="description" content="太陽系を実縮尺で見渡し、太陽と8つの惑星・衛星の姿や動きを観察する3D科学学習ツール。">
+  <meta name="theme-color" content="#03050a">
+  <title>星巡り — 太陽系アトラス</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./app.css?v=20261206-interplanetary">
   <script type="importmap">
@@ -20,54 +20,112 @@
     <div id="sky-markers" class="sky-markers"></div>
     <div class="screen-shade" aria-hidden="true"></div>
     <svg id="orbit-chart" role="img" aria-label="太陽と8惑星を地球の公転面の真上から表示。点は天体の位置を示す目印です。"></svg>
+
     <header class="topbar">
-      <a class="home-link" href="../" aria-label="学習ツール ポータルへ">
-        <span class="emblem" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="7"/><ellipse cx="16" cy="16" rx="14" ry="5" transform="rotate(-33 16 16)"/><circle cx="25" cy="8" r="2" class="emblem-dot"/></svg></span>
-        <span><b>星巡り</b><small>SOLAR EXPLORER</small></span>
-      </a>
+      <div class="brand-cluster">
+        <a class="home-link" href="../" aria-label="学習ツール ポータルへ">
+          <span class="emblem" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="7"/><ellipse cx="16" cy="16" rx="14" ry="5" transform="rotate(-33 16 16)"/><circle cx="25" cy="8" r="2" class="emblem-dot"/></svg></span>
+          <span><b>星巡り</b><small>SOLAR SYSTEM ATLAS</small></span>
+        </a>
+        <dl id="hud-telemetry" class="hud-telemetry" aria-label="観測テレメトリ">
+          <div><dt>太陽距離</dt><dd id="telem-sun">—</dd></div>
+          <div><dt>光の時間</dt><dd id="telem-light">—</dd></div>
+          <div><dt>視点距離</dt><dd id="telem-cam">—</dd></div>
+          <div><dt>経過・暦</dt><dd id="telem-date">0 日目</dd></div>
+        </dl>
+      </div>
+
       <div class="top-actions topbar-actions">
-        <button id="snapshot-btn" class="chip snapshot-btn" type="button" aria-label="観測スナップショットを撮影">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h3l1.4-2h7.2L17 8h3v11H4V8Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="13" r="3.4" stroke="currentColor" stroke-width="1.6"/></svg>
+        <div class="tools-anchor">
+          <button id="tools-open" class="chip glass" type="button" aria-expanded="false" aria-controls="tools-popover">
+            <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 2.2 14 5.5 8 8.8 2 5.5 8 2.2Z"/><path d="M2 8.5 8 11.8 14 8.5"/><path d="M2 11.2 8 14.5 14 11.2"/></svg>
+            <span>観測ツール</span>
+            <span id="tools-dot" class="tools-dot" hidden></span>
+          </button>
+
+          <div id="tools-popover" class="popover-panel glass" hidden aria-label="観測ツールと表示設定">
+            <div class="pop-section pop-overview-only">
+              <div class="pop-heading">太陽系ビュー</div>
+              <div class="hero-primary-actions">
+                <button id="inner-zoom" class="chip" type="button" aria-pressed="true">全軌道を表示</button>
+                <button id="geocentric-toggle" class="chip" type="button" aria-pressed="false">地球中心</button>
+              </div>
+              <div id="overview-tools" class="overview-tools" role="group" aria-label="真上ビューの観測ツール">
+                <button id="pulse-toggle" class="chip" type="button" aria-pressed="false">光速パルス</button>
+                <button id="travel-toggle" class="chip" type="button" aria-pressed="false">移動時間</button>
+                <button id="tilt-toggle" class="chip" type="button" aria-pressed="false">3D斜め</button>
+                <button id="kepler-toggle" class="chip" type="button" aria-pressed="false">面積速度</button>
+                <button id="ephemeris-toggle" class="chip" type="button" aria-pressed="false">実暦</button>
+                <button id="telescope-toggle" class="chip" type="button" aria-pressed="false">望遠鏡</button>
+              </div>
+              <div class="hero-extra-actions">
+                <button id="small-bodies-toggle" class="chip chip-wide" type="button" aria-pressed="false">準惑星・小惑星帯・ハレー彗星</button>
+              </div>
+            </div>
+
+            <div class="pop-section pop-follow-only">
+              <div class="pop-heading">接近観察</div>
+              <div class="view-actions">
+                <button id="guide-toggle" class="chip" type="button" aria-pressed="false" hidden>物理ガイド</button>
+                <button id="landmark-toggle" class="chip" type="button" aria-pressed="false" hidden>名所ピン</button>
+                <button id="stand-toggle" class="chip" type="button" aria-pressed="false" hidden>立ったら体感</button>
+                <button id="interior-toggle" class="chip" type="button" aria-pressed="false" hidden>内部を見る</button>
+                <button id="compare-earth" class="chip compare-chip" type="button" aria-pressed="false" hidden>地球と比較</button>
+                <button id="sky-markers-toggle" class="chip" type="button" aria-pressed="false" hidden>夜空の星</button>
+                <button id="overview-back" class="chip overview-back" type="button" hidden><span aria-hidden="true">◎</span> 真上から見る</button>
+              </div>
+            </div>
+
+            <div class="pop-divider"></div>
+
+            <div class="pop-section">
+              <div class="pop-heading">時間の進行</div>
+              <div class="deck-controls">
+                <div class="time-controls">
+                  <button id="pause" class="chip icon-chip" type="button" aria-label="時間を一時停止" aria-pressed="false" disabled><span aria-hidden="true">Ⅱ</span></button>
+                  <label class="sr-only" for="time-rate">時間の速さ</label>
+                  <select id="time-rate" class="chip" disabled>
+                    <option value="0.000011574">実時間（1秒/秒）</option>
+                    <option value="0.002" selected>0.002 日/秒（約3分/秒）</option>
+                    <option value="0.01">0.01 日/秒（約14分/秒）</option>
+                    <option value="0.05">0.05 日/秒</option>
+                    <option value="1">1 日/秒</option>
+                    <option value="20">20 日/秒</option>
+                    <option value="100">100 日/秒</option>
+                  </select>
+                </div>
+              </div>
+              <p id="elapsed-days" class="deck-hint">経過 0 日</p>
+            </div>
+          </div>
+        </div>
+
+        <button id="snapshot-btn" class="chip glass snapshot-btn" type="button" aria-label="観測スナップショットを撮影">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h3l1.4-2h7.2L17 8h3v11H4V8Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="13" r="3.4" stroke="currentColor" stroke-width="1.6"/></svg>
           <span>撮影</span>
         </button>
-        <button id="mission-open" class="chip mission-open" type="button" aria-haspopup="dialog">ミッション<span id="mission-badge" class="mission-badge">0/10</span></button>
-        <button id="help-open" class="chip icon-chip" type="button" aria-label="観察方法とモデルの説明">?</button>
+        <button id="mission-open" class="chip glass mission-open" type="button" aria-haspopup="dialog">ミッション<span id="mission-badge" class="mission-badge">0/10</span></button>
+        <button id="hud-hide" class="chip glass icon-chip" type="button" aria-label="操作を隠して宇宙だけを見る" title="HUDを隠す (H)">
+          <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M1.5 8C3 4.8 5.3 3.2 8 3.2S13 4.8 14.5 8C13 11.2 10.7 12.8 8 12.8S3 11.2 1.5 8Z"/><circle cx="8" cy="8" r="2.1"/></svg>
+        </button>
+        <button id="help-open" class="chip glass icon-chip" type="button" aria-label="観察方法とモデルの説明">?</button>
       </div>
     </header>
 
+    <button id="hud-restore" class="hud-restore glass" type="button" hidden>操作を表示</button>
+
     <section id="overview" class="overview" aria-labelledby="hero-title">
       <div class="hero">
-        <p class="eyebrow"><span></span> 実縮尺の太陽系</p>
-        <h1 id="hero-title" tabindex="-1">太陽系を<br>真上から</h1>
-        <p class="hero-copy">軌道の広がりを見渡し、<br>気になる天体に近づいてみよう。</p>
-        <div class="hero-primary-actions">
-          <button id="inner-zoom" class="chip" type="button" aria-pressed="true">全軌道を表示</button>
-          <button id="geocentric-toggle" class="chip" type="button" aria-pressed="false">地球中心</button>
-        </div>
-        <div id="overview-tools" class="overview-tools" role="group" aria-label="真上ビューの観測ツール">
-          <button id="pulse-toggle" class="chip" type="button" aria-pressed="false">光速パルス</button>
-          <button id="travel-toggle" class="chip" type="button" aria-pressed="false">移動時間</button>
-          <button id="tilt-toggle" class="chip" type="button" aria-pressed="false">3D斜め</button>
-          <button id="kepler-toggle" class="chip" type="button" aria-pressed="false">面積速度</button>
-          <button id="ephemeris-toggle" class="chip" type="button" aria-pressed="false">実暦</button>
-          <button id="telescope-toggle" class="chip" type="button" aria-pressed="false">望遠鏡</button>
-        </div>
-        <div class="hero-extra-actions">
-          <button id="small-bodies-toggle" class="chip chip-wide" type="button" aria-pressed="false">準惑星・小惑星帯・ハレー彗星</button>
-        </div>
+        <p class="eyebrow"><span></span> <b id="hero-eyebrow">実縮尺の太陽系</b></p>
+        <h1 id="hero-title" tabindex="-1">太陽系を真上から</h1>
+        <p class="hero-copy">ドラッグで自由に角度変更 · スクロール / ピンチで拡大縮小</p>
       </div>
       <div class="chart-shell">
         <p class="chart-caption"><span aria-hidden="true">⊕</span> 地球の公転面の真上 <b>·</b> 軌道は実際の距離比、点は実寸ではありません</p>
         <div id="chart-frame" class="chart-frame" aria-hidden="true"></div>
       </div>
-      <nav id="destinations" class="destinations" aria-labelledby="destination-title">
-        <div class="destination-head"><h2 id="destination-title">観察する天体を選ぶ</h2><span id="visited-count" aria-label="観察した天体の数">00 / 09</span></div>
-        <div id="destination-list" class="destination-list"></div>
-        <p id="load-status" class="loading" role="status">接近ビューを準備中…</p>
-        <noscript><p class="loading">表示には JavaScript が必要です。</p></noscript>
-      </nav>
 
-      <section id="pulse-panel" class="overview-panel" aria-label="光速パルス" hidden>
+      <section id="pulse-panel" class="overview-panel glass" aria-label="光速パルス" hidden>
         <div class="overview-panel-head">
           <h3>光速パルス</h3>
           <button class="chip icon-chip" type="button" data-close aria-label="光速パルスを閉じる">×</button>
@@ -82,7 +140,7 @@
         <button id="pulse-restart" class="chip" type="button">再発射</button>
       </section>
 
-      <section id="travel-panel" class="overview-panel" aria-label="移動時間" hidden>
+      <section id="travel-panel" class="overview-panel glass" aria-label="移動時間" hidden>
         <div class="overview-panel-head">
           <h3>移動時間</h3>
           <button class="chip icon-chip" type="button" data-close aria-label="移動時間を閉じる">×</button>
@@ -98,7 +156,7 @@
         <dl id="travel-rows" class="travel-rows"></dl>
       </section>
 
-      <section id="tilt-panel" class="overview-panel" aria-label="3D斜め" hidden>
+      <section id="tilt-panel" class="overview-panel glass" aria-label="3D斜め" hidden>
         <div class="overview-panel-head">
           <h3>3D斜め</h3>
           <button class="chip icon-chip" type="button" data-close aria-label="3D斜めを閉じる">×</button>
@@ -108,7 +166,7 @@
         <button id="tilt-reset" class="chip" type="button">真上に戻す</button>
       </section>
 
-      <section id="kepler-panel" class="overview-panel" aria-label="面積速度" hidden>
+      <section id="kepler-panel" class="overview-panel glass" aria-label="面積速度" hidden>
         <div class="overview-panel-head">
           <h3>面積速度</h3>
           <button class="chip icon-chip" type="button" data-close aria-label="面積速度を閉じる">×</button>
@@ -136,7 +194,7 @@
         <div id="kepler-compare" class="kepler-compare"></div>
       </section>
 
-      <section id="ephemeris-panel" class="overview-panel" aria-label="実暦" hidden>
+      <section id="ephemeris-panel" class="overview-panel glass" aria-label="実暦" hidden>
         <div class="overview-panel-head">
           <h3>実暦</h3>
           <button class="chip icon-chip" type="button" data-close aria-label="実暦を閉じる">×</button>
@@ -151,7 +209,7 @@
         <p class="overview-note">NASA/JPL 平均軌道要素（1800〜2050年）による近似位置</p>
       </section>
 
-      <section id="geocentric-panel" class="overview-panel" aria-label="地球中心（天動説視点）" hidden>
+      <section id="geocentric-panel" class="overview-panel glass" aria-label="地球中心（天動説視点）" hidden>
         <div class="overview-panel-head">
           <h3>地球中心（天動説視点）</h3>
           <button id="geocentric-close" class="chip icon-chip" type="button" data-close aria-label="地球中心を閉じる">×</button>
@@ -167,7 +225,7 @@
         <p class="overview-note">現代の軌道計算を地球基準へ座標変換した軌跡です</p>
       </section>
 
-      <section id="small-bodies-panel" class="overview-panel small-bodies-panel" aria-label="準惑星・小惑星帯・ハレー彗星" hidden>
+      <section id="small-bodies-panel" class="overview-panel glass small-bodies-panel" aria-label="準惑星・小惑星帯・ハレー彗星" hidden>
         <div class="overview-panel-head">
           <h3>準惑星・小惑星帯・ハレー彗星</h3>
           <button class="chip icon-chip" type="button" data-close aria-label="小天体パネルを閉じる">×</button>
@@ -189,12 +247,56 @@
       </section>
     </section>
 
-    <p class="sky-note"><span></span> 星雲は演出上の遠景</p>
+    <nav id="destinations" class="destinations explore-drawer glass" aria-labelledby="destination-title" data-open="false">
+      <div class="destination-head">
+        <div>
+          <p class="eyebrow">SOLAR SYSTEM</p>
+          <h2 id="destination-title">星を選ぶ</h2>
+          <p class="drawer-sub">現在地 <strong id="drawer-current">太陽系</strong></p>
+        </div>
+        <div class="destination-head-right">
+          <span id="visited-count" aria-label="観察した天体の数">00 / 09</span>
+          <button id="destinations-close" class="chip icon-chip" type="button" aria-label="星の一覧を閉じる">×</button>
+        </div>
+      </div>
+      <div class="drawer-scroll">
+        <section id="drawer-moons-sec" class="drawer-section" hidden>
+          <h3 id="drawer-moons-title" class="drawer-heading">衛星</h3>
+          <div id="drawer-moon-list" class="drawer-moon-list"></div>
+        </section>
+        <section class="drawer-section">
+          <h3 class="drawer-heading">太陽と8惑星</h3>
+          <div id="destination-list" class="destination-list"></div>
+        </section>
+        <section class="drawer-section">
+          <h3 class="drawer-heading">準惑星・彗星</h3>
+          <div id="drawer-small-list" class="drawer-small-list"></div>
+        </section>
+        <p id="drawer-flight-note" class="drawer-note" hidden>距離は今の位置からの実距離、時間は光が届くまでのおおよその時間です。</p>
+      </div>
+      <div class="drawer-footer">
+        <button id="drawer-next-btn" class="chip drawer-next" type="button">次の星へ</button>
+        <button id="drawer-tour-btn" class="chip" type="button" aria-pressed="false">▶ グランドツアー</button>
+      </div>
+      <p id="load-status" class="loading" role="status">接近ビューを準備中…</p>
+      <noscript><p class="loading">表示には JavaScript が必要です。</p></noscript>
+    </nav>
+
     <section id="radar" class="radar" aria-labelledby="radar-title" hidden>
-      <div><p id="radar-title" class="eyebrow">接近観察</p><h2 id="radar-name"></h2><p id="radar-task"></p></div>
-      <button id="inspect" class="primary" type="button">観察メモ <span aria-hidden="true">↗</span></button>
+      <div class="radar-meta">
+        <p id="radar-title" class="eyebrow"><span></span> 接近観察</p>
+        <div class="radar-title-row">
+          <h2 id="radar-name"></h2>
+          <button id="inspect" class="inspect-pill glass" type="button">
+            <span>観察メモ</span>
+            <svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v1.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <p id="radar-task"></p>
+      </div>
     </section>
-    <section id="interior-panel" class="interior-panel" aria-labelledby="interior-heading" hidden>
+
+    <section id="interior-panel" class="interior-panel glass" aria-labelledby="interior-heading" hidden>
       <div class="interior-head">
         <h3 id="interior-heading">内部構造</h3>
         <span class="interior-badge">推定モデル</span>
@@ -203,7 +305,8 @@
       <div id="interior-detail" class="interior-detail"></div>
       <p id="interior-note" class="interior-note"></p>
     </section>
-    <section id="stand-panel" class="stand-panel" aria-label="もしこの星に立ったら" hidden>
+
+    <section id="stand-panel" class="stand-panel glass" aria-label="もしこの星に立ったら" hidden>
       <div class="stand-head">
         <div><p class="eyebrow">もしこの星に立ったら</p><h3 id="stand-name"></h3></div>
         <button id="stand-close" class="chip icon-chip" type="button" aria-label="体感パネルを閉じる">×</button>
@@ -244,35 +347,24 @@
       </div>
       <p id="stand-note" class="stand-note" hidden></p>
     </section>
-    <div class="view-actions">
-      <button id="moon-open" class="chip" type="button" hidden>衛星</button>
-      <button id="parent-back" class="chip" type="button" hidden></button>
-      <button id="guide-toggle" class="chip" type="button" aria-pressed="false" hidden>物理ガイド</button>
-      <button id="landmark-toggle" class="chip" type="button" aria-pressed="false" hidden>名所ピン</button>
-      <button id="stand-toggle" class="chip" type="button" aria-pressed="false" hidden>立ったら体感</button>
-      <button id="interior-toggle" class="chip" type="button" aria-pressed="false" hidden>内部を見る</button>
-      <button id="compare-earth" class="chip compare-chip" type="button" aria-pressed="false" hidden>地球と比較</button>
-      <button id="sky-markers-toggle" class="chip" type="button" aria-pressed="false" hidden>夜空の星</button>
-      <button id="warp-open" class="chip" type="button" hidden>別の星へ</button>
-      <button id="overview-back" class="chip overview-back" type="button" hidden><span aria-hidden="true">◎</span> 真上から見る</button>
-    </div>
-    <p id="look-hint" class="look-hint">ドラッグで見回す</p>
-    <section id="flight-hud" class="flight-hud" aria-label="星間フライトの航路" hidden>
+
+    <p id="look-hint" class="look-hint">ドラッグで回転 · スクロール / ピンチで拡大縮小</p>
+    <section id="flight-hud" class="flight-hud glass" aria-label="星間フライトの航路" hidden>
       <div class="flight-hud-head"><strong id="flight-route"></strong><span id="flight-phase" class="flight-phase"></span></div>
       <div class="flight-bar" role="presentation"><i id="flight-bar-fill"></i></div>
       <div class="flight-hud-foot"><span id="flight-distance"></span><span id="flight-light"></span></div>
     </section>
-    <section id="tour-banner" class="tour-banner" aria-label="自動グランドツアー" hidden>
+    <section id="tour-banner" class="tour-banner glass" aria-label="自動グランドツアー" hidden>
       <span id="tour-text" class="tour-text"></span>
       <button id="tour-next" class="chip" type="button">次の星へ</button>
       <button id="tour-stop" class="chip" type="button">停止</button>
     </section>
     <p id="compare-note" class="compare-note" hidden></p>
-    <div id="compare-bar" class="compare-bar" hidden>
+    <div id="compare-bar" class="compare-bar glass" hidden>
       <label class="sr-only" for="compare-select">比較する天体</label>
       <select id="compare-select" aria-label="比較する天体"></select>
     </div>
-    <section id="landmark-card" class="landmark-card" aria-label="名所" hidden>
+    <section id="landmark-card" class="landmark-card glass" aria-label="名所" hidden>
       <div class="landmark-head">
         <div><p class="eyebrow" id="landmark-kind"></p><h3 id="landmark-name"></h3></div>
         <button id="landmark-close" class="chip icon-chip" type="button" aria-label="名所を閉じる">×</button>
@@ -285,7 +377,7 @@
 
     <section id="telescope-hud" class="telescope-hud" aria-label="地球から見る望遠鏡" hidden>
       <div class="telescope-reticle" aria-hidden="true"></div>
-      <div id="telescope-panel" class="telescope-panel">
+      <div id="telescope-panel" class="telescope-panel glass">
         <div class="telescope-presets" role="group" aria-label="学習プリセット">
           <button id="telescope-preset-venus" class="chip" type="button" aria-pressed="false">金星の満ち欠け</button>
           <button id="telescope-preset-mars" class="chip" type="button" aria-pressed="false">火星の折り返し</button>
@@ -320,23 +412,24 @@
         <span class="separator" aria-hidden="true"></span>
         <span id="quality-status">描画準備中</span>
       </div>
-      <div class="deck-controls">
-        <div class="time-controls">
-          <button id="pause" class="chip icon-chip" type="button" aria-label="時間を一時停止" aria-pressed="false" disabled><span aria-hidden="true">Ⅱ</span></button>
-          <label class="sr-only" for="time-rate">時間の速さ</label>
-          <select id="time-rate" class="chip" disabled>
-            <option value="0.05" selected>0.05 日/秒</option>
-            <option value="1">1 日/秒</option>
-            <option value="20">20 日/秒</option>
-            <option value="100">100 日/秒</option>
-          </select>
+      <nav class="hud-dock glass" aria-label="メインナビゲーション">
+        <button id="explore-open" class="dock-btn" type="button" aria-expanded="false" aria-controls="destinations">
+          <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><polygon points="10.8,5.2 9.1,9.1 5.2,10.8 6.9,6.9" fill="currentColor" stroke="none"/></svg>
+          <span>星を選ぶ</span>
+        </button>
+        <button id="dock-overview" class="dock-btn dock-accent" type="button">
+          <span aria-hidden="true">◎</span>
+          <span>太陽系全景</span>
+        </button>
+        <div class="dock-zoom" role="group" aria-label="拡大・縮小">
+          <button id="zoom-in" class="dock-icon" type="button" aria-label="拡大">+</button>
+          <button id="zoom-out" class="dock-icon" type="button" aria-label="縮小">−</button>
         </div>
-      </div>
-      <p id="elapsed-days" class="deck-hint">経過 0 日</p>
+      </nav>
     </footer>
   </main>
 
-  <dialog id="learn-dialog" aria-labelledby="learn-title">
+  <dialog id="learn-dialog" class="dossier-panel glass" aria-labelledby="learn-title">
     <div class="dialog-head">
       <div><p class="eyebrow" id="learn-kind"></p><h2 id="learn-title"></h2></div>
       <form method="dialog"><button class="chip icon-chip" aria-label="観察メモを閉じる">×</button></form>
@@ -360,79 +453,49 @@
       <section id="learn-details" class="learn-details"></section>
       <div class="dialog-end">
         <button id="edge-on" class="chip" type="button" hidden>環を横から見る →</button>
-        <button id="change-target" class="chip" type="button">別の天体を選ぶ</button>
+        <button id="change-target" class="chip" type="button">太陽系全景へ戻る</button>
       </div>
     </div>
   </dialog>
 
-  <dialog id="moon-dialog" aria-labelledby="moon-title">
-    <div class="dialog-head">
-      <div><p class="eyebrow">衛星を選ぶ</p><h2 id="moon-title"></h2></div>
-      <form method="dialog"><button class="chip icon-chip" aria-label="衛星一覧を閉じる">×</button></form>
-    </div>
-    <p class="dialog-copy">視野に入っていない衛星にも近づけます。</p>
-    <div id="moon-list" class="moon-list"></div>
-  </dialog>
-
-  <dialog id="warp-dialog" class="dialog warp-dialog" aria-labelledby="warp-title">
-    <div class="dialog-head">
-      <div><p class="eyebrow">INTERPLANETARY FLIGHT</p><h2 id="warp-title">別の星へ飛ぶ</h2></div>
-      <form method="dialog"><button class="chip icon-chip" aria-label="行き先選択を閉じる">×</button></form>
-    </div>
-    <p class="warp-current">現在地 <strong id="warp-from">太陽系</strong></p>
-    <div class="warp-actions warp-quick">
-      <button id="warp-next-btn" class="chip warp-next" type="button">次の星へ飛ぶ</button>
-      <button id="warp-tour-btn" class="chip" type="button" aria-pressed="false">グランドツアーを開始</button>
-    </div>
-    <h3 class="warp-heading">太陽と8惑星</h3>
-    <div id="warp-bodies" class="warp-bodies"></div>
-    <h3 class="warp-heading">小天体</h3>
-    <div id="warp-small-bodies" class="warp-bodies"></div>
-    <p class="warp-note">距離は今の位置からの実距離、時間は光が届くまでのおおよその時間です。</p>
-  </dialog>
-
-  <dialog id="help-dialog" aria-labelledby="help-title">
+  <dialog id="help-dialog" class="glass" aria-labelledby="help-title">
     <div class="dialog-head">
       <div><p class="eyebrow">OBSERVATION GUIDE</p><h2 id="help-title">観察方法とモデルの説明</h2></div>
       <form method="dialog"><button class="chip icon-chip" aria-label="説明を閉じる">×</button></form>
     </div>
     <div class="manual">
-      <h3>真上から見る・近くで見る</h3>
-      <p>最初は地球の公転面に垂直な真上から見ています。内惑星は太陽の近くに集まるので、「内惑星を拡大」で軌道を見分けられます。位置を示す点は天体の実寸ではありません。</p>
-      <p>カードを選ぶと、真上の位置から同じ3D空間を通って天体に近づきます。到着後は太陽に照らされた面が見える位置から公転に追随します。ステージをドラッグするか矢印キーで、その天体を中心に回り込み、裏側や極の向きも見られます。「真上から見る」を押すと徐々に離れ、全軌道を見渡せる位置へ戻ります。時刻はリセットされません。</p>
+      <h3>地球から始める・拡大縮小と太陽系全景</h3>
+      <p>起動すると、昼夜境界・都市の明かり・オーロラが輝く地球の接近ビューから始まります。画面をドラッグすると天体や太陽系の周りを回り込み、マウスホイールや2本指ピンチで地表付近から太陽系全体までシームレスに移動できます。下部の「星を選ぶ」「太陽系全景」や天体の直接タップからもいつでも移動できます。空いている宇宙をタップするか H キーで操作表示を隠せます。</p>
       <h3>惑星を回る衛星を見る</h3>
-      <p>代表的な21個の衛星は、視野に入り、惑星に隠れていないときに見えます。通過を待つなら、まず時間の速さを「1日/秒」にしてみましょう。右下の「衛星」から選べば、見えていない衛星にも近づけます。到着したら「観察メモ」で詳細を読み、右下から惑星に戻れます。</p>
+      <p>代表的な21個の衛星は、視野に入り、惑星に隠れていないときに見えます。惑星を観察しているときに「星を選ぶ」を開くと、その惑星の衛星一覧が上部に表示され、見えていない衛星にも近づけます。衛星を観察中も同じ一覧から元の惑星や他の衛星へ戻れます。</p>
       <h3>天体の内部を見る</h3>
-      <p>対応する天体では「内部を見る」で、球の4分の1を切り取った断面に内部構造を表示します。地震波・重力・磁場などの観測から推定したモデルで、直接見たものではありません。地球の地殻のように薄い層は、見やすくするため実際より厚く拡大しています。「地球と比較」と同時に使うと、比較用の地球の内部も並べて見られます。</p>
+      <p>対応する天体では「内部を見る」で、球の4分の1を切り取った断面に内部構造を表示します。地震波・重力・磁界などの観測から推定したモデルで、直接見たものではありません。地球の地殻のように薄い層は、見やすくするため実際より厚く拡大しています。「地球と比較」と同時に使うと、比較用の地球の内部も並べて見られます。</p>
       <h3>物理ガイド</h3>
       <p>接近中に「物理ガイド」を押すと、天体の自転軸（シアンの線）、赤道面（シアンの輪）、自転の向き（弧と矢印）、公転面（淡いアンバーの輪）を重ねて表示します。自転が逆向きの金星・天王星は弧がコーラル色になり、地軸の傾きと公転面のずれが読み取れます。惑星の周りでは衛星の軌道も表示し、公転と逆向きに回るトリトンはマゼンタで示します。</p>
-      <h3>真上ビューの観察ツール</h3>
-      <p>真上からは「光速パルス」「移動時間」「3D斜め」「面積速度」を重ねられます。光速パルスは太陽から光が広がる様子を倍速で見せ、移動時間は4つの移動手段の所要時間を比べます。3D斜めは視点を倒して立体感を出し、面積速度は近日点と遠日点で形は違っても同じ日数で掃く面積が同じことを示します。</p>
+      <h3>太陽系全景の観測ツール</h3>
+      <p>太陽系全景では右上の「観測ツール」から「光速パルス」「移動時間」「3D斜め」「面積速度」「実暦」「望遠鏡」「地球中心」「準惑星・小惑星帯・ハレー彗星」を重ねられます。光速パルスは太陽から光が広がる様子を倍速で見せ、移動時間は4つの移動手段の所要時間を比べます。3D斜めは視点を倒して立体感を出し、面積速度は近日点と遠日点で形は違っても同じ日数で動く面積が同じことを示します。</p>
       <h3>地球中心（天動説視点）</h3>
-      <p>「地球中心」を押すと、地球を画面の中央に固定し、太陽と惑星が地球の周りを回るように見る天動説の視点へ切り替えます。金星は約8年で5枚の花びら、火星は接近のたびに折り返しのループ、木星・土星は外周に年ごとの小さなループを描きます。「軌跡を全部表示」は過去の軌跡をまとめて表示し、「今から描く」はその場から光の線が伸びていく様子を観察できます。3D斜めや実暦とも組み合わせられます。</p>
+      <p>「地球中心」を押すと、地球を画面の中央に固定し、太陽と惑星が地球の周りを回るように見る天動説の視点へ切り替えます。金星は約8年で5枚の花びら、火星は接近のたびに折り返しのループ、木星・土星は外周に年ごとの小さなループを描きます。</p>
       <h3>実暦モード</h3>
-      <p>「実暦」を押すと、惑星の位置を NASA/JPL の平均軌道要素（1800〜2050年）で計算した実際の配置に切り替えます。日付を選ぶか「今日」を押すと、その日の太陽系を真上から見られます。プリセットから火星大接近や金星の太陽面通過などの日付へジャンプできます。位置は近似で、惑星同士の引力による細かな揺れは再現しません。</p>
+      <p>「実暦」を押すと、惑星の位置を NASA/JPL の平均軌道要素（1800〜2050年）で計算した実際の配置に切り替えます。カレンダーで好きな日付に合わせたり、代表的な天文イベントへ移動できます。</p>
       <h3>地球から見る望遠鏡</h3>
-      <p>「望遠鏡」を押すと、地球から見た惑星を望遠鏡の視野で観察します。倍率は固定のまま、地球との距離に応じて見かけの大きさが変わります。近づくと大きく欠けて見え、遠ざかると小さく丸く見える様子や、火星が地球に追い越される間にうしろへ戻る折り返しを確かめられます。右のミニ図は真上からの位置関係、下の軌跡は±90日の見かけの動きです。太陽に近いときは観察しにくい旨を表示します。</p>
-      <h3>名所ピンと2天体の比較</h3>
-      <p>接近中は「名所ピン」で代表的な地形の位置を表示し、ピンを押すと短い解説を読めます。位置は代表的な座標で、細かな位置とは異なります。「地球と比較」は比較相手を選べ、観察中の天体と別の天体を同じ縮尺で並べます。比較用の天体は大きさを見るための表示で、実際の位置関係を示すものではありません。</p>
-      <h3>もしこの星に立ったら</h3>
-      <p>「立ったら体感」を押すと、体重と年齢から、その天体での重さ・ジャンプの高さ・公転年齢・1日の長さを計算します。表面重力と脱出速度は NASA・JPL の公表値による代表値です。ガス惑星は1気圧の雲頂、太陽は光球での値で、実際に立つことはできません。フォボスのように重力が極端に小さい天体では、強く跳ぶと脱出速度に近づくことを注記します。内部観察とは同時に表示されません。</p>
-      <h3>探査ミッション帳・撮影</h3>
-      <p>画面右上の「撮影」で、いま見ている太陽系や天体を日時・距離の刻印つき画像として保存できます。一時停止中でも撮影できます。「ミッション」を押すと10個の探査ミッションを確認でき、接近観察や比較、内部観察、望遠鏡、地球中心、面積速度、ハレー彗星、撮影などの操作で自動的に達成されます。達成状況はこのページを開いている間だけ保持され、共用端末でも次に使う人へ残りません。</p>
+      <p>「望遠鏡」を押すと、地球から見た惑星を固定倍率の望遠鏡視野で観察でき、金星の満ち欠けや火星の折り返しを確かめられます。</p>
       <h3>準惑星・小惑星帯・ハレー彗星</h3>
-      <p>真上ビューの「準惑星・小惑星帯・ハレー彗星」を押すと、火星と木星の間に広がる小惑星帯、準惑星のケレスと冥王星、周期彗星のハレー彗星を重ねて表示します。小惑星帯は点の集まりで、密度と大きさは見やすさのための演出です。ハレー彗星は太陽に近づくとコマと尾が伸び、尾は太陽と反対側へ向きます。「近日点（尾が最大）へ」で尾が最も長く見える時刻と位置へ移動します。接近中は拡大しすぎないよう、尾の長さと明るさを強調しています。</p>
+      <p>「準惑星・小惑星帯・ハレー彗星」では、火星と木星のあいだの小惑星帯や、ケレス・冥王星・ハレー彗星の軌道を重ねて観察でき、それぞれに接近できます。彗星の尾は太陽と反対側へ伸びるよう、見やすさのため長さと明るさを強調しています。</p>
+      <h3>名所ピン・比較・立ったら体感</h3>
+      <p>接近中は観測ツールから「名所ピン」「地球と比較」「立ったら体感」を切り替えられます。「地球と比較」は比較相手を選べ、観察中の天体と別の天体を同じ縮尺で並べます（大きさ比べのための表示であり、実際の位置関係や距離を示すものではありません）。「立ったら体感」は体重と年齢から、その天体での重さ・ジャンプの高さ・公転年齢・1日の長さを計算します。</p>
       <h3>星間フライト・夜空の星・グランドツアー</h3>
-      <p>接近観察中に「別の星へ」を押すと、今いる天体から別の天体へ、太陽を貫通しない3段階の曲線軌道で直接移動できます。行き先カードには今の位置からの実距離と、光が届くまでのおおよその時間を表示します。「夜空の星」を押すと、観察中の天体の周囲に他の惑星や小天体の方角が重なって見え、押すとその天体へすぐ飛べます。「グランドツアーを開始」を押すと、太陽系の天体を順番に自動で巡り、到着ごとにしばらく滞在してから次の星へ進みます。画面をドラッグするか「停止」でいつでも止められます。</p>
-      <h3>科学モデルと演出</h3>
-      <p>軌道は、ケプラーの法則<button type="button" class="term" data-term="kepler" aria-label="用語の説明: ケプラーの法則" aria-haspopup="dialog">?</button>が示すとおり、太陽を一方の中心に置く楕円軌道<button type="button" class="term" data-term="ellipse" aria-label="用語の説明: 楕円軌道" aria-haspopup="dialog">?</button>です。離心率<button type="button" class="term" data-term="eccentricity" aria-label="用語の説明: 離心率" aria-haspopup="dialog">?</button>・軌道傾斜<button type="button" class="term" data-term="inclination" aria-label="用語の説明: 軌道傾斜" aria-haspopup="dialog">?</button>・公転周期を反映していますが、初期配置は演出用で、惑星同士の重力や正確な暦は再現しません。自転は恒星に対する周期の近似、惑星の傾きは公転面に対する概略です。20日/秒・100日/秒では自転も同じ倍率で速くなり、目で追えない場合があります。</p>
-      <p>軌道の距離と天体の平均半径に同じ縮尺を使っています。1 AU<button type="button" class="term" data-term="au" aria-label="用語の説明: 天文単位" aria-haspopup="dialog">?</button> は約1億4,960万 km です。接近時は天体を拡大せず、カメラとの距離を変えています。8惑星には観測画像をもとにした地図を使い、金星の未観測部分は画像生成AIで補完しています。地球の雲・環・大気・星雲などは観察用の描画です。接近時に流れる塵や小石は観察用の演出で、実寸・実際の密度ではありません。</p>
-      <p>右下の「地球と比較」を押すと、対象の右側に半透明の地球を同じ縮尺で並べ、大きさを見比べられます。この地球の位置は大きさを比べるための表示で、実際の位置関係や距離を示すものではありません。対象が小さいときやスマートフォンでは、両方が収まるように視点を引きます。</p>
-      <p>衛星も同じ縮尺です。惑星の周りの軌道は平均値を使った近似で、初期位置は演出用です。日食・月食や公転面の長期変化は再現しません。衛星の接近ビューでは、観測画像を基に、欠損した範囲だけを画像生成AI（OpenAI）で補っています。「観察メモ」の地図で、観測画像を使った範囲と補完した範囲を確認できます。ネレイドは地形を判別できる写真がないため全面が生成画像です。</p>
+      <p>接近中に「星を選ぶ」から別の天体を選ぶと、現在地からその天体へ実距離と光の所要時間を示しながら星間フライトできます。「夜空の星」をオンにすると、いまいる天体の夜空に他の惑星がどの方向に見えるかマーカーで表示されます。「星を選ぶ」の「グランドツアー」を始めると、太陽系の天体を順番に自動で巡ります。</p>
+      <h3>探査ミッション帳・撮影</h3>
+      <p>画面右上の「撮影」で、いま見ている太陽系や天体を日時・距離の刻印つき画像として保存できます。「ミッション」で10個の探査ミッションの達成状況を確認できます（達成記録はこのページを開いている間だけ保持されます）。</p>
+      <h3>科学モデルと背景・テクスチャ</h3>
+      <p>軌道は、ケプラーの法則<button type="button" class="term" data-term="kepler" aria-label="用語の説明: ケプラーの法則" aria-haspopup="dialog">?</button>が示すとおり、太陽を一方の中心に置く楕円軌道<button type="button" class="term" data-term="ellipse" aria-label="用語の説明: 楕円軌道" aria-haspopup="dialog">?</button>です。離心率<button type="button" class="term" data-term="eccentricity" aria-label="用語の説明: 離心率" aria-haspopup="dialog">?</button>・軌道傾斜<button type="button" class="term" data-term="inclination" aria-label="用語の説明: 軌道傾斜" aria-haspopup="dialog">?</button>・公転周期を反映しています。1 AU<button type="button" class="term" data-term="au" aria-label="用語の説明: 天文単位" aria-haspopup="dialog">?</button> は約1億4,960万 km です。</p>
+      <p>背景の天の川と約6,700個の恒星は、実測データ（ESO / S. Brunier 天の川パノラマ・HYG v3.8 実星表）を J2000 黄道座標へ合わせて配置しています。地球の昼マップ・夜間都市光・実測雲・法線マップ、水星・火星・月の凹凸陰影には NASA および Solar System Scope のデータを使用し、大気散乱やオーロラは観察用の描画です。衛星の欠損範囲の補完は「観察メモ」の地図で確認できます。</p>
       <p><a href="../credits.html#solar-references">天体データの出典・クレジット</a></p>
     </div>
   </dialog>
-  <dialog id="mission-dialog" class="dialog mission-dialog" aria-labelledby="mission-title">
+
+  <dialog id="mission-dialog" class="dialog mission-dialog glass" aria-labelledby="mission-title">
     <div class="dialog-head">
       <div><p class="eyebrow">MISSION LOG</p><h2 id="mission-title">探査ミッション帳</h2></div>
       <form method="dialog"><button id="mission-close" class="chip icon-chip" aria-label="ミッション帳を閉じる">×</button></form>
@@ -448,9 +511,11 @@
     <div id="mission-list" class="mission-list"></div>
     <p class="mission-note">※達成記録はこのページを開いている間だけ保持されます。</p>
   </dialog>
-  <div id="mission-toast" class="mission-toast" role="status" aria-live="polite" hidden></div>
+
+  <div id="mission-toast" class="mission-toast glass" role="status" aria-live="polite" hidden></div>
   <div id="snapshot-flash" class="snapshot-flash" aria-hidden="true"></div>
-  <dialog id="term-dialog" aria-labelledby="term-title">
+
+  <dialog id="term-dialog" class="glass" aria-labelledby="term-title">
     <div class="dialog-head">
       <h2 id="term-title"></h2>
       <form method="dialog"><button class="chip icon-chip" aria-label="用語の説明を閉じる">×</button></form>

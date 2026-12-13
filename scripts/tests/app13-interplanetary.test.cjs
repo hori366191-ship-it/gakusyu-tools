@@ -385,20 +385,18 @@ const mjss = require('node:fs').readdirSync(APP).filter(name => name.endsWith('.
 test('index.html に星間フライト・夜空マーカー・グランドツアーの UI がある', () => {
   const html = read('index.html');
   for (const id of [
-    'sky-markers-toggle', 'warp-open', 'sky-markers', 'flight-hud', 'flight-route',
+    'sky-markers-toggle', 'sky-markers', 'flight-hud', 'flight-route',
     'flight-phase', 'flight-bar-fill', 'flight-distance', 'flight-light',
-    'tour-banner', 'tour-next', 'tour-stop', 'warp-dialog', 'warp-from',
-    'warp-next-btn', 'warp-tour-btn', 'warp-bodies', 'warp-small-bodies',
+    'tour-banner', 'tour-next', 'tour-stop', 'destinations', 'drawer-current',
+    'drawer-next-btn', 'drawer-tour-btn', 'destination-list', 'drawer-small-list',
+    'drawer-moons-sec', 'drawer-moon-list',
   ]) {
     assert.ok(html.includes(`id="${id}"`), `#${id} がありません`);
   }
-  assert.match(html, /<dialog id="warp-dialog" class="dialog warp-dialog"/);
   assert.match(html, /id="sky-markers-toggle"[^>]*aria-pressed="false"[^>]*hidden/);
-  assert.match(html, /id="warp-open"[^>]*hidden/);
-  // 星間フライト系チップは「真上から見る」の直前にある。
+  // 夜空の星チップは「真上から見る」の直前にある。
   const backAt = html.indexOf('id="overview-back"');
   assert.ok(html.indexOf('id="sky-markers-toggle"') < backAt, '夜空の星が overview-back より前ではありません');
-  assert.ok(html.indexOf('id="warp-open"') < backAt, '別の星へが overview-back より前ではありません');
   // 夜空マーカーは名所ピンの直後。
   assert.ok(html.indexOf('id="sky-markers"') > html.indexOf('id="landmark-pins"'));
   // 真上ビューの観測ツールは 6 チップのまま。

@@ -25,8 +25,6 @@ import { buildSnapshotFilename, downloadSnapshotCanvas } from './snapshot.mjs?v=
 
 const $ = id => document.getElementById(id);
 const learn = $('learn-dialog'), help = $('help-dialog');
-const moonDialog = $('moon-dialog'), moonList = $('moon-list');
-const moonOpen = $('moon-open'), parentBack = $('parent-back');
 const coverage = $('learn-coverage'), coverageImage = $('learn-coverage-map');
 const planetById = new Map(BODIES.map(body => [body.id, body]));
 const visited = new Set();
@@ -36,7 +34,7 @@ let flight;
 const visualSources = {
   mercury: '観測地図：MESSENGERのモノクロ観測。表示色は調整しています。',
   venus: '「あかつき」が紫外線で捉えた雲頂{{cloudTop}}を着色しました。その観測画像を参照に、観測できなかった部分だけを画像生成AIで補っています。補完部分は実際の観測ではありません。',
-  earth: '観測地図：NASAの2004年7月の合成画像。雲と大気はシミュレーションです。',
+  earth: '観測地図：NASA・Solar System Scope の合成画像（昼・夜間都市光・実測雲）。大気散乱とオーロラは観察用の描画です。',
   mars: '観測地図：Viking探査機の画像をつないで着色した天体全体の地図です。',
   jupiter: '観測地図：Cassiniが2000年に撮影した雲頂{{cloudTop}}。見た目の色に近づけた合成画像です。',
   saturn: '観測地図：ハッブル宇宙望遠鏡が捉えた雲頂{{cloudTop}}。環に隠れた部分などは生成描画で補っています。',
@@ -118,11 +116,10 @@ const KIND_LABELS = {
 let landmarkPinData = new Map();
 
 // 星間ダイレクトフライト・夜空の星・自動グランドツアーの UI。
-const skyMarkersToggle = $('sky-markers-toggle'), warpOpen = $('warp-open');
+const skyMarkersToggle = $('sky-markers-toggle');
 const skyMarkerHost = $('sky-markers');
 const flightHud = $('flight-hud');
 const tourBanner = $('tour-banner');
-const warpDialog = $('warp-dialog');
 const skyMarkerPool = [];
 let grandTourActive = false;
 
@@ -495,10 +492,10 @@ function syncOverview(state) {
     return;
   }
   pulseToggle.setAttribute('aria-pressed', String(Boolean(overviewState.pulse?.active)));
-  tiltToggle.setAttribute('aria-pressed', String(overviewState.tiltDeg > 0));
+  tiltToggle.setAttribute('aria-pressed', String(Math.abs(overviewState.tiltDeg) > 0.5));
   keplerToggle.setAttribute('aria-pressed', String(Boolean(overviewState.kepler?.enabled)));
   const slider = $('overview-tilt');
-  if (document.activeElement !== slider) slider.value = String(Math.round(overviewState.tiltDeg));
+  if (document.activeElement !== slider) slider.value = String(Math.min(72, Math.round(Math.abs(overviewState.tiltDeg))));
   $('overview-tilt-value').textContent = `${Math.round(overviewState.tiltDeg)}°`;
   if (openPanel === 'pulse') renderPulse();
   else if (openPanel === 'travel') renderTravel();
@@ -777,7 +774,17 @@ function syncCompare(state) {
   refreshCompareOptions();
 }
 
-function show(dialog) {  if (dialog.open) return;
+function show(dialog) {
+  if (dialog.open) return;
+  if (dialog === learn) {
+    // 観察メモは非モーダルサイドパネルとして開き、背後の3D天体を操作しながら読めるようにする。
+    setToolsPopover(false);
+    setExploreDrawer(false);
+    dialog.show();
+    return;
+  }
+  setToolsPopover(false);
+  setExploreDrawer(false);
   dialog.showModal();
 }
 
@@ -1037,57 +1044,136 @@ function syncGrandTour(state) {
     const current = state.currentName || state.stopName || '';
     $('tour-text').textContent = `グランドツアー ${index}/${total}${current ? ` · ${current}` : ''}`;
   }
-  const tourBtn = $('warp-tour-btn');
-  tourBtn.textContent = grandTourActive ? 'グランドツアーを停止' : 'グランドツアーを開始';
-  tourBtn.setAttribute('aria-pressed', String(grandTourActive));
-}
-
-// 行き先カード 1 枚。現在地は選べない。
-function warpCard(entry) {
-  const card = document.createElement('button');
-  card.type = 'button';
-  card.className = 'warp-card';
-  card.dataset.body = entry.id;
-  if (entry.current) {
-    card.classList.add('is-current');
-    card.disabled = true;
+  const tourBtn = $('drawer-tour-btn');
+  if (tourBtn) {
+    tourBtn.textContent = grandTourActive ? '■ ツアーを停止' : '▶ グランドツアー';
+    tourBtn.setAttribute('aria-pressed', String(grandTourActive));
   }
-  const dot = document.createElement('span');
-  dot.className = 'warp-dot';
-  dot.style.setProperty('--planet', entry.accent || '#9fd6e0');
-  dot.setAttribute('aria-hidden', 'true');
-  const name = document.createElement('strong');
-  name.textContent = entry.name;
-  const distance = document.createElement('span');
-  distance.className = 'warp-distance';
-  // 現在地は距離ではなく「現在地」と示し、光時間も出さない。
-  distance.textContent = entry.current ? '現在地' : entry.distanceText;
-  const light = document.createElement('small');
-  light.className = 'warp-light';
-  light.textContent = entry.current ? '' : entry.lightText;
-  light.hidden = Boolean(entry.current);
-  card.append(dot, name, distance, light);
-  card.addEventListener('click', () => {
-    if (entry.current) return;
-    warpDialog.close();
-    flight?.travelTo(entry.id);
-  });
-  return card;
 }
 
-// 行き先ダイアログを現在の位置関係で作り直して開く。
-function openWarpDialog() {
-  if (!flight?.getInterplanetaryDestinations) return;
-  const info = flight.getInterplanetaryDestinations();
-  $('warp-from').textContent = info.originName || '太陽系';
-  const nextBtn = $('warp-next-btn');
-  nextBtn.textContent = info.nextName ? `次の星へ飛ぶ（${info.nextName}）` : '次の星へ飛ぶ';
-  nextBtn.disabled = !info.nextId;
-  nextBtn.dataset.body = info.nextId ?? '';
-  $('warp-bodies').replaceChildren(...info.bodies.map(warpCard));
-  $('warp-small-bodies').replaceChildren(...info.smallBodies.map(warpCard));
-  syncGrandTour(flight.grandTour ?? { active: false });
-  show(warpDialog);
+// 統合「星を選ぶ」ドロワーの中身（選択中惑星の衛星・太陽と8惑星・小天体・現在地からの距離）を最新化する。
+function refreshExploreDrawer() {
+  const currentBody = flight?.observation?.() ?? null;
+  const info = flight?.getInterplanetaryDestinations?.() ?? null;
+  const currentEl = $('drawer-current');
+  if (currentEl) currentEl.textContent = currentBody?.name || info?.originName || '太陽系';
+
+  // 1. 選択中の惑星の衛星（または観察中の衛星の元の惑星＋兄弟衛星）を上部に表示する。
+  const moonsSec = $('drawer-moons-sec');
+  const moonsTitle = $('drawer-moons-title');
+  const moonListEl = $('drawer-moon-list');
+  if (moonsSec && moonsTitle && moonListEl) {
+    const parentPlanet = currentBody?.parentId ? planetById.get(currentBody.parentId) : null;
+    const hostPlanet = parentPlanet ?? (currentBody && !SMALL_BODY_BY_ID[currentBody.id] ? currentBody : null);
+    const moons = hostPlanet ? moonsOf(hostPlanet.id) : [];
+    if (moons.length) {
+      moonsSec.hidden = false;
+      moonsTitle.textContent = moons.length === 1 ? `${hostPlanet.name}の衛星` : `${hostPlanet.name}の衛星（${moons.length}）`;
+      const nodes = [];
+      if (parentPlanet) {
+        const backBtn = document.createElement('button');
+        backBtn.type = 'button';
+        backBtn.className = 'drawer-moon-btn is-parent';
+        backBtn.dataset.body = parentPlanet.id;
+        backBtn.textContent = `← ${parentPlanet.name}へ戻る`;
+        backBtn.addEventListener('click', () => {
+          setExploreDrawer(false);
+          flight?.travelTo(parentPlanet.id);
+        });
+        nodes.push(backBtn);
+      }
+      for (const moon of moons) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'drawer-moon-btn';
+        btn.dataset.moon = moon.id;
+        const isCur = currentBody?.id === moon.id;
+        if (isCur) {
+          btn.classList.add('is-current');
+          btn.disabled = true;
+        }
+        btn.textContent = moon.name;
+        btn.addEventListener('click', () => {
+          if (isCur) return;
+          setExploreDrawer(false);
+          flight?.travelTo(moon.id);
+        });
+        nodes.push(btn);
+      }
+      moonListEl.replaceChildren(...nodes);
+    } else {
+      moonsSec.hidden = true;
+      moonListEl.replaceChildren();
+    }
+  }
+
+  // 2. 太陽と8惑星カードの現在地ハイライトと実距離・光時間を更新する。
+  const bodyEntryMap = new Map((info?.bodies ?? []).map(entry => [entry.id, entry]));
+  for (const [id, button] of destinations.entries()) {
+    const entry = bodyEntryMap.get(id);
+    const isCur = Boolean(entry?.current || currentBody?.id === id);
+    button.classList.toggle('is-current', isCur);
+    const meta = button.querySelector('.dest-meta');
+    const en = button.querySelector('small');
+    if (meta) {
+      if (currentBody && entry) {
+        meta.textContent = isCur ? '現在地' : `${entry.distanceText} · ${entry.lightText}`;
+        meta.hidden = false;
+        if (en) en.hidden = true;
+      } else {
+        meta.textContent = '';
+        meta.hidden = true;
+        if (en) en.hidden = false;
+      }
+    }
+  }
+
+  // 3. 小天体（ケレス・冥王星・ハレー彗星）カードを最新化する。
+  const smallListEl = $('drawer-small-list');
+  if (smallListEl) {
+    const smallEntries = info?.smallBodies ?? Object.values(SMALL_BODY_BY_ID).map(b => ({
+      id: b.id, name: b.name, accent: b.accent || '#d8c8a8', current: currentBody?.id === b.id,
+      distanceText: '', lightText: '',
+    }));
+    smallListEl.replaceChildren(...smallEntries.map(entry => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.dataset.body = entry.id;
+      const isCur = Boolean(entry.current || currentBody?.id === entry.id);
+      if (isCur) card.classList.add('is-current');
+      card.disabled = !flight;
+      const dot = document.createElement('span');
+      dot.className = 'planet-dot';
+      dot.style.setProperty('--planet', entry.accent || '#d8c8a8');
+      dot.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('strong');
+      name.textContent = entry.name;
+      card.append(dot, name);
+      if (currentBody && (entry.distanceText || isCur)) {
+        const meta = document.createElement('span');
+        meta.className = 'dest-meta';
+        meta.textContent = isCur ? '現在地' : entry.distanceText;
+        card.append(meta);
+      }
+      card.addEventListener('click', () => {
+        if (isCur) return;
+        setExploreDrawer(false);
+        flight?.travelTo(entry.id);
+      });
+      return card;
+    }));
+  }
+
+  // 4. 距離注記と「次の星へ」ボタンを更新する。
+  const noteEl = $('drawer-flight-note');
+  if (noteEl) noteEl.hidden = !currentBody;
+  const nextBtn = $('drawer-next-btn');
+  if (nextBtn) {
+    nextBtn.textContent = info?.nextName ? `次の星へ（${info.nextName}）` : '次の星へ';
+    nextBtn.disabled = !flight || !info?.nextId;
+    nextBtn.dataset.body = info?.nextId ?? '';
+  }
+  syncGrandTour(flight?.grandTour ?? { active: false });
 }
 
 // 接近観察の開始をミッションへ記録する。
@@ -1175,10 +1261,8 @@ function openMemo(body, inRange) {
 
 function showMoonControls(body) {
   closeLandmarkCard();
-  if (moonDialog.open) moonDialog.close();
   // 星間フライト系の操作は接近観察中だけ出す（小天体の観察時も含む）。
   skyMarkersToggle.hidden = !body;
-  warpOpen.hidden = !body;
   if (!body) {
     skyMarkersToggle.setAttribute('aria-pressed', 'false');
     flight?.setSkyMarkers?.(false);
@@ -1192,30 +1276,22 @@ function showMoonControls(body) {
   }
   // 小天体の観察中は惑星・衛星向けの操作を隠す。
   if (body && SMALL_BODY_BY_ID[body.id]) {
-    for (const id of ['moon-open', 'parent-back', 'guide-toggle', 'landmark-toggle', 'stand-toggle', 'interior-toggle', 'compare-earth']) {
+    for (const id of ['guide-toggle', 'landmark-toggle', 'stand-toggle', 'interior-toggle', 'compare-earth']) {
       $(id).hidden = true;
     }
     syncInterior(flight?.interior);
     syncGuides(flight?.guides);
     setStand(false);
+    if (exploreDrawerOpen) refreshExploreDrawer();
     return;
   }
-  const moons = moonsOf(body?.id);
-  const parent = planetById.get(body?.parentId);
-  moonOpen.hidden = moons.length === 0;
-  parentBack.hidden = !parent;
-  if (moons.length) {
-    moonOpen.textContent = moons.length === 1 ? `${moons[0].name}を見る` : `衛星（${moons.length}）`;
-    if (moons.length > 1) moonOpen.setAttribute('aria-haspopup', 'dialog');
-    else moonOpen.removeAttribute('aria-haspopup');
-  }
-  if (parent) parentBack.textContent = `${parent.name}に戻る`;
   // 天体が切り替わったら内部観察・ガイドの表示も更新する。
-  syncInterior(flight?.interior);
+  syncInterior(flight?.interior ?? (body ? { bodyId: body.id, on: false } : undefined));
   syncGuides(flight?.guides);
   const mode = $('mission').dataset.mode;
   if (body) { if (standOpen) renderStand(); }
   else if (mode !== 'travel' && mode !== 'return') setStand(false);
+  if (exploreDrawerOpen) refreshExploreDrawer();
 }
 
 for (const body of BODIES) {
@@ -1224,14 +1300,18 @@ for (const body of BODIES) {
   button.disabled = true;
   button.dataset.body = body.id;
   const dot = document.createElement('span'), title = document.createElement('strong'), en = document.createElement('small');
+  const meta = document.createElement('span');
   dot.className = 'planet-dot';
   dot.style.setProperty('--planet', body.color);
   dot.setAttribute('aria-hidden', 'true');
   title.textContent = body.name;
   en.textContent = body.en;
   en.setAttribute('aria-hidden', 'true');
-  button.append(dot, title, en);
+  meta.className = 'dest-meta';
+  meta.hidden = true;
+  button.append(dot, title, en, meta);
   button.addEventListener('click', () => {
+    setExploreDrawer(false);
     if (flight) flight.travelTo(body.id);
     else openMemo(body, true);
   });
@@ -1654,20 +1734,6 @@ skyMarkersToggle.addEventListener('click', () => {
   if (!on) renderSkyMarkers([]);
   $('announce').textContent = on ? '夜空に他の天体の方角を表示します。' : '夜空の星を消しました。';
 });
-warpOpen.addEventListener('click', openWarpDialog);
-$('warp-next-btn').addEventListener('click', () => {
-  const id = $('warp-next-btn').dataset.body;
-  if (!id) return;
-  warpDialog.close();
-  flight?.travelTo(id);
-});
-$('warp-tour-btn').addEventListener('click', () => {
-  if (!flight) return;
-  // 開始・停止のどちらでもダイアログを閉じ、背後の3D飛行を見せる。
-  warpDialog.close();
-  const state = grandTourActive ? flight.stopGrandTour?.() : flight.startGrandTour?.();
-  syncGrandTour(state ?? { active: false });
-});
 $('tour-next').addEventListener('click', () => {
   syncGrandTour(flight?.nextGrandTourStop?.() ?? { active: false });
 });
@@ -1675,30 +1741,6 @@ $('tour-stop').addEventListener('click', () => {
   syncGrandTour(flight?.stopGrandTour?.() ?? { active: false });
 });
 $('overview-back').addEventListener('click', () => flight?.overview());
-moonOpen.addEventListener('click', () => {
-  const planet = flight?.observation();
-  const moons = moonsOf(planet?.id);
-  if (moons.length === 1) { flight.travelTo(moons[0].id); return; }
-  if (!moons.length) return;
-  $('moon-title').textContent = `${planet.name}の衛星`;
-  moonList.replaceChildren(...moons.map(moon => {
-    const choice = document.createElement('button');
-    choice.type = 'button';
-    choice.className = 'chip';
-    choice.textContent = moon.name;
-    choice.dataset.moon = moon.id;
-    choice.addEventListener('click', () => {
-      moonDialog.close();
-      flight?.travelTo(moon.id);
-    });
-    return choice;
-  }));
-  show(moonDialog);
-});
-parentBack.addEventListener('click', () => {
-  const parent = flight?.observation()?.parentId;
-  if (parent) flight.travelTo(parent);
-});
 $('change-target').addEventListener('click', () => { learn.close(); flight?.overview(); });
 $('inspect').addEventListener('click', () => {
   const target = flight?.observation();
@@ -1754,7 +1796,6 @@ function fallback() {
   // 星間フライト系の UI も 3D が無いと使えないため片付ける。
   skyMarkersToggle.hidden = true;
   skyMarkersToggle.setAttribute('aria-pressed', 'false');
-  warpOpen.hidden = true;
   renderSkyMarkers([]);
   flightHud.hidden = true;
   syncGrandTour({ active: false });
@@ -1762,12 +1803,165 @@ function fallback() {
   chart.useFallback();
   for (const id of ['pause', 'time-rate']) $(id).disabled = true;
   for (const card of destinations.values()) card.disabled = false;
+  refreshExploreDrawer();
 }
+
+// ---- 大型刷新 HUD（観測ツールポップオーバー・星を選ぶ統合ドロワー・HUD非表示・ドック・テレメトリ） ----
+const toolsOpenBtn = $('tools-open'), toolsPopover = $('tools-popover'), toolsDot = $('tools-dot');
+const exploreOpenBtn = $('explore-open'), destinationsDrawer = $('destinations');
+const hudHideBtn = $('hud-hide'), hudRestoreBtn = $('hud-restore');
+const dockOverviewBtn = $('dock-overview');
+const zoomInBtn = $('zoom-in'), zoomOutBtn = $('zoom-out');
+let toolsPopoverOpen = false;
+let exploreDrawerOpen = false;
+let hudHidden = false;
+
+function setToolsPopover(next) {
+  toolsPopoverOpen = Boolean(next);
+  if (toolsPopover) toolsPopover.hidden = !toolsPopoverOpen;
+  if (toolsOpenBtn) toolsOpenBtn.setAttribute('aria-expanded', String(toolsPopoverOpen));
+  if (toolsPopoverOpen) setExploreDrawer(false);
+}
+
+function setExploreDrawer(next) {
+  exploreDrawerOpen = Boolean(next);
+  if (exploreDrawerOpen) {
+    refreshExploreDrawer();
+    setToolsPopover(false);
+  }
+  if (destinationsDrawer) destinationsDrawer.dataset.open = String(exploreDrawerOpen);
+  if (exploreOpenBtn) exploreOpenBtn.setAttribute('aria-expanded', String(exploreDrawerOpen));
+}
+
+function setHudHidden(next) {
+  hudHidden = Boolean(next);
+  const root = $('mission');
+  if (hudHidden) {
+    root.dataset.hud = 'hidden';
+    setToolsPopover(false);
+    setExploreDrawer(false);
+    if (learn.open) learn.close();
+  } else {
+    delete root.dataset.hud;
+  }
+  if (hudRestoreBtn) hudRestoreBtn.hidden = !hudHidden;
+}
+
+function updateToolsDot() {
+  if (!toolsDot || !toolsPopover) return;
+  const active = Boolean(toolsPopover.querySelector('[aria-pressed="true"]:not(#inner-zoom)'));
+  toolsDot.hidden = !active;
+}
+
+function formatKmShort(km) {
+  if (!Number.isFinite(km) || km <= 0) return '—';
+  if (km >= 1.496e8 * 0.5) return `${(km / 149597870.7).toFixed(2)} AU`;
+  if (km >= 1e8) return `${(km / 1e8).toFixed(2)}億 km`;
+  if (km >= 1e4) return `${(km / 1e4).toFixed(km >= 1e6 ? 0 : 1)}万 km`;
+  return `${Math.round(km).toLocaleString('ja-JP')} km`;
+}
+
+function formatLightShort(sec) {
+  if (!Number.isFinite(sec) || sec <= 0.05) return '0.0 秒';
+  if (sec < 59.95) return `${sec.toFixed(1)} 秒`;
+  const totalSec = Math.round(sec);
+  const min = Math.floor(totalSec / 60);
+  const rem = totalSec % 60;
+  if (min < 60) return rem ? `${min}分${String(rem).padStart(2, '0')}秒` : `${min}分`;
+  const hr = Math.floor(min / 60);
+  const remM = min % 60;
+  return `${hr}時間${String(remM).padStart(2, '0')}分`;
+}
+
+function renderTelemetry(t) {
+  if (!t) return;
+  const sunEl = $('telem-sun'), lightEl = $('telem-light'), camEl = $('telem-cam'), dateEl = $('telem-date');
+  if (sunEl) sunEl.textContent = t.bodyId === 'sun' ? '0.00 AU' : `${t.sunDistanceAU.toFixed(2)} AU`;
+  if (lightEl) lightEl.textContent = t.bodyId === 'sun' ? '—' : formatLightShort(t.lightSeconds);
+  if (camEl) camEl.textContent = formatKmShort(t.cameraDistanceKm);
+  if (dateEl) dateEl.textContent = t.dateText;
+  const root = $('mission');
+  if (root && t.scaleTier) root.dataset.scale = t.scaleTier;
+  if (t.mode === 'overview') {
+    const heroTitle = $('hero-title');
+    const heroEyebrow = $('hero-eyebrow');
+    if (t.geocentricOn) {
+      if (heroEyebrow) heroEyebrow.textContent = '地球中心（天動説視点）';
+      if (heroTitle) heroTitle.textContent = '地球から見た太陽系';
+    } else if (t.scaleTier === 'inner') {
+      if (heroEyebrow) heroEyebrow.textContent = '内惑星スケール · 水星〜火星';
+      if (heroTitle) heroTitle.textContent = '内惑星';
+    } else {
+      if (heroEyebrow) heroEyebrow.textContent = '太陽系スケール · 太陽と8惑星';
+      if (heroTitle) heroTitle.textContent = '太陽系全体';
+    }
+  }
+  if (dockOverviewBtn) dockOverviewBtn.hidden = t.mode === 'telescope';
+  updateToolsDot();
+}
+
+function handleStageTap() {
+  if (toolsPopoverOpen) { setToolsPopover(false); return; }
+  if (exploreDrawerOpen) { setExploreDrawer(false); return; }
+  if (learn.open) { learn.close(); return; }
+  if ($('mission').dataset.mode === 'follow' || $('mission').dataset.mode === 'overview') {
+    setHudHidden(!hudHidden);
+  }
+}
+
+toolsOpenBtn?.addEventListener('click', () => setToolsPopover(!toolsPopoverOpen));
+exploreOpenBtn?.addEventListener('click', () => setExploreDrawer(!exploreDrawerOpen));
+$('destinations-close')?.addEventListener('click', () => setExploreDrawer(false));
+$('drawer-next-btn')?.addEventListener('click', () => {
+  const id = $('drawer-next-btn')?.dataset.body;
+  if (!id) return;
+  setExploreDrawer(false);
+  flight?.travelTo(id);
+});
+$('drawer-tour-btn')?.addEventListener('click', () => {
+  setExploreDrawer(false);
+  if (!flight) return;
+  const state = grandTourActive ? flight.stopGrandTour?.() : flight.startGrandTour?.();
+  syncGrandTour(state ?? { active: false });
+});
+hudHideBtn?.addEventListener('click', () => setHudHidden(true));
+hudRestoreBtn?.addEventListener('click', () => setHudHidden(false));
+dockOverviewBtn?.addEventListener('click', () => { setToolsPopover(false); setExploreDrawer(false); flight?.overview(); });
+zoomInBtn?.addEventListener('click', () => flight?.zoomBy?.(-0.22));
+zoomOutBtn?.addEventListener('click', () => flight?.zoomBy?.(0.22));
+
+// 別パネルや遷移を伴うボタンを押したら、視界を譲るためポップオーバーを自動で閉じる。
+for (const id of ['pulse-toggle', 'travel-toggle', 'tilt-toggle', 'kepler-toggle', 'ephemeris-toggle', 'telescope-toggle', 'geocentric-toggle', 'small-bodies-toggle', 'stand-toggle', 'interior-toggle', 'overview-back']) {
+  $(id)?.addEventListener('click', () => setToolsPopover(false));
+}
+
+document.addEventListener('click', event => {
+  if (!(event.target instanceof Element)) return;
+  if (toolsPopoverOpen && !event.target.closest('.tools-anchor')) setToolsPopover(false);
+  if (exploreDrawerOpen && !event.target.closest('#destinations, #explore-open')) setExploreDrawer(false);
+});
+window.addEventListener('keydown', event => {
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (event.key === 'Escape') {
+    if (termDialog.open) return;
+    if (toolsPopoverOpen) { setToolsPopover(false); return; }
+    if (exploreDrawerOpen) { setExploreDrawer(false); return; }
+    if (learn.open) { learn.close(); return; }
+  }
+  if ((event.key === 'h' || event.key === 'H') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (!document.querySelector('dialog[open]:not(#learn-dialog)')) {
+      event.preventDefault();
+      setHudHidden(!hudHidden);
+    }
+  }
+});
 
 try {
   const { createViewer } = await import('./viewer.mjs?v=20261206-interplanetary');
-  flight = createViewer($, chart, fallback, handleObservation, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins, syncEphemeris, syncTelescope, syncGeocentric, syncSmallBodies, event => recordMission(event), syncFlightTelemetry, renderSkyMarkers, syncGrandTour);
+  flight = createViewer($, chart, fallback, handleObservation, syncInterior, syncGuides, renderGuideLabels, syncOverview, syncCompare, syncLandmarks, renderLandmarkPins, syncEphemeris, syncTelescope, syncGeocentric, syncSmallBodies, event => recordMission(event), syncFlightTelemetry, renderSkyMarkers, syncGrandTour, renderTelemetry, handleStageTap);
   $('load-status').hidden = true;
+  syncInterior(flight?.interior);
+  syncGuides(flight?.guides);
   syncOverview(flight?.overviewState);
   syncGeocentric(flight?.getGeocentricState?.());
   syncCompare(flight?.comparisonState);
@@ -1778,6 +1972,7 @@ try {
   syncGrandTour(flight?.grandTour ?? { active: false });
   renderSkyMarkers([]);
   for (const card of destinations.values()) card.disabled = false;
+  refreshExploreDrawer();
 } catch (error) {
   console.warn('Solar Explorer: 3D unavailable', error);
   fallback();

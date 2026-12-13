@@ -28,7 +28,7 @@ float fbm(vec3 p) {
 }`;
 
 const surfaceVertex = /* glsl */`
-varying vec3 worldPoint, nView, vView, terrain, localPoint;
+varying vec3 worldPoint, nView, vView, terrain, localPoint, poleView;
 varying vec2 mapUV;
 void main() {
   mapUV = uv;
@@ -36,13 +36,14 @@ void main() {
   localPoint = position;
   worldPoint = (modelMatrix * vec4(position,1.)).xyz;
   nView = normalize(normalMatrix * normal);
+  poleView = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
   vec4 view = modelViewMatrix * vec4(position,1.);
   vView = -view.xyz;
   gl_Position = projectionMatrix * view;
 }`;
 
 const surfaceFragment = /* glsl */`
-varying vec3 worldPoint, nView, vView, terrain, localPoint;
+varying vec3 worldPoint, nView, vView, terrain, localPoint, poleView;
 varying vec2 mapUV;
 uniform int body;
 uniform int detailLevel;
@@ -51,9 +52,26 @@ uniform vec3 planetCenter, axis, sunLocal, sunPosition;
 uniform float planetRadius, clock, cloudShift, observationMix;
 uniform float cutHalfAngle, cutYaw, cutSpin;
 uniform sampler2D observationMap;
+uniform sampler2D nightMap, specularMap, normalMap, cloudMap;
+uniform float hasNightMap, hasSpecularMap, hasNormalMap, hasCloudMap, normalStrength;
 ${noiseSource}
 ${saturnRings}
 ${earthClouds}
+
+// 球面法線とビュー空間の自転極方向から解析的タンジェント基底を構成し、法線を摂動する。
+vec3 perturbSphericalNormal(vec3 localP, vec3 viewN, vec2 uv, float strength) {
+  vec3 mapN = texture2D(normalMap, uv).xyz * 2.0 - 1.0;
+  mapN.xy *= strength;
+  // 経度方向接線 T（東向き）と緯度方向従接線 B（北向き）
+  vec3 viewT = cross(viewN, normalize(poleView));
+  float tLen = length(viewT);
+  if (tLen < 0.002) return viewN;
+  viewT /= tLen;
+  vec3 viewB = normalize(cross(viewN, viewT));
+  // 極域でのアーティファクトを避けるため高緯度で控えめにフェード
+  float polarFade = smoothstep(0.995, 0.92, abs(localP.y));
+  return normalize(viewN + (viewT * mapN.x + viewB * mapN.y) * polarFade);
+}
 
 vec3 giantClouds(vec3 p, int id, bool detailed) {
   // The brightest belts and pale zones differ in width and latitude. Wisp
@@ -119,25 +137,42 @@ void main() {
     delta = atan(sin(delta), cos(delta));
     if (abs(delta) < cutHalfAngle) discard;
   }
-  vec3 n = normalize(nView);
+  vec3 nGeo = normalize(nView);
+  vec3 n = (hasNormalMap > .5 && detailLevel > 0)
+    ? perturbSphericalNormal(p, nGeo, mapUV, normalStrength)
+    : nGeo;
   vec3 view = normalize(vView);
   vec3 light = normalize(mat3(viewMatrix) * (sunPosition-worldPoint));
   float daylight = dot(n,light);
-  float facing = clamp(dot(view,n),0.,1.);
+  float daylightGeo = dot(nGeo,light);
+  float facing = clamp(dot(view,nGeo),0.,1.);
   vec3 base;
   float cloudShade = 1.;
   if (body == 0) {
-    vec3 flow = p + vec3(0., clock * .010, 0.);
+    vec3 flow = p + vec3(0., clock * .009, 0.);
     float cell = fbm(flow*15. + 1.5*vec3(fbm(flow*5.),fbm(flow*6.+7.),fbm(flow*7.+3.)));
     float granules = noise(flow*98.)*.59 + noise(flow*181.)*.41;
     float detail = 1.-smoothstep(.16,.50,length(fwidth(p))*45.);
-    float plasma = smoothstep(.18,.80,cell + .19*mix(.5,granules,detail));
-    base = mix(vec3(.78,.13,.024),vec3(1.,.76,.35),plasma);
-    float spots = max(spotDarkening(p,vec3(-.68,.29,.67),.077),spotDarkening(p,vec3(-.73,.31,.61),.043));
-    spots = max(spots,spotDarkening(p,vec3(.33,-.36,-.87),.066));
-    base *= (1.-spots) * (.45 + .55*pow(facing,.58));
-    base.g *= .77 + .23 * pow(facing,.44);
-    gl_FragColor = vec4(base,1.);
+    float plasma = smoothstep(.16,.82,cell + .20*mix(.5,granules,detail));
+    vec3 procSun = mix(vec3(.88,.17,.025),vec3(1.55,1.12,.52),plasma);
+    if (observationMix > 0.) {
+      vec2 sunUv = vec2(fract(mapUV.x + clock * .0018), mapUV.y);
+      vec3 sunPhoto = texture2D(observationMap, sunUv).rgb;
+      // 実測太陽マップの粒状・活動領域に動的プラズマ揺らぎを重ねて HDR 発光へ
+      vec3 photoHdr = pow(max(sunPhoto, vec3(0.)), vec3(.92)) * vec3(1.68, 1.38, .92);
+      base = mix(procSun, photoHdr * (.82 + .34 * plasma), observationMix * .76);
+    } else {
+      base = procSun;
+    }
+    float spots = max(spotDarkening(p,vec3(-.68,.29,.67),.072),spotDarkening(p,vec3(-.73,.31,.61),.040));
+    spots = max(spots,spotDarkening(p,vec3(.33,-.36,-.87),.060));
+    // 物理的な周辺減光（中心は白熱、縁は深橙へ）
+    float limb = pow(facing, .52);
+    base *= (1. - spots * .88) * (.38 + .88 * limb);
+    base.g *= .68 + .32 * pow(facing, .46);
+    base.b *= .48 + .52 * pow(facing, .70);
+    gl_FragColor = vec4(base, 1.);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
     return;
   }
@@ -147,6 +182,8 @@ void main() {
   vec3 recorded = texel.rgb;
   float mapMix = observationMix * texel.a;
   bool observed = mapMix > .998;
+  float earthWater = 0.;
+  float earthCloudOver = 0.;
   if (body == 3) {
     float water = 0.;
     if (!observed) {
@@ -163,21 +200,39 @@ void main() {
       water = (1.-land)*(1.-ice);
     } else base = vec3(0.);
     if (observationMix > 0.) {
-      float blue = smoothstep(.001,.006,recorded.b - max(recorded.r,recorded.g));
-      float sea = blue * (1.-smoothstep(.024,.081,dot(recorded,vec3(.21,.72,.07))));
-      vec3 landColor = recorded * vec3(1.26,1.23,1.25);
-      vec3 oceanColor = recorded * 1.25 + vec3(.006,.030,.094);
-      base = mix(base,mix(landColor, oceanColor, sea),mapMix);
-      water = mix(water,sea,mapMix);
+      float blue = smoothstep(.003,.038,recorded.b - recorded.r * 1.12);
+      float sea = hasSpecularMap > .5 ? smoothstep(.22, .62, texture2D(specularMap, mapUV).r) : blue;
+      // 新 8K 由来昼マップの豊かな大陸色と浅瀬ターコイズ〜深海紺碧の濃淡を活かす
+      vec3 landColor = recorded * vec3(1.12, 1.09, 1.04);
+      vec3 oceanColor = recorded * vec3(.48, .76, 1.12) + vec3(.002, .014, .046);
+      base = mix(base, mix(landColor, oceanColor, sea), mapMix);
+      water = mix(water, sea, mapMix);
     }
-    if (detailLevel > 0 && daylight > 0.) {
-      float incidence = dot(p,sunLocal);
-      float t = sqrt(max(0.,incidence*incidence + cloudRadius*cloudRadius - 1.)) - incidence;
-      vec3 over = normalize(p+t*sunLocal);
-      cloudShade -= .29*cloudsAt(spinY(over,-cloudShift), false);
+    earthWater = water;
+    // 地球の法線陰影は陸地の山脈だけに効かせ、海面は滑らかな鏡面に保つ
+    n = normalize(mix(n, nGeo, earthWater * .92));
+    daylight = dot(n, light);
+    if (hasCloudMap > .5) {
+      vec2 cloudUv = vec2(fract(mapUV.x - cloudShift / 6.2831853), mapUV.y);
+      earthCloudOver = smoothstep(.08, .86, texture2D(cloudMap, cloudUv).r);
     }
-    float shine = pow(max(dot(reflect(-light,n),view),0.),52.) * water * smoothstep(-.03,.44,daylight);
-    base += vec3(.24,.24,.20) * shine;
+    if (detailLevel > 0 && daylightGeo > 0.) {
+      if (hasCloudMap > .5) {
+        // 太陽高度が低いほど雲の落とし影を長く伸ばし、くっきり立体感を出す
+        float sunLow = 1. - max(0., daylightGeo);
+        vec2 shadowUv = vec2(
+          fract(mapUV.x - cloudShift / 6.2831853 + sunLocal.x * (.0028 + .0048 * sunLow)),
+          clamp(mapUV.y - sunLocal.y * (.0022 + .0036 * sunLow), .002, .998)
+        );
+        float shadowCloud = smoothstep(.10, .82, texture2D(cloudMap, shadowUv).r);
+        cloudShade -= .54 * shadowCloud;
+      } else {
+        float incidence = dot(p,sunLocal);
+        float t = sqrt(max(0.,incidence*incidence + cloudRadius*cloudRadius - 1.)) - incidence;
+        vec3 over = normalize(p+t*sunLocal);
+        cloudShade -= .29*cloudsAt(spinY(over,-cloudShift), false);
+      }
+    }
   } else if (body == 2) {
     // Venus is an opaque observation + image-generation composite. If the map
     // is still loading, show a neutral cloud deck, not invented shader bands.
@@ -211,17 +266,54 @@ void main() {
       }
     }
     if (observationMix > 0.) {
-      vec3 terrainColor = body == 1 ? recorded*vec3(.92,.86,.77) : recorded*vec3(1.25,1.21,1.16);
+      vec3 terrainColor = body == 1 ? recorded*vec3(.96,.90,.82) : recorded*vec3(1.22,1.18,1.12);
       base = mix(base, terrainColor, mapMix);
     }
   }
   bool rocky = body == 1 || body == 4;
-  float lambert = pow(max(daylight,0.),rocky ? .89 : .72);
-  float softness = smoothstep(-.15,.23,daylight);
-  if (body == 6 && daylight > 0.) cloudShade *= ringTransmission(worldPoint);
-  vec3 radiance = base * ((rocky ? .010 : .021) + (.89*lambert + .095*softness)*cloudShade);
-  if (body != 3) radiance += air * pow(1.-facing,3.0) * (.07 + .27*softness);
-  gl_FragColor = vec4(radiance,1.);
+  // 法線マップによる陰影と幾何学的な昼夜境界を自然につなぐ
+  float shadeDot = mix(daylightGeo, daylight, smoothstep(-.08, .18, daylightGeo));
+  float lambert = pow(max(shadeDot, 0.), rocky ? .92 : .76);
+  float softness = smoothstep(-.14, .22, daylightGeo);
+  if (body == 6 && daylightGeo > 0.) cloudShade *= ringTransmission(worldPoint);
+  float ambientLevel = body == 3 ? .009 : (rocky ? .007 : .016);
+  vec3 radiance = base * (ambientLevel + (1.02 * lambert + .085 * softness) * cloudShade);
+  if (body == 3) {
+    // 物理ベースの太陽光スペクトル：昼は澄んだ明るい白光、昼夜境界だけ自然にゴールデンアワーへ
+    vec3 sunshine = mix(vec3(1.65, .58, .17), vec3(1.32, 1.30, 1.26), smoothstep(.0, .42, daylightGeo));
+    float dayMask = smoothstep(-.075, .19, daylightGeo);
+    vec3 ambient = vec3(.0016, .0032, .0076) * (.75 + .35 * earthCloudOver);
+    radiance = base * max(shadeDot, 0.) * sunshine * cloudShade + ambient;
+    // 海面の2層鏡面反射（雲の下は遮蔽し、澄んだ海に太陽がキラリと光る）
+    float refl = clamp(dot(reflect(-light, n), view), 0., 1.);
+    float spec = .54 * pow(refl, 84.) + .09 * pow(refl, 14.);
+    radiance += sunshine * earthWater * spec * dayMask * (1. - .82 * earthCloudOver);
+    // 昼側全体にかかる透明な青いレイリー散乱ベール＋視線縁の青いリム
+    float fresnel = pow(1. - facing, 3.6);
+    radiance += vec3(.014, .045, .13) * (dayMask + .08) * (.32 + fresnel);
+    // 夜側の都市の明かり（雲の切れ間から黄金色に煌めく）
+    float nightMask = 1.0 - smoothstep(-.20, .04, daylightGeo);
+    if (hasNightMap > .5 && nightMask > .005) {
+      vec3 city = texture2D(nightMap, mapUV).rgb;
+      float lum = max(city.r, city.g);
+      float lights = max(0., lum - .005) * smoothstep(.008, .042, lum);
+      vec3 cityLight = vec3(2.45, 1.22, .44) * pow(lights, .82) * (.96 - .74 * earthCloudOver);
+      radiance += cityLight * nightMask;
+    }
+    // 極夜圏の淡いオーロラ（北極・南極の磁気緯度帯で時間とともに揺らめく）
+    float lat = abs(mapUV.y - .5);
+    float oval = lat - .372 - .016 * sin(mapUV.x * 25.133 + .18 * clock) - .008 * sin(mapUV.x * 50.265 - .11 * clock);
+    float band = exp(-oval * oval * 1900.0);
+    float curtain = .52 + .28 * sin(mapUV.x * 320.0 + clock * .75 + lat * 28.0)
+      + .20 * sin(mapUV.x * 168.0 - clock * .48);
+    float auroraFade = nightMask * smoothstep(.18, .92, band) * curtain * (.35 + .65 * pow(1. - facing, .6));
+    vec3 auroraColor = mix(vec3(.04, .78, .46), vec3(.22, .38, .92), smoothstep(.0, .022, oval));
+    radiance += auroraColor * auroraFade * .54;
+  } else {
+    radiance += air * pow(1. - facing, 3.0) * (.06 + .28 * softness);
+  }
+  gl_FragColor = vec4(radiance, 1.);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
@@ -244,6 +336,7 @@ void main() {
   float facing = abs(dot(n,normalize(vView)));
   float glow = pow(1.-facing,4.5) * (.14 + .86*smoothstep(-.38,.62,dot(n,toSun)));
   gl_FragColor = vec4(tint,glow*power);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
@@ -294,7 +387,8 @@ function rings(body, radius, sunPosition) {
           alpha = .17*smoothstep(.70,.97,grit) + .26*(1.-smoothstep(.013,.05,abs(r-1.91)));
           color = vec3(.25,.36,.42);
         }
-        gl_FragColor = vec4(color*(.15+.85*shadow),alpha);
+        gl_FragColor = vec4(color*(.12+.96*shadow),alpha);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   }));
@@ -305,7 +399,7 @@ function rings(body, radius, sunPosition) {
 }
 
 function corona() {
-  return new THREE.Mesh(new THREE.PlaneGeometry(135, 135), new THREE.ShaderMaterial({
+  return new THREE.Mesh(new THREE.PlaneGeometry(165, 165), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { clock: { value: 0 }, close: { value: 0 } },
     vertexShader: /* glsl */`varying vec2 v; void main() { v = uv*2.-1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
@@ -315,19 +409,23 @@ function corona() {
       void main() {
         float r = length(v);
         float a = atan(v.y,v.x);
-        float rays = .55 + .2*sin(a*7. + .2*sin(clock*.31)) + .14*sin(a*17.+1.1) + .09*sin(a*29.-r*13.);
-        float glow = .56*exp(-13.*max(r-.205,0.)) + .30*exp(-5.7*max(r-.20,0.))*rays;
-        glow *= 1. - close*.28;
-        gl_FragColor = vec4(1.,mix(.19,.52,exp(-9.*max(r-.21,0.))),.08,glow*smoothstep(0.,.20,r)*(1.-smoothstep(.78,1.,r)));
+        float rays = .58 + .22*sin(a*6. + .18*sin(clock*.25)) + .14*sin(a*15. + 1.2 - clock*.06) + .08*sin(a*27. - r*12.);
+        float innerHalo = .85 * exp(-15. * max(r - .165, 0.));
+        float streamer = .38 * exp(-6.0 * max(r - .16, 0.)) * rays;
+        float outerVeil = .14 * exp(-2.8 * max(r - .15, 0.));
+        float glow = (innerHalo + streamer + outerVeil) * (1. - close * .22);
+        vec3 col = mix(vec3(1.15, .36, .08), vec3(1.45, .92, .45), exp(-8.5 * max(r - .16, 0.)));
+        gl_FragColor = vec4(col * glow, clamp(glow, 0., 1.) * smoothstep(0., .16, r) * (1. - smoothstep(.82, 1., r)));
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   }));
 }
 
 const atmosphere = {
-  venus: ['#fac08b', .52, 1.041], earth: ['#428dff', .69, 1.047],
-  mars: ['#e28563', .36, 1.032], jupiter: ['#f5c2a1', .34, 1.019],
-  saturn: ['#f9d995', .38, 1.022], uranus: ['#6ee5ed', .49, 1.034], neptune: ['#568dff', .49, 1.034],
+  venus: ['#fac08b', .52, 1.041], earth: ['#428dff', .78, 1.054],
+  mars: ['#e28563', .38, 1.032], jupiter: ['#f5c2a1', .32, 1.019],
+  saturn: ['#f9d995', .36, 1.022], uranus: ['#6ee5ed', .48, 1.034], neptune: ['#568dff', .48, 1.034],
 };
 
 export function createWorld(scene) {
@@ -368,6 +466,11 @@ export function createWorld(scene) {
         planetCenter: { value: root.position }, planetRadius: { value: radius }, axis: { value: axis },
         sunPosition: { value: sunPosition },
         observationMap: { value: null }, observationMix: { value: 0 },
+        nightMap: { value: null }, hasNightMap: { value: 0 },
+        specularMap: { value: null }, hasSpecularMap: { value: 0 },
+        normalMap: { value: null }, hasNormalMap: { value: 0 },
+        normalStrength: { value: body.id === 'earth' ? 1.15 : body.id === 'mars' ? 0.85 : 0.95 },
+        cloudMap: { value: null }, hasCloudMap: { value: 0 },
         sunLocal: { value: new THREE.Vector3(1, 0, 0) }, cloudShift: { value: 0 },
         cutHalfAngle: { value: 0 }, cutYaw: { value: 0 }, cutSpin: { value: 0 },
       },
@@ -396,10 +499,11 @@ export function createWorld(scene) {
       clouds = new THREE.Mesh(sphere, new THREE.ShaderMaterial({
         transparent: true, depthWrite: false,
         uniforms: { detailLevel: { value: 2 }, sunPosition: { value: sunPosition },
+          cloudMap: { value: null }, hasCloudMap: { value: 0 },
           cutHalfAngle: { value: 0 }, cutYaw: { value: 0 }, cutSpin: { value: 0 } },
         vertexShader: surfaceVertex, fragmentShader: cloudsFragment(noiseSource),
       }));
-      clouds.scale.copy(surface.scale).multiplyScalar(1.016);
+      clouds.scale.copy(surface.scale).multiplyScalar(1.012);
       clouds.renderOrder = 1;
       axial.add(clouds);
     }
@@ -433,6 +537,7 @@ export function createWorld(scene) {
   halo.scale.setScalar(sunRadius / 15);
   return {
     models,
+    moonModels: moons.models,
     sunPosition,
     target: id => targets.get(id),
     positionAt(model, days, out) {
@@ -549,13 +654,14 @@ export function createWorld(scene) {
     updateEffects(time, camera) {
       interiorClock = time;
       models[0].surface.material.uniforms.clock.value = time;
+      earthModel.surface.material.uniforms.clock.value = time;
       camera.getWorldDirection(haloOffset);
       halo.position.copy(sunPosition).addScaledVector(haloOffset, sunRadius / 15);
       halo.quaternion.copy(camera.quaternion);
       halo.material.uniforms.clock.value = time;
       const sunDistance = camera.position.distanceTo(sunPosition) / sunRadius;
       halo.material.uniforms.close.value = 1 - THREE.MathUtils.smoothstep(sunDistance, 1.7, 7.7);
-      halo.visible = sunDistance < 18.7;
+      halo.visible = sunDistance < 24.0;
       smallBodies.updateEffects(time, camera);
     },
     setQuality(level) {
