@@ -1,9 +1,9 @@
 /* ================================================================== */
-/* 単元11（標準版）「論理 — 「はい・いいえ」の条件で正しく判断する道具」 */
+/* 単元12（標準版）「論理 — 3つのことばでスマホも考える力も動く」          */
 /*   src/units/std-12-logic.js                                        */
 /*   厳密版 logic.js とは完全に分離したキー・状態・プロンプトを使う。    */
-/*   （key: logic_std / S.lgs* / ステップID lgs1-* / プロンプト         */
-/*     lgs_venn・lgs_gate / アルファ S.lgs1A〜S.lgs5A）                  */
+/*   （key: logic_std / S.lgs* / ステップID lgs1-*〜lgs4-* / プロンプト */
+/*     lgs_venn・lgs_gate / アルファ S.lgs1A〜S.lgs4A）                  */
 /*   build.mjs が template.html の IIFE 内（registerExternalUnit の位置）*/
 /*   へ結合する独立した断片。外側とは registerExternalUnit だけでつながる。*/
 /* ================================================================== */
@@ -17,28 +17,24 @@
   /* ------------------------------------------------------------------ */
   var STD_AUDIO_MS = {
     /*__AUTO_AUDIO_MS__*/
-    'lgs1-def': 12204,
-    'lgs1-search': 13044,
-    'lgs1-bridge': 12540,
-    'lgs2-venn': 12444,
-    'lgs2-play': 7476,
-    'lgs2-range': 17460,
-    'lgs3-counter': 13860,
-    'lgs3-check': 12828,
-    'lgs4-cpu': 13060,
-    'lgs4-adder': 22860,
-    'lgs4-play': 8180,
-    'lgs4-auto': 12870,
-    'lgs5-recap': 11870,
-    'lgs5-close': 8300,
+    'lgs1-hook': 28210,
+    'lgs1-venn': 32609,
+    'lgs1-play': 11040,
+    'lgs2-counter': 36325,
+    'lgs2-converse': 39630,
+    'lgs2-demorgan': 34330,
+    'lgs3-cpu': 35160,
+    'lgs3-adder': 37410,
+    'lgs3-play': 14820,
+    'lgs3-scale': 29820,
+    'lgs4-wrap': 31260,
   };
 
   /* 各ステップの設計尺（tick の進み具合を ms から決める） */
-  var S1_DUR = [10000, 10500, 7500];
-  var S2_DUR = [10000, 7000, 10500];
-  var S3_DUR = [10000, 9500];
-  var S4_DUR = [10000, 11500, 7000, 9500];
-  var S5_DUR = [9500, 7500];
+  var S1_DUR = [25000, 28000, 17000];
+  var S2_DUR = [27000, 28000, 30000];
+  var S3_DUR = [27000, 30000, 17000, 25000];
+  var S4_DUR = [26000];
 
   /* ------------------------------------------------------------------ */
   /* 小道具（文字サイズは 1280 で 軸11px・数値14px・見出し16px を下限に）  */
@@ -49,24 +45,63 @@
   function lgsTitle() { return fsTitle(); }
   function lgsLW() { return Math.max(1.3, 1.45 * fx()); }
   function lgsCue(p, a, b) { return clamp((p - a) / ((b - a) || 1), 0, 1); }
-  function lgsRight() { return W - (W < 620 ? 54 : 58); }
+  function lgsRight() {
+    var x = W - (W < 620 ? 54 : 58);
+    return (typeof qSafeRight === 'function') ? qSafeRight(x) : x;
+  }
+  function lgsReserve() {
+    return (typeof sliderReserve === 'function') ? sliderReserve() : 0;
+  }
   function lgsFmt(v, n) { return Number(v).toFixed(n == null ? 1 : n); }
 
-  /* 見出し（狭幅では「＝」の位置で2行に分ける） */
+  /* 見出し（狭幅では中央付近の自然な区切りで2行に分ける） */
   function lgsHeading(txt, alpha, yTop) {
     var str = String(txt);
     var s = lgsTitle();
     var y = yTop == null ? H * 0.06 : yTop;
     if (alpha <= 0.01) return y;
     var lines = [str], i;
-    if (W < 620 && str.length > 15) {
-      var ix = str.indexOf('＝');
-      if (ix > 0 && ix < str.length - 1) {
-        lines = [str.slice(0, ix + 1).trim(), str.slice(ix + 1).trim()];
-      } else {
-        var cut = Math.ceil(str.length / 2);
-        lines = [str.slice(0, cut), str.slice(cut)];
+    if (W < 620 && str.length > 14) {
+      var len = str.length, center = len / 2;
+      var bestCut = -1, bestScore = Infinity;
+      var inQ = false, j, ch, cut, score, rank;
+      for (j = 0; j < len; j++) {
+        ch = str.charAt(j);
+        if (ch === '「') {
+          if (j > 0) {
+            cut = j; rank = 1;
+            if (cut >= len * 0.18 && cut <= len * 0.85) {
+              score = Math.abs(cut - center) + rank * 1.5;
+              if (score < bestScore) { bestScore = score; bestCut = cut; }
+            }
+          }
+          inQ = true;
+          continue;
+        }
+        if (ch === '」') { inQ = false; continue; }
+        if (inQ) continue;
+        cut = -1; rank = 2;
+        if (ch === '、') { cut = j + 1; rank = 0; }
+        else if (ch === '！') { cut = j + 1; rank = 0.5; }
+        else if (ch === '＝') { cut = j + 1; rank = 2; }
+        else if (ch === 'で' || ch === 'の' || ch === 'を' || ch === 'は' || ch === 'が') { cut = j + 1; rank = 1; }
+        if (cut <= 0 || cut >= len) continue;
+        if (cut < len * 0.18 || cut > len * 0.85) continue;
+        var nextCh = str.charAt(cut);
+        if (nextCh === '、' || nextCh === '」' || nextCh === '！') continue;
+        score = Math.abs(cut - center) + rank * 1.5;
+        if (score < bestScore) { bestScore = score; bestCut = cut; }
       }
+      if (bestCut < 0) bestCut = Math.ceil(len / 2);
+      /* 行頭に句読点・閉じ括弧が来ないよう念のため前にずらす */
+      while (bestCut > 0 && bestCut < len) {
+        var s0 = str.charAt(bestCut);
+        if (s0 === '、' || s0 === '」' || s0 === '！') bestCut--;
+        else break;
+      }
+      var l1 = str.slice(0, bestCut).trim();
+      var l2 = str.slice(bestCut).trim();
+      if (l1 && l2) lines = [l1, l2];
     }
     for (i = 0; i < lines.length; i++) {
       text(lines[i], W / 2, y + s * 0.7 + i * s * 1.45, {
@@ -214,15 +249,16 @@
   /* ベン図の塗り（切り抜き＋斜線） */
   function lgsClipCircle(cx, cy, r) {
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, LGS_TAU);
+    ctx.arc(cx, cy, Math.max(1, r), 0, LGS_TAU);
     ctx.clip();
   }
   function lgsClipNotCircle(cx, cy, r, box) {
+    var rr = Math.max(1, r);
     ctx.beginPath();
-    ctx.rect(box.x0, box.y0, box.w, box.h);
+    ctx.rect(box.x0, box.y0, Math.max(1, box.w), Math.max(1, box.h));
     /* arc は前のサブパスに連結されるので moveTo で切り離す（evenodd で外側だけ） */
-    ctx.moveTo(cx + r, cy);
-    ctx.arc(cx, cy, r, 0, LGS_TAU);
+    ctx.moveTo(cx + rr, cy);
+    ctx.arc(cx, cy, rr, 0, LGS_TAU);
     ctx.clip('evenodd');
   }
   function lgsHatchBox(box, alpha, verm) {
@@ -278,22 +314,22 @@
   /* ================================================================== */
   /* 状態（lgs 接頭辞だけを触る）                                         */
   /* ================================================================== */
+  /* 状態（lgs 接頭辞だけを触る）                                         */
+  /* ================================================================== */
   function lgs1Reset() { S.lgs1Step = 0; S.lgs1P = 0; }
   function lgs2Reset() { S.lgs2Step = 0; S.lgs2P = 0; }
   function lgs3Reset() { S.lgs3Step = 0; S.lgs3P = 0; }
   function lgs4Reset() { S.lgs4Step = 0; S.lgs4P = 0; }
-  function lgs5Reset() { S.lgs5Step = 0; S.lgs5P = 0; }
 
   function lgsResetAll() {
     var i;
-    for (i = 1; i <= 5; i++) { S['lgs' + i + 'A'] = 0; S['lgs' + i + 'AT'] = 0; }
+    for (i = 1; i <= 4; i++) { S['lgs' + i + 'A'] = 0; S['lgs' + i + 'AT'] = 0; }
     S.lgsVenn = 0;
     S.lgsGate = 0;
     lgs1Reset();
     lgs2Reset();
     lgs3Reset();
     lgs4Reset();
-    lgs5Reset();
   }
 
   /* 厳密版（logic.js）のシーン別アルファを落とす（切替時の残像防止） */
@@ -305,309 +341,71 @@
   /* ステップ移動時：自単元のシーンだけを立て、厳密版の残像を落とす */
   function lgsResetStep(st) {
     var n = st ? st.scene : 0, i;
-    for (i = 1; i <= 5; i++) S['lgs' + i + 'AT'] = (n === i) ? 1 : 0;
+    for (i = 1; i <= 4; i++) S['lgs' + i + 'AT'] = (n === i) ? 1 : 0;
     lgs1Reset();
     lgs2Reset();
     lgs3Reset();
     lgs4Reset();
-    lgs5Reset();
     lgsKillStrict();
   }
 
   function lgsEnter(n) {
     var i;
-    for (i = 1; i <= 5; i++) S['lgs' + i + 'AT'] = (n === i) ? 1 : 0;
+    for (i = 1; i <= 4; i++) S['lgs' + i + 'AT'] = (n === i) ? 1 : 0;
   }
 
   /* ================================================================== */
-  /* Scene 1：論理ってざっくり何？                                        */
+  /* 小道具（追加分）                                                     */
   /* ================================================================== */
-  function lgs1Enter(step) {
-    lgsEnter(1);
-    lgs1Reset();
-    S.lgs1Step = step;
-    S.lgs1P = 0;
+  function lgsProg(p, ms, dur) {
+    /* 実音声の進捗 p があれば最優先（std-15 と同じ仕様） */
+    return (p != null && isFinite(p)) ? clamp(p, 0, 1)
+      : clamp((ms || 0) / (dur || 10000), 0, 1);
   }
-  function lgs1Tick(step, ms) {
-    S.lgs1Step = step;
-    S.lgs1P = clamp(ms / (S1_DUR[step] || 10000), 0, 1);
-  }
-
-  /* 検索条件のチェックパネル（step0/step1 共通） */
-  function lgs1Panel(x, y, w, h, a, c1, c2) {
-    var as = lgsAs();
-    lgsFrame(x, y, w, h, a, 'rgba(34,34,34,.24)', 11);
-    text('検索の条件', x + w * 0.5, y + h * 0.17, {
-      size: Math.max(11, as), weight: 700, alpha: a, maxWidth: w * 0.9
-    });
-    var bx = x + w * (W < 620 ? 0.12 : 0.16);
-    var lx = x + w * (W < 620 ? 0.22 : 0.26);
-    var y1 = y + h * 0.46, y2 = y + h * 0.74;
-    lgsCheckbox(bx, y1, Math.max(12, as * 1.15), c1 > 0.5, a * lgsCue(c1, 0.05, 0.6));
-    lgsCheckbox(bx, y2, Math.max(12, as * 1.15), c2 > 0.5, a * lgsCue(c2, 0.05, 0.6));
-    text('送料無料', lx, y1, {
-      size: as, align: 'left', alpha: a, weight: 600, maxWidth: w * 0.74
-    });
-    text('評価 4 以上', lx, y2, {
-      size: as, align: 'left', alpha: a, weight: 600, maxWidth: w * 0.74
+  function lgsTxt(str, x, y, size, weight, color, a, align, maxW) {
+    if (a <= 0.02) return;
+    text(str, x, y, {
+      size: size, weight: weight || 600, color: color || C.ink,
+      alpha: a, align: align || 'center', maxWidth: maxW || W * 0.94
     });
   }
-
-  /* step0：条件は「はい／いいえ」のスイッチ */
-  function lgs1DefDraw(a, p) {
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal(), f = fx();
-    var hb = lgsHeading('論理 ＝ はい・いいえの条件で正しく判断する道具', a * 0.95, H * 0.05);
-    var c1 = lgsCue(p, 0.20, 0.44);
-    var c2 = lgsCue(p, 0.34, 0.58);
-    var flow = lgsCue(p, 0.52, 0.78);
-    var res = lgsCue(p, 0.68, 0.90);
-
-    if (narrow) {
-      var py = hb + H * 0.02;
-      var ph = H * 0.22;
-      lgs1Panel(W * 0.06, py, W * 0.88, ph, a, c1, c2);
-      /* 「かつ」でつながる流れ */
-      text('二つとも「はい」', W * 0.5, py + ph + H * 0.055, {
-        size: as, color: C.verm, weight: 700, alpha: a * flow, maxWidth: W * 0.9
-      });
-      lineWithArrow(W * 0.5, py + ph + H * 0.075, W * 0.5, py + ph + H * 0.115,
-        C.verm, Math.max(1.3, 1.7 * f), a * flow);
-      if (res > 0.01) {
-        lgsFrame(W * 0.24, py + ph + H * 0.13, W * 0.52, H * 0.085, a * res,
-          'rgba(217,78,65,.5)', 13);
-        text('3 件 残る', W * 0.5, py + ph + H * 0.1725, {
-          size: ns, weight: 700, color: C.verm, alpha: a * res, maxWidth: W * 0.46
-        });
-      }
-      lgsCaption(['どちらも「はい」の商品だけが残る'], a * lgsCue(p, 0.76, 0.96));
-      return;
-    }
-
-    /* 左：チェックパネル */
-    var px = W * 0.07, pw = W * 0.32, ph2 = H * 0.40;
-    var py2 = Math.max(hb + H * 0.03, H * 0.24);
-    lgs1Panel(px, py2, pw, ph2, a, c1, c2);
-    text('チェック ＝ はい', px + pw * 0.5, py2 + ph2 + H * 0.055, {
-      size: as, color: C.light, alpha: a * flow, maxWidth: pw * 1.1
+  function lgsArrow(x1, y1, x2, y2, color, a, seed) {
+    if (a <= 0.02) return;
+    var dx = x2 - x1, dy = y2 - y1, len = Math.max(1, Math.hypot(dx, dy));
+    var ux = dx / len, uy = dy / len, al = Math.max(5, 7 * fx());
+    inkPts([[x1, y1], [x2 - ux * al * 0.7, y2 - uy * al * 0.7]], {
+      color: color || C.verm, width: Math.max(1.5, 2.0 * fx()),
+      jitter: 0.15, seed: seed || 901, alpha: a
     });
-
-    /* 右：条件1 → 条件2 → 残る商品 */
-    var cx = W * 0.63, rr = Math.min(W * 0.034, H * 0.055);
-    var y1 = H * 0.29, y2 = H * 0.45;
-    lgsCircle(cx, y1, rr, a * flow, 21, C.indigo, Math.max(1.4, 1.7 * f));
-    lgsCircle(cx, y2, rr, a * flow, 31, C.indigo, Math.max(1.4, 1.7 * f));
-    text('1', cx, y1, { size: as + 1, weight: 700, color: C.indigo, alpha: a * flow, maxWidth: rr * 2 });
-    text('2', cx, y2, { size: as + 1, weight: 700, color: C.indigo, alpha: a * flow, maxWidth: rr * 2 });
-    text('送料無料？', cx + rr + as * 0.6, y1, {
-      size: ns, align: 'left', weight: 700, alpha: a * flow, maxWidth: W * 0.26
+    inkPts([[x2, y2], [x2 - ux * al - uy * al * 0.62, y2 - uy * al + ux * al * 0.62],
+      [x2 - ux * al * 0.35, y2 - uy * al * 0.35],
+      [x2 - ux * al + uy * al * 0.62, y2 - uy * al - ux * al * 0.62], [x2, y2]], {
+      color: color || C.verm, width: Math.max(1.4, 1.8 * fx()),
+      jitter: 0.12, seed: (seed || 901) + 1, alpha: a
     });
-    text('評価4以上？', cx + rr + as * 0.6, y2, {
-      size: ns, align: 'left', weight: 700, alpha: a * flow, maxWidth: W * 0.26
-    });
-    lineWithArrow(cx, y1 + rr * 1.1, cx, y2 - rr * 1.1, C.verm, Math.max(1.3, 1.7 * f), a * flow);
-    text('はい', cx + as * 1.1, (y1 + y2) * 0.5, {
-      size: as, align: 'left', color: C.verm, alpha: a * flow, maxWidth: W * 0.1
-    });
-
-    if (res > 0.01) {
-      var rw = W * 0.30, rh = H * 0.11;
-      var rx = W * 0.60, ry = H * 0.58;
-      lgsFrame(rx, ry, rw, rh, a * res, 'rgba(217,78,65,.5)', 41);
-      text('3 件 残る', rx + rw * 0.5, ry + rh * 0.5, {
-        size: ns, weight: 700, color: C.verm, alpha: a * res, maxWidth: rw * 0.9
-      });
-    }
-
-    lgsCaption(['どちらも「はい」の商品だけが残る'], a * lgsCue(p, 0.76, 0.96));
   }
-
-  /* step1：条件を増やすほど候補がしぼられる */
-  function lgs1Bar(label, v, color, y, rev, a) {
-    if (rev <= 0.01) return;
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal();
-    var x0 = narrow ? W * 0.08 : W * 0.32;
-    var x1 = Math.min(narrow ? W * 0.92 : W * 0.86, lgsRight());
-    var bw = x1 - x0;
-    if (narrow) {
-      text(label, x0, y - as * 0.95, {
-        size: as, align: 'left', alpha: a * rev, maxWidth: bw * 0.72
-      });
-      text(v + ' 件', x1, y - as * 0.95, {
-        size: ns, align: 'right', color: color, weight: 700, alpha: a * rev, maxWidth: bw * 0.3
-      });
-    } else {
-      text(label, x0 - as * 0.5, y, {
-        size: as, align: 'right', alpha: a * rev, maxWidth: W * 0.24
-      });
-    }
-    var len = Math.max(1, bw * rev * (v / 100));
-    if (!narrow) {
-      var barMax = bw - W * 0.09;
-      len = Math.max(1, barMax * rev * (v / 100));
-    }
-    inkPts([[x0, y], [x0 + len, y]], {
-      color: color, width: Math.max(9, H * 0.030), jitter: 0.2,
-      seed: 51 + Math.round(v), alpha: a * rev
-    });
-    if (!narrow) {
-      text(v + ' 件', x1, y, {
-        size: ns, align: 'right', color: color, weight: 700, alpha: a * rev, maxWidth: W * 0.08
-      });
-    }
+  function lgsChip(cx, cy, w, h, main, sub, on, a, seed) {
+    if (a <= 0.02 || w < 4 || h < 4) return;
+    var x = cx - w / 2, y = cy - h / 2;
+    lgsFrame(x, y, w, h, a, on ? C.verm : 'rgba(34,34,34,.28)', seed || 911);
+    if (on) lgsDot(cx, y + h * 0.10, Math.max(2, h * 0.045), C.verm, a);
+    lgsTxt(main, cx, sub ? cy - h * 0.10 : cy, lgsVal(), 700,
+      on ? C.verm : C.ink, a, 'center', w * 0.92);
+    if (sub) lgsTxt(sub, cx, cy + h * 0.27, lgsAs(), 600, C.light, a, 'center', w * 0.92);
   }
-
-  function lgs1SearchDraw(a, p) {
-    var narrow = W < 620;
-    var hb = lgsHeading('チェックを増やすほど、候補は一気に減る', a * 0.95, H * 0.05);
-    var rows = [
-      { label: 'すべての商品', v: 100, color: C.light },
-      { label: '送料無料', v: 52, color: C.indigo },
-      { label: narrow ? '無料 かつ 評価4以上' : '送料無料 かつ 評価4以上', v: 24, color: C.verm }
-    ];
-    var y0 = Math.max(hb + H * 0.03, narrow ? H * 0.26 : H * 0.32);
-    var step = narrow ? H * 0.17 : H * 0.17;
-    for (var i = 0; i < rows.length; i++) {
-      lgs1Bar(rows[i].label, rows[i].v, rows[i].color, y0 + i * step,
-        lgsCue(p, 0.05 + i * 0.20, 0.26 + i * 0.20), a);
-    }
-    lgsTopStrip(['全 100 件 → 52 件 → 24 件'], a * 0.92,
-      Math.max(hb, narrow ? H * 0.135 : H * 0.145));
-    lgsCaption(['条件を足すたび、欲しいものだけが残っていく'], a * lgsCue(p, 0.72, 0.94));
-  }
-
-  /* step2：記号より先に、使い道をつかむ */
-  function lgs1BridgeDraw(a, p) {
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal(), f = fx();
-    var hb = lgsHeading('条件の重なりを整理する道具', a * 0.95, H * 0.06);
-    var titles = [['はい・いいえの', '条件がある'], ['かつ・またはで', '組み合わせる'], ['迷わず正しい', '判断に進む']];
-    var i, x, y, w, hh;
-
-    function glyph(kind, gx, gy, s, al) {
-      if (al <= 0.01) return;
-      if (kind === 0) {
-        lgsCircle(gx, gy, s * 0.72, al, 91, C.ink, Math.max(1.3, 1.6 * f));
-        inkPts([[gx - s * 0.30, gy + s * 0.04], [gx - s * 0.04, gy + s * 0.30],
-          [gx + s * 0.36, gy - s * 0.30]], {
-          color: C.verm, width: Math.max(1.7, 2.3 * f), jitter: 0.15, seed: 92, alpha: al
-        });
-      } else if (kind === 1) {
-        lgsCircle(gx - s * 0.30, gy, s * 0.56, al, 93, C.indigo, Math.max(1.3, 1.6 * f));
-        lgsCircle(gx + s * 0.30, gy, s * 0.56, al, 94, C.indigo, Math.max(1.3, 1.6 * f));
-      } else {
-        lgsCircle(gx, gy, s * 0.74, al, 95, C.verm, Math.max(1.5, 1.9 * f));
-        inkPts([[gx - s * 0.34, gy + s * 0.02], [gx - s * 0.06, gy + s * 0.30],
-          [gx + s * 0.40, gy - s * 0.32]], {
-          color: C.verm, width: Math.max(1.9, 2.6 * f), jitter: 0.15, seed: 96, alpha: al
-        });
-      }
-    }
-
-    if (narrow) {
-      w = W * 0.84;
-      x = W * 0.08;
-      hh = H * 0.145;
-      var gap = H * 0.055;
-      y = hb + H * 0.015;
-      for (i = 0; i < 3; i++) {
-        var on = a * lgsCue(p, 0.05 + i * 0.22, 0.22 + i * 0.22);
-        if (on > 0.01) {
-          lgsFrame(x, y, w, hh, on, 'rgba(34,34,34,.2)', 101 + i);
-          glyph(i, x + w * 0.14, y + hh * 0.5, hh * 0.30, on);
-          text(titles[i][0], x + w * 0.27, y + hh * 0.36, {
-            size: as + 1, align: 'left', weight: 700, alpha: on, maxWidth: w * 0.66
-          });
-          text(titles[i][1], x + w * 0.27, y + hh * 0.66, {
-            size: as + 1, align: 'left', weight: 700, alpha: on, maxWidth: w * 0.66
-          });
-        }
-        if (i < 2) {
-          lineWithArrow(W * 0.5, y + hh + H * 0.008, W * 0.5, y + hh + gap - H * 0.008,
-            C.verm, Math.max(1.3, 1.7 * f), a * lgsCue(p, 0.12 + i * 0.22, 0.28 + i * 0.22));
-        }
-        y += hh + gap;
-      }
-      return;
-    }
-
-    w = W * 0.245;
-    hh = H * 0.27;
-    var gapX = W * 0.035;
-    var totalW = w * 3 + gapX * 2;
-    x = (W - totalW) * 0.5;
-    y = Math.max(hb + H * 0.03, H * 0.30);
-    for (i = 0; i < 3; i++) {
-      var on2 = a * lgsCue(p, 0.05 + i * 0.22, 0.22 + i * 0.22);
-      var bx = x + i * (w + gapX);
-      if (on2 > 0.01) {
-        lgsFrame(bx, y, w, hh, on2, 'rgba(34,34,34,.2)', 101 + i);
-        glyph(i, bx + w * 0.5, y + hh * 0.30, w * 0.16, on2);
-        text(titles[i][0], bx + w * 0.5, y + hh * 0.62, {
-          size: Math.max(12, as + 0.5), weight: 700, alpha: on2, maxWidth: w * 0.9
-        });
-        text(titles[i][1], bx + w * 0.5, y + hh * 0.80, {
-          size: Math.max(12, as + 0.5), weight: 700, alpha: on2, maxWidth: w * 0.9
-        });
-      }
-      if (i < 2) {
-        lineWithArrow(bx + w + gapX * 0.15, y + hh * 0.5, bx + w + gapX * 0.85, y + hh * 0.5,
-          C.verm, Math.max(1.3, 1.7 * f), a * lgsCue(p, 0.12 + i * 0.22, 0.28 + i * 0.22));
-      }
-    }
-    lgsCaption(['記号の暗記より、まず「条件を重ねる」感覚から'], a * lgsCue(p, 0.72, 0.95));
-  }
-
-  /* ================================================================== */
-  /* Scene 2：条件を組み合わせて欲しい答えを絞り込む                      */
-  /* ================================================================== */
-  function lgs2Enter(step) {
-    lgsEnter(2);
-    lgs2Reset();
-    S.lgs2Step = step;
-    S.lgs2P = 0;
-  }
-  function lgs2Tick(step, ms) {
-    S.lgs2Step = step;
-    S.lgs2P = clamp(ms / (S2_DUR[step] || 9500), 0, 1);
-  }
-
-  /* 100件の内訳：|A|=52（送料無料）, |B|=46, |A∩B|=24 */
-  var LGS_VENN_MODES = [
-    { name: 'かつ', key: 'AB', hit: 24, note: '両方を満たす' },
-    { name: 'または', key: 'AUB', hit: 74, note: 'どちらかを満たす' },
-    { name: 'A でない', key: 'notA', hit: 48, note: '送料無料でない' },
-    { name: 'A のみ', key: 'A', hit: 28, note: '無料だけ（評価は問わない）' }
-  ];
-  function lgs2Mode() {
-    var k = clamp(Math.round(S.lgsVenn || 0), 0, 3);
-    return { k: k, mode: LGS_VENN_MODES[k] };
-  }
-
-  function lgs2Geo() {
-    var narrow = W < 620;
-    var isPlay = (S.lgs2Step | 0) === 1;
-    var rs = isPlay ? Math.max(0, sliderReserve()) : 0;
-    var bot = H - rs;
-    var r = Math.min(W * (narrow ? 0.185 : 0.130),
-      bot * (narrow ? 0.19 : (isPlay ? 0.225 : 0.25)));
-    var sep = r * 0.95;
-    var cxA = W * 0.5 - sep / 2;
-    var cy = bot * (narrow ? 0.50 : (isPlay ? 0.50 : 0.53));
+  function lgsVennGeo(cx, cy, r) {
+    var rr = Math.max(2, r), sep = rr * 0.95;
+    var cxA = cx - sep / 2, cxB = cx + sep / 2;
     return {
-      narrow: narrow, rs: rs, bot: bot, r: r, sep: sep,
-      cxA: cxA, cxB: cxA + sep, cy: cy,
+      r: rr, sep: sep, cxA: cxA, cxB: cxB, cy: cy,
       box: {
-        x0: cxA - r * 1.14, y0: cy - r * 1.16,
-        w: sep + r * 2.28, h: r * 2.32
+        x0: cxA - rr * 1.16, y0: cy - rr * 1.18,
+        w: sep + rr * 2.32, h: rr * 2.36
       }
     };
   }
-
-  function lgs2Fill(key, g, alpha) {
+  function lgsVennFill(key, g, alpha, verm) {
     if (alpha <= 0.02) return;
-    var box = g.box;
     ctx.save();
     if (key === 'A') {
       lgsClipCircle(g.cxA, g.cy, g.r);
@@ -616,212 +414,375 @@
     } else if (key === 'AB') {
       lgsClipCircle(g.cxA, g.cy, g.r);
       lgsClipCircle(g.cxB, g.cy, g.r);
+    } else if (key === 'AUB') {
+      lgsClipCircle(g.cxA, g.cy, g.r);
+      lgsHatchBox(g.box, alpha, verm);
+      ctx.restore();
+      ctx.save();
+      lgsClipCircle(g.cxB, g.cy, g.r);
+      lgsClipNotCircle(g.cxA, g.cy, g.r, g.box);
+      lgsHatchBox(g.box, alpha, verm);
+      ctx.restore();
+      return;
+    } else if (key === 'Aonly') {
+      lgsClipCircle(g.cxA, g.cy, g.r);
+      lgsClipNotCircle(g.cxB, g.cy, g.r, g.box);
     } else if (key === 'notA') {
-      lgsClipNotCircle(g.cxA, g.cy, g.r, box);
+      lgsClipNotCircle(g.cxA, g.cy, g.r, g.box);
+    } else if (key === 'notAB') {
+      lgsClipNotCircle(g.cxA, g.cy, g.r, g.box);
+      lgsClipNotCircle(g.cxB, g.cy, g.r, g.box);
     }
-    lgsHatchBox(box, alpha, true);
+    lgsHatchBox(g.box, alpha, verm);
     ctx.restore();
   }
-  function lgs2FillUnion(g, alpha) {
-    if (alpha <= 0.02) return;
-    ctx.save();
-    lgsClipCircle(g.cxA, g.cy, g.r);
-    lgsHatchBox(g.box, alpha, true);
-    ctx.restore();
-    ctx.save();
-    lgsClipCircle(g.cxB, g.cy, g.r);
-    lgsClipNotCircle(g.cxA, g.cy, g.r, g.box);
-    lgsHatchBox(g.box, alpha, true);
-    ctx.restore();
+  function lgsVennBase(g, a, labelA, labelB, seedBase) {
+    var as = lgsAs();
+    lgsCircle(g.cxA, g.cy, g.r, a, (seedBase || 21));
+    lgsCircle(g.cxB, g.cy, g.r, a, (seedBase || 21) + 10);
+    if (labelA) lgsTxt(labelA, g.cxA - g.r * 0.38, g.cy - g.r - as * 0.85,
+      as, 700, C.indigo, a, 'center', g.r * 1.75);
+    if (labelB) lgsTxt(labelB, g.cxB + g.r * 0.38, g.cy - g.r - as * 0.85,
+      as, 700, C.verm, a, 'center', g.r * 1.75);
   }
 
-  /* ベン図の共通描画（mode に合わせて塗る） */
-  function lgs2Venn(g, key, a, showCounts) {
-    var as = lgsAs(), ns = lgsVal();
-    if (key === 'AUB') lgs2FillUnion(g, a);
-    else if (key) lgs2Fill(key, g, a);
-    lgsCircle(g.cxA, g.cy, g.r, a, 21);
-    lgsCircle(g.cxB, g.cy, g.r, a, 31);
-    text('A：送料無料', g.cxA - g.r * 0.26, g.cy - g.r - as * 0.95, {
-      size: g.narrow ? as : ns, weight: 700, color: C.indigo, alpha: a,
-      maxWidth: g.r * 2.1
-    });
-    text('B：評価4以上', g.cxB + g.r * 0.26, g.cy - g.r - as * 0.95, {
-      size: g.narrow ? as : ns, weight: 700, color: C.indigo, alpha: a,
-      maxWidth: g.r * 2.1
-    });
-    if (showCounts) {
-      text('28', g.cxA - g.sep * 0.52, g.cy, {
-        size: ns, weight: 700, alpha: a, maxWidth: g.r * 1.0
-      });
-      text('24', (g.cxA + g.cxB) * 0.5, g.cy, {
-        size: ns, weight: 700, color: C.verm, alpha: a, maxWidth: g.r * 0.85
-      });
-      text('22', g.cxB + g.sep * 0.52, g.cy, {
-        size: ns, weight: 700, alpha: a, maxWidth: g.r * 1.0
-      });
-      text('26', (g.cxA + g.cxB) * 0.5, g.cy + g.r * 1.14, {
-        size: as, color: C.light, alpha: a, maxWidth: g.r * 0.8
-      });
-    }
+  var LGS_VENN_MODES = [
+    { name: 'かつ', key: 'AB', hit: 24, note: '両方を満たす' },
+    { name: 'または', key: 'AUB', hit: 74, note: 'どちらかを満たす' },
+    { name: 'A でない', key: 'notA', hit: 48, note: '送料無料でない' },
+    { name: 'A だけ（B でない）', key: 'Aonly', hit: 3, note: '無料だが評価4未満' }
+  ];
+  function lgsVennMode() {
+    var k = clamp(Math.round(S.lgsVenn || 0), 0, 3);
+    return { k: k, mode: LGS_VENN_MODES[k] };
   }
-
-  /* step0：かつ・または・ではない を順に見る */
-  function lgs2VennDraw(a, p) {
-    var g = lgs2Geo();
-    var narrow = g.narrow;
-    var as = lgsAs(), ns = lgsVal();
-    var phases = [
-      { key: 'AB', label: 'かつ ＝ 重なった場所だけ', note: '両方の条件を満たす 24 件' },
-      { key: 'AUB', label: 'または ＝ どちらかに入ればよい', note: 'どちらかを満たす 74 件' },
-      { key: 'notA', label: 'ではない ＝ 丸の外側', note: 'A でない 48 件' }
-    ];
-    var ph = p < 0.36 ? 0 : (p < 0.70 ? 1 : 2);
-    var rv = lgsCue(p, 0.02, 0.16) * (0.55 + 0.45 * Math.abs(Math.sin(p * Math.PI)));
-    var it = phases[ph];
-
-    lgs2Venn(g, it.key, a * Math.max(0.35, rv), true);
-
-    var stripY = narrow ? H * 0.045 : H * 0.075;
-    lgsTopStrip([it.label, it.note], a * 0.95, stripY);
-
-    /* 3つの用語チップ（現在のものだけ朱） */
-    var labels = ['かつ', 'または', 'ではない'];
-    var chips = narrow
-      ? [{ x: W * 0.5, y: g.bot * 0.80 }, { x: W * 0.5, y: g.bot * 0.875 }, { x: W * 0.5, y: g.bot * 0.95 }]
-      : [{ x: W * 0.20, y: H * 0.86 }, { x: W * 0.50, y: H * 0.86 }, { x: W * 0.80, y: H * 0.86 }];
-    for (var i = 0; i < 3; i++) {
-      pill([labels[i]], chips[i].x, chips[i].y, {
-        size: narrow ? as : Math.max(11, as + 0.5),
-        alpha: a * (0.55 + 0.45 * (i === ph ? 1 : 0)),
-        color: i === ph ? C.verm : C.light,
-        border: i === ph ? 'rgba(217,78,65,.5)' : 'rgba(34,34,34,.18)',
-        maxW: narrow ? W * 0.5 : W * 0.28
-      });
-    }
+  var LGS_GATE_SEQ = [[0, 0], [0, 1], [1, 0], [1, 1]];
+  function lgsGateIn() {
+    var s = clamp(Math.round(S.lgsGate || 0), 0, 3);
+    return LGS_GATE_SEQ[s];
   }
-
-  /* step1：スライダーで条件を切り替える */
-  function lgs2PlayDraw(a) {
-    var g = lgs2Geo();
-    var as = lgsAs(), ns = lgsVal();
-    var m = lgs2Mode();
-    lgs2Venn(g, m.mode.key, a, false);
-
-    /* 塗った領域の件数を大きく */
-    var cyBox = g.bot * (g.narrow ? 0.815 : 0.80);
-    pill([m.mode.hit + ' 件ヒット'], W * 0.5, cyBox, {
-      size: ns + 1, alpha: a, maxW: W * 0.6, border: 'rgba(217,78,65,.42)', color: C.verm
-    });
-    lgsTopStrip(['条件「' + m.mode.name + '」：' + m.mode.note], a * 0.95,
-      g.narrow ? H * 0.045 : H * 0.075);
-    if (!g.narrow) {
-      text('A のみ 28 ／ 両方 24 ／ B のみ 22 ／ 外 26', W * 0.5, g.bot * 0.905, {
-        size: as, color: C.light, alpha: a * 0.9, maxWidth: W * 0.9
-      });
-    }
-  }
-
-  /* step2：数直線で2条件の重なりを見る */
-  function lgs2RangeDraw(a, p) {
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal(), f = fx();
-    var hb = lgsHeading('二つの条件が重なる範囲だけが答え', a * 0.95, H * 0.05);
-    var y = Math.max(hb + H * 0.14, narrow ? H * 0.50 : H * 0.56);
-    var x0 = W * (narrow ? 0.10 : 0.12);
-    var x1 = Math.min(W * (narrow ? 0.90 : 0.88), lgsRight());
-    var N = 8;
-    var xOf = function (v) { return lerp(x0, x1, clamp(v, 0, N) / N); };
-    var i;
-
-    /* 軸と目盛り */
-    inkPts([[x0, y], [x1 + W * 0.012, y]], {
-      color: C.ink, width: Math.max(1.2, 1.4 * f), jitter: 0.2, seed: 601, alpha: a
-    });
-    inkPts([[x1 + W * 0.012, y], [x1 + W * 0.012 - 7, y - 5],
-      [x1 + W * 0.012 - 7, y + 5], [x1 + W * 0.012, y]], {
-      color: C.ink, width: Math.max(1.2, 1.5 * f), jitter: 0.1, seed: 602, alpha: a
-    });
-    for (i = 0; i <= N; i++) {
-      var tx = xOf(i);
-      inkPts([[tx, y - H * 0.008], [tx, y + H * 0.008]], {
-        color: C.ink, width: 1.1, jitter: 0.1, seed: 610 + i, alpha: a * 0.6
-      });
-      text(String(i), tx, y + ns * 1.5, {
-        size: as, color: C.light, alpha: a, maxWidth: W * 0.06
-      });
-    }
-    text('冊数', x1, y + ns * 2.9, {
-      size: as, align: 'right', color: C.light, alpha: a, maxWidth: W * 0.2
-    });
-
-    /* 条件1：x ≥ 3（最低3冊） */
-    var r1 = lgsCue(p, 0.05, 0.30);
-    var y1 = y - H * 0.115;
-    if (r1 > 0.01) {
-      lgsBarArrow(xOf(3), lerp(xOf(3), xOf(8), r1), y1, 'right', C.indigo, a * r1, 620);
-      text('最低 3 冊（x ≥ 3）', xOf(3) + ns * 0.6, y1 - ns * 0.95, {
-        size: as, align: 'left', color: C.indigo, weight: 700,
-        alpha: a * r1, maxWidth: W * 0.5
-      });
-    }
-
-    /* 条件2：x ≤ 5（1冊180円・予算950円） */
-    var r2 = lgsCue(p, 0.28, 0.56);
-    var y2 = y - H * 0.215;
-    if (r2 > 0.01) {
-      lgsBarArrow(xOf(5), lerp(xOf(5), xOf(0), r2), y2, 'left', C.verm, a * r2, 630);
-      text('1冊 180 円・予算 950 円（x ≤ 5）', xOf(0) + ns * 0.6, y2 - ns * 0.95, {
-        size: as, align: 'left', color: C.verm, weight: 700,
-        alpha: a * r2, maxWidth: W * 0.66
-      });
-    }
-
-    /* 重なり 3〜5 を塗る */
-    var r3 = lgsCue(p, 0.52, 0.76);
-    if (r3 > 0.02) {
-      var poly = [
-        [xOf(3), y2 - ns * 0.5], [xOf(5), y2 - ns * 0.5],
-        [xOf(5), y + ns * 0.4], [xOf(3), y + ns * 0.4]
-      ];
-      hatchPoly(poly, { verm: true, alpha: a * r3 * 0.92, stroke: C.verm, width: 1, seed: 640 });
-    }
-
-    /* 整数解 3・4・5 */
-    var r4 = lgsCue(p, 0.68, 0.92);
-    if (r4 > 0.05) {
-      var sol = [3, 4, 5];
-      var by = y + ns * (narrow ? 3.6 : 3.8);
-      for (i = 0; i < sol.length; i++) {
-        var bx = xOf(sol[i]);
-        ctx.save();
-        ctx.globalAlpha = a * r4;
-        ctx.beginPath();
-        ctx.arc(bx, by, Math.max(9, ns * 0.9), 0, LGS_TAU);
-        ctx.fillStyle = '#FBF9F2';
-        ctx.fill();
-        ctx.strokeStyle = C.verm;
-        ctx.lineWidth = Math.max(1.2, 1.6 * f);
-        ctx.stroke();
-        ctx.restore();
-        text(String(sol[i]), bx, by, {
-          size: ns, weight: 700, color: C.verm, alpha: a * r4, maxWidth: ns * 1.6
-        });
-      }
-      text('3〜5 冊なら、両方の条件を満たす', W * 0.5, by + ns * 1.9, {
-        size: ns, weight: 700, alpha: a * r4, maxWidth: W * 0.92
-      });
-    }
-
-    lgsTopStrip(['ノート1冊 180 円 ／ 予算 950 円 → 5 冊まで',
-      '5 冊 = 900 円・6 冊 = 1080 円で予算オーバー'], a * 0.95,
-      Math.max(hb, narrow ? H * 0.135 : H * 0.145));
-    lgsCaption(['重なった範囲だけを見れば、迷わず候補が絞れる'], a * lgsCue(p, 0.80, 0.98),
-      C.ink, H * (narrow ? 0.94 : 0.918));
+  /* サンプル商品12件：両方2 / Aのみ3 / Bのみ2 / どちらでもない5 */
+  var LGS_PRODUCTS = [
+    { a: 1, b: 1 }, { a: 1, b: 0 }, { a: 0, b: 1 }, { a: 0, b: 0 },
+    { a: 1, b: 1 }, { a: 1, b: 0 }, { a: 0, b: 0 }, { a: 0, b: 1 },
+    { a: 1, b: 0 }, { a: 0, b: 0 }, { a: 0, b: 0 }, { a: 0, b: 0 }
+  ];
+  function lgsProductHit(pr, key) {
+    if (key === 'AB') return !!(pr.a && pr.b);
+    if (key === 'AUB') return !!(pr.a || pr.b);
+    if (key === 'notA') return !pr.a;
+    if (key === 'Aonly') return !!(pr.a && !pr.b);
+    return false;
   }
 
   /* ================================================================== */
-  /* Scene 3：思い込みやウソを「たった一つの反例」で見抜く                */
+  /* Scene 1：スマホも検索も動かす「3つのことば」                            */
+  /* ================================================================== */
+  function lgs1Enter(step) {
+    lgsEnter(1);
+    lgs1Reset();
+    S.lgs1Step = step;
+    S.lgs1P = 0;
+  }
+  function lgs1Tick(step, ms, p) {
+    S.lgs1Step = step;
+    S.lgs1P = lgsProg(p, ms, S1_DUR[step]);
+  }
+
+  function lgs1HookDraw(a, p) {
+    var hb = lgsHeading('オンとオフだけのスマホが、どうやって計算するの？', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var y0 = hb + H * 0.03, y1 = H * 0.96;
+    var midY = (y0 + y1) / 2;
+    var f = fx();
+    /* 点滅（前半パチパチ、後半は点灯で固定） */
+    var flick = (p < 0.42) ? (Math.floor(p * 14) % 2 === 0) : true;
+    var onA = a * lgsCue(p, 0.0, 0.08);
+    /* 左：電球スイッチ */
+    var sx = W * 0.155;
+    var sR = Math.max(10, Math.min(W * 0.048, (y1 - y0) * 0.14));
+    var lampY = midY - sR * 0.65;
+    lgsLamp(sx, lampY, sR, flick, onA);
+    lgsTxt(flick ? 'ON ＝ はい ＝ 1' : 'OFF ＝ いいえ ＝ 0', sx, lampY + sR + lgsAs() * 1.15,
+      lgsVal(), 700, flick ? C.verm : C.light, onA, 'center', W * 0.26);
+    lgsTxt('電気のオン・オフ', sx, lampY + sR + lgsAs() * 1.15 + lgsAs() * 1.45,
+      lgsAs(), 600, C.light, onA, 'center', W * 0.26);
+    /* 中央：魔法ブロック3つ */
+    var words = ['かつ', 'または', 'でない'];
+    var mx = W * 0.465, mw = Math.min(W * 0.20, R * 0.30);
+    var mh = Math.min((y1 - y0) * 0.18, W * 0.08);
+    var i, cy3;
+    for (i = 0; i < 3; i++) {
+      cy3 = midY + (i - 1) * (mh * 1.38);
+      var ca = a * lgsCue(p, 0.12 + i * 0.13, 0.24 + i * 0.13);
+      lgsWire([[sx + sR, lampY], [mx - mw / 2, cy3]], flick, ca * 0.85, 930 + i);
+      lgsChip(mx, cy3, mw, mh, words[i], null, true, ca, 931 + i);
+    }
+    /* 右：3つの応用カード */
+    var apps = ['通販検索', '安全判断', '1＋1＝2 計算'];
+    var aw = Math.min(W * 0.26, R - (mx + mw / 2) - W * 0.035);
+    aw = Math.max(aw, W * 0.17);
+    var ax0 = R - aw, acx = ax0 + aw / 2;
+    var ah = mh * 1.25;
+    for (i = 0; i < 3; i++) {
+      cy3 = midY + (i - 1) * (mh * 1.38);
+      var aa = a * lgsCue(p, 0.42 + i * 0.13, 0.54 + i * 0.13);
+      lgsWire([[mx + mw / 2, cy3], [ax0, cy3]], true, aa * 0.9, 950 + i);
+      lgsChip(acx, cy3, aw, ah, apps[i], null, i === 0, aa, 951 + i);
+    }
+    lgsTxt('たった3つのことば「論理」', W * 0.5, y1 - lgsNote() * 0.4,
+      lgsNote(), 700, C.ink, a * lgsCue(p, 0.72, 0.95), 'center', R * 0.9);
+    void f;
+  }
+
+  function lgs1VennDraw(a, p) {
+    var hb = lgsHeading('「かつ」「または」「でない」のベン図', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var y0 = hb + H * 0.05, y1 = H * 0.97;
+    var availH = Math.max(10, y1 - y0);
+    var phase = (p < 0.36) ? 0 : (p < 0.68 ? 1 : 2);
+    var keys = ['AB', 'AUB', 'notA'];
+    var names = ['A かつ B', 'A または B', 'A でない'];
+    var hits = [24, 74, 48];
+    var notes = ['両方満たす商品だけ', 'どちらか入っていれば全部', 'A の外側ぜんぶ'];
+    var cx = W * 0.285;
+    var r = Math.min(W * 0.125, availH * 0.30);
+    var g = lgsVennGeo(cx, y0 + availH * 0.54, r);
+    /* フェーズ切替直後の短いクロスフェード */
+    var localP = (phase === 0) ? p / 0.36 : (phase === 1 ? (p - 0.36) / 0.32 : (p - 0.68) / 0.32);
+    var fade = lgsCue(localP, 0.0, 0.18);
+    lgsVennFill(keys[phase], g, a * (0.55 + 0.45 * fade), true);
+    lgsVennBase(g, a, 'A：送料無料', 'B：評価4以上', 21);
+    lgsTxt(names[phase], cx, g.cy - r - lgsAs() * 2.1, lgsVal(), 700, C.verm,
+      a * fade, 'center', W * 0.5);
+    /* 右パネル：件数と3条件の凡例 */
+    var px = W * 0.525, pw = R - px;
+    var ph = availH * 0.78, py = y0 + availH * 0.06;
+    lgsFrame(px, py, pw, ph, a, 'rgba(34,34,34,.24)', 961);
+    lgsTxt('ヒット商品（100件中）', px + pw / 2, py + ph * 0.14, lgsAs(), 700, C.light, a, 'center', pw * 0.94);
+    lgsTxt(hits[phase] + ' 件', px + pw / 2, py + ph * 0.34, lgsTitle(), 700, C.verm,
+      a * fade, 'center', pw * 0.92);
+    lgsTxt(notes[phase], px + pw / 2, py + ph * 0.52, lgsAs(), 600, C.ink, a, 'center', pw * 0.9);
+    var i, ry;
+    for (i = 0; i < 3; i++) {
+      ry = py + ph * 0.68 + i * ph * 0.11;
+      lgsDot(px + pw * 0.14, ry, Math.max(2, 3 * fx()), i === phase ? C.verm : C.light,
+        a * (i === phase ? 1 : 0.55));
+      lgsTxt(names[i], px + pw * 0.22, ry, lgsAs(), i === phase ? 700 : 600,
+        i === phase ? C.verm : C.light, a, 'left', pw * 0.72);
+    }
+  }
+
+  function lgs1PlayDraw(a) {
+    var hb = lgsHeading('条件を切り替えて、塗られる場所を確かめよう！', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var rs = lgsReserve();
+    var bot = H - rs;
+    var y0 = hb + H * 0.055;
+    var availH = Math.max(10, bot - y0 - H * 0.02);
+    var vm = lgsVennMode();
+    /* 左：ベン図 */
+    var cx = W * 0.245;
+    var r = Math.min(W * 0.105, availH * 0.27);
+    var g = lgsVennGeo(cx, y0 + availH * 0.55, r);
+    lgsVennFill(vm.mode.key, g, a, true);
+    lgsVennBase(g, a, 'A：送料無料', 'B：評価4以上', 21);
+    lgsTxt(vm.mode.name, cx, g.cy - r - lgsAs() * 2.0, lgsVal(), 700, C.verm, a, 'center', W * 0.42);
+    /* 右：商品カード 4×3 */
+    var gx = W * 0.47, gw = R - gx;
+    var cols = 4, rows = 3, i, hitCount = 0;
+    var gapX = W * 0.008, gapY = availH * 0.025;
+    var cw = (gw - gapX * (cols - 1)) / cols;
+    var ch = Math.min((availH * 0.78 - gapY * (rows - 1)) / rows, cw * 0.92);
+    var gy0 = y0 + availH * 0.05;
+    for (i = 0; i < 12; i++) {
+      var c = i % cols, rw = Math.floor(i / cols);
+      var x = gx + c * (cw + gapX), y = gy0 + rw * (ch + gapY);
+      var pr = LGS_PRODUCTS[i];
+      var hit = lgsProductHit(pr, vm.mode.key);
+      if (hit) hitCount++;
+      lgsFrame(x, y, cw, ch, a * (hit ? 1 : 0.45), hit ? C.verm : 'rgba(34,34,34,.18)', 970 + i);
+      if (hit) lgsDot(x + cw * 0.82, y + ch * 0.16, Math.max(2, 2.6 * fx()), C.verm, a);
+      if (W < 560) {
+        var cardSize = Math.min(lgsAs(), Math.max(8, ch * 0.36));
+        lgsTxt('#' + (i + 1), x + cw / 2, y + ch * 0.32, cardSize, 700,
+          hit ? C.ink : C.light, a * (hit ? 1 : 0.7), 'center', cw * 0.92);
+        lgsTxt((pr.a ? '無料' : '') + (pr.b ? '★4' : '') || '—', x + cw / 2, y + ch * 0.72,
+          cardSize, 600, hit ? C.verm : C.light, a * (hit ? 1 : 0.7), 'center', cw * 0.92);
+      } else {
+        lgsTxt('商品' + (i + 1), x + cw / 2, y + ch * 0.30, lgsAs(), 700,
+          hit ? C.ink : C.light, a * (hit ? 1 : 0.7), 'center', cw * 0.92);
+        lgsTxt((pr.a ? '無料' : '—') + (pr.b ? ' ★4' : ''), x + cw / 2, y + ch * 0.62,
+          lgsAs(), 600, hit ? C.verm : C.light, a * (hit ? 1 : 0.7), 'center', cw * 0.92);
+      }
+    }
+    lgsTxt('ヒット ' + hitCount + ' / 12 件', gx + gw / 2, gy0 + rows * (ch + gapY) + lgsAs() * 1.1,
+      lgsVal(), 700, C.verm, a, 'center', gw * 0.95);
+  }
+
+  /* ================================================================== */
+  /* Scene 2：思い込みとミスを見抜く「論理のレンズ」                          */
+  /* ================================================================== */
+  function lgs2Enter(step) {
+    lgsEnter(2);
+    lgs2Reset();
+    S.lgs2Step = step;
+    S.lgs2P = 0;
+  }
+  function lgs2Tick(step, ms, p) {
+    S.lgs2Step = step;
+    S.lgs2P = lgsProg(p, ms, S2_DUR[step]);
+  }
+
+  function lgs2CounterDraw(a, p) {
+    var hb = lgsHeading('たった1つの反例で、ウソを見抜く！', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var y0 = hb + H * 0.05, y1 = H * 0.97;
+    var availH = Math.max(10, y1 - y0);
+    var cx = W * 0.27, cy = y0 + availH * 0.55;
+    var bigR = Math.min(W * 0.145, availH * 0.34);
+    var inR = bigR * 0.54;
+    var ix = cx + bigR * 0.16, iy = cy + bigR * 0.10;
+    lgsCircle(cx, cy, bigR, a, 41, C.indigo);
+    lgsCircle(ix, iy, inR, a, 42, C.verm);
+    lgsTxt('偶数（2, 4, 6, 8…）', cx, cy - bigR - lgsAs() * 0.95, lgsAs(), 700, C.indigo, a, 'center', W * 0.5);
+    if (W < 560) {
+      lgsTxt('4の倍数', ix, iy + inR * 0.22, lgsAs(), 700, C.verm, a, 'center', inR * 1.6);
+    } else {
+      lgsTxt('4の倍数（4, 8, 12…）', ix, iy + inR * 0.35, lgsAs(), 700, C.verm, a, 'center', inR * 2.2);
+    }
+    /* 数の配置：偶数だけのゾーン（左側）と内側 */
+    var spots = (W < 560) ? [
+      { n: '2', x: cx - bigR * 0.68, y: cy - bigR * 0.42, hot: 0 },
+      { n: '6', x: cx - bigR * 0.72, y: cy + bigR * 0.08, hot: 1 },
+      { n: '10', x: cx - bigR * 0.55, y: cy + bigR * 0.58, hot: 0 },
+      { n: '4', x: ix - inR * 0.35, y: iy - inR * 0.48, hot: 0 },
+      { n: '8', x: ix + inR * 0.42, y: iy - inR * 0.05, hot: 0 },
+      { n: '12', x: ix - inR * 0.15, y: iy + inR * 0.62, hot: 0 }
+    ] : [
+      { n: '2', x: cx - bigR * 0.68, y: cy - bigR * 0.42, hot: 0 },
+      { n: '6', x: cx - bigR * 0.72, y: cy + bigR * 0.08, hot: 1 },
+      { n: '10', x: cx - bigR * 0.55, y: cy + bigR * 0.58, hot: 0 },
+      { n: '4', x: ix - inR * 0.35, y: iy - inR * 0.45, hot: 0 },
+      { n: '8', x: ix + inR * 0.35, y: iy + inR * 0.05, hot: 0 },
+      { n: '12', x: ix, y: iy + inR * 0.75, hot: 0 }
+    ];
+    var i, sp, hotA;
+    for (i = 0; i < spots.length; i++) {
+      sp = spots[i];
+      hotA = sp.hot ? a * lgsCue(p, 0.10, 0.22) : a;
+      lgsTxt(sp.n, sp.x, sp.y, sp.hot ? lgsTitle() : lgsVal(), 700,
+        sp.hot ? C.verm : C.ink, hotA, 'center', bigR * 0.6);
+      if (sp.hot) {
+        var frac = (p * 2.4) % 1;
+        lgsCircle(sp.x, sp.y, Math.max(2, bigR * (0.16 + frac * 0.22)), a * hotA * (1 - frac), 43, C.verm);
+        lgsTxt('★', sp.x + bigR * 0.28, sp.y - bigR * 0.30, lgsVal(), 700, C.verm, hotA, 'center', bigR * 0.4);
+      }
+    }
+    /* 右パネル：判定カード2つ */
+    var px = W * 0.535, pw = R - px;
+    var cw2 = pw, ch2 = availH * 0.34;
+    var yA = y0 + availH * 0.08, yB = y0 + availH * 0.52;
+    var aA = a * lgsCue(p, 0.18, 0.32), aB = a * lgsCue(p, 0.52, 0.68);
+    lgsFrame(px, yA, cw2, ch2, aA, C.verm, 51);
+    lgsTxt('偶数 → 必ず4の倍数？', px + cw2 / 2, yA + ch2 * 0.22, lgsAs(), 700, C.ink, aA, 'center', cw2 * 0.92);
+    lgsTxt('✕ ウソ！', px + cw2 / 2, yA + ch2 * 0.52, lgsTitle(), 700, C.verm, aA, 'center', cw2 * 0.9);
+    lgsTxt('★ 反例 6 → ウソ！', px + cw2 / 2, yA + ch2 * 0.82, lgsAs(), 700, C.verm, aA, 'center', cw2 * 0.92);
+    lgsFrame(px, yB, cw2, ch2, aB, C.indigo, 52);
+    lgsTxt('4の倍数 → 必ず偶数？', px + cw2 / 2, yB + ch2 * 0.22, lgsAs(), 700, C.ink, aB, 'center', cw2 * 0.92);
+    lgsTxt('◯ 本当！', px + cw2 / 2, yB + ch2 * 0.52, lgsTitle(), 700, C.indigo, aB, 'center', cw2 * 0.9);
+    lgsTxt('すっぽり入る → 100%', px + cw2 / 2, yB + ch2 * 0.82, lgsAs(), 700, C.indigo, aB, 'center', cw2 * 0.92);
+    /* 内→外の矢印（後半） */
+    var aArr = a * lgsCue(p, 0.60, 0.78);
+    lgsArrow(ix + inR * 0.55, iy - inR * 0.55, cx + bigR * 0.78, cy - bigR * 0.62, C.indigo, aArr, 55);
+  }
+
+  function lgs2ConverseDraw(a, p) {
+    var hb = lgsHeading('矢印を勝手にひっくり返さない！逆のワナ', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var y0 = hb + H * 0.04, y1 = H * 0.97;
+    var availH = Math.max(10, y1 - y0);
+    /* 左パネル：長方形の中に正方形 */
+    var lx = W * 0.015, lw = W * 0.465;
+    var ly = y0, lh = availH * 0.88;
+    lgsFrame(lx, ly, lw, lh, a, 'rgba(34,34,34,.24)', 61);
+    lgsTxt('長方形', lx + lw * 0.50, ly + lh * 0.10, lgsAs(), 700, C.indigo, a, 'center', lw * 0.8);
+    var sqS = Math.min(lw * 0.28, lh * 0.28);
+    var sqX = lx + lw * 0.10, sqY = ly + lh * 0.20;
+    lgsFrame(sqX, sqY, sqS, sqS, a, C.verm, 62);
+    lgsTxt('正方形', sqX + sqS / 2, sqY + sqS * 0.55, lgsAs(), 700, C.verm, a, 'center', sqS * 0.9);
+    /* 横長長方形（反例）：正方形の右に明確に離して置く */
+    var exX = sqX + sqS + lw * 0.08;
+    var exW = Math.max(20, Math.min(lw * 0.40, lx + lw * 0.94 - exX));
+    var exH = sqS * 0.52;
+    var exY = sqY + (sqS - exH) / 2;
+    lgsFrame(exX, exY, exW, exH, a * lgsCue(p, 0.38, 0.52), C.verm, 63);
+    lgsTxt('横長', exX + exW / 2, exY + exH * 0.55, lgsAs(), 700, C.verm,
+      a * lgsCue(p, 0.38, 0.52), 'center', exW * 0.9);
+    /* 判定行：左に色付きマーク、中央に矢印、右横に1行テキスト */
+    var a1 = a * lgsCue(p, 0.08, 0.22), a2 = a * lgsCue(p, 0.44, 0.60);
+    var ay1 = ly + lh * 0.62, ay2 = ly + lh * 0.80;
+    lgsTxt('◯', lx + lw * 0.10, ay1, lgsVal(), 700, C.indigo, a1, 'center', lw * 0.12);
+    lgsArrow(lx + lw * 0.18, ay1, lx + lw * 0.44, ay1, C.indigo, a1, 65);
+    lgsTxt('正方形 → 長方形 本当！', lx + lw * 0.48, ay1, lgsAs(), 700, C.indigo, a1, 'left', lw * 0.50);
+    lgsTxt('✕', lx + lw * 0.10, ay2, lgsVal(), 700, C.verm, a2, 'center', lw * 0.12);
+    lgsArrow(lx + lw * 0.44, ay2, lx + lw * 0.18, ay2, C.verm, a2, 67);
+    lgsTxt('長方形 → 正方形 ウソ！', lx + lw * 0.48, ay2, lgsAs(), 700, C.verm, a2, 'left', lw * 0.50);
+    lgsTxt('横長の長方形が反例', lx + lw * 0.50, ay2 + lgsAs() * 1.35, lgsAs(), 600, C.verm, a2, 'center', lw * 0.95);
+    /* 右パネル：広告カード */
+    var rx = W * 0.52, rw = R - rx;
+    var ry = ly, rh = lh;
+    lgsFrame(rx, ry, rw, rh, a, 'rgba(34,34,34,.24)', 71);
+    lgsTxt('広告のワナ', rx + rw / 2, ry + rh * 0.10, lgsVal(), 700, C.ink, a, 'center', rw * 0.9);
+    var aR1 = a * lgsCue(p, 0.20, 0.34), aR2 = a * lgsCue(p, 0.58, 0.74);
+    var rowY1 = ry + rh * 0.26, rowY2 = ry + rh * 0.68;
+    lgsTxt('満点者 → この問題集', rx + rw / 2, rowY1, lgsAs(), 700, C.ink, aR1, 'center', rw * 0.94);
+    lgsTxt('（仮に本当でも）', rx + rw / 2, rowY1 + lgsAs() * 1.5, lgsAs(), 600, C.light, aR1, 'center', rw * 0.9);
+    lgsArrow(rx + rw * 0.5, rowY1 + lgsAs() * 2.2, rx + rw * 0.5, rowY2 - lgsAs() * 1.15, C.verm, aR2, 75);
+    lgsTxt('逆にする？', rx + rw * 0.56, (rowY1 + lgsAs() * 2.2 + rowY2 - lgsAs() * 1.15) / 2,
+      lgsAs(), 700, C.verm, aR2, 'left', rw * 0.42);
+    lgsTxt('この問題集 → 満点', rx + rw / 2, rowY2, lgsAs(), 700, C.verm, aR2, 'center', rw * 0.94);
+    lgsTxt('✕ 逆は別問題！', rx + rw / 2, rowY2 + lgsAs() * 1.5, lgsAs(), 700, C.verm, aR2, 'center', rw * 0.9);
+  }
+
+  function lgs2DemorganDraw(a, p) {
+    var hb = lgsHeading('否定すると「または」と「かつ」が入れかわる', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var y0 = hb + H * 0.05, y1 = H * 0.97;
+    var availH = Math.max(10, y1 - y0);
+    var cy = y0 + availH * 0.52;
+    var r = Math.min(W * 0.082, availH * 0.26);
+    var gL = lgsVennGeo(W * 0.225, cy, r);
+    var gR = lgsVennGeo(W * 0.775, cy, r);
+    var aLeft = a * (0.45 + 0.55 * lgsCue(p, 0.05, 0.25)) * (p > 0.62 ? 0.65 : 1);
+    var aRight = a * lgsCue(p, 0.58, 0.80);
+    lgsVennFill('AUB', gL, aLeft, true);
+    lgsVennBase(gL, aLeft, null, null, 81);
+    lgsTxt('雨', gL.cxA - r * 0.3, gL.cy + r * 0.1, lgsVal(), 700, C.ink, aLeft, 'center', r);
+    lgsTxt('強風', gL.cxB + r * 0.3, gL.cy + r * 0.1, lgsVal(), 700, C.ink, aLeft, 'center', r * 1.2);
+    lgsVennFill('notAB', gR, aRight, false);
+    lgsVennBase(gR, a, null, null, 83);
+    lgsTxt('雨', gR.cxA - r * 0.3, gR.cy + r * 0.1, lgsVal(), 700, C.light, a, 'center', r);
+    lgsTxt('強風', gR.cxB + r * 0.3, gR.cy + r * 0.1, lgsVal(), 700, C.light, a, 'center', r * 1.2);
+    /* 中央：入れかえマーク */
+    var mx = W * 0.5, mw = Math.min(W * 0.17, (gR.box.x0 - gL.box.x0 - gL.box.w) * 0.9 + W * 0.05);
+    mw = Math.max(44, mw);
+    var swapA = a * lgsCue(p, 0.40, 0.58);
+    var mh = availH * 0.30;
+    lgsChip(mx, cy - mh * 0.18, mw, mh * 0.52, 'でない', null, true, swapA, 91);
+    lgsTxt('または ⇄ かつ', mx, cy + mh * 0.34, lgsVal(), 700, C.verm, swapA, 'center', mw * 1.9);
+    lgsTxt('入れかえ！', mx, cy + mh * 0.34 + lgsAs() * 1.8, lgsAs(), 700, C.verm, swapA, 'center', mw * 1.9);
+    /* 下部ラベル */
+    lgsTxt('雨 または 強風 → 中止', gL.cxA + gL.sep / 2, gL.cy + r + lgsAs() * 1.9,
+      lgsVal(), 700, C.verm, aLeft, 'center', gL.box.w * 0.98);
+    lgsTxt('雨でない かつ 強風でない → 開催！', gR.cxA + gR.sep / 2, gR.cy + r + lgsAs() * 1.9,
+      lgsVal(), 700, C.indigo, aRight, 'center', gR.box.w * 1.05);
+    lgsTxt('中止エリア', gL.cxA + gL.sep / 2, gL.cy - r - lgsAs() * 1.7, lgsAs(), 700, C.verm, a, 'center', gL.box.w * 0.9);
+    lgsTxt('開催エリア', gR.cxA + gR.sep / 2, gR.cy - r - lgsAs() * 1.7, lgsAs(), 700, C.indigo, a * Math.max(aRight / a || 0, 0.35), 'center', gR.box.w * 0.9);
+  }
+
+  /* ================================================================== */
+  /* Scene 3：電気のスイッチだけで「1＋1＝2」                                */
   /* ================================================================== */
   function lgs3Enter(step) {
     lgsEnter(3);
@@ -829,114 +790,233 @@
     S.lgs3Step = step;
     S.lgs3P = 0;
   }
-  function lgs3Tick(step, ms) {
+  function lgs3Tick(step, ms, p) {
     S.lgs3Step = step;
-    S.lgs3P = clamp(ms / (S3_DUR[step] || 9500), 0, 1);
+    S.lgs3P = lgsProg(p, ms, S3_DUR[step]);
   }
 
-  /* step0：偶数の中の 6 が反例 */
-  function lgs3CounterDraw(a, p) {
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal(), f = fx();
-    var hb = lgsHeading('「偶数ならば4の倍数」は正しい？', a * 0.95, H * 0.05);
-    var cx = W * 0.5;
-    var cy = narrow ? H * 0.52 : H * 0.55;
-    var R = Math.min(W * (narrow ? 0.235 : 0.165), H * (narrow ? 0.235 : 0.30));
-    var r = R * 0.48;
-    var icx = cx - R * 0.16, icy = cy + R * 0.12;
-    var rv = lgsCue(p, 0.02, 0.24);
-    var px = cx - R * 0.55, py = cy - R * 0.42;
-    var pa = lgsCue(p, 0.34, 0.56);
-    var pulse = 0.5 + 0.5 * Math.sin(lgsCue(p, 0.34, 1) * Math.PI * 3);
-
-    lgsCircle(cx, cy, R, a * rv, 701);
-    lgsCircle(icx, icy, r, a * rv, 711);
-    text('偶数', cx + R * 0.18, cy - R * 0.66, {
-      size: narrow ? ns : ns + 1, weight: 700, alpha: a * rv, maxWidth: R * 1.4
-    });
-    text('4の倍数', icx, icy, {
-      size: as + 1, weight: 700, color: C.indigo, alpha: a * rv, maxWidth: r * 1.9
-    });
-
-    if (pa > 0.01) {
-      lgsDot(px, py, Math.max(3.4, 4.8 * f), C.verm, a * pa);
-      lgsCircle(px, py, Math.max(8, 10 * f) * (0.9 + 0.25 * pulse), a * pa * (0.55 + 0.45 * pulse),
-        720, C.verm, Math.max(1.1, 1.4 * f));
-      text('6', px - as * 0.2, py - as * 1.25, {
-        size: ns, color: C.verm, weight: 700, alpha: a * pa, maxWidth: W * 0.2
-      });
-      if (!narrow) {
-        text('反例', px - R * 0.30, py + as * 1.4, {
-          size: as, color: C.verm, alpha: a * pa, maxWidth: R * 0.4
-        });
-      }
-    }
-
-    var badge = lgsCue(p, 0.56, 0.84);
-    if (badge > 0.01) {
-      pill(['反例が1つでもあれば → 「間違い」'], W * 0.5, narrow ? H * 0.865 : H * 0.88, {
-        size: narrow ? as : ns, alpha: a * badge, maxW: W * 0.92,
-        border: 'rgba(217,78,65,.5)', color: C.verm
-      });
-    }
-    lgsTopStrip(['6 は偶数。でも 4 の倍数ではない'], a * 0.95,
-      Math.max(hb - H * 0.005, narrow ? H * 0.135 : H * 0.145));
-    if (hb < 0) return;
+  function lgsCpuCard(x, y, w, h, kind, A, B, a, seed) {
+    var out = (kind === 'and') ? (A && B) : (A ^ B);
+    var midY = y + h * 0.46;
+    lgsFrame(x, y, w, h, a, out ? C.verm : 'rgba(34,34,34,.24)', seed);
+    lgsTxt(kind === 'and' ? 'AND' : 'XOR', x + w / 2, y + h * 0.13, lgsVal(), 700,
+      out ? C.verm : C.ink, a, 'center', w * 0.9);
+    lgsTxt(kind === 'and' ? 'かつ' : 'ちがうよ', x + w / 2, y + h * 0.13 + lgsAs() * 1.55,
+      lgsAs(), 600, C.light, a, 'center', w * 0.9);
+    /* lgsGate は x＝左端。出力右端は x + w*0.38 + (h/2)*0.92 */
+    var gw = w * 0.26, gh = h * 0.30;
+    var gx = x + w * 0.40, ox = x + w * 0.86;
+    var jx = x + w * 0.32;
+    var inX = (kind === 'xor') ? gx - gw * 0.06 : gx;
+    var outX = gx + gw * 0.38 + (gh / 2) * 0.92;
+    var glowX = gx + (gw * 0.38 + gh * 0.46) * 0.5;
+    var lx2 = x + w * 0.20;
+    var lr = Math.max(8, Math.min(w, h) * 0.075);
+    lgsTxt('A', lx2 - lr * 1.7, y + h * 0.33, lgsAs(), 700, C.ink, a, 'center', lr * 2);
+    lgsTxt('B', lx2 - lr * 1.7, y + h * 0.59, lgsAs(), 700, C.ink, a, 'center', lr * 2);
+    lgsWire([[lx2 + lr, y + h * 0.33], [jx, y + h * 0.33], [jx, midY - gh * 0.22], [inX, midY - gh * 0.22]], !!A, a, seed + 1);
+    lgsWire([[lx2 + lr, y + h * 0.59], [jx, y + h * 0.59], [jx, midY + gh * 0.22], [inX, midY + gh * 0.22]], !!B, a, seed + 2);
+    lgsLamp(lx2, y + h * 0.33, lr, !!A, a);
+    lgsLamp(lx2, y + h * 0.59, lr, !!B, a);
+    if (out) lgsDot(glowX, midY, Math.max(6, gh * 0.62), C.verm, a * 0.16);
+    lgsGate(gx, midY, gw, gh, kind, a, out ? C.verm : C.ink);
+    lgsWire([[outX, midY], [ox - lr, midY]], out, a, seed + 3);
+    lgsLamp(ox, midY, lr, out, a);
+    lgsTxt(out ? '点灯！' : '消灯', ox, midY + lr * 1.9, lgsAs(), 700, out ? C.verm : C.light, a, 'center', w * 0.3);
+    lgsTxt(kind === 'and' ? '両方オンで光る' : '片方だけオンで光る', x + w / 2, y + h * 0.79,
+      lgsAs(), 700, out ? C.verm : C.ink, a, 'center', w * 0.92);
+    lgsTxt('いま A=' + A + ' B=' + B + ' → ' + (out ? '1' : '0'), x + w / 2, y + h * 0.92,
+      lgsAs(), 600, C.light, a, 'center', w * 0.92);
   }
 
-  /* step1：正方形 ⊂ 長方形 の包含 */
-  function lgs3CheckDraw(a, p) {
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal(), f = fx();
-    var hb = lgsHeading('内側がすっぽり入るなら、必ず正しい', a * 0.95, H * 0.05);
-    var cx = W * 0.5, cy = narrow ? H * 0.54 : H * 0.55;
-    var rw = Math.min(W * (narrow ? 0.80 : 0.60), H * (narrow ? 0.46 : 0.56));
-    var rh = rw * 0.60;
-    var rx = cx - rw * 0.5, ry = cy - rh * 0.5;
-    var s = Math.min(rw * 0.36, rh * 0.56);
-    var sx = rx + rw * 0.10, sy = ry + rh - s - rh * 0.10;
-    var rv = lgsCue(p, 0.02, 0.24);
-    var sq = lgsCue(p, 0.22, 0.46);
-    var badge = lgsCue(p, 0.62, 0.88);
+  function lgs3CpuDraw(a, p) {
+    var hb = lgsHeading('スマホの頭脳は小さな電気スイッチの集合', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var y0 = hb + H * 0.04, y1 = H * 0.97;
+    var availH = Math.max(10, y1 - y0);
+    var idx = Math.min(3, Math.floor(p * 4));
+    var seq = LGS_GATE_SEQ[idx];
+    var gap = W * 0.025;
+    var cw = (R - W * 0.015 - gap) / 2;
+    var ch = availH * 0.86;
+    var cyTop = y0 + availH * 0.04;
+    lgsCpuCard(W * 0.015, cyTop, cw, ch, 'and', seq[0], seq[1], a, 101);
+    lgsCpuCard(W * 0.015 + cw + gap, cyTop, cw, ch, 'xor', seq[0], seq[1], a, 111);
+    lgsTxt('A=' + seq[0] + ' ／ B=' + seq[1] + ' の組み合わせ', W * 0.5, y1 - lgsNote() * 0.5,
+      lgsNote(), 700, C.ink, a, 'center', R * 0.9);
+  }
 
-    /* 長方形 */
-    if (rv > 0.01) {
-      var box = [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh], [rx, ry]];
-      inkPts(box, { color: C.indigo, width: Math.max(1.6, 2.0 * f), jitter: 0.25, seed: 731, alpha: a * rv });
-    }
-    text('長方形', rx + rw * 0.72, ry + rh * 0.24, {
-      size: narrow ? as + 1 : ns, weight: 700, color: C.indigo, alpha: a * rv, maxWidth: rw * 0.4
-    });
+  function lgsAdderCircuit(x, y, w, h, A, B, a, seed) {
+    var carry = A && B, sum = A ^ B;
+    var lr = Math.max(8, Math.min(w * 0.09, h * 0.11));
+    var ax = x + w * 0.10, ayTop = y + h * 0.26, ayBot = y + h * 0.74;
+    /* lgsGate は x＝左端。入力は左端、出力右端は x + w*0.38 + (h/2)*0.92 */
+    var gx = x + w * 0.44, gateW = w * 0.20, gateH = h * 0.26;
+    var ox = x + w * 0.88;
+    var jxA = x + w * 0.24, jxB = x + w * 0.32;
+    var andInTopY = ayTop - gateH * 0.22, andInBotY = ayTop + gateH * 0.22;
+    var xorInTopY = ayBot - gateH * 0.22, xorInBotY = ayBot + gateH * 0.22;
+    var xorInX = gx - gateW * 0.06;
+    var outX = gx + gateW * 0.38 + (gateH / 2) * 0.92;
+    var glowX = gx + (gateW * 0.38 + gateH * 0.46) * 0.5;
+    lgsTxt('A', ax - lr * 1.6, ayTop, lgsAs(), 700, C.ink, a, 'center', lr * 2);
+    lgsTxt('B', ax - lr * 1.6, ayBot, lgsAs(), 700, C.ink, a, 'center', lr * 2);
+    lgsLamp(ax, ayTop, lr, !!A, a);
+    lgsLamp(ax, ayBot, lr, !!B, a);
+    /* A 配線：AND 上入力へ ＋ XOR 上入力へ分岐（分岐点 jxA） */
+    lgsWire([[ax + lr, ayTop], [jxA, ayTop], [jxA, andInTopY], [gx, andInTopY]], !!A, a, seed + 1);
+    lgsWire([[jxA, ayTop], [jxA, xorInTopY], [xorInX, xorInTopY]], !!A, a, seed + 2);
+    /* B 配線：XOR 下入力へ ＋ AND 下入力へ分岐（分岐点 jxB） */
+    lgsWire([[ax + lr, ayBot], [jxB, ayBot], [jxB, xorInBotY], [xorInX, xorInBotY]], !!B, a, seed + 3);
+    lgsWire([[jxB, ayBot], [jxB, andInBotY], [gx, andInBotY]], !!B, a, seed + 4);
+    lgsDot(jxA, ayTop, Math.max(1.8, lr * 0.24), A ? C.verm : C.light, a);
+    lgsDot(jxB, ayBot, Math.max(1.8, lr * 0.24), B ? C.verm : C.light, a);
+    if (carry) lgsDot(glowX, ayTop, Math.max(6, gateH * 0.62), C.verm, a * 0.16);
+    if (sum) lgsDot(glowX, ayBot, Math.max(6, gateH * 0.62), C.verm, a * 0.16);
+    lgsGate(gx, ayTop, gateW, gateH, 'and', a, carry ? C.verm : C.ink);
+    lgsGate(gx, ayBot, gateW, gateH, 'xor', a, sum ? C.verm : C.ink);
+    lgsWire([[outX, ayTop], [ox - lr, ayTop]], carry, a, seed + 5);
+    lgsWire([[outX, ayBot], [ox - lr, ayBot]], sum, a, seed + 6);
+    lgsLamp(ox, ayTop, lr, carry, a);
+    lgsLamp(ox, ayBot, lr, sum, a);
+    lgsTxt('AND・2の位', glowX, ayTop - gateH * 0.95, lgsAs(), 700, carry ? C.verm : C.ink, a, 'center', w * 0.34);
+    lgsTxt('くり上がり', ox, ayTop - lr * 1.9, lgsAs(), 600, carry ? C.verm : C.light, a, 'center', w * 0.24);
+    lgsTxt('XOR・1の位', glowX, ayBot + gateH * 0.95, lgsAs(), 700, sum ? C.verm : C.ink, a, 'center', w * 0.34);
+    lgsTxt('答え', ox, ayBot + lr * 1.9, lgsAs(), 600, sum ? C.verm : C.light, a, 'center', w * 0.24);
+  }
 
-    /* 正方形 */
-    if (sq > 0.01) {
-      ctx.save();
-      ctx.globalAlpha = a * sq * 0.9;
-      ctx.fillStyle = 'rgba(217,78,65,0.13)';
-      ctx.fillRect(sx, sy, s, s);
-      ctx.restore();
-      var sqPts = [[sx, sy], [sx + s, sy], [sx + s, sy + s], [sx, sy + s], [sx, sy]];
-      inkPts(sqPts, {
-        color: C.verm, width: Math.max(1.6, 2.0 * f), jitter: 0.2, seed: 741, alpha: a * sq
-      });
-      text('正方形', sx + s * 0.5, sy + s + as * 1.25, {
-        size: as + 1, weight: 700, color: C.verm, alpha: a * sq, maxWidth: rw * 0.5
-      });
+  function lgs3AdderDraw(a, p) {
+    var hb = lgsHeading('ANDとXORで「1＋1＝2」が完成！', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var y0 = hb + H * 0.04, y1 = H * 0.97;
+    var availH = Math.max(10, y1 - y0);
+    var rows = [
+      { A: 0, B: 0, label: '0＋0 → 00（0）' },
+      { A: 1, B: 0, label: '1＋0 → 01（1）' },
+      { A: 0, B: 1, label: '0＋1 → 01（1）' },
+      { A: 1, B: 1, label: '1＋1 → 10（2）★くり上がり' }
+    ];
+    var idx = Math.min(3, Math.floor(p * 4));
+    var cur = rows[idx];
+    /* 左：半加算器回路 */
+    var lw = W * 0.46;
+    var lh = availH * 0.72;
+    lgsAdderCircuit(W * 0.02, y0 + availH * 0.10, lw, lh, cur.A, cur.B, a, 121);
+    /* 右：4パターン一覧 */
+    var px = W * 0.525, pw = R - px;
+    var rowH = availH * 0.15, i;
+    for (i = 0; i < 4; i++) {
+      var ry = y0 + availH * 0.03 + i * (rowH + availH * 0.027);
+      var act = (i === idx);
+      var ra = a * (act ? 1 : 0.45) * lgsCue(p, i * 0.18, i * 0.18 + 0.12);
+      lgsFrame(px, ry, pw, rowH, ra, act ? C.verm : 'rgba(34,34,34,.2)', 131 + i);
+      lgsTxt(rows[i].label, px + pw / 2, ry + rowH * 0.55, lgsAs(), 700,
+        act ? C.verm : C.ink, ra, 'center', pw * 0.92);
     }
+    /* 下部：決めポーズ */
+    var showBig = a * lgsCue(p, 0.76, 0.92);
+    lgsTxt('1 ＋ 1 ＝ 10₂（＝ 2）！', W * 0.5, y1 - lgsTitle() * 0.55, lgsTitle(), 700, C.verm,
+      showBig, 'center', R * 0.92);
+  }
 
-    if (badge > 0.01) {
-      pill(['正方形ならば長方形 → 正しい'], W * 0.5, narrow ? H * 0.865 : H * 0.88, {
-        size: narrow ? as : ns, alpha: a * badge, maxW: W * 0.92,
-        border: 'rgba(43,91,132,.42)', color: C.indigo
-      });
+  function lgs3PlayDraw(a) {
+    var hb = lgsHeading('AとBを切り替えて「1＋1＝2」を見よう！', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var rs = lgsReserve();
+    var bot = H - rs;
+    var y0 = hb + H * 0.045;
+    var availH = Math.max(10, bot - y0);
+    var inp = lgsGateIn();
+    var A = inp[0], B = inp[1];
+    var carry = A && B, sum = A ^ B;
+    /* 左：半加算器回路 */
+    var lw = W * 0.52;
+    lgsAdderCircuit(W * 0.015, y0 + availH * 0.10, lw, availH * 0.74, A, B, a, 141);
+    /* 右：大きな二進数表示 */
+    var px = W * 0.565, pw = R - px;
+    var ph = availH * 0.80, py = y0 + availH * 0.06;
+    lgsFrame(px, py, pw, ph, a, (carry) ? C.verm : 'rgba(34,34,34,.24)', 151);
+    lgsTxt('A ＋ B ＝', px + pw / 2, py + ph * 0.13, lgsVal(), 700, C.ink, a, 'center', pw * 0.92);
+    var bigSize = Math.min(lgsTitle() * 1.7, pw * 0.42);
+    lgsTxt((carry ? '1' : '0') + (sum ? '1' : '0') + '₂', px + pw / 2, py + ph * 0.36,
+      bigSize, 700, carry ? C.verm : C.ink, a, 'center', pw * 0.95);
+    lgsTxt(A + ' ＋ ' + B + ' ＝ ' + ((carry ? '1' : '0') + (sum ? '1' : '0') + '₂') +
+      (carry ? '（＝ 2）' : (sum ? '（＝ 1）' : '（＝ 0）')),
+      px + pw / 2, py + ph * 0.55, lgsAs(), 700, carry ? C.verm : C.ink, a, 'center', pw * 0.92);
+    var lr = Math.max(7, Math.min(pw * 0.10, ph * 0.09));
+    lgsLamp(px + pw * 0.30, py + ph * 0.74, lr, carry, a);
+    lgsTxt('2の位', px + pw * 0.30, py + ph * 0.90, lgsAs(), 600, carry ? C.verm : C.light, a, 'center', pw * 0.4);
+    lgsLamp(px + pw * 0.70, py + ph * 0.74, lr, sum, a);
+    lgsTxt('1の位', px + pw * 0.70, py + ph * 0.90, lgsAs(), 600, sum ? C.verm : C.light, a, 'center', pw * 0.4);
+  }
+
+  function lgsMiniBlock(x, y, w, h, a, seed) {
+    lgsFrame(x, y, w, h, a, 'rgba(34,34,34,.3)', seed);
+    lgsDot(x + w * 0.34, y + h * 0.42, Math.max(1.6, h * 0.09), C.verm, a);
+    lgsDot(x + w * 0.66, y + h * 0.42, Math.max(1.6, h * 0.09), C.indigo, a);
+    lgsDot(x + w * 0.5, y + h * 0.70, Math.max(1.6, h * 0.09), C.ink, a * 0.7);
+  }
+
+  function lgs3ScaleDraw(a, p) {
+    var hb = lgsHeading('何億個も並べれば、ゲームもAIも動く！', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var y0 = hb + H * 0.04, y1 = H * 0.97;
+    var availH = Math.max(10, y1 - y0);
+    /* 左：1ビット → たくさんのブロックへズームアウト */
+    var spread = lgsCue(p, 0.08, 0.48);
+    var areaX = W * 0.02, areaW = W * 0.46;
+    var blockY = y0 + availH * 0.30;
+    var bw = Math.min(areaW / 14, availH * 0.20), bh = bw * 0.72;
+    var startX = areaX + areaW / 2 - bw / 2;
+    var i, bx;
+    for (i = 0; i < 14; i++) {
+      bx = startX + (areaX + i * (areaW / 13) - bw / 2 - startX) * spread;
+      lgsMiniBlock(bx, blockY, bw, bh, a * lgsCue(p, 0.02, 0.14), 161 + i);
     }
-    lgsTopStrip(['内側（正方形）が外側（長方形）にすっぽり収まる'], a * 0.95,
-      Math.max(hb - H * 0.005, narrow ? H * 0.135 : H * 0.145));
-    if (hb < 0) return;
+    lgsTxt(spread < 0.95 ? '1ビットの足し算ブロック' : '64ビット並べれば何百京通りも！',
+      areaX + areaW / 2, blockY + bh + lgsAs() * 1.9, lgsAs(), 700, C.indigo, a, 'center', areaW * 0.98);
+    lgsTxt('くり返すと掛け算・割り算も', areaX + areaW / 2, blockY + bh + lgsAs() * 3.6,
+      lgsAs(), 600, C.light, a * lgsCue(p, 0.42, 0.58), 'center', areaW * 0.98);
+    /* 右：CPUチップ */
+    var chipW = Math.min(W * 0.30, (R - W * 0.54) * 0.70);
+    chipW = Math.max(36, chipW);
+    var chipH = Math.min(chipW * 0.62, availH * 0.38);
+    var chipCx = (W * 0.54 + R) / 2;
+    var chipX = chipCx - chipW / 2, chipY = y0 + availH * 0.14;
+    var chipA = a * lgsCue(p, 0.30, 0.48);
+    var pin, pinN = 6;
+    for (pin = 0; pin < pinN; pin++) {
+      var pxp = chipX + chipW * (0.12 + pin * 0.76 / (pinN - 1));
+      lgsWire([[pxp, chipY], [pxp, chipY - chipH * 0.16]], true, chipA, 181 + pin);
+      lgsWire([[pxp, chipY + chipH], [pxp, chipY + chipH * 1.16]], true, chipA, 191 + pin);
+      var pyp = chipY + chipH * (0.14 + pin * 0.72 / (pinN - 1));
+      lgsWire([[chipX, pyp], [chipX - chipW * 0.13, pyp]], true, chipA, 201 + pin);
+      lgsWire([[chipX + chipW, pyp], [chipX + chipW * 1.13, pyp]], true, chipA, 211 + pin);
+    }
+    lgsFrame(chipX, chipY, chipW, chipH, chipA, C.ink, 221);
+    lgsTxt('CPU', chipX + chipW / 2, chipY + chipH * 0.42, lgsTitle(), 700, C.ink, chipA, 'center', chipW * 0.9);
+    lgsTxt('論理スイッチ何十億個', chipX + chipW / 2, chipY + chipH * 0.70, lgsAs(), 600, C.light, chipA, 'center', chipW * 0.94);
+    /* チップ直下に横3列のアイコン（縦積みにしない） */
+    var icons = ['ゲーム', '動画', 'AI'];
+    var iconRowW = Math.min(chipW * 1.35, R - W * 0.54);
+    iconRowW = Math.max(48, iconRowW);
+    var igap = iconRowW * 0.06;
+    var iw = (iconRowW - igap * 2) / 3;
+    var ih = Math.max(16, Math.min(chipH * 0.42, availH * 0.16));
+    var iyTop = chipY + chipH + availH * 0.07;
+    for (i = 0; i < 3; i++) {
+      var ia = a * lgsCue(p, 0.55 + i * 0.12, 0.67 + i * 0.12);
+      var icx = chipCx - iconRowW / 2 + iw / 2 + i * (iw + igap);
+      var srcX = chipX + chipW * (0.20 + i * 0.30);
+      lgsWire([[srcX, chipY + chipH], [srcX, chipY + chipH + ih * 0.25], [icx, iyTop]], true, ia, 231 + i);
+      lgsDot(icx, iyTop, Math.max(2, 3 * fx()), C.verm, ia);
+      lgsFrame(icx - iw / 2, iyTop, iw, ih, ia, C.verm, 241 + i);
+      lgsTxt(icons[i], icx, iyTop + ih * 0.55, lgsAs(), 700, C.verm, ia, 'center', iw * 0.92);
+    }
   }
 
   /* ================================================================== */
-  /* Scene 4：スマホの頭脳も「はい・いいえ」のスイッチ                    */
+  /* Scene 4：まとめ                                                       */
   /* ================================================================== */
   function lgs4Enter(step) {
     lgsEnter(4);
@@ -944,560 +1024,74 @@
     S.lgs4Step = step;
     S.lgs4P = 0;
   }
-  function lgs4Tick(step, ms) {
+  function lgs4Tick(step, ms, p) {
     S.lgs4Step = step;
-    S.lgs4P = clamp(ms / (S4_DUR[step] || 9500), 0, 1);
+    S.lgs4P = lgsProg(p, ms, S4_DUR[step]);
   }
 
-  /* step0：AND と XOR の2つの基本スイッチ */
-  function lgs4CpuDraw(a, p) {
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal(), f = fx();
-    var hb = lgsHeading('CPUの中は、単純なスイッチの集まり', a * 0.95, H * 0.05);
-    var x0 = W * (narrow ? 0.07 : 0.11);
-    var x1 = Math.min(W * (narrow ? 0.90 : 0.86), lgsRight());
-    var bw = x1 - x0;
-    var rows = [
-      { kind: 'and', name: 'AND（両方オン）', desc: '1と1のときだけ光る' },
-      { kind: 'xor', name: 'XOR（片方だけ）', desc: '0と1／1と0で光る' }
-    ];
-    var gw = Math.min(bw * (narrow ? 0.16 : 0.13), H * 0.105);
-    var gh = gw * 0.95;
-    var gx = x0 + bw * (narrow ? 0.34 : 0.36);
-    var nodeX = x0 + bw * (narrow ? 0.10 : 0.10);
-    var lampX = x0 + bw * (narrow ? 0.60 : 0.64);
-    var seq = [[0, 0], [0, 1], [1, 0], [1, 1]];
-    var sel = Math.floor(lgsCue(p, 0.02, 0.96) * 4.4) % 4;
-    var A = seq[sel][0], B = seq[sel][1];
-    var ycs = [H * 0.34, H * 0.66];
-
-    for (var i = 0; i < 2; i++) {
-      var r = rows[i];
-      var yc = ycs[i];
-      var yA = yc - gh * 0.30, yB = yc + gh * 0.30;
-      var out = (r.kind === 'and') ? (A & B) : (A ^ B);
-      text(r.name, x0 + bw * 0.5, yc - gh * 1.05, {
-        size: Math.max(12, as + 1), weight: 700,
-        color: r.kind === 'and' ? C.indigo : C.verm, alpha: a, maxWidth: bw
-      });
-      lgsDot(nodeX, yA, Math.max(4.5, 5.8 * f), A ? C.verm : C.light, a);
-      lgsDot(nodeX, yB, Math.max(4.5, 5.8 * f), B ? C.verm : C.light, a);
-      text('A=' + A, nodeX - as * 0.4, yA, {
-        size: as, align: 'right', weight: 700, color: A ? C.verm : C.light,
-        alpha: a, maxWidth: bw * 0.16
-      });
-      text('B=' + B, nodeX - as * 0.4, yB, {
-        size: as, align: 'right', weight: 700, color: B ? C.verm : C.light,
-        alpha: a, maxWidth: bw * 0.16
-      });
-      lgsWire([[nodeX, yA], [gx, yA]], A, a, 870 + i * 10);
-      lgsWire([[nodeX, yB], [gx, yB]], B, a, 871 + i * 10);
-      lgsGate(gx, yc, gw, gh, r.kind, a, C.ink);
-      lgsWire([[gx + gw * 0.92, yc], [lampX - gh * 0.36, yc]], out, a, 872 + i * 10);
-      lgsLamp(lampX, yc, Math.max(8, gh * 0.34), out, a);
-      text(out ? 'ON' : 'OFF', lampX + Math.max(10, gh * 0.44) + as * 0.3, yc, {
-        size: as, align: 'left', weight: 700, color: out ? C.verm : C.light,
-        alpha: a, maxWidth: Math.max(30, x1 - lampX - gh * 0.5)
-      });
-      text(r.desc, x0 + bw * 0.5, yc + gh * 1.05, {
-        size: as, color: C.light, alpha: a * 0.95, maxWidth: bw
-      });
-    }
-
-    lgsTopStrip(['入力 A = ' + A + ' ／ B = ' + B + ' の組み合わせを順番に表示'], a * 0.95,
-      Math.max(hb, narrow ? H * 0.135 : H * 0.145));
-    lgsCaption(['「両方オン」「片方だけオン」だけの組み合わせ'], a * lgsCue(p, 0.70, 0.95));
-  }
-
-  /* step1：なぜ2つのスイッチで足し算ができるのか（1＋1＝10 の橋渡し） */
-  function lgs4AdderDraw(a, p) {
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal(), f = fx();
-    var hb = lgsHeading('1＋1 が 10 になる理由', a * 0.95, H * 0.05);
-    var caP = lgsCue(p, 0.03, 0.30);
-    var caA = lgsCue(p, 0.24, 0.55);
-    var caX = lgsCue(p, 0.48, 0.78);
-    var caF = lgsCue(p, 0.72, 0.95);
+  function lgs4WrapDraw(a, p) {
+    var hb = lgsHeading('「はい・いいえ」の3ルールが、すべてをつくる', a * 0.95, H * 0.045);
+    var R = lgsRight();
+    var y0 = hb + H * 0.03, y1 = H * 0.97;
+    var availH = Math.max(10, y1 - y0);
+    /* 下部カードの中心を先に決め、上部バッジも同じ中心に置く */
+    var words = ['かつ', 'または', 'でない'];
+    var gapW = W * 0.03;
+    var cw = (R - W * 0.015 - gapW * 2) / 3;
+    var chh = availH * 0.42;
+    var cy0 = y0 + availH * 0.34;
+    var bw = Math.min(cw * 0.86, W * 0.22), bh = availH * 0.20;
+    var by = y0 + bh / 2 + availH * 0.02;
     var i;
-
-    /* --- 二進法の筆算（1＋1＝10） --- */
-    var bx0 = W * 0.06;
-    var bw = W * (narrow ? 0.88 : 0.34);
-    var by0 = narrow ? Math.max(hb + H * 0.02, H * 0.15) : H * 0.205;
-    var bh = H * (narrow ? 0.20 : 0.40);
-    var cx1 = bx0 + bw * (narrow ? 0.64 : 0.62);
-    var cx2 = cx1 - bw * (narrow ? 0.22 : 0.26);
-    var ry0 = by0 + bh * 0.20;
-    var ry1 = by0 + bh * 0.41;
-    var ry2 = by0 + bh * 0.60;
-    var lineY = by0 + bh * 0.72;
-    var ry3 = by0 + bh * 0.87;
-
-    if (caP > 0.01) {
-      lgsFrame(bx0, by0, bw, bh, a * caP, 'rgba(34,34,34,.22)', 881);
-      text('二進法の筆算', bx0 + bw * 0.5, by0 - as * 1.35, {
-        size: Math.max(12, as + 1), weight: 700, alpha: a * caP, maxWidth: bw
-      });
-      text('くり上がり', bx0 + bw * 0.04, ry0, {
-        size: as, align: 'left', color: C.verm, weight: 700,
-        alpha: a * caP * 0.95, maxWidth: bw * 0.36
-      });
-      text('1', cx2, ry0, {
-        size: ns, weight: 700, color: C.verm, alpha: a * caP, maxWidth: bw * 0.14
-      });
-      text('1', cx1, ry1, {
-        size: ns, weight: 700, alpha: a * caP, maxWidth: bw * 0.14
-      });
-      text('+', cx1 - bw * 0.18, ry2, {
-        size: ns, weight: 700, alpha: a * caP, maxWidth: bw * 0.10
-      });
-      text('1', cx1, ry2, {
-        size: ns, weight: 700, alpha: a * caP, maxWidth: bw * 0.14
-      });
-      inkPts([[cx2 - bw * 0.10, lineY], [cx1 + bw * 0.10, lineY]], {
-        color: C.ink, width: Math.max(1.2, 1.5 * f), jitter: 0.15, seed: 882, alpha: a * caP
-      });
-      text('1', cx2, ry3, {
-        size: ns, weight: 700, color: C.verm, alpha: a * caP, maxWidth: bw * 0.14
-      });
-      text('0', cx1, ry3, {
-        size: ns, weight: 700, color: C.verm, alpha: a * caP, maxWidth: bw * 0.14
-      });
-    }
-
-    /* --- 2つの条件スイッチと、それぞれが受け持つ電球 --- */
-    var x0 = W * (narrow ? 0.06 : 0.46);
-    var x1 = Math.min(W * 0.94, lgsRight());
-    var bw2 = x1 - x0;
-    var gw = Math.min(bw2 * (narrow ? 0.20 : 0.15), H * (narrow ? 0.085 : 0.095));
-    var gh = gw * 0.95;
-    var nodeX = x0 + bw2 * (narrow ? 0.10 : 0.09);
-    var gx = x0 + bw2 * (narrow ? 0.36 : 0.38);
-    var lampX = x0 + bw2 * (narrow ? 0.68 : 0.70);
-    var lr = Math.max(8, gh * 0.36);
-    var rows = [
-      { kind: 'and', on: true, name: '両方オン（AND）', cap: 'くり上がり 1', col: C.indigo },
-      { kind: 'xor', on: false, name: '片方だけオン（XOR）', cap: '一の位 0', col: C.verm }
-    ];
-    var ycs = narrow ? [H * 0.50, H * 0.645] : [H * 0.285, H * 0.545];
-
-    for (i = 0; i < 2; i++) {
-      var r = rows[i];
-      var al = a * (i === 0 ? caA : caX);
-      if (al <= 0.01) continue;
-      var yc = ycs[i];
-      var yA = yc - gh * 0.30, yB = yc + gh * 0.30;
-      text(r.name, x0, yc - gh * 1.28, {
-        size: narrow ? as : Math.max(12, as + 0.5), align: 'left', weight: 700,
-        color: r.col, alpha: al, maxWidth: bw2 * 0.94
-      });
-      lgsDot(nodeX, yA, Math.max(4.5, 5.8 * f), C.verm, al);
-      lgsDot(nodeX, yB, Math.max(4.5, 5.8 * f), C.verm, al);
-      if (narrow) {
-        text('1', nodeX - as * 0.55, yA, {
-          size: as, align: 'right', weight: 700, color: C.verm, alpha: al, maxWidth: W * 0.06
-        });
-        text('1', nodeX - as * 0.55, yB, {
-          size: as, align: 'right', weight: 700, color: C.verm, alpha: al, maxWidth: W * 0.06
-        });
-      } else {
-        text('A=1', nodeX - as * 0.5, yA, {
-          size: as, align: 'right', weight: 700, color: C.verm, alpha: al, maxWidth: bw2 * 0.18
-        });
-        text('B=1', nodeX - as * 0.5, yB, {
-          size: as, align: 'right', weight: 700, color: C.verm, alpha: al, maxWidth: bw2 * 0.18
-        });
-      }
-      lgsWire([[nodeX, yA], [gx, yA]], true, al, 883 + i * 10);
-      lgsWire([[nodeX, yB], [gx, yB]], true, al, 884 + i * 10);
-      lgsGate(gx, yc, gw, gh, r.kind, al, C.ink);
-      text(r.kind === 'and' ? 'AND' : 'XOR', gx - as * 0.55, yc, {
-        size: as, align: 'right', color: C.light, weight: 700, alpha: al, maxWidth: as * 4
-      });
-      lgsWire([[gx + gw * 0.92, yc], [lampX - lr, yc]], r.on, al, 885 + i * 10);
-      lgsLamp(lampX, yc, lr, r.on, al);
-      text(r.cap, lampX + lr + as * 0.5, yc, {
-        size: narrow ? as : Math.max(12, as + 0.5), align: 'left', weight: 700,
-        color: r.col, alpha: al,
-        maxWidth: Math.max(24, x1 - (lampX + lr + as * 0.5))
-      });
-    }
-
-    if (caF > 0.01) {
-      text('入力はどちらも 1 → 一の位 0・くり上がり 1', W * 0.5, H * 0.725, {
-        size: narrow ? as : Math.max(12, as + 0.5), color: C.light,
-        alpha: a * caF * 0.95, maxWidth: W * 0.92
-      });
-      if (narrow) {
-        pill(['1＋1 ＝ 10（二進法）＝ 2'], W * 0.5, H * 0.795, {
-          size: ns, alpha: a * caF, maxW: W * 0.86,
-          border: 'rgba(217,78,65,.45)', color: C.verm
-        });
-      } else {
-        text('1＋1 ＝ 10（二進法）＝ 2', W * 0.5, H * 0.79, {
-          size: ns + 1, weight: 700, color: C.verm, alpha: a * caF, maxWidth: W * 0.8
-        });
-      }
-    }
-    lgsCaption(['「両方オン」がくり上がり、「片方だけオン」が一の位を分担する'],
-      a * caF, C.ink, H * (narrow ? 0.925 : 0.918));
-  }
-
-  /* step2：半加算器。2つの電球が足し算になる */
-  function lgs4PlayDraw(a) {
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal(), f = fx();
-    var rs = Math.max(0, sliderReserve());
-    var bot = H - rs;
-    var k = clamp(Math.round(S.lgsGate || 0), 0, 3);
-    var seq = [[0, 0], [0, 1], [1, 0], [1, 1]];
-    var A = seq[k][0], B = seq[k][1];
-    var sum = A ^ B, carry = A & B;
-
-    var x0 = W * (narrow ? 0.06 : 0.06);
-    var x1 = narrow ? W * 0.94 : W * 0.54;
-    var y0 = H * 0.24;
-    var y1 = narrow ? bot * 0.70 : H * 0.70;
-    var bw = x1 - x0, bh = y1 - y0;
-    var cy = (y0 + y1) * 0.5;
-    var yX = cy - bh * 0.22, yAnd = cy + bh * 0.22;
-    var gw = Math.min(bw * (narrow ? 0.20 : 0.24), bh * 0.28);
-    var gh = gw * 0.95;
-    var gx = x0 + bw * (narrow ? 0.34 : 0.36);
-    var nodeX = x0 + bw * 0.04;
-    var lampX = x0 + bw * (narrow ? 0.72 : 0.78);
-    var i;
-
-    /* 入力 */
-    var inputs = [['A', yX, A], ['B', yAnd, B]];
-    for (i = 0; i < 2; i++) {
-      lgsDot(nodeX, inputs[i][1], Math.max(5, 6.4 * f), inputs[i][2] ? C.verm : C.light, a);
-      text(inputs[i][0], nodeX - ns * 0.55, inputs[i][1], {
-        size: ns, weight: 700, align: 'right', alpha: a, maxWidth: W * 0.1
-      });
-      text(String(inputs[i][2]), nodeX, inputs[i][1] + as * 1.4, {
-        size: as, color: inputs[i][2] ? C.verm : C.light, alpha: a, maxWidth: W * 0.1
-      });
-    }
-
-    /* 分岐して2つのゲートへ */
-    var xSplitA = x0 + bw * 0.14;
-    var xSplitB = x0 + bw * 0.20;
-    lgsWire([[nodeX, yX], [xSplitA, yX]], A, a, 831);
-    lgsWire([[nodeX, yAnd], [xSplitB, yAnd]], B, a, 832);
-    lgsWire([[xSplitA, yX], [xSplitA, yX - gh * 0.25], [gx, yX - gh * 0.25]], A, a, 833);
-    lgsWire([[xSplitA, yX], [xSplitA, yAnd - gh * 0.25], [gx, yAnd - gh * 0.25]], A, a, 834);
-    lgsWire([[xSplitB, yAnd], [xSplitB, yX + gh * 0.25], [gx, yX + gh * 0.25]], B, a, 835);
-    lgsWire([[xSplitB, yAnd], [xSplitB, yAnd + gh * 0.25], [gx, yAnd + gh * 0.25]], B, a, 836);
-
-    /* ゲート（上：XOR＝1の位、下：AND＝くり上がり） */
-    lgsGate(gx, yX, gw, gh, 'xor', a, C.ink);
-    lgsGate(gx, yAnd, gw, gh, 'and', a, C.ink);
-    text('XOR', gx - ns * 0.45, yX, {
-      size: Math.max(9.5, gh * 0.44), align: 'right', color: C.light, alpha: a, maxWidth: gw
-    });
-    text('AND', gx - ns * 0.45, yAnd, {
-      size: Math.max(9.5, gh * 0.44), align: 'right', color: C.light, alpha: a, maxWidth: gw
-    });
-
-    /* 電球 */
-    var lr = Math.max(8, gh * 0.34);
-    lgsWire([[gx + gw * 0.94, yX], [lampX - lr, yX]], sum, a, 841);
-    lgsWire([[gx + gw * 0.94, yAnd], [lampX - lr, yAnd]], carry, a, 842);
-    lgsLamp(lampX, yX, lr, sum, a);
-    lgsLamp(lampX, yAnd, lr, carry, a);
-    text(narrow ? '1の位 S' : 'S（1の位）', lampX + lr + as * 0.5, yX, {
-      size: as, align: 'left', alpha: a, maxWidth: W * 0.2
-    });
-    text(narrow ? 'くり上がり C' : 'C（くり上がり）', lampX + lr + as * 0.5, yAnd, {
-      size: as, align: 'left', alpha: a, maxWidth: W * 0.24
-    });
-
-    /* 式 */
-    var eq = A + ' + ' + B + ' = (' + carry + '' + sum + ')₂ = ' + (A + B);
-    if (narrow) {
-      pill([eq], W * 0.5, bot * 0.82, {
-        size: ns, alpha: a, maxW: W * 0.86, border: 'rgba(217,78,65,.4)', color: C.verm
-      });
-    } else {
-      text(eq, (x0 + x1) * 0.5, bot * 0.79, {
-        size: ns + 1, weight: 700, color: C.verm, alpha: a, maxWidth: bw
-      });
-    }
-
-    /* 真理値表（PCのみ） */
-    if (!narrow) {
-      var tx0 = W * 0.60, tx1 = Math.min(W * 0.94, lgsRight());
-      var ty0 = H * 0.26, ty1 = H * 0.72;
-      var tw = tx1 - tx0;
-      var rowH = Math.min((ty1 - ty0) / 5, H * 0.085);
-      var headH = rowH * 0.85;
-      var tsz = Math.min(ns, rowH * 0.45);
-      var head = ['A', 'B', 'S', 'C'];
-      var rows = [[0, 0, 0, 0], [0, 1, 1, 0], [1, 0, 1, 0], [1, 1, 0, 1]];
-      text('真理値表', tx0 + tw * 0.5, ty0 - rowH * 0.30, {
-        size: Math.max(12, as + 1), weight: 700, alpha: a, maxWidth: tw
-      });
-      for (i = 0; i < 4; i++) {
-        text(head[i], tx0 + tw * (0.16 + i * 0.23), ty0 + headH * 0.5, {
-          size: Math.max(9.5, tsz * 0.9), color: C.light, weight: 700, alpha: a, maxWidth: tw * 0.2
-        });
-      }
-      for (i = 0; i < 4; i++) {
-        var ry = ty0 + headH + rowH * i;
-        if (i === k) {
-          ctx.save();
-          ctx.globalAlpha = a * 0.13;
-          ctx.fillStyle = C.verm;
-          ctx.fillRect(tx0, ry, tw, rowH);
-          ctx.restore();
-        }
-        inkPts([[tx0, ry], [tx0 + tw, ry]], {
-          color: C.ink, width: 1, jitter: 0.1, seed: 860 + i, alpha: a * 0.22
-        });
-        for (var j = 0; j < 4; j++) {
-          var outv = rows[i][j];
-          text(String(outv), tx0 + tw * (0.16 + j * 0.23), ry + rowH * 0.5, {
-            size: tsz, weight: j >= 2 ? 700 : 600,
-            color: j >= 2 ? (outv ? C.verm : C.light) : C.ink,
-            alpha: a * (i === k ? 1 : 0.86), maxWidth: tw * 0.2
-          });
-        }
-      }
-      text('S ＝ 片方だけ ／ C ＝ 両方', tx0 + tw * 0.5, ty0 + headH + rowH * 4 + tsz * 1.4, {
-        size: as, alpha: a * 0.9, color: C.light, maxWidth: tw
-      });
-    }
-
-    lgsTopStrip(['入力 A = ' + A + '・B = ' + B + ' ／ 和 ' + sum + '・くり上がり ' + carry],
-      a * 0.95, narrow ? H * 0.045 : H * 0.075);
-  }
-
-  /* step3：自動ブレーキの条件フロー */
-  function lgs4AutoDraw(a, p) {
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal(), f = fx();
-    var hb = lgsHeading('3つの条件がそろえば、車は自動で止まる', a * 0.95, H * 0.05);
-    var conds = ['障害物あり？', '速度 10km/h 以上？', 'ブレーキ未操作？'];
-    var bot = H * (narrow ? 0.90 : 0.86);
-    var top = Math.max(hb + H * 0.02, H * 0.22);
-    var bh = narrow ? H * 0.100 : Math.min(H * 0.105, (bot - top) / 5.6);
-    var bw = Math.min(W * (narrow ? 0.82 : 0.56), 360);
-    var cx = W * 0.5;
-    var i;
-
     for (i = 0; i < 3; i++) {
-      var on = lgsCue(p, 0.05 + i * 0.20, 0.16 + i * 0.20);
-      if (on <= 0.01) continue;
-      var y = top + i * (bh * 1.42);
-      lgsFrame(cx - bw / 2, y, bw, bh, a * on, 'rgba(34,34,34,.2)', 801 + i);
-      text(conds[i], cx, y + bh * 0.5, {
-        size: Math.min(ns, bh * 0.42), weight: 700, alpha: a * on, maxWidth: bw * 0.9
-      });
-      var ay0 = y + bh, ay1 = y + bh * 1.40;
-      lineWithArrow(cx, ay0, cx, ay1, C.verm, Math.max(1.2, 1.6 * f), a * on);
-      if (bh > 40) {
-        text('はい', cx + as * 1.5, (ay0 + ay1) * 0.5, {
-          size: as, color: C.verm, alpha: a * on, maxWidth: W * 0.2
-        });
-      }
+      var cardCxB = W * 0.015 + i * (cw + gapW) + cw * 0.5;
+      var ca = a * lgsCue(p, 0.06 + i * 0.10, 0.18 + i * 0.10);
+      lgsChip(cardCxB, by, bw, bh, words[i], null, true, ca, 251 + i);
     }
-
-    var fin = lgsCue(p, 0.70, 0.90);
-    if (fin > 0.01) {
-      var fy = top + 3 * (bh * 1.42);
-      var fy2 = Math.min(fy + bh * 1.0, bot);
-      ctx.save();
-      ctx.globalAlpha = a * fin;
-      ctx.fillStyle = 'rgba(217,78,65,.14)';
-      roundRectPath(cx - bw / 2, fy, bw, fy2 - fy, Math.min(10, bh * 0.3));
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(217,78,65,.55)';
-      ctx.lineWidth = Math.max(1.2, 1.6 * f);
-      ctx.stroke();
-      ctx.restore();
-      text('自動ブレーキ 作動', cx, (fy + fy2) * 0.5, {
-        size: Math.min(ns + 1, bh * 0.44), weight: 700, color: C.verm,
-        alpha: a * fin, maxWidth: bw * 0.94
-      });
+    /* 下部：横3列の成果カード */
+    var cards = [
+      { no: '1', t: '条件で絞り込む', s: 'ネット通販・データ検索' },
+      { no: '2', t: '思い込みとミスを防ぐ', s: '反例・逆のワナ・否定の入れ替え' },
+      { no: '3', t: '電気で計算する', s: 'AND＋XOR → スマホの頭脳' }
+    ];
+    var numR = Math.min(Math.max(6, cw * 0.09), chh * 0.16);
+    for (i = 0; i < 3; i++) {
+      var ca2 = a * lgsCue(p, 0.30 + i * 0.14, 0.44 + i * 0.14);
+      var cx3 = W * 0.015 + i * (cw + gapW);
+      var cardCx = cx3 + cw * 0.5;
+      lgsFrame(cx3, cy0, cw, chh, ca2, 'rgba(34,34,34,.26)', 261 + i);
+      lgsDot(cardCx, cy0 + chh * 0.22, numR, C.verm, ca2);
+      lgsTxt(cards[i].no, cardCx, cy0 + chh * 0.22, lgsAs(), 700, '#FBF9F2', ca2, 'center', cw * 0.6);
+      lgsTxt(cards[i].t, cardCx, cy0 + chh * 0.42, lgsAs(), 700, C.ink, ca2, 'center', cw * 0.92);
+      lgsTxt(cards[i].s, cardCx, cy0 + chh * 0.68, lgsAs(), 600, C.light, ca2, 'center', cw * 0.92);
+      lgsArrow(cardCx, by + bh / 2 + 4, cardCx, cy0 - 4, C.verm,
+        a * lgsCue(p, 0.24 + i * 0.14, 0.36 + i * 0.14), 271 + i);
     }
-
-    lgsTopStrip(['3つの条件が順にすべて「はい」なら作動'], a * 0.95,
-      Math.max(hb, narrow ? H * 0.135 : H * 0.145));
-    lgsCaption(['条件の組み合わせが、安全な自動判断を支える'], a * lgsCue(p, 0.86, 0.99),
-      C.ink, H * (narrow ? 0.945 : 0.918));
+    lgsTxt('論理は、考える力もデジタルの世界も支える設計図！', W * 0.5, y1 - lgsNote() * 0.6,
+      lgsNote(), 700, C.ink, a * lgsCue(p, 0.74, 0.95), 'center', R * 0.92);
   }
 
   /* ================================================================== */
-  /* Scene 5：まとめ                                                      */
+  /* シーン振り分け                                                        */
   /* ================================================================== */
-  function lgs5Enter(step) {
-    lgsEnter(5);
-    lgs5Reset();
-    S.lgs5Step = step;
-    S.lgs5P = 0;
-  }
-  function lgs5Tick(step, ms) {
-    S.lgs5Step = step;
-    S.lgs5P = clamp(ms / (S5_DUR[step] || 9500), 0, 1);
-  }
-
-  /* まとめカードの小さな線画 */
-  function lgsCardGlyph(kind, x, y, s, alpha) {
-    if (alpha <= 0.01) return;
-    var f = fx();
-    if (kind === 0) {
-      /* 2つの円（絞り込み） */
-      lgsCircle(x - s * 0.34, y, s * 0.62, alpha, 901, C.indigo, Math.max(1.2, 1.4 * f));
-      lgsCircle(x + s * 0.34, y, s * 0.62, alpha, 911, C.indigo, Math.max(1.2, 1.4 * f));
-    } else if (kind === 1) {
-      /* 内側に小さな円（反例） */
-      lgsCircle(x, y, s * 0.80, alpha, 921, C.indigo, Math.max(1.2, 1.4 * f));
-      lgsCircle(x - s * 0.18, y + s * 0.10, s * 0.36, alpha, 931, C.verm, Math.max(1.2, 1.4 * f));
-      lgsDot(x + s * 0.40, y - s * 0.40, Math.max(2.2, 3.0 * f), C.verm, alpha);
-    } else {
-      /* 論理ゲート（スイッチ） */
-      lgsGate(x - s * 0.30, y, s * 1.10, s * 1.00, 'and', alpha, C.ink);
-      inkPts([[x - s * 0.95, y - s * 0.26], [x - s * 0.55, y - s * 0.26]], {
-        color: C.verm, width: Math.max(1.2, 1.5 * f), jitter: 0.1, seed: 941, alpha: alpha
-      });
-      inkPts([[x - s * 0.95, y + s * 0.26], [x - s * 0.55, y + s * 0.26]], {
-        color: C.verm, width: Math.max(1.2, 1.5 * f), jitter: 0.1, seed: 942, alpha: alpha
-      });
-    }
-  }
-
-  function lgsCard(x, y, w, h, title, sub, kind, alpha) {
-    if (alpha <= 0.01) return;
-    lgsFrame(x, y, w, h, alpha, 'rgba(34,34,34,.22)', 0);
-    var gs = Math.min(w, h) * 0.20;
-    var narrow = W < 620;
-    if (narrow) {
-      lgsCardGlyph(kind, x + w * 0.16, y + h * 0.50, gs, alpha);
-      text(title, x + w * 0.30, y + h * 0.34, {
-        size: Math.max(12, lgsTitle() * 0.82), weight: 700, align: 'left',
-        alpha: alpha, maxWidth: w * 0.66
-      });
-      text(sub, x + w * 0.30, y + h * 0.68, {
-        size: lgsNote(), align: 'left', alpha: alpha * 0.9, color: C.light, maxWidth: w * 0.66
-      });
-    } else {
-      lgsCardGlyph(kind, x + w * 0.20, y + h * 0.34, gs, alpha);
-      text(title, x + w * 0.50, y + h * 0.62, {
-        size: Math.max(12, lgsTitle() * 0.88), weight: 700, alpha: alpha, maxWidth: w * 0.90
-      });
-      text(sub, x + w * 0.50, y + h * 0.82, {
-        size: lgsNote(), alpha: alpha * 0.9, color: C.light, maxWidth: w * 0.90
-      });
-    }
-  }
-
-  function lgs5RecapDraw(a, p) {
-    var narrow = W < 620;
-    var hb = lgsHeading('3つの場面、1つの道具', a * 0.95, H * 0.06);
-    var i;
-    var titles = ['検索の絞り込み', '反例で見抜く', 'スイッチで判断'];
-    var subs = ['かつ・または・でない', 'たった1つの例外', 'CPU・自動ブレーキ'];
-    if (narrow) {
-      var cw = W * 0.86, chh = H * 0.145, gap = H * 0.026;
-      var y0 = Math.max(hb + H * 0.02, H * 0.24);
-      for (i = 0; i < 3; i++) {
-        lgsCard(W * 0.07, y0 + i * (chh + gap), cw, chh, titles[i], subs[i], i,
-          a * lgsCue(p, 0.10 + i * 0.20, 0.34 + i * 0.20));
-      }
-    } else {
-      var gapX = W * 0.018;
-      var cardW = (W * 0.88 - gapX * 2) / 3;
-      var cardH = H * 0.34;
-      var cy0 = Math.max(hb + H * 0.03, H * 0.28);
-      for (i = 0; i < 3; i++) {
-        lgsCard(W * 0.06 + i * (cardW + gapX), cy0, cardW, cardH, titles[i], subs[i], i,
-          a * lgsCue(p, 0.10 + i * 0.20, 0.34 + i * 0.20));
-      }
-    }
-    lgsCaption(['検索も、反例も、スマホの頭脳も、車のブレーキも'], a * lgsCue(p, 0.58, 0.88) * 0.95);
-  }
-
-  function lgs5CloseDraw(a, p) {
-    var narrow = W < 620;
-    var as = lgsAs(), ns = lgsVal(), f = fx();
-    var hb = lgsHeading('正確な条件が、安全な判断を支える', a * 0.95, H * 0.07);
-    var steps = ['はい・いいえ', '組み合わせ', '正しい判断'];
-    var i;
-    var cy = narrow ? H * 0.38 : H * 0.40;
-
-    if (narrow) {
-      for (i = 0; i < 3; i++) {
-        var on = a * lgsCue(p, 0.06 + i * 0.18, 0.26 + i * 0.18);
-        pill([steps[i]], W * 0.5, cy + i * H * 0.105, {
-          size: ns, alpha: on, maxW: W * 0.62,
-          color: i === 1 ? C.verm : C.indigo,
-          border: i === 1 ? 'rgba(217,78,65,.45)' : 'rgba(43,91,132,.35)'
-        });
-        if (i < 2) {
-          lineWithArrow(W * 0.5, cy + i * H * 0.105 + ns * 1.2, W * 0.5,
-            cy + (i + 1) * H * 0.105 - ns * 1.2, C.verm, Math.max(1.2, 1.6 * f),
-            a * lgsCue(p, 0.12 + i * 0.18, 0.30 + i * 0.18));
-        }
-      }
-      text('論理 ＝ はい・いいえを組み合わせる土台', W * 0.5, H * 0.735, {
-        size: Math.max(16, 13.5 * f), weight: 700, alpha: a * 0.95, maxWidth: W * 0.94
-      });
-      lgsCaption(['詳しい証明の仕方は、これから学べば大丈夫'], a * 0.9, C.ink, H * 0.90);
-      return;
-    }
-
-    var gapX = W * 0.06;
-    var pw = W * 0.20;
-    var total = pw * 3 + gapX * 2;
-    var px = (W - total) * 0.5;
-    for (i = 0; i < 3; i++) {
-      var on2 = a * lgsCue(p, 0.06 + i * 0.18, 0.26 + i * 0.18);
-      var bx = px + i * (pw + gapX);
-      lgsFrame(bx, cy - H * 0.06, pw, H * 0.12, on2,
-        i === 1 ? 'rgba(217,78,65,.42)' : 'rgba(43,91,132,.35)', 0);
-      text(steps[i], bx + pw * 0.5, cy, {
-        size: ns, weight: 700, alpha: on2,
-        color: i === 1 ? C.verm : C.indigo, maxWidth: pw * 0.9
-      });
-      if (i < 2) {
-        lineWithArrow(bx + pw + gapX * 0.15, cy, bx + pw + gapX * 0.85, cy,
-          C.verm, Math.max(1.3, 1.7 * f), a * lgsCue(p, 0.14 + i * 0.18, 0.32 + i * 0.18));
-      }
-    }
-
-    text('論理 ＝ はい・いいえの条件で正しく判断する道具', W * 0.5, H * 0.635, {
-      size: Math.max(16, 14.5 * f), weight: 700, alpha: a * lgsCue(p, 0.48, 0.78),
-      maxWidth: W * 0.92
-    });
-    lgsCaption(['詳しい証明の仕方は、これから学べば大丈夫',
-      '論理は、曖昧さをなくして正確な判断を支える土台です'],
-      a * lgsCue(p, 0.62, 0.95), C.ink, H * 0.865);
-    if (hb < 0) return;
-  }
-
   function lgsDrawScene(n, a) {
     var step = S['lgs' + n + 'Step'] | 0;
     var p = S['lgs' + n + 'P'] || 0;
     if (n === 1) {
-      if (step === 0) lgs1DefDraw(a, p);
-      else if (step === 1) lgs1SearchDraw(a, p);
-      else lgs1BridgeDraw(a, p);
+      if (step === 0) lgs1HookDraw(a, p);
+      else if (step === 1) lgs1VennDraw(a, p);
+      else lgs1PlayDraw(a);
     } else if (n === 2) {
-      if (step === 0) lgs2VennDraw(a, p);
-      else if (step === 1) lgs2PlayDraw(a);
-      else lgs2RangeDraw(a, p);
+      if (step === 0) lgs2CounterDraw(a, p);
+      else if (step === 1) lgs2ConverseDraw(a, p);
+      else lgs2DemorganDraw(a, p);
     } else if (n === 3) {
-      if (step === 0) lgs3CounterDraw(a, p);
-      else lgs3CheckDraw(a, p);
+      if (step === 0) lgs3CpuDraw(a, p);
+      else if (step === 1) lgs3AdderDraw(a, p);
+      else if (step === 2) lgs3PlayDraw(a);
+      else lgs3ScaleDraw(a, p);
     } else if (n === 4) {
-      if (step === 0) lgs4CpuDraw(a, p);
-      else if (step === 1) lgs4AdderDraw(a, p);
-      else if (step === 2) lgs4PlayDraw(a);
-      else lgs4AutoDraw(a, p);
-    } else if (n === 5) {
-      if (step === 0) lgs5RecapDraw(a, p);
-      else lgs5CloseDraw(a, p);
+      lgs4WrapDraw(a, p);
     }
   }
 
@@ -1514,13 +1108,16 @@
   }
 
   function lgsVennText() {
-    var m = lgs2Mode();
-    return '条件「' + m.mode.name + '」 ／ ' + m.mode.hit + ' 件';
+    var m = lgsVennMode();
+    var hit = 0, i;
+    for (i = 0; i < LGS_PRODUCTS.length; i++) {
+      if (lgsProductHit(LGS_PRODUCTS[i], m.mode.key)) hit++;
+    }
+    return '条件「' + m.mode.name + '」 ／ ' + hit + ' / 12 件';
   }
   function lgsGateText() {
-    var s = clamp(Math.round(S.lgsGate || 0), 0, 3);
-    var seq = [[0, 0], [0, 1], [1, 0], [1, 1]];
-    var A = seq[s][0], B = seq[s][1];
+    var inp = lgsGateIn();
+    var A = inp[0], B = inp[1];
     return 'A = ' + A + ' ／ B = ' + B + ' ／ 和 ' + (A ^ B) + '・くり上がり ' + (A & B);
   }
 
@@ -1541,7 +1138,7 @@
   var LGS_PROMPTS = {
     lgs_venn: {
       title: '条件を切り替えてみよう',
-      hint: 'スライダー（または ← → キー）で「かつ／または／Aでない／Aのみ」を切り替えると、ベン図の塗られる場所とヒット件数が同時に変わります。',
+      hint: 'スライダー（または ← → キー）で「かつ／または／Aでない／Aだけ（Bでない）」を切り替えると、ベン図の塗られる場所と商品カードのヒットが同時に変わります。',
       slider: {
         box: stageSlider, range: nRange, labelEl: nLabel, labelText: '条件の組み合わせ',
         min: 0, max: 3, step: 1,
@@ -1570,99 +1167,80 @@
   };
 
   /* ================================================================== */
-  /* 14ステップ                                                          */
+  /* 11ステップ                                                          */
   /* ================================================================== */
   var STEPS_LOGIC_STD = [
-    /* ---- Scene 1：論理ってざっくり何？ ---- */
+    /* ---- Scene 1：スマホも検索も動かす「3つのことば」 ---- */
     {
-      id: 'lgs1-def', unit: 'logic_std', scene: 1, dur: 10000, voiceAt: 0.25,
-      speech: '論理は、ざっくり言うと「はい、つまり正しいか、いいえ、つまり間違いか」の条件を正確に組み合わせて、迷わず正しい判断を導くための道具です。',
+      id: 'lgs1-hook', unit: 'logic_std', scene: 1, dur: 25000, voiceAt: 0.25,
+      speech: 'スマホやパソコンの中にあるのは、実は「電気のオンとオフ」――つまり「はい」と「いいえ」、もしくは「ゼロ」と「いち」の二種類だけです。なのにどうして、ネットの商品を検索したり、一たす一は二と計算したり、車の自動ブレーキを判断したりできるのでしょう。その秘密は、たった三つのことば――「かつ」「または」「でない」を組み合わせる「論理」のルールにあります。',
       enter: function () { lgs1Enter(0); },
-      tick: function (p, ms) { lgs1Tick(0, ms); }
+      tick: function (p, ms) { lgs1Tick(0, ms, p); }
     },
     {
-      id: 'lgs1-search', unit: 'logic_std', scene: 1, dur: 10500, voiceAt: 0.25,
-      speech: 'ネット通販で「送料無料、かつ、評価四以上」とチェックを入れると、欲しい商品だけが一瞬で残ります。コンピュータに間違いなく考えてもらうための言葉、それが論理なんです。',
+      id: 'lgs1-venn', unit: 'logic_std', scene: 1, dur: 28000, voiceAt: 0.25,
+      speech: 'まずは身近なネット通販の絞り込みで見てみましょう。二つの条件、「A：送料無料」の円と、「B：評価四以上」の円を重ねます。「A かつ B」は、二つの円が重なったど真ん中だけ。両方満たす商品です。「A または B」は、どちらかの円に入っていれば全部オッケー。そして「A でない」は、A の円の外側ぜんぶになります。たったこの三つで、どんな複雑な条件もハッキリ切り分けられます。',
       enter: function () { lgs1Enter(1); },
-      tick: function (p, ms) { lgs1Tick(1, ms); }
+      tick: function (p, ms) { lgs1Tick(1, ms, p); }
     },
     {
-      id: 'lgs1-bridge', unit: 'logic_std', scene: 1, dur: 7500, voiceAt: 0.25,
-      speech: '難しい記号や専門用語の暗記は今は不要です。「条件の重なりを正しく整理する道具」とだけ知っていれば、世の中の使い道が見えてきます。',
-      enter: function () { lgs1Enter(2); },
-      tick: function (p, ms) { lgs1Tick(2, ms); }
-    },
-    /* ---- Scene 2：条件を組み合わせて欲しい答えを絞り込む ---- */
-    {
-      id: 'lgs2-venn', unit: 'logic_std', scene: 2, dur: 10000, voiceAt: 0.25,
-      speech: '二つの丸が重なる場所が「かつ」、どちらかに入ればよいのが「または」、丸の外側が「ではない」。図にすると条件の重なりが一目で見えます。',
-      enter: function () { lgs2Enter(0); },
-      tick: function (p, ms) { lgs2Tick(0, ms); }
-    },
-    {
-      id: 'lgs2-play', unit: 'logic_std', scene: 2, dur: 7000, voiceAt: 0.25,
+      id: 'lgs1-play', unit: 'logic_std', scene: 1, dur: 17000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'lgs_venn',
-      speech: '条件の組み合わせをスライダーで切り替えて、ベン図の塗られる場所とヒット件数がどう変わるか確かめてみましょう。',
+      speech: 'スライダーで条件を切り替えてみてください。「かつ」「または」「でない」を選ぶだけで、選ばれるエリアと商品の件数がガラッと変わるのが一目でわかりますよ。',
+      enter: function () { lgs1Enter(2); },
+      tick: function (p, ms) { lgs1Tick(2, ms, p); }
+    },
+    /* ---- Scene 2：思い込みとミスを見抜く「論理のレンズ」 ---- */
+    {
+      id: 'lgs2-counter', unit: 'logic_std', scene: 2, dur: 27000, voiceAt: 0.25,
+      speech: 'この円の重なりを使うと、思い込みやウソも一瞬で見抜けます。たとえば「偶数なら、かならず四の倍数だ」と言われたら本当でしょうか。二、四、六、八……ほら、「六」は偶数なのに四の倍数ではありませんよね。こんなふうに当てはまらない例――「反例」をたった一つ見つけるだけで、その主張はウソだと確定します。逆に「四の倍数なら、かならず偶数だ」は、四の倍数の円が偶数の円にすっぽり入るので、百パーセント本当です。',
+      enter: function () { lgs2Enter(0); },
+      tick: function (p, ms) { lgs2Tick(0, ms, p); }
+    },
+    {
+      id: 'lgs2-converse', unit: 'logic_std', scene: 2, dur: 28000, voiceAt: 0.25,
+      speech: '日常のニュースや広告でとても多いのが、矢印を勝手にひっくり返してしまう「逆のワナ」です。たとえば「正方形なら、かならず長方形の仲間」は本当ですよね。でも矢印を逆にした「長方形なら、かならず正方形」はウソです。横長の長方形という反例があるからです。たとえば広告で「満点をとった人はみんな、この問題集を使っていた」と書いてあって、それが仮に本当だとしても、「この問題集を使えば必ず満点がとれる」とは限りません。矢印の向きを確かめるだけで、思い込みにだまされなくなります。',
       enter: function () { lgs2Enter(1); },
-      tick: function (p, ms) { lgs2Tick(1, ms); }
+      tick: function (p, ms) { lgs2Tick(1, ms, p); }
     },
     {
-      id: 'lgs2-range', unit: 'logic_std', scene: 2, dur: 10500, voiceAt: 0.25,
-      speech: '一冊百八十円のノートを買うとき、予算が九百五十円以内なら買えるのは五冊まで。さらに最低三冊は必要という条件を重ねると、数直線の上で重なった三冊から五冊の範囲に迷わず絞り込めるんです。',
+      id: 'lgs2-demorgan', unit: 'logic_std', scene: 2, dur: 30000, voiceAt: 0.25,
+      speech: 'もう一つ、安全チェックのプログラムで絶対に間違えてはいけないルールがあります。運動会の案内で「雨、または、強風なら中止」と決めたとしましょう。では逆に、「開催できる」のはどんな日でしょう。「雨でない、または、強風でない」ではありません！それだと大雨でも無風なら開催になってしまいますよね。正しくは「雨でない、かつ、強風でない」――両方クリアが必須です。こんなふうに条件を裏返すときは、「または」と「かつ」がパチンと入れ替わるんです。',
       enter: function () { lgs2Enter(2); },
-      tick: function (p, ms) { lgs2Tick(2, ms); }
+      tick: function (p, ms) { lgs2Tick(2, ms, p); }
     },
-    /* ---- Scene 3：思い込みやウソを反例で見抜く ---- */
+    /* ---- Scene 3：電気のスイッチだけで「1＋1＝2」を計算する奇跡！ ---- */
     {
-      id: 'lgs3-counter', unit: 'logic_std', scene: 3, dur: 10000, voiceAt: 0.25,
-      speech: '「偶数ならば必ず四の倍数である」という主張は正しいでしょうか。六のように、当てはまらない例、反例がたった一つ見つかれば、その主張は間違いとハッキリ決まります。',
+      id: 'lgs3-cpu', unit: 'logic_std', scene: 3, dur: 27000, voiceAt: 0.25,
+      speech: 'さあ、最初の謎に戻りましょう。電気のオンとオフしか知らないスマホが、どうやって「一たす一は二」を計算しているのでしょう。実はスマホの頭脳の中には、二本の電気信号から答えを出す超ちいさなスイッチが並んでいます。両方オンのときだけ光る「かつ（AND）スイッチ」。そして、片方だけがオン、つまり、二つの入力がちがうときだけ光る「ちがうよ（XOR）スイッチ」。なんと、この二つを並べるだけで足し算ができちゃうんです。',
       enter: function () { lgs3Enter(0); },
-      tick: function (p, ms) { lgs3Tick(0, ms); }
+      tick: function (p, ms) { lgs3Tick(0, ms, p); }
     },
     {
-      id: 'lgs3-check', unit: 'logic_std', scene: 3, dur: 9500, voiceAt: 0.25,
-      speech: '逆に、内側の丸が外側にすっぽり入るときは必ず正しい。条件の包含関係を絵で見抜ければ、日常の思い込みや議論のすり替えにもだまされなくなります。',
+      id: 'lgs3-adder', unit: 'logic_std', scene: 3, dur: 30000, voiceAt: 0.25,
+      speech: '実際に「A たす B」を二進数で試してみましょう。ゼロたすゼロは、どちらも消えて「ゼロゼロ」。一たすゼロや、ゼロたす一は、片方だけオンなので XOR が光って「ゼロ一」、つまり「一」です。そして運命の「一たす一」！両方オンなので、左の AND がピカッと光って「くり上がり」になり、右の XOR は消えてゼロになります。並べて読むと「一ゼロ」――二進数でぴったり「二」！電気のオンとオフだけで、本当に足し算ができたんです。',
       enter: function () { lgs3Enter(1); },
-      tick: function (p, ms) { lgs3Tick(1, ms); }
-    },
-    /* ---- Scene 4：スマホの頭脳も「はい・いいえ」のスイッチ ---- */
-    {
-      id: 'lgs4-cpu', unit: 'logic_std', scene: 4, dur: 10000, voiceAt: 0.25,
-      speech: 'スマホやパソコンの頭脳であるCPUの中にあるのは、実は「両方オンなら光るスイッチ」や「片方だけオンなら光るスイッチ」といった、単純な条件スイッチの集まりだけなんです。',
-      enter: function () { lgs4Enter(0); },
-      tick: function (p, ms) { lgs4Tick(0, ms); }
+      tick: function (p, ms) { lgs3Tick(1, ms, p); }
     },
     {
-      id: 'lgs4-adder', unit: 'logic_std', scene: 4, dur: 11500, voiceAt: 0.25,
-      speech: 'ゼロと一だけで数を表す二進法では、一たす一は一の位がゼロになり、次の位へ一がくり上がります。つまり「両方オンなら光るスイッチ」がくり上がり、「片方だけオンなら光るスイッチ」が一の位。たった二つの条件スイッチを組み合わせるだけで、足し算回路ができてしまうんです。',
-      enter: function () { lgs4Enter(1); },
-      tick: function (p, ms) { lgs4Tick(1, ms); }
-    },
-    {
-      id: 'lgs4-play', unit: 'logic_std', scene: 4, dur: 7000, voiceAt: 0.25,
+      id: 'lgs3-play', unit: 'logic_std', scene: 3, dur: 17000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'lgs_gate',
-      speech: '二つの入力スイッチの組み合わせをスライダーで切り替えて、くり上がりと一の位の電球がどう光るか試してみましょう。',
-      enter: function () { lgs4Enter(2); },
-      tick: function (p, ms) { lgs4Tick(2, ms); }
+      speech: 'スライダーで入力 A と B のスイッチをオン・オフしてみましょう。「一たす一」にした瞬間、左の「くり上がり電球」がピカッと光って二進数の「一ゼロ」、つまり二になるのを確認してみてください。',
+      enter: function () { lgs3Enter(2); },
+      tick: function (p, ms) { lgs3Tick(2, ms, p); }
     },
     {
-      id: 'lgs4-auto', unit: 'logic_std', scene: 4, dur: 9500, voiceAt: 0.25,
-      speech: 'この単純な条件スイッチを何億個も組み合わせるだけで、複雑な計算も、ゲームの映像も、車の自動ブレーキや医療の診断支援まで全部安全に動いているんです。',
-      enter: function () { lgs4Enter(3); },
-      tick: function (p, ms) { lgs4Tick(3, ms); }
+      id: 'lgs3-scale', unit: 'logic_std', scene: 3, dur: 25000, voiceAt: 0.25,
+      speech: 'たった二つのスイッチで一桁の足し算ができましたよね。この足し算回路を横に六十四個並べれば、何百京という巨大な足し算が一瞬でできます。足し算をくり返せば掛け算になり、引き算も割り算もできます。今あなたがこの動画を見ているスマホもパソコンも、実は「かつ・または・でない」の超ちいさなスイッチが何十億個も詰まった、巨大な論理の積み木なんです。',
+      enter: function () { lgs3Enter(3); },
+      tick: function (p, ms) { lgs3Tick(3, ms, p); }
     },
-    /* ---- Scene 5：まとめ ---- */
+    /* ---- Scene 4：「はい・いいえ」の3ルールが、考える力もスマホもつくる ---- */
     {
-      id: 'lgs5-recap', unit: 'logic_std', scene: 5, dur: 9500, voiceAt: 0.25,
-      speech: 'ネット検索の絞り込みも、思い込みを見抜く反例も、スマホの頭脳や車の自動ブレーキも。すべて「はい・いいえ」を組み合わせる論理の力でした。',
-      enter: function () { lgs5Enter(0); },
-      tick: function (p, ms) { lgs5Tick(0, ms); }
-    },
-    {
-      id: 'lgs5-close', unit: 'logic_std', scene: 5, dur: 7500, voiceAt: 0.25,
-      speech: '詳しい証明の仕方はこれから学べば大丈夫。論理は、曖昧さをなくして正確な判断を支えるための土台です。',
-      enter: function () { lgs5Enter(1); },
-      tick: function (p, ms) { lgs5Tick(1, ms); }
+      id: 'lgs4-wrap', unit: 'logic_std', scene: 4, dur: 26000, voiceAt: 0.25,
+      speech: '通販でぴったりの商品を探す絞り込み。反例や「逆のワナ」、そして否定のひっくり返しで思い込みやミスを防ぐ知恵。さらに、電気のオンとオフだけで一たす一は二を計算するスマホの頭脳。すべて、たった三つのことば――「かつ」「または」「でない」から生まれています。論理は、私たちの考える力も、デジタルの世界そのものも支える一番シンプルな設計図なんです。',
+      enter: function () { lgs4Enter(0); },
+      tick: function (p, ms) { lgs4Tick(0, ms, p); }
     }
   ];
 
@@ -1672,28 +1250,23 @@
   var LGS_MATH_NOTES = {
     1: {
       title: '条件は「はい・いいえ」で表せる',
-      eqs: '条件 A を満たす → はい（真）\n満たさない → いいえ（偽）',
-      body: '論理は、あいまいな言葉を「正しい／間違い」の2通りに置き換え、組み合わせて判断する道具です。'
+      eqs: '条件 A を満たす → はい（真）\n満たさない → いいえ（偽）\n1 ＝ はい ／ 0 ＝ いいえ',
+      body: 'コンピュータは「はい／いいえ」しか扱えません。だから条件を「かつ・または・でない」で組み合わせ、図（ベン図）で重なりを整理します。'
     },
     2: {
-      title: 'かつ・または・でない',
-      eqs: 'A かつ B：両方に入る部分\nA または B：どちらかに入る部分\nA でない：A の外側',
-      body: '条件を重ねた図（ベン図）や数直線で、重なった範囲だけを答えとして選び出します。'
+      title: '反例・逆・否定の入れ替え',
+      eqs: '「A ならば B」が偽 ⇔ 反例が1つある\n「A または B」の否定 ＝ 「A でない かつ B でない」\n（ド・モルガンの法則）',
+      body: '反例を1つ見つければ主張は偽。矢印を逆にすると別の主張になるので要注意。否定すると「または」と「かつ」が入れ替わります（ド・モルガンの法則）。'
     },
     3: {
-      title: '反例と包含関係',
-      eqs: '「A ならば B」が偽 ⇔ 反例が1つ以上ある\nすべての A が B の中にあれば真',
-      body: '1つでも当てはまらない例が見つかれば偽。逆に、A が B にすっぽり収まれば必ず真です。'
+      title: '論理ゲートと半加算器',
+      eqs: 'AND：両方1のときだけ1（くり上がり）\nXOR：ちがうときだけ1（1の位）\n半加算器：1＋1 ＝ 10₂（＝2）',
+      body: 'ANDとXORを1つずつ組み合わせた回路（半加算器）で、1桁の足し算ができます。これを64個並べたのがCPUの加算器の基本です。'
     },
     4: {
-      title: '論理ゲートと足し算',
-      eqs: '1の位 S ＝ A XOR B（片方だけ1）\nくり上がり C ＝ A AND B（両方1）\n1 + 1 = 10（二進法）',
-      body: '「はい・いいえ」のスイッチを組み合わせるだけで、コンピュータの計算回路が作れます。'
-    },
-    5: {
       title: '論理のまとめ',
-      eqs: '条件を整理 → 組み合わせ → 正しい判断',
-      body: '検索も、議論のチェックも、安全な自動判断も、すべて正確な条件の組み合わせが土台になっています。'
+      eqs: 'かつ ＝ 両方 ／ または ＝ どちらか\nでない ＝ 外側',
+      body: '検索の絞り込みも、思い込みのチェックも、CPUの計算も、すべて「かつ・または・でない」の組み合わせです。'
     }
   };
 
@@ -1722,40 +1295,37 @@
     key: 'logic_std',
     order: 11,
     hiddenCard: true,
-    title: '論理 — 「はい・いいえ」の条件で正しく判断する道具',
+    title: '論理 — 3つのことばでスマホも考える力も動く',
     short: '論理',
-    sub: '— 条件を組み合わせて迷わず答えを絞る',
+    sub: '— かつ・または・でないで検索も計算もつくる',
     sceneTitles: {
-      1: '論理ってざっくり何？',
-      2: '条件を組み合わせて欲しい答えを絞り込む',
-      3: '思い込みやウソを「たった一つの反例」で見抜く',
-      4: 'スマホの頭脳も「はい・いいえ」のスイッチ',
-      5: 'まとめ：正確な条件が安全な判断を支える'
+      1: 'スマホも検索も動かす「3つのことば」',
+      2: '思い込みとミスを見抜く「論理のレンズ」',
+      3: '電気のスイッチだけで「1＋1＝2」を計算する奇跡！',
+      4: '「はい・いいえ」の3ルールが、考える力もスマホもつくる'
     },
-    total: 5,
-    endTitle: 'はい・いいえの条件で、迷わず正しく判断する',
-    endText: 'ネット検索の絞り込みも、思い込みを見抜く反例も、スマホの頭脳や車の自動ブレーキも。すべて「はい・いいえ」を組み合わせる論理の力でした。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。検索のチェック条件と残る商品、条件を増やすほど減る候補の棒グラフ、2つの円のベン図と件数、数直線上の2条件の重なり、偶数と4の倍数の包含と反例6、正方形と長方形の包含、AND・XORのスイッチと電球、入力で変わる足し算回路と真理値表、自動ブレーキの条件フロー、まとめの3枚のカードを5つのシーンで表示します。',
-    /* 厳密版（logic）の事例図鑑アイコンを遅延参照する（未登録なら null） */
-    exGlyph: function (a, b, c, d, e) {
-      return UNITS.logic && UNITS.logic.exGlyph ? UNITS.logic.exGlyph(a, b, c, d, e) : null;
-    },
+    total: 4,
+    endTitle: '3つのことばが、考える力もスマホもつくる',
+    endText: '通販の絞り込みも、反例や逆のワナを見抜く目も、1＋1＝2 を計算するスマホの頭脳も。すべて「かつ・または・でない」の論理から生まれています。',
+    canvasLabel: 'Scene1は、電気のオン・オフ（はい・いいえ）から「かつ・または・でない」の3つのことばが生まれ、通販検索のベン図で条件の絞り込みを学ぶ場面。Scene2は、反例1つでウソを見抜く包含図、矢印を逆にする「逆のワナ」、否定すると「または」と「かつ」が入れ替わるド・モルガンの法則を、雨と強風の中止・開催条件で確かめる場面。Scene3は、ANDとXORという小さな電気スイッチを組み合わせた半加算器で「1＋1＝10₂（2）」を作る回路と、それを何億個も並べたCPUのスケール演出。Scene4は、検索・思い込み防止・計算という3つの成果が同じ論理から生まれることをまとめる場面。',
     steps: STEPS_LOGIC_STD,
-    audioMs: STD_AUDIO_MS,
-    prompts: LGS_PROMPTS,
-    mathNotes: LGS_MATH_NOTES,
-    missionGoals: LGS_MISSION_GOALS,
     draw: function () {
       var i;
-      for (i = 1; i <= 5; i++) {
+      for (i = 1; i <= 4; i++) {
         if (S['lgs' + i + 'A'] > 0.01) lgsDrawScene(i, S['lgs' + i + 'A']);
       }
     },
+    prompts: LGS_PROMPTS,
+    exGlyph: function (a, b, c, d, e) {
+      return UNITS.logic && UNITS.logic.exGlyph ? UNITS.logic.exGlyph(a, b, c, d, e) : null;
+    },
+    audioMs: STD_AUDIO_MS,
+    mathNotes: LGS_MATH_NOTES,
+    missionGoals: LGS_MISSION_GOALS,
     resetState: function () { lgsResetAll(); },
     resetStep: function (st) { lgsResetStep(st); },
     alphas: [
-      ['lgs1A', 'lgs1AT'], ['lgs2A', 'lgs2AT'], ['lgs3A', 'lgs3AT'],
-      ['lgs4A', 'lgs4AT'], ['lgs5A', 'lgs5AT']
+      ['lgs1A', 'lgs1AT'], ['lgs2A', 'lgs2AT'], ['lgs3A', 'lgs3AT'], ['lgs4A', 'lgs4AT']
     ]
   });
 }());
