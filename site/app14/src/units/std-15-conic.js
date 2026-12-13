@@ -19,18 +19,18 @@
   /* ------------------------------------------------------------------ */
   var STD_AUDIO_MS = {
     /*__AUTO_AUDIO_MS__*/
-    'cns1-hook': 30400,
-    'cns1-cone': 35500,
-    'cns1-play': 19300,
-    'cns2-string': 31900,
-    'cns2-orbit': 29300,
-    'cns2-reflect': 39700,
-    'cns3-dish': 40000,
-    'cns3-light': 30800,
-    'cns4-diff': 45400,
-    'cns4-play': 18400,
-    'cns4-locate': 26700,
-    'cns5-wrap': 39100,
+    'cns1-hook': 27780,
+    'cns1-cone': 32230,
+    'cns1-play': 17160,
+    'cns2-string': 29460,
+    'cns2-orbit': 28700,
+    'cns2-reflect': 36310,
+    'cns3-dish': 35601,
+    'cns3-light': 26910,
+    'cns4-diff': 39270,
+    'cns4-play': 15140,
+    'cns4-locate': 23250,
+    'cns5-wrap': 37620,
   };
 
   /* ------------------------------------------------------------------ */

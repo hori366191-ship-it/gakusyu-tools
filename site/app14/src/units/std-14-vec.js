@@ -22,19 +22,19 @@
   /* ------------------------------------------------------------------ */
   var STD_AUDIO_MS = {
     /*__AUTO_AUDIO_MS__*/
-    'vcs1-hook': 22000,
-    'vcs1-add': 22000,
-    'vcs1-comp': 25000,
-    'vcs2-cancel': 24000,
-    'vcs2-play': 16000,
-    'vcs2-bounce': 26000,
-    'vcs3-dot': 25000,
-    'vcs3-cg': 29000,
-    'vcs3-play': 15000,
-    'vcs4-rec': 27000,
-    'vcs4-word': 31000,
-    'vcs4-rel': 24000,
-    'vcs5-wrap': 24000,
+    'vcs1-hook': 24370,
+    'vcs1-add': 25470,
+    'vcs1-comp': 31260,
+    'vcs2-cancel': 31280,
+    'vcs2-play': 12660,
+    'vcs2-bounce': 27780,
+    'vcs3-dot': 35910,
+    'vcs3-cg': 37310,
+    'vcs3-play': 13370,
+    'vcs4-rec': 30750,
+    'vcs4-word': 42293,
+    'vcs4-rel': 31240,
+    'vcs5-wrap': 27690,
   };
 
   /* 各シーンの「絵が動ききるまで」の設計尺（台本の想定秒数に合わせる） */

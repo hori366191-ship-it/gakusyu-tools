@@ -10,6 +10,19 @@
   /* 音声の実尺（build.mjs が自動で埋めるプレースホルダ） */
   var STD_AUDIO_MS = {
     /*__AUTO_AUDIO_MS__*/
+    'els1-fold': 37860,
+    'els1-comp': 29910,
+    'els1-half': 29148,
+    'els2-problem': 31980,
+    'els2-log': 33090,
+    'els2-play': 14950,
+    'els3-sense': 47300,
+    'els3-mag': 31990,
+    'els3-play': 11810,
+    'els4-search': 21440,
+    'els4-half': 36880,
+    'els4-log': 38860,
+    'els5-wrap': 28559,
   };
 
   /* 各シーンの設計尺（音声が無いときの tick 進捗決め） */
@@ -647,7 +660,7 @@
     var xR = narrow ? W * 0.94 : W * 0.88;
     var w = xR - xL;
     var colL = xL + w * 0.17, colM = xL + w * 0.50, colR = xL + w * 0.83;
-    var topY = H * (narrow ? 0.30 : 0.28);
+    var topY = H * (narrow ? 0.26 : 0.24);
     var rowH = H * (narrow ? 0.105 : 0.115);
     var vs = esVal(), as = esAs();
     /* 列見出し */
@@ -665,7 +678,7 @@
     for (i = 0; i < 4; i++) {
       var ra = a * esCue(p, 0.08 + i * 0.17, 0.2 + i * 0.17);
       if (ra <= 0.01) continue;
-      var cy = topY + as * 2.2 + i * rowH;
+      var cy = topY + as * 2.0 + rowH * 0.42 + i * rowH;
       var cardW = w * 0.27;
       var cardH = rowH * 0.72;
       esCard(colL, cy, cardW, cardH, ra, C.light);
@@ -676,11 +689,11 @@
       /* 左右カードを1本の矢印でつなぎ、中央には対応するケタ指数だけを示す */
       lineWithArrow(colL + cardW / 2 + 4, cy, colR - cardW / 2 - 4, cy, C.light, Math.max(1.2, 1.4 * fx()), ra * 0.85);
       var exps = ['×1', '×10⁴', '×10⁸', '×10¹²'];
-      text(exps[i], colM, cy, { size: as, weight: 700, color: C.ink, alpha: ra, maxWidth: w * 0.24 });
+      text(exps[i], colM, cy - as * 0.95, { size: as, weight: 700, color: C.ink, alpha: ra, maxWidth: w * 0.24 });
     }
     var midA = a * esCue(p, 0.78, 0.92);
     if (midA > 0.02) {
-      pill([esNarrow() ? '×10 ごとに ＋10 dB' : '×10 ごとに ＋1 段階（＋10 dB）／ ×1万倍ごとに ＋40 dB'], W * 0.5, topY + 4 * rowH + vs * 0.4, {
+      pill([esNarrow() ? '×10 ごとに ＋10 dB' : '×10 ごとに ＋1 段階（＋10 dB）／ ×1万倍ごとに ＋40 dB'], W * 0.5, Math.min(H * 0.90, topY + as * 2.0 + 4 * rowH + vs * 0.6), {
         size: esNote(), alpha: midA, maxW: W * 0.92, border: 'rgba(217,78,65,.35)'
       });
     }
