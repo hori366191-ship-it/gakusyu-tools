@@ -1,826 +1,1815 @@
 /* ================================================================== */
 /* 単元01「微分 — その瞬間の「変化の勢い」を知る道具」（標準版）        */
-/*   src/units/01-diff-std.js                                          */
-/*   DESIGN.md §4 パイロット①。全5シーン・14ステップ・音声なしで、       */
-/*   字幕と dur だけで進行する。                                       */
+/*   src/units/std-01-diff.js                                          */
+/*   台本 docs/app14-scripts/01-微分.md（全6シーン・16ステップ）に準拠  */
+/*   したゼロベース刷新版。                                            */
+/*   共通ヘルパ（W/H/ctx/C/text/clamp/fx など）だけを使い、6 シーンを  */
+/*   すべて単元側で自前描画する。                                      */
 /*   build.mjs が template.html の IIFE 内（registerExternalUnit の位置）*/
 /*   へ結合する独立した断片。外側とは registerExternalUnit だけでつながる。*/
-/*   既存部品（drawScene3 / drawScene4 / drawS5Rocket / drawS5Valley /  */
-/*   drawGraph1 / drawSpeedometer / drawCarScene）をそのまま再利用する。 */
 /* ================================================================== */
 (function () {
   'use strict';
 
+  var DS_TAU = Math.PI * 2;
+
   /* ------------------------------------------------------------------ */
   /* 音声の実測長（ビルド後に自動更新される。手で書き換えない）           */
+  /*   generate-tts.py が「1 行 1 キー」で書き戻すので、この形を保つ。     */
   /* ------------------------------------------------------------------ */
   var STD_AUDIO_MS = {
     /*__AUTO_AUDIO_MS__*/
-    'ds1-def': 12012,
-    'ds1-speed': 13980,
-    'ds1-bridge': 11076,
-    'ds2-jump': 11988,
-    'ds2-gravity': 10620,
-    'ds2-play': 5628,
-    'ds2-rocket': 20081,
-    'ds3-hill': 10476,
-    'ds3-zero': 13212,
-    'ds3-play': 6564,
-    'ds4-fog': 18170,
-    'ds4-down': 14052,
-    'ds5-recap': 13068,
-    'ds5-close': 8484,
+    'ds1-hook': 20000,
+    'ds1-avg': 22000,
+    'ds1-shrink': 28000,
+    'ds1-zoom': 18000,
+    'ds2-trend': 25000,
+    'ds2-peak': 27000,
+    'ds3-wobble': 26000,
+    'ds3-brake': 26000,
+    'ds3-play': 16000,
+    'ds4-hill': 19000,
+    'ds4-zero': 22000,
+    'ds4-play': 14000,
+    'ds5-fog': 25000,
+    'ds5-down': 28000,
+    'ds5-step': 25000,
+    'ds6-wrap': 26000,
   };
 
   /* ------------------------------------------------------------------ */
   /* 各ステップの設計尺（tick の進み具合を ms から決めるための定数）       */
   /* ------------------------------------------------------------------ */
-  var DS1_DUR = [9500, 9500, 7500];
-  var DS2_DUR = [8500, 8500, 6000, 11500];
-  var DS3_DUR = [9000, 8500, 6000];
-  var DS4_DUR = [10500, 10000];
-  var DS5_DUR = [9500, 8000];
+  var DS1_DUR = [17000, 19000, 24000, 15000];
+  var DS2_DUR = [21000, 23000];
+  var DS3_DUR = [22000, 22000, 16000];
+  var DS4_DUR = [16000, 19000, 14000];
+  var DS5_DUR = [21000, 24000, 21000];
+  var DS6_DUR = [22000];
+
+  function dsDurFor(scene, step) {
+    var arr = [null, DS1_DUR, DS2_DUR, DS3_DUR, DS4_DUR, DS5_DUR, DS6_DUR][scene];
+    if (!arr) return 16000;
+    return arr[step] || arr[0] || 16000;
+  }
 
   /* ------------------------------------------------------------------ */
-  /* 小道具（文字サイズはテンプレート共通の fsAxis / fsNote /            */
-  /*   fsValue / fsTitle だけを使い、品質ルールを単元側でも守る）          */
+  /* 小道具（文字サイズは 1280 で 軸11px・数値14px・見出し16px を下限に）  */
   /* ------------------------------------------------------------------ */
   function dsNarrow() { return W < 560; }
+  function dsPad() { return dsNarrow() ? 10 : 22; }
+  function dsLw(k) { return Math.max(1, (k == null ? 1.35 : k) * fx()); }
   function dsCue(p, a, b) { return clamp((p - a) / ((b - a) || 1), 0, 1); }
-  function dsDot(x, y, r, color, alpha) {
-    if (alpha <= 0.01) return;
+  function dsAs() { return fsAxis(); }
+  function dsNote() { return fsNote(); }
+  function dsVal() { return fsValue(); }
+  function dsTtl() { return fsTitle(); }
+  function dsFmt(v, n) {
+    var x = (Math.abs(v) < 0.0005) ? 0 : v;
+    return x.toFixed(n == null ? 1 : n);
+  }
+  function dsSigned(v, n) {
+    var s = dsFmt(v, n == null ? 1 : n);
+    return (v > 0.0005 ? '+' : '') + s;
+  }
+
+  function dsLine(x1, y1, x2, y2, color, a, w, dash) {
+    if (a <= 0.01) return;
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = C.cream;
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = dsLw(w);
+    ctx.setLineDash(dash || []);
     ctx.beginPath();
-    ctx.arc(x, y, Math.max(4.5, r * 1.75), 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function dsDot(x, y, r, color, a) {
+    if (a <= 0.01 || !isFinite(x) || !isFinite(y)) return;
+    ctx.save();
+    ctx.globalAlpha = a;
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(x, y, Math.max(2.2, r), 0, Math.PI * 2);
+    ctx.arc(x, y, Math.max(1, r), 0, DS_TAU);
     ctx.fill();
     ctx.restore();
   }
 
-  /* ------------------------------------------------------------------ */
+  /* 角丸パネル（下地） */
+  function dsPanel(x, y, w, h, a, opt) {
+    if (a <= 0.01 || w < 2 || h < 2) return;
+    opt = opt || {};
+    ctx.save();
+    ctx.globalAlpha = a;
+    roundRectPath(x, y, w, h, opt.r == null ? 10 : opt.r);
+    ctx.fillStyle = opt.fill || 'rgba(253,251,245,.86)';
+    ctx.fill();
+    ctx.strokeStyle = opt.stroke || 'rgba(34,34,34,.14)';
+    ctx.lineWidth = dsLw(1.05);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 角丸チップ（結論・タグ） */
+  function dsChip(cx, cy, w, h, label, opt) {
+    opt = opt || {};
+    var a = opt.alpha == null ? 1 : opt.alpha;
+    if (a <= 0.01 || w < 6 || h < 6) return;
+    ctx.save();
+    ctx.globalAlpha = a;
+    roundRectPath(cx - w / 2, cy - h / 2, w, h, Math.min(8, h * 0.3));
+    ctx.fillStyle = opt.fill || 'rgba(253,251,245,.94)';
+    ctx.fill();
+    ctx.strokeStyle = opt.stroke || 'rgba(34,34,34,.26)';
+    ctx.lineWidth = dsLw(1.1);
+    ctx.stroke();
+    ctx.restore();
+    if (label) {
+      text(label, cx, cy + 0.5, {
+        size: opt.size || dsVal(),
+        color: opt.color || C.ink,
+        weight: opt.weight || 700,
+        alpha: a,
+        maxWidth: w - 8
+      });
+    }
+  }
+
+  /* 矢印（微分＝向きの説明に使う） */
+  function dsArrow(x1, y1, x2, y2, color, a, w) {
+    if (a <= 0.01) return;
+    var ang = Math.atan2(y2 - y1, x2 - x1), hs = Math.max(4.5, 6.5 * fx());
+    dsLine(x1, y1, x2, y2, color, a, w);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - Math.cos(ang - 0.42) * hs, y2 - Math.sin(ang - 0.42) * hs);
+    ctx.lineTo(x2 - Math.cos(ang + 0.42) * hs, y2 - Math.sin(ang + 0.42) * hs);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* 関数の折れ線（mx は x→px、my は y→py の写像） */
+  function dsPlot(fn, x0, x1, n, mx, my, color, a, w, dash) {
+    if (a <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = dsLw(w);
+    ctx.setLineDash(dash || []);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    var started = false;
+    for (var i = 0; i <= n; i++) {
+      var t = x0 + (x1 - x0) * i / n;
+      var px = mx(t), py = my(fn(t));
+      if (!isFinite(px) || !isFinite(py)) continue;
+      if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ロケット（ノズル基部が原点。ang は画面角 rad、時計回り正） */
+  function dsRocket(cx, cy, s, ang, a, opt) {
+    opt = opt || {};
+    if (a <= 0.01 || s < 1) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    ctx.globalAlpha = a;
+    ctx.lineWidth = dsLw(1.4);
+    ctx.strokeStyle = C.ink;
+    /* 逆噴射の炎 */
+    var fl = opt.flame || 0;
+    if (fl > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = a * Math.min(1, fl);
+      var g = ctx.createLinearGradient(0, 0, 0, s * 1.15);
+      g.addColorStop(0, 'rgba(245,170,60,.95)');
+      g.addColorStop(1, 'rgba(245,170,60,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.26, s * 0.05);
+      ctx.quadraticCurveTo(0, s * 1.15 * (0.7 + 0.3 * fl), s * 0.26, s * 0.05);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    /* 機体 */
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 1.5);
+    ctx.lineTo(s * 0.36, -s * 0.55);
+    ctx.lineTo(s * 0.36, s * 0.02);
+    ctx.lineTo(-s * 0.36, s * 0.02);
+    ctx.lineTo(-s * 0.36, -s * 0.55);
+    ctx.closePath();
+    ctx.fillStyle = '#F4F0E6';
+    ctx.fill();
+    ctx.stroke();
+    /* 機首（朱） */
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 1.5);
+    ctx.lineTo(s * 0.22, -s * 0.86);
+    ctx.lineTo(-s * 0.22, -s * 0.86);
+    ctx.closePath();
+    ctx.fillStyle = C.verm;
+    ctx.fill();
+    /* フィン */
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.36, -s * 0.1);
+    ctx.lineTo(-s * 0.68, s * 0.16);
+    ctx.lineTo(-s * 0.36, s * 0.26);
+    ctx.closePath();
+    ctx.fillStyle = C.indigo;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(s * 0.36, -s * 0.1);
+    ctx.lineTo(s * 0.68, s * 0.16);
+    ctx.lineTo(s * 0.36, s * 0.26);
+    ctx.closePath();
+    ctx.fill();
+    /* 窓 */
+    ctx.beginPath();
+    ctx.arc(0, -s * 0.78, Math.max(1.4, s * 0.13), 0, DS_TAU);
+    ctx.fillStyle = '#CFE0EA';
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* スピードメーター（0〜60 km/h の 270° ゲージ） */
+  function dsMeter(cx, cy, r, kmh, a, opt) {
+    opt = opt || {};
+    if (a <= 0.01 || r < 6) return;
+    var a0 = Math.PI * 0.74, a1 = Math.PI * 2.26;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = 'rgba(34,34,34,.22)';
+    ctx.lineWidth = dsLw(2.6);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, a0, a1);
+    ctx.stroke();
+    var i, ang, r1, r2;
+    for (i = 0; i <= 6; i++) {
+      ang = a0 + (a1 - a0) * (i / 6);
+      r1 = r - 2 * fx();
+      r2 = r - (i % 2 === 0 ? 8 : 5.5) * fx();
+      dsLine(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1,
+        cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2,
+        'rgba(34,34,34,.4)', a, 1);
+    }
+    var v = clamp(kmh / 60, 0, 1);
+    var na = a0 + (a1 - a0) * v;
+    dsLine(cx - Math.cos(na) * r * 0.12, cy - Math.sin(na) * r * 0.12,
+      cx + Math.cos(na) * (r - 7 * fx()), cy + Math.sin(na) * (r - 7 * fx()),
+      C.verm, a, 2.3);
+    dsDot(cx, cy, Math.max(1.6, 2.4 * fx()), C.ink, a);
+    text(opt.label || (Math.round(kmh) + ' km/h'), cx, cy + r * 0.46, {
+      size: opt.size || dsVal(), color: opt.color || C.ink, weight: 700, alpha: a,
+      maxWidth: r * 1.9
+    });
+    if (opt.caption) {
+      text(opt.caption, cx, cy + r * 0.46 + (opt.size || dsVal()) * 1.15, {
+        size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: r * 2.0
+      });
+    }
+    ctx.restore();
+  }
+
+  /* ================================================================== */
   /* 状態（S に ds* を足す。resetState / resetStep で漏れなく初期化）      */
-  /* ------------------------------------------------------------------ */
+  /* ================================================================== */
   function dsResetAll() {
-    var i;
-    for (i = 1; i <= 5; i++) {
+    for (var i = 1; i <= 6; i++) {
+      S['ds' + i + 'A'] = 0;
+      S['ds' + i + 'AT'] = 0;
       S['ds' + i + 'Step'] = 0;
       S['ds' + i + 'P'] = 0;
     }
-    /* 独自アルファ（Scene 1 と Scene 5 だけが持つ） */
-    S.ds1A = 0; S.ds1AT = 0;
-    S.ds1HeadA = 0; S.ds1HeadAT = 0;
-    S.ds1BrA = 0; S.ds1BrAT = 0;
-    S.ds5A = 0; S.ds5AT = 0;
-    S.ds5Rev = 0;
+    S.dsScene = 0;
+    /* 体験①（ロケット） */
+    S.ds3Kd = 0;
+    S.ds3T0 = 0;
+    S.ds3Ck = -1;
+    S.ds3Cv = null;
+    /* 体験②（値段） */
+    S.dsPrice = 90;
   }
 
-  /* シーン別アルファを全シーン分まとめて決め直す（他単元の残像も落とす）
-     Scene 2〜4 は既存部品をそのまま使うので、テンプレートの s3A / s4A / s5A を
-     マスターのアルファにする（Scene 1・5 だけ独自の ds1A / ds5A を持つ） */
+  /* シーン別アルファを全シーン分まとめて決め直す */
   function dsSceneAlphas(n) {
-    S.ds1AT = (n === 1) ? 1 : 0;
-    S.ds5AT = (n === 5) ? 1 : 0;
-    /* 再利用する既存シーンのアルファ（微分・積分・二次関数の絵を止める） */
+    for (var i = 1; i <= 6; i++) S['ds' + i + 'AT'] = (i === n) ? 1 : 0;
+    S.dsScene = n;
+    /* テンプレート側の既存シーン状態は使わないので、すべて消しておく */
     S.carAT = 0; S.graphAT = 0; S.parAT = 0; S.meterAT = 0;
     S.secAT = 0; S.limitAT = 0; S.pAT = 0; S.qAT = 0;
-    S.s3AT = (n === 2) ? 1 : 0;
-    S.s4AT = (n === 3) ? 1 : 0;
-    S.s5AT = (n === 4) ? 1 : 0;
-    S.s5VT = (n === 4) ? 1 : 0;
-    S.s5RT = 0;
-    S.s6AT = 0;
+    S.tanAT = 0; S.slopeAT = 0; S.triAT = 0; S.cardAT = 0;
+    S.s3AT = 0; S.s4AT = 0; S.s5AT = 0; S.s5VT = 0; S.s5RT = 0; S.s6AT = 0;
     S.iScene = 0;
     S.i1AT = 0; S.i2AT = 0; S.i3AT = 0; S.i4AT = 0; S.i5AT = 0; S.i6AT = 0;
     S.q1AT = 0; S.q2AT = 0; S.q3AT = 0; S.q4AT = 0; S.q5AT = 0; S.q6AT = 0;
   }
 
-  /* ステップ移動時：他単元の絵を落とし、該当シーンだけを立てる */
+  /* ステップ移動時：他シーンの絵を落とし、該当シーンだけを立てる */
   function dsResetStep(st) {
     var n = st ? st.scene : 0;
-    resetScene3();
-    resetScene4();
-    resetScene5();
-    resetScene6();
     dsSceneAlphas(n);
-    S.ds1HeadAT = 0;
-    S.ds1BrAT = 0;
-    S.ds5Rev = 0;
+    S.ds3T0 = S.now;
+  }
+
+  /* シーン入場（enter） */
+  function dsEnter(scene, step) {
+    dsSceneAlphas(scene);
+    S['ds' + scene + 'Step'] = step;
+    S['ds' + scene + 'P'] = 0;
+    if (scene === 3 && step === 2) S.ds3T0 = S.now;
+  }
+
+  /* シーン進行（tick）: 実測音声長から得られる進捗 p があればそれを優先し、なければ経過時間 ms で補完する */
+  function dsTick(scene, step, ms, p) {
+    var dur = dsDurFor(scene, step);
+    S['ds' + scene + 'Step'] = step;
+    S['ds' + scene + 'P'] = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / dur, 0, 1);
   }
 
   /* ================================================================== */
-  /* Scene 1：微分ってざっくり何？                                        */
+  /* Scene 1：止まった一瞬の「スピード」をどう測る？                      */
+  /*   距離 f(t) = 0.9t^2 + 0.3t （t=6 秒の瞬間の速さ 11.1m/s ＝ 40km/h） */
   /* ================================================================== */
-  function ds1Enter(step) {
-    dsSceneAlphas(1);
-    S.ds1Step = step;
-    S.ds1P = 0;
-    S.ds1HeadAT = (step === 0) ? 1 : 0;
-    S.ds1BrAT = (step === 2) ? 1 : 0;
-    /* 割線・三角形・式カードは一切出さない（p/q/sec/tri/card は 0 固定） */
-    S.carAT = 0; S.graphAT = 0; S.meterAT = 0;
-    S.carA = 0; S.graphA = 0; S.meterA = 0;
-    S.secAT = 0; S.secA = 0; S.triAT = 0; S.triA = 0;
-    S.qAT = 0; S.qA = 0; S.cardAT = 0; S.cardA = 0;
-    /* 点Pのラベルは drawGraph1 側の配置が曲線と重なるため、この単元では
-       pA を 0 にして自前の点＋ラベル（ds1PointMark）で描く */
-    S.limitAT = 1; S.limitA = 1; S.pAT = 0; S.pA = 0;
-    S.meterQT = 0; S.meterQ = 0;
-    S.driveT = P_TIME;
-    S.revealT = P_TIME;
-    S.qT = P_TIME;
-  }
+  function ds1F(t) { return 0.9 * t * t + 0.3 * t; }
+  function ds1V(t) { return 1.8 * t + 0.3; }
+  var DS1_TP = 6;
 
-  function ds1Tick(step, ms) {
-    var dur = DS1_DUR[step] || 9500;
-    var p = clamp(ms / dur, 0, 1);
-    S.ds1Step = step;
-    S.ds1P = p;
-    S.ds1HeadAT = (step === 0) ? 1 : 0;
-    S.ds1BrAT = (step === 2) ? 1 : 0;
-    S.pAT = 0; S.pA = 0;
-    S.limitAT = 1; S.limitA = 1;
-    S.secAT = 0; S.secA = 0;
-    S.triAT = 0; S.triA = 0;
-    S.qAT = 0; S.qA = 0;
-    S.cardAT = 0; S.cardA = 0;
-    S.revealT = P_TIME;
-    if (step === 0) {
-      /* 車の発進（30→33秒）を見せてから、同じ走行の記録グラフへ */
-      S.driveT = lerp(LAUNCH_T0, P_TIME, easeOutCubic(clamp(p / 0.42, 0, 1)));
-      S.meterAT = 0; S.meterA = 0;
-    } else if (step === 1) {
-      S.driveT = P_TIME;
-      S.meterAT = 1; S.meterA = 1;
-      S.meterQT = 0; S.meterQ = 0;
-    } else {
-      S.driveT = P_TIME;
-      S.meterAT = 0; S.meterA = 0;
+  function ds1Geo() {
+    var pad = dsPad(), narrow = dsNarrow();
+    if (narrow) {
+      return {
+        x: pad + 26, y: pad + 24, w: W - pad * 2 - 34, h: H * 0.38,
+        px: pad, py: H * 0.60, pw: W - pad * 2, ph: H * 0.32, narrow: true
+      };
     }
+    return {
+      x: pad + 40, y: pad + 34, w: (W - pad * 2) * 0.58, h: H * 0.68,
+      px: W - pad - (W - pad * 2) * 0.30, py: pad + 44,
+      pw: (W - pad * 2) * 0.30, ph: H * 0.62, narrow: false
+    };
   }
 
-  /* Scene 1 の見出し帯（ds1-def だけ重ねる） */
-  function ds1HeaderBand(a) {
-    if (a <= 0.02) return;
-    var narrow = W < 620;
-    var txt = narrow ? '微分 ＝ 変化の勢い（傾き）'
-      : '微分 ＝ その瞬間の変化の勢い（接線の傾き）';
-    pill([txt], narrow ? W * 0.56 : W * 0.635, H * 0.078, {
-      size: narrow ? 12 : 13.6, weight: 700, color: C.ink,
-      bg: 'rgba(247,244,236,.94)', border: 'rgba(34,34,34,.22)',
-      alpha: a, maxW: W * (narrow ? 0.80 : 0.66)
+  /* 導入：写真で止まった車とスピードメーター */
+  function ds1DrawHook(a, p) {
+    var pad = dsPad(), narrow = dsNarrow();
+    var bx = pad, by = pad + (narrow ? 18 : 26);
+    var bw = W - pad * 2, bh = narrow ? H * 0.50 : H * 0.54;
+    /* 道路 */
+    dsLine(bx, by + bh * 0.28, bx + bw, by + bh * 0.28, 'rgba(34,34,34,.30)', a, 1.2);
+    dsLine(bx, by + bh * 0.92, bx + bw, by + bh * 0.92, 'rgba(34,34,34,.30)', a, 1.2);
+    var i, dx;
+    for (i = 0; i < 9; i++) {
+      dx = bx + (bw / 9) * (i + 0.15);
+      dsLine(dx, by + bh * 0.60, dx + bw / 9 * 0.5, by + bh * 0.60, 'rgba(34,34,34,.16)', a, 1.6);
+    }
+    /* 車（横から見た形） */
+    var cx = bx + bw * (narrow ? 0.40 : 0.42), cy = by + bh * 0.78;
+    var s = Math.min(bw * 0.055, bh * 0.30);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = dsLw(1.6);
+    ctx.fillStyle = '#F3EFE4';
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 2.0, cy);
+    ctx.lineTo(cx - s * 1.85, cy - s * 0.62);
+    ctx.lineTo(cx - s * 0.9, cy - s * 1.28);
+    ctx.lineTo(cx + s * 0.75, cy - s * 1.28);
+    ctx.lineTo(cx + s * 1.7, cy - s * 0.6);
+    ctx.lineTo(cx + s * 2.0, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#CFE0EA';
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.78, cy - s * 1.16);
+    ctx.lineTo(cx - s * 0.2, cy - s * 1.16);
+    ctx.lineTo(cx - s * 0.2, cy - s * 0.7);
+    ctx.lineTo(cx - s * 1.05, cy - s * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + s * 0.05, cy - s * 1.16);
+    ctx.lineTo(cx + s * 0.68, cy - s * 1.16);
+    ctx.lineTo(cx + s * 1.02, cy - s * 0.7);
+    ctx.lineTo(cx + s * 0.05, cy - s * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = C.ink;
+    ctx.beginPath(); ctx.arc(cx - s * 1.15, cy, Math.max(2, s * 0.34), 0, DS_TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + s * 1.2, cy, Math.max(2, s * 0.34), 0, DS_TAU); ctx.fill();
+    ctx.restore();
+    /* フラッシュ（パシャッ） */
+    var fl = 0.45 + 0.55 * Math.abs(Math.sin(p * Math.PI));
+    var ra = a * fl, r0 = s * 2.6, r1 = s * 3.5;
+    if (ra > 0.02) {
+      for (i = 0; i < 8; i++) {
+        var ang = (i / 8) * DS_TAU + 0.2;
+        dsLine(cx + Math.cos(ang) * r0, cy - s * 0.6 + Math.sin(ang) * r0,
+          cx + Math.cos(ang) * r1, cy - s * 0.6 + Math.sin(ang) * r1,
+          'rgba(217,78,65,.85)', ra, 2);
+      }
+    }
+    /* 上部ラベル */
+    var cap = narrow ? '時間 0秒 ／ 距離 0m' : '時間 ＝ 0秒 ／ 進んだ距離 ＝ 0m';
+    dsChip(W / 2, by + (narrow ? 12 : 15), Math.min(W - pad * 2, narrow ? 210 : 340),
+      dsVal() * 1.9, cap, { alpha: a, color: C.ink, size: dsVal() });
+    /* 「？」 */
+    text('？', cx + s * 3.0, cy - s * 2.5, {
+      size: dsTtl() * (narrow ? 1.5 : 1.9), color: C.verm, weight: 700, alpha: a, maxWidth: s * 3
     });
+    /* メーター（右下） */
+    var mr = Math.min(W * 0.13, H * 0.20);
+    dsMeter(W - pad - mr * 1.1, by + bh * 0.86, mr, 40, a, {
+      size: dsVal(), caption: narrow ? '' : 'スピードメーター'
+    });
+    /* 補足 */
+    if (!narrow) {
+      text('写真の中の車はピタッと停止。でもメーターは 40km/h を指している。',
+        pad + 2, H - pad - dsAs() * 1.4, {
+          size: dsNote(), color: C.light, weight: 600, alpha: a, align: 'left',
+          maxWidth: W - pad * 2
+        });
+    }
   }
 
-  /* 山谷カーブ上の3点（上り＋／頂上0／下り−）と接線を順に出す */
-  function ds1BridgeDraw(a, p) {
-    var narrow = dsNarrow();
-    var ns = fsNote();
-    var ts = fsTitle();
-    var x0 = W * 0.10, x1 = W * 0.93;
-    var yBase = narrow ? H * 0.84 : H * 0.80;
-    var amp = narrow ? H * 0.46 : H * 0.44;
-    var i, u;
+  /* 割線（平均）〜接線への収束までを共通化 */
+  function ds1DrawGraph(a, h, opt) {
+    opt = opt || {};
+    var pad = dsPad();
+    var g = ds1Geo();
+    var narrow = g.narrow;
+    var mx = function (t) { return g.x + g.w * clamp(t / 10, 0, 1); };
+    var my = function (v) { return g.y + g.h * (1 - clamp(v / 100, 0, 1)); };
 
-    function X(uu) { return x0 + uu * (x1 - x0); }
-    function fv(uu) { return Math.sin(Math.PI * uu); }
-    function Y(v) { return yBase - v * amp; }
+    /* 軸（狭幅は目盛りの文字を図の内側に置いて高さを節約する） */
+    dsLine(g.x, g.y + g.h, g.x + g.w, g.y + g.h, 'rgba(34,34,34,.42)', a, 1.2);
+    dsLine(g.x, g.y, g.x, g.y + g.h, 'rgba(34,34,34,.42)', a, 1.2);
+    text('時間（秒）', g.x + g.w - (narrow ? 2 : 0),
+      g.y + g.h + (narrow ? -dsAs() * 0.9 : dsAs() * 1.5), {
+        size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'right', maxWidth: g.w
+      });
+    text('距離（m）', g.x, g.y - dsAs() * 1.1, {
+      size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'left', maxWidth: g.w * 0.5
+    });
+    /* 曲線 */
+    dsPlot(ds1F, 0, 10, 60, mx, my, C.indigo, a * 0.85, 2.2);
 
-    text(narrow ? 'グラフの傾き ＝ 変化の勢い' : 'グラフの傾きが、その瞬間の変化の勢い',
-      W * 0.5, H * 0.10, { size: ts, weight: 700, alpha: a, maxWidth: W * 0.92 });
+    /* P（いま）と Q（h 秒後） */
+    var tp = DS1_TP, tq = tp + h;
+    var pv = ds1F(tp), qv = ds1F(tq);
+    var px = mx(tp), py = my(pv), qx = mx(tq), qy = my(qv);
+    var secSlope = (qv - pv) / h;
 
-    inkPts([[W * 0.05, yBase + 3], [W * 0.96, yBase + 3]],
-      { color: C.light, width: 1.2, jitter: 0.2, seed: 301, alpha: a * 0.55 });
-
-    var pts = [], N = 64;
-    for (i = 0; i <= N; i++) { u = i / N; pts.push([X(u), Y(fv(u))]); }
-    var rev = easeOutCubic(dsCue(p, 0.02, 0.30));
-    var vis = partial(pts, rev);
-    if (vis.length > 1) {
-      inkPts(vis, { color: C.ink, width: Math.max(1.8, 2.2 * fx()), jitter: 0.25, seed: 302, alpha: a });
-    }
-
-    var marks = [
-      { u: 0.22, lab: '上り坂（勢い＋）', col: C.verm, up: false, at: 0.30 },
-      { u: 0.50, lab: 'てっぺん（勢い 0）', col: C.indigo, up: true, at: 0.50 },
-      { u: 0.78, lab: '下り坂（勢い −）', col: C.verm, up: false, at: 0.66 }
-    ];
-    var box = { x0: W * 0.03, x1: W * 0.97, yT: H * 0.06, yB: H * 0.96 };
-    for (i = 0; i < marks.length; i++) {
-      var mk = marks[i];
-      var ma = easeOutCubic(dsCue(p, mk.at, mk.at + 0.12));
-      if (ma <= 0.02) continue;
-      var px = X(mk.u), py = Y(fv(mk.u));
-      /* 画面座標での接線の傾き（y は下向きなので符号が反転する） */
-      var slope = -amp * Math.PI * Math.cos(Math.PI * mk.u) / (x1 - x0);
-      var L = (x1 - x0) * 0.15;
-      var seg = clipSegment(px - L, py - slope * L, px + L, py + slope * L, box);
-      if (seg) {
-        inkPts(seg, {
-          color: mk.col, width: Math.max(1.6, 1.9 * fx()), jitter: 0.25,
-          seed: 310 + i, alpha: a * ma
+    /* 直角三角形：横 h 秒・縦 進んだ距離 */
+    if (h > 0.02) {
+      dsLine(px, py, qx, py, 'rgba(34,34,34,.35)', a, 1.1, [3, 3]);
+      dsLine(qx, py, qx, qy, 'rgba(34,34,34,.35)', a, 1.1, [3, 3]);
+      if (!narrow && h > 0.3) {
+        text('h = ' + (h >= 1 ? dsFmt(h, 0) : dsFmt(h, 2)) + '秒',
+          (px + qx) / 2 + dsAs() * 0.4, py + dsAs() * 2.1, {
+            size: dsAs(), color: C.ink, weight: 700, alpha: a, maxWidth: Math.abs(qx - px) + 40
+          });
+        text('進んだ距離', qx + dsAs() * 0.9, (py + qy) / 2 + dsAs() * 0.6, {
+          size: dsAs(), color: C.ink, weight: 700, alpha: a, align: 'left', maxWidth: g.w * 0.4
         });
       }
-      dsDot(px, py, Math.max(2.6, 3 * fx()), mk.col, a * ma);
-      var ly = mk.up ? (py - ns * 2.4 - 6) : (py + ns * 2.4 + 6);
-      pill([mk.lab], px, ly, {
-        size: 11.5, weight: 700, color: mk.col, alpha: a * ma,
-        bg: 'rgba(247,244,236,.94)', border: 'rgba(34,34,34,.18)', maxW: W * 0.44
+    }
+
+    /* 割線（朱の太線）と接線はグラフ枠でクリップする */
+    /* 画面 y は下向きなので、データの傾き → 画面の傾きは符号反転 */
+    var kY = (my(0) - my(100)) / 100; /* 1 単位あたりの px（正の値） */
+    var kX = (mx(1) - mx(0));
+    var tanA = -secSlope * kY / kX;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(g.x, g.y - 1, g.w, g.h + 2);
+    ctx.clip();
+    dsLine(px - g.w * 0.22, py - tanA * g.w * 0.22,
+      px + g.w * 0.42, py + tanA * g.w * 0.42, C.verm, a * 0.95, 2.6);
+    if (opt.showTangent) {
+      var vt = ds1V(tp);
+      var tanB = -vt * kY / kX;
+      dsLine(px - g.w * 0.22, py - tanB * g.w * 0.22,
+        px + g.w * 0.42, py + tanB * g.w * 0.42, '#B3763C', a * 0.9, 2, [6, 4]);
+    }
+    ctx.restore();
+    /* 点 */
+    dsDot(qx, qy, 4.4 * fx(), C.verm, a);
+    dsDot(px, py, 5.2 * fx(), C.ink, a);
+    text('P（いま）', px - dsAs() * 0.6, py - dsAs() * 1.5, {
+      size: dsAs(), color: C.ink, weight: 700, alpha: a, align: 'right', maxWidth: g.w * 0.4
+    });
+    if (h > 0.05) {
+      text('Q', qx + dsAs() * 0.5, qy - dsAs() * 1.1, {
+        size: dsAs(), color: C.verm, weight: 700, alpha: a, align: 'left', maxWidth: 40
       });
     }
+
+    /* 右（下）パネル：平均スピードと式 */
+    dsPanel(g.px, g.py, g.pw, g.ph, a, { r: 12 });
+    var cy0 = g.py + (narrow ? 14 : 18);
+    text(opt.caption || '割線の傾き ＝ 平均スピード', g.px + g.pw / 2, cy0, {
+      size: dsAs(), color: C.light, weight: 700, alpha: a, maxWidth: g.pw - 10
+    });
+    text(dsFmt(secSlope, 1) + ' m/s', g.px + g.pw / 2, cy0 + dsAs() * 1.9, {
+      size: dsVal() * (narrow ? 1.25 : 1.7), color: C.verm, weight: 700, alpha: a,
+      maxWidth: g.pw - 10
+    });
+    text('＝ ' + dsFmt(secSlope * 3.6, 0) + ' km/h', g.px + g.pw / 2, cy0 + dsAs() * (narrow ? 3.8 : 4.4), {
+      size: dsVal() * (narrow ? 1.0 : 1.05), color: C.ink, weight: 700, alpha: a, maxWidth: g.pw - 10
+    });
+    if (!narrow) {
+      var mr = Math.min(g.pw * 0.32, g.ph * 0.26);
+      dsMeter(g.px + g.pw / 2, cy0 + dsAs() * 6.4 + mr * 0.5, mr, secSlope * 3.6, a, {
+        size: dsAs() * 1.1, caption: 'スピードメーター'
+      });
+      text('傾き ＝ 距離 ÷ 時間', g.px + g.pw / 2, g.py + g.ph - dsAs() * 1.4, {
+        size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: g.pw - 12
+      });
+    }
+    /* 見出し */
+    text(opt.title || '2 秒間の平均スピード＝2 点を結ぶ線の傾き', W / 2, pad + dsAs() * 0.2, {
+      size: dsTtl() * (narrow ? 0.92 : 1), color: C.ink, weight: 700, alpha: a,
+      maxWidth: W - pad * 2
+    });
   }
 
-  /* 33秒の点P（自前）。drawGraph1 の点ラベルは曲線と重なるため使わない */
-  function ds1PointMark(a) {
-    var f = fx();
-    var px = gx(P_TIME), py = gy(distanceAt(P_TIME));
-    dsDot(px, py, Math.max(3, 3.4 * f), C.verm, a);
-    if (dsNarrow()) {
-      /* 狭幅は接線とラベルが交差しやすいので、点の右下に「P」だけ添える */
-      text('P', px + W * 0.045, py + H * 0.07,
-        { size: Math.max(11, 11 * f), weight: 700, color: C.verm, alpha: a });
+  /* 拡大すると直線に見える */
+  function ds1DrawZoom(a, p) {
+    var pad = dsPad(), narrow = dsNarrow();
+    var zoom = 1 + 27 * easeInOutCubic(clamp(p / 0.85, 0, 1));
+    var titleH = dsTtl() * 1.6;
+    var cx, cy, R;
+    if (narrow) {
+      cx = W / 2;
+      R = Math.min(W * 0.17, H * 0.22);
+      cy = pad + titleH + R + dsAs() * 0.4;
+    } else {
+      cx = W * 0.42;
+      cy = H * 0.52;
+      R = Math.min(W * 0.26, H * 0.34);
+    }
+    var mxV = ds1V(DS1_TP);
+    var span = 1.15 / zoom; /* レンズ内の横方向の時間幅 */
+    var ky = R * 0.52 / 1.15;
+
+    text('虫眼鏡で点 P を拡大', W / 2, pad + dsAs() * 0.3, {
+      size: dsTtl() * (narrow ? 0.92 : 1), color: C.ink, weight: 700, alpha: a, maxWidth: W - pad * 2
+    });
+
+    /* レンズ内 */
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, DS_TAU);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.globalAlpha = a;
+    ctx.fill();
+    ctx.clip();
+    ctx.globalAlpha = a;
+    /* 接線（水平）を先に描き、曲線を上から重ねる
+       ＝ 拡大するほど曲線が接線に重なって「直線に見える」 */
+    ctx.strokeStyle = C.verm;
+    ctx.lineWidth = dsLw(2.4);
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(cx - R, cy);
+    ctx.lineTo(cx + R, cy);
+    ctx.stroke();
+    /* 曲線（接線からのズレを拡大表示） */
+    var tx, dev, pxv, pyv;
+    ctx.strokeStyle = C.indigo;
+    ctx.lineWidth = dsLw(2.2);
+    ctx.beginPath();
+    for (var i = 0; i <= 80; i++) {
+      tx = DS1_TP + (-span + 2 * span * i / 80);
+      dev = ds1F(tx) - ds1F(DS1_TP) - mxV * (tx - DS1_TP);
+      pxv = cx + (tx - DS1_TP) / span * (R * 0.86);
+      pyv = cy - dev * ky;
+      if (i === 0) ctx.moveTo(pxv, pyv); else ctx.lineTo(pxv, pyv);
+    }
+    ctx.stroke();
+    ctx.restore();
+    /* レンズの縁と持ち手 */
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = 'rgba(34,34,34,.55)';
+    ctx.lineWidth = dsLw(2.4);
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, DS_TAU);
+    ctx.stroke();
+    ctx.restore();
+    dsLine(cx + R * 0.72, cy + R * 0.72, cx + R * 1.25, cy + R * 1.25, 'rgba(34,34,34,.55)', a, dsLw(3.4));
+    dsDot(cx, cy, 4 * fx(), C.ink, a);
+    text('P', cx - dsAs() * 0.4, cy - dsAs() * 1.5, {
+      size: dsAs(), color: C.ink, weight: 700, alpha: a, align: 'right', maxWidth: 30
+    });
+    text('拡大倍率 ×' + dsFmt(zoom, 0), cx, cy + R + (narrow ? dsAs() * 1.1 : R * 0.34), {
+      size: dsAs(), color: C.light, weight: 700, alpha: a, maxWidth: R * 2.2
+    });
+
+    /* 説明（狭幅は下に 2 行、広幅は右にパネル） */
+    if (narrow) {
+      var ph = dsNote() * 3.4;
+      var py = H - pad - ph;
+      dsPanel(pad, py, W - pad * 2, ph, a, { r: 10 });
+      text('まっすぐな直線 ＝ 接線', W / 2, py + dsNote() * 1.0, {
+        size: dsNote(), color: C.ink, weight: 700, alpha: a, maxWidth: W - pad * 2 - 10
+      });
+      text('その傾き ＝ 一瞬のスピード（40 km/h）', W / 2, py + dsNote() * 2.4, {
+        size: dsNote(), color: C.verm, weight: 700, alpha: a, maxWidth: W - pad * 2 - 10
+      });
       return;
     }
-    var lx = px - Math.max(46, W * 0.055);
-    var ly = py - Math.max(20, H * 0.055);
-    pill(['P（33秒・固定）'], lx, ly, {
-      size: 11, weight: 700, color: C.verm, alpha: a,
-      bg: 'rgba(247,244,236,.94)', border: 'rgba(217,78,65,.35)', maxW: W * 0.36
+    var txX = W * 0.66;
+    var txW = W * 0.31;
+    var ty = H * 0.34;
+    dsPanel(txX, ty - 16, txW, H * 0.34, a, { r: 12 });
+    text('どこまで拡大しても', txX + txW / 2, ty + dsAs() * 0.2, {
+      size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: txW - 10
     });
-    inkPts([[lx + Math.max(12, W * 0.02), ly + fsNote() * 1.1], [px, py - 3]],
-      { color: C.verm, width: 1, jitter: 0.2, seed: 351, alpha: a * 0.55 });
+    text('まっすぐな直線 ＝ 接線', txX + txW / 2, ty + dsAs() * 1.9, {
+      size: dsNote(), color: C.ink, weight: 700, alpha: a, maxWidth: txW - 10
+    });
+    text('その傾き ＝ 一瞬のスピード', txX + txW / 2, ty + dsAs() * 3.6, {
+      size: dsNote(), color: C.verm, weight: 700, alpha: a, maxWidth: txW - 10
+    });
+    text('40 km/h', txX + txW / 2, ty + dsAs() * 5.2, {
+      size: dsVal() * 1.3, color: C.ink, weight: 700, alpha: a, maxWidth: txW - 10
+    });
   }
 
-  function ds1Draw(a) {
-    var step = S.ds1Step | 0;
-    var p = S.ds1P || 0;
-    if (step === 0) {
-      /* 車の走行 → 時間距離グラフ（33秒の点Pと接線）へクロスフェード */
-      var mix = dsCue(p, 0.34, 0.50);
-      var carA = a * (1 - mix);
-      var graphA = a * mix;
-      if (carA > 0.01) drawCarScene(carA);
-      if (graphA > 0.01) { drawGraph1(graphA); ds1PointMark(graphA); }
-      if (S.ds1HeadA > 0.02) ds1HeaderBand(a * S.ds1HeadA);
-    } else if (step === 1) {
-      drawGraph1(a);
-      ds1PointMark(a);
-      drawSpeedometer(W * 0.845, H * 0.44, Math.min(W * 0.115, H * 0.24), a, false);
-      if (!dsNarrow()) {
-        text('坂が急 → 速い', W * 0.845, H * 0.855,
-          { size: fsValue(), weight: 700, color: C.verm, alpha: a, maxWidth: W * 0.27 });
-        text('平ら → 止まる', W * 0.845, H * 0.925,
-          { size: fsValue(), weight: 700, color: C.ink, alpha: a, maxWidth: W * 0.27 });
+  /* ================================================================== */
+  /* Scene 2：流行や感染症の「ピーク」を先読みする                        */
+  /*   感染者数 c(t) = 240 exp(-(t-6.5)^2 / 11.52)                        */
+  /* ================================================================== */
+  function ds2C(t) { var d = t - 6.5; return 240 * Math.exp(-(d * d) / 11.52); }
+  function ds2S(t) { var d = t - 6.5; return ds2C(t) * (-d / 5.76); }
+
+  function ds2Geo() {
+    var pad = dsPad(), narrow = dsNarrow();
+    var gx = pad + (narrow ? 24 : 32);
+    var gy = pad + (narrow ? 26 : 36);
+    var gw = W - gx - pad - (narrow ? 4 : 10);
+    var gh = H - gy - (narrow ? 74 : 96);
+    return { x: gx, y: gy, w: gw, h: gh, narrow: narrow, pad: pad };
+  }
+
+  function ds2Phase(t) {
+    if (t < 4.6) return 0;
+    if (t < 6.0) return 1;
+    if (t <= 7.0) return 2;
+    return 3;
+  }
+  var DS2_TAGS = [
+    { col: '#C0503F', txt: '勢いが加速中！' },
+    { col: '#C98A2E', txt: '★ 傾きがゆるんだ＝もうすぐピーク！' },
+    { col: C.verm, txt: '★ ピーク到達！' },
+    { col: C.indigo, txt: '減少フェーズへ' }
+  ];
+
+  function ds2Draw(a, step, p) {
+    var g = ds2Geo(), narrow = g.narrow;
+    var mx = function (t) { return g.x + g.w * clamp(t / 13, 0, 1); };
+    var my = function (v) { return g.y + g.h * (1 - clamp(v / 260, 0, 1)); };
+    var kY = (my(0) - my(260)) / 260, kX = mx(1) - mx(0);
+
+    dsLine(g.x, g.y + g.h, g.x + g.w, g.y + g.h, 'rgba(34,34,34,.42)', a, 1.2);
+    dsLine(g.x, g.y, g.x, g.y + g.h, 'rgba(34,34,34,.42)', a, 1.2);
+    text('日付', g.x + g.w, g.y + g.h + dsAs() * 1.5,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'right', maxWidth: 60 });
+    text('1 日の感染者数', g.x, g.y - dsAs() * 1.1,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'left', maxWidth: g.w * 0.6 });
+    /* 目盛（0・120・240） */
+    var gv = [0, 120, 240], gi;
+    for (gi = 0; gi < gv.length; gi++) {
+      dsLine(g.x, my(gv[gi]), g.x + g.w, my(gv[gi]), 'rgba(34,34,34,.10)', a, 1, [2, 4]);
+      if (!narrow) {
+        text(String(gv[gi]), g.x - dsAs() * 0.5, my(gv[gi]),
+          { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'right', maxWidth: 40 });
       }
-    } else {
-      ds1BridgeDraw(a * (S.ds1BrA == null ? 1 : S.ds1BrA), p);
     }
-  }
+    /* 山カーブ */
+    dsPlot(ds2C, 0.4, 12.6, 80, mx, my, C.indigo, a * 0.9, 2.4);
 
-  /* ================================================================== */
-  /* Scene 2：ゲームとロケットの「動き」を操る                            */
-  /* ================================================================== */
-  function ds2Enter(step) {
-    dsSceneAlphas(2);
-    S.ds2Step = step;
-    S.ds2P = 0;
-    S.s3A = 1;
-    S.s3G = S3_G_DEF;
-    S.s3Par = 0; S.s3Spd = 0; S.s3Apex = 0; S.s3Dots = 0; S.s3Ph = 0;
-    S.s5Th = 0; S.s5Om = 0; S.s5Jet = 0;
-    S.s5Note = 0;
-    if (step === 3) {
-      /* ロケットは Scene 5 系の部品（縦＝姿勢）へ切り替える */
-      S.s3AT = 0;
-      S.s5AT = 1; S.s5RT = 1; S.s5VT = 0;
-      S.s5A = 1; S.s5R = 1; S.s5V = 0;
-    }
-  }
+    var t = (step === 0) ? 4.4 : lerp(1.6, 11.4, easeInOutCubic(p));
+    var v = ds2C(t), sl = ds2S(t), ph = ds2Phase(t);
+    var col = DS2_TAGS[ph].col;
 
-  function ds2Tick(step, ms) {
-    var dur = DS2_DUR[step] || 8500;
-    var p = clamp(ms / dur, 0, 1);
-    S.ds2Step = step;
-    S.ds2P = p;
-    if (step === 3) {
-      /* ロケット：今の角度と「倒れる勢い（微分）」を決定的に描く */
-      S.s3AT = 0;
-      S.s5AT = 1; S.s5RT = 1; S.s5VT = 0;
-      S.s5Th = dsRocketTheta(ms);
-      S.s5Om = dsRocketOmega(ms);
-      S.s5Jet = clamp(Math.abs(S.s5Om) / 0.55, 0, 1);
-      return;
-    }
-    S.s3Par = 1;
-    S.s3Spd = 1;
-    S.s3Apex = 1;
+    /* 接線（グラフ枠でクリップして、タイトルや凡例へはみ出させない）
+       画面 y は下向きなので傾きは符号反転する */
+    var tanA = -sl * kY / kX;
+    var px = mx(t), py = my(v);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(g.x, g.y - 1, g.w, g.h + 2);
+    ctx.clip();
+    dsLine(px - g.w * 0.30, py - tanA * g.w * 0.30,
+      px + g.w * 0.30, py + tanA * g.w * 0.30, col, a, 2.5);
+    ctx.restore();
+    dsDot(px, py, 5 * fx(), col, a);
+
+    /* 高さの吹き出し（Step 2-1） */
     if (step === 0) {
-      S.s3Dots = 0;
-      S.s3Ph = clamp(0.02 + p * 1.02, 0, 1);
-    } else if (step === 1) {
-      /* 重力で傾きが一定の割合で変わる＝速さのグラフが直線、を強調 */
-      S.s3Dots = dsCue(p, 0.15, 0.50);
-      S.s3Ph = clamp(0.18 + p * 0.72, 0, 1);
-    } else {
-      /* 体験中は形が動かないよう、位相を固定（スライダーは S.s3G を見る） */
-      S.s3Dots = 0;
-      S.s3Ph = 0.34;
+      var bw = Math.min(g.w * 0.62, narrow ? 170 : 260);
+      var byy = Math.max(g.y + dsVal(), py - g.h * 0.30);
+      dsChip(px - bw * 0.10 + bw * 0.5, byy, bw, dsVal() * 2, '高さ：昨日より多い！',
+        { alpha: a, color: C.ink, size: dsNote() });
+      dsLine(px, py - 4, px, byy + dsVal() * 1.0, 'rgba(34,34,34,.35)', a, 1, [3, 3]);
+      dsChip(W / 2, g.y + g.h + (narrow ? 34 : 42),
+        Math.min(W - g.pad * 2, narrow ? 240 : 360), dsVal() * 2.0,
+        '傾き ＝ いま増える勢い（微分）',
+        { alpha: a, color: C.verm, size: dsNote() });
     }
-  }
 
-  /* ロケットの傾き（ラジアン）と角速度。ms から決定的に求める */
-  function dsRocketTheta(ms) {
-    var t = Math.max(0, ms - 600) / 1000;
-    var th = 0.30 * Math.exp(-t / 2.0) * Math.cos(2.6 * t - 0.4);
-    var u = (ms - 6200) / 1000;
-    if (u > 0) th += 0.16 * Math.exp(-u / 1.5) * Math.cos(3.2 * u);
-    return th;
-  }
-  function dsRocketOmega(ms) {
-    var d = 30;
-    return (dsRocketTheta(ms + d) - dsRocketTheta(Math.max(0, ms - d))) / (2 * d / 1000);
-  }
-
-  function ds2Draw(a3, a5) {
-    var step = S.ds2Step | 0;
-    /* ジャンプの絵（クロスフェードで薄くなる間も描く） */
-    if (a3 > 0.01) drawScene3(a3);
-    if (step !== 3 || a5 <= 0.01) return;
-    drawS5Rocket(a5, fx(), fsNote());
-    var om = S.s5Om || 0;
-    var tail = Math.abs(om) > 0.18 ? '倒れる勢いを読んで、戻す向きへ噴射' : 'ピタッと直立';
-    text(tail, W * 0.5, H * 0.93, {
-      size: fsValue(), weight: 700, alpha: a5,
-      color: Math.abs(om) > 0.18 ? C.verm : C.indigo, maxWidth: W * 0.92
-    });
-  }
-
-  /* ================================================================== */
-  /* Scene 3：いちばん得する「てっぺん」を探す                            */
-  /* ================================================================== */
-  function ds3Enter(step) {
-    dsSceneAlphas(3);
-    S.ds3Step = step;
-    S.ds3P = 0;
-    S.s4A = 1;
-    S.s4Curve = 0; S.s4Ends = 0; S.s4Apex = 0; S.s4Here = 0;
-    S.s4Tan = 0; S.s4Info = 0;
-    S.s4X = (step === 2) ? 40 : (step === 1 ? S4_TOP_X : 40);
-  }
-
-  function ds3Tick(step, ms) {
-    var dur = DS3_DUR[step] || 9000;
-    var p = clamp(ms / dur, 0, 1);
-    S.ds3Step = step;
-    S.ds3P = p;
-    if (step === 0) {
-      S.s4Curve = easeOutCubic(dsCue(p, 0.05, 0.62));
-      S.s4Ends = dsCue(p, 0.38, 0.58);
-      S.s4Apex = 0; S.s4Here = 0; S.s4Tan = 0; S.s4Info = 0;
-      S.s4X = 40;
-    } else if (step === 1) {
-      /* 65円の頂上で接線が水平（傾き0）になることを見せる */
-      S.s4Curve = 1; S.s4Ends = 1;
-      S.s4Apex = dsCue(p, 0.05, 0.30);
-      S.s4Here = 1;
-      S.s4Tan = dsCue(p, 0.18, 0.40);
-      S.s4Info = dsCue(p, 0.10, 0.30);
-      S.s4X = S4_TOP_X;
-    } else {
-      /* 体験中は値段（S.s4X）をスライダーが動かす。ここでは触らない */
-      S.s4Curve = 1; S.s4Ends = 1;
-      S.s4Apex = 1; S.s4Info = 1; S.s4Tan = 1;
-    }
-  }
-
-  function ds3Draw(a) {
-    drawScene4(a);
-  }
-
-  /* ================================================================== */
-  /* Scene 4：AIが間違いを減らして賢くなる                                */
-  /* ================================================================== */
-  function ds4Enter(step) {
-    dsSceneAlphas(4);
-    S.ds4Step = step;
-    S.ds4P = 0;
-    S.s5A = 1; S.s5V = 1; S.s5R = 0;
-    S.s5AT = 1; S.s5VT = 1; S.s5RT = 0;
-    S.s5Walk = 0; S.s5Note = 0;
-  }
-
-  function ds4Tick(step, ms) {
-    var dur = DS4_DUR[step] || 9500;
-    var p = clamp(ms / dur, 0, 1);
-    S.ds4Step = step;
-    S.ds4P = p;
-    S.s5VT = 1; S.s5RT = 0; S.s5V = 1; S.s5R = 0;
-    if (step === 0) {
-      S.s5Walk = 0;
-      S.s5Note = 0;
-    } else {
-      /* 足元の傾きだけを頼りに14歩で谷底へ */
-      S.s5Walk = S5_WALKS * easeInOutCubic(dsCue(p, 0.10, 0.82));
-      S.s5Note = dsCue(p, 0.84, 0.96);
-    }
-  }
-
-  function ds4Draw(a) {
-    var step = S.ds4Step | 0;
-    drawS5Valley(a, fx(), fsNote(), s5Rect());
-    /* 狭幅は霧の注記（描画側）と全画面ボタンに重なるため、広い画面だけ添える */
-    if (dsNarrow()) return;
-    var label = (step === 0) ? '足元の接線だけが見える' : '足元の傾きの逆向きへ、一歩ずつ';
-    pill([label], W * 0.795, H * 0.10, {
-      size: 12, weight: 700, color: C.indigo, alpha: a * 0.95,
-      bg: 'rgba(247,244,236,.92)', border: 'rgba(43,91,132,.34)', maxW: W * 0.34
-    });
-  }
-
-  /* ================================================================== */
-  /* Scene 5：まとめ                                                      */
-  /* ================================================================== */
-  function ds5Enter(step) {
-    dsSceneAlphas(5);
-    S.ds5Step = step;
-    S.ds5P = 0;
-    S.ds5Rev = 0;
-  }
-
-  function ds5Tick(step, ms) {
-    var dur = DS5_DUR[step] || 9500;
-    var p = clamp(ms / dur, 0, 1);
-    S.ds5Step = step;
-    S.ds5P = p;
-    S.ds5Rev = (step === 0) ? dsCue(p, 0.02, 0.24) : dsCue(p, 0.05, 0.32);
-  }
-
-  /* 3枚のカードのアイコン（墨の線画） */
-  function ds5Glyph(k, cx, cy, s, color, alpha) {
-    if (alpha <= 0.01) return;
-    var w = Math.max(1.3, s * 0.085);
-    var i, u, pts;
-    if (k === 0) {
-      /* 動きを操る：地面から跳ぶ軌跡と矢印 */
-      inkPts([[cx - s * 0.56, cy + s * 0.30], [cx + s * 0.56, cy + s * 0.30]],
-        { color: color, width: Math.max(1, w * 0.7), jitter: 0.1, seed: 400, alpha: alpha * 0.4 });
-      pts = [];
-      for (i = 0; i <= 16; i++) {
-        u = i / 16;
-        pts.push([cx - s * 0.46 + u * s * 0.92, cy + s * 0.28 - Math.sin(u * Math.PI) * s * 0.54]);
+    /* 4 段階タグ（Step 2-2） */
+    if (step === 1) {
+      var tagW = Math.min(W - g.pad * 2, narrow ? 300 : 420);
+      dsChip(W / 2, g.pad + dsAs() * 0.2, tagW, dsVal() * 2.1, DS2_TAGS[ph].txt,
+        { alpha: a, color: col, size: dsNote() });
+      /* 現在の傾き */
+      text('傾き ' + dsSigned(sl, 0), W - g.pad - dsAs(), g.y - dsAs() * 1.2,
+        { size: dsVal(), color: col, weight: 700, alpha: a, align: 'right', maxWidth: 110 });
+      /* 凡例（4 段階） */
+      var ly = g.y + g.h + (narrow ? 30 : 40);
+      var i, cw = Math.min((W - g.pad * 2) / 4 - 4, 110);
+      for (i = 0; i < 4; i++) {
+        var cxx = g.pad + (W - g.pad * 2) * (i + 0.5) / 4;
+        var lit = (i <= ph) ? 1 : 0.35;
+        dsDot(cxx - cw * 0.30, ly, 3.2 * fx(), DS2_TAGS[i].col, a * lit);
+        text(['急上昇', '鈍化', '頂上', '下り坂'][i], cxx - cw * 0.30 + dsAs() * 1.0, ly,
+          {
+            size: dsAs(), color: i === ph ? DS2_TAGS[i].col : C.light,
+            weight: i === ph ? 700 : 600, alpha: a, align: 'left', maxWidth: cw * 0.9
+          });
       }
-      inkPts(pts, { color: color, width: w, jitter: 0.15, seed: 401, alpha: alpha });
-      lineWithArrow(pts[14][0], pts[14][1], pts[16][0], pts[16][1], color, w, alpha);
-    } else if (k === 1) {
-      /* 一番得する場所：山の頂点と水平の接線 */
-      pts = [[cx - s * 0.52, cy + s * 0.30], [cx, cy - s * 0.26], [cx + s * 0.52, cy + s * 0.30]];
-      inkPts(pts, { color: color, width: w, jitter: 0.15, seed: 402, alpha: alpha });
-      inkPts([[cx - s * 0.26, cy - s * 0.26], [cx + s * 0.26, cy - s * 0.26]],
-        { color: C.verm, width: w, jitter: 0.1, seed: 403, alpha: alpha });
-      dsDot(cx, cy - s * 0.26, Math.max(1.8, s * 0.075), C.verm, alpha);
-    } else {
-      /* AIが賢くなる：誤差が減って谷底へ下る道と3つの点 */
-      pts = [
-        [cx - s * 0.54, cy - s * 0.30], [cx - s * 0.20, cy + s * 0.14],
-        [cx + s * 0.14, cy + s * 0.28], [cx + s * 0.54, cy + s * 0.22]
-      ];
-      inkPts(pts, { color: color, width: w, jitter: 0.15, seed: 404, alpha: alpha });
-      dsDot(cx - s * 0.40, cy - s * 0.12, Math.max(1.6, s * 0.065), C.indigo, alpha);
-      dsDot(cx - s * 0.12, cy + s * 0.20, Math.max(1.6, s * 0.065), C.indigo, alpha);
-      dsDot(cx + s * 0.24, cy + s * 0.28, Math.max(1.6, s * 0.065), C.indigo, alpha);
+      text('接線が水平になる場所＝ピーク', W / 2, ly + dsAs() * 2.0,
+        { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: W - g.pad * 2 });
+    }
+    if (step === 0) {
+      text('接線が水平になる場所＝ピーク', W / 2, g.y + g.h + (narrow ? 58 : 70),
+        { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: W - g.pad * 2 });
     }
   }
 
-  function ds5RecapDraw(a, p) {
+  /* ================================================================== */
+  /* Scene 3：風で倒れないロケットの秘密 ― 「勢い」の制御                 */
+  /* ================================================================== */
+  function ds3Wobble(t) {
+    /* 角度だけ見て逆噴射 → 勢いが余って振動が続く（振幅一定） */
+    return 28 * Math.sin(DS_TAU * t / 1.7);
+  }
+  function ds3Damped(t) {
+    /* 勢い（微分）を読んで早めにブレーキ → 一発で収束 */
+    return 28 * Math.exp(-1.55 * t) * Math.cos(DS_TAU * t / 2.6);
+  }
+
+  /* 体験①の減衰振動：θ'' = -kθ - kd θ'（k = 0.45 → 臨界 kd ≒ 1.34） */
+  var DS3_K = 0.45;
+  function ds3Sim(kd, t) {
+    var dt = 1 / 160;
+    var n = Math.max(0, Math.round(t / dt));
+    var th = 28 * Math.PI / 180, om = 0, i, acc;
+    for (i = 0; i < n; i++) {
+      acc = -DS3_K * th - kd * om;
+      om += acc * dt;
+      th += om * dt;
+    }
+    return th * 180 / Math.PI;
+  }
+  function ds3CurveFor(kd) {
+    if (S.ds3Ck === kd && S.ds3Cv) return S.ds3Cv;
+    var arr = [], i;
+    for (i = 0; i <= 96; i++) arr.push(ds3Sim(kd, 8 * i / 96));
+    S.ds3Ck = kd;
+    S.ds3Cv = arr;
+    return arr;
+  }
+  function ds3State(kd) {
+    if (kd < 0.3) return { txt: 'グラグラ暴走！', col: C.verm };
+    if (kd >= 0.8 && kd <= 1.4) return { txt: '★ 一発でピタッと静止！', col: '#2E7D4F' };
+    if (kd < 0.8) return { txt: 'まだ揺れが残る…', col: '#C98A2E' };
+    return { txt: 'ブレーキが強すぎ（ゆっくり戻る）', col: C.indigo };
+  }
+
+  /* 角度グラフの共通描画 */
+  function ds3Graph(x, y, w, h, fn, a, opt) {
+    opt = opt || {};
     var narrow = dsNarrow();
-    var ts = fsTitle();
-    var vs = narrow ? 11 : fsValue();
-    var x0 = W * 0.09, x1 = W * 0.91;
-    var yBase = narrow ? H * 0.55 : H * 0.54;
-    var amp = narrow ? H * 0.14 : H * 0.13;
-    var i, u;
-
-    function X(uu) { return x0 + uu * (x1 - x0); }
-    function Y(v) { return yBase - v * amp; }
-
-    text('ぜんぶ「傾き」で説明できる', W * 0.5, H * 0.095,
-      { size: ts, weight: 700, alpha: a, maxWidth: W * 0.92 });
-
-    /* 1本の曲線と接線 */
-    var pts = [];
-    for (i = 0; i <= 56; i++) { u = i / 56; pts.push([X(u), Y(Math.sin(Math.PI * u))]); }
-    var vis = partial(pts, easeOutCubic(S.ds5Rev || 0));
-    if (vis.length > 1) {
-      inkPts(vis, { color: C.ink, width: Math.max(1.8, 2.2 * fx()), jitter: 0.22, seed: 421, alpha: a });
+    dsPanel(x, y, w, h, a, { r: 10 });
+    var y0 = y + h / 2;
+    dsLine(x + 8, y0, x + w - 8, y0, 'rgba(34,34,34,.28)', a, 1, [4, 4]);
+    text('0°', x + w - 9, y0 - dsAs() * 0.9,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'right', maxWidth: 40 });
+    var mx = function (t) { return x + 10 + (w - 20) * clamp(t / 8, 0, 1); };
+    var my = function (v) { return y0 - clamp(v / 40, -1, 1) * (h * 0.40); };
+    dsPlot(fn, 0, 8, 70, mx, my, opt.color || C.indigo, a, 2.2);
+    if (opt.trace != null) {
+      dsPlot(fn, 0, opt.trace, 60, mx, my, opt.traceColor || C.verm, a, 2.6);
     }
-    var uu = 0.36;
-    var px = X(uu), py = Y(Math.sin(Math.PI * uu));
-    var slope = -amp * Math.PI * Math.cos(Math.PI * uu) / (x1 - x0);
-    var L = (x1 - x0) * 0.14;
-    var seg = clipSegment(px - L, py - slope * L, px + L, py + slope * L,
-      { x0: W * 0.03, x1: W * 0.97, yT: H * 0.16, yB: yBase + 4 });
-    if (seg && (S.ds5Rev || 0) > 0.4) {
-      inkPts(seg, { color: C.verm, width: Math.max(1.6, 1.9 * fx()), jitter: 0.2, seed: 422, alpha: a });
+    text(opt.label || '', x + w / 2, y + dsAs() * 0.9,
+      { size: dsAs(), color: opt.labelColor || C.light, weight: 700, alpha: a, maxWidth: w - 12 });
+    if (!narrow) {
+      text('時間（秒）', x + w - 10, y + h - dsAs() * 0.8,
+        { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'right', maxWidth: 60 });
     }
-    dsDot(px, py, Math.max(2.6, 3 * fx()), C.verm, a);
-    if (!narrow && (S.ds5Rev || 0) > 0.55) {
-      pill(['傾き＝変化の勢い'], px - W * 0.055, py - H * 0.10, {
-        size: 11.5, weight: 700, color: C.verm, alpha: a,
-        bg: 'rgba(247,244,236,.94)', border: 'rgba(217,78,65,.30)', maxW: W * 0.28
+  }
+
+  function ds3DrawWobble(a, p) {
+    var pad = dsPad(), narrow = dsNarrow();
+    var top = pad + (narrow ? 22 : 30);
+    var tt = 8 * clamp(p / 0.9, 0, 1);
+    var gx, gw;
+    if (narrow) {
+      gx = pad + 66; gw = W - pad * 2 - 72;
+    } else {
+      gx = pad + W * 0.26; gw = W - gx - pad - 10;
+    }
+    var gh = H * (narrow ? 0.62 : 0.66);
+    /* ロケット（角度だけ見る制御＝暴走） */
+    var rxc = pad + (narrow ? 34 : W * 0.12);
+    var ryc = top + gh * 0.62;
+    var rs = narrow ? Math.min(W * 0.075, gh * 0.16) : Math.min(W * 0.055, gh * 0.13);
+    var ang = ds3Wobble(tt) * Math.PI / 180;
+    dsLine(rxc - rs * 1.6, ryc + 2, rxc + rs * 1.6, ryc + 2, 'rgba(34,34,34,.35)', a, 1.4);
+    dsRocket(rxc, ryc, rs, ang, a, { flame: 0.7 });
+    /* 角度グラフ */
+    ds3Graph(gx, top, gw, gh, ds3Wobble, a, {
+      label: '✕ 角度だけ見る制御', labelColor: C.verm, trace: tt, traceColor: C.verm
+    });
+    /* タグ */
+    dsChip(narrow ? W / 2 : gx + gw / 2, top + gh + (narrow ? 22 : 30),
+      Math.min(W - pad * 2, 340), dsVal() * 2.1, '勢いが余って反対へ倒れすぎ → 暴走',
+      { alpha: a, color: C.verm, size: dsNote() });
+    text('角度だけ', rxc, ryc + rs * 2.2,
+      { size: dsAs(), color: C.ink, weight: 700, alpha: a, maxWidth: 70 });
+  }
+
+  function ds3DrawBrake(a, p) {
+    var pad = dsPad(), narrow = dsNarrow();
+    var top = pad + (narrow ? 22 : 30);
+    var tt = 8 * clamp(p / 0.9, 0, 1);
+    var gap = narrow ? 10 : 18;
+    if (narrow) {
+      var bh = (H * 0.30);
+      ds3Graph(pad, top, W - pad * 2, bh, ds3Wobble, a, {
+        label: '✕ 角度だけ見る制御', labelColor: C.verm, trace: tt, traceColor: C.verm
       });
+      ds3Graph(pad, top + bh + gap, W - pad * 2, bh, ds3Damped, a, {
+        label: '✓ 角度＋勢い（微分）でブレーキ', labelColor: '#2E7D4F',
+        color: C.indigo, trace: tt, traceColor: '#2E7D4F'
+      });
+      dsChip(W / 2, H - pad - 6, W - pad * 2, dsVal() * 1.9,
+        '垂直手前で早めにブレーキ → ピタッと静止',
+        { alpha: a, color: '#2E7D4F', size: dsNote() });
+      return;
     }
-
-    /* 3枚のカード（動き・最大最小・AI） */
-    var labels = ['動きを操る', '一番得する場所', 'AIが賢くなる'];
-    var gap = W * 0.02;
-    var xa = W * 0.05, xb = W * 0.95;
-    var cw = (xb - xa - 2 * gap) / 3;
-    var yTop = H * 0.655, chh = H * 0.285;
-    for (i = 0; i < 3; i++) {
-      var ca = easeOutCubic(dsCue(p, 0.34 + i * 0.10, 0.46 + i * 0.10));
-      if (ca <= 0.02) continue;
-      var cx = xa + i * (cw + gap);
+    var pw = (W - pad * 2 - gap) / 2;
+    var ph = H - top - 148;
+    ds3Graph(pad, top, pw, ph, ds3Wobble, a, {
+      label: '✕ 角度だけ見る制御', labelColor: C.verm, trace: tt, traceColor: C.verm
+    });
+    ds3Graph(pad + pw + gap, top, pw, ph, ds3Damped, a, {
+      label: '✓ 角度＋勢い（微分）', labelColor: '#2E7D4F', trace: tt, traceColor: '#2E7D4F'
+    });
+    /* ゲージ（角度・動く勢い） */
+    var gy2 = top + ph + dsVal() * 2.2;
+    var gw2 = pw * 0.86;
+    var angN = clamp(Math.abs(ds3Damped(tt)) / 40, 0, 1);
+    var spd = (ds3Damped(tt + 0.06) - ds3Damped(tt - 0.06)) / 0.12;
+    var spdN = clamp(Math.abs(spd) / 60, 0, 1);
+    var gauges = [
+      { cx: pad + pw / 2, label: '角度', v: angN, col: C.indigo },
+      { cx: pad + pw + gap + pw / 2, label: '動く勢い（微分）', v: spdN, col: C.verm }
+    ];
+    for (var i = 0; i < gauges.length; i++) {
+      var gg = gauges[i];
+      text(gg.label, gg.cx, gy2 - dsAs() * 0.2,
+        { size: dsAs(), color: C.light, weight: 700, alpha: a, maxWidth: gw2 });
+      roundRectPath(gg.cx - gw2 / 2, gy2 + dsAs() * 0.7, gw2, Math.max(6, dsAs() * 0.8), 4);
       ctx.save();
-      ctx.globalAlpha = a * ca * 0.55;
-      roundRectPath(cx, yTop, cw, chh, Math.min(10, chh * 0.16));
-      ctx.fillStyle = C.paper;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(34,34,34,.10)';
       ctx.fill();
-      ctx.globalAlpha = a * ca;
-      ctx.strokeStyle = 'rgba(34,34,34,.18)';
-      ctx.lineWidth = 1.1;
+      ctx.restore();
+      roundRectPath(gg.cx - gw2 / 2, gy2 + dsAs() * 0.7, Math.max(2, gw2 * gg.v), Math.max(6, dsAs() * 0.8), 4);
+      ctx.save();
+      ctx.globalAlpha = a * 0.85;
+      ctx.fillStyle = gg.col;
+      ctx.fill();
+      ctx.restore();
+    }
+    dsChip(W / 2, gy2 + dsVal() * 3.0, Math.min(W - pad * 2, 420), dsVal() * 2.0,
+      '勢いを読んで早めにブレーキ → ピタッと立つ！',
+      { alpha: a, color: '#2E7D4F', size: dsNote() });
+  }
+
+  /* 体験①：微分のブレーキ力スライダー */
+  function ds3DrawPlay(a, p) {
+    var pad = dsPad(), narrow = dsNarrow();
+    var top = pad + (narrow ? 18 : 26);
+    var statusH = narrow ? 20 : 26;
+    var gap = narrow ? 8 : 16;
+    var bottom = H - pad - statusH - 4;
+    var avail = W - pad * 2 - gap;
+    var lw = avail * (narrow ? 0.40 : 0.38), rw = avail - lw;
+    var hh = bottom - top;
+
+    /* 左：ロケット */
+    dsPanel(pad, top, lw, hh, a, { r: 12 });
+    text('ロケットの姿勢', pad + lw / 2, top + dsAs() * 1.0,
+      { size: dsAs(), color: C.light, weight: 700, alpha: a, maxWidth: lw - 8 });
+    var pivotY = top + hh * (narrow ? 0.74 : 0.78);
+    var rs = narrow ? Math.min(lw * 0.30, hh * 0.26) : Math.min(lw * 0.26, hh * 0.30);
+    dsLine(pad + lw * 0.12, pivotY + 2, pad + lw * 0.88, pivotY + 2, 'rgba(34,34,34,.35)', a, 1.4);
+    /* 垂直の基準線 */
+    dsLine(pad + lw / 2, pivotY - rs * 1.75, pad + lw / 2, pivotY + 6, 'rgba(34,34,34,.18)', a, 1, [4, 4]);
+
+    var kd = clamp(S.ds3Kd, 0, 2);
+    var tNow = ((S.now - S.ds3T0) % 8500) / 1000;
+    if (tNow < 0) tNow = 0;
+    var th = ds3Sim(kd, tNow);
+    var st = ds3State(kd);
+    var flame = (Math.abs(th) > 1.5 && kd > 0.05) ? clamp(0.4 + Math.abs(th) / 30, 0, 1) : 0;
+    /* 角度の弧（垂直からどれだけ傾いたか） */
+    var arcR = rs * 1.5;
+    if (Math.abs(th) > 1) {
+      ctx.save();
+      ctx.globalAlpha = a * 0.8;
+      ctx.strokeStyle = st.col;
+      ctx.lineWidth = dsLw(1.4);
+      ctx.beginPath();
+      ctx.arc(pad + lw / 2, pivotY, arcR, -Math.PI / 2,
+        -Math.PI / 2 + th * Math.PI / 180, th < 0);
       ctx.stroke();
       ctx.restore();
-      var midX = cx + cw / 2;
-      var gs = Math.min(cw * 0.34, chh * 0.46);
-      ds5Glyph(i, midX, yTop + chh * 0.38, gs, C.ink, a * ca);
-      text(labels[i], midX, yTop + chh * 0.74, {
-        size: vs, weight: 700, alpha: a * ca,
-        color: i === 2 ? C.indigo : C.ink, maxWidth: cw - 6
-      });
     }
-  }
-
-  function ds5CloseDraw(a, p) {
-    var narrow = dsNarrow();
-    var x0 = W * 0.10, x1 = W * 0.90;
-    var yBase = narrow ? H * 0.74 : H * 0.72;
-    var amp = narrow ? H * 0.16 : H * 0.15;
-    var i, u;
-
-    function X(uu) { return x0 + uu * (x1 - x0); }
-    function Y(v) { return yBase - v * amp; }
-
-    var phr = easeOutCubic(dsCue(p, 0.10, 0.34));
-    if (phr > 0.02) {
-      text('微分 ＝ その瞬間の変化の勢い', W * 0.5, H * 0.30, {
-        size: Math.max(16, 15 * fx()), weight: 700, alpha: a * phr, maxWidth: W * 0.92
-      });
+    dsRocket(pad + lw / 2, pivotY, rs, th * Math.PI / 180, a, { flame: flame });
+    /* 横風の矢印（再生の最初だけ） */
+    var windA = a * clamp(1 - tNow / 3.5, 0, 1);
+    if (windA > 0.02) {
+      var wy = top + hh * 0.30;
+      dsArrow(pad + lw * 0.14, wy, pad + lw * 0.46, wy + 4, C.indigo, windA, 1.8);
+      text('横風', pad + lw * 0.30, wy - dsAs() * 1.1,
+        { size: dsAs(), color: C.indigo, weight: 700, alpha: windA, maxWidth: lw * 0.4 });
     }
+    /* 角度の数値 */
+    text('角度 ' + dsSigned(th, 0) + '°', pad + lw / 2, bottom - dsAs() * 0.9,
+      { size: dsVal(), color: st.col, weight: 700, alpha: a, maxWidth: lw - 8 });
 
-    var rev = easeOutCubic(S.ds5Rev || 0);
-    var pts = [];
-    for (i = 0; i <= 56; i++) { u = i / 56; pts.push([X(u), Y(Math.sin(Math.PI * u))]); }
-    var vis = partial(pts, rev);
-    if (vis.length > 1) {
-      inkPts(vis, { color: C.ink, width: Math.max(1.8, 2.2 * fx()), jitter: 0.2, seed: 431, alpha: a });
+    /* 右：角度の時間変化 */
+    var rx = pad + lw + gap;
+    dsPanel(rx, top, rw, hh, a, { r: 12 });
+    text('角度の時間変化', rx + rw / 2, top + dsAs() * 1.0,
+      { size: dsAs(), color: C.light, weight: 700, alpha: a, maxWidth: rw - 8 });
+    var gy0 = top + hh * 0.46, gyh = hh * 0.40;
+    dsLine(rx + 8, gy0, rx + rw - 8, gy0, 'rgba(34,34,34,.26)', a, 1, [4, 4]);
+    text('0°', rx + rw - 10, gy0 - dsAs() * 0.9,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'right', maxWidth: 40 });
+    var cv = ds3CurveFor(kd);
+    var gmx = function (i) { return rx + 10 + (rw - 20) * (i / 96); };
+    var gmy = function (v) { return gy0 - clamp(v / 40, -1, 1) * (gyh * 0.9); };
+    /* 全体の波形（うすく）＋現在までの軌跡 */
+    ctx.save();
+    ctx.globalAlpha = a * 0.34;
+    ctx.strokeStyle = C.indigo;
+    ctx.lineWidth = dsLw(1.6);
+    ctx.beginPath();
+    for (var i = 0; i <= 96; i++) {
+      var xx = gmx(i), yy = gmy(cv[i]);
+      if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
     }
-    var uu = 0.60;
-    var px = X(uu), py = Y(Math.sin(Math.PI * uu));
-    var slope = -amp * Math.PI * Math.cos(Math.PI * uu) / (x1 - x0);
-    var L = (x1 - x0) * 0.15;
-    var seg = clipSegment(px - L, py - slope * L, px + L, py + slope * L,
-      { x0: W * 0.04, x1: W * 0.96, yT: H * 0.40, yB: H * 0.96 });
-    if (seg && rev > 0.4) {
-      inkPts(seg, { color: C.verm, width: Math.max(1.6, 1.9 * fx()), jitter: 0.2, seed: 432, alpha: a });
+    ctx.stroke();
+    ctx.restore();
+    var iMax = Math.min(96, Math.round(tNow / 8 * 96));
+    ctx.save();
+    ctx.globalAlpha = a * 0.95;
+    ctx.strokeStyle = st.col;
+    ctx.lineWidth = dsLw(2.4);
+    ctx.beginPath();
+    for (i = 0; i <= iMax; i++) {
+      xx = gmx(i); yy = gmy(cv[i]);
+      if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
     }
-    dsDot(px, py, Math.max(2.6, 3 * fx()), C.verm, a);
-  }
+    ctx.stroke();
+    ctx.restore();
+    dsDot(gmx(iMax), gmy(cv[iMax]), 4 * fx(), st.col, a);
+    text('8 秒間', rx + rw / 2, top + hh - dsAs() * 0.9,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: rw - 10 });
 
-  function ds5Draw(a) {
-    var step = S.ds5Step | 0;
-    if (step === 0) ds5RecapDraw(a, S.ds5P || 0);
-    else ds5CloseDraw(a, S.ds5P || 0);
+    /* 下部ステータス帯 */
+    dsLine(pad, H - pad - statusH, W - pad, H - pad - statusH, 'rgba(34,34,34,.14)', a, 1);
+    dsChip(W / 2, H - pad - statusH / 2 - 1, Math.min(W - pad * 2, narrow ? 320 : 460),
+      statusH - 4, '微分のブレーキ力 kd = ' + dsFmt(kd, 1) + ' ／ ' + st.txt,
+      { alpha: a, color: st.col, size: dsNote() });
   }
 
   /* ================================================================== */
-  /* 本描画（単元キー diff_std のフレーム）                                */
+  /* Scene 4：「一番得する答え」を一発で見つける                          */
+  /*   f(x) = 120 - (x-120)^2/50 （値段 60〜180 円、利益 万円）           */
+  /* ================================================================== */
+  function ds4P(x) { return 120 - (x - 120) * (x - 120) / 50; }
+  function ds4Slope(x) { return -(x - 120) / 25; }
+
+  function ds4Geo() {
+    var pad = dsPad(), narrow = dsNarrow();
+    if (narrow) {
+      return {
+        x: pad + 26, y: pad + 24, w: W - pad * 2 - 34, h: H * 0.38,
+        px: pad, py: H * 0.66, pw: W - pad * 2, ph: H * 0.28, narrow: true
+      };
+    }
+    return {
+      x: pad + 40, y: pad + 36, w: (W - pad * 2) * 0.58, h: H * 0.72,
+      px: W - pad - (W - pad * 2) * 0.30, py: pad + 44,
+      pw: (W - pad * 2) * 0.30, ph: H * 0.68, narrow: false
+    };
+  }
+
+  function ds4DrawCurve(g, a) {
+    var mx = function (x) { return g.x + g.w * clamp((x - 60) / 120, 0, 1); };
+    var my = function (v) { return g.y + g.h * (1 - clamp((v - 30) / 100, 0, 1)); };
+    dsLine(g.x, g.y + g.h, g.x + g.w, g.y + g.h, 'rgba(34,34,34,.42)', a, 1.2);
+    dsLine(g.x, g.y, g.x, g.y + g.h, 'rgba(34,34,34,.42)', a, 1.2);
+    text('利益（万円）', g.x, g.y - dsAs() * 1.1,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'left', maxWidth: g.w * 0.4 });
+    text('値段（円）', g.x + g.w, g.y - dsAs() * 1.1,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'right', maxWidth: g.w * 0.4 });
+    /* 60 / 120 / 180 の目盛 */
+    var ticks = [60, 120, 180], i;
+    for (i = 0; i < ticks.length; i++) {
+      dsLine(mx(ticks[i]), g.y + g.h, mx(ticks[i]), g.y + g.h + 3, 'rgba(34,34,34,.4)', a, 1);
+      text(String(ticks[i]), mx(ticks[i]), g.y + g.h + dsAs() * 1.4,
+        { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: 60 });
+    }
+    dsPlot(ds4P, 60, 180, 70, mx, my, C.indigo, a * 0.9, 2.4);
+    return { mx: mx, my: my, w: g.w, h: g.h, x: g.x, y: g.y };
+  }
+
+  function ds4Tangent(geo, x, a, col, w) {
+    var v = ds4P(x), sl = ds4Slope(x);
+    /* 値段 120 円分が geo.w px、利益 100 万円分が geo.h px。
+       画面 y は下向きなので、データの傾きは符号反転して描く */
+    var kY = geo.h / 100, kX = geo.w / 120;
+    var tanA = -sl * kY / kX;
+    var px = geo.mx(x), py = geo.my(v);
+    var halfW = geo.w * 0.20;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(geo.x, geo.y - 1, geo.w, geo.h + 2);
+    ctx.clip();
+    dsLine(px - halfW, py - tanA * halfW,
+      px + halfW, py + tanA * halfW, col || C.verm, a, w || 2.5);
+    ctx.restore();
+    return { px: px, py: py, v: v, sl: sl };
+  }
+
+  function ds4DrawInfo(g, a, x, big) {
+    var v = ds4P(x), sl = ds4Slope(x);
+    var near = Math.abs(x - 120) <= 2;
+    dsPanel(g.px, g.py, g.pw, g.ph, a, { r: 12 });
+    var cx = g.px + g.pw / 2;
+    /* 狭幅は 3 行に圧縮（値段／傾き／利益＋クリア表示） */
+    if (g.narrow) {
+      text('値段 ' + Math.round(x) + ' 円 ／ 利益 ' + Math.round(v) + ' 万円', cx, g.py + dsNote() * 1.1, {
+        size: dsNote(), color: C.ink, weight: 700, alpha: a, maxWidth: g.pw - 10
+      });
+      text('接線の傾き ' + dsSigned(sl, 1), cx, g.py + dsNote() * 2.6, {
+        size: dsVal() * 1.15,
+        color: near ? '#2E7D4F' : (sl > 0 ? C.indigo : C.verm),
+        weight: 700, alpha: a, maxWidth: g.pw - 10
+      });
+      if (near) {
+        text('★ 傾き 0・最大利益！', cx, g.py + dsNote() * 4.3, {
+          size: dsNote(), color: '#2E7D4F', weight: 700, alpha: a, maxWidth: g.pw - 10
+        });
+      }
+      return near;
+    }
+    var y = g.py + 18;
+    text('現在の値段', cx, y, { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: g.pw - 10 });
+    text(Math.round(x) + ' 円', cx, y + dsAs() * 1.7,
+      { size: dsVal() * 1.2, color: C.ink, weight: 700, alpha: a, maxWidth: g.pw - 10 });
+    y += dsAs() * 3.8;
+    text('傾き', cx, y, { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: g.pw - 10 });
+    text(dsSigned(sl, 1), cx, y + dsAs() * (big ? 1.9 : 1.6), {
+      size: dsVal() * (big ? 1.9 : 1.3),
+      color: near ? '#2E7D4F' : (sl > 0 ? C.indigo : C.verm),
+      weight: 700, alpha: a, maxWidth: g.pw - 10
+    });
+    var y2 = y + dsAs() * (big ? 4.2 : 3.4);
+    text('利益', cx, y2, { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: g.pw - 10 });
+    text(Math.round(v) + ' 万円', cx, y2 + dsAs() * (big ? 1.9 : 1.6), {
+      size: dsVal() * (big ? 1.7 : 1.25),
+      color: C.ink, weight: 700, alpha: a, maxWidth: g.pw - 10
+    });
+    if (near) {
+      var cyy = g.py + g.ph - dsVal() * 1.4;
+      dsChip(cx, cyy, Math.min(g.pw - 12, 240), dsVal() * 1.9,
+        '★ 傾き 0・最大利益！', { alpha: a, color: '#2E7D4F', size: dsNote() });
+    }
+    return near;
+  }
+
+  function ds4DrawHill(a, p) {
+    var g = ds4Geo();
+    var geo = ds4DrawCurve(g, a);
+    var pad = dsPad();
+    /* 3 つのゾーン */
+    var yb = g.y + g.h - dsAs() * 1.2;
+    text('安すぎ＝儲け少ない', geo.mx(78), yb, {
+      size: dsAs(), color: C.light, weight: 700, alpha: a * dsCue(p, 0.1, 0.4),
+      maxWidth: g.w * 0.4
+    });
+    text('高すぎ＝売れない', geo.mx(162), yb, {
+      size: dsAs(), color: C.light, weight: 700, alpha: a * dsCue(p, 0.2, 0.5),
+      maxWidth: g.w * 0.4
+    });
+    var apex = dsCue(p, 0.45, 0.8);
+    dsDot(geo.mx(120), geo.my(ds4P(120)), 5 * fx(), C.verm, a * apex);
+    dsChip(geo.mx(120), geo.my(ds4P(120)) + (g.narrow ? dsAs() * 2.6 : -dsAs() * 2.6),
+      Math.min(g.w * 0.7, 220), dsVal() * 1.9, 'ベストな値段はここ！',
+      { alpha: a * apex, color: C.verm, size: dsNote() });
+    text('値段と利益は「山」の形', W / 2, pad + dsAs() * 0.2, {
+      size: dsTtl() * (g.narrow ? 0.92 : 1), color: C.ink, weight: 700, alpha: a, maxWidth: W - pad * 2
+    });
+  }
+
+  function ds4DrawZero(a, p) {
+    var g = ds4Geo(), pad = dsPad();
+    var geo = ds4DrawCurve(g, a);
+    var x = lerp(72, 168, easeInOutCubic(p));
+    var r = ds4Tangent(geo, x, a, C.verm, 2.6);
+    dsDot(r.px, r.py, 5 * fx(), C.verm, a);
+    var near = Math.abs(x - 120) <= 3;
+    text('傾き ' + dsSigned(r.sl, 1), W / 2, pad + dsAs() * 0.2, {
+      size: dsTtl() * (g.narrow ? 0.92 : 1),
+      color: near ? C.verm : C.ink, weight: 700, alpha: a, maxWidth: W - pad * 2
+    });
+    /* 頂上の強調 */
+    var apexA = a * dsCue(p, 0.35, 0.6);
+    dsDot(geo.mx(120), geo.my(ds4P(120)), 7 * fx(), 'rgba(217,78,65,.45)', apexA);
+    dsDot(geo.mx(120), geo.my(ds4P(120)), 3.6 * fx(), C.verm, apexA);
+    /* 下の余白に合わせて 2 段を配置（狭いときは補足文を省く） */
+    var chipY = H - pad - dsVal() * 1.0;
+    var txtY = chipY - dsVal() * 2.3;
+    if (txtY > g.y + g.h + dsAs() * 1.3) {
+      text('上り＝＋／下り＝−／てっぺん＝0', W / 2, txtY,
+        { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: W - pad * 2 });
+    }
+    dsChip(W / 2, chipY, Math.min(W - pad * 2, 340), dsVal() * 2.1,
+      '傾き ＝ 0 → 利益が最大！',
+      { alpha: a * dsCue(p, 0.5, 0.85), color: C.verm, size: dsNote() });
+  }
+
+  function ds4DrawPlay(a) {
+    var g = ds4Geo(), pad = dsPad();
+    var geo = ds4DrawCurve(g, a);
+    var x = clamp(S.dsPrice, 60, 180);
+    var r = ds4Tangent(geo, x, a, C.verm, 2.8);
+    dsDot(r.px, r.py, 5.6 * fx(), C.verm, a);
+    dsLine(r.px, r.py, r.px, g.y + g.h, 'rgba(34,34,34,.20)', a, 1, [3, 3]);
+    ds4DrawInfo(g, a, x, true);
+    text('値段を動かして、接線が水平になる場所を探そう', W / 2, pad + dsAs() * 0.2, {
+      size: dsTtl() * (g.narrow ? 0.86 : 0.95), color: C.ink, weight: 700, alpha: a,
+      maxWidth: W - pad * 2
+    });
+  }
+
+  /* ================================================================== */
+  /* Scene 5：霧の中で AI が賢くなる仕組み                                */
+  /* ================================================================== */
+  function ds5Err(x) {
+    var d = x - 0.63;
+    return 0.90 + 1.35 * d * d + 0.055 * Math.sin(d * 14);
+  }
+  function ds5Slope(x) {
+    var h = 0.0015;
+    return (ds5Err(x + h) - ds5Err(x - h)) / (2 * h);
+  }
+
+  function ds5Geo() {
+    var pad = dsPad(), narrow = dsNarrow();
+    var top = pad + (narrow ? 34 : 66);
+    var h = H - top - pad - (narrow ? 8 : 14);
+    return {
+      x: pad + 12, y: top, w: W - pad * 2 - 24, h: h,
+      knobsY: pad + (narrow ? 13 : 20), narrow: narrow, pad: pad
+    };
+  }
+
+  function ds5TerrainMap(g) {
+    var mx = function (x) { return g.x + g.w * clamp(x, 0, 1); };
+    var my = function (e) {
+      /* 誤差 0.88（谷底）〜 1.46（左右の高い場所）を上下いっぱいに割り当てる */
+      return g.y + g.h * (1 - clamp((e - 0.88) / 0.58, 0, 1) * 0.98) - g.h * 0.01;
+    };
+    return { mx: mx, my: my };
+  }
+
+  function ds5Knobs(g, a) {
+    var n = g.narrow ? 6 : 9, i;
+    var kw = Math.min(g.w / n, 46);
+    var total = kw * n;
+    var x0 = W / 2 - total / 2;
+    for (i = 0; i < n; i++) {
+      var cx = x0 + kw * (i + 0.5), cy = g.knobsY, r = Math.min(kw * 0.32, dsAs() * 1.6);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = 'rgba(34,34,34,.45)';
+      ctx.lineWidth = dsLw(1.2);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, DS_TAU);
+      ctx.stroke();
+      ctx.beginPath();
+      var ang = -Math.PI * 0.75 + (i * 0.9) % (Math.PI * 1.5);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * r * 0.86, cy + Math.sin(ang) * r * 0.86);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (g.narrow) return;
+    text('何億個もの設定ツマミ', W / 2, g.knobsY + dsAs() * 2.0,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: W * 0.7 });
+  }
+
+  /* 霧（AI の足元だけ晴れている）。放射グラデ 1 枚で滑らかにかける */
+  function ds5Fog(g, a, aiX, aiY, strength) {
+    if (strength <= 0.02) return;
+    var s = clamp(strength, 0, 1);
+    var R = Math.max(g.w, g.h) * 0.95;
+    ctx.save();
+    ctx.globalAlpha = a;
+    var rg = ctx.createRadialGradient(aiX, aiY, R * 0.03, aiX, aiY, R * 0.62);
+    rg.addColorStop(0, 'rgba(247,244,236,0)');
+    rg.addColorStop(0.30, 'rgba(247,244,236,' + (0.42 * s).toFixed(3) + ')');
+    rg.addColorStop(0.62, 'rgba(247,244,236,' + (0.80 * s).toFixed(3) + ')');
+    rg.addColorStop(1, 'rgba(247,244,236,' + (0.90 * s).toFixed(3) + ')');
+    ctx.fillStyle = rg;
+    ctx.fillRect(g.x - 6, g.y - 6, g.w + 12, g.h + 12);
+    ctx.restore();
+  }
+
+  /* AI アイコン（丸頭＋体） */
+  function ds5AI(x, y, s, a) {
+    if (a <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = dsLw(1.4);
+    ctx.fillStyle = '#E8EEF3';
+    roundRectPath(x - s * 0.7, y - s * 1.5, s * 1.4, s * 1.1, s * 0.35);
+    ctx.fill();
+    ctx.stroke();
+    dsDot(x - s * 0.28, y - s * 1.0, Math.max(1.2, s * 0.12), C.ink, a);
+    dsDot(x + s * 0.28, y - s * 1.0, Math.max(1.2, s * 0.12), C.ink, a);
+    dsLine(x - s * 0.2, y - s * 0.62, x + s * 0.2, y - s * 0.62, 'rgba(34,34,34,.5)', a, 1.2);
+    ctx.beginPath();
+    ctx.moveTo(x, y - s * 0.4);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function ds5DrawFog(a, p) {
+    var g = ds5Geo(), m = ds5TerrainMap(g);
+    ds5Knobs(g, a);
+    /* 地形（谷の形が分かるように少し濃く） */
+    dsPlot(ds5Err, 0.02, 0.98, 90, m.mx, m.my, C.indigo, a * 0.95, 2.6);
+    var aiX = m.mx(0.34), aiY = m.my(ds5Err(0.34));
+    ds5AI(aiX, aiY, Math.min(16 * fx(), g.h * 0.20), a);
+    ds5Fog(g, a, aiX, aiY - g.h * 0.06, 0.95);
+    /* 霧の説明（地形の上部の余白に置く） */
+    dsChip(W / 2, g.y + dsVal() * 1.9, Math.min(g.w * 0.9, 300), dsVal() * 1.9,
+      '霧で全体の地形が見えない', { alpha: a, color: C.ink, size: dsNote() });
+    text('誤差の地形', g.x + g.w, g.y + dsAs() * 1.2,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a * 0.9, align: 'right', maxWidth: g.w * 0.4 });
+  }
+
+  function ds5DrawDown(a, p) {
+    var g = ds5Geo(), m = ds5TerrainMap(g);
+    dsPlot(ds5Err, 0.02, 0.98, 90, m.mx, m.my, C.indigo, a * 0.95, 2.6);
+    /* 降りていく足取り（12 歩） */
+    var x = 0.30, i, steps = [], sl;
+    steps.push(x);
+    for (i = 0; i < 11; i++) {
+      sl = ds5Slope(x);
+      x = clamp(x - sl * 0.085, 0.02, 0.98);
+      steps.push(x);
+    }
+    var k = p * (steps.length - 1);
+    var cur = Math.min(steps.length - 1, Math.floor(k));
+    var frac = k - Math.floor(k);
+    var px = lerp(steps[cur], steps[Math.min(steps.length - 1, cur + 1)], easeInOutCubic(frac));
+    var py = m.my(ds5Err(px));
+    /* 足跡 */
+    for (i = 0; i <= cur; i++) {
+      dsDot(m.mx(steps[i]), m.my(ds5Err(steps[i])), 3.2 * fx(), 'rgba(43,91,132,.55)', a);
+    }
+    /* 現在地の接線（傾き矢印） */
+    var sN = clamp(ds5Slope(px) / 4, -1, 1);
+    var aw = g.w * 0.07;
+    dsLine(m.mx(px) - aw, py + sN * aw * 0.9, m.mx(px) + aw, py - sN * aw * 0.9,
+      C.verm, a, 2.6);
+    ds5AI(m.mx(px), py, Math.min(16 * fx(), g.h * 0.20), a);
+    /* 霧は少しずつ晴れる */
+    ds5Fog(g, a, m.mx(px), py - g.h * 0.06, 0.88 - 0.74 * clamp(p, 0, 1));
+    if (p > 0.72) {
+      var ca = a * dsCue(p, 0.72, 0.92);
+      dsChip(W / 2, g.y + dsAs() * 1.6, Math.min(g.w * 0.94, 330), dsVal() * 2.1,
+        '傾き 0 ＝ 誤差最小！学習完了', { alpha: ca, color: '#2E7D4F', size: dsNote() });
+    }
+    text('足元の傾きだけを頼りに一歩ずつ', W / 2, g.y - dsAs() * 0.8,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: g.w });
+  }
+
+  var DS5_TRACKS = null;
+  function ds5Tracks() {
+    if (DS5_TRACKS) return DS5_TRACKS;
+    var small = [], big = [], good = [], i, x, v, sl;
+    x = 0.14;
+    for (i = 0; i < 26; i++) { small.push(x); x += 0.006; }
+    x = 0.16; v = 0.34;
+    for (i = 0; i < 26; i++) {
+      big.push(x);
+      x += v;
+      if (x > 0.92) { x = 0.92; v = -Math.abs(v); }
+      if (x < 0.08) { x = 0.08; v = Math.abs(v); }
+    }
+    x = 0.16;
+    for (i = 0; i < 26; i++) {
+      good.push(x);
+      sl = ds5Slope(x);
+      x = clamp(x - sl * 0.10, 0.02, 0.98);
+    }
+    DS5_TRACKS = { small: small, big: big, good: good };
+    return DS5_TRACKS;
+  }
+
+  /* 3 つのミニ谷（歩幅の比較）。top はパネル上端をそのまま受け取る */
+  function ds5MiniValley(x0, top, w, h, track, label, ok, a, idx) {
+    dsPanel(x0, top, w, h, a, { r: 10 });
+    dsLine(x0 + 6, top + h - 6, x0 + w - 6, top + h - 6, 'rgba(34,34,34,.20)', a, 1);
+    var mx = function (x) { return x0 + 8 + (w - 16) * clamp(x, 0, 1); };
+    var my = function (e) {
+      var base = top + h - 8;
+      return base - (1 - clamp((e - 0.88) / 0.58, 0, 1)) * (h - 14) * 0.92;
+    };
+    dsPlot(ds5Err, 0.05, 0.95, 40, mx, my, 'rgba(43,91,132,.55)', a, 1.6);
+    var t = (S.now / 1000 + idx * 0.7) % 4.4;
+    var n = Math.min(track.length - 1, Math.floor(t / 4.4 * track.length));
+    var bx = mx(track[n]), byv = my(ds5Err(track[n]));
+    dsDot(bx, byv, 3.6 * fx(), ok ? '#2E7D4F' : C.verm, a);
+    text(label, x0 + w / 2, top + dsAs() * 0.95,
+      { size: dsAs(), color: ok ? '#2E7D4F' : C.verm, weight: 700, alpha: a, maxWidth: w - 8 });
+    text(ok ? '✓ 傾き 0 へ着地' : '✕ ' + (idx === 0 ? 'たどり着けない' : '飛び越えて暴走'),
+      x0 + w / 2, top + h - dsAs() * 0.9,
+      { size: dsAs(), color: ok ? '#2E7D4F' : C.light, weight: 600, alpha: a, maxWidth: w - 8 });
+  }
+
+  function ds5DrawStep(a) {
+    var g = ds5Geo(), pad = dsPad();
+    var narrow = g.narrow;
+    var tr = ds5Tracks();
+    var top = pad + (narrow ? 22 : 30);
+    text('一歩の大きさ（歩幅）の決め方', W / 2, top,
+      { size: dsTtl() * (narrow ? 0.86 : 0.95), color: C.ink, weight: 700, alpha: a, maxWidth: W - pad * 2 });
+    var gap = narrow ? 6 : 14;
+    var cols = 3;
+    var cw = (W - pad * 2 - gap * (cols - 1)) / cols;
+    var panelTop = top + dsAs() * 1.9;
+    var panelH = H - pad - panelTop;
+    var i;
+    var labels = narrow ? ['小', '大', '最適'] : ['歩幅が小さすぎ', '歩幅が大きすぎ', 'ちょうどいい'];
+    var tracks = [tr.small, tr.big, tr.good];
+    for (i = 0; i < cols; i++) {
+      ds5MiniValley(pad + (cw + gap) * i, panelTop, cw, panelH, tracks[i], labels[i], i === 2, a, i);
+    }
+  }
+
+  /* ================================================================== */
+  /* Scene 6：変わり続ける世界を読むレンズ（まとめ）                      */
+  /* ================================================================== */
+  function ds6CurveIcon(cx, cy, s, a, prog) {
+    if (a <= 0.01) return;
+    var mx = function (t) { return cx + (t - 0.5) * s * 2.0; };
+    var my = function (v) { return cy + s * 0.9 - v * s * 1.8; };
+    dsPlot(function (t) { return 0.28 + 0.9 * (t - 0.5) * (t - 0.5) * 1.1; }, 0, 1, 40,
+      mx, my, C.indigo, a, 2.4);
+    /* 接線（傾き） */
+    var tx = 0.5 + 0.28 * (prog - 0.5) * 2;
+    var tv = 0.28 + 0.9 * (tx - 0.5) * (tx - 0.5) * 1.1;
+    var sl = 0.9 * 1.1 * 2 * (tx - 0.5);
+    var kY = (my(0) - my(1)), kX = (mx(1) - mx(0));
+    var tanA = -sl * kY / kX;
+    dsLine(mx(tx) - s * 0.8, my(tv) - tanA * s * 0.8,
+      mx(tx) + s * 0.8, my(tv) + tanA * s * 0.8, C.verm, a, 2.4);
+    dsDot(mx(tx), my(tv), 4 * fx(), C.verm, a);
+  }
+
+  function ds6Cards(a, p) {
+    var pad = dsPad(), narrow = dsNarrow();
+    var cards = [
+      { t: '流行ピークの先読み', s: '傾きが緩む＝もうすぐ頂上', c: C.verm },
+      { t: 'ロケット・ドローンの姿勢制御', s: '勢いを読んで早めにブレーキ', c: C.indigo },
+      { t: '一番得する値段＝最大利益', s: '傾き 0 の場所がベスト', c: '#C98A2E' },
+      { t: 'AI の学習：誤差最小の谷底', s: '傾き 0 へ一歩ずつ下る', c: '#2E7D4F' }
+    ];
+    var i, box;
+    if (narrow) {
+      var top = H * 0.34;
+      var gap = 6;
+      var cw = (W - pad * 2 - gap) / 2;
+      var chh = (H - pad - top - gap) / 2;
+      ds6CurveIcon(W / 2, H * 0.16, Math.min(W * 0.11, H * 0.10), a, p);
+      text('傾き ＝ その瞬間の勢い', W / 2, H * 0.28,
+        { size: dsNote(), color: C.ink, weight: 700, alpha: a, maxWidth: W - pad * 2 });
+      for (i = 0; i < 4; i++) {
+        box = {
+          x: pad + (cw + gap) * (i % 2), y: top + (chh + gap) * Math.floor(i / 2),
+          w: cw, h: chh
+        };
+        ds6Card(box, cards[i], a * dsCue(p, 0.1 + i * 0.14, 0.28 + i * 0.14), true);
+      }
+      return;
+    }
+    var lx = pad, ly = pad + 24, lwid = (W - pad * 2) * 0.30, lh = H - pad * 2 - 8;
+    dsPanel(lx, ly, lwid, lh, a, { r: 14 });
+    ds6CurveIcon(lx + lwid / 2, ly + lh * 0.38, Math.min(lwid * 0.32, lh * 0.16), a, p);
+    text('微分 ＝ その瞬間の傾き', lx + lwid / 2, ly + lh * 0.72,
+      { size: dsVal(), color: C.ink, weight: 700, alpha: a, maxWidth: lwid - 14 });
+    text('変化の勢いを読むレンズ', lx + lwid / 2, ly + lh * 0.84,
+      { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: lwid - 14 });
+    var gx = lx + lwid + (W < 900 ? 14 : 22);
+    var gw = W - pad - gx;
+    var gapP = 12;
+    var cw2 = (gw - gapP) / 2;
+    var ch2 = (lh - gapP) / 2;
+    for (i = 0; i < 4; i++) {
+      box = {
+        x: gx + (cw2 + gapP) * (i % 2), y: ly + (ch2 + gapP) * Math.floor(i / 2),
+        w: cw2, h: ch2
+      };
+      ds6Card(box, cards[i], a * dsCue(p, 0.08 + i * 0.16, 0.26 + i * 0.16), false);
+      dsLine(lx + lwid, ly + lh * 0.5, box.x, box.y + box.h / 2,
+        'rgba(34,34,34,.18)', a * 0.7, 1, [4, 5]);
+    }
+  }
+
+  function ds6Card(box, data, a, narrow) {
+    if (a <= 0.02) return;
+    dsPanel(box.x, box.y, box.w, box.h, a, { r: 12 });
+    dsLine(box.x + 6, box.y + 8, box.x + 6, box.y + box.h - 8, data.c, a * 0.7, 2.6);
+    var tx = box.x + (narrow ? 12 : 16);
+    text(data.t, tx, box.y + box.h * (narrow ? 0.36 : 0.42), {
+      size: dsNote() * (narrow ? 0.92 : 1.05), color: C.ink, weight: 700, alpha: a,
+      align: 'left', maxWidth: box.w - (narrow ? 18 : 26)
+    });
+    text(data.s, tx, box.y + box.h * (narrow ? 0.70 : 0.60), {
+      size: dsAs() * (narrow ? 0.95 : 1), color: C.light, weight: 600, alpha: a,
+      align: 'left', maxWidth: box.w - (narrow ? 18 : 26)
+    });
+  }
+
+  /* ================================================================== */
+  /* フレーム描画                                                        */
   /* ================================================================== */
   function dsDrawFrame() {
-    /* 描くのは「いま表示しているステップのシーン」だけ。
-       シーン切替はテンプレート側のクロスフェードが受け持つ */
-    var st = STEPS[idx];
-    var sc = st ? st.scene : 0;
-    if (sc === 1) {
-      if (S.ds1A > 0.01) ds1Draw(S.ds1A);
-    } else if (sc === 2) {
-      ds2Draw(S.s3A, S.s5A);
-    } else if (sc === 3) {
-      if (S.s4A > 0.01) ds3Draw(S.s4A);
-    } else if (sc === 4) {
-      if (S.s5A > 0.01) ds4Draw(S.s5A);
-    } else if (sc === 5) {
-      if (S.ds5A > 0.01) ds5Draw(S.ds5A);
-    }
+    if (S.ds1A > 0.01) { ctx.save(); ctx.globalAlpha = 1; dsScene1(S.ds1A); ctx.restore(); }
+    if (S.ds2A > 0.01) { ctx.save(); ctx.globalAlpha = 1; dsScene2(S.ds2A); ctx.restore(); }
+    if (S.ds3A > 0.01) { ctx.save(); ctx.globalAlpha = 1; dsScene3(S.ds3A); ctx.restore(); }
+    if (S.ds4A > 0.01) { ctx.save(); ctx.globalAlpha = 1; dsScene4(S.ds4A); ctx.restore(); }
+    if (S.ds5A > 0.01) { ctx.save(); ctx.globalAlpha = 1; dsScene5(S.ds5A); ctx.restore(); }
+    if (S.ds6A > 0.01) { ctx.save(); ctx.globalAlpha = 1; dsScene6(S.ds6A); ctx.restore(); }
+  }
+
+  function dsScene1(a) {
+    var step = S.ds1Step, p = S.ds1P;
+    if (step === 0) ds1DrawHook(a, p);
+    else if (step === 1) ds1DrawGraph(a, 2, { title: '2 秒間の平均スピード＝2 点を結ぶ線の傾き' });
+    else if (step === 2) {
+      var HS = [2, 1, 0.5, 0.1, 0.01];
+      var k = p * (HS.length - 1);
+      var i = Math.floor(k), fr = k - i;
+      if (i >= HS.length - 1) i = HS.length - 2;
+      var h = HS[i] + (HS[i + 1] - HS[i]) * easeInOutCubic(clamp(fr, 0, 1));
+      ds1DrawGraph(a, h, {
+        title: '測る幅を縮めると、割線は接線へ',
+        showTangent: p > 0.6,
+        caption: '測る幅 h = ' + (h >= 1 ? dsFmt(h, 0) : dsFmt(h, 2)) + ' 秒'
+      });
+    } else ds1DrawZoom(a, p);
+  }
+
+  function dsScene2(a) {
+    ds2Draw(a, S.ds2Step, S.ds2P);
+  }
+
+  function dsScene3(a) {
+    var step = S.ds3Step, p = S.ds3P;
+    if (step === 0) ds3DrawWobble(a, p);
+    else if (step === 1) ds3DrawBrake(a, p);
+    else ds3DrawPlay(a, p);
+  }
+
+  function dsScene4(a) {
+    var step = S.ds4Step, p = S.ds4P;
+    if (step === 0) ds4DrawHill(a, p);
+    else if (step === 1) ds4DrawZero(a, p);
+    else ds4DrawPlay(a);
+  }
+
+  function dsScene5(a) {
+    var step = S.ds5Step, p = S.ds5P;
+    if (step === 0) ds5DrawFog(a, p);
+    else if (step === 1) ds5DrawDown(a, p);
+    else ds5DrawStep(a);
+  }
+
+  function dsScene6(a) {
+    ds6Cards(a, S.ds6P);
   }
 
   /* ================================================================== */
-  /* 体験（スライダー）                                                   */
+  /* 体験（スライダー）とミッション                                      */
   /* ================================================================== */
-  function dsReadoutG() {
-    var g = S.s3G;
-    var txt = '重力 ' + g.toFixed(1) + ' ／ 最高 ' + s3Peak(g).toFixed(2) +
-      ' m ／ 滞空 ' + s3Air(g).toFixed(2) + ' 秒';
-    if (readoutEl && readoutEl.textContent !== txt) readoutEl.textContent = txt;
-    if (gValue && gValue.textContent !== g.toFixed(1)) gValue.textContent = g.toFixed(1);
-    if (readoutEl && readoutEl.style) readoutEl.style.color = '';
+  function dsSetKd(v) {
+    S.ds3Kd = clamp(Math.round(v * 10) / 10, 0, 2);
+    S.ds3T0 = S.now; /* スライダー変更で t = 0 から再生し直す */
+  }
+  function dsRockOut() {
+    if (!readoutEl) return;
+    var kd = clamp(S.ds3Kd, 0, 2);
+    var st = ds3State(kd);
+    var want = '微分のブレーキ力 ' + kd.toFixed(1) + ' ／ ' + st.txt;
+    if (readoutEl.textContent !== want) readoutEl.textContent = want;
+  }
+  function dsRockText() {
+    var kd = clamp(S.ds3Kd, 0, 2);
+    return 'kd ' + kd.toFixed(1) + ' ／ ' + ds3State(kd).txt;
   }
 
-  function dsReadoutP() {
-    var x = S.s4X;
-    var m = Math.round(s4Slope(x));
-    var txt = '値段 ' + Math.round(x) + ' 円 ／ 利益 ' + Math.round(s4Profit(x)) +
-      ' 円 ／ 傾き ' + (m > 0 ? '+' : '') + m;
-    if (readoutEl && readoutEl.textContent !== txt) readoutEl.textContent = txt;
-    if (nValue && nValue.textContent !== String(Math.round(x))) {
-      nValue.textContent = String(Math.round(x));
-    }
-    if (readoutEl && readoutEl.style) {
-      readoutEl.style.color = (Math.abs(x - S4_TOP_X) <= 1) ? C.verm : '';
-    }
+  function dsSetPrice(v) {
+    S.dsPrice = clamp(Math.round(v), 60, 180);
+  }
+  function dsPriceOut() {
+    if (!readoutEl) return;
+    var x = clamp(S.dsPrice, 60, 180);
+    var want = '値段 ' + Math.round(x) + ' 円 ／ 傾き ' + dsFmt(ds4Slope(x), 1) +
+      ' ／ 利益 ' + Math.round(ds4P(x)) + ' 万円' +
+      (Math.abs(x - 120) <= 2 ? ' ／ ★ 傾き 0・最大利益！' : '');
+    if (readoutEl.textContent !== want) readoutEl.textContent = want;
+  }
+  function dsPriceText() {
+    var x = clamp(S.dsPrice, 60, 180);
+    return Math.round(x) + ' 円（傾き ' + dsFmt(ds4Slope(x), 1) + '）';
   }
 
   var DS_PROMPTS = {
-    ds_g: {
-      title: '重力を変えてみよう',
-      hint: '重力を小さくすると高く長く、大きくすると低く短く跳びます。高さのグラフと速さのグラフが同時に変わるのを見てみましょう。',
+    ds_rocket: {
+      title: '微分のブレーキ力を調整しよう',
+      hint: 'スライダー（または ← → キー）で「勢いを読むブレーキ（微分の効き具合）」を変えます。0 だと風のあと左右にグラグラ揺れ続け、ちょうどいい強さ（0.8〜1.4）にすると一発でピタッと止まります。',
       slider: {
-        box: stageGravity, range: gRange, labelEl: gLabel, labelText: '重力（下向き）',
-        min: S3_G_MIN, max: S3_G_MAX, step: 0.1,
-        get: function () { return S.s3G; },
-        set: function (v) { S.s3G = clamp(v, S3_G_MIN, S3_G_MAX); },
+        box: stageSlider, range: nRange, labelEl: nLabel, labelText: '微分のブレーキ力',
+        min: 0, max: 2, step: 0.1,
+        get: function () { return clamp(S.ds3Kd, 0, 2); },
+        set: function (v) { dsSetKd(v); },
         format: function (v) { return v.toFixed(1); },
-        valueText: function () {
-          return '重力 ' + S.s3G.toFixed(1) + '、最高 ' + s3Peak(S.s3G).toFixed(2) +
-            'メートル、滞空 ' + s3Air(S.s3G).toFixed(2) + '秒';
-        }
+        valueText: function () { return dsRockText(); }
       },
-      onShow: function () { if (gValue) gValue.textContent = S.s3G.toFixed(1); },
-      readout: function () { dsReadoutG(); }
+      onShow: function () {
+        if (nValue) nValue.textContent = clamp(S.ds3Kd, 0, 2).toFixed(1);
+      },
+      readout: function () { dsRockOut(); }
     },
-    ds_p: {
-      title: '値段を動かしてみよう',
-      hint: 'スライダー（または ← → キー）で値段を動かすと、山の上の点と接線が動きます。接線が水平（傾き 0）になる場所が、一番もうかる値段です。',
+    ds_price: {
+      title: '値段を動かして頂上を探そう',
+      hint: 'スライダー（または ← → キー）で商品の値段を動かすと、山の上の点と接線が動きます。接線がぴったり水平（傾き 0）になる場所が、一番もうかる値段です。',
       slider: {
         box: stageSlider, range: nRange, labelEl: nLabel, labelText: '値段（円）',
-        min: S4_X_MIN, max: S4_X_MAX, step: 1,
-        get: function () { return S.s4X; },
-        set: function (v) {
-          S.s4X = clamp(Math.round(v), S4_X_MIN, S4_X_MAX);
-          S.s4Here = (Math.abs(S.s4X - S4_TOP_X) <= 1) ? 1 : 0;
-          S.s4Tan = 1; S.s4Info = 1; S.s4Apex = 1; S.s4Curve = 1; S.s4Ends = 1;
-        },
+        min: 60, max: 180, step: 1,
+        get: function () { return clamp(S.dsPrice, 60, 180); },
+        set: function (v) { dsSetPrice(v); },
         format: function (v) { return String(Math.round(v)); },
-        valueText: function () {
-          return '値段 ' + Math.round(S.s4X) + '円、利益 ' + Math.round(s4Profit(S.s4X)) +
-            '円、傾き ' + Math.round(s4Slope(S.s4X));
-        }
+        valueText: function () { return dsPriceText(); }
       },
-      onShow: function () { if (nValue) nValue.textContent = String(Math.round(S.s4X)); },
-      readout: function () { dsReadoutP(); }
+      onShow: function () {
+        if (nValue) nValue.textContent = String(Math.round(clamp(S.dsPrice, 60, 180)));
+      },
+      readout: function () { dsPriceOut(); }
+    }
+  };
+
+  var DS_MISSION_GOALS = {
+    ds_rocket: {
+      goal: 'お題：微分のブレーキ力を調整して、風を受けても 1 回でピタッと止まる強さを見つけよう',
+      clearText: 'クリア！勢い（微分）を読むから、一発でピタッと止まる！',
+      check: function (v) { return v >= 0.8 && v <= 1.4; }
+    },
+    ds_price: {
+      goal: 'お題：値段を動かして、接線の傾きがぴったり 0 になる一番お得な値段を見つけよう',
+      clearText: 'クリア！傾き 0 の頂点が、一番利益が大きい値段！',
+      check: function (v) { return Math.abs(v - 120) <= 2; }
     }
   };
 
   /* ================================================================== */
-  /* 14ステップ（DESIGN.md §4 の id / scene / dur / speech をそのまま）    */
+  /* 高校数学メモ（6 シーン）                                            */
+  /* ================================================================== */
+  var DS_MATH_NOTES = {
+    1: {
+      title: '微分係数＝接線の傾き',
+      eqs: 'f′(a) = lim(h→0) { f(a+h) − f(a) } / h',
+      body: '測る幅 h を 0 に近づけたときの平均変化率の行き先が微分係数。グラフでは点 P における接線の傾きになります。'
+    },
+    2: {
+      title: '増減と極大（ピークの先読み）',
+      eqs: 'f′(x) > 0 → 増加 ／ f′(x) = 0 → 極値の候補 ／ f′(x) < 0 → 減少',
+      body: '傾きの符号を追えば、まだ増えていても「勢いが緩んだ＝まもなくピーク」と先読みできます。'
+    },
+    3: {
+      title: '変化の勢いを使った制御',
+      eqs: 'θ″ = −kθ − cθ′ （c が「微分のブレーキ」）',
+      body: '角度 θ だけでなく角速度 θ′（＝微分）も使って逆向きの力を調整すると、振動せず一発で目標の姿勢に収まります。'
+    },
+    4: {
+      title: '最大・最小を求める',
+      eqs: '利益 P(x) = 120 − (x − 120)² / 50 → P′(x) = −(x − 120) / 25',
+      body: 'P′(x) = 0 となる x = 120 が利益最大の値段。上り（＋）から下り（−）に変わる点が山の頂上です。'
+    },
+    5: {
+      title: '勾配降下法（AI の学習）',
+      eqs: 'x_{n+1} = x_n − η · f′(x_n)',
+      body: '足元の傾き f′(x) の逆向きに、歩幅 η だけ進む。傾きが 0 になった場所が誤差最小の谷底です。'
+    },
+    6: {
+      title: '傾きと傾きゼロのまとめ',
+      eqs: '「今の勢い」＝ f′(x) ／ 「山頂・谷底」＝ f′(x) = 0',
+      body: '流行のピーク、ロケットの姿勢、利益最大の値段、AI の誤差最小。すべて同じ 1 つのレンズで読み解けます。'
+    }
+  };
+
+  /* ================================================================== */
+  /* 16 ステップ                                                         */
   /* ================================================================== */
   var STEPS_DIFF_STD = [
-    /* ---- Scene 1：微分ってざっくり何？ ---- */
+    /* ---- Scene 1：止まった一瞬の「スピード」をどう測る？ ---- */
     {
-      id: 'ds1-def', unit: 'diff_std', scene: 1, dur: 9500, voiceAt: 0.25,
-      speech: '微分は、ざっくり言うと「その瞬間の変化の勢い」を知るための道具です。グラフで見ると、曲線にそっと触れる線、接線の傾きを表しています。',
-      enter: function () { ds1Enter(0); },
-      tick: function (p, ms) { ds1Tick(0, ms); }
+      id: 'ds1-hook', unit: 'diff_std', scene: 1, dur: 17000, voiceAt: 0.25,
+      speech: '走っている車をカメラでパシャッと写真に撮ったとしましょう。写真の中の車はピタッと止まっています。時間もゼロ、進んだ距離もゼロ。なのに、車のスピードメーターは「いま時速四十キロ」とはっきり指しています。時間がゼロの「この一瞬」のスピードって、いったいどうやって測っているんでしょう。',
+      enter: function () { dsEnter(1, 0); },
+      tick: function (p, ms) { dsTick(1, 0, ms, p); }
     },
     {
-      id: 'ds1-speed', unit: 'diff_std', scene: 1, dur: 9500, voiceAt: 0.25,
-      speech: 'たとえば時間と距離のグラフなら、その瞬間の距離の変化の勢い、つまり「今のスピード」になります。坂が急なら速く、平らなら止まっていることが一目で分かります。',
-      enter: function () { ds1Enter(1); },
-      tick: function (p, ms) { ds1Tick(1, ms); }
+      id: 'ds1-avg', unit: 'diff_std', scene: 1, dur: 19000, voiceAt: 0.25,
+      speech: '時間ゼロでは割り算ができないので、まずは「いま」から「二秒後」までに進んだ距離を、二秒で割ってみましょう。時間と距離のグラフに描くと、二つの点をまっすぐ結んだ線の「傾き」が、その二秒間の平均スピードを表します。坂が急なら速く、ゆるやかなら遅い、というわけです。',
+      enter: function () { dsEnter(1, 1); },
+      tick: function (p, ms) { dsTick(1, 1, ms, p); }
     },
     {
-      id: 'ds1-bridge', unit: 'diff_std', scene: 1, dur: 7500, voiceAt: 0.25,
-      speech: '計算の仕方を詳しく知らなくても大丈夫。「グラフの傾きイコール今の変化の勢い」とだけ知っていれば、微分が世の中でどう役立つかが見えてきます。',
-      enter: function () { ds1Enter(2); },
-      tick: function (p, ms) { ds1Tick(2, ms); }
-    },
-    /* ---- Scene 2：ゲームとロケットの「動き」を操る ---- */
-    {
-      id: 'ds2-jump', unit: 'diff_std', scene: 2, dur: 8500, voiceAt: 0.25,
-      speech: 'ゲームのキャラがジャンプするとき、高さのグラフの傾きが「上下のスピード」です。上るときはプラス、てっぺんでゼロ、落ちるときはマイナスに変わります。',
-      enter: function () { ds2Enter(0); },
-      tick: function (p, ms) { ds2Tick(0, ms); }
+      id: 'ds1-shrink', unit: 'diff_std', scene: 1, dur: 24000, voiceAt: 0.25,
+      speech: 'でも車はどんどん加速しているので、二秒間の平均だと大ざっぱすぎますよね。そこで測る時間を、一秒、〇・五秒、〇・一秒、〇・〇一秒と、点 Q を P へギュッと近づけていきます。すると二点を結んでいた線は、曲線にそっと触れる一本の線、「接線」にピタッと重なります。ごく短い時間での変化の勢いを「グラフの傾き」として読み取ること。これが微分の正体です。',
+      enter: function () { dsEnter(1, 2); },
+      tick: function (p, ms) { dsTick(1, 2, ms, p); }
     },
     {
-      id: 'ds2-gravity', unit: 'diff_std', scene: 2, dur: 8500, voiceAt: 0.25,
-      speech: 'プログラムは、この「変化の勢い」を重力で少しずつ減らしながら次の高さを計算しています。だから自然な放物線に見えるんです。',
-      enter: function () { ds2Enter(1); },
-      tick: function (p, ms) { ds2Tick(1, ms); }
+      id: 'ds1-zoom', unit: 'diff_std', scene: 1, dur: 15000, voiceAt: 0.25,
+      speech: '曲がった曲線の点 P を、虫眼鏡でぐぐっと拡大してみてください。どんなに急なカーブでも、すごく近くまで寄ってみると、まるでまっすぐな直線のように見えてきます。そのまっすぐな線の傾きこそが、「まさにこの一瞬のスピード」なんです。',
+      enter: function () { dsEnter(1, 3); },
+      tick: function (p, ms) { dsTick(1, 3, ms, p); }
+    },
+    /* ---- Scene 2：流行や感染症の「ピーク」を先読みする ---- */
+    {
+      id: 'ds2-trend', unit: 'diff_std', scene: 2, dur: 21000, voiceAt: 0.25,
+      speech: 'この「いまの変化の勢い＝傾き」を読む力は、ニュースのグラフを見るときにも大活躍します。たとえば、インフルエンザなどの流行グラフを思い浮かべてください。「今日の感染者数」というグラフの高さだけ見ていると、「今日も昨日より増えた！まだどんどん広がるのかな」と不安になりますよね。でも見るべきなのは高さだけでなく、グラフの「傾き」――つまり一日あたりどれくらいの勢いで増えているかなんです。',
+      enter: function () { dsEnter(2, 0); },
+      tick: function (p, ms) { dsTick(2, 0, ms, p); }
     },
     {
-      id: 'ds2-play', unit: 'diff_std', scene: 2, dur: 6000, voiceAt: 0.25,
-      interactive: true, interactiveKind: 'ds_g',
-      speech: '重力を変えて、ジャンプの形とスピードの変化がどう連動するか試してみましょう。',
-      enter: function () { ds2Enter(2); },
-      tick: function (p, ms) { ds2Tick(2, ms); }
+      id: 'ds2-peak', unit: 'diff_std', scene: 2, dur: 23000, voiceAt: 0.25,
+      speech: '流行の初めは、接線が急な上り坂になって一気に増えます。ところが途中から、人数はまだ増え続けているのに、接線の傾きがだんだんゆるやかになってきます。これこそ「増える勢いが落ちてきた。もうすぐ頭打ちだ！」という大事なサインです。そして接線がぴったり水平、つまり傾きがゼロになった瞬間が流行のピーク。そこを過ぎると傾きがマイナスに変わり、減少へ向かいます。微分で傾きを追うから、病院も社会もピークを先読みして備えられるんです。',
+      enter: function () { dsEnter(2, 1); },
+      tick: function (p, ms) { dsTick(2, 1, ms, p); }
+    },
+    /* ---- Scene 3：風で倒れないロケットの秘密――「勢い」の制御 ---- */
+    {
+      id: 'ds3-wobble', unit: 'diff_std', scene: 3, dur: 22000, voiceAt: 0.25,
+      speech: '「今の勢い（微分）」を読むと、機械をピタッと操ることもできます。空へ飛び立つロケットや、空中で静止するドローンを想像してみてください。横風でロケットが右へ傾いたとします。もしコンピュータが「いま右へ傾いている」という角度だけを見て左へ逆噴射し続けたらどうなるでしょう。まっすぐ立った瞬間にも左向きの勢いが余ってしまい、今度は反対側へグラッと倒れすぎて、左右に揺れ続けて墜落してしまうんです。',
+      enter: function () { dsEnter(3, 0); },
+      tick: function (p, ms) { dsTick(3, 0, ms, p); }
     },
     {
-      id: 'ds2-rocket', unit: 'diff_std', scene: 2, dur: 11500, voiceAt: 0.25,
-      speech: 'ロケットの姿勢制御も同じです。風で傾いたとき、今の角度だけを見て噴射すると、勢いが余って反対側へ倒れすぎてしまいます。そこで「どれくらい勢いよく倒れつつあるか」という変化の勢いも読んで早めにブレーキをかけるから、ピタッと立て直せるんです。',
-      enter: function () { ds2Enter(3); },
-      tick: function (p, ms) { ds2Tick(3, ms); }
-    },
-    /* ---- Scene 3：いちばん得する「てっぺん」を探す ---- */
-    {
-      id: 'ds3-hill', unit: 'diff_std', scene: 3, dur: 9000, voiceAt: 0.25,
-      speech: '商品の値段を決めるとき、安すぎると儲けが少なく、高すぎると売れません。値段と利益をグラフにすると、山のような形になります。',
-      enter: function () { ds3Enter(0); },
-      tick: function (p, ms) { ds3Tick(0, ms); }
+      id: 'ds3-brake', unit: 'diff_std', scene: 3, dur: 22000, voiceAt: 0.25,
+      speech: 'そこでコンピュータは、今の角度だけでなく、微分を使って「いまどれくらいの勢いで動きつつあるか」も毎瞬間読み取ります。まっすぐへ戻る勢いが強すぎると思ったら、直立する少し手前で早めに逆噴射を弱めてブレーキをかけるんです。この「変化の勢いを読むブレーキ」のおかげで、ロケットは強風の中でもピタッとまっすぐ立て直せます。ドローンの空中静止や車の自動運転のハンドル操作も、同じ微分の仕組みで動いています。',
+      enter: function () { dsEnter(3, 1); },
+      tick: function (p, ms) { dsTick(3, 1, ms, p); }
     },
     {
-      id: 'ds3-zero', unit: 'diff_std', scene: 3, dur: 8500, voiceAt: 0.25,
-      speech: '利益が一番高い山のてっぺんでは、接線がぴったり水平、つまり傾きがゼロになります。「変化の勢いがゼロの場所」を探せば、一番得する答えが見つかるんです。',
-      enter: function () { ds3Enter(1); },
-      tick: function (p, ms) { ds3Tick(1, ms); }
+      id: 'ds3-play', unit: 'diff_std', scene: 3, dur: 16000, voiceAt: 0.25,
+      interactive: true, interactiveKind: 'ds_rocket',
+      speech: 'スライダーで「勢いを読むブレーキ（微分の効き具合）」の強さを変えてみましょう。ゼロだと風が吹いたあと左右にグラグラ揺れ続けますが、ちょうどいい強さにすると、一発でピタッとまっすぐ止まりますよ。',
+      enter: function () { dsEnter(3, 2); },
+      tick: function (p, ms) { dsTick(3, 2, ms, p); }
+    },
+    /* ---- Scene 4：「一番得する答え」を一発で見つける ---- */
+    {
+      id: 'ds4-hill', unit: 'diff_std', scene: 4, dur: 16000, voiceAt: 0.25,
+      speech: '微分は動きを操るだけでなく、「一番得するベストな答え」を一発で探す道具にもなります。たとえば商品の値段を決めるとき、安すぎると一個あたりの儲けが少なく、高すぎると今度は売れなくなります。値段と利益をグラフにすると、真ん中がふくらんだ山のような形になります。',
+      enter: function () { dsEnter(4, 0); },
+      tick: function (p, ms) { dsTick(4, 0, ms, p); }
     },
     {
-      id: 'ds3-play', unit: 'diff_std', scene: 3, dur: 6000, voiceAt: 0.25,
-      interactive: true, interactiveKind: 'ds_p',
-      speech: '値段を動かして、接線が水平になり利益が最大になる場所を探してみましょう。',
-      enter: function () { ds3Enter(2); },
-      tick: function (p, ms) { ds3Tick(2, ms); }
-    },
-    /* ---- Scene 4：AIが間違いを減らして賢くなる ---- */
-    {
-      id: 'ds4-fog', unit: 'diff_std', scene: 4, dur: 10500, voiceAt: 0.25,
-      speech: '画像を見分けるようなAIには何億もの設定ツマミがあり、ツマミを動かすと「答えの間違いの大きさ」が変わります。本当は間違いが一番小さい谷底を探したいのですが、ツマミが多すぎて全体の地形が霧で見えません。',
-      enter: function () { ds4Enter(0); },
-      tick: function (p, ms) { ds4Tick(0, ms); }
+      id: 'ds4-zero', unit: 'diff_std', scene: 4, dur: 19000, voiceAt: 0.25,
+      speech: 'すべての値段を一円ずつ試して調べるのは大変ですよね。でもさっきの流行のピークと同じように、山のグラフをよく見てください。上り坂では接線の傾きはプラス、下り坂ではマイナス。そして利益が一番高い山のてっぺんだけは、接線がぴったり水平、つまり「傾きがゼロ」になるんです。「傾きがゼロになる場所」を探せば、一番得する答えが一発で見つかります。',
+      enter: function () { dsEnter(4, 1); },
+      tick: function (p, ms) { dsTick(4, 1, ms, p); }
     },
     {
-      id: 'ds4-down', unit: 'diff_std', scene: 4, dur: 10000, voiceAt: 0.25,
-      speech: 'そこでAIは、霧の中で山を下るように「足元の傾き」だけを頼りに、間違いが減る向きへ一歩ずつ下りていきます。傾きを読むことが、AIが賢くなる仕組みそのものなんです。',
-      enter: function () { ds4Enter(1); },
-      tick: function (p, ms) { ds4Tick(1, ms); }
+      id: 'ds4-play', unit: 'diff_std', scene: 4, dur: 14000, voiceAt: 0.25,
+      interactive: true, interactiveKind: 'ds_price',
+      speech: 'スライダーで商品の値段を左右に動かして、接線がぴったり水平――つまり傾きがゼロになって利益が最大になる場所を探してみましょう。',
+      enter: function () { dsEnter(4, 2); },
+      tick: function (p, ms) { dsTick(4, 2, ms, p); }
     },
-    /* ---- Scene 5：まとめ：変化の勢いを読むレンズ ---- */
+    /* ---- Scene 5：霧の中で AI が賢くなる仕組み ---- */
     {
-      id: 'ds5-recap', unit: 'diff_std', scene: 5, dur: 9500, voiceAt: 0.25,
-      speech: '動きを操ることも、一番得する場所を探すことも、AIが賢くなることも。すべて「その瞬間の変化の勢い、つまり傾き」を知る微分の力でした。',
-      enter: function () { ds5Enter(0); },
-      tick: function (p, ms) { ds5Tick(0, ms); }
+      id: 'ds5-fog', unit: 'diff_std', scene: 5, dur: 21000, voiceAt: 0.25,
+      speech: '最後に、最先端の AI が賢くなる仕組みをのぞいてみましょう。画像を見分けたり文章を作ったりする AI の中には、何億個もの設定ツマミが入っています。ツマミを動かすと「答えの間違いの大きさ」、つまり誤差が変わります。本当は誤差が一番小さい「一番低い谷底」を探したいのですが、ツマミが多すぎて全体の地形は濃い霧に包まれて見えません。',
+      enter: function () { dsEnter(5, 0); },
+      tick: function (p, ms) { dsTick(5, 0, ms, p); }
     },
     {
-      id: 'ds5-close', unit: 'diff_std', scene: 5, dur: 8000, voiceAt: 0.25,
-      speech: '詳しい計算の仕方はこれから学べば大丈夫。微分は、変わり続ける世界を読み解くための強力なレンズです。',
-      enter: function () { ds5Enter(1); },
-      tick: function (p, ms) { ds5Tick(1, ms); }
+      id: 'ds5-down', unit: 'diff_std', scene: 5, dur: 24000, voiceAt: 0.25,
+      speech: 'そこで AI が使うのが微分です。霧の中で山を下るように、全体が見えなくても、いま立っている場所の「足元の傾き」だけは微分で測れます。右下がりなら右へ一歩、左下がりなら左へ一歩。誤差が減る下り坂の向きへ何万回も一歩ずつ降り続け、ついに足元の傾きがぴったりゼロ――真っ平らになったとき、「ここが一番低い谷底だ！」とわかるんです。これが、AI が学習して賢くなる仕組みそのものなんです。',
+      enter: function () { dsEnter(5, 1); },
+      tick: function (p, ms) { dsTick(5, 1, ms, p); }
+    },
+    {
+      id: 'ds5-step', unit: 'diff_std', scene: 5, dur: 21000, voiceAt: 0.25,
+      speech: '実はここで、もう一つ大事な工夫があります。「一歩の大きさ」、つまり歩幅の決め方です。歩幅が小さすぎると、何年たっても谷底にたどり着けません。逆に歩幅が大きすぎると、谷底をびゅんと飛び越えてしまい、反対側の坂を行ったり来たり暴走してしまいます。だから AI は、坂が急なときは大きく進み、谷底に近づいて足元の傾きがゆるやかになるほど歩幅も小さくしながら、傾きゼロの一番低い場所へピタッと着地しているんです。',
+      enter: function () { dsEnter(5, 2); },
+      tick: function (p, ms) { dsTick(5, 2, ms, p); }
+    },
+    /* ---- Scene 6：変わり続ける世界を読むレンズ ---- */
+    {
+      id: 'ds6-wrap', unit: 'diff_std', scene: 6, dur: 22000, voiceAt: 0.25,
+      speech: '止まった一瞬のスピードを測るために、「測る時間の幅をギュッと縮めて傾きを読む」という発想から生まれた微分。流行のピークの先読みも、風で倒れないロケットの姿勢制御も、傾きゼロで一番得する値段探しも、そして霧の中で誤差最小の谷底――傾きゼロを目指す AI の学習も。すべて「今の変化の勢い＝傾き」を読み取る、たった一つのレンズでつながっていたんです。',
+      enter: function () { dsEnter(6, 0); },
+      tick: function (p, ms) { dsTick(6, 0, ms, p); }
     }
   ];
 
   /* ================================================================== */
   /* 登録                                                                */
   /* ================================================================== */
+  dsResetAll();
+
   registerExternalUnit({
     key: 'diff_std',
     order: 1,
     hiddenCard: true,
     title: '微分 — その瞬間の「変化の勢い」を知る道具',
     short: '微分',
-    total: 5,
+    total: 6,
     sceneTitles: {
-      1: '微分ってざっくり何？',
-      2: 'ゲームとロケットの「動き」を操る',
-      3: 'いちばん得する「てっぺん」を探す',
-      4: 'AIが間違いを減らして賢くなる',
-      5: 'まとめ：変化の勢いを読むレンズ'
+      1: '止まった一瞬の「スピード」をどう測る？',
+      2: '流行や感染症の「ピーク」を先読みする',
+      3: '風で倒れないロケットの秘密――「勢い」の制御',
+      4: '「一番得する答え」を一発で見つける',
+      5: '霧の中で AI が賢くなる仕組み',
+      6: '変わり続ける世界を読むレンズ'
     },
-    endTitle: 'グラフの傾きから、変化の勢いが読める',
-    endText: '動きを操ることも、一番得する場所を探すことも、AIが賢くなることも。すべて「その瞬間の変化の勢い＝傾き」を知る微分の力でした。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。車と時間距離のグラフ、33秒の点Pと接線、スピードメーター、山谷の3つの傾き、ジャンプと速さのグラフ、ロケットの姿勢、値段と利益の山、霧の谷を下るAI、まとめの曲線と3枚のカードを5つのシーンで表示します。',
+    endTitle: '傾きと傾きゼロで、変わり続ける世界が読める',
+    endText: '流行のピークの先読みも、風で倒れないロケットの姿勢制御も、一番得する値段探しも、霧の中で誤差最小の谷底を目指す AI の学習も。すべて「今の変化の勢い＝傾き」を読み取る、たった一つのレンズでつながっていました。',
+    canvasLabel: '紙に描いた手描き風のアニメーション。写真で止まった車とスピードメーター、時間と距離のグラフで割線が接線へ収束する様子、虫眼鏡で拡大すると直線に見える接線、流行グラフを滑る接線と4段階のタグ、角度だけで制御して暴走するロケットと微分で早めにブレーキをかける比較、微分のブレーキ力を変える体験、値段と利益の山で傾きゼロの頂上を探す体験、霧の誤差地形を一歩ずつ下るAI、歩幅の3つの比較、そして4つの世界をつなぐまとめを6つのシーンで表示します。',
     exGlyph: s6ExGlyph,
     steps: STEPS_DIFF_STD,
     audioMs: STD_AUDIO_MS,
     prompts: DS_PROMPTS,
+    mathNotes: DS_MATH_NOTES,
+    missionGoals: DS_MISSION_GOALS,
     draw: function () { dsDrawFrame(); },
     resetState: function () { dsResetAll(); },
     resetStep: function (st) { dsResetStep(st); },
     alphas: [
-      ['ds1A', 'ds1AT'], ['ds1HeadA', 'ds1HeadAT'], ['ds1BrA', 'ds1BrAT'],
-      ['ds5A', 'ds5AT']
+      ['ds1A', 'ds1AT'], ['ds2A', 'ds2AT'], ['ds3A', 'ds3AT'],
+      ['ds4A', 'ds4AT'], ['ds5A', 'ds5AT'], ['ds6A', 'ds6AT']
     ]
   });
 }());

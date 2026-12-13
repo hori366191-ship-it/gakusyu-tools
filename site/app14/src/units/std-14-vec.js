@@ -1,7 +1,7 @@
-/* ================================================================== */
+﻿/* ================================================================== */
 /* 単元14（標準版）「ベクトル — 「大きさと向き」の矢印で世界を動かす道具」 */
 /*   src/units/std-14-vec.js                                           */
-/*   厳密版 vec.js とは完全に分離したキー・状態・プロンプトを使う。      */
+/*   確定台本 docs/app14-scripts/14-ベクトル.md（5シーン・13ステップ）準拠 */
 /*   （key: vec_std / S.vcs* / ステップID vcs1-* 〜 vcs5-* /            */
 /*     プロンプト vcs_boat・vcs_sun / アルファ S.vcs1A 〜 S.vcs5A）      */
 /*   build.mjs が template.html の IIFE 内（registerExternalUnit の位置） */
@@ -22,27 +22,27 @@
   /* ------------------------------------------------------------------ */
   var STD_AUDIO_MS = {
     /*__AUTO_AUDIO_MS__*/
-    'vcs1-def': 11400,
-    'vcs1-add': 12920,
-    'vcs1-bridge': 12810,
-    'vcs2-boat': 9200,
-    'vcs2-play': 7530,
-    'vcs2-fly': 12020,
-    'vcs3-dot': 9030,
-    'vcs3-cg': 15200,
-    'vcs3-play': 7540,
-    'vcs4-rec': 14260,
-    'vcs4-word': 18840,
-    'vcs5-recap': 12250,
-    'vcs5-close': 9410,
+    'vcs1-hook': 22000,
+    'vcs1-add': 22000,
+    'vcs1-comp': 25000,
+    'vcs2-cancel': 24000,
+    'vcs2-play': 16000,
+    'vcs2-bounce': 26000,
+    'vcs3-dot': 25000,
+    'vcs3-cg': 29000,
+    'vcs3-play': 15000,
+    'vcs4-rec': 27000,
+    'vcs4-word': 31000,
+    'vcs4-rel': 24000,
+    'vcs5-wrap': 24000,
   };
 
-  /* 各ステップの設計尺（tick の進み具合を ms から決める） */
-  var T1_DUR = [10000, 9500, 7500];
-  var T2_DUR = [9500, 7500, 9000];
-  var T3_DUR = [9500, 9500, 7500];
-  var T4_DUR = [9500, 9000];
-  var T5_DUR = [9500, 7000];
+  /* 各シーンの「絵が動ききるまで」の設計尺（台本の想定秒数に合わせる） */
+  var VCS1_DUR = [22000, 22000, 25000];
+  var VCS2_DUR = [24000, 16000, 26000];
+  var VCS3_DUR = [25000, 29000, 15000];
+  var VCS4_DUR = [27000, 31000, 24000];
+  var VCS5_DUR = [24000];
 
   /* ------------------------------------------------------------------ */
   /* 小道具（文字サイズは 1280 で 軸11px・数値14px・見出し16px を下限に）  */
@@ -54,7 +54,30 @@
   function vcsAW() { return Math.max(1.7, 2.1 * fx()); }
   function vcsCue(p, a, b) { return clamp((p - a) / ((b - a) || 1), 0, 1); }
   function vcsFmt(v, n) { return v.toFixed(n == null ? 1 : n); }
-  function vcsRight() { return W - (W < 620 ? 54 : 58); }
+
+  /* 符号つきの数値表示（＋3.0 ／ −3.0 ／ 0.0） */
+  function vcsNum(v, n) {
+    var d = n == null ? 1 : n;
+    if (Math.abs(v) < Math.pow(10, -d) * 0.5) return (0).toFixed(d);
+    return (v < 0 ? '\u2212' : '\uFF0B') + Math.abs(v).toFixed(d);
+  }
+
+  /* 描画領域（体験ステップはスライダー分だけ下を空ける） */
+  function vcsArea() {
+    var narrow = W < 620;
+    var rs = 0;
+    if (typeof sliderReserve === 'function') {
+      try { rs = Math.max(0, sliderReserve() || 0); } catch (e) { rs = 0; }
+    }
+    var top = H * (narrow ? 0.18 : 0.19);
+    var bot = H * (narrow ? 0.84 : 0.82);
+    if (rs > 0) bot = Math.min(bot, H - rs - H * 0.03);
+    return {
+      narrow: narrow, slider: rs > 0, rs: rs,
+      top: top, bot: bot, left: W * 0.07, right: W * 0.93,
+      cx: W / 2, cy: (top + bot) / 2
+    };
+  }
 
   /* 矢印（軸・頭） */
   function vcsArrow(x1, y1, x2, y2, color, width, alpha, head) {
@@ -74,6 +97,29 @@
     inkPts([[x2, y2], [x2 - Math.cos(ang + 0.42) * hs, y2 - Math.sin(ang + 0.42) * hs]], {
       color: color, width: width * 0.95, jitter: 0.1, seed: 803, alpha: alpha
     });
+  }
+
+  /* 線分 */
+  function vcsSeg(x1, y1, x2, y2, color, width, alpha, seed, dash) {
+    if (alpha <= 0.01) return;
+    inkPts([[x1, y1], [x2, y2]], {
+      color: color || C.ink, width: width == null ? vcsLW() : width,
+      jitter: 0.16, seed: seed == null ? 820 : seed, alpha: alpha, dash: dash || null
+    });
+  }
+
+  /* 塗り多角形 */
+  function vcsPolyFill(pts, color, alpha) {
+    if (alpha <= 0.01 || !pts || pts.length < 3) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   /* 点 */
@@ -102,19 +148,18 @@
     });
   }
 
-  /* 見出し（狭幅は「＝」の位置で2行に分ける） */
+  /* 見出し（狭幅は「＝」や読点の位置で2行に分ける） */
   function vcsHeading(txt, alpha, yTop) {
     var str = String(txt);
     var s = vcsTS();
     var y = yTop == null ? H * 0.055 : yTop;
     if (alpha <= 0.01) return y;
     var lines = [str], i;
-    if (W < 560 && str.length > 15) {
+    if (W < 560 && str.length > 15 && str.length * s > W * 0.92) {
       var ix = str.indexOf('＝');
       if (ix > 0 && ix < str.length - 1) {
         lines = [str.slice(0, ix + 1).trim(), str.slice(ix + 1).trim()];
       } else {
-        /* 句読点があればそこで、無ければ中央で2行に分ける */
         var marks = ['、', '：', '，'], best = -1, mi;
         for (mi = 0; mi < marks.length; mi++) {
           var pos = str.indexOf(marks[mi]);
@@ -132,9 +177,9 @@
     return y + s * 1.4 * lines.length;
   }
 
-  /* 上部の式・数値（1行目は数値サイズ、2行目以降は注記サイズ） */
+  /* 上部の式・数値（1行目は数値サイズ、2行目以降は注記サイズ）。次の y を返す */
   function vcsTopStrip(lines, alpha, yTop) {
-    if (alpha <= 0.01) return;
+    if (alpha <= 0.01) return (yTop == null ? H * 0.075 : yTop);
     var y = yTop == null ? H * 0.075 : yTop;
     for (var i = 0; i < lines.length; i++) {
       var str = String(lines[i]);
@@ -145,13 +190,14 @@
       });
       y += s * 1.65;
     }
+    return y;
   }
 
-  /* 下部キャプション */
+  /* 下部キャプション（狭い画面では図の余白が無いので出さない） */
   function vcsCaption(lines, alpha, color) {
-    if (alpha <= 0.01) return;
+    if (alpha <= 0.01 || W < 620) return;
     var s = vcsAs();
-    var y = H * (W < 620 ? 0.928 : 0.918) - (lines.length - 1) * s * 1.45;
+    var y = H * (W < 620 ? 0.930 : 0.920) - (lines.length - 1) * s * 1.45;
     for (var i = 0; i < lines.length; i++) {
       text(lines[i], W / 2, y + i * s * 1.45, {
         size: s, alpha: alpha, color: color || C.ink, maxWidth: W * 0.94
@@ -160,62 +206,203 @@
   }
 
   /* 小さな角丸チップ（数字ひとつで表せる量など） */
-  function vcsChip(label, x, y, alpha, color) {
+  function vcsChip(label, x, y, alpha, color, highlight) {
     if (alpha <= 0.01) return;
     var s = vcsAs();
-    var w = Math.min(W * 0.80, Math.max(62, label.length * s * 1.02 + 24));
+    var w = Math.min(W * 0.86, Math.max(62, label.length * s * 1.02 + 24));
     var h = Math.max(24, s * 2.1);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.strokeStyle = color || 'rgba(34,34,34,0.28)';
-    ctx.lineWidth = Math.max(1, 1.1 * fx());
+    ctx.strokeStyle = highlight ? (color || C.verm) : (color || 'rgba(34,34,34,0.28)');
+    ctx.lineWidth = highlight ? Math.max(1.4, 1.7 * fx()) : Math.max(1, 1.1 * fx());
     roundRectPath(x - w / 2, y - h / 2, w, h, Math.min(9, h / 2));
     ctx.stroke();
     ctx.restore();
-    text(label, x, y, { size: s, alpha: alpha, maxWidth: w - 12 });
-  }
-
-  /* 川の水面（岸の線＋波線） */
-  function vcsWaterBand(yTop, yBot, a, seed) {
-    var i, k, y, pts, uu;
-    for (i = 0; i < 3; i++) {
-      y = lerp(yTop, yBot, (i + 0.7) / 3.3);
-      pts = [];
-      for (k = 0; k <= 40; k++) {
-        uu = k / 40;
-        pts.push([lerp(W * 0.05, W * 0.95, uu), y + Math.sin(uu * 7 + i * 1.9) * H * 0.007]);
-      }
-      inkPts(pts, { color: C.light, width: 1, jitter: 0.15, seed: (seed || 850) + i, alpha: a * 0.38 });
-    }
-    inkPts([[W * 0.05, yTop], [W * 0.95, yTop]], {
-      color: C.ink, width: vcsLW(), jitter: 0.25, seed: (seed || 850) + 10, alpha: a * 0.72
-    });
-    inkPts([[W * 0.05, yBot], [W * 0.95, yBot]], {
-      color: C.ink, width: vcsLW(), jitter: 0.25, seed: (seed || 850) + 11, alpha: a * 0.72
+    text(label, x, y, {
+      size: s, alpha: alpha, weight: highlight ? 700 : 600,
+      color: highlight ? (color || C.verm) : C.ink, maxWidth: w - 12
     });
   }
 
-  /* 向きのそろい具合ゲージ（0〜1） */
-  function vcsGauge(x0, y, w, val, alpha, label) {
-    if (alpha <= 0.01 || w <= 20) return;
+  /* 符号つきゲージ（−1〜＋1・内積の表示用） */
+  function vcsSignedGauge(x0, y, w, val, alpha) {
+    if (alpha <= 0.01 || w < 24) return;
     var as = vcsAs(), ns = vcsNs();
-    text(label, x0, y - as * 2.4, {
-      size: as, align: 'left', alpha: alpha * 0.9, maxWidth: w * 1.2
+    var v = clamp(val, -1, 1);
+    var mx = x0 + w * (v + 1) / 2;
+    vcsSeg(x0, y, x0 + w, y, C.light, 1.3, alpha * 0.55, 912);
+    vcsSeg(x0 + w / 2, y - as * 0.75, x0 + w / 2, y + as * 0.75, C.light, 1, alpha * 0.6, 913);
+    vcsSeg(x0 + w * (v + 1) / 2, y, x0 + w / 2, y, v >= 0 ? C.verm : C.indigo,
+      Math.max(4, 5 * fx()), alpha * 0.55, 914);
+    vcsDot(mx, y, Math.max(3.6, 4.4 * fx()), v >= 0 ? C.verm : C.indigo, alpha);
+    text('\u22121', x0, y + as * 1.7, { size: as, color: C.light, alpha: alpha, maxWidth: w * 0.25 });
+    text('0', x0 + w / 2, y + as * 1.7, { size: as, color: C.light, alpha: alpha, maxWidth: w * 0.2 });
+    text('\uFF0B1', x0 + w, y + as * 1.7, { size: as, color: C.light, alpha: alpha, maxWidth: w * 0.25 });
+    text(vcsNum(v, 2), clamp(mx, x0 + ns, x0 + w - ns), y - as * 1.5, {
+      size: ns, color: v >= 0 ? C.verm : C.indigo, weight: 700, alpha: alpha, maxWidth: w * 0.45
     });
-    inkPts([[x0, y], [x0 + w, y]], {
-      color: C.light, width: 1.2, jitter: 0.1, seed: 910, alpha: alpha * 0.55
-    });
-    if (val > 0.004) {
-      inkPts([[x0, y], [x0 + w * val, y]], {
-        color: C.verm, width: Math.max(4, 5 * fx()), jitter: 0.08, seed: 911, alpha: alpha * 0.9
+  }
+
+  /* 数値の表（ラベル左・数値右）。次の y を返す */
+  function vcsStats(items, x, y, w, alpha, gapScale) {
+    if (alpha <= 0.01) return y;
+    var as = vcsAs(), ns = vcsNs();
+    var gap = ns * (gapScale == null ? 2.3 : gapScale);
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var yy = y + i * gap;
+      text(it.label, x, yy, {
+        size: as, align: 'left', color: C.light, alpha: alpha, maxWidth: w * 0.60
+      });
+      text(it.value, x + w, yy, {
+        size: ns, align: 'right', color: it.color || C.ink, weight: 700,
+        alpha: alpha, maxWidth: w * 0.40
       });
     }
-    var nx = clamp(x0 + w * val, x0 + as * 0.9, x0 + w - as * 0.9);
-    text(vcsFmt(val, 2), nx, y - as * 1.2, {
-      size: ns, color: C.verm, weight: 700, alpha: alpha, maxWidth: w * 0.4
+    return y + items.length * gap;
+  }
+
+  /* 数値の横一列（狭い画面用）：ラベル 値 ／ ラベル 値 … */
+  function vcsStatRow(items, y, alpha) {
+    if (alpha <= 0.01) return;
+    var parts = [], i;
+    for (i = 0; i < items.length; i++) {
+      parts.push((items[i].short || items[i].label) + ' ' + items[i].value);
+    }
+    text(parts.join(' ／ '), W / 2, y, {
+      size: vcsAs(), weight: 700, alpha: alpha, maxWidth: W * 0.95
     });
-    text('0', x0, y + as * 1.5, { size: as, color: C.light, alpha: alpha, maxWidth: w * 0.2 });
-    text('1', x0 + w, y + as * 1.5, { size: as, color: C.light, alpha: alpha, maxWidth: w * 0.2 });
+  }
+
+  /* 方眼（左下原点から上・右へ） */
+  function vcsGrid(x0, y0, x1, y1, step, alpha, seed) {
+    var i;
+    if (alpha <= 0.01) return;
+    for (i = 1; x0 + i * step <= x1 + 0.5; i++) {
+      vcsSeg(x0 + i * step, y0, x0 + i * step, y1, C.light, 0.8, alpha * 0.5, seed + i, [2, 6]);
+    }
+    for (i = 1; y0 - i * step >= y1 - 0.5; i++) {
+      vcsSeg(x0, y0 - i * step, x1, y0 - i * step, C.light, 0.8, alpha * 0.5, seed + 40 + i, [2, 6]);
+    }
+  }
+
+  /* ボートの絵（進行方向へ回す） */
+  function vcsBoatGlyph(x, y, ang, s, alpha, color) {
+    if (alpha <= 0.01) return;
+    var col = color || C.indigo;
+    var pts = [
+      [s * 0.60, 0], [s * 0.12, -s * 0.26], [-s * 0.48, -s * 0.22],
+      [-s * 0.34, 0], [-s * 0.48, s * 0.22], [s * 0.12, s * 0.26]
+    ];
+    var out = [], i, c = Math.cos(ang), sn = Math.sin(ang);
+    for (i = 0; i < pts.length; i++) {
+      out.push([
+        x + pts[i][0] * c - pts[i][1] * sn,
+        y + pts[i][0] * sn + pts[i][1] * c
+      ]);
+    }
+    vcsPolyFill(out, col, alpha * 0.16);
+    for (i = 0; i < out.length; i++) {
+      vcsSeg(out[i][0], out[i][1], out[(i + 1) % out.length][0], out[(i + 1) % out.length][1],
+        col, Math.max(1, 1.2 * fx()), alpha, 840 + i);
+    }
+  }
+
+  /* 太陽の絵 */
+  function vcsSunGlyph(x, y, r, alpha) {
+    if (alpha <= 0.01) return;
+    vcsDot(x, y, r, C.verm, alpha * 0.85);
+    for (var i = 0; i < 8; i++) {
+      var t = i * Math.PI / 4;
+      vcsSeg(x + Math.cos(t) * r * 1.3, y + Math.sin(t) * r * 1.3,
+        x + Math.cos(t) * r * 1.9, y + Math.sin(t) * r * 1.9,
+        C.verm, Math.max(1, 1.2 * fx()), alpha * 0.8, 850 + i);
+    }
+  }
+
+  /* ボールの絵 */
+  function vcsBallGlyph(x, y, r, alpha, color) {
+    if (alpha <= 0.01) return;
+    vcsDot(x, y, r, color || C.verm, alpha * 0.22);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color || C.verm;
+    ctx.lineWidth = Math.max(1.2, 1.5 * fx());
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(3, r), 0, VCS_TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* カード（シーン5の成果カード） */
+  function vcsCard(x, y, w, h, title, sub, kind, alpha, titleSize) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = 'rgba(34,34,34,0.24)';
+    ctx.lineWidth = Math.max(1, 1.1 * fx());
+    roundRectPath(x, y, w, h, Math.min(10, w * 0.06));
+    ctx.stroke();
+    ctx.restore();
+    var gs = Math.min(w, h) * 0.20;
+    vcsCardGlyph(kind, x + w * 0.17, y + h * 0.46, gs, alpha);
+    var tsz = titleSize || Math.max(13, Math.min(vcsTS(), w * 0.17));
+    text(title, x + w * 0.31, y + h * 0.34, {
+      size: tsz, weight: 700, align: 'left', alpha: alpha, maxWidth: w * 0.64
+    });
+    text(sub, x + w * 0.31, y + h * 0.66, {
+      size: vcsAs(), align: 'left', alpha: alpha * 0.9, color: C.light, maxWidth: w * 0.64
+    });
+  }
+
+  /* カードのアイコン（0:分解 1:光 2:ことば） */
+  function vcsCardGlyph(kind, x, y, s, alpha) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = Math.max(1.1, 1.35 * fx());
+    ctx.lineCap = 'round';
+    var i;
+    if (kind === 0) {
+      /* 斜めの矢印と、横・縦の点線成分 */
+      ctx.beginPath();
+      ctx.moveTo(x - s * 0.55, y + s * 0.55);
+      ctx.lineTo(x + s * 0.55, y - s * 0.45);
+      ctx.stroke();
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x - s * 0.55, y + s * 0.55);
+      ctx.lineTo(x + s * 0.55, y + s * 0.55);
+      ctx.moveTo(x + s * 0.55, y + s * 0.55);
+      ctx.lineTo(x + s * 0.55, y - s * 0.45);
+      ctx.stroke();
+    } else if (kind === 1) {
+      /* 面と太陽 */
+      ctx.beginPath();
+      ctx.arc(x - s * 0.15, y - s * 0.25, s * 0.30, 0, VCS_TAU);
+      ctx.stroke();
+      for (i = 0; i < 6; i++) {
+        var t = i * Math.PI / 3;
+        ctx.beginPath();
+        ctx.moveTo(x - s * 0.15 + Math.cos(t) * s * 0.42, y - s * 0.25 + Math.sin(t) * s * 0.42);
+        ctx.lineTo(x - s * 0.15 + Math.cos(t) * s * 0.56, y - s * 0.25 + Math.sin(t) * s * 0.56);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(x - s * 0.60, y + s * 0.60);
+      ctx.lineTo(x + s * 0.30, y + s * 0.60);
+      ctx.stroke();
+    } else {
+      /* ことばの点クラスター */
+      var pts = [[-0.45, 0.42], [0.10, 0.50], [-0.30, 0.05], [0.42, 0.18], [0.02, -0.10]];
+      for (i = 0; i < pts.length; i++) {
+        ctx.beginPath();
+        ctx.arc(x + pts[i][0] * s, y + pts[i][1] * s, s * 0.11, 0, VCS_TAU);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   /* ================================================================== */
@@ -231,7 +418,7 @@
     var i;
     for (i = 1; i <= 5; i++) { S['vcs' + i + 'A'] = 0; S['vcs' + i + 'AT'] = 0; }
     S.vcsBoat = 0;
-    S.vcsSun = 60;
+    S.vcsSun = -55;
     vcs1Reset();
     vcs2Reset();
     vcs3Reset();
@@ -263,7 +450,7 @@
   }
 
   /* ================================================================== */
-  /* Scene 1：ベクトルってざっくり何？                                    */
+  /* Scene 1：向きと大きさをセットにした「矢印」の発明                     */
   /* ================================================================== */
   function vcs1Enter(step) {
     vcsEnter(1);
@@ -271,221 +458,234 @@
     S.vcs1Step = step;
     S.vcs1P = 0;
   }
-  function vcs1Tick(step, ms) {
+  function vcs1Tick(step, ms, p) {
     S.vcs1Step = step;
-    S.vcs1P = clamp(ms / (T1_DUR[step] || 9500), 0, 1);
+    /* 実測音声長（p）があればそちらを優先し、無ければ推定値で割る */
+    S.vcs1P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (VCS1_DUR[step] || 20000), 0, 1);
   }
 
-  function vcs1DefDraw(a, p) {
-    var narrow = W < 620;
-    var as = vcsAs(), ns = vcsNs();
-    vcsHeading('ベクトル ＝ 大きさと向きを持つ矢印の道具', a * 0.95, H * 0.055);
-    var rNum = vcsCue(p, 0.02, 0.26);
-    var rArr = vcsCue(p, 0.24, 0.56);
-    var rLbl = vcsCue(p, 0.50, 0.76);
+  /* 1-1：真向かいを目指したのに流される */
+  function vcs1HookDraw(a, p) {
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var yTop = vcsHeading('ベクトル ＝ 大きさと向きの矢印', a * 0.95, H * 0.055);
+    var yb = vcsTopStrip(['大きさだけでは足りない。向きまでセットで1本の矢印'],
+      a * vcsCue(p, 0.02, 0.22), yTop + as * 1.1);
+    var top = Math.max(H * 0.21, yb + as * 1.9);
 
-    if (narrow) {
-      text('温度・重さ → 数字ひとつ', W / 2, H * 0.185, {
-        size: as, alpha: a * rNum, color: C.light, maxWidth: W * 0.92
-      });
-      vcsChip('気温 23 ℃', W * 0.29, H * 0.255, a * rNum);
-      vcsChip('重さ 5 kg', W * 0.71, H * 0.255, a * rNum);
-      text('風・力・動き → 大きさ＋向き', W / 2, H * 0.36, {
-        size: as, alpha: a * rArr, color: C.light, maxWidth: W * 0.92
-      });
+    var startX = W * (A.narrow ? 0.17 : 0.24);
+    var cy = top + (A.bot - top) * 0.30;
+    var u = Math.max(14, Math.min((A.right - startX) / 5.8, (A.bot - cy) / 3.8, H * 0.070));
+    var endX = startX + 5 * u;
 
-      var ox2 = W * 0.24, oy2 = H * 0.66;
-      var L2 = Math.min(W * 0.50, H * 0.20);
-      var ang2 = 32 * VCS_DEG;
-      var ex2 = ox2 + Math.cos(ang2) * L2 * rArr;
-      var ey2 = oy2 - Math.sin(ang2) * L2 * rArr;
-      vcsArrow(ox2, oy2, ex2, ey2, C.ink, vcsAW(), a);
-      vcsDot(ox2, oy2, Math.max(2.4, 3 * fx()), C.ink, a);
-      if (rLbl > 0.01) {
-        text('大きさ 5.0', (ox2 + ex2) / 2 + as * 1.6, (oy2 + ey2) / 2 - as * 1.6, {
-          size: ns, color: C.indigo, alpha: a * rLbl, weight: 700, maxWidth: W * 0.42
-        });
-        vcsArc(ox2, oy2, Math.max(14, L2 * 0.30), 0, -ang2, C.verm, a * rLbl, vcsLW());
-        text('向き 32°', ox2 + L2 * 0.44, oy2 - as * 1.4, {
-          size: as, color: C.verm, alpha: a * rLbl, weight: 700, maxWidth: W * 0.3
+    var rBank = vcsCue(p, 0.00, 0.18);
+    var rBoat = vcsCue(p, 0.12, 0.34);
+    var rRiver = vcsCue(p, 0.30, 0.52);
+    var rDrift = vcsCue(p, 0.50, 0.84);
+
+    /* 岸（左右の縦線）と水面 */
+    vcsSeg(startX, cy - 2.4 * u, startX, cy + 3.6 * u, C.ink, Math.max(1.8, 2.2 * f),
+      a * rBank, 830);
+    vcsSeg(endX, cy - 2.4 * u, endX, cy + 4.2 * u, C.ink, Math.max(1.8, 2.2 * f),
+      a * rBank, 831);
+    var i;
+    for (i = 0; i < 4; i++) {
+      var wx = startX + (i + 1) * (endX - startX) / 5;
+      vcsSeg(wx, cy - 2.2 * u, wx, cy + 3.4 * u, C.light, 1, a * rBank * 0.35, 834 + i, [3, 7]);
+    }
+    /* 流れの向き（下流＝下） */
+    if (rBank > 0.01) {
+      vcsArrow(endX - (endX - startX) * 0.5, cy + 2.4 * u,
+        endX - (endX - startX) * 0.5, cy + 3.2 * u, C.light, Math.max(1.4, 1.7 * f), a * rBank * 0.7);
+      text('流れ', endX - (endX - startX) * 0.5 + as * 1.2, cy + 2.8 * u, {
+        size: as, align: 'left', color: C.light, alpha: a * rBank * 0.9, maxWidth: W * 0.2
+      });
+    }
+
+    /* 桟橋（真向かい） */
+    vcsSeg(endX - W * 0.022, cy, endX + W * 0.022, cy, C.ink, Math.max(2, 2.6 * f), a * rBank, 836);
+    text('桟橋', endX + W * 0.028, cy - as * 1.2, {
+      size: as, align: 'left', alpha: a * rBank * 0.95, maxWidth: W * 0.22
+    });
+    text('岸', startX - W * 0.022, cy - as * 1.2, {
+      size: as, align: 'right', alpha: a * rBank * 0.9, color: C.light, maxWidth: W * 0.2
+    });
+
+    /* ボートの力（藍）＝まっすぐ右岸へ */
+    vcsArrow(startX, cy, lerp(startX, endX, rBoat), cy, C.indigo, vcsAW(), a);
+    if (rBoat > 0.5) {
+      text('ボートの力 5', (startX + endX) / 2, cy - as * 1.5, {
+        size: ns, color: C.indigo, weight: 700, alpha: a * rBoat, maxWidth: W * 0.4
+      });
+    }
+
+    /* 川の流れ（薄墨）＝下流へ */
+    vcsArrow(startX, cy, startX, cy + 3 * u * rRiver, C.light, vcsAW(), a);
+    if (rRiver > 0.5) {
+      text('川の流れ 3', startX - as * 0.7, cy + 1.5 * u, {
+        size: ns, align: 'right', color: C.light, weight: 700,
+        alpha: a * rRiver, maxWidth: W * 0.42
+      });
+    }
+
+    /* 実際のコース（斜め下流へ）と着地点 */
+    if (rDrift > 0.01) {
+      var ax = startX, ay = cy;
+      var tx = lerp(startX, endX, rDrift);
+      var ty = cy + 3 * u * rDrift;
+      vcsSeg(ax, ay, tx, ty, C.verm, Math.max(1.6, 2 * f), a * 0.85, 838, [6, 5]);
+      var bs = Math.min(16, u * 0.9);
+      var bang = Math.atan2(ty - ay, tx - ax);
+      vcsBoatGlyph(lerp(ax, tx, 0.62), lerp(ay, ty, 0.62), bang, bs, a * rDrift, C.indigo);
+      if (rDrift > 0.8) {
+        vcsDot(tx, ty, Math.max(3, 3.6 * f), C.verm, a * 0.9);
+        text('流されて到着', tx + W * 0.012, ty + as * 1.5, {
+          size: as, align: 'left', color: C.verm, alpha: a * 0.95, maxWidth: W * 0.32
         });
       }
-      vcsCaption(['数字ひとつでは、', '「どっちへ」が伝わらない'], a * vcsCue(p, 0.70, 0.95));
-      return;
     }
 
-    /* 左：数字ひとつで表せる量 */
-    text('温度・重さ → 数字ひとつ', W * 0.26, H * 0.22, {
-      size: as, align: 'left', alpha: a * rNum, color: C.light, maxWidth: W * 0.36
-    });
-    vcsChip('気温 23 ℃', W * 0.26, H * 0.335, a * rNum);
-    vcsChip('重さ 5 kg', W * 0.26, H * 0.455, a * rNum);
-
-    /* 右：向きまでセットの矢印 */
-    text('風・力・動き → 大きさ＋向き', W * 0.56, H * 0.22, {
-      size: as, align: 'left', alpha: a * rArr, color: C.light, maxWidth: W * 0.38
-    });
-    var ox = W * 0.60, oy = H * 0.74;
-    var L = Math.min(W * 0.28, H * 0.36);
-    var ang = 35 * VCS_DEG;
-    var ex = ox + Math.cos(ang) * L * rArr;
-    var ey = oy - Math.sin(ang) * L * rArr;
-    vcsArrow(ox, oy, ex, ey, C.ink, vcsAW(), a);
-    vcsDot(ox, oy, Math.max(2.6, 3.2 * fx()), C.ink, a);
-    if (rLbl > 0.01) {
-      text('大きさ 5.0', (ox + ex) / 2 - as * 0.4, (oy + ey) / 2 - as * 2.2, {
-        size: ns, color: C.indigo, alpha: a * rLbl, weight: 700, maxWidth: W * 0.3
-      });
-      vcsArc(ox, oy, Math.max(16, L * 0.28), 0, -ang, C.verm, a * rLbl, vcsLW());
-      text('向き 35°', ox + L * 0.40, oy - as * 1.6, {
-        size: as, color: C.verm, alpha: a * rLbl, weight: 700, maxWidth: W * 0.3
-      });
-    }
-
-    text('同じ「5」でも、向きがあると動きや力になる', W / 2, H * 0.925, {
-      size: as, alpha: a * vcsCue(p, 0.72, 0.96) * 0.92, maxWidth: W * 0.92
-    });
+    vcsCaption(['向きがちがうと、まっすぐこいでも斜めに流される'], a * vcsCue(p, 0.55, 0.9));
   }
 
+  /* 1-2：矢印のしりとり（先っぽに次の矢印） */
   function vcs1AddDraw(a, p) {
-    var narrow = W < 620;
-    var as = vcsAs(), ns = vcsNs();
-    var f = fx();
-    vcsHeading('矢印をつなぐと、動きが合体する', a * 0.95, H * 0.055);
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var yTop = vcsHeading('矢印の足し算 ＝ 先っぽにつなぐ', a * 0.95, H * 0.055);
+    var yb = vcsTopStrip(['力を2本つなぐと、実際に進むコースが1本でわかる'],
+      a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
+    var top = Math.max(H * 0.21, yb + as * 1.9);
 
-    var u = Math.min(W * (narrow ? 0.055 : 0.050), H * (narrow ? 0.082 : 0.088));
-    var ox = W * (narrow ? 0.34 : 0.34);
-    var oy = H * (narrow ? 0.80 : 0.80);
-    var bankY = oy - 4 * u;
+    var ox = W * (A.narrow ? 0.20 : 0.26);
+    var oy = A.bot - H * (A.narrow ? 0.05 : 0.06);
+    var u = Math.max(14, Math.min(H * 0.070, (oy - top) / 5.0, (A.right - ox) / 4.4, W * 0.072));
+    var tipY = oy - 4 * u;
+    var endX = ox + 3 * u;
 
-    var rBoat = vcsCue(p, 0.05, 0.34);
-    var rCur = vcsCue(p, 0.30, 0.55);
-    var rRes = vcsCue(p, 0.54, 0.84);
-    var rLab = vcsCue(p, 0.46, 0.72);
+    var rBoat = vcsCue(p, 0.05, 0.38);
+    var rSlide = vcsCue(p, 0.34, 0.66);
+    var rSum = vcsCue(p, 0.62, 0.88);
 
-    vcsWaterBand(bankY, oy, a, 860);
-
-    var bx = ox, by = oy - 4 * u * rBoat;
-    var cxEnd = ox + 3 * u;
-    var rxEnd = ox + 3 * u * rRes, ryEnd = oy - 4 * u;
-
-    /* 平行四辺形（破線） */
-    if (rRes > 0.01) {
-      inkPts([[ox + 3 * u * rRes, oy], [ox + 3 * u * rRes, oy - 4 * u], [rxEnd, ryEnd]], {
-        color: C.light, width: 1, jitter: 0.18, seed: 870, alpha: a * rRes * 0.8, dash: [4, 4]
-      });
-    }
-    /* 船の矢印（藍） */
-    vcsArrow(ox, oy, bx, by, C.indigo, vcsAW(), a);
-    /* 川の流れ（薄墨） */
-    vcsArrow(ox, oy, ox + 3 * u * rCur, oy, C.light, vcsAW(), a);
-    /* 合成（朱） */
-    if (rRes > 0.01) {
-      vcsArrow(ox, oy, rxEnd, ryEnd, C.verm, vcsAW() * 1.15, a);
-      vcsDot(rxEnd, ryEnd, Math.max(2.8, 3.4 * f), C.verm, a * rRes);
+    /* 平行四辺形（補助） */
+    if (rSlide > 0.2) {
+      vcsSeg(ox, tipY, endX, tipY, C.light, 1, a * rSlide * 0.5, 841, [4, 5]);
+      vcsSeg(endX, oy, endX, tipY, C.light, 1, a * rSlide * 0.5, 842, [4, 5]);
     }
 
-    if (rLab > 0.01) {
-      text('船 4.0', ox - as * 0.7, oy - 2 * u, {
-        size: ns, align: 'right', color: C.indigo, alpha: a * rLab, weight: 700, maxWidth: W * 0.26
-      });
-      text('川 3.0', ox + 1.5 * u, oy + as * 1.4, {
-        size: ns, color: C.light, alpha: a * rLab, weight: 700, maxWidth: W * 0.26
-      });
-      text('合成 5.0', rxEnd + as * 0.7, ryEnd + as * 1.2, {
-        size: ns, align: 'left', color: C.verm, alpha: a * rLab, weight: 700, maxWidth: W * 0.34
-      });
+    /* ボートの矢印（上向き 4） */
+    vcsArrow(ox, oy, ox, lerp(oy, tipY, rBoat), C.indigo, vcsAW(), a);
+    if (rBoat > 0.4) {
+      if (A.narrow) {
+        text('ボート 4', ox - as * 0.8, (oy + tipY) / 2, {
+          size: as, align: 'right', color: C.indigo, weight: 700, alpha: a * rBoat, maxWidth: W * 0.36
+        });
+      } else {
+        text('ボート 4（上）', ox - as * 0.7, (oy + tipY) / 2, {
+          size: ns, align: 'right', color: C.indigo, weight: 700, alpha: a * rBoat, maxWidth: W * 0.42
+        });
+      }
     }
 
-    vcsTopStrip(['船の矢印 ＋ 川の矢印 ＝ 実際に進む矢印'], a * vcsCue(p, 0.30, 0.62),
-      Math.max(vcsTS() * 2.4, H * 0.165));
-    if (!narrow) {
-      text('まっすぐ漕いでも、流れのぶん斜めに流される', W / 2, H * 0.928, {
-        size: as, alpha: a * 0.9, maxWidth: W * 0.92
-      });
+    /* 川の矢印（右向き 3）が先っぽへスライドしてつながる */
+    if (rSlide > 0.01) {
+      var sx = ox, sy = lerp(oy, tipY, rSlide);
+      vcsArrow(sx, sy, sx + 3 * u * Math.min(1, rSlide * 1.6), sy, C.light, vcsAW(), a * 0.95);
+      if (rSlide > 0.7) {
+        text('川 3（右）', ox + 1.5 * u, tipY - as * 1.4, {
+          size: ns, color: C.light, weight: 700, alpha: a * (rSlide - 0.4) / 0.6, maxWidth: W * 0.4
+        });
+      }
     }
+
+    /* 合成（朱）：出発点から最後の先っぽへ */
+    if (rSum > 0.01) {
+      vcsArrow(ox, oy, lerp(ox, endX, rSum), lerp(oy, tipY, rSum), C.verm, vcsAW() * 1.15, a);
+      if (rSum > 0.7) {
+        text(A.narrow ? '合成 5' : '合成 5（ななめ）', endX + as * 0.8, (oy + tipY) / 2, {
+          size: ns, align: 'left', color: C.verm, weight: 700, alpha: a * rSum, maxWidth: W * 0.4
+        });
+      }
+    }
+
+    vcsDot(ox, oy, Math.max(3, 3.4 * f), C.ink, a * 0.8);
+    vcsCaption(['しりとりのように、先っぽへ次の矢印をつなぐだけ'], a * vcsCue(p, 0.6, 0.92));
   }
 
-  function vcs1BridgeDraw(a, p) {
-    var narrow = W < 620;
-    var as = vcsAs(), ns = vcsNs();
-    var f = fx();
-    var hb = vcsHeading('つなぐと合体、向きを比べると近さが分かる', a * 0.95, H * 0.055);
+  /* 1-3：横と縦に分ければ足し算（目玉図解） */
+  function vcs1CompDraw(a, p) {
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var yTop = vcsHeading('横と縦に分ければ、ただの足し算', a * 0.95, H * 0.055);
+    var lines = A.narrow
+      ? ['川 (＋3, 0) ＋ 船 (0, ＋4)', '＝ 合体 (＋3, ＋4)']
+      : ['川 (＋3, 0) ＋ 船 (0, ＋4) ＝ 合体 (＋3, ＋4)'];
+    var yb = vcsTopStrip(lines, a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
+    var top = Math.max(H * 0.22, yb + as * 1.8);
 
-    var la = a * vcsCue(p, 0.04, 0.40);
-    var ra = a * vcsCue(p, 0.38, 0.78);
+    var ox = W * (A.narrow ? 0.22 : 0.24);
+    var oy = A.bot - H * (A.narrow ? 0.04 : 0.05);
+    var u = Math.max(14, Math.min((oy - top) / 5.2, (A.right - ox) / 4.6, H * 0.078));
+    var gx = ox + 3 * u, gy = oy - 4 * u;
 
-    /* 左：2本の矢印を頭とおしりでつなぐ */
-    var lx0, ly0, lx1, ly1;
-    if (narrow) {
-      lx0 = W * 0.10; lx1 = W * 0.90; ly0 = H * 0.27; ly1 = H * 0.52;
-    } else {
-      lx0 = W * 0.08; lx1 = W * 0.44; ly0 = Math.max(hb + H * 0.05, H * 0.28); ly1 = H * 0.74;
-    }
-    if (la > 0.01) {
-      var u = Math.min((lx1 - lx0) * 0.34, (ly1 - ly0) * 0.62);
-      var A = [lx0 + u * 0.4, ly1 - u * 0.4];
-      var B = [A[0] + u, A[1]];
-      var Cc = [B[0], B[1] - u];
-      vcsArrow(A[0], A[1], B[0], B[1], C.indigo, vcsAW(), la);
-      vcsArrow(B[0], B[1], Cc[0], Cc[1], C.indigo, vcsAW(), la);
-      vcsArrow(A[0], A[1], Cc[0], Cc[1], C.verm, vcsAW() * 1.15, la);
-      vcsDot(A[0], A[1], Math.max(2.4, 3 * f), C.ink, la);
-      text('①', (A[0] + B[0]) / 2, A[1] + as * 1.4, {
-        size: as, color: C.indigo, alpha: la, maxWidth: W * 0.14
-      });
-      text('②', B[0] + as * 0.9, (B[1] + Cc[1]) / 2, {
-        size: as, align: 'left', color: C.indigo, alpha: la, maxWidth: W * 0.14
-      });
-      text('①＋②', (A[0] + Cc[0]) / 2 - as * 1.5, (A[1] + Cc[1]) / 2, {
-        size: ns, align: 'right', color: C.verm, alpha: la, weight: 700, maxWidth: W * 0.3
-      });
-      text('つなぐ → 動きが合体', lx0, ly1 + as * 2.2, {
-        size: ns, align: 'left', color: C.ink, alpha: la, weight: 700, maxWidth: lx1 - lx0
-      });
+    vcsGrid(ox, oy, ox + 4 * u, oy - 5 * u, u, a * vcsCue(p, 0.02, 0.3), 900);
+
+    var rRiver = vcsCue(p, 0.08, 0.34);
+    var rShip = vcsCue(p, 0.22, 0.50);
+    var rSum = vcsCue(p, 0.48, 0.74);
+    var rGuide = vcsCue(p, 0.66, 0.9);
+
+    /* 点線ガイド（横・縦） */
+    if (rGuide > 0.01) {
+      vcsSeg(gx, oy, gx, gy, C.light, 1, a * rGuide * 0.75, 902, [4, 5]);
+      vcsSeg(ox, gy, gx, gy, C.light, 1, a * rGuide * 0.75, 903, [4, 5]);
     }
 
-    /* 右：同じ点から出た2本の矢印の向きを比べる */
-    var rx0, ry0, rx1, ry1;
-    if (narrow) {
-      rx0 = W * 0.12; rx1 = W * 0.88; ry0 = H * 0.58; ry1 = H * 0.82;
-    } else {
-      rx0 = W * 0.54; rx1 = W * 0.94; ry0 = Math.max(hb + H * 0.05, H * 0.28); ry1 = H * 0.74;
+    /* 川（＋3, 0） */
+    vcsArrow(ox, oy, ox + 3 * u * rRiver, oy, C.light, vcsAW(), a);
+    /* 船（0, ＋4） */
+    vcsArrow(ox, oy, ox, oy - 4 * u * rShip, C.indigo, vcsAW(), a);
+    /* 合体（＋3, ＋4） */
+    if (rSum > 0.01) {
+      vcsArrow(ox, oy, lerp(ox, gx, rSum), lerp(oy, gy, rSum), C.verm, vcsAW() * 1.2, a);
     }
-    if (ra > 0.01) {
-      var ox = rx0 + (rx1 - rx0) * 0.12;
-      var oy = ry1 - (ry1 - ry0) * 0.12;
-      var R = Math.min((rx1 - rx0) * 0.7, (ry1 - ry0) * 0.74);
-      var a1 = 18 * VCS_DEG, a2 = 52 * VCS_DEG;
-      vcsArrow(ox, oy, ox + Math.cos(a1) * R, oy - Math.sin(a1) * R, C.indigo, vcsAW(), ra);
-      vcsArrow(ox, oy, ox + Math.cos(a2) * R, oy - Math.sin(a2) * R, C.verm, vcsAW(), ra);
-      vcsArc(ox, oy, Math.max(16, R * 0.34), -a2, -a1, C.ink, ra * 0.9, vcsLW());
-      text('向きの差 ' + Math.round((a2 - a1) / VCS_DEG) + '°', ox + R * 0.42, oy - R * 0.62, {
-        size: as, color: C.ink, alpha: ra, weight: 700, maxWidth: W * 0.34
-      });
-      text('近さ ' + vcsFmt(Math.cos(a2 - a1), 2), ox + R * 0.42, oy - R * 0.62 - as * 1.6, {
-        size: ns, color: C.verm, alpha: ra, weight: 700, maxWidth: W * 0.34
-      });
-      text('向きを比べる → 近さが分かる', rx0, ry1 + as * 2.2, {
-        size: ns, align: 'left', color: C.ink, alpha: ra, weight: 700, maxWidth: rx1 - rx0
+
+    if (rRiver > 0.5) {
+      text('川 (＋3, 0)', ox + 1.5 * u, oy + as * 1.5, {
+        size: ns, color: C.light, weight: 700, alpha: a * rRiver, maxWidth: W * 0.4
       });
     }
-    if (!narrow) {
-      vcsCaption(['動きは「足し算」、意味の近さは「向きの比べっこ」'], a * vcsCue(p, 0.5, 0.9) * 0.92);
+    if (rShip > 0.5) {
+      text('船 (0, ＋4)', ox - as * 0.8, oy - 2 * u, {
+        size: ns, align: 'right', color: C.indigo, weight: 700, alpha: a * rShip, maxWidth: W * 0.42
+      });
     }
+    if (rSum > 0.7) {
+      text('合体 (＋3, ＋4)', gx + as * 0.8, gy + as * 0.6, {
+        size: ns, align: 'left', color: C.verm, weight: 700, alpha: a * rSum, maxWidth: W * 0.42
+      });
+    }
+
+    /* 横どうし・縦どうしの足し算 */
+    if (rGuide > 0.35) {
+      text('横 0＋3 ＝ 3', gx, oy + as * 2.9, {
+        size: as, color: C.verm, alpha: a * rGuide, maxWidth: W * 0.42
+      });
+      text('縦 4＋0 ＝ 4', ox - as * 0.6, gy - as * 1.1, {
+        size: as, align: 'right', color: C.verm, alpha: a * rGuide, maxWidth: W * 0.42
+      });
+    }
+
+    vcsCaption(['定規で測らなくても、横と縦の足し算だけで合体できる'],
+      a * vcsCue(p, 0.7, 0.94));
   }
 
   function vcs1Draw(a) {
-    if (a <= 0.01) return;
-    var step = S.vcs1Step | 0;
-    var p = S.vcs1P || 0;
-    if (step === 0) vcs1DefDraw(a, p);
-    else if (step === 1) vcs1AddDraw(a, p);
-    else vcs1BridgeDraw(a, p);
+    var st = S.vcs1Step || 0, p = S.vcs1P || 0;
+    if (st === 0) vcs1HookDraw(a, p);
+    else if (st === 1) vcs1AddDraw(a, p);
+    else vcs1CompDraw(a, p);
   }
 
   /* ================================================================== */
-  /* Scene 2：風に負けずまっすぐ進む                                      */
+  /* Scene 2：横と縦に分けると、進路も「跳ね返り」も一発！                 */
   /* ================================================================== */
   function vcs2Enter(step) {
     vcsEnter(2);
@@ -493,9 +693,10 @@
     S.vcs2Step = step;
     S.vcs2P = 0;
   }
-  function vcs2Tick(step, ms) {
+  function vcs2Tick(step, ms, p) {
     S.vcs2Step = step;
-    S.vcs2P = clamp(ms / (T2_DUR[step] || 8000), 0, 1);
+    /* 実測音声長（p）があればそちらを優先し、無ければ推定値で割る */
+    S.vcs2P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (VCS2_DUR[step] || 20000), 0, 1);
   }
 
   function vcsBoatAngle() {
@@ -508,222 +709,260 @@
     if (nValue) nValue.textContent = S.vcsBoat + '°';
     vcsSyncReadout();
   }
+  /* 横ズレ（＋＝下流へ流される／−＝上流へずれる） */
   function vcsBoatVx(deg) {
     return VCS_RIVER_SPEED - VCS_BOAT_SPEED * Math.sin(deg * VCS_DEG);
   }
-
-  function vcsBoatGeo() {
-    var narrow = W < 620;
-    var bot = H * (narrow ? 0.80 : 0.81);
-    var rs = 0;
-    if (typeof sliderReserve === 'function') {
-      try { rs = Math.max(0, sliderReserve() || 0); } catch (e) { rs = 0; }
-    }
-    if (rs > 0) bot = Math.min(bot, H - rs - H * 0.045);
-    var u = Math.min(W * (narrow ? 0.055 : 0.048), H * (narrow ? 0.072 : 0.076));
-    return {
-      narrow: narrow, u: u, oy: bot,
-      ox: W * (narrow ? 0.34 : 0.36),
-      bankY: bot - 4.0 * u
-    };
+  /* 船の横の力（＝−5 sin θ） */
+  function vcsBoatSide(deg) {
+    return -VCS_BOAT_SPEED * Math.sin(deg * VCS_DEG);
   }
 
-  function vcsBoatScene(a, p, deg, isPlay) {
-    var g = vcsBoatGeo();
-    var as = vcsAs(), ns = vcsNs(), f = fx();
-    var u = g.u, ox = g.ox, oy = g.oy;
-    var rad = deg * VCS_DEG;
-    var bx = ox - Math.sin(rad) * VCS_BOAT_SPEED * u;
-    var by = oy - Math.cos(rad) * VCS_BOAT_SPEED * u;
-    var rx = bx + VCS_RIVER_SPEED * u, ry = by;
+  /* 船の場面（2-1 の図解と 2-2 の体験で共用） */
+  function vcsBoatScene(a, p, deg, play, detail, topMin) {
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var narrow = A.narrow;
+    var top = Math.max(A.top, topMin || 0);
+    var startX = W * (narrow ? 0.22 : 0.24);
+    var oy = A.bot;
+    var u = Math.max(9, Math.min((A.right - startX) / 8.4, (oy - top) / 5.2, W * 0.075, H * 0.080));
+    var Wd = 5 * u;                   /* 川はば（見た目）＝まっすぐ進んだ距離 */
+    var riverTop = oy - Wd;
+    var th = deg * VCS_DEG;
     var vx = vcsBoatVx(deg);
+    var side = vcsBoatSide(deg);
+    var k = Wd / Math.max(0.6, VCS_BOAT_SPEED * Math.cos(th));
+    var landX = clamp(startX + vx * k, A.left + W * 0.03, A.right - W * 0.03);
     var ok = Math.abs(vx) <= 0.3;
 
-    var rBoat = isPlay ? 1 : vcsCue(p, 0.05, 0.34);
-    var rCur = isPlay ? 1 : vcsCue(p, 0.26, 0.52);
-    var rRes = isPlay ? 1 : vcsCue(p, 0.48, 0.78);
-    var rLab = isPlay ? 1 : vcsCue(p, 0.40, 0.68);
+    var rBoat = play ? 1 : vcsCue(p, 0.04, 0.30);
+    var rRiver = play ? 1 : vcsCue(p, 0.22, 0.46);
+    var rComp = play ? 1 : vcsCue(p, 0.44, 0.68);
+    var rDec = play ? 0 : vcsCue(p, 0.56, 0.80);
+    var rPath = play ? 1 : vcsCue(p, 0.60, 0.88);
 
-    vcsWaterBand(g.bankY, oy, a, 880);
+    /* 水面（近い岸・遠い岸・流れ） */
+    vcsSeg(A.left, oy, A.right, oy, C.ink, Math.max(1.6, 2 * f), a * 0.85, 860);
+    vcsSeg(A.left, riverTop, A.right, riverTop, C.ink, Math.max(1.8, 2.2 * f), a * 0.9, 861);
+    var i;
+    for (i = 0; i < 4; i++) {
+      var wy = riverTop + (i + 1) * Wd / 5;
+      vcsSeg(A.left + W * 0.02, wy, A.right - W * 0.02, wy, C.light, 0.9,
+        a * 0.22, 862 + i, [3, 9]);
+    }
+    /* 流れの向き（右＝下流） */
+    vcsArrow(A.right - W * 0.11, riverTop + Wd * 0.5, A.right - W * 0.04, riverTop + Wd * 0.5,
+      C.light, Math.max(1.2, 1.5 * f), a * 0.45);
 
-    /* 桟橋（真向かい） */
-    inkPts([[ox, g.bankY - H * 0.030], [ox, g.bankY]], {
-      color: C.ink, width: Math.max(2, 2.6 * f), jitter: 0.18, seed: 890, alpha: a * 0.9
-    });
-    inkPts([[ox - W * 0.020, g.bankY - H * 0.030], [ox + W * 0.020, g.bankY - H * 0.030]], {
-      color: C.ink, width: Math.max(2, 2.6 * f), jitter: 0.18, seed: 891, alpha: a * 0.9
-    });
-    text('桟橋', clamp(ox + W * 0.030, W * 0.1, W * 0.9), g.bankY - H * 0.048, {
-      size: as, align: 'left', alpha: a * 0.9, maxWidth: W * 0.2
-    });
-
-    /* 平行四辺形（破線） */
-    if (rRes > 0.01) {
-      inkPts([[ox, oy], [ox + VCS_RIVER_SPEED * u, oy], [rx, ry], [bx, by]], {
-        color: C.light, width: 1, jitter: 0.18, seed: 892, alpha: a * rRes * 0.62, dash: [4, 4]
+    /* 桟橋（真向かい＝真上） */
+    vcsSeg(startX - W * 0.022, riverTop, startX + W * 0.022, riverTop, C.ink,
+      Math.max(2, 2.6 * f), a * 0.9, 864);
+    if (narrow) {
+      text('桟橋', startX + W * 0.030, riverTop + as * 1.0, {
+        size: as, align: 'left', alpha: a * 0.9, maxWidth: W * 0.2
       });
-    }
-
-    /* 船の推進力（藍） */
-    vcsArrow(ox, oy, lerp(ox, bx, rBoat), lerp(oy, by, rBoat), C.indigo, vcsAW(), a);
-    /* 川の流れ（薄墨） */
-    vcsArrow(ox, oy, ox + VCS_RIVER_SPEED * u * rCur, oy, C.light, vcsAW(), a);
-    /* 合成（朱） */
-    if (rRes > 0.01) {
-      vcsArrow(ox, oy, lerp(ox, rx, rRes), lerp(oy, ry, rRes), C.verm, vcsAW() * 1.2, a);
-    }
-
-    /* 船首角 */
-    vcsArc(ox, oy, Math.max(15, u * 0.8), 0, -rad, C.indigo, a * rLab * 0.95, vcsLW());
-    if (rLab > 0.01) {
-      text('θ = ' + deg + '°', ox + Math.cos(rad * 0.5) * u * 1.5,
-        oy - Math.sin(rad * 0.5) * u * 1.5 - as * 0.4, {
-          size: ns, color: C.indigo, alpha: a * rLab, weight: 700, maxWidth: W * 0.24
-        });
-    }
-
-    /* 船の形（船首方向を向いた小さな三角） */
-    var hx = ox - Math.sin(rad) * VCS_BOAT_SPEED * u * 0.42;
-    var hy = oy - Math.cos(rad) * VCS_BOAT_SPEED * u * 0.42;
-    ctx.save();
-    ctx.globalAlpha = a;
-    ctx.strokeStyle = C.indigo;
-    ctx.lineWidth = Math.max(1.5, 1.9 * f);
-    ctx.beginPath();
-    ctx.moveTo(hx + Math.cos(rad + Math.PI * 0.62) * as * 0.9, hy + Math.sin(rad + Math.PI * 0.62) * as * 0.9);
-    ctx.lineTo(hx - Math.sin(rad) * as * 1.5, hy - Math.cos(rad) * as * 1.5);
-    ctx.lineTo(hx + Math.cos(rad - Math.PI * 0.62) * as * 0.9, hy + Math.sin(rad - Math.PI * 0.62) * as * 0.9);
-    ctx.stroke();
-    ctx.restore();
-
-    /* 横ズレのめやす（岸ぎわ） */
-    var markY = g.bankY + H * 0.014;
-    inkPts([[ox, markY], [rx, markY]], {
-      color: ok ? C.verm : C.light, width: Math.max(1.2, 1.5 * f),
-      jitter: 0.14, seed: 893, alpha: a * 0.9, dash: [5, 4]
-    });
-    text((vx >= 0 ? '+' : '−') + vcsFmt(Math.abs(vx), 1), (ox + rx) / 2, markY + as * 1.1, {
-      size: ns, color: ok ? C.verm : C.light, alpha: a, weight: 700, maxWidth: W * 0.3
-    });
-
-    if (ok) {
-      text('まっすぐ桟橋へ！', W / 2, H * (g.narrow ? 0.30 : 0.225), {
-        size: vcsTS(), color: C.verm, alpha: a * 0.95, weight: 700, maxWidth: W * 0.9
-      });
-    }
-
-    vcsHeading(isPlay ? '船の向きを変えて、真向かいを指そう'
-      : '川の流れを打ち消す向きに漕ぐ', a * 0.95, H * 0.055);
-
-    if (isPlay) {
-      vcsTopStrip([
-        '船の向き ' + deg + '°（＋で上流） ／ 横ズレ ' +
-          (vx >= 0 ? '+' : '−') + vcsFmt(Math.abs(vx), 1),
-        ok ? '川の流れと打ち消し合って、まっすぐ到着！'
-          : '横ズレが 0 に近づく向きを探そう'
-      ], a, Math.max(vcsTS() * 2.4, H * 0.16));
     } else {
-      vcsTopStrip([
-        '川の流れ 右へ +3.0 m/s ／ 船の速さ 5.0 m/s ／ 向き ' + deg + '°',
-        '横：船の −3.0 ＋ 川の +3.0 ＝ 0 ／ 縦の +4.0 だけが残る'
-      ], a, Math.max(vcsTS() * 2.4, H * 0.16));
-      if (!g.narrow) {
-        vcsCaption(['船の速さは 5.0 のまま。向きだけで進路を決めている'], a * 0.9);
+      text('桟橋', startX - W * 0.026, riverTop - as * 1.1, {
+        size: as, align: 'right', alpha: a * 0.9, maxWidth: W * 0.2
+      });
+    }
+    vcsSeg(startX, riverTop, startX, oy, C.light, 1, a * 0.35, 865, [3, 6]);
+
+    /* 船の力（藍） */
+    var bx = startX - VCS_BOAT_SPEED * Math.sin(th) * u;
+    var by = oy - VCS_BOAT_SPEED * Math.cos(th) * u;
+    vcsArrow(startX, oy, lerp(startX, bx, rBoat), lerp(oy, by, rBoat), C.indigo, vcsAW(), a);
+
+    /* 川の流れ（薄墨・右） */
+    vcsArrow(startX, oy, startX + 3 * u * rRiver, oy, C.light, vcsAW(), a);
+
+    /* 合体（朱） */
+    if (rComp > 0.01) {
+      vcsArrow(startX, oy,
+        lerp(startX, bx + 3 * u, rComp),
+        lerp(oy, by, rComp), C.verm, vcsAW() * 1.15, a);
+    }
+
+    /* 船の力の分解（2-1）：横 −3 ・ 縦 ＋4 */
+    if (detail && rDec > 0.01) {
+      vcsSeg(startX, oy, bx, oy, C.indigo, Math.max(1.4, 1.7 * f), a * rDec * 0.85, 866, [5, 5]);
+      vcsSeg(bx, oy, bx, by, C.indigo, Math.max(1.4, 1.7 * f), a * rDec * 0.85, 867, [5, 5]);
+      vcsArrow(startX, oy, lerp(startX, bx, rDec), oy, C.indigo, Math.max(1.4, 1.7 * f), a * rDec * 0.9);
+      if (rDec > 0.6) {
+        text('船の横 −3', lerp(startX, bx, 0.5), oy + as * 1.5, {
+          size: ns, color: C.indigo, weight: 700, alpha: a * rDec, maxWidth: W * 0.4
+        });
+        if (!narrow) {
+          text('前 ＋4', bx - as * 0.8, (oy + by) / 2, {
+            size: ns, align: 'right', color: C.indigo, alpha: a * rDec, maxWidth: W * 0.3
+          });
+        }
       }
     }
+
+    /* 実際のコースと着地点 */
+    if (rPath > 0.01) {
+      var tx = lerp(startX, landX, rPath);
+      vcsSeg(startX, oy, tx, riverTop, C.verm, Math.max(1.5, 1.9 * f), a * 0.8, 870, [6, 5]);
+      var bs = Math.min(15, u * 0.9);
+      var bang = Math.atan2(riverTop - oy, landX - startX);
+      vcsBoatGlyph(lerp(startX, landX, 0.58), lerp(oy, riverTop, 0.58), bang, bs, a, C.indigo);
+      vcsDot(landX, riverTop, Math.max(2.6, 3.2 * f), ok ? C.verm : C.light, a * 0.9);
+    }
+
+    /* 到着の祝福（旗） */
+    if (ok && rPath > 0.6) {
+      var fh = Math.min(H * 0.06, 26);
+      vcsSeg(landX, riverTop, landX, riverTop - fh, C.verm, Math.max(1.8, 2.2 * f), a, 871);
+      vcsPolyFill([
+        [landX, riverTop - fh],
+        [landX + fh * 0.9, riverTop - fh * 0.72],
+        [landX, riverTop - fh * 0.44]
+      ], C.verm, a * 0.75);
+      if (!narrow) {
+        text('★ 打ち消して まっすぐ到着！', clamp(landX, W * 0.26, W * 0.74),
+          riverTop - fh - as * 1.2, {
+            size: ns, color: C.verm, weight: 700, alpha: a, maxWidth: W * 0.86
+          });
+      }
+    }
+
+    /* 3つの数値（川・船・合計） */
+    var items = [
+      { label: '川の横の力', short: '川', value: vcsNum(VCS_RIVER_SPEED, 1), color: C.light },
+      { label: '船の横の力', short: '船', value: vcsNum(side, 1), color: C.indigo },
+      { label: '横ズレ合計', short: '横ズレ', value: vcsNum(vx, 1), color: ok ? C.verm : C.ink }
+    ];
+    var ra = a * (play ? 1 : vcsCue(p, 0.6, 0.85));
+    if (narrow) {
+      if (play) {
+        vcsStatRow(items, top - as * 1.5, ra);
+      } else {
+        vcsStatRow(items, Math.min(A.bot + as * 1.7, H - as), ra);
+      }
+    } else {
+      vcsStats(items, W * 0.66, A.top + (A.bot - A.top) * 0.16, W * 0.26, ra);
+      vcsCaption(['横の合計を 0 にできれば、斜めを向いたまま真向かいへ'], a * 0.9);
+    }
   }
 
-  function vcs2BoatDraw(a, p) {
-    vcsBoatScene(a, p, 37, false);
+  /* 2-1：＋3 を −3 で打ち消す */
+  function vcs2CancelDraw(a, p) {
+    var as = vcsAs();
+    var yTop = vcsHeading('横をゼロにすれば、まっすぐ渡れる', a * 0.95, H * 0.055);
+    var yb = vcsTopStrip(['川の ＋3 に、船の −3 をぶつけて 横 ＝ 0 にする'],
+      a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
+    vcsBoatScene(a, p, 37, false, true, yb + as * 1.4);
   }
 
+  /* 2-2：体験①（スライダー） */
   function vcs2PlayDraw(a, p) {
-    vcsBoatScene(a, p, vcsBoatAngle(), true);
+    var as = vcsAs();
+    var yTop = vcsHeading('船の向きを変えて、まっすぐ渡ろう', a * 0.95, H * 0.05);
+    var yb = yTop + as * 1.2;
+    if (W >= 620) {
+      yb = vcsTopStrip(['川の ＋3 と 船の横の力を、ちょうど打ち消す向きを探そう'],
+        a, yTop + as * 1.1);
+    }
+    vcsBoatScene(a, Math.max(p, 1), vcsBoatAngle(), true, false, yb + as * 1.2);
   }
 
-  function vcs2FlyDraw(a, p) {
-    var narrow = W < 620;
-    var as = vcsAs(), ns = vcsNs(), f = fx();
-    vcsHeading('風を打ち消す向きに、推力を出す', a * 0.95, H * 0.055);
+  /* 2-3：跳ね返り（壁に沿う成分はそのまま・ぶつかる成分だけ反転） */
+  function vcs2BounceDraw(a, p) {
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var narrow = A.narrow;
+    var yTop = vcsHeading('跳ね返りは、ぶつかる成分だけ反転', a * 0.95, H * 0.055);
+    var yb = vcsTopStrip(['壁に沿う向き ＋2 はそのまま／壁へ向かう ＋3 が −3 に'],
+      a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
+    var top = Math.max(A.top, yb + as * 1.2);
 
-    var cx = W * 0.5;
-    var cy = H * (narrow ? 0.56 : 0.55);
-    var L = Math.min(W * (narrow ? 0.24 : 0.17), H * (narrow ? 0.16 : 0.22));
-    var rWind = vcsCue(p, 0.10, 0.42);
-    var rThrust = vcsCue(p, 0.42, 0.76);
-    var rStill = vcsCue(p, 0.76, 0.96);
+    var wallX = W * (narrow ? 0.64 : 0.56);
+    var hy = top + (A.bot - top) * 0.45;
+    var u = Math.max(8, Math.min((hy - top) / 2.4, (A.bot - hy) / 2.4,
+      (wallX - A.left) / 3.6, W * 0.090, H * 0.115));
 
-    /* 止まる位置の目安（縦の破線） */
-    inkPts([[cx, cy - L * 1.15], [cx, cy + L * 1.15]], {
-      color: C.light, width: 1, jitter: 0.1, seed: 894, alpha: a * 0.45, dash: [5, 5]
+    var rWall = vcsCue(p, 0.02, 0.18);
+    var rIn = vcsCue(p, 0.10, 0.40);
+    var rComp = vcsCue(p, 0.34, 0.56);
+    var rFlip = vcsCue(p, 0.56, 0.76);
+    var rOut = vcsCue(p, 0.72, 0.92);
+
+    /* 壁 */
+    vcsSeg(wallX, top - H * 0.10, wallX, A.bot + H * 0.06, C.ink, Math.max(2, 2.6 * f), a * rWall, 880);
+    var i;
+    for (i = 0; i < 10; i++) {
+      var hy2 = top - H * 0.09 + (A.bot - top + H * 0.14) * i / 9;
+      vcsSeg(wallX, hy2, wallX + W * 0.024, hy2 + H * 0.030, C.light, 1, a * rWall * 0.4, 882 + i);
+    }
+    text('壁', wallX + W * 0.032, hy - 2.6 * u, {
+      size: as, align: 'left', alpha: a * rWall * 0.9, maxWidth: W * 0.14
     });
 
-    /* 風（朱・右向き） */
-    vcsArrow(cx, cy, cx + L * rWind, cy, C.verm, vcsAW(), a);
-    /* 打ち消し（藍・左向き） */
-    vcsArrow(cx, cy, cx - L * rThrust, cy, C.indigo, vcsAW(), a);
-    /* 同じ長さの目印 */
-    if (rWind > 0.9 && rThrust > 0.9) {
-      inkPts([[cx + L, cy - as * 0.9], [cx + L, cy + as * 0.9]], {
-        color: C.verm, width: 1, jitter: 0.08, seed: 895, alpha: a * 0.7
-      });
-      inkPts([[cx - L, cy - as * 0.9], [cx - L, cy + as * 0.9]], {
-        color: C.indigo, width: 1, jitter: 0.08, seed: 896, alpha: a * 0.7
+    /* 入射（左上から右下へ） */
+    var sx = wallX - 3 * u, sy = hy - 2 * u;
+    if (rIn > 0.01) {
+      vcsSeg(sx, sy, lerp(sx, wallX, rIn), lerp(sy, hy, rIn), C.ink,
+        Math.max(1.6, 2 * f), a * 0.8, 884, [5, 4]);
+      var bp = [lerp(sx, wallX, rIn), lerp(sy, hy, rIn)];
+      vcsBallGlyph(bp[0], bp[1], Math.max(3.4, 4.6 * f), a * rIn, C.ink);
+      if (rIn > 0.5) {
+        text('入射', sx + as * 1.0, sy - as * 0.9, {
+          size: as, align: 'left', alpha: a * rIn, maxWidth: W * 0.2
+        });
+      }
+    }
+
+    /* 成分（壁に沿う＝そのまま／壁へ向かう＝反転） */
+    if (rComp > 0.01) {
+      vcsArrow(wallX, hy, wallX, hy + 2 * u * rComp, C.indigo, Math.max(1.6, 1.9 * f), a * 0.95);
+      vcsArrow(wallX, hy, wallX + 3 * u * rComp, hy, C.verm, Math.max(1.6, 1.9 * f), a * 0.95);
+      if (rComp > 0.65) {
+        text('ぶつかる ＋3', wallX + 1.5 * u, hy - as * 1.3, {
+          size: as, color: C.verm, weight: 700, alpha: a * rComp, maxWidth: W * 0.30
+        });
+        if (!narrow) {
+          text('沿う ＋2（そのまま）', wallX - as * 0.7, hy + u, {
+            size: as, align: 'right', color: C.indigo, weight: 700,
+            alpha: a * rComp, maxWidth: W * 0.42
+          });
+        }
+      }
+    }
+
+    /* 反転（＋3 → −3） */
+    if (rFlip > 0.01) {
+      vcsArrow(wallX, hy, wallX - 3 * u * rFlip, hy, C.verm, Math.max(1.6, 1.9 * f), a * 0.95);
+      text('−3 に反転！', wallX - 1.5 * u, hy + as * 1.7, {
+        size: ns, color: C.verm, weight: 700, alpha: a * rFlip, maxWidth: W * 0.4
       });
     }
 
-    /* ドローン本体 */
-    ctx.save();
-    ctx.globalAlpha = a;
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = Math.max(1.5, 1.9 * f);
-    ctx.beginPath();
-    ctx.moveTo(cx - as * 1.5, cy - as * 0.4);
-    ctx.lineTo(cx + as * 1.5, cy - as * 0.4);
-    ctx.moveTo(cx, cy - as * 1.2);
-    ctx.lineTo(cx, cy + as * 0.4);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx - as * 1.4, cy - as * 1.0, Math.max(3.2, 4 * f), 0, VCS_TAU);
-    ctx.arc(cx + as * 1.4, cy - as * 1.0, Math.max(3.2, 4 * f), 0, VCS_TAU);
-    ctx.stroke();
-    ctx.restore();
+    /* 反射（左上へ） */
+    if (rOut > 0.01) {
+      vcsArrow(wallX, hy, lerp(wallX, wallX - 3 * u, rOut), lerp(hy, hy + 2 * u, rOut),
+        C.verm, vcsAW() * 1.05, a);
+      var ox2 = lerp(wallX, wallX - 3 * u, rOut);
+      var oy2 = lerp(hy, hy + 2 * u, rOut);
+      vcsBallGlyph(ox2, oy2, Math.max(3.4, 4.6 * f), a * rOut, C.verm);
+      if (rOut > 0.7) {
+        text('反射 (−3, ＋2)', ox2 - as * 0.7, oy2 + as * 1.5, {
+          size: as, align: 'right', color: C.verm, weight: 700, alpha: a * rOut, maxWidth: W * 0.34
+        });
+      }
+    }
 
-    /* 揚力と重力（上下） */
-    vcsArrow(cx + as * 2.6, cy, cx + as * 2.6, cy - H * 0.09, C.light, vcsLW(), a * 0.7);
-    vcsArrow(cx + as * 2.6, cy, cx + as * 2.6, cy + H * 0.09, C.light, vcsLW(), a * 0.7);
-
-    if (rWind > 0.02) {
-      text('風 +' + VCS_BOAT_SPEED, cx + L * 0.5, cy - as * 1.6, {
-        size: ns, color: C.verm, alpha: a * rWind, weight: 700, maxWidth: W * 0.3
-      });
-    }
-    if (rThrust > 0.02) {
-      text('打ち消し −' + VCS_BOAT_SPEED, cx - L * 0.5, cy - as * 1.6, {
-        size: ns, color: C.indigo, alpha: a * rThrust, weight: 700, maxWidth: W * 0.3
-      });
-    }
-    if (rStill > 0.01) {
-      text('横の合力 0 → その場でホバリング', W / 2, H * (narrow ? 0.80 : 0.79), {
-        size: vcsTS(), color: C.ink, alpha: a * rStill, weight: 700, maxWidth: W * 0.92
-      });
-    }
-    if (!narrow) {
-      vcsCaption(['自動操縦も、風の矢印を打ち消す向きを毎秒計算している'], a * 0.9);
-    }
+    vcsCaption(['入射角と反射角がそろう。符号を1回変えるだけ'], a * vcsCue(p, 0.8, 0.96));
   }
 
   function vcs2Draw(a) {
-    if (a <= 0.01) return;
-    var step = S.vcs2Step | 0;
-    var p = S.vcs2P || 0;
-    if (step === 0) vcs2BoatDraw(a, p);
-    else if (step === 1) vcs2PlayDraw(a, p);
-    else vcs2FlyDraw(a, p);
+    var st = S.vcs2Step || 0, p = S.vcs2P || 0;
+    if (st === 0) vcs2CancelDraw(a, p);
+    else if (st === 1) vcs2PlayDraw(a, p);
+    else vcs2BounceDraw(a, p);
   }
 
   /* ================================================================== */
-  /* Scene 3：向きのそろい具合で、3Dゲームの光を描く                      */
+  /* Scene 3：2本の矢印の「向きの近さ」が3Dゲームを照らす                 */
   /* ================================================================== */
   function vcs3Enter(step) {
     vcsEnter(3);
@@ -731,14 +970,15 @@
     S.vcs3Step = step;
     S.vcs3P = 0;
   }
-  function vcs3Tick(step, ms) {
+  function vcs3Tick(step, ms, p) {
     S.vcs3Step = step;
-    S.vcs3P = clamp(ms / (T3_DUR[step] || 9000), 0, 1);
+    /* 実測音声長（p）があればそちらを優先し、無ければ推定値で割る */
+    S.vcs3P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (VCS3_DUR[step] || 20000), 0, 1);
   }
 
   function vcsSunAngle() {
     var v = S.vcsSun;
-    if (v == null) v = 60;
+    if (v == null) v = -55;
     return clamp(Math.round(v), -80, 80);
   }
   function vcsSetSun(v) {
@@ -746,174 +986,230 @@
     if (nValue) nValue.textContent = S.vcsSun + '°';
     vcsSyncReadout();
   }
+  /* 面の正面と太陽の向きのそろい具合（＝内積 cos） */
   function vcsBright(deg) { return Math.max(0, Math.cos(deg * VCS_DEG)); }
 
+  /* 3-1：内積＝向きの近さを1つの数字に */
   function vcs3DotDraw(a, p) {
-    var narrow = W < 620;
-    var as = vcsAs(), ns = vcsNs(), f = fx();
-    var cx = W * (narrow ? 0.30 : 0.26);
-    var cy = H * (narrow ? 0.50 : 0.56);
-    var R = Math.min(W * (narrow ? 0.19 : 0.14), H * 0.23);
-    var th = 90 * easeInOutCubic(vcsCue(p, 0.05, 0.85));
-    var base = 16 * VCS_DEG;
-    var r2 = (16 + th) * VCS_DEG;
-    var cs = Math.cos(th * VCS_DEG);
-    var ax = cx + Math.cos(base) * R, ay = cy - Math.sin(base) * R;
-    var bx = cx + Math.cos(r2) * R, by = cy - Math.sin(r2) * R;
-    var ap = vcsCue(p, 0.02, 0.16);
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var yTop = vcsHeading('内積 ＝ 向きの近さを1つの数字に', a * 0.95, H * 0.055);
+    var yb = vcsTopStrip(['同じ向き ＋1 ／ 直角 0 ／ 真逆 −1'],
+      a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
+    var top = Math.max(H * 0.21, yb + as * 1.9);
 
-    vcsArrow(cx, cy, lerp(cx, ax, ap), lerp(cy, ay, ap), C.indigo, vcsAW(), a);
-    vcsArrow(cx, cy, lerp(cx, bx, ap), lerp(cy, by, ap), C.verm, vcsAW(), a);
-    vcsDot(cx, cy, Math.max(2.2, 2.8 * f), C.ink, a);
-    if (ap > 0.2) {
-      vcsArc(cx, cy, Math.max(18, R * 0.36), -base, -r2, C.verm,
-        a * clamp((ap - 0.2) * 2, 0, 1), vcsLW());
-      text(vcsFmt(th, 0) + '°', cx + Math.cos((base + r2) * 0.5) * R * 0.56,
-        cy - Math.sin((base + r2) * 0.5) * R * 0.56, {
-          size: ns, color: C.verm, alpha: a * ap, weight: 700, maxWidth: W * 0.2
-        });
-    }
-    text('矢印1', cx + Math.cos(base) * R + as * 1.1, cy - Math.sin(base) * R - as * 0.4, {
-      size: as, color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.2
-    });
-    text('矢印2', cx + Math.cos(r2) * R + as * 1.1, cy - Math.sin(r2) * R - as * 0.4, {
-      size: as, color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.2
+    var ox = W * 0.5;
+    var oy = top + (A.bot - top) * (A.narrow ? 0.56 : 0.58);
+    var L = Math.min((oy - top) * 0.86, W * (A.narrow ? 0.30 : 0.20), H * 0.30);
+
+    var deg = 180 * easeInOutCubic(vcsCue(p, 0.06, 0.86));
+    var rad = deg * VCS_DEG;
+    var cosv = Math.cos(rad);
+
+    /* 基準の矢印（上向き） */
+    vcsArrow(ox, oy, ox, oy - L, C.ink, vcsAW(), a * 0.9);
+    text('基準', ox - as * 0.8, oy - L - as * 0.6, {
+      size: as, align: 'right', alpha: a * 0.9, maxWidth: W * 0.2
     });
 
-    if (narrow) {
-      vcsGauge(W * 0.14, H * 0.79, W * 0.72, cs, a, '向きのそろい具合（同じ向き1／直角0）');
-    } else {
-      vcsGauge(W * 0.58, H * 0.54, Math.min(W * 0.30, vcsRight() - W * 0.58), cs, a,
-        '向きのそろい具合（同じ向き1／直角0）');
-    }
+    /* 回転する矢印 */
+    vcsArrow(ox, oy, ox + Math.sin(rad) * L, oy - Math.cos(rad) * L,
+      cosv >= 0 ? C.verm : C.indigo, vcsAW() * 1.15, a);
 
-    vcsHeading('向きがそろうほど大きく、直角でゼロ', a * 0.95, H * 0.055);
-    if (!narrow) {
-      vcsCaption(['この「そろい具合」を一つの数字にするのが内積'], a * 0.9);
-    }
-  }
+    /* なす角の弧 */
+    vcsArc(ox, oy, L * 0.34, -Math.PI / 2, -Math.PI / 2 + rad,
+      C.light, a * 0.7, vcsLW());
+    text('θ ' + Math.round(deg) + '°',
+      ox + Math.sin(rad / 2) * L * 0.46, oy - Math.cos(rad / 2) * L * 0.46, {
+        size: ns, color: C.light, weight: 700, alpha: a * 0.9, maxWidth: W * 0.24
+      });
 
-  function vcsSunScene(a, sunDeg, isPlay, p) {
-    var narrow = W < 620;
-    var as = vcsAs(), ns = vcsNs(), f = fx();
-    var gy = H * (narrow ? 0.64 : 0.66);
-    var cx = W * (narrow ? 0.44 : 0.40);
-    var bw = Math.min(W * (narrow ? 0.30 : 0.20), H * 0.28);
-    var sh = bw * 0.28;
-    var bright = vcsBright(sunDeg);
-    var i;
+    /* 内積ゲージ */
+    var gw = Math.min(W * 0.66, W - 60);
+    vcsSignedGauge((W - gw) / 2, oy + (A.bot - oy) * 0.45, gw, cosv, a * vcsCue(p, 0.2, 0.5));
 
-    /* 面（台） */
-    var face = [
-      [cx - bw, gy], [cx + bw, gy],
-      [cx + bw * 0.66, gy - sh], [cx - bw * 0.66, gy - sh]
+    /* 4つの目安 */
+    var marks = [
+      { t: '0° → ＋1.0', d: 0 }, { t: '45° → ＋0.7', d: 45 },
+      { t: '90° → 0.0', d: 90 }, { t: '180° → −1.0', d: 180 }
     ];
-    if (bright > 0.01) {
-      ctx.save();
-      ctx.globalAlpha = a * (0.04 + 0.28 * bright);
-      ctx.fillStyle = C.verm;
-      ctx.beginPath();
-      ctx.moveTo(face[0][0], face[0][1]);
-      for (i = 1; i < 4; i++) ctx.lineTo(face[i][0], face[i][1]);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-    hatchPoly(face, { alpha: a * 0.4, stroke: C.ink, width: vcsLW(), seed: 900 });
-
-    var ccy = gy - sh * 0.5;
-    var nl = Math.min(H * 0.19, bw * 0.82);
-    /* 面の向き n（藍・真上） */
-    vcsArrow(cx, ccy, cx, ccy - nl, C.indigo, vcsAW(), a);
-    text(narrow ? '面の向き n' : '面の向き n（真上）', cx - as * 0.7, ccy - nl - as * 0.9, {
-      size: as, align: 'right', color: C.indigo, alpha: a, maxWidth: W * 0.32
-    });
-
-    /* 太陽（朱・法線から sunDeg だけ傾いた向き） */
-    var L = Math.min(H * 0.26, W * 0.24);
-    var srad = -Math.PI / 2 + sunDeg * VCS_DEG;
-    var lx = cx + Math.cos(srad) * L;
-    var ly = ccy + Math.sin(srad) * L;
-    vcsArrow(cx, ccy, lx, ly, C.verm, vcsAW(), a * 0.95);
-    ctx.save();
-    ctx.globalAlpha = a;
-    ctx.fillStyle = C.verm;
-    ctx.beginPath();
-    ctx.arc(lx, ly, Math.max(4, 5 * f), 0, VCS_TAU);
-    ctx.fill();
-    ctx.restore();
-    for (i = 0; i < 8; i++) {
-      var aa = i / 8 * VCS_TAU;
-      inkPts([[lx + Math.cos(aa) * Math.max(7, 9 * f), ly + Math.sin(aa) * Math.max(7, 9 * f)],
-        [lx + Math.cos(aa) * Math.max(10, 12.5 * f), ly + Math.sin(aa) * Math.max(10, 12.5 * f)]], {
-          color: C.verm, width: 1.3, jitter: 0.1, seed: 905 + i, alpha: a * 0.8
-        });
-    }
-    text('太陽へ l', clamp(lx + (sunDeg >= 0 ? as * 2.0 : -as * 2.0), W * 0.12, W * 0.88),
-      ly - as * 1.8, {
-        size: as, align: sunDeg >= 0 ? 'left' : 'right', color: C.verm, alpha: a, maxWidth: W * 0.22
-      });
-
-    /* 角度の弧（法線から太陽まで） */
-    if (Math.abs(sunDeg) >= 2) {
-      vcsArc(cx, ccy, Math.max(18, nl * 0.42), -Math.PI / 2, srad, C.verm, a * 0.92, vcsLW());
-      text('θ = ' + Math.abs(sunDeg) + '°', cx + Math.sin(sunDeg * VCS_DEG) * nl * 0.75,
-        ccy - Math.cos(sunDeg * VCS_DEG) * nl * 0.75 - as * 0.4, {
-          size: ns, color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.24
-        });
-    } else {
-      text('θ = 0°', cx + as * 1.0, ccy - nl * 0.45, {
-        size: ns, align: 'left', color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.2
-      });
+    var my = A.bot - (A.narrow ? H * 0.10 : H * 0.075);
+    var mi;
+    for (mi = 0; mi < marks.length; mi++) {
+      var near = Math.abs(deg - marks[mi].d) < 12;
+      var cx2 = A.narrow
+        ? W * (0.28 + (mi % 2) * 0.44)
+        : W * (0.16 + mi * 0.226);
+      var cy2 = A.narrow ? my + Math.floor(mi / 2) * as * 2.2 : my;
+      vcsChip(marks[mi].t, cx2, cy2, a * vcsCue(p, 0.24 + mi * 0.05, 0.5 + mi * 0.05),
+        near ? C.verm : null, near);
     }
 
-    /* 明るさのバー */
-    var bx0 = cx - bw, bx1 = cx + bw, by = gy + H * 0.09;
-    inkPts([[bx0, by], [bx1, by]], {
-      color: C.light, width: 1.3, jitter: 0.1, seed: 915, alpha: a * 0.6
-    });
-    inkPts([[bx0, by], [bx0 + (bx1 - bx0) * bright, by]], {
-      color: C.verm, width: Math.max(4, 5.5 * f), jitter: 0.08, seed: 916, alpha: a * 0.9
-    });
-    text('明るさ ' + Math.round(bright * 100) + '%', cx, by + as * 1.7, {
-      size: ns, color: C.verm, alpha: a, weight: 700, maxWidth: W * 0.4
-    });
-
-    vcsHeading(isPlay ? '太陽を動かして、明るさを変えてみよう'
-      : '向きがそろうほど、面は明るく描かれる', a * 0.95, H * 0.055);
-
-    vcsTopStrip([
-      '面の向きと太陽のなす角 θ = ' + Math.abs(sunDeg) + '° ／ そろい具合 cos θ = ' +
-        vcsFmt(bright, 2),
-      '明るさ ' + Math.round(bright * 100) + '%'
-    ], a, Math.max(vcsTS() * 2.4, H * 0.155));
-
-    if (!narrow) {
-      vcsCaption([isPlay ? '真上（θ = 0°）で 1.00、真横（90°）で 0.00'
-        : '正面から当たれば明るく、斜めになるほど暗くなる'], a * 0.9);
-    }
+    vcsCaption(['2本の矢印の向きの近さが、たった1つの数字になる'],
+      a * vcsCue(p, 0.75, 0.96));
   }
 
+  /* 3-2：3Dの明るさ＝面と太陽の内積（目玉図解） */
   function vcs3CgDraw(a, p) {
-    var d = 68 * easeInOutCubic(vcsCue(p, 0.16, 0.86));
-    vcsSunScene(a, d, false, p);
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var yTop = vcsHeading('3Dの明るさ ＝ 面と太陽の内積', a * 0.95, H * 0.055);
+    var yb = vcsTopStrip(['面の正面矢印と太陽矢印がそろうほど、明るく塗る'],
+      a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
+    var top = Math.max(H * 0.21, yb + as * 1.9);
+
+    var cx = W * (A.narrow ? 0.50 : 0.42);
+    var cy = top + (A.bot - top) * 0.46;
+    var hw = Math.min(W * (A.narrow ? 0.24 : 0.13), H * 0.17);
+    var hh = hw * 0.66;
+
+    var pA = [cx, cy - hh * 2.15];
+    var pB = [cx + hw, cy - hh * 1.58];
+    var pC = [cx, cy - hh * 1.02];
+    var pD = [cx - hw, cy - hh * 1.58];
+    var pE = [cx - hw, cy + hh * 0.02];
+    var pF = [cx, cy + hh * 0.58];
+    var pG = [cx + hw, cy + hh * 0.02];
+
+    var rCube = vcsCue(p, 0.04, 0.34);
+    var rSun = vcsCue(p, 0.26, 0.5);
+    var rNrm = vcsCue(p, 0.46, 0.7);
+    var rVal = vcsCue(p, 0.64, 0.9);
+
+    /* 面の塗り（明るさ） */
+    vcsPolyFill([pA, pB, pC, pD], C.verm, a * rCube * 0.30);
+    vcsPolyFill([pD, pC, pF, pE], C.verm, a * rCube * 0.13);
+    vcsPolyFill([pB, pG, pF, pC], C.ink, a * rCube * 0.20);
+
+    var faces = [[pA, pB, pC, pD], [pD, pC, pF, pE], [pB, pG, pF, pC]];
+    var fi;
+    for (fi = 0; fi < faces.length; fi++) {
+      var fp = faces[fi], k;
+      for (k = 0; k < fp.length; k++) {
+        vcsSeg(fp[k][0], fp[k][1], fp[(k + 1) % fp.length][0], fp[(k + 1) % fp.length][1],
+          C.ink, Math.max(1.1, 1.4 * f), a * rCube * 0.85, 890 + fi * 7 + k);
+      }
+    }
+
+    /* 太陽 */
+    var sunX = clamp(cx + hw * 1.55, W * 0.12, W * 0.88);
+    var sunY = cy - hh * 3.0;
+    if (rSun > 0.01) {
+      vcsSunGlyph(sunX, sunY, Math.max(6, 8 * f), a * rSun);
+      vcsArrow(cx + hw * 0.5, cy - hh * 2.0, lerp(cx + hw * 0.5, sunX, rSun),
+        lerp(cy - hh * 2.0, sunY, rSun), C.verm, Math.max(1.6, 1.9 * f), a * rSun);
+      if (rSun > 0.6) {
+        text('太陽へ向かう矢印', clamp(sunX, W * 0.16, W * 0.84), sunY + as * 2.4, {
+          size: as, color: C.verm, alpha: a * rSun, maxWidth: W * 0.5
+        });
+      }
+    }
+
+    /* 面の正面矢印（法線） */
+    if (rNrm > 0.01) {
+      var nA = [[cx, cy - hh * 1.58], [0, -1]];
+      var nL = [[cx - hw * 0.5, cy - hh * 0.78], [-0.86, -0.5]];
+      var nR = [[cx + hw * 0.5, cy - hh * 0.78], [0.86, -0.5]];
+      var ns3 = [nA, nL, nR];
+      for (fi = 0; fi < 3; fi++) {
+        var st0 = ns3[fi][0], dir = ns3[fi][1];
+        var ln = hh * 0.95;
+        vcsArrow(st0[0], st0[1], lerp(st0[0], st0[0] + dir[0] * ln, rNrm),
+          lerp(st0[1], st0[1] + dir[1] * ln, rNrm), C.indigo, Math.max(1.4, 1.7 * f), a * rNrm * 0.95);
+      }
+      if (rNrm > 0.7 && !A.narrow) {
+        text('面の正面（法線）', cx - hw * 1.15, cy - hh * 1.9, {
+          size: as, align: 'right', color: C.indigo, alpha: a * rNrm, maxWidth: W * 0.3
+        });
+      }
+    }
+
+    /* 面ごとの内積と明るさ */
+    var vals = [
+      { label: '正面の面', value: '＋0.95 → 明るい', color: C.verm },
+      { label: '斜めの面', value: '＋0.45 → 中間', color: C.ink },
+      { label: '裏の面', value: '−0.30 → 影', color: C.indigo }
+    ];
+    if (A.narrow) {
+      vcsStats(vals, W * 0.08, top + (A.bot - top) * 0.82, W * 0.84, a * rVal, 2.1);
+    } else {
+      vcsStats(vals, W * 0.66, cy - hh * 0.6, W * 0.27, a * rVal, 2.2);
+    }
+
+    vcsCaption(['内積が＋1に近いほど明るく、0や−なら影'], a * vcsCue(p, 0.72, 0.95));
   }
 
+  /* 3-3：体験②（スライダーで太陽を動かす） */
   function vcs3PlayDraw(a, p) {
-    vcsSunScene(a, vcsSunAngle(), true, p);
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var yTop = vcsHeading('太陽を動かして、明るさを見よう', a * 0.95, H * 0.05);
+    vcsTopStrip(['面の正面と太陽の向きがそろうほど、内積が＋1に近づく'],
+      a, yTop + as * 1.1);
+
+    var deg = vcsSunAngle();
+    var rad = deg * VCS_DEG;
+    var bright = vcsBright(deg);
+
+    var cx = W * 0.5;
+    var cy = A.top + (A.bot - A.top) * 0.60;
+    var hw = Math.min(W * 0.30, H * 0.24);
+    var hh = hw * 0.34;
+
+    var face = [
+      [cx - hw, cy],
+      [cx + hw, cy],
+      [cx + hw * 0.72, cy - hh * 2.0],
+      [cx - hw * 0.72, cy - hh * 2.0]
+    ];
+    vcsPolyFill(face, C.verm, a * (0.03 + 0.32 * bright));
+    var i;
+    for (i = 0; i < 4; i++) {
+      vcsSeg(face[i][0], face[i][1], face[(i + 1) % 4][0], face[(i + 1) % 4][1],
+        C.ink, Math.max(1.2, 1.6 * f), a * 0.85, 895 + i);
+    }
+
+    var nY = cy - hh * 0.95;
+    var Ln = Math.min(H * 0.16, (nY - A.top) * 0.55);
+    vcsArrow(cx, nY, cx, nY - Ln, C.indigo, vcsAW(), a);
+    text('面の正面', cx - as * 0.9, nY - Ln - as * 0.3, {
+      size: as, align: 'right', color: C.indigo, alpha: a, maxWidth: W * 0.3
+    });
+
+    var Ls = Math.min(H * 0.24, W * 0.34);
+    var sx = cx + Math.sin(rad) * Ls;
+    var sy = nY - Math.cos(rad) * Ls;
+    vcsArrow(cx, nY, sx, sy, C.verm, vcsAW(), a);
+    vcsSunGlyph(sx, sy, Math.max(6, 8 * f), a);
+
+    vcsArc(cx, nY, Math.min(Ln, Ls) * 0.5, -Math.PI / 2, -Math.PI / 2 + rad,
+      C.light, a * 0.75, vcsLW());
+    text('θ ' + Math.abs(deg) + '°', cx + Math.sin(rad / 2) * Math.min(Ln, Ls) * 0.66,
+      nY - Math.cos(rad / 2) * Math.min(Ln, Ls) * 0.66, {
+        size: as, color: C.light, weight: 700, alpha: a, maxWidth: W * 0.2
+      });
+
+    var items = [
+      { label: 'なす角', value: Math.abs(deg) + '°', color: C.light },
+      { label: '内積 cos', value: vcsFmt(bright, 2), color: C.indigo },
+      { label: '面の明るさ', value: Math.round(bright * 100) + '%', color: C.verm }
+    ];
+    if (A.narrow) vcsStats(items, W * 0.10, A.bot - H * 0.12, W * 0.80, a, 2.0);
+    else vcsStats(items, W * 0.66, A.top + (A.bot - A.top) * 0.26, W * 0.26, a, 2.2);
+
+    if (bright > 0.97) {
+      text('★ 真上から当たって、いちばん明るい！', W / 2, A.bot - H * 0.045, {
+        size: ns, color: C.verm, weight: 700, alpha: a, maxWidth: W * 0.9
+      });
+    }
   }
 
   function vcs3Draw(a) {
-    if (a <= 0.01) return;
-    var step = S.vcs3Step | 0;
-    var p = S.vcs3P || 0;
-    if (step === 0) vcs3DotDraw(a, p);
-    else if (step === 1) vcs3CgDraw(a, p);
+    var st = S.vcs3Step || 0, p = S.vcs3P || 0;
+    if (st === 0) vcs3DotDraw(a, p);
+    else if (st === 1) vcs3CgDraw(a, p);
     else vcs3PlayDraw(a, p);
   }
 
   /* ================================================================== */
-  /* Scene 4：おすすめ機能とAIは「好みや言葉も矢印にする」                */
+  /* Scene 4：「好み」も「言葉」も矢印にすると、AIが考えられる             */
   /* ================================================================== */
   function vcs4Enter(step) {
     vcsEnter(4);
@@ -921,172 +1217,268 @@
     S.vcs4Step = step;
     S.vcs4P = 0;
   }
-  function vcs4Tick(step, ms) {
+  function vcs4Tick(step, ms, p) {
     S.vcs4Step = step;
-    S.vcs4P = clamp(ms / (T4_DUR[step] || 9000), 0, 1);
+    /* 実測音声長（p）があればそちらを優先し、無ければ推定値で割る */
+    S.vcs4P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (VCS4_DUR[step] || 20000), 0, 1);
   }
 
-  function vcs4Axes(ox, oy, R, a, narrow) {
-    var as = vcsAs();
-    vcsArrow(ox, oy, ox + R * 1.12, oy, C.ink, vcsLW(), a * 0.7, 6);
-    vcsArrow(ox, oy, ox, oy - R * 1.12, C.ink, vcsLW(), a * 0.7, 6);
-    text(narrow ? 'アクション' : 'アクション度', ox + R * 1.12, oy + as * 1.5, {
-      size: as, alpha: a * 0.82, maxWidth: W * 0.3
-    });
-    text(narrow ? '感動' : '感動度', ox - as * 0.3, oy - R * 1.12 - as * 1.1, {
-      size: as, alpha: a * 0.82, maxWidth: W * 0.2
-    });
-  }
-
+  /* 4-1：映画を2つの数字の矢印にする */
   function vcs4RecDraw(a, p) {
-    var narrow = W < 620;
-    var as = vcsAs(), ns = vcsNs(), f = fx();
-    var ox = W * (narrow ? 0.14 : 0.11);
-    var oy = H * (narrow ? 0.78 : 0.76);
-    var R = Math.min(W * (narrow ? 0.52 : 0.32), H * (narrow ? 0.36 : 0.40));
-    var taste = 42;
-    var works = [12, 36, 68, 92];
-    var names = ['A', 'B', 'C', 'D'];
-    var grow = vcsCue(p, 0.05, 0.55);
-    var hl = vcsCue(p, 0.50, 0.86);
-    var i, ang, ex, ey, near;
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var yTop = vcsHeading('好みも矢印、向きが近いとおすすめ', a * 0.95, H * 0.055);
+    var yb = vcsTopStrip(['あなた (8, 3) と 向きが近い作品ほど、おすすめ度が高い'],
+      a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
+    var top = Math.max(H * 0.21, yb + as * 1.9);
 
-    vcs4Axes(ox, oy, R, a, narrow);
+    var ox = W * (A.narrow ? 0.26 : 0.22);
+    var oy = A.bot - H * (A.narrow ? 0.05 : 0.07);
+    var unit = Math.min((A.right - ox) / 11.5, (oy - top) / 11.0, W * 0.075);
 
-    /* 好みの向きの帯（近い作品が光る範囲） */
-    if (hl > 0.01) {
-      ctx.save();
-      ctx.globalAlpha = a * 0.16 * hl;
-      ctx.fillStyle = C.verm;
-      ctx.beginPath();
-      ctx.moveTo(ox, oy);
-      ctx.arc(ox, oy, R * 0.98, -(taste + 15) * VCS_DEG, -(taste - 15) * VCS_DEG);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
+    /* 軸 */
+    vcsArrow(ox, oy, ox + 10.8 * unit, oy, C.light, Math.max(1.4, 1.8 * f), a * 0.8);
+    vcsArrow(ox, oy, ox, oy - 10.6 * unit, C.light, Math.max(1.4, 1.8 * f), a * 0.8);
+    text('アクション度', ox + 10.8 * unit, oy + as * 1.7, {
+      size: as, align: 'right', color: C.light, alpha: a * 0.9, maxWidth: W * 0.32
+    });
+    text(A.narrow ? '感動度' : '感動度', A.narrow ? ox - as * 0.7 : ox + as * 0.9, oy - 10.6 * unit, {
+      size: as, align: A.narrow ? 'right' : 'left', color: C.light, alpha: a * 0.9, maxWidth: W * 0.24
+    });
 
-    for (i = 0; i < works.length; i++) {
-      ang = works[i] * VCS_DEG;
-      near = Math.abs(works[i] - taste) <= 15;
-      ex = ox + Math.cos(ang) * R * 0.86 * grow;
-      ey = oy - Math.sin(ang) * R * 0.86 * grow;
-      vcsArrow(ox, oy, ex, ey, near && hl > 0.2 ? C.verm : C.light,
-        near ? vcsAW() : vcsLW(), a * (near ? 0.85 + 0.15 * hl : 0.7));
-      text(names[i], clamp(ox + Math.cos(ang) * R * 0.95, as * 1.4, W - as * 1.4),
-        oy - Math.sin(ang) * R * 0.95, {
-          size: as, color: near && hl > 0.2 ? C.verm : C.light,
-          alpha: a * grow, weight: 700, maxWidth: W * 0.12
-        });
-    }
+    var rMine = vcsCue(p, 0.06, 0.30);
+    var rA = vcsCue(p, 0.26, 0.50);
+    var rB = vcsCue(p, 0.46, 0.68);
+    var rLab = vcsCue(p, 0.6, 0.86);
 
-    /* あなたの好み（藍） */
-    ang = taste * VCS_DEG;
-    vcsArrow(ox, oy, ox + Math.cos(ang) * R * grow, oy - Math.sin(ang) * R * grow,
-      C.indigo, vcsAW() * 1.2, a);
-    text(narrow ? 'あなた' : 'あなたの好み', ox + Math.cos(ang) * R + as * 0.8,
-      oy - Math.sin(ang) * R - as * 0.8, {
-        size: ns, align: 'left', color: C.indigo, alpha: a, weight: 700, maxWidth: W * 0.3
+    /* あなたの好み (8, 3) */
+    vcsArrow(ox, oy, ox + 8 * unit * rMine, oy - 3 * unit * rMine, C.ink, vcsAW(), a);
+    /* 候補A (9, 3)：向きが近い＝おすすめ */
+    vcsArrow(ox, oy, ox + 9 * unit * rA, oy - 3 * unit * rA, C.verm, vcsAW(), a);
+    /* 候補B (2, 9)：ほぼ直角＝タイプが違う */
+    vcsArrow(ox, oy, ox + 2 * unit * rB, oy - 9 * unit * rB, C.light, vcsAW(), a);
+
+    if (rLab > 0.01) {
+      text('あなた (8, 3)', clamp(ox + 8 * unit, W * 0.18, W * 0.80), oy - 3 * unit - as * 1.4, {
+        size: ns, alpha: a * rLab, weight: 700, maxWidth: W * 0.32
       });
-    vcsDot(ox, oy, Math.max(2.4, 3 * f), C.ink, a);
-
-    if (hl > 0.01 && !narrow) {
-      text('向きが近い作品ほど、おすすめに出る', W * 0.62, H * 0.90, {
-        size: ns, color: C.verm, alpha: a * hl, weight: 700, maxWidth: W * 0.34
+      text('候補A・0.99 ★おすすめ', ox + 9 * unit, oy - 3 * unit - as * 3.4, {
+        size: as, align: 'right', color: C.verm, weight: 700, alpha: a * rLab, maxWidth: W * 0.44
+      });
+      text(A.narrow ? '候補B・0.45' : '候補B・0.45 タイプが違う', ox + 2 * unit, oy - 9 * unit - as * 1.6, {
+        size: as, align: 'left', color: C.light, weight: 700, alpha: a * rLab, maxWidth: W * 0.46
       });
     }
 
-    vcsHeading('好みも作品も、数字の並び＝矢印になる', a * 0.95, H * 0.055);
-    vcsTopStrip([
-      'あなた (0.87, 0.50) ／ 作品A〜D も同じ平面の矢印',
-      '向きが近いほど、あなたの好みに似ている'
-    ], a * vcsCue(p, 0.35, 0.75), Math.max(vcsTS() * 2.4, H * 0.155));
+    vcsCaption(['向きの近さ＝内積。大きいほど「これも好き」'], a * vcsCue(p, 0.72, 0.95));
   }
 
+  /* 4-2：特徴を何百個に増やすと、言葉の意味まで矢印になる */
   function vcs4WordDraw(a, p) {
-    var narrow = W < 620;
-    var as = vcsAs(), ns = vcsNs(), f = fx();
-    var r1 = vcsCue(p, 0.06, 0.40);
-    var r2 = vcsCue(p, 0.34, 0.70);
-    var r3 = vcsCue(p, 0.66, 0.94);
-    var M, Wm, K, Q;
-    if (narrow) {
-      M = [W * 0.10, H * 0.78];
-      Wm = [W * 0.44, H * 0.80];
-      K = [W * 0.32, H * 0.58];
-      Q = [W * 0.66, H * 0.62];
-    } else {
-      M = [W * 0.24, H * 0.78];
-      Wm = [W * 0.56, H * 0.80];
-      K = [W * 0.40, H * 0.56];
-      Q = [W * 0.72, H * 0.58];
-    }
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var yTop = vcsHeading('言葉も、何百個の数字の矢印に', a * 0.95, H * 0.055);
+    var yb = vcsTopStrip(['項目を増やすほど、意味の近さが「向きの近さ」になる'],
+      a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
+    var top = Math.max(H * 0.21, yb + as * 1.9);
 
-    /* 同じ向き・同じ長さの「変化の矢印」 */
-    inkPts([[M[0], M[1]], [K[0], K[1]]], {
-      color: C.light, width: 1, jitter: 0.12, seed: 920, alpha: a * 0.42, dash: [3, 4]
-    });
-    inkPts([[Wm[0], Wm[1]], [Q[0], Q[1]]], {
-      color: C.light, width: 1, jitter: 0.12, seed: 921, alpha: a * 0.42, dash: [3, 4]
-    });
-    /* 平行四辺形の残りの2辺（男→女、王様→女王） */
-    inkPts([[M[0], M[1]], [Wm[0], Wm[1]]], {
-      color: C.light, width: 1, jitter: 0.12, seed: 922, alpha: a * 0.32, dash: [3, 4]
-    });
-    inkPts([[K[0], K[1]], [Q[0], Q[1]]], {
-      color: C.light, width: 1, jitter: 0.12, seed: 923, alpha: a * 0.32, dash: [3, 4]
-    });
+    var ox = W * (A.narrow ? 0.5 : 0.5);
+    var oy = A.bot - H * (A.narrow ? 0.06 : 0.08);
+    var L = Math.min((oy - top) * 0.78, W * (A.narrow ? 0.30 : 0.24));
 
-    vcsArrow(M[0], M[1], lerp(M[0], K[0], r1), lerp(M[1], K[1], r1), C.indigo, vcsAW(), a * r1);
-    vcsArrow(Wm[0], Wm[1], lerp(Wm[0], Q[0], r2), lerp(Wm[1], Q[1], r2), C.verm, vcsAW(), a * r2);
+    var rAxis = vcsCue(p, 0.02, 0.22);
+    var rPet = vcsCue(p, 0.22, 0.5);
+    var rDev = vcsCue(p, 0.42, 0.7);
+    var rTag = vcsCue(p, 0.62, 0.9);
 
-    if (r1 > 0.55 && !narrow) {
-      text('王族にする矢印', (M[0] + K[0]) / 2 + as * 1.2, (M[1] + K[1]) / 2 + as * 1.2, {
-        size: as, align: 'left', color: C.indigo, alpha: a * r1, weight: 700, maxWidth: W * 0.28
-      });
-    }
-    if (r2 > 0.55 && !narrow) {
-      text('同じ矢印を足す', (Wm[0] + Q[0]) / 2 + as * 1.2, (Wm[1] + Q[1]) / 2 - as * 1.0, {
-        size: as, align: 'left', color: C.verm, alpha: a * r2, weight: 700, maxWidth: W * 0.26
-      });
-    }
-
-    var labels = [
-      { pt: M, name: '男', color: C.ink },
-      { pt: Wm, name: '女', color: C.ink },
-      { pt: K, name: '王様', color: C.indigo },
-      { pt: Q, name: '女王', color: C.verm }
-    ];
-    for (var i = 0; i < labels.length; i++) {
-      vcsDot(labels[i].pt[0], labels[i].pt[1], Math.max(2.6, 3.2 * f), labels[i].color, a);
-      text(labels[i].name, labels[i].pt[0], labels[i].pt[1] - as * 1.7, {
-        size: ns, color: labels[i].color, alpha: a, weight: 700, maxWidth: W * 0.2
-      });
-    }
-
-    if (r3 > 0.01) {
-      text(narrow ? '「男→王様」の矢印を「女」に足すと「女王」' : '「王様」−「男」＋「女」＝「女王」',
-        W / 2, H * (narrow ? 0.90 : 0.89), {
-          size: ns, color: C.verm, alpha: a * r3, weight: 700, maxWidth: W * 0.94
+    /* 元の2軸（フェードして消える） */
+    if (rAxis > 0.01) {
+      var fade = 1 - vcsCue(p, 0.28, 0.5);
+      vcsSeg(ox - W * 0.22, oy, ox + W * 0.22, oy, C.light, 1, a * rAxis * 0.5 * fade, 870, [3, 8]);
+      vcsSeg(ox, oy, ox, oy - L * 0.7, C.light, 1, a * rAxis * 0.5 * fade, 871, [3, 8]);
+      if (fade > 0.3) {
+        text('アクション度', ox + W * 0.22, oy + as * 1.6, {
+          size: as, align: 'right', color: C.light, alpha: a * rAxis * fade * 0.9, maxWidth: W * 0.3
         });
+        text('感動度', ox + as * 0.8, oy - L * 0.7, {
+          size: as, align: 'left', color: C.light, alpha: a * rAxis * fade * 0.9, maxWidth: W * 0.2
+        });
+      }
     }
 
-    vcsHeading('言葉の意味も、矢印の足し算で動かせる', a * 0.95, H * 0.055);
-    if (!narrow) {
-      vcsCaption(['同じ向き・同じ長さの矢印だから、意味の足し算ができる'], a * 0.9);
+    /* 生き物クラスター（左上方向） */
+    var pets = [
+      { name: '犬', tag: '[0.82, −0.14, 0.55, …]', st: '[0.82, …]', dx: -0.62, dy: -1.00 },
+      { name: '猫', tag: '[0.79, −0.18, 0.60, …]', st: '[0.79, …]', dx: -0.36, dy: -0.84 },
+      { name: '子犬', tag: '[0.85, −0.10, 0.66, …]', st: '[0.85, …]', dx: -0.84, dy: -0.62 }
+    ];
+    var i, px, py;
+    for (i = 0; i < pets.length; i++) {
+      var r = rPet;
+      px = ox + pets[i].dx * L * 1.05 * r;
+      py = oy + pets[i].dy * L * 1.05 * r;
+      if (r > 0.01) {
+        vcsSeg(ox, oy, px, py, C.indigo, Math.max(1.3, 1.6 * f), a * r * 0.75, 872 + i);
+        vcsDot(px, py, Math.max(3.4, 4.2 * f), C.indigo, a * r);
+        text(pets[i].name, px, py - as * 1.3, {
+          size: ns, weight: 700, color: C.indigo, alpha: a * r, maxWidth: W * 0.2
+        });
+        if (rTag > 0.05) {
+          text(A.narrow ? pets[i].st : pets[i].tag,
+            A.narrow ? px - as * 0.5 : px, py + as * 2.5, {
+              size: as * 0.95, color: C.light, alpha: a * rTag * 0.85,
+              align: A.narrow ? 'right' : 'center', maxWidth: W * 0.34
+            });
+        }
+      }
     }
+
+    /* 道具クラスター（右上方向） */
+    var devs = [
+      { name: 'スマホ', tag: '[−0.60, 0.72, −0.11, …]', st: '[−0.60, …]', dx: 0.72, dy: -0.72 },
+      { name: 'パソコン', tag: '[−0.66, 0.68, −0.05, …]', st: '[−0.66, …]', dx: 0.98, dy: -0.44 }
+    ];
+    for (i = 0; i < devs.length; i++) {
+      px = ox + devs[i].dx * L * 1.02 * rDev;
+      py = oy + devs[i].dy * L * 1.02 * rDev;
+      if (rDev > 0.01) {
+        vcsSeg(ox, oy, px, py, C.verm, Math.max(1.3, 1.6 * f), a * rDev * 0.75, 876 + i);
+        vcsDot(px, py, Math.max(3.4, 4.2 * f), C.verm, a * rDev);
+        text(devs[i].name, px, py - as * 1.3, {
+          size: ns, weight: 700, color: C.verm, alpha: a * rDev, maxWidth: W * 0.22
+        });
+        if (rTag > 0.05) {
+          text(A.narrow ? devs[i].st : devs[i].tag,
+            A.narrow ? px + as * 0.5 : px, py + as * 2.5, {
+              size: as * 0.95, color: C.light, alpha: a * rTag * 0.85,
+              align: A.narrow ? 'left' : 'center', maxWidth: W * 0.36
+            });
+        }
+      }
+    }
+
+    vcsDot(ox, oy, Math.max(3, 3.6 * f), C.ink, a * 0.8);
+    if (rTag > 0.2) {
+      text('特徴の数だけ数字が並ぶ ＝ 何百次元の矢印', W / 2, A.bot - H * 0.035, {
+        size: as, color: C.light, alpha: a * rTag, maxWidth: W * 0.92
+      });
+    }
+  }
+
+  /* 4-3：言葉の矢印の足し引きで関係性が見える */
+  function vcs4RelDraw(a, p) {
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var yTop = vcsHeading('矢印の足し算、言葉の関係まで', a * 0.95, H * 0.055);
+    var yb = vcsTopStrip(['東京→日本 ＝ パリ→フランス（同じ向き・同じ長さ）'],
+      a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
+    var top = Math.max(H * 0.21, yb + as * 1.9);
+
+    var rGeo = vcsCue(p, 0.06, 0.42);
+    var rAna = vcsCue(p, 0.40, 0.78);
+    var rLab = vcsCue(p, 0.66, 0.92);
+
+    if (!A.narrow) {
+      /* 左：地理の平行な矢印 */
+      var gx = W * 0.10, gy1 = top + (A.bot - top) * 0.34;
+      var dx = W * 0.20, dy = H * 0.085;
+      var gy2 = top + (A.bot - top) * 0.72;
+      vcsArrow(gx, gy1, gx + dx * rGeo, gy1 - dy * rGeo, C.indigo, vcsAW(), a * rGeo);
+      vcsArrow(gx, gy2, gx + dx * rGeo, gy2 - dy * rGeo, C.verm, vcsAW(), a * rGeo);
+      text('東京', gx - as * 0.7, gy1 + as * 0.4, {
+        size: ns, align: 'right', alpha: a * rGeo, weight: 700, maxWidth: W * 0.14
+      });
+      text('日本', gx + dx + as * 0.8, gy1 - dy, {
+        size: ns, align: 'left', color: C.indigo, alpha: a * rGeo, weight: 700, maxWidth: W * 0.14
+      });
+      text('パリ', gx - as * 0.7, gy2 + as * 0.4, {
+        size: ns, align: 'right', alpha: a * rGeo, weight: 700, maxWidth: W * 0.14
+      });
+      text('フランス', gx + dx + as * 0.8, gy2 - dy, {
+        size: ns, align: 'left', color: C.verm, alpha: a * rGeo, weight: 700, maxWidth: W * 0.2
+      });
+      vcsSeg(gx + dx * 0.5, gy1 - dy * 0.5, gx + dx * 0.5, gy2 - dy * 0.5,
+        C.light, 1, a * rGeo * 0.4, 880, [4, 6]);
+      if (rLab > 0.3) {
+        text('同じ向き・同じ長さ', gx + dx * 0.5, (gy1 + gy2) / 2 - dy * 0.5, {
+          size: as, color: C.light, alpha: a * rLab, maxWidth: W * 0.3
+        });
+      }
+
+      /* 右：男→女 を 王様 に足すと 女王 */
+      var bx0 = W * 0.57, by0 = top + (A.bot - top) * 0.34;
+      var ex = W * 0.18, ey = H * 0.085;
+      vcsArrow(bx0, by0 + ey + H * 0.12, bx0 + ex * rAna, by0 + ey + H * 0.12 - ey * rAna,
+        C.verm, vcsAW(), a * rAna);
+      text('男', bx0 - as * 0.7, by0 + ey + H * 0.12 + as * 0.4, {
+        size: ns, align: 'right', alpha: a * rAna, weight: 700, maxWidth: W * 0.1
+      });
+      text('女', bx0 + ex + as * 0.8, by0 + ey + H * 0.12 - ey, {
+        size: ns, align: 'left', color: C.verm, alpha: a * rAna, weight: 700, maxWidth: W * 0.1
+      });
+      /* 王様 → 女王（同じ矢印を平行移動） */
+      vcsArrow(bx0, by0, bx0 + ex * rAna, by0 - ey * rAna, C.verm, vcsAW(), a * rAna);
+      vcsSeg(bx0, by0, bx0, by0 + H * 0.12, C.light, 1, a * rAna * 0.45, 882, [4, 5]);
+      vcsSeg(bx0 + ex, by0 - ey, bx0 + ex, by0 + H * 0.12 - ey, C.light, 1, a * rAna * 0.45, 883, [4, 5]);
+      text('王様', bx0 - as * 0.7, by0 + as * 0.4, {
+        size: ns, align: 'right', alpha: a * rAna, weight: 700, maxWidth: W * 0.14
+      });
+      text('女王', bx0 + ex + as * 0.8, by0 - ey, {
+        size: ns, align: 'left', color: C.verm, alpha: a * rAna, weight: 700, maxWidth: W * 0.14
+      });
+      vcsDot(bx0 + ex, by0 + H * 0.12 - ey, Math.max(3.4, 4 * f), C.ink, a * rAna * 0.6);
+      if (rLab > 0.3) {
+        text('男→女 の矢印を 王様 に足す', W * 0.75, A.bot - H * 0.05, {
+          size: as, color: C.verm, alpha: a * rLab, maxWidth: W * 0.44
+        });
+      }
+    } else {
+      /* 狭幅：上下2段 */
+      var gy = top + (A.bot - top) * 0.16;
+      var dx2 = W * 0.24, dy2 = H * 0.055;
+      vcsArrow(W * 0.16, gy, W * 0.16 + dx2 * rGeo, gy - dy2 * rGeo, C.indigo, vcsAW(), a * rGeo);
+      vcsArrow(W * 0.16, gy + H * 0.10, W * 0.16 + dx2 * rGeo, gy + H * 0.10 - dy2 * rGeo,
+        C.verm, vcsAW(), a * rGeo);
+      text('東京', W * 0.14, gy + as * 0.4, {
+        size: as, align: 'right', alpha: a * rGeo, weight: 700, maxWidth: W * 0.16
+      });
+      text('日本', W * 0.16 + dx2 + as * 0.5, gy - dy2, {
+        size: as, align: 'left', color: C.indigo, alpha: a * rGeo, weight: 700, maxWidth: W * 0.2
+      });
+      text('パリ', W * 0.14, gy + H * 0.10 + as * 0.4, {
+        size: as, align: 'right', alpha: a * rGeo, weight: 700, maxWidth: W * 0.16
+      });
+      text('フランス', W * 0.16 + dx2 + as * 0.5, gy + H * 0.10 - dy2, {
+        size: as, align: 'left', color: C.verm, alpha: a * rGeo, weight: 700, maxWidth: W * 0.24
+      });
+
+      var by1 = gy + H * 0.24;
+      vcsArrow(W * 0.34, by1, W * 0.34 + dx2 * 0.8 * rAna, by1 - dy2 * rAna, C.verm, vcsAW(), a * rAna);
+      text('王様', W * 0.32, by1 + as * 0.4, {
+        size: as, align: 'right', alpha: a * rAna, weight: 700, maxWidth: W * 0.18
+      });
+      text('女王', W * 0.34 + dx2 * 0.8 + as * 0.5, by1 - dy2, {
+        size: as, align: 'left', color: C.verm, alpha: a * rAna, weight: 700, maxWidth: W * 0.24
+      });
+      vcsArrow(W * 0.34, by1 + H * 0.075, W * 0.34 + dx2 * 0.8 * rAna, by1 + H * 0.075 - dy2 * rAna,
+        C.light, vcsAW(), a * rAna * 0.9);
+      text('男', W * 0.32, by1 + H * 0.075 + as * 0.4, {
+        size: as, align: 'right', alpha: a * rAna, weight: 700, maxWidth: W * 0.14
+      });
+      text('女', W * 0.34 + dx2 * 0.8 + as * 0.5, by1 + H * 0.075 - dy2, {
+        size: as, align: 'left', color: C.light, alpha: a * rAna, weight: 700, maxWidth: W * 0.14
+      });
+    }
+
+    vcsCaption(['足し算で、言葉の「関係」まで動かせる'], a * vcsCue(p, 0.75, 0.96));
   }
 
   function vcs4Draw(a) {
-    if (a <= 0.01) return;
-    var step = S.vcs4Step | 0;
-    var p = S.vcs4P || 0;
-    if (step === 0) vcs4RecDraw(a, p);
-    else vcs4WordDraw(a, p);
+    var st = S.vcs4Step || 0, p = S.vcs4P || 0;
+    if (st === 0) vcs4RecDraw(a, p);
+    else if (st === 1) vcs4WordDraw(a, p);
+    else vcs4RelDraw(a, p);
   }
 
   /* ================================================================== */
-  /* Scene 5：まとめ                                                      */
+  /* Scene 5：力・光・言葉まで――ぜんぶ「矢印」という共通語                */
   /* ================================================================== */
   function vcs5Enter(step) {
     vcsEnter(5);
@@ -1094,166 +1486,79 @@
     S.vcs5Step = step;
     S.vcs5P = 0;
   }
-  function vcs5Tick(step, ms) {
+  function vcs5Tick(step, ms, p) {
     S.vcs5Step = step;
-    S.vcs5P = clamp(ms / (T5_DUR[step] || 9000), 0, 1);
+    /* 実測音声長（p）があればそちらを優先し、無ければ推定値で割る */
+    S.vcs5P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (VCS5_DUR[step] || 20000), 0, 1);
   }
 
-  /* まとめカードの小さな線画 */
-  function vcsCardGlyph(kind, x, y, s, alpha) {
-    if (alpha <= 0.01) return;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = Math.max(1.1, 1.3 * fx());
-    ctx.lineCap = 'round';
-    var i, px, py, t;
-    if (kind === 0) {
-      /* 進路：矢印＋横・縦の成分 */
-      ctx.beginPath();
-      ctx.moveTo(x - s * 0.82, y + s * 0.50);
-      ctx.lineTo(x + s * 0.30, y - s * 0.52);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x - s * 0.82, y + s * 0.50);
-      ctx.lineTo(x + s * 0.30, y + s * 0.50);
-      ctx.lineTo(x + s * 0.30, y - s * 0.52);
-      ctx.stroke();
-    } else if (kind === 1) {
-      /* 光：太陽と面の向き */
-      ctx.beginPath();
-      ctx.arc(x - s * 0.30, y - s * 0.56, s * 0.24, 0, VCS_TAU);
-      ctx.stroke();
-      for (i = 0; i < 5; i++) {
-        t = -Math.PI * 0.9 + i * 0.45;
-        ctx.beginPath();
-        ctx.moveTo(x - s * 0.30 + Math.cos(t) * s * 0.36, y - s * 0.56 + Math.sin(t) * s * 0.36);
-        ctx.lineTo(x - s * 0.30 + Math.cos(t) * s * 0.54, y - s * 0.56 + Math.sin(t) * s * 0.54);
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.moveTo(x - s * 0.86, y + s * 0.56);
-      ctx.lineTo(x + s * 0.86, y + s * 0.56);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x + s * 0.12, y + s * 0.56);
-      ctx.lineTo(x + s * 0.12, y + s * 0.06);
-      ctx.stroke();
-    } else {
-      /* 好みと言葉：同じ向きに並ぶ2本の矢印 */
-      for (i = 0; i < 2; i++) {
-        ctx.beginPath();
-        ctx.moveTo(x - s * 0.86, y + (i - 0.5) * s * 0.56);
-        ctx.lineTo(x + s * 0.42, y + (i - 0.5) * s * 0.56);
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.moveTo(x + s * 0.42, y - s * 0.28);
-      ctx.lineTo(x + s * 0.06, y - s * 0.50);
-      ctx.moveTo(x + s * 0.42, y - s * 0.28);
-      ctx.lineTo(x + s * 0.06, y - s * 0.06);
-      ctx.moveTo(x + s * 0.42, y + s * 0.28);
-      ctx.lineTo(x + s * 0.06, y + s * 0.06);
-      ctx.moveTo(x + s * 0.42, y + s * 0.28);
-      ctx.lineTo(x + s * 0.06, y + s * 0.50);
-      ctx.stroke();
+  function vcs5WrapDraw(a, p) {
+    var A = vcsArea(), as = vcsAs(), ns = vcsNs(), f = fx();
+    var narrow = A.narrow;
+    var yTop = vcsHeading('ぜんぶ「矢印」という共通語', a * 0.95, H * 0.055);
+    var yb = vcsTopStrip(['分解・向きの近さ・意味の地図が、1本の矢印でつながる'],
+      a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
+
+    /* 中央の大きな矢印 */
+    var rArrow = vcsCue(p, 0.04, 0.34);
+    var cx = W / 2;
+    var ay = (narrow ? Math.max(yb, A.top) : A.top) + (narrow ? H * 0.05 : (A.bot - A.top) * 0.14);
+    var half = narrow ? Math.min(W * 0.20, H * 0.08) : Math.min(W * 0.20, H * 0.13);
+    var ax0 = cx - half, ax1 = cx + half;
+    if (rArrow > 0.01) {
+      vcsArrow(ax0, ay + half * 0.30, lerp(ax0, ax1, rArrow), ay - half * 0.26,
+        C.verm, Math.max(2.4, 3.4 * f), a * rArrow, Math.max(8, 11 * f));
     }
-    ctx.restore();
-  }
-
-  function vcsCard(x, y, w, h, title, sub, kind, alpha) {
-    if (alpha <= 0.01) return;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = 'rgba(34,34,34,0.24)';
-    ctx.lineWidth = Math.max(1, 1.1 * fx());
-    roundRectPath(x, y, w, h, Math.min(10, w * 0.06));
-    ctx.stroke();
-    ctx.restore();
-    var gs = Math.min(w, h) * 0.20;
-    vcsCardGlyph(kind, x + w * 0.18, y + h * 0.46, gs, alpha);
-    var tsz = Math.max(13, Math.min(vcsTS(), w * 0.16));
-    text(title, x + w * 0.33, y + h * 0.36, {
-      size: tsz, weight: 700, align: 'left', alpha: alpha, maxWidth: w * 0.62
+    text('ベクトル', cx, ay + half * 0.62, {
+      size: narrow ? as : ns, color: C.verm, weight: 700, alpha: a * rArrow, maxWidth: W * 0.4
     });
-    text(sub, x + w * 0.33, y + h * 0.68, {
-      size: vcsAs(), align: 'left', alpha: alpha * 0.9, color: C.light, maxWidth: w * 0.62
-    });
-  }
 
-  function vcs5RecapDraw(a, p) {
-    var narrow = W < 620;
-    var hb = vcsHeading('3つの場面、1つの道具', a * 0.95, H * 0.055);
-    var i;
-    var titles = ['進路を合わせる', '向きで光を描く', '好みと言葉を比べる'];
-    var subs = ['船・飛行機・ドローン', '3Dゲーム・CG', 'おすすめ・生成AI'];
-    if (narrow) {
-      var cw = W * 0.88, chh = H * 0.145, gap = H * 0.022;
-      var y0 = Math.max(hb + H * 0.03, H * 0.27);
-      for (i = 0; i < 3; i++) {
-        vcsCard(W * 0.06, y0 + i * (chh + gap), cw, chh, titles[i], subs[i], i,
-          a * vcsCue(p, 0.10 + i * 0.18, 0.34 + i * 0.18));
-      }
-    } else {
-      var gapX = W * 0.018;
-      var cardW = (W * 0.88 - gapX * 2) / 3;
-      var cardH = H * 0.34;
-      var cy0 = Math.max(hb + H * 0.04, H * 0.30);
-      for (i = 0; i < 3; i++) {
-        vcsCard(W * 0.06 + i * (cardW + gapX), cy0, cardW, cardH, titles[i], subs[i], i,
-          a * vcsCue(p, 0.10 + i * 0.18, 0.34 + i * 0.18));
-      }
-    }
-    if (!narrow) {
-      vcsCaption(['風・光・好みも、矢印の足し算と向き比べで計算できる'],
-        a * vcsCue(p, 0.5, 0.88) * 0.92);
-    }
-  }
-
-  function vcs5CloseDraw(a, p) {
-    var narrow = W < 620;
-    var as = vcsAs(), ns = vcsNs(), f = fx();
-    var hb = vcsHeading('矢印が、動きと意味の世界をつなぐ', a * 0.95, H * 0.08);
-    var y = H * (narrow ? 0.46 : 0.48);
-    var x0 = W * 0.10, x1 = W * 0.90;
-    var prog = easeInOutCubic(vcsCue(p, 0.04, 0.72));
-    var xe = lerp(x0, x1, prog);
-    var nodes = [
-      { at: 0.24, name: '動き', color: C.indigo },
-      { at: 0.50, name: '光', color: C.verm },
-      { at: 0.76, name: '言葉', color: C.ink }
+    var cards = [
+      { t: '横と縦に分解', s: narrow ? '川渡り・跳ね返り' : '川渡りの打ち消し・ゲームの跳ね返り', k: 0 },
+      { t: '内積（向きの近さ）', s: narrow ? '3Dの光と影' : '3Dゲームのリアルな光と影', k: 1 },
+      { t: '意味の矢印', s: narrow ? 'おすすめ・AI' : '映画のおすすめ・生成AIの言葉マップ', k: 2 }
     ];
     var i;
-
-    /* 大きな矢印 */
-    vcsArrow(x0, y, xe, y, C.ink, Math.max(2.2, 2.8 * f), a, Math.max(8, 10 * f));
-    for (i = 0; i < nodes.length; i++) {
-      var nx = lerp(x0, x1, nodes[i].at);
-      var na = a * vcsCue(prog, nodes[i].at - 0.10, nodes[i].at + 0.04);
-      vcsDot(nx, y, Math.max(3.2, 4 * f), nodes[i].color, na);
-      text(nodes[i].name, nx, y + as * 2.4, {
-        size: ns, color: nodes[i].color, alpha: na, weight: 700, maxWidth: W * 0.2
-      });
+    if (narrow) {
+      /* 狭い画面は1行カードを3段（見出し＋補足を同じ行に並べる） */
+      var rw = W * 0.88, rh = Math.min(H * 0.115, 30), rg = H * 0.014;
+      var ry = Math.max(yb, A.top) + (A.bot - Math.max(yb, A.top)) * 0.30;
+      for (i = 0; i < 3; i++) {
+        var ca = a * vcsCue(p, 0.16 + i * 0.12, 0.40 + i * 0.12);
+        if (ca <= 0.01) continue;
+        ctx.save();
+        ctx.globalAlpha = ca;
+        ctx.strokeStyle = 'rgba(34,34,34,0.24)';
+        ctx.lineWidth = Math.max(1, 1.1 * fx());
+        roundRectPath(W * 0.06, ry + i * (rh + rg), rw, rh, Math.min(8, rh * 0.4));
+        ctx.stroke();
+        ctx.restore();
+        vcsCardGlyph(cards[i].k, W * 0.06 + rh * 0.62, ry + i * (rh + rg) + rh * 0.5, rh * 0.30, ca);
+        text(cards[i].t, W * 0.06 + rh * 1.05, ry + i * (rh + rg) + rh * 0.5, {
+          size: Math.max(11, Math.min(vcsTS() - 1, rw * 0.075)), weight: 700,
+          align: 'left', alpha: ca, maxWidth: rw * 0.56
+        });
+        text(cards[i].s, W * 0.06 + rw - as * 0.8, ry + i * (rh + rg) + rh * 0.5, {
+          size: as, align: 'right', color: C.light, alpha: ca * 0.9, maxWidth: rw * 0.36
+        });
+      }
+    } else {
+      var cardTop = ay + H * 0.12;
+      var gapX = W * 0.018;
+      var cw2 = (W * 0.86 - gapX * 2) / 3;
+      var ch2 = Math.min(H * 0.30, A.bot - cardTop);
+      for (i = 0; i < 3; i++) {
+        vcsCard(W * 0.07 + i * (cw2 + gapX), cardTop, cw2, ch2, cards[i].t, cards[i].s, cards[i].k,
+          a * vcsCue(p, 0.16 + i * 0.12, 0.40 + i * 0.12));
+      }
     }
 
-    if (prog > 0.9) {
-      text('足す → 動き・光 ／ 比べる → 好み・言葉', W / 2, H * (narrow ? 0.64 : 0.66), {
-        size: ns, alpha: a * 0.95, weight: 700, maxWidth: W * 0.92
-      });
-    }
-    text('ベクトル ＝ 向きと特徴を計算する道具', W / 2, H * (narrow ? 0.76 : 0.78), {
-      size: vcsTS(), alpha: a * 0.95, weight: 700, maxWidth: W * 0.92
-    });
-    vcsCaption(['詳しい計算は、これから学べば大丈夫'], a * 0.9);
-    if (hb < 0) return;
+    vcsCaption(['分解・向きの近さ・意味の地図、ぜんぶ同じ道具'], a * vcsCue(p, 0.7, 0.95));
   }
 
   function vcs5Draw(a) {
-    if (a <= 0.01) return;
-    var step = S.vcs5Step | 0;
     var p = S.vcs5P || 0;
-    if (step === 0) vcs5RecapDraw(a, p);
-    else vcs5CloseDraw(a, p);
+    vcs5WrapDraw(a, p);
   }
 
   /* ================================================================== */
@@ -1262,13 +1567,14 @@
   function vcsBoatPrompt() {
     var th = vcsBoatAngle();
     var vx = vcsBoatVx(th);
-    return '船の向き ' + th + '°（＋で上流） ／ 横ズレ ' +
-      (vx >= 0 ? '+' : '−') + vcsFmt(Math.abs(vx), 1) +
+    return '船の向き ' + vcsNum(th, 0) + '° ／ 横ズレ ' + vcsNum(vx, 1) +
       (Math.abs(vx) <= 0.3 ? ' ／ まっすぐ到着' : '');
   }
   function vcsSunPrompt() {
     var d = vcsSunAngle();
-    return '太陽 ' + d + '° ／ 明るさ ' + Math.round(vcsBright(d) * 100) + '%';
+    var b = vcsBright(d);
+    return '太陽 ' + vcsNum(d, 0) + '° ／ 内積 cos ' + vcsFmt(b, 2) +
+      ' ／ 明るさ ' + Math.round(b * 100) + '%';
   }
 
   function vcsPromptText() {
@@ -1289,7 +1595,7 @@
   var VCS_PROMPTS = {
     vcs_boat: {
       title: '船の向きを変えてみよう',
-      hint: 'スライダー（または ← → キー）で船の向きを動かします。＋で上流、−で下流。合成の矢印が真向かいの桟橋をまっすぐ指す角度を探しましょう。',
+      hint: 'スライダー（または ← → キー）で船の向きを動かします。＋で上流側、−で下流側。川の横の力＋3と打ち消し合って、横ズレが0になる角度を探しましょう。',
       slider: {
         box: stageSlider, range: nRange, labelEl: nLabel, labelText: '船の向き',
         min: -60, max: 60, step: 1,
@@ -1305,7 +1611,7 @@
     },
     vcs_sun: {
       title: '太陽を動かしてみよう',
-      hint: 'スライダー（または ← → キー）で太陽の位置を動かします。面の向きと太陽の向きがそろうほど、内積（そろい具合）が大きくなって面が明るくなります。',
+      hint: 'スライダー（または ← → キー）で太陽の位置を動かします。面の正面と太陽の向きがそろうほど、内積が＋1に近づいて面が明るくなります。',
       slider: {
         box: stageSlider, range: nRange, labelEl: nLabel, labelText: '太陽の位置',
         min: -80, max: 80, step: 1,
@@ -1322,93 +1628,93 @@
   };
 
   /* ================================================================== */
-  /* 13ステップ                                                          */
+  /* 13ステップ（確定台本 14-ベクトル.md と一字一句一致）                  */
   /* ================================================================== */
   var STEPS_VEC_STD = [
-    /* ---- Scene 1：ベクトルってざっくり何？ ---- */
+    /* ---- Scene 1：向きと大きさをセットにした「矢印」の発明 ---- */
     {
-      id: 'vcs1-def', unit: 'vec_std', scene: 1, dur: 10000, voiceAt: 0.25,
-      speech: 'ベクトルは、ざっくり言うと『大きさと向き』の二つをセットにした矢印で、力や動き、さらには特徴の近さまでまとめて計算するための道具です。',
+      id: 'vcs1-hook', unit: 'vec_std', scene: 1, dur: 10000, voiceAt: 0.25,
+      speech: '流れのある川を、ボートで真向かいの桟橋へ渡りたいとしましょう。桟橋をまっすぐ向いて全力でこいだのに、気づくとずいぶん下流へ流されてしまいます。原因はシンプル。ボートの進む力と、川の水が押す力は、大きさと「向き」が違うからです。こんなふうに「大きさと向き」をセットで表した矢印を、数学では「ベクトル」と呼びます。',
       enter: function () { vcs1Enter(0); },
-      tick: function (p, ms) { vcs1Tick(0, ms); }
+      tick: function (p, ms) { vcs1Tick(0, ms, p); }
     },
     {
-      id: 'vcs1-add', unit: 'vec_std', scene: 1, dur: 9500, voiceAt: 0.25,
-      speech: '川をまっすぐ渡ろうとしても横から流れが押すので、船は二つの矢印を足し合わせた斜めの向きへ進みます。矢印をつなげるだけで、合わさった動きが一発で分かるんです。',
+      id: 'vcs1-add', unit: 'vec_std', scene: 1, dur: 10000, voiceAt: 0.25,
+      speech: '二つの力が同時に働くとき、ボートが実際にどっちへ進むかは、矢印を「しりとり」のようにつなぐだけでわかります。ボートの矢印の先っぽに、川の流れの矢印をつなげてみる。すると、出発点から最後の先っぽまでを結んだ斜めの矢印が、ボートが本当に進むコースになるんです。どんなに複雑な力も、矢印をつなげば一発で合体できます。',
       enter: function () { vcs1Enter(1); },
-      tick: function (p, ms) { vcs1Tick(1, ms); }
+      tick: function (p, ms) { vcs1Tick(1, ms, p); }
     },
     {
-      id: 'vcs1-bridge', unit: 'vec_std', scene: 1, dur: 7500, voiceAt: 0.25,
-      speech: '難しい成分の公式は今は覚えなくて大丈夫。『矢印をつなぐと動きが合体し、向きを比べると近さが分かる』と知っていれば、ベクトルの活躍が見えてきます。',
+      id: 'vcs1-comp', unit: 'vec_std', scene: 1, dur: 11000, voiceAt: 0.25,
+      speech: 'さらに便利なのが、矢印を「横向きにいくつ、縦向きにいくつ」と二つの数字に分けてしまうワザです。たとえば川の流れが「横へプラス三、縦はゼロ」、ボートが「横はゼロ、縦へプラス四」なら、合体した矢印は横どうし・縦どうしをそのまま足して「横三、縦四」。絵を描いて定規で測らなくても、ただの足し算と引き算だけで、コンピュータが矢印を自由自在に計算できるようになるんです。',
       enter: function () { vcs1Enter(2); },
-      tick: function (p, ms) { vcs1Tick(2, ms); }
+      tick: function (p, ms) { vcs1Tick(2, ms, p); }
     },
-    /* ---- Scene 2：風に負けずまっすぐ進む ---- */
+    /* ---- Scene 2：横と縦に分けると、進路も「跳ね返り」も一発！ ---- */
     {
-      id: 'vcs2-boat', unit: 'vec_std', scene: 2, dur: 9500, voiceAt: 0.25,
-      speech: '川に流されず真向かいの桟橋へまっすぐ渡るには、川の流れを打ち消すように船の矢印を少し上流へ向ければいいんです。',
+      id: 'vcs2-cancel', unit: 'vec_std', scene: 2, dur: 10500, voiceAt: 0.25,
+      speech: 'では、さっきの川で真向かいの桟橋へまっすぐ渡るには、どうすればいいでしょう。答えは「横の合計をゼロにする」ことです。川が横へ「プラス三」押してくるなら、ボートを少し上流へ向けて、横向きに「マイナス三」の成分をつくってあげます。するとプラス三とマイナス三がちょうど打ち消し合って横ズレはゼロ！ボートは斜めを向いたまま、不思議なことに真向かいへまっすぐ進んでいくんです。',
       enter: function () { vcs2Enter(0); },
-      tick: function (p, ms) { vcs2Tick(0, ms); }
+      tick: function (p, ms) { vcs2Tick(0, ms, p); }
     },
     {
-      id: 'vcs2-play', unit: 'vec_std', scene: 2, dur: 7500, voiceAt: 0.25,
+      id: 'vcs2-play', unit: 'vec_std', scene: 2, dur: 8000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'vcs_boat',
-      speech: '船の向きを左右に動かして、川の流れと合わさった矢印が真向かいの桟橋をまっすぐ指す角度を探してみましょう。',
+      speech: 'スライダーでボートの向きを変えてみましょう。ボートの横の力と川の流れがちょうど打ち消し合う角度を見つけると、横ズレがゼロになって、真向かいの桟橋へピタッと着きますよ。',
       enter: function () { vcs2Enter(1); },
-      tick: function (p, ms) { vcs2Tick(1, ms); }
+      tick: function (p, ms) { vcs2Tick(1, ms, p); }
     },
     {
-      id: 'vcs2-fly', unit: 'vec_std', scene: 2, dur: 9000, voiceAt: 0.25,
-      speech: '飛行機が横風を受けながら目的地へまっすぐ飛ぶときも、ドローンが風の中で空中にピタッと止まるときも、自動操縦が風の矢印を打ち消す向きを毎秒計算し続けているんです。',
+      id: 'vcs2-bounce', unit: 'vec_std', scene: 2, dur: 11000, voiceAt: 0.25,
+      speech: '「横と縦に分ける」ワザは、ゲームのボールが壁で跳ね返る動きにもそのまま使われています。斜めに飛んでくるボールの矢印を、「壁に沿う向き」と「壁にぶつかる向き」の二つに分けます。そして壁に当たった瞬間、壁に沿う向きはそのままで、壁にぶつかる向きだけプラスとマイナスをひっくり返すんです。たった符号を一回変えるだけで、ブロック崩しもビリヤードも、どんな角度の壁でもリアルに跳ね返ります。',
       enter: function () { vcs2Enter(2); },
-      tick: function (p, ms) { vcs2Tick(2, ms); }
+      tick: function (p, ms) { vcs2Tick(2, ms, p); }
     },
-    /* ---- Scene 3：向きのそろい具合で、3Dゲームの光を描く ---- */
+    /* ---- Scene 3：2本の矢印の「向きの近さ」が3Dゲームを照らす ---- */
     {
-      id: 'vcs3-dot', unit: 'vec_std', scene: 3, dur: 9500, voiceAt: 0.25,
-      speech: '二つの矢印がどれくらい同じ向きを向いているかを、一つの数字にする計算が内積です。同じ向きなら一、直角ならゼロになります。',
+      id: 'vcs3-dot', unit: 'vec_std', scene: 3, dur: 10500, voiceAt: 0.25,
+      speech: 'ベクトルには、足し算の他にもう一つ、世の中で大活躍する計算があります。それは「二本の矢印が、どれくらい同じ向きを向いているか」を一つの数字で表すワザ、「内積」です。二本がぴったり同じ向きなら「プラス一」、斜めなら「〇・七」くらい、ちょうど直角にすれ違うなら「ゼロ」、そして真逆を向いていれば「マイナス一」。このたった一つの数字が、3D ゲームの世界に命を吹き込みます。',
       enter: function () { vcs3Enter(0); },
-      tick: function (p, ms) { vcs3Tick(0, ms); }
+      tick: function (p, ms) { vcs3Tick(0, ms, p); }
     },
     {
-      id: 'vcs3-cg', unit: 'vec_std', scene: 3, dur: 10000, voiceAt: 0.25,
-      speech: '3DゲームやCGで物の表面の明るさを決めるとき、地面や壁の正面を向く矢印と、太陽へ向かう矢印の向きを比べます。正面から当たれば一番明るく、斜めになるほど暗く描かれるんです。',
+      id: 'vcs3-cg', unit: 'vec_std', scene: 3, dur: 12000, voiceAt: 0.25,
+      speech: '3D ゲームのキャラクターや建物は、じつは細かい三角形の面を何万枚も張り合わせてできています。では、それぞれの面をどれくらい明るく塗れば立体らしく見えるでしょう。コンピュータは、一つひとつの面の「正面を向く矢印」と、「太陽へ向かう矢印」の内積を計算します。二つの矢印が同じ向きなら、光が真正面から当たっているのでピカッと明るく。直角や裏向きなら、光が当たらないので暗い影にするんです。その間であれば、少しだけ暗い光になります。',
       enter: function () { vcs3Enter(1); },
-      tick: function (p, ms) { vcs3Tick(1, ms); }
+      tick: function (p, ms) { vcs3Tick(1, ms, p); }
     },
     {
-      id: 'vcs3-play', unit: 'vec_std', scene: 3, dur: 7500, voiceAt: 0.25,
+      id: 'vcs3-play', unit: 'vec_std', scene: 3, dur: 8000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'vcs_sun',
-      speech: '太陽の位置を左右に動かして、二つの矢印の向きがそろうほど面が明るくなる様子を確かめてみましょう。',
+      speech: 'スライダーで太陽の位置を動かしてみてください。面の正面の矢印と太陽の矢印の向きがそろうほど、内積の数字が「一」に近づいて、面がパッと明るく輝くのがわかりますよ。',
       enter: function () { vcs3Enter(2); },
-      tick: function (p, ms) { vcs3Tick(2, ms); }
+      tick: function (p, ms) { vcs3Tick(2, ms, p); }
     },
-    /* ---- Scene 4：おすすめ機能とAIは「好みや言葉も矢印にする」 ---- */
+    /* ---- Scene 4：「好み」も「言葉」も矢印にすると、AIが考えられる ---- */
     {
-      id: 'vcs4-rec', unit: 'vec_std', scene: 4, dur: 9500, voiceAt: 0.25,
-      speech: '映画の『アクション度』を横、『感動度』を縦の数字にすれば、あなたの好みも各作品も一本の矢印になります。動画配信のおすすめ機能は、矢印の向きが近い作品を探して提案しているんです。',
+      id: 'vcs4-rec', unit: 'vec_std', scene: 4, dur: 11000, voiceAt: 0.25,
+      speech: '「向きの近さ」を比べる内積のワザは、光や力だけじゃなく、なんと「人の好み」まで計算できます。たとえば映画を、「アクションの激しさ」と「泣ける感動度」という二つの数字で表してみましょう。すると、一本の映画が一本の矢印になります。あなたが好きな映画の矢印と、向きがそっくりな――つまり内積が大きい矢印の映画を探せば、「これもきっと好きですよ！」とおすすめできるんです。',
       enter: function () { vcs4Enter(0); },
-      tick: function (p, ms) { vcs4Tick(0, ms); }
+      tick: function (p, ms) { vcs4Tick(0, ms, p); }
     },
     {
-      id: 'vcs4-word', unit: 'vec_std', scene: 4, dur: 11500, voiceAt: 0.25,
-      speech: '最新の生成AIは言葉の意味まで矢印にしています。「男」から「王様」へ向かう矢印が「王族にする」という意味の変化を表すため、同じ変化の矢印を「女」に足すと「女王」にたどり着く。矢印の足し算と向き比べで言葉の意味を理解しているんです。',
+      id: 'vcs4-word', unit: 'vec_std', scene: 4, dur: 12000, voiceAt: 0.25,
+      speech: 'さっきは映画の特徴を「アクション」と「感動」の二つの数字で表しましたよね。ではもし、「生き物か」「大きいか」「可愛いか」といった特徴の項目を何百個、何千個にも増やしたらどうなるでしょう。映画だけでなく、世の中のあらゆる「言葉」まで、ぜんぶ数字が並んだ矢印に翻訳できるようになるんです。いま話題の生成 AI は、まさにこの方法で言葉を矢印にして覚えています。だから「犬」と「猫」のように特徴や意味が近い言葉は、似た向きの矢印になって近くに集まります。AI が文章の意味を理解できるのも、言葉をぜんぶ矢印にして「向きの近さ」を計算しているからなんです。',
       enter: function () { vcs4Enter(1); },
-      tick: function (p, ms) { vcs4Tick(1, ms); }
+      tick: function (p, ms) { vcs4Tick(1, ms, p); }
     },
-    /* ---- Scene 5：まとめ ---- */
     {
-      id: 'vcs5-recap', unit: 'vec_std', scene: 5, dur: 9500, voiceAt: 0.25,
-      speech: '風を打ち消す飛行機やドローンも、3Dゲームのリアルな光も、映画のおすすめや生成AIの言葉理解も。すべて矢印を操るベクトルの力でした。',
+      id: 'vcs4-rel', unit: 'vec_std', scene: 4, dur: 10500, voiceAt: 0.25,
+      speech: 'さらに面白いことが起きます。言葉の矢印の世界では、向きと距離に「関係性のルール」まで自然に並ぶんです。たとえば「東京」から「日本」へ向かう矢印は、「パリ」から「フランス」へ向かう矢印とほぼ同じ向き・同じ長さになります。同じように「男」から「女」への変化の矢印を「王様」に足すと、ちゃんと「女王」の近くにたどり着きます。矢印の足し算が、言葉のひらめきまで生み出しているんです。',
+      enter: function () { vcs4Enter(2); },
+      tick: function (p, ms) { vcs4Tick(2, ms, p); }
+    },
+    /* ---- Scene 5：力・光・言葉まで――ぜんぶ「矢印」という共通語 ---- */
+    {
+      id: 'vcs5-wrap', unit: 'vec_std', scene: 5, dur: 10500, voiceAt: 0.25,
+      speech: '川を渡る船やボールの跳ね返りは、矢印を横と縦に分けて足し引きする。3D ゲームのリアルな光の影は、面の矢印と太陽の矢印の向きを比べる。そして動画のおすすめや生成 AI は、好みや言葉まで矢印にして「近さ」を計算する。バラバラに見える最先端の技術が、たった一本の「矢印」という共通語でつながっているんです。',
       enter: function () { vcs5Enter(0); },
-      tick: function (p, ms) { vcs5Tick(0, ms); }
-    },
-    {
-      id: 'vcs5-close', unit: 'vec_std', scene: 5, dur: 7000, voiceAt: 0.25,
-      speech: '詳しい計算の仕方はこれから学べば大丈夫。ベクトルは、向きと特徴の世界をシンプルに計算するための道具です。',
-      enter: function () { vcs5Enter(1); },
-      tick: function (p, ms) { vcs5Tick(1, ms); }
+      tick: function (p, ms) { vcs5Tick(0, ms, p); }
     }
   ];
 
@@ -1418,28 +1724,28 @@
   var VCS_MATH_NOTES = {
     1: {
       title: '大きさと向きを持つ量',
-      eqs: 'ベクトル v ＝（大きさ, 向き）\n船 (0, 4.0) ＋ 川 (+3.0, 0) ＝ (3.0, 4.0)',
-      body: '温度・重さは数字1つで表せますが、風・力・動きは「どっちへ」が必要です。大きさと向きをセットにしたものがベクトルです。'
+      eqs: 'ベクトル v ＝（大きさ, 向き）\n船 (0, ＋4) ＋ 川 (＋3, 0) ＝ (＋3, ＋4)',
+      body: '温度・重さは数字1つで表せますが、風・力・動きは「どっちへ」が必要です。大きさと向きをセットにしたものがベクトルで、矢印の先っぽに次の矢印をつなぐと足し算になります。'
     },
     2: {
-      title: '矢印の足し算と成分',
-      eqs: 'v ＝ (x, y) ／ |v| ＝ √(x² + y²)\n船 (0, 4.0) ＋ 川 (3.0, 0) ＝ (3.0, 4.0)、速さ 5.0',
-      body: '矢印の足し算は、横どうし・縦どうしを足すだけ。川を打ち消すには、横の成分がちょうど 0 になる向きにすればいいんです。'
+      title: '成分に分けると足し引きだけ',
+      eqs: 'v ＝ (x, y) ／ |v| ＝ √(x² ＋ y²)\n横：＋3 ＋ (−3) ＝ 0 ／ 縦：＋4 ＋ 0 ＝ ＋4',
+      body: '矢印は「横にいくつ・縦にいくつ」の2つの数字に分けられます。横どうし・縦どうしを足せば合成でき、跳ね返りはぶつかる向きの符号を反転させるだけです。'
     },
     3: {
       title: '内積と向きの近さ',
-      eqs: 'u · v ＝ |u||v| cos θ\n長さ1どうしなら u · v ＝ cos θ（同じ向き 1、直角 0）',
-      body: '向きがそろうほど大きく、直角で0になるのが内積です。CGの明るさは、面の向きと光の向きの内積で決まります。'
+      eqs: 'u · v ＝ |u||v| cos θ\n長さ1どうしなら u · v ＝ cos θ（同じ向き ＋1、直角 0、真逆 −1）',
+      body: '向きがそろうほど大きく、直角で0になるのが内積です。CGの明るさは、面の正面の矢印と太陽の矢印の内積（cos）で決まります。'
     },
     4: {
-      title: '好みと言葉のベクトル',
-      eqs: '似ている度合い ＝ cos θ（コサイン類似度）\n「王様」−「男」＋「女」≒「女王」',
-      body: '特徴を数字の並びにすれば、好みも作品も言葉も矢印になります。向きの近さでおすすめし、矢印の足し算で意味を動かせます。'
+      title: '好みと言葉もベクトル',
+      eqs: '近さの度合い ＝ cos θ（コサイン類似度）\n「王様」−「男」＋「女」≒「女王」',
+      body: '特徴を数字の並びにすれば、映画の好みも言葉も矢印になります。向きの近さでおすすめし、矢印の足し算で「東京→日本」と「パリ→フランス」のような関係まで扱えます。'
     },
     5: {
       title: '足す・比べる、2つの使い方',
-      eqs: '足す：動きや力の合成\n比べる：向きの近さ（内積・類似度）',
-      body: '進路の補正も、光の明るさも、好みや言葉も。矢印の足し算と向き比べが、共通の道具として働いています。'
+      eqs: '足す：成分の足し引きで進路や跳ね返り\n比べる：内積で向きの近さ（光・好み・言葉）',
+      body: '進路の補正も、光の明るさも、好みや言葉の意味も。矢印の足し算と向き比べが、ぜんぶの場面で共通の道具として働いています。'
     }
   };
 
@@ -1448,17 +1754,17 @@
   /* ================================================================== */
   var VCS_MISSION_GOALS = {
     vcs_boat: {
-      goal: 'お題：船の向きを動かして、合成の矢印が真向かいの桟橋を指す角度を探そう',
-      clearText: 'クリア！川の流れと打ち消し合って、まっすぐ桟橋へ向かった！',
+      goal: 'お題：船の向きを動かして、横ズレを0にして桟橋へまっすぐ着こう',
+      clearText: 'クリア！川の＋3と船の−3が打ち消し合って、まっすぐ到着！',
       check: function () {
         return Math.abs(vcsBoatVx(vcsBoatAngle())) <= 0.3;
       }
     },
     vcs_sun: {
-      goal: 'お題：太陽の位置を動かして、面がいちばん明るくなる向きを探そう',
-      clearText: 'クリア！太陽が真上（向きがそろう）で、明るさ 100%！',
+      goal: 'お題：太陽を動かして、面がいちばん明るくなる向きを探そう',
+      clearText: 'クリア！面の正面と太陽の向きがそろって、明るさほぼ100%！',
       check: function () {
-        return Math.abs(vcsSunAngle()) <= 6;
+        return Math.abs(vcsSunAngle()) <= 3;
       }
     }
   };
@@ -1476,16 +1782,16 @@
     short: 'ベクトル',
     sub: '— 矢印の足し算と向き比べで計算する',
     sceneTitles: {
-      1: 'ベクトルってざっくり何？',
-      2: '風に負けずまっすぐ進む：船・飛行機・ドローン',
-      3: '向きのそろい具合で、3Dゲームの光を描く',
-      4: 'おすすめ機能とAIは「好みや言葉も矢印にする」',
-      5: 'まとめ：矢印が動きと意味の世界をつなぐ'
+      1: '向きと大きさをセットにした「矢印」の発明',
+      2: '横と縦に分けると、進路も「跳ね返り」も一発！',
+      3: '2つの矢印の「向きの近さ」が3Dゲームを照らす',
+      4: '「好み」も「言葉」も矢印にすると、AIが考えられる',
+      5: '力・光・言葉まで――ぜんぶ「矢印」という共通語'
     },
     total: 5,
-    endTitle: '矢印が、動きと意味の世界をつなぐ',
-    endText: '川を渡る船も、風を打ち消す飛行機やドローンも、3Dゲームの光も、映画のおすすめや生成AIの言葉理解も。すべて矢印を操るベクトルの力でした。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。大きさと向きを持つ矢印、数字ひとつで表せる量との比較、川と船の矢印の合成、向きの比べ方、川の流れを打ち消して桟橋へ向かう船、風を打ち消すドローン、向きのそろい具合と内積、面の明るさ、好みの2軸マップ、言葉の足し算、まとめの3枚のカードを5つのシーンで表示します。',
+    endTitle: 'ぜんぶ「矢印」という共通語',
+    endText: '川を渡る船やボールの跳ね返りは横と縦に分けて足し引きする。3Dゲームの光の影は面と太陽の向きを比べる。そして映画のおすすめや生成AIは、好みや言葉まで矢印にして「近さ」を計算する。ぜんぶ、たった1本の矢印でつながっています。',
+    canvasLabel: '紙に描いた手描き風のアニメーション。流れに押されるボート、矢印のしりとり、方眼の上の成分分解、＋3と−3の打ち消し、船の向きを変える体験、壁でのボールの跳ね返り、向きの近さを表す内積ゲージ、面の法線と太陽の矢印による明るさ、太陽を動かす体験、映画の好みの2軸マップ、言葉の多次元マップ、言葉の関係の足し算、まとめの3枚のカードを5つのシーンで表示します。',
     /* 厳密版（vec）の事例図鑑アイコンをそのまま使う。未登録なら null */
     exGlyph: function (a, b, c, d, e) {
       return UNITS.vec && UNITS.vec.exGlyph ? UNITS.vec.exGlyph(a, b, c, d, e) : null;

@@ -1,6 +1,8 @@
 /* ================================================================== */
-/* 単元07.5（標準版）「ネイピア数 e — 休まず変化し続ける自然界の基準」   */
+/* 単元08（標準版）「ネイピア数 e — 一瞬も止まらない世界の基準のものさし」*/
 /*   src/units/std-08-napier.js                                        */
+/*   確定台本 docs/app14-scripts/08-ネイピア数e.md（5 シーン・13 ステップ）*/
+/*   に一字一句合わせた実装。                                          */
 /*   厳密版 napier.js とは完全に分離したキー・状態・プロンプトを使う。   */
 /*   （key: napier_std / S.nps1A〜5A / ステップID nps1-*〜nps5-* /       */
 /*     プロンプト nps_cool・nps_x / ミッション nps_cool・nps_x）          */
@@ -21,25 +23,24 @@
     'nps1-drink': 13620,
     'nps1-half': 23436,
     'nps1-split': 30420,
-    'nps1-bridge': 20730,
-    'nps2-grow': 9732,
-    'nps2-cool': 13956,
-    'nps2-play': 8460,
-    'nps3-why': 9588,
-    'nps3-same': 15420,
-    'nps3-play': 9636,
-    'nps4-bell': 11484,
-    'nps4-ai': 21732,
-    'nps5-recap': 13140,
-    'nps5-close': 9540,
+    'nps1-bridge': 20300,
+    'nps2-grow': 19510,
+    'nps2-cool': 18900,
+    'nps2-play': 8710,
+    'nps3-why': 13240,
+    'nps3-compare': 53710,
+    'nps3-play': 11020,
+    'nps4-bell': 12580,
+    'nps4-ai': 43830,
+    'nps5-wrap': 27440,
   };
 
   /* 各ステップの設計尺（tick の進み具合を ms から決める） */
-  var T1_DUR = [14300, 24100, 31100, 12500];
-  var T2_DUR = [9500, 10000, 6500];
-  var T3_DUR = [7500, 9500, 6500];
-  var T4_DUR = [9500, 10000];
-  var T5_DUR = [9500, 7500];
+  var T1_DUR = [14300, 24100, 31100, 18300];
+  var T2_DUR = [18500, 22300, 8460];
+  var T3_DUR = [15000, 48500, 9640];
+  var T4_DUR = [12400, 41800];
+  var T5_DUR = [25500];
 
   /* ------------------------------------------------------------------ */
   /* 小道具（文字サイズは 1280 で 軸11px・数値14px・見出し16px を下限に）  */
@@ -303,10 +304,12 @@
     S.nps1P = 0;
     S.nps1Ms = 0;
   }
-  function nps1Tick(step, ms) {
+  function nps1Tick(step, ms, p) {
     S.nps1Step = step;
     S.nps1Ms = ms;
-    S.nps1P = clamp(ms / (T1_DUR[step] || 10000), 0, 1);
+    /* step 3（bridge）だけ音声長に同期する。step 0〜2 は従来の ms 進行を維持する */
+    if (step === 3 && p != null && isFinite(p)) S.nps1P = clamp(p, 0, 1);
+    else S.nps1P = clamp(ms / (T1_DUR[step] || 10000), 0, 1);
   }
 
   /* Scene 1 用の見出し（狭幅では読点・「＝」など区切りの良い位置で2行にする） */
@@ -784,7 +787,7 @@
 
     /* 下部キャプション（狭幅は1行にまとめてカード下端と分離する） */
     npsCaption(narrow ? ['e は「休みない変化のものさし」']
-      : ['難しい数式はあとで大丈夫：e は「休みない変化のものさし」'], a * 0.9);
+      : ['e は「休みない変化を測る、自然界のものさし」'], a * 0.9);
   }
 
   function nps1Draw(a) {
@@ -806,9 +809,10 @@
     S.nps2Step = step;
     S.nps2P = 0;
   }
-  function nps2Tick(step, ms) {
+  function nps2Tick(step, ms, p) {
     S.nps2Step = step;
-    S.nps2P = clamp(ms / (T2_DUR[step] || 9500), 0, 1);
+    /* 音声長に同期する（p が無いときだけ設計尺 ms/dur へ戻す） */
+    S.nps2P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T2_DUR[step] || 9500), 0, 1);
   }
 
   function nps2GrowDraw(a, p) {
@@ -825,25 +829,35 @@
     npsAxes(x0, yTop, x1, yBot, a, 861);
     var grow = easeInOutCubic(npsCue(p, 0.04, 0.9));
 
+    /* 1匹→2匹→4匹→8匹の2倍比に合わせる（u=0,1/3,2/3,1 で高さ 1/8,2/8,4/8,8/8） */
+    function growY(u) { return Math.pow(2, 3 * u) / 8; }
+
     /* 均等な時間ごとの点（後半ほど増分が大きい） */
     var pts = [], u, yv;
     for (i = 0; i <= 48; i++) {
       u = (i / 48) * grow;
-      yv = (Math.exp(2.6 * u) - 1) / (Math.exp(2.6) - 1);
+      yv = growY(u);
       pts.push([lerp(x0, x1, u), yOf(yv)]);
     }
     if (pts.length >= 2) {
       inkPts(pts, { color: C.verm, width: Math.max(1.9, 2.3 * f), jitter: 0.22, seed: 862, alpha: a });
     }
-    for (i = 0; i <= 4; i++) {
-      u = i / 4;
-      if (u > grow + 0.004) break;
-      var xx = lerp(x0, x1, u);
-      var yy = yOf((Math.exp(2.6 * u) - 1) / (Math.exp(2.6) - 1));
-      inkPts([[xx, yBot], [xx, yy]], {
+
+    /* 細菌の数 1 → 2 → 4 → 8 の4点に、垂直破線＋赤ドット＋ラベルを1回だけ描く */
+    var counts = ['1 匹', '2 匹', '4 匹', '8 匹'];
+    for (i = 0; i < 4; i++) {
+      var ub = i / 3;
+      if (ub > grow + 0.004) break;
+      var xb = lerp(x0, x1, ub);
+      var yb = yOf(growY(ub));
+      inkPts([[xb, yBot], [xb, yb]], {
         color: C.light, width: 1, jitter: 0.1, seed: 863 + i, alpha: a * 0.55, dash: [3, 4]
       });
-      npsDot(xx, yy, Math.max(2.2, 2.8 * f), C.verm, a);
+      npsDot(xb, yb, Math.max(2.4, 3.0 * f), C.verm, a);
+      text(counts[i], xb + (i === 3 ? -as * 0.3 : as * 0.5), yb - as * 1.4, {
+        size: as, align: i === 3 ? 'right' : 'left', color: C.verm, weight: 700,
+        alpha: a * 0.95, maxWidth: W * 0.18
+      });
     }
 
     text('時間', x1, yBot + as * 1.4, { size: as, align: 'right', color: C.light, alpha: a, maxWidth: W * 0.2 });
@@ -1004,136 +1018,252 @@
     S.nps3Step = step;
     S.nps3P = 0;
   }
-  function nps3Tick(step, ms) {
+  function nps3Tick(step, ms, p) {
     S.nps3Step = step;
-    S.nps3P = clamp(ms / (T3_DUR[step] || 9500), 0, 1);
+    /* 音声長に同期する（p が無いときだけ設計尺 ms/dur へ戻す） */
+    S.nps3P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T3_DUR[step] || 9500), 0, 1);
   }
 
+  /* Step 3-1：素朴な疑問（2・10 の横で、2.71828… にスポットライト） */
   function nps3WhyDraw(a, p) {
     var narrow = W < 620;
     var as = npsAs(), ns = npsVal(), f = fx();
     var hb = npsHeading('なぜ 2 や 10 でなく 2.718 なの？', a * 0.95, H * 0.055);
-    var rows = [
-      { name: '2^x', h: '2.00', s: '1.39', col: C.indigo },
-      { name: 'e^x', h: '2.72', s: '2.72', col: C.verm },
-      { name: '3^x', h: '3.00', s: '3.30', col: C.ink }
-    ];
-    var cxName = W * (narrow ? 0.24 : 0.29);
-    var cxH = W * (narrow ? 0.56 : 0.60);
-    var cxS = W * (narrow ? 0.82 : 0.80);
-    var yHead = Math.max(hb + H * 0.08, H * (narrow ? 0.30 : 0.31));
-    var rowH = H * (narrow ? 0.115 : 0.115);
-    var i;
+    var big = Math.max(narrow ? 26 : 34, (narrow ? 34 : 46) * f);
+    var mid = Math.max(narrow ? 24 : 30, 40 * f);
+    var spot = easeInOutCubic(npsCue(p, 0.30, 0.72));
+    var plainA = a * npsCue(p, 0.05, 0.28);
 
-    text('関数', cxName, yHead, { size: as, weight: 700, color: C.light, alpha: a, maxWidth: W * 0.2 });
-    text('高さ', cxH, yHead, { size: as, weight: 700, color: C.light, alpha: a, maxWidth: W * 0.2 });
-    text('傾き', cxS, yHead, { size: as, weight: 700, color: C.light, alpha: a, maxWidth: W * 0.2 });
-    inkPts([[W * 0.10, yHead + as * 1.1], [W * 0.90, yHead + as * 1.1]], {
-      color: C.ink, width: 1, jitter: 0.12, seed: 901, alpha: a * 0.35
+    /* 左：分かりやすい 2 と 10 */
+    var ly = narrow ? H * 0.30 : H * 0.44;
+    var lx2 = narrow ? W * 0.22 : W * 0.17;
+    var lx10 = narrow ? W * 0.44 : W * 0.30;
+    text('2', lx2, ly, {
+      size: mid, color: C.light, weight: 700, alpha: plainA, maxWidth: W * 0.16
     });
+    text('10', lx10, ly, {
+      size: mid, color: C.light, weight: 700, alpha: plainA, maxWidth: W * 0.18
+    });
+    text(narrow ? '分かりやすい底' : '分かりやすい 2 と 10', (lx2 + lx10) * 0.5,
+      ly + as * 2.2, {
+        size: as, color: C.light, weight: 600, alpha: plainA * 0.95, maxWidth: W * 0.5
+      });
 
-    for (i = 0; i < 3; i++) {
-      var rv = npsCue(p, 0.10 + i * 0.16, 0.30 + i * 0.16);
-      if (rv <= 0.01) continue;
-      var y = yHead + as * 2.0 + i * rowH;
-      if (i === 1) {
+    /* 右：e にスポットライト */
+    var R = narrow ? Math.min(W * 0.30, H * 0.135) : Math.min(W * 0.15, H * 0.235);
+    var cx = narrow ? W * 0.5 : W * 0.69;
+    var cy = narrow ? H * 0.60 : H * 0.47;
+    if (spot > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = a * spot * 0.10;
+      ctx.fillStyle = C.verm;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, NPS_TAU);
+      ctx.fill();
+      ctx.restore();
+      for (var k = 1; k <= 3; k++) {
         ctx.save();
-        ctx.globalAlpha = a * rv * 0.14;
-        ctx.fillStyle = C.verm;
-        roundRectPath(W * 0.08, y - rowH * 0.34, W * 0.84, rowH * 0.72, Math.min(10, W * 0.02));
-        ctx.fill();
+        ctx.globalAlpha = a * spot * Math.max(0.02, 0.18 - k * 0.045);
+        ctx.strokeStyle = C.verm;
+        ctx.lineWidth = Math.max(1, 1.15 * f);
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * (0.60 + k * 0.14), 0, NPS_TAU);
+        ctx.stroke();
         ctx.restore();
       }
-      text(rows[i].name, cxName, y, {
-        size: ns, color: rows[i].col, weight: 700, alpha: a * rv, maxWidth: W * 0.3
-      });
-      text(rows[i].h, cxH, y, {
-        size: ns, color: rows[i].col, weight: 700, alpha: a * rv, maxWidth: W * 0.25
-      });
-      text(rows[i].s, cxS, y, {
-        size: ns, color: rows[i].col, weight: 700, alpha: a * rv, maxWidth: W * 0.25
-      });
+      for (var r = 0; r < 6; r++) {
+        var ang = -Math.PI * 0.95 + r * (Math.PI * 0.9 / 5);
+        inkPts([[cx + Math.cos(ang) * R * 0.74, cy + Math.sin(ang) * R * 0.74],
+          [cx + Math.cos(ang) * R * 1.24, cy + Math.sin(ang) * R * 1.24]], {
+          color: C.verm, width: Math.max(1, 1.2 * f), jitter: 0.18, seed: 905 + r,
+          alpha: a * spot * 0.5
+        });
+      }
     }
-
-    var note = npsCue(p, 0.55, 0.9);
-    text(narrow ? 'x=1 のときの高さと傾き' : 'x = 1 のときの高さと、その点の傾き',
-      W / 2, H * 0.78, { size: as, color: C.light, alpha: a * note, maxWidth: W * 0.9 });
-    text('高さと傾きがそろうのは、e^x だけ', W / 2, H * 0.84, {
-      size: Math.max(16, 13.5 * fx()), weight: 700, alpha: a * note, maxWidth: W * 0.94
+    text('2.71828…', cx, cy, {
+      size: big, color: C.verm, weight: 700, alpha: a * spot, maxWidth: R * 1.9
     });
+    text('＝ e', cx, cy + big * 0.86, {
+      size: ns, color: C.verm, weight: 700, alpha: a * spot * 0.95, maxWidth: R * 1.4
+    });
+    text('？', cx + R * 0.94, cy - R * 0.86, {
+      size: Math.max(narrow ? 28 : 34, 44 * f), color: C.ink, weight: 700,
+      alpha: a * npsCue(p, 0.55, 0.85), maxWidth: R * 0.8
+    });
+
     if (hb < 0) return;
-    npsCaption(['だから科学や工学の式は、e を使うと一番シンプルに書ける'], a * 0.9);
+    npsCaption(narrow ? ['科学や工学の式が、わざわざ中途半端な e を', '基準にするのはなぜ？']
+      : ['科学や工学の式が、わざわざ中途半端な 2.718 を基準にするのはなぜ？'], a * 0.9);
   }
 
+  /* 3 本比較用の小さな k^x グラフ（x = 1 の高さと接線） */
+  function npsMiniCurve(x, y, w, h, b, col, alpha, reveal, seed) {
+    if (alpha <= 0.01 || w < 12 || h < 12) return;
+    var f = fx();
+    var xMin = -1.3, xMax = 1.9, yMax = 6.4;
+    function xOf(xv) { return x + (xv - xMin) / (xMax - xMin) * w; }
+    function yOf(yv) { return y + h - clamp(yv / yMax, 0, 1) * h; }
+    inkPts([[x, y + h], [x + w, y + h]], {
+      color: C.ink, width: Math.max(1, 1.2 * f), jitter: 0.18, seed: seed, alpha: alpha * 0.7
+    });
+    inkPts([[x, y + h], [x, y]], {
+      color: C.ink, width: Math.max(1, 1.2 * f), jitter: 0.18, seed: seed + 1, alpha: alpha * 0.7
+    });
+    var pts = [], i, xv, yv;
+    for (i = 0; i <= 48; i++) {
+      xv = lerp(xMin, xMax, i / 48);
+      yv = Math.pow(b, xv);
+      if (yv > yMax) break;
+      pts.push([xOf(xv), yOf(yv)]);
+    }
+    if (pts.length >= 2) {
+      var lim = Math.max(2, Math.round(pts.length * clamp(reveal, 0, 1)));
+      inkPts(pts.slice(0, lim), {
+        color: col, width: Math.max(1.7, 2.1 * f), jitter: 0.18, seed: seed + 2, alpha: alpha
+      });
+    }
+    /* x = 1 の接線と、その点 */
+    var tA = alpha * clamp((reveal - 0.55) / 0.45, 0, 1);
+    if (tA > 0.01) {
+      var y1 = Math.pow(b, 1);
+      var sl = Math.log(b) * y1;
+      inkPts([[xOf(0.35), yOf(y1 - sl * 0.65)], [xOf(1.62), yOf(y1 + sl * 0.62)]], {
+        color: col, width: Math.max(1.2, 1.5 * f), jitter: 0.14, seed: seed + 3,
+        alpha: tA * 0.92, dash: [4, 3]
+      });
+      npsDot(xOf(1), yOf(y1), Math.max(2.2, 2.9 * f), col, tA);
+      text('x=1', xOf(1) + 3, yOf(y1) - 6, {
+        size: npsAs() * 0.95, align: 'left', color: col, weight: 700,
+        alpha: tA * 0.9, maxWidth: w * 0.4
+      });
+    }
+  }
+
+  /* Step 3-2：2^x / e^x / 3^x の 3 本比較（高さ vs 傾き） */
   function nps3CompareDraw(a, p) {
     var narrow = W < 620;
     var as = npsAs(), ns = npsVal(), f = fx();
-    var hb = npsHeading('どの関数が「高さ＝傾き」になる？', a * 0.95, H * 0.055);
-    var x0 = W * (narrow ? 0.16 : 0.18);
-    var x1 = Math.min(W * 0.90, npsRight());
-    var yTop = Math.max(hb + H * 0.06, H * (narrow ? 0.28 : 0.26));
-    var yBot = H * (narrow ? 0.78 : 0.80);
-    var xMin = -1, xMax = 1.6, yMax = 5.4;
-    var i, j;
-    function xOf(xv) { return lerp(x0, x1, (xv - xMin) / (xMax - xMin)); }
-    function yOf(yv) { return yBot - (yv / yMax) * (yBot - yTop); }
-
-    npsAxes(x0, yTop, x1, yBot, a, 911);
-    inkPts([[xOf(0), yTop], [xOf(0), yBot]], {
-      color: C.ink, width: 1, jitter: 0.12, seed: 912, alpha: a * 0.25
-    });
-
-    var funcs = [
-      { b: 2, col: C.indigo, lab: '2^x' },
-      { b: Math.E, col: C.verm, lab: 'e^x' },
-      { b: 3, col: C.ink, lab: '3^x' }
+    var hb = npsHeading('2 は足りない、3 は行き過ぎ、e だけ一致', a * 0.95, H * 0.055);
+    var items = [
+      { form: 'y = 2^x', name: '2 のカーブ', b: 2, h: '2.00', s: '1.39', ok: false,
+        verdict: '足りない…', col: C.indigo },
+      { form: 'y = e^x', name: 'e のカーブ', b: NPS_E, h: '2.72', s: '2.72', ok: true,
+        verdict: 'ピタリ一致！', col: C.verm },
+      { form: 'y = 3^x', name: '3 のカーブ', b: 3, h: '3.00', s: '3.30', ok: false,
+        verdict: '行き過ぎ…', col: C.ink }
     ];
-    var rev = easeInOutCubic(npsCue(p, 0.05, 0.65));
-    for (j = 0; j < funcs.length; j++) {
-      var fn = funcs[j], pts = [], xv, yv;
-      for (i = 0; i <= 60; i++) {
-        xv = lerp(xMin, xMax, i / 60);
-        yv = Math.pow(fn.b, xv);
-        if (yv > yMax) break;
-        pts.push([xOf(xv), yOf(yv)]);
-      }
-      if (pts.length >= 2) {
-        var lim = Math.max(2, Math.round(pts.length * rev));
-        inkPts(pts.slice(0, lim), {
-          color: fn.col, width: Math.max(1.7, (fn.b === Math.E ? 2.3 : 1.8) * f),
-          jitter: 0.2, seed: 913 + j, alpha: a
+    var i, rv, y, x, cw, ch, px, pw, py, ph, xc, vs;
+
+    if (narrow) {
+      /* 狭幅：1 行 1 関数の比較表（数字は 1 行に収める） */
+      var yHead = Math.max(hb + H * 0.055, H * 0.235);
+      var rowH = H * 0.128;
+      var lx = W * 0.07;
+      for (i = 0; i < 3; i++) {
+        rv = npsCue(p, 0.06 + i * 0.12, 0.28 + i * 0.12);
+        if (rv <= 0.01) continue;
+        y = yHead + i * rowH;
+        if (items[i].ok) {
+          ctx.save();
+          ctx.globalAlpha = a * rv * 0.12;
+          ctx.fillStyle = C.verm;
+          roundRectPath(lx - W * 0.02, y - rowH * 0.40, W * 0.90, rowH * 0.86, Math.min(10, W * 0.02));
+          ctx.fill();
+          ctx.restore();
+        }
+        text(items[i].form, lx, y, {
+          size: ns, color: items[i].col, weight: 700, align: 'left',
+          alpha: a * rv, maxWidth: W * 0.30
+        });
+        text('高さ ' + items[i].h, W * 0.40, y - as * 0.55, {
+          size: ns, color: items[i].col, weight: 700, align: 'left',
+          alpha: a * rv, maxWidth: W * 0.30
+        });
+        text('傾き ' + items[i].s, W * 0.40, y + as * 1.15, {
+          size: ns, color: items[i].col, weight: 700, align: 'left',
+          alpha: a * rv, maxWidth: W * 0.30
+        });
+        text(items[i].verdict, W * 0.95, y + as * 0.3, {
+          size: as, color: items[i].col, weight: 700, align: 'right',
+          alpha: a * rv, maxWidth: W * 0.28
         });
       }
-      /* 右端のラベル */
-      var xl = xMax;
-      var yl = Math.pow(fn.b, xl);
-      if (yl <= yMax) {
-        text(fn.lab, xOf(xl) - as * 0.2, yOf(yl) - as * 1.0, {
-          size: ns, align: 'right', color: fn.col, weight: 700, alpha: a * rev, maxWidth: W * 0.2
+      text('x = 1 の地点で「今の高さ」と「その傾き」を比べる', W / 2, yHead + rowH * 3 + as * 0.6, {
+        size: as, color: C.light, alpha: a * npsCue(p, 0.45, 0.8), maxWidth: W * 0.94
+      });
+    } else {
+      /* 広幅：3 枚の比較カード（曲線＋高さ＋傾き＋判定） */
+      var gap = W * 0.02;
+      cw = (W * 0.88 - gap * 2) / 3;
+      var cy0 = Math.max(hb + H * 0.06, H * 0.20);
+      ch = H * 0.50;
+      vs = Math.max(14, ns);
+      for (i = 0; i < 3; i++) {
+        rv = npsCue(p, 0.05 + i * 0.13, 0.30 + i * 0.13);
+        if (rv <= 0.01) continue;
+        x = W * 0.06 + i * (cw + gap);
+        xc = x + cw * 0.5;
+        ctx.save();
+        ctx.globalAlpha = a * rv;
+        if (items[i].ok) {
+          ctx.fillStyle = 'rgba(217,78,65,.07)';
+          roundRectPath(x, cy0, cw, ch, Math.min(12, cw * 0.04));
+          ctx.fill();
+          ctx.strokeStyle = C.verm;
+          ctx.lineWidth = Math.max(1.4, 2.0 * f);
+        } else {
+          ctx.fillStyle = 'rgba(255,255,255,.35)';
+          roundRectPath(x, cy0, cw, ch, Math.min(12, cw * 0.04));
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(34,34,34,.24)';
+          ctx.lineWidth = Math.max(1, 1.1 * f);
+        }
+        roundRectPath(x, cy0, cw, ch, Math.min(12, cw * 0.04));
+        ctx.stroke();
+        ctx.restore();
+
+        text(items[i].form, xc, cy0 + ch * 0.085, {
+          size: Math.max(16, Math.min(npsTitle(), cw * 0.16)), color: items[i].col,
+          weight: 700, alpha: a * rv, maxWidth: cw * 0.92
+        });
+        text(items[i].name, xc, cy0 + ch * 0.155, {
+          size: as, color: C.light, weight: 600, alpha: a * rv * 0.95, maxWidth: cw * 0.92
+        });
+
+        px = x + cw * 0.10;
+        pw = cw * 0.80;
+        py = cy0 + ch * 0.215;
+        ph = ch * 0.34;
+        npsMiniCurve(px, py, pw, ph, items[i].b, items[i].col, a * rv, rv, 921 + i * 5);
+
+        y = cy0 + ch * 0.665;
+        text('高さ', x + cw * 0.10, y, {
+          size: as, color: C.light, weight: 700, align: 'left', alpha: a * rv, maxWidth: cw * 0.4
+        });
+        text(items[i].h, x + cw * 0.90, y, {
+          size: vs, color: items[i].col, weight: 700, align: 'right', alpha: a * rv, maxWidth: cw * 0.5
+        });
+        y = cy0 + ch * 0.775;
+        text('傾き', x + cw * 0.10, y, {
+          size: as, color: C.light, weight: 700, align: 'left', alpha: a * rv, maxWidth: cw * 0.4
+        });
+        text(items[i].s, x + cw * 0.90, y, {
+          size: vs, color: items[i].col, weight: 700, align: 'right', alpha: a * rv, maxWidth: cw * 0.5
+        });
+        text(items[i].verdict, xc, cy0 + ch * 0.905, {
+          size: Math.max(15, 13.5 * f), color: items[i].col, weight: 700,
+          alpha: a * npsCue(p, 0.45 + i * 0.08, 0.70 + i * 0.08), maxWidth: cw * 0.94
         });
       }
+      text('x = 1 の地点で「今の高さ」と「その傾き」を比べる', W / 2, cy0 + ch + H * 0.055, {
+        size: as, color: C.light, alpha: a * npsCue(p, 0.5, 0.8), maxWidth: W * 0.94
+      });
     }
 
-    /* x=1 の接線 */
-    if (rev > 0.3) {
-      var ra = a * npsCue(p, 0.45, 0.85);
-      for (j = 0; j < funcs.length; j++) {
-        var f2 = funcs[j];
-        var y1 = Math.pow(f2.b, 1);
-        var sl = Math.log(f2.b) * y1;
-        var xa = 0.62, xb = 1.34;
-        inkPts([[xOf(xa), yOf(y1 - sl * (1 - xa))], [xOf(xb), yOf(y1 + sl * (xb - 1))]], {
-          color: f2.col, width: Math.max(1.2, 1.5 * f), jitter: 0.16, seed: 920 + j,
-          alpha: ra * 0.9, dash: [5, 4]
-        });
-        npsDot(xOf(1), yOf(y1), Math.max(2.2, 2.8 * f), f2.col, ra);
-      }
-    }
-
-    npsTopStrip(['x = 1 で、e^x は 高さ 2.72・傾き 2.72（ぴったり一致）'],
-      a * npsCue(p, 0.5, 0.9), Math.max(hb + npsVal() * 0.3, H * 0.16));
-    npsCaption(narrow ? ['2^x や 3^x は高さと傾きがずれる', 'e だけは「今の量」にぴったり比例']
-      : ['2^x や 3^x は高さと傾きがずれる — e だけは「今の量」にぴったり比例'], a * 0.92);
+    if (hb < 0) return;
+    npsCaption(narrow ? ['点滴ドリンクで「今の量にぴったり比例して増える」', 'から、e だけが一致する']
+      : ['点滴ドリンクで「今の量にぴったりそのまま比例して増える」から、e だけが一致する'],
+      a * npsCue(p, 0.55, 0.92) * 0.92);
   }
 
   function nps3PlayDraw(a, p) {
@@ -1234,9 +1364,10 @@
     S.nps4Step = step;
     S.nps4P = 0;
   }
-  function nps4Tick(step, ms) {
+  function nps4Tick(step, ms, p) {
     S.nps4Step = step;
-    S.nps4P = clamp(ms / (T4_DUR[step] || 9500), 0, 1);
+    /* 音声長に同期する（p が無いときだけ設計尺 ms/dur へ戻す） */
+    S.nps4P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T4_DUR[step] || 9500), 0, 1);
   }
 
   function nps4BellDraw(a, p) {
@@ -1281,6 +1412,11 @@
     text('平均', xOf(0), yOf(1) - as * 1.1, {
       size: as, color: C.light, weight: 700, alpha: a * npsCue(p, 0.25, 0.6), maxWidth: W * 0.2
     });
+    npsChip(W / 2, H * 0.19, Math.min(W * 0.62, 300), Math.max(26, ns * 2.1),
+      'e が作る自然のカーブ', {
+        alpha: a * npsCue(p, 0.30, 0.62), stroke: C.verm,
+        fill: 'rgba(217,78,65,.10)', color: C.verm
+      });
     text(narrow ? 'テストの点・身長のばらつき' : 'テストの点や身長のばらつきが、この形になる',
       W / 2, H * 0.86, {
         size: Math.max(16, 13.5 * fx()), weight: 700, alpha: a * npsCue(p, 0.4, 0.8), maxWidth: W * 0.94
@@ -1312,73 +1448,132 @@
     });
   }
 
+  /* Step 4-2：AI の生点数 → e の何乗 → 確率 の 3 ステップ */
   function nps4AiDraw(a, p) {
     var narrow = W < 620;
     var as = npsAs(), ns = npsVal(), f = fx();
-    var hb = npsHeading('AI の「94%・6%」の裏側にも e', a * 0.95, H * 0.055);
-    var s1 = 3.0, s2 = 0.25;
-    var e1 = Math.exp(s1), e2 = Math.exp(s2);
-    var p1 = e1 / (e1 + e2), p2 = e2 / (e1 + e2);
-    var mix = easeInOutCubic(npsCue(p, 0.35, 0.8));
+    var hb = npsHeading('AI の「猫 95%・犬 5%」の作り方', a * 0.95, H * 0.055);
+    var sCat = 2, sDog = -1;
+    var vCat = Math.exp(sCat), vDog = Math.exp(sDog);       /* 7.389 / 0.3679 */
+    var sum = vCat + vDog;
+    var pCat = vCat / sum, pDog = vDog / sum;               /* 0.953 / 0.047 */
+    var t2 = easeInOutCubic(npsCue(p, 0.30, 0.60));
+    var t3 = easeInOutCubic(npsCue(p, 0.58, 0.88));
+    var i, x, y, w, h;
 
-    var panelW = narrow ? W * 0.84 : W * 0.40;
-    var lx = narrow ? W * 0.08 : W * 0.05;
-    var rx = narrow ? W * 0.08 : W * 0.55;
-    var ly = narrow ? H * 0.27 : H * 0.30;
-    var ry = narrow ? H * 0.62 : H * 0.30;
-    var rowGap = narrow ? H * 0.075 : H * 0.10;
-    var i;
-
-    function panelFrame(x, y, w, title, alpha) {
+    function frame(bx, by, bw, bh, title, alpha) {
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.strokeStyle = 'rgba(34,34,34,0.22)';
+      ctx.fillStyle = 'rgba(255,255,255,.32)';
+      roundRectPath(bx, by, bw, bh, Math.min(12, bw * 0.05));
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(34,34,34,.24)';
       ctx.lineWidth = Math.max(1, 1.1 * f);
-      roundRectPath(x, y - H * 0.055, w, H * 0.235, Math.min(10, W * 0.02));
       ctx.stroke();
       ctx.restore();
-      text(title, x + w * 0.5, y - H * 0.025, {
-        size: Math.max(14, ns), weight: 700, alpha: alpha, maxWidth: w * 0.9
+      text(title, bx + bw * 0.5, by + bh * 0.13, {
+        size: Math.max(16, Math.min(npsTitle(), bw * 0.17)), weight: 700,
+        alpha: alpha, maxWidth: bw * 0.94
       });
     }
 
-    /* 左：生スコア */
-    panelFrame(lx, ly, panelW, 'AI の生スコア', a * npsCue(p, 0.03, 0.25));
-    npsAiRow(lx + panelW * 0.05, ly + as * 1.2, panelW * 0.90, '猫', s1 / s1, '3.00', C.indigo,
-      a * npsCue(p, 0.05, 0.30));
-    npsAiRow(lx + panelW * 0.05, ly + as * 1.2 + rowGap, panelW * 0.90, '犬', s2 / s1, '0.25', C.light,
-      a * npsCue(p, 0.10, 0.35));
+    /* 左ラベル＋右寄せ数値の 1 行 */
+    function rowLR(bx, by, bw, label, val, col, alpha) {
+      text(label, bx + bw * 0.12, by, {
+        size: ns, weight: 700, align: 'left', alpha: alpha, maxWidth: bw * 0.28
+      });
+      text(val, bx + bw * 0.88, by, {
+        size: ns, weight: 700, align: 'right', color: col, alpha: alpha, maxWidth: bw * 0.70
+      });
+    }
 
-    /* 変換の矢印 */
-    var arrowA = a * npsCue(p, 0.28, 0.5);
+    function note(bx, by, bw, str, alpha, col) {
+      text(str, bx + bw * 0.5, by, {
+        size: as, color: col || C.light, weight: 600, alpha: alpha, maxWidth: bw * 0.94
+      });
+    }
+
     if (narrow) {
-      var mx = W * 0.5, ay0 = ly + H * 0.215, ay1 = ry - H * 0.075;
-      lineWithArrow(mx, ay0, mx, ay1, C.verm, Math.max(1.4, 1.8 * f), arrowA);
-      text('e の力で変換', mx + as * 0.7, (ay0 + ay1) * 0.5, {
-        size: as, align: 'left', color: C.verm, weight: 700, alpha: arrowA, maxWidth: W * 0.4
+      var bw = W * 0.86;
+      var bx = W * 0.07;
+      var bh = H * 0.152;
+      var y0 = Math.max(hb + H * 0.045, H * 0.205);
+      var ay = H * 0.028;
+
+      /* ① 生点数 */
+      var a1 = a * npsCue(p, 0.03, 0.24);
+      frame(bx, y0, bw, bh, '① AI の生点数', a1);
+      rowLR(bx, y0 + bh * 0.50, bw, '猫', '+2 点', C.indigo, a1);
+      rowLR(bx, y0 + bh * 0.72, bw, '犬', '−1 点', C.verm, a1);
+      note(bx, y0 + bh * 0.93, bw, 'マイナスがあって、確率にできない', a1 * 0.95);
+
+      /* ② e の何乗 */
+      y = y0 + bh + ay;
+      var a2 = a * t2;
+      frame(bx, y, bw, bh, '② 点数を e の何乗に通す', a2);
+      rowLR(bx, y + bh * 0.50, bw, '猫', '2.718² ≒ 7.39', C.indigo, a2);
+      rowLR(bx, y + bh * 0.72, bw, '犬', '2.718⁻¹ ≒ 0.37', C.verm, a2);
+      note(bx, y + bh * 0.93, bw, '全部プラス！大きいほど差が広がる', a2 * 0.95, C.verm);
+
+      /* ③ 合計で割って確率 */
+      y += bh + ay;
+      var a3 = a * t3;
+      frame(bx, y, bw, bh, '③ 合計で割って確率に', a3);
+      npsAiRow(bx + bw * 0.06, y + bh * 0.45, bw * 0.88, '猫',
+        pCat * t3, Math.round(pCat * 100) + '%', C.indigo, a3);
+      npsAiRow(bx + bw * 0.06, y + bh * 0.70, bw * 0.88, '犬',
+        pDog * t3, Math.max(1, Math.round(pDog * 100)) + '%', C.verm, a3);
+      note(bx, y + bh * 0.92, bw, '合計がいつも 100% になる', a3 * 0.95);
+      text('↓ 変換', W / 2, y0 + bh + ay * 0.5, {
+        size: as, color: C.verm, weight: 700, alpha: a * t2 * 0.9, maxWidth: W * 0.4
       });
     } else {
-      var ay = ly + H * 0.06, ax0 = lx + panelW + W * 0.01, ax1 = rx - W * 0.01;
-      lineWithArrow(ax0, ay, ax1, ay, C.verm, Math.max(1.4, 1.8 * f), arrowA);
-      text('e の力で変換', (ax0 + ax1) * 0.5, ay - as * 1.6, {
-        size: as, color: C.verm, weight: 700, alpha: arrowA, maxWidth: W * 0.2
-      });
+      var gapX = W * 0.055;
+      var cw = (W * 0.88 - gapX * 2) / 3;
+      var chh = H * 0.42;
+      var cy0 = Math.max(hb + H * 0.06, H * 0.21);
+
+      /* ① 生点数 */
+      x = W * 0.06;
+      var b1 = a * npsCue(p, 0.03, 0.24);
+      frame(x, cy0, cw, chh, '① AI の生点数', b1);
+      rowLR(x, cy0 + chh * 0.36, cw, '猫', '+2 点', C.indigo, b1);
+      rowLR(x, cy0 + chh * 0.52, cw, '犬', '−1 点', C.verm, b1);
+      note(x, cy0 + chh * 0.72, cw, 'マイナスがあって', b1 * 0.95);
+      note(x, cy0 + chh * 0.85, cw, 'そのままでは確率にできない', b1 * 0.95);
+
+      /* ② e の何乗 */
+      x = W * 0.06 + cw + gapX;
+      frame(x, cy0, cw, chh, '② 点数を e の何乗に通す', a * t2);
+      rowLR(x, cy0 + chh * 0.36, cw, '猫', '2.718² ≒ 7.39', C.indigo, a * t2);
+      rowLR(x, cy0 + chh * 0.52, cw, '犬', '2.718⁻¹ ≒ 0.37', C.verm, a * t2);
+      note(x, cy0 + chh * 0.72, cw, 'マイナスも全部プラス！', a * t2 * 0.95, C.verm);
+      note(x, cy0 + chh * 0.85, cw, '大きい点数ほど、ぐんと差が広がる', a * t2 * 0.95);
+
+      /* ③ 合計で割って確率 */
+      x = W * 0.06 + (cw + gapX) * 2;
+      frame(x, cy0, cw, chh, '③ 合計で割って確率に', a * t3);
+      npsAiRow(x + cw * 0.05, cy0 + chh * 0.33, cw * 0.90, '猫',
+        pCat * t3, Math.round(pCat * 100) + '%', C.indigo, a * t3);
+      npsAiRow(x + cw * 0.05, cy0 + chh * 0.51, cw * 0.90, '犬',
+        pDog * t3, Math.max(1, Math.round(pDog * 100)) + '%', C.verm, a * t3);
+      note(x, cy0 + chh * 0.72, cw, '7.39 + 0.37 = 7.76 で割る', a * t3 * 0.95);
+      note(x, cy0 + chh * 0.85, cw, '合計がいつも 100% になる', a * t3 * 0.95);
+
+      /* カード間の矢印 */
+      var ay2 = cy0 + chh * 0.46;
+      for (i = 0; i < 2; i++) {
+        var ax0 = W * 0.06 + (cw + gapX) * i + cw + W * 0.006;
+        var ax1 = W * 0.06 + (cw + gapX) * (i + 1) - W * 0.006;
+        lineWithArrow(ax0, ay2, ax1, ay2, C.verm, Math.max(1.4, 1.8 * f),
+          a * (i === 0 ? npsCue(p, 0.12, 0.34) : npsCue(p, 0.45, 0.66)));
+      }
     }
 
-    /* 右：確率（%） */
-    var panelA = a * npsCue(p, 0.35, 0.6);
-    panelFrame(rx, ry, panelW, '候補の確率（合計100%）', panelA);
-    npsAiRow(rx + panelW * 0.05, ry + as * 1.2, panelW * 0.90, '猫',
-      p1 * mix, Math.round(p1 * 100) + '%', C.verm, panelA * mix);
-    npsAiRow(rx + panelW * 0.05, ry + as * 1.2 + rowGap, panelW * 0.90, '犬',
-      p2 * mix, Math.round(p2 * 100) + '%', C.indigo, panelA * mix);
-
-    text(narrow ? '合計がいつも100%になるよう変換' : 'スコアの差を、合計100%のメリハリある確率へ',
-      W / 2, H * (narrow ? 0.87 : 0.88), {
-        size: Math.max(16, 13.5 * fx()), weight: 700, alpha: a * npsCue(p, 0.5, 0.9), maxWidth: W * 0.94
-      });
     if (hb < 0) return;
-    npsCaption(narrow ? ['この変換の名前が', 'ソフトマックス関数'] : ['この「e で変換する」仕組みが、ソフトマックス関数'], a * 0.9);
+    npsCaption(narrow ? ['この「e で変換する」仕組みが、', 'ソフトマックス関数']
+      : ['この「e で変換する」仕組みが、AI の確率づくりで使われるソフトマックス関数'],
+      a * npsCue(p, 0.6, 0.95) * 0.92);
   }
 
   function nps4Draw(a) {
@@ -1392,94 +1587,96 @@
   /* ================================================================== */
   /* Scene 5：まとめ                                                     */
   /* ================================================================== */
+  /* まとめカード（成長と冷却／高さ＝傾き／データの山と AI）              */
+  var TITLES_5 = ['成長と冷却', '高さ＝傾き', 'データとAI'];
+  var SUBS_5 = ['細菌・複利・コーヒー', '2 と 3 の間の唯一の数', '釣鐘カーブと確率判断'];
+  var KINDS_5 = [0, 3, 2];
+
   function nps5Enter(step) {
     npsEnter(5);
     nps5Reset();
     S.nps5Step = step;
     S.nps5P = 0;
   }
-  function nps5Tick(step, ms) {
+  function nps5Tick(step, ms, p) {
     S.nps5Step = step;
-    S.nps5P = clamp(ms / (T5_DUR[step] || 9500), 0, 1);
+    /* 音声長に同期する（p が無いときだけ設計尺 ms/dur へ戻す） */
+    S.nps5P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T5_DUR[step] || 9500), 0, 1);
   }
 
-  function nps5RecapDraw(a, p) {
-    var narrow = W < 620;
-    var hb = npsHeading('3つの場面、1つの数 e', a * 0.95, H * 0.06);
-    var i;
-    var titles = ['成長と冷却', '変化の法則', 'データとAI'];
-    var subs = ['e^(kt) のカーブ', '傾き＝高さ', '釣鐘と確率'];
-    if (narrow) {
-      var cw = W * 0.86, chh = H * 0.135, gap = H * 0.026;
-      var y0 = Math.max(hb + H * 0.04, H * 0.27);
-      for (i = 0; i < 3; i++) {
-        npsCard(W * 0.07, y0 + i * (chh + gap), cw, chh, titles[i], subs[i], i === 0 ? 0 : (i === 1 ? 3 : 4),
-          a * npsCue(p, 0.10 + i * 0.16, 0.34 + i * 0.16));
-      }
-    } else {
-      var gapX = W * 0.018;
-      var cardW = (W * 0.86 - gapX * 2) / 3;
-      var cardH = H * 0.34;
-      var cy0 = Math.max(hb + H * 0.05, H * 0.31);
-      for (i = 0; i < 3; i++) {
-        npsCard(W * 0.07 + i * (cardW + gapX), cy0, cardW, cardH, titles[i], subs[i],
-          i === 0 ? 0 : (i === 1 ? 3 : 4), a * npsCue(p, 0.10 + i * 0.16, 0.34 + i * 0.16));
-      }
-    }
-    npsCaption(['生き物の成長も、コーヒーの冷却も、AI の確率判断も'], a * npsCue(p, 0.5, 0.85) * 0.92);
-  }
-
-  function nps5CloseDraw(a, p) {
+  /* Step 5-1：まとめ（点滴の天井＋高さ＝傾きから 3 枚のカードへ） */
+  function nps5WrapDraw(a, p) {
     var narrow = W < 620;
     var as = npsAs(), ns = npsVal(), f = fx();
-    var hb = npsHeading('連続する変化を、一番シンプルに表す数', a * 0.95, H * 0.07);
+    var hb = npsHeading('一瞬も止まらない世界の「基準のものさし」', a * 0.95, H * 0.055);
+    var reveal = easeInOutCubic(npsCue(p, 0.04, 0.42));
+    var eSize = Math.max(narrow ? 44 : 58, (narrow ? 56 : 74) * f);
     var cx = W * 0.5;
-    var eSize = Math.max(narrow ? 52 : 64, 86 * f);
-    var reveal = easeInOutCubic(npsCue(p, 0.05, 0.6));
+    var heroY = narrow ? H * 0.225 : H * 0.29;
+    var i, cw, ch, gap, cy0, chW, chH, y, sx, totalW;
 
-    text('e', cx, H * (narrow ? 0.40 : 0.41), {
-      size: eSize, weight: 700, color: C.verm, alpha: a * reveal, maxWidth: W * 0.5
+    /* 中央：e ≒ 2.71828… */
+    text('e', cx, heroY, {
+      size: eSize, weight: 700, color: C.verm, alpha: a * reveal, maxWidth: W * 0.4
     });
-    text('≒ 2.718', cx, H * (narrow ? 0.55 : 0.55), {
-      size: Math.max(20, 26 * f), weight: 700, alpha: a * npsCue(p, 0.25, 0.65), maxWidth: W * 0.8
+    text('≒ 2.71828…', cx, heroY + eSize * 0.92, {
+      size: Math.max(16, 20 * f), weight: 700,
+      alpha: a * npsCue(p, 0.14, 0.50), maxWidth: W * 0.82
     });
 
-    var tags = ['休まず増える', '休まず減る', '確率で選ぶ'];
-    var tagY = H * (narrow ? 0.68 : 0.69);
-    var i, tw = W * (narrow ? 0.28 : 0.19);
-    var gap = W * 0.02;
-    var totalW = tw * 3 + gap * 2;
-    var sx = cx - totalW / 2;
+    /* 2 つのマーク（点滴の天井／高さ＝傾き） */
+    var chipA = a * npsCue(p, 0.22, 0.55);
+    chW = narrow ? W * 0.40 : W * 0.19;
+    chH = Math.max(22, ns * 2.0);
+    y = heroY + eSize * (narrow ? 1.55 : 1.42);
+    totalW = chW * 2 + W * 0.03;
+    sx = cx - totalW / 2;
+    npsChip(sx + chW / 2, y, chW, chH, '点滴の天井', {
+      alpha: chipA, stroke: C.verm, fill: 'rgba(217,78,65,.10)', color: C.verm
+    });
+    npsChip(sx + chW + W * 0.03 + chW / 2, y, chW, chH, '高さ＝傾き', {
+      alpha: chipA, stroke: C.verm, fill: 'rgba(217,78,65,.10)', color: C.verm
+    });
+
+    /* 3 枚のカード */
+    gap = narrow ? H * 0.026 : W * 0.02;
+    if (narrow) {
+      cw = W * 0.86;
+      ch = H * 0.123;
+      cy0 = Math.max(heroY + eSize * 1.9, H * 0.365);
+    } else {
+      cw = (W * 0.86 - gap * 2) / 3;
+      ch = H * 0.26;
+      cy0 = Math.max(heroY + eSize * 1.9, H * 0.545);
+    }
     for (i = 0; i < 3; i++) {
-      var ta = a * npsCue(p, 0.45 + i * 0.10, 0.70 + i * 0.10);
-      var tx = sx + i * (tw + gap);
-      ctx.save();
-      ctx.globalAlpha = ta;
-      ctx.strokeStyle = 'rgba(34,34,34,0.28)';
-      ctx.lineWidth = Math.max(1, 1.1 * f);
-      roundRectPath(tx, tagY - as * 1.1, tw, as * 2.2, Math.min(9, tw * 0.12));
-      ctx.stroke();
-      ctx.restore();
-      text(tags[i], tx + tw / 2, tagY, {
-        size: as, alpha: ta, maxWidth: tw * 0.9
-      });
+      var cardA = a * npsCue(p, 0.30 + i * 0.13, 0.58 + i * 0.13);
+      var bx = narrow ? W * 0.07 : W * 0.07 + i * (cw + gap);
+      var by = narrow ? cy0 + i * (ch + gap) : cy0;
+      if (cardA > 0.01 && !narrow) {
+        /* 中央からカードへの接続線 */
+        inkPts([[cx, y + chH * 0.6], [bx + cw * 0.5, by - H * 0.008]], {
+          color: C.verm, width: Math.max(1, 1.1 * f), jitter: 0.16,
+          seed: 961 + i, alpha: cardA * 0.45, dash: [5, 4]
+        });
+      }
+      npsCard(bx, by, cw, ch, TITLES_5[i], SUBS_5[i], KINDS_5[i], cardA);
     }
 
-    text('一瞬も止まらず変化し続ける世界の、特別な数', W / 2, H * (narrow ? 0.80 : 0.81), {
-      size: Math.max(16, 13.5 * f), weight: 700,
-      alpha: a * npsCue(p, 0.55, 0.9), maxWidth: W * 0.94
-    });
-    npsCaption(narrow ? ['詳しい計算は、これから学べば大丈夫']
-      : ['詳しい計算の仕方は、これから学べば大丈夫'], a * 0.9);
-    if (hb < 0 || ns < 0) return;
+    var tailY = narrow ? cy0 + 3 * (ch + gap) + H * 0.012 : cy0 + ch + H * 0.055;
+    text(narrow ? '成長・冷却・データ・AI まで、ぜんぶ e' : '成長・冷却・データの山・AI の確率まで、ぜんぶ e のものさし',
+      W / 2, tailY, {
+        size: Math.max(16, 13.5 * f), weight: 700,
+        alpha: a * npsCue(p, 0.62, 0.92), maxWidth: W * 0.94
+      });
+
+    if (hb < 0) return;
+    npsCaption(['一瞬も休まず変化し続ける世界の、基準のものさし'], a * 0.9);
   }
 
   function nps5Draw(a) {
     if (a <= 0.01) return;
-    var step = S.nps5Step | 0;
-    var p = S.nps5P || 0;
-    if (step === 0) nps5RecapDraw(a, p);
-    else nps5CloseDraw(a, p);
+    nps5WrapDraw(a, S.nps5P || 0);
   }
 
   /* ================================================================== */
@@ -1557,97 +1754,91 @@
   /* 13ステップ                                                          */
   /* ================================================================== */
   var STEPS_NAPIER_STD = [
-    /* ---- Scene 1：パワードリンクでつかむ e の正体 ---- */
+/* ---- Scene 1：パワードリンクでつかむ e の正体 ---- */
     {
-      id: 'nps1-drink', unit: 'napier_std', scene: 1, dur: 12000, voiceAt: 0.3,
+      id: 'nps1-drink', unit: 'napier_std', scene: 1, dur: 13620, voiceAt: 0.3,
       speech: '一本飲んで二十四時間たつと、力が二倍になる不思議なパワードリンクを想像してみましょう。一本を一気に飲むと、二十四時間後の力は一たす一でちょうど二倍になります。',
       enter: function () { nps1Enter(0); },
       tick: function (p, ms) { nps1Tick(0, ms); }
     },
     {
-      id: 'nps1-half', unit: 'napier_std', scene: 1, dur: 17000, voiceAt: 0.3,
+      id: 'nps1-half', unit: 'napier_std', scene: 1, dur: 23436, voiceAt: 0.3,
       speech: 'では、これを半分ずつ、十二時間おきに二回に分けて飲んだらどうなるでしょう。最初の半分で、十二時間後に力は一・五倍。残りの半分で、次の十二時間後にはその一・五倍になるため、一・五かける一・五で二・二五倍になります。飲む量は同じ一本ぶんなのに、分けて飲むだけでお得になるんです。',
       enter: function () { nps1Enter(1); },
       tick: function (p, ms) { nps1Tick(1, ms); }
     },
     {
-      id: 'nps1-split', unit: 'napier_std', scene: 1, dur: 18000, voiceAt: 0.3,
+      id: 'nps1-split', unit: 'napier_std', scene: 1, dur: 30420, voiceAt: 0.3,
       speech: 'では、八時間おきに三回、一時間おきに二十四回、さらには点滴のように一秒おきに少しずつと、どんどん細かく分けて飲んだら、力は無限に増えるでしょうか。実はそうならず、二・三七、二・五九、二・七一七と増え方がだんだん緩やかになり、二・七一八二八という不思議な天井にピタリと落ち着きます。これがネイピア数 e です。',
       enter: function () { nps1Enter(2); },
       tick: function (p, ms) { nps1Tick(2, ms); }
     },
     {
-      id: 'nps1-bridge', unit: 'napier_std', scene: 1, dur: 12500, voiceAt: 0.25,
-      speech: '点滴のように、増えた分にもまた一瞬ごとに効果が乗っていく。実はこれ、銀行の複利や細菌の増殖とまったく同じ仕組みです。難しい数式はあとで大丈夫。ネイピア数イーは「今の量に応じて、一瞬も休まず変化し続ける世界のものさし」なんです。',
+      id: 'nps1-bridge', unit: 'napier_std', scene: 1, dur: 18300, voiceAt: 0.3,
+      speech: '点滴のように、増えた分にもまた一瞬ごとに効果が乗っていく。実はこれ、銀行の複利や細菌の増殖とまったく同じ仕組みです。ネイピア数イーは、「今の量に応じて、一瞬も休まず変化し続ける世界」を測るための、自然界のものさしなんです。',
       enter: function () { nps1Enter(3); },
-      tick: function (p, ms) { nps1Tick(3, ms); }
+      tick: function (p, ms) { nps1Tick(3, ms, p); }
     },
-    /* ---- Scene 2：休まず増える・休まず冷めるカーブ ---- */
+/* ---- Scene 2：増え続ける世界・冷めていく世界のカーブ ---- */
     {
-      id: 'nps2-grow', unit: 'napier_std', scene: 2, dur: 9500, voiceAt: 0.25,
-      speech: '細菌の増殖や連続する複利のように「いま多いほど速く増える」現象は、すべてイーを使った同じカーブで表せます。',
+      id: 'nps2-grow', unit: 'napier_std', scene: 2, dur: 18500, voiceAt: 0.25,
+      speech: '細菌は一匹が二匹に、二匹が四匹にと分裂するので、いまの数が多いほど増えるスピードも速くなります。こんなふうに「今の量が多いほど速く増える」現象は、銀行の複利も生き物の増殖も、ぜんぶイーを使った同じカーブで表せるんです。',
       enter: function () { nps2Enter(0); },
-      tick: function (p, ms) { nps2Tick(0, ms); }
+      tick: function (p, ms) { nps2Tick(0, ms, p); }
     },
     {
-      id: 'nps2-cool', unit: 'napier_std', scene: 2, dur: 10000, voiceAt: 0.25,
-      speech: '逆に、熱いコーヒーが部屋で冷めていく様子や、スマホの充電、体から薬が抜ける速さのように「目標との差が大きいほど速く近づく」現象も、イーを逆向きにした同じカーブで表せるんです。',
+      id: 'nps2-cool', unit: 'napier_std', scene: 2, dur: 22300, voiceAt: 0.25,
+      speech: '逆に、入れたての熱いコーヒーは最初はぐんぐん冷めますが、部屋の温度に近づくほど冷め方がゆっくりになります。このように「目標との差が大きいほど速く近づく」現象は、イーを逆向きにしたカーブで表せるんです。スマホの充電や、体から薬が抜ける速さなども、これにあたります。',
       enter: function () { nps2Enter(1); },
-      tick: function (p, ms) { nps2Tick(1, ms); }
+      tick: function (p, ms) { nps2Tick(1, ms, p); }
     },
     {
-      id: 'nps2-play', unit: 'napier_std', scene: 2, dur: 6500, voiceAt: 0.25,
+      id: 'nps2-play', unit: 'napier_std', scene: 2, dur: 8460, voiceAt: 0.25,
       interactive: true, interactiveKind: 'nps_cool',
       speech: '冷める速さのスライダーを動かして、九十度のコーヒーが室温二十度へ近づく様子を、魔法瓶と紙コップで見比べてみましょう。',
       enter: function () { nps2Enter(2); },
-      tick: function (p, ms) { nps2Tick(2, ms); }
+      tick: function (p, ms) { nps2Tick(2, ms, p); }
     },
-    /* ---- Scene 3：なぜ 2 や 10 でなく 2.718 なの？ ---- */
+/* ---- Scene 3：なぜ 2 でも 10 でもなく 2.718 なの？ ---- */
     {
-      id: 'nps3-why', unit: 'napier_std', scene: 3, dur: 7500, voiceAt: 0.25,
-      speech: 'でも、どうして科学や工学の式は、分かりやすい二や十ではなく、二・七一八なんて中途半端なイーを使うのでしょう。',
+      id: 'nps3-why', unit: 'napier_std', scene: 3, dur: 15000, voiceAt: 0.25,
+      speech: 'でも、ちょっと不思議ですよね。どうして科学や工学の世界では、分かりやすい「二」や「十」ではなく、二・七一八なんて中途半端なイーをわざわざ基準に使うのでしょう。',
       enter: function () { nps3Enter(0); },
-      tick: function (p, ms) { nps3Tick(0, ms); }
+      tick: function (p, ms) { nps3Tick(0, ms, p); }
     },
     {
-      id: 'nps3-same', unit: 'napier_std', scene: 3, dur: 9500, voiceAt: 0.25,
-      speech: '実はイーのグラフだけは、どの場所を測っても「今の高さ」と「その瞬間の増える勢い、つまり傾き」が一ミリもズレずにぴったり一致します。だから方程式が一番シンプルに書けるんです。',
+      id: 'nps3-compare', unit: 'napier_std', scene: 3, dur: 48500, voiceAt: 0.25,
+      speech: 'これには、冒頭のパワードリンクの説明が密接に関わることなんですが、ここに関する詳細は厳密版の動画を見てください。ここでは、シンプルにグラフの「今の高さ」と「増える勢い、つまり傾き」を見比べてみましょう。底が「二」のカーブでは、高さ二の場所で傾きは一・三九。高さより勢いが少し足りません。逆に底が「三」のカーブでは、高さ三の場所で傾きは三・三〇。今度は勢いが行き過ぎてしまいます。ところが、そのちょうど間にある二・七一八、イーのカーブだけは、高さ二・七二に対して傾きもぴったり二・七二！どの場所を測っても「今の高さ」と「今の増える勢い」が一ミリもズレずに一致する、世界でたった一つの特別な数なんです。',
       enter: function () { nps3Enter(1); },
-      tick: function (p, ms) { nps3Tick(1, ms); }
+      tick: function (p, ms) { nps3Tick(1, ms, p); }
     },
     {
-      id: 'nps3-play', unit: 'napier_std', scene: 3, dur: 6500, voiceAt: 0.25,
+      id: 'nps3-play', unit: 'napier_std', scene: 3, dur: 9636, voiceAt: 0.25,
       interactive: true, interactiveKind: 'nps_x',
-      speech: 'グラフ上の赤い点を左右に動かして、今の高さとその場所の傾きがどこでもぴったり同じ数字になるのを確かめてみましょう。',
+      speech: 'グラフ上の赤い点を左右に動かして、イーのグラフだけはどの場所でも「今の高さ」と「その場所の傾き」がぴったり同じ数字になるのを確かめてみましょう。',
       enter: function () { nps3Enter(2); },
-      tick: function (p, ms) { nps3Tick(2, ms); }
+      tick: function (p, ms) { nps3Tick(2, ms, p); }
     },
-    /* ---- Scene 4：データのばらつきとAIの判断の裏側 ---- */
+/* ---- Scene 4：データの山と、AI の「猫 95%」を作る力 ---- */
     {
-      id: 'nps4-bell', unit: 'napier_std', scene: 4, dur: 9500, voiceAt: 0.25,
-      speech: 'イーの活躍は成長や冷却だけではありません。テストの点数や身長のばらつきを表す釣鐘型のカーブも、イーの式でできています。',
+      id: 'nps4-bell', unit: 'napier_std', scene: 4, dur: 12400, voiceAt: 0.25,
+      speech: 'イーの活躍は成長や冷却だけではありません。テストの点数や人の身長のばらつきを表す、あのきれいな釣鐘型のカーブも、じつはイーの式から生まれています。',
       enter: function () { nps4Enter(0); },
-      tick: function (p, ms) { nps4Tick(0, ms); }
+      tick: function (p, ms) { nps4Tick(0, ms, p); }
     },
     {
-      id: 'nps4-ai', unit: 'napier_std', scene: 4, dur: 11500, voiceAt: 0.25,
-      speech: '画像認識AIや生成AIが計算した直後の点数は、マイナスも混じってそのままでは確率になっていません。そこでイーのべき乗に通すと全部プラスになり、しかも大きい点数ほどぐんと強調されて「猫九十四パーセント、犬六パーセント」のように合計百パーセントの分かりやすい確率へ変換できるんです。',
+      id: 'nps4-ai', unit: 'napier_std', scene: 4, dur: 41800, voiceAt: 0.25,
+      speech: 'さらに、最新の画像認識 AI や生成 AI でもイーは大活躍しています。AI が計算した直後の点数は、たとえば「猫プラス二点、犬マイナス一点」のようにマイナスも混じっていて、そのままでは確率にできません。そこで点数を「イーの何乗」に通してみます。二・七一八の二乗は約七・四、マイナス一乗はプラスの〇・三七。マイナスだった点数もぜんぶプラスになり、しかも大きい点数ほどぐんと差が広がります。あとは合計で割るだけで、「猫九十五パーセント、犬五パーセント」という分かりやすい確率に変えられるんです。',
       enter: function () { nps4Enter(1); },
-      tick: function (p, ms) { nps4Tick(1, ms); }
+      tick: function (p, ms) { nps4Tick(1, ms, p); }
     },
-    /* ---- Scene 5：まとめ ---- */
+/* ---- Scene 5：一瞬も止まらない世界の「基準のものさし」 ---- */
     {
-      id: 'nps5-recap', unit: 'napier_std', scene: 5, dur: 9500, voiceAt: 0.25,
-      speech: '生き物の成長やコーヒーの冷却も、一番シンプルな変化の法則も、データの釣鐘カーブやAIの確率判断も。すべて自然界の基準の数イーの力でした。',
+      id: 'nps5-wrap', unit: 'napier_std', scene: 5, dur: 25500, voiceAt: 0.25,
+      speech: 'パワードリンクを点滴のように細かく分けた先に現れた、二・七一八二八という不思議な天井。どの場所でも「今の高さ」と「増える勢い」がぴったり一致するからこそ、生き物の成長やコーヒーの冷却、データの釣鐘カーブ、そして AI の確率判断まで、一瞬も止まらず変化し続ける世界の基準のものさしになっているんです。',
       enter: function () { nps5Enter(0); },
-      tick: function (p, ms) { nps5Tick(0, ms); }
+      tick: function (p, ms) { nps5Tick(0, ms, p); }
     },
-    {
-      id: 'nps5-close', unit: 'napier_std', scene: 5, dur: 7500, voiceAt: 0.25,
-      speech: '詳しい計算の仕方はこれから学べば大丈夫。ネイピア数イーは、一瞬も止まらず変化し続ける世界を読み解くための特別な数です。',
-      enter: function () { nps5Enter(1); },
-      tick: function (p, ms) { nps5Tick(1, ms); }
-    }
   ];
 
   /* ================================================================== */
@@ -1666,18 +1857,18 @@
     },
     3: {
       title: 'e^x は微分しても形が変わらない',
-      eqs: '(e^x)\' = e^x\n2^x の傾き = (ln 2) · 2^x ／ 3^x の傾き = (ln 3) · 3^x',
-      body: '高さと傾きがぴったり一致するのは e^x だけ。だから変化の方程式が最もシンプルに書けます。'
+      eqs: "(e^x)' = e^x\n2^x の傾き = (ln 2)·2^x → x = 1 で 1.39\n3^x の傾き = (ln 3)·3^x → x = 1 で 3.30",
+      body: 'x = 1 で、2^x は高さ 2.00 に傾き 1.39（足りない）、3^x は高さ 3.00 に傾き 3.30（行き過ぎ）。e^x だけが高さ 2.72 ＝ 傾き 2.72 で完全一致します。'
     },
     4: {
       title: '釣鐘カーブと確率の変換',
       eqs: '正規分布：y = (1/√(2π)) e^(−x²/2)\nソフトマックス：pᵢ = e^(sᵢ) / Σ e^(sⱼ)',
-      body: 'ばらつきの山も、AI がスコアを確率へ変える計算も、e の指数が主役です。'
+      body: 'ばらつきの山も、AI が生点数を確率へ変える計算（猫 +2 → 7.39、犬 −1 → 0.37 → 95%・5%）も、e の指数が主役です。'
     },
     5: {
       title: 'e のまとめ',
-      eqs: 'e ≒ 2.71828…（自然対数の底）',
-      body: '成長・冷却・確率まで、連続して変化する現象のいちばん自然なものさしが e です。'
+      eqs: "(e^x)' = e^x ／ e ≒ 2.71828…（自然対数の底）\n成長：y = y₀e^(kt) ／ 冷却：T = 室温 + (T₀ − 室温)e^(−kt)",
+      body: '点滴の天井・高さ＝傾き・データの山・AI の確率まで、一瞬も休まず変化する現象のいちばん自然なものさしが e です。'
     }
   };
 
@@ -1686,14 +1877,14 @@
   /* ================================================================== */
   var NPS_MISSION_GOALS = {
     nps_cool: {
-      goal: 'お題：冷める速さを上げて、コーヒーを10分後に40℃以下まで冷やそう',
-      clearText: 'クリア！速く冷めるほど、早く室温へ近づく！',
-      check: function (v) { return v >= 0.14; }
+      goal: 'お題：冷める速さを変えて、10分後でも60℃以上を保てる「魔法瓶レベル」を探そう',
+      clearText: 'クリア！冷めにくいほど、10分後も熱いまま＝魔法瓶！',
+      check: function (v) { return npsCoolTemp(v, 10) >= 60; }
     },
     nps_x: {
-      goal: 'お題：点を動かして、高さと傾きがそろって 2.718 になる場所（x = 1）を探そう',
-      clearText: 'クリア！x = 1 で 高さも傾きも 2.718 にそろった！',
-      check: function (v) { return Math.abs(v - 1) <= 0.05; }
+      goal: 'お題：赤い点を x = 1.0 や x = 2.0 へ動かして、どこでも高さと傾きがぴったり一致するのを確かめよう',
+      clearText: 'クリア！x = 1 でも x = 2 でも、高さと傾きがぴったり同じ！',
+      check: function (v) { return Math.abs(v - 1) <= 0.05 || Math.abs(v - 2) <= 0.05; }
     }
   };
 
@@ -1706,20 +1897,20 @@
     key: 'napier_std',
     order: 7.5,
     hiddenCard: true,
-    title: 'ネイピア数 e — 休まず変化し続ける自然界の基準',
+    title: 'ネイピア数 e — 一瞬も止まらない世界の基準のものさし',
     short: 'ネイピア数 e',
-    sub: '— 一瞬も休まず増減する世界の特別な数',
+    sub: '— 休まず変化し続ける世界を測る特別な数',
     sceneTitles: {
       1: 'パワードリンクでつかむ e の正体',
-      2: '休まず増える・休まず冷めるカーブ',
-      3: 'なぜ 2 や 10 でなく 2.718 なの？',
-      4: 'データのばらつきとAIの判断の裏側',
-      5: 'まとめ：連続する変化を一番シンプルに表す数'
+      2: '増え続ける世界・冷めていく世界のカーブ',
+      3: 'なぜ 2 でも 10 でもなく 2.718 なの？',
+      4: 'データの山と、AI の「猫 95%」を作る力',
+      5: '一瞬も止まらない世界の「基準のものさし」'
     },
     total: 5,
-    endTitle: '連続する変化を、一番シンプルに表す数',
-    endText: '生き物の成長やコーヒーの冷却も、一番シンプルな変化の法則も、データの釣鐘カーブやAIの確率判断も。すべて自然界の基準の数イーの力でした。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。パワードリンクを一気飲み・半分ずつ・細かく分けて飲む導入と、天井 e に近づく棒グラフ、自然界のルールへの橋渡しカード、細菌の成長カーブ、コーヒーの冷却カーブ（魔法瓶と紙コップ）、高さと傾きが一致する e^x、正規分布の釣鐘カーブ、ソフトマックスでスコアが確率へ変わる様子、まとめの3枚のカードを5つのシーンで表示します。',
+    endTitle: '一瞬も止まらない世界の「基準のものさし」',
+    endText: 'パワードリンクを点滴のように細かく分けた先に現れた、二・七一八二八という不思議な天井。どの場所でも「今の高さ」と「増える勢い」がぴったり一致するからこそ、生き物の成長やコーヒーの冷却、データの釣鐘カーブ、そして AI の確率判断まで、一瞬も止まらず変化し続ける世界の基準のものさしになっているんです。',
+    canvasLabel: '紙に描いた手描き風のアニメーション。パワードリンクを一気飲み・半分ずつ・細かく分けて飲む導入と、天井 e に近づく棒グラフ、自然界のルールへの橋渡しカード、細菌の成長カーブ、コーヒーの冷却カーブ（魔法瓶と紙コップ）、2^x と e^x と 3^x の高さと傾きの 3 本比較、高さと傾きが一致する e^x の体験、正規分布の釣鐘カーブ、生点数から e の何乗を経て確率 95%・5% へ変わる 3 ステップ、まとめの 3 枚のカードを 5 つのシーンで表示します。',
     /* 厳密版（napier）の事例図鑑アイコンを遅延参照する（未登録なら null） */
     exGlyph: function (a, b, c, d, e) {
       return UNITS.napier && UNITS.napier.exGlyph ? UNITS.napier.exGlyph(a, b, c, d, e) : null;
