@@ -304,14 +304,11 @@
     return out;
   }
 
-  function ivGroupTitle(group, partText) {
-    var head = group.level + ' ／ ' + group.type;
-    if (IV_TYPE_DESC[group.type]) head += '　' + IV_TYPE_DESC[group.type];
-    return head + partText;
+  function ivGroupTitle(group) {
+    return group.level + ' ／ ' + group.type;
   }
 
   // 17 行ずつ 6 表・3 表ずつ 2 ページへ流し込む（グループは表をまたいでよい）。
-  // またいだグループは「（全N語・i/j）」「（続き・i/j）」で分割を示す。
   function buildIrregularVerbPages() {
     var groups = ivOrderedGroups();
     var tables = [];
@@ -331,31 +328,15 @@
       tables.push(table);
     }
 
-    // グループがいくつの表にまたがるか（表示順に連続している）
-    var partCount = [];
-    tables.forEach(function (table) {
-      table.groups.forEach(function (part) {
-        partCount[part.group] = (partCount[part.group] || 0) + 1;
-      });
-    });
-
-    var partSeen = [];
     var no = 0;
     var built = tables.map(function (table, tableIndex) {
       var groupsInTable = table.groups.map(function (part) {
         var group = groups[part.group];
-        partSeen[part.group] = (partSeen[part.group] || 0) + 1;
-        var total = partCount[part.group];
-        var partText = total > 1
-          ? (partSeen[part.group] === 1
-            ? '（全' + group.items.length + '語・1/' + total + '）'
-            : '（続き・' + partSeen[part.group] + '/' + total + '）')
-          : '（' + group.items.length + '語）';
         var rows = group.items.slice(part.from, part.to).map(function (item) {
           no += 1;
           return { no: no, b: item.b, p: item.p, pp: item.pp, m: item.m, pron: item.pr.slice() };
         });
-        return { title: ivGroupTitle(group, partText), rows: rows };
+        return { title: ivGroupTitle(group), rows: rows };
       });
       return { id: 'table-' + (tableIndex + 1), groups: groupsInTable };
     });
@@ -403,6 +384,7 @@
         slug: 'irregular-verbs',
         title: '不規則動詞',
         orientation: 'landscape',
+        duplex: true,
         legend: {
           title: '型の見方',
           items: [

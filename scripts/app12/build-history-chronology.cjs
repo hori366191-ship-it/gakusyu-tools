@@ -133,6 +133,7 @@ function buildMaterial(source) {
     slug: 'history-chronology',
     title: parsed.title,
     note: parsed.note,
+    duplex: true,
     pages
   };
 }

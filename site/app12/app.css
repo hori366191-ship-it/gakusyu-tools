@@ -55,6 +55,8 @@ html[data-theme="forest"] {
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 
+html { overflow-y: scroll; scrollbar-gutter: stable; }
+
 body.lp-app {
   margin: 0;
   background: var(--lp-bg);
@@ -135,6 +137,32 @@ html[data-theme="pop"] .lp-header__links a:focus-visible { background: rgba(255,
   padding: 16px 16px 44px;
 }
 
+.lp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.lp-filters[hidden] { display: none !important; }
+.lp-filter {
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--lp-line);
+  background: var(--lp-panel);
+  color: var(--lp-muted);
+  cursor: pointer;
+}
+.lp-filter[aria-pressed="true"] {
+  background: var(--lp-accent);
+  border-color: var(--lp-accent);
+  color: #fff;
+}
+.lp-filter:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
+
 .lp-tabs {
   display: flex;
   gap: 4px;
@@ -197,6 +225,18 @@ html[data-theme="pop"] .lp-header__links a:focus-visible { background: rgba(255,
 }
 .lp-btn[disabled] { opacity: .55; cursor: default; }
 .lp-btn:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 2px; }
+.lp-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--lp-ink);
+  cursor: pointer;
+  user-select: none;
+}
+.lp-toggle[hidden] { display: none !important; }
+.lp-toggle input { width: 17px; height: 17px; accent-color: var(--lp-accent); cursor: pointer; }
 
 .lp-status {
   margin: 0;
@@ -218,6 +258,11 @@ html[data-theme="pop"] .lp-header__links a:focus-visible { background: rgba(255,
 }
 .lp-panel { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 22px; }
 .lp-panel:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 4px; }
+
+/* 縮小表示のステージ。transform: scale() した紙面の実寸（幅・高）はJSが入れる */
+.lp-sheet-stage { flex: 0 0 auto; }
+.lp-sheet-stage[hidden],
+.lp-sheet[hidden] { display: none !important; }
 
 .lp-noscript { font-size: 14px; color: var(--lp-muted); }
 
@@ -449,7 +494,7 @@ html[data-theme="forest"] .lp-header .lp-title {
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 3.5mm;
+  column-gap: 4.5mm;
   align-items: start;
 }
 
@@ -457,7 +502,7 @@ html[data-theme="forest"] .lp-header .lp-title {
 .lp-iv-col {
   display: flex;
   flex-direction: column;
-  gap: 1.6mm;
+  gap: 3.2mm;
   min-width: 0;
 }
 
@@ -508,7 +553,7 @@ html[data-theme="forest"] .lp-header .lp-title {
 .lp-sheet .lp-iv-cardtbl td {
   border: 0;
   border-bottom: 0.12mm solid #cfcfcf;   /* 横線のみ（縦線なし） */
-  padding: 0.75mm 0.6mm;
+  padding: 0.9mm 0.6mm;
   text-align: left;
   vertical-align: top;
   font-weight: 400;
@@ -522,7 +567,7 @@ html[data-theme="forest"] .lp-header .lp-title {
   font-size: 7.4pt;
   font-weight: 700;
   letter-spacing: .02em;
-  padding: 0.45mm 1.2mm;
+  padding: 0.55mm 1.2mm;
   line-height: 1.2;
   text-align: left;
 }
@@ -712,16 +757,304 @@ html[data-theme="forest"] .lp-header .lp-title {
 }
 
 /* ============================================================
+   追加教材レンダラー（renderers.js）の紙面スタイル
+   白地・黒インク・ゴシック。SVGの色はここでクラス制御する。
+   ============================================================ */
+.lp-sheet .lp-svg-wire { stroke: #111; stroke-width: 1.05; stroke-linecap: square; fill: none; }
+.lp-sheet .lp-svg-mask { fill: #fff; stroke: none; }
+.lp-sheet .lp-svg-battery-plus { stroke: #111; stroke-width: 1.1; stroke-linecap: butt; }
+.lp-sheet .lp-svg-battery-minus { stroke: #111; stroke-width: 2.8; stroke-linecap: butt; }
+.lp-sheet .lp-svg-bulb { fill: #fff; stroke: #111; stroke-width: 1.05; }
+.lp-sheet .lp-svg-bulb-x { stroke: #111; stroke-width: 0.95; }
+.lp-sheet .lp-svg-resistor { fill: #fff; stroke: #111; stroke-width: 1.05; }
+.lp-sheet .lp-svg-node-dot { fill: #111; }
+.lp-sheet .lp-svg-arrow { stroke: #111; stroke-width: 0.9; }
+.lp-sheet .lp-svg-arrowhead { fill: #111; }
+.lp-sheet .lp-svg-span { stroke: #111; stroke-width: 0.85; }
+.lp-sheet .lp-svg-span-guide { stroke: #111; stroke-width: 0.75; stroke-dasharray: 2.4 2; }
+.lp-sheet .lp-svg-label { fill: #111; font-size: 9.5px; font-family: inherit; }
+.lp-sheet .lp-svg-node-label { fill: #111; font-size: 9.5px; font-weight: 600; font-family: inherit; }
+.lp-sheet .lp-svg-span-label { fill: #111; font-size: 9.5px; font-family: inherit; }
+.lp-sheet .lp-svg-caption { fill: #111; font-size: 9px; font-family: inherit; }
+.lp-sheet .lp-svg-var { font-style: italic; font-family: "Times New Roman", "Cambria Math", Georgia, serif; font-size: 10.5px; }
+.lp-sheet .lp-svg-sub { font-style: italic; font-family: "Times New Roman", "Cambria Math", Georgia, serif; font-size: 7.2px; }
+.lp-sheet .lp-var { font-style: italic; font-family: "Times New Roman", "Cambria Math", Georgia, serif; font-weight: 600; }
+.lp-sheet .lp-varsub { font-size: 0.72em; font-style: italic; font-family: "Times New Roman", "Cambria Math", Georgia, serif; vertical-align: -0.2em; margin-left: 0.05em; }
+
+/* ---- 電気回路 ---- */
+.lp-sheet .lp-cw-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 4mm; margin-bottom: 2.5mm; }
+.lp-sheet .lp-cw-lead { margin: 0; font-size: 10.5pt; line-height: 1.5; }
+.lp-sheet .lp-cw-hint { margin: 0; flex: 0 0 auto; font-size: 9.5pt; font-weight: 700; border: 0.4mm solid #111; padding: 1.4mm 3mm; white-space: nowrap; }
+/* オームの法則 円形公式図（V-I-R 図） */
+.lp-sheet .lp-cw-vir { flex: 0 0 auto; width: 31mm; height: 31mm; border: 0.45mm solid #111; border-radius: 50%; display: flex; flex-direction: column; overflow: hidden; margin-top: -1mm; margin-bottom: -5mm; background: #fff; }
+.lp-sheet .lp-cw-vir-top { flex: 0 0 47%; border-bottom: 0.35mm solid #111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6mm; padding-top: 1.4mm; }
+.lp-sheet .lp-cw-vir-bot { flex: 1 1 auto; display: grid; grid-template-columns: 1fr 1fr; }
+.lp-sheet .lp-cw-vir-cell { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.8mm; padding-top: 1.6mm; }
+.lp-sheet .lp-cw-vir-cell:first-child { border-right: 0.35mm solid #111; padding-left: 1.6mm; }
+.lp-sheet .lp-cw-vir-cell:last-child { padding-right: 1.6mm; }
+.lp-sheet .lp-cw-vir-name { font-size: 6pt; line-height: 1.1; white-space: nowrap; }
+.lp-sheet .lp-cw-vir-box { display: inline-flex; align-items: center; justify-content: center; min-width: 4.5mm; height: 4.5mm; border: 0.3mm solid #111; font-size: 8.5pt; line-height: 1; }
+
+.lp-sheet .lp-cw-grid { display: grid; gap: 4.5mm 7mm; }
+.lp-sheet .lp-cw-grid--1 { grid-template-columns: 1fr; gap: 6mm; }
+.lp-sheet .lp-cw-grid--2 { grid-template-columns: 1fr 1fr; gap: 4.2mm 7mm; align-items: start; }
+.lp-sheet .lp-cw-prob { min-width: 0; }
+.lp-sheet .lp-cw-no { margin: 0 0 0.8mm; font-size: 10pt; font-weight: 700; line-height: 1.2; }
+.lp-sheet .lp-cw-fig { min-width: 0; }
+.lp-sheet .lp-cw-svg { display: block; width: 100%; height: auto; }
+
+/* 1列: 左=番号＋回路図(44%) / 右=複数列の解答欄 */
+.lp-sheet .lp-cw-grid--1 .lp-cw-prob { display: grid; grid-template-columns: 44% 1fr; align-items: center; gap: 1mm 5mm; }
+.lp-sheet .lp-cw-grid--1 .lp-cw-no { grid-column: 1 / -1; margin-bottom: 0; }
+.lp-sheet .lp-cw-grid--1 .lp-cw-fig { grid-column: 1; }
+.lp-sheet .lp-cw-grid--1 .lp-cw-svg { max-height: 45mm; }
+.lp-sheet .lp-cw-grid--1 .lp-cw-blanks { grid-column: 2; min-width: 0; display: grid; grid-template-columns: repeat(var(--lp-bcols, 3), minmax(0, 1fr)); gap: 3.5mm 4mm; margin-top: 0; align-content: center; }
+
+/* 2列（電流・電圧・オーム）: 既定は 左=回路図(60%) / 右=縦1列解答欄 の横並び */
+.lp-sheet .lp-cw-grid--2 .lp-cw-prob--side { display: grid; grid-template-columns: 60% 1fr; align-items: center; gap: 0.6mm 2.5mm; }
+.lp-sheet .lp-cw-grid--2 .lp-cw-prob--side .lp-cw-no { grid-column: 1 / -1; margin-bottom: 0; }
+.lp-sheet .lp-cw-grid--2 .lp-cw-prob--side .lp-cw-fig { grid-column: 1; }
+.lp-sheet .lp-cw-grid--2 .lp-cw-prob--side .lp-cw-svg { max-height: 35mm; }
+.lp-sheet .lp-cw-grid--2 .lp-cw-prob--side .lp-cw-blanks { grid-column: 2; min-width: 0; display: flex; flex-direction: column; gap: 1.8mm; margin-top: 0; }
+
+/* 2列の項目が多い問題（3〜4電球・混合問題）: 上=回路図 / 下=複数列解答欄 */
+.lp-sheet .lp-cw-grid--2 .lp-cw-prob--stack { display: flex; flex-direction: column; gap: 1.2mm; }
+.lp-sheet .lp-cw-grid--2 .lp-cw-prob--stack .lp-cw-svg { max-height: 36mm; }
+.lp-sheet .lp-cw-grid--2 .lp-cw-prob--stack .lp-cw-blanks { display: grid; grid-template-columns: repeat(var(--lp-bcols, 2), minmax(0, 1fr)); gap: 1.8mm 3mm; margin-top: 0.4mm; }
+
+.lp-sheet .lp-cw-blank { display: flex; align-items: baseline; gap: 0.8mm; min-width: 0; }
+.lp-sheet .lp-cw-blank-label { font-size: 9.5pt; font-weight: 600; white-space: nowrap; }
+.lp-sheet .lp-cw-blank-sep { font-size: 9pt; white-space: nowrap; margin-right: 0.4mm; }
+.lp-sheet .lp-cw-blank-line { flex: 1 1 8mm; min-width: 8mm; border-bottom: 0.35mm solid #111; min-height: 4.5mm; }
+.lp-sheet .lp-cw-blank-unit { font-size: 9.5pt; white-space: nowrap; }
+
+/* ---- 解答シート / 書き込み欄 共通 ---- */
+.lp-sheet .lp-ans-section,
+.lp-sheet .lp-qs-section { margin-bottom: 4.5mm; }
+.lp-sheet .lp-ans-title,
+.lp-sheet .lp-qs-title { margin: 0 0 2mm; font-size: 11.5pt; border-bottom: 0.35mm solid #111; padding-bottom: 1mm; }
+.lp-sheet .lp-ans-grid,
+.lp-sheet .lp-qs-grid { display: grid; grid-template-columns: repeat(var(--lp-cols, 2), 1fr); gap: 2.6mm 6mm; }
+.lp-sheet .lp-ans-item { display: flex; gap: 2mm; align-items: baseline; }
+.lp-sheet .lp-ans-no { font-weight: 700; font-size: 10.5pt; flex: 0 0 auto; }
+.lp-sheet .lp-ans-main { min-width: 0; }
+.lp-sheet .lp-ans-pairs { display: flex; flex-wrap: wrap; gap: 0.6mm 4mm; }
+.lp-sheet .lp-ans-row { display: flex; gap: 2mm; align-items: baseline; font-size: 10.5pt; line-height: 1.45; white-space: nowrap; }
+.lp-sheet .lp-ans-label { color: #111; flex: 0 0 auto; }
+.lp-sheet .lp-ans-value { font-weight: 700; }
+.lp-sheet .lp-ans-prompt { margin-right: 2mm; font-size: 10.5pt; }
+.lp-sheet .lp-ans-note { font-size: 8.5pt; color: #444; margin-top: 0.5mm; }
+.lp-sheet .lp-ans-secnote { font-size: 9pt; margin: 1.5mm 0 0; }
+.lp-sheet .lp-qs-lead,
+.lp-sheet .lp-lens-lead { margin: 0 0 3mm; font-size: 10.5pt; line-height: 1.5; }
+.lp-sheet .lp-qs-item { display: flex; flex-direction: column; gap: 0.8mm; }
+.lp-sheet .lp-qs-item-head { font-size: 9.2pt; line-height: 1.35; }
+.lp-sheet .lp-qs-no { font-weight: 700; margin-right: 1.5mm; }
+.lp-sheet .lp-qs-line { border-bottom: 0.35mm solid #111; height: 6mm; }
+.lp-sheet .lp-qt-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-bottom: 1.5mm; }
+.lp-sheet .lp-qt-table th,
+.lp-sheet .lp-qt-table td { border: 0.35mm solid #111; padding: 1.4mm 1.8mm; text-align: left; vertical-align: middle; }
+.lp-sheet .lp-qt-table--compact th,
+.lp-sheet .lp-qt-table--compact td { padding: 1.2mm 1.6mm; }
+.lp-sheet .lp-qt-table thead th { background: #eee; text-align: center; font-weight: 700; font-size: 8.8pt; }
+.lp-sheet .lp-qt-table tbody th { font-weight: 600; white-space: nowrap; font-size: 8.8pt; }
+.lp-sheet .lp-qt-blank { display: block; min-height: 4.8mm; }
+.lp-sheet .lp-qt-table--compact .lp-qt-blank { min-height: 6.8mm; }
+.lp-sheet .lp-qt-hintcell { padding-top: 0.6mm !important; padding-bottom: 0.7mm !important; vertical-align: top !important; }
+.lp-sheet .lp-qt-hint { display: block; font-size: 6.8pt; color: #555; line-height: 1.15; text-align: center; }
+.lp-sheet .lp-qt-blank--hint { min-height: 5.7mm !important; }
+.lp-sheet .lp-qt-anscell { text-align: center !important; }
+.lp-sheet .lp-qt-answord { font-size: 10pt; font-weight: 700; margin-right: 1.2mm; }
+.lp-sheet .lp-qt-anskana { font-size: 7pt; color: #444; }
+.lp-sheet .lp-qt-table td.lp-qt-dash { text-align: center; }
+.lp-sheet .lp-fill-grid { display: grid; gap: 3mm 6mm; }
+.lp-sheet .lp-fill-grid--1 { grid-template-columns: 1fr; }
+.lp-sheet .lp-fill-grid--2 { grid-template-columns: 1fr 1fr; }
+.lp-sheet .lp-fill-grid--3 { grid-template-columns: repeat(3, 1fr); }
+.lp-sheet .lp-fill-grid--4 { grid-template-columns: repeat(4, 1fr); }
+/* 人称代名詞の基本練習は2列×10行で折り返さない */
+.lp-sheet .lp-pronoun-practice .lp-fill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.8mm 5mm; }
+.lp-sheet .lp-pronoun-practice .lp-fill-item { min-width: 0; font-size: 9.8pt; line-height: 1.4; }
+.lp-sheet .lp-pronoun-practice .lp-fill-hint,
+.lp-sheet .lp-pronoun-practice .lp-fill-before,
+.lp-sheet .lp-pronoun-practice .lp-fill-after { white-space: nowrap; }
+.lp-sheet .lp-pronoun-practice .lp-fill-slot { min-width: 8mm; }
+.lp-sheet .lp-fill-item { display: flex; align-items: baseline; gap: 1mm; font-size: 10.5pt; line-height: 1.5; min-width: 0; }
+.lp-sheet .lp-fill-no { font-weight: 700; flex: 0 0 auto; }
+.lp-sheet .lp-fill-slot { flex: 1 1 14mm; min-width: 10mm; border-bottom: 0.35mm solid #111; text-align: center; padding: 0 1mm; }
+.lp-sheet .lp-fill-hint { display: block; font-size: 7.5pt; color: #444; line-height: 1.25; min-height: 3mm; }
+.lp-sheet .lp-fill-slot--filled { font-weight: 700; }
+.lp-sheet .lp-fill-word { font-weight: 700; }
+
+/* ---- 凸レンズ ---- */
+.lp-sheet .lp-lens-cases { display: flex; flex-direction: column; }
+.lp-sheet .lp-lens-case { display: flex; gap: 4mm; align-items: stretch; padding: 2.6mm 0; border-bottom: 0.3mm solid #999; }
+.lp-sheet .lp-lens-case:last-child { border-bottom: 0; }
+.lp-sheet .lp-lens-left { flex: 0 0 38%; min-width: 0; display: flex; flex-direction: column; }
+.lp-sheet .lp-lens-right { flex: 1 1 auto; min-width: 0; }
+.lp-sheet .lp-lens-title { margin: 0 0 1.6mm; font-size: 11pt; }
+.lp-sheet .lp-lens-items { display: flex; flex-direction: column; gap: 2mm; }
+.lp-sheet .lp-lens-item { display: flex; align-items: baseline; gap: 1.5mm; font-size: 9.5pt; }
+.lp-sheet .lp-lens-item-label { flex: 0 0 auto; font-weight: 600; }
+.lp-sheet .lp-lens-item-line { flex: 1 1 auto; border-bottom: 0.35mm solid #111; min-height: 5.5mm; }
+.lp-sheet .lp-lens-item-line--filled { font-weight: 700; line-height: 1.35; padding: 0 1mm; }
+.lp-sheet .lp-lens-svg { display: block; width: 100%; height: 100%; max-height: 42mm; }
+.lp-sheet .lp-lens-gridline { stroke: #ddd; stroke-width: 0.06; }
+.lp-sheet .lp-lens-axis { stroke: #111; stroke-width: 0.14; }
+.lp-sheet .lp-lens-glass { fill: #fff; stroke: #111; stroke-width: 0.18; }
+.lp-sheet .lp-lens-center { stroke: #111; stroke-width: 0.1; stroke-dasharray: 0.7 0.4; }
+.lp-sheet .lp-lens-focus { fill: #111; }
+.lp-sheet .lp-lens-focuslabel { font-size: 0.75px; }
+.lp-sheet .lp-lens-object { stroke: #111; stroke-width: 0.26; }
+.lp-sheet .lp-lens-objecthead { fill: #111; }
+.lp-sheet .lp-lens-ray { stroke: #111; stroke-width: 0.14; fill: none; }
+.lp-sheet .lp-lens-ray--thin { stroke-width: 0.09; }
+.lp-sheet .lp-lens-ray-ext { stroke: #111; stroke-width: 0.13; stroke-dasharray: 0.8 0.55; fill: none; }
+.lp-sheet .lp-lens-image { stroke: #111; stroke-width: 0.26; }
+.lp-sheet .lp-lens-image--virtual { stroke-dasharray: 0.8 0.5; }
+.lp-sheet .lp-lens-imagehead { fill: #111; }
+.lp-sheet .lp-lens-imagehead--virtual { fill: #111; }
+.lp-sheet .lp-lens-note { fill: #111; font-size: 0.8px; font-weight: 700; font-family: inherit; }
+
+/* ---- 化学まとめ ---- */
+.lp-sheet .lp-chem-section { margin-bottom: 4mm; }
+.lp-sheet .lp-chem-section:last-child { margin-bottom: 0; }
+.lp-sheet .lp-chem-title { margin: 0 0 2mm; font-size: 11.5pt; border-bottom: 0.4mm solid #111; padding-bottom: 0.8mm; }
+.lp-sheet .lp-chem-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.8mm 4mm; align-items: start; }
+.lp-sheet .lp-chem-group { min-width: 0; }
+.lp-sheet .lp-chem-group--full { grid-column: 1 / -1; }
+.lp-sheet .lp-chem-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; border: 0.35mm solid #333; background: #fff; }
+.lp-sheet .lp-chem-tbl th,
+.lp-sheet .lp-chem-tbl td { border: 0.18mm solid #bbb; padding: 0.95mm 1.5mm; color: #111 !important; line-height: 1.25; vertical-align: middle; }
+.lp-sheet .lp-chem-tbl tr.lp-chem-grphead th { background: #f2f2f2 !important; border-bottom: 0.25mm solid #666; font-size: 9pt; font-weight: 700; text-align: left; padding: 0.85mm 2mm; }
+.lp-sheet .lp-chem-tbl tr.lp-chem-colhead th { background: #fafafa !important; border-bottom: 0.28mm solid #555; font-size: 7.5pt; font-weight: 700; text-align: left; padding: 0.55mm 1.5mm; color: #333 !important; }
+.lp-sheet .lp-chem-tbl tr.lp-chem-colhead th.lp-chem-symhead { text-align: center; }
+.lp-sheet .lp-chem-tbl .lp-chem-pairstart { border-left: 0.35mm solid #555; }
+.lp-sheet .lp-chem-namecell { font-size: 8.3pt; text-align: left; white-space: nowrap; }
+.lp-sheet .lp-chem-symcell { font-size: 9.8pt; font-weight: 700; text-align: center; white-space: nowrap; padding-left: 0.6mm; padding-right: 0.6mm; }
+.lp-sheet .lp-chem-empty { background: #fafafa !important; }
+
+/* ---- 人称代名詞 ---- */
+.lp-sheet .lp-pronoun-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin-bottom: 2mm; }
+.lp-sheet .lp-pronoun-table th,
+.lp-sheet .lp-pronoun-table td { border: 0.35mm solid #111; padding: 1.4mm 1.5mm; text-align: center; vertical-align: middle; }
+.lp-sheet .lp-pronoun-table thead th { background: #eee; font-size: 8.8pt; }
+.lp-sheet .lp-pronoun-table tbody th { text-align: left; font-weight: 600; white-space: nowrap; font-size: 8.8pt; }
+.lp-sheet .lp-pronoun-table tr.lp-pronoun-groupstart th,
+.lp-sheet .lp-pronoun-table tr.lp-pronoun-groupstart td { border-top: 0.8mm solid #111; }
+.lp-sheet .lp-pronoun-group { display: block; font-size: 7pt; color: #555; font-weight: 700; }
+.lp-sheet .lp-pronoun-top { display: block; }
+.lp-sheet .lp-pronoun-word { display: block; font-size: 11.5pt; font-weight: 700; line-height: 1.15; }
+.lp-sheet .lp-pronoun-kana { display: block; font-size: 7pt; color: #333; font-weight: 400; line-height: 1.15; margin-top: 0.3mm; }
+.lp-sheet .lp-pronoun-ja { display: block; font-size: 7.4pt; color: #444; line-height: 1.15; margin-top: 0.3mm; }
+.lp-sheet .lp-pronoun-note { font-size: 8.5pt; margin: 0 0 2.8mm; line-height: 1.45; }
+.lp-sheet .lp-pronoun-practice-title { margin: 0 0 1.8mm; font-size: 10.5pt; border-bottom: 0.35mm solid #111; padding-bottom: 0.8mm; }
+
+/* ---- 羽賀の鬼（覚え方イラストコーナー） ---- */
+.lp-sheet .lp-qs-section--oni { margin-top: 2mm; margin-bottom: 0; }
+.lp-sheet .lp-oni-box { display: grid; grid-template-columns: 54% 1fr; align-items: center; gap: 4mm; border: 0.35mm solid #333; border-radius: 2.5mm; padding: 2mm 3.5mm; background: #fff; }
+.lp-sheet .lp-oni-fig { margin: 0; text-align: center; }
+.lp-sheet .lp-oni-svg { display: block; width: 100%; max-height: 41mm; height: auto; }
+.lp-sheet .lp-oni-cap-svg { fill: #111; font-size: 13.5px; font-weight: 700; font-family: inherit; letter-spacing: 0.08em; }
+.lp-sheet .lp-oni-bubble { fill: #fff; stroke: #111; stroke-width: 1.6; stroke-linejoin: round; }
+.lp-sheet .lp-oni-speech { fill: #111; font-size: 13px; font-weight: 700; font-family: inherit; }
+.lp-sheet .lp-oni-face { fill: #fff; stroke: #111; stroke-width: 1.7; }
+.lp-sheet .lp-oni-pants { fill: #eee; stroke: #111; stroke-width: 1.4; }
+.lp-sheet .lp-oni-horn { fill: #fff; stroke: #111; stroke-width: 1.6; stroke-linejoin: round; }
+.lp-sheet .lp-oni-eye { fill: #111; }
+.lp-sheet .lp-oni-limb { fill: none; stroke: #111; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lp-sheet .lp-oni-fang { fill: #fff; stroke: #111; stroke-width: 1.1; }
+.lp-sheet .lp-oni-item { fill: #fff; stroke: #111; stroke-width: 1.5; }
+.lp-sheet .lp-oni-book { fill: #fff; stroke: #111; stroke-width: 1.6; }
+.lp-sheet .lp-oni-booktext { fill: #111; font-size: 8.5px; font-weight: 700; font-family: inherit; }
+.lp-sheet .lp-oni-line { stroke: #111; stroke-width: 1.35; fill: none; }
+.lp-sheet .lp-oni-guide { min-width: 0; }
+.lp-sheet .lp-oni-guide-title { font-size: 9.5pt; font-weight: 700; margin-bottom: 1.8mm; border-bottom: 0.3mm solid #111; padding-bottom: 0.6mm; }
+.lp-sheet .lp-oni-steps { display: flex; flex-direction: column; gap: 1.2mm; }
+.lp-sheet .lp-oni-step { display: flex; align-items: baseline; gap: 1mm; font-size: 8.8pt; line-height: 1.35; white-space: nowrap; }
+.lp-sheet .lp-oni-key { font-weight: 700; border: 0.3mm solid #111; padding: 0 1.2mm; border-radius: 1mm; font-size: 8.5pt; }
+.lp-sheet .lp-oni-sub { font-size: 8pt; color: #444; }
+.lp-sheet .lp-oni-arrow { color: #555; }
+.lp-sheet .lp-oni-role { font-weight: 600; }
+
+/* ---- 英語まとめ ---- */
+.lp-sheet .lp-vocab-lead { margin: 0 0 2.5mm; font-size: 10pt; line-height: 1.45; }
+.lp-sheet .lp-vocab-section { margin-bottom: 3mm; }
+.lp-sheet .lp-vocab-title { margin: 0 0 1.8mm; font-size: 11.5pt; border-bottom: 0.35mm solid #111; padding-bottom: 1mm; }
+.lp-sheet .lp-vocab-grid { display: grid; grid-template-columns: repeat(var(--lp-cols, 3), 1fr); gap: 0.6mm 4mm; }
+.lp-sheet .lp-vocab-item { border-bottom: 0.25mm solid #bbb; padding: 1mm 1.8mm; display: flex; flex-direction: column; align-items: stretch; gap: 0.4mm; min-width: 0; }
+.lp-sheet .lp-vocab-item--break { grid-column-start: 1; }
+.lp-sheet .lp-vocab-item--quiz { border-bottom: 0; padding: 1.2mm 0.8mm 1.4mm; }
+.lp-sheet .lp-vocab-item--ans { padding: 1mm 1.4mm; }
+.lp-sheet .lp-vocab-rowline { display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 2mm; min-width: 0; }
+.lp-sheet .lp-vocab-ja { font-size: 9pt; color: #111; flex: 0 1 auto; min-width: 0; white-space: nowrap; }
+.lp-sheet .lp-vocab-en { font-size: 10.5pt; font-weight: 700; line-height: 1.3; text-align: right; min-width: 0; white-space: nowrap; }
+.lp-sheet .lp-vocab-blank { flex: 1 1 14mm; border-bottom: 0.35mm solid #111; min-height: 5.2mm; }
+.lp-sheet .lp-vocab-sub { font-size: 7.5pt; font-weight: 400; color: #555; margin-left: 1.5mm; white-space: nowrap; }
+/* tip注記はセル内2行目に極小で折り返し、横はみ出しを防ぐ */
+.lp-sheet .lp-vocab-tip,
+.lp-sheet .lp-ev-tip { display: block; font-size: 6pt; line-height: 1.15; white-space: normal; color: #444; overflow-wrap: anywhere; }
+
+/* ---- ローマ字表（小学生向け・手書き準拠字形） ---- */
+.lp-sheet .lp-romaji { font-family: 'Andika', 'Klee One', 'UD Digi Kyokasho NK-R', 'UD デジタル 教科書体 NK-R', sans-serif; }
+.lp-sheet .lp-romaji-note { margin: 0 0 2.2mm; font-size: 9.5pt; }
+.lp-sheet .lp-romaji-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9.5pt; }
+.lp-sheet .lp-romaji-table th,
+.lp-sheet .lp-romaji-table td { border: 0.3mm solid #111; padding: 0.55mm 0.8mm; text-align: center; vertical-align: middle; }
+.lp-sheet .lp-romaji-table thead th { background: #eee; }
+.lp-sheet .lp-romaji-corner { width: 9%; }
+.lp-sheet .lp-romaji-vowelkana { display: block; font-size: 10pt; font-weight: 600; line-height: 1.2; }
+.lp-sheet .lp-romaji-vowelromaji,
+.lp-sheet .lp-romaji-rowromaji { display: block; font-size: 7pt; color: #555; line-height: 1.15; }
+.lp-sheet .lp-romaji-rowhead { background: #f4f4f4; }
+.lp-sheet .lp-romaji-rowkana { display: block; font-size: 11pt; font-weight: 600; line-height: 1.2; }
+.lp-sheet .lp-romaji-kana { display: block; font-size: 8pt; color: #555; line-height: 1.15; }
+.lp-sheet .lp-romaji-main { display: block; font-size: 11.5pt; font-weight: 700; line-height: 1.15; }
+.lp-sheet .lp-romaji-kunrei { display: block; font-size: 7.2pt; color: #555; line-height: 1.15; }
+.lp-sheet .lp-romaji-empty { background: #fafafa; }
+.lp-sheet .lp-romaji-table--practice thead th { padding: 1.2mm 0.8mm; }
+.lp-sheet .lp-romaji-table--practice tbody th,
+.lp-sheet .lp-romaji-table--practice tbody td { height: 13.4mm; }
+.lp-sheet .lp-romaji-writecell { vertical-align: top !important; text-align: left !important; padding: 0.9mm 1.3mm !important; }
+.lp-sheet .lp-romaji-kana--prompt { font-size: 8.5pt; color: #333; line-height: 1.1; }
+.lp-sheet .lp-romaji-writebox { display: block; min-height: 8.5mm; }
+.lp-sheet .lp-romaji-rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4mm; margin-top: 2mm; }
+.lp-sheet .lp-romaji-rule { border: 0.35mm solid #111; padding: 1.4mm 2mm; }
+.lp-sheet .lp-romaji-ruletitle { margin: 0 0 0.8mm; font-size: 9.5pt; }
+.lp-sheet .lp-romaji-ruletext { margin: 0; font-size: 8pt; line-height: 1.35; }
+.lp-sheet .lp-romaji-ruleex { margin: 1mm 0 0; font-size: 9pt; font-weight: 700; }
+
+/* ---- 都道府県（A4横） ---- */
+.lp-sheet .lp-jp-lead { margin: 0 0 2.5mm; font-size: 11pt; }
+.lp-sheet .lp-jp-layout { display: flex; gap: 6mm; align-items: flex-start; }
+.lp-sheet .lp-jp-mapwrap { flex: 1.5 1 0; min-width: 0; }
+.lp-sheet .lp-jp-map { display: block; width: 100%; height: auto; max-height: 168mm; }
+.lp-sheet .lp-jp-pref { fill: #fff; stroke: #111; stroke-width: 0.7; stroke-linejoin: round; }
+.lp-sheet .lp-jp-leader { stroke: #111; stroke-width: 0.6; }
+.lp-sheet .lp-jp-inset { fill: none; stroke: #111; stroke-width: 0.9; stroke-dasharray: 5 3; }
+.lp-sheet .lp-jp-insetlabel { fill: #111; font-size: 9px; font-family: inherit; }
+.lp-sheet .lp-jp-label { fill: #111; font-size: 11px; font-weight: 700; font-family: inherit; paint-order: stroke; stroke: #fff; stroke-width: 3.2px; }
+.lp-sheet .lp-jp-answers { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 3mm; align-items: start; }
+.lp-sheet .lp-jp-col { display: flex; flex-direction: column; gap: 2.1mm; min-width: 0; }
+.lp-sheet .lp-jp-ans { display: flex; align-items: center; gap: 1.6mm; font-size: 9.5pt; min-width: 0; }
+.lp-sheet .lp-jp-ans--newregion { margin-top: 4.2mm; }
+.lp-sheet .lp-jp-no { flex: 0 0 auto; font-weight: 700; border: 0.35mm solid #111; border-radius: 50%; width: 5.6mm; height: 5.6mm; display: inline-flex; align-items: center; justify-content: center; font-size: 8.5pt; }
+.lp-sheet .lp-jp-blank { flex: 1 1 auto; border-bottom: 0.25mm solid #ccc; min-height: 5.2mm; }
+.lp-sheet .lp-jp-name { flex: 1 1 auto; min-width: 0; border-bottom: 0.25mm solid #ccc; padding-bottom: 0.4mm; line-height: 1.2; }
+.lp-sheet .lp-jp-ruby rt { font-size: 6pt; }
+
+/* ============================================================
    印刷（画面UIは出さない・1ページ = 1枚・余分な白紙を作らない）
    ============================================================ */
 @media print {
   /* 用紙サイズ（縦/横）は app.js が教材の向きに合わせて <style id="lp-page-size"> で切り替える。
      ここに固定の @page を置くと横向き教材の印刷が縦紙面になってしまう。 */
 
-  html, body { background: #fff !important; }
+  html, body { background: #fff !important; overflow: visible !important; }
   .no-print,
   .lp-skip,
   .lp-header,
+  .lp-filters,
   .lp-tabs,
   .lp-toolbar { display: none !important; }
 
@@ -730,6 +1063,30 @@ html[data-theme="forest"] .lp-header .lp-title {
   .lp-panel { display: block !important; gap: 0; }
   .lp-panel[hidden] { display: none !important; }
 
+  /* 縮小表示用ステージは印刷では実寸に戻し、改ページはこちらで担う */
+  .lp-sheet-stage {
+    width: auto !important;
+    height: auto !important;
+    display: block !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
+  }
+  .lp-sheet-stage:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+  .lp-sheet-stage[hidden],
+  .lp-sheet[hidden] { display: none !important; }
+  /* 表示中最後のシート（解答OFF時は解答ページを除いた最後）の後ろに白紙を作らない */
+  .lp-sheet-stage[data-lp-last="1"],
+  .lp-sheet[data-lp-last="1"],
+  [data-lp-last="1"] {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
   .lp-sheet {
     width: 210mm;
     height: 297mm;
@@ -737,6 +1094,7 @@ html[data-theme="forest"] .lp-header .lp-title {
     box-shadow: none;
     border: 0;
     border-radius: 0;
+    transform: none !important;
     zoom: 1 !important;
     break-inside: avoid;
     page-break-inside: avoid;

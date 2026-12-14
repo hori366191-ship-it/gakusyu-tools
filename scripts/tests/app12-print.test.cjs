@@ -418,34 +418,27 @@ test('[iv-data] 型順（基本→発展／A-A-A→A-B-A→A-B-B→A-B-C→A-A-B
   assert.equal(countOf('発展/A-A-B'), 1);
 });
 
-test('[iv-data] 表をまたぐグループは「（全N語・i/j）」「（続き・i/j）」で分割を示す', () => {
+test('[iv-data] グループ見出しは「基本 ／ A-A-A」のような簡潔表記で、分割後も語数合計が一致する', () => {
   const groups = IV.pages.flatMap((p) => p.tables.flatMap((t) => t.groups));
   const titles = groups.map((g) => g.title);
 
-  // 分割しないグループは語数だけ
-  assert.ok(titles.includes('基本 ／ A-A-A　3形同じ（8語）'), titles[0]);
-  assert.ok(titles.includes('発展 ／ A-B-C　3形すべて異なる（8語）'));
-  assert.ok(titles.includes('基本 ／ その他　型に当てはまらない（1語）'));
+  // 全グループ見出しが「レベル ／ 型」のシンプル形式
+  assert.ok(titles.includes('基本 ／ A-A-A'), titles[0]);
+  assert.ok(titles.includes('発展 ／ A-B-C'));
+  assert.ok(titles.includes('基本 ／ その他'));
+  titles.forEach((t) => {
+    assert.match(t, /^(基本|発展) ／ (A-A-A|A-B-A|A-B-B|A-B-C|A-A-B|その他)$/, '簡潔な見出し: ' + t);
+  });
 
-  // 分割したグループ（A-B-B基本32語=3分割 / A-B-C基本30語=3分割 / A-B-B発展15語=2分割）
-  const split = plain(titles.filter((t) => /（(全\d+語・\d+\/\d+|続き・\d+\/\d+)）/.test(t)));
-  assert.deepEqual(split, [
-    '基本 ／ A-B-B　過去形＝過去分詞（全32語・1/3）',
-    '基本 ／ A-B-B　過去形＝過去分詞（続き・2/3）',
-    '基本 ／ A-B-B　過去形＝過去分詞（続き・3/3）',
-    '基本 ／ A-B-C　3形すべて異なる（全30語・1/3）',
-    '基本 ／ A-B-C　3形すべて異なる（続き・2/3）',
-    '基本 ／ A-B-C　3形すべて異なる（続き・3/3）',
-    '発展 ／ A-B-B　過去形＝過去分詞（全15語・1/2）',
-    '発展 ／ A-B-B　過去形＝過去分詞（続き・2/2）'
-  ]);
-
-  // 分割されたグループの行の合計が見出しの全N語と一致する
+  // 表をまたぐグループは複数カードに分かれるが、行の合計は元の語数と一致する
   function partTotal(label) {
     return groups
-      .filter((g) => g.title.indexOf(label) === 0)
+      .filter((g) => g.title === label)
       .reduce((n, g) => n + g.rows.length, 0);
   }
+  assert.equal(groups.filter((g) => g.title === '基本 ／ A-B-B').length, 3);
+  assert.equal(groups.filter((g) => g.title === '基本 ／ A-B-C').length, 3);
+  assert.equal(groups.filter((g) => g.title === '発展 ／ A-B-B').length, 2);
   assert.equal(partTotal('基本 ／ A-B-B'), 32);
   assert.equal(partTotal('基本 ／ A-B-C'), 30);
   assert.equal(partTotal('発展 ／ A-B-B'), 15);
@@ -509,7 +502,7 @@ test('[iv-css] 横向き紙面・3列グリッド・カード・発音のスタ�
   assert.ok(/\.lp-sheet\.lp-sheet--landscape\s*\{[^}]*height:\s*210mm/.test(print));
 
   assert.ok(/\.lp-iv-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,/.test(css), '1ページ3列');
-  assert.ok(/\.lp-iv-grid\s*\{[^}]*column-gap:\s*3\.5mm/.test(css), '列間3.5mm');
+  assert.ok(/\.lp-iv-grid\s*\{[^}]*column-gap:\s*4\.5mm/.test(css), '列間4.5mm');
   assert.ok(/\.lp-iv-grid\s*\{[^}]*align-items:\s*start/.test(css));
   assert.ok(/\.lp-iv-(?:headtbl|cardtbl) \.lp-iv-col-no \{\s*width:\s*5%/.test(css));
   assert.ok(/\.lp-iv-(?:headtbl|cardtbl) \.lp-iv-col-form \{\s*width:\s*24\.5%/.test(css));
@@ -553,7 +546,7 @@ test('[iv-css] カード間は罫線の通らない白余白・カードは角�
   assert.ok(/display:\s*flex/.test(colRule[1]));
   assert.ok(/flex-direction:\s*column/.test(colRule[1]));
   const gap = Number((colRule[1].match(/gap:\s*([\d.]+)mm/) || [])[1]);
-  assert.ok(gap >= 1.4 && gap <= 1.8, 'カード間・見出し下は1.4〜1.8mm: ' + gap);
+  assert.ok(gap >= 2.8 && gap <= 3.6, 'カード間・見出し下は2.8〜3.6mm: ' + gap);
   assert.equal(/border/.test(colRule[1]), false, '列に罫線を引かない');
 
   // カード: 外周0.2mm #c9c9c9・角丸3mm・クリップ・白地
@@ -1147,7 +1140,7 @@ test('[send] 送信中は教材タブを止め、クリック時の教材とシ�
   assert.ok(js.includes('setBusy(true);') && js.includes('setBusy(false);'));
   assert.ok(js.includes('visibilitySeq') && /if \(seq !== visibilitySeq\) return;/.test(js), '古いprobe結果を捨てる');
   assert.ok(js.indexOf('visibilitySeq += 1') < js.indexOf('sender.probe('), '判定開始時に世代を進める');
-  assert.ok(js.includes('{ expectToken: clickToken }'), 'クリック時のトークン文脈で送る');
+  assert.ok(/\{\s*expectToken:\s*clickToken\b/.test(js), 'クリック時のトークン文脈で送る');
   assert.ok(js.includes("if ((T.getIdToken() || '') !== clickToken)"), 'PDF生成後にもトークンを確認');
 });
 
@@ -1389,14 +1382,50 @@ test('[hc-css] A4縦・余白8mmはこの教材だけ・2段5mm・15/43/42%・7.
   assert.equal(/@page\s*\{/.test(print), false, '固定@pageは置かない（縦はapp.js）');
 });
 
-test('[hc-fixture] history-data.js が欠けても既存2教材とfixtureはそのまま動く', () => {
+test('[hc-fixture] history-data.js が欠けても既存2教材は壊れず、fixture時は一切合成しない', () => {
   const js = read('site/app12/app.js');
   assert.ok(js.includes('GakusyuPrintHistoryMaterial'), '生成データを教材一覧へ合成する');
-  assert.ok(/if \(!history \|\| data\.fixture \|\| !Array\.isArray\(data\.materials\)\) return data;/.test(js), '欠落・fixture時は触らない');
+  assert.ok(js.includes('GakusyuPrintExtraMaterials'), 'history欠落時も追加教材を合成する');
+  // 現行の readData は「fixture 時のみ早期return」し、history単体の有無では止まらない
+  // （欠落しても append が no-op になり、既存教材＋追加教材で続行する）。
+  assert.ok(/if \(data\.fixture \|\| !Array\.isArray\(data\.materials\)\) return data;/.test(js), 'fixture時は合成せずそのまま返す');
+  assert.equal(/if \(!history \|\| data\.fixture/.test(js), false, 'history欠落で全体を止める旧ガードは残さない');
 
   const sandbox = {};
   vm.runInNewContext(read('site/app12/materials.js'), sandbox);
   assert.equal(sandbox.GakusyuPrintMaterials.materials.length, 2, '生成物が無ければ2教材のまま');
+
+  function readDataIn(sb) {
+    sb.window = sb;
+    global.window = sb;
+    try { return app.readData(); } finally { delete global.window; }
+  }
+  // history-data.js 欠落（materialsのみ）でも壊れず既存2教材がそのまま返る
+  const noHistory = readDataIn(sandbox);
+  assert.deepEqual(plain(noHistory.materials.map((m) => m.id)), ['tense-notes', 'irregular-verbs']);
+
+  // history欠落でも science-data の追加教材は合成される（historyだけが欠けても続行）
+  const sbNoHist = {};
+  sbNoHist.window = sbNoHist;
+  vm.runInNewContext(read('site/app12/science-data.js'), sbNoHist);
+  vm.runInNewContext(read('site/app12/materials.js'), sbNoHist);
+  const noHistWithExtra = readDataIn(sbNoHist);
+  const noHistIds = plain(noHistWithExtra.materials.map((m) => m.id));
+  assert.equal(noHistIds.includes('history-chronology'), false, 'historyが無ければ年表は入らない');
+  assert.equal(noHistIds.includes('tense-notes'), true);
+  assert.equal(noHistIds.includes('electric-circuit'), true, '追加教材はhistory欠落時も合成される');
+  assert.equal(noHistIds.length, 2 + sbNoHist.GakusyuPrintExtraMaterials.length);
+
+  // fixture時は history / extra を一切合成せず、定義されたデータをそのまま返す
+  const sbFixture = {
+    GakusyuPrintMaterials: { fixture: true, materials: [{ id: 'fixture-only', pages: [] }] },
+    GakusyuPrintHistoryMaterial: { id: 'history-chronology', pages: [] },
+    GakusyuPrintExtraMaterials: [{ id: 'extra-fake', pages: [] }]
+  };
+  const fixtureData = readDataIn(sbFixture);
+  assert.equal(fixtureData, sbFixture.GakusyuPrintMaterials, 'fixture時は同一オブジェクトをそのまま返す');
+  assert.equal(fixtureData.materials.length, 1, 'fixture時はhistory/extraを混ぜない');
+  assert.equal(fixtureData.materials[0].id, 'fixture-only');
 
   const html = read('site/app12/index.html');
   assert.ok(html.indexOf('./history-data.js') > 0);
@@ -1721,4 +1750,560 @@ test('[gateway] app9の起動時判定も長期originのnoauthで案内を消さ
   assert.ok(js.includes('if (longTerm || opts.hadToken || opts.authExpiredNotice)'));
   assert.ok(/classroomVisibility\(pr, \{[\s\S]{0,220}longTerm: longTerm/.test(js), '起動時probeにlongTermを渡す');
   assert.equal(js.includes("pr.state === 'noauth' && (hadToken || authExpiredNotice)"), false, '誤判定を残さない');
+});
+
+// ---------------------------------------------------------------- 全10教材（新規7教材含む）
+// ブラウザと同じ順でデータを読み込み、app.readData() の合成結果を検証する。
+// japan-map-data.js は window 参照のため sandbox.window = sandbox とする。
+function loadAllSandbox() {
+  const sandbox = {};
+  sandbox.window = sandbox;
+  ['history-data.js', 'science-data.js', 'english-data.js', 'japan-map-data.js', 'materials.js']
+    .forEach((f) => { vm.runInNewContext(readTest('site/app12/' + f), sandbox); });
+  return sandbox;
+}
+function readTest(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
+function readDataFrom(sb) {
+  sb.window = sb;
+  global.window = sb;
+  try { return app.readData(); } finally { delete global.window; }
+}
+function loadAllData() {
+  const sb = loadAllSandbox();
+  return { sandbox: sb, data: readDataFrom(sb) };
+}
+function byIdOf(materials) {
+  const map = {};
+  materials.forEach((m) => { map[m.id] = m; });
+  return map;
+}
+
+const EXPECTED_ALL = [
+  ['tense-notes', 'english', 1, 0],
+  ['irregular-verbs', 'english', 2, 0],
+  ['history-chronology', 'social', 4, 0],
+  ['electric-circuit', 'science', 6, 2],
+  ['convex-lens', 'science', 2, 1],
+  ['chemistry-symbols', 'science', 3, 1],
+  ['pronouns', 'english', 3, 1],
+  ['calendar-numbers', 'english', 2, 0],
+  ['romaji-table', 'basic', 2, 0],
+  ['japan-prefectures', 'social', 2, 1]
+];
+const NEW7_IDS = ['electric-circuit', 'convex-lens', 'chemistry-symbols', 'pronouns', 'calendar-numbers', 'romaji-table', 'japan-prefectures'];
+
+test('[all-data] 全10教材が重複なく揃い、教科・ページ数・解答ページ数が期待どおり', () => {
+  const html = read('site/app12/index.html');
+  const order = ['./history-data.js', './science-data.js', './english-data.js', './japan-map-data.js', './materials.js', './renderers.js', './app.js'];
+  order.forEach((src, i) => {
+    assert.ok(html.includes(src), src + ' を読み込む');
+    if (i > 0) assert.ok(html.indexOf(order[i - 1]) < html.indexOf(src), src + ' は正しい順序');
+  });
+
+  const { data } = loadAllData();
+  const ids = plain(data.materials.map((m) => m.id));
+  assert.deepEqual(ids, EXPECTED_ALL.map((e) => e[0]), '全10教材（既存3＋新規7）がこの順で揃う');
+  assert.equal(new Set(ids).size, ids.length, '教材IDの重複がない');
+  EXPECTED_ALL.forEach((exp) => {
+    const m = data.materials.find((x) => x.id === exp[0]);
+    assert.ok(m, exp[0] + ' がある');
+    assert.equal(m.subject, exp[1], exp[0] + ' のsubject');
+    assert.equal(m.pages.length, exp[2], exp[0] + ' のページ数');
+    assert.equal(m.pages.filter((p) => p.answer === true).length, exp[3], exp[0] + ' の解答ページ数');
+  });
+});
+
+test('[all-data] 新規教材の内訳（電気6P=問題4+解答2、凸レンズ2P、化学3Pほか）が期待どおり', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  assert.equal(byId['electric-circuit'].pages.filter((p) => p.answer !== true).length, 4, '電気回路は問題4P');
+  assert.equal(byId['electric-circuit'].pages.filter((p) => p.answer === true).length, 2, '電気回路は解答2P');
+  assert.equal(byId['convex-lens'].pages.length, 2, '凸レンズ2P');
+  assert.equal(byId['convex-lens'].pages[0].answer, undefined, '凸レンズ1P目は問題');
+  assert.equal(byId['convex-lens'].pages[1].answer, true, '凸レンズ2P目は解答');
+  assert.deepEqual(plain(byId['chemistry-symbols'].pages.map((p) => p.kind)),
+    ['chemistry-summary', 'quiz-sheet', 'answer-sheet'], '化学記号は一覧1+テスト1+解答1');
+  assert.equal(byId['romaji-table'].pages.length, 2, 'ローマ字表は2P（まとめ＋書き取り練習）');
+  assert.equal(byId['romaji-table'].pages.filter((p) => p.answer === true).length, 0, 'ローマ字表は解答なし');
+  assert.equal(byId['japan-prefectures'].orientation, 'landscape', '47都道府県は横向き');
+});
+
+test('[all-data] japan-prefectures は47都道府県コード1〜47・ふりがな・insetBox・パスを完備する', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const map = byId['japan-prefectures'].pages[0].map;
+  assert.ok(map, '地図データがある');
+  assert.equal(map.prefectures.length, 47, '47都道府県');
+  map.prefectures.forEach((p, i) => {
+    assert.equal(p.code, i + 1, 'コードは1〜47の連番: ' + i);
+    assert.ok(p.name && p.name.length > 0, '都道府県名がある（コード' + p.code + '）');
+    assert.ok(p.kana && p.kana.trim().length > 0, 'ふりがな（kana）がある（コード' + p.code + '）');
+    assert.ok(typeof p.d === 'string' && p.d.length > 0, 'SVGパス（d）が非空（コード' + p.code + '）');
+  });
+  assert.ok(map.insetBox && typeof map.insetBox === 'object', 'insetBoxがある');
+  ['x', 'y', 'w', 'h'].forEach((k) => {
+    assert.equal(typeof map.insetBox[k], 'number', 'insetBox.' + k + ' は数値');
+    assert.ok(map.insetBox[k] > 0, 'insetBox.' + k + ' は正数');
+  });
+  assert.equal(byId['japan-prefectures'].pages[1].map.prefectures.length, 47, '解答ページも同じ地図を持つ');
+});
+
+test('[render-all] 新規7教材は materialHtml でエラーなく描画され、undefined/NaN・直接色・素のheaderが出ない', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  NEW7_IDS.forEach((id) => {
+    let html = '';
+    assert.doesNotThrow(() => { html = app.materialHtml(byId[id]); }, id + ' が描画エラーなく出る');
+    assert.ok(html.length > 0, id + ' のHTMLが空でない');
+    assert.equal(html.includes('undefined'), false, id + ': undefinedが出ない');
+    assert.equal(html.includes('NaN'), false, id + ': NaNが出ない');
+    assert.equal(count(html, '<article class="lp-sheet'), byId[id].pages.length, id + ': 紙面数がページ数と一致');
+    assert.equal(/fill="#|stroke="#|rgb\(|hsl\(/.test(html), false, id + ': SVGに色を直書きしない');
+    assert.equal(html.includes('<header'), false, id + ': 紙面内に素の<header>を置かない');
+  });
+});
+
+test('[chemistry] 化学式変換 NH_4^+ / NO_3^- / SO_4^{2-} が sub/sup 化され、頻出4物質・格子表・下段全幅配置が出る', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const mat = byId['chemistry-symbols'];
+  const html = app.materialHtml(mat);
+  assert.ok(html.includes('NH<sub>4</sub><sup>+</sup>'), 'NH_4^+ → NH<sub>4</sub><sup>+</sup>');
+  assert.ok(html.includes('NO<sub>3</sub><sup>-</sup>'), 'NO_3^- → NO<sub>3</sub><sup>-</sup>');
+  assert.ok(html.includes('SO<sub>4</sub><sup>2-</sup>'), 'SO_4^{2-} → SO<sub>4</sub><sup>2-</sup>');
+  assert.equal(html.includes('^'), false, '生の ^ が残らない');
+  assert.equal(/NH_4|NO_3|SO_4|Ag_2O|NaHCO_3|Na_2CO_3/.test(html), false, '未変換の化学式が残らない');
+  // 格子表＋下段全幅配置（分子をつくらない化合物）
+  assert.ok(html.includes('class="lp-chem-tbl"'), 'まとめ一覧は格子表（lp-chem-tbl）で描画される');
+  assert.ok(html.includes('lp-chem-group--full'), '分子をつくらない化合物は下段全幅で配置される');
+  // 追加4物質（硫化鉄・酸化銀・炭酸水素ナトリウム・炭酸ナトリウム）がまとめ・確認テスト・解答のすべてに含まれる
+  const p1Html = app.pageHtml(mat.pages[0], mat, 0, mat.pages.length);
+  const p2Html = app.pageHtml(mat.pages[1], mat, 1, mat.pages.length);
+  const p3Html = app.pageHtml(mat.pages[2], mat, 2, mat.pages.length);
+  [
+    ['硫化鉄', 'FeS'],
+    ['酸化銀', 'Ag<sub>2</sub>O'],
+    ['炭酸水素ナトリウム', 'NaHCO<sub>3</sub>'],
+    ['炭酸ナトリウム', 'Na<sub>2</sub>CO<sub>3</sub>']
+  ].forEach(([name, formula]) => {
+    assert.ok(p1Html.includes(name) && p1Html.includes(formula), 'P1まとめに ' + name + ' がある');
+    assert.ok(p2Html.includes(name), 'P2確認テストに ' + name + ' がある');
+    assert.ok(p3Html.includes(name) && p3Html.includes(formula), 'P3解答に ' + name + ' がある');
+  });
+
+  const renderers = require(path.join(APP_DIR, 'renderers.js'));
+  assert.equal(renderers.formatFormulaHtml('NH_4^+'), 'NH<sub>4</sub><sup>+</sup>');
+  assert.equal(renderers.formatFormulaHtml('SO_4^{2-}'), 'SO<sub>4</sub><sup>2-</sup>');
+  assert.equal(renderers.formatFormulaHtml('H_2O'), 'H<sub>2</sub>O');
+  assert.equal(renderers.formatFormulaHtml('Cl^-'), 'Cl<sup>-</sup>');
+});
+
+test('[lens] 凸レンズは問題ページに像・模範光線が出ず、解答ページに実像・虚像・破線クラスが出る', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['convex-lens'];
+  const q = app.pageHtml(m.pages[0], m, 0, m.pages.length);
+  const a = app.pageHtml(m.pages[1], m, 1, m.pages.length);
+  // 問題ページ: 像ラベル・模範光線を出さない
+  ['実像', '虚像', '像はできない', 'lp-lens-image', 'lp-lens-ray'].forEach((bad) => {
+    assert.equal(q.includes(bad), false, '問題ページに「' + bad + '」を出さない');
+  });
+  // 解答ページ: 実像・虚像・像はできない＋破線クラス（--virtual / ray-ext）
+  ['実像', '虚像', '像はできない'].forEach((word) => {
+    assert.ok(a.includes(word), '解答ページに「' + word + '」が出る');
+  });
+  assert.ok(a.includes('lp-lens-image'), '解答ページに像（lp-lens-image）が出る');
+  assert.ok(a.includes('lp-lens-image--virtual'), '解答ページに虚像の破線クラス（--virtual）が出る');
+  assert.ok(a.includes('lp-lens-ray-ext'), '解答ページに破線光線（ray-ext）が出る');
+  // 破線であることはCSS側でも担保される
+  const css = read('site/app12/app.css');
+  const virtualRule = css.match(/\.lp-lens-image--virtual \{[^}]*\}/);
+  assert.ok(virtualRule && /stroke-dasharray/.test(virtualRule[0]), '虚像クラスは破線（stroke-dasharray）');
+  const extRule = css.match(/\.lp-lens-ray-ext \{[^}]*\}/);
+  assert.ok(extRule && /stroke-dasharray/.test(extRule[0]), 'ray-extは破線（stroke-dasharray）');
+  // 「2倍の焦点」という誤表記を使わず「焦点距離の2倍の位置」で統一する
+  assert.equal(q.includes('2倍の焦点'), false, '問題ページに「2倍の焦点」を使わない');
+  assert.equal(a.includes('2倍の焦点'), false, '解答ページに「2倍の焦点」を使わない');
+  assert.ok(a.includes('焦点距離の2倍の位置'), '解答ページに「焦点距離の2倍の位置」がある');
+  // 光学作図の回帰防止: 実像1〜3の3本目光線は左焦点(9,5)からレンズ下側(13,7/8/9)を通る
+  assert.ok(a.includes('M3 2L9 5L13 7L19.67 7'), 'case1の3本目光線が左焦点→レンズ(13,7)→像先端へ直進・平行屈折する');
+  assert.ok(a.includes('M5 2L9 5L13 8L21 8'), 'case2の3本目光線が左焦点→レンズ(13,8)→像先端へ直進・平行屈折する');
+  assert.ok(a.includes('M7 3L9 5L13 9L25 9'), 'case3の3本目光線が左焦点→レンズ(13,9)→像先端へ直進・平行屈折する');
+  // 虚像5の1本目光線は右焦点(17,5)を通る傾き+0.5で右下(25.6, 9.3)へ進む
+  assert.ok(a.includes('M11 3L13 3L25.6 9.3'), 'case5の1本目光線が右焦点方向へ屈折する');
+});
+
+test('[circuit] 電気回路P1〜P4はSVGが問題数分（8+8+8+6=30）出て、P1/P2は電球増加順・P2(3)(6)に答えがない', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['electric-circuit'];
+  const expectedSvg = [8, 8, 8, 6];
+  let total = 0;
+  expectedSvg.forEach((n, i) => {
+    const html = app.pageHtml(m.pages[i], m, i, m.pages.length);
+    assert.equal(count(html, '<svg'), n, '電気回路P' + (i + 1) + ' のSVG数');
+    assert.equal(m.pages[i].problems.length, n, '電気回路P' + (i + 1) + ' の問題数');
+    total += count(html, '<svg');
+  });
+  assert.equal(total, 30, '問題ページのSVG合計は30');
+
+  // P1/P2 は電球数が単調非減少（電球2個問題から段階的に増える順序）
+  [0, 1].forEach((pi) => {
+    const bulbCounts = m.pages[pi].problems.map((pr) =>
+      (pr.circuit.components || []).filter((c) => c.type === 'bulb').length
+    );
+    assert.equal(bulbCounts.slice(0, 4).join(','), '2,2,2,2', 'P' + (pi + 1) + ' の最初の4問は電球2個');
+    for (let k = 1; k < bulbCounts.length; k++) {
+      assert.ok(bulbCounts[k] >= bulbCounts[k - 1], 'P' + (pi + 1) + ' の電球数が単調非減少: ' + bulbCounts.join(','));
+    }
+  });
+
+  // P2 の (3)(6): 問題データ自体に answer を持たず、描画にも解答クラスが出ない
+  const p2 = m.pages[1];
+  assert.equal(p2.problems[2].no, '(3)');
+  assert.equal(p2.problems[5].no, '(6)');
+  [p2.problems[2], p2.problems[5]].forEach((prob) => {
+    assert.deepEqual(Object.keys(prob).sort(), ['circuit', 'no'], prob.no + ' は回路情報のみで答えを持たない');
+    assert.equal(/"answer"\s*:/.test(JSON.stringify(prob)), false, prob.no + ' にanswerキーがない');
+  });
+  const p2html = app.pageHtml(p2, m, 1, m.pages.length);
+  assert.equal(p2html.includes('lp-answer-sheet'), false, 'P2問題ページに解答シートを出さない');
+  assert.equal(p2html.includes('lp-ans-value'), false, 'P2問題ページに解答値を出さない');
+  // 中学物理標準記法の不変条件: 全問水平配置・P1電池に電圧なし・P2は点記号と両矢印のみ（片矢印ゼロ）・P3にV-I-R円図と斜体変数
+  m.pages.slice(0, 4).forEach((pg, pi) => {
+    pg.problems.forEach((pr) => {
+      (pr.circuit.components || []).forEach((c) => {
+        assert.notEqual(c.dir, 'v', 'P' + (pi + 1) + pr.no + ' の部品は水平配置');
+      });
+    });
+  });
+  m.pages[0].problems.forEach((pr) => {
+    const bat = pr.circuit.components.find((c) => c.type === 'battery');
+    assert.ok(bat && !bat.label, 'P1' + pr.no + ' の電池には不要な電圧表記を付けない');
+  });
+  p2.problems.forEach((pr) => {
+    assert.equal((pr.circuit.arrows || []).length, 0, 'P2' + pr.no + ' は電圧問題なので片矢印を使わない');
+    assert.ok((pr.circuit.nodes || []).length >= 3, 'P2' + pr.no + ' は区間指定用の点記号を持つ');
+  });
+  const p3html = app.pageHtml(m.pages[2], m, 2, m.pages.length);
+  assert.ok(p3html.includes('lp-cw-vir'), 'P3にオームの法則の円形V-I-R図がある');
+  assert.ok(p3html.includes('lp-svg-var') && p3html.includes('lp-var'), 'P3の図・解答欄に斜体物理量記号がある');
+  // 問題欄と解答シートの項目ラベルが全24問で1対1一致すること
+  const ansSections = [...m.pages[4].sections, ...m.pages[5].sections];
+  m.pages.slice(0, 4).forEach((pg, pi) => {
+    const sec = ansSections[pi];
+    assert.equal(sec.items.length, pg.problems.length, 'P' + (pi + 1) + ' と解答の問題数が一致');
+    pg.problems.forEach((pr, idx) => {
+      const want = pr.circuit.blanks.map((b) => b.label);
+      const got = sec.items[idx].answers.map((a) => a.label);
+      assert.deepEqual(got, want, 'P' + (pi + 1) + pr.no + ' の解答欄と解答ラベルが一致');
+    });
+  });
+  // 解答ページ（P5/P6）には解答値が出る（対照）
+  const ansHtml = app.pageHtml(m.pages[4], m, 4, m.pages.length);
+  assert.ok(ansHtml.includes('lp-ans-value'), '解答ページには解答値が出る');
+});
+
+test('[romaji] ローマ字表はP1まとめ＋P2書き取り練習（16行×9列）と手書き準拠フォント設定がある', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['romaji-table'];
+  assert.equal(m.pages.length, 2, '2ページ構成（まとめ・書き取り練習）');
+  assert.equal(m.pages[0].rows.length, 16, 'P1データは16行');
+  assert.equal(m.pages[0].rules.length, 3, 'P1ルールは3件');
+  assert.equal(m.pages[1].rows.length, 16, 'P2データも16行');
+  assert.equal(m.pages[1].mode, 'practice', 'P2は書き取り練習モード');
+
+  const p1 = app.pageHtml(m.pages[0], m, 0, 2);
+  const tbody1 = p1.match(/<tbody>([\s\S]*?)<\/tbody>/);
+  assert.ok(tbody1, 'P1にtbodyがある');
+  const rows1 = tbody1[1].match(/<tr[^>]*>[\s\S]*?<\/tr>/g) || [];
+  assert.equal(rows1.length, 16, 'P1描画も16行');
+  rows1.forEach((row, i) => {
+    assert.equal(count(row, '<td') + count(row, '<th'), 9, 'P1ローマ字表' + (i + 1) + '行目は9列（見出し1+基本5+拗音3）');
+  });
+  assert.ok(p1.includes('lp-romaji-yoonhead'), '拗音見出しがある');
+  assert.ok(count(p1, 'lp-romaji-kunrei') > 0, '訓令式の併記（lp-romaji-kunrei）がある');
+  assert.ok(p1.includes('訓令式'), '訓令式の表記がある');
+  assert.equal(count(p1, '<section class="lp-romaji-rule">'), 3, 'ルールカードが3件描画される');
+
+  const p2 = app.pageHtml(m.pages[1], m, 1, 2);
+  const tbody2 = p2.match(/<tbody>([\s\S]*?)<\/tbody>/);
+  assert.ok(tbody2, 'P2にtbodyがある');
+  const rows2 = tbody2[1].match(/<tr[^>]*>[\s\S]*?<\/tr>/g) || [];
+  assert.equal(rows2.length, 16, 'P2描画も16行');
+  rows2.forEach((row, i) => {
+    assert.equal(count(row, '<td') + count(row, '<th'), 9, 'P2練習表' + (i + 1) + '行目は9列');
+  });
+  assert.ok(p2.includes('lp-romaji-table--practice'), 'P2に練習表クラスが付く');
+  assert.ok(count(p2, 'lp-romaji-writecell') > 90, 'P2に書き取りセルが並ぶ');
+  assert.equal(p2.includes('lp-romaji-main'), false, 'P2練習表にローマ字の答えが出ない');
+  assert.equal(p2.includes('lp-romaji-vowelromaji'), false, 'P2練習表の段見出しにアルファベットヒントが出ない');
+  assert.equal(p2.includes('lp-romaji-rowromaji'), false, 'P2練習表の行見出しにアルファベットヒントが出ない');
+
+  const indexHtml = read('site/app12/index.html');
+  const css = read('site/app12/app.css');
+  assert.ok(indexHtml.includes('Andika') && indexHtml.includes('Klee+One'), 'index.htmlがAndikaとKlee Oneを読み込む');
+  assert.ok(css.includes("'Andika'") && css.includes("'Klee One'"), 'app.cssがAndikaとKlee Oneをローマ字表へ指定する');
+});
+
+test('[japan] 47都道府県は問題・解答とも47パスと47解答欄があり、地方単位3列（14/16/17）・余白区切り・ふりがなは解答のみ', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['japan-prefectures'];
+  const q = app.pageHtml(m.pages[0], m, 0, m.pages.length);
+  const a = app.pageHtml(m.pages[1], m, 1, m.pages.length);
+  assert.equal(count(q, '<path'), 47, '問題ページの都道府県パスは47');
+  assert.equal(count(a, '<path'), 47, '解答ページの都道府県パスは47');
+  assert.equal(count(q, 'lp-jp-blank'), 47, '問題ページの解答欄（空白）は47');
+  assert.equal(count(q, '<ruby'), 0, '問題ページにふりがなrubyを出さない');
+  assert.equal(q.includes('沖縄県'), false, '問題ページのインセット枠に「沖縄県」のネタバレを出さない');
+  assert.equal(count(a, '<ruby'), 47, '解答ページのふりがなrubyは47');
+  assert.equal(count(a, 'lp-jp-ruby'), 47, '解答ページのふりがな欄は47');
+  assert.equal(count(a, 'lp-jp-blank'), 0, '解答ページに空白解答欄はない');
+  const cols = q.match(/<div class="lp-jp-col">[\s\S]*?<\/div><\/div>/g) || q.split('<div class="lp-jp-col">').slice(1);
+  assert.equal(cols.length, 3, '解答欄は3列コンテナに分かれる');
+  const colCounts = cols.map((c) => count(c, 'class="lp-jp-ans'));
+  assert.equal(colCounts.join(','), '14,16,17', '地方単位で列をまたがない 14 / 16 / 17 配置');
+  // 列先頭には付かず、列内の地方変わり目（2青森・8茨城・24三重・36徳島・40福岡）の5か所のみ newregion
+  assert.equal(count(q, 'lp-jp-ans--newregion'), 5, '地方の変わり目余白は列内5か所のみ');
+  const css = read('site/app12/app.css');
+  const nrRule = css.match(/\.lp-jp-ans--newregion\s*\{[^}]*\}/);
+  assert.ok(nrRule && nrRule[0].includes('margin-top') && !nrRule[0].includes('border-top'), '地方区切りは太線ではなく余白（margin-top）のみ');
+  const ansRule = css.match(/\.lp-jp-ans\s*\{[^}]*\}/);
+  assert.ok(ansRule && !ansRule[0].includes('border-bottom'), '行コンテナに二重の下線を引かない');
+});
+
+test('[xss] 新規レンダラーとpageHtmlは入力をHTMLエスケープする', () => {
+  const renderers = require(path.join(APP_DIR, 'renderers.js'));
+  const evil = '<script>alert("x")</script>&\'';
+  const escOut = renderers.esc(evil);
+  assert.equal(escOut.includes('<script>'), false, 'escが<script>を逃がす');
+  assert.ok(escOut.includes('&lt;script&gt;'), 'escが &lt; 化する');
+  assert.ok(escOut.includes('&amp;'), 'escが & を &amp; 化する');
+  assert.ok(escOut.includes('&quot;'), 'escが " を &quot; 化する');
+
+  // formatFormulaHtml は変換前にエスケープするため、タグ混入＋化学式でも安全
+  const f = renderers.formatFormulaHtml('<img src=x onerror=alert(1)>NH_4^+');
+  assert.equal(f.includes('<img'), false, 'formatFormulaHtmlがタグを逃がす');
+  assert.ok(f.includes('&lt;img'), 'formatFormulaHtmlが &lt; 化する');
+  assert.ok(f.includes('NH<sub>4</sub><sup>+</sup>'), 'エスケープ後も化学式変換が効く');
+  assert.equal(f.includes('^'), false, '変換後に ^ が残らない');
+
+  // pageHtml の教材名・キャプション・IDもエスケープされる
+  const evilMaterial = { id: 'x"><script>alert(1)</script>', title: '<script>alert(2)</script>', pages: [] };
+  const page = { kind: 'tense-table', rows: ROWS, caption: '<script>alert(3)</script>' };
+  const html = app.pageHtml(page, evilMaterial, 0, 1);
+  assert.equal(html.includes('<script>'), false, 'pageHtmlが<script>を出さない');
+  assert.ok(html.includes('&lt;script&gt;'), 'pageHtmlが教材名等をエスケープする');
+});
+
+test('[scale-css] 縦長画面スケーリングと印刷CSS（stage／transform解除／最終ページ）の契約', () => {
+  const css = read('site/app12/app.css');
+  assert.ok(/\.lp-sheet-stage \{[^}]*flex:\s*0 0 auto/.test(css), '画面側に .lp-sheet-stage がある');
+  const printAt = css.indexOf('@media print');
+  assert.ok(printAt > 0, '@media print がある');
+  const printCss = css.slice(printAt);
+  assert.ok(printCss.includes('.lp-sheet-stage'), '印刷時にステージを実寸へ戻す指定がある');
+  assert.ok(/transform:\s*none\s*!important/.test(printCss), '印刷で transform: none !important');
+  assert.ok(/zoom:\s*1\s*!important/.test(printCss), '印刷で zoom: 1 !important');
+  assert.ok(printCss.includes('[data-lp-last="1"]'), '印刷で最終ページの改ページ抑止（data-lp-last）がある');
+});
+
+test('[scale-js] fitSheetsはtransform:scale方式で、makePdfは一時解除を完了・失敗時とも復元する', async () => {
+  const js = read('site/app12/app.js');
+  const fitAt = js.indexOf('function fitSheets(');
+  assert.ok(fitAt > 0, 'fitSheetsがある');
+  const fitBody = js.slice(fitAt, js.indexOf('function refreshAnswerVisibility', fitAt));
+  assert.ok(fitBody.includes("sheet.style.transform = 'scale('"), 'fitSheetsが transform: scale() を使う');
+  assert.ok(fitBody.includes("sheet.style.transformOrigin = 'top left'"), 'fitSheetsが transformOrigin を立てる');
+  assert.ok(fitBody.includes("sheet.style.zoom = ''"), 'fitSheetsが zoom を使わずクリアする');
+  assert.ok(fitBody.includes('lp-sheet-stage') || fitBody.includes('stage.style.width'), 'fitSheetsがステージ寸法を持つ');
+  assert.ok(fitBody.includes('prevFitAvail') && fitBody.includes('lastFitAvail'), 'fitSheetsが幅往復振動を防ぐ収束ガードを持つ');
+  assert.equal(/sheet\.style\.zoom\s*=\s*scale/.test(fitBody), false, '旧来の style.zoom 拡大は使わない');
+
+  const pdfAt = js.indexOf('function makePdf(');
+  assert.ok(pdfAt > 0, 'makePdfがある');
+  const pdfBody = js.slice(pdfAt, js.indexOf('function buildPdfName', pdfAt));
+  assert.ok(pdfBody.includes("list[i].style.zoom = 1"), 'makePdfがzoomを一時解除する');
+  assert.ok(pdfBody.includes("list[i].style.transform = ''"), 'makePdfがtransformを一時解除する');
+  assert.ok(pdfBody.includes("list[i].style.transformOrigin = ''"), 'makePdfがtransformOriginを一時解除する');
+  assert.ok(pdfBody.includes('stageEl.style.width'), 'makePdfがステージ幅を一時解除する');
+  assert.ok(pdfBody.includes('el.style.transform = saved[i].transform'), 'makePdfがtransformを復元する');
+  assert.ok(pdfBody.includes('saved[i].stage.style.width = saved[i].stageWidth'), 'makePdfがステージ幅を復元する');
+  assert.ok(/function finish\(err, pdf\) \{[\s\S]{0,200}restore\(\);/.test(pdfBody), 'finishが必ずrestoreを呼ぶ');
+
+  // 振る舞い確認: 成功時も失敗時も zoom/transform/transformOrigin/ステージ寸法が元に戻る
+  function fakeSheet() {
+    const stage = {
+      style: { width: '400px', height: '500px' },
+      classList: { contains: function (c) { return c === 'lp-sheet-stage'; } }
+    };
+    const el = {
+      style: { zoom: '0.5', transform: 'scale(0.5)', transformOrigin: 'top left' },
+      parentNode: stage
+    };
+    return { el: el, stage: stage };
+  }
+  function fakePdf() {
+    return {
+      addPage: function () {}, addImage: function () {},
+      output: function () { return 'data:application/pdf;base64,JVBERi0='; }
+    };
+  }
+  async function runPdf(html2canvasImpl) {
+    const during = [];
+    global.window = {
+      html2canvas: function (el) {
+        during.push({
+          zoom: el.style.zoom, transform: el.style.transform,
+          transformOrigin: el.style.transformOrigin,
+          stageWidth: el.parentNode.style.width, stageHeight: el.parentNode.style.height
+        });
+        return html2canvasImpl(el);
+      },
+      jspdf: { jsPDF: function () { return fakePdf(); } }
+    };
+    const f1 = fakeSheet();
+    const f2 = fakeSheet();
+    const sheets = [f1.el, f2.el];
+    try {
+      const err = await new Promise((resolve) => { app.makePdf(sheets, function (e) { resolve(e || null); }); });
+      return { err: err, during: during, sheets: [f1, f2] };
+    } finally {
+      delete global.window;
+    }
+  }
+  const canvas = { width: 1240, height: 1754, toDataURL: function () { return 'data:image/jpeg;base64,x'; } };
+  const okRun = await runPdf(function () { return Promise.resolve(canvas); });
+  assert.equal(okRun.err, null, 'PDF成功時はエラーなし');
+  okRun.during.forEach((d) => {
+    assert.equal(d.zoom, 1, '生成中はzoomを1へ一時解除');
+    assert.equal(d.transform, '', '生成中はtransformを一時解除');
+    assert.equal(d.transformOrigin, '', '生成中はtransformOriginを一時解除');
+    assert.equal(d.stageWidth, '', '生成中はステージ幅を一時解除');
+  });
+  okRun.sheets.forEach((s) => {
+    assert.equal(s.el.style.zoom, '0.5', '成功後zoomが復元される');
+    assert.equal(s.el.style.transform, 'scale(0.5)', '成功後transformが復元される');
+    assert.equal(s.el.style.transformOrigin, 'top left', '成功後transformOriginが復元される');
+    assert.equal(s.stage.style.width, '400px', '成功後ステージ幅が復元される');
+    assert.equal(s.stage.style.height, '500px', '成功後ステージ高さが復元される');
+  });
+
+  const ngRun = await runPdf(function () { return Promise.reject(new Error('render failed')); });
+  assert.ok(ngRun.err instanceof Error, 'PDF失敗時はエラーが返る');
+  ngRun.sheets.forEach((s) => {
+    assert.equal(s.el.style.zoom, '0.5', '失敗後もzoomが復元される');
+    assert.equal(s.el.style.transform, 'scale(0.5)', '失敗後もtransformが復元される');
+    assert.equal(s.el.style.transformOrigin, 'top left', '失敗後もtransformOriginが復元される');
+    assert.equal(s.stage.style.width, '400px', '失敗後もステージ幅が復元される');
+    assert.equal(s.stage.style.height, '500px', '失敗後もステージ高さが復元される');
+  });
+});
+
+test('[filter-answer] 教科フィルタと解答トグルがあり、pageHtmlは解答ページへdata-answer="1"を付ける', () => {
+  const { data } = loadAllData();
+  const markup = app.appMarkup(data.materials);
+  assert.ok(markup.includes('lp-filters'), '教科フィルタ（.lp-filters）がある');
+  assert.ok(markup.includes('data-lp-filters'), 'フィルタラッパー（data-lp-filters）がある');
+  const filters = plain([...markup.matchAll(/data-lp-filter="([^"]+)"/g)].map((m) => m[1]));
+  assert.deepEqual(filters, ['english', 'science', 'social', 'basic'], 'フィルタは4教科のみ（すべてタブなし）');
+  assert.ok(markup.includes('data-lp-answer'), '解答トグル（data-lp-answer）がある');
+  assert.ok(/<input[^>]*data-lp-answer[^>]*checked/.test(markup), '解答トグルはデフォルトで選択状態（checked）');
+  assert.ok(markup.includes('解答ページを含める'), '解答トグルのラベルがある');
+
+  data.materials.forEach((m) => {
+    const html = app.materialHtml(m);
+    const answers = m.pages.filter((p) => p.answer === true).length;
+    assert.equal(count(html, 'data-answer="1"'), answers, m.id + ' のdata-answer数は解答ページ数と一致');
+    m.pages.forEach((p, i) => {
+      const page = app.pageHtml(p, m, i, m.pages.length);
+      if (p.answer === true) assert.ok(page.includes('data-answer="1"'), m.id + ' P' + (i + 1) + '（解答）にdata-answer="1"');
+      else assert.equal(page.includes('data-answer="1"'), false, m.id + ' P' + (i + 1) + '（通常）にdata-answerを付けない');
+    });
+  });
+
+  // 解答トグルの契約はJS側にも残る（表示中ページ番号の再採番・最終シート印付け）
+  const js = read('site/app12/app.js');
+  assert.ok(js.includes("getAttribute('data-answer') === '1'"), 'JSがdata-answerで解答ページを判定する');
+  assert.ok(js.includes("setAttribute('data-lp-last', '1')"), '表示中最後のシートへdata-lp-lastを付ける');
+  assert.ok(js.includes('function refreshAnswerVisibility()'), '解答表示切替（再採番含む）がある');
+});
+
+test('[calendar-numbers] 英語の数・曜日・月・季節はまとめ・確認テストの2ページ（解答なし）で同項目同順・春から改行する', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['calendar-numbers'];
+  assert.equal(m.pages.length, 2, '2ページ構成（まとめ・確認テスト、解答なし）');
+  assert.equal(m.pages.filter((p) => p.answer === true).length, 0, '解答ページなし');
+  const flatJa = (pg) => pg.sections.flatMap((s) => s.items.map((it) => it.ja));
+  const guideJa = flatJa(m.pages[0]);
+  const quizJa = flatJa(m.pages[1]);
+  assert.equal(guideJa.length, 73, '全73項目');
+  assert.equal(quizJa.join('|'), guideJa.join('|'), '確認テストはまとめ一覧と完全に同じ項目・順序');
+  const gHtml = app.pageHtml(m.pages[0], m, 0, 2);
+  const qHtml = app.pageHtml(m.pages[1], m, 1, 2);
+  assert.ok(/lp-vocab-item--break[^>]*>[\s\S]{0,80}春/.test(gHtml), 'まとめの「春」から改行クラスが付く');
+  assert.ok(/lp-vocab-item--break[^>]*>[\s\S]{0,80}春/.test(qHtml), '確認テストの「春」から改行クラスが付く');
+  assert.equal(count(qHtml, 'lp-vocab-blank'), 73, '確認テストに全73問の書き込み欄がある');
+  assert.equal(qHtml.includes('Wednesday'), false, '確認テストに英語の答えが漏れない');
+});
+
+test('[duplex] 両面印刷対象3教材のみduplex:trueを持ち、従来経路・Gateway経路ともduplex指定を伝える', async () => {
+  const { data } = loadAllData();
+  const duplexIds = plain(data.materials.filter((m) => m.duplex === true).map((m) => m.id));
+  assert.deepEqual(duplexIds, ['irregular-verbs', 'history-chronology', 'electric-circuit'],
+    '両面印刷対象は不規則動詞・中学歴史年表・電気回路の3教材のみ');
+
+  // 従来経路: duplex指定時のみ payload.duplex=true と poll URL の &duplex=1 が付く
+  const sendWithDuplex = async (duplex) => {
+    const posts = [];
+    const polls = [];
+    const transport = {
+      messages: { unknownResult: 'UNKNOWN' },
+      newRequestId: () => 'request-id-duplex0001',
+      newNonce: () => 'nonce-duplex00000001',
+      isRequestId: (v) => /^[A-Za-z0-9_-]{16,128}$/.test(String(v || '')),
+      getIdToken: () => 'id-token',
+      postForm: (opts) => { posts.push(opts); return Promise.resolve({ ok: true, data: { ok: true, name: opts.payload.name } }); },
+      jsonp: (url) => { polls.push(url); return Promise.resolve({ ok: false }); }
+    };
+    const sender = app.createPdfSender({
+      transport, workerUrl: 'https://proxy.example/pdfdrop', directUrl: 'https://script.google.com/exec',
+      token: 't', setTimeout: () => 1, clearTimeout: () => {}
+    });
+    await new Promise((resolve) => {
+      sender.send('JVBERi0xLjQK', 'test.pdf', 'request-id-duplex0001', resolve, duplex ? { duplex: true } : {});
+    });
+    return { posts, polls };
+  };
+  const dRun = await sendWithDuplex(true);
+  assert.equal(dRun.posts[0].payload.duplex, true, '両面時はPOST payloadにduplex:trueを付ける');
+  assert.ok(dRun.polls[0].includes('&duplex=1'), '両面時はpoll URLに&duplex=1を付ける');
+  const sRun = await sendWithDuplex(false);
+  assert.equal('duplex' in sRun.posts[0].payload, false, '片面時はPOST payloadにduplexキーを付けない');
+  assert.equal(sRun.polls[0].includes('duplex'), false, '片面時はpoll URLにduplexを付けない');
+
+  // Gateway経路: duplex指定時のみ mutate('print', payload) に duplex:true を付ける
+  const gwPayloads = [];
+  const gwSender = app.createPdfSender({
+    transport: {
+      messages: { unknownResult: 'UNKNOWN' },
+      newRequestId: () => 'request-id-duplex0002',
+      newNonce: () => 'nonce-duplex00000002',
+      isRequestId: (v) => /^[A-Za-z0-9_-]{16,128}$/.test(String(v || ''))
+    },
+    session: {
+      probe: () => Promise.resolve({ status: 'ok', context: 'ctx' }),
+      mutate: (_op, payload) => { gwPayloads.push(plain(payload)); return Promise.resolve({ ok: true, data: { ok: true, name: payload.name } }); }
+    }
+  });
+  await new Promise((r) => gwSender.send('JVBERi0xLjQK', 'd.pdf', 'request-id-duplex0002', r, { duplex: true }));
+  await new Promise((r) => gwSender.send('JVBERi0xLjQK', 's.pdf', 'request-id-duplex0003', r, { duplex: false }));
+  assert.equal(gwPayloads[0].duplex, true, 'Gateway両面時はduplex:trueを渡す');
+  assert.equal('duplex' in gwPayloads[1], false, 'Gateway片面時はduplexキーを付けない');
+
+  // UI: 両面対象教材はボタン表記を「教室タブレットで印刷（両面）」に切り替える
+  const js = read('site/app12/app.js');
+  assert.ok(js.includes('教室タブレットで印刷（両面）'), '両面対象教材のボタン表記がある');
+});
+
+test('[credits] credits.htmlにNatural Earth（Public Domain）とAndika・Klee Oneの記載がある', () => {
+  const credits = read('site/credits.html');
+  assert.ok(credits.includes('Natural Earth'), 'Natural Earth の記載がある');
+  assert.ok(credits.includes('Public Domain'), 'Public Domain の記載がある');
+  assert.ok(credits.includes('Andika'), 'Andika の記載がある');
+  assert.ok(credits.includes('Klee One'), 'Klee One の記載がある');
 });

@@ -1,0 +1,1043 @@
+/*!
+ * site/app12/renderers.js — 学習プリントの追加教材レンダラー
+ *
+ * 対応する page.kind:
+ *   circuit-worksheet / answer-sheet / convex-lens / chemistry-summary /
+ *   quiz-sheet / pronoun-guide / english-vocab-guide / romaji-table /
+ *   japan-prefectures
+ *
+ * app.js の pageBodyHtml() は既存3種（tense-table / irregular-verbs /
+ * history-chronology）を自前で処理し、それ以外をここへ委譲する。
+ * UMD形式で、Node の require とブラウザの window.GakusyuPrintRenderers
+ * の両方に対応する。全出力はHTMLエスケープし、SVGの色はCSSクラスで制御する。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.GakusyuPrintRenderers = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // ------------------------------------------------------------ 共通ヘルパー
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function num(v, fallback) {
+    var n = Number(v);
+    return isFinite(n) ? n : fallback;
+  }
+  function arr(v) { return Array.isArray(v) ? v : []; }
+  function pick(obj, keys) {
+    if (!obj) return undefined;
+    for (var i = 0; i < keys.length; i++) {
+      if (obj[keys[i]] !== undefined && obj[keys[i]] !== null) return obj[keys[i]];
+    }
+    return undefined;
+  }
+  function txt(obj, keys) {
+    var v = pick(obj, keys);
+    return v === undefined ? '' : String(v);
+  }
+  // 座標の丸め（SVG属性を短く保つ）
+  function r2(v) { return String(Math.round(Number(v) * 100) / 100); }
+
+  // 化学式の表記ゆれ（H_2O / SO_4^{2-} / Cl^- / H^+ など）を sub/sup へ変換する。
+  // 先にHTMLエスケープしてから変換するので、入力にHTMLが含まれても安全。
+  function formatFormulaHtml(str) {
+    var s = esc(str);
+    // 下付き・上付きを先に変換する。sub変換後は直前が ">" になるため、
+    // 上付き変換では直前文字に依存せず ^ 自体を対象にする（NH_4^+ の ^ 残り対策）。
+    s = s.replace(/_\{([^}]+)\}/g, '<sub>$1</sub>');
+    s = s.replace(/_(\d+)/g, '<sub>$1</sub>');
+    s = s.replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>');
+    s = s.replace(/\^([+-])/g, '<sup>$1</sup>');
+    s = s.replace(/\^(\d+[+-]?)/g, '<sup>$1</sup>');
+    return s;
+  }
+  function looksFormula(str) {
+    var s = String(str || '');
+    return /_\d|_\{|\^\{|[A-Za-z\)][\^_][+-]/.test(s) ||
+      /[A-Za-z]\d+[+-]$/.test(s) || /(2|3|4)?[+-]$/.test(s) && /[A-Za-z]/.test(s);
+  }
+  function valHtml(value, forceFormula) {
+    var s = String(value === null || value === undefined ? '' : value);
+    if (forceFormula || looksFormula(s)) return formatFormulaHtml(s);
+    return esc(s);
+  }
+
+  // ラベル位置（top/bottom/left/right）からオフセットとアンカーを返す
+  function labelOffset(pos, dx, dy) {
+    var o = { x: dx || 0, y: dy || 0, anchor: 'middle' };
+    if (pos === 'top') { o.y = -(dy || 7); }
+    else if (pos === 'bottom') { o.y = (dy || 12); }
+    else if (pos === 'left') { o.x = -(dx || 7); o.y = dy || 3; o.anchor = 'end'; }
+    else if (pos === 'right') { o.x = (dx || 7); o.y = dy || 3; o.anchor = 'start'; }
+    return o;
+  }
+  function svgText(x, y, cls, anchor, content) {
+    return '<text class="' + cls + '" x="' + r2(x) + '" y="' + r2(y) + '" text-anchor="'
+      + esc(anchor || 'middle') + '">' + content + '</text>';
+  }
+
+  // 電気回路の物理量記号（I, V, R, I_1, V_2, R_1 等）をSVGの斜体＋下付きtspanへ整形する
+  function svgCircuitLabel(str, allowVar) {
+    var raw = String(str === null || str === undefined ? '' : str);
+    if (!allowVar) return esc(raw);
+    var s = esc(raw);
+    // I_1 / V_2 / R_1 のような添字付き物理量記号
+    s = s.replace(/(^|[\s（(])([IVR])_(\d+)(?=$|[\s）)＝=])/g,
+      '$1<tspan class="lp-svg-var">$2</tspan><tspan class="lp-svg-sub" dy="2.4">$3</tspan><tspan dy="-2.4"></tspan>');
+    // 単独の物理量記号（I / V / R。後ろに単位が続く "6 V" 等の V には当てない）
+    s = s.replace(/(^|[\s（(全抵抗圧流])([IVR])(?=$|[\s）)＝=])/g, function (m, pre, sym) {
+      if (/\d\s*$/.test(raw.slice(0, raw.indexOf(sym)))) return m;
+      return pre + '<tspan class="lp-svg-var">' + sym + '</tspan>';
+    });
+    return s;
+  }
+
+  // HTML解答欄・解答ページ用の物理量記号整形（点名 P〜Z や単位は立体のまま）
+  function htmlCircuitLabel(str, allowVar) {
+    var raw = String(str === null || str === undefined ? '' : str);
+    if (!allowVar) return esc(raw);
+    var s = esc(raw);
+    s = s.replace(/(^|[\s（(])([IVR])_(\d+)(?=$|[\s）)＝=])/g,
+      '$1<var class="lp-var">$2</var><sub class="lp-varsub">$3</sub>');
+    s = s.replace(/(^|[\s（(])([IVR])(?=$|[\s）)＝=])/g,
+      '$1<var class="lp-var">$2</var>');
+    return s;
+  }
+
+  // ============================================================ 電気回路
+  function cwSmallArrowHead(x, y, dirName) {
+    // 中学物理の回路図向けの小ぶりで鋭角な矢じり
+    var pts = {
+      right: [[0, 0], [-4.4, -1.9], [-4.4, 1.9]],
+      left: [[0, 0], [4.4, -1.9], [4.4, 1.9]],
+      down: [[0, 0], [-1.9, -4.4], [1.9, -4.4]],
+      up: [[0, 0], [-1.9, 4.4], [1.9, 4.4]]
+    };
+    var p = pts[dirName] || pts.right;
+    var s = '';
+    for (var i = 0; i < p.length; i++) s += (i ? ' ' : '') + r2(x + p[i][0]) + ',' + r2(y + p[i][1]);
+    return '<polygon class="lp-svg-arrowhead" points="' + s + '"/>';
+  }
+
+  function cwComponent(comp) {
+    var x = num(comp.x, 0), y = num(comp.y, 0);
+    var vert = comp.dir === 'v';
+    var inner = '';
+    if (comp.type === 'battery') {
+      // 極板間を白マスクで抜き、貫通導線と二重描画にならないようにする
+      var rightPlus = comp.polarity === 'right-plus';
+      var plusX = rightPlus ? x + 3 : x - 3;
+      var minusX = rightPlus ? x - 3 : x + 3;
+      inner += '<rect class="lp-svg-mask" x="' + r2(x - 3) + '" y="' + r2(y - 12) + '" width="6" height="24"/>';
+      inner += '<line class="lp-svg-battery-plus" x1="' + r2(plusX) + '" y1="' + r2(y - 11.5) + '" x2="' + r2(plusX) + '" y2="' + r2(y + 11.5) + '"/>';
+      inner += '<line class="lp-svg-battery-minus" x1="' + r2(minusX) + '" y1="' + r2(y - 5.5) + '" x2="' + r2(minusX) + '" y2="' + r2(y + 5.5) + '"/>';
+    } else if (comp.type === 'bulb') {
+      // 円内の×は r / √2 で円周にぴったり接する（JIS標準）
+      var br = num(comp.r, 10);
+      var d = br * Math.SQRT1_2;
+      inner += '<circle class="lp-svg-bulb" cx="' + r2(x) + '" cy="' + r2(y) + '" r="' + r2(br) + '"/>';
+      inner += '<line class="lp-svg-bulb-x" x1="' + r2(x - d) + '" y1="' + r2(y - d) + '" x2="' + r2(x + d) + '" y2="' + r2(y + d) + '"/>';
+      inner += '<line class="lp-svg-bulb-x" x1="' + r2(x + d) + '" y1="' + r2(y - d) + '" x2="' + r2(x - d) + '" y2="' + r2(y + d) + '"/>';
+    } else if (comp.type === 'resistor') {
+      var rw = num(comp.w || comp.length || comp.len, 34), rh = num(comp.h, 11);
+      inner += '<rect class="lp-svg-resistor" x="' + r2(x - rw / 2) + '" y="' + r2(y - rh / 2) + '" width="' + r2(rw) + '" height="' + r2(rh) + '"/>';
+    } else {
+      inner += '<circle class="lp-svg-node-dot" cx="' + r2(x) + '" cy="' + r2(y) + '" r="2"/>';
+    }
+    var label = txt(comp, ['label']);
+    var out = '<g class="lp-svg-comp lp-svg-comp--' + esc(comp.type || 'unknown') + '"'
+      + (vert ? ' transform="rotate(90 ' + r2(x) + ' ' + r2(y) + ')"' : '') + '>' + inner + '</g>';
+    if (label) {
+      var pos = comp.labelPos || (vert ? 'left' : 'top');
+      var dx = num(comp.labelDx, 0), dy = num(comp.labelDy, 0);
+      var baseDx = 7, baseDy = 7;
+      if (comp.type === 'battery') {
+        if (pos === 'left' || pos === 'right') baseDx = 14;
+        else if (pos === 'bottom') baseDy = 20;
+        else if (pos === 'top') baseDy = 15;
+      } else if (comp.type === 'resistor') {
+        if (pos === 'top') baseDy = 9.5;
+        else if (pos === 'bottom') baseDy = 16;
+        else if (pos === 'right' || pos === 'left') baseDx = 10;
+      } else if (comp.type === 'bulb') {
+        var br2 = num(comp.r, 10);
+        if (pos === 'top') baseDy = br2 + 4;
+        else if (pos === 'bottom') baseDy = br2 + 11;
+      }
+      var o = labelOffset(pos, baseDx, baseDy);
+      var allowVar = comp.isVar !== false && (/^[IVR](_\d+)?$/.test(label.trim()));
+      out += svgText(x + o.x + dx, y + o.y + dy, 'lp-svg-label', o.anchor, svgCircuitLabel(label, allowVar));
+    }
+    return out;
+  }
+
+  function cwArrow(arrow) {
+    // 導線上の測定点(x,y)に小さな黒点を打ち、導線から少し離した脇に平行な小矢印を添える
+    var x = num(arrow.x, 0), y = num(arrow.y, 0), dirName = arrow.dir || 'right';
+    var horiz = dirName === 'right' || dirName === 'left';
+    var d = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[dirName] || [1, 0];
+    var len = num(arrow.len || arrow.length, 13);
+    var side = arrow.arrowSide || arrow.side || (horiz ? 'bottom' : 'right');
+    var offset = num(arrow.offset, 5.5);
+    var ox = 0, oy = 0;
+    if (side === 'top') oy = -offset;
+    else if (side === 'bottom') oy = offset;
+    else if (side === 'left') ox = -offset;
+    else if (side === 'right') ox = offset;
+
+    var out = '';
+    if (arrow.dot !== false) {
+      out += '<circle class="lp-svg-node-dot" cx="' + r2(x) + '" cy="' + r2(y) + '" r="2"/>';
+    }
+    var ax = x + ox, ay = y + oy;
+    var x1 = ax - d[0] * len / 2, y1 = ay - d[1] * len / 2;
+    var x2 = ax + d[0] * len / 2, y2 = ay + d[1] * len / 2;
+    out += '<line class="lp-svg-arrow" x1="' + r2(x1) + '" y1="' + r2(y1) + '" x2="' + r2(x2) + '" y2="' + r2(y2) + '"/>';
+    out += cwSmallArrowHead(x2, y2, dirName);
+
+    var label = txt(arrow, ['label', 'value']);
+    if (label) {
+      var lpos = arrow.labelPos || side;
+      var lx = x, ly = y, anchor = 'middle';
+      if (lpos === 'top') {
+        ly = (side === 'top' ? ay - 4.5 : y - 5.5);
+      } else if (lpos === 'bottom') {
+        ly = (side === 'bottom' ? ay + 10.5 : y + 11.5);
+      } else if (lpos === 'left') {
+        lx = (side === 'left' ? ax - 4.5 : x - 5.5);
+        ly = y + 3.2;
+        anchor = 'end';
+      } else if (lpos === 'right') {
+        lx = (side === 'right' ? ax + 4.5 : x + 5.5);
+        ly = y + 3.2;
+        anchor = 'start';
+      }
+      lx += num(arrow.labelDx, 0);
+      ly += num(arrow.labelDy, 0);
+      var allowVar = arrow.isVar !== false && (/^[IVR](_\d+)?$/.test(label.trim()));
+      out += svgText(lx, ly, 'lp-svg-label', anchor, svgCircuitLabel(label, allowVar));
+    }
+    return out;
+  }
+
+  function cwSpan(span) {
+    // 電圧の区間表示：両端から短い破線を引き出し、中央を白抜きにした両向き矢印（← 5 V → / ← V₁ →）
+    var x1 = num(pick(span, ['x1', 'from']), 0), x2 = num(pick(span, ['x2', 'to']), 0);
+    var y1 = num(pick(span, ['y1', 'y']), 0), y2 = num(span.y2, y1);
+    var side = span.side || 'bottom';
+    var dist = num(span.dist, 16);
+    var sign = side === 'top' ? -1 : 1;
+    var sy = y1 + sign * dist;
+    var guideEnd = sy + sign * 2.5;
+    var gStart = num(span.guideStart, 0);
+    var out = '';
+    out += '<line class="lp-svg-span-guide" x1="' + r2(x1) + '" y1="' + r2(y1 + sign * gStart) + '" x2="' + r2(x1) + '" y2="' + r2(guideEnd) + '"/>';
+    out += '<line class="lp-svg-span-guide" x1="' + r2(x2) + '" y1="' + r2(y2 + sign * gStart) + '" x2="' + r2(x2) + '" y2="' + r2(guideEnd) + '"/>';
+    out += '<line class="lp-svg-span" x1="' + r2(x1) + '" y1="' + r2(sy) + '" x2="' + r2(x2) + '" y2="' + r2(sy) + '"/>';
+    out += cwSmallArrowHead(x1, sy, 'left') + cwSmallArrowHead(x2, sy, 'right');
+
+    var label = txt(span, ['label', 'value']);
+    if (label) {
+      var mx = (x1 + x2) / 2;
+      var spanW = Math.abs(x2 - x1);
+      // テキスト幅に応じた白マスクで両向き矢印の中央を綺麗に抜く
+      var estW = Math.max(12, label.replace(/_/g, '').length * 5.6 + 5);
+      var maskW = Math.min(Math.max(10, spanW - 11), estW);
+      out += '<rect class="lp-svg-mask" x="' + r2(mx - maskW / 2) + '" y="' + r2(sy - 5.5) + '" width="' + r2(maskW) + '" height="11"/>';
+      var allowVar = span.isVar !== false && (/^[IVR](_\d+)?$/.test(label.trim()));
+      out += svgText(mx, sy + 3.3, 'lp-svg-span-label', 'middle', svgCircuitLabel(label, allowVar));
+    }
+    return out;
+  }
+
+  function circuitSvg(circuit) {
+    var vb = circuit.viewBox || circuit.viewbox || [230, 126];
+    var vw = Array.isArray(vb) ? num(vb[0], 230) : num(circuit.width || circuit.w, 230);
+    var vh = Array.isArray(vb) ? num(vb[1], 126) : num(circuit.height || circuit.h, 126);
+    var vx = Array.isArray(vb) ? num(vb[2] || 0, 0) : 0;
+    var vy = Array.isArray(vb) ? num(vb[3] || 0, 0) : 0;
+    var s = '<svg class="lp-cw-svg" viewBox="' + r2(vx) + ' ' + r2(vy) + ' ' + r2(vw) + ' ' + r2(vh)
+      + '" role="img" aria-hidden="true">';
+    arr(circuit.wires).forEach(function (w) {
+      if (Array.isArray(w)) {
+        s += '<line class="lp-svg-wire" x1="' + r2(w[0]) + '" y1="' + r2(w[1]) + '" x2="' + r2(w[2]) + '" y2="' + r2(w[3]) + '"/>';
+      } else {
+        s += '<line class="lp-svg-wire" x1="' + r2(pick(w, ['x1', 'fromX'])) + '" y1="' + r2(pick(w, ['y1', 'fromY'])) + '" x2="' + r2(pick(w, ['x2', 'toX'])) + '" y2="' + r2(pick(w, ['y2', 'toY'])) + '"/>';
+      }
+    });
+    // 電圧区間（破線と両矢印）は部品・黒点の背面に描く
+    arr(circuit.spans).forEach(function (sp) { s += cwSpan(sp); });
+    arr(circuit.components).forEach(function (c) { s += cwComponent(c); });
+    arr(circuit.nodes).forEach(function (n) {
+      if (n.dot !== false) {
+        s += '<circle class="lp-svg-node-dot" cx="' + r2(n.x) + '" cy="' + r2(n.y) + '" r="2"/>';
+      }
+      var label = txt(n, ['label', 'name']);
+      if (label) {
+        var o = labelOffset(n.labelPos || 'top', num(n.dx, 5.5), num(n.dy, 5.5));
+        s += svgText(num(n.x, 0) + o.x + num(n.labelDx, 0), num(n.y, 0) + o.y + num(n.labelDy, 0),
+          'lp-svg-node-label', o.anchor, esc(label));
+      }
+    });
+    arr(circuit.arrows).forEach(function (a) { s += cwArrow(a); });
+    arr(circuit.texts).forEach(function (t) {
+      var content = svgCircuitLabel(txt(t, ['text', 'label']), t.isVar !== false);
+      s += svgText(num(t.x, 0), num(t.y, 0), t.cls || 'lp-svg-caption', t.anchor || 'middle', content);
+    });
+    if (circuit.caption) {
+      s += svgText(vx + vw / 2, vy + vh - 3, 'lp-svg-caption', 'middle', svgCircuitLabel(circuit.caption, true));
+    }
+    return s + '</svg>';
+  }
+
+  // オームの法則の円形公式図（V-I-R 図）
+  function virDiagramHtml() {
+    return '<div class="lp-cw-vir" aria-label="オームの法則：電圧V、電流I、抵抗Rの関係">'
+      + '<div class="lp-cw-vir-top"><span class="lp-cw-vir-name">電圧〔V〕</span><span class="lp-cw-vir-box"><var class="lp-var">V</var></span></div>'
+      + '<div class="lp-cw-vir-bot">'
+      + '<div class="lp-cw-vir-cell"><span class="lp-cw-vir-name">電流〔A〕</span><span class="lp-cw-vir-box"><var class="lp-var">I</var></span></div>'
+      + '<div class="lp-cw-vir-cell"><span class="lp-cw-vir-name">抵抗〔Ω〕</span><span class="lp-cw-vir-box"><var class="lp-var">R</var></span></div>'
+      + '</div></div>';
+  }
+
+  function circuitWorksheet(page) {
+    var cols = num(page.columns || page.cols, 1) === 2 ? 2 : 1;
+    var allowVar = page.varLabels === true;
+    var head = '';
+    if (page.lead || page.formulaHint || page.virDiagram) {
+      head = '<div class="lp-cw-head">';
+      if (page.lead) head += '<p class="lp-cw-lead">' + esc(page.lead) + '</p>';
+      if (page.virDiagram) {
+        head += virDiagramHtml();
+      } else if (page.formulaHint) {
+        var hints = Array.isArray(page.formulaHint) ? page.formulaHint : [page.formulaHint];
+        head += '<p class="lp-cw-hint">' + hints.map(function (h) { return esc(h); }).join('　') + '</p>';
+      }
+      head += '</div>';
+    }
+    var problems = arr(page.problems);
+    var defaultBlankCols = cols === 1 ? num(page.blankCols, 3) : 1;
+    var body = problems.map(function (pr) {
+      var blanks = arr(pr.blanks).length ? pr.blanks : arr(pr.circuit && pr.circuit.blanks);
+      var layout = pr.layout || (cols === 2 ? 'side' : 'side');
+      var bCols = num(pr.blankCols, layout === 'stack' ? 2 : defaultBlankCols);
+      var blankHtml = blanks.map(function (b) {
+        if (typeof b === 'string') {
+          return '<div class="lp-cw-blank"><span class="lp-cw-blank-line"></span></div>';
+        }
+        var label = txt(b, ['label', 'name']);
+        var sep = txt(b, ['sep']);
+        var unit = txt(b, ['unit']);
+        var useVar = b.isVar !== undefined ? !!b.isVar : allowVar;
+        return '<div class="lp-cw-blank">'
+          + (label ? '<span class="lp-cw-blank-label">' + htmlCircuitLabel(label, useVar) + '</span>' : '')
+          + (sep ? '<span class="lp-cw-blank-sep">' + esc(sep) + '</span>' : '')
+          + '<span class="lp-cw-blank-line"></span>'
+          + (unit ? '<span class="lp-cw-blank-unit">' + esc(unit) + '</span>' : '')
+          + '</div>';
+      }).join('');
+      var probCls = 'lp-cw-prob lp-cw-prob--' + esc(layout);
+      var blanksStyle = bCols > 1 ? ' style="--lp-bcols:' + esc(bCols) + '"' : '';
+      return '<section class="' + probCls + '">'
+        + '<h3 class="lp-cw-no">' + esc(txt(pr, ['no'])) + '</h3>'
+        + '<div class="lp-cw-fig">' + circuitSvg(pr.circuit || {}) + '</div>'
+        + (blankHtml ? '<div class="lp-cw-blanks"' + blanksStyle + '>' + blankHtml + '</div>' : '')
+        + '</section>';
+    }).join('');
+    return head + '<div class="lp-cw-grid lp-cw-grid--' + cols + '">' + body + '</div>';
+  }
+
+  // ============================================================ 解答シート
+  function answerItemsHtml(items, cols, varLabels) {
+    return '<div class="lp-ans-grid" style="--lp-cols:' + esc(cols) + '">' + items.map(function (it) {
+      var no = txt(it, ['no']);
+      var inner = '';
+      if (Array.isArray(it.answers)) {
+        inner = '<div class="lp-ans-pairs">' + it.answers.map(function (a) {
+          var label = txt(a, ['label', 'name']);
+          var value = pick(a, ['value', 'answer', 'text']);
+          var useVar = a.isVar !== undefined ? !!a.isVar : !!varLabels;
+          return '<div class="lp-ans-row">'
+            + (label ? '<span class="lp-ans-label">' + htmlCircuitLabel(label, useVar) + '</span>' : '')
+            + '<span class="lp-ans-value">' + valHtml(value === undefined ? '' : value, !!a.isFormula) + '</span></div>';
+        }).join('') + '</div>';
+      } else {
+        var prompt = txt(it, ['prompt', 'ja', 'label', 'question', 'text']);
+        var value2 = pick(it, ['value', 'answer', 'en']);
+        inner = (prompt ? '<span class="lp-ans-prompt">' + esc(prompt) + '</span>' : '')
+          + '<span class="lp-ans-value">' + valHtml(value2 === undefined ? '' : value2, !!it.isFormula) + '</span>';
+      }
+      var note = txt(it, ['note']);
+      return '<div class="lp-ans-item">'
+        + (no ? '<span class="lp-ans-no">' + esc(no) + '</span>' : '')
+        + '<div class="lp-ans-main">' + inner
+        + (note ? '<div class="lp-ans-note">' + esc(note) + '</div>' : '')
+        + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function fillRowsHtml(rows, cols, showAnswers) {
+    return '<div class="lp-fill-grid lp-fill-grid--' + esc(cols) + '">' + rows.map(function (it) {
+      var no = txt(it, ['no']);
+      var hint = txt(it, ['hint']);
+      var ans = showAnswers ? txt(it, ['answer', 'value']) : '';
+      var slot = showAnswers
+        ? '<span class="lp-fill-slot lp-fill-slot--filled"><span class="lp-fill-word">' + esc(ans) + '</span></span>'
+        : '<span class="lp-fill-slot"><span class="lp-fill-hint">' + (hint ? '(' + esc(hint) + ')' : '') + '</span></span>';
+      return '<div class="lp-fill-item">'
+        + (no ? '<span class="lp-fill-no">' + esc(no) + '</span>' : '')
+        + '<span class="lp-fill-before">' + esc(txt(it, ['before'])) + '</span>'
+        + slot
+        + '<span class="lp-fill-after">' + esc(txt(it, ['after'])) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function quizTableHtml(section, filled) {
+    var headers = arr(section.headers);
+    var head = headers.length
+      ? '<thead><tr>' + headers.map(function (h) { return '<th scope="col">' + esc(h) + '</th>'; }).join('') + '</tr></thead>' : '';
+    var rows = arr(section.rows).map(function (row) {
+      var cells = arr(row.cells);
+      var tds = cells.map(function (cell) {
+        if (cell && typeof cell === 'object') {
+          if (cell.dash) return '<td class="lp-qt-dash">—</td>';
+          if (!filled && cell.hint) {
+            return '<td class="lp-qt-hintcell"><span class="lp-qt-hint">' + esc(cell.hint) + '</span><span class="lp-qt-blank lp-qt-blank--hint"></span></td>';
+          }
+          var v = txt(cell, ['value', 'answer', 'text']);
+          var k = txt(cell, ['kana']);
+          if (v && k) {
+            return '<td class="lp-qt-anscell"><strong class="lp-qt-answord">' + esc(v) + '</strong><span class="lp-qt-anskana">' + esc(k) + '</span></td>';
+          }
+          return '<td>' + (v ? esc(v) : '<span class="lp-qt-blank"></span>') + '</td>';
+        }
+        if (cell === '—' || cell === '―' || cell === '-') return '<td class="lp-qt-dash">—</td>';
+        return '<td>' + (filled && cell ? esc(cell) : '<span class="lp-qt-blank"></span>') + '</td>';
+      }).join('');
+      return '<tr><th scope="row">' + esc(txt(row, ['label', 'name'])) + '</th>' + tds + '</tr>';
+    }).join('');
+    var compactCls = section.compact ? ' lp-qt-table--compact' : '';
+    return '<table class="lp-qt-table' + compactCls + '">' + head + '<tbody>' + rows + '</tbody></table>';
+  }
+
+  function answerSectionHtml(section) {
+    var title = txt(section, ['title', 'heading']);
+    var out = '<section class="lp-ans-section">'
+      + (title ? '<h3 class="lp-ans-title">' + formatFormulaHtml(title) + '</h3>' : '');
+    var kind = section.kind || '';
+    if (kind === 'table' && Array.isArray(section.rows)) {
+      out += quizTableHtml(section, true);
+    } else if (kind === 'fill' && (section.rows || section.items)) {
+      out += fillRowsHtml(section.rows || section.items, num(section.columns || section.cols, 2), true);
+    } else if (Array.isArray(section.items)) {
+      out += answerItemsHtml(section.items, num(section.columns || section.cols, 2), section.varLabels === true);
+    } else if (Array.isArray(section.rows)) {
+      out += answerItemsHtml(section.rows, num(section.columns || section.cols, 2), section.varLabels === true);
+    }
+    var note = txt(section, ['note']);
+    if (note) out += '<p class="lp-ans-secnote">' + esc(note) + '</p>';
+    return out + '</section>';
+  }
+  function answerSheet(page) {
+    return '<div class="lp-answer-sheet">' + arr(page.sections).map(answerSectionHtml).join('') + '</div>';
+  }
+
+  // ============================================================ 凸レンズ
+  // レンズ作図用の小さな矢じり（viewBox単位が小さいため回路図用とは別サイズ）
+  function lensArrowHead(x, y, dirName, cls) {
+    var pts = { right: [[0, 0], [-0.95, -0.36], [-0.95, 0.36]], left: [[0, 0], [0.95, -0.36], [0.95, 0.36]], down: [[0, 0], [-0.36, -0.95], [0.36, -0.95]], up: [[0, 0], [-0.36, 0.95], [0.36, 0.95]] };
+    var p = pts[dirName] || pts.up;
+    var s = '';
+    for (var i = 0; i < p.length; i++) s += (i ? ' ' : '') + r2(x + p[i][0]) + ',' + r2(y + p[i][1]);
+    return '<polygon class="' + cls + '" points="' + s + '"/>';
+  }
+
+  function lensCaseSvg(cs, isAnswer) {
+    var g = cs.grid || {};
+    var cols = num(g.cols, 26), rows = num(g.rows, 10);
+    var lensX = num(g.lensX, cols / 2), f = num(g.f, 4);
+    var objX = num(g.objX, lensX - 6), objH = num(g.objH, 3);
+    var axisY = rows / 2;
+    var topY = axisY - objH;
+    var s = '<svg class="lp-lens-svg" viewBox="0 0 ' + r2(cols) + ' ' + r2(rows) + '" role="img" aria-hidden="true">';
+    var i;
+    for (i = 1; i < cols; i++) {
+      s += '<line class="lp-lens-gridline" x1="' + i + '" y1="0" x2="' + i + '" y2="' + r2(rows) + '"/>';
+    }
+    for (i = 1; i < rows; i++) {
+      s += '<line class="lp-lens-gridline" x1="0" y1="' + i + '" x2="' + r2(cols) + '" y2="' + i + '"/>';
+    }
+    s += '<line class="lp-lens-axis" x1="0" y1="' + r2(axisY) + '" x2="' + r2(cols) + '" y2="' + r2(axisY) + '"/>';
+    // 凸レンズ（両凸）
+    var lensTop = axisY - rows * 0.42, lensBot = axisY + rows * 0.42, bulge = Math.max(0.7, f * 0.22);
+    s += '<path class="lp-lens-glass" d="M' + r2(lensX) + ' ' + r2(lensTop)
+      + ' Q' + r2(lensX + bulge) + ' ' + r2(axisY) + ' ' + r2(lensX) + ' ' + r2(lensBot)
+      + ' Q' + r2(lensX - bulge) + ' ' + r2(axisY) + ' ' + r2(lensX) + ' ' + r2(lensTop) + ' Z"/>';
+    s += '<line class="lp-lens-center" x1="' + r2(lensX) + '" y1="' + r2(lensTop) + '" x2="' + r2(lensX) + '" y2="' + r2(lensBot) + '"/>';
+    // 焦点 F / 2F
+    [[lensX - f, 'F'], [lensX + f, 'F'], [lensX - 2 * f, '2F'], [lensX + 2 * f, '2F']].forEach(function (fl) {
+      if (fl[0] < 0.2 || fl[0] > cols - 0.2) return;
+      s += '<circle class="lp-lens-focus" cx="' + r2(fl[0]) + '" cy="' + r2(axisY) + '" r="0.22"/>';
+      s += svgText(fl[0], axisY + 0.85, 'lp-svg-label lp-lens-focuslabel', 'middle', esc(fl[1]));
+    });
+    // 物体（太い上向き矢印）
+    s += '<line class="lp-lens-object" x1="' + r2(objX) + '" y1="' + r2(axisY) + '" x2="' + r2(objX) + '" y2="' + r2(topY) + '"/>';
+    s += lensArrowHead(objX, topY, 'up', 'lp-lens-objecthead');
+    if (!isAnswer) return s + '</svg>';
+
+    var a = lensX - objX;
+    function line(cls, x1, y1, x2, y2) {
+      return '<line class="' + cls + '" x1="' + r2(x1) + '" y1="' + r2(y1) + '" x2="' + r2(x2) + '" y2="' + r2(y2) + '"/>';
+    }
+    function ray2(cls, pts) {
+      var d = '';
+      for (var k = 0; k < pts.length; k++) d += (k ? 'L' : 'M') + r2(pts[k][0]) + ' ' + r2(pts[k][1]);
+      return '<path class="' + cls + '" d="' + d + '"/>';
+    }
+    // (x0,y0) から方向 (dx,dy) へ進み描画枠の縁で止まる点
+    function edgePoint(x0, y0, dx, dy) {
+      var t = Infinity, k;
+      if (dx > 0) t = Math.min(t, (cols - 0.4 - x0) / dx);
+      if (dx < 0) t = Math.min(t, (0.4 - x0) / dx);
+      if (dy > 0) t = Math.min(t, (rows - 0.4 - y0) / dy);
+      if (dy < 0) t = Math.min(t, (0.4 - y0) / dy);
+      if (!isFinite(t) || t < 0) t = 0;
+      return [x0 + dx * t, y0 + dy * t];
+    }
+    if (Math.abs(a - f) < 1e-9) {
+      // 焦点上: 2本の光線は平行に進む
+      var e1 = edgePoint(lensX, topY, f, objH);
+      var e2 = edgePoint(lensX, axisY, a, objH);
+      s += ray2('lp-lens-ray', [[objX, topY], [lensX, topY], e1]);
+      s += ray2('lp-lens-ray', [[objX, topY], [lensX, axisY], e2]);
+      s += svgText((lensX + e1[0]) / 2, Math.max(0.8, e1[1] - 0.6), 'lp-lens-note', 'middle', '像はできない');
+    } else {
+      var b = (a * f) / (a - f);
+      var imgX = lensX + b;
+      var imgTipY = axisY + objH * b / a; // b<0 のとき虚像先端はレンズ左上に来る
+      var real = b > 0;
+      if (real) {
+        // 光線1: 光軸に平行 → レンズで屈折 → 右焦点を通って像の先端へ
+        s += ray2('lp-lens-ray', [[objX, topY], [lensX, topY], [imgX, imgTipY], edgePoint(imgX, imgTipY, imgX - lensX, imgTipY - topY)]);
+        // 光線2: レンズの中心を通って直進 → 像の先端へ
+        s += ray2('lp-lens-ray', [[objX, topY], [lensX, axisY], [imgX, imgTipY], edgePoint(imgX, imgTipY, imgX - objX, imgTipY - topY)]);
+        // 光線3: 左焦点を通ってレンズへ → レンズで屈折して光軸に平行に像の先端へ
+        if (lensX - f > objX) {
+          s += ray2('lp-lens-ray lp-lens-ray--thin', [[objX, topY], [lensX - f, axisY], [lensX, imgTipY], [imgX, imgTipY], edgePoint(imgX, imgTipY, 1, 0)]);
+        }
+        // 実像（倒立・太実線）
+        s += '<line class="lp-lens-image" x1="' + r2(imgX) + '" y1="' + r2(axisY) + '" x2="' + r2(imgX) + '" y2="' + r2(imgTipY) + '"/>';
+        s += lensArrowHead(imgX, imgTipY, 'down', 'lp-lens-imagehead');
+        s += svgText(imgX, axisY + (imgTipY > axisY ? -0.55 : 1.05), 'lp-lens-note', 'middle', '実像');
+      } else {
+        // 光線1: 光軸に平行 → レンズで屈折 → 右焦点(lensX+f, axisY)を通って右下へ
+        s += ray2('lp-lens-ray', [[objX, topY], [lensX, topY], edgePoint(lensX, topY, f, objH)]);
+        // 光線2: レンズの中心を通ってそのまま直進
+        s += ray2('lp-lens-ray', [[objX, topY], [lensX, axisY], edgePoint(lensX, axisY, a, objH)]);
+        // 虚像先端へ向かう逆延長の破線（2本の屈折後光線と一直線）
+        s += ray2('lp-lens-ray-ext', [[lensX, topY], [imgX, imgTipY]]);
+        s += ray2('lp-lens-ray-ext', [[objX, topY], [imgX, imgTipY]]);
+        s += '<line class="lp-lens-image lp-lens-image--virtual" x1="' + r2(imgX) + '" y1="' + r2(axisY) + '" x2="' + r2(imgX) + '" y2="' + r2(imgTipY) + '"/>';
+        s += lensArrowHead(imgX, imgTipY, 'up', 'lp-lens-imagehead lp-lens-imagehead--virtual');
+        s += svgText(imgX, Math.max(0.75, imgTipY - 0.5), 'lp-lens-note', 'middle', '虚像');
+      }
+    }
+    return s + '</svg>';
+  }
+  function convexLens(page) {
+    var isAnswer = page.isAnswer === true || page.answer === true;
+    var out = '';
+    if (page.lead) out += '<p class="lp-lens-lead">' + esc(page.lead) + '</p>';
+    out += '<div class="lp-lens-cases">';
+    arr(page.cases).forEach(function (cs, ci) {
+      var prompts = arr(cs.prompts).length ? cs.prompts : arr(cs.blanks || cs.items || cs.questions);
+      var items = prompts.map(function (p) {
+        var label = txt(p, ['label', 'prompt', 'title']);
+        var answer = txt(p, ['answer', 'value']);
+        var unit = txt(p, ['unit']);
+        if (isAnswer) {
+          return '<div class="lp-lens-item"><span class="lp-lens-item-label">' + esc(label) + '</span>'
+            + '<span class="lp-lens-item-line lp-lens-item-line--filled">' + esc(answer) + esc(unit ? ' ' + unit : '') + '</span></div>';
+        }
+        return '<div class="lp-lens-item"><span class="lp-lens-item-label">' + esc(label) + '</span>'
+          + '<span class="lp-lens-item-line"></span>' + (unit ? '<span class="lp-lens-item-unit">' + esc(unit) + '</span>' : '') + '</div>';
+      }).join('');
+      var title = txt(cs, ['title', 'label', 'name']);
+      out += '<section class="lp-lens-case">'
+        + '<div class="lp-lens-left">'
+        + '<h3 class="lp-lens-title">' + esc((ci + 1) + '. ' + title) + '</h3>'
+        + '<div class="lp-lens-items">' + items + '</div>'
+        + (txt(cs, ['note']) ? '<p class="lp-lens-casenote">' + esc(txt(cs, ['note'])) + '</p>' : '')
+        + '</div>'
+        + '<div class="lp-lens-right">' + lensCaseSvg(cs, isAnswer) + '</div>'
+        + '</section>';
+    });
+    return out + '</div>';
+  }
+
+  // ============================================================ 化学まとめ
+  function chemistryGroupTable(rows, gcols, heading, colHeaders, symPct) {
+    var list = arr(rows);
+    var cols = Math.max(1, num(gcols, 2));
+    var sp = num(symPct, 34);
+    var np = Math.round((100 / cols) * (100 - sp) / 100 * 100) / 100;
+    var wp = Math.round((100 / cols) * sp / 100 * 100) / 100;
+    var cg = '<colgroup>';
+    for (var c = 0; c < cols; c++) {
+      cg += '<col style="width:' + np + '%"><col style="width:' + wp + '%">';
+    }
+    cg += '</colgroup>';
+
+    var thead = '<thead>';
+    if (heading) {
+      thead += '<tr class="lp-chem-grphead"><th colspan="' + (cols * 2) + '">' + esc(heading) + '</th></tr>';
+    }
+    if (Array.isArray(colHeaders) && colHeaders.length >= 2) {
+      thead += '<tr class="lp-chem-colhead">';
+      for (var h = 0; h < cols; h++) {
+        var pairCls = h > 0 ? ' class="lp-chem-pairstart"' : '';
+        thead += '<th scope="col"' + pairCls + '>' + esc(colHeaders[0]) + '</th>'
+          + '<th scope="col" class="lp-chem-symhead">' + esc(colHeaders[1]) + '</th>';
+      }
+      thead += '</tr>';
+    }
+    thead += '</thead>';
+
+    var rowCount = Math.ceil(list.length / cols);
+    var tbody = '<tbody>';
+    for (var r = 0; r < rowCount; r++) {
+      tbody += '<tr>';
+      for (var k = 0; k < cols; k++) {
+        var idx = r * cols + k;
+        var pairCls2 = k > 0 ? ' lp-chem-pairstart' : '';
+        if (idx < list.length) {
+          var it = list[idx];
+          var name = typeof it === 'string' ? it : txt(it, ['name', 'label']);
+          var symbol = typeof it === 'string' ? '' : txt(it, ['symbol', 'formula', 'value']);
+          tbody += '<td class="lp-chem-namecell' + pairCls2 + '">' + esc(name) + '</td>'
+            + '<td class="lp-chem-symcell">' + formatFormulaHtml(symbol) + '</td>';
+        } else {
+          tbody += '<td class="lp-chem-empty' + pairCls2 + '"></td><td class="lp-chem-empty"></td>';
+        }
+      }
+      tbody += '</tr>';
+    }
+    tbody += '</tbody>';
+    return '<table class="lp-chem-tbl">' + cg + thead + tbody + '</table>';
+  }
+
+  function chemistrySummary(page) {
+    return '<div class="lp-chem">' + arr(page.sections).map(function (section) {
+      var title = txt(section, ['title', 'heading']);
+      var groups = arr(section.groups);
+      var colHeaders = section.colHeaders || null;
+      var out = '<section class="lp-chem-section">'
+        + (title ? '<h3 class="lp-chem-title">' + esc(title) + '</h3>' : '');
+      if (groups.length) {
+        out += '<div class="lp-chem-groups">' + groups.map(function (g) {
+          var heading = txt(g, ['heading', 'title', 'label']);
+          var rows = g.rows || g.items || [];
+          var gcols = num(g.cols || g.columns, 2);
+          var grpCls = 'lp-chem-group' + (g.fullWidth ? ' lp-chem-group--full' : '');
+          return '<div class="' + grpCls + '">'
+            + chemistryGroupTable(rows, gcols, heading, g.colHeaders || colHeaders, g.symPct || section.symPct)
+            + '</div>';
+        }).join('') + '</div>';
+      } else if (Array.isArray(section.items) || Array.isArray(section.rows)) {
+        var its = section.items || section.rows;
+        out += '<div class="lp-chem-group lp-chem-group--full">'
+          + chemistryGroupTable(its, num(section.columns || section.cols, 3), '', colHeaders, section.symPct)
+          + '</div>';
+      }
+      return out + '</section>';
+    }).join('') + '</div>';
+  }
+
+  // 羽賀の鬼イラスト（人称代名詞の格順「は・が・の・お(を)・に・のもの」覚え方コーナー：シュール板書風）
+  function hagaOniHtml(section) {
+    var caption = txt(section, ['caption']) || '羽賀の鬼';
+    var speech = txt(section, ['speech']) || 'これは俺のものだ！';
+    var svg = '<svg class="lp-oni-svg" viewBox="0 0 280 148" role="img" aria-label="本とペンを抱えて「これは俺のものだ！」と主張する羽賀の鬼">'
+      // ゆる手描き四角吹き出し
+      + '<path class="lp-oni-bubble" d="M138 16 Q198 13 262 17 Q266 38 261 60 Q204 63 152 60 L124 68 L142 54 Q136 36 138 16 Z"/>'
+      + '<text class="lp-oni-speech" x="200" y="43" text-anchor="middle">' + esc(speech) + '</text>'
+      // ゆる細い体（お豆シルエット）
+      + '<path class="lp-oni-face" d="M52 72 Q50 96 54 112 L90 112 Q94 96 92 72 Q72 68 52 72 Z"/>'
+      // ゆる虎柄パンツ
+      + '<path class="lp-oni-pants" d="M53 98 Q72 101 91 98 L90 112 L54 112 Z"/>'
+      + '<path class="lp-oni-line" d="M62 100 L64 111 M74 100 L72 111 M84 100 L86 111"/>'
+      // ちょこん足
+      + '<path class="lp-oni-limb" d="M63 112 L62 122 L56 122 M81 112 L82 122 L88 122"/>'
+      // ちょこん小角2本
+      + '<path class="lp-oni-horn" d="M58 26 L54 12 L64 24 Z"/>'
+      + '<path class="lp-oni-horn" d="M86 26 L90 12 L80 24 Z"/>'
+      // ゆる楕円顔
+      + '<path class="lp-oni-face" d="M47 46 C46 28 58 24 72 24 C86 24 98 28 97 46 C96 64 85 71 72 71 C59 71 48 64 47 46 Z"/>'
+      // ぐるぐる落書き前髪
+      + '<path class="lp-oni-limb" d="M52 30 C54 22 61 23 62 30 C66 21 78 21 82 30 C84 23 91 23 92 30"/>'
+      // 真顔ジト目
+      + '<line class="lp-oni-limb" x1="54" y1="43" x2="66" y2="43"/>'
+      + '<circle class="lp-oni-eye" cx="60" cy="46" r="1.8"/>'
+      + '<line class="lp-oni-limb" x1="78" y1="43" x2="90" y2="43"/>'
+      + '<circle class="lp-oni-eye" cx="84" cy="46" r="1.8"/>'
+      // 無表情な真一文字口＋ちいさな牙1本
+      + '<line class="lp-oni-limb" x1="62" y1="57" x2="82" y2="57"/>'
+      + '<polygon class="lp-oni-fang" points="75,57 79,57 77,61.5"/>'
+      // ガッチリ抱えた本
+      + '<rect class="lp-oni-book" x="57" y="75" width="30" height="26" rx="1.5"/>'
+      + '<line class="lp-oni-line" x1="63" y1="75" x2="63" y2="101"/>'
+      + '<text class="lp-oni-booktext" x="75" y="92" text-anchor="middle">本</text>'
+      // 細長い両腕で本をガード＆右手でペン
+      + '<path class="lp-oni-limb" d="M52 78 Q42 86 58 88"/>'
+      + '<path class="lp-oni-limb" d="M92 78 Q106 82 104 64"/>'
+      + '<g transform="translate(106,50) rotate(16)">'
+      + '<rect class="lp-oni-item" x="-2.6" y="-13" width="5.2" height="24" rx="1"/>'
+      + '<polygon class="lp-oni-item" points="-2.6,-13 2.6,-13 0,-20"/>'
+      + '<polygon class="lp-oni-eye" points="-1,-17.5 1,-17.5 0,-20"/>'
+      + '</g>'
+      + '<circle class="lp-oni-item" cx="104" cy="63" r="3.8"/>'
+      // 鬼の絵の真下に「羽賀の鬼」
+      + '<text class="lp-oni-cap-svg" x="72" y="140" text-anchor="middle">' + esc(caption) + '</text>'
+      + '</svg>';
+
+    var steps = [
+      { key: 'は・が', sub: '羽賀', role: '主格（〜は・〜が）' },
+      { key: 'の', sub: 'の', role: '所有格（〜の）' },
+      { key: 'お(を)・に', sub: '鬼', role: '目的格（〜を・〜に）' },
+      { key: 'のもの', sub: 'のもの', role: '所有代名詞（〜のもの）' }
+    ];
+    var guide = '<div class="lp-oni-guide">'
+      + '<div class="lp-oni-guide-title">覚え方：は・が・の・お(を)・に・のもの</div>'
+      + '<div class="lp-oni-steps">'
+      + steps.map(function (st) {
+        return '<div class="lp-oni-step"><span class="lp-oni-key">' + esc(st.key) + '</span>'
+          + '<span class="lp-oni-sub">（' + esc(st.sub) + '）</span>'
+          + '<span class="lp-oni-arrow">→</span>'
+          + '<span class="lp-oni-role">' + esc(st.role) + '</span></div>';
+      }).join('')
+      + '</div></div>';
+
+    return '<div class="lp-oni-box">'
+      + '<div class="lp-oni-fig">' + svg + '</div>'
+      + guide + '</div>';
+  }
+
+  // ============================================================ 確認テスト
+  function quizSectionHtml(section) {
+    var title = txt(section, ['title', 'heading']);
+    var kind = section.kind || 'grid';
+    if (kind === 'haga-oni') {
+      return '<section class="lp-qs-section lp-qs-section--oni">'
+        + (title ? '<h3 class="lp-qs-title">' + esc(title) + '</h3>' : '')
+        + hagaOniHtml(section)
+        + '</section>';
+    }
+    var out = '<section class="lp-qs-section">'
+      + (title ? '<h3 class="lp-qs-title">' + esc(title) + '</h3>' : '');
+    if (kind === 'table') {
+      out += quizTableHtml(section, false);
+    } else if (kind === 'fill') {
+      out += fillRowsHtml(section.items || section.rows || [], num(section.columns || section.cols, 2), false);
+    } else {
+      var cols = num(section.columns || section.cols, 2);
+      var items = section.items || section.rows || [];
+      out += '<div class="lp-qs-grid" style="--lp-cols:' + esc(cols) + '">' + arr(items).map(function (it) {
+        var no = txt(it, ['no']);
+        var prompt = txt(it, ['prompt', 'ja', 'text', 'label', 'question']);
+        return '<div class="lp-qs-item">'
+          + '<span class="lp-qs-item-head">' + (no ? '<span class="lp-qs-no">' + esc(no) + '</span>' : '')
+          + esc(prompt) + '</span>'
+          + '<span class="lp-qs-line"></span></div>';
+      }).join('') + '</div>';
+    }
+    return out + '</section>';
+  }
+  function quizSheet(page) {
+    var out = '';
+    if (page.lead) out += '<p class="lp-qs-lead">' + esc(page.lead) + '</p>';
+    return out + arr(page.sections).map(quizSectionHtml).join('');
+  }
+
+  // ============================================================ 人称代名詞
+  function pronounGuide(page) {
+    var headers = arr(page.headers);
+    var head = headers.length
+      ? '<thead><tr>' + headers.map(function (h) { return '<th scope="col">' + esc(h) + '</th>'; }).join('') + '</tr></thead>' : '';
+    var prevGroup = null;
+    var rows = arr(page.rows).map(function (row) {
+      var group = txt(row, ['group']);
+      var cls = group && group !== prevGroup ? ' class="lp-pronoun-groupstart"' : '';
+      prevGroup = group || prevGroup;
+      var cells = arr(row.forms).map(function (f) {
+        var kana = txt(f, ['kana']);
+        return '<td><span class="lp-pronoun-top"><strong class="lp-pronoun-word">' + esc(txt(f, ['word', 'value'])) + '</strong>'
+          + (kana ? '<span class="lp-pronoun-kana">' + esc(kana) + '</span>' : '') + '</span>'
+          + '<span class="lp-pronoun-ja">' + esc(txt(f, ['ja', 'label'])) + '</span></td>';
+      }).join('');
+      return '<tr' + cls + '><th scope="row"><span class="lp-pronoun-group">' + esc(group) + '</span>'
+        + esc(txt(row, ['label', 'name'])) + '</th>' + cells + '</tr>';
+    }).join('');
+    var out = '<table class="lp-pronoun-table">' + head + '<tbody>' + rows + '</tbody></table>';
+    if (page.note) out += '<p class="lp-pronoun-note">' + esc(page.note) + '</p>';
+    var pr = page.practice;
+    if (pr) {
+      out += '<section class="lp-pronoun-practice">'
+        + (txt(pr, ['title']) ? '<h3 class="lp-pronoun-practice-title">' + esc(txt(pr, ['title'])) + '</h3>' : '')
+        + fillRowsHtml(pr.items || pr.rows || [], num(pr.cols || pr.columns, 2), false)
+        + '</section>';
+    }
+    return out;
+  }
+
+  // ============================================================ 英語まとめ
+  function englishVocabGuide(page) {
+    var mode = page.mode || 'guide'; // 'guide' | 'quiz' | 'answer'
+    var leadHtml = page.lead ? '<p class="lp-vocab-lead">' + esc(page.lead) + '</p>' : '';
+    var wrapCls = 'lp-vocab' + (mode !== 'guide' ? ' lp-vocab--' + esc(mode) : '');
+    return leadHtml + '<div class="' + wrapCls + '">' + arr(page.sections).map(function (section) {
+      var title = txt(section, ['title', 'heading']);
+      var cols = num(section.cols || section.columns, 3);
+      var items = arr(section.items);
+      return '<section class="lp-vocab-section">'
+        + (title ? '<h3 class="lp-vocab-title">' + esc(title) + '</h3>' : '')
+        + '<div class="lp-vocab-grid" style="--lp-cols:' + esc(cols) + '">'
+        + items.map(function (it) {
+          var ja = txt(it, ['ja', 'jp', 'label', 'name', 'num']);
+          var en = txt(it, ['en', 'word', 'value', 'text']);
+          var sub = txt(it, ['sub']);
+          var tip = txt(it, ['tip', 'note']);
+          var brk = it.newRow ? ' lp-vocab-item--break' : '';
+          if (mode === 'quiz') {
+            return '<div class="lp-vocab-item lp-vocab-item--quiz' + brk + '">'
+              + '<span class="lp-vocab-rowline"><span class="lp-vocab-ja">' + esc(ja) + '</span>'
+              + '<span class="lp-vocab-blank"></span></span></div>';
+          }
+          if (mode === 'answer') {
+            return '<div class="lp-vocab-item lp-vocab-item--ans' + brk + '">'
+              + '<span class="lp-vocab-rowline"><span class="lp-vocab-ja">' + esc(ja) + '</span>'
+              + '<span class="lp-vocab-en lp-ans-value"><strong>' + esc(en) + '</strong></span></span></div>';
+          }
+          return '<div class="lp-vocab-item lp-ev-item' + brk + '">'
+            + '<span class="lp-vocab-rowline lp-ev-rowline"><span class="lp-vocab-ja">' + esc(ja) + '</span>'
+            + '<span class="lp-vocab-en"><strong>' + esc(en) + '</strong>'
+            + (sub ? '<span class="lp-vocab-sub">' + esc(sub) + '</span>' : '')
+            + '</span></span>'
+            + (tip ? '<span class="lp-vocab-tip lp-ev-tip">' + esc(tip) + '</span>' : '')
+            + '</div>';
+        }).join('')
+        + '</div></section>';
+    }).join('') + '</div>';
+  }
+
+  // ============================================================ ローマ字表
+  function romajiCell(cell, isPractice) {
+    if (!cell) return '<td class="lp-romaji-empty"></td>';
+    if (typeof cell === 'string') {
+      return isPractice
+        ? '<td class="lp-romaji-writecell"><span class="lp-romaji-writebox"></span></td>'
+        : '<td><strong class="lp-romaji-main">' + esc(cell) + '</strong></td>';
+    }
+    var kana = txt(cell, ['kana']);
+    if (isPractice) {
+      return '<td class="lp-romaji-writecell"><span class="lp-romaji-kana lp-romaji-kana--prompt">' + esc(kana) + '</span>'
+        + '<span class="lp-romaji-writebox"></span></td>';
+    }
+    var main = txt(cell, ['hepburn', 'main', 'romaji', 'value']);
+    var kunrei = txt(cell, ['kunrei']);
+    return '<td><span class="lp-romaji-kana">' + esc(kana) + '</span>'
+      + '<strong class="lp-romaji-main">' + esc(main) + '</strong>'
+      + (kunrei && kunrei !== main ? '<span class="lp-romaji-kunrei">（' + esc(kunrei) + '）</span>' : '')
+      + '</td>';
+  }
+  function romajiTable(page) {
+    var isPractice = page.mode === 'practice';
+    var vowels = arr(page.vowels);
+    var out = '<div class="lp-romaji' + (isPractice ? ' lp-romaji--practice' : '') + '">';
+    if (page.note) out += '<p class="lp-romaji-note">' + esc(page.note) + '</p>';
+    var head = '<thead><tr><th scope="col" class="lp-romaji-corner"></th>';
+    vowels.forEach(function (v) {
+      head += '<th scope="col"><span class="lp-romaji-vowelkana">' + esc(txt(v, ['kana'])) + '</span>'
+        + (isPractice ? '' : '<span class="lp-romaji-vowelromaji">' + esc(txt(v, ['upper'])) + ' / ' + esc(txt(v, ['lower'])) + '</span>')
+        + '</th>';
+    });
+    if (arr(page.rows).some(function (r) { return arr(r.yoon).length; })) {
+      head += '<th scope="col" colspan="3" class="lp-romaji-yoonhead">拗音</th>';
+    }
+    head += '</tr></thead>';
+    var body = arr(page.rows).map(function (row) {
+      var mainCells = arr(row.main);
+      var cells = '';
+      for (var i = 0; i < 5; i++) cells += romajiCell(mainCells[i] || null, isPractice);
+      var yoon = arr(row.yoon);
+      for (var j = 0; j < 3; j++) {
+        // 拗音の無い行も空セル3つを必ず出力し、右端の外枠を揃える
+        if (yoon[j]) cells += romajiCell(yoon[j], isPractice);
+        else cells += '<td class="lp-romaji-empty"></td>';
+      }
+      return '<tr><th scope="row" class="lp-romaji-rowhead"><span class="lp-romaji-rowkana">'
+        + esc(txt(row, ['label', 'kana'])) + '</span>'
+        + (isPractice ? '' : '<span class="lp-romaji-rowromaji">' + esc(txt(row, ['upper'])) + ' / ' + esc(txt(row, ['lower'])) + '</span>')
+        + '</th>' + cells + '</tr>';
+    }).join('');
+    out += '<table class="lp-romaji-table' + (isPractice ? ' lp-romaji-table--practice' : '') + '">' + head + '<tbody>' + body + '</tbody></table>';
+    var rules = arr(page.rules);
+    if (rules.length) {
+      out += '<div class="lp-romaji-rules">' + rules.map(function (rule) {
+        return '<section class="lp-romaji-rule"><h3 class="lp-romaji-ruletitle">' + esc(txt(rule, ['title']))
+          + '</h3><p class="lp-romaji-ruletext">' + esc(txt(rule, ['text'])) + '</p>'
+          + (txt(rule, ['example']) ? '<p class="lp-romaji-ruleex">' + esc(txt(rule, ['example'])) + '</p>' : '')
+          + '</section>';
+      }).join('') + '</div>';
+    }
+    return out + '</div>';
+  }
+
+  // ============================================================ 都道府県
+  function pathBounds(d) {
+    var nums = String(d || '').match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (var i = 0; i + 1 < nums.length; i += 2) {
+      var x = Number(nums[i]), y = Number(nums[i + 1]);
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    return { minX: minX, minY: minY, maxX: maxX, maxY: maxY };
+  }
+  function japanPrefectures(page, material) {
+    var map = page.map || {};
+    if (!map.prefectures && material && material.map) map = material.map;
+    var prefs = arr(map.prefectures).slice().sort(function (a, b) {
+      return num(a.code || a.no || a.id, 0) - num(b.code || b.no || b.id, 0);
+    });
+    var isAnswer = page.isAnswer === true || page.answer === true;
+    var viewBox = page.viewBox || map.viewBox || '0 0 540 500';
+    var out = '';
+    if (page.lead) out += '<p class="lp-jp-lead">' + esc(page.lead) + '</p>';
+    var svg = '<svg class="lp-jp-map" viewBox="' + esc(viewBox) + '" role="img" aria-hidden="true">';
+    // 引き出し線（下地）
+    prefs.forEach(function (p) {
+      var leader = p.leader;
+      if (Array.isArray(leader) && leader.length >= 2) {
+        svg += '<line class="lp-jp-leader" x1="' + r2(leader[0]) + '" y1="' + r2(leader[1]) + '" x2="' + r2(p.labelX) + '" y2="' + r2(p.labelY) + '"/>';
+      } else if (leader && typeof leader === 'object') {
+        var lx = pick(leader, ['x1', 'x', 'fromX']), ly = pick(leader, ['y1', 'y', 'fromY']);
+        var tx = pick(leader, ['x2', 'labelX']), ty = pick(leader, ['y2', 'labelY']);
+        svg += '<line class="lp-jp-leader" x1="' + r2(lx) + '" y1="' + r2(ly) + '" x2="' + r2(tx === undefined ? p.labelX : tx) + '" y2="' + r2(ty === undefined ? p.labelY : ty) + '"/>';
+      }
+    });
+    prefs.forEach(function (p) {
+      svg += '<path class="lp-jp-pref" d="' + esc(txt(p, ['d', 'path'])) + '"/>';
+    });
+    var inset = map.insetBox || page.insetBox;
+    if (inset) {
+      svg += '<rect class="lp-jp-inset" x="' + r2(inset.x) + '" y="' + r2(inset.y) + '" width="' + r2(inset.w) + '" height="' + r2(inset.h) + '"/>';
+      // 問題ページでは都道府県名のネタバレになるためインセットの県名ラベルは解答ページのみ表示する
+      if (isAnswer && inset.label) svg += svgText(num(inset.x, 0) + num(inset.w, 0) / 2, num(inset.y, 0) + 10, 'lp-jp-insetlabel', 'middle', esc(inset.label));
+    }
+    prefs.forEach(function (p) {
+      if (p.insetBox) {
+        var ib = p.insetBox;
+        svg += '<rect class="lp-jp-inset" x="' + r2(ib.x) + '" y="' + r2(ib.y) + '" width="' + r2(ib.w) + '" height="' + r2(ib.h) + '"/>';
+      }
+      var no = txt(p, ['code', 'no', 'id']);
+      var lx = num(p.labelX, NaN), ly = num(p.labelY, NaN);
+      if (!isFinite(lx)) {
+        var b = pathBounds(p.d), lp = (p.label && typeof p.label === 'object') ? p.label : {};
+        lx = num(pick(p, ['labelX']) !== undefined ? p.labelX : lp.x, (b.minX + b.maxX) / 2);
+        ly = num(pick(p, ['labelY']) !== undefined ? p.labelY : lp.y, (b.minY + b.maxY) / 2);
+      }
+      if (no) svg += svgText(lx, ly, 'lp-jp-label', 'middle', esc(no));
+    });
+    svg += '</svg>';
+    // 解答欄は地方単位で列をまたがないよう縦3列へ振り分ける（47都道府県では 14 / 16 / 17）
+    var hasRegion = prefs.some(function (p) { return !!txt(p, ['region']); });
+    var cols = [[], [], []];
+    if (hasRegion) {
+      var groups = [];
+      prefs.forEach(function (p) {
+        var reg = txt(p, ['region']);
+        var last = groups[groups.length - 1];
+        if (!last || last.region !== reg) groups.push({ region: reg, items: [p] });
+        else last.items.push(p);
+      });
+      var target = Math.ceil(prefs.length / 3);
+      var colIdx = 0;
+      groups.forEach(function (g, gi) {
+        if (colIdx < 2 && cols[colIdx].length > 0) {
+          var remainingGroups = groups.length - gi;
+          var remainingCols = 3 - colIdx;
+          if (remainingGroups <= remainingCols - 1 || cols[colIdx].length + g.items.length > target + 1) {
+            colIdx += 1;
+          }
+        }
+        g.items.forEach(function (item, ii) {
+          // 列内の先頭行には余白を入れず、同一列内で新しい地方が始まる先頭行のみ余白区切りを付ける
+          var isNew = ii === 0 && cols[colIdx].length > 0;
+          cols[colIdx].push({ pref: item, newRegion: isNew });
+        });
+      });
+    } else {
+      var rowsPerCol = Math.max(1, Math.ceil(prefs.length / 3));
+      prefs.forEach(function (p, i) {
+        var ci = Math.min(2, Math.floor(i / rowsPerCol));
+        cols[ci].push({ pref: p, newRegion: false });
+      });
+    }
+    var colHtml = cols.map(function (col) {
+      var itemsHtml = col.map(function (entry) {
+        var p = entry.pref;
+        var no = txt(p, ['code', 'no', 'id']);
+        var cls = (entry.newRegion ? ' lp-jp-ans--newregion' : '') + (isAnswer ? ' lp-jp-ans--solved' : '');
+        var nameHtml;
+        if (isAnswer) {
+          var kana = txt(p, ['kana', 'reading', 'furigana']);
+          nameHtml = '<span class="lp-jp-name">'
+            + (kana
+              ? '<ruby class="lp-jp-ruby">' + esc(txt(p, ['name'])) + '<rt>' + esc(kana) + '</rt></ruby>'
+              : '<span>' + esc(txt(p, ['name'])) + '</span>')
+            + '</span>';
+        } else {
+          nameHtml = '<span class="lp-jp-blank"></span>';
+        }
+        return '<div class="lp-jp-ans' + cls + '"><span class="lp-jp-no">' + esc(no) + '</span>' + nameHtml + '</div>';
+      }).join('');
+      return '<div class="lp-jp-col">' + itemsHtml + '</div>';
+    }).join('');
+    return out + '<div class="lp-jp-layout"><div class="lp-jp-mapwrap">' + svg + '</div>'
+      + '<div class="lp-jp-answers">' + colHtml + '</div></div>';
+  }
+
+  // ============================================================ 振り分け
+  function renderPageBody(page, material) {
+    if (!page) return '';
+    switch (page.kind) {
+      case 'circuit-worksheet': return circuitWorksheet(page);
+      case 'answer-sheet': return answerSheet(page);
+      case 'convex-lens': return convexLens(page);
+      case 'chemistry-summary': return chemistrySummary(page);
+      case 'quiz-sheet': return quizSheet(page);
+      case 'pronoun-guide': return pronounGuide(page);
+      case 'english-vocab-guide': return englishVocabGuide(page);
+      case 'romaji-table': return romajiTable(page);
+      case 'japan-prefectures': return japanPrefectures(page, material);
+      default: return '';
+    }
+  }
+
+  return {
+    renderPageBody: renderPageBody,
+    formatFormulaHtml: formatFormulaHtml,
+    esc: esc,
+    circuitWorksheet: circuitWorksheet,
+    answerSheet: answerSheet,
+    convexLens: convexLens,
+    chemistrySummary: chemistrySummary,
+    quizSheet: quizSheet,
+    pronounGuide: pronounGuide,
+    englishVocabGuide: englishVocabGuide,
+    romajiTable: romajiTable,
+    japanPrefectures: japanPrefectures
+  };
+});

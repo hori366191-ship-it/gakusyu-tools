@@ -680,6 +680,12 @@ export function createClassroomGateway(env, deps = {}) {
           400,
         );
       }
+      if (body.duplex !== undefined && typeof body.duplex !== 'boolean') {
+        return jsonResponse(
+          { ok: false, error: 'duplex must be a boolean', code: 'bad_request', rid, request_id: requestId },
+          400,
+        );
+      }
       payload = {
         token: pdfdropToken,
         id_token: session.idToken,
@@ -689,6 +695,7 @@ export function createClassroomGateway(env, deps = {}) {
         b64,
         parent_origin: FIXED_PARENT_ORIGIN,
       };
+      if (body.duplex === true) payload.duplex = true;
       extendOperation = 'classroom-print';
     } else if (route === 'generate') {
       const picked = pickSettings(body.settings);

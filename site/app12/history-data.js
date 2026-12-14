@@ -15,6 +15,7 @@
     "slug": "history-chronology",
     "title": "中学歴史年表",
     "note": "この語呂合わせは厳しいのでは？と思ったら、遠慮なくいってね！",
+    "duplex": true,
     "pages": [
       {
         "id": "history-1",

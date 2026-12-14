@@ -3535,3 +3535,47 @@ test('pdfdrop: 復旧メタデータは request_id / size の完全一致のみ�
     else assert.equal(res.code, 'pending_unknown', cse.label);
   }
 });
+
+test('site-pdfdrop: duplex=true saves to DROP_DUPLEX_FOLDER_ID, fails closed when unconfigured, and isolates poll/conflict', () => {
+  // 1. DROP_DUPLEX_FOLDER_ID 未設定時は片面フォルダへフォールバックせず拒否（fail closed）
+  const rtUnconf = setupPdfdrop();
+  rtUnconf.props.set('DROP_FOLDER_ID', rtUnconf.drive.ensureFolder('受信PDF'));
+  const unconfRes = JSON.parse(/var m=(\{.*?\});/.exec(rtUnconf.postForm(pdfBody(rtUnconf, { duplex: true })).text)[1]).payload;
+  assert.equal(unconfRes.ok, false);
+  assert.equal(unconfRes.code, 'duplex_not_configured');
+  assert.equal(pdfFileCount(rtUnconf), 0, '未設定時は片面フォルダへも保存しない');
+  const unconfPoll = JSON.parse(rtUnconf.get({ poll: 'sample.pdf', token: rtUnconf.props.get('DROP_TOKEN'), duplex: '1' }).text);
+  assert.equal(unconfPoll.found, false);
+  assert.equal(unconfPoll.error, 'duplex folder not configured');
+  assert.ok(rtUnconf.get({}).text.includes('duplex     : not configured'), 'health に duplex not configured が出る');
+
+  // 2. DROP_DUPLEX_FOLDER_ID 設定済み時は両面フォルダへ保存し、片面フォルダへは入れない
+  const rt = setupPdfdrop();
+  const simplexId = rt.drive.ensureFolder('受信PDF');
+  const duplexId = rt.drive.ensureFolder('両面受信PDF');
+  rt.props.set('DROP_FOLDER_ID', simplexId);
+  rt.props.set('DROP_DUPLEX_FOLDER_ID', duplexId);
+  assert.ok(rt.get({}).text.includes('duplex     : ready'), 'health に duplex ready が出る');
+
+  const reqId = rid('dup');
+  const saved = JSON.parse(/var m=(\{.*?\});/.exec(rt.postForm(pdfBody(rt, { request_id: reqId, name: 'duplex.pdf', duplex: true })).text)[1]).payload;
+  assert.equal(saved.ok, true);
+  assert.equal(rt.drive.activeFiles().filter((f) => f.folderId === duplexId).length, 1, '両面フォルダへ保存される');
+  assert.equal(rt.drive.activeFiles().filter((f) => f.folderId === simplexId).length, 0, '片面フォルダへは保存されない');
+
+  // 3. poll は duplex=1 のとき両面フォルダのみ、省略時は片面フォルダのみを見る
+  const pollDuplex = JSON.parse(rt.get({ poll: 'duplex.pdf', token: rt.props.get('DROP_TOKEN'), duplex: '1' }).text);
+  assert.equal(pollDuplex.found, true, 'duplex=1 で両面フォルダのファイルが見つかる');
+  const pollSimplex = JSON.parse(rt.get({ poll: 'duplex.pdf', token: rt.props.get('DROP_TOKEN') }).text);
+  assert.equal(pollSimplex.found, false, '片面pollでは両面フォルダのファイルを見つけない');
+
+  // 4. 同じ request_id で片面へすり替えると conflict になる
+  const conflict = JSON.parse(/var m=(\{.*?\});/.exec(rt.postForm(pdfBody(rt, { request_id: reqId, name: 'duplex.pdf' })).text)[1]).payload;
+  assert.equal(conflict.ok, false);
+  assert.equal(conflict.code, 'request_id_conflict');
+
+  // 5. 非 boolean の duplex は拒否する
+  const badDup = JSON.parse(/var m=(\{.*?\});/.exec(rt.postForm(pdfBody(rt, { request_id: rid('bdup'), duplex: 'yes' })).text)[1]).payload;
+  assert.equal(badDup.ok, false);
+  assert.equal(badDup.code, 'bad_duplex');
+});

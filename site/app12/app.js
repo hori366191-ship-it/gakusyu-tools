@@ -390,10 +390,31 @@
     return '<div class="lp-hc-grid">' + columns.map(historyColumnHtml).join('') + '</div>';
   }
 
-  function pageBodyHtml(page) {
+  // 追加教材レンダラー（renderers.js）。ブラウザでは window 経由、
+  // Nodeでは require 経由でも解決できるようにする。無ければ null。
+  var cachedRenderers = null;
+  var renderersTried = false;
+  function getRenderers() {
+    var w = win();
+    if (w && w.GakusyuPrintRenderers) return w.GakusyuPrintRenderers;
+    if (typeof self !== 'undefined' && self.GakusyuPrintRenderers) return self.GakusyuPrintRenderers;
+    if (cachedRenderers) return cachedRenderers;
+    if (renderersTried) return null;
+    renderersTried = true;
+    if (typeof require === 'function') {
+      try { cachedRenderers = require('./renderers.js'); } catch (e) { cachedRenderers = null; }
+    }
+    return cachedRenderers;
+  }
+
+  function pageBodyHtml(page, material) {
     if (page.kind === 'tense-table') return tenseTableHtml(page);
     if (page.kind === 'irregular-verbs') return irregularTablesHtml(page);
     if (page.kind === 'history-chronology') return historyColumnsHtml(page);
+    var renderers = getRenderers();
+    if (renderers && typeof renderers.renderPageBody === 'function') {
+      try { return renderers.renderPageBody(page, material) || ''; } catch (e) { return ''; }
+    }
     return '';
   }
 
@@ -405,6 +426,7 @@
       + (history ? ' lp-sheet--history' : '') + '" data-page="' + no + '"'
       + ' data-material="' + esc(material.id) + '"'
       + (landscape ? ' data-orientation="landscape"' : '')
+      + (page.answer === true ? ' data-answer="1"' : '')
       + ' aria-label="' + esc(material.title + ' ' + no + 'ページ目') + '">'
       + '<div class="lp-sheet__head">'
       + '<h2 class="lp-sheet__title">' + esc(material.title) + '</h2>'
@@ -414,7 +436,7 @@
       + (page.kind === 'tense-table' ? legendHtml() : '')
       + (page.kind === 'irregular-verbs' && index === 0 ? irregularLegendHtml(material) : '')
       + (history && index === 0 && material.note ? '<p class="lp-hc-note">' + esc(material.note) + '</p>' : '')
-      + pageBodyHtml(page) + '</div>'
+      + pageBodyHtml(page, material) + '</div>'
       + '<footer class="lp-sheet__foot"><span>' + esc(material.title) + '</span>'
       + '<span>' + no + ' / ' + total + '</span></footer>'
       + '</article>';
@@ -456,12 +478,55 @@
     return null;
   }
 
+  // 教科（subject）の解決: 明示設定があればそれを使い、無ければ既存教材IDから既定値を補う。
+  var SUBJECT_DEFAULTS = { 'tense-notes': 'english', 'irregular-verbs': 'english', 'history-chronology': 'social' };
+  var SUBJECT_LABELS = { english: '英語', science: '理科', social: '社会', basic: '基礎' };
+  var SUBJECT_ORDER = ['english', 'science', 'social', 'basic'];
+  function subjectOf(material) {
+    if (!material) return '';
+    if (material.subject) return String(material.subject);
+    return SUBJECT_DEFAULTS[material.id] || '';
+  }
+  function withSubject(material) {
+    if (!material || material.subject) return material;
+    var subject = SUBJECT_DEFAULTS[material.id];
+    if (!subject) return material;
+    var copy = {};
+    for (var key in material) {
+      if (Object.prototype.hasOwnProperty.call(material, key)) copy[key] = material[key];
+    }
+    copy.subject = subject;
+    return copy;
+  }
+  function subjectsOf(materials) {
+    var found = [];
+    (materials || []).forEach(function (m) {
+      var s = subjectOf(m);
+      if (s && found.indexOf(s) < 0) found.push(s);
+    });
+    found.sort(function (a, b) {
+      var ai = SUBJECT_ORDER.indexOf(a), bi = SUBJECT_ORDER.indexOf(b);
+      if (ai < 0) ai = SUBJECT_ORDER.length;
+      if (bi < 0) bi = SUBJECT_ORDER.length;
+      return ai !== bi ? ai - bi : (a < b ? -1 : 1);
+    });
+    return found;
+  }
+
   function appMarkup(materials) {
+    var subjects = subjectsOf(materials);
+    var defaultSubject = subjects.length >= 2 ? subjects[0] : 'all';
+    var filterPills = subjects.map(function (s, si) {
+      return '<button type="button" class="lp-filter" data-lp-filter="' + esc(s) + '" aria-pressed="' + (si === 0 ? 'true' : 'false') + '">'
+        + esc(SUBJECT_LABELS[s] || s) + '</button>';
+    }).join('');
+    var filters = '<div class="lp-filters no-print" data-lp-filters' + (subjects.length >= 2 ? '' : ' hidden') + '>' + filterPills + '</div>';
     var tabs = materials.map(function (m, i) {
       var id = safeId(m.id);
-      return '<button type="button" class="lp-tab" role="tab" id="lp-tab-' + id + '"'
+      var hidden = defaultSubject !== 'all' && subjectOf(m) !== defaultSubject;
+      return '<button type="button" class="lp-tab" role="tab" id="lp-tab-' + id + '" data-lp-subject="' + esc(subjectOf(m)) + '"'
         + ' aria-controls="lp-panel-' + id + '" aria-selected="' + (i === 0 ? 'true' : 'false') + '"'
-        + ' tabindex="' + (i === 0 ? '0' : '-1') + '">' + esc(m.title) + '</button>';
+        + ' tabindex="' + (i === 0 ? '0' : '-1') + '"' + (hidden ? ' hidden' : '') + '>' + esc(m.title) + '</button>';
     }).join('');
     var panels = materials.map(function (m, i) {
       var id = safeId(m.id);
@@ -469,10 +534,11 @@
         + ' aria-labelledby="lp-tab-' + id + '" tabindex="0"' + (i === 0 ? '' : ' hidden') + '>'
         + materialHtml(m) + '</section>';
     }).join('');
-    return '<div class="lp-tabs no-print" role="tablist" aria-label="教材の切り替え">' + tabs + '</div>'
+    return filters + '<div class="lp-tabs no-print" role="tablist" aria-label="教材の切り替え">' + tabs + '</div>'
       + '<div class="lp-toolbar no-print">'
       + '<button type="button" class="lp-btn lp-btn--primary" data-lp-print>印刷する</button>'
       + '<button type="button" class="lp-btn lp-btn--send" data-lp-classroom hidden>教室タブレットで印刷</button>'
+      + '<label class="lp-toggle" data-lp-answer-wrap hidden><input type="checkbox" data-lp-answer checked><span>解答ページを含める</span></label>'
       + '<p class="lp-status" data-lp-status role="status" aria-live="polite"></p>'
       + '</div>'
       + '<div class="lp-paper-wrap" data-lp-paper>' + panels + '</div>';
@@ -539,12 +605,37 @@
     var pageH = landscape ? 210 : 297;
     var finished = false;
     var timer = null;
-    var zooms = list.map(function (el) {
-      try { return el.style.zoom || ''; } catch (e) { return ''; }
+    var saved = list.map(function (el) {
+      var st = { zoom: '', transform: '', transformOrigin: '', stage: null, stageWidth: '', stageHeight: '' };
+      try {
+        if (el && el.style) {
+          st.zoom = el.style.zoom || '';
+          st.transform = el.style.transform || '';
+          st.transformOrigin = el.style.transformOrigin || '';
+        }
+        var parent = el && el.parentNode;
+        if (parent && parent.style && parent.classList && typeof parent.classList.contains === 'function'
+            && parent.classList.contains('lp-sheet-stage')) {
+          st.stage = parent;
+          st.stageWidth = parent.style.width || '';
+          st.stageHeight = parent.style.height || '';
+        }
+      } catch (e) {}
+      return st;
     });
     function restore() {
       list.forEach(function (el, i) {
-        try { el.style.zoom = zooms[i]; } catch (e) {}
+        try {
+          el.style.zoom = saved[i].zoom;
+          el.style.transform = saved[i].transform;
+          el.style.transformOrigin = saved[i].transformOrigin;
+        } catch (e) {}
+        try {
+          if (saved[i].stage) {
+            saved[i].stage.style.width = saved[i].stageWidth;
+            saved[i].stage.style.height = saved[i].stageHeight;
+          }
+        } catch (e) {}
       });
     }
     function finish(err, pdf) {
@@ -560,7 +651,19 @@
       if (finished) return;
       if (err) { finish(err); return; }
       if (!libsReady()) { finish(new Error('PDFライブラリを読み込めませんでした')); return; }
-      for (var i = 0; i < list.length; i++) list[i].style.zoom = 1;
+      for (var i = 0; i < list.length; i++) {
+        list[i].style.zoom = 1;
+        try {
+          list[i].style.transform = '';
+          list[i].style.transformOrigin = '';
+          var stageEl = list[i].parentNode;
+          if (stageEl && stageEl.style && stageEl.classList && typeof stageEl.classList.contains === 'function'
+              && stageEl.classList.contains('lp-sheet-stage')) {
+            stageEl.style.width = '';
+            stageEl.style.height = '';
+          }
+        } catch (e) {}
+      }
       var pdf;
       try {
         pdf = new w.jspdf.jsPDF({ orientation: jsPdfOrientation, unit: 'mm', format: 'a4' });
@@ -677,6 +780,7 @@
       if (typeof requestId === 'function') { cb = requestId; requestId = ''; }
       sendOpts = sendOpts || {};
       var expectToken = typeof sendOpts.expectToken === 'string' ? sendOpts.expectToken : '';
+      var isDuplex = sendOpts.duplex === true;
       if (!T) { cb({ ok: false, error: '通信ヘルパーが読み込まれていません' }); return; }
       if (!requestId) requestId = T.newRequestId();
       if (!T.isRequestId(requestId)) { cb({ ok: false, error: '内部エラー: request_id が不正です' }); return; }
@@ -719,6 +823,7 @@
       }
       function buildPayload() {
         var payload = { token: token, name: name, b64: b64, request_id: requestId };
+        if (isDuplex) payload.duplex = true;
         var idt = getIdToken();
         if (idt) payload.id_token = idt;
         return payload;
@@ -734,6 +839,7 @@
         var ctx = (sendOpts.context !== undefined) ? sendOpts.context : probeContext;
         if (ctx !== undefined && ctx !== null) opts.context = ctx;
         var payload = { b64: b64, name: name, request_id: requestId };
+        if (isDuplex) payload.duplex = true;
         var promise = null;
         onStatus('送信中…');
         try { promise = gw.mutate('print', payload, opts); } catch (e) { promise = null; }
@@ -869,7 +975,7 @@
         next();
       }
       function pollUrl(base) {
-        return base + '?poll=' + encodeURIComponent(name) + '&token=' + encodeURIComponent(token);
+        return base + '?poll=' + encodeURIComponent(name) + '&token=' + encodeURIComponent(token) + (isDuplex ? '&duplex=1' : '');
       }
       function scheduleNext(delay) {
         if (done) return;
@@ -1001,17 +1107,23 @@
   function readData() {
     var w = win();
     var data = (w && w.GakusyuPrintMaterials) || { materials: [] };
-    var history = w && w.GakusyuPrintHistoryMaterial;
-    if (!history || data.fixture || !Array.isArray(data.materials)) return data;
-    var i;
-    for (i = 0; i < data.materials.length; i++) {
-      if (data.materials[i] && data.materials[i].id === history.id) return data;
+    if (data.fixture || !Array.isArray(data.materials)) return data;
+    var list = data.materials.slice();
+    var seen = {};
+    list.forEach(function (m) { if (m && m.id) seen[m.id] = true; });
+    function append(material) {
+      if (!material || !material.id || seen[material.id]) return;
+      seen[material.id] = true;
+      list.push(material);
     }
+    append(w && w.GakusyuPrintHistoryMaterial);
+    var extra = w && w.GakusyuPrintExtraMaterials;
+    if (Array.isArray(extra)) extra.forEach(append);
     var merged = {};
     for (var key in data) {
       if (Object.prototype.hasOwnProperty.call(data, key)) merged[key] = data[key];
     }
-    merged.materials = data.materials.concat([history]);
+    merged.materials = list.map(withSubject);
     return merged;
   }
 
@@ -1061,31 +1173,150 @@
 
     host.innerHTML = appMarkup(materials);
 
+    // 縦長画面での縮小は zoom ではなく transform に寄せるため、各紙面をステージで包む。
+    // （紙面HTML自体は変えない。ステージが縮小後の実サイズを保持する）
+    Array.prototype.slice.call(host.querySelectorAll('.lp-sheet')).forEach(function (sheet) {
+      var parent = sheet.parentNode;
+      if (!parent || !parent.insertBefore) return;
+      if (parent.classList && typeof parent.classList.contains === 'function'
+          && parent.classList.contains('lp-sheet-stage')) return;
+      var stage = doc.createElement('div');
+      stage.className = 'lp-sheet-stage';
+      parent.insertBefore(stage, sheet);
+      stage.appendChild(sheet);
+    });
+
     var tabs = Array.prototype.slice.call(host.querySelectorAll('[role="tab"]'));
     var panels = Array.prototype.slice.call(host.querySelectorAll('[role="tabpanel"]'));
     var paperWrap = host.querySelector('[data-lp-paper]');
     var printBtn = host.querySelector('[data-lp-print]');
     var classroomBtn = host.querySelector('[data-lp-classroom]');
     var statusEl = host.querySelector('[data-lp-status]');
+    var filterWrap = host.querySelector('[data-lp-filters]');
+    var filterPills = filterWrap ? Array.prototype.slice.call(filterWrap.querySelectorAll('[data-lp-filter]')) : [];
+    var answerWrap = host.querySelector('[data-lp-answer-wrap]');
+    var answerToggle = host.querySelector('[data-lp-answer]');
     var activeIndex = 0;
+    var activeFilter = 'all';
 
     function setStatus(msg) { if (statusEl) statusEl.textContent = msg || ''; }
 
-    function sheetsOf(index) {
-      var panel = panels[index];
-      return panel ? Array.prototype.slice.call(panel.querySelectorAll('.lp-sheet')) : [];
+    function stageOf(sheet) {
+      var parent = sheet && sheet.parentNode;
+      return (parent && parent.classList && typeof parent.classList.contains === 'function'
+        && parent.classList.contains('lp-sheet-stage')) ? parent : null;
     }
 
-    function fitSheets() {
+    function sheetsOf(index) {
+      var panel = panels[index];
+      if (!panel) return [];
+      // 解答ページが非表示（解答トグルOFF）のときは印刷・PDF対象から外す。
+      // 解答ページの無い教材は全シートが表示中のため従来どおり全ページを返す。
+      return Array.prototype.slice.call(panel.querySelectorAll('.lp-sheet')).filter(function (sheet) {
+        return !sheet.hidden;
+      });
+    }
+
+    var lastFitAvail = -1;
+    var prevFitAvail = -1;
+    var fitRaf = 0;
+
+    function fitSheets(force) {
       if (!paperWrap) return;
       var avail = paperWrap.clientWidth - 8;
-      // 紙面の向きに応じた基準幅（縦210mm / 横297mm）で画面表示だけを縮小する
+      // 縦スクロールバー出没による幅の往復振動を防ぐ（直前2値の往復時は小さい幅へ収束）
+      if (!force && avail === lastFitAvail) return;
+      if (!force && avail === prevFitAvail && lastFitAvail > 0 && Math.abs(avail - lastFitAvail) <= 24) {
+        avail = Math.min(avail, lastFitAvail);
+        if (avail === lastFitAvail) return;
+      }
+      prevFitAvail = lastFitAvail;
+      lastFitAvail = avail;
+      // 紙面の向きに応じた基準幅（縦210mm / 横297mm）で画面表示だけを縮小する。
+      // zoom は使わず transform: scale() にし、ステージ側に縮小後の実寸を持たせる。
       sheetsOf(activeIndex).forEach(function (sheet) {
-        var landscape = sheet.getAttribute('data-orientation') === 'landscape';
+        var landscape = sheet.getAttribute && sheet.getAttribute('data-orientation') === 'landscape';
         var base = (landscape ? 297 : 210) * 96 / 25.4;
-        var zoom = avail > 0 ? Math.min(1, avail / base) : 1;
-        sheet.style.zoom = zoom < 1 ? String(Math.round(zoom * 1000) / 1000) : '';
+        var baseH = (landscape ? 210 : 297) * 96 / 25.4;
+        var scale = avail > 0 ? Math.min(1, avail / base) : 1;
+        var stage = stageOf(sheet);
+        if (scale < 1) {
+          var s = String(Math.round(scale * 1000) / 1000);
+          sheet.style.zoom = '';
+          sheet.style.transform = 'scale(' + s + ')';
+          sheet.style.transformOrigin = 'top left';
+          if (stage) {
+            stage.style.width = Math.round(base * scale) + 'px';
+            stage.style.height = Math.round(baseH * scale) + 'px';
+          }
+        } else {
+          sheet.style.zoom = '';
+          sheet.style.transform = '';
+          sheet.style.transformOrigin = '';
+          if (stage) { stage.style.width = ''; stage.style.height = ''; }
+        }
       });
+    }
+
+    function scheduleFit() {
+      if (fitRaf) return;
+      if (w && typeof w.requestAnimationFrame === 'function') {
+        fitRaf = w.requestAnimationFrame(function () { fitRaf = 0; fitSheets(false); });
+      } else {
+        fitSheets(false);
+      }
+    }
+
+    // 解答ページ表示の切替・ページ番号の再採番・印刷時の最終シート印付け
+    function refreshAnswerVisibility() {
+      var showAnswers = !!(answerToggle && answerToggle.checked);
+      panels.forEach(function (panel) {
+        var visible = [];
+        Array.prototype.slice.call(panel.querySelectorAll('.lp-sheet')).forEach(function (sheet) {
+          var isAnswer = sheet.getAttribute && sheet.getAttribute('data-answer') === '1';
+          var stage = stageOf(sheet);
+          var shown = !isAnswer || showAnswers;
+          sheet.hidden = !shown;
+          if (stage) stage.hidden = !shown;
+          if (sheet.removeAttribute) sheet.removeAttribute('data-lp-last');
+          if (stage && stage.removeAttribute) stage.removeAttribute('data-lp-last');
+          if (shown) visible.push(sheet);
+        });
+        visible.forEach(function (sheet, i) {
+          var foot = sheet.querySelector && sheet.querySelector('.lp-sheet__foot');
+          var pageno = foot && foot.lastElementChild;
+          if (pageno) pageno.textContent = (i + 1) + ' / ' + visible.length;
+        });
+        if (visible.length) {
+          var last = visible[visible.length - 1];
+          if (last.setAttribute) last.setAttribute('data-lp-last', '1');
+          var lastStage = stageOf(last);
+          if (lastStage && lastStage.setAttribute) lastStage.setAttribute('data-lp-last', '1');
+        }
+      });
+      var activePanel = panels[activeIndex];
+      var hasAnswers = !!(activePanel && activePanel.querySelector && activePanel.querySelector('[data-answer="1"]'));
+      if (answerWrap) answerWrap.hidden = !hasAnswers;
+    }
+
+    // 教科フィルタ: 対象外タブを隠し、表示中の先頭タブへ寄せる
+    function tabVisible(i) {
+      return activeFilter === 'all' || subjectOf(materials[i]) === activeFilter;
+    }
+    function visibleTabIndexes() {
+      var out = [];
+      tabs.forEach(function (tab, i) { if (tabVisible(i)) out.push(i); });
+      return out;
+    }
+    function applyFilter(filter) {
+      activeFilter = filter || 'all';
+      filterPills.forEach(function (pill) {
+        var on = pill.getAttribute('data-lp-filter') === activeFilter;
+        pill.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      tabs.forEach(function (tab, i) { tab.hidden = !tabVisible(i); });
+      var visible = visibleTabIndexes();
+      if (visible.length && visible.indexOf(activeIndex) < 0) activate(visible[0], false);
     }
 
     function activate(index, focusTab) {
@@ -1097,8 +1328,14 @@
         tab.setAttribute('tabindex', on ? '0' : '-1');
       });
       panels.forEach(function (panel, i) { panel.hidden = i !== index; });
+      if (classroomBtn) {
+        classroomBtn.textContent = (materials[index] && materials[index].duplex === true)
+          ? '教室タブレットで印刷（両面）'
+          : '教室タブレットで印刷';
+      }
       setPrintPageSize(materials[index] && materials[index].orientation);
-      fitSheets();
+      refreshAnswerVisibility();
+      fitSheets(true);
       if (focusTab) tabs[index].focus();
     }
 
@@ -1110,10 +1347,26 @@
       tablist.addEventListener('keydown', function (event) {
         var current = tabs.indexOf(event.target);
         if (current < 0) return;
-        var next = nextTabIndex(event.key, current, tabs.length);
-        if (next === null) return;
+        var visible = visibleTabIndexes();
+        if (!visible.length) return;
+        var pos = visible.indexOf(current);
+        if (pos < 0) return;
+        var nextPos = nextTabIndex(event.key, pos, visible.length);
+        if (nextPos === null) return;
         event.preventDefault();
-        activate(next, true);
+        activate(visible[nextPos], true);
+      });
+    }
+
+    filterPills.forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        applyFilter(pill.getAttribute('data-lp-filter') || 'all');
+      });
+    });
+    if (answerToggle) {
+      answerToggle.addEventListener('change', function () {
+        refreshAnswerVisibility();
+        fitSheets(true);
       });
     }
 
@@ -1286,13 +1539,22 @@
                 return;
               }
               release('送信失敗: ' + (errText || '不明なエラー'));
-            }, { expectToken: clickToken });
+            }, { expectToken: clickToken, duplex: !!(material && material.duplex === true) });
           }, material.orientation);
         });
       });
     }
 
-    if (w && typeof w.addEventListener === 'function') w.addEventListener('resize', fitSheets);
+    var initSubjects = subjectsOf(materials);
+    if (filterWrap) filterWrap.hidden = initSubjects.length < 2;
+    if (w && typeof w.addEventListener === 'function') w.addEventListener('resize', scheduleFit);
+    if (w && typeof w.addEventListener === 'function') w.addEventListener('orientationchange', function () { fitSheets(true); });
+    if (w && typeof w.ResizeObserver === 'function' && paperWrap) {
+      try {
+        var paperObserver = new w.ResizeObserver(function () { scheduleFit(); });
+        paperObserver.observe(paperWrap);
+      } catch (e) {}
+    }
     if (w && typeof w.addEventListener === 'function') {
       w.addEventListener('gakusyu-classroom-session-active', function () { updateClassroomVisibility(); });
       w.addEventListener('gakusyu-classroom-session-inactive', function () { updateClassroomVisibility(); });
@@ -1300,7 +1562,8 @@
     if (T && typeof T.onAuthChange === 'function') T.onAuthChange(function () { updateClassroomVisibility(); });
     if (T && T.configure) T.configure({ origins: [WORKER_BASE] });
 
-    activate(0, false);
+    if (initSubjects.length >= 2) applyFilter(initSubjects[0]);
+    else activate(0, false);
     updateClassroomVisibility();
 
     return {
@@ -1361,6 +1624,8 @@
     createPdfSender: createPdfSender,
     mount: mount,
     boot: boot,
-    readData: readData
+    readData: readData,
+    subjectOf: subjectOf,
+    subjectsOf: subjectsOf
   };
 });

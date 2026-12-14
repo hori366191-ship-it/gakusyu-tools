@@ -15,6 +15,7 @@
 
 var PROP_TOKEN = 'DROP_TOKEN';
 var PROP_FOLDER_ID = 'DROP_FOLDER_ID';
+var PROP_DUPLEX_FOLDER_ID = 'DROP_DUPLEX_FOLDER_ID';
 var PROP_EMAILS = 'ALLOWED_EMAILS';
 var PROP_MAX_DAY = 'MAX_PER_DAY';
 var PROP_LAST_ERROR = 'LAST_ERROR';
@@ -80,8 +81,8 @@ function getToken_() {
   return props_().getProperty(PROP_TOKEN) || '';
 }
 
-function getFolderId_() {
-  return props_().getProperty(PROP_FOLDER_ID) || '';
+function getFolderId_(isDuplex) {
+  return props_().getProperty(isDuplex ? PROP_DUPLEX_FOLDER_ID : PROP_FOLDER_ID) || '';
 }
 
 function getAllowedList_() {
@@ -738,7 +739,8 @@ function doGet(e) {
     '<body style="font-family:sans-serif;padding:16px">'
     + '<h2 style="margin:0 0 8px">pdfdrop</h2>'
     + '<pre style="background:#f4f4f4;padding:12px;border-radius:8px;line-height:1.6">'
-    + 'status     : ' + (getToken_() && getFolderId_() ? 'ready' : 'not configured')
+    + 'status     : ' + (getToken_() && getFolderId_(false) ? 'ready' : 'not configured')
+    + '\nduplex     : ' + (getFolderId_(true) ? 'ready' : 'not configured')
     + '\ngate       : ' + gateLabel_()
     + '\nlimit      : ' + getTodayCount_() + '/' + getMaxDay_()
     + '\nlast probe : ' + lastProbeLabel_()
@@ -753,16 +755,18 @@ function doGet(e) {
 function handlePoll_(p) {
   var cb = String(p.callback || '');
   var rid = normalizeRid_(p.rid);
+  var isDuplex = String(p.duplex || '') === '1' || String(p.duplex || '').toLowerCase() === 'true';
   var result;
   var token = getToken_();
+  var folderId = getFolderId_(isDuplex);
   if (!token || String(p.token || '') !== token) {
     result = { genkoPoll: true, found: false, error: 'bad token' };
-  } else if (!getFolderId_()) {
-    result = { genkoPoll: true, found: false, error: 'folder not configured' };
+  } else if (!folderId) {
+    result = { genkoPoll: true, found: false, error: isDuplex ? 'duplex folder not configured' : 'folder not configured' };
   } else {
     var name = sanitizeName_(p.poll);
     try {
-      var found = DriveApp.getFolderById(getFolderId_()).getFilesByName(name).hasNext();
+      var found = DriveApp.getFolderById(folderId).getFilesByName(name).hasNext();
       result = { genkoPoll: true, found: found, name: name };
     } catch (err) {
       result = { genkoPoll: true, found: false, error: message_(err) };
@@ -879,8 +883,18 @@ function doPost(e) {
     if (!auth.ok) throw appError_('not allowed (strict verification failed: ' + auth.error + ')', 'not_allowed');
     if (!isAllowed_(auth.email)) throw appError_('not allowed (' + maskEmail_(auth.email) + ')', 'not_allowed');
 
-    var folderId = getFolderId_();
-    if (!folderId) throw appError_('folder not configured', 'not_configured');
+    if (body.duplex !== undefined && typeof body.duplex !== 'boolean') {
+      throw appError_('invalid duplex flag', 'bad_duplex');
+    }
+    var isDuplex = body.duplex === true;
+    // 両面指定時に両面フォルダが未設定なら片面へフォールバックせず拒否（fail closed）
+    var folderId = getFolderId_(isDuplex);
+    if (!folderId) {
+      throw appError_(
+        isDuplex ? 'duplex folder not configured' : 'folder not configured',
+        isDuplex ? 'duplex_not_configured' : 'not_configured'
+      );
+    }
 
     requestId = normalizeRequestId_(body.request_id);
     if (!requestId) throw appError_('request_id が必要です', 'request_id_required');
@@ -892,7 +906,8 @@ function doPost(e) {
     if (!/^[A-Za-z0-9+/=\s]+$/.test(b64)) throw appError_('invalid base64', 'bad_base64');
 
     var actor = 'user:' + auth.email;
-    var payloadHash = sha256Hex_('pdfdrop\n' + b64 + '\n' + String(body.name || ''));
+    // 同一 request_id で片面／両面を切り替えて使い回すのを防ぐためハッシュに含める（片面は従来互換）
+    var payloadHash = sha256Hex_((isDuplex ? 'pdfdrop\nduplex\n' : 'pdfdrop\n') + b64 + '\n' + String(body.name || ''));
     // base64 から復号後サイズを先に見積もる（復旧時のメタデータ照合に使う）
     var expectedSize = (function () {
       var s = String(b64).replace(/\s+/g, '');
@@ -920,7 +935,8 @@ function doPost(e) {
       var recoveredName = findSavedByName_(
         expectedName,
         requestId,
-        begun.entry && begun.entry.expectedSize != null ? begun.entry.expectedSize : null
+        begun.entry && begun.entry.expectedSize != null ? begun.entry.expectedSize : null,
+        folderId
       );
       if (recoveredName) {
         finishIdempotentDone_(begun.key, begun.entry, { name: recoveredName });
@@ -1043,9 +1059,11 @@ function parseDescriptionMeta_(desc) {
 }
 
 /** 期待する保存名のファイルが「この request_id の保存結果」であることを厳密確認して返す */
-function findSavedByName_(name, requestId, size) {
+function findSavedByName_(name, requestId, size, folderId) {
   try {
-    var it = DriveApp.getFolderById(getFolderId_()).getFilesByName(name);
+    var targetFolderId = folderId || getFolderId_(false);
+    if (!targetFolderId) return '';
+    var it = DriveApp.getFolderById(targetFolderId).getFilesByName(name);
     while (it.hasNext()) {
       var f = it.next();
       if (String(f.getName()) !== String(name)) continue;

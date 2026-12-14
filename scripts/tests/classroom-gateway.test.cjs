@@ -940,3 +940,62 @@ test('authorize accepts when either GAS probe is verified ok && allowed', async 
   assert.equal(await gateway.authorize({ idToken: sess.idToken, subject: 's', email: 'e@example.com' }), true);
   assert.equal(await gateway.authorize({ idToken: '' }), false);
 });
+
+test('print forwards boolean duplex:true to site-pdfdrop and rejects non-boolean duplex', async () => {
+  const sess = session();
+  const forwarded = [];
+  const fetchImpl = gasBackend({
+    pdfdropPost: (posted) => {
+      forwarded.push(posted);
+      return json({ ok: true, name: posted.name, request_id: posted.request_id, rid: posted.rid });
+    },
+  });
+  const { deps } = makeDeps({ fetchImpl, sess });
+  const gateway = makeGateway({ deps });
+  const ctx = await expectedContext(sess);
+
+  // duplex: true はそのまま中継される
+  const r1 = await gateway.fetch(
+    opRequest('print', {
+      request_id: REQUEST_ID,
+      rid: RID,
+      name: 'duplex.pdf',
+      b64: 'JVBERi0xLjQ=',
+      duplex: true,
+      context: ctx,
+    }),
+  );
+  assert.equal(r1.status, 200);
+  assert.equal((await bodyOf(r1)).ok, true);
+  assert.equal(forwarded[0].duplex, true);
+
+  // duplex: false / 未指定は従来どおり duplex キーを付けない
+  const r2 = await gateway.fetch(
+    opRequest('print', {
+      request_id: REQUEST_ID + '2',
+      rid: RID,
+      name: 'simplex.pdf',
+      b64: 'JVBERi0xLjQ=',
+      duplex: false,
+      context: ctx,
+    }),
+  );
+  assert.equal(r2.status, 200);
+  assert.equal(Object.prototype.hasOwnProperty.call(forwarded[1], 'duplex'), false);
+
+  // 非 boolean は 400 で拒否し、GAS へ POST しない
+  const before = forwarded.length;
+  const r3 = await gateway.fetch(
+    opRequest('print', {
+      request_id: REQUEST_ID + '3',
+      rid: RID,
+      name: 'bad.pdf',
+      b64: 'JVBERi0xLjQ=',
+      duplex: '1gNRuPAzwsVEzcPwglH7eAPUW1KyOU1GE',
+      context: ctx,
+    }),
+  );
+  assert.equal(r3.status, 400);
+  assert.equal((await bodyOf(r3)).code, 'bad_request');
+  assert.equal(forwarded.length, before);
+});
