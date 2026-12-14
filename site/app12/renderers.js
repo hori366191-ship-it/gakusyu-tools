@@ -4,7 +4,7 @@
  * 対応する page.kind:
  *   circuit-worksheet / answer-sheet / convex-lens / chemistry-summary /
  *   quiz-sheet / pronoun-guide / english-vocab-guide / romaji-table /
- *   japan-prefectures
+ *   japan-prefectures / weather-guide
  *
  * app.js の pageBodyHtml() は既存3種（tense-table / irregular-verbs /
  * history-chronology）を自前で処理し、それ以外をここへ委譲する。
@@ -802,7 +802,7 @@
       var items = arr(section.items);
       return '<section class="lp-vocab-section">'
         + (title ? '<h3 class="lp-vocab-title">' + esc(title) + '</h3>' : '')
-        + '<div class="lp-vocab-grid" style="--lp-cols:' + esc(cols) + '">'
+        + '<div class="lp-vocab-grid" data-lp-cols="' + esc(cols) + '" style="--lp-cols:' + esc(cols) + '">'
         + items.map(function (it) {
           var ja = txt(it, ['ja', 'jp', 'label', 'name', 'num']);
           var en = txt(it, ['en', 'word', 'value', 'text']);
@@ -1009,6 +1009,402 @@
       + '<div class="lp-jp-answers">' + colHtml + '</div></div>';
   }
 
+  // ============================================================ 天気記号・風力・雲のミニ図鑑
+  function wxSymbolSvg(type, cls, ariaLabel) {
+    // 気象庁・日本式天気記号（viewBox 0 0 44 44、外円 cx=22 cy=22 r=16、完全モノクロ）
+    var inner = '';
+    if (type === 'clear') {
+      // 快晴：白丸
+      inner = '<circle cx="22" cy="22" r="16" fill="#fff" stroke="#111" stroke-width="2.2"/>';
+    } else if (type === 'sunny') {
+      // 晴れ：白丸に中央縦線1本
+      inner = '<circle cx="22" cy="22" r="16" fill="#fff"/>'
+        + '<line x1="22" y1="6" x2="22" y2="38" stroke="#111" stroke-width="2.2" clip-path="url(#lp-wx-clip)"/>'
+        + '<circle cx="22" cy="22" r="16" fill="none" stroke="#111" stroke-width="2.2"/>';
+    } else if (type === 'cloudy') {
+      // くもり：二重丸
+      inner = '<circle cx="22" cy="22" r="16" fill="#fff" stroke="#111" stroke-width="2.2"/>'
+        + '<circle cx="22" cy="22" r="9.5" fill="none" stroke="#111" stroke-width="2.2"/>';
+    } else if (type === 'rain') {
+      // 雨：全体を黒塗り
+      inner = '<circle cx="22" cy="22" r="16" fill="#111" stroke="#111" stroke-width="2.2"/>';
+    } else if (type === 'snow') {
+      // 雪：水平線1本（横）＋斜め2本（60°・120°）の3本交差（縦線は入れない）
+      inner = '<circle cx="22" cy="22" r="16" fill="#fff"/>'
+        + '<g stroke="#111" stroke-width="2.1" clip-path="url(#lp-wx-clip)">'
+        + '<line x1="6" y1="22" x2="38" y2="22"/>'
+        + '<line x1="14" y1="8.14" x2="30" y2="35.86"/>'
+        + '<line x1="14" y1="35.86" x2="30" y2="8.14"/>'
+        + '</g>'
+        + '<circle cx="22" cy="22" r="16" fill="none" stroke="#111" stroke-width="2.2"/>';
+    } else if (type === 'fog') {
+      // 霧：白丸の中心に小さい黒丸（外円半径の約0.35倍）
+      inner = '<circle cx="22" cy="22" r="16" fill="#fff" stroke="#111" stroke-width="2.2"/>'
+        + '<circle cx="22" cy="22" r="5.6" fill="#111"/>';
+    } else if (type === 'graupel') {
+      // あられ：3頂点が円周に内接する白抜き正三角形 △
+      inner = '<circle cx="22" cy="22" r="16" fill="#fff"/>'
+        + '<g clip-path="url(#lp-wx-clip)">'
+        + '<polygon points="22,6.2 8.32,29.9 35.68,29.9" fill="#fff" stroke="#111" stroke-width="2.1" stroke-linejoin="miter"/>'
+        + '</g>'
+        + '<circle cx="22" cy="22" r="16" fill="none" stroke="#111" stroke-width="2.2"/>';
+    } else if (type === 'hail') {
+      // ひょう：3頂点が円周に内接する黒塗り正三角形 ▲
+      inner = '<circle cx="22" cy="22" r="16" fill="#fff"/>'
+        + '<g clip-path="url(#lp-wx-clip)">'
+        + '<polygon points="22,6.2 8.32,29.9 35.68,29.9" fill="#111" stroke="#111" stroke-width="1.6" stroke-linejoin="miter"/>'
+        + '</g>'
+        + '<circle cx="22" cy="22" r="16" fill="none" stroke="#111" stroke-width="2.2"/>';
+    } else if (type === 'thunder') {
+      // 雷：上半分が白、下半分が黒塗り
+      inner = '<circle cx="22" cy="22" r="16" fill="#fff"/>'
+        + '<g clip-path="url(#lp-wx-clip)">'
+        + '<rect x="6" y="22" width="32" height="16" fill="#111"/>'
+        + '<line x1="6" y1="22" x2="38" y2="22" stroke="#111" stroke-width="1.8"/>'
+        + '</g>'
+        + '<circle cx="22" cy="22" r="16" fill="none" stroke="#111" stroke-width="2.2"/>';
+    } else if (type === 'drizzle') {
+      // 霧雨：黒丸（●）の右下にカタカナ「キ」
+      inner = '<circle cx="17.5" cy="19.5" r="13.2" fill="#111" stroke="#111" stroke-width="2"/>'
+        + '<text x="35.2" y="38.8" text-anchor="middle" font-size="14.5" font-weight="800" fill="#111">キ</text>';
+    } else if (type === 'sleet') {
+      // みぞれ：下半分黒塗り、上半分は中心から左上(120°)と右上(60°)への斜め2本（V字）のみ
+      inner = '<circle cx="22" cy="22" r="16" fill="#fff"/>'
+        + '<g clip-path="url(#lp-wx-clip)">'
+        + '<rect x="6" y="22" width="32" height="16" fill="#111"/>'
+        + '<line x1="6" y1="22" x2="38" y2="22" stroke="#111" stroke-width="1.8"/>'
+        + '<line x1="22" y1="22" x2="14" y2="8.14" stroke="#111" stroke-width="2.1"/>'
+        + '<line x1="22" y1="22" x2="30" y2="8.14" stroke="#111" stroke-width="2.1"/>'
+        + '</g>'
+        + '<circle cx="22" cy="22" r="16" fill="none" stroke="#111" stroke-width="2.2"/>';
+    } else if (type === 'haze') {
+      // 煙霧：白丸の中に横向きの「∞」（左右の楕円2つが中央で接する形）
+      inner = '<circle cx="22" cy="22" r="16" fill="#fff" stroke="#111" stroke-width="2.2"/>'
+        + '<ellipse cx="15.8" cy="22" rx="6.2" ry="4.6" fill="none" stroke="#111" stroke-width="2"/>'
+        + '<ellipse cx="28.2" cy="22" rx="6.2" ry="4.6" fill="none" stroke="#111" stroke-width="2"/>';
+    }
+    return '<svg class="' + esc(cls) + '" viewBox="0 0 44 44" role="img" aria-label="' + esc(ariaLabel) + '">' + inner + '</svg>';
+  }
+
+  function wxForceSvg(force) {
+    // 日本式矢羽根（北の風の例・風力0〜6）。風力1は先端より内側、風力2〜6は先端から等間隔に同じ長さの羽を右側へ
+    if (force === 0) {
+      return '<svg class="lp-wx-force-svg" viewBox="0 0 46 74" role="img" aria-label="風力0 無風">'
+        + '<text x="23" y="30" text-anchor="middle" font-size="8.8" font-weight="700" fill="#666">無風</text>'
+        + '<circle cx="23" cy="60" r="7" fill="#fff" stroke="#111" stroke-width="2.1"/>'
+        + '</svg>';
+    }
+    var barbs = '';
+    if (force === 1) {
+      // 風力1：棒の先端(y=8)より約18%内側(y=16.5)に羽1本
+      barbs = '<line x1="15" y1="16.5" x2="34.5" y2="12.5"/>';
+    } else {
+      // 風力2〜6：先端(y=9.5)から等間隔(6.8)で同じ長さの羽を右側へ
+      for (var i = 0; i < force; i++) {
+        var y = 9.5 + i * 6.8;
+        barbs += '<line x1="15" y1="' + r2(y) + '" x2="34.5" y2="' + r2(y - 4) + '"/>';
+      }
+    }
+    return '<svg class="lp-wx-force-svg" viewBox="0 0 46 74" role="img" aria-label="風力' + force + ' 羽' + force + '本">'
+      + '<g stroke="#111" stroke-width="2.1" stroke-linecap="round">'
+      + '<line x1="15" y1="53" x2="15" y2="8"/>'
+      + barbs
+      + '</g>'
+      + '<circle cx="15" cy="60" r="7" fill="#fff" stroke="#111" stroke-width="2.1"/>'
+      + '</svg>';
+  }
+
+  function weatherGuide(page) {
+    var symbols = [
+      { type: 'clear', name: '快晴', hint: '白丸（雲量 0〜1）' },
+      { type: 'sunny', name: '晴れ', hint: '縦線1本（雲量 2〜8）' },
+      { type: 'cloudy', name: 'くもり', hint: '二重丸（雲量 9〜10）' },
+      { type: 'rain', name: '雨', hint: '全体を黒塗り' },
+      { type: 'snow', name: '雪', hint: '横線＋斜め2本の米印' },
+      { type: 'fog', name: '霧', hint: '白丸の中心に小黒丸' },
+      { type: 'graupel', name: 'あられ', hint: '円に内接する白抜き△' },
+      { type: 'hail', name: 'ひょう', hint: '円に内接する黒塗り▲' },
+      { type: 'thunder', name: '雷', hint: '上＝白・下半分を黒塗り' },
+      { type: 'drizzle', name: '霧雨', hint: '黒丸の右下に「キ」' },
+      { type: 'sleet', name: 'みぞれ', hint: '上＝V字2本・下＝黒塗り' },
+      { type: 'haze', name: '煙霧', hint: '白丸の中に横向きの∞' }
+    ];
+    var forces = [
+      { n: 0, label: '無風' },
+      { n: 1, label: '羽1（内側）' },
+      { n: 2, label: '羽2本' },
+      { n: 3, label: '羽3本' },
+      { n: 4, label: '羽4本' },
+      { n: 5, label: '羽5本' },
+      { n: 6, label: '羽6本' }
+    ];
+    var checks = [
+      { no: '(1)', type: 'cloudy', label: '問題1の天気記号' },
+      { no: '(2)', type: 'thunder', label: '問題2の天気記号' },
+      { no: '(3)', type: 'sleet', label: '問題3の天気記号' }
+    ];
+
+    // 共通の円内クリップ定義（IDは lp-wx- プレフィックスで衝突回避）
+    var defsSvg = '<svg class="lp-wx-defs" width="0" height="0" aria-hidden="true">'
+      + '<defs><clipPath id="lp-wx-clip"><circle cx="22" cy="22" r="16"/></clipPath></defs>'
+      + '</svg>';
+
+    // セクション01：天気記号 4列×3行
+    var sec1 = '<section class="lp-wx-sec">'
+      + '<div class="lp-wx-sechead"><span class="lp-wx-secnum">01</span>'
+      + '<h3 class="lp-wx-sectitle">天気記号（気象庁・日本式 12種）</h3><span class="lp-wx-secrule"></span></div>'
+      + '<div class="lp-wx-grid">'
+      + symbols.map(function (s) {
+        return '<div class="lp-wx-card">'
+          + wxSymbolSvg(s.type, 'lp-wx-icon', s.name + 'の天気記号')
+          + '<div class="lp-wx-cardtext">'
+          + '<span class="lp-wx-name">' + esc(s.name) + '</span>'
+          + '<span class="lp-wx-hint">' + esc(s.hint) + '</span>'
+          + '</div></div>';
+      }).join('')
+      + '</div></section>';
+
+    // セクション02：風向・風力の読み方（左：北西の風・風力4 / 右：風力0〜6一覧）
+    var windDirSvg = '<svg class="lp-wx-wind-svg" viewBox="0 0 252 146" role="img" aria-label="北西の風・風力4の読み方図解">'
+      + '<defs>'
+      + '<marker id="lp-wx-wind-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+      + '<path d="M 1 1.5 L 8.5 5 L 1 8.5 Z" fill="#333"/>'
+      + '</marker>'
+      + '</defs>'
+      // 16方位コンパス（中心 68, 75）
+      + '<circle cx="68" cy="75" r="46" fill="#fff" stroke="#bbb" stroke-width="1.2"/>'
+      + '<circle cx="68" cy="75" r="32" fill="none" stroke="#ddd" stroke-width="0.9" stroke-dasharray="2.5 2.5"/>'
+      + '<g stroke="#bbb" stroke-width="0.9">'
+      + '<line x1="68" y1="29" x2="68" y2="121"/>'
+      + '<line x1="22" y1="75" x2="114" y2="75"/>'
+      + '<line x1="35.5" y1="42.5" x2="100.5" y2="107.5"/>'
+      + '<line x1="100.5" y1="42.5" x2="35.5" y2="107.5"/>'
+      + '</g>'
+      + '<g stroke="#e0e0e0" stroke-width="0.8">'
+      + '<line x1="50.4" y1="32.5" x2="85.6" y2="117.5"/>'
+      + '<line x1="85.6" y1="32.5" x2="50.4" y2="117.5"/>'
+      + '<line x1="25.5" y1="57.4" x2="110.5" y2="92.6"/>'
+      + '<line x1="25.5" y1="92.6" x2="110.5" y2="57.4"/>'
+      + '</g>'
+      // 方位ラベル
+      + '<text x="68" y="21" text-anchor="middle" font-size="10" font-weight="800" fill="#111">北</text>'
+      + '<text x="68" y="135" text-anchor="middle" font-size="9.5" font-weight="700" fill="#555">南</text>'
+      + '<text x="13" y="78.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#555">西</text>'
+      + '<text x="123" y="78.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#555">東</text>'
+      // 北西ハイライトピル（モノクロ黒）
+      + '<rect x="5" y="19" width="28" height="14" rx="7" fill="#111"/>'
+      + '<text x="19" y="29.2" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff">北西</text>'
+      // 風の流れ破線矢印（北西→南東）
+      + '<line x1="25" y1="54" x2="87" y2="116" stroke="#444" stroke-width="1.9" stroke-dasharray="4 2.5" marker-end="url(#lp-wx-wind-arrow)"/>'
+      // 北西の風・風力4の矢羽根（棒：中心から北西へ、羽：進行方向の左側＝右上側へ同じ長さの羽4本）
+      + '<g stroke="#111" stroke-width="2.2" stroke-linecap="round">'
+      + '<line x1="61.3" y1="68.3" x2="34" y2="41"/>'
+      + '<line x1="34" y1="41" x2="43.5" y2="28.5"/>'
+      + '<line x1="38.2" y1="45.2" x2="47.7" y2="32.7"/>'
+      + '<line x1="42.4" y1="49.4" x2="51.9" y2="36.9"/>'
+      + '<line x1="46.6" y1="53.6" x2="56.1" y2="41.1"/>'
+      + '</g>'
+      // 中心の天気記号（晴れ）
+      + '<circle cx="68" cy="75" r="9.5" fill="#fff" stroke="#111" stroke-width="2.1"/>'
+      + '<line x1="68" y1="65.5" x2="68" y2="84.5" stroke="#111" stroke-width="2.1"/>'
+      // 右側解説テキスト（モノクロ）
+      + '<rect x="135" y="10" width="112" height="21" rx="3.5" fill="#111"/>'
+      + '<text x="191" y="24" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">北西の風・風力4</text>'
+      + '<circle cx="140" cy="48" r="2.5" fill="#111"/>'
+      + '<text x="147" y="51.2" font-size="9" font-weight="800" fill="#111">風向（16方位）</text>'
+      + '<text x="140" y="65.5" font-size="8.2" fill="#333">吹いてくる向きに</text>'
+      + '<text x="140" y="77.5" font-size="8.2" fill="#333">矢羽根を伸ばす。</text>'
+      + '<circle cx="140" cy="96.5" r="2.5" fill="#111"/>'
+      + '<text x="147" y="99.7" font-size="9" font-weight="800" fill="#111">風力（0〜12）</text>'
+      + '<text x="140" y="114" font-size="8.2" fill="#333">羽の本数で表す</text>'
+      + '<text x="140" y="126" font-size="7.7" fill="#333">（1〜6は進行方向の左側、</text>'
+      + '<text x="144" y="137" font-size="7.7" fill="#333">7〜12は両側）</text>'
+      + '</svg>';
+
+    var sec2 = '<section class="lp-wx-sec">'
+      + '<div class="lp-wx-sechead"><span class="lp-wx-secnum">02</span>'
+      + '<h3 class="lp-wx-sectitle">風向・風力の読み方（日本式・矢羽根 0〜6）</h3><span class="lp-wx-secrule"></span></div>'
+      + '<div class="lp-wx-wind">'
+      + '<div class="lp-wx-wind-dir">' + windDirSvg + '</div>'
+      + '<div class="lp-wx-wind-force">'
+      + '<div class="lp-wx-force-head"><span>風力 0〜6 の矢羽根（北の風の例）</span>'
+      + '<span class="lp-wx-force-note">羽の本数＝風力（7以上は両側）</span></div>'
+      + '<div class="lp-wx-force-grid">'
+      + forces.map(function (f) {
+        return '<div class="lp-wx-force-card">'
+          + '<span class="lp-wx-force-badge">' + f.n + '</span>'
+          + wxForceSvg(f.n)
+          + '<span class="lp-wx-force-label">' + esc(f.label) + '</span>'
+          + '</div>';
+      }).join('')
+      + '</div></div></div></section>';
+
+    // セクション03：雲の種類と高度（断面図・完全モノクロ階調・乱層雲は下層〜中層下部2〜4kmまで厚み）
+    var cloudSvg = '<svg class="lp-wx-cloud-svg" viewBox="0 0 744 282" role="img" aria-label="雲の種類と高度の断面イラスト">'
+      + '<defs>'
+      + '<linearGradient id="lp-wx-sky-grad" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="#e5e5e5"/><stop offset="50%" stop-color="#f3f3f3"/><stop offset="100%" stop-color="#ffffff"/>'
+      + '</linearGradient>'
+      + '<linearGradient id="lp-wx-nimbostratus-grad" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="#dedede"/><stop offset="55%" stop-color="#bdbdbd"/><stop offset="100%" stop-color="#8c8c8c"/>'
+      + '</linearGradient>'
+      + '<linearGradient id="lp-wx-cumulonimbus-grad" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="#ffffff"/><stop offset="60%" stop-color="#efefef"/><stop offset="85%" stop-color="#c8c8c8"/><stop offset="100%" stop-color="#8f8f8f"/>'
+      + '</linearGradient>'
+      + '<linearGradient id="lp-wx-cumulus-grad" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="#ffffff"/><stop offset="76%" stop-color="#ffffff"/><stop offset="100%" stop-color="#dfdfdf"/>'
+      + '</linearGradient>'
+      + '<linearGradient id="lp-wx-ground-grad" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="#555555"/><stop offset="100%" stop-color="#2b2b2b"/>'
+      + '</linearGradient>'
+      + '</defs>'
+      // 空背景と高度軸サイドバー
+      + '<rect x="86" y="0" width="658" height="260" fill="url(#lp-wx-sky-grad)"/>'
+      + '<rect x="0" y="0" width="86" height="282" fill="#f7f7f7"/>'
+      + '<line x1="86" y1="0" x2="86" y2="282" stroke="#888" stroke-width="1.2"/>'
+      // 高度層バー（濃淡モノクロ）
+      + '<rect x="6" y="16" width="4" height="116" rx="2" fill="#222"/>'
+      + '<text x="20" y="54" font-size="11" font-weight="800" fill="#111">上層</text>'
+      + '<text x="20" y="68" font-size="9" font-weight="700" fill="#444">5〜13 km</text>'
+      + '<rect x="12" y="96" width="4" height="104" rx="2" fill="#666"/>'
+      + '<text x="20" y="152" font-size="11" font-weight="800" fill="#222">中層</text>'
+      + '<text x="20" y="166" font-size="9" font-weight="700" fill="#444">2〜7 km</text>'
+      + '<rect x="6" y="200" width="4" height="60" rx="2" fill="#999"/>'
+      + '<text x="20" y="226" font-size="11" font-weight="800" fill="#333">下層</text>'
+      + '<text x="20" y="240" font-size="9" font-weight="700" fill="#444">0〜2 km</text>'
+      // 高度目盛り・ガイド線
+      + '<g font-size="8.8" font-weight="700" fill="#444" text-anchor="end">'
+      + '<line x1="81" y1="16" x2="744" y2="16" stroke="#999" stroke-width="0.9" stroke-dasharray="4 3"/>'
+      + '<text x="79" y="19.5">13km</text>'
+      + '<line x1="81" y1="96" x2="744" y2="96" stroke="#999" stroke-width="0.9" stroke-dasharray="4 3"/>'
+      + '<text x="79" y="99.5">7km</text>'
+      + '<line x1="81" y1="132" x2="744" y2="132" stroke="#bbb" stroke-width="0.8" stroke-dasharray="3 3"/>'
+      + '<text x="79" y="135.5">5km</text>'
+      + '<line x1="81" y1="200" x2="744" y2="200" stroke="#999" stroke-width="0.9" stroke-dasharray="4 3"/>'
+      + '<text x="79" y="203.5">2km</text>'
+      + '<text x="79" y="263" fill="#111">0km</text>'
+      + '</g>'
+      // 1. 巻雲（すじ雲・上層 5〜13km）
+      + '<g>'
+      + '<path d="M 114 66 C 146 54, 194 50, 248 44 C 272 41, 290 35, 302 26 C 284 42, 256 51, 214 57 C 172 62, 138 66, 114 66 Z" fill="#fff" stroke="#555" stroke-width="1.2" stroke-linejoin="round"/>'
+      + '<path d="M 142 80 C 182 72, 228 66, 282 58 C 304 55, 322 47, 336 39 C 316 56, 288 65, 246 71 C 202 77, 170 81, 142 80 Z" fill="#fff" stroke="#555" stroke-width="1.2" stroke-linejoin="round"/>'
+      + '<path d="M 188 48 C 214 41, 242 37, 272 29 C 250 39, 220 45, 188 48 Z" fill="#fff" stroke="#777" stroke-width="1"/>'
+      + '<rect x="112" y="22" width="96" height="20" rx="10" fill="#fff" stroke="#222" stroke-width="1.2"/>'
+      + '<text x="160" y="35.5" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111">巻雲（すじ雲）</text>'
+      + '</g>'
+      // 2. 高積雲（ひつじ雲・中層上部 4〜7km付近に配置し、下の乱層雲と明瞭に分離）
+      + '<g>'
+      + '<g fill="#fff" stroke="#555" stroke-width="1.2">'
+      + '<path d="M 244 122 C 244 115, 254 112, 262 115 C 268 110, 281 112, 283 120 C 288 122, 286 128, 279 128 L 248 128 C 243 128, 241 124, 244 122 Z"/>'
+      + '<path d="M 296 117 C 297 110, 308 107, 315 111 C 322 106, 334 109, 336 116 C 340 119, 338 124, 331 124 L 301 124 C 295 124, 293 120, 296 117 Z"/>'
+      + '<path d="M 348 122 C 350 116, 360 113, 367 116 C 374 112, 385 115, 387 121 C 391 124, 389 129, 382 129 L 352 129 C 347 129, 345 125, 348 122 Z"/>'
+      + '<path d="M 218 136 C 219 129, 230 126, 238 129 C 245 124, 258 127, 260 135 C 265 137, 263 144, 256 144 L 223 144 C 217 144, 215 139, 218 136 Z"/>'
+      + '<path d="M 272 135 C 274 127, 286 124, 294 128 C 302 123, 316 126, 318 134 C 324 137, 322 144, 314 144 L 278 144 C 271 144, 269 139, 272 135 Z"/>'
+      + '<path d="M 328 136 C 330 129, 341 126, 348 129 C 355 125, 367 128, 369 135 C 373 138, 371 144, 364 144 L 332 144 C 326 144, 325 139, 328 136 Z"/>'
+      + '<path d="M 378 137 C 380 131, 390 129, 396 132 C 402 129, 412 131, 413 137 C 417 139, 415 144, 409 144 L 382 144 C 377 144, 376 140, 378 137 Z"/>'
+      + '</g>'
+      + '<g stroke="#bbb" stroke-width="1.5" stroke-linecap="round">'
+      + '<line x1="224" y1="142" x2="254" y2="142"/>'
+      + '<line x1="279" y1="142" x2="313" y2="142"/>'
+      + '<line x1="333" y1="142" x2="363" y2="142"/>'
+      + '<line x1="383" y1="142" x2="408" y2="142"/>'
+      + '</g>'
+      + '<rect x="268" y="82" width="114" height="20" rx="10" fill="#fff" stroke="#222" stroke-width="1.2"/>'
+      + '<text x="325" y="95.5" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111">高積雲（ひつじ雲）</text>'
+      + '</g>'
+      // 3. 積雲（わた雲・下層 0〜2km）
+      + '<g>'
+      + '<path d="M 118 236 C 111 236, 108 229, 113 223 C 113 214, 124 208, 134 211 C 139 199, 157 196, 168 204 C 176 195, 196 197, 202 209 C 214 207, 226 214, 226 224 C 232 228, 230 236, 222 236 Z" fill="url(#lp-wx-cumulus-grad)" stroke="#333" stroke-width="1.4" stroke-linejoin="round"/>'
+      + '<rect x="116" y="172" width="98" height="20" rx="10" fill="#fff" stroke="#222" stroke-width="1.2"/>'
+      + '<text x="165" y="185.5" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111">積雲（わた雲）</text>'
+      + '</g>'
+      // 4. 乱層雲（雨雲・下層〜中層下部 2〜4km付近まで厚みを持って広がる姿）
+      + '<g>'
+      + '<g stroke="#444" stroke-width="1.35" stroke-linecap="round">'
+      + '<line x1="316" y1="221" x2="308" y2="254"/>'
+      + '<line x1="334" y1="221" x2="326" y2="254"/>'
+      + '<line x1="352" y1="221" x2="344" y2="254"/>'
+      + '<line x1="370" y1="221" x2="362" y2="254"/>'
+      + '<line x1="388" y1="221" x2="380" y2="254"/>'
+      + '<line x1="406" y1="221" x2="398" y2="254"/>'
+      + '<line x1="424" y1="221" x2="416" y2="254"/>'
+      + '<line x1="442" y1="221" x2="434" y2="254"/>'
+      + '<line x1="460" y1="221" x2="452" y2="254"/>'
+      + '<line x1="478" y1="221" x2="470" y2="254"/>'
+      + '</g>'
+      // 下層(y=220)から中層下部(y=152、高度約4km)まで分厚く広がる乱層雲
+      + '<path d="M 294 220 C 284 220, 282 206, 292 198 C 292 182, 306 168, 324 166 C 334 152, 362 147, 384 154 C 402 146, 434 148, 450 160 C 470 158, 490 169, 492 186 C 504 192, 504 220, 488 220 Z" fill="url(#lp-wx-nimbostratus-grad)" stroke="#333" stroke-width="1.45" stroke-linejoin="round"/>'
+      // 厚みを示す内部の層状陰影線
+      + '<path d="M 314 186 C 348 182, 398 182, 468 186" fill="none" stroke="#888" stroke-width="1.1" stroke-linecap="round" opacity="0.65"/>'
+      + '<line x1="302" y1="215" x2="484" y2="215" stroke="#444" stroke-width="1.9" stroke-linecap="round"/>'
+      // 乱層雲ラベル（雲本体の中央上部に白ピル黒枠で明瞭配置）
+      + '<rect x="342" y="168" width="102" height="20" rx="10" fill="#fff" stroke="#222" stroke-width="1.2"/>'
+      + '<text x="393" y="181.5" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111">乱層雲（雨雲）</text>'
+      + '</g>'
+      // 5. 積乱雲（入道雲・下層〜上層かなとこ雲）
+      + '<g>'
+      + '<g stroke="#222" stroke-width="1.6" stroke-linecap="round">'
+      + '<line x1="566" y1="226" x2="558" y2="255"/>'
+      + '<line x1="582" y1="226" x2="574" y2="255"/>'
+      + '<line x1="598" y1="226" x2="590" y2="255"/>'
+      + '<line x1="636" y1="226" x2="628" y2="255"/>'
+      + '<line x1="652" y1="226" x2="644" y2="255"/>'
+      + '<line x1="668" y1="226" x2="660" y2="255"/>'
+      + '</g>'
+      + '<path d="M 550 224 C 538 224, 535 210, 545 202 C 542 187, 554 174, 567 172 C 558 156, 566 138, 581 132 C 572 116, 578 96, 594 89 C 582 76, 562 63, 540 55 C 526 50, 526 36, 544 32 C 574 26, 636 24, 686 28 C 716 30, 728 40, 718 51 C 706 63, 684 71, 668 83 C 684 93, 688 114, 677 129 C 692 139, 695 160, 683 175 C 697 181, 702 197, 692 209 C 698 216, 693 224, 682 224 Z" fill="url(#lp-wx-cumulonimbus-grad)" stroke="#222" stroke-width="1.6" stroke-linejoin="round"/>'
+      + '<g fill="none" stroke="#888" stroke-width="1.1" stroke-linecap="round">'
+      + '<path d="M 594 89 C 606 84, 619 88, 624 98"/>'
+      + '<path d="M 581 132 C 594 126, 610 131, 615 142"/>'
+      + '<path d="M 652 127 C 640 123, 629 130, 627 141"/>'
+      + '<path d="M 567 172 C 584 166, 600 172, 606 184"/>'
+      + '</g>'
+      + '<path d="M 552 220 L 680 220" stroke="#333" stroke-width="2.2" stroke-linecap="round"/>'
+      // 白黒印刷で際立つ白抜き太黒枠の稲妻
+      + '<polygon points="617,216 606,236 615,236 608,256 628,232 619,232 626,216" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/>'
+      + '<rect x="406" y="38" width="114" height="20" rx="10" fill="#fff" stroke="#111" stroke-width="1.2"/>'
+      + '<text x="463" y="51.5" text-anchor="middle" font-size="10.2" font-weight="800" fill="#111">積乱雲（入道雲）</text>'
+      + '</g>'
+      // 地表シルエット
+      + '<path d="M 86 262 Q 155 252, 220 259 T 360 258 T 520 256 T 650 259 T 744 255 L 744 282 L 86 282 Z" fill="url(#lp-wx-ground-grad)"/>'
+      + '<line x1="86" y1="260" x2="744" y2="260" stroke="#333" stroke-width="1" opacity="0.45"/>'
+      + '<g fill="#111" opacity="0.72">'
+      + '<circle cx="132" cy="254" r="4"/><rect x="131" y="256" width="2" height="4"/>'
+      + '<circle cx="142" cy="255" r="3.2"/><rect x="141" y="257" width="2" height="3"/>'
+      + '<rect x="242" y="251" width="16" height="8"/><polygon points="240,251 250,245 260,251"/>'
+      + '<rect x="262" y="254" width="10" height="5"/>'
+      + '<circle cx="508" cy="253" r="3.8"/><circle cx="517" cy="254" r="3"/>'
+      + '</g>'
+      + '<text x="734" y="274" text-anchor="end" font-size="9" font-weight="700" fill="#e5e5e5">地上（0 km）</text>'
+      + '</svg>';
+
+    var sec3 = '<section class="lp-wx-sec">'
+      + '<div class="lp-wx-sechead"><span class="lp-wx-secnum">03</span>'
+      + '<h3 class="lp-wx-sectitle">雲の種類と高度（断面図）</h3><span class="lp-wx-secrule"></span></div>'
+      + '<div class="lp-wx-cloud-frame">' + cloudSvg + '</div>'
+      + '</section>';
+
+    // セクション04：確認ミニチェック（3問）
+    var sec4 = '<section class="lp-wx-sec">'
+      + '<div class="lp-wx-sechead"><span class="lp-wx-secnum">04</span>'
+      + '<h3 class="lp-wx-sectitle">確認ミニチェック（記号の天気名を書こう）</h3><span class="lp-wx-secrule"></span></div>'
+      + '<div class="lp-wx-check">'
+      + '<div class="lp-wx-check-grid">'
+      + checks.map(function (c) {
+        return '<div class="lp-wx-check-item">'
+          + '<span class="lp-wx-check-num">' + esc(c.no) + '</span>'
+          + wxSymbolSvg(c.type, 'lp-wx-check-icon', c.label)
+          + '<span class="lp-wx-check-line"></span>'
+          + '</div>';
+      }).join('')
+      + '</div>'
+      + '<div class="lp-wx-check-foot">'
+      + '<span>※ 気象庁の日本式天気記号・16方位・ビューフォート風力階級（0〜12）に基づく</span>'
+      + '<span class="lp-wx-check-key">こたえ：(1) くもり　(2) 雷　(3) みぞれ</span>'
+      + '</div></div></section>';
+
+    return '<div class="lp-wx">' + defsSvg + sec1 + sec2 + sec3 + sec4 + '</div>';
+  }
+
   // ============================================================ 振り分け
   function renderPageBody(page, material) {
     if (!page) return '';
@@ -1022,6 +1418,7 @@
       case 'english-vocab-guide': return englishVocabGuide(page);
       case 'romaji-table': return romajiTable(page);
       case 'japan-prefectures': return japanPrefectures(page, material);
+      case 'weather-guide': return weatherGuide(page);
       default: return '';
     }
   }
@@ -1038,6 +1435,7 @@
     pronounGuide: pronounGuide,
     englishVocabGuide: englishVocabGuide,
     romajiTable: romajiTable,
-    japanPrefectures: japanPrefectures
+    japanPrefectures: japanPrefectures,
+    weatherGuide: weatherGuide
   };
 });

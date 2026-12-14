@@ -1733,7 +1733,26 @@
     ]
   };
 
+  /* ============================================================
+   * 教材4: 天気記号・風力・雲のミニ図鑑（A4縦・1ページ・片面）
+   * 気象庁の日本式天気記号12種・16方位・風力階級・雲の高度断面図。
+   * ============================================================ */
+  var WEATHER_SYMBOLS = {
+    id: 'weather-symbols',
+    slug: 'weather-symbols',
+    title: '天気記号・風力・雲のミニ図鑑',
+    subject: 'science',
+    pages: [
+      {
+        id: 'weather-guide',
+        kind: 'weather-guide',
+        caption: '気象庁の日本式天気記号・16方位・風力階級（0〜12）・雲の高度（中2理科）'
+      }
+    ]
+  };
+
   pushUnique(ELECTRIC_CIRCUIT);
   pushUnique(CONVEX_LENS);
   pushUnique(CHEMISTRY_SYMBOLS);
+  pushUnique(WEATHER_SYMBOLS);
 })(typeof self !== 'undefined' ? self : this);

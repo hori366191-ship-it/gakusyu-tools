@@ -572,7 +572,9 @@ test('[iv-css] カード間は罫線の通らない白余白・カードは角�
   assert.ok(/border:\s*0;/.test(cellRule[1]), '格子を消す');
   assert.ok(/border-bottom:\s*0\.12mm solid #cfcfcf/.test(cellRule[1]), '横線のみ');
   assert.ok(/\.lp-sheet \.lp-iv-cardtbl tbody tr:last-child > \* \{ border-bottom: 0; \}/.test(css), '最下段は下線なし');
-  assert.equal(/nth-of-type\(odd\)|nth-child\(odd\)|#f7f7f7/.test(css), false, 'ゼブラなし');
+  // ゼブラ判定はカード内（.lp-iv-cardtbl）に限定する（天気図鑑パネルの単色背景 #f7f7f7 は斑縞ではない）
+  const ivCss = css.split('}').filter((chunk) => chunk.includes('.lp-iv-cardtbl')).join('}');
+  assert.equal(/nth-of-type\(odd\)|nth-child\(odd\)|#f7f7f7/.test(ivCss), false, 'ゼブラなし');
   // グループ見出しは背景のみ（左の黒アクセントなし）
   const grpRule = css.match(/\.lp-sheet \.lp-iv-cardtbl tr\.lp-iv-grp th \{([\s\S]*?)\n\}/);
   assert.ok(grpRule, 'グループ見出し');
@@ -1752,7 +1754,7 @@ test('[gateway] app9の起動時判定も長期originのnoauthで案内を消さ
   assert.equal(js.includes("pr.state === 'noauth' && (hadToken || authExpiredNotice)"), false, '誤判定を残さない');
 });
 
-// ---------------------------------------------------------------- 全10教材（新規7教材含む）
+// ---------------------------------------------------------------- 全11教材（新規8教材含む）
 // ブラウザと同じ順でデータを読み込み、app.readData() の合成結果を検証する。
 // japan-map-data.js は window 参照のため sandbox.window = sandbox とする。
 function loadAllSandbox() {
@@ -1785,6 +1787,7 @@ const EXPECTED_ALL = [
   ['electric-circuit', 'science', 6, 2],
   ['convex-lens', 'science', 2, 1],
   ['chemistry-symbols', 'science', 3, 1],
+  ['weather-symbols', 'science', 1, 0],
   ['pronouns', 'english', 3, 1],
   ['calendar-numbers', 'english', 2, 0],
   ['romaji-table', 'basic', 2, 0],
@@ -1792,7 +1795,7 @@ const EXPECTED_ALL = [
 ];
 const NEW7_IDS = ['electric-circuit', 'convex-lens', 'chemistry-symbols', 'pronouns', 'calendar-numbers', 'romaji-table', 'japan-prefectures'];
 
-test('[all-data] 全10教材が重複なく揃い、教科・ページ数・解答ページ数が期待どおり', () => {
+test('[all-data] 全11教材が重複なく揃い、教科・ページ数・解答ページ数が期待どおり', () => {
   const html = read('site/app12/index.html');
   const order = ['./history-data.js', './science-data.js', './english-data.js', './japan-map-data.js', './materials.js', './renderers.js', './app.js'];
   order.forEach((src, i) => {
@@ -1802,7 +1805,7 @@ test('[all-data] 全10教材が重複なく揃い、教科・ページ数・解�
 
   const { data } = loadAllData();
   const ids = plain(data.materials.map((m) => m.id));
-  assert.deepEqual(ids, EXPECTED_ALL.map((e) => e[0]), '全10教材（既存3＋新規7）がこの順で揃う');
+  assert.deepEqual(ids, EXPECTED_ALL.map((e) => e[0]), '全11教材（既存3＋新規8）がこの順で揃う');
   assert.equal(new Set(ids).size, ids.length, '教材IDの重複がない');
   EXPECTED_ALL.forEach((exp) => {
     const m = data.materials.find((x) => x.id === exp[0]);
@@ -2239,6 +2242,43 @@ test('[calendar-numbers] 英語の数・曜日・月・季節はまとめ・確�
   assert.ok(/lp-vocab-item--break[^>]*>[\s\S]{0,80}春/.test(qHtml), '確認テストの「春」から改行クラスが付く');
   assert.equal(count(qHtml, 'lp-vocab-blank'), 73, '確認テストに全73問の書き込み欄がある');
   assert.equal(qHtml.includes('Wednesday'), false, '確認テストに英語の答えが漏れない');
+  // まとめ（.lp-ev-item / .lp-ev-rowline）と解答（.lp-vocab-item--ans）は左寄せ、確認テストの下線レイアウトは維持
+  const css = read('site/app12/app.css');
+  assert.ok(/\.lp-ev-item \.lp-ev-rowline[\s\S]{0,220}justify-content:\s*flex-start/.test(css), 'まとめ（.lp-ev-item .lp-ev-rowline）が左寄せ（flex-start）');
+  assert.ok(/\.lp-vocab-item--ans \.lp-vocab-rowline\s*\{[^}]*justify-content:\s*flex-start/.test(css), '解答（.lp-vocab-item--ans）が左寄せ（flex-start）');
+  assert.ok(/\.lp-vocab-item--quiz\s*\{[^}]*border-bottom:\s*0/.test(css), '確認テスト（.lp-vocab-item--quiz）の下線なしレイアウトが維持される');
+  assert.ok(/\.lp-vocab-blank\s*\{[^}]*border-bottom:/.test(css), '確認テストの書き込み欄（.lp-vocab-blank）の下線レイアウトが維持される');
+  assert.ok(/lp-vocab-grid" data-lp-cols="\d+"/.test(gHtml), 'まとめの .lp-vocab-grid に data-lp-cols が付与される');
+  assert.ok(/lp-vocab-grid" data-lp-cols="\d+"/.test(qHtml), '確認テストの .lp-vocab-grid に data-lp-cols が付与される');
+});
+
+test('[weather-symbols] 天気記号・風力・雲のミニ図鑑は1ページ片面（weather-guide）で12種・雲5種・確認チェック3問＋こたえを含む', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['weather-symbols'];
+  assert.ok(m, 'weather-symbols がある');
+  assert.equal(m.subject, 'science', '天気記号ミニ図鑑は理科');
+  assert.equal(m.pages.length, 1, '1ページ完結');
+  assert.equal(m.pages.filter((p) => p.answer === true).length, 0, '解答ページなし（1ページ内包）');
+  assert.equal(m.duplex, undefined, 'duplex未指定（片面）');
+  assert.equal(m.pages[0].kind, 'weather-guide', 'kindはweather-guide');
+  const html = app.pageHtml(m.pages[0], m, 0, m.pages.length);
+  ['快晴', '晴れ', 'くもり', '雨', '雪', '霧', 'あられ', 'ひょう', '雷', '霧雨', 'みぞれ', '煙霧'].forEach((name) => {
+    assert.ok(html.includes(name), '天気名「' + name + '」が含まれる');
+  });
+  // 日本式ルール文言（旧誤表記「長い羽＝2」を含まないこと）
+  assert.ok(html.includes('羽の本数'), '風力は「羽の本数」で表す文言がある');
+  assert.ok(html.includes('黒丸の右下に「キ」'), '霧雨は黒丸の右下に「キ」の文言がある');
+  assert.ok(html.includes('下半分を黒塗り'), '雷は下半分黒塗りの文言がある');
+  assert.equal(html.includes('長い羽＝2'), false, '旧誤表記「長い羽＝2」が含まれない');
+  // 雲5種
+  ['巻雲', '高積雲', '積雲', '乱層雲', '積乱雲'].forEach((name) => {
+    assert.ok(html.includes(name), '雲「' + name + '」が含まれる');
+  });
+  // 確認ミニチェック3問＋こたえ
+  assert.equal(count(html, 'lp-wx-check-item'), 3, '確認ミニチェックが3問ある');
+  assert.ok(html.includes('(1)') && html.includes('(2)') && html.includes('(3)'), '確認ミニチェックに(1)(2)(3)がある');
+  assert.ok(html.includes('こたえ：(1) くもり'), '確認ミニチェックのこたえ(1)がある');
+  assert.ok(html.includes('(2) 雷') && html.includes('(3) みぞれ'), '確認ミニチェックのこたえ(2)(3)がある');
 });
 
 test('[duplex] 両面印刷対象3教材のみduplex:trueを持ち、従来経路・Gateway経路ともduplex指定を伝える', async () => {
