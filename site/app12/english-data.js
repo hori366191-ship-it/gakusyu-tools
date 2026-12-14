@@ -920,7 +920,6 @@
         ],
         standalone: {
           no: '7',
-          badge: '重要まとめ',
           title: '助動詞 ＋ 完了形（have p.p.）',
           subtitle: '過去への推量・後悔',
           rows: [

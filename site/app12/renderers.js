@@ -1509,7 +1509,6 @@
       + '<span class="lp-mv-st-title">' + esc(st.title || '') + '</span>'
       + (st.subtitle ? '<span class="lp-mv-st-sub">— ' + esc(st.subtitle) + '</span>' : '')
       + '</span>'
-      + (st.badge ? '<span class="lp-mv-st-badge">' + esc(st.badge) + '</span>' : '')
       + '</div>'
       + '<table class="lp-mv-tbl lp-mv-tbl--standalone">' + MV_COLGROUP
       + '<tbody>' + bodyRows + '</tbody>'
