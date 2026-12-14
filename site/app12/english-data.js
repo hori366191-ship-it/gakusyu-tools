@@ -556,7 +556,431 @@
     ]
   };
 
+  // 教材4: 高校英語 助動詞のまとめ（A4縦 2ページ・両面印刷・白黒モノクロ・解説のみ・統一3列暗記表）
+  var MV_HEADERS = ['助動詞・表現', '意味・ポイント', '例文'];
+  var MODAL_VERBS = {
+    id: 'modal-verbs',
+    slug: 'modal-verbs',
+    title: '高校英語 助動詞のまとめ',
+    subject: 'english',
+    duplex: true,
+    pages: [
+      {
+        id: 'modal-verbs-p1',
+        kind: 'modal-verbs-guide',
+        caption: '基本の助動詞（can / may / must / will）',
+        headers: MV_HEADERS,
+        groups: [
+          {
+            no: '1',
+            title: 'can / could',
+            branches: [
+              {
+                label: '基本',
+                kind: 'basic',
+                rows: [
+                  {
+                    expr: 'can',
+                    sub: '[= be able to]',
+                    tag: '能力',
+                    meaning: '〜できる',
+                    note: '過去1回の達成は `was/were able to`',
+                    example: 'She **can** speak three languages. / He **was able to** pass.'
+                  },
+                  {
+                    expr: 'Can I / Could you ...?',
+                    tag: '許可・依頼',
+                    meaning: '〜してもよい／〜してくれますか',
+                    note: '`Could` は丁寧',
+                    example: '**Could you** open the window?'
+                  },
+                  {
+                    expr: 'can',
+                    tag: '可能性',
+                    meaning: '〜しうる、〜ということもある',
+                    example: 'Accidents **can** happen to anyone.'
+                  },
+                  {
+                    expr: 'cannot / can\'t',
+                    tag: '否定の確信',
+                    meaning: '〜のはずがない',
+                    example: 'That rumor **can\'t** be true.'
+                  }
+                ]
+              },
+              {
+                label: '慣用',
+                kind: 'idiom',
+                rows: [
+                  {
+                    expr: 'cannot help -ing / cannot but V',
+                    meaning: '〜せずにはいられない、〜せざるを得ない',
+                    example: 'I **couldn\'t help laughing**.'
+                  },
+                  {
+                    expr: 'cannot ... too 〜',
+                    meaning: 'いくら〜しても、しすぎることはない',
+                    example: 'You **cannot** be **too** careful when driving.'
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            no: '2',
+            title: 'may / might',
+            branches: [
+              {
+                label: '基本',
+                kind: 'basic',
+                rows: [
+                  {
+                    expr: 'may / might',
+                    tag: '推量',
+                    meaning: '〜かもしれない',
+                    note: '`might` は可能性がより低い',
+                    example: 'It **may [might]** rain this afternoon.'
+                  },
+                  {
+                    expr: 'May I ...?',
+                    tag: '許可',
+                    meaning: '〜してもよい',
+                    note: '丁寧',
+                    example: '**May I** use your pen?'
+                  }
+                ]
+              },
+              {
+                label: '慣用',
+                kind: 'idiom',
+                rows: [
+                  {
+                    expr: 'may well V',
+                    meaning: '〜するのももっともだ／おそらく〜だろう',
+                    example: 'You **may well** be proud of your son.'
+                  },
+                  {
+                    expr: 'may [might] as well V',
+                    meaning: '〜したほうがよい、どうせなら〜してもよい',
+                    example: 'We **may as well** start now.'
+                  },
+                  {
+                    expr: 'may as well A as B',
+                    meaning: 'BするくらいならAするほうがましだ',
+                    example: 'You **may as well** throw money away **as** buy that.'
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            no: '3',
+            title: 'must',
+            titleSub: '（＋ have to）',
+            branches: [
+              {
+                label: '基本',
+                kind: 'basic',
+                rows: [
+                  {
+                    expr: 'must [= have to V]',
+                    sub: '（過去 had to V）',
+                    tag: '義務・必要',
+                    meaning: '〜しなければならない',
+                    note: '`must`＝主観／`have to`＝外的規則',
+                    example: 'I **must** study harder. / We **have to** wear a uniform.'
+                  },
+                  {
+                    expr: 'must',
+                    tag: '強い確信',
+                    meaning: '〜にちがいない',
+                    note: '否定は `cannot`「〜のはずがない」',
+                    example: 'He **must** be tired after the long trip.'
+                  }
+                ]
+              },
+              {
+                label: '否定対比',
+                kind: 'contrast',
+                rows: [
+                  {
+                    expr: 'must not V',
+                    tag: '禁止',
+                    meaning: '〜してはならない',
+                    example: 'You **must not** enter this room.'
+                  },
+                  {
+                    expr: 'don\'t have to V / need not V',
+                    tag: '不必要',
+                    meaning: '〜する必要はない',
+                    example: 'You **don\'t have to** hurry.'
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            no: '4',
+            title: 'will / would',
+            branches: [
+              {
+                label: '基本',
+                kind: 'basic',
+                rows: [
+                  {
+                    expr: 'will / would',
+                    tag: '未来・推量',
+                    meaning: '〜だろう',
+                    note: '`would` は控えめな推量',
+                    example: 'It **will** be sunny tomorrow.'
+                  },
+                  {
+                    expr: 'will / won\'t',
+                    sub: '（過去 wouldn\'t）',
+                    tag: '意志・拒絶',
+                    meaning: '〜するつもりだ／どうしても〜しない［しなかった］',
+                    example: 'The door **won\'t** open.'
+                  },
+                  {
+                    expr: 'Will / Would you ...?',
+                    tag: '依頼',
+                    meaning: '〜してくれますか',
+                    note: '`Would` は丁寧',
+                    example: '**Would you** help me with this?'
+                  },
+                  {
+                    expr: 'will / would',
+                    tag: '習性・過去の習慣',
+                    meaning: 'よく〜する／昔よく〜した',
+                    note: '`would` は状態不可',
+                    example: 'He **would** often sit on this bench.'
+                  }
+                ]
+              },
+              {
+                label: '慣用',
+                kind: 'idiom',
+                rows: [
+                  {
+                    expr: 'would like to V / Would you like ...?',
+                    meaning: '〜したい／〜はいかがですか',
+                    example: 'I\'**d like to** visit Kyoto someday.'
+                  },
+                  {
+                    expr: 'would rather A (than B)',
+                    meaning: '（Bするより）むしろAしたい',
+                    note: '否定：`would rather not V`',
+                    example: 'I **would rather** stay home **than** go out.'
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'modal-verbs-p2',
+        kind: 'modal-verbs-guide',
+        caption: '基本の助動詞（shall・should）・準助動詞・助動詞＋完了形',
+        headers: MV_HEADERS,
+        groups: [
+          {
+            no: '5',
+            title: 'shall / should',
+            titleSub: '（＋ ought to）',
+            branches: [
+              {
+                label: '基本',
+                kind: 'basic',
+                rows: [
+                  {
+                    expr: 'Shall I / Shall we ...?',
+                    tag: '提案・申し出',
+                    meaning: '〜しましょうか／〜しませんか',
+                    example: '**Shall I** carry your bag?'
+                  },
+                  {
+                    expr: 'should / ought to V',
+                    tag: '義務・助言',
+                    meaning: '〜すべきだ',
+                    note: '否定：`ought not to V`',
+                    example: 'You **should [ought to]** see a doctor.'
+                  },
+                  {
+                    expr: 'should / ought to V',
+                    tag: '当然の推量',
+                    meaning: '〜のはずだ',
+                    example: 'He **should** arrive here by noon.'
+                  }
+                ]
+              },
+              {
+                label: 'that節',
+                kind: 'idiom',
+                rows: [
+                  {
+                    expr: 'suggest / insist 等 + that S (should) V',
+                    tag: '提案・要求・必要',
+                    meaning: '`that` 節中は `(should) + 原形`',
+                    example: 'She **suggested that** we **(should) start** early.'
+                  },
+                  {
+                    expr: 'It is strange / natural that S should V',
+                    tag: '感情・判断の理由',
+                    meaning: '〜するとは',
+                    note: '驚きの `should`',
+                    example: 'It is **strange that** he **should** say so.'
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            sectionBanner: { no: '6', title: '準助動詞・助動詞相当表現' },
+            title: 'used to V',
+            subGroup: true,
+            branches: [
+              {
+                label: '基本',
+                kind: 'basic',
+                rows: [
+                  {
+                    expr: 'used to V',
+                    tag: '過去の習慣・状態',
+                    meaning: '以前はよく〜した／以前は〜だった',
+                    note: '`would` は状態不可',
+                    example: 'There **used to** be a big tree here.'
+                  }
+                ]
+              },
+              {
+                label: '混同注意',
+                kind: 'contrast',
+                rows: [
+                  {
+                    expr: 'be / get used to -ing・名詞',
+                    meaning: '〜に慣れている／〜に慣れる',
+                    example: 'I **am used to getting** up early.'
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            title: 'had better V',
+            subGroup: true,
+            branches: [
+              {
+                label: '基本',
+                kind: 'basic',
+                rows: [
+                  {
+                    expr: 'had better V',
+                    tag: '強い忠告・警告',
+                    meaning: '〜したほうがよい',
+                    note: 'しないとまずい',
+                    example: 'You **had better** leave early.'
+                  }
+                ]
+              },
+              {
+                label: '否定',
+                kind: 'contrast',
+                rows: [
+                  {
+                    expr: 'had better not V',
+                    meaning: '〜しないほうがよい',
+                    note: '`not` は `better` の後ろ',
+                    example: 'You **had better not** go out alone at night.'
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            title: 'need',
+            titleSub: '（助動詞）',
+            subGroup: true,
+            branches: [
+              {
+                label: '基本',
+                kind: 'basic',
+                rows: [
+                  {
+                    expr: 'need not V / Need S V?',
+                    tag: '不必要',
+                    meaning: '〜する必要はない',
+                    note: '＝ `don\'t need to V`',
+                    example: 'You **need not** worry about it.'
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        standalone: {
+          no: '7',
+          badge: '重要まとめ',
+          title: '助動詞 ＋ 完了形（have p.p.）',
+          subtitle: '過去への推量・後悔',
+          rows: [
+            {
+              expr: 'must have p.p.',
+              tag: '過去の強い確信',
+              meaning: '〜したにちがいない',
+              example: 'It **must have rained** last night.'
+            },
+            {
+              expr: 'cannot have p.p.',
+              tag: '過去の強い否定',
+              meaning: '〜したはずがない',
+              example: 'He **cannot have told** a lie.'
+            },
+            {
+              expr: 'may [might] have p.p.',
+              tag: '過去の推量',
+              meaning: '〜したかもしれない',
+              example: 'She **may have missed** the train.'
+            },
+            {
+              expr: 'could have p.p.',
+              tag: '過去の可能性・未実現',
+              meaning: '〜できたのに／〜したかもしれない',
+              example: 'You **could have won** the game.'
+            },
+            {
+              expr: 'should [ought to] have p.p.',
+              tag: '後悔・非難',
+              meaning: '〜すべきだったのに',
+              note: '否定：〜すべきではなかったのに',
+              example: 'I **should have studied** harder.'
+            },
+            {
+              expr: 'need not have p.p.',
+              tag: '過去の不必要',
+              meaning: '〜する必要はなかったのに［実際はした］',
+              note: 'vs `didn\'t need to`',
+              example: 'You **needn\'t have bought** so much food.'
+            }
+          ]
+        },
+        scaleBar: {
+          label: '推量の確信度',
+          items: [
+            { word: 'must', level: 'high' },
+            { word: 'should / ought to', level: 'mid-high' },
+            { word: 'will', level: 'mid' },
+            { word: 'may', level: 'mid-low' },
+            { word: 'might', level: 'low' },
+            { word: 'cannot', suffix: '（否定）', level: 'neg' }
+          ]
+        }
+      }
+    ]
+  };
+
   pushUnique(PRONOUNS);
   pushUnique(CALENDAR_NUMBERS);
   pushUnique(ROMAJI_TABLE);
+  pushUnique(MODAL_VERBS);
 })(typeof self !== 'undefined' ? self : this);

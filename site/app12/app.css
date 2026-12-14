@@ -1234,6 +1234,441 @@ html[data-theme="forest"] .lp-header .lp-title {
 }
 .lp-sheet .lp-wx-check-key { letter-spacing: 0.03em; font-weight: 600; color: #222; white-space: nowrap; }
 
+/* ---- 高校英語 助動詞のまとめ（A4縦2ページ・白黒モノクロ・統一3列暗記表＋ツリー枝線） ---- */
+.lp-sheet .lp-mv {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  color: #111;
+  font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+  line-break: strict;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.lp-sheet .lp-mv-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 0.4mm solid #111;
+  background: #fff;
+  color: #111;
+}
+/* 全ページ・独立セクションで厳密に統一された3列幅（縦罫線を一直線に揃える） */
+.lp-sheet .lp-mv-col-expr { width: 33%; }
+.lp-sheet .lp-mv-col-mean { width: 35.5%; }
+.lp-sheet .lp-mv-col-ex { width: 31.5%; }
+
+/* 統一テーブルヘッダー */
+.lp-sheet .lp-mv-tbl thead th {
+  background: #1a1a1a !important;
+  color: #fff !important;
+  font-size: 8.2pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  padding: 1.55mm 2.2mm;
+  line-height: 1.2;
+  border-bottom: 0.4mm solid #111;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.lp-sheet .lp-mv-tbl thead th:nth-child(1) { border-right: 0.4mm solid #555; }
+.lp-sheet .lp-mv-tbl thead th:nth-child(2) { border-right: 0.25mm solid #555; }
+
+/* セクション区切り帯（2ページ目：6. 準助動詞・助動詞相当表現） */
+.lp-sheet .lp-mv-secbanner th {
+  background: #2b2b2b !important;
+  color: #fff !important;
+  padding: 1.35mm 2.2mm;
+  text-align: left;
+  border-top: 0.45mm solid #111;
+  border-bottom: 0.35mm solid #111;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.lp-sheet .lp-mv-secbanner-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.6mm;
+}
+.lp-sheet .lp-mv-secno {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.1mm;
+  height: 4.1mm;
+  padding: 0 0.8mm;
+  border-radius: 0.8mm;
+  background: #fff;
+  color: #111;
+  font-size: 7.5pt;
+  font-weight: 800;
+  line-height: 1;
+}
+.lp-sheet .lp-mv-sectitle {
+  font-size: 8.6pt;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+}
+
+/* 親見出し行（各助動詞ノード） */
+.lp-sheet .lp-mv-parent th {
+  position: relative;
+  background: #ebebeb !important;
+  color: #111 !important;
+  padding: 1.4mm 2.2mm 1.3mm;
+  text-align: left;
+  border-top: 0.45mm solid #111;
+  border-bottom: 0.3mm solid #444;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+/* 親ノードの黒丸から下端へ縦幹の起点を伸ばして子行と隙間なく連結 */
+.lp-sheet .lp-mv-parent th::after {
+  content: "";
+  position: absolute;
+  left: 2.95mm;
+  top: 50%;
+  bottom: -0.35mm;
+  width: 0.35mm;
+  background: #222;
+  pointer-events: none;
+}
+.lp-sheet .lp-mv--p1 .lp-mv-parent th {
+  padding: 1.2mm 2.2mm 1.1mm;
+}
+.lp-sheet .lp-mv-group:first-of-type .lp-mv-parent th { border-top: 0; }
+.lp-sheet .lp-mv-parent--sub th {
+  background: #f2f2f2 !important;
+  padding: 1.2mm 2.2mm 1.15mm;
+  border-top: 0.35mm solid #555;
+  border-bottom: 0.25mm solid #777;
+}
+.lp-sheet .lp-mv-parent-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5mm;
+  line-height: 1.2;
+}
+/* ツリー起点ノード（中心 X = 2.2mm + 0.9mm = 3.1mm、下の縦幹と一致） */
+.lp-sheet .lp-mv-node {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  width: 1.8mm;
+  height: 1.8mm;
+  border-radius: 50%;
+  background: #111;
+  flex: 0 0 auto;
+}
+.lp-sheet .lp-mv-parent--sub .lp-mv-node {
+  width: 1.6mm;
+  height: 1.6mm;
+  margin-left: 0.1mm;
+  border-radius: 0.3mm;
+  background: #222;
+}
+.lp-sheet .lp-mv-gno {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.1mm;
+  height: 4.1mm;
+  padding: 0 0.75mm;
+  border-radius: 0.8mm;
+  background: #111;
+  color: #fff;
+  font-size: 7.5pt;
+  font-weight: 800;
+  line-height: 1;
+}
+.lp-sheet .lp-mv-gtitle {
+  font-family: "Andika", "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-size: 9.8pt;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #111;
+}
+.lp-sheet .lp-mv-parent--sub .lp-mv-gtitle { font-size: 9.2pt; }
+.lp-sheet .lp-mv-gsub {
+  font-size: 7.9pt;
+  font-weight: 600;
+  color: #333;
+  margin-left: -0.35em;
+}
+
+/* データ行（共通） */
+.lp-sheet .lp-mv-row th,
+.lp-sheet .lp-mv-row td {
+  padding: 1.48mm 1.9mm;
+  vertical-align: middle;
+  text-align: left;
+  font-weight: 400;
+  color: #111 !important;
+  background: #fff !important;
+  border-bottom: 0.22mm solid #c8c8c8;
+  word-break: normal;
+  overflow-wrap: break-word;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.lp-sheet .lp-mv--p2 .lp-mv-row th,
+.lp-sheet .lp-mv--p2 .lp-mv-row td {
+  padding: 1.85mm 1.9mm;
+}
+.lp-sheet .lp-mv-row--bbreak th,
+.lp-sheet .lp-mv-row--bbreak td {
+  border-top: 0.34mm dashed #555;
+}
+.lp-sheet .lp-mv-row--last th,
+.lp-sheet .lp-mv-row--last td {
+  border-bottom: 0;
+}
+
+/* 1列目（助動詞・表現）＋ ツリー枝線（縦幹＋横枝線） */
+.lp-sheet .lp-mv-expr {
+  position: relative;
+  padding-left: 6.9mm !important;
+  padding-right: 1.4mm !important;
+  border-right: 0.42mm solid #222;
+  line-height: 1.28;
+}
+/* 縦幹（親ノード中心 3.1mm に合わせて配置） */
+.lp-sheet .lp-mv-expr::before {
+  content: "";
+  position: absolute;
+  left: 2.95mm;
+  top: -0.35mm;
+  bottom: -0.35mm;
+  width: 0.35mm;
+  background: #222;
+  pointer-events: none;
+}
+/* 最終行は縦幹を中央で止めて └ 形状にする */
+.lp-sheet .lp-mv-row--last .lp-mv-expr::before {
+  bottom: auto;
+  height: calc(50% + 0.35mm);
+}
+/* 横枝線（├ / └） */
+.lp-sheet .lp-mv-expr::after {
+  content: "";
+  position: absolute;
+  left: 2.95mm;
+  top: 50%;
+  width: 3mm;
+  height: 0.35mm;
+  background: #222;
+  pointer-events: none;
+}
+.lp-sheet .lp-mv-expr-in {
+  font-size: 8.3pt;
+  line-height: 1.28;
+}
+.lp-sheet .lp-mv-expr-main {
+  font-family: "Andika", "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-weight: 700;
+  color: #111;
+}
+.lp-sheet .lp-mv-expr-sub {
+  font-size: 7.3pt;
+  font-weight: 500;
+  color: #2c2c2c;
+}
+
+/* 枝カテゴリ小バッジ（基本 / 慣用 / 否定対比 / that節 / 混同注意 / 否定） */
+.lp-sheet .lp-mv-bpill {
+  display: inline-block;
+  vertical-align: 0.15mm;
+  margin-right: 1.1mm;
+  padding: 0.12mm 1mm;
+  border-radius: 0.7mm;
+  font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-size: 6.4pt;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.lp-sheet .lp-mv-bpill--basic {
+  background: #fff;
+  color: #111;
+  border: 0.28mm solid #333;
+}
+.lp-sheet .lp-mv-bpill--idiom {
+  background: #404040;
+  color: #fff;
+  border: 0.28mm solid #404040;
+}
+.lp-sheet .lp-mv-bpill--contrast {
+  background: #111;
+  color: #fff;
+  border: 0.28mm solid #111;
+}
+
+/* 2列目（意味・ポイント） */
+.lp-sheet .lp-mv-mean {
+  border-right: 0.25mm solid #999;
+  font-size: 7.95pt;
+  line-height: 1.33;
+}
+.lp-sheet .lp-mv-tag {
+  font-weight: 700;
+  color: #111;
+  margin-left: -0.45em;
+  margin-right: 0.25mm;
+}
+.lp-sheet .lp-mv-mtxt {
+  color: #111;
+}
+.lp-sheet .lp-mv-note {
+  font-size: 7.3pt;
+  color: #2c2c2c;
+}
+.lp-sheet .lp-mv-code {
+  font-family: "Andika", "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-weight: 700;
+  font-size: 7.6pt;
+  color: #111;
+  white-space: nowrap;
+}
+
+/* 3列目（例文） */
+.lp-sheet .lp-mv-ex {
+  font-family: "Andika", "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-size: 8.2pt;
+  line-height: 1.32;
+  color: #111 !important;
+}
+.lp-sheet .lp-mv-em {
+  font-weight: 700;
+  color: #000;
+  text-decoration: underline;
+  text-decoration-thickness: 0.24mm;
+  text-underline-offset: 0.45mm;
+}
+
+/* 2ページ目：独立セクション（助動詞＋完了形）— 上の表と完全同一の3列幅・縦罫線位置 */
+.lp-sheet .lp-mv-standalone {
+  margin-top: 3.8mm;
+}
+.lp-sheet .lp-mv-st-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2mm;
+  background: #1a1a1a;
+  color: #fff;
+  padding: 1.65mm 2.4mm;
+  border: 0.4mm solid #111;
+  border-bottom: 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.lp-sheet .lp-mv-st-left {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1.6mm;
+  min-width: 0;
+}
+.lp-sheet .lp-mv-st-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.3mm;
+  height: 4.3mm;
+  padding: 0 0.8mm;
+  border-radius: 0.8mm;
+  background: #fff;
+  color: #111;
+  font-size: 7.7pt;
+  font-weight: 800;
+  line-height: 1;
+}
+.lp-sheet .lp-mv-st-title {
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.lp-sheet .lp-mv-st-sub {
+  font-size: 7.6pt;
+  font-weight: 500;
+  color: #e5e5e5;
+}
+.lp-sheet .lp-mv-st-badge {
+  font-size: 6.9pt;
+  font-weight: 700;
+  padding: 0.3mm 1.9mm;
+  border: 0.28mm solid #fff;
+  border-radius: 999px;
+  color: #fff;
+  white-space: nowrap;
+}
+.lp-sheet .lp-mv-tbl--standalone {
+  border-top: 0.3mm solid #111;
+}
+
+/* 2ページ目最下部：推量の確信度バー（1行コンパクト・白黒モノクロ） */
+.lp-sheet .lp-mv-scale {
+  margin-top: 3.6mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2.5mm;
+  padding: 1.75mm 2.8mm;
+  border: 0.38mm solid #222;
+  background: #f5f5f5;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.lp-sheet .lp-mv-scale-label {
+  font-size: 7.8pt;
+  font-weight: 800;
+  color: #111;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.lp-sheet .lp-mv-scale-track {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 1.5mm;
+  min-width: 0;
+  font-size: 7.9pt;
+  line-height: 1.2;
+}
+.lp-sheet .lp-mv-scale-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4mm;
+  padding: 0.3mm 1.55mm;
+  border-radius: 0.8mm;
+  white-space: nowrap;
+}
+.lp-sheet .lp-mv-scale-word {
+  font-family: "Andika", "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-weight: 700;
+}
+.lp-sheet .lp-mv-scale-suf {
+  font-size: 6.8pt;
+  font-weight: 600;
+}
+.lp-sheet .lp-mv-scale-item--high { background: #1a1a1a; color: #fff; border: 0.28mm solid #1a1a1a; }
+.lp-sheet .lp-mv-scale-item--mid-high { background: #444; color: #fff; border: 0.28mm solid #444; }
+.lp-sheet .lp-mv-scale-item--mid { background: #d4d4d4; color: #111; border: 0.28mm solid #777; }
+.lp-sheet .lp-mv-scale-item--mid-low { background: #e8e8e8; color: #111; border: 0.28mm solid #888; }
+.lp-sheet .lp-mv-scale-item--low { background: #fff; color: #222; border: 0.28mm solid #888; }
+.lp-sheet .lp-mv-scale-item--neg { background: #fff; color: #111; border: 0.35mm dashed #111; }
+.lp-sheet .lp-mv-scale-sep {
+  font-size: 7.4pt;
+  font-weight: 700;
+  color: #444;
+}
+
 /* ============================================================
    印刷（画面UIは出さない・1ページ = 1枚・余分な白紙を作らない）
    ============================================================ */

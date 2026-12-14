@@ -4,7 +4,7 @@
  * 対応する page.kind:
  *   circuit-worksheet / answer-sheet / convex-lens / chemistry-summary /
  *   quiz-sheet / pronoun-guide / english-vocab-guide / romaji-table /
- *   japan-prefectures / weather-guide
+ *   japan-prefectures / weather-guide / modal-verbs-guide
  *
  * app.js の pageBodyHtml() は既存3種（tense-table / irregular-verbs /
  * history-chronology）を自前で処理し、それ以外をここへ委譲する。
@@ -1405,6 +1405,150 @@
     return '<div class="lp-wx">' + defsSvg + sec1 + sec2 + sec3 + sec4 + '</div>';
   }
 
+  // ============================================================ 高校英語 助動詞のまとめ
+  // 先に HTML エスケープしてから **強調** と `語句` を安全にタグ化する
+  function mvRichText(str) {
+    var s = esc(str);
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong class="lp-mv-em">$1</strong>');
+    s = s.replace(/`([^`]+)`/g, '<code class="lp-mv-code">$1</code>');
+    return s;
+  }
+
+  // 全ページ・独立セクションで完全同一の列幅を共有する <colgroup>
+  var MV_COLGROUP = '<colgroup>'
+    + '<col class="lp-mv-col-expr">'
+    + '<col class="lp-mv-col-mean">'
+    + '<col class="lp-mv-col-ex">'
+    + '</colgroup>';
+
+  function mvMeanHtml(row) {
+    var tag = row.tag ? '<span class="lp-mv-tag">【' + esc(row.tag) + '】</span>' : '';
+    var main = '<span class="lp-mv-mtxt">' + mvRichText(row.meaning || '') + '</span>';
+    var note = row.note ? '<span class="lp-mv-note">（' + mvRichText(row.note) + '）</span>' : '';
+    return tag + main + note;
+  }
+
+  function mvExprHtml(row, branchLabel, branchKind) {
+    var pill = branchLabel
+      ? '<span class="lp-mv-bpill lp-mv-bpill--' + esc(branchKind || 'basic') + '">' + esc(branchLabel) + '</span>'
+      : '';
+    var sub = row.sub ? ' <span class="lp-mv-expr-sub">' + esc(row.sub) + '</span>' : '';
+    return '<div class="lp-mv-expr-in">' + pill
+      + '<span class="lp-mv-expr-main">' + esc(row.expr || '') + '</span>'
+      + sub + '</div>';
+  }
+
+  function mvGroupTbodyHtml(group) {
+    var out = '<tbody class="lp-mv-group' + (group.subGroup ? ' lp-mv-group--sub' : '') + '">';
+    if (group.sectionBanner) {
+      var sb = group.sectionBanner;
+      out += '<tr class="lp-mv-secbanner"><th scope="colgroup" colspan="3">'
+        + '<span class="lp-mv-secbanner-in">'
+        + (sb.no ? '<span class="lp-mv-secno">' + esc(sb.no) + '</span>' : '')
+        + '<span class="lp-mv-sectitle">' + esc(sb.title || '') + '</span>'
+        + '</span></th></tr>';
+    }
+    var gno = group.no ? '<span class="lp-mv-gno">' + esc(group.no) + '</span>' : '';
+    var gsub = group.titleSub ? '<span class="lp-mv-gsub">' + esc(group.titleSub) + '</span>' : '';
+    out += '<tr class="lp-mv-parent' + (group.subGroup ? ' lp-mv-parent--sub' : '') + '">'
+      + '<th scope="rowgroup" colspan="3">'
+      + '<span class="lp-mv-parent-in">'
+      + '<span class="lp-mv-node" aria-hidden="true"></span>'
+      + gno
+      + '<span class="lp-mv-gtitle">' + esc(group.title || '') + '</span>'
+      + gsub
+      + '</span></th></tr>';
+
+    var branches = arr(group.branches);
+    // グループ内の全行数を数え、最終行を └（下端止め）にする
+    var flat = [];
+    for (var bi = 0; bi < branches.length; bi += 1) {
+      var br = branches[bi] || {};
+      var brows = arr(br.rows);
+      for (var ri = 0; ri < brows.length; ri += 1) {
+        flat.push({
+          row: brows[ri] || {},
+          isFirstInBranch: ri === 0,
+          isBranchBreak: bi > 0 && ri === 0,
+          branchLabel: ri === 0 ? (br.label || '') : '',
+          branchKind: br.kind || 'basic'
+        });
+      }
+    }
+    for (var i = 0; i < flat.length; i += 1) {
+      var item = flat[i];
+      var isLast = i === flat.length - 1;
+      var cls = 'lp-mv-row'
+        + (item.isBranchBreak ? ' lp-mv-row--bbreak' : '')
+        + (isLast ? ' lp-mv-row--last' : '');
+      out += '<tr class="' + cls + '">'
+        + '<th scope="row" class="lp-mv-expr">' + mvExprHtml(item.row, item.branchLabel, item.branchKind) + '</th>'
+        + '<td class="lp-mv-mean">' + mvMeanHtml(item.row) + '</td>'
+        + '<td class="lp-mv-ex">' + mvRichText(item.row.example || '') + '</td>'
+        + '</tr>';
+    }
+    return out + '</tbody>';
+  }
+
+  function mvStandaloneHtml(st) {
+    if (!st) return '';
+    var rows = arr(st.rows);
+    var bodyRows = rows.map(function (row, idx) {
+      var isLast = idx === rows.length - 1;
+      var cls = 'lp-mv-row lp-mv-row--st' + (isLast ? ' lp-mv-row--last' : '');
+      return '<tr class="' + cls + '">'
+        + '<th scope="row" class="lp-mv-expr">' + mvExprHtml(row, '', '') + '</th>'
+        + '<td class="lp-mv-mean">' + mvMeanHtml(row) + '</td>'
+        + '<td class="lp-mv-ex">' + mvRichText(row.example || '') + '</td>'
+        + '</tr>';
+    }).join('');
+    return '<section class="lp-mv-standalone" aria-label="' + esc(st.title || '助動詞＋完了形') + '">'
+      + '<div class="lp-mv-st-head">'
+      + '<span class="lp-mv-st-left">'
+      + (st.no ? '<span class="lp-mv-st-no">' + esc(st.no) + '</span>' : '')
+      + '<span class="lp-mv-st-title">' + esc(st.title || '') + '</span>'
+      + (st.subtitle ? '<span class="lp-mv-st-sub">— ' + esc(st.subtitle) + '</span>' : '')
+      + '</span>'
+      + (st.badge ? '<span class="lp-mv-st-badge">' + esc(st.badge) + '</span>' : '')
+      + '</div>'
+      + '<table class="lp-mv-tbl lp-mv-tbl--standalone">' + MV_COLGROUP
+      + '<tbody>' + bodyRows + '</tbody>'
+      + '</table>'
+      + '</section>';
+  }
+
+  function mvScaleBarHtml(bar) {
+    if (!bar) return '';
+    var items = arr(bar.items).map(function (it, idx) {
+      var sep = idx > 0 ? '<span class="lp-mv-scale-sep" aria-hidden="true">＞</span>' : '';
+      var suf = it.suffix ? '<span class="lp-mv-scale-suf">' + esc(it.suffix) + '</span>' : '';
+      return sep + '<span class="lp-mv-scale-item lp-mv-scale-item--' + esc(it.level || 'mid') + '">'
+        + '<span class="lp-mv-scale-word">' + esc(it.word || '') + '</span>' + suf + '</span>';
+    }).join('');
+    return '<div class="lp-mv-scale">'
+      + '<span class="lp-mv-scale-label">' + esc(bar.label || '推量の確信度') + '</span>'
+      + '<div class="lp-mv-scale-track">' + items + '</div>'
+      + '</div>';
+  }
+
+  function modalVerbsGuide(page) {
+    var headers = arr(page.headers);
+    if (headers.length < 3) headers = ['助動詞・表現', '意味・ポイント', '例文'];
+    var groups = arr(page.groups);
+    var headRow = '<thead><tr>'
+      + '<th scope="col">' + esc(headers[0]) + '</th>'
+      + '<th scope="col">' + esc(headers[1]) + '</th>'
+      + '<th scope="col">' + esc(headers[2]) + '</th>'
+      + '</tr></thead>';
+    var mainTable = '<table class="lp-mv-tbl">' + MV_COLGROUP + headRow
+      + groups.map(mvGroupTbodyHtml).join('')
+      + '</table>';
+    var standalone = page.standalone ? mvStandaloneHtml(page.standalone) : '';
+    var scaleBar = page.scaleBar ? mvScaleBarHtml(page.scaleBar) : '';
+    return '<div class="lp-mv' + (page.standalone ? ' lp-mv--p2' : ' lp-mv--p1') + '">'
+      + mainTable + standalone + scaleBar + '</div>';
+  }
+
   // ============================================================ 振り分け
   function renderPageBody(page, material) {
     if (!page) return '';
@@ -1419,6 +1563,7 @@
       case 'romaji-table': return romajiTable(page);
       case 'japan-prefectures': return japanPrefectures(page, material);
       case 'weather-guide': return weatherGuide(page);
+      case 'modal-verbs-guide': return modalVerbsGuide(page);
       default: return '';
     }
   }
@@ -1436,6 +1581,7 @@
     englishVocabGuide: englishVocabGuide,
     romajiTable: romajiTable,
     japanPrefectures: japanPrefectures,
-    weatherGuide: weatherGuide
+    weatherGuide: weatherGuide,
+    modalVerbsGuide: modalVerbsGuide
   };
 });

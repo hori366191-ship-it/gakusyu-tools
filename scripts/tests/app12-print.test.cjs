@@ -1754,7 +1754,7 @@ test('[gateway] app9の起動時判定も長期originのnoauthで案内を消さ
   assert.equal(js.includes("pr.state === 'noauth' && (hadToken || authExpiredNotice)"), false, '誤判定を残さない');
 });
 
-// ---------------------------------------------------------------- 全11教材（新規8教材含む）
+// ---------------------------------------------------------------- 全12教材（新規9教材含む）
 // ブラウザと同じ順でデータを読み込み、app.readData() の合成結果を検証する。
 // japan-map-data.js は window 参照のため sandbox.window = sandbox とする。
 function loadAllSandbox() {
@@ -1791,11 +1791,12 @@ const EXPECTED_ALL = [
   ['pronouns', 'english', 3, 1],
   ['calendar-numbers', 'english', 2, 0],
   ['romaji-table', 'basic', 2, 0],
+  ['modal-verbs', 'english', 2, 0],
   ['japan-prefectures', 'social', 2, 1]
 ];
 const NEW7_IDS = ['electric-circuit', 'convex-lens', 'chemistry-symbols', 'pronouns', 'calendar-numbers', 'romaji-table', 'japan-prefectures'];
 
-test('[all-data] 全11教材が重複なく揃い、教科・ページ数・解答ページ数が期待どおり', () => {
+test('[all-data] 全12教材が重複なく揃い、教科・ページ数・解答ページ数が期待どおり', () => {
   const html = read('site/app12/index.html');
   const order = ['./history-data.js', './science-data.js', './english-data.js', './japan-map-data.js', './materials.js', './renderers.js', './app.js'];
   order.forEach((src, i) => {
@@ -1805,7 +1806,7 @@ test('[all-data] 全11教材が重複なく揃い、教科・ページ数・解�
 
   const { data } = loadAllData();
   const ids = plain(data.materials.map((m) => m.id));
-  assert.deepEqual(ids, EXPECTED_ALL.map((e) => e[0]), '全11教材（既存3＋新規8）がこの順で揃う');
+  assert.deepEqual(ids, EXPECTED_ALL.map((e) => e[0]), '全12教材（既存3＋新規9）がこの順で揃う');
   assert.equal(new Set(ids).size, ids.length, '教材IDの重複がない');
   EXPECTED_ALL.forEach((exp) => {
     const m = data.materials.find((x) => x.id === exp[0]);
@@ -2281,11 +2282,60 @@ test('[weather-symbols] 天気記号・風力・雲のミニ図鑑は1ページ�
   assert.ok(html.includes('(2) 雷') && html.includes('(3) みぞれ'), '確認ミニチェックのこたえ(2)(3)がある');
 });
 
-test('[duplex] 両面印刷対象3教材のみduplex:trueを持ち、従来経路・Gateway経路ともduplex指定を伝える', async () => {
+test('[modal-verbs] 高校英語 助動詞のまとめは英語・両面・2ページ（解答なし）で、1P目に主要4助動詞と重要表現、2P目に残りの助動詞と独立セクション「助動詞 ＋ 完了形」を含み、統一3列幅のcolgroupを共有する', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['modal-verbs'];
+  assert.ok(m, 'modal-verbs がある');
+  assert.equal(m.subject, 'english', '助動詞のまとめは英語');
+  assert.equal(m.duplex, true, '両面印刷対象');
+  assert.equal(m.pages.length, 2, '2ページ構成');
+  assert.equal(m.pages.filter((p) => p.answer === true).length, 0, '解答ページなし');
+  assert.deepEqual(plain(m.pages.map((p) => p.kind)), ['modal-verbs-guide', 'modal-verbs-guide'],
+    '両ページとも kind は modal-verbs-guide');
+  const p1Html = app.pageHtml(m.pages[0], m, 0, m.pages.length);
+  const p2Html = app.pageHtml(m.pages[1], m, 1, m.pages.length);
+  // esc は ' を &#39; へ変換するため、don't have to 等のアポストロフィ付き表記は元に戻して照合する
+  const p1Text = p1Html.replace(/&#39;/g, "'");
+  const p2Text = p2Html.replace(/&#39;/g, "'");
+  // 1ページ目: 主要4助動詞（can / may / must / will のグループ）＋重要項目
+  ['can / could', 'may / might', 'must', 'will / would'].forEach((title) => {
+    assert.ok(p1Text.includes(title), '1ページ目に主要4助動詞グループ「' + title + '」がある');
+  });
+  ['have to', 'had to', 'cannot help -ing', 'cannot but V', 'cannot ... too', 'may well',
+    'may [might] as well', 'must not', "don't have to", 'would rather'].forEach((expr) => {
+    assert.ok(p1Text.includes(expr), '1ページ目に重要項目「' + expr + '」がある');
+  });
+  // 2ページ目: shall / should / ought to / 準助動詞・助動詞相当表現
+  ['Shall I / Shall we', 'should / ought to V', 'ought to', 'used to', 'be / get used to',
+    'had better not', 'need not'].forEach((expr) => {
+    assert.ok(p2Text.includes(expr), '2ページ目に「' + expr + '」がある');
+  });
+  assert.ok(p2Text.toLowerCase().includes('shall'), '2ページ目に shall がある');
+  assert.ok(p2Text.toLowerCase().includes('should'), '2ページ目に should がある');
+  // 2ページ目: 独立セクション「助動詞 ＋ 完了形」
+  assert.ok(p2Text.includes('助動詞 ＋ 完了形'), '2ページ目に独立セクション「助動詞 ＋ 完了形」がある');
+  assert.ok(p2Html.includes('lp-mv-standalone'), '2ページ目に独立セクション（.lp-mv-standalone）がある');
+  ['must have p.p.', 'cannot have p.p.', 'may [might] have p.p.', 'could have p.p.',
+    'should [ought to] have p.p.', 'need not have p.p.'].forEach((expr) => {
+    assert.ok(p2Text.includes(expr), '完了形セクションに「' + expr + '」がある');
+  });
+  // 統一3列幅の <colgroup>: 1P目は本体表のみ1件、2P目は本体表＋独立セクション表で同一のものを共有する
+  const MV_COLGROUP = '<colgroup><col class="lp-mv-col-expr"><col class="lp-mv-col-mean"><col class="lp-mv-col-ex"></colgroup>';
+  assert.equal(count(p1Html, MV_COLGROUP), 1, '1ページ目の表に統一3列幅のcolgroupがある');
+  assert.equal(count(p2Html, MV_COLGROUP), 2, '2ページ目は本体表と独立セクション表が同じcolgroupを共有する');
+  assert.ok(p2Html.includes('lp-mv-tbl--standalone">' + MV_COLGROUP), '独立セクション表も同じcolgroupを使う');
+  const css = read('site/app12/app.css');
+  assert.ok(/\.lp-mv-tbl\s*\{[^}]*table-layout:\s*fixed/.test(css), '.lp-mv-tbl が table-layout: fixed');
+  assert.ok(css.includes('.lp-mv-col-expr { width: 33%; }'), 'CSSに列幅 lp-mv-col-expr: 33% がある');
+  assert.ok(css.includes('.lp-mv-col-mean { width: 35.5%; }'), 'CSSに列幅 lp-mv-col-mean: 35.5% がある');
+  assert.ok(css.includes('.lp-mv-col-ex { width: 31.5%; }'), 'CSSに列幅 lp-mv-col-ex: 31.5% がある');
+});
+
+test('[duplex] 両面印刷対象4教材のみduplex:trueを持ち、従来経路・Gateway経路ともduplex指定を伝える', async () => {
   const { data } = loadAllData();
   const duplexIds = plain(data.materials.filter((m) => m.duplex === true).map((m) => m.id));
-  assert.deepEqual(duplexIds, ['irregular-verbs', 'history-chronology', 'electric-circuit'],
-    '両面印刷対象は不規則動詞・中学歴史年表・電気回路の3教材のみ');
+  assert.deepEqual(duplexIds, ['irregular-verbs', 'history-chronology', 'electric-circuit', 'modal-verbs'],
+    '両面印刷対象は不規則動詞・中学歴史年表・電気回路・助動詞のまとめの4教材のみ');
 
   // 従来経路: duplex指定時のみ payload.duplex=true と poll URL の &duplex=1 が付く
   const sendWithDuplex = async (duplex) => {
