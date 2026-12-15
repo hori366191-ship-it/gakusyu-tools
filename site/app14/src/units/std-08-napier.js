@@ -37,8 +37,8 @@
 
   /* 各ステップの設計尺（tick の進み具合を ms から決める） */
   var T1_DUR = [14300, 24100, 31100, 18300];
-  var T2_DUR = [18500, 22300, 8460];
-  var T3_DUR = [15000, 48500, 9640];
+  var T2_DUR = [18500, 19000, 8460];
+  var T3_DUR = [13500, 48500, 9640];
   var T4_DUR = [12400, 41800];
   var T5_DUR = [25500];
 
@@ -308,8 +308,8 @@
   function nps1Tick(step, ms, p) {
     S.nps1Step = step;
     S.nps1Ms = ms;
-    /* step 3（bridge）だけ音声長に同期する。step 0〜2 は従来の ms 進行を維持する */
-    if (step === 3 && p != null && isFinite(p)) S.nps1P = clamp(p, 0, 1);
+    /* 全ステップ実音声 p を優先する（ms は p が無いときだけのフォールバック） */
+    if (p != null && isFinite(p)) S.nps1P = clamp(p, 0, 1);
     else S.nps1P = clamp(ms / (T1_DUR[step] || 10000), 0, 1);
   }
 
@@ -363,14 +363,15 @@
   }
 
   /* Step 0：1本を一気に飲む（1 + 1 = 2.00倍） */
-  function nps1DrinkDraw(a, ms) {
+  function nps1DrinkDraw(a, p) {
     var as = npsAs(), num = npsVal();
     var L = nps1Layout('パワードリンクを1本一気飲みすると？',
       '条件：1本を24時間かけて効かせると力が +100%（1倍→2倍）', a);
     var narrow = L.narrow;
     var w = L.x1 - L.x0, h = L.y1 - L.y0;
-    var pDrink = easeOutCubic(npsRamp(ms, 900, 4200));
-    var pGrow = easeOutCubic(npsRamp(ms, 4600, 8800));
+    /* 実音声に合わせる：一気飲みは前半、力の成長と答えは「1＋1で2倍」の発話（p≈0.78）付近 */
+    var pDrink = easeOutCubic(npsCue(p, 0.06, 0.30));
+    var pGrow = easeOutCubic(npsCue(p, 0.50, 0.80));
 
     /* 左：パワードリンクの瓶（飲むほど液面が下がる） */
     var botW = clamp(w * (narrow ? 0.21 : 0.13), 34, 84);
@@ -426,7 +427,7 @@
     }
 
     /* 結論チップ */
-    var ansA = npsRamp(ms, 7600, 9200);
+    var ansA = npsCue(p, 0.74, 0.88);
     if (ansA > 0.01) {
       npsChip(gx0 + gw * 0.45, L.y1 - as * 0.9, Math.min(gw, w * (narrow ? 0.54 : 0.44)),
         Math.max(26, num * 1.9), '1 + 1 = 2.00倍', {
@@ -436,15 +437,16 @@
   }
 
   /* Step 1：半分ずつ2回に分ける（1.5 × 1.5 = 2.25倍） */
-  function nps1HalfDraw(a, ms) {
+  function nps1HalfDraw(a, p) {
     var as = npsAs(), num = npsVal();
     var L = nps1Layout('半分ずつ12時間おきに2回に分けると、2.25倍に増える！',
       '条件：1本を半分ずつ、12時間おきに2回に分けて飲む（+50% × 2回）', a);
     var narrow = L.narrow;
     var w = L.x1 - L.x0, h = L.y1 - L.y0;
-    var p1 = easeOutCubic(npsRamp(ms, 1500, 5200));
-    var p2 = easeOutCubic(npsRamp(ms, 6800, 11800));
-    var pBonus = easeOutCubic(npsRamp(ms, 10200, 13800));
+    /* 実音声に合わせる：問い（S1）中は値を見せず、1.5倍（p≈0.36）→2.25倍・ボーナス（p≈0.65）の順に出す */
+    var p1 = easeOutCubic(npsCue(p, 0.30, 0.46));
+    var p2 = easeOutCubic(npsCue(p, 0.55, 0.72));
+    var pBonus = easeOutCubic(npsCue(p, 0.64, 0.82));
 
     /* 左：1/2 ボトル×2（狭幅は小さめにして間隔を確保する） */
     var botW = clamp(w * (narrow ? 0.09 : 0.10), 24, 58);
@@ -477,7 +479,7 @@
     });
 
     /* 段2：12時間後 1.00 + 0.50 = 1.50 */
-    npsSmall('12時間後：1.0 × 1.5 = 1.50倍', gx0, ys[1] - as * 0.85, a * (0.3 + 0.7 * p1), {
+    npsSmall('12時間後：1.0 × 1.5 = 1.50倍', gx0, ys[1] - as * 0.85, a * p1, {
       align: 'left', color: C.indigo, maxWidth: gw
     });
     npsRoundBar(gx0, ys[1], 1.0 * scale, barH, 5, 'rgba(34,34,34,.14)', C.ink, a);
@@ -494,11 +496,11 @@
     });
 
     /* 段3：24時間後 1.00 + 0.50 + 0.50 + 0.25（朱ボーナス）= 2.25 */
-    npsSmall('24時間後：1.5 × 1.5 = 2.25倍', gx0, ys[2] - as * 0.85, a * (0.25 + 0.75 * p2), {
+    npsSmall('24時間後：1.5 × 1.5 = 2.25倍', gx0, ys[2] - as * 0.85, a * pBonus, {
       align: 'left', color: C.verm, maxWidth: gw
     });
     npsRoundBar(gx0, ys[2], 1.0 * scale, barH, 5, 'rgba(34,34,34,.14)', C.ink, a);
-    npsRoundBar(gx0 + 1.0 * scale, ys[2], 0.5 * scale * Math.max(p1, p2), barH, 5,
+    npsRoundBar(gx0 + 1.0 * scale, ys[2], 0.5 * scale * p2, barH, 5,
       'rgba(43,91,132,.24)', C.indigo, a);
     if (p2 > 0.02) {
       npsRoundBar(gx0 + 1.5 * scale, ys[2], 0.5 * scale * p2, barH, 5, 'rgba(43,91,132,.36)', C.indigo, a);
@@ -540,7 +542,7 @@
   }
 
   /* Step 2：細かく分けるほど、天井 e に近づく */
-  function nps1SplitDraw(a, ms) {
+  function nps1SplitDraw(a, p) {
     var as = npsAs(), num = npsVal();
     var L = nps1Layout('細かく分けて飲んでも、天井 2.718… に落ち着く',
       '1本を24時間で細かく分けて飲むほど、力は 2.718… の天井に近づく', a);
@@ -563,8 +565,9 @@
       });
     }
 
-    /* 天井 e の破線（ラベルは左の空きスペースへ置き、右端の棒の数値と重ねない） */
-    var pCeil = easeOutCubic(npsRamp(ms, 9000, 13000));
+    /* 天井 e の破線（ラベルは左の空きスペースへ置き、右端の棒の数値と重ねない）。
+       実音声に合わせ、値の列挙（S2）の後半・2.718倍天井の発話（p≈0.80）付近で出す */
+    var pCeil = easeOutCubic(npsCue(p, 0.76, 0.88));
     var ye = yOf(NPS_E);
     if (pCeil > 0.01) {
       npsDash(x0, ye, lerp(x0, x1, pCeil), ye, C.verm, a * 0.92, {
@@ -576,12 +579,15 @@
       });
     }
 
-    /* 6本の棒グラフ（n=1,2,3,10,100,1000） */
+    /* 6本の棒グラフ（n=1,2,3,10,100,1000）。
+       問い（S1 p≈0.009〜0.470）中は軸の導入表示にとどめ、S2 の値の列挙（p≈0.470〜0.885）に
+       合わせて棒を順次出す（最後の2本は天井付近で出現） */
+    var barStarts = [0.48, 0.55, 0.62, 0.69, 0.75, 0.80];
     var slot = (x1 - x0) / ns.length;
     var bw = slot * 0.56;
     for (i = 0; i < ns.length; i++) {
       var val = Math.pow(1 + 1 / ns[i], ns[i]);
-      var pBar = easeOutCubic(npsRamp(ms, 700 + i * 1600, 2100 + i * 1600));
+      var pBar = easeOutCubic(npsCue(p, barStarts[i], barStarts[i] + 0.08));
       if (pBar <= 0.01) continue;
       var bx = x0 + slot * (i + 0.5) - bw / 2;
       var bh = (val - vMin) / (vMax - vMin) * (yBot - yTop) * pBar;
@@ -794,11 +800,12 @@
   function nps1Draw(a) {
     if (a <= 0.01) return;
     var step = S.nps1Step | 0;
-    var ms = S.nps1Ms || 0;
-    if (step === 0) nps1DrinkDraw(a, ms);
-    else if (step === 1) nps1HalfDraw(a, ms);
-    else if (step === 2) nps1SplitDraw(a, ms);
-    else nps1BridgeDraw(a, S.nps1P || 0);
+    /* 全ステップ実音声 p で描く（S.nps1P は nps1Tick で p 優先に変換済み） */
+    var p = S.nps1P || 0;
+    if (step === 0) nps1DrinkDraw(a, p);
+    else if (step === 1) nps1HalfDraw(a, p);
+    else if (step === 2) nps1SplitDraw(a, p);
+    else nps1BridgeDraw(a, p);
   }
 
   /* ================================================================== */
@@ -973,7 +980,8 @@
       text('10分後 ' + npsFmt(t10, 1) + '℃', xm, yOf(t10) + as * 1.4, {
         size: ns, color: C.ink, weight: 700, alpha: a * npsCue(p, 0.35, 0.6), maxWidth: W * 0.4
       });
-      npsCaption(narrow ? ['目標との差が大きいほど', '速く近づく'] : ['目標との差が大きいほど、速く近づいていく'], a * 0.92);
+      /* 結論句（S2 p≈0.352〜）に合わせて出す（常駐表示にしない） */
+      npsCaption(narrow ? ['目標との差が大きいほど', '速く近づく'] : ['目標との差が大きいほど、速く近づいていく'], a * npsCue(p, 0.35, 0.60) * 0.92);
     } else {
       var now = npsCoolTemp(kSet, 10);
       /* 10 分後の位置を薄い縦破線と朱ドットで示す */
@@ -1153,6 +1161,9 @@
       { form: 'y = 3^x', name: '3 のカーブ', b: 3, h: '3.00', s: '3.30', ok: false,
         verdict: '行き過ぎ…', col: C.ink }
     ];
+    /* 出現順はナレーション順：左（底2 p≈0.335）→右（底3 p≈0.476）→中央（e p≈0.628）。
+       配置（左=2 / 中=e / 右=3）は維持し、出現タイミングだけ items 添字順から切り離す */
+    var cueStarts = [0.32, 0.62, 0.47];
     var i, rv, y, x, cw, ch, px, pw, py, ph, xc, vs;
 
     if (narrow) {
@@ -1161,7 +1172,7 @@
       var rowH = H * 0.128;
       var lx = W * 0.07;
       for (i = 0; i < 3; i++) {
-        rv = npsCue(p, 0.06 + i * 0.12, 0.28 + i * 0.12);
+        rv = npsCue(p, cueStarts[i], cueStarts[i] + 0.16);
         if (rv <= 0.01) continue;
         y = yHead + i * rowH;
         if (items[i].ok) {
@@ -1200,7 +1211,7 @@
       ch = H * 0.50;
       vs = Math.max(14, ns);
       for (i = 0; i < 3; i++) {
-        rv = npsCue(p, 0.05 + i * 0.13, 0.30 + i * 0.13);
+        rv = npsCue(p, cueStarts[i], cueStarts[i] + 0.18);
         if (rv <= 0.01) continue;
         x = W * 0.06 + i * (cw + gap);
         xc = x + cw * 0.5;
@@ -1253,7 +1264,7 @@
         });
         text(items[i].verdict, xc, cy0 + ch * 0.905, {
           size: Math.max(15, 13.5 * f), color: items[i].col, weight: 700,
-          alpha: a * npsCue(p, 0.45 + i * 0.08, 0.70 + i * 0.08), maxWidth: cw * 0.94
+          alpha: a * npsCue(p, cueStarts[i] + 0.08, cueStarts[i] + 0.24), maxWidth: cw * 0.94
         });
       }
       text('x = 1 の地点で「今の高さ」と「その傾き」を比べる', W / 2, cy0 + ch + H * 0.055, {
@@ -1264,7 +1275,7 @@
     if (hb < 0) return;
     npsCaption(narrow ? ['点滴ドリンクで「今の量にぴったり比例して増える」', 'から、e だけが一致する']
       : ['点滴ドリンクで「今の量にぴったりそのまま比例して増える」から、e だけが一致する'],
-      a * npsCue(p, 0.55, 0.92) * 0.92);
+      a * npsCue(p, 0.80, 0.95) * 0.92);
   }
 
   function nps3PlayDraw(a, p) {
@@ -1423,7 +1434,8 @@
         size: Math.max(16, 13.5 * fx()), weight: 700, alpha: a * npsCue(p, 0.4, 0.8), maxWidth: W * 0.94
       });
     if (hb < 0) return;
-    npsCaption(['釣鐘型の式の真ん中にも、e が登場する'], a * 0.9);
+    /* 結論句「eの式から生まれています」（p≈0.75〜0.85）に合わせて出す */
+    npsCaption(['釣鐘型の式の真ん中にも、e が登場する'], a * npsCue(p, 0.74, 0.88) * 0.9);
   }
 
   function npsAiRow(x, y, w, label, frac, valText, col, alpha) {
@@ -1650,8 +1662,11 @@
       ch = H * 0.26;
       cy0 = Math.max(heroY + eSize * 1.9, H * 0.545);
     }
+    /* カードは各発話に合わせて前倒しする（成長 p≈0.35 / 冷却・高さ＝傾き p≈0.50前後 /
+       釣鐘・AI p≈0.65〜0.80）。3枚構成のため開始位置を添字ごとに明示する */
+    var cardStarts5 = [0.24, 0.38, 0.62];
     for (i = 0; i < 3; i++) {
-      var cardA = a * npsCue(p, 0.30 + i * 0.13, 0.58 + i * 0.13);
+      var cardA = a * npsCue(p, cardStarts5[i], cardStarts5[i] + 0.14);
       var bx = narrow ? W * 0.07 : W * 0.07 + i * (cw + gap);
       var by = narrow ? cy0 + i * (ch + gap) : cy0;
       if (cardA > 0.01 && !narrow) {
@@ -1668,7 +1683,7 @@
     text(narrow ? '成長・冷却・データ・AI まで、ぜんぶ e' : '成長・冷却・データの山・AI の確率まで、ぜんぶ e のものさし',
       W / 2, tailY, {
         size: Math.max(16, 13.5 * f), weight: 700,
-        alpha: a * npsCue(p, 0.62, 0.92), maxWidth: W * 0.94
+        alpha: a * npsCue(p, 0.74, 0.90), maxWidth: W * 0.94
       });
 
     if (hb < 0) return;
@@ -1760,19 +1775,19 @@
       id: 'nps1-drink', unit: 'napier_std', scene: 1, dur: 13620, voiceAt: 0.3,
       speech: '一本飲んで二十四時間たつと、力が二倍になる不思議なパワードリンクを想像してみましょう。一本を一気に飲むと、二十四時間後の力は一たす一でちょうど二倍になります。',
       enter: function () { nps1Enter(0); },
-      tick: function (p, ms) { nps1Tick(0, ms); }
+      tick: function (p, ms) { nps1Tick(0, ms, p); }
     },
     {
       id: 'nps1-half', unit: 'napier_std', scene: 1, dur: 23436, voiceAt: 0.3,
       speech: 'では、これを半分ずつ、十二時間おきに二回に分けて飲んだらどうなるでしょう。最初の半分で、十二時間後に力は一・五倍。残りの半分で、次の十二時間後にはその一・五倍になるため、一・五かける一・五で二・二五倍になります。飲む量は同じ一本ぶんなのに、分けて飲むだけでお得になるんです。',
       enter: function () { nps1Enter(1); },
-      tick: function (p, ms) { nps1Tick(1, ms); }
+      tick: function (p, ms) { nps1Tick(1, ms, p); }
     },
     {
       id: 'nps1-split', unit: 'napier_std', scene: 1, dur: 30420, voiceAt: 0.3,
       speech: 'では、八時間おきに三回、一時間おきに二十四回、さらには点滴のように一秒おきに少しずつと、どんどん細かく分けて飲んだら、力は無限に増えるでしょうか。実はそうならず、二・三七、二・五九、二・七一七と増え方がだんだん緩やかになり、二・七一八二八という不思議な天井にピタリと落ち着きます。これがネイピア数 e です。',
       enter: function () { nps1Enter(2); },
-      tick: function (p, ms) { nps1Tick(2, ms); }
+      tick: function (p, ms) { nps1Tick(2, ms, p); }
     },
     {
       id: 'nps1-bridge', unit: 'napier_std', scene: 1, dur: 18300, voiceAt: 0.3,
@@ -1788,7 +1803,7 @@
       tick: function (p, ms) { nps2Tick(0, ms, p); }
     },
     {
-      id: 'nps2-cool', unit: 'napier_std', scene: 2, dur: 22300, voiceAt: 0.25,
+      id: 'nps2-cool', unit: 'napier_std', scene: 2, dur: 19000, voiceAt: 0.25,
       speech: '逆に、入れたての熱いコーヒーは最初はぐんぐん冷めますが、部屋の温度に近づくほど冷め方がゆっくりになります。このように「目標との差が大きいほど速く近づく」現象は、イーを逆向きにしたカーブで表せるんです。スマホの充電や、体から薬が抜ける速さなども、これにあたります。',
       enter: function () { nps2Enter(1); },
       tick: function (p, ms) { nps2Tick(1, ms, p); }
@@ -1802,7 +1817,7 @@
     },
 /* ---- Scene 3：なぜ 2 でも 10 でもなく 2.718 なの？ ---- */
     {
-      id: 'nps3-why', unit: 'napier_std', scene: 3, dur: 15000, voiceAt: 0.25,
+      id: 'nps3-why', unit: 'napier_std', scene: 3, dur: 13500, voiceAt: 0.25,
       speech: 'でも、ちょっと不思議ですよね。どうして科学や工学の世界では、分かりやすい「二」や「十」ではなく、二・七一八なんて中途半端なイーをわざわざ基準に使うのでしょう。',
       enter: function () { nps3Enter(0); },
       tick: function (p, ms) { nps3Tick(0, ms, p); }

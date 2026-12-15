@@ -52058,9 +52058,10 @@ body.is-unit-select .controls{
     S.trs1Step = step;
     S.trs1P = 0;
   }
-  function trs1Tick(step, ms) {
+  function trs1Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs1Step = step;
-    S.trs1P = clamp(ms / (T1_DUR[step] || 9500), 0, 1);
+    S.trs1P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T1_DUR[step] || 9500), 0, 1);
   }
 
   /* 木（幹・枝・樹冠）。topY まで伸びる */
@@ -52112,17 +52113,18 @@ body.is-unit-select .controls{
     trsLabel('山の「三角形」', (leftX0 + leftX1) / 2, gy + H * 0.055, trsVal(), C.ink, a, (leftX1 - leftX0) * 0.95, 700);
     /* 右：イヤホンと音の波 */
     var waveMid = gy - (gy - peakY) * 0.45;
-    trsEarphone((rightX0 + rightX1) / 2, topY + H * 0.09, narrow ? W * 0.055 : H * 0.055, a * trsCue(p, 0.02, 0.2));
+    var earA = trsCue(p, 0.177, 0.30); /* S2「音の波」の発話に合わせ、山の文の間は右パネルを出さない */
+    trsEarphone((rightX0 + rightX1) / 2, topY + H * 0.09, narrow ? W * 0.055 : H * 0.055, a * earA);
     /* 波線本体（Phase は描画として流れる） */
     var pts = trsWavePts(rightX0, rightX1, waveMid, H * 0.055, function (u) {
       return Math.sin(TRS_TAU * 2.2 * u + p * TRS_TAU * 0.8);
     }, 1);
-    trsLine(pts, C.verm, a, trsLW(), 84);
+    trsLine(pts, C.verm, a * earA, trsLW(), 84);
     trsGround(gy, rightX0, rightX1, a * 0.7, 85);
-    trsLabel('イヤホンの「音の波」', (rightX0 + rightX1) / 2, gy + H * 0.055, trsVal(), C.ink, a, (rightX1 - rightX0) * 0.95, 700);
+    trsLabel('イヤホンの「音の波」', (rightX0 + rightX1) / 2, gy + H * 0.055, trsVal(), C.ink, a * earA, (rightX1 - rightX0) * 0.95, 700);
     /* 中央の「？」と接続線 */
-    var qa = trsCue(p, 0.32, 0.55);
-    var lineA = trsCue(p, 0.50, 0.72);
+    var qa = trsCue(p, 0.39, 0.55); /* S3「同じ数学かも」の問い合わせに合わせる */
+    var lineA = trsCue(p, 0.52, 0.70);
     if (qa > 0.01) {
       var qy = narrow ? H * 0.63 : H * 0.40;
       trsLabel('？', midX, qy, Math.max(trsTitle() * 1.9, H * 0.075), C.verm, a * qa, W * 0.3, 700);
@@ -52132,7 +52134,7 @@ body.is-unit-select .controls{
       }
     }
     /* 締めの一文 */
-    var ba = trsCue(p, 0.68, 0.9);
+    var ba = trsCue(p, 0.64, 0.84); /* S3後半「三角関数でできている」に合わせる */
     if (ba > 0.01) {
       var by = narrow ? H * 0.80 : H * 0.845;
       var bs = narrow ? trsVal() : trsTitle();
@@ -52156,13 +52158,13 @@ body.is-unit-select .controls{
     trs1Tree(tx, gy, topY, a, 91);
     trs1Person(ox, gy, a * trsCue(p, 0.0, 0.15));
     /* 距離 10m */
-    var da = trsCue(p, 0.08, 0.3);
+    var da = trsCue(p, 0.427, 0.56); /* S4「10メートル離れて立ち」に合わせる */
     if (da > 0.01) {
       trsArrow(ox, gy + H * 0.035, tx, gy + H * 0.035, TRS_BLUE, a * da, 92);
       trsLabel('10m', (ox + tx) / 2, gy + H * 0.085, trsVal(), TRS_BLUE, a * da, W * 0.4, 700);
     }
     /* 斜辺は 1 本だけ（足元からてっぺんへ）。角度弧とラベルは線の内側下に置く */
-    var sa = trsCue(p, 0.28, 0.5);
+    var sa = trsCue(p, 0.50, 0.65); /* S4後半の角度測定からS5「45度」へ */
     if (sa > 0.01) {
       trsLine([[ox, gy], [tx, topY]], C.verm, a * sa, Math.max(2, trsLW() * 1.25), 93);
       var rr = Math.min(W * 0.09, H * 0.09);
@@ -52170,7 +52172,7 @@ body.is-unit-select .controls{
       trsLabel('45°', ox + rr * 0.92, gy - rr * 0.18, trsAs(), C.verm, a * sa, W * 0.2, 700);
     }
     /* 直角三角形のハイライト→高さ 10m（縦線のすぐ隣にラベル） */
-    var ha = trsCue(p, 0.5, 0.75);
+    var ha = trsCue(p, 0.788, 0.90); /* S6「高さも10mだ！」に合わせる */
     if (ha > 0.01) {
       trsLine([[ox, gy], [tx, gy]], C.ink, a * ha, Math.max(2, trsLW() * 1.3), 94);
       trsLine([[tx, gy], [tx, topY]], C.verm, a * ha, Math.max(2, trsLW() * 1.3), 95);
@@ -52178,7 +52180,7 @@ body.is-unit-select .controls{
       var lab = narrow ? '高さ ＝ 10m！' : '高さも 10m！';
       /* 狭幅は赤い縦線の中央の高さに置く */
       trsLabel(lab, qx, gy - (gy - topY) * (narrow ? 0.5 : 0.45), trsVal(), C.verm, a * ha, W * 0.42, 700);
-      trsCaption(['横と縦がぴったり同じ長さだから、登らなくても分かる'], a * trsCue(p, 0.72, 0.95));
+      trsCaption(['横と縦がぴったり同じ長さだから、登らなくても分かる'], a * trsCue(p, 0.86, 0.97) /* S7「一発で分かります」 */);
     }
   }
 
@@ -52187,7 +52189,7 @@ body.is-unit-select .controls{
     var narrow = W < 560;
     trsHeading('角度が同じなら比は変わらない', a, H * 0.055);
     /* 左上：拡大する 30° の直角三角形 */
-    var grow = trsCue(p, 0.08, 0.62);
+    var grow = trsCue(p, 0.16, 0.60); /* S2「拡大しても比は不変」の説明に合わせて伸ばす */
     var scale = 1 + 2 * (grow * grow * (3 - 2 * grow));
     var baseL = narrow ? Math.min(W * 0.20, H * 0.20) : Math.min(W * 0.145, H * 0.24);
     var L = baseL * scale;
@@ -52211,7 +52213,7 @@ body.is-unit-select .controls{
       trsLabel(hgtTxt, bx + W * 0.045, (ay + by) / 2, trsNote(), C.verm, a, W * 0.22, 700);
     }
     /* 固定バッジ */
-    var ba = trsCue(p, 0.45, 0.7);
+    var ba = trsCue(p, 0.52, 0.66); /* S3「30度なら高さは半分・0.5倍」以降に出す */
     if (ba > 0.01) {
       var bw = narrow ? W * 0.52 : W * 0.30;
       var bx0 = narrow ? W * 0.08 : W * 0.08;
@@ -52220,7 +52222,7 @@ body.is-unit-select .controls{
       trsLabel('高さ ÷ 斜め ＝ 0.5', bx0 + bw / 2, by0 + H * 0.037, trsVal(), C.verm, a * ba, bw * 0.94, 700);
     }
     /* 右（狭幅では下）：角度の早見表 */
-    var ta = trsCue(p, 0.55, 0.85);
+    var ta = trsCue(p, 0.66, 0.82); /* S4「比率の早見表さえ作っておけば」に合わせる */
     var tabX = narrow ? W * 0.06 : W * 0.55;
     var tabY = narrow ? H * 0.53 : H * 0.30;
     var tabW = narrow ? W * 0.88 : W * 0.40;
@@ -52239,7 +52241,7 @@ body.is-unit-select .controls{
       }
     }
     if (!narrow && ta > 0.01) {
-      trsCaption(['距離と角度が分かれば、遠い山の高さも計算できる'], a * trsCue(p, 0.8, 1));
+      trsCaption(['距離と角度が分かれば、遠い山の高さも計算できる'], a * trsCue(p, 0.84, 0.97) /* S4後半「計算でピタッと求められる」 */);
     }
   }
 
@@ -52261,9 +52263,10 @@ body.is-unit-select .controls{
     S.trs2Step = step;
     S.trs2P = 0;
   }
-  function trs2Tick(step, ms) {
+  function trs2Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs2Step = step;
-    S.trs2P = clamp(ms / (T2_DUR[step] || 9500), 0, 1);
+    S.trs2P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T2_DUR[step] || 9500), 0, 1);
   }
 
   /* ゲームキャラ（丸い頭＋体） */
@@ -52288,20 +52291,20 @@ body.is-unit-select .controls{
     /* 棒人間は原点の左下に小さく添え、矢印に重ねない */
     trsChar(ox - cm * 0.20, oy + cm * 0.38, cm * 0.17, a, C.verm);
     /* 右へ 1cm */
-    var ra = trsCue(p, 0.05, 0.25);
+    var ra = trsCue(p, 0.24, 0.36); /* S2「右ボタンで右に1cm」に合わせる */
     if (ra > 0.01) {
       trsArrow(ox, oy + cm * 0.55, ox + cm, oy + cm * 0.55, TRS_BLUE, a * ra, 222);
       trsLabel('右 1 cm', ox + cm / 2, oy + cm * 0.55 - H * 0.018, trsVal(), TRS_BLUE, a * ra, cm * 1.4, 700);
     }
     /* 上へ 1cm */
-    var ua = trsCue(p, 0.22, 0.42);
+    var ua = trsCue(p, 0.36, 0.47); /* S2後半「上ボタンで上に1cm」に合わせる */
     if (ua > 0.01) {
       trsArrow(ox, oy + cm * 0.55, ox, oy + cm * 0.55 - cm, C.verm, a * ua, 223);
       var ulabX = clamp(ox - cm * 0.55, gx + W * 0.09, gx + gw - W * 0.09);
       trsLabel('上 1 cm', ulabX, oy, trsVal(), C.verm, a * ua, cm * 1.3, 700);
     }
     /* 同時押し→斜め √2 */
-    var da = trsCue(p, 0.42, 0.62);
+    var da = trsCue(p, 0.56, 0.70); /* S4「斜めの距離はルート2」に合わせる */
     if (da > 0.01) {
       var blink = 0.875 + 0.125 * Math.sin(p * 36); /* 最小 0.75 */
       trsArrow(ox, oy + cm * 0.55, ox + cm, oy + cm * 0.55 - cm, C.verm, a * da * blink, 224);
@@ -52310,7 +52313,7 @@ body.is-unit-select .controls{
       var dx = ox + cm, dy = oy + cm * 0.55 - cm - H * 0.035;
       trsLabel('√2 ≒ 1.41 cm', dx, dy, trsVal(), C.verm, a * da * blink, W * 0.42, 700);
     }
-    var ta = trsCue(p, 0.62, 0.85);
+    var ta = trsCue(p, 0.78, 0.90); /* S5「斜めだけ1.4倍速い」の結論に合わせる */
     if (ta > 0.01) {
       var tw = narrow ? W * 0.78 : W * 0.52;
       trsLabel('斜めだけ約 1.4 倍速い！', W / 2, H * 0.88, narrow ? trsVal() : trsTitle(), C.verm, a * ta, tw, 700);
@@ -52334,8 +52337,11 @@ body.is-unit-select .controls{
     var R = narrow ? Math.min(W * 0.20, H * 0.16) : Math.min(W * 0.21, H * 0.30);
     var cx = narrow ? W * 0.22 : W * 0.30;
     var cy = H * (narrow ? 0.42 : 0.52);
-    var sweep = easeInOutCubic(clamp(p, 0, 1));
-    var th = 90 * sweep;
+    /* S3「45度で0.71」の間は45度で止め、S4「真横」で0度へ戻し、S5の命名に合わせて再び回す */
+    var th;
+    if (p < 0.505) { th = 45 * easeInOutCubic(clamp((p - 0.20) / 0.22, 0, 1)); }
+    else if (p < 0.584) { th = 45 * (1 - clamp((p - 0.505) / 0.055, 0, 1)); }
+    else { th = 90 * easeInOutCubic(clamp((p - 0.584) / 0.37, 0, 1)); }
     var g = trs2SplitGeo(cx, cy, R, th);
     var i, pts = [];
     for (i = 0; i <= 40; i++) {
@@ -52356,14 +52362,14 @@ body.is-unit-select .controls{
     var panH = H * (narrow ? 0.22 : 0.32);
     trsBox(panX, panY, panW, panH, C.ink, a * 0.9, 1.3, 235);
     var panRows = [
-      { s: '横（コサイン） ' + trsFmt(Math.abs(g.cos), 2) + ' cm', col: TRS_BLUE },
-      { s: '縦（サイン） ' + trsFmt(Math.abs(g.sin), 2) + ' cm', col: C.verm },
+      { s: (p >= 0.584 ? '横（コサイン） ' : '横 ') + trsFmt(Math.abs(g.cos), 2) + ' cm', col: TRS_BLUE }, /* 命名（S5）までは名前を出さない */
+      { s: (p >= 0.584 ? '縦（サイン） ' : '縦 ') + trsFmt(Math.abs(g.sin), 2) + ' cm', col: C.verm },
       { s: '斜め 1.00 cm', col: C.ink }
     ];
     for (i = 0; i < 3; i++) {
       trsLabel(panRows[i].s, panX + panW / 2, panY + panH * (0.30 + i * 0.28), trsVal(), panRows[i].col, a, panW * 0.94, 700);
     }
-    var ta = trsCue(p, 0.78, 1);
+    var ta = trsCue(p, 0.82, 0.95); /* S5後半「コサインとサインという名前」の総括 */
     if (ta > 0.01) {
       trsCaption(['斜め四十五度なら 横 0.71 cm・縦 0.71 cm ―― コサインとサイン'], a * ta);
     }
@@ -52430,9 +52436,10 @@ body.is-unit-select .controls{
     S.trs3Step = step;
     S.trs3P = 0;
   }
-  function trs3Tick(step, ms) {
+  function trs3Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs3Step = step;
-    S.trs3P = clamp(ms / (T3_DUR[step] || 9500), 0, 1);
+    S.trs3P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T3_DUR[step] || 9500), 0, 1);
   }
 
   /* Step 3-1：回る観覧車＋朱色ゴンドラの高さバー */
@@ -52442,7 +52449,8 @@ body.is-unit-select .controls{
     var R = narrow ? Math.min(W * 0.30, H * 0.21) : Math.min(W * 0.20, H * 0.30);
     var cx = narrow ? W * 0.36 : W * 0.30;
     var cy = H * (narrow ? 0.44 : 0.50);
-    var th = 360 * clamp(p, 0, 1) + 35;
+    /* S3で観覧車が登場しS4で回り始める発話に合わせ、終盤S5まで一定速で回し続ける */
+    var th = 360 * clamp((p - 0.40) / 0.57, 0, 1) + 35;
     var pt = trsWheel(cx, cy, R, th, a, 311);
     trsDot(pt[0], pt[1], Math.max(4, 6 * fx()), C.verm, a);
     /* 中心の水平線（高さ0） */
@@ -52455,8 +52463,8 @@ body.is-unit-select .controls{
     /* ゴンドラから赤バー先端へ、同じ Y で真横に水平に引く */
     trsLine([[pt[0], pt[1]], [bx, pt[1]]], C.verm, a * 0.55, 1.2, 315, [4, 4]);
     var hv = Math.sin(th * TRS_DEG);
-    trsLabel('今の高さ', bx, bTop - H * 0.028, trsVal(), C.verm, a, W * 0.3, 700);
-    trsLabel(trsFmt(hv, 2), bx, bBot + H * 0.042, trsAs(), C.verm, a, W * 0.2, 700);
+    trsLabel('今の高さ', bx, bTop - H * 0.028, trsVal(), C.verm, a * trsCue(p, 0.80, 0.92), W * 0.3, 700); /* S5「高さだけに注目」に合わせる */
+    trsLabel(trsFmt(hv, 2), bx, bBot + H * 0.042, trsAs(), C.verm, a * trsCue(p, 0.80, 0.92), W * 0.2, 700);
     trsLabel('高さ 0 の線', cx + R * 1.25, cy - H * 0.018, trsAs(), C.light, a, W * 0.28, 600);
     if (bx + W * 0.12 > W * 0.97) {
       trsLabel('高さ 0 の線', cx, cy + H * 0.03, trsAs(), C.light, a, W * 0.4, 600);
@@ -52473,9 +52481,9 @@ body.is-unit-select .controls{
     var th = 360 * clamp(p, 0, 1) + 50;
     var pt = trsWheel(cx, cy, R, th, a, 321);
     /* 水平成分（青）・高さ（赤）・斜め（半径） */
-    trsLine([[cx, cy], [pt[0], cy]], TRS_BLUE, a, Math.max(2, trsLW() * 1.4), 322);
-    trsLine([[pt[0], cy], pt], C.verm, a, Math.max(2, trsLW() * 1.4), 323);
-    trsLine([[cx, cy], pt], C.ink, a, trsLW(), 324);
+    trsLine([[cx, cy], [pt[0], cy]], TRS_BLUE, a * trsCue(p, 0.14, 0.32), Math.max(2, trsLW() * 1.4), 322); /* S1後半「水平線へまっすぐ下ろす」 */
+    trsLine([[pt[0], cy], pt], C.verm, a * trsCue(p, 0.14, 0.32), Math.max(2, trsLW() * 1.4), 323);
+    trsLine([[cx, cy], pt], C.ink, a * trsCue(p, 0.02, 0.15), trsLW(), 324); /* S1前半「中心からゴンドラまで線を引く」 */
     trsDot(pt[0], pt[1], Math.max(4, 6 * fx()), C.verm, a);
     var thN = ((th % 360) + 360) % 360;
     if (thN <= 180) {
@@ -52484,10 +52492,10 @@ body.is-unit-select .controls{
     /* ラベル */
     var labX = narrow ? W * 0.72 : W * 0.62;
     var ly = H * (narrow ? 0.30 : 0.30);
-    trsLabel('斜め ＝ 半径 1', labX, ly, trsVal(), C.ink, a, W * 0.44, 700);
-    trsLabel('横（コサイン）', labX, ly + H * 0.055, trsVal(), TRS_BLUE, a, W * 0.44, 700);
-    trsLabel('高さ（サイン）', labX, ly + H * 0.11, trsVal(), C.verm, a, W * 0.44, 700);
-    var ca = trsCue(p, 0.7, 0.95);
+    trsLabel('斜め ＝ 半径 1', labX, ly, trsVal(), C.ink, a * trsCue(p, 0.32, 0.44), W * 0.44, 700); /* S2「直角三角形が隠れている」 */
+    trsLabel('横（コサイン）', labX, ly + H * 0.055, trsVal(), TRS_BLUE, a * trsCue(p, 0.36, 0.48), W * 0.44, 700);
+    trsLabel('高さ（サイン）', labX, ly + H * 0.11, trsVal(), C.verm, a * trsCue(p, 0.40, 0.52), W * 0.44, 700);
+    var ca = trsCue(p, 0.76, 0.92); /* S3後半「高さがピタッと計算できる」 */
     if (ca > 0.01) {
       trsCaption(['回る角度が分かれば、高さがピタッと計算できる'], a * ca);
     }
@@ -52500,7 +52508,7 @@ body.is-unit-select .controls{
     var R = narrow ? Math.min(W * 0.20, H * 0.17) : Math.min(W * 0.13, H * 0.24);
     var cx = narrow ? W * 0.20 : W * 0.17;
     var cy = H * (narrow ? 0.40 : 0.48);
-    var frac = trsCue(p, 0.10, 0.92);
+    var frac = trsCue(p, 0.08, 0.62); /* S2の一巡の説明が終わる頃に波を描き切る */
     var th = 360 * frac;
     var pt = trsWheel(cx, cy, R, th, a, 331);
     trsDot(pt[0], pt[1], Math.max(3.6, 5.4 * fx()), C.verm, a);
@@ -52525,7 +52533,7 @@ body.is-unit-select .controls{
     }
     trsDot(penX, penY, Math.max(3.4, 5 * fx()), C.verm, a);
     trsLabel('紙（時間の流れ）', (px0 + px1) / 2, py1 + H * 0.035, trsAs(), C.ink, a, (px1 - px0) * 0.95, 700);
-    var la = trsCue(p, 0.88, 1);
+    var la = trsCue(p, 0.76, 0.88); /* S5「三角形と波は同じ数学」の結論 */
     if (la > 0.01) {
       trsLabel('角度が回る（三角形） → 高さの記録（波）', W / 2, H * (narrow ? 0.82 : 0.86), trsVal(), C.verm, a * la, W * 0.92, 700);
     }
@@ -52549,9 +52557,10 @@ body.is-unit-select .controls{
     S.trs4Step = step;
     S.trs4P = 0;
   }
-  function trs4Tick(step, ms) {
+  function trs4Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs4Step = step;
-    S.trs4P = clamp(ms / (T4_DUR[step] || 9500), 0, 1);
+    S.trs4P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T4_DUR[step] || 9500), 0, 1);
   }
 
   /* スピーカー（箱＋コーン） */
@@ -52581,7 +52590,9 @@ body.is-unit-select .controls{
       var y0 = H * 0.24, gap = H * 0.155;
       for (i = 0; i < rows.length; i++) {
         var mid = y0 + i * gap;
-        var on = trsCue(p, i * 0.18, i * 0.18 + 0.2);
+        /* S3の波の提示（低い・小さい）からS4の対比（高い・大きい）の順に出す */
+        var rowSt = [0.44, 0.71, 0.52, 0.82][i];
+        var on = trsCue(p, rowSt, rowSt + 0.12);
         if (on <= 0.01) continue;
         var rpts = trsWavePts(x0, x1, mid, H * 0.042 * rows[i].amp / 0.55, function (u) {
           return trsSin(u, 1, rows[i].freq, ph * rows[i].freq);
@@ -52590,7 +52601,7 @@ body.is-unit-select .controls{
         trsLabel(rows[i].lab, W * 0.115, mid - H * 0.035, trsAs(), rows[i].col, a * on, W * 0.21, 700);
       }
     } else {
-      trsSpeaker(W * 0.09, H * 0.50, H * 0.09, a);
+      trsSpeaker(W * 0.09, H * 0.50, H * 0.09, a * trsCue(p, 0.31, 0.44)); /* S2「身近なのが音です」 */
       var colX = [W * 0.20, W * 0.56], colW = W * 0.36;
       var rowY = [H * 0.34, H * 0.62];
       /* 左列：低い→高い（細かさ）、右列：小さい→大きい（山の高さ） */
@@ -52600,7 +52611,9 @@ body.is-unit-select .controls{
       ];
       for (i = 0; i < defs.length; i++) {
         var d = defs[i];
-        var on = trsCue(p, i * 0.16, i * 0.16 + 0.2);
+        /* S3の波の提示（低い・小さい）からS4の対比（高い・大きい）の順に出す */
+        var rowSt = [0.44, 0.71, 0.52, 0.82][i];
+        var on = trsCue(p, rowSt, rowSt + 0.12);
         if (on <= 0.01) continue;
         var mx0 = colX[d.c], mx1 = mx0 + colW, mymid = rowY[d.r];
         var ppts = trsWavePts(mx0, mx1, mymid, H * 0.055 * d.row.amp / 0.55, function (u) {
@@ -52609,8 +52622,8 @@ body.is-unit-select .controls{
         trsLine(ppts, d.row.col, a * on, trsLW(), 431 + i);
         trsLabel(d.row.lab, (mx0 + mx1) / 2, mymid - H * 0.055 * (d.row.amp / 0.55) - H * 0.02, trsVal(), d.row.col, a * on, colW * 0.9, 700);
       }
-      trsLabel('細かさがちがう', colX[0] + colW / 2, H * 0.78, trsNote(), C.ink, a * trsCue(p, 0.3, 0.6), colW * 0.95, 600);
-      trsLabel('山の高さがちがう', colX[1] + colW / 2, H * 0.78, trsNote(), C.ink, a * trsCue(p, 0.5, 0.8), colW * 0.95, 600);
+      trsLabel('細かさがちがう', colX[0] + colW / 2, H * 0.78, trsNote(), C.ink, a * trsCue(p, 0.78, 0.88) /* S4「高い音ほど細かく」 */, colW * 0.95, 600);
+      trsLabel('山の高さがちがう', colX[1] + colW / 2, H * 0.78, trsNote(), C.ink, a * trsCue(p, 0.88, 0.97) /* S4後半「大きな音ほど山が高く」 */, colW * 0.95, 600);
     }
   }
 
@@ -52627,7 +52640,7 @@ body.is-unit-select .controls{
     trsLine([[cx, cy], ptB], TRS_BLUE, a, trsLW(), 442);
     trsDot(ptR[0], ptR[1], Math.max(4, 5.6 * fx()), C.verm, a);
     trsDot(ptB[0], ptB[1], Math.max(4, 5.6 * fx()), TRS_BLUE, a);
-    trsLabel('赤と青は真反対', cx, cy + R + H * 0.045, trsAs(), C.ink, a, W * 0.34, 700);
+    trsLabel('赤と青は真反対', cx, cy + R + H * 0.045, trsAs(), C.ink, a * trsCue(p, 0.38, 0.50), W * 0.34, 700); /* S4「180度ずれた位置」 */
     /* 右：赤波・青波・緑の直線 */
     var x0 = narrow ? W * 0.36 : W * 0.30;
     var x1 = W * 0.96;
@@ -52637,15 +52650,15 @@ body.is-unit-select .controls{
     var yG = yB + (narrow ? H * 0.13 : H * 0.16);
     var f1 = function (u) { return Math.sin(TRS_TAU * 2 * u + th * TRS_DEG); };
     var f2 = function (u) { return -Math.sin(TRS_TAU * 2 * u + th * TRS_DEG); };
-    trsLine(trsWavePts(x0, x1, yR, amp, f1, 1), C.verm, a, trsLW(), 443);
-    trsLabel('騒音の波', x0 + W * 0.06, yR - amp - H * 0.018, trsAs(), C.verm, a, W * 0.3, 700);
-    trsLine(trsWavePts(x0, x1, yB, amp, f2, 1), TRS_BLUE, a, trsLW(), 444);
-    trsLabel('真逆の波', x0 + W * 0.06, yB - amp - H * 0.018, trsAs(), TRS_BLUE, a, W * 0.3, 700);
-    var ga = trsCue(p, 0.35, 0.65);
+    trsLine(trsWavePts(x0, x1, yR, amp, f1, 1), C.verm, a * trsCue(p, 0.06, 0.18), trsLW(), 443); /* S2「二つの音が同時に鳴ると」 */
+    trsLabel('騒音の波', x0 + W * 0.06, yR - amp - H * 0.018, trsAs(), C.verm, a * trsCue(p, 0.06, 0.18), W * 0.3, 700);
+    trsLine(trsWavePts(x0, x1, yB, amp, f2, 1), TRS_BLUE, a * trsCue(p, 0.20, 0.32), trsLW(), 444); /* S3「真逆にひっくり返した波」 */
+    trsLabel('真逆の波', x0 + W * 0.06, yB - amp - H * 0.018, trsAs(), TRS_BLUE, a * trsCue(p, 0.20, 0.32), W * 0.3, 700);
+    var ga = trsCue(p, 0.521, 0.63); /* S5「どこもかしこもゼロ」の山場 */
     trsLine([[x0, yG], [x1, yG]], TRS_GREEN, a * ga, Math.max(2, trsLW() * 1.5), 445);
     trsLabel('+1 ＋ (−1) ＝ 0', (x0 + x1) / 2, yG - H * 0.025, trsVal(), TRS_GREEN, a * ga, W * 0.5, 700);
     /* イヤホン＋締め */
-    var ea = trsCue(p, 0.6, 0.85);
+    var ea = trsCue(p, 0.74, 0.86); /* S7「ノイズキャンセリングイヤホンは」 */
     if (ea > 0.01) {
       var ey = narrow ? H * 0.80 : H * 0.82;
       trsEarphone(W * 0.16, ey - H * 0.02, narrow ? W * 0.045 : H * 0.045, a * ea);
@@ -52716,9 +52729,10 @@ body.is-unit-select .controls{
     S.trs5Step = step;
     S.trs5P = 0;
   }
-  function trs5Tick(step, ms) {
+  function trs5Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs5Step = step;
-    S.trs5P = clamp(ms / (T5_DUR[step] || 9500), 0, 1);
+    S.trs5P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T5_DUR[step] || 9500), 0, 1);
   }
 
   /* 豊かな波（基本＋2倍＋3倍） */
@@ -52743,7 +52757,7 @@ body.is-unit-select .controls{
       var yTopN = H * 0.22;
       for (i = 0; i < 3; i++) {
         var midN = yTopN + i * H * 0.115;
-        var onN = trsCue(p, i * 0.12, i * 0.12 + 0.2);
+        var onN = trsCue(p, 0.59 + i * 0.10, 0.71 + i * 0.10); /* S3の波の列挙（低い→細かい→さらに細かい）に合わせる */
         if (onN <= 0.01) continue;
         trsLabel(labs[i], W * 0.20, midN - H * 0.028, trsAs(), cols[i], a * onN, W * 0.42, 700);
         var ptsN = trsWavePts(lx0 + W * 0.30, lx1, midN, H * 0.032, function (u) {
@@ -52751,7 +52765,7 @@ body.is-unit-select .controls{
         }, 1);
         trsLine(ptsN, cols[i], a * onN, trsLW(), 511 + i);
       }
-      var ra = trsCue(p, 0.45, 0.8);
+      var ra = trsCue(p, 0.84, 0.94); /* S3後半「重ねていくと組み上がります」 */
       if (ra > 0.01) {
         var ySumN = H * 0.68;
         trsLabel('＋ 合体！', W / 2, H * 0.585, trsVal(), C.ink, a * ra, W * 0.4, 700);
@@ -52768,7 +52782,7 @@ body.is-unit-select .controls{
     var yTop = H * 0.32;
     for (i = 0; i < 3; i++) {
       var mid = yTop + i * H * 0.16;
-      var on = trsCue(p, i * 0.12, i * 0.12 + 0.2);
+      var on = trsCue(p, 0.59 + i * 0.10, 0.71 + i * 0.10); /* S3の波の列挙（低い→細かい→さらに細かい）に合わせる */
       if (on <= 0.01) continue;
       trsLabel(labs2[i], (leftX0 + leftX1) / 2, mid - H * 0.055, trsAs(), cols2[i], a * on, (leftX1 - leftX0) * 0.98, 700);
       var pts = trsWavePts(leftX0, leftX1, mid, H * 0.045, function (u) {
@@ -52776,12 +52790,12 @@ body.is-unit-select .controls{
       }, 1);
       trsLine(pts, cols2[i], a * on, trsLW(), 521 + i);
     }
-    var pa = trsCue(p, 0.42, 0.62);
+    var pa = trsCue(p, 0.84, 0.92); /* S3後半「重ねていくと組み上がります」 */
     if (pa > 0.01) {
       trsLabel('＋', W * 0.465, H * 0.50, trsTitle(), C.ink, a * pa, W * 0.12, 700);
       var rx0 = W * 0.53, rx1 = W * 0.96;
       var rmid = H * 0.50;
-      var sum = trsWavePts(rx0, rx1, rmid, H * 0.11, function (u) { return trsRich(u, ph); }, trsCue(p, 0.5, 0.95));
+      var sum = trsWavePts(rx0, rx1, rmid, H * 0.11, function (u) { return trsRich(u, ph); }, trsCue(p, 0.86, 0.98));
       trsLine(sum, C.verm, a * pa, Math.max(2, trsLW() * 1.5), 524);
       trsLabel('合体した豊かな波', (rx0 + rx1) / 2, rmid - H * 0.14, trsVal(), C.verm, a * pa, (rx1 - rx0) * 0.95, 700);
     }
@@ -52792,7 +52806,7 @@ body.is-unit-select .controls{
     var narrow = W < 560;
     trsHeading('分解して聞こえない波を省く', a, H * 0.055);
     var ph = p * 360;
-    var cut = trsCue(p, 0.45, 0.8);
+    var cut = trsCue(p, 0.66, 0.84); /* S3「聞こえない細かすぎる波だけ省く」 */
     var heights = [1.0, 0.82, 0.64, 0.46, 0.32, 0.20, 0.10, 0.055];
     var i;
     if (narrow) {
@@ -52800,7 +52814,7 @@ body.is-unit-select .controls{
       var yC = H * 0.26;
       trsLabel('複雑な音の波', W / 2, yC - H * 0.075, trsVal(), C.ink, a, W * 0.6, 700);
       trsLine(trsWavePts(W * 0.08, W * 0.92, yC, H * 0.04, function (u) { return trsRich(u, ph); }, 1), C.ink, a, trsLW(), 531);
-      trsLabel('フーリエ分解', W / 2, H * 0.335, trsAs(), C.ink, a * trsCue(p, 0.15, 0.4), W * 0.5, 700);
+      trsLabel('フーリエ分解', W / 2, H * 0.335, trsAs(), C.ink, a * trsCue(p, 0.28, 0.40) /* S1後半「分解できます」 */, W * 0.5, 700);
       /* 中：スペクトル */
       var sx0 = W * 0.10, sx1 = W * 0.90, sBase = H * 0.525, sH = H * 0.085;
       var bwN = (sx1 - sx0) / heights.length;
@@ -52818,11 +52832,11 @@ body.is-unit-select .controls{
       trsLabel('低い音 〜 高い音', (sx0 + sx1) / 2, sBase - sH - H * 0.035, trsAs(), C.ink, a, (sx1 - sx0) * 0.9, 600);
       /* 下：復元波＋データ量 */
       var yR2 = H * 0.68;
-      trsLabel('復元された波（ほぼ同じ！）', W / 2, yR2 - H * 0.055, trsAs(), TRS_GREEN, a * trsCue(p, 0.55, 0.8), W * 0.8, 700);
+      trsLabel('復元された波（ほぼ同じ！）', W / 2, yR2 - H * 0.055, trsAs(), TRS_GREEN, a * trsCue(p, 0.84, 0.95) /* S3後半「聴き心地はそのまま」 */, W * 0.8, 700);
       var recN = trsWavePts(W * 0.08, W * 0.92, yR2, H * 0.035, function (u) { return trsRich(u, ph); }, 1);
-      trsLine(recN, TRS_GREEN, a * trsCue(p, 0.55, 0.8), trsLW(), 534);
+      trsLine(recN, TRS_GREEN, a * trsCue(p, 0.84, 0.95) /* S3後半「聴き心地はそのまま」 */, trsLW(), 534);
       var pctN = Math.round(100 - 90 * cut);
-      trsLabel('データ量 ' + pctN + '%', W / 2, H * 0.765, trsVal(), TRS_GREEN, a * trsCue(p, 0.5, 0.75), W * 0.6, 700);
+      trsLabel('データ量 ' + pctN + '%', W / 2, H * 0.765, trsVal(), TRS_GREEN, a * trsCue(p, 0.78, 0.90) /* S3後半「データ量をぐっと軽く」 */, W * 0.6, 700);
       trsBarH(W * 0.15, H * 0.785, W * 0.70, H * 0.022, pctN / 100, TRS_GREEN, a);
       return;
     }
@@ -52830,8 +52844,8 @@ body.is-unit-select .controls{
     var lx0 = W * 0.05, lx1 = W * 0.30, lmid = H * 0.48;
     trsLabel('複雑な音の波', (lx0 + lx1) / 2, lmid - H * 0.115, trsVal(), C.ink, a, (lx1 - lx0) * 1.1, 700);
     trsLine(trsWavePts(lx0, lx1, lmid, H * 0.085, function (u) { return trsRich(u, ph); }, 1), C.ink, a, trsLW(), 541);
-    trsArrow(lx1 + W * 0.015, lmid, lx1 + W * 0.075, lmid, C.ink, a, 542);
-    trsLabel('分解', lx1 + W * 0.045, lmid - H * 0.045, trsAs(), C.ink, a, W * 0.14, 700);
+    trsArrow(lx1 + W * 0.015, lmid, lx1 + W * 0.075, lmid, C.ink, a * trsCue(p, 0.30, 0.42), 542); /* S1後半「分解できます」 */
+    trsLabel('分解', lx1 + W * 0.045, lmid - H * 0.045, trsAs(), C.ink, a * trsCue(p, 0.30, 0.42), W * 0.14, 700);
     /* 中央：周波数スペクトル */
     var sx0 = W * 0.41, sx1 = W * 0.68, sBase = H * 0.62, sH = H * 0.24;
     var bw = (sx1 - sx0) / heights.length;
@@ -52842,17 +52856,17 @@ body.is-unit-select .controls{
       trsFillRect(sx0 + i * bw + 2, sBase - bh, bw - 4, bh, high ? C.light : C.ink, bA * 0.92);
     }
     trsLine([[sx0, sBase], [sx1, sBase]], C.ink, a, 1.4, 543);
-    trsLabel('周波数スペクトル', (sx0 + sx1) / 2, sBase - sH - H * 0.085, trsVal(), C.ink, a, (sx1 - sx0) * 1.15, 700);
+    trsLabel('周波数スペクトル', (sx0 + sx1) / 2, sBase - sH - H * 0.085, trsVal(), C.ink, a * trsCue(p, 0.39, 0.50), (sx1 - sx0) * 1.15, 700); /* S2「棒グラフに並べたものが周波数スペクトル」 */
     trsLabel('低い音', sx0 + bw * 1.2, sBase + H * 0.032, trsAs(), C.light, a, W * 0.18, 600);
     trsLabel('高い音', sx1 - bw * 1.2, sBase + H * 0.032, trsAs(), C.light, a, W * 0.18, 600);
     if (cut > 0.01) {
       trsBox(sx0 + 6 * bw - 3, sBase - sH - H * 0.02, bw * 2 + 6, sH + H * 0.045, C.verm, a * cut, 1.6, 544, [5, 3]);
       trsLabel('耳に聞こえない→カット！', sx0 + 7 * bw, sBase + H * 0.075, trsAs(), C.verm, a * cut, W * 0.34, 700);
     }
-    trsArrow(sx1 + W * 0.015, lmid, sx1 + W * 0.065, lmid, TRS_GREEN, a * trsCue(p, 0.4, 0.65), 545);
+    trsArrow(sx1 + W * 0.015, lmid, sx1 + W * 0.065, lmid, TRS_GREEN, a * trsCue(p, 0.80, 0.90), 545); /* カットの後の復元へ */
     /* 右：復元波＋データ量 100%→10% */
     var rx10 = W * 0.75, rx11 = W * 0.97;
-    var ra = trsCue(p, 0.55, 0.8);
+    var ra = trsCue(p, 0.84, 0.95); /* S3後半「聴き心地はそのまま」 */
     if (ra > 0.01) {
       trsLabel('復元された波', (rx10 + rx11) / 2, lmid - H * 0.115, trsVal(), TRS_GREEN, a * ra, (rx11 - rx10) * 1.1, 700);
       trsLine(trsWavePts(rx10, rx11, lmid, H * 0.085, function (u) { return trsRich(u, ph); }, 1), TRS_GREEN, a * ra, trsLW(), 546);
@@ -52882,9 +52896,10 @@ body.is-unit-select .controls{
     S.trs6Step = step;
     S.trs6P = 0;
   }
-  function trs6Tick(step, ms) {
+  function trs6Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs6Step = step;
-    S.trs6P = clamp(ms / (T6_DUR[step] || 9500), 0, 1);
+    S.trs6P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T6_DUR[step] || 9500), 0, 1);
   }
 
   /* ミニ波カード */
@@ -52905,7 +52920,7 @@ body.is-unit-select .controls{
     var ph = p * 540;
     var i;
     /* 上段：ミニ波カード ×3 */
-    var cardA = trsCue(p, 0.02, 0.3);
+    /* カードはS2の例示列挙に合わせて1枚ずつ出す（下記ループ内でCue指定） */
     var cards = [
       { t: '潮の満ち引き', f: 1.2, amp: 1, col: TRS_BLUE },
       { t: '季節の気温', f: 0.8, amp: 1, col: C.verm },
@@ -52915,13 +52930,13 @@ body.is-unit-select .controls{
       var cwN = W * 0.28, gapN = W * 0.045;
       var xStartN = (W - (cwN * 3 + gapN * 2)) / 2;
       for (i = 0; i < 3; i++) {
-        trs6Card(xStartN + i * (cwN + gapN), H * 0.18, cwN, H * 0.16, cards[i].t, cards[i].f, cards[i].amp, cards[i].col, a * cardA, 611 + i * 3, ph);
+        trs6Card(xStartN + i * (cwN + gapN), H * 0.18, cwN, H * 0.16, cards[i].t, cards[i].f, cards[i].amp, cards[i].col, a * trsCue(p, 0.08 + i * 0.07, 0.20 + i * 0.07), 611 + i * 3, ph);
       }
     } else {
       var cw = W * 0.27;
       var xStart = (W - (cw * 3 + W * 0.03 * 2)) / 2;
       for (i = 0; i < 3; i++) {
-        trs6Card(xStart + i * (cw + W * 0.03), H * 0.20, cw, H * 0.20, cards[i].t, cards[i].f, cards[i].amp, cards[i].col, a * cardA, 611 + i * 3, ph);
+        trs6Card(xStart + i * (cw + W * 0.03), H * 0.20, cw, H * 0.20, cards[i].t, cards[i].f, cards[i].amp, cards[i].col, a * trsCue(p, 0.08 + i * 0.07, 0.20 + i * 0.07), 611 + i * 3, ph);
       }
     }
     /* 下段：1枚見取り図 ①→②→③ */
@@ -52936,7 +52951,7 @@ body.is-unit-select .controls{
       var byN = H * 0.42, bhN2 = H * 0.115, gapYN = H * 0.045;
       for (i = 0; i < 3; i++) {
         var yyN = byN + i * (bhN2 + gapYN);
-        var aN = a * trsCue(p, 0.35 + i * 0.15, 0.5 + i * 0.15);
+        var aN = a * trsCue(p, 0.50 + i * 0.16, 0.63 + i * 0.16); /* S4の二つの世界からS5「回転でつなぐ」、S6の総括へ */
         if (aN <= 0.01) continue;
         trsBox(bxN, yyN, bwN2, bhN2, i === 1 ? C.verm : C.ink, aN, trsLW(), 621 + i);
         /* 狭幅は 1 行表記で詰まりを解消 */
@@ -52959,7 +52974,7 @@ body.is-unit-select .controls{
       var by0 = H * 0.56;
       for (i = 0; i < 3; i++) {
         var xx = bx0 + i * (bw2 + W * 0.045);
-        var aB = a * trsCue(p, 0.35 + i * 0.15, 0.5 + i * 0.15);
+        var aB = a * trsCue(p, 0.50 + i * 0.16, 0.63 + i * 0.16); /* S4の二つの世界からS5「回転でつなぐ」、S6の総括へ */
         if (aB <= 0.01) continue;
         trsBox(xx, by0, bw2, bh2, i === 1 ? C.verm : C.ink, aB, trsLW(), 631 + i);
         var lines = boxes[i];
@@ -53064,98 +53079,98 @@ body.is-unit-select .controls{
       id: 'trs1-hook', unit: 'trig_std', scene: 1, dur: 16000, voiceAt: 0.25,
       speech: '高い山のてっぺんまでの高さを測る「三角形」。そして、イヤホンが周りの騒音を消してくれる「音の波」。見た目も使い道もまるで別物に見えるこの二つが、じつはまったく同じ一つの数学、「三角関数」でできていると言われたら、ちょっと不思議じゃないでしょうか。',
       enter: function () { trs1Enter(0); },
-      tick: function (p, ms) { trs1Tick(0, ms); }
+      tick: function (p, ms) { trs1Tick(0, ms, p); }
     },
     {
       id: 'trs1-tree', unit: 'trig_std', scene: 1, dur: 22000, voiceAt: 0.25,
       speech: 'まずは一つ目、「三角形」のほうから見てみましょう。目の前に、高すぎてメジャーが届かない大きな木があるとします。登らずに高さを測るには、どうすればいいでしょう。木の根元から十メートル離れて立ち、てっぺんを見上げた角度を測ってみます。もし角度がちょうど四十五度なら、直角三角形の横と縦はぴったり同じ長さ。だから木に登らなくても、「高さも十メートルだ！」と一発で分かります。',
       enter: function () { trs1Enter(1); },
-      tick: function (p, ms) { trs1Tick(1, ms); }
+      tick: function (p, ms) { trs1Tick(1, ms, p); }
     },
     {
       id: 'trs1-ratio', unit: 'trig_std', scene: 1, dur: 26000, voiceAt: 0.25,
       speech: 'では、角度が四十五度ではなく、三十度や六十度のときはどうでしょう。じつは直角三角形には、「角度さえ同じなら、どんなに大きく拡大しても、小さく縮小しても、横と高さの比率が絶対に変わらない」というすごい性質があります。たとえば三十度の直角三角形なら、斜めに対して高さはいつもぴったり半分、〇・五倍。だから角度ごとの比率の早見表さえ作っておけば、距離と見上げる角度を測るだけで、登れない木でも遠い山の高さでも、計算でピタッと求められるんです。',
       enter: function () { trs1Enter(2); },
-      tick: function (p, ms) { trs1Tick(2, ms); }
+      tick: function (p, ms) { trs1Tick(2, ms, p); }
     },
     /* ---- Scene 2：ゲームの「斜めだけ速いバグ」を直す ---- */
     {
       id: 'trs2-bug', unit: 'trig_std', scene: 2, dur: 24000, voiceAt: 0.25,
       speech: 'この「角度から横と縦の割合を決める」仕組みは、みんなが遊ぶゲームの中でも毎秒使われています。キャラクターを動かすゲームを作るとき、右ボタンで右に一センチメートル、上ボタンで上に一センチメートル進むようにしたとしましょう。もし右と上を同時に押したらどうなるでしょう。右に一センチ、上に一センチ進むと、斜めの距離はルート二、つまり、およそ一・四センチメートル。つまりこのまま作ると、斜めに走ったときだけキャラクターがおよそ一・四倍も速くなってしまうんです。',
       enter: function () { trs2Enter(0); },
-      tick: function (p, ms) { trs2Tick(0, ms); }
+      tick: function (p, ms) { trs2Tick(0, ms, p); }
     },
     {
       id: 'trs2-split', unit: 'trig_std', scene: 2, dur: 24000, voiceAt: 0.25,
       speech: 'どの向きにスティックを倒しても、進む距離をいつもぴったり「一センチ」にそろえたい。ここでさっきの「角度から横と縦の比率を出すルール」が出番です。斜め四十五度なら、横は〇・七一センチ、縦も〇・七一センチ。真横なら横が一センチで縦はゼロ。こんなふうに、どんな角度でも斜めの長さがちょうど「一」になるように横と縦へちょうどよく分けてくれるルールに、数学では「コサイン」と「サイン」という名前がついています。',
       enter: function () { trs2Enter(1); },
-      tick: function (p, ms) { trs2Tick(1, ms); }
+      tick: function (p, ms) { trs2Tick(1, ms, p); }
     },
     {
       id: 'trs2-play', unit: 'trig_std', scene: 2, dur: 10000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'trs_ang',
       speech: 'キャラクターの向きをぐるっと回して、どの角度でも速さが「一」のまま、横と縦の進み方がどう入れ替わるか試してみましょう。',
       enter: function () { trs2Enter(2); },
-      tick: function (p, ms) { trs2Tick(2, ms); }
+      tick: function (p, ms) { trs2Tick(2, ms, p); }
     },
     /* ---- Scene 3：三角形が「波」に化ける瞬間 ---- */
     {
       id: 'trs3-wheel', unit: 'trig_std', scene: 3, dur: 20000, voiceAt: 0.25,
       speech: 'さて、最初の不思議な疑問に戻りましょう。山の高さを測る「三角形」と、音を消す「波」は、いったいどこでつながっているのでしょうか。答えは、遊園地の「観覧車」を思い浮かべると一発で分かります。観覧車のゴンドラが、真ん中の軸のまわりを一定の速さでぐるぐる回っています。いま、このゴンドラの「高さ」だけに注目してみてください。',
       enter: function () { trs3Enter(0); },
-      tick: function (p, ms) { trs3Tick(0, ms); }
+      tick: function (p, ms) { trs3Tick(0, ms, p); }
     },
     {
       id: 'trs3-hidden', unit: 'trig_std', scene: 3, dur: 20000, voiceAt: 0.25,
       speech: '観覧車の真ん中からゴンドラまで線を引いて、そこから真ん中の水平線へまっすぐ線を下ろしてみましょう。ほら、ぐるぐる回るゴンドラの中に、さっき見た「直角三角形」がずっと隠れているんです。つまり観覧車が何度回ったかが分かれば、さっきのルールで、その瞬間のゴンドラの高さがピタッと計算できてしまいます。',
       enter: function () { trs3Enter(1); },
-      tick: function (p, ms) { trs3Tick(1, ms); }
+      tick: function (p, ms) { trs3Tick(1, ms, p); }
     },
     {
       id: 'trs3-wave', unit: 'trig_std', scene: 3, dur: 28000, voiceAt: 0.25,
       speech: 'では、このゴンドラの真横に長い紙を置いて、紙をゆっくり左へ流しながら、ゴンドラの高さにペンで線を引き続けてみましょう。ゴンドラが一番上まで上がって、真ん中へ降りて、一番下まで潜って、また戻ってくる。すると紙の上には、きれいな上下の「波」がすーっと描き出されます。そう、円の上をぐるぐる回る動きを時間の流れに沿って並べると、そのまま「波」になるんです。だから「三角形」と「波」は、じつは観覧車の回転でつながった、まったく同じ一つの数学だったんです。',
       enter: function () { trs3Enter(2); },
-      tick: function (p, ms) { trs3Tick(2, ms); }
+      tick: function (p, ms) { trs3Tick(2, ms, p); }
     },
     /* ---- Scene 4：波がわかると、音を「消す」こともできる ---- */
     {
       id: 'trs4-sound', unit: 'trig_std', scene: 4, dur: 18000, voiceAt: 0.25,
       speech: '波を数字で表せるようになると、世の中でどんなすごいことができるでしょう。いちばん身近なのが「音」です。私たちが聞いている音の正体は、空気が細かくふるえて伝わる「波」。高い音ほど波が細かく、大きな音ほど波の山が高くなります。',
       enter: function () { trs4Enter(0); },
-      tick: function (p, ms) { trs4Tick(0, ms); }
+      tick: function (p, ms) { trs4Tick(0, ms, p); }
     },
     {
       id: 'trs4-cancel', unit: 'trig_std', scene: 4, dur: 28000, voiceAt: 0.25,
       speech: 'ここで面白いことが起きます。二つの音が同時に鳴ると、空気の波は単純に「足し算」で合わさります。では、電車のゴーッという騒音の波に対して、山と谷をちょうど真逆にひっくり返した波を重ねたらどうなるでしょう。観覧車で言えば、ゴンドラがちょうど反対側、百八十度ずれた位置にいる波です。プラスの山とマイナスの谷が足し合わされて、どこもかしこもゼロ。波が真っ平らになって、音がピタッと消えてしまうんです。ノイズキャンセリングイヤホンは、外の騒音をマイクで聞き取り、一瞬で真逆の波を計算してぶつけることで、うるさい音を消しているんです。',
       enter: function () { trs4Enter(1); },
-      tick: function (p, ms) { trs4Tick(1, ms); }
+      tick: function (p, ms) { trs4Tick(1, ms, p); }
     },
     {
       id: 'trs4-play', unit: 'trig_std', scene: 4, dur: 12000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'trs_phase',
       speech: '二つ目の波のズレを動かして、観覧車のちょうど反対側、百八十度ずれた瞬間に波が真っ平らになって音が消える様子を確かめてみましょう。',
       enter: function () { trs4Enter(2); },
-      tick: function (p, ms) { trs4Tick(2, ms); }
+      tick: function (p, ms) { trs4Tick(2, ms, p); }
     },
     /* ---- Scene 5：複雑な音を「単純な波」に分解する ---- */
     {
       id: 'trs5-synth', unit: 'trig_std', scene: 5, dur: 24000, voiceAt: 0.25,
       speech: '波を足し合わせる力は、音を消すだけではありません。ピアノやバイオリン、人の声のような複雑で豊かな音色も、じつは「高さや細かさのちがう単純な波」を何本も足し合わせたものでできているんです。ゆっくり揺れる低い波に、少し細かい波、さらに細かい波を重ねていくと、みるみる本物の楽器みたいな複雑な波が組み上がります。',
       enter: function () { trs5Enter(0); },
-      tick: function (p, ms) { trs5Tick(0, ms); }
+      tick: function (p, ms) { trs5Tick(0, ms, p); }
     },
     {
       id: 'trs5-mp3', unit: 'trig_std', scene: 5, dur: 28000, voiceAt: 0.25,
       speech: '複雑な波が単純な波の足し算でできているなら、逆にどんな複雑な音でも、「どの高さの波がどれくらい混ざっているか」と、単純な波ごとにバラバラに分解できます。これを棒グラフに並べたものが周波数スペクトル。スマホで音楽を軽くする MP3 などの圧縮技術は、この分解を使って「人の耳にはほとんど聞こえない細かすぎる波」だけをそっと省くことで、聴き心地はそのままにデータ量をぐっと軽くしているんです。',
       enter: function () { trs5Enter(1); },
-      tick: function (p, ms) { trs5Tick(1, ms); }
+      tick: function (p, ms) { trs5Tick(1, ms, p); }
     },
     /* ---- Scene 6：くり返す世界ぜんぶの言葉 ---- */
     {
       id: 'trs6-wrap', unit: 'trig_std', scene: 6, dur: 28000, voiceAt: 0.25,
       speech: '波は音だけではありません。海の潮の満ち引き、夏と冬の気温のうつり変わり、家庭のコンセントに届く電気、スマホの電波まで。ぐるぐる回ってくり返す自然や社会のリズムは、ぜんぶ観覧車から生まれる「波」の仲間です。登れない山の高さを測る「三角形」と、音や音楽、自然を操る「波」。一見バラバラに見える二つの世界を、「回転」という一本の線でつなぐこと。それが、三角関数が世の中のあちこちで活躍している理由なんです。',
       enter: function () { trs6Enter(0); },
-      tick: function (p, ms) { trs6Tick(0, ms); }
+      tick: function (p, ms) { trs6Tick(0, ms, p); }
     }
   ];
 
@@ -58150,8 +58165,8 @@ body.is-unit-select .controls{
 
   /* 各ステップの設計尺（tick の進み具合を ms から決める） */
   var T1_DUR = [14300, 24100, 31100, 18300];
-  var T2_DUR = [18500, 22300, 8460];
-  var T3_DUR = [15000, 48500, 9640];
+  var T2_DUR = [18500, 19000, 8460];
+  var T3_DUR = [13500, 48500, 9640];
   var T4_DUR = [12400, 41800];
   var T5_DUR = [25500];
 
@@ -58421,8 +58436,8 @@ body.is-unit-select .controls{
   function nps1Tick(step, ms, p) {
     S.nps1Step = step;
     S.nps1Ms = ms;
-    /* step 3（bridge）だけ音声長に同期する。step 0〜2 は従来の ms 進行を維持する */
-    if (step === 3 && p != null && isFinite(p)) S.nps1P = clamp(p, 0, 1);
+    /* 全ステップ実音声 p を優先する（ms は p が無いときだけのフォールバック） */
+    if (p != null && isFinite(p)) S.nps1P = clamp(p, 0, 1);
     else S.nps1P = clamp(ms / (T1_DUR[step] || 10000), 0, 1);
   }
 
@@ -58476,14 +58491,15 @@ body.is-unit-select .controls{
   }
 
   /* Step 0：1本を一気に飲む（1 + 1 = 2.00倍） */
-  function nps1DrinkDraw(a, ms) {
+  function nps1DrinkDraw(a, p) {
     var as = npsAs(), num = npsVal();
     var L = nps1Layout('パワードリンクを1本一気飲みすると？',
       '条件：1本を24時間かけて効かせると力が +100%（1倍→2倍）', a);
     var narrow = L.narrow;
     var w = L.x1 - L.x0, h = L.y1 - L.y0;
-    var pDrink = easeOutCubic(npsRamp(ms, 900, 4200));
-    var pGrow = easeOutCubic(npsRamp(ms, 4600, 8800));
+    /* 実音声に合わせる：一気飲みは前半、力の成長と答えは「1＋1で2倍」の発話（p≈0.78）付近 */
+    var pDrink = easeOutCubic(npsCue(p, 0.06, 0.30));
+    var pGrow = easeOutCubic(npsCue(p, 0.50, 0.80));
 
     /* 左：パワードリンクの瓶（飲むほど液面が下がる） */
     var botW = clamp(w * (narrow ? 0.21 : 0.13), 34, 84);
@@ -58539,7 +58555,7 @@ body.is-unit-select .controls{
     }
 
     /* 結論チップ */
-    var ansA = npsRamp(ms, 7600, 9200);
+    var ansA = npsCue(p, 0.74, 0.88);
     if (ansA > 0.01) {
       npsChip(gx0 + gw * 0.45, L.y1 - as * 0.9, Math.min(gw, w * (narrow ? 0.54 : 0.44)),
         Math.max(26, num * 1.9), '1 + 1 = 2.00倍', {
@@ -58549,15 +58565,16 @@ body.is-unit-select .controls{
   }
 
   /* Step 1：半分ずつ2回に分ける（1.5 × 1.5 = 2.25倍） */
-  function nps1HalfDraw(a, ms) {
+  function nps1HalfDraw(a, p) {
     var as = npsAs(), num = npsVal();
     var L = nps1Layout('半分ずつ12時間おきに2回に分けると、2.25倍に増える！',
       '条件：1本を半分ずつ、12時間おきに2回に分けて飲む（+50% × 2回）', a);
     var narrow = L.narrow;
     var w = L.x1 - L.x0, h = L.y1 - L.y0;
-    var p1 = easeOutCubic(npsRamp(ms, 1500, 5200));
-    var p2 = easeOutCubic(npsRamp(ms, 6800, 11800));
-    var pBonus = easeOutCubic(npsRamp(ms, 10200, 13800));
+    /* 実音声に合わせる：問い（S1）中は値を見せず、1.5倍（p≈0.36）→2.25倍・ボーナス（p≈0.65）の順に出す */
+    var p1 = easeOutCubic(npsCue(p, 0.30, 0.46));
+    var p2 = easeOutCubic(npsCue(p, 0.55, 0.72));
+    var pBonus = easeOutCubic(npsCue(p, 0.64, 0.82));
 
     /* 左：1/2 ボトル×2（狭幅は小さめにして間隔を確保する） */
     var botW = clamp(w * (narrow ? 0.09 : 0.10), 24, 58);
@@ -58590,7 +58607,7 @@ body.is-unit-select .controls{
     });
 
     /* 段2：12時間後 1.00 + 0.50 = 1.50 */
-    npsSmall('12時間後：1.0 × 1.5 = 1.50倍', gx0, ys[1] - as * 0.85, a * (0.3 + 0.7 * p1), {
+    npsSmall('12時間後：1.0 × 1.5 = 1.50倍', gx0, ys[1] - as * 0.85, a * p1, {
       align: 'left', color: C.indigo, maxWidth: gw
     });
     npsRoundBar(gx0, ys[1], 1.0 * scale, barH, 5, 'rgba(34,34,34,.14)', C.ink, a);
@@ -58607,11 +58624,11 @@ body.is-unit-select .controls{
     });
 
     /* 段3：24時間後 1.00 + 0.50 + 0.50 + 0.25（朱ボーナス）= 2.25 */
-    npsSmall('24時間後：1.5 × 1.5 = 2.25倍', gx0, ys[2] - as * 0.85, a * (0.25 + 0.75 * p2), {
+    npsSmall('24時間後：1.5 × 1.5 = 2.25倍', gx0, ys[2] - as * 0.85, a * pBonus, {
       align: 'left', color: C.verm, maxWidth: gw
     });
     npsRoundBar(gx0, ys[2], 1.0 * scale, barH, 5, 'rgba(34,34,34,.14)', C.ink, a);
-    npsRoundBar(gx0 + 1.0 * scale, ys[2], 0.5 * scale * Math.max(p1, p2), barH, 5,
+    npsRoundBar(gx0 + 1.0 * scale, ys[2], 0.5 * scale * p2, barH, 5,
       'rgba(43,91,132,.24)', C.indigo, a);
     if (p2 > 0.02) {
       npsRoundBar(gx0 + 1.5 * scale, ys[2], 0.5 * scale * p2, barH, 5, 'rgba(43,91,132,.36)', C.indigo, a);
@@ -58653,7 +58670,7 @@ body.is-unit-select .controls{
   }
 
   /* Step 2：細かく分けるほど、天井 e に近づく */
-  function nps1SplitDraw(a, ms) {
+  function nps1SplitDraw(a, p) {
     var as = npsAs(), num = npsVal();
     var L = nps1Layout('細かく分けて飲んでも、天井 2.718… に落ち着く',
       '1本を24時間で細かく分けて飲むほど、力は 2.718… の天井に近づく', a);
@@ -58676,8 +58693,9 @@ body.is-unit-select .controls{
       });
     }
 
-    /* 天井 e の破線（ラベルは左の空きスペースへ置き、右端の棒の数値と重ねない） */
-    var pCeil = easeOutCubic(npsRamp(ms, 9000, 13000));
+    /* 天井 e の破線（ラベルは左の空きスペースへ置き、右端の棒の数値と重ねない）。
+       実音声に合わせ、値の列挙（S2）の後半・2.718倍天井の発話（p≈0.80）付近で出す */
+    var pCeil = easeOutCubic(npsCue(p, 0.76, 0.88));
     var ye = yOf(NPS_E);
     if (pCeil > 0.01) {
       npsDash(x0, ye, lerp(x0, x1, pCeil), ye, C.verm, a * 0.92, {
@@ -58689,12 +58707,15 @@ body.is-unit-select .controls{
       });
     }
 
-    /* 6本の棒グラフ（n=1,2,3,10,100,1000） */
+    /* 6本の棒グラフ（n=1,2,3,10,100,1000）。
+       問い（S1 p≈0.009〜0.470）中は軸の導入表示にとどめ、S2 の値の列挙（p≈0.470〜0.885）に
+       合わせて棒を順次出す（最後の2本は天井付近で出現） */
+    var barStarts = [0.48, 0.55, 0.62, 0.69, 0.75, 0.80];
     var slot = (x1 - x0) / ns.length;
     var bw = slot * 0.56;
     for (i = 0; i < ns.length; i++) {
       var val = Math.pow(1 + 1 / ns[i], ns[i]);
-      var pBar = easeOutCubic(npsRamp(ms, 700 + i * 1600, 2100 + i * 1600));
+      var pBar = easeOutCubic(npsCue(p, barStarts[i], barStarts[i] + 0.08));
       if (pBar <= 0.01) continue;
       var bx = x0 + slot * (i + 0.5) - bw / 2;
       var bh = (val - vMin) / (vMax - vMin) * (yBot - yTop) * pBar;
@@ -58907,11 +58928,12 @@ body.is-unit-select .controls{
   function nps1Draw(a) {
     if (a <= 0.01) return;
     var step = S.nps1Step | 0;
-    var ms = S.nps1Ms || 0;
-    if (step === 0) nps1DrinkDraw(a, ms);
-    else if (step === 1) nps1HalfDraw(a, ms);
-    else if (step === 2) nps1SplitDraw(a, ms);
-    else nps1BridgeDraw(a, S.nps1P || 0);
+    /* 全ステップ実音声 p で描く（S.nps1P は nps1Tick で p 優先に変換済み） */
+    var p = S.nps1P || 0;
+    if (step === 0) nps1DrinkDraw(a, p);
+    else if (step === 1) nps1HalfDraw(a, p);
+    else if (step === 2) nps1SplitDraw(a, p);
+    else nps1BridgeDraw(a, p);
   }
 
   /* ================================================================== */
@@ -59086,7 +59108,8 @@ body.is-unit-select .controls{
       text('10分後 ' + npsFmt(t10, 1) + '℃', xm, yOf(t10) + as * 1.4, {
         size: ns, color: C.ink, weight: 700, alpha: a * npsCue(p, 0.35, 0.6), maxWidth: W * 0.4
       });
-      npsCaption(narrow ? ['目標との差が大きいほど', '速く近づく'] : ['目標との差が大きいほど、速く近づいていく'], a * 0.92);
+      /* 結論句（S2 p≈0.352〜）に合わせて出す（常駐表示にしない） */
+      npsCaption(narrow ? ['目標との差が大きいほど', '速く近づく'] : ['目標との差が大きいほど、速く近づいていく'], a * npsCue(p, 0.35, 0.60) * 0.92);
     } else {
       var now = npsCoolTemp(kSet, 10);
       /* 10 分後の位置を薄い縦破線と朱ドットで示す */
@@ -59266,6 +59289,9 @@ body.is-unit-select .controls{
       { form: 'y = 3^x', name: '3 のカーブ', b: 3, h: '3.00', s: '3.30', ok: false,
         verdict: '行き過ぎ…', col: C.ink }
     ];
+    /* 出現順はナレーション順：左（底2 p≈0.335）→右（底3 p≈0.476）→中央（e p≈0.628）。
+       配置（左=2 / 中=e / 右=3）は維持し、出現タイミングだけ items 添字順から切り離す */
+    var cueStarts = [0.32, 0.62, 0.47];
     var i, rv, y, x, cw, ch, px, pw, py, ph, xc, vs;
 
     if (narrow) {
@@ -59274,7 +59300,7 @@ body.is-unit-select .controls{
       var rowH = H * 0.128;
       var lx = W * 0.07;
       for (i = 0; i < 3; i++) {
-        rv = npsCue(p, 0.06 + i * 0.12, 0.28 + i * 0.12);
+        rv = npsCue(p, cueStarts[i], cueStarts[i] + 0.16);
         if (rv <= 0.01) continue;
         y = yHead + i * rowH;
         if (items[i].ok) {
@@ -59313,7 +59339,7 @@ body.is-unit-select .controls{
       ch = H * 0.50;
       vs = Math.max(14, ns);
       for (i = 0; i < 3; i++) {
-        rv = npsCue(p, 0.05 + i * 0.13, 0.30 + i * 0.13);
+        rv = npsCue(p, cueStarts[i], cueStarts[i] + 0.18);
         if (rv <= 0.01) continue;
         x = W * 0.06 + i * (cw + gap);
         xc = x + cw * 0.5;
@@ -59366,7 +59392,7 @@ body.is-unit-select .controls{
         });
         text(items[i].verdict, xc, cy0 + ch * 0.905, {
           size: Math.max(15, 13.5 * f), color: items[i].col, weight: 700,
-          alpha: a * npsCue(p, 0.45 + i * 0.08, 0.70 + i * 0.08), maxWidth: cw * 0.94
+          alpha: a * npsCue(p, cueStarts[i] + 0.08, cueStarts[i] + 0.24), maxWidth: cw * 0.94
         });
       }
       text('x = 1 の地点で「今の高さ」と「その傾き」を比べる', W / 2, cy0 + ch + H * 0.055, {
@@ -59377,7 +59403,7 @@ body.is-unit-select .controls{
     if (hb < 0) return;
     npsCaption(narrow ? ['点滴ドリンクで「今の量にぴったり比例して増える」', 'から、e だけが一致する']
       : ['点滴ドリンクで「今の量にぴったりそのまま比例して増える」から、e だけが一致する'],
-      a * npsCue(p, 0.55, 0.92) * 0.92);
+      a * npsCue(p, 0.80, 0.95) * 0.92);
   }
 
   function nps3PlayDraw(a, p) {
@@ -59536,7 +59562,8 @@ body.is-unit-select .controls{
         size: Math.max(16, 13.5 * fx()), weight: 700, alpha: a * npsCue(p, 0.4, 0.8), maxWidth: W * 0.94
       });
     if (hb < 0) return;
-    npsCaption(['釣鐘型の式の真ん中にも、e が登場する'], a * 0.9);
+    /* 結論句「eの式から生まれています」（p≈0.75〜0.85）に合わせて出す */
+    npsCaption(['釣鐘型の式の真ん中にも、e が登場する'], a * npsCue(p, 0.74, 0.88) * 0.9);
   }
 
   function npsAiRow(x, y, w, label, frac, valText, col, alpha) {
@@ -59763,8 +59790,11 @@ body.is-unit-select .controls{
       ch = H * 0.26;
       cy0 = Math.max(heroY + eSize * 1.9, H * 0.545);
     }
+    /* カードは各発話に合わせて前倒しする（成長 p≈0.35 / 冷却・高さ＝傾き p≈0.50前後 /
+       釣鐘・AI p≈0.65〜0.80）。3枚構成のため開始位置を添字ごとに明示する */
+    var cardStarts5 = [0.24, 0.38, 0.62];
     for (i = 0; i < 3; i++) {
-      var cardA = a * npsCue(p, 0.30 + i * 0.13, 0.58 + i * 0.13);
+      var cardA = a * npsCue(p, cardStarts5[i], cardStarts5[i] + 0.14);
       var bx = narrow ? W * 0.07 : W * 0.07 + i * (cw + gap);
       var by = narrow ? cy0 + i * (ch + gap) : cy0;
       if (cardA > 0.01 && !narrow) {
@@ -59781,7 +59811,7 @@ body.is-unit-select .controls{
     text(narrow ? '成長・冷却・データ・AI まで、ぜんぶ e' : '成長・冷却・データの山・AI の確率まで、ぜんぶ e のものさし',
       W / 2, tailY, {
         size: Math.max(16, 13.5 * f), weight: 700,
-        alpha: a * npsCue(p, 0.62, 0.92), maxWidth: W * 0.94
+        alpha: a * npsCue(p, 0.74, 0.90), maxWidth: W * 0.94
       });
 
     if (hb < 0) return;
@@ -59873,19 +59903,19 @@ body.is-unit-select .controls{
       id: 'nps1-drink', unit: 'napier_std', scene: 1, dur: 13620, voiceAt: 0.3,
       speech: '一本飲んで二十四時間たつと、力が二倍になる不思議なパワードリンクを想像してみましょう。一本を一気に飲むと、二十四時間後の力は一たす一でちょうど二倍になります。',
       enter: function () { nps1Enter(0); },
-      tick: function (p, ms) { nps1Tick(0, ms); }
+      tick: function (p, ms) { nps1Tick(0, ms, p); }
     },
     {
       id: 'nps1-half', unit: 'napier_std', scene: 1, dur: 23436, voiceAt: 0.3,
       speech: 'では、これを半分ずつ、十二時間おきに二回に分けて飲んだらどうなるでしょう。最初の半分で、十二時間後に力は一・五倍。残りの半分で、次の十二時間後にはその一・五倍になるため、一・五かける一・五で二・二五倍になります。飲む量は同じ一本ぶんなのに、分けて飲むだけでお得になるんです。',
       enter: function () { nps1Enter(1); },
-      tick: function (p, ms) { nps1Tick(1, ms); }
+      tick: function (p, ms) { nps1Tick(1, ms, p); }
     },
     {
       id: 'nps1-split', unit: 'napier_std', scene: 1, dur: 30420, voiceAt: 0.3,
       speech: 'では、八時間おきに三回、一時間おきに二十四回、さらには点滴のように一秒おきに少しずつと、どんどん細かく分けて飲んだら、力は無限に増えるでしょうか。実はそうならず、二・三七、二・五九、二・七一七と増え方がだんだん緩やかになり、二・七一八二八という不思議な天井にピタリと落ち着きます。これがネイピア数 e です。',
       enter: function () { nps1Enter(2); },
-      tick: function (p, ms) { nps1Tick(2, ms); }
+      tick: function (p, ms) { nps1Tick(2, ms, p); }
     },
     {
       id: 'nps1-bridge', unit: 'napier_std', scene: 1, dur: 18300, voiceAt: 0.3,
@@ -59901,7 +59931,7 @@ body.is-unit-select .controls{
       tick: function (p, ms) { nps2Tick(0, ms, p); }
     },
     {
-      id: 'nps2-cool', unit: 'napier_std', scene: 2, dur: 22300, voiceAt: 0.25,
+      id: 'nps2-cool', unit: 'napier_std', scene: 2, dur: 19000, voiceAt: 0.25,
       speech: '逆に、入れたての熱いコーヒーは最初はぐんぐん冷めますが、部屋の温度に近づくほど冷め方がゆっくりになります。このように「目標との差が大きいほど速く近づく」現象は、イーを逆向きにしたカーブで表せるんです。スマホの充電や、体から薬が抜ける速さなども、これにあたります。',
       enter: function () { nps2Enter(1); },
       tick: function (p, ms) { nps2Tick(1, ms, p); }
@@ -59915,7 +59945,7 @@ body.is-unit-select .controls{
     },
 /* ---- Scene 3：なぜ 2 でも 10 でもなく 2.718 なの？ ---- */
     {
-      id: 'nps3-why', unit: 'napier_std', scene: 3, dur: 15000, voiceAt: 0.25,
+      id: 'nps3-why', unit: 'napier_std', scene: 3, dur: 13500, voiceAt: 0.25,
       speech: 'でも、ちょっと不思議ですよね。どうして科学や工学の世界では、分かりやすい「二」や「十」ではなく、二・七一八なんて中途半端なイーをわざわざ基準に使うのでしょう。',
       enter: function () { nps3Enter(0); },
       tick: function (p, ms) { nps3Tick(0, ms, p); }
@@ -60372,9 +60402,11 @@ body.is-unit-select .controls{
     else if (n === 4) { prs4Reset(); S.prs4Step = step; }
     else { prs5Reset(); S.prs5Step = step; }
   }
-  function prsSceneTick(n, step, ms) {
+  /* 実音声の進行率 p を優先し、無い場合だけ設計尺 ms でフォールバックする（実MP3同期） */
+  function prsSceneTick(n, step, ms, p) {
     var durs = n === 1 ? P1_DUR : n === 2 ? P2_DUR : n === 3 ? P3_DUR : n === 4 ? P4_DUR : P5_DUR;
-    var p = clamp(ms / (durs[step] || 9500), 0, 1);
+    var prog = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (durs[step] || 9500), 0, 1);
+    p = prog;
     if (n === 1) { S.prs1Step = step; S.prs1P = p; }
     else if (n === 2) { S.prs2Step = step; S.prs2P = p; }
     else if (n === 3) { S.prs3Step = step; S.prs3P = p; }
@@ -60402,10 +60434,12 @@ body.is-unit-select .controls{
     var ch = Math.min(ar.h * 0.72, cw * 0.52);
     var cx = (ar.x0 + ar.x1) / 2, cy = ar.y0 + ar.h * 0.46;
     var x = cx - cw / 2, y = cy - ch / 2;
-    var flip = prsCue(p, 0.42, 0.62);
+    /* 裏返しは答え「16%」の発話（S5 p≈0.506）に合わせ、中心で裏面が見えるようにする */
+    var flip = prsCue(p, 0.45, 0.57);
     var sq = Math.abs(Math.cos(flip * Math.PI));
     var wNow = Math.max(2, cw * sq);
-    var qA = prsCue(p, 0.18, 0.32);
+    /* 「？」は質問文（S3 p≈0.288〜）に合わせる */
+    var qA = prsCue(p, 0.28, 0.40);
 
     /* 表面：検査結果カード */
     if (flip < 0.5) {
@@ -60446,7 +60480,8 @@ body.is-unit-select .controls{
         });
       }
     }
-    var capA = prsCue(p, 0.66, 0.82);
+    /* 結論キャプションは締めの発話（S8 p≈0.838）に合わせる */
+    var capA = prsCue(p, 0.84, 0.95);
     if (capA > 0.01) {
       text('そのカラクリを、確率の目で解き明かしていきましょう', cx, ar.y1 - prsAs() * 0.8, {
         size: prsAs(), alpha: a * capA, maxWidth: ar.w * 0.94
@@ -60498,8 +60533,8 @@ body.is-unit-select .controls{
     ctx.stroke();
     ctx.restore();
 
-    /* 折れ線：経過 p で 1→500 回まで伸びる */
-    var grow = prsCue(p, 0.05, 0.85);
+    /* 折れ線：1→500回への伸びは「百回・五百回」の発話（S4 p≈0.431〜）に合わせる */
+    var grow = prsCue(p, 0.05, 0.70);
     var nMax = Math.max(1, Math.round(Math.exp(grow * Math.log(500))));
     var pts = [], k;
     for (k = 1; k <= nMax; k++) pts.push([X(k), Y(prsProp(k))]);
@@ -60520,9 +60555,9 @@ body.is-unit-select .controls{
     var chipW = Math.min(ar.w * (prsNarrow() ? 0.52 : 0.34), 380);
     var chipH = prsNote() * 1.9;
     var marks = [
-      { n: 10, cue: [0.22, 0.34], label: '10回：けっこうバラつく！', ly: ar.y0 + as * 1.05 },
+      { n: 10, cue: [0.23, 0.34], label: '10回：けっこうバラつく！', ly: ar.y0 + as * 1.05 },
       { n: 100, cue: [0.48, 0.60], label: '100回：近づいてくる', ly: gy1 - as * 2.2 },
-      { n: 500, cue: [0.72, 0.86], label: '500回：50%にピタッと張り付く！', ly: ar.y0 + as * 1.05 + chipH * 1.3 }
+      { n: 500, cue: [0.66, 0.80], label: '500回：50%にピタッと張り付く！', ly: ar.y0 + as * 1.05 + chipH * 1.3 }
     ];
     for (i = 0; i < marks.length; i++) {
       var m = marks[i], ma = prsCue(p, m.cue[0], m.cue[1]);
@@ -60551,7 +60586,8 @@ body.is-unit-select .controls{
         color: last ? PRS_RED : C.ink
       });
     }
-    var capA = prsCue(p, 0.78, 0.92);
+    /* キャプションは「たくさん集まれば…」（S5 p≈0.740）に合わせる */
+    var capA = prsCue(p, 0.74, 0.88);
     if (capA > 0.01) {
       text('たくさん集まれば確かな数字が見える ―― これが確率の出発点', (ar.x0 + ar.x1) / 2, ar.y1 - as * 0.5, {
         size: as, alpha: a * capA, maxWidth: ar.w * 0.94
@@ -60621,10 +60657,11 @@ body.is-unit-select .controls{
     var n = prsNarrow();
     var as = prsAs(), title = prsTitle();
 
-    var cue1 = prsCue(p, 0.05, 0.22);
-    var cue2 = prsCue(p, 0.22, 0.45);
-    var cue3 = prsCue(p, 0.45, 0.68);
-    var cue4 = prsCue(p, 0.68, 0.88);
+    /* 色→柄→サイズ→結論式は Tシャツの例（S2 p≈0.226〜）と「12通り」（S3 p≈0.514〜）に合わせる */
+    var cue1 = prsCue(p, 0.24, 0.38);
+    var cue2 = prsCue(p, 0.38, 0.52);
+    var cue3 = prsCue(p, 0.50, 0.66);
+    var cue4 = prsCue(p, 0.63, 0.79);
 
     /* 縦配分：見出し＋列ヘッダの下から結論式の上までを12行に割く（行間約41px前後） */
     var formulaY = ar.y1 - title * 0.8;
@@ -60767,11 +60804,14 @@ body.is-unit-select .controls{
     var ch = ar.h * (n ? 0.88 : 0.84);
     var xL = ar.x0, xR = ar.x0 + cw + gap;
     var y = ar.y0 + (ar.h - ch) / 2;
-    var inL = prsCue(p, 0.02, 0.14), inR = prsCue(p, 0.30, 0.44);
-    var cntL = prsCue(p, 0.12, 0.36);
-    var cntR = prsCue(p, 0.44, 0.70);
+    /* 左カードは「数字4桁」（S2 p≈0.166）、右カードは「70種12桁」（S4 p≈0.450）の発話に合わせる */
+    var inL = prsCue(p, 0.16, 0.28), inR = prsCue(p, 0.44, 0.58);
+    var cntL = prsCue(p, 0.18, 0.38);
+    var cntR = prsCue(p, 0.52, 0.76);
+    /* warnA は「1秒未満で突破」（S3 p≈0.324〜）に合わせて維持する */
     var warnA = prsCue(p, 0.34, 0.48);
-    var shieldA = prsCue(p, 0.68, 0.84);
+    /* シールドは「何万年かかる」（S5 p≈0.727）に合わせる */
+    var shieldA = prsCue(p, 0.72, 0.86);
 
     /* 左カード：数字4桁（見出し＝値サイズ、式と結論＝見出しサイズ、カウンタ＝注記サイズ） */
     if (inL > 0.01) {
@@ -60848,9 +60888,12 @@ body.is-unit-select .controls{
     var n = prsNarrow();
     var as = prsAs(), val = prsVal();
     var sheetIn = prsCue(p, 0.05, 0.25);
-    var winA = prsCue(p, 0.25, 0.45);
-    var barA = prsCue(p, 0.45, 0.70);
-    var lossA = prsCue(p, 0.70, 0.88);
+    /* 金の10枚は「10%で1,000円」（S2 p≈0.095〜）に合わせる */
+    var winA = prsCue(p, 0.18, 0.34);
+    /* 平均100円バーは「一回あたり平均百円」（S6 p≈0.628）に合わせる */
+    var barA = prsCue(p, 0.62, 0.76);
+    /* 「続けるほど損」は結論（S8 p≈0.836）に合わせる */
+    var lossA = prsCue(p, 0.83, 0.95);
 
     var sheetW = ar.w * (n ? 0.42 : 0.36);
     var cell = Math.min(sheetW / 10, (ar.h * 0.68) / 10);
@@ -60957,9 +61000,11 @@ body.is-unit-select .controls{
     var ar = prsAreaWH(prsArea(hb));
     var n = prsNarrow();
     var as = prsAs(), val = prsVal();
-    var cueL = prsCue(p, 0.05, 0.28);
-    var cueR = prsCue(p, 0.28, 0.52);
-    var cueBand = prsCue(p, 0.62, 0.82);
+    /* 左・右パネルは「20%で千円」「2%で一万円」（S2 p≈0.170〜）に合わせる */
+    var cueL = prsCue(p, 0.16, 0.30);
+    var cueR = prsCue(p, 0.26, 0.42);
+    /* 保険帯は保険の結論（S6 p≈0.726）に合わせる */
+    var cueBand = prsCue(p, 0.72, 0.86);
 
     var gap = ar.w * 0.03;
     var pw = (ar.w - gap) / 2;
@@ -61037,8 +61082,8 @@ body.is-unit-select .controls{
     var tp = Math.round(0.95 * nSick);
     var fp = Math.round(0.05 * (total - nSick));
     var i, c, r;
-    /* 背景：健康（薄青） */
-    prsBar(g.x0, g.y0, g.gw, g.gh, PRS_LBLUE, a * 0.9);
+    /* 背景：健康（薄青）。plain/sick は発話前の舞台として中立色にする */
+    prsBar(g.x0, g.y0, g.gw, g.gh, (mode === 'plain' || mode === 'sick') ? '#F5F3EC' : PRS_LBLUE, a * 0.9);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.strokeStyle = 'rgba(34,34,34,.45)';
@@ -61052,7 +61097,13 @@ body.is-unit-select .controls{
     }
     if (mode === 'setup') {
       for (i = 0; i < nSick; i++) cellRect(i, PRS_RED, a);
-    } else {
+    } else if (mode === 'sick') {
+      /* 病気10人だけを赤くする段階（健康990人の青はまだ出さない） */
+      for (i = 0; i < nSick; i++) cellRect(i, PRS_RED, a);
+    } else if (mode === 'tp') {
+      /* 本当の陽性だけを示す段階（間違い陽性の橙はまだ出さない） */
+      for (i = 0; i < nSick; i++) cellRect(i, i < tp ? PRS_RED : PRS_GRAY, a);
+    } else if (mode !== 'plain') {
       for (i = 0; i < nSick; i++) cellRect(i, i < tp ? PRS_RED : PRS_GRAY, a);
       for (i = nSick; i < nSick + fp && i < total; i++) cellRect(i, PRS_ORANGE, a);
     }
@@ -61106,25 +61157,46 @@ body.is-unit-select .controls{
     var n = prsNarrow();
     var as = prsAs(), val = prsVal();
     var gridW = ar.w * (n ? 0.46 : 0.44);
-    var gridIn = prsCue(p, 0.02, 0.22);
-    var cardA = prsCue(p, 0.30, 0.50);
-    var popA = prsCue(p, 0.50, 0.70);
+    /* 段階化：S1〜S3はクイズ条件の再掲のみ → S4「千人の町」で格子 →
+       S5「病気10人」で赤10人 → S6「健康990人」で青990人、の順に出す */
+    var gridIn = prsCue(p, 0.50, 0.64);
+    var townA = prsCue(p, 0.50, 0.64);
+    var sickA = prsCue(p, 0.65, 0.79);
+    var healthA = prsCue(p, 0.82, 0.94);
+    var introA = prsCue(p, 0.02, 0.12) * (1 - gridIn);
+
+    /* 導入中（S1〜S3）はクイズ条件のサマリだけを中央に置く */
+    if (introA > 0.01) {
+      var icx = (ar.x0 + ar.x1) / 2, icy = (ar.y0 + ar.y1) / 2;
+      text('精度95%の検査で「陽性」なのに…', icx, icy - as * 1.7, {
+        size: prsTitle(), weight: 700, alpha: a * introA, maxWidth: ar.w * 0.92
+      });
+      text('本当に病気な確率は なぜ 16% だけ？', icx, icy, {
+        size: prsTitle(), weight: 700, color: PRS_RED, alpha: a * introA, maxWidth: ar.w * 0.92
+      });
+      text('このワナの正体を見破れるかな？', icx, icy + as * 1.7, {
+        size: as, alpha: a * introA * 0.85, maxWidth: ar.w * 0.9
+      });
+    }
 
     var g = prsGridGeo(ar.x0, ar.y0, gridW, ar.h);
-    if (gridIn > 0.01) prsDrawGrid(g, 10, 'setup', a * gridIn);
-    if (popA > 0.01) {
+    /* 格子（中立）→ 赤10人 → 青990人（最終形は従来の setup と同じ） */
+    if (gridIn > 0.01) prsDrawGrid(g, 0, 'plain', a * gridIn);
+    if (sickA > 0.01) prsDrawGrid(g, 10, 'sick', a * sickA);
+    if (healthA > 0.01) prsDrawGrid(g, 10, 'setup', a * healthA);
+    if (sickA > 0.01) {
       /* 左上の赤10個に丸をつけて強調 */
       var hw = g.cell * 10, hh = g.cell * (10 / 40 > 0 ? 1 : 1);
       hh = g.cell * 1;
       ctx.save();
-      ctx.globalAlpha = a * popA;
+      ctx.globalAlpha = a * sickA;
       ctx.strokeStyle = PRS_RED;
       ctx.lineWidth = Math.max(1.4, 1.8 * fx());
       roundRectPath(g.x0 - 3, g.y0 - 3, Math.min(g.gw, g.cell * 10) + 6, Math.min(g.gh, g.cell) + 6, 4);
       ctx.stroke();
       ctx.restore();
       text('病気はたった10人', g.x0, g.y0 - as * 1.25, {
-        size: val, align: 'left', weight: 700, color: PRS_RED, alpha: a * popA, maxWidth: gridW * 1.1
+        size: val, align: 'left', weight: 700, color: PRS_RED, alpha: a * sickA, maxWidth: gridW * 1.1
       });
     }
 
@@ -61133,20 +61205,23 @@ body.is-unit-select .controls{
     var cw2 = cx1 - cx0;
     var cy0 = ar.y0 + ar.h * 0.10;
     var ch2 = ar.h * 0.80;
-    if (cardA > 0.01) {
-      prsRoundBox(cx0, cy0, cw2, ch2, '#FBF9F2', 'rgba(34,34,34,.35)', a * cardA, 1.3 * fx());
+    if (townA > 0.01) {
+      prsRoundBox(cx0, cy0, cw2, ch2, '#FBF9F2', 'rgba(34,34,34,.35)', a * townA, 1.3 * fx());
       var ccx = cx0 + cw2 / 2;
       text('1000人の町', ccx, cy0 + ch2 * 0.16, {
-        size: prsTitle(), weight: 700, alpha: a * cardA, maxWidth: cw2 * 0.92
+        size: prsTitle(), weight: 700, alpha: a * townA, maxWidth: cw2 * 0.92
       });
-      /* 病気10人チップ＋バー */
-      prsHBar(cx0 + cw2 * 0.10, cy0 + ch2 * 0.30, cw2 * 0.80, Math.max(10, ch2 * 0.09), 0.01, PRS_RED, a * cardA);
-      text('病気 10人（1%）', ccx, cy0 + ch2 * 0.47, { size: prsNote(), weight: 700, color: PRS_RED, alpha: a * cardA, maxWidth: cw2 * 0.92 });
-      prsHBar(cx0 + cw2 * 0.10, cy0 + ch2 * 0.58, cw2 * 0.80, Math.max(10, ch2 * 0.09), 0.99, PRS_BLUE, a * cardA);
-      text('健康 990人（99%）', ccx, cy0 + ch2 * 0.75, { size: prsNote(), weight: 700, color: PRS_BLUE, alpha: a * cardA, maxWidth: cw2 * 0.92 });
-      if (popA > 0.01) {
+      /* 左半分：病気10人（S5「千人の中に病気の人は十人だけ」） */
+      if (sickA > 0.01) {
+        prsHBar(cx0 + cw2 * 0.10, cy0 + ch2 * 0.30, cw2 * 0.80, Math.max(10, ch2 * 0.09), 0.01, PRS_RED, a * sickA);
+        text('病気 10人（1%）', ccx, cy0 + ch2 * 0.47, { size: prsNote(), weight: 700, color: PRS_RED, alpha: a * sickA, maxWidth: cw2 * 0.92 });
+      }
+      /* 右半分：健康990人（S6「残りの九百九十人は健康な人」） */
+      if (healthA > 0.01) {
+        prsHBar(cx0 + cw2 * 0.10, cy0 + ch2 * 0.58, cw2 * 0.80, Math.max(10, ch2 * 0.09), 0.99, PRS_BLUE, a * healthA);
+        text('健康 990人（99%）', ccx, cy0 + ch2 * 0.75, { size: prsNote(), weight: 700, color: PRS_BLUE, alpha: a * healthA, maxWidth: cw2 * 0.92 });
         text('健康な人が圧倒的に多い！', ccx, cy0 + ch2 * 0.90, {
-          size: val, weight: 700, alpha: a * popA, maxWidth: cw2 * 0.94
+          size: val, weight: 700, alpha: a * healthA, maxWidth: cw2 * 0.94
         });
       }
     }
@@ -61158,16 +61233,17 @@ body.is-unit-select .controls{
     var ar = prsAreaWH(prsArea(hb));
     var n = prsNarrow();
     var as = prsAs(), val = prsVal();
-    var cueGrid = prsCue(p, 0.02, 0.18);
-    var cueTest = prsCue(p, 0.22, 0.48);
-    var cueBar = prsCue(p, 0.52, 0.74);
-    var cueMsg = prsCue(p, 0.74, 0.90);
+    /* 全員検査（S1）→ 病気10人の陽性（S2〜S3）→ 間違い陽性 約50人（S5）→ 結論（S7）の順に合わせる */
+    var cueGrid = prsCue(p, 0.02, 0.16);
+    var cueTest = prsCue(p, 0.22, 0.38);
+    var cueBar = prsCue(p, 0.58, 0.76);
+    var cueMsg = prsCue(p, 0.84, 0.96);
 
     var gridW = ar.w * (n ? 0.44 : 0.42);
     var g = prsGridGeo(ar.x0, ar.y0, gridW, ar.h * 0.80);
     if (cueGrid > 0.01) {
-      /* 検査前（setup）は青＋赤10、その後 test 色に切替 */
-      prsDrawGrid(g, 10, cueTest > 0.5 ? 'test' : 'setup', a * cueGrid);
+      /* 検査前（setup）→ 本当の陽性（tp）→ 間違い陽性も含む最終形（test）の順に切替 */
+      prsDrawGrid(g, 10, cueBar > 0.5 ? 'test' : (cueTest > 0.5 ? 'tp' : 'setup'), a * cueGrid);
     }
     text('1000人全員が検査を受けた', ar.x0 + gridW / 2, ar.y1 - as * 0.9, {
       size: prsNote(), alpha: a * cueGrid * 0.85, maxWidth: gridW * 1.1
@@ -61276,7 +61352,8 @@ body.is-unit-select .controls{
       { label: '1回目 陽性', sub: '精度95%の検査', pct: 16, col: PRS_ORANGE, cue: [0.30, 0.48] },
       { label: '精密検査も陽性', sub: '証拠がもう1つ', pct: 99, col: PRS_RED, cue: [0.55, 0.75] }
     ];
-    var bandA = prsCue(p, 0.78, 0.92);
+    /* 下部帯は「スマホの迷惑メール判定やAIの診断も…」（S3 p≈0.652〜）に合わせる */
+    var bandA = prsCue(p, 0.68, 0.84);
     /* 下部帯を先に確保し、その上の領域を比率で分割する（スマホでも帯が飛び出さない） */
     var bandH = Math.max(24, ar.h * (n ? 0.25 : 0.22));
     var bandY = ar.y1 - bandH;
@@ -61344,7 +61421,8 @@ body.is-unit-select .controls{
     var ch = (ar.h * 0.80 - gapY * (rows - 1)) / rows;
     var i;
     for (i = 0; i < 4; i++) {
-      var al = a * prsCue(p, 0.05 + i * 0.13, 0.20 + i * 0.13);
+      /* 各カードは対応する文（S1 p≈0.007 / S2≈0.145 / S3≈0.287 / S4≈0.389）の開始に合わせる */
+      var al = a * prsCue(p, 0.02 + i * 0.13, 0.16 + i * 0.13);
       if (al <= 0.01) continue;
       var cc = i % cols, rr = Math.floor(i / cols);
       var x = ar.x0 + cc * (cw + gapX);
@@ -61416,7 +61494,8 @@ body.is-unit-select .controls{
         prsLines(cards[i].s, cx, y + ch * 0.68, as, 'center', al * 0.92, C.ink, 600, cw * 0.92);
       }
     }
-    var msgA = prsCue(p, 0.58, 0.78);
+    /* 結論メッセージは「確率は…魔法ではありません」（S5 p≈0.542）に合わせる */
+    var msgA = prsCue(p, 0.55, 0.73);
     if (msgA > 0.01) {
       var my = ar.y0 + ar.h * 0.87;
       text('確率は未来を当てる魔法ではない ―― だまされず、冷静に選ぶためのレンズ', (ar.x0 + ar.x1) / 2, my, {
@@ -61516,79 +61595,79 @@ body.is-unit-select .controls{
       id: 'prs1-hook', unit: 'prob_std', scene: 1, dur: 24000, voiceAt: 0.25,
       speech: '突然ですが、クイズです。珍しい病気を見つける「精度九十五パーセント」の検査を受けて、結果が「陽性」と出ました。あなたが本当に病気である確率は、何パーセントだと思いますか？「九十五パーセントでしょ！」と思いがちですが、実はなんと、たったの十六パーセント――六人に一人しかいないことがあるんです。えっ、どうして！？そのカラクリを、確率の目で解き明かしていきましょう。',
       enter: function () { prsSceneEnter(1, 0); },
-      tick: function (p, ms) { prsSceneTick(1, 0, ms); }
+      tick: function (p, ms) { prsSceneTick(1, 0, ms, p); }
     },
     {
       id: 'prs1-law', unit: 'prob_std', scene: 1, dur: 26000, voiceAt: 0.25,
       speech: 'まずは確率の基本から。コインを一回投げたとき、表が出るか裏が出るかは完全に運まかせです。十回投げても、表が七回出たり三回しか出なかったり、けっこうバラつきますよね。ところが百回、五百回とどんどん回数を増やすと、表が出る割合は不思議なくらい「五十パーセント」の線にピタッと張り付いていきます。一回ごとは読めなくても、たくさん集まれば確かな数字が見える。これが確率の出発点です。',
       enter: function () { prsSceneEnter(1, 1); },
-      tick: function (p, ms) { prsSceneTick(1, 1, ms); }
+      tick: function (p, ms) { prsSceneTick(1, 1, ms, p); }
     },
     /* ---- Scene 2：枝分かれの「掛け算」がパスワードを守る ---- */
     {
       id: 'prs2-tree', unit: 'prob_std', scene: 2, dur: 24000, voiceAt: 0.25,
       speech: '確率を調べるうえでまず大事なのが、「ぜんぶで何通りあるか」を正確に数えることです。たとえばオリジナルの T シャツを作るとき、色が二種類、柄が三種類、サイズが二種類あったとしましょう。枝分かれの図を描くと、二かける三かける二で、ぜんぶで十二通りになります。選択肢が一つ増えるたびに、組み合わせの数は足し算ではなく「掛け算」で一気にふくらんでいくんです。',
       enter: function () { prsSceneEnter(2, 0); },
-      tick: function (p, ms) { prsSceneTick(2, 0, ms); }
+      tick: function (p, ms) { prsSceneTick(2, 0, ms, p); }
     },
     {
       id: 'prs2-pass', unit: 'prob_std', scene: 2, dur: 27000, voiceAt: 0.25,
       speech: 'この掛け算の爆発が、スマホやネットのパスワードを守っています。もしパスワードが「数字四桁」だけなら、十を四回かけて一万通り。コンピュータなら一秒もかからず全部試せてしまいます。ところが「大文字・小文字・数字・記号」のおよそ七十種類を十二文字並べると、七十を十二回かけた天文学的な数になります。何千台ものパソコンで総当たりしても何万年とかかるため、長いパスワードは絶対に破られないんです。',
       enter: function () { prsSceneEnter(2, 1); },
-      tick: function (p, ms) { prsSceneTick(2, 1, ms); }
+      tick: function (p, ms) { prsSceneTick(2, 1, ms, p); }
     },
     /* ---- Scene 3：くじ・保険の「損得」を見抜く――期待値とブレ ---- */
     {
       id: 'prs3-ev', unit: 'prob_std', scene: 3, dur: 27000, voiceAt: 0.25,
       speech: '次は、お金の損得を見抜くワザです。一回二百円で、「十パーセントの確率で千円が当たる」くじがあるとしましょう。これ、得でしょうか、損でしょうか。もし百回引いたと想像してみてください。十回くらい当たって合計一万円もらえますが、払ったお金は二百円かける百回で二万円。一回あたり平均百円しか戻ってきません。この「一回あたりの平均の取り分」を「期待値」と呼びます。期待値が参加費より安ければ、続けるほど確実に損をするんです。',
       enter: function () { prsSceneEnter(3, 0); },
-      tick: function (p, ms) { prsSceneTick(3, 0, ms); }
+      tick: function (p, ms) { prsSceneTick(3, 0, ms, p); }
     },
     {
       id: 'prs3-play', unit: 'prob_std', scene: 3, dur: 16000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'prs_ev',
       speech: 'スライダーで、くじの「当たり確率」を動かしてみましょう。期待値のバーが参加費の二百円ラインにちょうど並ぶ――つまり損も得もしないトントンの確率が何パーセントか、確かめてみてください。',
       enter: function () { prsSceneEnter(3, 1); },
-      tick: function (p, ms) { prsSceneTick(3, 1, ms); }
+      tick: function (p, ms) { prsSceneTick(3, 1, ms, p); }
     },
     {
       id: 'prs3-risk', unit: 'prob_std', scene: 3, dur: 27000, voiceAt: 0.25,
       speech: 'ただし、判断するときは「平均（期待値）」だけでなく「ブレの大きさ」も大切です。たとえば「二十パーセントで千円」と「二パーセントで一万円」は、期待値はどちらも同じ二百円です。でも一万円の方はほとんどハズレて、たまにドカンと当たる大勝負ですよね。この逆が「保険」です。火事や事故はめったに起きませんが、もし起きたら何千万円もの巨大な損になります。その恐ろしいブレを避けるため、みんなで少しずつお金を出し合って支え合うのが、確率から生まれた保険の知恵なんです。',
       enter: function () { prsSceneEnter(3, 2); },
-      tick: function (p, ms) { prsSceneTick(3, 2, ms); }
+      tick: function (p, ms) { prsSceneTick(3, 2, ms, p); }
     },
     /* ---- Scene 4：精度95%なのに6人に1人！？――「1000人の図」の衝撃 ---- */
     {
       id: 'prs4-setup', unit: 'prob_std', scene: 4, dur: 25000, voiceAt: 0.25,
       speech: 'さあ、一番最初のクイズの謎を解きましょう！「精度九十五パーセント」の検査で陽性が出たのに、なぜ本当に病気な確率がたった十六パーセントになってしまうのか。公式は使いません。「千人の町」を想像して、人数を数えてみましょう。これはとても珍しい病気で、千人の中に病気の人は十人だけ。残りの九百九十人は、ぜんぶ健康な人だとします。',
       enter: function () { prsSceneEnter(4, 0); },
-      tick: function (p, ms) { prsSceneTick(4, 0, ms); }
+      tick: function (p, ms) { prsSceneTick(4, 0, ms, p); }
     },
     {
       id: 'prs4-grid', unit: 'prob_std', scene: 4, dur: 30000, voiceAt: 0.25,
       speech: 'この千人全員に、精度九十五パーセント――つまり五パーセントは間違えてしまう検査を受けてもらいます。まず病気の十人。九十五パーセント正しく反応するので、ほぼ全員――およそ十人が「陽性」になります。次に、健康な九百九十人。九十五パーセントは正しく陰性ですが、残りの五パーセント、なんとおよそ五十人が間違って「陽性」になってしまうんです！すると陽性になったのは合計およそ六十人。そのうち本当に病気なのは十人だけ――およそ十六パーセント、六人に一人しかいないんです！',
       enter: function () { prsSceneEnter(4, 1); },
-      tick: function (p, ms) { prsSceneTick(4, 1, ms); }
+      tick: function (p, ms) { prsSceneTick(4, 1, ms, p); }
     },
     {
       id: 'prs4-play', unit: 'prob_std', scene: 4, dur: 16000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'prs_rare',
       speech: 'スライダーで、千人の中にいる「病気の人数」を増やしてみてください。病気が珍しいほど間違い陽性に埋もれてしまい、流行して人数が増えるほど検査の的中率がグンと跳ね上がるのがわかりますよ。',
       enter: function () { prsSceneEnter(4, 2); },
-      tick: function (p, ms) { prsSceneTick(4, 2, ms); }
+      tick: function (p, ms) { prsSceneTick(4, 2, ms, p); }
     },
     {
       id: 'prs4-update', unit: 'prob_std', scene: 4, dur: 24000, voiceAt: 0.25,
       speech: 'だからお医者さんは、一回目の検査で陽性が出ても、それだけで「病気だ」と決めつけません。「もともと珍しい病気か」「症状はあるか」を考え、さらに二回目の精密検査を重ねることで、十六パーセントだった確率を九十九パーセントへと更新していくんです。スマホの迷惑メール判定や AI の診断も、新しい証拠が届くたびに確率を書き換える、この考え方を使っています。',
       enter: function () { prsSceneEnter(4, 3); },
-      tick: function (p, ms) { prsSceneTick(4, 3, ms); }
+      tick: function (p, ms) { prsSceneTick(4, 3, ms, p); }
     },
     /* ---- Scene 5：運まかせを卒業し、冷静に選ぶための道具 ---- */
     {
       id: 'prs5-wrap', unit: 'prob_std', scene: 5, dur: 24000, voiceAt: 0.25,
       speech: 'たくさん試せば確かな数字に落ち着く「大数の法則」。枝分かれの掛け算でパスワードを守る「何通り」の計算。平均とブレで損得を見抜く「期待値」。そして千人の図で直感のワナを見破る「もともとの珍しさ」。確率は、未来を百パーセント当てる魔法ではありません。わからないことが多い世界の中で、だまされず、冷静にベストな選択をするための最強のレンズなんです。',
       enter: function () { prsSceneEnter(5, 0); },
-      tick: function (p, ms) { prsSceneTick(5, 0, ms); }
+      tick: function (p, ms) { prsSceneTick(5, 0, ms, p); }
     }
   ];
 
@@ -62000,9 +62079,11 @@ body.is-unit-select .controls{
     stsKillStrict();
   }
 
-  function stsSceneTick(n, step, ms) {
+  /* 実音声の進捗 p を優先して時間軸を統一する（旧 ms 換算はフォールバックのみ） */
+  function stsSceneTick(n, step, ms, p) {
     var durs = n === 1 ? S1_DUR : n === 2 ? S2_DUR : n === 3 ? S3_DUR : S4_DUR;
-    var p = clamp(ms / (durs[step] || 12000), 0, 1);
+    var pp = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (durs[step] || 12000), 0, 1);
+    p = pp;
     if (n === 1) { S.sts1Step = step; S.sts1P = p; }
     else if (n === 2) { S.sts2Step = step; S.sts2P = p; }
     else if (n === 3) { S.sts3Step = step; S.sts3P = p; }
@@ -62205,9 +62286,12 @@ body.is-unit-select .controls{
     var hb = stsHeading('開票率0%なのに、なぜ「当選確実！」？', a * 0.95, H * 0.04);
     var ar = stsArea(hb);
     var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
-    var tvA = stsCue(p, 0.03, 0.30);
-    var cardA = stsCue(p, 0.30, 0.58);
-    var lensA = stsCue(p, 0.62, 0.92);
+    /* 実音声同期：時計はS1（夜8時 p≈0.01）、テレビ速報はS2（p≈0.12）、
+       ニュースカードはS5（p≈0.48）、レンズはS6「統計」（p≈0.67）に合わせる */
+    var clockA = stsCue(p, 0.01, 0.12);
+    var tvA = stsCue(p, 0.12, 0.30);
+    var cardA = stsCue(p, 0.48, 0.62);
+    var lensA = stsCue(p, 0.66, 0.84);
     var tvH = ar.h * 0.36;
     var tvY = ar.y0 + ar.h * 0.03;
     var corridorH = ar.h * 0.16;
@@ -62221,9 +62305,9 @@ body.is-unit-select .controls{
     var clockCX = ar.x0 + ar.w * 0.13;
     var clockCY = tvY + tvH * 0.38;
 
-    stsClock(clockCX, clockCY, clockR, a * tvA);
+    stsClock(clockCX, clockCY, clockR, a * clockA);
     text('20:00', clockCX, clockCY + clockR + nf * 1.15, {
-      size: vf, alpha: a * tvA, weight: 700, maxWidth: clockR * 3
+      size: vf, alpha: a * clockA, weight: 700, maxWidth: clockR * 3
     });
 
     /* テレビ枠 */
@@ -62269,8 +62353,11 @@ body.is-unit-select .controls{
     var hb = stsHeading('平均のワナ ― 社長1人で跳ね上がる！', a * 0.95, H * 0.04);
     var ar = stsArea(hb);
     var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
+    /* 実音声同期：棒はS2の月収列挙（p≈0.08〜）、平均219万はS3（p≈0.39）、
+       中央値25万はS5後半（p≈0.82）に合わせ、2チップを分けて出す */
     var barA = stsCue(p, 0.04, 0.42);
-    var noteA = stsCue(p, 0.42, 0.70);
+    var noteA = stsCue(p, 0.38, 0.52);
+    var medianA = stsCue(p, 0.82, 0.94);
     var vals = [20, 22, 25, 28, 1000];
     var labels = ['20万', '22万', '25万', '28万', '1000万'];
     /* 上部注記は横並び2列（左＝平均・赤／右＝中央値・緑）。
@@ -62295,7 +62382,7 @@ body.is-unit-select .controls{
       });
     stsChip(ar.x0 + chipW + chipGap + chipW / 2, chipCY, chipW, chipH,
       narrowNow ? '中央値 ＝ 25万円' : '中央値 ＝ 25万円（ビクともしない！）', {
-        alpha: a * noteA, stroke: STS_GREEN, color: STS_GREEN, size: nf, weight: 700
+        alpha: a * medianA, stroke: STS_GREEN, color: STS_GREEN, size: nf, weight: 700
       });
 
     for (i = 0; i < 5; i++) {
@@ -62324,8 +62411,8 @@ body.is-unit-select .controls{
         size: isBoss ? vf : as, alpha: a * on, color: isBoss ? STS_RED : C.ink,
         weight: isBoss || isMid ? 700 : 600, maxWidth: slot * 0.98
       });
-      if (isMid && noteA > 0.01) {
-        stsArrow(cx, baseY - hgt - vf * 1.5, cx, baseY - hgt - 3, STS_GREEN, a * noteA, 34);
+      if (isMid && medianA > 0.01) {
+        stsArrow(cx, baseY - hgt - vf * 1.5, cx, baseY - hgt - 3, STS_GREEN, a * medianA, 34);
       }
     }
     stsLineSeg(ar.x0 + 2, baseY, ar.x1 - 2, baseY, C.ink, a * barA * 0.8, 1.2, 35);
@@ -62338,8 +62425,13 @@ body.is-unit-select .controls{
     var hb = stsHeading('ばらつきのワナ ― 平均50点でも別世界！', a * 0.95, H * 0.04);
     var ar = stsArea(hb);
     var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
-    var drawA = stsCue(p, 0.04, 0.45);
-    var meanA = stsCue(p, 0.45, 0.75);
+    /* 実音声同期：枠はS2（p≈0.10）、A組はS3（p≈0.245）、B組はS4（p≈0.32）、
+       平均50点の線はS5（p≈0.49）、結論キャプションはS6（p≈0.67）に合わせる */
+    var frameA = stsCue(p, 0.08, 0.22);
+    var aA = stsCue(p, 0.24, 0.38);
+    var bA = stsCue(p, 0.32, 0.50);
+    var meanA = stsCue(p, 0.48, 0.66);
+    var capA = stsCue(p, 0.66, 0.84);
     var gap = ar.w * 0.04;
     var pw = (ar.w - gap) / 2;
     var panelH = ar.h * 0.82;
@@ -62352,9 +62444,10 @@ body.is-unit-select .controls{
     for (pi = 0; pi < 2; pi++) {
       var px = ar.x0 + pi * (pw + gap);
       var cfg = panels[pi];
-      stsRoundBox(px, py, pw, panelH, '#FBF9F2', C.ink, a * drawA, Math.max(1.1, 1.3 * f));
+      var pA = (pi === 0) ? aA : bA;
+      stsRoundBox(px, py, pw, panelH, '#FBF9F2', C.ink, a * frameA, Math.max(1.1, 1.3 * f));
       text(cfg.title, px + pw / 2, py + Math.max(vf * 0.85, panelH * 0.1), {
-        size: vf, alpha: a * drawA, weight: 700, maxWidth: pw * 0.9
+        size: vf, alpha: a * pA, weight: 700, maxWidth: pw * 0.9
       });
       var baseY = py + panelH * 0.72;
       var topY = py + panelH * 0.24;
@@ -62366,41 +62459,45 @@ body.is-unit-select .controls{
         var bw2 = span / 7 * 0.72, bi;
         for (bi = 0; bi < heights.length; bi++) {
           var bx = px + pw * 0.1 + span * (bi + 0.5) / 7;
-          var bh = (baseY - topY) * heights[bi] * drawA;
-          stsRoundBox(bx - bw2 / 2, baseY - bh, bw2, Math.max(2, bh), 'rgba(43,91,132,.65)', STS_BLUE, a * drawA);
+          var bh = (baseY - topY) * heights[bi] * pA;
+          stsRoundBox(bx - bw2 / 2, baseY - bh, bw2, Math.max(2, bh), 'rgba(43,91,132,.65)', STS_BLUE, a * pA);
         }
       } else {
         /* 両端に真っ二つの棒 */
         var bw3 = span * 0.2;
-        stsRoundBox(px + pw * 0.1, topY, bw3, baseY - topY, 'rgba(192,57,43,.65)', STS_RED, a * drawA);
-        stsRoundBox(px + pw * 0.9 - bw3, topY, bw3, baseY - topY, 'rgba(192,57,43,.65)', STS_RED, a * drawA);
+        stsRoundBox(px + pw * 0.1, topY, bw3, baseY - topY, 'rgba(192,57,43,.65)', STS_RED, a * pA);
+        stsRoundBox(px + pw * 0.9 - bw3, topY, bw3, baseY - topY, 'rgba(192,57,43,.65)', STS_RED, a * pA);
         text('0点', px + pw * 0.1 + bw3 / 2, topY - nf * 0.6, {
-          size: nf, alpha: a * drawA, color: STS_RED, weight: 700, maxWidth: bw3 * 1.4
+          size: nf, alpha: a * pA, color: STS_RED, weight: 700, maxWidth: bw3 * 1.4
         });
         text('100点', px + pw * 0.9 - bw3 / 2, topY - nf * 0.6, {
-          size: nf, alpha: a * drawA, color: STS_RED, weight: 700, maxWidth: bw3 * 1.4
+          size: nf, alpha: a * pA, color: STS_RED, weight: 700, maxWidth: bw3 * 1.4
         });
       }
-      stsLineSeg(px + pw * 0.08, baseY, px + pw * 0.92, baseY, C.ink, a * drawA * 0.85, 1.2, 44 + pi);
+      stsLineSeg(px + pw * 0.08, baseY, px + pw * 0.92, baseY, C.ink, a * pA * 0.85, 1.2, 44 + pi);
       /* どちらも同じ「平均50点」の縦線 */
       stsLineSeg(midX, topY - nf * 0.4, midX, baseY, STS_GREEN, a * meanA, Math.max(1.3, 1.6 * f), 46 + pi);
       text('平均 50点', midX, baseY + nf * 1.25, {
         size: nf, alpha: a * meanA, color: STS_GREEN, weight: 700, maxWidth: pw * 0.94
       });
       text(cfg.sub, px + pw / 2, py + panelH - nf * 0.75, {
-        size: nf, alpha: a * drawA, maxWidth: pw * 0.94
+        size: nf, alpha: a * pA, maxWidth: pw * 0.94
       });
     }
-    stsCaption(['平均だけでなく「ばらつき」もセットで確かめる！'], ar, a * meanA, STS_GREEN);
+    stsCaption(['平均だけでなく「ばらつき」もセットで確かめる！'], ar, a * capA, STS_GREEN);
   }
 
   function sts1CausalDraw(a, p) {
     var hb = stsHeading('思い込みのワナ ― 一緒＝原因ではない！', a * 0.95, H * 0.04);
     var ar = stsArea(hb);
     var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
-    var sunA = stsCue(p, 0.03, 0.28);
-    var effA = stsCue(p, 0.28, 0.55);
-    var xA = stsCue(p, 0.58, 0.85);
+    /* 実音声同期（順序逆転の修正）：アイス・事故の2箱はS2（p≈0.09）で先出し、
+       太陽＋暑い気温チップと矢印はS5「本当の原因」（p≈0.53）で後出し。
+       ✕はS4の否定（p≈0.46）、結論文はS6（p≈0.70）に合わせる */
+    var boxA = stsCue(p, 0.08, 0.24);
+    var sunA = stsCue(p, 0.52, 0.68);
+    var xA = stsCue(p, 0.46, 0.62);
+    var xtA = stsCue(p, 0.70, 0.86);
     var cx = (ar.x0 + ar.x1) / 2;
     var sunR = Math.min(ar.w * 0.055, ar.h * 0.13);
     /* 上段：太陽＋「暑い気温」チップを中央の1グループにまとめ、中央揃えにする */
@@ -62434,13 +62531,13 @@ body.is-unit-select .controls{
       { x: ar.x1 - bw, lines: ['海・川での水の事故が', '増える'] }
     ];
     for (i = 0; i < 2; i++) {
-      stsRoundBox(boxes[i].x, by, bw, bh, '#FBF9F2', STS_BLUE, a * effA, Math.max(1.2, 1.4 * f));
-      stsLines(boxes[i].lines, boxes[i].x + bw / 2, by + bh * 0.3, nf, 'center', a * effA, C.ink, 700, bw * 0.94);
+      stsRoundBox(boxes[i].x, by, bw, bh, '#FBF9F2', STS_BLUE, a * boxA, Math.max(1.2, 1.4 * f));
+      stsLines(boxes[i].lines, boxes[i].x + bw / 2, by + bh * 0.3, nf, 'center', a * boxA, C.ink, 700, bw * 0.94);
     }
     /* 青矢印：グループの中央下辺から左右2箱へ対称に伸ばす */
     var groupBotY = Math.max(sunY + sunR * 1.55, chipCY + chipH2 / 2);
-    stsArrow(cx, groupBotY + 2, boxes[0].x + bw / 2, by - 3, STS_BLUE, a * effA, 57);
-    stsArrow(cx, groupBotY + 2, boxes[1].x + bw / 2, by - 3, STS_BLUE, a * effA, 58);
+    stsArrow(cx, groupBotY + 2, boxes[0].x + bw / 2, by - 3, STS_BLUE, a * sunA, 57);
+    stsArrow(cx, groupBotY + 2, boxes[1].x + bw / 2, by - 3, STS_BLUE, a * sunA, 58);
     /* 「アイス → 事故？」破線＋✕ は2箱の間の水平空間に配置（ラベルは✕の上） */
     var gapX0 = boxes[0].x + bw, gapX1 = boxes[1].x;
     var yMid = by + bh * 0.5;
@@ -62454,7 +62551,7 @@ body.is-unit-select .controls{
       stsLineSeg(cx - xr, yMid - xr, cx + xr, yMid + xr, STS_RED, a * xA, Math.max(2, 2.6 * f), 60);
       stsLineSeg(cx + xr, yMid - xr, cx - xr, yMid + xr, STS_RED, a * xA, Math.max(2, 2.6 * f), 61);
       text('✕ 見せかけの関係！', cx, ar.y1 - nf * 0.7, {
-        size: vf, alpha: a * xA, color: STS_RED, weight: 700, maxWidth: ar.w * 0.9
+        size: vf, alpha: a * xtA, color: STS_RED, weight: 700, maxWidth: ar.w * 0.9
       });
     }
   }
@@ -62475,20 +62572,24 @@ body.is-unit-select .controls{
     var hb = stsHeading('おみそ汁は1スプーンで味がわかる', a * 0.95, H * 0.04);
     var ar = stsArea(hb);
     var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
-    var potA = stsCue(p, 0.03, 0.32);
-    var dotA = stsCue(p, 0.32, 0.62);
-    var pickA = stsCue(p, 0.62, 0.95);
+    /* 実音声同期：鍋はS3（p≈0.33）、スプーンはS4（p≈0.51）、
+       ドット群・推理はS5（p≈0.71）に合わせる。S1〜S2は見出しと左枠で繋ぐ */
+    var frameA = stsCue(p, 0.16, 0.30);
+    var potA = stsCue(p, 0.325, 0.46);
+    var spoonA = stsCue(p, 0.51, 0.66);
+    var dotA = stsCue(p, 0.71, 0.90);
+    var pickA = stsCue(p, 0.82, 0.97);
     var gap = ar.w * 0.045;
     var pw = (ar.w - gap) / 2;
     var ph = ar.h * 0.78;
     var py = ar.y0 + ar.h * 0.03;
-    /* 左：お鍋＋スプーン */
-    stsRoundBox(ar.x0, py, pw, ph, 'rgba(251,249,242,.65)', C.ink, a * potA, Math.max(1.1, 1.3 * f));
+    /* 左：お鍋＋スプーン（枠はS2の問いから、鍋はS3、ラベルとスプーンはS4） */
+    stsRoundBox(ar.x0, py, pw, ph, 'rgba(251,249,242,.65)', C.ink, a * Math.max(frameA, potA), Math.max(1.1, 1.3 * f));
     stsPot(ar.x0 + pw / 2, py + ph * 0.52, pw * 0.66, ph * 0.52, a * potA, {
-      spoon: potA, steam: 0.9
+      spoon: spoonA, steam: 0.9
     });
     text('よくかき混ぜて1杯すくう', ar.x0 + pw / 2, py + ph * 0.9, {
-      size: nf, alpha: a * potA, weight: 700, maxWidth: pw * 0.94
+      size: nf, alpha: a * spoonA, weight: 700, maxWidth: pw * 0.94
     });
     /* 右：有権者ドットからランダムに一部をピックアップ */
     var rx = ar.x0 + pw + gap;
@@ -62528,8 +62629,12 @@ body.is-unit-select .controls{
     var hb = stsHeading('人数より先に「偏り」が命！', a * 0.95, H * 0.04);
     var ar = stsArea(hb);
     var nf = stsNote(), vf = stsVal(), f = fx();
-    var potA = stsCue(p, 0.03, 0.35);
-    var dartA = stsCue(p, 0.4, 0.75);
+    /* 実音声同期：上澄みの鍋はS2（p≈0.14）、駅前調査はS4（p≈0.43）、
+       偏りありダーツはS5（p≈0.65）、偏りなしダーツと結論はS6（p≈0.83） */
+    var potA = stsCue(p, 0.14, 0.32);
+    var stationA = stsCue(p, 0.43, 0.58);
+    var dartA = stsCue(p, 0.65, 0.82);
+    var goodA = stsCue(p, 0.83, 0.97);
     var gap = ar.w * 0.045;
     var pw = (ar.w - gap) / 2;
     var ph = ar.h * 0.82;
@@ -62540,7 +62645,7 @@ body.is-unit-select .controls{
       bias: true, spoon: potA * 0.9, steam: 0.35
     });
     stsLines(['平日の駅前だけで調査', '→ 偏った意見ばかり！'],
-      ar.x0 + pw / 2, py + ph * 0.72, nf, 'center', a * potA, STS_RED, 700, pw * 0.94);
+      ar.x0 + pw / 2, py + ph * 0.72, nf, 'center', a * stationA, STS_RED, 700, pw * 0.94);
     /* 右：ダーツ的対比（上下2段） */
     var rx = ar.x0 + pw + gap;
     stsRoundBox(rx, py, pw, ph, 'rgba(251,249,242,.65)', C.ink, a * dartA, Math.max(1.1, 1.3 * f));
@@ -62549,11 +62654,11 @@ body.is-unit-select .controls{
     stsTarget(rx + pw * 0.28, rY1 + ph * 0.18, rr, a * dartA, false);
     stsLines(['偏りあり 10万人', '✕ 的から大きく外れた矢'],
       rx + pw * 0.67, rY1 + ph * 0.13, nf, 'center', a * dartA, STS_RED, 700, pw * 0.56);
-    stsTarget(rx + pw * 0.28, rY2 + ph * 0.18, rr, a * dartA, true);
+    stsTarget(rx + pw * 0.28, rY2 + ph * 0.18, rr, a * goodA, true);
     stsLines(['偏りなし 1000人', '◯ 的のど真ん中！'],
-      rx + pw * 0.67, rY2 + ph * 0.13, nf, 'center', a * dartA, STS_GREEN, 700, pw * 0.56);
+      rx + pw * 0.67, rY2 + ph * 0.13, nf, 'center', a * goodA, STS_GREEN, 700, pw * 0.56);
     stsLineSeg(rx + pw * 0.1, py + ph * 0.5, rx + pw * 0.9, py + ph * 0.5, C.light, a * dartA, 1.1, 81);
-    stsCaption(['人数を増やす前に「偏りなく選ぶこと」が命！'], ar, a * dartA, STS_RED);
+    stsCaption(['人数を増やす前に「偏りなく選ぶこと」が命！'], ar, a * goodA, STS_RED);
   }
 
   function stsAxisBand(ar, y, xOf, vals, a, opt) {
@@ -62579,8 +62684,11 @@ body.is-unit-select .controls{
     var y0 = ar.y0 + ar.h * 0.18;
     var y1 = ar.y1 - Math.max(nf * 3.8, ar.h * 0.26);
     var i, y;
-    for (i = 0; i < 3; i++) rowA[i] = stsCue(p, 0.05 + i * 0.24, 0.26 + i * 0.24);
-    var winA = stsCue(p, 0.74, 0.98);
+    /* 実音声同期：50人帯はS3（p≈0.29）、500人・1000人帯はS4の列挙（p≈0.51〜）、
+       当選確実はS5「左端が50%を超えた瞬間」（p≈0.73）に合わせる */
+    var rowStarts = [0.29, 0.51, 0.63];
+    for (i = 0; i < 3; i++) rowA[i] = stsCue(p, rowStarts[i], rowStarts[i] + 0.15);
+    var winA = stsCue(p, 0.73, 0.89);
     /* 50%赤縦ライン（全行共通） */
     stsLineSeg(xOf(50), y0 - nf * 1.4, xOf(50), y1 + nf * 0.6, STS_RED, a * Math.max(rowA[0], 0.001), Math.max(1.4, 1.7 * f), 96);
     text('50%', xOf(50), y0 - Math.max(nf * 1.4, ar.h * 0.08), {
@@ -62710,9 +62818,11 @@ body.is-unit-select .controls{
     var hb = stsHeading('「55人」でも効いたとは言い切れない', a * 0.95, H * 0.04);
     var ar = stsArea(hb);
     var nf = stsNote(), vf = stsVal();
-    var bellA = stsCue(p, 0.03, 0.3);
-    var pinA = stsCue(p, 0.35, 0.65);
-    var zoneA = stsCue(p, 0.62, 0.95);
+    /* 実音声同期：山はS2の実験紹介（p≈0.21）、55人ピンは「五十五人」（p≈0.39）、
+       偶然ゾーンの結論はS5（p≈0.58）に合わせる */
+    var bellA = stsCue(p, 0.18, 0.38);
+    var pinA = stsCue(p, 0.39, 0.60);
+    var zoneA = stsCue(p, 0.60, 0.82);
     var bandH = Math.max(nf * 4.4, ar.h * 0.30);
     var bellBot = ar.y1 - bandH;
     var g = stsBellGeo(ar.x0 + ar.w * 0.03, ar.x1 - ar.w * 0.03,
@@ -62740,10 +62850,12 @@ body.is-unit-select .controls{
     var hb = stsHeading('偶然5%未満の境目 ― 59人以上', a * 0.95, H * 0.04);
     var ar = stsArea(hb);
     var nf = stsNote(), vf = stsVal();
+    /* 実音声同期（単純p化で遅れる分を前倒し）：59人境目はS2（p≈0.31）、
+       62人・0.8%ピンはS3（p≈0.40〜0.56）、5%基準の帯はS5（p≈0.60）に合わせる */
     var bellA = stsCue(p, 0.03, 0.28);
-    var redA = stsCue(p, 0.3, 0.55);
-    var pinA = stsCue(p, 0.55, 0.8);
-    var bandA = stsCue(p, 0.78, 1);
+    var redA = stsCue(p, 0.31, 0.46);
+    var pinA = stsCue(p, 0.40, 0.56);
+    var bandA = stsCue(p, 0.62, 0.82);
     /* 下部ワンポイント帯を先に確保（スマホでも縦はみ出しゼロ） */
     var bandH = Math.max(nf * 3.1, ar.h * 0.26);
     var bandY = ar.y1 - bandH;
@@ -62829,9 +62941,12 @@ body.is-unit-select .controls{
     var hb = stsHeading('数字のうしろにある「本当」を見抜くメガネ', a * 0.95, H * 0.04);
     var ar = stsArea(hb);
     var nf = stsNote(), vf = stsVal(), f = fx();
-    var glassA = stsCue(p, 0.03, 0.3);
-    var cardA = stsCue(p, 0.3, 0.65);
-    var msgA = stsCue(p, 0.68, 1);
+    /* 実音声同期：カード1〜3はS1〜S3（p≈0.01/0.17/0.41）に順に出し、
+       メガネの結論ラベルとキャプションはS4（p≈0.64）に合わせる。
+       メガネ図形自体は冒頭からモチーフとして添える */
+    var glassA = stsCue(p, 0.03, 0.20);
+    var cardA = stsCue(p, 0.04, 0.58);
+    var msgA = stsCue(p, 0.65, 0.85);
     var cx = (ar.x0 + ar.x1) / 2;
     var narrowNow = stsNarrow();
     /* メガネはコンパクトに上部へ寄せ、下文字とカード群の間に隙間を確保 */
@@ -62839,7 +62954,7 @@ body.is-unit-select .controls{
     var glassY = ar.y0 + ar.h * 0.13;
     stsGlasses(cx, glassY, glassW, a * glassA);
     text('統計 ＝ 数字から本質を見抜くメガネ', cx, ar.y0 + ar.h * 0.32, {
-      size: vf, alpha: a * glassA, color: STS_BLUE, weight: 700, maxWidth: ar.w * 0.95
+      size: vf, alpha: a * msgA, color: STS_BLUE, weight: 700, maxWidth: ar.w * 0.95
     });
     /* 下：3枚の成果カード（スマホでも左右並列のまま） */
     var gap = ar.w * 0.035;
@@ -62957,78 +63072,78 @@ body.is-unit-select .controls{
       id: 'sts1-hook', unit: 'stat_std', scene: 1, dur: 24000, voiceAt: 0.25,
       speech: '選挙の夜、投票が終わった夜八時ちょうど。まだ一票も開票されていないのに、テレビの画面に「当選確実！」と速報が出ますよね。どうしてそんな未来予知みたいなことができるのでしょう。さらに、ニュースでよく聞く「平均年収」や「新薬に効果あり」という言葉。その裏にある本当の意味を読み解く力が、「統計」です。まずは、日常の数字にひそむ三つのワナから見ていきましょう。',
       enter: function () { stsSceneEnter(1, 0); },
-      tick: function (p, ms) { stsSceneTick(1, 0, ms); }
+      tick: function (p, ms) { stsSceneTick(1, 0, ms, p); }
     },
     {
       id: 'sts1-mean', unit: 'stat_std', scene: 1, dur: 25000, voiceAt: 0.25,
       speech: '一つ目は「平均のワナ」です。たとえば五人の社員の月収が、二十万円、二十二万円、二十五万円、二十八万円、そして社長だけが一千万円だったとしましょう。全員の平均を計算すると、なんと二百十九万円に跳ね上がります。まるでみんな大金持ちみたいですよね。こんなふうに極端な数字――「外れ値」に引っ張られないように、全員を順番に並べたど真ん中の人、「中央値」の二十五万円と見比べることが大切なんです。',
       enter: function () { stsSceneEnter(1, 1); },
-      tick: function (p, ms) { stsSceneTick(1, 1, ms); }
+      tick: function (p, ms) { stsSceneTick(1, 1, ms, p); }
     },
     {
       id: 'sts1-spread', unit: 'stat_std', scene: 1, dur: 22000, voiceAt: 0.25,
       speech: '二つ目は「ばらつきのワナ」です。テストの平均点が同じ五十点のクラスが二つあるとしましょう。A 組は全員が五十点前後。一方 B 組は、百点の人とゼロ点の人がちょうど半分ずつです。平均はどちらも五十点なのに、クラスの姿はまったくの別世界ですよね。データを見るときは、平均だけでなく「どれくらい散らばっているか」――ばらつきもセットで確かめるのが鉄則です。',
       enter: function () { stsSceneEnter(1, 2); },
-      tick: function (p, ms) { stsSceneTick(1, 2, ms); }
+      tick: function (p, ms) { stsSceneTick(1, 2, ms, p); }
     },
     {
       id: 'sts1-causal', unit: 'stat_std', scene: 1, dur: 25000, voiceAt: 0.25,
       speech: '三つ目は「思い込みのワナ」です。データを調べると、アイスクリームがたくさん売れる日ほど、海や川での水の事故が増えることがわかります。では「アイスを食べると溺れやすくなる」のでしょうか？そんなわけありませんよね。本当は、裏に「気温が高い暑い日」という共通の原因が隠れているだけです。二つの数字が一緒に動くことと、片方が原因であることはまったく別物。裏に隠れた理由を探すクセが大切です。',
       enter: function () { stsSceneEnter(1, 3); },
-      tick: function (p, ms) { stsSceneTick(1, 3, ms); }
+      tick: function (p, ms) { stsSceneTick(1, 3, ms, p); }
     },
     /* ---- Scene 2：全員に聞かなくても全体がわかる――当選確実と「偏り」 ---- */
     {
       id: 'sts2-poll', unit: 'stat_std', scene: 2, dur: 25000, voiceAt: 0.25,
       speech: 'さあ、選挙の「当選確実」の秘密に迫りましょう。何百万人もの有権者全員の票を数え終わる前に、なぜ結果がわかるのでしょう。お鍋のおみそ汁の味を確かめるとき、お鍋を全部飲み干す人はいませんよね。よくかき混ぜて、スプーン一杯だけ味見をすれば、お鍋全体の味がわかります。統計でも、全体から偏りなく選んだ一部の人に聞くだけで、全体の割合を驚くほど正確に推理できるんです。',
       enter: function () { stsSceneEnter(2, 0); },
-      tick: function (p, ms) { stsSceneTick(2, 0, ms); }
+      tick: function (p, ms) { stsSceneTick(2, 0, ms, p); }
     },
     {
       id: 'sts2-bias', unit: 'stat_std', scene: 2, dur: 26000, voiceAt: 0.25,
       speech: 'ただし、ここで絶対に忘れてはいけない大原則があります。もしおみそ汁をかき混ぜずに、上澄みのお湯だけすくったら、何杯飲んでも本当の濃さはわかりませんよね。調査も同じです。たとえば平日の昼間に駅前だけでアンケートを取ったら、働いている人の意見がほとんど入りません。選び方に「偏り」があると、たとえ人数を十万人に増やしても答えはズレたまま。人数を増やす前に、「偏りなく選ぶこと」が一番の命なんです。',
       enter: function () { stsSceneEnter(2, 1); },
-      tick: function (p, ms) { stsSceneTick(2, 1, ms); }
+      tick: function (p, ms) { stsSceneTick(2, 1, ms, p); }
     },
     {
       id: 'sts2-ci', unit: 'stat_std', scene: 2, dur: 26000, voiceAt: 0.25,
       speech: '偏りなく選んだうえで、次に効いてくるのが「人数」です。出口調査で A 候補に投票した人が五十四パーセントだったとしましょう。でも聞いたのが五十人だけだと、偶然のブレの幅が広くて、本当は五十パーセント以下かもしれません。ところが五百人、千人、二千人と人数を増やすほど、この「誤差の帯」がギュッと狭くなります。帯の左端が五十パーセントを完全に超えた瞬間――テレビ局は自信を持って「当選確実！」を出せるんです。',
       enter: function () { stsSceneEnter(2, 2); },
-      tick: function (p, ms) { stsSceneTick(2, 2, ms); }
+      tick: function (p, ms) { stsSceneTick(2, 2, ms, p); }
     },
     {
       id: 'sts2-play', unit: 'stat_std', scene: 2, dur: 15000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'sts_n',
       speech: 'スライダーで調査する人数を増やしてみてください。五十四パーセントを中心とした誤差の帯がどんどん縮まって、五十パーセントの線を完全に超える人数がどれくらいか確かめてみましょう。',
       enter: function () { stsSceneEnter(2, 3); },
-      tick: function (p, ms) { stsSceneTick(2, 3, ms); }
+      tick: function (p, ms) { stsSceneTick(2, 3, ms, p); }
     },
     /* ---- Scene 3：「本当に効いた！」と「ただの偶然」を見分ける ---- */
     {
       id: 'sts3-test', unit: 'stat_std', scene: 3, dur: 25000, voiceAt: 0.25,
       speech: '最後は、「本当に効果があるのか、それともただの偶然なのか」を見分けるワザです。新しいドリンクを百人に飲んでもらい、「前より元気が出た」と答えた人が五十五人いたとします。半分を超えたから効果ありでしょうか？ちょっと待ってください。もし全く効果がなくても、コインを百回投げて表が五十五回くらい出ることは、ただの偶然で普通に起きますよね。これだけでは「本当に効いた」とは言い切れないんです。',
       enter: function () { stsSceneEnter(3, 0); },
-      tick: function (p, ms) { stsSceneTick(3, 0, ms); }
+      tick: function (p, ms) { stsSceneTick(3, 0, ms, p); }
     },
     {
       id: 'sts3-line', unit: 'stat_std', scene: 3, dur: 29000, voiceAt: 0.25,
       speech: 'そこで統計では、「ただの偶然だと五パーセント未満――つまり二十回に一回も起きない珍しい結果」が出たら「偶然じゃなさそうだ」と判定する線引きをします。百人の実験なら、境目は五十九人以上。たとえば六十二人なら、偶然起きる確率はたった〇・八パーセントなので「効果あり！」と判断できます。ただし五パーセントの基準は、本当に効果ゼロでも百回実験すれば五回くらいはうっかり「効果あり」と出てしまう限界もあります。だから大事な新薬は、別のチームでもう一度確かめて安全を守るんです。',
       enter: function () { stsSceneEnter(3, 1); },
-      tick: function (p, ms) { stsSceneTick(3, 1, ms); }
+      tick: function (p, ms) { stsSceneTick(3, 1, ms, p); }
     },
     {
       id: 'sts3-play', unit: 'stat_std', scene: 3, dur: 15000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'sts_hit',
       speech: 'スライダーで「良い」と答えた人数を少しずつ増やしてみてください。偶然起きる確率が五パーセントを下回って、「ただの偶然とは言えない」へ切り替わる境目が何人か確かめてみましょう。',
       enter: function () { stsSceneEnter(3, 2); },
-      tick: function (p, ms) { stsSceneTick(3, 2, ms); }
+      tick: function (p, ms) { stsSceneTick(3, 2, ms, p); }
     },
     /* ---- Scene 4：数字のうしろにある「本当」を見抜くメガネ ---- */
     {
       id: 'sts4-wrap', unit: 'stat_std', scene: 4, dur: 24000, voiceAt: 0.25,
       speech: '平均だけでなく「中央値」と「ばらつき」と「裏の原因」を見る。全体を読むときは、人数より先に「偏りなく選ぶ」ことを守り、誤差の帯で確かめる。そして「本当に効いた」と「ただの偶然」を、五パーセントの線引きと再実験で見極める。統計は、あふれかえるニュースやデータに振り回されず、数字のうしろにある本当を見抜くための大切な「メガネ」なんです。',
       enter: function () { stsSceneEnter(4, 0); },
-      tick: function (p, ms) { stsSceneTick(4, 0, ms); }
+      tick: function (p, ms) { stsSceneTick(4, 0, ms, p); }
     }
   ];
 
@@ -63995,9 +64110,10 @@ body.is-unit-select .controls{
     nms3Reset();
     S.nms3Step = step;
   }
-  function nms3Tick(step, ms) {
+  /* 実音声の進捗 p で進める（他のシーンと統一。ms ÷ 設計尺では音声途中で絵が終わってしまう） */
+  function nms3Tick(step, p) {
     S.nms3Step = step;
-    S.nms3P = clamp(ms / (NMS3_DUR[step] || 9500), 0, 1);
+    S.nms3P = clamp(p || 0, 0, 1);
   }
 
   /* 桁数レベルの現在値（0〜5）と対応する段階データ */
@@ -64057,7 +64173,8 @@ body.is-unit-select .controls{
     var ch = Math.max(24, bottom - top);
     var rvL = nmsCue(p, 0.05, 0.32);
     var rvR = nmsCue(p, 0.30, 0.58);
-    var rvC = nmsCue(p, 0.62, 0.88);
+    /* キャプションは「秘密を守れるの？」を語る文（p≈0.77〜）に合わせて後ろ倒し */
+    var rvC = nmsCue(p, 0.72, 0.92);
     var eqSize = Math.min(num + 6, Math.max(13, cw * 0.12));
     var subSize = Math.min(num, Math.max(11, cw * 0.09));
 
@@ -64113,8 +64230,9 @@ body.is-unit-select .controls{
     var y1 = startY;
     var y2 = y1 + h1 + gapY;
     var y3 = y2 + h2 + gapY;
-    var rv0 = nmsCue(p, 0.04, 0.28);
-    var rv1 = nmsCue(p, 0.24, 0.50);
+    /* 1桁行は導入文の間、3桁行は「103×107」を語る文（p≈0.08〜）に合わせて出す */
+    var rv0 = nmsCue(p, 0.03, 0.15);
+    var rv1 = nmsCue(p, 0.08, 0.26);
     var rv2 = nmsCue(p, 0.48, 0.76);
     var rvC = nmsCue(p, 0.78, 0.95);
     var badgeW = narrow ? 48 : 92;
@@ -64303,8 +64421,9 @@ body.is-unit-select .controls{
     var cardH = Math.max(24, (totalH - gapC) / 2);
     var y1 = top;
     var y2 = top + cardH + gapC;
-    var rv1 = nmsCue(p, 0.05, 0.38);
-    var rv2 = nmsCue(p, 0.36, 0.70);
+    /* 単純なロックは「+5」の文（p≈0.32〜）、一方通行のロックは最後の文（p≈0.69〜）に合わせる */
+    var rv1 = nmsCue(p, 0.15, 0.44);
+    var rv2 = nmsCue(p, 0.62, 0.88);
     var rvC = nmsCue(p, 0.74, 0.95);
     var titleSize = Math.min(num, Math.max(10.5, (b.x1 - b.x0) * 0.034));
     var boxH = Math.max(18, Math.min(46, cardH * (narrow ? 0.32 : 0.36)));
@@ -64374,7 +64493,8 @@ body.is-unit-select .controls{
     var rvA = nmsCue(p, 0.22, 0.40);
     var rvL = nmsCue(p, 0.34, 0.54);
     var rvM = nmsCue(p, 0.50, 0.70);
-    var rvE = nmsCue(p, 0.64, 0.84);
+    /* 見ている人のカードは「のぞき見ても戻せない」の文（p≈0.74〜）に合わせて出す */
+    var rvE = nmsCue(p, 0.70, 0.88);
     var rvC = nmsCue(p, 0.82, 0.97);
     var titleSize = Math.min(num, Math.max(10.5, leftW * 0.13));
     var lineSize = Math.max(9, Math.min(as, leftW * 0.10));
@@ -64520,7 +64640,8 @@ body.is-unit-select .controls{
     var formSize = narrow
       ? Math.min(num, Math.max(9.5, G.colW * 0.078))
       : Math.min(num, Math.max(10.5, G.colW * 0.088));
-    var r0 = nmsCue(p, 0.04, 0.09);
+    /* 共通の黄色は実際に語られる文（p≈0.31〜0.38）に合わせて出す（導入中の先出しを解消） */
+    var r0 = nmsCue(p, 0.30, 0.38);
     var r1A = nmsCue(p, 0.445, 0.480);
     var r1B = nmsCue(p, 0.515, 0.550);
     var r2 = nmsCue(p, 0.650, 0.688);
@@ -65064,32 +65185,32 @@ body.is-unit-select .controls{
       id: 'nms3-easy', unit: 'num_std', scene: 3, dur: 12000, voiceAt: 0.25,
       speech: 'ここで、かんたんなかけ算クイズです。素数の「二かける七」はいくつでしょう。これは誰でも一瞬で「十四」と答えられますよね。では逆向き。「十四は、何と何を掛けた数でしょう」と聞かれたらどうでしょう。これも「二かける七だ」と、すぐバレてしまいますよね。「こんなの、秘密を守る暗号になんてなるの？」と思うはずです。',
       enter: function () { nms3Enter(0); },
-      tick: function (p, ms) { nms3Tick(0, ms); }
+      tick: function (p, ms) { nms3Tick(0, p); }
     },
     {
       id: 'nms3-scale', unit: 'num_std', scene: 3, dur: 18000, voiceAt: 0.25,
       speech: 'では、少しだけ桁数を増やしてみましょう。三桁の素数どうし、「百三かける百七」です。筆算すれば何秒かで「一万千二十一」と計算できます。でも逆に、「一万千二十一は、どの素数とどの素数を掛けた数でしょう」とだけ聞かれたらどうでしょう。二で割れるか、三か、七かと順番に試すしかなく、急に大変になります。さらに、桁数をぐんと増やして「三百桁の素数どうし」を掛けると、答えは六百桁の巨大な数になります。これ、コンピュータならかけ算は〇・〇〇一秒、一瞬で終わります。ところが逆に、六百桁の数から元の二つを探し出すには、世界中のコンピュータを合わせても、何百年、何億年とかかっても終わらないんです。',
       enter: function () { nms3Enter(1); },
-      tick: function (p, ms) { nms3Tick(1, ms); }
+      tick: function (p, ms) { nms3Tick(1, p); }
     },
     {
       id: 'nms3-play', unit: 'num_std', scene: 3, dur: 9000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'nms_digits',
       speech: 'スライダーで数字の桁数を増やして、かけ算の時間はほとんど変わらないのに、元の素数に戻す時間だけが爆発的に増えていく様子を確かめてみましょう。',
       enter: function () { nms3Enter(2); },
-      tick: function (p, ms) { nms3Tick(2, ms); }
+      tick: function (p, ms) { nms3Tick(2, p); }
     },
     {
       id: 'nms3-why-oneway', unit: 'num_std', scene: 3, dur: 14000, voiceAt: 0.25,
       speech: 'スマホでメッセージやパスワードを送るとき、途中で誰かに見られても中身が読めないように、データを別の数字に変えてロックをかけます。でもたとえば、「数字に五を足す」みたいな単純なロックだと、ロックのかけ方が知られた瞬間に「じゃあ五を引けばいいんだ」と、誰にでも外されてしまいますよね。だから欲しいのは、ロックのかけ方が誰に見られても、外し方だけは作った本人しかわからない「一方通行のロック」なんです。',
       enter: function () { nms3Enter(3); },
-      tick: function (p, ms) { nms3Tick(3, ms); }
+      tick: function (p, ms) { nms3Tick(3, p); }
     },
     {
       id: 'nms3-how-prime', unit: 'num_std', scene: 3, dur: 18000, voiceAt: 0.25,
       speech: 'ここで、さっきの素数の「一方通行」がそのまま役に立ちます。データを受け取る人は、自分だけが知っている「二つの巨大な素数」を用意し、それを掛け合わせた「六百桁の答え」だけを相手に渡します。送る人は、その「六百桁の数」を使ってデータにロックをかけて送ります。でも、そのロックを外す手順を組み立てるには、掛け合わせる前の「元の二つの素数」が絶対に必要になるように仕組みが作られているんです。途中で誰かが「六百桁の数」をのぞき見ても、元の二つの素数に戻すのに何億年もかかるから、絶対にロックを外せないんです。',
       enter: function () { nms3Enter(4); },
-      tick: function (p, ms) { nms3Tick(4, ms); }
+      tick: function (p, ms) { nms3Tick(4, p); }
     },
     /* ---- Scene 4：見られながら「秘密のカギ」を作る ― 絵の具と時計の掛け算 ---- */
     {

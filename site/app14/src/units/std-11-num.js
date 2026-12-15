@@ -867,9 +867,10 @@
     nms3Reset();
     S.nms3Step = step;
   }
-  function nms3Tick(step, ms) {
+  /* 実音声の進捗 p で進める（他のシーンと統一。ms ÷ 設計尺では音声途中で絵が終わってしまう） */
+  function nms3Tick(step, p) {
     S.nms3Step = step;
-    S.nms3P = clamp(ms / (NMS3_DUR[step] || 9500), 0, 1);
+    S.nms3P = clamp(p || 0, 0, 1);
   }
 
   /* 桁数レベルの現在値（0〜5）と対応する段階データ */
@@ -929,7 +930,8 @@
     var ch = Math.max(24, bottom - top);
     var rvL = nmsCue(p, 0.05, 0.32);
     var rvR = nmsCue(p, 0.30, 0.58);
-    var rvC = nmsCue(p, 0.62, 0.88);
+    /* キャプションは「秘密を守れるの？」を語る文（p≈0.77〜）に合わせて後ろ倒し */
+    var rvC = nmsCue(p, 0.72, 0.92);
     var eqSize = Math.min(num + 6, Math.max(13, cw * 0.12));
     var subSize = Math.min(num, Math.max(11, cw * 0.09));
 
@@ -985,8 +987,9 @@
     var y1 = startY;
     var y2 = y1 + h1 + gapY;
     var y3 = y2 + h2 + gapY;
-    var rv0 = nmsCue(p, 0.04, 0.28);
-    var rv1 = nmsCue(p, 0.24, 0.50);
+    /* 1桁行は導入文の間、3桁行は「103×107」を語る文（p≈0.08〜）に合わせて出す */
+    var rv0 = nmsCue(p, 0.03, 0.15);
+    var rv1 = nmsCue(p, 0.08, 0.26);
     var rv2 = nmsCue(p, 0.48, 0.76);
     var rvC = nmsCue(p, 0.78, 0.95);
     var badgeW = narrow ? 48 : 92;
@@ -1175,8 +1178,9 @@
     var cardH = Math.max(24, (totalH - gapC) / 2);
     var y1 = top;
     var y2 = top + cardH + gapC;
-    var rv1 = nmsCue(p, 0.05, 0.38);
-    var rv2 = nmsCue(p, 0.36, 0.70);
+    /* 単純なロックは「+5」の文（p≈0.32〜）、一方通行のロックは最後の文（p≈0.69〜）に合わせる */
+    var rv1 = nmsCue(p, 0.15, 0.44);
+    var rv2 = nmsCue(p, 0.62, 0.88);
     var rvC = nmsCue(p, 0.74, 0.95);
     var titleSize = Math.min(num, Math.max(10.5, (b.x1 - b.x0) * 0.034));
     var boxH = Math.max(18, Math.min(46, cardH * (narrow ? 0.32 : 0.36)));
@@ -1246,7 +1250,8 @@
     var rvA = nmsCue(p, 0.22, 0.40);
     var rvL = nmsCue(p, 0.34, 0.54);
     var rvM = nmsCue(p, 0.50, 0.70);
-    var rvE = nmsCue(p, 0.64, 0.84);
+    /* 見ている人のカードは「のぞき見ても戻せない」の文（p≈0.74〜）に合わせて出す */
+    var rvE = nmsCue(p, 0.70, 0.88);
     var rvC = nmsCue(p, 0.82, 0.97);
     var titleSize = Math.min(num, Math.max(10.5, leftW * 0.13));
     var lineSize = Math.max(9, Math.min(as, leftW * 0.10));
@@ -1392,7 +1397,8 @@
     var formSize = narrow
       ? Math.min(num, Math.max(9.5, G.colW * 0.078))
       : Math.min(num, Math.max(10.5, G.colW * 0.088));
-    var r0 = nmsCue(p, 0.04, 0.09);
+    /* 共通の黄色は実際に語られる文（p≈0.31〜0.38）に合わせて出す（導入中の先出しを解消） */
+    var r0 = nmsCue(p, 0.30, 0.38);
     var r1A = nmsCue(p, 0.445, 0.480);
     var r1B = nmsCue(p, 0.515, 0.550);
     var r2 = nmsCue(p, 0.650, 0.688);
@@ -1936,32 +1942,32 @@
       id: 'nms3-easy', unit: 'num_std', scene: 3, dur: 12000, voiceAt: 0.25,
       speech: 'ここで、かんたんなかけ算クイズです。素数の「二かける七」はいくつでしょう。これは誰でも一瞬で「十四」と答えられますよね。では逆向き。「十四は、何と何を掛けた数でしょう」と聞かれたらどうでしょう。これも「二かける七だ」と、すぐバレてしまいますよね。「こんなの、秘密を守る暗号になんてなるの？」と思うはずです。',
       enter: function () { nms3Enter(0); },
-      tick: function (p, ms) { nms3Tick(0, ms); }
+      tick: function (p, ms) { nms3Tick(0, p); }
     },
     {
       id: 'nms3-scale', unit: 'num_std', scene: 3, dur: 18000, voiceAt: 0.25,
       speech: 'では、少しだけ桁数を増やしてみましょう。三桁の素数どうし、「百三かける百七」です。筆算すれば何秒かで「一万千二十一」と計算できます。でも逆に、「一万千二十一は、どの素数とどの素数を掛けた数でしょう」とだけ聞かれたらどうでしょう。二で割れるか、三か、七かと順番に試すしかなく、急に大変になります。さらに、桁数をぐんと増やして「三百桁の素数どうし」を掛けると、答えは六百桁の巨大な数になります。これ、コンピュータならかけ算は〇・〇〇一秒、一瞬で終わります。ところが逆に、六百桁の数から元の二つを探し出すには、世界中のコンピュータを合わせても、何百年、何億年とかかっても終わらないんです。',
       enter: function () { nms3Enter(1); },
-      tick: function (p, ms) { nms3Tick(1, ms); }
+      tick: function (p, ms) { nms3Tick(1, p); }
     },
     {
       id: 'nms3-play', unit: 'num_std', scene: 3, dur: 9000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'nms_digits',
       speech: 'スライダーで数字の桁数を増やして、かけ算の時間はほとんど変わらないのに、元の素数に戻す時間だけが爆発的に増えていく様子を確かめてみましょう。',
       enter: function () { nms3Enter(2); },
-      tick: function (p, ms) { nms3Tick(2, ms); }
+      tick: function (p, ms) { nms3Tick(2, p); }
     },
     {
       id: 'nms3-why-oneway', unit: 'num_std', scene: 3, dur: 14000, voiceAt: 0.25,
       speech: 'スマホでメッセージやパスワードを送るとき、途中で誰かに見られても中身が読めないように、データを別の数字に変えてロックをかけます。でもたとえば、「数字に五を足す」みたいな単純なロックだと、ロックのかけ方が知られた瞬間に「じゃあ五を引けばいいんだ」と、誰にでも外されてしまいますよね。だから欲しいのは、ロックのかけ方が誰に見られても、外し方だけは作った本人しかわからない「一方通行のロック」なんです。',
       enter: function () { nms3Enter(3); },
-      tick: function (p, ms) { nms3Tick(3, ms); }
+      tick: function (p, ms) { nms3Tick(3, p); }
     },
     {
       id: 'nms3-how-prime', unit: 'num_std', scene: 3, dur: 18000, voiceAt: 0.25,
       speech: 'ここで、さっきの素数の「一方通行」がそのまま役に立ちます。データを受け取る人は、自分だけが知っている「二つの巨大な素数」を用意し、それを掛け合わせた「六百桁の答え」だけを相手に渡します。送る人は、その「六百桁の数」を使ってデータにロックをかけて送ります。でも、そのロックを外す手順を組み立てるには、掛け合わせる前の「元の二つの素数」が絶対に必要になるように仕組みが作られているんです。途中で誰かが「六百桁の数」をのぞき見ても、元の二つの素数に戻すのに何億年もかかるから、絶対にロックを外せないんです。',
       enter: function () { nms3Enter(4); },
-      tick: function (p, ms) { nms3Tick(4, ms); }
+      tick: function (p, ms) { nms3Tick(4, p); }
     },
     /* ---- Scene 4：見られながら「秘密のカギ」を作る ― 絵の具と時計の掛け算 ---- */
     {

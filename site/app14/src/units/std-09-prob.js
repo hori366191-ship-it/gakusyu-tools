@@ -319,9 +319,11 @@
     else if (n === 4) { prs4Reset(); S.prs4Step = step; }
     else { prs5Reset(); S.prs5Step = step; }
   }
-  function prsSceneTick(n, step, ms) {
+  /* 実音声の進行率 p を優先し、無い場合だけ設計尺 ms でフォールバックする（実MP3同期） */
+  function prsSceneTick(n, step, ms, p) {
     var durs = n === 1 ? P1_DUR : n === 2 ? P2_DUR : n === 3 ? P3_DUR : n === 4 ? P4_DUR : P5_DUR;
-    var p = clamp(ms / (durs[step] || 9500), 0, 1);
+    var prog = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (durs[step] || 9500), 0, 1);
+    p = prog;
     if (n === 1) { S.prs1Step = step; S.prs1P = p; }
     else if (n === 2) { S.prs2Step = step; S.prs2P = p; }
     else if (n === 3) { S.prs3Step = step; S.prs3P = p; }
@@ -349,10 +351,12 @@
     var ch = Math.min(ar.h * 0.72, cw * 0.52);
     var cx = (ar.x0 + ar.x1) / 2, cy = ar.y0 + ar.h * 0.46;
     var x = cx - cw / 2, y = cy - ch / 2;
-    var flip = prsCue(p, 0.42, 0.62);
+    /* 裏返しは答え「16%」の発話（S5 p≈0.506）に合わせ、中心で裏面が見えるようにする */
+    var flip = prsCue(p, 0.45, 0.57);
     var sq = Math.abs(Math.cos(flip * Math.PI));
     var wNow = Math.max(2, cw * sq);
-    var qA = prsCue(p, 0.18, 0.32);
+    /* 「？」は質問文（S3 p≈0.288〜）に合わせる */
+    var qA = prsCue(p, 0.28, 0.40);
 
     /* 表面：検査結果カード */
     if (flip < 0.5) {
@@ -393,7 +397,8 @@
         });
       }
     }
-    var capA = prsCue(p, 0.66, 0.82);
+    /* 結論キャプションは締めの発話（S8 p≈0.838）に合わせる */
+    var capA = prsCue(p, 0.84, 0.95);
     if (capA > 0.01) {
       text('そのカラクリを、確率の目で解き明かしていきましょう', cx, ar.y1 - prsAs() * 0.8, {
         size: prsAs(), alpha: a * capA, maxWidth: ar.w * 0.94
@@ -445,8 +450,8 @@
     ctx.stroke();
     ctx.restore();
 
-    /* 折れ線：経過 p で 1→500 回まで伸びる */
-    var grow = prsCue(p, 0.05, 0.85);
+    /* 折れ線：1→500回への伸びは「百回・五百回」の発話（S4 p≈0.431〜）に合わせる */
+    var grow = prsCue(p, 0.05, 0.70);
     var nMax = Math.max(1, Math.round(Math.exp(grow * Math.log(500))));
     var pts = [], k;
     for (k = 1; k <= nMax; k++) pts.push([X(k), Y(prsProp(k))]);
@@ -467,9 +472,9 @@
     var chipW = Math.min(ar.w * (prsNarrow() ? 0.52 : 0.34), 380);
     var chipH = prsNote() * 1.9;
     var marks = [
-      { n: 10, cue: [0.22, 0.34], label: '10回：けっこうバラつく！', ly: ar.y0 + as * 1.05 },
+      { n: 10, cue: [0.23, 0.34], label: '10回：けっこうバラつく！', ly: ar.y0 + as * 1.05 },
       { n: 100, cue: [0.48, 0.60], label: '100回：近づいてくる', ly: gy1 - as * 2.2 },
-      { n: 500, cue: [0.72, 0.86], label: '500回：50%にピタッと張り付く！', ly: ar.y0 + as * 1.05 + chipH * 1.3 }
+      { n: 500, cue: [0.66, 0.80], label: '500回：50%にピタッと張り付く！', ly: ar.y0 + as * 1.05 + chipH * 1.3 }
     ];
     for (i = 0; i < marks.length; i++) {
       var m = marks[i], ma = prsCue(p, m.cue[0], m.cue[1]);
@@ -498,7 +503,8 @@
         color: last ? PRS_RED : C.ink
       });
     }
-    var capA = prsCue(p, 0.78, 0.92);
+    /* キャプションは「たくさん集まれば…」（S5 p≈0.740）に合わせる */
+    var capA = prsCue(p, 0.74, 0.88);
     if (capA > 0.01) {
       text('たくさん集まれば確かな数字が見える ―― これが確率の出発点', (ar.x0 + ar.x1) / 2, ar.y1 - as * 0.5, {
         size: as, alpha: a * capA, maxWidth: ar.w * 0.94
@@ -568,10 +574,11 @@
     var n = prsNarrow();
     var as = prsAs(), title = prsTitle();
 
-    var cue1 = prsCue(p, 0.05, 0.22);
-    var cue2 = prsCue(p, 0.22, 0.45);
-    var cue3 = prsCue(p, 0.45, 0.68);
-    var cue4 = prsCue(p, 0.68, 0.88);
+    /* 色→柄→サイズ→結論式は Tシャツの例（S2 p≈0.226〜）と「12通り」（S3 p≈0.514〜）に合わせる */
+    var cue1 = prsCue(p, 0.24, 0.38);
+    var cue2 = prsCue(p, 0.38, 0.52);
+    var cue3 = prsCue(p, 0.50, 0.66);
+    var cue4 = prsCue(p, 0.63, 0.79);
 
     /* 縦配分：見出し＋列ヘッダの下から結論式の上までを12行に割く（行間約41px前後） */
     var formulaY = ar.y1 - title * 0.8;
@@ -714,11 +721,14 @@
     var ch = ar.h * (n ? 0.88 : 0.84);
     var xL = ar.x0, xR = ar.x0 + cw + gap;
     var y = ar.y0 + (ar.h - ch) / 2;
-    var inL = prsCue(p, 0.02, 0.14), inR = prsCue(p, 0.30, 0.44);
-    var cntL = prsCue(p, 0.12, 0.36);
-    var cntR = prsCue(p, 0.44, 0.70);
+    /* 左カードは「数字4桁」（S2 p≈0.166）、右カードは「70種12桁」（S4 p≈0.450）の発話に合わせる */
+    var inL = prsCue(p, 0.16, 0.28), inR = prsCue(p, 0.44, 0.58);
+    var cntL = prsCue(p, 0.18, 0.38);
+    var cntR = prsCue(p, 0.52, 0.76);
+    /* warnA は「1秒未満で突破」（S3 p≈0.324〜）に合わせて維持する */
     var warnA = prsCue(p, 0.34, 0.48);
-    var shieldA = prsCue(p, 0.68, 0.84);
+    /* シールドは「何万年かかる」（S5 p≈0.727）に合わせる */
+    var shieldA = prsCue(p, 0.72, 0.86);
 
     /* 左カード：数字4桁（見出し＝値サイズ、式と結論＝見出しサイズ、カウンタ＝注記サイズ） */
     if (inL > 0.01) {
@@ -795,9 +805,12 @@
     var n = prsNarrow();
     var as = prsAs(), val = prsVal();
     var sheetIn = prsCue(p, 0.05, 0.25);
-    var winA = prsCue(p, 0.25, 0.45);
-    var barA = prsCue(p, 0.45, 0.70);
-    var lossA = prsCue(p, 0.70, 0.88);
+    /* 金の10枚は「10%で1,000円」（S2 p≈0.095〜）に合わせる */
+    var winA = prsCue(p, 0.18, 0.34);
+    /* 平均100円バーは「一回あたり平均百円」（S6 p≈0.628）に合わせる */
+    var barA = prsCue(p, 0.62, 0.76);
+    /* 「続けるほど損」は結論（S8 p≈0.836）に合わせる */
+    var lossA = prsCue(p, 0.83, 0.95);
 
     var sheetW = ar.w * (n ? 0.42 : 0.36);
     var cell = Math.min(sheetW / 10, (ar.h * 0.68) / 10);
@@ -904,9 +917,11 @@
     var ar = prsAreaWH(prsArea(hb));
     var n = prsNarrow();
     var as = prsAs(), val = prsVal();
-    var cueL = prsCue(p, 0.05, 0.28);
-    var cueR = prsCue(p, 0.28, 0.52);
-    var cueBand = prsCue(p, 0.62, 0.82);
+    /* 左・右パネルは「20%で千円」「2%で一万円」（S2 p≈0.170〜）に合わせる */
+    var cueL = prsCue(p, 0.16, 0.30);
+    var cueR = prsCue(p, 0.26, 0.42);
+    /* 保険帯は保険の結論（S6 p≈0.726）に合わせる */
+    var cueBand = prsCue(p, 0.72, 0.86);
 
     var gap = ar.w * 0.03;
     var pw = (ar.w - gap) / 2;
@@ -984,8 +999,8 @@
     var tp = Math.round(0.95 * nSick);
     var fp = Math.round(0.05 * (total - nSick));
     var i, c, r;
-    /* 背景：健康（薄青） */
-    prsBar(g.x0, g.y0, g.gw, g.gh, PRS_LBLUE, a * 0.9);
+    /* 背景：健康（薄青）。plain/sick は発話前の舞台として中立色にする */
+    prsBar(g.x0, g.y0, g.gw, g.gh, (mode === 'plain' || mode === 'sick') ? '#F5F3EC' : PRS_LBLUE, a * 0.9);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.strokeStyle = 'rgba(34,34,34,.45)';
@@ -999,7 +1014,13 @@
     }
     if (mode === 'setup') {
       for (i = 0; i < nSick; i++) cellRect(i, PRS_RED, a);
-    } else {
+    } else if (mode === 'sick') {
+      /* 病気10人だけを赤くする段階（健康990人の青はまだ出さない） */
+      for (i = 0; i < nSick; i++) cellRect(i, PRS_RED, a);
+    } else if (mode === 'tp') {
+      /* 本当の陽性だけを示す段階（間違い陽性の橙はまだ出さない） */
+      for (i = 0; i < nSick; i++) cellRect(i, i < tp ? PRS_RED : PRS_GRAY, a);
+    } else if (mode !== 'plain') {
       for (i = 0; i < nSick; i++) cellRect(i, i < tp ? PRS_RED : PRS_GRAY, a);
       for (i = nSick; i < nSick + fp && i < total; i++) cellRect(i, PRS_ORANGE, a);
     }
@@ -1053,25 +1074,46 @@
     var n = prsNarrow();
     var as = prsAs(), val = prsVal();
     var gridW = ar.w * (n ? 0.46 : 0.44);
-    var gridIn = prsCue(p, 0.02, 0.22);
-    var cardA = prsCue(p, 0.30, 0.50);
-    var popA = prsCue(p, 0.50, 0.70);
+    /* 段階化：S1〜S3はクイズ条件の再掲のみ → S4「千人の町」で格子 →
+       S5「病気10人」で赤10人 → S6「健康990人」で青990人、の順に出す */
+    var gridIn = prsCue(p, 0.50, 0.64);
+    var townA = prsCue(p, 0.50, 0.64);
+    var sickA = prsCue(p, 0.65, 0.79);
+    var healthA = prsCue(p, 0.82, 0.94);
+    var introA = prsCue(p, 0.02, 0.12) * (1 - gridIn);
+
+    /* 導入中（S1〜S3）はクイズ条件のサマリだけを中央に置く */
+    if (introA > 0.01) {
+      var icx = (ar.x0 + ar.x1) / 2, icy = (ar.y0 + ar.y1) / 2;
+      text('精度95%の検査で「陽性」なのに…', icx, icy - as * 1.7, {
+        size: prsTitle(), weight: 700, alpha: a * introA, maxWidth: ar.w * 0.92
+      });
+      text('本当に病気な確率は なぜ 16% だけ？', icx, icy, {
+        size: prsTitle(), weight: 700, color: PRS_RED, alpha: a * introA, maxWidth: ar.w * 0.92
+      });
+      text('このワナの正体を見破れるかな？', icx, icy + as * 1.7, {
+        size: as, alpha: a * introA * 0.85, maxWidth: ar.w * 0.9
+      });
+    }
 
     var g = prsGridGeo(ar.x0, ar.y0, gridW, ar.h);
-    if (gridIn > 0.01) prsDrawGrid(g, 10, 'setup', a * gridIn);
-    if (popA > 0.01) {
+    /* 格子（中立）→ 赤10人 → 青990人（最終形は従来の setup と同じ） */
+    if (gridIn > 0.01) prsDrawGrid(g, 0, 'plain', a * gridIn);
+    if (sickA > 0.01) prsDrawGrid(g, 10, 'sick', a * sickA);
+    if (healthA > 0.01) prsDrawGrid(g, 10, 'setup', a * healthA);
+    if (sickA > 0.01) {
       /* 左上の赤10個に丸をつけて強調 */
       var hw = g.cell * 10, hh = g.cell * (10 / 40 > 0 ? 1 : 1);
       hh = g.cell * 1;
       ctx.save();
-      ctx.globalAlpha = a * popA;
+      ctx.globalAlpha = a * sickA;
       ctx.strokeStyle = PRS_RED;
       ctx.lineWidth = Math.max(1.4, 1.8 * fx());
       roundRectPath(g.x0 - 3, g.y0 - 3, Math.min(g.gw, g.cell * 10) + 6, Math.min(g.gh, g.cell) + 6, 4);
       ctx.stroke();
       ctx.restore();
       text('病気はたった10人', g.x0, g.y0 - as * 1.25, {
-        size: val, align: 'left', weight: 700, color: PRS_RED, alpha: a * popA, maxWidth: gridW * 1.1
+        size: val, align: 'left', weight: 700, color: PRS_RED, alpha: a * sickA, maxWidth: gridW * 1.1
       });
     }
 
@@ -1080,20 +1122,23 @@
     var cw2 = cx1 - cx0;
     var cy0 = ar.y0 + ar.h * 0.10;
     var ch2 = ar.h * 0.80;
-    if (cardA > 0.01) {
-      prsRoundBox(cx0, cy0, cw2, ch2, '#FBF9F2', 'rgba(34,34,34,.35)', a * cardA, 1.3 * fx());
+    if (townA > 0.01) {
+      prsRoundBox(cx0, cy0, cw2, ch2, '#FBF9F2', 'rgba(34,34,34,.35)', a * townA, 1.3 * fx());
       var ccx = cx0 + cw2 / 2;
       text('1000人の町', ccx, cy0 + ch2 * 0.16, {
-        size: prsTitle(), weight: 700, alpha: a * cardA, maxWidth: cw2 * 0.92
+        size: prsTitle(), weight: 700, alpha: a * townA, maxWidth: cw2 * 0.92
       });
-      /* 病気10人チップ＋バー */
-      prsHBar(cx0 + cw2 * 0.10, cy0 + ch2 * 0.30, cw2 * 0.80, Math.max(10, ch2 * 0.09), 0.01, PRS_RED, a * cardA);
-      text('病気 10人（1%）', ccx, cy0 + ch2 * 0.47, { size: prsNote(), weight: 700, color: PRS_RED, alpha: a * cardA, maxWidth: cw2 * 0.92 });
-      prsHBar(cx0 + cw2 * 0.10, cy0 + ch2 * 0.58, cw2 * 0.80, Math.max(10, ch2 * 0.09), 0.99, PRS_BLUE, a * cardA);
-      text('健康 990人（99%）', ccx, cy0 + ch2 * 0.75, { size: prsNote(), weight: 700, color: PRS_BLUE, alpha: a * cardA, maxWidth: cw2 * 0.92 });
-      if (popA > 0.01) {
+      /* 左半分：病気10人（S5「千人の中に病気の人は十人だけ」） */
+      if (sickA > 0.01) {
+        prsHBar(cx0 + cw2 * 0.10, cy0 + ch2 * 0.30, cw2 * 0.80, Math.max(10, ch2 * 0.09), 0.01, PRS_RED, a * sickA);
+        text('病気 10人（1%）', ccx, cy0 + ch2 * 0.47, { size: prsNote(), weight: 700, color: PRS_RED, alpha: a * sickA, maxWidth: cw2 * 0.92 });
+      }
+      /* 右半分：健康990人（S6「残りの九百九十人は健康な人」） */
+      if (healthA > 0.01) {
+        prsHBar(cx0 + cw2 * 0.10, cy0 + ch2 * 0.58, cw2 * 0.80, Math.max(10, ch2 * 0.09), 0.99, PRS_BLUE, a * healthA);
+        text('健康 990人（99%）', ccx, cy0 + ch2 * 0.75, { size: prsNote(), weight: 700, color: PRS_BLUE, alpha: a * healthA, maxWidth: cw2 * 0.92 });
         text('健康な人が圧倒的に多い！', ccx, cy0 + ch2 * 0.90, {
-          size: val, weight: 700, alpha: a * popA, maxWidth: cw2 * 0.94
+          size: val, weight: 700, alpha: a * healthA, maxWidth: cw2 * 0.94
         });
       }
     }
@@ -1105,16 +1150,17 @@
     var ar = prsAreaWH(prsArea(hb));
     var n = prsNarrow();
     var as = prsAs(), val = prsVal();
-    var cueGrid = prsCue(p, 0.02, 0.18);
-    var cueTest = prsCue(p, 0.22, 0.48);
-    var cueBar = prsCue(p, 0.52, 0.74);
-    var cueMsg = prsCue(p, 0.74, 0.90);
+    /* 全員検査（S1）→ 病気10人の陽性（S2〜S3）→ 間違い陽性 約50人（S5）→ 結論（S7）の順に合わせる */
+    var cueGrid = prsCue(p, 0.02, 0.16);
+    var cueTest = prsCue(p, 0.22, 0.38);
+    var cueBar = prsCue(p, 0.58, 0.76);
+    var cueMsg = prsCue(p, 0.84, 0.96);
 
     var gridW = ar.w * (n ? 0.44 : 0.42);
     var g = prsGridGeo(ar.x0, ar.y0, gridW, ar.h * 0.80);
     if (cueGrid > 0.01) {
-      /* 検査前（setup）は青＋赤10、その後 test 色に切替 */
-      prsDrawGrid(g, 10, cueTest > 0.5 ? 'test' : 'setup', a * cueGrid);
+      /* 検査前（setup）→ 本当の陽性（tp）→ 間違い陽性も含む最終形（test）の順に切替 */
+      prsDrawGrid(g, 10, cueBar > 0.5 ? 'test' : (cueTest > 0.5 ? 'tp' : 'setup'), a * cueGrid);
     }
     text('1000人全員が検査を受けた', ar.x0 + gridW / 2, ar.y1 - as * 0.9, {
       size: prsNote(), alpha: a * cueGrid * 0.85, maxWidth: gridW * 1.1
@@ -1223,7 +1269,8 @@
       { label: '1回目 陽性', sub: '精度95%の検査', pct: 16, col: PRS_ORANGE, cue: [0.30, 0.48] },
       { label: '精密検査も陽性', sub: '証拠がもう1つ', pct: 99, col: PRS_RED, cue: [0.55, 0.75] }
     ];
-    var bandA = prsCue(p, 0.78, 0.92);
+    /* 下部帯は「スマホの迷惑メール判定やAIの診断も…」（S3 p≈0.652〜）に合わせる */
+    var bandA = prsCue(p, 0.68, 0.84);
     /* 下部帯を先に確保し、その上の領域を比率で分割する（スマホでも帯が飛び出さない） */
     var bandH = Math.max(24, ar.h * (n ? 0.25 : 0.22));
     var bandY = ar.y1 - bandH;
@@ -1291,7 +1338,8 @@
     var ch = (ar.h * 0.80 - gapY * (rows - 1)) / rows;
     var i;
     for (i = 0; i < 4; i++) {
-      var al = a * prsCue(p, 0.05 + i * 0.13, 0.20 + i * 0.13);
+      /* 各カードは対応する文（S1 p≈0.007 / S2≈0.145 / S3≈0.287 / S4≈0.389）の開始に合わせる */
+      var al = a * prsCue(p, 0.02 + i * 0.13, 0.16 + i * 0.13);
       if (al <= 0.01) continue;
       var cc = i % cols, rr = Math.floor(i / cols);
       var x = ar.x0 + cc * (cw + gapX);
@@ -1363,7 +1411,8 @@
         prsLines(cards[i].s, cx, y + ch * 0.68, as, 'center', al * 0.92, C.ink, 600, cw * 0.92);
       }
     }
-    var msgA = prsCue(p, 0.58, 0.78);
+    /* 結論メッセージは「確率は…魔法ではありません」（S5 p≈0.542）に合わせる */
+    var msgA = prsCue(p, 0.55, 0.73);
     if (msgA > 0.01) {
       var my = ar.y0 + ar.h * 0.87;
       text('確率は未来を当てる魔法ではない ―― だまされず、冷静に選ぶためのレンズ', (ar.x0 + ar.x1) / 2, my, {
@@ -1463,79 +1512,79 @@
       id: 'prs1-hook', unit: 'prob_std', scene: 1, dur: 24000, voiceAt: 0.25,
       speech: '突然ですが、クイズです。珍しい病気を見つける「精度九十五パーセント」の検査を受けて、結果が「陽性」と出ました。あなたが本当に病気である確率は、何パーセントだと思いますか？「九十五パーセントでしょ！」と思いがちですが、実はなんと、たったの十六パーセント――六人に一人しかいないことがあるんです。えっ、どうして！？そのカラクリを、確率の目で解き明かしていきましょう。',
       enter: function () { prsSceneEnter(1, 0); },
-      tick: function (p, ms) { prsSceneTick(1, 0, ms); }
+      tick: function (p, ms) { prsSceneTick(1, 0, ms, p); }
     },
     {
       id: 'prs1-law', unit: 'prob_std', scene: 1, dur: 26000, voiceAt: 0.25,
       speech: 'まずは確率の基本から。コインを一回投げたとき、表が出るか裏が出るかは完全に運まかせです。十回投げても、表が七回出たり三回しか出なかったり、けっこうバラつきますよね。ところが百回、五百回とどんどん回数を増やすと、表が出る割合は不思議なくらい「五十パーセント」の線にピタッと張り付いていきます。一回ごとは読めなくても、たくさん集まれば確かな数字が見える。これが確率の出発点です。',
       enter: function () { prsSceneEnter(1, 1); },
-      tick: function (p, ms) { prsSceneTick(1, 1, ms); }
+      tick: function (p, ms) { prsSceneTick(1, 1, ms, p); }
     },
     /* ---- Scene 2：枝分かれの「掛け算」がパスワードを守る ---- */
     {
       id: 'prs2-tree', unit: 'prob_std', scene: 2, dur: 24000, voiceAt: 0.25,
       speech: '確率を調べるうえでまず大事なのが、「ぜんぶで何通りあるか」を正確に数えることです。たとえばオリジナルの T シャツを作るとき、色が二種類、柄が三種類、サイズが二種類あったとしましょう。枝分かれの図を描くと、二かける三かける二で、ぜんぶで十二通りになります。選択肢が一つ増えるたびに、組み合わせの数は足し算ではなく「掛け算」で一気にふくらんでいくんです。',
       enter: function () { prsSceneEnter(2, 0); },
-      tick: function (p, ms) { prsSceneTick(2, 0, ms); }
+      tick: function (p, ms) { prsSceneTick(2, 0, ms, p); }
     },
     {
       id: 'prs2-pass', unit: 'prob_std', scene: 2, dur: 27000, voiceAt: 0.25,
       speech: 'この掛け算の爆発が、スマホやネットのパスワードを守っています。もしパスワードが「数字四桁」だけなら、十を四回かけて一万通り。コンピュータなら一秒もかからず全部試せてしまいます。ところが「大文字・小文字・数字・記号」のおよそ七十種類を十二文字並べると、七十を十二回かけた天文学的な数になります。何千台ものパソコンで総当たりしても何万年とかかるため、長いパスワードは絶対に破られないんです。',
       enter: function () { prsSceneEnter(2, 1); },
-      tick: function (p, ms) { prsSceneTick(2, 1, ms); }
+      tick: function (p, ms) { prsSceneTick(2, 1, ms, p); }
     },
     /* ---- Scene 3：くじ・保険の「損得」を見抜く――期待値とブレ ---- */
     {
       id: 'prs3-ev', unit: 'prob_std', scene: 3, dur: 27000, voiceAt: 0.25,
       speech: '次は、お金の損得を見抜くワザです。一回二百円で、「十パーセントの確率で千円が当たる」くじがあるとしましょう。これ、得でしょうか、損でしょうか。もし百回引いたと想像してみてください。十回くらい当たって合計一万円もらえますが、払ったお金は二百円かける百回で二万円。一回あたり平均百円しか戻ってきません。この「一回あたりの平均の取り分」を「期待値」と呼びます。期待値が参加費より安ければ、続けるほど確実に損をするんです。',
       enter: function () { prsSceneEnter(3, 0); },
-      tick: function (p, ms) { prsSceneTick(3, 0, ms); }
+      tick: function (p, ms) { prsSceneTick(3, 0, ms, p); }
     },
     {
       id: 'prs3-play', unit: 'prob_std', scene: 3, dur: 16000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'prs_ev',
       speech: 'スライダーで、くじの「当たり確率」を動かしてみましょう。期待値のバーが参加費の二百円ラインにちょうど並ぶ――つまり損も得もしないトントンの確率が何パーセントか、確かめてみてください。',
       enter: function () { prsSceneEnter(3, 1); },
-      tick: function (p, ms) { prsSceneTick(3, 1, ms); }
+      tick: function (p, ms) { prsSceneTick(3, 1, ms, p); }
     },
     {
       id: 'prs3-risk', unit: 'prob_std', scene: 3, dur: 27000, voiceAt: 0.25,
       speech: 'ただし、判断するときは「平均（期待値）」だけでなく「ブレの大きさ」も大切です。たとえば「二十パーセントで千円」と「二パーセントで一万円」は、期待値はどちらも同じ二百円です。でも一万円の方はほとんどハズレて、たまにドカンと当たる大勝負ですよね。この逆が「保険」です。火事や事故はめったに起きませんが、もし起きたら何千万円もの巨大な損になります。その恐ろしいブレを避けるため、みんなで少しずつお金を出し合って支え合うのが、確率から生まれた保険の知恵なんです。',
       enter: function () { prsSceneEnter(3, 2); },
-      tick: function (p, ms) { prsSceneTick(3, 2, ms); }
+      tick: function (p, ms) { prsSceneTick(3, 2, ms, p); }
     },
     /* ---- Scene 4：精度95%なのに6人に1人！？――「1000人の図」の衝撃 ---- */
     {
       id: 'prs4-setup', unit: 'prob_std', scene: 4, dur: 25000, voiceAt: 0.25,
       speech: 'さあ、一番最初のクイズの謎を解きましょう！「精度九十五パーセント」の検査で陽性が出たのに、なぜ本当に病気な確率がたった十六パーセントになってしまうのか。公式は使いません。「千人の町」を想像して、人数を数えてみましょう。これはとても珍しい病気で、千人の中に病気の人は十人だけ。残りの九百九十人は、ぜんぶ健康な人だとします。',
       enter: function () { prsSceneEnter(4, 0); },
-      tick: function (p, ms) { prsSceneTick(4, 0, ms); }
+      tick: function (p, ms) { prsSceneTick(4, 0, ms, p); }
     },
     {
       id: 'prs4-grid', unit: 'prob_std', scene: 4, dur: 30000, voiceAt: 0.25,
       speech: 'この千人全員に、精度九十五パーセント――つまり五パーセントは間違えてしまう検査を受けてもらいます。まず病気の十人。九十五パーセント正しく反応するので、ほぼ全員――およそ十人が「陽性」になります。次に、健康な九百九十人。九十五パーセントは正しく陰性ですが、残りの五パーセント、なんとおよそ五十人が間違って「陽性」になってしまうんです！すると陽性になったのは合計およそ六十人。そのうち本当に病気なのは十人だけ――およそ十六パーセント、六人に一人しかいないんです！',
       enter: function () { prsSceneEnter(4, 1); },
-      tick: function (p, ms) { prsSceneTick(4, 1, ms); }
+      tick: function (p, ms) { prsSceneTick(4, 1, ms, p); }
     },
     {
       id: 'prs4-play', unit: 'prob_std', scene: 4, dur: 16000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'prs_rare',
       speech: 'スライダーで、千人の中にいる「病気の人数」を増やしてみてください。病気が珍しいほど間違い陽性に埋もれてしまい、流行して人数が増えるほど検査の的中率がグンと跳ね上がるのがわかりますよ。',
       enter: function () { prsSceneEnter(4, 2); },
-      tick: function (p, ms) { prsSceneTick(4, 2, ms); }
+      tick: function (p, ms) { prsSceneTick(4, 2, ms, p); }
     },
     {
       id: 'prs4-update', unit: 'prob_std', scene: 4, dur: 24000, voiceAt: 0.25,
       speech: 'だからお医者さんは、一回目の検査で陽性が出ても、それだけで「病気だ」と決めつけません。「もともと珍しい病気か」「症状はあるか」を考え、さらに二回目の精密検査を重ねることで、十六パーセントだった確率を九十九パーセントへと更新していくんです。スマホの迷惑メール判定や AI の診断も、新しい証拠が届くたびに確率を書き換える、この考え方を使っています。',
       enter: function () { prsSceneEnter(4, 3); },
-      tick: function (p, ms) { prsSceneTick(4, 3, ms); }
+      tick: function (p, ms) { prsSceneTick(4, 3, ms, p); }
     },
     /* ---- Scene 5：運まかせを卒業し、冷静に選ぶための道具 ---- */
     {
       id: 'prs5-wrap', unit: 'prob_std', scene: 5, dur: 24000, voiceAt: 0.25,
       speech: 'たくさん試せば確かな数字に落ち着く「大数の法則」。枝分かれの掛け算でパスワードを守る「何通り」の計算。平均とブレで損得を見抜く「期待値」。そして千人の図で直感のワナを見破る「もともとの珍しさ」。確率は、未来を百パーセント当てる魔法ではありません。わからないことが多い世界の中で、だまされず、冷静にベストな選択をするための最強のレンズなんです。',
       enter: function () { prsSceneEnter(5, 0); },
-      tick: function (p, ms) { prsSceneTick(5, 0, ms); }
+      tick: function (p, ms) { prsSceneTick(5, 0, ms, p); }
     }
   ];
 

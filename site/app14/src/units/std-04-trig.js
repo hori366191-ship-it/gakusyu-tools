@@ -337,9 +337,10 @@
     S.trs1Step = step;
     S.trs1P = 0;
   }
-  function trs1Tick(step, ms) {
+  function trs1Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs1Step = step;
-    S.trs1P = clamp(ms / (T1_DUR[step] || 9500), 0, 1);
+    S.trs1P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T1_DUR[step] || 9500), 0, 1);
   }
 
   /* 木（幹・枝・樹冠）。topY まで伸びる */
@@ -391,17 +392,18 @@
     trsLabel('山の「三角形」', (leftX0 + leftX1) / 2, gy + H * 0.055, trsVal(), C.ink, a, (leftX1 - leftX0) * 0.95, 700);
     /* 右：イヤホンと音の波 */
     var waveMid = gy - (gy - peakY) * 0.45;
-    trsEarphone((rightX0 + rightX1) / 2, topY + H * 0.09, narrow ? W * 0.055 : H * 0.055, a * trsCue(p, 0.02, 0.2));
+    var earA = trsCue(p, 0.177, 0.30); /* S2「音の波」の発話に合わせ、山の文の間は右パネルを出さない */
+    trsEarphone((rightX0 + rightX1) / 2, topY + H * 0.09, narrow ? W * 0.055 : H * 0.055, a * earA);
     /* 波線本体（Phase は描画として流れる） */
     var pts = trsWavePts(rightX0, rightX1, waveMid, H * 0.055, function (u) {
       return Math.sin(TRS_TAU * 2.2 * u + p * TRS_TAU * 0.8);
     }, 1);
-    trsLine(pts, C.verm, a, trsLW(), 84);
+    trsLine(pts, C.verm, a * earA, trsLW(), 84);
     trsGround(gy, rightX0, rightX1, a * 0.7, 85);
-    trsLabel('イヤホンの「音の波」', (rightX0 + rightX1) / 2, gy + H * 0.055, trsVal(), C.ink, a, (rightX1 - rightX0) * 0.95, 700);
+    trsLabel('イヤホンの「音の波」', (rightX0 + rightX1) / 2, gy + H * 0.055, trsVal(), C.ink, a * earA, (rightX1 - rightX0) * 0.95, 700);
     /* 中央の「？」と接続線 */
-    var qa = trsCue(p, 0.32, 0.55);
-    var lineA = trsCue(p, 0.50, 0.72);
+    var qa = trsCue(p, 0.39, 0.55); /* S3「同じ数学かも」の問い合わせに合わせる */
+    var lineA = trsCue(p, 0.52, 0.70);
     if (qa > 0.01) {
       var qy = narrow ? H * 0.63 : H * 0.40;
       trsLabel('？', midX, qy, Math.max(trsTitle() * 1.9, H * 0.075), C.verm, a * qa, W * 0.3, 700);
@@ -411,7 +413,7 @@
       }
     }
     /* 締めの一文 */
-    var ba = trsCue(p, 0.68, 0.9);
+    var ba = trsCue(p, 0.64, 0.84); /* S3後半「三角関数でできている」に合わせる */
     if (ba > 0.01) {
       var by = narrow ? H * 0.80 : H * 0.845;
       var bs = narrow ? trsVal() : trsTitle();
@@ -435,13 +437,13 @@
     trs1Tree(tx, gy, topY, a, 91);
     trs1Person(ox, gy, a * trsCue(p, 0.0, 0.15));
     /* 距離 10m */
-    var da = trsCue(p, 0.08, 0.3);
+    var da = trsCue(p, 0.427, 0.56); /* S4「10メートル離れて立ち」に合わせる */
     if (da > 0.01) {
       trsArrow(ox, gy + H * 0.035, tx, gy + H * 0.035, TRS_BLUE, a * da, 92);
       trsLabel('10m', (ox + tx) / 2, gy + H * 0.085, trsVal(), TRS_BLUE, a * da, W * 0.4, 700);
     }
     /* 斜辺は 1 本だけ（足元からてっぺんへ）。角度弧とラベルは線の内側下に置く */
-    var sa = trsCue(p, 0.28, 0.5);
+    var sa = trsCue(p, 0.50, 0.65); /* S4後半の角度測定からS5「45度」へ */
     if (sa > 0.01) {
       trsLine([[ox, gy], [tx, topY]], C.verm, a * sa, Math.max(2, trsLW() * 1.25), 93);
       var rr = Math.min(W * 0.09, H * 0.09);
@@ -449,7 +451,7 @@
       trsLabel('45°', ox + rr * 0.92, gy - rr * 0.18, trsAs(), C.verm, a * sa, W * 0.2, 700);
     }
     /* 直角三角形のハイライト→高さ 10m（縦線のすぐ隣にラベル） */
-    var ha = trsCue(p, 0.5, 0.75);
+    var ha = trsCue(p, 0.788, 0.90); /* S6「高さも10mだ！」に合わせる */
     if (ha > 0.01) {
       trsLine([[ox, gy], [tx, gy]], C.ink, a * ha, Math.max(2, trsLW() * 1.3), 94);
       trsLine([[tx, gy], [tx, topY]], C.verm, a * ha, Math.max(2, trsLW() * 1.3), 95);
@@ -457,7 +459,7 @@
       var lab = narrow ? '高さ ＝ 10m！' : '高さも 10m！';
       /* 狭幅は赤い縦線の中央の高さに置く */
       trsLabel(lab, qx, gy - (gy - topY) * (narrow ? 0.5 : 0.45), trsVal(), C.verm, a * ha, W * 0.42, 700);
-      trsCaption(['横と縦がぴったり同じ長さだから、登らなくても分かる'], a * trsCue(p, 0.72, 0.95));
+      trsCaption(['横と縦がぴったり同じ長さだから、登らなくても分かる'], a * trsCue(p, 0.86, 0.97) /* S7「一発で分かります」 */);
     }
   }
 
@@ -466,7 +468,7 @@
     var narrow = W < 560;
     trsHeading('角度が同じなら比は変わらない', a, H * 0.055);
     /* 左上：拡大する 30° の直角三角形 */
-    var grow = trsCue(p, 0.08, 0.62);
+    var grow = trsCue(p, 0.16, 0.60); /* S2「拡大しても比は不変」の説明に合わせて伸ばす */
     var scale = 1 + 2 * (grow * grow * (3 - 2 * grow));
     var baseL = narrow ? Math.min(W * 0.20, H * 0.20) : Math.min(W * 0.145, H * 0.24);
     var L = baseL * scale;
@@ -490,7 +492,7 @@
       trsLabel(hgtTxt, bx + W * 0.045, (ay + by) / 2, trsNote(), C.verm, a, W * 0.22, 700);
     }
     /* 固定バッジ */
-    var ba = trsCue(p, 0.45, 0.7);
+    var ba = trsCue(p, 0.52, 0.66); /* S3「30度なら高さは半分・0.5倍」以降に出す */
     if (ba > 0.01) {
       var bw = narrow ? W * 0.52 : W * 0.30;
       var bx0 = narrow ? W * 0.08 : W * 0.08;
@@ -499,7 +501,7 @@
       trsLabel('高さ ÷ 斜め ＝ 0.5', bx0 + bw / 2, by0 + H * 0.037, trsVal(), C.verm, a * ba, bw * 0.94, 700);
     }
     /* 右（狭幅では下）：角度の早見表 */
-    var ta = trsCue(p, 0.55, 0.85);
+    var ta = trsCue(p, 0.66, 0.82); /* S4「比率の早見表さえ作っておけば」に合わせる */
     var tabX = narrow ? W * 0.06 : W * 0.55;
     var tabY = narrow ? H * 0.53 : H * 0.30;
     var tabW = narrow ? W * 0.88 : W * 0.40;
@@ -518,7 +520,7 @@
       }
     }
     if (!narrow && ta > 0.01) {
-      trsCaption(['距離と角度が分かれば、遠い山の高さも計算できる'], a * trsCue(p, 0.8, 1));
+      trsCaption(['距離と角度が分かれば、遠い山の高さも計算できる'], a * trsCue(p, 0.84, 0.97) /* S4後半「計算でピタッと求められる」 */);
     }
   }
 
@@ -540,9 +542,10 @@
     S.trs2Step = step;
     S.trs2P = 0;
   }
-  function trs2Tick(step, ms) {
+  function trs2Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs2Step = step;
-    S.trs2P = clamp(ms / (T2_DUR[step] || 9500), 0, 1);
+    S.trs2P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T2_DUR[step] || 9500), 0, 1);
   }
 
   /* ゲームキャラ（丸い頭＋体） */
@@ -567,20 +570,20 @@
     /* 棒人間は原点の左下に小さく添え、矢印に重ねない */
     trsChar(ox - cm * 0.20, oy + cm * 0.38, cm * 0.17, a, C.verm);
     /* 右へ 1cm */
-    var ra = trsCue(p, 0.05, 0.25);
+    var ra = trsCue(p, 0.24, 0.36); /* S2「右ボタンで右に1cm」に合わせる */
     if (ra > 0.01) {
       trsArrow(ox, oy + cm * 0.55, ox + cm, oy + cm * 0.55, TRS_BLUE, a * ra, 222);
       trsLabel('右 1 cm', ox + cm / 2, oy + cm * 0.55 - H * 0.018, trsVal(), TRS_BLUE, a * ra, cm * 1.4, 700);
     }
     /* 上へ 1cm */
-    var ua = trsCue(p, 0.22, 0.42);
+    var ua = trsCue(p, 0.36, 0.47); /* S2後半「上ボタンで上に1cm」に合わせる */
     if (ua > 0.01) {
       trsArrow(ox, oy + cm * 0.55, ox, oy + cm * 0.55 - cm, C.verm, a * ua, 223);
       var ulabX = clamp(ox - cm * 0.55, gx + W * 0.09, gx + gw - W * 0.09);
       trsLabel('上 1 cm', ulabX, oy, trsVal(), C.verm, a * ua, cm * 1.3, 700);
     }
     /* 同時押し→斜め √2 */
-    var da = trsCue(p, 0.42, 0.62);
+    var da = trsCue(p, 0.56, 0.70); /* S4「斜めの距離はルート2」に合わせる */
     if (da > 0.01) {
       var blink = 0.875 + 0.125 * Math.sin(p * 36); /* 最小 0.75 */
       trsArrow(ox, oy + cm * 0.55, ox + cm, oy + cm * 0.55 - cm, C.verm, a * da * blink, 224);
@@ -589,7 +592,7 @@
       var dx = ox + cm, dy = oy + cm * 0.55 - cm - H * 0.035;
       trsLabel('√2 ≒ 1.41 cm', dx, dy, trsVal(), C.verm, a * da * blink, W * 0.42, 700);
     }
-    var ta = trsCue(p, 0.62, 0.85);
+    var ta = trsCue(p, 0.78, 0.90); /* S5「斜めだけ1.4倍速い」の結論に合わせる */
     if (ta > 0.01) {
       var tw = narrow ? W * 0.78 : W * 0.52;
       trsLabel('斜めだけ約 1.4 倍速い！', W / 2, H * 0.88, narrow ? trsVal() : trsTitle(), C.verm, a * ta, tw, 700);
@@ -613,8 +616,11 @@
     var R = narrow ? Math.min(W * 0.20, H * 0.16) : Math.min(W * 0.21, H * 0.30);
     var cx = narrow ? W * 0.22 : W * 0.30;
     var cy = H * (narrow ? 0.42 : 0.52);
-    var sweep = easeInOutCubic(clamp(p, 0, 1));
-    var th = 90 * sweep;
+    /* S3「45度で0.71」の間は45度で止め、S4「真横」で0度へ戻し、S5の命名に合わせて再び回す */
+    var th;
+    if (p < 0.505) { th = 45 * easeInOutCubic(clamp((p - 0.20) / 0.22, 0, 1)); }
+    else if (p < 0.584) { th = 45 * (1 - clamp((p - 0.505) / 0.055, 0, 1)); }
+    else { th = 90 * easeInOutCubic(clamp((p - 0.584) / 0.37, 0, 1)); }
     var g = trs2SplitGeo(cx, cy, R, th);
     var i, pts = [];
     for (i = 0; i <= 40; i++) {
@@ -635,14 +641,14 @@
     var panH = H * (narrow ? 0.22 : 0.32);
     trsBox(panX, panY, panW, panH, C.ink, a * 0.9, 1.3, 235);
     var panRows = [
-      { s: '横（コサイン） ' + trsFmt(Math.abs(g.cos), 2) + ' cm', col: TRS_BLUE },
-      { s: '縦（サイン） ' + trsFmt(Math.abs(g.sin), 2) + ' cm', col: C.verm },
+      { s: (p >= 0.584 ? '横（コサイン） ' : '横 ') + trsFmt(Math.abs(g.cos), 2) + ' cm', col: TRS_BLUE }, /* 命名（S5）までは名前を出さない */
+      { s: (p >= 0.584 ? '縦（サイン） ' : '縦 ') + trsFmt(Math.abs(g.sin), 2) + ' cm', col: C.verm },
       { s: '斜め 1.00 cm', col: C.ink }
     ];
     for (i = 0; i < 3; i++) {
       trsLabel(panRows[i].s, panX + panW / 2, panY + panH * (0.30 + i * 0.28), trsVal(), panRows[i].col, a, panW * 0.94, 700);
     }
-    var ta = trsCue(p, 0.78, 1);
+    var ta = trsCue(p, 0.82, 0.95); /* S5後半「コサインとサインという名前」の総括 */
     if (ta > 0.01) {
       trsCaption(['斜め四十五度なら 横 0.71 cm・縦 0.71 cm ―― コサインとサイン'], a * ta);
     }
@@ -709,9 +715,10 @@
     S.trs3Step = step;
     S.trs3P = 0;
   }
-  function trs3Tick(step, ms) {
+  function trs3Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs3Step = step;
-    S.trs3P = clamp(ms / (T3_DUR[step] || 9500), 0, 1);
+    S.trs3P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T3_DUR[step] || 9500), 0, 1);
   }
 
   /* Step 3-1：回る観覧車＋朱色ゴンドラの高さバー */
@@ -721,7 +728,8 @@
     var R = narrow ? Math.min(W * 0.30, H * 0.21) : Math.min(W * 0.20, H * 0.30);
     var cx = narrow ? W * 0.36 : W * 0.30;
     var cy = H * (narrow ? 0.44 : 0.50);
-    var th = 360 * clamp(p, 0, 1) + 35;
+    /* S3で観覧車が登場しS4で回り始める発話に合わせ、終盤S5まで一定速で回し続ける */
+    var th = 360 * clamp((p - 0.40) / 0.57, 0, 1) + 35;
     var pt = trsWheel(cx, cy, R, th, a, 311);
     trsDot(pt[0], pt[1], Math.max(4, 6 * fx()), C.verm, a);
     /* 中心の水平線（高さ0） */
@@ -734,8 +742,8 @@
     /* ゴンドラから赤バー先端へ、同じ Y で真横に水平に引く */
     trsLine([[pt[0], pt[1]], [bx, pt[1]]], C.verm, a * 0.55, 1.2, 315, [4, 4]);
     var hv = Math.sin(th * TRS_DEG);
-    trsLabel('今の高さ', bx, bTop - H * 0.028, trsVal(), C.verm, a, W * 0.3, 700);
-    trsLabel(trsFmt(hv, 2), bx, bBot + H * 0.042, trsAs(), C.verm, a, W * 0.2, 700);
+    trsLabel('今の高さ', bx, bTop - H * 0.028, trsVal(), C.verm, a * trsCue(p, 0.80, 0.92), W * 0.3, 700); /* S5「高さだけに注目」に合わせる */
+    trsLabel(trsFmt(hv, 2), bx, bBot + H * 0.042, trsAs(), C.verm, a * trsCue(p, 0.80, 0.92), W * 0.2, 700);
     trsLabel('高さ 0 の線', cx + R * 1.25, cy - H * 0.018, trsAs(), C.light, a, W * 0.28, 600);
     if (bx + W * 0.12 > W * 0.97) {
       trsLabel('高さ 0 の線', cx, cy + H * 0.03, trsAs(), C.light, a, W * 0.4, 600);
@@ -752,9 +760,9 @@
     var th = 360 * clamp(p, 0, 1) + 50;
     var pt = trsWheel(cx, cy, R, th, a, 321);
     /* 水平成分（青）・高さ（赤）・斜め（半径） */
-    trsLine([[cx, cy], [pt[0], cy]], TRS_BLUE, a, Math.max(2, trsLW() * 1.4), 322);
-    trsLine([[pt[0], cy], pt], C.verm, a, Math.max(2, trsLW() * 1.4), 323);
-    trsLine([[cx, cy], pt], C.ink, a, trsLW(), 324);
+    trsLine([[cx, cy], [pt[0], cy]], TRS_BLUE, a * trsCue(p, 0.14, 0.32), Math.max(2, trsLW() * 1.4), 322); /* S1後半「水平線へまっすぐ下ろす」 */
+    trsLine([[pt[0], cy], pt], C.verm, a * trsCue(p, 0.14, 0.32), Math.max(2, trsLW() * 1.4), 323);
+    trsLine([[cx, cy], pt], C.ink, a * trsCue(p, 0.02, 0.15), trsLW(), 324); /* S1前半「中心からゴンドラまで線を引く」 */
     trsDot(pt[0], pt[1], Math.max(4, 6 * fx()), C.verm, a);
     var thN = ((th % 360) + 360) % 360;
     if (thN <= 180) {
@@ -763,10 +771,10 @@
     /* ラベル */
     var labX = narrow ? W * 0.72 : W * 0.62;
     var ly = H * (narrow ? 0.30 : 0.30);
-    trsLabel('斜め ＝ 半径 1', labX, ly, trsVal(), C.ink, a, W * 0.44, 700);
-    trsLabel('横（コサイン）', labX, ly + H * 0.055, trsVal(), TRS_BLUE, a, W * 0.44, 700);
-    trsLabel('高さ（サイン）', labX, ly + H * 0.11, trsVal(), C.verm, a, W * 0.44, 700);
-    var ca = trsCue(p, 0.7, 0.95);
+    trsLabel('斜め ＝ 半径 1', labX, ly, trsVal(), C.ink, a * trsCue(p, 0.32, 0.44), W * 0.44, 700); /* S2「直角三角形が隠れている」 */
+    trsLabel('横（コサイン）', labX, ly + H * 0.055, trsVal(), TRS_BLUE, a * trsCue(p, 0.36, 0.48), W * 0.44, 700);
+    trsLabel('高さ（サイン）', labX, ly + H * 0.11, trsVal(), C.verm, a * trsCue(p, 0.40, 0.52), W * 0.44, 700);
+    var ca = trsCue(p, 0.76, 0.92); /* S3後半「高さがピタッと計算できる」 */
     if (ca > 0.01) {
       trsCaption(['回る角度が分かれば、高さがピタッと計算できる'], a * ca);
     }
@@ -779,7 +787,7 @@
     var R = narrow ? Math.min(W * 0.20, H * 0.17) : Math.min(W * 0.13, H * 0.24);
     var cx = narrow ? W * 0.20 : W * 0.17;
     var cy = H * (narrow ? 0.40 : 0.48);
-    var frac = trsCue(p, 0.10, 0.92);
+    var frac = trsCue(p, 0.08, 0.62); /* S2の一巡の説明が終わる頃に波を描き切る */
     var th = 360 * frac;
     var pt = trsWheel(cx, cy, R, th, a, 331);
     trsDot(pt[0], pt[1], Math.max(3.6, 5.4 * fx()), C.verm, a);
@@ -804,7 +812,7 @@
     }
     trsDot(penX, penY, Math.max(3.4, 5 * fx()), C.verm, a);
     trsLabel('紙（時間の流れ）', (px0 + px1) / 2, py1 + H * 0.035, trsAs(), C.ink, a, (px1 - px0) * 0.95, 700);
-    var la = trsCue(p, 0.88, 1);
+    var la = trsCue(p, 0.76, 0.88); /* S5「三角形と波は同じ数学」の結論 */
     if (la > 0.01) {
       trsLabel('角度が回る（三角形） → 高さの記録（波）', W / 2, H * (narrow ? 0.82 : 0.86), trsVal(), C.verm, a * la, W * 0.92, 700);
     }
@@ -828,9 +836,10 @@
     S.trs4Step = step;
     S.trs4P = 0;
   }
-  function trs4Tick(step, ms) {
+  function trs4Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs4Step = step;
-    S.trs4P = clamp(ms / (T4_DUR[step] || 9500), 0, 1);
+    S.trs4P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T4_DUR[step] || 9500), 0, 1);
   }
 
   /* スピーカー（箱＋コーン） */
@@ -860,7 +869,9 @@
       var y0 = H * 0.24, gap = H * 0.155;
       for (i = 0; i < rows.length; i++) {
         var mid = y0 + i * gap;
-        var on = trsCue(p, i * 0.18, i * 0.18 + 0.2);
+        /* S3の波の提示（低い・小さい）からS4の対比（高い・大きい）の順に出す */
+        var rowSt = [0.44, 0.71, 0.52, 0.82][i];
+        var on = trsCue(p, rowSt, rowSt + 0.12);
         if (on <= 0.01) continue;
         var rpts = trsWavePts(x0, x1, mid, H * 0.042 * rows[i].amp / 0.55, function (u) {
           return trsSin(u, 1, rows[i].freq, ph * rows[i].freq);
@@ -869,7 +880,7 @@
         trsLabel(rows[i].lab, W * 0.115, mid - H * 0.035, trsAs(), rows[i].col, a * on, W * 0.21, 700);
       }
     } else {
-      trsSpeaker(W * 0.09, H * 0.50, H * 0.09, a);
+      trsSpeaker(W * 0.09, H * 0.50, H * 0.09, a * trsCue(p, 0.31, 0.44)); /* S2「身近なのが音です」 */
       var colX = [W * 0.20, W * 0.56], colW = W * 0.36;
       var rowY = [H * 0.34, H * 0.62];
       /* 左列：低い→高い（細かさ）、右列：小さい→大きい（山の高さ） */
@@ -879,7 +890,9 @@
       ];
       for (i = 0; i < defs.length; i++) {
         var d = defs[i];
-        var on = trsCue(p, i * 0.16, i * 0.16 + 0.2);
+        /* S3の波の提示（低い・小さい）からS4の対比（高い・大きい）の順に出す */
+        var rowSt = [0.44, 0.71, 0.52, 0.82][i];
+        var on = trsCue(p, rowSt, rowSt + 0.12);
         if (on <= 0.01) continue;
         var mx0 = colX[d.c], mx1 = mx0 + colW, mymid = rowY[d.r];
         var ppts = trsWavePts(mx0, mx1, mymid, H * 0.055 * d.row.amp / 0.55, function (u) {
@@ -888,8 +901,8 @@
         trsLine(ppts, d.row.col, a * on, trsLW(), 431 + i);
         trsLabel(d.row.lab, (mx0 + mx1) / 2, mymid - H * 0.055 * (d.row.amp / 0.55) - H * 0.02, trsVal(), d.row.col, a * on, colW * 0.9, 700);
       }
-      trsLabel('細かさがちがう', colX[0] + colW / 2, H * 0.78, trsNote(), C.ink, a * trsCue(p, 0.3, 0.6), colW * 0.95, 600);
-      trsLabel('山の高さがちがう', colX[1] + colW / 2, H * 0.78, trsNote(), C.ink, a * trsCue(p, 0.5, 0.8), colW * 0.95, 600);
+      trsLabel('細かさがちがう', colX[0] + colW / 2, H * 0.78, trsNote(), C.ink, a * trsCue(p, 0.78, 0.88) /* S4「高い音ほど細かく」 */, colW * 0.95, 600);
+      trsLabel('山の高さがちがう', colX[1] + colW / 2, H * 0.78, trsNote(), C.ink, a * trsCue(p, 0.88, 0.97) /* S4後半「大きな音ほど山が高く」 */, colW * 0.95, 600);
     }
   }
 
@@ -906,7 +919,7 @@
     trsLine([[cx, cy], ptB], TRS_BLUE, a, trsLW(), 442);
     trsDot(ptR[0], ptR[1], Math.max(4, 5.6 * fx()), C.verm, a);
     trsDot(ptB[0], ptB[1], Math.max(4, 5.6 * fx()), TRS_BLUE, a);
-    trsLabel('赤と青は真反対', cx, cy + R + H * 0.045, trsAs(), C.ink, a, W * 0.34, 700);
+    trsLabel('赤と青は真反対', cx, cy + R + H * 0.045, trsAs(), C.ink, a * trsCue(p, 0.38, 0.50), W * 0.34, 700); /* S4「180度ずれた位置」 */
     /* 右：赤波・青波・緑の直線 */
     var x0 = narrow ? W * 0.36 : W * 0.30;
     var x1 = W * 0.96;
@@ -916,15 +929,15 @@
     var yG = yB + (narrow ? H * 0.13 : H * 0.16);
     var f1 = function (u) { return Math.sin(TRS_TAU * 2 * u + th * TRS_DEG); };
     var f2 = function (u) { return -Math.sin(TRS_TAU * 2 * u + th * TRS_DEG); };
-    trsLine(trsWavePts(x0, x1, yR, amp, f1, 1), C.verm, a, trsLW(), 443);
-    trsLabel('騒音の波', x0 + W * 0.06, yR - amp - H * 0.018, trsAs(), C.verm, a, W * 0.3, 700);
-    trsLine(trsWavePts(x0, x1, yB, amp, f2, 1), TRS_BLUE, a, trsLW(), 444);
-    trsLabel('真逆の波', x0 + W * 0.06, yB - amp - H * 0.018, trsAs(), TRS_BLUE, a, W * 0.3, 700);
-    var ga = trsCue(p, 0.35, 0.65);
+    trsLine(trsWavePts(x0, x1, yR, amp, f1, 1), C.verm, a * trsCue(p, 0.06, 0.18), trsLW(), 443); /* S2「二つの音が同時に鳴ると」 */
+    trsLabel('騒音の波', x0 + W * 0.06, yR - amp - H * 0.018, trsAs(), C.verm, a * trsCue(p, 0.06, 0.18), W * 0.3, 700);
+    trsLine(trsWavePts(x0, x1, yB, amp, f2, 1), TRS_BLUE, a * trsCue(p, 0.20, 0.32), trsLW(), 444); /* S3「真逆にひっくり返した波」 */
+    trsLabel('真逆の波', x0 + W * 0.06, yB - amp - H * 0.018, trsAs(), TRS_BLUE, a * trsCue(p, 0.20, 0.32), W * 0.3, 700);
+    var ga = trsCue(p, 0.521, 0.63); /* S5「どこもかしこもゼロ」の山場 */
     trsLine([[x0, yG], [x1, yG]], TRS_GREEN, a * ga, Math.max(2, trsLW() * 1.5), 445);
     trsLabel('+1 ＋ (−1) ＝ 0', (x0 + x1) / 2, yG - H * 0.025, trsVal(), TRS_GREEN, a * ga, W * 0.5, 700);
     /* イヤホン＋締め */
-    var ea = trsCue(p, 0.6, 0.85);
+    var ea = trsCue(p, 0.74, 0.86); /* S7「ノイズキャンセリングイヤホンは」 */
     if (ea > 0.01) {
       var ey = narrow ? H * 0.80 : H * 0.82;
       trsEarphone(W * 0.16, ey - H * 0.02, narrow ? W * 0.045 : H * 0.045, a * ea);
@@ -995,9 +1008,10 @@
     S.trs5Step = step;
     S.trs5P = 0;
   }
-  function trs5Tick(step, ms) {
+  function trs5Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs5Step = step;
-    S.trs5P = clamp(ms / (T5_DUR[step] || 9500), 0, 1);
+    S.trs5P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T5_DUR[step] || 9500), 0, 1);
   }
 
   /* 豊かな波（基本＋2倍＋3倍） */
@@ -1022,7 +1036,7 @@
       var yTopN = H * 0.22;
       for (i = 0; i < 3; i++) {
         var midN = yTopN + i * H * 0.115;
-        var onN = trsCue(p, i * 0.12, i * 0.12 + 0.2);
+        var onN = trsCue(p, 0.59 + i * 0.10, 0.71 + i * 0.10); /* S3の波の列挙（低い→細かい→さらに細かい）に合わせる */
         if (onN <= 0.01) continue;
         trsLabel(labs[i], W * 0.20, midN - H * 0.028, trsAs(), cols[i], a * onN, W * 0.42, 700);
         var ptsN = trsWavePts(lx0 + W * 0.30, lx1, midN, H * 0.032, function (u) {
@@ -1030,7 +1044,7 @@
         }, 1);
         trsLine(ptsN, cols[i], a * onN, trsLW(), 511 + i);
       }
-      var ra = trsCue(p, 0.45, 0.8);
+      var ra = trsCue(p, 0.84, 0.94); /* S3後半「重ねていくと組み上がります」 */
       if (ra > 0.01) {
         var ySumN = H * 0.68;
         trsLabel('＋ 合体！', W / 2, H * 0.585, trsVal(), C.ink, a * ra, W * 0.4, 700);
@@ -1047,7 +1061,7 @@
     var yTop = H * 0.32;
     for (i = 0; i < 3; i++) {
       var mid = yTop + i * H * 0.16;
-      var on = trsCue(p, i * 0.12, i * 0.12 + 0.2);
+      var on = trsCue(p, 0.59 + i * 0.10, 0.71 + i * 0.10); /* S3の波の列挙（低い→細かい→さらに細かい）に合わせる */
       if (on <= 0.01) continue;
       trsLabel(labs2[i], (leftX0 + leftX1) / 2, mid - H * 0.055, trsAs(), cols2[i], a * on, (leftX1 - leftX0) * 0.98, 700);
       var pts = trsWavePts(leftX0, leftX1, mid, H * 0.045, function (u) {
@@ -1055,12 +1069,12 @@
       }, 1);
       trsLine(pts, cols2[i], a * on, trsLW(), 521 + i);
     }
-    var pa = trsCue(p, 0.42, 0.62);
+    var pa = trsCue(p, 0.84, 0.92); /* S3後半「重ねていくと組み上がります」 */
     if (pa > 0.01) {
       trsLabel('＋', W * 0.465, H * 0.50, trsTitle(), C.ink, a * pa, W * 0.12, 700);
       var rx0 = W * 0.53, rx1 = W * 0.96;
       var rmid = H * 0.50;
-      var sum = trsWavePts(rx0, rx1, rmid, H * 0.11, function (u) { return trsRich(u, ph); }, trsCue(p, 0.5, 0.95));
+      var sum = trsWavePts(rx0, rx1, rmid, H * 0.11, function (u) { return trsRich(u, ph); }, trsCue(p, 0.86, 0.98));
       trsLine(sum, C.verm, a * pa, Math.max(2, trsLW() * 1.5), 524);
       trsLabel('合体した豊かな波', (rx0 + rx1) / 2, rmid - H * 0.14, trsVal(), C.verm, a * pa, (rx1 - rx0) * 0.95, 700);
     }
@@ -1071,7 +1085,7 @@
     var narrow = W < 560;
     trsHeading('分解して聞こえない波を省く', a, H * 0.055);
     var ph = p * 360;
-    var cut = trsCue(p, 0.45, 0.8);
+    var cut = trsCue(p, 0.66, 0.84); /* S3「聞こえない細かすぎる波だけ省く」 */
     var heights = [1.0, 0.82, 0.64, 0.46, 0.32, 0.20, 0.10, 0.055];
     var i;
     if (narrow) {
@@ -1079,7 +1093,7 @@
       var yC = H * 0.26;
       trsLabel('複雑な音の波', W / 2, yC - H * 0.075, trsVal(), C.ink, a, W * 0.6, 700);
       trsLine(trsWavePts(W * 0.08, W * 0.92, yC, H * 0.04, function (u) { return trsRich(u, ph); }, 1), C.ink, a, trsLW(), 531);
-      trsLabel('フーリエ分解', W / 2, H * 0.335, trsAs(), C.ink, a * trsCue(p, 0.15, 0.4), W * 0.5, 700);
+      trsLabel('フーリエ分解', W / 2, H * 0.335, trsAs(), C.ink, a * trsCue(p, 0.28, 0.40) /* S1後半「分解できます」 */, W * 0.5, 700);
       /* 中：スペクトル */
       var sx0 = W * 0.10, sx1 = W * 0.90, sBase = H * 0.525, sH = H * 0.085;
       var bwN = (sx1 - sx0) / heights.length;
@@ -1097,11 +1111,11 @@
       trsLabel('低い音 〜 高い音', (sx0 + sx1) / 2, sBase - sH - H * 0.035, trsAs(), C.ink, a, (sx1 - sx0) * 0.9, 600);
       /* 下：復元波＋データ量 */
       var yR2 = H * 0.68;
-      trsLabel('復元された波（ほぼ同じ！）', W / 2, yR2 - H * 0.055, trsAs(), TRS_GREEN, a * trsCue(p, 0.55, 0.8), W * 0.8, 700);
+      trsLabel('復元された波（ほぼ同じ！）', W / 2, yR2 - H * 0.055, trsAs(), TRS_GREEN, a * trsCue(p, 0.84, 0.95) /* S3後半「聴き心地はそのまま」 */, W * 0.8, 700);
       var recN = trsWavePts(W * 0.08, W * 0.92, yR2, H * 0.035, function (u) { return trsRich(u, ph); }, 1);
-      trsLine(recN, TRS_GREEN, a * trsCue(p, 0.55, 0.8), trsLW(), 534);
+      trsLine(recN, TRS_GREEN, a * trsCue(p, 0.84, 0.95) /* S3後半「聴き心地はそのまま」 */, trsLW(), 534);
       var pctN = Math.round(100 - 90 * cut);
-      trsLabel('データ量 ' + pctN + '%', W / 2, H * 0.765, trsVal(), TRS_GREEN, a * trsCue(p, 0.5, 0.75), W * 0.6, 700);
+      trsLabel('データ量 ' + pctN + '%', W / 2, H * 0.765, trsVal(), TRS_GREEN, a * trsCue(p, 0.78, 0.90) /* S3後半「データ量をぐっと軽く」 */, W * 0.6, 700);
       trsBarH(W * 0.15, H * 0.785, W * 0.70, H * 0.022, pctN / 100, TRS_GREEN, a);
       return;
     }
@@ -1109,8 +1123,8 @@
     var lx0 = W * 0.05, lx1 = W * 0.30, lmid = H * 0.48;
     trsLabel('複雑な音の波', (lx0 + lx1) / 2, lmid - H * 0.115, trsVal(), C.ink, a, (lx1 - lx0) * 1.1, 700);
     trsLine(trsWavePts(lx0, lx1, lmid, H * 0.085, function (u) { return trsRich(u, ph); }, 1), C.ink, a, trsLW(), 541);
-    trsArrow(lx1 + W * 0.015, lmid, lx1 + W * 0.075, lmid, C.ink, a, 542);
-    trsLabel('分解', lx1 + W * 0.045, lmid - H * 0.045, trsAs(), C.ink, a, W * 0.14, 700);
+    trsArrow(lx1 + W * 0.015, lmid, lx1 + W * 0.075, lmid, C.ink, a * trsCue(p, 0.30, 0.42), 542); /* S1後半「分解できます」 */
+    trsLabel('分解', lx1 + W * 0.045, lmid - H * 0.045, trsAs(), C.ink, a * trsCue(p, 0.30, 0.42), W * 0.14, 700);
     /* 中央：周波数スペクトル */
     var sx0 = W * 0.41, sx1 = W * 0.68, sBase = H * 0.62, sH = H * 0.24;
     var bw = (sx1 - sx0) / heights.length;
@@ -1121,17 +1135,17 @@
       trsFillRect(sx0 + i * bw + 2, sBase - bh, bw - 4, bh, high ? C.light : C.ink, bA * 0.92);
     }
     trsLine([[sx0, sBase], [sx1, sBase]], C.ink, a, 1.4, 543);
-    trsLabel('周波数スペクトル', (sx0 + sx1) / 2, sBase - sH - H * 0.085, trsVal(), C.ink, a, (sx1 - sx0) * 1.15, 700);
+    trsLabel('周波数スペクトル', (sx0 + sx1) / 2, sBase - sH - H * 0.085, trsVal(), C.ink, a * trsCue(p, 0.39, 0.50), (sx1 - sx0) * 1.15, 700); /* S2「棒グラフに並べたものが周波数スペクトル」 */
     trsLabel('低い音', sx0 + bw * 1.2, sBase + H * 0.032, trsAs(), C.light, a, W * 0.18, 600);
     trsLabel('高い音', sx1 - bw * 1.2, sBase + H * 0.032, trsAs(), C.light, a, W * 0.18, 600);
     if (cut > 0.01) {
       trsBox(sx0 + 6 * bw - 3, sBase - sH - H * 0.02, bw * 2 + 6, sH + H * 0.045, C.verm, a * cut, 1.6, 544, [5, 3]);
       trsLabel('耳に聞こえない→カット！', sx0 + 7 * bw, sBase + H * 0.075, trsAs(), C.verm, a * cut, W * 0.34, 700);
     }
-    trsArrow(sx1 + W * 0.015, lmid, sx1 + W * 0.065, lmid, TRS_GREEN, a * trsCue(p, 0.4, 0.65), 545);
+    trsArrow(sx1 + W * 0.015, lmid, sx1 + W * 0.065, lmid, TRS_GREEN, a * trsCue(p, 0.80, 0.90), 545); /* カットの後の復元へ */
     /* 右：復元波＋データ量 100%→10% */
     var rx10 = W * 0.75, rx11 = W * 0.97;
-    var ra = trsCue(p, 0.55, 0.8);
+    var ra = trsCue(p, 0.84, 0.95); /* S3後半「聴き心地はそのまま」 */
     if (ra > 0.01) {
       trsLabel('復元された波', (rx10 + rx11) / 2, lmid - H * 0.115, trsVal(), TRS_GREEN, a * ra, (rx11 - rx10) * 1.1, 700);
       trsLine(trsWavePts(rx10, rx11, lmid, H * 0.085, function (u) { return trsRich(u, ph); }, 1), TRS_GREEN, a * ra, trsLW(), 546);
@@ -1161,9 +1175,10 @@
     S.trs6Step = step;
     S.trs6P = 0;
   }
-  function trs6Tick(step, ms) {
+  function trs6Tick(step, ms, p) {
+    /* 実音声の進行 p を優先し、無いときだけ ms 比率へフォールバックする */
     S.trs6Step = step;
-    S.trs6P = clamp(ms / (T6_DUR[step] || 9500), 0, 1);
+    S.trs6P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (T6_DUR[step] || 9500), 0, 1);
   }
 
   /* ミニ波カード */
@@ -1184,7 +1199,7 @@
     var ph = p * 540;
     var i;
     /* 上段：ミニ波カード ×3 */
-    var cardA = trsCue(p, 0.02, 0.3);
+    /* カードはS2の例示列挙に合わせて1枚ずつ出す（下記ループ内でCue指定） */
     var cards = [
       { t: '潮の満ち引き', f: 1.2, amp: 1, col: TRS_BLUE },
       { t: '季節の気温', f: 0.8, amp: 1, col: C.verm },
@@ -1194,13 +1209,13 @@
       var cwN = W * 0.28, gapN = W * 0.045;
       var xStartN = (W - (cwN * 3 + gapN * 2)) / 2;
       for (i = 0; i < 3; i++) {
-        trs6Card(xStartN + i * (cwN + gapN), H * 0.18, cwN, H * 0.16, cards[i].t, cards[i].f, cards[i].amp, cards[i].col, a * cardA, 611 + i * 3, ph);
+        trs6Card(xStartN + i * (cwN + gapN), H * 0.18, cwN, H * 0.16, cards[i].t, cards[i].f, cards[i].amp, cards[i].col, a * trsCue(p, 0.08 + i * 0.07, 0.20 + i * 0.07), 611 + i * 3, ph);
       }
     } else {
       var cw = W * 0.27;
       var xStart = (W - (cw * 3 + W * 0.03 * 2)) / 2;
       for (i = 0; i < 3; i++) {
-        trs6Card(xStart + i * (cw + W * 0.03), H * 0.20, cw, H * 0.20, cards[i].t, cards[i].f, cards[i].amp, cards[i].col, a * cardA, 611 + i * 3, ph);
+        trs6Card(xStart + i * (cw + W * 0.03), H * 0.20, cw, H * 0.20, cards[i].t, cards[i].f, cards[i].amp, cards[i].col, a * trsCue(p, 0.08 + i * 0.07, 0.20 + i * 0.07), 611 + i * 3, ph);
       }
     }
     /* 下段：1枚見取り図 ①→②→③ */
@@ -1215,7 +1230,7 @@
       var byN = H * 0.42, bhN2 = H * 0.115, gapYN = H * 0.045;
       for (i = 0; i < 3; i++) {
         var yyN = byN + i * (bhN2 + gapYN);
-        var aN = a * trsCue(p, 0.35 + i * 0.15, 0.5 + i * 0.15);
+        var aN = a * trsCue(p, 0.50 + i * 0.16, 0.63 + i * 0.16); /* S4の二つの世界からS5「回転でつなぐ」、S6の総括へ */
         if (aN <= 0.01) continue;
         trsBox(bxN, yyN, bwN2, bhN2, i === 1 ? C.verm : C.ink, aN, trsLW(), 621 + i);
         /* 狭幅は 1 行表記で詰まりを解消 */
@@ -1238,7 +1253,7 @@
       var by0 = H * 0.56;
       for (i = 0; i < 3; i++) {
         var xx = bx0 + i * (bw2 + W * 0.045);
-        var aB = a * trsCue(p, 0.35 + i * 0.15, 0.5 + i * 0.15);
+        var aB = a * trsCue(p, 0.50 + i * 0.16, 0.63 + i * 0.16); /* S4の二つの世界からS5「回転でつなぐ」、S6の総括へ */
         if (aB <= 0.01) continue;
         trsBox(xx, by0, bw2, bh2, i === 1 ? C.verm : C.ink, aB, trsLW(), 631 + i);
         var lines = boxes[i];
@@ -1343,98 +1358,98 @@
       id: 'trs1-hook', unit: 'trig_std', scene: 1, dur: 16000, voiceAt: 0.25,
       speech: '高い山のてっぺんまでの高さを測る「三角形」。そして、イヤホンが周りの騒音を消してくれる「音の波」。見た目も使い道もまるで別物に見えるこの二つが、じつはまったく同じ一つの数学、「三角関数」でできていると言われたら、ちょっと不思議じゃないでしょうか。',
       enter: function () { trs1Enter(0); },
-      tick: function (p, ms) { trs1Tick(0, ms); }
+      tick: function (p, ms) { trs1Tick(0, ms, p); }
     },
     {
       id: 'trs1-tree', unit: 'trig_std', scene: 1, dur: 22000, voiceAt: 0.25,
       speech: 'まずは一つ目、「三角形」のほうから見てみましょう。目の前に、高すぎてメジャーが届かない大きな木があるとします。登らずに高さを測るには、どうすればいいでしょう。木の根元から十メートル離れて立ち、てっぺんを見上げた角度を測ってみます。もし角度がちょうど四十五度なら、直角三角形の横と縦はぴったり同じ長さ。だから木に登らなくても、「高さも十メートルだ！」と一発で分かります。',
       enter: function () { trs1Enter(1); },
-      tick: function (p, ms) { trs1Tick(1, ms); }
+      tick: function (p, ms) { trs1Tick(1, ms, p); }
     },
     {
       id: 'trs1-ratio', unit: 'trig_std', scene: 1, dur: 26000, voiceAt: 0.25,
       speech: 'では、角度が四十五度ではなく、三十度や六十度のときはどうでしょう。じつは直角三角形には、「角度さえ同じなら、どんなに大きく拡大しても、小さく縮小しても、横と高さの比率が絶対に変わらない」というすごい性質があります。たとえば三十度の直角三角形なら、斜めに対して高さはいつもぴったり半分、〇・五倍。だから角度ごとの比率の早見表さえ作っておけば、距離と見上げる角度を測るだけで、登れない木でも遠い山の高さでも、計算でピタッと求められるんです。',
       enter: function () { trs1Enter(2); },
-      tick: function (p, ms) { trs1Tick(2, ms); }
+      tick: function (p, ms) { trs1Tick(2, ms, p); }
     },
     /* ---- Scene 2：ゲームの「斜めだけ速いバグ」を直す ---- */
     {
       id: 'trs2-bug', unit: 'trig_std', scene: 2, dur: 24000, voiceAt: 0.25,
       speech: 'この「角度から横と縦の割合を決める」仕組みは、みんなが遊ぶゲームの中でも毎秒使われています。キャラクターを動かすゲームを作るとき、右ボタンで右に一センチメートル、上ボタンで上に一センチメートル進むようにしたとしましょう。もし右と上を同時に押したらどうなるでしょう。右に一センチ、上に一センチ進むと、斜めの距離はルート二、つまり、およそ一・四センチメートル。つまりこのまま作ると、斜めに走ったときだけキャラクターがおよそ一・四倍も速くなってしまうんです。',
       enter: function () { trs2Enter(0); },
-      tick: function (p, ms) { trs2Tick(0, ms); }
+      tick: function (p, ms) { trs2Tick(0, ms, p); }
     },
     {
       id: 'trs2-split', unit: 'trig_std', scene: 2, dur: 24000, voiceAt: 0.25,
       speech: 'どの向きにスティックを倒しても、進む距離をいつもぴったり「一センチ」にそろえたい。ここでさっきの「角度から横と縦の比率を出すルール」が出番です。斜め四十五度なら、横は〇・七一センチ、縦も〇・七一センチ。真横なら横が一センチで縦はゼロ。こんなふうに、どんな角度でも斜めの長さがちょうど「一」になるように横と縦へちょうどよく分けてくれるルールに、数学では「コサイン」と「サイン」という名前がついています。',
       enter: function () { trs2Enter(1); },
-      tick: function (p, ms) { trs2Tick(1, ms); }
+      tick: function (p, ms) { trs2Tick(1, ms, p); }
     },
     {
       id: 'trs2-play', unit: 'trig_std', scene: 2, dur: 10000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'trs_ang',
       speech: 'キャラクターの向きをぐるっと回して、どの角度でも速さが「一」のまま、横と縦の進み方がどう入れ替わるか試してみましょう。',
       enter: function () { trs2Enter(2); },
-      tick: function (p, ms) { trs2Tick(2, ms); }
+      tick: function (p, ms) { trs2Tick(2, ms, p); }
     },
     /* ---- Scene 3：三角形が「波」に化ける瞬間 ---- */
     {
       id: 'trs3-wheel', unit: 'trig_std', scene: 3, dur: 20000, voiceAt: 0.25,
       speech: 'さて、最初の不思議な疑問に戻りましょう。山の高さを測る「三角形」と、音を消す「波」は、いったいどこでつながっているのでしょうか。答えは、遊園地の「観覧車」を思い浮かべると一発で分かります。観覧車のゴンドラが、真ん中の軸のまわりを一定の速さでぐるぐる回っています。いま、このゴンドラの「高さ」だけに注目してみてください。',
       enter: function () { trs3Enter(0); },
-      tick: function (p, ms) { trs3Tick(0, ms); }
+      tick: function (p, ms) { trs3Tick(0, ms, p); }
     },
     {
       id: 'trs3-hidden', unit: 'trig_std', scene: 3, dur: 20000, voiceAt: 0.25,
       speech: '観覧車の真ん中からゴンドラまで線を引いて、そこから真ん中の水平線へまっすぐ線を下ろしてみましょう。ほら、ぐるぐる回るゴンドラの中に、さっき見た「直角三角形」がずっと隠れているんです。つまり観覧車が何度回ったかが分かれば、さっきのルールで、その瞬間のゴンドラの高さがピタッと計算できてしまいます。',
       enter: function () { trs3Enter(1); },
-      tick: function (p, ms) { trs3Tick(1, ms); }
+      tick: function (p, ms) { trs3Tick(1, ms, p); }
     },
     {
       id: 'trs3-wave', unit: 'trig_std', scene: 3, dur: 28000, voiceAt: 0.25,
       speech: 'では、このゴンドラの真横に長い紙を置いて、紙をゆっくり左へ流しながら、ゴンドラの高さにペンで線を引き続けてみましょう。ゴンドラが一番上まで上がって、真ん中へ降りて、一番下まで潜って、また戻ってくる。すると紙の上には、きれいな上下の「波」がすーっと描き出されます。そう、円の上をぐるぐる回る動きを時間の流れに沿って並べると、そのまま「波」になるんです。だから「三角形」と「波」は、じつは観覧車の回転でつながった、まったく同じ一つの数学だったんです。',
       enter: function () { trs3Enter(2); },
-      tick: function (p, ms) { trs3Tick(2, ms); }
+      tick: function (p, ms) { trs3Tick(2, ms, p); }
     },
     /* ---- Scene 4：波がわかると、音を「消す」こともできる ---- */
     {
       id: 'trs4-sound', unit: 'trig_std', scene: 4, dur: 18000, voiceAt: 0.25,
       speech: '波を数字で表せるようになると、世の中でどんなすごいことができるでしょう。いちばん身近なのが「音」です。私たちが聞いている音の正体は、空気が細かくふるえて伝わる「波」。高い音ほど波が細かく、大きな音ほど波の山が高くなります。',
       enter: function () { trs4Enter(0); },
-      tick: function (p, ms) { trs4Tick(0, ms); }
+      tick: function (p, ms) { trs4Tick(0, ms, p); }
     },
     {
       id: 'trs4-cancel', unit: 'trig_std', scene: 4, dur: 28000, voiceAt: 0.25,
       speech: 'ここで面白いことが起きます。二つの音が同時に鳴ると、空気の波は単純に「足し算」で合わさります。では、電車のゴーッという騒音の波に対して、山と谷をちょうど真逆にひっくり返した波を重ねたらどうなるでしょう。観覧車で言えば、ゴンドラがちょうど反対側、百八十度ずれた位置にいる波です。プラスの山とマイナスの谷が足し合わされて、どこもかしこもゼロ。波が真っ平らになって、音がピタッと消えてしまうんです。ノイズキャンセリングイヤホンは、外の騒音をマイクで聞き取り、一瞬で真逆の波を計算してぶつけることで、うるさい音を消しているんです。',
       enter: function () { trs4Enter(1); },
-      tick: function (p, ms) { trs4Tick(1, ms); }
+      tick: function (p, ms) { trs4Tick(1, ms, p); }
     },
     {
       id: 'trs4-play', unit: 'trig_std', scene: 4, dur: 12000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'trs_phase',
       speech: '二つ目の波のズレを動かして、観覧車のちょうど反対側、百八十度ずれた瞬間に波が真っ平らになって音が消える様子を確かめてみましょう。',
       enter: function () { trs4Enter(2); },
-      tick: function (p, ms) { trs4Tick(2, ms); }
+      tick: function (p, ms) { trs4Tick(2, ms, p); }
     },
     /* ---- Scene 5：複雑な音を「単純な波」に分解する ---- */
     {
       id: 'trs5-synth', unit: 'trig_std', scene: 5, dur: 24000, voiceAt: 0.25,
       speech: '波を足し合わせる力は、音を消すだけではありません。ピアノやバイオリン、人の声のような複雑で豊かな音色も、じつは「高さや細かさのちがう単純な波」を何本も足し合わせたものでできているんです。ゆっくり揺れる低い波に、少し細かい波、さらに細かい波を重ねていくと、みるみる本物の楽器みたいな複雑な波が組み上がります。',
       enter: function () { trs5Enter(0); },
-      tick: function (p, ms) { trs5Tick(0, ms); }
+      tick: function (p, ms) { trs5Tick(0, ms, p); }
     },
     {
       id: 'trs5-mp3', unit: 'trig_std', scene: 5, dur: 28000, voiceAt: 0.25,
       speech: '複雑な波が単純な波の足し算でできているなら、逆にどんな複雑な音でも、「どの高さの波がどれくらい混ざっているか」と、単純な波ごとにバラバラに分解できます。これを棒グラフに並べたものが周波数スペクトル。スマホで音楽を軽くする MP3 などの圧縮技術は、この分解を使って「人の耳にはほとんど聞こえない細かすぎる波」だけをそっと省くことで、聴き心地はそのままにデータ量をぐっと軽くしているんです。',
       enter: function () { trs5Enter(1); },
-      tick: function (p, ms) { trs5Tick(1, ms); }
+      tick: function (p, ms) { trs5Tick(1, ms, p); }
     },
     /* ---- Scene 6：くり返す世界ぜんぶの言葉 ---- */
     {
       id: 'trs6-wrap', unit: 'trig_std', scene: 6, dur: 28000, voiceAt: 0.25,
       speech: '波は音だけではありません。海の潮の満ち引き、夏と冬の気温のうつり変わり、家庭のコンセントに届く電気、スマホの電波まで。ぐるぐる回ってくり返す自然や社会のリズムは、ぜんぶ観覧車から生まれる「波」の仲間です。登れない山の高さを測る「三角形」と、音や音楽、自然を操る「波」。一見バラバラに見える二つの世界を、「回転」という一本の線でつなぐこと。それが、三角関数が世の中のあちこちで活躍している理由なんです。',
       enter: function () { trs6Enter(0); },
-      tick: function (p, ms) { trs6Tick(0, ms); }
+      tick: function (p, ms) { trs6Tick(0, ms, p); }
     }
   ];
 
