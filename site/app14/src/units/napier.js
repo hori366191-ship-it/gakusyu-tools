@@ -20,14 +20,24 @@
     'np6-many': 29616, 'np6-close': 14904
   };
 
-  /* 各シーンの基準尺（tick の進み具合を ms から決める） */
+  /* 各シーンの基準尺（tick の進み具合を ms から決める）
+     実音声 p 同期後は同期 ms = p × ステップ dur になるため、NP_DUR は
+     各ステップの設計尺 dur に合わせ、npT* の P = ms / NP_DUR がちょうど p になるようにする
+     （体験ステップのエントリは描画で ms を使わないため従来値を保持） */
   var NP_DUR = [
-    [14300, 24100, 31100, 9600],
-    [27600, 17700],
-    [19100, 34700, 50400, 41200, 15900, 20200],
-    [53600, 15700, 10900, 11900],
-    [13900, 19100, 14000]
+    [12000, 17000, 18000, 9600],
+    [19000, 15000],
+    [12000, 16500, 44000, 36000, 15900, 14000],
+    [13000, 15500, 10900, 12100],
+    [13500, 17000, 14200]
   ];
+
+  /* 実音声同期用：tick の進捗 p (0..1) を設計尺 dur のミリ秒へ変換する。
+     音声が仮尺より長いステップでも、内部演出が実音声の長さへ厳密に伸縮して同期する。
+     p が無い経路では従来の生 ms へフォールバックする */
+  function npSyncMs(p, ms, dur) {
+    return (p != null && isFinite(p)) ? clamp(p, 0, 1) * dur : ms;
+  }
 
   var TAU = Math.PI * 2;
   var NP_E = Math.E;
@@ -500,8 +510,10 @@
       npNote(String(yts[i]), g.x0 - as * 0.7, py, a * 0.85, { align: 'right', maxWidth: Math.max(44, as * 2.4) });
     }
 
-    /* 天井線 e = 2.71828...（ラベルは棒の低い左上空きスペースへ配置し、右端の棒数値と重ならないようにする） */
-    var pCeil = easeOutCubic(npRamp(ms, 7600, 10800));
+    /* 天井線 e = 2.71828...（ラベルは棒の低い左上空きスペースへ配置し、右端の棒数値と重ならないようにする）
+       実発話では「2.37, 2.59, …と天井に落ち着く」(p≒0.47〜)・「これがネイピア数 e」(p≒0.88) なので、
+       棒が揃った後に天井線を引き終えるよう遅らせて先走りを防ぐ */
+    var pCeil = easeOutCubic(npRamp(ms, 10800, 14400));
     var ye = yOf(NP_E);
     if (pCeil > 0.01) {
       npDash(g.x0, ye, lerp(g.x0, g.x1, pCeil), ye, C.verm, a * 0.92, { width: Math.max(1.5, 1.8 * fx()), dash: [7, 5] });
@@ -515,7 +527,7 @@
     var bw = slot * 0.56;
     for (i = 0; i < ns.length; i++) {
       var val = npPowN(ns[i]);
-      var pBar = easeOutCubic(npRamp(ms, 800 + i * 1450, 2200 + i * 1450));
+      var pBar = easeOutCubic(npRamp(ms, 2500 + i * 1400, 3900 + i * 1400));
       var bx = g.x0 + slot * (i + 0.5) - bw / 2;
       var bh = (val / yMax) * gh * pBar;
       var isLast = i >= 4;
@@ -633,8 +645,10 @@
   function npDrawS2Bank(a, ms) {
     var b = npBox(), w = b.x1 - b.x0, h = b.y1 - b.y0;
     var as = npAxisFs(), num = npNumFs();
-    var pRow = npRamp(ms, 2200, 11500);
-    var pEq = easeOutCubic(npRamp(ms, 12000, 15500));
+    /* 実発話の列挙「年1回・半年ごと・毎月・毎秒…上限」(p≒0.16〜0.76) と
+       結論「同じ数式でつながって」(p≒0.76) に合わせ、行と数式チップを遅らせる */
+    var pRow = npRamp(ms, 3000, 14000);
+    var pEq = easeOutCubic(npRamp(ms, 13000, 16500));
 
     npHead(a, 'ドリンクと銀行の複利は、まったく同じ数式',
       '条件：元金1万円・年利100%を年 n 回に分けて複利計算');
@@ -843,8 +857,10 @@
   function npDrawS3Deriv(a, ms) {
     var b = npBox(), w = b.x1 - b.x0, h = b.y1 - b.y0;
     var as = npAxisFs(), num = npNumFs();
-    var pShow = easeOutCubic(npRamp(ms, 800, 5600));
-    var pMatch = easeOutCubic(npRamp(ms, 7000, 11500));
+    /* 実発話「2^x は傾き1.39と少し低く、3^x は3.3と少し急」(p≒0.28〜) と
+       「その間2.72に対して傾きも2.72と一致する唯一の数が e」(p≒0.58〜) に合わせる */
+    var pShow = easeOutCubic(npRamp(ms, 2500, 7500));
+    var pMatch = easeOutCubic(npRamp(ms, 9500, 14000));
 
     npHead(a, '「今の高さ」と「その場所の坂の急さ（傾き）」を比べる',
       '条件：x = 1 の地点で、グラフの高さと接線の傾き（増えるスピード）を測る');
@@ -916,18 +932,20 @@
     var u = clamp(S.np3P || 0, 0, 1);
 
     /* 音声進行（u = 0..1）に同期した段階：
-       0: 1/2日 → 1: 1/3 → 2: 1/4 → 3: 1/10 → 4: 1/100 → 5: 極限(dx, dy) → 6: 結論(dy/dx = y) */
-    var pTri = easeOutCubic(clamp((u - 0.14) / 0.10, 0, 1));
-    var pMorph = easeOutCubic(clamp((u - 0.42) / 0.24, 0, 1));
-    var isLimit = (u >= 0.63);
-    var pLimNote = easeOutCubic(clamp((u - 0.63) / 0.08, 0, 1));
-    var pConc = easeOutCubic(clamp((u - 0.76) / 0.10, 0, 1));
+       0: 1/2日 → 1: 1/3 → 2: 1/4 → 3: 1/10 → 4: 1/100 → 5: 極限(dx, dy) → 6: 結論(dy/dx = y)
+       実発話の区間：偶然でない・1/2日 (p≒0.17〜) → 1/3, 1/4ともっと細かく (p≒0.46〜)
+       → 極小の dy (p≒0.64) → 両辺を dx で割る (p≒0.76) → つまり傾き＝高さ (p≒0.88) */
+    var pTri = easeOutCubic(clamp((u - 0.18) / 0.10, 0, 1));
+    var pMorph = easeOutCubic(clamp((u - 0.45) / 0.20, 0, 1));
+    var isLimit = (u >= 0.64);
+    var pLimNote = easeOutCubic(clamp((u - 0.64) / 0.08, 0, 1));
+    var pConc = easeOutCubic(clamp((u - 0.80) / 0.08, 0, 1));
 
     var fracDen = 2;
-    if (u >= 0.59) fracDen = 100;
-    else if (u >= 0.54) fracDen = 10;
-    else if (u >= 0.49) fracDen = 4;
-    else if (u >= 0.44) fracDen = 3;
+    if (u >= 0.61) fracDen = 100;
+    else if (u >= 0.56) fracDen = 10;
+    else if (u >= 0.51) fracDen = 4;
+    else if (u >= 0.46) fracDen = 3;
 
     var lblDt = isLimit ? 'dx' : ('1/' + fracDen + ' 日');
     var lblDyGraph = isLimit ? 'dy = y × dx' : ('y × 1/' + fracDen);
@@ -1467,8 +1485,11 @@
   function npDrawS4Grow(a, ms) {
     var b = npBox(), w = b.x1 - b.x0, h = b.y1 - b.y0;
     var as = npAxisFs(), num = npNumFs();
-    var pCards = easeOutCubic(npRamp(ms, 1000, 6800));
-    var pCurve = easeOutCubic(npRamp(ms, 4200, 11800));
+    /* 実発話「速い細菌は数秒・ゆっくりな生物は数日・銀行は一年」(p≒0.11〜の列挙) に
+       カード点灯を合わせ、曲線側は「調整つまみ k」(p≒0.37)・「kが一なら…e倍」(p≒0.57)
+       ・k=1/2 の例 (p≒0.68頃) に合わせて遅らせる（従来はカードが遅れ気味だった） */
+    var pCards = easeOutCubic(npRamp(ms, 900, 4200));
+    var pCurve = easeOutCubic(npRamp(ms, 5200, 11200));
 
     npHead(a, '2.72倍になる速さは相手しだい：だから e^(kt)',
       '条件：k × 時間 t ＝ 1 のとき、ちょうど e ≒ 2.72 倍（k ＝ 速さの調整つまみ）');
@@ -1902,9 +1923,12 @@
   /* ================================================================== */
   /* Scene 6：汎用エンジン（6 / 5 / 24 / close）                         */
   /* ================================================================== */
-  var NP6_RECAP_T = [400, 2200, 4000, 5800, 7600, 9400];
+  /* 実発話の列挙区間に合わせた点灯時刻（設計尺 ms）：
+     recap は6項目の列挙 (p≒0.02〜0.68) が結論「どれも e が支えて」(p≒0.68) より前に終わるよう圧縮し、
+     kinds-2 の5つ目は発話開始 (p≒0.42) に合わせる */
+  var NP6_RECAP_T = [400, 2000, 3600, 5200, 6800, 8400];
   var NP6_K1_T = [3800, 8200, 12400];
-  var NP6_K2_T = [400, 5800];
+  var NP6_K2_T = [400, 4600];
   var NP6_EX_T = [
     3310, 4530, 5850, 6980, 8200, 9280, 10410, 11400, 12480, 14000, 15020, 16270,
     17330, 18340, 19370, 20530, 21650, 22700, 23990, 25050, 26050, 27150, 28140, 29120
@@ -2263,6 +2287,9 @@
   /* --- 結び：指数曲線・冷却・波が「e」の基準で結ばれる --- */
   function np6DrawClose(c, w, h, a, st) {
     var tan = st && st.tan != null ? st.tan : 1;
+    /* タグラインは結論の発話「増え続ける世界を読み解く静かなものさし」(p≒0.54〜、語句はp≒0.8頃) に
+       合わせて出すため、曲線・数字を描く tan とは分離し、同期 ms から決める */
+    var tagA = (st && st.ms != null && isFinite(st.ms)) ? clamp((st.ms - 8200) / 2300, 0, 1) : tan;
     var f = Math.max(0.8, Math.min(1.4, w / 1000));
     var cy = h * 0.50;
     var gx0 = w * 0.16, gx1 = w * 0.84;
@@ -2315,7 +2342,7 @@
     });
     text('増え続ける世界の、静かなものさし', w / 2, cy + gh * 0.72, {
       size: npAxisFs(), weight: 700,
-      color: C.ink, alpha: a * clamp(tan * 1.2, 0, 1), maxWidth: w * 0.90
+      color: C.ink, alpha: a * clamp(tagA * 1.2, 0, 1), maxWidth: w * 0.90
     });
   }
 
@@ -2467,19 +2494,19 @@
       id: 'np1-drink', scene: 1, dur: 12000, voiceAt: 0.3,
       speech: '一本飲んで二十四時間たつと、力が二倍になる不思議なパワードリンクを想像してみましょう。一本を一気に飲むと、二十四時間後の力は一たす一でちょうど二倍になります。',
       enter: function () { npE1(0); },
-      tick: function (p, ms) { npT1(0, ms); }
+      tick: function (p, ms) { npT1(0, npSyncMs(p, ms, 12000)); }
     },
     {
       id: 'np1-half', scene: 1, dur: 17000, voiceAt: 0.3,
       speech: 'では、これを半分ずつ、十二時間おきに二回に分けて飲んだらどうなるでしょう。最初の半分で、十二時間後に力は一・五倍。残りの半分で、次の十二時間後にはその一・五倍になるため、一・五かける一・五で二・二五倍になります。飲む量は同じ一本ぶんなのに、分けて飲むだけでお得になるんです。',
       enter: function () { npE1(1); },
-      tick: function (p, ms) { npT1(1, ms); }
+      tick: function (p, ms) { npT1(1, npSyncMs(p, ms, 17000)); }
     },
     {
       id: 'np1-split', scene: 1, dur: 18000, voiceAt: 0.3,
       speech: 'では、八時間おきに三回、一時間おきに二十四回、さらには点滴のように一秒おきに少しずつと、どんどん細かく分けて飲んだら、力は無限に増えるでしょうか。実はそうならず、二・三七、二・五九、二・七一七と増え方がだんだん緩やかになり、二・七一八二八という不思議な天井にピタリと落ち着きます。これがネイピア数 e です。',
       enter: function () { npE1(2); },
-      tick: function (p, ms) { npT1(2, ms); }
+      tick: function (p, ms) { npT1(2, npSyncMs(p, ms, 18000)); }
     },
     {
       id: 'np1-play', scene: 1, dur: 10000, voiceAt: 0.3,
@@ -2493,38 +2520,38 @@
       id: 'np2-bank', scene: 2, dur: 19000, voiceAt: 0.3,
       speech: 'この仕組みはお金の複利計算とまったく同じです。一万円を年利百パーセントの銀行に預けると、一年に一回なら二万円、半年ごと二回なら二・二五万円、毎月なら二・六一万円、毎日や毎秒と休みなく利息がつき続けても上限はおよそ二・七一八万円。パワードリンクも銀行の複利も、同じ数式でつながっているんです。',
       enter: function () { npE2(0); },
-      tick: function (p, ms) { npT2(0, ms); }
+      tick: function (p, ms) { npT2(0, npSyncMs(p, ms, 19000)); }
     },
     {
       id: 'np2-continuous', scene: 2, dur: 15000, voiceAt: 0.3,
       speech: '自然界の細菌やお金の成長は、年末にまとめて増えるのではなく、一瞬ごとに休みなく増え続けます。ネイピア数 e は、今の量に比例して一瞬も休まず増え続ける成長を表すための、自然界の標準のものさしなんです。',
       enter: function () { npE2(1); },
-      tick: function (p, ms) { npT2(1, ms); }
+      tick: function (p, ms) { npT2(1, npSyncMs(p, ms, 15000)); }
     },
     /* ---- Scene 3：ネイピア数 e 最大の武器：微分しても形が変わらない ---- */
     {
       id: 'np3-why', scene: 3, dur: 12000, voiceAt: 0.3,
       speech: 'でも、どうして科学やAIの公式は、わかりやすい二や十ではなく、二・七一八なんて中途半端な e を使うのでしょうか。ここで、微分の単元で学んだ「グラフの傾き」、つまり「その瞬間の増えるスピード」に注目してみましょう。',
       enter: function () { npE3(0); },
-      tick: function (p, ms) { npT3(0, ms); }
+      tick: function (p, ms) { npT3(0, npSyncMs(p, ms, 12000)); }
     },
     {
       id: 'np3-deriv', scene: 3, dur: 16500, voiceAt: 0.3,
       speech: 'たとえば x が一の場所で、「今の高さ」と「その場所の坂の急さ、つまり傾き」を比べてみます。二のx乗は高さ二に対して傾きが一・三九と少しゆるく、三のx乗は高さ三に対して傾きが三・三〇と少し急になります。ちょうどその間、高さ二・七二に対して傾きもちょうど二・七二と、どこで測っても高さと傾きが一ミリもズレずに一致する唯一の数が、e なんです。',
       enter: function () { npE3(1); },
-      tick: function (p, ms) { npT3(1, ms); }
+      tick: function (p, ms) { npT3(1, npSyncMs(p, ms, 16500)); }
     },
     {
       id: 'np3-bridge', scene: 3, dur: 44000, voiceAt: 0.3,
       speech: 'でも、なぜパワードリンクや複利から出てきた e が、ちょうど「高さイコール傾き」になるんでしょう。実は偶然ではありません。一日で今の力が百パーセント増えるドリンクを、半分飲んで、二分の一日、つまり十二時間だけ効かせると、y の増加量は「y かける二分の一」になりますよね。では、三分の一、四分の一と、もっともっと細かく分けて、ごく短い時間 dx だけ効かせるとどうなるでしょう。そのときの極小の y の増加量 dy は、「y かける dx」になります。ここで両辺を dx で割ってみると、dx ぶんの dy イコール y。つまり微分した傾きが、ちょうど今の高さ y と同じになるんです。',
       enter: function () { npE3(2); },
-      tick: function (p, ms) { npT3(2, ms); }
+      tick: function (p, ms) { npT3(2, npSyncMs(p, ms, 44000)); }
     },
     {
       id: 'np3-bridge2', scene: 3, dur: 36000, voiceAt: 0.3,
       speech: 'さて、今は一日の中で細かく分けていく話をしましたが、このように細かく点滴のように飲み続けていくと、一日後には e 倍のパワーになり、二日後にはさらにその e 倍、つまり e の二乗になります。x 日後には e の x 乗になるわけです。つまり、冒頭のパワードリンクの話が、ずーっと何日も続いた世界線が「y イコール e の x 乗」であり、それは今お話ししたように、微分した傾きが常に今の高さになる世界線の延長なんです。e の定義そのものが、y イコール e の x 乗の関数を表していたんですね。',
       enter: function () { npE3(3); },
-      tick: function (p, ms) { npT3(3, ms); }
+      tick: function (p, ms) { npT3(3, npSyncMs(p, ms, 36000)); }
     },
     {
       id: 'np3-play', scene: 3, dur: 11000, voiceAt: 0.3,
@@ -2537,20 +2564,20 @@
       id: 'np3-easy', scene: 3, dur: 14000, voiceAt: 0.3,
       speech: '自然界の増殖や冷却は、今の量に比例する速さで変化します。底が二や十だと微分のたびに余計な倍率がくっつきますが、e なら微分しても積分しても式の形がそのまま変わりません。だから科学や工学の方程式がいちばんシンプルに解けるんです。',
       enter: function () { npE3(5); },
-      tick: function (p, ms) { npT3(5, ms); }
+      tick: function (p, ms) { npT3(5, npSyncMs(p, ms, 14000)); }
     },
     /* ---- Scene 4：自然界の「増える・減る」をぜんぶ表す e ---- */
     {
       id: 'np4-grow', scene: 4, dur: 13000, voiceAt: 0.3,
       speech: '自然界では、今の量に比例して増え続ける現象がすべて e で表せます。ただ、成長が速い細菌なら数秒、ゆっくりな生物なら数日、さっきの銀行の複利は無限に細かく利息を分けても一年と、二・七二倍になるまでの時間は相手によって違いますよね。そこで増える速さの調整つまみ k を掛けた、e の kt 乗という形を使えば、どんな速さの成長もすべて同じ基準 e で表せるんです。たとえば、k が一なら時間が一増えるごとに e 倍、k が二分の一なら時間が二増えるごとに e 倍というように、成長の速さに合わせて調整できます。そう考えると、どんな生物の成長も、時間の刻みが違うだけで常に e 倍ずつ増えている、とみなすことができるんです。',
       enter: function () { npE4(0); },
-      tick: function (p, ms) { npT4(0, ms); }
+      tick: function (p, ms) { npT4(0, npSyncMs(p, ms, 13000)); }
     },
     {
       id: 'np4-cool', scene: 4, dur: 15500, voiceAt: 0.3,
       speech: '逆に、熱いコーヒーが部屋で冷めていく様子や、スマホの充電、体から薬が抜ける速さのように、目標との差が大きいほど速く変化する現象は、マイナスをつけた e のマイナス kt 乗のカーブになります。',
       enter: function () { npE4(1); },
-      tick: function (p, ms) { npT4(1, ms); }
+      tick: function (p, ms) { npT4(1, npSyncMs(p, ms, 15500)); }
     },
     {
       id: 'np4-play', scene: 4, dur: 11000, voiceAt: 0.3,
@@ -2563,57 +2590,57 @@
       id: 'np4-decay', scene: 4, dur: 12100, voiceAt: 0.3,
       speech: '同じ e のマイナス kt 乗の式は、遺跡の年代測定に使う炭素の減り方や、電子回路のコンデンサの充電カーブまで、まったく同じ形で計算できるんです。',
       enter: function () { npE4(3); },
-      tick: function (p, ms) { npT4(3, ms); }
+      tick: function (p, ms) { npT4(3, npSyncMs(p, ms, 12100)); }
     },
     /* ---- Scene 5：確率・AI・波までつながる e の広がり ---- */
     {
       id: 'np5-normal', scene: 5, dur: 13500, voiceAt: 0.3,
       speech: 'e の活躍は変化のグラフだけにとどまりません。テストの点数や身長のばらつきを表す釣鐘型の曲線、正規分布の式も、e のマイナス二乗でできています。',
       enter: function () { npE5(0); },
-      tick: function (p, ms) { npT5(0, ms); }
+      tick: function (p, ms) { npT5(0, npSyncMs(p, ms, 13500)); }
     },
     {
       id: 'np5-ai', scene: 5, dur: 17000, voiceAt: 0.3,
       speech: 'いま話題の画像認識AIや生成AIが、猫九十四パーセント、犬六パーセントのように候補の点数を合計百パーセントの確率へ変換する計算、ソフトマックス関数にも、必ず e のべき乗が使われています。点数の差をメリハリよく確率に変えてくれるからです。',
       enter: function () { npE5(1); },
-      tick: function (p, ms) { npT5(1, ms); }
+      tick: function (p, ms) { npT5(1, npSyncMs(p, ms, 17000)); }
     },
     {
       id: 'np5-euler', scene: 5, dur: 14200, voiceAt: 0.3,
       speech: 'さらに複素数の世界では、オイラーの公式によって、指数と三角関数の波や回転までが一本につながります。e は数学のあちこちを結ぶハブのような存在なんです。',
       enter: function () { npE5(2); },
-      tick: function (p, ms) { npT5(2, ms); }
+      tick: function (p, ms) { npT5(2, npSyncMs(p, ms, 14200)); }
     },
     /* ---- Scene 6：まとめ・5つの使い方・24事例図鑑 ---- */
     {
       id: 'np6-recap', scene: 6, dur: 13100, voiceAt: 0.3,
       speech: 'パワードリンク、銀行の複利、傾きの一致、コーヒーの冷却カーブ、正規分布、AIの確率計算。どれもネイピア数 e が支えていました。',
       enter: function () { np6Enter(0); },
-      tick: function (p, ms) { np6Tick(0, ms); }
+      tick: function (p, ms) { np6Tick(0, npSyncMs(p, ms, 13100)); }
     },
     {
       id: 'np6-kinds-1', scene: 6, dur: 17000, voiceAt: 0.3,
       speech: 'ネイピア数 e の使い方は、大きく五つあります。一つ目は、連続した成長や複利を測ること。二つ目は、微分や積分でも形を変えずに方程式を解くこと。三つ目は、冷却や減衰のカーブを表すこと。',
       enter: function () { np6Enter(1); },
-      tick: function (p, ms) { np6Tick(1, ms); }
+      tick: function (p, ms) { np6Tick(1, npSyncMs(p, ms, 17000)); }
     },
     {
       id: 'np6-kinds-2', scene: 6, dur: 10800, voiceAt: 0.3,
       speech: '四つ目は、データのばらつきを確率の山で描くこと。五つ目は、AIの確率判断や、波と回転を一本に結ぶことです。',
       enter: function () { np6Enter(2); },
-      tick: function (p, ms) { np6Tick(2, ms); }
+      tick: function (p, ms) { np6Tick(2, npSyncMs(p, ms, 10800)); }
     },
     {
       id: 'np6-many', scene: 6, dur: 30400, voiceAt: 0.3,
       speech: '連続して変化する場面なら、なんでも。連続複利、細菌増殖、感染推移、コーヒー冷却、薬の代謝、充電カーブ、放射崩壊、正規分布、AI確率計算、株価モデル、人口予測、音響減衰、バネ減衰、熱伝導、通信信号、機械学習、待ち行列、故障率予測、保険数理、化学反応、露光調整、オイラー式、交流回路、量子波。',
       enter: function () { np6Enter(3); },
-      tick: function (p, ms) { np6Tick(3, ms); }
+      tick: function (p, ms) { np6Tick(3, npSyncMs(p, ms, 30400)); }
     },
     {
       id: 'np6-close', scene: 6, dur: 13000, voiceAt: 0.5,
       speech: '二・七一八二八という一見ふしぎな数字は、実は自然が変化するときのいちばん素直な歩幅です。ネイピア数 e は、増え続ける世界を読み解く静かなものさしなんです。',
       enter: function () { np6Enter(4); },
-      tick: function (p, ms) { np6Tick(4, ms); }
+      tick: function (p, ms) { np6Tick(4, npSyncMs(p, ms, 13000)); }
     }
   ];
 

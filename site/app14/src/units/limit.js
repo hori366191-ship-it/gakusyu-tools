@@ -1645,8 +1645,8 @@
   /* ================================================================== */
   /* 点灯時刻は MP3 の無音区間を実測して同期（voiceAt 0.3s 加算済み） */
   var LM6_RECAP_T = [300, 2680, 4740, 6920, 8560, 10240];
-  var LM6_K1_T = [4460, 9620, 14800];
-  var LM6_K2_T = [300, 5800];
+  var LM6_K1_T = [3760, 8460, 12970];
+  var LM6_K2_T = [300, 4690];
   var LM6_EX_T = [
     4610, 5630, 6790, 7940, 9050, 10100, 11320, 12470, 13790, 15160, 16520, 17890,
     19410, 21180, 22570, 23730, 24970, 26530, 27950, 29410, 30550, 31950, 33150, 34630
@@ -2103,6 +2103,11 @@
   }
 
   /* --- Scene 1 --- */
+  /* 実音声同期：p が有効なら設計尺 dur へ写像し、無効なら生 ms へ戻す */
+  function lmSyncMs(p, ms, dur) {
+    return (p != null && isFinite(p)) ? clamp(p, 0, 1) * dur : ms;
+  }
+
   function lmEnterS1a() { lmEnter(1); lmS1(0); }
   function lmTickS1a(ms) {
     S.lm1Rect = clamp((ms - 600) / 1500, 0, 6);
@@ -2110,11 +2115,11 @@
   function lmEnterS1b() { lmEnter(1); lmS1(1); }
   function lmTickS1b(ms) {
     S.lm1Sum = clamp((ms - 700) / 780, 0, 8);
-    S.lm1Pill = clamp((ms - 7600) / 1100, 0, 1);
+    S.lm1Pill = clamp((ms - 6400) / 1100, 0, 1);
   }
   function lmEnterS1c() { lmEnter(1); lmS1(2); }
   function lmTickS1c(ms) {
-    S.lm1Div = clamp((ms - 600) / 6200, 0, 1);
+    S.lm1Div = clamp((ms - 500) / 8200, 0, 1);
   }
   function lmEnterS1g() { lmEnter(1); lmS1(4); }
   function lmTickS1g(ms) {
@@ -2122,13 +2127,13 @@
   }
   function lmEnterS1d() { lmEnter(1); lmS1(3); }
   function lmTickS1d(ms) {
-    S.lm1Zeno = clamp((ms - 700) / 1700, 0, 4);
+    S.lm1Zeno = clamp((ms - 400) / 3200, 0, 1) + clamp((ms - 4100) / 2400, 0, 2) + clamp((ms - 7000) / 1400, 0, 1);
   }
 
   /* --- Scene 2 --- */
   function lmEnterS2a() { lmEnter(2); lmS2(0); }
   function lmTickS2a(ms) {
-    S.lm2Arch = clamp((ms - 600) / 2500, 0, 3);
+    S.lm2Arch = clamp((ms - 1200) / 2200, 0, 3);
   }
   function lmEnterS2b() { lmEnter(2); lmS2(1); }
   function lmTickS2b(ms) {
@@ -2136,7 +2141,7 @@
   }
   function lmEnterS2c() { lmEnter(2); lmS2(2); }
   function lmTickS2c(ms) {
-    S.lm2Outer = clamp((ms - 600) / 5200, 0, 1);
+    S.lm2Outer = clamp((ms - 500) / 7200, 0, 1);
   }
   function lmEnterS2d() { lmEnter(2); lmS2(3); S.lmpN = clamp(Math.round(S.lmpN), 3, 60); }
   function lmTickS2d() { /* スライダーの値だけで決まる */ }
@@ -2148,13 +2153,13 @@
   }
   function lmEnterS3b() { lmEnter(3); lmS3(1); }
   function lmTickS3b(ms) {
-    S.lm3Day = clamp((ms - 500) / 430, 0, 14);
+    S.lm3Day = clamp((ms - 500) / 520, 0, 14);
   }
   function lmEnterS3c() { lmEnter(3); lmS3(2); S.lm3Day = 14; }
   function lmTickS3c() { S.lm3Day = 14; }
   function lmEnterS3d() { lmEnter(3); lmS3(3); }
   function lmTickS3d(ms) {
-    S.lm3Safe = clamp((ms - 600) / 5200, 0, 1);
+    S.lm3Safe = clamp((ms - 500) / 7600, 0, 1);
   }
 
   /* --- Scene 4 --- */
@@ -2166,27 +2171,27 @@
   function lmTickS4b() { /* スライダーの値だけで決まる */ }
   function lmEnterS4c() { lmEnter(4); lmS4(2); }
   function lmTickS4c(ms) {
-    S.lm4Nat = clamp((ms - 300) / 6000, 0, 1);
+    S.lm4Nat = clamp((ms - 3500) / 6500, 0, 1);
   }
   function lmEnterS4d() { lmEnter(4); lmS4(3); }
   function lmTickS4d(ms) {
-    S.lm4Area = clamp((ms - 600) / 6200, 0, 1);
+    S.lm4Area = clamp((ms - 500) / 8500, 0, 1);
   }
 
   /* --- Scene 5 --- */
   function lmEnterS5a() { lmEnter(5); lmS5(0); }
   function lmTickS5a(ms) {
-    S.lm5Euler = clamp((ms - 800) / 3600, 0, 4);
-    S.lm5EDef = clamp((ms - 15500) / 1800, 0, 1);
+    S.lm5Euler = clamp((ms - 300) / 2300, 0, 1) + clamp((ms - 3300) / 2300, 0, 1) + clamp((ms - 7100) / 2300, 0, 1) + clamp((ms - 9400) / 2300, 0, 1);
+    S.lm5EDef = clamp((ms - 12500) / 1800, 0, 1);
   }
   function lmEnterS5b() { lmEnter(5); lmS5(1); }
   function lmTickS5b(ms) {
-    S.lm5Dec = clamp((ms - 500) / 800, 0, 4);
-    S.lm5Eq = clamp((ms - 1500) / 700, 0, 4);
+    S.lm5Dec = clamp((ms - 400) / 900, 0, 1) + clamp((ms - 1500) / 900, 0, 1) + clamp((ms - 2700) / 900, 0, 1) + clamp((ms - 6000) / 1000, 0, 1);
+    S.lm5Eq = clamp((ms - 1200) / 800, 0, 1) + clamp((ms - 4500) / 800, 0, 1) + clamp((ms - 7500) / 900, 0, 1);
   }
   function lmEnterS5c() { lmEnter(5); lmS5(2); }
   function lmTickS5c(ms) {
-    S.lm5Calc = clamp((ms - 600) / 7200, 0, 1);
+    S.lm5Calc = clamp((ms - 500) / 9300, 0, 1);
   }
 
   /* --- Scene 6（汎用エンジン） --- */
@@ -2296,50 +2301,50 @@
       id: 'lm1-half', scene: 1, dur: 10800, voiceAt: 0.3,
       speech: '正方形の半分を塗ります。残りの半分を塗り、また残りの半分を塗る。これを永遠に続けたら、面積はどこまで増えるでしょう。',
       enter: lmEnterS1a,
-      tick: function (p, ms) { lmTickS1a(ms); }
+      tick: function (p, ms) { lmTickS1a(lmSyncMs(p, ms, 10800)); }
     },
     {
       id: 'lm1-converge', scene: 1, dur: 12100, voiceAt: 0.3,
       speech: '無限に足し続けても、元の枠を超えることはなく、限りなく一に近づきます。このように、ある数に近づく行き先を、極限と呼びます。',
       enter: lmEnterS1b,
-      tick: function (p, ms) { lmTickS1b(ms); }
+      tick: function (p, ms) { lmTickS1b(lmSyncMs(p, ms, 12100)); }
     },
     {
       id: 'lm1-geometric', scene: 1, dur: 10900, voiceAt: 0.3,
       speech: '1たす二分の一、四分の一、八分の一。半分ずつ足していく無限の和は、きっかり2に近づきます。',
       enter: lmEnterS1g,
-      tick: function (p, ms) { lmTickS1g(ms); }
+      tick: function (p, ms) { lmTickS1g(lmSyncMs(p, ms, 10900)); }
     },
     {
       id: 'lm1-diverge', scene: 1, dur: 10000, voiceAt: 0.3,
       speech: '逆に、毎回0.5ずつ同じ数を足し続けると、上限なく大きくなり続けます。これを発散と呼びます。近づくのか、あふれ出すのかを見極めるのが、極限の役割です。',
       enter: lmEnterS1c,
-      tick: function (p, ms) { lmTickS1c(ms); }
+      tick: function (p, ms) { lmTickS1c(lmSyncMs(p, ms, 10000)); }
     },
     {
       id: 'lm1-zeno', scene: 1, dur: 9100, voiceAt: 0.3,
       speech: '足の速いアキレスが先を歩く亀を追いかけても、亀のいた場所に着くころには亀も少し先へ進むため、『永遠に追いつけないのでは』という昔の謎があります。でもアキレスが亀の2倍の速さなら、進む距離はさっきと同じ1たす二分の一、四分の一となり、無限に区切っても合計は2。つまり距離2の地点で必ず追いつくんです。',
       enter: lmEnterS1d,
-      tick: function (p, ms) { lmTickS1d(ms); }
+      tick: function (p, ms) { lmTickS1d(lmSyncMs(p, ms, 9100)); }
     },
     /* ---- Scene 2：まっすぐな線で「丸」を測る ---- */
     {
       id: 'lm2-arch', scene: 2, dur: 9100, voiceAt: 0.3,
       speech: '曲がった円の長さを正確に測るのは大変です。そこで古代の数学者アルキメデスは、直径1の円の中にまっすぐな辺の正多角形を描き、その周りの長さで円周率を測りました。',
       enter: lmEnterS2a,
-      tick: function (p, ms) { lmTickS2a(ms); }
+      tick: function (p, ms) { lmTickS2a(lmSyncMs(p, ms, 9100)); }
     },
     {
       id: 'lm2-pi', scene: 2, dur: 9900, voiceAt: 0.3,
       speech: '辺の数を増やしていくと、角張った多角形はどんどん円に近づき、円周率、3.14の本当の姿が見えてきます。',
       enter: lmEnterS2b,
-      tick: function (p, ms) { lmTickS2b(ms); }
+      tick: function (p, ms) { lmTickS2b(lmSyncMs(p, ms, 9900)); }
     },
     {
       id: 'lm2-outer', scene: 2, dur: 8900, voiceAt: 0.3,
       speech: '外側から囲む正多角形と、内側から囲む正多角形で挟めば、円周率がどの範囲にあるか、はっきり分かります。',
       enter: lmEnterS2c,
-      tick: function (p, ms) { lmTickS2c(ms); }
+      tick: function (p, ms) { lmTickS2c(lmSyncMs(p, ms, 8900)); }
     },
     {
       id: 'lm2-play', scene: 2, dur: 7900, voiceAt: 0.3,
@@ -2353,13 +2358,13 @@
       id: 'lm3-med', scene: 3, dur: 8300, voiceAt: 0.3,
       speech: '毎日百ミリグラムの薬を飲むとしましょう。一日たつと体の外へ半分が出ていき、半分だけが残ります。',
       enter: lmEnterS3a,
-      tick: function (p, ms) { lmTickS3a(ms); }
+      tick: function (p, ms) { lmTickS3a(lmSyncMs(p, ms, 8300)); }
     },
     {
       id: 'lm3-limit', scene: 3, dur: 10700, voiceAt: 0.3,
       speech: '二百ミリグラムまで溜まると、一日でその半分、つまり百ミリグラムが抜けます。毎日飲む百ミリグラムとちょうどつり合うので、それ以上は増えないんです。',
       enter: lmEnterS3b,
-      tick: function (p, ms) { lmTickS3b(ms); }
+      tick: function (p, ms) { lmTickS3b(lmSyncMs(p, ms, 10700)); }
     },
     {
       id: 'lm3-play', scene: 3, dur: 5800, voiceAt: 0.3,
@@ -2372,14 +2377,14 @@
       id: 'lm3-safe', scene: 3, dur: 9300, voiceAt: 0.3,
       speech: '効き目があり、しかも副作用が出ない範囲に上限が収まるよう、お薬の量や飲む間隔は極限の計算で決められているんです。',
       enter: lmEnterS3d,
-      tick: function (p, ms) { lmTickS3d(ms); }
+      tick: function (p, ms) { lmTickS3d(lmSyncMs(p, ms, 9300)); }
     },
     /* ---- Scene 4：有限の中にひそむ無限（フラクタル） ---- */
     {
       id: 'lm4-koch', scene: 4, dur: 9900, voiceAt: 0.3,
       speech: '一本の線の真ん中を折り曲げて、小さな山を作ります。できた四本の線にも、同じ操作を何度も何度も繰り返してみましょう。',
       enter: lmEnterS4a,
-      tick: function (p, ms) { lmTickS4a(ms); }
+      tick: function (p, ms) { lmTickS4a(lmSyncMs(p, ms, 9900)); }
     },
     {
       id: 'lm4-play', scene: 4, dur: 5800, voiceAt: 0.3,
@@ -2392,63 +2397,63 @@
       id: 'lm4-nature', scene: 4, dur: 12100, voiceAt: 0.3,
       speech: '三本の線で正三角形にして繰り返すと、雪の結晶になります。一部を拡大しても同じ形が現れるフラクタルは、海岸線やブロッコリー、血管の枝分かれにも見られるんです。',
       enter: lmEnterS4c,
-      tick: function (p, ms) { lmTickS4c(ms); }
+      tick: function (p, ms) { lmTickS4c(lmSyncMs(p, ms, 12100)); }
     },
     {
       id: 'lm4-area', scene: 4, dur: 9900, voiceAt: 0.3,
       speech: '3等分した真ん中を2本の山に変えるため、線の長さは1回ごとに三分の四倍となり無限に伸び続けます。でも、元の三角形を囲む円の外へは絶対に飛び出さないので、囲む面積は一定の数に収まるんです。',
       enter: lmEnterS4d,
-      tick: function (p, ms) { lmTickS4d(ms); }
+      tick: function (p, ms) { lmTickS4d(lmSyncMs(p, ms, 9900)); }
     },
     /* ---- Scene 5：自然の定数 e と、微分・積分の土台 ---- */
     {
       id: 'lm5-euler', scene: 5, dur: 17300, voiceAt: 0.3,
       speech: '1円を預けて1年に1回、100パーセントの利息なら2円。半年ごとに50パーセントを2回なら、1.5かける1.5で2.25円。これを毎月、毎日、毎秒と限りなく細かくしても無限にはならず、2.718、ネイピア数と呼ばれる数に落ち着きます。自然の連続的な成長や微分積分の基準になる大切な定数なんです。',
       enter: lmEnterS5a,
-      tick: function (p, ms) { lmTickS5a(ms); }
+      tick: function (p, ms) { lmTickS5a(lmSyncMs(p, ms, 17300)); }
     },
     {
       id: 'lm5-decimal', scene: 5, dur: 9500, voiceAt: 0.3,
       speech: '極限を使うと、有名な疑問『0.999…と9が無限に続く数は、1より少し小さいのか、それとも1と同じなのか』もはっきりします。9をどこまでも足し続けると、1とのスキマは十分の一、百分の一、千分の一と限りなく0に縮まるため、行き先はきっかり1になるんです。',
       enter: lmEnterS5b,
-      tick: function (p, ms) { lmTickS5b(ms); }
+      tick: function (p, ms) { lmTickS5b(lmSyncMs(p, ms, 9500)); }
     },
     {
       id: 'lm5-calc', scene: 5, dur: 10700, voiceAt: 0.3,
       speech: 'さらに高校数学の主役である微分と積分も、極限が土台です。二点の間隔を限りなくゼロに縮めて一瞬の傾きを読むのが微分、細い長方形の幅を限りなくゼロに縮めて無限に足すのが積分なんです。',
       enter: lmEnterS5c,
-      tick: function (p, ms) { lmTickS5c(ms); }
+      tick: function (p, ms) { lmTickS5c(lmSyncMs(p, ms, 10700)); }
     },
     /* ---- Scene 6：無限の先を読み解く ---- */
     {
       id: 'lm6-recap', scene: 6, dur: 13500, voiceAt: 0.3,
       speech: '半分ずつの正方形、多角形と円周率、体内の薬の上限、雪のフラクタル、ネイピア数、微分積分の土台。どれも極限が支えていました。',
       enter: function () { lm6Enter(0); },
-      tick: function (p, ms) { lm6Tick(0, ms); }
+      tick: function (p, ms) { lm6Tick(0, lmSyncMs(p, ms, 13500)); }
     },
     {
       id: 'lm6-kinds-1', scene: 6, dur: 18800, voiceAt: 0.3,
       speech: '極限の使い方は、大きく五つあります。一つ目は、無限に続けた先の上限や収束値を知ること。二つ目は、単純な形を細かくして曲線や円を測ること。三つ目は、安全に落ち着くか暴走するかを見極めること。',
       enter: function () { lm6Enter(1); },
-      tick: function (p, ms) { lm6Tick(1, ms); }
+      tick: function (p, ms) { lm6Tick(1, lmSyncMs(p, ms, 18800)); }
     },
     {
       id: 'lm6-kinds-2', scene: 6, dur: 10900, voiceAt: 0.3,
       speech: '四つ目は、無限の繰り返しから複雑な自然の形をつくること。五つ目は、微分や積分という数学の道具を成り立たせる土台になることです。',
       enter: function () { lm6Enter(2); },
-      tick: function (p, ms) { lm6Tick(2, ms); }
+      tick: function (p, ms) { lm6Tick(2, lmSyncMs(p, ms, 10900)); }
     },
     {
       id: 'lm6-many', scene: 6, dur: 36600, voiceAt: 0.3,
       speech: '限りなく近づく先を読む場面なら、なんでも。円周率、薬の濃度、連続複利、ネイピア数、海岸線、雪の結晶、血管モデル、CG地形、通信の限界、回路の安定、制御の収束、音の残響。AI学習収束、物理の平衡、終端速度、熱のつり合い、人口の上限、電池の満充電、確率の収束、数値計算、橋の振動、微分の定義、積分の定義、誤差の検証。',
       enter: function () { lm6Enter(3); },
-      tick: function (p, ms) { lm6Tick(3, ms); }
+      tick: function (p, ms) { lm6Tick(3, lmSyncMs(p, ms, 36600)); }
     },
     {
       id: 'lm6-close', scene: 6, dur: 10900, voiceAt: 0.5,
       speech: '人間には数えきれない無限の先も、極限のレンズを通せばはっきり見える。数学が動く世界を正確に捉えるための、静かな土台です。',
       enter: function () { lm6Enter(4); },
-      tick: function (p, ms) { lm6Tick(4, ms); }
+      tick: function (p, ms) { lm6Tick(4, lmSyncMs(p, ms, 10900)); }
     }
   ];
 
