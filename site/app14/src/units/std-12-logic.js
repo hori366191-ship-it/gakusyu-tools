@@ -495,8 +495,8 @@
     var y0 = hb + H * 0.03, y1 = H * 0.96;
     var midY = (y0 + y1) / 2;
     var f = fx();
-    /* 点滅（前半パチパチ、後半は点灯で固定） */
-    var flick = (p < 0.42) ? (Math.floor(p * 14) % 2 === 0) : true;
+    /* 点滅（p<0.36までパチパチ、以降は点灯で固定） */
+    var flick = (p < 0.36) ? (Math.floor(p * 14) % 2 === 0) : true;
     var onA = a * lgsCue(p, 0.0, 0.08);
     /* 左：電球スイッチ */
     var sx = W * 0.155;
@@ -507,31 +507,37 @@
       lgsVal(), 700, flick ? C.verm : C.light, onA, 'center', W * 0.26);
     lgsTxt('電気のオン・オフ', sx, lampY + sR + lgsAs() * 1.15 + lgsAs() * 1.45,
       lgsAs(), 600, C.light, onA, 'center', W * 0.26);
-    /* 中央：魔法ブロック3つ */
+    /* 中央：魔法ブロック3つ（応用カードより後に、音声順で順次出現）。
+       左右の配線も対応する中央チップの出現 ca に連動させる */
     var words = ['かつ', 'または', 'でない'];
+    var wordCues = [[0.77, 0.81], [0.81, 0.85], [0.85, 0.89]];
     var mx = W * 0.465, mw = Math.min(W * 0.20, R * 0.30);
     var mh = Math.min((y1 - y0) * 0.18, W * 0.08);
     var i, cy3;
+    var cas = [0, 0, 0];
     for (i = 0; i < 3; i++) {
       cy3 = midY + (i - 1) * (mh * 1.38);
-      var ca = a * lgsCue(p, 0.12 + i * 0.13, 0.24 + i * 0.13);
+      var ca = a * lgsCue(p, wordCues[i][0], wordCues[i][1]);
+      cas[i] = ca;
       lgsWire([[sx + sR, lampY], [mx - mw / 2, cy3]], flick, ca * 0.85, 930 + i);
       lgsChip(mx, cy3, mw, mh, words[i], null, true, ca, 931 + i);
     }
-    /* 右：3つの応用カード */
-    var apps = ['通販検索', '安全判断', '1＋1＝2 計算'];
+    /* 右：3つの応用カード（中央の3ことばより先に、音声順で順次出現） */
+    var apps = ['通販検索', '1＋1＝2 計算', '安全判断'];
+    var appCues = [[0.39, 0.45], [0.48, 0.54], [0.56, 0.63]];
     var aw = Math.min(W * 0.26, R - (mx + mw / 2) - W * 0.035);
     aw = Math.max(aw, W * 0.17);
     var ax0 = R - aw, acx = ax0 + aw / 2;
     var ah = mh * 1.25;
     for (i = 0; i < 3; i++) {
       cy3 = midY + (i - 1) * (mh * 1.38);
-      var aa = a * lgsCue(p, 0.42 + i * 0.13, 0.54 + i * 0.13);
-      lgsWire([[mx + mw / 2, cy3], [ax0, cy3]], true, aa * 0.9, 950 + i);
+      var aa = a * lgsCue(p, appCues[i][0], appCues[i][1]);
+      /* 中央→右の配線は対応する中央チップの出現に連動（応用カードだけ先行中は未接続） */
+      lgsWire([[mx + mw / 2, cy3], [ax0, cy3]], true, cas[i] * 0.9, 950 + i);
       lgsChip(acx, cy3, aw, ah, apps[i], null, i === 0, aa, 951 + i);
     }
     lgsTxt('たった3つのことば「論理」', W * 0.5, y1 - lgsNote() * 0.4,
-      lgsNote(), 700, C.ink, a * lgsCue(p, 0.72, 0.95), 'center', R * 0.9);
+      lgsNote(), 700, C.ink, a * lgsCue(p, 0.89, 0.95), 'center', R * 0.9);
     void f;
   }
 
@@ -540,7 +546,9 @@
     var R = lgsRight();
     var y0 = hb + H * 0.05, y1 = H * 0.97;
     var availH = Math.max(10, y1 - y0);
-    var phase = (p < 0.36) ? 0 : (p < 0.68 ? 1 : 2);
+    /* 実音声ポーズ時刻に合わせたフェーズ切替（0.33未満は導入フェーズ） */
+    var intro = (p < 0.33);
+    var phase = intro ? 0 : ((p < 0.53) ? 0 : (p < 0.68 ? 1 : 2));
     var keys = ['AB', 'AUB', 'notA'];
     var names = ['A かつ B', 'A または B', 'A でない'];
     var hits = [24, 74, 48];
@@ -548,28 +556,43 @@
     var cx = W * 0.285;
     var r = Math.min(W * 0.125, availH * 0.30);
     var g = lgsVennGeo(cx, y0 + availH * 0.54, r);
-    /* フェーズ切替直後の短いクロスフェード */
-    var localP = (phase === 0) ? p / 0.36 : (phase === 1 ? (p - 0.36) / 0.32 : (p - 0.68) / 0.32);
+    /* フェーズ切替直後の短いクロスフェード（区間長 0.20 / 0.15 / 0.32 で計算） */
+    var localP = intro ? 0 : (phase === 0 ? (p - 0.33) / 0.20
+      : (phase === 1 ? (p - 0.53) / 0.15 : (p - 0.68) / 0.32));
     var fade = lgsCue(localP, 0.0, 0.18);
-    lgsVennFill(keys[phase], g, a * (0.55 + 0.45 * fade), true);
-    lgsVennBase(g, a, 'A：送料無料', 'B：評価4以上', 21);
-    lgsTxt(names[phase], cx, g.cy - r - lgsAs() * 2.1, lgsVal(), 700, C.verm,
-      a * fade, 'center', W * 0.5);
-    /* 右パネル：件数と3条件の凡例 */
+    if (intro) {
+      /* 導入：A円・B円だけを音声順に登場させ、塗りつぶしはまだしない */
+      var aA = a * lgsCue(p, 0.13, 0.21), aB = a * lgsCue(p, 0.21, 0.29);
+      lgsCircle(g.cxA, g.cy, g.r, aA, 21);
+      lgsCircle(g.cxB, g.cy, g.r, aB, 31);
+      lgsTxt('A：送料無料', g.cxA - g.r * 0.38, g.cy - g.r - lgsAs() * 0.85,
+        lgsAs(), 700, C.indigo, aA, 'center', g.r * 1.75);
+      lgsTxt('B：評価4以上', g.cxB + g.r * 0.38, g.cy - g.r - lgsAs() * 0.85,
+        lgsAs(), 700, C.verm, aB, 'center', g.r * 1.75);
+      lgsTxt('2つの条件を重ねる', cx, g.cy - r - lgsAs() * 2.1, lgsVal(), 700, C.verm,
+        a * lgsCue(p, 0.02, 0.10), 'center', W * 0.5);
+    } else {
+      lgsVennFill(keys[phase], g, a * (0.55 + 0.45 * fade), true);
+      lgsVennBase(g, a, 'A：送料無料', 'B：評価4以上', 21);
+      lgsTxt(names[phase], cx, g.cy - r - lgsAs() * 2.1, lgsVal(), 700, C.verm,
+        a * fade, 'center', W * 0.5);
+    }
+    /* 右パネル：件数と3条件の凡例（導入中は「— 件」で3条件すべてグレー） */
     var px = W * 0.525, pw = R - px;
     var ph = availH * 0.78, py = y0 + availH * 0.06;
     lgsFrame(px, py, pw, ph, a, 'rgba(34,34,34,.24)', 961);
     lgsTxt('ヒット商品（100件中）', px + pw / 2, py + ph * 0.14, lgsAs(), 700, C.light, a, 'center', pw * 0.94);
-    lgsTxt(hits[phase] + ' 件', px + pw / 2, py + ph * 0.34, lgsTitle(), 700, C.verm,
-      a * fade, 'center', pw * 0.92);
-    lgsTxt(notes[phase], px + pw / 2, py + ph * 0.52, lgsAs(), 600, C.ink, a, 'center', pw * 0.9);
+    lgsTxt(intro ? '— 件' : (hits[phase] + ' 件'), px + pw / 2, py + ph * 0.34, lgsTitle(), 700, C.verm,
+      intro ? a : a * fade, 'center', pw * 0.92);
+    lgsTxt(intro ? '条件で絞り込もう' : notes[phase], px + pw / 2, py + ph * 0.52, lgsAs(), 600, C.ink, a, 'center', pw * 0.9);
     var i, ry;
     for (i = 0; i < 3; i++) {
+      var act = (!intro && i === phase);
       ry = py + ph * 0.68 + i * ph * 0.11;
-      lgsDot(px + pw * 0.14, ry, Math.max(2, 3 * fx()), i === phase ? C.verm : C.light,
-        a * (i === phase ? 1 : 0.55));
-      lgsTxt(names[i], px + pw * 0.22, ry, lgsAs(), i === phase ? 700 : 600,
-        i === phase ? C.verm : C.light, a, 'left', pw * 0.72);
+      lgsDot(px + pw * 0.14, ry, Math.max(2, 3 * fx()), act ? C.verm : C.light,
+        a * (act ? 1 : 0.55));
+      lgsTxt(names[i], px + pw * 0.22, ry, lgsAs(), act ? 700 : 600,
+        act ? C.verm : C.light, a, 'left', pw * 0.72);
     }
   }
 
@@ -643,13 +666,15 @@
     var bigR = Math.min(W * 0.145, availH * 0.34);
     var inR = bigR * 0.54;
     var ix = cx + bigR * 0.16, iy = cy + bigR * 0.10;
-    lgsCircle(cx, cy, bigR, a, 41, C.indigo);
-    lgsCircle(ix, iy, inR, a, 42, C.verm);
-    lgsTxt('偶数（2, 4, 6, 8…）', cx, cy - bigR - lgsAs() * 0.95, lgsAs(), 700, C.indigo, a, 'center', W * 0.5);
+    /* 外円・内円とラベルは 0.00〜0.12 で表示 */
+    var circA = a * lgsCue(p, 0.00, 0.12);
+    lgsCircle(cx, cy, bigR, circA, 41, C.indigo);
+    lgsCircle(ix, iy, inR, circA, 42, C.verm);
+    lgsTxt('偶数（2, 4, 6, 8…）', cx, cy - bigR - lgsAs() * 0.95, lgsAs(), 700, C.indigo, circA, 'center', W * 0.5);
     if (W < 560) {
-      lgsTxt('4の倍数', ix, iy + inR * 0.22, lgsAs(), 700, C.verm, a, 'center', inR * 1.6);
+      lgsTxt('4の倍数', ix, iy + inR * 0.22, lgsAs(), 700, C.verm, circA, 'center', inR * 1.6);
     } else {
-      lgsTxt('4の倍数（4, 8, 12…）', ix, iy + inR * 0.35, lgsAs(), 700, C.verm, a, 'center', inR * 2.2);
+      lgsTxt('4の倍数（4, 8, 12…）', ix, iy + inR * 0.35, lgsAs(), 700, C.verm, circA, 'center', inR * 2.2);
     }
     /* 数の配置：偶数だけのゾーン（左側）と内側 */
     var spots = (W < 560) ? [
@@ -667,15 +692,21 @@
       { n: '8', x: ix + inR * 0.35, y: iy + inR * 0.05, hot: 0 },
       { n: '12', x: ix, y: iy + inR * 0.75, hot: 0 }
     ];
-    var i, sp, hotA;
+    var i, sp, hotA, numA;
+    /* 数字は 0.29〜0.38 で登場（6も最初は通常の墨色）。
+       6の赤強調＋波紋＋★は 0.39〜0.46 で開始する */
+    numA = a * lgsCue(p, 0.29, 0.38);
     for (i = 0; i < spots.length; i++) {
       sp = spots[i];
-      hotA = sp.hot ? a * lgsCue(p, 0.10, 0.22) : a;
-      lgsTxt(sp.n, sp.x, sp.y, sp.hot ? lgsTitle() : lgsVal(), 700,
-        sp.hot ? C.verm : C.ink, hotA, 'center', bigR * 0.6);
+      hotA = sp.hot ? a * lgsCue(p, 0.39, 0.46) : 0;
+      /* 6は二重描画せず1回だけ描く（強調前は墨・通常サイズ、強調後は赤・大サイズ） */
+      var hotOn = !!(sp.hot && hotA >= 0.5);
+      lgsTxt(sp.n, sp.x, sp.y, hotOn ? lgsTitle() : lgsVal(), 700,
+        hotOn ? C.verm : C.ink, numA, 'center', bigR * 0.6);
       if (sp.hot) {
+        /* 波紋・★は強調フェーズに同期 */
         var frac = (p * 2.4) % 1;
-        lgsCircle(sp.x, sp.y, Math.max(2, bigR * (0.16 + frac * 0.22)), a * hotA * (1 - frac), 43, C.verm);
+        lgsCircle(sp.x, sp.y, Math.max(2, bigR * (0.16 + frac * 0.22)), hotA * (1 - frac), 43, C.verm);
         lgsTxt('★', sp.x + bigR * 0.28, sp.y - bigR * 0.30, lgsVal(), 700, C.verm, hotA, 'center', bigR * 0.4);
       }
     }
@@ -683,17 +714,19 @@
     var px = W * 0.535, pw = R - px;
     var cw2 = pw, ch2 = availH * 0.34;
     var yA = y0 + availH * 0.08, yB = y0 + availH * 0.52;
-    var aA = a * lgsCue(p, 0.18, 0.32), aB = a * lgsCue(p, 0.52, 0.68);
+    /* 上カード：枠＋問題文は 0.15〜0.24 で先に提示し、答えは 0.52〜0.60 で表示 */
+    var aA = a * lgsCue(p, 0.15, 0.24), aAns = a * lgsCue(p, 0.52, 0.60);
+    var aB = a * lgsCue(p, 0.73, 0.82);
     lgsFrame(px, yA, cw2, ch2, aA, C.verm, 51);
     lgsTxt('偶数 → 必ず4の倍数？', px + cw2 / 2, yA + ch2 * 0.22, lgsAs(), 700, C.ink, aA, 'center', cw2 * 0.92);
-    lgsTxt('✕ ウソ！', px + cw2 / 2, yA + ch2 * 0.52, lgsTitle(), 700, C.verm, aA, 'center', cw2 * 0.9);
-    lgsTxt('★ 反例 6 → ウソ！', px + cw2 / 2, yA + ch2 * 0.82, lgsAs(), 700, C.verm, aA, 'center', cw2 * 0.92);
+    lgsTxt('✕ ウソ！', px + cw2 / 2, yA + ch2 * 0.52, lgsTitle(), 700, C.verm, aAns, 'center', cw2 * 0.9);
+    lgsTxt('★ 反例 6 → ウソ！', px + cw2 / 2, yA + ch2 * 0.82, lgsAs(), 700, C.verm, aAns, 'center', cw2 * 0.92);
     lgsFrame(px, yB, cw2, ch2, aB, C.indigo, 52);
     lgsTxt('4の倍数 → 必ず偶数？', px + cw2 / 2, yB + ch2 * 0.22, lgsAs(), 700, C.ink, aB, 'center', cw2 * 0.92);
     lgsTxt('◯ 本当！', px + cw2 / 2, yB + ch2 * 0.52, lgsTitle(), 700, C.indigo, aB, 'center', cw2 * 0.9);
     lgsTxt('すっぽり入る → 100%', px + cw2 / 2, yB + ch2 * 0.82, lgsAs(), 700, C.indigo, aB, 'center', cw2 * 0.92);
-    /* 内→外の矢印（後半） */
-    var aArr = a * lgsCue(p, 0.60, 0.78);
+    /* 内→外の矢印（下カード全体と同時の 0.73〜0.82 で表示） */
+    var aArr = aB;
     lgsArrow(ix + inR * 0.55, iy - inR * 0.55, cx + bigR * 0.78, cy - bigR * 0.62, C.indigo, aArr, 55);
   }
 
@@ -705,22 +738,26 @@
     /* 左パネル：長方形の中に正方形 */
     var lx = W * 0.015, lw = W * 0.465;
     var ly = y0, lh = availH * 0.88;
-    lgsFrame(lx, ly, lw, lh, a, 'rgba(34,34,34,.24)', 61);
-    lgsTxt('長方形', lx + lw * 0.50, ly + lh * 0.10, lgsAs(), 700, C.indigo, a, 'center', lw * 0.8);
+    /* 左パネルの枠＋「長方形」＋「正方形」は 0.00〜0.14 で表示 */
+    var aLeft0 = a * lgsCue(p, 0.00, 0.14);
+    lgsFrame(lx, ly, lw, lh, aLeft0, 'rgba(34,34,34,.24)', 61);
+    lgsTxt('長方形', lx + lw * 0.50, ly + lh * 0.10, lgsAs(), 700, C.indigo, aLeft0, 'center', lw * 0.8);
     var sqS = Math.min(lw * 0.28, lh * 0.28);
     var sqX = lx + lw * 0.10, sqY = ly + lh * 0.20;
-    lgsFrame(sqX, sqY, sqS, sqS, a, C.verm, 62);
-    lgsTxt('正方形', sqX + sqS / 2, sqY + sqS * 0.55, lgsAs(), 700, C.verm, a, 'center', sqS * 0.9);
+    lgsFrame(sqX, sqY, sqS, sqS, aLeft0, C.verm, 62);
+    lgsTxt('正方形', sqX + sqS / 2, sqY + sqS * 0.55, lgsAs(), 700, C.verm, aLeft0, 'center', sqS * 0.9);
     /* 横長長方形（反例）：正方形の右に明確に離して置く */
     var exX = sqX + sqS + lw * 0.08;
     var exW = Math.max(20, Math.min(lw * 0.40, lx + lw * 0.94 - exX));
     var exH = sqS * 0.52;
     var exY = sqY + (sqS - exH) / 2;
-    lgsFrame(exX, exY, exW, exH, a * lgsCue(p, 0.38, 0.52), C.verm, 63);
+    /* 横長長方形＋下部注記は 0.44〜0.51 で表示 */
+    var aEx = a * lgsCue(p, 0.44, 0.51);
+    lgsFrame(exX, exY, exW, exH, aEx, C.verm, 63);
     lgsTxt('横長', exX + exW / 2, exY + exH * 0.55, lgsAs(), 700, C.verm,
-      a * lgsCue(p, 0.38, 0.52), 'center', exW * 0.9);
+      aEx, 'center', exW * 0.9);
     /* 判定行：左に色付きマーク、中央に矢印、右横に1行テキスト */
-    var a1 = a * lgsCue(p, 0.08, 0.22), a2 = a * lgsCue(p, 0.44, 0.60);
+    var a1 = a * lgsCue(p, 0.17, 0.25), a2 = a * lgsCue(p, 0.32, 0.40);
     var ay1 = ly + lh * 0.62, ay2 = ly + lh * 0.80;
     lgsTxt('◯', lx + lw * 0.10, ay1, lgsVal(), 700, C.indigo, a1, 'center', lw * 0.12);
     lgsArrow(lx + lw * 0.18, ay1, lx + lw * 0.44, ay1, C.indigo, a1, 65);
@@ -728,13 +765,14 @@
     lgsTxt('✕', lx + lw * 0.10, ay2, lgsVal(), 700, C.verm, a2, 'center', lw * 0.12);
     lgsArrow(lx + lw * 0.44, ay2, lx + lw * 0.18, ay2, C.verm, a2, 67);
     lgsTxt('長方形 → 正方形 ウソ！', lx + lw * 0.48, ay2, lgsAs(), 700, C.verm, a2, 'left', lw * 0.50);
-    lgsTxt('横長の長方形が反例', lx + lw * 0.50, ay2 + lgsAs() * 1.35, lgsAs(), 600, C.verm, a2, 'center', lw * 0.95);
+    lgsTxt('横長の長方形が反例', lx + lw * 0.50, ay2 + lgsAs() * 1.35, lgsAs(), 600, C.verm, aEx, 'center', lw * 0.95);
     /* 右パネル：広告カード */
     var rx = W * 0.52, rw = R - rx;
     var ry = ly, rh = lh;
-    lgsFrame(rx, ry, rw, rh, a, 'rgba(34,34,34,.24)', 71);
-    lgsTxt('広告のワナ', rx + rw / 2, ry + rh * 0.10, lgsVal(), 700, C.ink, a, 'center', rw * 0.9);
-    var aR1 = a * lgsCue(p, 0.20, 0.34), aR2 = a * lgsCue(p, 0.58, 0.74);
+    /* 右パネルの枠＋「広告のワナ」＋上段は 0.54〜0.63 で表示（正方形の話の最中に出さない） */
+    var aR1 = a * lgsCue(p, 0.54, 0.63), aR2 = a * lgsCue(p, 0.74, 0.82);
+    lgsFrame(rx, ry, rw, rh, aR1, 'rgba(34,34,34,.24)', 71);
+    lgsTxt('広告のワナ', rx + rw / 2, ry + rh * 0.10, lgsVal(), 700, C.ink, aR1, 'center', rw * 0.9);
     var rowY1 = ry + rh * 0.26, rowY2 = ry + rh * 0.68;
     lgsTxt('満点者 → この問題集', rx + rw / 2, rowY1, lgsAs(), 700, C.ink, aR1, 'center', rw * 0.94);
     lgsTxt('（仮に本当でも）', rx + rw / 2, rowY1 + lgsAs() * 1.5, lgsAs(), 600, C.light, aR1, 'center', rw * 0.9);
@@ -754,20 +792,25 @@
     var r = Math.min(W * 0.082, availH * 0.26);
     var gL = lgsVennGeo(W * 0.225, cy, r);
     var gR = lgsVennGeo(W * 0.775, cy, r);
-    var aLeft = a * (0.45 + 0.55 * lgsCue(p, 0.05, 0.25)) * (p > 0.62 ? 0.65 : 1);
-    var aRight = a * lgsCue(p, 0.58, 0.80);
+    /* 左ベン図：0.00〜0.16で枠表示、0.16〜0.28で塗り・ラベル強調。p>0.64で少し薄くして右へ視線を移す */
+    var thinL = (p > 0.64) ? 0.65 : 1;
+    var aLeftFrame = a * lgsCue(p, 0.00, 0.16) * thinL;
+    var aLeft = a * lgsCue(p, 0.16, 0.28) * thinL;
+    /* 右ベン図の枠は 0.32〜0.42 から薄めに待機表示（まだ塗り・「開催！」は出さない） */
+    var aRightFrame = a * lgsCue(p, 0.32, 0.42);
+    var aRight = a * lgsCue(p, 0.64, 0.73);
     lgsVennFill('AUB', gL, aLeft, true);
-    lgsVennBase(gL, aLeft, null, null, 81);
+    lgsVennBase(gL, aLeftFrame, null, null, 81);
     lgsTxt('雨', gL.cxA - r * 0.3, gL.cy + r * 0.1, lgsVal(), 700, C.ink, aLeft, 'center', r);
     lgsTxt('強風', gL.cxB + r * 0.3, gL.cy + r * 0.1, lgsVal(), 700, C.ink, aLeft, 'center', r * 1.2);
     lgsVennFill('notAB', gR, aRight, false);
-    lgsVennBase(gR, a, null, null, 83);
-    lgsTxt('雨', gR.cxA - r * 0.3, gR.cy + r * 0.1, lgsVal(), 700, C.light, a, 'center', r);
-    lgsTxt('強風', gR.cxB + r * 0.3, gR.cy + r * 0.1, lgsVal(), 700, C.light, a, 'center', r * 1.2);
+    lgsVennBase(gR, aRightFrame, null, null, 83);
+    lgsTxt('雨', gR.cxA - r * 0.3, gR.cy + r * 0.1, lgsVal(), 700, C.light, aRightFrame, 'center', r);
+    lgsTxt('強風', gR.cxB + r * 0.3, gR.cy + r * 0.1, lgsVal(), 700, C.light, aRightFrame, 'center', r * 1.2);
     /* 中央：入れかえマーク */
     var mx = W * 0.5, mw = Math.min(W * 0.17, (gR.box.x0 - gL.box.x0 - gL.box.w) * 0.9 + W * 0.05);
     mw = Math.max(44, mw);
-    var swapA = a * lgsCue(p, 0.40, 0.58);
+    var swapA = a * lgsCue(p, 0.79, 0.87);
     var mh = availH * 0.30;
     lgsChip(mx, cy - mh * 0.18, mw, mh * 0.52, 'でない', null, true, swapA, 91);
     lgsTxt('または ⇄ かつ', mx, cy + mh * 0.34, lgsVal(), 700, C.verm, swapA, 'center', mw * 1.9);
@@ -777,8 +820,8 @@
       lgsVal(), 700, C.verm, aLeft, 'center', gL.box.w * 0.98);
     lgsTxt('雨でない かつ 強風でない → 開催！', gR.cxA + gR.sep / 2, gR.cy + r + lgsAs() * 1.9,
       lgsVal(), 700, C.indigo, aRight, 'center', gR.box.w * 1.05);
-    lgsTxt('中止エリア', gL.cxA + gL.sep / 2, gL.cy - r - lgsAs() * 1.7, lgsAs(), 700, C.verm, a, 'center', gL.box.w * 0.9);
-    lgsTxt('開催エリア', gR.cxA + gR.sep / 2, gR.cy - r - lgsAs() * 1.7, lgsAs(), 700, C.indigo, a * Math.max(aRight / a || 0, 0.35), 'center', gR.box.w * 0.9);
+    lgsTxt('中止エリア', gL.cxA + gL.sep / 2, gL.cy - r - lgsAs() * 1.7, lgsAs(), 700, C.verm, aLeft, 'center', gL.box.w * 0.9);
+    lgsTxt('開催エリア', gR.cxA + gR.sep / 2, gR.cy - r - lgsAs() * 1.7, lgsAs(), 700, C.indigo, aRightFrame, 'center', gR.box.w * 0.9);
   }
 
   /* ================================================================== */
@@ -834,16 +877,18 @@
     var R = lgsRight();
     var y0 = hb + H * 0.04, y1 = H * 0.97;
     var availH = Math.max(10, y1 - y0);
-    var idx = Math.min(3, Math.floor(p * 4));
-    var seq = LGS_GATE_SEQ[idx];
+    /* 実音声の発話に連動した入力シーケンス（機械的4等分は廃止） */
+    var seq = (p < 0.50) ? [0, 0] : (p < 0.64 ? [1, 1] : (p < 0.76 ? [1, 0] : (p < 0.86 ? [0, 1] : [1, 1])));
     var gap = W * 0.025;
     var cw = (R - W * 0.015 - gap) / 2;
     var ch = availH * 0.86;
     var cyTop = y0 + availH * 0.04;
-    lgsCpuCard(W * 0.015, cyTop, cw, ch, 'and', seq[0], seq[1], a, 101);
-    lgsCpuCard(W * 0.015 + cw + gap, cyTop, cw, ch, 'xor', seq[0], seq[1], a, 111);
+    /* カードは 0.28〜0.38 でフェードイン（0.50までは (0,0) で落ち着かせる） */
+    var cardA = a * lgsCue(p, 0.28, 0.38);
+    lgsCpuCard(W * 0.015, cyTop, cw, ch, 'and', seq[0], seq[1], cardA, 101);
+    lgsCpuCard(W * 0.015 + cw + gap, cyTop, cw, ch, 'xor', seq[0], seq[1], cardA, 111);
     lgsTxt('A=' + seq[0] + ' ／ B=' + seq[1] + ' の組み合わせ', W * 0.5, y1 - lgsNote() * 0.5,
-      lgsNote(), 700, C.ink, a, 'center', R * 0.9);
+      lgsNote(), 700, C.ink, cardA, 'center', R * 0.9);
   }
 
   function lgsAdderCircuit(x, y, w, h, A, B, a, seed) {
@@ -896,7 +941,9 @@
       { A: 0, B: 1, label: '0＋1 → 01（1）' },
       { A: 1, B: 1, label: '1＋1 → 10（2）★くり上がり' }
     ];
-    var idx = Math.min(3, Math.floor(p * 4));
+    /* 実音声の4パターン発話タイミングに完全同期（機械的4等分は廃止）。
+       p>=0.44 は最後まで 1＋1 で AND 点灯を維持する */
+    var idx = (p < 0.21) ? 0 : (p < 0.32 ? 1 : (p < 0.44 ? 2 : 3));
     var cur = rows[idx];
     /* 左：半加算器回路 */
     var lw = W * 0.46;
@@ -908,13 +955,15 @@
     for (i = 0; i < 4; i++) {
       var ry = y0 + availH * 0.03 + i * (rowH + availH * 0.027);
       var act = (i === idx);
-      var ra = a * (act ? 1 : 0.45) * lgsCue(p, i * 0.18, i * 0.18 + 0.12);
+      /* 右一覧カードの出現キューも各 idx の開始時刻に揃える（開始から +0.06 でフェードイン） */
+      var rowStarts = [0.10, 0.21, 0.32, 0.44];
+      var ra = a * (act ? 1 : 0.45) * lgsCue(p, rowStarts[i], rowStarts[i] + 0.06);
       lgsFrame(px, ry, pw, rowH, ra, act ? C.verm : 'rgba(34,34,34,.2)', 131 + i);
       lgsTxt(rows[i].label, px + pw / 2, ry + rowH * 0.55, lgsAs(), 700,
         act ? C.verm : C.ink, ra, 'center', pw * 0.92);
     }
     /* 下部：決めポーズ */
-    var showBig = a * lgsCue(p, 0.76, 0.92);
+    var showBig = a * lgsCue(p, 0.73, 0.81);
     lgsTxt('1 ＋ 1 ＝ 10₂（＝ 2）！', W * 0.5, y1 - lgsTitle() * 0.55, lgsTitle(), 700, C.verm,
       showBig, 'center', R * 0.92);
   }
@@ -963,7 +1012,7 @@
     var y0 = hb + H * 0.04, y1 = H * 0.97;
     var availH = Math.max(10, y1 - y0);
     /* 左：1ビット → たくさんのブロックへズームアウト */
-    var spread = lgsCue(p, 0.08, 0.48);
+    var spread = lgsCue(p, 0.15, 0.38);
     var areaX = W * 0.02, areaW = W * 0.46;
     var blockY = y0 + availH * 0.30;
     var bw = Math.min(areaW / 14, availH * 0.20), bh = bw * 0.72;
@@ -976,14 +1025,14 @@
     lgsTxt(spread < 0.95 ? '1ビットの足し算ブロック' : '64ビット並べれば何百京通りも！',
       areaX + areaW / 2, blockY + bh + lgsAs() * 1.9, lgsAs(), 700, C.indigo, a, 'center', areaW * 0.98);
     lgsTxt('くり返すと掛け算・割り算も', areaX + areaW / 2, blockY + bh + lgsAs() * 3.6,
-      lgsAs(), 600, C.light, a * lgsCue(p, 0.42, 0.58), 'center', areaW * 0.98);
+      lgsAs(), 600, C.light, a * lgsCue(p, 0.39, 0.48), 'center', areaW * 0.98);
     /* 右：CPUチップ */
     var chipW = Math.min(W * 0.30, (R - W * 0.54) * 0.70);
     chipW = Math.max(36, chipW);
     var chipH = Math.min(chipW * 0.62, availH * 0.38);
     var chipCx = (W * 0.54 + R) / 2;
     var chipX = chipCx - chipW / 2, chipY = y0 + availH * 0.14;
-    var chipA = a * lgsCue(p, 0.30, 0.48);
+    var chipA = a * lgsCue(p, 0.55, 0.65);
     var pin, pinN = 6;
     for (pin = 0; pin < pinN; pin++) {
       var pxp = chipX + chipW * (0.12 + pin * 0.76 / (pinN - 1));
@@ -1005,7 +1054,7 @@
     var ih = Math.max(16, Math.min(chipH * 0.42, availH * 0.16));
     var iyTop = chipY + chipH + availH * 0.07;
     for (i = 0; i < 3; i++) {
-      var ia = a * lgsCue(p, 0.55 + i * 0.12, 0.67 + i * 0.12);
+      var ia = a * lgsCue(p, 0.68 + i * 0.07, 0.75 + i * 0.07);
       var icx = chipCx - iconRowW / 2 + iw / 2 + i * (iw + igap);
       var srcX = chipX + chipW * (0.20 + i * 0.30);
       lgsWire([[srcX, chipY + chipH], [srcX, chipY + chipH + ih * 0.25], [icx, iyTop]], true, ia, 231 + i);
@@ -1043,9 +1092,11 @@
     var bw = Math.min(cw * 0.86, W * 0.22), bh = availH * 0.20;
     var by = y0 + bh / 2 + availH * 0.02;
     var i;
+    /* 上部3バッジ（かつ / または / でない）は下部成果カードの後に出現。
+       開始 0.56 / 0.60 / 0.64 から各 +0.05 でフェードイン */
     for (i = 0; i < 3; i++) {
       var cardCxB = W * 0.015 + i * (cw + gapW) + cw * 0.5;
-      var ca = a * lgsCue(p, 0.06 + i * 0.10, 0.18 + i * 0.10);
+      var ca = a * lgsCue(p, 0.56 + i * 0.04, 0.61 + i * 0.04);
       lgsChip(cardCxB, by, bw, bh, words[i], null, true, ca, 251 + i);
     }
     /* 下部：横3列の成果カード */
@@ -1055,8 +1106,10 @@
       { no: '3', t: '電気で計算する', s: 'AND＋XOR → スマホの頭脳' }
     ];
     var numR = Math.min(Math.max(6, cw * 0.09), chh * 0.16);
+    /* 下部成果カードは音声順に先に出現（1→2→3） */
+    var cardCues = [[0.02, 0.09], [0.13, 0.22], [0.32, 0.41]];
     for (i = 0; i < 3; i++) {
-      var ca2 = a * lgsCue(p, 0.30 + i * 0.14, 0.44 + i * 0.14);
+      var ca2 = a * lgsCue(p, cardCues[i][0], cardCues[i][1]);
       var cx3 = W * 0.015 + i * (cw + gapW);
       var cardCx = cx3 + cw * 0.5;
       lgsFrame(cx3, cy0, cw, chh, ca2, 'rgba(34,34,34,.26)', 261 + i);
@@ -1064,11 +1117,12 @@
       lgsTxt(cards[i].no, cardCx, cy0 + chh * 0.22, lgsAs(), 700, '#FBF9F2', ca2, 'center', cw * 0.6);
       lgsTxt(cards[i].t, cardCx, cy0 + chh * 0.42, lgsAs(), 700, C.ink, ca2, 'center', cw * 0.92);
       lgsTxt(cards[i].s, cardCx, cy0 + chh * 0.68, lgsAs(), 600, C.light, ca2, 'center', cw * 0.92);
+      /* 上部バッジ→下部カードの矢印3本は 0.66〜0.72 で表示 */
       lgsArrow(cardCx, by + bh / 2 + 4, cardCx, cy0 - 4, C.verm,
-        a * lgsCue(p, 0.24 + i * 0.14, 0.36 + i * 0.14), 271 + i);
+        a * lgsCue(p, 0.66, 0.72), 271 + i);
     }
     lgsTxt('論理は、考える力もデジタルの世界も支える設計図！', W * 0.5, y1 - lgsNote() * 0.6,
-      lgsNote(), 700, C.ink, a * lgsCue(p, 0.74, 0.95), 'center', R * 0.92);
+      lgsNote(), 700, C.ink, a * lgsCue(p, 0.73, 0.82), 'center', R * 0.92);
   }
 
   /* ================================================================== */
