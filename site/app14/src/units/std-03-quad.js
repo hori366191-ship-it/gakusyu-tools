@@ -415,8 +415,9 @@
       S.qs1Ball = easeOutCubic(qsCue(p, 0.04, 0.86));
       S.qs1Bars = qsCue(p, 0.06, 0.52);
     } else {
-      S.qs1Tri = easeOutCubic(qsCue(p, 0.03, 0.60));
-      S.qs1Curve = easeOutCubic(qsCue(p, 0.55, 0.88));
+      /* 二重のeaseOutCubicをやめ、描画側で p から直接cueを取る */
+      S.qs1Tri = p;
+      S.qs1Curve = qsCue(p, 0.44, 0.80);
     }
   }
 
@@ -555,13 +556,14 @@
       });
     }
 
-    /* 横は等間隔・縦は二乗の注記（目盛りの下に十分な間隔を置く） */
+    /* 横は等間隔・縦は二乗の注記（S2の発話に合わせ前倒し。目盛りの下に十分な間隔を置く） */
     text('横は同じペース、縦はどんどん加速', W * 0.5, H * 0.893, {
-      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.35, 0.62), maxWidth: W * 0.92
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.18, 0.36), maxWidth: W * 0.92
     });
+    /* 二乗の結論ピルはS3の二乗言及に合わせる */
     pill(['落ちる距離 ＝ 時間 × 時間（二乗）'], W * 0.5, H * 0.955, {
       size: fsValue(), weight: 700, color: C.verm,
-      alpha: a * qsCue(p, 0.55, 0.82),
+      alpha: a * qsCue(p, 0.44, 0.62),
       bg: 'rgba(247,244,236,.96)', border: 'rgba(217,78,65,.30)', maxW: W * 0.86
     });
   }
@@ -591,7 +593,8 @@
     });
 
     for (n = 1; n <= 3; n++) {
-      ta = a * easeOutCubic(qsCue(S.qs1Tri || 0, 0.05 + (n - 1) * 0.16, 0.24 + (n - 1) * 0.16));
+      /* 三角形は語り順に段階出現：基準×1＝前半、×2・距離4倍＝S5、×3・距離9倍＝S6 */
+      ta = a * qsCue(p, [0.08, 0.44, 0.56][n - 1], [0.26, 0.56, 0.70][n - 1]);
       if (ta <= 0.02) continue;
       x = W * xs[n - 1];
       w = n * bu;
@@ -636,7 +639,8 @@
       size: fsAxis(), weight: 600, color: C.light, alpha: a, maxWidth: W * 0.30
     });
 
-    var cv = S.qs1Curve || 0;
+    /* 右カーブはS5後半から描き始め、目盛りラベルはS6の距離言及に合わせる */
+    var cv = qsCue(p, 0.44, 0.80);
     if (cv > 0.02) {
       var cp = [], k, uu;
       for (k = 0; k <= 48; k++) {
@@ -649,7 +653,7 @@
     }
     var marks = [[30, 5], [60, 20], [90, 45]];
     for (i = 0; i < marks.length; i++) {
-      var ma = a * qsCue(cv, 0.5 + i * 0.16, 0.72 + i * 0.16);
+      var ma = a * qsCue(p, 0.58 + i * 0.08, 0.66 + i * 0.08);
       if (ma <= 0.02) continue;
       var mx = GX(marks[i][0]), my = GY(marks[i][1]);
       qsDot(mx, my, Math.max(2.2, 2.6 * fx()), C.verm, ma);
@@ -661,7 +665,7 @@
     }
 
     text('時間も速さも2倍 → 面積（距離）は 2×2＝4倍', W * 0.5, H * (narrow ? 0.963 : 0.935), {
-      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.45, 0.72), maxWidth: W * 0.92
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.48, 0.64), maxWidth: W * 0.92
     });
   }
 
@@ -690,15 +694,18 @@
     S.qs2Step = step;
     S.qs2P = p;
     if (step === 0) {
-      S.qs2Rows = easeOutCubic(qsCue(p, 0.06, 0.80));
+      /* 数値行の出現は描画側で p から直接cueを取る（行ごとの段階表示） */
+      S.qs2Rows = p;
     } else if (step === 1) {
-      S.qs2Curve = easeOutCubic(qsCue(p, 0.04, 0.52));
-      S.qs2Vtx = qsCue(p, 0.52, 0.76);
+      /* カーブはS3、頂点はS5の発話に合わせる */
+      S.qs2Curve = qsCue(p, 0.24, 0.56);
+      S.qs2Vtx = qsCue(p, 0.56, 0.74);
     } else if (step === 2) {
       /* 体験中はスライダー値が主役。ここでは変化なし */
     } else {
-      S.qs2Cards = easeOutCubic(qsCue(p, 0.04, 0.52));
-      S.qs2PriceCurve = easeOutCubic(qsCue(p, 0.40, 0.86));
+      /* カードとカーブは描画側で p から直接cueを取る */
+      S.qs2Cards = p;
+      S.qs2PriceCurve = qsCue(p, 0.54, 0.72);
     }
   }
 
@@ -725,7 +732,8 @@
       text('横', W * 0.46, hy, { size: fsAxis(), weight: 700, color: C.light, alpha: a, maxWidth: W * 0.16 });
       text('面積', W * 0.72, hy, { size: fsAxis(), weight: 700, color: C.light, alpha: a, maxWidth: W * 0.20 });
       for (i = 0; i < 3; i++) {
-        cue = qsCue(p, 0.20 + i * 0.12, 0.34 + i * 0.12);
+        /* 数値行はS4→S5→S6の発話順に段階表示する */
+        cue = qsCue(p, [0.45, 0.60, 0.74][i], [0.56, 0.71, 0.86][i]);
         if (cue <= 0.02) continue;
         hl = (rows[i][0] === 5);
         cy = H * (0.520 + i * 0.085);
@@ -760,7 +768,8 @@
     text('面積', W * 0.845, H * 0.235, { size: fsNote(), weight: 700, color: C.light, alpha: a, maxWidth: W * 0.14 });
 
     for (i = 0; i < 3; i++) {
-      cue = qsCue(p, 0.18 + i * 0.13, 0.32 + i * 0.13);
+      /* 数値行はS4→S5→S6の発話順に段階表示する */
+      cue = qsCue(p, [0.45, 0.60, 0.74][i], [0.56, 0.71, 0.86][i]);
       if (cue <= 0.02) continue;
       hl = (rows[i][0] === 5);
       cy = H * (0.335 + i * 0.095);
@@ -822,8 +831,8 @@
       });
     }
 
-    /* 式（面積＝縦×(20−2×縦) の「縦×縦」が二乗） */
-    var ea = a * qsCue(p, 0.30, 0.58);
+    /* 式（面積＝縦×(20−2×縦) の「縦×縦」が二乗）。S2の二乗言及に合わせ前倒しする */
+    var ea = a * qsCue(p, 0.10, 0.24);
     if (ea > 0.02) {
       var ex = narrow ? W * 0.5 : W * 0.775;
       var ey = narrow ? H * 0.695 : H * 0.34;
@@ -835,14 +844,14 @@
       });
       pill(['この「縦×縦」が二乗！'], ex, ey + H * (narrow ? 0.120 : 0.165), {
         size: fsNote(), weight: 700, color: C.verm,
-        alpha: ea * qsCue(p, 0.40, 0.66),
+        alpha: ea * qsCue(p, 0.13, 0.24),
         bg: 'rgba(247,244,236,.96)', border: 'rgba(217,78,65,.30)',
         maxW: W * (narrow ? 0.62 : 0.34)
       });
     }
 
     text('全部試さなくても、てっぺんを見れば答えがわかる', W * 0.5, H * 0.925, {
-      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.45, 0.72), maxWidth: W * 0.92
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.56, 0.74), maxWidth: W * 0.92
     });
   }
 
@@ -922,9 +931,10 @@
       alpha: a, maxW: W * 0.92
     });
 
-    /* 値段カード */
+    /* 値段カード：配置は左100円／中300円／右500円のまま、出現だけ語り順にする */
+    /* 右500円・売れない→左100円・儲け小→中300円★売上ピーク */
     for (i = 0; i < cards.length; i++) {
-      cue = a * qsCue(S.qs2Cards || 0, 0.05 + i * 0.14, 0.23 + i * 0.14);
+      cue = a * qsCue(p, [0.39, 0.72, 0.19][i], [0.52, 0.86, 0.32][i]);
       if (cue <= 0.02) continue;
       if (narrow) {
         cx = W * 0.5; cw = W * 0.86; chh = H * 0.085;
@@ -940,8 +950,8 @@
       });
     }
 
-    /* 値段 vs 利益 の山型カーブ */
-    var ca = S.qs2PriceCurve || 0;
+    /* 値段 vs 利益 の山型カーブ（S4の山型言及に合わせる） */
+    var ca = qsCue(p, 0.54, 0.72);
     if (ca > 0.02) {
       qsAxisH(x0, x1, yB, a, 2601);
       qsAxisV(x0, yT, yB, a, 2602);
@@ -959,10 +969,10 @@
       if (cp.length > 1) {
         inkPts(cp, { color: C.indigo, width: Math.max(1.9, 2.2 * fx()), jitter: 0.2, seed: 2603, alpha: a });
       }
-      /* ピークのコイン */
-      if (ca > 0.45) {
+      /* ピークのコイン（S5のピークの値段に合わせる） */
+      if (p > 0.72) {
         var mx = PX(300), my = PY(100);
-        var coin = a * qsCue(ca, 0.45, 0.75);
+        var coin = a * qsCue(p, 0.72, 0.86);
         ctx.save();
         ctx.globalAlpha = coin;
         ctx.strokeStyle = QS_GOLD;
@@ -985,7 +995,7 @@
 
     text('「値段 × 売れる個数」も、山のてっぺんを探す問題', W * 0.5, H * (narrow ? 0.972 : 0.945), {
       size: fsNote(), weight: 600, color: C.ink,
-      alpha: a * qsCue(p, 0.50, 0.78), maxWidth: W * 0.92
+      alpha: a * qsCue(p, 0.54, 0.72), maxWidth: W * 0.92
     });
   }
 
@@ -1065,10 +1075,12 @@
     S.qs3Step = step;
     S.qs3P = p;
     if (step === 0) {
-      S.qs3Arrows = easeOutCubic(qsCue(p, 0.10, 0.62));
+      /* 矢印・合計・2乗予告は描画側で p から直接cueを取る */
+      S.qs3Arrows = qsCue(p, 0.56, 0.70);
     } else if (step === 1) {
-      S.qs3Squares = easeOutCubic(qsCue(p, 0.05, 0.50));
-      S.qs3SqCurve = easeOutCubic(qsCue(p, 0.48, 0.86));
+      /* 二重のeaseOutCubicをやめ、描画側のcueと進捗を p に直結させる */
+      S.qs3Squares = qsCue(p, 0.05, 0.50);
+      S.qs3SqCurve = qsCue(p, 0.48, 0.86);
     } else if (step === 2) {
       /* 体験中 */
     } else {
@@ -1124,8 +1136,8 @@
       qsDot(SX(QSF_PTS[i][0]), SY(QSF_PTS[i][1]), Math.max(2.4, 2.8 * fx()), C.indigo, pa);
     }
 
-    /* わざと外した横一直線（高さは平均 QSF_YM） */
-    var lineA = a * qsCue(p, 0.10, 0.28);
+    /* わざと外した横一直線（高さは平均 QSF_YM）。予測線はS4に合わせる */
+    var lineA = a * qsCue(p, 0.44, 0.56);
     if (lineA > 0.02) {
       inkPts([[box.x0 + 2, SY(QSF_YM)], [box.x1 - 2, SY(QSF_YM)]], {
         color: C.ink, width: Math.max(1.8, 2.1 * fx()), jitter: 0.18, seed: 4410, alpha: lineA
@@ -1135,10 +1147,9 @@
       });
     }
 
-    /* 上下のズレ矢印 */
-    var arA = S.qs3Arrows || 0;
+    /* 上下のズレ矢印（S5に合わせ、pから直接段階表示する） */
     for (i = 0; i < QSF_PTS.length; i++) {
-      var rr = qsCue(arA, i * 0.13, 0.30 + i * 0.13);
+      var rr = qsCue(p, 0.56 + i * 0.025, 0.63 + i * 0.025);
       if (rr <= 0.02) continue;
       var vx = SX(QSF_PTS[i][0]);
       var yl = SY(QSF_YM);
@@ -1160,7 +1171,7 @@
     var ne = narrow ? W * 0.5 : W * 0.76;
     var ny = narrow ? H * 0.540 : H * 0.300;
     var dy = narrow ? H * 0.060 : H * 0.080;
-    var nA = a * qsCue(arA, 0.55, 0.80);
+    var nA = a * qsCue(p, 0.72, 0.85);
     if (nA > 0.02) {
       text('ズレをそのまま足すと', ne, ny, {
         size: fsNote(), weight: 600, color: C.ink, alpha: nA, maxWidth: W * 0.44
@@ -1175,7 +1186,7 @@
         size: fsNote(), weight: 700, color: C.verm, alpha: nA, maxWidth: W * 0.46
       });
     }
-    var qA = a * qsCue(arA, 0.80, 0.98);
+    var qA = a * qsCue(p, 0.85, 0.95);
     if (qA > 0.02) {
       text('そこで、ズレを2乗して全部＋にする', ne, ny + dy * 3.0, {
         size: fsNote(), weight: 600, color: C.indigo, alpha: qA, maxWidth: W * 0.46
@@ -1239,7 +1250,7 @@
     var vb = narrow
       ? { x0: W * 0.18, x1: W * 0.92, y0: H * 0.625, y1: H * 0.845 }
       : { x0: W * 0.60, x1: W * 0.94, y0: H * 0.300, y1: H * 0.760 };
-    var i, kNow = lerp(0.25, QSF_K_BEST, easeOutCubic(S.qs3SqCurve || 0));
+    var i, kNow = lerp(0.25, QSF_K_BEST, S.qs3SqCurve || 0);
     var b = qsFitB(kNow);
     var total = qsFitScore(kNow);
 
@@ -1289,19 +1300,20 @@
       qsDot(px, py, Math.max(2.4, 2.8 * fx()), C.indigo, a);
     }
 
-    /* 合計スコア */
-    if (sqA > 0.3) {
+    /* 合計スコア（S4の「プラスの点数ではっきり出る」に合わせる） */
+    if (p > 0.35) {
       text('間違いスコア ＝ ' + total.toFixed(1), narrow ? W * 0.5 : W * 0.30,
         narrow ? H * 0.560 : H * 0.860, {
           size: fsValue(), weight: 700, color: C.verm,
-          alpha: a * qsCue(sqA, 0.5, 0.8), maxWidth: W * 0.44
+          alpha: a * qsCue(p, 0.35, 0.50), maxWidth: W * 0.44
         });
     }
 
     qs3Valley(a, vb, S.qs3SqCurve || 0, kNow, true, narrow);
 
+    /* 底部結論文はS6の谷底の傾き言及に合わせ後ろ倒しする */
     text('一番低い谷底の傾きが、データに最も合う予測線', W * 0.5, H * 0.935, {
-      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.55, 0.82), maxWidth: W * 0.92
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.72, 0.88), maxWidth: W * 0.92
     });
   }
 
@@ -1489,7 +1501,8 @@
     var p = clamp(pIn, 0, 1);
     S.qs4Step = step;
     S.qs4P = p;
-    S.qs4Cards = easeOutCubic(qsCue(p, 0.05, 0.70));
+    /* 二重のeaseOutCubicをやめる（3カードの順序は描画側で維持） */
+    S.qs4Cards = qsCue(p, 0.05, 0.70);
   }
 
   /* 谷底の小さな絵（点と谷型カーブ） */
@@ -1547,8 +1560,8 @@
       });
     }
 
-    /* 放物線のミニアイコン（15. 二次曲線への余韻） */
-    var na = a * qsCue(S.qs4Cards || 0, 0.65, 0.92);
+    /* 放物線のミニアイコン（15. 二次曲線への余韻、S5に合わせ直接pで取る） */
+    var na = a * qsCue(p, 0.65, 0.82);
     if (na > 0.02) {
       var nx = W * (narrow ? 0.24 : 0.235);
       var ny = H * (narrow ? 0.735 : 0.735);

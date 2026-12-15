@@ -241,13 +241,14 @@
     var y0 = Math.max(hb + H * 0.035, H * (narrow ? 0.25 : 0.21));
     var i, rx, ry, rw, rh, pieces;
 
-    /* 枠（紙一枚＝1） */
+    /* 枠（紙一枚＝1）：実音声で紙が紹介される p≈0.31 に合わせて提示する */
     inkPts([[x0, y0], [x0 + S0, y0], [x0 + S0, y0 + S0], [x0, y0 + S0], [x0, y0]], {
-      color: C.ink, width: Math.max(2.0, 2.4 * fx()), jitter: 0.3, seed: 701, alpha: a * 0.9
+      color: C.ink, width: Math.max(2.0, 2.4 * fx()), jitter: 0.3, seed: 701,
+      alpha: a * 0.9 * lmsCue(p, 0.28, 0.42)
     });
 
-    /* 残りを半分ずつ塗り進める（各段で領域を半分に切る） */
-    pieces = Math.min(8, Math.floor(lmsCue(p, 0.03, 0.80) * 9));
+    /* 残りを半分ずつ塗り進める（各段で領域を半分に切る）：「まず半分を塗る」p≈0.47 から開始 */
+    pieces = Math.min(8, Math.floor(lmsCue(p, 0.45, 0.84) * 9));
     rx = x0; ry = y0; rw = S0; rh = S0;
     for (i = 0; i < 8; i++) {
       if (i >= pieces) break;
@@ -262,31 +263,35 @@
       }
     }
 
-    /* まだ塗っていない残り */
+    /* まだ塗っていない残り（枠の提示に合わせて出す） */
     if (pieces < 8 && rw > 1 && rh > 1) {
       inkPts([[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh], [rx, ry]], {
-        color: C.verm, width: 1.1, jitter: 0.2, seed: 733, alpha: a * 0.55, dash: [4, 4]
+        color: C.verm, width: 1.1, jitter: 0.2, seed: 733,
+        alpha: a * 0.55 * lmsCue(p, 0.28, 0.42), dash: [4, 4]
       });
     }
 
     text('紙一枚 ＝ 1', W * 0.5, y0 - as * 1.7, {
-      size: as, color: C.light, alpha: a * 0.95, maxWidth: W * 0.8
+      size: as, color: C.light, alpha: a * 0.95 * lmsCue(p, 0.28, 0.42), maxWidth: W * 0.8
     });
 
-    /* 足し算の式と累計 */
+    /* 足し算の式と累計（塗り始めに合わせて出す） */
     var sumV = 1 - Math.pow(0.5, pieces);
     var ty = y0 + S0 + H * (narrow ? 0.075 : 0.065);
     text('1/2 + 1/4 + 1/8 + 1/16 + …', W * 0.5, ty, {
-      size: ns, weight: 700, color: C.ink, alpha: a * 0.95, maxWidth: W * 0.92
+      size: ns, weight: 700, color: C.ink,
+      alpha: a * 0.95 * lmsCue(p, 0.45, 0.60), maxWidth: W * 0.92
     });
     text('塗った面積 ' + lmsFmt(sumV, 3) + ' …  まだ 1 に届かない', W * 0.5, ty + ns * 1.85, {
-      size: as, color: C.light, alpha: a, maxWidth: W * 0.92
+      size: as, color: C.light, alpha: a * lmsCue(p, 0.45, 0.60), maxWidth: W * 0.92
     });
+    /* 結論は実音声の S7 付近（p≈0.66）から出す */
     text('絶対に 1 を超えない！', W * 0.5, ty + ns * 3.75, {
-      size: big, weight: 700, color: C.verm, alpha: a * lmsCue(p, 0.35, 0.75), maxWidth: W * 0.94
+      size: big, weight: 700, color: C.verm, alpha: a * lmsCue(p, 0.65, 0.82), maxWidth: W * 0.94
     });
 
-    lmsCaption(['永遠に足し続けても、枠から 1 ミリもはみ出さない'], a * 0.9);
+    lmsCaption(['永遠に足し続けても、枠から 1 ミリもはみ出さない'],
+      a * 0.9 * lmsCue(p, 0.65, 0.82));
   }
 
   /* 収束／発散の 2 パネル */
@@ -301,7 +306,8 @@
     var y1 = top;
     var y2 = narrow ? top + ph + H * 0.055 : top;
 
-    function panel(bx, by, bw, bh, title, kind, aa) {
+    /* tt はパネル個別の進行量（実音声の説明順に合わせて後から切替える） */
+    function panel(bx, by, bw, bh, title, kind, aa, tt) {
       if (aa <= 0.01) return;
       var as = lmsAs(), ns = lmsVal();
       lmsPanel(bx, by, bw, bh, aa, kind === 0 ? 741 : 751);
@@ -317,7 +323,8 @@
       inkPts([[ix0, iyB], [ix1, iyB]], { color: C.ink, width: 1, jitter: 0.14, seed: 742, alpha: aa * 0.5 });
       inkPts([[ix0, iyB], [ix0, iyT]], { color: C.ink, width: 1, jitter: 0.14, seed: 743, alpha: aa * 0.5 });
 
-      var upto = Math.max(1, Math.floor(lmsCue(p, 0.04, 0.92) * 8) + 1);
+      /* 進行前は棒を描かず、軸とタイトルだけ見せる */
+      var upto = (tt <= 0.001) ? 0 : Math.min(8, Math.max(1, Math.floor(tt * 8) + 1));
       var i, v, barW = (ix1 - ix0) / 9 * 0.62;
 
       if (kind === 0) {
@@ -375,17 +382,24 @@
       }
     }
 
-    panel(x1, y1, pw, ph, '半分ずつ足す（収束）', 0, a);
-    panel(x2, y2, pw, ph, '同じ数を足し続ける（発散）', 1, a);
+    /* 実音声は「同じ数を足し続ければあふれ出す」→「半分ずつ足せば落ち着く」の順。
+       左パネル（発散）を先に、右パネル（収束）を後から進行させる */
+    panel(x1, y1, pw, ph, '同じ数を足し続ける（発散）', 1, a, lmsCue(p, 0.05, 0.42));
+    panel(x2, y2, pw, ph, '半分ずつ足す（収束）', 0, a, lmsCue(p, 0.38, 0.84));
 
-    lmsCaption(['同じ「永遠に足す」でも、行き先は落ち着くか、あふれ出すか'], a * 0.9);
+    /* 結論キャプションは収束側の説明後半で出す */
+    lmsCaption(['同じ「永遠に足す」でも、行き先は落ち着くか、あふれ出すか'],
+      a * 0.9 * lmsCue(p, 0.65, 0.82));
   }
 
   /* 0.999… が 1 になる（虫眼鏡で拡大） */
   function lms1DecimalDraw(a, p) {
     var as = lmsAs(), ns = lmsVal(), big = lmsBig(), narrow = W < 620;
     var hb = lmsHeading('0.999… は、本当に 1 なの？', a * 0.95, H * 0.05);
-    var k = 1 + Math.floor(lmsCue(p, 0.03, 0.80) * 5);   /* 9 の個数 1〜6 */
+    /* 9 の個数 k：隙間 0.1 / 0.01 / 0.001 の言及（p≈0.40 / 0.48 / 0.55）に合わせ、
+       言及中はその桁を維持し、次の言及で1桁ずつ増やす。ぴったり1は p≈0.78 で k=6 */
+    var k = 1 + (p >= 0.48 ? 1 : 0) + (p >= 0.55 ? 1 : 0) + (p >= 0.66 ? 1 : 0) +
+      (p >= 0.72 ? 1 : 0) + (p >= 0.78 ? 1 : 0);   /* 9 の個数 1〜6 */
     var done = k >= 6;
     var gap = done ? 0 : Math.pow(10, -k);
     var cur = done ? 1 : 1 - gap;
@@ -459,14 +473,18 @@
     var fy = by + bh + H * (narrow ? 0.055 : 0.05);
     if (done) {
       text('0.999… ＝ 1', W * 0.5, fy, {
-        size: big, weight: 700, color: C.verm, alpha: a, maxWidth: W * 0.94
+        size: big, weight: 700, color: C.verm,
+        alpha: a * lmsCue(p, 0.76, 0.90), maxWidth: W * 0.94
       });
-      lmsCaption(['果てしなく続けた行き先には、すき間が 1 ミリも残らない'], a * 0.9);
+      lmsCaption(['果てしなく続けた行き先には、すき間が 1 ミリも残らない'],
+        a * 0.9 * lmsCue(p, 0.76, 0.90));
     } else {
       text('9 が増えるほど、すき間はどんどん縮む', W * 0.5, fy, {
         size: as, weight: 600, color: C.ink, alpha: a * 0.95, maxWidth: W * 0.94
       });
-      lmsCaption(['1/10 → 1/100 → 1/1000 …  すき間はゼロへ'], a * 0.9);
+      /* 中間キャプションは隙間の言及が始まる頃に出す */
+      lmsCaption(['1/10 → 1/100 → 1/1000 …  すき間はゼロへ'],
+        a * 0.9 * lmsCue(p, 0.38, 0.55));
     }
   }
 
@@ -552,8 +570,17 @@
       size: ns, weight: 700, align: 'right', color: C.verm, alpha: a, maxWidth: W * 0.5
     });
 
-    /* のこぎり波：毎朝 +100mg 飲んで垂直に上がり、1日かけて残存率 r 倍まで減衰する */
-    var dayProg = play ? XN : lmsCue(p, 0.04, 0.90) * XN;
+    /* のこぎり波：毎朝 +100mg 飲んで垂直に上がり、1日かけて残存率 r 倍まで減衰する。
+       実音声の言及（一日目100 p≈0.37、二日目150 p≈0.41、三日目175 p≈0.50）に合わせ、
+       1日目を p≈0.36〜0.41、2日目を 0.41〜0.49、3日目を 0.49〜0.56、
+       4〜12日目を 0.56〜0.88 と区分的に進める（設定説明の間は軸だけ） */
+    var dayProg;
+    if (play) dayProg = XN;
+    else if (p < 0.36) dayProg = 0;
+    else if (p < 0.41) dayProg = lmsCue(p, 0.36, 0.41);
+    else if (p < 0.49) dayProg = 1 + lmsCue(p, 0.41, 0.49);
+    else if (p < 0.56) dayProg = 2 + lmsCue(p, 0.49, 0.56);
+    else dayProg = 3 + lmsCue(p, 0.56, 0.88) * 9;
     var uptoFull = Math.min(XN, Math.floor(dayProg));
     var dayFrac = play ? 1 : (dayProg - uptoFull);
     var drawDays = play ? XN : Math.min(XN, uptoFull + (dayFrac > 0.001 ? 1 : 0));
@@ -656,7 +683,9 @@
       }
     }
 
-    if (!play) lmsCaption(['飲む量と抜ける量が釣り合うと、量は 200mg でピタッと止まる'], a * 0.9);
+    /* 結論キャプションは収束語りの後半で出す */
+    if (!play) lmsCaption(['飲む量と抜ける量が釣り合うと、量は 200mg でピタッと止まる'],
+      a * 0.9 * lmsCue(p, 0.72, 0.88));
   }
 
   /* 安全な処方設計（帯グラフ） */
@@ -723,17 +752,20 @@
     lmsChip(cx0 + cw + W * 0.02, cy0, cw, ch, '1日3回', C.ink, a * lmsCue(p, 0.40, 0.70));
 
     text('この薬の上限', gx, Y(200) - H * 0.045, {
-      size: as, color: C.light, alpha: a * lmsCue(p, 0.1, 0.5), maxWidth: W * 0.6
+      size: as, color: C.light, alpha: a * lmsCue(p, 0.18, 0.40), maxWidth: W * 0.6
     });
     lineWithArrow(gx + halfW + W * 0.09, Y(200), gx + halfW + 3, Y(200), C.ink,
-      Math.max(1.5, 1.9 * fx()), a * lmsCue(p, 0.1, 0.55));
+      Math.max(1.5, 1.9 * fx()), a * lmsCue(p, 0.18, 0.40));
     /* 数値ラベルは矢印の下に置き、帯ラベル「150〜300mg」と分離する */
     text('200 mg', gx + halfW + W * 0.10, Y(200) + as * 1.6, {
-      size: ns, align: 'left', weight: 700, color: C.ink, alpha: a * lmsCue(p, 0.1, 0.55), maxWidth: W * 0.3
+      size: ns, align: 'left', weight: 700, color: C.ink,
+      alpha: a * lmsCue(p, 0.18, 0.40), maxWidth: W * 0.3
     });
 
+    /* 結論キャプションは結論文（S2）の開始に合わせて出す */
     lmsCaption(narrow ? ['飲む量と間隔は、極限の計算で決められている']
-      : ['飲む量や飲む間隔は、この極限の計算で安全な範囲に収められている'], a * 0.9);
+      : ['飲む量や飲む間隔は、この極限の計算で安全な範囲に収められている'],
+      a * 0.9 * lmsCue(p, 0.41, 0.62));
   }
 
   function lms2Draw(a) {
@@ -756,8 +788,9 @@
     var cx = narrow ? W * 0.5 : W * 0.32;
     var cy = narrow ? Math.max(hb + H * 0.15, H * 0.36) : Math.max(hb + H * 0.20, H * 0.50);
     var R = narrow ? Math.min(W * 0.28, H * 0.16) : Math.min(W * 0.185, H * 0.23);
-    var pi = lmsPiApprox(n);
-    var diff = Math.abs(Math.PI - pi);
+    /* n=0 は問題提起中（円のみ）で、多角形も近似値もまだ出さない */
+    var pi = n >= 3 ? lmsPiApprox(n) : 0;
+    var diff = n >= 3 ? Math.abs(Math.PI - pi) : 0;
     var i;
 
     /* 円（直径 1 のイメージ） */
@@ -769,26 +802,28 @@
       color: C.light, width: 1, jitter: 0.3, seed: 822, alpha: a * 0.35, dash: [5, 5]
     });
 
-    /* 内接正 n 角形 */
-    var poly = lmsPolyPts(cx, cy, R, n, -Math.PI / 2);
-    inkPts(poly, { color: C.verm, width: Math.max(1.7, 2.1 * fx()), jitter: 0.22, seed: 823, alpha: a });
-    if (n <= 24) {
-      for (i = 0; i < n; i++) lmsDot(poly[i][0], poly[i][1], Math.max(1.8, 2.3 * fx()), C.verm, a);
+    /* 内接正 n 角形（問題提起の間は出さず、円だけを見せる） */
+    if (n >= 3) {
+      var poly = lmsPolyPts(cx, cy, R, n, -Math.PI / 2);
+      inkPts(poly, { color: C.verm, width: Math.max(1.7, 2.1 * fx()), jitter: 0.22, seed: 823, alpha: a });
+      if (n <= 24) {
+        for (i = 0; i < n; i++) lmsDot(poly[i][0], poly[i][1], Math.max(1.8, 2.3 * fx()), C.verm, a);
+      }
     }
 
-    text('辺の数 n = ' + n, cx, cy - R - as * 1.9, {
+    text(n >= 3 ? '辺の数 n = ' + n : '円の周りの長さは？', cx, cy - R - as * 1.9, {
       size: ns, weight: 700, color: C.ink, alpha: a, maxWidth: W * 0.7
     });
 
     if (narrow) {
       var iy = cy + R + as * 2.2;
-      text('多角形の周 ' + pi.toFixed(4), W * 0.5, iy, {
+      text(n >= 3 ? '多角形の周 ' + pi.toFixed(4) : '多角形の周 ―', W * 0.5, iy, {
         size: ns, weight: 700, color: C.verm, alpha: a, maxWidth: W * 0.94
       });
       text('本当の円周率 3.14159…', W * 0.5, iy + as * 2.3, {
         size: as, color: C.ink, alpha: a * 0.95, maxWidth: W * 0.94
       });
-      text('差 ' + diff.toFixed(4), W * 0.5, iy + as * 4.4, {
+      text(n >= 3 ? '差 ' + diff.toFixed(4) : 'まだ測れない', W * 0.5, iy + as * 4.4, {
         size: as, color: C.light, alpha: a, maxWidth: W * 0.94
       });
       if (n >= 48) {
@@ -803,7 +838,7 @@
       text('多角形の周', px + pw * 0.5, py + H * 0.052, {
         size: as, color: C.light, alpha: a, maxWidth: pw * 0.9
       });
-      text(pi.toFixed(4), px + pw * 0.5, py + H * 0.110, {
+      text(n >= 3 ? pi.toFixed(4) : '―', px + pw * 0.5, py + H * 0.110, {
         size: big, weight: 700, color: C.verm, alpha: a, maxWidth: pw * 0.9
       });
       text('本当の円周率', px + pw * 0.5, py + H * 0.176, {
@@ -812,8 +847,9 @@
       text('3.14159…', px + pw * 0.5, py + H * 0.228, {
         size: ns, weight: 700, color: C.ink, alpha: a, maxWidth: pw * 0.9
       });
-      text('差 ' + diff.toFixed(4), px + pw * 0.5, py + H * 0.286, {
-        size: as, weight: 700, color: diff < 0.01 ? C.verm : C.light, alpha: a, maxWidth: pw * 0.9
+      text(n >= 3 ? '差 ' + diff.toFixed(4) : 'まだ測れない', px + pw * 0.5, py + H * 0.286, {
+        size: as, weight: 700,
+        color: (n >= 3 && diff < 0.01) ? C.verm : C.light, alpha: a, maxWidth: pw * 0.9
       });
       if (n >= 48) {
         text('もう、ほぼ円！', px + pw * 0.5, py + H * 0.340, {
@@ -823,7 +859,9 @@
     }
 
     if (mode === 'arch') {
-      lmsCaption(['正三角形 → 正六角形 → 正十二角形 → 正二十四角形'], a * 0.9);
+      /* 結論キャプションは多角形列挙の後半で出す */
+      lmsCaption(['正三角形 → 正六角形 → 正十二角形 → 正二十四角形'],
+        a * 0.9 * lmsCue(p, 0.76, 0.90));
     } else if (n >= 48) {
       lmsCaption(['辺を増やすほど、まっすぐな線の集まりが円になる'], a * 0.9);
     } else {
@@ -832,9 +870,10 @@
   }
 
   function lms3ArchDraw(a, p) {
-    var seq = [3, 6, 12, 24];
-    var idx = clamp(Math.floor(lmsCue(p, 0.04, 0.92) * seq.length), 0, seq.length - 1);
-    lms3PolyDraw(a, p, seq[idx], 'arch');
+    /* 実音声に合わせる：問題提起（p<0.43）は円のみ → 三角形（着想）
+       → 六角形の言及 p≈0.72 で六角形 → 12角形 → 24角形と段階切替 */
+    var n = (p < 0.43) ? 0 : (p < 0.71) ? 3 : (p < 0.80) ? 6 : (p < 0.88) ? 12 : 24;
+    lms3PolyDraw(a, p, n, 'arch');
   }
 
   /* 曲面再現（64 角形→円／粗いメッシュ→なめらかな球） */
@@ -949,8 +988,10 @@
       size: as, weight: 700, color: t > 0.8 ? C.verm : C.light, alpha: a, maxWidth: W * 0.7
     });
 
+    /* 結論キャプションは応用の語り（S2, p≈0.43）に合わせて出す */
     lmsCaption(narrow ? ['細かいパーツの極限が、なめらかな曲面をつくる']
-      : ['3D 映画やゲームのなめらかな曲面も、細かい三角形の極限でできている'], a * 0.9);
+      : ['3D 映画やゲームのなめらかな曲面も、細かい三角形の極限でできている'],
+      a * 0.9 * lmsCue(p, 0.43, 0.65));
   }
 
   function lms3Draw(a) {
@@ -967,7 +1008,10 @@
   function lms4CalcDraw(a, p) {
     var as = lmsAs(), ns = lmsVal(), big = lmsBig(), narrow = W < 620;
     var hb = lmsHeading('微分も積分も、土台は極限', a * 0.95, H * 0.05);
-    var t = lmsCue(p, 0.10, 0.85);
+    /* 実音声は微分（S2, p≈0.31〜0.53）の後に積分（S3, p≈0.53〜0.73）。
+       左ピラー（微分）と右ピラー（積分）を別々に進める */
+    var t1 = lmsCue(p, 0.30, 0.55);
+    var t2 = lmsCue(p, 0.53, 0.78);
     var baseY = narrow ? H * 0.72 : H * 0.70;
     var baseH = narrow ? H * 0.085 : H * 0.10;
     var bx0 = narrow ? W * 0.05 : W * 0.13, bx1 = narrow ? W * 0.95 : W * 0.87;
@@ -995,7 +1039,8 @@
     var p1y = narrow ? Math.max(hb + H * 0.025, H * 0.21) : Math.max(hb + H * 0.06, H * 0.24);
     var p2y = narrow ? p1y + ph + H * 0.025 : p1y;
 
-    function pillar(bx, by, bw, bh, title, kind, aa) {
+    /* tt はピラー個別の進行量 */
+    function pillar(bx, by, bw, bh, title, kind, aa, tt) {
       lmsPanel(bx, by, bw, bh, aa * 0.95, kind === 0 ? 931 : 941);
       text(title, bx + bw * 0.5, by + bh * 0.11, {
         size: Math.max(12, Math.min(ns, bw * 0.085)), weight: 700,
@@ -1015,7 +1060,7 @@
           curve.push([X(fx0), Y(0.15 + 0.75 * fx0 * fx0)]);
         }
         inkPts(curve, { color: C.ink, width: Math.max(1.4, 1.8 * fx()), jitter: 0.24, seed: 952, alpha: aa * 0.85 });
-        var h = lerp(0.34, 0.06, t);
+        var h = lerp(0.34, 0.06, tt);
         var u0 = clamp(0.46 - h * 0.5, 0.14, 0.72);
         var v0 = 0.15 + 0.75 * u0 * u0, v1 = 0.15 + 0.75 * (u0 + h) * (u0 + h);
         lmsDot(X(u0), Y(v0), Math.max(2.2, 2.8 * fx()), C.indigo, aa);
@@ -1030,14 +1075,14 @@
         var ty1 = Y(v0) + slopeScreen * (tx1 - X(u0));
         var ty0 = Y(v0) - slopeScreen * (X(u0) - tx0);
         inkPts([[tx0, clamp(ty0, iyT - 6, iyB + 6)], [tx1, clamp(ty1, iyT - 6, iyB + 6)]], {
-          color: C.verm, width: Math.max(1.5, 1.9 * fx()), jitter: 0.16, seed: 954, alpha: aa * (0.25 + t * 0.75)
+          color: C.verm, width: Math.max(1.5, 1.9 * fx()), jitter: 0.16, seed: 954, alpha: aa * (0.25 + tt * 0.75)
         });
         text('幅 → 0', bx + bw * 0.5, by + bh * 0.945, {
           size: Math.max(11, Math.min(as, bw * 0.10)), color: C.light, alpha: aa, maxWidth: bw * 0.9
         });
       } else {
         /* 積分：短冊の数を増やす */
-        var n2 = 3 + Math.round(t * 13), k;
+        var n2 = 3 + Math.round(tt * 13), k;
         var X2 = function (u) { return ix0 + (ix1 - ix0) * u; };
         var Y2 = function (v) { return iyB - (iyB - iyT) * clamp(v, 0, 1); };
         var w2 = (ix1 - ix0) / n2;
@@ -1059,13 +1104,16 @@
       }
     }
 
-    pillar(p1x, p1y, pw, ph, '微分：一瞬のスピード', 0, a);
-    pillar(p2x, p2y, pw, ph, '積分：曲がった面積', 1, a);
+    pillar(p1x, p1y, pw, ph, '微分：一瞬のスピード', 0, a, t1);
+    pillar(p2x, p2y, pw, ph, '積分：曲がった面積', 1, a, t2);
 
+    /* 結論キャプションは積分の説明後半で出す */
     if (!narrow) {
-      lmsCaption(['変わり続ける世界を読み解く土台が、極限'], a * 0.9);
+      lmsCaption(['変わり続ける世界を読み解く土台が、極限'],
+        a * 0.9 * lmsCue(p, 0.72, 0.88));
     } else {
-      lmsCaption(['どちらも「限りなく近づける」が主役'], a * 0.9);
+      lmsCaption(['どちらも「限りなく近づける」が主役'],
+        a * 0.9 * lmsCue(p, 0.72, 0.88));
     }
   }
 
@@ -1120,7 +1168,8 @@
     for (k = 0; k < cards.length; k++) {
       var cx = narrow ? sx : sx + k * (cW + gapX);
       var cy = narrow ? cTop + k * (cH + gapY) : cTop;
-      var aa = a * lmsCue(p, 0.40 + k * 0.10, 0.62 + k * 0.10);
+      /* 列挙（S1〜S3）に合わせ、3枚を 0.04 / 0.22 / 0.42 から各幅0.16で出す */
+      var aa = a * lmsCue(p, [0.04, 0.22, 0.42][k], [0.04, 0.22, 0.42][k] + 0.16);
       lmsPanel(cx, cy, cW, cH, aa, 980 + k);
       text(cards[k], cx + cW * 0.5, cy + cH * 0.5, {
         size: Math.max(11.5, Math.min(ns, cW * 0.075)), weight: 700,

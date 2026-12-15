@@ -35,12 +35,14 @@
 
   /* ------------------------------------------------------------------ */
   /* 各ステップの設計尺（tick の進み具合を ms から決めるための定数）       */
+  /* 非体験ステップは dur を実音声（audioMs）以下に下げ、slot = audioSlot */
+  /* になるよう統一する（末尾無音フリーズの解消）。体験ステップは従来尺。 */
   /* ------------------------------------------------------------------ */
-  var C1_DUR = [30000, 35500, 19000];
-  var C2_DUR = [31500, 29000, 39500];
-  var C3_DUR = [39500, 30500];
-  var C4_DUR = [45000, 18000, 26500];
-  var C5_DUR = [39000];
+  var C1_DUR = [26780, 31230, 19000];
+  var C2_DUR = [28460, 27700, 35310];
+  var C3_DUR = [34601, 25910];
+  var C4_DUR = [38270, 18000, 22250];
+  var C5_DUR = [36620];
 
   /* ------------------------------------------------------------------ */
   /* 小道具（文字サイズは 1280 で 軸11px・数値14px・見出し16px を守る）    */
@@ -661,23 +663,27 @@
     var cy = H * (g.narrow ? 0.50 : 0.53);
     var cx = W * 0.5;
     var spread = W * (g.narrow ? 0.30 : 0.28);
-    var m = smoothstep(csCue(p, 0.32, 0.68));
-    var iconA = a * (1 - csCue(p, 0.60, 0.78));
+    /* 3仕組みの名称 S1〜S3 の語り順（実音声 slot 29.03s で p≈0.01〜0.37）に合わせ、
+       アイコン＋ラベルを 1つ目 0.02〜 → 2つ目 0.13〜 → 3つ目 0.25〜 と順に出現させる */
+    var m = smoothstep(csCue(p, 0.34, 0.71));
+    var iconA = a * (1 - csCue(p, 0.63, 0.82));
     var labels = ['惑星の道', 'パラボラ', '雷探知'];
     var kinds = [0, 1, 2];
+    var iconStarts = [0.02, 0.13, 0.25];
     var i, x, s = Math.min(W * (g.narrow ? 0.085 : 0.058), H * 0.09);
 
     for (i = 0; i < 3; i++) {
-      if (iconA <= 0.01) break;
+      var ia = iconA * csCue(p, iconStarts[i], iconStarts[i] + 0.09);
+      if (ia <= 0.01) continue;
       x = lerp(cx + (i - 1) * spread, cx, m);
-      csGlyph(kinds[i], x, cy - s * 0.15, s, iconA, p);
+      csGlyph(kinds[i], x, cy - s * 0.15, s, ia, p);
       text(labels[i], x, cy + s * 0.95, {
-        size: csNote(), alpha: iconA * 0.95, color: C.light,
+        size: csNote(), alpha: ia * 0.95, color: C.light,
         maxWidth: spread * 1.5
       });
     }
 
-    var coneA = a * csCue(p, 0.66, 0.92);
+    var coneA = a * csCue(p, 0.69, 0.96);
     if (coneA > 0.01) {
       var R = Math.min(W * (g.narrow ? 0.10 : 0.075), H * 0.09);
       var hh = R;
@@ -692,19 +698,20 @@
     csCaption(g.narrow
       ? ['正体は、円錐を包丁で切った', 'ときの「切り口」だった！']
       : ['3つのカーブの正体は、円錐を包丁でスパッと切ったときの「切り口」だった！'],
-      a * csCue(p, 0.80, 0.96));
+      a * csCue(p, 0.84, 0.98));
   }
 
-  /* 4段階の角度を実音声（cns1-cone.mp3, slot 35.50s）に同期させる：
-     0°キープ → 24°（楕円）→ 45°（壁と平行・放物線）→ 72°（双曲線） */
+  /* 4段階の角度を実音声（cns1-cone.mp3, slot 33.48s）に同期させる：
+     0°キープ → 24°（楕円）→ 45°（壁と平行・放物線）→ 72°（双曲線）。
+     slot が旧 dur 尺から約 +6% 後ろへ寄る分だけ閾値を比例補正した */
   function cnsDemoDeg(p) {
     p = clamp(p, 0, 1);
-    if (p <= 0.315) return 0;
-    if (p <= 0.375) return lerp(0, 24, smoothstep(clamp((p - 0.315) / 0.060, 0, 1)));
-    if (p <= 0.445) return 24;
-    if (p <= 0.560) return lerp(24, 45, smoothstep(clamp((p - 0.445) / 0.115, 0, 1)));
-    if (p <= 0.690) return 45;
-    if (p <= 0.785) return lerp(45, 72, smoothstep(clamp((p - 0.690) / 0.095, 0, 1)));
+    if (p <= 0.334) return 0;
+    if (p <= 0.398) return lerp(0, 24, smoothstep(clamp((p - 0.334) / 0.064, 0, 1)));
+    if (p <= 0.472) return 24;
+    if (p <= 0.594) return lerp(24, 45, smoothstep(clamp((p - 0.472) / 0.122, 0, 1)));
+    if (p <= 0.732) return 45;
+    if (p <= 0.832) return lerp(45, 72, smoothstep(clamp((p - 0.732) / 0.101, 0, 1)));
     return 72;
   }
 
@@ -734,7 +741,7 @@
         });
     }
     csTopStrip([g.narrow ? '45°＝壁と平行（ここだけ放物線）' : '45° は円錐の壁と平行 ― ここだけ「放物線」'],
-      a * csCue(p, 0.50, 0.62),
+      a * csCue(p, 0.53, 0.66),
       g.narrow ? hb + csNote() * 0.35 : Math.max(hb + csVal() * 0.5, H * 0.155));
   }
 
@@ -809,9 +816,10 @@
     ctx.stroke();
     ctx.restore();
 
-    /* 楕円（描きかけの軌跡） */
+    /* 楕円（描きかけの軌跡）：序盤は描き始めのみ、中盤でぐるっと描いて
+       結論 S4（p≈0.65〜）の直前に一周させる */
     var t0 = -Math.PI * 0.5;
-    var t1 = t0 + Math.max(0.02, p * 1.12) * CNS_TAU;
+    var t1 = t0 + Math.max(0.02, csCue(p, 0.04, 0.70)) * CNS_TAU;
     var trace = [], i, t;
     for (i = 0; i <= 90; i++) {
       t = t0 + (t1 - t0) * i / 90;
@@ -820,7 +828,8 @@
     csPoly(trace, a * 0.9, {
       color: C.ink, width: Math.max(1.6, 2.0 * f), seed: 501, jitter: 0.16
     });
-    csPoly(csEllipsePts(cx, cy, aPx, bPx, 96), a * 0.16, {
+    /* 完成形のゴースト線は中盤以降に薄く重ねる（序盤は描き跡で表現） */
+    csPoly(csEllipsePts(cx, cy, aPx, bPx, 96), a * 0.14 * csCue(p, 0.35, 0.65), {
       color: C.light, width: 1.2, seed: 502, jitter: 0.1, dash: [4, 6]
     });
 
@@ -851,7 +860,8 @@
       size: csNote(), weight: 700, alpha: a, maxWidth: 60
     });
 
-    /* 距離の合計は常に 10.0（糸の長さ） */
+    /* 距離の合計は常に 10.0（糸の長さ）。結論テキストは S4（p≈0.65〜0.80）で出現 */
+    var conclA = a * csCue(p, 0.65, 0.80);
     var lpx = csDist(f1[0], f1[1], P[0], P[1]);
     var rpx = csDist(P[0], P[1], f2[0], f2[1]);
     var sum = lpx + rpx || 1;
@@ -859,11 +869,11 @@
     var y = H - Math.max(34, H * 0.085);
     text('左 ' + csFmt(lv) + ' ＋ 右 ' + csFmt(rv) + ' ＝ ' + csFmt(lv + rv) + '（ずっと同じ！）',
       cx, y, {
-        size: csVal(), weight: 700, alpha: a, color: C.ink, maxWidth: W * 0.95
+        size: csVal(), weight: 700, alpha: conclA, color: C.ink, maxWidth: W * 0.95
       });
     text('2つの焦点からの距離の合計が変わらない点を集めると、楕円になる',
       cx, y + csNote() * 1.9, {
-        size: csNote(), alpha: a * 0.9, color: C.light, maxWidth: W * 0.95
+        size: csNote(), alpha: conclA * 0.9, color: C.light, maxWidth: W * 0.95
       });
   }
 
@@ -881,21 +891,23 @@
     var earthA = 0.95 * u, earthC = 0.22 * u;
     var cometA = 1.15 * u, cometC = 0.95 * u;
 
+    /* 比較2軌道は結論 S3（p≈0.54〜0.72）で出現。惑星の点だけ先に動かしておく */
+    var orbitA = a * csCue(p, 0.54, 0.72);
     /* 地球の軌道（丸に近い） */
-    csPoly(csFocusEllipsePts(sx, cy, earthA, earthC, 110), a * 0.95, {
+    csPoly(csFocusEllipsePts(sx, cy, earthA, earthC, 110), orbitA * 0.95, {
       color: C.indigo, width: Math.max(1.6, 2.0 * f), seed: 521, jitter: 0.18
     });
     /* 彗星の軌道（ぐっと細長い） */
-    csPoly(csFocusEllipsePts(sx, cy, cometA, cometC, 130), a * 0.85, {
+    csPoly(csFocusEllipsePts(sx, cy, cometA, cometC, 130), orbitA * 0.85, {
       color: C.verm, width: Math.max(1.5, 1.8 * f), seed: 522, jitter: 0.22,
       dash: [7, 5]
     });
 
-    /* 太陽 */
+    /* 太陽（ラベルは「太陽は焦点の一つ」S2、p≈0.30〜0.45 で出現） */
     csGlow(sx, cy, Math.max(5, 7.5 * f), C.verm, a);
     csDot(sx, cy, Math.max(4.5, 6.0 * f), C.verm, a);
     text('太陽（焦点）', sx, cy + Math.max(16, csNote() * 2.1), {
-      size: csNote(), weight: 700, alpha: a, color: C.verm, maxWidth: u * 1.6
+      size: csNote(), weight: 700, alpha: a * csCue(p, 0.30, 0.45), color: C.verm, maxWidth: u * 1.6
     });
 
     /* 地球 */
@@ -919,7 +931,7 @@
     csCaption(narrow
       ? ['焦点が近いと丸い軌道（地球）、', '遠いと細長い軌道（彗星）']
       : ['焦点が近いと丸に近い軌道（地球）、遠いと細長い軌道（ハレー彗星）'],
-      a * 0.92);
+      orbitA * 0.92);
   }
 
   /* 楕円の壁で反射する波（ささやき回廊・結石破砕の共通部品） */
@@ -1008,27 +1020,35 @@
     var cy = top + titleH + Math.max(0, (availH - blockH) * 0.5) + aPx * 0.8;
     var cxL = W * 0.25, cxR = W * 0.75;
 
+    /* 左右同時表示せず段階化する：左（ささやき回廊）を核心 S2〜例 S3
+       （p≈0.12〜0.45 を中心に反射が F₂ へ到達）、右（結石破砕）を医療例 S4
+       （p≈0.60〜0.82 で衝撃波が結石へ集束）に出す。各パネルの局所時刻 t は
+       全体 p を窓ごとに写像し、板内の反射進行は従来部品のまま使う */
+    var leftA = a * csCue(p, 0.08, 0.20);
+    var rightA = a * csCue(p, 0.58, 0.70);
+    var tL = csCue(p, 0.10, 0.60);
+    var tR = csCue(p, 0.58, 0.88);
     if (narrow) {
       text('ささやき回廊', cxL, top + note * 0.9, {
-        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+        size: note, weight: 700, alpha: leftA * 0.95, color: C.ink, maxWidth: colW * 0.92
       });
       text('結石破砕', cxR, top + note * 0.9, {
-        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+        size: note, weight: 700, alpha: rightA * 0.95, color: C.ink, maxWidth: colW * 0.92
       });
       text('メスを使わず、石だけに力を集める', cxR, top + note * 2.2, {
-        size: note, alpha: a * 0.85, color: C.light, maxWidth: colW * 0.94
+        size: note, alpha: rightA * 0.85, color: C.light, maxWidth: colW * 0.94
       });
     } else {
       text('ささやき回廊', cxL, top + note * 0.85, {
-        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+        size: note, weight: 700, alpha: leftA * 0.95, color: C.ink, maxWidth: colW * 0.92
       });
       text('結石破砕（メスを使わず、石だけに力を集める）', cxR, top + note * 0.85, {
-        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.94
+        size: note, weight: 700, alpha: rightA * 0.95, color: C.ink, maxWidth: colW * 0.94
       });
     }
 
-    cns2ReflectPanel(cxL, cy, aPx, aPx * 0.60, p, a, 0);
-    cns2ReflectPanel(cxR, cy, aPx, aPx * 0.60, p, a, 1);
+    cns2ReflectPanel(cxL, cy, aPx, aPx * 0.60, tL, leftA, 0);
+    cns2ReflectPanel(cxR, cy, aPx, aPx * 0.60, tR, rightA, 1);
   }
 
   function cns2Draw(a) {
@@ -1153,17 +1173,18 @@
       });
     }
 
-    /* 平行な電波は放物線完成後に飛来し、到達してから反射光が伸びる */
-    var rayA = csCue(p, 0.48, 0.56);
+    /* 平行な電波は結論 S3（p≈0.37〜0.74）の中で飛来し、p≈0.36〜0.68 で
+       入射→反射集光が完了するよう前倒しする */
+    var rayA = csCue(p, 0.36, 0.44);
     if (rayA > 0.01) {
       var ys = [-0.72, -0.36, 0, 0.36, 0.72];
       var i2, yy, xHit;
       for (i2 = 0; i2 < ys.length; i2++) {
         yy = ys[i2] * yMax;
         xHit = vx + yy * yy / (4 * pPx);
-        var t0 = 0.48 + i2 * 0.024;
-        var tHit = t0 + 0.13;
-        var tEnd = tHit + 0.12;
+        var t0 = 0.36 + i2 * 0.03;
+        var tHit = t0 + 0.10;
+        var tEnd = tHit + 0.10;
         var tIn = csCue(p, t0, tHit);
         var xStart = W * 0.94;
         if (tIn > 0.01) {
@@ -1196,7 +1217,8 @@
       });
     csCaption(narrow
       ? ['平行な電波が、たった1点に集まる']
-      : ['遠くから平行に飛んできた電波が、たった1つの焦点に集まる'], a * 0.9);
+      : ['遠くから平行に飛んできた電波が、たった1つの焦点に集まる'],
+      a * 0.9 * csCue(p, 0.44, 0.66));
   }
 
   /* 放物線の反射シーン（mode 0: 集める / mode 1: 飛ばす） */
@@ -1216,7 +1238,11 @@
     for (i = 0; i < ys.length; i++) {
       yy = ys[i] * yMax;
       xHit = vx + yy * yy / (4 * pPx);
-      tt = csCue(t, 0.10 + i * 0.05, 0.55 + i * 0.05);
+      /* 上段（集める）は序盤に完了させて静止。下段（飛ばす）は焦点→壁を
+         p≈0.16〜0.43 で進め、続く平行ビーム形成と合わせ p≈0.18〜0.60 で完了 */
+      tt = (mode === 0)
+        ? csCue(t, 0.04 + i * 0.03, 0.24 + i * 0.03)
+        : csCue(t, 0.16 + i * 0.035, 0.32 + i * 0.035);
       if (tt <= 0.01) continue;
       if (mode === 0) {
         csLine(W * 0.93, cy - yy, lerp(W * 0.93, xHit, tt), cy - yy, a * 0.7, {
@@ -1226,7 +1252,7 @@
           cnsRayArrow(W * 0.93, cy - yy, xHit, cy - yy, tt * 0.45, C.indigo, a * 0.7);
         }
         if (tt > 0.5) {
-          var u = csCue(t, 0.55 + i * 0.05, 0.9 + i * 0.05);
+          var u = csCue(t, 0.26 + i * 0.03, 0.46 + i * 0.03);
           csLine(xHit, cy - yy, lerp(xHit, F[0], u), lerp(cy - yy, F[1], u), a * 0.9, {
             color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 651 + i
           });
@@ -1242,7 +1268,8 @@
           cnsRayArrow(F[0], F[1], xHit, cy - yy, tt * 0.5, C.verm, a * 0.9);
         }
         if (tt > 0.5) {
-          var u2 = csCue(t, 0.55 + i * 0.05, 0.92 + i * 0.05);
+          /* 平行ビーム形成は p≈0.34〜0.60 で完了させ、後半は完成ビームが輝く */
+          var u2 = csCue(t, 0.34 + i * 0.035, 0.49 + i * 0.035);
           csLine(xHit, cy - yy, lerp(xHit, W * 0.93, u2), cy - yy, a * 0.85, {
             color: C.indigo, width: Math.max(1.2, 1.5 * f), seed: 671 + i
           });
@@ -1254,9 +1281,9 @@
     }
     if (mode === 1) {
       csDot(F[0], F[1], Math.max(4.0, 5.2 * f), '#E8C34A', a);
-      csGlow(F[0], F[1], Math.max(6, 8 * f), '#E8C34A', a * (0.4 + 0.6 * csCue(t, 0.05, 0.3)));
+      csGlow(F[0], F[1], Math.max(6, 8 * f), '#E8C34A', a * (0.4 + 0.6 * csCue(t, 0.16, 0.30)));
       text('電球', F[0], F[1] - csNote() * 2.4, {
-        size: csNote(), weight: 700, alpha: a, color: C.verm, maxWidth: 60
+        size: csNote(), weight: 700, alpha: a * csCue(t, 0.16, 0.28), color: C.verm, maxWidth: 60
       });
     } else {
       csDot(F[0], F[1], Math.max(3.4, 4.4 * f), C.verm, a);
@@ -1427,10 +1454,12 @@
     var sY = cy - Math.min(H * (narrow ? 0.22 : 0.20), half * 0.72);
     var sX = aDraw * Math.sqrt(1 + Math.pow((sY - cy) / bDraw, 2));
     var S0 = [cx - sX, sY];
-    var stA = a * csCue(p, 0.02, 0.20);
-    var boltA = a * csCue(p, 0.10, 0.26);
-    var wave = csCue(p, 0.16, 0.46);
-    var hypA = csCue(p, 0.42, 0.78);
+    /* 雷の例 S3（p≈0.30〜0.52）に合わせ雷マーク・波紋を出し、双曲線 hypA は
+       結論 S5（p≈0.66〜0.86）で描く（slot 短縮分も含め後方へ寄せる） */
+    var stA = a * csCue(p, 0.02, 0.22);
+    var boltA = a * csCue(p, 0.30, 0.40);
+    var wave = csCue(p, 0.36, 0.52);
+    var hypA = csCue(p, 0.66, 0.86);
 
     /* 波紋（発信源から） */
     if (wave > 0.01) {
@@ -1497,11 +1526,11 @@
 
     var y = H * 0.905;
     text('A に届いてから B へ ＋1.0 秒 → 距離で 340 m の差', W * 0.5, y, {
-      size: csVal(), weight: 700, alpha: a * csCue(p, 0.30, 0.55), maxWidth: W * 0.95
+      size: csVal(), weight: 700, alpha: a * csCue(p, 0.40, 0.60), maxWidth: W * 0.95
     });
     text('「B までの距離 − A までの距離 ＝ 340 m」の点を集めると双曲線',
       W * 0.5, y - csNote() * 2.0, {
-        size: csNote(), alpha: a * csCue(p, 0.55, 0.85), color: C.light, maxWidth: W * 0.95
+        size: csNote(), alpha: a * csCue(p, 0.76, 0.90), color: C.light, maxWidth: W * 0.95
       });
   }
 
@@ -1585,9 +1614,10 @@
     var B = [cx + half, cy - H * 0.03];
     var PtC = [cx, cy + (narrow ? Math.min(H * 0.155, half * 0.68) : Math.min(H * 0.22, half * 0.86))];
     var S0 = [cx - half * 0.45, cy - Math.min(H * 0.20, half * 1.15)];
-    var app1 = csCue(p, 0.06, 0.40);
-    var app2 = csCue(p, 0.36, 0.66);
-    var lock = csCue(p, 0.64, 0.86);
+    /* slot が旧 dur 尺から約 +6% 後ろへ寄る分だけ閾値を比例補正 */
+    var app1 = csCue(p, 0.06, 0.42);
+    var app2 = csCue(p, 0.38, 0.70);
+    var lock = csCue(p, 0.68, 0.91);
 
     /* T（発信源）を厳密に通る2本の双曲線：A-B の距離差と B-C の距離差。
        どちらも媒介変数の点列に tT を含むため、T でピタッと交差する。 */
@@ -1627,7 +1657,7 @@
     text(lock > 0.4 ? '★ 発信源ここ！（座標特定）' : '二本の双曲線の交点を探そう',
       cx, narrow ? H * 0.935 : bottom + csNote() * 1.2, {
         size: lock > 0.4 ? csVal() : csNote(), weight: 700,
-        alpha: a * csCue(p, 0.20, 0.5), color: lock > 0.4 ? C.verm : C.ink,
+        alpha: a * csCue(p, 0.21, 0.53), color: lock > 0.4 ? C.verm : C.ink,
         maxWidth: W * 0.94
       });
   }
@@ -1777,7 +1807,8 @@
     var narrow = csNarrow();
     var hb = csHeading('円錐の切り口が、宇宙と暮らしをつなぐ', a * 0.95, H * 0.055);
     var gap = Math.min(W * 0.02, 18);
-    var cardA = csCue(p, 0.06, 0.34);
+    /* カード3枚を一斉ではなく S2/S3/S4 の発話順（0.06 / 0.22 / 0.37）に段階出現 */
+    var cardStarts = [0.06, 0.22, 0.37];
     var teleA = csCue(p, 0.46, 0.82);
     var i, x, y, w, h;
 
@@ -1791,7 +1822,8 @@
       : ['合計が同じ → 惑星・医療', '平行な波 ⇔ 1つの焦点', '差が同じ → 位置の特定'];
     for (i = 0; i < 3; i++) {
       x = W * 0.5 - (w * 3 + gap * 2) / 2 + i * (w + gap);
-      csCard(x, y, w, h, titles[i], subs[i], i, a * cardA);
+      csCard(x, y, w, h, titles[i], subs[i], i,
+        a * csCue(p, cardStarts[i], cardStarts[i] + 0.12));
     }
     var teleTop = y + h + H * (narrow ? 0.015 : 0.03);
     var teleBot = H * (narrow ? 0.86 : 0.875);
@@ -1800,7 +1832,9 @@
     text(narrow ? 'たった1つの立体の切り口が、暮らしと宇宙をつなぐ'
       : '大型天体望遠鏡：放物面で集め、双曲面で折り返す', W * 0.5,
       narrow ? H * 0.94 : teleBot + csNote() * 1.3, {
-      size: csNote(), weight: 700, alpha: a * teleA, color: C.ink, maxWidth: W * 0.94
+      size: csNote(), weight: 700,
+      /* 狭幅時の最終結論文は S6（p≈0.78〜0.92）に同期、広幅は望遠鏡図に合わせる */
+      alpha: a * (narrow ? csCue(p, 0.78, 0.92) : teleA), color: C.ink, maxWidth: W * 0.94
     });
   }
 
@@ -1889,13 +1923,13 @@
   var STEPS_CONIC_STD = [
     /* ---- Scene 1：円錐を包丁で切ると生まれる「カーブの4兄弟」 ---- */
     {
-      id: 'cns1-hook', unit: 'conic_std', scene: 1, dur: 30400, voiceAt: 0.2,
+      id: 'cns1-hook', unit: 'conic_std', scene: 1, dur: 26780, voiceAt: 0.2,
       speech: '太陽のまわりを回る惑星の軌道。宇宙の電波を受け取るパラボラアンテナのお皿。そして雷が落ちた場所を突き止めるレーダー。まったく別に見えるこの三つの仕組みですが、実はどれも、ある身近な立体を包丁でスパッと切ったときの「切り口」から生まれた兄弟なんです。その立体とは、アイスクリームのコーンと同じ形、「円錐」です。',
       enter: function () { cns1Enter(0); },
       tick: function (p, ms) { cns1Tick(0, ms, p); }
     },
     {
-      id: 'cns1-cone', unit: 'conic_std', scene: 1, dur: 35500, voiceAt: 0.2,
+      id: 'cns1-cone', unit: 'conic_std', scene: 1, dur: 31230, voiceAt: 0.2,
       speech: '二つの円錐を、とがった先端どうしで上下に合わせた形を想像してみてください。これを水平にスパッと切れば、切り口はまん丸の「円」。少し斜めに切ると、細長い「楕円」になります。さらに角度を急にして、円錐の斜めの壁とぴったり同じ角度で切ると、端が閉じない「放物線」に変身します。そしてもっと急に立てて切ると、上下両方の円錐に当たって二本のカーブ――「双曲線」が生まれるんです。',
       enter: function () { cns1Enter(1); },
       tick: function (p, ms) { cns1Tick(1, ms, p); }
@@ -1909,39 +1943,39 @@
     },
     /* ---- Scene 2：楕円 — 2つの「焦点」が生む、惑星の道と音のワザ ---- */
     {
-      id: 'cns2-string', unit: 'conic_std', scene: 2, dur: 31900, voiceAt: 0.2,
+      id: 'cns2-string', unit: 'conic_std', scene: 2, dur: 28460, voiceAt: 0.2,
       speech: 'この兄弟たちが世の中で大活躍する秘密は、「焦点」と呼ばれる特別な点からの距離のルールにあります。まずは「楕円」。板に二本の画びょうを刺して、ゆるめに結んだ一本の糸を鉛筆でピンと張りながらぐるっと回すと、きれいな楕円が描けます。糸の長さは変わらないので、楕円の上のどの点でも「二つの焦点からの距離の合計」がずっと同じになるんです。',
       enter: function () { cns2Enter(0); },
       tick: function (p, ms) { cns2Tick(0, ms, p); }
     },
     {
-      id: 'cns2-orbit', unit: 'conic_std', scene: 2, dur: 29300, voiceAt: 0.2,
+      id: 'cns2-orbit', unit: 'conic_std', scene: 2, dur: 27700, voiceAt: 0.2,
       speech: '実は、地球や火星、遠くからやってくる彗星が太陽のまわりを回る道も、すべてこの楕円です。しかも太陽は楕円のど真ん中ではなく、二つの焦点のうちの一つに置かれています。二つの焦点が近ければ地球のように丸に近い楕円に、離れていればハレー彗星のようにぐっと細長い楕円になって、何十年もかけて宇宙を旅しているんです。',
       enter: function () { cns2Enter(1); },
       tick: function (p, ms) { cns2Tick(1, ms, p); }
     },
     {
-      id: 'cns2-reflect', unit: 'conic_std', scene: 2, dur: 39700, voiceAt: 0.2,
+      id: 'cns2-reflect', unit: 'conic_std', scene: 2, dur: 35310, voiceAt: 0.2,
       speech: '楕円には、もう一つおどろく性質があります。片方の焦点から出た音や光は、楕円の壁のどこに当たって跳ね返っても、かならず「もう一方の焦点」へ一斉に集まるんです。この性質を使ったドーム状の部屋では、片側で小さくささやいた声が、遠く離れた反対側の焦点にはっきり聞こえます。医療の世界でも、体の外側の焦点から弱い衝撃波を出し、体内のもう一方の焦点にある結石だけに力を集めて、メスを使わずに石を砕く治療に使われているんです。',
       enter: function () { cns2Enter(2); },
       tick: function (p, ms) { cns2Tick(2, ms, p); }
     },
     /* ---- Scene 3：放物線 — 光を1点に「集める」＆まっすぐ「飛ばす」 ---- */
     {
-      id: 'cns3-dish', unit: 'conic_std', scene: 3, dur: 40000, voiceAt: 0.2,
+      id: 'cns3-dish', unit: 'conic_std', scene: 3, dur: 34601, voiceAt: 0.2,
       speech: 'では、楕円の二つの焦点のうち、片方をずーっと遠く、無限の彼方まで引っ張っていくとどうなるでしょう。楕円は端が閉まらなくなって、「放物線」に変身します。すると「片方の焦点から来た波がもう一方の焦点に集まる」というルールは、「遠くからまっすぐ平行に飛んできた波が、たった一つの焦点にぜんぶ集まる」というワザに変わります。これが、弱い宇宙の電波を集めるパラボラアンテナや、太陽光で水を沸かすソーラークッカーの仕組みです。',
       enter: function () { cns3Enter(0); },
       tick: function (p, ms) { cns3Tick(0, ms, p); }
     },
     {
-      id: 'cns3-light', unit: 'conic_std', scene: 3, dur: 30800, voiceAt: 0.2,
+      id: 'cns3-light', unit: 'conic_std', scene: 3, dur: 25910, voiceAt: 0.2,
       speech: 'そして光や電波は、来た道をそのまま逆向きにたどれます。つまり、放物線のお皿の「焦点」に小さな電球を置くと、四方八方に飛び出した光が鏡で跳ね返って、ぜんぶ同じ向きにそろった真っすぐなビームになって飛び出します。暗い夜道を遠くまで照らす車のヘッドライトや懐中電灯の中をのぞくと、ちゃんと放物線の反射鏡が使われているんですよ。',
       enter: function () { cns3Enter(1); },
       tick: function (p, ms) { cns3Tick(1, ms, p); }
     },
     /* ---- Scene 4：双曲線 — 「距離の差」から見えない発信源を探す ---- */
     {
-      id: 'cns4-diff', unit: 'conic_std', scene: 4, dur: 45400, voiceAt: 0.2,
+      id: 'cns4-diff', unit: 'conic_std', scene: 4, dur: 38270, voiceAt: 0.2,
       speech: '最後は「双曲線」です。楕円が「二つの焦点からの距離の合計が同じ」だったのに対し、双曲線は「二つの焦点からの距離の『差』がずっと同じ」点の集まりです。これがなぜ役立つのか、雷を例に見てみましょう。雷がピカッと光ったあと、A さんの町より B さんの町に音がちょうど一秒遅れて届いたとします。音は一秒でおよそ三百四十メートル進むので、雷は「A さんより B さんの方が三百四十メートル遠い場所」に落ちたはずです。そんな点をつなぐと、きれいな双曲線が一本浮かび上がります。',
       enter: function () { cns4Enter(0); },
       tick: function (p, ms) { cns4Tick(0, ms, p); }
@@ -1954,14 +1988,14 @@
       tick: function (p, ms) { cns4Tick(1, ms, p); }
     },
     {
-      id: 'cns4-locate', unit: 'conic_std', scene: 4, dur: 26700, voiceAt: 0.2,
+      id: 'cns4-locate', unit: 'conic_std', scene: 4, dur: 22250, voiceAt: 0.2,
       speech: '観測点が二つだけだと、「この双曲線のどこか」までは絞れても、まだ一点には決まりません。そこで三つ目の観測点 C を足して、もう一本の双曲線を重ねます。すると二つの双曲線がピタッと一点で交わり、目に見えない雷や、海で助けを呼ぶ遭難船の居場所がピンポイントで突き止められるんです。',
       enter: function () { cns4Enter(2); },
       tick: function (p, ms) { cns4Tick(2, ms, p); }
     },
     /* ---- Scene 5：まとめ ---- */
     {
-      id: 'cns5-wrap', unit: 'conic_std', scene: 5, dur: 39100, voiceAt: 0.2,
+      id: 'cns5-wrap', unit: 'conic_std', scene: 5, dur: 36620, voiceAt: 0.2,
       speech: '円錐を切る角度を変えるだけで生まれた三つの兄弟。距離の合計が同じ「楕円」は惑星の道や波の集中に。片方の焦点を無限に遠くした「放物線」はアンテナやライトに。そして距離の差が同じ「双曲線」は雷や船の位置特定に。さらに巨大な天体望遠鏡では、大きな放物面の鏡で集めた星の光を、手前の小さな双曲面の鏡で折り返す合わせ技まで使われています。たった一つの立体の切り口が、私たちの暮らしと宇宙をつないでいるんです。',
       enter: function () { cns5Enter(0); },
       tick: function (p, ms) { cns5Tick(0, ms, p); }

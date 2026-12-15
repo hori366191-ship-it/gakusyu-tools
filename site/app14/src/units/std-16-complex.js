@@ -209,16 +209,6 @@
   /* ================================================================== */
   /* Scene 1：複素数ってざっくり何？（伸び縮み＋回転のかけ算）            */
   /* ================================================================== */
-  function cs1Enter(step) {
-    csEnter(1);
-    cs1Reset();
-    S.cxs1Step = step;
-    S.cxs1P = 0;
-  }
-  function cs1Tick(step, ms) {
-    S.cxs1Step = step;
-    S.cxs1P = clamp(ms / CS1_DUR[step], 0, 1);
-  }
   function csPlaneBox() {
     var narrow = W < 620;
     var bottom = H - Math.max(sliderReserve(), 0) - H * 0.09;
@@ -342,9 +332,10 @@
     S.cxs1Step = step;
     S.cxs1P = 0;
   }
-  function cs1Tick(step, ms) {
+  /* 実音声 p 優先（無ければ ms から推定） */
+  function cs1Tick(step, ms, p) {
     S.cxs1Step = step;
-    S.cxs1P = clamp(ms / CS1_DUR[step], 0, 1);
+    S.cxs1P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (CS1_DUR[step] || 20000), 0, 1);
   }
 
   function cs1Draw(a) {
@@ -390,9 +381,10 @@
     }
 
     if (step === 1) {
-      /* ---- cxs1-neg：数直線と ×(-1) の半回転 ---- */
+      /* ---- cxs1-neg：数直線と ×(-1) の半回転（実発話に同期） ---- */
+      /* 帯「×(−1)＝180°半回転」は180°解釈の発話（p≈0.62〜0.78）に合わせる */
       csHeading('× (−1) を見直してみよう', a, narrow ? H * 0.08 : null);
-      csTopStrip(['× (−1) ＝ 180° 半回転'], a * csCue(p, 0.15, 0.32), narrow ? H * 0.19 : H * 0.145);
+      csTopStrip(['× (−1) ＝ 180° 半回転'], a * csCue(p, 0.62, 0.78), narrow ? H * 0.19 : H * 0.145);
       var ny = H * (narrow ? 0.56 : 0.50);
       var nx0 = W * (narrow ? 0.09 : 0.13), nx1 = W * (narrow ? 0.91 : 0.87);
       var unit = (nx1 - nx0) / 5; /* -2.5 .. +2.5 */
@@ -413,7 +405,8 @@
       text('0', ox + as * 0.2, ny - as * 2.1, {
         size: as, color: C.light, alpha: a * 0.9, maxWidth: unit * 0.8
       });
-      var rot1 = csCue(p, 0.18, 0.58), rot2 = csCue(p, 0.66, 0.95);
+      /* 1回目（+1→−1）は p≈0.18〜0.42、2回目（−1→+1）は「もう一度掛けると戻る」発話（p≈0.46〜0.64） */
+      var rot1 = csCue(p, 0.18, 0.42), rot2 = csCue(p, 0.46, 0.64);
       var totalAng = rot1 * Math.PI + rot2 * Math.PI;
       var ang = totalAng % CS_TAU;
       var tipx = ox + Math.cos(ang) * unit, tipy = ny - Math.sin(ang) * unit;
@@ -421,20 +414,22 @@
       lineWithArrow(ox, ny, tipx, tipy, C.verm, Math.max(1.9, 2.3 * fx()), a);
       csDot(ox, ny, Math.max(2.2, 2.8 * fx()), C.ink, a);
       csDot(tipx, tipy, Math.max(2.6, 3.2 * fx()), C.verm, a);
-      if (rot2 > 0.05) {
+      if (rot1 > 0.85) {
         text('−1', ox - unit, ny - as * 2.1, {
           size: val, weight: 700, color: C.verm,
-          alpha: a * clamp(rot1, 0, 1), maxWidth: unit
+          alpha: a * clamp((rot1 - 0.85) / 0.15, 0, 1), maxWidth: unit
         });
       }
-      csCaption(['もう一度掛けると +1 へ戻る'], a * csCue(p, 0.7, 0.9));
+      /* キャプションは2回目の回転発話（p≈0.48〜0.64）に合わせる */
+      csCaption(['もう一度掛けると +1 へ戻る'], a * csCue(p, 0.48, 0.64));
       return;
     }
 
     if (step === 2) {
-      /* ---- cxs1-rot90：90°回転を2回で −1 ---- */
+      /* ---- cxs1-rot90：90°回転を2回で −1（実発話に同期） ---- */
+      /* TopStrip「虚数i＝90°くるっと回す数」は虚数i定義の発話（p≈0.74〜0.88） */
       csHeading('かけると 90° 回転する数', a, narrow ? H * 0.08 : null);
-      csTopStrip(['虚数 i ＝「90° くるっと回す数」'], a * csCue(p, 0.06, 0.2), narrow ? H * 0.19 : H * 0.145);
+      csTopStrip(['虚数 i ＝「90° くるっと回す数」'], a * csCue(p, 0.74, 0.88), narrow ? H * 0.19 : H * 0.145);
       var lim = csBotLimit() - (narrow ? val * 4.4 : val * 4.2);
       var bw2 = narrow ? W * 0.86 : W * 0.44;
       var by2 = narrow ? H * 0.28 : H * 0.25;
@@ -443,7 +438,8 @@
         W / 2 - bw2 / 2, by2, bw2, bh2);
       csAxes(P2, a, { seed: 1950 });
       csTicks(P2, [{ v: -1, label: '−1' }, { v: 1, label: '+1' }], a);
-      var r1 = csCue(p, 0.12, 0.42), r2 = csCue(p, 0.55, 0.85);
+      /* 1回目回転は p≈0.28〜0.46、2回目回転は p≈0.48〜0.64 */
+      var r1 = csCue(p, 0.28, 0.46), r2 = csCue(p, 0.48, 0.64);
       var r1c = clamp(r1, 0, 1), r2c = clamp(r2, 0, 1);
       var ang2 = (r1c * 90 + r2c * 90) * CS_DEG;
       var tip2x = P2.X(Math.cos(ang2)), tip2y = P2.Y(Math.sin(ang2));
@@ -459,13 +455,14 @@
         });
       }
       var fy = lim + val * 0.9;
+      /* 1回目の着地後に「1×i=i」、結論発話（p≈0.58〜0.72）に「i×i=−1」 */
       text('1 × i = i （90° 回転）', W / 2, fy, {
         size: val, weight: 700,
-        alpha: a * csCue(p, 0.38, 0.55), maxWidth: W * 0.94
+        alpha: a * csCue(p, 0.44, 0.58), maxWidth: W * 0.94
       });
       text('i × i = −1 （90° → さらに 90° ＝ −1！）', W / 2, fy + val * 1.85, {
         size: val, weight: 700, color: C.verm,
-        alpha: a * csCue(p, 0.78, 0.95), maxWidth: W * 0.94
+        alpha: a * csCue(p, 0.58, 0.72), maxWidth: W * 0.94
       });
       return;
     }
@@ -532,9 +529,10 @@
     S.cxs2P = 0;
     if (step === 1) S.cxsr = 60;
   }
-  function cs2Tick(step, ms) {
+  /* 実音声 p 優先（無ければ ms から推定） */
+  function cs2Tick(step, ms, p) {
     S.cxs2Step = step;
-    S.cxs2P = clamp(ms / CS2_DUR[step], 0, 1);
+    S.cxs2P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (CS2_DUR[step] || 20000), 0, 1);
   }
   function cs2Rot(z, deg) {
     var r = deg * CS_DEG, c = Math.cos(r), s = Math.sin(r);
@@ -572,8 +570,11 @@
         csBadge(W * 0.745, badgeCyN, W * 0.46, bhN,
           '長さ ＝ 伸ばしたり縮めたり', C.verm, a * csCue(p, 0.1, 0.24));
       }
-      var degL = 30 * csCue(p, 0.18, 0.55);
-      var degR = 30 * csCue(p, 0.5, 0.85);
+      /* 長さ1の例は p≈0.44〜0.70、長さ2の例・結論ラベルは p≈0.72〜0.92 */
+      var degL = 30 * csCue(p, 0.44, 0.7);
+      var degR = 30 * csCue(p, 0.72, 0.92);
+      /* パネルも発話に合わせて段階出現させる（右パネルの先行を解消） */
+      var panelCues = [csCue(p, 0.42, 0.56), csCue(p, 0.7, 0.82)];
       var bot = csBotLimit() - val * 1.7;
       var topY = narrow ? badgeCyN + Math.min(bh, 30) / 2 + 8 : H * 0.245;
       var boxes = [];
@@ -592,19 +593,20 @@
       var bi;
       for (bi = 0; bi < 2; bi++) {
         var bx = boxes[bi], cf = cfgs[bi];
+        var pa = a * panelCues[bi];
         var PP = csBox(-cf.range, cf.range, -cf.range, cf.range, bx.x, bx.y, bx.w, bx.h);
-        csAxes(PP, a, { seed: 2010 + bi * 7, xLabel: '', yLabel: '' });
-        csShape(PP, CS_FLAG_PTS, cf.grayLen, 0, C.light, a * 0.45, { seed: 2020 + bi });
-        csShape(PP, CS_FLAG_PTS, cf.len, cf.deg, cf.color, a, { seed: 2030 + bi });
+        csAxes(PP, pa, { seed: 2010 + bi * 7, xLabel: '', yLabel: '' });
+        csShape(PP, CS_FLAG_PTS, cf.grayLen, 0, C.light, pa * 0.45, { seed: 2020 + bi });
+        csShape(PP, CS_FLAG_PTS, cf.len, cf.deg, cf.color, pa, { seed: 2030 + bi });
         csArc(PP.X(0), PP.Y(0), PP.s * 0.62, 0, -cf.deg * CS_DEG,
-          cf.color, a * 0.85, Math.max(1.3, 1.6 * fx()));
+          cf.color, pa * 0.85, Math.max(1.3, 1.6 * fx()));
         var ly = bx.y + bx.h + val * 1.15;
         text(cf.lab, bx.x + bx.w / 2, ly, {
-          size: val, weight: 700, color: cf.color, alpha: a, maxWidth: bx.w * 0.96
+          size: val, weight: 700, color: cf.color, alpha: pa, maxWidth: bx.w * 0.96
         });
         if (!narrow) {
           text(cf.sub, bx.x + bx.w / 2, ly + val * 1.55, {
-            size: note, alpha: a * 0.95, maxWidth: bx.w * 0.96
+            size: note, alpha: pa * 0.95, maxWidth: bx.w * 0.96
           });
         }
       }
@@ -700,9 +702,10 @@
     S.cxs3Step = step;
     S.cxs3P = 0;
   }
-  function cs3Tick(step, ms) {
+  /* 実音声 p 優先（無ければ ms から推定） */
+  function cs3Tick(step, ms, p) {
     S.cxs3Step = step;
-    S.cxs3P = clamp(ms / CS3_DUR[step], 0, 1);
+    S.cxs3P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (CS3_DUR[step] || 20000), 0, 1);
   }
   /* 回る矢印＋波グラフの共通ジオメトリ */
   function cs3Geo2() {
@@ -841,7 +844,8 @@
       size: as, weight: 700, color: C.verm, align: 'left',
       alpha: a * focusA, maxWidth: g.gw * 0.45
     });
-    var capA = csCue(p, 0.12, 0.3), capB = csCue(p, 0.62, 0.85);
+    /* 「波のままでは計算が大変」の発話（p≈0.21〜0.38）に合わせる。結論側は維持 */
+    var capA = csCue(p, 0.21, 0.38), capB = csCue(p, 0.62, 0.85);
     if (capA > 0.02 && capB < 0.5) {
       text('波のまま計算するのは大変…', W / 2, gy1 + as * 3.4, {
         size: val, color: C.light, alpha: a * capA * (1 - capB),
@@ -866,9 +870,10 @@
     S.cxs4P = 0;
     if (step === 2) S.cxsl = 1.12;
   }
-  function cs4Tick(step, ms) {
+  /* 実音声 p 優先（無ければ ms から推定） */
+  function cs4Tick(step, ms, p) {
     S.cxs4Step = step;
-    S.cxs4P = clamp(ms / CS4_DUR[step], 0, 1);
+    S.cxs4P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (CS4_DUR[step] || 20000), 0, 1);
   }
   /* 渦巻き点列（n 回掛け） */
   function csSpiralPts(rVal, degStep, nMax, maxR) {
@@ -946,25 +951,30 @@
       var cw = narrow ? W * 0.205 : W * 0.19;
       var totalW = cw * 4 + W * 0.055 * 3;
       var cx0 = W / 2 - totalW / 2;
-      var hi = clamp(Math.round(p * 3), 0, 3);
+      /* 未来カードは発話に合わせて段階出現（1秒後 p≈0.66／2秒後 p≈0.76／3秒後 p≈0.86） */
+      var cardCues = [1, csCue(p, 0.66, 0.73), csCue(p, 0.76, 0.83), csCue(p, 0.86, 0.93)];
+      var hi = (p >= 0.86) ? 3 : (p >= 0.76 ? 2 : (p >= 0.66 ? 1 : 0));
       var ci;
       for (ci = 0; ci < 4; ci++) {
         var ccx = cx0 + ci * (cw + W * 0.055);
-        var on = ci === hi;
-        csFillRR(ccx, cardY, cw, cardH, 8, on ? C.indigo : C.paper, a,
+        var cardA = a * cardCues[ci];
+        var on = (ci === hi) && (cardCues[ci] > 0.02);
+        csFillRR(ccx, cardY, cw, cardH, 8, on ? C.indigo : C.paper, cardA,
           on ? null : C.indigo);
         text(names[ci], ccx + cw / 2, cardY + cardH / 2, {
           size: note, weight: 700, color: on ? '#FBF9F2' : C.ink,
-          alpha: a, maxWidth: cw * 0.92
+          alpha: cardA, maxWidth: cw * 0.92
         });
         if (ci < 3) {
+          /* 矢印と「×複素数」ラベルは次のカード出現に合わせる */
+          var arrowA = a * cardCues[ci + 1];
           var ax0 = ccx + cw + 2, ax1 = ccx + cw + W * 0.055 - 2;
           var ay2 = cardY + cardH / 2;
           lineWithArrow(ax0, ay2, ax1, ay2, C.verm,
-            Math.max(1.5, 1.9 * fx()), a);
+            Math.max(1.5, 1.9 * fx()), arrowA);
           text(narrow ? '× 複素数' : (ci === 0 ? '× 機体の複素数' : '× 同じ複素数'),
             (ax0 + ax1) / 2, cardY - (narrow ? as * 1.5 : as * 1.8), {
-              size: as, weight: 700, color: C.verm, alpha: a,
+              size: as, weight: 700, color: C.verm, alpha: arrowA,
               maxWidth: Math.max(64, W * 0.16)
             });
         }
@@ -1000,21 +1010,39 @@
       ctx.globalAlpha = a * 0.16; ctx.fillStyle = CS_GREEN;
       ctx.beginPath(); ctx.arc(PC.X(0), PC.Y(0), PC.s, 0, CS_TAU); ctx.fill();
       ctx.restore();
+      /* p段階演出：導入（p<0.26）は安全円と軸・基本枠のみ。
+         安全S3（p≈0.26〜0.55）で内側の渦巻き、危険S4（p≈0.55〜0.80）で外側の渦巻き、
+         結論S5（p≈0.80〜0.95）で安全円ハイライト＋結論文を出す */
+      var safeP = csCue(p, 0.26, 0.55), dangerP = csCue(p, 0.55, 0.8);
+      var conclP = csCue(p, 0.8, 0.95);
+      var miniCues = [csCue(p, 0.32, 0.48), csCue(p, 0.6, 0.76)];
       csAxes(PC, a, { seed: 2080, xLabel: '', yLabel: '' });
       csCircleStroke(PC.X(0), PC.Y(0), PC.s, CS_GREEN, a,
-        Math.max(2, 2.6 * fx()));
-      csSeg(csSpiralPts(0.8, 45, 7).map(function (z) { return [PC.X(z[0]), PC.Y(z[1])]; }),
-        CS_GREEN, a * 0.9, Math.max(1.5, 1.9 * fx()), 2081);
-      csSeg(csSpiralPts(1.2, 45, 4, 1.62).map(function (z) { return [PC.X(z[0]), PC.Y(z[1])]; }),
-        C.verm, a * 0.9, Math.max(1.5, 1.9 * fx()), 2082);
+        Math.max(2, 2.6 * fx()) * (1 + conclP * 0.7));
+      if (conclP > 0.01) {
+        csCircleStroke(PC.X(0), PC.Y(0), PC.s * 1.05, CS_GREEN, a * conclP * 0.85,
+          Math.max(1.5, 1.8 * fx()));
+      }
+      /* 内側渦巻き（収束）は安全の発話に合わせて順に描く */
+      var safePtsAll = csSpiralPts(0.8, 45, 7).map(function (z) { return [PC.X(z[0]), PC.Y(z[1])]; });
+      if (safeP > 0.01) {
+        var safeN = Math.min(safePtsAll.length, Math.max(2, Math.round(1 + safeP * (safePtsAll.length - 1))));
+        csSeg(safePtsAll.slice(0, safeN), CS_GREEN, a * 0.9, Math.max(1.5, 1.9 * fx()), 2081);
+      }
+      /* 外側渦巻き（発散）は危険の発話に合わせて順に描く */
+      var dangerPtsAll = csSpiralPts(1.2, 45, 4, 1.62).map(function (z) { return [PC.X(z[0]), PC.Y(z[1])]; });
+      if (dangerP > 0.01) {
+        var dangerN = Math.min(dangerPtsAll.length, Math.max(2, Math.round(1 + dangerP * (dangerPtsAll.length - 1))));
+        csSeg(dangerPtsAll.slice(0, dangerN), C.verm, a * 0.9, Math.max(1.5, 1.9 * fx()), 2082);
+      }
       if (!narrow) {
         /* 注記欄を広げ、軸サイズのまま横圧縮せずに収める */
         text('安全ゾーン：揺れが縮む', PC.X(0), PC.Y(0.52), {
-          size: as, weight: 700, color: CS_GREEN, alpha: a,
+          size: as, weight: 700, color: CS_GREEN, alpha: a * safeP,
           maxWidth: PC.s * 2.6
         });
         text('危険ゾーン：揺れが暴走！', PC.X(PC.xmax) - as * 0.4, PC.Y(PC.ymax) + as * 1.2, {
-          size: as, weight: 700, color: C.verm, align: 'right', alpha: a,
+          size: as, weight: 700, color: C.verm, align: 'right', alpha: a * dangerP,
           maxWidth: PC.s * 2.6
         });
         text('長さ ＝ 1 の円', PC.X(0), PC.Y(-1) + as * 1.8, {
@@ -1029,12 +1057,12 @@
         });
         text('安全ゾーン：縮む', centerBox.x + centerBox.w / 2,
           centerBox.y + centerBox.h + as * 1.7, {
-            size: as, weight: 700, color: CS_GREEN, alpha: a,
+            size: as, weight: 700, color: CS_GREEN, alpha: a * safeP,
             maxWidth: centerBox.w * 0.98
           });
         text('危険ゾーン：暴走！', centerBox.x + centerBox.w / 2,
           centerBox.y + centerBox.h + as * 1.7 + val * 1.5, {
-            size: as, weight: 700, color: C.verm, alpha: a,
+            size: as, weight: 700, color: C.verm, alpha: a * dangerP,
             maxWidth: centerBox.w * 0.98
           });
       }
@@ -1046,28 +1074,44 @@
       var mi;
       for (mi = 0; mi < 2; mi++) {
         var mb = minis[mi].box, mm = minis[mi];
+        /* 左ミニ比較は安全S3、右ミニ比較は危険S4に合わせて出現させる */
+        var miniA = a * miniCues[mi];
         /* 虚軸ラベル「虚」と重ならないよう、長さラベルをミニ図の上へ分離する */
         text(mm.lab, mb.x + mb.w / 2, mb.y - as * 2.2, {
-          size: val, weight: 700, color: mm.color, alpha: a, maxWidth: mb.w * 0.95
+          size: val, weight: 700, color: mm.color, alpha: miniA, maxWidth: mb.w * 0.95
         });
         var spH = mb.h * (narrow ? 0.52 : 0.58);
         var PM = csBox(-mm.range, mm.range, -mm.range, mm.range, mb.x, mb.y, mb.w, spH);
-        csAxes(PM, a, { seed: 2090 + mi * 5, xLabel: '', yLabel: '' });
+        csAxes(PM, miniA, { seed: 2090 + mi * 5, xLabel: '', yLabel: '' });
         var nMax = mm.r < 1 ? 10 : 7;
-        var spts = csSpiralPts(mm.r, 45, nMax).map(function (z) {
+        var sptsAll = csSpiralPts(mm.r, 45, nMax).map(function (z) {
           return [PM.X(z[0]), PM.Y(z[1])];
         });
-        csSeg(spts, mm.color, a, Math.max(1.6, 2 * fx()), 2095 + mi);
+        /* ミニ渦巻きも出現に合わせて順に描く */
+        var spts = [];
+        if (miniCues[mi] > 0.01) {
+          var sn = Math.min(sptsAll.length, Math.max(2, Math.round(1 + miniCues[mi] * (sptsAll.length - 1))));
+          spts = sptsAll.slice(0, sn);
+        }
+        csSeg(spts, mm.color, miniA, Math.max(1.6, 2 * fx()), 2095 + mi);
         var pi2;
         for (pi2 = 0; pi2 < spts.length; pi2++) {
-          csDot(spts[pi2][0], spts[pi2][1], Math.max(1.8, 2.3 * fx()), mm.color, a);
+          csDot(spts[pi2][0], spts[pi2][1], Math.max(1.8, 2.3 * fx()), mm.color, miniA);
         }
         var wbox = { x: mb.x + mb.w * 0.04, y: mb.y + spH + as * 1.2,
           w: mb.w * 0.92, h: Math.max(26, mb.h * (narrow ? 0.22 : 0.26)) };
-        csShakeWave(wbox, mm.r, 45, mm.color, a, 2100 + mi * 10, nMax);
+        csShakeWave(wbox, mm.r, 45, mm.color, miniA, 2100 + mi * 10, nMax);
         text(mm.cap, mb.x + mb.w / 2, wbox.y + wbox.h + as * 1.5, {
-          size: as, weight: 700, color: mm.color, alpha: a, maxWidth: mb.w * 0.96
+          size: as, weight: 700, color: mm.color, alpha: miniA, maxWidth: mb.w * 0.96
         });
+      }
+      /* 結論S5：安全円ハイライトに合わせて結論キャプションを出す */
+      if (conclP > 0.01) {
+        text('必ず円の内側に設計する', centerBox.x + centerBox.w / 2,
+          centerBox.y - as * 1.3, {
+            size: val, weight: 700, color: CS_GREEN, alpha: a * conclP,
+            maxWidth: narrow ? Math.max(centerBox.w * 1.8, 190) : centerBox.w * 1.5
+          });
       }
       return;
     }
@@ -1149,9 +1193,10 @@
     S.cxs5Step = step;
     S.cxs5P = 0;
   }
-  function cs5Tick(step, ms) {
+  /* 実音声 p 優先（無ければ ms から推定） */
+  function cs5Tick(step, ms, p) {
     S.cxs5Step = step;
-    S.cxs5P = clamp(ms / CS5_DUR[step], 0, 1);
+    S.cxs5P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (CS5_DUR[step] || 20000), 0, 1);
   }
 
   function cs5Draw(a) {
@@ -1352,75 +1397,75 @@
       id: 'cxs1-hook', unit: 'complex_std', scene: 1, dur: 37980, voiceAt: 0.25,
       speech: '同じ数を二回かけると、答えはプラスになるのが算数の常識ですよね。二かける二は四。マイナス二かけるマイナス二も、やっぱりプラスの四です。ところが数学の世界には、「二回かけるとマイナス一になる数」が登場します。「そんな数、現実には存在しないじゃん！」と思いますよね。なのに実は、スマホの電波も、ゲームの回転も、ドローンが風で落ちずに飛ぶ仕組みも、ぜんぶこの不思議な数に支えられているんです。いったいどういうことなのか、その正体をほどいてみましょう。',
       enter: function () { cs1Enter(0); },
-      tick: function (p2, ms) { cs1Tick(0, ms); }
+      tick: function (p, ms) { cs1Tick(0, ms, p); }
     },
     {
       id: 'cxs1-neg', unit: 'complex_std', scene: 1, dur: 32456, voiceAt: 0.25,
       speech: 'まずはふつうの数を、横に一本の線の上へ並べてみましょう。真ん中がゼロ、右がプラス、左がマイナスです。ここで、「一」に「マイナス一」を掛けると、答えは反対側の「マイナス一」。もう一度「マイナス一」を掛けると、元の「一」へ戻ります。これを動きとして見てみると、「マイナス一を掛ける」というのは、ゼロを中心にくるっと百八十度、ちょうど半回転させる操作になっているんです。',
       enter: function () { cs1Enter(1); },
-      tick: function (p2, ms) { cs1Tick(1, ms); }
+      tick: function (p, ms) { cs1Tick(1, ms, p); }
     },
     {
       id: 'cxs1-rot90', unit: 'complex_std', scene: 1, dur: 41280, voiceAt: 0.25,
       speech: 'ここで発想をくるっと変えてみましょう。マイナス一をかけると百八十度回転でしたよね。では、かけると九十度だけ回転する数を考えてみるんです。右向きの「一」を九十度上へ回せば、線の外の上向きへ飛び出す。さらにもう一回九十度回せば、ぴったり左向きの「マイナス一」に着地します。つまり、九十度回転する数こそが、二回かけるとマイナス一になる数なんです。二回かけてマイナス一になる「虚数 i 」は、怪しいオバケの数ではなく、「九十度くるっと回す数」だったんです。',
       enter: function () { cs1Enter(2); },
-      tick: function (p2, ms) { cs1Tick(2, ms); }
+      tick: function (p, ms) { cs1Tick(2, ms, p); }
     },
     {
       id: 'cxs1-plane', unit: 'complex_std', scene: 1, dur: 22890, voiceAt: 0.25,
       speech: '横の線だけだったふつうの数に、縦の方向、つまり「九十度回した方向」が加わったことで、数の世界は一本の線から「二次元の地図」へと一気に広がりました。たとえば「右に三、上に二」の場所を、まとめてたった一つの数として表す。これが「複素数」の正体です。',
       enter: function () { cs1Enter(3); },
-      tick: function (p2, ms) { cs1Tick(3, ms); }
+      tick: function (p, ms) { cs1Tick(3, ms, p); }
     },
     {
       id: 'cxs2-mul', unit: 'complex_std', scene: 2, dur: 47670, voiceAt: 0.25,
       speech: '数を地図の上の「矢印」として見られるようになると、かけ算にとんでもない特技が生まれます。i は掛けたら九十度回転する数でしたね。このように、複素数を掛けると、矢印を望む角度だけ回転させたり、あるいは、伸ばしたり縮めたりすることもできるようになります。たとえば、「長さが一、角度が三十度」の複素数を、図形のすべての点に一回掛けるだけで、大きさは変えずに図形ぜんたいをぴったり三十度くるっと回せます。もし「長さ二、角度三十度」の複素数を掛ければ、二倍に拡大しながら三十度回す、という二つの操作もたった一回のかけ算で終わってしまうんです。',
       enter: function () { cs2Enter(0); },
-      tick: function (p2, ms) { cs2Tick(0, ms); }
+      tick: function (p, ms) { cs2Tick(0, ms, p); }
     },
     {
       id: 'cxs2-play', unit: 'complex_std', scene: 2, dur: 14280, voiceAt: 0.25,
       interactive: true, interactiveKind: 'cxs_r',
       speech: '掛ける複素数の角度をスライダーで動かして、かけ算たった一回で図形が形を崩さずなめらかに回る様子と、九十度・百八十度でどう動くか確かめてみましょう。',
       enter: function () { cs2Enter(1); },
-      tick: function (p2, ms) { cs2Tick(1, ms); }
+      tick: function (p, ms) { cs2Tick(1, ms, p); }
     },
     {
       id: 'cxs3-wave', unit: 'complex_std', scene: 3, dur: 24040, voiceAt: 0.25,
       speech: '回転がかけ算ひとつで表せるようになると、次にすごい威力を発揮するのが「電気や電波の波」の世界です。コンセントの電気や Wi-Fi の電波は、プラスとマイナスを行ったり来たりする波ですが、じつはこれ、地図の上をぐるぐる回る複素数の矢印を、横から見たときの影とまったく同じ動きなんです。',
       enter: function () { cs3Enter(0); },
-      tick: function (p2, ms) { cs3Tick(0, ms); }
+      tick: function (p, ms) { cs3Tick(0, ms, p); }
     },
     {
       id: 'cxs3-shift', unit: 'complex_std', scene: 3, dur: 36540, voiceAt: 0.25,
       speech: '電気回路やスマホの通信では、何本もの波が少しずつタイミングをずらしながら重なり合います。波のグラフのまま「二つの波を合わせたらどうなるか」を計算しようとすると、山と谷の位置がずれていてとても面倒です。ところが、波を「回る矢印」、つまり複素数に言い換えてしまえば、タイミングのズレはただの「矢印どうしの角度の差」に変わります。だから電気やスマホの設計では、世界中のエンジニアが波を複素数に直して計算しているんです。',
       enter: function () { cs3Enter(1); },
-      tick: function (p2, ms) { cs3Tick(1, ms); }
+      tick: function (p, ms) { cs3Tick(1, ms, p); }
     },
     {
       id: 'cxs4-repeat', unit: 'complex_std', scene: 4, dur: 42210, voiceAt: 0.25,
       speech: 'もう一つ、複素数が命を守るほど大活躍しているのが、飛行機やドローン、ロボットの「揺れを止める」設計です。風でドローンがゆらゆら揺れたとき、行ったり来たりする揺れは回る矢印で表せます。そして一秒たつごとに「矢印が少し回って、揺れの幅が何倍になるか」――これってまさに、さっき見た「回転と伸び縮み」そのものですよね。だから今の揺れに、機体のクセを表す「ある一つの複素数」を一回掛けると一秒後、もう一回掛けると二秒後、三秒後と、未来の揺れがぜんぶ計算できるんです。',
       enter: function () { cs4Enter(0); },
-      tick: function (p2, ms) { cs4Tick(0, ms); }
+      tick: function (p, ms) { cs4Tick(0, ms, p); }
     },
     {
       id: 'cxs4-circle', unit: 'complex_std', scene: 4, dur: 56015, voiceAt: 0.25,
       speech: 'ここで、さっき見た複素数のかけ算の特技を思い出してみましょう。複素数を掛けると、「矢印がぐるっと回転しながら、長さのぶんだけ伸び縮みする」でしたよね。もし掛ける複素数の長さが「一より小さい」、たとえば〇・八なら、掛けるたびに〇・八、〇・六四、〇・五一と矢印は回りながらどんどん縮み、揺れはすぐピタッと止まります。逆に長さが「一より大きい」、たとえば一・二なら、掛けるたびに一・二、一・四四、一・七三と矢印が外へ広がり、揺れが暴走して墜落してしまうんです。だからエンジニアは、機体のクセを表す複素数が「必ず半径一の安全な円の内側におさまる」ように設計するんです。',
       enter: function () { cs4Enter(1); },
-      tick: function (p2, ms) { cs4Tick(1, ms); }
+      tick: function (p, ms) { cs4Tick(1, ms, p); }
     },
     {
       id: 'cxs4-play', unit: 'complex_std', scene: 4, dur: 10640, voiceAt: 0.25,
       interactive: true, interactiveKind: 'cxs_len',
       speech: '掛ける複素数の「長さ」を動かして、半径一の円の内側と外側で、ドローンの揺れがどう劇的に変わるか確かめてみましょう。',
       enter: function () { cs4Enter(2); },
-      tick: function (p2, ms) { cs4Tick(2, ms); }
+      tick: function (p, ms) { cs4Tick(2, ms, p); }
     },
     {
       id: 'cxs5-wrap', unit: 'complex_std', scene: 5, dur: 33060, voiceAt: 0.25,
       speech: '「二乗するとマイナス一になる、現実には存在しない数」と聞くと、どこか怪しく感じてしまう虚数と複素数。でもその正体は、数の世界を線から地図へ広げ、「伸び縮み」と「回転」をたった一回のかけ算にまとめた、とびきり実用的な道具でした。ゲームの図形を滑らかに回すことも、スマホの電波を操ることも、ドローンが風で落ちないように守ることも、ぜんぶこの「回転する数」が裏側で支えているんです。',
       enter: function () { cs5Enter(0); },
-      tick: function (p2, ms) { cs5Tick(0, ms); }
+      tick: function (p, ms) { cs5Tick(0, ms, p); }
     }
   ];
 

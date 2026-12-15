@@ -306,12 +306,18 @@
     function addY(n) { return 0.02 + 0.06 * (n / 42); }
     /* 月ラインの高さ（指数カーブが n≈40.5 でちょうど突き抜ける） */
     var MOON_Y = 0.76;
-    var nMax = 42 * esCue(p, 0.04, 0.86);
+    /* 実発話に合わせた区分補間：p≈0.43 で30回、p≈0.56 で42回到達 */
+    var nMax;
+    if (p <= 0.43) {
+      nMax = 30 * esCue(p, 0.04, 0.43);
+    } else {
+      nMax = 30 + 12 * esCue(p, 0.43, 0.56);
+    }
     var i;
 
     esAxes(P, a, '折った回数（回）', '厚さ');
     /* 月までの距離ライン */
-    var moonA = a * esCue(p, 0.80, 0.95);
+    var moonA = a * esCue(p, 0.52, 0.66);
     if (moonA > 0.02) {
       esLine(P.x0, P.Y(MOON_Y), P.x0 + P.w, P.Y(MOON_Y), C.light, esLW() * 0.8, moonA, [6, 5], 21);
       text('月まで 38万km', P.x0 + P.w, P.Y(MOON_Y) - esAs() * 0.9, {
@@ -341,7 +347,11 @@
       if (nMax < m.n) continue;
       var mx = P.X(m.n);
       var my = P.Y(expY(m.n));
-      var ma = a * esCue(p, 0.04 + 0.82 * m.n / 42, 0.14 + 0.82 * m.n / 42);
+      /* マイルストーンは nMax がその回数に達した実発話位置で出現させる */
+      var mP = (m.n <= 30)
+        ? 0.04 + (0.43 - 0.04) * m.n / 30
+        : 0.43 + (0.56 - 0.43) * (m.n - 30) / 12;
+      var ma = a * esCue(p, mP, mP + 0.08);
       esDot(mx, my, Math.max(3, 4 * fx()), C.verm, ma);
       var lx = clamp(mx, P.x0 + P.w * 0.12, P.x0 + P.w * 0.88);
       var ly = my + esVal() * m.dy;
@@ -363,9 +373,9 @@
       W / 2, by + bh + esVal() * 3.4, {
         size: esVal(), weight: 700, alpha: bigA, maxWidth: W * 0.94
       });
-    if (p > 0.86) {
+    if (p > 0.76) {
       pill(['42回で月の 38万km を超えた！'], W * 0.5, by + bh + esVal() * 5.6, {
-        size: esNote(), alpha: a * esCue(p, 0.86, 0.97),
+        size: esNote(), alpha: a * esCue(p, 0.76, 0.88),
         maxW: W * 0.92, border: 'rgba(217,78,65,.35)'
       });
     }
@@ -387,7 +397,8 @@
     var bx = esX0() + W * 0.04;
     var bw = (esX1() - esX0()) - W * 0.04;
     var P = esBox(0, ES_YEARS, 0, 820, bx, by, bw, bh);
-    var yMax = ES_YEARS * esCue(p, 0.05, 0.85);
+    /* 30年言及（p≈0.72）に合わせ、最終値まで到達させる */
+    var yMax = ES_YEARS * esCue(p, 0.05, 0.74);
     var i;
     esAxes(P, a, '経過年数', null);
     /* 単位ラベルは目盛りより上に分離して描く */
@@ -412,7 +423,7 @@
     esPlot(P, esCompoundVal, 0, yMax, 60, {
       color: C.verm, width: Math.max(2, 2.2 * fx()), alpha: a, seed: 42
     });
-    var endA = a * esCue(p, 0.78, 0.92);
+    var endA = a * esCue(p, 0.70, 0.82);
     if (endA > 0.02 && yMax > 1) {
       esDot(P.X(yMax), P.Y(esCompoundVal(yMax)), Math.max(3, 4 * fx()), C.verm, endA);
       esDot(P.X(yMax), P.Y(esSimpleVal(yMax)), Math.max(3, 4 * fx()), C.light, endA);
@@ -421,17 +432,17 @@
       text('複利 761万円', clamp(P.X(ES_YEARS), P.x0 + P.w * 0.62, P.x0 + P.w * 0.9),
         P.Y(esCompoundVal(ES_YEARS)) - esVal() * 1.4, {
           size: esVal(), weight: 700, color: C.verm,
-          alpha: a * esCue(p, 0.84, 0.94), maxWidth: P.w * 0.4
+          alpha: a * esCue(p, 0.70, 0.82), maxWidth: P.w * 0.4
         });
       text('単利 310万円', clamp(P.X(ES_YEARS), P.x0 + P.w * 0.62, P.x0 + P.w * 0.9),
         P.Y(esSimpleVal(ES_YEARS)) + esVal() * 1.8, {
           size: esAs(), weight: 700, color: C.light,
-          alpha: a * esCue(p, 0.84, 0.94), maxWidth: P.w * 0.4
+          alpha: a * esCue(p, 0.70, 0.82), maxWidth: P.w * 0.4
         });
     }
     var diff = esCompoundVal(yMax) - esSimpleVal(yMax);
     text('差は ' + esNum(diff) + ' 万円まで開いた！', W / 2, by + bh + esVal() * 2.4, {
-      size: esVal(), weight: 700, alpha: a * esCue(p, 0.5, 0.7), maxWidth: W * 0.94
+      size: esVal(), weight: 700, alpha: a * esCue(p, 0.59, 0.74), maxWidth: W * 0.94
     });
     esCaption(['最初の数年はほとんど差がつかないのに、後半でぐいっと引き離す'], a * esCue(p, 0.82, 0.95));
   }
@@ -693,7 +704,8 @@
     var appear = [];
     var i;
     for (i = 0; i < ES_RULER.length; i++) {
-      appear.push(esCue(p, 0.08 + i * 0.13, 0.2 + i * 0.13));
+      /* リスト朗読（S3：p≈0.297〜、ビー玉言及 p≈0.32）に合わせ後ろ倒しする */
+      appear.push(esCue(p, 0.28 + i * 0.11, 0.4 + i * 0.11));
     }
     var R = esRulerDraw(a, 0, appear);
     text('スカイツリーに合わせた瞬間、左端にギュッと潰れて見分けがつかない', W / 2, R.labBottom + esVal() * 1.3, {
@@ -704,7 +716,7 @@
 
   function es2LogDraw(a, p) {
     esHeading('10倍ごとに1マス進む／ケタ数えのものさし', a);
-    var u = easeInOutCubic(esCue(p, 0.08, 0.62));
+    var u = easeInOutCubic(esCue(p, 0.12, 0.46));
     var R = esRulerDraw(a, u, null);
     var noteA = a * esCue(p, 0.62, 0.82);
     text('1cm→0 ／ 10cm→1 ／ 1m→2 ／ 10m→3 ／ 100m→4 ／ 1km→5', W / 2, R.labBottom + esVal() * 1.3, {
@@ -788,7 +800,8 @@
     ];
     var i;
     for (i = 0; i < 4; i++) {
-      var ra = a * esCue(p, 0.08 + i * 0.17, 0.2 + i * 0.17);
+      /* 前半の言及（p≈0.16〜0.48）に寄せ、ジェット機の行も早めに揃える */
+      var ra = a * esCue(p, 0.16 + i * 0.08, 0.24 + i * 0.08);
       if (ra <= 0.01) continue;
       var cy = topY + as * 2.0 + rowH * 0.42 + i * rowH;
       var cardW = w * 0.27;
@@ -970,7 +983,8 @@
     esCard(bx + bw / 2, by + bh / 2, bw, bh, a, C.ink);
     var rows = 8;
     var i;
-    var scan = esCue(p, 0.06, 0.92);
+    /* S2（p<0.52）は名簿紹介・待機状態とし、走査は全数走査の説明（S3）に集中させる */
+    var scan = esCue(p, 0.52, 0.88);
     var cur = Math.min(rows - 1, Math.floor(scan * rows * 3)) % rows;
     for (i = 0; i < rows; i++) {
       var ry = by + bh * (0.14 + 0.72 * i / (rows - 1));
@@ -985,7 +999,7 @@
     var mx = bx + bw * (0.30 + 0.35 * ((scan * rows * 3) % 1));
     var my = by + bh * (0.14 + 0.72 * cur / (rows - 1)) - 4;
     var mr = Math.min(bw * 0.16, H * 0.07);
-    var magA = a * esCue(p, 0.06, 0.16);
+    var magA = a * esCue(p, 0.52, 0.62);
     if (magA > 0.02) {
       esCircle(mx, my, mr, magA, 'rgba(255,255,255,0.20)', C.verm);
       var ha = Math.PI * 0.25;
@@ -994,9 +1008,9 @@
         C.verm, Math.max(2, 2.4 * fx()), magA, null, 99);
     }
     /* 調べた回数カウンタ */
-    var cnt = Math.floor(esCue(p, 0.06, 0.95) * ES_SEARCH_N);
+    var cnt = Math.floor(esCue(p, 0.52, 0.88) * ES_SEARCH_N);
     text('調べた回数： ' + esNum(cnt) + ' 回…', W / 2, by + bh + esVal() * 2.2, {
-      size: esVal(), weight: 700, alpha: a * esCue(p, 0.08, 0.2), maxWidth: W * 0.94
+      size: esVal(), weight: 700, alpha: a * esCue(p, 0.52, 0.64), maxWidth: W * 0.94
     });
     if (p > 0.8) {
       pill(['運が悪いと最大 1,000,000 回！とても間に合わない'], W * 0.5, by + bh + esVal() * 4.4, {
@@ -1138,7 +1152,8 @@
       });
     }
     for (i = 0; i < botVals.length; i++) {
-      var ba = a * esCue(p, 0.46 + i * 0.08, 0.56 + i * 0.08);
+      /* 下段カードを前倒しし、最後の「1人」を p≈0.76〜0.84 で完成させる */
+      var ba = a * esCue(p, 0.46 + i * 0.06, 0.54 + i * 0.06);
       if (ba <= 0.01) continue;
       var bcx = x0 + boxW * (i + 0.5) + (bw - boxW * 6) / 2;
       esCard(bcx, botY, boxW * 0.92, boxH, ba, C.indigo, 'rgba(70,90,180,0.10)');
@@ -1147,7 +1162,7 @@
         lineWithArrow(bcx + boxW * 0.46, botY, bcx + boxW * 0.56, botY, C.light, Math.max(1.1, 1.3 * fx()), ba * 0.8);
       }
     }
-    var capA = a * esCue(p, 0.72, 0.88);
+    var capA = a * esCue(p, 0.74, 0.86);
     text('2 を 20 回かけると 100万を超える ＝ 探す回数はたった 20 回！', W / 2, botY + boxH * 1.2, {
       size: esNote(), weight: 700, alpha: capA, maxWidth: W * 0.94
     });

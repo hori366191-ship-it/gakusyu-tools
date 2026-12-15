@@ -46666,24 +46666,24 @@ body.is-unit-select .controls{
           'rgba(217,78,65,.85)', ra, 2);
       }
     }
-    /* 上部ラベル */
+    /* 上部ラベル（S3「時間もゼロ、進んだ距離もゼロ」p≈0.32 に合わせて出現） */
     var cap = narrow ? '時間 0秒 ／ 距離 0m' : '時間 ＝ 0秒 ／ 進んだ距離 ＝ 0m';
     dsChip(W / 2, by + (narrow ? 12 : 15), Math.min(W - pad * 2, narrow ? 210 : 340),
-      dsVal() * 1.9, cap, { alpha: a, color: C.ink, size: dsVal() });
+      dsVal() * 1.9, cap, { alpha: a * dsCue(p, 0.30, 0.42), color: C.ink, size: dsVal() });
     /* 「？」 */
     text('？', cx + s * 3.0, cy - s * 2.5, {
       size: dsTtl() * (narrow ? 1.5 : 1.9), color: C.verm, weight: 700, alpha: a, maxWidth: s * 3
     });
-    /* メーター（右下） */
+    /* メーター（右下。S4「メーターは40キロ」p≈0.44 に合わせて出現） */
     var mr = Math.min(W * 0.13, H * 0.20);
-    dsMeter(W - pad - mr * 1.1, by + bh * 0.86, mr, 40, a, {
+    dsMeter(W - pad - mr * 1.1, by + bh * 0.86, mr, 40, a * dsCue(p, 0.40, 0.52), {
       size: dsVal(), caption: narrow ? '' : 'スピードメーター'
     });
-    /* 補足 */
+    /* 補足（S5 の結論文 p≈0.70 に合わせて出現） */
     if (!narrow) {
       text('写真の中の車はピタッと停止。でもメーターは 40km/h を指している。',
         pad + 2, H - pad - dsAs() * 1.4, {
-          size: dsNote(), color: C.light, weight: 600, alpha: a, align: 'left',
+          size: dsNote(), color: C.light, weight: 600, alpha: a * dsCue(p, 0.66, 0.78), align: 'left',
           maxWidth: W - pad * 2
         });
     }
@@ -46717,17 +46717,22 @@ body.is-unit-select .controls{
     var px = mx(tp), py = my(pv), qx = mx(tq), qy = my(qv);
     var secSlope = (qv - pv) / h;
 
+    /* 段階表示（平均ステップのみ）: 枠・曲線→2点→割線と傾き計算（p≈0.38以降） */
+    var prog = (opt.p != null) ? opt.p : 1;
+    var pointA = opt.staged ? a * dsCue(prog, 0.15, 0.28) : a;
+    var secA = opt.staged ? a * dsCue(prog, 0.38, 0.52) : a;
+
     /* 直角三角形：横 h 秒・縦 進んだ距離 */
     if (h > 0.02) {
-      dsLine(px, py, qx, py, 'rgba(34,34,34,.35)', a, 1.1, [3, 3]);
-      dsLine(qx, py, qx, qy, 'rgba(34,34,34,.35)', a, 1.1, [3, 3]);
+      dsLine(px, py, qx, py, 'rgba(34,34,34,.35)', secA, 1.1, [3, 3]);
+      dsLine(qx, py, qx, qy, 'rgba(34,34,34,.35)', secA, 1.1, [3, 3]);
       if (!narrow && h > 0.3) {
         text('h = ' + (h >= 1 ? dsFmt(h, 0) : dsFmt(h, 2)) + '秒',
           (px + qx) / 2 + dsAs() * 0.4, py + dsAs() * 2.1, {
-            size: dsAs(), color: C.ink, weight: 700, alpha: a, maxWidth: Math.abs(qx - px) + 40
+            size: dsAs(), color: C.ink, weight: 700, alpha: secA, maxWidth: Math.abs(qx - px) + 40
           });
         text('進んだ距離', qx + dsAs() * 0.9, (py + qy) / 2 + dsAs() * 0.6, {
-          size: dsAs(), color: C.ink, weight: 700, alpha: a, align: 'left', maxWidth: g.w * 0.4
+          size: dsAs(), color: C.ink, weight: 700, alpha: secA, align: 'left', maxWidth: g.w * 0.4
         });
       }
     }
@@ -46742,7 +46747,7 @@ body.is-unit-select .controls{
     ctx.rect(g.x, g.y - 1, g.w, g.h + 2);
     ctx.clip();
     dsLine(px - g.w * 0.22, py - tanA * g.w * 0.22,
-      px + g.w * 0.42, py + tanA * g.w * 0.42, C.verm, a * 0.95, 2.6);
+      px + g.w * 0.42, py + tanA * g.w * 0.42, C.verm, secA * 0.95, 2.6);
     if (opt.showTangent) {
       var vt = ds1V(tp);
       var tanB = -vt * kY / kX;
@@ -46751,37 +46756,37 @@ body.is-unit-select .controls{
     }
     ctx.restore();
     /* 点 */
-    dsDot(qx, qy, 4.4 * fx(), C.verm, a);
-    dsDot(px, py, 5.2 * fx(), C.ink, a);
+    dsDot(qx, qy, 4.4 * fx(), C.verm, pointA);
+    dsDot(px, py, 5.2 * fx(), C.ink, pointA);
     text('P（いま）', px - dsAs() * 0.6, py - dsAs() * 1.5, {
-      size: dsAs(), color: C.ink, weight: 700, alpha: a, align: 'right', maxWidth: g.w * 0.4
+      size: dsAs(), color: C.ink, weight: 700, alpha: pointA, align: 'right', maxWidth: g.w * 0.4
     });
     if (h > 0.05) {
       text('Q', qx + dsAs() * 0.5, qy - dsAs() * 1.1, {
-        size: dsAs(), color: C.verm, weight: 700, alpha: a, align: 'left', maxWidth: 40
+        size: dsAs(), color: C.verm, weight: 700, alpha: pointA, align: 'left', maxWidth: 40
       });
     }
 
-    /* 右（下）パネル：平均スピードと式 */
-    dsPanel(g.px, g.py, g.pw, g.ph, a, { r: 12 });
+    /* 右（下）パネル：平均スピードと式（傾き計算の段階で出現） */
+    dsPanel(g.px, g.py, g.pw, g.ph, secA, { r: 12 });
     var cy0 = g.py + (narrow ? 14 : 18);
     text(opt.caption || '割線の傾き ＝ 平均スピード', g.px + g.pw / 2, cy0, {
-      size: dsAs(), color: C.light, weight: 700, alpha: a, maxWidth: g.pw - 10
+      size: dsAs(), color: C.light, weight: 700, alpha: secA, maxWidth: g.pw - 10
     });
     text(dsFmt(secSlope, 1) + ' m/s', g.px + g.pw / 2, cy0 + dsAs() * 1.9, {
-      size: dsVal() * (narrow ? 1.25 : 1.7), color: C.verm, weight: 700, alpha: a,
+      size: dsVal() * (narrow ? 1.25 : 1.7), color: C.verm, weight: 700, alpha: secA,
       maxWidth: g.pw - 10
     });
     text('＝ ' + dsFmt(secSlope * 3.6, 0) + ' km/h', g.px + g.pw / 2, cy0 + dsAs() * (narrow ? 3.8 : 4.4), {
-      size: dsVal() * (narrow ? 1.0 : 1.05), color: C.ink, weight: 700, alpha: a, maxWidth: g.pw - 10
+      size: dsVal() * (narrow ? 1.0 : 1.05), color: C.ink, weight: 700, alpha: secA, maxWidth: g.pw - 10
     });
     if (!narrow) {
       var mr = Math.min(g.pw * 0.32, g.ph * 0.26);
-      dsMeter(g.px + g.pw / 2, cy0 + dsAs() * 6.4 + mr * 0.5, mr, secSlope * 3.6, a, {
+      dsMeter(g.px + g.pw / 2, cy0 + dsAs() * 6.4 + mr * 0.5, mr, secSlope * 3.6, secA, {
         size: dsAs() * 1.1, caption: 'スピードメーター'
       });
       text('傾き ＝ 距離 ÷ 時間', g.px + g.pw / 2, g.py + g.ph - dsAs() * 1.4, {
-        size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: g.pw - 12
+        size: dsAs(), color: C.light, weight: 600, alpha: secA, maxWidth: g.pw - 12
       });
     }
     /* 見出し */
@@ -47015,7 +47020,12 @@ body.is-unit-select .controls{
     /* 山カーブ */
     dsPlot(ds2C, 0.4, 12.6, 80, mx, my, C.indigo, a * 0.9, 2.4);
 
-    var t = (step === 0) ? 4.4 : lerp(1.6, 11.4, easeInOutCubic(p));
+    /* 進行位置: trend は固定点、peak は p≈0.50〜0.67 の間ピーク付近を維持し、減少フェーズへは p≈0.67 以降に移る */
+    var t;
+    if (step === 0) t = 4.4;
+    else if (p < 0.50) t = lerp(1.6, 6.5, easeInOutCubic(clamp(p / 0.50, 0, 1)));
+    else if (p < 0.67) t = 6.5;
+    else t = lerp(6.5, 11.4, easeInOutCubic(clamp((p - 0.67) / 0.33, 0, 1)));
     var v = ds2C(t), sl = ds2S(t), ph = ds2Phase(t);
     var col = DS2_TAGS[ph].col;
 
@@ -47027,8 +47037,10 @@ body.is-unit-select .controls{
     ctx.beginPath();
     ctx.rect(g.x, g.y - 1, g.w, g.h + 2);
     ctx.clip();
+    /* trend では接線強調を S5「傾きを見るべき」p≈0.65〜0.75 に合わせて後ろ倒しする */
+    var tanAlpha = (step === 0) ? a * dsCue(p, 0.62, 0.75) : a;
     dsLine(px - g.w * 0.30, py - tanA * g.w * 0.30,
-      px + g.w * 0.30, py + tanA * g.w * 0.30, col, a, 2.5);
+      px + g.w * 0.30, py + tanA * g.w * 0.30, col, tanAlpha, 2.5);
     ctx.restore();
     dsDot(px, py, 5 * fx(), col, a);
 
@@ -47042,7 +47054,7 @@ body.is-unit-select .controls{
       dsChip(W / 2, g.y + g.h + (narrow ? 34 : 42),
         Math.min(W - g.pad * 2, narrow ? 240 : 360), dsVal() * 2.0,
         '傾き ＝ いま増える勢い（微分）',
-        { alpha: a, color: C.verm, size: dsNote() });
+        { alpha: a * dsCue(p, 0.65, 0.75), color: C.verm, size: dsNote() });
     }
 
     /* 4 段階タグ（Step 2-2） */
@@ -47114,9 +47126,11 @@ body.is-unit-select .controls{
   function ds3DrawWobble(a, p) {
     var pad = dsPad(), narrow = dsNarrow();
     var tt = 8 * clamp(p / 0.9, 0, 1);
-    var deg = ds3Wobble(tt);
+    /* 導入中は直立〜小さな揺れ、S3「傾くのは…」p≈0.34 から傾きと揺れを拡大する */
+    var ampScale = 0.15 + 0.85 * dsCue(p, 0.30, 0.50);
+    var deg = ds3Wobble(tt) * ampScale;
     var th = deg * Math.PI / 180;
-    var omDeg = 28 * (DS_TAU / 1.7) * Math.cos(DS_TAU * tt / 1.7);
+    var omDeg = 28 * (DS_TAU / 1.7) * Math.cos(DS_TAU * tt / 1.7) * ampScale;
     var om = omDeg * Math.PI / 180;
     var i;
 
@@ -47168,17 +47182,19 @@ body.is-unit-select .controls{
     ctx.fill();
     ctx.restore();
 
+    /* ②倒れる勢いバーと結論文は S5「勢いが余って暴走」p≈0.64〜0.74 に合わせて出現する */
+    var omA = a * dsCue(p, 0.64, 0.74);
     var omStr = (omDeg >= 0.5 ? '+' : '') + omDeg.toFixed(0) + ' °/秒';
     text('② 倒れる勢い（微分）', lx, y2 - vs * 1.15,
-      { size: as, weight: 700, color: C.verm, align: 'left', alpha: a, maxWidth: barW * 0.66 });
+      { size: as, weight: 700, color: C.verm, align: 'left', alpha: omA, maxWidth: barW * 0.66 });
     text(omStr, lx + barW, y2 - vs * 1.15,
-      { size: vs, weight: 700, color: C.verm, align: 'right', alpha: a });
+      { size: vs, weight: 700, color: C.verm, align: 'right', alpha: omA });
     ctx.save();
-    ctx.globalAlpha = a * 0.25;
+    ctx.globalAlpha = omA * 0.25;
     ctx.fillStyle = C.light;
     roundRectPath(lx, y2 - barH / 2, barW, barH, barH / 2);
     ctx.fill();
-    ctx.globalAlpha = a * 0.65;
+    ctx.globalAlpha = omA * 0.65;
     ctx.strokeStyle = C.ink;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -47186,7 +47202,7 @@ body.is-unit-select .controls{
     ctx.lineTo(lx + barW / 2, y2 + barH * 0.9);
     ctx.stroke();
     var r2 = clamp(om / 1.85, -1, 1);
-    ctx.globalAlpha = a * 0.9;
+    ctx.globalAlpha = omA * 0.9;
     ctx.fillStyle = C.verm;
     var b2x = r2 >= 0 ? lx + barW / 2 : lx + barW / 2 + r2 * (barW / 2);
     roundRectPath(b2x, y2 - barH / 2, Math.max(2, Math.abs(r2) * (barW / 2)), barH, barH / 2);
@@ -47194,7 +47210,7 @@ body.is-unit-select .controls{
     ctx.restore();
 
     text('→ 角度だけ見て逆噴射 → 勢いが余って左右に暴走', lx, noteY,
-      { size: vs, weight: 700, color: C.verm, alpha: a, align: 'left', maxWidth: narrow ? W - pad * 2 : W * 0.50 });
+      { size: vs, weight: 700, color: C.verm, alpha: omA, align: 'left', maxWidth: narrow ? W - pad * 2 : W * 0.50 });
 
     /* ---- 右：ロケット本体と角度・勢いの可視化 ---- */
     ctx.save();
@@ -47226,10 +47242,10 @@ body.is-unit-select .controls{
       var vLen = clamp(Math.abs(om) * rl * 0.58, 12, rl * 0.65);
       var dir = om >= 0 ? 1 : -1;
       dsArrow(tipX, tipY, tipX + tanX * dir * vLen, tipY + tanY * dir * vLen,
-        C.verm, a * 0.95, Math.max(1.8, 2.2 * fx()));
+        C.verm, omA * 0.95, Math.max(1.8, 2.2 * fx()));
       text('倒れる勢い', clamp(tipX + tanX * dir * (vLen * 0.5), W * 0.06, W * 0.92),
         Math.max(as * 1.2, tipY - as * 1.25),
-        { size: as, weight: 700, color: C.verm, alpha: a * 0.9, maxWidth: 110 });
+        { size: as, weight: 700, color: C.verm, alpha: omA * 0.9, maxWidth: 110 });
     }
 
     /* 横向き噴射：角度だけを見て逆噴射するので、側は th の符号だけで決める */
@@ -47267,9 +47283,10 @@ body.is-unit-select .controls{
         label: '✓ 角度＋勢い（微分）でブレーキ', labelColor: '#2E7D4F',
         color: C.indigo, trace: tt, traceColor: '#2E7D4F'
       });
+      /* 結論チップは S3「立て直し効果」p≈0.52〜0.65 に合わせてフェードインする */
       dsChip(W / 2, H - pad - 6, W - pad * 2, dsVal() * 1.9,
         '垂直手前で早めにブレーキ → ピタッと静止',
-        { alpha: a, color: '#2E7D4F', size: dsNote() });
+        { alpha: a * dsCue(p, 0.52, 0.65), color: '#2E7D4F', size: dsNote() });
       return;
     }
     var pw = (W - pad * 2 - gap) / 2;
@@ -47309,7 +47326,7 @@ body.is-unit-select .controls{
     }
     dsChip(W / 2, gy2 + dsVal() * 3.0, Math.min(W - pad * 2, 420), dsVal() * 2.0,
       '勢いを読んで早めにブレーキ → ピタッと立つ！',
-      { alpha: a, color: '#2E7D4F', size: dsNote() });
+      { alpha: a * dsCue(p, 0.52, 0.65), color: '#2E7D4F', size: dsNote() });
   }
 
   /* ================================================================== */
@@ -47426,15 +47443,16 @@ body.is-unit-select .controls{
     var pad = dsPad();
     /* 3 つのゾーン */
     var yb = g.y + g.h - dsAs() * 1.2;
+    /* ゾーンラベルは S2「安い／高い」p≈0.30〜、頂点チップは S3「山形」p≈0.66〜0.82 に合わせる */
     text('安すぎ＝儲け少ない', geo.mx(78), yb, {
-      size: dsAs(), color: C.light, weight: 700, alpha: a * dsCue(p, 0.1, 0.4),
+      size: dsAs(), color: C.light, weight: 700, alpha: a * dsCue(p, 0.30, 0.42),
       maxWidth: g.w * 0.4
     });
     text('高すぎ＝売れない', geo.mx(162), yb, {
-      size: dsAs(), color: C.light, weight: 700, alpha: a * dsCue(p, 0.2, 0.5),
+      size: dsAs(), color: C.light, weight: 700, alpha: a * dsCue(p, 0.30, 0.42),
       maxWidth: g.w * 0.4
     });
-    var apex = dsCue(p, 0.45, 0.8);
+    var apex = dsCue(p, 0.66, 0.82);
     dsDot(geo.mx(120), geo.my(ds4P(120)), 5 * fx(), C.verm, a * apex);
     dsChip(geo.mx(120), geo.my(ds4P(120)) + (g.narrow ? dsAs() * 2.6 : -dsAs() * 2.6),
       Math.min(g.w * 0.7, 220), dsVal() * 1.9, 'ベストな値段はここ！',
@@ -47455,16 +47473,17 @@ body.is-unit-select .controls{
       size: dsTtl() * (g.narrow ? 0.92 : 1),
       color: near ? C.verm : C.ink, weight: 700, alpha: a, maxWidth: W - pad * 2
     });
-    /* 頂上の強調 */
-    var apexA = a * dsCue(p, 0.35, 0.6);
+    /* 頂上の強調（S4「頂点ゼロ」p≈0.49〜に合わせる） */
+    var apexA = a * dsCue(p, 0.49, 0.62);
     dsDot(geo.mx(120), geo.my(ds4P(120)), 7 * fx(), 'rgba(217,78,65,.45)', apexA);
     dsDot(geo.mx(120), geo.my(ds4P(120)), 3.6 * fx(), C.verm, apexA);
     /* 下の余白に合わせて 2 段を配置（狭いときは補足文を省く） */
     var chipY = H - pad - dsVal() * 1.0;
     var txtY = chipY - dsVal() * 2.3;
     if (txtY > g.y + g.h + dsAs() * 1.3) {
+      /* 凡例は S3「傾き±」p≈0.34〜に合わせて出現する */
       text('上り＝＋／下り＝−／てっぺん＝0', W / 2, txtY,
-        { size: dsAs(), color: C.light, weight: 600, alpha: a, maxWidth: W - pad * 2 });
+        { size: dsAs(), color: C.light, weight: 600, alpha: a * dsCue(p, 0.34, 0.46), maxWidth: W - pad * 2 });
     }
     dsChip(W / 2, chipY, Math.min(W - pad * 2, 340), dsVal() * 2.1,
       '傾き ＝ 0 → 利益が最大！',
@@ -47581,15 +47600,16 @@ body.is-unit-select .controls{
 
   function ds5DrawFog(a, p) {
     var g = ds5Geo(), m = ds5TerrainMap(g);
-    ds5Knobs(g, a);
+    /* ツマミは S2 p≈0.18〜に合わせて出現する */
+    ds5Knobs(g, a * dsCue(p, 0.18, 0.30));
     /* 地形（谷の形が分かるように少し濃く） */
     dsPlot(ds5Err, 0.02, 0.98, 90, m.mx, m.my, C.indigo, a * 0.95, 2.6);
     var aiX = m.mx(0.22), aiY = m.my(ds5Err(0.22));
     ds5AI(aiX, aiY, Math.min(16 * fx(), g.h * 0.20), a);
     ds5Fog(g, a, aiX, aiY - g.h * 0.06, 0.95);
-    /* 霧の説明（地形の上部の余白に置く） */
+    /* 霧の説明（S4「霧で見えない」p≈0.62〜0.76 に合わせて出現する） */
     dsChip(W / 2, g.y + dsVal() * 1.9, Math.min(g.w * 0.9, 300), dsVal() * 1.9,
-      '霧で全体の地形が見えない', { alpha: a, color: C.ink, size: dsNote() });
+      '霧で全体の地形が見えない', { alpha: a * dsCue(p, 0.62, 0.76), color: C.ink, size: dsNote() });
     text('誤差の地形', g.x + g.w, g.y + dsAs() * 1.2,
       { size: dsAs(), color: C.light, weight: 600, alpha: a * 0.9, align: 'right', maxWidth: g.w * 0.4 });
   }
@@ -47605,7 +47625,9 @@ body.is-unit-select .controls{
       x = clamp(x - sl * 0.11, 0.02, 0.98);
       steps.push(x);
     }
-    var k = p * (steps.length - 1);
+    /* 降下は S3「一歩ずつ下る」p≈0.32〜開始し p≈0.76 で完了する（S2 中は開始地点で傾き矢印を見せる） */
+    var dp = dsCue(p, 0.32, 0.76);
+    var k = dp * (steps.length - 1);
     var cur = Math.min(steps.length - 1, Math.floor(k));
     var frac = k - Math.floor(k);
     var px = lerp(steps[cur], steps[Math.min(steps.length - 1, cur + 1)], easeInOutCubic(frac));
@@ -47624,7 +47646,7 @@ body.is-unit-select .controls{
     dsLine(m.mx(px) - ux * seg, py - uy * seg, m.mx(px) + ux * seg, py + uy * seg, C.verm, a, 2.8);
     ds5AI(m.mx(px), py, Math.min(16 * fx(), g.h * 0.20), a);
     /* 霧は少しずつ晴れる */
-    ds5Fog(g, a, m.mx(px), py - g.h * 0.06, 0.88 - 0.74 * clamp(p, 0, 1));
+    ds5Fog(g, a, m.mx(px), py - g.h * 0.06, 0.88 - 0.74 * dp);
     if (p > 0.72) {
       var ca = a * dsCue(p, 0.72, 0.92);
       dsChip(W / 2, g.y + dsAs() * 1.6, Math.min(g.w * 0.94, 330), dsVal() * 2.1,
@@ -47678,7 +47700,7 @@ body.is-unit-select .controls{
       { size: dsAs(), color: ok ? '#2E7D4F' : C.light, weight: 600, alpha: a, maxWidth: w - 8 });
   }
 
-  function ds5DrawStep(a) {
+  function ds5DrawStep(a, p) {
     var g = ds5Geo(), pad = dsPad();
     var narrow = g.narrow;
     var tr = ds5Tracks();
@@ -47693,8 +47715,11 @@ body.is-unit-select .controls{
     var i;
     var labels = narrow ? ['小', '大', '最適'] : ['歩幅が小さすぎ', '歩幅が大きすぎ', 'ちょうどいい'];
     var tracks = [tr.small, tr.big, tr.good];
+    /* 語り順に段階表示する: ①小さすぎ S3 p≈0.21〜 → ②大きすぎ S4 p≈0.35〜 → ③最適・着地 S5 p≈0.58〜 */
+    var cueStarts = [0.21, 0.35, 0.58];
     for (i = 0; i < cols; i++) {
-      ds5MiniValley(pad + (cw + gap) * i, panelTop, cw, panelH, tracks[i], labels[i], i === 2, a, i);
+      var trackA = a * dsCue(p, cueStarts[i], cueStarts[i] + 0.14);
+      ds5MiniValley(pad + (cw + gap) * i, panelTop, cw, panelH, tracks[i], labels[i], i === 2, trackA, i);
     }
   }
 
@@ -47740,7 +47765,8 @@ body.is-unit-select .controls{
           x: pad + (cw + gap) * (i % 2), y: top + (chh + gap) * Math.floor(i / 2),
           w: cw, h: chh
         };
-        ds6Card(box, cards[i], a * dsCue(p, 0.1 + i * 0.14, 0.28 + i * 0.14), true);
+        /* 4応用の列挙 S2 p≈0.289〜に合わせ、カード出現を 0.28+i*0.11 付近へ後ろ倒しする */
+        ds6Card(box, cards[i], a * dsCue(p, 0.28 + i * 0.11, 0.46 + i * 0.11), true);
       }
       return;
     }
@@ -47761,7 +47787,7 @@ body.is-unit-select .controls{
         x: gx + (cw2 + gapP) * (i % 2), y: ly + (ch2 + gapP) * Math.floor(i / 2),
         w: cw2, h: ch2
       };
-      ds6Card(box, cards[i], a * dsCue(p, 0.08 + i * 0.16, 0.26 + i * 0.16), false);
+      ds6Card(box, cards[i], a * dsCue(p, 0.28 + i * 0.11, 0.46 + i * 0.11), false);
       dsLine(lx + lwid, ly + lh * 0.5, box.x, box.y + box.h / 2,
         'rgba(34,34,34,.18)', a * 0.7, 1, [4, 5]);
     }
@@ -47797,16 +47823,18 @@ body.is-unit-select .controls{
   function dsScene1(a) {
     var step = S.ds1Step, p = S.ds1P;
     if (step === 0) ds1DrawHook(a, p);
-    else if (step === 1) ds1DrawGraph(a, 2, { title: '2 秒間の平均スピード＝2 点を結ぶ線の傾き' });
+    else if (step === 1) ds1DrawGraph(a, 2, { title: '2 秒間の平均スピード＝2 点を結ぶ線の傾き', p: p, staged: true });
     else if (step === 2) {
+      /* h の縮小を p≈0.18〜0.52 の間に完了させ、接線一致表示は p≈0.51 以降に合わせる */
       var HS = [2, 1, 0.5, 0.1, 0.01];
-      var k = p * (HS.length - 1);
+      var q = clamp((p - 0.18) / (0.52 - 0.18), 0, 1);
+      var k = q * (HS.length - 1);
       var i = Math.floor(k), fr = k - i;
       if (i >= HS.length - 1) i = HS.length - 2;
       var h = HS[i] + (HS[i + 1] - HS[i]) * easeInOutCubic(clamp(fr, 0, 1));
       ds1DrawGraph(a, h, {
         title: '測る幅を縮めると、割線は接線へ',
-        showTangent: p > 0.6,
+        showTangent: p >= 0.51,
         caption: '測る幅 h = ' + (h >= 1 ? dsFmt(h, 0) : dsFmt(h, 2)) + ' 秒'
       });
     } else ds1DrawZoom(a, p);
@@ -47833,7 +47861,7 @@ body.is-unit-select .controls{
     var step = S.ds5Step, p = S.ds5P;
     if (step === 0) ds5DrawFog(a, p);
     else if (step === 1) ds5DrawDown(a, p);
-    else ds5DrawStep(a);
+    else ds5DrawStep(a, p);
   }
 
   function dsScene6(a) {
@@ -50311,8 +50339,9 @@ body.is-unit-select .controls{
       S.qs1Ball = easeOutCubic(qsCue(p, 0.04, 0.86));
       S.qs1Bars = qsCue(p, 0.06, 0.52);
     } else {
-      S.qs1Tri = easeOutCubic(qsCue(p, 0.03, 0.60));
-      S.qs1Curve = easeOutCubic(qsCue(p, 0.55, 0.88));
+      /* 二重のeaseOutCubicをやめ、描画側で p から直接cueを取る */
+      S.qs1Tri = p;
+      S.qs1Curve = qsCue(p, 0.44, 0.80);
     }
   }
 
@@ -50451,13 +50480,14 @@ body.is-unit-select .controls{
       });
     }
 
-    /* 横は等間隔・縦は二乗の注記（目盛りの下に十分な間隔を置く） */
+    /* 横は等間隔・縦は二乗の注記（S2の発話に合わせ前倒し。目盛りの下に十分な間隔を置く） */
     text('横は同じペース、縦はどんどん加速', W * 0.5, H * 0.893, {
-      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.35, 0.62), maxWidth: W * 0.92
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.18, 0.36), maxWidth: W * 0.92
     });
+    /* 二乗の結論ピルはS3の二乗言及に合わせる */
     pill(['落ちる距離 ＝ 時間 × 時間（二乗）'], W * 0.5, H * 0.955, {
       size: fsValue(), weight: 700, color: C.verm,
-      alpha: a * qsCue(p, 0.55, 0.82),
+      alpha: a * qsCue(p, 0.44, 0.62),
       bg: 'rgba(247,244,236,.96)', border: 'rgba(217,78,65,.30)', maxW: W * 0.86
     });
   }
@@ -50487,7 +50517,8 @@ body.is-unit-select .controls{
     });
 
     for (n = 1; n <= 3; n++) {
-      ta = a * easeOutCubic(qsCue(S.qs1Tri || 0, 0.05 + (n - 1) * 0.16, 0.24 + (n - 1) * 0.16));
+      /* 三角形は語り順に段階出現：基準×1＝前半、×2・距離4倍＝S5、×3・距離9倍＝S6 */
+      ta = a * qsCue(p, [0.08, 0.44, 0.56][n - 1], [0.26, 0.56, 0.70][n - 1]);
       if (ta <= 0.02) continue;
       x = W * xs[n - 1];
       w = n * bu;
@@ -50532,7 +50563,8 @@ body.is-unit-select .controls{
       size: fsAxis(), weight: 600, color: C.light, alpha: a, maxWidth: W * 0.30
     });
 
-    var cv = S.qs1Curve || 0;
+    /* 右カーブはS5後半から描き始め、目盛りラベルはS6の距離言及に合わせる */
+    var cv = qsCue(p, 0.44, 0.80);
     if (cv > 0.02) {
       var cp = [], k, uu;
       for (k = 0; k <= 48; k++) {
@@ -50545,7 +50577,7 @@ body.is-unit-select .controls{
     }
     var marks = [[30, 5], [60, 20], [90, 45]];
     for (i = 0; i < marks.length; i++) {
-      var ma = a * qsCue(cv, 0.5 + i * 0.16, 0.72 + i * 0.16);
+      var ma = a * qsCue(p, 0.58 + i * 0.08, 0.66 + i * 0.08);
       if (ma <= 0.02) continue;
       var mx = GX(marks[i][0]), my = GY(marks[i][1]);
       qsDot(mx, my, Math.max(2.2, 2.6 * fx()), C.verm, ma);
@@ -50557,7 +50589,7 @@ body.is-unit-select .controls{
     }
 
     text('時間も速さも2倍 → 面積（距離）は 2×2＝4倍', W * 0.5, H * (narrow ? 0.963 : 0.935), {
-      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.45, 0.72), maxWidth: W * 0.92
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.48, 0.64), maxWidth: W * 0.92
     });
   }
 
@@ -50586,15 +50618,18 @@ body.is-unit-select .controls{
     S.qs2Step = step;
     S.qs2P = p;
     if (step === 0) {
-      S.qs2Rows = easeOutCubic(qsCue(p, 0.06, 0.80));
+      /* 数値行の出現は描画側で p から直接cueを取る（行ごとの段階表示） */
+      S.qs2Rows = p;
     } else if (step === 1) {
-      S.qs2Curve = easeOutCubic(qsCue(p, 0.04, 0.52));
-      S.qs2Vtx = qsCue(p, 0.52, 0.76);
+      /* カーブはS3、頂点はS5の発話に合わせる */
+      S.qs2Curve = qsCue(p, 0.24, 0.56);
+      S.qs2Vtx = qsCue(p, 0.56, 0.74);
     } else if (step === 2) {
       /* 体験中はスライダー値が主役。ここでは変化なし */
     } else {
-      S.qs2Cards = easeOutCubic(qsCue(p, 0.04, 0.52));
-      S.qs2PriceCurve = easeOutCubic(qsCue(p, 0.40, 0.86));
+      /* カードとカーブは描画側で p から直接cueを取る */
+      S.qs2Cards = p;
+      S.qs2PriceCurve = qsCue(p, 0.54, 0.72);
     }
   }
 
@@ -50621,7 +50656,8 @@ body.is-unit-select .controls{
       text('横', W * 0.46, hy, { size: fsAxis(), weight: 700, color: C.light, alpha: a, maxWidth: W * 0.16 });
       text('面積', W * 0.72, hy, { size: fsAxis(), weight: 700, color: C.light, alpha: a, maxWidth: W * 0.20 });
       for (i = 0; i < 3; i++) {
-        cue = qsCue(p, 0.20 + i * 0.12, 0.34 + i * 0.12);
+        /* 数値行はS4→S5→S6の発話順に段階表示する */
+        cue = qsCue(p, [0.45, 0.60, 0.74][i], [0.56, 0.71, 0.86][i]);
         if (cue <= 0.02) continue;
         hl = (rows[i][0] === 5);
         cy = H * (0.520 + i * 0.085);
@@ -50656,7 +50692,8 @@ body.is-unit-select .controls{
     text('面積', W * 0.845, H * 0.235, { size: fsNote(), weight: 700, color: C.light, alpha: a, maxWidth: W * 0.14 });
 
     for (i = 0; i < 3; i++) {
-      cue = qsCue(p, 0.18 + i * 0.13, 0.32 + i * 0.13);
+      /* 数値行はS4→S5→S6の発話順に段階表示する */
+      cue = qsCue(p, [0.45, 0.60, 0.74][i], [0.56, 0.71, 0.86][i]);
       if (cue <= 0.02) continue;
       hl = (rows[i][0] === 5);
       cy = H * (0.335 + i * 0.095);
@@ -50718,8 +50755,8 @@ body.is-unit-select .controls{
       });
     }
 
-    /* 式（面積＝縦×(20−2×縦) の「縦×縦」が二乗） */
-    var ea = a * qsCue(p, 0.30, 0.58);
+    /* 式（面積＝縦×(20−2×縦) の「縦×縦」が二乗）。S2の二乗言及に合わせ前倒しする */
+    var ea = a * qsCue(p, 0.10, 0.24);
     if (ea > 0.02) {
       var ex = narrow ? W * 0.5 : W * 0.775;
       var ey = narrow ? H * 0.695 : H * 0.34;
@@ -50731,14 +50768,14 @@ body.is-unit-select .controls{
       });
       pill(['この「縦×縦」が二乗！'], ex, ey + H * (narrow ? 0.120 : 0.165), {
         size: fsNote(), weight: 700, color: C.verm,
-        alpha: ea * qsCue(p, 0.40, 0.66),
+        alpha: ea * qsCue(p, 0.13, 0.24),
         bg: 'rgba(247,244,236,.96)', border: 'rgba(217,78,65,.30)',
         maxW: W * (narrow ? 0.62 : 0.34)
       });
     }
 
     text('全部試さなくても、てっぺんを見れば答えがわかる', W * 0.5, H * 0.925, {
-      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.45, 0.72), maxWidth: W * 0.92
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.56, 0.74), maxWidth: W * 0.92
     });
   }
 
@@ -50818,9 +50855,10 @@ body.is-unit-select .controls{
       alpha: a, maxW: W * 0.92
     });
 
-    /* 値段カード */
+    /* 値段カード：配置は左100円／中300円／右500円のまま、出現だけ語り順にする */
+    /* 右500円・売れない→左100円・儲け小→中300円★売上ピーク */
     for (i = 0; i < cards.length; i++) {
-      cue = a * qsCue(S.qs2Cards || 0, 0.05 + i * 0.14, 0.23 + i * 0.14);
+      cue = a * qsCue(p, [0.39, 0.72, 0.19][i], [0.52, 0.86, 0.32][i]);
       if (cue <= 0.02) continue;
       if (narrow) {
         cx = W * 0.5; cw = W * 0.86; chh = H * 0.085;
@@ -50836,8 +50874,8 @@ body.is-unit-select .controls{
       });
     }
 
-    /* 値段 vs 利益 の山型カーブ */
-    var ca = S.qs2PriceCurve || 0;
+    /* 値段 vs 利益 の山型カーブ（S4の山型言及に合わせる） */
+    var ca = qsCue(p, 0.54, 0.72);
     if (ca > 0.02) {
       qsAxisH(x0, x1, yB, a, 2601);
       qsAxisV(x0, yT, yB, a, 2602);
@@ -50855,10 +50893,10 @@ body.is-unit-select .controls{
       if (cp.length > 1) {
         inkPts(cp, { color: C.indigo, width: Math.max(1.9, 2.2 * fx()), jitter: 0.2, seed: 2603, alpha: a });
       }
-      /* ピークのコイン */
-      if (ca > 0.45) {
+      /* ピークのコイン（S5のピークの値段に合わせる） */
+      if (p > 0.72) {
         var mx = PX(300), my = PY(100);
-        var coin = a * qsCue(ca, 0.45, 0.75);
+        var coin = a * qsCue(p, 0.72, 0.86);
         ctx.save();
         ctx.globalAlpha = coin;
         ctx.strokeStyle = QS_GOLD;
@@ -50881,7 +50919,7 @@ body.is-unit-select .controls{
 
     text('「値段 × 売れる個数」も、山のてっぺんを探す問題', W * 0.5, H * (narrow ? 0.972 : 0.945), {
       size: fsNote(), weight: 600, color: C.ink,
-      alpha: a * qsCue(p, 0.50, 0.78), maxWidth: W * 0.92
+      alpha: a * qsCue(p, 0.54, 0.72), maxWidth: W * 0.92
     });
   }
 
@@ -50961,10 +50999,12 @@ body.is-unit-select .controls{
     S.qs3Step = step;
     S.qs3P = p;
     if (step === 0) {
-      S.qs3Arrows = easeOutCubic(qsCue(p, 0.10, 0.62));
+      /* 矢印・合計・2乗予告は描画側で p から直接cueを取る */
+      S.qs3Arrows = qsCue(p, 0.56, 0.70);
     } else if (step === 1) {
-      S.qs3Squares = easeOutCubic(qsCue(p, 0.05, 0.50));
-      S.qs3SqCurve = easeOutCubic(qsCue(p, 0.48, 0.86));
+      /* 二重のeaseOutCubicをやめ、描画側のcueと進捗を p に直結させる */
+      S.qs3Squares = qsCue(p, 0.05, 0.50);
+      S.qs3SqCurve = qsCue(p, 0.48, 0.86);
     } else if (step === 2) {
       /* 体験中 */
     } else {
@@ -51020,8 +51060,8 @@ body.is-unit-select .controls{
       qsDot(SX(QSF_PTS[i][0]), SY(QSF_PTS[i][1]), Math.max(2.4, 2.8 * fx()), C.indigo, pa);
     }
 
-    /* わざと外した横一直線（高さは平均 QSF_YM） */
-    var lineA = a * qsCue(p, 0.10, 0.28);
+    /* わざと外した横一直線（高さは平均 QSF_YM）。予測線はS4に合わせる */
+    var lineA = a * qsCue(p, 0.44, 0.56);
     if (lineA > 0.02) {
       inkPts([[box.x0 + 2, SY(QSF_YM)], [box.x1 - 2, SY(QSF_YM)]], {
         color: C.ink, width: Math.max(1.8, 2.1 * fx()), jitter: 0.18, seed: 4410, alpha: lineA
@@ -51031,10 +51071,9 @@ body.is-unit-select .controls{
       });
     }
 
-    /* 上下のズレ矢印 */
-    var arA = S.qs3Arrows || 0;
+    /* 上下のズレ矢印（S5に合わせ、pから直接段階表示する） */
     for (i = 0; i < QSF_PTS.length; i++) {
-      var rr = qsCue(arA, i * 0.13, 0.30 + i * 0.13);
+      var rr = qsCue(p, 0.56 + i * 0.025, 0.63 + i * 0.025);
       if (rr <= 0.02) continue;
       var vx = SX(QSF_PTS[i][0]);
       var yl = SY(QSF_YM);
@@ -51056,7 +51095,7 @@ body.is-unit-select .controls{
     var ne = narrow ? W * 0.5 : W * 0.76;
     var ny = narrow ? H * 0.540 : H * 0.300;
     var dy = narrow ? H * 0.060 : H * 0.080;
-    var nA = a * qsCue(arA, 0.55, 0.80);
+    var nA = a * qsCue(p, 0.72, 0.85);
     if (nA > 0.02) {
       text('ズレをそのまま足すと', ne, ny, {
         size: fsNote(), weight: 600, color: C.ink, alpha: nA, maxWidth: W * 0.44
@@ -51071,7 +51110,7 @@ body.is-unit-select .controls{
         size: fsNote(), weight: 700, color: C.verm, alpha: nA, maxWidth: W * 0.46
       });
     }
-    var qA = a * qsCue(arA, 0.80, 0.98);
+    var qA = a * qsCue(p, 0.85, 0.95);
     if (qA > 0.02) {
       text('そこで、ズレを2乗して全部＋にする', ne, ny + dy * 3.0, {
         size: fsNote(), weight: 600, color: C.indigo, alpha: qA, maxWidth: W * 0.46
@@ -51135,7 +51174,7 @@ body.is-unit-select .controls{
     var vb = narrow
       ? { x0: W * 0.18, x1: W * 0.92, y0: H * 0.625, y1: H * 0.845 }
       : { x0: W * 0.60, x1: W * 0.94, y0: H * 0.300, y1: H * 0.760 };
-    var i, kNow = lerp(0.25, QSF_K_BEST, easeOutCubic(S.qs3SqCurve || 0));
+    var i, kNow = lerp(0.25, QSF_K_BEST, S.qs3SqCurve || 0);
     var b = qsFitB(kNow);
     var total = qsFitScore(kNow);
 
@@ -51185,19 +51224,20 @@ body.is-unit-select .controls{
       qsDot(px, py, Math.max(2.4, 2.8 * fx()), C.indigo, a);
     }
 
-    /* 合計スコア */
-    if (sqA > 0.3) {
+    /* 合計スコア（S4の「プラスの点数ではっきり出る」に合わせる） */
+    if (p > 0.35) {
       text('間違いスコア ＝ ' + total.toFixed(1), narrow ? W * 0.5 : W * 0.30,
         narrow ? H * 0.560 : H * 0.860, {
           size: fsValue(), weight: 700, color: C.verm,
-          alpha: a * qsCue(sqA, 0.5, 0.8), maxWidth: W * 0.44
+          alpha: a * qsCue(p, 0.35, 0.50), maxWidth: W * 0.44
         });
     }
 
     qs3Valley(a, vb, S.qs3SqCurve || 0, kNow, true, narrow);
 
+    /* 底部結論文はS6の谷底の傾き言及に合わせ後ろ倒しする */
     text('一番低い谷底の傾きが、データに最も合う予測線', W * 0.5, H * 0.935, {
-      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.55, 0.82), maxWidth: W * 0.92
+      size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.72, 0.88), maxWidth: W * 0.92
     });
   }
 
@@ -51385,7 +51425,8 @@ body.is-unit-select .controls{
     var p = clamp(pIn, 0, 1);
     S.qs4Step = step;
     S.qs4P = p;
-    S.qs4Cards = easeOutCubic(qsCue(p, 0.05, 0.70));
+    /* 二重のeaseOutCubicをやめる（3カードの順序は描画側で維持） */
+    S.qs4Cards = qsCue(p, 0.05, 0.70);
   }
 
   /* 谷底の小さな絵（点と谷型カーブ） */
@@ -51443,8 +51484,8 @@ body.is-unit-select .controls{
       });
     }
 
-    /* 放物線のミニアイコン（15. 二次曲線への余韻） */
-    var na = a * qsCue(S.qs4Cards || 0, 0.65, 0.92);
+    /* 放物線のミニアイコン（15. 二次曲線への余韻、S5に合わせ直接pで取る） */
+    var na = a * qsCue(p, 0.65, 0.82);
     if (na > 0.02) {
       var nx = W * (narrow ? 0.24 : 0.235);
       var ny = H * (narrow ? 0.735 : 0.735);
@@ -53591,12 +53632,18 @@ body.is-unit-select .controls{
     function addY(n) { return 0.02 + 0.06 * (n / 42); }
     /* 月ラインの高さ（指数カーブが n≈40.5 でちょうど突き抜ける） */
     var MOON_Y = 0.76;
-    var nMax = 42 * esCue(p, 0.04, 0.86);
+    /* 実発話に合わせた区分補間：p≈0.43 で30回、p≈0.56 で42回到達 */
+    var nMax;
+    if (p <= 0.43) {
+      nMax = 30 * esCue(p, 0.04, 0.43);
+    } else {
+      nMax = 30 + 12 * esCue(p, 0.43, 0.56);
+    }
     var i;
 
     esAxes(P, a, '折った回数（回）', '厚さ');
     /* 月までの距離ライン */
-    var moonA = a * esCue(p, 0.80, 0.95);
+    var moonA = a * esCue(p, 0.52, 0.66);
     if (moonA > 0.02) {
       esLine(P.x0, P.Y(MOON_Y), P.x0 + P.w, P.Y(MOON_Y), C.light, esLW() * 0.8, moonA, [6, 5], 21);
       text('月まで 38万km', P.x0 + P.w, P.Y(MOON_Y) - esAs() * 0.9, {
@@ -53626,7 +53673,11 @@ body.is-unit-select .controls{
       if (nMax < m.n) continue;
       var mx = P.X(m.n);
       var my = P.Y(expY(m.n));
-      var ma = a * esCue(p, 0.04 + 0.82 * m.n / 42, 0.14 + 0.82 * m.n / 42);
+      /* マイルストーンは nMax がその回数に達した実発話位置で出現させる */
+      var mP = (m.n <= 30)
+        ? 0.04 + (0.43 - 0.04) * m.n / 30
+        : 0.43 + (0.56 - 0.43) * (m.n - 30) / 12;
+      var ma = a * esCue(p, mP, mP + 0.08);
       esDot(mx, my, Math.max(3, 4 * fx()), C.verm, ma);
       var lx = clamp(mx, P.x0 + P.w * 0.12, P.x0 + P.w * 0.88);
       var ly = my + esVal() * m.dy;
@@ -53648,9 +53699,9 @@ body.is-unit-select .controls{
       W / 2, by + bh + esVal() * 3.4, {
         size: esVal(), weight: 700, alpha: bigA, maxWidth: W * 0.94
       });
-    if (p > 0.86) {
+    if (p > 0.76) {
       pill(['42回で月の 38万km を超えた！'], W * 0.5, by + bh + esVal() * 5.6, {
-        size: esNote(), alpha: a * esCue(p, 0.86, 0.97),
+        size: esNote(), alpha: a * esCue(p, 0.76, 0.88),
         maxW: W * 0.92, border: 'rgba(217,78,65,.35)'
       });
     }
@@ -53672,7 +53723,8 @@ body.is-unit-select .controls{
     var bx = esX0() + W * 0.04;
     var bw = (esX1() - esX0()) - W * 0.04;
     var P = esBox(0, ES_YEARS, 0, 820, bx, by, bw, bh);
-    var yMax = ES_YEARS * esCue(p, 0.05, 0.85);
+    /* 30年言及（p≈0.72）に合わせ、最終値まで到達させる */
+    var yMax = ES_YEARS * esCue(p, 0.05, 0.74);
     var i;
     esAxes(P, a, '経過年数', null);
     /* 単位ラベルは目盛りより上に分離して描く */
@@ -53697,7 +53749,7 @@ body.is-unit-select .controls{
     esPlot(P, esCompoundVal, 0, yMax, 60, {
       color: C.verm, width: Math.max(2, 2.2 * fx()), alpha: a, seed: 42
     });
-    var endA = a * esCue(p, 0.78, 0.92);
+    var endA = a * esCue(p, 0.70, 0.82);
     if (endA > 0.02 && yMax > 1) {
       esDot(P.X(yMax), P.Y(esCompoundVal(yMax)), Math.max(3, 4 * fx()), C.verm, endA);
       esDot(P.X(yMax), P.Y(esSimpleVal(yMax)), Math.max(3, 4 * fx()), C.light, endA);
@@ -53706,17 +53758,17 @@ body.is-unit-select .controls{
       text('複利 761万円', clamp(P.X(ES_YEARS), P.x0 + P.w * 0.62, P.x0 + P.w * 0.9),
         P.Y(esCompoundVal(ES_YEARS)) - esVal() * 1.4, {
           size: esVal(), weight: 700, color: C.verm,
-          alpha: a * esCue(p, 0.84, 0.94), maxWidth: P.w * 0.4
+          alpha: a * esCue(p, 0.70, 0.82), maxWidth: P.w * 0.4
         });
       text('単利 310万円', clamp(P.X(ES_YEARS), P.x0 + P.w * 0.62, P.x0 + P.w * 0.9),
         P.Y(esSimpleVal(ES_YEARS)) + esVal() * 1.8, {
           size: esAs(), weight: 700, color: C.light,
-          alpha: a * esCue(p, 0.84, 0.94), maxWidth: P.w * 0.4
+          alpha: a * esCue(p, 0.70, 0.82), maxWidth: P.w * 0.4
         });
     }
     var diff = esCompoundVal(yMax) - esSimpleVal(yMax);
     text('差は ' + esNum(diff) + ' 万円まで開いた！', W / 2, by + bh + esVal() * 2.4, {
-      size: esVal(), weight: 700, alpha: a * esCue(p, 0.5, 0.7), maxWidth: W * 0.94
+      size: esVal(), weight: 700, alpha: a * esCue(p, 0.59, 0.74), maxWidth: W * 0.94
     });
     esCaption(['最初の数年はほとんど差がつかないのに、後半でぐいっと引き離す'], a * esCue(p, 0.82, 0.95));
   }
@@ -53978,7 +54030,8 @@ body.is-unit-select .controls{
     var appear = [];
     var i;
     for (i = 0; i < ES_RULER.length; i++) {
-      appear.push(esCue(p, 0.08 + i * 0.13, 0.2 + i * 0.13));
+      /* リスト朗読（S3：p≈0.297〜、ビー玉言及 p≈0.32）に合わせ後ろ倒しする */
+      appear.push(esCue(p, 0.28 + i * 0.11, 0.4 + i * 0.11));
     }
     var R = esRulerDraw(a, 0, appear);
     text('スカイツリーに合わせた瞬間、左端にギュッと潰れて見分けがつかない', W / 2, R.labBottom + esVal() * 1.3, {
@@ -53989,7 +54042,7 @@ body.is-unit-select .controls{
 
   function es2LogDraw(a, p) {
     esHeading('10倍ごとに1マス進む／ケタ数えのものさし', a);
-    var u = easeInOutCubic(esCue(p, 0.08, 0.62));
+    var u = easeInOutCubic(esCue(p, 0.12, 0.46));
     var R = esRulerDraw(a, u, null);
     var noteA = a * esCue(p, 0.62, 0.82);
     text('1cm→0 ／ 10cm→1 ／ 1m→2 ／ 10m→3 ／ 100m→4 ／ 1km→5', W / 2, R.labBottom + esVal() * 1.3, {
@@ -54073,7 +54126,8 @@ body.is-unit-select .controls{
     ];
     var i;
     for (i = 0; i < 4; i++) {
-      var ra = a * esCue(p, 0.08 + i * 0.17, 0.2 + i * 0.17);
+      /* 前半の言及（p≈0.16〜0.48）に寄せ、ジェット機の行も早めに揃える */
+      var ra = a * esCue(p, 0.16 + i * 0.08, 0.24 + i * 0.08);
       if (ra <= 0.01) continue;
       var cy = topY + as * 2.0 + rowH * 0.42 + i * rowH;
       var cardW = w * 0.27;
@@ -54255,7 +54309,8 @@ body.is-unit-select .controls{
     esCard(bx + bw / 2, by + bh / 2, bw, bh, a, C.ink);
     var rows = 8;
     var i;
-    var scan = esCue(p, 0.06, 0.92);
+    /* S2（p<0.52）は名簿紹介・待機状態とし、走査は全数走査の説明（S3）に集中させる */
+    var scan = esCue(p, 0.52, 0.88);
     var cur = Math.min(rows - 1, Math.floor(scan * rows * 3)) % rows;
     for (i = 0; i < rows; i++) {
       var ry = by + bh * (0.14 + 0.72 * i / (rows - 1));
@@ -54270,7 +54325,7 @@ body.is-unit-select .controls{
     var mx = bx + bw * (0.30 + 0.35 * ((scan * rows * 3) % 1));
     var my = by + bh * (0.14 + 0.72 * cur / (rows - 1)) - 4;
     var mr = Math.min(bw * 0.16, H * 0.07);
-    var magA = a * esCue(p, 0.06, 0.16);
+    var magA = a * esCue(p, 0.52, 0.62);
     if (magA > 0.02) {
       esCircle(mx, my, mr, magA, 'rgba(255,255,255,0.20)', C.verm);
       var ha = Math.PI * 0.25;
@@ -54279,9 +54334,9 @@ body.is-unit-select .controls{
         C.verm, Math.max(2, 2.4 * fx()), magA, null, 99);
     }
     /* 調べた回数カウンタ */
-    var cnt = Math.floor(esCue(p, 0.06, 0.95) * ES_SEARCH_N);
+    var cnt = Math.floor(esCue(p, 0.52, 0.88) * ES_SEARCH_N);
     text('調べた回数： ' + esNum(cnt) + ' 回…', W / 2, by + bh + esVal() * 2.2, {
-      size: esVal(), weight: 700, alpha: a * esCue(p, 0.08, 0.2), maxWidth: W * 0.94
+      size: esVal(), weight: 700, alpha: a * esCue(p, 0.52, 0.64), maxWidth: W * 0.94
     });
     if (p > 0.8) {
       pill(['運が悪いと最大 1,000,000 回！とても間に合わない'], W * 0.5, by + bh + esVal() * 4.4, {
@@ -54423,7 +54478,8 @@ body.is-unit-select .controls{
       });
     }
     for (i = 0; i < botVals.length; i++) {
-      var ba = a * esCue(p, 0.46 + i * 0.08, 0.56 + i * 0.08);
+      /* 下段カードを前倒しし、最後の「1人」を p≈0.76〜0.84 で完成させる */
+      var ba = a * esCue(p, 0.46 + i * 0.06, 0.54 + i * 0.06);
       if (ba <= 0.01) continue;
       var bcx = x0 + boxW * (i + 0.5) + (bw - boxW * 6) / 2;
       esCard(bcx, botY, boxW * 0.92, boxH, ba, C.indigo, 'rgba(70,90,180,0.10)');
@@ -54432,7 +54488,7 @@ body.is-unit-select .controls{
         lineWithArrow(bcx + boxW * 0.46, botY, bcx + boxW * 0.56, botY, C.light, Math.max(1.1, 1.3 * fx()), ba * 0.8);
       }
     }
-    var capA = a * esCue(p, 0.72, 0.88);
+    var capA = a * esCue(p, 0.74, 0.86);
     text('2 を 20 回かけると 100万を超える ＝ 探す回数はたった 20 回！', W / 2, botY + boxH * 1.2, {
       size: esNote(), weight: 700, alpha: capA, maxWidth: W * 0.94
     });
@@ -56978,13 +57034,14 @@ body.is-unit-select .controls{
     var y0 = Math.max(hb + H * 0.035, H * (narrow ? 0.25 : 0.21));
     var i, rx, ry, rw, rh, pieces;
 
-    /* 枠（紙一枚＝1） */
+    /* 枠（紙一枚＝1）：実音声で紙が紹介される p≈0.31 に合わせて提示する */
     inkPts([[x0, y0], [x0 + S0, y0], [x0 + S0, y0 + S0], [x0, y0 + S0], [x0, y0]], {
-      color: C.ink, width: Math.max(2.0, 2.4 * fx()), jitter: 0.3, seed: 701, alpha: a * 0.9
+      color: C.ink, width: Math.max(2.0, 2.4 * fx()), jitter: 0.3, seed: 701,
+      alpha: a * 0.9 * lmsCue(p, 0.28, 0.42)
     });
 
-    /* 残りを半分ずつ塗り進める（各段で領域を半分に切る） */
-    pieces = Math.min(8, Math.floor(lmsCue(p, 0.03, 0.80) * 9));
+    /* 残りを半分ずつ塗り進める（各段で領域を半分に切る）：「まず半分を塗る」p≈0.47 から開始 */
+    pieces = Math.min(8, Math.floor(lmsCue(p, 0.45, 0.84) * 9));
     rx = x0; ry = y0; rw = S0; rh = S0;
     for (i = 0; i < 8; i++) {
       if (i >= pieces) break;
@@ -56999,31 +57056,35 @@ body.is-unit-select .controls{
       }
     }
 
-    /* まだ塗っていない残り */
+    /* まだ塗っていない残り（枠の提示に合わせて出す） */
     if (pieces < 8 && rw > 1 && rh > 1) {
       inkPts([[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh], [rx, ry]], {
-        color: C.verm, width: 1.1, jitter: 0.2, seed: 733, alpha: a * 0.55, dash: [4, 4]
+        color: C.verm, width: 1.1, jitter: 0.2, seed: 733,
+        alpha: a * 0.55 * lmsCue(p, 0.28, 0.42), dash: [4, 4]
       });
     }
 
     text('紙一枚 ＝ 1', W * 0.5, y0 - as * 1.7, {
-      size: as, color: C.light, alpha: a * 0.95, maxWidth: W * 0.8
+      size: as, color: C.light, alpha: a * 0.95 * lmsCue(p, 0.28, 0.42), maxWidth: W * 0.8
     });
 
-    /* 足し算の式と累計 */
+    /* 足し算の式と累計（塗り始めに合わせて出す） */
     var sumV = 1 - Math.pow(0.5, pieces);
     var ty = y0 + S0 + H * (narrow ? 0.075 : 0.065);
     text('1/2 + 1/4 + 1/8 + 1/16 + …', W * 0.5, ty, {
-      size: ns, weight: 700, color: C.ink, alpha: a * 0.95, maxWidth: W * 0.92
+      size: ns, weight: 700, color: C.ink,
+      alpha: a * 0.95 * lmsCue(p, 0.45, 0.60), maxWidth: W * 0.92
     });
     text('塗った面積 ' + lmsFmt(sumV, 3) + ' …  まだ 1 に届かない', W * 0.5, ty + ns * 1.85, {
-      size: as, color: C.light, alpha: a, maxWidth: W * 0.92
+      size: as, color: C.light, alpha: a * lmsCue(p, 0.45, 0.60), maxWidth: W * 0.92
     });
+    /* 結論は実音声の S7 付近（p≈0.66）から出す */
     text('絶対に 1 を超えない！', W * 0.5, ty + ns * 3.75, {
-      size: big, weight: 700, color: C.verm, alpha: a * lmsCue(p, 0.35, 0.75), maxWidth: W * 0.94
+      size: big, weight: 700, color: C.verm, alpha: a * lmsCue(p, 0.65, 0.82), maxWidth: W * 0.94
     });
 
-    lmsCaption(['永遠に足し続けても、枠から 1 ミリもはみ出さない'], a * 0.9);
+    lmsCaption(['永遠に足し続けても、枠から 1 ミリもはみ出さない'],
+      a * 0.9 * lmsCue(p, 0.65, 0.82));
   }
 
   /* 収束／発散の 2 パネル */
@@ -57038,7 +57099,8 @@ body.is-unit-select .controls{
     var y1 = top;
     var y2 = narrow ? top + ph + H * 0.055 : top;
 
-    function panel(bx, by, bw, bh, title, kind, aa) {
+    /* tt はパネル個別の進行量（実音声の説明順に合わせて後から切替える） */
+    function panel(bx, by, bw, bh, title, kind, aa, tt) {
       if (aa <= 0.01) return;
       var as = lmsAs(), ns = lmsVal();
       lmsPanel(bx, by, bw, bh, aa, kind === 0 ? 741 : 751);
@@ -57054,7 +57116,8 @@ body.is-unit-select .controls{
       inkPts([[ix0, iyB], [ix1, iyB]], { color: C.ink, width: 1, jitter: 0.14, seed: 742, alpha: aa * 0.5 });
       inkPts([[ix0, iyB], [ix0, iyT]], { color: C.ink, width: 1, jitter: 0.14, seed: 743, alpha: aa * 0.5 });
 
-      var upto = Math.max(1, Math.floor(lmsCue(p, 0.04, 0.92) * 8) + 1);
+      /* 進行前は棒を描かず、軸とタイトルだけ見せる */
+      var upto = (tt <= 0.001) ? 0 : Math.min(8, Math.max(1, Math.floor(tt * 8) + 1));
       var i, v, barW = (ix1 - ix0) / 9 * 0.62;
 
       if (kind === 0) {
@@ -57112,17 +57175,24 @@ body.is-unit-select .controls{
       }
     }
 
-    panel(x1, y1, pw, ph, '半分ずつ足す（収束）', 0, a);
-    panel(x2, y2, pw, ph, '同じ数を足し続ける（発散）', 1, a);
+    /* 実音声は「同じ数を足し続ければあふれ出す」→「半分ずつ足せば落ち着く」の順。
+       左パネル（発散）を先に、右パネル（収束）を後から進行させる */
+    panel(x1, y1, pw, ph, '同じ数を足し続ける（発散）', 1, a, lmsCue(p, 0.05, 0.42));
+    panel(x2, y2, pw, ph, '半分ずつ足す（収束）', 0, a, lmsCue(p, 0.38, 0.84));
 
-    lmsCaption(['同じ「永遠に足す」でも、行き先は落ち着くか、あふれ出すか'], a * 0.9);
+    /* 結論キャプションは収束側の説明後半で出す */
+    lmsCaption(['同じ「永遠に足す」でも、行き先は落ち着くか、あふれ出すか'],
+      a * 0.9 * lmsCue(p, 0.65, 0.82));
   }
 
   /* 0.999… が 1 になる（虫眼鏡で拡大） */
   function lms1DecimalDraw(a, p) {
     var as = lmsAs(), ns = lmsVal(), big = lmsBig(), narrow = W < 620;
     var hb = lmsHeading('0.999… は、本当に 1 なの？', a * 0.95, H * 0.05);
-    var k = 1 + Math.floor(lmsCue(p, 0.03, 0.80) * 5);   /* 9 の個数 1〜6 */
+    /* 9 の個数 k：隙間 0.1 / 0.01 / 0.001 の言及（p≈0.40 / 0.48 / 0.55）に合わせ、
+       言及中はその桁を維持し、次の言及で1桁ずつ増やす。ぴったり1は p≈0.78 で k=6 */
+    var k = 1 + (p >= 0.48 ? 1 : 0) + (p >= 0.55 ? 1 : 0) + (p >= 0.66 ? 1 : 0) +
+      (p >= 0.72 ? 1 : 0) + (p >= 0.78 ? 1 : 0);   /* 9 の個数 1〜6 */
     var done = k >= 6;
     var gap = done ? 0 : Math.pow(10, -k);
     var cur = done ? 1 : 1 - gap;
@@ -57196,14 +57266,18 @@ body.is-unit-select .controls{
     var fy = by + bh + H * (narrow ? 0.055 : 0.05);
     if (done) {
       text('0.999… ＝ 1', W * 0.5, fy, {
-        size: big, weight: 700, color: C.verm, alpha: a, maxWidth: W * 0.94
+        size: big, weight: 700, color: C.verm,
+        alpha: a * lmsCue(p, 0.76, 0.90), maxWidth: W * 0.94
       });
-      lmsCaption(['果てしなく続けた行き先には、すき間が 1 ミリも残らない'], a * 0.9);
+      lmsCaption(['果てしなく続けた行き先には、すき間が 1 ミリも残らない'],
+        a * 0.9 * lmsCue(p, 0.76, 0.90));
     } else {
       text('9 が増えるほど、すき間はどんどん縮む', W * 0.5, fy, {
         size: as, weight: 600, color: C.ink, alpha: a * 0.95, maxWidth: W * 0.94
       });
-      lmsCaption(['1/10 → 1/100 → 1/1000 …  すき間はゼロへ'], a * 0.9);
+      /* 中間キャプションは隙間の言及が始まる頃に出す */
+      lmsCaption(['1/10 → 1/100 → 1/1000 …  すき間はゼロへ'],
+        a * 0.9 * lmsCue(p, 0.38, 0.55));
     }
   }
 
@@ -57289,8 +57363,17 @@ body.is-unit-select .controls{
       size: ns, weight: 700, align: 'right', color: C.verm, alpha: a, maxWidth: W * 0.5
     });
 
-    /* のこぎり波：毎朝 +100mg 飲んで垂直に上がり、1日かけて残存率 r 倍まで減衰する */
-    var dayProg = play ? XN : lmsCue(p, 0.04, 0.90) * XN;
+    /* のこぎり波：毎朝 +100mg 飲んで垂直に上がり、1日かけて残存率 r 倍まで減衰する。
+       実音声の言及（一日目100 p≈0.37、二日目150 p≈0.41、三日目175 p≈0.50）に合わせ、
+       1日目を p≈0.36〜0.41、2日目を 0.41〜0.49、3日目を 0.49〜0.56、
+       4〜12日目を 0.56〜0.88 と区分的に進める（設定説明の間は軸だけ） */
+    var dayProg;
+    if (play) dayProg = XN;
+    else if (p < 0.36) dayProg = 0;
+    else if (p < 0.41) dayProg = lmsCue(p, 0.36, 0.41);
+    else if (p < 0.49) dayProg = 1 + lmsCue(p, 0.41, 0.49);
+    else if (p < 0.56) dayProg = 2 + lmsCue(p, 0.49, 0.56);
+    else dayProg = 3 + lmsCue(p, 0.56, 0.88) * 9;
     var uptoFull = Math.min(XN, Math.floor(dayProg));
     var dayFrac = play ? 1 : (dayProg - uptoFull);
     var drawDays = play ? XN : Math.min(XN, uptoFull + (dayFrac > 0.001 ? 1 : 0));
@@ -57393,7 +57476,9 @@ body.is-unit-select .controls{
       }
     }
 
-    if (!play) lmsCaption(['飲む量と抜ける量が釣り合うと、量は 200mg でピタッと止まる'], a * 0.9);
+    /* 結論キャプションは収束語りの後半で出す */
+    if (!play) lmsCaption(['飲む量と抜ける量が釣り合うと、量は 200mg でピタッと止まる'],
+      a * 0.9 * lmsCue(p, 0.72, 0.88));
   }
 
   /* 安全な処方設計（帯グラフ） */
@@ -57460,17 +57545,20 @@ body.is-unit-select .controls{
     lmsChip(cx0 + cw + W * 0.02, cy0, cw, ch, '1日3回', C.ink, a * lmsCue(p, 0.40, 0.70));
 
     text('この薬の上限', gx, Y(200) - H * 0.045, {
-      size: as, color: C.light, alpha: a * lmsCue(p, 0.1, 0.5), maxWidth: W * 0.6
+      size: as, color: C.light, alpha: a * lmsCue(p, 0.18, 0.40), maxWidth: W * 0.6
     });
     lineWithArrow(gx + halfW + W * 0.09, Y(200), gx + halfW + 3, Y(200), C.ink,
-      Math.max(1.5, 1.9 * fx()), a * lmsCue(p, 0.1, 0.55));
+      Math.max(1.5, 1.9 * fx()), a * lmsCue(p, 0.18, 0.40));
     /* 数値ラベルは矢印の下に置き、帯ラベル「150〜300mg」と分離する */
     text('200 mg', gx + halfW + W * 0.10, Y(200) + as * 1.6, {
-      size: ns, align: 'left', weight: 700, color: C.ink, alpha: a * lmsCue(p, 0.1, 0.55), maxWidth: W * 0.3
+      size: ns, align: 'left', weight: 700, color: C.ink,
+      alpha: a * lmsCue(p, 0.18, 0.40), maxWidth: W * 0.3
     });
 
+    /* 結論キャプションは結論文（S2）の開始に合わせて出す */
     lmsCaption(narrow ? ['飲む量と間隔は、極限の計算で決められている']
-      : ['飲む量や飲む間隔は、この極限の計算で安全な範囲に収められている'], a * 0.9);
+      : ['飲む量や飲む間隔は、この極限の計算で安全な範囲に収められている'],
+      a * 0.9 * lmsCue(p, 0.41, 0.62));
   }
 
   function lms2Draw(a) {
@@ -57493,8 +57581,9 @@ body.is-unit-select .controls{
     var cx = narrow ? W * 0.5 : W * 0.32;
     var cy = narrow ? Math.max(hb + H * 0.15, H * 0.36) : Math.max(hb + H * 0.20, H * 0.50);
     var R = narrow ? Math.min(W * 0.28, H * 0.16) : Math.min(W * 0.185, H * 0.23);
-    var pi = lmsPiApprox(n);
-    var diff = Math.abs(Math.PI - pi);
+    /* n=0 は問題提起中（円のみ）で、多角形も近似値もまだ出さない */
+    var pi = n >= 3 ? lmsPiApprox(n) : 0;
+    var diff = n >= 3 ? Math.abs(Math.PI - pi) : 0;
     var i;
 
     /* 円（直径 1 のイメージ） */
@@ -57506,26 +57595,28 @@ body.is-unit-select .controls{
       color: C.light, width: 1, jitter: 0.3, seed: 822, alpha: a * 0.35, dash: [5, 5]
     });
 
-    /* 内接正 n 角形 */
-    var poly = lmsPolyPts(cx, cy, R, n, -Math.PI / 2);
-    inkPts(poly, { color: C.verm, width: Math.max(1.7, 2.1 * fx()), jitter: 0.22, seed: 823, alpha: a });
-    if (n <= 24) {
-      for (i = 0; i < n; i++) lmsDot(poly[i][0], poly[i][1], Math.max(1.8, 2.3 * fx()), C.verm, a);
+    /* 内接正 n 角形（問題提起の間は出さず、円だけを見せる） */
+    if (n >= 3) {
+      var poly = lmsPolyPts(cx, cy, R, n, -Math.PI / 2);
+      inkPts(poly, { color: C.verm, width: Math.max(1.7, 2.1 * fx()), jitter: 0.22, seed: 823, alpha: a });
+      if (n <= 24) {
+        for (i = 0; i < n; i++) lmsDot(poly[i][0], poly[i][1], Math.max(1.8, 2.3 * fx()), C.verm, a);
+      }
     }
 
-    text('辺の数 n = ' + n, cx, cy - R - as * 1.9, {
+    text(n >= 3 ? '辺の数 n = ' + n : '円の周りの長さは？', cx, cy - R - as * 1.9, {
       size: ns, weight: 700, color: C.ink, alpha: a, maxWidth: W * 0.7
     });
 
     if (narrow) {
       var iy = cy + R + as * 2.2;
-      text('多角形の周 ' + pi.toFixed(4), W * 0.5, iy, {
+      text(n >= 3 ? '多角形の周 ' + pi.toFixed(4) : '多角形の周 ―', W * 0.5, iy, {
         size: ns, weight: 700, color: C.verm, alpha: a, maxWidth: W * 0.94
       });
       text('本当の円周率 3.14159…', W * 0.5, iy + as * 2.3, {
         size: as, color: C.ink, alpha: a * 0.95, maxWidth: W * 0.94
       });
-      text('差 ' + diff.toFixed(4), W * 0.5, iy + as * 4.4, {
+      text(n >= 3 ? '差 ' + diff.toFixed(4) : 'まだ測れない', W * 0.5, iy + as * 4.4, {
         size: as, color: C.light, alpha: a, maxWidth: W * 0.94
       });
       if (n >= 48) {
@@ -57540,7 +57631,7 @@ body.is-unit-select .controls{
       text('多角形の周', px + pw * 0.5, py + H * 0.052, {
         size: as, color: C.light, alpha: a, maxWidth: pw * 0.9
       });
-      text(pi.toFixed(4), px + pw * 0.5, py + H * 0.110, {
+      text(n >= 3 ? pi.toFixed(4) : '―', px + pw * 0.5, py + H * 0.110, {
         size: big, weight: 700, color: C.verm, alpha: a, maxWidth: pw * 0.9
       });
       text('本当の円周率', px + pw * 0.5, py + H * 0.176, {
@@ -57549,8 +57640,9 @@ body.is-unit-select .controls{
       text('3.14159…', px + pw * 0.5, py + H * 0.228, {
         size: ns, weight: 700, color: C.ink, alpha: a, maxWidth: pw * 0.9
       });
-      text('差 ' + diff.toFixed(4), px + pw * 0.5, py + H * 0.286, {
-        size: as, weight: 700, color: diff < 0.01 ? C.verm : C.light, alpha: a, maxWidth: pw * 0.9
+      text(n >= 3 ? '差 ' + diff.toFixed(4) : 'まだ測れない', px + pw * 0.5, py + H * 0.286, {
+        size: as, weight: 700,
+        color: (n >= 3 && diff < 0.01) ? C.verm : C.light, alpha: a, maxWidth: pw * 0.9
       });
       if (n >= 48) {
         text('もう、ほぼ円！', px + pw * 0.5, py + H * 0.340, {
@@ -57560,7 +57652,9 @@ body.is-unit-select .controls{
     }
 
     if (mode === 'arch') {
-      lmsCaption(['正三角形 → 正六角形 → 正十二角形 → 正二十四角形'], a * 0.9);
+      /* 結論キャプションは多角形列挙の後半で出す */
+      lmsCaption(['正三角形 → 正六角形 → 正十二角形 → 正二十四角形'],
+        a * 0.9 * lmsCue(p, 0.76, 0.90));
     } else if (n >= 48) {
       lmsCaption(['辺を増やすほど、まっすぐな線の集まりが円になる'], a * 0.9);
     } else {
@@ -57569,9 +57663,10 @@ body.is-unit-select .controls{
   }
 
   function lms3ArchDraw(a, p) {
-    var seq = [3, 6, 12, 24];
-    var idx = clamp(Math.floor(lmsCue(p, 0.04, 0.92) * seq.length), 0, seq.length - 1);
-    lms3PolyDraw(a, p, seq[idx], 'arch');
+    /* 実音声に合わせる：問題提起（p<0.43）は円のみ → 三角形（着想）
+       → 六角形の言及 p≈0.72 で六角形 → 12角形 → 24角形と段階切替 */
+    var n = (p < 0.43) ? 0 : (p < 0.71) ? 3 : (p < 0.80) ? 6 : (p < 0.88) ? 12 : 24;
+    lms3PolyDraw(a, p, n, 'arch');
   }
 
   /* 曲面再現（64 角形→円／粗いメッシュ→なめらかな球） */
@@ -57686,8 +57781,10 @@ body.is-unit-select .controls{
       size: as, weight: 700, color: t > 0.8 ? C.verm : C.light, alpha: a, maxWidth: W * 0.7
     });
 
+    /* 結論キャプションは応用の語り（S2, p≈0.43）に合わせて出す */
     lmsCaption(narrow ? ['細かいパーツの極限が、なめらかな曲面をつくる']
-      : ['3D 映画やゲームのなめらかな曲面も、細かい三角形の極限でできている'], a * 0.9);
+      : ['3D 映画やゲームのなめらかな曲面も、細かい三角形の極限でできている'],
+      a * 0.9 * lmsCue(p, 0.43, 0.65));
   }
 
   function lms3Draw(a) {
@@ -57704,7 +57801,10 @@ body.is-unit-select .controls{
   function lms4CalcDraw(a, p) {
     var as = lmsAs(), ns = lmsVal(), big = lmsBig(), narrow = W < 620;
     var hb = lmsHeading('微分も積分も、土台は極限', a * 0.95, H * 0.05);
-    var t = lmsCue(p, 0.10, 0.85);
+    /* 実音声は微分（S2, p≈0.31〜0.53）の後に積分（S3, p≈0.53〜0.73）。
+       左ピラー（微分）と右ピラー（積分）を別々に進める */
+    var t1 = lmsCue(p, 0.30, 0.55);
+    var t2 = lmsCue(p, 0.53, 0.78);
     var baseY = narrow ? H * 0.72 : H * 0.70;
     var baseH = narrow ? H * 0.085 : H * 0.10;
     var bx0 = narrow ? W * 0.05 : W * 0.13, bx1 = narrow ? W * 0.95 : W * 0.87;
@@ -57732,7 +57832,8 @@ body.is-unit-select .controls{
     var p1y = narrow ? Math.max(hb + H * 0.025, H * 0.21) : Math.max(hb + H * 0.06, H * 0.24);
     var p2y = narrow ? p1y + ph + H * 0.025 : p1y;
 
-    function pillar(bx, by, bw, bh, title, kind, aa) {
+    /* tt はピラー個別の進行量 */
+    function pillar(bx, by, bw, bh, title, kind, aa, tt) {
       lmsPanel(bx, by, bw, bh, aa * 0.95, kind === 0 ? 931 : 941);
       text(title, bx + bw * 0.5, by + bh * 0.11, {
         size: Math.max(12, Math.min(ns, bw * 0.085)), weight: 700,
@@ -57752,7 +57853,7 @@ body.is-unit-select .controls{
           curve.push([X(fx0), Y(0.15 + 0.75 * fx0 * fx0)]);
         }
         inkPts(curve, { color: C.ink, width: Math.max(1.4, 1.8 * fx()), jitter: 0.24, seed: 952, alpha: aa * 0.85 });
-        var h = lerp(0.34, 0.06, t);
+        var h = lerp(0.34, 0.06, tt);
         var u0 = clamp(0.46 - h * 0.5, 0.14, 0.72);
         var v0 = 0.15 + 0.75 * u0 * u0, v1 = 0.15 + 0.75 * (u0 + h) * (u0 + h);
         lmsDot(X(u0), Y(v0), Math.max(2.2, 2.8 * fx()), C.indigo, aa);
@@ -57767,14 +57868,14 @@ body.is-unit-select .controls{
         var ty1 = Y(v0) + slopeScreen * (tx1 - X(u0));
         var ty0 = Y(v0) - slopeScreen * (X(u0) - tx0);
         inkPts([[tx0, clamp(ty0, iyT - 6, iyB + 6)], [tx1, clamp(ty1, iyT - 6, iyB + 6)]], {
-          color: C.verm, width: Math.max(1.5, 1.9 * fx()), jitter: 0.16, seed: 954, alpha: aa * (0.25 + t * 0.75)
+          color: C.verm, width: Math.max(1.5, 1.9 * fx()), jitter: 0.16, seed: 954, alpha: aa * (0.25 + tt * 0.75)
         });
         text('幅 → 0', bx + bw * 0.5, by + bh * 0.945, {
           size: Math.max(11, Math.min(as, bw * 0.10)), color: C.light, alpha: aa, maxWidth: bw * 0.9
         });
       } else {
         /* 積分：短冊の数を増やす */
-        var n2 = 3 + Math.round(t * 13), k;
+        var n2 = 3 + Math.round(tt * 13), k;
         var X2 = function (u) { return ix0 + (ix1 - ix0) * u; };
         var Y2 = function (v) { return iyB - (iyB - iyT) * clamp(v, 0, 1); };
         var w2 = (ix1 - ix0) / n2;
@@ -57796,13 +57897,16 @@ body.is-unit-select .controls{
       }
     }
 
-    pillar(p1x, p1y, pw, ph, '微分：一瞬のスピード', 0, a);
-    pillar(p2x, p2y, pw, ph, '積分：曲がった面積', 1, a);
+    pillar(p1x, p1y, pw, ph, '微分：一瞬のスピード', 0, a, t1);
+    pillar(p2x, p2y, pw, ph, '積分：曲がった面積', 1, a, t2);
 
+    /* 結論キャプションは積分の説明後半で出す */
     if (!narrow) {
-      lmsCaption(['変わり続ける世界を読み解く土台が、極限'], a * 0.9);
+      lmsCaption(['変わり続ける世界を読み解く土台が、極限'],
+        a * 0.9 * lmsCue(p, 0.72, 0.88));
     } else {
-      lmsCaption(['どちらも「限りなく近づける」が主役'], a * 0.9);
+      lmsCaption(['どちらも「限りなく近づける」が主役'],
+        a * 0.9 * lmsCue(p, 0.72, 0.88));
     }
   }
 
@@ -57857,7 +57961,8 @@ body.is-unit-select .controls{
     for (k = 0; k < cards.length; k++) {
       var cx = narrow ? sx : sx + k * (cW + gapX);
       var cy = narrow ? cTop + k * (cH + gapY) : cTop;
-      var aa = a * lmsCue(p, 0.40 + k * 0.10, 0.62 + k * 0.10);
+      /* 列挙（S1〜S3）に合わせ、3枚を 0.04 / 0.22 / 0.42 から各幅0.16で出す */
+      var aa = a * lmsCue(p, [0.04, 0.22, 0.42][k], [0.04, 0.22, 0.42][k] + 0.16);
       lmsPanel(cx, cy, cW, cH, aa, 980 + k);
       text(cards[k], cx + cW * 0.5, cy + cH * 0.5, {
         size: Math.max(11.5, Math.min(ns, cW * 0.075)), weight: 700,
@@ -70309,12 +70414,14 @@ body.is-unit-select .controls{
 
   /* ------------------------------------------------------------------ */
   /* 各ステップの設計尺（tick の進み具合を ms から決めるための定数）       */
+  /* 非体験ステップは dur を実音声（audioMs）以下に下げ、slot = audioSlot */
+  /* になるよう統一する（末尾無音フリーズの解消）。体験ステップは従来尺。 */
   /* ------------------------------------------------------------------ */
-  var C1_DUR = [30000, 35500, 19000];
-  var C2_DUR = [31500, 29000, 39500];
-  var C3_DUR = [39500, 30500];
-  var C4_DUR = [45000, 18000, 26500];
-  var C5_DUR = [39000];
+  var C1_DUR = [26780, 31230, 19000];
+  var C2_DUR = [28460, 27700, 35310];
+  var C3_DUR = [34601, 25910];
+  var C4_DUR = [38270, 18000, 22250];
+  var C5_DUR = [36620];
 
   /* ------------------------------------------------------------------ */
   /* 小道具（文字サイズは 1280 で 軸11px・数値14px・見出し16px を守る）    */
@@ -70935,23 +71042,27 @@ body.is-unit-select .controls{
     var cy = H * (g.narrow ? 0.50 : 0.53);
     var cx = W * 0.5;
     var spread = W * (g.narrow ? 0.30 : 0.28);
-    var m = smoothstep(csCue(p, 0.32, 0.68));
-    var iconA = a * (1 - csCue(p, 0.60, 0.78));
+    /* 3仕組みの名称 S1〜S3 の語り順（実音声 slot 29.03s で p≈0.01〜0.37）に合わせ、
+       アイコン＋ラベルを 1つ目 0.02〜 → 2つ目 0.13〜 → 3つ目 0.25〜 と順に出現させる */
+    var m = smoothstep(csCue(p, 0.34, 0.71));
+    var iconA = a * (1 - csCue(p, 0.63, 0.82));
     var labels = ['惑星の道', 'パラボラ', '雷探知'];
     var kinds = [0, 1, 2];
+    var iconStarts = [0.02, 0.13, 0.25];
     var i, x, s = Math.min(W * (g.narrow ? 0.085 : 0.058), H * 0.09);
 
     for (i = 0; i < 3; i++) {
-      if (iconA <= 0.01) break;
+      var ia = iconA * csCue(p, iconStarts[i], iconStarts[i] + 0.09);
+      if (ia <= 0.01) continue;
       x = lerp(cx + (i - 1) * spread, cx, m);
-      csGlyph(kinds[i], x, cy - s * 0.15, s, iconA, p);
+      csGlyph(kinds[i], x, cy - s * 0.15, s, ia, p);
       text(labels[i], x, cy + s * 0.95, {
-        size: csNote(), alpha: iconA * 0.95, color: C.light,
+        size: csNote(), alpha: ia * 0.95, color: C.light,
         maxWidth: spread * 1.5
       });
     }
 
-    var coneA = a * csCue(p, 0.66, 0.92);
+    var coneA = a * csCue(p, 0.69, 0.96);
     if (coneA > 0.01) {
       var R = Math.min(W * (g.narrow ? 0.10 : 0.075), H * 0.09);
       var hh = R;
@@ -70966,19 +71077,20 @@ body.is-unit-select .controls{
     csCaption(g.narrow
       ? ['正体は、円錐を包丁で切った', 'ときの「切り口」だった！']
       : ['3つのカーブの正体は、円錐を包丁でスパッと切ったときの「切り口」だった！'],
-      a * csCue(p, 0.80, 0.96));
+      a * csCue(p, 0.84, 0.98));
   }
 
-  /* 4段階の角度を実音声（cns1-cone.mp3, slot 35.50s）に同期させる：
-     0°キープ → 24°（楕円）→ 45°（壁と平行・放物線）→ 72°（双曲線） */
+  /* 4段階の角度を実音声（cns1-cone.mp3, slot 33.48s）に同期させる：
+     0°キープ → 24°（楕円）→ 45°（壁と平行・放物線）→ 72°（双曲線）。
+     slot が旧 dur 尺から約 +6% 後ろへ寄る分だけ閾値を比例補正した */
   function cnsDemoDeg(p) {
     p = clamp(p, 0, 1);
-    if (p <= 0.315) return 0;
-    if (p <= 0.375) return lerp(0, 24, smoothstep(clamp((p - 0.315) / 0.060, 0, 1)));
-    if (p <= 0.445) return 24;
-    if (p <= 0.560) return lerp(24, 45, smoothstep(clamp((p - 0.445) / 0.115, 0, 1)));
-    if (p <= 0.690) return 45;
-    if (p <= 0.785) return lerp(45, 72, smoothstep(clamp((p - 0.690) / 0.095, 0, 1)));
+    if (p <= 0.334) return 0;
+    if (p <= 0.398) return lerp(0, 24, smoothstep(clamp((p - 0.334) / 0.064, 0, 1)));
+    if (p <= 0.472) return 24;
+    if (p <= 0.594) return lerp(24, 45, smoothstep(clamp((p - 0.472) / 0.122, 0, 1)));
+    if (p <= 0.732) return 45;
+    if (p <= 0.832) return lerp(45, 72, smoothstep(clamp((p - 0.732) / 0.101, 0, 1)));
     return 72;
   }
 
@@ -71008,7 +71120,7 @@ body.is-unit-select .controls{
         });
     }
     csTopStrip([g.narrow ? '45°＝壁と平行（ここだけ放物線）' : '45° は円錐の壁と平行 ― ここだけ「放物線」'],
-      a * csCue(p, 0.50, 0.62),
+      a * csCue(p, 0.53, 0.66),
       g.narrow ? hb + csNote() * 0.35 : Math.max(hb + csVal() * 0.5, H * 0.155));
   }
 
@@ -71083,9 +71195,10 @@ body.is-unit-select .controls{
     ctx.stroke();
     ctx.restore();
 
-    /* 楕円（描きかけの軌跡） */
+    /* 楕円（描きかけの軌跡）：序盤は描き始めのみ、中盤でぐるっと描いて
+       結論 S4（p≈0.65〜）の直前に一周させる */
     var t0 = -Math.PI * 0.5;
-    var t1 = t0 + Math.max(0.02, p * 1.12) * CNS_TAU;
+    var t1 = t0 + Math.max(0.02, csCue(p, 0.04, 0.70)) * CNS_TAU;
     var trace = [], i, t;
     for (i = 0; i <= 90; i++) {
       t = t0 + (t1 - t0) * i / 90;
@@ -71094,7 +71207,8 @@ body.is-unit-select .controls{
     csPoly(trace, a * 0.9, {
       color: C.ink, width: Math.max(1.6, 2.0 * f), seed: 501, jitter: 0.16
     });
-    csPoly(csEllipsePts(cx, cy, aPx, bPx, 96), a * 0.16, {
+    /* 完成形のゴースト線は中盤以降に薄く重ねる（序盤は描き跡で表現） */
+    csPoly(csEllipsePts(cx, cy, aPx, bPx, 96), a * 0.14 * csCue(p, 0.35, 0.65), {
       color: C.light, width: 1.2, seed: 502, jitter: 0.1, dash: [4, 6]
     });
 
@@ -71125,7 +71239,8 @@ body.is-unit-select .controls{
       size: csNote(), weight: 700, alpha: a, maxWidth: 60
     });
 
-    /* 距離の合計は常に 10.0（糸の長さ） */
+    /* 距離の合計は常に 10.0（糸の長さ）。結論テキストは S4（p≈0.65〜0.80）で出現 */
+    var conclA = a * csCue(p, 0.65, 0.80);
     var lpx = csDist(f1[0], f1[1], P[0], P[1]);
     var rpx = csDist(P[0], P[1], f2[0], f2[1]);
     var sum = lpx + rpx || 1;
@@ -71133,11 +71248,11 @@ body.is-unit-select .controls{
     var y = H - Math.max(34, H * 0.085);
     text('左 ' + csFmt(lv) + ' ＋ 右 ' + csFmt(rv) + ' ＝ ' + csFmt(lv + rv) + '（ずっと同じ！）',
       cx, y, {
-        size: csVal(), weight: 700, alpha: a, color: C.ink, maxWidth: W * 0.95
+        size: csVal(), weight: 700, alpha: conclA, color: C.ink, maxWidth: W * 0.95
       });
     text('2つの焦点からの距離の合計が変わらない点を集めると、楕円になる',
       cx, y + csNote() * 1.9, {
-        size: csNote(), alpha: a * 0.9, color: C.light, maxWidth: W * 0.95
+        size: csNote(), alpha: conclA * 0.9, color: C.light, maxWidth: W * 0.95
       });
   }
 
@@ -71155,21 +71270,23 @@ body.is-unit-select .controls{
     var earthA = 0.95 * u, earthC = 0.22 * u;
     var cometA = 1.15 * u, cometC = 0.95 * u;
 
+    /* 比較2軌道は結論 S3（p≈0.54〜0.72）で出現。惑星の点だけ先に動かしておく */
+    var orbitA = a * csCue(p, 0.54, 0.72);
     /* 地球の軌道（丸に近い） */
-    csPoly(csFocusEllipsePts(sx, cy, earthA, earthC, 110), a * 0.95, {
+    csPoly(csFocusEllipsePts(sx, cy, earthA, earthC, 110), orbitA * 0.95, {
       color: C.indigo, width: Math.max(1.6, 2.0 * f), seed: 521, jitter: 0.18
     });
     /* 彗星の軌道（ぐっと細長い） */
-    csPoly(csFocusEllipsePts(sx, cy, cometA, cometC, 130), a * 0.85, {
+    csPoly(csFocusEllipsePts(sx, cy, cometA, cometC, 130), orbitA * 0.85, {
       color: C.verm, width: Math.max(1.5, 1.8 * f), seed: 522, jitter: 0.22,
       dash: [7, 5]
     });
 
-    /* 太陽 */
+    /* 太陽（ラベルは「太陽は焦点の一つ」S2、p≈0.30〜0.45 で出現） */
     csGlow(sx, cy, Math.max(5, 7.5 * f), C.verm, a);
     csDot(sx, cy, Math.max(4.5, 6.0 * f), C.verm, a);
     text('太陽（焦点）', sx, cy + Math.max(16, csNote() * 2.1), {
-      size: csNote(), weight: 700, alpha: a, color: C.verm, maxWidth: u * 1.6
+      size: csNote(), weight: 700, alpha: a * csCue(p, 0.30, 0.45), color: C.verm, maxWidth: u * 1.6
     });
 
     /* 地球 */
@@ -71193,7 +71310,7 @@ body.is-unit-select .controls{
     csCaption(narrow
       ? ['焦点が近いと丸い軌道（地球）、', '遠いと細長い軌道（彗星）']
       : ['焦点が近いと丸に近い軌道（地球）、遠いと細長い軌道（ハレー彗星）'],
-      a * 0.92);
+      orbitA * 0.92);
   }
 
   /* 楕円の壁で反射する波（ささやき回廊・結石破砕の共通部品） */
@@ -71282,27 +71399,35 @@ body.is-unit-select .controls{
     var cy = top + titleH + Math.max(0, (availH - blockH) * 0.5) + aPx * 0.8;
     var cxL = W * 0.25, cxR = W * 0.75;
 
+    /* 左右同時表示せず段階化する：左（ささやき回廊）を核心 S2〜例 S3
+       （p≈0.12〜0.45 を中心に反射が F₂ へ到達）、右（結石破砕）を医療例 S4
+       （p≈0.60〜0.82 で衝撃波が結石へ集束）に出す。各パネルの局所時刻 t は
+       全体 p を窓ごとに写像し、板内の反射進行は従来部品のまま使う */
+    var leftA = a * csCue(p, 0.08, 0.20);
+    var rightA = a * csCue(p, 0.58, 0.70);
+    var tL = csCue(p, 0.10, 0.60);
+    var tR = csCue(p, 0.58, 0.88);
     if (narrow) {
       text('ささやき回廊', cxL, top + note * 0.9, {
-        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+        size: note, weight: 700, alpha: leftA * 0.95, color: C.ink, maxWidth: colW * 0.92
       });
       text('結石破砕', cxR, top + note * 0.9, {
-        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+        size: note, weight: 700, alpha: rightA * 0.95, color: C.ink, maxWidth: colW * 0.92
       });
       text('メスを使わず、石だけに力を集める', cxR, top + note * 2.2, {
-        size: note, alpha: a * 0.85, color: C.light, maxWidth: colW * 0.94
+        size: note, alpha: rightA * 0.85, color: C.light, maxWidth: colW * 0.94
       });
     } else {
       text('ささやき回廊', cxL, top + note * 0.85, {
-        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.92
+        size: note, weight: 700, alpha: leftA * 0.95, color: C.ink, maxWidth: colW * 0.92
       });
       text('結石破砕（メスを使わず、石だけに力を集める）', cxR, top + note * 0.85, {
-        size: note, weight: 700, alpha: a * 0.95, color: C.ink, maxWidth: colW * 0.94
+        size: note, weight: 700, alpha: rightA * 0.95, color: C.ink, maxWidth: colW * 0.94
       });
     }
 
-    cns2ReflectPanel(cxL, cy, aPx, aPx * 0.60, p, a, 0);
-    cns2ReflectPanel(cxR, cy, aPx, aPx * 0.60, p, a, 1);
+    cns2ReflectPanel(cxL, cy, aPx, aPx * 0.60, tL, leftA, 0);
+    cns2ReflectPanel(cxR, cy, aPx, aPx * 0.60, tR, rightA, 1);
   }
 
   function cns2Draw(a) {
@@ -71427,17 +71552,18 @@ body.is-unit-select .controls{
       });
     }
 
-    /* 平行な電波は放物線完成後に飛来し、到達してから反射光が伸びる */
-    var rayA = csCue(p, 0.48, 0.56);
+    /* 平行な電波は結論 S3（p≈0.37〜0.74）の中で飛来し、p≈0.36〜0.68 で
+       入射→反射集光が完了するよう前倒しする */
+    var rayA = csCue(p, 0.36, 0.44);
     if (rayA > 0.01) {
       var ys = [-0.72, -0.36, 0, 0.36, 0.72];
       var i2, yy, xHit;
       for (i2 = 0; i2 < ys.length; i2++) {
         yy = ys[i2] * yMax;
         xHit = vx + yy * yy / (4 * pPx);
-        var t0 = 0.48 + i2 * 0.024;
-        var tHit = t0 + 0.13;
-        var tEnd = tHit + 0.12;
+        var t0 = 0.36 + i2 * 0.03;
+        var tHit = t0 + 0.10;
+        var tEnd = tHit + 0.10;
         var tIn = csCue(p, t0, tHit);
         var xStart = W * 0.94;
         if (tIn > 0.01) {
@@ -71470,7 +71596,8 @@ body.is-unit-select .controls{
       });
     csCaption(narrow
       ? ['平行な電波が、たった1点に集まる']
-      : ['遠くから平行に飛んできた電波が、たった1つの焦点に集まる'], a * 0.9);
+      : ['遠くから平行に飛んできた電波が、たった1つの焦点に集まる'],
+      a * 0.9 * csCue(p, 0.44, 0.66));
   }
 
   /* 放物線の反射シーン（mode 0: 集める / mode 1: 飛ばす） */
@@ -71490,7 +71617,11 @@ body.is-unit-select .controls{
     for (i = 0; i < ys.length; i++) {
       yy = ys[i] * yMax;
       xHit = vx + yy * yy / (4 * pPx);
-      tt = csCue(t, 0.10 + i * 0.05, 0.55 + i * 0.05);
+      /* 上段（集める）は序盤に完了させて静止。下段（飛ばす）は焦点→壁を
+         p≈0.16〜0.43 で進め、続く平行ビーム形成と合わせ p≈0.18〜0.60 で完了 */
+      tt = (mode === 0)
+        ? csCue(t, 0.04 + i * 0.03, 0.24 + i * 0.03)
+        : csCue(t, 0.16 + i * 0.035, 0.32 + i * 0.035);
       if (tt <= 0.01) continue;
       if (mode === 0) {
         csLine(W * 0.93, cy - yy, lerp(W * 0.93, xHit, tt), cy - yy, a * 0.7, {
@@ -71500,7 +71631,7 @@ body.is-unit-select .controls{
           cnsRayArrow(W * 0.93, cy - yy, xHit, cy - yy, tt * 0.45, C.indigo, a * 0.7);
         }
         if (tt > 0.5) {
-          var u = csCue(t, 0.55 + i * 0.05, 0.9 + i * 0.05);
+          var u = csCue(t, 0.26 + i * 0.03, 0.46 + i * 0.03);
           csLine(xHit, cy - yy, lerp(xHit, F[0], u), lerp(cy - yy, F[1], u), a * 0.9, {
             color: C.verm, width: Math.max(1.2, 1.5 * f), seed: 651 + i
           });
@@ -71516,7 +71647,8 @@ body.is-unit-select .controls{
           cnsRayArrow(F[0], F[1], xHit, cy - yy, tt * 0.5, C.verm, a * 0.9);
         }
         if (tt > 0.5) {
-          var u2 = csCue(t, 0.55 + i * 0.05, 0.92 + i * 0.05);
+          /* 平行ビーム形成は p≈0.34〜0.60 で完了させ、後半は完成ビームが輝く */
+          var u2 = csCue(t, 0.34 + i * 0.035, 0.49 + i * 0.035);
           csLine(xHit, cy - yy, lerp(xHit, W * 0.93, u2), cy - yy, a * 0.85, {
             color: C.indigo, width: Math.max(1.2, 1.5 * f), seed: 671 + i
           });
@@ -71528,9 +71660,9 @@ body.is-unit-select .controls{
     }
     if (mode === 1) {
       csDot(F[0], F[1], Math.max(4.0, 5.2 * f), '#E8C34A', a);
-      csGlow(F[0], F[1], Math.max(6, 8 * f), '#E8C34A', a * (0.4 + 0.6 * csCue(t, 0.05, 0.3)));
+      csGlow(F[0], F[1], Math.max(6, 8 * f), '#E8C34A', a * (0.4 + 0.6 * csCue(t, 0.16, 0.30)));
       text('電球', F[0], F[1] - csNote() * 2.4, {
-        size: csNote(), weight: 700, alpha: a, color: C.verm, maxWidth: 60
+        size: csNote(), weight: 700, alpha: a * csCue(t, 0.16, 0.28), color: C.verm, maxWidth: 60
       });
     } else {
       csDot(F[0], F[1], Math.max(3.4, 4.4 * f), C.verm, a);
@@ -71701,10 +71833,12 @@ body.is-unit-select .controls{
     var sY = cy - Math.min(H * (narrow ? 0.22 : 0.20), half * 0.72);
     var sX = aDraw * Math.sqrt(1 + Math.pow((sY - cy) / bDraw, 2));
     var S0 = [cx - sX, sY];
-    var stA = a * csCue(p, 0.02, 0.20);
-    var boltA = a * csCue(p, 0.10, 0.26);
-    var wave = csCue(p, 0.16, 0.46);
-    var hypA = csCue(p, 0.42, 0.78);
+    /* 雷の例 S3（p≈0.30〜0.52）に合わせ雷マーク・波紋を出し、双曲線 hypA は
+       結論 S5（p≈0.66〜0.86）で描く（slot 短縮分も含め後方へ寄せる） */
+    var stA = a * csCue(p, 0.02, 0.22);
+    var boltA = a * csCue(p, 0.30, 0.40);
+    var wave = csCue(p, 0.36, 0.52);
+    var hypA = csCue(p, 0.66, 0.86);
 
     /* 波紋（発信源から） */
     if (wave > 0.01) {
@@ -71771,11 +71905,11 @@ body.is-unit-select .controls{
 
     var y = H * 0.905;
     text('A に届いてから B へ ＋1.0 秒 → 距離で 340 m の差', W * 0.5, y, {
-      size: csVal(), weight: 700, alpha: a * csCue(p, 0.30, 0.55), maxWidth: W * 0.95
+      size: csVal(), weight: 700, alpha: a * csCue(p, 0.40, 0.60), maxWidth: W * 0.95
     });
     text('「B までの距離 − A までの距離 ＝ 340 m」の点を集めると双曲線',
       W * 0.5, y - csNote() * 2.0, {
-        size: csNote(), alpha: a * csCue(p, 0.55, 0.85), color: C.light, maxWidth: W * 0.95
+        size: csNote(), alpha: a * csCue(p, 0.76, 0.90), color: C.light, maxWidth: W * 0.95
       });
   }
 
@@ -71859,9 +71993,10 @@ body.is-unit-select .controls{
     var B = [cx + half, cy - H * 0.03];
     var PtC = [cx, cy + (narrow ? Math.min(H * 0.155, half * 0.68) : Math.min(H * 0.22, half * 0.86))];
     var S0 = [cx - half * 0.45, cy - Math.min(H * 0.20, half * 1.15)];
-    var app1 = csCue(p, 0.06, 0.40);
-    var app2 = csCue(p, 0.36, 0.66);
-    var lock = csCue(p, 0.64, 0.86);
+    /* slot が旧 dur 尺から約 +6% 後ろへ寄る分だけ閾値を比例補正 */
+    var app1 = csCue(p, 0.06, 0.42);
+    var app2 = csCue(p, 0.38, 0.70);
+    var lock = csCue(p, 0.68, 0.91);
 
     /* T（発信源）を厳密に通る2本の双曲線：A-B の距離差と B-C の距離差。
        どちらも媒介変数の点列に tT を含むため、T でピタッと交差する。 */
@@ -71901,7 +72036,7 @@ body.is-unit-select .controls{
     text(lock > 0.4 ? '★ 発信源ここ！（座標特定）' : '二本の双曲線の交点を探そう',
       cx, narrow ? H * 0.935 : bottom + csNote() * 1.2, {
         size: lock > 0.4 ? csVal() : csNote(), weight: 700,
-        alpha: a * csCue(p, 0.20, 0.5), color: lock > 0.4 ? C.verm : C.ink,
+        alpha: a * csCue(p, 0.21, 0.53), color: lock > 0.4 ? C.verm : C.ink,
         maxWidth: W * 0.94
       });
   }
@@ -72051,7 +72186,8 @@ body.is-unit-select .controls{
     var narrow = csNarrow();
     var hb = csHeading('円錐の切り口が、宇宙と暮らしをつなぐ', a * 0.95, H * 0.055);
     var gap = Math.min(W * 0.02, 18);
-    var cardA = csCue(p, 0.06, 0.34);
+    /* カード3枚を一斉ではなく S2/S3/S4 の発話順（0.06 / 0.22 / 0.37）に段階出現 */
+    var cardStarts = [0.06, 0.22, 0.37];
     var teleA = csCue(p, 0.46, 0.82);
     var i, x, y, w, h;
 
@@ -72065,7 +72201,8 @@ body.is-unit-select .controls{
       : ['合計が同じ → 惑星・医療', '平行な波 ⇔ 1つの焦点', '差が同じ → 位置の特定'];
     for (i = 0; i < 3; i++) {
       x = W * 0.5 - (w * 3 + gap * 2) / 2 + i * (w + gap);
-      csCard(x, y, w, h, titles[i], subs[i], i, a * cardA);
+      csCard(x, y, w, h, titles[i], subs[i], i,
+        a * csCue(p, cardStarts[i], cardStarts[i] + 0.12));
     }
     var teleTop = y + h + H * (narrow ? 0.015 : 0.03);
     var teleBot = H * (narrow ? 0.86 : 0.875);
@@ -72074,7 +72211,9 @@ body.is-unit-select .controls{
     text(narrow ? 'たった1つの立体の切り口が、暮らしと宇宙をつなぐ'
       : '大型天体望遠鏡：放物面で集め、双曲面で折り返す', W * 0.5,
       narrow ? H * 0.94 : teleBot + csNote() * 1.3, {
-      size: csNote(), weight: 700, alpha: a * teleA, color: C.ink, maxWidth: W * 0.94
+      size: csNote(), weight: 700,
+      /* 狭幅時の最終結論文は S6（p≈0.78〜0.92）に同期、広幅は望遠鏡図に合わせる */
+      alpha: a * (narrow ? csCue(p, 0.78, 0.92) : teleA), color: C.ink, maxWidth: W * 0.94
     });
   }
 
@@ -72163,13 +72302,13 @@ body.is-unit-select .controls{
   var STEPS_CONIC_STD = [
     /* ---- Scene 1：円錐を包丁で切ると生まれる「カーブの4兄弟」 ---- */
     {
-      id: 'cns1-hook', unit: 'conic_std', scene: 1, dur: 30400, voiceAt: 0.2,
+      id: 'cns1-hook', unit: 'conic_std', scene: 1, dur: 26780, voiceAt: 0.2,
       speech: '太陽のまわりを回る惑星の軌道。宇宙の電波を受け取るパラボラアンテナのお皿。そして雷が落ちた場所を突き止めるレーダー。まったく別に見えるこの三つの仕組みですが、実はどれも、ある身近な立体を包丁でスパッと切ったときの「切り口」から生まれた兄弟なんです。その立体とは、アイスクリームのコーンと同じ形、「円錐」です。',
       enter: function () { cns1Enter(0); },
       tick: function (p, ms) { cns1Tick(0, ms, p); }
     },
     {
-      id: 'cns1-cone', unit: 'conic_std', scene: 1, dur: 35500, voiceAt: 0.2,
+      id: 'cns1-cone', unit: 'conic_std', scene: 1, dur: 31230, voiceAt: 0.2,
       speech: '二つの円錐を、とがった先端どうしで上下に合わせた形を想像してみてください。これを水平にスパッと切れば、切り口はまん丸の「円」。少し斜めに切ると、細長い「楕円」になります。さらに角度を急にして、円錐の斜めの壁とぴったり同じ角度で切ると、端が閉じない「放物線」に変身します。そしてもっと急に立てて切ると、上下両方の円錐に当たって二本のカーブ――「双曲線」が生まれるんです。',
       enter: function () { cns1Enter(1); },
       tick: function (p, ms) { cns1Tick(1, ms, p); }
@@ -72183,39 +72322,39 @@ body.is-unit-select .controls{
     },
     /* ---- Scene 2：楕円 — 2つの「焦点」が生む、惑星の道と音のワザ ---- */
     {
-      id: 'cns2-string', unit: 'conic_std', scene: 2, dur: 31900, voiceAt: 0.2,
+      id: 'cns2-string', unit: 'conic_std', scene: 2, dur: 28460, voiceAt: 0.2,
       speech: 'この兄弟たちが世の中で大活躍する秘密は、「焦点」と呼ばれる特別な点からの距離のルールにあります。まずは「楕円」。板に二本の画びょうを刺して、ゆるめに結んだ一本の糸を鉛筆でピンと張りながらぐるっと回すと、きれいな楕円が描けます。糸の長さは変わらないので、楕円の上のどの点でも「二つの焦点からの距離の合計」がずっと同じになるんです。',
       enter: function () { cns2Enter(0); },
       tick: function (p, ms) { cns2Tick(0, ms, p); }
     },
     {
-      id: 'cns2-orbit', unit: 'conic_std', scene: 2, dur: 29300, voiceAt: 0.2,
+      id: 'cns2-orbit', unit: 'conic_std', scene: 2, dur: 27700, voiceAt: 0.2,
       speech: '実は、地球や火星、遠くからやってくる彗星が太陽のまわりを回る道も、すべてこの楕円です。しかも太陽は楕円のど真ん中ではなく、二つの焦点のうちの一つに置かれています。二つの焦点が近ければ地球のように丸に近い楕円に、離れていればハレー彗星のようにぐっと細長い楕円になって、何十年もかけて宇宙を旅しているんです。',
       enter: function () { cns2Enter(1); },
       tick: function (p, ms) { cns2Tick(1, ms, p); }
     },
     {
-      id: 'cns2-reflect', unit: 'conic_std', scene: 2, dur: 39700, voiceAt: 0.2,
+      id: 'cns2-reflect', unit: 'conic_std', scene: 2, dur: 35310, voiceAt: 0.2,
       speech: '楕円には、もう一つおどろく性質があります。片方の焦点から出た音や光は、楕円の壁のどこに当たって跳ね返っても、かならず「もう一方の焦点」へ一斉に集まるんです。この性質を使ったドーム状の部屋では、片側で小さくささやいた声が、遠く離れた反対側の焦点にはっきり聞こえます。医療の世界でも、体の外側の焦点から弱い衝撃波を出し、体内のもう一方の焦点にある結石だけに力を集めて、メスを使わずに石を砕く治療に使われているんです。',
       enter: function () { cns2Enter(2); },
       tick: function (p, ms) { cns2Tick(2, ms, p); }
     },
     /* ---- Scene 3：放物線 — 光を1点に「集める」＆まっすぐ「飛ばす」 ---- */
     {
-      id: 'cns3-dish', unit: 'conic_std', scene: 3, dur: 40000, voiceAt: 0.2,
+      id: 'cns3-dish', unit: 'conic_std', scene: 3, dur: 34601, voiceAt: 0.2,
       speech: 'では、楕円の二つの焦点のうち、片方をずーっと遠く、無限の彼方まで引っ張っていくとどうなるでしょう。楕円は端が閉まらなくなって、「放物線」に変身します。すると「片方の焦点から来た波がもう一方の焦点に集まる」というルールは、「遠くからまっすぐ平行に飛んできた波が、たった一つの焦点にぜんぶ集まる」というワザに変わります。これが、弱い宇宙の電波を集めるパラボラアンテナや、太陽光で水を沸かすソーラークッカーの仕組みです。',
       enter: function () { cns3Enter(0); },
       tick: function (p, ms) { cns3Tick(0, ms, p); }
     },
     {
-      id: 'cns3-light', unit: 'conic_std', scene: 3, dur: 30800, voiceAt: 0.2,
+      id: 'cns3-light', unit: 'conic_std', scene: 3, dur: 25910, voiceAt: 0.2,
       speech: 'そして光や電波は、来た道をそのまま逆向きにたどれます。つまり、放物線のお皿の「焦点」に小さな電球を置くと、四方八方に飛び出した光が鏡で跳ね返って、ぜんぶ同じ向きにそろった真っすぐなビームになって飛び出します。暗い夜道を遠くまで照らす車のヘッドライトや懐中電灯の中をのぞくと、ちゃんと放物線の反射鏡が使われているんですよ。',
       enter: function () { cns3Enter(1); },
       tick: function (p, ms) { cns3Tick(1, ms, p); }
     },
     /* ---- Scene 4：双曲線 — 「距離の差」から見えない発信源を探す ---- */
     {
-      id: 'cns4-diff', unit: 'conic_std', scene: 4, dur: 45400, voiceAt: 0.2,
+      id: 'cns4-diff', unit: 'conic_std', scene: 4, dur: 38270, voiceAt: 0.2,
       speech: '最後は「双曲線」です。楕円が「二つの焦点からの距離の合計が同じ」だったのに対し、双曲線は「二つの焦点からの距離の『差』がずっと同じ」点の集まりです。これがなぜ役立つのか、雷を例に見てみましょう。雷がピカッと光ったあと、A さんの町より B さんの町に音がちょうど一秒遅れて届いたとします。音は一秒でおよそ三百四十メートル進むので、雷は「A さんより B さんの方が三百四十メートル遠い場所」に落ちたはずです。そんな点をつなぐと、きれいな双曲線が一本浮かび上がります。',
       enter: function () { cns4Enter(0); },
       tick: function (p, ms) { cns4Tick(0, ms, p); }
@@ -72228,14 +72367,14 @@ body.is-unit-select .controls{
       tick: function (p, ms) { cns4Tick(1, ms, p); }
     },
     {
-      id: 'cns4-locate', unit: 'conic_std', scene: 4, dur: 26700, voiceAt: 0.2,
+      id: 'cns4-locate', unit: 'conic_std', scene: 4, dur: 22250, voiceAt: 0.2,
       speech: '観測点が二つだけだと、「この双曲線のどこか」までは絞れても、まだ一点には決まりません。そこで三つ目の観測点 C を足して、もう一本の双曲線を重ねます。すると二つの双曲線がピタッと一点で交わり、目に見えない雷や、海で助けを呼ぶ遭難船の居場所がピンポイントで突き止められるんです。',
       enter: function () { cns4Enter(2); },
       tick: function (p, ms) { cns4Tick(2, ms, p); }
     },
     /* ---- Scene 5：まとめ ---- */
     {
-      id: 'cns5-wrap', unit: 'conic_std', scene: 5, dur: 39100, voiceAt: 0.2,
+      id: 'cns5-wrap', unit: 'conic_std', scene: 5, dur: 36620, voiceAt: 0.2,
       speech: '円錐を切る角度を変えるだけで生まれた三つの兄弟。距離の合計が同じ「楕円」は惑星の道や波の集中に。片方の焦点を無限に遠くした「放物線」はアンテナやライトに。そして距離の差が同じ「双曲線」は雷や船の位置特定に。さらに巨大な天体望遠鏡では、大きな放物面の鏡で集めた星の光を、手前の小さな双曲面の鏡で折り返す合わせ技まで使われています。たった一つの立体の切り口が、私たちの暮らしと宇宙をつないでいるんです。',
       enter: function () { cns5Enter(0); },
       tick: function (p, ms) { cns5Tick(0, ms, p); }
@@ -72549,16 +72688,6 @@ body.is-unit-select .controls{
   /* ================================================================== */
   /* Scene 1：複素数ってざっくり何？（伸び縮み＋回転のかけ算）            */
   /* ================================================================== */
-  function cs1Enter(step) {
-    csEnter(1);
-    cs1Reset();
-    S.cxs1Step = step;
-    S.cxs1P = 0;
-  }
-  function cs1Tick(step, ms) {
-    S.cxs1Step = step;
-    S.cxs1P = clamp(ms / CS1_DUR[step], 0, 1);
-  }
   function csPlaneBox() {
     var narrow = W < 620;
     var bottom = H - Math.max(sliderReserve(), 0) - H * 0.09;
@@ -72682,9 +72811,10 @@ body.is-unit-select .controls{
     S.cxs1Step = step;
     S.cxs1P = 0;
   }
-  function cs1Tick(step, ms) {
+  /* 実音声 p 優先（無ければ ms から推定） */
+  function cs1Tick(step, ms, p) {
     S.cxs1Step = step;
-    S.cxs1P = clamp(ms / CS1_DUR[step], 0, 1);
+    S.cxs1P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (CS1_DUR[step] || 20000), 0, 1);
   }
 
   function cs1Draw(a) {
@@ -72730,9 +72860,10 @@ body.is-unit-select .controls{
     }
 
     if (step === 1) {
-      /* ---- cxs1-neg：数直線と ×(-1) の半回転 ---- */
+      /* ---- cxs1-neg：数直線と ×(-1) の半回転（実発話に同期） ---- */
+      /* 帯「×(−1)＝180°半回転」は180°解釈の発話（p≈0.62〜0.78）に合わせる */
       csHeading('× (−1) を見直してみよう', a, narrow ? H * 0.08 : null);
-      csTopStrip(['× (−1) ＝ 180° 半回転'], a * csCue(p, 0.15, 0.32), narrow ? H * 0.19 : H * 0.145);
+      csTopStrip(['× (−1) ＝ 180° 半回転'], a * csCue(p, 0.62, 0.78), narrow ? H * 0.19 : H * 0.145);
       var ny = H * (narrow ? 0.56 : 0.50);
       var nx0 = W * (narrow ? 0.09 : 0.13), nx1 = W * (narrow ? 0.91 : 0.87);
       var unit = (nx1 - nx0) / 5; /* -2.5 .. +2.5 */
@@ -72753,7 +72884,8 @@ body.is-unit-select .controls{
       text('0', ox + as * 0.2, ny - as * 2.1, {
         size: as, color: C.light, alpha: a * 0.9, maxWidth: unit * 0.8
       });
-      var rot1 = csCue(p, 0.18, 0.58), rot2 = csCue(p, 0.66, 0.95);
+      /* 1回目（+1→−1）は p≈0.18〜0.42、2回目（−1→+1）は「もう一度掛けると戻る」発話（p≈0.46〜0.64） */
+      var rot1 = csCue(p, 0.18, 0.42), rot2 = csCue(p, 0.46, 0.64);
       var totalAng = rot1 * Math.PI + rot2 * Math.PI;
       var ang = totalAng % CS_TAU;
       var tipx = ox + Math.cos(ang) * unit, tipy = ny - Math.sin(ang) * unit;
@@ -72761,20 +72893,22 @@ body.is-unit-select .controls{
       lineWithArrow(ox, ny, tipx, tipy, C.verm, Math.max(1.9, 2.3 * fx()), a);
       csDot(ox, ny, Math.max(2.2, 2.8 * fx()), C.ink, a);
       csDot(tipx, tipy, Math.max(2.6, 3.2 * fx()), C.verm, a);
-      if (rot2 > 0.05) {
+      if (rot1 > 0.85) {
         text('−1', ox - unit, ny - as * 2.1, {
           size: val, weight: 700, color: C.verm,
-          alpha: a * clamp(rot1, 0, 1), maxWidth: unit
+          alpha: a * clamp((rot1 - 0.85) / 0.15, 0, 1), maxWidth: unit
         });
       }
-      csCaption(['もう一度掛けると +1 へ戻る'], a * csCue(p, 0.7, 0.9));
+      /* キャプションは2回目の回転発話（p≈0.48〜0.64）に合わせる */
+      csCaption(['もう一度掛けると +1 へ戻る'], a * csCue(p, 0.48, 0.64));
       return;
     }
 
     if (step === 2) {
-      /* ---- cxs1-rot90：90°回転を2回で −1 ---- */
+      /* ---- cxs1-rot90：90°回転を2回で −1（実発話に同期） ---- */
+      /* TopStrip「虚数i＝90°くるっと回す数」は虚数i定義の発話（p≈0.74〜0.88） */
       csHeading('かけると 90° 回転する数', a, narrow ? H * 0.08 : null);
-      csTopStrip(['虚数 i ＝「90° くるっと回す数」'], a * csCue(p, 0.06, 0.2), narrow ? H * 0.19 : H * 0.145);
+      csTopStrip(['虚数 i ＝「90° くるっと回す数」'], a * csCue(p, 0.74, 0.88), narrow ? H * 0.19 : H * 0.145);
       var lim = csBotLimit() - (narrow ? val * 4.4 : val * 4.2);
       var bw2 = narrow ? W * 0.86 : W * 0.44;
       var by2 = narrow ? H * 0.28 : H * 0.25;
@@ -72783,7 +72917,8 @@ body.is-unit-select .controls{
         W / 2 - bw2 / 2, by2, bw2, bh2);
       csAxes(P2, a, { seed: 1950 });
       csTicks(P2, [{ v: -1, label: '−1' }, { v: 1, label: '+1' }], a);
-      var r1 = csCue(p, 0.12, 0.42), r2 = csCue(p, 0.55, 0.85);
+      /* 1回目回転は p≈0.28〜0.46、2回目回転は p≈0.48〜0.64 */
+      var r1 = csCue(p, 0.28, 0.46), r2 = csCue(p, 0.48, 0.64);
       var r1c = clamp(r1, 0, 1), r2c = clamp(r2, 0, 1);
       var ang2 = (r1c * 90 + r2c * 90) * CS_DEG;
       var tip2x = P2.X(Math.cos(ang2)), tip2y = P2.Y(Math.sin(ang2));
@@ -72799,13 +72934,14 @@ body.is-unit-select .controls{
         });
       }
       var fy = lim + val * 0.9;
+      /* 1回目の着地後に「1×i=i」、結論発話（p≈0.58〜0.72）に「i×i=−1」 */
       text('1 × i = i （90° 回転）', W / 2, fy, {
         size: val, weight: 700,
-        alpha: a * csCue(p, 0.38, 0.55), maxWidth: W * 0.94
+        alpha: a * csCue(p, 0.44, 0.58), maxWidth: W * 0.94
       });
       text('i × i = −1 （90° → さらに 90° ＝ −1！）', W / 2, fy + val * 1.85, {
         size: val, weight: 700, color: C.verm,
-        alpha: a * csCue(p, 0.78, 0.95), maxWidth: W * 0.94
+        alpha: a * csCue(p, 0.58, 0.72), maxWidth: W * 0.94
       });
       return;
     }
@@ -72872,9 +73008,10 @@ body.is-unit-select .controls{
     S.cxs2P = 0;
     if (step === 1) S.cxsr = 60;
   }
-  function cs2Tick(step, ms) {
+  /* 実音声 p 優先（無ければ ms から推定） */
+  function cs2Tick(step, ms, p) {
     S.cxs2Step = step;
-    S.cxs2P = clamp(ms / CS2_DUR[step], 0, 1);
+    S.cxs2P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (CS2_DUR[step] || 20000), 0, 1);
   }
   function cs2Rot(z, deg) {
     var r = deg * CS_DEG, c = Math.cos(r), s = Math.sin(r);
@@ -72912,8 +73049,11 @@ body.is-unit-select .controls{
         csBadge(W * 0.745, badgeCyN, W * 0.46, bhN,
           '長さ ＝ 伸ばしたり縮めたり', C.verm, a * csCue(p, 0.1, 0.24));
       }
-      var degL = 30 * csCue(p, 0.18, 0.55);
-      var degR = 30 * csCue(p, 0.5, 0.85);
+      /* 長さ1の例は p≈0.44〜0.70、長さ2の例・結論ラベルは p≈0.72〜0.92 */
+      var degL = 30 * csCue(p, 0.44, 0.7);
+      var degR = 30 * csCue(p, 0.72, 0.92);
+      /* パネルも発話に合わせて段階出現させる（右パネルの先行を解消） */
+      var panelCues = [csCue(p, 0.42, 0.56), csCue(p, 0.7, 0.82)];
       var bot = csBotLimit() - val * 1.7;
       var topY = narrow ? badgeCyN + Math.min(bh, 30) / 2 + 8 : H * 0.245;
       var boxes = [];
@@ -72932,19 +73072,20 @@ body.is-unit-select .controls{
       var bi;
       for (bi = 0; bi < 2; bi++) {
         var bx = boxes[bi], cf = cfgs[bi];
+        var pa = a * panelCues[bi];
         var PP = csBox(-cf.range, cf.range, -cf.range, cf.range, bx.x, bx.y, bx.w, bx.h);
-        csAxes(PP, a, { seed: 2010 + bi * 7, xLabel: '', yLabel: '' });
-        csShape(PP, CS_FLAG_PTS, cf.grayLen, 0, C.light, a * 0.45, { seed: 2020 + bi });
-        csShape(PP, CS_FLAG_PTS, cf.len, cf.deg, cf.color, a, { seed: 2030 + bi });
+        csAxes(PP, pa, { seed: 2010 + bi * 7, xLabel: '', yLabel: '' });
+        csShape(PP, CS_FLAG_PTS, cf.grayLen, 0, C.light, pa * 0.45, { seed: 2020 + bi });
+        csShape(PP, CS_FLAG_PTS, cf.len, cf.deg, cf.color, pa, { seed: 2030 + bi });
         csArc(PP.X(0), PP.Y(0), PP.s * 0.62, 0, -cf.deg * CS_DEG,
-          cf.color, a * 0.85, Math.max(1.3, 1.6 * fx()));
+          cf.color, pa * 0.85, Math.max(1.3, 1.6 * fx()));
         var ly = bx.y + bx.h + val * 1.15;
         text(cf.lab, bx.x + bx.w / 2, ly, {
-          size: val, weight: 700, color: cf.color, alpha: a, maxWidth: bx.w * 0.96
+          size: val, weight: 700, color: cf.color, alpha: pa, maxWidth: bx.w * 0.96
         });
         if (!narrow) {
           text(cf.sub, bx.x + bx.w / 2, ly + val * 1.55, {
-            size: note, alpha: a * 0.95, maxWidth: bx.w * 0.96
+            size: note, alpha: pa * 0.95, maxWidth: bx.w * 0.96
           });
         }
       }
@@ -73040,9 +73181,10 @@ body.is-unit-select .controls{
     S.cxs3Step = step;
     S.cxs3P = 0;
   }
-  function cs3Tick(step, ms) {
+  /* 実音声 p 優先（無ければ ms から推定） */
+  function cs3Tick(step, ms, p) {
     S.cxs3Step = step;
-    S.cxs3P = clamp(ms / CS3_DUR[step], 0, 1);
+    S.cxs3P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (CS3_DUR[step] || 20000), 0, 1);
   }
   /* 回る矢印＋波グラフの共通ジオメトリ */
   function cs3Geo2() {
@@ -73181,7 +73323,8 @@ body.is-unit-select .controls{
       size: as, weight: 700, color: C.verm, align: 'left',
       alpha: a * focusA, maxWidth: g.gw * 0.45
     });
-    var capA = csCue(p, 0.12, 0.3), capB = csCue(p, 0.62, 0.85);
+    /* 「波のままでは計算が大変」の発話（p≈0.21〜0.38）に合わせる。結論側は維持 */
+    var capA = csCue(p, 0.21, 0.38), capB = csCue(p, 0.62, 0.85);
     if (capA > 0.02 && capB < 0.5) {
       text('波のまま計算するのは大変…', W / 2, gy1 + as * 3.4, {
         size: val, color: C.light, alpha: a * capA * (1 - capB),
@@ -73206,9 +73349,10 @@ body.is-unit-select .controls{
     S.cxs4P = 0;
     if (step === 2) S.cxsl = 1.12;
   }
-  function cs4Tick(step, ms) {
+  /* 実音声 p 優先（無ければ ms から推定） */
+  function cs4Tick(step, ms, p) {
     S.cxs4Step = step;
-    S.cxs4P = clamp(ms / CS4_DUR[step], 0, 1);
+    S.cxs4P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (CS4_DUR[step] || 20000), 0, 1);
   }
   /* 渦巻き点列（n 回掛け） */
   function csSpiralPts(rVal, degStep, nMax, maxR) {
@@ -73286,25 +73430,30 @@ body.is-unit-select .controls{
       var cw = narrow ? W * 0.205 : W * 0.19;
       var totalW = cw * 4 + W * 0.055 * 3;
       var cx0 = W / 2 - totalW / 2;
-      var hi = clamp(Math.round(p * 3), 0, 3);
+      /* 未来カードは発話に合わせて段階出現（1秒後 p≈0.66／2秒後 p≈0.76／3秒後 p≈0.86） */
+      var cardCues = [1, csCue(p, 0.66, 0.73), csCue(p, 0.76, 0.83), csCue(p, 0.86, 0.93)];
+      var hi = (p >= 0.86) ? 3 : (p >= 0.76 ? 2 : (p >= 0.66 ? 1 : 0));
       var ci;
       for (ci = 0; ci < 4; ci++) {
         var ccx = cx0 + ci * (cw + W * 0.055);
-        var on = ci === hi;
-        csFillRR(ccx, cardY, cw, cardH, 8, on ? C.indigo : C.paper, a,
+        var cardA = a * cardCues[ci];
+        var on = (ci === hi) && (cardCues[ci] > 0.02);
+        csFillRR(ccx, cardY, cw, cardH, 8, on ? C.indigo : C.paper, cardA,
           on ? null : C.indigo);
         text(names[ci], ccx + cw / 2, cardY + cardH / 2, {
           size: note, weight: 700, color: on ? '#FBF9F2' : C.ink,
-          alpha: a, maxWidth: cw * 0.92
+          alpha: cardA, maxWidth: cw * 0.92
         });
         if (ci < 3) {
+          /* 矢印と「×複素数」ラベルは次のカード出現に合わせる */
+          var arrowA = a * cardCues[ci + 1];
           var ax0 = ccx + cw + 2, ax1 = ccx + cw + W * 0.055 - 2;
           var ay2 = cardY + cardH / 2;
           lineWithArrow(ax0, ay2, ax1, ay2, C.verm,
-            Math.max(1.5, 1.9 * fx()), a);
+            Math.max(1.5, 1.9 * fx()), arrowA);
           text(narrow ? '× 複素数' : (ci === 0 ? '× 機体の複素数' : '× 同じ複素数'),
             (ax0 + ax1) / 2, cardY - (narrow ? as * 1.5 : as * 1.8), {
-              size: as, weight: 700, color: C.verm, alpha: a,
+              size: as, weight: 700, color: C.verm, alpha: arrowA,
               maxWidth: Math.max(64, W * 0.16)
             });
         }
@@ -73340,21 +73489,39 @@ body.is-unit-select .controls{
       ctx.globalAlpha = a * 0.16; ctx.fillStyle = CS_GREEN;
       ctx.beginPath(); ctx.arc(PC.X(0), PC.Y(0), PC.s, 0, CS_TAU); ctx.fill();
       ctx.restore();
+      /* p段階演出：導入（p<0.26）は安全円と軸・基本枠のみ。
+         安全S3（p≈0.26〜0.55）で内側の渦巻き、危険S4（p≈0.55〜0.80）で外側の渦巻き、
+         結論S5（p≈0.80〜0.95）で安全円ハイライト＋結論文を出す */
+      var safeP = csCue(p, 0.26, 0.55), dangerP = csCue(p, 0.55, 0.8);
+      var conclP = csCue(p, 0.8, 0.95);
+      var miniCues = [csCue(p, 0.32, 0.48), csCue(p, 0.6, 0.76)];
       csAxes(PC, a, { seed: 2080, xLabel: '', yLabel: '' });
       csCircleStroke(PC.X(0), PC.Y(0), PC.s, CS_GREEN, a,
-        Math.max(2, 2.6 * fx()));
-      csSeg(csSpiralPts(0.8, 45, 7).map(function (z) { return [PC.X(z[0]), PC.Y(z[1])]; }),
-        CS_GREEN, a * 0.9, Math.max(1.5, 1.9 * fx()), 2081);
-      csSeg(csSpiralPts(1.2, 45, 4, 1.62).map(function (z) { return [PC.X(z[0]), PC.Y(z[1])]; }),
-        C.verm, a * 0.9, Math.max(1.5, 1.9 * fx()), 2082);
+        Math.max(2, 2.6 * fx()) * (1 + conclP * 0.7));
+      if (conclP > 0.01) {
+        csCircleStroke(PC.X(0), PC.Y(0), PC.s * 1.05, CS_GREEN, a * conclP * 0.85,
+          Math.max(1.5, 1.8 * fx()));
+      }
+      /* 内側渦巻き（収束）は安全の発話に合わせて順に描く */
+      var safePtsAll = csSpiralPts(0.8, 45, 7).map(function (z) { return [PC.X(z[0]), PC.Y(z[1])]; });
+      if (safeP > 0.01) {
+        var safeN = Math.min(safePtsAll.length, Math.max(2, Math.round(1 + safeP * (safePtsAll.length - 1))));
+        csSeg(safePtsAll.slice(0, safeN), CS_GREEN, a * 0.9, Math.max(1.5, 1.9 * fx()), 2081);
+      }
+      /* 外側渦巻き（発散）は危険の発話に合わせて順に描く */
+      var dangerPtsAll = csSpiralPts(1.2, 45, 4, 1.62).map(function (z) { return [PC.X(z[0]), PC.Y(z[1])]; });
+      if (dangerP > 0.01) {
+        var dangerN = Math.min(dangerPtsAll.length, Math.max(2, Math.round(1 + dangerP * (dangerPtsAll.length - 1))));
+        csSeg(dangerPtsAll.slice(0, dangerN), C.verm, a * 0.9, Math.max(1.5, 1.9 * fx()), 2082);
+      }
       if (!narrow) {
         /* 注記欄を広げ、軸サイズのまま横圧縮せずに収める */
         text('安全ゾーン：揺れが縮む', PC.X(0), PC.Y(0.52), {
-          size: as, weight: 700, color: CS_GREEN, alpha: a,
+          size: as, weight: 700, color: CS_GREEN, alpha: a * safeP,
           maxWidth: PC.s * 2.6
         });
         text('危険ゾーン：揺れが暴走！', PC.X(PC.xmax) - as * 0.4, PC.Y(PC.ymax) + as * 1.2, {
-          size: as, weight: 700, color: C.verm, align: 'right', alpha: a,
+          size: as, weight: 700, color: C.verm, align: 'right', alpha: a * dangerP,
           maxWidth: PC.s * 2.6
         });
         text('長さ ＝ 1 の円', PC.X(0), PC.Y(-1) + as * 1.8, {
@@ -73369,12 +73536,12 @@ body.is-unit-select .controls{
         });
         text('安全ゾーン：縮む', centerBox.x + centerBox.w / 2,
           centerBox.y + centerBox.h + as * 1.7, {
-            size: as, weight: 700, color: CS_GREEN, alpha: a,
+            size: as, weight: 700, color: CS_GREEN, alpha: a * safeP,
             maxWidth: centerBox.w * 0.98
           });
         text('危険ゾーン：暴走！', centerBox.x + centerBox.w / 2,
           centerBox.y + centerBox.h + as * 1.7 + val * 1.5, {
-            size: as, weight: 700, color: C.verm, alpha: a,
+            size: as, weight: 700, color: C.verm, alpha: a * dangerP,
             maxWidth: centerBox.w * 0.98
           });
       }
@@ -73386,28 +73553,44 @@ body.is-unit-select .controls{
       var mi;
       for (mi = 0; mi < 2; mi++) {
         var mb = minis[mi].box, mm = minis[mi];
+        /* 左ミニ比較は安全S3、右ミニ比較は危険S4に合わせて出現させる */
+        var miniA = a * miniCues[mi];
         /* 虚軸ラベル「虚」と重ならないよう、長さラベルをミニ図の上へ分離する */
         text(mm.lab, mb.x + mb.w / 2, mb.y - as * 2.2, {
-          size: val, weight: 700, color: mm.color, alpha: a, maxWidth: mb.w * 0.95
+          size: val, weight: 700, color: mm.color, alpha: miniA, maxWidth: mb.w * 0.95
         });
         var spH = mb.h * (narrow ? 0.52 : 0.58);
         var PM = csBox(-mm.range, mm.range, -mm.range, mm.range, mb.x, mb.y, mb.w, spH);
-        csAxes(PM, a, { seed: 2090 + mi * 5, xLabel: '', yLabel: '' });
+        csAxes(PM, miniA, { seed: 2090 + mi * 5, xLabel: '', yLabel: '' });
         var nMax = mm.r < 1 ? 10 : 7;
-        var spts = csSpiralPts(mm.r, 45, nMax).map(function (z) {
+        var sptsAll = csSpiralPts(mm.r, 45, nMax).map(function (z) {
           return [PM.X(z[0]), PM.Y(z[1])];
         });
-        csSeg(spts, mm.color, a, Math.max(1.6, 2 * fx()), 2095 + mi);
+        /* ミニ渦巻きも出現に合わせて順に描く */
+        var spts = [];
+        if (miniCues[mi] > 0.01) {
+          var sn = Math.min(sptsAll.length, Math.max(2, Math.round(1 + miniCues[mi] * (sptsAll.length - 1))));
+          spts = sptsAll.slice(0, sn);
+        }
+        csSeg(spts, mm.color, miniA, Math.max(1.6, 2 * fx()), 2095 + mi);
         var pi2;
         for (pi2 = 0; pi2 < spts.length; pi2++) {
-          csDot(spts[pi2][0], spts[pi2][1], Math.max(1.8, 2.3 * fx()), mm.color, a);
+          csDot(spts[pi2][0], spts[pi2][1], Math.max(1.8, 2.3 * fx()), mm.color, miniA);
         }
         var wbox = { x: mb.x + mb.w * 0.04, y: mb.y + spH + as * 1.2,
           w: mb.w * 0.92, h: Math.max(26, mb.h * (narrow ? 0.22 : 0.26)) };
-        csShakeWave(wbox, mm.r, 45, mm.color, a, 2100 + mi * 10, nMax);
+        csShakeWave(wbox, mm.r, 45, mm.color, miniA, 2100 + mi * 10, nMax);
         text(mm.cap, mb.x + mb.w / 2, wbox.y + wbox.h + as * 1.5, {
-          size: as, weight: 700, color: mm.color, alpha: a, maxWidth: mb.w * 0.96
+          size: as, weight: 700, color: mm.color, alpha: miniA, maxWidth: mb.w * 0.96
         });
+      }
+      /* 結論S5：安全円ハイライトに合わせて結論キャプションを出す */
+      if (conclP > 0.01) {
+        text('必ず円の内側に設計する', centerBox.x + centerBox.w / 2,
+          centerBox.y - as * 1.3, {
+            size: val, weight: 700, color: CS_GREEN, alpha: a * conclP,
+            maxWidth: narrow ? Math.max(centerBox.w * 1.8, 190) : centerBox.w * 1.5
+          });
       }
       return;
     }
@@ -73489,9 +73672,10 @@ body.is-unit-select .controls{
     S.cxs5Step = step;
     S.cxs5P = 0;
   }
-  function cs5Tick(step, ms) {
+  /* 実音声 p 優先（無ければ ms から推定） */
+  function cs5Tick(step, ms, p) {
     S.cxs5Step = step;
-    S.cxs5P = clamp(ms / CS5_DUR[step], 0, 1);
+    S.cxs5P = (p != null && isFinite(p)) ? clamp(p, 0, 1) : clamp(ms / (CS5_DUR[step] || 20000), 0, 1);
   }
 
   function cs5Draw(a) {
@@ -73692,75 +73876,75 @@ body.is-unit-select .controls{
       id: 'cxs1-hook', unit: 'complex_std', scene: 1, dur: 37980, voiceAt: 0.25,
       speech: '同じ数を二回かけると、答えはプラスになるのが算数の常識ですよね。二かける二は四。マイナス二かけるマイナス二も、やっぱりプラスの四です。ところが数学の世界には、「二回かけるとマイナス一になる数」が登場します。「そんな数、現実には存在しないじゃん！」と思いますよね。なのに実は、スマホの電波も、ゲームの回転も、ドローンが風で落ちずに飛ぶ仕組みも、ぜんぶこの不思議な数に支えられているんです。いったいどういうことなのか、その正体をほどいてみましょう。',
       enter: function () { cs1Enter(0); },
-      tick: function (p2, ms) { cs1Tick(0, ms); }
+      tick: function (p, ms) { cs1Tick(0, ms, p); }
     },
     {
       id: 'cxs1-neg', unit: 'complex_std', scene: 1, dur: 32456, voiceAt: 0.25,
       speech: 'まずはふつうの数を、横に一本の線の上へ並べてみましょう。真ん中がゼロ、右がプラス、左がマイナスです。ここで、「一」に「マイナス一」を掛けると、答えは反対側の「マイナス一」。もう一度「マイナス一」を掛けると、元の「一」へ戻ります。これを動きとして見てみると、「マイナス一を掛ける」というのは、ゼロを中心にくるっと百八十度、ちょうど半回転させる操作になっているんです。',
       enter: function () { cs1Enter(1); },
-      tick: function (p2, ms) { cs1Tick(1, ms); }
+      tick: function (p, ms) { cs1Tick(1, ms, p); }
     },
     {
       id: 'cxs1-rot90', unit: 'complex_std', scene: 1, dur: 41280, voiceAt: 0.25,
       speech: 'ここで発想をくるっと変えてみましょう。マイナス一をかけると百八十度回転でしたよね。では、かけると九十度だけ回転する数を考えてみるんです。右向きの「一」を九十度上へ回せば、線の外の上向きへ飛び出す。さらにもう一回九十度回せば、ぴったり左向きの「マイナス一」に着地します。つまり、九十度回転する数こそが、二回かけるとマイナス一になる数なんです。二回かけてマイナス一になる「虚数 i 」は、怪しいオバケの数ではなく、「九十度くるっと回す数」だったんです。',
       enter: function () { cs1Enter(2); },
-      tick: function (p2, ms) { cs1Tick(2, ms); }
+      tick: function (p, ms) { cs1Tick(2, ms, p); }
     },
     {
       id: 'cxs1-plane', unit: 'complex_std', scene: 1, dur: 22890, voiceAt: 0.25,
       speech: '横の線だけだったふつうの数に、縦の方向、つまり「九十度回した方向」が加わったことで、数の世界は一本の線から「二次元の地図」へと一気に広がりました。たとえば「右に三、上に二」の場所を、まとめてたった一つの数として表す。これが「複素数」の正体です。',
       enter: function () { cs1Enter(3); },
-      tick: function (p2, ms) { cs1Tick(3, ms); }
+      tick: function (p, ms) { cs1Tick(3, ms, p); }
     },
     {
       id: 'cxs2-mul', unit: 'complex_std', scene: 2, dur: 47670, voiceAt: 0.25,
       speech: '数を地図の上の「矢印」として見られるようになると、かけ算にとんでもない特技が生まれます。i は掛けたら九十度回転する数でしたね。このように、複素数を掛けると、矢印を望む角度だけ回転させたり、あるいは、伸ばしたり縮めたりすることもできるようになります。たとえば、「長さが一、角度が三十度」の複素数を、図形のすべての点に一回掛けるだけで、大きさは変えずに図形ぜんたいをぴったり三十度くるっと回せます。もし「長さ二、角度三十度」の複素数を掛ければ、二倍に拡大しながら三十度回す、という二つの操作もたった一回のかけ算で終わってしまうんです。',
       enter: function () { cs2Enter(0); },
-      tick: function (p2, ms) { cs2Tick(0, ms); }
+      tick: function (p, ms) { cs2Tick(0, ms, p); }
     },
     {
       id: 'cxs2-play', unit: 'complex_std', scene: 2, dur: 14280, voiceAt: 0.25,
       interactive: true, interactiveKind: 'cxs_r',
       speech: '掛ける複素数の角度をスライダーで動かして、かけ算たった一回で図形が形を崩さずなめらかに回る様子と、九十度・百八十度でどう動くか確かめてみましょう。',
       enter: function () { cs2Enter(1); },
-      tick: function (p2, ms) { cs2Tick(1, ms); }
+      tick: function (p, ms) { cs2Tick(1, ms, p); }
     },
     {
       id: 'cxs3-wave', unit: 'complex_std', scene: 3, dur: 24040, voiceAt: 0.25,
       speech: '回転がかけ算ひとつで表せるようになると、次にすごい威力を発揮するのが「電気や電波の波」の世界です。コンセントの電気や Wi-Fi の電波は、プラスとマイナスを行ったり来たりする波ですが、じつはこれ、地図の上をぐるぐる回る複素数の矢印を、横から見たときの影とまったく同じ動きなんです。',
       enter: function () { cs3Enter(0); },
-      tick: function (p2, ms) { cs3Tick(0, ms); }
+      tick: function (p, ms) { cs3Tick(0, ms, p); }
     },
     {
       id: 'cxs3-shift', unit: 'complex_std', scene: 3, dur: 36540, voiceAt: 0.25,
       speech: '電気回路やスマホの通信では、何本もの波が少しずつタイミングをずらしながら重なり合います。波のグラフのまま「二つの波を合わせたらどうなるか」を計算しようとすると、山と谷の位置がずれていてとても面倒です。ところが、波を「回る矢印」、つまり複素数に言い換えてしまえば、タイミングのズレはただの「矢印どうしの角度の差」に変わります。だから電気やスマホの設計では、世界中のエンジニアが波を複素数に直して計算しているんです。',
       enter: function () { cs3Enter(1); },
-      tick: function (p2, ms) { cs3Tick(1, ms); }
+      tick: function (p, ms) { cs3Tick(1, ms, p); }
     },
     {
       id: 'cxs4-repeat', unit: 'complex_std', scene: 4, dur: 42210, voiceAt: 0.25,
       speech: 'もう一つ、複素数が命を守るほど大活躍しているのが、飛行機やドローン、ロボットの「揺れを止める」設計です。風でドローンがゆらゆら揺れたとき、行ったり来たりする揺れは回る矢印で表せます。そして一秒たつごとに「矢印が少し回って、揺れの幅が何倍になるか」――これってまさに、さっき見た「回転と伸び縮み」そのものですよね。だから今の揺れに、機体のクセを表す「ある一つの複素数」を一回掛けると一秒後、もう一回掛けると二秒後、三秒後と、未来の揺れがぜんぶ計算できるんです。',
       enter: function () { cs4Enter(0); },
-      tick: function (p2, ms) { cs4Tick(0, ms); }
+      tick: function (p, ms) { cs4Tick(0, ms, p); }
     },
     {
       id: 'cxs4-circle', unit: 'complex_std', scene: 4, dur: 56015, voiceAt: 0.25,
       speech: 'ここで、さっき見た複素数のかけ算の特技を思い出してみましょう。複素数を掛けると、「矢印がぐるっと回転しながら、長さのぶんだけ伸び縮みする」でしたよね。もし掛ける複素数の長さが「一より小さい」、たとえば〇・八なら、掛けるたびに〇・八、〇・六四、〇・五一と矢印は回りながらどんどん縮み、揺れはすぐピタッと止まります。逆に長さが「一より大きい」、たとえば一・二なら、掛けるたびに一・二、一・四四、一・七三と矢印が外へ広がり、揺れが暴走して墜落してしまうんです。だからエンジニアは、機体のクセを表す複素数が「必ず半径一の安全な円の内側におさまる」ように設計するんです。',
       enter: function () { cs4Enter(1); },
-      tick: function (p2, ms) { cs4Tick(1, ms); }
+      tick: function (p, ms) { cs4Tick(1, ms, p); }
     },
     {
       id: 'cxs4-play', unit: 'complex_std', scene: 4, dur: 10640, voiceAt: 0.25,
       interactive: true, interactiveKind: 'cxs_len',
       speech: '掛ける複素数の「長さ」を動かして、半径一の円の内側と外側で、ドローンの揺れがどう劇的に変わるか確かめてみましょう。',
       enter: function () { cs4Enter(2); },
-      tick: function (p2, ms) { cs4Tick(2, ms); }
+      tick: function (p, ms) { cs4Tick(2, ms, p); }
     },
     {
       id: 'cxs5-wrap', unit: 'complex_std', scene: 5, dur: 33060, voiceAt: 0.25,
       speech: '「二乗するとマイナス一になる、現実には存在しない数」と聞くと、どこか怪しく感じてしまう虚数と複素数。でもその正体は、数の世界を線から地図へ広げ、「伸び縮み」と「回転」をたった一回のかけ算にまとめた、とびきり実用的な道具でした。ゲームの図形を滑らかに回すことも、スマホの電波を操ることも、ドローンが風で落ちないように守ることも、ぜんぶこの「回転する数」が裏側で支えているんです。',
       enter: function () { cs5Enter(0); },
-      tick: function (p2, ms) { cs5Tick(0, ms); }
+      tick: function (p, ms) { cs5Tick(0, ms, p); }
     }
   ];
 
