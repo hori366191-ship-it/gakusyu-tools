@@ -12228,7 +12228,7 @@ body.is-unit-select .controls{
      厳密版データ自体は温存する（図鑑 exGlyph 等が参照するため）。 */
   var UNIFIED_STD_UNITS = {
     diff: true, integ: true, quad: true, trig: true, explog: true, seq: true,
-    prob: true, num: true, logic: true, geom: true, vec: true, conic: true,
+    prob: true, stat: true, num: true, logic: true, geom: true, vec: true, conic: true,
     complex: true, matnet: true
   };
   /* 刷新済みのため意図的に両モードを残す単元（極限・ネイピア数 e） */
@@ -61628,11 +61628,13 @@ body.is-unit-select .controls{
 
   // ==== units/std-10-stat.js ====
 /* ================================================================== */
-/* 単元10（標準版）「統計 — データから「本当の傾向」と「偶然」を見抜く道具」 */
-/*   src/units/std-10-stat.js                                          */
+/* 単元10（標準版）「統計 — 数字のうしろにある「本当」を見抜くメガネ」  */
+/*   src/units/std-10-stat.js（stat_std：order 9、女性ボイス）          */
+/*   ※冒頭表記の order:9 由来。ファイル名は std-10。                   */
 /*   厳密版 stat.js とは完全に分離したキー・状態・プロンプトを使う。      */
-/*   （key: stat_std / S.sts* / ステップID sts1-*〜sts5-* /             */
-/*     プロンプト sts_n・sts_hit / アルファ S.sts1A〜S.sts5A）            */
+/*   （key: stat_std / S.sts* / ステップID sts1-*〜sts4-* /             */
+/*     プロンプト sts_n・sts_hit / アルファ S.sts1A〜S.sts4A）          */
+/*   台本正本：docs/app14-scripts/10-統計.md（全4シーン・12ステップ）    */
 /*   build.mjs が template.html の IIFE 内（registerExternalUnit の位置） */
 /*   へ結合する独立した断片。外側とは registerExternalUnit だけでつながる。 */
 /* ================================================================== */
@@ -61640,34 +61642,35 @@ body.is-unit-select .controls{
   'use strict';
 
   var STS_TAU = Math.PI * 2;
+  var STS_RED = '#C0392B';
+  var STS_GREEN = '#1E7A4C';
+  var STS_BLUE = '#2B5B84';
+  var STS_P0 = 0.54;
 
   /* ------------------------------------------------------------------ */
   /* 音声の実測長（build 時に自動で埋まる。空なら dur だけで進行する）     */
   /* ------------------------------------------------------------------ */
   var STD_AUDIO_MS = {
     /*__AUTO_AUDIO_MS__*/
-    'sts1-def': 9700,
-    'sts1-why': 12120,
-    'sts1-bridge': 10550,
-    'sts2-mean': 13850,
-    'sts2-causal': 11510,
-    'sts2-spread': 21308,
-    'sts3-poll': 12890,
-    'sts3-ci': 13130,
-    'sts3-play': 8655,
-    'sts4-test': 23200,
-    'sts4-play': 8066,
-    'sts4-use': 15072,
-    'sts5-recap': 11320,
-    'sts5-close': 9600,
+    'sts1-hook': 30372,
+    'sts1-mean': 32868,
+    'sts1-spread': 29892,
+    'sts1-causal': 32868,
+    'sts2-poll': 32508,
+    'sts2-bias': 34890,
+    'sts2-ci': 34188,
+    'sts2-play': 13164,
+    'sts3-test': 32340,
+    'sts3-line': 41412,
+    'sts3-play': 13548,
+    'sts4-wrap': 28836,
   };
 
-  /* 各ステップの設計尺（tick の進み具合を ms から決める） */
-  var T1_DUR = [10000, 10000, 9000];
-  var T2_DUR = [10000, 9500, 11000];
-  var T3_DUR = [10000, 10000, 8000];
-  var T4_DUR = [12000, 8000, 10000];
-  var T5_DUR = [9500, 8000];
+  /* 各ステップの設計尺（台本の想定尺どおり） */
+  var S1_DUR = [24000, 25000, 22000, 25000];
+  var S2_DUR = [25000, 26000, 26000, 15000];
+  var S3_DUR = [25000, 29000, 15000];
+  var S4_DUR = [24000];
 
   /* ------------------------------------------------------------------ */
   /* 小道具（文字サイズは 1280 で 軸11px・数値14px・見出し16px を下限に）  */
@@ -61679,68 +61682,69 @@ body.is-unit-select .controls{
   function stsTitle() { return fsTitle(); }
   function stsLW() { return Math.max(1.3, 1.45 * fx()); }
   function stsCue(p, a, b) { return clamp((p - a) / ((b - a) || 1), 0, 1); }
-  function stsRight() { return W - (W < 620 ? 54 : 58); }
-  function stsFmt(v, n) { return v.toFixed(n == null ? 1 : n); }
-
+  /* 右端は全画面ボタン（右上）と再生ボタン（右下）を避ける */
+  function stsRight() {
+    var x = W - (stsNarrow() ? 56 : 66);
+    return (typeof qSafeRight === 'function') ? qSafeRight(x) : x;
+  }
   function stsReserve() {
-    return (typeof sliderReserve === 'function') ? Math.max(sliderReserve(), 0) : 0;
+    return (typeof sliderReserve === 'function') ? sliderReserve() : 0;
   }
+  function stsFmt(v, n) { return Number(v).toFixed(n == null ? 1 : n); }
 
-  /* 図の描画領域（体験中は下のスライダーぶんを空ける） */
-  function stsBox() {
-    var narrow = stsNarrow();
-    var rs = stsReserve();
-    var y1 = rs > 0 ? H - rs - H * 0.055 : H * 0.88;
-    return {
-      x0: W * (narrow ? 0.075 : 0.09),
-      x1: W * (narrow ? 0.925 : 0.93),
-      y0: H * (narrow ? 0.24 : 0.22),
-      y1: Math.min(H * 0.88, y1)
-    };
-  }
-
-  /* 点 */
-  function stsDot(x, y, r, color, a) {
-    if (a <= 0.01 || r <= 0.2) return;
-    ctx.save();
-    ctx.globalAlpha = a;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, Math.max(1.2, r), 0, STS_TAU);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  /* 角丸の箱（枠と塗り） */
-  function stsBoxShape(x, y, w, h, r, a, stroke, fill) {
-    if (a <= 0.01 || w <= 0.5 || h <= 0.5) return;
-    ctx.save();
-    ctx.globalAlpha = a;
-    roundRectPath(x, y, w, h, Math.min(r, Math.min(w, h) * 0.28));
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    if (stroke) {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = Math.max(1, 1.1 * fx());
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  /* 見出し（狭幅では「＝」の位置で2行に分ける） */
+  /* 見出し（std-09-prob の prsHeading と同等の自然改行）。
+     狭幅では中央付近の自然な区切り（、！＝ で の を は が 「 の前）で2行に分け、
+     行頭句読点・閉じ括弧を起こさない。戻り値は見出し下端 y。 */
   function stsHeading(txt, alpha, yTop) {
     var str = String(txt);
     var s = stsTitle();
-    var y = yTop == null ? H * 0.06 : yTop;
-    if (alpha <= 0.01) return y;
+    var y = yTop == null ? H * 0.045 : yTop;
+    if (alpha <= 0.01) return y + s * 1.45;
     var lines = [str], i;
-    if (W < 620 && str.length > 15) {
-      var ix = str.indexOf('＝');
-      if (ix > 0 && ix < str.length - 1) {
-        lines = [str.slice(0, ix + 1).trim(), str.slice(ix + 1).trim()];
-      } else {
-        var cut = Math.ceil(str.length / 2);
-        lines = [str.slice(0, cut), str.slice(cut)];
+    if (W < 620 && str.length > 14) {
+      var len = str.length, center = len / 2;
+      var bestCut = -1, bestScore = Infinity;
+      var inQ = false, j, ch, cut, score, rank;
+      for (j = 0; j < len; j++) {
+        ch = str.charAt(j);
+        if (ch === '「') {
+          if (j > 0) {
+            cut = j; rank = 1;
+            if (cut >= len * 0.18 && cut <= len * 0.85) {
+              score = Math.abs(cut - center) + rank * 1.5;
+              if (score < bestScore) { bestScore = score; bestCut = cut; }
+            }
+          }
+          inQ = true;
+          continue;
+        }
+        if (ch === '」') { inQ = false; continue; }
+        if (inQ) continue;
+        cut = -1; rank = 2;
+        var isParticleCut = false;
+        if (ch === '、') { cut = j + 1; rank = 0; }
+        else if (ch === '―' || ch === '—') { cut = j + 1; rank = 0.2; }
+        else if (ch === '！') { cut = j + 1; rank = 0.5; }
+        else if (ch === '＝') { cut = j + 1; rank = 2; }
+        else if (ch === 'で' || ch === 'の' || ch === 'を' || ch === 'は' || ch === 'が') { cut = j + 1; rank = 1; isParticleCut = true; }
+        if (cut <= 0 || cut >= len) continue;
+        if (cut < len * 0.18 || cut > len * 0.85) continue;
+        var nextCh = str.charAt(cut);
+        if (nextCh === '、' || nextCh === '」' || nextCh === '！') continue;
+        /* 複合助詞（でも・では・とは等）は途中で割らない */
+        if (isParticleCut && (nextCh === 'も' || nextCh === 'は' || nextCh === 'の')) continue;
+        score = Math.abs(cut - center) + rank * 1.5;
+        if (score < bestScore) { bestScore = score; bestCut = cut; }
       }
+      if (bestCut < 0) bestCut = Math.ceil(len / 2);
+      while (bestCut > 0 && bestCut < len) {
+        var s0 = str.charAt(bestCut);
+        if (s0 === '、' || s0 === '」' || s0 === '！') bestCut--;
+        else break;
+      }
+      var l1 = str.slice(0, bestCut).trim();
+      var l2 = str.slice(bestCut).trim();
+      if (l1 && l2) lines = [l1, l2];
     }
     for (i = 0; i < lines.length; i++) {
       text(lines[i], W / 2, y + s * 0.7 + i * s * 1.45, {
@@ -61750,102 +61754,166 @@ body.is-unit-select .controls{
     return y + s * 1.45 * lines.length;
   }
 
-  /* 上部の式・数値（1行目は数値サイズ、2行目以降は注記サイズ） */
-  function stsTopStrip(lines, alpha, yTop) {
+  /* 見出し下の描画領域。体験ステップではスライダーぶん下を空ける。
+     狭幅でも左右2パネルが基本（上下に潰さない）。 */
+  function stsArea(hb) {
+    var n = stsNarrow();
+    var y0 = hb + H * 0.028;
+    var y1 = H - Math.max(10, H * (n ? 0.045 : 0.055)) - stsReserve();
+    if (y1 < y0 + 40) y1 = y0 + 40;
+    var ar = {
+      x0: W * (n ? 0.055 : 0.065),
+      x1: stsRight(),
+      y0: y0, y1: y1, w: 0, h: 0
+    };
+    ar.w = ar.x1 - ar.x0; ar.h = ar.y1 - ar.y0;
+    return ar;
+  }
+
+  function stsDot(x, y, r, color, a) {
+    if (a <= 0.01 || r <= 0.2) return;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1.1, r), 0, STS_TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function stsRoundBox(x, y, w, h, fill, stroke, a, lw) {
+    if (a <= 0.01 || w <= 0.5 || h <= 0.5) return;
+    ctx.save();
+    ctx.globalAlpha = a;
+    roundRectPath(x, y, w, h, Math.min(9, Math.min(w, h) * 0.18));
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lw || Math.max(1.1, 1.2 * fx());
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function stsCircle(x, y, r, fill, stroke, a, lw) {
+    if (a <= 0.01 || r <= 1) return;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, STS_TAU);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lw || Math.max(1.1, 1.3 * fx());
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function stsLineSeg(x0, y0, x1, y1, color, a, width, seed) {
+    if (a <= 0.01) return;
+    inkPts([[x0, y0], [x1, y1]], {
+      color: color, width: width || stsLW(), jitter: 0.15,
+      seed: seed || 77, alpha: a
+    });
+  }
+
+  function stsArrow(x0, y0, x1, y1, color, a, seed, dashed) {
+    if (a <= 0.01) return;
+    var i, t0, t1;
+    if (dashed) {
+      var seg = 7;
+      for (i = 0; i < seg; i++) {
+        if (i % 2 === 1) continue;
+        t0 = i / seg; t1 = Math.min(1, (i + 1.6) / seg);
+        stsLineSeg(lerp(x0, x1, t0), lerp(y0, y1, t0), lerp(x0, x1, t1), lerp(y0, y1, t1),
+          color, a, stsLW(), (seed || 77) + i);
+      }
+    } else {
+      stsLineSeg(x0, y0, x1, y1, color, a, stsLW(), seed || 77);
+    }
+    var ang = Math.atan2(y1 - y0, x1 - x0);
+    var hs = Math.max(6, 8 * fx());
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = stsLW();
+    ctx.beginPath();
+    ctx.moveTo(x1 - Math.cos(ang - 0.42) * hs, y1 - Math.sin(ang - 0.42) * hs);
+    ctx.lineTo(x1, y1);
+    ctx.lineTo(x1 - Math.cos(ang + 0.42) * hs, y1 - Math.sin(ang + 0.42) * hs);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function stsChip(cx, cy, w, h, label, opt) {
+    opt = opt || {};
+    var a = opt.alpha == null ? 1 : opt.alpha;
+    if (a <= 0.01) return;
+    stsRoundBox(cx - w / 2, cy - h / 2, w, h, opt.fill || '#FBF9F2',
+      opt.stroke || 'rgba(34,34,34,.35)', a);
+    text(label, cx, cy + 0.5, {
+      size: opt.size || stsNote(), color: opt.color || C.ink,
+      weight: opt.weight || 700, alpha: a, maxWidth: Math.max(20, w - 10)
+    });
+  }
+
+  function stsLines(lines, x, y, size, align, alpha, color, weight, maxW) {
     if (alpha <= 0.01) return;
-    var y = yTop == null ? H * 0.075 : yTop;
-    for (var i = 0; i < lines.length; i++) {
-      var str = String(lines[i]);
-      var s = (i === 0 && str.length <= 34) ? stsVal() : stsNote();
-      text(str, W / 2, y, {
-        size: s, weight: i === 0 ? 700 : 600, alpha: alpha,
-        color: i === 0 ? C.ink : C.light, maxWidth: W * 0.94
+    var lh = size * 1.45, i;
+    for (i = 0; i < lines.length; i++) {
+      text(lines[i], x, y + i * lh, {
+        size: size, align: align || 'center', alpha: alpha,
+        color: color || C.ink, weight: weight || 600,
+        maxWidth: maxW || W * 0.94
       });
-      y += s * 1.65;
     }
   }
 
-  /* 下部キャプション */
-  function stsCaption(lines, alpha, color) {
+  function stsCaption(lines, ar, alpha, color) {
     if (alpha <= 0.01) return;
     var s = stsNote();
-    var y = H * (W < 620 ? 0.945 : 0.935) - (lines.length - 1) * s * 1.45;
-    for (var i = 0; i < lines.length; i++) {
-      text(lines[i], W / 2, y + i * s * 1.45, {
-        size: s, alpha: alpha, color: color || C.ink, maxWidth: W * 0.94
-      });
-    }
+    stsLines(lines, (ar.x0 + ar.x1) / 2, ar.y1 - s * 0.8 - (lines.length - 1) * s * 1.45,
+      s, 'center', alpha, color || C.ink, 600, ar.w * 0.96);
   }
 
-  /* 円弧（画面座標） */
-  function stsArc(cx, cy, r, a0, a1, color, alpha, width) {
-    if (alpha <= 0.01 || r <= 0.5) return;
-    var pts = [], N = Math.max(10, Math.round(Math.abs(a1 - a0) / 0.10)), i, t;
-    for (i = 0; i <= N; i++) {
-      t = a0 + (a1 - a0) * i / N;
-      pts.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]);
-    }
-    inkPts(pts, {
-      color: color || C.ink, width: width == null ? stsLW() : width,
-      jitter: 0.18, seed: 91, alpha: alpha
-    });
+  /* 数値計算（厳密版 stat.js / 台本と統一） */
+  function stsMargin(n) {
+    return 1.96 * Math.sqrt(STS_P0 * (1 - STS_P0) / Math.max(1, n)) * 100;
   }
-
-  /* 決定的な擬似正規（Box-Muller。rnd は共通ヘルパー） */
-  function stsGauss(i, seed) {
-    var u = Math.max(1e-6, rnd(seed + i * 7.3 + 0.11));
-    var v = rnd(seed + i * 3.1 + 0.57);
-    return Math.sqrt(-2 * Math.log(u)) * Math.cos(STS_TAU * v);
+  function stsErfc(x) {
+    /* Abramowitz & Stegun 7.1.26（|ε| ≦ 1.5e-7）。
+       erf(x) = 1 − (多項式)·e^(−x²) なので erfc(|x|) = (多項式)·e^(−x²) */
+    var ax = Math.abs(x);
+    var t = 1 / (1 + 0.3275911 * ax);
+    var poly = (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+    var e = poly * Math.exp(-ax * ax);
+    return x < 0 ? 2 - e : e;
   }
-
-  /* チェックマーク */
-  function stsCheck(x, y, s, a, col) {
-    inkPts([[x - s * 0.5, y], [x - s * 0.1, y + s * 0.42], [x + s * 0.62, y - s * 0.5]], {
-      color: col || C.verm, width: Math.max(1.4, 1.8 * fx()), jitter: 0.12, seed: 95, alpha: a
-    });
+  function stsPValue(k) {
+    /* 100人・効果ゼロ（平均50人・σ=5人）の正規近似の上側確率 */
+    return stsErfc((k - 50) / (5 * Math.SQRT2)) / 2;
   }
-
-  /* メガネの線画 */
-  function stsGlasses(cx, cy, R, a) {
-    if (a <= 0.01) return;
-    stsArc(cx - R * 1.06, cy, R, 0, STS_TAU, C.ink, a, Math.max(1.6, 2.0 * fx()));
-    stsArc(cx + R * 1.06, cy, R, 0, STS_TAU, C.ink, a, Math.max(1.6, 2.0 * fx()));
-    stsArc(cx, cy - R * 0.18, R * 0.42, Math.PI * 0.15, Math.PI * 0.85, C.ink, a,
-      Math.max(1.4, 1.7 * fx()));
-    inkPts([[cx - R * 1.06 - R, cy], [cx - R * 1.06 - R * 1.55, cy - R * 0.25]], {
-      color: C.ink, width: Math.max(1.4, 1.7 * fx()), jitter: 0.18, seed: 96, alpha: a
-    });
-    inkPts([[cx + R * 1.06 + R, cy], [cx + R * 1.06 + R * 1.55, cy - R * 0.25]], {
-      color: C.ink, width: Math.max(1.4, 1.7 * fx()), jitter: 0.18, seed: 97, alpha: a
-    });
-    /* レンズのきらめき */
-    inkPts([[cx - R * 1.30, cy - R * 0.36], [cx - R * 1.14, cy - R * 0.52]], {
-      color: C.light, width: 1.2, jitter: 0.1, seed: 98, alpha: a * 0.7
-    });
-    inkPts([[cx + R * 0.82, cy - R * 0.36], [cx + R * 0.98, cy - R * 0.52]], {
-      color: C.light, width: 1.2, jitter: 0.1, seed: 99, alpha: a * 0.7
-    });
+  function stsPct(p) {
+    var v = p * 100;
+    if (v < 0.1) return '0.1%未満';
+    return v.toFixed(1) + '%';
   }
 
   /* ================================================================== */
-  /* 状態（sts 接頭辞だけを触る。厳密版 stat の S.stsN / S.sttX は触らない） */
+  /* 状態（sts 接頭辞だけを触る。厳密版 stat の S.st* は触らない）          */
   /* ================================================================== */
   function sts1Reset() { S.sts1Step = 0; S.sts1P = 0; }
   function sts2Reset() { S.sts2Step = 0; S.sts2P = 0; }
   function sts3Reset() { S.sts3Step = 0; S.sts3P = 0; }
   function sts4Reset() { S.sts4Step = 0; S.sts4P = 0; }
-  function sts5Reset() { S.sts5Step = 0; S.sts5P = 0; }
 
   function stsResetAll() {
     var i;
-    for (i = 1; i <= 5; i++) { S['sts' + i + 'A'] = 0; S['sts' + i + 'AT'] = 0; }
-    S.stsNq = 200;
-    S.stsHit = 55;
-    sts1Reset();
-    sts2Reset();
-    sts3Reset();
-    sts4Reset();
-    sts5Reset();
+    for (i = 1; i <= 4; i++) { S['sts' + i + 'A'] = 0; S['sts' + i + 'AT'] = 0; }
+    S.stsNq = 100;
+    S.stsHit = 53;
+    sts1Reset(); sts2Reset(); sts3Reset(); sts4Reset();
   }
 
   /* 厳密版（stat.js）のシーン別アルファを落とす（切替時の残像防止） */
@@ -61854,1047 +61922,900 @@ body.is-unit-select .controls{
     for (i = 1; i <= 6; i++) { S['st' + i + 'AT'] = 0; S['st' + i + 'A'] = 0; }
   }
 
-  /* ステップ移動時：自単元のシーンだけを立て、厳密版の残像を落とす */
   function stsResetStep(st) {
     var n = st ? st.scene : 0, i;
-    for (i = 1; i <= 5; i++) S['sts' + i + 'AT'] = (n === i) ? 1 : 0;
-    sts1Reset();
-    sts2Reset();
-    sts3Reset();
-    sts4Reset();
-    sts5Reset();
+    for (i = 1; i <= 4; i++) S['sts' + i + 'AT'] = (n === i) ? 1 : 0;
+    sts1Reset(); sts2Reset(); sts3Reset(); sts4Reset();
     stsKillStrict();
   }
 
-  function stsEnter(n) {
+  function stsSceneEnter(n, step) {
     var i;
-    for (i = 1; i <= 5; i++) S['sts' + i + 'AT'] = (n === i) ? 1 : 0;
+    for (i = 1; i <= 4; i++) S['sts' + i + 'AT'] = (n === i) ? 1 : 0;
+    if (n === 1) { sts1Reset(); S.sts1Step = step; }
+    else if (n === 2) { sts2Reset(); S.sts2Step = step; }
+    else if (n === 3) { sts3Reset(); S.sts3Step = step; }
+    else { sts4Reset(); S.sts4Step = step; }
+    stsKillStrict();
+  }
+
+  function stsSceneTick(n, step, ms) {
+    var durs = n === 1 ? S1_DUR : n === 2 ? S2_DUR : n === 3 ? S3_DUR : S4_DUR;
+    var p = clamp(ms / (durs[step] || 12000), 0, 1);
+    if (n === 1) { S.sts1Step = step; S.sts1P = p; }
+    else if (n === 2) { S.sts2Step = step; S.sts2P = p; }
+    else if (n === 3) { S.sts3Step = step; S.sts3P = p; }
+    else { S.sts4Step = step; S.sts4P = p; }
   }
 
   /* ================================================================== */
-  /* Scene 1：統計ってざっくり何？                                        */
+  /* 共通の小物描画（時計・お鍋・的・釣鐘・メガネ）                        */
   /* ================================================================== */
-  function sts1Enter(step) {
-    stsEnter(1);
-    sts1Reset();
-    S.sts1Step = step;
-    S.sts1P = 0;
-  }
-  function sts1Tick(step, ms) {
-    S.sts1Step = step;
-    S.sts1P = clamp(ms / (T1_DUR[step] || 9500), 0, 1);
-  }
-
-  /* 数字の点をかき集めて整列させる図 */
-  function sts1DefDraw(a, p) {
-    var narrow = stsNarrow();
-    var as = stsAs(), nf = stsVal(), f = fx();
-    var hb = stsHeading('統計 ＝ データから傾向と偶然を見抜く道具', a * 0.95, H * 0.045);
-    var ra = stsCue(p, 0.02, 0.30);
-    var ab = stsCue(p, 0.30, 0.54);
-    var rb = stsCue(p, 0.48, 0.92);
-    var i;
-
-    /* 左（狭幅では上）：バラバラの点 */
-    var sc = narrow
-      ? { x0: W * 0.10, x1: W * 0.90, y0: H * 0.28, y1: H * 0.48 }
-      : { x0: W * 0.09, x1: W * 0.44, y0: H * 0.27, y1: H * 0.78 };
-    for (i = 0; i < 22; i++) {
-      var px = lerp(sc.x0, sc.x1, rnd(11 + i * 3.7));
-      var py = lerp(sc.y0, sc.y1, rnd(51 + i * 2.3));
-      var on = clamp((ra * 22 - i) / 3, 0, 1);
-      if (on > 0.01) {
-        stsDot(px, py, Math.max(2.0, 2.7 * f),
-          rnd(101 + i) > 0.55 ? C.light : C.ink, a * on * 0.8);
-      }
+  function stsClock(cx, cy, r, a) {
+    if (a <= 0.01) return;
+    var f = fx(), i, ang;
+    stsCircle(cx, cy, r, '#FBF9F2', C.ink, a, Math.max(1.4, 1.6 * f));
+    for (i = 0; i < 12; i++) {
+      ang = i * STS_TAU / 12 - Math.PI / 2;
+      stsDot(cx + Math.cos(ang) * r * 0.8, cy + Math.sin(ang) * r * 0.8,
+        Math.max(1, r * 0.045), C.ink, a * 0.8);
     }
-    text('バラバラのデータ', (sc.x0 + sc.x1) * 0.5, sc.y0 - stsNote() * 0.9, {
-      size: as, color: C.light, alpha: a * ra, maxWidth: (sc.x1 - sc.x0) * 0.95
-    });
+    /* 20:00 ＝ 短針は8、長針は12 */
+    var ha = (8 / 12) * STS_TAU - Math.PI / 2;
+    var ma = -Math.PI / 2;
+    stsLineSeg(cx, cy, cx + Math.cos(ha) * r * 0.52, cy + Math.sin(ha) * r * 0.52, C.ink, a, Math.max(1.6, 2 * f), 31);
+    stsLineSeg(cx, cy, cx + Math.cos(ma) * r * 0.74, cy + Math.sin(ma) * r * 0.74, STS_RED, a, Math.max(1.3, 1.5 * f), 32);
+    stsDot(cx, cy, Math.max(1.6, r * 0.09), C.ink, a);
+  }
 
-    /* 矢印 */
-    if (ab > 0.01) {
-      if (narrow) {
-        lineWithArrow(W * 0.5, H * 0.515, W * 0.5, lerp(H * 0.515, H * 0.565, ab),
-          C.ink, Math.max(1.3, 1.6 * f), a * ab * 0.8);
-      } else {
-        lineWithArrow(W * 0.465, H * 0.52, lerp(W * 0.465, W * 0.525, ab), H * 0.52,
-          C.ink, Math.max(1.3, 1.6 * f), a * ab * 0.8);
-      }
-    }
-
-    /* 右（狭幅では下）：整理された棒 */
-    var g = narrow
-      ? { x0: W * 0.14, x1: W * 0.86, y0: H * 0.60, y1: H * 0.85 }
-      : { x0: W * 0.58, x1: W * 0.90, y0: H * 0.30, y1: H * 0.78 };
-    var heights = [0.22, 0.34, 0.46, 0.60, 0.76, 0.94];
-    var bw = (g.x1 - g.x0) / heights.length * 0.62;
-    for (i = 0; i < heights.length; i++) {
-      var on2 = clamp(rb * 7 - i, 0, 1);
-      if (on2 <= 0.01) continue;
-      var cx = g.x0 + (g.x1 - g.x0) * (i + 0.5) / heights.length;
-      var h = (g.y1 - g.y0) * heights[i] * on2;
-      stsBoxShape(cx - bw / 2, g.y1 - h, bw, h, 2, a * 0.20, null,
-        i >= 4 ? 'rgba(217,78,65,.34)' : 'rgba(43,91,132,.24)');
-      inkPts([[cx - bw / 2, g.y1 - h], [cx - bw / 2, g.y1], [cx + bw / 2, g.y1],
-        [cx + bw / 2, g.y1 - h]], {
-        color: C.ink, width: Math.max(1, 1.15 * f), jitter: 0.16, seed: 200 + i, alpha: a * on2
+  function stsPot(cx, cy, w, h, a, opt) {
+    opt = opt || {};
+    if (a <= 0.01) return;
+    var f = fx(), i;
+    var x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2;
+    /* かき混ぜていない偏り図では上澄み（薄い層）と下の濃い層を分けて描く */
+    stsRoundBox(x0, y0 + h * 0.16, w, h * 0.84, opt.bias ? '#8A5A33' : '#B07A45', C.ink, a, 1.6 * f);
+    if (opt.bias) {
+      stsRoundBox(x0 + 2, y0 + h * 0.16, w - 4, h * 0.26, '#E8D9BE', null, a * 0.95);
+      text('上澄み（薄いお湯）', cx, y0 + h * 0.33, {
+        size: stsNote(), alpha: a, color: C.ink, weight: 700, maxWidth: w * 0.92
       });
     }
-    inkPts([[g.x0 - 4, g.y1], [g.x1 + 4, g.y1]], {
-      color: C.ink, width: Math.max(1.1, 1.3 * f), jitter: 0.15, seed: 220, alpha: a * 0.8
-    });
-    text('傾向が見える', (g.x0 + g.x1) * 0.5, g.y1 + stsNote() * 1.5, {
-      size: nf, color: C.verm, weight: 700, alpha: a * rb, maxWidth: g.x1 - g.x0 + 20
-    });
-
-    stsTopStrip(['バラバラ → 整理 → 傾向と偶然'],
-      a * stsCue(p, 0.42, 0.72), Math.max(hb + stsVal() * 0.45, H * 0.175));
+    /* 表面 */
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = opt.bias ? '#E8D9BE' : '#C98F55';
+    ctx.beginPath();
+    ctx.ellipse(cx, y0 + h * 0.18, w * 0.5, h * 0.1, 0, 0, STS_TAU);
+    ctx.fill();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = Math.max(1.2, 1.4 * f);
+    ctx.stroke();
+    ctx.restore();
+    /* 取っ手 */
+    stsLineSeg(x0, y0 + h * 0.3, x0 - w * 0.14, y0 + h * 0.3, C.ink, a, stsLW(), 41);
+    stsLineSeg(x1, y0 + h * 0.3, x1 + w * 0.14, y0 + h * 0.3, C.ink, a, stsLW(), 42);
+    /* 湯気 */
+    var steamA = a * (opt.steam == null ? 0.85 : opt.steam);
+    for (i = 0; i < 3; i++) {
+      var sx = cx + (i - 1) * w * 0.24;
+      var pts = [], j;
+      for (j = 0; j <= 5; j++) {
+        pts.push([sx + Math.sin(j * 1.4 + i * 2) * w * 0.045, y0 + h * 0.02 - j * h * 0.055]);
+      }
+      inkPts(pts, { color: C.light, width: Math.max(1.1, 1.3 * f), jitter: 0.2, seed: 50 + i, alpha: steamA });
+    }
+    /* スプーン（表面をすくう） */
+    if (opt.spoon) {
+      var spA = a * opt.spoon;
+      var bx = cx + w * 0.2, by = y0 + h * 0.16;
+      stsLineSeg(bx, by, bx + w * 0.34, by - h * 0.34, STS_BLUE, spA, Math.max(1.4, 1.7 * f), 61);
+      ctx.save();
+      ctx.globalAlpha = spA;
+      ctx.fillStyle = opt.bias ? '#E8D9BE' : '#C98F55';
+      ctx.strokeStyle = STS_BLUE;
+      ctx.lineWidth = Math.max(1.1, 1.3 * f);
+      ctx.beginPath();
+      ctx.ellipse(bx, by, w * 0.13, h * 0.07, -0.4, 0, STS_TAU);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
   }
 
-  /* 世の中での使い道：3枚のカード */
-  function sts1WhyDraw(a, p) {
-    var narrow = stsNarrow();
-    var as = stsAs(), nf = stsVal();
-    var hb = stsHeading('数字にだまされないための道具', a * 0.95, H * 0.055);
-    var items = [
-      { t: '平均', s: 'ニュースの数字を読む' },
-      { t: '当選確実', s: '選挙の予想を支える' },
-      { t: '効果あり', s: '新薬やアプリの判定' }
-    ];
-    var i, ca = [];
-    for (i = 0; i < 3; i++) ca.push(a * stsCue(p, 0.08 + i * 0.18, 0.34 + i * 0.18));
-
-    if (narrow) {
-      var cw = W * 0.80, chh = H * 0.13, gap = H * 0.032;
-      var y0 = Math.max(hb + H * 0.04, H * 0.27);
-      for (i = 0; i < 3; i++) {
-        var yy = y0 + i * (chh + gap);
-        stsBoxShape(W * 0.10, yy, cw, chh, 8, ca[i], 'rgba(34,34,34,.26)', '#FBF9F2');
-        text(items[i].t, W * 0.16, yy + chh * 0.40, {
-          size: nf, weight: 700, align: 'left', alpha: ca[i], maxWidth: cw * 0.46
-        });
-        text(items[i].s, W * 0.16, yy + chh * 0.72, {
-          size: as, color: C.light, align: 'left', alpha: ca[i], maxWidth: cw * 0.66
-        });
-        stsCheck(W * 0.82, yy + chh * 0.52, Math.max(7, chh * 0.22), ca[i], C.verm);
-      }
+  function stsTarget(cx, cy, r, a, hit) {
+    if (a <= 0.01) return;
+    var f = fx();
+    stsCircle(cx, cy, r, '#FBF9F2', C.ink, a, Math.max(1.1, 1.3 * f));
+    stsCircle(cx, cy, r * 0.66, null, STS_RED, a * 0.9, Math.max(1, 1.1 * f));
+    stsCircle(cx, cy, r * 0.34, null, STS_RED, a * 0.9, Math.max(1, 1.1 * f));
+    stsDot(cx, cy, Math.max(1.4, r * 0.12), STS_RED, a);
+    /* ダーツの矢は常に左上から飛ばし、右側テキスト領域とカード左枠を侵さない。
+       命中なら中心へ、外れなら的の左上外（cx − r*0.95, cy − r*0.65）へ。 */
+    var tx, ty, sx, sy;
+    if (hit) {
+      tx = cx; ty = cy; sx = cx - r * 1.25; sy = cy - r * 1.05;
     } else {
-      var gapX = W * 0.03;
-      var cardW = (W * 0.82 - gapX * 2) / 3;
-      var cardH = H * 0.30;
-      var cy0 = Math.max(hb + H * 0.06, H * 0.33);
-      for (i = 0; i < 3; i++) {
-        var xx = W * 0.09 + i * (cardW + gapX);
-        stsBoxShape(xx, cy0, cardW, cardH, 10, ca[i], 'rgba(34,34,34,.26)', '#FBF9F2');
-        text(items[i].t, xx + cardW / 2, cy0 + cardH * 0.34, {
-          size: nf, weight: 700, alpha: ca[i], maxWidth: cardW * 0.9
-        });
-        text(items[i].s, xx + cardW / 2, cy0 + cardH * 0.60, {
-          size: as, color: C.light, alpha: ca[i], maxWidth: cardW * 0.86
-        });
-        stsCheck(xx + cardW / 2, cy0 + cardH * 0.80, Math.max(6, H * 0.026), ca[i], C.verm);
-      }
+      tx = cx - r * 0.95; ty = cy - r * 0.65; sx = cx - r * 1.35; sy = cy - r * 1.05;
     }
-
-    stsCaption(narrow ? ['数字にだまされず、', '本当に正しい判断ができる']
-      : ['数字にだまされず、本当に正しい判断ができるようになる'], a * stsCue(p, 0.5, 0.85) * 0.92);
+    stsLineSeg(sx, sy, tx, ty, STS_BLUE, a, Math.max(1.4, 1.7 * f), 71);
+    stsLineSeg(sx, sy, sx - r * 0.25, sy + r * 0.18, STS_BLUE, a, Math.max(1.2, 1.4 * f), 72);
+    stsLineSeg(sx, sy, sx + r * 0.04, sy - r * 0.25, STS_BLUE, a, Math.max(1.2, 1.4 * f), 73);
   }
 
-  /* メガネを通して数字を読む図 */
-  function sts1BridgeDraw(a, p) {
-    var narrow = stsNarrow();
-    var as = stsAs(), nf = stsVal(), f = fx();
-    var hb = stsHeading('数字の集まりを正しく読むメガネ', a * 0.95, H * 0.06);
-    var ga = a * stsCue(p, 0.05, 0.42);
-
-    var R = narrow ? Math.min(W * 0.12, H * 0.075) : Math.min(W * 0.105, H * 0.10);
-    var cx = narrow ? W * 0.5 : W * 0.28;
-    var cy = narrow ? H * 0.40 : H * 0.50;
-    stsGlasses(cx, cy, R, ga);
-
-    /* 右（狭幅では下）の棒グラフ */
-    var g = narrow
-      ? { x0: W * 0.16, x1: W * 0.84, y0: H * 0.62, y1: H * 0.86 }
-      : { x0: W * 0.56, x1: W * 0.90, y0: H * 0.30, y1: H * 0.78 };
-    var heights = [0.30, 0.48, 0.38, 0.66, 0.82];
-    var bw = (g.x1 - g.x0) / heights.length * 0.58;
-    var rb = a * stsCue(p, 0.22, 0.72);
-    for (var i = 0; i < heights.length; i++) {
-      var on = clamp(rb * 6 - i, 0, 1);
-      if (on <= 0.01) continue;
-      var bx = g.x0 + (g.x1 - g.x0) * (i + 0.5) / heights.length;
-      var h = (g.y1 - g.y0) * heights[i] * on;
-      stsBoxShape(bx - bw / 2, g.y1 - h, bw, h, 2, a * 0.18, null, 'rgba(43,91,132,.22)');
-      inkPts([[bx - bw / 2, g.y1 - h], [bx - bw / 2, g.y1], [bx + bw / 2, g.y1],
-        [bx + bw / 2, g.y1 - h]], {
-        color: C.ink, width: Math.max(1, 1.1 * f), jitter: 0.15, seed: 260 + i, alpha: a * on
-      });
+  /* 釣鐘（正規近似）。rect 内に描き、形状オブジェクトを返す */
+  function stsBellGeo(x0, x1, yt, yb) {
+    var vmin = 33, vmax = 70;
+    return {
+      x0: x0, x1: x1, yt: yt, yb: yb, vmin: vmin, vmax: vmax,
+      xOf: function (v) { return x0 + (clamp(v, vmin, vmax) - vmin) / (vmax - vmin) * (x1 - x0); },
+      yOf: function (v) {
+        var d = Math.exp(-0.5 * Math.pow((v - 50) / 5, 2));
+        return yb - d * (yb - yt);
+      }
+    };
+  }
+  function stsBellBody(a, g, alpha) {
+    if (a <= 0.01 || alpha <= 0.01) return;
+    var pts = [], i, n = 56, v;
+    for (i = 0; i <= n; i++) {
+      v = lerp(g.vmin, g.vmax, i / n);
+      pts.push([g.xOf(v), g.yOf(v)]);
     }
-    inkPts([[g.x0 - 4, g.y1], [g.x1 + 4, g.y1]], {
-      color: C.ink, width: 1.2, jitter: 0.12, seed: 280, alpha: a * 0.75
+    ctx.save();
+    ctx.globalAlpha = a * alpha * 0.16;
+    ctx.fillStyle = STS_BLUE;
+    ctx.beginPath();
+    ctx.moveTo(g.xOf(g.vmin), g.yb);
+    for (i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.lineTo(g.xOf(g.vmax), g.yb);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    inkPts(pts, {
+      color: STS_BLUE, width: Math.max(1.4, 1.7 * fx()), jitter: 0.12,
+      seed: 880, alpha: a * alpha
+    });
+    stsLineSeg(g.x0 - 4, g.yb, g.x1 + 4, g.yb, C.ink, a * alpha * 0.8, 1.2, 881);
+  }
+  function stsBellTail(a, g, from, alpha) {
+    if (a <= 0.01 || alpha <= 0.01) return;
+    var pts = [[g.xOf(from), g.yb]], i, n = 32, v;
+    for (i = 0; i <= n; i++) {
+      v = lerp(from, g.vmax, i / n);
+      pts.push([g.xOf(v), g.yOf(v)]);
+    }
+    pts.push([g.xOf(g.vmax), g.yb]);
+    ctx.save();
+    ctx.globalAlpha = a * alpha * 0.55;
+    ctx.fillStyle = STS_RED;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    stsLineSeg(g.xOf(from), g.yOf(from), g.xOf(from), g.yb, STS_RED, a * alpha, 1.4, 882);
+  }
+  function stsPin(a, g, v, color, label, labelW, above, dy) {
+    if (a <= 0.01) return null;
+    var x = g.xOf(v), yTop = g.yOf(v);
+    stsLineSeg(x, yTop, x, g.yb, color, a, Math.max(1.2, 1.4 * fx()), 890 + Math.round(v));
+    stsDot(x, yTop, Math.max(2.2, 3.2 * fx()), color, a);
+    if (label) {
+      var cy = (above ? (g.yt - (stsNote() * 0.9)) : (yTop - stsNote() * 1.1)) + (dy || 0);
+      cy = Math.max(g.yt - stsNote() * 0.9, cy);
+      var chipCX = clamp(x, g.x0 + labelW / 2, g.x1 - labelW / 2);
+      var chipHH = Math.max(20, stsNote() * 1.7);
+      stsChip(chipCX, cy, labelW, chipHH, label, {
+        alpha: a, fill: '#FBF9F2', stroke: color, color: color,
+        size: stsNote(), weight: 700
+      });
+      /* 引き出し線用にチップ矩形を返す */
+      return { cx: chipCX, cy: cy, w: labelW, h: chipHH };
+    }
+    return null;
+  }
+
+  function stsGlasses(cx, cy, w, a) {
+    if (a <= 0.01) return;
+    var f = fx(), r = w * 0.21, gap = w * 0.16;
+    var lw = Math.max(1.6, 2 * f);
+    stsCircle(cx - gap - r * 0.5, cy, r, 'rgba(43,91,132,.10)', STS_BLUE, a, lw);
+    stsCircle(cx + gap + r * 0.5, cy, r, 'rgba(43,91,132,.10)', STS_BLUE, a, lw);
+    /* ブリッジ */
+    var pts = [], i;
+    for (i = 0; i <= 8; i++) {
+      var t = i / 8;
+      pts.push([lerp(cx - gap + r * 0.35, cx + gap - r * 0.35, t),
+        cy - r * 0.34 + Math.sin(t * Math.PI) * r * 0.22]);
+    }
+    inkPts(pts, { color: STS_BLUE, width: lw, jitter: 0.12, seed: 910, alpha: a });
+    /* テンプル（つる） */
+    stsLineSeg(cx - gap - r * 1.45, cy - r * 0.35, cx - gap - r * 2.1, cy - r * 0.75, STS_BLUE, a, lw, 911);
+    stsLineSeg(cx + gap + r * 1.45, cy - r * 0.35, cx + gap + r * 2.1, cy - r * 0.75, STS_BLUE, a, lw, 912);
+    /* レンズの光 */
+    stsLineSeg(cx - gap - r * 0.85, cy + r * 0.4, cx - gap - r * 0.35, cy - r * 0.35, '#FFFFFF', a * 0.7, Math.max(1.2, 1.6 * f), 913);
+  }
+
+  /* ================================================================== */
+  /* Scene 1：ニュースの数字にだまされない「3つのワナ」                    */
+  /* ================================================================== */
+  function sts1HookDraw(a, p) {
+    var hb = stsHeading('開票率0%なのに、なぜ「当選確実！」？', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
+    var tvA = stsCue(p, 0.03, 0.30);
+    var cardA = stsCue(p, 0.30, 0.58);
+    var lensA = stsCue(p, 0.62, 0.92);
+    var tvH = ar.h * 0.36;
+    var tvY = ar.y0 + ar.h * 0.03;
+    var corridorH = ar.h * 0.16;
+    var cardY = tvY + tvH + corridorH;
+    var cardH = ar.y1 - cardY - nf * 1.2;
+    if (cardH < ar.h * 0.3) cardH = ar.h * 0.3;
+    /* 上段を左右分割：左＝時計、右＝テレビ枠（互いに重ねない） */
+    var tvX = ar.x0 + ar.w * 0.28;
+    var tvW = ar.x1 - tvX;
+    var clockR = Math.min(tvH * 0.34, ar.w * 0.085);
+    var clockCX = ar.x0 + ar.w * 0.13;
+    var clockCY = tvY + tvH * 0.38;
+
+    stsClock(clockCX, clockCY, clockR, a * tvA);
+    text('20:00', clockCX, clockCY + clockR + nf * 1.15, {
+      size: vf, alpha: a * tvA, weight: 700, maxWidth: clockR * 3
     });
 
-    text(narrow ? '公式より先に、「読み方」を身につける' : '公式より先に、「数字の読み方」を身につける',
-      W * 0.5, narrow ? H * 0.91 : H * 0.85, {
-        size: nf, weight: 700, alpha: a * stsCue(p, 0.45, 0.85), maxWidth: W * 0.92
+    /* テレビ枠 */
+    stsRoundBox(tvX, tvY, tvW, tvH, '#22364A', C.ink, a * tvA, Math.max(1.4, 1.6 * f));
+    stsRoundBox(tvX + tvW * 0.06, tvY + tvH * 0.1, tvW * 0.88, tvH * 0.66, '#31465E', null, a * tvA);
+    text('開票率 0% → 当選確実！', tvX + tvW / 2, tvY + tvH * 0.44, {
+      size: vf, alpha: a * tvA, color: '#FFFFFF', weight: 700, maxWidth: tvW * 0.9
+    });
+    stsLineSeg(tvX + tvW * 0.3, tvY + tvH * 0.86, tvX + tvW * 0.7, tvY + tvH * 0.86, C.light, a * tvA, 1.3, 21);
+
+    /* 下：2枚のニュース見出しカード */
+    var gap = ar.w * 0.04;
+    var cw = (ar.w - gap) / 2;
+    var titles = ['「平均年収」', '「新薬に効果あり」'];
+    var subs = ['この数字、本当？', '本当に効いたの？'];
+    var i;
+    for (i = 0; i < 2; i++) {
+      var cx0 = ar.x0 + i * (cw + gap);
+      stsRoundBox(cx0, cardY, cw, cardH, '#FBF9F2', STS_BLUE, a * cardA, Math.max(1.2, 1.4 * f));
+      text(titles[i], cx0 + cw / 2, cardY + cardH * 0.36, {
+        size: vf, alpha: a * cardA, color: STS_BLUE, weight: 700, maxWidth: cw * 0.92
       });
-    if (hb < 0) return;
+      text(subs[i], cx0 + cw / 2, cardY + cardH * 0.66, {
+        size: nf, alpha: a * cardA, color: C.ink, maxWidth: cw * 0.92
+      });
+    }
+    /* 統計のレンズ（虫眼鏡）：テレビとカードの間の通路の右端に小さく添え、
+       ラベルは通路内に右寄せで置き、カード文字には一切被せない */
+    if (lensA > 0.01) {
+      /* 半径を小さめ・柄を短めにし、右カード上辺から離す */
+      var lr = Math.min(corridorH * 0.26, ar.w * 0.032);
+      var lx = ar.x1 - lr - 2, ly = tvY + tvH + corridorH * 0.42;
+      stsCircle(lx, ly, lr, 'rgba(43,91,132,.12)', STS_BLUE, a * lensA, Math.max(1.4, 1.7 * f));
+      stsLineSeg(lx - lr * 0.7, ly + lr * 0.7, lx - lr * 1.25, ly + lr * 1.25, STS_BLUE, a * lensA, Math.max(1.6, 2 * f), 22);
+      text('統計のレンズ', lx - lr * 1.45 - 5, ly + 1, {
+        size: nf, alpha: a * lensA, color: STS_BLUE, weight: 700,
+        align: 'right', maxWidth: ar.w * 0.3
+      });
+    }
+  }
+
+  function sts1MeanDraw(a, p) {
+    var hb = stsHeading('平均のワナ ― 社長1人で跳ね上がる！', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
+    var barA = stsCue(p, 0.04, 0.42);
+    var noteA = stsCue(p, 0.42, 0.70);
+    var vals = [20, 22, 25, 28, 1000];
+    var labels = ['20万', '22万', '25万', '28万', '1000万'];
+    /* 上部注記は横並び2列（左＝平均・赤／右＝中央値・緑）。
+       チップ下に社長ラベル用の余白を確保し、最下段ラベルも ar.y1 内に収める */
+    var chipH = Math.max(20, nf * 1.8);
+    var noteH = chipH + Math.max(vf * 2.4, ar.h * 0.14);
+    var baseY = ar.y1 - Math.max(as * 2.8, ar.h * 0.17);
+    var topY = ar.y0 + noteH;
+    var maxH = baseY - topY;
+    var bossH = maxH * 0.84;
+    var slot = ar.w / 5;
+    var bw = Math.min(slot * 0.58, ar.w * 0.11);
+    var i, cx, hgt;
+
+    var chipGap = ar.w * 0.03;
+    var chipW = (ar.w - chipGap) / 2;
+    var chipCY = ar.y0 + chipH / 2;
+    var narrowNow = stsNarrow();
+    stsChip(ar.x0 + chipW / 2, chipCY, chipW, chipH,
+      narrowNow ? '平均 ＝ 219万円' : '平均 ＝ 219万円（引っ張られる！）', {
+        alpha: a * noteA, stroke: STS_RED, color: STS_RED, size: nf, weight: 700
+      });
+    stsChip(ar.x0 + chipW + chipGap + chipW / 2, chipCY, chipW, chipH,
+      narrowNow ? '中央値 ＝ 25万円' : '中央値 ＝ 25万円（ビクともしない！）', {
+        alpha: a * noteA, stroke: STS_GREEN, color: STS_GREEN, size: nf, weight: 700
+      });
+
+    for (i = 0; i < 5; i++) {
+      cx = ar.x0 + slot * (i + 0.5);
+      /* 小さい棒も見えるよう平方根スケール（社長の最大高さは maxH * 0.84） */
+      hgt = bossH * Math.max(0.12, Math.sqrt(vals[i] / 1000));
+      var isBoss = i === 4, isMid = i === 2;
+      var col = isBoss ? STS_RED : (isMid ? STS_GREEN : STS_BLUE);
+      var on = clamp(barA * 5 - i, 0, 1);
+      if (isBoss) on = clamp(barA * 5 - 4, 0, 1);
+      stsRoundBox(cx - bw / 2, baseY - hgt * on, bw, Math.max(2, hgt * on),
+        isBoss ? 'rgba(192,57,43,.78)' : (isMid ? 'rgba(30,122,76,.7)' : 'rgba(43,91,132,.65)'),
+        col, a * on, Math.max(1.1, 1.3 * f));
+      if (isBoss && on > 0.8) {
+        /* 突き抜け強調：棒の真上に上向き矢印＋ラベル（チップ行には当たらない余白内） */
+        var wy = baseY - hgt;
+        var arrowLen = Math.min(maxH * 0.07, Math.max(4, (wy - (ar.y0 + noteH)) * 0.4));
+        stsArrow(cx, wy - 2, cx, wy - arrowLen, STS_RED, a * noteA, 33);
+        text('社長 1000万！', cx, wy - arrowLen - vf * 0.55, {
+          size: vf, alpha: a * noteA, color: STS_RED, weight: 700, maxWidth: slot * 1.5
+        });
+      }
+      /* 人アイコン（点の頭＋棒の体）と数値ラベル */
+      stsDot(cx, baseY + Math.max(6, 8 * f), Math.max(2.2, 3 * f), C.ink, a * on);
+      text(labels[i], cx, baseY + Math.max(as * 1.45, 13 * f), {
+        size: isBoss ? vf : as, alpha: a * on, color: isBoss ? STS_RED : C.ink,
+        weight: isBoss || isMid ? 700 : 600, maxWidth: slot * 0.98
+      });
+      if (isMid && noteA > 0.01) {
+        stsArrow(cx, baseY - hgt - vf * 1.5, cx, baseY - hgt - 3, STS_GREEN, a * noteA, 34);
+      }
+    }
+    stsLineSeg(ar.x0 + 2, baseY, ar.x1 - 2, baseY, C.ink, a * barA * 0.8, 1.2, 35);
+    text('月収（5人）', ar.x0 + ar.w * 0.5, ar.y1 - as * 0.45, {
+      size: as, alpha: a * barA * 0.85, maxWidth: ar.w * 0.6
+    });
+  }
+
+  function sts1SpreadDraw(a, p) {
+    var hb = stsHeading('ばらつきのワナ ― 平均50点でも別世界！', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
+    var drawA = stsCue(p, 0.04, 0.45);
+    var meanA = stsCue(p, 0.45, 0.75);
+    var gap = ar.w * 0.04;
+    var pw = (ar.w - gap) / 2;
+    var panelH = ar.h * 0.82;
+    var py = ar.y0 + ar.h * 0.02;
+    var panels = [
+      { title: 'A組', sub: '全員 50点前後', kinds: 'tight' },
+      { title: 'B組', sub: '0点と100点が半分ずつ', kinds: 'split' }
+    ];
+    var pi;
+    for (pi = 0; pi < 2; pi++) {
+      var px = ar.x0 + pi * (pw + gap);
+      var cfg = panels[pi];
+      stsRoundBox(px, py, pw, panelH, '#FBF9F2', C.ink, a * drawA, Math.max(1.1, 1.3 * f));
+      text(cfg.title, px + pw / 2, py + Math.max(vf * 0.85, panelH * 0.1), {
+        size: vf, alpha: a * drawA, weight: 700, maxWidth: pw * 0.9
+      });
+      var baseY = py + panelH * 0.72;
+      var topY = py + panelH * 0.24;
+      var midX = px + pw / 2;
+      var span = pw * 0.8;
+      if (cfg.kinds === 'tight') {
+        /* 真ん中にギュッと高い山 */
+        var heights = [0.25, 0.55, 0.85, 1, 0.85, 0.55, 0.25];
+        var bw2 = span / 7 * 0.72, bi;
+        for (bi = 0; bi < heights.length; bi++) {
+          var bx = px + pw * 0.1 + span * (bi + 0.5) / 7;
+          var bh = (baseY - topY) * heights[bi] * drawA;
+          stsRoundBox(bx - bw2 / 2, baseY - bh, bw2, Math.max(2, bh), 'rgba(43,91,132,.65)', STS_BLUE, a * drawA);
+        }
+      } else {
+        /* 両端に真っ二つの棒 */
+        var bw3 = span * 0.2;
+        stsRoundBox(px + pw * 0.1, topY, bw3, baseY - topY, 'rgba(192,57,43,.65)', STS_RED, a * drawA);
+        stsRoundBox(px + pw * 0.9 - bw3, topY, bw3, baseY - topY, 'rgba(192,57,43,.65)', STS_RED, a * drawA);
+        text('0点', px + pw * 0.1 + bw3 / 2, topY - nf * 0.6, {
+          size: nf, alpha: a * drawA, color: STS_RED, weight: 700, maxWidth: bw3 * 1.4
+        });
+        text('100点', px + pw * 0.9 - bw3 / 2, topY - nf * 0.6, {
+          size: nf, alpha: a * drawA, color: STS_RED, weight: 700, maxWidth: bw3 * 1.4
+        });
+      }
+      stsLineSeg(px + pw * 0.08, baseY, px + pw * 0.92, baseY, C.ink, a * drawA * 0.85, 1.2, 44 + pi);
+      /* どちらも同じ「平均50点」の縦線 */
+      stsLineSeg(midX, topY - nf * 0.4, midX, baseY, STS_GREEN, a * meanA, Math.max(1.3, 1.6 * f), 46 + pi);
+      text('平均 50点', midX, baseY + nf * 1.25, {
+        size: nf, alpha: a * meanA, color: STS_GREEN, weight: 700, maxWidth: pw * 0.94
+      });
+      text(cfg.sub, px + pw / 2, py + panelH - nf * 0.75, {
+        size: nf, alpha: a * drawA, maxWidth: pw * 0.94
+      });
+    }
+    stsCaption(['平均だけでなく「ばらつき」もセットで確かめる！'], ar, a * meanA, STS_GREEN);
+  }
+
+  function sts1CausalDraw(a, p) {
+    var hb = stsHeading('思い込みのワナ ― 一緒＝原因ではない！', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
+    var sunA = stsCue(p, 0.03, 0.28);
+    var effA = stsCue(p, 0.28, 0.55);
+    var xA = stsCue(p, 0.58, 0.85);
+    var cx = (ar.x0 + ar.x1) / 2;
+    var sunR = Math.min(ar.w * 0.055, ar.h * 0.13);
+    /* 上段：太陽＋「暑い気温」チップを中央の1グループにまとめ、中央揃えにする */
+    var chipW2 = ar.w * 0.44;
+    var groupW = sunR * 3.45 + chipW2;
+    var sunX = cx - groupW / 2 + sunR * 1.55;
+    var sunY = ar.y0 + ar.h * 0.16;
+    var i, ang;
+    stsCircle(sunX, sunY, sunR, '#F2B134', '#B07A1E', a * sunA, Math.max(1.3, 1.5 * f));
+    for (i = 0; i < 8; i++) {
+      ang = i * STS_TAU / 8;
+      stsLineSeg(sunX + Math.cos(ang) * sunR * 1.18, sunY + Math.sin(ang) * sunR * 1.18,
+        sunX + Math.cos(ang) * sunR * 1.55, sunY + Math.sin(ang) * sunR * 1.55,
+        '#B07A1E', a * sunA, Math.max(1.2, 1.5 * f), 55 + i);
+    }
+    var chipH2 = Math.max(22, nf * 1.9);
+    var chipX0 = sunX + sunR * 1.9;
+    var chipCX = chipX0 + chipW2 / 2;
+    var chipCY = sunY;
+    if (chipCX + chipW2 / 2 > ar.x1) { chipCX = ar.x1 - chipW2 / 2; chipX0 = chipCX - chipW2 / 2; }
+    stsChip(chipCX, chipCY, chipW2, chipH2,
+      '暑い気温（本当の原因）', {
+        alpha: a * sunA, stroke: '#B07A1E', color: '#8A5A00', size: nf, weight: 700
+      });
+    /* 下段：左右2箱を両端に置き、間の水平空間を赤破線＋✕ に使う（青矢印と交差しない） */
+    var bw = ar.w * 0.34;
+    var bh = ar.h * 0.28;
+    var by = ar.y1 - bh - Math.max(nf * 2.2, ar.h * 0.08);
+    var boxes = [
+      { x: ar.x0, lines: ['アイスが', 'よく売れる'] },
+      { x: ar.x1 - bw, lines: ['海・川での水の事故が', '増える'] }
+    ];
+    for (i = 0; i < 2; i++) {
+      stsRoundBox(boxes[i].x, by, bw, bh, '#FBF9F2', STS_BLUE, a * effA, Math.max(1.2, 1.4 * f));
+      stsLines(boxes[i].lines, boxes[i].x + bw / 2, by + bh * 0.3, nf, 'center', a * effA, C.ink, 700, bw * 0.94);
+    }
+    /* 青矢印：グループの中央下辺から左右2箱へ対称に伸ばす */
+    var groupBotY = Math.max(sunY + sunR * 1.55, chipCY + chipH2 / 2);
+    stsArrow(cx, groupBotY + 2, boxes[0].x + bw / 2, by - 3, STS_BLUE, a * effA, 57);
+    stsArrow(cx, groupBotY + 2, boxes[1].x + bw / 2, by - 3, STS_BLUE, a * effA, 58);
+    /* 「アイス → 事故？」破線＋✕ は2箱の間の水平空間に配置（ラベルは✕の上） */
+    var gapX0 = boxes[0].x + bw, gapX1 = boxes[1].x;
+    var yMid = by + bh * 0.5;
+    var xr = Math.min(ar.w * 0.032, bh * 0.36);
+    xr = Math.max(8, xr);
+    stsArrow(gapX0 + 4, yMid, gapX1 - 4, yMid, STS_RED, a * xA, 59, true);
+    text('アイス → 事故？', cx, yMid - xr - nf * 0.85, {
+      size: nf, alpha: a * xA, color: STS_RED, weight: 700, maxWidth: (gapX1 - gapX0) * 1.4
+    });
+    if (xA > 0.01) {
+      stsLineSeg(cx - xr, yMid - xr, cx + xr, yMid + xr, STS_RED, a * xA, Math.max(2, 2.6 * f), 60);
+      stsLineSeg(cx + xr, yMid - xr, cx - xr, yMid + xr, STS_RED, a * xA, Math.max(2, 2.6 * f), 61);
+      text('✕ 見せかけの関係！', cx, ar.y1 - nf * 0.7, {
+        size: vf, alpha: a * xA, color: STS_RED, weight: 700, maxWidth: ar.w * 0.9
+      });
+    }
   }
 
   function sts1Draw(a) {
     if (a <= 0.01) return;
-    var step = S.sts1Step | 0;
-    var p = S.sts1P || 0;
-    if (step === 0) sts1DefDraw(a, p);
-    else if (step === 1) sts1WhyDraw(a, p);
-    else sts1BridgeDraw(a, p);
+    var step = S.sts1Step | 0, p = S.sts1P || 0;
+    if (step === 0) sts1HookDraw(a, p);
+    else if (step === 1) sts1MeanDraw(a, p);
+    else if (step === 2) sts1SpreadDraw(a, p);
+    else sts1CausalDraw(a, p);
   }
 
   /* ================================================================== */
-  /* Scene 2：平均のワナと、思い込みを見抜く                              */
+  /* Scene 2：全員に聞かなくても全体がわかる――当選確実と「偏り」            */
   /* ================================================================== */
-  function sts2Enter(step) {
-    stsEnter(2);
-    sts2Reset();
-    S.sts2Step = step;
-    S.sts2P = 0;
-  }
-  function sts2Tick(step, ms) {
-    S.sts2Step = step;
-    S.sts2P = clamp(ms / (T2_DUR[step] || 9500), 0, 1);
-  }
-
-  var STS_MEAN_BASE = [20, 22, 24, 25, 25, 26, 27, 29, 30];
-  function stsMean(v) {
-    var s = 0, i;
-    for (i = 0; i < v.length; i++) s += v[i];
-    return s / v.length;
-  }
-  function stsMedian(v) {
-    var w = v.slice().sort(function (p, q) { return p - q; });
-    var n = w.length;
-    return n % 2 ? w[(n - 1) / 2] : (w[n / 2 - 1] + w[n / 2]) / 2;
-  }
-  function stsSalaryVals(outT) {
-    var v = STS_MEAN_BASE.slice();
-    v.push(lerp(30, 250, outT));
-    return v;
-  }
-
-  /* 月収の棒グラフ＋平均線・中央値線 */
-  function sts2MeanDraw(a, p) {
-    var narrow = stsNarrow();
-    var as = stsAs(), nf = stsVal(), f = fx();
-    var b = stsBox();
-    var hb = stsHeading('平均のワナと、思い込みを見抜く', a * 0.95, H * 0.05);
-    var outT = stsCue(p, 0.26, 0.70);
-    var vals = stsSalaryVals(outT);
-    var mv = stsMean(vals), mdn = stsMedian(vals);
-    var vmax = 260;
-    var gx0 = b.x0 + W * (narrow ? 0.10 : 0.075);
-    var gx1 = b.x1 - W * 0.02;
-    var yt = Math.max(hb + stsVal() * 0.6, H * 0.25);
-    var yb = b.y1 - H * 0.035;
-    var yOf = function (v) { return yb - clamp(v, 0, vmax) / vmax * (yb - yt); };
-    var i;
-
-    /* 目盛り */
-    var ticks = [0, 100, 200];
-    for (i = 0; i < ticks.length; i++) {
-      var ty = yOf(ticks[i]);
-      inkPts([[gx0 - 4, ty], [gx1 + 2, ty]], {
-        color: C.ink, width: 1, jitter: 0.1, seed: 300 + i, alpha: a * (ticks[i] === 0 ? 0.5 : 0.14)
-      });
-      text(String(ticks[i]), gx0 - as * 0.6, ty, {
-        size: as, align: 'right', alpha: a * 0.85, maxWidth: W * 0.12
-      });
-    }
-    text('万円', gx0 - as * 0.6, yt - as * 1.2, {
-      size: as, align: 'right', alpha: a * 0.7, maxWidth: W * 0.12
+  function sts2PollDraw(a, p) {
+    var hb = stsHeading('おみそ汁は1スプーンで味がわかる', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
+    var potA = stsCue(p, 0.03, 0.32);
+    var dotA = stsCue(p, 0.32, 0.62);
+    var pickA = stsCue(p, 0.62, 0.95);
+    var gap = ar.w * 0.045;
+    var pw = (ar.w - gap) / 2;
+    var ph = ar.h * 0.78;
+    var py = ar.y0 + ar.h * 0.03;
+    /* 左：お鍋＋スプーン */
+    stsRoundBox(ar.x0, py, pw, ph, 'rgba(251,249,242,.65)', C.ink, a * potA, Math.max(1.1, 1.3 * f));
+    stsPot(ar.x0 + pw / 2, py + ph * 0.52, pw * 0.66, ph * 0.52, a * potA, {
+      spoon: potA, steam: 0.9
     });
-
-    /* 棒 */
-    var n = vals.length;
-    var bw = (gx1 - gx0) / n * 0.60;
-    for (i = 0; i < n; i++) {
-      var cx = gx0 + (gx1 - gx0) * (i + 0.5) / n;
-      var v = vals[i];
-      var isOut = (i === n - 1 && outT > 0.2);
-      var topV = Math.min(v, vmax);
-      var yTop = yOf(topV);
-      var h = yb - yTop;
-      if (h < 0.6) continue;
-      stsBoxShape(cx - bw / 2, yTop, bw, h, 2, a * 0.20, null,
-        isOut ? 'rgba(217,78,65,.40)' : 'rgba(43,91,132,.24)');
-      inkPts([[cx - bw / 2, yTop], [cx - bw / 2, yb], [cx + bw / 2, yb], [cx + bw / 2, yTop]], {
-        color: isOut ? C.verm : C.ink, width: Math.max(1, 1.15 * f),
-        jitter: 0.14, seed: 320 + i, alpha: a
-      });
-    }
-    inkPts([[gx0 - 4, yb], [gx1 + 2, yb]], {
-      color: C.ink, width: Math.max(1.1, 1.3 * f), jitter: 0.12, seed: 340, alpha: a * 0.8
+    text('よくかき混ぜて1杯すくう', ar.x0 + pw / 2, py + ph * 0.9, {
+      size: nf, alpha: a * potA, weight: 700, maxWidth: pw * 0.94
     });
-
-    /* 平均線（朱・動く） */
-    var my = yOf(mv);
-    inkPts([[gx0, my], [gx1, my]], {
-      color: C.verm, width: Math.max(1.7, 2.1 * f), jitter: 0.12, seed: 351,
-      alpha: a * 0.95, dash: [7, 5]
+    /* 右：有権者ドットからランダムに一部をピックアップ */
+    var rx = ar.x0 + pw + gap;
+    stsRoundBox(rx, py, pw, ph, 'rgba(251,249,242,.65)', C.ink, a * dotA, Math.max(1.1, 1.3 * f));
+    text('偏りなく一部を聞く', rx + pw / 2, py + Math.max(nf * 1.1, ph * 0.1), {
+      size: nf, alpha: a * dotA, weight: 700, maxWidth: pw * 0.94
     });
-    text('平均 ' + stsFmt(mv, 1), gx0 + 4, my - nf * 0.9, {
-      size: nf, color: C.verm, weight: 700, align: 'left', alpha: a, maxWidth: W * 0.4
-    });
-
-    /* 中央値線（藍・動かない） */
-    var ky = yOf(mdn);
-    inkPts([[gx0, ky], [gx1, ky]], {
-      color: C.indigo, width: Math.max(1.5, 1.8 * f), jitter: 0.1, seed: 352, alpha: a * 0.95
-    });
-    text('真ん中の値 ' + stsFmt(mdn, 1), gx0, ky + nf * 1.35, {
-      size: nf, color: C.indigo, weight: 700, align: 'left', alpha: a, maxWidth: W * 0.5
-    });
-
-    stsTopStrip([
-      '平均 ' + stsFmt(mv, 1) + '万円 ／ 真ん中の値 ' + stsFmt(mdn, 1) + '万円',
-      outT > 0.45 ? '1人だけ飛び抜けた収入があると、平均だけが引っ張られる'
-        : '9人の月収に、1人だけ超高収入の人が加わると…'
-    ], a, Math.max(hb + stsVal() * 0.35, H * 0.165));
-
-    stsCaption(narrow ? ['平均だけでなく、', '真ん中の値も見れば実態がつかめる']
-      : ['平均だけでなく、小さい順に並べた「真ん中の値」も見れば実態をつかめる'],
-      a * stsCue(p, 0.55, 0.9) * 0.92);
-  }
-
-  /* 相関と因果の取り違え（アイスと水難事故） */
-  function sts2CausalDraw(a, p) {
-    var narrow = stsNarrow();
-    var as = stsAs(), nf = stsVal(), f = fx();
-    var b = stsBox();
-    var hb = stsHeading('一緒に増えても、原因とは限らない', a * 0.95, H * 0.055);
-    var rv = stsCue(p, 0.08, 0.42);
-    var rx = stsCue(p, 0.42, 0.72);
-    var ra = stsCue(p, 0.60, 0.92);
-    var cx = W / 2;
-    var yTop = Math.max(hb + H * 0.07, H * 0.30) + (narrow ? H * 0.02 : H * 0.03);
-    var yBot = yTop + (b.y1 - yTop) * (narrow ? 0.50 : 0.55);
-    var dx = narrow ? W * 0.28 : W * 0.26;
-    var nw = narrow ? W * 0.30 : Math.min(W * 0.20, 170);
-    var nh = narrow ? H * 0.095 : Math.min(H * 0.14, 74);
-
-    var node = function (x, y, title, sub, alpha, col) {
-      stsBoxShape(x - nw / 2, y - nh / 2, nw, nh, 8, alpha,
-        'rgba(34,34,34,.34)', '#FBF9F2');
-      text(title, x, y - nh * 0.10, {
-        size: nf, weight: 700, alpha: alpha, maxWidth: nw * 0.94,
-        color: col || C.ink
-      });
-      text(sub, x, y + nh * 0.25, {
-        size: as, color: C.light, alpha: alpha * 0.9, maxWidth: nw * 0.94
-      });
-    };
-
-    node(cx, yTop, '暑い気温', '本当の原因', a * rv, C.verm);
-    node(cx - dx, yBot, 'アイス', '売れる', a * rv, C.indigo);
-    node(cx + dx, yBot, '水難事故', '増える', a * rv, C.indigo);
-
-    /* 下の2つを結ぶ点線（相関）と ×（因果ではない） */
-    if (rx > 0.01) {
-      inkPts([[cx - dx + nw * 0.50, yBot], [cx + dx - nw * 0.50, yBot]], {
-        color: C.light, width: 1.4, jitter: 0.12, seed: 401, alpha: a * rx * 0.85, dash: [6, 5]
-      });
-      var mx = cx, my = yBot + nh * 0.62;
-      var xa = a * rx;
-      inkPts([[mx - nf * 0.6, my - nf * 0.6], [mx + nf * 0.6, my + nf * 0.6]], {
-        color: C.verm, width: Math.max(1.8, 2.4 * f), jitter: 0.1, seed: 402, alpha: xa
-      });
-      inkPts([[mx + nf * 0.6, my - nf * 0.6], [mx - nf * 0.6, my + nf * 0.6]], {
-        color: C.verm, width: Math.max(1.8, 2.4 * f), jitter: 0.1, seed: 403, alpha: xa
-      });
-      text('相関 ≠ 因果', cx, my + nf * 1.5, {
-        size: nf, color: C.verm, weight: 700, alpha: xa, maxWidth: W * 0.8
-      });
-    }
-
-    /* 気温から左右への矢印 */
-    if (ra > 0.01) {
-      var targets = [[cx - dx, -1], [cx + dx, 1]];
-      for (var i = 0; i < targets.length; i++) {
-        var tx = targets[i][0];
-        var sy = yTop + nh * 0.52;
-        var ey = yBot - nh * 0.56;
-        var bx = lerp(cx, tx, 0.78);
-        lineWithArrow(lerp(cx, tx, 0.16), sy, lerp(cx, bx, ra), lerp(sy, ey, ra),
-          C.verm, Math.max(1.5, 1.9 * f), a * ra * 0.9);
-      }
-    }
-
-    stsCaption(narrow ? ['本当の原因は、どちらも「暑い気温」']
-      : ['アイスが売れる日と水難事故が増える日の、本当の原因はどちらも「暑い気温」'],
-      a * stsCue(p, 0.66, 0.95) * 0.92);
-  }
-
-  /* 平均は同じでも、ばらつきが違う */
-  var STS_SP_A = [], STS_SP_B = [];
-  (function () {
-    var i;
-    for (i = 0; i < 24; i++) {
-      STS_SP_A.push(clamp(50 + 4 * stsGauss(i, 301), 10, 90));
-      STS_SP_B.push(clamp(50 + 14 * stsGauss(i, 907), 5, 95));
-    }
-  }());
-
-  function sts2SpreadDraw(a, p) {
-    var narrow = stsNarrow();
-    var as = stsAs(), nf = stsVal(), f = fx();
-    var b = stsBox();
-    var hb = stsHeading('平均だけでなく、ばらつきも見る', a * 0.95, H * 0.055);
-    var x0 = b.x0 + W * (narrow ? 0.10 : 0.085);
-    var x1 = b.x1 - W * 0.02;
-    var top = Math.max(hb + H * 0.06, H * 0.29);
-    var rowH = Math.min(H * 0.19, (b.y1 - top) * 0.34);
-    var yA = top + rowH * 1.05;
-    var yB = top + rowH * 2.35;
-    var xOf = function (v) { return x0 + clamp(v, 0, 100) / 100 * (x1 - x0); };
-    var rows = [
-      { vals: STS_SP_A, y: yA, col: C.indigo, label: 'きっちり固まる', sub: 'ばらつき 小' },
-      { vals: STS_SP_B, y: yB, col: C.verm, label: '広く散らばる', sub: 'ばらつき 大' }
-    ];
-    var i, j;
-
-    for (i = 0; i < rows.length; i++) {
-      var r = rows[i];
-      var ra = a * stsCue(p, 0.10 + i * 0.18, 0.42 + i * 0.18);
-      if (ra <= 0.01) continue;
-      inkPts([[x0, r.y + rowH * 0.55], [x1, r.y + rowH * 0.55]], {
-        color: C.ink, width: 1, jitter: 0.1, seed: 500 + i, alpha: ra * 0.35
-      });
-      /* 平均50の目安線 */
-      inkPts([[xOf(50), r.y - rowH * 0.45], [xOf(50), r.y + rowH * 0.45]], {
-        color: C.ink, width: 1.1, jitter: 0.1, seed: 510 + i, alpha: ra * 0.4, dash: [4, 4]
-      });
-      for (j = 0; j < r.vals.length; j++) {
-        var on = clamp(ra * r.vals.length - j, 0, 1);
-        if (on <= 0.01) continue;
-        var jitterY = (rnd(601 + i * 97 + j * 3.3) - 0.5) * rowH * 0.55;
-        stsDot(xOf(r.vals[j]), r.y + jitterY, Math.max(2.0, 2.7 * f), r.col, a * on * 0.85);
-      }
-      text(r.sub, x0 - as * 0.6, r.y, {
-        size: nf, color: r.col, weight: 700, align: 'right', alpha: a * ra,
-        maxWidth: W * 0.26
-      });
-      text(r.label, x1, r.y - rowH * 0.52, {
-        size: as, color: r.col, weight: 700, align: 'right', alpha: a * ra,
-        maxWidth: W * 0.36
-      });
-    }
-
-    /* 目盛り */
-    var ticks = [0, 50, 100];
-    for (i = 0; i < ticks.length; i++) {
-      text(ticks[i] + '点', xOf(ticks[i]), yB + rowH * 0.68, {
-        size: as, alpha: a * 0.8, maxWidth: W * 0.16
-      });
-    }
-
-    stsTopStrip(['どちらも平均 50 点 ／ でも散らばりが違う'],
-      a * stsCue(p, 0.35, 0.7), Math.max(hb + stsVal() * 0.35, H * 0.17));
-    stsCaption(narrow ? ['平均とばらつきを一緒に見ると、', '本当の姿が見えてくる']
-      : ['平均とばらつきを一緒に見ると、テストも工場の品質も本当の姿が見えてくる'],
-      a * stsCue(p, 0.55, 0.9) * 0.92);
-  }
-
-  function sts2Draw(a) {
-    if (a <= 0.01) return;
-    var step = S.sts2Step | 0;
-    var p = S.sts2P || 0;
-    if (step === 0) sts2MeanDraw(a, p);
-    else if (step === 1) sts2CausalDraw(a, p);
-    else sts2SpreadDraw(a, p);
-  }
-
-  /* ================================================================== */
-  /* Scene 3：全員に聞かなくても全体が分かる                              */
-  /* ================================================================== */
-  function sts3Enter(step) {
-    stsEnter(3);
-    sts3Reset();
-    S.sts3Step = step;
-    S.sts3P = 0;
-  }
-  function sts3Tick(step, ms) {
-    S.sts3Step = step;
-    S.sts3P = clamp(ms / (T3_DUR[step] || 9500), 0, 1);
-  }
-
-  /* 真の支持率（画面では見えない前提の値） */
-  var STS_P0 = 0.54;
-  function stsMargin(n) {
-    return 1.96 * Math.sqrt(STS_P0 * (1 - STS_P0) / Math.max(1, n)) * 100;
-  }
-  function stsPct(p) {
-    return (p * 100 < 0.1) ? '0.1%未満' : (p * 100).toFixed(1) + '%';
-  }
-
-  /* 有権者の点群から、偏りなく一部を選ぶ図 */
-  function sts3PollDraw(a, p) {
-    var narrow = stsNarrow();
-    var as = stsAs(), nf = stsVal(), f = fx();
-    var b = stsBox();
-    var hb = stsHeading('全員に聞かなくても、全体が分かる', a * 0.95, H * 0.05);
-    var cols = 12, rows = 8;
-    var gx0 = b.x0 + W * 0.02, gx1 = b.x1 - W * 0.02;
-    var gy0 = Math.max(hb + H * 0.07, H * 0.30);
-    var gy1 = b.y1 - H * 0.045;
-    var cw = (gx1 - gx0) / cols, ch = (gy1 - gy0) / rows;
-    var ra = stsCue(p, 0.02, 0.40);
-    var rp = stsCue(p, 0.38, 0.78);
-    var i, j, k = 0;
-
+    var cols = 7, rows = 5, i, j, k = 0;
+    var gx0 = rx + pw * 0.1, gx1 = rx + pw * 0.9;
+    var gy0 = py + ph * 0.22, gy1 = py + ph * 0.8;
     for (j = 0; j < rows; j++) {
       for (i = 0; i < cols; i++) {
-        var px = gx0 + (i + 0.5) * cw, py = gy0 + (j + 0.5) * ch;
-        var on = clamp((ra * cols * rows - k) / 10, 0, 1);
-        if (on <= 0.01) { k++; continue; }
-        var picked = (k % 7 === 2);
-        var pk = picked ? clamp((rp * cols * rows - k) / 8, 0, 1) : 0;
-        stsDot(px, py, Math.max(2.2, 3.0 * f), picked ? C.indigo : C.light,
-          a * on * (picked ? lerp(0.4, 1, pk) : 0.55));
-        if (picked && pk > 0.55) {
+        var px2 = gx0 + (i + 0.5) * (gx1 - gx0) / cols;
+        var py2 = gy0 + (j + 0.5) * (gy1 - gy0) / rows;
+        var picked = (k % 5 === 1 || k % 7 === 3);
+        var on = clamp(dotA * (cols * rows) - k, 0, 1);
+        var pk = picked ? clamp(pickA * (cols * rows) - k, 0, 1) : 0;
+        stsDot(px2, py2, Math.max(2.2, 3.2 * f), picked ? STS_RED : C.light,
+          a * on * (picked ? lerp(0.45, 1, pk) : 0.6));
+        if (picked && pk > 0.4) {
           ctx.save();
-          ctx.globalAlpha = a * (pk - 0.55) * 1.8;
-          ctx.strokeStyle = C.indigo;
-          ctx.lineWidth = Math.max(1, 1.1 * f);
+          ctx.globalAlpha = a * pk * 0.9;
+          ctx.strokeStyle = STS_RED;
+          ctx.lineWidth = Math.max(1, 1.2 * f);
           ctx.beginPath();
-          ctx.arc(px, py, Math.max(5.2, 7.0 * f), 0, STS_TAU);
+          ctx.arc(px2, py2, Math.max(4.5, 6 * f), 0, STS_TAU);
           ctx.stroke();
           ctx.restore();
         }
         k++;
       }
     }
-
-    text('全体（母集団）', W / 2, gy1 + as * 1.5, {
-      size: as, alpha: a * 0.85, maxWidth: W * 0.7
-    });
-    text('偏りなく選んだ一部＝標本', W / 2, gy0 - as * 1.0, {
-      size: nf, color: C.indigo, weight: 700, alpha: a * rp, maxWidth: W * 0.9
-    });
-
-    stsCaption(narrow ? ['一部から全体の割合を推理できる']
-      : ['偏りなく選んだ一部から、全体の割合を推理できる'], a * stsCue(p, 0.55, 0.9) * 0.92);
+    stsCaption(['全体から偏りなく選んだ一部で、全体を推理できる！'], ar, a * pickA, STS_BLUE);
   }
 
-  /* 信頼区間の数直線（38〜70%） */
-  function stsCIDraw(a, n, opts) {
-    opts = opts || {};
-    var narrow = stsNarrow();
-    var b = stsBox();
-    var x0 = b.x0 + W * (narrow ? 0.045 : 0.035);
-    var x1 = b.x1 - W * 0.02;
-    var yc = b.y0 + (b.y1 - b.y0) * (narrow ? 0.38 : 0.42);
-    var min = 38, max = 70;
-    var xOf = function (v) { return x0 + (clamp(v, min, max) - min) / (max - min) * (x1 - x0); };
-    var as = stsAs(), nf = stsVal();
-    var E = stsMargin(n);
-    var lo = STS_P0 * 100 - E, hi = STS_P0 * 100 + E;
-    var found = lo > 50;
-    var bandH = Math.max(18, H * 0.085);
-    var i;
-
-    /* 軸 */
-    inkPts([[x0, yc], [x1, yc]], {
-      color: C.ink, width: Math.max(1.1, 1.3 * fx()), jitter: 0.1, seed: 600, alpha: a * 0.8
+  function sts2BiasDraw(a, p) {
+    var hb = stsHeading('人数より先に「偏り」が命！', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var nf = stsNote(), vf = stsVal(), f = fx();
+    var potA = stsCue(p, 0.03, 0.35);
+    var dartA = stsCue(p, 0.4, 0.75);
+    var gap = ar.w * 0.045;
+    var pw = (ar.w - gap) / 2;
+    var ph = ar.h * 0.82;
+    var py = ar.y0 + ar.h * 0.02;
+    /* 左：かき混ぜないお鍋の上澄みすくい＋駅前調査 */
+    stsRoundBox(ar.x0, py, pw, ph, 'rgba(251,249,242,.65)', STS_RED, a * potA, Math.max(1.1, 1.3 * f));
+    stsPot(ar.x0 + pw / 2, py + ph * 0.42, pw * 0.66, ph * 0.44, a * potA, {
+      bias: true, spoon: potA * 0.9, steam: 0.35
     });
-    var ticks = [40, 45, 50, 55, 60, 65];
-    for (i = 0; i < ticks.length; i++) {
-      inkPts([[xOf(ticks[i]), yc - 4], [xOf(ticks[i]), yc + 4]], {
-        color: C.ink, width: 1, jitter: 0.08, seed: 610 + i, alpha: a * 0.5
+    stsLines(['平日の駅前だけで調査', '→ 偏った意見ばかり！'],
+      ar.x0 + pw / 2, py + ph * 0.72, nf, 'center', a * potA, STS_RED, 700, pw * 0.94);
+    /* 右：ダーツ的対比（上下2段） */
+    var rx = ar.x0 + pw + gap;
+    stsRoundBox(rx, py, pw, ph, 'rgba(251,249,242,.65)', C.ink, a * dartA, Math.max(1.1, 1.3 * f));
+    var rY1 = py + ph * 0.08, rY2 = py + ph * 0.54;
+    var rr = Math.min(pw * 0.16, ph * 0.13);
+    stsTarget(rx + pw * 0.28, rY1 + ph * 0.18, rr, a * dartA, false);
+    stsLines(['偏りあり 10万人', '✕ 的から大きく外れた矢'],
+      rx + pw * 0.67, rY1 + ph * 0.13, nf, 'center', a * dartA, STS_RED, 700, pw * 0.56);
+    stsTarget(rx + pw * 0.28, rY2 + ph * 0.18, rr, a * dartA, true);
+    stsLines(['偏りなし 1000人', '◯ 的のど真ん中！'],
+      rx + pw * 0.67, rY2 + ph * 0.13, nf, 'center', a * dartA, STS_GREEN, 700, pw * 0.56);
+    stsLineSeg(rx + pw * 0.1, py + ph * 0.5, rx + pw * 0.9, py + ph * 0.5, C.light, a * dartA, 1.1, 81);
+    stsCaption(['人数を増やす前に「偏りなく選ぶこと」が命！'], ar, a * dartA, STS_RED);
+  }
+
+  function stsAxisBand(ar, y, xOf, vals, a, opt) {
+    /* 共通の横軸帯（50%赤線＋54%中心の帯） */
+    var v50 = xOf(50), v54 = xOf(54);
+    stsLineSeg(v50, y - 6, v50, y + ar.h * 0.1, STS_RED, a, Math.max(1.4, 1.7 * fx()), 95);
+    text('50%', v50, y - 12, {
+      size: stsAs(), alpha: a, color: STS_RED, weight: 700, maxWidth: 60
+    });
+    stsRoundBox(xOf(vals.lo), y - 5, Math.max(3, xOf(vals.hi) - xOf(vals.lo)),
+      Math.max(10, ar.h * 0.045), 'rgba(43,91,132,.4)', STS_BLUE, a, 1.2);
+    stsDot(v54, y + 2, Math.max(2.4, 3.2 * fx()), STS_BLUE, a);
+  }
+
+  function sts2CIDraw(a, p) {
+    var hb = stsHeading('人数を増やすと「誤差の帯」が縮む', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
+    var ns = [50, 500, 1000];
+    var rowA = [];
+    var gx0 = ar.x0 + ar.w * 0.16, gx1 = ar.x1 - ar.w * 0.02;
+    var xOf = function (v) { return gx0 + (clamp(v, 40, 68) - 40) / 28 * (gx1 - gx0); };
+    var y0 = ar.y0 + ar.h * 0.18;
+    var y1 = ar.y1 - Math.max(nf * 3.8, ar.h * 0.26);
+    var i, y;
+    for (i = 0; i < 3; i++) rowA[i] = stsCue(p, 0.05 + i * 0.24, 0.26 + i * 0.24);
+    var winA = stsCue(p, 0.74, 0.98);
+    /* 50%赤縦ライン（全行共通） */
+    stsLineSeg(xOf(50), y0 - nf * 1.4, xOf(50), y1 + nf * 0.6, STS_RED, a * Math.max(rowA[0], 0.001), Math.max(1.4, 1.7 * f), 96);
+    text('50%', xOf(50), y0 - Math.max(nf * 1.4, ar.h * 0.08), {
+      size: as, alpha: a * rowA[0], color: STS_RED, weight: 700, maxWidth: 60
+    });
+    for (i = 0; i < 3; i++) {
+      y = y0 + (y1 - y0) * i / 2;
+      var n = ns[i], m = stsMargin(n);
+      var lo = 54 - m, hi = 54 + m;
+      text(n + '人', ar.x0 + ar.w * 0.07, y + 2, {
+        size: vf, alpha: a * rowA[i], weight: 700, maxWidth: ar.w * 0.14
       });
-      text(ticks[i] + '%', xOf(ticks[i]), yc + as * 1.45, {
-        size: as, alpha: a * 0.85, maxWidth: W * 0.12
+      stsRoundBox(xOf(lo), y - Math.max(6, ar.h * 0.03), Math.max(3, xOf(hi) - xOf(lo)),
+        Math.max(12, ar.h * 0.06), 'rgba(43,91,132,.45)', STS_BLUE, a * rowA[i], 1.2);
+      stsDot(xOf(54), y + 2, Math.max(2.4, 3.2 * f), STS_BLUE, a * rowA[i]);
+      text('54% ±' + m.toFixed(1) + '%', clamp(xOf(54), gx0 + 40, gx1 - 40), y - Math.max(nf * 1.15, ar.h * 0.055), {
+        size: nf, alpha: a * rowA[i], color: STS_BLUE, weight: 700, maxWidth: ar.w * 0.3
       });
-    }
-
-    /* 過半数の線 */
-    inkPts([[xOf(50), yc - bandH * 1.5], [xOf(50), yc + bandH * 1.5]], {
-      color: C.ink, width: Math.max(1.2, 1.5 * fx()), jitter: 0.1,
-      seed: 620, alpha: a * 0.75, dash: [5, 4]
-    });
-    text('50%（過半数）', xOf(50), yc - bandH * 1.8, {
-      size: as, weight: 700, alpha: a * 0.9, maxWidth: W * 0.3
-    });
-
-    /* 誤差の帯 */
-    ctx.save();
-    ctx.globalAlpha = a * 0.20;
-    ctx.fillStyle = found ? 'rgba(217,78,65,.95)' : 'rgba(43,91,132,.85)';
-    ctx.fillRect(xOf(lo), yc - bandH / 2, Math.max(2, xOf(hi) - xOf(lo)), bandH);
-    ctx.restore();
-    var col = found ? C.verm : C.indigo;
-    inkPts([[xOf(lo), yc - bandH / 2], [xOf(hi), yc - bandH / 2]], {
-      color: col, width: 1.4, jitter: 0.1, seed: 630, alpha: a * 0.9
-    });
-    inkPts([[xOf(lo), yc + bandH / 2], [xOf(hi), yc + bandH / 2]], {
-      color: col, width: 1.4, jitter: 0.1, seed: 631, alpha: a * 0.9
-    });
-    inkPts([[xOf(lo), yc - bandH / 2], [xOf(lo), yc + bandH / 2]], {
-      color: col, width: 1.2, jitter: 0, seed: 632, alpha: a * 0.9
-    });
-    inkPts([[xOf(hi), yc - bandH / 2], [xOf(hi), yc + bandH / 2]], {
-      color: col, width: 1.2, jitter: 0, seed: 633, alpha: a * 0.9
-    });
-    stsDot(xOf(54), yc, Math.max(3.0, 3.8 * fx()), C.ink, a);
-
-    /* 読み取り */
-    var fy = Math.min(b.y1 - nf * 2.4, yc + bandH / 2 + nf * 2.0);
-    text('調査 ' + Math.round(n) + '人：54.0% ± 誤差 ' + E.toFixed(1) + '%', W / 2, fy, {
-      size: nf, weight: 700, alpha: a, maxWidth: W * 0.94
-    });
-    text('本当の支持率がありそうな幅：' + lo.toFixed(1) + '% 〜 ' + hi.toFixed(1) + '%',
-      W / 2, fy + nf * 1.5, {
-        size: nf, weight: 700, color: col, alpha: a, maxWidth: W * 0.94
-      });
-    if (!opts.noBadge) {
-      var badgeY = Math.min(b.y1 - nf * 0.5, fy + nf * 3.0);
-      if (found) {
-        text('当確！', W / 2, badgeY, {
-          size: nf, weight: 700, color: C.verm, alpha: a, maxWidth: W * 0.4
-        });
-      } else {
-        text('50%をまたいでいるので、まだ当落は不明', W / 2, badgeY, {
-          size: as, alpha: a * 0.92, maxWidth: W * 0.94
-        });
+      if (i === 2 && winA > 0.01) {
+        stsChip(ar.x1 - ar.w * 0.13, y - Math.max(nf * 1.15, ar.h * 0.055), ar.w * 0.26,
+          Math.max(22, nf * 1.9), '★ 当選確実！', {
+            alpha: a * winA, stroke: STS_RED, color: STS_RED, size: nf, weight: 700
+          });
       }
     }
-    return { found: found, E: E, lo: lo, hi: hi };
+    /* 軸目盛り（キャプションと分離した行に配置） */
+    var ticks = [40, 50, 54, 60, 68];
+    for (i = 0; i < ticks.length; i++) {
+      text(ticks[i] + '%', xOf(ticks[i]), y1 + Math.max(nf * 1.5, ar.h * 0.09), {
+        size: as, alpha: a * rowA[2] * 0.9, color: ticks[i] === 50 ? STS_RED : C.ink,
+        weight: ticks[i] === 50 ? 700 : 500, maxWidth: 52
+      });
+    }
+    /* 最下段キャプションは目盛り行とはっきり分離して最下部に配置 */
+    text('帯の左端が50%を超えた瞬間が「当選確実」！', (ar.x0 + ar.x1) / 2, ar.y1 - nf * 0.45, {
+      size: nf, alpha: a * winA, color: STS_RED, weight: 700, maxWidth: ar.w * 0.95
+    });
   }
 
-  function sts3CIDraw(a, p) {
-    var hb = stsHeading('人数が増えるほど、幅は狭くなる', a * 0.95, H * 0.05);
-    var n = 50 + (2000 - 50) * easeInOutCubic(stsCue(p, 0.10, 0.92));
-    stsTopStrip(['調べる人数を増やすと、予想の幅がギュッと縮む'],
-      a * stsCue(p, 0.25, 0.55), Math.max(hb + stsVal() * 0.35, H * 0.165));
-    stsCIDraw(a, n);
+  function sts2PlayDraw(a) {
+    var hb = stsHeading('体験① 人数を増やして当確を見よう', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var as = stsAs(), nf = stsNote(), vf = stsVal(), f = fx();
+    var n = clamp(Math.round(S.stsNq || 100), 50, 2000);
+    var m = stsMargin(n);
+    var lo = 54 - m, hi = 54 + m;
+    var clear = lo > 50;
+    var gx0 = ar.x0 + ar.w * 0.03, gx1 = ar.x1 - ar.w * 0.03;
+    var xOf = function (v) { return gx0 + (clamp(v, 40, 68) - 40) / 28 * (gx1 - gx0); };
+    /* 縦4層に分離：①判定 ②軸と帯 ③目盛りのみ ④サマリー帯（下限/上限は帯内に統合） */
+    var narrowNow = stsNarrow();
+    var judSize = narrowNow ? nf : vf;
+    var yMid = ar.y0 + ar.h * 0.44;
+    /* ① 上段：判定チップ（コンパクト化し、軸ラベルと絶対に接触させない） */
+    var judY = ar.y0 + ar.h * 0.09;
+    if (clear) {
+      stsChip((ar.x0 + ar.x1) / 2, judY, ar.w * 0.82,
+        Math.max(18, judSize * 1.75), '★ 50%超え確定 → 当選確実！', {
+          alpha: a, stroke: STS_RED, color: STS_RED, size: judSize, weight: 700
+        });
+    } else {
+      text('まだ50%を超え切らない…人数を増やそう', (ar.x0 + ar.x1) / 2, judY, {
+        size: judSize, alpha: a, color: C.light, weight: 700, maxWidth: ar.w * 0.95
+      });
+    }
+    /* ② 中段：横軸＋50%赤縦線＋誤差帯＋54%ドットと真上ラベル。
+       スマホでは軸上の「50%（基準）」を省略し、軸直下の赤い50%目盛りに委ねる */
+    stsLineSeg(gx0, yMid, gx1, yMid, C.ink, a * 0.75, 1.2, 97);
+    stsLineSeg(xOf(50), yMid - ar.h * 0.18, xOf(50), yMid + ar.h * 0.12, STS_RED, a, Math.max(1.6, 2 * f), 98);
+    if (!narrowNow) {
+      text('50%（基準）', xOf(50) - 5, yMid - ar.h * 0.2, {
+        size: as, alpha: a, color: STS_RED, weight: 700, align: 'right', maxWidth: 100
+      });
+    }
+    stsRoundBox(xOf(lo), yMid - ar.h * 0.07, Math.max(3, xOf(hi) - xOf(lo)), ar.h * 0.14,
+      clear ? 'rgba(192,57,43,.5)' : 'rgba(43,91,132,.45)', clear ? STS_RED : STS_BLUE, a, 1.4);
+    stsDot(xOf(54), yMid, Math.max(3, 4 * f), STS_BLUE, a);
+    text('54%', xOf(54), yMid - ar.h * 0.14, {
+      size: vf, alpha: a, color: STS_BLUE, weight: 700, maxWidth: 60
+    });
+    /* ③ 軸直下：目盛りのみ */
+    var ticks = [40, 50, 60, 68], i;
+    for (i = 0; i < ticks.length; i++) {
+      text(ticks[i] + '%', xOf(ticks[i]), yMid + ar.h * 0.16, {
+        size: as, alpha: a * 0.85, color: ticks[i] === 50 ? STS_RED : C.ink, maxWidth: 52
+      });
+    }
+    /* ④ 最下段：サマリー帯（下限〜上限を1行に統合し、2行とも枠内に完全収容） */
+    var boxY = yMid + ar.h * 0.24;
+    var boxH = Math.max(26, ar.y1 - boxY);
+    var sumSize = narrowNow ? nf : vf;
+    stsRoundBox(ar.x0, boxY, ar.w, boxH, clear ? '#FBF0EC' : '#FBF9F2',
+      clear ? STS_RED : STS_BLUE, a, 1.3);
+    text('調査 ' + n + '人 ／ 54% ± ' + m.toFixed(1) + '%（' + lo.toFixed(1) + '%〜' + hi.toFixed(1) + '%）',
+      (ar.x0 + ar.x1) / 2, boxY + boxH * 0.32, {
+        size: sumSize, alpha: a, color: clear ? STS_RED : C.ink, weight: 700, maxWidth: ar.w * 0.95
+      });
+    text(clear ? '★ 帯の左端が50%を超えた！' : '人数を増やすと帯が縮み、左端が右へ寄ります',
+      (ar.x0 + ar.x1) / 2, boxY + boxH * 0.72, {
+        size: sumSize, alpha: a, color: clear ? STS_RED : C.ink, weight: 700, maxWidth: ar.w * 0.95
+      });
+  }
+
+  function sts2Draw(a) {
+    if (a <= 0.01) return;
+    var step = S.sts2Step | 0, p = S.sts2P || 0;
+    if (step === 0) sts2PollDraw(a, p);
+    else if (step === 1) sts2BiasDraw(a, p);
+    else if (step === 2) sts2CIDraw(a, p);
+    else sts2PlayDraw(a);
+  }
+
+  /* ================================================================== */
+  /* Scene 3：「本当に効いた！」と「ただの偶然」を見分ける                  */
+  /* ================================================================== */
+  function stsBellAxis(a, g, nf, alpha) {
+    var ticks = [40, 50, 60, 70], i;
+    for (i = 0; i < ticks.length; i++) {
+      stsLineSeg(g.xOf(ticks[i]), g.yb, g.xOf(ticks[i]), g.yb + 4, C.ink, a * alpha * 0.8, 1.1, 900 + i);
+      text(ticks[i] + '人', g.xOf(ticks[i]), g.yb + nf * 1.35, {
+        size: stsAs(), alpha: a * alpha * 0.9, maxWidth: 56
+      });
+    }
+  }
+
+  function sts3TestDraw(a, p) {
+    var hb = stsHeading('「55人」でも効いたとは言い切れない', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var nf = stsNote(), vf = stsVal();
+    var bellA = stsCue(p, 0.03, 0.3);
+    var pinA = stsCue(p, 0.35, 0.65);
+    var zoneA = stsCue(p, 0.62, 0.95);
+    var bandH = Math.max(nf * 4.4, ar.h * 0.30);
+    var bellBot = ar.y1 - bandH;
+    var g = stsBellGeo(ar.x0 + ar.w * 0.03, ar.x1 - ar.w * 0.03,
+      ar.y0 + Math.max(nf * 2, ar.h * 0.12), bellBot - nf * 2.0);
+    stsBellBody(a, g, bellA);
+    if (pinA > 0.01) {
+      /* 50人チップは上・幅広、55人チップは下・幅狭にずらして重ねない */
+      stsPin(a * pinA, g, 50, STS_BLUE, '50人（効果ゼロ）', ar.w * 0.28, true);
+      stsPin(a * pinA, g, 55, STS_BLUE, '55人', ar.w * 0.16, false, nf * 0.6);
+    }
+    stsBellAxis(a, g, nf, bellA);
+    /* ゾーンチップと軸キャプションは下部帯内に収め、軸目盛りと干渉させない */
+    if (zoneA > 0.01) {
+      stsChip((ar.x0 + ar.x1) / 2, bellBot + bandH * 0.3, ar.w * 0.88,
+        Math.max(22, nf * 1.9), '55人は「まだ普通に起きる偶然ゾーン」', {
+          alpha: a * zoneA, stroke: STS_BLUE, color: STS_BLUE, size: nf, weight: 700
+        });
+      text('100人中「良い」と答えた人数（効果ゼロのときの偶然の山）', (ar.x0 + ar.x1) / 2, bellBot + bandH * 0.82, {
+        size: nf, alpha: a * zoneA, maxWidth: ar.w * 0.96
+      });
+    }
+  }
+
+  function sts3LineDraw(a, p) {
+    var hb = stsHeading('偶然5%未満の境目 ― 59人以上', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var nf = stsNote(), vf = stsVal();
+    var bellA = stsCue(p, 0.03, 0.28);
+    var redA = stsCue(p, 0.3, 0.55);
+    var pinA = stsCue(p, 0.55, 0.8);
+    var bandA = stsCue(p, 0.78, 1);
+    /* 下部ワンポイント帯を先に確保（スマホでも縦はみ出しゼロ） */
+    var bandH = Math.max(nf * 3.1, ar.h * 0.26);
+    var bandY = ar.y1 - bandH;
+    var bellBot = bandY - ar.h * 0.04;
+    var g = stsBellGeo(ar.x0 + ar.w * 0.03, ar.x1 - ar.w * 0.03,
+      ar.y0 + Math.max(nf * 2, ar.h * 0.14), bellBot - nf * 1.8);
+    stsBellBody(a, g, bellA);
+    stsBellTail(a, g, 59, redA);
+    if (redA > 0.01) {
+      /* ゾーンチップは左上、62人ピンチップは右寄りに分離して重ねない */
+      stsChip(ar.x0 + ar.w * 0.2, g.yt + nf * 0.5,
+        ar.w * 0.36, Math.max(20, nf * 1.8), '59人以上＝5%未満ゾーン', {
+          alpha: a * redA, stroke: STS_RED, color: STS_RED, size: nf, weight: 700
+        });
+      /* 境目ラベルは赤縦線の左肩（軸目盛り60人と衝突しない位置） */
+      text('59人以上', g.xOf(59) - 4, g.yOf(59) - nf * 0.8, {
+        size: stsAs(), alpha: a * redA, color: STS_RED, weight: 700,
+        align: 'right', maxWidth: 90
+      });
+    }
+    if (pinA > 0.01) {
+      var pinChip = stsPin(a * pinA, g, 62, STS_RED, '62人：偶然の確率0.8% → 効果あり！', ar.w * 0.4, true);
+      /* チップ下辺中央 → 62人の赤ドットへ細い赤い点線（引き出し線）をつなぐ */
+      if (pinChip) {
+        var lx0 = pinChip.cx, ly0 = pinChip.cy + pinChip.h / 2;
+        var lx1 = g.xOf(62), ly1 = g.yOf(62);
+        var segN = 8, si;
+        for (si = 0; si < segN; si++) {
+          if (si % 2 === 1) continue;
+          stsLineSeg(lerp(lx0, lx1, si / segN), lerp(ly0, ly1, si / segN),
+            lerp(lx0, lx1, Math.min(1, (si + 1.3) / segN)), lerp(ly0, ly1, Math.min(1, (si + 1.3) / segN)),
+            STS_RED, a * pinA, Math.max(1, 1.1 * fx()), 895 + si);
+        }
+      }
+    }
+    stsBellAxis(a, g, nf, bellA);
+    /* 誠実ワンポイント帯 */
+    stsRoundBox(ar.x0, bandY, ar.w, bandH, '#FBF0EC', STS_RED, a * bandA, 1.3);
+    stsLines([
+      '※5%基準＝100回に5回は偶然の誤判定もある',
+      '→ 大事な新薬は、別のチームで再実験して確認！'
+    ], (ar.x0 + ar.x1) / 2, bandY + bandH * 0.3, nf, 'center', a * bandA, STS_RED, 700, ar.w * 0.94);
   }
 
   function sts3PlayDraw(a) {
-    var hb = stsHeading('人数を動かして、幅を確かめよう', a * 0.95, H * 0.05);
-    var n = clamp(S.stsNq || 200, 50, 2000);
-    stsTopStrip(['スライダーで人数を変えると、予想の幅が変わる'],
-      a, Math.max(hb + stsVal() * 0.35, H * 0.165));
-    stsCIDraw(a, n, { noBadge: false });
+    var hb = stsHeading('体験② 偶然の境目を探そう', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var nf = stsNote(), vf = stsVal(), as = stsAs();
+    var k = clamp(Math.round(S.stsHit || 53), 50, 75);
+    var pv = stsPValue(k);
+    var sig = k >= 59;
+    /* 上部判定チップは削除し、確率と判定文を下部帯1箇所に集約（釣鐘上部を広く確保） */
+    var bandH = Math.max(nf * 2.8, ar.h * 0.28);
+    var bellBot = ar.y1 - bandH - Math.max(nf * 1.9, ar.h * 0.08);
+    var g = stsBellGeo(ar.x0 + ar.w * 0.03, ar.x1 - ar.w * 0.03,
+      ar.y0 + Math.max(nf * 1.6, ar.h * 0.08), bellBot - nf * 1.8);
+    stsBellBody(a, g, 1);
+    stsBellTail(a, g, 59, 0.9);
+    stsPin(a, g, k, sig ? STS_RED : STS_BLUE,
+      k + '人', ar.w * 0.18, false);
+    stsBellAxis(a, g, nf, 1);
+    /* 偶然確率のリアルタイム表示（下部帯） */
+    stsRoundBox(ar.x0, ar.y1 - bandH, ar.w, bandH, sig ? '#FBF0EC' : '#FBF9F2', sig ? STS_RED : STS_BLUE, a, 1.3);
+    stsLines([
+      '偶然これ以上になる確率 ＝ ' + stsPct(pv),
+      sig ? '★ 5%未満の珍しいゾーン → 効果ありと判定！' : '59人以上で5%未満の境目を超えます'
+    ], (ar.x0 + ar.x1) / 2, ar.y1 - bandH + bandH * 0.26, vf, 'center', a,
+      sig ? STS_RED : C.ink, 700, ar.w * 0.95);
   }
 
   function sts3Draw(a) {
     if (a <= 0.01) return;
-    var step = S.sts3Step | 0;
-    var p = S.sts3P || 0;
-    if (step === 0) sts3PollDraw(a, p);
-    else if (step === 1) sts3CIDraw(a, p);
+    var step = S.sts3Step | 0, p = S.sts3P || 0;
+    if (step === 0) sts3TestDraw(a, p);
+    else if (step === 1) sts3LineDraw(a, p);
     else sts3PlayDraw(a);
   }
 
   /* ================================================================== */
-  /* Scene 4：「本当に効いた」と「ただの偶然」を見分ける                  */
+  /* Scene 4：数字のうしろにある「本当」を見抜くメガネ                      */
   /* ================================================================== */
-  function sts4Enter(step) {
-    stsEnter(4);
-    sts4Reset();
-    S.sts4Step = step;
-    S.sts4P = 0;
-  }
-  function sts4Tick(step, ms) {
-    S.sts4Step = step;
-    S.sts4P = clamp(ms / (T4_DUR[step] || 9500), 0, 1);
-  }
-
-  var STS_MU = 50, STS_SIG = 5;
-  function stsZ(x) { return (x - STS_MU) / STS_SIG; }
-  function stsPValue(x) { return 0.5 * (1 - erf(stsZ(x) / Math.SQRT2)); }
-
-  function stsBellGeo() {
-    var b = stsBox();
-    var x0 = b.x0 + W * 0.02;
-    var x1 = b.x1 - W * 0.01;
-    var yt = b.y0 + H * 0.045;
-    var hf = stsNarrow() ? 0.52 : 0.62;
-    var yb = yt + (b.y1 - yt) * hf;
-    var vmin = 33, vmax = 70;
-    return {
-      x0: x0, x1: x1, yt: yt, yb: yb, vmin: vmin, vmax: vmax,
-      xOf: function (v) { return x0 + (clamp(v, vmin, vmax) - vmin) / (vmax - vmin) * (x1 - x0); },
-      yOf: function (v) {
-        var d = Math.exp(-0.5 * Math.pow((v - STS_MU) / STS_SIG, 2));
-        return yb - d * (yb - yt);
-      }
-    };
-  }
-
-  /* 釣鐘の右側の塗り（from 〜 vmax） */
-  function stsBellTail(a, g, from, color, alpha) {
-    if (alpha <= 0.01) return;
-    var pts = [], i, n = 48;
-    pts.push([g.xOf(from), g.yb]);
-    for (i = 0; i <= n; i++) {
-      var v = lerp(from, g.vmax, i / n);
-      pts.push([g.xOf(v), g.yOf(v)]);
-    }
-    pts.push([g.xOf(g.vmax), g.yb]);
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.28;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.closePath();
-    ctx.fill();
-    ctx.clip();
-    ctx.globalAlpha = alpha * 0.5;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
-    var gy0 = g.yt - 10, gy1 = g.yb + 4;
-    var step = Math.max(7, 9 * fx());
-    for (var d = g.xOf(from) - (gy1 - gy0); d < g.x1 + 10; d += step) {
-      ctx.beginPath();
-      ctx.moveTo(d, gy1);
-      ctx.lineTo(d + (gy1 - gy0), gy0);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function stsBellBase(a, g) {
-    var pts = [], i, n = 96, as = stsAs();
-    for (i = 0; i <= n; i++) {
-      var v = lerp(g.vmin, g.vmax, i / n);
-      pts.push([g.xOf(v), g.yOf(v)]);
-    }
-    inkPts([[g.x0, g.yb], [g.x1, g.yb]], {
-      color: C.ink, width: Math.max(1.2, 1.4 * fx()), jitter: 0.1, seed: 701, alpha: a * 0.85
+  function sts4WrapDraw(a, p) {
+    var hb = stsHeading('数字のうしろにある「本当」を見抜くメガネ', a * 0.95, H * 0.04);
+    var ar = stsArea(hb);
+    var nf = stsNote(), vf = stsVal(), f = fx();
+    var glassA = stsCue(p, 0.03, 0.3);
+    var cardA = stsCue(p, 0.3, 0.65);
+    var msgA = stsCue(p, 0.68, 1);
+    var cx = (ar.x0 + ar.x1) / 2;
+    var narrowNow = stsNarrow();
+    /* メガネはコンパクトに上部へ寄せ、下文字とカード群の間に隙間を確保 */
+    var glassW = Math.min(ar.w * 0.34, ar.h * 0.65);
+    var glassY = ar.y0 + ar.h * 0.13;
+    stsGlasses(cx, glassY, glassW, a * glassA);
+    text('統計 ＝ 数字から本質を見抜くメガネ', cx, ar.y0 + ar.h * 0.32, {
+      size: vf, alpha: a * glassA, color: STS_BLUE, weight: 700, maxWidth: ar.w * 0.95
     });
-    inkPts([[g.x0, g.yb], [g.x0, g.yt]], {
-      color: C.ink, width: 1.2, jitter: 0.1, seed: 703, alpha: a * 0.6
-    });
-    text('起きやすさ（確率）', g.x0 + as * 0.4, g.yt - as * 0.5, {
-      size: as, color: C.light, align: 'left', alpha: a * 0.88, maxWidth: W * 0.34
-    });
-    inkPts(pts, {
-      color: C.ink, width: Math.max(1.8, 2.2 * fx()), jitter: 0.14, seed: 702, alpha: a
-    });
-    var ticks = [40, 50, 60, 70];
-    for (i = 0; i < ticks.length; i++) {
-      inkPts([[g.xOf(ticks[i]), g.yb], [g.xOf(ticks[i]), g.yb + 4]], {
-        color: C.ink, width: 1, jitter: 0.08, seed: 710 + i, alpha: a * 0.5
-      });
-      text(String(ticks[i]), g.xOf(ticks[i]), g.yb + as * 1.4, {
-        size: as, alpha: a * 0.85, maxWidth: W * 0.14
-      });
-    }
-    text('100人中「良い」と答えた人数', W / 2, g.yb + as * 3.0, {
-      size: as, alpha: a * 0.8, maxWidth: W * 0.9
-    });
-    inkPts([[g.xOf(STS_MU), g.yb], [g.xOf(STS_MU), g.yOf(STS_MU) - 6]], {
-      color: C.light, width: 1.2, jitter: 0, seed: 720, alpha: a * 0.45, dash: [4, 4]
-    });
-  }
-
-  function sts4TestDraw(a, p) {
-    var narrow = stsNarrow();
-    var as = stsAs(), nf = stsVal();
-    var b = stsBox();
-    var hb = stsHeading('「本当に効いた」と「ただの偶然」', a * 0.95, H * 0.045);
-    var g = stsBellGeo();
-    stsBellBase(a, g);
-    var ta = a * stsCue(p, 0.28, 0.70);
-    var xCrit = STS_MU + 1.6448536 * STS_SIG;   /* 約58.2人 → 59人以上 */
-    stsBellTail(a, g, xCrit, C.verm, ta);
-    inkPts([[g.xOf(xCrit), g.yb], [g.xOf(xCrit), g.yOf(xCrit) - 4]], {
-      color: C.verm, width: 1.6, jitter: 0, seed: 730, alpha: ta
-    });
-    text('右端5%（59人以上）', g.xOf(xCrit) + as * 0.4, g.yt + nf * 0.35, {
-      size: as, color: C.verm, weight: 700, align: 'left', alpha: ta, maxWidth: W * 0.36
-    });
-
-    stsTopStrip([
-      narrow ? '差がなくても、偶然で右端に届くことがある'
-        : '差がなくても、偶然で右端に届くことがある（100回に5回）',
-      'めったに起きない右端を超えたら「偶然とは言いにくい」'
-    ], a, Math.max(hb + stsVal() * 0.35, H * 0.165));
-
-    text('差なし（五分五分）なら平均50人', g.x0 + as * 0.4, g.yt + nf * 1.5, {
-      size: as, color: C.light, align: 'left', alpha: a * 0.9, maxWidth: W * 0.46
-    });
-    stsCaption(narrow ? ['めったに起きない結果なら', '「効果あり」と判断できる']
-      : ['めったに起きない結果なら、「偶然とは言いにくい＝効果あり」と判断できる'],
-      ta * 0.95);
-  }
-
-  function sts4PlayDraw(a) {
-    var narrow = stsNarrow();
-    var as = stsAs(), nf = stsVal();
-    var hb = stsHeading('何人以上なら「偶然」を超える？', a * 0.95, H * 0.045);
-    var g = stsBellGeo();
-    stsBellBase(a, g);
-    var x = clamp(S.stsHit || 55, 50, 75);
-    var pv = stsPValue(x);
-    var sig = pv < 0.05;
-    stsBellTail(a, g, x, C.verm, a * 0.95);
-    inkPts([[g.xOf(x), g.yb], [g.xOf(x), g.yt + nf * 0.4]], {
-      color: C.verm, width: Math.max(2.0, 2.6 * fx()), jitter: 0.1, seed: 760, alpha: a
-    });
-    stsDot(g.xOf(x), g.yb, Math.max(4.2, 5.4 * fx()), C.verm, a);
-    text(Math.round(x) + '人', g.xOf(x), g.yt + nf * 0.2, {
-      size: nf, color: C.verm, weight: 700, alpha: a, maxWidth: W * 0.3
-    });
-
-    stsTopStrip([
-      '「良い」と答えた人：' + Math.round(x) + '人',
-      '偶然でこれ以上になる確率：' + stsPct(pv) + (sig ? '（5%未満）' : '')
-    ], a, Math.max(hb + stsVal() * 0.35, H * 0.165));
-
-    var y = g.yb + as * 3.0;
-    text(sig ? '偶然とは言いにくい → 効果ありと判断' : 'まだ偶然の範囲 → 判断できない',
-      W / 2, Math.min(y + nf * 1.8, stsBox().y1 - nf * 0.4), {
-        size: nf, weight: 700, color: sig ? C.verm : C.ink, alpha: a, maxWidth: W * 0.94
-      });
-  }
-
-  /* 新薬・アプリ・工場の3つの使い道 */
-  function sts4UseDraw(a, p) {
-    var narrow = stsNarrow();
-    var as = stsAs(), nf = stsVal(), f = fx();
-    var hb = stsHeading('思い込みを除く、確かめ方', a * 0.95, H * 0.055);
-    var items = [
-      { t: '新薬の治験', s: '偽の薬と比べる' },
-      { t: 'アプリの改善', s: 'A画面とB画面を比べる' },
-      { t: '工場の品質', s: 'ズレを早く見つける' }
+    /* 下：3枚の成果カード（スマホでも左右並列のまま） */
+    var gap = ar.w * 0.035;
+    var cw3 = (ar.w - gap * 2) / 3;
+    var cardY = ar.y0 + ar.h * 0.42;
+    var cardH = ar.y1 - cardY - Math.max(nf * 2, ar.h * 0.12);
+    var cards = [
+      { num: '1', titleLines: ['3つのワナを', '見抜く'],
+        body: narrowNow ? ['中央値・ばらつき・因果'] : ['中央値・ばらつき', '裏の原因'] },
+      { num: '2', titleLines: ['一部から', '全体を読む'],
+        body: narrowNow ? ['偏りなし＋誤差の帯'] : ['偏りなし＋', '誤差の帯（当確）'] },
+      { num: '3', titleLines: ['偶然と効果を', '見分ける'],
+        body: narrowNow ? ['5%基準と再実験'] : ['5%の線引きと', '再実験で確認'] }
     ];
     var i;
-
-    var panel = function (x, y, w, h, idx, alpha) {
-      stsBoxShape(x, y, w, h, 9, alpha, 'rgba(34,34,34,.26)', '#FBF9F2');
-      text(items[idx].t, x + w / 2, y + h * 0.22, {
-        size: nf, weight: 700, alpha: alpha, maxWidth: w * 0.9
+    for (i = 0; i < 3; i++) {
+      var x0 = ar.x0 + i * (cw3 + gap);
+      var on = clamp(cardA * 3 - i, 0, 1);
+      stsRoundBox(x0, cardY, cw3, cardH, '#FBF9F2', STS_BLUE, a * on, Math.max(1.1, 1.3 * f));
+      /* 番号丸：スマホでは小さめに中央上、PCではタイトル左横 */
+      var numX = narrowNow ? x0 + cw3 / 2 : x0 + cw3 * 0.22;
+      var numR = narrowNow ? Math.max(5, nf * 0.55) : Math.max(7, nf * 0.85);
+      stsCircle(numX, cardY + cardH * 0.16, numR, STS_BLUE, null, a * on);
+      text(cards[i].num, numX, cardY + cardH * 0.16 + 1, {
+        size: narrowNow ? Math.max(8, nf * 0.7) : nf, alpha: a * on, color: '#FFFFFF', weight: 700, maxWidth: cw3 * 0.4
       });
-      text(items[idx].s, x + w / 2, y + h * 0.78, {
-        size: as, color: C.light, alpha: alpha * 0.92, maxWidth: w * 0.9
-      });
-      var cy = y + h * 0.48;
-      if (idx === 0) {
-        stsArc(x + w * 0.34, cy, Math.max(6, h * 0.07), 0, STS_TAU, C.indigo, alpha,
-          Math.max(1.2, 1.5 * f));
-        stsArc(x + w * 0.66, cy, Math.max(6, h * 0.07), 0, STS_TAU, C.verm, alpha,
-          Math.max(1.2, 1.5 * f));
-        inkPts([[x + w * 0.34, cy], [x + w * 0.66, cy]], {
-          color: C.ink, width: 1, jitter: 0, seed: 801, alpha: alpha * 0.6
-        });
-      } else if (idx === 1) {
-        stsBoxShape(x + w * 0.18, cy - h * 0.09, w * 0.26, h * 0.18, 3, alpha,
-          'rgba(43,91,132,.55)', null);
-        stsBoxShape(x + w * 0.56, cy - h * 0.09, w * 0.26, h * 0.18, 3, alpha,
-          'rgba(217,78,65,.55)', null);
-        lineWithArrow(x + w * 0.46, cy, x + w * 0.54, cy, C.ink, 1.2, alpha * 0.8);
-      } else {
-        var lx0 = x + w * 0.20, lx1 = x + w * 0.80;
-        inkPts([[lx0, cy], [lx1, cy]], {
-          color: C.ink, width: 1.1, jitter: 0.1, seed: 802, alpha: alpha * 0.5
-        });
-        var pts = [], k;
-        for (k = 0; k <= 10; k++) {
-          pts.push([lerp(lx0, lx1, k / 10), cy - Math.sin(k * 0.9) * h * 0.045]);
-        }
-        inkPts(pts, { color: C.indigo, width: Math.max(1.4, 1.7 * f), jitter: 0.1, seed: 803, alpha: alpha });
-        stsDot(lerp(lx0, lx1, 0.82), cy - h * 0.10, Math.max(2.4, 3.0 * f), C.verm, alpha);
-      }
-    };
-
-    if (narrow) {
-      var chh = H * 0.155, gap = H * 0.025;
-      var y0 = Math.max(hb + H * 0.04, H * 0.28);
-      for (i = 0; i < 3; i++) {
-        panel(W * 0.08, y0 + i * (chh + gap), W * 0.84, chh, i, a * stsCue(p, 0.08 + i * 0.14, 0.34 + i * 0.14));
-      }
-    } else {
-      var gapX = W * 0.025;
-      var cw = (W * 0.84 - gapX * 2) / 3;
-      var ch = H * 0.34;
-      var yy0 = Math.max(hb + H * 0.07, H * 0.34);
-      for (i = 0; i < 3; i++) {
-        panel(W * 0.08 + i * (cw + gapX), yy0, cw, ch, i, a * stsCue(p, 0.08 + i * 0.14, 0.34 + i * 0.14));
-      }
+      stsLines(cards[i].titleLines, x0 + cw3 / 2, cardY + cardH * 0.4, nf, 'center', a * on, STS_BLUE, 700, cw3 * 0.92);
+      /* 本文はカード下端からはみ出さない上下位置に収める */
+      var bodyY = narrowNow ? cardY + cardH * 0.78 : cardY + cardH * 0.68;
+      stsLines(cards[i].body, x0 + cw3 / 2, bodyY, nf, 'center', a * on * 0.95, C.ink, 600, cw3 * 0.92);
     }
-
-    stsCaption(narrow ? ['どれも「比べて確かめる」統計の力']
-      : ['新薬もアプリも工場も、比べて確かめる統計の力が支えている'],
-      a * stsCue(p, 0.5, 0.9) * 0.92);
+    stsCaption(['数字に振り回されず、うしろにある「本当」を見抜こう！'], ar, a * msgA, STS_BLUE);
   }
 
   function sts4Draw(a) {
     if (a <= 0.01) return;
-    var step = S.sts4Step | 0;
-    var p = S.sts4P || 0;
-    if (step === 0) sts4TestDraw(a, p);
-    else if (step === 1) sts4PlayDraw(a);
-    else sts4UseDraw(a, p);
-  }
-
-  /* ================================================================== */
-  /* Scene 5：まとめ                                                     */
-  /* ================================================================== */
-  function sts5Enter(step) {
-    stsEnter(5);
-    sts5Reset();
-    S.sts5Step = step;
-    S.sts5P = 0;
-  }
-  function sts5Tick(step, ms) {
-    S.sts5Step = step;
-    S.sts5P = clamp(ms / (T5_DUR[step] || 9500), 0, 1);
-  }
-
-  /* まとめカードの小さな線画 */
-  function stsCardGlyph(kind, x, y, s, alpha) {
-    if (alpha <= 0.01) return;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = Math.max(1.1, 1.3 * fx());
-    ctx.lineCap = 'round';
-    var i;
-    if (kind === 0) {
-      /* 3本の棒と中央値の線 */
-      for (i = 0; i < 3; i++) {
-        var bh = s * (0.40 + i * 0.22);
-        ctx.beginPath();
-        ctx.rect(x - s * 0.62 + i * s * 0.46, y + s * 0.55 - bh, s * 0.32, bh);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = C.verm;
-      ctx.beginPath();
-      ctx.moveTo(x - s * 0.72, y + s * 0.30);
-      ctx.lineTo(x + s * 0.72, y + s * 0.30);
-      ctx.stroke();
-    } else if (kind === 1) {
-      /* 点群と、選ばれた1点 */
-      for (i = 0; i < 9; i++) {
-        var px = x - s * 0.66 + (i % 3) * s * 0.52;
-        var py = y - s * 0.42 + Math.floor(i / 3) * s * 0.46;
-        ctx.beginPath();
-        ctx.arc(px, py, Math.max(1.4, s * 0.09), 0, STS_TAU);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = C.verm;
-      ctx.beginPath();
-      ctx.arc(x + s * 0.38, y + s * 0.04, Math.max(3, s * 0.22), 0, STS_TAU);
-      ctx.stroke();
-    } else {
-      /* 釣鐘と右端の線 */
-      ctx.beginPath();
-      for (i = 0; i <= 24; i++) {
-        var t = i / 24;
-        var bx = x - s * 0.76 + t * s * 1.52;
-        var by = y + s * 0.50 - Math.exp(-0.5 * Math.pow((t - 0.5) / 0.19, 2)) * s * 0.95;
-        if (i === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
-      }
-      ctx.stroke();
-      ctx.strokeStyle = C.verm;
-      ctx.beginPath();
-      ctx.moveTo(x + s * 0.42, y + s * 0.58);
-      ctx.lineTo(x + s * 0.42, y - s * 0.10);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function stsCard(x, y, w, h, title, sub, kind, alpha) {
-    if (alpha <= 0.01) return;
-    stsBoxShape(x, y, w, h, Math.min(10, w * 0.06), alpha, 'rgba(34,34,34,.26)', null);
-    var gs = Math.min(w, h) * 0.20;
-    stsCardGlyph(kind, x + w * 0.17, y + h * 0.42, gs, alpha);
-    var tsz = Math.max(13, Math.min(stsTitle(), w * 0.16));
-    text(title, x + w * 0.32, y + h * 0.36, {
-      size: tsz, weight: 700, align: 'left', alpha: alpha, maxWidth: w * 0.64
-    });
-    text(sub, x + w * 0.32, y + h * 0.68, {
-      size: stsNote(), align: 'left', alpha: alpha * 0.9, color: C.light, maxWidth: w * 0.64
-    });
-  }
-
-  function sts5RecapDraw(a, p) {
-    var narrow = stsNarrow();
-    var hb = stsHeading('3つの場面、1つのメガネ', a * 0.95, H * 0.06);
-    var i;
-    var titles = ['平均のワナ', '当選確実', '効果判定'];
-    var subs = ['真ん中の値で見る', '一部から推理する', '偶然と区別する'];
-    if (narrow) {
-      var cw = W * 0.86, chh = H * 0.145, gap = H * 0.026;
-      var y0 = Math.max(hb + H * 0.05, H * 0.28);
-      for (i = 0; i < 3; i++) {
-        stsCard(W * 0.07, y0 + i * (chh + gap), cw, chh, titles[i], subs[i], i,
-          a * stsCue(p, 0.10 + i * 0.18, 0.34 + i * 0.18));
-      }
-    } else {
-      var gapX = W * 0.018;
-      var cardW = (W * 0.88 - gapX * 2) / 3;
-      var cardH = H * 0.36;
-      var cy0 = Math.max(hb + H * 0.05, H * 0.32);
-      for (i = 0; i < 3; i++) {
-        stsCard(W * 0.06 + i * (cardW + gapX), cy0, cardW, cardH, titles[i], subs[i], i,
-          a * stsCue(p, 0.10 + i * 0.18, 0.34 + i * 0.18));
-      }
-    }
-    stsCaption(['平均のワナも、当選確実も、効果判定も。すべてデータを読む統計の力'],
-      a * stsCue(p, 0.5, 0.88) * 0.92);
-  }
-
-  function sts5CloseDraw(a, p) {
-    var narrow = stsNarrow();
-    var nf = stsVal(), f = fx();
-    var hb = stsHeading('データから真実を読むメガネ', a * 0.95, H * 0.08);
-    var R = narrow ? Math.min(W * 0.10, H * 0.07) : Math.min(W * 0.10, H * 0.10);
-    var cx = W * 0.30;
-    var cy = narrow ? H * 0.42 : H * 0.50;
-    stsGlasses(cx, cy, R, a * 0.95);
-
-    var gx0 = narrow ? W * 0.60 : W * 0.55;
-    var gx1 = Math.min(W * 0.92, stsRight());
-    var gy0 = narrow ? H * 0.32 : H * 0.34;
-    var gy1 = narrow ? H * 0.52 : H * 0.66;
-    var heights = [0.34, 0.52, 0.44, 0.74, 0.90];
-    var bw = (gx1 - gx0) / heights.length * 0.56;
-    var rb = a * stsCue(p, 0.05, 0.85);
-    for (var i = 0; i < heights.length; i++) {
-      var on = clamp(rb * 6 - i, 0, 1);
-      if (on <= 0.01) continue;
-      var bx = gx0 + (gx1 - gx0) * (i + 0.5) / heights.length;
-      var h = (gy1 - gy0) * heights[i] * on;
-      stsBoxShape(bx - bw / 2, gy1 - h, bw, h, 2, a * 0.20, null,
-        i === 4 ? 'rgba(217,78,65,.36)' : 'rgba(43,91,132,.22)');
-      inkPts([[bx - bw / 2, gy1 - h], [bx - bw / 2, gy1], [bx + bw / 2, gy1],
-        [bx + bw / 2, gy1 - h]], {
-        color: C.ink, width: Math.max(1, 1.1 * f), jitter: 0.14, seed: 850 + i, alpha: a * on
-      });
-    }
-    inkPts([[gx0 - 4, gy1], [gx1 + 4, gy1]], {
-      color: C.ink, width: 1.2, jitter: 0.12, seed: 870, alpha: a * 0.75
-    });
-
-    text(narrow ? '統計 ＝ 数字から本質を見抜くメガネ' : '統計 ＝ 数字から本質を見抜くメガネ',
-      W * 0.5, narrow ? H * 0.68 : H * 0.74, {
-        size: nf, weight: 700, alpha: a * 0.95, maxWidth: W * 0.94
-      });
-    stsCaption(narrow ? ['詳しい計算は、これから学べば大丈夫']
-      : ['詳しい計算の仕方は、これから学べば大丈夫'], a * 0.9);
-    if (hb < 0) return;
-  }
-
-  function sts5Draw(a) {
-    if (a <= 0.01) return;
-    var step = S.sts5Step | 0;
-    var p = S.sts5P || 0;
-    if (step === 0) sts5RecapDraw(a, p);
-    else sts5CloseDraw(a, p);
+    sts4WrapDraw(a, S.sts4P || 0);
   }
 
   /* ================================================================== */
@@ -62914,11 +62835,11 @@ body.is-unit-select .controls{
   function stsPromptText() {
     var k = promptKind();
     if (k === 'sts_n') {
-      var n = clamp(Math.round(S.stsNq || 200), 50, 2000);
+      var n = clamp(Math.round(S.stsNq || 100), 50, 2000);
       return '調査 ' + n + '人 ／ 誤差 ±' + stsMargin(n).toFixed(1) + '%';
     }
     if (k === 'sts_hit') {
-      var x = clamp(Math.round(S.stsHit || 55), 50, 75);
+      var x = clamp(Math.round(S.stsHit || 53), 50, 75);
       return x + '人 ／ 偶然の確率 ' + stsPct(stsPValue(x));
     }
     return '';
@@ -62934,163 +62855,145 @@ body.is-unit-select .controls{
   var STS_PROMPTS = {
     sts_n: {
       title: '調査する人数を動かしてみよう',
-      hint: 'スライダー（または ← → キー）で人数を変えると、54%のまわりに「本当の支持率がありそうな幅」が伸び縮みします。人数を増やすほど幅が狭まり、やがて50%を確実に超えます。',
+      hint: 'スライダー（または ← → キー）で人数を変えると、54%のまわりに「本当の支持率がありそうな幅（誤差の帯）」が伸び縮みします。人数を増やすほど幅が狭まり、やがて50%を確実に超えます。',
       slider: {
         box: stageSlider, range: nRange, labelEl: nLabel, labelText: '調査する人数',
         min: 50, max: 2000, step: 50,
-        get: function () { return clamp(S.stsNq || 200, 50, 2000); },
+        get: function () { return clamp(S.stsNq || 100, 50, 2000); },
         set: function (v) { stsSetN(v); },
         format: function (v) { return String(Math.round(v)); },
         valueText: function () { return stsPromptText(); }
       },
       onShow: function () {
-        if (nValue) nValue.textContent = clamp(S.stsNq || 200, 50, 2000) + '人';
+        if (nValue) nValue.textContent = clamp(S.stsNq || 100, 50, 2000) + '人';
       },
       readout: function () { stsSyncReadout(); }
     },
     sts_hit: {
       title: '「良い」と答えた人数を動かしてみよう',
-      hint: 'スライダー（または ← → キー）で人数を動かします。偶然でこれ以上になる確率が5%を下回る人数を探すと、「ただの偶然とは言いにくい」境目が見つかります。',
+      hint: 'スライダー（または ← → キー）で人数を動かします。偶然でこれ以上になる確率が5%を下回る人数を探すと、「ただの偶然とは言いにくい」境目（59人以上）が見つかります。',
       slider: {
         box: stageSlider, range: nRange, labelEl: nLabel, labelText: '「良い」と答えた人数',
         min: 50, max: 75, step: 1,
-        get: function () { return clamp(S.stsHit || 55, 50, 75); },
+        get: function () { return clamp(S.stsHit || 53, 50, 75); },
         set: function (v) { stsSetHit(v); },
         format: function (v) { return String(Math.round(v)); },
         valueText: function () { return stsPromptText(); }
       },
       onShow: function () {
-        if (nValue) nValue.textContent = clamp(S.stsHit || 55, 50, 75) + '人';
+        if (nValue) nValue.textContent = clamp(S.stsHit || 53, 50, 75) + '人';
       },
       readout: function () { stsSyncReadout(); }
     }
   };
 
   /* ================================================================== */
-  /* 14ステップ（5シーン：3＋3＋3＋3＋2）                                 */
+  /* 12ステップ（4シーン：4＋4＋3＋1）                                     */
   /* ================================================================== */
   var STEPS_STAT_STD = [
-    /* ---- Scene 1：統計ってざっくり何？ ---- */
+    /* ---- Scene 1：ニュースの数字にだまされない「3つのワナ」 ---- */
     {
-      id: 'sts1-def', unit: 'stat_std', scene: 1, dur: 10000, voiceAt: 0.25,
-      speech: '統計は、ざっくり言うと「たくさんのバラバラなデータから、だいたいの傾向と、それが偶然かどうかを見抜く」ための道具です。',
-      enter: function () { sts1Enter(0); },
-      tick: function (p, ms) { sts1Tick(0, ms); }
+      id: 'sts1-hook', unit: 'stat_std', scene: 1, dur: 24000, voiceAt: 0.25,
+      speech: '選挙の夜、投票が終わった夜八時ちょうど。まだ一票も開票されていないのに、テレビの画面に「当選確実！」と速報が出ますよね。どうしてそんな未来予知みたいなことができるのでしょう。さらに、ニュースでよく聞く「平均年収」や「新薬に効果あり」という言葉。その裏にある本当の意味を読み解く力が、「統計」です。まずは、日常の数字にひそむ三つのワナから見ていきましょう。',
+      enter: function () { stsSceneEnter(1, 0); },
+      tick: function (p, ms) { stsSceneTick(1, 0, ms); }
     },
     {
-      id: 'sts1-why', unit: 'stat_std', scene: 1, dur: 10000, voiceAt: 0.25,
-      speech: 'ニュースで聞く「平均」や、選挙の「当選確実」、新薬の「効果あり」。統計を知っていると、数字にだまされずに本当に正しい判断ができるようになります。',
-      enter: function () { sts1Enter(1); },
-      tick: function (p, ms) { sts1Tick(1, ms); }
+      id: 'sts1-mean', unit: 'stat_std', scene: 1, dur: 25000, voiceAt: 0.25,
+      speech: '一つ目は「平均のワナ」です。たとえば五人の社員の月収が、二十万円、二十二万円、二十五万円、二十八万円、そして社長だけが一千万円だったとしましょう。全員の平均を計算すると、なんと二百十九万円に跳ね上がります。まるでみんな大金持ちみたいですよね。こんなふうに極端な数字――「外れ値」に引っ張られないように、全員を順番に並べたど真ん中の人、「中央値」の二十五万円と見比べることが大切なんです。',
+      enter: function () { stsSceneEnter(1, 1); },
+      tick: function (p, ms) { stsSceneTick(1, 1, ms); }
     },
     {
-      id: 'sts1-bridge', unit: 'stat_std', scene: 1, dur: 9000, voiceAt: 0.25,
-      speech: '難しい計算の公式は今は覚えなくて大丈夫。「数字の集まりを正しく読むメガネ」とだけ知っていれば、世の中の使い道が見えてきます。',
-      enter: function () { sts1Enter(2); },
-      tick: function (p, ms) { sts1Tick(2, ms); }
-    },
-    /* ---- Scene 2：平均のワナと、思い込みを見抜く ---- */
-    {
-      id: 'sts2-mean', unit: 'stat_std', scene: 2, dur: 10000, voiceAt: 0.25,
-      speech: 'グループの特徴をつかむときによく使う平均ですが、一人だけ飛び抜けたデータがあると平均は一気に引っ張られます。小さい順に並べた真ん中の人と見比べれば、実態を見誤りません。',
-      enter: function () { sts2Enter(0); },
-      tick: function (p, ms) { sts2Tick(0, ms); }
+      id: 'sts1-spread', unit: 'stat_std', scene: 1, dur: 22000, voiceAt: 0.25,
+      speech: '二つ目は「ばらつきのワナ」です。テストの平均点が同じ五十点のクラスが二つあるとしましょう。A 組は全員が五十点前後。一方 B 組は、百点の人とゼロ点の人がちょうど半分ずつです。平均はどちらも五十点なのに、クラスの姿はまったくの別世界ですよね。データを見るときは、平均だけでなく「どれくらい散らばっているか」――ばらつきもセットで確かめるのが鉄則です。',
+      enter: function () { stsSceneEnter(1, 2); },
+      tick: function (p, ms) { stsSceneTick(1, 2, ms); }
     },
     {
-      id: 'sts2-causal', unit: 'stat_std', scene: 2, dur: 9500, voiceAt: 0.25,
-      speech: '二つのデータが一緒に増えるからといって、片方が原因とは限りません。アイスが売れる日に水難事故が増えても、本当の原因はどちらも暑い気温なんです。',
-      enter: function () { sts2Enter(1); },
-      tick: function (p, ms) { sts2Tick(1, ms); }
+      id: 'sts1-causal', unit: 'stat_std', scene: 1, dur: 25000, voiceAt: 0.25,
+      speech: '三つ目は「思い込みのワナ」です。データを調べると、アイスクリームがたくさん売れる日ほど、海や川での水の事故が増えることがわかります。では「アイスを食べると溺れやすくなる」のでしょうか？そんなわけありませんよね。本当は、裏に「気温が高い暑い日」という共通の原因が隠れているだけです。二つの数字が一緒に動くことと、片方が原因であることはまったく別物。裏に隠れた理由を探すクセが大切です。',
+      enter: function () { stsSceneEnter(1, 3); },
+      tick: function (p, ms) { stsSceneTick(1, 3, ms); }
+    },
+    /* ---- Scene 2：全員に聞かなくても全体がわかる――当選確実と「偏り」 ---- */
+    {
+      id: 'sts2-poll', unit: 'stat_std', scene: 2, dur: 25000, voiceAt: 0.25,
+      speech: 'さあ、選挙の「当選確実」の秘密に迫りましょう。何百万人もの有権者全員の票を数え終わる前に、なぜ結果がわかるのでしょう。お鍋のおみそ汁の味を確かめるとき、お鍋を全部飲み干す人はいませんよね。よくかき混ぜて、スプーン一杯だけ味見をすれば、お鍋全体の味がわかります。統計でも、全体から偏りなく選んだ一部の人に聞くだけで、全体の割合を驚くほど正確に推理できるんです。',
+      enter: function () { stsSceneEnter(2, 0); },
+      tick: function (p, ms) { stsSceneTick(2, 0, ms); }
     },
     {
-      id: 'sts2-spread', unit: 'stat_std', scene: 2, dur: 11000, voiceAt: 0.25,
-      speech: 'たとえば全員が五十点のクラスと、百点と零点が半々のクラスは、平均は同じ五十点でも中身はまったく別です。だから平均だけでなく「どれくらいバラついているか」も一緒に見ることで、テストの成績も工場の品質も本当の姿が見えてくるんです。',
-      enter: function () { sts2Enter(2); },
-      tick: function (p, ms) { sts2Tick(2, ms); }
-    },
-    /* ---- Scene 3：全員に聞かなくても全体が分かる ---- */
-    {
-      id: 'sts3-poll', unit: 'stat_std', scene: 3, dur: 10000, voiceAt: 0.25,
-      speech: '選挙の投票が終わった瞬間、なぜテレビで当選確実と分かるのでしょう。全員に聞かなくても、偏りなく選んだ一部の人から全体の割合を推理できるからです。',
-      enter: function () { sts3Enter(0); },
-      tick: function (p, ms) { sts3Tick(0, ms); }
+      id: 'sts2-bias', unit: 'stat_std', scene: 2, dur: 26000, voiceAt: 0.25,
+      speech: 'ただし、ここで絶対に忘れてはいけない大原則があります。もしおみそ汁をかき混ぜずに、上澄みのお湯だけすくったら、何杯飲んでも本当の濃さはわかりませんよね。調査も同じです。たとえば平日の昼間に駅前だけでアンケートを取ったら、働いている人の意見がほとんど入りません。選び方に「偏り」があると、たとえ人数を十万人に増やしても答えはズレたまま。人数を増やす前に、「偏りなく選ぶこと」が一番の命なんです。',
+      enter: function () { stsSceneEnter(2, 1); },
+      tick: function (p, ms) { stsSceneTick(2, 1, ms); }
     },
     {
-      id: 'sts3-ci', unit: 'stat_std', scene: 3, dur: 10000, voiceAt: 0.25,
-      speech: '調査した人数が少ないと本当の支持率がありそうな幅が広くて迷いますが、人数を増やすほど幅がギュッと縮まり、過半数の五十パーセントを確実に超えたと分かるんです。',
-      enter: function () { sts3Enter(1); },
-      tick: function (p, ms) { sts3Tick(1, ms); }
+      id: 'sts2-ci', unit: 'stat_std', scene: 2, dur: 26000, voiceAt: 0.25,
+      speech: '偏りなく選んだうえで、次に効いてくるのが「人数」です。出口調査で A 候補に投票した人が五十四パーセントだったとしましょう。でも聞いたのが五十人だけだと、偶然のブレの幅が広くて、本当は五十パーセント以下かもしれません。ところが五百人、千人、二千人と人数を増やすほど、この「誤差の帯」がギュッと狭くなります。帯の左端が五十パーセントを完全に超えた瞬間――テレビ局は自信を持って「当選確実！」を出せるんです。',
+      enter: function () { stsSceneEnter(2, 2); },
+      tick: function (p, ms) { stsSceneTick(2, 2, ms); }
     },
     {
-      id: 'sts3-play', unit: 'stat_std', scene: 3, dur: 8000, voiceAt: 0.25,
+      id: 'sts2-play', unit: 'stat_std', scene: 2, dur: 15000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'sts_n',
-      speech: '調査する人数のスライダーを動かして、予想の幅がどんどん縮まり五十パーセントを超える瞬間を確かめてみましょう。',
-      enter: function () { sts3Enter(2); },
-      tick: function (p, ms) { sts3Tick(2, ms); }
+      speech: 'スライダーで調査する人数を増やしてみてください。五十四パーセントを中心とした誤差の帯がどんどん縮まって、五十パーセントの線を完全に超える人数がどれくらいか確かめてみましょう。',
+      enter: function () { stsSceneEnter(2, 3); },
+      tick: function (p, ms) { stsSceneTick(2, 3, ms); }
     },
-    /* ---- Scene 4：「本当に効いた」と「ただの偶然」を見分ける ---- */
+    /* ---- Scene 3：「本当に効いた！」と「ただの偶然」を見分ける ---- */
     {
-      id: 'sts4-test', unit: 'stat_std', scene: 4, dur: 12000, voiceAt: 0.25,
-      speech: '新しい勉強法や新薬を百人で試したとき、もし全く差がなければ、コイン投げのように平均五十人くらいが良いと答えるはずです。偶然でも五十五人くらいにはブレますが、めったに起きない右端の五パーセントを超えれば「ただの偶然とは言いにくい、本当に効果あり」と判定できるんです。',
-      enter: function () { sts4Enter(0); },
-      tick: function (p, ms) { sts4Tick(0, ms); }
+      id: 'sts3-test', unit: 'stat_std', scene: 3, dur: 25000, voiceAt: 0.25,
+      speech: '最後は、「本当に効果があるのか、それともただの偶然なのか」を見分けるワザです。新しいドリンクを百人に飲んでもらい、「前より元気が出た」と答えた人が五十五人いたとします。半分を超えたから効果ありでしょうか？ちょっと待ってください。もし全く効果がなくても、コインを百回投げて表が五十五回くらい出ることは、ただの偶然で普通に起きますよね。これだけでは「本当に効いた」とは言い切れないんです。',
+      enter: function () { stsSceneEnter(3, 0); },
+      tick: function (p, ms) { stsSceneTick(3, 0, ms); }
     },
     {
-      id: 'sts4-play', unit: 'stat_std', scene: 4, dur: 8000, voiceAt: 0.25,
+      id: 'sts3-line', unit: 'stat_std', scene: 3, dur: 29000, voiceAt: 0.25,
+      speech: 'そこで統計では、「ただの偶然だと五パーセント未満――つまり二十回に一回も起きない珍しい結果」が出たら「偶然じゃなさそうだ」と判定する線引きをします。百人の実験なら、境目は五十九人以上。たとえば六十二人なら、偶然起きる確率はたった〇・八パーセントなので「効果あり！」と判断できます。ただし五パーセントの基準は、本当に効果ゼロでも百回実験すれば五回くらいはうっかり「効果あり」と出てしまう限界もあります。だから大事な新薬は、別のチームでもう一度確かめて安全を守るんです。',
+      enter: function () { stsSceneEnter(3, 1); },
+      tick: function (p, ms) { stsSceneTick(3, 1, ms); }
+    },
+    {
+      id: 'sts3-play', unit: 'stat_std', scene: 3, dur: 15000, voiceAt: 0.25,
       interactive: true, interactiveKind: 'sts_hit',
-      speech: '良いと答えた人数を動かして、何人以上なら『ただの偶然とは言いにくい』と判定されるか確かめてみましょう。',
-      enter: function () { sts4Enter(1); },
-      tick: function (p, ms) { sts4Tick(1, ms); }
+      speech: 'スライダーで「良い」と答えた人数を少しずつ増やしてみてください。偶然起きる確率が五パーセントを下回って、「ただの偶然とは言えない」へ切り替わる境目が何人か確かめてみましょう。',
+      enter: function () { stsSceneEnter(3, 2); },
+      tick: function (p, ms) { stsSceneTick(3, 2, ms); }
     },
+    /* ---- Scene 4：数字のうしろにある「本当」を見抜くメガネ ---- */
     {
-      id: 'sts4-use', unit: 'stat_std', scene: 4, dur: 10000, voiceAt: 0.25,
-      speech: '新薬の治験では思い込みを除くため偽の薬と比べ、アプリ開発では二つの画面を比べて効果を見極めます。工場で不良品が出る前に機械のズレに気づくのも統計の力なんです。',
-      enter: function () { sts4Enter(2); },
-      tick: function (p, ms) { sts4Tick(2, ms); }
-    },
-    /* ---- Scene 5：まとめ ---- */
-    {
-      id: 'sts5-recap', unit: 'stat_std', scene: 5, dur: 9500, voiceAt: 0.25,
-      speech: '平均のワナや思い込みを見抜くことも、選挙の当選確実も、新薬やアプリの確かな効果判定も。すべてデータを読む統計の力でした。',
-      enter: function () { sts5Enter(0); },
-      tick: function (p, ms) { sts5Tick(0, ms); }
-    },
-    {
-      id: 'sts5-close', unit: 'stat_std', scene: 5, dur: 8000, voiceAt: 0.25,
-      speech: '詳しい計算の仕方はこれから学べば大丈夫。統計は、数字があふれる現代で本質を見抜くための大切なメガネです。',
-      enter: function () { sts5Enter(1); },
-      tick: function (p, ms) { sts5Tick(1, ms); }
+      id: 'sts4-wrap', unit: 'stat_std', scene: 4, dur: 24000, voiceAt: 0.25,
+      speech: '平均だけでなく「中央値」と「ばらつき」と「裏の原因」を見る。全体を読むときは、人数より先に「偏りなく選ぶ」ことを守り、誤差の帯で確かめる。そして「本当に効いた」と「ただの偶然」を、五パーセントの線引きと再実験で見極める。統計は、あふれかえるニュースやデータに振り回されず、数字のうしろにある本当を見抜くための大切な「メガネ」なんです。',
+      enter: function () { stsSceneEnter(4, 0); },
+      tick: function (p, ms) { stsSceneTick(4, 0, ms); }
     }
   ];
 
   /* ================================================================== */
-  /* 高校数学メモ（シーンごとに平易なひとこと）                            */
+  /* mathNotes（全4シーン：専門用語はここにのみ補足記載する）              */
   /* ================================================================== */
   var STS_MATH_NOTES = {
     1: {
-      title: '統計は「読む」ための道具',
-      eqs: 'データ → 整理 → 傾向 ／ ばらつき・偶然もセットで見る',
-      body: '公式を覚える前に「何を知りたいのか」を決めるのが統計の第一歩です。'
+      title: 'ニュースの数字の3つのワナ',
+      eqs: '平均 = 合計 ÷ 個数\n中央値 = 小さい順に並べた真ん中の値\nばらつき（散らばり）もセットで見る',
+      body: '外れ値があると平均は引っ張られますが中央値は動きにくい。一緒に増える（相関する）だけでは原因（因果）とは言えません。'
     },
     2: {
-      title: '平均値と中央値、そして相関',
-      eqs: '平均 = 合計 ÷ 個数\n中央値 = 小さい順に並べた真ん中の値\n相関 ≠ 因果',
-      body: '外れ値があると平均は動きますが中央値は動きにくい。一緒に増えるだけでは原因とは言えません。'
+      title: '標本調査と信頼区間',
+      eqs: '誤差 ≒ 1.96 × √( p(1−p) / n )\n54% ± 誤差 が50%を超える ＝ 当選確実\nn を4倍にすると誤差は半分',
+      body: '偏りなく選んだ一部（標本）から全体を幅をもって推理するのが信頼区間です。選び方に偏り（バイアス）があれば、人数を増やしてもズレは直りません。'
     },
     3: {
-      title: '標本調査と信頼区間',
-      eqs: '誤差 ≒ 1.96 × √( p(1−p) / n )\nn を4倍にすると誤差は半分',
-      body: '偏りなく選んだ一部から、全体の割合をある幅をもって推理します。'
+      title: '仮説検定・p値・有意水準',
+      eqs: 'p値 = 効果ゼロでも偶然これ以上になる確率\np値 ≒ erfc((k−50)/(5√2)) / 2（正規近似）\np値 ＜ 5%（有意水準）→ 59人以上',
+      body: '62人なら p値 ≒ 0.8% で「効果あり」と判定できます。ただし有意水準5%では、効果ゼロでも100回に5回は誤判定します。だから再実験で確かめます。'
     },
     4: {
-      title: '偶然かどうかの判定（仮説検定の考え方）',
-      eqs: 'p値 = 「偶然でこれ以上になる確率」\np値が5%未満 → 偶然とは言いにくい',
-      body: '効果がなくても、100回に5回は基準を超えてしまいます。だから「絶対」ではなく「言いにくい」なのです。'
-    },
-    5: {
-      title: 'まとめ：データから真実を読む',
-      eqs: '平均・中央値・ばらつき・標本・偶然の5つをセットで',
-      body: '数字を一つ信じるのではなく、全体と偶然を一緒に見るメガネが統計です。'
+      title: 'まとめ：数字のうしろの「本当」を見抜く',
+      eqs: '中央値・ばらつき・裏の原因を見る\n偏りなく選ぶ → 誤差の帯で確かめる\n5%の線引きと再実験で見極める',
+      body: '数字をひとつ信じるのではなく、全体と偶然を一緒に見るメガネが統計です。'
     }
   };
 
@@ -63099,10 +63002,11 @@ body.is-unit-select .controls{
   /* ================================================================== */
   var STS_MISSION_GOALS = {
     sts_n: {
-      goal: 'お題：人数を増やして、54%の幅が50%を超える（当確になる）人数を探そう',
-      clearText: 'クリア！人数を増やすと幅が縮み、50%を確実に超えた！',
+      goal: 'お題：人数を増やして、54%の帯が50%を超える（当確になる）人数を探そう',
+      clearText: 'クリア！人数を増やすと帯が縮み、50%を確実に超えた！',
       check: function () {
-        return stsMargin(clamp(S.stsNq || 200, 50, 2000)) <= 4.0;
+        var n = clamp(S.stsNq || 100, 50, 2000);
+        return 54 - stsMargin(n) > 50;
       }
     },
     sts_hit: {
@@ -63123,20 +63027,19 @@ body.is-unit-select .controls{
     key: 'stat_std',
     order: 9,
     hiddenCard: true,
-    title: '統計 — データから「本当の傾向」と「偶然」を見抜く道具',
+    title: '統計 — 数字のうしろにある「本当」を見抜くメガネ',
     short: '統計',
-    sub: '— 数字にだまされず、全体を見抜くメガネ',
+    sub: '— ニュースの数字にだまされない3つのワナと、偶然の見分け方',
     sceneTitles: {
-      1: '統計ってざっくり何？',
-      2: '平均のワナと、思い込みを見抜く',
-      3: '全員に聞かなくても全体が分かる',
-      4: '「本当に効いた」と「ただの偶然」を見分ける',
-      5: 'まとめ：データから真実を読むメガネ'
+      1: 'ニュースの数字にだまされない「3つのワナ」',
+      2: '全員に聞かなくても全体がわかる――当選確実と「偏り」',
+      3: '「本当に効いた！」と「ただの偶然」を見分ける',
+      4: '数字のうしろにある「本当」を見抜くメガネ'
     },
-    total: 5,
-    endTitle: '数字にだまされず、全体を見抜くメガネ',
-    endText: '平均のワナや思い込みを見抜くことも、選挙の当選確実も、新薬やアプリの確かな効果判定も。すべてデータを読む統計の力でした。',
-    canvasLabel: '紙に描いた手描き風のアニメーション。バラバラの点が整理される図、世の中の使い道の3枚カード、数字を読むメガネ、外れ値で跳ね上がる平均と動かない中央値、気温を原因とするアイスと水難事故の因果図、平均が同じでばらつきが違う分布、全体から偏りなく選ぶ標本、人数で縮む信頼区間、右端5%を超える釣鐘、人数を動かす体験、新薬・アプリ・工場の3つの使い道、まとめの3枚カードとメガネを5つのシーンで表示します。',
+    total: 4,
+    endTitle: '数字のうしろにある「本当」を見抜くメガネ',
+    endText: '平均のワナ・ばらつき・裏の原因を見抜き、偏りなく一部から全体を読み、5%の線引きと再実験で偶然と効果を見分ける。統計はデジタル時代の「メガネ」です。',
+    canvasLabel: 'Scene1は20:00の時計と「開票率0%→当選確実！」のテレビ枠、平均年収と新薬のニュースカード、月収5人の棒（社長1000万円が突き抜け、平均219万円と中央値25万円を対比）、平均50点同士で姿が違うA組とB組、アイスと水の事故に共通原因の太陽図。Scene2はおみそ汁をかき混ぜて1杯すくう図と有権者ドットのピックアップ、上澄みすくいの失敗と偏りあり10万人のダーツ外れ対偏りなし1000人のど真ん中、50人・500人・1000人で縮む誤差の帯、人数スライダー体験。Scene3は中心50人の偶然の釣鐘と55人のピン、59人以上5%未満の赤ゾーンと62人0.8%のピンと再実験の注意帯、「良い」人数スライダー体験。Scene4は統計のメガネと3枚の成果カードで表示します。',
     /* 厳密版（stat）の事例図鑑アイコンをそのまま使う。未登録なら null */
     exGlyph: function (a, b, c, d, e) {
       return UNITS.stat && UNITS.stat.exGlyph ? UNITS.stat.exGlyph(a, b, c, d, e) : null;
@@ -63151,13 +63054,12 @@ body.is-unit-select .controls{
       if (S.sts2A > 0.01) sts2Draw(S.sts2A);
       if (S.sts3A > 0.01) sts3Draw(S.sts3A);
       if (S.sts4A > 0.01) sts4Draw(S.sts4A);
-      if (S.sts5A > 0.01) sts5Draw(S.sts5A);
     },
     resetState: function () { stsResetAll(); },
     resetStep: function (st) { stsResetStep(st); },
     alphas: [
-      ['sts1A', 'sts1AT'], ['sts2A', 'sts2AT'], ['sts3A', 'sts3AT'],
-      ['sts4A', 'sts4AT'], ['sts5A', 'sts5AT']
+      ['sts1A', 'sts1AT'], ['sts2A', 'sts2AT'],
+      ['sts3A', 'sts3AT'], ['sts4A', 'sts4AT']
     ]
   });
 }());
