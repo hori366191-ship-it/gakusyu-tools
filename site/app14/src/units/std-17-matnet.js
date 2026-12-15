@@ -144,13 +144,14 @@
     var cw = w / 2, ch = h / 2;
     var fsz = opt.size || Math.max(mnsVal(), Math.min(ch * 0.52, cw * 0.42));
     var c, r;
-    /* 列の色枠 */
+    /* 列の色枠（opt.colAlpha 指定時は列ごとに表示タイミングを分ける） */
     var cols = [C.indigo, C.verm];
     var lw = Math.max(1.2, 1.5 * fx());
     for (c = 0; c < 2; c++) {
       if (opt.noColFrame) continue;
+      if (opt.colAlpha && opt.colAlpha[c] <= 0.01) continue;
       ctx.save();
-      ctx.globalAlpha = alpha * 0.85;
+      ctx.globalAlpha = (opt.colAlpha ? opt.colAlpha[c] : alpha) * 0.85;
       ctx.strokeStyle = cols[c];
       ctx.lineWidth = lw;
       roundRectPath(cx - w / 2 + c * cw + 3, cy - h / 2 + 3, cw - 6, h - 6, 7);
@@ -162,7 +163,8 @@
     for (r = 0; r < 2; r++) {
       for (c = 0; c < 2; c++) {
         text(String(vals[r][c]), cx + (c - 0.5) * cw, cy + (r - 0.5) * ch, {
-          size: fsz, weight: 700, color: opt.noColFrame ? C.ink : cols[c], alpha: alpha, maxWidth: cw * 0.92
+          size: fsz, weight: 700, color: opt.noColFrame ? C.ink : cols[c],
+          alpha: opt.colAlpha ? opt.colAlpha[c] : alpha, maxWidth: cw * 0.92
         });
       }
     }
@@ -170,10 +172,12 @@
       /* ラベルはカード幅いっぱいに縦積みし、横圧縮せずに収める */
       var ls = mnsAxis();
       text(opt.labels[0], cx, cy + h / 2 + ls * 1.15, {
-        size: ls, weight: 700, color: C.indigo, alpha: alpha, maxWidth: w * 0.98
+        size: ls, weight: 700, color: C.indigo,
+        alpha: opt.colAlpha ? opt.colAlpha[0] : alpha, maxWidth: w * 0.98
       });
       text(opt.labels[1], cx, cy + h / 2 + ls * 2.7, {
-        size: ls, weight: 700, color: C.verm, alpha: alpha, maxWidth: w * 0.98
+        size: ls, weight: 700, color: C.verm,
+        alpha: opt.colAlpha ? opt.colAlpha[1] : alpha, maxWidth: w * 0.98
       });
     }
   }
@@ -440,7 +444,8 @@
     /* スマホも左右2カラム：左＝立方体、右＝カウンタ＋2×2行列（縦積み見切れ解消） */
     var cx = W * 0.25, cy = H * 0.54, s = Math.min(W * (small ? 0.13 : 0.11), H * 0.28);
     mnsCubeDraw(cx, cy, s, ry, rx, a, true);
-    var n = Math.round(10000 * mnsEase(p, 0.1, 0.75));
+    /* 点カウンタは「何万点も計算し直す」（S2）の発話に合わせ前倒し */
+    var n = Math.round(10000 * mnsEase(p, 0.12, 0.34));
     var xs = W * 0.58, vs = small ? mnsVal() : mnsVal() * 1.25;
     text('点 ' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' 個', xs, H * 0.38, {
       size: vs, weight: 700, alpha: a, maxWidth: W * 0.40
@@ -448,7 +453,8 @@
     text('× 毎秒 ' + Math.round(60 * mnsEase(p, 0.25, 0.8)) + ' 回', xs, H * 0.50, {
       size: vs, weight: 700, color: C.verm, alpha: a * mnsCue(p, 0.2, 0.5), maxWidth: W * 0.40
     });
-    var ma = a * mnsEase(p, 0.55, 0.85);
+    /* 行列カードは答え「行列」（S6）の発話まで待つ */
+    var ma = a * mnsEase(p, 0.78, 0.92);
     if (ma > 0.01) {
       var mw = Math.min(W * 0.17, 150), mh = Math.min(H * 0.19, 92);
       mnsMatCard(xs, H * 0.76, mw, mh,
@@ -526,7 +532,11 @@
     var narrow = W < 620;
     var title = mode === 'scale' ? '左列は青、右列は赤の行き先' : '書き換えると90°回転！';
     var hb = mnsHead(title, a * 0.95, H * 0.04);
-    var t = mnsEase(p, 0.18, 0.82);
+    /* 変形と列の出現は発話に合わせる：拡大は列を書くS3→伸びるS4、回転は左列S2→右列S3→回転S4 */
+    var t = mode === 'scale' ? mnsEase(p, 0.56, 0.84) : mnsEase(p, 0.51, 0.76);
+    var colA = mode === 'scale'
+      ? [a * mnsCue(p, 0.36, 0.46), a * mnsCue(p, 0.46, 0.56)]
+      : [a * mnsCue(p, 0.14, 0.30), a * mnsCue(p, 0.31, 0.49)];
     var vals, va, vb, M;
     if (mode === 'scale') {
       vals = [['2', '0'], ['0', '1']];
@@ -544,9 +554,11 @@
     var cardH = narrow ? H * 0.30 : Math.min(H * 0.34, 150);
     var cardCx = narrow ? W * 0.22 : W * 0.155;
     var cardCy = hb + H * 0.16 + cardH / 2;
-    var cardA = a * mnsCue(p, 0.02, 0.18);
+    /* カードの数値と下ラベルは列ごとに発話順で出現させる */
+    var cardA = Math.max(colA[0], colA[1]);
     mnsMatCard(cardCx, cardCy, cardW, cardH, vals, cardA, {
       size: narrow ? mnsVal() : Math.max(mnsVal(), 20),
+      colAlpha: colA,
       labels: narrow ? ['青：横の行き先', '赤：縦の行き先'] : ['青：横矢印の行き先', '赤：縦矢印の行き先']
     });
     var boxX0 = narrow ? W * 0.445 : W * 0.31;
@@ -561,29 +573,34 @@
     mnsBasisArrows(g, va, vb, ba, 1.3);
     var pa = [g.ox + va[0] * g.unit, g.oy - va[1] * g.unit];
     var pb = [g.ox + vb[0] * g.unit, g.oy - vb[1] * g.unit];
-    var la = a * mnsCue(p, 0.45, 0.8);
-    if (la > 0.01) {
+    /* 行き先ガイドとタグも列ごとに分ける（左列＝青、右列＝赤の発話順） */
+    var laL = colA[0], laR = colA[1];
+    if (laL > 0.01 || laR > 0.01) {
       /* 先端への点線ガイド（軸方向） */
-      mnsDash(g.ox, pa[1], pa[0], pa[1], C.indigo, la * 0.8, 1.4);
-      mnsDash(pa[0], g.oy, pa[0], pa[1], C.indigo, la * 0.8, 1.4);
-      mnsDash(g.ox, pb[1], pb[0], pb[1], C.verm, la * 0.8, 1.4);
-      mnsDash(pb[0], g.oy, pb[0], pb[1], C.verm, la * 0.8, 1.4);
-      mnsDot(pa[0], pa[1], Math.max(3, g.unit * 0.07), C.indigo, la);
-      mnsDot(pb[0], pb[1], Math.max(3, g.unit * 0.07), C.verm, la);
+      if (laL > 0.01) {
+        mnsDash(g.ox, pa[1], pa[0], pa[1], C.indigo, laL * 0.8, 1.4);
+        mnsDash(pa[0], g.oy, pa[0], pa[1], C.indigo, laL * 0.8, 1.4);
+        mnsDot(pa[0], pa[1], Math.max(3, g.unit * 0.07), C.indigo, laL);
+      }
+      if (laR > 0.01) {
+        mnsDash(g.ox, pb[1], pb[0], pb[1], C.verm, laR * 0.8, 1.4);
+        mnsDash(pb[0], g.oy, pb[0], pb[1], C.verm, laR * 0.8, 1.4);
+        mnsDot(pb[0], pb[1], Math.max(3, g.unit * 0.07), C.verm, laR);
+      }
       if (mode === 'scale') {
         /* 目盛りと重ならないようタグを軸から離す */
-        mnsTag(clamp(pa[0], box.x0 + 62, box.x1 - 62), pa[1] + mnsAxis() * 2.7, '青：右へ 2・上へ 0', C.indigo, la);
-        mnsTag(clamp(pb[0], box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 2.3, '赤：右へ 0・上へ 1', C.verm, la);
+        mnsTag(clamp(pa[0], box.x0 + 62, box.x1 - 62), pa[1] + mnsAxis() * 2.7, '青：右へ 2・上へ 0', C.indigo, laL);
+        mnsTag(clamp(pb[0], box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 2.3, '赤：右へ 0・上へ 1', C.verm, laR);
         text('1 → ' + mnsFmt(va[0]), pa[0] - g.unit * 0.15, pa[1] + mnsAxis() * 3.6, {
-          size: mnsAxis(), weight: 700, color: C.indigo, alpha: la, maxWidth: g.unit * 1.6
+          size: mnsAxis(), weight: 700, color: C.indigo, alpha: laL, maxWidth: g.unit * 1.6
         });
       } else {
         /* 目盛り「1」と重ならないよう、青タグは縦軸の右側へ寄せる */
-        mnsTag(clamp(pa[0] + g.unit * 0.45, box.x0 + 62, box.x1 - 62), pa[1] - mnsAxis() * 0.9, '青：右へ 0・上へ 1', C.indigo, la, 'left');
-        mnsTag(clamp(pb[0] - g.unit * 0.3, box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 1.9, '赤：左へ −1・上へ 0', C.verm, la);
-        /* 回転の弧 */
+        mnsTag(clamp(pa[0] + g.unit * 0.45, box.x0 + 62, box.x1 - 62), pa[1] - mnsAxis() * 0.9, '青：右へ 0・上へ 1', C.indigo, laL, 'left');
+        mnsTag(clamp(pb[0] - g.unit * 0.3, box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 1.9, '赤：左へ −1・上へ 0', C.verm, laR);
+        /* 回転の弧（両列が出そろってから） */
         ctx.save();
-        ctx.globalAlpha = la * 0.55;
+        ctx.globalAlpha = laR * 0.55;
         ctx.strokeStyle = C.light;
         ctx.lineWidth = Math.max(1, 1.2 * fx());
         ctx.beginPath();
@@ -743,7 +760,8 @@
     var botY = narrow ? H * 0.60 : H * 0.63;
     var ba = a * mnsEase(p, 0.45, 0.7);
     if (ba > 0.01) {
-      var morph = mnsEase(p, 0.55, 0.92);
+      /* 点群から立方体へのモーフは「何万点に一枚を一回掛けるだけ」（S4）に合わせる */
+      var morph = mnsEase(p, 0.72, 0.92);
       var ccx = narrow ? W * 0.28 : W * 0.30;
       var ccy = botY + H * 0.055;
       var cs = Math.min(W * (narrow ? 0.085 : 0.065), H * 0.115);
@@ -901,7 +919,8 @@
     for (i = 0; i < 4; i++) pcts[i] /= s;
     pcts[2] = clamp(pcts[2] + grow * 0.10, 0, 0.62);
     mnsGraphDraw(geo, pcts, a * mnsCue(p, 0.05, 0.3), { bySource: true, pctLabels: false });
-    var la = a * mnsEase(p, 0.55, 0.85);
+    /* 「みんなから紹介されている＝大事！」のタグはS5の発話に合わせる */
+    var la = a * mnsEase(p, 0.66, 0.84);
     if (la > 0.01) {
       var cp = geo.pts[2];
       var cr = mnsNodeR(geo, pcts[2]);
@@ -994,12 +1013,14 @@
     /* 段階：0回（仮25%）→1回 →2回 → 落ち着く */
     var iterF;
     if (p < 0.45) iterF = mnsEase(p, 0.12, 0.42) * 1;
-    else if (p < 0.72) iterF = 1 + mnsEase(p, 0.48, 0.7) * 1;
-    else iterF = 2 + mnsEase(p, 0.74, 0.97) * 8;
+    else if (p < 0.70) iterF = 1 + mnsEase(p, 0.48, 0.7) * 1;
+    /* 落ち着くまでの反復はS6で完了させる */
+    else iterF = 2 + mnsEase(p, 0.70, 0.87) * 8;
     var pcts = mnsPRf(iterF);
     var stageTxt, stageCol = C.ink;
     if (p < 0.42) stageTxt = '仮の25%ずつスタート → 1回配り直すと…';
-    else if (p < 0.72) stageTxt = '新しい点数でもう1回配り直す！';
+    else if (p < 0.85) stageTxt = '新しい点数でもう1回配り直す！';
+    /* 「計算ストップ！」はS7の発話に合わせる */
     else { stageTxt = 'ほとんど動かない → 計算ストップ！'; stageCol = C.verm; }
     text(stageTxt, W / 2, narrow ? H * 0.565 : hb + H * 0.045, {
       size: mnsVal(), weight: 700, color: stageCol,
@@ -1150,14 +1171,17 @@
     if (narrow) { catX = W * 0.05; catY = hb + H * 0.03; }
     else { catX = W * 0.07; catY = hb + H * 0.06; }
     var catA = a * mnsCue(p, 0.02, 0.15);
+    /* 「明るいマス＝大きい数字」は明暗を数字に変えるS3の発話に合わせる */
+    var labA = a * mnsCue(p, 0.29, 0.45);
     if (small) {
       /* スマホ横3列：左＝猫ドット絵＋凡例、中央＝行列、右＝猫94%／犬6%バー */
       var sCatX = W * 0.04, sCatY = hb + H * 0.035;
       mnsCatDraw(sCatX, sCatY, cell, catA, p, 0);
       text('明=大 / 暗=小', sCatX + 4 * cell, sCatY + 8 * cell + mnsAxis() * 1.25, {
-        size: mnsAxis(), weight: 700, alpha: catA, maxWidth: 8 * cell * 1.05
+        size: mnsAxis(), weight: 700, alpha: labA, maxWidth: 8 * cell * 1.05
       });
-      var sMa = a * mnsEase(p, 0.30, 0.52);
+      /* 行列を掛ける（S4）の発話に合わせる */
+      var sMa = a * mnsEase(p, 0.47, 0.62);
       var sCx = W * 0.525, sCy = sCatY + 4 * cell;
       var sMc = Math.min(W * 0.052, cell * 1.15);
       if (sMa > 0.01) {
@@ -1179,14 +1203,15 @@
     }
     mnsCatDraw(catX, catY, cell, catA, p, a * mnsEase(p, 0.6, 0.8));
     text(narrow ? '明るい＝大きい数' : '明るいマス＝大きい数字（240など）', catX + 4 * cell, catY - mnsVal() * 0.9, {
-      size: narrow ? mnsAxis() : mnsNote(), weight: 700, alpha: catA, maxWidth: W * 0.7, align: 'left'
+      size: narrow ? mnsAxis() : mnsNote(), weight: 700, alpha: labA, maxWidth: W * 0.7, align: 'left'
     });
     text(narrow ? '暗い＝小さい数' : '暗いマス＝小さい数字（75・0など）', catX + 4 * cell, catY + 8 * cell + mnsVal() * 1.1, {
-      size: narrow ? mnsAxis() : mnsNote(), weight: 700, color: C.light, alpha: catA, maxWidth: W * 0.7, align: 'left'
+      size: narrow ? mnsAxis() : mnsNote(), weight: 700, color: C.light, alpha: labA, maxWidth: W * 0.7, align: 'left'
     });
     var midX = narrow ? W * 0.60 : W * 0.47;
     var midY = narrow ? catY + cell * 1.2 : catY + cell * 1.4;
-    var ma = a * mnsEase(p, 0.30, 0.52);
+    /* 行列を掛ける（S4）の発話に合わせる */
+    var ma = a * mnsEase(p, 0.47, 0.62);
     if (ma > 0.01) {
       var mc = narrow ? cell * 0.52 : cell * 0.62;
       mnsMatrixN(midX + mc * 1.5, midY + mc * 1.5, mc, [
@@ -1384,7 +1409,8 @@
       void i;
     }
     card(leftX, '3Dゲーム', '何万点 × 毎秒60回の一斉計算', a * mnsCue(p, 0.05, 0.25), 0);
-    card(rightX, 'AI', '巨大な行列を一斉に掛ける計算', a * mnsCue(p, 0.15, 0.35), 1);
+    /* AIカードは「3DゲームとAIで中身が同じ」（S4）の発話に合わせる */
+    card(rightX, 'AI', '巨大な行列を一斉に掛ける計算', a * mnsCue(p, 0.42, 0.60), 1);
     /* 下中央 GPU チップ → 左右へ太矢印 */
     var chipW = narrow ? W * 0.24 : Math.min(W * 0.155, 150);
     var chipH = chipW * 0.62;
@@ -1436,6 +1462,8 @@
     var p = mnsProg(5);
     var hb = mnsHead('ぜんぶ「数字の表」でつながる', a * 0.95, H * 0.04);
     var centerA = a * mnsCue(p, 0.02, 0.2);
+    /* 3カードの列挙（S1〜S3）に合わせた出現区間 */
+    var wrapWin = [[0.03, 0.16], [0.16, 0.30], [0.32, 0.48]];
     if (narrow) {
       var ccx = W * 0.5, ccy = hb + H * 0.13;
       var mw = W * 0.40, mh = H * 0.18;
@@ -1454,7 +1482,7 @@
       /* 接続線：上辺・左辺の中央へ。カード内部は横切らない */
       var barY = ccy + mh / 2 + mnsAxis() * 2.2;
       for (i = 0; i < 3; i++) {
-        ca = a * mnsEase(p, 0.2 + i * 0.12, 0.42 + i * 0.12);
+        ca = a * mnsEase(p, wrapWin[i][0], wrapWin[i][1]);
         if (ca <= 0.01) continue;
         x = cards[i][0]; y = cards[i][1];
         ctx.save();
@@ -1490,7 +1518,7 @@
       ];
       var j, ca2, x2, y2;
       for (j = 0; j < 3; j++) {
-        ca2 = a * mnsEase(p, 0.2 + j * 0.12, 0.42 + j * 0.12);
+        ca2 = a * mnsEase(p, wrapWin[j][0], wrapWin[j][1]);
         if (ca2 <= 0.01) continue;
         x2 = cards2[j][0]; y2 = cards2[j][1];
         ctx.save();

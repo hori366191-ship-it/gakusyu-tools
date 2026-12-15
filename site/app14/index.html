@@ -48483,10 +48483,11 @@ body.is-unit-select .controls{
       is1Car((R.x0 + R.x1) / 2, R.yT - H * 0.095, W * (nw ? 0.16 : 0.10), aR * 0.95);
     }
 
+    /* 結論キャプションは実発話「全部で何メートル」S3（p≈0.646）に同期させる */
     isCap(nw
       ? ['変わらない速さは「たて×よこ」', '変わる速さは…？']
       : ['変わらない速さなら「速さ × 時間」＝長方形の面積。', '変わり続ける速さは、どう計算する？'],
-      alpha * isCue(p, 0.5, 0.9));
+      alpha * isCue(p, 0.63, 0.86));
   }
 
   /* Step 1-2：一定スピード＝長方形の面積 */
@@ -48560,8 +48561,8 @@ body.is-unit-select .controls{
       { t: 'ズレ ' + err.toFixed(1) + '%', color: err < 2 ? C.indigo : C.verm }
     ], H * (nw ? 0.145 : 0.14), alpha);
 
-    /* 隅のミニ図解：微分と積分は逆向き */
-    var ma = alpha * isCue(p, 0.18, 0.45);
+    /* 隅のミニ図解：微分と積分は逆向き（実発話 S6 p≈0.796〜S7 p≈0.840 に同期させ、先走りを解消する） */
+    var ma = alpha * isCue(p, 0.78, 0.90);
     if (ma > 0.02) {
       /* ミニ図解を下げ、軸単位「時間（秒）」と「微分」「積分」ラベルを分離する */
       var yA = H * (nw ? 0.835 : 0.845);
@@ -48935,6 +48936,7 @@ body.is-unit-select .controls{
     var geo = is2Geo({ cxf: 0.5, halfF: nw ? 0.19 : 0.125 });
     isHead(nw ? ['3Dプリンタは', '積分の考え方そのもの'] : ['3Dプリンタは、積分の考え方そのもの'], alpha);
 
+    /* 積み上げ進行は、結論の発話 S3（p≈0.74〜0.92）の入口でほぼ完了するよう同期させる（新slot基準） */
     var prog = isEase(isCue(p, 0.05, 0.85)) * IS_PRINT_N;
     /* 目標の形（薄い線） */
     isDrawSilhouette(geo, alpha * 0.22, 1, { fill: false });
@@ -48965,8 +48967,9 @@ body.is-unit-select .controls{
       { t: '積み上げ ' + Math.round(prog / IS_PRINT_N * 100) + '%' }
     ], H * (nw ? 0.135 : 0.14), alpha * isCue(p, 0.1, 0.3));
 
+    /* 結論キャプションは「積分の考え方そのもの」の発話 S3（新slotでは p≈0.74〜0.92）に同期させる */
     isCap(nw ? ['うすい層を下から重ねる'] : ['うすい樹脂の層を下から何百枚も重ねる＝輪切りの積み上げ。'],
-      alpha * isCue(p, 0.45, 0.85));
+      alpha * isCue(p, 0.74, 0.92));
   }
 
   /* Step 2-3：体験②（輪切りの枚数スライダー・厳密版クオリティの立体輪切り） */
@@ -49177,7 +49180,8 @@ body.is-unit-select .controls{
       { t: '右側 ＝ 上位 ' + Math.round(isTailRatio(cut) * 100) + '%', color: C.verm }
     ], H * (nw ? 0.145 : 0.14), pa);
 
-    var ta = alpha * isCue(p, 0.66, 0.95);
+    /* 応用例テキストは実発話 S6（p≈0.76〜0.92）に同期させる */
+    var ta = alpha * isCue(p, 0.76, 0.92);
     if (ta > 0.02) {
       isRoundFrame(W * (nw ? 0.06 : 0.55), H * (nw ? 0.79 : 0.775), W * (nw ? 0.88 : 0.37), H * 0.055,
         8, C.light, ta * 0.7);
@@ -49185,8 +49189,9 @@ body.is-unit-select .controls{
         size: fsAxis(), alpha: ta, color: C.ink, maxWidth: W * (nw ? 0.84 : 0.34)
       });
     }
+    /* 結論キャプションは実発話 S5（p≈0.50〜0.72）に同期させる */
     isCap(nw ? ['右側の面積＝上位の割合'] : ['基準線より右の面積を測れば、上位何％かがそのまま分かる。'],
-      alpha * isCue(p, 0.6, 0.9));
+      alpha * isCue(p, 0.50, 0.72));
   }
 
   /* ================================================================== */
@@ -49307,7 +49312,8 @@ body.is-unit-select .controls{
   function is4Space1(alpha) {
     var p = S.is4P;
     var nw = isNarrow();
-    var t = isEase(isCue(p, 0.08, 0.82)) * 10;
+    /* グラフの描画進行はセンサー登場後（p≈0.40〜）に開始し、S2 の質問中の先走りを解消する */
+    var t = isEase(isCue(p, 0.40, 0.90)) * 10;
     isStars(alpha * 0.9);
     isHead(nw ? ['GPSが届かない宇宙では', '加速度センサーが頼り'] : ['GPSが届かない宇宙では、加速度センサーが頼り'], alpha);
 
@@ -49318,7 +49324,8 @@ body.is-unit-select .controls{
     var shipA = alpha * isCue(p, 0.05, 0.3);
     isShip(sx, sy, -0.10, L, shipA);
 
-    var ga = alpha * isCue(p, 0.25, 0.5);
+    /* 加速度センサー図は実発話 S3（p≈0.427）の開始に合わせて後ろ倒しする */
+    var ga = alpha * isCue(p, 0.40, 0.62);
     var gr = Math.min(W * 0.10, H * 0.075);
     isGauge(sx, sy + L * 0.72, gr, is4Acc(t), 2.1, ga);
 
@@ -49345,7 +49352,8 @@ body.is-unit-select .controls{
     } else {
       g = { x0: W * 0.55, x1: W * 0.93, yT: H * 0.36, yB: H * 0.66 };
     }
-    var gA = alpha * isCue(p, 0.30, 0.55);
+    /* 加速度グラフもセンサー図と合わせて p≈0.40〜0.62 で登場させる */
+    var gA = alpha * isCue(p, 0.40, 0.62);
     if (gA > 0.02) {
       var as = fsAxis();
       inkPts([[g.x0, g.yB], [g.x1 + W * 0.006, g.yB]], {
@@ -49380,8 +49388,9 @@ body.is-unit-select .controls{
       });
     }
 
+    /* キャプションもセンサー・グラフの登場後に、該当する発話へ整合させる */
     isCap(nw ? ['1秒ごとの速さの増え方だけは測れる'] : ['1秒ごとに速さがどれくらい増えるか（加速度）だけは、船の中で測れる。'],
-      alpha * isCue(p, 0.55, 0.9));
+      alpha * isCue(p, 0.62, 0.90));
   }
 
   /* Step 4-2：加速度 → 速さ → 現在地 の2段階積分 */
@@ -49646,8 +49655,9 @@ body.is-unit-select .controls{
       }
     }
 
+    /* 結論キャプションは実発話 S3（p≈0.710）に合わせて後ろ倒しする（カード自体は維持） */
     isCap(nw ? ['微分＝切り取る／積分＝積み上げる'] : ['一瞬を切り取るのが微分、まるごと積み上げるのが積分。'],
-      alpha * isCue(p, 0.6, 0.9));
+      alpha * isCue(p, 0.70, 0.90));
   }
 
   /* ================================================================== */
@@ -49797,7 +49807,8 @@ body.is-unit-select .controls{
       tick: function (p) { is2Tick(0, p); }
     },
     {
-      id: 'is2-3dp', unit: 'integ_std', scene: 2, dur: 18000, voiceAt: 0.25,
+      /* 実音声は約13.4秒のため dur を下げ、音声終了後の無音余白（slot と実音声の差）を解消する */
+      id: 'is2-3dp', unit: 'integ_std', scene: 2, dur: 13000, voiceAt: 0.25,
       speech: 'いま話題の 3D プリンタが、うすい樹脂の層を何百枚も下から重ねて複雑な形を作り出すのも、まさにこの「細かく輪切りにして積み上げる」積分の考え方そのものなんです。',
       enter: function () { is2Enter(1); },
       tick: function (p) { is2Tick(1, p); }
@@ -55397,7 +55408,8 @@ body.is-unit-select .controls{
     var nY = narrow ? arrowY + sz * 0.65 : baseNY;
     var i, ap;
     for (i = 0; i < SQS_FIB.length; i++) {
-      ap = a * sqsCue(p, 0.04 + i * 0.07, 0.14 + i * 0.07);
+      /* 実測: 数字列挙S2はp=0.270〜0.448のため、出現をp≈0.24〜0.46へ前倒し */
+      ap = a * sqsCue(p, 0.24 + i * 0.025, 0.28 + i * 0.025);
       if (ap <= 0.01) continue;
       var nx = lerp(n0, n1, i / (SQS_FIB.length - 1));
       sqsFrame(nx - sz / 2, nY - sz / 2, sz, sz, ap, 6);
@@ -55433,7 +55445,8 @@ body.is-unit-select .controls{
       'rgba(224,123,57,0.12)', 'rgba(217,78,65,0.10)', 'rgba(43,91,132,0.10)'];
     for (i = 0; i < squares.length; i++) {
       var sq = squares[i];
-      ap = a * sqsCue(p, 0.18 + i * 0.09, 0.30 + i * 0.09);
+      /* 実測: 正方形の言及S3はp≈0.45〜のため、p≈0.40〜0.76で描き切る */
+      ap = a * sqsCue(p, 0.40 + i * 0.055, 0.48 + i * 0.055);
       if (ap <= 0.01) continue;
       sqsFillRect(ox + sq.x * u, oy + sq.y * u, sq.s * u, sq.s * u, fills[i], ap);
       sqsFrame(ox + sq.x * u, oy + sq.y * u, sq.s * u, sq.s * u, ap, 2);
@@ -55443,7 +55456,8 @@ body.is-unit-select .controls{
       });
     }
     /* 螺旋（四分円弧のつながり）を p でぐるっと描く */
-    var spiralA = a * sqsCue(p, 0.45, 0.98);
+    /* 実測: うずまき言及S3（p≈0.45〜0.78）に合わせてp≈0.48〜0.76で描き切る */
+    var spiralA = a * sqsCue(p, 0.48, 0.76);
     if (spiralA > 0.01) {
       var segs = [
         { cx: 9, cy: 6, r: 1, a0: Math.PI * 2, a1: Math.PI * 1.5 },
@@ -55997,7 +56011,8 @@ body.is-unit-select .controls{
     var as = sqsAs(), ns = sqsVal();
     sqsHeading('積立貯金の「1歩ルール」', a * 0.95, H * 0.05);
     var cardY = H * (narrow ? 0.17 : 0.15);
-    var cardA = a * sqsCue(p, 0.08, 0.28);
+    /* 実測: 残高ルール言及S3はp=0.359〜0.660（核心句p≈0.50）のため後ろ倒し */
+    var cardA = a * sqsCue(p, 0.36, 0.52);
     var bottom = sqsBigCard('今年の貯金 ＝ 去年の貯金 × (1＋利息) ＋ 10万円', cardY, cardA, false);
     /* グラフ（年利は体験②の初期値1.0%で描く） */
     var path = sqsSavePath(sqsRate() / 100);
@@ -56008,10 +56023,11 @@ body.is-unit-select .controls{
     var bx1 = W * (narrow ? 0.94 : 0.90);
     var by0 = bottom + as * 2.4;
     var by1 = H * (narrow ? 0.80 : 0.82);
-    sqsSaveLegend(a * sqsCue(p, 0.20, 0.45), bx0, by0 - as * 1.1);
-    var upto = Math.ceil(clamp(p, 0, 1) * SQS_YEARS);
-    if (upto < 1 && p > 0.02) upto = 1;
-    sqsSaveBars(a * sqsCue(p, 0.15, 0.35), bx0, by0, bx1, by1, path, maxV, upto);
+    /* 実測: ルール説明S3はp≈0.35〜0.88のため、棒グラフの伸びをこの区間に合わせる */
+    sqsSaveLegend(a * sqsCue(p, 0.38, 0.55), bx0, by0 - as * 1.1);
+    var upto = Math.ceil(sqsCue(p, 0.35, 0.88) * SQS_YEARS);
+    if (upto < 1 && p > 0.35) upto = 1;
+    sqsSaveBars(a * sqsCue(p, 0.35, 0.52), bx0, by0, bx1, by1, path, maxV, upto);
     /* 最終値の注記 */
     var fa = a * sqsCue(p, 0.80, 1.0);
     if (fa > 0.01) {
@@ -56144,7 +56160,8 @@ body.is-unit-select .controls{
     var ca2 = a * sqsCue(p, 0.45, 0.95);
     if (ca2 > 0.01) sqsPoly(sqsPartial(pts, ca2), C.indigo, sqsLW() + 0.3, ca2, 710);
     /* 開始・着地の数値ラベル */
-    var sa = a * sqsCue(p, 0.20, 0.45);
+    /* 実測: 答え「約1,947万円ですみます」はp≈0.62のため、結論ラベルを後ろ倒し */
+    var sa = a * sqsCue(p, 0.58, 0.74);
     if (sa > 0.01) {
       text('最初に用意する元本 約1,947万円', P.X(0) + as * 0.8, P.Y(path[0]) - as * 1.4, {
         size: ns, weight: 700, alpha: sa, align: 'left', color: C.indigo, maxWidth: W * 0.52
@@ -56205,7 +56222,8 @@ body.is-unit-select .controls{
     var y0 = narrow ? H * 0.20 : H * 0.24;
     var centers = [];
     for (i = 0; i < panels.length; i++) {
-      ap = a * sqsCue(p, 0.05 + i * 0.11, 0.18 + i * 0.11);
+      /* 実測: 「明日の天気を予報」S6はp=0.785〜のため、最終パネルがp≈0.68〜0.80で完成するよう展開 */
+      ap = a * sqsCue(p, 0.08 + i * 0.12, 0.20 + i * 0.12);
       if (ap <= 0.01) continue;
       var col = i % cols;
       var row = Math.floor(i / cols);
@@ -56260,7 +56278,8 @@ body.is-unit-select .controls{
       }
     }
     /* 中央の大きなラベル */
-    var ba = a * sqsCue(p, 0.62, 0.9);
+    /* 実測: S6（p=0.785〜）に合わせて結論カードをp≈0.76〜0.90へ後ろ倒し */
+    var ba = a * sqsCue(p, 0.76, 0.9);
     if (ba > 0.01) {
       var by = narrow ? H * 0.76 : H * 0.72;
       sqsBigCard('一発の公式はナシ！『次の10分』を何千歩もつなぐ', by, ba, true);
@@ -56297,7 +56316,8 @@ body.is-unit-select .controls{
       blue.push([P.X(i), P.Y(base + div / 2)]);
       orange.push([P.X(i), P.Y(base - div / 2)]);
     }
-    var prog = sqsCue(p, 0.10, 0.85);
+    /* 実測: ズレが広がる説明S4はp=0.449〜のため、乖離の広がり開始を後ろ倒し */
+    var prog = sqsCue(p, 0.40, 0.85);
     if (prog > 0.01) {
       sqsPoly(sqsPartial(blue, prog), C.indigo, sqsLW() + 0.6, a, 920);
       sqsPoly(sqsPartial(orange, prog), '#E07B39', sqsLW() + 0.6, a, 921);
@@ -56473,7 +56493,8 @@ body.is-unit-select .controls{
     if (narrow) {
       var cw = W * 0.42, chh = H * 0.20;
       for (i = 0; i < 4; i++) {
-        ap = a * sqsCue(p, 0.08 + i * 0.13, 0.22 + i * 0.13);
+        /* 実測: テーマ列挙S1〜S3はp=0.008〜0.388のため、カード出現を前倒し */
+        ap = a * sqsCue(p, 0.04 + i * 0.095, 0.16 + i * 0.095);
         if (ap <= 0.01) continue;
         var gx = W * 0.06 + (i % 2) * (cw + W * 0.04);
         var gy = H * 0.15 + Math.floor(i / 2) * (chh + H * 0.04);
@@ -56484,7 +56505,8 @@ body.is-unit-select .controls{
       var totalW = cw2 * 4 + W * 0.025 * 3;
       var x0 = (W - totalW) / 2;
       for (i = 0; i < 4; i++) {
-        ap = a * sqsCue(p, 0.08 + i * 0.13, 0.22 + i * 0.13);
+        /* 実測: テーマ列挙S1〜S3はp=0.008〜0.388のため、カード出現を前倒し */
+        ap = a * sqsCue(p, 0.04 + i * 0.095, 0.16 + i * 0.095);
         if (ap <= 0.01) continue;
         sqsWrapCard(x0 + i * (cw2 + W * 0.025), H * 0.16, cw2, chh2,
           cards[i].num, cards[i].title, cards[i].sub, cards[i].kind, ap);
@@ -67407,7 +67429,8 @@ body.is-unit-select .controls{
         maxWidth: W * 0.5
       });
     }
-    gmsCaption(['コンピュータは絵ではなく、数字の地図を見ている'], a * 0.9);
+    /* 下部結論は「番地翻訳の秘密」を語る S7 でフェードイン */
+    gmsCaption(['コンピュータは絵ではなく、数字の地図を見ている'], a * 0.9 * gmsCue(p, 0.72, 0.86));
   }
 
   /* 1-2：横の差・縦の差 → 斜めの距離 */
@@ -67426,9 +67449,10 @@ body.is-unit-select .controls{
     gmsTicks(g, a);
 
     var A = [1, 1], B = [4, 5], C1 = [4, 1];
-    var rBase = gmsCue(p, 0.10, 0.26);
-    var rVert = gmsCue(p, 0.24, 0.40);
-    var rHyp = gmsCue(p, 0.40, 0.64);
+    /* 横差・縦差・斜辺は数値を読み上げる S3 に寄せ、先走りを抑える */
+    var rBase = gmsCue(p, 0.28, 0.44);
+    var rVert = gmsCue(p, 0.38, 0.54);
+    var rHyp = gmsCue(p, 0.46, 0.68);
     var f = gmsF();
 
     var segB = [[g.px(A[0]), g.py(A[1])], [g.px(C1[0]), g.py(C1[1])]];
@@ -67632,7 +67656,8 @@ body.is-unit-select .controls{
   function gms2GpsDraw(a, p) {
     var narrow = gmsNarrow(), ns = gmsNote(), vs = gmsVal(), f = gmsF();
     var hb = gmsHeading(['GPSも', '「円を3つ重ねる」だけ'], a * 0.96, H * 0.05);
-    var stage = p < 0.34 ? 1 : (p < 0.66 ? 2 : 3);
+    /* 帯の段階は発話に合わせる：2つ目は S5、3つ目は S6 で切替 */
+    var stage = p < 0.64 ? 1 : (p < 0.79 ? 2 : 3);
     var strip = gmsTopStrip([
       stage === 1 ? '衛星1つの電波 → 距離を半径にした円の上'
         : (stage === 2 ? '衛星2つ → 候補は交点の2か所' : '衛星3つ → 現在地が1点に確定'),
@@ -67656,9 +67681,10 @@ body.is-unit-select .controls{
     var r2 = Math.sqrt(Math.pow(P[0] - S[2][0], 2) + Math.pow(P[1] - S[2][1], 2));
     var RAD = [r0, r1, r2];
 
-    var rC1 = gmsCue(p, 0.06, 0.30);
-    var rC2 = gmsCue(p, 0.36, 0.60);
-    var rC3 = gmsCue(p, 0.66, 0.88);
+    /* 円1は S2、円2は「二つ目」を語る S5、円3は「1点確定」の S6 に同期 */
+    var rC1 = gmsCue(p, 0.22, 0.40);
+    var rC2 = gmsCue(p, 0.64, 0.76);
+    var rC3 = gmsCue(p, 0.79, 0.92);
     var i, sc;
     for (i = 0; i < 3; i++) {
       sc = [rC1, rC2, rC3][i];
@@ -67677,8 +67703,8 @@ body.is-unit-select .controls{
       var P2 = ints[0];
       if (Math.abs(P2[0] - P[0]) + Math.abs(P2[1] - P[1]) < 1e-6) P2 = ints[1];
       /* 上側の交点タグは見出し・サブ説明から離すため下へずらす */
-      gmsTag('？', g.px(P2[0]), g.py(P2[1]) + ns * 2.1, C.verm, a * gmsCue(p, 0.45, 0.6) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
-      gmsTag('？', g.px(P[0]), g.py(P[1]) + ns * 1.5, C.indigo, a * gmsCue(p, 0.45, 0.6) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
+      gmsTag('？', g.px(P2[0]), g.py(P2[1]) + ns * 2.1, C.verm, a * gmsCue(p, 0.66, 0.76) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
+      gmsTag('？', g.px(P[0]), g.py(P[1]) + ns * 1.5, C.indigo, a * gmsCue(p, 0.66, 0.76) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
     }
 
     if (rC3 > 0.5) {
@@ -67715,7 +67741,8 @@ body.is-unit-select .controls{
     var A = [3.0, 2.4], B = [7.0, 5.6];
     var mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
     var nx = B[0] - A[0], ny = B[1] - A[1];
-    var rFill = gmsCue(p, 0.66, 0.86);
+    /* 塗り分けは「切り替わる」を語る S5 に寄せて開始 */
+    var rFill = gmsCue(p, 0.76, 0.92);
     if (rFill > 0.01) {
       var polyA = gmsMapPts(g, gmsClipPoly(GMS_MAP, mx, my, nx, ny));
       var polyB = gmsMapPts(g, gmsClipPoly(GMS_MAP, mx, my, -nx, -ny));
@@ -67741,7 +67768,8 @@ body.is-unit-select .controls{
     dir = [dir[0] / dl, dir[1] / dl];
     var ts = [-1.9, 0, 1.9], i, q, rv;
     for (i = 0; i < ts.length; i++) {
-      rv = gmsCue(p, 0.14 + i * 0.14, 0.30 + i * 0.14);
+      /* 等距離点は境界線を語る直前へ寄せる（全体で p≈0.26〜0.58） */
+      rv = gmsCue(p, 0.26 + i * 0.08, 0.42 + i * 0.08);
       q = [mx + dir[0] * ts[i], my + dir[1] * ts[i]];
       if (rv <= 0.01) continue;
       inkPts([[g.px(q[0]), g.py(q[1])], [g.px(A[0]), g.py(A[1])]], {
@@ -67823,16 +67851,22 @@ body.is-unit-select .controls{
   /* ボロノイ用の描画領域（見出し・帯の下を呼び出し側で計算済みにする） */  /* 3-2：店が増えると縄張り地図ができる */
   function gms3VoronoiDraw(a, p) {
     var hb = gmsHeading(['店が増えると', '縄張り地図が浮かぶ'], a * 0.96, H * 0.05);
-    var nActive = p < 0.30 ? 2 : (p < 0.60 ? 3 : 5);
-    var strip = gmsTopStrip([
-      nActive === 2 ? '2店：境界線は1本' : (nActive === 3 ? '3店：境界線が組み合わさる' : '5店：街が多角形に色分けされた'),
-      'これが「ボロノイ図」（最寄りエリアの地図）'
+    /* 店の増加と色分け完成を S1〜S2（p≈0.06〜0.44）へ前倒し */
+    var nActive = p < 0.12 ? 2 : (p < 0.22 ? 3 : 5);
+    var strip1 = gmsTopStrip([
+      nActive === 2 ? '2店：境界線は1本' : (nActive === 3 ? '3店：境界線が組み合わさる' : '5店：街が多角形に色分けされた')
     ], a, Math.max(hb + H * 0.02, H * 0.15));
+    /* 2行目（命名）は高さを予約したまま、「ボロノイと呼ぶ」S3 でフェードイン */
+    var strip = strip1 + gmsNote() * 1.6;
+    text('これが「ボロノイ図」（最寄りエリアの地図）', W / 2, strip1, {
+      size: gmsNote(), weight: 600, color: C.light, alpha: a * gmsCue(p, 0.45, 0.56), maxWidth: W * 0.94
+    });
     var res = gmsVoronoiScene(a, strip + H * 0.01, GMS_SITES, nActive, -1,
-      nActive === 2 ? 1 : (nActive === 3 ? gmsCue(p, 0.30, 0.44) : gmsCue(p, 0.60, 0.72)));
+      nActive === 2 ? 1 : (nActive === 3 ? gmsCue(p, 0.12, 0.22) : gmsCue(p, 0.22, 0.44)));
     var g = res.g;
     /* 図の下端に用途を1行で添える（カタログ連呼にせず図の補強に留める） */
-    var rTag = gmsCue(p, 0.72, 0.88);
+    /* 用途タグは用途を語る S4 に合わせる */
+    var rTag = gmsCue(p, 0.56, 0.76);
     if (rTag > 0.01) {
       text('商圏分析 ／ 救急エリア ／ 携帯基地局', W / 2, g.y1 + gmsNote() * 1.8, {
         size: gmsNote(), weight: 600, color: C.light, alpha: a * rTag, maxWidth: W * 0.92
@@ -67893,8 +67927,9 @@ body.is-unit-select .controls{
     text('ケーキ（個）', g.x1 - ns * 2.2, g.py(0) + ns * 2.0, { size: ns, alpha: a * 0.9, maxWidth: W * 0.34 });
     text('クッキー（個）', g.px(0) + ns * 0.9, g.y0 + ns * 0.9, { size: ns, alpha: a * 0.9, align: 'left', maxWidth: W * 0.34 });
 
-    var rL1 = gmsCue(p, 0.12, 0.32);
-    var rF1 = gmsCue(p, 0.30, 0.46);
+    /* 小麦粉線はその限界を語る S3 に合わせる（下側の塗りも線に追随） */
+    var rL1 = gmsCue(p, 0.34, 0.50);
+    var rF1 = gmsCue(p, 0.40, 0.54);
     var rL2 = gmsCue(p, 0.44, 0.62);
     var rF2 = gmsCue(p, 0.60, 0.78);
 
@@ -67954,7 +67989,8 @@ body.is-unit-select .controls{
   function gms4ProfitDraw(a, p) {
     var ns = gmsNote(), vs = gmsVal(), f = gmsF();
     var hb = gmsHeading(['利益の線を滑らせて', 'ギリギリの角を探す'], a * 0.96, H * 0.05);
-    var u = smoothstep(clamp((p - 0.10) / 0.72, 0, 1));
+    /* 利益線のスライドは「1000円の線」S4 から「角にぶつかる」S6 まで */
+    var u = smoothstep(clamp((p - 0.30) / 0.34, 0, 1));
     var P = lerp(GMS_LP_LEVELS[0], GMS_LP_MAXY, u);
     var strip = gmsTopStrip([
       '利益 ＝ ケーキ840円 × x ＋ クッキー260円 × y',
@@ -67992,11 +68028,11 @@ body.is-unit-select .controls{
       });
     }
 
-    /* 角にぴたっと止まる演出 */
-    var near = u > 0.82;
+    /* 角にぴたっと止まる演出（スライド完了の p≈0.64 で開始） */
+    var near = p >= 0.64;
     if (near) {
       var cx = g.px(GMS_LP_CORNER[0]), cy = g.py(GMS_LP_CORNER[1]);
-      var pulse = 0.5 + 0.5 * Math.sin((p - 0.82) * 30);
+      var pulse = 0.5 + 0.5 * Math.sin((p - 0.64) * 30);
       gmsDiscFill(cx, cy, Math.max(6, (6 + pulse * 5) * f), C.verm, a * 0.22);
       gmsDot(cx, cy, Math.max(3, 3.8 * f), C.verm, a);
       gmsSpark(cx, cy, Math.max(14, 20 * f), C.verm, a * (0.5 + 0.5 * pulse), 4);
@@ -68932,9 +68968,12 @@ body.is-unit-select .controls{
     var bankR = landX + 2.3 * u;
 
     var rBank = vcsCue(p, 0.00, 0.18);
-    var rBoat = vcsCue(p, 0.12, 0.34);
-    var rRiver = vcsCue(p, 0.30, 0.52);
-    var rDrift = vcsCue(p, 0.50, 0.84);
+    /* 実音声同期:「下流へ流されてしまいます」(S2, p=0.201〜0.440) の時点で
+       流れコース(斜めの軌跡)を前倒しで見せ、2本の力の矢印と原因の強調は
+       「ボートの進む力と川の水が押す力は向きが違う」(S4, p=0.495〜0.716) に揃える */
+    var rBoat = vcsCue(p, 0.50, 0.62);
+    var rRiver = vcsCue(p, 0.58, 0.72);
+    var rDrift = vcsCue(p, 0.22, 0.46);
 
     /* 岸（上下の横線）と水面 */
     vcsSeg(bankL, oy, bankR, oy, C.ink, Math.max(1.8, 2.2 * f),
@@ -69019,7 +69058,8 @@ body.is-unit-select .controls{
 
     var rBoat = vcsCue(p, 0.05, 0.38);
     var rSlide = vcsCue(p, 0.34, 0.66);
-    var rSum = vcsCue(p, 0.62, 0.88);
+    /* 実音声同期:「斜めの矢印がコースに」(S3, p=0.507〜0.796) に合わせて合体矢印を前倒し */
+    var rSum = vcsCue(p, 0.51, 0.74);
 
     /* 平行四辺形（補助） */
     if (rSlide > 0.2) {
@@ -69084,7 +69124,9 @@ body.is-unit-select .controls{
 
     vcsGrid(ox, oy, ox + 4 * u, oy - 5 * u, u, a * vcsCue(p, 0.02, 0.3), 900);
 
-    var rRiver = vcsCue(p, 0.08, 0.34);
+    /* 実音声同期:例の数値(横+3/縦0、横0/縦+4)が語られる S2(p=0.253〜0.659)に合わせて
+       川の成分の開始を後ろ倒しする(合体・ガイド線・キャプションは従来どおり) */
+    var rRiver = vcsCue(p, 0.25, 0.46);
     var rShip = vcsCue(p, 0.22, 0.50);
     var rSum = vcsCue(p, 0.48, 0.74);
     var rGuide = vcsCue(p, 0.66, 0.9);
@@ -69483,7 +69525,16 @@ body.is-unit-select .controls{
       gaugeY = oy;
     }
 
-    var deg = 180 * easeInOutCubic(vcsCue(p, 0.06, 0.86));
+    /* 実音声同期:値の列挙「同じ向きなら+1、45°で0.7、直角で0、反対で−1」
+       (S3, p=0.446〜0.813)に合わせて矢印を区分回転させる。
+       p<0.44 は基準0°のまま、0.44→0° / 0.55→45° / 0.66→90° / 0.76→180° と進み、
+       各目安の角度で一度止まるため、台詞の値と絵・ゲージが一致する */
+    var deg;
+    if (p < 0.44) deg = 0;
+    else if (p < 0.55) deg = 45 * easeInOutCubic(vcsCue(p, 0.44, 0.55));
+    else if (p < 0.66) deg = 45 + 45 * easeInOutCubic(vcsCue(p, 0.55, 0.66));
+    else if (p < 0.76) deg = 90 + 90 * easeInOutCubic(vcsCue(p, 0.66, 0.76));
+    else deg = 180;
     var rad = deg * VCS_DEG;
     var cosv = Math.cos(rad);
 
@@ -69513,6 +69564,8 @@ body.is-unit-select .controls{
       { t: '0° → ＋1.0', d: 0 }, { t: '45° → ＋0.7', d: 45 },
       { t: '90° → 0.0', d: 90 }, { t: '180° → −1.0', d: 180 }
     ];
+    /* 実音声同期:目安チップ4種を値が語られる順(0°/45°/90°/180°)に出現させる */
+    var chipAt = [0.44, 0.54, 0.65, 0.75];
     var mi;
     for (mi = 0; mi < marks.length; mi++) {
       var near = Math.abs(deg - marks[mi].d) < 12;
@@ -69520,7 +69573,7 @@ body.is-unit-select .controls{
         ? W * (0.14 + mi * 0.24)
         : W * (0.16 + mi * 0.226);
       var cy2 = firstCardY;
-      vcsChip(marks[mi].t, cx2, cy2, a * vcsCue(p, 0.24 + mi * 0.05, 0.5 + mi * 0.05),
+      vcsChip(marks[mi].t, cx2, cy2, a * vcsCue(p, chipAt[mi], chipAt[mi] + 0.07),
         near ? C.verm : null, near, A.narrow ? 0.72 : 1);
     }
 
@@ -69787,9 +69840,12 @@ body.is-unit-select .controls{
 
     var rAxis = vcsCue(p, 0.01, 0.08);
     var rParam = vcsCue(p, 0.145, 0.215);
-    var rPet = vcsCue(p, 0.34, 0.48);
-    var rDev = vcsCue(p, 0.42, 0.56);
-    var rTag = vcsCue(p, 0.46, 0.58);
+    /* 実音声同期:犬と猫の例が語られる文(p=0.643〜0.805)に合わせて、犬・猫クラスタと
+       例示タグを後ろ倒しする。対になる遠い言葉クラスタ(スマホ/パソコン)も、
+       クラスタが揃って見えるよう同じ文で遅れて出す */
+    var rPet = vcsCue(p, 0.62, 0.74);
+    var rDev = vcsCue(p, 0.68, 0.80);
+    var rTag = vcsCue(p, 0.70, 0.80);
 
     /* 常駐「パラメータ（座標軸）」バッジ（音声の指標を画面に残す） */
     if (rParam > 0.01) {
@@ -69923,8 +69979,10 @@ body.is-unit-select .controls{
       a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
     var top = Math.max(H * 0.21, yb + as * 1.9);
 
-    var rGeo = vcsCue(p, 0.06, 0.42);
-    var rAna = vcsCue(p, 0.40, 0.78);
+    /* 実音声同期:左例(東京→日本、p=0.272〜0.556)で左図を完結させてから、
+       右例(男→女＋王様→女王、p=0.556〜0.805)に合わせて右図の開始を後ろ倒しする */
+    var rGeo = vcsCue(p, 0.24, 0.50);
+    var rAna = vcsCue(p, 0.56, 0.82);
     var rLab = vcsCue(p, 0.66, 0.92);
 
     if (!A.narrow) {
@@ -74205,13 +74263,14 @@ body.is-unit-select .controls{
     var cw = w / 2, ch = h / 2;
     var fsz = opt.size || Math.max(mnsVal(), Math.min(ch * 0.52, cw * 0.42));
     var c, r;
-    /* 列の色枠 */
+    /* 列の色枠（opt.colAlpha 指定時は列ごとに表示タイミングを分ける） */
     var cols = [C.indigo, C.verm];
     var lw = Math.max(1.2, 1.5 * fx());
     for (c = 0; c < 2; c++) {
       if (opt.noColFrame) continue;
+      if (opt.colAlpha && opt.colAlpha[c] <= 0.01) continue;
       ctx.save();
-      ctx.globalAlpha = alpha * 0.85;
+      ctx.globalAlpha = (opt.colAlpha ? opt.colAlpha[c] : alpha) * 0.85;
       ctx.strokeStyle = cols[c];
       ctx.lineWidth = lw;
       roundRectPath(cx - w / 2 + c * cw + 3, cy - h / 2 + 3, cw - 6, h - 6, 7);
@@ -74223,7 +74282,8 @@ body.is-unit-select .controls{
     for (r = 0; r < 2; r++) {
       for (c = 0; c < 2; c++) {
         text(String(vals[r][c]), cx + (c - 0.5) * cw, cy + (r - 0.5) * ch, {
-          size: fsz, weight: 700, color: opt.noColFrame ? C.ink : cols[c], alpha: alpha, maxWidth: cw * 0.92
+          size: fsz, weight: 700, color: opt.noColFrame ? C.ink : cols[c],
+          alpha: opt.colAlpha ? opt.colAlpha[c] : alpha, maxWidth: cw * 0.92
         });
       }
     }
@@ -74231,10 +74291,12 @@ body.is-unit-select .controls{
       /* ラベルはカード幅いっぱいに縦積みし、横圧縮せずに収める */
       var ls = mnsAxis();
       text(opt.labels[0], cx, cy + h / 2 + ls * 1.15, {
-        size: ls, weight: 700, color: C.indigo, alpha: alpha, maxWidth: w * 0.98
+        size: ls, weight: 700, color: C.indigo,
+        alpha: opt.colAlpha ? opt.colAlpha[0] : alpha, maxWidth: w * 0.98
       });
       text(opt.labels[1], cx, cy + h / 2 + ls * 2.7, {
-        size: ls, weight: 700, color: C.verm, alpha: alpha, maxWidth: w * 0.98
+        size: ls, weight: 700, color: C.verm,
+        alpha: opt.colAlpha ? opt.colAlpha[1] : alpha, maxWidth: w * 0.98
       });
     }
   }
@@ -74501,7 +74563,8 @@ body.is-unit-select .controls{
     /* スマホも左右2カラム：左＝立方体、右＝カウンタ＋2×2行列（縦積み見切れ解消） */
     var cx = W * 0.25, cy = H * 0.54, s = Math.min(W * (small ? 0.13 : 0.11), H * 0.28);
     mnsCubeDraw(cx, cy, s, ry, rx, a, true);
-    var n = Math.round(10000 * mnsEase(p, 0.1, 0.75));
+    /* 点カウンタは「何万点も計算し直す」（S2）の発話に合わせ前倒し */
+    var n = Math.round(10000 * mnsEase(p, 0.12, 0.34));
     var xs = W * 0.58, vs = small ? mnsVal() : mnsVal() * 1.25;
     text('点 ' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' 個', xs, H * 0.38, {
       size: vs, weight: 700, alpha: a, maxWidth: W * 0.40
@@ -74509,7 +74572,8 @@ body.is-unit-select .controls{
     text('× 毎秒 ' + Math.round(60 * mnsEase(p, 0.25, 0.8)) + ' 回', xs, H * 0.50, {
       size: vs, weight: 700, color: C.verm, alpha: a * mnsCue(p, 0.2, 0.5), maxWidth: W * 0.40
     });
-    var ma = a * mnsEase(p, 0.55, 0.85);
+    /* 行列カードは答え「行列」（S6）の発話まで待つ */
+    var ma = a * mnsEase(p, 0.78, 0.92);
     if (ma > 0.01) {
       var mw = Math.min(W * 0.17, 150), mh = Math.min(H * 0.19, 92);
       mnsMatCard(xs, H * 0.76, mw, mh,
@@ -74587,7 +74651,11 @@ body.is-unit-select .controls{
     var narrow = W < 620;
     var title = mode === 'scale' ? '左列は青、右列は赤の行き先' : '書き換えると90°回転！';
     var hb = mnsHead(title, a * 0.95, H * 0.04);
-    var t = mnsEase(p, 0.18, 0.82);
+    /* 変形と列の出現は発話に合わせる：拡大は列を書くS3→伸びるS4、回転は左列S2→右列S3→回転S4 */
+    var t = mode === 'scale' ? mnsEase(p, 0.56, 0.84) : mnsEase(p, 0.51, 0.76);
+    var colA = mode === 'scale'
+      ? [a * mnsCue(p, 0.36, 0.46), a * mnsCue(p, 0.46, 0.56)]
+      : [a * mnsCue(p, 0.14, 0.30), a * mnsCue(p, 0.31, 0.49)];
     var vals, va, vb, M;
     if (mode === 'scale') {
       vals = [['2', '0'], ['0', '1']];
@@ -74605,9 +74673,11 @@ body.is-unit-select .controls{
     var cardH = narrow ? H * 0.30 : Math.min(H * 0.34, 150);
     var cardCx = narrow ? W * 0.22 : W * 0.155;
     var cardCy = hb + H * 0.16 + cardH / 2;
-    var cardA = a * mnsCue(p, 0.02, 0.18);
+    /* カードの数値と下ラベルは列ごとに発話順で出現させる */
+    var cardA = Math.max(colA[0], colA[1]);
     mnsMatCard(cardCx, cardCy, cardW, cardH, vals, cardA, {
       size: narrow ? mnsVal() : Math.max(mnsVal(), 20),
+      colAlpha: colA,
       labels: narrow ? ['青：横の行き先', '赤：縦の行き先'] : ['青：横矢印の行き先', '赤：縦矢印の行き先']
     });
     var boxX0 = narrow ? W * 0.445 : W * 0.31;
@@ -74622,29 +74692,34 @@ body.is-unit-select .controls{
     mnsBasisArrows(g, va, vb, ba, 1.3);
     var pa = [g.ox + va[0] * g.unit, g.oy - va[1] * g.unit];
     var pb = [g.ox + vb[0] * g.unit, g.oy - vb[1] * g.unit];
-    var la = a * mnsCue(p, 0.45, 0.8);
-    if (la > 0.01) {
+    /* 行き先ガイドとタグも列ごとに分ける（左列＝青、右列＝赤の発話順） */
+    var laL = colA[0], laR = colA[1];
+    if (laL > 0.01 || laR > 0.01) {
       /* 先端への点線ガイド（軸方向） */
-      mnsDash(g.ox, pa[1], pa[0], pa[1], C.indigo, la * 0.8, 1.4);
-      mnsDash(pa[0], g.oy, pa[0], pa[1], C.indigo, la * 0.8, 1.4);
-      mnsDash(g.ox, pb[1], pb[0], pb[1], C.verm, la * 0.8, 1.4);
-      mnsDash(pb[0], g.oy, pb[0], pb[1], C.verm, la * 0.8, 1.4);
-      mnsDot(pa[0], pa[1], Math.max(3, g.unit * 0.07), C.indigo, la);
-      mnsDot(pb[0], pb[1], Math.max(3, g.unit * 0.07), C.verm, la);
+      if (laL > 0.01) {
+        mnsDash(g.ox, pa[1], pa[0], pa[1], C.indigo, laL * 0.8, 1.4);
+        mnsDash(pa[0], g.oy, pa[0], pa[1], C.indigo, laL * 0.8, 1.4);
+        mnsDot(pa[0], pa[1], Math.max(3, g.unit * 0.07), C.indigo, laL);
+      }
+      if (laR > 0.01) {
+        mnsDash(g.ox, pb[1], pb[0], pb[1], C.verm, laR * 0.8, 1.4);
+        mnsDash(pb[0], g.oy, pb[0], pb[1], C.verm, laR * 0.8, 1.4);
+        mnsDot(pb[0], pb[1], Math.max(3, g.unit * 0.07), C.verm, laR);
+      }
       if (mode === 'scale') {
         /* 目盛りと重ならないようタグを軸から離す */
-        mnsTag(clamp(pa[0], box.x0 + 62, box.x1 - 62), pa[1] + mnsAxis() * 2.7, '青：右へ 2・上へ 0', C.indigo, la);
-        mnsTag(clamp(pb[0], box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 2.3, '赤：右へ 0・上へ 1', C.verm, la);
+        mnsTag(clamp(pa[0], box.x0 + 62, box.x1 - 62), pa[1] + mnsAxis() * 2.7, '青：右へ 2・上へ 0', C.indigo, laL);
+        mnsTag(clamp(pb[0], box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 2.3, '赤：右へ 0・上へ 1', C.verm, laR);
         text('1 → ' + mnsFmt(va[0]), pa[0] - g.unit * 0.15, pa[1] + mnsAxis() * 3.6, {
-          size: mnsAxis(), weight: 700, color: C.indigo, alpha: la, maxWidth: g.unit * 1.6
+          size: mnsAxis(), weight: 700, color: C.indigo, alpha: laL, maxWidth: g.unit * 1.6
         });
       } else {
         /* 目盛り「1」と重ならないよう、青タグは縦軸の右側へ寄せる */
-        mnsTag(clamp(pa[0] + g.unit * 0.45, box.x0 + 62, box.x1 - 62), pa[1] - mnsAxis() * 0.9, '青：右へ 0・上へ 1', C.indigo, la, 'left');
-        mnsTag(clamp(pb[0] - g.unit * 0.3, box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 1.9, '赤：左へ −1・上へ 0', C.verm, la);
-        /* 回転の弧 */
+        mnsTag(clamp(pa[0] + g.unit * 0.45, box.x0 + 62, box.x1 - 62), pa[1] - mnsAxis() * 0.9, '青：右へ 0・上へ 1', C.indigo, laL, 'left');
+        mnsTag(clamp(pb[0] - g.unit * 0.3, box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 1.9, '赤：左へ −1・上へ 0', C.verm, laR);
+        /* 回転の弧（両列が出そろってから） */
         ctx.save();
-        ctx.globalAlpha = la * 0.55;
+        ctx.globalAlpha = laR * 0.55;
         ctx.strokeStyle = C.light;
         ctx.lineWidth = Math.max(1, 1.2 * fx());
         ctx.beginPath();
@@ -74804,7 +74879,8 @@ body.is-unit-select .controls{
     var botY = narrow ? H * 0.60 : H * 0.63;
     var ba = a * mnsEase(p, 0.45, 0.7);
     if (ba > 0.01) {
-      var morph = mnsEase(p, 0.55, 0.92);
+      /* 点群から立方体へのモーフは「何万点に一枚を一回掛けるだけ」（S4）に合わせる */
+      var morph = mnsEase(p, 0.72, 0.92);
       var ccx = narrow ? W * 0.28 : W * 0.30;
       var ccy = botY + H * 0.055;
       var cs = Math.min(W * (narrow ? 0.085 : 0.065), H * 0.115);
@@ -74962,7 +75038,8 @@ body.is-unit-select .controls{
     for (i = 0; i < 4; i++) pcts[i] /= s;
     pcts[2] = clamp(pcts[2] + grow * 0.10, 0, 0.62);
     mnsGraphDraw(geo, pcts, a * mnsCue(p, 0.05, 0.3), { bySource: true, pctLabels: false });
-    var la = a * mnsEase(p, 0.55, 0.85);
+    /* 「みんなから紹介されている＝大事！」のタグはS5の発話に合わせる */
+    var la = a * mnsEase(p, 0.66, 0.84);
     if (la > 0.01) {
       var cp = geo.pts[2];
       var cr = mnsNodeR(geo, pcts[2]);
@@ -75055,12 +75132,14 @@ body.is-unit-select .controls{
     /* 段階：0回（仮25%）→1回 →2回 → 落ち着く */
     var iterF;
     if (p < 0.45) iterF = mnsEase(p, 0.12, 0.42) * 1;
-    else if (p < 0.72) iterF = 1 + mnsEase(p, 0.48, 0.7) * 1;
-    else iterF = 2 + mnsEase(p, 0.74, 0.97) * 8;
+    else if (p < 0.70) iterF = 1 + mnsEase(p, 0.48, 0.7) * 1;
+    /* 落ち着くまでの反復はS6で完了させる */
+    else iterF = 2 + mnsEase(p, 0.70, 0.87) * 8;
     var pcts = mnsPRf(iterF);
     var stageTxt, stageCol = C.ink;
     if (p < 0.42) stageTxt = '仮の25%ずつスタート → 1回配り直すと…';
-    else if (p < 0.72) stageTxt = '新しい点数でもう1回配り直す！';
+    else if (p < 0.85) stageTxt = '新しい点数でもう1回配り直す！';
+    /* 「計算ストップ！」はS7の発話に合わせる */
     else { stageTxt = 'ほとんど動かない → 計算ストップ！'; stageCol = C.verm; }
     text(stageTxt, W / 2, narrow ? H * 0.565 : hb + H * 0.045, {
       size: mnsVal(), weight: 700, color: stageCol,
@@ -75211,14 +75290,17 @@ body.is-unit-select .controls{
     if (narrow) { catX = W * 0.05; catY = hb + H * 0.03; }
     else { catX = W * 0.07; catY = hb + H * 0.06; }
     var catA = a * mnsCue(p, 0.02, 0.15);
+    /* 「明るいマス＝大きい数字」は明暗を数字に変えるS3の発話に合わせる */
+    var labA = a * mnsCue(p, 0.29, 0.45);
     if (small) {
       /* スマホ横3列：左＝猫ドット絵＋凡例、中央＝行列、右＝猫94%／犬6%バー */
       var sCatX = W * 0.04, sCatY = hb + H * 0.035;
       mnsCatDraw(sCatX, sCatY, cell, catA, p, 0);
       text('明=大 / 暗=小', sCatX + 4 * cell, sCatY + 8 * cell + mnsAxis() * 1.25, {
-        size: mnsAxis(), weight: 700, alpha: catA, maxWidth: 8 * cell * 1.05
+        size: mnsAxis(), weight: 700, alpha: labA, maxWidth: 8 * cell * 1.05
       });
-      var sMa = a * mnsEase(p, 0.30, 0.52);
+      /* 行列を掛ける（S4）の発話に合わせる */
+      var sMa = a * mnsEase(p, 0.47, 0.62);
       var sCx = W * 0.525, sCy = sCatY + 4 * cell;
       var sMc = Math.min(W * 0.052, cell * 1.15);
       if (sMa > 0.01) {
@@ -75240,14 +75322,15 @@ body.is-unit-select .controls{
     }
     mnsCatDraw(catX, catY, cell, catA, p, a * mnsEase(p, 0.6, 0.8));
     text(narrow ? '明るい＝大きい数' : '明るいマス＝大きい数字（240など）', catX + 4 * cell, catY - mnsVal() * 0.9, {
-      size: narrow ? mnsAxis() : mnsNote(), weight: 700, alpha: catA, maxWidth: W * 0.7, align: 'left'
+      size: narrow ? mnsAxis() : mnsNote(), weight: 700, alpha: labA, maxWidth: W * 0.7, align: 'left'
     });
     text(narrow ? '暗い＝小さい数' : '暗いマス＝小さい数字（75・0など）', catX + 4 * cell, catY + 8 * cell + mnsVal() * 1.1, {
-      size: narrow ? mnsAxis() : mnsNote(), weight: 700, color: C.light, alpha: catA, maxWidth: W * 0.7, align: 'left'
+      size: narrow ? mnsAxis() : mnsNote(), weight: 700, color: C.light, alpha: labA, maxWidth: W * 0.7, align: 'left'
     });
     var midX = narrow ? W * 0.60 : W * 0.47;
     var midY = narrow ? catY + cell * 1.2 : catY + cell * 1.4;
-    var ma = a * mnsEase(p, 0.30, 0.52);
+    /* 行列を掛ける（S4）の発話に合わせる */
+    var ma = a * mnsEase(p, 0.47, 0.62);
     if (ma > 0.01) {
       var mc = narrow ? cell * 0.52 : cell * 0.62;
       mnsMatrixN(midX + mc * 1.5, midY + mc * 1.5, mc, [
@@ -75445,7 +75528,8 @@ body.is-unit-select .controls{
       void i;
     }
     card(leftX, '3Dゲーム', '何万点 × 毎秒60回の一斉計算', a * mnsCue(p, 0.05, 0.25), 0);
-    card(rightX, 'AI', '巨大な行列を一斉に掛ける計算', a * mnsCue(p, 0.15, 0.35), 1);
+    /* AIカードは「3DゲームとAIで中身が同じ」（S4）の発話に合わせる */
+    card(rightX, 'AI', '巨大な行列を一斉に掛ける計算', a * mnsCue(p, 0.42, 0.60), 1);
     /* 下中央 GPU チップ → 左右へ太矢印 */
     var chipW = narrow ? W * 0.24 : Math.min(W * 0.155, 150);
     var chipH = chipW * 0.62;
@@ -75497,6 +75581,8 @@ body.is-unit-select .controls{
     var p = mnsProg(5);
     var hb = mnsHead('ぜんぶ「数字の表」でつながる', a * 0.95, H * 0.04);
     var centerA = a * mnsCue(p, 0.02, 0.2);
+    /* 3カードの列挙（S1〜S3）に合わせた出現区間 */
+    var wrapWin = [[0.03, 0.16], [0.16, 0.30], [0.32, 0.48]];
     if (narrow) {
       var ccx = W * 0.5, ccy = hb + H * 0.13;
       var mw = W * 0.40, mh = H * 0.18;
@@ -75515,7 +75601,7 @@ body.is-unit-select .controls{
       /* 接続線：上辺・左辺の中央へ。カード内部は横切らない */
       var barY = ccy + mh / 2 + mnsAxis() * 2.2;
       for (i = 0; i < 3; i++) {
-        ca = a * mnsEase(p, 0.2 + i * 0.12, 0.42 + i * 0.12);
+        ca = a * mnsEase(p, wrapWin[i][0], wrapWin[i][1]);
         if (ca <= 0.01) continue;
         x = cards[i][0]; y = cards[i][1];
         ctx.save();
@@ -75551,7 +75637,7 @@ body.is-unit-select .controls{
       ];
       var j, ca2, x2, y2;
       for (j = 0; j < 3; j++) {
-        ca2 = a * mnsEase(p, 0.2 + j * 0.12, 0.42 + j * 0.12);
+        ca2 = a * mnsEase(p, wrapWin[j][0], wrapWin[j][1]);
         if (ca2 <= 0.01) continue;
         x2 = cards2[j][0]; y2 = cards2[j][1];
         ctx.save();

@@ -575,7 +575,8 @@
         maxWidth: W * 0.5
       });
     }
-    gmsCaption(['コンピュータは絵ではなく、数字の地図を見ている'], a * 0.9);
+    /* 下部結論は「番地翻訳の秘密」を語る S7 でフェードイン */
+    gmsCaption(['コンピュータは絵ではなく、数字の地図を見ている'], a * 0.9 * gmsCue(p, 0.72, 0.86));
   }
 
   /* 1-2：横の差・縦の差 → 斜めの距離 */
@@ -594,9 +595,10 @@
     gmsTicks(g, a);
 
     var A = [1, 1], B = [4, 5], C1 = [4, 1];
-    var rBase = gmsCue(p, 0.10, 0.26);
-    var rVert = gmsCue(p, 0.24, 0.40);
-    var rHyp = gmsCue(p, 0.40, 0.64);
+    /* 横差・縦差・斜辺は数値を読み上げる S3 に寄せ、先走りを抑える */
+    var rBase = gmsCue(p, 0.28, 0.44);
+    var rVert = gmsCue(p, 0.38, 0.54);
+    var rHyp = gmsCue(p, 0.46, 0.68);
     var f = gmsF();
 
     var segB = [[g.px(A[0]), g.py(A[1])], [g.px(C1[0]), g.py(C1[1])]];
@@ -800,7 +802,8 @@
   function gms2GpsDraw(a, p) {
     var narrow = gmsNarrow(), ns = gmsNote(), vs = gmsVal(), f = gmsF();
     var hb = gmsHeading(['GPSも', '「円を3つ重ねる」だけ'], a * 0.96, H * 0.05);
-    var stage = p < 0.34 ? 1 : (p < 0.66 ? 2 : 3);
+    /* 帯の段階は発話に合わせる：2つ目は S5、3つ目は S6 で切替 */
+    var stage = p < 0.64 ? 1 : (p < 0.79 ? 2 : 3);
     var strip = gmsTopStrip([
       stage === 1 ? '衛星1つの電波 → 距離を半径にした円の上'
         : (stage === 2 ? '衛星2つ → 候補は交点の2か所' : '衛星3つ → 現在地が1点に確定'),
@@ -824,9 +827,10 @@
     var r2 = Math.sqrt(Math.pow(P[0] - S[2][0], 2) + Math.pow(P[1] - S[2][1], 2));
     var RAD = [r0, r1, r2];
 
-    var rC1 = gmsCue(p, 0.06, 0.30);
-    var rC2 = gmsCue(p, 0.36, 0.60);
-    var rC3 = gmsCue(p, 0.66, 0.88);
+    /* 円1は S2、円2は「二つ目」を語る S5、円3は「1点確定」の S6 に同期 */
+    var rC1 = gmsCue(p, 0.22, 0.40);
+    var rC2 = gmsCue(p, 0.64, 0.76);
+    var rC3 = gmsCue(p, 0.79, 0.92);
     var i, sc;
     for (i = 0; i < 3; i++) {
       sc = [rC1, rC2, rC3][i];
@@ -845,8 +849,8 @@
       var P2 = ints[0];
       if (Math.abs(P2[0] - P[0]) + Math.abs(P2[1] - P[1]) < 1e-6) P2 = ints[1];
       /* 上側の交点タグは見出し・サブ説明から離すため下へずらす */
-      gmsTag('？', g.px(P2[0]), g.py(P2[1]) + ns * 2.1, C.verm, a * gmsCue(p, 0.45, 0.6) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
-      gmsTag('？', g.px(P[0]), g.py(P[1]) + ns * 1.5, C.indigo, a * gmsCue(p, 0.45, 0.6) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
+      gmsTag('？', g.px(P2[0]), g.py(P2[1]) + ns * 2.1, C.verm, a * gmsCue(p, 0.66, 0.76) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
+      gmsTag('？', g.px(P[0]), g.py(P[1]) + ns * 1.5, C.indigo, a * gmsCue(p, 0.66, 0.76) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
     }
 
     if (rC3 > 0.5) {
@@ -883,7 +887,8 @@
     var A = [3.0, 2.4], B = [7.0, 5.6];
     var mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
     var nx = B[0] - A[0], ny = B[1] - A[1];
-    var rFill = gmsCue(p, 0.66, 0.86);
+    /* 塗り分けは「切り替わる」を語る S5 に寄せて開始 */
+    var rFill = gmsCue(p, 0.76, 0.92);
     if (rFill > 0.01) {
       var polyA = gmsMapPts(g, gmsClipPoly(GMS_MAP, mx, my, nx, ny));
       var polyB = gmsMapPts(g, gmsClipPoly(GMS_MAP, mx, my, -nx, -ny));
@@ -909,7 +914,8 @@
     dir = [dir[0] / dl, dir[1] / dl];
     var ts = [-1.9, 0, 1.9], i, q, rv;
     for (i = 0; i < ts.length; i++) {
-      rv = gmsCue(p, 0.14 + i * 0.14, 0.30 + i * 0.14);
+      /* 等距離点は境界線を語る直前へ寄せる（全体で p≈0.26〜0.58） */
+      rv = gmsCue(p, 0.26 + i * 0.08, 0.42 + i * 0.08);
       q = [mx + dir[0] * ts[i], my + dir[1] * ts[i]];
       if (rv <= 0.01) continue;
       inkPts([[g.px(q[0]), g.py(q[1])], [g.px(A[0]), g.py(A[1])]], {
@@ -991,16 +997,22 @@
   /* ボロノイ用の描画領域（見出し・帯の下を呼び出し側で計算済みにする） */  /* 3-2：店が増えると縄張り地図ができる */
   function gms3VoronoiDraw(a, p) {
     var hb = gmsHeading(['店が増えると', '縄張り地図が浮かぶ'], a * 0.96, H * 0.05);
-    var nActive = p < 0.30 ? 2 : (p < 0.60 ? 3 : 5);
-    var strip = gmsTopStrip([
-      nActive === 2 ? '2店：境界線は1本' : (nActive === 3 ? '3店：境界線が組み合わさる' : '5店：街が多角形に色分けされた'),
-      'これが「ボロノイ図」（最寄りエリアの地図）'
+    /* 店の増加と色分け完成を S1〜S2（p≈0.06〜0.44）へ前倒し */
+    var nActive = p < 0.12 ? 2 : (p < 0.22 ? 3 : 5);
+    var strip1 = gmsTopStrip([
+      nActive === 2 ? '2店：境界線は1本' : (nActive === 3 ? '3店：境界線が組み合わさる' : '5店：街が多角形に色分けされた')
     ], a, Math.max(hb + H * 0.02, H * 0.15));
+    /* 2行目（命名）は高さを予約したまま、「ボロノイと呼ぶ」S3 でフェードイン */
+    var strip = strip1 + gmsNote() * 1.6;
+    text('これが「ボロノイ図」（最寄りエリアの地図）', W / 2, strip1, {
+      size: gmsNote(), weight: 600, color: C.light, alpha: a * gmsCue(p, 0.45, 0.56), maxWidth: W * 0.94
+    });
     var res = gmsVoronoiScene(a, strip + H * 0.01, GMS_SITES, nActive, -1,
-      nActive === 2 ? 1 : (nActive === 3 ? gmsCue(p, 0.30, 0.44) : gmsCue(p, 0.60, 0.72)));
+      nActive === 2 ? 1 : (nActive === 3 ? gmsCue(p, 0.12, 0.22) : gmsCue(p, 0.22, 0.44)));
     var g = res.g;
     /* 図の下端に用途を1行で添える（カタログ連呼にせず図の補強に留める） */
-    var rTag = gmsCue(p, 0.72, 0.88);
+    /* 用途タグは用途を語る S4 に合わせる */
+    var rTag = gmsCue(p, 0.56, 0.76);
     if (rTag > 0.01) {
       text('商圏分析 ／ 救急エリア ／ 携帯基地局', W / 2, g.y1 + gmsNote() * 1.8, {
         size: gmsNote(), weight: 600, color: C.light, alpha: a * rTag, maxWidth: W * 0.92
@@ -1061,8 +1073,9 @@
     text('ケーキ（個）', g.x1 - ns * 2.2, g.py(0) + ns * 2.0, { size: ns, alpha: a * 0.9, maxWidth: W * 0.34 });
     text('クッキー（個）', g.px(0) + ns * 0.9, g.y0 + ns * 0.9, { size: ns, alpha: a * 0.9, align: 'left', maxWidth: W * 0.34 });
 
-    var rL1 = gmsCue(p, 0.12, 0.32);
-    var rF1 = gmsCue(p, 0.30, 0.46);
+    /* 小麦粉線はその限界を語る S3 に合わせる（下側の塗りも線に追随） */
+    var rL1 = gmsCue(p, 0.34, 0.50);
+    var rF1 = gmsCue(p, 0.40, 0.54);
     var rL2 = gmsCue(p, 0.44, 0.62);
     var rF2 = gmsCue(p, 0.60, 0.78);
 
@@ -1122,7 +1135,8 @@
   function gms4ProfitDraw(a, p) {
     var ns = gmsNote(), vs = gmsVal(), f = gmsF();
     var hb = gmsHeading(['利益の線を滑らせて', 'ギリギリの角を探す'], a * 0.96, H * 0.05);
-    var u = smoothstep(clamp((p - 0.10) / 0.72, 0, 1));
+    /* 利益線のスライドは「1000円の線」S4 から「角にぶつかる」S6 まで */
+    var u = smoothstep(clamp((p - 0.30) / 0.34, 0, 1));
     var P = lerp(GMS_LP_LEVELS[0], GMS_LP_MAXY, u);
     var strip = gmsTopStrip([
       '利益 ＝ ケーキ840円 × x ＋ クッキー260円 × y',
@@ -1160,11 +1174,11 @@
       });
     }
 
-    /* 角にぴたっと止まる演出 */
-    var near = u > 0.82;
+    /* 角にぴたっと止まる演出（スライド完了の p≈0.64 で開始） */
+    var near = p >= 0.64;
     if (near) {
       var cx = g.px(GMS_LP_CORNER[0]), cy = g.py(GMS_LP_CORNER[1]);
-      var pulse = 0.5 + 0.5 * Math.sin((p - 0.82) * 30);
+      var pulse = 0.5 + 0.5 * Math.sin((p - 0.64) * 30);
       gmsDiscFill(cx, cy, Math.max(6, (6 + pulse * 5) * f), C.verm, a * 0.22);
       gmsDot(cx, cy, Math.max(3, 3.8 * f), C.verm, a);
       gmsSpark(cx, cy, Math.max(14, 20 * f), C.verm, a * (0.5 + 0.5 * pulse), 4);

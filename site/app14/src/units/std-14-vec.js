@@ -489,9 +489,12 @@
     var bankR = landX + 2.3 * u;
 
     var rBank = vcsCue(p, 0.00, 0.18);
-    var rBoat = vcsCue(p, 0.12, 0.34);
-    var rRiver = vcsCue(p, 0.30, 0.52);
-    var rDrift = vcsCue(p, 0.50, 0.84);
+    /* 実音声同期:「下流へ流されてしまいます」(S2, p=0.201〜0.440) の時点で
+       流れコース(斜めの軌跡)を前倒しで見せ、2本の力の矢印と原因の強調は
+       「ボートの進む力と川の水が押す力は向きが違う」(S4, p=0.495〜0.716) に揃える */
+    var rBoat = vcsCue(p, 0.50, 0.62);
+    var rRiver = vcsCue(p, 0.58, 0.72);
+    var rDrift = vcsCue(p, 0.22, 0.46);
 
     /* 岸（上下の横線）と水面 */
     vcsSeg(bankL, oy, bankR, oy, C.ink, Math.max(1.8, 2.2 * f),
@@ -576,7 +579,8 @@
 
     var rBoat = vcsCue(p, 0.05, 0.38);
     var rSlide = vcsCue(p, 0.34, 0.66);
-    var rSum = vcsCue(p, 0.62, 0.88);
+    /* 実音声同期:「斜めの矢印がコースに」(S3, p=0.507〜0.796) に合わせて合体矢印を前倒し */
+    var rSum = vcsCue(p, 0.51, 0.74);
 
     /* 平行四辺形（補助） */
     if (rSlide > 0.2) {
@@ -641,7 +645,9 @@
 
     vcsGrid(ox, oy, ox + 4 * u, oy - 5 * u, u, a * vcsCue(p, 0.02, 0.3), 900);
 
-    var rRiver = vcsCue(p, 0.08, 0.34);
+    /* 実音声同期:例の数値(横+3/縦0、横0/縦+4)が語られる S2(p=0.253〜0.659)に合わせて
+       川の成分の開始を後ろ倒しする(合体・ガイド線・キャプションは従来どおり) */
+    var rRiver = vcsCue(p, 0.25, 0.46);
     var rShip = vcsCue(p, 0.22, 0.50);
     var rSum = vcsCue(p, 0.48, 0.74);
     var rGuide = vcsCue(p, 0.66, 0.9);
@@ -1040,7 +1046,16 @@
       gaugeY = oy;
     }
 
-    var deg = 180 * easeInOutCubic(vcsCue(p, 0.06, 0.86));
+    /* 実音声同期:値の列挙「同じ向きなら+1、45°で0.7、直角で0、反対で−1」
+       (S3, p=0.446〜0.813)に合わせて矢印を区分回転させる。
+       p<0.44 は基準0°のまま、0.44→0° / 0.55→45° / 0.66→90° / 0.76→180° と進み、
+       各目安の角度で一度止まるため、台詞の値と絵・ゲージが一致する */
+    var deg;
+    if (p < 0.44) deg = 0;
+    else if (p < 0.55) deg = 45 * easeInOutCubic(vcsCue(p, 0.44, 0.55));
+    else if (p < 0.66) deg = 45 + 45 * easeInOutCubic(vcsCue(p, 0.55, 0.66));
+    else if (p < 0.76) deg = 90 + 90 * easeInOutCubic(vcsCue(p, 0.66, 0.76));
+    else deg = 180;
     var rad = deg * VCS_DEG;
     var cosv = Math.cos(rad);
 
@@ -1070,6 +1085,8 @@
       { t: '0° → ＋1.0', d: 0 }, { t: '45° → ＋0.7', d: 45 },
       { t: '90° → 0.0', d: 90 }, { t: '180° → −1.0', d: 180 }
     ];
+    /* 実音声同期:目安チップ4種を値が語られる順(0°/45°/90°/180°)に出現させる */
+    var chipAt = [0.44, 0.54, 0.65, 0.75];
     var mi;
     for (mi = 0; mi < marks.length; mi++) {
       var near = Math.abs(deg - marks[mi].d) < 12;
@@ -1077,7 +1094,7 @@
         ? W * (0.14 + mi * 0.24)
         : W * (0.16 + mi * 0.226);
       var cy2 = firstCardY;
-      vcsChip(marks[mi].t, cx2, cy2, a * vcsCue(p, 0.24 + mi * 0.05, 0.5 + mi * 0.05),
+      vcsChip(marks[mi].t, cx2, cy2, a * vcsCue(p, chipAt[mi], chipAt[mi] + 0.07),
         near ? C.verm : null, near, A.narrow ? 0.72 : 1);
     }
 
@@ -1344,9 +1361,12 @@
 
     var rAxis = vcsCue(p, 0.01, 0.08);
     var rParam = vcsCue(p, 0.145, 0.215);
-    var rPet = vcsCue(p, 0.34, 0.48);
-    var rDev = vcsCue(p, 0.42, 0.56);
-    var rTag = vcsCue(p, 0.46, 0.58);
+    /* 実音声同期:犬と猫の例が語られる文(p=0.643〜0.805)に合わせて、犬・猫クラスタと
+       例示タグを後ろ倒しする。対になる遠い言葉クラスタ(スマホ/パソコン)も、
+       クラスタが揃って見えるよう同じ文で遅れて出す */
+    var rPet = vcsCue(p, 0.62, 0.74);
+    var rDev = vcsCue(p, 0.68, 0.80);
+    var rTag = vcsCue(p, 0.70, 0.80);
 
     /* 常駐「パラメータ（座標軸）」バッジ（音声の指標を画面に残す） */
     if (rParam > 0.01) {
@@ -1480,8 +1500,10 @@
       a * vcsCue(p, 0.02, 0.2), yTop + as * 1.1);
     var top = Math.max(H * 0.21, yb + as * 1.9);
 
-    var rGeo = vcsCue(p, 0.06, 0.42);
-    var rAna = vcsCue(p, 0.40, 0.78);
+    /* 実音声同期:左例(東京→日本、p=0.272〜0.556)で左図を完結させてから、
+       右例(男→女＋王様→女王、p=0.556〜0.805)に合わせて右図の開始を後ろ倒しする */
+    var rGeo = vcsCue(p, 0.24, 0.50);
+    var rAna = vcsCue(p, 0.56, 0.82);
     var rLab = vcsCue(p, 0.66, 0.92);
 
     if (!A.narrow) {

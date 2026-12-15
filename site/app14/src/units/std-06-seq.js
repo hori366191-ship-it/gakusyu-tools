@@ -574,7 +574,8 @@
     var nY = narrow ? arrowY + sz * 0.65 : baseNY;
     var i, ap;
     for (i = 0; i < SQS_FIB.length; i++) {
-      ap = a * sqsCue(p, 0.04 + i * 0.07, 0.14 + i * 0.07);
+      /* 実測: 数字列挙S2はp=0.270〜0.448のため、出現をp≈0.24〜0.46へ前倒し */
+      ap = a * sqsCue(p, 0.24 + i * 0.025, 0.28 + i * 0.025);
       if (ap <= 0.01) continue;
       var nx = lerp(n0, n1, i / (SQS_FIB.length - 1));
       sqsFrame(nx - sz / 2, nY - sz / 2, sz, sz, ap, 6);
@@ -610,7 +611,8 @@
       'rgba(224,123,57,0.12)', 'rgba(217,78,65,0.10)', 'rgba(43,91,132,0.10)'];
     for (i = 0; i < squares.length; i++) {
       var sq = squares[i];
-      ap = a * sqsCue(p, 0.18 + i * 0.09, 0.30 + i * 0.09);
+      /* 実測: 正方形の言及S3はp≈0.45〜のため、p≈0.40〜0.76で描き切る */
+      ap = a * sqsCue(p, 0.40 + i * 0.055, 0.48 + i * 0.055);
       if (ap <= 0.01) continue;
       sqsFillRect(ox + sq.x * u, oy + sq.y * u, sq.s * u, sq.s * u, fills[i], ap);
       sqsFrame(ox + sq.x * u, oy + sq.y * u, sq.s * u, sq.s * u, ap, 2);
@@ -620,7 +622,8 @@
       });
     }
     /* 螺旋（四分円弧のつながり）を p でぐるっと描く */
-    var spiralA = a * sqsCue(p, 0.45, 0.98);
+    /* 実測: うずまき言及S3（p≈0.45〜0.78）に合わせてp≈0.48〜0.76で描き切る */
+    var spiralA = a * sqsCue(p, 0.48, 0.76);
     if (spiralA > 0.01) {
       var segs = [
         { cx: 9, cy: 6, r: 1, a0: Math.PI * 2, a1: Math.PI * 1.5 },
@@ -1174,7 +1177,8 @@
     var as = sqsAs(), ns = sqsVal();
     sqsHeading('積立貯金の「1歩ルール」', a * 0.95, H * 0.05);
     var cardY = H * (narrow ? 0.17 : 0.15);
-    var cardA = a * sqsCue(p, 0.08, 0.28);
+    /* 実測: 残高ルール言及S3はp=0.359〜0.660（核心句p≈0.50）のため後ろ倒し */
+    var cardA = a * sqsCue(p, 0.36, 0.52);
     var bottom = sqsBigCard('今年の貯金 ＝ 去年の貯金 × (1＋利息) ＋ 10万円', cardY, cardA, false);
     /* グラフ（年利は体験②の初期値1.0%で描く） */
     var path = sqsSavePath(sqsRate() / 100);
@@ -1185,10 +1189,11 @@
     var bx1 = W * (narrow ? 0.94 : 0.90);
     var by0 = bottom + as * 2.4;
     var by1 = H * (narrow ? 0.80 : 0.82);
-    sqsSaveLegend(a * sqsCue(p, 0.20, 0.45), bx0, by0 - as * 1.1);
-    var upto = Math.ceil(clamp(p, 0, 1) * SQS_YEARS);
-    if (upto < 1 && p > 0.02) upto = 1;
-    sqsSaveBars(a * sqsCue(p, 0.15, 0.35), bx0, by0, bx1, by1, path, maxV, upto);
+    /* 実測: ルール説明S3はp≈0.35〜0.88のため、棒グラフの伸びをこの区間に合わせる */
+    sqsSaveLegend(a * sqsCue(p, 0.38, 0.55), bx0, by0 - as * 1.1);
+    var upto = Math.ceil(sqsCue(p, 0.35, 0.88) * SQS_YEARS);
+    if (upto < 1 && p > 0.35) upto = 1;
+    sqsSaveBars(a * sqsCue(p, 0.35, 0.52), bx0, by0, bx1, by1, path, maxV, upto);
     /* 最終値の注記 */
     var fa = a * sqsCue(p, 0.80, 1.0);
     if (fa > 0.01) {
@@ -1321,7 +1326,8 @@
     var ca2 = a * sqsCue(p, 0.45, 0.95);
     if (ca2 > 0.01) sqsPoly(sqsPartial(pts, ca2), C.indigo, sqsLW() + 0.3, ca2, 710);
     /* 開始・着地の数値ラベル */
-    var sa = a * sqsCue(p, 0.20, 0.45);
+    /* 実測: 答え「約1,947万円ですみます」はp≈0.62のため、結論ラベルを後ろ倒し */
+    var sa = a * sqsCue(p, 0.58, 0.74);
     if (sa > 0.01) {
       text('最初に用意する元本 約1,947万円', P.X(0) + as * 0.8, P.Y(path[0]) - as * 1.4, {
         size: ns, weight: 700, alpha: sa, align: 'left', color: C.indigo, maxWidth: W * 0.52
@@ -1382,7 +1388,8 @@
     var y0 = narrow ? H * 0.20 : H * 0.24;
     var centers = [];
     for (i = 0; i < panels.length; i++) {
-      ap = a * sqsCue(p, 0.05 + i * 0.11, 0.18 + i * 0.11);
+      /* 実測: 「明日の天気を予報」S6はp=0.785〜のため、最終パネルがp≈0.68〜0.80で完成するよう展開 */
+      ap = a * sqsCue(p, 0.08 + i * 0.12, 0.20 + i * 0.12);
       if (ap <= 0.01) continue;
       var col = i % cols;
       var row = Math.floor(i / cols);
@@ -1437,7 +1444,8 @@
       }
     }
     /* 中央の大きなラベル */
-    var ba = a * sqsCue(p, 0.62, 0.9);
+    /* 実測: S6（p=0.785〜）に合わせて結論カードをp≈0.76〜0.90へ後ろ倒し */
+    var ba = a * sqsCue(p, 0.76, 0.9);
     if (ba > 0.01) {
       var by = narrow ? H * 0.76 : H * 0.72;
       sqsBigCard('一発の公式はナシ！『次の10分』を何千歩もつなぐ', by, ba, true);
@@ -1474,7 +1482,8 @@
       blue.push([P.X(i), P.Y(base + div / 2)]);
       orange.push([P.X(i), P.Y(base - div / 2)]);
     }
-    var prog = sqsCue(p, 0.10, 0.85);
+    /* 実測: ズレが広がる説明S4はp=0.449〜のため、乖離の広がり開始を後ろ倒し */
+    var prog = sqsCue(p, 0.40, 0.85);
     if (prog > 0.01) {
       sqsPoly(sqsPartial(blue, prog), C.indigo, sqsLW() + 0.6, a, 920);
       sqsPoly(sqsPartial(orange, prog), '#E07B39', sqsLW() + 0.6, a, 921);
@@ -1650,7 +1659,8 @@
     if (narrow) {
       var cw = W * 0.42, chh = H * 0.20;
       for (i = 0; i < 4; i++) {
-        ap = a * sqsCue(p, 0.08 + i * 0.13, 0.22 + i * 0.13);
+        /* 実測: テーマ列挙S1〜S3はp=0.008〜0.388のため、カード出現を前倒し */
+        ap = a * sqsCue(p, 0.04 + i * 0.095, 0.16 + i * 0.095);
         if (ap <= 0.01) continue;
         var gx = W * 0.06 + (i % 2) * (cw + W * 0.04);
         var gy = H * 0.15 + Math.floor(i / 2) * (chh + H * 0.04);
@@ -1661,7 +1671,8 @@
       var totalW = cw2 * 4 + W * 0.025 * 3;
       var x0 = (W - totalW) / 2;
       for (i = 0; i < 4; i++) {
-        ap = a * sqsCue(p, 0.08 + i * 0.13, 0.22 + i * 0.13);
+        /* 実測: テーマ列挙S1〜S3はp=0.008〜0.388のため、カード出現を前倒し */
+        ap = a * sqsCue(p, 0.04 + i * 0.095, 0.16 + i * 0.095);
         if (ap <= 0.01) continue;
         sqsWrapCard(x0 + i * (cw2 + W * 0.025), H * 0.16, cw2, chh2,
           cards[i].num, cards[i].title, cards[i].sub, cards[i].kind, ap);
