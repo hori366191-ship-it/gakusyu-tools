@@ -60978,21 +60978,25 @@ body.is-unit-select .controls{
       var cols = total <= 10 ? 5 : 10;
       var rows = Math.ceil(total / cols);
       var cellW = pw * 0.82 / cols;
-      var cellH = Math.min(cellW, (ph * 0.40) / rows);
+      var areaH = ph * 0.40;
+      var cellH = Math.min(cellW, areaH / rows);
       var gx0 = cx - cellW * cols / 2;
-      var gy0 = py + ph * 0.44;
+      /* 縦方向に中央揃え：1行（5マス）と複数行の両方が美しく収まるようにする */
+      var gy0 = py + ph * 0.42 + (areaH - cellH * rows) / 2;
+      /* マス間の余白：5マスのときは区切りをはっきり見せる */
+      var m = total <= 5 ? 3 : 1;
       for (var idx = 0; idx < total; idx++) {
         var cc = idx % cols, rr = Math.floor(idx / cols);
         var isWin = idx < winCount;
-        var bx = gx0 + cc * cellW + 1, byy = gy0 + rr * cellH + 1;
-        if (isWin) prsBar(bx, byy, cellW - 2, cellH - 2, PRS_GOLD, al);
-        else prsBar(bx, byy, cellW - 2, cellH - 2, 'rgba(169,198,222,.6)', al);
+        var bx = gx0 + cc * cellW + m, byy = gy0 + rr * cellH + m;
+        if (isWin) prsBar(bx, byy, cellW - m * 2, cellH - m * 2, PRS_GOLD, al);
+        else prsBar(bx, byy, cellW - m * 2, cellH - m * 2, 'rgba(169,198,222,.6)', al);
       }
       text('期待値はどちらも 200円', cx, py + ph * 0.90, {
         size: prsNote(), weight: 700, alpha: al, maxWidth: pw * 0.92
       });
     }
-    panel(xL, 'コツコツ型', '20% で 1,000円（2つ当たる）', 2, 10, PRS_BLUE);
+    panel(xL, 'コツコツ型', '20% で 1,000円（5回に1回）', 1, 5, PRS_BLUE);
     panel(xR, '一発勝負型', '2% で 10,000円（50回に1回）', 1, 50, PRS_RED);
 
     if (cueBand > 0.01) {
