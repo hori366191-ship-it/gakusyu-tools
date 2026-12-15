@@ -338,7 +338,7 @@
       qsDot(cx, cy, Math.max(2.8, 3.2 * fx()), best ? C.verm : C.ink, a);
       pill([best ? '最大！' : '面積 ' + qsFenceArea(pointX).toFixed(1) + '㎡'],
         cx, cy - H * 0.070, {
-          size: narrow ? 10.5 : 11.5, weight: 700,
+          size: fsValue(), weight: 700,
           color: best ? C.verm : C.ink, alpha: a,
           bg: 'rgba(247,244,236,.95)', border: best ? 'rgba(217,78,65,.30)' : 'rgba(34,34,34,.18)',
           maxW: W * 0.32
@@ -435,7 +435,7 @@
     var i, k, row, y, ra, ea, bx;
 
     pill(['スピードが2倍・3倍になると、止まる距離は？'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.4 : 13.6, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
@@ -481,7 +481,7 @@
       });
       if (row.note) {
         pill([row.note], W * (narrow ? 0.55 : 0.85), y + (narrow ? H * 0.052 : 0), {
-          size: narrow ? 10.6 : 12.2, weight: 700, color: C.verm,
+          size: fsNote(), weight: 700, color: C.verm,
           alpha: a * qsCue(p, row.c0 + 0.06, row.c0 + 0.20),
           bg: 'rgba(247,244,236,.96)', border: 'rgba(217,78,65,.30)',
           maxW: W * (narrow ? 0.40 : 0.22)
@@ -498,7 +498,8 @@
   /* Step 1-2：落ちる距離 1・4・9 と放物線 */
   function qs1FallDraw(a, p) {
     var narrow = qsNarrow();
-    var ground = H * (narrow ? 0.80 : 0.84);
+    /* 目盛り（1秒・2秒…）と下部注記の間隔を確保するため地面を上げる */
+    var ground = H * (narrow ? 0.79 : 0.805);
     var yRel = H * 0.22;
     var x0 = W * (narrow ? 0.18 : 0.16);
     var x1 = W * (narrow ? 0.90 : 0.84);
@@ -506,7 +507,7 @@
     var drops = [1, 4, 9];
 
     pill(['落ちる距離は 1・4・9 ― 時間の二乗で増える'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.4 : 13.6, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
@@ -549,17 +550,17 @@
           alpha: a * cue, maxWidth: W * 0.16
         });
       }
-      text(t + '秒', bx, ground + H * 0.045, {
+      text(t + '秒', bx, ground + H * 0.042, {
         size: fsAxis(), weight: 700, color: C.ink, alpha: a * cue, maxWidth: W * 0.14
       });
     }
 
-    /* 横は等間隔・縦は二乗の注記 */
-    text('横は同じペース、縦はどんどん加速', W * 0.5, H * 0.903, {
+    /* 横は等間隔・縦は二乗の注記（目盛りの下に十分な間隔を置く） */
+    text('横は同じペース、縦はどんどん加速', W * 0.5, H * 0.893, {
       size: fsNote(), weight: 600, color: C.ink, alpha: a * qsCue(p, 0.35, 0.62), maxWidth: W * 0.92
     });
     pill(['落ちる距離 ＝ 時間 × 時間（二乗）'], W * 0.5, H * 0.955, {
-      size: narrow ? 10.6 : 12.2, weight: 700, color: C.verm,
+      size: fsValue(), weight: 700, color: C.verm,
       alpha: a * qsCue(p, 0.55, 0.82),
       bg: 'rgba(247,244,236,.96)', border: 'rgba(217,78,65,.30)', maxW: W * 0.86
     });
@@ -584,7 +585,7 @@
     function GY(d) { return gyB - clamp(d / dMax, 0, 1) * (gyB - gyT); }
 
     pill(['止まる距離は「時間×速さ」の面積で決まる'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.2 : 13.6, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
@@ -708,7 +709,7 @@
     var i, cue, hl, cy;
 
     pill(['20mのフェンスで、壁ぎわに長方形の花壇をつくる'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.2 : 13.4, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
@@ -803,7 +804,7 @@
     function PY(v) { return box.yBase - clamp(v / 55, 0, 1) * (box.yBase - box.yTop); }
 
     pill(['縦の長さと面積のグラフは、上にふくらむ山'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.4 : 13.6, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
@@ -814,7 +815,7 @@
     if ((S.qs2Vtx || 0) > 0.30) {
       var vx = PX(5), vy = PY(50);
       pill(['★ てっぺん（最大 50㎡）'], vx, vy - H * 0.075, {
-        size: narrow ? 10.6 : 12.2, weight: 700, color: QS_GOLD,
+        size: fsValue(), weight: 700, color: QS_GOLD,
         alpha: a * S.qs2Vtx,
         bg: 'rgba(247,244,236,.96)', border: 'rgba(184,134,11,.40)',
         maxW: W * (narrow ? 0.56 : 0.30)
@@ -833,7 +834,7 @@
         size: fsValue(), weight: 700, color: C.ink, alpha: ea, maxWidth: W * (narrow ? 0.80 : 0.38)
       });
       pill(['この「縦×縦」が二乗！'], ex, ey + H * (narrow ? 0.120 : 0.165), {
-        size: narrow ? 10.4 : 12, weight: 700, color: C.verm,
+        size: fsNote(), weight: 700, color: C.verm,
         alpha: ea * qsCue(p, 0.40, 0.66),
         bg: 'rgba(247,244,236,.96)', border: 'rgba(217,78,65,.30)',
         maxW: W * (narrow ? 0.62 : 0.34)
@@ -854,7 +855,7 @@
     var accent = best ? C.verm : C.ink;
 
     pill(['縦の長さを動かして、山のてっぺんを探そう'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.4 : 13.6, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
@@ -886,7 +887,7 @@
 
     if (best) {
       pill(['★ 最大 50 ㎡！'], narrow ? W * 0.5 : W * 0.73, narrow ? H * 0.500 : H * 0.725, {
-        size: narrow ? 11.2 : 13.2, weight: 700, color: C.verm,
+        size: fsValue(), weight: 700, color: C.verm,
         alpha: a,
         bg: 'rgba(247,244,236,.96)', border: 'rgba(217,78,65,.36)', maxW: W * 0.60
       });
@@ -916,7 +917,7 @@
     function PY(v) { return yB - clamp(v / 105, 0, 1) * (yB - yT); }
 
     pill(['お店の「いちばん儲かる値段」も同じ山型カーブ'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.2 : 13.6, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
@@ -1101,7 +1102,7 @@
     function SY(u) { return M.y(u); }
 
     pill(['ばらついた点に、1本の予測線を引きたい'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.2 : 13.4, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
@@ -1246,7 +1247,7 @@
     function SY(u) { return box.y1 - u * (box.y1 - box.y0); }
 
     pill(['ズレを2乗＝正方形。合計は谷型カーブになる'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.0 : 13.4, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
@@ -1321,7 +1322,7 @@
     function SY(u) { return box.y1 - u * (box.y1 - box.y0); }
 
     pill(['傾きを動かして、谷の底を探そう'], W * 0.5, H * 0.075, {
-      size: narrow ? 11.2 : 13.4, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.92
     });
@@ -1372,7 +1373,7 @@
     if (best) {
       pill(['★ ベストな予測線！（最小二乗）'], narrow ? W * 0.5 : W * 0.77,
         narrow ? H * 0.905 : H * 0.865, {
-          size: narrow ? 10.6 : 12.2, weight: 700, color: QS_GREEN, alpha: a,
+          size: fsValue(), weight: 700, color: QS_GREEN, alpha: a,
           bg: 'rgba(247,244,236,.96)', border: 'rgba(46,125,80,.40)',
           maxW: W * (narrow ? 0.72 : 0.36)
         });
@@ -1392,7 +1393,7 @@
     function SY(u) { return box.y1 - u * (box.y1 - box.y0); }
 
     pill(['外れ値が1点あると、線はそっちへ引っ張られる'], W * 0.5, H * 0.075, {
-      size: narrow ? 10.8 : 13.4, weight: 700, color: C.ink,
+      size: fsTitle(), weight: 700, color: C.ink,
       bg: 'rgba(247,244,236,.95)', border: 'rgba(34,34,34,.22)',
       alpha: a, maxW: W * 0.94
     });
@@ -1538,7 +1539,7 @@
       else if (i === 1) qsWrapGlyph(1, midX, yTop + chh * 0.32, gs, C.ink, ca);
       else qsWrapValley(midX, yTop + chh * 0.32, gs, C.indigo, ca);
       text(labels[i], midX, yTop + chh * 0.72, {
-        size: narrow ? 10.2 : fsValue(), weight: 700,
+        size: fsValue(), weight: 700,
         color: i === 1 ? C.verm : C.ink, alpha: ca, maxWidth: cw - 8
       });
       text(subs[i], midX, yTop + chh * 0.86, {

@@ -835,8 +835,9 @@
     text(opt.label || '', x + w / 2, y + dsAs() * 0.9,
       { size: dsAs(), color: opt.labelColor || C.light, weight: 700, alpha: a, maxWidth: w - 12 });
     if (!narrow) {
+      /* 横圧縮を防ぐため最大幅を十分に確保する（18px で約90px必要） */
       text('時間（秒）', x + w - 10, y + h - dsAs() * 0.8,
-        { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'right', maxWidth: 60 });
+        { size: dsAs(), color: C.light, weight: 600, alpha: a, align: 'right', maxWidth: 120 });
     }
   }
 
@@ -1050,14 +1051,15 @@
 
   function ds4Geo() {
     var pad = dsPad(), narrow = dsNarrow();
+    /* グラフ上端に軸ラベル（利益／値段）が入る高さを確保し、見出しと重ねない */
     if (narrow) {
       return {
-        x: pad + 26, y: pad + 24, w: W - pad * 2 - 34, h: H * 0.38,
+        x: pad + 26, y: pad + 52, w: W - pad * 2 - 34, h: H * 0.345,
         px: pad, py: H * 0.66, pw: W - pad * 2, ph: H * 0.28, narrow: true
       };
     }
     return {
-      x: pad + 40, y: pad + 36, w: (W - pad * 2) * 0.58, h: H * 0.72,
+      x: pad + 40, y: pad + 64, w: (W - pad * 2) * 0.58, h: H * 0.68,
       px: W - pad - (W - pad * 2) * 0.30, py: pad + 44,
       pw: (W - pad * 2) * 0.30, ph: H * 0.68, narrow: false
     };

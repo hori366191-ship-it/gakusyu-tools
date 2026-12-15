@@ -43,16 +43,16 @@
   }
   function npRightLimit() { return W - (W < 620 ? 52 : 58); }
 
-  /* 文字サイズ基準：軸11px / 主要数値14px / 見出し16px（1280幅）を守る */
-  function npAxisFs() { return npNarrow() ? Math.max(9.5, 9.8 * fx()) : Math.max(11, 10.2 * fx()); }
-  function npNumFs() { return npNarrow() ? Math.max(11, 11.2 * fx()) : Math.max(14, 12.4 * fx()); }
-  function npHeadFs() { return npNarrow() ? Math.max(13, 12.2 * fx()) : Math.max(16, 14.2 * fx()); }
+  /* 文字サイズ基準：描画基盤の共通基準（軸 fsAxis / 主要数値 fsValue / 見出し fsTitle）に統一する */
+  function npAxisFs() { return fsAxis(); }
+  function npNumFs() { return fsValue(); }
+  function npHeadFs() { return fsTitle(); }
 
   function npBox() {
     var n = npNarrow();
     var fs = npHeadFs();
     var as = npAxisFs();
-    var topY = Math.max(H * (n ? 0.24 : 0.215), Math.max(14, H * 0.072) + fs * 1.28 + as * 1.15);
+    var topY = Math.max(H * (n ? 0.24 : 0.215), Math.max(14, H * 0.072) + fs * 1.38 + as * 1.15);
     var b = {
       x0: W * (n ? 0.065 : 0.085),
       x1: (typeof qSafeRight === 'function') ? qSafeRight(W * (n ? 0.93 : 0.935)) : W * 0.93,
@@ -70,7 +70,7 @@
     var y = Math.max(14, H * 0.072);
     text(line1, W / 2, y, { size: fs, weight: 700, alpha: a, maxWidth: W * 0.93 });
     if (line2 && !npShort()) {
-      text(line2, W / 2, y + fs * 1.28, {
+      text(line2, W / 2, y + fs * 1.38, {
         size: npAxisFs(), color: C.indigo, weight: 600, alpha: a * 0.96, maxWidth: W * 0.94
       });
     }
@@ -227,7 +227,8 @@
     ctx.restore();
     if (label) {
       text(label, cx, by + bh * 0.56, {
-        size: Math.min(npAxisFs(), Math.max(9.5, w * 0.26)),
+        /* 瓶ラベル（1/2・+100% 等）は軸サイズ（npAxisFs）で表示し、小さく潰れないようにする */
+        size: npAxisFs(),
         color: C.ink, weight: 700, alpha: a, maxWidth: w - 4
       });
     }
@@ -457,7 +458,7 @@
       var bwBonus = 0.25 * scale * pBonus;
       npRoundBar(bxBonus, ys[2], bwBonus, barH, 5, 'rgba(217,78,65,.34)', C.verm, a);
       text('+0.25', bxBonus + bwBonus / 2, ys[2] + barH / 2, {
-        size: Math.max(9.5, as * 0.92), color: C.verm, weight: 700, alpha: a * pBonus, maxWidth: Math.max(22, bwBonus + 12)
+        size: as, color: C.verm, weight: 700, alpha: a * pBonus, maxWidth: Math.max(22, bwBonus + 12)
       });
       /* 増えた0.5にも+50%が乗る注記 */
       npNote('増えた0.5にも+50%!', Math.min(bxBonus + bwBonus * 0.5, gx1 - 46), ys[2] + barH + as * 1.15, a * pBonus, {
@@ -496,7 +497,7 @@
     for (i = 0; i < yts.length; i++) {
       var py = yOf(yts[i]);
       npPoly([[g.x0 - 4, py], [g.x0 + 4, py]], a * 0.5, { width: 1, jitter: 0, seed: 103 + i });
-      npNote(String(yts[i]), g.x0 - as * 0.7, py, a * 0.85, { align: 'right', maxWidth: 36 });
+      npNote(String(yts[i]), g.x0 - as * 0.7, py, a * 0.85, { align: 'right', maxWidth: Math.max(44, as * 2.4) });
     }
 
     /* 天井線 e = 2.71828...（ラベルは棒の低い左上空きスペースへ配置し、右端の棒数値と重ならないようにする） */
@@ -586,7 +587,7 @@
     /* 基準線 2.00 と 天井線 e */
     var y2 = yOf(2.0), ye = yOf(NP_E);
     npDash(rx0, y2, rx1, y2, C.light, a * 0.65, { dash: [4, 4] });
-    npNote('2.00（1回）', rx1 - 2, y2 + as * 0.95, a * 0.85, { align: 'right', maxWidth: rw * 0.6 });
+    npNote('2.00（1回）', rx1 - 2, y2 + as, a * 0.85, { align: 'right', maxWidth: rw * 0.6 });
     npDash(rx0, ye, rx1, ye, C.verm, a * 0.95, { width: Math.max(1.5, 1.8 * fx()), dash: [7, 5] });
     text('天井 e ≒ 2.7183', rx1 - 2, ye - as * 1.0, {
       size: as, color: C.verm, weight: 700, align: 'right', alpha: a, maxWidth: rw * 0.72
@@ -650,7 +651,7 @@
     text('パワードリンク', lx + cw / 2, cy0 + as * 1.45, {
       size: num, color: C.indigo, weight: 700, alpha: a, maxWidth: cw - 12
     });
-    npBottle(lx + cw * 0.24, cy0 + ch * 0.56, clamp(cw * 0.16, 22, 46), clamp(ch * 0.44, 34, 82),
+    npBottle(lx + cw * 0.24, cy0 + ch * 0.56, clamp(cw * 0.20, 34, 70), clamp(ch * 0.44, 34, 82),
       0.7, '+100%', a, 'rgba(43,91,132,.28)');
     var dRows = ['1回 → 2.00倍', '2回 → 2.25倍', '12回 → 2.61倍', '毎秒 → 2.718倍'];
     for (var i = 0; i < dRows.length; i++) {
@@ -712,7 +713,7 @@
       var py = yOf(yts[i]);
       npPoly([[g.x0 - 4, py], [g.x0 + 4, py]], a * 0.5, { width: 1, jitter: 0, seed: 203 + i });
       npNote(i === 2 ? 'e' : String(yts[i]), g.x0 - as * 0.7, py, a * 0.9, {
-        align: 'right', color: i === 2 ? C.verm : C.light, maxWidth: 36
+        align: 'right', color: i === 2 ? C.verm : C.light, maxWidth: Math.max(44, as * 2.4)
       });
     }
     npNote('0', xOf(0), g.yb + as * 1.15, a);
@@ -783,7 +784,7 @@
       if (yMax > 4 && k % 2 === 1 && k !== 1) continue;
       var py = yOf(k);
       npPoly([[x0px - 3, py], [x0px + 3, py]], a * 0.45, { width: 1, jitter: 0, seed: 304 + k });
-      npNote(String(k), x0px - as * 0.6, py, a * 0.8, { align: 'right', maxWidth: 28 });
+      npNote(String(k), x0px - as * 0.6, py, a * 0.8, { align: 'right', maxWidth: Math.max(34, as * 1.9) });
     }
     return { xOf: xOf, yOf: yOf };
   }
@@ -1019,7 +1020,7 @@
     });
     if (pLimNote > 0.02) {
       text('※ dy は極小の y の増加量、dx は極小の時間', rcx, topY + topH * 0.84, {
-        size: Math.max(9.5, as * 0.88), color: C.light, weight: 600,
+        size: as, color: C.light, weight: 600,
         alpha: a * pLimNote, maxWidth: rw - 16
       });
     }
@@ -1091,7 +1092,7 @@
     /* 縦軸目盛り：1 は常時追従、2・4 はズームアウトでフェードアウト、5・10 はフェードイン */
     var y1pAxis = yOf(1);
     npPoly([[x0px - 3, y1pAxis], [x0px + 3, y1pAxis]], a * 0.45, { width: 1, jitter: 0, seed: 305 });
-    npNote('1', x0px - as * 0.6, y1pAxis, a * 0.8, { align: 'right', maxWidth: 28 });
+    npNote('1', x0px - as * 0.6, y1pAxis, a * 0.8, { align: 'right', maxWidth: Math.max(34, as * 1.9) });
 
     var pOldY = 1 - easeOutCubic(clamp((pZoom - 0.18) / 0.38, 0, 1));
     if (pOldY > 0.02) {
@@ -1099,7 +1100,7 @@
       for (var oi = 0; oi < oldYs.length; oi++) {
         var oyp = yOf(oldYs[oi]);
         npPoly([[x0px - 3, oyp], [x0px + 3, oyp]], a * 0.45 * pOldY, { width: 1, jitter: 0, seed: 306 + oi * 2 });
-        npNote(String(oldYs[oi]), x0px - as * 0.6, oyp, a * 0.8 * pOldY, { align: 'right', maxWidth: 28 });
+        npNote(String(oldYs[oi]), x0px - as * 0.6, oyp, a * 0.8 * pOldY, { align: 'right', maxWidth: Math.max(34, as * 1.9) });
       }
     }
     var pNewY = easeOutCubic(clamp((pZoom - 0.35) / 0.45, 0, 1));
@@ -1109,7 +1110,7 @@
         if (newYs[ni] > yMax) continue;
         var nyp = yOf(newYs[ni]);
         npPoly([[x0px - 3, nyp], [x0px + 3, nyp]], a * 0.45 * pNewY, { width: 1, jitter: 0, seed: 356 + ni });
-        npNote(String(newYs[ni]), x0px - as * 0.6, nyp, a * 0.8 * pNewY, { align: 'right', maxWidth: 28 });
+        npNote(String(newYs[ni]), x0px - as * 0.6, nyp, a * 0.8 * pNewY, { align: 'right', maxWidth: Math.max(34, as * 1.9) });
       }
     }
 
@@ -1149,7 +1150,7 @@
     npPoly([[px1, py0], [px1, py1]], a * lerp(1, 0.72, pZoom), { color: C.verm, width: Math.max(1.4, 1.8 * fx()), seed: 344 });
     npPoly([[px0, py0], [px1, py1]], a * lerp(1, 0.82, pZoom), { color: C.verm, width: Math.max(1.6, 2.0 * fx()), seed: 345 });
     if (pPrevLbl > 0.02) {
-      npNote('dx', px0 + 4, py0 + as * 1.15, a * pPrevLbl, { align: 'left', color: C.indigo, weight: 700, maxWidth: 48 });
+      npNote('dx', px0 + 4, py0 + as * 1.15, a * pPrevLbl, { align: 'left', color: C.indigo, weight: 700, maxWidth: Math.max(58, as * 3.2) });
       npNote('dy = y × dx', px1 + as * 0.45, (py0 + py1) * 0.5, a * pPrevLbl, { align: 'left', color: C.verm, weight: 700, maxWidth: 80 });
       npNote('接線の傾き dy/dx ＝ y', xOf(t0 + 0.02), yOf(Math.min(yMax - 0.35, y0 + 1.38)), a * pPrevLbl, {
         align: 'center', color: C.verm, weight: 700, maxWidth: (g.x1 - g.x0) * 0.78
@@ -1266,7 +1267,7 @@
       });
       if (pEnd > 0.02) {
         text('e の定義そのものが y = e^x ！', rcx, botY + botH * 0.83, {
-          size: Math.max(9.5, as * 0.94), color: C.ink, weight: 700, alpha: a * pEnd, maxWidth: rw - 16
+          size: as, color: C.ink, weight: 700, alpha: a * pEnd, maxWidth: rw - 16
         });
       }
     }
@@ -1386,7 +1387,7 @@
 
     /* 参考比較：y = 2^x との違いを1行で添える */
     text('（参考：2^x は 高さ ' + y2.toFixed(2) + ' ≠ 傾き ' + s2.toFixed(2) + '）', rx0 + rw / 2, cy + ph * 0.41, {
-      size: Math.max(9.5, as * 0.92), color: C.light, alpha: a * 0.95, maxWidth: rw - 12
+      size: as, color: C.light, alpha: a * 0.95, maxWidth: rw - 12
     });
   }
 
@@ -1434,17 +1435,17 @@
       ctx.arc(cx, cy + ch * 0.35, rArc, Math.PI * 0.15, Math.PI * (0.15 + 0.70 * pBot));
       ctx.stroke();
       ctx.restore();
-      npNote('積分（面積）→ そのまま e^x', cx, cy + ch * 0.35 + rArc + as * 0.95, a * pBot, {
+      npNote('積分（面積）→ そのまま e^x', cx, cy + ch * 0.35 + rArc + as, a * pBot, {
         color: C.verm, weight: 700, maxWidth: w * 0.78
       });
     }
 
-    /* 下部ミニ比較 */
+    /* 下部ミニ比較（文面が横圧縮されないようチップ幅を広げる。チップ中心間隔 0.48w 以内に収める） */
     if (pCmp > 0.02) {
       var by = b.y1 - as * 0.85;
-      npChip(b.x0 + w * 0.26, by, Math.min(w * 0.44, 240), Math.max(22, as * 1.9),
+      npChip(b.x0 + w * 0.26, by, Math.min(w * 0.44, 350), Math.max(22, as * 1.9),
         '2^x は微分のたび ×0.693 がつく', { alpha: a * pCmp, size: as, color: C.light });
-      npChip(b.x0 + w * 0.74, by, Math.min(w * 0.44, 240), Math.max(22, as * 1.9),
+      npChip(b.x0 + w * 0.74, by, Math.min(w * 0.44, 350), Math.max(22, as * 1.9),
         'e^x は微分しても形がそのまま！', { alpha: a * pCmp, size: as, color: C.verm, stroke: C.verm });
     }
   }
@@ -1510,7 +1511,7 @@
     /* 高さ e ≒ 2.72 の基準破線 */
     var ye = yOf(NP_E);
     npDash(g.x0, ye, g.x1, ye, C.verm, a * 0.72, { dash: [6, 4] });
-    npNote('2.72倍', g.x0 - as * 0.5, ye, a * 0.92, { align: 'right', color: C.verm, weight: 700, maxWidth: 48 });
+    npNote('2.72倍', g.x0 - as * 0.5, ye, a * 0.92, { align: 'right', color: C.verm, weight: 700, maxWidth: Math.max(58, as * 3.2) });
 
     /* 2本のカーブ：速い k=1（赤）と ゆっくり k=0.5（青） */
     var pts1 = [], pts2 = [], steps = 60, maxI = Math.max(2, Math.floor(steps * pCurve)), i;
@@ -1564,7 +1565,7 @@
     for (i = 0; i < yts.length; i++) {
       var py = yOf(yts[i]);
       npPoly([[g.x0 - 4, py], [g.x0 + 4, py]], a * 0.5, { width: 1, jitter: 0, seed: 413 + i });
-      npNote(yts[i] + '℃', g.x0 - as * 0.5, py, a * 0.9, { align: 'right', color: i === 0 ? C.indigo : C.light, maxWidth: 44 });
+      npNote(yts[i] + '℃', g.x0 - as * 0.5, py, a * 0.9, { align: 'right', color: i === 0 ? C.indigo : C.light, maxWidth: Math.max(54, as * 3.0) });
     }
     var xts = [0, 10, 20, 30];
     for (i = 0; i < xts.length; i++) npNote(xts[i] + '分', xOf(xts[i]), g.yb + as * 1.15, a);
@@ -1572,7 +1573,7 @@
     /* 室温 20℃ 漸近線 */
     var y20 = yOf(20);
     npDash(g.x0, y20, g.x1, y20, C.indigo, a * 0.9, { width: Math.max(1.4, 1.7 * fx()), dash: [6, 5] });
-    npNote('室温 20℃（漸近線）', g.x1 - 4, y20 - as * 0.95, a * 0.92, { align: 'right', color: C.indigo, maxWidth: gw * 0.56 });
+    npNote('室温 20℃（漸近線）', g.x1 - 4, y20 - as, a * 0.92, { align: 'right', color: C.indigo, maxWidth: gw * 0.56 });
 
     /* 冷却曲線 T = 20 + 70*e^(-0.15t) */
     var pts = [], steps = 64, maxI = Math.max(2, Math.floor(steps * pCurve));
@@ -1614,7 +1615,7 @@
     for (i = 0; i < yts.length; i++) {
       var py = yOf(yts[i]);
       npPoly([[g.x0 - 4, py], [g.x0 + 4, py]], a * 0.45, { width: 1, jitter: 0, seed: 423 + i });
-      npNote(yts[i] + '℃', g.x0 - as * 0.5, py, a * 0.85, { align: 'right', color: i === 0 ? C.indigo : C.light, maxWidth: 44 });
+      npNote(yts[i] + '℃', g.x0 - as * 0.5, py, a * 0.85, { align: 'right', color: i === 0 ? C.indigo : C.light, maxWidth: Math.max(54, as * 3.0) });
     }
     var xts = [0, 10, 20, 30];
     for (i = 0; i < xts.length; i++) npNote(xts[i] + '分', xOf(xts[i]), g.yb + as * 1.1, a);
@@ -2309,11 +2310,11 @@
 
     /* 中央に象徴的な「e ≒ 2.71828…」 */
     text('e ≒ 2.71828…', w / 2, cy - gh * 0.48, {
-      size: Math.max(14, Math.min(20, 17 * f)), weight: 700,
+      size: npHeadFs(), weight: 700,
       color: C.verm, family: MATH_FONT, alpha: a * clamp(tan * 1.3, 0, 1), maxWidth: w * 0.86
     });
     text('増え続ける世界の、静かなものさし', w / 2, cy + gh * 0.72, {
-      size: Math.max(12, Math.min(16, 14 * f)), weight: 700,
+      size: npAxisFs(), weight: 700,
       color: C.ink, alpha: a * clamp(tan * 1.2, 0, 1), maxWidth: w * 0.90
     });
   }
@@ -2364,7 +2365,7 @@
     if (st.gridA > 0.01) {
       var L = s6gGridGeo(NP6);
       text(savedHeading, L.hcx, L.headTop + L.hLH * 0.5, {
-        size: Math.max(13, Math.min(16, npHeadFs())),
+        size: npHeadFs(),
         weight: 700, alpha: a * st.gridA, maxWidth: W * 0.92
       });
     }

@@ -727,7 +727,8 @@
     });
     lineWithArrow(gx + halfW + W * 0.09, Y(200), gx + halfW + 3, Y(200), C.ink,
       Math.max(1.5, 1.9 * fx()), a * lmsCue(p, 0.1, 0.55));
-    text('200 mg', gx + halfW + W * 0.10, Y(200), {
+    /* 数値ラベルは矢印の下に置き、帯ラベル「150〜300mg」と分離する */
+    text('200 mg', gx + halfW + W * 0.10, Y(200) + as * 1.6, {
       size: ns, align: 'left', weight: 700, color: C.ink, alpha: a * lmsCue(p, 0.1, 0.55), maxWidth: W * 0.3
     });
 

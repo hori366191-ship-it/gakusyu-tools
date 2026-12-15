@@ -1025,7 +1025,8 @@
     text('300桁 × 300桁 ＝ 600桁', textX, eqY, {
       size: eqSize, align: 'left', weight: 700, alpha: a * rv2, color: C.verm, maxWidth: textW
     });
-    var labelW = narrow ? 88 : 150;
+    /* ラベル欄を広げ、「もどす：何百年・何億年！」を軸サイズのまま収める（横圧縮の解消） */
+    var labelW = narrow ? 150 : 250;
     var barX = textX + labelW + 8;
     var barW = Math.max(30, b.x1 - barX - 4);
     var bh = Math.max(5, Math.min(16, h3 * 0.15));
@@ -1035,7 +1036,8 @@
     var barLabels = narrow
       ? ['かける：0.001秒', 'もどす：何億年！']
       : ['かける：0.001秒', 'もどす：何百年・何億年！'];
-    var barSize = Math.max(9, Math.min(as, labelW * 0.11));
+    /* 文字は縮小せず軸サイズ基準で描く（欄幅を広げて収める） */
+    var barSize = as;
     text(barLabels[0], barX - 8, barY1 + bh * 0.72, {
       size: barSize, align: 'right', weight: 700, alpha: a * rv2, color: C.indigo, maxWidth: labelW
     });
@@ -1753,12 +1755,18 @@
     var gs = Math.min(w, h) * 0.20;
     nmsGlyph(kind, x + w * 0.18, y + h * 0.40, gs, alpha);
     var tsz = Math.max(13, Math.min(nmsTitle(), w * 0.15));
-    text(title, x + w * 0.33, y + h * 0.36, {
+    text(title, x + w * 0.33, y + h * 0.34, {
       size: tsz, weight: 700, align: 'left', alpha: alpha, maxWidth: w * 0.62
     });
-    text(sub, x + w * 0.33, y + h * 0.68, {
-      size: nmsNote(), align: 'left', alpha: alpha * 0.9, color: C.light, maxWidth: w * 0.62
-    });
+    /* 補足文は配列なら複数行で描く（1行に押し込んで横圧縮しない） */
+    var subLines = Array.isArray(sub) ? sub : [sub];
+    var subSize = nmsNote();
+    var subY = h > subSize * 4 ? y + h * 0.52 : y + h * 0.68;
+    for (var si = 0; si < subLines.length; si++) {
+      text(subLines[si], x + w * 0.33, subY + si * subSize * 1.45, {
+        size: subSize, align: 'left', alpha: alpha * 0.9, color: C.light, maxWidth: w * 0.62
+      });
+    }
   }
 
   function nms5WrapDraw(a, p) {
@@ -1772,6 +1780,12 @@
       'バーコード検査・QRコードの汚れ復元',
       '600桁の掛け算は一瞬・元に戻すのは何億年',
       '絵の具のように、見られながら秘密のカギ交換'
+    ];
+    /* 広幅カードでは補足文を2〜3行に分けて圧縮ゼロで収める */
+    var subsWide = [
+      ['バーコード検査・', 'QRコードの汚れ復元'],
+      ['600桁の掛け算は一瞬・', '元に戻すのは何億年'],
+      ['絵の具のように、', '見られながら', '秘密のカギ交換']
     ];
     var top = Math.max(hb + H * 0.04, b.y0);
     var closeSize = Math.min(nmsTitle(), Math.max(12.5, as * 1.22));
@@ -1793,7 +1807,7 @@
       var cardW = (b.x1 - b.x0 - gapX * 2) / 3;
       var cardH = Math.min(H * 0.36, (cardsBottom - top) * 0.94);
       for (i = 0; i < 3; i++) {
-        nms5Card(b.x0 + i * (cardW + gapX), top, cardW, cardH, titles[i], subs[i], i,
+        nms5Card(b.x0 + i * (cardW + gapX), top, cardW, cardH, titles[i], subsWide[i], i,
           a * nmsCue(p, cardCues[i][0], cardCues[i][1]));
       }
     }

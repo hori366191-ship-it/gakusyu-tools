@@ -645,7 +645,8 @@
     var hb = gmsHeading(['「距離が一定」を集めると', '円が式になる'], a * 0.96, H * 0.05);
     var strip = gmsTopStrip(['横の差² ＋ 縦の差² ＝ 半径²'],
       a * gmsCue(p, 0.5, 0.72), Math.max(hb + H * 0.02, H * 0.15));
-    var box = gmsBox(strip + H * 0.01, gmsBot(false), 0.08, 0.92);
+    /* 下部キャプションと点ラベルが重ならないよう図の下端に余白を確保する */
+    var box = gmsBox(strip + H * 0.01, gmsBot(false) - H * 0.045, 0.08, 0.92);
     var g = gmsPlane(box, -6, 6, -6, 6);
     gmsGrid(g, a * 0.8, 1);
     gmsAxes(g, a);
@@ -661,14 +662,33 @@
       vis = clamp(rPts * pts.length - i, 0, 1);
       gmsDot(g.px(it[0]), g.py(it[1]), Math.max(2.2, 2.8 * gmsF()), C.indigo, a * vis);
       if (vis > 0.6) {
-        text('(' + it[0] + ', ' + it[1] + ')', g.px(it[0]), g.py(it[1]) + as * 1.6, {
-          size: as, color: C.light, alpha: a * vis * 0.9, maxWidth: W * 0.28
+        /* 軸上の点は目盛りと重ならないよう横へずらす */
+        var lx = g.px(it[0]), ly = g.py(it[1]) + as * 1.6, la = 'center';
+        if (it[0] === 0) {
+          lx += as * 0.9;
+          ly = g.py(it[1]) + (it[1] > 0 ? -as * 0.35 : as * 0.75);
+          la = 'left';
+        } else if (it[1] === 0) {
+          /* 横軸上の点は目盛り（下側）と反対の上側に置いて完全に分離する */
+          ly = g.py(it[1]) - as * 1.0;
+          if (it[0] > 0) {
+            /* (5, 0) は軸先端の「x」と重ならないよう円の内側（左側）へ寄せる */
+            lx -= as * 0.9;
+            la = 'right';
+          } else {
+            lx -= as * 0.9;
+            la = 'right';
+          }
+        }
+        text('(' + it[0] + ', ' + it[1] + ')', lx, ly, {
+          size: as, color: C.light, alpha: a * vis * 0.9, align: la, maxWidth: W * 0.28
         });
       }
     }
     gmsArc(cx, cy, R, rArc, C.verm, a, Math.max(1.8, 2.2 * gmsF()));
     gmsDot(cx, cy, Math.max(2.6, 3.2 * gmsF()), C.ink, a);
-    text('中心', cx - ns * 0.5, cy + ns * 1.4, {
+    /* 原点ラベル「O」と重ならないよう中心ラベルを左下へ分離する */
+    text('中心', cx - ns * 0.9, cy + ns * 2.3, {
       size: as, color: C.light, alpha: a, align: 'right', maxWidth: W * 0.3
     });
     inkPts([[cx, cy], [g.px(4), g.py(3)]], {
@@ -786,7 +806,8 @@
         : (stage === 2 ? '衛星2つ → 候補は交点の2か所' : '衛星3つ → 現在地が1点に確定'),
       '届くまでの時間 × 速さ ＝ 距離'
     ], a, Math.max(hb + H * 0.02, H * 0.15));
-    var box = gmsBox(strip + H * 0.01, gmsBot(false), 0.05, 0.95);
+    /* 見出し・サブ説明と交点「？」が重ならないよう図の上端を下げる */
+    var box = gmsBox(strip + H * 0.085, gmsBot(false), 0.05, 0.95);
     var g = gmsPlane(box, 0, 10, 0, 7.6);
 
     /* 地図の下地（道路ふうの薄い線） */
@@ -823,8 +844,9 @@
     if (ints.length === 2 && rC2 > 0.4) {
       var P2 = ints[0];
       if (Math.abs(P2[0] - P[0]) + Math.abs(P2[1] - P[1]) < 1e-6) P2 = ints[1];
-      gmsTag('？', g.px(P2[0]), g.py(P2[1]), C.verm, a * gmsCue(p, 0.45, 0.6) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
-      gmsTag('？', g.px(P[0]), g.py(P[1]), C.indigo, a * gmsCue(p, 0.45, 0.6) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
+      /* 上側の交点タグは見出し・サブ説明から離すため下へずらす */
+      gmsTag('？', g.px(P2[0]), g.py(P2[1]) + ns * 2.1, C.verm, a * gmsCue(p, 0.45, 0.6) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
+      gmsTag('？', g.px(P[0]), g.py(P[1]) + ns * 1.5, C.indigo, a * gmsCue(p, 0.45, 0.6) * (stage >= 3 ? 0.45 : 1), { maxW: W * 0.2 });
     }
 
     if (rC3 > 0.5) {
@@ -1030,12 +1052,13 @@
     var hb = gmsHeading(['材料と時間の限界が', '「作れるエリア」になる'], a * 0.96, H * 0.05);
     var strip = gmsTopStrip(['横軸：ケーキ（個） ／ 縦軸：クッキー（個）'],
       a * gmsCue(p, 0.04, 0.18), Math.max(hb + H * 0.02, H * 0.15));
-    var box = gmsBox(strip + H * 0.01, gmsBot(false), 0.10, 0.90);
+    /* 下部キャプションと軸ラベルが重ならないよう図の下端に余白を確保する */
+    var box = gmsBox(strip + H * 0.01, gmsBot(false) - H * 0.045, 0.10, 0.90);
     var g = gmsPlane(box, -0.5, 6.2, -0.6, 8.2);
     gmsGrid(g, a, 1);
     gmsAxes(g, a);
     gmsTicks(g, a);
-    text('ケーキ（個）', g.x1 - ns * 2.2, g.py(0) + ns * 2.2, { size: ns, alpha: a * 0.9, maxWidth: W * 0.34 });
+    text('ケーキ（個）', g.x1 - ns * 2.2, g.py(0) + ns * 2.0, { size: ns, alpha: a * 0.9, maxWidth: W * 0.34 });
     text('クッキー（個）', g.px(0) + ns * 0.9, g.y0 + ns * 0.9, { size: ns, alpha: a * 0.9, align: 'left', maxWidth: W * 0.34 });
 
     var rL1 = gmsCue(p, 0.12, 0.32);
@@ -1166,9 +1189,12 @@
     /* 目盛りの数字（枠の内側に置いて、下のキャプションとぶつけない） */
     var i;
     for (i = 2; i <= 5; i++) {
-      text(String(i), g.px(i), g.y1 - ns * 0.9, {
-        size: gmsAs(), color: C.light, alpha: a * 0.9, maxWidth: g.u
-      });
+      /* 左下隅では横軸「2」と縦軸「2」が重なるため、横軸側は省略する */
+      if (i > 2) {
+        text(String(i), g.px(i), g.y1 - ns * 0.9, {
+          size: gmsAs(), color: C.light, alpha: a * 0.9, maxWidth: g.u
+        });
+      }
       text(String(i), g.x0 + ns * 0.55, g.py(i) + ns * 0.2, {
         size: gmsAs(), color: C.light, alpha: a * 0.9, align: 'left', maxWidth: g.u
       });

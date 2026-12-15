@@ -23,27 +23,25 @@
     return {
       x0: W * (narrow ? 0.075 : 0.09),
       x1: (typeof qSafeRight === 'function') ? qSafeRight(W * (narrow ? 0.925 : 0.93)) : W * 0.93,
-      y0: H * (narrow ? 0.175 : 0.155),
+      /* 共通フォント（見出し27px＋副題18px）でも見出し行とグラフ上端が重ならないよう上端を確保する */
+      y0: Math.max(H * (narrow ? 0.205 : 0.19), Math.max(14, H * 0.078) + lmHeadFs() * 1.38 + lmAxisFs() * 1.15),
       y1: H - Math.max(16, H * 0.065) - lmReserve()
     };
   }
 
   function lmShort() { return H < 220; }
 
-  function lmAxisFs() {
-    return lmNarrow() ? Math.max(9.5, 9.8 * fx()) : Math.max(11, 10.0 * fx());
-  }
-  function lmNumFs() {
-    return lmNarrow() ? Math.max(11, 11.0 * fx()) : Math.max(14, 12.0 * fx());
-  }
-  function lmHeadFs() { return Math.max(16, 13.5 * fx()); }
+  /* 文字サイズは描画基盤の共通基準（軸 fsAxis / 主要数値 fsValue / 見出し fsTitle）に統一する */
+  function lmAxisFs() { return fsAxis(); }
+  function lmNumFs() { return fsValue(); }
+  function lmHeadFs() { return fsTitle(); }
 
   function lmTop(a, line1, line2) {
     var head = lmHeadFs();
     var y1 = Math.max(14, H * 0.078);
     text(line1, W / 2, y1, { size: head, weight: 700, alpha: a, maxWidth: W * 0.92 });
     if (line2 && !lmShort()) {
-      text(line2, W / 2, y1 + head * 1.25, {
+      text(line2, W / 2, y1 + head * 1.38, {
         size: lmAxisFs(), color: C.light, alpha: a * 0.95, maxWidth: W * 0.92
       });
     }
@@ -53,17 +51,17 @@
     lmTop(a, lmNarrow() ? short : long, line2);
   }
 
-  /* 前提条件を狭幅・低高画面でも必ず常設表示する見出し */
+  /* 前提条件を見出し＋条件行として常設表示する（共通フォント基準・縮小なし） */
   function lmTopCond(a, long, short, cond) {
-    var head = lmShort() ? Math.max(12.5, lmHeadFs() * 0.80) : lmHeadFs();
-    var y1 = lmShort() ? 12 : Math.max(14, H * 0.068);
+    var head = lmHeadFs();
+    var y1 = Math.max(14, H * 0.072);
     text(lmNarrow() ? short : long, W / 2, y1, {
       size: head, weight: 700, alpha: a, maxWidth: W * 0.94
     });
     if (cond) {
-      var y2 = lmShort() ? (y1 + head * 1.12) : (y1 + head * 1.22);
-      text(cond, W / 2, y2, {
-        size: lmShort() ? Math.max(9.5, lmAxisFs() * 0.95) : lmAxisFs(),
+      /* 見出し27pxと条件行18pxが重ならないよう行間を広く取る */
+      text(cond, W / 2, y1 + head * 1.38, {
+        size: lmAxisFs(),
         color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
       });
     }
@@ -238,7 +236,7 @@
       lmPoly(poly, a * 0.55, { width: Math.max(1, 1.1 * f), seed: 310 + i, jitter: 0.15 });
       if (p > 0.55 && r.w * s > 34 && r.h * s > 22) {
         lmNote('1/' + Math.pow(2, i + 1), gx + r.w * s / 2, gy + r.h * s / 2, a * p, {
-          size: Math.min(num, Math.max(10, r.h * s * 0.30)), color: C.ink, weight: 700,
+          size: Math.min(num, Math.max(as, r.h * s * 0.30)), color: C.ink, weight: 700,
           maxWidth: r.w * s - 4
         });
       }
@@ -254,7 +252,7 @@
       var gapH = s - last.y * s;
       if (gapW > 2 && gapH > 2) {
         lmNote('残り', Math.min(rx + gapW / 2, sx + s - 10), ry + gapH / 2, a * gapA, {
-          size: Math.max(9.5, as * 0.95), color: C.verm, maxWidth: Math.max(24, gapW - 2)
+          size: as, color: C.verm, maxWidth: Math.max(24, gapW - 2)
         });
       }
     }
@@ -273,20 +271,20 @@
       var ly = box.y0 + h * 0.06;
       lmNote('面積の合計', px, ly, a, { size: as, align: 'left', maxWidth: pw });
       text('1/2 + 1/4 + 1/8 + …', px, ly + num * 1.5, {
-        size: Math.max(11, Math.min(num, pw * 0.10)), alpha: a, color: C.ink, align: 'left',
+        size: Math.max(as, Math.min(num, pw * 0.10)), alpha: a, color: C.ink, align: 'left',
         family: MATH_FONT, maxWidth: pw
       });
       text('S_n = 1 − 1/2^n', px, ly + num * 3.1, {
-        size: Math.max(11, Math.min(num, pw * 0.10)), alpha: a * 0.95, color: C.ink,
+        size: Math.max(as, Math.min(num, pw * 0.10)), alpha: a * 0.95, color: C.ink,
         align: 'left', family: MATH_FONT, maxWidth: pw
       });
       var ea = clamp((S.lm1Rect - 3.6) / 1.4, 0, 1);
       text('S_5 = 32/32 − 1/32', px, ly + num * 4.7, {
-        size: Math.max(11, Math.min(num, pw * 0.10)), alpha: a * ea, color: C.verm,
+        size: Math.max(as, Math.min(num, pw * 0.10)), alpha: a * ea, color: C.verm,
         align: 'left', family: MATH_FONT, maxWidth: pw
       });
       text('= 31/32 = 0.969', px, ly + num * 6.2, {
-        size: Math.max(11, Math.min(num, pw * 0.10)), alpha: a * ea, color: C.verm,
+        size: Math.max(as, Math.min(num, pw * 0.10)), alpha: a * ea, color: C.verm,
         align: 'left', family: MATH_FONT, maxWidth: pw
       });
       var ga = clamp((S.lm1Rect - 5.2) / 0.8, 0, 1);
@@ -314,13 +312,13 @@
       'S_n = 1 − 1/2^n（n を増やすほど 0.5, 0.75, 0.875 …）');
 
     lmDash(g.x0, Y(1), g.x1, Y(1), C.verm, a * 0.75, { dash: [6, 5], width: Math.max(1.1, 1.4 * f) });
-    lmNote('1', g.x0 - as * 0.55, Y(1), a, { size: as, align: 'right', maxWidth: 24, color: C.verm });
-    lmNote('0', g.x0 - as * 0.55, g.yb, a * 0.8, { size: as, align: 'right', maxWidth: 24 });
+    lmNote('1', g.x0 - as * 0.55, Y(1), a, { size: as, align: 'right', maxWidth: Math.max(32, as * 1.8), color: C.verm });
+    lmNote('0', g.x0 - as * 0.55, g.yb, a * 0.8, { size: as, align: 'right', maxWidth: Math.max(32, as * 1.8) });
 
     lmPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.85, { width: Math.max(1.1, 1.3 * f), seed: 71 });
     lmPoly([[g.x0, g.yb], [g.x0, g.yt]], a * 0.85, { width: Math.max(1.1, 1.3 * f), seed: 72 });
     for (i = 1; i <= N; i++) {
-      lmNote(String(i), X(i), g.yb + as * 1.35, a * 0.9, { size: as, maxWidth: 20 });
+      lmNote(String(i), X(i), g.yb + as * 1.35, a * 0.9, { size: as, maxWidth: Math.max(30, as * 1.7) });
     }
     lmNote('項の数 n', g.x1, g.yb + as * 2.9, a * 0.9, { size: as, align: 'right', maxWidth: w * 0.4 });
 
@@ -340,7 +338,7 @@
       var li = pts.length - 1;
       var nNow = li + 1;
       text(lmSqSum(nNow).toFixed(3), Math.min(pts[li][0] + num * 0.2, g.x1), pts[li][1] - num * 1.1, {
-        size: Math.min(num, Math.max(11, (g.x1 - g.x0) * 0.09)), weight: 700, alpha: a,
+        size: Math.min(num, Math.max(as, (g.x1 - g.x0) * 0.09)), weight: 700, alpha: a,
         color: C.indigo, maxWidth: w * 0.4
       });
     }
@@ -348,7 +346,7 @@
     var pa = S.lm1Pill;
     if (pa > 0.01) {
       text('近づく行き先を「極限」と呼ぶ', box.x0 + w / 2, box.y1 - h * 0.02, {
-        size: lmHeadFs() * 0.92, weight: 700, color: C.ink, alpha: a * pa, maxWidth: w * 0.94
+        size: lmHeadFs(), weight: 700, color: C.ink, alpha: a * pa, maxWidth: w * 0.94
       });
     }
   }
@@ -397,7 +395,7 @@
         a * 0.85, { color: cols[i], width: Math.max(1.2, 1.5 * f), seed: 355 + i, jitter: 0.12 });
       if (!narrow && p > 0.45 && ex - sx >= 26) {
         text(LM1_GEO_LAB[i], (sx + ex) / 2, yBar + bh / 2 + 0.5, {
-          size: Math.max(11, Math.min(num, (ex - sx) * 0.45)),
+          size: Math.max(as, Math.min(num, (ex - sx) * 0.45)),
           color: cols[i], weight: 700, alpha: a * clamp((p - 0.45) / 0.55, 0, 1),
           maxWidth: Math.max(10, ex - sx - 4), family: MATH_FONT
         });
@@ -413,7 +411,7 @@
         if (cp <= 0.01) continue;
         var ccx = xL + (i + 0.5) / 4 * (xR - xL);
         text(LM1_GEO_LAB[i], ccx, yBar - num * 1.9, {
-          size: Math.max(11, Math.min(num, w * 0.055)), color: cols[i], weight: 700,
+          size: Math.max(as, Math.min(num, w * 0.055)), color: cols[i], weight: 700,
           alpha: a * cp, maxWidth: Math.max(12, (xR - xL) / 4 - 2), family: MATH_FONT
         });
       }
@@ -429,7 +427,7 @@
         { width: 1, seed: 361 + i, jitter: 0 });
       text(tv % 1 === 0 ? String(tv) : tv.toFixed(1), px, yTick, {
         size: as, color: tv === 2 ? C.verm : C.light, weight: tv === 2 ? 700 : 600,
-        alpha: a * 0.95, maxWidth: 34
+        alpha: a * 0.95, maxWidth: Math.max(42, as * 2.3)
       });
     }
     if (narrow) {
@@ -463,8 +461,8 @@
         cacc += LM1_GEO_V[i];
         if (g < i + 0.55) break;
         text(LM1_GEO_CUM[i], X(cacc), yCum, {
-          size: Math.max(11, num), weight: 700, alpha: a * clamp(g - i - 0.3, 0, 1),
-          color: C.ink, maxWidth: 52
+          size: Math.max(as, num), weight: 700, alpha: a * clamp(g - i - 0.3, 0, 1),
+          color: C.ink, maxWidth: Math.max(60, as * 3.3)
         });
       }
       var ea3 = clamp((g - 3.35) / 0.6, 0, 1);
@@ -528,7 +526,7 @@
       if (conv) {
         lmDash(g.x0, Y(1, g, yMax), g.x1, Y(1, g, yMax), C.verm, a * 0.7, { dash: [5, 5] });
         text('1', g.x0 - as * 0.45, Y(1, g, yMax), {
-          size: as, alpha: a, color: C.verm, align: 'right', maxWidth: 20
+          size: as, alpha: a, color: C.verm, align: 'right', maxWidth: Math.max(30, as * 1.7)
         });
       } else if (pts.length >= 2) {
         var e2 = pts[pts.length - 1];
@@ -580,7 +578,7 @@
       var vv = i * 0.5;
       lmPoly([[X(vv), yLine], [X(vv), yLine + as * 0.42]], a * 0.5, { width: 1, seed: 103 + i, jitter: 0 });
       lmNote(vv === 0 ? '0' : (vv === 1 ? '1' : (vv === 2 ? '2' : '')), X(vv), yLine + as * 1.35, a * 0.85,
-        { size: as, maxWidth: 24, color: vv === 2 ? C.verm : C.light });
+        { size: as, maxWidth: Math.max(32, as * 1.8), color: vv === 2 ? C.verm : C.light });
     }
 
     /* アキレスが進む区間 +1, +1/2, +1/4 の弧とラベルを数直線上に明記 */
@@ -604,7 +602,7 @@
       }
       if (sp > 0.45) {
         text(segs[i].lab, (sx0 + sx1) / 2, yLine - arch - as * 0.75, {
-          size: Math.max(10, narrow ? as : num * 0.92), color: C.indigo, weight: 700,
+          size: narrow ? as : num, color: C.indigo, weight: 700,
           alpha: a * clamp((sp - 0.45) / 0.55, 0, 1), family: MATH_FONT, maxWidth: Math.max(36, sx1 - sx0 + 18)
         });
       }
@@ -635,7 +633,7 @@
     var ea = clamp((t - 1.4) / 1.2, 0, 1);
     for (i = 0; i < 2; i++) {
       text(cond[i], box.x0 + w / 2, yLine + h * (0.28 + i * 0.11), {
-        size: i === 0 ? Math.min(num, Math.max(11, w * 0.055)) : as,
+        size: i === 0 ? Math.min(num, Math.max(as, w * 0.055)) : as,
         weight: i === 0 ? 700 : 600, alpha: a * ea, color: i === 0 ? C.ink : C.light,
         family: MATH_FONT, maxWidth: w * 0.96
       });
@@ -680,7 +678,7 @@
     for (var i = 0; i < rows.length; i++) {
       var y = y0 + dir * i * step;
       text(rows[i], g.narrow ? g.box.x0 + g.w / 2 : g.box.x0 + g.w - g.sideW * 0.5, y, {
-        size: Math.min(lmNumFs(), Math.max(11, as * 1.15)), alpha: a, weight: 600,
+        size: Math.min(lmNumFs(), Math.max(as, as * 1.15)), alpha: a, weight: 600,
         align: g.narrow ? 'center' : 'center', family: MATH_FONT,
         maxWidth: g.narrow ? g.w * 0.94 : g.sideW * 0.96
       });
@@ -758,12 +756,13 @@
     lmPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.85, { width: Math.max(1.1, 1.3 * f), seed: 221 });
     lmPoly([[g.x0, g.yb], [g.x0, g.yt]], a * 0.85, { width: Math.max(1.1, 1.3 * f), seed: 222 });
     lmDash(g.x0, Y(Math.PI), g.x1, Y(Math.PI), C.verm, a * 0.8, { dash: [6, 5] });
-    lmNote('π', g.x0 - as * 0.5, Y(Math.PI), a, { size: num, color: C.verm, align: 'right', maxWidth: 24 });
-    lmNote('3.0', g.x0 - as * 0.5, Y(3.0), a * 0.85, { size: as, align: 'right', maxWidth: 30 });
-    lmNote('2.6', g.x0 - as * 0.5, Y(2.6), a * 0.85, { size: as, align: 'right', maxWidth: 30 });
-    lmNote('3', g.x0, g.yb + as * 1.5, a * 0.85, { size: as, maxWidth: 22 });
-    lmNote('60', g.x1, g.yb + as * 1.5, a * 0.85, { size: as, maxWidth: 26 });
-    lmNote('辺の数 n', g.x0 + w * 0.30, g.yb + as * 3.0, a * 0.85, { size: as, maxWidth: w * 0.4 });
+    lmNote('π', g.x0 - as * 0.5, Y(Math.PI), a, { size: num, color: C.verm, align: 'right', maxWidth: Math.max(32, as * 1.8) });
+    lmNote('3.0', g.x0 - as * 0.5, Y(3.0), a * 0.85, { size: as, align: 'right', maxWidth: Math.max(38, as * 2.1) });
+    lmNote('2.6', g.x0 - as * 0.5, Y(2.6), a * 0.85, { size: as, align: 'right', maxWidth: Math.max(38, as * 2.1) });
+    lmNote('3', g.x0, g.yb + as * 1.5, a * 0.85, { size: as, maxWidth: Math.max(30, as * 1.7) });
+    lmNote('60', g.x1, g.yb + as * 1.5, a * 0.85, { size: as, maxWidth: Math.max(34, as * 1.9) });
+    /* 下の『差は…縮む』行と縦に重ならないよう横軸ラベルを少し上げる */
+    lmNote('辺の数 n', g.x0 + w * 0.30, g.yb + as * 2.4, a * 0.85, { size: as, maxWidth: w * 0.4 });
 
     var nPts = 46;
     for (i = 0; i <= nPts; i++) {
@@ -782,7 +781,7 @@
       var lab = lmPiIn(marks[i]).toFixed(3);
       var ly = py - (i === 0 ? num * 1.8 : num * 1.15);
       text(lab, clamp(px, g.x0 + num * 1.3, g.x1 - num), ly, {
-        size: Math.min(num, Math.max(11, (g.x1 - g.x0) * 0.10)), weight: 700, alpha: a * on,
+        size: Math.min(num, Math.max(as, (g.x1 - g.x0) * 0.10)), weight: 700, alpha: a * on,
         color: C.ink, maxWidth: w * 0.3
       });
     }
@@ -845,18 +844,18 @@
     var n = clamp(Math.round(S.lmpN), 3, 60);
     var pin = lmPiIn(n), diff = Math.PI - pin;
     var topY = lmShort() ? 13 : Math.max(15, H * 0.072);
-    var hfs = lmShort() ? Math.max(13, lmHeadFs() * 0.82) : lmHeadFs();
+    var hfs = lmHeadFs(); /* 共通フォント基準（fsTitle）・縮小なし */
 
     text('n = ' + n, g.box.x0, topY, {
       size: hfs, weight: 700, alpha: a, align: 'left', maxWidth: g.w * 0.4
     });
     text('πの近似 ' + pin.toFixed(3), g.box.x1, topY, {
-      size: hfs * 0.94, weight: 700, alpha: a, align: 'right',
+      size: hfs, weight: 700, alpha: a, align: 'right',
       color: C.verm, maxWidth: g.w * 0.52
     });
     text('条件：直径 1 の円（円周の長さ ＝ 円周率 π）', W / 2,
       lmShort() ? (topY + hfs * 1.15) : (topY + hfs * 1.28), {
-        size: lmShort() ? Math.max(9.5, as * 0.95) : as,
+        size: lmShort() ? as : as,
         color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
       });
 
@@ -977,24 +976,24 @@
       var as = lmAxisFs(), num = lmNumFs();
       var M = lm3Series(r, 4);
       var peaks = [100, 150, 175, 187.5];
-      var lsz = Math.min(num, Math.max(11, (g.x1 - g.x0) * 0.075));
+      var lsz = Math.min(num, Math.max(as, (g.x1 - g.x0) * 0.075));
       for (var i = 1; i <= 4; i++) {
         if (i > S.lm3Day + 0.001) break;
         var peak = peaks[i - 1];
         text(peak % 1 === 0 ? String(peak) : peak.toFixed(1),
           X(i), Y(M[i]) - num * 1.05, {
-            size: lsz, weight: 700, alpha: a, color: C.indigo, maxWidth: 44
+            size: lsz, weight: 700, alpha: a, color: C.indigo, maxWidth: Math.max(52, as * 2.9)
           });
         /* 減ったあとの残量は、立ち下がりの右（次の谷）に小さく添える */
         var res = M[i] * r;
         text(String(res % 1 === 0 ? res : res.toFixed(1)),
-          X(i) + as * 0.30, Y(res) + as * 0.95, {
-            size: as, alpha: a * 0.9, color: C.light, align: 'left', maxWidth: 44
+          X(i) + as * 0.30, Y(res) + as, {
+            size: as, alpha: a * 0.9, color: C.light, align: 'left', maxWidth: Math.max(52, as * 2.9)
           });
       }
       var ea = clamp((S.lm3Day - 3.4) / 0.6, 0, 1);
       text('100 → 150 → 175 → 187.5 …', g.x0 + (g.x1 - g.x0) / 2, g.yb - (g.yb - g.yt) * 1.06, {
-        size: Math.min(num, Math.max(11, (g.x1 - g.x0) * 0.062)), weight: 700, alpha: a * ea,
+        size: Math.min(num, Math.max(as, (g.x1 - g.x0) * 0.062)), weight: 700, alpha: a * ea,
         family: MATH_FONT, color: C.ink, maxWidth: (g.x1 - g.x0)
       });
     }, { xSpan: 4.4 });
@@ -1010,7 +1009,7 @@
       var ea = clamp((S.lm3Day - 10) / 3, 0, 1);
       text('抜ける 100mg ＝ 飲む 100mg → 200mg で止まる', g.x0 + (g.x1 - g.x0) / 2,
         g.yb - (g.yb - g.yt) * 0.16, {
-        size: Math.min(lmNumFs(), Math.max(11, (g.x1 - g.x0) * 0.08)), weight: 700,
+        size: Math.min(lmNumFs(), Math.max(as, (g.x1 - g.x0) * 0.08)), weight: 700,
         alpha: a * ea, color: C.verm, family: MATH_FONT, maxWidth: (g.x1 - g.x0)
       });
     });
@@ -1022,7 +1021,7 @@
     var lim = LM3_D / (1 - r);
     var as = lmAxisFs(), num = lmNumFs();
     var topY = lmShort() ? 13 : Math.max(15, H * 0.072);
-    var hfs = lmShort() ? Math.max(13, lmHeadFs() * 0.82) : lmHeadFs();
+    var hfs = lmHeadFs(); /* 共通フォント基準（fsTitle）・縮小なし */
     var pct = Math.round(r * 100);
     text('残存率 ' + pct + '%', lmBox().x0, topY, {
       size: hfs, weight: 700, alpha: a, align: 'left', maxWidth: lmBox().x1 - lmBox().x0
@@ -1033,13 +1032,13 @@
     });
     text('条件：毎日 100 mg 服用 ／ 残存率 ' + pct + '%', W / 2,
       lmShort() ? (topY + hfs * 1.15) : (topY + hfs * 1.28), {
-        size: lmShort() ? Math.max(9.5, as * 0.95) : as,
+        size: lmShort() ? as : as,
         color: C.indigo, weight: 700, alpha: a * 0.95, maxWidth: W * 0.96
       });
     lm3Draw(a, r, 14, true, function (g, X, Y) {
       text('1日で抜ける量と飲む100mgがつり合う ＝ ' + Math.round(lim) + 'mg', g.x0 + (g.x1 - g.x0) / 2,
         g.yb - (g.yb - g.yt) * 0.08, {
-        size: Math.min(num, Math.max(11, (g.x1 - g.x0) * 0.075)), weight: 700, alpha: a * 0.95,
+        size: Math.min(num, Math.max(as, (g.x1 - g.x0) * 0.075)), weight: 700, alpha: a * 0.95,
         color: C.ink, family: MATH_FONT, maxWidth: (g.x1 - g.x0)
       });
     }, { inlineLimit: false });
@@ -1070,7 +1069,7 @@
     if (W < 560) {
       lmNote('260 mg', g.x0 - as * 0.45, Y(hi), a * prog, { size: as, align: 'right', color: C.verm, weight: 700, maxWidth: w * 0.22 });
       lmNote('80 mg', g.x0 - as * 0.45, Y(lo), a * prog, { size: as, align: 'right', color: C.indigo, weight: 700, maxWidth: w * 0.22 });
-      lmNote('副作用ライン (260 mg)', g.x1 - as * 0.3, Y(hi) - as * 0.95, a * prog, { size: as, align: 'right', color: C.verm, weight: 700, maxWidth: (g.x1 - g.x0) * 0.85 });
+      lmNote('副作用ライン (260 mg)', g.x1 - as * 0.3, Y(hi) - as, a * prog, { size: as, align: 'right', color: C.verm, weight: 700, maxWidth: (g.x1 - g.x0) * 0.85 });
       lmNote('効き始め (80 mg)', g.x1 - as * 0.3, Y(lo) + as * 1.05, a * prog, { size: as, align: 'right', color: C.indigo, weight: 700, maxWidth: (g.x1 - g.x0) * 0.85 });
     } else {
       lmNote('260 mg（副作用ライン）', g.x0 - as * 0.55, Y(hi), a * prog, { size: as, align: 'right', color: C.verm, weight: 700, maxWidth: w * 0.28 });
@@ -1085,12 +1084,12 @@
 
     lmPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.8, { width: Math.max(1.1, 1.3 * f), seed: 263 });
     lmPoly([[g.x0, g.yb], [g.x0, g.yt]], a * 0.8, { width: Math.max(1.1, 1.3 * f), seed: 264 });
-    lmNote('0', g.x0 - as * 0.5, g.yb, a * 0.8, { size: as, align: 'right', maxWidth: 22 });
+    lmNote('0', g.x0 - as * 0.5, g.yb, a * 0.8, { size: as, align: 'right', maxWidth: Math.max(30, as * 1.7) });
 
     if (S.lm3Safe > 0.85) {
       var ca = clamp((S.lm3Safe - 0.85) / 0.15, 0, 1);
       text('帯の中に収まる量と間隔を、極限で見積もる', box.x0 + w / 2, box.y1 - h * 0.01, {
-        size: Math.min(lmHeadFs() * 0.88, Math.max(11, w * 0.05)), weight: 700, alpha: a * ca,
+        size: Math.min(lmHeadFs(), Math.max(as, w * 0.05)), weight: 700, alpha: a * ca,
         color: C.ink, maxWidth: w * 0.96
       });
     }
@@ -1202,7 +1201,7 @@
       size: lmHeadFs(), weight: 700, alpha: a, align: 'left', maxWidth: (box0.x1 - box0.x0) * 0.4
     });
     text('長さ ' + Math.pow(4 / 3, k).toFixed(2) + ' 倍', box0.x1, Math.max(15, H * 0.085), {
-      size: lmHeadFs() * 0.9, weight: 700, alpha: a, align: 'right', color: C.verm,
+      size: lmHeadFs(), weight: 700, alpha: a, align: 'right', color: C.verm,
       maxWidth: (box0.x1 - box0.x0) * 0.5
     });
 
@@ -1287,7 +1286,8 @@
       var on = clamp(prog * 3 - i, 0, 1);
       if (on <= 0.01) continue;
       lm4NatureIcon(i, cx, iy - 4, Math.min(iw * 0.30, 16), a * on * 0.95);
-      lmNote(icons[i], cx, iy + as * 1.7, a * on, { size: as, maxWidth: iw });
+      /* 『ブロッコリー』が横圧縮されないよう、ラベルの maxWidth をアイコン間隔より広く取る */
+      lmNote(icons[i], cx, iy + as * 1.7, a * on, { size: as, maxWidth: Math.max(iw * 1.4, as * 7) });
     }
   }
 
@@ -1368,7 +1368,7 @@
 
     /* 上段：線の長さ */
     lmNote('周の長さ：1回ごとに 4/3 倍 → 無限に伸びる', rx0, ry1, a, {
-      size: narrow ? as : num * 0.92, align: 'left', color: C.verm, weight: 700, maxWidth: rw
+      size: narrow ? as : num, align: 'left', color: C.verm, weight: 700, maxWidth: rw
     });
     var lenBarW = rw * clamp(0.28 + 0.68 * prog, 0.2, 0.96);
     lmBar(rx0, ry1 + as * 1.1, lenBarW, Math.max(10, as * 1.25), 'rgba(217,78,65,0.24)', a);
@@ -1380,7 +1380,7 @@
 
     /* 下段：囲む面積 */
     lmNote('囲む面積：外の円より小さい一定の数に収まる', rx0, ry2, a, {
-      size: narrow ? as : num * 0.92, align: 'left', color: C.indigo, weight: 700, maxWidth: rw
+      size: narrow ? as : num, align: 'left', color: C.indigo, weight: 700, maxWidth: rw
     });
     var capW = rw * 0.78;
     var areaFrac = 0.52 + 0.30 * (1 - Math.pow(4 / 9, prog * 3.5));
@@ -1423,8 +1423,8 @@
 
     lmPoly([[g.x0, g.yb], [g.x1, g.yb]], a * 0.85, { width: Math.max(1.1, 1.3 * f), seed: 311 });
     lmPoly([[g.x0, g.yb], [g.x0, g.yt]], a * 0.85, { width: Math.max(1.1, 1.3 * f), seed: 312 });
-    lmNote('2.0円', g.x0 - as * 0.5, Y(2.0), a * 0.85, { size: as, align: 'right', maxWidth: 48 });
-    lmNote('2.5円', g.x0 - as * 0.5, Y(2.5), a * 0.85, { size: as, align: 'right', maxWidth: 48 });
+    lmNote('2.0円', g.x0 - as * 0.5, Y(2.0), a * 0.85, { size: as, align: 'right', maxWidth: Math.max(56, as * 3.1) });
+    lmNote('2.5円', g.x0 - as * 0.5, Y(2.5), a * 0.85, { size: as, align: 'right', maxWidth: Math.max(56, as * 3.1) });
 
     lmDash(g.x0, Y(LM_E), g.x1, Y(LM_E), C.verm, a * 0.9, { dash: [6, 5] });
     if (narrow) {
@@ -1454,7 +1454,7 @@
         ctx.restore();
         var vStr = i === 0 ? '2.00円' : (i === 1 ? '2.25円' : v.toFixed(2) + '円');
         text(vStr, bx, Math.max(g.yt - as * 0.2, base - bh - num * 1.0), {
-          size: Math.min(num, Math.max(11, bw * 0.34)), weight: 700, alpha: a * p,
+          size: Math.min(num, Math.max(as, bw * 0.34)), weight: 700, alpha: a * p,
           color: i === 3 ? C.verm : C.ink, maxWidth: bw * 1.2
         });
       }
@@ -1465,7 +1465,7 @@
     if (ea > 0.01) {
       text(narrow ? '毎秒でも無限にならず、2.718 に落ち着く' : '毎秒・一瞬と限りなく細かくしても無限にはならず、約 2.718 に落ち着く',
         box.x0 + w / 2, box.y1 - h * 0.015, {
-          size: narrow ? as : num * 0.95, weight: 700, alpha: a * ea,
+          size: narrow ? as : num, weight: 700, alpha: a * ea,
           color: C.verm, maxWidth: w * 0.96
         });
     }
@@ -1491,7 +1491,7 @@
       lmPoly([[X(ticks[i]), yLine], [X(ticks[i]), yLine + as * 0.42]], a * 0.5,
         { width: 1, seed: 323 + i, jitter: 0 });
       lmNote(ticks[i] === 1 ? '1' : String(ticks[i]), X(ticks[i]), yLine + as * 1.35, a * 0.85,
-        { size: as, maxWidth: 34 });
+        { size: as, maxWidth: Math.max(42, as * 2.3) });
     }
 
     /* 0.9 → 0.99 → 0.999 → 1 の点 */
@@ -1505,7 +1505,7 @@
       lmDash(px, yLine, px, py, i === 3 ? C.verm : C.ink, a * on * 0.5, { dash: [3, 3] });
       lmDot(px, yLine, Math.max(2.4, 3.3 * f), i === 3 ? C.verm : C.indigo, a * on);
       lmNote(sLabs[i], px + (i === 3 ? as * 0.25 : -as * 0.25), py - as * 0.7, a * on, {
-        size: Math.min(num, Math.max(11, w * 0.055)), color: i === 3 ? C.verm : C.ink,
+        size: Math.min(num, Math.max(as, w * 0.055)), color: i === 3 ? C.verm : C.ink,
         weight: 700, maxWidth: 64, family: MATH_FONT, align: i === 3 ? 'left' : 'right'
       });
     }
@@ -1540,7 +1540,7 @@
       var ea = clamp(S.lm5Eq - i, 0, 1);
       if (ea <= 0.01) continue;
       text(lines[i], box.x0 + w / 2, top + lh * i, {
-        size: i === 2 ? Math.min(num * 1.05, Math.max(12, w * 0.055)) : Math.min(num * 0.94, Math.max(11, w * 0.05)),
+        size: i === 2 ? Math.min(num * 1.05, Math.max(as, w * 0.055)) : Math.min(num, Math.max(as, w * 0.05)),
         weight: 700, alpha: a * ea, color: i === 2 ? C.verm : C.ink,
         maxWidth: w * 0.96
       });
@@ -1627,7 +1627,7 @@
       var cx = box.x0 + panelW + thirds;
       var cy = (box.y0 + box.y1) / 2;
       text('極限', cx, cy - as * 0.5, {
-        size: Math.min(num * 1.45, 28), weight: 700, alpha: a, color: C.verm
+        size: Math.min(num * 1.45, lmHeadFs() * 1.3), weight: 700, alpha: a, color: C.verm
       });
       lmNote('幅を限りなく 0 へ', cx, cy + as * 1.6, a * 0.9, { size: as, color: C.ink, maxWidth: thirds * 2.0 });
       lineWithArrow(cx - thirds * 0.62, cy, box.x0 + panelW - as * 0.2, cy, C.light,
@@ -1988,7 +1988,7 @@
     if (a <= 0.01) return;
     var f = fx();
     var narrow = w < 620;
-    var as = narrow ? Math.max(9.5, 9.8 * f) : Math.max(11, 10.0 * f);
+    var as = lmAxisFs(); /* 共通フォント基準（fsAxis）で統一する */
     var tan = clamp(st ? (st.tan || 0) : 0, 0, 1);
     var g = {
       x0: w * (narrow ? 0.10 : 0.12), x1: w * (narrow ? 0.90 : 0.84),
@@ -1999,7 +1999,7 @@
 
     text(narrow ? '限りなく近づく先が、答え' : '限りなく近づく先が、答えになる',
       w / 2, Math.max(14, h * 0.10), {
-        size: lmHeadFs() * 0.95, weight: 700, alpha: a * 0.9, maxWidth: w * 0.92
+        size: lmHeadFs(), weight: 700, alpha: a * 0.9, maxWidth: w * 0.92
       });
 
     /* 漸近線（極限値） */

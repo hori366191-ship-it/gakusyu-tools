@@ -167,12 +167,13 @@
       }
     }
     if (opt.labels) {
+      /* ラベルはカード幅いっぱいに縦積みし、横圧縮せずに収める */
       var ls = mnsAxis();
-      text(opt.labels[0], cx - cw / 2, cy + h / 2 + ls * 1.15, {
-        size: ls, weight: 700, color: C.indigo, alpha: alpha, maxWidth: cw * 0.92
+      text(opt.labels[0], cx, cy + h / 2 + ls * 1.15, {
+        size: ls, weight: 700, color: C.indigo, alpha: alpha, maxWidth: w * 0.98
       });
-      text(opt.labels[1], cx + cw / 2, cy + h / 2 + ls * 1.15, {
-        size: ls, weight: 700, color: C.verm, alpha: alpha, maxWidth: cw * 0.92
+      text(opt.labels[1], cx, cy + h / 2 + ls * 2.7, {
+        size: ls, weight: 700, color: C.verm, alpha: alpha, maxWidth: w * 0.98
       });
     }
   }
@@ -191,7 +192,7 @@
         if (opt.hi) col = opt.hi(r, c, vals[r][c]) || col;
         if (opt.cellVisible && !opt.cellVisible(r, c)) continue;
         text(String(vals[r][c]), cx + (c - (n - 1) / 2) * cell, cy + (r - (n - 1) / 2) * cell, {
-          size: fsz, weight: 700, color: col, alpha: alpha, maxWidth: cell * 0.94
+          size: fsz, weight: 700, color: col, alpha: alpha, maxWidth: cell * 0.98
         });
       }
     }
@@ -497,8 +498,9 @@
     if (ba > 0.02) {
       var pa = [g.ox + g.unit, g.oy];
       var pb = [g.ox, g.oy - g.unit];
-      mnsTag(pa[0] + g.unit * 0.15, pa[1] + mnsAxis() * 1.9, '青（1, 0）右へ1', C.indigo, ba);
-      mnsTag(pb[0] - g.unit * 0.55, pb[1] - mnsAxis() * 0.4, '赤（0, 1）上へ1', C.verm, ba);
+      /* 目盛り「1」と重ならないよう、タグを軸の外側へずらす */
+      mnsTag(pa[0] + g.unit * 0.35, pa[1] + mnsAxis() * 2.6, '青（1, 0）右へ1', C.indigo, ba, 'left');
+      mnsTag(pb[0] - g.unit * 0.35, pb[1] - mnsAxis() * 0.9, '赤（0, 1）上へ1', C.verm, ba, 'right');
     }
     /* 目 (2,3)：青2本＋赤3本の合字 */
     var ea = a * mnsEase(p, 0.55, 0.9);
@@ -538,7 +540,7 @@
       vb = [-Math.sin(th), Math.cos(th)];
       M = [va[0], vb[0], va[1], vb[1]];
     }
-    var cardW = narrow ? W * 0.40 : Math.min(W * 0.24, 245);
+    var cardW = narrow ? W * 0.40 : Math.min(W * 0.26, 280);
     var cardH = narrow ? H * 0.30 : Math.min(H * 0.34, 150);
     var cardCx = narrow ? W * 0.22 : W * 0.155;
     var cardCy = hb + H * 0.16 + cardH / 2;
@@ -569,14 +571,16 @@
       mnsDot(pa[0], pa[1], Math.max(3, g.unit * 0.07), C.indigo, la);
       mnsDot(pb[0], pb[1], Math.max(3, g.unit * 0.07), C.verm, la);
       if (mode === 'scale') {
-        mnsTag(clamp(pa[0], box.x0 + 62, box.x1 - 62), pa[1] + mnsAxis() * 2.1, '青：右へ 2・上へ 0', C.indigo, la);
-        mnsTag(clamp(pb[0], box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 1.4, '赤：右へ 0・上へ 1', C.verm, la);
+        /* 目盛りと重ならないようタグを軸から離す */
+        mnsTag(clamp(pa[0], box.x0 + 62, box.x1 - 62), pa[1] + mnsAxis() * 2.7, '青：右へ 2・上へ 0', C.indigo, la);
+        mnsTag(clamp(pb[0], box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 2.3, '赤：右へ 0・上へ 1', C.verm, la);
         text('1 → ' + mnsFmt(va[0]), pa[0] - g.unit * 0.15, pa[1] + mnsAxis() * 3.6, {
           size: mnsAxis(), weight: 700, color: C.indigo, alpha: la, maxWidth: g.unit * 1.6
         });
       } else {
-        mnsTag(clamp(pa[0] + g.unit * 0.55, box.x0 + 62, box.x1 - 62), pa[1] - mnsAxis() * 0.6, '青：右へ 0・上へ 1', C.indigo, la);
-        mnsTag(clamp(pb[0] - g.unit * 0.3, box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 1.5, '赤：左へ −1・上へ 0', C.verm, la);
+        /* 目盛り「1」と重ならないよう、青タグは縦軸の右側へ寄せる */
+        mnsTag(clamp(pa[0] + g.unit * 0.45, box.x0 + 62, box.x1 - 62), pa[1] - mnsAxis() * 0.9, '青：右へ 0・上へ 1', C.indigo, la, 'left');
+        mnsTag(clamp(pb[0] - g.unit * 0.3, box.x0 + 62, box.x1 - 62), pb[1] - mnsAxis() * 1.9, '赤：左へ −1・上へ 0', C.verm, la);
         /* 回転の弧 */
         ctx.save();
         ctx.globalAlpha = la * 0.55;
@@ -1078,7 +1082,7 @@
     ctx.restore();
     if (noNum) return;
     text(ch === 'B' ? '0' : String(v), x + cell / 2, y + cell / 2 + 1, {
-      size: Math.max(mnsAxis() * 0.9, Math.min(15, cell * 0.44)), weight: 700,
+      size: Math.max(mnsAxis(), Math.min(15, cell * 0.44)), weight: 700,
       color: v >= 128 ? C.ink : '#FFFFFF', alpha: alpha, maxWidth: cell * 0.94
     });
   }
@@ -1249,7 +1253,8 @@
     }
     /* 間違い → 行列へ矢印 */
     var ea = a * mnsEase(p, 0.3, 0.5);
-    var mcA = narrow ? clamp(Math.min(W * 0.052, H * 0.085), cell * 0.58, 21) : cell * 0.68;
+    /* 「-0.4」などを圧縮せず収めるため、行列セルを広く取る */
+    var mcA = narrow ? clamp(Math.min(W * 0.052, H * 0.085), cell * 0.58, 21) : cell * 1.02;
     var mcxA = midX + mcA * 1.5;
     var mcyA = narrow ? catY + cell * 2.0 : catY + cell * 4;
     if (ea > 0.01) {
@@ -1303,7 +1308,7 @@
         });
       } else {
         text(edit > 0.05 ? '数字を少し書き換える…' : '表の数字（何億個も）', mcx, mcy + mc * 1.5 + mnsAxis() * 1.6, {
-          size: mnsAxis(), weight: 700, color: C.verm, alpha: ma, maxWidth: mc * 4.6
+          size: mnsAxis(), weight: 700, color: C.verm, alpha: ma, maxWidth: mc * 5.2
         });
       }
     }

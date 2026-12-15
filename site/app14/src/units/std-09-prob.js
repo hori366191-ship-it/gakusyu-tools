@@ -345,7 +345,7 @@
     var ar = prsAreaWH(prsArea(hb));
     var appear = prsCue(p, 0, 0.14);
     if (appear <= 0.01) return;
-    var cw = Math.min(ar.w * (prsNarrow() ? 0.78 : 0.52), 560);
+    var cw = Math.min(ar.w * (prsNarrow() ? 0.82 : 0.60), 760);
     var ch = Math.min(ar.h * 0.72, cw * 0.52);
     var cx = (ar.x0 + ar.x1) / 2, cy = ar.y0 + ar.h * 0.46;
     var x = cx - cw / 2, y = cy - ch / 2;
@@ -360,7 +360,7 @@
       if (sq > 0.25) {
         var al = a * appear * clamp(sq * 1.6, 0, 1);
         text('検査結果：陽性', cx, cy - ch * 0.16, {
-          size: prsVal(), weight: 700, alpha: al, maxWidth: cw * 0.9
+          size: prsTitle(), weight: 700, alpha: al, maxWidth: cw * 0.9
         });
         text('（精度 95% の検査）', cx, cy + ch * 0.10, {
           size: prsNote(), alpha: al * 0.85, maxWidth: cw * 0.9
@@ -372,7 +372,7 @@
           ctx.save();
           ctx.globalAlpha = a * qA;
           ctx.fillStyle = PRS_RED;
-          ctx.font = '700 ' + Math.round(ch * 0.62) + 'px ' + FONT;
+          ctx.font = '700 ' + Math.round(Math.min(ch * 0.62, prsTitle() * 2)) + 'px ' + FONT;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('？', cx + cw * 0.34, cy - ch * 0.30);
@@ -385,7 +385,7 @@
       prsRoundBox(x + (cw - wNow) / 2, y, wNow, ch, '#FBE7E2', PRS_RED, a * appear, 1.8 * fx());
       if (sq > 0.2 && ba > 0.01) {
         text('実は 約 16%（6人に1人）！？', cx, cy - ch * 0.08, {
-          size: Math.max(prsTitle(), ch * 0.20), weight: 700, color: PRS_RED,
+          size: Math.min(prsTitle() * 1.3, 36), weight: 700, color: PRS_RED,
           alpha: ba, maxWidth: cw * 0.92
         });
         text('「95%でしょ！」と思いがち…でもカラクリがあるんです', cx, cy + ch * 0.26, {
@@ -406,7 +406,7 @@
     var hb = prsHeading('コインを500回投げると、50%にピタッと落ち着く', a * 0.95, H * 0.045);
     var ar = prsAreaWH(prsArea(hb));
     var as = prsAs(), val = prsVal();
-    var padL = Math.max(30, as * 3.2), padB = as * 4.6, padT = ar.h * 0.14;
+    var padL = Math.max(60, as * 3.4), padB = as * 4.4, padT = ar.h * 0.14;
     var gx0 = ar.x0 + padL, gx1 = ar.x1 - 6;
     var gy0 = ar.y0 + padT, gy1 = ar.y1 - padB;
     function X(n) { return gx0 + (gx1 - gx0) * Math.log(1 + n) / Math.log(501); }
@@ -424,13 +424,13 @@
     var xs = [1, 10, 100, 500];
     for (i = 0; i < xs.length; i++) {
       text(String(xs[i]) + '回', X(xs[i]), gy1 + as * 1.25, {
-        size: as, alpha: a * 0.85, maxWidth: 56
+        size: as, alpha: a * 0.85, maxWidth: 84
       });
     }
     /* 横軸サブ文字（狭幅では省略して目盛りラベルのみ。下部キャプションと分離する） */
     if (!prsNarrow()) {
       text('投げた回数（対数）', gx1, gy1 + as * 2.2, {
-        size: as, align: 'right', alpha: a * 0.65, maxWidth: 220
+        size: as, align: 'right', alpha: a * 0.65, maxWidth: 280
       });
     }
     /* 50% 赤点線 */
@@ -464,12 +464,12 @@
     }
 
     /* マーカーと吹き出し（10回＝上 / 100回＝下 / 500回＝上右寄り。3チップは互いに重ねない） */
-    var chipW = Math.min(ar.w * (prsNarrow() ? 0.44 : 0.30), 230);
-    var chipH = as * 1.9;
+    var chipW = Math.min(ar.w * (prsNarrow() ? 0.52 : 0.34), 380);
+    var chipH = prsNote() * 1.9;
     var marks = [
       { n: 10, cue: [0.22, 0.34], label: '10回：けっこうバラつく！', ly: ar.y0 + as * 1.05 },
       { n: 100, cue: [0.48, 0.60], label: '100回：近づいてくる', ly: gy1 - as * 2.2 },
-      { n: 500, cue: [0.72, 0.86], label: '500回：50%にピタッと張り付く！', ly: ar.y0 + as * 1.05 + chipH * 1.08 }
+      { n: 500, cue: [0.72, 0.86], label: '500回：50%にピタッと張り付く！', ly: ar.y0 + as * 1.05 + chipH * 1.3 }
     ];
     for (i = 0; i < marks.length; i++) {
       var m = marks[i], ma = prsCue(p, m.cue[0], m.cue[1]);
@@ -493,7 +493,7 @@
       ctx.restore();
       prsDot(mx, my, last ? Math.max(4, 5 * fx()) : Math.max(3, 4 * fx()), last ? PRS_RED : PRS_BLUE, a * ma);
       prsChip(lx, ly, chipW, chipH, m.label, {
-        alpha: a * ma, size: as,
+        alpha: a * ma, size: prsNote(),
         fill: last ? '#FBE7E2' : '#FBF9F2', stroke: last ? PRS_RED : 'rgba(34,34,34,.3)',
         color: last ? PRS_RED : C.ink
       });
@@ -561,134 +561,157 @@
     else prsPassDraw(a, p);
   }
 
-  /* --- Step 2-1：樹形図 色2 × 柄3 × サイズ2 ＝ 12通り --- */
+  /* --- Step 2-1：樹形図 色2 × 柄3 × サイズ2 ＝ 12通り（1→2→6→12 の学校式水平樹形図） --- */
   function prsTreeDraw(a, p) {
     var hb = prsHeading('枝分かれは「掛け算」でふくらむ', a * 0.95, H * 0.045);
     var ar = prsAreaWH(prsArea(hb));
     var n = prsNarrow();
-    var as = prsAs();
-    var treeW = ar.w * (n ? 0.50 : 0.54);
-    var gridX0 = ar.x0 + treeW + ar.w * 0.03;
-    var gridX1 = ar.x1;
-    var topY = ar.y0 + as * 1.7;
-    var botY = ar.y1 - ar.h * (n ? 0.29 : 0.20);
+    var as = prsAs(), title = prsTitle();
 
     var cue1 = prsCue(p, 0.05, 0.22);
     var cue2 = prsCue(p, 0.22, 0.45);
     var cue3 = prsCue(p, 0.45, 0.68);
     var cue4 = prsCue(p, 0.68, 0.88);
 
-    var rootX = ar.x0 + treeW * 0.06;
-    var col1X = ar.x0 + treeW * 0.34;
-    var col2X = ar.x0 + treeW * 0.72;
+    /* 縦配分：見出し＋列ヘッダの下から結論式の上までを12行に割く（行間約41px前後） */
+    var formulaY = ar.y1 - title * 0.8;
+    var topY = ar.y0 + as * 1.85;
+    var botY = formulaY - title * 1.15;
+    var rowH = (botY - topY) / 12;
+    var shirtS = Math.min(rowH * 1.04, 46);
+    function rowY(k) { return topY + rowH * (k + 0.5); }
+
+    /* 横配分：始点 → 色 → 柄（ピル状ノード） → サイズ枝分かれ → 完成シャツ */
+    /* 横配分（4列を均等に）：始点7% → 色22% → 柄44% → サイズ69% → 完成86%。
+       狭幅ではサイズ／完成ヘッダが重ならないよう完成側を少し右へ寄せる */
+    var rootX = ar.x0 + ar.w * 0.07;
+    var col1X = ar.x0 + ar.w * 0.22;
+    var col2X = ar.x0 + ar.w * 0.44;
+    var sizeLabX = ar.x0 + ar.w * (n ? 0.64 : 0.69);
+    var shirtCX = ar.x0 + ar.w * (n ? 0.88 : 0.86);
+    var pillW = Math.min(104, Math.max(82, ar.w * 0.085));
+    var pillH = Math.min(32, rowH * 0.74);
     var midY = (topY + botY) / 2;
-    var col1Ys = [midY - (botY - topY) * 0.22, midY + (botY - topY) * 0.22];
-    var patYs = [], i, j;
-    for (i = 0; i < 6; i++) patYs.push(topY + (botY - topY) * (i + 0.5) / 6);
+    /* 色ノードY＝その色の6枚の縦中央、柄ノードY＝対応する大・小2枚の中点 */
+    var col1Ys = [topY + rowH * 3, topY + rowH * 9];
+    var patYs = [], i, j, k;
+    for (i = 0; i < 6; i++) patYs.push(topY + rowH * (2 * i + 1));
+    var patNames = ['無地', 'しま', 'ドット'];
 
-    /* 列ラベル */
-    text('色（2通り）', col1X, ar.y0 + as * 0.7, { size: as, alpha: a * cue1, maxWidth: treeW * 0.4 });
-    text('柄（3通り）', col2X, ar.y0 + as * 0.7, { size: as, alpha: a * cue2, maxWidth: treeW * 0.4 });
-    text('サイズ（2通り）', (gridX0 + gridX1) / 2, ar.y0 + as * 0.7, { size: as, alpha: a * cue3, maxWidth: (gridX1 - gridX0) * 0.95 });
+    /* 列ヘッダ（各列の真上に置き、列とヘッダの対応をはっきりさせる） */
+    var headY = ar.y0 + as * 0.7;
+    text('色（2通り）', col1X, headY, { size: as, alpha: a * cue1, maxWidth: ar.w * 0.16 });
+    text('柄（3通り）', col2X, headY, { size: as, alpha: a * cue2, maxWidth: ar.w * 0.16 });
+    text('サイズ（2通り）', sizeLabX, headY, { size: as, alpha: a * cue3, maxWidth: ar.w * 0.16 });
+    text('完成（12通り）', shirtCX, headY, { size: as, alpha: a * cue3, maxWidth: ar.w * 0.15 });
 
-    /* 枝：root → 色 */
+    /* 枝：root → 色（2本） */
     if (cue1 > 0.01) {
       for (i = 0; i < 2; i++) {
-        inkPts([[rootX + 6, midY], [col1X - 8, col1Ys[i]]], {
+        inkPts([[rootX + shirtS * 0.3, midY], [col1X - 12, col1Ys[i]]], {
           color: C.ink, width: prsLW(), jitter: 0.15, seed: 210 + i, alpha: a * cue1 * 0.8
         });
       }
-      prsShirt(rootX, midY, Math.min(20, (botY - topY) * 0.10) + 6, 0, 0, true, a * 0.35);
+      prsShirt(rootX, midY, Math.min(shirtS * 1.05, 44), 0, 0, true, a * 0.4);
     }
-    /* 色ノード */
+    /* 色ノード（色丸＋「赤」「青」ラベル） */
+    var rC = Math.max(11, Math.min(15, rowH * 0.36));
     for (i = 0; i < 2; i++) {
       if (cue1 <= 0.01) break;
-      prsDot(col1X, col1Ys[i], Math.max(5, 7 * fx()), i === 0 ? PRS_RED : PRS_BLUE, a * cue1);
+      prsDot(col1X, col1Ys[i], rC, i === 0 ? PRS_RED : PRS_BLUE, a * cue1);
+      ctx.save();
+      ctx.globalAlpha = a * cue1;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 ' + Math.round(as) + 'px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(i === 0 ? '赤' : '青', col1X, col1Ys[i] + 0.5);
+      ctx.restore();
     }
-    /* 枝：色 → 柄（各色から3柄） */
+    /* 枝：色 → 柄（各色から3本） */
     if (cue2 > 0.01) {
       for (i = 0; i < 2; i++) {
         for (j = 0; j < 3; j++) {
           var idx = i * 3 + j;
-          inkPts([[col1X + 8, col1Ys[i]], [col2X - 8, patYs[idx]]], {
+          inkPts([[col1X + rC, col1Ys[i]], [col2X - pillW / 2, patYs[idx]]], {
             color: C.ink, width: prsLW() * 0.85, jitter: 0.15, seed: 220 + idx, alpha: a * cue2 * 0.7
           });
         }
       }
     }
-    /* 柄ノード（無地・縞・ドットの見分けがつく小丸） */
-    var patCols = ['#FBF9F2', '#FBF9F2', '#FBF9F2'];
+    /* 柄ノード（柄見本丸＋名前のピル） */
     for (i = 0; i < 6; i++) {
       if (cue2 <= 0.01) break;
       var pi = i % 3;
       var py = patYs[i];
-      var pr2 = Math.max(5, 7 * fx()) * (n ? 0.85 : 1);
+      var pAl = a * clamp(cue2 * 1.7 - i * 0.07, 0, 1);
+      prsRoundBox(col2X - pillW / 2, py - pillH / 2, pillW, pillH, '#FBF9F2', 'rgba(34,34,34,.55)', pAl, 1.2 * fx());
+      var icx = col2X - pillW * 0.30, ir = pillH * 0.30;
       ctx.save();
-      ctx.globalAlpha = a * cue2;
-      ctx.fillStyle = patCols[pi];
-      ctx.beginPath(); ctx.arc(col2X, py, pr2, 0, PRS_TAU); ctx.fill();
+      ctx.globalAlpha = pAl;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath(); ctx.arc(icx, py, ir, 0, PRS_TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(34,34,34,.55)';
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.strokeStyle = C.ink;
       if (pi === 1) {
         ctx.beginPath();
-        ctx.moveTo(col2X - pr2 * 0.7, py - pr2 * 0.3);
-        ctx.lineTo(col2X + pr2 * 0.7, py - pr2 * 0.3);
-        ctx.moveTo(col2X - pr2 * 0.7, py + pr2 * 0.3);
-        ctx.lineTo(col2X + pr2 * 0.7, py + pr2 * 0.3);
+        ctx.moveTo(icx - ir * 0.7, py - ir * 0.3);
+        ctx.lineTo(icx + ir * 0.7, py - ir * 0.3);
+        ctx.moveTo(icx - ir * 0.7, py + ir * 0.3);
+        ctx.lineTo(icx + ir * 0.7, py + ir * 0.3);
         ctx.stroke();
       } else if (pi === 2) {
         ctx.fillStyle = C.ink;
-        ctx.beginPath(); ctx.arc(col2X, py, Math.max(1.2, pr2 * 0.28), 0, PRS_TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(icx, py, Math.max(1.2, ir * 0.3), 0, PRS_TAU); ctx.fill();
       }
       ctx.restore();
+      text(patNames[pi], col2X + pillW * 0.17, py, {
+        size: as, weight: 700, alpha: pAl, maxWidth: pillW * 0.66
+      });
     }
-    /* 枝：柄 → サイズ ＆ 右端12枚（6行×2列：各行＝色×柄の1通り、左＝大・右＝小で1対1対応） */
+    /* 枝：柄 → サイズ（各柄から大・小へV字に2本） ＆ 完成シャツ12枚 */
     if (cue3 > 0.01) {
-      var gw3 = gridX1 - gridX0;
-      var rowH3 = (botY - topY) / 6;
-      var bigX3 = gridX0 + gw3 * 0.27;
-      var smallX3 = gridX0 + gw3 * 0.73;
-      var shirtS3 = Math.min(rowH3 * 0.98, gw3 * 0.20);
-      var pr2b = Math.max(5, 7 * fx()) * (n ? 0.85 : 1);
-      var pad3 = Math.max(3, shirtS3 * 0.14);
-      var boxX0 = Math.max(gridX0, bigX3 - shirtS3 * 0.52 - pad3);
-      var boxX1 = Math.min(gridX1, smallX3 + shirtS3 * 0.52 + pad3);
       for (i = 0; i < 6; i++) {
-        var rowA3 = a * clamp(cue3 * 1.8 - i * 0.07, 0, 1);
-        /* 大・小ペア枠（薄い角丸）。柄ノードからは枠左辺中央へ1本だけつなぐ */
-        prsRoundBox(boxX0, patYs[i] - rowH3 * 0.44, boxX1 - boxX0, rowH3 * 0.88, null, 'rgba(34,34,34,.18)', a * cue3, 1);
-        inkPts([[col2X + pr2b, patYs[i]], [boxX0, patYs[i]]], {
-          color: C.ink, width: prsLW() * 0.8, jitter: 0.15, seed: 230 + i * 2, alpha: a * cue3 * 0.6
-        });
-        var colIdx3 = i < 3 ? 0 : 1;
-        var patIdx3 = i % 3;
-        prsShirt(bigX3, patYs[i], shirtS3, colIdx3, patIdx3, true, rowA3);
-        prsShirt(smallX3, patYs[i], shirtS3, colIdx3, patIdx3, false, rowA3);
+        var colIdx = i < 3 ? 0 : 1;
+        var patIdx = i % 3;
+        for (j = 0; j < 2; j++) {
+          k = i * 2 + j;
+          var rowA = a * clamp(cue3 * 1.8 - k * 0.05, 0, 1);
+          var ry = rowY(k);
+          inkPts([[col2X + pillW / 2, patYs[i]], [sizeLabX - 15, ry]], {
+            color: C.ink, width: prsLW() * 0.85, jitter: 0.15, seed: 240 + k, alpha: rowA * 0.85
+          });
+          text(j === 0 ? '大' : '小', sizeLabX, ry, {
+            size: as, weight: 700, alpha: rowA, maxWidth: 26
+          });
+          /* ガイド線：サイズラベルの右から完成シャツの左端へ（対応をはっきりさせる） */
+          var shirtHalf = shirtS * 0.52 * (j === 0 ? 1 : 0.72);
+          inkPts([[sizeLabX + 14, ry], [shirtCX - shirtHalf - 3, ry]], {
+            color: C.ink, width: prsLW() * 0.55, jitter: 0.1, seed: 300 + k, alpha: rowA * 0.45
+          });
+          prsShirt(shirtCX, ry, shirtS, colIdx, patIdx, j === 0, rowA);
+        }
       }
-      text('大', bigX3, botY + as * 0.85, { size: as, alpha: a * cue3 * 0.85, maxWidth: 40 });
-      text('小', smallX3, botY + as * 0.85, { size: as, alpha: a * cue3 * 0.85, maxWidth: 40 });
     }
-    /* 式 */
+    /* 結論の式 */
     if (cue4 > 0.01) {
-      var fy = ar.y1 - (n ? as * 0.75 : as * 1.7);
-      text('2 × 3 × 2 ＝ 12 通り', (ar.x0 + ar.x1) / 2, fy, {
-        size: prsTitle(), weight: 700, color: PRS_RED,
+      text('2 × 3 × 2 ＝ 12 通り', (ar.x0 + ar.x1) / 2, formulaY, {
+        size: title, weight: 700, color: PRS_RED,
         alpha: a * cue4, maxWidth: ar.w * 0.94
       });
     }
   }
-
   /* --- Step 2-2：パスワードの爆発（左：危険 / 右：不可能） --- */
   function prsPassDraw(a, p) {
     var hb = prsHeading('掛け算の爆発がパスワードを守る', a * 0.95, H * 0.045);
     var ar = prsAreaWH(prsArea(hb));
     var n = prsNarrow();
-    var as = prsAs(), val = prsVal();
+    var val = prsVal(), note = prsNote(), title = prsTitle();
     var gap = ar.w * 0.035;
     var cw = (ar.w - gap) / 2;
-    var ch = ar.h * (n ? 0.86 : 0.80);
+    var ch = ar.h * (n ? 0.88 : 0.84);
     var xL = ar.x0, xR = ar.x0 + cw + gap;
     var y = ar.y0 + (ar.h - ch) / 2;
     var inL = prsCue(p, 0.02, 0.14), inR = prsCue(p, 0.30, 0.44);
@@ -697,45 +720,45 @@
     var warnA = prsCue(p, 0.34, 0.48);
     var shieldA = prsCue(p, 0.68, 0.84);
 
-    /* 左カード：数字4桁 */
+    /* 左カード：数字4桁（見出し＝値サイズ、式と結論＝見出しサイズ、カウンタ＝注記サイズ） */
     if (inL > 0.01) {
       prsRoundBox(xL, y, cw, ch, '#FBF9F2', PRS_RED, a * inL, 1.6 * fx());
       var cxL = xL + cw / 2;
-      text('数字 4 桁だけ', cxL, y + ch * 0.16, { size: as, weight: 700, alpha: a * inL, maxWidth: cw * 0.9 });
-      text('10⁴ ＝ 10,000 通り', cxL, y + ch * 0.34, {
-        size: Math.max(as, val * 0.92), weight: 700, color: PRS_RED, alpha: a * inL, maxWidth: cw * 0.92
+      text('数字 4 桁だけ', cxL, y + ch * 0.15, { size: val, weight: 700, alpha: a * inL, maxWidth: cw * 0.9 });
+      text('10⁴ ＝ 10,000 通り', cxL, y + ch * 0.33, {
+        size: title, weight: 700, color: PRS_RED, alpha: a * inL, maxWidth: cw * 0.92
       });
       var num = Math.floor(10000 * (1 - Math.pow(1 - cntL, 3)));
-      text('試行回数 ' + prsComma(num) + ' 回', cxL, y + ch * 0.55, {
-        size: as, alpha: a * inL, maxWidth: cw * 0.92
+      text('試行回数 ' + prsComma(num) + ' 回', cxL, y + ch * 0.56, {
+        size: note, alpha: a * inL, maxWidth: cw * 0.92
       });
-      prsHBar(xL + cw * 0.12, y + ch * 0.66, cw * 0.76, Math.max(8, ch * 0.10), cntL, PRS_RED, a * inL);
+      prsHBar(xL + cw * 0.12, y + ch * 0.67, cw * 0.76, Math.max(10, ch * 0.11), cntL, PRS_RED, a * inL);
       if (warnA > 0.01) {
-        text('1秒未満で突破・危険！', cxL, y + ch * 0.87, {
-          size: Math.max(as, val * 0.9), weight: 700, color: PRS_RED, alpha: a * warnA, maxWidth: cw * 0.94
+        text('1秒未満で突破・危険！', cxL, y + ch * 0.88, {
+          size: title, weight: 700, color: PRS_RED, alpha: a * warnA, maxWidth: cw * 0.94
         });
       }
     }
-    /* 右カード：英数字＋記号12桁 */
+    /* 右カード：英数字＋記号12桁（シールド分の幅を空けて見出しを左寄せ） */
     if (inR > 0.01) {
       prsRoundBox(xR, y, cw, ch, '#EFF6F1', PRS_GREEN, a * inR, 1.6 * fx());
       var cxR = xR + cw / 2;
-      text('英数字＋記号 12 桁', n ? cxR - cw * 0.06 : cxR, y + ch * 0.14, { size: as, weight: 700, alpha: a * inR, maxWidth: cw * (n ? 0.76 : 0.9) });
-      text('約 70¹² 通り', cxR, y + ch * 0.27, {
-        size: Math.max(as, val * 0.92), weight: 700, color: PRS_GREEN, alpha: a * inR, maxWidth: cw * 0.92
+      text('英数字＋記号 12 桁', xR + cw * 0.47, y + ch * 0.15, { size: val, weight: 700, alpha: a * inR, maxWidth: cw * 0.82 });
+      text('約 70¹² 通り', cxR, y + ch * 0.30, {
+        size: title, weight: 700, color: PRS_GREEN, alpha: a * inR, maxWidth: cw * 0.92
       });
-      text('（1兆の100億倍！）', cxR, y + ch * 0.39, {
-        size: as, weight: 700, color: PRS_GREEN, alpha: a * inR, maxWidth: cw * 0.92
+      text('（1兆の100億倍！）', cxR, y + ch * 0.44, {
+        size: val, weight: 700, color: PRS_GREEN, alpha: a * inR, maxWidth: cw * 0.92
       });
       /* カウンターは高速で増え続けるのに全体は1ミリも進まない（バーほぼ0） */
       var numR = Math.floor(cntR * 12345678);
-      text('試行回数 ' + prsComma(numR) + ' 回…', cxR, y + ch * 0.55, {
-        size: as, alpha: a * inR, maxWidth: cw * 0.92
+      text('試行回数 ' + prsComma(numR) + ' 回…', cxR, y + ch * 0.56, {
+        size: note, alpha: a * inR, maxWidth: cw * 0.92
       });
-      prsHBar(xR + cw * 0.12, y + ch * 0.66, cw * 0.76, Math.max(8, ch * 0.10), 0.004 * cntR + 0.002, PRS_GREEN, a * inR);
+      prsHBar(xR + cw * 0.12, y + ch * 0.67, cw * 0.76, Math.max(10, ch * 0.11), 0.004 * cntR + 0.002, PRS_GREEN, a * inR);
       if (shieldA > 0.01) {
-        /* シールド（右カードの右上。狭幅ではタイトルと接触しないよう小さく右端へ） */
-        var sx = xR + cw * 0.90, sy = y + ch * 0.14, ss = n ? Math.max(4.5, ch * 0.045) : Math.max(6, ch * 0.055);
+        /* シールド（右カードの右上。見出し文字と接触しないよう右端に小さく） */
+        var sx = xR + cw * 0.93, sy = y + ch * 0.15, ss = n ? Math.max(4.5, ch * 0.045) : Math.max(6, ch * 0.055);
         ctx.save();
         ctx.globalAlpha = a * shieldA;
         ctx.fillStyle = PRS_GREEN;
@@ -748,13 +771,12 @@
         ctx.closePath();
         ctx.fill();
         ctx.restore();
-        text('★ 総当たり不可能！', cxR, y + ch * 0.89, {
-          size: Math.max(as, val * 0.9), weight: 700, color: PRS_GREEN, alpha: a * shieldA, maxWidth: cw * 0.94
+        text('★ 総当たり不可能！', cxR, y + ch * 0.88, {
+          size: title, weight: 700, color: PRS_GREEN, alpha: a * shieldA, maxWidth: cw * 0.94
         });
       }
     }
   }
-
   /* ================================================================== */
   /* Scene 3：くじ・保険の「損得」を見抜く――期待値とブレ                    */
   /* ================================================================== */
@@ -797,8 +819,8 @@
       ctx.strokeRect(gx0, gy0, cell * 10, cell * 10);
       ctx.restore();
       if (winA > 0.01) {
-        text('金の10枚が「1000円当たり」', gx0 + cell * 5, gy0 + cell * 10 + as * 1.3, {
-          size: as, color: PRS_GOLD, weight: 700, alpha: a * winA, maxWidth: sheetW * 1.15
+        text('金の10枚が「1000円当たり」', gx0 + cell * 5, gy0 + cell * 10 + as * 1.4, {
+          size: prsNote(), color: PRS_GOLD, weight: 700, alpha: a * winA, maxWidth: sheetW * 1.15
         });
       }
     }
@@ -807,7 +829,7 @@
     var bx0 = ar.x0 + sheetW + ar.w * 0.05;
     var bx1 = ar.x1 - 4;
     var bw = bx1 - bx0;
-    var rowH = Math.max(12, Math.min(26, ar.h * 0.12));
+    var rowH = Math.max(14, Math.min(30, ar.h * 0.12));
     if (barA > 0.01) {
       /* 参加費 200円（上段） */
       text('参加費', bx0, ar.y0 + ar.h * 0.14, { size: as, align: 'left', alpha: a * barA, maxWidth: bw * 0.5 });
@@ -818,12 +840,12 @@
       text('100円', bx1, ar.y0 + ar.h * 0.42, { size: val, align: 'right', weight: 700, color: PRS_BLUE, alpha: a * barA, maxWidth: bw * 0.4 });
       prsHBar(bx0, ar.y0 + ar.h * 0.48, bw, rowH, 0.5, PRS_BLUE, a * barA);
       text('1000円 × 10% ＝ 100円', (bx0 + bx1) / 2, ar.y0 + ar.h * 0.66, {
-        size: as, alpha: a * barA * 0.9, maxWidth: bw
+        size: val, alpha: a * barA * 0.9, maxWidth: bw
       });
     }
     if (lossA > 0.01) {
       text('−100円の損！', (bx0 + bx1) / 2, ar.y0 + ar.h * 0.84, {
-        size: Math.max(prsTitle(), val * 1.2), weight: 700, color: PRS_RED,
+        size: prsTitle(), weight: 700, color: PRS_RED,
         alpha: a * lossA, maxWidth: bw
       });
     }
@@ -841,7 +863,7 @@
     var cx = (ar.x0 + ar.x1) / 2;
 
     text('当たり確率 ' + pct + '% ／ 期待値 ' + Math.round(E) + '円', cx, ar.y0 + ar.h * 0.16, {
-      size: val, weight: 700, alpha: a * inA, maxWidth: ar.w * 0.94
+      size: prsTitle(), weight: 700, alpha: a * inA, maxWidth: ar.w * 0.94
     });
     /* バースケール 0〜400円 */
     var bx0 = ar.x0 + ar.w * 0.06, bx1 = ar.x1 - ar.w * 0.06;
@@ -857,20 +879,20 @@
     ctx.lineWidth = Math.max(1.6, 2 * fx());
     ctx.beginPath();
     ctx.moveTo(lx, by - bh * 0.55);
-    ctx.lineTo(lx, by + bh + as * 0.55);
+    ctx.lineTo(lx, by + bh + as * 0.7);
     ctx.stroke();
     ctx.restore();
-    text('参加費 200円', lx, by + bh + as * 1.25, {
-      size: as, color: PRS_RED, weight: 700, alpha: a * inA, maxWidth: 150
+    text('参加費 200円', lx, by + bh + as * 1.6, {
+      size: prsNote(), color: PRS_RED, weight: 700, alpha: a * inA, maxWidth: 200
     });
-    text('0円', bx0, by + bh + as * 1.25, { size: as, align: 'left', alpha: a * inA * 0.8, maxWidth: 60 });
-    text('400円', bx1, by + bh + as * 1.25, { size: as, align: 'right', alpha: a * inA * 0.8, maxWidth: 70 });
+    text('0円', bx0, by + bh + as * 1.6, { size: as, align: 'left', alpha: a * inA * 0.8, maxWidth: 90 });
+    text('400円', bx1, by + bh + as * 1.6, { size: as, align: 'right', alpha: a * inA * 0.8, maxWidth: 100 });
 
     /* 判定表示 */
     var msg, col, msize;
     if (pct === 20) { msg = '★ ちょうどトントン（期待値 200円）！'; col = PRS_RED; msize = prsTitle(); }
     else if (pct > 20) { msg = 'お得ゾーン！期待値 ' + Math.round(E) + '円'; col = PRS_GREEN; msize = prsTitle(); }
-    else { msg = '損ゾーン…期待値 ' + Math.round(E) + '円（参加費に届かない）'; col = PRS_BLUE; msize = Math.max(val, prsTitle() * 0.9); }
+    else { msg = '損ゾーン…期待値 ' + Math.round(E) + '円（参加費に届かない）'; col = PRS_BLUE; msize = prsTitle(); }
     text(msg, cx, ar.y0 + ar.h * 0.87, {
       size: msize, weight: 700, color: col, alpha: a * inA, maxWidth: ar.w * 0.96
     });
@@ -897,8 +919,8 @@
       if (al <= 0.01) return;
       prsRoundBox(x, py, pw, ph, '#FBF9F2', accent, al, 1.4 * fx());
       var cx = x + pw / 2;
-      text(title, cx, py + ph * 0.16, { size: Math.max(as, val * 0.9), weight: 700, color: accent, alpha: al, maxWidth: pw * 0.92 });
-      text(sub, cx, py + ph * 0.32, { size: as, alpha: al * 0.9, maxWidth: pw * 0.92 });
+      text(title, cx, py + ph * 0.16, { size: val, weight: 700, color: accent, alpha: al, maxWidth: pw * 0.92 });
+      text(sub, cx, py + ph * 0.32, { size: prsNote(), alpha: al * 0.9, maxWidth: pw * 0.92 });
       /* 当たり/はずれピクトグラム */
       var cols = total <= 10 ? 5 : 10;
       var rows = Math.ceil(total / cols);
@@ -914,7 +936,7 @@
         else prsBar(bx, byy, cellW - 2, cellH - 2, 'rgba(169,198,222,.6)', al);
       }
       text('期待値はどちらも 200円', cx, py + ph * 0.90, {
-        size: as, weight: 700, alpha: al, maxWidth: pw * 0.92
+        size: prsNote(), weight: 700, alpha: al, maxWidth: pw * 0.92
       });
     }
     panel(xL, 'コツコツ型', '20% で 1,000円（2つ当たる）', 2, 10, PRS_BLUE);
@@ -925,10 +947,10 @@
       var bh2 = ar.y1 - by1;
       prsRoundBox(ar.x0, by1, ar.w, bh2, '#EFF6F1', PRS_GREEN, a * cueBand, 1.4 * fx());
       text('めったに起きない巨大な損をみんなで少しずつ分け合う', (ar.x0 + ar.x1) / 2, by1 + bh2 * 0.30, {
-        size: Math.max(as, val * 0.88), weight: 700, alpha: a * cueBand, maxWidth: ar.w * 0.95
+        size: val, weight: 700, alpha: a * cueBand, maxWidth: ar.w * 0.95
       });
       text('＝ 保険の安心', (ar.x0 + ar.x1) / 2, by1 + bh2 * 0.68, {
-        size: Math.max(val, prsTitle() * 0.9), weight: 700, color: PRS_GREEN, alpha: a * cueBand, maxWidth: ar.w * 0.95
+        size: prsTitle(), weight: 700, color: PRS_GREEN, alpha: a * cueBand, maxWidth: ar.w * 0.95
       });
     }
   }
@@ -1044,8 +1066,8 @@
       roundRectPath(g.x0 - 3, g.y0 - 3, Math.min(g.gw, g.cell * 10) + 6, Math.min(g.gh, g.cell) + 6, 4);
       ctx.stroke();
       ctx.restore();
-      text('病気はたった10人', g.x0, g.y0 - as * 1.1, {
-        size: as, align: 'left', weight: 700, color: PRS_RED, alpha: a * popA, maxWidth: gridW * 1.1
+      text('病気はたった10人', g.x0, g.y0 - as * 1.25, {
+        size: val, align: 'left', weight: 700, color: PRS_RED, alpha: a * popA, maxWidth: gridW * 1.1
       });
     }
 
@@ -1058,16 +1080,16 @@
       prsRoundBox(cx0, cy0, cw2, ch2, '#FBF9F2', 'rgba(34,34,34,.35)', a * cardA, 1.3 * fx());
       var ccx = cx0 + cw2 / 2;
       text('1000人の町', ccx, cy0 + ch2 * 0.16, {
-        size: val, weight: 700, alpha: a * cardA, maxWidth: cw2 * 0.92
+        size: prsTitle(), weight: 700, alpha: a * cardA, maxWidth: cw2 * 0.92
       });
       /* 病気10人チップ＋バー */
       prsHBar(cx0 + cw2 * 0.10, cy0 + ch2 * 0.30, cw2 * 0.80, Math.max(10, ch2 * 0.09), 0.01, PRS_RED, a * cardA);
-      text('病気 10人（1%）', ccx, cy0 + ch2 * 0.47, { size: as, weight: 700, color: PRS_RED, alpha: a * cardA, maxWidth: cw2 * 0.92 });
+      text('病気 10人（1%）', ccx, cy0 + ch2 * 0.47, { size: prsNote(), weight: 700, color: PRS_RED, alpha: a * cardA, maxWidth: cw2 * 0.92 });
       prsHBar(cx0 + cw2 * 0.10, cy0 + ch2 * 0.58, cw2 * 0.80, Math.max(10, ch2 * 0.09), 0.99, PRS_BLUE, a * cardA);
-      text('健康 990人（99%）', ccx, cy0 + ch2 * 0.75, { size: as, weight: 700, color: PRS_BLUE, alpha: a * cardA, maxWidth: cw2 * 0.92 });
+      text('健康 990人（99%）', ccx, cy0 + ch2 * 0.75, { size: prsNote(), weight: 700, color: PRS_BLUE, alpha: a * cardA, maxWidth: cw2 * 0.92 });
       if (popA > 0.01) {
         text('健康な人が圧倒的に多い！', ccx, cy0 + ch2 * 0.90, {
-          size: Math.max(as, val * 0.88), weight: 700, alpha: a * popA, maxWidth: cw2 * 0.94
+          size: val, weight: 700, alpha: a * popA, maxWidth: cw2 * 0.94
         });
       }
     }
@@ -1090,8 +1112,8 @@
       /* 検査前（setup）は青＋赤10、その後 test 色に切替 */
       prsDrawGrid(g, 10, cueTest > 0.5 ? 'test' : 'setup', a * cueGrid);
     }
-    text('1000人全員が検査を受けた', ar.x0 + gridW / 2, ar.y1 - as * 0.8, {
-      size: as, alpha: a * cueGrid * 0.85, maxWidth: gridW * 1.05
+    text('1000人全員が検査を受けた', ar.x0 + gridW / 2, ar.y1 - as * 0.9, {
+      size: prsNote(), alpha: a * cueGrid * 0.85, maxWidth: gridW * 1.1
     });
 
     /* 中央の矢印 */
@@ -1118,17 +1140,17 @@
       var barY = ar.y0 + ar.h * 0.24;
       var barH = Math.max(14, ar.h * 0.13);
       var m = prsBreakdownBar(rx0, barY, rw, barH, 10, a * cueBar);
-      text(n ? '本当 約10人' : '本当の陽性 約10人', rx0, barY - as * 1.15, {
-        size: as, align: 'left', color: PRS_RED, weight: 700, alpha: a * cueBar, maxWidth: rw * (n ? 0.47 : 0.55)
+      text(n ? '本当 約10人' : '本当の陽性 約10人', rx0, barY - as * 1.3, {
+        size: prsNote(), align: 'left', color: PRS_RED, weight: 700, alpha: a * cueBar, maxWidth: rw * (n ? 0.47 : 0.55)
       });
-      text(n ? '間違い 約50人' : '間違い陽性 約50人', rx0 + rw, barY - as * 1.15, {
-        size: as, align: 'right', color: PRS_ORANGE, weight: 700, alpha: a * cueBar, maxWidth: rw * (n ? 0.47 : 0.55)
+      text(n ? '間違い 約50人' : '間違い陽性 約50人', rx0 + rw, barY - as * 1.3, {
+        size: prsNote(), align: 'right', color: PRS_ORANGE, weight: 700, alpha: a * cueBar, maxWidth: rw * (n ? 0.47 : 0.55)
       });
-      text('正しくは 9.5人 と 49.5人', rcx, barY + barH + as * 1.3, {
-        size: as, alpha: a * cueBar * 0.85, maxWidth: rw
+      text('正しくは 9.5人 と 49.5人', rcx, barY + barH + as * 1.45, {
+        size: prsNote(), alpha: a * cueBar * 0.85, maxWidth: rw
       });
       text('10 ÷ 60 ≒ 約16%', rcx, ar.y0 + ar.h * (n ? 0.60 : 0.55), {
-        size: Math.max(val * 1.05, prsTitle() * 0.92), weight: 700, alpha: a * cueBar, maxWidth: rw
+        size: prsTitle(), weight: 700, alpha: a * cueBar, maxWidth: rw
       });
       text('（6人に1人！）', rcx, ar.y0 + ar.h * (n ? 0.72 : 0.65), {
         size: val, weight: 700, color: PRS_RED, alpha: a * cueBar, maxWidth: rw
@@ -1137,7 +1159,7 @@
     }
     if (cueMsg > 0.01) {
       text('8割以上は健康な人のうっかり陽性！', rcx, ar.y0 + ar.h * 0.88, {
-        size: Math.max(as, val * 0.92), weight: 700, color: PRS_RED, alpha: a * cueMsg, maxWidth: rw * 1.02
+        size: val, weight: 700, color: PRS_RED, alpha: a * cueMsg, maxWidth: rw * 1.02
       });
     }
   }
@@ -1162,27 +1184,27 @@
     var rw = ar.x1 - rx0;
     var rcx = rx0 + rw / 2;
     text('病気 ' + D + '人 ／ 1000人', rcx, ar.y0 + ar.h * 0.06, {
-      size: as, weight: 700, alpha: a * inA, maxWidth: rw
+      size: val, weight: 700, alpha: a * inA, maxWidth: rw
     });
     var barY = ar.y0 + ar.h * (n ? 0.36 : 0.30);
     var barH = Math.max(14, ar.h * 0.13);
     prsBreakdownBar(rx0, barY, rw, barH, D, a * inA);
     text(n ? '本当 約' + Math.round(m.TP) + '人' : '本当の陽性 約' + Math.round(m.TP) + '人', rx0, barY - as * 1.05, {
-      size: as, align: 'left', color: PRS_RED, weight: 700, alpha: a * inA, maxWidth: rw * (n ? 0.47 : 0.58)
+      size: prsNote(), align: 'left', color: PRS_RED, weight: 700, alpha: a * inA, maxWidth: rw * (n ? 0.47 : 0.58)
     });
     text(n ? '間違い 約' + Math.round(m.FP) + '人' : '間違い陽性 約' + Math.round(m.FP) + '人', rx0 + rw, barY - as * 1.05, {
-      size: as, align: 'right', color: PRS_ORANGE, weight: 700, alpha: a * inA, maxWidth: rw * (n ? 0.47 : 0.58)
+      size: prsNote(), align: 'right', color: PRS_ORANGE, weight: 700, alpha: a * inA, maxWidth: rw * (n ? 0.47 : 0.58)
     });
     text('陽性 → 本当に病気：' + ppvPct + '%', rcx, ar.y0 + ar.h * 0.66, {
-      size: Math.max(val, prsTitle() * 0.9), weight: 700,
+      size: prsTitle(), weight: 700,
       color: m.ppv >= 0.5 ? PRS_GREEN : PRS_RED, alpha: a * inA, maxWidth: rw * 1.02
     });
     var note = m.ppv >= 0.5 ? '半数を超えた！珍しさのワナから解放' : 'まだ埋もれている…もっと増やしてみよう';
     text(note, rcx, ar.y0 + ar.h * 0.85, {
-      size: as, alpha: a * inA * 0.95, maxWidth: rw
+      size: prsNote(), alpha: a * inA * 0.95, maxWidth: rw
     });
-    text('赤＝本当の陽性　オレンジ＝間違い陽性　薄青＝陰性', ar.x0 + gridW / 2, ar.y1 - as * 0.7, {
-      size: as, alpha: a * inA * 0.8, maxWidth: gridW * 1.15
+    text('赤＝本当の陽性　オレンジ＝間違い陽性　薄青＝陰性', ar.x0 + gridW / 2, ar.y1 - as * 0.8, {
+      size: prsNote(), alpha: a * inA * 0.8, maxWidth: gridW * 1.18
     });
   }
 
@@ -1202,7 +1224,7 @@
     var bandH = Math.max(24, ar.h * (n ? 0.25 : 0.22));
     var bandY = ar.y1 - bandH;
     var stageBot = bandY - ar.h * 0.04;
-    var gaugeTop = ar.y0 + as * 3.4;
+    var gaugeTop = ar.y0 + as * 3.6;
     var pctY = stageBot - as * 0.9;
     var gaugeY1 = pctY - as * 1.1;
     var gaugeH = Math.max(10, gaugeY1 - gaugeTop);
@@ -1215,8 +1237,8 @@
       if (al <= 0.01) continue;
       var x = ar.x0 + i * (cw + arrowGap);
       var cx = x + cw / 2;
-      text(st.label, cx, ar.y0 + as * 0.9, { size: as, weight: 700, alpha: al, maxWidth: cw * 0.96 });
-      text(st.sub, cx, ar.y0 + as * 2.3, { size: as, alpha: al * 0.8, maxWidth: cw * 0.96 });
+      text(st.label, cx, ar.y0 + as * 0.95, { size: val, weight: 700, alpha: al, maxWidth: cw * 0.96 });
+      text(st.sub, cx, ar.y0 + as * 2.35, { size: prsNote(), alpha: al * 0.8, maxWidth: cw * 0.96 });
       /* ゲージ（縦バー：%に素直な比例。1%だけ下限の高さで見えるようにする） */
       var frac = st.pct / 100;
       var bh = Math.max(3, gaugeH * frac);
@@ -1225,7 +1247,7 @@
       prsRoundBox(bx, gaugeTop, bw2, gaugeH, 'rgba(34,34,34,.07)', 'rgba(34,34,34,.3)', al, 1);
       if (bh > 1.5) prsBar(bx + 2, gaugeY1 - bh, bw2 - 4, bh - 2, st.col, al);
       text(st.pct + '%', cx, pctY, {
-        size: Math.max(val, prsTitle() * 0.85), weight: 700, color: st.col, alpha: al, maxWidth: cw * 0.96
+        size: prsTitle(), weight: 700, color: st.col, alpha: al, maxWidth: cw * 0.96
       });
       if (i < 2) {
         var ax0 = x + cw + arrowGap * 0.15;
@@ -1236,10 +1258,10 @@
     if (bandA > 0.01) {
       prsRoundBox(ar.x0, bandY, ar.w, bandH, '#FBF9F2', 'rgba(34,34,34,.3)', a * bandA, 1.2 * fx());
       text('新しい証拠が来るたびに確率をアップデート（ベイズの考え方）', (ar.x0 + ar.x1) / 2, bandY + bandH * 0.34, {
-        size: Math.max(as, val * 0.85), weight: 700, alpha: a * bandA, maxWidth: ar.w * 0.96
+        size: val, weight: 700, alpha: a * bandA, maxWidth: ar.w * 0.96
       });
       text('医療・迷惑メール判定・AI診断にも使われています', (ar.x0 + ar.x1) / 2, bandY + bandH * 0.70, {
-        size: as, alpha: a * bandA * 0.9, maxWidth: ar.w * 0.96
+        size: prsNote(), alpha: a * bandA * 0.9, maxWidth: ar.w * 0.96
       });
     }
   }
@@ -1262,7 +1284,7 @@
     var rows = n ? 2 : 1;
     var gapX = ar.w * 0.018, gapY = rows > 1 ? ar.h * 0.05 : 0;
     var cw = (ar.w - gapX * (cols - 1)) / cols;
-    var ch = (ar.h * 0.76 - gapY * (rows - 1)) / rows;
+    var ch = (ar.h * 0.80 - gapY * (rows - 1)) / rows;
     var i;
     for (i = 0; i < 4; i++) {
       var al = a * prsCue(p, 0.05 + i * 0.13, 0.20 + i * 0.13);
@@ -1288,13 +1310,14 @@
         ctx.stroke();
         ctx.restore();
       } else if (cards[i].kind === 1) {
-        /* 小さな樹形図：1 → 2 → 3（全体幅 ±gs*1.3 以内） */
+        /* 小さな樹形図：純粋な木構造 1 → 2 → 4（合流なし） */
         var tN = [
           [cx - gs * 0.95, gy],
           [cx, gy - gs * 0.55], [cx, gy + gs * 0.55],
-          [cx + gs * 0.95, gy - gs * 0.85], [cx + gs * 1.0, gy], [cx + gs * 0.95, gy + gs * 0.85]
+          [cx + gs * 0.95, gy - gs * 1.05], [cx + gs * 0.95, gy - gs * 0.35],
+          [cx + gs * 0.95, gy + gs * 0.35], [cx + gs * 0.95, gy + gs * 1.05]
         ];
-        var tE = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 4], [2, 5]];
+        var tE = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6]];
         ctx.save();
         ctx.globalAlpha = al * 0.85;
         ctx.strokeStyle = PRS_GREEN;
@@ -1326,21 +1349,21 @@
         /* スマホ横並びカード：右にタイトル＋2行要約（カード幅内に収める） */
         var tx = x + cw * 0.29;
         text(cards[i].t, tx, y + ch * 0.32, {
-          size: as, weight: 700, color: cards[i].col, alpha: al, align: 'left', maxWidth: cw * 0.67
+          size: val, weight: 700, color: cards[i].col, alpha: al, align: 'left', maxWidth: cw * 0.67
         });
-        prsLines(cards[i].s, tx, y + ch * 0.56, as * 0.9, 'left', al * 0.92, C.ink, 600, cw * 0.67);
+        prsLines(cards[i].s, tx, y + ch * 0.56, as, 'left', al * 0.92, C.ink, 600, cw * 0.67);
       } else {
         text(cards[i].t, cx, y + ch * 0.56, {
-          size: Math.max(as, val * 0.82), weight: 700, color: cards[i].col, alpha: al, maxWidth: cw * 0.92
+          size: val, weight: 700, color: cards[i].col, alpha: al, maxWidth: cw * 0.92
         });
-        prsLines(cards[i].s, cx, y + ch * 0.68, as * 0.92, 'center', al * 0.92, C.ink, 600, cw * 0.92);
+        prsLines(cards[i].s, cx, y + ch * 0.68, as, 'center', al * 0.92, C.ink, 600, cw * 0.92);
       }
     }
     var msgA = prsCue(p, 0.58, 0.78);
     if (msgA > 0.01) {
       var my = ar.y0 + ar.h * 0.87;
       text('確率は未来を当てる魔法ではない ―― だまされず、冷静に選ぶためのレンズ', (ar.x0 + ar.x1) / 2, my, {
-        size: Math.max(as, val * 0.88), weight: 700, alpha: a * msgA, maxWidth: ar.w * 0.96
+        size: val, weight: 700, alpha: a * msgA, maxWidth: ar.w * 0.96
       });
     }
   }

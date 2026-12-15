@@ -934,9 +934,10 @@
       var atx = px2 + Math.cos(theta) * pr, aty = py2 - Math.sin(theta) * pr;
       lineWithArrow(px2, py2, atx, aty, C.verm, Math.max(1.9, 2.4 * fx()), a);
       csDot(atx, aty, Math.max(2.6, 3.2 * fx()), C.verm, a);
-      var midY2 = py2 + pr * 1.25 + as * 1.7;
+      /* 下段カードの「× 同じ複素数」と重ならないよう、円の上側へ置く */
+      var midY2 = py2 - pr * 1.25 - as * 1.0;
       text('1歩ごとに回る矢印', px2, midY2, {
-        size: note, color: C.indigo, alpha: a, maxWidth: Math.max(90, pr * 2.6)
+        size: note, color: C.indigo, alpha: a, maxWidth: Math.max(160, pr * 2.6)
       });
       /* 下段：流れカード */
       var cardY = narrow ? H * 0.72 : H * 0.64;
@@ -1007,13 +1008,14 @@
       csSeg(csSpiralPts(1.2, 45, 4, 1.62).map(function (z) { return [PC.X(z[0]), PC.Y(z[1])]; }),
         C.verm, a * 0.9, Math.max(1.5, 1.9 * fx()), 2082);
       if (!narrow) {
+        /* 注記欄を広げ、軸サイズのまま横圧縮せずに収める */
         text('安全ゾーン：揺れが縮む', PC.X(0), PC.Y(0.52), {
           size: as, weight: 700, color: CS_GREEN, alpha: a,
-          maxWidth: PC.s * 1.7
+          maxWidth: PC.s * 2.6
         });
         text('危険ゾーン：揺れが暴走！', PC.X(PC.xmax) - as * 0.4, PC.Y(PC.ymax) + as * 1.2, {
           size: as, weight: 700, color: C.verm, align: 'right', alpha: a,
-          maxWidth: PC.s * 2.2
+          maxWidth: PC.s * 2.6
         });
         text('長さ ＝ 1 の円', PC.X(0), PC.Y(-1) + as * 1.8, {
           size: val, weight: 700, color: CS_GREEN, alpha: a,
@@ -1044,7 +1046,8 @@
       var mi;
       for (mi = 0; mi < 2; mi++) {
         var mb = minis[mi].box, mm = minis[mi];
-        text(mm.lab, mb.x + mb.w / 2, mb.y - as * 0.9, {
+        /* 虚軸ラベル「虚」と重ならないよう、長さラベルをミニ図の上へ分離する */
+        text(mm.lab, mb.x + mb.w / 2, mb.y - as * 2.2, {
           size: val, weight: 700, color: mm.color, alpha: a, maxWidth: mb.w * 0.95
         });
         var spH = mb.h * (narrow ? 0.52 : 0.58);

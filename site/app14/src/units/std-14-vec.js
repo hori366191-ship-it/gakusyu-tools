@@ -251,12 +251,13 @@
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       var yy = y + i * gap;
+      /* 値側の欄を広げ、「＋0.95 → 明るい」などを横圧縮せずに収める */
       text(it.label, x, yy, {
-        size: as, align: 'left', color: C.light, alpha: alpha, maxWidth: w * 0.60
+        size: as, align: 'left', color: C.light, alpha: alpha, maxWidth: w * 0.40
       });
       text(it.value, x + w, yy, {
         size: ns, align: 'right', color: it.color || C.ink, weight: 700,
-        alpha: alpha, maxWidth: w * 0.40
+        alpha: alpha, maxWidth: w * 0.60
       });
     }
     return y + items.length * gap;
@@ -347,12 +348,18 @@
     var gs = Math.min(w, h) * 0.20;
     vcsCardGlyph(kind, x + w * 0.17, y + h * 0.46, gs, alpha);
     var tsz = titleSize || Math.max(13, Math.min(vcsTS(), w * 0.17));
-    text(title, x + w * 0.31, y + h * 0.34, {
-      size: tsz, weight: 700, align: 'left', alpha: alpha, maxWidth: w * 0.64
+    text(title, x + w * 0.29, y + h * 0.32, {
+      size: tsz, weight: 700, align: 'left', alpha: alpha, maxWidth: w * 0.68
     });
-    text(sub, x + w * 0.31, y + h * 0.66, {
-      size: vcsAs(), align: 'left', alpha: alpha * 0.9, color: C.light, maxWidth: w * 0.64
-    });
+    /* 補足文は配列なら複数行で描く（1行に押し込んで横圧縮しない） */
+    var subLines = Array.isArray(sub) ? sub : [sub];
+    var subSize = vcsAs();
+    var subY = subLines.length > 1 ? y + h * 0.56 : y + h * 0.66;
+    for (var si = 0; si < subLines.length; si++) {
+      text(subLines[si], x + w * 0.29, subY + si * subSize * 1.45, {
+        size: subSize, align: 'left', alpha: alpha * 0.9, color: C.light, maxWidth: w * 0.68
+      });
+    }
   }
 
   /* カードのアイコン（0:分解 1:光 2:ことば） */
@@ -1168,7 +1175,7 @@
     if (A.narrow) {
       vcsStats(vals, W * 0.08, top + (A.bot - top) * 0.82, W * 0.84, a * rVal, 2.1);
     } else {
-      vcsStats(vals, W * 0.66, cy - hh * 0.6, W * 0.27, a * rVal, 2.2);
+      vcsStats(vals, W * 0.64, cy - hh * 0.6, W * 0.30, a * rVal, 2.2);
     }
 
     vcsCaption(['内積が＋1に近いほど明るく、0や−なら影'], a * vcsCue(p, 0.72, 0.95));
@@ -1409,7 +1416,7 @@
           }
           text(A.narrow ? pets[i].st : pets[i].tag,
             tagX, tagY, {
-              size: as * 0.95, color: C.light, alpha: a * rTag * 0.85,
+              size: as, color: C.light, alpha: a * rTag * 0.85,
               align: tagAlign, maxWidth: A.narrow ? W * 0.44 : W * 0.36
             });
         }
@@ -1450,7 +1457,7 @@
           }
           text(A.narrow ? devs[i].st : devs[i].tag,
             devTagX, devTagY, {
-              size: as * 0.95, color: C.light, alpha: a * rTag * 0.85,
+              size: as, color: C.light, alpha: a * rTag * 0.85,
               align: devTagAlign, maxWidth: A.narrow ? W * 0.44 : W * 0.36
             });
         }
@@ -1621,6 +1628,12 @@
       { t: '内積（向きの近さ）', s: narrow ? '3Dの光と影' : '3Dゲームのリアルな光と影', k: 1 },
       { t: '意味の矢印', s: narrow ? 'おすすめ・AI' : '映画のおすすめ・生成AIの言葉マップ', k: 2 }
     ];
+    /* 広幅カードでは補足文を2行に分けて圧縮ゼロで収める */
+    var cardsWideSub = [
+      ['川渡りの打ち消し・', 'ゲームの跳ね返り'],
+      ['3Dゲームの', 'リアルな光と影'],
+      ['映画のおすすめ・', '生成AIの言葉マップ']
+    ];
     var i;
     if (narrow) {
       /* 狭い画面は1行カードを3段（見出し＋補足を同じ行に並べる） */
@@ -1651,7 +1664,7 @@
       var cw2 = (W * 0.86 - gapX * 2) / 3;
       var ch2 = Math.min(H * 0.30, A.bot - cardTop);
       for (i = 0; i < 3; i++) {
-        vcsCard(W * 0.07 + i * (cw2 + gapX), cardTop, cw2, ch2, cards[i].t, cards[i].s, cards[i].k,
+        vcsCard(W * 0.07 + i * (cw2 + gapX), cardTop, cw2, ch2, cards[i].t, cardsWideSub[i], cards[i].k,
           a * vcsCue(p, 0.16 + i * 0.12, 0.40 + i * 0.12));
       }
     }

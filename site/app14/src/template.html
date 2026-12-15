@@ -1211,6 +1211,8 @@ body.is-unit-select .controls{
   var endAltModeBtn = document.getElementById('endAltMode');
   var topModeSeg = document.getElementById('topModeSeg');
 
+  /* 固定論理座標系：表示サイズが変わっても文字・図形の相対比率を変えない */
+  var LOGICAL_W = 1280, LOGICAL_H = 720;
   var W = 0, H = 0, DPR = 1, paperTex = null;
 
   var carImg = new Image();
@@ -1691,17 +1693,17 @@ body.is-unit-select .controls{
   /* ------------------------------------------------------------------ */
   function fx() { return clamp(W / 1000, 0.8, 1.4); }
   /* ------------------------------------------------------------------ */
-  /* キャンバス文字の共通サイズ（読みやすさ優先）                         */
-  /*   1280 幅（fx=1.17）で 軸11.9 / 注記12.3 / 数値14.3 / 見出し16.4     */
-  /*   狭幅（fx=0.8）で     軸 9.5 / 注記 9.6 / 数値11.0 / 見出し13.0     */
+  /* キャンバス文字の共通サイズ（1280×720 固定基準）                    */
+  /*   軸18 / 注記19 / 数値23 / 見出し27（表示サイズに依存しない）        */
   /*   文字を大きくしたぶんの逃げ（位置・行間・折り返し）は各描画側で行う */
   /* ------------------------------------------------------------------ */
-  function fsAxis() { return Math.max(9.5, 10.2 * fx()); }   /* 軸ラベル・目盛り・単位 */
-  function fsNote() { return Math.max(9.6, 10.5 * fx()); }   /* 注記・小ラベル */
-  function fsValue() { return Math.max(11, 12.2 * fx()); }   /* 主要な数値・式 */
-  function fsTitle() { return Math.max(13, 14 * fx()); }     /* 見出し・結論 */
-  /* 吹き出し専用：小さい画面同士でも伸縮が分かる緩やかな連続スケール */
-  function pillScale() { return clamp(0.9 + W / 2850, 0.9, 1.35); }
+  /* 1280×720 固定基準の共通サイズ（表示サイズに依存せず一定） */
+  function fsAxis() { return 18; }    /* 軸ラベル・目盛り・単位 */
+  function fsNote() { return 19; }    /* 注記・小ラベル */
+  function fsValue() { return 23; }   /* 主要な数値・式 */
+  function fsTitle() { return 27; }   /* 見出し・結論 */
+  /* 吹き出し専用：固定論理座標系では二重拡大を防ぐため常に 1 */
+  function pillScale() { return 1; }
 
   function inkPts(pts, opt) {
     if (!pts || pts.length < 2) return;
@@ -1749,8 +1751,8 @@ body.is-unit-select .controls{
 
   function text(str, x, y, opt) {
     opt = opt || {};
-    var minSz = W >= 900 ? 11 : 9.5;
-    var size = opt.size == null ? 13 : opt.size;
+    var size = opt.size == null ? fsNote() : opt.size;
+    var minSz = 14;   /* 固定論理座標系での共通下限 */
     if (!opt.allowTiny && size < minSz) size = minSz;
     ctx.save();
     ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
@@ -1781,10 +1783,10 @@ body.is-unit-select .controls{
   function pill(lines, x, y, opt) {
     opt = opt || {};
     var u = pillScale();                            /* 吹き出し専用の連続スケール */
-    var size = Math.max(11, (opt.size == null ? 13 : opt.size) * u);
+    var size = Math.max(14, (opt.size == null ? fsNote() : opt.size) * u);
     var weight = opt.weight || 600;
-    var padX = Math.max(5, (opt.padX == null ? 9 : opt.padX) * u);
-    var padY = Math.max(4, (opt.padY == null ? 6 : opt.padY) * u);
+    var padX = Math.max(5, (opt.padX == null ? 12 : opt.padX) * u);
+    var padY = Math.max(4, (opt.padY == null ? 8 : opt.padY) * u);
     var alpha = opt.alpha == null ? 1 : opt.alpha;
     if (alpha <= 0.02) return;
     var color = opt.color || C.ink;
@@ -1924,10 +1926,11 @@ body.is-unit-select .controls{
   /* ------------------------------------------------------------------ */
   function makePaper() {
     var c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(W * DPR));
-    c.height = Math.max(1, Math.round(H * DPR));
+    c.width = Math.max(1, canvas.width);
+    c.height = Math.max(1, canvas.height);
     var g = c.getContext('2d');
-    g.scale(DPR, DPR);
+    /* 物理バッファを論理座標 W × H へ写す（粒子も論理座標で描く） */
+    g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
     var n = Math.round((W * H) / 2400);
     for (var i = 0; i < n; i++) {
       var x = rnd(i * 3.1 + 0.7) * W;
@@ -1943,13 +1946,16 @@ body.is-unit-select .controls{
 
   function measure() {
     var rect = canvas.getBoundingClientRect();
-    var nw = Math.max(1, Math.round(rect.width));
-    var nh = Math.max(1, Math.round(rect.height));
+    /* 表示サイズから高精細な物理バッファ寸法を求め、論理座標は常に固定する */
+    var dispW = Math.max(1, Math.round(rect.width));
+    var dispH = Math.max(1, Math.round(rect.height));
     var ndpr = Math.min(window.devicePixelRatio || 1, 2.4);
-    if (nw === W && nh === H && ndpr === DPR && paperTex) return;
-    W = nw; H = nh; DPR = ndpr;
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
+    var pw = Math.round(dispW * ndpr);
+    var ph = Math.round(dispH * ndpr);
+    if (pw === canvas.width && ph === canvas.height && W === LOGICAL_W && H === LOGICAL_H && paperTex) return;
+    W = LOGICAL_W; H = LOGICAL_H; DPR = ndpr;
+    canvas.width = pw;
+    canvas.height = ph;
     paperTex = makePaper();
     if (typeof cancelXfade === 'function') cancelXfade();
   }
@@ -4588,7 +4594,9 @@ body.is-unit-select .controls{
     var prevCtx = ctx;
     ctx = targetCtx;
     try {
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      /* 物理バッファ寸法から論理座標 W × H への変換を毎回求める */
+      var sx = targetCtx.canvas.width / W, sy = targetCtx.canvas.height / H;
+      ctx.setTransform(sx, 0, 0, sy, 0, 0);
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = C.cream;
       ctx.fillRect(0, 0, W, H);
@@ -4661,7 +4669,8 @@ body.is-unit-select .controls{
       ctx.globalAlpha = aNew;
       ctx.drawImage(xfadeNew, 0, 0);
       ctx.globalAlpha = 1;
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      /* 物理バッファ寸法から論理座標 W × H への変換に戻す */
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     } else {
       renderSceneTo(ctx);
     }
@@ -7329,7 +7338,8 @@ body.is-unit-select .controls{
     var cr = canvas.getBoundingClientRect();
     var sr = stageSlider.getBoundingClientRect();
     if (cr.height < 1 || sr.height < 1) return 0;
-    return Math.max(0, cr.bottom - sr.top) + 6;
+    /* 表示ピクセルでの余白を論理座標へ変換してから上限で抑える */
+    return Math.min(H * 0.28, (Math.max(0, cr.bottom - sr.top) + 6) * (H / Math.max(1, cr.height)));
   }
   function i2SliderReserve() { return sliderReserve(); }
 
@@ -10139,7 +10149,8 @@ body.is-unit-select .controls{
     inkPts(pts, { color: C.ink, width: Math.max(1.7, 2.0 * f), jitter: 0.16, seed: 901, alpha: a });
 
     var rad = clamp(H * (g.narrow ? 0.058 : 0.052), 8.5, 30);
-    var fs = Math.max(9.5, Math.min(12.5, 10.6 * f));
+    /* 固定論理座標系での共通サイズ（軸ラベル相当18px） */
+    var fs = fsAxis();
     var span = (g.x1 - g.x0) * 0.158;
     for (i = 0; i < 6; i++) {
       var item = data.recap[i];
@@ -10172,7 +10183,7 @@ body.is-unit-select .controls{
       s6gIcon(item.draw, p[0], p[1], rad * 0.70, col, a * ia, 0.14);
       /* ラベル（狭幅では lines があれば2行に分ける） */
       var labLines = (g.narrow && item.lines) ? item.lines : [item.label];
-      var lfs = g.narrow ? fs : Math.max(9.5, Math.min(11.5, 11 * f));
+      var lfs = fs;
       var lgap = lfs * 1.18;
       for (var li = 0; li < labLines.length; li++) {
         text(labLines[li], p[0], p[1] + rad + lfs * 0.95 + lgap * li, {
@@ -10194,19 +10205,19 @@ body.is-unit-select .controls{
       var tx = x + w * 0.06 + box + w * 0.05;
       var tw = Math.max(20, w - (tx - x) - w * 0.03);
       text(it.title, tx, y + h * 0.37, {
-        size: 10, align: 'left', color: color, alpha: alpha, maxWidth: tw
+        size: fsNote(), align: 'left', color: color, alpha: alpha, maxWidth: tw
       });
       text(it.sub, tx, y + h * 0.72, {
-        size: 9.4, align: 'left', color: color, alpha: alpha * 0.88, maxWidth: tw
+        size: fsAxis(), align: 'left', color: color, alpha: alpha * 0.88, maxWidth: tw
       });
     } else {
       var box2 = Math.min(w * 0.62, h * 0.42);
       s6gIcon(it.draw, x + w / 2, y + h * 0.29, box2 * 0.5, color, alpha, 0.13);
-      text(it.title, x + w / 2, y + h * 0.62, {
-        size: Math.max(11, 12.2 * f), color: color, alpha: alpha, maxWidth: w * 0.92
+      text(it.title, x + w / 2, y + h * 0.60, {
+        size: fsValue(), color: color, alpha: alpha, maxWidth: w * 0.92
       });
-      text(it.sub, x + w / 2, y + h * 0.83, {
-        size: Math.max(10, 10.4 * f), color: color, alpha: alpha * 0.86, maxWidth: w * 0.92
+      text(it.sub, x + w / 2, y + h * 0.84, {
+        size: fsNote(), color: color, alpha: alpha * 0.86, maxWidth: w * 0.92
       });
     }
   }
@@ -10227,7 +10238,7 @@ body.is-unit-select .controls{
 
     if (!mobile && data.kindsTitle) {
       text(data.kindsTitle, W / 2, H * 0.13, {
-        size: Math.max(11, 12 * f), color: C.ink, alpha: a * 0.62, weight: 700,
+        size: fsTitle(), color: C.ink, alpha: a * 0.62, weight: 700,
         maxWidth: W * 0.92
       });
     }
@@ -10264,7 +10275,8 @@ body.is-unit-select .controls{
     var f = fx();
     var mobile = W < 560;
     var cols = mobile ? 4 : 6, rows = mobile ? 6 : 4;
-    var hfs = Math.max(10, 11 * f);
+    /* 見出しは固定論理座標系での共通サイズ（主要数値相当23px） */
+    var hfs = fsValue();
     var lines = (W < 350 && data.headingLines) ? data.headingLines : [data.heading];
     var hLH = hfs * 1.45;
     var headTop = H * 0.045;
@@ -10308,14 +10320,15 @@ body.is-unit-select .controls{
       if (L.stack) {
         /* 狭幅：アイコンの下にラベル（1列の幅が足りないとき） */
         var boxS = Math.min(L.ch * 0.36, 17);
-        var lszS = 9;
+        /* 共通サイズへ引き上げ、下のラベルとは間隔を空けて重なりを防ぐ */
+        var lszS = fsAxis();
         var icyS = cy + L.ch * 0.37;
         if (lit > 0.02) s6gIcon(it.draw, cx + L.cw / 2, icyS, boxS * 0.5, C.verm, alpha * lit, 0.11);
         if (lit < 0.98) s6gIcon(it.draw, cx + L.cw / 2, icyS, boxS * 0.5, C.ink, alpha * (1 - lit), 0.11);
-        if (lit > 0.02) text(it.label, cx + L.cw / 2, cy + L.ch * 0.76, { size: lszS, color: C.verm, alpha: alpha * lit, maxWidth: L.cw - 2 });
-        if (lit < 0.98) text(it.label, cx + L.cw / 2, cy + L.ch * 0.76, { size: lszS, color: C.ink, alpha: alpha * (1 - lit), maxWidth: L.cw - 2 });
+        /* ラベルは1回だけ描く（強調は色の切替で表し、二重描画による重なりを防ぐ） */
+        text(it.label, cx + L.cw / 2, cy + L.ch * 0.76, { size: lszS, color: lit >= 0.5 ? C.verm : C.ink, alpha: alpha, maxWidth: L.cw - 2 });
       } else if (L.mobile) {
-        var lsz = (W < 350) ? 9 : 10;
+        var lsz = fsAxis();
         var box = Math.min(L.ch * 0.42, L.cw * 0.24, 17);
         ctx.save();
         ctx.font = '600 ' + lsz + 'px ' + FONT;
@@ -10327,16 +10340,17 @@ body.is-unit-select .controls{
         var tx = sx + box + 4;
         if (lit > 0.02) s6gIcon(it.draw, sx + box / 2, icy, box * 0.5, C.verm, alpha * lit, 0.11);
         if (lit < 0.98) s6gIcon(it.draw, sx + box / 2, icy, box * 0.5, C.ink, alpha * (1 - lit), 0.11);
-        if (lit > 0.02) text(it.label, tx, icy + 0.5, { size: lsz, align: 'left', color: C.verm, alpha: alpha * lit, maxWidth: lw + 1 });
-        if (lit < 0.98) text(it.label, tx, icy + 0.5, { size: lsz, align: 'left', color: C.ink, alpha: alpha * (1 - lit), maxWidth: lw + 1 });
+        /* ラベルは1回だけ描く（強調は色の切替で表し、二重描画による重なりを防ぐ） */
+        text(it.label, tx, icy + 0.5, { size: lsz, align: 'left', color: lit >= 0.5 ? C.verm : C.ink, alpha: alpha, maxWidth: lw + 1 });
       } else {
-        var box2 = Math.min(L.cw * 0.56, L.ch * 0.46);
-        var icy2 = cy + L.ch * 0.36;
-        var lsz2 = Math.max(11, 11.6 * f);
+        /* アイコンとラベルの間隔を広げ、ラベル幅はセル内に収めて隣のタイルへの重なりを防ぐ */
+        var box2 = Math.min(L.cw * 0.56, L.ch * 0.42);
+        var icy2 = cy + L.ch * 0.34;
+        var lsz2 = fsAxis();
         if (lit > 0.02) s6gIcon(it.draw, cx + L.cw / 2, icy2, box2 * 0.5, C.verm, alpha * lit, 0.11);
         if (lit < 0.98) s6gIcon(it.draw, cx + L.cw / 2, icy2, box2 * 0.5, C.ink, alpha * (1 - lit), 0.11);
-        if (lit > 0.02) text(it.label, cx + L.cw / 2, cy + L.ch * 0.72, { size: lsz2, color: C.verm, alpha: alpha * lit, maxWidth: L.cw * 0.9 });
-        if (lit < 0.98) text(it.label, cx + L.cw / 2, cy + L.ch * 0.72, { size: lsz2, color: C.ink, alpha: alpha * (1 - lit), maxWidth: L.cw * 0.9 });
+        /* ラベルは1回だけ描く（強調は色の切替で表し、同一位置への二重描画による重なり検出を防ぐ） */
+        text(it.label, cx + L.cw / 2, cy + L.ch * 0.74, { size: lsz2, color: lit >= 0.5 ? C.verm : C.ink, alpha: alpha, maxWidth: L.cw * 0.9 });
       }
     }
   }
@@ -14397,14 +14411,16 @@ body.is-unit-select .controls{
   }
   function worldFromPointer(ev) {
     var rect = canvas.getBoundingClientRect();
-    var px = ev.clientX - rect.left;
+    /* 表示座標を論理座標 W × H へ変換する */
+    var px = (ev.clientX - rect.left) * (W / Math.max(1, rect.width));
     var ppm = pBase() * S.zoom;
     return S.cx + (px - W / 2) / ppm;
   }
   /* グラフ矩形内のポインタ位置 → 値段（30〜100円にクランプ。点の近くでなくても可） */
   function priceFromPointer(ev) {
     var rect = canvas.getBoundingClientRect();
-    var px = ev.clientX - rect.left;
+    /* 表示座標を論理座標 W × H へ変換する */
+    var px = (ev.clientX - rect.left) * (W / Math.max(1, rect.width));
     var r = s4Rect();
     var bx = clamp(px, r.x0, r.x1);
     var v = S4_AX_XMIN + (bx - r.x0) / ((r.x1 - r.x0) || 1) * (S4_AX_XMAX - S4_AX_XMIN);
@@ -14423,7 +14439,8 @@ body.is-unit-select .controls{
   /* 積分 Scene 4：グラフ矩形内のポインタ位置 → 境界の点数（20〜80点） */
   function boundaryFromPointer(ev) {
     var rect = canvas.getBoundingClientRect();
-    var px = ev.clientX - rect.left;
+    /* 表示座標を論理座標 W × H へ変換する */
+    var px = (ev.clientX - rect.left) * (W / Math.max(1, rect.width));
     var g = i4Geo().g;
     var bx = clamp(px, g.x0, g.x1);
     var v = I4_XMIN + (bx - g.x0) / ((g.x1 - g.x0) || 1) * (I4_XMAX - I4_XMIN);

@@ -1087,7 +1087,8 @@
     var narrow = csNarrow();
     var hb = csHeading('焦点を彼方へ引っ張ると ＝ 放物線', a * 0.95, H * 0.055);
     var y0 = Math.max(hb + H * 0.04, H * 0.20);
-    var y1 = H * (narrow ? 0.785 : 0.87);
+    /* 図の下ラベルと下部キャプションが重ならないよう図の下端を上げる */
+    var y1 = H * (narrow ? 0.785 : 0.835);
     var cy = (y0 + y1) * 0.5;
     var f = fx();
     var vx = W * (narrow ? 0.16 : 0.15);

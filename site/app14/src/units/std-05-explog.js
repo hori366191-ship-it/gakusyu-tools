@@ -381,14 +381,19 @@
     var narrow = esNarrow();
     var headEnd = esHeading('お金の複利も同じ雪だるま式', a);
     esTopStrip(['元本 100万円・年利 7%・30年'], a * esCue(p, 0.02, 0.12), headEnd + H * 0.01);
-    var by = Math.max(headEnd + H * 0.13, H * 0.30);
+    /* 縦軸単位「万円」を最上目盛り 800 の上に置くため、上部余白を確保する */
+    var by = Math.max(headEnd + H * 0.13, H * 0.30) + esAs() * 1.1;
     var bh = H * (narrow ? 0.38 : 0.46);
     var bx = esX0() + W * 0.04;
     var bw = (esX1() - esX0()) - W * 0.04;
     var P = esBox(0, ES_YEARS, 0, 820, bx, by, bw, bh);
     var yMax = ES_YEARS * esCue(p, 0.05, 0.85);
     var i;
-    esAxes(P, a, '経過年数', '万円');
+    esAxes(P, a, '経過年数', null);
+    /* 単位ラベルは目盛りより上に分離して描く */
+    text('万円', P.x0 - esAs() * 0.8, P.y0 - esAs() * 1.05, {
+      size: esAs(), align: 'right', color: C.light, alpha: a * 0.8, maxWidth: P.w * 0.4
+    });
     for (i = 0; i <= 4; i++) {
       var v = i * 200;
       text(esNum(v), P.x0 - esAs() * 0.8, P.Y(v), {

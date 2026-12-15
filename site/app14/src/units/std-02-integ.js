@@ -239,7 +239,8 @@
       }
     }
     if (opt.xUnit) {
-      text(opt.xUnit, W * 0.5, g.yB + as * 3.5, {
+      /* 軸単位はグラフ中央に置く（画面中央固定だと左右2グラフの「時間」が重なる） */
+      text(opt.xUnit, (g.x0 + g.x1) / 2, g.yB + as * 3.5, {
         size: as, alpha: alpha * 0.8, color: C.light, maxWidth: W * 0.45
       });
     }
@@ -360,7 +361,8 @@
       text('40 × 2 = 80km', (L.x0 + L.x1) / 2, L.yT - H * 0.045, {
         size: vs, weight: 700, alpha: aL, maxWidth: (L.x1 - L.x0) * 0.95
       });
-      text('かんたん！', (L.x0 + L.x1) / 2, L.yB + as * 3.0, {
+      /* 軸単位「時間」（軸下 as*3.5）の下に置き、縦間隔を確保する */
+      text('かんたん！', (L.x0 + L.x1) / 2, L.yB + as * 5.3, {
         size: as, weight: 700, color: C.indigo, alpha: aL, maxWidth: (L.x1 - L.x0) * 0.9
       });
       is1Car((L.x0 + L.x1) / 2, L.yT - H * 0.095, W * (nw ? 0.16 : 0.10), aL * 0.95);
@@ -446,6 +448,8 @@
   function is1Strips(alpha) {
     var p = S.is1P;
     var g = is1Geo();
+    /* 軸単位「時間（秒）」を上げるため、このステップのグラフ下端を少し持ち上げる */
+    g.yB -= H * 0.025;
     var nw = isNarrow();
     var n = p < 0.30 ? 4 : (p < 0.52 ? 8 : (p < 0.74 ? 16 : 64));
     isHead(nw ? ['変わる速さは、細い短冊に', '刻んで全部足す'] : ['変わる速さは、細い短冊に刻んで全部足す'], alpha);
@@ -464,7 +468,8 @@
     /* 隅のミニ図解：微分と積分は逆向き */
     var ma = alpha * isCue(p, 0.18, 0.45);
     if (ma > 0.02) {
-      var yA = H * (nw ? 0.795 : 0.80);
+      /* ミニ図解を下げ、軸単位「時間（秒）」と「微分」「積分」ラベルを分離する */
+      var yA = H * (nw ? 0.835 : 0.845);
       var yB2 = yA + fsNote() * 2.0;
       var cx1 = W * (nw ? 0.30 : 0.28);
       var cx2 = W * (nw ? 0.70 : 0.72);

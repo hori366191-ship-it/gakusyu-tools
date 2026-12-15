@@ -1041,12 +1041,13 @@
     /* 基準線 1（初項の高さが不動であることの目安） */
     sqsPoly([[P.X(0), P.Y(1)], [P.X(8), P.Y(1)]], 'rgba(43,91,132,0.35)', 1.2, a * 0.9, 502, [5, 4]);
     if (a > 0.01) {
+      /* 基準線ラベルは線の下に置き、初項の値ラベル「1.0」と分離する */
       if (narrow) {
-        text('基準 1', P.X(0) - 4, P.Y(1), {
+        text('基準 1', P.X(0) - 4, P.Y(1) + as * 1.15, {
           size: as, alpha: a * 0.9, color: C.indigo, align: 'right', maxWidth: gx0 - 6
         });
       } else {
-        text('基準 1', P.X(0) + as * 0.6, P.Y(1) - as * 0.95, {
+        text('基準 1', P.X(0) + as * 0.6, P.Y(1) + as * 1.15, {
           size: as, alpha: a * 0.9, color: C.indigo, align: 'left', maxWidth: W * 0.18
         });
       }

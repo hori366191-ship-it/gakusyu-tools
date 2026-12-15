@@ -190,9 +190,10 @@
     ctx.stroke();
     ctx.restore();
     if (label) {
+      /* 瓶ラベルも軸サイズに統一し、横圧縮しないよう最大幅を広く確保する */
       text(label, cx, by + bh * 0.56, {
-        size: Math.min(npsAs(), Math.max(9.5, w * 0.26)),
-        color: C.ink, weight: 700, alpha: a, maxWidth: w - 4
+        size: npsAs(),
+        color: C.ink, weight: 700, alpha: a, maxWidth: Math.max(w - 4, npsAs() * 3.6)
       });
     }
   }
@@ -512,9 +513,9 @@
       var bxBonus = gx0 + 2.0 * scale;
       var bwBonus = 0.25 * scale * pBonus;
       npsRoundBar(bxBonus, ys[2], bwBonus, barH, 5, 'rgba(217,78,65,.34)', C.verm, a);
+      /* ボーナス欄の値も軸サイズに統一する（欄幅に収まるよう最大幅を確保済み） */
       text('+0.25', bxBonus + bwBonus / 2, ys[2] + barH / 2, {
-        size: narrow ? Math.max(8.5, as * 0.78) : Math.max(9.5, as * 0.92),
-        allowTiny: narrow,
+        size: as,
         color: C.verm, weight: 700, alpha: a * pBonus,
         maxWidth: Math.max(narrow ? 18 : 22, bwBonus + 14)
       });
@@ -765,13 +766,13 @@
         /* 上：小さな線画アイコン（中央揃え） */
         npsCardGlyph(i, nCx + nCardW / 2, nCy + nCardH * 0.30,
           Math.min(nCardW, nCardH) * 0.18, nA);
-        /* 中：タイトル */
+        /* 中：タイトル（軸サイズに統一） */
         text(titles[i], nCx + nCardW / 2, nCy + nCardH * 0.62, {
-          size: 11, weight: 700, alpha: nA, maxWidth: nCardW - 8
+          size: as, weight: 700, alpha: nA, maxWidth: nCardW - 8
         });
-        /* 下：サブ */
+        /* 下：サブ（軸サイズに統一） */
         text(subs[i], nCx + nCardW / 2, nCy + nCardH * 0.84, {
-          size: 9.5, alpha: nA * 0.9, color: C.light, maxWidth: nCardW - 8
+          size: as, alpha: nA * 0.9, color: C.light, maxWidth: nCardW - 8
         });
       }
     } else {
@@ -1133,7 +1134,7 @@
       });
       npsDot(xOf(1), yOf(y1), Math.max(2.2, 2.9 * f), col, tA);
       text('x=1', xOf(1) + 3, yOf(y1) - 6, {
-        size: npsAs() * 0.95, align: 'left', color: col, weight: 700,
+        size: npsAs(), align: 'left', color: col, weight: 700,
         alpha: tA * 0.9, maxWidth: w * 0.4
       });
     }
