@@ -10,7 +10,7 @@
  *   各ステップ p=0.90 で fillText 描画 > 0 を確認
  * - 重要同期ポイントの fillText 自動アサート（発話前 非表示 → 発話後 表示）
  * - 拡大表示ボタン初期アイコン（エピソード選択直後・全画面押下前）の描画確認
- * - スマホ 390x844 タッチ HUD の 1 タップ目非一時停止・HUD 表示・再生ボタン・背景タップ閉じ確認
+ * - スマホ 390x844 タッチ HUD の 1 タップ目非一時停止・HUD 表示・再生ボタン・HUD 表示中の左右ダブルタップ ±5 秒・ボタン外タップ閉じ確認
  * - 絵付き脚本モード（PC 1280x800 / モバイル 390x844）の DOM・画像描画・はみ出し・エラー・動画復帰確認
  * - 代表フレームの Canvas PNG（1280x720）とスクリーンショットを
  *   C:/Users/hori3/AppData/Local/Temp/opencode/app16-frames/ へ保存
@@ -108,6 +108,18 @@ async function currentPlayState(page) {
       rect: r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null,
       innerW: window.innerWidth,
       scrollW: document.documentElement.scrollWidth
+    };
+  });
+}
+
+async function readPlayPos(page) {
+  return page.evaluate(() => {
+    const sl = document.getElementById('seekRange');
+    const fb = document.getElementById('stageSkipFb');
+    return {
+      pos: sl ? parseFloat(sl.value) : NaN,
+      skipFb: !!(fb && fb.classList.contains('is-show')),
+      skipFbText: fb ? fb.textContent : ''
     };
   });
 }
@@ -339,14 +351,14 @@ async function checkMobileHud(browser, baseUrl, errors) {
     ok('Mobile HUD: #stageCenterPlay switches to paused');
   }
 
-  /* HUD 背景タップで閉じる */
-  const bgX = st0.rect.left + 14;
-  const bgY = st0.rect.top + 14;
+  /* HUD 表示中にボタン外（中央上部余白）1 タップで閉じる */
+  const bgX = st0.rect.left + st0.rect.width * 0.5;
+  const bgY = st0.rect.top + st0.rect.height * 0.16;
   await page.touchscreen.tap(bgX, bgY);
-  await sleep(100);
+  await sleep(120);
   const st3 = await currentPlayState(page);
-  if (st3.hudShown) fail('Mobile HUD: background tap did not close HUD');
-  else ok('Mobile HUD: background tap closes HUD');
+  if (st3.hudShown) fail('Mobile HUD: outside-button tap did not close HUD');
+  else ok('Mobile HUD: outside-button tap closes HUD');
 
   /* 再生状態に戻してから、左端 1 タップ目 */
   const stagePlayCenter = await page.evaluate(() => {
@@ -375,8 +387,88 @@ async function checkMobileHud(browser, baseUrl, errors) {
   if (!st5.hudShown) fail('Mobile HUD: left-edge first tap did not show HUD');
   else ok('Mobile HUD: left-edge first tap shows HUD');
 
+  /* HUD 表示中の右側ダブルタップ → +5 秒 */
+  const rx = st5.rect.left + st5.rect.width * 0.84;
+  const ry = st5.rect.top + st5.rect.height * 0.5;
+  const posR0 = await readPlayPos(page);
+  await page.touchscreen.tap(rx, ry);
+  await sleep(90);
+  await page.touchscreen.tap(rx, ry);
+  await sleep(70);
+  const posR1 = await readPlayPos(page);
+  const stR = await currentPlayState(page);
+  const dR = posR1.pos - posR0.pos;
+  if (!(dR >= 4.0 && dR <= 6.5)) {
+    fail('Mobile HUD: right double-tap while HUD shown did not skip +5s (delta ' + dR.toFixed(2) + 's)');
+  } else {
+    ok('Mobile HUD: right double-tap while HUD shown skips +5s (delta +' + dR.toFixed(2) + 's)');
+  }
+  if (!posR1.skipFb || posR1.skipFbText.indexOf('+5') < 0) {
+    fail('Mobile HUD: right double-tap skip feedback missing (' + JSON.stringify(posR1) + ')');
+  } else {
+    ok('Mobile HUD: right double-tap shows skip feedback (' + posR1.skipFbText + ')');
+  }
+  if (stR.playPressed !== 'true' || stR.centerPlayLabel !== '一時停止') {
+    fail('Mobile HUD: right double-tap changed playback state (' + stR.centerPlayLabel + '/' + stR.playPressed + ')');
+  }
+  if (!stR.hudShown) fail('Mobile HUD: right double-tap unexpectedly closed HUD');
+  else ok('Mobile HUD: HUD stays shown after right double-tap');
+
   await page.screenshot({ path: path.join(FRAME_DIR, 'player-mobile-hud.png') });
   ok('saved player-mobile-hud.png');
+
+  /* HUD 表示中の左側ダブルタップ → -5 秒 */
+  const lx2 = stR.rect.left + stR.rect.width * 0.16;
+  const ly2 = stR.rect.top + stR.rect.height * 0.5;
+  const posL0 = await readPlayPos(page);
+  await page.touchscreen.tap(lx2, ly2);
+  await sleep(90);
+  await page.touchscreen.tap(lx2, ly2);
+  await sleep(70);
+  const posL1 = await readPlayPos(page);
+  const stL = await currentPlayState(page);
+  const dL = posL1.pos - posL0.pos;
+  if (!(dL <= -4.0 && dL >= -6.5)) {
+    fail('Mobile HUD: left double-tap while HUD shown did not skip -5s (delta ' + dL.toFixed(2) + 's)');
+  } else {
+    ok('Mobile HUD: left double-tap while HUD shown skips -5s (delta ' + dL.toFixed(2) + 's)');
+  }
+  if (!posL1.skipFb || posL1.skipFbText.indexOf('-5') < 0) {
+    fail('Mobile HUD: left double-tap skip feedback missing (' + JSON.stringify(posL1) + ')');
+  } else {
+    ok('Mobile HUD: left double-tap shows skip feedback (' + posL1.skipFbText + ')');
+  }
+  if (stL.playPressed !== 'true' || stL.centerPlayLabel !== '一時停止') {
+    fail('Mobile HUD: left double-tap changed playback state (' + stL.centerPlayLabel + '/' + stL.playPressed + ')');
+  }
+  if (!stL.hudShown) fail('Mobile HUD: left double-tap unexpectedly closed HUD');
+  else ok('Mobile HUD: HUD stays shown after left double-tap');
+
+  /* HUD 表示中に #stageCenterPlay タップ → 一時停止 */
+  await sleep(300);
+  const playCenter2 = await page.evaluate(() => {
+    const b = document.getElementById('stageCenterPlay');
+    const r = b.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.touchscreen.tap(playCenter2.x, playCenter2.y);
+  await sleep(120);
+  const st6 = await currentPlayState(page);
+  if (st6.centerPlayLabel !== '再生' || st6.playPressed !== 'false') {
+    fail('Mobile HUD: #stageCenterPlay while HUD shown did not pause (' + st6.centerPlayLabel + '/' + st6.playPressed + ')');
+  } else {
+    ok('Mobile HUD: #stageCenterPlay while HUD shown pauses');
+  }
+  if (!st6.hudShown) fail('Mobile HUD: HUD closed on #stageCenterPlay tap');
+
+  /* HUD 表示中にボタン外（中央上部余白）タップ → 閉じる */
+  const closeX = st6.rect.left + st6.rect.width * 0.5;
+  const closeY = st6.rect.top + st6.rect.height * 0.16;
+  await page.touchscreen.tap(closeX, closeY);
+  await sleep(120);
+  const st7 = await currentPlayState(page);
+  if (st7.hudShown) fail('Mobile HUD: outside-button tap did not close HUD while shown');
+  else ok('Mobile HUD: outside-button tap closes HUD while shown');
   await page.close();
 }
 

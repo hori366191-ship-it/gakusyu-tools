@@ -894,9 +894,115 @@ body.is-unit-select .controls{
   body.is-unit-select .unit-cards,
   body.is-unit-select .unit-cards.is-many{grid-template-columns:repeat(5, minmax(0, 1fr))}
 }
+
+/* ---- 起動時の旧UIフラッシュ防止：完成グリッドを組み終えるまでカードを隠す ---- */
+body.is-booting #start .overlay__card{opacity:0; visibility:hidden}
+
+/* ---- ヘッダーの「脚本で読む／動画で見る」ボタン ---- */
+#scriptToggleBtn{
+  font:inherit; font-size:12.5px; color:var(--ink); background:var(--paper);
+  border:1px solid var(--hair); border-radius:9px; padding:7px 11px; cursor:pointer;
+  white-space:nowrap; transition:background .18s, border-color .18s, color .18s;
+}
+#scriptToggleBtn:hover{background:#F5F2E7}
+#scriptToggleBtn:focus-visible{outline:2px solid var(--indigo); outline-offset:2px}
+#scriptToggleBtn[aria-pressed="true"]{
+  background:rgba(217,78,65,.10); border-color:rgba(217,78,65,.42); color:var(--verm);
+}
+
+/* ---- 絵付き脚本モード（縦スクロールの解説ブログ風） ---- */
+.script-view{display:none}
+body.is-script-view .script-view{display:block}
+body.is-script-view .stage-wrap,
+body.is-script-view #seekRow,
+body.is-script-view .controls,
+body.is-script-view #prompt,
+body.is-script-view #mathMemo{display:none !important}
+.script-view{
+  width:100%; max-width:800px; margin:0 auto; padding:4px 0 72px;
+  color:var(--ink); text-align:left;
+}
+.script-toc{
+  display:flex; flex-wrap:wrap; gap:7px; align-items:center;
+  padding:10px 12px; margin:0 0 20px;
+  background:var(--paper); border:1px solid var(--hair); border-radius:12px;
+}
+.script-toc a{
+  display:inline-flex; align-items:center; padding:6px 10px; border-radius:8px;
+  background:#FBF9F2; border:1px solid var(--hair); color:var(--ink);
+  font-size:12.5px; font-weight:700; line-height:1.25; text-decoration:none;
+  transition:background .15s, border-color .15s, color .15s;
+}
+.script-toc a:hover{background:rgba(217,78,65,.07); border-color:rgba(217,78,65,.42); color:var(--verm)}
+.script-toc a:focus-visible{outline:2px solid var(--indigo); outline-offset:2px}
+.script-toc a.is-toc-glossary{color:var(--indigo); border-color:rgba(43,91,132,.30); background:#FBF9F2}
+.script-scene{margin:0 0 32px; scroll-margin-top:14px}
+.script-scene__title{
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px;
+  margin:0 0 14px; padding:0 0 9px; border-bottom:1px solid var(--hair);
+  font-size:clamp(17px,2.2vw,21px); line-height:1.45; font-weight:700; color:var(--ink);
+}
+.script-scene__no{flex:0 0 auto; color:var(--verm); font-size:12px; letter-spacing:.14em; font-weight:700}
+.script-scene__ttl{min-width:0}
+.script-step{
+  margin:0 0 24px; padding:16px 18px 18px; scroll-margin-top:14px;
+  background:rgba(251,249,242,.74); border:1px solid var(--hair); border-radius:14px;
+}
+.script-step.is-current{
+  border-color:rgba(217,78,65,.42);
+  box-shadow:0 0 0 2px rgba(217,78,65,.10);
+}
+.script-step__head{display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px; margin:0 0 10px}
+.script-step__no{font-size:13px; font-weight:700; color:var(--light); letter-spacing:.08em}
+.script-step__badge{
+  font-size:11px; font-weight:700; line-height:1.4; color:var(--indigo);
+  background:rgba(43,91,132,.10); border:1px solid rgba(43,91,132,.26);
+  border-radius:999px; padding:1px 8px;
+}
+.script-step__play{
+  margin-left:auto; font-size:12.5px; padding:6px 12px; white-space:nowrap;
+}
+.script-step__frames{
+  display:grid; grid-template-columns:minmax(0, 1fr); gap:10px; margin:0 0 12px;
+}
+.script-step__frames.is-multi{grid-template-columns:repeat(2, minmax(0, 1fr))}
+.script-frame{margin:0; display:flex; flex-direction:column; gap:5px; min-width:0}
+.script-frame__img{
+  position:relative; width:100%; aspect-ratio:16 / 9; overflow:hidden;
+  background:var(--cream); border:1px solid var(--hair); border-radius:10px;
+}
+.script-frame__img img{position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover}
+.script-frame figcaption{font-size:11.5px; line-height:1.4; color:var(--light)}
+.script-step__speech{margin:0; font-size:clamp(14px,1.5vw,15.5px); line-height:1.85; color:var(--ink)}
+.script-step__prompt{
+  margin:10px 0 0; padding:8px 11px; border-radius:9px;
+  background:rgba(43,91,132,.07); border-left:3px solid var(--indigo);
+  font-size:13px; line-height:1.65; color:#33414f;
+}
+.script-step__prompt strong{color:var(--indigo); font-weight:700}
+.script-glossary{
+  display:flex; flex-direction:column; gap:12px; scroll-margin-top:14px;
+  margin:36px 0 0; padding:18px 18px 20px;
+  background:var(--cream); border:1px solid var(--hair); border-radius:16px;
+}
+.script-glossary__title{
+  margin:0; font-size:clamp(16px,2vw,19px); line-height:1.45; font-weight:700; color:var(--ink);
+}
+.script-glossary .glossary-grid{grid-template-columns:repeat(6, minmax(0, 1fr))}
+@media (max-width:640px){
+  #scriptToggleBtn{font-size:11.5px; padding:6px 9px; flex:0 0 auto}
+  .script-view{padding-bottom:56px}
+  .script-toc{gap:6px; padding:8px 10px; margin-bottom:16px}
+  .script-toc a{font-size:11.5px; padding:5px 8px}
+  .script-step{padding:13px 12px 15px; border-radius:12px; margin-bottom:18px}
+  .script-step__frames.is-multi{grid-template-columns:minmax(0, 1fr)}
+  .script-step__play{font-size:12px; padding:6px 10px}
+  .script-glossary{padding:14px 12px 16px; border-radius:14px}
+  .script-glossary .glossary-grid{grid-template-columns:repeat(4, minmax(0, 1fr)); gap:5px}
+}
 </style>
 </head>
-<body>
+<body class="is-unit-select no-subtitles is-booting">
 <div class="app">
   <header class="top">
     <div>
@@ -909,6 +1015,7 @@ body.is-unit-select .controls{
         <button class="mode-seg__btn is-active" type="button" data-mode="standard" aria-pressed="true">標準版</button>
         <button class="mode-seg__btn" type="button" data-mode="strict" aria-pressed="false">厳密版</button>
       </div>
+      <button id="scriptToggleBtn" type="button" aria-pressed="false" hidden>脚本で読む</button>
       <button id="backToUnits" class="back-units" type="button" hidden>← 単元を選ぶ</button>
     </div>
   </header>
@@ -937,7 +1044,7 @@ body.is-unit-select .controls{
         <svg id="stagePlayIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"></svg>
       </button>
       <button id="stageFsBtn" class="stage-fs" type="button" aria-label="全画面表示" title="全画面表示" hidden>
-        <svg id="stageFsIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"></svg>
+        <svg id="stageFsIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div id="stageTapFb" class="stage-tap-fb" aria-hidden="true"></div>
       <div id="stageSkipFb" class="stage-skip-fb" aria-hidden="true"></div>
@@ -1013,6 +1120,7 @@ body.is-unit-select .controls{
           <div class="overlay__actions">
             <button id="again" class="btn btn--primary" type="button">もう一度見る</button>
             <button id="endAltMode" class="btn btn--alt-mode" type="button" hidden></button>
+            <button id="endScriptBtn" class="btn" type="button">脚本で読む</button>
             <button id="openGlossary" class="btn" type="button">24の事例を見る</button>
             <button id="endUnits" class="btn" type="button">単元を選ぶ</button>
           </div>
@@ -1092,6 +1200,11 @@ body.is-unit-select .controls{
     <label class="prompt__label" id="pLabel" for="pRange">値段</label>
     <input id="pRange" type="range" min="30" max="100" step="0.5" value="40" hidden>
   </div>
+
+  <section id="scriptView" class="script-view" aria-label="脚本で読む">
+    <nav id="scriptToc" class="script-toc" aria-label="脚本の目次"></nav>
+    <section id="scriptGlossary" class="script-glossary" aria-label="世の中の24事例ミニ図鑑"></section>
+  </section>
 
   <noscript><p>この解説の表示には JavaScript が必要です。</p></noscript>
 </div>
@@ -12446,6 +12559,17 @@ body.is-unit-select .controls{
     var next = (nextMode === 'strict') ? 'strict' : 'standard';
     var changed = next !== COURSE_MODE;
     COURSE_MODE = next;
+    /* 脚本モード中は再生を始めず、対応モードの単元の脚本＋24事例へ即座に描き直す */
+    if (typeof scriptViewOpen !== 'undefined' && scriptViewOpen) {
+      syncCourseModeUI();
+      if (topModeSeg) topModeSeg.hidden = !hasBothModes(pairKeyOf(UNIT));
+      if (!changed) return;
+      var pkS = pairKeyOf(UNIT);
+      if (!pkS) return;
+      var nextKeyS = resolveUnitForMode(pkS, COURSE_MODE);
+      if (nextKeyS && nextKeyS !== UNIT && typeof loadUnitForScript === 'function') loadUnitForScript(nextKeyS);
+      return;
+    }
     var active = (mode === 'playing' || mode === 'paused' || mode === 'waiting');
     syncCourseModeUI();
     if (!changed || !active) return;
@@ -12896,7 +13020,8 @@ body.is-unit-select .controls{
        標準版・厳密版の両方がある単元のときだけ出す（厳密版のみの単元では隠す） */
     if (topModeSeg) {
       var modeActive = (m === 'playing' || m === 'paused' || m === 'waiting');
-      topModeSeg.hidden = !(modeActive && hasBothModes(pairKeyOf(UNIT)));
+      var inScriptView = (typeof scriptViewOpen !== 'undefined' && scriptViewOpen);
+      topModeSeg.hidden = !((modeActive || inScriptView) && hasBothModes(pairKeyOf(UNIT)));
     }
     /* 単元の選択画面（idle）では、前の単元のプレイヤーUIを残さない */
     var showChrome = (m === 'playing' || m === 'paused' || m === 'waiting' || m === 'ended');
@@ -12926,6 +13051,7 @@ body.is-unit-select .controls{
     if (typeof syncTouchHudMode === 'function') syncTouchHudMode(m, prevMode);
     if (typeof syncFsMode === 'function') syncFsMode(m, prevMode);
     if (ENH.onSetMode) ENH.onSetMode(m, showChrome);
+    if (typeof updateScriptToggleUI === 'function') updateScriptToggleUI();
   }
 
   /* ステージ右下のフローティング再生：「〇〇してみましょう」の操作待機中（waiting）だけ表示する */
@@ -13527,6 +13653,8 @@ body.is-unit-select .controls{
   function selectUnit(key, withVoice) {
     var u = UNITS[key];
     if (!u) return;
+    /* 単元選択画面からの切替時は脚本モードを解除し、生成済み Blob URL を解放する */
+    if (typeof exitScriptViewForUnitChange === 'function') exitScriptViewForUnitChange();
 
     /* 1. 音声・タイマー・ループを止める */
     cancelXfade();
@@ -13588,6 +13716,7 @@ body.is-unit-select .controls{
 
   /* 再生をやめて単元の選択画面へ戻る */
   function returnToUnits() {
+    if (typeof exitScriptViewForUnitChange === 'function') exitScriptViewForUnitChange();
     cancelXfade();
     cancelSpeech();
     stopNarrationAudio();
@@ -14529,6 +14658,8 @@ body.is-unit-select .controls{
   });
 
   window.addEventListener('keydown', function (ev) {
+    /* 脚本モード中は動画用ショートカットをすべて無効化し、標準スクロールを妨げない */
+    if (document.body && document.body.classList && document.body.classList.contains('is-script-view')) return;
     var t = ev.target;
     var inField = !!(t && t.matches && t.matches('input,button,select,textarea,a,summary,audio,[contenteditable="true"]'));
     if (ev.key === 'Escape') {
@@ -14604,6 +14735,7 @@ body.is-unit-select .controls{
       try { URL.revokeObjectURL(audioBlobUrls[k]); } catch (e) { /* noop */ }
     }
     audioBlobUrls = {};
+    if (typeof destroyScriptData === 'function') destroyScriptData();
   });
 
   /* ------------------------------------------------------------------ */
@@ -14667,7 +14799,8 @@ body.is-unit-select .controls{
 
     if (ENH.onFrame) ENH.onFrame(dt, STEPS[idx], elapsed);
     if (!seekDragging) updateSeekUI(currentTimelineMs());
-    draw();
+    /* 脚本モード中はオフスクリーン描画が S を動かすため、動画側の描画は止める */
+    if (!scriptViewOpen) draw();
     window.requestAnimationFrame(frame);
   }
 
@@ -14842,6 +14975,544 @@ body.is-unit-select .controls{
 
     syncUnitCards();
     syncCourseModeUI();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 絵付き脚本モード（解説ブログ風の縦スクロール表示）                    */
+  /*   ・localStorage は使わない                                          */
+  /*   ・静止画は共有オフスクリーン Canvas 1枚を IntersectionObserver ＋   */
+  /*     直列キューで遅延描画し、Blob URL を <img> に設定する             */
+  /* ------------------------------------------------------------------ */
+  var scriptViewOpen = false;
+  var scriptViewEl = document.getElementById('scriptView');
+  var scriptTocEl = document.getElementById('scriptToc');
+  var scriptGlossaryEl = document.getElementById('scriptGlossary');
+  var scriptToggleBtn = document.getElementById('scriptToggleBtn');
+  var endScriptBtn = document.getElementById('endScriptBtn');
+  var scriptSaved = null;
+  var scriptViewUnit = null;
+  var scriptBlobUrls = [];
+  var scriptQueue = [];
+  var scriptQueueRunning = false;
+  var scriptRenderGen = 0;
+  var scriptObserver = null;
+  var scriptOffCanvas = null;
+  var scriptOffCtx = null;
+
+  function scriptPad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function updateScriptToggleUI() {
+    if (!scriptToggleBtn) return;
+    scriptToggleBtn.hidden = (mode === 'idle' && !scriptViewOpen);
+    var label = scriptViewOpen ? '動画で見る' : '脚本で読む';
+    if (scriptToggleBtn.textContent !== label) scriptToggleBtn.textContent = label;
+    scriptToggleBtn.setAttribute('aria-pressed', scriptViewOpen ? 'true' : 'false');
+  }
+
+  function destroyScriptData() {
+    scriptRenderGen++;
+    scriptQueue = [];
+    if (scriptObserver) {
+      try { scriptObserver.disconnect(); } catch (e) { /* noop */ }
+      scriptObserver = null;
+    }
+    for (var i = 0; i < scriptBlobUrls.length; i++) {
+      try { URL.revokeObjectURL(scriptBlobUrls[i]); } catch (e) { /* noop */ }
+    }
+    scriptBlobUrls = [];
+    if (scriptViewEl) {
+      var scenes = scriptViewEl.querySelectorAll('.script-scene');
+      for (var s = 0; s < scenes.length; s++) {
+        if (scenes[s].parentNode) scenes[s].parentNode.removeChild(scenes[s]);
+      }
+    }
+    if (scriptTocEl) scriptTocEl.innerHTML = '';
+    if (scriptGlossaryEl) { scriptGlossaryEl.innerHTML = ''; scriptGlossaryEl.hidden = true; }
+    scriptOffCanvas = null;
+    scriptOffCtx = null;
+    scriptViewUnit = null;
+  }
+
+  /* 単元選択画面からの切替・「単元を選ぶ」時：脚本モードを解除して Blob URL を解放 */
+  function exitScriptViewForUnitChange() {
+    scriptViewOpen = false;
+    scriptSaved = null;
+    if (document.body && document.body.classList) document.body.classList.remove('is-script-view');
+    destroyScriptData();
+    updateScriptToggleUI();
+  }
+
+  function ensureScriptPaper() {
+    if (paperTex) return;
+    var sw = W, sh = H, swC = canvas.width, shC = canvas.height;
+    try {
+      W = 1280; H = 720;
+      if (canvas.width !== 1280) canvas.width = 1280;
+      if (canvas.height !== 720) canvas.height = 720;
+      paperTex = makePaper();
+    } finally {
+      W = sw; H = sh;
+      if (canvas.width !== swC) canvas.width = swC;
+      if (canvas.height !== shC) canvas.height = shC;
+    }
+  }
+
+  function ensureScriptOffscreen() {
+    if (scriptOffCanvas && scriptOffCtx) return;
+    scriptOffCanvas = document.createElement('canvas');
+    scriptOffCanvas.width = 1280;
+    scriptOffCanvas.height = 720;
+    scriptOffCtx = scriptOffCanvas.getContext('2d');
+  }
+
+  /* 1 枚ぶんの静止画をオフスクリーンに描く（W/H/REDUCED/xfadeActive は必ず復元） */
+  function renderScriptOffscreen(stepIdx, p) {
+    var st = STEPS[stepIdx];
+    if (!st) return;
+    ensureScriptOffscreen();
+    var savedW = W, savedH = H, savedReduced = REDUCED, savedXfade = xfadeActive;
+    try {
+      ensureScriptPaper();
+      W = 1280; H = 720; REDUCED = true; xfadeActive = false;
+      var slot = slotOf(st);
+      applyStateAt(stepIdx, Math.round(slot * p));
+      renderSceneTo(scriptOffCtx);
+    } finally {
+      W = savedW; H = savedH; REDUCED = savedReduced; xfadeActive = savedXfade;
+    }
+  }
+
+  /* WebP Blob URL を優先し、PNG の toDataURL へフォールバック */
+  function exportScriptImage(done) {
+    if (!scriptOffCanvas) { done(''); return; }
+    var finished = false;
+    function fallback() {
+      if (finished) return;
+      finished = true;
+      try { done(scriptOffCanvas.toDataURL('image/png')); } catch (e) { done(''); }
+    }
+    if (typeof scriptOffCanvas.toBlob === 'function') {
+      try {
+        scriptOffCanvas.toBlob(function (blob) {
+          if (finished) return;
+          if (blob) {
+            finished = true;
+            var url = '';
+            try { url = URL.createObjectURL(blob); } catch (e) { url = ''; }
+            if (url) { done(url); return; }
+            finished = false;
+          }
+          fallback();
+        }, 'image/webp', 0.9);
+        return;
+      } catch (e) { /* fallthrough */ }
+    }
+    fallback();
+  }
+
+  function enqueueScriptTask(task) {
+    if (!task || task.gen !== scriptRenderGen) return;
+    scriptQueue.push(task);
+    pumpScriptQueue();
+  }
+
+  function pumpScriptQueue() {
+    if (scriptQueueRunning) return;
+    scriptQueueRunning = true;
+    function next() {
+      if (!scriptQueue.length) { scriptQueueRunning = false; return; }
+      var t = scriptQueue.shift();
+      if (!t || t.gen !== scriptRenderGen) { setTimeout(next, 0); return; }
+      try {
+        renderScriptOffscreen(t.stepIdx, t.p);
+      } catch (e) {
+        setTimeout(next, 0);
+        return;
+      }
+      exportScriptImage(function (url) {
+        if (url && t.gen === scriptRenderGen && t.img) {
+          if (url.indexOf('blob:') === 0) scriptBlobUrls.push(url);
+          t.img.src = url;
+        } else if (url && url.indexOf('blob:') === 0) {
+          try { URL.revokeObjectURL(url); } catch (e) { /* noop */ }
+        }
+        setTimeout(next, 0);
+      });
+    }
+    next();
+  }
+
+  function scriptFramesOf(st) {
+    if (st && Array.isArray(st.scriptFrames) && st.scriptFrames.length) {
+      var out = [];
+      for (var i = 0; i < st.scriptFrames.length; i++) {
+        var f = st.scriptFrames[i];
+        if (typeof f === 'number') {
+          out.push({ p: f, label: '' });
+        } else if (f && typeof f === 'object') {
+          out.push({
+            p: (typeof f.p === 'number' ? f.p : 0.88),
+            label: (f.label != null ? String(f.label) : '')
+          });
+        } else {
+          out.push({ p: 0.88, label: '' });
+        }
+      }
+      return out;
+    }
+    return [{ p: (typeof st.scriptP === 'number' ? st.scriptP : 0.88), label: '' }];
+  }
+
+  /* 脚本ビュー DOM を組み立て、末尾の 24 事例ミニ図鑑をインライン描画する */
+  function buildScriptView(unitKey) {
+    var u = UNITS[unitKey];
+    if (!u || !scriptViewEl) return;
+    var steps = u.steps || [];
+    destroyScriptData();
+    scriptViewUnit = unitKey;
+    var gen = scriptRenderGen;
+    var titles = u.sceneTitles || {};
+    var shortName = u.short || u.title || unitKey;
+    var scenes = [];
+    var i;
+    for (i = 0; i < steps.length; i++) {
+      var sc = steps[i].scene || 1;
+      if (scenes.indexOf(sc) < 0) scenes.push(sc);
+    }
+
+    if (typeof window.IntersectionObserver === 'function') {
+      scriptObserver = new window.IntersectionObserver(function (entries) {
+        for (var ei = 0; ei < entries.length; ei++) {
+          var en = entries[ei];
+          if (!en.isIntersecting) continue;
+          var el = en.target;
+          if (scriptObserver) {
+            try { scriptObserver.unobserve(el); } catch (e) { /* noop */ }
+          }
+          var task = el.__scriptRenderTask;
+          if (!task || task.gen !== scriptRenderGen) continue;
+          enqueueScriptTask(task);
+        }
+      }, { rootMargin: '400px 0px' });
+    }
+
+    var pendingTasks = [];
+
+    /* 目次ナビ */
+    if (scriptTocEl) {
+      scriptTocEl.innerHTML = '';
+      for (i = 0; i < scenes.length; i++) {
+        var a = document.createElement('a');
+        a.href = '#scriptScene' + scenes[i];
+        a.textContent = 'Scene ' + scenes[i];
+        if (titles[scenes[i]]) a.setAttribute('title', titles[scenes[i]]);
+        scriptTocEl.appendChild(a);
+      }
+      var ag = document.createElement('a');
+      ag.href = '#scriptGlossary';
+      ag.className = 'is-toc-glossary';
+      ag.textContent = '24事例';
+      scriptTocEl.appendChild(ag);
+    }
+
+    /* シーンとステップの記事ブロック */
+    for (var si = 0; si < scenes.length; si++) {
+      var sceneNo = scenes[si];
+      var sec = document.createElement('section');
+      sec.className = 'script-scene';
+      sec.id = 'scriptScene' + sceneNo;
+      var h2 = document.createElement('h2');
+      h2.className = 'script-scene__title';
+      var noEl = document.createElement('span');
+      noEl.className = 'script-scene__no';
+      noEl.textContent = 'Scene ' + sceneNo;
+      h2.appendChild(noEl);
+      if (titles[sceneNo]) {
+        var ttlEl = document.createElement('span');
+        ttlEl.className = 'script-scene__ttl';
+        ttlEl.textContent = titles[sceneNo];
+        h2.appendChild(ttlEl);
+      }
+      sec.appendChild(h2);
+
+      for (i = 0; i < steps.length; i++) {
+        var st = steps[i];
+        if ((st.scene || 1) !== sceneNo) continue;
+        var isInteractive = !!(st.interactive || st.prompt);
+        var art = document.createElement('article');
+        art.className = 'script-step';
+        art.id = 'scriptStep' + i;
+        art.setAttribute('data-step', String(i));
+
+        var head = document.createElement('div');
+        head.className = 'script-step__head';
+        var sno = document.createElement('span');
+        sno.className = 'script-step__no';
+        sno.textContent = '#' + scriptPad2(i + 1);
+        head.appendChild(sno);
+        if (isInteractive) {
+          var badge = document.createElement('span');
+          badge.className = 'script-step__badge';
+          badge.textContent = '体験';
+          head.appendChild(badge);
+        }
+        var playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'btn script-step__play';
+        playBtn.textContent = isInteractive ? '▶ この体験を動画で試す' : '▶ ここから再生';
+        (function (stepIndex) {
+          playBtn.addEventListener('click', function () { closeScriptView(stepIndex); });
+        }(i));
+        head.appendChild(playBtn);
+        art.appendChild(head);
+
+        var frames = scriptFramesOf(st);
+        var framesEl = document.createElement('div');
+        framesEl.className = 'script-step__frames' + (frames.length > 1 ? ' is-multi' : '');
+        for (var fi = 0; fi < frames.length; fi++) {
+          var fr = frames[fi];
+          var fig = document.createElement('figure');
+          fig.className = 'script-frame';
+          var box = document.createElement('div');
+          box.className = 'script-frame__img';
+          var img = document.createElement('img');
+          img.decoding = 'async';
+          img.alt = fr.label ? (shortName + '：' + fr.label) : (shortName + ' ステップ ' + (i + 1) + ' の場面');
+          box.appendChild(img);
+          fig.appendChild(box);
+          if (fr.label) {
+            var cap = document.createElement('figcaption');
+            cap.textContent = fr.label;
+            fig.appendChild(cap);
+          }
+          framesEl.appendChild(fig);
+          var task = { img: img, stepIdx: i, p: fr.p, gen: gen };
+          if (scriptObserver) {
+            fig.__scriptRenderTask = task;
+            scriptObserver.observe(fig);
+          } else {
+            pendingTasks.push(task);
+          }
+        }
+        art.appendChild(framesEl);
+
+        var speech = document.createElement('p');
+        speech.className = 'script-step__speech';
+        speech.textContent = st.speech || '';
+        art.appendChild(speech);
+
+        if (isInteractive) {
+          var pk = st.prompt || st.interactiveKind;
+          var entry = pk ? PROMPTS[pk] : null;
+          if (entry) {
+            var pline = document.createElement('p');
+            pline.className = 'script-step__prompt';
+            var strong = document.createElement('strong');
+            strong.textContent = entry.title || '';
+            pline.appendChild(strong);
+            if (entry.hint) pline.appendChild(document.createTextNode(' ' + entry.hint));
+            art.appendChild(pline);
+          }
+        }
+        sec.appendChild(art);
+      }
+      scriptViewEl.insertBefore(sec, scriptGlossaryEl);
+    }
+
+    /* 末尾に世の中の 24 事例ミニ図鑑をインライン配置 */
+    if (scriptGlossaryEl) {
+      if (typeof ENH !== 'undefined' && ENH && typeof ENH.renderInlineGlossary === 'function') {
+        try {
+          ENH.renderInlineGlossary(unitKey, scriptGlossaryEl);
+        } catch (e) {
+          scriptGlossaryEl.innerHTML = '';
+          scriptGlossaryEl.hidden = true;
+        }
+      } else {
+        scriptGlossaryEl.innerHTML = '';
+        scriptGlossaryEl.hidden = true;
+      }
+    }
+
+    /* IntersectionObserver が無い環境では全静止画を順に生成する */
+    for (i = 0; i < pendingTasks.length; i++) enqueueScriptTask(pendingTasks[i]);
+  }
+
+  /* 脚本モード中に標準版↔厳密版を切り替えたとき、再生せず対応単元へ差し替える */
+  function loadUnitForScript(key) {
+    var u = UNITS[key];
+    if (!u) return;
+    cancelXfade();
+    cancelSpeech();
+    stopNarrationAudio();
+    narrationArmed = false;
+    releaseAudioPending();
+    idx = 0;
+    elapsed = 0;
+    seekDragging = false;
+    seekResume = false;
+
+    UNIT = key;
+    STEPS = u.steps;
+    SCENE_TITLES = u.sceneTitles;
+    SCENE_TOTAL = u.total;
+    var pk = pairKeyOf(UNIT);
+    if (pk && UNIT_PAIRS[pk]) {
+      COURSE_MODE = (UNIT === UNIT_PAIRS[pk].strict) ? 'strict' : 'standard';
+    }
+    syncCourseModeUI();
+    if (topModeSeg) topModeSeg.hidden = !hasBothModes(pairKeyOf(UNIT));
+    updateEndAltModeBtn();
+
+    buildAllSubs(STEPS);
+    buildTimeline();
+    resetDrawnState();
+
+    if (unitTitleEl) unitTitleEl.textContent = u.title;
+    if (unitShortEl) unitShortEl.textContent = u.short || '';
+    if (unitTitleBox && unitTitleBox.classList) unitTitleBox.classList.add('is-short');
+    canvasBaseLabel = u.canvasLabel;
+    canvas.setAttribute('aria-label', canvasBaseLabel);
+
+    buildSceneJumps();
+    endOverlay.hidden = true;
+    promptEl.hidden = true;
+    if (stageGravity) stageGravity.hidden = true;
+    startOverlay.hidden = true;
+    if (endTitleEl) endTitleEl.textContent = u.endTitle;
+    if (endTextEl) endTextEl.textContent = u.endText;
+    sceneEl.textContent = 'Scene 1 / ' + SCENE_TOTAL + ' ・ ' + SCENE_TITLES[1];
+
+    setMode('paused');
+    applyStateAt(0, 0);
+    draw();
+
+    buildScriptView(UNIT);
+    if (topModeSeg) topModeSeg.hidden = !hasBothModes(pairKeyOf(UNIT));
+    updateScriptToggleUI();
+  }
+
+  function openScriptView() {
+    if (scriptViewOpen || mode === 'idle' || !UNITS[UNIT]) return;
+    scriptSaved = { unit: UNIT, idx: idx, elapsed: elapsed, mode: mode };
+
+    cancelSpeech();
+    if (mode === 'playing') {
+      pausePlayback();
+    } else if (mode === 'waiting') {
+      hidePrompt();
+      setMode('paused');
+    }
+
+    /* 公式メモ / 24 事例モーダルを閉じる */
+    if (typeof ENH !== 'undefined' && ENH && typeof ENH.hideOverlays === 'function') {
+      try { ENH.hideOverlays(); } catch (e) { /* noop */ }
+    } else {
+      var gm = document.getElementById('glossaryModal');
+      if (gm) gm.hidden = true;
+      var mm = document.getElementById('mathMemo');
+      if (mm) mm.hidden = true;
+    }
+
+    /* 全画面を解除 */
+    if (typeof isFsActive === 'function' && isFsActive()) {
+      try { exitFullScreen(); } catch (e) { /* noop */ }
+    }
+
+    scriptViewOpen = true;
+    if (document.body && document.body.classList) document.body.classList.add('is-script-view');
+    buildScriptView(UNIT);
+    if (topModeSeg) topModeSeg.hidden = !hasBothModes(pairKeyOf(UNIT));
+    updateScriptToggleUI();
+
+    var targetIdx = scriptSaved.idx;
+    var block = document.getElementById('scriptStep' + targetIdx);
+    if (block && scriptSaved.mode !== 'ended') {
+      block.classList.add('is-current');
+      window.requestAnimationFrame(function () {
+        if (!scriptViewOpen) return;
+        try { block.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { block.scrollIntoView(); }
+      });
+    } else {
+      try { window.scrollTo(0, 0); } catch (e) { /* noop */ }
+    }
+  }
+
+  function closeScriptView(jumpStepIndex) {
+    if (!scriptViewOpen) return;
+    var saved = scriptSaved;
+    var curUnit = UNIT;
+    scriptViewOpen = false;
+    if (document.body && document.body.classList) document.body.classList.remove('is-script-view');
+    scriptSaved = null;
+    destroyScriptData();
+    updateScriptToggleUI();
+
+    if (typeof jumpStepIndex === 'number' && isFinite(jumpStepIndex)) {
+      goStep(Math.max(0, Math.floor(jumpStepIndex)));
+      return;
+    }
+
+    /* オフスクリーン描画で変わった S を戻す */
+    if (saved && curUnit === saved.unit) {
+      idx = saved.idx;
+      elapsed = saved.elapsed;
+      var stR = STEPS[idx];
+      applyStateAt(saved.idx, saved.elapsed);
+      if (saved.mode === 'ended') {
+        startOverlay.hidden = true;
+        endOverlay.hidden = false;
+        setMode('ended');
+        updateSeekUI(TL.total, true);
+        draw();
+      } else if (saved.mode === 'waiting') {
+        startOverlay.hidden = true;
+        endOverlay.hidden = true;
+        setMode('waiting');
+        if (stR) setSubtitle(subtitleFor(stR, saved.elapsed));
+        draw();
+        showPrompt();
+      } else if (saved.mode === 'playing') {
+        startOverlay.hidden = true;
+        endOverlay.hidden = true;
+        resumePlayback();
+        updateSeekUI(currentTimelineMs(), true);
+        draw();
+      } else {
+        startOverlay.hidden = true;
+        endOverlay.hidden = true;
+        setMode('paused');
+        if (stR) setSubtitle(subtitleFor(stR, saved.elapsed));
+        updateSeekUI(currentTimelineMs(), true);
+        draw();
+      }
+    } else {
+      /* 標準↔厳密を切り替えていた：新単元の先頭で一時停止復帰 */
+      idx = 0;
+      elapsed = 0;
+      seekDragging = false;
+      seekResume = false;
+      startOverlay.hidden = true;
+      endOverlay.hidden = true;
+      applyStateAt(0, 0);
+      setMode('paused');
+      if (STEPS[0]) setSubtitle(subtitleFor(STEPS[0], 0));
+      updateSeekUI(0, true);
+      draw();
+    }
+  }
+
+  function initScriptView() {
+    if (scriptToggleBtn) {
+      scriptToggleBtn.addEventListener('click', function () {
+        if (scriptViewOpen) closeScriptView();
+        else openScriptView();
+      });
+    }
+    if (endScriptBtn) {
+      endScriptBtn.addEventListener('click', function () { openScriptView(); });
+    }
+    updateScriptToggleUI();
   }
 
   // ==== units/complex.js ====
@@ -84297,54 +84968,87 @@ body.is-unit-select .controls{
     }
 
     var glossaryPrevMode = 'paused';
-    function openGlossary(unitKey, focusIndex) {
-      if (!glossaryModal || !glossaryGrid || !glossaryDetail) return;
-      /* 標準版（*_std）は 24事例の見出し・解説を元の単元キーから引く */
+    /* 標準版（*_std）は 24事例の見出し・解説・アイコンを元の単元キーから引く */
+    function resolveGlossaryInfo(unitKey) {
       var runKey = UNIT_GLOSSARY_LABELS[unitKey] ? unitKey : baseUnitKey(unitKey);
-      var labels = UNIT_GLOSSARY_LABELS[runKey];
-      var bucket = (typeof GLOSSARY_DATA !== 'undefined' && GLOSSARY_DATA[runKey]) ? GLOSSARY_DATA[runKey] : {};
-      var u = UNITS[unitKey];
-      if (!labels || !labels.length) return;
-      glossaryPrevMode = mode;
-      if (mode === 'playing') pausePlayback();
-      glossaryTitle.textContent = (u ? (u.short || u.title) : runKey) + ' — 世の中の24事例ミニ図鑑';
-      glossaryGrid.innerHTML = '';
+      return {
+        runKey: runKey,
+        labels: UNIT_GLOSSARY_LABELS[runKey],
+        bucket: (typeof GLOSSARY_DATA !== 'undefined' && GLOSSARY_DATA[runKey]) ? GLOSSARY_DATA[runKey] : {},
+        unit: UNITS[unitKey] || UNITS[runKey]
+      };
+    }
 
+    function glossaryDetailMarkup(info, i) {
+      var lb = info.labels[i];
+      var item = info.bucket[lb];
+      var svg = renderGlossarySvg(info.runKey, i);
+      var whatTxt = (item && item.what) ? item.what : '';
+      var exTxt = (item && item.ex) ? item.ex : '';
+      return '<div class="glossary-detail__head">' +
+          '<span class="glossary-detail__icon">' + svg + '</span>' +
+          '<span class="glossary-detail__title">' + (i + 1) + '. ' + escXml(lb) + '</span>' +
+        '</div>' +
+        '<p class="glossary-detail__what">' + escXml(whatTxt) + '</p>' +
+        (exTxt
+          ? ('<p class="glossary-detail__ex"><span class="glossary-detail__ex-tag">具体例</span>' + escXml(exTxt) + '</p>')
+          : '');
+    }
+
+    /* 24枚のアイコン付きカードグリッドを組み、選択状態と詳細パネルを連動させる */
+    function mountGlossaryGrid(grid, detail, info, focusIndex) {
+      grid.innerHTML = '';
       function showItem(i) {
-        var lb = labels[i];
-        var item = bucket[lb];
-        var svg = renderGlossarySvg(runKey, i);
-        var whatTxt = (item && item.what) ? item.what : '';
-        var exTxt = (item && item.ex) ? item.ex : '';
-        glossaryDetail.innerHTML =
-          '<div class="glossary-detail__head">' +
-            '<span class="glossary-detail__icon">' + svg + '</span>' +
-            '<span class="glossary-detail__title">' + (i + 1) + '. ' + escXml(lb) + '</span>' +
-          '</div>' +
-          '<p class="glossary-detail__what">' + escXml(whatTxt) + '</p>' +
-          (exTxt
-            ? ('<p class="glossary-detail__ex"><span class="glossary-detail__ex-tag">具体例</span>' + escXml(exTxt) + '</p>')
-            : '');
-        var btns = glossaryGrid.querySelectorAll('.glossary-item');
+        detail.innerHTML = glossaryDetailMarkup(info, i);
+        var btns = grid.querySelectorAll('.glossary-item');
         for (var k = 0; k < btns.length; k++) btns[k].classList.toggle('is-active', k === i);
       }
-
-      for (var i = 0; i < labels.length; i++) {
+      for (var i = 0; i < info.labels.length; i++) {
         (function (idx2) {
           var b = document.createElement('button');
           b.type = 'button';
           b.className = 'glossary-item';
           b.innerHTML =
-            '<span class="glossary-item__icon">' + renderGlossarySvg(runKey, idx2) + '</span>' +
-            '<span class="glossary-item__label">' + escXml(labels[idx2]) + '</span>';
+            '<span class="glossary-item__icon">' + renderGlossarySvg(info.runKey, idx2) + '</span>' +
+            '<span class="glossary-item__label">' + escXml(info.labels[idx2]) + '</span>';
           b.addEventListener('click', function () { showItem(idx2); });
-          glossaryGrid.appendChild(b);
+          grid.appendChild(b);
         }(i));
       }
-      showItem(typeof focusIndex === 'number' && focusIndex >= 0 && focusIndex < labels.length ? focusIndex : 0);
+      showItem(typeof focusIndex === 'number' && focusIndex >= 0 && focusIndex < info.labels.length ? focusIndex : 0);
+    }
+
+    function openGlossary(unitKey, focusIndex) {
+      if (!glossaryModal || !glossaryGrid || !glossaryDetail) return;
+      var info = resolveGlossaryInfo(unitKey);
+      if (!info.labels || !info.labels.length) return;
+      glossaryPrevMode = mode;
+      if (mode === 'playing') pausePlayback();
+      glossaryTitle.textContent = (info.unit ? (info.unit.short || info.unit.title) : info.runKey) + ' — 世の中の24事例ミニ図鑑';
+      mountGlossaryGrid(glossaryGrid, glossaryDetail, info, focusIndex);
       glossaryModal.hidden = false;
       syncStageOverlay();
     }
+
+    /* 脚本ページ最下部のインライン「世の中の24事例ミニ図鑑」 */
+    ENH.renderInlineGlossary = function (unitKey, containerEl) {
+      if (!containerEl) return;
+      var info = resolveGlossaryInfo(unitKey);
+      containerEl.innerHTML = '';
+      if (!info.labels || !info.labels.length) { containerEl.hidden = true; return; }
+      var head = document.createElement('h2');
+      head.className = 'script-glossary__title';
+      head.textContent = (info.unit ? (info.unit.short || info.unit.title) : info.runKey) + ' — 世の中の24事例ミニ図鑑';
+      var detail = document.createElement('div');
+      detail.className = 'glossary-detail script-glossary__detail';
+      var grid = document.createElement('div');
+      grid.className = 'glossary-grid script-glossary__grid';
+      mountGlossaryGrid(grid, detail, info, 0);
+      containerEl.appendChild(head);
+      containerEl.appendChild(detail);
+      containerEl.appendChild(grid);
+      containerEl.hidden = false;
+    };
 
     function closeGlossary() {
       if (!glossaryModal || glossaryModal.hidden) return;
@@ -84431,6 +85135,17 @@ body.is-unit-select .controls{
     }
 
     /* ---- 7. コアフック登録 ---- */
+    /* 脚本モードを開くとき、開いていた公式メモ・24事例モーダルを閉じる */
+    ENH.hideOverlays = function () {
+      closeGlossary();
+      memoOpen = false;
+      if (memoBtn) {
+        memoBtn.classList.remove('ctrl--active');
+        memoBtn.setAttribute('aria-expanded', 'false');
+      }
+      if (mathMemo) mathMemo.hidden = true;
+    };
+
     ENH.onSetMode = function (m, showChrome) {
       if (rewindBtn) rewindBtn.hidden = !showChrome;
       if (forwardBtn) forwardBtn.hidden = !showChrome;
@@ -84507,8 +85222,11 @@ body.is-unit-select .controls{
     };
   }());
 
+  initScriptView();
   updateVoiceNote();
   setMode('idle');
+  /* 17 単元カードの組み立てと初期モード設定が終わった直後に、完成グリッドを一発表示する */
+  if (document.body && document.body.classList) document.body.classList.remove('is-booting');
   measure();
   buildTimeline();
   window.addEventListener('load', onResize);

@@ -113,3 +113,27 @@ test('credits.html に ESO 天の川・Solar System Scope・HYG 実星表の出�
   assert.match(credits, /Solar System Scope Textures/);
   assert.match(credits, /HYG Database v3\.8/);
 });
+
+test('起動直後は data-mode="boot" で旧俯瞰画面を一瞬も見せない', () => {
+  const html = read('index.html');
+  const css = read('app.css');
+  const app = read('app.mjs');
+  const viewer = read('viewer.mjs');
+  // 初期マークアップは起動準備モードで始まり、旧俯瞰フッター表記も残さない。
+  assert.match(html, /<main id="mission" class="mission" data-mode="boot">/);
+  assert.equal(html.includes('data-mode="overview"'), false);
+  assert.equal(html.includes('<span id="flight-status">太陽系・真上</span>'), false);
+  // boot 中は俯瞰ビュー・2D オービットチャート・ヒント等を確実に非表示にする。
+  const bootBlocks = css.match(/\.mission\[data-mode="boot"\][^{]*\{[^}]*\}/g) || [];
+  assert.ok(bootBlocks.length > 0, 'data-mode="boot" の非表示ルールがありません');
+  const bootCss = bootBlocks.join('\n');
+  assert.match(bootCss, /#overview/);
+  assert.match(bootCss, /#orbit-chart/);
+  assert.match(bootCss, /#look-hint/);
+  assert.match(bootCss, /display:\s*none|visibility:\s*hidden/);
+  // 3D 初期化完了で follow、不可時は fallback へ遷移し boot に取り残さない。
+  assert.match(viewer, /function enterBodyImmediate[\s\S]*?showMode\('follow'\)/);
+  assert.match(viewer, /enterBodyImmediate\('earth'/);
+  assert.match(app, /\$\('mission'\)\.dataset\.mode = 'fallback'/);
+  assert.match(app, /dataset\.mode === 'boot'\) fallback\(\)/);
+});

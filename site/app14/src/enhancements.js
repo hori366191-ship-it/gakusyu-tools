@@ -981,54 +981,87 @@
     }
 
     var glossaryPrevMode = 'paused';
-    function openGlossary(unitKey, focusIndex) {
-      if (!glossaryModal || !glossaryGrid || !glossaryDetail) return;
-      /* 標準版（*_std）は 24事例の見出し・解説を元の単元キーから引く */
+    /* 標準版（*_std）は 24事例の見出し・解説・アイコンを元の単元キーから引く */
+    function resolveGlossaryInfo(unitKey) {
       var runKey = UNIT_GLOSSARY_LABELS[unitKey] ? unitKey : baseUnitKey(unitKey);
-      var labels = UNIT_GLOSSARY_LABELS[runKey];
-      var bucket = (typeof GLOSSARY_DATA !== 'undefined' && GLOSSARY_DATA[runKey]) ? GLOSSARY_DATA[runKey] : {};
-      var u = UNITS[unitKey];
-      if (!labels || !labels.length) return;
-      glossaryPrevMode = mode;
-      if (mode === 'playing') pausePlayback();
-      glossaryTitle.textContent = (u ? (u.short || u.title) : runKey) + ' — 世の中の24事例ミニ図鑑';
-      glossaryGrid.innerHTML = '';
+      return {
+        runKey: runKey,
+        labels: UNIT_GLOSSARY_LABELS[runKey],
+        bucket: (typeof GLOSSARY_DATA !== 'undefined' && GLOSSARY_DATA[runKey]) ? GLOSSARY_DATA[runKey] : {},
+        unit: UNITS[unitKey] || UNITS[runKey]
+      };
+    }
 
+    function glossaryDetailMarkup(info, i) {
+      var lb = info.labels[i];
+      var item = info.bucket[lb];
+      var svg = renderGlossarySvg(info.runKey, i);
+      var whatTxt = (item && item.what) ? item.what : '';
+      var exTxt = (item && item.ex) ? item.ex : '';
+      return '<div class="glossary-detail__head">' +
+          '<span class="glossary-detail__icon">' + svg + '</span>' +
+          '<span class="glossary-detail__title">' + (i + 1) + '. ' + escXml(lb) + '</span>' +
+        '</div>' +
+        '<p class="glossary-detail__what">' + escXml(whatTxt) + '</p>' +
+        (exTxt
+          ? ('<p class="glossary-detail__ex"><span class="glossary-detail__ex-tag">具体例</span>' + escXml(exTxt) + '</p>')
+          : '');
+    }
+
+    /* 24枚のアイコン付きカードグリッドを組み、選択状態と詳細パネルを連動させる */
+    function mountGlossaryGrid(grid, detail, info, focusIndex) {
+      grid.innerHTML = '';
       function showItem(i) {
-        var lb = labels[i];
-        var item = bucket[lb];
-        var svg = renderGlossarySvg(runKey, i);
-        var whatTxt = (item && item.what) ? item.what : '';
-        var exTxt = (item && item.ex) ? item.ex : '';
-        glossaryDetail.innerHTML =
-          '<div class="glossary-detail__head">' +
-            '<span class="glossary-detail__icon">' + svg + '</span>' +
-            '<span class="glossary-detail__title">' + (i + 1) + '. ' + escXml(lb) + '</span>' +
-          '</div>' +
-          '<p class="glossary-detail__what">' + escXml(whatTxt) + '</p>' +
-          (exTxt
-            ? ('<p class="glossary-detail__ex"><span class="glossary-detail__ex-tag">具体例</span>' + escXml(exTxt) + '</p>')
-            : '');
-        var btns = glossaryGrid.querySelectorAll('.glossary-item');
+        detail.innerHTML = glossaryDetailMarkup(info, i);
+        var btns = grid.querySelectorAll('.glossary-item');
         for (var k = 0; k < btns.length; k++) btns[k].classList.toggle('is-active', k === i);
       }
-
-      for (var i = 0; i < labels.length; i++) {
+      for (var i = 0; i < info.labels.length; i++) {
         (function (idx2) {
           var b = document.createElement('button');
           b.type = 'button';
           b.className = 'glossary-item';
           b.innerHTML =
-            '<span class="glossary-item__icon">' + renderGlossarySvg(runKey, idx2) + '</span>' +
-            '<span class="glossary-item__label">' + escXml(labels[idx2]) + '</span>';
+            '<span class="glossary-item__icon">' + renderGlossarySvg(info.runKey, idx2) + '</span>' +
+            '<span class="glossary-item__label">' + escXml(info.labels[idx2]) + '</span>';
           b.addEventListener('click', function () { showItem(idx2); });
-          glossaryGrid.appendChild(b);
+          grid.appendChild(b);
         }(i));
       }
-      showItem(typeof focusIndex === 'number' && focusIndex >= 0 && focusIndex < labels.length ? focusIndex : 0);
+      showItem(typeof focusIndex === 'number' && focusIndex >= 0 && focusIndex < info.labels.length ? focusIndex : 0);
+    }
+
+    function openGlossary(unitKey, focusIndex) {
+      if (!glossaryModal || !glossaryGrid || !glossaryDetail) return;
+      var info = resolveGlossaryInfo(unitKey);
+      if (!info.labels || !info.labels.length) return;
+      glossaryPrevMode = mode;
+      if (mode === 'playing') pausePlayback();
+      glossaryTitle.textContent = (info.unit ? (info.unit.short || info.unit.title) : info.runKey) + ' — 世の中の24事例ミニ図鑑';
+      mountGlossaryGrid(glossaryGrid, glossaryDetail, info, focusIndex);
       glossaryModal.hidden = false;
       syncStageOverlay();
     }
+
+    /* 脚本ページ最下部のインライン「世の中の24事例ミニ図鑑」 */
+    ENH.renderInlineGlossary = function (unitKey, containerEl) {
+      if (!containerEl) return;
+      var info = resolveGlossaryInfo(unitKey);
+      containerEl.innerHTML = '';
+      if (!info.labels || !info.labels.length) { containerEl.hidden = true; return; }
+      var head = document.createElement('h2');
+      head.className = 'script-glossary__title';
+      head.textContent = (info.unit ? (info.unit.short || info.unit.title) : info.runKey) + ' — 世の中の24事例ミニ図鑑';
+      var detail = document.createElement('div');
+      detail.className = 'glossary-detail script-glossary__detail';
+      var grid = document.createElement('div');
+      grid.className = 'glossary-grid script-glossary__grid';
+      mountGlossaryGrid(grid, detail, info, 0);
+      containerEl.appendChild(head);
+      containerEl.appendChild(detail);
+      containerEl.appendChild(grid);
+      containerEl.hidden = false;
+    };
 
     function closeGlossary() {
       if (!glossaryModal || glossaryModal.hidden) return;
@@ -1115,6 +1148,17 @@
     }
 
     /* ---- 7. コアフック登録 ---- */
+    /* 脚本モードを開くとき、開いていた公式メモ・24事例モーダルを閉じる */
+    ENH.hideOverlays = function () {
+      closeGlossary();
+      memoOpen = false;
+      if (memoBtn) {
+        memoBtn.classList.remove('ctrl--active');
+        memoBtn.setAttribute('aria-expanded', 'false');
+      }
+      if (mathMemo) mathMemo.hidden = true;
+    };
+
     ENH.onSetMode = function (m, showChrome) {
       if (rewindBtn) rewindBtn.hidden = !showChrome;
       if (forwardBtn) forwardBtn.hidden = !showChrome;

@@ -91,7 +91,7 @@ test('the arrival view is the only drag surface and touch gestures are scoped to
   const css = read('app.css');
   const viewer = read('viewer.mjs');
   assert.match(html, /<div id="flight-view" class="flight-view" aria-hidden="true"><\/div>/);
-  assert.match(html, /<main id="mission" class="mission" data-mode="overview">/);
+  assert.match(html, /<main id="mission" class="mission" data-mode="boot">/);
   assert.match(html, /<p id="announce" class="sr-only" role="status"><\/p>/);
   assert.match(html, /id="learn-dialog"/);
   assert.match(html, /id="edge-on"[^>]*hidden/);

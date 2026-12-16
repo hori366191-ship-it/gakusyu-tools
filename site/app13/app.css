@@ -56,6 +56,16 @@
   overflow: hidden;
   background: var(--bg);
 }
+/* 起動準備（boot）: 3D 初期化が完了するまで旧来の俯瞰画面・UI を一切表示しない */
+.mission[data-mode="boot"] #overview,
+.mission[data-mode="boot"] .chart-shell,
+.mission[data-mode="boot"] #orbit-chart,
+.mission[data-mode="boot"] #look-hint,
+.mission[data-mode="boot"] .topbar,
+.mission[data-mode="boot"] .deck,
+.mission[data-mode="boot"] #destinations {
+  display: none;
+}
 .flight-view, .flight-view canvas, .screen-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
 .flight-view { z-index: -2; }
 .flight-view canvas { display: block; }

@@ -448,7 +448,9 @@ body.no-subtitles #fsSubBtn { display: none !important; }
 
 .stage-center-hud {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   z-index: 16;
   display: flex;
   align-items: center;
@@ -458,7 +460,8 @@ body.no-subtitles #fsSubBtn { display: none !important; }
   pointer-events: none;
   transition: opacity .18s;
 }
-.stage-center-hud.is-show { opacity: 1; pointer-events: auto; }
+.stage-center-hud.is-show { opacity: 1; }
+.stage-center-hud.is-show .stage-center-btn { pointer-events: auto; }
 .stage-center-btn {
   display: flex;
   align-items: center;
@@ -2357,6 +2360,7 @@ body.is-script-view .keyhint { display: none; }
       skipSeconds(side * 5, true, accumulate);
       showTapFeedback(side < 0 ? '↺ 5秒' : '5秒 ↻');
       touchChain = { side: side, t: now };
+      if (stageCenterHud && stageCenterHud.classList.contains('is-show')) scheduleTouchHudHide();
       return;
     }
     touchLastTap = { side: side, t: now };
@@ -3099,11 +3103,6 @@ body.is-script-view .keyhint { display: none; }
     if (nowMs() - hudShownAt < 280) return;
     nextScene();
     scheduleTouchHudHide();
-  });
-  if (stageCenterHud) stageCenterHud.addEventListener('click', function (ev) {
-    if (ev.target !== stageCenterHud) return;
-    if (nowMs() - hudShownAt < 280) return;
-    hideTouchHud();
   });
   if (prevBtn) prevBtn.addEventListener('click', prevScene);
   if (nextBtn) nextBtn.addEventListener('click', nextScene);

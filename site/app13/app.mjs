@@ -1973,6 +1973,8 @@ try {
   renderSkyMarkers([]);
   for (const card of destinations.values()) card.disabled = false;
   refreshExploreDrawer();
+  // 3D 初期化が完了してもモードが boot のままなら、取り残さず 2D フォールバックへ退避する。
+  if ($('mission').dataset.mode === 'boot') fallback();
 } catch (error) {
   console.warn('Solar Explorer: 3D unavailable', error);
   fallback();
