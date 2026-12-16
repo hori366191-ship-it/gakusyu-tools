@@ -773,6 +773,159 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   body.is-unit-select .unit-cards,
   body.is-unit-select .unit-cards.is-many { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- 絵付き脚本モード（解説ブログ風 1 カラム） ---- */
+.script-view {
+  display: none;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 4px 0 44px;
+  scroll-margin-top: 16px;
+}
+body.is-script-view .stage-wrap,
+body.is-script-view #seekRow,
+body.is-script-view .controls,
+body.is-script-view #prompt { display: none !important; }
+body.is-script-view .script-view { display: block; }
+body.is-script-view .keyhint { display: none; }
+
+.script-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 22px;
+}
+.script-nav a {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.script-nav a:hover,
+.script-nav a:focus-visible { border-color: var(--gold); color: var(--gold); }
+
+.script-scene {
+  margin: 0 0 34px;
+  scroll-margin-top: 14px;
+}
+.script-scene__title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-title);
+  font-size: clamp(18px, 2.4vw, 24px);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.script-scene__no {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.script-step {
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  transition: border-color .25s ease, box-shadow .25s ease;
+  overflow-wrap: anywhere;
+}
+.script-step.is-current {
+  border-color: rgba(217, 180, 100, .55);
+  box-shadow: 0 0 0 1px rgba(217, 180, 100, .18);
+}
+.script-step__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.script-step__no {
+  font-size: 11px;
+  letter-spacing: .12em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.script-step__play {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(10, 18, 34, .5);
+  color: var(--ink);
+  padding: 5px 12px;
+  font-size: 12px;
+  line-height: 1.3;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.script-step__play:hover,
+.script-step__play:focus-visible { border-color: var(--gold); color: var(--gold); }
+
+.script-frames {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.script-frames.is-multi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.script-frame { margin: 0; min-width: 0; }
+.script-frame__box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0B1325;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.script-frame__box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.script-frame__label {
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.script-step__speech {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .script-frames.is-multi { grid-template-columns: minmax(0, 1fr); }
+  .script-step { padding: 12px 12px; }
+  .script-step__speech { font-size: 14px; }
+}
 </style>
 </head>
 <body class="is-unit-select no-subtitles">
@@ -785,6 +938,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
     <div class="top__actions">
       <p class="keyhint">Space/K：再生・一時停止　←→：5秒　J/L：10秒　F：全画面</p>
       <button id="backToUnits" class="back-units" type="button" hidden>← 小話を選ぶ</button>
+      <button id="scriptToggleBtn" class="back-units script-toggle" type="button" aria-pressed="false" hidden>脚本で読む</button>
     </div>
   </header>
 
@@ -808,7 +962,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
         <svg id="stagePlayIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"></svg>
       </button>
       <button id="stageFsBtn" class="stage-fs" type="button" aria-label="全画面表示" title="全画面表示" hidden>
-        <svg id="stageFsIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"></svg>
+        <svg id="stageFsIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5h5v2H7v3H5zM14 5h5v5h-2V7h-3zM5 14h2v3h3v2H5zM17 14h2v5h-5v-2h3z" fill="currentColor"/></svg>
       </button>
       <div id="stageTapFb" class="stage-tap-fb" aria-hidden="true"></div>
       <div id="stageSkipFb" class="stage-skip-fb" aria-hidden="true"></div>
@@ -842,12 +996,15 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
           <div class="overlay__actions">
             <button id="again" class="btn btn--primary" type="button">もう一度見る</button>
             <button id="endUnits" class="btn" type="button">小話を選ぶ</button>
+            <button id="endScriptBtn" class="btn" type="button">脚本で読む</button>
           </div>
           <div id="sceneJump" class="overlay__actions overlay__actions--jumps" aria-label="シーンを選んで見る"></div>
         </div>
       </div>
     </div>
   </main>
+
+  <section id="scriptView" class="script-view" aria-label="脚本" hidden></section>
 
   <section id="seekRow" class="seek" aria-label="再生位置" hidden>
     <div id="seekTip" class="seek__tip" hidden aria-hidden="true"></div>
@@ -1001,6 +1158,9 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   var stageTapFb = document.getElementById('stageTapFb');
   var stageSkipFb = document.getElementById('stageSkipFb');
   var stageToast = document.getElementById('stageToast');
+  var scriptToggleBtn = document.getElementById('scriptToggleBtn');
+  var endScriptBtn = document.getElementById('endScriptBtn');
+  var scriptView = document.getElementById('scriptView');
 
   var view = { w: 0, h: 0, dpr: 1, scale: 1, ox: 0, oy: 0 };
   var paperTex = null;
@@ -1057,7 +1217,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   var blobFetching = {};
   var audioPending = false;
   var audioPendingFrom = 0;
-  var AUDIO_PENDING_LIMIT = 5000;
+  var AUDIO_PENDING_LIMIT = 2800;
 
   function nowMs() {
     if (typeof performance !== 'undefined' && performance.now) return performance.now();
@@ -1131,7 +1291,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
       if ('webkitPreservesPitch' in narrationAudio) narrationAudio.webkitPreservesPitch = true;
       narrationAudio.playbackRate = effectivePlayRate();
     } catch (e) { /* noop */ }
-    if (offset > 250) beginAudioPending(); else releaseAudioPending();
+    beginAudioPending();
     var started = false;
     var startedAt = 0;
     function startPlayback() {
@@ -1148,11 +1308,6 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
             releaseAudioPending();
           }
         });
-      }
-      if (offset <= 250) {
-        window.setTimeout(function () { if (token === speechToken) releaseAudioPending(); }, 80);
-      } else {
-        window.setTimeout(function () { if (token === speechToken) releaseAudioPending(); }, 120);
       }
     }
     if (narrationAudio.readyState >= 1) {
@@ -1729,6 +1884,8 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
     syncPlayButtons();
     syncStageOverlay();
     syncTouchHudMode(m);
+    syncFsButtons();
+    updateScriptToggleUI();
   }
   function updateSceneLabel(st) {
     if (!sceneEl || !st) return;
@@ -1791,6 +1948,8 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
     updateSceneLabel(st);
     updateSeekUI(TL.start[idx], true);
     warmAudio(st.id);
+    var nextSt = STEPS[idx + 1];
+    if (nextSt && nextSt.id) warmAudio(nextSt.id);
     setMode('playing');
     armNarration(st, 0);
     if (ENH.onGoStep) ENH.onGoStep(st, idx);
@@ -1817,6 +1976,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
       if (EPISODES[i].key === key) { ep = EPISODES[i]; break; }
     }
     if (!ep) return;
+    if (isScriptView()) setScriptView(false);
     cancelSpeech();
     cancelXfade();
     stopNarrationAudio();
@@ -1866,6 +2026,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
     begin(true);
   }
   function returnToUnits() {
+    setScriptView(false);
     cancelSpeech();
     cancelXfade();
     stopNarrationAudio();
@@ -2131,9 +2292,14 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   var touchLastTap = null;
   var touchChain = null;
   var touchHudTimer = 0;
+  var touchTapTimer = 0;
+  var hudShownAt = -1e9;
 
   function clearTouchHudTimer() {
     if (touchHudTimer) { window.clearTimeout(touchHudTimer); touchHudTimer = 0; }
+  }
+  function clearTouchTapTimer() {
+    if (touchTapTimer) { window.clearTimeout(touchTapTimer); touchTapTimer = 0; }
   }
   function scheduleTouchHudHide() {
     clearTouchHudTimer();
@@ -2144,11 +2310,14 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   function showTouchHud(autoHide) {
     if (!stageCenterHud) return;
     stageCenterHud.classList.add('is-show');
+    hudShownAt = nowMs();
     clearTouchHudTimer();
     if (autoHide !== false) scheduleTouchHudHide();
   }
   function hideTouchHud() {
     clearTouchHudTimer();
+    clearTouchTapTimer();
+    touchLastTap = null;
     if (stageCenterHud) stageCenterHud.classList.remove('is-show');
   }
   function syncTouchHudMode(m) {
@@ -2162,28 +2331,42 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
     if (rel > 0.65) return 1;
     return 0;
   }
-  function handleSingleTouchTap(ev) {
-    if (mode === 'idle' || mode === 'waiting' || mode === 'ended') return;
-    var side = touchSideOf(ev.clientX);
-    var now = Date.now();
-    if (side !== 0) {
-      if (touchLastTap && touchLastTap.side === side && (now - touchLastTap.t) < 400) {
-        var accumulate = !!(touchChain && touchChain.side === side && (now - touchChain.t) < 750);
-        skipSeconds(side * 5, true, accumulate);
-        showTapFeedback(side < 0 ? '↺ 5秒' : '5秒 ↻');
-        touchChain = { side: side, t: now };
-        touchLastTap = null;
-        return;
-      }
-      touchLastTap = { side: side, t: now };
-      return;
-    }
-    /* 中央 1 タップ：3 ボタン HUD */
+  function toggleTouchHud() {
     if (stageCenterHud && stageCenterHud.classList.contains('is-show')) {
       hideTouchHud();
     } else {
       showTouchHud(true);
     }
+  }
+  function handleSingleTouchTap(ev) {
+    if (mode === 'idle' || mode === 'waiting' || mode === 'ended') return;
+    var side = touchSideOf(ev.clientX);
+    var now = Date.now();
+    if (side === 0) {
+      /* 中央 30%：遅延なしで即座に HUD トグル */
+      clearTouchTapTimer();
+      touchLastTap = null;
+      toggleTouchHud();
+      return;
+    }
+    /* 左右 35%：260ms 待機し、同側の 2 回目タップなら ±5 秒スキップ */
+    if (touchLastTap && touchLastTap.side === side && (now - touchLastTap.t) <= 260) {
+      clearTouchTapTimer();
+      touchLastTap = null;
+      var accumulate = !!(touchChain && touchChain.side === side && (now - touchChain.t) < 750);
+      skipSeconds(side * 5, true, accumulate);
+      showTapFeedback(side < 0 ? '↺ 5秒' : '5秒 ↻');
+      touchChain = { side: side, t: now };
+      return;
+    }
+    touchLastTap = { side: side, t: now };
+    clearTouchTapTimer();
+    touchTapTimer = window.setTimeout(function () {
+      touchTapTimer = 0;
+      touchLastTap = null;
+      if (mode === 'idle' || mode === 'waiting' || mode === 'ended') return;
+      toggleTouchHud();
+    }, 260);
   }
 
   /* ================================================================== */
@@ -2245,6 +2428,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   /* ================================================================== */
   var ptr = null;
   var suppressClick = false;
+  var lastTouchEndAt = -1e9;
   var mouseClickTimer = 0;
   var touchChainTimer = 0;
 
@@ -2309,6 +2493,10 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
     var p = ptr;
     if (ev && p.id && ev.pointerId && ev.pointerId !== p.id) return;
     ptr = null;
+    if (p.type !== 'mouse') {
+      suppressClick = true;
+      lastTouchEndAt = nowMs();
+    }
     if (p.drag) {
       suppressClick = true;
       return;
@@ -2329,6 +2517,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
 
   canvas.addEventListener('click', function (ev) {
     if (suppressClick) { suppressClick = false; return; }
+    if (nowMs() - lastTouchEndAt < 500) return;
     if (mode !== 'playing' && mode !== 'paused') return;
     if (mouseClickTimer) {
       window.clearTimeout(mouseClickTimer);
@@ -2342,6 +2531,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   });
   canvas.addEventListener('dblclick', function (ev) {
     ev.preventDefault();
+    if (nowMs() - lastTouchEndAt < 500) return;
     if (mouseClickTimer) {
       window.clearTimeout(mouseClickTimer);
       mouseClickTimer = 0;
@@ -2353,6 +2543,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   /* キーボード操作（YouTube 準拠）                                        */
   /* ================================================================== */
   window.addEventListener('keydown', function (ev) {
+    if (document.body && document.body.classList.contains('is-script-view')) return;
     var t = ev.target;
     var inField = !!(t && t.matches && t.matches('input,button,select,textarea,a,summary,audio,[contenteditable="true"]'));
     if (ev.key === 'Escape') {
@@ -2419,6 +2610,312 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
     cancelSpeech();
     stopNarrationAudio();
   });
+
+  /* ================================================================== */
+  /* 絵付き脚本モード（解説ブログ風 1 カラム）                             */
+  /* ================================================================== */
+  var scriptGen = 0;
+  var scriptBlobUrls = [];
+  var scriptObserver = null;
+  var scriptRenderQueue = [];
+  var scriptRenderBusy = false;
+  var scriptStillCanvas = document.createElement('canvas');
+  scriptStillCanvas.width = LOGICAL_W;
+  scriptStillCanvas.height = LOGICAL_H;
+  var scriptStillCtx = scriptStillCanvas.getContext('2d');
+
+  function isScriptView() {
+    return !!(document.body && document.body.classList.contains('is-script-view'));
+  }
+  function updateScriptToggleUI() {
+    var on = isScriptView();
+    if (!scriptToggleBtn) return;
+    scriptToggleBtn.textContent = on ? '動画で見る' : '脚本で読む';
+    scriptToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    scriptToggleBtn.hidden = on ? false : (mode === 'idle' || !STEPS.length);
+  }
+  function revokeScriptBlobs() {
+    for (var i = 0; i < scriptBlobUrls.length; i++) {
+      try { URL.revokeObjectURL(scriptBlobUrls[i]); } catch (e) { /* noop */ }
+    }
+    scriptBlobUrls = [];
+  }
+  function clearScriptView() {
+    scriptGen++;
+    scriptRenderQueue = [];
+    scriptRenderBusy = false;
+    if (scriptObserver) {
+      try { scriptObserver.disconnect(); } catch (e) { /* noop */ }
+      scriptObserver = null;
+    }
+    revokeScriptBlobs();
+    if (scriptView) scriptView.innerHTML = '';
+  }
+  function framesOfStep(st) {
+    var raw = (st && Array.isArray(st.scriptFrames)) ? st.scriptFrames : null;
+    if (!raw || !raw.length) {
+      var singleP = (st && typeof st.scriptP === 'number') ? st.scriptP : 0.88;
+      return [{ p: clamp(singleP, 0, 1), label: '' }];
+    }
+    var out = [];
+    for (var i = 0; i < raw.length; i++) {
+      var f = raw[i];
+      if (typeof f === 'number') {
+        out.push({ p: clamp(f, 0, 1), label: '' });
+      } else if (f && typeof f.p === 'number') {
+        out.push({ p: clamp(f.p, 0, 1), label: (typeof f.label === 'string') ? f.label : '' });
+      } else {
+        out.push({ p: 0.88, label: '' });
+      }
+    }
+    return out.length ? out : [{ p: 0.88, label: '' }];
+  }
+  function snapshotForScript(st, p) {
+    var slot = slotOf(st) || 1;
+    var ms = Math.round(slot * p);
+    return {
+      p: p, elapsed: ms, ms: ms,
+      step: st, stepId: st.id || '', stepIndex: STEPS.indexOf(st),
+      episode: EP, ep: EP, total: SCENE_TOTAL,
+      W: LOGICAL_W, H: LOGICAL_H,
+      C: C, FONT: FONT, TITLE_FONT: TITLE_FONT,
+      state: (EP && EP.alphas) ? EP.alphas : null,
+      voiceScale: unitVoiceScale(), mode: 'paused'
+    };
+  }
+  function drawScriptStill(st, p) {
+    if (!scriptStillCtx || !EP) return false;
+    var prevReduced = REDUCED;
+    REDUCED = true;
+    try {
+      if (scriptStillCanvas.width !== LOGICAL_W) scriptStillCanvas.width = LOGICAL_W;
+      if (scriptStillCanvas.height !== LOGICAL_H) scriptStillCanvas.height = LOGICAL_H;
+      scriptStillCtx.setTransform(1, 0, 0, 1, 0, 0);
+      scriptStillCtx.globalAlpha = 1;
+      scriptStillCtx.fillStyle = C.bg;
+      scriptStillCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      if (!paperTex) paperTex = makePaper();
+      if (paperTex) {
+        try {
+          scriptStillCtx.fillStyle = paperTex;
+          scriptStillCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+        } catch (e0) { /* noop */ }
+      }
+      if (typeof EP.draw === 'function') EP.draw(scriptStillCtx, snapshotForScript(st, p));
+      return true;
+    } catch (e) {
+      if (window.console && console.error) console.error('[app16] script still error:', e);
+      return false;
+    } finally {
+      REDUCED = prevReduced;
+    }
+  }
+  function scriptCanvasToUrl(onDone, gen) {
+    function finish(url) { onDone(url || null); }
+    function fallbackDataUrl() {
+      if (gen !== scriptGen) { finish(null); return; }
+      var url = '';
+      try { url = scriptStillCanvas.toDataURL('image/webp'); } catch (e) { url = ''; }
+      if (!url) {
+        try { url = scriptStillCanvas.toDataURL('image/png'); } catch (e2) { url = ''; }
+      }
+      finish(url);
+    }
+    if (gen !== scriptGen) { finish(null); return; }
+    if (typeof scriptStillCanvas.toBlob === 'function') {
+      try {
+        scriptStillCanvas.toBlob(function (blob) {
+          if (gen !== scriptGen) { finish(null); return; }
+          if (blob) {
+            var u = '';
+            try { u = URL.createObjectURL(blob); } catch (e) { u = ''; }
+            if (u) { scriptBlobUrls.push(u); finish(u); return; }
+          }
+          fallbackDataUrl();
+        }, 'image/webp', 0.86);
+        return;
+      } catch (e) { /* fall through to dataURL */ }
+    }
+    fallbackDataUrl();
+  }
+  function pumpScriptQueue() {
+    if (scriptRenderBusy) return;
+    if (!scriptRenderQueue.length) return;
+    var job = scriptRenderQueue.shift();
+    scriptRenderBusy = true;
+    var gen = scriptGen;
+    if (!drawScriptStill(job.st, job.p)) {
+      scriptRenderBusy = false;
+      if (scriptRenderQueue.length) window.setTimeout(pumpScriptQueue, 0);
+      return;
+    }
+    scriptCanvasToUrl(function (url) {
+      scriptRenderBusy = false;
+      if (gen === scriptGen && url && job.img) {
+        job.img.src = url;
+      }
+      if (scriptRenderQueue.length) window.setTimeout(pumpScriptQueue, 0);
+    }, gen);
+  }
+  function queueScriptFrame(job) {
+    if (!job) return;
+    scriptRenderQueue.push(job);
+    pumpScriptQueue();
+  }
+  function buildScriptStep(index, observerSupported) {
+    var st = STEPS[index];
+    var art = document.createElement('article');
+    art.className = 'script-step';
+    art.id = 'script-step-' + index;
+
+    var head = document.createElement('div');
+    head.className = 'script-step__head';
+    var no = document.createElement('span');
+    no.className = 'script-step__no';
+    no.textContent = '#' + (index + 1 < 10 ? '0' : '') + (index + 1);
+    var play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'script-step__play';
+    play.textContent = '▶ ここから再生';
+    play.addEventListener('click', function () {
+      setScriptView(false);
+      goStep(index);
+    });
+    head.appendChild(no);
+    head.appendChild(play);
+    art.appendChild(head);
+
+    var frames = framesOfStep(st);
+    var frameWrap = document.createElement('div');
+    frameWrap.className = 'script-frames' + (frames.length > 1 ? ' is-multi' : '');
+    for (var f = 0; f < frames.length; f++) {
+      var fr = document.createElement('figure');
+      fr.className = 'script-frame';
+      var box = document.createElement('div');
+      box.className = 'script-frame__box';
+      var img = document.createElement('img');
+      img.decoding = 'async';
+      img.alt = frames[f].label || ('Scene ' + (st.scene || 1) + ' 挿絵');
+      box.appendChild(img);
+      fr.appendChild(box);
+      if (frames[f].label) {
+        var cap = document.createElement('figcaption');
+        cap.className = 'script-frame__label';
+        cap.textContent = frames[f].label;
+        fr.appendChild(cap);
+      }
+      frameWrap.appendChild(fr);
+      var job = { img: img, st: st, p: frames[f].p };
+      if (observerSupported && scriptObserver) {
+        box.__scriptJob = job;
+        scriptObserver.observe(box);
+      } else {
+        queueScriptFrame(job);
+      }
+    }
+    art.appendChild(frameWrap);
+
+    var speech = document.createElement('p');
+    speech.className = 'script-step__speech';
+    speech.textContent = (typeof st.speech === 'string') ? st.speech : '';
+    art.appendChild(speech);
+    return art;
+  }
+  function buildScriptView() {
+    if (!scriptView) return;
+    clearScriptView();
+    if (!EP || !STEPS.length) return;
+    var gen = scriptGen;
+    var frag = document.createDocumentFragment();
+
+    var scenes = [];
+    var seen = {};
+    for (var i = 0; i < STEPS.length; i++) {
+      var sc = STEPS[i].scene || 1;
+      if (!seen[sc]) { seen[sc] = true; scenes.push(sc); }
+    }
+    scenes.sort(function (a, b) { return a - b; });
+
+    var nav = document.createElement('nav');
+    nav.className = 'script-nav';
+    nav.setAttribute('aria-label', 'シーン目次');
+    for (var n = 0; n < scenes.length; n++) {
+      var link = document.createElement('a');
+      link.href = '#script-scene-' + scenes[n];
+      link.textContent = 'Scene ' + scenes[n];
+      nav.appendChild(link);
+    }
+    frag.appendChild(nav);
+
+    var observerSupported = (typeof IntersectionObserver === 'function');
+    if (observerSupported) {
+      scriptObserver = new IntersectionObserver(function (entries) {
+        for (var e = 0; e < entries.length; e++) {
+          var ent = entries[e];
+          if (!ent.isIntersecting) continue;
+          var el = ent.target;
+          if (scriptObserver) {
+            try { scriptObserver.unobserve(el); } catch (err) { /* noop */ }
+          }
+          var job = el.__scriptJob;
+          if (gen === scriptGen && job) {
+            el.__scriptJob = null;
+            queueScriptFrame(job);
+          }
+        }
+      }, { rootMargin: '400px 0px', threshold: 0.01 });
+    }
+
+    for (var s = 0; s < scenes.length; s++) {
+      var sceneNo = scenes[s];
+      var sec = document.createElement('section');
+      sec.className = 'script-scene';
+      sec.id = 'script-scene-' + sceneNo;
+      var h = document.createElement('h2');
+      h.className = 'script-scene__title';
+      var noSpan = document.createElement('span');
+      noSpan.className = 'script-scene__no';
+      noSpan.textContent = 'Scene ' + sceneNo;
+      h.appendChild(noSpan);
+      var titleText = sceneTitleOf(sceneNo);
+      if (titleText) {
+        var titleSpan = document.createElement('span');
+        titleSpan.textContent = titleText;
+        h.appendChild(titleSpan);
+      }
+      sec.appendChild(h);
+      for (var k = 0; k < STEPS.length; k++) {
+        if ((STEPS[k].scene || 1) !== sceneNo) continue;
+        sec.appendChild(buildScriptStep(k, observerSupported));
+      }
+      frag.appendChild(sec);
+    }
+    scriptView.appendChild(frag);
+  }
+  function setScriptView(on) {
+    if (on) {
+      cancelSpeech();
+      pausePlayback();
+      if (isFsActive()) exitFullScreen();
+      hideTouchHud();
+      document.body.classList.add('is-script-view');
+      if (scriptView) scriptView.hidden = false;
+      buildScriptView();
+      if (STEPS[idx]) {
+        var block = document.getElementById('script-step-' + idx);
+        if (block) {
+          block.classList.add('is-current');
+          try { block.scrollIntoView({ block: 'start' }); } catch (e) { try { block.scrollIntoView(); } catch (e2) { /* noop */ } }
+        }
+      }
+      updateScriptToggleUI();
+    } else {
+      document.body.classList.remove('is-script-view');
+      if (scriptView) scriptView.hidden = true;
+      clearScriptView();
+      updateScriptToggleUI();
+    }
+  }
 
   /* ================================================================== */
   /* 描画ループ                                                            */
@@ -2522,7 +3019,21 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
       var slot = stepSlot || slotOf(st);
       if (!(slot > 0)) slot = 1;
       if (mode === 'playing') {
-        if (!audioPending) elapsed += dt * playRate;
+        var syncedToAudio = false;
+        if (voiceOn && !audioPending && !speechDone && !speechError &&
+            narrationAudio && narrationAudio.readyState >= 2 && !narrationAudio.paused) {
+          var audioNow = narrationAudio.currentTime;
+          var vsNow = unitVoiceScale() || 1;
+          var cueNow = cueMs(st);
+          if (audioNow > 0 || elapsed <= cueNow + 60) {
+            var audioElapsed = cueNow + audioNow * 1000 * vsNow;
+            if (audioElapsed >= 0) {
+              elapsed = audioElapsed;
+              syncedToAudio = true;
+            }
+          }
+        }
+        if (!audioPending && !syncedToAudio) elapsed += dt * playRate;
         if (narrationArmed) {
           var cue = cueMs(st);
           if (elapsed + 1 >= cue) armNarration(st, elapsed);
@@ -2572,19 +3083,27 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   });
   if (stageCenterPlay) stageCenterPlay.addEventListener('click', function (ev) {
     ev.stopPropagation();
+    if (nowMs() - hudShownAt < 280) return;
     if (mode === 'ended') { restartAll(); return; }
     togglePlay();
     scheduleTouchHudHide();
   });
   if (stagePrevBtn) stagePrevBtn.addEventListener('click', function (ev) {
     ev.stopPropagation();
+    if (nowMs() - hudShownAt < 280) return;
     prevScene();
     scheduleTouchHudHide();
   });
   if (stageNextBtn) stageNextBtn.addEventListener('click', function (ev) {
     ev.stopPropagation();
+    if (nowMs() - hudShownAt < 280) return;
     nextScene();
     scheduleTouchHudHide();
+  });
+  if (stageCenterHud) stageCenterHud.addEventListener('click', function (ev) {
+    if (ev.target !== stageCenterHud) return;
+    if (nowMs() - hudShownAt < 280) return;
+    hideTouchHud();
   });
   if (prevBtn) prevBtn.addEventListener('click', prevScene);
   if (nextBtn) nextBtn.addEventListener('click', nextScene);
@@ -2593,8 +3112,15 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   if (stageFsBtn) stageFsBtn.addEventListener('click', function (ev) { ev.stopPropagation(); toggleFullScreen(); });
   if (fsBtn) fsBtn.addEventListener('click', toggleFullScreen);
   if (backToUnitsBtn) backToUnitsBtn.addEventListener('click', returnToUnits);
+  if (scriptToggleBtn) scriptToggleBtn.addEventListener('click', function () {
+    if (isScriptView()) setScriptView(false);
+    else if (STEPS.length) setScriptView(true);
+  });
   if (againBtn) againBtn.addEventListener('click', restartAll);
   if (endUnitsBtn) endUnitsBtn.addEventListener('click', returnToUnits);
+  if (endScriptBtn) endScriptBtn.addEventListener('click', function () {
+    if (STEPS.length) setScriptView(true);
+  });
   if (continueBtn) continueBtn.addEventListener('click', continuePrompt);
 
   /* 速度ボタン：クリックでサイクル、長押し 380ms で一時 2.0x */
@@ -2694,6 +3220,7 @@ body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) .unit-card 
   /*__EXTERNAL_EPISODES__*/
 
   updateVoiceNote();
+  syncFsButtons();
   setMode('idle');
   measure();
   applyPlayRate(1.0, false);

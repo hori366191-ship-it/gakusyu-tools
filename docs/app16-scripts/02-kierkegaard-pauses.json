@@ -10,7 +10,7 @@
   "min_ms": 160,
   "method": "20ms RMS window <= threshold, consecutive >= min_ms, edge margins excluded"
  },
- "generated_at": "2026-12-15T20:32:46Z",
+ "generated_at": "2026-12-16T14:36:31Z",
  "total": {
   "steps": 30,
   "chars": 5985,
@@ -160,30 +160,30 @@
      "index": 2,
      "text": "精神とは自己である。",
      "est_start_p_slot": 0.1566,
-     "est_end_p_slot": 0.2102
+     "est_end_p_slot": 0.2572
     },
     {
      "index": 3,
      "text": "だが、自己とは何か。",
-     "est_start_p_slot": 0.2102,
-     "est_end_p_slot": 0.2958
+     "est_start_p_slot": 0.2572,
+     "est_end_p_slot": 0.3505
     },
     {
      "index": 4,
      "text": "自己とは、自己自身に関係する関係である。",
-     "est_start_p_slot": 0.2958,
-     "est_end_p_slot": 0.3956
+     "est_start_p_slot": 0.3505,
+     "est_end_p_slot": 0.4976
     },
     {
      "index": 5,
      "text": "あるいは、関係において、関係が自己自身に関係する、そのことである。",
-     "est_start_p_slot": 0.3956,
-     "est_end_p_slot": 0.6725
+     "est_start_p_slot": 0.4976,
+     "est_end_p_slot": 0.7297
     },
     {
      "index": 6,
      "text": "自己とは関係そのものではなく、関係が自己自身に関係する、そのことである。」",
-     "est_start_p_slot": 0.6725,
+     "est_start_p_slot": 0.7297,
      "est_end_p_slot": 0.9617
     }
    ]
@@ -1200,12 +1200,12 @@
      "index": 2,
      "text": "ふたつの要素がただ結びついているだけの状態を、彼は「消極的統一」と呼びます。",
      "est_start_p_slot": 0.3271,
-     "est_end_p_slot": 0.4794
+     "est_end_p_slot": 0.5665
     },
     {
      "index": 3,
      "text": "時計の歯車どうしにも見事な関係はありますが、時計を「自己」とは呼びませんよね。",
-     "est_start_p_slot": 0.4794,
+     "est_start_p_slot": 0.5665,
      "est_end_p_slot": 0.7834
     },
     {
@@ -1404,18 +1404,18 @@
      "index": 2,
      "text": "「関係が自己自身に関係するとき、この関係は積極的な第三者であり、これこそが自己なのである」。",
      "est_start_p_slot": 0.1069,
-     "est_end_p_slot": 0.2397
+     "est_end_p_slot": 0.2913
     },
     {
      "index": 3,
      "text": "身近な場面に置き換えてみましょう。",
-     "est_start_p_slot": 0.2397,
-     "est_end_p_slot": 0.2913
+     "est_start_p_slot": 0.2913,
+     "est_end_p_slot": 0.3542
     },
     {
      "index": 4,
      "text": "たとえば大事なテストで思うように点が取れず、ひどく落ち込んでいるあなたがいたとします。",
-     "est_start_p_slot": 0.2913,
+     "est_start_p_slot": 0.3542,
      "est_end_p_slot": 0.493
     },
     {
@@ -2092,12 +2092,12 @@
      "index": 0,
      "text": "たとえば、あなたが小説の「作者」として、主人公をゼロから自分で書いている場面を想像してみてください。",
      "est_start_p_slot": 0.0,
-     "est_end_p_slot": 0.281
+     "est_end_p_slot": 0.2339
     },
     {
      "index": 1,
      "text": "性格も、生い立ちも、物語の展開も、すべて自分の手で自由に決められるなら、もしその主人公が気に入らなくても、設定を書き直すか、原稿を閉じてやめるだけです。",
-     "est_start_p_slot": 0.281,
+     "est_start_p_slot": 0.2339,
      "est_end_p_slot": 0.6802
     },
     {
@@ -2636,24 +2636,24 @@
      "index": 2,
      "text": "しかしキルケゴールはこう書きました。",
      "est_start_p_slot": 0.2689,
-     "est_end_p_slot": 0.296
+     "est_end_p_slot": 0.3563
     },
     {
      "index": 3,
      "text": "「絶望の苦悶とは、ほかならぬ『死ぬことができない』ということである。",
-     "est_start_p_slot": 0.296,
+     "est_start_p_slot": 0.3563,
      "est_end_p_slot": 0.5043
     },
     {
      "index": 4,
      "text": "絶望とは、最後の希望であるはずの死さえも存在しない、ということなのである」。",
      "est_start_p_slot": 0.5043,
-     "est_end_p_slot": 0.6383
+     "est_end_p_slot": 0.6809
     },
     {
      "index": 5,
      "text": "嫌いな自分を消し去ろうとしながら、けっして自分自身から逃げ切ることも、消し去ることもできない。",
-     "est_start_p_slot": 0.6383,
+     "est_start_p_slot": 0.6809,
      "est_end_p_slot": 0.8726
     },
     {
@@ -3072,12 +3072,12 @@
      "index": 2,
      "text": "毎日それなりに楽しく暮らし、絶望なんて一度も感じていない人の方がずっと多いじゃないか」と。",
      "est_start_p_slot": 0.385,
-     "est_end_p_slot": 0.6978
+     "est_end_p_slot": 0.7382
     },
     {
      "index": 3,
      "text": "――まさにここから、キルケゴールのいちばん鋭い逆転が始まります。",
-     "est_start_p_slot": 0.6978,
+     "est_start_p_slot": 0.7382,
      "est_end_p_slot": 0.9538
     }
    ]
@@ -3250,18 +3250,18 @@
      "index": 0,
      "text": "キルケゴールは、ここで「医師」のたとえを持ち出します。",
      "est_start_p_slot": 0.0,
-     "est_end_p_slot": 0.1326
+     "est_end_p_slot": 0.0764
     },
     {
      "index": 1,
      "text": "本人の言葉を引きましょう。",
-     "est_start_p_slot": 0.1326,
-     "est_end_p_slot": 0.1808
+     "est_start_p_slot": 0.0764,
+     "est_end_p_slot": 0.1326
     },
     {
      "index": 2,
      "text": "「一般に医師は、まさに医師であるからこそ、本人が自分の状態について語ることを、そのまま信用しない」。",
-     "est_start_p_slot": 0.1808,
+     "est_start_p_slot": 0.1326,
      "est_end_p_slot": 0.3482
     },
     {
@@ -3280,12 +3280,12 @@
      "index": 5,
      "text": "先ほど確認した通り、絶望とは「悲しい気分」ではなく「心の仕組みのバランスの崩れ」です。",
      "est_start_p_slot": 0.6245,
-     "est_end_p_slot": 0.8092
+     "est_end_p_slot": 0.826
     },
     {
      "index": 6,
      "text": "だから、本人が苦しんでいないこと自体は、絶望していない証拠にはならないのです。",
-     "est_start_p_slot": 0.8092,
+     "est_start_p_slot": 0.826,
      "est_end_p_slot": 0.9729
     }
    ]
@@ -4514,12 +4514,12 @@
      "index": 2,
      "text": "本能のままに生きる動物も、「自分でありたくない」とは悩みません。",
      "est_start_p_slot": 0.1352,
-     "est_end_p_slot": 0.2347
+     "est_end_p_slot": 0.2696
     },
     {
      "index": 3,
      "text": "動物にはそもそも、一階も二階もないからです。",
-     "est_start_p_slot": 0.2347,
+     "est_start_p_slot": 0.2696,
      "est_end_p_slot": 0.3674
     },
     {
@@ -4950,12 +4950,12 @@
      "index": 0,
      "text": "さあ、最後にもう一度だけ、あの冒頭の言葉を振り返ってみましょう。",
      "est_start_p_slot": 0.0,
-     "est_end_p_slot": 0.1902
+     "est_end_p_slot": 0.1526
     },
     {
      "index": 1,
      "text": "「自己とは、自己自身に関係する関係である。",
-     "est_start_p_slot": 0.1902,
+     "est_start_p_slot": 0.1526,
      "est_end_p_slot": 0.2791
     },
     {
@@ -4968,12 +4968,12 @@
      "index": 3,
      "text": "人間の自己とは、派生的な、措定された関係である」。",
      "est_start_p_slot": 0.5271,
-     "est_end_p_slot": 0.6093
+     "est_end_p_slot": 0.6814
     },
     {
      "index": 4,
      "text": "冒頭では呪文にしか聞こえなかった言葉が、いまは私たちの身近な心の動きを映し出す設計図として、透けて見えてこないでしょうか。",
-     "est_start_p_slot": 0.6093,
+     "est_start_p_slot": 0.6814,
      "est_end_p_slot": 0.9679
     }
    ]
@@ -5106,12 +5106,12 @@
      "index": 0,
      "text": "ふだんの生活の中にいるだけでは、私たちは自分の揺れを「ただつらい」「なんとなく楽しい」としか捉えられません。",
      "est_start_p_slot": 0.0,
-     "est_end_p_slot": 0.2424
+     "est_end_p_slot": 0.2135
     },
     {
      "index": 1,
      "text": "けれど哲学という学問は、そこから一歩離れて厳密な言葉の地図を描くことで、私たちの身近な暮らしに、まったく新しい輪郭を与えてくれます。",
-     "est_start_p_slot": 0.2424,
+     "est_start_p_slot": 0.2135,
      "est_end_p_slot": 0.5263
     },
     {

@@ -92,9 +92,14 @@ PAUSE_WINDOW_MS = 20
 PAUSE_THRESHOLD_DBFS = -38.0
 PAUSE_MIN_MS = 160
 PAUSE_EDGE_MARGIN_MS = 20
-# 文境界を検出ポーズへ吸着させる許容差
-SNAP_MIN_MS = 350.0
-SNAP_RATIO = 0.10
+# 文境界の推定（句読点ポーズへの DP アライメント）
+#   - 文字種モーラ重み（漢字 2.1 / かな 1.0 / 句読点・ダッシュは休止重み）で発話時間を推定し、
+#     実測無音ポーズの位置と長さ（長い無音ほど文末らしい）を統合して単調増加 DP で割り当てる。
+BOUNDARY_DP_SIGMA_MS = 1400.0
+BOUNDARY_PAUSE_LEN_PENALTY = 6.0
+BOUNDARY_PAUSE_LEN_CAP_MS = 1200.0
+BOUNDARY_PAUSE_SHORT_MS = 280
+BOUNDARY_PAUSE_SHORT_PENALTY = 0.9
 
 CPS_WARN_MIN = 3.5
 CPS_WARN_MAX = 8.5
@@ -102,6 +107,7 @@ CPS_WARN_MAX = 8.5
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 AUDIO_DIR = os.path.join(ROOT, "site", "app16", "audio")
 PAUSES_PATH = os.path.join(ROOT, "docs", "app16-scripts", "02-kierkegaard-pauses.json")
+TIMINGS_PATH = os.path.join(ROOT, "docs", "app16-scripts", "02-kierkegaard-timings.json")
 CACHE_PATH = os.path.join(
     ROOT, "scripts", "app16", ".cache", "02-kierkegaard-analysis.json"
 )
@@ -607,6 +613,202 @@ def analyze_pcm(pcm: np.ndarray, sample_rate: int, step: Dict[str, object]) -> D
 
 
 # ---------------------------------------------------------------------------
+# 文境界推定（モーラ重み + 無音ポーズ長の単調増加 DP）
+# ---------------------------------------------------------------------------
+_SMALL_KANA = set("ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ")
+
+
+def char_speech_weight(ch: str) -> float:
+    """1 文字あたりの発話時間重み（漢字≒2.1, かな≒1.0, 句読点・ダッシュは休止重み）。"""
+    code = ord(ch)
+    if ch in "、，,":
+        return 0.7
+    if ch in "。．.！？!?":
+        return 0.2
+    if ch in "…‥":
+        return 1.0
+    if ch in "—―–‐-－─":
+        return 1.3
+    if ch in "「」『』（）()【】〔〕〈〉《》\"'“”‘’":
+        return 0.1
+    if ch in "・：；:;":
+        return 0.5
+    if (0x4E00 <= code <= 0x9FFF) or (0x3400 <= code <= 0x4DBF) or (0x20000 <= code <= 0x2FFFF):
+        return 2.1
+    if 0x3041 <= code <= 0x3096 or 0x30A1 <= code <= 0x30FA:
+        return 0.5 if ch in _SMALL_KANA else 1.0
+    if ch == "ー":
+        return 1.0
+    if ch.isdigit() or (ch.isascii() and ch.isalnum()):
+        return 1.0
+    return 0.5
+
+
+def text_speech_weight(text: str) -> float:
+    return sum(char_speech_weight(ch) for ch in text)
+
+
+def _speech_elapsed_to_time(exp_speech_ms: float, pauses: List[Dict[str, object]]) -> float:
+    """無音ポーズを差し引いた発話経過時間から、実時間軸の時刻へ変換する。"""
+    paused = 0.0
+    for p in pauses:
+        p_speech_start = float(p["start_ms"]) - paused
+        if exp_speech_ms <= p_speech_start:
+            return exp_speech_ms + paused
+        paused += float(p["dur_ms"])
+    return exp_speech_ms + paused
+
+
+def compute_sentence_boundaries(
+    sentences: List[str],
+    audio_ms: int,
+    pauses: List[Dict[str, object]],
+) -> Dict[str, object]:
+    """文境界を文末ポーズへ単調増加 DP で割り当てる。
+
+    返り値:
+      boundaries_ms  : [0, 境界mid..., audio_ms]（従来の est_start/end 用の境界時刻）
+      boundary_mid_ms: boundaries_ms と同じ（実測タイムラインと比較しやすい別名）
+      pause_indices  : 各文境界に割り当てた pauses の添字（-1 は補間）
+    """
+    n = len(sentences)
+    if n <= 0:
+        return {"boundaries_ms": [0.0], "boundary_mid_ms": [0.0], "pause_indices": []}
+    if n == 1:
+        return {
+            "boundaries_ms": [0.0, float(audio_ms)],
+            "boundary_mid_ms": [0.0, float(audio_ms)],
+            "pause_indices": [],
+        }
+
+    ps = [
+        (i, p)
+        for i, p in enumerate(pauses)
+        if float(p["dur_ms"]) > 0
+        and float(p["start_ms"]) >= 0.0
+        and float(p["end_ms"]) <= float(audio_ms)
+    ]
+    ps.sort(key=lambda ip: float(ip[1]["start_ms"]))
+
+    weights = [max(0.1, text_speech_weight(s)) for s in sentences]
+    total_w = sum(weights)
+    total_pause = sum(float(p["dur_ms"]) for _, p in ps)
+    speech_total = max(1.0, float(audio_ms) - total_pause)
+
+    cumulative: List[float] = []
+    acc = 0.0
+    for w in weights[:-1]:
+        acc += w
+        cumulative.append(acc / total_w * speech_total)
+
+    need = n - 1
+    m = len(ps)
+    chosen_indices: List[int] = []
+
+    if m >= need:
+        speech_elapsed: List[float] = []
+        paused_before = 0.0
+        for _, p in ps:
+            speech_elapsed.append(float(p["start_ms"]) - paused_before)
+            paused_before += float(p["dur_ms"])
+
+        def match_cost(k: int, j: int) -> float:
+            _, p = ps[j]
+            dur = float(p["dur_ms"])
+            dt = speech_elapsed[j] - cumulative[k]
+            time_cost = (dt / BOUNDARY_DP_SIGMA_MS) ** 2
+            len_cost = BOUNDARY_PAUSE_LEN_PENALTY * (
+                1.0 - min(dur, BOUNDARY_PAUSE_LEN_CAP_MS) / BOUNDARY_PAUSE_LEN_CAP_MS
+            )
+            if dur < BOUNDARY_PAUSE_SHORT_MS:
+                len_cost += BOUNDARY_PAUSE_SHORT_PENALTY
+            return time_cost + len_cost
+
+        inf = float("inf")
+        dp = [[inf] * m for _ in range(need)]
+        prev = [[-1] * m for _ in range(need)]
+        for j in range(m):
+            dp[0][j] = match_cost(0, j)
+        for k in range(1, need):
+            best = inf
+            best_j = -1
+            for j in range(m):
+                if j > 0 and dp[k - 1][j - 1] < best:
+                    best = dp[k - 1][j - 1]
+                    best_j = j - 1
+                if best < inf:
+                    dp[k][j] = best + match_cost(k, j)
+                    prev[k][j] = best_j
+        end_j = min(range(m), key=lambda j: dp[need - 1][j])
+        chosen_local = [0] * need
+        j = end_j
+        for k in range(need - 1, -1, -1):
+            chosen_local[k] = j
+            j = prev[k][j]
+        chosen_indices = [ps[j][0] for j in chosen_local]
+        mids = [float(ps[j][1]["mid_ms"]) for j in chosen_local]
+    else:
+        chosen_indices = [-1] * need
+        mids = [_speech_elapsed_to_time(exp, ps) for exp in cumulative]
+
+    boundaries = [0.0] + mids + [float(audio_ms)]
+    for i in range(1, len(boundaries)):
+        if boundaries[i] < boundaries[i - 1]:
+            boundaries[i] = boundaries[i - 1]
+        if boundaries[i] > float(audio_ms):
+            boundaries[i] = float(audio_ms)
+    return {
+        "boundaries_ms": boundaries,
+        "boundary_mid_ms": list(boundaries),
+        "pause_indices": chosen_indices,
+    }
+
+
+_MEASURED_TIMINGS_CACHE: Optional[Dict[str, Dict[str, object]]] = None
+
+
+def load_measured_timings() -> Dict[str, Dict[str, object]]:
+    """02-kierkegaard-timings.json（実測＋Gemini 補正）があれば読み込む。"""
+    global _MEASURED_TIMINGS_CACHE
+    if _MEASURED_TIMINGS_CACHE is not None:
+        return _MEASURED_TIMINGS_CACHE
+    out: Dict[str, Dict[str, object]] = {}
+    try:
+        if os.path.exists(TIMINGS_PATH):
+            with open(TIMINGS_PATH, "r", encoding="utf-8") as fp:
+                doc = json.load(fp)
+            for st in doc.get("steps", []):
+                if isinstance(st, dict) and st.get("id"):
+                    out[str(st["id"])] = st
+    except Exception:
+        out = {}
+    _MEASURED_TIMINGS_CACHE = out
+    return out
+
+
+def measured_boundary_mids(step_id: str, audio_ms: int, n_sentences: int) -> Optional[List[float]]:
+    """実測タイムラインの文境界 mid（0, 実測pause mid..., audio_ms）を返す。"""
+    st = load_measured_timings().get(step_id)
+    if not isinstance(st, dict):
+        return None
+    if int(st.get("audio_ms") or -1) != int(audio_ms):
+        return None
+    mids = st.get("boundary_mid_ms")
+    if not isinstance(mids, list) or len(mids) != n_sentences + 1:
+        return None
+    try:
+        vals = [float(v) for v in mids]
+    except (TypeError, ValueError):
+        return None
+    if vals[0] != 0.0:
+        return None
+    for i in range(1, len(vals)):
+        if vals[i] < vals[i - 1]:
+            return None
+    return vals
+
+
+# ---------------------------------------------------------------------------
 # 時刻表（JSON）組み立て
 # ---------------------------------------------------------------------------
 def build_step_entry(
@@ -636,34 +838,13 @@ def build_step_entry(
         )
 
     sentences = split_sentences(speech)
-    total_chars = max(1, sum(len(s) for s in sentences))
-    bounds: List[float] = [0.0]
-    used = set()
-    cum = 0
-    for s in sentences[:-1]:
-        cum += len(s)
-        t_est = (cum / float(total_chars)) * audio_ms
-        tol = max(SNAP_MIN_MS, SNAP_RATIO * audio_ms)
-        best_idx = -1
-        best_d = None
-        for i, p in enumerate(pauses):
-            if i in used:
-                continue
-            d = abs(float(p["mid_ms"]) - t_est)
-            if best_d is None or d < best_d:
-                best_d = d
-                best_idx = i
-        if best_idx >= 0 and best_d is not None and best_d <= tol:
-            used.add(best_idx)
-            t = float(pauses[best_idx]["mid_ms"])
-        else:
-            t = t_est
-        bounds.append(min(max(t, 0.0), float(audio_ms)))
-    bounds.append(float(audio_ms))
-    # 単調増加を保証
-    for i in range(1, len(bounds)):
-        if bounds[i] < bounds[i - 1]:
-            bounds[i] = bounds[i - 1]
+    boundary_info = compute_sentence_boundaries(sentences, audio_ms, pauses)
+    bounds: List[float] = [float(v) for v in boundary_info["boundaries_ms"]]
+    # 実測タイムライン（measure-timings.py）があれば実音声を優先して補正する
+    if audio_ms > 0 and sentences:
+        measured_mids = measured_boundary_mids(str(step["id"]), audio_ms, len(sentences))
+        if measured_mids is not None:
+            bounds = measured_mids
 
     sentence_entries: List[Dict[str, object]] = []
     for i, s in enumerate(sentences):
