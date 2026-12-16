@@ -1932,18 +1932,37 @@ test('[lens] 凸レンズは問題ページに像・模範光線が出ず、解�
   assert.ok(a.includes('M11 3L13 3L25.6 9.3'), 'case5の1本目光線が右焦点方向へ屈折する');
 });
 
-test('[circuit] 電気回路P1〜P4はSVGが問題数分（8+8+8+6=30）出て、P1/P2は電球増加順・P2(3)(6)に答えがない', () => {
+test('[circuit] 電気回路P1〜P4はSVGが問題数分（8+8+6+4=26）で、P3/P4は独立番号・解答2P・既存の不変条件を保つ', () => {
   const byId = byIdOf(loadAllData().data.materials);
   const m = byId['electric-circuit'];
-  const expectedSvg = [8, 8, 8, 6];
+  assert.equal(m.pages.length, 6, '電気回路は全6ページ');
+  assert.equal(m.pages.filter((p) => p.answer !== true).length, 4, '問題4ページ');
+  assert.equal(m.pages.filter((p) => p.answer === true).length, 2, '解答2ページ');
+  assert.equal(m.duplex, true, 'duplex:true');
+
+  const expectedSvg = [8, 8, 6, 4];
   let total = 0;
   expectedSvg.forEach((n, i) => {
     const html = app.pageHtml(m.pages[i], m, i, m.pages.length);
     assert.equal(count(html, '<svg'), n, '電気回路P' + (i + 1) + ' のSVG数');
-    assert.equal(m.pages[i].problems.length, n, '電気回路P' + (i + 1) + ' の問題数');
     total += count(html, '<svg');
   });
-  assert.equal(total, 30, '問題ページのSVG合計は30');
+  assert.equal(total, 26, '問題ページのSVG合計は26');
+  assert.equal(m.pages[0].problems.length, 8, 'P1の問題数は8');
+  assert.equal(m.pages[1].problems.length, 8, 'P2の問題数は8');
+  assert.equal(m.pages[2].basics.length, 3, 'P3上段の基本問題は3');
+  assert.equal(m.pages[2].problems.length, 3, 'P3下段の整理表問題は3');
+  assert.equal(m.pages[3].problems.length, 4, 'P4の整理表問題は4');
+  const p3nos = plain([...m.pages[2].basics.map((b) => b.no), ...m.pages[2].problems.map((pr) => pr.no)]);
+  assert.deepEqual(p3nos, ['(1)', '(2)', '(3)', '(4)', '(5)', '(6)'], 'P3は独立番号(1)〜(6)');
+  const p4nos = plain(m.pages[3].problems.map((pr) => pr.no));
+  assert.deepEqual(p4nos, ['(1)', '(2)', '(3)', '(4)'], 'P4は独立番号(1)〜(4)');
+  assert.equal(p3nos.concat(p4nos).includes('(9)'), false, 'P3/P4は通し番号(9)〜(14)を使わない');
+  assert.equal(p3nos.concat(p4nos).includes('(14)'), false, 'P3/P4は通し番号(9)〜(14)を使わない');
+  assert.deepEqual(plain(m.pages[2].problems.map((pr) => pr.rows.length)), [3, 3, 4], 'P3は直列2抵抗×2＋直列3抵抗×1');
+  assert.deepEqual(plain(m.pages[2].problems.map((pr) => (pr.circuit.components || []).filter((c) => c.type === 'resistor').length)), [2, 2, 3], 'P3の抵抗数');
+  assert.deepEqual(plain(m.pages[3].problems.map((pr) => pr.rows.length)), [3, 3, 4, 4], 'P4は並列2抵抗×2＋混合2問');
+  assert.deepEqual(plain(m.pages[3].problems.map((pr) => (pr.circuit.components || []).filter((c) => c.type === 'resistor').length)), [2, 2, 3, 3], 'P4の抵抗数');
 
   // P1/P2 は電球数が単調非減少（電球2個問題から段階的に増える順序）
   [0, 1].forEach((pi) => {
@@ -1967,9 +1986,11 @@ test('[circuit] 電気回路P1〜P4はSVGが問題数分（8+8+8+6=30）出て�
   const p2html = app.pageHtml(p2, m, 1, m.pages.length);
   assert.equal(p2html.includes('lp-answer-sheet'), false, 'P2問題ページに解答シートを出さない');
   assert.equal(p2html.includes('lp-ans-value'), false, 'P2問題ページに解答値を出さない');
-  // 中学物理標準記法の不変条件: 全問水平配置・P1電池に電圧なし・P2は点記号と両矢印のみ（片矢印ゼロ）・P3にV-I-R円図と斜体変数
+
+  // 中学物理標準記法の不変条件: 全問水平配置・P1電池に電圧なし・P2は点記号と両矢印のみ（片矢印ゼロ）
   m.pages.slice(0, 4).forEach((pg, pi) => {
-    pg.problems.forEach((pr) => {
+    const probs = [...(pg.problems || []), ...(pi === 2 ? pg.basics : [])];
+    probs.forEach((pr) => {
       (pr.circuit.components || []).forEach((c) => {
         assert.notEqual(c.dir, 'v', 'P' + (pi + 1) + pr.no + ' の部品は水平配置');
       });
@@ -1983,23 +2004,105 @@ test('[circuit] 電気回路P1〜P4はSVGが問題数分（8+8+8+6=30）出て�
     assert.equal((pr.circuit.arrows || []).length, 0, 'P2' + pr.no + ' は電圧問題なので片矢印を使わない');
     assert.ok((pr.circuit.nodes || []).length >= 3, 'P2' + pr.no + ' は区間指定用の点記号を持つ');
   });
-  const p3html = app.pageHtml(m.pages[2], m, 2, m.pages.length);
-  assert.ok(p3html.includes('lp-cw-vir'), 'P3にオームの法則の円形V-I-R図がある');
-  assert.ok(p3html.includes('lp-svg-var') && p3html.includes('lp-var'), 'P3の図・解答欄に斜体物理量記号がある');
-  // 問題欄と解答シートの項目ラベルが全24問で1対1一致すること
-  const ansSections = [...m.pages[4].sections, ...m.pages[5].sections];
-  m.pages.slice(0, 4).forEach((pg, pi) => {
-    const sec = ansSections[pi];
-    assert.equal(sec.items.length, pg.problems.length, 'P' + (pi + 1) + ' と解答の問題数が一致');
+  // 紙面内に素のheaderや直接色を出さない
+  m.pages.forEach((pg, pi) => {
+    const html = app.pageHtml(pg, m, pi, m.pages.length);
+    assert.equal(html.includes('<header'), false, 'P' + (pi + 1) + ' に素の<header>を置かない');
+    assert.equal(/fill="#|stroke="#|rgb\(|hsl\(/.test(html), false, 'P' + (pi + 1) + ' に直接色を書かない');
+  });
+});
+
+test('[circuit] 新UIは円形V-I-R図を使わず、P3/P4にまとめバー・式欄・単位換算・V・I・R整理表・斜体物理量を出す', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['electric-circuit'];
+  const htmls = [0, 1, 2, 3].map((pi) => app.pageHtml(m.pages[pi], m, pi, m.pages.length));
+  htmls.forEach((html, pi) => {
+    assert.equal(html.includes('lp-cw-vir'), false, 'P' + (pi + 1) + ' に廃止した円形V-I-R図(lp-cw-vir)を出さない');
+  });
+  const p3html = htmls[2];
+  const p4html = htmls[3];
+  assert.ok(p3html.includes('lp-rulebar') && p3html.includes('lp-rulebar--3'), 'P3に3列の横長まとめバー(lp-rulebar)');
+  assert.ok(p4html.includes('lp-rulebar') && p4html.includes('lp-rulebar--2'), 'P4に2列の横長まとめバー(lp-rulebar)');
+
+  // P3上段(1)〜(3): 3問それぞれに「式」欄と答え記入欄、300 mA/400 mAの単位換算
+  assert.equal(count(p3html, 'lp-basic-item'), 3, 'P3上段に基本3問');
+  assert.equal(count(p3html, 'lp-basic-row'), 6, 'P3上段は式欄と答え欄の2行×3問');
+  assert.ok(p3html.includes('lp-basic-k">式</span>'), 'P3上段に式欄');
+  assert.ok(p3html.includes('300 mA'), 'P3(2)に300 mAの表示');
+  assert.ok(p3html.includes('400 mA'), 'P3(3)に400 mAの表示');
+  const p6html = app.pageHtml(m.pages[5], m, 5, m.pages.length);
+  assert.ok(p6html.includes('300 mA = 0.3 A'), 'P6(2)に300 mA→0.3 Aの単位換算');
+  assert.ok(p6html.includes('400 mA = 0.4 A'), 'P6(3)に400 mA→0.4 Aの単位換算');
+
+  // P3(4)〜(6)・P4(1)〜(4)のV・I・R整理表（既知セル＋空欄セル）
+  function virTables(html) {
+    return html.split('<table class="lp-vir-tbl"').slice(1).map((s) => s.slice(0, s.indexOf('</table>')));
+  }
+  const p3tables = virTables(p3html);
+  const p4tables = virTables(p4html);
+  assert.equal(p3tables.length, 3, 'P3(4)〜(6)に整理表3つ');
+  assert.equal(p4tables.length, 4, 'P4(1)〜(4)に整理表4つ');
+  p3tables.concat(p4tables).forEach((tbl, idx) => {
+    assert.ok(tbl.includes('lp-vir-given'), '整理表' + (idx + 1) + ' に既知セル');
+    assert.ok(tbl.includes('lp-vir-blank'), '整理表' + (idx + 1) + ' に空欄セル');
+  });
+  assert.equal(count(p6html, 'class="lp-vir-tbl lp-vir-tbl--mini"'), 7, 'P6に解答ミニ整理表7つ');
+  assert.ok(p6html.includes('lp-vir-ans'), 'P6解答表に解答セル');
+
+  // 物理量の斜体クラス
+  [p3html, p4html].forEach((html, i) => {
+    assert.ok(html.includes('lp-svg-var') && html.includes('lp-var'), 'P' + (i + 3) + 'に斜体物理量クラス(lp-svg-var / lp-var)');
+  });
+});
+
+test('[circuit] 解答整合: P1/P2⇔P5は全問ラベル一致（P2(8)含む）、P3/P4⇔P6は整理表の行・既知値一致とV=R×I検算', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['electric-circuit'];
+  const p5 = m.pages[4];
+  [0, 1].forEach((pi) => {
+    const pg = m.pages[pi];
+    const sec = p5.sections[pi];
+    assert.equal(sec.items.length, pg.problems.length, 'P' + (pi + 1) + ' とP5の解答数が一致');
     pg.problems.forEach((pr, idx) => {
-      const want = pr.circuit.blanks.map((b) => b.label);
-      const got = sec.items[idx].answers.map((a) => a.label);
-      assert.deepEqual(got, want, 'P' + (pi + 1) + pr.no + ' の解答欄と解答ラベルが一致');
+      assert.equal(sec.items[idx].no, pr.no, 'P' + (pi + 1) + pr.no + ' の解答番号が一致');
+      assert.deepEqual(plain(sec.items[idx].answers.map((a) => a.label)), plain(pr.circuit.blanks.map((b) => b.label)), 'P' + (pi + 1) + pr.no + ' のblanksラベルと解答ラベルが順序込みで一致');
+    });
+  });
+  const p2 = m.pages[1];
+  const p2no8 = plain(p2.problems[7].circuit.blanks.map((b) => b.label));
+  assert.deepEqual(p2no8, ['ST間', 'PU間', '電源', 'PV間'], 'P2(8)のblanksラベル');
+  assert.deepEqual(plain(p5.sections[1].items[7].answers.map((a) => a.label)), p2no8, 'P2(8)の解答ラベル');
+
+  const p3 = m.pages[2];
+  const p4 = m.pages[3];
+  const p6 = m.pages[5];
+  const p3nos = plain([...p3.basics.map((b) => b.no), ...p3.problems.map((pr) => pr.no)]);
+  const p6p3nos = plain([...p6.basic.map((b) => b.no), ...p6.series.map((pr) => pr.no)]);
+  assert.deepEqual(p6p3nos, p3nos, 'P3(1)〜(6)とP6の基本3問＋直列3問の番号が一致');
+  assert.deepEqual(plain(p6.parallel.map((pr) => pr.no)), plain(p4.problems.map((pr) => pr.no)), 'P4(1)〜(4)とP6並列・混合4問の番号が一致');
+
+  const tablePairs = [];
+  p3.problems.forEach((pr, i) => tablePairs.push(['P3' + pr.no, pr, p6.series[i]]));
+  p4.problems.forEach((pr, i) => tablePairs.push(['P4' + pr.no, pr, p6.parallel[i]]));
+  assert.equal(tablePairs.length, 7, 'V・I・R整理表は計7問');
+  tablePairs.forEach(([tag, pr, ans]) => {
+    assert.ok(pr && ans, tag + ' の問題表と解答表がある');
+    assert.equal(ans.rows.length, pr.rows.length, tag + ' の問題表と解答表の行数が一致');
+    assert.deepEqual(plain(ans.rows.map((r) => r.label)), plain(pr.rows.map((r) => r.label)), tag + ' の行ラベルが一致');
+    pr.rows.forEach((row, ri) => {
+      assert.deepEqual(plain(ans.rows[ri].given), plain(row.given), tag + ' ' + row.label + ' の既知値が一致');
+    });
+    ans.rows.forEach((row) => {
+      const V = Number(row.answer.V);
+      const I = Number(row.answer.I);
+      const R = Number(row.answer.R);
+      assert.ok(Number.isFinite(V) && Number.isFinite(I) && Number.isFinite(R), tag + ' ' + row.label + ' のV/I/Rが数値');
+      assert.ok(Math.abs(V - R * I) <= 1e-9, tag + ' ' + row.label + ' がV=R×Iを満たす（V=' + V + ', R×I=' + (R * I) + '）');
     });
   });
   // 解答ページ（P5/P6）には解答値が出る（対照）
   const ansHtml = app.pageHtml(m.pages[4], m, 4, m.pages.length);
-  assert.ok(ansHtml.includes('lp-ans-value'), '解答ページには解答値が出る');
+  assert.ok(ansHtml.includes('lp-ans-value'), 'P5解答ページには解答値が出る');
 });
 
 test('[romaji] ローマ字表はP1まとめ＋P2書き取り練習（16行×9列）と手書き準拠フォント設定がある', () => {

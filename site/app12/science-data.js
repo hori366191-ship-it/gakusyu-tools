@@ -21,165 +21,189 @@
   /* ============================================================
    * 教材1: 電気回路とオームの法則（A4縦・全6ページ）
    * 中学物理の標準作図記法（水平電源・水平並列・導線脇の小矢印・
-   * 破線引き出し両矢印・点記号/斜体変数記号対応）で全30問を設計・検算済み:
+   * 破線引き出し両矢印・点記号/斜体変数記号対応）で全26回路を設計・検算済み:
    *  ①電流（8問・電球数2→2→2→2→3→3→4→4）
    *     (1)直列0.6 (2)直列1.5 (3)並列0.5+0.8=1.3 (4)並列1.1-0.4=0.7
    *     (5)0.7+0.5=1.2 (6)0.4+0.8=1.2 (7)左0.6+0.9=右1.0+0.5=1.5
    *     (8)0.3+0.6+0.5=1.4, 中+下合流V=1.1
-   *  ②電圧（8問・電球数2→2→2→2→3→3→3→3）
+   *  ②電圧（8問）
    *     (1)6-2=4 (2)3.5+4.5=8 (3)並列各6 (4)並列各4.5
-   *     (5)12-3-4=5, 3+5=8, 5+4=9 (6)並列各9 (7)12-4=8 (8)電源6, 6-2.5=3.5
-   *  ③オーム基本・直列 (1)6÷3=2 (2)12÷3=4 (3)0.5×10=5 (4)8, 8÷4=2
-   *     (5)6+10=16, 6÷2=3, 10÷2=5 (6)6÷2=3, 3×4=12, 6+12=18
-   *     (7)18-12=6, 6÷2=3, 12÷3=4, 2+4=6 (8)2+3=5, 15÷5=3, 6, 9
-   *  ④オーム並列・混合 (9)6÷3=2, 6÷6=1, 計3 (10)5-3=2, 3×4=12, 12÷2=6
-   *     (11)2+1=3, V=6, 6÷2=3, 6÷1=6, 6÷3=2
-   *     (12)V=12, 12÷6=2, 3+2=5, 12÷3=4, 12÷5=2.4
-   *     (13)V2=1×6=6, I2=6÷3=2, I1=3, V1=6, V=12, R=4
-   *     (14)並列合成4, R=6, I=3, V1=6, V2=12, I1=1, I2=2
+   *     (5)12-3-4=5, 3+5=8, 5+4=9 (6)並列各9 (7)12-4=8
+   *     (8)並列3.5, 直列5.5, 電源9, PU間3.5, PV間9
+   *  ③オーム基本・直列（基本3問＋V・I・R整理表3問）
+   *     (1)9÷15=0.6 (2)300mA=0.3A, 6÷0.3=20 (3)400mA=0.4A, 25×0.4=10
+   *     (4)直列2抵抗 12V/10Ω/20Ω → 0.4A, V=4/8, R=30Ω
+   *     (5)直列2抵抗 15V/9V/12Ω → 0.5A, R1=18Ω, 全体30Ω
+   *     (6)直列3抵抗 0.4A/5Ω/6V/15Ω → V=2/6/6, 電源14V, 35Ω
+   *  ④オーム並列・混合（V・I・R整理表4問）
+   *     (1)並列2抵抗 12V/20Ω/30Ω → 0.6+0.4=1.0A, 合成12Ω
+   *     (2)並列2抵抗 全体1.5A/枝0.9A/15Ω → V=9V, R2=10Ω, 合成6Ω
+   *     (3)左2並列＋右直列 12Ω/6Ω/4Ω → V=6/6/6, I=1.5A, 全体12V/8Ω
+   *     (4)左直列＋右2並列 20V/4Ω/10Ω/15Ω → I=2.0A, V1=8V, 並列12V, 全体10Ω
+   *  解答1: ①電流・②電圧（Page2(8)は新回路へ更新）
+   *  解答2: ③基本3問は式＋答え、③(4)〜(6)・④(1)〜(4)はミニ整理表＋メモ
    * ============================================================ */
   var ELECTRIC_CIRCUIT = {
-    id: 'electric-circuit',
-    slug: 'electric-circuit',
-    title: '電気回路とオームの法則',
-    subject: 'science',
+    id: "electric-circuit",
+    slug: "electric-circuit",
+    title: "電気回路とオームの法則",
+    subject: "science",
     duplex: true,
     pages: [
-      /* ---------- Page 1: ① 電流の大きさ（全8問：電球2個×4 → 3個×2 → 4個×2） ---------- */
       {
-        id: 'circuit-current',
-        kind: 'circuit-worksheet',
-        caption: '① 電流の大きさ',
-        lead: '次の各回路で、それぞれ各点での電流の大きさを求めなさい。',
+        id: "circuit-current",
+        kind: "circuit-worksheet",
+        caption: "① 電流の大きさ",
+        lead: "下の各回路で、指定された各点を流れる電流の大きさを求めましょう。",
         columns: 2,
         problems: [
           {
-            no: '(1)',
+            no: "(1)",
             circuit: {
               viewBox: [204, 106],
               wires: [
                 [22, 24, 182, 24],
-                [22, 24, 22, 82], [182, 24, 182, 82],
+                [22, 24, 22, 82],
+                [182, 24, 182, 82],
                 [22, 82, 182, 82]
               ],
               components: [
-                { type: 'battery', x: 102, y: 24, polarity: 'left-plus' },
-                { type: 'bulb', x: 68, y: 82, r: 10 },
-                { type: 'bulb', x: 136, y: 82, r: 10 }
+                { type: "battery", x: 102, y: 24, polarity: "left-plus" },
+                { type: "bulb", x: 68, y: 82, r: 10 },
+                { type: "bulb", x: 136, y: 82, r: 10 }
               ],
               blanks: [
-                { label: 'P', sep: '…', unit: 'A' }, { label: 'Q', sep: '…', unit: 'A' },
-                { label: 'R', sep: '…', unit: 'A' }, { label: 'S', sep: '…', unit: 'A' }
+                { label: "P", sep: "…", unit: "A" },
+                { label: "Q", sep: "…", unit: "A" },
+                { label: "R", sep: "…", unit: "A" },
+                { label: "S", sep: "…", unit: "A" }
               ],
               nodes: [
-                { x: 38, y: 82, label: 'P', labelPos: 'top' },
-                { x: 102, y: 82, label: 'Q', labelPos: 'top' },
-                { x: 166, y: 82, label: 'R', labelPos: 'top' },
-                { x: 152, y: 24, label: 'S', labelPos: 'top' }
+                { x: 38, y: 82, label: "P", labelPos: "top" },
+                { x: 102, y: 82, label: "Q", labelPos: "top" },
+                { x: 166, y: 82, label: "R", labelPos: "top" },
+                { x: 152, y: 24, label: "S", labelPos: "top" }
               ],
               arrows: [
-                { x: 56, y: 24, dir: 'left', arrowSide: 'bottom', label: '0.6 A', labelPos: 'top' }
+                { x: 56, y: 24, dir: "left", arrowSide: "bottom", label: "0.6 A", labelPos: "top" }
               ]
             }
           },
           {
-            no: '(2)',
+            no: "(2)",
             circuit: {
               viewBox: [204, 106],
               wires: [
                 [22, 24, 182, 24],
-                [22, 24, 22, 82], [182, 24, 182, 82],
+                [22, 24, 22, 82],
+                [182, 24, 182, 82],
                 [22, 82, 182, 82]
               ],
               components: [
-                { type: 'battery', x: 102, y: 24, polarity: 'left-plus' },
-                { type: 'bulb', x: 64, y: 82, r: 10 },
-                { type: 'bulb', x: 140, y: 82, r: 10 }
+                { type: "battery", x: 102, y: 24, polarity: "left-plus" },
+                { type: "bulb", x: 64, y: 82, r: 10 },
+                { type: "bulb", x: 140, y: 82, r: 10 }
               ],
               blanks: [
-                { label: 'P', sep: '…', unit: 'A' }, { label: 'Q', sep: '…', unit: 'A' },
-                { label: 'R', sep: '…', unit: 'A' }, { label: 'S', sep: '…', unit: 'A' }
+                { label: "P", sep: "…", unit: "A" },
+                { label: "Q", sep: "…", unit: "A" },
+                { label: "R", sep: "…", unit: "A" },
+                { label: "S", sep: "…", unit: "A" }
               ],
               nodes: [
-                { x: 56, y: 24, label: 'P', labelPos: 'top' },
-                { x: 36, y: 82, label: 'Q', labelPos: 'top' },
-                { x: 168, y: 82, label: 'R', labelPos: 'top' },
-                { x: 152, y: 24, label: 'S', labelPos: 'top' }
+                { x: 56, y: 24, label: "P", labelPos: "top" },
+                { x: 36, y: 82, label: "Q", labelPos: "top" },
+                { x: 168, y: 82, label: "R", labelPos: "top" },
+                { x: 152, y: 24, label: "S", labelPos: "top" }
               ],
               arrows: [
-                { x: 102, y: 82, dir: 'right', arrowSide: 'bottom', label: '1.5 A', labelPos: 'top' }
+                { x: 102, y: 82, dir: "right", arrowSide: "bottom", label: "1.5 A", labelPos: "top" }
               ]
             }
           },
           {
-            no: '(3)',
+            no: "(3)",
             circuit: {
               viewBox: [216, 120],
               wires: [
                 [20, 22, 188, 22],
-                [20, 22, 20, 80], [20, 80, 44, 80],
-                [44, 58, 44, 102], [44, 58, 164, 58], [44, 102, 164, 102], [164, 58, 164, 102],
-                [164, 80, 188, 80], [188, 22, 188, 80]
+                [20, 22, 20, 80],
+                [20, 80, 44, 80],
+                [44, 58, 44, 102],
+                [44, 58, 164, 58],
+                [44, 102, 164, 102],
+                [164, 58, 164, 102],
+                [164, 80, 188, 80],
+                [188, 22, 188, 80]
               ],
               components: [
-                { type: 'battery', x: 104, y: 22, polarity: 'left-plus' },
-                { type: 'bulb', x: 104, y: 58, r: 9.5 },
-                { type: 'bulb', x: 104, y: 102, r: 9.5 }
+                { type: "battery", x: 104, y: 22, polarity: "left-plus" },
+                { type: "bulb", x: 104, y: 58, r: 9.5 },
+                { type: "bulb", x: 104, y: 102, r: 9.5 }
               ],
               blanks: [
-                { label: 'P', sep: '…', unit: 'A' }, { label: 'Q', sep: '…', unit: 'A' },
-                { label: 'R', sep: '…', unit: 'A' }, { label: 'S', sep: '…', unit: 'A' },
-                { label: 'T', sep: '…', unit: 'A' }
+                { label: "P", sep: "…", unit: "A" },
+                { label: "Q", sep: "…", unit: "A" },
+                { label: "R", sep: "…", unit: "A" },
+                { label: "S", sep: "…", unit: "A" },
+                { label: "T", sep: "…", unit: "A" }
               ],
               nodes: [
-                { x: 58, y: 22, label: 'P', labelPos: 'top' },
-                { x: 140, y: 58, label: 'Q', labelPos: 'top' },
-                { x: 140, y: 102, label: 'R', labelPos: 'top' },
-                { x: 188, y: 50, label: 'S', labelPos: 'right' },
-                { x: 150, y: 22, label: 'T', labelPos: 'top' }
+                { x: 58, y: 22, label: "P", labelPos: "top" },
+                { x: 140, y: 58, label: "Q", labelPos: "top" },
+                { x: 140, y: 102, label: "R", labelPos: "top" },
+                { x: 188, y: 50, label: "S", labelPos: "right" },
+                { x: 150, y: 22, label: "T", labelPos: "top" }
               ],
               arrows: [
-                { x: 68, y: 58, dir: 'right', arrowSide: 'bottom', label: '0.5 A', labelPos: 'top' },
-                { x: 68, y: 102, dir: 'right', arrowSide: 'bottom', label: '0.8 A', labelPos: 'top' }
+                { x: 68, y: 58, dir: "right", arrowSide: "bottom", label: "0.5 A", labelPos: "top" },
+                { x: 68, y: 102, dir: "right", arrowSide: "bottom", label: "0.8 A", labelPos: "top" }
               ]
             }
           },
           {
-            no: '(4)',
+            no: "(4)",
             circuit: {
               viewBox: [216, 120],
               wires: [
                 [20, 22, 188, 22],
-                [20, 22, 20, 80], [20, 80, 44, 80],
-                [44, 58, 44, 102], [44, 58, 164, 58], [44, 102, 164, 102], [164, 58, 164, 102],
-                [164, 80, 188, 80], [188, 22, 188, 80]
+                [20, 22, 20, 80],
+                [20, 80, 44, 80],
+                [44, 58, 44, 102],
+                [44, 58, 164, 58],
+                [44, 102, 164, 102],
+                [164, 58, 164, 102],
+                [164, 80, 188, 80],
+                [188, 22, 188, 80]
               ],
               components: [
-                { type: 'battery', x: 104, y: 22, polarity: 'left-plus' },
-                { type: 'bulb', x: 104, y: 58, r: 9.5 },
-                { type: 'bulb', x: 104, y: 102, r: 9.5 }
+                { type: "battery", x: 104, y: 22, polarity: "left-plus" },
+                { type: "bulb", x: 104, y: 58, r: 9.5 },
+                { type: "bulb", x: 104, y: 102, r: 9.5 }
               ],
               blanks: [
-                { label: 'P', sep: '…', unit: 'A' }, { label: 'Q', sep: '…', unit: 'A' },
-                { label: 'R', sep: '…', unit: 'A' }, { label: 'S', sep: '…', unit: 'A' },
-                { label: 'T', sep: '…', unit: 'A' }
+                { label: "P", sep: "…", unit: "A" },
+                { label: "Q", sep: "…", unit: "A" },
+                { label: "R", sep: "…", unit: "A" },
+                { label: "S", sep: "…", unit: "A" },
+                { label: "T", sep: "…", unit: "A" }
               ],
               nodes: [
-                { x: 58, y: 22, label: 'P', labelPos: 'top' },
-                { x: 68, y: 58, label: 'Q', labelPos: 'top' },
-                { x: 140, y: 58, label: 'R', labelPos: 'top' },
-                { x: 68, y: 102, label: 'S', labelPos: 'top' },
-                { x: 188, y: 50, label: 'T', labelPos: 'right' }
+                { x: 58, y: 22, label: "P", labelPos: "top" },
+                { x: 68, y: 58, label: "Q", labelPos: "top" },
+                { x: 140, y: 58, label: "R", labelPos: "top" },
+                { x: 68, y: 102, label: "S", labelPos: "top" },
+                { x: 188, y: 50, label: "T", labelPos: "right" }
               ],
               arrows: [
-                { x: 150, y: 22, dir: 'left', arrowSide: 'bottom', label: '1.1 A', labelPos: 'top' },
-                { x: 140, y: 102, dir: 'right', arrowSide: 'bottom', label: '0.4 A', labelPos: 'top' }
+                { x: 150, y: 22, dir: "left", arrowSide: "bottom", label: "1.1 A", labelPos: "top" },
+                { x: 140, y: 102, dir: "right", arrowSide: "bottom", label: "0.4 A", labelPos: "top" }
               ]
             }
           },
           {
-            no: '(5)',
-            layout: 'stack',
+            no: "(5)",
+            layout: "stack",
             blankCols: 3,
             circuit: {
               viewBox: [242, 122],
@@ -193,35 +217,38 @@
                 [212, 22, 212, 104]
               ],
               components: [
-                { type: 'battery', x: 118, y: 22, polarity: 'left-plus' },
-                { type: 'bulb', x: 68, y: 82, r: 10 },
-                { type: 'bulb', x: 166, y: 60, r: 10 },
-                { type: 'bulb', x: 166, y: 104, r: 10 }
+                { type: "battery", x: 118, y: 22, polarity: "left-plus" },
+                { type: "bulb", x: 68, y: 82, r: 10 },
+                { type: "bulb", x: 166, y: 60, r: 10 },
+                { type: "bulb", x: 166, y: 104, r: 10 }
               ],
               blanks: [
-                { label: 'P', sep: '…', unit: 'A' }, { label: 'Q', sep: '…', unit: 'A' },
-                { label: 'R', sep: '…', unit: 'A' }, { label: 'S', sep: '…', unit: 'A' },
-                { label: 'T', sep: '…', unit: 'A' }, { label: 'U', sep: '…', unit: 'A' },
-                { label: 'V', sep: '…', unit: 'A' }
+                { label: "P", sep: "…", unit: "A" },
+                { label: "Q", sep: "…", unit: "A" },
+                { label: "R", sep: "…", unit: "A" },
+                { label: "S", sep: "…", unit: "A" },
+                { label: "T", sep: "…", unit: "A" },
+                { label: "U", sep: "…", unit: "A" },
+                { label: "V", sep: "…", unit: "A" }
               ],
               nodes: [
-                { x: 68, y: 22, label: 'P', labelPos: 'top' },
-                { x: 40, y: 82, label: 'Q', labelPos: 'top' },
-                { x: 98, y: 82, label: 'R', labelPos: 'top' },
-                { x: 194, y: 60, label: 'S', labelPos: 'top' },
-                { x: 136, y: 104, label: 'T', labelPos: 'top' },
-                { x: 194, y: 104, label: 'U', labelPos: 'top' },
-                { x: 212, y: 42, label: 'V', labelPos: 'right' }
+                { x: 68, y: 22, label: "P", labelPos: "top" },
+                { x: 40, y: 82, label: "Q", labelPos: "top" },
+                { x: 98, y: 82, label: "R", labelPos: "top" },
+                { x: 194, y: 60, label: "S", labelPos: "top" },
+                { x: 136, y: 104, label: "T", labelPos: "top" },
+                { x: 194, y: 104, label: "U", labelPos: "top" },
+                { x: 212, y: 42, label: "V", labelPos: "right" }
               ],
               arrows: [
-                { x: 168, y: 22, dir: 'left', arrowSide: 'bottom', label: '1.2 A', labelPos: 'top' },
-                { x: 136, y: 60, dir: 'right', arrowSide: 'bottom', label: '0.7 A', labelPos: 'top' }
+                { x: 168, y: 22, dir: "left", arrowSide: "bottom", label: "1.2 A", labelPos: "top" },
+                { x: 136, y: 60, dir: "right", arrowSide: "bottom", label: "0.7 A", labelPos: "top" }
               ]
             }
           },
           {
-            no: '(6)',
-            layout: 'stack',
+            no: "(6)",
+            layout: "stack",
             blankCols: 3,
             circuit: {
               viewBox: [242, 122],
@@ -233,77 +260,92 @@
                 [24, 102, 212, 102]
               ],
               components: [
-                { type: 'battery', x: 118, y: 22, polarity: 'left-plus' },
-                { type: 'bulb', x: 78, y: 62, r: 10 },
-                { type: 'bulb', x: 158, y: 62, r: 10 },
-                { type: 'bulb', x: 118, y: 102, r: 10 }
+                { type: "battery", x: 118, y: 22, polarity: "left-plus" },
+                { type: "bulb", x: 78, y: 62, r: 10 },
+                { type: "bulb", x: 158, y: 62, r: 10 },
+                { type: "bulb", x: 118, y: 102, r: 10 }
               ],
               blanks: [
-                { label: 'P', sep: '…', unit: 'A' }, { label: 'Q', sep: '…', unit: 'A' },
-                { label: 'R', sep: '…', unit: 'A' }, { label: 'S', sep: '…', unit: 'A' },
-                { label: 'T', sep: '…', unit: 'A' }, { label: 'U', sep: '…', unit: 'A' }
+                { label: "P", sep: "…", unit: "A" },
+                { label: "Q", sep: "…", unit: "A" },
+                { label: "R", sep: "…", unit: "A" },
+                { label: "S", sep: "…", unit: "A" },
+                { label: "T", sep: "…", unit: "A" },
+                { label: "U", sep: "…", unit: "A" }
               ],
               nodes: [
-                { x: 66, y: 22, label: 'P', labelPos: 'top' },
-                { x: 46, y: 62, label: 'Q', labelPos: 'top' },
-                { x: 190, y: 62, label: 'R', labelPos: 'top' },
-                { x: 170, y: 102, label: 'S', labelPos: 'top' },
-                { x: 212, y: 42, label: 'T', labelPos: 'right' },
-                { x: 170, y: 22, label: 'U', labelPos: 'top' }
+                { x: 66, y: 22, label: "P", labelPos: "top" },
+                { x: 46, y: 62, label: "Q", labelPos: "top" },
+                { x: 190, y: 62, label: "R", labelPos: "top" },
+                { x: 170, y: 102, label: "S", labelPos: "top" },
+                { x: 212, y: 42, label: "T", labelPos: "right" },
+                { x: 170, y: 22, label: "U", labelPos: "top" }
               ],
               arrows: [
-                { x: 118, y: 62, dir: 'right', arrowSide: 'bottom', label: '0.4 A', labelPos: 'top' },
-                { x: 66, y: 102, dir: 'right', arrowSide: 'bottom', label: '0.8 A', labelPos: 'top' }
+                { x: 118, y: 62, dir: "right", arrowSide: "bottom", label: "0.4 A", labelPos: "top" },
+                { x: 66, y: 102, dir: "right", arrowSide: "bottom", label: "0.8 A", labelPos: "top" }
               ]
             }
           },
           {
-            no: '(7)',
-            layout: 'stack',
+            no: "(7)",
+            layout: "stack",
             blankCols: 3,
             circuit: {
               viewBox: [256, 124],
               wires: [
                 [18, 22, 238, 22],
-                [18, 22, 18, 82], [18, 82, 36, 82],
-                [36, 60, 36, 104], [36, 60, 114, 60], [36, 104, 114, 104], [114, 60, 114, 104],
+                [18, 22, 18, 82],
+                [18, 82, 36, 82],
+                [36, 60, 36, 104],
+                [36, 60, 114, 60],
+                [36, 104, 114, 104],
+                [114, 60, 114, 104],
                 [114, 82, 142, 82],
-                [142, 60, 142, 104], [142, 60, 220, 60], [142, 104, 220, 104], [220, 60, 220, 104],
-                [220, 82, 238, 82], [238, 22, 238, 82]
+                [142, 60, 142, 104],
+                [142, 60, 220, 60],
+                [142, 104, 220, 104],
+                [220, 60, 220, 104],
+                [220, 82, 238, 82],
+                [238, 22, 238, 82]
               ],
               components: [
-                { type: 'battery', x: 128, y: 22, polarity: 'left-plus' },
-                { type: 'bulb', x: 75, y: 60, r: 9.5 },
-                { type: 'bulb', x: 75, y: 104, r: 9.5 },
-                { type: 'bulb', x: 181, y: 60, r: 9.5 },
-                { type: 'bulb', x: 181, y: 104, r: 9.5 }
+                { type: "battery", x: 128, y: 22, polarity: "left-plus" },
+                { type: "bulb", x: 75, y: 60, r: 9.5 },
+                { type: "bulb", x: 75, y: 104, r: 9.5 },
+                { type: "bulb", x: 181, y: 60, r: 9.5 },
+                { type: "bulb", x: 181, y: 104, r: 9.5 }
               ],
               blanks: [
-                { label: 'P', sep: '…', unit: 'A' }, { label: 'Q', sep: '…', unit: 'A' },
-                { label: 'R', sep: '…', unit: 'A' }, { label: 'S', sep: '…', unit: 'A' },
-                { label: 'T', sep: '…', unit: 'A' }, { label: 'U', sep: '…', unit: 'A' },
-                { label: 'V', sep: '…', unit: 'A' }, { label: 'W', sep: '…', unit: 'A' }
+                { label: "P", sep: "…", unit: "A" },
+                { label: "Q", sep: "…", unit: "A" },
+                { label: "R", sep: "…", unit: "A" },
+                { label: "S", sep: "…", unit: "A" },
+                { label: "T", sep: "…", unit: "A" },
+                { label: "U", sep: "…", unit: "A" },
+                { label: "V", sep: "…", unit: "A" },
+                { label: "W", sep: "…", unit: "A" }
               ],
               nodes: [
-                { x: 98, y: 60, label: 'P', labelPos: 'top' },
-                { x: 52, y: 104, label: 'Q', labelPos: 'top' },
-                { x: 98, y: 104, label: 'R', labelPos: 'top' },
-                { x: 128, y: 82, label: 'S', labelPos: 'top' },
-                { x: 158, y: 60, label: 'T', labelPos: 'top' },
-                { x: 204, y: 60, label: 'U', labelPos: 'top' },
-                { x: 204, y: 104, label: 'V', labelPos: 'top' },
-                { x: 188, y: 22, label: 'W', labelPos: 'top' }
+                { x: 98, y: 60, label: "P", labelPos: "top" },
+                { x: 52, y: 104, label: "Q", labelPos: "top" },
+                { x: 98, y: 104, label: "R", labelPos: "top" },
+                { x: 128, y: 82, label: "S", labelPos: "top" },
+                { x: 158, y: 60, label: "T", labelPos: "top" },
+                { x: 204, y: 60, label: "U", labelPos: "top" },
+                { x: 204, y: 104, label: "V", labelPos: "top" },
+                { x: 188, y: 22, label: "W", labelPos: "top" }
               ],
               arrows: [
-                { x: 68, y: 22, dir: 'left', arrowSide: 'bottom', label: '1.5 A', labelPos: 'top' },
-                { x: 52, y: 60, dir: 'right', arrowSide: 'bottom', label: '0.6 A', labelPos: 'top' },
-                { x: 158, y: 104, dir: 'right', arrowSide: 'bottom', label: '0.5 A', labelPos: 'top' }
+                { x: 68, y: 22, dir: "left", arrowSide: "bottom", label: "1.5 A", labelPos: "top" },
+                { x: 52, y: 60, dir: "right", arrowSide: "bottom", label: "0.6 A", labelPos: "top" },
+                { x: 158, y: 104, dir: "right", arrowSide: "bottom", label: "0.5 A", labelPos: "top" }
               ]
             }
           },
           {
-            no: '(8)',
-            layout: 'stack',
+            no: "(8)",
+            layout: "stack",
             blankCols: 3,
             circuit: {
               viewBox: [248, 134],
@@ -318,1043 +360,1586 @@
                 [212, 20, 212, 120]
               ],
               components: [
-                { type: 'battery', x: 116, y: 20, polarity: 'left-plus' },
-                { type: 'bulb', x: 62, y: 86, r: 9.5 },
-                { type: 'bulb', x: 162, y: 52, r: 9.5 },
-                { type: 'bulb', x: 162, y: 86, r: 9.5 },
-                { type: 'bulb', x: 162, y: 120, r: 9.5 }
+                { type: "battery", x: 116, y: 20, polarity: "left-plus" },
+                { type: "bulb", x: 62, y: 86, r: 9.5 },
+                { type: "bulb", x: 162, y: 52, r: 9.5 },
+                { type: "bulb", x: 162, y: 86, r: 9.5 },
+                { type: "bulb", x: 162, y: 120, r: 9.5 }
               ],
               blanks: [
-                { label: 'P', sep: '…', unit: 'A' }, { label: 'Q', sep: '…', unit: 'A' },
-                { label: 'R', sep: '…', unit: 'A' }, { label: 'S', sep: '…', unit: 'A' },
-                { label: 'T', sep: '…', unit: 'A' }, { label: 'U', sep: '…', unit: 'A' },
-                { label: 'V', sep: '…', unit: 'A' }, { label: 'W', sep: '…', unit: 'A' },
-                { label: 'X', sep: '…', unit: 'A' }
+                { label: "P", sep: "…", unit: "A" },
+                { label: "Q", sep: "…", unit: "A" },
+                { label: "R", sep: "…", unit: "A" },
+                { label: "S", sep: "…", unit: "A" },
+                { label: "T", sep: "…", unit: "A" },
+                { label: "U", sep: "…", unit: "A" },
+                { label: "V", sep: "…", unit: "A" },
+                { label: "W", sep: "…", unit: "A" },
+                { label: "X", sep: "…", unit: "A" }
               ],
               nodes: [
-                { x: 36, y: 86, label: 'P', labelPos: 'top' },
-                { x: 88, y: 86, label: 'Q', labelPos: 'top' },
-                { x: 192, y: 52, label: 'R', labelPos: 'top' },
-                { x: 192, y: 86, label: 'S', labelPos: 'top' },
-                { x: 126, y: 120, label: 'T', labelPos: 'top' },
-                { x: 192, y: 120, label: 'U', labelPos: 'top' },
-                { x: 212, y: 69, label: 'V', labelPos: 'right' },
-                { x: 212, y: 36, label: 'W', labelPos: 'right' },
-                { x: 170, y: 20, label: 'X', labelPos: 'top' }
+                { x: 36, y: 86, label: "P", labelPos: "top" },
+                { x: 88, y: 86, label: "Q", labelPos: "top" },
+                { x: 192, y: 52, label: "R", labelPos: "top" },
+                { x: 192, y: 86, label: "S", labelPos: "top" },
+                { x: 126, y: 120, label: "T", labelPos: "top" },
+                { x: 192, y: 120, label: "U", labelPos: "top" },
+                { x: 212, y: 69, label: "V", labelPos: "right" },
+                { x: 212, y: 36, label: "W", labelPos: "right" },
+                { x: 170, y: 20, label: "X", labelPos: "top" }
               ],
               arrows: [
-                { x: 66, y: 20, dir: 'left', arrowSide: 'bottom', label: '1.4 A', labelPos: 'top' },
-                { x: 126, y: 52, dir: 'right', arrowSide: 'bottom', label: '0.3 A', labelPos: 'top' },
-                { x: 126, y: 86, dir: 'right', arrowSide: 'bottom', label: '0.6 A', labelPos: 'top' }
+                { x: 66, y: 20, dir: "left", arrowSide: "bottom", label: "1.4 A", labelPos: "top" },
+                { x: 126, y: 52, dir: "right", arrowSide: "bottom", label: "0.3 A", labelPos: "top" },
+                { x: 126, y: 86, dir: "right", arrowSide: "bottom", label: "0.6 A", labelPos: "top" }
               ]
             }
           }
         ]
       },
-      /* ---------- Page 2: ② 電圧の大きさ（全8問：電球2個×4 → 3個×4） ---------- */
       {
-        id: 'circuit-voltage',
-        kind: 'circuit-worksheet',
-        caption: '② 電圧の大きさ',
-        lead: '次の各回路で、それぞれ各部分に加わる電圧の大きさを求めなさい。',
+        id: "circuit-voltage",
+        kind: "circuit-worksheet",
+        caption: "② 電圧の大きさ",
+        lead: "下の各回路で、指定された区間や電源の電圧の大きさを求めましょう。",
         columns: 2,
         problems: [
           {
-            no: '(1)',
+            no: "(1)",
             circuit: {
               viewBox: [200, 114],
               wires: [
                 [22, 24, 178, 24],
-                [22, 24, 22, 76], [178, 24, 178, 76],
+                [22, 24, 22, 76],
+                [178, 24, 178, 76],
                 [22, 76, 178, 76]
               ],
               components: [
-                { type: 'battery', x: 100, y: 24, polarity: 'left-plus', label: '6 V', labelPos: 'top' },
-                { type: 'bulb', x: 66, y: 76, r: 10 },
-                { type: 'bulb', x: 134, y: 76, r: 10 }
+                { type: "battery", x: 100, y: 24, polarity: "left-plus", label: "6 V", labelPos: "top" },
+                { type: "bulb", x: 66, y: 76, r: 10 },
+                { type: "bulb", x: 134, y: 76, r: 10 }
               ],
               blanks: [
-                { label: 'QR間', sep: '…', unit: 'V' },
-                { label: 'PR間', sep: '…', unit: 'V' }
+                { label: "QR間", sep: "…", unit: "V" },
+                { label: "PR間", sep: "…", unit: "V" }
               ],
               nodes: [
-                { x: 36, y: 76, label: 'P', labelPos: 'top' },
-                { x: 100, y: 76, label: 'Q', labelPos: 'top' },
-                { x: 164, y: 76, label: 'R', labelPos: 'top' }
+                { x: 36, y: 76, label: "P", labelPos: "top" },
+                { x: 100, y: 76, label: "Q", labelPos: "top" },
+                { x: 164, y: 76, label: "R", labelPos: "top" }
               ],
               arrows: [],
               spans: [
-                { x1: 36, y1: 76, x2: 100, y2: 76, side: 'bottom', dist: 18, label: '2 V' }
+                { x1: 36, y1: 76, x2: 100, y2: 76, side: "bottom", dist: 18, label: "2 V" }
               ]
             }
           },
           {
-            no: '(2)',
+            no: "(2)",
             circuit: {
               viewBox: [200, 114],
               wires: [
                 [22, 24, 178, 24],
-                [22, 24, 22, 76], [178, 24, 178, 76],
+                [22, 24, 22, 76],
+                [178, 24, 178, 76],
                 [22, 76, 178, 76]
               ],
               components: [
-                { type: 'battery', x: 100, y: 24, polarity: 'left-plus', label: '電源', labelPos: 'top', isVar: false },
-                { type: 'bulb', x: 66, y: 76, r: 10 },
-                { type: 'bulb', x: 134, y: 76, r: 10 }
+                {
+                  type: "battery",
+                  x: 100,
+                  y: 24,
+                  polarity: "left-plus",
+                  label: "電源",
+                  labelPos: "top",
+                  isVar: false
+                },
+                { type: "bulb", x: 66, y: 76, r: 10 },
+                { type: "bulb", x: 134, y: 76, r: 10 }
               ],
               blanks: [
-                { label: '電源', sep: '…', unit: 'V' },
-                { label: 'PR間', sep: '…', unit: 'V' }
+                { label: "電源", sep: "…", unit: "V" },
+                { label: "PR間", sep: "…", unit: "V" }
               ],
               nodes: [
-                { x: 36, y: 76, label: 'P', labelPos: 'top' },
-                { x: 100, y: 76, label: 'Q', labelPos: 'top' },
-                { x: 164, y: 76, label: 'R', labelPos: 'top' }
+                { x: 36, y: 76, label: "P", labelPos: "top" },
+                { x: 100, y: 76, label: "Q", labelPos: "top" },
+                { x: 164, y: 76, label: "R", labelPos: "top" }
               ],
               arrows: [],
               spans: [
-                { x1: 36, y1: 76, x2: 100, y2: 76, side: 'bottom', dist: 18, label: '3.5 V' },
-                { x1: 100, y1: 76, x2: 164, y2: 76, side: 'bottom', dist: 18, label: '4.5 V' }
+                { x1: 36, y1: 76, x2: 100, y2: 76, side: "bottom", dist: 18, label: "3.5 V" },
+                { x1: 100, y1: 76, x2: 164, y2: 76, side: "bottom", dist: 18, label: "4.5 V" }
               ]
             }
           },
           {
-            no: '(3)',
+            no: "(3)",
             circuit: {
               viewBox: [204, 120],
               wires: [
                 [22, 24, 182, 24],
-                [22, 24, 22, 82], [22, 82, 54, 82],
-                [54, 60, 54, 104], [54, 60, 150, 60], [54, 104, 150, 104], [150, 60, 150, 104],
-                [150, 82, 182, 82], [182, 24, 182, 82]
+                [22, 24, 22, 82],
+                [22, 82, 54, 82],
+                [54, 60, 54, 104],
+                [54, 60, 150, 60],
+                [54, 104, 150, 104],
+                [150, 60, 150, 104],
+                [150, 82, 182, 82],
+                [182, 24, 182, 82]
               ],
               components: [
-                { type: 'battery', x: 102, y: 24, polarity: 'left-plus', label: '6 V', labelPos: 'top' },
-                { type: 'bulb', x: 102, y: 60, r: 9.5 },
-                { type: 'bulb', x: 102, y: 104, r: 9.5 }
+                { type: "battery", x: 102, y: 24, polarity: "left-plus", label: "6 V", labelPos: "top" },
+                { type: "bulb", x: 102, y: 60, r: 9.5 },
+                { type: "bulb", x: 102, y: 104, r: 9.5 }
               ],
               blanks: [
-                { label: 'QR間', sep: '…', unit: 'V' },
-                { label: 'ST間', sep: '…', unit: 'V' },
-                { label: 'PU間', sep: '…', unit: 'V' }
+                { label: "QR間", sep: "…", unit: "V" },
+                { label: "ST間", sep: "…", unit: "V" },
+                { label: "PU間", sep: "…", unit: "V" }
               ],
               nodes: [
-                { x: 38, y: 82, label: 'P', labelPos: 'top' },
-                { x: 72, y: 60, label: 'Q', labelPos: 'top' },
-                { x: 132, y: 60, label: 'R', labelPos: 'top' },
-                { x: 72, y: 104, label: 'S', labelPos: 'top' },
-                { x: 132, y: 104, label: 'T', labelPos: 'top' },
-                { x: 166, y: 82, label: 'U', labelPos: 'top' }
+                { x: 38, y: 82, label: "P", labelPos: "top" },
+                { x: 72, y: 60, label: "Q", labelPos: "top" },
+                { x: 132, y: 60, label: "R", labelPos: "top" },
+                { x: 72, y: 104, label: "S", labelPos: "top" },
+                { x: 132, y: 104, label: "T", labelPos: "top" },
+                { x: 166, y: 82, label: "U", labelPos: "top" }
               ],
               arrows: [],
               spans: []
             }
           },
           {
-            no: '(4)',
+            no: "(4)",
             circuit: {
               viewBox: [204, 134, 0, -4],
               wires: [
                 [22, 22, 182, 22],
-                [22, 22, 22, 80], [22, 80, 54, 80],
-                [54, 58, 54, 102], [54, 58, 150, 58], [54, 102, 150, 102], [150, 58, 150, 102],
-                [150, 80, 182, 80], [182, 22, 182, 80]
+                [22, 22, 22, 80],
+                [22, 80, 54, 80],
+                [54, 58, 54, 102],
+                [54, 58, 150, 58],
+                [54, 102, 150, 102],
+                [150, 58, 150, 102],
+                [150, 80, 182, 80],
+                [182, 22, 182, 80]
               ],
               components: [
-                { type: 'battery', x: 102, y: 22, polarity: 'left-plus', label: '電源', labelPos: 'top', isVar: false },
-                { type: 'bulb', x: 102, y: 58, r: 9.5 },
-                { type: 'bulb', x: 102, y: 102, r: 9.5 }
+                {
+                  type: "battery",
+                  x: 102,
+                  y: 22,
+                  polarity: "left-plus",
+                  label: "電源",
+                  labelPos: "top",
+                  isVar: false
+                },
+                { type: "bulb", x: 102, y: 58, r: 9.5 },
+                { type: "bulb", x: 102, y: 102, r: 9.5 }
               ],
               blanks: [
-                { label: '電源', sep: '…', unit: 'V' },
-                { label: 'QR間', sep: '…', unit: 'V' },
-                { label: 'PU間', sep: '…', unit: 'V' }
+                { label: "電源", sep: "…", unit: "V" },
+                { label: "QR間", sep: "…", unit: "V" },
+                { label: "PU間", sep: "…", unit: "V" }
               ],
               nodes: [
-                { x: 38, y: 80, label: 'P', labelPos: 'top' },
-                { x: 72, y: 58, label: 'Q', labelPos: 'top' },
-                { x: 132, y: 58, label: 'R', labelPos: 'top' },
-                { x: 72, y: 102, label: 'S', labelPos: 'top' },
-                { x: 132, y: 102, label: 'T', labelPos: 'top' },
-                { x: 166, y: 80, label: 'U', labelPos: 'top' }
+                { x: 38, y: 80, label: "P", labelPos: "top" },
+                { x: 72, y: 58, label: "Q", labelPos: "top" },
+                { x: 132, y: 58, label: "R", labelPos: "top" },
+                { x: 72, y: 102, label: "S", labelPos: "top" },
+                { x: 132, y: 102, label: "T", labelPos: "top" },
+                { x: 166, y: 80, label: "U", labelPos: "top" }
               ],
               arrows: [],
               spans: [
-                { x1: 72, y1: 102, x2: 132, y2: 102, side: 'bottom', dist: 18, label: '4.5 V' }
+                { x1: 72, y1: 102, x2: 132, y2: 102, side: "bottom", dist: 18, label: "4.5 V" }
               ]
             }
           },
           {
-            no: '(5)',
+            no: "(5)",
             circuit: {
               viewBox: [216, 114],
               wires: [
                 [16, 24, 200, 24],
-                [16, 24, 16, 76], [200, 24, 200, 76],
+                [16, 24, 16, 76],
+                [200, 24, 200, 76],
                 [16, 76, 200, 76]
               ],
               components: [
-                { type: 'battery', x: 108, y: 24, polarity: 'left-plus', label: '12 V', labelPos: 'top' },
-                { type: 'bulb', x: 52, y: 76, r: 9.5 },
-                { type: 'bulb', x: 108, y: 76, r: 9.5 },
-                { type: 'bulb', x: 164, y: 76, r: 9.5 }
+                { type: "battery", x: 108, y: 24, polarity: "left-plus", label: "12 V", labelPos: "top" },
+                { type: "bulb", x: 52, y: 76, r: 9.5 },
+                { type: "bulb", x: 108, y: 76, r: 9.5 },
+                { type: "bulb", x: 164, y: 76, r: 9.5 }
               ],
               blanks: [
-                { label: 'QR間', sep: '…', unit: 'V' },
-                { label: 'PR間', sep: '…', unit: 'V' },
-                { label: 'QS間', sep: '…', unit: 'V' },
-                { label: 'PS間', sep: '…', unit: 'V' }
+                { label: "QR間", sep: "…", unit: "V" },
+                { label: "PR間", sep: "…", unit: "V" },
+                { label: "QS間", sep: "…", unit: "V" },
+                { label: "PS間", sep: "…", unit: "V" }
               ],
               nodes: [
-                { x: 26, y: 76, label: 'P', labelPos: 'top' },
-                { x: 80, y: 76, label: 'Q', labelPos: 'top' },
-                { x: 136, y: 76, label: 'R', labelPos: 'top' },
-                { x: 190, y: 76, label: 'S', labelPos: 'top' }
+                { x: 26, y: 76, label: "P", labelPos: "top" },
+                { x: 80, y: 76, label: "Q", labelPos: "top" },
+                { x: 136, y: 76, label: "R", labelPos: "top" },
+                { x: 190, y: 76, label: "S", labelPos: "top" }
               ],
               arrows: [],
               spans: [
-                { x1: 26, y1: 76, x2: 80, y2: 76, side: 'bottom', dist: 18, label: '3 V' },
-                { x1: 136, y1: 76, x2: 190, y2: 76, side: 'bottom', dist: 18, label: '4 V' }
+                { x1: 26, y1: 76, x2: 80, y2: 76, side: "bottom", dist: 18, label: "3 V" },
+                { x1: 136, y1: 76, x2: 190, y2: 76, side: "bottom", dist: 18, label: "4 V" }
               ]
             }
           },
           {
-            no: '(6)',
+            no: "(6)",
             circuit: {
               viewBox: [204, 139, 0, -5],
               wires: [
                 [22, 22, 182, 22],
-                [22, 22, 22, 86], [22, 86, 54, 86],
-                [54, 54, 54, 118], [54, 54, 150, 54], [54, 86, 150, 86], [54, 118, 150, 118], [150, 54, 150, 118],
-                [150, 86, 182, 86], [182, 22, 182, 86]
+                [22, 22, 22, 86],
+                [22, 86, 54, 86],
+                [54, 54, 54, 118],
+                [54, 54, 150, 54],
+                [54, 86, 150, 86],
+                [54, 118, 150, 118],
+                [150, 54, 150, 118],
+                [150, 86, 182, 86],
+                [182, 22, 182, 86]
               ],
               components: [
-                { type: 'battery', x: 102, y: 22, polarity: 'left-plus', label: '9 V', labelPos: 'top' },
-                { type: 'bulb', x: 102, y: 54, r: 9 },
-                { type: 'bulb', x: 102, y: 86, r: 9 },
-                { type: 'bulb', x: 102, y: 118, r: 9 }
+                { type: "battery", x: 102, y: 22, polarity: "left-plus", label: "9 V", labelPos: "top" },
+                { type: "bulb", x: 102, y: 54, r: 9 },
+                { type: "bulb", x: 102, y: 86, r: 9 },
+                { type: "bulb", x: 102, y: 118, r: 9 }
               ],
               blanks: [
-                { label: 'QR間', sep: '…', unit: 'V' },
-                { label: 'ST間', sep: '…', unit: 'V' },
-                { label: 'UV間', sep: '…', unit: 'V' },
-                { label: 'PW間', sep: '…', unit: 'V' }
+                { label: "QR間", sep: "…", unit: "V" },
+                { label: "ST間", sep: "…", unit: "V" },
+                { label: "UV間", sep: "…", unit: "V" },
+                { label: "PW間", sep: "…", unit: "V" }
               ],
               nodes: [
-                { x: 38, y: 86, label: 'P', labelPos: 'top' },
-                { x: 72, y: 54, label: 'Q', labelPos: 'top' },
-                { x: 132, y: 54, label: 'R', labelPos: 'top' },
-                { x: 72, y: 86, label: 'S', labelPos: 'top' },
-                { x: 132, y: 86, label: 'T', labelPos: 'top' },
-                { x: 72, y: 118, label: 'U', labelPos: 'top' },
-                { x: 132, y: 118, label: 'V', labelPos: 'top' },
-                { x: 166, y: 86, label: 'W', labelPos: 'top' }
+                { x: 38, y: 86, label: "P", labelPos: "top" },
+                { x: 72, y: 54, label: "Q", labelPos: "top" },
+                { x: 132, y: 54, label: "R", labelPos: "top" },
+                { x: 72, y: 86, label: "S", labelPos: "top" },
+                { x: 132, y: 86, label: "T", labelPos: "top" },
+                { x: 72, y: 118, label: "U", labelPos: "top" },
+                { x: 132, y: 118, label: "V", labelPos: "top" },
+                { x: 166, y: 86, label: "W", labelPos: "top" }
               ],
               arrows: [],
               spans: []
             }
           },
           {
-            no: '(7)',
+            no: "(7)",
             circuit: {
               viewBox: [224, 129, 0, -5],
               wires: [
                 [16, 22, 208, 22],
-                [16, 22, 16, 80], [16, 80, 102, 80],
-                [102, 58, 102, 102], [102, 58, 186, 58], [102, 102, 186, 102], [186, 58, 186, 102],
-                [186, 80, 208, 80], [208, 22, 208, 80]
+                [16, 22, 16, 80],
+                [16, 80, 102, 80],
+                [102, 58, 102, 102],
+                [102, 58, 186, 58],
+                [102, 102, 186, 102],
+                [186, 58, 186, 102],
+                [186, 80, 208, 80],
+                [208, 22, 208, 80]
               ],
               components: [
-                { type: 'battery', x: 112, y: 22, polarity: 'left-plus', label: '12 V', labelPos: 'top' },
-                { type: 'bulb', x: 58, y: 80, r: 9.5 },
-                { type: 'bulb', x: 144, y: 58, r: 9.5 },
-                { type: 'bulb', x: 144, y: 102, r: 9.5 }
+                { type: "battery", x: 112, y: 22, polarity: "left-plus", label: "12 V", labelPos: "top" },
+                { type: "bulb", x: 58, y: 80, r: 9.5 },
+                { type: "bulb", x: 144, y: 58, r: 9.5 },
+                { type: "bulb", x: 144, y: 102, r: 9.5 }
               ],
               blanks: [
-                { label: 'RS間', sep: '…', unit: 'V' },
-                { label: 'TU間', sep: '…', unit: 'V' },
-                { label: 'QV間', sep: '…', unit: 'V' },
-                { label: 'PV間', sep: '…', unit: 'V' }
+                { label: "RS間", sep: "…", unit: "V" },
+                { label: "TU間", sep: "…", unit: "V" },
+                { label: "QV間", sep: "…", unit: "V" },
+                { label: "PV間", sep: "…", unit: "V" }
               ],
               nodes: [
-                { x: 30, y: 80, label: 'P', labelPos: 'top' },
-                { x: 86, y: 80, label: 'Q', labelPos: 'top' },
-                { x: 118, y: 58, label: 'R', labelPos: 'top' },
-                { x: 170, y: 58, label: 'S', labelPos: 'top' },
-                { x: 118, y: 102, label: 'T', labelPos: 'top' },
-                { x: 170, y: 102, label: 'U', labelPos: 'top' },
-                { x: 197, y: 80, label: 'V', labelPos: 'top' }
+                { x: 30, y: 80, label: "P", labelPos: "top" },
+                { x: 86, y: 80, label: "Q", labelPos: "top" },
+                { x: 118, y: 58, label: "R", labelPos: "top" },
+                { x: 170, y: 58, label: "S", labelPos: "top" },
+                { x: 118, y: 102, label: "T", labelPos: "top" },
+                { x: 170, y: 102, label: "U", labelPos: "top" },
+                { x: 197, y: 80, label: "V", labelPos: "top" }
               ],
               arrows: [],
               spans: [
-                { x1: 30, y1: 80, x2: 86, y2: 80, side: 'bottom', dist: 18, label: '4 V' }
+                { x1: 30, y1: 80, x2: 86, y2: 80, side: "bottom", dist: 18, label: "4 V" }
               ]
             }
           },
           {
-            no: '(8)',
+            no: "(8)",
             circuit: {
-              viewBox: [224, 139, 0, -5],
+              viewBox: [236, 128, 0, -4],
               wires: [
-                [16, 22, 208, 22],
-                [16, 22, 16, 80], [16, 80, 40, 80],
-                [40, 56, 40, 106], [40, 56, 184, 56], [40, 106, 184, 106], [184, 56, 184, 106],
-                [184, 80, 208, 80], [208, 22, 208, 80]
+                [16, 22, 220, 22],
+                [16, 22, 16, 76],
+                [16, 76, 40, 76],
+                [40, 52, 40, 100],
+                [40, 52, 142, 52],
+                [40, 100, 142, 100],
+                [142, 52, 142, 100],
+                [142, 76, 220, 76],
+                [220, 22, 220, 76]
               ],
               components: [
-                { type: 'battery', x: 112, y: 22, polarity: 'left-plus', label: '電源', labelPos: 'top', isVar: false },
-                { type: 'bulb', x: 80, y: 56, r: 9 },
-                { type: 'bulb', x: 144, y: 56, r: 9 },
-                { type: 'bulb', x: 112, y: 106, r: 9 }
-              ],
-              blanks: [
-                { label: '電源', sep: '…', unit: 'V' },
-                { label: 'RS間', sep: '…', unit: 'V' },
-                { label: 'PV間', sep: '…', unit: 'V' }
+                {
+                  type: "battery",
+                  x: 118,
+                  y: 22,
+                  polarity: "left-plus",
+                  label: "電源",
+                  labelPos: "top",
+                  isVar: false
+                },
+                { type: "bulb", x: 91, y: 52, r: 9 },
+                { type: "bulb", x: 91, y: 100, r: 9 },
+                { type: "bulb", x: 185, y: 76, r: 9 }
               ],
               nodes: [
-                { x: 28, y: 80, label: 'P', labelPos: 'top' },
-                { x: 54, y: 56, label: 'Q', labelPos: 'top' },
-                { x: 112, y: 56, label: 'R', labelPos: 'top' },
-                { x: 170, y: 56, label: 'S', labelPos: 'top' },
-                { x: 82, y: 106, label: 'T', labelPos: 'top' },
-                { x: 142, y: 106, label: 'U', labelPos: 'top' },
-                { x: 196, y: 80, label: 'V', labelPos: 'top' }
+                { x: 16, y: 62, label: "P", labelPos: "left" },
+                { x: 58, y: 52, label: "Q", labelPos: "top" },
+                { x: 124, y: 52, label: "R", labelPos: "top" },
+                { x: 58, y: 100, label: "S", labelPos: "top" },
+                { x: 124, y: 100, label: "T", labelPos: "top" },
+                { x: 158, y: 76, label: "U", labelPos: "top" },
+                { x: 212, y: 76, label: "V", labelPos: "top" }
+              ],
+              spans: [
+                { x1: 58, y1: 52, x2: 124, y2: 52, side: "bottom", dist: 17, label: "3.5 V" },
+                { x1: 158, y1: 76, x2: 212, y2: 76, side: "bottom", dist: 17, label: "5.5 V" }
               ],
               arrows: [],
-              spans: [
-                { x1: 54, y1: 56, x2: 112, y2: 56, side: 'bottom', dist: 17, label: '2.5 V' },
-                { x1: 82, y1: 106, x2: 142, y2: 106, side: 'bottom', dist: 17, label: '6 V' }
+              blanks: [
+                { label: "ST間", sep: "…", unit: "V" },
+                { label: "PU間", sep: "…", unit: "V" },
+                { label: "電源", sep: "…", unit: "V" },
+                { label: "PV間", sep: "…", unit: "V" }
               ]
             }
           }
         ]
       },
-      /* ---------- Page 3: ③ オームの法則（基本・直列） ---------- */
       {
-        id: 'ohm-basic-series',
-        kind: 'circuit-worksheet',
-        caption: '③ オームの法則（基本・直列）',
-        lead: '次の各回路の電流・電圧・抵抗を求めなさい。',
-        virDiagram: true,
-        varLabels: true,
-        columns: 2,
+        id: "ohm-basic-series",
+        kind: "circuit-worksheet",
+        caption: "③ オームの法則（基本・直列）",
+        lead: "オームの法則を使って、各回路の空欄（電圧・電流・抵抗）を求めましょう。",
+        summary: [
+          {
+            title: "オームの法則",
+            lines: ["V = R × I", "I = V ÷ R", "R = V ÷ I"]
+          },
+          {
+            title: "単位の変換",
+            lines: ["1 A = 1000 mA", "例：200 mA = 0.2 A"]
+          },
+          {
+            title: "直列のきまり",
+            lines: ["I は同じ", "V_全体 = V_1 + V_2", "R_全体 = R_1 + R_2"]
+          }
+        ],
+        basics: [
+          {
+            no: "(1)",
+            kind: "basic",
+            ansLabel: "I",
+            ans: "0.6",
+            unit: "A",
+            expr: "9 ÷ 15 = 0.6",
+            expr2: "",
+            circuit: {
+              viewBox: [150, 100, 0, -4],
+              wires: [
+                [18, 16, 124, 16],
+                [18, 16, 18, 64],
+                [18, 64, 124, 64],
+                [124, 16, 124, 64]
+              ],
+              components: [
+                { type: "resistor", x: 71, y: 16, w: 34, h: 11, label: "15 Ω", labelPos: "top" },
+                {
+                  type: "battery",
+                  x: 71,
+                  y: 64,
+                  polarity: "left-plus",
+                  label: "9 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              arrows: [
+                { x: 124, y: 40, dir: "down", arrowSide: "right", label: "I", labelPos: "right" }
+              ]
+            }
+          },
+          {
+            no: "(2)",
+            kind: "basic",
+            ansLabel: "R",
+            ans: "20",
+            unit: "Ω",
+            expr: "300 mA = 0.3 A",
+            expr2: "6 ÷ 0.3 = 20",
+            circuit: {
+              viewBox: [164, 100, 0, -4],
+              wires: [
+                [52, 16, 158, 16],
+                [52, 16, 52, 64],
+                [52, 64, 158, 64],
+                [158, 16, 158, 64]
+              ],
+              components: [
+                { type: "resistor", x: 105, y: 16, w: 34, h: 11, label: "R", labelPos: "top" },
+                {
+                  type: "battery",
+                  x: 105,
+                  y: 64,
+                  polarity: "left-plus",
+                  label: "6 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              arrows: [
+                { x: 52, y: 40, dir: "up", arrowSide: "left", label: "300 mA", labelPos: "left" }
+              ]
+            }
+          },
+          {
+            no: "(3)",
+            kind: "basic",
+            ansLabel: "V",
+            ans: "10",
+            unit: "V",
+            expr: "400 mA = 0.4 A",
+            expr2: "25 × 0.4 = 10",
+            circuit: {
+              viewBox: [156, 102, 0, -4],
+              wires: [
+                [24, 16, 130, 16],
+                [24, 16, 24, 64],
+                [24, 64, 130, 64],
+                [130, 16, 130, 64]
+              ],
+              components: [
+                { type: "resistor", x: 77, y: 16, w: 34, h: 11, label: "25 Ω", labelPos: "top" },
+                { type: "battery", x: 77, y: 64, polarity: "left-plus", label: "V", labelPos: "bottom" }
+              ],
+              arrows: [
+                { x: 104, y: 64, dir: "left", arrowSide: "bottom", label: "400 mA", labelPos: "top" }
+              ]
+            }
+          }
+        ],
         problems: [
           {
-            no: '(1)',
+            no: "(4)",
             circuit: {
-              viewBox: [196, 108],
+              viewBox: [240, 122, 0, -6],
               wires: [
-                [32, 24, 164, 24], [32, 80, 164, 80],
-                [32, 24, 32, 80], [164, 24, 164, 80]
+                [20, 24, 220, 24],
+                [20, 24, 20, 88],
+                [220, 24, 220, 88],
+                [20, 88, 220, 88]
               ],
               components: [
-                { type: 'battery', x: 98, y: 80, polarity: 'left-plus', label: '6 V', labelPos: 'bottom' },
-                { type: 'resistor', x: 98, y: 24, label: '3 Ω', labelPos: 'top' }
+                { type: "resistor", x: 80, y: 24, w: 34, h: 11 },
+                { type: "resistor", x: 160, y: 24, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 120,
+                  y: 88,
+                  polarity: "left-plus",
+                  label: "12 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
               ],
-              blanks: [{ label: 'I', sep: '=', unit: 'A' }],
-              nodes: [],
-              arrows: [{ x: 164, y: 52, dir: 'down', arrowSide: 'right', label: 'I', labelPos: 'left' }],
-              spans: []
-            }
-          },
-          {
-            no: '(2)',
-            circuit: {
-              viewBox: [196, 108],
-              wires: [
-                [32, 24, 164, 24], [32, 80, 164, 80],
-                [32, 24, 32, 80], [164, 24, 164, 80]
-              ],
-              components: [
-                { type: 'battery', x: 98, y: 80, polarity: 'left-plus', label: '12 V', labelPos: 'bottom' },
-                { type: 'resistor', x: 98, y: 24, label: 'R', labelPos: 'top' }
-              ],
-              blanks: [{ label: 'R', sep: '=', unit: 'Ω' }],
-              nodes: [],
-              arrows: [{ x: 32, y: 52, dir: 'up', arrowSide: 'left', label: '3 A', labelPos: 'right' }],
-              spans: []
-            }
-          },
-          {
-            no: '(3)',
-            circuit: {
-              viewBox: [196, 108],
-              wires: [
-                [32, 24, 164, 24], [32, 80, 164, 80],
-                [32, 24, 32, 80], [164, 24, 164, 80]
-              ],
-              components: [
-                { type: 'battery', x: 98, y: 80, polarity: 'left-plus', label: 'V', labelPos: 'bottom' },
-                { type: 'resistor', x: 98, y: 24, label: '10 Ω', labelPos: 'top' }
-              ],
-              blanks: [{ label: 'V', sep: '=', unit: 'V' }],
-              nodes: [],
-              arrows: [{ x: 136, y: 80, dir: 'left', arrowSide: 'bottom', label: '0.5 A', labelPos: 'top' }],
-              spans: []
-            }
-          },
-          {
-            no: '(4)',
-            circuit: {
-              viewBox: [196, 108],
-              wires: [
-                [32, 24, 164, 24], [32, 80, 164, 80],
-                [32, 24, 32, 80], [164, 24, 164, 80]
-              ],
-              components: [
-                { type: 'battery', x: 98, y: 80, polarity: 'left-plus', label: '8 V', labelPos: 'bottom' },
-                { type: 'resistor', x: 98, y: 24, label: '4 Ω', labelPos: 'top' }
-              ],
-              blanks: [
-                { label: 'V', sep: '=', unit: 'V' },
-                { label: 'I', sep: '=', unit: 'A' }
-              ],
-              nodes: [],
-              arrows: [{ x: 60, y: 80, dir: 'left', arrowSide: 'bottom', label: 'I', labelPos: 'top' }],
-              spans: [
-                { x1: 70, y1: 24, x2: 126, y2: 24, side: 'bottom', dist: 16, label: 'V' }
+              texts: [
+                { x: 80, y: 14, text: "R_1", cls: "lp-svg-label" },
+                { x: 80, y: 40, text: "10 Ω", isVar: false, cls: "lp-svg-label" },
+                { x: 160, y: 14, text: "R_2", cls: "lp-svg-label" },
+                { x: 160, y: 40, text: "20 Ω", isVar: false, cls: "lp-svg-label" }
               ]
-            }
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "10" },
+                answer: { V: "4", I: "0.4", R: "10" }
+              },
+              {
+                label: "R_2",
+                given: { R: "20" },
+                answer: { V: "8", I: "0.4", R: "20" }
+              },
+              {
+                label: "全体",
+                given: { V: "12" },
+                answer: { V: "12", I: "0.4", R: "30" }
+              }
+            ],
+            memo: "直列は I 共通。R_全体＝30 Ω → I＝12÷30＝0.4 A、V_1＝4 V、V_2＝8 V"
           },
           {
-            no: '(5)',
+            no: "(5)",
             circuit: {
-              viewBox: [204, 110],
+              viewBox: [240, 122, 0, -6],
               wires: [
-                [22, 24, 182, 24], [22, 82, 182, 82],
-                [22, 24, 22, 82], [182, 24, 182, 82]
+                [20, 24, 220, 24],
+                [20, 24, 20, 88],
+                [220, 24, 220, 88],
+                [20, 88, 220, 88]
               ],
               components: [
-                { type: 'battery', x: 102, y: 82, polarity: 'left-plus', label: 'V', labelPos: 'bottom' },
-                { type: 'resistor', x: 64, y: 24, w: 32, label: 'R_1', labelPos: 'top' },
-                { type: 'resistor', x: 140, y: 24, w: 32, label: 'R_2', labelPos: 'top' }
+                { type: "resistor", x: 80, y: 24, w: 34, h: 11 },
+                { type: "resistor", x: 160, y: 24, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 120,
+                  y: 88,
+                  polarity: "left-plus",
+                  label: "15 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
               ],
-              blanks: [
-                { label: 'V', sep: '=', unit: 'V' },
-                { label: 'R_1', sep: '=', unit: 'Ω' },
-                { label: 'R_2', sep: '=', unit: 'Ω' }
-              ],
-              nodes: [],
-              arrows: [{ x: 146, y: 82, dir: 'left', arrowSide: 'bottom', label: '2 A', labelPos: 'top' }],
               spans: [
-                { x1: 38, y1: 24, x2: 90, y2: 24, side: 'bottom', dist: 17, label: '6 V' },
-                { x1: 114, y1: 24, x2: 166, y2: 24, side: 'bottom', dist: 17, label: '10 V' }
+                { x1: 63, y1: 24, x2: 97, y2: 24, side: "bottom", dist: 18, label: "9 V" }
+              ],
+              texts: [
+                { x: 80, y: 14, text: "R_1", cls: "lp-svg-label" },
+                { x: 160, y: 14, text: "R_2", cls: "lp-svg-label" },
+                { x: 160, y: 40, text: "12 Ω", isVar: false, cls: "lp-svg-label" }
               ]
-            }
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { V: "9" },
+                answer: { V: "9", I: "0.5", R: "18" }
+              },
+              {
+                label: "R_2",
+                given: { R: "12" },
+                answer: { V: "6", I: "0.5", R: "12" }
+              },
+              {
+                label: "全体",
+                given: { V: "15" },
+                answer: { V: "15", I: "0.5", R: "30" }
+              }
+            ],
+            memo: "V_2＝15－9＝6 V → I＝6÷12＝0.5 A、R_1＝9÷0.5＝18 Ω、R_全体＝30 Ω"
           },
           {
-            no: '(6)',
+            no: "(6)",
             circuit: {
-              viewBox: [204, 110],
+              viewBox: [240, 122, 0, -6],
               wires: [
-                [22, 24, 182, 24], [22, 82, 182, 82],
-                [22, 24, 22, 82], [182, 24, 182, 82]
+                [20, 24, 220, 24],
+                [20, 24, 20, 88],
+                [220, 24, 220, 88],
+                [20, 88, 220, 88]
               ],
               components: [
-                { type: 'battery', x: 102, y: 82, polarity: 'left-plus', label: 'V', labelPos: 'bottom' },
-                { type: 'resistor', x: 64, y: 24, w: 32, label: '2 Ω', labelPos: 'top' },
-                { type: 'resistor', x: 140, y: 24, w: 32, label: '4 Ω', labelPos: 'top' }
+                { type: "resistor", x: 62, y: 24, w: 34, h: 11 },
+                { type: "resistor", x: 120, y: 24, w: 34, h: 11 },
+                { type: "resistor", x: 178, y: 24, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 120,
+                  y: 88,
+                  polarity: "left-plus",
+                  label: "電源",
+                  labelPos: "bottom",
+                  isVar: false
+                }
               ],
-              blanks: [
-                { label: 'I', sep: '=', unit: 'A' },
-                { label: 'V_1', sep: '=', unit: 'V' },
-                { label: 'V', sep: '=', unit: 'V' }
+              arrows: [
+                { x: 190, y: 88, dir: "left", arrowSide: "bottom", label: "0.4 A", labelPos: "bottom" }
               ],
-              nodes: [],
-              arrows: [{ x: 146, y: 82, dir: 'left', arrowSide: 'bottom', label: 'I', labelPos: 'top' }],
               spans: [
-                { x1: 38, y1: 24, x2: 90, y2: 24, side: 'bottom', dist: 17, label: '6 V' },
-                { x1: 114, y1: 24, x2: 166, y2: 24, side: 'bottom', dist: 17, label: 'V_1' }
+                { x1: 103, y1: 24, x2: 137, y2: 24, side: "bottom", dist: 18, label: "6 V" }
+              ],
+              texts: [
+                { x: 62, y: 14, text: "R_1", cls: "lp-svg-label" },
+                { x: 62, y: 40, text: "5 Ω", isVar: false, cls: "lp-svg-label" },
+                { x: 120, y: 14, text: "R_2", cls: "lp-svg-label" },
+                { x: 178, y: 14, text: "R_3", cls: "lp-svg-label" },
+                { x: 178, y: 40, text: "15 Ω", isVar: false, cls: "lp-svg-label" }
               ]
-            }
-          },
-          {
-            no: '(7)',
-            circuit: {
-              viewBox: [204, 110],
-              wires: [
-                [22, 24, 182, 24], [22, 82, 182, 82],
-                [22, 24, 22, 82], [182, 24, 182, 82]
-              ],
-              components: [
-                { type: 'battery', x: 102, y: 82, polarity: 'left-plus', label: '18 V', labelPos: 'bottom' },
-                { type: 'resistor', x: 64, y: 24, w: 32, label: '2 Ω', labelPos: 'top' },
-                { type: 'resistor', x: 140, y: 24, w: 32, label: 'R_1', labelPos: 'top' }
-              ],
-              blanks: [
-                { label: 'V_1', sep: '=', unit: 'V' },
-                { label: 'I', sep: '=', unit: 'A' },
-                { label: 'R_1', sep: '=', unit: 'Ω' },
-                { label: 'R', sep: '=', unit: 'Ω' }
-              ],
-              nodes: [],
-              arrows: [{ x: 58, y: 82, dir: 'left', arrowSide: 'bottom', label: 'I', labelPos: 'top' }],
-              spans: [
-                { x1: 38, y1: 24, x2: 90, y2: 24, side: 'bottom', dist: 17, label: 'V_1' },
-                { x1: 114, y1: 24, x2: 166, y2: 24, side: 'bottom', dist: 17, label: '12 V' }
-              ],
-              texts: [{ x: 102, y: 66, text: '全抵抗 R' }]
-            }
-          },
-          {
-            no: '(8)',
-            circuit: {
-              viewBox: [204, 110],
-              wires: [
-                [22, 24, 182, 24], [22, 82, 182, 82],
-                [22, 24, 22, 82], [182, 24, 182, 82]
-              ],
-              components: [
-                { type: 'battery', x: 102, y: 82, polarity: 'left-plus', label: '15 V', labelPos: 'bottom' },
-                { type: 'resistor', x: 64, y: 24, w: 32, label: '2 Ω', labelPos: 'top' },
-                { type: 'resistor', x: 140, y: 24, w: 32, label: '3 Ω', labelPos: 'top' }
-              ],
-              blanks: [
-                { label: 'R', sep: '=', unit: 'Ω' },
-                { label: 'I', sep: '=', unit: 'A' },
-                { label: 'V_1', sep: '=', unit: 'V' },
-                { label: 'V_2', sep: '=', unit: 'V' }
-              ],
-              nodes: [],
-              arrows: [{ x: 146, y: 82, dir: 'left', arrowSide: 'bottom', label: 'I', labelPos: 'top' }],
-              spans: [
-                { x1: 38, y1: 24, x2: 90, y2: 24, side: 'bottom', dist: 17, label: 'V_1' },
-                { x1: 114, y1: 24, x2: 166, y2: 24, side: 'bottom', dist: 17, label: 'V_2' }
-              ],
-              texts: [{ x: 102, y: 66, text: '全抵抗 R' }]
-            }
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "5" },
+                answer: { V: "2", I: "0.4", R: "5" }
+              },
+              {
+                label: "R_2",
+                given: { V: "6" },
+                answer: { V: "6", I: "0.4", R: "15" }
+              },
+              {
+                label: "R_3",
+                given: { R: "15" },
+                answer: { V: "6", I: "0.4", R: "15" }
+              },
+              {
+                label: "全体",
+                given: { I: "0.4" },
+                answer: { V: "14", I: "0.4", R: "35" }
+              }
+            ],
+            memo: "I＝0.4 A 共通。R_2＝6÷0.4＝15 Ω、V_1＝5×0.4＝2 V、V_3＝15×0.4＝6 V、電源 V＝14 V"
           }
         ]
       },
-      /* ---------- Page 4: ④ オームの法則（並列・混合） ---------- */
       {
-        id: 'ohm-parallel-mix',
-        kind: 'circuit-worksheet',
-        caption: '④ オームの法則（並列・混合）',
-        lead: '次の各回路の電流・電圧・抵抗を求めなさい。',
-        varLabels: true,
-        columns: 2,
+        id: "ohm-parallel-mix",
+        kind: "circuit-worksheet",
+        caption: "④ オームの法則（並列・混合）",
+        lead: "回路図の数値を手がかりに、V・I・R 整理表の空欄をすべて埋めましょう。",
+        summary: [
+          {
+            title: "並列のきまり",
+            lines: ["V は同じ", "I_全体 = I_1 + I_2", "1 / R_全体 = 1 / R_1 + 1 / R_2"]
+          },
+          {
+            title: "表を埋めるコツ",
+            lines: ["①同じ行に2つ揃ったらオームの法則", "②同じ列は直列・並列のきまりで埋める"]
+          }
+        ],
         problems: [
           {
-            no: '(9)',
+            no: "(1)",
             circuit: {
-              viewBox: [206, 122],
+              viewBox: [240, 128, 0, 4],
               wires: [
-                [22, 50, 22, 98], [22, 50, 48, 50],
-                [48, 28, 48, 72], [48, 28, 162, 28], [48, 72, 162, 72], [162, 28, 162, 72],
-                [162, 50, 184, 50], [184, 50, 184, 98],
-                [22, 98, 184, 98]
+                [20, 56, 48, 56],
+                [192, 56, 220, 56],
+                [20, 56, 20, 101],
+                [220, 56, 220, 101],
+                [20, 101, 220, 101],
+                [48, 32, 48, 76],
+                [48, 32, 192, 32],
+                [48, 76, 192, 76],
+                [192, 32, 192, 76]
               ],
               components: [
-                { type: 'battery', x: 103, y: 98, polarity: 'left-plus', label: '6 V', labelPos: 'bottom' },
-                { type: 'resistor', x: 122, y: 28, w: 32, label: '3 Ω', labelPos: 'top' },
-                { type: 'resistor', x: 122, y: 72, w: 32, label: '6 Ω', labelPos: 'top' }
+                { type: "resistor", x: 120, y: 32, w: 34, h: 11 },
+                { type: "resistor", x: 120, y: 76, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 120,
+                  y: 101,
+                  polarity: "left-plus",
+                  label: "12 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
               ],
-              blanks: [
-                { label: 'I_1', sep: '=', unit: 'A' },
-                { label: 'I_2', sep: '=', unit: 'A' },
-                { label: 'I', sep: '=', unit: 'A' }
-              ],
-              nodes: [],
-              arrows: [
-                { x: 74, y: 28, dir: 'right', arrowSide: 'bottom', label: 'I_1', labelPos: 'top' },
-                { x: 74, y: 72, dir: 'right', arrowSide: 'bottom', label: 'I_2', labelPos: 'top' },
-                { x: 148, y: 98, dir: 'left', arrowSide: 'bottom', label: 'I', labelPos: 'top' }
-              ],
-              spans: []
-            }
+              texts: [
+                { x: 120, y: 22, text: "R_1 = 20 Ω", cls: "lp-svg-label" },
+                { x: 120, y: 66, text: "R_2 = 30 Ω", cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "20" },
+                answer: { V: "12", I: "0.6", R: "20" }
+              },
+              {
+                label: "R_2",
+                given: { R: "30" },
+                answer: { V: "12", I: "0.4", R: "30" }
+              },
+              {
+                label: "全体",
+                given: { V: "12" },
+                answer: { V: "12", I: "1.0", R: "12" }
+              }
+            ],
+            memo: "並列は V＝12 V。I_1＝12÷20＝0.6 A、I_2＝12÷30＝0.4 A → I_全体＝1.0 A、R_全体＝12 Ω"
           },
           {
-            no: '(10)',
+            no: "(2)",
             circuit: {
-              viewBox: [206, 122],
+              viewBox: [240, 128, 0, 4],
               wires: [
-                [22, 50, 22, 98], [22, 50, 48, 50],
-                [48, 28, 48, 72], [48, 28, 162, 28], [48, 72, 162, 72], [162, 28, 162, 72],
-                [162, 50, 184, 50], [184, 50, 184, 98],
-                [22, 98, 184, 98]
+                [20, 56, 48, 56],
+                [192, 56, 220, 56],
+                [20, 56, 20, 101],
+                [220, 56, 220, 101],
+                [20, 101, 220, 101],
+                [48, 32, 48, 76],
+                [48, 32, 192, 32],
+                [48, 76, 192, 76],
+                [192, 32, 192, 76]
               ],
               components: [
-                { type: 'battery', x: 103, y: 98, polarity: 'left-plus', label: 'V', labelPos: 'bottom' },
-                { type: 'resistor', x: 122, y: 28, w: 32, label: '4 Ω', labelPos: 'top' },
-                { type: 'resistor', x: 122, y: 72, w: 32, label: 'R_1', labelPos: 'top' }
+                { type: "resistor", x: 120, y: 32, w: 34, h: 11 },
+                { type: "resistor", x: 120, y: 76, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 120,
+                  y: 101,
+                  polarity: "left-plus",
+                  label: "電源",
+                  labelPos: "bottom",
+                  isVar: false
+                }
               ],
-              blanks: [
-                { label: 'I_1', sep: '=', unit: 'A' },
-                { label: 'V', sep: '=', unit: 'V' },
-                { label: 'R_1', sep: '=', unit: 'Ω' }
-              ],
-              nodes: [],
               arrows: [
-                { x: 74, y: 28, dir: 'right', arrowSide: 'bottom', label: '3 A', labelPos: 'top' },
-                { x: 74, y: 72, dir: 'right', arrowSide: 'bottom', label: 'I_1', labelPos: 'top' },
-                { x: 58, y: 98, dir: 'left', arrowSide: 'bottom', label: '5 A', labelPos: 'top' }
+                { x: 66, y: 101, dir: "left", arrowSide: "bottom", label: "1.5 A", labelPos: "bottom" },
+                { x: 80, y: 76, dir: "right", arrowSide: "top", label: "0.9 A", labelPos: "top" }
               ],
-              spans: []
-            }
+              texts: [
+                { x: 120, y: 22, text: "R_1 = 15 Ω", cls: "lp-svg-label" },
+                { x: 120, y: 66, text: "R_2", cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "15" },
+                answer: { V: "9", I: "0.6", R: "15" }
+              },
+              {
+                label: "R_2",
+                given: { I: "0.9" },
+                answer: { V: "9", I: "0.9", R: "10" }
+              },
+              {
+                label: "全体",
+                given: { I: "1.5" },
+                answer: { V: "9", I: "1.5", R: "6" }
+              }
+            ],
+            memo: "I_1＝1.5－0.9＝0.6 A → V＝15×0.6＝9 V、R_2＝9÷0.9＝10 Ω、R_全体＝6 Ω"
           },
           {
-            no: '(11)',
+            no: "(3)",
             circuit: {
-              viewBox: [206, 138],
+              viewBox: [250, 124, 0, 6],
               wires: [
-                [22, 46, 22, 102], [22, 46, 48, 46],
-                [48, 26, 48, 64], [48, 26, 162, 26], [48, 64, 162, 64], [162, 26, 162, 64],
-                [162, 46, 184, 46], [184, 46, 184, 102],
-                [22, 102, 184, 102]
+                [18, 58, 18, 101],
+                [18, 58, 44, 58],
+                [44, 40, 44, 76],
+                [44, 40, 164, 40],
+                [44, 76, 164, 76],
+                [164, 40, 164, 76],
+                [164, 58, 187, 58],
+                [221, 58, 232, 58],
+                [232, 58, 232, 101],
+                [18, 101, 232, 101]
               ],
               components: [
-                { type: 'battery', x: 103, y: 102, polarity: 'left-plus', label: 'V', labelPos: 'bottom' },
-                { type: 'resistor', x: 122, y: 26, w: 32, label: 'R_1', labelPos: 'top' },
-                { type: 'resistor', x: 122, y: 64, w: 32, label: 'R_2', labelPos: 'top' }
+                { type: "resistor", x: 112, y: 40, w: 34, h: 11 },
+                { type: "resistor", x: 112, y: 76, w: 34, h: 11 },
+                { type: "resistor", x: 204, y: 58, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 125,
+                  y: 101,
+                  polarity: "left-plus",
+                  label: "電源",
+                  labelPos: "bottom",
+                  isVar: false
+                }
               ],
-              blanks: [
-                { label: 'I', sep: '=', unit: 'A' },
-                { label: 'V', sep: '=', unit: 'V' },
-                { label: 'R_1', sep: '=', unit: 'Ω' },
-                { label: 'R_2', sep: '=', unit: 'Ω' },
-                { label: 'R', sep: '=', unit: 'Ω' }
-              ],
-              nodes: [],
               arrows: [
-                { x: 74, y: 26, dir: 'right', arrowSide: 'bottom', label: '2 A', labelPos: 'top' },
-                { x: 74, y: 64, dir: 'right', arrowSide: 'bottom', label: '1 A', labelPos: 'top' },
-                { x: 148, y: 102, dir: 'left', arrowSide: 'bottom', label: 'I', labelPos: 'top' }
+                { x: 64, y: 40, dir: "right", arrowSide: "top", label: "0.5 A", labelPos: "top" }
               ],
-              spans: [
-                { x1: 58, y1: 64, x2: 156, y2: 64, side: 'bottom', dist: 16, label: '6 V' }
-              ],
-              texts: [{ x: 103, y: 134, text: '全抵抗 R' }]
-            }
+              texts: [
+                { x: 112, y: 29, text: "R_1 = 12 Ω", cls: "lp-svg-label" },
+                { x: 112, y: 65, text: "R_2 = 6 Ω", cls: "lp-svg-label" },
+                { x: 204, y: 47, text: "R_3 = 4 Ω", cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "12", I: "0.5" },
+                answer: { V: "6", I: "0.5", R: "12" }
+              },
+              {
+                label: "R_2",
+                given: { R: "6" },
+                answer: { V: "6", I: "1.0", R: "6" }
+              },
+              {
+                label: "R_3",
+                given: { R: "4" },
+                answer: { V: "6", I: "1.5", R: "4" }
+              },
+              {
+                label: "全体",
+                given: {},
+                answer: { V: "12", I: "1.5", R: "8" }
+              }
+            ],
+            memo: "V_1＝12×0.5＝6 V（並列共通）、I_2＝6÷6＝1.0 A → I_3＝1.5 A、V_3＝1.5×4＝6 V、電源 V＝12 V、R_全体＝8 Ω"
           },
           {
-            no: '(12)',
+            no: "(4)",
             circuit: {
-              viewBox: [206, 138],
+              viewBox: [250, 124, 0, 6],
               wires: [
-                [22, 48, 22, 102], [22, 48, 48, 48],
-                [48, 24, 48, 72], [48, 24, 162, 24], [48, 72, 162, 72], [162, 24, 162, 72],
-                [162, 48, 184, 48], [184, 48, 184, 102],
-                [22, 102, 184, 102]
+                [18, 58, 18, 101],
+                [18, 58, 35, 58],
+                [69, 58, 86, 58],
+                [86, 40, 86, 76],
+                [86, 40, 206, 40],
+                [86, 76, 206, 76],
+                [206, 40, 206, 76],
+                [206, 58, 232, 58],
+                [232, 58, 232, 101],
+                [18, 101, 232, 101]
               ],
               components: [
-                { type: 'battery', x: 103, y: 102, polarity: 'left-plus', label: 'V', labelPos: 'bottom' },
-                { type: 'resistor', x: 122, y: 24, w: 32, label: 'R_1', labelPos: 'top' },
-                { type: 'resistor', x: 122, y: 72, w: 32, label: '6 Ω', labelPos: 'top' }
+                { type: "resistor", x: 52, y: 58, w: 34, h: 11 },
+                { type: "resistor", x: 146, y: 40, w: 34, h: 11 },
+                { type: "resistor", x: 146, y: 76, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 125,
+                  y: 101,
+                  polarity: "left-plus",
+                  label: "20 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
               ],
-              blanks: [
-                { label: 'V', sep: '=', unit: 'V' },
-                { label: 'I_1', sep: '=', unit: 'A' },
-                { label: 'I', sep: '=', unit: 'A' },
-                { label: 'R_1', sep: '=', unit: 'Ω' },
-                { label: 'R', sep: '=', unit: 'Ω' }
-              ],
-              nodes: [],
-              arrows: [
-                { x: 74, y: 24, dir: 'right', arrowSide: 'bottom', label: '3 A', labelPos: 'top' },
-                { x: 74, y: 72, dir: 'right', arrowSide: 'bottom', label: 'I_1', labelPos: 'top' },
-                { x: 58, y: 102, dir: 'left', arrowSide: 'bottom', label: 'I', labelPos: 'top' }
-              ],
-              spans: [
-                { x1: 92, y1: 24, x2: 152, y2: 24, side: 'bottom', dist: 16, label: '12 V' }
-              ],
-              texts: [{ x: 103, y: 134, text: '全抵抗 R' }]
-            }
-          },
-          {
-            no: '(13)',
-            layout: 'stack',
-            blankCols: 2,
-            circuit: {
-              viewBox: [256, 144],
-              wires: [
-                [18, 48, 18, 108], [18, 48, 108, 48],
-                [108, 26, 108, 68], [108, 26, 224, 26], [108, 68, 224, 68], [224, 26, 224, 68],
-                [224, 48, 238, 48], [238, 48, 238, 108],
-                [18, 108, 238, 108]
-              ],
-              components: [
-                { type: 'battery', x: 128, y: 108, polarity: 'left-plus', label: 'V', labelPos: 'bottom' },
-                { type: 'resistor', x: 76, y: 48, w: 30, label: '2 Ω', labelPos: 'top' },
-                { type: 'resistor', x: 184, y: 26, w: 32, label: '6 Ω', labelPos: 'top' },
-                { type: 'resistor', x: 184, y: 68, w: 32, label: '3 Ω', labelPos: 'top' }
-              ],
-              blanks: [
-                { label: 'V_2', sep: '=', unit: 'V' },
-                { label: 'I_2', sep: '=', unit: 'A' },
-                { label: 'I_1', sep: '=', unit: 'A' },
-                { label: 'V_1', sep: '=', unit: 'V' },
-                { label: 'V', sep: '=', unit: 'V' },
-                { label: 'R', sep: '=', unit: 'Ω' }
-              ],
-              nodes: [],
-              arrows: [
-                { x: 38, y: 48, dir: 'right', arrowSide: 'bottom', label: 'I_1', labelPos: 'top' },
-                { x: 136, y: 26, dir: 'right', arrowSide: 'bottom', label: '1 A', labelPos: 'top' },
-                { x: 136, y: 68, dir: 'right', arrowSide: 'bottom', label: 'I_2', labelPos: 'top' }
-              ],
-              spans: [
-                { x1: 52, y1: 48, x2: 100, y2: 48, side: 'bottom', dist: 18, label: 'V_1' },
-                { x1: 118, y1: 68, x2: 214, y2: 68, side: 'bottom', dist: 19, label: 'V_2' }
-              ],
-              texts: [{ x: 128, y: 140, text: '全抵抗 R' }]
-            }
-          },
-          {
-            no: '(14)',
-            layout: 'stack',
-            blankCols: 2,
-            circuit: {
-              viewBox: [256, 144],
-              wires: [
-                [18, 48, 18, 108], [18, 48, 108, 48],
-                [108, 26, 108, 68], [108, 26, 224, 26], [108, 68, 224, 68], [224, 26, 224, 68],
-                [224, 48, 238, 48], [238, 48, 238, 108],
-                [18, 108, 238, 108]
-              ],
-              components: [
-                { type: 'battery', x: 128, y: 108, polarity: 'left-plus', label: '18 V', labelPos: 'bottom' },
-                { type: 'resistor', x: 76, y: 48, w: 30, label: '2 Ω', labelPos: 'top' },
-                { type: 'resistor', x: 184, y: 26, w: 32, label: '12 Ω', labelPos: 'top' },
-                { type: 'resistor', x: 184, y: 68, w: 32, label: '6 Ω', labelPos: 'top' }
-              ],
-              blanks: [
-                { label: 'R', sep: '=', unit: 'Ω' },
-                { label: 'I', sep: '=', unit: 'A' },
-                { label: 'V_1', sep: '=', unit: 'V' },
-                { label: 'V_2', sep: '=', unit: 'V' },
-                { label: 'I_1', sep: '=', unit: 'A' },
-                { label: 'I_2', sep: '=', unit: 'A' }
-              ],
-              nodes: [],
-              arrows: [
-                { x: 38, y: 48, dir: 'right', arrowSide: 'bottom', label: 'I', labelPos: 'top' },
-                { x: 136, y: 26, dir: 'right', arrowSide: 'bottom', label: 'I_1', labelPos: 'top' },
-                { x: 136, y: 68, dir: 'right', arrowSide: 'bottom', label: 'I_2', labelPos: 'top' }
-              ],
-              spans: [
-                { x1: 52, y1: 48, x2: 100, y2: 48, side: 'bottom', dist: 18, label: 'V_1' },
-                { x1: 118, y1: 68, x2: 214, y2: 68, side: 'bottom', dist: 19, label: 'V_2' }
-              ],
-              texts: [{ x: 128, y: 140, text: '全抵抗 R' }]
-            }
+              texts: [
+                { x: 52, y: 47, text: "R_1 = 4 Ω", cls: "lp-svg-label" },
+                { x: 146, y: 29, text: "R_2 = 10 Ω", cls: "lp-svg-label" },
+                { x: 146, y: 65, text: "R_3 = 15 Ω", cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "4" },
+                answer: { V: "8", I: "2.0", R: "4" }
+              },
+              {
+                label: "R_2",
+                given: { R: "10" },
+                answer: { V: "12", I: "1.2", R: "10" }
+              },
+              {
+                label: "R_3",
+                given: { R: "15" },
+                answer: { V: "12", I: "0.8", R: "15" }
+              },
+              {
+                label: "全体",
+                given: { V: "20" },
+                answer: { V: "20", I: "2.0", R: "10" }
+              }
+            ],
+            memo: "10 Ωと15 Ωの並列合成＝6 Ω → R_全体＝4＋6＝10 Ω、I_全体＝20÷10＝2.0 A、V_1＝8 V、並列 V＝12 V、I_2＝1.2 A、I_3＝0.8 A"
           }
         ]
       },
-      /* ---------- Page 5: 解答（①②） ---------- */
       {
-        id: 'circuit-ans-1',
-        kind: 'answer-sheet',
+        id: "circuit-ans-1",
+        kind: "answer-sheet",
         answer: true,
-        caption: '解答（①電流・②電圧）',
+        caption: "解答（①電流・②電圧）",
         sections: [
           {
-            title: '① 電流の大きさ',
+            title: "① 電流の大きさ",
             columns: 2,
             items: [
               {
-                no: '(1)',
+                no: "(1)",
                 answers: [
-                  { label: 'P', value: '0.6 A' }, { label: 'Q', value: '0.6 A' },
-                  { label: 'R', value: '0.6 A' }, { label: 'S', value: '0.6 A' }
+                  { label: "P", value: "0.6 A" },
+                  { label: "Q", value: "0.6 A" },
+                  { label: "R", value: "0.6 A" },
+                  { label: "S", value: "0.6 A" }
                 ],
-                note: '直列回路ではどの点でも電流の大きさは等しい'
+                note: "直列回路ではどの点でも電流の大きさは等しい"
               },
               {
-                no: '(2)',
+                no: "(2)",
                 answers: [
-                  { label: 'P', value: '1.5 A' }, { label: 'Q', value: '1.5 A' },
-                  { label: 'R', value: '1.5 A' }, { label: 'S', value: '1.5 A' }
+                  { label: "P", value: "1.5 A" },
+                  { label: "Q", value: "1.5 A" },
+                  { label: "R", value: "1.5 A" },
+                  { label: "S", value: "1.5 A" }
                 ],
-                note: '直列回路ではどの点でも電流の大きさは等しい'
+                note: "直列回路ではどの点でも電流の大きさは等しい"
               },
               {
-                no: '(3)',
+                no: "(3)",
                 answers: [
-                  { label: 'P', value: '1.3 A' }, { label: 'Q', value: '0.5 A' },
-                  { label: 'R', value: '0.8 A' }, { label: 'S', value: '1.3 A' },
-                  { label: 'T', value: '1.3 A' }
+                  { label: "P", value: "1.3 A" },
+                  { label: "Q", value: "0.5 A" },
+                  { label: "R", value: "0.8 A" },
+                  { label: "S", value: "1.3 A" },
+                  { label: "T", value: "1.3 A" }
                 ],
-                note: '並列の主幹＝0.5＋0.8＝1.3 A'
+                note: "並列の主幹＝0.5＋0.8＝1.3 A"
               },
               {
-                no: '(4)',
+                no: "(4)",
                 answers: [
-                  { label: 'P', value: '1.1 A' }, { label: 'Q', value: '0.7 A' },
-                  { label: 'R', value: '0.7 A' }, { label: 'S', value: '0.4 A' },
-                  { label: 'T', value: '1.1 A' }
+                  { label: "P", value: "1.1 A" },
+                  { label: "Q", value: "0.7 A" },
+                  { label: "R", value: "0.7 A" },
+                  { label: "S", value: "0.4 A" },
+                  { label: "T", value: "1.1 A" }
                 ],
-                note: '上枝＝1.1－0.4＝0.7 A'
+                note: "上枝＝1.1－0.4＝0.7 A"
               },
               {
-                no: '(5)',
+                no: "(5)",
                 answers: [
-                  { label: 'P', value: '1.2 A' }, { label: 'Q', value: '1.2 A' },
-                  { label: 'R', value: '1.2 A' }, { label: 'S', value: '0.7 A' },
-                  { label: 'T', value: '0.5 A' }, { label: 'U', value: '0.5 A' },
-                  { label: 'V', value: '1.2 A' }
+                  { label: "P", value: "1.2 A" },
+                  { label: "Q", value: "1.2 A" },
+                  { label: "R", value: "1.2 A" },
+                  { label: "S", value: "0.7 A" },
+                  { label: "T", value: "0.5 A" },
+                  { label: "U", value: "0.5 A" },
+                  { label: "V", value: "1.2 A" }
                 ],
-                note: '主幹1.2 A＝上枝0.7 A＋下枝0.5 A'
+                note: "主幹1.2 A＝上枝0.7 A＋下枝0.5 A"
               },
               {
-                no: '(6)',
+                no: "(6)",
                 answers: [
-                  { label: 'P', value: '1.2 A' }, { label: 'Q', value: '0.4 A' },
-                  { label: 'R', value: '0.4 A' }, { label: 'S', value: '0.8 A' },
-                  { label: 'T', value: '1.2 A' }, { label: 'U', value: '1.2 A' }
+                  { label: "P", value: "1.2 A" },
+                  { label: "Q", value: "0.4 A" },
+                  { label: "R", value: "0.4 A" },
+                  { label: "S", value: "0.8 A" },
+                  { label: "T", value: "1.2 A" },
+                  { label: "U", value: "1.2 A" }
                 ],
-                note: '直列の枝は電流が同じ。主幹＝0.4＋0.8＝1.2 A'
+                note: "直列の枝は電流が同じ。主幹＝0.4＋0.8＝1.2 A"
               },
               {
-                no: '(7)',
+                no: "(7)",
                 answers: [
-                  { label: 'P', value: '0.6 A' }, { label: 'Q', value: '0.9 A' },
-                  { label: 'R', value: '0.9 A' }, { label: 'S', value: '1.5 A' },
-                  { label: 'T', value: '1.0 A' }, { label: 'U', value: '1.0 A' },
-                  { label: 'V', value: '0.5 A' }, { label: 'W', value: '1.5 A' }
+                  { label: "P", value: "0.6 A" },
+                  { label: "Q", value: "0.9 A" },
+                  { label: "R", value: "0.9 A" },
+                  { label: "S", value: "1.5 A" },
+                  { label: "T", value: "1.0 A" },
+                  { label: "U", value: "1.0 A" },
+                  { label: "V", value: "0.5 A" },
+                  { label: "W", value: "1.5 A" }
                 ],
-                note: '左並列0.6＋0.9＝中央S 1.5 A＝右並列1.0＋0.5'
+                note: "左並列0.6＋0.9＝中央S 1.5 A＝右並列1.0＋0.5"
               },
               {
-                no: '(8)',
+                no: "(8)",
                 answers: [
-                  { label: 'P', value: '1.4 A' }, { label: 'Q', value: '1.4 A' },
-                  { label: 'R', value: '0.3 A' }, { label: 'S', value: '0.6 A' },
-                  { label: 'T', value: '0.5 A' }, { label: 'U', value: '0.5 A' },
-                  { label: 'V', value: '1.1 A' }, { label: 'W', value: '1.4 A' },
-                  { label: 'X', value: '1.4 A' }
+                  { label: "P", value: "1.4 A" },
+                  { label: "Q", value: "1.4 A" },
+                  { label: "R", value: "0.3 A" },
+                  { label: "S", value: "0.6 A" },
+                  { label: "T", value: "0.5 A" },
+                  { label: "U", value: "0.5 A" },
+                  { label: "V", value: "1.1 A" },
+                  { label: "W", value: "1.4 A" },
+                  { label: "X", value: "1.4 A" }
                 ],
-                note: '下枝＝1.4－0.3－0.6＝0.5 A。合流点V＝0.6＋0.5＝1.1 A'
+                note: "下枝＝1.4－0.3－0.6＝0.5 A。合流点V＝0.6＋0.5＝1.1 A"
               }
             ]
           },
           {
-            title: '② 電圧の大きさ',
+            title: "② 電圧の大きさ",
             columns: 2,
             items: [
               {
-                no: '(1)',
+                no: "(1)",
                 answers: [
-                  { label: 'QR間', value: '4 V' },
-                  { label: 'PR間', value: '6 V' }
+                  { label: "QR間", value: "4 V" },
+                  { label: "PR間", value: "6 V" }
                 ],
-                note: '6－2＝4 V、直列の合計は電源電圧に等しい'
+                note: "6－2＝4 V、直列の合計は電源電圧に等しい"
               },
               {
-                no: '(2)',
+                no: "(2)",
                 answers: [
-                  { label: '電源', value: '8 V' },
-                  { label: 'PR間', value: '8 V' }
+                  { label: "電源", value: "8 V" },
+                  { label: "PR間", value: "8 V" }
                 ],
-                note: '直列の合計3.5＋4.5＝8 Vが電源電圧に等しい'
+                note: "直列の合計3.5＋4.5＝8 Vが電源電圧に等しい"
               },
               {
-                no: '(3)',
+                no: "(3)",
                 answers: [
-                  { label: 'QR間', value: '6 V' },
-                  { label: 'ST間', value: '6 V' },
-                  { label: 'PU間', value: '6 V' }
+                  { label: "QR間", value: "6 V" },
+                  { label: "ST間", value: "6 V" },
+                  { label: "PU間", value: "6 V" }
                 ],
-                note: '並列の各枝の電圧は電源電圧に等しい'
+                note: "並列の各枝の電圧は電源電圧に等しい"
               },
               {
-                no: '(4)',
+                no: "(4)",
                 answers: [
-                  { label: '電源', value: '4.5 V' },
-                  { label: 'QR間', value: '4.5 V' },
-                  { label: 'PU間', value: '4.5 V' }
+                  { label: "電源", value: "4.5 V" },
+                  { label: "QR間", value: "4.5 V" },
+                  { label: "PU間", value: "4.5 V" }
                 ],
-                note: '並列では各枝・電源の電圧がすべて等しい'
+                note: "並列では各枝・電源の電圧がすべて等しい"
               },
               {
-                no: '(5)',
+                no: "(5)",
                 answers: [
-                  { label: 'QR間', value: '5 V' },
-                  { label: 'PR間', value: '8 V' },
-                  { label: 'QS間', value: '9 V' },
-                  { label: 'PS間', value: '12 V' }
+                  { label: "QR間", value: "5 V" },
+                  { label: "PR間", value: "8 V" },
+                  { label: "QS間", value: "9 V" },
+                  { label: "PS間", value: "12 V" }
                 ],
-                note: 'QR＝12－3－4＝5 V、PR＝3＋5＝8 V、QS＝5＋4＝9 V'
+                note: "QR＝12－3－4＝5 V、PR＝3＋5＝8 V、QS＝5＋4＝9 V"
               },
               {
-                no: '(6)',
+                no: "(6)",
                 answers: [
-                  { label: 'QR間', value: '9 V' },
-                  { label: 'ST間', value: '9 V' },
-                  { label: 'UV間', value: '9 V' },
-                  { label: 'PW間', value: '9 V' }
+                  { label: "QR間", value: "9 V" },
+                  { label: "ST間", value: "9 V" },
+                  { label: "UV間", value: "9 V" },
+                  { label: "PW間", value: "9 V" }
                 ],
-                note: '並列の各枝の電圧は電源電圧に等しい'
+                note: "並列の各枝の電圧は電源電圧に等しい"
               },
               {
-                no: '(7)',
+                no: "(7)",
                 answers: [
-                  { label: 'RS間', value: '8 V' },
-                  { label: 'TU間', value: '8 V' },
-                  { label: 'QV間', value: '8 V' },
-                  { label: 'PV間', value: '12 V' }
+                  { label: "RS間", value: "8 V" },
+                  { label: "TU間", value: "8 V" },
+                  { label: "QV間", value: "8 V" },
+                  { label: "PV間", value: "12 V" }
                 ],
-                note: '並列部＝12－4＝8 V（各枝とも8 V）、全体は12 V'
+                note: "並列部＝12－4＝8 V（各枝とも8 V）、全体は12 V"
               },
               {
-                no: '(8)',
+                no: "(8)",
                 answers: [
-                  { label: '電源', value: '6 V' },
-                  { label: 'RS間', value: '3.5 V' },
-                  { label: 'PV間', value: '6 V' }
+                  { label: "ST間", value: "3.5 V" },
+                  { label: "PU間", value: "3.5 V" },
+                  { label: "電源", value: "9 V" },
+                  { label: "PV間", value: "9 V" }
                 ],
-                note: '下枝6 V＝電源電圧。RS間＝6－2.5＝3.5 V'
+                note: "並列部分は等しく3.5 V、電源は3.5＋5.5＝9 V"
               }
             ]
           }
         ]
       },
-      /* ---------- Page 6: 解答（③④） ---------- */
       {
-        id: 'circuit-ans-2',
-        kind: 'answer-sheet',
+        id: "circuit-ans-2",
+        kind: "answer-sheet",
         answer: true,
-        caption: '解答（③④オームの法則）',
-        sections: [
+        caption: "解答（③④オームの法則）",
+        seriesTitle: "③ オームの法則（基本・直列）",
+        basic: [
           {
-            title: '③ オームの法則（基本・直列）',
-            columns: 2,
-            varLabels: true,
-            items: [
-              {
-                no: '(1)',
-                answers: [{ label: 'I', value: '2 A' }],
-                note: 'I＝V÷R＝6÷3＝2 A'
-              },
-              {
-                no: '(2)',
-                answers: [{ label: 'R', value: '4 Ω' }],
-                note: 'R＝V÷I＝12÷3＝4 Ω'
-              },
-              {
-                no: '(3)',
-                answers: [{ label: 'V', value: '5 V' }],
-                note: 'V＝I×R＝0.5×10＝5 V'
-              },
-              {
-                no: '(4)',
-                answers: [
-                  { label: 'V', value: '8 V' },
-                  { label: 'I', value: '2 A' }
-                ],
-                note: '単一抵抗の電圧は電源電圧8 V。I＝8÷4＝2 A'
-              },
-              {
-                no: '(5)',
-                answers: [
-                  { label: 'V', value: '16 V' },
-                  { label: 'R_1', value: '3 Ω' },
-                  { label: 'R_2', value: '5 Ω' }
-                ],
-                note: 'V＝6＋10＝16 V、R₁＝6÷2＝3 Ω、R₂＝10÷2＝5 Ω'
-              },
-              {
-                no: '(6)',
-                answers: [
-                  { label: 'I', value: '3 A' },
-                  { label: 'V_1', value: '12 V' },
-                  { label: 'V', value: '18 V' }
-                ],
-                note: 'I＝6÷2＝3 A、V₁＝3×4＝12 V、V＝6＋12＝18 V'
-              },
-              {
-                no: '(7)',
-                answers: [
-                  { label: 'V_1', value: '6 V' },
-                  { label: 'I', value: '3 A' },
-                  { label: 'R_1', value: '4 Ω' },
-                  { label: 'R', value: '6 Ω' }
-                ],
-                note: 'V₁＝18－12＝6 V、I＝6÷2＝3 A、R₁＝12÷3＝4 Ω、R＝2＋4＝6 Ω'
-              },
-              {
-                no: '(8)',
-                answers: [
-                  { label: 'R', value: '5 Ω' },
-                  { label: 'I', value: '3 A' },
-                  { label: 'V_1', value: '6 V' },
-                  { label: 'V_2', value: '9 V' }
-                ],
-                note: 'R＝2＋3＝5 Ω、I＝15÷5＝3 A、V₁＝3×2＝6 V、V₂＝3×3＝9 V'
-              }
-            ]
+            no: "(1)",
+            kind: "basic",
+            ansLabel: "I",
+            ans: "0.6",
+            unit: "A",
+            expr: "9 ÷ 15 = 0.6",
+            expr2: "",
+            circuit: {
+              viewBox: [150, 100, 0, -4],
+              wires: [
+                [18, 16, 124, 16],
+                [18, 16, 18, 64],
+                [18, 64, 124, 64],
+                [124, 16, 124, 64]
+              ],
+              components: [
+                { type: "resistor", x: 71, y: 16, w: 34, h: 11, label: "15 Ω", labelPos: "top" },
+                {
+                  type: "battery",
+                  x: 71,
+                  y: 64,
+                  polarity: "left-plus",
+                  label: "9 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              arrows: [
+                { x: 124, y: 40, dir: "down", arrowSide: "right", label: "I", labelPos: "right" }
+              ]
+            }
           },
           {
-            title: '④ オームの法則（並列・混合）',
-            columns: 2,
-            varLabels: true,
-            items: [
+            no: "(2)",
+            kind: "basic",
+            ansLabel: "R",
+            ans: "20",
+            unit: "Ω",
+            expr: "300 mA = 0.3 A",
+            expr2: "6 ÷ 0.3 = 20",
+            circuit: {
+              viewBox: [164, 100, 0, -4],
+              wires: [
+                [52, 16, 158, 16],
+                [52, 16, 52, 64],
+                [52, 64, 158, 64],
+                [158, 16, 158, 64]
+              ],
+              components: [
+                { type: "resistor", x: 105, y: 16, w: 34, h: 11, label: "R", labelPos: "top" },
+                {
+                  type: "battery",
+                  x: 105,
+                  y: 64,
+                  polarity: "left-plus",
+                  label: "6 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              arrows: [
+                { x: 52, y: 40, dir: "up", arrowSide: "left", label: "300 mA", labelPos: "left" }
+              ]
+            }
+          },
+          {
+            no: "(3)",
+            kind: "basic",
+            ansLabel: "V",
+            ans: "10",
+            unit: "V",
+            expr: "400 mA = 0.4 A",
+            expr2: "25 × 0.4 = 10",
+            circuit: {
+              viewBox: [156, 102, 0, -4],
+              wires: [
+                [24, 16, 130, 16],
+                [24, 16, 24, 64],
+                [24, 64, 130, 64],
+                [130, 16, 130, 64]
+              ],
+              components: [
+                { type: "resistor", x: 77, y: 16, w: 34, h: 11, label: "25 Ω", labelPos: "top" },
+                { type: "battery", x: 77, y: 64, polarity: "left-plus", label: "V", labelPos: "bottom" }
+              ],
+              arrows: [
+                { x: 104, y: 64, dir: "left", arrowSide: "bottom", label: "400 mA", labelPos: "top" }
+              ]
+            }
+          }
+        ],
+        series: [
+          {
+            no: "(4)",
+            circuit: {
+              viewBox: [240, 122, 0, -6],
+              wires: [
+                [20, 24, 220, 24],
+                [20, 24, 20, 88],
+                [220, 24, 220, 88],
+                [20, 88, 220, 88]
+              ],
+              components: [
+                { type: "resistor", x: 80, y: 24, w: 34, h: 11 },
+                { type: "resistor", x: 160, y: 24, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 120,
+                  y: 88,
+                  polarity: "left-plus",
+                  label: "12 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              texts: [
+                { x: 80, y: 14, text: "R_1", cls: "lp-svg-label" },
+                { x: 80, y: 40, text: "10 Ω", isVar: false, cls: "lp-svg-label" },
+                { x: 160, y: 14, text: "R_2", cls: "lp-svg-label" },
+                { x: 160, y: 40, text: "20 Ω", isVar: false, cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
               {
-                no: '(9)',
-                answers: [
-                  { label: 'I_1', value: '2 A' },
-                  { label: 'I_2', value: '1 A' },
-                  { label: 'I', value: '3 A' }
-                ],
-                note: 'I₁＝6÷3＝2 A、I₂＝6÷6＝1 A、I＝2＋1＝3 A'
+                label: "R_1",
+                given: { R: "10" },
+                answer: { V: "4", I: "0.4", R: "10" }
               },
               {
-                no: '(10)',
-                answers: [
-                  { label: 'I_1', value: '2 A' },
-                  { label: 'V', value: '12 V' },
-                  { label: 'R_1', value: '6 Ω' }
-                ],
-                note: 'I₁＝5－3＝2 A、V＝3×4＝12 V、R₁＝12÷2＝6 Ω'
+                label: "R_2",
+                given: { R: "20" },
+                answer: { V: "8", I: "0.4", R: "20" }
               },
               {
-                no: '(11)',
-                answers: [
-                  { label: 'I', value: '3 A' },
-                  { label: 'V', value: '6 V' },
-                  { label: 'R_1', value: '3 Ω' },
-                  { label: 'R_2', value: '6 Ω' },
-                  { label: 'R', value: '2 Ω' }
-                ],
-                note: 'I＝2＋1＝3 A、V＝6 V、R₁＝6÷2＝3 Ω、R₂＝6÷1＝6 Ω、R＝6÷3＝2 Ω'
-              },
-              {
-                no: '(12)',
-                answers: [
-                  { label: 'V', value: '12 V' },
-                  { label: 'I_1', value: '2 A' },
-                  { label: 'I', value: '5 A' },
-                  { label: 'R_1', value: '4 Ω' },
-                  { label: 'R', value: '2.4 Ω' }
-                ],
-                note: 'V＝12 V、I₁＝12÷6＝2 A、I＝3＋2＝5 A、R₁＝12÷3＝4 Ω、R＝12÷5＝2.4 Ω'
-              },
-              {
-                no: '(13)',
-                answers: [
-                  { label: 'V_2', value: '6 V' },
-                  { label: 'I_2', value: '2 A' },
-                  { label: 'I_1', value: '3 A' },
-                  { label: 'V_1', value: '6 V' },
-                  { label: 'V', value: '12 V' },
-                  { label: 'R', value: '4 Ω' }
-                ],
-                note: 'V₂＝1×6＝6 V、I₂＝6÷3＝2 A、I₁＝1＋2＝3 A、V₁＝3×2＝6 V、V＝12 V、R＝12÷3＝4 Ω'
-              },
-              {
-                no: '(14)',
-                answers: [
-                  { label: 'R', value: '6 Ω' },
-                  { label: 'I', value: '3 A' },
-                  { label: 'V_1', value: '6 V' },
-                  { label: 'V_2', value: '12 V' },
-                  { label: 'I_1', value: '1 A' },
-                  { label: 'I_2', value: '2 A' }
-                ],
-                note: '並列合成4 Ω、R＝2＋4＝6 Ω、I＝18÷6＝3 A、V₁＝6 V、V₂＝12 V、I₁＝1 A、I₂＝2 A'
+                label: "全体",
+                given: { V: "12" },
+                answer: { V: "12", I: "0.4", R: "30" }
               }
-            ]
+            ],
+            memo: "直列は I 共通。R_全体＝30 Ω → I＝12÷30＝0.4 A、V_1＝4 V、V_2＝8 V"
+          },
+          {
+            no: "(5)",
+            circuit: {
+              viewBox: [240, 122, 0, -6],
+              wires: [
+                [20, 24, 220, 24],
+                [20, 24, 20, 88],
+                [220, 24, 220, 88],
+                [20, 88, 220, 88]
+              ],
+              components: [
+                { type: "resistor", x: 80, y: 24, w: 34, h: 11 },
+                { type: "resistor", x: 160, y: 24, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 120,
+                  y: 88,
+                  polarity: "left-plus",
+                  label: "15 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              spans: [
+                { x1: 63, y1: 24, x2: 97, y2: 24, side: "bottom", dist: 18, label: "9 V" }
+              ],
+              texts: [
+                { x: 80, y: 14, text: "R_1", cls: "lp-svg-label" },
+                { x: 160, y: 14, text: "R_2", cls: "lp-svg-label" },
+                { x: 160, y: 40, text: "12 Ω", isVar: false, cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { V: "9" },
+                answer: { V: "9", I: "0.5", R: "18" }
+              },
+              {
+                label: "R_2",
+                given: { R: "12" },
+                answer: { V: "6", I: "0.5", R: "12" }
+              },
+              {
+                label: "全体",
+                given: { V: "15" },
+                answer: { V: "15", I: "0.5", R: "30" }
+              }
+            ],
+            memo: "V_2＝15－9＝6 V → I＝6÷12＝0.5 A、R_1＝9÷0.5＝18 Ω、R_全体＝30 Ω"
+          },
+          {
+            no: "(6)",
+            circuit: {
+              viewBox: [240, 122, 0, -6],
+              wires: [
+                [20, 24, 220, 24],
+                [20, 24, 20, 88],
+                [220, 24, 220, 88],
+                [20, 88, 220, 88]
+              ],
+              components: [
+                { type: "resistor", x: 62, y: 24, w: 34, h: 11 },
+                { type: "resistor", x: 120, y: 24, w: 34, h: 11 },
+                { type: "resistor", x: 178, y: 24, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 120,
+                  y: 88,
+                  polarity: "left-plus",
+                  label: "電源",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              arrows: [
+                { x: 190, y: 88, dir: "left", arrowSide: "bottom", label: "0.4 A", labelPos: "bottom" }
+              ],
+              spans: [
+                { x1: 103, y1: 24, x2: 137, y2: 24, side: "bottom", dist: 18, label: "6 V" }
+              ],
+              texts: [
+                { x: 62, y: 14, text: "R_1", cls: "lp-svg-label" },
+                { x: 62, y: 40, text: "5 Ω", isVar: false, cls: "lp-svg-label" },
+                { x: 120, y: 14, text: "R_2", cls: "lp-svg-label" },
+                { x: 178, y: 14, text: "R_3", cls: "lp-svg-label" },
+                { x: 178, y: 40, text: "15 Ω", isVar: false, cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "5" },
+                answer: { V: "2", I: "0.4", R: "5" }
+              },
+              {
+                label: "R_2",
+                given: { V: "6" },
+                answer: { V: "6", I: "0.4", R: "15" }
+              },
+              {
+                label: "R_3",
+                given: { R: "15" },
+                answer: { V: "6", I: "0.4", R: "15" }
+              },
+              {
+                label: "全体",
+                given: { I: "0.4" },
+                answer: { V: "14", I: "0.4", R: "35" }
+              }
+            ],
+            memo: "I＝0.4 A 共通。R_2＝6÷0.4＝15 Ω、V_1＝5×0.4＝2 V、V_3＝15×0.4＝6 V、電源 V＝14 V"
+          }
+        ],
+        parallelTitle: "④ オームの法則（並列・混合）",
+        parallel: [
+          {
+            no: "(1)",
+            circuit: {
+              viewBox: [240, 128, 0, 4],
+              wires: [
+                [20, 56, 48, 56],
+                [192, 56, 220, 56],
+                [20, 56, 20, 101],
+                [220, 56, 220, 101],
+                [20, 101, 220, 101],
+                [48, 32, 48, 76],
+                [48, 32, 192, 32],
+                [48, 76, 192, 76],
+                [192, 32, 192, 76]
+              ],
+              components: [
+                { type: "resistor", x: 120, y: 32, w: 34, h: 11 },
+                { type: "resistor", x: 120, y: 76, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 120,
+                  y: 101,
+                  polarity: "left-plus",
+                  label: "12 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              texts: [
+                { x: 120, y: 22, text: "R_1 = 20 Ω", cls: "lp-svg-label" },
+                { x: 120, y: 66, text: "R_2 = 30 Ω", cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "20" },
+                answer: { V: "12", I: "0.6", R: "20" }
+              },
+              {
+                label: "R_2",
+                given: { R: "30" },
+                answer: { V: "12", I: "0.4", R: "30" }
+              },
+              {
+                label: "全体",
+                given: { V: "12" },
+                answer: { V: "12", I: "1.0", R: "12" }
+              }
+            ],
+            memo: "並列は V＝12 V。I_1＝12÷20＝0.6 A、I_2＝12÷30＝0.4 A → I_全体＝1.0 A、R_全体＝12 Ω"
+          },
+          {
+            no: "(2)",
+            circuit: {
+              viewBox: [240, 128, 0, 4],
+              wires: [
+                [20, 56, 48, 56],
+                [192, 56, 220, 56],
+                [20, 56, 20, 101],
+                [220, 56, 220, 101],
+                [20, 101, 220, 101],
+                [48, 32, 48, 76],
+                [48, 32, 192, 32],
+                [48, 76, 192, 76],
+                [192, 32, 192, 76]
+              ],
+              components: [
+                { type: "resistor", x: 120, y: 32, w: 34, h: 11 },
+                { type: "resistor", x: 120, y: 76, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 120,
+                  y: 101,
+                  polarity: "left-plus",
+                  label: "電源",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              arrows: [
+                { x: 66, y: 101, dir: "left", arrowSide: "bottom", label: "1.5 A", labelPos: "bottom" },
+                { x: 80, y: 76, dir: "right", arrowSide: "top", label: "0.9 A", labelPos: "top" }
+              ],
+              texts: [
+                { x: 120, y: 22, text: "R_1 = 15 Ω", cls: "lp-svg-label" },
+                { x: 120, y: 66, text: "R_2", cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "15" },
+                answer: { V: "9", I: "0.6", R: "15" }
+              },
+              {
+                label: "R_2",
+                given: { I: "0.9" },
+                answer: { V: "9", I: "0.9", R: "10" }
+              },
+              {
+                label: "全体",
+                given: { I: "1.5" },
+                answer: { V: "9", I: "1.5", R: "6" }
+              }
+            ],
+            memo: "I_1＝1.5－0.9＝0.6 A → V＝15×0.6＝9 V、R_2＝9÷0.9＝10 Ω、R_全体＝6 Ω"
+          },
+          {
+            no: "(3)",
+            circuit: {
+              viewBox: [250, 124, 0, 6],
+              wires: [
+                [18, 58, 18, 101],
+                [18, 58, 44, 58],
+                [44, 40, 44, 76],
+                [44, 40, 164, 40],
+                [44, 76, 164, 76],
+                [164, 40, 164, 76],
+                [164, 58, 187, 58],
+                [221, 58, 232, 58],
+                [232, 58, 232, 101],
+                [18, 101, 232, 101]
+              ],
+              components: [
+                { type: "resistor", x: 112, y: 40, w: 34, h: 11 },
+                { type: "resistor", x: 112, y: 76, w: 34, h: 11 },
+                { type: "resistor", x: 204, y: 58, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 125,
+                  y: 101,
+                  polarity: "left-plus",
+                  label: "電源",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              arrows: [
+                { x: 64, y: 40, dir: "right", arrowSide: "top", label: "0.5 A", labelPos: "top" }
+              ],
+              texts: [
+                { x: 112, y: 29, text: "R_1 = 12 Ω", cls: "lp-svg-label" },
+                { x: 112, y: 65, text: "R_2 = 6 Ω", cls: "lp-svg-label" },
+                { x: 204, y: 47, text: "R_3 = 4 Ω", cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "12", I: "0.5" },
+                answer: { V: "6", I: "0.5", R: "12" }
+              },
+              {
+                label: "R_2",
+                given: { R: "6" },
+                answer: { V: "6", I: "1.0", R: "6" }
+              },
+              {
+                label: "R_3",
+                given: { R: "4" },
+                answer: { V: "6", I: "1.5", R: "4" }
+              },
+              {
+                label: "全体",
+                given: {},
+                answer: { V: "12", I: "1.5", R: "8" }
+              }
+            ],
+            memo: "V_1＝12×0.5＝6 V（並列共通）、I_2＝6÷6＝1.0 A → I_3＝1.5 A、V_3＝1.5×4＝6 V、電源 V＝12 V、R_全体＝8 Ω"
+          },
+          {
+            no: "(4)",
+            circuit: {
+              viewBox: [250, 124, 0, 6],
+              wires: [
+                [18, 58, 18, 101],
+                [18, 58, 35, 58],
+                [69, 58, 86, 58],
+                [86, 40, 86, 76],
+                [86, 40, 206, 40],
+                [86, 76, 206, 76],
+                [206, 40, 206, 76],
+                [206, 58, 232, 58],
+                [232, 58, 232, 101],
+                [18, 101, 232, 101]
+              ],
+              components: [
+                { type: "resistor", x: 52, y: 58, w: 34, h: 11 },
+                { type: "resistor", x: 146, y: 40, w: 34, h: 11 },
+                { type: "resistor", x: 146, y: 76, w: 34, h: 11 },
+                {
+                  type: "battery",
+                  x: 125,
+                  y: 101,
+                  polarity: "left-plus",
+                  label: "20 V",
+                  labelPos: "bottom",
+                  isVar: false
+                }
+              ],
+              texts: [
+                { x: 52, y: 47, text: "R_1 = 4 Ω", cls: "lp-svg-label" },
+                { x: 146, y: 29, text: "R_2 = 10 Ω", cls: "lp-svg-label" },
+                { x: 146, y: 65, text: "R_3 = 15 Ω", cls: "lp-svg-label" }
+              ]
+            },
+            rows: [
+              {
+                label: "R_1",
+                given: { R: "4" },
+                answer: { V: "8", I: "2.0", R: "4" }
+              },
+              {
+                label: "R_2",
+                given: { R: "10" },
+                answer: { V: "12", I: "1.2", R: "10" }
+              },
+              {
+                label: "R_3",
+                given: { R: "15" },
+                answer: { V: "12", I: "0.8", R: "15" }
+              },
+              {
+                label: "全体",
+                given: { V: "20" },
+                answer: { V: "20", I: "2.0", R: "10" }
+              }
+            ],
+            memo: "10 Ωと15 Ωの並列合成＝6 Ω → R_全体＝4＋6＝10 Ω、I_全体＝20÷10＝2.0 A、V_1＝8 V、並列 V＝12 V、I_2＝1.2 A、I_3＝0.8 A"
           }
         ]
       }

@@ -294,26 +294,170 @@
     return s + '</svg>';
   }
 
-  // オームの法則の円形公式図（V-I-R 図）
-  function virDiagramHtml() {
-    return '<div class="lp-cw-vir" aria-label="オームの法則：電圧V、電流I、抵抗Rの関係">'
-      + '<div class="lp-cw-vir-top"><span class="lp-cw-vir-name">電圧〔V〕</span><span class="lp-cw-vir-box"><var class="lp-var">V</var></span></div>'
-      + '<div class="lp-cw-vir-bot">'
-      + '<div class="lp-cw-vir-cell"><span class="lp-cw-vir-name">電流〔A〕</span><span class="lp-cw-vir-box"><var class="lp-var">I</var></span></div>'
-      + '<div class="lp-cw-vir-cell"><span class="lp-cw-vir-name">抵抗〔Ω〕</span><span class="lp-cw-vir-box"><var class="lp-var">R</var></span></div>'
-      + '</div></div>';
+  // ------------------------------------------------------------ 電気回路：オームの法則 新レイアウト
+  // 物理量記号（I, V, R, R_1, V_全体 等）を斜体＋下付きへ整形する。
+  // 単位の V（"12 V" 等）は立体のまま残す。
+  function circuitOhmFmt(input) {
+    var s = esc(input);
+    var store = [];
+    function put(html) {
+      store.push(html);
+      return '\u0001' + (store.length - 1) + '\u0002';
+    }
+    s = s.replace(/([IVR])_([0-9]+)/g, function (m, v, d) {
+      return put('<var class="lp-var">' + v + '</var><sub class="lp-varsub">' + d + '</sub>');
+    });
+    s = s.replace(/([IVR])_(全体)/g, function (m, v, d) {
+      return put('<var class="lp-var">' + v + '</var><sub class="lp-varsub">' + d + '</sub>');
+    });
+    s = s.replace(/(^|[^A-Za-z0-9_])([IVR])(?![A-Za-z0-9_])/g, function (m, pre, sym, offset, whole) {
+      var before = whole.slice(0, offset + pre.length);
+      if (/\d\s*$/.test(before)) return m;
+      return pre + put('<var class="lp-var">' + sym + '</var>');
+    });
+    return s.replace(/\u0001(\d+)\u0002/g, function (m, idx) { return store[Number(idx)]; });
+  }
+
+  // 上部まとめバー（横長モノクロ整理枠）
+  function circuitRulebarHtml(cells, cols) {
+    var inner = arr(cells).map(function (cell) {
+      var lines = arr(cell.lines).map(function (line) {
+        return '<div class="lp-ruleline">' + circuitOhmFmt(line) + '</div>';
+      }).join('');
+      return '<section class="lp-rulecell">'
+        + '<h3 class="lp-rulecell-title">' + esc(cell.title) + '</h3>'
+        + '<div class="lp-rulecell-lines">' + lines + '</div>'
+        + '</section>';
+    }).join('');
+    return '<div class="lp-rulebar lp-rulebar--' + esc(cols || 3) + '">' + inner + '</div>';
+  }
+
+  // V・I・R 整理表（mode: 'problem' は既知のみ印字＋空欄 / 'answer-mini' は解答付き）
+  function circuitVirCell(row, key, mode) {
+    var given = row.given && row.given[key] !== undefined && row.given[key] !== null ? row.given[key] : null;
+    if (mode === 'answer-mini') {
+      if (given !== null) return '<td class="lp-vir-given">' + esc(given) + '</td>';
+      var val = row.answer ? row.answer[key] : '';
+      return '<td class="lp-vir-ans">' + esc(val === undefined || val === null ? '' : val) + '</td>';
+    }
+    if (given !== null) return '<td class="lp-vir-given">' + esc(given) + '</td>';
+    return '<td class="lp-vir-blank"></td>';
+  }
+
+  function circuitVirTableHtml(problem, mode) {
+    var cls = 'lp-vir-tbl' + (mode === 'answer-mini' ? ' lp-vir-tbl--mini' : '');
+    var head = '<thead><tr>'
+      + '<th scope="col" class="lp-vir-part">部分</th>'
+      + '<th scope="col">電圧 <var class="lp-var">V</var>〔V〕</th>'
+      + '<th scope="col">電流 <var class="lp-var">I</var>〔A〕</th>'
+      + '<th scope="col">抵抗 <var class="lp-var">R</var>〔Ω〕</th>'
+      + '</tr></thead>';
+    var body = '<tbody>' + arr(problem.rows).map(function (row) {
+      var isTotal = row.label === '全体';
+      return '<tr' + (isTotal ? ' class="lp-vir-total"' : '') + '>'
+        + '<th scope="row">' + circuitOhmFmt(row.label) + '</th>'
+        + circuitVirCell(row, 'V', mode)
+        + circuitVirCell(row, 'I', mode)
+        + circuitVirCell(row, 'R', mode)
+        + '</tr>';
+    }).join('') + '</tbody>';
+    return '<table class="' + cls + '">' + head + body + '</table>';
+  }
+
+  // Page 3 上段：基本3問（番号＋単一抵抗回路＋式・答え記入欄）
+  function circuitBasicItemHtml(item) {
+    return '<section class="lp-basic-item">'
+      + '<h3 class="lp-basic-no">' + esc(item.no) + '</h3>'
+      + '<div class="lp-basic-fig">' + circuitSvg(item.circuit) + '</div>'
+      + '<div class="lp-basic-ans">'
+      + '<div class="lp-basic-row"><span class="lp-basic-k">式</span><span class="lp-basic-line"></span></div>'
+      + '<div class="lp-basic-row"><span class="lp-basic-k"><var class="lp-var">' + esc(item.ansLabel) + '</var> =</span>'
+      + '<span class="lp-basic-line"></span><span class="lp-basic-u">' + esc(item.unit) + '</span></div>'
+      + '</div>'
+      + '</section>';
+  }
+
+  // Page 3・4：左44%に回路図＋右56%にV・I・R整理表
+  function circuitVirRowHtml(problem) {
+    return '<section class="lp-vir-row">'
+      + '<div class="lp-vir-left">'
+      + '<h3 class="lp-cw-no">' + esc(problem.no) + '</h3>'
+      + '<div class="lp-vir-fig">' + circuitSvg(problem.circuit) + '</div>'
+      + '</div>'
+      + '<div class="lp-vir-right">' + circuitVirTableHtml(problem, 'problem') + '</div>'
+      + '</section>';
+  }
+
+  function circuitOhmBasic(page) {
+    var basics = arr(page.basics).map(circuitBasicItemHtml).join('');
+    var rows = arr(page.problems).map(circuitVirRowHtml).join('');
+    return '<div class="lp-proto-page lp-proto-page--p3">'
+      + circuitRulebarHtml(page.summary, 3)
+      + '<p class="lp-proto-lead">' + esc(page.lead) + '</p>'
+      + '<div class="lp-basic-grid">' + basics + '</div>'
+      + '<div class="lp-vir-list">' + rows + '</div>'
+      + '</div>';
+  }
+
+  function circuitOhmParallel(page) {
+    var rows = arr(page.problems).map(circuitVirRowHtml).join('');
+    return '<div class="lp-proto-page lp-proto-page--p4">'
+      + circuitRulebarHtml(page.summary, 2)
+      + '<p class="lp-proto-lead">' + esc(page.lead) + '</p>'
+      + '<div class="lp-vir-list">' + rows + '</div>'
+      + '</div>';
+  }
+
+  // Page 6 解答（③基本3問は式＋答え／ミニ整理表＋簡潔なメモ）
+  function circuitAnsBasicItemHtml(item) {
+    return '<div class="lp-ans-basic-item">'
+      + '<span class="lp-ans-basic-no">' + esc(item.no) + '</span>'
+      + '<div class="lp-ans-basic-exprs">'
+      + '<div class="lp-ans-basic-expr">式：' + esc(item.expr) + '</div>'
+      + (item.expr2 ? '<div class="lp-ans-basic-expr">' + esc(item.expr2) + '</div>' : '')
+      + '</div>'
+      + '<span class="lp-ans-basic-val"><var class="lp-var">' + esc(item.ansLabel) + '</var> ＝ <strong>'
+      + esc(item.ans) + '</strong> ' + esc(item.unit) + '</span>'
+      + '</div>';
+  }
+
+  function circuitAnswerCardHtml(problem) {
+    return '<section class="lp-vir-card">'
+      + '<div class="lp-vir-card-head">'
+      + '<span class="lp-vir-card-no">' + esc(problem.no) + '</span>'
+      + '<p class="lp-vir-card-memo">' + circuitOhmFmt(problem.memo) + '</p>'
+      + '</div>'
+      + circuitVirTableHtml(problem, 'answer-mini')
+      + '</section>';
+  }
+
+  function circuitAnswerTableHtml(page) {
+    var basic = arr(page.basic).map(circuitAnsBasicItemHtml).join('');
+    var seriesCards = arr(page.series).map(circuitAnswerCardHtml).join('');
+    var parallelCards = arr(page.parallel).map(circuitAnswerCardHtml).join('');
+    return '<div class="lp-answer-sheet lp-answer-sheet--vir lp-proto-page lp-proto-page--p6">'
+      + '<section class="lp-ans-block">'
+      + '<h3 class="lp-ans-title">' + esc(page.seriesTitle) + '</h3>'
+      + '<div class="lp-ans-basic-grid">' + basic + '</div>'
+      + '<div class="lp-vir-card-grid lp-vir-card-grid--2">' + seriesCards + '</div>'
+      + '</section>'
+      + '<section class="lp-ans-block">'
+      + '<h3 class="lp-ans-title">' + esc(page.parallelTitle) + '</h3>'
+      + '<div class="lp-vir-card-grid lp-vir-card-grid--2">' + parallelCards + '</div>'
+      + '</section>'
+      + '</div>';
   }
 
   function circuitWorksheet(page) {
+    if (arr(page.basics).length) return circuitOhmBasic(page);
+    if (arr(page.summary).length) return circuitOhmParallel(page);
     var cols = num(page.columns || page.cols, 1) === 2 ? 2 : 1;
     var allowVar = page.varLabels === true;
     var head = '';
-    if (page.lead || page.formulaHint || page.virDiagram) {
+    if (page.lead || page.formulaHint) {
       head = '<div class="lp-cw-head">';
       if (page.lead) head += '<p class="lp-cw-lead">' + esc(page.lead) + '</p>';
-      if (page.virDiagram) {
-        head += virDiagramHtml();
-      } else if (page.formulaHint) {
+      if (page.formulaHint) {
         var hints = Array.isArray(page.formulaHint) ? page.formulaHint : [page.formulaHint];
         head += '<p class="lp-cw-hint">' + hints.map(function (h) { return esc(h); }).join('　') + '</p>';
       }
@@ -441,6 +585,7 @@
     return out + '</section>';
   }
   function answerSheet(page) {
+    if (Array.isArray(page.series) && Array.isArray(page.parallel)) return circuitAnswerTableHtml(page);
     return '<div class="lp-answer-sheet">' + arr(page.sections).map(answerSectionHtml).join('') + '</div>';
   }
 
