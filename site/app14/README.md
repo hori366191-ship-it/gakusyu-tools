@@ -3,10 +3,15 @@
 ## 正本と生成物
 
 - **正本**:
-  - `src/template.html`（アプリ本体・プレイヤー UI・既存 3 単元：微分・積分・二次関数）
+  - `src/math-draw-helpers.js`（数学描画ヘルパー・Scene6 汎用エンジン）
+  - `src/builtin-units.js`（内蔵 3 単元：微分・積分・二次関数と 24 事例プロンプト）
+  - `src/app14-adapter.js`（標準版/厳密版 2 モード・外部単元登録・状態復元・プロンプト橋渡し・脚本内図鑑）
+  - `src/theme.css`（和紙クリーム系ライトテーマ＋app14 固有 UI）
+  - `src/app-config.js`（共有プレイヤー基盤へ渡す app14 設定）
   - `src/units/*.js`（追加 14 単元の厳密版断片、および全 17 単元の標準版断片 `std-*.js`）
   - `src/glossary-data.js`（24 事例ミニ図鑑データ）
-  - `src/enhancements.js`（再生操作・お題ミッション・公式メモ・24 事例図鑑・関連単元ナビ）
+  - `src/enhancements.js`（お題ミッション・公式メモ・24 事例図鑑・関連単元ナビ）
+  - プレイヤー本体は共有基盤 `site/shared/video-player/`（`player-shell.html` / `player-base.css` / `player-core.js` / `player-ui.js`）
 - **生成物**: `index.html`。`node site/app14/build.mjs` で生成する。**直接編集しない**
 - **関連ドキュメント**:
   - `docs/動画制作ガイドライン.md`（新規動画制作・音声同期・Canvas描画・検証ゲートの実践ルール＆チェックリスト）
@@ -17,12 +22,12 @@
 ## ビルド
 
 ```
-node site/app14/build.mjs          # src/template.html + src/units/*.js 等 → index.html
+node site/app14/build.mjs          # src/*（helpers/builtin/adapter/units 等）→ index.html
 node site/app14/build.mjs --check  # 生成結果が index.html と一致するか確認（不一致は exit 1）
 node scripts/app14/check-units.cjs # 全17単元のステップ・尺・24事例ラベル整合点検
 ```
 
-- `src/units/*.js` はファイル名順に、テンプレートのマーカー行 `/*__EXTERNAL_UNITS__*/` の位置へ結合される
+- `src/units/*.js` はファイル名順に結合され、共有プレイヤーの `APP_PLUGIN_JS`（helpers → builtin → adapter）の後に配置される
 - 各断片は `new Function(fragment)` で構文検証する（実行はしない）。失敗するとファイル名付きで exit 1 し、`index.html` は書き換えない
 - 出力は UTF-8 / LF
 
@@ -38,12 +43,12 @@ node scripts/app14/check-units.cjs # 全17単元のステップ・尺・24事例
   - **後処理・再生仕様**: `-19.5 dBFS` 均一ノーマライズ・24kHz mono 96kbps MP3 化・男性単元（厳密版・標準版 `*_std` とも）は `MALE_VOICE_UNITS` により再生側 1.1 倍スロー。新規・差替音声は直接聴取して発音・抑揚を確認する。
   - **生成スクリプト**: 標準版の一括生成および `AUDIO_MS` 実測長同期は `python scripts/app14/generate-tts.py`（`--dry-run` / `--unit <key>` / `--force` 対応）を使用する。
 - **式変形の可視化**: 展開・因数分解・平方完成・代入などの各段階を飛ばさず画面に順に表示し、読み上げと同期させる
-- **単元カード難易度バッジ**: `src/template.html` の `HARD_REVISE_UNITS` に登録した上位単元は単元選択カードに `難(修正予定)` を表示する（改修完了ごとに順次解除し `docs/app14-難易度ランキング.md` を更新）
+- **単元カード表示**: カードの副題・メタ情報・バッジは `src/app14-adapter.js` の `syncCourseModeUI()` が単元データ（`UNITS`）から同期する（改修状況は `docs/app14-難易度ランキング.md` を参照）
 
 ## プレイヤー UI・YouTube 準拠操作仕様
 
 - **起動時の単元選択画面（`#start`）**: `body.is-unit-select` により PC・タブレット・スマホの縦横すべてで画面いっぱいに単元選択肢グリッドを広げる（ワイド PC 6列 / PC 5列 / タブレット 3〜4列 / スマホ縦 2列 / スマホ横 5〜6列）。読み上げチェックボックスは廃止し、常に読み上げ ON で再生する
-- **字幕表示（フラグ切替）**: 現在は音声と動画への集中を優先し、`src/template.html` 先頭の `ENABLE_SUBTITLES = false` で通常字幕・全画面字幕・字幕ボタン・`C` キーを非表示にしている（字幕データ・同期処理・CSS は温存済みのため、`ENABLE_SUBTITLES = true` に戻して `node site/app14/build.mjs` を実行するだけで完全復元できる）
+- **字幕表示（フラグ切替）**: 現在は音声と動画への集中を優先し、`src/app-config.js` の `ENABLE_SUBTITLES = false` で通常字幕・全画面字幕・字幕ボタン・`C` キーを非表示にしている（字幕データ・同期処理・CSS は共有プレイヤー基盤に温存済みのため、`ENABLE_SUBTITLES = true` に戻して `node site/app14/build.mjs` を実行するだけで完全復元できる）
 - **スマホ横画面（通常表示）**: `@media (max-height: 520px) and (orientation: landscape)` でヘッダーをスリム化し、動画領域を画面高さいっぱい近くまで自動拡大する
 - **ハイブリッド全画面モード**: Android / PC / iPad は Fullscreen API、iPhone（非対応）は `100dvh × 100vw` のクリーム色シアター全画面へ自動フォールバック。全画面中は動画 100% 表示（字幕有効化時は下部半透明字幕＋ON/OFF 切替可）・体験ステップ専用上端スリムバー・PWA メタタグ（UI 説明書きなし）を備える
 - **HUD 自動表示制御**: PC は 6px 以上のマウス移動で表示・バー上ホバー／操作中は維持・画面外で即非表示・ステップ自動進行では再表示しない。スマホ（タッチ）は通常画面・全画面ともに「1 タップ＝オーバーレイ出し入れのみ（動画は止めない）」に統一し、画面中央に 3 ボタン（前シーン・再生/一時停止・次シーン）を表示する

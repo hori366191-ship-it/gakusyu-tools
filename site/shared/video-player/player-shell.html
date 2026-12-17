@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja"{{HTML_ATTRS}}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{{HEAD_EXTRA}}
+<title>{{TITLE}}</title>
+<style>
+/*__PLAYER_BASE_CSS__*/
+/*__APP_THEME_CSS__*/
+</style>
+</head>
+<body class="{{BODY_CLASS}}">
+<div class="app">
+  <header class="top">
+    <div>
+      <p class="eyebrow">{{EYEBROW}}</p>
+      <h1 class="title" id="unitTitleBox"><span id="unitTitle">{{DEFAULT_TITLE}}</span><span id="unitShort">{{DEFAULT_SHORT}}</span></h1>
+    </div>
+    <div class="top__actions">
+      <p class="keyhint">{{KEYHINT}}</p>
+      <button id="backToUnits" class="back-units" type="button" hidden>{{BACK_UNITS_LABEL}}</button>
+{{TOP_EXTRA}}
+      <button id="scriptToggleBtn" class="back-units script-toggle" type="button" aria-pressed="false" hidden>脚本で読む</button>
+    </div>
+  </header>
+
+  <section class="subtitle" aria-live="polite" aria-atomic="true">
+    <p id="sub"></p>
+  </section>
+
+  <main class="stage-wrap">
+    <div class="stage" id="stageBox">
+      <canvas id="stage" role="img" aria-label="{{CANVAS_ARIA}}"></canvas>
+{{STAGE_EXTRA}}
+
+      <div id="stageSlider" class="stage-gravity" hidden>
+        <span id="sliderLabel" class="stage-gravity__label">値</span>
+        <input id="sliderRange" type="range" min="0" max="1" step="0.01" value="0" aria-labelledby="sliderLabel">
+        <span id="sliderValue" class="stage-gravity__value"></span>
+      </div>
+
+      <div id="stageControls" class="stage-controls" hidden></div>
+
+      <button id="stagePlay" class="stage-play" type="button" aria-label="再生" hidden>
+        <svg id="stagePlayIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"></svg>
+      </button>
+      <button id="stageFsBtn" class="stage-fs" type="button" aria-label="全画面表示" title="全画面表示" hidden>
+        <svg id="stageFsIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5h5v2H7v3H5zM14 5h5v5h-2V7h-3zM5 14h2v3h3v2H5zM17 14h2v5h-5v-2h3z" fill="currentColor"/></svg>
+      </button>
+      <div id="stageTapFb" class="stage-tap-fb" aria-hidden="true"></div>
+      <div id="stageSkipFb" class="stage-skip-fb" aria-hidden="true"></div>
+      <div id="stageToast" class="stage-toast" aria-hidden="true"></div>
+      <div id="stageCenterHud" class="stage-center-hud" aria-label="再生コントロール">
+        <button id="stagePrevBtn" class="stage-center-btn stage-center-btn--sub" type="button" aria-label="前のシーンへ">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6h2.2v12H6zm3.5 6L18 6v12z" fill="currentColor"/></svg>
+        </button>
+        <button id="stageCenterPlay" class="stage-center-btn stage-center-btn--main" type="button" aria-label="一時停止">
+          <svg id="stageCenterPlayIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"></svg>
+        </button>
+        <button id="stageNextBtn" class="stage-center-btn stage-center-btn--sub" type="button" aria-label="次のシーンへ">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.8 6H18v12h-2.2zM6 6l8.5 6L6 18z" fill="currentColor"/></svg>
+        </button>
+      </div>
+
+      <div id="start" class="overlay">
+        <div class="overlay__card">
+          <h2>{{START_HEADING}}</h2>
+{{START_SUB}}
+{{START_INNER}}
+        </div>
+      </div>
+
+      <div id="end" class="overlay" hidden>
+        <div class="overlay__card">
+          <p class="eyebrow" id="endSceneCount">全 1 シーン</p>
+          <h2 id="endTitle"></h2>
+          <p id="endText"></p>
+          <div class="overlay__actions">
+            <button id="again" class="btn btn--primary" type="button">もう一度見る</button>
+            <button id="endUnits" class="btn" type="button">{{END_UNITS_LABEL}}</button>
+            <button id="endScriptBtn" class="btn" type="button">脚本で読む</button>
+{{END_ACTIONS_EXTRA}}
+          </div>
+          <div id="sceneJump" class="overlay__actions overlay__actions--jumps" aria-label="シーンを選んで見る"></div>
+{{END_EXTRA}}
+        </div>
+      </div>
+{{STAGE_MODALS}}
+    </div>
+  </main>
+
+  <section id="scriptView" class="script-view" aria-label="脚本" hidden>{{SCRIPT_INNER}}</section>
+
+  <section id="seekRow" class="seek" aria-label="再生位置" hidden>
+    <div id="seekTip" class="seek__tip" hidden aria-hidden="true"></div>
+    <div class="seek__track" id="seekTrack">
+      <input id="seekRange" type="range" min="0" max="120" step="0.1" value="0" aria-label="再生位置">
+      <div id="seekTicks" class="seek__ticks" aria-hidden="true"></div>
+    </div>
+    <span id="seekTime" class="seek__time">0:00 / 0:00</span>
+  </section>
+
+  <footer class="controls">
+    <button id="prev" class="ctrl" type="button" aria-label="前のシーンへ" hidden>◀ 前へ</button>
+    <button id="rewind5" class="ctrl ctrl--pill" type="button" aria-label="5秒戻す" hidden>↺ 5秒</button>
+    <button id="play" class="ctrl" type="button" aria-pressed="false" hidden>はじめる</button>
+    <button id="forward5" class="ctrl ctrl--pill" type="button" aria-label="5秒進む" hidden>5秒 ↻</button>
+    <button id="next" class="ctrl" type="button" aria-label="次のシーンへ" hidden>次へ ▶</button>
+    <button id="rateBtn" class="ctrl ctrl--pill" type="button" aria-label="再生速度を切り替え" hidden>1.0x</button>
+{{CONTROLS_EXTRA}}
+    <button id="fsSubBtn" class="ctrl ctrl--pill ctrl--active" type="button" aria-pressed="true" hidden>字幕 ON</button>
+    <button id="fsBtn" class="ctrl ctrl--pill" type="button" aria-pressed="false" hidden>全画面</button>
+    <span id="sceneLabel" class="scene-label" hidden>Scene 1 / 1</span>
+    <span class="spacer"></span>
+    <span id="voiceNote" class="voice-note"></span>
+    <span class="voice-credit">{{VOICE_CREDIT}}</span>
+  </footer>
+
+  <section id="prompt" class="prompt" hidden aria-labelledby="promptTitle">
+    <div class="prompt__head">
+      <p id="promptTitle" class="prompt__title">自分で動かしてみよう</p>
+      <p id="readout" class="prompt__readout"></p>
+    </div>
+{{PROMPT_AFTER_HEAD}}
+    <div class="prompt__row">
+      <button id="continue" class="btn btn--primary" type="button">解説を続ける</button>
+    </div>
+    <p id="promptHint" class="prompt__hint"></p>
+{{PROMPT_EXTRA}}
+  </section>
+{{AFTER_PROMPT}}
+
+  <noscript><p>このコンテンツの表示には JavaScript が必要です。</p></noscript>
+</div>
+{{MODALS}}
+
+<script>
+(function () {
+  'use strict';
+/*__APP_CONFIG_JS__*/
+/*__PLAYER_CORE_JS__*/
+/*__PLAYER_UI_JS__*/
+/*__APP_PLUGIN_JS__*/
+/*__APP_CONTENT_JS__*/
+})();
+</script>
+</body>
+</html>

@@ -1451,6 +1451,222 @@ async function checkRatePersistence(browser, baseUrl, errors, tl) {
   }
 }
 
+async function fsState(page) {
+  return page.evaluate(() => {
+    const btn = document.getElementById('stageFsBtn');
+    const icon = document.getElementById('stageFsIcon');
+    const p = icon ? icon.querySelector('path') : null;
+    const br = btn ? btn.getBoundingClientRect() : null;
+    let hit = false;
+    if (btn && br && br.width > 0 && br.height > 0) {
+      const cx = br.left + br.width / 2;
+      const cy = br.top + br.height / 2;
+      const el = document.elementFromPoint(cx, cy);
+      hit = !!(el && (el === btn || btn.contains(el)));
+    }
+    const cs = btn ? getComputedStyle(btn) : null;
+    const endEl = document.getElementById('end');
+    const startEl = document.getElementById('start');
+    return {
+      isFs: document.body.classList.contains('is-fs'),
+      aria: btn ? btn.getAttribute('aria-label') : '',
+      icon: p ? (p.getAttribute('d') || '') : '',
+      hidden: btn ? !!btn.hidden : true,
+      visible: !!(btn && br && br.width > 0 && br.height > 0 && cs && cs.display !== 'none' && cs.visibility !== 'hidden'),
+      hit,
+      cx: br ? br.left + br.width / 2 : 0,
+      cy: br ? br.top + br.height / 2 : 0,
+      overflowX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+      overlayEndShown: !!(endEl && !endEl.hidden),
+      startShown: !!(startEl && !startEl.hidden),
+      nativeFs: !!(document.fullscreenElement || document.webkitFullscreenElement)
+    };
+  });
+}
+
+async function touchTapWithDrift(page, x, y, driftX, driftY) {
+  const client = await page.createCDPSession();
+  try {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1, radiusX: 2, radiusY: 2, force: 1 }] });
+    await sleep(30);
+    if (driftX || driftY) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + driftX, y: y + driftY, id: 1, radiusX: 2, radiusY: 2, force: 1 }] });
+      await sleep(30);
+    }
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally {
+    try { await client.detach(); } catch (e) { /* noop */ }
+  }
+  await sleep(120);
+}
+
+async function checkStageFsToggle(browser, baseUrl, errors) {
+  console.log('[verify] #stageFsBtn トグル検証（PC / モバイル / ended / 単元復帰）');
+
+  /* ---- PC 1280x800 ---- */
+  const pc = await browser.newPage();
+  await pc.setViewport({ width: 1280, height: 800 });
+  wireErrors(pc, errors, 'FS-PC');
+  await pc.goto(baseUrl, { waitUntil: 'networkidle2' });
+  await settle(pc, 3);
+  await pc.click('.unit-card[data-unit="kierkegaard"]');
+  await settle(pc, 4);
+  await sleep(120);
+
+  const p0 = await fsState(pc);
+  if (!p0.visible || p0.hidden) fail('FS-PC: #stageFsBtn not visible in normal playback (' + JSON.stringify(p0) + ')');
+  if (p0.isFs) fail('FS-PC: body.is-fs already set before click');
+  if (p0.aria !== '全画面表示') fail('FS-PC: initial aria-label unexpected: ' + p0.aria);
+  if (p0.overflowX !== 0) fail('FS-PC: horizontal overflow before fs (' + p0.overflowX + ')');
+  if (!p0.hit) fail('FS-PC: #stageFsBtn not topmost hit target before fs');
+  const iconEnter = p0.icon;
+
+  /* 1 回目: 通常 → 全画面 → 即解除 */
+  await pc.click('#stageFsBtn');
+  const p1 = await fsState(pc);
+  if (!p1.isFs) fail('FS-PC: click 1 did not enter fullscreen (body.is-fs false)');
+  if (p1.aria !== '全画面を終了') fail('FS-PC: click 1 aria-label not synced: ' + p1.aria);
+  if (p1.icon === iconEnter) fail('FS-PC: click 1 icon not swapped');
+  if (p1.overflowX !== 0) fail('FS-PC: horizontal overflow in fs (' + p1.overflowX + ')');
+  if (!p1.hit) fail('FS-PC: #stageFsBtn not topmost hit target in fs');
+  await pc.click('#stageFsBtn');
+  const p2 = await fsState(pc);
+  if (p2.isFs) fail('FS-PC: click 2 did not exit fullscreen');
+  if (p2.aria !== '全画面表示') fail('FS-PC: click 2 aria-label not synced: ' + p2.aria);
+  if (p2.icon !== iconEnter) fail('FS-PC: click 2 icon not restored');
+  if (!p2.hit) fail('FS-PC: #stageFsBtn not topmost hit target after exit');
+
+  /* 2 回目: 再進入 → 解除 */
+  await pc.click('#stageFsBtn');
+  const p3 = await fsState(pc);
+  if (!p3.isFs) fail('FS-PC: re-enter click 3 failed');
+  await pc.click('#stageFsBtn');
+  const p4 = await fsState(pc);
+  if (p4.isFs) fail('FS-PC: exit click 4 failed');
+  if (p1.isFs && p1.aria === '全画面を終了' && !p2.isFs && p3.isFs && !p4.isFs &&
+      p4.aria === '全画面表示' && p4.icon === iconEnter && p4.hit) {
+    ok('FS-PC: #stageFsBtn toggles reliably (normal→fs→exit→fs→exit)');
+  }
+
+  /* 全画面中に returnToUnits → 自動解除 */
+  await pc.click('#stageFsBtn');
+  await sleep(60);
+  const r0 = await fsState(pc);
+  if (!r0.isFs) fail('FS-PC: enter before returnToUnits failed');
+  await pc.evaluate(() => { const b = document.getElementById('backToUnits'); if (b) b.click(); });
+  await settle(pc, 2);
+  await sleep(200);
+  const r1 = await fsState(pc);
+  if (r1.isFs) fail('FS-PC: returnToUnits did not exit fullscreen (body.is-fs remains)');
+  if (r1.nativeFs) fail('FS-PC: returnToUnits left native fullscreen active');
+  if (!r1.startShown) fail('FS-PC: returnToUnits did not show start overlay');
+  if (!r1.hidden) fail('FS-PC: #stageFsBtn should be hidden on unit select');
+  if (r1.aria !== '全画面表示') fail('FS-PC: aria-label not reset after returnToUnits: ' + r1.aria);
+  if (!r1.isFs && !r1.nativeFs && r1.startShown && r1.hidden) {
+    ok('FS-PC: returnToUnits exits fullscreen and restores unit select');
+  }
+
+  /* ended 中: 全画面中でも解除ボタンを維持・解除可能 */
+  await pc.click('.unit-card[data-unit="kierkegaard"]');
+  await settle(pc, 4);
+  await sleep(80);
+  await pc.click('#stageFsBtn');
+  await sleep(60);
+  const e0 = await fsState(pc);
+  if (!e0.isFs) fail('FS-PC: enter before ended test failed');
+  await pc.evaluate(() => {
+    const sl = document.getElementById('seekRange');
+    sl.value = sl.max;
+    sl.dispatchEvent(new Event('input', { bubbles: true }));
+    sl.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await sleep(500);
+  await settle(pc, 3);
+  await sleep(150);
+  const e1 = await fsState(pc);
+  if (!e1.overlayEndShown) fail('FS-PC: ended overlay not shown after seeking to end');
+  if (!e1.isFs) fail('FS-PC: ended while fs cleared body.is-fs');
+  if (e1.hidden) fail('FS-PC: #stageFsBtn hidden during ended while fullscreen');
+  if (!e1.hit) fail('FS-PC: #stageFsBtn not topmost hit target during ended overlay');
+  if (e1.aria !== '全画面を終了') fail('FS-PC: aria-label during ended fs unexpected: ' + e1.aria);
+  if (e1.overlayEndShown && e1.isFs && !e1.hidden && e1.hit) {
+    ok('FS-PC: #stageFsBtn remains visible/hittable on ended overlay while fullscreen');
+  }
+  await pc.click('#stageFsBtn');
+  const e2 = await fsState(pc);
+  if (e2.isFs) fail('FS-PC: could not exit fullscreen during ended overlay');
+  if (!e2.hidden) fail('FS-PC: #stageFsBtn should hide after exiting fullscreen on ended');
+  if (e2.overlayEndShown && !e2.isFs && e2.hidden) ok('FS-PC: exits fullscreen from ended overlay');
+  await pc.close();
+
+  /* ---- Mobile 390x844 hasTouch ---- */
+  const mob = await browser.newPage();
+  await mob.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  wireErrors(mob, errors, 'FS-MOBILE');
+  await mob.goto(baseUrl, { waitUntil: 'networkidle2' });
+  await settle(mob, 3);
+  const cardRect = await mob.evaluate(() => {
+    const c = document.querySelector('.unit-card[data-unit="kierkegaard"]');
+    if (!c) return null;
+    try { c.scrollIntoView({ block: 'center' }); } catch (e) { /* noop */ }
+    const b = c.getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  });
+  if (!cardRect) fail('FS-MOBILE: unit card not found');
+  else await mob.touchscreen.tap(cardRect.x, cardRect.y);
+  await settle(mob, 4);
+  await mob.evaluate(() => document.getElementById('stageBox').scrollIntoView({ block: 'center' }));
+  await settle(mob, 2);
+  await sleep(120);
+
+  const m0 = await fsState(mob);
+  if (!m0.visible || m0.hidden) fail('FS-MOBILE: #stageFsBtn not visible before tap (' + JSON.stringify(m0) + ')');
+  if (m0.isFs) fail('FS-MOBILE: body.is-fs already set before tap');
+  if (m0.aria !== '全画面表示') fail('FS-MOBILE: initial aria-label unexpected: ' + m0.aria);
+  if (m0.overflowX !== 0) fail('FS-MOBILE: horizontal overflow before fs (' + m0.overflowX + ')');
+  if (!m0.hit) fail('FS-MOBILE: #stageFsBtn not topmost hit target before tap');
+
+  /* タップ（指ブレ 8px を含む）: 通常 → 全画面 → 解除 */
+  await touchTapWithDrift(mob, m0.cx, m0.cy, 8, 0);
+  const m1 = await fsState(mob);
+  if (!m1.isFs) fail('FS-MOBILE: tap with 8px drift did not enter fullscreen');
+  if (m1.aria !== '全画面を終了') fail('FS-MOBILE: enter aria-label not synced: ' + m1.aria);
+  if (m1.overflowX !== 0) fail('FS-MOBILE: horizontal overflow in fs (' + m1.overflowX + ')');
+  if (!m1.hit) fail('FS-MOBILE: #stageFsBtn not topmost hit target in fs');
+  await touchTapWithDrift(mob, m1.cx, m1.cy, -8, 0);
+  const m2 = await fsState(mob);
+  if (m2.isFs) fail('FS-MOBILE: tap with drift did not exit fullscreen');
+  if (m2.aria !== '全画面表示') fail('FS-MOBILE: exit aria-label not synced: ' + m2.aria);
+  if (m2.overflowX !== 0) fail('FS-MOBILE: horizontal overflow after exit (' + m2.overflowX + ')');
+  if (!m2.hit) fail('FS-MOBILE: #stageFsBtn not topmost hit target after exit');
+
+  /* 2 回目（ブレなしの素タップ）: 再進入 → 解除 */
+  await touchTapWithDrift(mob, m2.cx, m2.cy, 0, 0);
+  const m3 = await fsState(mob);
+  if (!m3.isFs) fail('FS-MOBILE: plain tap did not re-enter fullscreen');
+  await touchTapWithDrift(mob, m3.cx, m3.cy, 0, 0);
+  const m4 = await fsState(mob);
+  if (m4.isFs) fail('FS-MOBILE: plain tap did not exit fullscreen');
+  if (m1.isFs && !m2.isFs && m3.isFs && !m4.isFs && m1.hit && m2.hit && m0.hit &&
+      m0.overflowX === 0 && m1.overflowX === 0 && m2.overflowX === 0) {
+    ok('FS-MOBILE: #stageFsBtn responds to touch (normal→fs→exit→fs→exit), topmost hit & overflowX=0');
+  }
+
+  /* 全画面中に returnToUnits → 自動解除 */
+  await touchTapWithDrift(mob, m4.cx, m4.cy, 0, 0);
+  const mr0 = await fsState(mob);
+  if (!mr0.isFs) fail('FS-MOBILE: enter before returnToUnits failed');
+  await mob.evaluate(() => { const b = document.getElementById('backToUnits'); if (b) b.click(); });
+  await settle(mob, 2);
+  await sleep(200);
+  const mr1 = await fsState(mob);
+  if (mr1.isFs) fail('FS-MOBILE: returnToUnits did not exit fullscreen');
+  if (mr1.nativeFs) fail('FS-MOBILE: returnToUnits left native fullscreen active');
+  if (!mr1.startShown) fail('FS-MOBILE: returnToUnits did not show start overlay');
+  if (!mr1.isFs && !mr1.nativeFs && mr1.startShown) ok('FS-MOBILE: returnToUnits exits fullscreen');
+  await mob.close();
+}
+
 async function main() {
   const pz = JSON.parse(fs.readFileSync(PAUSES_JSON, 'utf8'));
   const tl = buildTimeline(pz);
@@ -1599,6 +1815,7 @@ async function main() {
     ok('saved ' + saved.length + ' PNG frames to ' + FRAME_DIR);
 
     await checkMobileHud(browser, baseUrl, errors);
+    await checkStageFsToggle(browser, baseUrl, errors);
     await checkScriptView(browser, baseUrl, errors, tl);
     await checkQuantum(browser, baseUrl, errors);
     await checkRatePersistence(browser, baseUrl, errors, tl);

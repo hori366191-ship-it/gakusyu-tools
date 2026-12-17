@@ -5,29 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B1325">
 <meta name="color-scheme" content="dark">
-<title>学問小話</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<title>学問小話</title>
 <style>
-:root {
-  color-scheme: dark;
-  --bg0: #081020;
-  --bg1: #0E1A30;
-  --bg2: #0A1324;
-  --stage: #0B1325;
-  --panel: #13203B;
-  --panel-hi: #172946;
-  --line: rgba(226, 232, 240, .14);
-  --ink: #F2EFE9;
-  --muted: #9AA9C4;
-  --gold: #D9B464;
-  --cyan: #67C3E0;
-  --crimson: #DF6D6D;
-  --emerald: #5CC6A0;
-  --amber: #E8A855;
-  --violet: #A78BFA;
-  --font-ui: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
-  --font-title: "Shippori Mincho", "Yu Mincho", "Noto Serif JP", serif;
-}
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; padding: 0; }
 body {
@@ -163,7 +144,7 @@ body.no-subtitles #fsSubBtn { display: none !important; }
 .overlay__card {
   width: 100%;
   max-width: 1020px;
-  background: linear-gradient(180deg, var(--panel) 0%, #101B33 100%);
+  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: clamp(16px, 3vw, 30px);
@@ -258,7 +239,7 @@ body.no-subtitles #fsSubBtn { display: none !important; }
 .unit-card:hover, .unit-card:focus-visible {
   transform: translateY(-2px);
   border-color: var(--accent, var(--gold));
-  background: #1B2F52;
+  background: var(--panel-hi-2);
   outline: none;
 }
 .unit-card__icon {
@@ -323,12 +304,12 @@ body.no-subtitles #fsSubBtn { display: none !important; }
 }
 .btn:hover { border-color: var(--gold); color: var(--gold); }
 .btn--primary {
-  background: linear-gradient(180deg, #E3C27B, var(--gold));
-  color: #1A1408;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+  color: var(--on-gold);
   border-color: transparent;
   font-weight: 700;
 }
-.btn--primary:hover { color: #1A1408; filter: brightness(1.05); }
+.btn--primary:hover { color: var(--on-gold); filter: brightness(1.05); }
 
 /* ---- stage overlays & HUD ---- */
 .stage-play, .stage-fs {
@@ -347,10 +328,19 @@ body.no-subtitles #fsSubBtn { display: none !important; }
   padding: 0;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .stage-play { right: 14px; bottom: 14px; }
-.stage-fs { right: 14px; top: 14px; }
-.stage-play svg, .stage-fs svg { width: 22px; height: 22px; display: block; }
+.stage-fs { right: 14px; top: 14px; z-index: 22; }
+.stage-fs::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+}
+.stage-play svg, .stage-fs svg { width: 22px; height: 22px; display: block; pointer-events: none; }
 .stage-play:hover, .stage-fs:hover { border-color: var(--gold); color: var(--gold); }
 
 /* ---- waiting 中の右下再生ボタン（ここから解説を続けられることをゴールド枠で示す） ---- */
@@ -367,8 +357,8 @@ body.no-subtitles #fsSubBtn { display: none !important; }
 }
 .stage-play.is-waiting:hover,
 .stage-play.is-waiting:focus-visible {
-  border-color: #F2D894;
-  color: #F2D894;
+  border-color: var(--gold-pale);
+  color: var(--gold-pale);
   background: rgba(8, 15, 30, .97);
   box-shadow: 0 0 0 2px rgba(217, 180, 100, .58), 0 0 20px rgba(217, 180, 100, .56);
 }
@@ -424,7 +414,7 @@ body.no-subtitles #fsSubBtn { display: none !important; }
 .stage-ctrl-btn:hover { border-color: var(--cyan); color: var(--cyan); }
 .stage-ctrl-btn.is-active {
   border-color: var(--gold);
-  color: #1A1408;
+  color: var(--on-gold);
   background: var(--gold);
   font-weight: 700;
 }
@@ -598,7 +588,7 @@ body.no-subtitles #fsSubBtn { display: none !important; }
 /* ---- prompt panel ---- */
 .prompt {
   border: 1px solid var(--line);
-  background: linear-gradient(180deg, var(--panel) 0%, #101B33 100%);
+  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
   border-radius: 14px;
   padding: 12px 16px;
   display: flex;
@@ -612,7 +602,7 @@ body.no-subtitles #fsSubBtn { display: none !important; }
 .prompt__hint { margin: 0; font-size: 12px; color: var(--muted); }
 
 /* ---- fullscreen (native + pseudo fallback) ---- */
-body.is-fs { background: #080F1E; overflow: hidden; }
+body.is-fs { background: var(--fs-bg); overflow: hidden; }
 body.is-fs .app {
   position: fixed;
   inset: 0;
@@ -623,7 +613,7 @@ body.is-fs .app {
   height: 100dvh;
   padding: 0;
   gap: 0;
-  background: #080F1E;
+  background: var(--fs-bg);
 }
 body.is-fs .top,
 body.is-fs .subtitle,
@@ -647,8 +637,9 @@ body.is-fs .stage {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  background: #080F1E;
+  background: var(--fs-bg);
 }
+body.is-fs .stage-fs { z-index: 40; }
 body.is-unit-select .stage-play,
 body.is-unit-select .stage-fs,
 body.is-unit-select .stage-center-hud { display: none !important; }
@@ -928,7 +919,7 @@ body.is-script-view .keyhint { display: none; }
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: #0B1325;
+  background: var(--stage-bg);
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
@@ -960,6 +951,39 @@ body.is-script-view .keyhint { display: none; }
   .script-step { padding: 12px 12px; }
   .script-step__speech { font-size: 14px; }
 }
+
+
+
+:root {
+  color-scheme: dark;
+  --bg0: #081020;
+  --bg1: #0E1A30;
+  --bg2: #0A1324;
+  --stage: #0B1325;
+  --panel: #13203B;
+  --panel-hi: #172946;
+  --line: rgba(226, 232, 240, .14);
+  --ink: #F2EFE9;
+  --muted: #9AA9C4;
+  --gold: #D9B464;
+  --cyan: #67C3E0;
+  --crimson: #DF6D6D;
+  --emerald: #5CC6A0;
+  --amber: #E8A855;
+  --violet: #A78BFA;
+  --font-ui: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --font-title: "Shippori Mincho", "Yu Mincho", "Noto Serif JP", serif;
+  /* 共有プレイヤー（player-base.css）が参照する派生トークン */
+  --panel-2: #101B33;
+  --panel-hi-2: #1B2F52;
+  --gold-hi: #E3C27B;
+  --gold-pale: #F2D894;
+  --on-gold: #1A1408;
+  --fs-bg: #080F1E;
+  --stage-bg: #0B1325;
+}
+
+
 </style>
 </head>
 <body class="is-unit-select no-subtitles">
@@ -972,6 +996,7 @@ body.is-script-view .keyhint { display: none; }
     <div class="top__actions">
       <p class="keyhint">Space/K：再生・一時停止　←→：5秒　J/L：10秒　F：全画面</p>
       <button id="backToUnits" class="back-units" type="button" hidden>← 小話を選ぶ</button>
+
       <button id="scriptToggleBtn" class="back-units script-toggle" type="button" aria-pressed="false" hidden>脚本で読む</button>
     </div>
   </header>
@@ -983,6 +1008,7 @@ body.is-script-view .keyhint { display: none; }
   <main class="stage-wrap">
     <div class="stage" id="stageBox">
       <canvas id="stage" role="img" aria-label="アカデミックなナレーション動画のアニメーション"></canvas>
+
 
       <div id="stageSlider" class="stage-gravity" hidden>
         <span id="sliderLabel" class="stage-gravity__label">値</span>
@@ -1016,6 +1042,7 @@ body.is-script-view .keyhint { display: none; }
       <div id="start" class="overlay">
         <div class="overlay__card">
           <h2>学問小話</h2>
+
           <div id="fieldFilter" class="field-filter" role="group" aria-label="分野で絞り込む" hidden></div>
           <div id="unitCards" class="unit-cards"></div>
           <p id="emptyMsg" class="empty-msg" hidden>エピソードは準備中です。</p>
@@ -1031,10 +1058,13 @@ body.is-script-view .keyhint { display: none; }
             <button id="again" class="btn btn--primary" type="button">もう一度見る</button>
             <button id="endUnits" class="btn" type="button">小話を選ぶ</button>
             <button id="endScriptBtn" class="btn" type="button">脚本で読む</button>
+
           </div>
           <div id="sceneJump" class="overlay__actions overlay__actions--jumps" aria-label="シーンを選んで見る"></div>
+
         </div>
       </div>
+
     </div>
   </main>
 
@@ -1056,6 +1086,7 @@ body.is-script-view .keyhint { display: none; }
     <button id="forward5" class="ctrl ctrl--pill" type="button" aria-label="5秒進む" hidden>5秒 ↻</button>
     <button id="next" class="ctrl" type="button" aria-label="次のシーンへ" hidden>次へ ▶</button>
     <button id="rateBtn" class="ctrl ctrl--pill" type="button" aria-label="再生速度を切り替え" hidden>1.0x</button>
+
     <button id="fsSubBtn" class="ctrl ctrl--pill ctrl--active" type="button" aria-pressed="true" hidden>字幕 ON</button>
     <button id="fsBtn" class="ctrl ctrl--pill" type="button" aria-pressed="false" hidden>全画面</button>
     <span id="sceneLabel" class="scene-label" hidden>Scene 1 / 1</span>
@@ -1069,22 +1100,27 @@ body.is-script-view .keyhint { display: none; }
       <p id="promptTitle" class="prompt__title">自分で動かしてみよう</p>
       <p id="readout" class="prompt__readout"></p>
     </div>
+
     <div class="prompt__row">
       <button id="continue" class="btn btn--primary" type="button">解説を続ける</button>
     </div>
     <p id="promptHint" class="prompt__hint"></p>
+
   </section>
+
 
   <noscript><p>このコンテンツの表示には JavaScript が必要です。</p></noscript>
 </div>
+
 
 <script>
 (function () {
   'use strict';
 
-  /* ================================================================== */
-  /* 定数・パレット（濃紺アカデミック）                                   */
-  /* ================================================================== */
+/* ================================================================== */
+/* app16（学問小話）固有の設定                                         */
+/* 共有プレイヤー（site/shared/video-player）が参照する APP_CONFIG     */
+/* ================================================================== */
   var C = {
     bg: '#0B1325',
     bgDeep: '#070D1A',
@@ -1101,8 +1137,6 @@ body.is-script-view .keyhint { display: none; }
   };
   var FONT = '"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif';
   var TITLE_FONT = '"Shippori Mincho","Yu Mincho","Noto Serif JP",serif';
-  var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  /* 字幕表示の切替フラグ（false＝非表示。true に戻すだけで字幕データ・同期・UI が復活する） */
   var ENABLE_SUBTITLES = false;
   var FADE_MS = 220;
   var LOGICAL_W = 1280;
@@ -1122,8 +1156,67 @@ body.is-script-view .keyhint { display: none; }
     social: '#A78BFA'
   };
 
+  var APP_CONFIG = {
+    /* 音声 URL（Blob キャッシュのフォールバックにも使う） */
+    audioUrl: function (id, audioMs) {
+      return './audio/' + encodeURIComponent(id) + '.mp3?v=' + (audioMs || 0);
+    },
+    /* 選択画面の初期タイトル・キャンバス aria-label */
+    defaultTitle: '学問小話',
+    defaultShort: '',
+    canvasAriaLabel: 'アカデミックなナレーション動画のアニメーション',
+    /* 右下再生ボタンの表示モード（'always' | 'waiting-only'） */
+    stagePlayMode: 'always',
+    /* 脚本ビューを閉じたときに開く前の再生状態・位置へ戻す */
+    restoreOnScriptClose: true,
+    /* エラー時のログ接頭辞 */
+    logTag: 'app16',
+    /* 待機画面の背景描画（濃紺アカデミック） */
+    drawIdleBackdrop: function (ctx, env) {
+      var C0 = env.C, W = env.W, H = env.H;
+      ctx.save();
+      ctx.fillStyle = C0.bg;
+      ctx.fillRect(0, 0, W, H);
+      if (env.paperTex) {
+        ctx.fillStyle = env.paperTex;
+        ctx.fillRect(0, 0, W, H);
+      }
+      var cx = W / 2, cy = H / 2;
+      ctx.strokeStyle = 'rgba(217,180,100,0.16)';
+      ctx.lineWidth = 1.2;
+      for (var i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 120 + i * 46, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(103,195,224,0.12)';
+      ctx.beginPath();
+      ctx.moveTo(cx - 190, cy + 20);
+      ctx.lineTo(cx + 190, cy + 20);
+      ctx.stroke();
+      ctx.restore();
+    }
+    /* フェーズ 2（app14 合流）用の任意フック（未指定なら既定動作）:
+     *   voiceScaleOf(unitKey, ep),
+     *   slotResolver(step, ctx),
+     *   seekRebuilder(ctx),
+     *   drawAdapter(ctx, snapshot)
+     */
+  };
+
+
+
+  var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   /* 拡張フック（空のまま安全に残す） */
   var ENH = {};
+  function callENH(name, a, b, c) {
+    var fn = ENH && ENH[name];
+    if (typeof fn === 'function') {
+      try { return fn(a, b, c); } catch (e) { /* noop */ }
+    }
+    return undefined;
+  }
 
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -1146,6 +1239,7 @@ body.is-script-view .keyhint { display: none; }
   var stagePlayIcon = document.getElementById('stagePlayIcon');
   var stageFsBtn = document.getElementById('stageFsBtn');
   var stageFsIcon = document.getElementById('stageFsIcon');
+  var lastFsBtnAt = 0;
   var prevBtn = document.getElementById('prev');
   var nextBtn = document.getElementById('next');
   var rewindBtn = document.getElementById('rewind5');
@@ -1258,6 +1352,10 @@ body.is-script-view .keyhint { display: none; }
     return Date.now();
   }
   function unitVoiceScale() {
+    if (typeof APP_CONFIG.voiceScaleOf === 'function') {
+      var custom = APP_CONFIG.voiceScaleOf(UNIT, EP);
+      if (typeof custom === 'number' && custom > 0) return custom;
+    }
     return (EP && typeof EP.voiceScale === 'number' && EP.voiceScale > 0) ? EP.voiceScale : 1;
   }
   function effectivePlayRate() {
@@ -1274,7 +1372,9 @@ body.is-script-view .keyhint { display: none; }
     } catch (e) { /* noop */ }
   }
   function narrationUrl(id) {
-    return './audio/' + encodeURIComponent(id) + '.mp3?v=' + (AUDIO_MS[id] || 0);
+    var ms = AUDIO_MS[id] || 0;
+    if (typeof APP_CONFIG.audioUrl === 'function') return APP_CONFIG.audioUrl(id, ms);
+    return './audio/' + encodeURIComponent(id) + '.mp3?v=' + ms;
   }
   function seekableSrcFor(id) {
     return blobCache[id] || null;
@@ -1453,6 +1553,9 @@ body.is-script-view .keyhint { display: none; }
   function pillScale() { return 1; }
 
   function makePaper() {
+    if (typeof APP_CONFIG.makePaper === 'function') {
+      try { var custom = APP_CONFIG.makePaper(); if (custom) return custom; } catch (e) { /* fall through */ }
+    }
     var pc = document.createElement('canvas');
     pc.width = 180;
     pc.height = 180;
@@ -1505,149 +1608,6 @@ body.is-script-view .keyhint { display: none; }
   window.addEventListener('orientationchange', onResize);
 
   /* ================================================================== */
-  /* エピソード登録・選択画面                                              */
-  /* ================================================================== */
-  function fieldKeyOf(ep) {
-    return String(ep.fieldKey || ep.field || 'other');
-  }
-  function accentOf(ep) {
-    var fk = fieldKeyOf(ep);
-    return ep.accent || FIELD_COLORS[fk] || '#D9B464';
-  }
-  function fieldLabelOf(ep) {
-    var fk = fieldKeyOf(ep);
-    return ep.field || FIELD_LABELS[fk] || fk;
-  }
-  function sortedEpisodes() {
-    return EPISODES.slice().sort(function (a, b) {
-      var ao = (typeof a.order === 'number') ? a.order : 9999;
-      var bo = (typeof b.order === 'number') ? b.order : 9999;
-      if (ao !== bo) return ao - bo;
-      return String(a.key).localeCompare(String(b.key));
-    });
-  }
-  function renderFieldFilter() {
-    if (!fieldFilterEl) return;
-    var seen = {};
-    var fields = [];
-    sortedEpisodes().forEach(function (ep) {
-      var fk = fieldKeyOf(ep);
-      if (!seen[fk]) {
-        seen[fk] = true;
-        fields.push({ key: fk, label: fieldLabelOf(ep), accent: accentOf(ep) });
-      }
-    });
-    if (fields.length <= 1) {
-      fieldFilterEl.hidden = true;
-      fieldFilterEl.innerHTML = '';
-      activeField = 'all';
-      return;
-    }
-    if (activeField !== 'all' && !seen[activeField]) activeField = 'all';
-    fieldFilterEl.hidden = false;
-    fieldFilterEl.innerHTML = '';
-    var mk = function (key, label, accent) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'field-filter__btn' + (activeField === key ? ' is-active' : '');
-      b.textContent = label;
-      b.setAttribute('data-field', key);
-      b.setAttribute('aria-pressed', activeField === key ? 'true' : 'false');
-      if (accent) b.style.borderColor = (activeField === key) ? accent : '';
-      b.addEventListener('click', function () {
-        activeField = key;
-        renderCards();
-      });
-      return b;
-    };
-    fieldFilterEl.appendChild(mk('all', 'すべて', ''));
-    fields.forEach(function (f) {
-      fieldFilterEl.appendChild(mk(f.key, f.label, f.accent));
-    });
-  }
-  function renderCards() {
-    if (!unitCardsEl) return;
-    var eps = sortedEpisodes();
-    if (emptyMsgEl) emptyMsgEl.hidden = eps.length > 0;
-    renderFieldFilter();
-    unitCardsEl.innerHTML = '';
-    var list = eps.filter(function (ep) {
-      return activeField === 'all' || fieldKeyOf(ep) === activeField;
-    });
-    list.forEach(function (ep) {
-      var accent = accentOf(ep);
-      var card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'unit-card';
-      card.setAttribute('data-unit', ep.key);
-      card.setAttribute('data-field', fieldKeyOf(ep));
-      card.style.setProperty('--accent', accent);
-
-      var icon = document.createElement('span');
-      icon.className = 'unit-card__icon';
-      icon.setAttribute('aria-hidden', 'true');
-      if (ep.cardSvg) icon.innerHTML = ep.cardSvg;
-      card.appendChild(icon);
-
-      var text = document.createElement('span');
-      text.className = 'unit-card__text';
-
-      var fieldTag = document.createElement('span');
-      fieldTag.className = 'unit-card__field';
-      fieldTag.textContent = fieldLabelOf(ep);
-      text.appendChild(fieldTag);
-
-      var name = document.createElement('span');
-      name.className = 'unit-card__name';
-      name.textContent = ep.cardTitle || ep.title || ep.short || ep.key;
-      text.appendChild(name);
-
-      var sub = document.createElement('span');
-      sub.className = 'unit-card__sub';
-      sub.textContent = ep.sub || '';
-      text.appendChild(sub);
-
-      var meta = document.createElement('span');
-      meta.className = 'unit-card__meta';
-      meta.textContent = ep.cardMeta || ep.durationLabel || '';
-      text.appendChild(meta);
-
-      card.appendChild(text);
-      card.addEventListener('click', function () { selectUnit(ep.key); });
-      unitCardsEl.appendChild(card);
-    });
-  }
-  function registerEpisode(ep) {
-    if (!ep || typeof ep !== 'object') {
-      throw new Error('registerEpisode: episode object is required');
-    }
-    var key = String(ep.key || '');
-    if (!key) throw new Error('registerEpisode: key is required');
-    for (var i = 0; i < EPISODES.length; i++) {
-      if (EPISODES[i].key === key) {
-        throw new Error('registerEpisode: duplicate episode key "' + key + '"');
-      }
-    }
-    var steps = Array.isArray(ep.steps) ? ep.steps : [];
-    if (!steps.length) throw new Error('registerEpisode: steps are required');
-    for (var k = 0; k < steps.length; k++) {
-      var st = steps[k];
-      if (!st || typeof st !== 'object') {
-        throw new Error('registerEpisode: invalid step at index ' + k);
-      }
-    }
-    ep.fieldKey = fieldKeyOf(ep);
-    ep.accent = accentOf(ep);
-    ep.audioMs = ep.audioMs || {};
-    EPISODES.push(ep);
-    renderCards();
-  }
-  /* 互換エイリアス */
-  var registerExternalUnit = registerEpisode;
-  window.registerEpisode = registerEpisode;
-  window.registerExternalUnit = registerEpisode;
-
-  /* ================================================================== */
   /* タイムライン・再生制御                                                */
   /* ================================================================== */
   function sceneTitleOf(sc) {
@@ -1666,6 +1626,17 @@ body.is-script-view .keyhint { display: none; }
   function slotOf(st) {
     if (!st) return 0;
     var vs = unitVoiceScale();
+    if (typeof APP_CONFIG.slotResolver === 'function') {
+      var custom = APP_CONFIG.slotResolver(st, {
+        audioMs: AUDIO_MS[st.id] || 0,
+        voiceScale: vs,
+        sceneTotal: SCENE_TOTAL,
+        steps: STEPS,
+        index: STEPS.indexOf(st),
+        isSceneEnd: isSceneEndStep(st)
+      });
+      if (typeof custom === 'number' && custom > 0) return Math.round(custom);
+    }
     var ms = AUDIO_MS[st.id] || (typeof st.ms === 'number' && st.ms > 0 ? st.ms : 6000);
     var padReal = st.interactive ? 360 : (isSceneEndStep(st) ? 1750 : 1050);
     return Math.round(ms * vs + padReal);
@@ -1741,138 +1712,6 @@ body.is-script-view .keyhint { display: none; }
     if (st) st._subs = buildSubs(st, stepSlot);
   }
 
-  /* ---- プロンプト／汎用コントロール ---- */
-  var activeDrag = null;
-  var promptEntry = null;
-  var currentButtons = [];
-
-  function isInteractiveStep(st) {
-    return !!(st && (st.interactive || st.prompt));
-  }
-  function hidePrompt() {
-    if (promptEl && !promptEl.hidden) promptEl.hidden = true;
-    if (stageSlider) stageSlider.hidden = true;
-    if (stageControls) {
-      stageControls.hidden = true;
-      stageControls.innerHTML = '';
-    }
-    activeDrag = null;
-    promptEntry = null;
-    currentButtons = [];
-    if (readoutEl) readoutEl.textContent = '';
-  }
-  function updatePromptReadout() {
-    if (!promptEntry) return;
-    var e = promptEntry;
-    var txt = '';
-    try {
-      if (typeof e.readout === 'function') txt = String(e.readout());
-      else if (e.slider && typeof e.slider.valueText === 'function') txt = String(e.slider.valueText());
-      else if (typeof e.valueText === 'function') txt = String(e.valueText());
-    } catch (err) { txt = ''; }
-    if (readoutEl && readoutEl.textContent !== txt) readoutEl.textContent = txt;
-    if (stageSlider && !stageSlider.hidden && sliderValue) {
-      var vTxt = '';
-      try {
-        if (e.slider && typeof e.slider.valueNow === 'function') vTxt = String(e.slider.valueNow());
-        else if (typeof e.valueNow === 'function') vTxt = String(e.valueNow());
-        else vTxt = sliderRange.value;
-      } catch (err2) { vTxt = sliderRange.value; }
-      if (sliderValue.textContent !== vTxt) sliderValue.textContent = vTxt;
-    }
-    for (var i = 0; i < currentButtons.length; i++) {
-      var b = currentButtons[i];
-      var on = false;
-      try { on = !!(b.def && typeof b.def.active === 'function' && b.def.active()); } catch (err3) { on = false; }
-      if (on !== b.on) {
-        b.on = on;
-        b.el.classList.toggle('is-active', on);
-        b.el.setAttribute('aria-pressed', on ? 'true' : 'false');
-      }
-    }
-  }
-  function showPrompt(st) {
-    if (!EP) return;
-    hidePrompt();
-    var kind = st ? st.prompt : null;
-    var entry = (kind && EP.prompts && EP.prompts[kind]) ? EP.prompts[kind] : null;
-    promptEntry = entry;
-    if (promptEl) promptEl.hidden = false;
-    if (promptTitleEl) promptTitleEl.textContent = (entry && entry.title) || '自分で動かしてみよう';
-    if (promptHintEl) promptHintEl.textContent = (entry && entry.hint) || '';
-    if (readoutEl) readoutEl.textContent = '';
-    if (!entry) { updatePromptReadout(); return; }
-
-    /* スライダー枠 */
-    if (entry.slider && stageSlider) {
-      var sl = (typeof entry.slider === 'object') ? entry.slider : {};
-      stageSlider.hidden = false;
-      if (sliderLabel) sliderLabel.textContent = sl.label || (entry.title || '値');
-      sliderRange.min = (sl.min != null) ? sl.min : 0;
-      sliderRange.max = (sl.max != null) ? sl.max : 1;
-      sliderRange.step = (sl.step != null) ? sl.step : 0.01;
-      var initial = 0;
-      try {
-        if (typeof sl.get === 'function') initial = sl.get();
-        else if (typeof entry.get === 'function') initial = entry.get();
-        else if (sl.value != null) initial = sl.value;
-      } catch (e2) { initial = 0; }
-      sliderRange.value = initial;
-      sliderRange.oninput = function () {
-        var v = parseFloat(sliderRange.value);
-        try {
-          if (typeof sl.set === 'function') sl.set(v);
-          else if (typeof entry.set === 'function') entry.set(v);
-        } catch (e3) { /* noop */ }
-        updatePromptReadout();
-      };
-    }
-
-    /* ボタン／トグル枠 */
-    if (Array.isArray(entry.buttons) && stageControls) {
-      stageControls.hidden = false;
-      stageControls.innerHTML = '';
-      entry.buttons.forEach(function (def) {
-        if (!def) return;
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'stage-ctrl-btn';
-        b.textContent = def.label || def.id || '';
-        b.setAttribute('data-ctrl-id', def.id || '');
-        if (typeof def.active === 'function') {
-          b.setAttribute('aria-pressed', 'false');
-        }
-        b.addEventListener('click', function () {
-          try { if (typeof def.onClick === 'function') def.onClick(); } catch (e4) { /* noop */ }
-          updatePromptReadout();
-        });
-        stageControls.appendChild(b);
-        currentButtons.push({ el: b, def: def, on: null });
-      });
-    }
-
-    /* Canvas 直接ドラッグ */
-    if (entry.drag && typeof entry.drag.onPointer === 'function') {
-      activeDrag = entry.drag;
-    }
-    updatePromptReadout();
-  }
-  function continuePrompt() {
-    if (mode !== 'waiting') return;
-    waitingDone = true;
-    hidePrompt();
-    var next = idx + 1;
-    if (next >= STEPS.length) finish();
-    else goStep(next);
-  }
-  function enterWaiting(st) {
-    if (mode === 'waiting') return;
-    cancelSpeech();
-    elapsed = stepSlot || slotOf(st);
-    setMode('waiting');
-    updateSeekUI(currentTimelineMs(), true);
-    showPrompt(st);
-  }
 
   /* ---- 再生 UI 同期 ---- */
   var ICON_PLAY = '<path d="M8 5v14l11-7z" fill="currentColor"/>';
@@ -1890,6 +1729,7 @@ body.is-script-view .keyhint { display: none; }
     }
     if (stagePlay) {
       var show = (mode === 'playing' || mode === 'paused' || mode === 'waiting');
+      if (APP_CONFIG.stagePlayMode === 'waiting-only') show = (mode === 'waiting');
       stagePlay.hidden = !show;
       stagePlay.classList.toggle('is-waiting', mode === 'waiting');
       if (stagePlayIcon) stagePlayIcon.innerHTML = (mode === 'playing') ? ICON_PAUSE : ICON_PLAY;
@@ -1914,10 +1754,14 @@ body.is-script-view .keyhint { display: none; }
       fsBtn.textContent = active ? '全画面終了' : '全画面';
       fsBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
-    if (stageFsBtn) stageFsBtn.setAttribute('aria-label', active ? '全画面を終了' : '全画面表示');
+    if (stageFsBtn) {
+      stageFsBtn.setAttribute('aria-label', active ? '全画面を終了' : '全画面表示');
+      stageFsBtn.hidden = (mode === 'idle' || mode === 'ended') && !active;
+    }
     if (stageFsIcon) stageFsIcon.innerHTML = active ? ICON_FS_EXIT : ICON_FS_ENTER;
   }
   function setMode(m) {
+    var prevMode = mode;
     mode = m;
     var idle = (m === 'idle');
     document.body.classList.toggle('is-unit-select', idle);
@@ -1930,7 +1774,7 @@ body.is-script-view .keyhint { display: none; }
     }
     if (fsSubBtn) fsSubBtn.hidden = idle || !ENABLE_SUBTITLES;
     if (sceneEl) sceneEl.hidden = idle;
-    if (stageFsBtn) stageFsBtn.hidden = (idle || m === 'ended');
+    if (stageFsBtn) stageFsBtn.hidden = (idle || m === 'ended') && !isFsActive();
     if (idle && promptEl) promptEl.hidden = true;
     if (idle) hidePrompt();
     if (voiceNote) voiceNote.hidden = idle;
@@ -1939,6 +1783,8 @@ body.is-script-view .keyhint { display: none; }
     syncTouchHudMode(m);
     syncFsButtons();
     updateScriptToggleUI();
+    callENH('onSetMode', m);
+    if (typeof syncFsHudOnMode === 'function') syncFsHudOnMode(m, prevMode);
   }
   function updateSceneLabel(st) {
     if (!sceneEl || !st) return;
@@ -1994,8 +1840,20 @@ body.is-script-view .keyhint { display: none; }
     if (st.tick) st.tick(0, 0);
     var sceneChanged = !!(prevStep && prevStep.scene !== st.scene);
     refreshStepTimers(st);
-    if (hadCapture) startXfade(sceneChanged ? 420 : 360);
-    else cancelXfade();
+    if (hadCapture) {
+      /* 差分プローブ：同一シーン内の切替で絵が変わらない場合はクロスフェードを省く */
+      var doXfade = true;
+      if (!sceneChanged && typeof APP_CONFIG.beforeXfadeCapture === 'function') {
+        try {
+          doXfade = APP_CONFIG.beforeXfadeCapture({
+            prevIdx: prevIdx, nextIdx: idx, prevStep: prevStep, nextStep: st,
+            oldCanvas: xfadeCanvas, sceneChanged: sceneChanged
+          }) !== false;
+        } catch (e) { doXfade = true; }
+      }
+      if (doXfade) startXfade(sceneChanged ? 420 : 360);
+      else cancelXfade();
+    } else cancelXfade();
     if (ENABLE_SUBTITLES) setSubtitle(subtitleFor(st, 0));
     refreshStepTimers(st);
     updateSceneLabel(st);
@@ -2005,7 +1863,7 @@ body.is-script-view .keyhint { display: none; }
     if (nextSt && nextSt.id) warmAudio(nextSt.id);
     setMode('playing');
     armNarration(st, 0);
-    if (ENH.onGoStep) ENH.onGoStep(st, idx);
+    callENH('onGoStep', st, idx);
   }
 
   function finish() {
@@ -2022,6 +1880,7 @@ body.is-script-view .keyhint { display: none; }
     setMode('ended');
     updateSeekUI(TL.total || 0, true);
     if (stageCenterHud) stageCenterHud.classList.remove('is-show');
+    callENH('onFinish');
   }
   function selectUnit(key) {
     var ep = null;
@@ -2080,6 +1939,7 @@ body.is-script-view .keyhint { display: none; }
     begin(true);
   }
   function returnToUnits() {
+    if (isFsActive()) exitFullScreen();
     setScriptView(false);
     cancelSpeech();
     cancelXfade();
@@ -2100,10 +1960,11 @@ body.is-script-view .keyhint { display: none; }
     TL = { start: [], total: 0 };
     if (endOverlay) endOverlay.hidden = true;
     if (startOverlay) startOverlay.hidden = false;
-    if (unitTitleEl) unitTitleEl.textContent = '学問小話';
-    if (unitShortEl) unitShortEl.textContent = '';
-    if (canvas) canvas.setAttribute('aria-label', 'アカデミックなナレーション動画のアニメーション');
+    if (unitTitleEl) unitTitleEl.textContent = APP_CONFIG.defaultTitle || '';
+    if (unitShortEl) unitShortEl.textContent = APP_CONFIG.defaultShort || '';
+    if (canvas) canvas.setAttribute('aria-label', APP_CONFIG.canvasAriaLabel || '');
     setMode('idle');
+    callENH('onReturnToUnits');
   }
 
   /* ---- 再生・一時停止・シーク ---- */
@@ -2149,6 +2010,11 @@ body.is-script-view .keyhint { display: none; }
     refreshStepTimers(st);
     var sl = stepSlot || slotOf(st);
     if (st.tick) st.tick(clamp(elapsed / sl, 0, 1), elapsed);
+    if (typeof APP_CONFIG.seekRebuilder === 'function') {
+      try {
+        APP_CONFIG.seekRebuilder({ ms: ms, idx: idx, elapsed: elapsed, step: st, ep: EP, slot: sl });
+      } catch (e) { /* noop */ }
+    }
     if (ENABLE_SUBTITLES) setSubtitle(subtitleFor(st, elapsed));
     updateSceneLabel(st);
     updateSeekUI(ms, true);
@@ -2302,6 +2168,495 @@ body.is-script-view .keyhint { display: none; }
     return true;
   }
 
+
+  /* ================================================================== */
+  /* 描画ループ                                                            */
+  /* ================================================================== */
+  function logTag() {
+    return APP_CONFIG.logTag || 'video-player';
+  }
+  function drawEpisode(targetCtx, snapshot) {
+    if (typeof APP_CONFIG.drawAdapter === 'function') {
+      APP_CONFIG.drawAdapter(targetCtx, snapshot, { EP: EP, UNIT: UNIT, STEPS: STEPS, idx: idx });
+      return;
+    }
+    if (EP && typeof EP.draw === 'function') EP.draw(targetCtx, snapshot);
+  }
+  function drawIdleBackdrop() {
+    if (typeof APP_CONFIG.drawIdleBackdrop === 'function') {
+      try {
+        APP_CONFIG.drawIdleBackdrop(ctx, { C: C, W: LOGICAL_W, H: LOGICAL_H, paperTex: paperTex });
+        return;
+      } catch (e) { /* fall through to generic */ }
+    }
+    ctx.save();
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    if (paperTex) {
+      ctx.fillStyle = paperTex;
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    }
+    ctx.restore();
+  }
+  function drawFrame() {
+    if (!ctx || !canvas) return;
+    var dpr = view.dpr || 1;
+    var sc = view.scale || 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * view.ox, dpr * view.oy);
+    if (mode === 'idle' || !EP) {
+      drawIdleBackdrop();
+    } else {
+      var st = STEPS[idx] || null;
+      var sl = stepSlot || (st ? slotOf(st) : 1);
+      var p = st ? clamp(elapsed / (sl || 1), 0, 1) : 0;
+      drawState.p = p;
+      drawState.elapsed = elapsed;
+      drawState.ms = elapsed;
+      drawState.step = st;
+      drawState.stepId = st ? (st.id || '') : '';
+      drawState.stepIndex = idx;
+      drawState.episode = EP;
+      drawState.ep = EP;
+      drawState.total = SCENE_TOTAL;
+      drawState.state = EP.alphas || null;
+      drawState.voiceScale = unitVoiceScale();
+      drawState.mode = mode;
+      if (!paperTex) paperTex = makePaper();
+      if (paperTex) {
+        ctx.fillStyle = C.bg;
+        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+        ctx.fillStyle = paperTex;
+        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      }
+      if (typeof EP.draw === 'function' || typeof APP_CONFIG.drawAdapter === 'function') {
+        try {
+          drawEpisode(ctx, drawState);
+        } catch (e) {
+          if (!drawErr) {
+            drawErr = e;
+            if (window.console && console.error) console.error('[' + logTag() + '] draw error:', e);
+          }
+        }
+      }
+      callENH('onDrawOverlay', ctx, drawState);
+      if (xfadeActive) {
+        var k = clamp(xfadeMs / (xfadeDur || 360), 0, 1);
+        if (k >= 1) {
+          xfadeActive = false;
+        } else if (xfadeCanvas.width > 0) {
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = 1 - k;
+          try { ctx.drawImage(xfadeCanvas, 0, 0); } catch (e2) { /* noop */ }
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  var lastTs = 0;
+  function frame(ts) {
+    var now = ts || 0;
+    var dt = lastTs ? now - lastTs : 16;
+    lastTs = now;
+    dt = clamp(dt, 0, 64);
+    if (mode === 'playing' || mode === 'waiting') {
+      S.now += dt;
+    }
+    if (audioPending && (nowMs() - audioPendingFrom) > AUDIO_PENDING_LIMIT) {
+      releaseAudioPending();
+    }
+    var st = STEPS[idx];
+    if (st) {
+      var slot = stepSlot || slotOf(st);
+      if (!(slot > 0)) slot = 1;
+      if (mode === 'playing') {
+        var syncedToAudio = false;
+        if (voiceOn && !audioPending && !speechDone && !speechError &&
+            narrationAudio && narrationAudio.readyState >= 2 && !narrationAudio.paused) {
+          var audioNow = narrationAudio.currentTime;
+          var vsNow = unitVoiceScale() || 1;
+          var cueNow = cueMs(st);
+          if (audioNow > 0 || elapsed <= cueNow + 60) {
+            var audioElapsed = cueNow + audioNow * 1000 * vsNow;
+            if (audioElapsed >= 0) {
+              elapsed = audioElapsed;
+              syncedToAudio = true;
+            }
+          }
+        }
+        if (!audioPending && !syncedToAudio) elapsed += dt * playRate;
+        if (narrationArmed) {
+          var cue = cueMs(st);
+          if (elapsed + 1 >= cue) armNarration(st, elapsed);
+        }
+        if (elapsed >= slot) {
+          elapsed = slot;
+          if (isInteractiveStep(st) && !waitingDone) {
+            enterWaiting(st);
+          } else {
+            goStep(idx + 1);
+            st = STEPS[idx];
+          }
+        }
+      }
+      if (st && (mode === 'playing' || mode === 'waiting' || mode === 'paused')) {
+        var sl2 = stepSlot || slotOf(st);
+        if (!(sl2 > 0)) sl2 = 1;
+        var pNow = clamp(elapsed / sl2, 0, 1);
+        if (mode === 'playing' || mode === 'waiting') {
+          if (typeof st.tick === 'function') {
+            try { st.tick(mode === 'waiting' ? 1 : pNow, Math.min(elapsed, sl2)); } catch (e) { /* noop */ }
+          }
+          if (ENABLE_SUBTITLES && mode === 'playing') setSubtitle(subtitleFor(st, elapsed));
+        }
+        if (mode === 'waiting' && promptEl && !promptEl.hidden) updatePromptReadout();
+      }
+      if (mode === 'playing' || mode === 'waiting' || mode === 'paused') {
+        updateSeekUI(currentTimelineMs());
+      }
+    }
+    if (xfadeActive) xfadeMs += dt;
+    drawFrame();
+    callENH('onFrame', dt, now);
+    window.requestAnimationFrame(frame);
+  }
+
+
+
+  /* ================================================================== */
+  /* エピソード登録・選択画面                                              */
+  /* ================================================================== */
+  function fieldKeyOf(ep) {
+    return String(ep.fieldKey || ep.field || 'other');
+  }
+  function accentOf(ep) {
+    var fk = fieldKeyOf(ep);
+    return ep.accent || FIELD_COLORS[fk] || '#D9B464';
+  }
+  function fieldLabelOf(ep) {
+    var fk = fieldKeyOf(ep);
+    return ep.field || FIELD_LABELS[fk] || fk;
+  }
+  function sortedEpisodes() {
+    return EPISODES.slice().sort(function (a, b) {
+      var ao = (typeof a.order === 'number') ? a.order : 9999;
+      var bo = (typeof b.order === 'number') ? b.order : 9999;
+      if (ao !== bo) return ao - bo;
+      return String(a.key).localeCompare(String(b.key));
+    });
+  }
+  function renderFieldFilter() {
+    if (!fieldFilterEl) return;
+    var seen = {};
+    var fields = [];
+    sortedEpisodes().forEach(function (ep) {
+      var fk = fieldKeyOf(ep);
+      if (!seen[fk]) {
+        seen[fk] = true;
+        fields.push({ key: fk, label: fieldLabelOf(ep), accent: accentOf(ep) });
+      }
+    });
+    if (fields.length <= 1) {
+      fieldFilterEl.hidden = true;
+      fieldFilterEl.innerHTML = '';
+      activeField = 'all';
+      return;
+    }
+    if (activeField !== 'all' && !seen[activeField]) activeField = 'all';
+    fieldFilterEl.hidden = false;
+    fieldFilterEl.innerHTML = '';
+    var mk = function (key, label, accent) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'field-filter__btn' + (activeField === key ? ' is-active' : '');
+      b.textContent = label;
+      b.setAttribute('data-field', key);
+      b.setAttribute('aria-pressed', activeField === key ? 'true' : 'false');
+      if (accent) b.style.borderColor = (activeField === key) ? accent : '';
+      b.addEventListener('click', function () {
+        activeField = key;
+        renderCards();
+      });
+      return b;
+    };
+    fieldFilterEl.appendChild(mk('all', 'すべて', ''));
+    fields.forEach(function (f) {
+      fieldFilterEl.appendChild(mk(f.key, f.label, f.accent));
+    });
+  }
+  function renderCards() {
+    if (!unitCardsEl) return;
+    var eps = sortedEpisodes();
+    if (emptyMsgEl) emptyMsgEl.hidden = eps.length > 0;
+    renderFieldFilter();
+    unitCardsEl.innerHTML = '';
+    var list = eps.filter(function (ep) {
+      return activeField === 'all' || fieldKeyOf(ep) === activeField;
+    });
+    list.forEach(function (ep) {
+      var accent = accentOf(ep);
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'unit-card';
+      card.setAttribute('data-unit', ep.key);
+      card.setAttribute('data-field', fieldKeyOf(ep));
+      card.style.setProperty('--accent', accent);
+
+      var icon = document.createElement('span');
+      icon.className = 'unit-card__icon';
+      icon.setAttribute('aria-hidden', 'true');
+      if (ep.cardSvg) icon.innerHTML = ep.cardSvg;
+      card.appendChild(icon);
+
+      var text = document.createElement('span');
+      text.className = 'unit-card__text';
+
+      var fieldTag = document.createElement('span');
+      fieldTag.className = 'unit-card__field';
+      fieldTag.textContent = fieldLabelOf(ep);
+      text.appendChild(fieldTag);
+
+      var name = document.createElement('span');
+      name.className = 'unit-card__name';
+      name.textContent = ep.cardTitle || ep.title || ep.short || ep.key;
+      text.appendChild(name);
+
+      var sub = document.createElement('span');
+      sub.className = 'unit-card__sub';
+      sub.textContent = ep.sub || '';
+      text.appendChild(sub);
+
+      var meta = document.createElement('span');
+      meta.className = 'unit-card__meta';
+      meta.textContent = ep.cardMeta || ep.durationLabel || '';
+      text.appendChild(meta);
+
+      card.appendChild(text);
+      card.addEventListener('click', function () { selectUnit(ep.key); });
+      unitCardsEl.appendChild(card);
+    });
+  }
+  function registerEpisode(ep) {
+    if (!ep || typeof ep !== 'object') {
+      throw new Error('registerEpisode: episode object is required');
+    }
+    var key = String(ep.key || '');
+    if (!key) throw new Error('registerEpisode: key is required');
+    for (var i = 0; i < EPISODES.length; i++) {
+      if (EPISODES[i].key === key) {
+        throw new Error('registerEpisode: duplicate episode key "' + key + '"');
+      }
+    }
+    var steps = Array.isArray(ep.steps) ? ep.steps : [];
+    if (!steps.length) throw new Error('registerEpisode: steps are required');
+    for (var k = 0; k < steps.length; k++) {
+      var st = steps[k];
+      if (!st || typeof st !== 'object') {
+        throw new Error('registerEpisode: invalid step at index ' + k);
+      }
+    }
+    ep.fieldKey = fieldKeyOf(ep);
+    ep.accent = accentOf(ep);
+    ep.audioMs = ep.audioMs || {};
+    EPISODES.push(ep);
+    renderCards();
+  }
+  /* 互換エイリアス */
+  var registerExternalUnit = registerEpisode;
+  window.registerEpisode = registerEpisode;
+  window.registerExternalUnit = registerEpisode;
+
+
+  /* ---- プロンプト／汎用コントロール ---- */
+  var activeDrag = null;
+  var promptEntry = null;
+  var currentButtons = [];
+  var activeSliderBox = null;
+  var activeSliderRange = null;
+  var activeSliderLabel = null;
+  var activeSliderValue = null;
+
+  function isInteractiveStep(st) {
+    return !!(st && (st.interactive || st.prompt));
+  }
+  function hidePrompt() {
+    if (promptEl && !promptEl.hidden) promptEl.hidden = true;
+    if (stageSlider) stageSlider.hidden = true;
+    if (activeSliderBox) {
+      activeSliderBox.hidden = true;
+    }
+    activeSliderBox = null;
+    activeSliderRange = null;
+    activeSliderLabel = null;
+    activeSliderValue = null;
+    if (stageControls) {
+      stageControls.hidden = true;
+      stageControls.innerHTML = '';
+    }
+    activeDrag = null;
+    promptEntry = null;
+    currentButtons = [];
+    if (readoutEl) readoutEl.textContent = '';
+    callENH('hideOverlays');
+  }
+  /* 待機パネルの値表示が、スライダーの現在値と合っているか（単位付き表記を壊さない） */
+  function promptValueMatches(text, v, fmt) {
+    var s = String(text == null ? '' : text).replace(/\u2212/g, '-');
+    if (fmt != null && s === String(fmt)) return true;
+    var m = /[-+]?[0-9]*\.?[0-9]+/.exec(s);
+    if (!m) return false;
+    var n = parseFloat(m[0]);
+    if (!isFinite(n) || !isFinite(v)) return false;
+    return Math.abs(n - v) < 1e-6 || Math.abs(n - v * 100) < 1e-6;
+  }
+  function updatePromptReadout() {
+    if (!promptEntry) return;
+    var e = promptEntry;
+    var txt = '';
+    var sideEffect = false;
+    try {
+      if (typeof e.readout === 'function') {
+        var rv = e.readout();
+        if (rv === undefined || rv === null) sideEffect = true;
+        else txt = String(rv);
+      } else if (e.slider && typeof e.slider.valueText === 'function') {
+        txt = String(e.slider.valueText());
+      } else if (typeof e.valueText === 'function') {
+        txt = String(e.valueText());
+      }
+    } catch (err) { txt = ''; }
+    if (!sideEffect && readoutEl && readoutEl.textContent !== txt) readoutEl.textContent = txt;
+    if (activeSliderBox && !activeSliderBox.hidden && activeSliderValue) {
+      var sl = e.slider || {};
+      var vTxt = '';
+      var vNow = null;
+      try {
+        if (typeof sl.get === 'function') vNow = sl.get();
+        if (typeof sl.valueNow === 'function') vTxt = String(sl.valueNow());
+        else if (vNow !== null && typeof sl.format === 'function') vTxt = String(sl.format(vNow));
+        else if (vNow !== null) vTxt = String(vNow);
+        else if (typeof e.valueNow === 'function') vTxt = String(e.valueNow());
+        else if (activeSliderRange) vTxt = activeSliderRange.value;
+      } catch (err2) { vTxt = activeSliderRange ? activeSliderRange.value : ''; }
+      if (vTxt !== '' && !promptValueMatches(activeSliderValue.textContent, vNow, vTxt)) {
+        activeSliderValue.textContent = vTxt;
+      }
+    }
+    for (var i = 0; i < currentButtons.length; i++) {
+      var b = currentButtons[i];
+      var on = false;
+      try { on = !!(b.def && typeof b.def.active === 'function' && b.def.active()); } catch (err3) { on = false; }
+      if (on !== b.on) {
+        b.on = on;
+        b.el.classList.toggle('is-active', on);
+        b.el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+  }
+  function showPrompt(st) {
+    if (!EP) return;
+    hidePrompt();
+    var kind = st ? (st.prompt || st.interactiveKind) : null;
+    var entry = (kind && EP.prompts && EP.prompts[kind]) ? EP.prompts[kind] : null;
+    promptEntry = entry;
+    if (promptEl) promptEl.hidden = false;
+    if (promptTitleEl) promptTitleEl.textContent = (entry && entry.title) || APP_CONFIG.defaultPromptTitle || '自分で動かしてみよう';
+    if (promptHintEl) promptHintEl.textContent = (entry && entry.hint) || '';
+    if (readoutEl) readoutEl.textContent = '';
+    if (!entry) { updatePromptReadout(); return; }
+
+    /* スライダー枠（既定は #stageSlider。entry.slider の box/range で個別指定も可） */
+    if (entry.slider) {
+      var sl = (typeof entry.slider === 'object') ? entry.slider : {};
+      var boxEl = sl.box || stageSlider;
+      var rangeEl = sl.range || sliderRange;
+      var labelEl = sl.labelEl || sliderLabel;
+      var valueEl = sl.valueEl || ((rangeEl === sliderRange) ? sliderValue : null);
+      if (boxEl && rangeEl) {
+        activeSliderBox = boxEl;
+        activeSliderRange = rangeEl;
+        activeSliderLabel = labelEl;
+        activeSliderValue = valueEl;
+        boxEl.hidden = false;
+        if (labelEl) labelEl.textContent = sl.labelText || sl.label || (entry.title || '値');
+        rangeEl.min = String((sl.min != null) ? sl.min : 0);
+        rangeEl.max = String((sl.max != null) ? sl.max : 1);
+        rangeEl.step = String((sl.step != null) ? sl.step : 0.01);
+        var initial = 0;
+        try {
+          if (typeof sl.get === 'function') initial = sl.get();
+          else if (typeof entry.get === 'function') initial = entry.get();
+          else if (sl.value != null) initial = sl.value;
+        } catch (e2) { initial = 0; }
+        rangeEl.value = (typeof sl.format === 'function') ? sl.format(initial) : initial;
+        rangeEl.oninput = function () {
+          var v = parseFloat(rangeEl.value);
+          if (!isFinite(v)) return;
+          try {
+            if (typeof sl.set === 'function') sl.set(v);
+            else if (typeof entry.set === 'function') entry.set(v);
+          } catch (e3) { /* noop */ }
+          updatePromptReadout();
+        };
+      }
+    }
+    if (typeof entry.onShow === 'function') {
+      try { entry.onShow(); } catch (eOn) { /* noop */ }
+    }
+
+    /* ボタン／トグル枠 */
+    if (Array.isArray(entry.buttons) && stageControls) {
+      stageControls.hidden = false;
+      stageControls.innerHTML = '';
+      entry.buttons.forEach(function (def) {
+        if (!def) return;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'stage-ctrl-btn';
+        b.textContent = def.label || def.id || '';
+        b.setAttribute('data-ctrl-id', def.id || '');
+        if (typeof def.active === 'function') {
+          b.setAttribute('aria-pressed', 'false');
+        }
+        b.addEventListener('click', function () {
+          try { if (typeof def.onClick === 'function') def.onClick(); } catch (e4) { /* noop */ }
+          updatePromptReadout();
+        });
+        stageControls.appendChild(b);
+        currentButtons.push({ el: b, def: def, on: null });
+      });
+    }
+
+    /* Canvas 直接ドラッグ */
+    if (entry.drag && typeof entry.drag.onPointer === 'function') {
+      activeDrag = entry.drag;
+    }
+    updatePromptReadout();
+  }
+  function continuePrompt() {
+    if (mode !== 'waiting') return;
+    waitingDone = true;
+    hidePrompt();
+    var next = idx + 1;
+    if (next >= STEPS.length) finish();
+    else goStep(next);
+  }
+  function enterWaiting(st) {
+    if (mode === 'waiting') return;
+    cancelSpeech();
+    elapsed = stepSlot || slotOf(st);
+    setMode('waiting');
+    updateSeekUI(currentTimelineMs(), true);
+    showPrompt(st);
+    callENH('onEnterWaiting', st);
+  }
+
+
   /* ================================================================== */
   /* フィードバック・トースト                                              */
   /* ================================================================== */
@@ -2424,56 +2779,223 @@ body.is-script-view .keyhint { display: none; }
   /* ================================================================== */
   /* 全画面（Native Fullscreen ＋ 疑似全画面フォールバック）               */
   /* ================================================================== */
+  var fsWant = false;
   var fsPseudo = false;
+  var fsSeq = 0;
   var FS_MOVE_THRESHOLD = 12;
+  var FS_HUD_HIDE_MS = 2800;
+  var fsHudTimer = 0;
+  var fsHudHover = false;
+  var fsHudInteracting = false;
+  var fsMoveAnchorX = null;
+  var fsMoveAnchorY = null;
+  function fsUiEnabled() { return !!APP_CONFIG.fsWaitingPrompt; }
   function isNativeFs() {
     return !!(document.fullscreenElement || document.webkitFullscreenElement);
   }
   function isFsActive() {
-    return isNativeFs() || fsPseudo;
+    return !!fsWant;
   }
-  function setPseudoFs(on) {
-    fsPseudo = !!on;
-    document.body.classList.toggle('is-fs', isFsActive());
+  function clearFsHudTimer() {
+    if (fsHudTimer) { window.clearTimeout(fsHudTimer); fsHudTimer = 0; }
+  }
+  function hideFsHud() {
+    clearFsHudTimer();
+    document.body.classList.remove('is-fs-hud');
+  }
+  function scheduleFsHudHide() {
+    clearFsHudTimer();
+    if (!fsUiEnabled() || !isFsActive()) return;
+    if (mode !== 'playing' || fsHudHover || fsHudInteracting) return;
+    fsHudTimer = window.setTimeout(function () {
+      fsHudTimer = 0;
+      if (fsUiEnabled() && isFsActive() && mode === 'playing' && !fsHudHover && !fsHudInteracting) {
+        document.body.classList.remove('is-fs-hud');
+      }
+    }, FS_HUD_HIDE_MS);
+  }
+  function showFsHud() {
+    if (!fsUiEnabled() || !isFsActive() || mode === 'waiting') return;
+    document.body.classList.add('is-fs-hud');
+    scheduleFsHudHide();
+  }
+  function syncFsHudOnMode(m, prevMode) {
+    if (!fsUiEnabled()) return;
+    if (!isFsActive() && !document.body.classList.contains('is-fs')) {
+      document.body.classList.remove('is-fs-hud', 'is-fs-waiting');
+      return;
+    }
+    var wasWaiting = document.body.classList.contains('is-fs-waiting');
+    var nowWaiting = (m === 'waiting');
+    document.body.classList.toggle('is-fs-waiting', nowWaiting);
+    if (nowWaiting) {
+      hideFsHud();
+    } else if (m === 'paused' || m === 'ended') {
+      if (prevMode !== m) showFsHud();
+    } else if (m === 'playing') {
+      if (document.body.classList.contains('is-fs-hud')) scheduleFsHudHide();
+    }
+    if (wasWaiting !== nowWaiting && typeof onResize === 'function') onResize();
+  }
+  function applyFsEnterDom() {
+    document.body.classList.add('is-fs');
+    document.body.classList.toggle('is-fs-waiting', mode === 'waiting');
+    document.body.classList.remove('is-fs-hud');
+    fsHudHover = false;
+    fsHudInteracting = false;
+    fsMoveAnchorX = null;
+    fsMoveAnchorY = null;
+    syncFsButtons();
+    if (fsUiEnabled() && mode !== 'waiting') showFsHud();
+    onResize();
+  }
+  function applyFsExitDom() {
+    clearFsHudTimer();
+    document.body.classList.remove('is-fs', 'is-fs-hud', 'is-fs-waiting');
+    fsHudHover = false;
+    fsHudInteracting = false;
+    fsMoveAnchorX = null;
+    fsMoveAnchorY = null;
     syncFsButtons();
     onResize();
   }
+  function callNativeExitFullscreen() {
+    try {
+      var ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof ex === 'function') {
+        var pr = ex.call(document);
+        if (pr && typeof pr.catch === 'function') pr.catch(function () {});
+      }
+    } catch (e) { /* noop */ }
+  }
   function enterFullScreen() {
+    if (mode === 'idle') return;
+    if (fsWant) return;
+    var seq = ++fsSeq;
+    fsWant = true;
+    fsPseudo = true;
+    applyFsEnterDom();
     var el = document.documentElement;
-    if (el.requestFullscreen) {
-      var pr = el.requestFullscreen();
-      if (pr && pr.catch) pr.catch(function () { setPseudoFs(true); });
-    } else if (el.webkitRequestFullscreen) {
-      try { el.webkitRequestFullscreen(); } catch (e) { setPseudoFs(true); }
-    } else {
-      setPseudoFs(true);
+    if (!el) return;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (typeof req !== 'function') return;
+    var pr = null;
+    try {
+      pr = req.call(el);
+    } catch (e) {
+      pr = null;
+    }
+    if (pr && typeof pr.then === 'function') {
+      pr.then(function () {
+        if (seq !== fsSeq) {
+          /* すでに解除・再切替された後の遅延解決: Native に入ってしまった場合は即戻す */
+          if (isNativeFs()) callNativeExitFullscreen();
+          return;
+        }
+        if (isNativeFs()) {
+          fsPseudo = false;
+          document.body.classList.add('is-fs');
+        }
+        applyFsEnterDom();
+      }, function () {
+        if (seq !== fsSeq) return;
+        /* Native 拒否: すでに立っている疑似全画面（fsWant/fsPseudo/body.is-fs）を維持 */
+        fsPseudo = true;
+        applyFsEnterDom();
+      });
     }
   }
   function exitFullScreen() {
-    if (isNativeFs()) {
-      try {
-        if (document.exitFullscreen) {
-          var pr = document.exitFullscreen();
-          if (pr && pr.catch) pr.catch(function () {});
-        } else if (document.webkitExitFullscreen) {
-          document.webkitExitFullscreen();
-        }
-      } catch (e) { /* noop */ }
-    }
-    if (fsPseudo) setPseudoFs(false);
+    ++fsSeq;
+    fsWant = false;
+    fsPseudo = false;
+    applyFsExitDom();
+    if (isNativeFs()) callNativeExitFullscreen();
   }
   function toggleFullScreen() {
     if (isFsActive()) exitFullScreen();
     else enterFullScreen();
   }
   function onNativeFsChange() {
-    document.body.classList.toggle('is-fs', isFsActive());
-    syncFsButtons();
-    if (!isFsActive() && fsPseudo) fsPseudo = false;
-    onResize();
+    var native = isNativeFs();
+    if (native) {
+      if (!fsWant) {
+        /* 遷移中にすでに解除されていた: Native も即戻す */
+        callNativeExitFullscreen();
+        return;
+      }
+      fsPseudo = false;
+      applyFsEnterDom();
+      return;
+    }
+    /* native === false */
+    if (fsWant && !fsPseudo) {
+      /* Native 全画面を Esc / ブラウザ UI で終了された: 論理状態も解除 */
+      ++fsSeq;
+      fsWant = false;
+      applyFsExitDom();
+      return;
+    }
+    if (!fsWant) {
+      applyFsExitDom();
+    }
+    /* 最初から疑似全画面（fsPseudo === true）の場合はそのまま維持 */
   }
   document.addEventListener('fullscreenchange', onNativeFsChange);
   document.addEventListener('webkitfullscreenchange', onNativeFsChange);
+  if (fsUiEnabled()) {
+    if (appEl) {
+      appEl.addEventListener('pointermove', function (ev) {
+        if (!isFsActive() || mode === 'waiting') return;
+        if ((ev.pointerType || 'mouse') !== 'mouse') return;
+        if (fsMoveAnchorX === null || fsMoveAnchorY === null) {
+          fsMoveAnchorX = ev.clientX;
+          fsMoveAnchorY = ev.clientY;
+          return;
+        }
+        var fdx = ev.clientX - fsMoveAnchorX;
+        var fdy = ev.clientY - fsMoveAnchorY;
+        if (fdx * fdx + fdy * fdy < FS_MOVE_THRESHOLD * FS_MOVE_THRESHOLD) return;
+        fsMoveAnchorX = ev.clientX;
+        fsMoveAnchorY = ev.clientY;
+        showFsHud();
+      });
+    }
+    document.documentElement.addEventListener('mouseleave', function () {
+      fsHudHover = false;
+      fsMoveAnchorX = null;
+      fsMoveAnchorY = null;
+      if (isFsActive() && mode === 'playing' && !fsHudInteracting) hideFsHud();
+    });
+    var fsHudEls = [document.querySelector('.top'), seekRow, document.querySelector('.controls'), stageFsBtn];
+    for (var fhi = 0; fhi < fsHudEls.length; fhi++) {
+      (function (el) {
+        if (!el) return;
+        el.addEventListener('pointerenter', function () {
+          fsHudHover = true;
+          if (isFsActive()) showFsHud();
+        });
+        el.addEventListener('pointerleave', function () {
+          fsHudHover = false;
+          if (isFsActive()) scheduleFsHudHide();
+        });
+        el.addEventListener('pointerdown', function () {
+          fsHudInteracting = true;
+          if (isFsActive()) showFsHud();
+        });
+      }(fsHudEls[fhi]));
+    }
+    window.addEventListener('pointerup', function () {
+      if (!fsHudInteracting) return;
+      fsHudInteracting = false;
+      if (isFsActive()) scheduleFsHudHide();
+    });
+    window.addEventListener('pointercancel', function () {
+      if (!fsHudInteracting) return;
+      fsHudInteracting = false;
+      if (isFsActive()) scheduleFsHudHide();
+    });
+  }
 
   /* ================================================================== */
   /* ポインター（ドラッグ・タップ・スワイプ・クリック）                     */
@@ -2570,6 +3092,7 @@ body.is-script-view .keyhint { display: none; }
   canvas.addEventListener('click', function (ev) {
     if (suppressClick) { suppressClick = false; return; }
     if (nowMs() - lastTouchEndAt < 500) return;
+    if (nowMs() - lastFsBtnAt < 350) return;
     if (mode !== 'playing' && mode !== 'paused') return;
     if (mouseClickTimer) {
       window.clearTimeout(mouseClickTimer);
@@ -2583,7 +3106,9 @@ body.is-script-view .keyhint { display: none; }
   });
   canvas.addEventListener('dblclick', function (ev) {
     ev.preventDefault();
+    if (mode === 'idle') return;
     if (nowMs() - lastTouchEndAt < 500) return;
+    if (nowMs() - lastFsBtnAt < 350) return;
     if (mouseClickTimer) {
       window.clearTimeout(mouseClickTimer);
       mouseClickTimer = 0;
@@ -2596,6 +3121,19 @@ body.is-script-view .keyhint { display: none; }
   /* ================================================================== */
   window.addEventListener('keydown', function (ev) {
     if (document.body && document.body.classList.contains('is-script-view')) return;
+    if (typeof APP_CONFIG.isModalOpen === 'function') {
+      var modalOpen = false;
+      try { modalOpen = !!APP_CONFIG.isModalOpen(); } catch (eModal) { modalOpen = false; }
+      if (modalOpen) {
+        var mk = ev.key;
+        if (mk === ' ' || mk === 'Spacebar' || mk === 'k' || mk === 'K' ||
+            mk === 'ArrowLeft' || mk === 'ArrowRight' || mk === 'j' || mk === 'J' ||
+            mk === 'l' || mk === 'L' || mk === 'f' || mk === 'F' || mk === 'Escape') {
+          ev.preventDefault();
+        }
+        return;
+      }
+    }
     var t = ev.target;
     var inField = !!(t && t.matches && t.matches('input,button,select,textarea,a,summary,audio,[contenteditable="true"]'));
     if (ev.key === 'Escape') {
@@ -2667,6 +3205,7 @@ body.is-script-view .keyhint { display: none; }
   /* 絵付き脚本モード（解説ブログ風 1 カラム）                             */
   /* ================================================================== */
   var scriptGen = 0;
+  var scriptPrevPlayback = null;
   var scriptBlobUrls = [];
   var scriptObserver = null;
   var scriptRenderQueue = [];
@@ -2753,10 +3292,10 @@ body.is-script-view .keyhint { display: none; }
           scriptStillCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
         } catch (e0) { /* noop */ }
       }
-      if (typeof EP.draw === 'function') EP.draw(scriptStillCtx, snapshotForScript(st, p));
+      drawEpisode(scriptStillCtx, snapshotForScript(st, p));
       return true;
     } catch (e) {
-      if (window.console && console.error) console.error('[app16] script still error:', e);
+      if (window.console && console.error) console.error('[' + logTag() + '] script still error:', e);
       return false;
     } finally {
       REDUCED = prevReduced;
@@ -2871,6 +3410,7 @@ body.is-script-view .keyhint { display: none; }
     speech.className = 'script-step__speech';
     speech.textContent = (typeof st.speech === 'string') ? st.speech : '';
     art.appendChild(speech);
+    callENH('renderInlineGlossary', art, st);
     return art;
   }
   function buildScriptView() {
@@ -2943,9 +3483,18 @@ body.is-script-view .keyhint { display: none; }
       frag.appendChild(sec);
     }
     scriptView.appendChild(frag);
+    if (typeof APP_CONFIG.onRenderScriptExtra === 'function') {
+      try {
+        APP_CONFIG.onRenderScriptExtra(scriptView, { EP: EP, UNIT: UNIT, STEPS: STEPS, scenes: scenes });
+      } catch (eEx) { /* noop */ }
+    }
   }
   function setScriptView(on) {
     if (on) {
+      /* 脚本ビューを開く前の再生状態・位置を記憶（閉じたときに復帰） */
+      if (APP_CONFIG.restoreOnScriptClose !== false && !isScriptView()) {
+        scriptPrevPlayback = { mode: mode, idx: idx, elapsed: elapsed };
+      }
       cancelSpeech();
       pausePlayback();
       if (isFsActive()) exitFullScreen();
@@ -2966,160 +3515,19 @@ body.is-script-view .keyhint { display: none; }
       if (scriptView) scriptView.hidden = true;
       clearScriptView();
       updateScriptToggleUI();
-    }
-  }
-
-  /* ================================================================== */
-  /* 描画ループ                                                            */
-  /* ================================================================== */
-  function drawIdleBackdrop() {
-    ctx.save();
-    ctx.fillStyle = C.bg;
-    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-    if (paperTex) {
-      ctx.fillStyle = paperTex;
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-    }
-    var cx = LOGICAL_W / 2, cy = LOGICAL_H / 2;
-    ctx.strokeStyle = 'rgba(217,180,100,0.16)';
-    ctx.lineWidth = 1.2;
-    for (var i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, 120 + i * 46, Math.PI * 1.08, Math.PI * 1.92);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(103,195,224,0.12)';
-    ctx.beginPath();
-    ctx.moveTo(cx - 190, cy + 20);
-    ctx.lineTo(cx + 190, cy + 20);
-    ctx.stroke();
-    ctx.restore();
-  }
-  function drawFrame() {
-    if (!ctx || !canvas) return;
-    var dpr = view.dpr || 1;
-    var sc = view.scale || 1;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = (mode === 'idle') ? C.bg : '#0B1325';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * view.ox, dpr * view.oy);
-    if (mode === 'idle' || !EP) {
-      drawIdleBackdrop();
-    } else {
-      var st = STEPS[idx] || null;
-      var sl = stepSlot || (st ? slotOf(st) : 1);
-      var p = st ? clamp(elapsed / (sl || 1), 0, 1) : 0;
-      drawState.p = p;
-      drawState.elapsed = elapsed;
-      drawState.ms = elapsed;
-      drawState.step = st;
-      drawState.stepId = st ? (st.id || '') : '';
-      drawState.stepIndex = idx;
-      drawState.episode = EP;
-      drawState.ep = EP;
-      drawState.total = SCENE_TOTAL;
-      drawState.state = EP.alphas || null;
-      drawState.voiceScale = unitVoiceScale();
-      drawState.mode = mode;
-      if (!paperTex) paperTex = makePaper();
-      if (paperTex) {
-        ctx.fillStyle = C.bg;
-        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-        ctx.fillStyle = paperTex;
-        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-      }
-      if (typeof EP.draw === 'function') {
-        try {
-          EP.draw(ctx, drawState);
-        } catch (e) {
-          if (!drawErr) {
-            drawErr = e;
-            if (window.console && console.error) console.error('[app16] draw error:', e);
-          }
-        }
-      }
-      if (xfadeActive) {
-        var k = clamp(xfadeMs / (xfadeDur || 360), 0, 1);
-        if (k >= 1) {
-          xfadeActive = false;
-        } else if (xfadeCanvas.width > 0) {
-          ctx.save();
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.globalAlpha = 1 - k;
-          try { ctx.drawImage(xfadeCanvas, 0, 0); } catch (e2) { /* noop */ }
-          ctx.restore();
-        }
+      var snap = scriptPrevPlayback;
+      scriptPrevPlayback = null;
+      if (APP_CONFIG.restoreOnScriptClose !== false && snap && snap.mode === 'playing' &&
+          STEPS.length && idx === snap.idx && mode !== 'playing') {
+        elapsed = clamp(snap.elapsed, 0, slotOf(STEPS[idx]));
+        setMode('playing');
+        var rst = STEPS[idx];
+        if (rst) armNarration(rst, elapsed);
+        syncPlayButtons();
       }
     }
   }
 
-  var lastTs = 0;
-  function frame(ts) {
-    var now = ts || 0;
-    var dt = lastTs ? now - lastTs : 16;
-    lastTs = now;
-    dt = clamp(dt, 0, 64);
-    if (mode === 'playing' || mode === 'waiting') {
-      S.now += dt;
-    }
-    if (audioPending && (nowMs() - audioPendingFrom) > AUDIO_PENDING_LIMIT) {
-      releaseAudioPending();
-    }
-    var st = STEPS[idx];
-    if (st) {
-      var slot = stepSlot || slotOf(st);
-      if (!(slot > 0)) slot = 1;
-      if (mode === 'playing') {
-        var syncedToAudio = false;
-        if (voiceOn && !audioPending && !speechDone && !speechError &&
-            narrationAudio && narrationAudio.readyState >= 2 && !narrationAudio.paused) {
-          var audioNow = narrationAudio.currentTime;
-          var vsNow = unitVoiceScale() || 1;
-          var cueNow = cueMs(st);
-          if (audioNow > 0 || elapsed <= cueNow + 60) {
-            var audioElapsed = cueNow + audioNow * 1000 * vsNow;
-            if (audioElapsed >= 0) {
-              elapsed = audioElapsed;
-              syncedToAudio = true;
-            }
-          }
-        }
-        if (!audioPending && !syncedToAudio) elapsed += dt * playRate;
-        if (narrationArmed) {
-          var cue = cueMs(st);
-          if (elapsed + 1 >= cue) armNarration(st, elapsed);
-        }
-        if (elapsed >= slot) {
-          elapsed = slot;
-          if (isInteractiveStep(st) && !waitingDone) {
-            enterWaiting(st);
-          } else {
-            goStep(idx + 1);
-            st = STEPS[idx];
-          }
-        }
-      }
-      if (st && (mode === 'playing' || mode === 'waiting' || mode === 'paused')) {
-        var sl2 = stepSlot || slotOf(st);
-        if (!(sl2 > 0)) sl2 = 1;
-        var pNow = clamp(elapsed / sl2, 0, 1);
-        if (mode === 'playing' || mode === 'waiting') {
-          if (typeof st.tick === 'function') {
-            try { st.tick(mode === 'waiting' ? 1 : pNow, Math.min(elapsed, sl2)); } catch (e) { /* noop */ }
-          }
-          if (ENABLE_SUBTITLES && mode === 'playing') setSubtitle(subtitleFor(st, elapsed));
-        }
-        if (mode === 'waiting' && promptEl && !promptEl.hidden) updatePromptReadout();
-      }
-      if (mode === 'playing' || mode === 'waiting' || mode === 'paused') {
-        updateSeekUI(currentTimelineMs());
-      }
-    }
-    if (xfadeActive) xfadeMs += dt;
-    drawFrame();
-    window.requestAnimationFrame(frame);
-  }
 
   /* ================================================================== */
   /* イベント配線                                                          */
@@ -3157,7 +3565,45 @@ body.is-script-view .keyhint { display: none; }
   if (nextBtn) nextBtn.addEventListener('click', nextScene);
   if (rewindBtn) rewindBtn.addEventListener('click', function () { skipSeconds(-5, true); });
   if (forwardBtn) forwardBtn.addEventListener('click', function () { skipSeconds(5, true); });
-  if (stageFsBtn) stageFsBtn.addEventListener('click', function (ev) { ev.stopPropagation(); toggleFullScreen(); });
+  if (stageFsBtn) {
+    var fsBtnPtr = { down: false, id: null, x: 0, y: 0 };
+    var fsBtnSuppressClickUntil = 0;
+    stageFsBtn.addEventListener('pointerdown', function (ev) {
+      ev.stopPropagation();
+      var pt = ev.pointerType || 'mouse';
+      if (pt === 'mouse') return;
+      fsBtnPtr.down = true;
+      fsBtnPtr.id = (ev.pointerId !== undefined) ? ev.pointerId : null;
+      fsBtnPtr.x = ev.clientX || 0;
+      fsBtnPtr.y = ev.clientY || 0;
+    });
+    function finishFsBtnPointer(ev) {
+      if (!fsBtnPtr.down) return;
+      if (ev && ev.pointerId !== undefined && fsBtnPtr.id !== null && ev.pointerId !== fsBtnPtr.id) return;
+      fsBtnPtr.down = false;
+      var dx = (ev.clientX || 0) - fsBtnPtr.x;
+      var dy = (ev.clientY || 0) - fsBtnPtr.y;
+      if (dx * dx + dy * dy > 18 * 18) return;
+      var now = nowMs();
+      fsBtnSuppressClickUntil = now + 450;
+      lastFsBtnAt = now;
+      toggleFullScreen();
+    }
+    stageFsBtn.addEventListener('pointerup', function (ev) {
+      finishFsBtnPointer(ev);
+    });
+    stageFsBtn.addEventListener('pointercancel', function () {
+      fsBtnPtr.down = false;
+      fsBtnPtr.id = null;
+    });
+    stageFsBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var now = nowMs();
+      if (now < fsBtnSuppressClickUntil) return;
+      lastFsBtnAt = now;
+      toggleFullScreen();
+    });
+  }
   if (fsBtn) fsBtn.addEventListener('click', toggleFullScreen);
   if (backToUnitsBtn) backToUnitsBtn.addEventListener('click', returnToUnits);
   if (scriptToggleBtn) scriptToggleBtn.addEventListener('click', function () {
@@ -3264,6 +3710,22 @@ body.is-script-view .keyhint { display: none; }
   /* ================================================================== */
   /* 初期化                                                                */
   /* ================================================================== */
+
+
+  updateVoiceNote();
+  syncFsButtons();
+  setMode('idle');
+  measure();
+  applyPlayRate(1.0, false);
+  buildTimeline();
+  renderCards();
+  window.addEventListener('load', onResize);
+  window.requestAnimationFrame(frame);
+
+
+
+
+
 
   // ==== episodes/01-kierkegaard.js ====
 /* 学問小話 第1話：キルケゴール『死に至る病』
@@ -8781,15 +9243,6 @@ body.is-script-view .keyhint { display: none; }
 
 })();
 
-  updateVoiceNote();
-  syncFsButtons();
-  setMode('idle');
-  measure();
-  applyPlayRate(1.0, false);
-  buildTimeline();
-  renderCards();
-  window.addEventListener('load', onResize);
-  window.requestAnimationFrame(frame);
 })();
 </script>
 </body>

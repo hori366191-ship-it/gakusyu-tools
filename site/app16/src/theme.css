@@ -1,0 +1,28 @@
+:root {
+  color-scheme: dark;
+  --bg0: #081020;
+  --bg1: #0E1A30;
+  --bg2: #0A1324;
+  --stage: #0B1325;
+  --panel: #13203B;
+  --panel-hi: #172946;
+  --line: rgba(226, 232, 240, .14);
+  --ink: #F2EFE9;
+  --muted: #9AA9C4;
+  --gold: #D9B464;
+  --cyan: #67C3E0;
+  --crimson: #DF6D6D;
+  --emerald: #5CC6A0;
+  --amber: #E8A855;
+  --violet: #A78BFA;
+  --font-ui: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --font-title: "Shippori Mincho", "Yu Mincho", "Noto Serif JP", serif;
+  /* 共有プレイヤー（player-base.css）が参照する派生トークン */
+  --panel-2: #101B33;
+  --panel-hi-2: #1B2F52;
+  --gold-hi: #E3C27B;
+  --gold-pale: #F2D894;
+  --on-gold: #1A1408;
+  --fs-bg: #080F1E;
+  --stage-bg: #0B1325;
+}

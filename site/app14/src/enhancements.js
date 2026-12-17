@@ -4,9 +4,6 @@
   /* ※共用タブレット利用を前提とし、localStorage への保存は一切行わない   */
   /* ------------------------------------------------------------------ */
   (function () {
-    var rewindBtn = document.getElementById('rewind5');
-    var forwardBtn = document.getElementById('forward5');
-    var rateBtn = document.getElementById('rateBtn');
     var memoBtn = document.getElementById('memoBtn');
     var glossaryBtn = document.getElementById('glossaryBtn');
     var openGlossaryBtn = document.getElementById('openGlossary');
@@ -30,76 +27,6 @@
     function baseUnitKey(unitKey) {
       var k = String(unitKey || '');
       return k.replace(/_std$/, '');
-    }
-
-    /* ---- 1. 再生速度（0.75x / 1.0x / 1.25x / 1.5x ＋ 長押し一時 2.0x）と 5秒移動 ---- */
-    var RATES = [1.0, 1.25, 1.5, 0.75];
-    var RATE_ORDER = [0.75, 1.0, 1.25, 1.5];
-    var rateIdx = 0;
-    var savedRateBeforeTemp = null;
-
-    function formatRateLabel(r) {
-      return r.toFixed(r % 0.25 === 0 && (r * 4) % 2 === 1 ? 2 : 1) + 'x';
-    }
-
-    function applyPlayRate(r, isTemp) {
-      playRate = r;
-      if (narrationAudio) {
-        try {
-          if ('preservesPitch' in narrationAudio) narrationAudio.preservesPitch = true;
-          if ('webkitPreservesPitch' in narrationAudio) narrationAudio.webkitPreservesPitch = true;
-          narrationAudio.playbackRate = (typeof effectivePlayRate === 'function') ? effectivePlayRate() : playRate;
-        } catch (e) { /* noop */ }
-      }
-      if (!isTemp && rateBtn) {
-        rateBtn.textContent = formatRateLabel(playRate);
-        rateBtn.classList.toggle('ctrl--active', playRate !== 1.0);
-        rateBtn.setAttribute('aria-label', '再生速度 ' + rateBtn.textContent + '（クリックで変更）');
-      }
-    }
-
-    ENH.stepRate = function (dir) {
-      var base = (savedRateBeforeTemp !== null) ? savedRateBeforeTemp : playRate;
-      var curOrder = RATE_ORDER.indexOf(base);
-      if (curOrder < 0) curOrder = 1;
-      var nextOrder = clamp(curOrder + (dir > 0 ? 1 : -1), 0, RATE_ORDER.length - 1);
-      var nextR = RATE_ORDER[nextOrder];
-      rateIdx = RATES.indexOf(nextR);
-      if (rateIdx < 0) rateIdx = 0;
-      savedRateBeforeTemp = null;
-      applyPlayRate(nextR, false);
-      return formatRateLabel(nextR);
-    };
-    ENH.setTempRate = function (r) {
-      if (savedRateBeforeTemp === null) savedRateBeforeTemp = playRate;
-      applyPlayRate(r, true);
-    };
-    ENH.clearTempRate = function () {
-      if (savedRateBeforeTemp === null) return false;
-      var orig = savedRateBeforeTemp;
-      savedRateBeforeTemp = null;
-      applyPlayRate(orig, false);
-      return true;
-    };
-
-    if (rateBtn) {
-      rateBtn.addEventListener('click', function () {
-        savedRateBeforeTemp = null;
-        rateIdx = (rateIdx + 1) % RATES.length;
-        applyPlayRate(RATES[rateIdx], false);
-      });
-    }
-
-    if (rewindBtn) {
-      rewindBtn.addEventListener('click', function () {
-        if (typeof skipSeconds === 'function') skipSeconds(-5, true);
-      });
-    }
-
-    if (forwardBtn) {
-      forwardBtn.addEventListener('click', function () {
-        if (typeof skipSeconds === 'function') skipSeconds(5, true);
-      });
     }
 
     /* ---- 2. ミッション（お題）付き体験＋達成チャイム＆紙吹雪演出 ---- */
@@ -1044,7 +971,7 @@
     }
 
     /* 脚本ページ最下部のインライン「世の中の24事例ミニ図鑑」 */
-    ENH.renderInlineGlossary = function (unitKey, containerEl) {
+    ENH.renderScriptGlossary = function (unitKey, containerEl) {
       if (!containerEl) return;
       var info = resolveGlossaryInfo(unitKey);
       containerEl.innerHTML = '';
@@ -1159,10 +1086,8 @@
       if (mathMemo) mathMemo.hidden = true;
     };
 
-    ENH.onSetMode = function (m, showChrome) {
-      if (rewindBtn) rewindBtn.hidden = !showChrome;
-      if (forwardBtn) forwardBtn.hidden = !showChrome;
-      if (rateBtn) rateBtn.hidden = !showChrome;
+    ENH.onSetMode = function (m) {
+      var showChrome = (m === 'playing' || m === 'paused' || m === 'waiting' || m === 'ended');
       if (memoBtn) memoBtn.hidden = !showChrome;
       if (glossaryBtn) glossaryBtn.hidden = !showChrome;
       if (!showChrome) {
@@ -1170,6 +1095,7 @@
         if (glossaryModal) glossaryModal.hidden = true;
       }
       if (m !== 'waiting' && missionBadge) missionBadge.hidden = true;
+      if (typeof app14OnSetMode === 'function') app14OnSetMode(m);
     };
 
     ENH.onGoStep = function (st) {
@@ -1184,7 +1110,8 @@
     };
 
     ENH.onFinish = function (unitKey) {
-      renderRelatedUnits(unitKey);
+      renderRelatedUnits(unitKey || UNIT);
+      if (typeof app14OnFinish === 'function') app14OnFinish();
     };
 
     ENH.onReturnToUnits = function () {
@@ -1197,9 +1124,11 @@
       if (mathMemo) mathMemo.hidden = true;
       if (relatedBox) relatedBox.hidden = true;
       confetti = [];
+      if (typeof app14OnReturnToUnits === 'function') app14OnReturnToUnits();
     };
 
     ENH.onFrame = function (dt, st, localMs) {
+      if (typeof app14OnFrame === 'function') app14OnFrame(dt);
       /* 体験待機中のミッション達成判定 */
       if (mode === 'waiting') checkMission();
       /* 紙吹雪の更新 */
