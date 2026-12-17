@@ -8,7 +8,7 @@
  *   1. site/app16/src/episodes/*.js の構文チェック
  *   2. ステップ ID の重複チェック
  *   3. audio/<id>.mp3 の実在確認
- *   4. audioMs と docs/app16-scripts/02-kierkegaard-pauses.json の実測乖離 ±300ms 以内
+ *   4. audioMs と docs/app16-scripts/*-pauses.json の実測乖離 ±300ms 以内（全エピソード自動読込）
  *   5. ms <= audioMs（末尾無音フリーズ 0 件）
  *   6. msOnly = 0（各ステップ描画が実音声進捗 p を参照し、Cue の二重イージングがない）
  *   7. node site/app16/build.mjs --check の整合（exit 0）
@@ -26,7 +26,7 @@ const { spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
 const EP_DIR = path.join(ROOT, 'site', 'app16', 'src', 'episodes');
 const AUDIO_DIR = path.join(ROOT, 'site', 'app16', 'audio');
-const PAUSES_JSON = path.join(ROOT, 'docs', 'app16-scripts', '02-kierkegaard-pauses.json');
+const PAUSES_DIR = path.join(ROOT, 'docs', 'app16-scripts');
 const BUILD_MJS = path.join(ROOT, 'site', 'app16', 'build.mjs');
 
 const failures = [];
@@ -68,13 +68,23 @@ function main() {
     return finish();
   }
 
-  const pauses = fs.existsSync(PAUSES_JSON)
-    ? JSON.parse(fs.readFileSync(PAUSES_JSON, 'utf8'))
-    : null;
   const pauseMap = {};
-  if (pauses && Array.isArray(pauses.steps)) {
-    for (const s of pauses.steps) pauseMap[s.id] = s;
+  if (fs.existsSync(PAUSES_DIR)) {
+    const pauseFiles = fs.readdirSync(PAUSES_DIR)
+      .filter((f) => f.endsWith('-pauses.json'))
+      .sort();
+    for (const pf of pauseFiles) {
+      try {
+        const pz = JSON.parse(fs.readFileSync(path.join(PAUSES_DIR, pf), 'utf8'));
+        if (pz && Array.isArray(pz.steps)) {
+          for (const s of pz.steps) pauseMap[s.id] = s;
+        }
+      } catch (e) {
+        fail('failed to parse pauses json ' + pf + ': ' + (e && e.message ? e.message : String(e)));
+      }
+    }
   }
+  const hasPauseData = Object.keys(pauseMap).length > 0;
 
   const allIds = [];
   const episodes = [];
@@ -189,7 +199,7 @@ function main() {
           drift++;
           fail(name + ': audioMs drift ' + d + 'ms for ' + s.id + ' (ep=' + am + ', pauses=' + pauseMap[s.id].audio_ms + ')');
         }
-      } else if (pauseMap && Object.keys(pauseMap).length) {
+      } else if (hasPauseData) {
         fail(name + ': ' + s.id + ' not found in pauses json');
       }
       /* 5. ms <= audioMs */
@@ -215,7 +225,7 @@ function main() {
     }
     if (!missingAudio) ok(name + ': all audio/<id>.mp3 exist');
     if (!msOver) ok(name + ': ms <= audioMs for all steps');
-    if (!drift && pauses) ok(name + ': audioMs within ±300ms of pauses json');
+    if (!drift && hasPauseData) ok(name + ': audioMs within ±300ms of pauses json');
     if (!missingHook) ok(name + ': all steps define enter()/tick()');
     if (!drawMissing) ok(name + ': all steps have draw entry');
 

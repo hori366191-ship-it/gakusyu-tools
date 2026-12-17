@@ -353,6 +353,33 @@ body.no-subtitles #fsSubBtn { display: none !important; }
 .stage-play svg, .stage-fs svg { width: 22px; height: 22px; display: block; }
 .stage-play:hover, .stage-fs:hover { border-color: var(--gold); color: var(--gold); }
 
+/* ---- waiting 中の右下再生ボタン（ここから解説を続けられることをゴールド枠で示す） ---- */
+@keyframes stagePlayWaitingPulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(217, 180, 100, .38), 0 0 11px rgba(217, 180, 100, .24); }
+  50% { box-shadow: 0 0 0 1px rgba(217, 180, 100, .68), 0 0 19px rgba(217, 180, 100, .46); }
+}
+.stage-play.is-waiting {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(8, 15, 30, .9);
+  box-shadow: 0 0 0 1px rgba(217, 180, 100, .38), 0 0 11px rgba(217, 180, 100, .24);
+  animation: stagePlayWaitingPulse 2.4s ease-in-out infinite;
+}
+.stage-play.is-waiting:hover,
+.stage-play.is-waiting:focus-visible {
+  border-color: #F2D894;
+  color: #F2D894;
+  background: rgba(8, 15, 30, .97);
+  box-shadow: 0 0 0 2px rgba(217, 180, 100, .58), 0 0 20px rgba(217, 180, 100, .56);
+}
+.stage-play.is-waiting:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-play.is-waiting { animation: none; }
+}
+
 .stage-gravity {
   position: absolute;
   left: 14px;
@@ -1236,6 +1263,16 @@ body.is-script-view .keyhint { display: none; }
   function effectivePlayRate() {
     return clamp(playRate / unitVoiceScale(), 0.25, 4);
   }
+  function syncNarrationRate() {
+    if (!narrationAudio) return;
+    try {
+      var er = effectivePlayRate();
+      if ('preservesPitch' in narrationAudio) narrationAudio.preservesPitch = true;
+      if ('webkitPreservesPitch' in narrationAudio) narrationAudio.webkitPreservesPitch = true;
+      try { narrationAudio.defaultPlaybackRate = er; } catch (e1) { /* noop */ }
+      narrationAudio.playbackRate = er;
+    } catch (e) { /* noop */ }
+  }
   function narrationUrl(id) {
     return './audio/' + encodeURIComponent(id) + '.mp3?v=' + (AUDIO_MS[id] || 0);
   }
@@ -1293,11 +1330,7 @@ body.is-script-view .keyhint { display: none; }
       narrationAudio.setAttribute('data-src', src);
       narrationAudio.src = src;
     }
-    try {
-      if ('preservesPitch' in narrationAudio) narrationAudio.preservesPitch = true;
-      if ('webkitPreservesPitch' in narrationAudio) narrationAudio.webkitPreservesPitch = true;
-      narrationAudio.playbackRate = effectivePlayRate();
-    } catch (e) { /* noop */ }
+    syncNarrationRate();
     beginAudioPending();
     var started = false;
     var startedAt = 0;
@@ -1305,8 +1338,15 @@ body.is-script-view .keyhint { display: none; }
       if (started || token !== speechToken) return;
       started = true;
       speechStarted = true;
+      syncNarrationRate();
       try { narrationAudio.currentTime = Math.max(0, (offset / vs) / 1000); } catch (e) { /* noop */ }
+      syncNarrationRate();
       var pr = narrationAudio.play();
+      if (pr && pr.then) {
+        pr.then(function () {
+          if (token === speechToken) syncNarrationRate();
+        }).catch(function () { /* rejected: handled below */ });
+      }
       if (pr && pr.catch) {
         pr.catch(function () {
           if (token === speechToken) {
@@ -1334,7 +1374,7 @@ body.is-script-view .keyhint { display: none; }
       if (token === speechToken && audioPending) releaseAudioPending();
     }, AUDIO_PENDING_LIMIT);
   }
-  narrationAudio.addEventListener('playing', function () { releaseAudioPending(); });
+  narrationAudio.addEventListener('playing', function () { syncNarrationRate(); releaseAudioPending(); });
   narrationAudio.addEventListener('ended', function () { speechDone = true; releaseAudioPending(); });
   narrationAudio.addEventListener('error', function () {
     speechError = true;
@@ -1842,15 +1882,21 @@ body.is-script-view .keyhint { display: none; }
 
   function syncPlayButtons() {
     if (playBtn) {
-      var t = mode === 'playing' ? '一時停止' : (mode === 'paused' ? '再生' : 'はじめる');
+      var t = mode === 'playing' ? '一時停止' : (mode === 'paused' ? '再生' : (mode === 'waiting' ? '続ける' : 'はじめる'));
       if (playBtn.textContent !== t) playBtn.textContent = t;
       playBtn.setAttribute('aria-pressed', mode === 'playing' ? 'true' : 'false');
+      if (mode === 'waiting') playBtn.setAttribute('aria-label', '解説を続ける');
+      else if (playBtn.hasAttribute('aria-label')) playBtn.removeAttribute('aria-label');
     }
     if (stagePlay) {
-      var show = (mode === 'playing' || mode === 'paused');
+      var show = (mode === 'playing' || mode === 'paused' || mode === 'waiting');
       stagePlay.hidden = !show;
+      stagePlay.classList.toggle('is-waiting', mode === 'waiting');
       if (stagePlayIcon) stagePlayIcon.innerHTML = (mode === 'playing') ? ICON_PAUSE : ICON_PLAY;
-      stagePlay.setAttribute('aria-label', mode === 'playing' ? '一時停止' : '再生');
+      var stageLbl = mode === 'playing' ? '一時停止' : (mode === 'waiting' ? '解説を続ける' : '再生');
+      stagePlay.setAttribute('aria-label', stageLbl);
+      if (mode === 'waiting') stagePlay.setAttribute('title', '解説を続ける');
+      else stagePlay.removeAttribute('title');
     }
     if (stageCenterPlay && stageCenterPlayIcon) {
       stageCenterPlayIcon.innerHTML = (mode === 'playing') ? ICON_PAUSE : ICON_PLAY;
@@ -1991,6 +2037,7 @@ body.is-script-view .keyhint { display: none; }
     hideTouchHud();
     UNIT = key;
     EP = ep;
+    syncNarrationRate();
     drawErr = null;
     STEPS = ep.steps.slice();
     SCENE_TOTAL = (typeof ep.total === 'number' && ep.total > 0) ? ep.total : (function () {
@@ -2077,6 +2124,7 @@ body.is-script-view .keyhint { display: none; }
   function togglePlay() {
     if (mode === 'playing') pausePlayback();
     else if (mode === 'paused') resumePlayback();
+    else if (mode === 'waiting') continuePrompt();
   }
   function seekTo(ms, resume) {
     if (!STEPS.length) return;
@@ -2222,11 +2270,7 @@ body.is-script-view .keyhint { display: none; }
   }
   function applyPlayRate(r, isTemp) {
     playRate = r;
-    try {
-      if ('preservesPitch' in narrationAudio) narrationAudio.preservesPitch = true;
-      if ('webkitPreservesPitch' in narrationAudio) narrationAudio.webkitPreservesPitch = true;
-      narrationAudio.playbackRate = effectivePlayRate();
-    } catch (e) { /* noop */ }
+    syncNarrationRate();
     if (!isTemp && rateBtn) {
       rateBtn.textContent = formatRateLabel(playRate);
       rateBtn.classList.toggle('ctrl--active', playRate !== 1.0);
@@ -3085,7 +3129,8 @@ body.is-script-view .keyhint { display: none; }
     if (mode === 'ended') { restartAll(); return; }
     togglePlay();
   });
-  if (stagePlay) stagePlay.addEventListener('click', function () {
+  if (stagePlay) stagePlay.addEventListener('click', function (ev) {
+    ev.stopPropagation();
     if (mode === 'ended') { restartAll(); return; }
     togglePlay();
   });

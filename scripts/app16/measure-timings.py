@@ -1,20 +1,23 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-app16 キルケゴール『死に至る病』全 30 ステップの実 MP3 から、
-Gemini の音声理解（マルチモーダル）で文境界・文内キーワードの実発話時刻を取得し、
-generate-tts.py が検出した実測無音ポーズ（20ms 精度）と照合・キャリブレーションして
-実測タイムラインを JSON へ保存する。
+app16「学問小話」の実 MP3 から Gemini の音声理解（マルチモーダル）で文境界・文内キーワードの
+実発話時刻を取得し、generate-tts.py が検出した実測無音ポーズ（20ms 精度）と照合・キャリブレーションして
+実測タイムラインを JSON へ保存する。--episode で対象エピソードを切り替える（既定 kierkegaard）。
 
-    python scripts/app16/measure-timings.py                # 全 30 ステップを計測して更新
+    python scripts/app16/measure-timings.py                # キルケゴール全 30 ステップを計測して更新
+    python scripts/app16/measure-timings.py --episode quantum  # 量子力学全 25 ステップを計測して更新
     python scripts/app16/measure-timings.py --force        # キャッシュを無視して Gemini へ再問い合わせ
     python scripts/app16/measure-timings.py --step kg1-text1
     python scripts/app16/measure-timings.py --workers 2
     python scripts/app16/measure-timings.py --model gemini-3.5-flash-lite
 
-出力:
+出力（既定 kierkegaard）:
   - docs/app16-scripts/02-kierkegaard-timings.json （新規: 文別 + キーワード別の実測 ms / p_slot）
   - docs/app16-scripts/02-kierkegaard-pauses.json  （既存スキーマ互換のまま sentences を実音声と整合へ更新）
+出力（--episode quantum）:
+  - docs/app16-scripts/01-quantum-timings.json
+  - docs/app16-scripts/01-quantum-pauses.json
 
 注意:
   - API キーは generate-tts.py と同じく環境変数 GEMINI_API_KEY（Windows は HKCU\\Environment も参照）。
@@ -75,7 +78,7 @@ CAL_SHORT_PENALTY = 0.9
 CAL_KEYWORD_TRUST_MS = 600.0  # Gemini キーワード時刻とモデル推定の乖離がこれ以内ならブレンド
 
 # 注目キーワード（要件指定の語句。文中にない場合は引用符の違いを正規化して照合する）
-KEYWORDS: Dict[str, List[str]] = {
+KIERKEGAARD_KEYWORDS: Dict[str, List[str]] = {
     "kg1-text1": ["自己自身に関係する関係", "関係が自己自身に関係する"],
     "kg1-text2": ["総合"],
     "kg1-text3": ["消極的統一", "積極的な第三者"],
@@ -249,6 +252,216 @@ KEYWORDS: Dict[str, List[str]] = {
         "いまも錆びないレンズ",
     ],
 }
+
+QUANTUM_KEYWORDS: Dict[str, List[str]] = {
+    "qm1-hook": [
+        "ふたつの細い隙間",
+        "たった一粒の電子",
+        "左か右か",
+        "鮮やかに裏切ります",
+    ],
+    "qm1-marble": [
+        "ビー玉",
+        "左の穴を通った粒",
+        "右を通った粒",
+        "くっきり二本の縦じま",
+        "粒",
+    ],
+    "qm1-wave": [
+        "水の波",
+        "ふたつの隙間を同時に",
+        "二つの輪",
+        "山と山",
+        "山と谷",
+        "干渉縞",
+    ],
+    "qm1-shock": [
+        "ごくしょうの",
+        "にほんの帯",
+        "スクリーンに浮かび上がった",
+        "なんと",
+        "干渉縞",
+    ],
+    "qm2-doubt": [
+        "たくさんの電子をいっぺんに",
+        "粒どうしがぶつかり合って",
+        "波みたいに広がった",
+        "当時の物理学者たち",
+    ],
+    "qm2-single": [
+        "一粒ずつ",
+        "最初の一粒",
+        "次の一粒",
+        "絶対にありません",
+        "ひとつぶめ",
+        "小さな『点』",
+    ],
+    "qm2-accum": [
+        "デタラメな場所",
+        "百粒",
+        "千粒",
+        "一万粒",
+        "濃い列と薄い列",
+        "干渉縞",
+    ],
+    "qm2-paradox": [
+        "ぶつかる相手",
+        "たった一粒の電子",
+        "左の穴と右の穴の両方を同時に",
+        "自分自身と波のように",
+    ],
+    "qm3-watch": [
+        "小さなセンサー",
+        "どっちを通ったか見張れば",
+        "観測器を取り付けました",
+        "決着がつく",
+    ],
+    "qm3-collapse": [
+        "一粒ずつ撃って",
+        "いま左を通った",
+        "次は右",
+        "半分に割れたりしていない",
+        "干渉縞がきれいに消え",
+        "ただの二本の帯",
+    ],
+    "qm3-play": [
+        "観測器",
+        "オンとオフ",
+        "一粒ずつ",
+        "連続で撃って",
+        "スクリーンの模様",
+    ],
+    "qm3-meaning": [
+        "波の縞模様",
+        "粒の二本線",
+        "見られているかどうか",
+        "電子の正体",
+    ],
+    "qm4-prob": [
+        "小さな玉",
+        "どの場所に見つかりやすいか",
+        "確率の波",
+        "空間に広がっている",
+    ],
+    "qm4-super": [
+        "左の穴を通る波",
+        "右の穴を通る波",
+        "重ね合わせ",
+        "強め合った場所",
+        "打ち消し合った場所",
+        "見事な縞模様",
+    ],
+    "qm4-interact": [
+        "心の中で見ようと思ったから",
+        "光の粒などを当てて",
+        "ぶつかった瞬間",
+        "波のそろい具合が乱れ",
+        "重ね合わせが壊れて",
+    ],
+    "qm4-core": [
+        "確率の波",
+        "誰かや何かとぶつかって",
+        "一粒の点",
+        "電子のほんとうの姿",
+    ],
+    "qm5-question": [
+        "左か右か",
+        "光の粒が鏡を通り抜けるか跳ね返るか",
+        "電子の向きが上か下か",
+        "放射性原子が壊れるか壊れないか",
+        "原子の集まり",
+        "大きな世界",
+    ],
+    "qm5-cat": [
+        "シュレーディンガー",
+        "一匹の猫",
+        "五十パーセント",
+        "放射性原子",
+        "測定器が検知",
+        "毒ガスが出る装置",
+        "生きている",
+        "死んでいる",
+    ],
+    "qm5-decohere": [
+        "真空の実験室",
+        "一粒の電子",
+        "測定装置",
+        "大きな物体",
+        "空気の分子や熱の光",
+        "一秒の何兆分の一",
+        "無数の衝突",
+    ],
+    "qm5-macro": [
+        "人間の意識",
+        "他との衝突",
+        "大きな測定装置へ伝わったその瞬間",
+        "波のそろい具合が一瞬で崩れます",
+        "放射性原子は半々の確率で",
+        "毒ガスが出るか出ないか",
+        "猫も生きるか死ぬか",
+        "大きな世界では重ね合わせは保てません",
+        "デコヒーレンス",
+    ],
+    "qm6-atom": [
+        "波",
+        "ただの粒なら",
+        "原子核",
+        "墜落",
+        "決まった軌道",
+        "安定して存在",
+    ],
+    "qm6-tech": [
+        "スマートフォン",
+        "半導体トランジスタ",
+        "レーザー",
+        "ＭＲＩ",
+        "波としての性質",
+    ],
+    "qm6-qcomp": [
+        "量子コンピュータ",
+        "ゼロとイチを重ね合わせた",
+        "正解だけを強め合う",
+        "二重スリットの不思議",
+        "次の時代の計算機",
+    ],
+    "qm7-answer": [
+        "ふたつの穴を同時に通れるのか",
+        "確率の波",
+        "自分自身と干渉",
+        "測ろうとした瞬間",
+        "ひとつの粒",
+    ],
+    "qm7-close": [
+        "大きな世界の物理学",
+        "ミクロの世界の量子力学",
+        "根本的なルールがまったく異なります",
+        "粒か、波か",
+        "当たり前を疑い",
+        "新しい見え方",
+    ],
+}
+
+EPISODE_KEYWORDS: Dict[str, Dict[str, List[str]]] = {
+    "kierkegaard": KIERKEGAARD_KEYWORDS,
+    "quantum": QUANTUM_KEYWORDS,
+}
+
+# 既定（後方互換）: キルケゴール
+KEYWORDS: Dict[str, List[str]] = KIERKEGAARD_KEYWORDS
+
+
+def apply_episode_config(episode: str) -> None:
+    """対象エピソードの設定を generate-tts とモジュールグローバルへ反映する。"""
+    global PAUSES_PATH, TIMINGS_PATH, CACHE_PATH, KEYWORDS
+    if episode not in EPISODE_KEYWORDS:
+        raise KeyError("未知のエピソード: " + str(episode))
+    G.apply_episode_config(episode)
+    PAUSES_PATH = G.PAUSES_PATH
+    TIMINGS_PATH = G.TIMINGS_PATH
+    CACHE_PATH = os.path.join(
+        ROOT, "scripts", "app16", ".cache", G.EPISODE_NAME + "-gemini-timings.json"
+    )
+    KEYWORDS = EPISODE_KEYWORDS[episode]
 
 
 def configure_stdio() -> None:
@@ -845,7 +1058,13 @@ def cache_key(sid: str, sha1: str, model: str, prompt_hash: str) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     configure_stdio()
     parser = argparse.ArgumentParser(
-        description="app16 キルケゴール全30ステップの実MP3発話タイムスタンプ計測"
+        description="app16 学問小話の実MP3発話タイムスタンプ計測"
+    )
+    parser.add_argument(
+        "--episode",
+        choices=["kierkegaard", "quantum"],
+        default="kierkegaard",
+        help="対象エピソード（既定 kierkegaard）",
     )
     parser.add_argument("--model", default=os.environ.get("GEMINI_TIMINGS_MODEL", DEFAULT_MODEL))
     parser.add_argument("--step", action="append", default=[], help="指定ステップのみ計測（複数指定可）")
@@ -854,9 +1073,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument(
         "--no-update-pauses",
         action="store_true",
-        help="02-kierkegaard-pauses.json の sentences を更新しない",
+        help="pauses.json の sentences を更新しない",
     )
     args = parser.parse_args(argv)
+
+    apply_episode_config(args.episode)
 
     all_ids = step_ids_all()
     if args.step:
@@ -870,7 +1091,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     pauses_doc = load_json(PAUSES_PATH, None)
     if not isinstance(pauses_doc, dict) or not isinstance(pauses_doc.get("steps"), list):
-        sys.stderr.write("02-kierkegaard-pauses.json を読み込めません\n")
+        sys.stderr.write("pauses json を読み込めません: {0}\n".format(PAUSES_PATH))
         return 1
     pause_map = {str(s.get("id")): s for s in pauses_doc["steps"] if isinstance(s, dict)}
     for sid in selected_ids:
@@ -1046,7 +1267,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     total_sentences = sum(len(st.get("sentences", [])) for st in ordered_steps)
     total_keywords = sum(len(st.get("keywords", [])) for st in ordered_steps)
     timings_doc = {
-        "episode": "02-kierkegaard",
+        "episode": G.EPISODE_NAME,
         "source_script": G.SOURCE_SCRIPT,
         "generator": "scripts/app16/measure-timings.py",
         "model": args.model,

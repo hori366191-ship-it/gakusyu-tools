@@ -1,0 +1,5678 @@
+{
+ "episode": "01-quantum",
+ "source_script": "docs/app16-scripts/01-量子力学.md",
+ "generator": "scripts/app16/measure-timings.py",
+ "model": "gemini-3.5-flash-lite",
+ "voice": "ja-jp-storyteller-4",
+ "voice_scale": 1.0,
+ "measurement": {
+  "method": "Gemini audio understanding timestamps + detected silence-pause calibration",
+  "gemini_model": "gemini-3.5-flash-lite",
+  "prompt_version": "v1",
+  "pause_window_ms": 20,
+  "pause_threshold_dbfs": -38.0,
+  "pause_min_ms": 160,
+  "pause_edge_margin_ms": 20,
+  "keyword_method": "measured pause span + mora-weighted model blended with Gemini (pauses snapped)"
+ },
+ "generated_at": "2026-12-16T17:50:39Z",
+ "total": {
+  "steps": 25,
+  "sentences": 98,
+  "keywords": 135
+ },
+ "steps": [
+  {
+   "id": "qm1-hook",
+   "scene": 1,
+   "is_scene_end": false,
+   "audio_ms": 20480,
+   "pad_ms": 1050,
+   "slot_ms": 21530,
+   "chars": 112,
+   "boundary_mid_ms": [
+    0,
+    4690,
+    10180,
+    15720,
+    20480
+   ],
+   "boundary_pause_indices": [
+    1,
+    4,
+    7
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 4160,
+     "pause_end_ms": 5220,
+     "pause_mid_ms": 4690,
+     "pause_dur_ms": 1060,
+     "gemini_boundary_ms": 4670
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 4,
+     "pause_start_ms": 9780,
+     "pause_end_ms": 10580,
+     "pause_mid_ms": 10180,
+     "pause_dur_ms": 800,
+     "gemini_boundary_ms": 9974
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 7,
+     "pause_start_ms": 15360,
+     "pause_end_ms": 16080,
+     "pause_mid_ms": 15720,
+     "pause_dur_ms": 720,
+     "gemini_boundary_ms": 15407
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "今から、物理学の歴史でいちばん奇妙な実験をお見せします。",
+     "start_ms": 0,
+     "end_ms": 4160,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1932,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 4690,
+     "chars_per_sec_boundary": 5.97,
+     "chars_per_sec_speech": 6.73,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "ふたつの細い隙間が空いた壁に向かって、たった一粒の電子を撃ち込む。",
+     "start_ms": 5220,
+     "end_ms": 9780,
+     "start_p_slot": 0.2425,
+     "end_p_slot": 0.4542,
+     "boundary_start_mid_ms": 4690,
+     "boundary_end_mid_ms": 10180,
+     "chars_per_sec_boundary": 6.01,
+     "chars_per_sec_speech": 7.24,
+     "keywords": [
+      {
+       "text": "ふたつの細い隙間",
+       "sentence_index": 1,
+       "char_offset": 0,
+       "start_ms": 5277,
+       "start_p_slot": 0.2451,
+       "gemini_start_ms": 5333,
+       "mora_est_start_ms": 5220,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "たった一粒の電子",
+       "sentence_index": 1,
+       "char_offset": 19,
+       "start_ms": 7920,
+       "start_p_slot": 0.3679,
+       "gemini_start_ms": 7816,
+       "mora_est_start_ms": 7920,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "常識なら、左か右か、どちらか片方の穴を通るはずです。",
+     "start_ms": 10580,
+     "end_ms": 15360,
+     "start_p_slot": 0.4914,
+     "end_p_slot": 0.7134,
+     "boundary_start_mid_ms": 10180,
+     "boundary_end_mid_ms": 15720,
+     "chars_per_sec_boundary": 4.69,
+     "chars_per_sec_speech": 5.44,
+     "keywords": [
+      {
+       "text": "左か右か",
+       "sentence_index": 2,
+       "char_offset": 5,
+       "start_ms": 11829,
+       "start_p_slot": 0.5494,
+       "gemini_start_ms": 11195,
+       "mora_est_start_ms": 11829,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "ところが自然は、私たちの予想を鮮やかに裏切ります。",
+     "start_ms": 16080,
+     "end_ms": 20480,
+     "start_p_slot": 0.7469,
+     "end_p_slot": 0.9512,
+     "boundary_start_mid_ms": 15720,
+     "boundary_end_mid_ms": 20480,
+     "chars_per_sec_boundary": 5.25,
+     "chars_per_sec_speech": 5.68,
+     "keywords": [
+      {
+       "text": "鮮やかに裏切ります",
+       "sentence_index": 3,
+       "char_offset": 15,
+       "start_ms": 18957,
+       "start_p_slot": 0.8805,
+       "gemini_start_ms": 18173,
+       "mora_est_start_ms": 18957,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "ふたつの細い隙間",
+     "sentence_index": 1,
+     "char_offset": 0,
+     "start_ms": 5277,
+     "start_p_slot": 0.2451,
+     "gemini_start_ms": 5333,
+     "mora_est_start_ms": 5220,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "たった一粒の電子",
+     "sentence_index": 1,
+     "char_offset": 19,
+     "start_ms": 7920,
+     "start_p_slot": 0.3679,
+     "gemini_start_ms": 7816,
+     "mora_est_start_ms": 7920,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "左か右か",
+     "sentence_index": 2,
+     "char_offset": 5,
+     "start_ms": 11829,
+     "start_p_slot": 0.5494,
+     "gemini_start_ms": 11195,
+     "mora_est_start_ms": 11829,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "鮮やかに裏切ります",
+     "sentence_index": 3,
+     "char_offset": 15,
+     "start_ms": 18957,
+     "start_p_slot": 0.8805,
+     "gemini_start_ms": 18173,
+     "mora_est_start_ms": 18957,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm1-marble",
+   "scene": 1,
+   "is_scene_end": false,
+   "audio_ms": 21828,
+   "pad_ms": 1050,
+   "slot_ms": 22878,
+   "chars": 123,
+   "boundary_mid_ms": [
+    0,
+    6370,
+    12050,
+    18160,
+    21828
+   ],
+   "boundary_pause_indices": [
+    2,
+    4,
+    8
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 5940,
+     "pause_end_ms": 6800,
+     "pause_mid_ms": 6370,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 6303
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 4,
+     "pause_start_ms": 11620,
+     "pause_end_ms": 12480,
+     "pause_mid_ms": 12050,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 12117
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 8,
+     "pause_start_ms": 17760,
+     "pause_end_ms": 18560,
+     "pause_mid_ms": 18160,
+     "pause_dur_ms": 800,
+     "gemini_boundary_ms": 18020
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "まずは分かりやすく、ビー玉のような小さな粒を、ふたつの隙間へたくさん撃ってみましょう。",
+     "start_ms": 0,
+     "end_ms": 5940,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.2596,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 6370,
+     "chars_per_sec_boundary": 6.75,
+     "chars_per_sec_speech": 7.24,
+     "keywords": [
+      {
+       "text": "ビー玉",
+       "sentence_index": 0,
+       "char_offset": 10,
+       "start_ms": 1994,
+       "start_p_slot": 0.0872,
+       "gemini_start_ms": 2224,
+       "mora_est_start_ms": 1765,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "粒",
+       "sentence_index": 0,
+       "char_offset": 20,
+       "start_ms": 3058,
+       "start_p_slot": 0.1337,
+       "gemini_start_ms": 4877,
+       "mora_est_start_ms": 3058,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "左の穴を通った粒は左に、右を通った粒は右に当たります。",
+     "start_ms": 6800,
+     "end_ms": 11620,
+     "start_p_slot": 0.2972,
+     "end_p_slot": 0.5079,
+     "boundary_start_mid_ms": 6370,
+     "boundary_end_mid_ms": 12050,
+     "chars_per_sec_boundary": 4.75,
+     "chars_per_sec_speech": 5.6,
+     "keywords": [
+      {
+       "text": "左の穴を通った粒",
+       "sentence_index": 1,
+       "char_offset": 0,
+       "start_ms": 6856,
+       "start_p_slot": 0.2997,
+       "gemini_start_ms": 6911,
+       "mora_est_start_ms": 6800,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "右を通った粒",
+       "sentence_index": 1,
+       "char_offset": 12,
+       "start_ms": 9460,
+       "start_p_slot": 0.4135,
+       "gemini_start_ms": 9304,
+       "mora_est_start_ms": 9460,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "だから奥の壁にできる跡は、隙間の真後ろに、くっきり二本の縦じま。",
+     "start_ms": 12480,
+     "end_ms": 17760,
+     "start_p_slot": 0.5455,
+     "end_p_slot": 0.7763,
+     "boundary_start_mid_ms": 12050,
+     "boundary_end_mid_ms": 18160,
+     "chars_per_sec_boundary": 5.24,
+     "chars_per_sec_speech": 6.06,
+     "keywords": [
+      {
+       "text": "くっきり二本の縦じま",
+       "sentence_index": 2,
+       "char_offset": 21,
+       "start_ms": 16104,
+       "start_p_slot": 0.7039,
+       "gemini_start_ms": 16265,
+       "mora_est_start_ms": 15943,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "これが、私たちの知る「粒」の振る舞いです。",
+     "start_ms": 18560,
+     "end_ms": 21828,
+     "start_p_slot": 0.8113,
+     "end_p_slot": 0.9541,
+     "boundary_start_mid_ms": 18160,
+     "boundary_end_mid_ms": 21828,
+     "chars_per_sec_boundary": 5.73,
+     "chars_per_sec_speech": 6.43,
+     "keywords": []
+    }
+   ],
+   "keywords": [
+    {
+     "text": "ビー玉",
+     "sentence_index": 0,
+     "char_offset": 10,
+     "start_ms": 1994,
+     "start_p_slot": 0.0872,
+     "gemini_start_ms": 2224,
+     "mora_est_start_ms": 1765,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "粒",
+     "sentence_index": 0,
+     "char_offset": 20,
+     "start_ms": 3058,
+     "start_p_slot": 0.1337,
+     "gemini_start_ms": 4877,
+     "mora_est_start_ms": 3058,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "左の穴を通った粒",
+     "sentence_index": 1,
+     "char_offset": 0,
+     "start_ms": 6856,
+     "start_p_slot": 0.2997,
+     "gemini_start_ms": 6911,
+     "mora_est_start_ms": 6800,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "右を通った粒",
+     "sentence_index": 1,
+     "char_offset": 12,
+     "start_ms": 9460,
+     "start_p_slot": 0.4135,
+     "gemini_start_ms": 9304,
+     "mora_est_start_ms": 9460,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "くっきり二本の縦じま",
+     "sentence_index": 2,
+     "char_offset": 21,
+     "start_ms": 16104,
+     "start_p_slot": 0.7039,
+     "gemini_start_ms": 16265,
+     "mora_est_start_ms": 15943,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm1-wave",
+   "scene": 1,
+   "is_scene_end": false,
+   "audio_ms": 24620,
+   "pad_ms": 1050,
+   "slot_ms": 25670,
+   "chars": 141,
+   "boundary_mid_ms": [
+    0,
+    3720,
+    10060,
+    19270,
+    24620
+   ],
+   "boundary_pause_indices": [
+    1,
+    3,
+    7
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 3280,
+     "pause_end_ms": 4160,
+     "pause_mid_ms": 3720,
+     "pause_dur_ms": 880,
+     "gemini_boundary_ms": 3772
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 3,
+     "pause_start_ms": 9620,
+     "pause_end_ms": 10500,
+     "pause_mid_ms": 10060,
+     "pause_dur_ms": 880,
+     "gemini_boundary_ms": 9869
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 7,
+     "pause_start_ms": 18820,
+     "pause_end_ms": 19720,
+     "pause_mid_ms": 19270,
+     "pause_dur_ms": 900,
+     "gemini_boundary_ms": 18960
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "今度は、粒の代わりに「水の波」を当ててみます。",
+     "start_ms": 0,
+     "end_ms": 3280,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1278,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 3720,
+     "chars_per_sec_boundary": 6.18,
+     "chars_per_sec_speech": 7.01,
+     "keywords": [
+      {
+       "text": "水の波",
+       "sentence_index": 0,
+       "char_offset": 11,
+       "start_ms": 1800,
+       "start_p_slot": 0.0701,
+       "gemini_start_ms": 1756,
+       "mora_est_start_ms": 1800,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "波はふたつの隙間を同時にくぐり抜け、向こう側で二つの輪になって広がります。",
+     "start_ms": 4160,
+     "end_ms": 9620,
+     "start_p_slot": 0.1621,
+     "end_p_slot": 0.3748,
+     "boundary_start_mid_ms": 3720,
+     "boundary_end_mid_ms": 10060,
+     "chars_per_sec_boundary": 5.84,
+     "chars_per_sec_speech": 6.78,
+     "keywords": [
+      {
+       "text": "ふたつの隙間を同時に",
+       "sentence_index": 1,
+       "char_offset": 2,
+       "start_ms": 4503,
+       "start_p_slot": 0.1754,
+       "gemini_start_ms": 4530,
+       "mora_est_start_ms": 4476,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "二つの輪",
+       "sentence_index": 1,
+       "char_offset": 23,
+       "start_ms": 7697,
+       "start_p_slot": 0.2998,
+       "gemini_start_ms": 7404,
+       "mora_est_start_ms": 7990,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "すると、波の山と山が重なる場所は高く強め合い、山と谷がぶつかる場所は打ち消し合って平らになります。",
+     "start_ms": 10500,
+     "end_ms": 18820,
+     "start_p_slot": 0.409,
+     "end_p_slot": 0.7332,
+     "boundary_start_mid_ms": 10060,
+     "boundary_end_mid_ms": 19270,
+     "chars_per_sec_boundary": 5.32,
+     "chars_per_sec_speech": 5.89,
+     "keywords": [
+      {
+       "text": "山と山",
+       "sentence_index": 2,
+       "char_offset": 6,
+       "start_ms": 11798,
+       "start_p_slot": 0.4596,
+       "gemini_start_ms": 11755,
+       "mora_est_start_ms": 11841,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "山と谷",
+       "sentence_index": 2,
+       "char_offset": 23,
+       "start_ms": 14668,
+       "start_p_slot": 0.5714,
+       "gemini_start_ms": 15308,
+       "mora_est_start_ms": 14668,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "その結果、奥の壁には、強弱が何度も並ぶ「干渉縞」ができるのです。",
+     "start_ms": 19720,
+     "end_ms": 24620,
+     "start_p_slot": 0.7682,
+     "end_p_slot": 0.9591,
+     "boundary_start_mid_ms": 19270,
+     "boundary_end_mid_ms": 24620,
+     "chars_per_sec_boundary": 5.98,
+     "chars_per_sec_speech": 6.53,
+     "keywords": [
+      {
+       "text": "干渉縞",
+       "sentence_index": 3,
+       "char_offset": 20,
+       "start_ms": 23080,
+       "start_p_slot": 0.8991,
+       "gemini_start_ms": 22952,
+       "mora_est_start_ms": 23208,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "水の波",
+     "sentence_index": 0,
+     "char_offset": 11,
+     "start_ms": 1800,
+     "start_p_slot": 0.0701,
+     "gemini_start_ms": 1756,
+     "mora_est_start_ms": 1800,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "ふたつの隙間を同時に",
+     "sentence_index": 1,
+     "char_offset": 2,
+     "start_ms": 4503,
+     "start_p_slot": 0.1754,
+     "gemini_start_ms": 4530,
+     "mora_est_start_ms": 4476,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "二つの輪",
+     "sentence_index": 1,
+     "char_offset": 23,
+     "start_ms": 7697,
+     "start_p_slot": 0.2998,
+     "gemini_start_ms": 7404,
+     "mora_est_start_ms": 7990,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "山と山",
+     "sentence_index": 2,
+     "char_offset": 6,
+     "start_ms": 11798,
+     "start_p_slot": 0.4596,
+     "gemini_start_ms": 11755,
+     "mora_est_start_ms": 11841,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "山と谷",
+     "sentence_index": 2,
+     "char_offset": 23,
+     "start_ms": 14668,
+     "start_p_slot": 0.5714,
+     "gemini_start_ms": 15308,
+     "mora_est_start_ms": 14668,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "干渉縞",
+     "sentence_index": 3,
+     "char_offset": 20,
+     "start_ms": 23080,
+     "start_p_slot": 0.8991,
+     "gemini_start_ms": 22952,
+     "mora_est_start_ms": 23208,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm1-shock",
+   "scene": 1,
+   "is_scene_end": true,
+   "audio_ms": 18233,
+   "pad_ms": 1750,
+   "slot_ms": 19983,
+   "chars": 116,
+   "boundary_mid_ms": [
+    0,
+    2280,
+    7970,
+    10610,
+    18233
+   ],
+   "boundary_pause_indices": [
+    1,
+    3,
+    4
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 1860,
+     "pause_end_ms": 2700,
+     "pause_mid_ms": 2280,
+     "pause_dur_ms": 840,
+     "gemini_boundary_ms": 1839
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 3,
+     "pause_start_ms": 7520,
+     "pause_end_ms": 8420,
+     "pause_mid_ms": 7970,
+     "pause_dur_ms": 900,
+     "gemini_boundary_ms": 7767
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 4,
+     "pause_start_ms": 10260,
+     "pause_end_ms": 10960,
+     "pause_mid_ms": 10610,
+     "pause_dur_ms": 700,
+     "gemini_boundary_ms": 10643
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "さあ、ここからが本番です。",
+     "start_ms": 0,
+     "end_ms": 1860,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.0931,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 2280,
+     "chars_per_sec_boundary": 5.7,
+     "chars_per_sec_speech": 6.99,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "物質をつくるごくしょうの「粒」であるはずの電子を、この壁に向かって撃ってみます。",
+     "start_ms": 2700,
+     "end_ms": 7520,
+     "start_p_slot": 0.1351,
+     "end_p_slot": 0.3763,
+     "boundary_start_mid_ms": 2280,
+     "boundary_end_mid_ms": 7970,
+     "chars_per_sec_boundary": 7.03,
+     "chars_per_sec_speech": 8.3,
+     "keywords": [
+      {
+       "text": "ごくしょうの",
+       "sentence_index": 1,
+       "char_offset": 6,
+       "start_ms": 3384,
+       "start_p_slot": 0.1693,
+       "gemini_start_ms": 3240,
+       "mora_est_start_ms": 3527,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "にほんの帯になるはずですよね。",
+     "start_ms": 8420,
+     "end_ms": 10260,
+     "start_p_slot": 0.4214,
+     "end_p_slot": 0.5134,
+     "boundary_start_mid_ms": 7970,
+     "boundary_end_mid_ms": 10610,
+     "chars_per_sec_boundary": 5.68,
+     "chars_per_sec_speech": 8.15,
+     "keywords": [
+      {
+       "text": "にほんの帯",
+       "sentence_index": 2,
+       "char_offset": 0,
+       "start_ms": 8420,
+       "start_p_slot": 0.4214,
+       "gemini_start_ms": 8405,
+       "mora_est_start_ms": 8420,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "ところがスクリーンに浮かび上がったのは――なんと、水の波と同じ、何本もの「干渉縞」だったのです。",
+     "start_ms": 10960,
+     "end_ms": 18233,
+     "start_p_slot": 0.5485,
+     "end_p_slot": 0.9124,
+     "boundary_start_mid_ms": 10610,
+     "boundary_end_mid_ms": 18233,
+     "chars_per_sec_boundary": 6.3,
+     "chars_per_sec_speech": 6.6,
+     "keywords": [
+      {
+       "text": "スクリーンに浮かび上がった",
+       "sentence_index": 3,
+       "char_offset": 4,
+       "start_ms": 11503,
+       "start_p_slot": 0.5756,
+       "gemini_start_ms": 11625,
+       "mora_est_start_ms": 11381,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "なんと",
+       "sentence_index": 3,
+       "char_offset": 21,
+       "start_ms": 14900,
+       "start_p_slot": 0.7456,
+       "gemini_start_ms": 14237,
+       "mora_est_start_ms": 14900,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "干渉縞",
+       "sentence_index": 3,
+       "char_offset": 37,
+       "start_ms": 16665,
+       "start_p_slot": 0.8339,
+       "gemini_start_ms": 16371,
+       "mora_est_start_ms": 16959,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "ごくしょうの",
+     "sentence_index": 1,
+     "char_offset": 6,
+     "start_ms": 3384,
+     "start_p_slot": 0.1693,
+     "gemini_start_ms": 3240,
+     "mora_est_start_ms": 3527,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "にほんの帯",
+     "sentence_index": 2,
+     "char_offset": 0,
+     "start_ms": 8420,
+     "start_p_slot": 0.4214,
+     "gemini_start_ms": 8405,
+     "mora_est_start_ms": 8420,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "スクリーンに浮かび上がった",
+     "sentence_index": 3,
+     "char_offset": 4,
+     "start_ms": 11503,
+     "start_p_slot": 0.5756,
+     "gemini_start_ms": 11625,
+     "mora_est_start_ms": 11381,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "なんと",
+     "sentence_index": 3,
+     "char_offset": 21,
+     "start_ms": 14900,
+     "start_p_slot": 0.7456,
+     "gemini_start_ms": 14237,
+     "mora_est_start_ms": 14900,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "干渉縞",
+     "sentence_index": 3,
+     "char_offset": 37,
+     "start_ms": 16665,
+     "start_p_slot": 0.8339,
+     "gemini_start_ms": 16371,
+     "mora_est_start_ms": 16959,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm2-doubt",
+   "scene": 2,
+   "is_scene_end": false,
+   "audio_ms": 16590,
+   "pad_ms": 1050,
+   "slot_ms": 17640,
+   "chars": 114,
+   "boundary_mid_ms": [
+    0,
+    1200,
+    2730,
+    10620,
+    12790,
+    16590
+   ],
+   "boundary_pause_indices": [
+    0,
+    1,
+    6,
+    7
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 0,
+     "pause_start_ms": 880,
+     "pause_end_ms": 1520,
+     "pause_mid_ms": 1200,
+     "pause_dur_ms": 640,
+     "gemini_boundary_ms": 1205
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 1,
+     "pause_start_ms": 2360,
+     "pause_end_ms": 3100,
+     "pause_mid_ms": 2730,
+     "pause_dur_ms": 740,
+     "gemini_boundary_ms": 2610
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 6,
+     "pause_start_ms": 10140,
+     "pause_end_ms": 11100,
+     "pause_mid_ms": 10620,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 10399
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 7,
+     "pause_start_ms": 12400,
+     "pause_end_ms": 13180,
+     "pause_mid_ms": 12790,
+     "pause_dur_ms": 780,
+     "gemini_boundary_ms": 12600
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ちょっと待ってください。",
+     "start_ms": 0,
+     "end_ms": 880,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.0499,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 1200,
+     "chars_per_sec_boundary": 10.0,
+     "chars_per_sec_speech": 13.64,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "こう思いませんか。",
+     "start_ms": 1520,
+     "end_ms": 2360,
+     "start_p_slot": 0.0862,
+     "end_p_slot": 0.1338,
+     "boundary_start_mid_ms": 1200,
+     "boundary_end_mid_ms": 2730,
+     "chars_per_sec_boundary": 5.88,
+     "chars_per_sec_speech": 10.71,
+     "keywords": []
+    },
+    {
+     "index": 2,
+     "text": "「たくさんの電子をいっぺんに撃ったから、水の中で粒どうしがぶつかり合って、波みたいに広がっただけでしょ」と。",
+     "start_ms": 3100,
+     "end_ms": 10140,
+     "start_p_slot": 0.1757,
+     "end_p_slot": 0.5748,
+     "boundary_start_mid_ms": 2730,
+     "boundary_end_mid_ms": 10620,
+     "chars_per_sec_boundary": 6.84,
+     "chars_per_sec_speech": 7.67,
+     "keywords": [
+      {
+       "text": "たくさんの電子をいっぺんに",
+       "sentence_index": 2,
+       "char_offset": 1,
+       "start_ms": 3100,
+       "start_p_slot": 0.1757,
+       "gemini_start_ms": 2988,
+       "mora_est_start_ms": 3109,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "粒どうしがぶつかり合って",
+       "sentence_index": 2,
+       "char_offset": 24,
+       "start_ms": 6103,
+       "start_p_slot": 0.346,
+       "gemini_start_ms": 5916,
+       "mora_est_start_ms": 6291,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "波みたいに広がった",
+       "sentence_index": 2,
+       "char_offset": 37,
+       "start_ms": 7818,
+       "start_p_slot": 0.4432,
+       "gemini_start_ms": 7669,
+       "mora_est_start_ms": 7966,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "とてもまっとうな疑問です。",
+     "start_ms": 11100,
+     "end_ms": 12400,
+     "start_p_slot": 0.6293,
+     "end_p_slot": 0.7029,
+     "boundary_start_mid_ms": 10620,
+     "boundary_end_mid_ms": 12790,
+     "chars_per_sec_boundary": 5.99,
+     "chars_per_sec_speech": 10.0,
+     "keywords": []
+    },
+    {
+     "index": 4,
+     "text": "当時の物理学者たちも、まったく同じことを考えました。",
+     "start_ms": 13180,
+     "end_ms": 16590,
+     "start_p_slot": 0.7472,
+     "end_p_slot": 0.9405,
+     "boundary_start_mid_ms": 12790,
+     "boundary_end_mid_ms": 16590,
+     "chars_per_sec_boundary": 6.84,
+     "chars_per_sec_speech": 7.62,
+     "keywords": [
+      {
+       "text": "当時の物理学者たち",
+       "sentence_index": 4,
+       "char_offset": 0,
+       "start_ms": 13180,
+       "start_p_slot": 0.7472,
+       "gemini_start_ms": 12948,
+       "mora_est_start_ms": 13180,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "たくさんの電子をいっぺんに",
+     "sentence_index": 2,
+     "char_offset": 1,
+     "start_ms": 3100,
+     "start_p_slot": 0.1757,
+     "gemini_start_ms": 2988,
+     "mora_est_start_ms": 3109,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "粒どうしがぶつかり合って",
+     "sentence_index": 2,
+     "char_offset": 24,
+     "start_ms": 6103,
+     "start_p_slot": 0.346,
+     "gemini_start_ms": 5916,
+     "mora_est_start_ms": 6291,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "波みたいに広がった",
+     "sentence_index": 2,
+     "char_offset": 37,
+     "start_ms": 7818,
+     "start_p_slot": 0.4432,
+     "gemini_start_ms": 7669,
+     "mora_est_start_ms": 7966,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "当時の物理学者たち",
+     "sentence_index": 4,
+     "char_offset": 0,
+     "start_ms": 13180,
+     "start_p_slot": 0.7472,
+     "gemini_start_ms": 12948,
+     "mora_est_start_ms": 13180,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm2-single",
+   "scene": 2,
+   "is_scene_end": false,
+   "audio_ms": 25853,
+   "pad_ms": 1050,
+   "slot_ms": 26903,
+   "chars": 148,
+   "boundary_mid_ms": [
+    0,
+    6100,
+    11850,
+    16840,
+    20560,
+    25853
+   ],
+   "boundary_pause_indices": [
+    1,
+    3,
+    6,
+    8
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 5780,
+     "pause_end_ms": 6420,
+     "pause_mid_ms": 6100,
+     "pause_dur_ms": 640,
+     "gemini_boundary_ms": 5842
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 3,
+     "pause_start_ms": 11520,
+     "pause_end_ms": 12180,
+     "pause_mid_ms": 11850,
+     "pause_dur_ms": 660,
+     "gemini_boundary_ms": 11956
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 6,
+     "pause_start_ms": 16440,
+     "pause_end_ms": 17240,
+     "pause_mid_ms": 16840,
+     "pause_dur_ms": 800,
+     "gemini_boundary_ms": 17008
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 8,
+     "pause_start_ms": 20140,
+     "pause_end_ms": 20980,
+     "pause_mid_ms": 20560,
+     "pause_dur_ms": 840,
+     "gemini_boundary_ms": 20619
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "そこで実験装置を極限まで絞り、電子を「一粒ずつ」撃ち出すことにしました。",
+     "start_ms": 0,
+     "end_ms": 5780,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.2148,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 6100,
+     "chars_per_sec_boundary": 5.9,
+     "chars_per_sec_speech": 6.23,
+     "keywords": [
+      {
+       "text": "一粒ずつ",
+       "sentence_index": 0,
+       "char_offset": 19,
+       "start_ms": 3665,
+       "start_p_slot": 0.1362,
+       "gemini_start_ms": 3727,
+       "mora_est_start_ms": 3602,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "最初の一粒が奥のスクリーンに当たって消えてから、ようやく次の一粒を撃つ。",
+     "start_ms": 6420,
+     "end_ms": 11520,
+     "start_p_slot": 0.2386,
+     "end_p_slot": 0.4282,
+     "boundary_start_mid_ms": 6100,
+     "boundary_end_mid_ms": 11850,
+     "chars_per_sec_boundary": 6.26,
+     "chars_per_sec_speech": 7.06,
+     "keywords": [
+      {
+       "text": "最初の一粒",
+       "sentence_index": 1,
+       "char_offset": 0,
+       "start_ms": 6480,
+       "start_p_slot": 0.2409,
+       "gemini_start_ms": 6540,
+       "mora_est_start_ms": 6420,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "次の一粒",
+       "sentence_index": 1,
+       "char_offset": 28,
+       "start_ms": 10122,
+       "start_p_slot": 0.3762,
+       "gemini_start_ms": 9921,
+       "mora_est_start_ms": 10323,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "これなら、途中で他の電子とぶつかり合うことは絶対にありません。",
+     "start_ms": 12180,
+     "end_ms": 16440,
+     "start_p_slot": 0.4527,
+     "end_p_slot": 0.6111,
+     "boundary_start_mid_ms": 11850,
+     "boundary_end_mid_ms": 16840,
+     "chars_per_sec_boundary": 6.21,
+     "chars_per_sec_speech": 7.28,
+     "keywords": [
+      {
+       "text": "絶対にありません",
+       "sentence_index": 2,
+       "char_offset": 22,
+       "start_ms": 15108,
+       "start_p_slot": 0.5616,
+       "gemini_start_ms": 14968,
+       "mora_est_start_ms": 15247,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "さて、ひとつぶめはどう映るでしょう。",
+     "start_ms": 17240,
+     "end_ms": 20140,
+     "start_p_slot": 0.6408,
+     "end_p_slot": 0.7486,
+     "boundary_start_mid_ms": 16840,
+     "boundary_end_mid_ms": 20560,
+     "chars_per_sec_boundary": 4.84,
+     "chars_per_sec_speech": 6.21,
+     "keywords": [
+      {
+       "text": "ひとつぶめ",
+       "sentence_index": 3,
+       "char_offset": 3,
+       "start_ms": 18320,
+       "start_p_slot": 0.681,
+       "gemini_start_ms": 18230,
+       "mora_est_start_ms": 18320,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "スクリーンには、ぽつんと小さな「点」がひとつ光ります。",
+     "start_ms": 20980,
+     "end_ms": 25853,
+     "start_p_slot": 0.7798,
+     "end_p_slot": 0.961,
+     "boundary_start_mid_ms": 20560,
+     "boundary_end_mid_ms": 25853,
+     "chars_per_sec_boundary": 5.1,
+     "chars_per_sec_speech": 5.54,
+     "keywords": [
+      {
+       "text": "小さな『点』",
+       "sentence_index": 4,
+       "char_offset": 12,
+       "start_ms": 23740,
+       "start_p_slot": 0.8824,
+       "gemini_start_ms": 22958,
+       "mora_est_start_ms": 23740,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "一粒ずつ",
+     "sentence_index": 0,
+     "char_offset": 19,
+     "start_ms": 3665,
+     "start_p_slot": 0.1362,
+     "gemini_start_ms": 3727,
+     "mora_est_start_ms": 3602,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "最初の一粒",
+     "sentence_index": 1,
+     "char_offset": 0,
+     "start_ms": 6480,
+     "start_p_slot": 0.2409,
+     "gemini_start_ms": 6540,
+     "mora_est_start_ms": 6420,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "次の一粒",
+     "sentence_index": 1,
+     "char_offset": 28,
+     "start_ms": 10122,
+     "start_p_slot": 0.3762,
+     "gemini_start_ms": 9921,
+     "mora_est_start_ms": 10323,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "絶対にありません",
+     "sentence_index": 2,
+     "char_offset": 22,
+     "start_ms": 15108,
+     "start_p_slot": 0.5616,
+     "gemini_start_ms": 14968,
+     "mora_est_start_ms": 15247,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ひとつぶめ",
+     "sentence_index": 3,
+     "char_offset": 3,
+     "start_ms": 18320,
+     "start_p_slot": 0.681,
+     "gemini_start_ms": 18230,
+     "mora_est_start_ms": 18320,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "小さな『点』",
+     "sentence_index": 4,
+     "char_offset": 12,
+     "start_ms": 23740,
+     "start_p_slot": 0.8824,
+     "gemini_start_ms": 22958,
+     "mora_est_start_ms": 23740,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm2-accum",
+   "scene": 2,
+   "is_scene_end": false,
+   "audio_ms": 21450,
+   "pad_ms": 1050,
+   "slot_ms": 22500,
+   "chars": 125,
+   "boundary_mid_ms": [
+    0,
+    4170,
+    9990,
+    11690,
+    21450
+   ],
+   "boundary_pause_indices": [
+    1,
+    5,
+    6
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 3840,
+     "pause_end_ms": 4500,
+     "pause_mid_ms": 4170,
+     "pause_dur_ms": 660,
+     "gemini_boundary_ms": 3845
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 5,
+     "pause_start_ms": 9720,
+     "pause_end_ms": 10260,
+     "pause_mid_ms": 9990,
+     "pause_dur_ms": 540,
+     "gemini_boundary_ms": 9656
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 6,
+     "pause_start_ms": 11260,
+     "pause_end_ms": 12120,
+     "pause_mid_ms": 11690,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 11591
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "最初は、まるでデタラメな場所に散らばっているように見えます。",
+     "start_ms": 0,
+     "end_ms": 3840,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1707,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 4170,
+     "chars_per_sec_boundary": 7.19,
+     "chars_per_sec_speech": 7.81,
+     "keywords": [
+      {
+       "text": "デタラメな場所",
+       "sentence_index": 0,
+       "char_offset": 7,
+       "start_ms": 1438,
+       "start_p_slot": 0.0639,
+       "gemini_start_ms": 1496,
+       "mora_est_start_ms": 1379,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "百粒、千粒、一万粒と、ひたすら一粒ずつ撃ち続けます。",
+     "start_ms": 4500,
+     "end_ms": 9720,
+     "start_p_slot": 0.2,
+     "end_p_slot": 0.432,
+     "boundary_start_mid_ms": 4170,
+     "boundary_end_mid_ms": 9990,
+     "chars_per_sec_boundary": 4.47,
+     "chars_per_sec_speech": 4.98,
+     "keywords": [
+      {
+       "text": "百粒",
+       "sentence_index": 1,
+       "char_offset": 0,
+       "start_ms": 4500,
+       "start_p_slot": 0.2,
+       "gemini_start_ms": 4279,
+       "mora_est_start_ms": 4500,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "千粒",
+       "sentence_index": 1,
+       "char_offset": 3,
+       "start_ms": 5079,
+       "start_p_slot": 0.2257,
+       "gemini_start_ms": 5127,
+       "mora_est_start_ms": 5030,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "一万粒",
+       "sentence_index": 1,
+       "char_offset": 6,
+       "start_ms": 5998,
+       "start_p_slot": 0.2666,
+       "gemini_start_ms": 6115,
+       "mora_est_start_ms": 5881,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "するとどうでしょう。",
+     "start_ms": 10260,
+     "end_ms": 11260,
+     "start_p_slot": 0.456,
+     "end_p_slot": 0.5004,
+     "boundary_start_mid_ms": 9990,
+     "boundary_end_mid_ms": 11690,
+     "chars_per_sec_boundary": 5.88,
+     "chars_per_sec_speech": 10.0,
+     "keywords": []
+    },
+    {
+     "index": 3,
+     "text": "バラバラに見えた無数の点が、少しずつ濃い列と薄い列に分かれ――やがて、あの見事な「干渉縞」が浮かび上がってくるのです。",
+     "start_ms": 12120,
+     "end_ms": 21450,
+     "start_p_slot": 0.5387,
+     "end_p_slot": 0.9533,
+     "boundary_start_mid_ms": 11690,
+     "boundary_end_mid_ms": 21450,
+     "chars_per_sec_boundary": 6.05,
+     "chars_per_sec_speech": 6.32,
+     "keywords": [
+      {
+       "text": "濃い列と薄い列",
+       "sentence_index": 3,
+       "char_offset": 18,
+       "start_ms": 14804,
+       "start_p_slot": 0.658,
+       "gemini_start_ms": 14733,
+       "mora_est_start_ms": 14876,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "干渉縞",
+       "sentence_index": 3,
+       "char_offset": 41,
+       "start_ms": 19306,
+       "start_p_slot": 0.858,
+       "gemini_start_ms": 18683,
+       "mora_est_start_ms": 19306,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "デタラメな場所",
+     "sentence_index": 0,
+     "char_offset": 7,
+     "start_ms": 1438,
+     "start_p_slot": 0.0639,
+     "gemini_start_ms": 1496,
+     "mora_est_start_ms": 1379,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "百粒",
+     "sentence_index": 1,
+     "char_offset": 0,
+     "start_ms": 4500,
+     "start_p_slot": 0.2,
+     "gemini_start_ms": 4279,
+     "mora_est_start_ms": 4500,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "千粒",
+     "sentence_index": 1,
+     "char_offset": 3,
+     "start_ms": 5079,
+     "start_p_slot": 0.2257,
+     "gemini_start_ms": 5127,
+     "mora_est_start_ms": 5030,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "一万粒",
+     "sentence_index": 1,
+     "char_offset": 6,
+     "start_ms": 5998,
+     "start_p_slot": 0.2666,
+     "gemini_start_ms": 6115,
+     "mora_est_start_ms": 5881,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "濃い列と薄い列",
+     "sentence_index": 3,
+     "char_offset": 18,
+     "start_ms": 14804,
+     "start_p_slot": 0.658,
+     "gemini_start_ms": 14733,
+     "mora_est_start_ms": 14876,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "干渉縞",
+     "sentence_index": 3,
+     "char_offset": 41,
+     "start_ms": 19306,
+     "start_p_slot": 0.858,
+     "gemini_start_ms": 18683,
+     "mora_est_start_ms": 19306,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm2-paradox",
+   "scene": 2,
+   "is_scene_end": true,
+   "audio_ms": 16554,
+   "pad_ms": 1750,
+   "slot_ms": 18304,
+   "chars": 99,
+   "boundary_mid_ms": [
+    0,
+    3310,
+    16554
+   ],
+   "boundary_pause_indices": [
+    1
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 2880,
+     "pause_end_ms": 3740,
+     "pause_mid_ms": 3310,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 3055
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ぶつかる相手は、どこにもいなかったはずです。",
+     "start_ms": 0,
+     "end_ms": 2880,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1573,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 3310,
+     "chars_per_sec_boundary": 6.65,
+     "chars_per_sec_speech": 7.64,
+     "keywords": [
+      {
+       "text": "ぶつかる相手",
+       "sentence_index": 0,
+       "char_offset": 0,
+       "start_ms": 40,
+       "start_p_slot": 0.0022,
+       "gemini_start_ms": 80,
+       "mora_est_start_ms": 0,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "それでも干渉縞ができたということは――たった一粒の電子が、左の穴と右の穴の両方を同時に通り抜け、自分自身と波のように重なり合ったとしか考えられないのです。",
+     "start_ms": 3740,
+     "end_ms": 16554,
+     "start_p_slot": 0.2043,
+     "end_p_slot": 0.9044,
+     "boundary_start_mid_ms": 3310,
+     "boundary_end_mid_ms": 16554,
+     "chars_per_sec_boundary": 5.81,
+     "chars_per_sec_speech": 6.01,
+     "keywords": [
+      {
+       "text": "たった一粒の電子",
+       "sentence_index": 1,
+       "char_offset": 19,
+       "start_ms": 6810,
+       "start_p_slot": 0.3721,
+       "gemini_start_ms": 6718,
+       "mora_est_start_ms": 6902,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "左の穴と右の穴の両方を同時に",
+       "sentence_index": 1,
+       "char_offset": 29,
+       "start_ms": 8741,
+       "start_p_slot": 0.4775,
+       "gemini_start_ms": 8492,
+       "mora_est_start_ms": 8989,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "自分自身と波のように",
+       "sentence_index": 1,
+       "char_offset": 48,
+       "start_ms": 12720,
+       "start_p_slot": 0.6949,
+       "gemini_start_ms": 12549,
+       "mora_est_start_ms": 12720,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "ぶつかる相手",
+     "sentence_index": 0,
+     "char_offset": 0,
+     "start_ms": 40,
+     "start_p_slot": 0.0022,
+     "gemini_start_ms": 80,
+     "mora_est_start_ms": 0,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "たった一粒の電子",
+     "sentence_index": 1,
+     "char_offset": 19,
+     "start_ms": 6810,
+     "start_p_slot": 0.3721,
+     "gemini_start_ms": 6718,
+     "mora_est_start_ms": 6902,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "左の穴と右の穴の両方を同時に",
+     "sentence_index": 1,
+     "char_offset": 29,
+     "start_ms": 8741,
+     "start_p_slot": 0.4775,
+     "gemini_start_ms": 8492,
+     "mora_est_start_ms": 8989,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "自分自身と波のように",
+     "sentence_index": 1,
+     "char_offset": 48,
+     "start_ms": 12720,
+     "start_p_slot": 0.6949,
+     "gemini_start_ms": 12549,
+     "mora_est_start_ms": 12720,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "qm3-watch",
+   "scene": 3,
+   "is_scene_end": false,
+   "audio_ms": 18080,
+   "pad_ms": 1050,
+   "slot_ms": 19130,
+   "chars": 115,
+   "boundary_mid_ms": [
+    0,
+    3670,
+    11480,
+    16200,
+    18080
+   ],
+   "boundary_pause_indices": [
+    1,
+    4,
+    6
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 3340,
+     "pause_end_ms": 4000,
+     "pause_mid_ms": 3670,
+     "pause_dur_ms": 660,
+     "gemini_boundary_ms": 3692
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 4,
+     "pause_start_ms": 10980,
+     "pause_end_ms": 11980,
+     "pause_mid_ms": 11480,
+     "pause_dur_ms": 1000,
+     "gemini_boundary_ms": 11559
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 6,
+     "pause_start_ms": 15820,
+     "pause_end_ms": 16580,
+     "pause_mid_ms": 16200,
+     "pause_dur_ms": 760,
+     "gemini_boundary_ms": 15959
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "そんな不思議な話、黙って信じられませんよね。",
+     "start_ms": 0,
+     "end_ms": 3340,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1746,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 3670,
+     "chars_per_sec_boundary": 5.99,
+     "chars_per_sec_speech": 6.59,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "「だったら、隙間のすぐ横に小さなセンサーを置いて、電子が本当にどっちを通ったか見張ればいいじゃないか」。",
+     "start_ms": 4000,
+     "end_ms": 10980,
+     "start_p_slot": 0.2091,
+     "end_p_slot": 0.574,
+     "boundary_start_mid_ms": 3670,
+     "boundary_end_mid_ms": 11480,
+     "chars_per_sec_boundary": 6.66,
+     "chars_per_sec_speech": 7.45,
+     "keywords": [
+      {
+       "text": "小さなセンサー",
+       "sentence_index": 1,
+       "char_offset": 13,
+       "start_ms": 5969,
+       "start_p_slot": 0.312,
+       "gemini_start_ms": 6098,
+       "mora_est_start_ms": 5839,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "どっちを通ったか見張れば",
+       "sentence_index": 1,
+       "char_offset": 31,
+       "start_ms": 8571,
+       "start_p_slot": 0.4481,
+       "gemini_start_ms": 8301,
+       "mora_est_start_ms": 8842,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "物理学者たちも、さっそく穴の横に観測器を取り付けました。",
+     "start_ms": 11980,
+     "end_ms": 15820,
+     "start_p_slot": 0.6262,
+     "end_p_slot": 0.827,
+     "boundary_start_mid_ms": 11480,
+     "boundary_end_mid_ms": 16200,
+     "chars_per_sec_boundary": 5.93,
+     "chars_per_sec_speech": 7.29,
+     "keywords": [
+      {
+       "text": "観測器を取り付けました",
+       "sentence_index": 2,
+       "char_offset": 16,
+       "start_ms": 14116,
+       "start_p_slot": 0.7379,
+       "gemini_start_ms": 13931,
+       "mora_est_start_ms": 14302,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "これで決着がつくはずです。",
+     "start_ms": 16580,
+     "end_ms": 18080,
+     "start_p_slot": 0.8667,
+     "end_p_slot": 0.9451,
+     "boundary_start_mid_ms": 16200,
+     "boundary_end_mid_ms": 18080,
+     "chars_per_sec_boundary": 6.91,
+     "chars_per_sec_speech": 8.67,
+     "keywords": [
+      {
+       "text": "決着がつく",
+       "sentence_index": 3,
+       "char_offset": 3,
+       "start_ms": 16782,
+       "start_p_slot": 0.8772,
+       "gemini_start_ms": 16671,
+       "mora_est_start_ms": 16892,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "小さなセンサー",
+     "sentence_index": 1,
+     "char_offset": 13,
+     "start_ms": 5969,
+     "start_p_slot": 0.312,
+     "gemini_start_ms": 6098,
+     "mora_est_start_ms": 5839,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "どっちを通ったか見張れば",
+     "sentence_index": 1,
+     "char_offset": 31,
+     "start_ms": 8571,
+     "start_p_slot": 0.4481,
+     "gemini_start_ms": 8301,
+     "mora_est_start_ms": 8842,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "観測器を取り付けました",
+     "sentence_index": 2,
+     "char_offset": 16,
+     "start_ms": 14116,
+     "start_p_slot": 0.7379,
+     "gemini_start_ms": 13931,
+     "mora_est_start_ms": 14302,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "決着がつく",
+     "sentence_index": 3,
+     "char_offset": 3,
+     "start_ms": 16782,
+     "start_p_slot": 0.8772,
+     "gemini_start_ms": 16671,
+     "mora_est_start_ms": 16892,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm3-collapse",
+   "scene": 3,
+   "is_scene_end": false,
+   "audio_ms": 27175,
+   "pad_ms": 1050,
+   "slot_ms": 28225,
+   "chars": 155,
+   "boundary_mid_ms": [
+    0,
+    3680,
+    12000,
+    14510,
+    18850,
+    27175
+   ],
+   "boundary_pause_indices": [
+    1,
+    6,
+    7,
+    10
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 3180,
+     "pause_end_ms": 4180,
+     "pause_mid_ms": 3680,
+     "pause_dur_ms": 1000,
+     "gemini_boundary_ms": 3566
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 6,
+     "pause_start_ms": 11580,
+     "pause_end_ms": 12420,
+     "pause_mid_ms": 12000,
+     "pause_dur_ms": 840,
+     "gemini_boundary_ms": 11792
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 7,
+     "pause_start_ms": 14100,
+     "pause_end_ms": 14920,
+     "pause_mid_ms": 14510,
+     "pause_dur_ms": 820,
+     "gemini_boundary_ms": 14810
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 10,
+     "pause_start_ms": 18540,
+     "pause_end_ms": 19160,
+     "pause_mid_ms": 18850,
+     "pause_dur_ms": 620,
+     "gemini_boundary_ms": 18830
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "スイッチを入れて、再び一粒ずつ撃ってみます。",
+     "start_ms": 0,
+     "end_ms": 3180,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1127,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 3680,
+     "chars_per_sec_boundary": 5.98,
+     "chars_per_sec_speech": 6.92,
+     "keywords": [
+      {
+       "text": "一粒ずつ撃って",
+       "sentence_index": 0,
+       "char_offset": 11,
+       "start_ms": 1587,
+       "start_p_slot": 0.0562,
+       "gemini_start_ms": 1407,
+       "mora_est_start_ms": 1767,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "するとセンサーは、「いま左を通った」「次は右」と、はっきりどちらか片方だけを捉えます。",
+     "start_ms": 4180,
+     "end_ms": 11580,
+     "start_p_slot": 0.1481,
+     "end_p_slot": 0.4103,
+     "boundary_start_mid_ms": 3680,
+     "boundary_end_mid_ms": 12000,
+     "chars_per_sec_boundary": 5.17,
+     "chars_per_sec_speech": 5.81,
+     "keywords": [
+      {
+       "text": "いま左を通った",
+       "sentence_index": 1,
+       "char_offset": 10,
+       "start_ms": 5900,
+       "start_p_slot": 0.209,
+       "gemini_start_ms": 5736,
+       "mora_est_start_ms": 5900,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "次は右",
+       "sentence_index": 1,
+       "char_offset": 19,
+       "start_ms": 6907,
+       "start_p_slot": 0.2447,
+       "gemini_start_ms": 7532,
+       "mora_est_start_ms": 6907,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "やはり半分に割れたりしていない。",
+     "start_ms": 12420,
+     "end_ms": 14100,
+     "start_p_slot": 0.44,
+     "end_p_slot": 0.4996,
+     "boundary_start_mid_ms": 12000,
+     "boundary_end_mid_ms": 14510,
+     "chars_per_sec_boundary": 6.37,
+     "chars_per_sec_speech": 9.52,
+     "keywords": [
+      {
+       "text": "半分に割れたりしていない",
+       "sentence_index": 2,
+       "char_offset": 3,
+       "start_ms": 12616,
+       "start_p_slot": 0.447,
+       "gemini_start_ms": 12540,
+       "mora_est_start_ms": 12692,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "……ところが、奥のスクリーンを見て息をのみます。",
+     "start_ms": 14920,
+     "end_ms": 18540,
+     "start_p_slot": 0.5286,
+     "end_p_slot": 0.6569,
+     "boundary_start_mid_ms": 14510,
+     "boundary_end_mid_ms": 18850,
+     "chars_per_sec_boundary": 5.53,
+     "chars_per_sec_speech": 6.63,
+     "keywords": []
+    },
+    {
+     "index": 4,
+     "text": "さっきまで鮮やかに出ていた干渉縞がきれいに消え、ビー玉と同じ、ただの二本の帯に戻ってしまったのです。",
+     "start_ms": 19160,
+     "end_ms": 27175,
+     "start_p_slot": 0.6788,
+     "end_p_slot": 0.9628,
+     "boundary_start_mid_ms": 18850,
+     "boundary_end_mid_ms": 27175,
+     "chars_per_sec_boundary": 6.01,
+     "chars_per_sec_speech": 6.24,
+     "keywords": [
+      {
+       "text": "干渉縞がきれいに消え",
+       "sentence_index": 4,
+       "char_offset": 13,
+       "start_ms": 20507,
+       "start_p_slot": 0.7266,
+       "gemini_start_ms": 20262,
+       "mora_est_start_ms": 20753,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "ただの二本の帯",
+       "sentence_index": 4,
+       "char_offset": 31,
+       "start_ms": 24800,
+       "start_p_slot": 0.8787,
+       "gemini_start_ms": 23883,
+       "mora_est_start_ms": 24800,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "一粒ずつ撃って",
+     "sentence_index": 0,
+     "char_offset": 11,
+     "start_ms": 1587,
+     "start_p_slot": 0.0562,
+     "gemini_start_ms": 1407,
+     "mora_est_start_ms": 1767,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "いま左を通った",
+     "sentence_index": 1,
+     "char_offset": 10,
+     "start_ms": 5900,
+     "start_p_slot": 0.209,
+     "gemini_start_ms": 5736,
+     "mora_est_start_ms": 5900,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "次は右",
+     "sentence_index": 1,
+     "char_offset": 19,
+     "start_ms": 6907,
+     "start_p_slot": 0.2447,
+     "gemini_start_ms": 7532,
+     "mora_est_start_ms": 6907,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "半分に割れたりしていない",
+     "sentence_index": 2,
+     "char_offset": 3,
+     "start_ms": 12616,
+     "start_p_slot": 0.447,
+     "gemini_start_ms": 12540,
+     "mora_est_start_ms": 12692,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "干渉縞がきれいに消え",
+     "sentence_index": 4,
+     "char_offset": 13,
+     "start_ms": 20507,
+     "start_p_slot": 0.7266,
+     "gemini_start_ms": 20262,
+     "mora_est_start_ms": 20753,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ただの二本の帯",
+     "sentence_index": 4,
+     "char_offset": 31,
+     "start_ms": 24800,
+     "start_p_slot": 0.8787,
+     "gemini_start_ms": 23883,
+     "mora_est_start_ms": 24800,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "qm3-play",
+   "scene": 3,
+   "is_scene_end": false,
+   "audio_ms": 16331,
+   "pad_ms": 360,
+   "slot_ms": 16691,
+   "chars": 100,
+   "boundary_mid_ms": [
+    0,
+    2510,
+    10820,
+    16331
+   ],
+   "boundary_pause_indices": [
+    0,
+    4
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 0,
+     "pause_start_ms": 2080,
+     "pause_end_ms": 2940,
+     "pause_mid_ms": 2510,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 2555
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 4,
+     "pause_start_ms": 10160,
+     "pause_end_ms": 11480,
+     "pause_mid_ms": 10820,
+     "pause_dur_ms": 1320,
+     "gemini_boundary_ms": 10750
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "あなた自身の手で確かめてみましょう。",
+     "start_ms": 0,
+     "end_ms": 2080,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1246,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 2510,
+     "chars_per_sec_boundary": 7.17,
+     "chars_per_sec_speech": 8.65,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "下のボタンで「観測器」のオンとオフを切り替え、電子を一粒ずつ、あるいは連続で撃ってみてください。",
+     "start_ms": 2940,
+     "end_ms": 10160,
+     "start_p_slot": 0.1761,
+     "end_p_slot": 0.6087,
+     "boundary_start_mid_ms": 2510,
+     "boundary_end_mid_ms": 10820,
+     "chars_per_sec_boundary": 5.78,
+     "chars_per_sec_speech": 6.65,
+     "keywords": [
+      {
+       "text": "観測器",
+       "sentence_index": 1,
+       "char_offset": 7,
+       "start_ms": 3964,
+       "start_p_slot": 0.2375,
+       "gemini_start_ms": 4264,
+       "mora_est_start_ms": 3665,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "オンとオフ",
+       "sentence_index": 1,
+       "char_offset": 12,
+       "start_ms": 5055,
+       "start_p_slot": 0.3029,
+       "gemini_start_ms": 5240,
+       "mora_est_start_ms": 4870,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "一粒ずつ",
+       "sentence_index": 1,
+       "char_offset": 26,
+       "start_ms": 7148,
+       "start_p_slot": 0.4283,
+       "gemini_start_ms": 7044,
+       "mora_est_start_ms": 7252,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "連続で撃って",
+       "sentence_index": 1,
+       "char_offset": 35,
+       "start_ms": 8544,
+       "start_p_slot": 0.5119,
+       "gemini_start_ms": 8438,
+       "mora_est_start_ms": 8650,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "見た瞬間と見ていない瞬間で、スクリーンの模様がどう変わるでしょうか。",
+     "start_ms": 11480,
+     "end_ms": 16331,
+     "start_p_slot": 0.6878,
+     "end_p_slot": 0.9784,
+     "boundary_start_mid_ms": 10820,
+     "boundary_end_mid_ms": 16331,
+     "chars_per_sec_boundary": 6.17,
+     "chars_per_sec_speech": 7.01,
+     "keywords": [
+      {
+       "text": "スクリーンの模様",
+       "sentence_index": 2,
+       "char_offset": 14,
+       "start_ms": 13960,
+       "start_p_slot": 0.8364,
+       "gemini_start_ms": 14137,
+       "mora_est_start_ms": 13960,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "観測器",
+     "sentence_index": 1,
+     "char_offset": 7,
+     "start_ms": 3964,
+     "start_p_slot": 0.2375,
+     "gemini_start_ms": 4264,
+     "mora_est_start_ms": 3665,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "オンとオフ",
+     "sentence_index": 1,
+     "char_offset": 12,
+     "start_ms": 5055,
+     "start_p_slot": 0.3029,
+     "gemini_start_ms": 5240,
+     "mora_est_start_ms": 4870,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "一粒ずつ",
+     "sentence_index": 1,
+     "char_offset": 26,
+     "start_ms": 7148,
+     "start_p_slot": 0.4283,
+     "gemini_start_ms": 7044,
+     "mora_est_start_ms": 7252,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "連続で撃って",
+     "sentence_index": 1,
+     "char_offset": 35,
+     "start_ms": 8544,
+     "start_p_slot": 0.5119,
+     "gemini_start_ms": 8438,
+     "mora_est_start_ms": 8650,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "スクリーンの模様",
+     "sentence_index": 2,
+     "char_offset": 14,
+     "start_ms": 13960,
+     "start_p_slot": 0.8364,
+     "gemini_start_ms": 14137,
+     "mora_est_start_ms": 13960,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "qm3-meaning",
+   "scene": 3,
+   "is_scene_end": true,
+   "audio_ms": 13610,
+   "pad_ms": 1750,
+   "slot_ms": 15360,
+   "chars": 82,
+   "boundary_mid_ms": [
+    0,
+    2420,
+    5570,
+    10380,
+    13610
+   ],
+   "boundary_pause_indices": [
+    1,
+    3,
+    5
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 2120,
+     "pause_end_ms": 2720,
+     "pause_mid_ms": 2420,
+     "pause_dur_ms": 600,
+     "gemini_boundary_ms": 2577
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 3,
+     "pause_start_ms": 5020,
+     "pause_end_ms": 6120,
+     "pause_mid_ms": 5570,
+     "pause_dur_ms": 1100,
+     "gemini_boundary_ms": 5646
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 5,
+     "pause_start_ms": 10000,
+     "pause_end_ms": 10760,
+     "pause_mid_ms": 10380,
+     "pause_dur_ms": 760,
+     "gemini_boundary_ms": 10153
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "センサーを切れば、波の縞模様。",
+     "start_ms": 0,
+     "end_ms": 2120,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.138,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 2420,
+     "chars_per_sec_boundary": 6.2,
+     "chars_per_sec_speech": 7.08,
+     "keywords": [
+      {
+       "text": "波の縞模様",
+       "sentence_index": 0,
+       "char_offset": 9,
+       "start_ms": 1140,
+       "start_p_slot": 0.0742,
+       "gemini_start_ms": 1164,
+       "mora_est_start_ms": 1140,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "センサーをつければ、粒の二本線。",
+     "start_ms": 2720,
+     "end_ms": 5020,
+     "start_p_slot": 0.1771,
+     "end_p_slot": 0.3268,
+     "boundary_start_mid_ms": 2420,
+     "boundary_end_mid_ms": 5570,
+     "chars_per_sec_boundary": 5.08,
+     "chars_per_sec_speech": 6.96,
+     "keywords": [
+      {
+       "text": "粒の二本線",
+       "sentence_index": 1,
+       "char_offset": 10,
+       "start_ms": 4020,
+       "start_p_slot": 0.2617,
+       "gemini_start_ms": 3940,
+       "mora_est_start_ms": 4020,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "まるで電子が「見られているかどうか」を知っているかのようです。",
+     "start_ms": 6120,
+     "end_ms": 10000,
+     "start_p_slot": 0.3984,
+     "end_p_slot": 0.651,
+     "boundary_start_mid_ms": 5570,
+     "boundary_end_mid_ms": 10380,
+     "chars_per_sec_boundary": 6.44,
+     "chars_per_sec_speech": 7.99,
+     "keywords": [
+      {
+       "text": "見られているかどうか",
+       "sentence_index": 2,
+       "char_offset": 7,
+       "start_ms": 7044,
+       "start_p_slot": 0.4586,
+       "gemini_start_ms": 7084,
+       "mora_est_start_ms": 7004,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "いったい、電子の正体は何なのでしょうか。",
+     "start_ms": 10760,
+     "end_ms": 13610,
+     "start_p_slot": 0.7005,
+     "end_p_slot": 0.8861,
+     "boundary_start_mid_ms": 10380,
+     "boundary_end_mid_ms": 13610,
+     "chars_per_sec_boundary": 6.19,
+     "chars_per_sec_speech": 7.02,
+     "keywords": [
+      {
+       "text": "電子の正体",
+       "sentence_index": 3,
+       "char_offset": 5,
+       "start_ms": 11679,
+       "start_p_slot": 0.7604,
+       "gemini_start_ms": 11660,
+       "mora_est_start_ms": 11698,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "波の縞模様",
+     "sentence_index": 0,
+     "char_offset": 9,
+     "start_ms": 1140,
+     "start_p_slot": 0.0742,
+     "gemini_start_ms": 1164,
+     "mora_est_start_ms": 1140,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "粒の二本線",
+     "sentence_index": 1,
+     "char_offset": 10,
+     "start_ms": 4020,
+     "start_p_slot": 0.2617,
+     "gemini_start_ms": 3940,
+     "mora_est_start_ms": 4020,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "見られているかどうか",
+     "sentence_index": 2,
+     "char_offset": 7,
+     "start_ms": 7044,
+     "start_p_slot": 0.4586,
+     "gemini_start_ms": 7084,
+     "mora_est_start_ms": 7004,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "電子の正体",
+     "sentence_index": 3,
+     "char_offset": 5,
+     "start_ms": 11679,
+     "start_p_slot": 0.7604,
+     "gemini_start_ms": 11660,
+     "mora_est_start_ms": 11698,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "qm4-prob",
+   "scene": 4,
+   "is_scene_end": false,
+   "audio_ms": 20800,
+   "pad_ms": 1050,
+   "slot_ms": 21850,
+   "chars": 126,
+   "boundary_mid_ms": [
+    0,
+    5780,
+    12090,
+    20800
+   ],
+   "boundary_pause_indices": [
+    2,
+    6
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 5160,
+     "pause_end_ms": 6400,
+     "pause_mid_ms": 5780,
+     "pause_dur_ms": 1240,
+     "gemini_boundary_ms": 5490
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 6,
+     "pause_start_ms": 11540,
+     "pause_end_ms": 12640,
+     "pause_mid_ms": 12090,
+     "pause_dur_ms": 1100,
+     "gemini_boundary_ms": 11858
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ここで物理学は、私たちの常識を丸ごと書き換える答えにたどり着きました。",
+     "start_ms": 0,
+     "end_ms": 5160,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.2362,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 5780,
+     "chars_per_sec_boundary": 6.06,
+     "chars_per_sec_speech": 6.78,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "見ていないあいだ、電子は小さな玉としてどこか一点にあるのではありません。",
+     "start_ms": 6400,
+     "end_ms": 11540,
+     "start_p_slot": 0.2929,
+     "end_p_slot": 0.5281,
+     "boundary_start_mid_ms": 5780,
+     "boundary_end_mid_ms": 12090,
+     "chars_per_sec_boundary": 5.71,
+     "chars_per_sec_speech": 7.0,
+     "keywords": [
+      {
+       "text": "小さな玉",
+       "sentence_index": 1,
+       "char_offset": 12,
+       "start_ms": 8377,
+       "start_p_slot": 0.3834,
+       "gemini_start_ms": 7709,
+       "mora_est_start_ms": 8377,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "「次に測ったとき、どの場所に見つかりやすいか」を運ぶ、目に見えない「確率の波」として空間に広がっているのです。",
+     "start_ms": 12640,
+     "end_ms": 20800,
+     "start_p_slot": 0.5785,
+     "end_p_slot": 0.9519,
+     "boundary_start_mid_ms": 12090,
+     "boundary_end_mid_ms": 20800,
+     "chars_per_sec_boundary": 6.31,
+     "chars_per_sec_speech": 6.74,
+     "keywords": [
+      {
+       "text": "どの場所に見つかりやすいか",
+       "sentence_index": 2,
+       "char_offset": 9,
+       "start_ms": 13582,
+       "start_p_slot": 0.6216,
+       "gemini_start_ms": 13544,
+       "mora_est_start_ms": 13620,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "確率の波",
+       "sentence_index": 2,
+       "char_offset": 34,
+       "start_ms": 17677,
+       "start_p_slot": 0.809,
+       "gemini_start_ms": 17533,
+       "mora_est_start_ms": 17821,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "空間に広がっている",
+       "sentence_index": 2,
+       "char_offset": 42,
+       "start_ms": 19220,
+       "start_p_slot": 0.8796,
+       "gemini_start_ms": 18909,
+       "mora_est_start_ms": 19220,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "小さな玉",
+     "sentence_index": 1,
+     "char_offset": 12,
+     "start_ms": 8377,
+     "start_p_slot": 0.3834,
+     "gemini_start_ms": 7709,
+     "mora_est_start_ms": 8377,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "どの場所に見つかりやすいか",
+     "sentence_index": 2,
+     "char_offset": 9,
+     "start_ms": 13582,
+     "start_p_slot": 0.6216,
+     "gemini_start_ms": 13544,
+     "mora_est_start_ms": 13620,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "確率の波",
+     "sentence_index": 2,
+     "char_offset": 34,
+     "start_ms": 17677,
+     "start_p_slot": 0.809,
+     "gemini_start_ms": 17533,
+     "mora_est_start_ms": 17821,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "空間に広がっている",
+     "sentence_index": 2,
+     "char_offset": 42,
+     "start_ms": 19220,
+     "start_p_slot": 0.8796,
+     "gemini_start_ms": 18909,
+     "mora_est_start_ms": 19220,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "qm4-super",
+   "scene": 4,
+   "is_scene_end": false,
+   "audio_ms": 25437,
+   "pad_ms": 1050,
+   "slot_ms": 26487,
+   "chars": 145,
+   "boundary_mid_ms": [
+    0,
+    11050,
+    19740,
+    25437
+   ],
+   "boundary_pause_indices": [
+    5,
+    9
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 5,
+     "pause_start_ms": 10560,
+     "pause_end_ms": 11540,
+     "pause_mid_ms": 11050,
+     "pause_dur_ms": 980,
+     "gemini_boundary_ms": 10768
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 9,
+     "pause_start_ms": 19400,
+     "pause_end_ms": 20080,
+     "pause_mid_ms": 19740,
+     "pause_dur_ms": 680,
+     "gemini_boundary_ms": 19666
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "見ていないとき、電子は「左の穴を通る波」と「右の穴を通る波」が両方同時に存在する、「重ね合わせ」という状態にあります。",
+     "start_ms": 0,
+     "end_ms": 10560,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.3987,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 11050,
+     "chars_per_sec_boundary": 5.34,
+     "chars_per_sec_speech": 5.59,
+     "keywords": [
+      {
+       "text": "左の穴を通る波",
+       "sentence_index": 0,
+       "char_offset": 12,
+       "start_ms": 2680,
+       "start_p_slot": 0.1012,
+       "gemini_start_ms": 2615,
+       "mora_est_start_ms": 2680,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "右の穴を通る波",
+       "sentence_index": 0,
+       "char_offset": 22,
+       "start_ms": 4232,
+       "start_p_slot": 0.1598,
+       "gemini_start_ms": 4421,
+       "mora_est_start_ms": 4043,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "重ね合わせ",
+       "sentence_index": 0,
+       "char_offset": 42,
+       "start_ms": 7969,
+       "start_p_slot": 0.3008,
+       "gemini_start_ms": 8593,
+       "mora_est_start_ms": 7969,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "ふたつの確率の波が重なり、強め合った場所には電子が見つかりやすく、打ち消し合った場所には決して見つからない。",
+     "start_ms": 11540,
+     "end_ms": 19400,
+     "start_p_slot": 0.4357,
+     "end_p_slot": 0.7324,
+     "boundary_start_mid_ms": 11050,
+     "boundary_end_mid_ms": 19740,
+     "chars_per_sec_boundary": 6.21,
+     "chars_per_sec_speech": 6.87,
+     "keywords": [
+      {
+       "text": "強め合った場所",
+       "sentence_index": 1,
+       "char_offset": 13,
+       "start_ms": 13102,
+       "start_p_slot": 0.4946,
+       "gemini_start_ms": 13752,
+       "mora_est_start_ms": 13102,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "打ち消し合った場所",
+       "sentence_index": 1,
+       "char_offset": 33,
+       "start_ms": 16182,
+       "start_p_slot": 0.611,
+       "gemini_start_ms": 16447,
+       "mora_est_start_ms": 15918,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "だから一粒ずつ撃っても、長い目で見ると見事な縞模様になるのです。",
+     "start_ms": 20080,
+     "end_ms": 25437,
+     "start_p_slot": 0.7581,
+     "end_p_slot": 0.9604,
+     "boundary_start_mid_ms": 19740,
+     "boundary_end_mid_ms": 25437,
+     "chars_per_sec_boundary": 5.62,
+     "chars_per_sec_speech": 5.97,
+     "keywords": [
+      {
+       "text": "見事な縞模様",
+       "sentence_index": 2,
+       "char_offset": 19,
+       "start_ms": 23347,
+       "start_p_slot": 0.8815,
+       "gemini_start_ms": 23064,
+       "mora_est_start_ms": 23631,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "左の穴を通る波",
+     "sentence_index": 0,
+     "char_offset": 12,
+     "start_ms": 2680,
+     "start_p_slot": 0.1012,
+     "gemini_start_ms": 2615,
+     "mora_est_start_ms": 2680,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "右の穴を通る波",
+     "sentence_index": 0,
+     "char_offset": 22,
+     "start_ms": 4232,
+     "start_p_slot": 0.1598,
+     "gemini_start_ms": 4421,
+     "mora_est_start_ms": 4043,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "重ね合わせ",
+     "sentence_index": 0,
+     "char_offset": 42,
+     "start_ms": 7969,
+     "start_p_slot": 0.3008,
+     "gemini_start_ms": 8593,
+     "mora_est_start_ms": 7969,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "強め合った場所",
+     "sentence_index": 1,
+     "char_offset": 13,
+     "start_ms": 13102,
+     "start_p_slot": 0.4946,
+     "gemini_start_ms": 13752,
+     "mora_est_start_ms": 13102,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "打ち消し合った場所",
+     "sentence_index": 1,
+     "char_offset": 33,
+     "start_ms": 16182,
+     "start_p_slot": 0.611,
+     "gemini_start_ms": 16447,
+     "mora_est_start_ms": 15918,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "見事な縞模様",
+     "sentence_index": 2,
+     "char_offset": 19,
+     "start_ms": 23347,
+     "start_p_slot": 0.8815,
+     "gemini_start_ms": 23064,
+     "mora_est_start_ms": 23631,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm4-interact",
+   "scene": 4,
+   "is_scene_end": false,
+   "audio_ms": 24960,
+   "pad_ms": 1050,
+   "slot_ms": 26010,
+   "chars": 149,
+   "boundary_mid_ms": [
+    0,
+    3970,
+    9900,
+    17300,
+    24960
+   ],
+   "boundary_pause_indices": [
+    1,
+    4,
+    6
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 3620,
+     "pause_end_ms": 4320,
+     "pause_mid_ms": 3970,
+     "pause_dur_ms": 700,
+     "gemini_boundary_ms": 3798
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 4,
+     "pause_start_ms": 9360,
+     "pause_end_ms": 10440,
+     "pause_mid_ms": 9900,
+     "pause_dur_ms": 1080,
+     "gemini_boundary_ms": 9746
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 6,
+     "pause_start_ms": 16980,
+     "pause_end_ms": 17620,
+     "pause_mid_ms": 17300,
+     "pause_dur_ms": 640,
+     "gemini_boundary_ms": 17257
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ここで、とても大切な誤解をひとつ解いておきましょう。",
+     "start_ms": 0,
+     "end_ms": 3620,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1392,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 3970,
+     "chars_per_sec_boundary": 6.55,
+     "chars_per_sec_speech": 7.18,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "「人間が心の中で見ようと思ったから、電子が変わった」わけではありません。",
+     "start_ms": 4320,
+     "end_ms": 9360,
+     "start_p_slot": 0.1661,
+     "end_p_slot": 0.3599,
+     "boundary_start_mid_ms": 3970,
+     "boundary_end_mid_ms": 9900,
+     "chars_per_sec_boundary": 6.07,
+     "chars_per_sec_speech": 7.14,
+     "keywords": [
+      {
+       "text": "心の中で見ようと思ったから",
+       "sentence_index": 1,
+       "char_offset": 4,
+       "start_ms": 4992,
+       "start_p_slot": 0.1919,
+       "gemini_start_ms": 5080,
+       "mora_est_start_ms": 4903,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "極小の電子がどちらを通ったかを知るには、光の粒などを当てて跳ね返らせる必要があります。",
+     "start_ms": 10440,
+     "end_ms": 16980,
+     "start_p_slot": 0.4014,
+     "end_p_slot": 0.6528,
+     "boundary_start_mid_ms": 9900,
+     "boundary_end_mid_ms": 17300,
+     "chars_per_sec_boundary": 5.81,
+     "chars_per_sec_speech": 6.57,
+     "keywords": [
+      {
+       "text": "光の粒などを当てて",
+       "sentence_index": 2,
+       "char_offset": 20,
+       "start_ms": 13843,
+       "start_p_slot": 0.5322,
+       "gemini_start_ms": 13883,
+       "mora_est_start_ms": 13802,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "その一撃が電子とぶつかった瞬間に、波のそろい具合が乱れ、重ね合わせが壊れてしまうのです。",
+     "start_ms": 17620,
+     "end_ms": 24960,
+     "start_p_slot": 0.6774,
+     "end_p_slot": 0.9596,
+     "boundary_start_mid_ms": 17300,
+     "boundary_end_mid_ms": 24960,
+     "chars_per_sec_boundary": 5.74,
+     "chars_per_sec_speech": 5.99,
+     "keywords": [
+      {
+       "text": "ぶつかった瞬間",
+       "sentence_index": 3,
+       "char_offset": 8,
+       "start_ms": 18983,
+       "start_p_slot": 0.7298,
+       "gemini_start_ms": 18195,
+       "mora_est_start_ms": 18983,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "波のそろい具合が乱れ",
+       "sentence_index": 3,
+       "char_offset": 17,
+       "start_ms": 20840,
+       "start_p_slot": 0.8012,
+       "gemini_start_ms": 20870,
+       "mora_est_start_ms": 20840,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "重ね合わせが壊れて",
+       "sentence_index": 3,
+       "char_offset": 28,
+       "start_ms": 23020,
+       "start_p_slot": 0.885,
+       "gemini_start_ms": 22726,
+       "mora_est_start_ms": 23020,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "心の中で見ようと思ったから",
+     "sentence_index": 1,
+     "char_offset": 4,
+     "start_ms": 4992,
+     "start_p_slot": 0.1919,
+     "gemini_start_ms": 5080,
+     "mora_est_start_ms": 4903,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "光の粒などを当てて",
+     "sentence_index": 2,
+     "char_offset": 20,
+     "start_ms": 13843,
+     "start_p_slot": 0.5322,
+     "gemini_start_ms": 13883,
+     "mora_est_start_ms": 13802,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ぶつかった瞬間",
+     "sentence_index": 3,
+     "char_offset": 8,
+     "start_ms": 18983,
+     "start_p_slot": 0.7298,
+     "gemini_start_ms": 18195,
+     "mora_est_start_ms": 18983,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "波のそろい具合が乱れ",
+     "sentence_index": 3,
+     "char_offset": 17,
+     "start_ms": 20840,
+     "start_p_slot": 0.8012,
+     "gemini_start_ms": 20870,
+     "mora_est_start_ms": 20840,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "重ね合わせが壊れて",
+     "sentence_index": 3,
+     "char_offset": 28,
+     "start_ms": 23020,
+     "start_p_slot": 0.885,
+     "gemini_start_ms": 22726,
+     "mora_est_start_ms": 23020,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "qm4-core",
+   "scene": 4,
+   "is_scene_end": true,
+   "audio_ms": 13125,
+   "pad_ms": 1750,
+   "slot_ms": 14875,
+   "chars": 78,
+   "boundary_mid_ms": [
+    0,
+    8950,
+    13125
+   ],
+   "boundary_pause_indices": [
+    2
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 8480,
+     "pause_end_ms": 9420,
+     "pause_mid_ms": 8950,
+     "pause_dur_ms": 940,
+     "gemini_boundary_ms": 8711
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "すすんでいるときは「確率の波」として広がり、誰かや何かとぶつかって場所が決まる瞬間に「一粒の点」として現れる。",
+     "start_ms": 0,
+     "end_ms": 8480,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.5701,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 8950,
+     "chars_per_sec_boundary": 6.15,
+     "chars_per_sec_speech": 6.49,
+     "keywords": [
+      {
+       "text": "確率の波",
+       "sentence_index": 0,
+       "char_offset": 10,
+       "start_ms": 1029,
+       "start_p_slot": 0.0692,
+       "gemini_start_ms": 1713,
+       "mora_est_start_ms": 1029,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "誰かや何かとぶつかって",
+       "sentence_index": 0,
+       "char_offset": 22,
+       "start_ms": 3460,
+       "start_p_slot": 0.2326,
+       "gemini_start_ms": 3476,
+       "mora_est_start_ms": 3460,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "一粒の点",
+       "sentence_index": 0,
+       "char_offset": 43,
+       "start_ms": 6815,
+       "start_p_slot": 0.4582,
+       "gemini_start_ms": 6814,
+       "mora_est_start_ms": 6817,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "これが、量子力学が描く電子のほんとうの姿です。",
+     "start_ms": 9420,
+     "end_ms": 13125,
+     "start_p_slot": 0.6333,
+     "end_p_slot": 0.8824,
+     "boundary_start_mid_ms": 8950,
+     "boundary_end_mid_ms": 13125,
+     "chars_per_sec_boundary": 5.51,
+     "chars_per_sec_speech": 6.21,
+     "keywords": [
+      {
+       "text": "電子のほんとうの姿",
+       "sentence_index": 1,
+       "char_offset": 11,
+       "start_ms": 11527,
+       "start_p_slot": 0.7749,
+       "gemini_start_ms": 10918,
+       "mora_est_start_ms": 11527,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "確率の波",
+     "sentence_index": 0,
+     "char_offset": 10,
+     "start_ms": 1029,
+     "start_p_slot": 0.0692,
+     "gemini_start_ms": 1713,
+     "mora_est_start_ms": 1029,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "誰かや何かとぶつかって",
+     "sentence_index": 0,
+     "char_offset": 22,
+     "start_ms": 3460,
+     "start_p_slot": 0.2326,
+     "gemini_start_ms": 3476,
+     "mora_est_start_ms": 3460,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "一粒の点",
+     "sentence_index": 0,
+     "char_offset": 43,
+     "start_ms": 6815,
+     "start_p_slot": 0.4582,
+     "gemini_start_ms": 6814,
+     "mora_est_start_ms": 6817,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "電子のほんとうの姿",
+     "sentence_index": 1,
+     "char_offset": 11,
+     "start_ms": 11527,
+     "start_p_slot": 0.7749,
+     "gemini_start_ms": 10918,
+     "mora_est_start_ms": 11527,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm5-question",
+   "scene": 5,
+   "is_scene_end": false,
+   "audio_ms": 36340,
+   "pad_ms": 1050,
+   "slot_ms": 37390,
+   "chars": 204,
+   "boundary_mid_ms": [
+    0,
+    5510,
+    20580,
+    24180,
+    29060,
+    36340
+   ],
+   "boundary_pause_indices": [
+    2,
+    8,
+    10,
+    12
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 4980,
+     "pause_end_ms": 6040,
+     "pause_mid_ms": 5510,
+     "pause_dur_ms": 1060,
+     "gemini_boundary_ms": 5290
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 8,
+     "pause_start_ms": 19960,
+     "pause_end_ms": 21200,
+     "pause_mid_ms": 20580,
+     "pause_dur_ms": 1240,
+     "gemini_boundary_ms": 20542
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 10,
+     "pause_start_ms": 23740,
+     "pause_end_ms": 24620,
+     "pause_mid_ms": 24180,
+     "pause_dur_ms": 880,
+     "gemini_boundary_ms": 24035
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 12,
+     "pause_start_ms": 28840,
+     "pause_end_ms": 29280,
+     "pause_mid_ms": 29060,
+     "pause_dur_ms": 440,
+     "gemini_boundary_ms": 28926
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "しかも、重ね合わせは電子の「左か右か」だけの話ではありません。",
+     "start_ms": 0,
+     "end_ms": 4980,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1332,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 5510,
+     "chars_per_sec_boundary": 5.63,
+     "chars_per_sec_speech": 6.22,
+     "keywords": [
+      {
+       "text": "左か右か",
+       "sentence_index": 0,
+       "char_offset": 14,
+       "start_ms": 2850,
+       "start_p_slot": 0.0762,
+       "gemini_start_ms": 2236,
+       "mora_est_start_ms": 2850,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "ミクロの世界では、光の粒が鏡を通り抜けるか跳ね返るか、電子の向きが上か下か、そして放射性原子が壊れるか壊れないか、といったさまざまな現象で同じルールが働きます。",
+     "start_ms": 6040,
+     "end_ms": 19960,
+     "start_p_slot": 0.1615,
+     "end_p_slot": 0.5338,
+     "boundary_start_mid_ms": 5510,
+     "boundary_end_mid_ms": 20580,
+     "chars_per_sec_boundary": 5.31,
+     "chars_per_sec_speech": 5.75,
+     "keywords": [
+      {
+       "text": "光の粒が鏡を通り抜けるか跳ね返るか",
+       "sentence_index": 1,
+       "char_offset": 9,
+       "start_ms": 7485,
+       "start_p_slot": 0.2002,
+       "gemini_start_ms": 7286,
+       "mora_est_start_ms": 7683,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "電子の向きが上か下か",
+       "sentence_index": 1,
+       "char_offset": 27,
+       "start_ms": 11100,
+       "start_p_slot": 0.2969,
+       "gemini_start_ms": 11179,
+       "mora_est_start_ms": 11100,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "放射性原子が壊れるか壊れないか",
+       "sentence_index": 1,
+       "char_offset": 41,
+       "start_ms": 13890,
+       "start_p_slot": 0.3715,
+       "gemini_start_ms": 13874,
+       "mora_est_start_ms": 13906,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "……すると、素朴な疑問が湧きますよね。",
+     "start_ms": 21200,
+     "end_ms": 23740,
+     "start_p_slot": 0.567,
+     "end_p_slot": 0.6349,
+     "boundary_start_mid_ms": 20580,
+     "boundary_end_mid_ms": 24180,
+     "chars_per_sec_boundary": 5.28,
+     "chars_per_sec_speech": 7.48,
+     "keywords": []
+    },
+    {
+     "index": 3,
+     "text": "私たちの体も身の回りのものも、ぜんぶ原子の集まりです。",
+     "start_ms": 24620,
+     "end_ms": 28840,
+     "start_p_slot": 0.6585,
+     "end_p_slot": 0.7713,
+     "boundary_start_mid_ms": 24180,
+     "boundary_end_mid_ms": 29060,
+     "chars_per_sec_boundary": 5.53,
+     "chars_per_sec_speech": 6.4,
+     "keywords": [
+      {
+       "text": "原子の集まり",
+       "sentence_index": 3,
+       "char_offset": 18,
+       "start_ms": 27567,
+       "start_p_slot": 0.7373,
+       "gemini_start_ms": 27628,
+       "mora_est_start_ms": 27505,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "それなのに、なぜ私たちの大きな世界では、ものが同時にふたつの状態に重なり合わないのでしょうか。",
+     "start_ms": 29280,
+     "end_ms": 36340,
+     "start_p_slot": 0.7831,
+     "end_p_slot": 0.9719,
+     "boundary_start_mid_ms": 29060,
+     "boundary_end_mid_ms": 36340,
+     "chars_per_sec_boundary": 6.46,
+     "chars_per_sec_speech": 6.66,
+     "keywords": [
+      {
+       "text": "大きな世界",
+       "sentence_index": 4,
+       "char_offset": 12,
+       "start_ms": 31454,
+       "start_p_slot": 0.8412,
+       "gemini_start_ms": 31741,
+       "mora_est_start_ms": 31167,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "左か右か",
+     "sentence_index": 0,
+     "char_offset": 14,
+     "start_ms": 2850,
+     "start_p_slot": 0.0762,
+     "gemini_start_ms": 2236,
+     "mora_est_start_ms": 2850,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "光の粒が鏡を通り抜けるか跳ね返るか",
+     "sentence_index": 1,
+     "char_offset": 9,
+     "start_ms": 7485,
+     "start_p_slot": 0.2002,
+     "gemini_start_ms": 7286,
+     "mora_est_start_ms": 7683,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "電子の向きが上か下か",
+     "sentence_index": 1,
+     "char_offset": 27,
+     "start_ms": 11100,
+     "start_p_slot": 0.2969,
+     "gemini_start_ms": 11179,
+     "mora_est_start_ms": 11100,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "放射性原子が壊れるか壊れないか",
+     "sentence_index": 1,
+     "char_offset": 41,
+     "start_ms": 13890,
+     "start_p_slot": 0.3715,
+     "gemini_start_ms": 13874,
+     "mora_est_start_ms": 13906,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "原子の集まり",
+     "sentence_index": 3,
+     "char_offset": 18,
+     "start_ms": 27567,
+     "start_p_slot": 0.7373,
+     "gemini_start_ms": 27628,
+     "mora_est_start_ms": 27505,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "大きな世界",
+     "sentence_index": 4,
+     "char_offset": 12,
+     "start_ms": 31454,
+     "start_p_slot": 0.8412,
+     "gemini_start_ms": 31741,
+     "mora_est_start_ms": 31167,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm5-cat",
+   "scene": 5,
+   "is_scene_end": false,
+   "audio_ms": 33838,
+   "pad_ms": 1050,
+   "slot_ms": 34888,
+   "chars": 214,
+   "boundary_mid_ms": [
+    0,
+    6870,
+    19560,
+    30090,
+    33838
+   ],
+   "boundary_pause_indices": [
+    2,
+    7,
+    12
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 6540,
+     "pause_end_ms": 7200,
+     "pause_mid_ms": 6870,
+     "pause_dur_ms": 660,
+     "gemini_boundary_ms": 6665
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 7,
+     "pause_start_ms": 19180,
+     "pause_end_ms": 19940,
+     "pause_mid_ms": 19560,
+     "pause_dur_ms": 760,
+     "gemini_boundary_ms": 19157
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 12,
+     "pause_start_ms": 29740,
+     "pause_end_ms": 30440,
+     "pause_mid_ms": 30090,
+     "pause_dur_ms": 700,
+     "gemini_boundary_ms": 29791
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "この違和感を極限まで突き詰めたのが、物理学者シュレーディンガーの有名な思考実験です。",
+     "start_ms": 0,
+     "end_ms": 6540,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1875,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 6870,
+     "chars_per_sec_boundary": 6.11,
+     "chars_per_sec_speech": 6.42,
+     "keywords": [
+      {
+       "text": "シュレーディンガー",
+       "sentence_index": 0,
+       "char_offset": 22,
+       "start_ms": 4080,
+       "start_p_slot": 0.1169,
+       "gemini_start_ms": 4184,
+       "mora_est_start_ms": 4080,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "箱の中に一匹の猫と、五十パーセントの確率で壊れる放射性原子を入れ、原子が壊れたのを測定器が検知すると毒ガスが出る装置をつないだとしたらどうなるか。",
+     "start_ms": 7200,
+     "end_ms": 19180,
+     "start_p_slot": 0.2064,
+     "end_p_slot": 0.5498,
+     "boundary_start_mid_ms": 6870,
+     "boundary_end_mid_ms": 19560,
+     "chars_per_sec_boundary": 5.75,
+     "chars_per_sec_speech": 6.09,
+     "keywords": [
+      {
+       "text": "一匹の猫",
+       "sentence_index": 1,
+       "char_offset": 4,
+       "start_ms": 7856,
+       "start_p_slot": 0.2252,
+       "gemini_start_ms": 7898,
+       "mora_est_start_ms": 7814,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "五十パーセント",
+       "sentence_index": 1,
+       "char_offset": 10,
+       "start_ms": 9166,
+       "start_p_slot": 0.2627,
+       "gemini_start_ms": 9406,
+       "mora_est_start_ms": 8925,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "放射性原子",
+       "sentence_index": 1,
+       "char_offset": 24,
+       "start_ms": 11315,
+       "start_p_slot": 0.3243,
+       "gemini_start_ms": 11213,
+       "mora_est_start_ms": 11416,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "測定器が検知",
+       "sentence_index": 1,
+       "char_offset": 41,
+       "start_ms": 14830,
+       "start_p_slot": 0.4251,
+       "gemini_start_ms": null,
+       "mora_est_start_ms": 14830,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "毒ガスが出る装置",
+       "sentence_index": 1,
+       "char_offset": 50,
+       "start_ms": 16620,
+       "start_p_slot": 0.4764,
+       "gemini_start_ms": 16685,
+       "mora_est_start_ms": 16620,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "原子が「壊れた」と「壊れていない」の重ね合わせのままなら、その先の猫も、箱を開けるまで「生きている」と「死んでいる」が重なり合うことになるのか。",
+     "start_ms": 19940,
+     "end_ms": 29740,
+     "start_p_slot": 0.5715,
+     "end_p_slot": 0.8524,
+     "boundary_start_mid_ms": 19560,
+     "boundary_end_mid_ms": 30090,
+     "chars_per_sec_boundary": 6.84,
+     "chars_per_sec_speech": 7.35,
+     "keywords": [
+      {
+       "text": "生きている",
+       "sentence_index": 2,
+       "char_offset": 44,
+       "start_ms": 26181,
+       "start_p_slot": 0.7504,
+       "gemini_start_ms": 26930,
+       "mora_est_start_ms": 26181,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "死んでいる",
+       "sentence_index": 2,
+       "char_offset": 52,
+       "start_ms": 27731,
+       "start_p_slot": 0.7949,
+       "gemini_start_ms": 28009,
+       "mora_est_start_ms": 27454,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "彼は「そんなのおかしいじゃないか」と問いかけたのです。",
+     "start_ms": 30440,
+     "end_ms": 33838,
+     "start_p_slot": 0.8725,
+     "end_p_slot": 0.9699,
+     "boundary_start_mid_ms": 30090,
+     "boundary_end_mid_ms": 33838,
+     "chars_per_sec_boundary": 7.2,
+     "chars_per_sec_speech": 7.95,
+     "keywords": []
+    }
+   ],
+   "keywords": [
+    {
+     "text": "シュレーディンガー",
+     "sentence_index": 0,
+     "char_offset": 22,
+     "start_ms": 4080,
+     "start_p_slot": 0.1169,
+     "gemini_start_ms": 4184,
+     "mora_est_start_ms": 4080,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "一匹の猫",
+     "sentence_index": 1,
+     "char_offset": 4,
+     "start_ms": 7856,
+     "start_p_slot": 0.2252,
+     "gemini_start_ms": 7898,
+     "mora_est_start_ms": 7814,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "五十パーセント",
+     "sentence_index": 1,
+     "char_offset": 10,
+     "start_ms": 9166,
+     "start_p_slot": 0.2627,
+     "gemini_start_ms": 9406,
+     "mora_est_start_ms": 8925,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "放射性原子",
+     "sentence_index": 1,
+     "char_offset": 24,
+     "start_ms": 11315,
+     "start_p_slot": 0.3243,
+     "gemini_start_ms": 11213,
+     "mora_est_start_ms": 11416,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "測定器が検知",
+     "sentence_index": 1,
+     "char_offset": 41,
+     "start_ms": 14830,
+     "start_p_slot": 0.4251,
+     "gemini_start_ms": null,
+     "mora_est_start_ms": 14830,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "毒ガスが出る装置",
+     "sentence_index": 1,
+     "char_offset": 50,
+     "start_ms": 16620,
+     "start_p_slot": 0.4764,
+     "gemini_start_ms": 16685,
+     "mora_est_start_ms": 16620,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "生きている",
+     "sentence_index": 2,
+     "char_offset": 44,
+     "start_ms": 26181,
+     "start_p_slot": 0.7504,
+     "gemini_start_ms": 26930,
+     "mora_est_start_ms": 26181,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "死んでいる",
+     "sentence_index": 2,
+     "char_offset": 52,
+     "start_ms": 27731,
+     "start_p_slot": 0.7949,
+     "gemini_start_ms": 28009,
+     "mora_est_start_ms": 27454,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm5-decohere",
+   "scene": 5,
+   "is_scene_end": false,
+   "audio_ms": 25410,
+   "pad_ms": 1050,
+   "slot_ms": 26460,
+   "chars": 154,
+   "boundary_mid_ms": [
+    0,
+    4380,
+    15820,
+    25410
+   ],
+   "boundary_pause_indices": [
+    2,
+    7
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 3800,
+     "pause_end_ms": 4960,
+     "pause_mid_ms": 4380,
+     "pause_dur_ms": 1160,
+     "gemini_boundary_ms": 4371
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 7,
+     "pause_start_ms": 15220,
+     "pause_end_ms": 16420,
+     "pause_mid_ms": 15820,
+     "pause_dur_ms": 1200,
+     "gemini_boundary_ms": 15901
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "現代の物理学は、この謎に大きなヒントを見つけています。",
+     "start_ms": 0,
+     "end_ms": 3800,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1436,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 4380,
+     "chars_per_sec_boundary": 6.16,
+     "chars_per_sec_speech": 7.11,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "真空の実験室にぽつんと孤立させた一粒の電子と違い、測定装置や私たちの身の回りのような大きな物体は、決してひとりぼっちではいられません。",
+     "start_ms": 4960,
+     "end_ms": 15220,
+     "start_p_slot": 0.1875,
+     "end_p_slot": 0.5752,
+     "boundary_start_mid_ms": 4380,
+     "boundary_end_mid_ms": 15820,
+     "chars_per_sec_boundary": 5.86,
+     "chars_per_sec_speech": 6.53,
+     "keywords": [
+      {
+       "text": "真空の実験室",
+       "sentence_index": 1,
+       "char_offset": 0,
+       "start_ms": 4990,
+       "start_p_slot": 0.1886,
+       "gemini_start_ms": 5019,
+       "mora_est_start_ms": 4960,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "一粒の電子",
+       "sentence_index": 1,
+       "char_offset": 16,
+       "start_ms": 7452,
+       "start_p_slot": 0.2816,
+       "gemini_start_ms": 7404,
+       "mora_est_start_ms": 7500,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "測定装置",
+       "sentence_index": 1,
+       "char_offset": 25,
+       "start_ms": 9500,
+       "start_p_slot": 0.359,
+       "gemini_start_ms": 9689,
+       "mora_est_start_ms": 9500,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "大きな物体",
+       "sentence_index": 1,
+       "char_offset": 42,
+       "start_ms": 12050,
+       "start_p_slot": 0.4554,
+       "gemini_start_ms": 11995,
+       "mora_est_start_ms": 12106,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "目に見えない空気の分子や熱の光がぎっしり飛び交い、一秒の何兆分の一という一瞬のうちに、無数の衝突を受け続けているのです。",
+     "start_ms": 16420,
+     "end_ms": 25410,
+     "start_p_slot": 0.6206,
+     "end_p_slot": 0.9603,
+     "boundary_start_mid_ms": 15820,
+     "boundary_end_mid_ms": 25410,
+     "chars_per_sec_boundary": 6.26,
+     "chars_per_sec_speech": 6.67,
+     "keywords": [
+      {
+       "text": "空気の分子や熱の光",
+       "sentence_index": 2,
+       "char_offset": 6,
+       "start_ms": 17029,
+       "start_p_slot": 0.6436,
+       "gemini_start_ms": 16884,
+       "mora_est_start_ms": 17174,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "一秒の何兆分の一",
+       "sentence_index": 2,
+       "char_offset": 25,
+       "start_ms": 20297,
+       "start_p_slot": 0.7671,
+       "gemini_start_ms": 20037,
+       "mora_est_start_ms": 20557,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "無数の衝突",
+       "sentence_index": 2,
+       "char_offset": 43,
+       "start_ms": 23320,
+       "start_p_slot": 0.8813,
+       "gemini_start_ms": 22961,
+       "mora_est_start_ms": 23320,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "真空の実験室",
+     "sentence_index": 1,
+     "char_offset": 0,
+     "start_ms": 4990,
+     "start_p_slot": 0.1886,
+     "gemini_start_ms": 5019,
+     "mora_est_start_ms": 4960,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "一粒の電子",
+     "sentence_index": 1,
+     "char_offset": 16,
+     "start_ms": 7452,
+     "start_p_slot": 0.2816,
+     "gemini_start_ms": 7404,
+     "mora_est_start_ms": 7500,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "測定装置",
+     "sentence_index": 1,
+     "char_offset": 25,
+     "start_ms": 9500,
+     "start_p_slot": 0.359,
+     "gemini_start_ms": 9689,
+     "mora_est_start_ms": 9500,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "大きな物体",
+     "sentence_index": 1,
+     "char_offset": 42,
+     "start_ms": 12050,
+     "start_p_slot": 0.4554,
+     "gemini_start_ms": 11995,
+     "mora_est_start_ms": 12106,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "空気の分子や熱の光",
+     "sentence_index": 2,
+     "char_offset": 6,
+     "start_ms": 17029,
+     "start_p_slot": 0.6436,
+     "gemini_start_ms": 16884,
+     "mora_est_start_ms": 17174,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "一秒の何兆分の一",
+     "sentence_index": 2,
+     "char_offset": 25,
+     "start_ms": 20297,
+     "start_p_slot": 0.7671,
+     "gemini_start_ms": 20037,
+     "mora_est_start_ms": 20557,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "無数の衝突",
+     "sentence_index": 2,
+     "char_offset": 43,
+     "start_ms": 23320,
+     "start_p_slot": 0.8813,
+     "gemini_start_ms": 22961,
+     "mora_est_start_ms": 23320,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "qm5-macro",
+   "scene": 5,
+   "is_scene_end": true,
+   "audio_ms": 47260,
+   "pad_ms": 1750,
+   "slot_ms": 49010,
+   "chars": 270,
+   "boundary_mid_ms": [
+    0,
+    8170,
+    21000,
+    32840,
+    39080,
+    44400,
+    47260
+   ],
+   "boundary_pause_indices": [
+    4,
+    9,
+    14,
+    18,
+    20
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 4,
+     "pause_start_ms": 7600,
+     "pause_end_ms": 8740,
+     "pause_mid_ms": 8170,
+     "pause_dur_ms": 1140,
+     "gemini_boundary_ms": 8112
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 9,
+     "pause_start_ms": 20380,
+     "pause_end_ms": 21620,
+     "pause_mid_ms": 21000,
+     "pause_dur_ms": 1240,
+     "gemini_boundary_ms": 20929
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 14,
+     "pause_start_ms": 32480,
+     "pause_end_ms": 33200,
+     "pause_mid_ms": 32840,
+     "pause_dur_ms": 720,
+     "gemini_boundary_ms": 32892
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 18,
+     "pause_start_ms": 38580,
+     "pause_end_ms": 39580,
+     "pause_mid_ms": 39080,
+     "pause_dur_ms": 1000,
+     "gemini_boundary_ms": 38923
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 20,
+     "pause_start_ms": 43960,
+     "pause_end_ms": 44840,
+     "pause_mid_ms": 44400,
+     "pause_dur_ms": 880,
+     "gemini_boundary_ms": 44440
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "先ほど見たとおり、波の重ね合わせを壊すのは「人間の意識」ではなく「他との衝突」でした。",
+     "start_ms": 0,
+     "end_ms": 7600,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1551,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 8170,
+     "chars_per_sec_boundary": 5.26,
+     "chars_per_sec_speech": 5.66,
+     "keywords": [
+      {
+       "text": "人間の意識",
+       "sentence_index": 0,
+       "char_offset": 22,
+       "start_ms": 4040,
+       "start_p_slot": 0.0824,
+       "gemini_start_ms": 4153,
+       "mora_est_start_ms": 4040,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "他との衝突",
+       "sentence_index": 0,
+       "char_offset": 33,
+       "start_ms": 6400,
+       "start_p_slot": 0.1306,
+       "gemini_start_ms": 6130,
+       "mora_est_start_ms": 6400,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "だから人間が箱を開けるずっと前、原子の反応が大きな測定装置へ伝わったその瞬間に、周囲との無数の衝突によって波のそろい具合が一瞬で崩れます。",
+     "start_ms": 8740,
+     "end_ms": 20380,
+     "start_p_slot": 0.1783,
+     "end_p_slot": 0.4158,
+     "boundary_start_mid_ms": 8170,
+     "boundary_end_mid_ms": 21000,
+     "chars_per_sec_boundary": 5.38,
+     "chars_per_sec_speech": 5.93,
+     "keywords": [
+      {
+       "text": "大きな測定装置へ伝わったその瞬間",
+       "sentence_index": 1,
+       "char_offset": 22,
+       "start_ms": 12700,
+       "start_p_slot": 0.2591,
+       "gemini_start_ms": 12880,
+       "mora_est_start_ms": 12700,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "波のそろい具合が一瞬で崩れます",
+       "sentence_index": 1,
+       "char_offset": 53,
+       "start_ms": 18240,
+       "start_p_slot": 0.3722,
+       "gemini_start_ms": 18043,
+       "mora_est_start_ms": 18240,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "放射性原子は半々の確率で、壊れているか、壊れていないか、のどちらかの状態に落ち着いてしまい、毒ガスが出るか出ないかも、どちらか一方の状態に確定。",
+     "start_ms": 21620,
+     "end_ms": 32480,
+     "start_p_slot": 0.4411,
+     "end_p_slot": 0.6627,
+     "boundary_start_mid_ms": 21000,
+     "boundary_end_mid_ms": 32840,
+     "chars_per_sec_boundary": 6.08,
+     "chars_per_sec_speech": 6.63,
+     "keywords": [
+      {
+       "text": "放射性原子は半々の確率で",
+       "sentence_index": 2,
+       "char_offset": 0,
+       "start_ms": 21629,
+       "start_p_slot": 0.4413,
+       "gemini_start_ms": 21638,
+       "mora_est_start_ms": 21620,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "毒ガスが出るか出ないか",
+       "sentence_index": 2,
+       "char_offset": 46,
+       "start_ms": 28680,
+       "start_p_slot": 0.5852,
+       "gemini_start_ms": 28488,
+       "mora_est_start_ms": 28680,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "すると、猫も生きるか死ぬか、どちらか一方の状態に落ち着くというわけです。",
+     "start_ms": 33200,
+     "end_ms": 38580,
+     "start_p_slot": 0.6774,
+     "end_p_slot": 0.7872,
+     "boundary_start_mid_ms": 32840,
+     "boundary_end_mid_ms": 39080,
+     "chars_per_sec_boundary": 5.77,
+     "chars_per_sec_speech": 6.69,
+     "keywords": [
+      {
+       "text": "猫も生きるか死ぬか",
+       "sentence_index": 3,
+       "char_offset": 4,
+       "start_ms": 33765,
+       "start_p_slot": 0.689,
+       "gemini_start_ms": 33960,
+       "mora_est_start_ms": 33571,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "同じ理由で、私たちの大きな世界では重ね合わせは保てません。",
+     "start_ms": 39580,
+     "end_ms": 43960,
+     "start_p_slot": 0.8076,
+     "end_p_slot": 0.897,
+     "boundary_start_mid_ms": 39080,
+     "boundary_end_mid_ms": 44400,
+     "chars_per_sec_boundary": 5.45,
+     "chars_per_sec_speech": 6.62,
+     "keywords": [
+      {
+       "text": "大きな世界では重ね合わせは保てません",
+       "sentence_index": 4,
+       "char_offset": 10,
+       "start_ms": 41245,
+       "start_p_slot": 0.8416,
+       "gemini_start_ms": 40990,
+       "mora_est_start_ms": 41499,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 5,
+     "text": "この仕組みを「デコヒーレンス」と呼びます。",
+     "start_ms": 44840,
+     "end_ms": 47260,
+     "start_p_slot": 0.9149,
+     "end_p_slot": 0.9643,
+     "boundary_start_mid_ms": 44400,
+     "boundary_end_mid_ms": 47260,
+     "chars_per_sec_boundary": 7.34,
+     "chars_per_sec_speech": 8.68,
+     "keywords": [
+      {
+       "text": "デコヒーレンス",
+       "sentence_index": 5,
+       "char_offset": 7,
+       "start_ms": 45886,
+       "start_p_slot": 0.9363,
+       "gemini_start_ms": 45833,
+       "mora_est_start_ms": 45939,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "人間の意識",
+     "sentence_index": 0,
+     "char_offset": 22,
+     "start_ms": 4040,
+     "start_p_slot": 0.0824,
+     "gemini_start_ms": 4153,
+     "mora_est_start_ms": 4040,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "他との衝突",
+     "sentence_index": 0,
+     "char_offset": 33,
+     "start_ms": 6400,
+     "start_p_slot": 0.1306,
+     "gemini_start_ms": 6130,
+     "mora_est_start_ms": 6400,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "大きな測定装置へ伝わったその瞬間",
+     "sentence_index": 1,
+     "char_offset": 22,
+     "start_ms": 12700,
+     "start_p_slot": 0.2591,
+     "gemini_start_ms": 12880,
+     "mora_est_start_ms": 12700,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "波のそろい具合が一瞬で崩れます",
+     "sentence_index": 1,
+     "char_offset": 53,
+     "start_ms": 18240,
+     "start_p_slot": 0.3722,
+     "gemini_start_ms": 18043,
+     "mora_est_start_ms": 18240,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "放射性原子は半々の確率で",
+     "sentence_index": 2,
+     "char_offset": 0,
+     "start_ms": 21629,
+     "start_p_slot": 0.4413,
+     "gemini_start_ms": 21638,
+     "mora_est_start_ms": 21620,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "毒ガスが出るか出ないか",
+     "sentence_index": 2,
+     "char_offset": 46,
+     "start_ms": 28680,
+     "start_p_slot": 0.5852,
+     "gemini_start_ms": 28488,
+     "mora_est_start_ms": 28680,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "猫も生きるか死ぬか",
+     "sentence_index": 3,
+     "char_offset": 4,
+     "start_ms": 33765,
+     "start_p_slot": 0.689,
+     "gemini_start_ms": 33960,
+     "mora_est_start_ms": 33571,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "大きな世界では重ね合わせは保てません",
+     "sentence_index": 4,
+     "char_offset": 10,
+     "start_ms": 41245,
+     "start_p_slot": 0.8416,
+     "gemini_start_ms": 40990,
+     "mora_est_start_ms": 41499,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "デコヒーレンス",
+     "sentence_index": 5,
+     "char_offset": 7,
+     "start_ms": 45886,
+     "start_p_slot": 0.9363,
+     "gemini_start_ms": 45833,
+     "mora_est_start_ms": 45939,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm6-atom",
+   "scene": 6,
+   "is_scene_end": false,
+   "audio_ms": 25545,
+   "pad_ms": 1050,
+   "slot_ms": 26595,
+   "chars": 156,
+   "boundary_mid_ms": [
+    0,
+    9220,
+    17130,
+    25545
+   ],
+   "boundary_pause_indices": [
+    4,
+    7
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 4,
+     "pause_start_ms": 8800,
+     "pause_end_ms": 9640,
+     "pause_mid_ms": 9220,
+     "pause_dur_ms": 840,
+     "gemini_boundary_ms": 9048
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 7,
+     "pause_start_ms": 16800,
+     "pause_end_ms": 17460,
+     "pause_mid_ms": 17130,
+     "pause_dur_ms": 660,
+     "gemini_boundary_ms": 16814
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "「なんだか変な話だな」と感じたかもしれませんが、実は電子が「波」でいてくれるおかげで、この世界は形を保っています。",
+     "start_ms": 0,
+     "end_ms": 8800,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.3309,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 9220,
+     "chars_per_sec_boundary": 6.18,
+     "chars_per_sec_speech": 6.48,
+     "keywords": [
+      {
+       "text": "波",
+       "sentence_index": 0,
+       "char_offset": 30,
+       "start_ms": 4798,
+       "start_p_slot": 0.1804,
+       "gemini_start_ms": 4948,
+       "mora_est_start_ms": 4648,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "もし電子がただの粒なら、原子核に引き寄せられて一瞬で墜落し、すべての物質は潰れてしまいます。",
+     "start_ms": 9640,
+     "end_ms": 16800,
+     "start_p_slot": 0.3625,
+     "end_p_slot": 0.6317,
+     "boundary_start_mid_ms": 9220,
+     "boundary_end_mid_ms": 17130,
+     "chars_per_sec_boundary": 5.82,
+     "chars_per_sec_speech": 6.42,
+     "keywords": [
+      {
+       "text": "ただの粒なら",
+       "sentence_index": 1,
+       "char_offset": 5,
+       "start_ms": 10380,
+       "start_p_slot": 0.3903,
+       "gemini_start_ms": 10394,
+       "mora_est_start_ms": 10366,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "原子核",
+       "sentence_index": 1,
+       "char_offset": 12,
+       "start_ms": 11152,
+       "start_p_slot": 0.4193,
+       "gemini_start_ms": 11980,
+       "mora_est_start_ms": 11152,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "墜落",
+       "sentence_index": 1,
+       "char_offset": 26,
+       "start_ms": 13948,
+       "start_p_slot": 0.5244,
+       "gemini_start_ms": 14035,
+       "mora_est_start_ms": 13860,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "ところが波は、輪の長さがぴったり合う「決まった軌道」にしか収まれないため、原子は安定して存在できるのです。",
+     "start_ms": 17460,
+     "end_ms": 25545,
+     "start_p_slot": 0.6565,
+     "end_p_slot": 0.9605,
+     "boundary_start_mid_ms": 17130,
+     "boundary_end_mid_ms": 25545,
+     "chars_per_sec_boundary": 6.3,
+     "chars_per_sec_speech": 6.56,
+     "keywords": [
+      {
+       "text": "決まった軌道",
+       "sentence_index": 2,
+       "char_offset": 19,
+       "start_ms": 20731,
+       "start_p_slot": 0.7795,
+       "gemini_start_ms": 20978,
+       "mora_est_start_ms": 20484,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "安定して存在",
+       "sentence_index": 2,
+       "char_offset": 40,
+       "start_ms": 23686,
+       "start_p_slot": 0.8906,
+       "gemini_start_ms": 23452,
+       "mora_est_start_ms": 23920,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "波",
+     "sentence_index": 0,
+     "char_offset": 30,
+     "start_ms": 4798,
+     "start_p_slot": 0.1804,
+     "gemini_start_ms": 4948,
+     "mora_est_start_ms": 4648,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ただの粒なら",
+     "sentence_index": 1,
+     "char_offset": 5,
+     "start_ms": 10380,
+     "start_p_slot": 0.3903,
+     "gemini_start_ms": 10394,
+     "mora_est_start_ms": 10366,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "原子核",
+     "sentence_index": 1,
+     "char_offset": 12,
+     "start_ms": 11152,
+     "start_p_slot": 0.4193,
+     "gemini_start_ms": 11980,
+     "mora_est_start_ms": 11152,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "墜落",
+     "sentence_index": 1,
+     "char_offset": 26,
+     "start_ms": 13948,
+     "start_p_slot": 0.5244,
+     "gemini_start_ms": 14035,
+     "mora_est_start_ms": 13860,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "決まった軌道",
+     "sentence_index": 2,
+     "char_offset": 19,
+     "start_ms": 20731,
+     "start_p_slot": 0.7795,
+     "gemini_start_ms": 20978,
+     "mora_est_start_ms": 20484,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "安定して存在",
+     "sentence_index": 2,
+     "char_offset": 40,
+     "start_ms": 23686,
+     "start_p_slot": 0.8906,
+     "gemini_start_ms": 23452,
+     "mora_est_start_ms": 23920,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm6-tech",
+   "scene": 6,
+   "is_scene_end": false,
+   "audio_ms": 23475,
+   "pad_ms": 1050,
+   "slot_ms": 24525,
+   "chars": 139,
+   "boundary_mid_ms": [
+    0,
+    4930,
+    11270,
+    13340,
+    17380,
+    23475
+   ],
+   "boundary_pause_indices": [
+    1,
+    4,
+    5,
+    7
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 4580,
+     "pause_end_ms": 5280,
+     "pause_mid_ms": 4930,
+     "pause_dur_ms": 700,
+     "gemini_boundary_ms": 4621
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 4,
+     "pause_start_ms": 10920,
+     "pause_end_ms": 11620,
+     "pause_mid_ms": 11270,
+     "pause_dur_ms": 700,
+     "gemini_boundary_ms": 10953
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 5,
+     "pause_start_ms": 12960,
+     "pause_end_ms": 13720,
+     "pause_mid_ms": 13340,
+     "pause_dur_ms": 760,
+     "gemini_boundary_ms": 13331
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 7,
+     "pause_start_ms": 17020,
+     "pause_end_ms": 17740,
+     "pause_mid_ms": 17380,
+     "pause_dur_ms": 720,
+     "gemini_boundary_ms": 17304
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "そしてこの量子力学のルールは、いまあなたの手元でも働いています。",
+     "start_ms": 0,
+     "end_ms": 4580,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1867,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 4930,
+     "chars_per_sec_boundary": 6.49,
+     "chars_per_sec_speech": 6.99,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "スマートフォンの中で一秒に何十億回も電気を切り替えている半導体トランジスタ。",
+     "start_ms": 5280,
+     "end_ms": 10920,
+     "start_p_slot": 0.2153,
+     "end_p_slot": 0.4453,
+     "boundary_start_mid_ms": 4930,
+     "boundary_end_mid_ms": 11270,
+     "chars_per_sec_boundary": 5.99,
+     "chars_per_sec_speech": 6.74,
+     "keywords": [
+      {
+       "text": "スマートフォン",
+       "sentence_index": 1,
+       "char_offset": 0,
+       "start_ms": 5280,
+       "start_p_slot": 0.2153,
+       "gemini_start_ms": 5105,
+       "mora_est_start_ms": 5280,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "半導体トランジスタ",
+       "sentence_index": 1,
+       "char_offset": 28,
+       "start_ms": 9780,
+       "start_p_slot": 0.3988,
+       "gemini_start_ms": 9442,
+       "mora_est_start_ms": 9780,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "バーコードを読み取るレーザー。",
+     "start_ms": 11620,
+     "end_ms": 12960,
+     "start_p_slot": 0.4738,
+     "end_p_slot": 0.5284,
+     "boundary_start_mid_ms": 11270,
+     "boundary_end_mid_ms": 13340,
+     "chars_per_sec_boundary": 7.25,
+     "chars_per_sec_speech": 11.19,
+     "keywords": [
+      {
+       "text": "レーザー",
+       "sentence_index": 2,
+       "char_offset": 10,
+       "start_ms": 12391,
+       "start_p_slot": 0.5052,
+       "gemini_start_ms": 12164,
+       "mora_est_start_ms": 12617,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "体の中を傷つけずに映す病院のＭＲＩ。",
+     "start_ms": 13720,
+     "end_ms": 17020,
+     "start_p_slot": 0.5594,
+     "end_p_slot": 0.694,
+     "boundary_start_mid_ms": 13340,
+     "boundary_end_mid_ms": 17380,
+     "chars_per_sec_boundary": 4.46,
+     "chars_per_sec_speech": 5.45,
+     "keywords": [
+      {
+       "text": "ＭＲＩ",
+       "sentence_index": 3,
+       "char_offset": 14,
+       "start_ms": 16616,
+       "start_p_slot": 0.6775,
+       "gemini_start_ms": 16432,
+       "mora_est_start_ms": 16800,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "これらはすべて、電子や光の「波としての性質」を計算して作られた技術です。",
+     "start_ms": 17740,
+     "end_ms": 23475,
+     "start_p_slot": 0.7233,
+     "end_p_slot": 0.9572,
+     "boundary_start_mid_ms": 17380,
+     "boundary_end_mid_ms": 23475,
+     "chars_per_sec_boundary": 5.91,
+     "chars_per_sec_speech": 6.28,
+     "keywords": [
+      {
+       "text": "波としての性質",
+       "sentence_index": 4,
+       "char_offset": 14,
+       "start_ms": 20500,
+       "start_p_slot": 0.8359,
+       "gemini_start_ms": 19283,
+       "mora_est_start_ms": 20500,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "スマートフォン",
+     "sentence_index": 1,
+     "char_offset": 0,
+     "start_ms": 5280,
+     "start_p_slot": 0.2153,
+     "gemini_start_ms": 5105,
+     "mora_est_start_ms": 5280,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "半導体トランジスタ",
+     "sentence_index": 1,
+     "char_offset": 28,
+     "start_ms": 9780,
+     "start_p_slot": 0.3988,
+     "gemini_start_ms": 9442,
+     "mora_est_start_ms": 9780,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "レーザー",
+     "sentence_index": 2,
+     "char_offset": 10,
+     "start_ms": 12391,
+     "start_p_slot": 0.5052,
+     "gemini_start_ms": 12164,
+     "mora_est_start_ms": 12617,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ＭＲＩ",
+     "sentence_index": 3,
+     "char_offset": 14,
+     "start_ms": 16616,
+     "start_p_slot": 0.6775,
+     "gemini_start_ms": 16432,
+     "mora_est_start_ms": 16800,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "波としての性質",
+     "sentence_index": 4,
+     "char_offset": 14,
+     "start_ms": 20500,
+     "start_p_slot": 0.8359,
+     "gemini_start_ms": 19283,
+     "mora_est_start_ms": 20500,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "qm6-qcomp",
+   "scene": 6,
+   "is_scene_end": true,
+   "audio_ms": 18590,
+   "pad_ms": 1750,
+   "slot_ms": 20340,
+   "chars": 115,
+   "boundary_mid_ms": [
+    0,
+    5040,
+    12480,
+    18590
+   ],
+   "boundary_pause_indices": [
+    2,
+    5
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 4600,
+     "pause_end_ms": 5480,
+     "pause_mid_ms": 5040,
+     "pause_dur_ms": 880,
+     "gemini_boundary_ms": 4506
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 5,
+     "pause_start_ms": 11980,
+     "pause_end_ms": 12980,
+     "pause_mid_ms": 12480,
+     "pause_dur_ms": 1000,
+     "gemini_boundary_ms": 12386
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "さらに今、世界中の研究者が挑んでいるのが「量子コンピュータ」です。",
+     "start_ms": 0,
+     "end_ms": 4600,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.2262,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 5040,
+     "chars_per_sec_boundary": 6.55,
+     "chars_per_sec_speech": 7.17,
+     "keywords": [
+      {
+       "text": "量子コンピュータ",
+       "sentence_index": 0,
+       "char_offset": 21,
+       "start_ms": 3580,
+       "start_p_slot": 0.176,
+       "gemini_start_ms": 3070,
+       "mora_est_start_ms": 3580,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "ゼロとイチを重ね合わせたまま計算を進め、干渉の仕組みを使って正解だけを強め合う。",
+     "start_ms": 5480,
+     "end_ms": 11980,
+     "start_p_slot": 0.2694,
+     "end_p_slot": 0.589,
+     "boundary_start_mid_ms": 5040,
+     "boundary_end_mid_ms": 12480,
+     "chars_per_sec_boundary": 5.38,
+     "chars_per_sec_speech": 6.15,
+     "keywords": [
+      {
+       "text": "ゼロとイチを重ね合わせた",
+       "sentence_index": 1,
+       "char_offset": 0,
+       "start_ms": 5480,
+       "start_p_slot": 0.2694,
+       "gemini_start_ms": 5054,
+       "mora_est_start_ms": 5480,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "正解だけを強め合う",
+       "sentence_index": 1,
+       "char_offset": 30,
+       "start_ms": 10560,
+       "start_p_slot": 0.5192,
+       "gemini_start_ms": 10198,
+       "mora_est_start_ms": 10560,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "百年前に見つかった二重スリットの不思議が、次の時代の計算機を生み出そうとしています。",
+     "start_ms": 12980,
+     "end_ms": 18590,
+     "start_p_slot": 0.6382,
+     "end_p_slot": 0.914,
+     "boundary_start_mid_ms": 12480,
+     "boundary_end_mid_ms": 18590,
+     "chars_per_sec_boundary": 6.87,
+     "chars_per_sec_speech": 7.49,
+     "keywords": [
+      {
+       "text": "二重スリットの不思議",
+       "sentence_index": 2,
+       "char_offset": 9,
+       "start_ms": 13839,
+       "start_p_slot": 0.6804,
+       "gemini_start_ms": 13578,
+       "mora_est_start_ms": 14100,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "次の時代の計算機",
+       "sentence_index": 2,
+       "char_offset": 21,
+       "start_ms": 16026,
+       "start_p_slot": 0.7879,
+       "gemini_start_ms": 15980,
+       "mora_est_start_ms": 16071,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "量子コンピュータ",
+     "sentence_index": 0,
+     "char_offset": 21,
+     "start_ms": 3580,
+     "start_p_slot": 0.176,
+     "gemini_start_ms": 3070,
+     "mora_est_start_ms": 3580,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "ゼロとイチを重ね合わせた",
+     "sentence_index": 1,
+     "char_offset": 0,
+     "start_ms": 5480,
+     "start_p_slot": 0.2694,
+     "gemini_start_ms": 5054,
+     "mora_est_start_ms": 5480,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "正解だけを強め合う",
+     "sentence_index": 1,
+     "char_offset": 30,
+     "start_ms": 10560,
+     "start_p_slot": 0.5192,
+     "gemini_start_ms": 10198,
+     "mora_est_start_ms": 10560,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "二重スリットの不思議",
+     "sentence_index": 2,
+     "char_offset": 9,
+     "start_ms": 13839,
+     "start_p_slot": 0.6804,
+     "gemini_start_ms": 13578,
+     "mora_est_start_ms": 14100,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "次の時代の計算機",
+     "sentence_index": 2,
+     "char_offset": 21,
+     "start_ms": 16026,
+     "start_p_slot": 0.7879,
+     "gemini_start_ms": 15980,
+     "mora_est_start_ms": 16071,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "qm7-answer",
+   "scene": 7,
+   "is_scene_end": false,
+   "audio_ms": 25490,
+   "pad_ms": 1050,
+   "slot_ms": 26540,
+   "chars": 138,
+   "boundary_mid_ms": [
+    0,
+    1960,
+    6690,
+    9300,
+    17540,
+    25490
+   ],
+   "boundary_pause_indices": [
+    0,
+    2,
+    4,
+    7
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 0,
+     "pause_start_ms": 1540,
+     "pause_end_ms": 2380,
+     "pause_mid_ms": 1960,
+     "pause_dur_ms": 840,
+     "gemini_boundary_ms": 1840
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 2,
+     "pause_start_ms": 6160,
+     "pause_end_ms": 7220,
+     "pause_mid_ms": 6690,
+     "pause_dur_ms": 1060,
+     "gemini_boundary_ms": 6497
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 4,
+     "pause_start_ms": 8840,
+     "pause_end_ms": 9760,
+     "pause_mid_ms": 9300,
+     "pause_dur_ms": 920,
+     "gemini_boundary_ms": 9040
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 7,
+     "pause_start_ms": 17100,
+     "pause_end_ms": 17980,
+     "pause_mid_ms": 17540,
+     "pause_dur_ms": 880,
+     "gemini_boundary_ms": 17597
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "最初の問いに戻りましょう。",
+     "start_ms": 0,
+     "end_ms": 1540,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.058,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 1960,
+     "chars_per_sec_boundary": 6.63,
+     "chars_per_sec_speech": 8.44,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "「一粒の電子は、ふたつの穴を同時に通れるのか」。",
+     "start_ms": 2380,
+     "end_ms": 6160,
+     "start_p_slot": 0.0897,
+     "end_p_slot": 0.2321,
+     "boundary_start_mid_ms": 1960,
+     "boundary_end_mid_ms": 6690,
+     "chars_per_sec_boundary": 5.07,
+     "chars_per_sec_speech": 6.35,
+     "keywords": [
+      {
+       "text": "ふたつの穴を同時に通れるのか",
+       "sentence_index": 1,
+       "char_offset": 8,
+       "start_ms": 4020,
+       "start_p_slot": 0.1515,
+       "gemini_start_ms": 3650,
+       "mora_est_start_ms": 4020,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "答えは、こう言えます。",
+     "start_ms": 7220,
+     "end_ms": 8840,
+     "start_p_slot": 0.272,
+     "end_p_slot": 0.3331,
+     "boundary_start_mid_ms": 6690,
+     "boundary_end_mid_ms": 9300,
+     "chars_per_sec_boundary": 4.21,
+     "chars_per_sec_speech": 6.79,
+     "keywords": []
+    },
+    {
+     "index": 3,
+     "text": "見ていないあいだ、電子は確率の波としてふたつの穴を同時に通り抜け、自分自身と干渉する。",
+     "start_ms": 9760,
+     "end_ms": 17100,
+     "start_p_slot": 0.3677,
+     "end_p_slot": 0.6443,
+     "boundary_start_mid_ms": 9300,
+     "boundary_end_mid_ms": 17540,
+     "chars_per_sec_boundary": 5.22,
+     "chars_per_sec_speech": 5.86,
+     "keywords": [
+      {
+       "text": "確率の波",
+       "sentence_index": 3,
+       "char_offset": 12,
+       "start_ms": 11900,
+       "start_p_slot": 0.4484,
+       "gemini_start_ms": 11937,
+       "mora_est_start_ms": 11862,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "自分自身と干渉",
+       "sentence_index": 3,
+       "char_offset": 33,
+       "start_ms": 15344,
+       "start_p_slot": 0.5782,
+       "gemini_start_ms": 15637,
+       "mora_est_start_ms": 15052,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "けれど、どちらを通ったかを測ろうとした瞬間、その波はほどけ、ひとつの粒として姿を見せるのです。",
+     "start_ms": 17980,
+     "end_ms": 25490,
+     "start_p_slot": 0.6775,
+     "end_p_slot": 0.9604,
+     "boundary_start_mid_ms": 17540,
+     "boundary_end_mid_ms": 25490,
+     "chars_per_sec_boundary": 5.91,
+     "chars_per_sec_speech": 6.26,
+     "keywords": [
+      {
+       "text": "測ろうとした瞬間",
+       "sentence_index": 4,
+       "char_offset": 13,
+       "start_ms": 20133,
+       "start_p_slot": 0.7586,
+       "gemini_start_ms": 20254,
+       "mora_est_start_ms": 20011,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "ひとつの粒",
+       "sentence_index": 4,
+       "char_offset": 30,
+       "start_ms": 23280,
+       "start_p_slot": 0.8772,
+       "gemini_start_ms": 22777,
+       "mora_est_start_ms": 23280,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "ふたつの穴を同時に通れるのか",
+     "sentence_index": 1,
+     "char_offset": 8,
+     "start_ms": 4020,
+     "start_p_slot": 0.1515,
+     "gemini_start_ms": 3650,
+     "mora_est_start_ms": 4020,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "確率の波",
+     "sentence_index": 3,
+     "char_offset": 12,
+     "start_ms": 11900,
+     "start_p_slot": 0.4484,
+     "gemini_start_ms": 11937,
+     "mora_est_start_ms": 11862,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "自分自身と干渉",
+     "sentence_index": 3,
+     "char_offset": 33,
+     "start_ms": 15344,
+     "start_p_slot": 0.5782,
+     "gemini_start_ms": 15637,
+     "mora_est_start_ms": 15052,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "測ろうとした瞬間",
+     "sentence_index": 4,
+     "char_offset": 13,
+     "start_ms": 20133,
+     "start_p_slot": 0.7586,
+     "gemini_start_ms": 20254,
+     "mora_est_start_ms": 20011,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ひとつの粒",
+     "sentence_index": 4,
+     "char_offset": 30,
+     "start_ms": 23280,
+     "start_p_slot": 0.8772,
+     "gemini_start_ms": 22777,
+     "mora_est_start_ms": 23280,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "qm7-close",
+   "scene": 7,
+   "is_scene_end": true,
+   "audio_ms": 27920,
+   "pad_ms": 1750,
+   "slot_ms": 29670,
+   "chars": 167,
+   "boundary_mid_ms": [
+    0,
+    10940,
+    18640,
+    23450,
+    27920
+   ],
+   "boundary_pause_indices": [
+    2,
+    5,
+    7
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 10460,
+     "pause_end_ms": 11420,
+     "pause_mid_ms": 10940,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 10775
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 5,
+     "pause_start_ms": 18180,
+     "pause_end_ms": 19100,
+     "pause_mid_ms": 18640,
+     "pause_dur_ms": 920,
+     "gemini_boundary_ms": 18443
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 7,
+     "pause_start_ms": 23080,
+     "pause_end_ms": 23820,
+     "pause_mid_ms": 23450,
+     "pause_dur_ms": 740,
+     "gemini_boundary_ms": 23431
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "私たちが暮らす大きな世界の物理学と、原子や電子が支配するミクロの世界の量子力学では、そもそも従っている根本的なルールがまったく異なります。",
+     "start_ms": 0,
+     "end_ms": 10460,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.3525,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 10940,
+     "chars_per_sec_boundary": 6.31,
+     "chars_per_sec_speech": 6.6,
+     "keywords": [
+      {
+       "text": "大きな世界の物理学",
+       "sentence_index": 0,
+       "char_offset": 7,
+       "start_ms": 907,
+       "start_p_slot": 0.0306,
+       "gemini_start_ms": 1656,
+       "mora_est_start_ms": 907,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "ミクロの世界の量子力学",
+       "sentence_index": 0,
+       "char_offset": 28,
+       "start_ms": 4645,
+       "start_p_slot": 0.1566,
+       "gemini_start_ms": 4420,
+       "mora_est_start_ms": 4870,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "根本的なルールがまったく異なります",
+       "sentence_index": 0,
+       "char_offset": 51,
+       "start_ms": 8379,
+       "start_p_slot": 0.2824,
+       "gemini_start_ms": 7463,
+       "mora_est_start_ms": 8379,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "日常の常識である「粒か、波か」という枠をそのまま当てはめれば、不思議に見えるのも当然なのです。",
+     "start_ms": 11420,
+     "end_ms": 18180,
+     "start_p_slot": 0.3849,
+     "end_p_slot": 0.6127,
+     "boundary_start_mid_ms": 10940,
+     "boundary_end_mid_ms": 18640,
+     "chars_per_sec_boundary": 6.1,
+     "chars_per_sec_speech": 6.95,
+     "keywords": [
+      {
+       "text": "粒か、波か",
+       "sentence_index": 1,
+       "char_offset": 9,
+       "start_ms": 12842,
+       "start_p_slot": 0.4328,
+       "gemini_start_ms": 13030,
+       "mora_est_start_ms": 12653,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "当たり前を疑い、自然が見せる答えに耳を澄ませること。",
+     "start_ms": 19100,
+     "end_ms": 23080,
+     "start_p_slot": 0.6437,
+     "end_p_slot": 0.7779,
+     "boundary_start_mid_ms": 18640,
+     "boundary_end_mid_ms": 23450,
+     "chars_per_sec_boundary": 5.41,
+     "chars_per_sec_speech": 6.53,
+     "keywords": [
+      {
+       "text": "当たり前を疑い",
+       "sentence_index": 2,
+       "char_offset": 0,
+       "start_ms": 19218,
+       "start_p_slot": 0.6477,
+       "gemini_start_ms": 19336,
+       "mora_est_start_ms": 19100,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "そこから、私たちの世界の新しい見え方が始まります。",
+     "start_ms": 23820,
+     "end_ms": 27920,
+     "start_p_slot": 0.8028,
+     "end_p_slot": 0.941,
+     "boundary_start_mid_ms": 23450,
+     "boundary_end_mid_ms": 27920,
+     "chars_per_sec_boundary": 5.59,
+     "chars_per_sec_speech": 6.1,
+     "keywords": [
+      {
+       "text": "新しい見え方",
+       "sentence_index": 3,
+       "char_offset": 12,
+       "start_ms": 26029,
+       "start_p_slot": 0.8773,
+       "gemini_start_ms": 25272,
+       "mora_est_start_ms": 26029,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "大きな世界の物理学",
+     "sentence_index": 0,
+     "char_offset": 7,
+     "start_ms": 907,
+     "start_p_slot": 0.0306,
+     "gemini_start_ms": 1656,
+     "mora_est_start_ms": 907,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ミクロの世界の量子力学",
+     "sentence_index": 0,
+     "char_offset": 28,
+     "start_ms": 4645,
+     "start_p_slot": 0.1566,
+     "gemini_start_ms": 4420,
+     "mora_est_start_ms": 4870,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "根本的なルールがまったく異なります",
+     "sentence_index": 0,
+     "char_offset": 51,
+     "start_ms": 8379,
+     "start_p_slot": 0.2824,
+     "gemini_start_ms": 7463,
+     "mora_est_start_ms": 8379,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "粒か、波か",
+     "sentence_index": 1,
+     "char_offset": 9,
+     "start_ms": 12842,
+     "start_p_slot": 0.4328,
+     "gemini_start_ms": 13030,
+     "mora_est_start_ms": 12653,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "当たり前を疑い",
+     "sentence_index": 2,
+     "char_offset": 0,
+     "start_ms": 19218,
+     "start_p_slot": 0.6477,
+     "gemini_start_ms": 19336,
+     "mora_est_start_ms": 19100,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "新しい見え方",
+     "sentence_index": 3,
+     "char_offset": 12,
+     "start_ms": 26029,
+     "start_p_slot": 0.8773,
+     "gemini_start_ms": 25272,
+     "mora_est_start_ms": 26029,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  }
+ ]
+}

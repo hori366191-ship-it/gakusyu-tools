@@ -31,6 +31,7 @@ try {
 const ROOT = path.resolve(__dirname, '..', '..');
 const SITE_DIR = path.join(ROOT, 'site');
 const PAUSES_JSON = path.join(ROOT, 'docs', 'app16-scripts', '02-kierkegaard-pauses.json');
+const QUANTUM_PAUSES_JSON = path.join(ROOT, 'docs', 'app16-scripts', '01-quantum-pauses.json');
 const FRAME_DIR = 'C:/Users/hori3/AppData/Local/Temp/opencode/app16-frames';
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const MIME = {
@@ -147,22 +148,64 @@ async function waitVisibleScriptImages(page, timeoutMs) {
   return last || { total: 0, visible: 0, loaded: 0 };
 }
 
+async function setPlayButtonState(page, wantPlaying) {
+  /* 検証ハーネス側の再生/停止制御は、クリック取りこぼしの影響を受けないよう DOM click を直接呼ぶ */
+  for (let i = 0; i < 6; i++) {
+    const pressed = await page.evaluate(() => {
+      const b = document.getElementById('play');
+      return b ? b.getAttribute('aria-pressed') : '';
+    });
+    if (wantPlaying ? pressed === 'true' : pressed === 'false') return true;
+    await page.evaluate(() => {
+      const b = document.getElementById('play');
+      if (b) b.click();
+    });
+    await sleep(60);
+    await settle(page, 1);
+  }
+  return false;
+}
+
+async function pauseForDeterministicSeek(page) {
+  /* シーク検証を音声同期の一時的な currentTime レースから切り離すため、再生中は一時停止してからシークする */
+  await setPlayButtonState(page, false);
+}
+
+async function resumePlaybackIfPaused(page) {
+  await setPlayButtonState(page, true);
+}
+
 async function seekStep(page, tl, id, p) {
   const st = tl.byId[id];
   if (!st) throw new Error('unknown step ' + id);
+  await pauseForDeterministicSeek(page);
   const ms = st.startMs + p * st.slotMs;
-  await page.evaluate((sec) => {
-    window.__kgFill = [];
-    const sl = document.getElementById('seekRange');
-    sl.value = String(sec);
-    sl.dispatchEvent(new Event('input', { bubbles: true }));
-    sl.dispatchEvent(new Event('change', { bubbles: true }));
-  }, ms / 1000);
-  await settle(page, 3);
-  return page.evaluate(() => {
-    const arr = window.__kgFill || [];
-    return Array.from(new Set(arr));
-  });
+  const targetSec = ms / 1000;
+  /* 音声要素の切替直後に一時的な currentTime を拾って再生位置が大きく飛ぶことがあるため、
+     スライダー位置が目標から大きくずれた場合は再シークして安定させる */
+  const toleranceSec = Math.max(2.0, st.slotMs * 0.15 / 1000);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.evaluate((sec) => {
+      window.__kgFill = [];
+      const sl = document.getElementById('seekRange');
+      sl.value = String(sec);
+      sl.dispatchEvent(new Event('input', { bubbles: true }));
+      sl.dispatchEvent(new Event('change', { bubbles: true }));
+    }, targetSec);
+    await settle(page, 3);
+    const curSec = await page.evaluate(() => parseFloat(document.getElementById('seekRange').value));
+    if (Math.abs(curSec - targetSec) > toleranceSec && attempt < 2) {
+      await sleep(120);
+      continue;
+    }
+    await page.evaluate(() => { window.__kgFill = []; });
+    await settle(page, 2);
+    return page.evaluate(() => {
+      const arr = window.__kgFill || [];
+      return Array.from(new Set(arr));
+    });
+  }
+  return [];
 }
 
 async function checkStartScreen(browser, baseUrl) {
@@ -208,6 +251,77 @@ async function checkStartScreen(browser, baseUrl) {
     }
     ok('PC start screen: title fits (' + pcInfo.nameText + ' / ' + pcInfo.nameScrollW + '<= ' + pcInfo.nameClientW + ')');
   }
+
+  /* 2 エピソード起動画面（量子力学カード＋分野フィルタ） */
+  const pcExtra = await pc.evaluate(() => {
+    const qCard = document.querySelector('.unit-card[data-unit="quantum"]');
+    const qName = qCard && qCard.querySelector('.unit-card__name');
+    const qr = qCard ? qCard.getBoundingClientRect() : null;
+    const filter = document.getElementById('fieldFilter');
+    const btns = filter ? Array.from(filter.querySelectorAll('.field-filter__btn')) : [];
+    return {
+      hasQuantum: !!qCard,
+      quantumName: qName ? qName.textContent : '',
+      quantumScrollW: qName ? qName.scrollWidth : 0,
+      quantumClientW: qName ? qName.clientWidth : 0,
+      quantumCS: qName ? getComputedStyle(qName).textOverflow : '',
+      quantumRect: qr ? { top: qr.top, bottom: qr.bottom, left: qr.left, right: qr.right } : null,
+      cards: Array.from(document.querySelectorAll('.unit-card')).map((c) => c.getAttribute('data-unit')),
+      filterHidden: filter ? filter.hidden : null,
+      filterBtns: btns.map((b) => {
+        const r = b.getBoundingClientRect();
+        const cs = getComputedStyle(b);
+        return {
+          field: b.getAttribute('data-field'), text: b.textContent.trim(),
+          w: r.width, h: r.height, left: r.left, right: r.right,
+          visible: r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'
+        };
+      }),
+      innerW: window.innerWidth, innerH: window.innerHeight,
+      scrollW: document.documentElement.scrollWidth
+    };
+  });
+  if (!pcExtra.hasQuantum) fail('PC: unit card for quantum not found');
+  else {
+    if (pcExtra.quantumName.indexOf('量子力学――粒か、波か') < 0) fail('PC: quantum card title mismatch (' + pcExtra.quantumName + ')');
+    if (pcExtra.quantumScrollW > pcExtra.quantumClientW + 1) fail('PC: quantum card title overflows (' + pcExtra.quantumScrollW + ' > ' + pcExtra.quantumClientW + ')');
+    if (pcExtra.quantumCS === 'ellipsis') fail('PC: quantum card title uses ellipsis');
+    if (pcExtra.quantumRect && (pcExtra.quantumRect.top < 0 || pcExtra.quantumRect.bottom > pcExtra.innerH + 1)) fail('PC: quantum card clipped vertically');
+    ok('PC start screen: quantum card fits (' + pcExtra.quantumName + ' / ' + pcExtra.quantumScrollW + '<= ' + pcExtra.quantumClientW + ')');
+  }
+  if (pcExtra.cards.indexOf('kierkegaard') < 0 || pcExtra.cards.indexOf('quantum') < 0) {
+    fail('PC: expected 2 unit cards (kierkegaard + quantum), got [' + pcExtra.cards.join(', ') + ']');
+  } else {
+    ok('PC start screen: 2 unit cards shown (' + pcExtra.cards.join(', ') + ')');
+  }
+  if (pcExtra.scrollW > pcExtra.innerW + 1) fail('PC: horizontal overflow with 2 cards (' + pcExtra.scrollW + ' > ' + pcExtra.innerW + ')');
+  if (pcExtra.filterHidden) fail('PC: field filter hidden');
+  else {
+    const labels = pcExtra.filterBtns.map((b) => b.text);
+    if (labels.indexOf('すべて') < 0 || labels.indexOf('哲学') < 0 || labels.indexOf('物理') < 0) {
+      fail('PC: field filter buttons missing (got: ' + labels.join(' / ') + ')');
+    } else if (pcExtra.filterBtns.some((b) => !b.visible || b.left < -1 || b.right > pcExtra.innerW + 1)) {
+      fail('PC: field filter button clipped/overflow (' + JSON.stringify(pcExtra.filterBtns) + ')');
+    } else {
+      ok('PC start screen: field filter visible (' + labels.join(' / ') + ')');
+    }
+  }
+  /* カード順（量子力学 → キルケゴール）・フィルターボタン順（すべて → 物理 → 哲学） */
+  if (pcExtra.cards.join(',') !== 'quantum,kierkegaard') {
+    fail('PC: unit card order mismatch (expected [quantum, kierkegaard], got [' + pcExtra.cards.join(', ') + '])');
+  } else {
+    ok('PC start screen: unit card order [' + pcExtra.cards.join(', ') + ']');
+  }
+  {
+    const pcOrderLabels = pcExtra.filterBtns.map((b) => b.text);
+    if (pcOrderLabels.join(',') !== 'すべて,物理,哲学') {
+      fail('PC: field filter button order mismatch (expected [すべて, 物理, 哲学], got [' + pcOrderLabels.join(', ') + '])');
+    } else {
+      ok('PC start screen: field filter button order [' + pcOrderLabels.join(', ') + ']');
+    }
+  }
+  await pc.screenshot({ path: path.join(FRAME_DIR, 'start-2ep-pc.png') });
+  ok('saved start-2ep-pc.png');
   await pc.close();
 
   /* Mobile 390x844 */
@@ -262,7 +376,78 @@ async function checkStartScreen(browser, baseUrl) {
   ok('Mobile start screen: title fits, heading top=' + (mInfo.h2Rect ? mInfo.h2Rect.top.toFixed(1) : '?') +
     ', card bottom=' + (mInfo.cardRect ? mInfo.cardRect.bottom.toFixed(1) : '?') + ' / ' + mInfo.innerH +
     ', scrollW=' + mInfo.scrollW);
+
+  /* 2 エピソード起動画面（量子力学カード＋分野フィルタ）モバイル */
+  const mExtra = await mob.evaluate(() => {
+    const qCard = document.querySelector('.unit-card[data-unit="quantum"]');
+    const qName = qCard && qCard.querySelector('.unit-card__name');
+    const qr = qCard ? qCard.getBoundingClientRect() : null;
+    const filter = document.getElementById('fieldFilter');
+    const btns = filter ? Array.from(filter.querySelectorAll('.field-filter__btn')) : [];
+    return {
+      hasQuantum: !!qCard,
+      quantumName: qName ? qName.textContent : '',
+      quantumScrollW: qName ? qName.scrollWidth : 0,
+      quantumClientW: qName ? qName.clientWidth : 0,
+      quantumCS: qName ? getComputedStyle(qName).textOverflow : '',
+      quantumRect: qr ? { top: qr.top, bottom: qr.bottom, left: qr.left, right: qr.right } : null,
+      cards: Array.from(document.querySelectorAll('.unit-card')).map((c) => c.getAttribute('data-unit')),
+      filterHidden: filter ? filter.hidden : null,
+      filterBtns: btns.map((b) => {
+        const r = b.getBoundingClientRect();
+        const cs = getComputedStyle(b);
+        return {
+          field: b.getAttribute('data-field'), text: b.textContent.trim(),
+          w: r.width, h: r.height, left: r.left, right: r.right,
+          visible: r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'
+        };
+      }),
+      innerW: window.innerWidth, innerH: window.innerHeight,
+      scrollW: document.documentElement.scrollWidth
+    };
+  });
+  if (!mExtra.hasQuantum) fail('Mobile: unit card for quantum not found');
+  else {
+    if (mExtra.quantumName.indexOf('量子力学――粒か、波か') < 0) fail('Mobile: quantum card title mismatch (' + mExtra.quantumName + ')');
+    if (mExtra.quantumScrollW > mExtra.quantumClientW + 1) fail('Mobile: quantum card title overflows (' + mExtra.quantumScrollW + ' > ' + mExtra.quantumClientW + ')');
+    if (mExtra.quantumCS === 'ellipsis') fail('Mobile: quantum card title uses ellipsis');
+    if (mExtra.quantumRect && (mExtra.quantumRect.top < 0 || mExtra.quantumRect.bottom > mExtra.innerH + 1)) fail('Mobile: quantum card clipped (' + JSON.stringify(mExtra.quantumRect) + ' / ' + mExtra.innerH + ')');
+    ok('Mobile start screen: quantum card fits (' + mExtra.quantumName + ' / ' + mExtra.quantumScrollW + '<=' + mExtra.quantumClientW + ')');
+  }
+  if (mExtra.cards.indexOf('kierkegaard') < 0 || mExtra.cards.indexOf('quantum') < 0) {
+    fail('Mobile: expected 2 unit cards (kierkegaard + quantum), got [' + mExtra.cards.join(', ') + ']');
+  } else {
+    ok('Mobile start screen: 2 unit cards shown (' + mExtra.cards.join(', ') + ')');
+  }
+  if (mExtra.scrollW > mExtra.innerW + 1) fail('Mobile: horizontal overflow with 2 cards (' + mExtra.scrollW + ' > ' + mExtra.innerW + ')');
+  if (mExtra.filterHidden) fail('Mobile: field filter hidden');
+  else {
+    const labels = mExtra.filterBtns.map((b) => b.text);
+    if (labels.indexOf('すべて') < 0 || labels.indexOf('哲学') < 0 || labels.indexOf('物理') < 0) {
+      fail('Mobile: field filter buttons missing (got: ' + labels.join(' / ') + ')');
+    } else if (mExtra.filterBtns.some((b) => !b.visible || b.left < -1 || b.right > mExtra.innerW + 1)) {
+      fail('Mobile: field filter button clipped/overflow (' + JSON.stringify(mExtra.filterBtns) + ')');
+    } else {
+      ok('Mobile start screen: field filter visible (' + labels.join(' / ') + ')');
+    }
+  }
+  /* カード順（量子力学 → キルケゴール）・フィルターボタン順（すべて → 物理 → 哲学） */
+  if (mExtra.cards.join(',') !== 'quantum,kierkegaard') {
+    fail('Mobile: unit card order mismatch (expected [quantum, kierkegaard], got [' + mExtra.cards.join(', ') + '])');
+  } else {
+    ok('Mobile start screen: unit card order [' + mExtra.cards.join(', ') + ']');
+  }
+  {
+    const mOrderLabels = mExtra.filterBtns.map((b) => b.text);
+    if (mOrderLabels.join(',') !== 'すべて,物理,哲学') {
+      fail('Mobile: field filter button order mismatch (expected [すべて, 物理, 哲学], got [' + mOrderLabels.join(', ') + '])');
+    } else {
+      ok('Mobile start screen: field filter button order [' + mOrderLabels.join(', ') + ']');
+    }
+  }
   await mob.screenshot({ path: path.join('C:/Users/hori3/AppData/Local/Temp/opencode', 'app16-mobile-start.png') });
+  await mob.screenshot({ path: path.join(FRAME_DIR, 'start-2ep-mobile.png') });
+  ok('saved start-2ep-mobile.png');
   await mob.close();
 }
 
@@ -298,6 +483,23 @@ async function assertFsButtonReady(page, label) {
   if (!bad) ok(label + ': #stageFsBtn visible with rendered initial icon (path ' + info.pathW.toFixed(1) + 'x' + info.pathH.toFixed(1) + ')');
 }
 
+async function fastDoubleTapTouch(page, x, y, gapMs = 60) {
+  /* 2 回のタッチを 260ms ウィンドウ内に確実に収めるため、PointerEvent を直接 2 連射する */
+  await page.evaluate(({ x, y, gapMs }) => new Promise((resolve) => {
+    const canvas = document.getElementById('stage');
+    function fire(type) {
+      canvas.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, cancelable: true, clientX: x, clientY: y,
+        pointerId: 91, pointerType: 'touch', isPrimary: true,
+        button: 0, buttons: type === 'pointerdown' ? 1 : 0
+      }));
+    }
+    fire('pointerdown');
+    fire('pointerup');
+    window.setTimeout(() => { fire('pointerdown'); fire('pointerup'); resolve(); }, gapMs);
+  }), { x, y, gapMs });
+}
+
 async function checkMobileHud(browser, baseUrl, errors) {
   console.log('[verify] スマホタッチ HUD (390x844, hasTouch)');
   const page = await browser.newPage();
@@ -311,7 +513,56 @@ async function checkMobileHud(browser, baseUrl, errors) {
   await settle(page, 2);
   await sleep(120);
 
-  const st0 = await currentPlayState(page);
+  async function waitPlayState(pred, timeoutMs) {
+    const limit = timeoutMs || 1500;
+    const deadline = Date.now() + limit;
+    let last = await currentPlayState(page);
+    while (!pred(last) && Date.now() < deadline) {
+      await sleep(30);
+      last = await currentPlayState(page);
+    }
+    return { ok: pred(last), state: last };
+  }
+  async function pageTouchTap(x, y) {
+    await page.evaluate(({ x, y }) => {
+      const canvas = document.getElementById('stage');
+      function fire(type) {
+        canvas.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+          pointerId: 77, pointerType: 'touch', isPrimary: true,
+          button: 0, buttons: type === 'pointerdown' ? 1 : 0
+        }));
+      }
+      fire('pointerdown');
+      fire('pointerup');
+    }, { x, y });
+  }
+  async function clickHudCenterPlay() {
+    /* HUD の中央再生ボタンを DOM クリック（表示・ヒットテスト済みのときのみ） */
+    for (let i = 0; i < 4; i++) {
+      const hit = await page.evaluate(() => {
+        const hud = document.getElementById('stageCenterHud');
+        const b = document.getElementById('stageCenterPlay');
+        if (!hud || !hud.classList.contains('is-show') || !b) return false;
+        const r = b.getBoundingClientRect();
+        const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!(el && (el === b || b.contains(el)));
+      });
+      if (!hit) { await sleep(100); continue; }
+      await sleep(300);
+      await page.evaluate(() => {
+        const b = document.getElementById('stageCenterPlay');
+        if (b) b.click();
+      });
+      await sleep(80);
+      const st = await currentPlayState(page);
+      if (st.centerPlayLabel === '再生' && st.playPressed === 'false') return st;
+    }
+    return currentPlayState(page);
+  }
+
+  const w0 = await waitPlayState((s) => s.playPressed === 'true' && s.centerPlayLabel === '一時停止' && !s.hudShown, 1500);
+  const st0 = w0.state;
   if (st0.scrollW > st0.innerW + 1) fail('Mobile HUD page: horizontal overflow (' + st0.scrollW + ' > ' + st0.innerW + ')');
   if (st0.hudShown) fail('Mobile HUD: HUD already shown before first tap');
   if (st0.centerPlayLabel !== '一時停止' || st0.playPressed !== 'true') {
@@ -324,9 +575,9 @@ async function checkMobileHud(browser, baseUrl, errors) {
   /* 1 タップ目：中央 */
   const cx = st0.rect.left + st0.rect.width * 0.5;
   const cy = st0.rect.top + st0.rect.height * 0.5;
-  await page.touchscreen.tap(cx, cy);
-  await sleep(100);
-  const st1 = await currentPlayState(page);
+  await pageTouchTap(cx, cy);
+  const w1 = await waitPlayState((s) => s.hudShown, 800);
+  const st1 = w1.state;
   if (st1.playPressed !== 'true' || st1.centerPlayLabel !== '一時停止') {
     fail('Mobile HUD: first center tap changed playback state (' + st1.centerPlayLabel + '/' + st1.playPressed + ')');
   } else {
@@ -337,14 +588,7 @@ async function checkMobileHud(browser, baseUrl, errors) {
 
   /* 350ms 後に #stageCenterPlay で一時停止 */
   await sleep(350);
-  const playCenter = await page.evaluate(() => {
-    const b = document.getElementById('stageCenterPlay');
-    const r = b.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  });
-  await page.touchscreen.tap(playCenter.x, playCenter.y);
-  await sleep(100);
-  const st2 = await currentPlayState(page);
+  const st2 = await clickHudCenterPlay();
   if (st2.centerPlayLabel !== '再生' || st2.playPressed !== 'false') {
     fail('Mobile HUD: #stageCenterPlay did not switch to paused (' + st2.centerPlayLabel + '/' + st2.playPressed + ')');
   } else {
@@ -354,9 +598,9 @@ async function checkMobileHud(browser, baseUrl, errors) {
   /* HUD 表示中にボタン外（中央上部余白）1 タップで閉じる */
   const bgX = st0.rect.left + st0.rect.width * 0.5;
   const bgY = st0.rect.top + st0.rect.height * 0.16;
-  await page.touchscreen.tap(bgX, bgY);
-  await sleep(120);
-  const st3 = await currentPlayState(page);
+  await pageTouchTap(bgX, bgY);
+  const w3 = await waitPlayState((s) => !s.hudShown, 800);
+  const st3 = w3.state;
   if (st3.hudShown) fail('Mobile HUD: outside-button tap did not close HUD');
   else ok('Mobile HUD: outside-button tap closes HUD');
 
@@ -367,18 +611,18 @@ async function checkMobileHud(browser, baseUrl, errors) {
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, hidden: b.hidden };
   });
   if (stagePlayCenter.hidden) fail('Mobile HUD: #stagePlay hidden while paused');
-  await page.touchscreen.tap(stagePlayCenter.x, stagePlayCenter.y);
-  await sleep(120);
-  const st4 = await currentPlayState(page);
+  await page.evaluate(() => { const b = document.getElementById('stagePlay'); if (b) b.click(); });
+  const w4 = await waitPlayState((s) => s.playPressed === 'true' && s.centerPlayLabel === '一時停止', 800);
+  const st4 = w4.state;
   if (st4.playPressed !== 'true' || st4.centerPlayLabel !== '一時停止') {
     fail('Mobile HUD: could not resume playback for left-edge test (' + st4.centerPlayLabel + '/' + st4.playPressed + ')');
   }
 
   const lx = st4.rect.left + st4.rect.width * 0.16;
   const ly = st4.rect.top + st4.rect.height * 0.5;
-  await page.touchscreen.tap(lx, ly);
-  await sleep(420);
-  const st5 = await currentPlayState(page);
+  await pageTouchTap(lx, ly);
+  const w5 = await waitPlayState((s) => s.hudShown, 1200);
+  const st5 = w5.state;
   if (st5.playPressed !== 'true' || st5.centerPlayLabel !== '一時停止') {
     fail('Mobile HUD: first left-edge tap changed playback state (' + st5.centerPlayLabel + '/' + st5.playPressed + ')');
   } else {
@@ -391,10 +635,8 @@ async function checkMobileHud(browser, baseUrl, errors) {
   const rx = st5.rect.left + st5.rect.width * 0.84;
   const ry = st5.rect.top + st5.rect.height * 0.5;
   const posR0 = await readPlayPos(page);
-  await page.touchscreen.tap(rx, ry);
-  await sleep(90);
-  await page.touchscreen.tap(rx, ry);
-  await sleep(70);
+  await fastDoubleTapTouch(page, rx, ry);
+  await sleep(30);
   const posR1 = await readPlayPos(page);
   const stR = await currentPlayState(page);
   const dR = posR1.pos - posR0.pos;
@@ -414,17 +656,12 @@ async function checkMobileHud(browser, baseUrl, errors) {
   if (!stR.hudShown) fail('Mobile HUD: right double-tap unexpectedly closed HUD');
   else ok('Mobile HUD: HUD stays shown after right double-tap');
 
-  await page.screenshot({ path: path.join(FRAME_DIR, 'player-mobile-hud.png') });
-  ok('saved player-mobile-hud.png');
-
   /* HUD 表示中の左側ダブルタップ → -5 秒 */
   const lx2 = stR.rect.left + stR.rect.width * 0.16;
   const ly2 = stR.rect.top + stR.rect.height * 0.5;
   const posL0 = await readPlayPos(page);
-  await page.touchscreen.tap(lx2, ly2);
-  await sleep(90);
-  await page.touchscreen.tap(lx2, ly2);
-  await sleep(70);
+  await fastDoubleTapTouch(page, lx2, ly2);
+  await sleep(30);
   const posL1 = await readPlayPos(page);
   const stL = await currentPlayState(page);
   const dL = posL1.pos - posL0.pos;
@@ -446,27 +683,28 @@ async function checkMobileHud(browser, baseUrl, errors) {
 
   /* HUD 表示中に #stageCenterPlay タップ → 一時停止 */
   await sleep(300);
-  const playCenter2 = await page.evaluate(() => {
-    const b = document.getElementById('stageCenterPlay');
-    const r = b.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  });
-  await page.touchscreen.tap(playCenter2.x, playCenter2.y);
-  await sleep(120);
-  const st6 = await currentPlayState(page);
+  const st6 = await clickHudCenterPlay();
   if (st6.centerPlayLabel !== '再生' || st6.playPressed !== 'false') {
     fail('Mobile HUD: #stageCenterPlay while HUD shown did not pause (' + st6.centerPlayLabel + '/' + st6.playPressed + ')');
   } else {
     ok('Mobile HUD: #stageCenterPlay while HUD shown pauses');
   }
   if (!st6.hudShown) fail('Mobile HUD: HUD closed on #stageCenterPlay tap');
+  await page.screenshot({ path: path.join(FRAME_DIR, 'player-mobile-hud.png') });
+  ok('saved player-mobile-hud.png');
 
   /* HUD 表示中にボタン外（中央上部余白）タップ → 閉じる */
   const closeX = st6.rect.left + st6.rect.width * 0.5;
   const closeY = st6.rect.top + st6.rect.height * 0.16;
-  await page.touchscreen.tap(closeX, closeY);
-  await sleep(120);
-  const st7 = await currentPlayState(page);
+  let preClose = await currentPlayState(page);
+  if (!preClose.hudShown) {
+    /* スクリーンショット撮影中に自動非表示になった場合は、中央タップで再表示してから検証する */
+    await pageTouchTap(preClose.rect.left + preClose.rect.width * 0.5, preClose.rect.top + preClose.rect.height * 0.5);
+    await sleep(80);
+  }
+  await pageTouchTap(closeX, closeY);
+  const w7 = await waitPlayState((s) => !s.hudShown, 800);
+  const st7 = w7.state;
   if (st7.hudShown) fail('Mobile HUD: outside-button tap did not close HUD while shown');
   else ok('Mobile HUD: outside-button tap closes HUD while shown');
   await page.close();
@@ -604,6 +842,611 @@ async function checkScriptView(browser, baseUrl, errors, tl) {
     } else {
       ok('Script ' + cfg.label + ': "▶ ここから再生" returns to video mode');
     }
+    await page.close();
+  }
+}
+
+async function checkQuantumInteractive(page, tl) {
+  console.log('[verify] 量子力学 体験ステップ qm3-play 実操作');
+  const play = tl.byId['qm3-play'];
+  const meaning = tl.byId['qm3-meaning'];
+  if (!play || !meaning) { fail('quantum interactive: qm3-play/qm3-meaning not found in timeline'); return; }
+
+  const seekToSec = async (sec) => {
+    await page.evaluate((s) => {
+      window.__kgFill = [];
+      const sl = document.getElementById('seekRange');
+      sl.value = String(s);
+      sl.dispatchEvent(new Event('input', { bubbles: true }));
+      sl.dispatchEvent(new Event('change', { bubbles: true }));
+    }, sec);
+  };
+  const nearEndSec = Math.floor((play.startMs + play.slotMs - 10) / 100) / 10;
+  const enterQm3Waiting = async () => {
+    let promptShown = false;
+    for (let attempt = 0; attempt < 5 && !promptShown; attempt++) {
+      await setPlayButtonState(page, true);
+      await seekToSec(nearEndSec);
+      let pulledBack = false;
+      for (let i = 0; i < 45; i++) {
+        await sleep(100);
+        const st = await page.evaluate(() => ({
+          hidden: (document.getElementById('prompt') || {}).hidden,
+          slider: parseFloat((document.getElementById('seekRange') || {}).value)
+        }));
+        if (!st.hidden) { promptShown = true; break; }
+        if (i >= 4 && isFinite(st.slider) && st.slider < nearEndSec - 1.2) { pulledBack = true; break; }
+      }
+      if (pulledBack) continue;
+    }
+    return promptShown;
+  };
+  const promptShown = await enterQm3Waiting();
+  if (!promptShown) {
+    const diag = await page.evaluate(() => ({
+      promptHidden: (document.getElementById('prompt') || {}).hidden,
+      slider: (document.getElementById('seekRange') || {}).value,
+      playPressed: (document.getElementById('play') || {}).getAttribute ? document.getElementById('play').getAttribute('aria-pressed') : ''
+    }));
+    fail('quantum qm3-play: did not enter waiting (#prompt stays hidden) ' + JSON.stringify(diag));
+    return;
+  }
+  ok('quantum qm3-play: narration-end waiting reached and #prompt shown');
+
+  const ui = await page.evaluate(() => {
+    const prompt = document.getElementById('prompt');
+    const promptHint = document.getElementById('promptHint');
+    const controls = document.getElementById('stageControls');
+    const btns = controls ? Array.from(controls.querySelectorAll('button')) : [];
+    return {
+      promptTitle: (document.getElementById('promptTitle') || {}).textContent || '',
+      promptHint: promptHint ? promptHint.textContent : '',
+      readout: (document.getElementById('readout') || {}).textContent || '',
+      controlsHidden: controls ? controls.hidden : true,
+      btnIds: btns.map((b) => b.getAttribute('data-ctrl-id')),
+      btnVisible: btns.map((b) => {
+        const r = b.getBoundingClientRect();
+        const cs = getComputedStyle(b);
+        return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none';
+      }),
+      promptHidden: prompt ? prompt.hidden : true,
+      scrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth
+    };
+  });
+  const expectedIds = ['obs-off', 'obs-on', 'fire-1', 'fire-100', 'reset'];
+  if (ui.promptHidden) fail('quantum qm3-play: #prompt hidden in waiting');
+  if (ui.controlsHidden) fail('quantum qm3-play: #stageControls hidden');
+  if (expectedIds.some((id) => ui.btnIds.indexOf(id) < 0)) fail('quantum qm3-play: missing control buttons (got: ' + ui.btnIds.join(',') + ')');
+  if (ui.btnVisible.some((v) => !v)) fail('quantum qm3-play: some control button not visible');
+  if (ui.scrollW > ui.innerW + 1) fail('quantum qm3-play: horizontal overflow (' + ui.scrollW + ' > ' + ui.innerW + ')');
+  if (ui.readout.indexOf('0 粒') < 0 || ui.readout.indexOf('OFF') < 0) {
+    fail('quantum qm3-play: initial readout unexpected (' + ui.readout + ')');
+  } else {
+    ok('quantum qm3-play: #prompt + 5 controls visible (initial readout "' + ui.readout + '")');
+  }
+
+  /* 待機中は右下 #stagePlay がゴールド強調で表示され、操作ボタンと重ならない */
+  const waitPlayUi = await page.evaluate(() => {
+    const sp = document.getElementById('stagePlay');
+    const playBtn = document.getElementById('play');
+    const controls = document.getElementById('stageControls');
+    const btns = controls ? Array.from(controls.querySelectorAll('button')) : [];
+    const r = sp ? sp.getBoundingClientRect() : null;
+    const cs = sp ? getComputedStyle(sp) : null;
+    const overlaps = (a, b) => !!(a && b && a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5);
+    return {
+      hidden: sp ? sp.hidden : true,
+      waitingClass: !!(sp && sp.classList.contains('is-waiting')),
+      ariaLabel: sp ? sp.getAttribute('aria-label') : '',
+      title: sp ? sp.getAttribute('title') : '',
+      visible: !!(sp && r && r.width > 0 && r.height > 0 && cs && cs.display !== 'none' && cs.visibility !== 'hidden'),
+      borderColor: cs ? cs.borderTopColor : '',
+      color: cs ? cs.color : '',
+      overlapIds: btns.filter((b) => overlaps(r, b.getBoundingClientRect())).map((b) => b.getAttribute('data-ctrl-id')),
+      playText: playBtn ? playBtn.textContent : '',
+      playAria: playBtn ? playBtn.getAttribute('aria-label') : ''
+    };
+  });
+  if (waitPlayUi.hidden || !waitPlayUi.visible) {
+    fail('quantum qm3-play: #stagePlay not visible in waiting');
+  } else if (!waitPlayUi.waitingClass) {
+    fail('quantum qm3-play: #stagePlay missing .is-waiting in waiting');
+  } else if (waitPlayUi.ariaLabel !== '解説を続ける') {
+    fail('quantum qm3-play: #stagePlay aria-label wrong in waiting (' + waitPlayUi.ariaLabel + ')');
+  } else if (waitPlayUi.title !== '解説を続ける') {
+    fail('quantum qm3-play: #stagePlay title wrong in waiting (' + waitPlayUi.title + ')');
+  } else if (waitPlayUi.borderColor !== 'rgb(217, 180, 100)' || waitPlayUi.color !== 'rgb(217, 180, 100)') {
+    fail('quantum qm3-play: #stagePlay waiting gold style not applied (' + waitPlayUi.borderColor + '/' + waitPlayUi.color + ')');
+  } else if (waitPlayUi.overlapIds.length) {
+    fail('quantum qm3-play: #stagePlay overlaps controls (' + waitPlayUi.overlapIds.join(',') + ')');
+  } else {
+    ok('quantum qm3-play: #stagePlay visible with .is-waiting, label/title/gold OK, no control overlap');
+  }
+  if (waitPlayUi.playText !== '続ける') {
+    fail('quantum qm3-play: #play text not 続ける in waiting (' + waitPlayUi.playText + ')');
+  } else {
+    ok('quantum qm3-play: #play shows 続ける in waiting');
+  }
+  if (waitPlayUi.playAria && waitPlayUi.playAria !== '解説を続ける') {
+    fail('quantum qm3-play: #play aria-label wrong in waiting (' + waitPlayUi.playAria + ')');
+  }
+
+  const readout = () => page.evaluate(() => (document.getElementById('readout') || {}).textContent || '');
+  const clickCtrl = async (id) => {
+    await page.click('#stageControls [data-ctrl-id="' + id + '"]');
+    await sleep(120);
+  };
+
+  /* OFF で 100 粒 */
+  await clickCtrl('fire-100');
+  let ro = await readout();
+  if (!/100 粒/.test(ro) || ro.indexOf('OFF') < 0) {
+    fail('quantum qm3-play: fire-100 (OFF) readout did not show 100 粒 (' + ro + ')');
+  } else {
+    ok('quantum qm3-play: fire-100 (OFF) -> "' + ro + '"');
+  }
+  await page.screenshot({ path: path.join(FRAME_DIR, 'qm3-play-off.png'), fullPage: true });
+  ok('saved qm3-play-off.png');
+
+  /* obs-on: モード切替＋カウントリセット */
+  await clickCtrl('obs-on');
+  ro = await readout();
+  if (ro.indexOf('ON') < 0 || !/0 粒/.test(ro)) {
+    fail('quantum qm3-play: obs-on did not switch mode/reset count (' + ro + ')');
+  } else {
+    ok('quantum qm3-play: obs-on switches mode and resets count ("' + ro + '")');
+  }
+  const activeState = await page.evaluate(() => {
+    const on = document.querySelector('#stageControls [data-ctrl-id="obs-on"]');
+    const off = document.querySelector('#stageControls [data-ctrl-id="obs-off"]');
+    return { on: on ? on.getAttribute('aria-pressed') : null, off: off ? off.getAttribute('aria-pressed') : null };
+  });
+  if (activeState.on !== 'true' || activeState.off !== 'false') {
+    fail('quantum qm3-play: obs-on aria-pressed state wrong (' + JSON.stringify(activeState) + ')');
+  } else {
+    ok('quantum qm3-play: obs-on active state reflected');
+  }
+
+  /* ON で 100 粒 */
+  await clickCtrl('fire-100');
+  ro = await readout();
+  if (!/100 粒/.test(ro) || ro.indexOf('ON') < 0) {
+    fail('quantum qm3-play: fire-100 (ON) readout did not show 100 粒 (' + ro + ')');
+  } else {
+    ok('quantum qm3-play: fire-100 (ON) -> "' + ro + '"');
+  }
+  await page.screenshot({ path: path.join(FRAME_DIR, 'qm3-play-on.png'), fullPage: true });
+  ok('saved qm3-play-on.png');
+
+  /* fire-1 → 101 粒、fire-100 → 201 粒 */
+  await clickCtrl('fire-1');
+  ro = await readout();
+  if (!/101 粒/.test(ro)) fail('quantum qm3-play: fire-1 did not accumulate to 101 粒 (' + ro + ')');
+  await clickCtrl('fire-100');
+  ro = await readout();
+  if (!/201 粒/.test(ro)) fail('quantum qm3-play: fire-100 did not accumulate to 201 粒 (' + ro + ')');
+  if (/201 粒/.test(ro)) ok('quantum qm3-play: accumulation 100 -> 101 -> 201 粒');
+
+  /* reset → 0 粒 */
+  await clickCtrl('reset');
+  ro = await readout();
+  if (!/0 粒/.test(ro) || ro.indexOf('OFF') < 0) {
+    fail('quantum qm3-play: reset did not return to 0 粒 / OFF (' + ro + ')');
+  } else {
+    ok('quantum qm3-play: reset -> "' + ro + '"');
+  }
+
+  const waitMeaningAdvance = async () => {
+    let promptHiddenAfter = false;
+    let meaningTitleSeen = false;
+    let sliderAfter = NaN;
+    const deadline = Date.now() + 4000;
+    while (Date.now() < deadline) {
+      await sleep(150);
+      const st = await page.evaluate(() => {
+        const p = document.getElementById('prompt');
+        return {
+          hidden: p ? p.hidden : true,
+          slider: parseFloat(document.getElementById('seekRange').value),
+          fills: Array.from(new Set(window.__kgFill || []))
+        };
+      });
+      promptHiddenAfter = st.hidden;
+      sliderAfter = st.slider;
+      if (st.fills.indexOf('自然は「見られているか」で変わるのか') >= 0) { meaningTitleSeen = true; break; }
+    }
+    return { promptHiddenAfter, meaningTitleSeen, sliderAfter };
+  };
+  const meaningStartSec = meaning.startMs / 1000;
+
+  /* #stagePlay → 次ステップ qm3-meaning へ正常遷移 */
+  await page.evaluate(() => { window.__kgFill = []; });
+  await page.click('#stagePlay');
+  await settle(page, 3);
+  const advByStage = await waitMeaningAdvance();
+  if (!advByStage.promptHiddenAfter) {
+    fail('quantum qm3-play: #prompt still shown after #stagePlay');
+  } else if (!advByStage.meaningTitleSeen) {
+    fail('quantum qm3-play: qm3-meaning canvas title not drawn after #stagePlay');
+  } else if (!(isFinite(advByStage.sliderAfter) && advByStage.sliderAfter >= meaningStartSec - 0.3 && advByStage.sliderAfter <= meaningStartSec + 4.0)) {
+    fail('quantum qm3-play: #stagePlay did not advance to qm3-meaning timeline (slider=' + advByStage.sliderAfter + 's, expected ~' + meaningStartSec.toFixed(1) + 's)');
+  } else {
+    ok('quantum qm3-play: #stagePlay advances to qm3-meaning (slider ' + advByStage.sliderAfter + 's)');
+  }
+
+  /* 再度待機へ戻し、#continue でも同様に遷移できることを検証 */
+  const backToWaiting = await enterQm3Waiting();
+  if (!backToWaiting) {
+    fail('quantum qm3-play: could not re-enter waiting for #continue check');
+    return;
+  }
+  ok('quantum qm3-play: re-entered waiting for #continue check');
+
+  /* #continue → 次ステップ qm3-meaning へ正常遷移 */
+  await page.evaluate(() => { window.__kgFill = []; });
+  await page.click('#continue');
+  await settle(page, 3);
+  const advByContinue = await waitMeaningAdvance();
+  const promptHiddenAfter = advByContinue.promptHiddenAfter;
+  const meaningTitleSeen = advByContinue.meaningTitleSeen;
+  const sliderAfter = advByContinue.sliderAfter;
+  if (!promptHiddenAfter) fail('quantum qm3-play: #prompt still shown after #continue');
+  if (!meaningTitleSeen) fail('quantum qm3-play: qm3-meaning canvas title not drawn after #continue');
+  if (!(isFinite(sliderAfter) && sliderAfter >= meaningStartSec - 0.3 && sliderAfter <= meaningStartSec + 4.0)) {
+    fail('quantum qm3-play: did not advance to qm3-meaning timeline (slider=' + sliderAfter + 's, expected ~' + meaningStartSec.toFixed(1) + 's)');
+  }
+  if (promptHiddenAfter && meaningTitleSeen) {
+    ok('quantum qm3-play: #continue advances to qm3-meaning (slider ' + sliderAfter + 's)');
+  }
+}
+
+async function checkQuantum(browser, baseUrl, errors) {
+  console.log('[verify] 量子力学エピソード（全 25 ステップ・同期・体験 UI）');
+  const pz = JSON.parse(fs.readFileSync(QUANTUM_PAUSES_JSON, 'utf8'));
+  const tl = buildTimeline(pz);
+  console.log('[verify] quantum steps=' + tl.steps.length + ' totalMs=' + tl.totalMs);
+
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800 });
+  wireErrors(page, errors, 'QUANTUM');
+  await page.evaluateOnNewDocument(() => {
+    window.__kgFill = [];
+    const orig = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, maxW) {
+      try { (window.__kgFill || (window.__kgFill = [])).push(String(text)); } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+  });
+  await page.goto(baseUrl, { waitUntil: 'networkidle2' });
+  await settle(page, 3);
+  const card = await page.$('.unit-card[data-unit="quantum"]');
+  if (!card) {
+    fail('quantum: unit card not found on desktop page');
+    await page.close();
+    return;
+  }
+  await card.click();
+  await settle(page, 4);
+
+  /* タイムライン整合（スライダー最大値と TL 合計） */
+  const maxSec = await page.evaluate(() => parseFloat(document.getElementById('seekRange').max));
+  if (!(Math.abs(maxSec * 1000 - tl.totalMs) <= 3000)) {
+    fail('quantum timeline total mismatch: slider max=' + maxSec + 's vs computed=' + (tl.totalMs / 1000) + 's');
+  } else {
+    ok('quantum timeline total matches (' + (tl.totalMs / 1000).toFixed(1) + 's)');
+  }
+  const overlayHidden = await page.evaluate(() => {
+    const s = document.getElementById('start');
+    return { hidden: !s || s.hidden, canvasVisible: !!document.getElementById('stage') };
+  });
+  if (!overlayHidden.hidden) fail('quantum: start overlay did not hide after selecting episode');
+  else ok('quantum: start overlay hides after selection (stage shown)');
+  await assertFsButtonReady(page, 'Quantum fs icon');
+
+  /* 全 25 ステップ × 3 時点 */
+  console.log('[verify] 量子力学 全 25 ステップ x p=0.06/0.50/0.90');
+  let drawnStates = 0;
+  const emptyLateQ = [];
+  for (const st of tl.steps) {
+    for (const p of [0.06, 0.50, 0.90]) {
+      const texts = await seekStep(page, tl, st.id, p);
+      drawnStates++;
+      if (!texts.length) fail('quantum ' + st.id + ' @p=' + p + ': fillText count = 0');
+      if (p === 0.90 && !texts.length) emptyLateQ.push(st.id);
+    }
+  }
+  if (!emptyLateQ.length) ok('quantum ' + drawnStates + ' states drawn: no empty canvas at p=0.90');
+  else fail('quantum empty at p=0.90: ' + emptyLateQ.join(','));
+
+  /* 重要同期ポイントの自動アサート */
+  console.log('[verify] 量子力学 重要同期ポイントの fillText アサート');
+  async function qAssertSync(label, id, pBefore, forbidden, pAfter, required) {
+    const before = (await seekStep(page, tl, id, pBefore)).join('\n');
+    const after = (await seekStep(page, tl, id, pAfter)).join('\n');
+    let bad = false;
+    for (const f of forbidden) {
+      if (before.indexOf(f) >= 0) { fail('quantum ' + label + ': "' + f + '" appears before speech (@p=' + pBefore + ')'); bad = true; }
+    }
+    for (const r of required) {
+      if (after.indexOf(r) < 0) { fail('quantum ' + label + ': "' + r + '" missing after speech (@p=' + pAfter + ')'); bad = true; }
+    }
+    if (!bad) ok('quantum ' + label + ': pre(' + pBefore + ') hidden -> post(' + pAfter + ') shown');
+  }
+  async function qAssertAbsent(label, id, p, forbidden) {
+    const texts = (await seekStep(page, tl, id, p)).join('\n');
+    let bad = false;
+    for (const f of forbidden) {
+      if (texts.indexOf(f) >= 0) { fail('quantum ' + label + ': "' + f + '" should be hidden @p=' + p); bad = true; }
+    }
+    if (!bad) ok('quantum ' + label + ': "' + forbidden.join(' / ') + '" hidden @p=' + p);
+  }
+  await qAssertSync('qm1-shock 2 本の帯？', 'qm1-shock', 0.04, ['2 本の帯？', '干渉縞'], 0.50, ['2 本の帯？']);
+  await qAssertSync('qm1-shock 干渉縞', 'qm1-shock', 0.60, ['干渉縞'], 0.92, ['干渉縞']);
+  await qAssertSync('qm2-accum 10,000 粒', 'qm2-accum', 0.08, ['10,000 粒', '干渉縞'], 0.50, ['10,000 粒']);
+  await qAssertSync('qm2-accum 干渉縞', 'qm2-accum', 0.60, ['干渉縞'], 0.93, ['干渉縞']);
+  await qAssertSync('qm3-collapse 左！', 'qm3-collapse', 0.10, ['左！', '右！'], 0.27, ['左！']);
+  await qAssertSync('qm3-collapse 右！', 'qm3-collapse', 0.17, ['右！'], 0.30, ['右！']);
+  await qAssertSync('qm3-collapse OFF/ON 対比', 'qm3-collapse', 0.80, ['観測 OFF：干渉縞', '観測 ON：2 本の帯'], 0.98, ['観測 OFF：干渉縞', '観測 ON：2 本の帯']);
+  await qAssertSync('qm5-question 一般化', 'qm5-question', 0.04, ['電子の「左か右か」だけの話ではない'], 0.15, ['電子の「左か右か」だけの話ではない']);
+  await qAssertSync('qm5-question 光の粒', 'qm5-question', 0.18, ['光の粒：透過＋反射'], 0.50, ['光の粒：透過＋反射', '電子の向き：上＋下', '放射性原子：崩壊＋非崩壊']);
+  await qAssertSync('qm5-question 原子の集まり', 'qm5-question', 0.60, ['原子の集まり'], 0.95, ['原子の集まり']);
+  await qAssertAbsent('qm5-macro デコヒーレンス ネタバレ禁止', 'qm5-macro', 0.50, ['デコヒーレンス']);
+  await qAssertAbsent('qm5-macro デコヒーレンス ネタバレ禁止', 'qm5-macro', 0.90, ['デコヒーレンス']);
+  await qAssertSync('qm5-macro 大きな世界', 'qm5-macro', 0.80, ['大きな世界では重ね合わせは保てない', 'デコヒーレンス'], 0.90, ['大きな世界では重ね合わせは保てない']);
+  await qAssertSync('qm5-macro デコヒーレンス', 'qm5-macro', 0.90, ['デコヒーレンス'], 0.96, ['デコヒーレンス', '環境との衝突による波の乱れ']);
+  await qAssertSync('qm6-tech 半導体・レーザー', 'qm6-tech', 0.30, ['半導体トランジスタ', 'レーザー', '医療 MRI'], 0.60, ['半導体トランジスタ', 'レーザー']);
+  await qAssertSync('qm6-tech 医療 MRI', 'qm6-tech', 0.65, ['医療 MRI'], 0.75, ['医療 MRI']);
+  await qAssertSync('qm6-tech 波としての性質', 'qm6-tech', 0.75, ['電子や光の「波としての性質」を計算して作られた技術'], 0.93, ['電子や光の「波としての性質」を計算して作られた技術']);
+
+  /* 代表フレームの Canvas PNG（1280x720） */
+  console.log('[verify] 量子力学 代表 11 フレーム撮影');
+  const qFrames = [
+    ['qm1-shock', 0.92], ['qm2-accum', 0.93], ['qm3-collapse', 0.98], ['qm4-interact', 0.93],
+    ['qm5-question', 0.95], ['qm5-cat', 0.90], ['qm5-decohere', 0.93], ['qm5-macro', 0.96],
+    ['qm6-atom', 0.93], ['qm6-tech', 0.93], ['qm7-close', 0.96]
+  ];
+  const qSaved = [];
+  for (const [id, p] of qFrames) {
+    const texts = await seekStep(page, tl, id, p);
+    if (!texts.length) fail('quantum frame ' + id + ' @p=' + p + ': fillText count = 0');
+    await sleep(80);
+    await settle(page, 2);
+    const dataUrl = await page.evaluate(() => {
+      const cv = document.getElementById('stage');
+      const out = document.createElement('canvas');
+      out.width = 1280; out.height = 720;
+      const c = out.getContext('2d');
+      c.fillStyle = '#0B1325';
+      c.fillRect(0, 0, 1280, 720);
+      c.drawImage(cv, 0, 0, 1280, 720);
+      return out.toDataURL('image/png');
+    });
+    const b64 = dataUrl.replace(/^data:image\/png;base64,/, '');
+    const outPath = path.join(FRAME_DIR, id + '.png');
+    fs.writeFileSync(outPath, Buffer.from(b64, 'base64'));
+    qSaved.push(outPath);
+  }
+  ok('saved ' + qSaved.length + ' quantum PNG frames to ' + FRAME_DIR);
+  for (const s of qSaved) console.log('  ' + s.replace(/\\/g, '/'));
+
+  /* シーク検証で一時停止したままなので、体験ステップ実操作の前に再生を再開する */
+  await resumePlaybackIfPaused(page);
+
+  /* 体験ステップ qm3-play の実操作 */
+  await checkQuantumInteractive(page, tl);
+
+  await page.close();
+}
+
+async function checkRatePersistence(browser, baseUrl, errors, tl) {
+  console.log('[verify] 再生速度の維持（倍速・ステップ自動遷移・シーク・長押し一時 2.0x）');
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800 });
+  wireErrors(page, errors, 'RATE');
+  await page.evaluateOnNewDocument(() => {
+    window.__kgAudios = [];
+    const OrigAudio = window.Audio;
+    function CapturedAudio() {
+      const a = new OrigAudio(...Array.from(arguments));
+      try { window.__kgAudios.push(a); } catch (e) {}
+      return a;
+    }
+    CapturedAudio.prototype = OrigAudio.prototype;
+    window.Audio = CapturedAudio;
+  });
+
+  const readRate = () => page.evaluate(() => {
+    const list = window.__kgAudios || [];
+    let a = null;
+    for (const el of list) {
+      if (el && el.hasAttribute && el.hasAttribute('data-src')) { a = el; break; }
+    }
+    if (!a) a = list[0] || null;
+    const btn = document.getElementById('rateBtn');
+    const sl = document.getElementById('seekRange');
+    return {
+      found: !!a,
+      src: a ? (a.getAttribute('data-src') || a.currentSrc || '') : '',
+      playbackRate: a ? a.playbackRate : NaN,
+      defaultPlaybackRate: a ? a.defaultPlaybackRate : NaN,
+      paused: a ? a.paused : true,
+      readyState: a ? a.readyState : 0,
+      currentTime: a ? a.currentTime : 0,
+      seekSec: sl ? parseFloat(sl.value) : NaN,
+      btnText: btn ? btn.textContent : '',
+      btnHidden: btn ? btn.hidden : true
+    };
+  });
+
+  function assertRate(st, expected, label) {
+    if (!st || !st.found) { fail(label + ': narrationAudio not captured'); return false; }
+    const pr = st.playbackRate;
+    const dr = st.defaultPlaybackRate;
+    if (Math.abs(pr - expected) > 0.02) {
+      fail(label + ': playbackRate=' + pr + ' expected ' + expected);
+      return false;
+    }
+    if (Math.abs(dr - expected) > 0.02) {
+      fail(label + ': defaultPlaybackRate=' + dr + ' expected ' + expected);
+      return false;
+    }
+    return true;
+  }
+
+  async function waitPlaying(minTime) {
+    let st = null;
+    for (let i = 0; i < 100; i++) {
+      await sleep(100);
+      st = await readRate();
+      if (st.found && !st.paused && st.readyState >= 2 && st.currentTime > (minTime || 0.02)) return st;
+    }
+    return st;
+  }
+
+  async function clickRateBtn() {
+    await page.evaluate(() => {
+      const b = document.getElementById('rateBtn');
+      if (b) b.click();
+    });
+    await settle(page, 2);
+  }
+
+  try {
+    await page.goto(baseUrl, { waitUntil: 'networkidle2' });
+    await settle(page, 3);
+    const card = await page.$('.unit-card[data-unit="kierkegaard"]');
+    if (!card) { fail('rate: unit card not found on desktop page'); return; }
+    await card.click();
+    await settle(page, 4);
+
+    /* 1) 再生開始後に #rateBtn で 1.5x へ変更 */
+    await setPlayButtonState(page, true);
+    let st = await waitPlaying(0.05);
+    if (!st || !st.found || st.paused) {
+      fail('rate: narration audio did not start playing');
+      return;
+    }
+    await clickRateBtn(); /* 1.0 -> 1.25 */
+    await clickRateBtn(); /* 1.25 -> 1.5 */
+    st = await readRate();
+    if (st.btnText.replace(/\s/g, '') !== '1.5x') fail('rate: #rateBtn label=' + st.btnText + ' expected 1.5x');
+    if (assertRate(st, 1.5, 'rate: after 1.5x click')) {
+      ok('rate: after #rateBtn click -> playbackRate/defaultPlaybackRate = 1.5 (' + st.btnText + ')');
+    }
+
+    /* 2) ステップ末尾付近へシーク→自動で次ステップへ遷移（src 切替 + load + play）後も倍速維持 */
+    let pairIdx = 0;
+    for (let i = 0; i + 1 < tl.steps.length; i++) {
+      if (tl.steps[i].audioMs > 0 && tl.steps[i + 1].audioMs > 0) { pairIdx = i; break; }
+    }
+    const curSt = tl.steps[pairIdx];
+    const nextSt = tl.steps[pairIdx + 1];
+    const before = await readRate();
+    const nearEndMs = curSt.startMs + curSt.slotMs - 600;
+    await setPlayButtonState(page, true);
+    await page.evaluate((sec) => {
+      const sl = document.getElementById('seekRange');
+      sl.value = String(sec);
+      sl.dispatchEvent(new Event('input', { bubbles: true }));
+      sl.dispatchEvent(new Event('change', { bubbles: true }));
+    }, nearEndMs / 1000);
+    let trans = null;
+    for (let i = 0; i < 120; i++) {
+      await sleep(100);
+      st = await readRate();
+      if (st.found && st.src && st.src !== before.src &&
+          st.seekSec >= nextSt.startMs / 1000 - 0.05 &&
+          !st.paused && st.readyState >= 2 && st.currentTime > 0.02) {
+        trans = st;
+        break;
+      }
+    }
+    if (!trans) {
+      const last = await readRate();
+      fail('rate: auto step transition with src switch not observed (src=' + last.src + ' seekSec=' + last.seekSec + ' nextStart=' + (nextSt.startMs / 1000) + ')');
+    } else {
+      await sleep(180);
+      await settle(page, 2);
+      st = await readRate();
+      if (st.btnText.replace(/\s/g, '') !== '1.5x') fail('rate: label after auto transition=' + st.btnText + ' expected 1.5x');
+      if (assertRate(st, 1.5, 'rate: after auto transition')) {
+        ok('rate: after auto transition to next mp3 (' + nextSt.id + ') -> 1.5x kept (playbackRate=' + st.playbackRate.toFixed(2) + ', defaultPlaybackRate=' + st.defaultPlaybackRate.toFixed(2) + ')');
+      }
+    }
+
+    /* 3) 別ステップへのシーク（src 切替）→ 一時停止→再開後も倍速維持 */
+    const other = tl.byId['kg2-mirror'];
+    if (!other) {
+      fail('rate: step kg2-mirror not found in timeline');
+    } else {
+      await setPlayButtonState(page, true);
+      const beforeSeek = await readRate();
+      const targetMs = other.startMs + other.slotMs * 0.40;
+      await page.evaluate((sec) => {
+        const sl = document.getElementById('seekRange');
+        sl.value = String(sec);
+        sl.dispatchEvent(new Event('input', { bubbles: true }));
+        sl.dispatchEvent(new Event('change', { bubbles: true }));
+      }, targetMs / 1000);
+      let seeked = null;
+      for (let i = 0; i < 100; i++) {
+        await sleep(100);
+        st = await readRate();
+        if (st.found && st.src && st.src !== beforeSeek.src &&
+            st.seekSec >= other.startMs / 1000 &&
+            !st.paused && st.readyState >= 2 && st.currentTime > 0.02) {
+          seeked = st;
+          break;
+        }
+      }
+      if (!seeked) {
+        fail('rate: seek with src switch not observed');
+      } else {
+        await sleep(150);
+        st = await readRate();
+        if (assertRate(st, 1.5, 'rate: after seek to ' + other.id)) {
+          ok('rate: after seek to ' + other.id + ' -> 1.5x kept');
+        }
+      }
+
+      await setPlayButtonState(page, false);
+      await settle(page, 2);
+      await setPlayButtonState(page, true);
+      st = await waitPlaying(0.02);
+      await settle(page, 2);
+      st = await readRate();
+      if (assertRate(st, 1.5, 'rate: after pause/resume')) {
+        ok('rate: after pause/resume -> 1.5x kept');
+      }
+    }
+
+    /* 4) 1.0x に戻し、長押し一時 2.0x と復帰（defaultPlaybackRate も追従） */
+    await clickRateBtn(); /* 1.5 -> 0.75 */
+    await clickRateBtn(); /* 0.75 -> 1.0 */
+    st = await readRate();
+    if (st.btnText.replace(/\s/g, '') !== '1.0x') fail('rate: label after reset=' + st.btnText + ' expected 1.0x');
+    if (assertRate(st, 1.0, 'rate: reset to 1.0x')) ok('rate: reset to 1.0x -> playbackRate/defaultPlaybackRate = 1.0');
+
+    await page.evaluate(() => {
+      const b = document.getElementById('rateBtn');
+      if (b) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'touch' }));
+    });
+    await sleep(520);
+    await settle(page, 2);
+    st = await readRate();
+    if (st.btnText.replace(/\s/g, '') !== '1.0x') fail('rate: temp hold changed label to ' + st.btnText);
+    if (assertRate(st, 2.0, 'rate: long-press temp 2.0x')) ok('rate: long-press hold -> temp 2.0x on both rates (label stays 1.0x)');
+
+    await page.evaluate(() => {
+      const b = document.getElementById('rateBtn');
+      if (b) b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerType: 'touch' }));
+    });
+    await settle(page, 3);
+    st = await readRate();
+    if (assertRate(st, 1.0, 'rate: release temp -> back to 1.0x')) ok('rate: release long-press -> back to 1.0x on both rates');
+    if (st.btnText.replace(/\s/g, '') !== '1.0x') fail('rate: label after temp release=' + st.btnText + ' expected 1.0x');
+  } finally {
     await page.close();
   }
 }
@@ -757,6 +1600,8 @@ async function main() {
 
     await checkMobileHud(browser, baseUrl, errors);
     await checkScriptView(browser, baseUrl, errors, tl);
+    await checkQuantum(browser, baseUrl, errors);
+    await checkRatePersistence(browser, baseUrl, errors, tl);
 
     /* エラー 0 件 */
     if (errors.length) {

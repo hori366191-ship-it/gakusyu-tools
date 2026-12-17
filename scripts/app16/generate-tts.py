@@ -4,11 +4,12 @@
 app16「学問小話」02 キルケゴール『死に至る病』（第5稿・全7シーン30ステップ）の
 ナレーション音声を生成し、実MP3の長さとポーズ時刻表（Canvas同期用）を抽出する。
 
-    python scripts/app16/generate-tts.py                     # 不足分だけ生成し、時刻表を更新
+    python scripts/app16/generate-tts.py                     # 不足分だけ生成し、時刻表を更新（既定: kierkegaard）
     python scripts/app16/generate-tts.py --force             # 全30本を作り直す
     python scripts/app16/generate-tts.py --step kg1-text1    # 指定ステップのみ再生成（複数指定可）
     python scripts/app16/generate-tts.py --workers 2         # 並列数（既定 2）
     python scripts/app16/generate-tts.py --analyze-only      # API を呼ばず、保存済み計測から時刻表だけ再生成
+    python scripts/app16/generate-tts.py --episode quantum --workers 2   # 量子力学（01-quantum）を生成
 
 固定仕様:
   - モデル: gemini-3.8-flash-tts（代替禁止）
@@ -86,6 +87,7 @@ RETRYABLE_HTTP = {408, 429, 500, 502, 503, 504}
 VOICE_SCALE = 1.0
 PAD_NORMAL_MS = 1050
 PAD_SCENE_END_MS = 1750
+PAD_INTERACTIVE_MS = 360
 
 # ポーズ検出（20ms 窓 RMS / -38 dBFS 以下が 160ms 以上）
 PAUSE_WINDOW_MS = 20
@@ -112,6 +114,7 @@ CACHE_PATH = os.path.join(
     ROOT, "scripts", "app16", ".cache", "02-kierkegaard-analysis.json"
 )
 SOURCE_SCRIPT = "docs/app16-scripts/02-キルケゴール死に至る病_第5稿.md"
+EPISODE_NAME = "02-kierkegaard"
 
 
 # ---------------------------------------------------------------------------
@@ -309,7 +312,219 @@ STEPS = [
 ]
 
 
+QUANTUM_STEPS = [
+    {
+        "id": "qm1-hook",
+        "scene": 1,
+        "is_scene_end": False,
+        "speech": "今から、物理学の歴史でいちばん奇妙な実験をお見せします。ふたつの細い隙間が空いた壁に向かって、たった一粒の電子を撃ち込む。常識なら、左か右か、どちらか片方の穴を通るはずです。ところが自然は、私たちの予想を鮮やかに裏切ります。",
+    },
+    {
+        "id": "qm1-marble",
+        "scene": 1,
+        "is_scene_end": False,
+        "speech": "まずは分かりやすく、ビー玉のような小さな粒を、ふたつの隙間へたくさん撃ってみましょう。左の穴を通った粒は左に、右を通った粒は右に当たります。だから奥の壁にできる跡は、隙間の真後ろに、くっきり二本の縦じま。これが、私たちの知る「粒」の振る舞いです。",
+    },
+    {
+        "id": "qm1-wave",
+        "scene": 1,
+        "is_scene_end": False,
+        "speech": "今度は、粒の代わりに「水の波」を当ててみます。波はふたつの隙間を同時にくぐり抜け、向こう側で二つの輪になって広がります。すると、波の山と山が重なる場所は高く強め合い、山と谷がぶつかる場所は打ち消し合って平らになります。その結果、奥の壁には、強弱が何度も並ぶ「干渉縞」ができるのです。",
+    },
+    {
+        "id": "qm1-shock",
+        "scene": 1,
+        "is_scene_end": True,
+        "speech": "さあ、ここからが本番です。物質をつくる極小の「粒」であるはずの電子を、この壁に向かって撃ってみます。二本の帯になるはずですよね。ところがスクリーンに浮かび上がったのは――なんと、水の波と同じ、何本もの「干渉縞」だったのです。",
+        "tts_text": "さあ、ここからが本番です。物質をつくるごくしょうの「粒」であるはずの電子を、この壁に向かって撃ってみます。にほんの帯になるはずですよね。ところがスクリーンに浮かび上がったのは――なんと、水の波と同じ、何本もの「干渉縞」だったのです。",
+    },
+    {
+        "id": "qm2-doubt",
+        "scene": 2,
+        "is_scene_end": False,
+        "speech": "ちょっと待ってください。こう思いませんか。「たくさんの電子をいっぺんに撃ったから、水の中で粒どうしがぶつかり合って、波みたいに広がっただけでしょ」と。とてもまっとうな疑問です。当時の物理学者たちも、まったく同じことを考えました。",
+    },
+    {
+        "id": "qm2-single",
+        "scene": 2,
+        "is_scene_end": False,
+        "speech": "そこで実験装置を極限まで絞り、電子を「一粒ずつ」撃ち出すことにしました。最初の一粒が奥のスクリーンに当たって消えてから、ようやく次の一粒を撃つ。これなら、途中で他の電子とぶつかり合うことは絶対にありません。さて、一粒目はどう映るでしょう。スクリーンには、ぽつんと小さな「点」がひとつ光ります。",
+        "tts_text": "そこで実験装置を極限まで絞り、電子を「一粒ずつ」撃ち出すことにしました。最初の一粒が奥のスクリーンに当たって消えてから、ようやく次の一粒を撃つ。これなら、途中で他の電子とぶつかり合うことは絶対にありません。さて、ひとつぶめはどう映るでしょう。スクリーンには、ぽつんと小さな「点」がひとつ光ります。",
+    },
+    {
+        "id": "qm2-accum",
+        "scene": 2,
+        "is_scene_end": False,
+        "speech": "最初は、まるでデタラメな場所に散らばっているように見えます。百粒、千粒、一万粒と、ひたすら一粒ずつ撃ち続けます。するとどうでしょう。バラバラに見えた無数の点が、少しずつ濃い列と薄い列に分かれ――やがて、あの見事な「干渉縞」が浮かび上がってくるのです。",
+    },
+    {
+        "id": "qm2-paradox",
+        "scene": 2,
+        "is_scene_end": True,
+        "speech": "ぶつかる相手は、どこにもいなかったはずです。それでも干渉縞ができたということは――たった一粒の電子が、左の穴と右の穴の両方を同時に通り抜け、自分自身と波のように重なり合ったとしか考えられないのです。",
+    },
+    {
+        "id": "qm3-watch",
+        "scene": 3,
+        "is_scene_end": False,
+        "speech": "そんな不思議な話、黙って信じられませんよね。「だったら、隙間のすぐ横に小さなセンサーを置いて、電子が本当にどっちを通ったか見張ればいいじゃないか」。物理学者たちも、さっそく穴の横に観測器を取り付けました。これで決着がつくはずです。",
+    },
+    {
+        "id": "qm3-collapse",
+        "scene": 3,
+        "is_scene_end": False,
+        "speech": "スイッチを入れて、再び一粒ずつ撃ってみます。するとセンサーは、「いま左を通った」「次は右」と、はっきりどちらか片方だけを捉えます。やはり半分に割れたりしていない。……ところが、奥のスクリーンを見て息をのみます。さっきまで鮮やかに出ていた干渉縞がきれいに消え、ビー玉と同じ、ただの二本の帯に戻ってしまったのです。",
+    },
+    {
+        "id": "qm3-play",
+        "scene": 3,
+        "is_scene_end": False,
+        "interactive": True,
+        "speech": "あなた自身の手で確かめてみましょう。下のボタンで「観測器」のオンとオフを切り替え、電子を一粒ずつ、あるいは連続で撃ってみてください。見た瞬間と見ていない瞬間で、スクリーンの模様がどう変わるでしょうか。",
+    },
+    {
+        "id": "qm3-meaning",
+        "scene": 3,
+        "is_scene_end": True,
+        "speech": "センサーを切れば、波の縞模様。センサーをつければ、粒の二本線。まるで電子が「見られているかどうか」を知っているかのようです。いったい、電子の正体は何なのでしょうか。",
+    },
+    {
+        "id": "qm4-prob",
+        "scene": 4,
+        "is_scene_end": False,
+        "speech": "ここで物理学は、私たちの常識を丸ごと書き換える答えにたどり着きました。見ていないあいだ、電子は小さな玉としてどこか一点にあるのではありません。「次に測ったとき、どの場所に見つかりやすいか」を運ぶ、目に見えない「確率の波」として空間に広がっているのです。",
+    },
+    {
+        "id": "qm4-super",
+        "scene": 4,
+        "is_scene_end": False,
+        "speech": "見ていないとき、電子は「左の穴を通る波」と「右の穴を通る波」が両方同時に存在する、「重ね合わせ」という状態にあります。ふたつの確率の波が重なり、強め合った場所には電子が見つかりやすく、打ち消し合った場所には決して見つからない。だから一粒ずつ撃っても、長い目で見ると見事な縞模様になるのです。",
+    },
+    {
+        "id": "qm4-interact",
+        "scene": 4,
+        "is_scene_end": False,
+        "speech": "ここで、とても大切な誤解をひとつ解いておきましょう。「人間が心の中で見ようと思ったから、電子が変わった」わけではありません。極小の電子がどちらを通ったかを知るには、光の粒などを当てて跳ね返らせる必要があります。その一撃が電子とぶつかった瞬間に、波のそろい具合が乱れ、重ね合わせが壊れてしまうのです。",
+    },
+    {
+        "id": "qm4-core",
+        "scene": 4,
+        "is_scene_end": True,
+        "speech": "進んでいるときは「確率の波」として広がり、誰かや何かとぶつかって場所が決まる瞬間に「一粒の点」として現れる。これが、量子力学が描く電子のほんとうの姿です。",
+        "tts_text": "すすんでいるときは「確率の波」として広がり、誰かや何かとぶつかって場所が決まる瞬間に「一粒の点」として現れる。これが、量子力学が描く電子のほんとうの姿です。",
+    },
+    {
+        "id": "qm5-question",
+        "scene": 5,
+        "is_scene_end": False,
+        "speech": "しかも、重ね合わせは電子の「左か右か」だけの話ではありません。ミクロの世界では、光の粒が鏡を通り抜けるか跳ね返るか、電子の向きが上か下か、そして放射性原子が壊れるか壊れないか、といったさまざまな現象で同じルールが働きます。……すると、素朴な疑問が湧きますよね。私たちの体も身の回りのものも、ぜんぶ原子の集まりです。それなのに、なぜ私たちの大きな世界では、ものが同時にふたつの状態に重なり合わないのでしょうか。",
+    },
+    {
+        "id": "qm5-cat",
+        "scene": 5,
+        "is_scene_end": False,
+        "speech": "この違和感を極限まで突き詰めたのが、物理学者シュレーディンガーの有名な思考実験です。箱の中に一匹の猫と、五十パーセントの確率で壊れる放射性原子を入れ、原子が壊れたのを測定器が検知すると毒ガスが出る装置をつないだとしたらどうなるか。原子が「壊れた」と「壊れていない」の重ね合わせのままなら、その先の猫も、箱を開けるまで「生きている」と「死んでいる」が重なり合うことになるのか。彼は「そんなのおかしいじゃないか」と問いかけたのです。",
+    },
+    {
+        "id": "qm5-decohere",
+        "scene": 5,
+        "is_scene_end": False,
+        "speech": "現代の物理学は、この謎に大きなヒントを見つけています。真空の実験室にぽつんと孤立させた一粒の電子と違い、測定装置や私たちの身の回りのような大きな物体は、決してひとりぼっちではいられません。目に見えない空気の分子や熱の光がぎっしり飛び交い、一秒の何兆分の一という一瞬のうちに、無数の衝突を受け続けているのです。",
+    },
+    {
+        "id": "qm5-macro",
+        "scene": 5,
+        "is_scene_end": True,
+        "speech": "先ほど見たとおり、波の重ね合わせを壊すのは「人間の意識」ではなく「他との衝突」でした。だから人間が箱を開けるずっと前、原子の反応が大きな測定装置へ伝わったその瞬間に、周囲との無数の衝突によって波のそろい具合が一瞬で崩れます。放射性原子は半々の確率で、壊れているか、壊れていないか、のどちらかの状態に落ち着いてしまい、毒ガスが出るか出ないかも、どちらか一方の状態に確定。すると、猫も生きるか死ぬか、どちらか一方の状態に落ち着くというわけです。同じ理由で、私たちの大きな世界では重ね合わせは保てません。この仕組みを「デコヒーレンス」と呼びます。",
+    },
+    {
+        "id": "qm6-atom",
+        "scene": 6,
+        "is_scene_end": False,
+        "speech": "「なんだか変な話だな」と感じたかもしれませんが、実は電子が「波」でいてくれるおかげで、この世界は形を保っています。もし電子がただの粒なら、原子核に引き寄せられて一瞬で墜落し、すべての物質は潰れてしまいます。ところが波は、輪の長さがぴったり合う「決まった軌道」にしか収まれないため、原子は安定して存在できるのです。",
+    },
+    {
+        "id": "qm6-tech",
+        "scene": 6,
+        "is_scene_end": False,
+        "speech": "そしてこの量子力学のルールは、いまあなたの手元でも働いています。スマートフォンの中で一秒に何十億回も電気を切り替えている半導体トランジスタ。バーコードを読み取るレーザー。体の中を傷つけずに映す病院のＭＲＩ。これらはすべて、電子や光の「波としての性質」を計算して作られた技術です。",
+    },
+    {
+        "id": "qm6-qcomp",
+        "scene": 6,
+        "is_scene_end": True,
+        "speech": "さらに今、世界中の研究者が挑んでいるのが「量子コンピュータ」です。ゼロとイチを重ね合わせたまま計算を進め、干渉の仕組みを使って正解だけを強め合う。百年前に見つかった二重スリットの不思議が、次の時代の計算機を生み出そうとしています。",
+    },
+    {
+        "id": "qm7-answer",
+        "scene": 7,
+        "is_scene_end": False,
+        "speech": "最初の問いに戻りましょう。「一粒の電子は、ふたつの穴を同時に通れるのか」。答えは、こう言えます。見ていないあいだ、電子は確率の波としてふたつの穴を同時に通り抜け、自分自身と干渉する。けれど、どちらを通ったかを測ろうとした瞬間、その波はほどけ、ひとつの粒として姿を見せるのです。",
+    },
+    {
+        "id": "qm7-close",
+        "scene": 7,
+        "is_scene_end": True,
+        "speech": "私たちが暮らす大きな世界の物理学と、原子や電子が支配するミクロの世界の量子力学では、そもそも従っている根本的なルールがまったく異なります。日常の常識である「粒か、波か」という枠をそのまま当てはめれば、不思議に見えるのも当然なのです。当たり前を疑い、自然が見せる答えに耳を澄ませること。そこから、私たちの世界の新しい見え方が始まります。",
+    },
+]
+
+
+# ---------------------------------------------------------------------------
+# マルチエピソード設定
+# ---------------------------------------------------------------------------
+EPISODES: Dict[str, Dict[str, object]] = {
+    "kierkegaard": {
+        "episode": EPISODE_NAME,
+        "source_script": SOURCE_SCRIPT,
+        "pauses_path": PAUSES_PATH,
+        "timings_path": TIMINGS_PATH,
+        "cache_path": CACHE_PATH,
+        "steps": STEPS,
+    },
+    "quantum": {
+        "episode": "01-quantum",
+        "source_script": "docs/app16-scripts/01-量子力学.md",
+        "pauses_path": os.path.join(
+            ROOT, "docs", "app16-scripts", "01-quantum-pauses.json"
+        ),
+        "timings_path": os.path.join(
+            ROOT, "docs", "app16-scripts", "01-quantum-timings.json"
+        ),
+        "cache_path": os.path.join(
+            ROOT, "scripts", "app16", ".cache", "01-quantum-analysis.json"
+        ),
+        "steps": QUANTUM_STEPS,
+    },
+}
+
+DEFAULT_EPISODE = "kierkegaard"
+
+
+def get_episode_config(episode: str = DEFAULT_EPISODE) -> Dict[str, object]:
+    if episode not in EPISODES:
+        raise KeyError("未知のエピソード: " + str(episode))
+    return EPISODES[episode]
+
+
+def apply_episode_config(episode: str = DEFAULT_EPISODE) -> Dict[str, object]:
+    """エピソード設定をモジュールグローバルへ反映する（既定は kierkegaard のまま）。"""
+    global STEPS, SOURCE_SCRIPT, PAUSES_PATH, TIMINGS_PATH, CACHE_PATH, EPISODE_NAME
+    global _MEASURED_TIMINGS_CACHE
+    cfg = get_episode_config(episode)
+    STEPS = cfg["steps"]  # type: ignore[assignment]
+    SOURCE_SCRIPT = str(cfg["source_script"])
+    PAUSES_PATH = str(cfg["pauses_path"])
+    TIMINGS_PATH = str(cfg["timings_path"])
+    CACHE_PATH = str(cfg["cache_path"])
+    EPISODE_NAME = str(cfg["episode"])
+    _MEASURED_TIMINGS_CACHE = None
+    return cfg
+
+
 def step_pad_ms(step: Dict[str, object]) -> int:
+    if step.get("interactive"):
+        return PAD_INTERACTIVE_MS
     return PAD_SCENE_END_MS if step.get("is_scene_end") else PAD_NORMAL_MS
 
 
@@ -988,7 +1203,7 @@ def build_pauses_document(entries: List[Dict[str, object]]) -> Dict[str, object]
     total_slot = sum(int(e["slot_ms"]) for e in entries)
     total_chars = sum(int(e["chars"]) for e in entries)
     return {
-        "episode": "02-kierkegaard",
+        "episode": EPISODE_NAME,
         "source_script": SOURCE_SCRIPT,
         "model": MODEL_NAME,
         "voice": VOICE_NAME,
@@ -1035,13 +1250,21 @@ def fmt_ms(ms: int) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     configure_stdio()
     parser = argparse.ArgumentParser(
-        description="app16 キルケゴール『死に至る病』のナレーション TTS 生成＆ポーズ時刻表抽出"
+        description="app16 学問小話のナレーション TTS 生成＆ポーズ時刻表抽出"
+    )
+    parser.add_argument(
+        "--episode",
+        choices=["kierkegaard", "quantum"],
+        default=DEFAULT_EPISODE,
+        help="対象エピソード（既定 kierkegaard）",
     )
     parser.add_argument("--step", action="append", default=[], help="指定ステップのみ再生成（複数指定可）")
     parser.add_argument("--force", action="store_true", help="既存 MP3 を上書き再生成")
     parser.add_argument("--workers", type=int, default=2, help="並列数（既定 2）")
     parser.add_argument("--analyze-only", action="store_true", help="API を呼ばず時刻表だけ再生成")
     args = parser.parse_args(argv)
+
+    apply_episode_config(args.episode)
 
     step_ids = [str(s["id"]) for s in STEPS]
     if len(step_ids) != len(set(step_ids)):

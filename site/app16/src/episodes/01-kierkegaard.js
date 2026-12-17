@@ -2786,7 +2786,7 @@
 
   registerEpisode({
     key: 'kierkegaard',
-    order: 1,
+    order: 2,
     fieldKey: 'philosophy',
     accent: '#D9B464',
     voiceScale: 1.0,
