@@ -1693,6 +1693,146 @@
       + mainTable + standalone + scaleBar + '</div>';
   }
 
+  // ============================================================ 文の要素（SVOCM）のまとめ
+  // 先に HTML エスケープしてから **強調** と `語句` を安全にタグ化する
+  function seRichText(str) {
+    var s = esc(str);
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong class="lp-se-em">$1</strong>');
+    s = s.replace(/`([^`]+)`/g, '<code class="lp-se-code">$1</code>');
+    return s;
+  }
+
+  var SE_COLGROUP = '<colgroup>'
+    + '<col class="lp-se-col-form">'
+    + '<col class="lp-se-col-point">'
+    + '<col class="lp-se-col-ex">'
+    + '</colgroup>';
+
+  function seSeatHtml(seat) {
+    return '<div class="lp-se-seat lp-se-seat--' + esc(seat.tone || 'noun') + '">'
+      + '<div class="lp-se-seattop">'
+      + '<span class="lp-se-seatel">' + esc(seat.el || '') + '</span>'
+      + '<span class="lp-se-seatname">' + esc(seat.name || '') + '</span>'
+      + '</div>'
+      + '<div class="lp-se-seatcan">' + seRichText(seat.can || '') + '</div>'
+      + '</div>';
+  }
+
+  function seMapHtml(map) {
+    if (!map) return '';
+    var seats = arr(map.seats).map(seSeatHtml).join('');
+    var defs = arr(map.defs).map(function (d) {
+      return '<span class="lp-se-def"><span class="lp-se-defkey">' + esc(d.term || '') + '</span>＝'
+        + seRichText(d.text || '') + '</span>';
+    }).join('');
+    return '<div class="lp-se-map">'
+      + '<div class="lp-se-maphead">'
+      + '<span class="lp-se-maptitle">' + seRichText(map.title || '席（文の要素）と座れる品詞・句・節') + '</span>'
+      + (map.lead ? '<span class="lp-se-maplead">' + seRichText(map.lead) + '</span>' : '')
+      + '</div>'
+      + '<div class="lp-se-seats">' + seats + '</div>'
+      + (defs ? '<div class="lp-se-defs">' + defs + '</div>' : '')
+      + '</div>';
+  }
+
+  function seRowHtml(row) {
+    return '<tr class="lp-se-row">'
+      + '<th scope="row" class="lp-se-form">' + seRichText(row.form || '') + '</th>'
+      + '<td class="lp-se-point">' + seRichText(row.point || '') + '</td>'
+      + '<td class="lp-se-ex">' + seRichText(row.example || '') + '</td>'
+      + '</tr>';
+  }
+
+  function seBranchHtml(branch) {
+    var rows = arr(branch.rows).map(seRowHtml).join('');
+    return '<tbody class="lp-se-branch lp-se-branch--' + esc(branch.kind || 'noun') + '">'
+      + '<tr class="lp-se-branchrow"><th scope="colgroup" colspan="3">'
+      + '<span class="lp-se-branchin">'
+      + (branch.label ? '<span class="lp-se-branchpill">' + esc(branch.label) + '</span>' : '')
+      + '<span class="lp-se-branchname">' + esc(branch.name || '') + '</span>'
+      + (branch.sub ? '<span class="lp-se-branchsub">' + seRichText(branch.sub) + '</span>' : '')
+      + '</span></th></tr>'
+      + rows + '</tbody>';
+  }
+
+  function seNotesHtml(notes) {
+    var items = arr(notes);
+    if (!items.length) return '';
+    return '<tbody class="lp-se-memobody"><tr class="lp-se-memo"><td colspan="3">'
+      + '<div class="lp-se-memoin">'
+      + '<ul class="lp-se-memolist">'
+      + items.map(function (n) { return '<li>' + seRichText(n) + '</li>'; }).join('')
+      + '</ul></div></td></tr></tbody>';
+  }
+
+  function seSectionHtml(sec, headers) {
+    var h = arr(headers);
+    if (h.length < 3) h = ['品詞・カタチ', 'ポイント', '例文'];
+    var body = '';
+    if (arr(sec.branches).length) {
+      body = arr(sec.branches).map(seBranchHtml).join('');
+    } else {
+      body = '<tbody class="lp-se-rows">' + arr(sec.rows).map(seRowHtml).join('') + '</tbody>';
+    }
+    body += seNotesHtml(sec.notes);
+    return '<section class="lp-se-sec lp-se-sec--' + esc(sec.no || '') + '">'
+      + '<div class="lp-se-sechead">'
+      + '<div class="lp-se-secmain">'
+      + '<span class="lp-se-secno">' + esc(sec.no || '') + '</span>'
+      + '<span class="lp-se-sectitle">' + seRichText(sec.title || '') + '</span>'
+      + (sec.seat ? '<span class="lp-se-secseat">' + seRichText(sec.seat) + '</span>' : '')
+      + '</div>'
+      + (sec.lead ? '<div class="lp-se-seclead">' + seRichText(sec.lead) + '</div>' : '')
+      + '</div>'
+      + '<table class="lp-se-tbl">' + SE_COLGROUP
+      + '<thead><tr>'
+      + '<th scope="col">' + esc(h[0]) + '</th>'
+      + '<th scope="col">' + esc(h[1]) + '</th>'
+      + '<th scope="col">' + esc(h[2]) + '</th>'
+      + '</tr></thead>'
+      + body + '</table></section>';
+  }
+
+  function seRulesHtml(rules) {
+    var items = arr(rules);
+    if (!items.length) return '';
+    return '<div class="lp-se-rules">' + items.map(function (r) {
+      return '<div class="lp-se-rule">'
+        + '<div class="lp-se-rulehead">'
+        + '<span class="lp-se-ruletitle">' + seRichText(r.title || '') + '</span>'
+        + '</div>'
+        + '<p class="lp-se-rulebody">' + seRichText(r.body || '') + '</p>'
+        + '</div>';
+    }).join('') + '</div>';
+  }
+
+  function sePatternsHtml(patterns) {
+    if (!patterns) return '';
+    var items = arr(patterns.items).map(function (it) {
+      return '<div class="lp-se-pat">'
+        + '<div class="lp-se-pathead">第' + esc(it.no || '') + '文型</div>'
+        + '<div class="lp-se-patmain">' + esc(it.main || '') + '</div>'
+        + '<div class="lp-se-patsub">' + seRichText(it.sub || '') + '</div>'
+        + '</div>';
+    }).join('');
+    return '<div class="lp-se-patterns">'
+      + '<div class="lp-se-patlabel">' + esc(patterns.label || '5文型の見分け') + '</div>'
+      + '<div class="lp-se-pattrack">' + items + '</div>'
+      + '</div>';
+  }
+
+  function sentenceElementsGuide(page) {
+    var p = page || {};
+    var isP2 = String(p.part) === '2' || /-p2$/.test(String(p.id || ''));
+    var parts = '';
+    if (p.map) parts += seMapHtml(p.map);
+    parts += arr(p.sections).map(function (sec) { return seSectionHtml(sec, p.headers); }).join('');
+    if (p.rules) parts += seRulesHtml(p.rules);
+    if (p.patterns) parts += sePatternsHtml(p.patterns);
+    return '<div class="lp-se ' + (isP2 ? 'lp-se--p2' : 'lp-se--p1')
+      + (p.variant === 'basic' ? ' lp-se--basic' : '') + '">' + parts + '</div>';
+  }
+
   // ============================================================ 振り分け
   function renderPageBody(page, material) {
     if (!page) return '';
@@ -1708,6 +1848,7 @@
       case 'japan-prefectures': return japanPrefectures(page, material);
       case 'weather-guide': return weatherGuide(page);
       case 'modal-verbs-guide': return modalVerbsGuide(page);
+      case 'sentence-elements-guide': return sentenceElementsGuide(page);
       default: return '';
     }
   }
@@ -1726,6 +1867,7 @@
     romajiTable: romajiTable,
     japanPrefectures: japanPrefectures,
     weatherGuide: weatherGuide,
-    modalVerbsGuide: modalVerbsGuide
+    modalVerbsGuide: modalVerbsGuide,
+    sentenceElementsGuide: sentenceElementsGuide
   };
 });

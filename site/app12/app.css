@@ -1651,6 +1651,528 @@ html[data-theme="forest"] .lp-header .lp-title {
 }
 
 /* ============================================================
+   文の要素（SVOCM）のまとめ（sentence-elements）
+   A4縦2ページ・白黒モノクロ・SVOCMシート
+   ============================================================ */
+.lp-sheet .lp-se {
+  display: flex;
+  flex-direction: column;
+  gap: 2.6mm;
+  color: #111;
+  font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+  line-break: strict;
+}
+.lp-sheet .lp-se--p2 { gap: 2.4mm; }
+.lp-sheet .lp-se,
+.lp-sheet .lp-se * {
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* 上部：全体マップ（席＝文の要素 × 座れる品詞・句・節） */
+.lp-sheet .lp-se-map {
+  border: 0.4mm solid #111;
+  background: #fff;
+}
+.lp-sheet .lp-se-maphead {
+  display: flex;
+  align-items: baseline;
+  gap: 2.4mm;
+  background: #1a1a1a;
+  color: #fff;
+  padding: 1.35mm 2.4mm;
+}
+.lp-sheet .lp-se-maptitle {
+  font-size: 8.6pt;
+  font-weight: 700;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+.lp-sheet .lp-se-maplead {
+  font-size: 7.4pt;
+  font-weight: 500;
+  color: #e2e2e2;
+}
+.lp-sheet .lp-se-seats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+.lp-sheet .lp-se-seat {
+  min-width: 0;
+  padding: 1.5mm 1.6mm 1.6mm;
+  border-right: 0.25mm solid #999;
+  border-top: none;
+  background: #fff;
+  color: #111;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7mm;
+}
+.lp-sheet .lp-se-seat:last-child { border-right: 0; }
+.lp-sheet .lp-se-seattop {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2mm;
+}
+.lp-sheet .lp-se-seatel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 5mm;
+  height: 5mm;
+  border-radius: 0.9mm;
+  background: #111;
+  color: #fff;
+  font-family: "Andika", "Yu Gothic", Meiryo, sans-serif;
+  font-size: 10pt;
+  font-weight: 800;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.lp-sheet .lp-se-seatname {
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: .03em;
+  line-height: 1.2;
+}
+.lp-sheet .lp-se-seatcan {
+  font-size: 7pt;
+  line-height: 1.32;
+  font-weight: 500;
+}
+.lp-sheet .lp-se-seat--noun {
+  background: #fff;
+  color: #111;
+}
+.lp-sheet .lp-se-seat--noun .lp-se-seatel {
+  background: #111;
+  color: #fff;
+  border: 0.3mm solid #111;
+}
+.lp-sheet .lp-se-seat--verb {
+  background: #f5f5f5;
+  color: #111;
+}
+.lp-sheet .lp-se-seat--verb .lp-se-seatel {
+  background: #111;
+  color: #fff;
+  border: 0.3mm solid #111;
+}
+.lp-sheet .lp-se-seat--both {
+  background: #fff;
+  color: #111;
+}
+.lp-sheet .lp-se-seat--both .lp-se-seatel {
+  background: #fff;
+  color: #111;
+  border: 0.5mm solid #111;
+}
+.lp-sheet .lp-se-seat--adv {
+  background: #f5f5f5;
+  color: #111;
+}
+.lp-sheet .lp-se-seat--adv .lp-se-seatel {
+  background: #fff;
+  color: #111;
+  border: 0.4mm dashed #111;
+}
+.lp-sheet .lp-se-defs {
+  display: flex;
+  align-items: center;
+  gap: 5mm;
+  padding: 1.1mm 2.4mm 1.2mm;
+  border-top: 0.3mm solid #111;
+  background: #f5f5f5;
+  font-size: 7.2pt;
+  line-height: 1.25;
+}
+.lp-sheet .lp-se-def {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.8mm;
+}
+.lp-sheet .lp-se-defkey {
+  display: inline-block;
+  padding: 0 1mm;
+  background: #222;
+  color: #fff;
+  border-radius: 0.6mm;
+  font-weight: 700;
+  font-size: 7.2pt;
+  line-height: 1.35;
+}
+
+/* セクション見出し（黒帯） */
+.lp-sheet .lp-se-sec { min-width: 0; }
+.lp-sheet .lp-se-sechead {
+  background: #1a1a1a;
+  color: #fff;
+  border: 0.4mm solid #111;
+  border-bottom: 0;
+  padding: 1.35mm 2.2mm 1.25mm;
+}
+.lp-sheet .lp-se-secmain {
+  display: flex;
+  align-items: center;
+  gap: 1.8mm;
+  min-width: 0;
+}
+.lp-sheet .lp-se-secno {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.5mm;
+  height: 4.5mm;
+  padding: 0 0.9mm;
+  border-radius: 0.8mm;
+  background: #fff;
+  color: #111;
+  font-size: 7.9pt;
+  font-weight: 800;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.lp-sheet .lp-se-sectitle {
+  font-size: 9.4pt;
+  font-weight: 700;
+  letter-spacing: .04em;
+  line-height: 1.25;
+}
+.lp-sheet .lp-se-secseat {
+  margin-left: auto;
+  flex: 0 0 auto;
+  padding: 0.25mm 1.6mm 0.3mm;
+  background: #fff;
+  color: #111;
+  border-radius: 0.8mm;
+  font-size: 7pt;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+.lp-sheet .lp-se-seclead {
+  margin-top: 0.9mm;
+  padding-top: 0.85mm;
+  border-top: 0.2mm solid #6a6a6a;
+  font-size: 7.3pt;
+  font-weight: 500;
+  color: #e6e6e6;
+  line-height: 1.3;
+}
+
+/* 統一3列テーブル（全セクション・全枝で縦罫線を一直線に揃える） */
+.lp-sheet .lp-se-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 0.4mm solid #111;
+  background: #fff;
+  color: #111;
+}
+.lp-sheet .lp-se-col-form { width: 24%; }
+.lp-sheet .lp-se-col-point { width: 29%; }
+.lp-sheet .lp-se-col-ex { width: 47%; }
+.lp-sheet .lp-se-tbl thead th {
+  background: #2b2b2b !important;
+  color: #fff !important;
+  font-size: 7.8pt;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-align: left;
+  padding: 1.15mm 2mm;
+  line-height: 1.2;
+  border-bottom: 0.35mm solid #111;
+}
+.lp-sheet .lp-se-tbl thead th:nth-child(1) { border-right: 0.4mm solid #666; }
+.lp-sheet .lp-se-tbl thead th:nth-child(2) { border-right: 0.25mm solid #666; }
+
+/* データ行 */
+.lp-sheet .lp-se-row th,
+.lp-sheet .lp-se-row td {
+  padding: 1.95mm 2mm;
+  vertical-align: middle;
+  text-align: left;
+  font-weight: 400;
+  color: #111;
+  background: #fff;
+  border-bottom: 0.22mm solid #c8c8c8;
+  line-height: 1.34;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+.lp-sheet .lp-se--p2 .lp-se-row th,
+.lp-sheet .lp-se--p2 .lp-se-row td {
+  padding: 2.05mm 2mm;
+}
+.lp-sheet .lp-se-row .lp-se-form {
+  border-right: 0.4mm solid #222;
+  font-family: "Andika", "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-size: 8pt;
+  font-weight: 700;
+  line-height: 1.32;
+  color: #111;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+.lp-sheet .lp-se-point {
+  border-right: 0.25mm solid #999;
+  font-size: 7.6pt;
+  line-height: 1.36;
+  color: #111;
+}
+.lp-sheet .lp-se-ex {
+  font-family: "Andika", "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-size: 8.2pt;
+  line-height: 1.36;
+  color: #111;
+}
+
+/* 強調（太字＋下線）と語句（等幅・太字） */
+.lp-sheet .lp-se-em {
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 0.26mm;
+  text-underline-offset: 0.5mm;
+}
+.lp-sheet .lp-se-code {
+  font-family: "Andika", "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-weight: 700;
+  font-size: 0.94em;
+  color: inherit;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* 枝（C の名詞系・形容詞系） */
+.lp-sheet .lp-se-branchrow th {
+  background: #ebebeb !important;
+  color: #111 !important;
+  text-align: left;
+  padding: 1.6mm 2mm 1.4mm;
+  border-top: 0.4mm solid #111;
+  border-bottom: 0.28mm solid #555;
+}
+.lp-sheet .lp-se-branch:first-of-type .lp-se-branchrow th { border-top: 0; }
+.lp-sheet .lp-se-branchin {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.6mm;
+  flex-wrap: wrap;
+}
+.lp-sheet .lp-se-branchpill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2mm 1.5mm 0.25mm;
+  border-radius: 0.8mm;
+  background: #111;
+  color: #fff;
+  font-size: 7pt;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.lp-sheet .lp-se-branch--adj .lp-se-branchpill { background: #444; }
+.lp-sheet .lp-se-branchname {
+  font-size: 8.6pt;
+  font-weight: 700;
+  letter-spacing: .04em;
+  line-height: 1.25;
+}
+.lp-sheet .lp-se-branchsub {
+  font-size: 7.2pt;
+  font-weight: 500;
+  color: #333;
+}
+
+/* 要点メモ（表最下部の行） */
+.lp-sheet .lp-se-memo td {
+  background: #f3f3f3 !important;
+  padding: 1.55mm 2mm 1.65mm;
+  border-top: 0.3mm solid #111;
+  color: #111;
+}
+.lp-sheet .lp-se-memoin {
+  display: block;
+}
+.lp-sheet .lp-se-memolist {
+  margin: 0;
+  padding: 0 0 0 0.4mm;
+  list-style: none;
+  font-size: 7.3pt;
+  line-height: 1.38;
+  min-width: 0;
+}
+.lp-sheet .lp-se-memolist li {
+  position: relative;
+  padding-left: 2.8mm;
+}
+.lp-sheet .lp-se-memolist li + li { margin-top: 0.5mm; }
+.lp-sheet .lp-se-memolist li::before {
+  content: "";
+  position: absolute;
+  left: 0.4mm;
+  top: 1.55mm;
+  width: 1.1mm;
+  height: 1.1mm;
+  background: #111;
+  border-radius: 0.15mm;
+}
+
+/* 2ページ目：混同注意の2つの鉄則ボックス（2カラム） */
+.lp-sheet .lp-se-rules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.6mm;
+  align-items: stretch;
+}
+.lp-sheet .lp-se-rule {
+  border: 0.4mm solid #111;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lp-sheet .lp-se-rulehead {
+  display: flex;
+  align-items: center;
+  gap: 1.6mm;
+  background: #1a1a1a;
+  color: #fff;
+  padding: 1.1mm 2mm;
+}
+.lp-sheet .lp-se-ruletitle {
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: .02em;
+  line-height: 1.25;
+}
+.lp-sheet .lp-se-rulebody {
+  margin: 0;
+  padding: 2mm 2mm 2.1mm;
+  font-size: 7.4pt;
+  line-height: 1.45;
+  color: #111;
+  flex: 1 1 auto;
+}
+
+/* 2ページ目最下部：5文型の見分けバー（5区画） */
+.lp-sheet .lp-se-patterns {
+  display: flex;
+  align-items: stretch;
+  border: 0.4mm solid #111;
+  background: #fff;
+}
+.lp-sheet .lp-se-patlabel {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 23mm;
+  padding: 1.2mm 1mm;
+  background: #1a1a1a;
+  color: #fff;
+  font-size: 7.6pt;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.lp-sheet .lp-se-pattrack {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  min-width: 0;
+}
+.lp-sheet .lp-se-pat {
+  padding: 1.5mm 1.4mm 1.6mm;
+  border-right: 0.25mm solid #999;
+  min-width: 0;
+  text-align: center;
+}
+.lp-sheet .lp-se-pat:last-child { border-right: 0; }
+.lp-sheet .lp-se-pathead {
+  font-size: 6.6pt;
+  font-weight: 700;
+  color: #444;
+  letter-spacing: .02em;
+  line-height: 1.25;
+}
+.lp-sheet .lp-se-patmain {
+  font-family: "Andika", "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-size: 9pt;
+  font-weight: 700;
+  color: #111;
+  line-height: 1.25;
+  margin-top: 0.2mm;
+}
+.lp-sheet .lp-se-patsub {
+  font-size: 6.7pt;
+  line-height: 1.3;
+  color: #222;
+  margin-top: 0.2mm;
+}
+
+/* ============================================================
+   文の要素（SVOCM）のまとめ［基本］（A4縦1ページ・片面）
+   内容が基本3要素＋C・Mの要点だけなので、余白と文字を少し大きめに取る
+   ============================================================ */
+.lp-sheet .lp-se--basic { gap: 2mm; }
+.lp-sheet .lp-se--basic .lp-se-maphead { padding: 1.2mm 2.6mm; }
+.lp-sheet .lp-se--basic .lp-se-maptitle { font-size: 9.4pt; }
+.lp-sheet .lp-se--basic .lp-se-seat {
+  padding: 1.4mm 2mm 1.5mm;
+  gap: 1mm;
+}
+.lp-sheet .lp-se--basic .lp-se-seatname { font-size: 9pt; }
+.lp-sheet .lp-se--basic .lp-se-seatcan {
+  font-size: 7.6pt;
+  line-height: 1.42;
+}
+.lp-sheet .lp-se--basic .lp-se-sechead { padding: 1.2mm 2.4mm 1.1mm; }
+.lp-sheet .lp-se--basic .lp-se-sectitle { font-size: 10.2pt; }
+.lp-sheet .lp-se--basic .lp-se-secseat { font-size: 7.6pt; }
+.lp-sheet .lp-se--basic .lp-se-seclead {
+  margin-top: 0.9mm;
+  padding-top: 0.85mm;
+  font-size: 7.9pt;
+}
+.lp-sheet .lp-se--basic .lp-se-tbl thead th {
+  font-size: 8.2pt;
+  padding: 1mm 2.2mm;
+}
+.lp-sheet .lp-se--basic .lp-se-row th,
+.lp-sheet .lp-se--basic .lp-se-row td { padding: 1.55mm 2.2mm; }
+.lp-sheet .lp-se--basic .lp-se-row .lp-se-form { font-size: 8.6pt; }
+.lp-sheet .lp-se--basic .lp-se-point {
+  font-size: 8.2pt;
+  line-height: 1.45;
+}
+.lp-sheet .lp-se--basic .lp-se-ex {
+  font-size: 8.8pt;
+  line-height: 1.45;
+}
+.lp-sheet .lp-se--basic .lp-se-rules { gap: 3mm; }
+.lp-sheet .lp-se--basic .lp-se-rulehead { padding: 1.2mm 2.2mm; }
+.lp-sheet .lp-se--basic .lp-se-ruletitle { font-size: 8.6pt; }
+.lp-sheet .lp-se--basic .lp-se-rulebody {
+  padding: 1.6mm 2.2mm 1.7mm;
+  font-size: 7.7pt;
+  line-height: 1.42;
+}
+.lp-sheet .lp-se--basic .lp-se-patlabel {
+  width: 26mm;
+  padding: 1.3mm 1mm;
+  font-size: 8.2pt;
+}
+.lp-sheet .lp-se--basic .lp-se-pat { padding: 1.3mm 1.6mm 1.4mm; }
+.lp-sheet .lp-se--basic .lp-se-pathead { font-size: 7.2pt; }
+.lp-sheet .lp-se--basic .lp-se-patmain { font-size: 10pt; }
+.lp-sheet .lp-se--basic .lp-se-patsub { font-size: 7.4pt; }
+
+/* ============================================================
    電気回路とオームの法則（electric-circuit）専用レイアウト
    ============================================================ */
 /* ============================================================

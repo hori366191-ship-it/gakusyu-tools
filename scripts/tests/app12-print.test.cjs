@@ -1754,7 +1754,7 @@ test('[gateway] app9の起動時判定も長期originのnoauthで案内を消さ
   assert.equal(js.includes("pr.state === 'noauth' && (hadToken || authExpiredNotice)"), false, '誤判定を残さない');
 });
 
-// ---------------------------------------------------------------- 全12教材（新規9教材含む）
+// ---------------------------------------------------------------- 全14教材（新規11教材含む）
 // ブラウザと同じ順でデータを読み込み、app.readData() の合成結果を検証する。
 // japan-map-data.js は window 参照のため sandbox.window = sandbox とする。
 function loadAllSandbox() {
@@ -1792,11 +1792,13 @@ const EXPECTED_ALL = [
   ['calendar-numbers', 'english', 2, 0],
   ['romaji-table', 'basic', 2, 0],
   ['modal-verbs', 'english', 2, 0],
+  ['sentence-elements-basic', 'english', 1, 0],
+  ['sentence-elements', 'english', 2, 0],
   ['japan-prefectures', 'social', 2, 1]
 ];
 const NEW7_IDS = ['electric-circuit', 'convex-lens', 'chemistry-symbols', 'pronouns', 'calendar-numbers', 'romaji-table', 'japan-prefectures'];
 
-test('[all-data] 全12教材が重複なく揃い、教科・ページ数・解答ページ数が期待どおり', () => {
+test('[all-data] 全14教材が重複なく揃い、教科・ページ数・解答ページ数が期待どおり', () => {
   const html = read('site/app12/index.html');
   const order = ['./history-data.js', './science-data.js', './english-data.js', './japan-map-data.js', './materials.js', './renderers.js', './app.js'];
   order.forEach((src, i) => {
@@ -1806,7 +1808,7 @@ test('[all-data] 全12教材が重複なく揃い、教科・ページ数・解�
 
   const { data } = loadAllData();
   const ids = plain(data.materials.map((m) => m.id));
-  assert.deepEqual(ids, EXPECTED_ALL.map((e) => e[0]), '全12教材（既存3＋新規9）がこの順で揃う');
+  assert.deepEqual(ids, EXPECTED_ALL.map((e) => e[0]), '全14教材（既存3＋新規11）がこの順で揃う');
   assert.equal(new Set(ids).size, ids.length, '教材IDの重複がない');
   EXPECTED_ALL.forEach((exp) => {
     const m = data.materials.find((x) => x.id === exp[0]);
@@ -2434,11 +2436,180 @@ test('[modal-verbs] 高校英語 助動詞のまとめは英語・両面・2ペ�
   assert.ok(css.includes('.lp-mv-col-ex { width: 31.5%; }'), 'CSSに列幅 lp-mv-col-ex: 31.5% がある');
 });
 
-test('[duplex] 両面印刷対象4教材のみduplex:trueを持ち、従来経路・Gateway経路ともduplex指定を伝える', async () => {
+test('[sentence-elements] 文の要素（SVOCM）のまとめ［発展］は英語・両面・2ページ（解答なし）で、1P目に5席対応マップとS・V・O、2P目にC・Mと後置修飾・前置詞句のルール・5文型バーを含み、統一3列幅のcolgroupを共有する', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['sentence-elements'];
+  assert.ok(m, 'sentence-elements がある');
+  assert.equal(m.title, '文の要素（SVOCM）のまとめ［発展］', '発展版のタイトル');
+  assert.equal(m.subject, 'english', '文の要素のまとめは英語');
+  assert.equal(m.duplex, true, '両面印刷対象');
+  assert.equal(m.pages.length, 2, '2ページ構成');
+  assert.equal(m.pages.filter((p) => p.answer === true).length, 0, '解答ページなし');
+  assert.deepEqual(plain(m.pages.map((p) => p.kind)), ['sentence-elements-guide', 'sentence-elements-guide'],
+    '両ページとも kind は sentence-elements-guide');
+
+  // 安全性: 例外なく描画でき、undefined/NaN・直接色・素の header を含まない
+  let html = '';
+  assert.doesNotThrow(() => { html = app.materialHtml(m); }, 'materialHtml が例外なく出力する');
+  assert.ok(html.length > 0, 'HTMLが空でない');
+  assert.equal(html.includes('undefined'), false, 'undefined が出ない');
+  assert.equal(html.includes('NaN'), false, 'NaN が出ない');
+  assert.equal(/fill="#|stroke="#|rgb\(|hsl\(/.test(html), false, 'SVGに色を直接指定しない');
+  assert.equal(html.includes('<header'), false, '紙面内に素の<header>を置かない');
+
+  const p1Html = app.pageHtml(m.pages[0], m, 0, m.pages.length);
+  const p2Html = app.pageHtml(m.pages[1], m, 1, m.pages.length);
+  const strip = (h) => h.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'");
+  const p1Text = strip(p1Html);
+  const p2Text = strip(p2Html);
+
+  // 1ページ目: 5席（S・V・O・C・M）の対応マップと句・節の定義
+  assert.ok(p1Html.includes('class="lp-se-map"'), '1ページ目に5席対応マップ（.lp-se-map）がある');
+  ['S', 'V', 'O', 'C', 'M'].forEach((el) => {
+    assert.ok(p1Html.includes('<span class="lp-se-seatel">' + el + '</span>'), '対応マップに席「' + el + '」がある');
+  });
+  ['主語', '述語動詞', '目的語', '補語', '修飾語'].forEach((name) => {
+    assert.ok(p1Text.includes(name), '対応マップに「' + name + '」がある');
+  });
+  assert.ok(p1Text.includes('句＝2語以上で SV を含まないカタマリ'), '句の定義がある');
+  assert.ok(p1Text.includes('節＝内部に S と V を含むカタマリ'), '節の定義がある');
+
+  // 1ページ目: セクション1（S）
+  assert.ok(p1Text.includes('S（主語）になれるもの'), 'セクション1（S）の見出しがある');
+  ['名詞・代名詞', '動名詞', '不定詞 to V・疑問詞 + to V', '名詞節 that / whether / wh-'].forEach((form) => {
+    assert.ok(p1Text.includes(form), 'Sになれるもの「' + form + '」がある');
+  });
+  assert.ok(p1Text.includes('形式主語 It'), '形式主語 It の説明がある');
+  assert.ok(p1Text.includes('Whether S V'), '文頭の S になれる Whether S V の説明がある');
+
+  // 1ページ目: セクション2（V）・セクション3（O）
+  assert.ok(p1Text.includes('V（述語動詞）になれるもの'), 'セクション2（V）の見出しがある');
+  assert.ok(p1Text.includes('進行形') && p1Text.includes('be + V-ing'), '進行形 be + V-ing がある');
+  assert.ok(p1Text.includes('受動態') && p1Text.includes('be + p.p.'), '受動態 be + p.p. がある');
+  assert.ok(p1Text.includes('セットで「1つの V」と見る'), '進行形・受動態をセットで1つの V と見る説明がある');
+  assert.ok(p1Text.includes('O（目的語）になれるもの'), 'セクション3（O）の見出しがある');
+  assert.ok(p1Text.includes('形式目的語 it'), '形式目的語 it の説明がある');
+  assert.ok(p1Text.includes('if（〜かどうか）'), '名詞節の if（〜かどうか）の説明がある');
+
+  // 2ページ目: セクション4（C）
+  assert.ok(p2Text.includes('C（補語）になれるもの'), 'セクション4（C）の見出しがある');
+  assert.ok(p2Html.includes('<span class="lp-se-branchpill">①</span>'), 'Cの枝①がある');
+  assert.ok(p2Html.includes('<span class="lp-se-branchpill">②</span>'), 'Cの枝②がある');
+  assert.ok(p2Text.includes('名詞の仲間') && p2Text.includes('形容詞の仲間'), 'Cの枝①名詞の仲間・枝②形容詞の仲間がある');
+  assert.ok(p2Text.includes('SVOC・remain 等'), '分詞 SVOC・remain 等の扱いがある');
+  assert.ok(p2Text.includes('通常の be + 分詞［進行形・受動態］はセットで V と見る'),
+    '通常の be + 分詞（進行形・受動態）との区別がある');
+  assert.ok(p2Text.includes('不定詞 to V・原形不定詞'), '不定詞 to V・原形不定詞がある');
+  assert.ok(p2Text.includes('前置詞句［状態・性質］'), '前置詞句［状態・性質］の補語がある');
+  assert.ok(p2Text.includes('第1文型 SVM'), '場所・時の be + 前置詞句は第1文型 SVM との区別がある');
+
+  // 2ページ目: セクション5（M）
+  assert.ok(p2Text.includes('M（修飾語）になれるもの'), 'セクション5（M）の見出しがある');
+  ['副詞 1語', '時・回数などの名詞句［副詞的目的格］', '前置詞句［副詞句］', '不定詞［副詞的用法］', '分詞構文', '副詞節'].forEach((form) => {
+    assert.ok(p2Text.includes(form), 'Mになれるもの「' + form + '」がある');
+  });
+  assert.ok(p2Text.includes('last / this / next / every + 時'), '副詞的目的格の見分け「last / this / next / every + 時」がある');
+  assert.ok(p2Text.includes('last Sunday'), '副詞的目的格の例文「last Sunday」がある');
+
+  // 2ページ目: 後置修飾の扱いと「前置詞＋名詞」の鉄則の2枠
+  assert.equal(count(p2Html, '<div class="lp-se-rule">'), 2, 'ルール枠が2つある');
+  assert.ok(p2Text.includes('名詞を飾る形容詞・後置修飾の扱い'), '後置修飾の扱いの枠がある');
+  assert.ok(p2Text.includes('「前置詞＋名詞」の鉄則'), '「前置詞＋名詞」の鉄則の枠がある');
+
+  // 2ページ目: 5文型の見分けバー（第1文型〜第5文型）
+  assert.ok(p2Html.includes('class="lp-se-patterns"'), '5文型の見分けバー（.lp-se-patterns）がある');
+  assert.ok(p2Text.includes('5文型の見分け'), '5文型の見分けのラベルがある');
+  [['第1文型', 'SV (+M)'], ['第2文型', 'SVC'], ['第3文型', 'SVO'], ['第4文型', 'SVOO'], ['第5文型', 'SVOC']].forEach((pair) => {
+    assert.ok(p2Html.includes('>' + pair[0] + '<'), '5文型バーに「' + pair[0] + '」がある');
+    assert.ok(p2Html.includes('>' + pair[1] + '<'), '5文型バーに「' + pair[1] + '」がある');
+  });
+
+  // 統一3列幅の <colgroup>: 1P目の3表・2P目の2表すべてで同じものを共有する
+  const SE_COLGROUP = '<colgroup><col class="lp-se-col-form"><col class="lp-se-col-point"><col class="lp-se-col-ex"></colgroup>';
+  assert.equal(count(p1Html, SE_COLGROUP), 3, '1ページ目の3表が統一3列幅のcolgroupを共有する');
+  assert.equal(count(p2Html, SE_COLGROUP), 2, '2ページ目の2表が統一3列幅のcolgroupを共有する');
+  const css = read('site/app12/app.css');
+  assert.ok(/\.lp-se-tbl\s*\{[^}]*table-layout:\s*fixed/.test(css), '.lp-se-tbl が table-layout: fixed');
+  assert.ok(css.includes('.lp-se-col-form { width: 24%; }'), 'CSSに列幅 lp-se-col-form: 24% がある');
+  assert.ok(css.includes('.lp-se-col-point { width: 29%; }'), 'CSSに列幅 lp-se-col-point: 29% がある');
+  assert.ok(css.includes('.lp-se-col-ex { width: 47%; }'), 'CSSに列幅 lp-se-col-ex: 47% がある');
+  assert.ok(/\.lp-se-em\s*\{[^}]*color:\s*inherit/.test(css), '.lp-se-em が color: inherit');
+  assert.ok(/\.lp-se-code\s*\{[^}]*color:\s*inherit/.test(css), '.lp-se-code が color: inherit');
+  // 5席マップの上端縦ずれ再発防止: 基底 .lp-se-seat は border-top: none、派生3席も border-top を足さない
+  assert.ok(/\.lp-sheet\s+\.lp-se-seat\s*\{[^}]*border-top:\s*none/.test(css),
+    '.lp-sheet .lp-se-seat に border-top: none がある');
+  ['verb', 'both', 'adv'].forEach((mod) => {
+    const m2 = css.match(new RegExp('\\.lp-sheet\\s+\\.lp-se-seat--' + mod + '\\s*\\{([^}]*)\\}'));
+    assert.ok(m2, '.lp-se-seat--' + mod + ' のブロックがある');
+    assert.equal(/border-top/.test(m2[1]), false, '.lp-se-seat--' + mod + ' ブロック内に border-top 指定がない');
+  });
+});
+
+test('[sentence-elements-basic] 文の要素（SVOCM）のまとめ［基本］は英語・片面1ページ（解答なし）で、5席マップとS/V/O・C・Mの3セクション・注意ルール2枠・5文型バーを含み、統一3列幅のcolgroupを3回共有し、難解用語を含まない', () => {
+  const byId = byIdOf(loadAllData().data.materials);
+  const m = byId['sentence-elements-basic'];
+  assert.ok(m, 'sentence-elements-basic がある');
+  assert.equal(m.title, '文の要素（SVOCM）のまとめ［基本］', '基本版のタイトル');
+  assert.equal(m.subject, 'english', '基本版は英語');
+  assert.equal(m.duplex, false, '片面印刷（duplex:false）');
+  assert.equal(m.pages.length, 1, '1ページ構成');
+  assert.equal(m.pages.filter((p) => p.answer === true).length, 0, '解答ページなし');
+  assert.equal(m.pages[0].kind, 'sentence-elements-guide', 'kind は sentence-elements-guide');
+
+  // 安全性: 例外なく描画でき、undefined/NaN・直接色・素の header を含まない
+  let html = '';
+  assert.doesNotThrow(() => { html = app.materialHtml(m); }, 'materialHtml が例外なく出力する');
+  assert.ok(html.length > 0, 'HTMLが空でない');
+  assert.equal(html.includes('undefined'), false, 'undefined が出ない');
+  assert.equal(html.includes('NaN'), false, 'NaN が出ない');
+  assert.equal(/fill="#|stroke="#|rgb\(|hsl\(/.test(html), false, 'SVGに色を直接指定しない');
+  assert.equal(html.includes('<header'), false, '紙面内に素の<header>を置かない');
+
+  // クラス・構造
+  assert.ok(html.includes('class="lp-se lp-se--p1 lp-se--basic"'), '基本版のラッパー（lp-se lp-se--p1 lp-se--basic）がある');
+  assert.ok(html.includes('class="lp-se-map"'), '5席対応マップ（.lp-se-map）がある');
+  ['S', 'V', 'O', 'C', 'M'].forEach((el) => {
+    assert.ok(html.includes('<span class="lp-se-seatel">' + el + '</span>'), '対応マップに席「' + el + '」がある');
+  });
+  assert.equal(html.includes('lp-se-defs'), false, '基本版には句・節定義バー（lp-se-defs）を置かない');
+  const SE_COLGROUP = '<colgroup><col class="lp-se-col-form"><col class="lp-se-col-point"><col class="lp-se-col-ex"></colgroup>';
+  assert.equal(count(html, SE_COLGROUP), 3, '3セクション（S・V・O ／ C ／ M）が統一3列幅のcolgroupを共有する');
+
+  const strip = (h) => h.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'");
+  const text = strip(html);
+
+  // 本文内容
+  assert.ok(text.includes('S・V・O（主語・述語動詞・目的語）'), 'セクション1（S・V・O）の見出しがある');
+  assert.ok(text.includes('C（補語）になれるもの'), 'セクション2（C）の見出しがある');
+  assert.ok(text.includes('M（修飾語）になれる主なもの'), 'セクション3（M）の見出しがある');
+  assert.ok(text.includes('can play') && text.includes('is playing'), 'V をセットで1つの V と見る説明（can play / is playing）がある');
+  assert.ok(text.includes('S = C') && text.includes('S ≠ O'), 'C にイコール関係（S = C / S ≠ O）の説明がある');
+  ['副詞 1語', '前置詞＋名詞', '時を表す「形容詞＋名詞」'].forEach((form) => {
+    assert.ok(text.includes(form), 'Mになれるもの「' + form + '」がある');
+  });
+  assert.ok(text.includes('last Sunday'), 'Mの例文「last Sunday」がある');
+  assert.ok(text.includes('every day'), 'Mの例文「every day」がある');
+
+  // 注意ルール2枠・5文型バー
+  assert.equal(count(html, '<div class="lp-se-rule">'), 2, '注意ルール枠が2つある');
+  assert.ok(text.includes('名詞の前の形容詞（a new bike）は C ではない'), '名詞の前の形容詞のルールがある');
+  assert.ok(text.includes('「前置詞＋名詞」は絶対に S・O になれない'), '「前置詞＋名詞」のルールがある');
+  assert.ok(html.includes('class="lp-se-patterns"'), '5文型の見分けバー（.lp-se-patterns）がある');
+
+  // シンプル契約: 基本版に難解用語を混ぜない
+  ['不定詞', '動名詞', '分詞', '関係代名詞', '名詞節', '副詞節', '副詞的目的格'].forEach((term) => {
+    assert.equal(text.includes(term), false, '基本版に難解用語「' + term + '」を含まない');
+  });
+});
+
+test('[duplex] 両面印刷対象5教材のみduplex:trueを持ち、従来経路・Gateway経路ともduplex指定を伝える', async () => {
   const { data } = loadAllData();
   const duplexIds = plain(data.materials.filter((m) => m.duplex === true).map((m) => m.id));
-  assert.deepEqual(duplexIds, ['irregular-verbs', 'history-chronology', 'electric-circuit', 'modal-verbs'],
-    '両面印刷対象は不規則動詞・中学歴史年表・電気回路・助動詞のまとめの4教材のみ');
+  assert.deepEqual(duplexIds, ['irregular-verbs', 'history-chronology', 'electric-circuit', 'modal-verbs', 'sentence-elements'],
+    '両面印刷対象は不規則動詞・中学歴史年表・電気回路・助動詞のまとめ・文の要素のまとめの5教材のみ');
+  const basicById = byIdOf(data.materials)['sentence-elements-basic'];
+  assert.ok(basicById, 'sentence-elements-basic がある');
+  assert.equal(basicById.duplex, false, '基本版は片面1枚なので両面対象5教材に含まれない');
 
   // 従来経路: duplex指定時のみ payload.duplex=true と poll URL の &duplex=1 が付く
   const sendWithDuplex = async (duplex) => {
