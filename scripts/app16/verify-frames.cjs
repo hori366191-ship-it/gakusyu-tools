@@ -32,6 +32,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const SITE_DIR = path.join(ROOT, 'site');
 const PAUSES_JSON = path.join(ROOT, 'docs', 'app16-scripts', '02-kierkegaard-pauses.json');
 const QUANTUM_PAUSES_JSON = path.join(ROOT, 'docs', 'app16-scripts', '01-quantum-pauses.json');
+const SISYPHUS_PAUSES_JSON = path.join(ROOT, 'docs', 'app16-scripts', '03-sisyphus-pauses.json');
 const FRAME_DIR = 'C:/Users/hori3/AppData/Local/Temp/opencode/app16-frames';
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const MIME = {
@@ -252,13 +253,21 @@ async function checkStartScreen(browser, baseUrl) {
     ok('PC start screen: title fits (' + pcInfo.nameText + ' / ' + pcInfo.nameScrollW + '<= ' + pcInfo.nameClientW + ')');
   }
 
-  /* 2 エピソード起動画面（量子力学カード＋分野フィルタ） */
+  /* 3 エピソード起動画面（量子力学＋キルケゴール＋シーシュポス＋分野フィルタ） */
   const pcExtra = await pc.evaluate(() => {
     const qCard = document.querySelector('.unit-card[data-unit="quantum"]');
     const qName = qCard && qCard.querySelector('.unit-card__name');
     const qr = qCard ? qCard.getBoundingClientRect() : null;
+    const sCard = document.querySelector('.unit-card[data-unit="sisyphus"]');
+    const sName = sCard && sCard.querySelector('.unit-card__name');
+    const sr = sCard ? sCard.getBoundingClientRect() : null;
     const filter = document.getElementById('fieldFilter');
     const btns = filter ? Array.from(filter.querySelectorAll('.field-filter__btn')) : [];
+    const cardsEl = document.querySelector('.unit-cards');
+    const cardRects = Array.from(document.querySelectorAll('.unit-card')).map((c) => {
+      const r = c.getBoundingClientRect();
+      return { id: c.getAttribute('data-unit'), left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width };
+    });
     return {
       hasQuantum: !!qCard,
       quantumName: qName ? qName.textContent : '',
@@ -266,7 +275,15 @@ async function checkStartScreen(browser, baseUrl) {
       quantumClientW: qName ? qName.clientWidth : 0,
       quantumCS: qName ? getComputedStyle(qName).textOverflow : '',
       quantumRect: qr ? { top: qr.top, bottom: qr.bottom, left: qr.left, right: qr.right } : null,
+      hasSisyphus: !!sCard,
+      sisyphusName: sName ? sName.textContent : '',
+      sisyphusScrollW: sName ? sName.scrollWidth : 0,
+      sisyphusClientW: sName ? sName.clientWidth : 0,
+      sisyphusCS: sName ? getComputedStyle(sName).textOverflow : '',
+      sisyphusRect: sr ? { top: sr.top, bottom: sr.bottom, left: sr.left, right: sr.right } : null,
       cards: Array.from(document.querySelectorAll('.unit-card')).map((c) => c.getAttribute('data-unit')),
+      gridCols: cardsEl ? getComputedStyle(cardsEl).gridTemplateColumns.split(/\s+/).filter(Boolean).length : 0,
+      cardRects,
       filterHidden: filter ? filter.hidden : null,
       filterBtns: btns.map((b) => {
         const r = b.getBoundingClientRect();
@@ -289,12 +306,31 @@ async function checkStartScreen(browser, baseUrl) {
     if (pcExtra.quantumRect && (pcExtra.quantumRect.top < 0 || pcExtra.quantumRect.bottom > pcExtra.innerH + 1)) fail('PC: quantum card clipped vertically');
     ok('PC start screen: quantum card fits (' + pcExtra.quantumName + ' / ' + pcExtra.quantumScrollW + '<= ' + pcExtra.quantumClientW + ')');
   }
-  if (pcExtra.cards.indexOf('kierkegaard') < 0 || pcExtra.cards.indexOf('quantum') < 0) {
-    fail('PC: expected 2 unit cards (kierkegaard + quantum), got [' + pcExtra.cards.join(', ') + ']');
-  } else {
-    ok('PC start screen: 2 unit cards shown (' + pcExtra.cards.join(', ') + ')');
+  if (!pcExtra.hasSisyphus) fail('PC: unit card for sisyphus not found');
+  else {
+    if (pcExtra.sisyphusName.indexOf('カミュ『シーシュポスの神話』') < 0) fail('PC: sisyphus card title mismatch (' + pcExtra.sisyphusName + ')');
+    if (pcExtra.sisyphusScrollW > pcExtra.sisyphusClientW + 1) fail('PC: sisyphus card title overflows (' + pcExtra.sisyphusScrollW + ' > ' + pcExtra.sisyphusClientW + ')');
+    if (pcExtra.sisyphusCS === 'ellipsis') fail('PC: sisyphus card title uses ellipsis');
+    if (pcExtra.sisyphusRect && (pcExtra.sisyphusRect.top < 0 || pcExtra.sisyphusRect.bottom > pcExtra.innerH + 1)) fail('PC: sisyphus card clipped vertically');
+    ok('PC start screen: sisyphus card fits (' + pcExtra.sisyphusName + ' / ' + pcExtra.sisyphusScrollW + '<= ' + pcExtra.sisyphusClientW + ')');
   }
-  if (pcExtra.scrollW > pcExtra.innerW + 1) fail('PC: horizontal overflow with 2 cards (' + pcExtra.scrollW + ' > ' + pcExtra.innerW + ')');
+  if (pcExtra.cards.length !== 3) {
+    fail('PC: expected 3 unit cards (quantum + kierkegaard + sisyphus), got [' + pcExtra.cards.join(', ') + ']');
+  } else {
+    ok('PC start screen: 3 unit cards shown (' + pcExtra.cards.join(', ') + ')');
+  }
+  if (pcExtra.gridCols !== 3) {
+    fail('PC: expected 3-column centered grid for 3 cards, got ' + pcExtra.gridCols + ' columns');
+  } else {
+    const leftGap = pcExtra.cardRects[0].left;
+    const rightGap = pcExtra.innerW - pcExtra.cardRects[pcExtra.cardRects.length - 1].right;
+    if (Math.abs(leftGap - rightGap) > 12) {
+      fail('PC: 3-card grid not centered (leftGap=' + leftGap.toFixed(1) + ', rightGap=' + rightGap.toFixed(1) + ')');
+    } else {
+      ok('PC start screen: 3-card grid centered (cols=3, gaps ' + leftGap.toFixed(0) + ' / ' + rightGap.toFixed(0) + 'px)');
+    }
+  }
+  if (pcExtra.scrollW > pcExtra.innerW + 1) fail('PC: horizontal overflow with 3 cards (' + pcExtra.scrollW + ' > ' + pcExtra.innerW + ')');
   if (pcExtra.filterHidden) fail('PC: field filter hidden');
   else {
     const labels = pcExtra.filterBtns.map((b) => b.text);
@@ -306,9 +342,9 @@ async function checkStartScreen(browser, baseUrl) {
       ok('PC start screen: field filter visible (' + labels.join(' / ') + ')');
     }
   }
-  /* カード順（量子力学 → キルケゴール）・フィルターボタン順（すべて → 物理 → 哲学） */
-  if (pcExtra.cards.join(',') !== 'quantum,kierkegaard') {
-    fail('PC: unit card order mismatch (expected [quantum, kierkegaard], got [' + pcExtra.cards.join(', ') + '])');
+  /* カード順（量子力学 → キルケゴール → シーシュポス）・フィルターボタン順（すべて → 物理 → 哲学） */
+  if (pcExtra.cards.join(',') !== 'quantum,kierkegaard,sisyphus') {
+    fail('PC: unit card order mismatch (expected [quantum, kierkegaard, sisyphus], got [' + pcExtra.cards.join(', ') + '])');
   } else {
     ok('PC start screen: unit card order [' + pcExtra.cards.join(', ') + ']');
   }
@@ -320,8 +356,21 @@ async function checkStartScreen(browser, baseUrl) {
       ok('PC start screen: field filter button order [' + pcOrderLabels.join(', ') + ']');
     }
   }
-  await pc.screenshot({ path: path.join(FRAME_DIR, 'start-2ep-pc.png') });
-  ok('saved start-2ep-pc.png');
+  await pc.screenshot({ path: path.join(FRAME_DIR, 'start-3ep-pc.png') });
+  ok('saved start-3ep-pc.png');
+  /* 分野フィルタ動作チェック（物理 1枚 / 哲学 2枚 / すべて 3枚） */
+  for (const [field, expected] of [['physics', 'quantum'], ['philosophy', 'kierkegaard,sisyphus'], ['all', 'quantum,kierkegaard,sisyphus']]) {
+    await pc.click('.field-filter__btn[data-field="' + field + '"]');
+    await settle(pc, 2);
+    const fInfo = await pc.evaluate(() => ({
+      cards: Array.from(document.querySelectorAll('.unit-card')).map((c) => c.getAttribute('data-unit')),
+      scrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth
+    }));
+    if (fInfo.cards.join(',') !== expected) fail('PC filter[' + field + ']: expected [' + expected + '], got [' + fInfo.cards.join(',') + ']');
+    else if (fInfo.scrollW > fInfo.innerW + 1) fail('PC filter[' + field + ']: horizontal overflow');
+    else ok('PC filter[' + field + ']: [' + fInfo.cards.join(', ') + ']');
+  }
   await pc.close();
 
   /* Mobile 390x844 */
@@ -377,11 +426,14 @@ async function checkStartScreen(browser, baseUrl) {
     ', card bottom=' + (mInfo.cardRect ? mInfo.cardRect.bottom.toFixed(1) : '?') + ' / ' + mInfo.innerH +
     ', scrollW=' + mInfo.scrollW);
 
-  /* 2 エピソード起動画面（量子力学カード＋分野フィルタ）モバイル */
+  /* 3 エピソード起動画面（量子力学＋キルケゴール＋シーシュポス＋分野フィルタ）モバイル */
   const mExtra = await mob.evaluate(() => {
     const qCard = document.querySelector('.unit-card[data-unit="quantum"]');
     const qName = qCard && qCard.querySelector('.unit-card__name');
     const qr = qCard ? qCard.getBoundingClientRect() : null;
+    const sCard = document.querySelector('.unit-card[data-unit="sisyphus"]');
+    const sName = sCard && sCard.querySelector('.unit-card__name');
+    const sr = sCard ? sCard.getBoundingClientRect() : null;
     const filter = document.getElementById('fieldFilter');
     const btns = filter ? Array.from(filter.querySelectorAll('.field-filter__btn')) : [];
     return {
@@ -391,6 +443,12 @@ async function checkStartScreen(browser, baseUrl) {
       quantumClientW: qName ? qName.clientWidth : 0,
       quantumCS: qName ? getComputedStyle(qName).textOverflow : '',
       quantumRect: qr ? { top: qr.top, bottom: qr.bottom, left: qr.left, right: qr.right } : null,
+      hasSisyphus: !!sCard,
+      sisyphusName: sName ? sName.textContent : '',
+      sisyphusScrollW: sName ? sName.scrollWidth : 0,
+      sisyphusClientW: sName ? sName.clientWidth : 0,
+      sisyphusCS: sName ? getComputedStyle(sName).textOverflow : '',
+      sisyphusRect: sr ? { top: sr.top, bottom: sr.bottom, left: sr.left, right: sr.right } : null,
       cards: Array.from(document.querySelectorAll('.unit-card')).map((c) => c.getAttribute('data-unit')),
       filterHidden: filter ? filter.hidden : null,
       filterBtns: btns.map((b) => {
@@ -414,12 +472,19 @@ async function checkStartScreen(browser, baseUrl) {
     if (mExtra.quantumRect && (mExtra.quantumRect.top < 0 || mExtra.quantumRect.bottom > mExtra.innerH + 1)) fail('Mobile: quantum card clipped (' + JSON.stringify(mExtra.quantumRect) + ' / ' + mExtra.innerH + ')');
     ok('Mobile start screen: quantum card fits (' + mExtra.quantumName + ' / ' + mExtra.quantumScrollW + '<=' + mExtra.quantumClientW + ')');
   }
-  if (mExtra.cards.indexOf('kierkegaard') < 0 || mExtra.cards.indexOf('quantum') < 0) {
-    fail('Mobile: expected 2 unit cards (kierkegaard + quantum), got [' + mExtra.cards.join(', ') + ']');
-  } else {
-    ok('Mobile start screen: 2 unit cards shown (' + mExtra.cards.join(', ') + ')');
+  if (!mExtra.hasSisyphus) fail('Mobile: unit card for sisyphus not found');
+  else {
+    if (mExtra.sisyphusName.indexOf('カミュ『シーシュポスの神話』') < 0) fail('Mobile: sisyphus card title mismatch (' + mExtra.sisyphusName + ')');
+    if (mExtra.sisyphusScrollW > mExtra.sisyphusClientW + 1) fail('Mobile: sisyphus card title overflows (' + mExtra.sisyphusScrollW + ' > ' + mExtra.sisyphusClientW + ')');
+    if (mExtra.sisyphusCS === 'ellipsis') fail('Mobile: sisyphus card title uses ellipsis');
+    ok('Mobile start screen: sisyphus card fits (' + mExtra.sisyphusName + ' / ' + mExtra.sisyphusScrollW + '<=' + mExtra.sisyphusClientW + ')');
   }
-  if (mExtra.scrollW > mExtra.innerW + 1) fail('Mobile: horizontal overflow with 2 cards (' + mExtra.scrollW + ' > ' + mExtra.innerW + ')');
+  if (mExtra.cards.length !== 3) {
+    fail('Mobile: expected 3 unit cards (quantum + kierkegaard + sisyphus), got [' + mExtra.cards.join(', ') + ']');
+  } else {
+    ok('Mobile start screen: 3 unit cards shown (' + mExtra.cards.join(', ') + ')');
+  }
+  if (mExtra.scrollW > mExtra.innerW + 1) fail('Mobile: horizontal overflow with 3 cards (' + mExtra.scrollW + ' > ' + mExtra.innerW + ')');
   if (mExtra.filterHidden) fail('Mobile: field filter hidden');
   else {
     const labels = mExtra.filterBtns.map((b) => b.text);
@@ -431,9 +496,9 @@ async function checkStartScreen(browser, baseUrl) {
       ok('Mobile start screen: field filter visible (' + labels.join(' / ') + ')');
     }
   }
-  /* カード順（量子力学 → キルケゴール）・フィルターボタン順（すべて → 物理 → 哲学） */
-  if (mExtra.cards.join(',') !== 'quantum,kierkegaard') {
-    fail('Mobile: unit card order mismatch (expected [quantum, kierkegaard], got [' + mExtra.cards.join(', ') + '])');
+  /* カード順（量子力学 → キルケゴール → シーシュポス）・フィルターボタン順（すべて → 物理 → 哲学） */
+  if (mExtra.cards.join(',') !== 'quantum,kierkegaard,sisyphus') {
+    fail('Mobile: unit card order mismatch (expected [quantum, kierkegaard, sisyphus], got [' + mExtra.cards.join(', ') + '])');
   } else {
     ok('Mobile start screen: unit card order [' + mExtra.cards.join(', ') + ']');
   }
@@ -446,8 +511,8 @@ async function checkStartScreen(browser, baseUrl) {
     }
   }
   await mob.screenshot({ path: path.join('C:/Users/hori3/AppData/Local/Temp/opencode', 'app16-mobile-start.png') });
-  await mob.screenshot({ path: path.join(FRAME_DIR, 'start-2ep-mobile.png') });
-  ok('saved start-2ep-mobile.png');
+  await mob.screenshot({ path: path.join(FRAME_DIR, 'start-3ep-mobile.png') });
+  ok('saved start-3ep-mobile.png');
   await mob.close();
 }
 
@@ -815,6 +880,187 @@ async function checkScriptView(browser, baseUrl, errors, tl) {
       } else {
         ok('Script ' + cfg.label + ': ' + id + ' stills rendered after scroll (' + target.loaded + '/' + target.count + ')');
       }
+    }
+
+    const playClick = await page.evaluate(() => {
+      const btn = document.querySelector('#scriptView .script-step__play');
+      if (!btn) return null;
+      const text = btn.textContent;
+      btn.click();
+      return text;
+    });
+    await settle(page, 4);
+    await sleep(120);
+    const after = await page.evaluate(() => {
+      const stageWrap = document.querySelector('.stage-wrap');
+      const scriptView = document.getElementById('scriptView');
+      return {
+        inScript: document.body.classList.contains('is-script-view'),
+        scriptHidden: scriptView ? scriptView.hidden : false,
+        stageDisplay: stageWrap ? getComputedStyle(stageWrap).display : ''
+      };
+    });
+    if (!playClick || playClick.indexOf('ここから再生') < 0) {
+      fail('Script ' + cfg.label + ': "▶ ここから再生" button not found');
+    } else if (after.inScript || !after.scriptHidden || after.stageDisplay === 'none') {
+      fail('Script ' + cfg.label + ': play button did not return to video mode (' + JSON.stringify(after) + ')');
+    } else {
+      ok('Script ' + cfg.label + ': "▶ ここから再生" returns to video mode');
+    }
+    await page.close();
+  }
+}
+
+/* 第3話『シーシュポスの神話』の絵付き脚本モード検証（25 ステップ / 複数フレーム 6 ステップ） */
+async function checkScriptViewSisyphus(browser, baseUrl, errors) {
+  console.log('[verify] シーシュポスの神話 絵付き脚本モード（PC 1280x800 / モバイル 390x844）');
+  const pz = JSON.parse(fs.readFileSync(SISYPHUS_PAUSES_JSON, 'utf8'));
+  const tl = buildTimeline(pz);
+  const multiIds = ['sp3-leap', 'sp4-passion', 'sp5-mortal', 'sp5-fall', 'sp6-hope-trap', 'sp6-own-rock'];
+  const idxOf = {};
+  for (const id of multiIds) idxOf[id] = tl.steps.findIndex((s) => s.id === id);
+  const expectedSteps = tl.steps.length;
+  const expectedTotal = expectedSteps + multiIds.length;
+  const configs = [
+    { label: 'SisyphusPC', width: 1280, height: 800, isMobile: false, hasTouch: false, shot: 'script-sisyphus-desktop.png' },
+    { label: 'SisyphusMobile', width: 390, height: 844, isMobile: true, hasTouch: true, shot: 'script-sisyphus-mobile.png' }
+  ];
+  for (const cfg of configs) {
+    const page = await browser.newPage();
+    await page.setViewport({ width: cfg.width, height: cfg.height, isMobile: cfg.isMobile, hasTouch: cfg.hasTouch, deviceScaleFactor: 1 });
+    wireErrors(page, errors, 'SCRIPT-' + cfg.label);
+    await page.goto(baseUrl, { waitUntil: 'networkidle2' });
+    await settle(page, 3);
+    await page.click('.unit-card[data-unit="sisyphus"]');
+    await settle(page, 4);
+    await assertFsButtonReady(page, 'Script ' + cfg.label + ' fs icon');
+
+    const toggleInfo = await page.evaluate(() => {
+      const b = document.getElementById('scriptToggleBtn');
+      const r = b ? b.getBoundingClientRect() : null;
+      return { has: !!b, hidden: b ? b.hidden : true, text: b ? b.textContent : '', w: r ? r.width : 0, h: r ? r.height : 0 };
+    });
+    if (!toggleInfo.has || toggleInfo.hidden || !(toggleInfo.w > 0 && toggleInfo.h > 0)) {
+      fail('Script ' + cfg.label + ': #scriptToggleBtn not visible after selection (' + JSON.stringify(toggleInfo) + ')');
+    }
+    await page.click('#scriptToggleBtn');
+    await settle(page, 4);
+    await sleep(200);
+
+    const info = await page.evaluate((idxMap) => {
+      const stageWrap = document.querySelector('.stage-wrap');
+      const scriptView = document.getElementById('scriptView');
+      const navLinks = document.querySelectorAll('.script-nav a');
+      const steps = document.querySelectorAll('.script-step');
+      const frames = {};
+      for (const id of Object.keys(idxMap)) {
+        const el = document.getElementById('script-step-' + idxMap[id]);
+        frames[id] = el ? el.querySelectorAll('.script-frame img').length : -1;
+      }
+      return {
+        inScript: document.body.classList.contains('is-script-view'),
+        stageDisplay: stageWrap ? getComputedStyle(stageWrap).display : '',
+        scriptHidden: scriptView ? scriptView.hidden : true,
+        scriptDisplay: scriptView ? getComputedStyle(scriptView).display : '',
+        scriptH: scriptView ? scriptView.getBoundingClientRect().height : 0,
+        navCount: navLinks.length,
+        stepCount: steps.length,
+        frames,
+        totalImgs: document.querySelectorAll('#scriptView .script-step img').length,
+        innerW: window.innerWidth,
+        scrollW: document.documentElement.scrollWidth
+      };
+    }, idxOf);
+
+    if (!info.inScript) fail('Script ' + cfg.label + ': body.is-script-view not set');
+    if (info.stageDisplay !== 'none') fail('Script ' + cfg.label + ': .stage-wrap still visible (' + info.stageDisplay + ')');
+    if (info.scriptHidden || info.scriptDisplay === 'none' || !(info.scriptH > 0)) {
+      fail('Script ' + cfg.label + ': #scriptView not visible (' + JSON.stringify({ hidden: info.scriptHidden, display: info.scriptDisplay, h: info.scriptH }) + ')');
+    }
+    if (info.navCount !== 7) fail('Script ' + cfg.label + ': scene nav links expected 7, got ' + info.navCount);
+    if (info.stepCount !== expectedSteps) fail('Script ' + cfg.label + ': script-step expected ' + expectedSteps + ', got ' + info.stepCount);
+    for (const id of multiIds) {
+      if (info.frames[id] !== 2) fail('Script ' + cfg.label + ': ' + id + ' should have 2 still images (got ' + info.frames[id] + ')');
+    }
+    if (info.totalImgs !== expectedTotal) fail('Script ' + cfg.label + ': total frame imgs expected ' + expectedTotal + ', got ' + info.totalImgs);
+    if (info.scrollW > info.innerW + 1) fail('Script ' + cfg.label + ': horizontal overflow (' + info.scrollW + ' > ' + info.innerW + ')');
+    if (!failures.some((f) => f.indexOf('Script ' + cfg.label) === 0)) {
+      ok('Script ' + cfg.label + ': layout ok (nav=' + info.navCount + ', steps=' + info.stepCount + ', imgs=' + info.totalImgs + ', scrollW=' + info.scrollW + ')');
+    }
+
+    const initWait = await waitVisibleScriptImages(page, 15000);
+    if (!(initWait.visible > 0) || initWait.loaded !== initWait.visible) {
+      fail('Script ' + cfg.label + ': initial visible images not rendered (' + JSON.stringify(initWait) + ')');
+    } else {
+      ok('Script ' + cfg.label + ': initial visible images rendered (' + initWait.loaded + '/' + initWait.visible + ')');
+    }
+
+    await page.screenshot({ path: path.join(FRAME_DIR, cfg.shot) });
+    ok('saved ' + cfg.shot);
+
+    /* 複数フレーム 6 ステップをスクロールして 2 枚とも complete && naturalWidth > 0 を確認 */
+    for (const id of multiIds) {
+      const idx = idxOf[id];
+      await page.evaluate((i) => {
+        const el = document.getElementById('script-step-' + i);
+        if (el) el.scrollIntoView({ block: 'center' });
+      }, idx);
+      await sleep(160);
+      await waitVisibleScriptImages(page, 15000);
+      const loaded = await page.waitForFunction((i) => {
+        const el = document.getElementById('script-step-' + i);
+        const imgs = el ? Array.from(el.querySelectorAll('img')) : [];
+        return imgs.length >= 2 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+      }, { timeout: 15000 }, idx).then(() => true).catch(() => false);
+      const target = await page.evaluate((i) => {
+        const el = document.getElementById('script-step-' + i);
+        const imgs = el ? Array.from(el.querySelectorAll('img')) : [];
+        return { count: imgs.length, loaded: imgs.filter((img) => img.complete && img.naturalWidth > 0).length };
+      }, idx);
+      if (!loaded || target.count < 2 || target.loaded !== target.count) {
+        fail('Script ' + cfg.label + ': ' + id + ' still images not rendered after scroll (' + JSON.stringify(target) + ')');
+      } else {
+        ok('Script ' + cfg.label + ': ' + id + ' stills rendered after scroll (' + target.loaded + '/' + target.count + ')');
+      }
+      if (!cfg.isMobile) {
+        const el = await page.$('#script-step-' + idx);
+        if (el) {
+          const shotPath = path.join(FRAME_DIR, 'script-sisyphus-' + id + '.png');
+          await el.screenshot({ path: shotPath });
+          ok('saved script-sisyphus-' + id + '.png');
+        }
+      }
+    }
+
+    /* 全 31 枚の静止画を順に画面内へ送り、complete && naturalWidth > 0 を確認 */
+    const allLoaded = await page.evaluate(async () => {
+      const imgs = Array.from(document.querySelectorAll('#scriptView .script-step img'));
+      for (let i = 0; i < imgs.length; i++) {
+        try { imgs[i].scrollIntoView({ block: 'center' }); } catch (e) {}
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      const started = Date.now();
+      while (Date.now() - started < 20000) {
+        if (imgs.every((img) => img.complete && img.naturalWidth > 0)) break;
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      return {
+        total: imgs.length,
+        loaded: imgs.filter((img) => img.complete && img.naturalWidth > 0).length,
+        bad: imgs.filter((img) => !(img.complete && img.naturalWidth > 0)).map((img) => img.alt || '(no alt)')
+      };
+    });
+    if (allLoaded.total !== expectedTotal || allLoaded.loaded !== allLoaded.total) {
+      fail('Script ' + cfg.label + ': not all still images loaded (' + allLoaded.loaded + '/' + allLoaded.total + ', bad=' + allLoaded.bad.join('|') + ')');
+    } else {
+      ok('Script ' + cfg.label + ': all ' + allLoaded.loaded + '/' + allLoaded.total + ' still images loaded (complete && naturalWidth > 0)');
+    }
+
+    const overflowFinal = await page.evaluate(() => ({ innerW: window.innerWidth, scrollW: document.documentElement.scrollWidth }));
+    if (overflowFinal.scrollW > overflowFinal.innerW + 1) {
+      fail('Script ' + cfg.label + ': horizontal overflow after full scroll (' + overflowFinal.scrollW + ' > ' + overflowFinal.innerW + ')');
+    } else {
+      ok('Script ' + cfg.label + ': no horizontal overflow after full scroll (scrollW=' + overflowFinal.scrollW + ')');
     }
 
     const playClick = await page.evaluate(() => {
@@ -1236,6 +1482,151 @@ async function checkQuantum(browser, baseUrl, errors) {
   /* 体験ステップ qm3-play の実操作 */
   await checkQuantumInteractive(page, tl);
 
+  await page.close();
+}
+
+async function checkSisyphus(browser, baseUrl, errors) {
+  console.log('[verify] シーシュポスの神話エピソード（全 25 ステップ・同期・代表フレーム）');
+  const pz = JSON.parse(fs.readFileSync(SISYPHUS_PAUSES_JSON, 'utf8'));
+  const tl = buildTimeline(pz);
+  console.log('[verify] sisyphus steps=' + tl.steps.length + ' totalMs=' + tl.totalMs);
+
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800 });
+  wireErrors(page, errors, 'SISYPHUS');
+  await page.evaluateOnNewDocument(() => {
+    window.__kgFill = [];
+    const orig = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, maxW) {
+      try { (window.__kgFill || (window.__kgFill = [])).push(String(text)); } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+  });
+  await page.goto(baseUrl, { waitUntil: 'networkidle2' });
+  await settle(page, 3);
+  const card = await page.$('.unit-card[data-unit="sisyphus"]');
+  if (!card) {
+    fail('sisyphus: unit card not found on desktop page');
+    await page.close();
+    return;
+  }
+  await card.click();
+  await settle(page, 4);
+
+  const maxSec = await page.evaluate(() => parseFloat(document.getElementById('seekRange').max));
+  if (!(Math.abs(maxSec * 1000 - tl.totalMs) <= 3000)) {
+    fail('sisyphus timeline total mismatch: slider max=' + maxSec + 's vs computed=' + (tl.totalMs / 1000) + 's');
+  } else {
+    ok('sisyphus timeline total matches (' + (tl.totalMs / 1000).toFixed(1) + 's)');
+  }
+  await assertFsButtonReady(page, 'Sisyphus fs icon');
+
+  /* 全 25 ステップ × 3 時点 */
+  console.log('[verify] シーシュポスの神話 全 25 ステップ x p=0.06/0.50/0.90');
+  let drawnStates = 0;
+  const emptyLateS = [];
+  for (const st of tl.steps) {
+    for (const p of [0.06, 0.50, 0.90]) {
+      const texts = await seekStep(page, tl, st.id, p);
+      drawnStates++;
+      if (!texts.length) fail('sisyphus ' + st.id + ' @p=' + p + ': fillText count = 0');
+      if (p === 0.90 && !texts.length) emptyLateS.push(st.id);
+    }
+  }
+  if (!emptyLateS.length) ok('sisyphus ' + drawnStates + ' states drawn: no empty canvas at p=0.90');
+  else fail('sisyphus empty at p=0.90: ' + emptyLateS.join(','));
+
+  /* 重要同期ポイントの fillText 自動アサート */
+  console.log('[verify] シーシュポスの神話 重要同期ポイントの fillText アサート');
+  async function sAssertSync(label, id, pBefore, forbidden, pAfter, required) {
+    const before = (await seekStep(page, tl, id, pBefore)).join('\n');
+    const after = (await seekStep(page, tl, id, pAfter)).join('\n');
+    let bad = false;
+    for (const f of forbidden) {
+      if (before.indexOf(f) >= 0) { fail('sisyphus ' + label + ': "' + f + '" appears before speech (@p=' + pBefore + ')'); bad = true; }
+    }
+    for (const r of required) {
+      if (after.indexOf(r) < 0) { fail('sisyphus ' + label + ': "' + r + '" missing after speech (@p=' + pAfter + ')'); bad = true; }
+    }
+    if (!bad) ok('sisyphus ' + label + ': pre(' + pBefore + ') hidden -> post(' + pAfter + ') shown');
+  }
+  async function sAssertAbsent(label, id, p, forbidden) {
+    const texts = (await seekStep(page, tl, id, p)).join('\n');
+    let bad = false;
+    for (const f of forbidden) {
+      if (texts.indexOf(f) >= 0) { fail('sisyphus ' + label + ': "' + f + '" should be hidden @p=' + p); bad = true; }
+    }
+    if (!bad) ok('sisyphus ' + label + ': "' + forbidden.join(' / ') + '" hidden @p=' + p);
+  }
+  await sAssertSync('sp1-collapse なぜ？/書き割り', 'sp1-collapse', 0.10, ['なぜ？', '書き割り'], 0.78, ['なぜ？', '書き割り']);
+  await sAssertSync('sp1-camus 原典引用/書誌', 'sp1-camus', 0.05, ['舞台装置が崩れ落ちることがある', 'Albert Camus'], 0.90, ['舞台装置が崩れ落ちることがある', 'Albert Camus']);
+  await sAssertSync('sp1-question 中心命題', 'sp1-question', 0.20, ['生きるに値するか'], 0.94, ['生きるに値するか']);
+  await sAssertSync('sp2-word 左→右順序', 'sp2-word', 0.20, ['ふだんの言葉の「不条理」', 'カミュの言う「不条理」'], 0.50, ['ふだんの言葉の「不条理」']);
+  await sAssertAbsent('sp2-word 右未描画 @0.50', 'sp2-word', 0.50, ['カミュの言う「不条理」', '≠']);
+  await sAssertSync('sp2-word カミュ/≠', 'sp2-word', 0.60, ['カミュの言う「不条理」', '≠'], 0.96, ['カミュの言う「不条理」', '≠']);
+  await sAssertSync('sp2-silence 世界の沈黙', 'sp2-silence', 0.20, ['何も答えない'], 0.80, ['何も答えない']);
+  await sAssertSync('sp2-relation 緊張関係', 'sp2-relation', 0.50, ['緊張関係 ＝「不条理」'], 0.92, ['緊張関係 ＝「不条理」']);
+  await sAssertSync('sp3-kierkegaard 二階', 'sp3-kierkegaard', 0.20, ['二階（最上階）'], 0.92, ['二階（最上階）']);
+  await sAssertSync('sp3-leap 飛躍', 'sp3-leap', 0.50, ['飛躍（le saut）'], 0.96, ['飛躍（le saut）']);
+  await sAssertSync('sp3-ground 明晰さ', 'sp3-ground', 0.50, ['「明晰さ」'], 0.97, ['「明晰さ」']);
+  await sAssertAbsent('sp4-revolt-freedom ②自由未描画 @0.55', 'sp4-revolt-freedom', 0.55, ['② 自由']);
+  await sAssertSync('sp4-revolt-freedom ①反抗→②自由', 'sp4-revolt-freedom', 0.25, ['① 反抗', '② 自由'], 0.98, ['① 反抗', '② 自由']);
+  await sAssertSync('sp4-passion ③情熱', 'sp4-passion', 0.30, ['③ 情熱'], 0.60, ['③ 情熱']);
+  await sAssertSync('sp5-mortal 巨岩登場', 'sp5-mortal', 0.50, ['冥界の闇で待つ、ひとつの巨岩'], 0.99, ['冥界の闇で待つ、ひとつの巨岩']);
+  await sAssertSync('sp5-punishment 恐ろしい罰', 'sp5-punishment', 0.50, ['恐ろしい罰はない'], 0.99, ['恐ろしい罰はない']);
+  await sAssertSync('sp5-fall 静寂', 'sp5-fall', 0.40, ['荒い息と深い静寂だけ'], 0.92, ['荒い息と深い静寂だけ']);
+  await sAssertSync('sp6-return 帰り道', 'sp6-return', 0.50, ['この帰り道'], 0.95, ['この帰り道']);
+  await sAssertSync('sp6-conscience 意識の時間', 'sp6-conscience', 0.30, ['意識の時間', 'また最初からだ'], 0.92, ['意識の時間', 'また最初からだ']);
+  /* 実音声補正（0.303 / 0.349） */
+  await sAssertSync('sp6-hope-trap 実音声補正 0.303', 'sp6-hope-trap', 0.28, ['どこに彼の苦しみがあるだろう'], 0.36, ['どこに彼の苦しみがあるだろう']);
+  await sAssertSync('sp6-hope-trap 実音声補正 0.349', 'sp6-hope-trap', 0.33, ['考えてみてください'], 0.42, ['考えてみてください']);
+  await sAssertSync('sp6-hope-trap 絶望に砕かれる', 'sp6-hope-trap', 0.60, ['絶望に砕かれる'], 0.96, ['絶望に砕かれる']);
+  await sAssertSync('sp6-scorn 乗り越えられない運命', 'sp6-scorn', 0.50, ['乗り越えられない運命などひとつもない'], 0.96, ['乗り越えられない運命などひとつもない']);
+  await sAssertSync('sp6-own-rock 彼の岩', 'sp6-own-rock', 0.60, ['彼の岩は、彼自身のものとなるのだ'], 0.97, ['彼の岩は、彼自身のものとなるのだ']);
+  await sAssertSync('sp7-grains 鉱物のきらめき', 'sp7-grains', 0.15, ['鉱物のひとつひとつのきらめき'], 0.80, ['鉱物のひとつひとつのきらめき']);
+  /* 常駐シーン小見出しのオチ先出し防止（アンチパターン7） */
+  await sAssertAbsent('scene3 小見出しオチ語なし', 'sp3-temptation', 0.10, ['飛躍', '明晰さ']);
+  await sAssertAbsent('scene6 小見出しオチ語なし', 'sp6-return', 0.10, ['意識', '自分の岩']);
+  await sAssertSync('scene3 小見出し固定', 'sp3-temptation', 0.02, [], 0.50, ['キルケゴールとの対決――三階建ての家の問い']);
+  await sAssertSync('scene6 小見出し固定', 'sp6-return', 0.02, [], 0.50, ['山を下りる時間――カミュが見つめた帰り道']);
+  await sAssertSync('sp7-close 結びの二文', 'sp7-close', 0.10, ['頂上へと向かう闘い', '幸福なのだと想像しなければならない'], 0.85, ['頂上へと向かう闘い', '幸福なのだと想像しなければならない']);
+
+  /* 代表フレーム PNG（1280x720） */
+  console.log('[verify] シーシュポスの神話 代表フレーム撮影');
+  const sFrames = [
+    ['sp1-rhythm', 0.85], ['sp1-collapse', 0.80], ['sp1-camus', 0.90], ['sp1-question', 0.94],
+    ['sp2-word', 0.95], ['sp2-silence', 0.92], ['sp2-relation', 0.92],
+    ['sp3-temptation', 0.94], ['sp3-kierkegaard', 0.92], ['sp3-leap', 0.95], ['sp3-ground', 0.97],
+    ['sp4-doubt', 0.94], ['sp4-revolt-freedom', 0.98], ['sp4-passion', 0.70], ['sp4-passion', 0.96],
+    ['sp5-mortal', 0.58], ['sp5-punishment', 0.97], ['sp5-climb', 0.88], ['sp5-fall', 0.90],
+    ['sp6-return', 0.94], ['sp6-conscience', 0.92], ['sp6-hope-trap', 0.95], ['sp6-scorn', 0.95], ['sp6-own-rock', 0.96],
+    ['sp7-grains', 0.88], ['sp7-close', 0.90]
+  ];
+  const sSaved = [];
+  for (let i = 0; i < sFrames.length; i++) {
+    const [id, p] = sFrames[i];
+    const texts = await seekStep(page, tl, id, p);
+    if (!texts.length) fail('sisyphus frame ' + id + ' @p=' + p + ': fillText count = 0');
+    await sleep(60);
+    await settle(page, 2);
+    const dataUrl = await page.evaluate(() => {
+      const cv = document.getElementById('stage');
+      const out = document.createElement('canvas');
+      out.width = 1280; out.height = 720;
+      const c = out.getContext('2d');
+      c.fillStyle = '#0B1325';
+      c.fillRect(0, 0, 1280, 720);
+      c.drawImage(cv, 0, 0, 1280, 720);
+      return out.toDataURL('image/png');
+    });
+    const b64 = dataUrl.replace(/^data:image\/png;base64,/, '');
+    const suffix = (id === 'sp4-passion' && p > 0.85) ? '-end' : '';
+    const outPath = path.join(FRAME_DIR, id + suffix + '.png');
+    fs.writeFileSync(outPath, Buffer.from(b64, 'base64'));
+    sSaved.push(outPath);
+  }
+  ok('saved ' + sSaved.length + ' sisyphus PNG frames to ' + FRAME_DIR);
+  for (const s of sSaved) console.log('  ' + s.replace(/\\/g, '/'));
   await page.close();
 }
 
@@ -1818,6 +2209,8 @@ async function main() {
     await checkStageFsToggle(browser, baseUrl, errors);
     await checkScriptView(browser, baseUrl, errors, tl);
     await checkQuantum(browser, baseUrl, errors);
+    await checkSisyphus(browser, baseUrl, errors);
+    await checkScriptViewSisyphus(browser, baseUrl, errors);
     await checkRatePersistence(browser, baseUrl, errors, tl);
 
     /* エラー 0 件 */

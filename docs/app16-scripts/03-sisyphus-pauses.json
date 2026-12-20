@@ -1,0 +1,4438 @@
+{
+ "episode": "03-sisyphus",
+ "source_script": "docs/app16-scripts/03-シーシュポスの神話.md",
+ "model": "gemini-3.8-flash-tts",
+ "voice": "ja-jp-storyteller-4",
+ "voice_scale": 1.0,
+ "pause_detection": {
+  "window_ms": 20,
+  "threshold_dbfs": -38.0,
+  "min_ms": 160,
+  "method": "20ms RMS window <= threshold, consecutive >= min_ms, edge margins excluded"
+ },
+ "generated_at": "2026-12-20T14:49:49Z",
+ "total": {
+  "steps": 25,
+  "chars": 5271,
+  "audio_ms": 890998,
+  "pad_ms": 31150,
+  "slot_ms": 922148,
+  "chars_per_sec": 5.92
+ },
+ "steps": [
+  {
+   "id": "sp1-rhythm",
+   "scene": 1,
+   "is_scene_end": false,
+   "chars": 144,
+   "audio_ms": 28568,
+   "pad_ms": 1050,
+   "slot_ms": 29618,
+   "chars_per_sec": 5.04,
+   "pauses": [
+    {
+     "start_ms": 1000,
+     "end_ms": 1520,
+     "mid_ms": 1260,
+     "dur_ms": 520,
+     "p_audio": 0.0441,
+     "p_slot": 0.0425
+    },
+    {
+     "start_ms": 2280,
+     "end_ms": 2840,
+     "mid_ms": 2560,
+     "dur_ms": 560,
+     "p_audio": 0.0896,
+     "p_slot": 0.0864
+    },
+    {
+     "start_ms": 4060,
+     "end_ms": 4760,
+     "mid_ms": 4410,
+     "dur_ms": 700,
+     "p_audio": 0.1544,
+     "p_slot": 0.1489
+    },
+    {
+     "start_ms": 6120,
+     "end_ms": 6660,
+     "mid_ms": 6390,
+     "dur_ms": 540,
+     "p_audio": 0.2237,
+     "p_slot": 0.2157
+    },
+    {
+     "start_ms": 7800,
+     "end_ms": 8200,
+     "mid_ms": 8000,
+     "dur_ms": 400,
+     "p_audio": 0.28,
+     "p_slot": 0.2701
+    },
+    {
+     "start_ms": 8880,
+     "end_ms": 9360,
+     "mid_ms": 9120,
+     "dur_ms": 480,
+     "p_audio": 0.3192,
+     "p_slot": 0.3079
+    },
+    {
+     "start_ms": 10280,
+     "end_ms": 11200,
+     "mid_ms": 10740,
+     "dur_ms": 920,
+     "p_audio": 0.3759,
+     "p_slot": 0.3626
+    },
+    {
+     "start_ms": 12700,
+     "end_ms": 13160,
+     "mid_ms": 12930,
+     "dur_ms": 460,
+     "p_audio": 0.4526,
+     "p_slot": 0.4366
+    },
+    {
+     "start_ms": 14480,
+     "end_ms": 15340,
+     "mid_ms": 14910,
+     "dur_ms": 860,
+     "p_audio": 0.5219,
+     "p_slot": 0.5034
+    },
+    {
+     "start_ms": 15780,
+     "end_ms": 16340,
+     "mid_ms": 16060,
+     "dur_ms": 560,
+     "p_audio": 0.5622,
+     "p_slot": 0.5422
+    },
+    {
+     "start_ms": 16700,
+     "end_ms": 17240,
+     "mid_ms": 16970,
+     "dur_ms": 540,
+     "p_audio": 0.594,
+     "p_slot": 0.573
+    },
+    {
+     "start_ms": 17780,
+     "end_ms": 18420,
+     "mid_ms": 18100,
+     "dur_ms": 640,
+     "p_audio": 0.6336,
+     "p_slot": 0.6111
+    },
+    {
+     "start_ms": 18940,
+     "end_ms": 19500,
+     "mid_ms": 19220,
+     "dur_ms": 560,
+     "p_audio": 0.6728,
+     "p_slot": 0.6489
+    },
+    {
+     "start_ms": 19940,
+     "end_ms": 20520,
+     "mid_ms": 20230,
+     "dur_ms": 580,
+     "p_audio": 0.7081,
+     "p_slot": 0.683
+    },
+    {
+     "start_ms": 20920,
+     "end_ms": 22040,
+     "mid_ms": 21480,
+     "dur_ms": 1120,
+     "p_audio": 0.7519,
+     "p_slot": 0.7252
+    },
+    {
+     "start_ms": 22700,
+     "end_ms": 23200,
+     "mid_ms": 22950,
+     "dur_ms": 500,
+     "p_audio": 0.8033,
+     "p_slot": 0.7749
+    },
+    {
+     "start_ms": 25460,
+     "end_ms": 26080,
+     "mid_ms": 25770,
+     "dur_ms": 620,
+     "p_audio": 0.9021,
+     "p_slot": 0.8701
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "朝、目が覚める。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.0425
+    },
+    {
+     "index": 1,
+     "text": "支度をして、電車や自転車に乗る。",
+     "est_start_p_slot": 0.0425,
+     "est_end_p_slot": 0.1489
+    },
+    {
+     "index": 2,
+     "text": "学校や職場へ行き、決まった時間を過ごし、食事をして、また帰ってくる。",
+     "est_start_p_slot": 0.1489,
+     "est_end_p_slot": 0.3626
+    },
+    {
+     "index": 3,
+     "text": "夜になれば眠りにつき、翌朝また目が覚める。",
+     "est_start_p_slot": 0.3626,
+     "est_end_p_slot": 0.5034
+    },
+    {
+     "index": 4,
+     "text": "月曜、火曜、水曜、木曜、金曜、土曜……。",
+     "est_start_p_slot": 0.5034,
+     "est_end_p_slot": 0.7252
+    },
+    {
+     "index": 5,
+     "text": "たいていの日、私たちはこの決まったリズムの上を、ほとんど迷うことなく滑らかに歩いています。",
+     "est_start_p_slot": 0.7252,
+     "est_end_p_slot": 0.9645
+    }
+   ]
+  },
+  {
+   "id": "sp1-collapse",
+   "scene": 1,
+   "is_scene_end": false,
+   "chars": 153,
+   "audio_ms": 23882,
+   "pad_ms": 1050,
+   "slot_ms": 24932,
+   "chars_per_sec": 6.41,
+   "pauses": [
+    {
+     "start_ms": 700,
+     "end_ms": 980,
+     "mid_ms": 840,
+     "dur_ms": 280,
+     "p_audio": 0.0352,
+     "p_slot": 0.0337
+    },
+    {
+     "start_ms": 1760,
+     "end_ms": 2220,
+     "mid_ms": 1990,
+     "dur_ms": 460,
+     "p_audio": 0.0833,
+     "p_slot": 0.0798
+    },
+    {
+     "start_ms": 5480,
+     "end_ms": 6340,
+     "mid_ms": 5910,
+     "dur_ms": 860,
+     "p_audio": 0.2475,
+     "p_slot": 0.237
+    },
+    {
+     "start_ms": 6540,
+     "end_ms": 7060,
+     "mid_ms": 6800,
+     "dur_ms": 520,
+     "p_audio": 0.2847,
+     "p_slot": 0.2727
+    },
+    {
+     "start_ms": 10020,
+     "end_ms": 11340,
+     "mid_ms": 10680,
+     "dur_ms": 1320,
+     "p_audio": 0.4472,
+     "p_slot": 0.4284
+    },
+    {
+     "start_ms": 15160,
+     "end_ms": 15400,
+     "mid_ms": 15280,
+     "dur_ms": 240,
+     "p_audio": 0.6398,
+     "p_slot": 0.6129
+    },
+    {
+     "start_ms": 19320,
+     "end_ms": 20620,
+     "mid_ms": 19970,
+     "dur_ms": 1300,
+     "p_audio": 0.8362,
+     "p_slot": 0.801
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ところが、ある日ふと、何の前触れもなく足が止まる瞬間が訪れます。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.237
+    },
+    {
+     "index": 1,
+     "text": "「……あれ。",
+     "est_start_p_slot": 0.237,
+     "est_end_p_slot": 0.2727
+    },
+    {
+     "index": 2,
+     "text": "自分はいったい、何のためにこれを繰り返しているんだろう？」。",
+     "est_start_p_slot": 0.2727,
+     "est_end_p_slot": 0.4284
+    },
+    {
+     "index": 3,
+     "text": "昨日まであんなに当たり前だった教室の風景や街並みが、急に薄っぺらな芝居の書き割りのように、よそよそしく見えてくる。",
+     "est_start_p_slot": 0.4284,
+     "est_end_p_slot": 0.801
+    },
+    {
+     "index": 4,
+     "text": "……そんな不思議な感覚に襲われたことは、ないでしょうか。",
+     "est_start_p_slot": 0.801,
+     "est_end_p_slot": 0.9579
+    }
+   ]
+  },
+  {
+   "id": "sp1-camus",
+   "scene": 1,
+   "is_scene_end": false,
+   "chars": 175,
+   "audio_ms": 27350,
+   "pad_ms": 1050,
+   "slot_ms": 28400,
+   "chars_per_sec": 6.4,
+   "pauses": [
+    {
+     "start_ms": 3520,
+     "end_ms": 4020,
+     "mid_ms": 3770,
+     "dur_ms": 500,
+     "p_audio": 0.1378,
+     "p_slot": 0.1327
+    },
+    {
+     "start_ms": 5320,
+     "end_ms": 5820,
+     "mid_ms": 5570,
+     "dur_ms": 500,
+     "p_audio": 0.2037,
+     "p_slot": 0.1961
+    },
+    {
+     "start_ms": 8780,
+     "end_ms": 9880,
+     "mid_ms": 9330,
+     "dur_ms": 1100,
+     "p_audio": 0.3411,
+     "p_slot": 0.3285
+    },
+    {
+     "start_ms": 10480,
+     "end_ms": 10960,
+     "mid_ms": 10720,
+     "dur_ms": 480,
+     "p_audio": 0.392,
+     "p_slot": 0.3775
+    },
+    {
+     "start_ms": 11320,
+     "end_ms": 11660,
+     "mid_ms": 11490,
+     "dur_ms": 340,
+     "p_audio": 0.4201,
+     "p_slot": 0.4046
+    },
+    {
+     "start_ms": 12960,
+     "end_ms": 13500,
+     "mid_ms": 13230,
+     "dur_ms": 540,
+     "p_audio": 0.4837,
+     "p_slot": 0.4658
+    },
+    {
+     "start_ms": 15420,
+     "end_ms": 15700,
+     "mid_ms": 15560,
+     "dur_ms": 280,
+     "p_audio": 0.5689,
+     "p_slot": 0.5479
+    },
+    {
+     "start_ms": 16940,
+     "end_ms": 17360,
+     "mid_ms": 17150,
+     "dur_ms": 420,
+     "p_audio": 0.6271,
+     "p_slot": 0.6039
+    },
+    {
+     "start_ms": 17440,
+     "end_ms": 18020,
+     "mid_ms": 17730,
+     "dur_ms": 580,
+     "p_audio": 0.6483,
+     "p_slot": 0.6243
+    },
+    {
+     "start_ms": 19120,
+     "end_ms": 19560,
+     "mid_ms": 19340,
+     "dur_ms": 440,
+     "p_audio": 0.7071,
+     "p_slot": 0.681
+    },
+    {
+     "start_ms": 22920,
+     "end_ms": 23280,
+     "mid_ms": 23100,
+     "dur_ms": 360,
+     "p_audio": 0.8446,
+     "p_slot": 0.8134
+    },
+    {
+     "start_ms": 24520,
+     "end_ms": 24980,
+     "mid_ms": 24750,
+     "dur_ms": 460,
+     "p_audio": 0.9049,
+     "p_slot": 0.8715
+    },
+    {
+     "start_ms": 25780,
+     "end_ms": 26060,
+     "mid_ms": 25920,
+     "dur_ms": 280,
+     "p_audio": 0.9477,
+     "p_slot": 0.9127
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "二十世紀フランスの哲学者であり作家のアルベール・カミュは、まさにこの瞬間を「舞台装置が崩れ落ちることがある」と書き留めました。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.3285
+    },
+    {
+     "index": 1,
+     "text": "「ある日ふと『なぜ？』",
+     "est_start_p_slot": 0.3285,
+     "est_end_p_slot": 0.4046
+    },
+    {
+     "index": 2,
+     "text": "という問いが立ち上がり、驚きを帯びたこの疲れのなかで、すべてが始まるのだ」と。",
+     "est_start_p_slot": 0.4046,
+     "est_end_p_slot": 0.6243
+    },
+    {
+     "index": 3,
+     "text": "一九四二年、戦火のヨーロッパで彼があらわした一冊の哲学エッセイ『シーシュポスの神話』は、この小さな「なぜ？」",
+     "est_start_p_slot": 0.6243,
+     "est_end_p_slot": 0.8715
+    },
+    {
+     "index": 4,
+     "text": "から出発します。",
+     "est_start_p_slot": 0.8715,
+     "est_end_p_slot": 0.963
+    }
+   ]
+  },
+  {
+   "id": "sp1-question",
+   "scene": 1,
+   "is_scene_end": true,
+   "chars": 219,
+   "audio_ms": 35765,
+   "pad_ms": 1750,
+   "slot_ms": 37515,
+   "chars_per_sec": 6.12,
+   "pauses": [
+    {
+     "start_ms": 1000,
+     "end_ms": 1600,
+     "mid_ms": 1300,
+     "dur_ms": 600,
+     "p_audio": 0.0363,
+     "p_slot": 0.0347
+    },
+    {
+     "start_ms": 3620,
+     "end_ms": 4260,
+     "mid_ms": 3940,
+     "dur_ms": 640,
+     "p_audio": 0.1102,
+     "p_slot": 0.105
+    },
+    {
+     "start_ms": 5300,
+     "end_ms": 5460,
+     "mid_ms": 5380,
+     "dur_ms": 160,
+     "p_audio": 0.1504,
+     "p_slot": 0.1434
+    },
+    {
+     "start_ms": 6280,
+     "end_ms": 6840,
+     "mid_ms": 6560,
+     "dur_ms": 560,
+     "p_audio": 0.1834,
+     "p_slot": 0.1749
+    },
+    {
+     "start_ms": 9180,
+     "end_ms": 9940,
+     "mid_ms": 9560,
+     "dur_ms": 760,
+     "p_audio": 0.2673,
+     "p_slot": 0.2548
+    },
+    {
+     "start_ms": 10360,
+     "end_ms": 11020,
+     "mid_ms": 10690,
+     "dur_ms": 660,
+     "p_audio": 0.2989,
+     "p_slot": 0.285
+    },
+    {
+     "start_ms": 11300,
+     "end_ms": 11980,
+     "mid_ms": 11640,
+     "dur_ms": 680,
+     "p_audio": 0.3255,
+     "p_slot": 0.3103
+    },
+    {
+     "start_ms": 13940,
+     "end_ms": 14320,
+     "mid_ms": 14130,
+     "dur_ms": 380,
+     "p_audio": 0.3951,
+     "p_slot": 0.3766
+    },
+    {
+     "start_ms": 15440,
+     "end_ms": 16000,
+     "mid_ms": 15720,
+     "dur_ms": 560,
+     "p_audio": 0.4395,
+     "p_slot": 0.419
+    },
+    {
+     "start_ms": 16140,
+     "end_ms": 16680,
+     "mid_ms": 16410,
+     "dur_ms": 540,
+     "p_audio": 0.4588,
+     "p_slot": 0.4374
+    },
+    {
+     "start_ms": 18880,
+     "end_ms": 19700,
+     "mid_ms": 19290,
+     "dur_ms": 820,
+     "p_audio": 0.5394,
+     "p_slot": 0.5142
+    },
+    {
+     "start_ms": 20600,
+     "end_ms": 21160,
+     "mid_ms": 20880,
+     "dur_ms": 560,
+     "p_audio": 0.5838,
+     "p_slot": 0.5566
+    },
+    {
+     "start_ms": 21280,
+     "end_ms": 21440,
+     "mid_ms": 21360,
+     "dur_ms": 160,
+     "p_audio": 0.5972,
+     "p_slot": 0.5694
+    },
+    {
+     "start_ms": 24640,
+     "end_ms": 25460,
+     "mid_ms": 25050,
+     "dur_ms": 820,
+     "p_audio": 0.7004,
+     "p_slot": 0.6677
+    },
+    {
+     "start_ms": 26980,
+     "end_ms": 27500,
+     "mid_ms": 27240,
+     "dur_ms": 520,
+     "p_audio": 0.7616,
+     "p_slot": 0.7261
+    },
+    {
+     "start_ms": 31100,
+     "end_ms": 31820,
+     "mid_ms": 31460,
+     "dur_ms": 720,
+     "p_audio": 0.8796,
+     "p_slot": 0.8386
+    },
+    {
+     "start_ms": 33220,
+     "end_ms": 33400,
+     "mid_ms": 33310,
+     "dur_ms": 180,
+     "p_audio": 0.9314,
+     "p_slot": 0.8879
+    },
+    {
+     "start_ms": 34900,
+     "end_ms": 35540,
+     "mid_ms": 35220,
+     "dur_ms": 640,
+     "p_audio": 0.9848,
+     "p_slot": 0.9388
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ふだん私たちは、「勉強すればいい進路につながる」「頑張ればいつかきっと意味がある」と、先にある目的を信じて歩いています。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.2548
+    },
+    {
+     "index": 1,
+     "text": "けれど、「では、その先の人生そのものには、何の意味があるのか？」",
+     "est_start_p_slot": 0.2548,
+     "est_end_p_slot": 0.419
+    },
+    {
+     "index": 2,
+     "text": "とどこまでも問い詰めていったら、どうなるでしょう。",
+     "est_start_p_slot": 0.419,
+     "est_end_p_slot": 0.5142
+    },
+    {
+     "index": 3,
+     "text": "カミュはこの本で、たったひとつの根本的な問いを真っ正面から突きつけました。",
+     "est_start_p_slot": 0.5142,
+     "est_end_p_slot": 0.6677
+    },
+    {
+     "index": 4,
+     "text": "「もし私たちの人生に、最初から用意された究極のゴールや意味などないとしたら――それでも、この人生は生きるに値するのだろうか？」",
+     "est_start_p_slot": 0.6677,
+     "est_end_p_slot": 0.9388
+    },
+    {
+     "index": 5,
+     "text": "と。",
+     "est_start_p_slot": 0.9388,
+     "est_end_p_slot": 0.9534
+    }
+   ]
+  },
+  {
+   "id": "sp2-word",
+   "scene": 2,
+   "is_scene_end": false,
+   "chars": 157,
+   "audio_ms": 23780,
+   "pad_ms": 1050,
+   "slot_ms": 24830,
+   "chars_per_sec": 6.6,
+   "pauses": [
+    {
+     "start_ms": 2120,
+     "end_ms": 2480,
+     "mid_ms": 2300,
+     "dur_ms": 360,
+     "p_audio": 0.0967,
+     "p_slot": 0.0926
+    },
+    {
+     "start_ms": 3840,
+     "end_ms": 4800,
+     "mid_ms": 4320,
+     "dur_ms": 960,
+     "p_audio": 0.1817,
+     "p_slot": 0.174
+    },
+    {
+     "start_ms": 5360,
+     "end_ms": 5760,
+     "mid_ms": 5560,
+     "dur_ms": 400,
+     "p_audio": 0.2338,
+     "p_slot": 0.2239
+    },
+    {
+     "start_ms": 7660,
+     "end_ms": 8700,
+     "mid_ms": 8180,
+     "dur_ms": 1040,
+     "p_audio": 0.344,
+     "p_slot": 0.3294
+    },
+    {
+     "start_ms": 9620,
+     "end_ms": 9860,
+     "mid_ms": 9740,
+     "dur_ms": 240,
+     "p_audio": 0.4096,
+     "p_slot": 0.3923
+    },
+    {
+     "start_ms": 10600,
+     "end_ms": 10780,
+     "mid_ms": 10690,
+     "dur_ms": 180,
+     "p_audio": 0.4495,
+     "p_slot": 0.4305
+    },
+    {
+     "start_ms": 11260,
+     "end_ms": 11800,
+     "mid_ms": 11530,
+     "dur_ms": 540,
+     "p_audio": 0.4849,
+     "p_slot": 0.4644
+    },
+    {
+     "start_ms": 12900,
+     "end_ms": 13440,
+     "mid_ms": 13170,
+     "dur_ms": 540,
+     "p_audio": 0.5538,
+     "p_slot": 0.5304
+    },
+    {
+     "start_ms": 15660,
+     "end_ms": 15920,
+     "mid_ms": 15790,
+     "dur_ms": 260,
+     "p_audio": 0.664,
+     "p_slot": 0.6359
+    },
+    {
+     "start_ms": 17140,
+     "end_ms": 17720,
+     "mid_ms": 17430,
+     "dur_ms": 580,
+     "p_audio": 0.733,
+     "p_slot": 0.702
+    },
+    {
+     "start_ms": 17780,
+     "end_ms": 18300,
+     "mid_ms": 18040,
+     "dur_ms": 520,
+     "p_audio": 0.7586,
+     "p_slot": 0.7265
+    },
+    {
+     "start_ms": 18620,
+     "end_ms": 19100,
+     "mid_ms": 18860,
+     "dur_ms": 480,
+     "p_audio": 0.7931,
+     "p_slot": 0.7596
+    },
+    {
+     "start_ms": 21600,
+     "end_ms": 22020,
+     "mid_ms": 21810,
+     "dur_ms": 420,
+     "p_audio": 0.9172,
+     "p_slot": 0.8784
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "カミュは、この問いの根っこにある状態を「不条理」と呼びました。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.174
+    },
+    {
+     "index": 1,
+     "text": "ここでまず、言葉の意味をはっきりさせておきましょう。",
+     "est_start_p_slot": 0.174,
+     "est_end_p_slot": 0.3294
+    },
+    {
+     "index": 2,
+     "text": "ふだんの会話で「不条理だ」と言うと、「理不尽な目にあう」「納得のいかないひどい扱いを受ける」といった意味で使いますよね。",
+     "est_start_p_slot": 0.3294,
+     "est_end_p_slot": 0.702
+    },
+    {
+     "index": 3,
+     "text": "けれどカミュが哲学の言葉として使う「不条理」は、それとはまったく意味が違います。",
+     "est_start_p_slot": 0.702,
+     "est_end_p_slot": 0.9577
+    }
+   ]
+  },
+  {
+   "id": "sp2-silence",
+   "scene": 2,
+   "is_scene_end": false,
+   "chars": 186,
+   "audio_ms": 28398,
+   "pad_ms": 1050,
+   "slot_ms": 29448,
+   "chars_per_sec": 6.55,
+   "pauses": [
+    {
+     "start_ms": 1580,
+     "end_ms": 2080,
+     "mid_ms": 1830,
+     "dur_ms": 500,
+     "p_audio": 0.0644,
+     "p_slot": 0.0621
+    },
+    {
+     "start_ms": 3640,
+     "end_ms": 4340,
+     "mid_ms": 3990,
+     "dur_ms": 700,
+     "p_audio": 0.1405,
+     "p_slot": 0.1355
+    },
+    {
+     "start_ms": 7480,
+     "end_ms": 8000,
+     "mid_ms": 7740,
+     "dur_ms": 520,
+     "p_audio": 0.2726,
+     "p_slot": 0.2628
+    },
+    {
+     "start_ms": 10420,
+     "end_ms": 11360,
+     "mid_ms": 10890,
+     "dur_ms": 940,
+     "p_audio": 0.3835,
+     "p_slot": 0.3698
+    },
+    {
+     "start_ms": 11960,
+     "end_ms": 12540,
+     "mid_ms": 12250,
+     "dur_ms": 580,
+     "p_audio": 0.4314,
+     "p_slot": 0.416
+    },
+    {
+     "start_ms": 15380,
+     "end_ms": 15900,
+     "mid_ms": 15640,
+     "dur_ms": 520,
+     "p_audio": 0.5507,
+     "p_slot": 0.5311
+    },
+    {
+     "start_ms": 17520,
+     "end_ms": 18140,
+     "mid_ms": 17830,
+     "dur_ms": 620,
+     "p_audio": 0.6279,
+     "p_slot": 0.6055
+    },
+    {
+     "start_ms": 21500,
+     "end_ms": 22460,
+     "mid_ms": 21980,
+     "dur_ms": 960,
+     "p_audio": 0.774,
+     "p_slot": 0.7464
+    },
+    {
+     "start_ms": 24120,
+     "end_ms": 24760,
+     "mid_ms": 24440,
+     "dur_ms": 640,
+     "p_audio": 0.8606,
+     "p_slot": 0.8299
+    },
+    {
+     "start_ms": 25440,
+     "end_ms": 25920,
+     "mid_ms": 25680,
+     "dur_ms": 480,
+     "p_audio": 0.9043,
+     "p_slot": 0.872
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "私たちの心の奥には、「はっきりした理由が知りたい」「自分がここに生きている意味を確かめて安心したい」という、どうしても抑えきれない強い願いがあります。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.3698
+    },
+    {
+     "index": 1,
+     "text": "ところが、私たちが立っているこの宇宙や自然の世界は、どれだけ真剣に問いかけても、「あなたの生きる意味はこれですよ」とは一言も答えてくれません。",
+     "est_start_p_slot": 0.3698,
+     "est_end_p_slot": 0.7464
+    },
+    {
+     "index": 2,
+     "text": "意地悪で隠しているのではなく、世界はただ、どこまでも静かに沈黙しているだけです。",
+     "est_start_p_slot": 0.7464,
+     "est_end_p_slot": 0.9643
+    }
+   ]
+  },
+  {
+   "id": "sp2-relation",
+   "scene": 2,
+   "is_scene_end": true,
+   "chars": 237,
+   "audio_ms": 38470,
+   "pad_ms": 1750,
+   "slot_ms": 40220,
+   "chars_per_sec": 6.16,
+   "pauses": [
+    {
+     "start_ms": 1480,
+     "end_ms": 2040,
+     "mid_ms": 1760,
+     "dur_ms": 560,
+     "p_audio": 0.0457,
+     "p_slot": 0.0438
+    },
+    {
+     "start_ms": 2760,
+     "end_ms": 3240,
+     "mid_ms": 3000,
+     "dur_ms": 480,
+     "p_audio": 0.078,
+     "p_slot": 0.0746
+    },
+    {
+     "start_ms": 6280,
+     "end_ms": 7200,
+     "mid_ms": 6740,
+     "dur_ms": 920,
+     "p_audio": 0.1752,
+     "p_slot": 0.1676
+    },
+    {
+     "start_ms": 9980,
+     "end_ms": 11100,
+     "mid_ms": 10540,
+     "dur_ms": 1120,
+     "p_audio": 0.274,
+     "p_slot": 0.2621
+    },
+    {
+     "start_ms": 12940,
+     "end_ms": 13360,
+     "mid_ms": 13150,
+     "dur_ms": 420,
+     "p_audio": 0.3418,
+     "p_slot": 0.327
+    },
+    {
+     "start_ms": 16200,
+     "end_ms": 17060,
+     "mid_ms": 16630,
+     "dur_ms": 860,
+     "p_audio": 0.4323,
+     "p_slot": 0.4135
+    },
+    {
+     "start_ms": 17440,
+     "end_ms": 17960,
+     "mid_ms": 17700,
+     "dur_ms": 520,
+     "p_audio": 0.4601,
+     "p_slot": 0.4401
+    },
+    {
+     "start_ms": 19440,
+     "end_ms": 19860,
+     "mid_ms": 19650,
+     "dur_ms": 420,
+     "p_audio": 0.5108,
+     "p_slot": 0.4886
+    },
+    {
+     "start_ms": 22340,
+     "end_ms": 22720,
+     "mid_ms": 22530,
+     "dur_ms": 380,
+     "p_audio": 0.5857,
+     "p_slot": 0.5602
+    },
+    {
+     "start_ms": 24120,
+     "end_ms": 25260,
+     "mid_ms": 24690,
+     "dur_ms": 1140,
+     "p_audio": 0.6418,
+     "p_slot": 0.6139
+    },
+    {
+     "start_ms": 27100,
+     "end_ms": 27540,
+     "mid_ms": 27320,
+     "dur_ms": 440,
+     "p_audio": 0.7102,
+     "p_slot": 0.6793
+    },
+    {
+     "start_ms": 29460,
+     "end_ms": 30260,
+     "mid_ms": 29860,
+     "dur_ms": 800,
+     "p_audio": 0.7762,
+     "p_slot": 0.7424
+    },
+    {
+     "start_ms": 30880,
+     "end_ms": 31220,
+     "mid_ms": 31050,
+     "dur_ms": 340,
+     "p_audio": 0.8071,
+     "p_slot": 0.772
+    },
+    {
+     "start_ms": 32960,
+     "end_ms": 33200,
+     "mid_ms": 33080,
+     "dur_ms": 240,
+     "p_audio": 0.8599,
+     "p_slot": 0.8225
+    },
+    {
+     "start_ms": 35240,
+     "end_ms": 36000,
+     "mid_ms": 35620,
+     "dur_ms": 760,
+     "p_audio": 0.9259,
+     "p_slot": 0.8856
+    },
+    {
+     "start_ms": 36360,
+     "end_ms": 36800,
+     "mid_ms": 36580,
+     "dur_ms": 440,
+     "p_audio": 0.9509,
+     "p_slot": 0.9095
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "カミュはこう書いています。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.0438
+    },
+    {
+     "index": 1,
+     "text": "「不条理は、人間の中にあるのでも、世界の中にあるのでもない。",
+     "est_start_p_slot": 0.0438,
+     "est_end_p_slot": 0.1676
+    },
+    {
+     "index": 2,
+     "text": "ふたつのものが共にその場にあることのうちにある」。",
+     "est_start_p_slot": 0.1676,
+     "est_end_p_slot": 0.2621
+    },
+    {
+     "index": 3,
+     "text": "もし世界が沈黙していても、人間が何も問わなければ、不条理は生まれません。",
+     "est_start_p_slot": 0.2621,
+     "est_end_p_slot": 0.4135
+    },
+    {
+     "index": 4,
+     "text": "逆に、人間が意味を求めても、世界が明快な答えを返してくれるなら、やはり不条理は生まれません。",
+     "est_start_p_slot": 0.4135,
+     "est_end_p_slot": 0.6139
+    },
+    {
+     "index": 5,
+     "text": "「意味を求める人間の叫び」と「答えを持たない世界の沈黙」。",
+     "est_start_p_slot": 0.6139,
+     "est_end_p_slot": 0.7424
+    },
+    {
+     "index": 6,
+     "text": "このふたつが引き裂かれることなく向き合い、張りつめている緊張関係そのもの――それが、カミュの言う「不条理」なのです。",
+     "est_start_p_slot": 0.7424,
+     "est_end_p_slot": 0.9565
+    }
+   ]
+  },
+  {
+   "id": "sp3-temptation",
+   "scene": 3,
+   "is_scene_end": false,
+   "chars": 197,
+   "audio_ms": 33794,
+   "pad_ms": 1050,
+   "slot_ms": 34844,
+   "chars_per_sec": 5.83,
+   "pauses": [
+    {
+     "start_ms": 740,
+     "end_ms": 1240,
+     "mid_ms": 990,
+     "dur_ms": 500,
+     "p_audio": 0.0293,
+     "p_slot": 0.0284
+    },
+    {
+     "start_ms": 2880,
+     "end_ms": 3440,
+     "mid_ms": 3160,
+     "dur_ms": 560,
+     "p_audio": 0.0935,
+     "p_slot": 0.0907
+    },
+    {
+     "start_ms": 3740,
+     "end_ms": 4160,
+     "mid_ms": 3950,
+     "dur_ms": 420,
+     "p_audio": 0.1169,
+     "p_slot": 0.1134
+    },
+    {
+     "start_ms": 6660,
+     "end_ms": 7100,
+     "mid_ms": 6880,
+     "dur_ms": 440,
+     "p_audio": 0.2036,
+     "p_slot": 0.1975
+    },
+    {
+     "start_ms": 8380,
+     "end_ms": 9320,
+     "mid_ms": 8850,
+     "dur_ms": 940,
+     "p_audio": 0.2619,
+     "p_slot": 0.254
+    },
+    {
+     "start_ms": 10220,
+     "end_ms": 10700,
+     "mid_ms": 10460,
+     "dur_ms": 480,
+     "p_audio": 0.3095,
+     "p_slot": 0.3002
+    },
+    {
+     "start_ms": 12560,
+     "end_ms": 12940,
+     "mid_ms": 12750,
+     "dur_ms": 380,
+     "p_audio": 0.3773,
+     "p_slot": 0.3659
+    },
+    {
+     "start_ms": 14020,
+     "end_ms": 14940,
+     "mid_ms": 14480,
+     "dur_ms": 920,
+     "p_audio": 0.4285,
+     "p_slot": 0.4156
+    },
+    {
+     "start_ms": 16400,
+     "end_ms": 16880,
+     "mid_ms": 16640,
+     "dur_ms": 480,
+     "p_audio": 0.4924,
+     "p_slot": 0.4776
+    },
+    {
+     "start_ms": 19000,
+     "end_ms": 19720,
+     "mid_ms": 19360,
+     "dur_ms": 720,
+     "p_audio": 0.5729,
+     "p_slot": 0.5556
+    },
+    {
+     "start_ms": 20220,
+     "end_ms": 20820,
+     "mid_ms": 20520,
+     "dur_ms": 600,
+     "p_audio": 0.6072,
+     "p_slot": 0.5889
+    },
+    {
+     "start_ms": 21960,
+     "end_ms": 22440,
+     "mid_ms": 22200,
+     "dur_ms": 480,
+     "p_audio": 0.6569,
+     "p_slot": 0.6371
+    },
+    {
+     "start_ms": 22540,
+     "end_ms": 22700,
+     "mid_ms": 22620,
+     "dur_ms": 160,
+     "p_audio": 0.6693,
+     "p_slot": 0.6492
+    },
+    {
+     "start_ms": 24160,
+     "end_ms": 24560,
+     "mid_ms": 24360,
+     "dur_ms": 400,
+     "p_audio": 0.7208,
+     "p_slot": 0.6991
+    },
+    {
+     "start_ms": 26540,
+     "end_ms": 26880,
+     "mid_ms": 26710,
+     "dur_ms": 340,
+     "p_audio": 0.7904,
+     "p_slot": 0.7666
+    },
+    {
+     "start_ms": 27080,
+     "end_ms": 27720,
+     "mid_ms": 27400,
+     "dur_ms": 640,
+     "p_audio": 0.8108,
+     "p_slot": 0.7864
+    },
+    {
+     "start_ms": 29400,
+     "end_ms": 29780,
+     "mid_ms": 29590,
+     "dur_ms": 380,
+     "p_audio": 0.8756,
+     "p_slot": 0.8492
+    },
+    {
+     "start_ms": 31100,
+     "end_ms": 31700,
+     "mid_ms": 31400,
+     "dur_ms": 600,
+     "p_audio": 0.9292,
+     "p_slot": 0.9012
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "問いかけても、決して答えが返ってこない。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.0907
+    },
+    {
+     "index": 1,
+     "text": "この宙ぶらりんの緊張の中に立ち続けるのは、とても苦しいことです。",
+     "est_start_p_slot": 0.0907,
+     "est_end_p_slot": 0.254
+    },
+    {
+     "index": 2,
+     "text": "だから人はつい、どうにかしてこの緊張を消して楽になろうとします。",
+     "est_start_p_slot": 0.254,
+     "est_end_p_slot": 0.4156
+    },
+    {
+     "index": 3,
+     "text": "考えること自体をやめて再び元の歯車へ戻ってしまうか、あるいは、「今はわからなくても、きっといつかすべてが報われる特別な意味が用意されているはずだ」と、心地よい希望の物語で自分に目隠しをして、問いそのものに蓋をしてしまうのです。",
+     "est_start_p_slot": 0.4156,
+     "est_end_p_slot": 0.9699
+    }
+   ]
+  },
+  {
+   "id": "sp3-kierkegaard",
+   "scene": 3,
+   "is_scene_end": false,
+   "chars": 263,
+   "audio_ms": 43900,
+   "pad_ms": 1050,
+   "slot_ms": 44950,
+   "chars_per_sec": 5.99,
+   "pauses": [
+    {
+     "start_ms": 700,
+     "end_ms": 1100,
+     "mid_ms": 900,
+     "dur_ms": 400,
+     "p_audio": 0.0205,
+     "p_slot": 0.02
+    },
+    {
+     "start_ms": 3300,
+     "end_ms": 3700,
+     "mid_ms": 3500,
+     "dur_ms": 400,
+     "p_audio": 0.0797,
+     "p_slot": 0.0779
+    },
+    {
+     "start_ms": 5780,
+     "end_ms": 6720,
+     "mid_ms": 6250,
+     "dur_ms": 940,
+     "p_audio": 0.1424,
+     "p_slot": 0.139
+    },
+    {
+     "start_ms": 9020,
+     "end_ms": 9520,
+     "mid_ms": 9270,
+     "dur_ms": 500,
+     "p_audio": 0.2112,
+     "p_slot": 0.2062
+    },
+    {
+     "start_ms": 10500,
+     "end_ms": 10820,
+     "mid_ms": 10660,
+     "dur_ms": 320,
+     "p_audio": 0.2428,
+     "p_slot": 0.2372
+    },
+    {
+     "start_ms": 12620,
+     "end_ms": 13780,
+     "mid_ms": 13200,
+     "dur_ms": 1160,
+     "p_audio": 0.3007,
+     "p_slot": 0.2937
+    },
+    {
+     "start_ms": 16200,
+     "end_ms": 16760,
+     "mid_ms": 16480,
+     "dur_ms": 560,
+     "p_audio": 0.3754,
+     "p_slot": 0.3666
+    },
+    {
+     "start_ms": 17280,
+     "end_ms": 17700,
+     "mid_ms": 17490,
+     "dur_ms": 420,
+     "p_audio": 0.3984,
+     "p_slot": 0.3891
+    },
+    {
+     "start_ms": 20620,
+     "end_ms": 21200,
+     "mid_ms": 20910,
+     "dur_ms": 580,
+     "p_audio": 0.4763,
+     "p_slot": 0.4652
+    },
+    {
+     "start_ms": 21600,
+     "end_ms": 21980,
+     "mid_ms": 21790,
+     "dur_ms": 380,
+     "p_audio": 0.4964,
+     "p_slot": 0.4848
+    },
+    {
+     "start_ms": 24120,
+     "end_ms": 25080,
+     "mid_ms": 24600,
+     "dur_ms": 960,
+     "p_audio": 0.5604,
+     "p_slot": 0.5473
+    },
+    {
+     "start_ms": 26240,
+     "end_ms": 26720,
+     "mid_ms": 26480,
+     "dur_ms": 480,
+     "p_audio": 0.6032,
+     "p_slot": 0.5891
+    },
+    {
+     "start_ms": 28440,
+     "end_ms": 28900,
+     "mid_ms": 28670,
+     "dur_ms": 460,
+     "p_audio": 0.6531,
+     "p_slot": 0.6378
+    },
+    {
+     "start_ms": 30540,
+     "end_ms": 30980,
+     "mid_ms": 30760,
+     "dur_ms": 440,
+     "p_audio": 0.7007,
+     "p_slot": 0.6843
+    },
+    {
+     "start_ms": 32480,
+     "end_ms": 32980,
+     "mid_ms": 32730,
+     "dur_ms": 500,
+     "p_audio": 0.7456,
+     "p_slot": 0.7281
+    },
+    {
+     "start_ms": 33460,
+     "end_ms": 33880,
+     "mid_ms": 33670,
+     "dur_ms": 420,
+     "p_audio": 0.767,
+     "p_slot": 0.7491
+    },
+    {
+     "start_ms": 37020,
+     "end_ms": 37440,
+     "mid_ms": 37230,
+     "dur_ms": 420,
+     "p_audio": 0.8481,
+     "p_slot": 0.8283
+    },
+    {
+     "start_ms": 38700,
+     "end_ms": 39080,
+     "mid_ms": 38890,
+     "dur_ms": 380,
+     "p_audio": 0.8859,
+     "p_slot": 0.8652
+    },
+    {
+     "start_ms": 39460,
+     "end_ms": 39900,
+     "mid_ms": 39680,
+     "dur_ms": 440,
+     "p_audio": 0.9039,
+     "p_slot": 0.8828
+    },
+    {
+     "start_ms": 42160,
+     "end_ms": 42480,
+     "mid_ms": 42320,
+     "dur_ms": 320,
+     "p_audio": 0.964,
+     "p_slot": 0.9415
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ここでカミュは、先人である十九世紀の哲学者、キルケゴールと正面から向き合います。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.139
+    },
+    {
+     "index": 1,
+     "text": "『死に至る病』をあらわしたキルケゴールは、人間のあり方を「三階建ての家」にたとえました。",
+     "est_start_p_slot": 0.139,
+     "est_end_p_slot": 0.2937
+    },
+    {
+     "index": 2,
+     "text": "目先の気楽さに流される地下室を出て、一階で自分の力だけで完璧に生きようともがく人間は、やがてじりきの限界という壁にぶつかります。",
+     "est_start_p_slot": 0.2937,
+     "est_end_p_slot": 0.5473
+    },
+    {
+     "index": 3,
+     "text": "その限界の先、最上階の「二階」において、自分をこの世に成り立たせた「自己を措定した力」――すなわち、人間を超えた絶対的な存在である「神」のうちに「透明に根拠づく」ことで、人間はほんとうの自己を回復できるとキルケゴールは考えました。",
+     "est_start_p_slot": 0.5473,
+     "est_end_p_slot": 0.9766
+    }
+   ]
+  },
+  {
+   "id": "sp3-leap",
+   "scene": 3,
+   "is_scene_end": false,
+   "chars": 219,
+   "audio_ms": 36400,
+   "pad_ms": 1050,
+   "slot_ms": 37450,
+   "chars_per_sec": 6.02,
+   "pauses": [
+    {
+     "start_ms": 520,
+     "end_ms": 920,
+     "mid_ms": 720,
+     "dur_ms": 400,
+     "p_audio": 0.0198,
+     "p_slot": 0.0192
+    },
+    {
+     "start_ms": 3980,
+     "end_ms": 4320,
+     "mid_ms": 4150,
+     "dur_ms": 340,
+     "p_audio": 0.114,
+     "p_slot": 0.1108
+    },
+    {
+     "start_ms": 7700,
+     "end_ms": 8560,
+     "mid_ms": 8130,
+     "dur_ms": 860,
+     "p_audio": 0.2234,
+     "p_slot": 0.2171
+    },
+    {
+     "start_ms": 9100,
+     "end_ms": 9480,
+     "mid_ms": 9290,
+     "dur_ms": 380,
+     "p_audio": 0.2552,
+     "p_slot": 0.2481
+    },
+    {
+     "start_ms": 10480,
+     "end_ms": 10900,
+     "mid_ms": 10690,
+     "dur_ms": 420,
+     "p_audio": 0.2937,
+     "p_slot": 0.2854
+    },
+    {
+     "start_ms": 12300,
+     "end_ms": 12540,
+     "mid_ms": 12420,
+     "dur_ms": 240,
+     "p_audio": 0.3412,
+     "p_slot": 0.3316
+    },
+    {
+     "start_ms": 14100,
+     "end_ms": 15000,
+     "mid_ms": 14550,
+     "dur_ms": 900,
+     "p_audio": 0.3997,
+     "p_slot": 0.3885
+    },
+    {
+     "start_ms": 17820,
+     "end_ms": 18000,
+     "mid_ms": 17910,
+     "dur_ms": 180,
+     "p_audio": 0.492,
+     "p_slot": 0.4782
+    },
+    {
+     "start_ms": 20280,
+     "end_ms": 20840,
+     "mid_ms": 20560,
+     "dur_ms": 560,
+     "p_audio": 0.5648,
+     "p_slot": 0.549
+    },
+    {
+     "start_ms": 21340,
+     "end_ms": 21760,
+     "mid_ms": 21550,
+     "dur_ms": 420,
+     "p_audio": 0.592,
+     "p_slot": 0.5754
+    },
+    {
+     "start_ms": 22780,
+     "end_ms": 23080,
+     "mid_ms": 22930,
+     "dur_ms": 300,
+     "p_audio": 0.6299,
+     "p_slot": 0.6123
+    },
+    {
+     "start_ms": 23620,
+     "end_ms": 23840,
+     "mid_ms": 23730,
+     "dur_ms": 220,
+     "p_audio": 0.6519,
+     "p_slot": 0.6336
+    },
+    {
+     "start_ms": 25280,
+     "end_ms": 25840,
+     "mid_ms": 25560,
+     "dur_ms": 560,
+     "p_audio": 0.7022,
+     "p_slot": 0.6825
+    },
+    {
+     "start_ms": 27720,
+     "end_ms": 28420,
+     "mid_ms": 28070,
+     "dur_ms": 700,
+     "p_audio": 0.7712,
+     "p_slot": 0.7495
+    },
+    {
+     "start_ms": 28800,
+     "end_ms": 29320,
+     "mid_ms": 29060,
+     "dur_ms": 520,
+     "p_audio": 0.7984,
+     "p_slot": 0.776
+    },
+    {
+     "start_ms": 29940,
+     "end_ms": 30160,
+     "mid_ms": 30050,
+     "dur_ms": 220,
+     "p_audio": 0.8255,
+     "p_slot": 0.8024
+    },
+    {
+     "start_ms": 32180,
+     "end_ms": 32720,
+     "mid_ms": 32450,
+     "dur_ms": 540,
+     "p_audio": 0.8915,
+     "p_slot": 0.8665
+    },
+    {
+     "start_ms": 34280,
+     "end_ms": 34640,
+     "mid_ms": 34460,
+     "dur_ms": 360,
+     "p_audio": 0.9467,
+     "p_slot": 0.9202
+    },
+    {
+     "start_ms": 34800,
+     "end_ms": 35200,
+     "mid_ms": 35000,
+     "dur_ms": 400,
+     "p_audio": 0.9615,
+     "p_slot": 0.9346
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "カミュは、キルケゴールが不条理の痛みを誰よりも深く、誠実に見つめた思想家であることを高く評価していました。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.2171
+    },
+    {
+     "index": 1,
+     "text": "けれど、最後の最後でその結論にだけは、どうしても頷きませんでした。",
+     "est_start_p_slot": 0.2171,
+     "est_end_p_slot": 0.3885
+    },
+    {
+     "index": 2,
+     "text": "人間の頭ではどうしても意味がわからない、という苦しみから出発したはずなのに、最後に人間を超えた「神」や「永遠の力」を持ち出してそこに答えを預けてしまうなら――それは、「わからない」という現実を飛び越えて目をつぶる「思考の飛躍」ではないか、とカミュは問いかけたのです。",
+     "est_start_p_slot": 0.3885,
+     "est_end_p_slot": 0.972
+    }
+   ]
+  },
+  {
+   "id": "sp3-ground",
+   "scene": 3,
+   "is_scene_end": true,
+   "chars": 231,
+   "audio_ms": 36970,
+   "pad_ms": 1750,
+   "slot_ms": 38720,
+   "chars_per_sec": 6.25,
+   "pauses": [
+    {
+     "start_ms": 1540,
+     "end_ms": 2500,
+     "mid_ms": 2020,
+     "dur_ms": 960,
+     "p_audio": 0.0546,
+     "p_slot": 0.0522
+    },
+    {
+     "start_ms": 3740,
+     "end_ms": 4340,
+     "mid_ms": 4040,
+     "dur_ms": 600,
+     "p_audio": 0.1093,
+     "p_slot": 0.1043
+    },
+    {
+     "start_ms": 6960,
+     "end_ms": 7380,
+     "mid_ms": 7170,
+     "dur_ms": 420,
+     "p_audio": 0.1939,
+     "p_slot": 0.1852
+    },
+    {
+     "start_ms": 8540,
+     "end_ms": 9320,
+     "mid_ms": 8930,
+     "dur_ms": 780,
+     "p_audio": 0.2415,
+     "p_slot": 0.2306
+    },
+    {
+     "start_ms": 12160,
+     "end_ms": 12900,
+     "mid_ms": 12530,
+     "dur_ms": 740,
+     "p_audio": 0.3389,
+     "p_slot": 0.3236
+    },
+    {
+     "start_ms": 13880,
+     "end_ms": 14420,
+     "mid_ms": 14150,
+     "dur_ms": 540,
+     "p_audio": 0.3827,
+     "p_slot": 0.3654
+    },
+    {
+     "start_ms": 15540,
+     "end_ms": 16360,
+     "mid_ms": 15950,
+     "dur_ms": 820,
+     "p_audio": 0.4314,
+     "p_slot": 0.4119
+    },
+    {
+     "start_ms": 19540,
+     "end_ms": 20240,
+     "mid_ms": 19890,
+     "dur_ms": 700,
+     "p_audio": 0.538,
+     "p_slot": 0.5137
+    },
+    {
+     "start_ms": 20660,
+     "end_ms": 21140,
+     "mid_ms": 20900,
+     "dur_ms": 480,
+     "p_audio": 0.5653,
+     "p_slot": 0.5398
+    },
+    {
+     "start_ms": 23680,
+     "end_ms": 24200,
+     "mid_ms": 23940,
+     "dur_ms": 520,
+     "p_audio": 0.6476,
+     "p_slot": 0.6183
+    },
+    {
+     "start_ms": 26580,
+     "end_ms": 27340,
+     "mid_ms": 26960,
+     "dur_ms": 760,
+     "p_audio": 0.7292,
+     "p_slot": 0.6963
+    },
+    {
+     "start_ms": 30080,
+     "end_ms": 30600,
+     "mid_ms": 30340,
+     "dur_ms": 520,
+     "p_audio": 0.8207,
+     "p_slot": 0.7836
+    },
+    {
+     "start_ms": 32320,
+     "end_ms": 33140,
+     "mid_ms": 32730,
+     "dur_ms": 820,
+     "p_audio": 0.8853,
+     "p_slot": 0.8453
+    },
+    {
+     "start_ms": 33540,
+     "end_ms": 34020,
+     "mid_ms": 33780,
+     "dur_ms": 480,
+     "p_audio": 0.9137,
+     "p_slot": 0.8724
+    },
+    {
+     "start_ms": 34920,
+     "end_ms": 35220,
+     "mid_ms": 35070,
+     "dur_ms": 300,
+     "p_audio": 0.9486,
+     "p_slot": 0.9057
+    },
+    {
+     "start_ms": 35860,
+     "end_ms": 36020,
+     "mid_ms": 35940,
+     "dur_ms": 160,
+     "p_audio": 0.9721,
+     "p_slot": 0.9282
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "カミュ自身の言葉を引きましょう。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.0522
+    },
+    {
+     "index": 1,
+     "text": "「私にはわからないが、人間を超えた神のもとでは意味があるはずだ、などと言わせないでほしい。",
+     "est_start_p_slot": 0.0522,
+     "est_end_p_slot": 0.2306
+    },
+    {
+     "index": 2,
+     "text": "……何ものにも頼らずに生きられるかどうかを知ること、私の関心はただその一点にある」。",
+     "est_start_p_slot": 0.2306,
+     "est_end_p_slot": 0.4119
+    },
+    {
+     "index": 3,
+     "text": "最上階の二階へ飛び移って安心を得るのではなく、神も、約束された救いもないこの地上の床に、自分の二本の足だけで踏みとどまること。",
+     "est_start_p_slot": 0.4119,
+     "est_end_p_slot": 0.6963
+    },
+    {
+     "index": 4,
+     "text": "わかることと、わからないことの境界をごまかさず、澄み切った目で見つめ続けること。",
+     "est_start_p_slot": 0.6963,
+     "est_end_p_slot": 0.8453
+    },
+    {
+     "index": 5,
+     "text": "カミュはこの徹底した「明晰さ」を選び取ったのです。",
+     "est_start_p_slot": 0.8453,
+     "est_end_p_slot": 0.9548
+    }
+   ]
+  },
+  {
+   "id": "sp4-doubt",
+   "scene": 4,
+   "is_scene_end": false,
+   "chars": 155,
+   "audio_ms": 25150,
+   "pad_ms": 1050,
+   "slot_ms": 26200,
+   "chars_per_sec": 6.16,
+   "pauses": [
+    {
+     "start_ms": 900,
+     "end_ms": 1400,
+     "mid_ms": 1150,
+     "dur_ms": 500,
+     "p_audio": 0.0457,
+     "p_slot": 0.0439
+    },
+    {
+     "start_ms": 1500,
+     "end_ms": 1660,
+     "mid_ms": 1580,
+     "dur_ms": 160,
+     "p_audio": 0.0628,
+     "p_slot": 0.0603
+    },
+    {
+     "start_ms": 3420,
+     "end_ms": 4080,
+     "mid_ms": 3750,
+     "dur_ms": 660,
+     "p_audio": 0.1491,
+     "p_slot": 0.1431
+    },
+    {
+     "start_ms": 5300,
+     "end_ms": 5900,
+     "mid_ms": 5600,
+     "dur_ms": 600,
+     "p_audio": 0.2227,
+     "p_slot": 0.2137
+    },
+    {
+     "start_ms": 7880,
+     "end_ms": 8300,
+     "mid_ms": 8090,
+     "dur_ms": 420,
+     "p_audio": 0.3217,
+     "p_slot": 0.3088
+    },
+    {
+     "start_ms": 10160,
+     "end_ms": 10740,
+     "mid_ms": 10450,
+     "dur_ms": 580,
+     "p_audio": 0.4155,
+     "p_slot": 0.3989
+    },
+    {
+     "start_ms": 12780,
+     "end_ms": 13480,
+     "mid_ms": 13130,
+     "dur_ms": 700,
+     "p_audio": 0.5221,
+     "p_slot": 0.5011
+    },
+    {
+     "start_ms": 15860,
+     "end_ms": 16340,
+     "mid_ms": 16100,
+     "dur_ms": 480,
+     "p_audio": 0.6402,
+     "p_slot": 0.6145
+    },
+    {
+     "start_ms": 17840,
+     "end_ms": 18340,
+     "mid_ms": 18090,
+     "dur_ms": 500,
+     "p_audio": 0.7193,
+     "p_slot": 0.6905
+    },
+    {
+     "start_ms": 20420,
+     "end_ms": 20620,
+     "mid_ms": 20520,
+     "dur_ms": 200,
+     "p_audio": 0.8159,
+     "p_slot": 0.7832
+    },
+    {
+     "start_ms": 22260,
+     "end_ms": 22600,
+     "mid_ms": 22430,
+     "dur_ms": 340,
+     "p_audio": 0.8918,
+     "p_slot": 0.8561
+    },
+    {
+     "start_ms": 22980,
+     "end_ms": 23740,
+     "mid_ms": 23360,
+     "dur_ms": 760,
+     "p_audio": 0.9288,
+     "p_slot": 0.8916
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ここまで聞いて、きっとこう思う人が多いはずです。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.1431
+    },
+    {
+     "index": 1,
+     "text": "「ちょっと待ってほしい。",
+     "est_start_p_slot": 0.1431,
+     "est_end_p_slot": 0.2137
+    },
+    {
+     "index": 2,
+     "text": "最初から用意された意味もない、いつか報われるという保証もない、神様のような救いにも頼らない。",
+     "est_start_p_slot": 0.2137,
+     "est_end_p_slot": 0.5011
+    },
+    {
+     "index": 3,
+     "text": "そんな冷たい現実を認めてしまったら、人間は絶望して、『どうせ何をやっても無駄だ』と投げやりになるしかないじゃないか」と。",
+     "est_start_p_slot": 0.5011,
+     "est_end_p_slot": 0.8916
+    },
+    {
+     "index": 4,
+     "text": "……とても自然な疑問です。",
+     "est_start_p_slot": 0.8916,
+     "est_end_p_slot": 0.9599
+    }
+   ]
+  },
+  {
+   "id": "sp4-revolt-freedom",
+   "scene": 4,
+   "is_scene_end": false,
+   "chars": 311,
+   "audio_ms": 52870,
+   "pad_ms": 1050,
+   "slot_ms": 53920,
+   "chars_per_sec": 5.88,
+   "pauses": [
+    {
+     "start_ms": 880,
+     "end_ms": 1420,
+     "mid_ms": 1150,
+     "dur_ms": 540,
+     "p_audio": 0.0218,
+     "p_slot": 0.0213
+    },
+    {
+     "start_ms": 3720,
+     "end_ms": 4720,
+     "mid_ms": 4220,
+     "dur_ms": 1000,
+     "p_audio": 0.0798,
+     "p_slot": 0.0783
+    },
+    {
+     "start_ms": 5320,
+     "end_ms": 6040,
+     "mid_ms": 5680,
+     "dur_ms": 720,
+     "p_audio": 0.1074,
+     "p_slot": 0.1053
+    },
+    {
+     "start_ms": 7340,
+     "end_ms": 7800,
+     "mid_ms": 7570,
+     "dur_ms": 460,
+     "p_audio": 0.1432,
+     "p_slot": 0.1404
+    },
+    {
+     "start_ms": 8480,
+     "end_ms": 8920,
+     "mid_ms": 8700,
+     "dur_ms": 440,
+     "p_audio": 0.1646,
+     "p_slot": 0.1614
+    },
+    {
+     "start_ms": 10400,
+     "end_ms": 11020,
+     "mid_ms": 10710,
+     "dur_ms": 620,
+     "p_audio": 0.2026,
+     "p_slot": 0.1986
+    },
+    {
+     "start_ms": 13360,
+     "end_ms": 14140,
+     "mid_ms": 13750,
+     "dur_ms": 780,
+     "p_audio": 0.2601,
+     "p_slot": 0.255
+    },
+    {
+     "start_ms": 14460,
+     "end_ms": 15060,
+     "mid_ms": 14760,
+     "dur_ms": 600,
+     "p_audio": 0.2792,
+     "p_slot": 0.2737
+    },
+    {
+     "start_ms": 15140,
+     "end_ms": 15360,
+     "mid_ms": 15250,
+     "dur_ms": 220,
+     "p_audio": 0.2884,
+     "p_slot": 0.2828
+    },
+    {
+     "start_ms": 17080,
+     "end_ms": 17580,
+     "mid_ms": 17330,
+     "dur_ms": 500,
+     "p_audio": 0.3278,
+     "p_slot": 0.3214
+    },
+    {
+     "start_ms": 18880,
+     "end_ms": 19560,
+     "mid_ms": 19220,
+     "dur_ms": 680,
+     "p_audio": 0.3635,
+     "p_slot": 0.3565
+    },
+    {
+     "start_ms": 20140,
+     "end_ms": 20320,
+     "mid_ms": 20230,
+     "dur_ms": 180,
+     "p_audio": 0.3826,
+     "p_slot": 0.3752
+    },
+    {
+     "start_ms": 21300,
+     "end_ms": 22120,
+     "mid_ms": 21710,
+     "dur_ms": 820,
+     "p_audio": 0.4106,
+     "p_slot": 0.4026
+    },
+    {
+     "start_ms": 23080,
+     "end_ms": 23920,
+     "mid_ms": 23500,
+     "dur_ms": 840,
+     "p_audio": 0.4445,
+     "p_slot": 0.4358
+    },
+    {
+     "start_ms": 24640,
+     "end_ms": 25180,
+     "mid_ms": 24910,
+     "dur_ms": 540,
+     "p_audio": 0.4712,
+     "p_slot": 0.462
+    },
+    {
+     "start_ms": 26120,
+     "end_ms": 26520,
+     "mid_ms": 26320,
+     "dur_ms": 400,
+     "p_audio": 0.4978,
+     "p_slot": 0.4881
+    },
+    {
+     "start_ms": 27720,
+     "end_ms": 28140,
+     "mid_ms": 27930,
+     "dur_ms": 420,
+     "p_audio": 0.5283,
+     "p_slot": 0.518
+    },
+    {
+     "start_ms": 28260,
+     "end_ms": 28420,
+     "mid_ms": 28340,
+     "dur_ms": 160,
+     "p_audio": 0.536,
+     "p_slot": 0.5256
+    },
+    {
+     "start_ms": 32000,
+     "end_ms": 33000,
+     "mid_ms": 32500,
+     "dur_ms": 1000,
+     "p_audio": 0.6147,
+     "p_slot": 0.6027
+    },
+    {
+     "start_ms": 33640,
+     "end_ms": 34080,
+     "mid_ms": 33860,
+     "dur_ms": 440,
+     "p_audio": 0.6404,
+     "p_slot": 0.628
+    },
+    {
+     "start_ms": 37080,
+     "end_ms": 37920,
+     "mid_ms": 37500,
+     "dur_ms": 840,
+     "p_audio": 0.7093,
+     "p_slot": 0.6955
+    },
+    {
+     "start_ms": 41080,
+     "end_ms": 41720,
+     "mid_ms": 41400,
+     "dur_ms": 640,
+     "p_audio": 0.7831,
+     "p_slot": 0.7678
+    },
+    {
+     "start_ms": 42500,
+     "end_ms": 43100,
+     "mid_ms": 42800,
+     "dur_ms": 600,
+     "p_audio": 0.8095,
+     "p_slot": 0.7938
+    },
+    {
+     "start_ms": 43680,
+     "end_ms": 43840,
+     "mid_ms": 43760,
+     "dur_ms": 160,
+     "p_audio": 0.8277,
+     "p_slot": 0.8116
+    },
+    {
+     "start_ms": 45000,
+     "end_ms": 45480,
+     "mid_ms": 45240,
+     "dur_ms": 480,
+     "p_audio": 0.8557,
+     "p_slot": 0.839
+    },
+    {
+     "start_ms": 46480,
+     "end_ms": 46840,
+     "mid_ms": 46660,
+     "dur_ms": 360,
+     "p_audio": 0.8825,
+     "p_slot": 0.8654
+    },
+    {
+     "start_ms": 48320,
+     "end_ms": 48940,
+     "mid_ms": 48630,
+     "dur_ms": 620,
+     "p_audio": 0.9198,
+     "p_slot": 0.9019
+    },
+    {
+     "start_ms": 49220,
+     "end_ms": 49920,
+     "mid_ms": 49570,
+     "dur_ms": 700,
+     "p_audio": 0.9376,
+     "p_slot": 0.9193
+    },
+    {
+     "start_ms": 51820,
+     "end_ms": 52020,
+     "mid_ms": 51920,
+     "dur_ms": 200,
+     "p_audio": 0.982,
+     "p_slot": 0.9629
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ところがカミュは、そこから正反対の結論を引き出します。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.0783
+    },
+    {
+     "index": 1,
+     "text": "第一に、意味がないと知りながら、投げ出さず、都合のいい嘘にも逃げず、自分の目で世界と向き合い続けること。",
+     "est_start_p_slot": 0.0783,
+     "est_end_p_slot": 0.255
+    },
+    {
+     "index": 2,
+     "text": "その一歩も引かない態度そのものが、人間の気高い誇り――カミュの言う「反抗」になります。",
+     "est_start_p_slot": 0.255,
+     "est_end_p_slot": 0.4026
+    },
+    {
+     "index": 3,
+     "text": "そして第二に、もし仮に、あなたの人生に「最初から決められたたったひとつの正解や脚本」が用意されていたとしたら、どうでしょう。",
+     "est_start_p_slot": 0.4026,
+     "est_end_p_slot": 0.6027
+    },
+    {
+     "index": 4,
+     "text": "あなたはただ、その脚本どおりに演じるだけの存在になってしまいます。",
+     "est_start_p_slot": 0.6027,
+     "est_end_p_slot": 0.6955
+    },
+    {
+     "index": 5,
+     "text": "最初から決まった意味や脚本などないということは、裏を返せば、次の一歩をどう踏み出すかは、他の誰でもないあなた自身に開かれている――つまり、ほんとうの「自由」がそこにあるということなのです。",
+     "est_start_p_slot": 0.6955,
+     "est_end_p_slot": 0.9805
+    }
+   ]
+  },
+  {
+   "id": "sp4-passion",
+   "scene": 4,
+   "is_scene_end": true,
+   "chars": 212,
+   "audio_ms": 35680,
+   "pad_ms": 1750,
+   "slot_ms": 37430,
+   "chars_per_sec": 5.94,
+   "pauses": [
+    {
+     "start_ms": 1080,
+     "end_ms": 1800,
+     "mid_ms": 1440,
+     "dur_ms": 720,
+     "p_audio": 0.0404,
+     "p_slot": 0.0385
+    },
+    {
+     "start_ms": 4460,
+     "end_ms": 4820,
+     "mid_ms": 4640,
+     "dur_ms": 360,
+     "p_audio": 0.13,
+     "p_slot": 0.124
+    },
+    {
+     "start_ms": 7480,
+     "end_ms": 8100,
+     "mid_ms": 7790,
+     "dur_ms": 620,
+     "p_audio": 0.2183,
+     "p_slot": 0.2081
+    },
+    {
+     "start_ms": 10140,
+     "end_ms": 10800,
+     "mid_ms": 10470,
+     "dur_ms": 660,
+     "p_audio": 0.2934,
+     "p_slot": 0.2797
+    },
+    {
+     "start_ms": 13120,
+     "end_ms": 13640,
+     "mid_ms": 13380,
+     "dur_ms": 520,
+     "p_audio": 0.375,
+     "p_slot": 0.3575
+    },
+    {
+     "start_ms": 15940,
+     "end_ms": 17080,
+     "mid_ms": 16510,
+     "dur_ms": 1140,
+     "p_audio": 0.4627,
+     "p_slot": 0.4411
+    },
+    {
+     "start_ms": 18840,
+     "end_ms": 19540,
+     "mid_ms": 19190,
+     "dur_ms": 700,
+     "p_audio": 0.5378,
+     "p_slot": 0.5127
+    },
+    {
+     "start_ms": 21460,
+     "end_ms": 21980,
+     "mid_ms": 21720,
+     "dur_ms": 520,
+     "p_audio": 0.6087,
+     "p_slot": 0.5803
+    },
+    {
+     "start_ms": 23320,
+     "end_ms": 23740,
+     "mid_ms": 23530,
+     "dur_ms": 420,
+     "p_audio": 0.6595,
+     "p_slot": 0.6286
+    },
+    {
+     "start_ms": 25280,
+     "end_ms": 25680,
+     "mid_ms": 25480,
+     "dur_ms": 400,
+     "p_audio": 0.7141,
+     "p_slot": 0.6807
+    },
+    {
+     "start_ms": 26600,
+     "end_ms": 28240,
+     "mid_ms": 27420,
+     "dur_ms": 1640,
+     "p_audio": 0.7685,
+     "p_slot": 0.7326
+    },
+    {
+     "start_ms": 30020,
+     "end_ms": 30660,
+     "mid_ms": 30340,
+     "dur_ms": 640,
+     "p_audio": 0.8503,
+     "p_slot": 0.8106
+    },
+    {
+     "start_ms": 32340,
+     "end_ms": 33020,
+     "mid_ms": 32680,
+     "dur_ms": 680,
+     "p_audio": 0.9159,
+     "p_slot": 0.8731
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "さらに第三に、「いつか遠い未来にある究極のゴール」のために今日を犠牲にする必要がなくなるからこそ、いま目の前にある風や光、自分の行動のひとつひとつの手触りを、余すところなく味わい尽くすことができる。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.4411
+    },
+    {
+     "index": 1,
+     "text": "カミュはそれを「情熱」と呼び、「投げ出すことへの誘いだったものを、意識の働きひとつで、生きるルールへと変えるのだ」と宣言しました。",
+     "est_start_p_slot": 0.4411,
+     "est_end_p_slot": 0.7326
+    },
+    {
+     "index": 2,
+     "text": "……そしてこの本の最後の章で、カミュはこの生き方のすべてを、あるひとりの男の姿に重ね合わせます。",
+     "est_start_p_slot": 0.7326,
+     "est_end_p_slot": 0.9532
+    }
+   ]
+  },
+  {
+   "id": "sp5-mortal",
+   "scene": 5,
+   "is_scene_end": false,
+   "chars": 235,
+   "audio_ms": 42613,
+   "pad_ms": 1050,
+   "slot_ms": 43663,
+   "chars_per_sec": 5.51,
+   "pauses": [
+    {
+     "start_ms": 1460,
+     "end_ms": 1840,
+     "mid_ms": 1650,
+     "dur_ms": 380,
+     "p_audio": 0.0387,
+     "p_slot": 0.0378
+    },
+    {
+     "start_ms": 3140,
+     "end_ms": 3540,
+     "mid_ms": 3340,
+     "dur_ms": 400,
+     "p_audio": 0.0784,
+     "p_slot": 0.0765
+    },
+    {
+     "start_ms": 4360,
+     "end_ms": 5300,
+     "mid_ms": 4830,
+     "dur_ms": 940,
+     "p_audio": 0.1133,
+     "p_slot": 0.1106
+    },
+    {
+     "start_ms": 7080,
+     "end_ms": 7500,
+     "mid_ms": 7290,
+     "dur_ms": 420,
+     "p_audio": 0.1711,
+     "p_slot": 0.167
+    },
+    {
+     "start_ms": 9020,
+     "end_ms": 9420,
+     "mid_ms": 9220,
+     "dur_ms": 400,
+     "p_audio": 0.2164,
+     "p_slot": 0.2112
+    },
+    {
+     "start_ms": 10820,
+     "end_ms": 11540,
+     "mid_ms": 11180,
+     "dur_ms": 720,
+     "p_audio": 0.2624,
+     "p_slot": 0.2561
+    },
+    {
+     "start_ms": 12040,
+     "end_ms": 12540,
+     "mid_ms": 12290,
+     "dur_ms": 500,
+     "p_audio": 0.2884,
+     "p_slot": 0.2815
+    },
+    {
+     "start_ms": 14360,
+     "end_ms": 14960,
+     "mid_ms": 14660,
+     "dur_ms": 600,
+     "p_audio": 0.344,
+     "p_slot": 0.3358
+    },
+    {
+     "start_ms": 17200,
+     "end_ms": 17900,
+     "mid_ms": 17550,
+     "dur_ms": 700,
+     "p_audio": 0.4118,
+     "p_slot": 0.4019
+    },
+    {
+     "start_ms": 18720,
+     "end_ms": 19240,
+     "mid_ms": 18980,
+     "dur_ms": 520,
+     "p_audio": 0.4454,
+     "p_slot": 0.4347
+    },
+    {
+     "start_ms": 21880,
+     "end_ms": 22420,
+     "mid_ms": 22150,
+     "dur_ms": 540,
+     "p_audio": 0.5198,
+     "p_slot": 0.5073
+    },
+    {
+     "start_ms": 23580,
+     "end_ms": 23880,
+     "mid_ms": 23730,
+     "dur_ms": 300,
+     "p_audio": 0.5569,
+     "p_slot": 0.5435
+    },
+    {
+     "start_ms": 24720,
+     "end_ms": 25300,
+     "mid_ms": 25010,
+     "dur_ms": 580,
+     "p_audio": 0.5869,
+     "p_slot": 0.5728
+    },
+    {
+     "start_ms": 26240,
+     "end_ms": 26400,
+     "mid_ms": 26320,
+     "dur_ms": 160,
+     "p_audio": 0.6177,
+     "p_slot": 0.6028
+    },
+    {
+     "start_ms": 27420,
+     "end_ms": 27960,
+     "mid_ms": 27690,
+     "dur_ms": 540,
+     "p_audio": 0.6498,
+     "p_slot": 0.6342
+    },
+    {
+     "start_ms": 29320,
+     "end_ms": 29760,
+     "mid_ms": 29540,
+     "dur_ms": 440,
+     "p_audio": 0.6932,
+     "p_slot": 0.6765
+    },
+    {
+     "start_ms": 30940,
+     "end_ms": 31600,
+     "mid_ms": 31270,
+     "dur_ms": 660,
+     "p_audio": 0.7338,
+     "p_slot": 0.7162
+    },
+    {
+     "start_ms": 33180,
+     "end_ms": 33600,
+     "mid_ms": 33390,
+     "dur_ms": 420,
+     "p_audio": 0.7836,
+     "p_slot": 0.7647
+    },
+    {
+     "start_ms": 35260,
+     "end_ms": 36300,
+     "mid_ms": 35780,
+     "dur_ms": 1040,
+     "p_audio": 0.8396,
+     "p_slot": 0.8195
+    },
+    {
+     "start_ms": 37000,
+     "end_ms": 37300,
+     "mid_ms": 37150,
+     "dur_ms": 300,
+     "p_audio": 0.8718,
+     "p_slot": 0.8508
+    },
+    {
+     "start_ms": 38700,
+     "end_ms": 39100,
+     "mid_ms": 38900,
+     "dur_ms": 400,
+     "p_audio": 0.9129,
+     "p_slot": 0.8909
+    },
+    {
+     "start_ms": 40260,
+     "end_ms": 40640,
+     "mid_ms": 40450,
+     "dur_ms": 380,
+     "p_audio": 0.9492,
+     "p_slot": 0.9264
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "本の題名にもなっているギリシャ神話の人物、シーシュポスです。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.1106
+    },
+    {
+     "index": 1,
+     "text": "彼は神々の秘密を漏らし、死神を欺いたことで神々の怒りを買いました。",
+     "est_start_p_slot": 0.1106,
+     "est_end_p_slot": 0.2561
+    },
+    {
+     "index": 2,
+     "text": "けれどカミュが何より心を寄せたのは、彼が罰を受けたもうひとつの理由です。",
+     "est_start_p_slot": 0.2561,
+     "est_end_p_slot": 0.4019
+    },
+    {
+     "index": 3,
+     "text": "死の間際、一度だけ地上へ戻る許しを得たシーシュポスは、きらめく水面や太陽の光、温かな石や海の匂いといった「この地上の生」があまりにも愛おしくて、冥界へ戻る約束を破り、地上に居残り続けたのです。",
+     "est_start_p_slot": 0.4019,
+     "est_end_p_slot": 0.8195
+    },
+    {
+     "index": 4,
+     "text": "やがて彼は神々に引きずり戻され、冥界の闇の中で、ひとつの岩が彼を待っていました。",
+     "est_start_p_slot": 0.8195,
+     "est_end_p_slot": 0.976
+    }
+   ]
+  },
+  {
+   "id": "sp5-punishment",
+   "scene": 5,
+   "is_scene_end": false,
+   "chars": 183,
+   "audio_ms": 31951,
+   "pad_ms": 1050,
+   "slot_ms": 33001,
+   "chars_per_sec": 5.73,
+   "pauses": [
+    {
+     "start_ms": 2180,
+     "end_ms": 2780,
+     "mid_ms": 2480,
+     "dur_ms": 600,
+     "p_audio": 0.0776,
+     "p_slot": 0.0751
+    },
+    {
+     "start_ms": 4880,
+     "end_ms": 5340,
+     "mid_ms": 5110,
+     "dur_ms": 460,
+     "p_audio": 0.1599,
+     "p_slot": 0.1548
+    },
+    {
+     "start_ms": 7820,
+     "end_ms": 8520,
+     "mid_ms": 8170,
+     "dur_ms": 700,
+     "p_audio": 0.2557,
+     "p_slot": 0.2476
+    },
+    {
+     "start_ms": 8840,
+     "end_ms": 9540,
+     "mid_ms": 9190,
+     "dur_ms": 700,
+     "p_audio": 0.2876,
+     "p_slot": 0.2785
+    },
+    {
+     "start_ms": 11420,
+     "end_ms": 12160,
+     "mid_ms": 11790,
+     "dur_ms": 740,
+     "p_audio": 0.369,
+     "p_slot": 0.3573
+    },
+    {
+     "start_ms": 15040,
+     "end_ms": 15580,
+     "mid_ms": 15310,
+     "dur_ms": 540,
+     "p_audio": 0.4792,
+     "p_slot": 0.4639
+    },
+    {
+     "start_ms": 17760,
+     "end_ms": 18540,
+     "mid_ms": 18150,
+     "dur_ms": 780,
+     "p_audio": 0.5681,
+     "p_slot": 0.55
+    },
+    {
+     "start_ms": 18880,
+     "end_ms": 19120,
+     "mid_ms": 19000,
+     "dur_ms": 240,
+     "p_audio": 0.5947,
+     "p_slot": 0.5757
+    },
+    {
+     "start_ms": 20200,
+     "end_ms": 21160,
+     "mid_ms": 20680,
+     "dur_ms": 960,
+     "p_audio": 0.6472,
+     "p_slot": 0.6266
+    },
+    {
+     "start_ms": 22700,
+     "end_ms": 23540,
+     "mid_ms": 23120,
+     "dur_ms": 840,
+     "p_audio": 0.7236,
+     "p_slot": 0.7006
+    },
+    {
+     "start_ms": 24900,
+     "end_ms": 25460,
+     "mid_ms": 25180,
+     "dur_ms": 560,
+     "p_audio": 0.7881,
+     "p_slot": 0.763
+    },
+    {
+     "start_ms": 28340,
+     "end_ms": 28820,
+     "mid_ms": 28580,
+     "dur_ms": 480,
+     "p_audio": 0.8945,
+     "p_slot": 0.866
+    },
+    {
+     "start_ms": 30380,
+     "end_ms": 30540,
+     "mid_ms": 30460,
+     "dur_ms": 160,
+     "p_audio": 0.9533,
+     "p_slot": 0.923
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "神々がシーシュポスに与えた罰は、自分の背丈よりも大きな巨岩を、急な山の頂上まで押し上げることでした。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.2476
+    },
+    {
+     "index": 1,
+     "text": "しかも、ようやく頂上へ届いた瞬間、岩は自らの重みでふもとまで転がり落ちてしまい、また最初から押し上げなければなりません。",
+     "est_start_p_slot": 0.2476,
+     "est_end_p_slot": 0.55
+    },
+    {
+     "index": 2,
+     "text": "これが永遠に続きます。",
+     "est_start_p_slot": 0.55,
+     "est_end_p_slot": 0.6266
+    },
+    {
+     "index": 3,
+     "text": "神々はこう考えました。",
+     "est_start_p_slot": 0.6266,
+     "est_end_p_slot": 0.7006
+    },
+    {
+     "index": 4,
+     "text": "「何の成果も残らず、いつか終わるという希望も一切ない労働ほど、人間の心を打ち砕く恐ろしい罰はない」と。",
+     "est_start_p_slot": 0.7006,
+     "est_end_p_slot": 0.9682
+    }
+   ]
+  },
+  {
+   "id": "sp5-climb",
+   "scene": 5,
+   "is_scene_end": false,
+   "chars": 172,
+   "audio_ms": 33487,
+   "pad_ms": 1050,
+   "slot_ms": 34537,
+   "chars_per_sec": 5.14,
+   "pauses": [
+    {
+     "start_ms": 920,
+     "end_ms": 1520,
+     "mid_ms": 1220,
+     "dur_ms": 600,
+     "p_audio": 0.0364,
+     "p_slot": 0.0353
+    },
+    {
+     "start_ms": 3700,
+     "end_ms": 4260,
+     "mid_ms": 3980,
+     "dur_ms": 560,
+     "p_audio": 0.1189,
+     "p_slot": 0.1152
+    },
+    {
+     "start_ms": 6960,
+     "end_ms": 8020,
+     "mid_ms": 7490,
+     "dur_ms": 1060,
+     "p_audio": 0.2237,
+     "p_slot": 0.2169
+    },
+    {
+     "start_ms": 9380,
+     "end_ms": 10040,
+     "mid_ms": 9710,
+     "dur_ms": 660,
+     "p_audio": 0.29,
+     "p_slot": 0.2811
+    },
+    {
+     "start_ms": 12680,
+     "end_ms": 13500,
+     "mid_ms": 13090,
+     "dur_ms": 820,
+     "p_audio": 0.3909,
+     "p_slot": 0.379
+    },
+    {
+     "start_ms": 17020,
+     "end_ms": 17480,
+     "mid_ms": 17250,
+     "dur_ms": 460,
+     "p_audio": 0.5151,
+     "p_slot": 0.4995
+    },
+    {
+     "start_ms": 19280,
+     "end_ms": 20520,
+     "mid_ms": 19900,
+     "dur_ms": 1240,
+     "p_audio": 0.5943,
+     "p_slot": 0.5762
+    },
+    {
+     "start_ms": 21560,
+     "end_ms": 22100,
+     "mid_ms": 21830,
+     "dur_ms": 540,
+     "p_audio": 0.6519,
+     "p_slot": 0.6321
+    },
+    {
+     "start_ms": 22920,
+     "end_ms": 23560,
+     "mid_ms": 23240,
+     "dur_ms": 640,
+     "p_audio": 0.694,
+     "p_slot": 0.6729
+    },
+    {
+     "start_ms": 24100,
+     "end_ms": 24260,
+     "mid_ms": 24180,
+     "dur_ms": 160,
+     "p_audio": 0.7221,
+     "p_slot": 0.7001
+    },
+    {
+     "start_ms": 24680,
+     "end_ms": 25080,
+     "mid_ms": 24880,
+     "dur_ms": 400,
+     "p_audio": 0.743,
+     "p_slot": 0.7204
+    },
+    {
+     "start_ms": 26020,
+     "end_ms": 26500,
+     "mid_ms": 26260,
+     "dur_ms": 480,
+     "p_audio": 0.7842,
+     "p_slot": 0.7603
+    },
+    {
+     "start_ms": 28220,
+     "end_ms": 29380,
+     "mid_ms": 28800,
+     "dur_ms": 1160,
+     "p_audio": 0.86,
+     "p_slot": 0.8339
+    },
+    {
+     "start_ms": 30080,
+     "end_ms": 30760,
+     "mid_ms": 30420,
+     "dur_ms": 680,
+     "p_audio": 0.9084,
+     "p_slot": 0.8808
+    },
+    {
+     "start_ms": 31540,
+     "end_ms": 31980,
+     "mid_ms": 31760,
+     "dur_ms": 440,
+     "p_audio": 0.9484,
+     "p_slot": 0.9196
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "カミュの筆は、岩を押し上げるシーシュポスの体を、息づかいが聞こえるほど生々しく描き出します。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.2169
+    },
+    {
+     "index": 1,
+     "text": "苦しみに歪む顔。",
+     "est_start_p_slot": 0.2169,
+     "est_end_p_slot": 0.2811
+    },
+    {
+     "index": 2,
+     "text": "冷たい岩肌にぴたりと押し当てられた頬。",
+     "est_start_p_slot": 0.2811,
+     "est_end_p_slot": 0.379
+    },
+    {
+     "index": 3,
+     "text": "泥にまみれた巨岩の重みを必死に受け止める肩と、砂利を踏みしめて突っ張る足。",
+     "est_start_p_slot": 0.379,
+     "est_end_p_slot": 0.5762
+    },
+    {
+     "index": 4,
+     "text": "肺は焼けつき、腕は震え、それでも一寸、また一寸と、彼は斜面を押し上げていきます。",
+     "est_start_p_slot": 0.5762,
+     "est_end_p_slot": 0.8339
+    },
+    {
+     "index": 5,
+     "text": "あと少し、あと一歩で、ついに頂上へ届く――。",
+     "est_start_p_slot": 0.8339,
+     "est_end_p_slot": 0.9696
+    }
+   ]
+  },
+  {
+   "id": "sp5-fall",
+   "scene": 5,
+   "is_scene_end": true,
+   "chars": 179,
+   "audio_ms": 33071,
+   "pad_ms": 1750,
+   "slot_ms": 34821,
+   "chars_per_sec": 5.41,
+   "pauses": [
+    {
+     "start_ms": 460,
+     "end_ms": 980,
+     "mid_ms": 720,
+     "dur_ms": 520,
+     "p_audio": 0.0218,
+     "p_slot": 0.0207
+    },
+    {
+     "start_ms": 2440,
+     "end_ms": 2960,
+     "mid_ms": 2700,
+     "dur_ms": 520,
+     "p_audio": 0.0816,
+     "p_slot": 0.0775
+    },
+    {
+     "start_ms": 4280,
+     "end_ms": 5420,
+     "mid_ms": 4850,
+     "dur_ms": 1140,
+     "p_audio": 0.1467,
+     "p_slot": 0.1393
+    },
+    {
+     "start_ms": 8080,
+     "end_ms": 8700,
+     "mid_ms": 8390,
+     "dur_ms": 620,
+     "p_audio": 0.2537,
+     "p_slot": 0.2409
+    },
+    {
+     "start_ms": 10560,
+     "end_ms": 10720,
+     "mid_ms": 10640,
+     "dur_ms": 160,
+     "p_audio": 0.3217,
+     "p_slot": 0.3056
+    },
+    {
+     "start_ms": 11880,
+     "end_ms": 12900,
+     "mid_ms": 12390,
+     "dur_ms": 1020,
+     "p_audio": 0.3746,
+     "p_slot": 0.3558
+    },
+    {
+     "start_ms": 15100,
+     "end_ms": 15480,
+     "mid_ms": 15290,
+     "dur_ms": 380,
+     "p_audio": 0.4623,
+     "p_slot": 0.4391
+    },
+    {
+     "start_ms": 15600,
+     "end_ms": 15800,
+     "mid_ms": 15700,
+     "dur_ms": 200,
+     "p_audio": 0.4747,
+     "p_slot": 0.4509
+    },
+    {
+     "start_ms": 18920,
+     "end_ms": 19900,
+     "mid_ms": 19410,
+     "dur_ms": 980,
+     "p_audio": 0.5869,
+     "p_slot": 0.5574
+    },
+    {
+     "start_ms": 22200,
+     "end_ms": 22680,
+     "mid_ms": 22440,
+     "dur_ms": 480,
+     "p_audio": 0.6785,
+     "p_slot": 0.6444
+    },
+    {
+     "start_ms": 22820,
+     "end_ms": 23020,
+     "mid_ms": 22920,
+     "dur_ms": 200,
+     "p_audio": 0.6931,
+     "p_slot": 0.6582
+    },
+    {
+     "start_ms": 23840,
+     "end_ms": 24000,
+     "mid_ms": 23920,
+     "dur_ms": 160,
+     "p_audio": 0.7233,
+     "p_slot": 0.6869
+    },
+    {
+     "start_ms": 25700,
+     "end_ms": 26600,
+     "mid_ms": 26150,
+     "dur_ms": 900,
+     "p_audio": 0.7907,
+     "p_slot": 0.751
+    },
+    {
+     "start_ms": 27280,
+     "end_ms": 27660,
+     "mid_ms": 27470,
+     "dur_ms": 380,
+     "p_audio": 0.8306,
+     "p_slot": 0.7889
+    },
+    {
+     "start_ms": 30540,
+     "end_ms": 30980,
+     "mid_ms": 30760,
+     "dur_ms": 440,
+     "p_audio": 0.9301,
+     "p_slot": 0.8834
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "そして、頂上にたどり着いた、まさにその瞬間です。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.1393
+    },
+    {
+     "index": 1,
+     "text": "限界まで張りつめていた彼の手をすり抜け、巨岩は自らの重みに引かれてぐらりと傾き――轟音とともに斜面を跳ねながら、あっという間に遠い谷底の闇へと転がり落ちていきます。",
+     "est_start_p_slot": 0.1393,
+     "est_end_p_slot": 0.5574
+    },
+    {
+     "index": 2,
+     "text": "何時間もかけた全身の苦闘が、たった数秒で跡形もなくゼロに還る。",
+     "est_start_p_slot": 0.5574,
+     "est_end_p_slot": 0.751
+    },
+    {
+     "index": 3,
+     "text": "頂上には、ひとり取り残されたシーシュポスの荒い息と、深いせいじゃくだけが残されます。",
+     "est_start_p_slot": 0.751,
+     "est_end_p_slot": 0.9497
+    }
+   ]
+  },
+  {
+   "id": "sp6-return",
+   "scene": 6,
+   "is_scene_end": false,
+   "chars": 193,
+   "audio_ms": 35510,
+   "pad_ms": 1050,
+   "slot_ms": 36560,
+   "chars_per_sec": 5.44,
+   "pauses": [
+    {
+     "start_ms": 1220,
+     "end_ms": 1800,
+     "mid_ms": 1510,
+     "dur_ms": 580,
+     "p_audio": 0.0425,
+     "p_slot": 0.0413
+    },
+    {
+     "start_ms": 2340,
+     "end_ms": 2900,
+     "mid_ms": 2620,
+     "dur_ms": 560,
+     "p_audio": 0.0738,
+     "p_slot": 0.0717
+    },
+    {
+     "start_ms": 6380,
+     "end_ms": 7340,
+     "mid_ms": 6860,
+     "dur_ms": 960,
+     "p_audio": 0.1932,
+     "p_slot": 0.1876
+    },
+    {
+     "start_ms": 7660,
+     "end_ms": 8280,
+     "mid_ms": 7970,
+     "dur_ms": 620,
+     "p_audio": 0.2244,
+     "p_slot": 0.218
+    },
+    {
+     "start_ms": 9880,
+     "end_ms": 10420,
+     "mid_ms": 10150,
+     "dur_ms": 540,
+     "p_audio": 0.2858,
+     "p_slot": 0.2776
+    },
+    {
+     "start_ms": 11760,
+     "end_ms": 13680,
+     "mid_ms": 12720,
+     "dur_ms": 1920,
+     "p_audio": 0.3582,
+     "p_slot": 0.3479
+    },
+    {
+     "start_ms": 15900,
+     "end_ms": 16560,
+     "mid_ms": 16230,
+     "dur_ms": 660,
+     "p_audio": 0.4571,
+     "p_slot": 0.4439
+    },
+    {
+     "start_ms": 17980,
+     "end_ms": 18340,
+     "mid_ms": 18160,
+     "dur_ms": 360,
+     "p_audio": 0.5114,
+     "p_slot": 0.4967
+    },
+    {
+     "start_ms": 19520,
+     "end_ms": 20100,
+     "mid_ms": 19810,
+     "dur_ms": 580,
+     "p_audio": 0.5579,
+     "p_slot": 0.5418
+    },
+    {
+     "start_ms": 21320,
+     "end_ms": 21780,
+     "mid_ms": 21550,
+     "dur_ms": 460,
+     "p_audio": 0.6069,
+     "p_slot": 0.5894
+    },
+    {
+     "start_ms": 21900,
+     "end_ms": 22060,
+     "mid_ms": 21980,
+     "dur_ms": 160,
+     "p_audio": 0.619,
+     "p_slot": 0.6012
+    },
+    {
+     "start_ms": 23320,
+     "end_ms": 24260,
+     "mid_ms": 23790,
+     "dur_ms": 940,
+     "p_audio": 0.67,
+     "p_slot": 0.6507
+    },
+    {
+     "start_ms": 25720,
+     "end_ms": 26740,
+     "mid_ms": 26230,
+     "dur_ms": 1020,
+     "p_audio": 0.7387,
+     "p_slot": 0.7175
+    },
+    {
+     "start_ms": 27580,
+     "end_ms": 28760,
+     "mid_ms": 28170,
+     "dur_ms": 1180,
+     "p_audio": 0.7933,
+     "p_slot": 0.7705
+    },
+    {
+     "start_ms": 30960,
+     "end_ms": 31600,
+     "mid_ms": 31280,
+     "dur_ms": 640,
+     "p_audio": 0.8809,
+     "p_slot": 0.8556
+    },
+    {
+     "start_ms": 32540,
+     "end_ms": 33200,
+     "mid_ms": 32870,
+     "dur_ms": 660,
+     "p_audio": 0.9257,
+     "p_slot": 0.8991
+    },
+    {
+     "start_ms": 34680,
+     "end_ms": 35280,
+     "mid_ms": 34980,
+     "dur_ms": 600,
+     "p_audio": 0.9851,
+     "p_slot": 0.9568
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "この神話を聞くとき、誰もが「必死に岩を押し上げている苦しい姿」に目を奪われます。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.1876
+    },
+    {
+     "index": 1,
+     "text": "けれどカミュがじっと目を凝らしたのは、まったく別の場面でした。",
+     "est_start_p_slot": 0.1876,
+     "est_end_p_slot": 0.3479
+    },
+    {
+     "index": 2,
+     "text": "岩が谷底へ転がり落ちていったあと、頂上に立つシーシュポスがくるりと向きを変え、ふもとの岩へ向かって一歩ずつ山を下りていく――あの「下り坂の時間」です。",
+     "est_start_p_slot": 0.3479,
+     "est_end_p_slot": 0.7175
+    },
+    {
+     "index": 3,
+     "text": "カミュは書きます。",
+     "est_start_p_slot": 0.7175,
+     "est_end_p_slot": 0.7705
+    },
+    {
+     "index": 4,
+     "text": "「シーシュポスが私の心を捉えるのは、この帰り道、この休止のあいだである」と。",
+     "est_start_p_slot": 0.7705,
+     "est_end_p_slot": 0.9713
+    }
+   ]
+  },
+  {
+   "id": "sp6-conscience",
+   "scene": 6,
+   "is_scene_end": false,
+   "chars": 199,
+   "audio_ms": 34380,
+   "pad_ms": 1050,
+   "slot_ms": 35430,
+   "chars_per_sec": 5.79,
+   "pauses": [
+    {
+     "start_ms": 1460,
+     "end_ms": 1960,
+     "mid_ms": 1710,
+     "dur_ms": 500,
+     "p_audio": 0.0497,
+     "p_slot": 0.0483
+    },
+    {
+     "start_ms": 4780,
+     "end_ms": 5700,
+     "mid_ms": 5240,
+     "dur_ms": 920,
+     "p_audio": 0.1524,
+     "p_slot": 0.1479
+    },
+    {
+     "start_ms": 6040,
+     "end_ms": 6760,
+     "mid_ms": 6400,
+     "dur_ms": 720,
+     "p_audio": 0.1862,
+     "p_slot": 0.1806
+    },
+    {
+     "start_ms": 9180,
+     "end_ms": 9760,
+     "mid_ms": 9470,
+     "dur_ms": 580,
+     "p_audio": 0.2755,
+     "p_slot": 0.2673
+    },
+    {
+     "start_ms": 11500,
+     "end_ms": 12080,
+     "mid_ms": 11790,
+     "dur_ms": 580,
+     "p_audio": 0.3429,
+     "p_slot": 0.3328
+    },
+    {
+     "start_ms": 13580,
+     "end_ms": 13800,
+     "mid_ms": 13690,
+     "dur_ms": 220,
+     "p_audio": 0.3982,
+     "p_slot": 0.3864
+    },
+    {
+     "start_ms": 16400,
+     "end_ms": 17200,
+     "mid_ms": 16800,
+     "dur_ms": 800,
+     "p_audio": 0.4887,
+     "p_slot": 0.4742
+    },
+    {
+     "start_ms": 17660,
+     "end_ms": 17820,
+     "mid_ms": 17740,
+     "dur_ms": 160,
+     "p_audio": 0.516,
+     "p_slot": 0.5007
+    },
+    {
+     "start_ms": 18720,
+     "end_ms": 18940,
+     "mid_ms": 18830,
+     "dur_ms": 220,
+     "p_audio": 0.5477,
+     "p_slot": 0.5315
+    },
+    {
+     "start_ms": 20280,
+     "end_ms": 21300,
+     "mid_ms": 20790,
+     "dur_ms": 1020,
+     "p_audio": 0.6047,
+     "p_slot": 0.5868
+    },
+    {
+     "start_ms": 22980,
+     "end_ms": 23220,
+     "mid_ms": 23100,
+     "dur_ms": 240,
+     "p_audio": 0.6719,
+     "p_slot": 0.652
+    },
+    {
+     "start_ms": 24900,
+     "end_ms": 25240,
+     "mid_ms": 25070,
+     "dur_ms": 340,
+     "p_audio": 0.7292,
+     "p_slot": 0.7076
+    },
+    {
+     "start_ms": 26480,
+     "end_ms": 27340,
+     "mid_ms": 26910,
+     "dur_ms": 860,
+     "p_audio": 0.7827,
+     "p_slot": 0.7595
+    },
+    {
+     "start_ms": 28500,
+     "end_ms": 29180,
+     "mid_ms": 28840,
+     "dur_ms": 680,
+     "p_audio": 0.8389,
+     "p_slot": 0.814
+    },
+    {
+     "start_ms": 30840,
+     "end_ms": 31440,
+     "mid_ms": 31140,
+     "dur_ms": 600,
+     "p_audio": 0.9058,
+     "p_slot": 0.8789
+    },
+    {
+     "start_ms": 33820,
+     "end_ms": 34140,
+     "mid_ms": 33980,
+     "dur_ms": 320,
+     "p_audio": 0.9884,
+     "p_slot": 0.9591
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "岩を押している最中は、ただ目の前の重さに耐えることで精一杯です。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.1479
+    },
+    {
+     "index": 1,
+     "text": "けれど、岩から離れたこの下り坂のあいだ、張りつめていた筋肉がゆるみ、呼吸が整うにつれて、彼の頭は氷のように澄みわたっていきます。",
+     "est_start_p_slot": 0.1479,
+     "est_end_p_slot": 0.4742
+    },
+    {
+     "index": 2,
+     "text": "カミュはこの下り坂を「意識の時間」と呼びました。",
+     "est_start_p_slot": 0.4742,
+     "est_end_p_slot": 0.5868
+    },
+    {
+     "index": 3,
+     "text": "澄みわたった彼の心に、まず重くのしかかってくるのは、冷たい現実です。",
+     "est_start_p_slot": 0.5868,
+     "est_end_p_slot": 0.7595
+    },
+    {
+     "index": 4,
+     "text": "「また最初からだ。",
+     "est_start_p_slot": 0.7595,
+     "est_end_p_slot": 0.814
+    },
+    {
+     "index": 5,
+     "text": "あのふもとには岩が待っていて、この苦しみに終わりは二度と来ないのだ」と。",
+     "est_start_p_slot": 0.814,
+     "est_end_p_slot": 0.9704
+    }
+   ]
+  },
+  {
+   "id": "sp6-hope-trap",
+   "scene": 6,
+   "is_scene_end": false,
+   "chars": 334,
+   "audio_ms": 50250,
+   "pad_ms": 1050,
+   "slot_ms": 51300,
+   "chars_per_sec": 6.65,
+   "pauses": [
+    {
+     "start_ms": 1880,
+     "end_ms": 2320,
+     "mid_ms": 2100,
+     "dur_ms": 440,
+     "p_audio": 0.0418,
+     "p_slot": 0.0409
+    },
+    {
+     "start_ms": 4960,
+     "end_ms": 5920,
+     "mid_ms": 5440,
+     "dur_ms": 960,
+     "p_audio": 0.1083,
+     "p_slot": 0.106
+    },
+    {
+     "start_ms": 7240,
+     "end_ms": 8160,
+     "mid_ms": 7700,
+     "dur_ms": 920,
+     "p_audio": 0.1532,
+     "p_slot": 0.1501
+    },
+    {
+     "start_ms": 9220,
+     "end_ms": 9740,
+     "mid_ms": 9480,
+     "dur_ms": 520,
+     "p_audio": 0.1887,
+     "p_slot": 0.1848
+    },
+    {
+     "start_ms": 12200,
+     "end_ms": 12580,
+     "mid_ms": 12390,
+     "dur_ms": 380,
+     "p_audio": 0.2466,
+     "p_slot": 0.2415
+    },
+    {
+     "start_ms": 14840,
+     "end_ms": 15440,
+     "mid_ms": 15140,
+     "dur_ms": 600,
+     "p_audio": 0.3013,
+     "p_slot": 0.2951
+    },
+    {
+     "start_ms": 17500,
+     "end_ms": 18280,
+     "mid_ms": 17890,
+     "dur_ms": 780,
+     "p_audio": 0.356,
+     "p_slot": 0.3487
+    },
+    {
+     "start_ms": 19220,
+     "end_ms": 20100,
+     "mid_ms": 19660,
+     "dur_ms": 880,
+     "p_audio": 0.3912,
+     "p_slot": 0.3832
+    },
+    {
+     "start_ms": 21080,
+     "end_ms": 21580,
+     "mid_ms": 21330,
+     "dur_ms": 500,
+     "p_audio": 0.4245,
+     "p_slot": 0.4158
+    },
+    {
+     "start_ms": 23520,
+     "end_ms": 24140,
+     "mid_ms": 23830,
+     "dur_ms": 620,
+     "p_audio": 0.4742,
+     "p_slot": 0.4645
+    },
+    {
+     "start_ms": 27620,
+     "end_ms": 27920,
+     "mid_ms": 27770,
+     "dur_ms": 300,
+     "p_audio": 0.5526,
+     "p_slot": 0.5413
+    },
+    {
+     "start_ms": 30080,
+     "end_ms": 30480,
+     "mid_ms": 30280,
+     "dur_ms": 400,
+     "p_audio": 0.6026,
+     "p_slot": 0.5903
+    },
+    {
+     "start_ms": 31300,
+     "end_ms": 32200,
+     "mid_ms": 31750,
+     "dur_ms": 900,
+     "p_audio": 0.6318,
+     "p_slot": 0.6189
+    },
+    {
+     "start_ms": 33520,
+     "end_ms": 33980,
+     "mid_ms": 33750,
+     "dur_ms": 460,
+     "p_audio": 0.6716,
+     "p_slot": 0.6579
+    },
+    {
+     "start_ms": 36440,
+     "end_ms": 36820,
+     "mid_ms": 36630,
+     "dur_ms": 380,
+     "p_audio": 0.729,
+     "p_slot": 0.714
+    },
+    {
+     "start_ms": 38580,
+     "end_ms": 39040,
+     "mid_ms": 38810,
+     "dur_ms": 460,
+     "p_audio": 0.7723,
+     "p_slot": 0.7565
+    },
+    {
+     "start_ms": 41440,
+     "end_ms": 42300,
+     "mid_ms": 41870,
+     "dur_ms": 860,
+     "p_audio": 0.8332,
+     "p_slot": 0.8162
+    },
+    {
+     "start_ms": 44220,
+     "end_ms": 44680,
+     "mid_ms": 44450,
+     "dur_ms": 460,
+     "p_audio": 0.8846,
+     "p_slot": 0.8665
+    },
+    {
+     "start_ms": 45840,
+     "end_ms": 46460,
+     "mid_ms": 46150,
+     "dur_ms": 620,
+     "p_audio": 0.9184,
+     "p_slot": 0.8996
+    },
+    {
+     "start_ms": 48000,
+     "end_ms": 48300,
+     "mid_ms": 48150,
+     "dur_ms": 300,
+     "p_audio": 0.9582,
+     "p_slot": 0.9386
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "下り坂を一歩ずつ踏みしめながら、シーシュポスはその苦しみの正体を見つめます。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.106
+    },
+    {
+     "index": 1,
+     "text": "カミュはこう問いかけます。",
+     "est_start_p_slot": 0.106,
+     "est_end_p_slot": 0.1501
+    },
+    {
+     "index": 2,
+     "text": "「もし一歩ごとに『今度こそ頂上で岩が止まるかもしれない』という希望が彼を支えていたとしたら、いったいどこに彼の苦しみがあるだろう？」。",
+     "est_start_p_slot": 0.1501,
+     "est_end_p_slot": 0.2951
+    },
+    {
+     "index": 3,
+     "text": "考えてみてください。",
+     "est_start_p_slot": 0.2951,
+     "est_end_p_slot": 0.3832
+    },
+    {
+     "index": 4,
+     "text": "もしシーシュポスが、「次こそは岩が止まるかもしれない」「いつか神々が許して、この罰を終わらせてくれるかもしれない」という希望にしがみついて岩を押していたら、どうなるでしょうか。",
+     "est_start_p_slot": 0.3832,
+     "est_end_p_slot": 0.6189
+    },
+    {
+     "index": 5,
+     "text": "岩が転がり落ちるたび、彼の心は何度でも期待を裏切られ、そのたびに神々の狙いどおり、深い絶望に打ち砕かれ続けたはずです。",
+     "est_start_p_slot": 0.6189,
+     "est_end_p_slot": 0.8162
+    },
+    {
+     "index": 6,
+     "text": "自分をほんとうに傷つけていたのは、岩の重さではなく、「いつか救われるかもしれない」という淡いげんそうの方だったのです。",
+     "est_start_p_slot": 0.8162,
+     "est_end_p_slot": 0.9795
+    }
+   ]
+  },
+  {
+   "id": "sp6-scorn",
+   "scene": 6,
+   "is_scene_end": false,
+   "chars": 277,
+   "audio_ms": 44910,
+   "pad_ms": 1050,
+   "slot_ms": 45960,
+   "chars_per_sec": 6.17,
+   "pauses": [
+    {
+     "start_ms": 1140,
+     "end_ms": 1520,
+     "mid_ms": 1330,
+     "dur_ms": 380,
+     "p_audio": 0.0296,
+     "p_slot": 0.0289
+    },
+    {
+     "start_ms": 3380,
+     "end_ms": 4500,
+     "mid_ms": 3940,
+     "dur_ms": 1120,
+     "p_audio": 0.0877,
+     "p_slot": 0.0857
+    },
+    {
+     "start_ms": 5040,
+     "end_ms": 5620,
+     "mid_ms": 5330,
+     "dur_ms": 580,
+     "p_audio": 0.1187,
+     "p_slot": 0.116
+    },
+    {
+     "start_ms": 8740,
+     "end_ms": 9600,
+     "mid_ms": 9170,
+     "dur_ms": 860,
+     "p_audio": 0.2042,
+     "p_slot": 0.1995
+    },
+    {
+     "start_ms": 11240,
+     "end_ms": 11520,
+     "mid_ms": 11380,
+     "dur_ms": 280,
+     "p_audio": 0.2534,
+     "p_slot": 0.2476
+    },
+    {
+     "start_ms": 13200,
+     "end_ms": 13980,
+     "mid_ms": 13590,
+     "dur_ms": 780,
+     "p_audio": 0.3026,
+     "p_slot": 0.2957
+    },
+    {
+     "start_ms": 14720,
+     "end_ms": 14900,
+     "mid_ms": 14810,
+     "dur_ms": 180,
+     "p_audio": 0.3298,
+     "p_slot": 0.3222
+    },
+    {
+     "start_ms": 16120,
+     "end_ms": 16880,
+     "mid_ms": 16500,
+     "dur_ms": 760,
+     "p_audio": 0.3674,
+     "p_slot": 0.359
+    },
+    {
+     "start_ms": 18080,
+     "end_ms": 18840,
+     "mid_ms": 18460,
+     "dur_ms": 760,
+     "p_audio": 0.411,
+     "p_slot": 0.4017
+    },
+    {
+     "start_ms": 19320,
+     "end_ms": 19640,
+     "mid_ms": 19480,
+     "dur_ms": 320,
+     "p_audio": 0.4338,
+     "p_slot": 0.4238
+    },
+    {
+     "start_ms": 21620,
+     "end_ms": 22400,
+     "mid_ms": 22010,
+     "dur_ms": 780,
+     "p_audio": 0.4901,
+     "p_slot": 0.4789
+    },
+    {
+     "start_ms": 22840,
+     "end_ms": 23180,
+     "mid_ms": 23010,
+     "dur_ms": 340,
+     "p_audio": 0.5124,
+     "p_slot": 0.5007
+    },
+    {
+     "start_ms": 25240,
+     "end_ms": 26020,
+     "mid_ms": 25630,
+     "dur_ms": 780,
+     "p_audio": 0.5707,
+     "p_slot": 0.5577
+    },
+    {
+     "start_ms": 27340,
+     "end_ms": 28000,
+     "mid_ms": 27670,
+     "dur_ms": 660,
+     "p_audio": 0.6161,
+     "p_slot": 0.602
+    },
+    {
+     "start_ms": 30120,
+     "end_ms": 30720,
+     "mid_ms": 30420,
+     "dur_ms": 600,
+     "p_audio": 0.6774,
+     "p_slot": 0.6619
+    },
+    {
+     "start_ms": 31720,
+     "end_ms": 31900,
+     "mid_ms": 31810,
+     "dur_ms": 180,
+     "p_audio": 0.7083,
+     "p_slot": 0.6921
+    },
+    {
+     "start_ms": 34640,
+     "end_ms": 35100,
+     "mid_ms": 34870,
+     "dur_ms": 460,
+     "p_audio": 0.7764,
+     "p_slot": 0.7587
+    },
+    {
+     "start_ms": 35680,
+     "end_ms": 35860,
+     "mid_ms": 35770,
+     "dur_ms": 180,
+     "p_audio": 0.7965,
+     "p_slot": 0.7783
+    },
+    {
+     "start_ms": 38320,
+     "end_ms": 39020,
+     "mid_ms": 38670,
+     "dur_ms": 700,
+     "p_audio": 0.8611,
+     "p_slot": 0.8414
+    },
+    {
+     "start_ms": 39920,
+     "end_ms": 40640,
+     "mid_ms": 40280,
+     "dur_ms": 720,
+     "p_audio": 0.8969,
+     "p_slot": 0.8764
+    },
+    {
+     "start_ms": 42180,
+     "end_ms": 42700,
+     "mid_ms": 42440,
+     "dur_ms": 520,
+     "p_audio": 0.945,
+     "p_slot": 0.9234
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "下り坂の途中で、シーシュポスの眼差しが変わります。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.0857
+    },
+    {
+     "index": 1,
+     "text": "彼はもう、空の上にいる神々を仰いで許しを乞うこともしません。",
+     "est_start_p_slot": 0.0857,
+     "est_end_p_slot": 0.1995
+    },
+    {
+     "index": 2,
+     "text": "「次こそ止まるかもしれない」と自分に嘘をつくこともしません。",
+     "est_start_p_slot": 0.1995,
+     "est_end_p_slot": 0.2957
+    },
+    {
+     "index": 3,
+     "text": "「この岩は、次も必ず落ちる。",
+     "est_start_p_slot": 0.2957,
+     "est_end_p_slot": 0.359
+    },
+    {
+     "index": 4,
+     "text": "奇跡も救いも来ない。",
+     "est_start_p_slot": 0.359,
+     "est_end_p_slot": 0.4017
+    },
+    {
+     "index": 5,
+     "text": "これが、自分に与えられた運命のすべてだ」。",
+     "est_start_p_slot": 0.4017,
+     "est_end_p_slot": 0.4789
+    },
+    {
+     "index": 6,
+     "text": "そう一点の曇りもなく見極めた瞬間――不思議な逆転が起きます。",
+     "est_start_p_slot": 0.4789,
+     "est_end_p_slot": 0.5577
+    },
+    {
+     "index": 7,
+     "text": "絶望をごまかす希望さえ手放し、自分の運命をすみからすみまで澄んだ目で見下ろしている人間を、神々はそれ以上、どんな罰で脅すことができるでしょうか。",
+     "est_start_p_slot": 0.5577,
+     "est_end_p_slot": 0.8414
+    },
+    {
+     "index": 8,
+     "text": "カミュは書きます。",
+     "est_start_p_slot": 0.8414,
+     "est_end_p_slot": 0.8764
+    },
+    {
+     "index": 9,
+     "text": "「毅然と見下ろすことによって、乗り越えられない運命などひとつもない」と。",
+     "est_start_p_slot": 0.8764,
+     "est_end_p_slot": 0.9772
+    }
+   ]
+  },
+  {
+   "id": "sp6-own-rock",
+   "scene": 6,
+   "is_scene_end": true,
+   "chars": 242,
+   "audio_ms": 45509,
+   "pad_ms": 1750,
+   "slot_ms": 47259,
+   "chars_per_sec": 5.32,
+   "pauses": [
+    {
+     "start_ms": 520,
+     "end_ms": 1260,
+     "mid_ms": 890,
+     "dur_ms": 740,
+     "p_audio": 0.0196,
+     "p_slot": 0.0188
+    },
+    {
+     "start_ms": 1680,
+     "end_ms": 2080,
+     "mid_ms": 1880,
+     "dur_ms": 400,
+     "p_audio": 0.0413,
+     "p_slot": 0.0398
+    },
+    {
+     "start_ms": 3860,
+     "end_ms": 4260,
+     "mid_ms": 4060,
+     "dur_ms": 400,
+     "p_audio": 0.0892,
+     "p_slot": 0.0859
+    },
+    {
+     "start_ms": 6160,
+     "end_ms": 7140,
+     "mid_ms": 6650,
+     "dur_ms": 980,
+     "p_audio": 0.1461,
+     "p_slot": 0.1407
+    },
+    {
+     "start_ms": 7820,
+     "end_ms": 8380,
+     "mid_ms": 8100,
+     "dur_ms": 560,
+     "p_audio": 0.178,
+     "p_slot": 0.1714
+    },
+    {
+     "start_ms": 10560,
+     "end_ms": 11120,
+     "mid_ms": 10840,
+     "dur_ms": 560,
+     "p_audio": 0.2382,
+     "p_slot": 0.2294
+    },
+    {
+     "start_ms": 11720,
+     "end_ms": 12060,
+     "mid_ms": 11890,
+     "dur_ms": 340,
+     "p_audio": 0.2613,
+     "p_slot": 0.2516
+    },
+    {
+     "start_ms": 13500,
+     "end_ms": 14500,
+     "mid_ms": 14000,
+     "dur_ms": 1000,
+     "p_audio": 0.3076,
+     "p_slot": 0.2962
+    },
+    {
+     "start_ms": 15480,
+     "end_ms": 15940,
+     "mid_ms": 15710,
+     "dur_ms": 460,
+     "p_audio": 0.3452,
+     "p_slot": 0.3324
+    },
+    {
+     "start_ms": 18840,
+     "end_ms": 19740,
+     "mid_ms": 19290,
+     "dur_ms": 900,
+     "p_audio": 0.4239,
+     "p_slot": 0.4082
+    },
+    {
+     "start_ms": 20240,
+     "end_ms": 21000,
+     "mid_ms": 20620,
+     "dur_ms": 760,
+     "p_audio": 0.4531,
+     "p_slot": 0.4363
+    },
+    {
+     "start_ms": 22240,
+     "end_ms": 22700,
+     "mid_ms": 22470,
+     "dur_ms": 460,
+     "p_audio": 0.4937,
+     "p_slot": 0.4755
+    },
+    {
+     "start_ms": 24160,
+     "end_ms": 24860,
+     "mid_ms": 24510,
+     "dur_ms": 700,
+     "p_audio": 0.5386,
+     "p_slot": 0.5186
+    },
+    {
+     "start_ms": 26720,
+     "end_ms": 27440,
+     "mid_ms": 27080,
+     "dur_ms": 720,
+     "p_audio": 0.595,
+     "p_slot": 0.573
+    },
+    {
+     "start_ms": 30760,
+     "end_ms": 31400,
+     "mid_ms": 31080,
+     "dur_ms": 640,
+     "p_audio": 0.6829,
+     "p_slot": 0.6577
+    },
+    {
+     "start_ms": 32460,
+     "end_ms": 32960,
+     "mid_ms": 32710,
+     "dur_ms": 500,
+     "p_audio": 0.7188,
+     "p_slot": 0.6921
+    },
+    {
+     "start_ms": 34660,
+     "end_ms": 35620,
+     "mid_ms": 35140,
+     "dur_ms": 960,
+     "p_audio": 0.7722,
+     "p_slot": 0.7436
+    },
+    {
+     "start_ms": 36440,
+     "end_ms": 36980,
+     "mid_ms": 36710,
+     "dur_ms": 540,
+     "p_audio": 0.8067,
+     "p_slot": 0.7768
+    },
+    {
+     "start_ms": 38400,
+     "end_ms": 39280,
+     "mid_ms": 38840,
+     "dur_ms": 880,
+     "p_audio": 0.8535,
+     "p_slot": 0.8219
+    },
+    {
+     "start_ms": 40220,
+     "end_ms": 40540,
+     "mid_ms": 40380,
+     "dur_ms": 320,
+     "p_audio": 0.8873,
+     "p_slot": 0.8544
+    },
+    {
+     "start_ms": 41760,
+     "end_ms": 42720,
+     "mid_ms": 42240,
+     "dur_ms": 960,
+     "p_audio": 0.9282,
+     "p_slot": 0.8938
+    },
+    {
+     "start_ms": 43460,
+     "end_ms": 43920,
+     "mid_ms": 43690,
+     "dur_ms": 460,
+     "p_audio": 0.96,
+     "p_slot": 0.9245
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "重く、しかし乱れのない確かな足取りで、シーシュポスはふもとへ降り立ちます。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.1407
+    },
+    {
+     "index": 1,
+     "text": "目の前には、さきほど転がり落ちた巨大な岩が、冷たく静かに横たわっています。",
+     "est_start_p_slot": 0.1407,
+     "est_end_p_slot": 0.2962
+    },
+    {
+     "index": 2,
+     "text": "神々はそれを、「無理やり押させるための罰」としてそこに置きました。",
+     "est_start_p_slot": 0.2962,
+     "est_end_p_slot": 0.4082
+    },
+    {
+     "index": 3,
+     "text": "けれど今、誰に急かされるでも、誰に命じられるでもなく、自ら一歩前へ進み出て、そのざらついた岩肌に自分の両手を重ねるのは――他の誰でもない、シーシュポス自身の意思です。",
+     "est_start_p_slot": 0.4082,
+     "est_end_p_slot": 0.7436
+    },
+    {
+     "index": 4,
+     "text": "その瞬間、カミュの言葉が響きます。",
+     "est_start_p_slot": 0.7436,
+     "est_end_p_slot": 0.8219
+    },
+    {
+     "index": 5,
+     "text": "「彼の運命は、彼自身のものとなる。",
+     "est_start_p_slot": 0.8219,
+     "est_end_p_slot": 0.8938
+    },
+    {
+     "index": 6,
+     "text": "彼の岩は、彼自身のものとなるのだ」。",
+     "est_start_p_slot": 0.8938,
+     "est_end_p_slot": 0.963
+    }
+   ]
+  },
+  {
+   "id": "sp7-grains",
+   "scene": 7,
+   "is_scene_end": false,
+   "chars": 202,
+   "audio_ms": 34760,
+   "pad_ms": 1050,
+   "slot_ms": 35810,
+   "chars_per_sec": 5.81,
+   "pauses": [
+    {
+     "start_ms": 2620,
+     "end_ms": 3360,
+     "mid_ms": 2990,
+     "dur_ms": 740,
+     "p_audio": 0.086,
+     "p_slot": 0.0835
+    },
+    {
+     "start_ms": 5900,
+     "end_ms": 6680,
+     "mid_ms": 6290,
+     "dur_ms": 780,
+     "p_audio": 0.181,
+     "p_slot": 0.1756
+    },
+    {
+     "start_ms": 8960,
+     "end_ms": 9800,
+     "mid_ms": 9380,
+     "dur_ms": 840,
+     "p_audio": 0.2699,
+     "p_slot": 0.2619
+    },
+    {
+     "start_ms": 11580,
+     "end_ms": 12340,
+     "mid_ms": 11960,
+     "dur_ms": 760,
+     "p_audio": 0.3441,
+     "p_slot": 0.334
+    },
+    {
+     "start_ms": 15460,
+     "end_ms": 16160,
+     "mid_ms": 15810,
+     "dur_ms": 700,
+     "p_audio": 0.4548,
+     "p_slot": 0.4415
+    },
+    {
+     "start_ms": 18340,
+     "end_ms": 19060,
+     "mid_ms": 18700,
+     "dur_ms": 720,
+     "p_audio": 0.538,
+     "p_slot": 0.5222
+    },
+    {
+     "start_ms": 21360,
+     "end_ms": 21940,
+     "mid_ms": 21650,
+     "dur_ms": 580,
+     "p_audio": 0.6228,
+     "p_slot": 0.6046
+    },
+    {
+     "start_ms": 22340,
+     "end_ms": 23020,
+     "mid_ms": 22680,
+     "dur_ms": 680,
+     "p_audio": 0.6525,
+     "p_slot": 0.6333
+    },
+    {
+     "start_ms": 25100,
+     "end_ms": 25780,
+     "mid_ms": 25440,
+     "dur_ms": 680,
+     "p_audio": 0.7319,
+     "p_slot": 0.7104
+    },
+    {
+     "start_ms": 27500,
+     "end_ms": 28200,
+     "mid_ms": 27850,
+     "dur_ms": 700,
+     "p_audio": 0.8012,
+     "p_slot": 0.7777
+    },
+    {
+     "start_ms": 30520,
+     "end_ms": 31280,
+     "mid_ms": 30900,
+     "dur_ms": 760,
+     "p_audio": 0.889,
+     "p_slot": 0.8629
+    },
+    {
+     "start_ms": 32180,
+     "end_ms": 32760,
+     "mid_ms": 32470,
+     "dur_ms": 580,
+     "p_audio": 0.9341,
+     "p_slot": 0.9067
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "神々の支配が消え去った静かな山で、シーシュポスは再び斜面へと向き直ります。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.1756
+    },
+    {
+     "index": 1,
+     "text": "カミュは最後の情景を、こう描いています。",
+     "est_start_p_slot": 0.1756,
+     "est_end_p_slot": 0.2619
+    },
+    {
+     "index": 2,
+     "text": "「この岩のひとつひとつの粒、夜に満ちたこの山の鉱物のひとつひとつのきらめきが、それだけでひとつの世界を形づくる」。",
+     "est_start_p_slot": 0.2619,
+     "est_end_p_slot": 0.5222
+    },
+    {
+     "index": 3,
+     "text": "約束されたゴールはどこにもありません。",
+     "est_start_p_slot": 0.5222,
+     "est_end_p_slot": 0.6046
+    },
+    {
+     "index": 4,
+     "text": "けれど、頬に触れる石の確かな冷たさも、夜の山の深い静けさも、大地を踏みしめる自分の足の力も、いまこの瞬間、驚くほど鮮やかにそこにあります。",
+     "est_start_p_slot": 0.6046,
+     "est_end_p_slot": 0.9707
+    }
+   ]
+  },
+  {
+   "id": "sp7-close",
+   "scene": 7,
+   "is_scene_end": true,
+   "chars": 196,
+   "audio_ms": 33580,
+   "pad_ms": 1750,
+   "slot_ms": 35330,
+   "chars_per_sec": 5.84,
+   "pauses": [
+    {
+     "start_ms": 900,
+     "end_ms": 1380,
+     "mid_ms": 1140,
+     "dur_ms": 480,
+     "p_audio": 0.0339,
+     "p_slot": 0.0323
+    },
+    {
+     "start_ms": 2420,
+     "end_ms": 3020,
+     "mid_ms": 2720,
+     "dur_ms": 600,
+     "p_audio": 0.081,
+     "p_slot": 0.077
+    },
+    {
+     "start_ms": 4820,
+     "end_ms": 6100,
+     "mid_ms": 5460,
+     "dur_ms": 1280,
+     "p_audio": 0.1626,
+     "p_slot": 0.1545
+    },
+    {
+     "start_ms": 8440,
+     "end_ms": 8960,
+     "mid_ms": 8700,
+     "dur_ms": 520,
+     "p_audio": 0.2591,
+     "p_slot": 0.2462
+    },
+    {
+     "start_ms": 11340,
+     "end_ms": 12220,
+     "mid_ms": 11780,
+     "dur_ms": 880,
+     "p_audio": 0.3508,
+     "p_slot": 0.3334
+    },
+    {
+     "start_ms": 12820,
+     "end_ms": 13260,
+     "mid_ms": 13040,
+     "dur_ms": 440,
+     "p_audio": 0.3883,
+     "p_slot": 0.3691
+    },
+    {
+     "start_ms": 14060,
+     "end_ms": 14220,
+     "mid_ms": 14140,
+     "dur_ms": 160,
+     "p_audio": 0.4211,
+     "p_slot": 0.4002
+    },
+    {
+     "start_ms": 16640,
+     "end_ms": 18000,
+     "mid_ms": 17320,
+     "dur_ms": 1360,
+     "p_audio": 0.5158,
+     "p_slot": 0.4902
+    },
+    {
+     "start_ms": 18400,
+     "end_ms": 18960,
+     "mid_ms": 18680,
+     "dur_ms": 560,
+     "p_audio": 0.5563,
+     "p_slot": 0.5287
+    },
+    {
+     "start_ms": 20760,
+     "end_ms": 21240,
+     "mid_ms": 21000,
+     "dur_ms": 480,
+     "p_audio": 0.6254,
+     "p_slot": 0.5944
+    },
+    {
+     "start_ms": 22740,
+     "end_ms": 23700,
+     "mid_ms": 23220,
+     "dur_ms": 960,
+     "p_audio": 0.6915,
+     "p_slot": 0.6572
+    },
+    {
+     "start_ms": 26080,
+     "end_ms": 26800,
+     "mid_ms": 26440,
+     "dur_ms": 720,
+     "p_audio": 0.7874,
+     "p_slot": 0.7484
+    },
+    {
+     "start_ms": 27860,
+     "end_ms": 28200,
+     "mid_ms": 28030,
+     "dur_ms": 340,
+     "p_audio": 0.8347,
+     "p_slot": 0.7934
+    },
+    {
+     "start_ms": 29300,
+     "end_ms": 29720,
+     "mid_ms": 29510,
+     "dur_ms": 420,
+     "p_audio": 0.8788,
+     "p_slot": 0.8353
+    },
+    {
+     "start_ms": 31120,
+     "end_ms": 31540,
+     "mid_ms": 31330,
+     "dur_ms": 420,
+     "p_audio": 0.933,
+     "p_slot": 0.8868
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "そしてカミュは、この本の最後を、たったふたつの文で締めくくりました。",
+     "est_start_p_slot": 0.0,
+     "est_end_p_slot": 0.1545
+    },
+    {
+     "index": 1,
+     "text": "「頂上へと向かう闘いそのものだけで、人間の心を満たすには十分である。",
+     "est_start_p_slot": 0.1545,
+     "est_end_p_slot": 0.3334
+    },
+    {
+     "index": 2,
+     "text": "私たちは、シーシュポスを幸福なのだと想像しなければならない」。",
+     "est_start_p_slot": 0.3334,
+     "est_end_p_slot": 0.4902
+    },
+    {
+     "index": 3,
+     "text": "……カミュは、「シーシュポスは幸福だった」と物語を閉じてはいません。",
+     "est_start_p_slot": 0.4902,
+     "est_end_p_slot": 0.6572
+    },
+    {
+     "index": 4,
+     "text": "「幸福なのだと想像しなければならない」――そう書き残して、最後の想像を、いまこの山を見つめている私たち自身の手に委ねたのです。",
+     "est_start_p_slot": 0.6572,
+     "est_end_p_slot": 0.9505
+    }
+   ]
+  }
+ ]
+}

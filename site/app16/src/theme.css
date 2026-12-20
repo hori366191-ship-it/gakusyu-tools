@@ -26,3 +26,24 @@
   --fs-bg: #080F1E;
   --stage-bg: #0B1325;
 }
+
+/* app16: カードが 1〜3 枚のときは縦に間延びさせず、中央に 1〜3 列で収める（分野フィルタ 1〜2 枚時も崩れない） */
+@media (min-width: 680px) {
+  body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(4))) {
+    flex: 0 0 auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    align-content: center;
+    justify-content: center;
+    max-width: min(980px, 100%);
+    margin: auto;
+  }
+  body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(3))) {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    max-width: min(680px, 100%);
+  }
+  body.is-unit-select .unit-cards:not(:has(> .unit-card:nth-child(4))) .unit-card {
+    height: auto;
+    min-height: clamp(150px, 22vh, 210px);
+  }
+}

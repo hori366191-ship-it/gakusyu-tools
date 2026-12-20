@@ -1,0 +1,7315 @@
+{
+ "episode": "03-sisyphus",
+ "source_script": "docs/app16-scripts/03-シーシュポスの神話.md",
+ "generator": "scripts/app16/measure-timings.py",
+ "model": "gemini-3.5-flash-lite",
+ "voice": "ja-jp-storyteller-4",
+ "voice_scale": 1.0,
+ "measurement": {
+  "method": "Gemini audio understanding timestamps + detected silence-pause calibration",
+  "gemini_model": "gemini-3.5-flash-lite",
+  "prompt_version": "v1",
+  "pause_window_ms": 20,
+  "pause_threshold_dbfs": -38.0,
+  "pause_min_ms": 160,
+  "pause_edge_margin_ms": 20,
+  "keyword_method": "measured pause span + mora-weighted model blended with Gemini (pauses snapped)"
+ },
+ "generated_at": "2026-12-20T14:49:22Z",
+ "total": {
+  "steps": 25,
+  "sentences": 132,
+  "keywords": 171
+ },
+ "steps": [
+  {
+   "id": "sp1-rhythm",
+   "scene": 1,
+   "is_scene_end": false,
+   "audio_ms": 28568,
+   "pad_ms": 1050,
+   "slot_ms": 29618,
+   "chars": 144,
+   "boundary_mid_ms": [
+    0,
+    1260,
+    4410,
+    10740,
+    14910,
+    21480,
+    28568
+   ],
+   "boundary_pause_indices": [
+    0,
+    2,
+    6,
+    8,
+    14
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 0,
+     "pause_start_ms": 1000,
+     "pause_end_ms": 1520,
+     "pause_mid_ms": 1260,
+     "pause_dur_ms": 520,
+     "gemini_boundary_ms": 1093
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 2,
+     "pause_start_ms": 4060,
+     "pause_end_ms": 4760,
+     "pause_mid_ms": 4410,
+     "pause_dur_ms": 700,
+     "gemini_boundary_ms": 4300
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 6,
+     "pause_start_ms": 10280,
+     "pause_end_ms": 11200,
+     "pause_mid_ms": 10740,
+     "pause_dur_ms": 920,
+     "gemini_boundary_ms": 10716
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 8,
+     "pause_start_ms": 14480,
+     "pause_end_ms": 15340,
+     "pause_mid_ms": 14910,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 14847
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 14,
+     "pause_start_ms": 20920,
+     "pause_end_ms": 22040,
+     "pause_mid_ms": 21480,
+     "pause_dur_ms": 1120,
+     "gemini_boundary_ms": 21237
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "朝、目が覚める。",
+     "start_ms": 0,
+     "end_ms": 1000,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.0338,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 1260,
+     "chars_per_sec_boundary": 6.35,
+     "chars_per_sec_speech": 8.0,
+     "keywords": [
+      {
+       "text": "朝、目が覚める",
+       "sentence_index": 0,
+       "char_offset": 0,
+       "start_ms": 0,
+       "start_p_slot": 0.0,
+       "gemini_start_ms": 0,
+       "mora_est_start_ms": 0,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "支度をして、電車や自転車に乗る。",
+     "start_ms": 1520,
+     "end_ms": 4060,
+     "start_p_slot": 0.0513,
+     "end_p_slot": 0.1371,
+     "boundary_start_mid_ms": 1260,
+     "boundary_end_mid_ms": 4410,
+     "chars_per_sec_boundary": 5.08,
+     "chars_per_sec_speech": 6.3,
+     "keywords": [
+      {
+       "text": "支度をして",
+       "sentence_index": 1,
+       "char_offset": 0,
+       "start_ms": 1520,
+       "start_p_slot": 0.0513,
+       "gemini_start_ms": 1147,
+       "mora_est_start_ms": 1520,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "学校や職場へ行き、決まった時間を過ごし、食事をして、また帰ってくる。",
+     "start_ms": 4760,
+     "end_ms": 10280,
+     "start_p_slot": 0.1607,
+     "end_p_slot": 0.3471,
+     "boundary_start_mid_ms": 4410,
+     "boundary_end_mid_ms": 10740,
+     "chars_per_sec_boundary": 5.37,
+     "chars_per_sec_speech": 6.16,
+     "keywords": [
+      {
+       "text": "学校や職場へ行き",
+       "sentence_index": 2,
+       "char_offset": 0,
+       "start_ms": 4760,
+       "start_p_slot": 0.1607,
+       "gemini_start_ms": 4440,
+       "mora_est_start_ms": 4760,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "食事をして",
+       "sentence_index": 2,
+       "char_offset": 20,
+       "start_ms": 8178,
+       "start_p_slot": 0.2761,
+       "gemini_start_ms": 8002,
+       "mora_est_start_ms": 8353,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "夜になれば眠りにつき、翌朝また目が覚める。",
+     "start_ms": 11200,
+     "end_ms": 14480,
+     "start_p_slot": 0.3781,
+     "end_p_slot": 0.4889,
+     "boundary_start_mid_ms": 10740,
+     "boundary_end_mid_ms": 14910,
+     "chars_per_sec_boundary": 5.04,
+     "chars_per_sec_speech": 6.4,
+     "keywords": [
+      {
+       "text": "夜になれば眠りにつき",
+       "sentence_index": 3,
+       "char_offset": 0,
+       "start_ms": 11200,
+       "start_p_slot": 0.3781,
+       "gemini_start_ms": 11085,
+       "mora_est_start_ms": 11200,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "月曜、火曜、水曜、木曜、金曜、土曜……。",
+     "start_ms": 15340,
+     "end_ms": 20920,
+     "start_p_slot": 0.5179,
+     "end_p_slot": 0.7063,
+     "boundary_start_mid_ms": 14910,
+     "boundary_end_mid_ms": 21480,
+     "chars_per_sec_boundary": 3.04,
+     "chars_per_sec_speech": 3.58,
+     "keywords": [
+      {
+       "text": "月曜",
+       "sentence_index": 4,
+       "char_offset": 0,
+       "start_ms": 15340,
+       "start_p_slot": 0.5179,
+       "gemini_start_ms": 15306,
+       "mora_est_start_ms": 15340,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "土曜",
+       "sentence_index": 4,
+       "char_offset": 15,
+       "start_ms": 19953,
+       "start_p_slot": 0.6737,
+       "gemini_start_ms": 20125,
+       "mora_est_start_ms": 19781,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 5,
+     "text": "たいていの日、私たちはこの決まったリズムの上を、ほとんど迷うことなく滑らかに歩いています。",
+     "start_ms": 22040,
+     "end_ms": 28568,
+     "start_p_slot": 0.7441,
+     "end_p_slot": 0.9645,
+     "boundary_start_mid_ms": 21480,
+     "boundary_end_mid_ms": 28568,
+     "chars_per_sec_boundary": 6.35,
+     "chars_per_sec_speech": 6.89,
+     "keywords": [
+      {
+       "text": "決まったリズム",
+       "sentence_index": 5,
+       "char_offset": 13,
+       "start_ms": 24076,
+       "start_p_slot": 0.8129,
+       "gemini_start_ms": 24026,
+       "mora_est_start_ms": 24126,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "朝、目が覚める",
+     "sentence_index": 0,
+     "char_offset": 0,
+     "start_ms": 0,
+     "start_p_slot": 0.0,
+     "gemini_start_ms": 0,
+     "mora_est_start_ms": 0,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "支度をして",
+     "sentence_index": 1,
+     "char_offset": 0,
+     "start_ms": 1520,
+     "start_p_slot": 0.0513,
+     "gemini_start_ms": 1147,
+     "mora_est_start_ms": 1520,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "学校や職場へ行き",
+     "sentence_index": 2,
+     "char_offset": 0,
+     "start_ms": 4760,
+     "start_p_slot": 0.1607,
+     "gemini_start_ms": 4440,
+     "mora_est_start_ms": 4760,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "食事をして",
+     "sentence_index": 2,
+     "char_offset": 20,
+     "start_ms": 8178,
+     "start_p_slot": 0.2761,
+     "gemini_start_ms": 8002,
+     "mora_est_start_ms": 8353,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "夜になれば眠りにつき",
+     "sentence_index": 3,
+     "char_offset": 0,
+     "start_ms": 11200,
+     "start_p_slot": 0.3781,
+     "gemini_start_ms": 11085,
+     "mora_est_start_ms": 11200,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "月曜",
+     "sentence_index": 4,
+     "char_offset": 0,
+     "start_ms": 15340,
+     "start_p_slot": 0.5179,
+     "gemini_start_ms": 15306,
+     "mora_est_start_ms": 15340,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "土曜",
+     "sentence_index": 4,
+     "char_offset": 15,
+     "start_ms": 19953,
+     "start_p_slot": 0.6737,
+     "gemini_start_ms": 20125,
+     "mora_est_start_ms": 19781,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "決まったリズム",
+     "sentence_index": 5,
+     "char_offset": 13,
+     "start_ms": 24076,
+     "start_p_slot": 0.8129,
+     "gemini_start_ms": 24026,
+     "mora_est_start_ms": 24126,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp1-collapse",
+   "scene": 1,
+   "is_scene_end": false,
+   "audio_ms": 23882,
+   "pad_ms": 1050,
+   "slot_ms": 24932,
+   "chars": 153,
+   "boundary_mid_ms": [
+    0,
+    5910,
+    6800,
+    10680,
+    19970,
+    23882
+   ],
+   "boundary_pause_indices": [
+    2,
+    3,
+    4,
+    6
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 5480,
+     "pause_end_ms": 6340,
+     "pause_mid_ms": 5910,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 5496
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 3,
+     "pause_start_ms": 6540,
+     "pause_end_ms": 7060,
+     "pause_mid_ms": 6800,
+     "pause_dur_ms": 520,
+     "gemini_boundary_ms": 6952
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 4,
+     "pause_start_ms": 10020,
+     "pause_end_ms": 11340,
+     "pause_mid_ms": 10680,
+     "pause_dur_ms": 1320,
+     "gemini_boundary_ms": 10531
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 6,
+     "pause_start_ms": 19320,
+     "pause_end_ms": 20620,
+     "pause_mid_ms": 19970,
+     "pause_dur_ms": 1300,
+     "gemini_boundary_ms": 19963
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ところが、ある日ふと、何の前触れもなく足が止まる瞬間が訪れます。",
+     "start_ms": 0,
+     "end_ms": 5480,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.2198,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 5910,
+     "chars_per_sec_boundary": 5.41,
+     "chars_per_sec_speech": 5.84,
+     "keywords": [
+      {
+       "text": "足が止まる瞬間",
+       "sentence_index": 0,
+       "char_offset": 19,
+       "start_ms": 3408,
+       "start_p_slot": 0.1367,
+       "gemini_start_ms": null,
+       "mora_est_start_ms": 3408,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "「……あれ。",
+     "start_ms": 6340,
+     "end_ms": 6540,
+     "start_p_slot": 0.2543,
+     "end_p_slot": 0.2623,
+     "boundary_start_mid_ms": 5910,
+     "boundary_end_mid_ms": 6800,
+     "chars_per_sec_boundary": 6.74,
+     "chars_per_sec_speech": 30.0,
+     "keywords": []
+    },
+    {
+     "index": 2,
+     "text": "自分はいったい、何のためにこれを繰り返しているんだろう？」。",
+     "start_ms": 7060,
+     "end_ms": 10020,
+     "start_p_slot": 0.2832,
+     "end_p_slot": 0.4019,
+     "boundary_start_mid_ms": 6800,
+     "boundary_end_mid_ms": 10680,
+     "chars_per_sec_boundary": 7.73,
+     "chars_per_sec_speech": 10.14,
+     "keywords": [
+      {
+       "text": "何のためにこれを繰り返しているんだろう",
+       "sentence_index": 2,
+       "char_offset": 8,
+       "start_ms": 7924,
+       "start_p_slot": 0.3178,
+       "gemini_start_ms": null,
+       "mora_est_start_ms": 7924,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "昨日まであんなに当たり前だった教室の風景や街並みが、急に薄っぺらな芝居の書き割りのように、よそよそしく見えてくる。",
+     "start_ms": 11340,
+     "end_ms": 19320,
+     "start_p_slot": 0.4548,
+     "end_p_slot": 0.7749,
+     "boundary_start_mid_ms": 10680,
+     "boundary_end_mid_ms": 19970,
+     "chars_per_sec_boundary": 6.14,
+     "chars_per_sec_speech": 7.14,
+     "keywords": [
+      {
+       "text": "教室の風景や街並み",
+       "sentence_index": 3,
+       "char_offset": 15,
+       "start_ms": 13336,
+       "start_p_slot": 0.5349,
+       "gemini_start_ms": null,
+       "mora_est_start_ms": 13336,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "芝居の書き割り",
+       "sentence_index": 3,
+       "char_offset": 33,
+       "start_ms": 16321,
+       "start_p_slot": 0.6546,
+       "gemini_start_ms": null,
+       "mora_est_start_ms": 16321,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "よそよそしく見えてくる",
+       "sentence_index": 3,
+       "char_offset": 45,
+       "start_ms": 18021,
+       "start_p_slot": 0.7228,
+       "gemini_start_ms": null,
+       "mora_est_start_ms": 18021,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "……そんな不思議な感覚に襲われたことは、ないでしょうか。",
+     "start_ms": 20620,
+     "end_ms": 23882,
+     "start_p_slot": 0.827,
+     "end_p_slot": 0.9579,
+     "boundary_start_mid_ms": 19970,
+     "boundary_end_mid_ms": 23882,
+     "chars_per_sec_boundary": 7.16,
+     "chars_per_sec_speech": 8.58,
+     "keywords": [
+      {
+       "text": "不思議な感覚",
+       "sentence_index": 4,
+       "char_offset": 5,
+       "start_ms": 21114,
+       "start_p_slot": 0.8469,
+       "gemini_start_ms": null,
+       "mora_est_start_ms": 21114,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "足が止まる瞬間",
+     "sentence_index": 0,
+     "char_offset": 19,
+     "start_ms": 3408,
+     "start_p_slot": 0.1367,
+     "gemini_start_ms": null,
+     "mora_est_start_ms": 3408,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "何のためにこれを繰り返しているんだろう",
+     "sentence_index": 2,
+     "char_offset": 8,
+     "start_ms": 7924,
+     "start_p_slot": 0.3178,
+     "gemini_start_ms": null,
+     "mora_est_start_ms": 7924,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "教室の風景や街並み",
+     "sentence_index": 3,
+     "char_offset": 15,
+     "start_ms": 13336,
+     "start_p_slot": 0.5349,
+     "gemini_start_ms": null,
+     "mora_est_start_ms": 13336,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "芝居の書き割り",
+     "sentence_index": 3,
+     "char_offset": 33,
+     "start_ms": 16321,
+     "start_p_slot": 0.6546,
+     "gemini_start_ms": null,
+     "mora_est_start_ms": 16321,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "よそよそしく見えてくる",
+     "sentence_index": 3,
+     "char_offset": 45,
+     "start_ms": 18021,
+     "start_p_slot": 0.7228,
+     "gemini_start_ms": null,
+     "mora_est_start_ms": 18021,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "不思議な感覚",
+     "sentence_index": 4,
+     "char_offset": 5,
+     "start_ms": 21114,
+     "start_p_slot": 0.8469,
+     "gemini_start_ms": null,
+     "mora_est_start_ms": 21114,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "sp1-camus",
+   "scene": 1,
+   "is_scene_end": false,
+   "audio_ms": 27350,
+   "pad_ms": 1050,
+   "slot_ms": 28400,
+   "chars": 175,
+   "boundary_mid_ms": [
+    0,
+    9330,
+    11490,
+    17730,
+    24750,
+    27350
+   ],
+   "boundary_pause_indices": [
+    2,
+    4,
+    8,
+    11
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 8780,
+     "pause_end_ms": 9880,
+     "pause_mid_ms": 9330,
+     "pause_dur_ms": 1100,
+     "gemini_boundary_ms": 9370
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 4,
+     "pause_start_ms": 11320,
+     "pause_end_ms": 11660,
+     "pause_mid_ms": 11490,
+     "pause_dur_ms": 340,
+     "gemini_boundary_ms": 11795
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 8,
+     "pause_start_ms": 17440,
+     "pause_end_ms": 18020,
+     "pause_mid_ms": 17730,
+     "pause_dur_ms": 580,
+     "gemini_boundary_ms": 17453
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 11,
+     "pause_start_ms": 24520,
+     "pause_end_ms": 24980,
+     "pause_mid_ms": 24750,
+     "pause_dur_ms": 460,
+     "gemini_boundary_ms": 24259
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "二十世紀フランスの哲学者であり作家のアルベール・カミュは、まさにこの瞬間を「舞台装置が崩れ落ちることがある」と書き留めました。",
+     "start_ms": 0,
+     "end_ms": 8780,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.3092,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 9330,
+     "chars_per_sec_boundary": 6.75,
+     "chars_per_sec_speech": 7.18,
+     "keywords": [
+      {
+       "text": "アルベール・カミュ",
+       "sentence_index": 0,
+       "char_offset": 18,
+       "start_ms": 2489,
+       "start_p_slot": 0.0876,
+       "gemini_start_ms": 2265,
+       "mora_est_start_ms": 2713,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "舞台装置が崩れ落ちることがある",
+       "sentence_index": 0,
+       "char_offset": 38,
+       "start_ms": 5158,
+       "start_p_slot": 0.1816,
+       "gemini_start_ms": 5937,
+       "mora_est_start_ms": 5158,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "「ある日ふと『なぜ？』",
+     "start_ms": 9880,
+     "end_ms": 11320,
+     "start_p_slot": 0.3479,
+     "end_p_slot": 0.3986,
+     "boundary_start_mid_ms": 9330,
+     "boundary_end_mid_ms": 11490,
+     "chars_per_sec_boundary": 5.09,
+     "chars_per_sec_speech": 7.64,
+     "keywords": [
+      {
+       "text": "ある日ふと『なぜ？』",
+       "sentence_index": 1,
+       "char_offset": 1,
+       "start_ms": 10120,
+       "start_p_slot": 0.3563,
+       "gemini_start_ms": 10348,
+       "mora_est_start_ms": 9891,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "という問いが立ち上がり、驚きを帯びたこの疲れのなかで、すべてが始まるのだ」と。",
+     "start_ms": 11660,
+     "end_ms": 17440,
+     "start_p_slot": 0.4106,
+     "end_p_slot": 0.6141,
+     "boundary_start_mid_ms": 11490,
+     "boundary_end_mid_ms": 17730,
+     "chars_per_sec_boundary": 6.25,
+     "chars_per_sec_speech": 6.75,
+     "keywords": [
+      {
+       "text": "驚きを帯びたこの疲れ",
+       "sentence_index": 2,
+       "char_offset": 12,
+       "start_ms": 13734,
+       "start_p_slot": 0.4836,
+       "gemini_start_ms": 13062,
+       "mora_est_start_ms": 13734,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "一九四二年、戦火のヨーロッパで彼があらわした一冊の哲学エッセイ『シーシュポスの神話』は、この小さな「なぜ？」",
+     "start_ms": 18020,
+     "end_ms": 24520,
+     "start_p_slot": 0.6345,
+     "end_p_slot": 0.8634,
+     "boundary_start_mid_ms": 17730,
+     "boundary_end_mid_ms": 24750,
+     "chars_per_sec_boundary": 7.69,
+     "chars_per_sec_speech": 8.31,
+     "keywords": [
+      {
+       "text": "一九四二年",
+       "sentence_index": 3,
+       "char_offset": 0,
+       "start_ms": 18076,
+       "start_p_slot": 0.6365,
+       "gemini_start_ms": 18132,
+       "mora_est_start_ms": 18020,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "『シーシュポスの神話』",
+       "sentence_index": 3,
+       "char_offset": 32,
+       "start_ms": 22290,
+       "start_p_slot": 0.7848,
+       "gemini_start_ms": 23281,
+       "mora_est_start_ms": 22290,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "小さな「なぜ？」",
+       "sentence_index": 3,
+       "char_offset": 46,
+       "start_ms": 23941,
+       "start_p_slot": 0.843,
+       "gemini_start_ms": 25376,
+       "mora_est_start_ms": 23941,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "から出発します。",
+     "start_ms": 24980,
+     "end_ms": 27350,
+     "start_p_slot": 0.8796,
+     "end_p_slot": 0.963,
+     "boundary_start_mid_ms": 24750,
+     "boundary_end_mid_ms": 27350,
+     "chars_per_sec_boundary": 3.08,
+     "chars_per_sec_speech": 3.38,
+     "keywords": []
+    }
+   ],
+   "keywords": [
+    {
+     "text": "アルベール・カミュ",
+     "sentence_index": 0,
+     "char_offset": 18,
+     "start_ms": 2489,
+     "start_p_slot": 0.0876,
+     "gemini_start_ms": 2265,
+     "mora_est_start_ms": 2713,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "舞台装置が崩れ落ちることがある",
+     "sentence_index": 0,
+     "char_offset": 38,
+     "start_ms": 5158,
+     "start_p_slot": 0.1816,
+     "gemini_start_ms": 5937,
+     "mora_est_start_ms": 5158,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ある日ふと『なぜ？』",
+     "sentence_index": 1,
+     "char_offset": 1,
+     "start_ms": 10120,
+     "start_p_slot": 0.3563,
+     "gemini_start_ms": 10348,
+     "mora_est_start_ms": 9891,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "驚きを帯びたこの疲れ",
+     "sentence_index": 2,
+     "char_offset": 12,
+     "start_ms": 13734,
+     "start_p_slot": 0.4836,
+     "gemini_start_ms": 13062,
+     "mora_est_start_ms": 13734,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "一九四二年",
+     "sentence_index": 3,
+     "char_offset": 0,
+     "start_ms": 18076,
+     "start_p_slot": 0.6365,
+     "gemini_start_ms": 18132,
+     "mora_est_start_ms": 18020,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "『シーシュポスの神話』",
+     "sentence_index": 3,
+     "char_offset": 32,
+     "start_ms": 22290,
+     "start_p_slot": 0.7848,
+     "gemini_start_ms": 23281,
+     "mora_est_start_ms": 22290,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "小さな「なぜ？」",
+     "sentence_index": 3,
+     "char_offset": 46,
+     "start_ms": 23941,
+     "start_p_slot": 0.843,
+     "gemini_start_ms": 25376,
+     "mora_est_start_ms": 23941,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp1-question",
+   "scene": 1,
+   "is_scene_end": true,
+   "audio_ms": 35765,
+   "pad_ms": 1750,
+   "slot_ms": 37515,
+   "chars": 219,
+   "boundary_mid_ms": [
+    0,
+    9560,
+    15720,
+    19290,
+    25050,
+    35220,
+    35765
+   ],
+   "boundary_pause_indices": [
+    4,
+    8,
+    10,
+    13,
+    17
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 4,
+     "pause_start_ms": 9180,
+     "pause_end_ms": 9940,
+     "pause_mid_ms": 9560,
+     "pause_dur_ms": 760,
+     "gemini_boundary_ms": 9834
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 8,
+     "pause_start_ms": 15440,
+     "pause_end_ms": 16000,
+     "pause_mid_ms": 15720,
+     "pause_dur_ms": 560,
+     "gemini_boundary_ms": 15708
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 10,
+     "pause_start_ms": 18880,
+     "pause_end_ms": 19700,
+     "pause_mid_ms": 19290,
+     "pause_dur_ms": 820,
+     "gemini_boundary_ms": 19101
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 13,
+     "pause_start_ms": 24640,
+     "pause_end_ms": 25460,
+     "pause_mid_ms": 25050,
+     "pause_dur_ms": 820,
+     "gemini_boundary_ms": 24860
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 17,
+     "pause_start_ms": 34900,
+     "pause_end_ms": 35540,
+     "pause_mid_ms": 35220,
+     "pause_dur_ms": 640,
+     "gemini_boundary_ms": 34602
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ふだん私たちは、「勉強すればいい進路につながる」「頑張ればいつかきっと意味がある」と、先にある目的を信じて歩いています。",
+     "start_ms": 0,
+     "end_ms": 9180,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.2447,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 9560,
+     "chars_per_sec_boundary": 6.28,
+     "chars_per_sec_speech": 6.54,
+     "keywords": [
+      {
+       "text": "勉強すればいい進路につながる",
+       "sentence_index": 0,
+       "char_offset": 9,
+       "start_ms": 1600,
+       "start_p_slot": 0.0426,
+       "gemini_start_ms": 1704,
+       "mora_est_start_ms": 1600,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "頑張ればいつかきっと意味がある",
+       "sentence_index": 0,
+       "char_offset": 25,
+       "start_ms": 3440,
+       "start_p_slot": 0.0917,
+       "gemini_start_ms": 4089,
+       "mora_est_start_ms": 3440,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "けれど、「では、その先の人生そのものには、何の意味があるのか？」",
+     "start_ms": 9940,
+     "end_ms": 15440,
+     "start_p_slot": 0.265,
+     "end_p_slot": 0.4116,
+     "boundary_start_mid_ms": 9560,
+     "boundary_end_mid_ms": 15720,
+     "chars_per_sec_boundary": 5.19,
+     "chars_per_sec_speech": 5.82,
+     "keywords": [
+      {
+       "text": "人生そのものには、何の意味があるのか",
+       "sentence_index": 1,
+       "char_offset": 12,
+       "start_ms": 12529,
+       "start_p_slot": 0.334,
+       "gemini_start_ms": 11735,
+       "mora_est_start_ms": 12529,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "とどこまでも問い詰めていったら、どうなるでしょう。",
+     "start_ms": 16000,
+     "end_ms": 18880,
+     "start_p_slot": 0.4265,
+     "end_p_slot": 0.5033,
+     "boundary_start_mid_ms": 15720,
+     "boundary_end_mid_ms": 19290,
+     "chars_per_sec_boundary": 7.0,
+     "chars_per_sec_speech": 8.68,
+     "keywords": []
+    },
+    {
+     "index": 3,
+     "text": "カミュはこの本で、たったひとつの根本的な問いを真っ正面から突きつけました。",
+     "start_ms": 19700,
+     "end_ms": 24640,
+     "start_p_slot": 0.5251,
+     "end_p_slot": 0.6568,
+     "boundary_start_mid_ms": 19290,
+     "boundary_end_mid_ms": 25050,
+     "chars_per_sec_boundary": 6.42,
+     "chars_per_sec_speech": 7.49,
+     "keywords": [
+      {
+       "text": "たったひとつの根本的な問い",
+       "sentence_index": 3,
+       "char_offset": 9,
+       "start_ms": 21160,
+       "start_p_slot": 0.564,
+       "gemini_start_ms": 20858,
+       "mora_est_start_ms": 21160,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "「もし私たちの人生に、最初から用意された究極のゴールや意味などないとしたら――それでも、この人生は生きるに値するのだろうか？」",
+     "start_ms": 25460,
+     "end_ms": 34900,
+     "start_p_slot": 0.6787,
+     "end_p_slot": 0.9303,
+     "boundary_start_mid_ms": 25050,
+     "boundary_end_mid_ms": 35220,
+     "chars_per_sec_boundary": 6.19,
+     "chars_per_sec_speech": 6.67,
+     "keywords": [
+      {
+       "text": "最初から用意された究極のゴールや意味",
+       "sentence_index": 4,
+       "char_offset": 11,
+       "start_ms": 26871,
+       "start_p_slot": 0.7163,
+       "gemini_start_ms": 26917,
+       "mora_est_start_ms": 26826,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "この人生は生きるに値するのだろうか",
+       "sentence_index": 4,
+       "char_offset": 44,
+       "start_ms": 32297,
+       "start_p_slot": 0.8609,
+       "gemini_start_ms": 32137,
+       "mora_est_start_ms": 32457,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 5,
+     "text": "と。",
+     "start_ms": 35540,
+     "end_ms": 35765,
+     "start_p_slot": 0.9474,
+     "end_p_slot": 0.9534,
+     "boundary_start_mid_ms": 35220,
+     "boundary_end_mid_ms": 35765,
+     "chars_per_sec_boundary": 3.67,
+     "chars_per_sec_speech": 8.89,
+     "keywords": []
+    }
+   ],
+   "keywords": [
+    {
+     "text": "勉強すればいい進路につながる",
+     "sentence_index": 0,
+     "char_offset": 9,
+     "start_ms": 1600,
+     "start_p_slot": 0.0426,
+     "gemini_start_ms": 1704,
+     "mora_est_start_ms": 1600,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "頑張ればいつかきっと意味がある",
+     "sentence_index": 0,
+     "char_offset": 25,
+     "start_ms": 3440,
+     "start_p_slot": 0.0917,
+     "gemini_start_ms": 4089,
+     "mora_est_start_ms": 3440,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "人生そのものには、何の意味があるのか",
+     "sentence_index": 1,
+     "char_offset": 12,
+     "start_ms": 12529,
+     "start_p_slot": 0.334,
+     "gemini_start_ms": 11735,
+     "mora_est_start_ms": 12529,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "たったひとつの根本的な問い",
+     "sentence_index": 3,
+     "char_offset": 9,
+     "start_ms": 21160,
+     "start_p_slot": 0.564,
+     "gemini_start_ms": 20858,
+     "mora_est_start_ms": 21160,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "最初から用意された究極のゴールや意味",
+     "sentence_index": 4,
+     "char_offset": 11,
+     "start_ms": 26871,
+     "start_p_slot": 0.7163,
+     "gemini_start_ms": 26917,
+     "mora_est_start_ms": 26826,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "この人生は生きるに値するのだろうか",
+     "sentence_index": 4,
+     "char_offset": 44,
+     "start_ms": 32297,
+     "start_p_slot": 0.8609,
+     "gemini_start_ms": 32137,
+     "mora_est_start_ms": 32457,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp2-word",
+   "scene": 2,
+   "is_scene_end": false,
+   "audio_ms": 23780,
+   "pad_ms": 1050,
+   "slot_ms": 24830,
+   "chars": 157,
+   "boundary_mid_ms": [
+    0,
+    4320,
+    8180,
+    17430,
+    23780
+   ],
+   "boundary_pause_indices": [
+    1,
+    3,
+    9
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 3840,
+     "pause_end_ms": 4800,
+     "pause_mid_ms": 4320,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 4126
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 3,
+     "pause_start_ms": 7660,
+     "pause_end_ms": 8700,
+     "pause_mid_ms": 8180,
+     "pause_dur_ms": 1040,
+     "gemini_boundary_ms": 7913
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 9,
+     "pause_start_ms": 17140,
+     "pause_end_ms": 17720,
+     "pause_mid_ms": 17430,
+     "pause_dur_ms": 580,
+     "gemini_boundary_ms": 17157
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "カミュは、この問いの根っこにある状態を「不条理」と呼びました。",
+     "start_ms": 0,
+     "end_ms": 3840,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1547,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 4320,
+     "chars_per_sec_boundary": 7.18,
+     "chars_per_sec_speech": 8.07,
+     "keywords": [
+      {
+       "text": "「不条理」と呼びました",
+       "sentence_index": 0,
+       "char_offset": 20,
+       "start_ms": 2334,
+       "start_p_slot": 0.094,
+       "gemini_start_ms": 2155,
+       "mora_est_start_ms": 2512,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "ここでまず、言葉の意味をはっきりさせておきましょう。",
+     "start_ms": 4800,
+     "end_ms": 7660,
+     "start_p_slot": 0.1933,
+     "end_p_slot": 0.3085,
+     "boundary_start_mid_ms": 4320,
+     "boundary_end_mid_ms": 8180,
+     "chars_per_sec_boundary": 6.74,
+     "chars_per_sec_speech": 9.09,
+     "keywords": [
+      {
+       "text": "言葉の意味をはっきりさせて",
+       "sentence_index": 1,
+       "char_offset": 6,
+       "start_ms": 5760,
+       "start_p_slot": 0.232,
+       "gemini_start_ms": 5468,
+       "mora_est_start_ms": 5760,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "ふだんの会話で「不条理だ」と言うと、「理不尽な目にあう」「納得のいかないひどい扱いを受ける」といった意味で使いますよね。",
+     "start_ms": 8700,
+     "end_ms": 17140,
+     "start_p_slot": 0.3504,
+     "end_p_slot": 0.6903,
+     "boundary_start_mid_ms": 8180,
+     "boundary_end_mid_ms": 17430,
+     "chars_per_sec_boundary": 6.49,
+     "chars_per_sec_speech": 7.11,
+     "keywords": [
+      {
+       "text": "理不尽な目にあう",
+       "sentence_index": 2,
+       "char_offset": 19,
+       "start_ms": 11800,
+       "start_p_slot": 0.4752,
+       "gemini_start_ms": 11205,
+       "mora_est_start_ms": 11800,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "けれどカミュが哲学の言葉として使う「不条理」は、それとはまったく意味が違います。",
+     "start_ms": 17720,
+     "end_ms": 23780,
+     "start_p_slot": 0.7137,
+     "end_p_slot": 0.9577,
+     "boundary_start_mid_ms": 17430,
+     "boundary_end_mid_ms": 23780,
+     "chars_per_sec_boundary": 6.3,
+     "chars_per_sec_speech": 6.6,
+     "keywords": [
+      {
+       "text": "哲学の言葉として使う「不条理」",
+       "sentence_index": 3,
+       "char_offset": 7,
+       "start_ms": 19346,
+       "start_p_slot": 0.7791,
+       "gemini_start_ms": 20306,
+       "mora_est_start_ms": 19346,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "まったく意味が違います",
+       "sentence_index": 3,
+       "char_offset": 28,
+       "start_ms": 22222,
+       "start_p_slot": 0.895,
+       "gemini_start_ms": 22012,
+       "mora_est_start_ms": 22432,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "「不条理」と呼びました",
+     "sentence_index": 0,
+     "char_offset": 20,
+     "start_ms": 2334,
+     "start_p_slot": 0.094,
+     "gemini_start_ms": 2155,
+     "mora_est_start_ms": 2512,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "言葉の意味をはっきりさせて",
+     "sentence_index": 1,
+     "char_offset": 6,
+     "start_ms": 5760,
+     "start_p_slot": 0.232,
+     "gemini_start_ms": 5468,
+     "mora_est_start_ms": 5760,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "理不尽な目にあう",
+     "sentence_index": 2,
+     "char_offset": 19,
+     "start_ms": 11800,
+     "start_p_slot": 0.4752,
+     "gemini_start_ms": 11205,
+     "mora_est_start_ms": 11800,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "哲学の言葉として使う「不条理」",
+     "sentence_index": 3,
+     "char_offset": 7,
+     "start_ms": 19346,
+     "start_p_slot": 0.7791,
+     "gemini_start_ms": 20306,
+     "mora_est_start_ms": 19346,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "まったく意味が違います",
+     "sentence_index": 3,
+     "char_offset": 28,
+     "start_ms": 22222,
+     "start_p_slot": 0.895,
+     "gemini_start_ms": 22012,
+     "mora_est_start_ms": 22432,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp2-silence",
+   "scene": 2,
+   "is_scene_end": false,
+   "audio_ms": 28398,
+   "pad_ms": 1050,
+   "slot_ms": 29448,
+   "chars": 186,
+   "boundary_mid_ms": [
+    0,
+    10890,
+    21980,
+    28398
+   ],
+   "boundary_pause_indices": [
+    3,
+    7
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 3,
+     "pause_start_ms": 10420,
+     "pause_end_ms": 11360,
+     "pause_mid_ms": 10890,
+     "pause_dur_ms": 940,
+     "gemini_boundary_ms": 11112
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 7,
+     "pause_start_ms": 21500,
+     "pause_end_ms": 22460,
+     "pause_mid_ms": 21980,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 21787
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "私たちの心の奥には、「はっきりした理由が知りたい」「自分がここに生きている意味を確かめて安心したい」という、どうしても抑えきれない強い願いがあります。",
+     "start_ms": 0,
+     "end_ms": 10420,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.3538,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 10890,
+     "chars_per_sec_boundary": 6.89,
+     "chars_per_sec_speech": 7.2,
+     "keywords": [
+      {
+       "text": "はっきりした理由が知りたい",
+       "sentence_index": 0,
+       "char_offset": 11,
+       "start_ms": 1292,
+       "start_p_slot": 0.0439,
+       "gemini_start_ms": 2158,
+       "mora_est_start_ms": 1292,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "生きている意味を確かめて",
+       "sentence_index": 0,
+       "char_offset": 32,
+       "start_ms": 4661,
+       "start_p_slot": 0.1583,
+       "gemini_start_ms": 4443,
+       "mora_est_start_ms": 4879,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "ところが、私たちが立っているこの宇宙や自然の世界は、どれだけ真剣に問いかけても、「あなたの生きる意味はこれですよ」とは一言も答えてくれません。",
+     "start_ms": 11360,
+     "end_ms": 21500,
+     "start_p_slot": 0.3858,
+     "end_p_slot": 0.7301,
+     "boundary_start_mid_ms": 10890,
+     "boundary_end_mid_ms": 21980,
+     "chars_per_sec_boundary": 6.4,
+     "chars_per_sec_speech": 7.0,
+     "keywords": [
+      {
+       "text": "この宇宙や自然の世界",
+       "sentence_index": 1,
+       "char_offset": 14,
+       "start_ms": 13268,
+       "start_p_slot": 0.4506,
+       "gemini_start_ms": 13083,
+       "mora_est_start_ms": 13453,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "一言も答えてくれません",
+       "sentence_index": 1,
+       "char_offset": 59,
+       "start_ms": 20075,
+       "start_p_slot": 0.6817,
+       "gemini_start_ms": 18380,
+       "mora_est_start_ms": 20075,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "意地悪で隠しているのではなく、世界はただ、どこまでも静かに沈黙しているだけです。",
+     "start_ms": 22460,
+     "end_ms": 28398,
+     "start_p_slot": 0.7627,
+     "end_p_slot": 0.9643,
+     "boundary_start_mid_ms": 21980,
+     "boundary_end_mid_ms": 28398,
+     "chars_per_sec_boundary": 6.23,
+     "chars_per_sec_speech": 6.74,
+     "keywords": [
+      {
+       "text": "意地悪で隠している",
+       "sentence_index": 2,
+       "char_offset": 0,
+       "start_ms": 22460,
+       "start_p_slot": 0.7627,
+       "gemini_start_ms": 22142,
+       "mora_est_start_ms": 22460,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "どこまでも静かに沈黙している",
+       "sentence_index": 2,
+       "char_offset": 21,
+       "start_ms": 26262,
+       "start_p_slot": 0.8918,
+       "gemini_start_ms": 24576,
+       "mora_est_start_ms": 26262,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "はっきりした理由が知りたい",
+     "sentence_index": 0,
+     "char_offset": 11,
+     "start_ms": 1292,
+     "start_p_slot": 0.0439,
+     "gemini_start_ms": 2158,
+     "mora_est_start_ms": 1292,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "生きている意味を確かめて",
+     "sentence_index": 0,
+     "char_offset": 32,
+     "start_ms": 4661,
+     "start_p_slot": 0.1583,
+     "gemini_start_ms": 4443,
+     "mora_est_start_ms": 4879,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "この宇宙や自然の世界",
+     "sentence_index": 1,
+     "char_offset": 14,
+     "start_ms": 13268,
+     "start_p_slot": 0.4506,
+     "gemini_start_ms": 13083,
+     "mora_est_start_ms": 13453,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "一言も答えてくれません",
+     "sentence_index": 1,
+     "char_offset": 59,
+     "start_ms": 20075,
+     "start_p_slot": 0.6817,
+     "gemini_start_ms": 18380,
+     "mora_est_start_ms": 20075,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "意地悪で隠している",
+     "sentence_index": 2,
+     "char_offset": 0,
+     "start_ms": 22460,
+     "start_p_slot": 0.7627,
+     "gemini_start_ms": 22142,
+     "mora_est_start_ms": 22460,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "どこまでも静かに沈黙している",
+     "sentence_index": 2,
+     "char_offset": 21,
+     "start_ms": 26262,
+     "start_p_slot": 0.8918,
+     "gemini_start_ms": 24576,
+     "mora_est_start_ms": 26262,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp2-relation",
+   "scene": 2,
+   "is_scene_end": true,
+   "audio_ms": 38470,
+   "pad_ms": 1750,
+   "slot_ms": 40220,
+   "chars": 237,
+   "boundary_mid_ms": [
+    0,
+    1760,
+    6740,
+    10540,
+    16630,
+    24690,
+    29860,
+    38470
+   ],
+   "boundary_pause_indices": [
+    0,
+    2,
+    3,
+    5,
+    9,
+    11
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 0,
+     "pause_start_ms": 1480,
+     "pause_end_ms": 2040,
+     "pause_mid_ms": 1760,
+     "pause_dur_ms": 560,
+     "gemini_boundary_ms": 1813
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 2,
+     "pause_start_ms": 6280,
+     "pause_end_ms": 7200,
+     "pause_mid_ms": 6740,
+     "pause_dur_ms": 920,
+     "gemini_boundary_ms": 6691
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 3,
+     "pause_start_ms": 9980,
+     "pause_end_ms": 11100,
+     "pause_mid_ms": 10540,
+     "pause_dur_ms": 1120,
+     "gemini_boundary_ms": 10367
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 5,
+     "pause_start_ms": 16200,
+     "pause_end_ms": 17060,
+     "pause_mid_ms": 16630,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 16738
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 9,
+     "pause_start_ms": 24120,
+     "pause_end_ms": 25260,
+     "pause_mid_ms": 24690,
+     "pause_dur_ms": 1140,
+     "gemini_boundary_ms": 24613
+    },
+    {
+     "after_sentence": 5,
+     "pause_index": 11,
+     "pause_start_ms": 29460,
+     "pause_end_ms": 30260,
+     "pause_mid_ms": 29860,
+     "pause_dur_ms": 800,
+     "gemini_boundary_ms": 29801
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "カミュはこう書いています。",
+     "start_ms": 0,
+     "end_ms": 1480,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.0368,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 1760,
+     "chars_per_sec_boundary": 7.39,
+     "chars_per_sec_speech": 8.78,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "「不条理は、人間の中にあるのでも、世界の中にあるのでもない。",
+     "start_ms": 2040,
+     "end_ms": 6280,
+     "start_p_slot": 0.0507,
+     "end_p_slot": 0.1561,
+     "boundary_start_mid_ms": 1760,
+     "boundary_end_mid_ms": 6740,
+     "chars_per_sec_boundary": 6.02,
+     "chars_per_sec_speech": 7.08,
+     "keywords": [
+      {
+       "text": "人間の中にあるのでも",
+       "sentence_index": 1,
+       "char_offset": 6,
+       "start_ms": 3288,
+       "start_p_slot": 0.0817,
+       "gemini_start_ms": 3246,
+       "mora_est_start_ms": 3330,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "ふたつのものが共にその場にあることのうちにある」。",
+     "start_ms": 7200,
+     "end_ms": 9980,
+     "start_p_slot": 0.179,
+     "end_p_slot": 0.2481,
+     "boundary_start_mid_ms": 6740,
+     "boundary_end_mid_ms": 10540,
+     "chars_per_sec_boundary": 6.58,
+     "chars_per_sec_speech": 8.99,
+     "keywords": [
+      {
+       "text": "ふたつのものが共にその場にあることのうちにある",
+       "sentence_index": 2,
+       "char_offset": 0,
+       "start_ms": 7455,
+       "start_p_slot": 0.1854,
+       "gemini_start_ms": 7710,
+       "mora_est_start_ms": 7200,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "もし世界が沈黙していても、人間が何も問わなければ、不条理は生まれません。",
+     "start_ms": 11100,
+     "end_ms": 16200,
+     "start_p_slot": 0.276,
+     "end_p_slot": 0.4028,
+     "boundary_start_mid_ms": 10540,
+     "boundary_end_mid_ms": 16630,
+     "chars_per_sec_boundary": 5.91,
+     "chars_per_sec_speech": 7.06,
+     "keywords": [
+      {
+       "text": "人間が何も問わなければ",
+       "sentence_index": 3,
+       "char_offset": 13,
+       "start_ms": 12909,
+       "start_p_slot": 0.321,
+       "gemini_start_ms": 13043,
+       "mora_est_start_ms": 12774,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "逆に、人間が意味を求めても、世界が明快な答えを返してくれるなら、やはり不条理は生まれません。",
+     "start_ms": 17060,
+     "end_ms": 24120,
+     "start_p_slot": 0.4242,
+     "end_p_slot": 0.5997,
+     "boundary_start_mid_ms": 16630,
+     "boundary_end_mid_ms": 24690,
+     "chars_per_sec_boundary": 5.71,
+     "chars_per_sec_speech": 6.52,
+     "keywords": [
+      {
+       "text": "明快な答えを返してくれるなら",
+       "sentence_index": 4,
+       "char_offset": 17,
+       "start_ms": 20337,
+       "start_p_slot": 0.5056,
+       "gemini_start_ms": 19435,
+       "mora_est_start_ms": 20337,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 5,
+     "text": "「意味を求める人間の叫び」と「答えを持たない世界の沈黙」。",
+     "start_ms": 25260,
+     "end_ms": 29460,
+     "start_p_slot": 0.628,
+     "end_p_slot": 0.7325,
+     "boundary_start_mid_ms": 24690,
+     "boundary_end_mid_ms": 29860,
+     "chars_per_sec_boundary": 5.61,
+     "chars_per_sec_speech": 6.9,
+     "keywords": [
+      {
+       "text": "意味を求める人間の叫び",
+       "sentence_index": 5,
+       "char_offset": 1,
+       "start_ms": 25493,
+       "start_p_slot": 0.6338,
+       "gemini_start_ms": 25717,
+       "mora_est_start_ms": 25270,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "答えを持たない世界の沈黙",
+       "sentence_index": 5,
+       "char_offset": 15,
+       "start_ms": 27617,
+       "start_p_slot": 0.6866,
+       "gemini_start_ms": 27654,
+       "mora_est_start_ms": 27580,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 6,
+     "text": "このふたつが引き裂かれることなく向き合い、張りつめている緊張関係そのもの――それが、カミュの言う「不条理」なのです。",
+     "start_ms": 30260,
+     "end_ms": 38470,
+     "start_p_slot": 0.7524,
+     "end_p_slot": 0.9565,
+     "boundary_start_mid_ms": 29860,
+     "boundary_end_mid_ms": 38470,
+     "chars_per_sec_boundary": 6.74,
+     "chars_per_sec_speech": 7.06,
+     "keywords": [
+      {
+       "text": "張りつめている緊張関係",
+       "sentence_index": 6,
+       "char_offset": 21,
+       "start_ms": 33200,
+       "start_p_slot": 0.8255,
+       "gemini_start_ms": 32837,
+       "mora_est_start_ms": 33200,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "人間の中にあるのでも",
+     "sentence_index": 1,
+     "char_offset": 6,
+     "start_ms": 3288,
+     "start_p_slot": 0.0817,
+     "gemini_start_ms": 3246,
+     "mora_est_start_ms": 3330,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ふたつのものが共にその場にあることのうちにある",
+     "sentence_index": 2,
+     "char_offset": 0,
+     "start_ms": 7455,
+     "start_p_slot": 0.1854,
+     "gemini_start_ms": 7710,
+     "mora_est_start_ms": 7200,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "人間が何も問わなければ",
+     "sentence_index": 3,
+     "char_offset": 13,
+     "start_ms": 12909,
+     "start_p_slot": 0.321,
+     "gemini_start_ms": 13043,
+     "mora_est_start_ms": 12774,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "明快な答えを返してくれるなら",
+     "sentence_index": 4,
+     "char_offset": 17,
+     "start_ms": 20337,
+     "start_p_slot": 0.5056,
+     "gemini_start_ms": 19435,
+     "mora_est_start_ms": 20337,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "意味を求める人間の叫び",
+     "sentence_index": 5,
+     "char_offset": 1,
+     "start_ms": 25493,
+     "start_p_slot": 0.6338,
+     "gemini_start_ms": 25717,
+     "mora_est_start_ms": 25270,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "答えを持たない世界の沈黙",
+     "sentence_index": 5,
+     "char_offset": 15,
+     "start_ms": 27617,
+     "start_p_slot": 0.6866,
+     "gemini_start_ms": 27654,
+     "mora_est_start_ms": 27580,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "張りつめている緊張関係",
+     "sentence_index": 6,
+     "char_offset": 21,
+     "start_ms": 33200,
+     "start_p_slot": 0.8255,
+     "gemini_start_ms": 32837,
+     "mora_est_start_ms": 33200,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "sp3-temptation",
+   "scene": 3,
+   "is_scene_end": false,
+   "audio_ms": 33794,
+   "pad_ms": 1050,
+   "slot_ms": 34844,
+   "chars": 197,
+   "boundary_mid_ms": [
+    0,
+    3160,
+    8850,
+    14480,
+    33794
+   ],
+   "boundary_pause_indices": [
+    1,
+    4,
+    7
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 2880,
+     "pause_end_ms": 3440,
+     "pause_mid_ms": 3160,
+     "pause_dur_ms": 560,
+     "gemini_boundary_ms": 3148
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 4,
+     "pause_start_ms": 8380,
+     "pause_end_ms": 9320,
+     "pause_mid_ms": 8850,
+     "pause_dur_ms": 940,
+     "gemini_boundary_ms": 8912
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 7,
+     "pause_start_ms": 14020,
+     "pause_end_ms": 14940,
+     "pause_mid_ms": 14480,
+     "pause_dur_ms": 920,
+     "gemini_boundary_ms": 14325
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "問いかけても、決して答えが返ってこない。",
+     "start_ms": 0,
+     "end_ms": 2880,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.0827,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 3160,
+     "chars_per_sec_boundary": 6.33,
+     "chars_per_sec_speech": 6.94,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "この宙ぶらりんの緊張の中に立ち続けるのは、とても苦しいことです。",
+     "start_ms": 3440,
+     "end_ms": 8380,
+     "start_p_slot": 0.0987,
+     "end_p_slot": 0.2405,
+     "boundary_start_mid_ms": 3160,
+     "boundary_end_mid_ms": 8850,
+     "chars_per_sec_boundary": 5.62,
+     "chars_per_sec_speech": 6.48,
+     "keywords": [
+      {
+       "text": "宙ぶらりんの緊張",
+       "sentence_index": 1,
+       "char_offset": 2,
+       "start_ms": 4160,
+       "start_p_slot": 0.1194,
+       "gemini_start_ms": 4181,
+       "mora_est_start_ms": 4160,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "だから人はつい、どうにかしてこの緊張を消して楽になろうとします。",
+     "start_ms": 9320,
+     "end_ms": 14020,
+     "start_p_slot": 0.2675,
+     "end_p_slot": 0.4024,
+     "boundary_start_mid_ms": 8850,
+     "boundary_end_mid_ms": 14480,
+     "chars_per_sec_boundary": 5.68,
+     "chars_per_sec_speech": 6.81,
+     "keywords": [
+      {
+       "text": "消して楽になろう",
+       "sentence_index": 2,
+       "char_offset": 19,
+       "start_ms": 12121,
+       "start_p_slot": 0.3479,
+       "gemini_start_ms": 11506,
+       "mora_est_start_ms": 12121,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "考えること自体をやめて再び元の歯車へ戻ってしまうか、あるいは、「今はわからなくても、きっといつかすべてが報われる特別な意味が用意されているはずだ」と、心地よい希望の物語で自分に目隠しをして、問いそのものに蓋をしてしまうのです。",
+     "start_ms": 14940,
+     "end_ms": 33794,
+     "start_p_slot": 0.4288,
+     "end_p_slot": 0.9699,
+     "boundary_start_mid_ms": 14480,
+     "boundary_end_mid_ms": 33794,
+     "chars_per_sec_boundary": 5.85,
+     "chars_per_sec_speech": 5.99,
+     "keywords": [
+      {
+       "text": "元の歯車へ戻ってしまう",
+       "sentence_index": 3,
+       "char_offset": 13,
+       "start_ms": 17174,
+       "start_p_slot": 0.4929,
+       "gemini_start_ms": 17164,
+       "mora_est_start_ms": 17183,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "きっといつかすべてが報われる特別な意味",
+       "sentence_index": 3,
+       "char_offset": 42,
+       "start_ms": 21870,
+       "start_p_slot": 0.6277,
+       "gemini_start_ms": 21974,
+       "mora_est_start_ms": 21766,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "心地よい希望の物語",
+       "sentence_index": 3,
+       "char_offset": 75,
+       "start_ms": 27720,
+       "start_p_slot": 0.7955,
+       "gemini_start_ms": 27633,
+       "mora_est_start_ms": 27720,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "問いそのものに蓋をして",
+       "sentence_index": 3,
+       "char_offset": 95,
+       "start_ms": 31811,
+       "start_p_slot": 0.913,
+       "gemini_start_ms": 31794,
+       "mora_est_start_ms": 31828,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "宙ぶらりんの緊張",
+     "sentence_index": 1,
+     "char_offset": 2,
+     "start_ms": 4160,
+     "start_p_slot": 0.1194,
+     "gemini_start_ms": 4181,
+     "mora_est_start_ms": 4160,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "消して楽になろう",
+     "sentence_index": 2,
+     "char_offset": 19,
+     "start_ms": 12121,
+     "start_p_slot": 0.3479,
+     "gemini_start_ms": 11506,
+     "mora_est_start_ms": 12121,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "元の歯車へ戻ってしまう",
+     "sentence_index": 3,
+     "char_offset": 13,
+     "start_ms": 17174,
+     "start_p_slot": 0.4929,
+     "gemini_start_ms": 17164,
+     "mora_est_start_ms": 17183,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "きっといつかすべてが報われる特別な意味",
+     "sentence_index": 3,
+     "char_offset": 42,
+     "start_ms": 21870,
+     "start_p_slot": 0.6277,
+     "gemini_start_ms": 21974,
+     "mora_est_start_ms": 21766,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "心地よい希望の物語",
+     "sentence_index": 3,
+     "char_offset": 75,
+     "start_ms": 27720,
+     "start_p_slot": 0.7955,
+     "gemini_start_ms": 27633,
+     "mora_est_start_ms": 27720,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "問いそのものに蓋をして",
+     "sentence_index": 3,
+     "char_offset": 95,
+     "start_ms": 31811,
+     "start_p_slot": 0.913,
+     "gemini_start_ms": 31794,
+     "mora_est_start_ms": 31828,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "sp3-kierkegaard",
+   "scene": 3,
+   "is_scene_end": false,
+   "audio_ms": 43900,
+   "pad_ms": 1050,
+   "slot_ms": 44950,
+   "chars": 263,
+   "boundary_mid_ms": [
+    0,
+    6250,
+    13200,
+    24600,
+    43900
+   ],
+   "boundary_pause_indices": [
+    2,
+    5,
+    10
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 5780,
+     "pause_end_ms": 6720,
+     "pause_mid_ms": 6250,
+     "pause_dur_ms": 940,
+     "gemini_boundary_ms": 6110
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 5,
+     "pause_start_ms": 12620,
+     "pause_end_ms": 13780,
+     "pause_mid_ms": 13200,
+     "pause_dur_ms": 1160,
+     "gemini_boundary_ms": 13263
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 10,
+     "pause_start_ms": 24120,
+     "pause_end_ms": 25080,
+     "pause_mid_ms": 24600,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 24461
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ここでカミュは、先人である十九世紀の哲学者、キルケゴールと正面から向き合います。",
+     "start_ms": 0,
+     "end_ms": 5780,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1286,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 6250,
+     "chars_per_sec_boundary": 6.4,
+     "chars_per_sec_speech": 6.92,
+     "keywords": [
+      {
+       "text": "キルケゴールと正面から",
+       "sentence_index": 0,
+       "char_offset": 22,
+       "start_ms": 3700,
+       "start_p_slot": 0.0823,
+       "gemini_start_ms": 3573,
+       "mora_est_start_ms": 3700,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "『死に至る病』をあらわしたキルケゴールは、人間のあり方を「三階建ての家」にたとえました。",
+     "start_ms": 6720,
+     "end_ms": 12620,
+     "start_p_slot": 0.1495,
+     "end_p_slot": 0.2808,
+     "boundary_start_mid_ms": 6250,
+     "boundary_end_mid_ms": 13200,
+     "chars_per_sec_boundary": 6.33,
+     "chars_per_sec_speech": 7.46,
+     "keywords": [
+      {
+       "text": "『死に至る病』",
+       "sentence_index": 1,
+       "char_offset": 1,
+       "start_ms": 6720,
+       "start_p_slot": 0.1495,
+       "gemini_start_ms": 6529,
+       "mora_est_start_ms": 6730,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "三階建ての家",
+       "sentence_index": 1,
+       "char_offset": 29,
+       "start_ms": 10887,
+       "start_p_slot": 0.2422,
+       "gemini_start_ms": 10942,
+       "mora_est_start_ms": 10832,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "目先の気楽さに流される地下室を出て、一階で自分の力だけで完璧に生きようともがく人間は、やがてじりきの限界という壁にぶつかります。",
+     "start_ms": 13780,
+     "end_ms": 24120,
+     "start_p_slot": 0.3066,
+     "end_p_slot": 0.5366,
+     "boundary_start_mid_ms": 13200,
+     "boundary_end_mid_ms": 24600,
+     "chars_per_sec_boundary": 5.61,
+     "chars_per_sec_speech": 6.19,
+     "keywords": [
+      {
+       "text": "地下室",
+       "sentence_index": 2,
+       "char_offset": 11,
+       "start_ms": 15186,
+       "start_p_slot": 0.3378,
+       "gemini_start_ms": 14996,
+       "mora_est_start_ms": 15377,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "一階",
+       "sentence_index": 2,
+       "char_offset": 18,
+       "start_ms": 16957,
+       "start_p_slot": 0.3772,
+       "gemini_start_ms": 16903,
+       "mora_est_start_ms": 17011,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "その限界の先、最上階の「二階」において、自分をこの世に成り立たせた「自己を措定した力」――すなわち、人間を超えた絶対的な存在である「神」のうちに「透明に根拠づく」ことで、人間はほんとうの自己を回復できるとキルケゴールは考えました。",
+     "start_ms": 25080,
+     "end_ms": 43900,
+     "start_p_slot": 0.558,
+     "end_p_slot": 0.9766,
+     "boundary_start_mid_ms": 24600,
+     "boundary_end_mid_ms": 43900,
+     "chars_per_sec_boundary": 5.96,
+     "chars_per_sec_speech": 6.11,
+     "keywords": [
+      {
+       "text": "二階",
+       "sentence_index": 3,
+       "char_offset": 12,
+       "start_ms": 27476,
+       "start_p_slot": 0.6113,
+       "gemini_start_ms": 27636,
+       "mora_est_start_ms": 27316,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "自己を措定した力",
+       "sentence_index": 3,
+       "char_offset": 34,
+       "start_ms": 31012,
+       "start_p_slot": 0.6899,
+       "gemini_start_ms": 31021,
+       "mora_est_start_ms": 31003,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "透明に根拠づく",
+       "sentence_index": 3,
+       "char_offset": 73,
+       "start_ms": 37416,
+       "start_p_slot": 0.8324,
+       "gemini_start_ms": 37331,
+       "mora_est_start_ms": 37501,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "キルケゴールと正面から",
+     "sentence_index": 0,
+     "char_offset": 22,
+     "start_ms": 3700,
+     "start_p_slot": 0.0823,
+     "gemini_start_ms": 3573,
+     "mora_est_start_ms": 3700,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "『死に至る病』",
+     "sentence_index": 1,
+     "char_offset": 1,
+     "start_ms": 6720,
+     "start_p_slot": 0.1495,
+     "gemini_start_ms": 6529,
+     "mora_est_start_ms": 6730,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "三階建ての家",
+     "sentence_index": 1,
+     "char_offset": 29,
+     "start_ms": 10887,
+     "start_p_slot": 0.2422,
+     "gemini_start_ms": 10942,
+     "mora_est_start_ms": 10832,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "地下室",
+     "sentence_index": 2,
+     "char_offset": 11,
+     "start_ms": 15186,
+     "start_p_slot": 0.3378,
+     "gemini_start_ms": 14996,
+     "mora_est_start_ms": 15377,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "一階",
+     "sentence_index": 2,
+     "char_offset": 18,
+     "start_ms": 16957,
+     "start_p_slot": 0.3772,
+     "gemini_start_ms": 16903,
+     "mora_est_start_ms": 17011,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "二階",
+     "sentence_index": 3,
+     "char_offset": 12,
+     "start_ms": 27476,
+     "start_p_slot": 0.6113,
+     "gemini_start_ms": 27636,
+     "mora_est_start_ms": 27316,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "自己を措定した力",
+     "sentence_index": 3,
+     "char_offset": 34,
+     "start_ms": 31012,
+     "start_p_slot": 0.6899,
+     "gemini_start_ms": 31021,
+     "mora_est_start_ms": 31003,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "透明に根拠づく",
+     "sentence_index": 3,
+     "char_offset": 73,
+     "start_ms": 37416,
+     "start_p_slot": 0.8324,
+     "gemini_start_ms": 37331,
+     "mora_est_start_ms": 37501,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp3-leap",
+   "scene": 3,
+   "is_scene_end": false,
+   "audio_ms": 36400,
+   "pad_ms": 1050,
+   "slot_ms": 37450,
+   "chars": 219,
+   "boundary_mid_ms": [
+    0,
+    8130,
+    14550,
+    36400
+   ],
+   "boundary_pause_indices": [
+    2,
+    6
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 7700,
+     "pause_end_ms": 8560,
+     "pause_mid_ms": 8130,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 7992
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 6,
+     "pause_start_ms": 14100,
+     "pause_end_ms": 15000,
+     "pause_mid_ms": 14550,
+     "pause_dur_ms": 900,
+     "gemini_boundary_ms": 14267
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "カミュは、キルケゴールが不条理の痛みを誰よりも深く、誠実に見つめた思想家であることを高く評価していました。",
+     "start_ms": 0,
+     "end_ms": 7700,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.2056,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 8130,
+     "chars_per_sec_boundary": 6.52,
+     "chars_per_sec_speech": 6.88,
+     "keywords": [
+      {
+       "text": "誠実に見つめた思想家",
+       "sentence_index": 0,
+       "char_offset": 26,
+       "start_ms": 3918,
+       "start_p_slot": 0.1046,
+       "gemini_start_ms": 4193,
+       "mora_est_start_ms": 3643,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "けれど、最後の最後でその結論にだけは、どうしても頷きませんでした。",
+     "start_ms": 8560,
+     "end_ms": 14100,
+     "start_p_slot": 0.2286,
+     "end_p_slot": 0.3765,
+     "boundary_start_mid_ms": 8130,
+     "boundary_end_mid_ms": 14550,
+     "chars_per_sec_boundary": 5.14,
+     "chars_per_sec_speech": 5.96,
+     "keywords": [
+      {
+       "text": "どうしても頷きませんでした",
+       "sentence_index": 1,
+       "char_offset": 19,
+       "start_ms": 12223,
+       "start_p_slot": 0.3264,
+       "gemini_start_ms": 11222,
+       "mora_est_start_ms": 12223,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "人間の頭ではどうしても意味がわからない、という苦しみから出発したはずなのに、最後に人間を超えた「神」や「永遠の力」を持ち出してそこに答えを預けてしまうなら――それは、「わからない」という現実を飛び越えて目をつぶる「思考の飛躍」ではないか、とカミュは問いかけたのです。",
+     "start_ms": 15000,
+     "end_ms": 36400,
+     "start_p_slot": 0.4005,
+     "end_p_slot": 0.972,
+     "boundary_start_mid_ms": 14550,
+     "boundary_end_mid_ms": 36400,
+     "chars_per_sec_boundary": 6.09,
+     "chars_per_sec_speech": 6.21,
+     "keywords": [
+      {
+       "text": "人間の頭ではどうしても意味がわからない",
+       "sentence_index": 2,
+       "char_offset": 0,
+       "start_ms": 15163,
+       "start_p_slot": 0.4049,
+       "gemini_start_ms": 15325,
+       "mora_est_start_ms": 15000,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "神",
+       "sentence_index": 2,
+       "char_offset": 48,
+       "start_ms": 22661,
+       "start_p_slot": 0.6051,
+       "gemini_start_ms": 22844,
+       "mora_est_start_ms": 22479,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "答えを預けてしまう",
+       "sentence_index": 2,
+       "char_offset": 66,
+       "start_ms": 25840,
+       "start_p_slot": 0.69,
+       "gemini_start_ms": 26199,
+       "mora_est_start_ms": 25840,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "目をつぶる",
+       "sentence_index": 2,
+       "char_offset": 101,
+       "start_ms": 31606,
+       "start_p_slot": 0.844,
+       "gemini_start_ms": 31770,
+       "mora_est_start_ms": 31442,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "思考の飛躍",
+       "sentence_index": 2,
+       "char_offset": 107,
+       "start_ms": 32720,
+       "start_p_slot": 0.8737,
+       "gemini_start_ms": 33328,
+       "mora_est_start_ms": 32720,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "誠実に見つめた思想家",
+     "sentence_index": 0,
+     "char_offset": 26,
+     "start_ms": 3918,
+     "start_p_slot": 0.1046,
+     "gemini_start_ms": 4193,
+     "mora_est_start_ms": 3643,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "どうしても頷きませんでした",
+     "sentence_index": 1,
+     "char_offset": 19,
+     "start_ms": 12223,
+     "start_p_slot": 0.3264,
+     "gemini_start_ms": 11222,
+     "mora_est_start_ms": 12223,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "人間の頭ではどうしても意味がわからない",
+     "sentence_index": 2,
+     "char_offset": 0,
+     "start_ms": 15163,
+     "start_p_slot": 0.4049,
+     "gemini_start_ms": 15325,
+     "mora_est_start_ms": 15000,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "神",
+     "sentence_index": 2,
+     "char_offset": 48,
+     "start_ms": 22661,
+     "start_p_slot": 0.6051,
+     "gemini_start_ms": 22844,
+     "mora_est_start_ms": 22479,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "答えを預けてしまう",
+     "sentence_index": 2,
+     "char_offset": 66,
+     "start_ms": 25840,
+     "start_p_slot": 0.69,
+     "gemini_start_ms": 26199,
+     "mora_est_start_ms": 25840,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "目をつぶる",
+     "sentence_index": 2,
+     "char_offset": 101,
+     "start_ms": 31606,
+     "start_p_slot": 0.844,
+     "gemini_start_ms": 31770,
+     "mora_est_start_ms": 31442,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "思考の飛躍",
+     "sentence_index": 2,
+     "char_offset": 107,
+     "start_ms": 32720,
+     "start_p_slot": 0.8737,
+     "gemini_start_ms": 33328,
+     "mora_est_start_ms": 32720,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "sp3-ground",
+   "scene": 3,
+   "is_scene_end": true,
+   "audio_ms": 36970,
+   "pad_ms": 1750,
+   "slot_ms": 38720,
+   "chars": 231,
+   "boundary_mid_ms": [
+    0,
+    2020,
+    8930,
+    15950,
+    26960,
+    32730,
+    36970
+   ],
+   "boundary_pause_indices": [
+    0,
+    3,
+    6,
+    10,
+    12
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 0,
+     "pause_start_ms": 1540,
+     "pause_end_ms": 2500,
+     "pause_mid_ms": 2020,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 1847
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 3,
+     "pause_start_ms": 8540,
+     "pause_end_ms": 9320,
+     "pause_mid_ms": 8930,
+     "pause_dur_ms": 780,
+     "gemini_boundary_ms": 8850
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 6,
+     "pause_start_ms": 15540,
+     "pause_end_ms": 16360,
+     "pause_mid_ms": 15950,
+     "pause_dur_ms": 820,
+     "gemini_boundary_ms": 15858
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 10,
+     "pause_start_ms": 26580,
+     "pause_end_ms": 27340,
+     "pause_mid_ms": 26960,
+     "pause_dur_ms": 760,
+     "gemini_boundary_ms": 26915
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 12,
+     "pause_start_ms": 32320,
+     "pause_end_ms": 33140,
+     "pause_mid_ms": 32730,
+     "pause_dur_ms": 820,
+     "gemini_boundary_ms": 32830
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "カミュ自身の言葉を引きましょう。",
+     "start_ms": 0,
+     "end_ms": 1540,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.0398,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 2020,
+     "chars_per_sec_boundary": 7.92,
+     "chars_per_sec_speech": 10.39,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "「私にはわからないが、人間を超えた神のもとでは意味があるはずだ、などと言わせないでほしい。",
+     "start_ms": 2500,
+     "end_ms": 8540,
+     "start_p_slot": 0.0646,
+     "end_p_slot": 0.2206,
+     "boundary_start_mid_ms": 2020,
+     "boundary_end_mid_ms": 8930,
+     "chars_per_sec_boundary": 6.51,
+     "chars_per_sec_speech": 7.45,
+     "keywords": [
+      {
+       "text": "私にはわからないが",
+       "sentence_index": 1,
+       "char_offset": 1,
+       "start_ms": 2510,
+       "start_p_slot": 0.0648,
+       "gemini_start_ms": 2216,
+       "mora_est_start_ms": 2510,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "……何ものにも頼らずに生きられるかどうかを知ること、私の関心はただその一点にある」。",
+     "start_ms": 9320,
+     "end_ms": 15540,
+     "start_p_slot": 0.2407,
+     "end_p_slot": 0.4013,
+     "boundary_start_mid_ms": 8930,
+     "boundary_end_mid_ms": 15950,
+     "chars_per_sec_boundary": 5.98,
+     "chars_per_sec_speech": 6.75,
+     "keywords": [
+      {
+       "text": "何ものにも頼らずに生きられるかどうかを知ること",
+       "sentence_index": 2,
+       "char_offset": 2,
+       "start_ms": 9356,
+       "start_p_slot": 0.2416,
+       "gemini_start_ms": 9195,
+       "mora_est_start_ms": 9518,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "私の関心はただその一点にある",
+       "sentence_index": 2,
+       "char_offset": 26,
+       "start_ms": 13039,
+       "start_p_slot": 0.3368,
+       "gemini_start_ms": 13038,
+       "mora_est_start_ms": 13040,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "最上階の二階へ飛び移って安心を得るのではなく、神も、約束された救いもないこの地上の床に、自分の二本の足だけで踏みとどまること。",
+     "start_ms": 16360,
+     "end_ms": 26580,
+     "start_p_slot": 0.4225,
+     "end_p_slot": 0.6865,
+     "boundary_start_mid_ms": 15950,
+     "boundary_end_mid_ms": 26960,
+     "chars_per_sec_boundary": 5.72,
+     "chars_per_sec_speech": 6.16,
+     "keywords": [
+      {
+       "text": "この地上の床",
+       "sentence_index": 3,
+       "char_offset": 36,
+       "start_ms": 22660,
+       "start_p_slot": 0.5852,
+       "gemini_start_ms": 22802,
+       "mora_est_start_ms": 22517,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "自分の二本の足だけで踏みとどまる",
+       "sentence_index": 3,
+       "char_offset": 44,
+       "start_ms": 24200,
+       "start_p_slot": 0.625,
+       "gemini_start_ms": 24259,
+       "mora_est_start_ms": 24200,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "わかることと、わからないことの境界をごまかさず、澄み切った目で見つめ続けること。",
+     "start_ms": 27340,
+     "end_ms": 32320,
+     "start_p_slot": 0.7061,
+     "end_p_slot": 0.8347,
+     "boundary_start_mid_ms": 26960,
+     "boundary_end_mid_ms": 32730,
+     "chars_per_sec_boundary": 6.93,
+     "chars_per_sec_speech": 8.03,
+     "keywords": [
+      {
+       "text": "境界をごまかさず",
+       "sentence_index": 4,
+       "char_offset": 15,
+       "start_ms": 28771,
+       "start_p_slot": 0.7431,
+       "gemini_start_ms": 27763,
+       "mora_est_start_ms": 28771,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 5,
+     "text": "カミュはこの徹底した「明晰さ」を選び取ったのです。",
+     "start_ms": 33140,
+     "end_ms": 36970,
+     "start_p_slot": 0.8559,
+     "end_p_slot": 0.9548,
+     "boundary_start_mid_ms": 32730,
+     "boundary_end_mid_ms": 36970,
+     "chars_per_sec_boundary": 5.9,
+     "chars_per_sec_speech": 6.53,
+     "keywords": [
+      {
+       "text": "明晰さ",
+       "sentence_index": 5,
+       "char_offset": 11,
+       "start_ms": 35220,
+       "start_p_slot": 0.9096,
+       "gemini_start_ms": 35091,
+       "mora_est_start_ms": 35220,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "私にはわからないが",
+     "sentence_index": 1,
+     "char_offset": 1,
+     "start_ms": 2510,
+     "start_p_slot": 0.0648,
+     "gemini_start_ms": 2216,
+     "mora_est_start_ms": 2510,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "何ものにも頼らずに生きられるかどうかを知ること",
+     "sentence_index": 2,
+     "char_offset": 2,
+     "start_ms": 9356,
+     "start_p_slot": 0.2416,
+     "gemini_start_ms": 9195,
+     "mora_est_start_ms": 9518,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "私の関心はただその一点にある",
+     "sentence_index": 2,
+     "char_offset": 26,
+     "start_ms": 13039,
+     "start_p_slot": 0.3368,
+     "gemini_start_ms": 13038,
+     "mora_est_start_ms": 13040,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "この地上の床",
+     "sentence_index": 3,
+     "char_offset": 36,
+     "start_ms": 22660,
+     "start_p_slot": 0.5852,
+     "gemini_start_ms": 22802,
+     "mora_est_start_ms": 22517,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "自分の二本の足だけで踏みとどまる",
+     "sentence_index": 3,
+     "char_offset": 44,
+     "start_ms": 24200,
+     "start_p_slot": 0.625,
+     "gemini_start_ms": 24259,
+     "mora_est_start_ms": 24200,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "境界をごまかさず",
+     "sentence_index": 4,
+     "char_offset": 15,
+     "start_ms": 28771,
+     "start_p_slot": 0.7431,
+     "gemini_start_ms": 27763,
+     "mora_est_start_ms": 28771,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "明晰さ",
+     "sentence_index": 5,
+     "char_offset": 11,
+     "start_ms": 35220,
+     "start_p_slot": 0.9096,
+     "gemini_start_ms": 35091,
+     "mora_est_start_ms": 35220,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "sp4-doubt",
+   "scene": 4,
+   "is_scene_end": false,
+   "audio_ms": 25150,
+   "pad_ms": 1050,
+   "slot_ms": 26200,
+   "chars": 155,
+   "boundary_mid_ms": [
+    0,
+    3750,
+    5600,
+    13130,
+    23360,
+    25150
+   ],
+   "boundary_pause_indices": [
+    2,
+    3,
+    6,
+    11
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 3420,
+     "pause_end_ms": 4080,
+     "pause_mid_ms": 3750,
+     "pause_dur_ms": 660,
+     "gemini_boundary_ms": 3839
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 3,
+     "pause_start_ms": 5300,
+     "pause_end_ms": 5900,
+     "pause_mid_ms": 5600,
+     "pause_dur_ms": 600,
+     "gemini_boundary_ms": 5696
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 6,
+     "pause_start_ms": 12780,
+     "pause_end_ms": 13480,
+     "pause_mid_ms": 13130,
+     "pause_dur_ms": 700,
+     "gemini_boundary_ms": 13171
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 11,
+     "pause_start_ms": 22980,
+     "pause_end_ms": 23740,
+     "pause_mid_ms": 23360,
+     "pause_dur_ms": 760,
+     "gemini_boundary_ms": 23006
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ここまで聞いて、きっとこう思う人が多いはずです。",
+     "start_ms": 0,
+     "end_ms": 3420,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1305,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 3750,
+     "chars_per_sec_boundary": 6.4,
+     "chars_per_sec_speech": 7.02,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "「ちょっと待ってほしい。",
+     "start_ms": 4080,
+     "end_ms": 5300,
+     "start_p_slot": 0.1557,
+     "end_p_slot": 0.2023,
+     "boundary_start_mid_ms": 3750,
+     "boundary_end_mid_ms": 5600,
+     "chars_per_sec_boundary": 6.49,
+     "chars_per_sec_speech": 9.84,
+     "keywords": []
+    },
+    {
+     "index": 2,
+     "text": "最初から用意された意味もない、いつか報われるという保証もない、神様のような救いにも頼らない。",
+     "start_ms": 5900,
+     "end_ms": 12780,
+     "start_p_slot": 0.2252,
+     "end_p_slot": 0.4878,
+     "boundary_start_mid_ms": 5600,
+     "boundary_end_mid_ms": 13130,
+     "chars_per_sec_boundary": 6.11,
+     "chars_per_sec_speech": 6.69,
+     "keywords": [
+      {
+       "text": "最初から用意された意味もない",
+       "sentence_index": 2,
+       "char_offset": 0,
+       "start_ms": 5908,
+       "start_p_slot": 0.2255,
+       "gemini_start_ms": 5915,
+       "mora_est_start_ms": 5900,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "いつか報われるという保証もない",
+       "sentence_index": 2,
+       "char_offset": 15,
+       "start_ms": 8224,
+       "start_p_slot": 0.3139,
+       "gemini_start_ms": 8001,
+       "mora_est_start_ms": 8446,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "神様のような救いにも頼らない",
+       "sentence_index": 2,
+       "char_offset": 31,
+       "start_ms": 10954,
+       "start_p_slot": 0.4181,
+       "gemini_start_ms": 10985,
+       "mora_est_start_ms": 10923,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "そんな冷たい現実を認めてしまったら、人間は絶望して、『どうせ何をやっても無駄だ』と投げやりになるしかないじゃないか」と。",
+     "start_ms": 13480,
+     "end_ms": 22980,
+     "start_p_slot": 0.5145,
+     "end_p_slot": 0.8771,
+     "boundary_start_mid_ms": 13130,
+     "boundary_end_mid_ms": 23360,
+     "chars_per_sec_boundary": 5.87,
+     "chars_per_sec_speech": 6.32,
+     "keywords": [
+      {
+       "text": "絶望して",
+       "sentence_index": 3,
+       "char_offset": 21,
+       "start_ms": 17009,
+       "start_p_slot": 0.6492,
+       "gemini_start_ms": 16893,
+       "mora_est_start_ms": 17124,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "どうせ何をやっても無駄だ",
+       "sentence_index": 3,
+       "char_offset": 27,
+       "start_ms": 18325,
+       "start_p_slot": 0.6994,
+       "gemini_start_ms": 18201,
+       "mora_est_start_ms": 18450,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "……とても自然な疑問です。",
+     "start_ms": 23740,
+     "end_ms": 25150,
+     "start_p_slot": 0.9061,
+     "end_p_slot": 0.9599,
+     "boundary_start_mid_ms": 23360,
+     "boundary_end_mid_ms": 25150,
+     "chars_per_sec_boundary": 7.26,
+     "chars_per_sec_speech": 9.22,
+     "keywords": [
+      {
+       "text": "自然な疑問",
+       "sentence_index": 4,
+       "char_offset": 5,
+       "start_ms": 24122,
+       "start_p_slot": 0.9207,
+       "gemini_start_ms": 24079,
+       "mora_est_start_ms": 24165,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "最初から用意された意味もない",
+     "sentence_index": 2,
+     "char_offset": 0,
+     "start_ms": 5908,
+     "start_p_slot": 0.2255,
+     "gemini_start_ms": 5915,
+     "mora_est_start_ms": 5900,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "いつか報われるという保証もない",
+     "sentence_index": 2,
+     "char_offset": 15,
+     "start_ms": 8224,
+     "start_p_slot": 0.3139,
+     "gemini_start_ms": 8001,
+     "mora_est_start_ms": 8446,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "神様のような救いにも頼らない",
+     "sentence_index": 2,
+     "char_offset": 31,
+     "start_ms": 10954,
+     "start_p_slot": 0.4181,
+     "gemini_start_ms": 10985,
+     "mora_est_start_ms": 10923,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "絶望して",
+     "sentence_index": 3,
+     "char_offset": 21,
+     "start_ms": 17009,
+     "start_p_slot": 0.6492,
+     "gemini_start_ms": 16893,
+     "mora_est_start_ms": 17124,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "どうせ何をやっても無駄だ",
+     "sentence_index": 3,
+     "char_offset": 27,
+     "start_ms": 18325,
+     "start_p_slot": 0.6994,
+     "gemini_start_ms": 18201,
+     "mora_est_start_ms": 18450,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "自然な疑問",
+     "sentence_index": 4,
+     "char_offset": 5,
+     "start_ms": 24122,
+     "start_p_slot": 0.9207,
+     "gemini_start_ms": 24079,
+     "mora_est_start_ms": 24165,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp4-revolt-freedom",
+   "scene": 4,
+   "is_scene_end": false,
+   "audio_ms": 52870,
+   "pad_ms": 1050,
+   "slot_ms": 53920,
+   "chars": 311,
+   "boundary_mid_ms": [
+    0,
+    4220,
+    13750,
+    21710,
+    32500,
+    37500,
+    52870
+   ],
+   "boundary_pause_indices": [
+    1,
+    6,
+    12,
+    18,
+    20
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 3720,
+     "pause_end_ms": 4720,
+     "pause_mid_ms": 4220,
+     "pause_dur_ms": 1000,
+     "gemini_boundary_ms": 4006
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 6,
+     "pause_start_ms": 13360,
+     "pause_end_ms": 14140,
+     "pause_mid_ms": 13750,
+     "pause_dur_ms": 780,
+     "gemini_boundary_ms": 13962
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 12,
+     "pause_start_ms": 21300,
+     "pause_end_ms": 22120,
+     "pause_mid_ms": 21710,
+     "pause_dur_ms": 820,
+     "gemini_boundary_ms": 21964
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 18,
+     "pause_start_ms": 32000,
+     "pause_end_ms": 33000,
+     "pause_mid_ms": 32500,
+     "pause_dur_ms": 1000,
+     "gemini_boundary_ms": 32564
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 20,
+     "pause_start_ms": 37080,
+     "pause_end_ms": 37920,
+     "pause_mid_ms": 37500,
+     "pause_dur_ms": 840,
+     "gemini_boundary_ms": 37535
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "ところがカミュは、そこから正反対の結論を引き出します。",
+     "start_ms": 0,
+     "end_ms": 3720,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.069,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 4220,
+     "chars_per_sec_boundary": 6.4,
+     "chars_per_sec_speech": 7.26,
+     "keywords": [
+      {
+       "text": "正反対の結論",
+       "sentence_index": 0,
+       "char_offset": 13,
+       "start_ms": 1735,
+       "start_p_slot": 0.0322,
+       "gemini_start_ms": 1758,
+       "mora_est_start_ms": 1712,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "第一に、意味がないと知りながら、投げ出さず、都合のいい嘘にも逃げず、自分の目で世界と向き合い続けること。",
+     "start_ms": 4720,
+     "end_ms": 13360,
+     "start_p_slot": 0.0875,
+     "end_p_slot": 0.2478,
+     "boundary_start_mid_ms": 4220,
+     "boundary_end_mid_ms": 13750,
+     "chars_per_sec_boundary": 5.46,
+     "chars_per_sec_speech": 6.02,
+     "keywords": [
+      {
+       "text": "第一に",
+       "sentence_index": 1,
+       "char_offset": 0,
+       "start_ms": 4720,
+       "start_p_slot": 0.0875,
+       "gemini_start_ms": 4536,
+       "mora_est_start_ms": 4720,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "自分の目で世界と向き合い続ける",
+       "sentence_index": 1,
+       "char_offset": 34,
+       "start_ms": 11020,
+       "start_p_slot": 0.2044,
+       "gemini_start_ms": 10980,
+       "mora_est_start_ms": 11020,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "その一歩も引かない態度そのものが、人間の気高い誇り――カミュの言う「反抗」になります。",
+     "start_ms": 14140,
+     "end_ms": 21300,
+     "start_p_slot": 0.2622,
+     "end_p_slot": 0.395,
+     "boundary_start_mid_ms": 13750,
+     "boundary_end_mid_ms": 21710,
+     "chars_per_sec_boundary": 5.4,
+     "chars_per_sec_speech": 6.01,
+     "keywords": [
+      {
+       "text": "反抗",
+       "sentence_index": 2,
+       "char_offset": 34,
+       "start_ms": 20361,
+       "start_p_slot": 0.3776,
+       "gemini_start_ms": 20291,
+       "mora_est_start_ms": 20432,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "そして第二に、もし仮に、あなたの人生に「最初から決められたたったひとつの正解や脚本」が用意されていたとしたら、どうでしょう。",
+     "start_ms": 22120,
+     "end_ms": 32000,
+     "start_p_slot": 0.4102,
+     "end_p_slot": 0.5935,
+     "boundary_start_mid_ms": 21710,
+     "boundary_end_mid_ms": 32500,
+     "chars_per_sec_boundary": 5.75,
+     "chars_per_sec_speech": 6.28,
+     "keywords": [
+      {
+       "text": "第二に",
+       "sentence_index": 3,
+       "char_offset": 3,
+       "start_ms": 22484,
+       "start_p_slot": 0.417,
+       "gemini_start_ms": 22539,
+       "mora_est_start_ms": 22429,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "たったひとつの正解や脚本",
+       "sentence_index": 3,
+       "char_offset": 29,
+       "start_ms": 27645,
+       "start_p_slot": 0.5127,
+       "gemini_start_ms": null,
+       "mora_est_start_ms": 27645,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "あなたはただ、その脚本どおりに演じるだけの存在になってしまいます。",
+     "start_ms": 33000,
+     "end_ms": 37080,
+     "start_p_slot": 0.612,
+     "end_p_slot": 0.6877,
+     "boundary_start_mid_ms": 32500,
+     "boundary_end_mid_ms": 37500,
+     "chars_per_sec_boundary": 6.6,
+     "chars_per_sec_speech": 8.09,
+     "keywords": []
+    },
+    {
+     "index": 5,
+     "text": "最初から決まった意味や脚本などないということは、裏を返せば、次の一歩をどう踏み出すかは、他の誰でもないあなた自身に開かれている――つまり、ほんとうの「自由」がそこにあるということなのです。",
+     "start_ms": 37920,
+     "end_ms": 52870,
+     "start_p_slot": 0.7033,
+     "end_p_slot": 0.9805,
+     "boundary_start_mid_ms": 37500,
+     "boundary_end_mid_ms": 52870,
+     "chars_per_sec_boundary": 6.12,
+     "chars_per_sec_speech": 6.29,
+     "keywords": [
+      {
+       "text": "次の一歩をどう踏み出すか",
+       "sentence_index": 5,
+       "char_offset": 30,
+       "start_ms": 42389,
+       "start_p_slot": 0.7861,
+       "gemini_start_ms": 43079,
+       "mora_est_start_ms": 42389,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "ほんとうの「自由」",
+       "sentence_index": 5,
+       "char_offset": 69,
+       "start_ms": 50158,
+       "start_p_slot": 0.9302,
+       "gemini_start_ms": 50073,
+       "mora_est_start_ms": 50243,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "正反対の結論",
+     "sentence_index": 0,
+     "char_offset": 13,
+     "start_ms": 1735,
+     "start_p_slot": 0.0322,
+     "gemini_start_ms": 1758,
+     "mora_est_start_ms": 1712,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "第一に",
+     "sentence_index": 1,
+     "char_offset": 0,
+     "start_ms": 4720,
+     "start_p_slot": 0.0875,
+     "gemini_start_ms": 4536,
+     "mora_est_start_ms": 4720,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "自分の目で世界と向き合い続ける",
+     "sentence_index": 1,
+     "char_offset": 34,
+     "start_ms": 11020,
+     "start_p_slot": 0.2044,
+     "gemini_start_ms": 10980,
+     "mora_est_start_ms": 11020,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "反抗",
+     "sentence_index": 2,
+     "char_offset": 34,
+     "start_ms": 20361,
+     "start_p_slot": 0.3776,
+     "gemini_start_ms": 20291,
+     "mora_est_start_ms": 20432,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "第二に",
+     "sentence_index": 3,
+     "char_offset": 3,
+     "start_ms": 22484,
+     "start_p_slot": 0.417,
+     "gemini_start_ms": 22539,
+     "mora_est_start_ms": 22429,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "たったひとつの正解や脚本",
+     "sentence_index": 3,
+     "char_offset": 29,
+     "start_ms": 27645,
+     "start_p_slot": 0.5127,
+     "gemini_start_ms": null,
+     "mora_est_start_ms": 27645,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "次の一歩をどう踏み出すか",
+     "sentence_index": 5,
+     "char_offset": 30,
+     "start_ms": 42389,
+     "start_p_slot": 0.7861,
+     "gemini_start_ms": 43079,
+     "mora_est_start_ms": 42389,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ほんとうの「自由」",
+     "sentence_index": 5,
+     "char_offset": 69,
+     "start_ms": 50158,
+     "start_p_slot": 0.9302,
+     "gemini_start_ms": 50073,
+     "mora_est_start_ms": 50243,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp4-passion",
+   "scene": 4,
+   "is_scene_end": true,
+   "audio_ms": 35680,
+   "pad_ms": 1750,
+   "slot_ms": 37430,
+   "chars": 212,
+   "boundary_mid_ms": [
+    0,
+    16510,
+    27420,
+    35680
+   ],
+   "boundary_pause_indices": [
+    5,
+    10
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 5,
+     "pause_start_ms": 15940,
+     "pause_end_ms": 17080,
+     "pause_mid_ms": 16510,
+     "pause_dur_ms": 1140,
+     "gemini_boundary_ms": 16364
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 10,
+     "pause_start_ms": 26600,
+     "pause_end_ms": 28240,
+     "pause_mid_ms": 27420,
+     "pause_dur_ms": 1640,
+     "gemini_boundary_ms": 27547
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "さらに第三に、「いつか遠い未来にある究極のゴール」のために今日を犠牲にする必要がなくなるからこそ、いま目の前にある風や光、自分の行動のひとつひとつの手触りを、余すところなく味わい尽くすことができる。",
+     "start_ms": 0,
+     "end_ms": 15940,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.4259,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 16510,
+     "chars_per_sec_boundary": 6.0,
+     "chars_per_sec_speech": 6.21,
+     "keywords": [
+      {
+       "text": "第三に",
+       "sentence_index": 0,
+       "char_offset": 3,
+       "start_ms": 563,
+       "start_p_slot": 0.015,
+       "gemini_start_ms": 809,
+       "mora_est_start_ms": 316,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "今日を犠牲にする必要",
+       "sentence_index": 0,
+       "char_offset": 29,
+       "start_ms": 4820,
+       "start_p_slot": 0.1288,
+       "gemini_start_ms": 3984,
+       "mora_est_start_ms": 4820,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "いま目の前にある風や光",
+       "sentence_index": 0,
+       "char_offset": 49,
+       "start_ms": 8100,
+       "start_p_slot": 0.2164,
+       "gemini_start_ms": 8557,
+       "mora_est_start_ms": 8100,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "カミュはそれを「情熱」と呼び、「投げ出すことへの誘いだったものを、意識の働きひとつで、生きるルールへと変えるのだ」と宣言しました。",
+     "start_ms": 17080,
+     "end_ms": 26600,
+     "start_p_slot": 0.4563,
+     "end_p_slot": 0.7107,
+     "boundary_start_mid_ms": 16510,
+     "boundary_end_mid_ms": 27420,
+     "chars_per_sec_boundary": 5.96,
+     "chars_per_sec_speech": 6.83,
+     "keywords": [
+      {
+       "text": "情熱",
+       "sentence_index": 1,
+       "char_offset": 8,
+       "start_ms": 17979,
+       "start_p_slot": 0.4803,
+       "gemini_start_ms": 18201,
+       "mora_est_start_ms": 17756,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "生きるルールへと変える",
+       "sentence_index": 1,
+       "char_offset": 43,
+       "start_ms": 23740,
+       "start_p_slot": 0.6343,
+       "gemini_start_ms": 22095,
+       "mora_est_start_ms": 23740,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "……そしてこの本の最後の章で、カミュはこの生き方のすべてを、あるひとりの男の姿に重ね合わせます。",
+     "start_ms": 28240,
+     "end_ms": 35680,
+     "start_p_slot": 0.7545,
+     "end_p_slot": 0.9532,
+     "boundary_start_mid_ms": 27420,
+     "boundary_end_mid_ms": 35680,
+     "chars_per_sec_boundary": 5.81,
+     "chars_per_sec_speech": 6.45,
+     "keywords": [
+      {
+       "text": "最後の章",
+       "sentence_index": 2,
+       "char_offset": 9,
+       "start_ms": 29433,
+       "start_p_slot": 0.7863,
+       "gemini_start_ms": 29544,
+       "mora_est_start_ms": 29323,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "あるひとりの男の姿",
+       "sentence_index": 2,
+       "char_offset": 30,
+       "start_ms": 33365,
+       "start_p_slot": 0.8914,
+       "gemini_start_ms": 31900,
+       "mora_est_start_ms": 33365,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "第三に",
+     "sentence_index": 0,
+     "char_offset": 3,
+     "start_ms": 563,
+     "start_p_slot": 0.015,
+     "gemini_start_ms": 809,
+     "mora_est_start_ms": 316,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "今日を犠牲にする必要",
+     "sentence_index": 0,
+     "char_offset": 29,
+     "start_ms": 4820,
+     "start_p_slot": 0.1288,
+     "gemini_start_ms": 3984,
+     "mora_est_start_ms": 4820,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "いま目の前にある風や光",
+     "sentence_index": 0,
+     "char_offset": 49,
+     "start_ms": 8100,
+     "start_p_slot": 0.2164,
+     "gemini_start_ms": 8557,
+     "mora_est_start_ms": 8100,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "情熱",
+     "sentence_index": 1,
+     "char_offset": 8,
+     "start_ms": 17979,
+     "start_p_slot": 0.4803,
+     "gemini_start_ms": 18201,
+     "mora_est_start_ms": 17756,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "生きるルールへと変える",
+     "sentence_index": 1,
+     "char_offset": 43,
+     "start_ms": 23740,
+     "start_p_slot": 0.6343,
+     "gemini_start_ms": 22095,
+     "mora_est_start_ms": 23740,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "最後の章",
+     "sentence_index": 2,
+     "char_offset": 9,
+     "start_ms": 29433,
+     "start_p_slot": 0.7863,
+     "gemini_start_ms": 29544,
+     "mora_est_start_ms": 29323,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "あるひとりの男の姿",
+     "sentence_index": 2,
+     "char_offset": 30,
+     "start_ms": 33365,
+     "start_p_slot": 0.8914,
+     "gemini_start_ms": 31900,
+     "mora_est_start_ms": 33365,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp5-mortal",
+   "scene": 5,
+   "is_scene_end": false,
+   "audio_ms": 42613,
+   "pad_ms": 1050,
+   "slot_ms": 43663,
+   "chars": 235,
+   "boundary_mid_ms": [
+    0,
+    4830,
+    11180,
+    17550,
+    35780,
+    42613
+   ],
+   "boundary_pause_indices": [
+    2,
+    5,
+    8,
+    18
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 4360,
+     "pause_end_ms": 5300,
+     "pause_mid_ms": 4830,
+     "pause_dur_ms": 940,
+     "gemini_boundary_ms": 4519
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 5,
+     "pause_start_ms": 10820,
+     "pause_end_ms": 11540,
+     "pause_mid_ms": 11180,
+     "pause_dur_ms": 720,
+     "gemini_boundary_ms": 11085
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 8,
+     "pause_start_ms": 17200,
+     "pause_end_ms": 17900,
+     "pause_mid_ms": 17550,
+     "pause_dur_ms": 700,
+     "gemini_boundary_ms": 17601
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 18,
+     "pause_start_ms": 35260,
+     "pause_end_ms": 36300,
+     "pause_mid_ms": 35780,
+     "pause_dur_ms": 1040,
+     "gemini_boundary_ms": 35731
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "本の題名にもなっているギリシャ神話の人物、シーシュポスです。",
+     "start_ms": 0,
+     "end_ms": 4360,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.0999,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 4830,
+     "chars_per_sec_boundary": 6.21,
+     "chars_per_sec_speech": 6.88,
+     "keywords": [
+      {
+       "text": "ギリシャ神話の人物、シーシュポス",
+       "sentence_index": 0,
+       "char_offset": 11,
+       "start_ms": 1330,
+       "start_p_slot": 0.0305,
+       "gemini_start_ms": 1253,
+       "mora_est_start_ms": 1408,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "彼は神々の秘密を漏らし、死神を欺いたことで神々の怒りを買いました。",
+     "start_ms": 5300,
+     "end_ms": 10820,
+     "start_p_slot": 0.1214,
+     "end_p_slot": 0.2478,
+     "boundary_start_mid_ms": 4830,
+     "boundary_end_mid_ms": 11180,
+     "chars_per_sec_boundary": 5.2,
+     "chars_per_sec_speech": 5.98,
+     "keywords": [
+      {
+       "text": "神々の秘密を漏らし",
+       "sentence_index": 1,
+       "char_offset": 2,
+       "start_ms": 5548,
+       "start_p_slot": 0.1271,
+       "gemini_start_ms": 5457,
+       "mora_est_start_ms": 5639,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "けれどカミュが何より心を寄せたのは、彼が罰を受けたもうひとつの理由です。",
+     "start_ms": 11540,
+     "end_ms": 17200,
+     "start_p_slot": 0.2643,
+     "end_p_slot": 0.3939,
+     "boundary_start_mid_ms": 11180,
+     "boundary_end_mid_ms": 17550,
+     "chars_per_sec_boundary": 5.65,
+     "chars_per_sec_speech": 6.36,
+     "keywords": [
+      {
+       "text": "もうひとつの理由",
+       "sentence_index": 2,
+       "char_offset": 25,
+       "start_ms": 15612,
+       "start_p_slot": 0.3576,
+       "gemini_start_ms": 15334,
+       "mora_est_start_ms": 15891,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "死の間際、一度だけ地上へ戻る許しを得たシーシュポスは、きらめく水面や太陽の光、温かな石や海の匂いといった「この地上の生」があまりにも愛おしくて、冥界へ戻る約束を破り、地上に居残り続けたのです。",
+     "start_ms": 17900,
+     "end_ms": 35260,
+     "start_p_slot": 0.41,
+     "end_p_slot": 0.8075,
+     "boundary_start_mid_ms": 17550,
+     "boundary_end_mid_ms": 35780,
+     "chars_per_sec_boundary": 5.27,
+     "chars_per_sec_speech": 5.53,
+     "keywords": [
+      {
+       "text": "きらめく水面や太陽の光",
+       "sentence_index": 3,
+       "char_offset": 27,
+       "start_ms": 22756,
+       "start_p_slot": 0.5212,
+       "gemini_start_ms": 22064,
+       "mora_est_start_ms": 22756,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "温かな石や海の匂い",
+       "sentence_index": 3,
+       "char_offset": 39,
+       "start_ms": 25238,
+       "start_p_slot": 0.578,
+       "gemini_start_ms": 25070,
+       "mora_est_start_ms": 25406,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "冥界へ戻る約束を破り",
+       "sentence_index": 3,
+       "char_offset": 72,
+       "start_ms": 30579,
+       "start_p_slot": 0.7003,
+       "gemini_start_ms": 31741,
+       "mora_est_start_ms": 30579,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "やがて彼は神々に引きずり戻され、冥界の闇の中で、ひとつの岩が彼を待っていました。",
+     "start_ms": 36300,
+     "end_ms": 42613,
+     "start_p_slot": 0.8314,
+     "end_p_slot": 0.976,
+     "boundary_start_mid_ms": 35780,
+     "boundary_end_mid_ms": 42613,
+     "chars_per_sec_boundary": 5.85,
+     "chars_per_sec_speech": 6.34,
+     "keywords": [
+      {
+       "text": "ひとつの岩が彼を待っていました",
+       "sentence_index": 4,
+       "char_offset": 24,
+       "start_ms": 40718,
+       "start_p_slot": 0.9325,
+       "gemini_start_ms": 38592,
+       "mora_est_start_ms": 40718,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "ギリシャ神話の人物、シーシュポス",
+     "sentence_index": 0,
+     "char_offset": 11,
+     "start_ms": 1330,
+     "start_p_slot": 0.0305,
+     "gemini_start_ms": 1253,
+     "mora_est_start_ms": 1408,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "神々の秘密を漏らし",
+     "sentence_index": 1,
+     "char_offset": 2,
+     "start_ms": 5548,
+     "start_p_slot": 0.1271,
+     "gemini_start_ms": 5457,
+     "mora_est_start_ms": 5639,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "もうひとつの理由",
+     "sentence_index": 2,
+     "char_offset": 25,
+     "start_ms": 15612,
+     "start_p_slot": 0.3576,
+     "gemini_start_ms": 15334,
+     "mora_est_start_ms": 15891,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "きらめく水面や太陽の光",
+     "sentence_index": 3,
+     "char_offset": 27,
+     "start_ms": 22756,
+     "start_p_slot": 0.5212,
+     "gemini_start_ms": 22064,
+     "mora_est_start_ms": 22756,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "温かな石や海の匂い",
+     "sentence_index": 3,
+     "char_offset": 39,
+     "start_ms": 25238,
+     "start_p_slot": 0.578,
+     "gemini_start_ms": 25070,
+     "mora_est_start_ms": 25406,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "冥界へ戻る約束を破り",
+     "sentence_index": 3,
+     "char_offset": 72,
+     "start_ms": 30579,
+     "start_p_slot": 0.7003,
+     "gemini_start_ms": 31741,
+     "mora_est_start_ms": 30579,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ひとつの岩が彼を待っていました",
+     "sentence_index": 4,
+     "char_offset": 24,
+     "start_ms": 40718,
+     "start_p_slot": 0.9325,
+     "gemini_start_ms": 38592,
+     "mora_est_start_ms": 40718,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp5-punishment",
+   "scene": 5,
+   "is_scene_end": false,
+   "audio_ms": 31951,
+   "pad_ms": 1050,
+   "slot_ms": 33001,
+   "chars": 183,
+   "boundary_mid_ms": [
+    0,
+    8170,
+    18150,
+    20680,
+    23120,
+    31951
+   ],
+   "boundary_pause_indices": [
+    2,
+    6,
+    8,
+    9
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 7820,
+     "pause_end_ms": 8520,
+     "pause_mid_ms": 8170,
+     "pause_dur_ms": 700,
+     "gemini_boundary_ms": 7809
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 6,
+     "pause_start_ms": 17760,
+     "pause_end_ms": 18540,
+     "pause_mid_ms": 18150,
+     "pause_dur_ms": 780,
+     "gemini_boundary_ms": 17834
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 8,
+     "pause_start_ms": 20200,
+     "pause_end_ms": 21160,
+     "pause_mid_ms": 20680,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 20658
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 9,
+     "pause_start_ms": 22700,
+     "pause_end_ms": 23540,
+     "pause_mid_ms": 23120,
+     "pause_dur_ms": 840,
+     "gemini_boundary_ms": 22619
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "神々がシーシュポスに与えた罰は、自分の背丈よりも大きな巨岩を、急な山の頂上まで押し上げることでした。",
+     "start_ms": 0,
+     "end_ms": 7820,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.237,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 8170,
+     "chars_per_sec_boundary": 6.12,
+     "chars_per_sec_speech": 6.39,
+     "keywords": [
+      {
+       "text": "自分の背丈よりも大きな巨岩",
+       "sentence_index": 0,
+       "char_offset": 16,
+       "start_ms": 1866,
+       "start_p_slot": 0.0566,
+       "gemini_start_ms": 3004,
+       "mora_est_start_ms": 1866,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "山の頂上まで押し上げる",
+       "sentence_index": 0,
+       "char_offset": 33,
+       "start_ms": 5490,
+       "start_p_slot": 0.1663,
+       "gemini_start_ms": 5409,
+       "mora_est_start_ms": 5570,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "しかも、ようやく頂上へ届いた瞬間、岩は自らの重みでふもとまで転がり落ちてしまい、また最初から押し上げなければなりません。",
+     "start_ms": 8520,
+     "end_ms": 17760,
+     "start_p_slot": 0.2582,
+     "end_p_slot": 0.5382,
+     "boundary_start_mid_ms": 8170,
+     "boundary_end_mid_ms": 18150,
+     "chars_per_sec_boundary": 6.01,
+     "chars_per_sec_speech": 6.49,
+     "keywords": [
+      {
+       "text": "ふもとまで転がり落ちてしまい",
+       "sentence_index": 1,
+       "char_offset": 25,
+       "start_ms": 13132,
+       "start_p_slot": 0.3979,
+       "gemini_start_ms": 13033,
+       "mora_est_start_ms": 13230,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "これが永遠に続きます。",
+     "start_ms": 18540,
+     "end_ms": 20200,
+     "start_p_slot": 0.5618,
+     "end_p_slot": 0.6121,
+     "boundary_start_mid_ms": 18150,
+     "boundary_end_mid_ms": 20680,
+     "chars_per_sec_boundary": 4.35,
+     "chars_per_sec_speech": 6.63,
+     "keywords": [
+      {
+       "text": "永遠に続きます",
+       "sentence_index": 2,
+       "char_offset": 3,
+       "start_ms": 19120,
+       "start_p_slot": 0.5794,
+       "gemini_start_ms": 18383,
+       "mora_est_start_ms": 19120,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "神々はこう考えました。",
+     "start_ms": 21160,
+     "end_ms": 22700,
+     "start_p_slot": 0.6412,
+     "end_p_slot": 0.6879,
+     "boundary_start_mid_ms": 20680,
+     "boundary_end_mid_ms": 23120,
+     "chars_per_sec_boundary": 4.51,
+     "chars_per_sec_speech": 7.14,
+     "keywords": []
+    },
+    {
+     "index": 4,
+     "text": "「何の成果も残らず、いつか終わるという希望も一切ない労働ほど、人間の心を打ち砕く恐ろしい罰はない」と。",
+     "start_ms": 23540,
+     "end_ms": 31951,
+     "start_p_slot": 0.7133,
+     "end_p_slot": 0.9682,
+     "boundary_start_mid_ms": 23120,
+     "boundary_end_mid_ms": 31951,
+     "chars_per_sec_boundary": 5.78,
+     "chars_per_sec_speech": 6.06,
+     "keywords": [
+      {
+       "text": "何の成果も残らず",
+       "sentence_index": 4,
+       "char_offset": 1,
+       "start_ms": 23540,
+       "start_p_slot": 0.7133,
+       "gemini_start_ms": 23313,
+       "mora_est_start_ms": 23551,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "恐ろしい罰",
+       "sentence_index": 4,
+       "char_offset": 40,
+       "start_ms": 30866,
+       "start_p_slot": 0.9353,
+       "gemini_start_ms": 31007,
+       "mora_est_start_ms": 30724,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "自分の背丈よりも大きな巨岩",
+     "sentence_index": 0,
+     "char_offset": 16,
+     "start_ms": 1866,
+     "start_p_slot": 0.0566,
+     "gemini_start_ms": 3004,
+     "mora_est_start_ms": 1866,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "山の頂上まで押し上げる",
+     "sentence_index": 0,
+     "char_offset": 33,
+     "start_ms": 5490,
+     "start_p_slot": 0.1663,
+     "gemini_start_ms": 5409,
+     "mora_est_start_ms": 5570,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ふもとまで転がり落ちてしまい",
+     "sentence_index": 1,
+     "char_offset": 25,
+     "start_ms": 13132,
+     "start_p_slot": 0.3979,
+     "gemini_start_ms": 13033,
+     "mora_est_start_ms": 13230,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "永遠に続きます",
+     "sentence_index": 2,
+     "char_offset": 3,
+     "start_ms": 19120,
+     "start_p_slot": 0.5794,
+     "gemini_start_ms": 18383,
+     "mora_est_start_ms": 19120,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "何の成果も残らず",
+     "sentence_index": 4,
+     "char_offset": 1,
+     "start_ms": 23540,
+     "start_p_slot": 0.7133,
+     "gemini_start_ms": 23313,
+     "mora_est_start_ms": 23551,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "恐ろしい罰",
+     "sentence_index": 4,
+     "char_offset": 40,
+     "start_ms": 30866,
+     "start_p_slot": 0.9353,
+     "gemini_start_ms": 31007,
+     "mora_est_start_ms": 30724,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp5-climb",
+   "scene": 5,
+   "is_scene_end": false,
+   "audio_ms": 33487,
+   "pad_ms": 1050,
+   "slot_ms": 34537,
+   "chars": 172,
+   "boundary_mid_ms": [
+    0,
+    7490,
+    9710,
+    13090,
+    19900,
+    28800,
+    33487
+   ],
+   "boundary_pause_indices": [
+    2,
+    3,
+    4,
+    6,
+    12
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 6960,
+     "pause_end_ms": 8020,
+     "pause_mid_ms": 7490,
+     "pause_dur_ms": 1060,
+     "gemini_boundary_ms": 7331
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 3,
+     "pause_start_ms": 9380,
+     "pause_end_ms": 10040,
+     "pause_mid_ms": 9710,
+     "pause_dur_ms": 660,
+     "gemini_boundary_ms": 9556
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 4,
+     "pause_start_ms": 12680,
+     "pause_end_ms": 13500,
+     "pause_mid_ms": 13090,
+     "pause_dur_ms": 820,
+     "gemini_boundary_ms": 13035
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 6,
+     "pause_start_ms": 19280,
+     "pause_end_ms": 20520,
+     "pause_mid_ms": 19900,
+     "pause_dur_ms": 1240,
+     "gemini_boundary_ms": 19832
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 12,
+     "pause_start_ms": 28220,
+     "pause_end_ms": 29380,
+     "pause_mid_ms": 28800,
+     "pause_dur_ms": 1160,
+     "gemini_boundary_ms": 28774
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "カミュの筆は、岩を押し上げるシーシュポスの体を、息づかいが聞こえるほど生々しく描き出します。",
+     "start_ms": 0,
+     "end_ms": 6960,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.2015,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 7490,
+     "chars_per_sec_boundary": 6.14,
+     "chars_per_sec_speech": 6.61,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "苦しみに歪む顔。",
+     "start_ms": 8020,
+     "end_ms": 9380,
+     "start_p_slot": 0.2322,
+     "end_p_slot": 0.2716,
+     "boundary_start_mid_ms": 7490,
+     "boundary_end_mid_ms": 9710,
+     "chars_per_sec_boundary": 3.6,
+     "chars_per_sec_speech": 5.88,
+     "keywords": [
+      {
+       "text": "苦しみに歪む顔",
+       "sentence_index": 1,
+       "char_offset": 0,
+       "start_ms": 8020,
+       "start_p_slot": 0.2322,
+       "gemini_start_ms": 7935,
+       "mora_est_start_ms": 8020,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "冷たい岩肌にぴたりと押し当てられた頬。",
+     "start_ms": 10040,
+     "end_ms": 12680,
+     "start_p_slot": 0.2907,
+     "end_p_slot": 0.3671,
+     "boundary_start_mid_ms": 9710,
+     "boundary_end_mid_ms": 13090,
+     "chars_per_sec_boundary": 5.62,
+     "chars_per_sec_speech": 7.2,
+     "keywords": [
+      {
+       "text": "冷たい岩肌にぴたりと押し当てられた頬",
+       "sentence_index": 2,
+       "char_offset": 0,
+       "start_ms": 10040,
+       "start_p_slot": 0.2907,
+       "gemini_start_ms": 9921,
+       "mora_est_start_ms": 10040,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "泥にまみれた巨岩の重みを必死に受け止める肩と、砂利を踏みしめて突っ張る足。",
+     "start_ms": 13500,
+     "end_ms": 19280,
+     "start_p_slot": 0.3909,
+     "end_p_slot": 0.5582,
+     "boundary_start_mid_ms": 13090,
+     "boundary_end_mid_ms": 19900,
+     "chars_per_sec_boundary": 5.43,
+     "chars_per_sec_speech": 6.4,
+     "keywords": [
+      {
+       "text": "泥にまみれた巨岩の重み",
+       "sentence_index": 3,
+       "char_offset": 0,
+       "start_ms": 13517,
+       "start_p_slot": 0.3914,
+       "gemini_start_ms": 13534,
+       "mora_est_start_ms": 13500,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "砂利を踏みしめて突っ張る足",
+       "sentence_index": 3,
+       "char_offset": 23,
+       "start_ms": 17014,
+       "start_p_slot": 0.4926,
+       "gemini_start_ms": 17187,
+       "mora_est_start_ms": 16842,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "肺は焼けつき、腕は震え、それでも一寸、また一寸と、彼は斜面を押し上げていきます。",
+     "start_ms": 20520,
+     "end_ms": 28220,
+     "start_p_slot": 0.5941,
+     "end_p_slot": 0.8171,
+     "boundary_start_mid_ms": 19900,
+     "boundary_end_mid_ms": 28800,
+     "chars_per_sec_boundary": 4.49,
+     "chars_per_sec_speech": 5.19,
+     "keywords": [
+      {
+       "text": "肺は焼けつき",
+       "sentence_index": 4,
+       "char_offset": 0,
+       "start_ms": 20520,
+       "start_p_slot": 0.5941,
+       "gemini_start_ms": 20400,
+       "mora_est_start_ms": 20520,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "一寸、また一寸",
+       "sentence_index": 4,
+       "char_offset": 16,
+       "start_ms": 23944,
+       "start_p_slot": 0.6933,
+       "gemini_start_ms": 24113,
+       "mora_est_start_ms": 23775,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 5,
+     "text": "あと少し、あと一歩で、ついに頂上へ届く――。",
+     "start_ms": 29380,
+     "end_ms": 33487,
+     "start_p_slot": 0.8507,
+     "end_p_slot": 0.9696,
+     "boundary_start_mid_ms": 28800,
+     "boundary_end_mid_ms": 33487,
+     "chars_per_sec_boundary": 4.69,
+     "chars_per_sec_speech": 5.36,
+     "keywords": [
+      {
+       "text": "あと少し",
+       "sentence_index": 5,
+       "char_offset": 0,
+       "start_ms": 29380,
+       "start_p_slot": 0.8507,
+       "gemini_start_ms": 29293,
+       "mora_est_start_ms": 29380,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "ついに頂上へ届く",
+       "sentence_index": 5,
+       "char_offset": 11,
+       "start_ms": 31980,
+       "start_p_slot": 0.926,
+       "gemini_start_ms": 31579,
+       "mora_est_start_ms": 31980,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "苦しみに歪む顔",
+     "sentence_index": 1,
+     "char_offset": 0,
+     "start_ms": 8020,
+     "start_p_slot": 0.2322,
+     "gemini_start_ms": 7935,
+     "mora_est_start_ms": 8020,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "冷たい岩肌にぴたりと押し当てられた頬",
+     "sentence_index": 2,
+     "char_offset": 0,
+     "start_ms": 10040,
+     "start_p_slot": 0.2907,
+     "gemini_start_ms": 9921,
+     "mora_est_start_ms": 10040,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "泥にまみれた巨岩の重み",
+     "sentence_index": 3,
+     "char_offset": 0,
+     "start_ms": 13517,
+     "start_p_slot": 0.3914,
+     "gemini_start_ms": 13534,
+     "mora_est_start_ms": 13500,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "砂利を踏みしめて突っ張る足",
+     "sentence_index": 3,
+     "char_offset": 23,
+     "start_ms": 17014,
+     "start_p_slot": 0.4926,
+     "gemini_start_ms": 17187,
+     "mora_est_start_ms": 16842,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "肺は焼けつき",
+     "sentence_index": 4,
+     "char_offset": 0,
+     "start_ms": 20520,
+     "start_p_slot": 0.5941,
+     "gemini_start_ms": 20400,
+     "mora_est_start_ms": 20520,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "一寸、また一寸",
+     "sentence_index": 4,
+     "char_offset": 16,
+     "start_ms": 23944,
+     "start_p_slot": 0.6933,
+     "gemini_start_ms": 24113,
+     "mora_est_start_ms": 23775,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "あと少し",
+     "sentence_index": 5,
+     "char_offset": 0,
+     "start_ms": 29380,
+     "start_p_slot": 0.8507,
+     "gemini_start_ms": 29293,
+     "mora_est_start_ms": 29380,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ついに頂上へ届く",
+     "sentence_index": 5,
+     "char_offset": 11,
+     "start_ms": 31980,
+     "start_p_slot": 0.926,
+     "gemini_start_ms": 31579,
+     "mora_est_start_ms": 31980,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "sp5-fall",
+   "scene": 5,
+   "is_scene_end": true,
+   "audio_ms": 33071,
+   "pad_ms": 1750,
+   "slot_ms": 34821,
+   "chars": 179,
+   "boundary_mid_ms": [
+    0,
+    4850,
+    19410,
+    26150,
+    33071
+   ],
+   "boundary_pause_indices": [
+    2,
+    8,
+    12
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 4280,
+     "pause_end_ms": 5420,
+     "pause_mid_ms": 4850,
+     "pause_dur_ms": 1140,
+     "gemini_boundary_ms": 4928
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 8,
+     "pause_start_ms": 18920,
+     "pause_end_ms": 19900,
+     "pause_mid_ms": 19410,
+     "pause_dur_ms": 980,
+     "gemini_boundary_ms": 19281
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 12,
+     "pause_start_ms": 25700,
+     "pause_end_ms": 26600,
+     "pause_mid_ms": 26150,
+     "pause_dur_ms": 900,
+     "gemini_boundary_ms": 25912
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "そして、頂上にたどり着いた、まさにその瞬間です。",
+     "start_ms": 0,
+     "end_ms": 4280,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1229,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 4850,
+     "chars_per_sec_boundary": 4.95,
+     "chars_per_sec_speech": 5.61,
+     "keywords": [
+      {
+       "text": "まさにその瞬間",
+       "sentence_index": 0,
+       "char_offset": 14,
+       "start_ms": 2960,
+       "start_p_slot": 0.085,
+       "gemini_start_ms": 2576,
+       "mora_est_start_ms": 2960,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "限界まで張りつめていた彼の手をすり抜け、巨岩は自らの重みに引かれてぐらりと傾き――轟音とともに斜面を跳ねながら、あっという間に遠い谷底の闇へと転がり落ちていきます。",
+     "start_ms": 5420,
+     "end_ms": 18920,
+     "start_p_slot": 0.1557,
+     "end_p_slot": 0.5434,
+     "boundary_start_mid_ms": 4850,
+     "boundary_end_mid_ms": 19410,
+     "chars_per_sec_boundary": 5.63,
+     "chars_per_sec_speech": 6.07,
+     "keywords": [
+      {
+       "text": "手をすり抜け",
+       "sentence_index": 1,
+       "char_offset": 13,
+       "start_ms": 7053,
+       "start_p_slot": 0.2026,
+       "gemini_start_ms": 6880,
+       "mora_est_start_ms": 7227,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "ぐらりと傾き",
+       "sentence_index": 1,
+       "char_offset": 33,
+       "start_ms": 10852,
+       "start_p_slot": 0.3116,
+       "gemini_start_ms": 9925,
+       "mora_est_start_ms": 10852,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "轟音とともに斜面を跳ねながら",
+       "sentence_index": 1,
+       "char_offset": 41,
+       "start_ms": 12900,
+       "start_p_slot": 0.3705,
+       "gemini_start_ms": 12901,
+       "mora_est_start_ms": 12900,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "遠い谷底の闇",
+       "sentence_index": 1,
+       "char_offset": 63,
+       "start_ms": 16305,
+       "start_p_slot": 0.4683,
+       "gemini_start_ms": 16266,
+       "mora_est_start_ms": 16345,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "何時間もかけた全身の苦闘が、たった数秒で跡形もなくゼロに還る。",
+     "start_ms": 19900,
+     "end_ms": 25700,
+     "start_p_slot": 0.5715,
+     "end_p_slot": 0.7381,
+     "boundary_start_mid_ms": 19410,
+     "boundary_end_mid_ms": 26150,
+     "chars_per_sec_boundary": 4.6,
+     "chars_per_sec_speech": 5.34,
+     "keywords": [
+      {
+       "text": "ゼロに還る",
+       "sentence_index": 2,
+       "char_offset": 25,
+       "start_ms": 24966,
+       "start_p_slot": 0.717,
+       "gemini_start_ms": 24264,
+       "mora_est_start_ms": 24966,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "頂上には、ひとり取り残されたシーシュポスの荒い息と、深いせいじゃくだけが残されます。",
+     "start_ms": 26600,
+     "end_ms": 33071,
+     "start_p_slot": 0.7639,
+     "end_p_slot": 0.9497,
+     "boundary_start_mid_ms": 26150,
+     "boundary_end_mid_ms": 33071,
+     "chars_per_sec_boundary": 6.07,
+     "chars_per_sec_speech": 6.49,
+     "keywords": [
+      {
+       "text": "深いせいじゃく",
+       "sentence_index": 3,
+       "char_offset": 26,
+       "start_ms": 30946,
+       "start_p_slot": 0.8887,
+       "gemini_start_ms": 30794,
+       "mora_est_start_ms": 31098,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "まさにその瞬間",
+     "sentence_index": 0,
+     "char_offset": 14,
+     "start_ms": 2960,
+     "start_p_slot": 0.085,
+     "gemini_start_ms": 2576,
+     "mora_est_start_ms": 2960,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "手をすり抜け",
+     "sentence_index": 1,
+     "char_offset": 13,
+     "start_ms": 7053,
+     "start_p_slot": 0.2026,
+     "gemini_start_ms": 6880,
+     "mora_est_start_ms": 7227,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ぐらりと傾き",
+     "sentence_index": 1,
+     "char_offset": 33,
+     "start_ms": 10852,
+     "start_p_slot": 0.3116,
+     "gemini_start_ms": 9925,
+     "mora_est_start_ms": 10852,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "轟音とともに斜面を跳ねながら",
+     "sentence_index": 1,
+     "char_offset": 41,
+     "start_ms": 12900,
+     "start_p_slot": 0.3705,
+     "gemini_start_ms": 12901,
+     "mora_est_start_ms": 12900,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "遠い谷底の闇",
+     "sentence_index": 1,
+     "char_offset": 63,
+     "start_ms": 16305,
+     "start_p_slot": 0.4683,
+     "gemini_start_ms": 16266,
+     "mora_est_start_ms": 16345,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "ゼロに還る",
+     "sentence_index": 2,
+     "char_offset": 25,
+     "start_ms": 24966,
+     "start_p_slot": 0.717,
+     "gemini_start_ms": 24264,
+     "mora_est_start_ms": 24966,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "深いせいじゃく",
+     "sentence_index": 3,
+     "char_offset": 26,
+     "start_ms": 30946,
+     "start_p_slot": 0.8887,
+     "gemini_start_ms": 30794,
+     "mora_est_start_ms": 31098,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp6-return",
+   "scene": 6,
+   "is_scene_end": false,
+   "audio_ms": 35510,
+   "pad_ms": 1050,
+   "slot_ms": 36560,
+   "chars": 193,
+   "boundary_mid_ms": [
+    0,
+    6860,
+    12720,
+    26230,
+    28170,
+    35510
+   ],
+   "boundary_pause_indices": [
+    2,
+    5,
+    12,
+    13
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 6380,
+     "pause_end_ms": 7340,
+     "pause_mid_ms": 6860,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 6854
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 5,
+     "pause_start_ms": 11760,
+     "pause_end_ms": 13680,
+     "pause_mid_ms": 12720,
+     "pause_dur_ms": 1920,
+     "gemini_boundary_ms": 12554
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 12,
+     "pause_start_ms": 25720,
+     "pause_end_ms": 26740,
+     "pause_mid_ms": 26230,
+     "pause_dur_ms": 1020,
+     "gemini_boundary_ms": 25828
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 13,
+     "pause_start_ms": 27580,
+     "pause_end_ms": 28760,
+     "pause_mid_ms": 28170,
+     "pause_dur_ms": 1180,
+     "gemini_boundary_ms": 28054
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "この神話を聞くとき、誰もが「必死に岩を押し上げている苦しい姿」に目を奪われます。",
+     "start_ms": 0,
+     "end_ms": 6380,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1745,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 6860,
+     "chars_per_sec_boundary": 5.83,
+     "chars_per_sec_speech": 6.27,
+     "keywords": [
+      {
+       "text": "必死に岩を押し上げている苦しい姿",
+       "sentence_index": 0,
+       "char_offset": 14,
+       "start_ms": 2900,
+       "start_p_slot": 0.0793,
+       "gemini_start_ms": 2516,
+       "mora_est_start_ms": 2900,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "けれどカミュがじっと目を凝らしたのは、まったく別の場面でした。",
+     "start_ms": 7340,
+     "end_ms": 11760,
+     "start_p_slot": 0.2008,
+     "end_p_slot": 0.3217,
+     "boundary_start_mid_ms": 6860,
+     "boundary_end_mid_ms": 12720,
+     "chars_per_sec_boundary": 5.29,
+     "chars_per_sec_speech": 7.01,
+     "keywords": [
+      {
+       "text": "まったく別の場面",
+       "sentence_index": 1,
+       "char_offset": 19,
+       "start_ms": 10420,
+       "start_p_slot": 0.285,
+       "gemini_start_ms": 9265,
+       "mora_est_start_ms": 10420,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "岩が谷底へ転がり落ちていったあと、頂上に立つシーシュポスがくるりと向きを変え、ふもとの岩へ向かって一歩ずつ山を下りていく――あの「下り坂の時間」です。",
+     "start_ms": 13680,
+     "end_ms": 25720,
+     "start_p_slot": 0.3742,
+     "end_p_slot": 0.7035,
+     "boundary_start_mid_ms": 12720,
+     "boundary_end_mid_ms": 26230,
+     "chars_per_sec_boundary": 5.55,
+     "chars_per_sec_speech": 6.23,
+     "keywords": [
+      {
+       "text": "くるりと向きを変え",
+       "sentence_index": 2,
+       "char_offset": 29,
+       "start_ms": 17905,
+       "start_p_slot": 0.4897,
+       "gemini_start_ms": 17981,
+       "mora_est_start_ms": 17829,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "下り坂の時間",
+       "sentence_index": 2,
+       "char_offset": 65,
+       "start_ms": 24413,
+       "start_p_slot": 0.6678,
+       "gemini_start_ms": 24320,
+       "mora_est_start_ms": 24506,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "カミュは書きます。",
+     "start_ms": 26740,
+     "end_ms": 27580,
+     "start_p_slot": 0.7314,
+     "end_p_slot": 0.7544,
+     "boundary_start_mid_ms": 26230,
+     "boundary_end_mid_ms": 28170,
+     "chars_per_sec_boundary": 4.64,
+     "chars_per_sec_speech": 10.71,
+     "keywords": []
+    },
+    {
+     "index": 4,
+     "text": "「シーシュポスが私の心を捉えるのは、この帰り道、この休止のあいだである」と。",
+     "start_ms": 28760,
+     "end_ms": 35510,
+     "start_p_slot": 0.7867,
+     "end_p_slot": 0.9713,
+     "boundary_start_mid_ms": 28170,
+     "boundary_end_mid_ms": 35510,
+     "chars_per_sec_boundary": 5.18,
+     "chars_per_sec_speech": 5.63,
+     "keywords": [
+      {
+       "text": "この帰り道",
+       "sentence_index": 4,
+       "char_offset": 18,
+       "start_ms": 31591,
+       "start_p_slot": 0.8641,
+       "gemini_start_ms": 31519,
+       "mora_est_start_ms": 31663,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "この休止のあいだである",
+       "sentence_index": 4,
+       "char_offset": 24,
+       "start_ms": 33200,
+       "start_p_slot": 0.9081,
+       "gemini_start_ms": 32906,
+       "mora_est_start_ms": 33200,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "必死に岩を押し上げている苦しい姿",
+     "sentence_index": 0,
+     "char_offset": 14,
+     "start_ms": 2900,
+     "start_p_slot": 0.0793,
+     "gemini_start_ms": 2516,
+     "mora_est_start_ms": 2900,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "まったく別の場面",
+     "sentence_index": 1,
+     "char_offset": 19,
+     "start_ms": 10420,
+     "start_p_slot": 0.285,
+     "gemini_start_ms": 9265,
+     "mora_est_start_ms": 10420,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "くるりと向きを変え",
+     "sentence_index": 2,
+     "char_offset": 29,
+     "start_ms": 17905,
+     "start_p_slot": 0.4897,
+     "gemini_start_ms": 17981,
+     "mora_est_start_ms": 17829,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "下り坂の時間",
+     "sentence_index": 2,
+     "char_offset": 65,
+     "start_ms": 24413,
+     "start_p_slot": 0.6678,
+     "gemini_start_ms": 24320,
+     "mora_est_start_ms": 24506,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "この帰り道",
+     "sentence_index": 4,
+     "char_offset": 18,
+     "start_ms": 31591,
+     "start_p_slot": 0.8641,
+     "gemini_start_ms": 31519,
+     "mora_est_start_ms": 31663,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "この休止のあいだである",
+     "sentence_index": 4,
+     "char_offset": 24,
+     "start_ms": 33200,
+     "start_p_slot": 0.9081,
+     "gemini_start_ms": 32906,
+     "mora_est_start_ms": 33200,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    }
+   ]
+  },
+  {
+   "id": "sp6-conscience",
+   "scene": 6,
+   "is_scene_end": false,
+   "audio_ms": 34380,
+   "pad_ms": 1050,
+   "slot_ms": 35430,
+   "chars": 199,
+   "boundary_mid_ms": [
+    0,
+    5240,
+    16800,
+    20790,
+    26910,
+    28840,
+    34380
+   ],
+   "boundary_pause_indices": [
+    1,
+    6,
+    9,
+    12,
+    13
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 4780,
+     "pause_end_ms": 5700,
+     "pause_mid_ms": 5240,
+     "pause_dur_ms": 920,
+     "gemini_boundary_ms": 5221
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 6,
+     "pause_start_ms": 16400,
+     "pause_end_ms": 17200,
+     "pause_mid_ms": 16800,
+     "pause_dur_ms": 800,
+     "gemini_boundary_ms": 16930
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 9,
+     "pause_start_ms": 20280,
+     "pause_end_ms": 21300,
+     "pause_mid_ms": 20790,
+     "pause_dur_ms": 1020,
+     "gemini_boundary_ms": 20953
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 12,
+     "pause_start_ms": 26480,
+     "pause_end_ms": 27340,
+     "pause_mid_ms": 26910,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 26753
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 13,
+     "pause_start_ms": 28500,
+     "pause_end_ms": 29180,
+     "pause_mid_ms": 28840,
+     "pause_dur_ms": 680,
+     "gemini_boundary_ms": 28880
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "岩を押している最中は、ただ目の前の重さに耐えることで精一杯です。",
+     "start_ms": 0,
+     "end_ms": 4780,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1349,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 5240,
+     "chars_per_sec_boundary": 6.11,
+     "chars_per_sec_speech": 6.69,
+     "keywords": []
+    },
+    {
+     "index": 1,
+     "text": "けれど、岩から離れたこの下り坂のあいだ、張りつめていた筋肉がゆるみ、呼吸が整うにつれて、彼の頭は氷のように澄みわたっていきます。",
+     "start_ms": 5700,
+     "end_ms": 16400,
+     "start_p_slot": 0.1609,
+     "end_p_slot": 0.4629,
+     "boundary_start_mid_ms": 5240,
+     "boundary_end_mid_ms": 16800,
+     "chars_per_sec_boundary": 5.54,
+     "chars_per_sec_speech": 5.98,
+     "keywords": [
+      {
+       "text": "岩から離れた",
+       "sentence_index": 1,
+       "char_offset": 4,
+       "start_ms": 6831,
+       "start_p_slot": 0.1928,
+       "gemini_start_ms": 6828,
+       "mora_est_start_ms": 6834,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "呼吸が整う",
+       "sentence_index": 1,
+       "char_offset": 34,
+       "start_ms": 12081,
+       "start_p_slot": 0.341,
+       "gemini_start_ms": 12019,
+       "mora_est_start_ms": 12143,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "氷のように澄みわたって",
+       "sentence_index": 1,
+       "char_offset": 48,
+       "start_ms": 14512,
+       "start_p_slot": 0.4096,
+       "gemini_start_ms": 14515,
+       "mora_est_start_ms": 14510,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "カミュはこの下り坂を「意識の時間」と呼びました。",
+     "start_ms": 17200,
+     "end_ms": 20280,
+     "start_p_slot": 0.4855,
+     "end_p_slot": 0.5724,
+     "boundary_start_mid_ms": 16800,
+     "boundary_end_mid_ms": 20790,
+     "chars_per_sec_boundary": 6.02,
+     "chars_per_sec_speech": 7.79,
+     "keywords": [
+      {
+       "text": "意識の時間",
+       "sentence_index": 2,
+       "char_offset": 11,
+       "start_ms": 18671,
+       "start_p_slot": 0.527,
+       "gemini_start_ms": 18867,
+       "mora_est_start_ms": 18474,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "澄みわたった彼の心に、まず重くのしかかってくるのは、冷たい現実です。",
+     "start_ms": 21300,
+     "end_ms": 26480,
+     "start_p_slot": 0.6012,
+     "end_p_slot": 0.7474,
+     "boundary_start_mid_ms": 20790,
+     "boundary_end_mid_ms": 26910,
+     "chars_per_sec_boundary": 5.56,
+     "chars_per_sec_speech": 6.56,
+     "keywords": []
+    },
+    {
+     "index": 4,
+     "text": "「また最初からだ。",
+     "start_ms": 27340,
+     "end_ms": 28500,
+     "start_p_slot": 0.7717,
+     "end_p_slot": 0.8044,
+     "boundary_start_mid_ms": 26910,
+     "boundary_end_mid_ms": 28840,
+     "chars_per_sec_boundary": 4.66,
+     "chars_per_sec_speech": 7.76,
+     "keywords": [
+      {
+       "text": "また最初からだ",
+       "sentence_index": 4,
+       "char_offset": 1,
+       "start_ms": 27342,
+       "start_p_slot": 0.7717,
+       "gemini_start_ms": 27332,
+       "mora_est_start_ms": 27352,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 5,
+     "text": "あのふもとには岩が待っていて、この苦しみに終わりは二度と来ないのだ」と。",
+     "start_ms": 29180,
+     "end_ms": 34380,
+     "start_p_slot": 0.8236,
+     "end_p_slot": 0.9704,
+     "boundary_start_mid_ms": 28840,
+     "boundary_end_mid_ms": 34380,
+     "chars_per_sec_boundary": 6.5,
+     "chars_per_sec_speech": 6.92,
+     "keywords": [
+      {
+       "text": "この苦しみに終わりは二度と来ない",
+       "sentence_index": 5,
+       "char_offset": 15,
+       "start_ms": 31484,
+       "start_p_slot": 0.8886,
+       "gemini_start_ms": 30647,
+       "mora_est_start_ms": 31484,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "岩から離れた",
+     "sentence_index": 1,
+     "char_offset": 4,
+     "start_ms": 6831,
+     "start_p_slot": 0.1928,
+     "gemini_start_ms": 6828,
+     "mora_est_start_ms": 6834,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "呼吸が整う",
+     "sentence_index": 1,
+     "char_offset": 34,
+     "start_ms": 12081,
+     "start_p_slot": 0.341,
+     "gemini_start_ms": 12019,
+     "mora_est_start_ms": 12143,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "氷のように澄みわたって",
+     "sentence_index": 1,
+     "char_offset": 48,
+     "start_ms": 14512,
+     "start_p_slot": 0.4096,
+     "gemini_start_ms": 14515,
+     "mora_est_start_ms": 14510,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "意識の時間",
+     "sentence_index": 2,
+     "char_offset": 11,
+     "start_ms": 18671,
+     "start_p_slot": 0.527,
+     "gemini_start_ms": 18867,
+     "mora_est_start_ms": 18474,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "また最初からだ",
+     "sentence_index": 4,
+     "char_offset": 1,
+     "start_ms": 27342,
+     "start_p_slot": 0.7717,
+     "gemini_start_ms": 27332,
+     "mora_est_start_ms": 27352,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "この苦しみに終わりは二度と来ない",
+     "sentence_index": 5,
+     "char_offset": 15,
+     "start_ms": 31484,
+     "start_p_slot": 0.8886,
+     "gemini_start_ms": 30647,
+     "mora_est_start_ms": 31484,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp6-hope-trap",
+   "scene": 6,
+   "is_scene_end": false,
+   "audio_ms": 50250,
+   "pad_ms": 1050,
+   "slot_ms": 51300,
+   "chars": 334,
+   "boundary_mid_ms": [
+    0,
+    5440,
+    7700,
+    15140,
+    19660,
+    31750,
+    41870,
+    50250
+   ],
+   "boundary_pause_indices": [
+    1,
+    2,
+    5,
+    7,
+    12,
+    16
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 4960,
+     "pause_end_ms": 5920,
+     "pause_mid_ms": 5440,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 5204
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 2,
+     "pause_start_ms": 7240,
+     "pause_end_ms": 8160,
+     "pause_mid_ms": 7700,
+     "pause_dur_ms": 920,
+     "gemini_boundary_ms": 7897
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 5,
+     "pause_start_ms": 14840,
+     "pause_end_ms": 15440,
+     "pause_mid_ms": 15140,
+     "pause_dur_ms": 600,
+     "gemini_boundary_ms": 16362
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 7,
+     "pause_start_ms": 19220,
+     "pause_end_ms": 20100,
+     "pause_mid_ms": 19660,
+     "pause_dur_ms": 880,
+     "gemini_boundary_ms": 19899
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 12,
+     "pause_start_ms": 31300,
+     "pause_end_ms": 32200,
+     "pause_mid_ms": 31750,
+     "pause_dur_ms": 900,
+     "gemini_boundary_ms": 31636
+    },
+    {
+     "after_sentence": 5,
+     "pause_index": 16,
+     "pause_start_ms": 41440,
+     "pause_end_ms": 42300,
+     "pause_mid_ms": 41870,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 41665
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "下り坂を一歩ずつ踏みしめながら、シーシュポスはその苦しみの正体を見つめます。",
+     "start_ms": 0,
+     "end_ms": 4960,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.0967,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 5440,
+     "chars_per_sec_boundary": 6.99,
+     "chars_per_sec_speech": 7.66,
+     "keywords": [
+      {
+       "text": "苦しみの正体",
+       "sentence_index": 0,
+       "char_offset": 25,
+       "start_ms": 3123,
+       "start_p_slot": 0.0609,
+       "gemini_start_ms": 2907,
+       "mora_est_start_ms": 3339,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "カミュはこう問いかけます。",
+     "start_ms": 5920,
+     "end_ms": 7240,
+     "start_p_slot": 0.1154,
+     "end_p_slot": 0.1411,
+     "boundary_start_mid_ms": 5440,
+     "boundary_end_mid_ms": 7700,
+     "chars_per_sec_boundary": 5.75,
+     "chars_per_sec_speech": 9.85,
+     "keywords": []
+    },
+    {
+     "index": 2,
+     "text": "「もし一歩ごとに『今度こそ頂上で岩が止まるかもしれない』という希望が彼を支えていたとしたら、いったいどこに彼の苦しみがあるだろう？」。",
+     "start_ms": 8160,
+     "end_ms": 14840,
+     "start_p_slot": 0.1591,
+     "end_p_slot": 0.2893,
+     "boundary_start_mid_ms": 7700,
+     "boundary_end_mid_ms": 15140,
+     "chars_per_sec_boundary": 9.01,
+     "chars_per_sec_speech": 10.03,
+     "keywords": [
+      {
+       "text": "今度こそ頂上で岩が止まるかもしれない",
+       "sentence_index": 2,
+       "char_offset": 9,
+       "start_ms": 8871,
+       "start_p_slot": 0.1729,
+       "gemini_start_ms": 9929,
+       "mora_est_start_ms": 8871,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "どこに彼の苦しみがあるだろう",
+       "sentence_index": 2,
+       "char_offset": 50,
+       "start_ms": 13577,
+       "start_p_slot": 0.2647,
+       "gemini_start_ms": 15523,
+       "mora_est_start_ms": 13577,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "考えてみてください。",
+     "start_ms": 15440,
+     "end_ms": 19220,
+     "start_p_slot": 0.301,
+     "end_p_slot": 0.3747,
+     "boundary_start_mid_ms": 15140,
+     "boundary_end_mid_ms": 19660,
+     "chars_per_sec_boundary": 2.21,
+     "chars_per_sec_speech": 2.65,
+     "keywords": []
+    },
+    {
+     "index": 4,
+     "text": "もしシーシュポスが、「次こそは岩が止まるかもしれない」「いつか神々が許して、この罰を終わらせてくれるかもしれない」という希望にしがみついて岩を押していたら、どうなるでしょうか。",
+     "start_ms": 20100,
+     "end_ms": 31300,
+     "start_p_slot": 0.3918,
+     "end_p_slot": 0.6101,
+     "boundary_start_mid_ms": 19660,
+     "boundary_end_mid_ms": 31750,
+     "chars_per_sec_boundary": 7.28,
+     "chars_per_sec_speech": 7.86,
+     "keywords": [
+      {
+       "text": "いつか神々が許して",
+       "sentence_index": 4,
+       "char_offset": 28,
+       "start_ms": 23395,
+       "start_p_slot": 0.456,
+       "gemini_start_ms": 24354,
+       "mora_est_start_ms": 23395,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 5,
+     "text": "岩が転がり落ちるたび、彼の心は何度でも期待を裏切られ、そのたびに神々の狙いどおり、深い絶望に打ち砕かれ続けたはずです。",
+     "start_ms": 32200,
+     "end_ms": 41440,
+     "start_p_slot": 0.6277,
+     "end_p_slot": 0.8078,
+     "boundary_start_mid_ms": 31750,
+     "boundary_end_mid_ms": 41870,
+     "chars_per_sec_boundary": 5.83,
+     "chars_per_sec_speech": 6.39,
+     "keywords": [
+      {
+       "text": "何度でも期待を裏切られ",
+       "sentence_index": 5,
+       "char_offset": 15,
+       "start_ms": 34654,
+       "start_p_slot": 0.6755,
+       "gemini_start_ms": 34583,
+       "mora_est_start_ms": 34724,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "深い絶望に打ち砕かれ",
+       "sentence_index": 5,
+       "char_offset": 41,
+       "start_ms": 39040,
+       "start_p_slot": 0.761,
+       "gemini_start_ms": 39068,
+       "mora_est_start_ms": 39040,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 6,
+     "text": "自分をほんとうに傷つけていたのは、岩の重さではなく、「いつか救われるかもしれない」という淡いげんそうの方だったのです。",
+     "start_ms": 42300,
+     "end_ms": 50250,
+     "start_p_slot": 0.8246,
+     "end_p_slot": 0.9795,
+     "boundary_start_mid_ms": 41870,
+     "boundary_end_mid_ms": 50250,
+     "chars_per_sec_boundary": 7.04,
+     "chars_per_sec_speech": 7.42,
+     "keywords": [
+      {
+       "text": "岩の重さではなく",
+       "sentence_index": 6,
+       "char_offset": 17,
+       "start_ms": 44756,
+       "start_p_slot": 0.8724,
+       "gemini_start_ms": 44702,
+       "mora_est_start_ms": 44810,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "淡いげんそう",
+       "sentence_index": 6,
+       "char_offset": 44,
+       "start_ms": 48364,
+       "start_p_slot": 0.9428,
+       "gemini_start_ms": 48108,
+       "mora_est_start_ms": 48620,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "苦しみの正体",
+     "sentence_index": 0,
+     "char_offset": 25,
+     "start_ms": 3123,
+     "start_p_slot": 0.0609,
+     "gemini_start_ms": 2907,
+     "mora_est_start_ms": 3339,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "今度こそ頂上で岩が止まるかもしれない",
+     "sentence_index": 2,
+     "char_offset": 9,
+     "start_ms": 8871,
+     "start_p_slot": 0.1729,
+     "gemini_start_ms": 9929,
+     "mora_est_start_ms": 8871,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "どこに彼の苦しみがあるだろう",
+     "sentence_index": 2,
+     "char_offset": 50,
+     "start_ms": 13577,
+     "start_p_slot": 0.2647,
+     "gemini_start_ms": 15523,
+     "mora_est_start_ms": 13577,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "いつか神々が許して",
+     "sentence_index": 4,
+     "char_offset": 28,
+     "start_ms": 23395,
+     "start_p_slot": 0.456,
+     "gemini_start_ms": 24354,
+     "mora_est_start_ms": 23395,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "何度でも期待を裏切られ",
+     "sentence_index": 5,
+     "char_offset": 15,
+     "start_ms": 34654,
+     "start_p_slot": 0.6755,
+     "gemini_start_ms": 34583,
+     "mora_est_start_ms": 34724,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "深い絶望に打ち砕かれ",
+     "sentence_index": 5,
+     "char_offset": 41,
+     "start_ms": 39040,
+     "start_p_slot": 0.761,
+     "gemini_start_ms": 39068,
+     "mora_est_start_ms": 39040,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "岩の重さではなく",
+     "sentence_index": 6,
+     "char_offset": 17,
+     "start_ms": 44756,
+     "start_p_slot": 0.8724,
+     "gemini_start_ms": 44702,
+     "mora_est_start_ms": 44810,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "淡いげんそう",
+     "sentence_index": 6,
+     "char_offset": 44,
+     "start_ms": 48364,
+     "start_p_slot": 0.9428,
+     "gemini_start_ms": 48108,
+     "mora_est_start_ms": 48620,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp6-scorn",
+   "scene": 6,
+   "is_scene_end": false,
+   "audio_ms": 44910,
+   "pad_ms": 1050,
+   "slot_ms": 45960,
+   "chars": 277,
+   "boundary_mid_ms": [
+    0,
+    3940,
+    9170,
+    13590,
+    16500,
+    18460,
+    22010,
+    25630,
+    38670,
+    40280,
+    44910
+   ],
+   "boundary_pause_indices": [
+    1,
+    3,
+    5,
+    7,
+    8,
+    10,
+    12,
+    18,
+    19
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 3380,
+     "pause_end_ms": 4500,
+     "pause_mid_ms": 3940,
+     "pause_dur_ms": 1120,
+     "gemini_boundary_ms": 3944
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 3,
+     "pause_start_ms": 8740,
+     "pause_end_ms": 9600,
+     "pause_mid_ms": 9170,
+     "pause_dur_ms": 860,
+     "gemini_boundary_ms": 8887
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 5,
+     "pause_start_ms": 13200,
+     "pause_end_ms": 13980,
+     "pause_mid_ms": 13590,
+     "pause_dur_ms": 780,
+     "gemini_boundary_ms": 13560
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 7,
+     "pause_start_ms": 16120,
+     "pause_end_ms": 16880,
+     "pause_mid_ms": 16500,
+     "pause_dur_ms": 760,
+     "gemini_boundary_ms": 16715
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 8,
+     "pause_start_ms": 18080,
+     "pause_end_ms": 18840,
+     "pause_mid_ms": 18460,
+     "pause_dur_ms": 760,
+     "gemini_boundary_ms": 18792
+    },
+    {
+     "after_sentence": 5,
+     "pause_index": 10,
+     "pause_start_ms": 21620,
+     "pause_end_ms": 22400,
+     "pause_mid_ms": 22010,
+     "pause_dur_ms": 780,
+     "gemini_boundary_ms": 22058
+    },
+    {
+     "after_sentence": 6,
+     "pause_index": 12,
+     "pause_start_ms": 25240,
+     "pause_end_ms": 26020,
+     "pause_mid_ms": 25630,
+     "pause_dur_ms": 780,
+     "gemini_boundary_ms": 25752
+    },
+    {
+     "after_sentence": 7,
+     "pause_index": 18,
+     "pause_start_ms": 38320,
+     "pause_end_ms": 39020,
+     "pause_mid_ms": 38670,
+     "pause_dur_ms": 700,
+     "gemini_boundary_ms": 38483
+    },
+    {
+     "after_sentence": 8,
+     "pause_index": 19,
+     "pause_start_ms": 39920,
+     "pause_end_ms": 40640,
+     "pause_mid_ms": 40280,
+     "pause_dur_ms": 720,
+     "gemini_boundary_ms": 40051
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "下り坂の途中で、シーシュポスの眼差しが変わります。",
+     "start_ms": 0,
+     "end_ms": 3380,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.0735,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 3940,
+     "chars_per_sec_boundary": 6.35,
+     "chars_per_sec_speech": 7.4,
+     "keywords": [
+      {
+       "text": "眼差しが変わります",
+       "sentence_index": 0,
+       "char_offset": 15,
+       "start_ms": 2071,
+       "start_p_slot": 0.0451,
+       "gemini_start_ms": 1967,
+       "mora_est_start_ms": 2174,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "彼はもう、空の上にいる神々を仰いで許しを乞うこともしません。",
+     "start_ms": 4500,
+     "end_ms": 8740,
+     "start_p_slot": 0.0979,
+     "end_p_slot": 0.1902,
+     "boundary_start_mid_ms": 3940,
+     "boundary_end_mid_ms": 9170,
+     "chars_per_sec_boundary": 5.74,
+     "chars_per_sec_speech": 7.08,
+     "keywords": [
+      {
+       "text": "許しを乞うこともしません",
+       "sentence_index": 1,
+       "char_offset": 17,
+       "start_ms": 7280,
+       "start_p_slot": 0.1584,
+       "gemini_start_ms": 6500,
+       "mora_est_start_ms": 7280,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "「次こそ止まるかもしれない」と自分に嘘をつくこともしません。",
+     "start_ms": 9600,
+     "end_ms": 13200,
+     "start_p_slot": 0.2089,
+     "end_p_slot": 0.2872,
+     "boundary_start_mid_ms": 9170,
+     "boundary_end_mid_ms": 13590,
+     "chars_per_sec_boundary": 6.79,
+     "chars_per_sec_speech": 8.33,
+     "keywords": []
+    },
+    {
+     "index": 3,
+     "text": "「この岩は、次も必ず落ちる。",
+     "start_ms": 13980,
+     "end_ms": 16120,
+     "start_p_slot": 0.3042,
+     "end_p_slot": 0.3507,
+     "boundary_start_mid_ms": 13590,
+     "boundary_end_mid_ms": 16500,
+     "chars_per_sec_boundary": 4.81,
+     "chars_per_sec_speech": 6.54,
+     "keywords": [
+      {
+       "text": "この岩は、次も必ず落ちる",
+       "sentence_index": 3,
+       "char_offset": 1,
+       "start_ms": 13992,
+       "start_p_slot": 0.3044,
+       "gemini_start_ms": 14708,
+       "mora_est_start_ms": 13992,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "奇跡も救いも来ない。",
+     "start_ms": 16880,
+     "end_ms": 18080,
+     "start_p_slot": 0.3673,
+     "end_p_slot": 0.3934,
+     "boundary_start_mid_ms": 16500,
+     "boundary_end_mid_ms": 18460,
+     "chars_per_sec_boundary": 5.1,
+     "chars_per_sec_speech": 8.33,
+     "keywords": []
+    },
+    {
+     "index": 5,
+     "text": "これが、自分に与えられた運命のすべてだ」。",
+     "start_ms": 18840,
+     "end_ms": 21620,
+     "start_p_slot": 0.4099,
+     "end_p_slot": 0.4704,
+     "boundary_start_mid_ms": 18460,
+     "boundary_end_mid_ms": 22010,
+     "chars_per_sec_boundary": 5.92,
+     "chars_per_sec_speech": 7.55,
+     "keywords": []
+    },
+    {
+     "index": 6,
+     "text": "そう一点の曇りもなく見極めた瞬間――不思議な逆転が起きます。",
+     "start_ms": 22400,
+     "end_ms": 25240,
+     "start_p_slot": 0.4874,
+     "end_p_slot": 0.5492,
+     "boundary_start_mid_ms": 22010,
+     "boundary_end_mid_ms": 25630,
+     "chars_per_sec_boundary": 8.29,
+     "chars_per_sec_speech": 10.56,
+     "keywords": [
+      {
+       "text": "不思議な逆転",
+       "sentence_index": 6,
+       "char_offset": 18,
+       "start_ms": 24113,
+       "start_p_slot": 0.5246,
+       "gemini_start_ms": 23995,
+       "mora_est_start_ms": 24231,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 7,
+     "text": "絶望をごまかす希望さえ手放し、自分の運命をすみからすみまで澄んだ目で見下ろしている人間を、神々はそれ以上、どんな罰で脅すことができるでしょうか。",
+     "start_ms": 26020,
+     "end_ms": 38320,
+     "start_p_slot": 0.5661,
+     "end_p_slot": 0.8338,
+     "boundary_start_mid_ms": 25630,
+     "boundary_end_mid_ms": 38670,
+     "chars_per_sec_boundary": 5.52,
+     "chars_per_sec_speech": 5.85,
+     "keywords": [
+      {
+       "text": "希望さえ手放し",
+       "sentence_index": 7,
+       "char_offset": 7,
+       "start_ms": 27038,
+       "start_p_slot": 0.5883,
+       "gemini_start_ms": 28848,
+       "mora_est_start_ms": 27038,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "澄んだ目で見下ろしている",
+       "sentence_index": 7,
+       "char_offset": 29,
+       "start_ms": 31900,
+       "start_p_slot": 0.6941,
+       "gemini_start_ms": 32023,
+       "mora_est_start_ms": 31900,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "どんな罰で脅す",
+       "sentence_index": 7,
+       "char_offset": 53,
+       "start_ms": 36138,
+       "start_p_slot": 0.7863,
+       "gemini_start_ms": 36157,
+       "mora_est_start_ms": 36119,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 8,
+     "text": "カミュは書きます。",
+     "start_ms": 39020,
+     "end_ms": 39920,
+     "start_p_slot": 0.849,
+     "end_p_slot": 0.8686,
+     "boundary_start_mid_ms": 38670,
+     "boundary_end_mid_ms": 40280,
+     "chars_per_sec_boundary": 5.59,
+     "chars_per_sec_speech": 10.0,
+     "keywords": []
+    },
+    {
+     "index": 9,
+     "text": "「毅然と見下ろすことによって、乗り越えられない運命などひとつもない」と。",
+     "start_ms": 40640,
+     "end_ms": 44910,
+     "start_p_slot": 0.8842,
+     "end_p_slot": 0.9772,
+     "boundary_start_mid_ms": 40280,
+     "boundary_end_mid_ms": 44910,
+     "chars_per_sec_boundary": 7.78,
+     "chars_per_sec_speech": 8.43,
+     "keywords": [
+      {
+       "text": "毅然と見下ろすことによって",
+       "sentence_index": 9,
+       "char_offset": 1,
+       "start_ms": 40649,
+       "start_p_slot": 0.8844,
+       "gemini_start_ms": 41409,
+       "mora_est_start_ms": 40649,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "眼差しが変わります",
+     "sentence_index": 0,
+     "char_offset": 15,
+     "start_ms": 2071,
+     "start_p_slot": 0.0451,
+     "gemini_start_ms": 1967,
+     "mora_est_start_ms": 2174,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "許しを乞うこともしません",
+     "sentence_index": 1,
+     "char_offset": 17,
+     "start_ms": 7280,
+     "start_p_slot": 0.1584,
+     "gemini_start_ms": 6500,
+     "mora_est_start_ms": 7280,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "この岩は、次も必ず落ちる",
+     "sentence_index": 3,
+     "char_offset": 1,
+     "start_ms": 13992,
+     "start_p_slot": 0.3044,
+     "gemini_start_ms": 14708,
+     "mora_est_start_ms": 13992,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "不思議な逆転",
+     "sentence_index": 6,
+     "char_offset": 18,
+     "start_ms": 24113,
+     "start_p_slot": 0.5246,
+     "gemini_start_ms": 23995,
+     "mora_est_start_ms": 24231,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "希望さえ手放し",
+     "sentence_index": 7,
+     "char_offset": 7,
+     "start_ms": 27038,
+     "start_p_slot": 0.5883,
+     "gemini_start_ms": 28848,
+     "mora_est_start_ms": 27038,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "澄んだ目で見下ろしている",
+     "sentence_index": 7,
+     "char_offset": 29,
+     "start_ms": 31900,
+     "start_p_slot": 0.6941,
+     "gemini_start_ms": 32023,
+     "mora_est_start_ms": 31900,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "どんな罰で脅す",
+     "sentence_index": 7,
+     "char_offset": 53,
+     "start_ms": 36138,
+     "start_p_slot": 0.7863,
+     "gemini_start_ms": 36157,
+     "mora_est_start_ms": 36119,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "毅然と見下ろすことによって",
+     "sentence_index": 9,
+     "char_offset": 1,
+     "start_ms": 40649,
+     "start_p_slot": 0.8844,
+     "gemini_start_ms": 41409,
+     "mora_est_start_ms": 40649,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp6-own-rock",
+   "scene": 6,
+   "is_scene_end": true,
+   "audio_ms": 45509,
+   "pad_ms": 1750,
+   "slot_ms": 47259,
+   "chars": 242,
+   "boundary_mid_ms": [
+    0,
+    6650,
+    14000,
+    19290,
+    35140,
+    38840,
+    42240,
+    45509
+   ],
+   "boundary_pause_indices": [
+    3,
+    7,
+    9,
+    16,
+    18,
+    20
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 3,
+     "pause_start_ms": 6160,
+     "pause_end_ms": 7140,
+     "pause_mid_ms": 6650,
+     "pause_dur_ms": 980,
+     "gemini_boundary_ms": 6462
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 7,
+     "pause_start_ms": 13500,
+     "pause_end_ms": 14500,
+     "pause_mid_ms": 14000,
+     "pause_dur_ms": 1000,
+     "gemini_boundary_ms": 13956
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 9,
+     "pause_start_ms": 18840,
+     "pause_end_ms": 19740,
+     "pause_mid_ms": 19290,
+     "pause_dur_ms": 900,
+     "gemini_boundary_ms": 19363
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 16,
+     "pause_start_ms": 34660,
+     "pause_end_ms": 35620,
+     "pause_mid_ms": 35140,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 34981
+    },
+    {
+     "after_sentence": 4,
+     "pause_index": 18,
+     "pause_start_ms": 38400,
+     "pause_end_ms": 39280,
+     "pause_mid_ms": 38840,
+     "pause_dur_ms": 880,
+     "gemini_boundary_ms": 38725
+    },
+    {
+     "after_sentence": 5,
+     "pause_index": 20,
+     "pause_start_ms": 41760,
+     "pause_end_ms": 42720,
+     "pause_mid_ms": 42240,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 42075
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "重く、しかし乱れのない確かな足取りで、シーシュポスはふもとへ降り立ちます。",
+     "start_ms": 0,
+     "end_ms": 6160,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1303,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 6650,
+     "chars_per_sec_boundary": 5.56,
+     "chars_per_sec_speech": 6.01,
+     "keywords": [
+      {
+       "text": "ふもとへ降り立ちます",
+       "sentence_index": 0,
+       "char_offset": 26,
+       "start_ms": 4708,
+       "start_p_slot": 0.0996,
+       "gemini_start_ms": 4595,
+       "mora_est_start_ms": 4821,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "目の前には、さきほど転がり落ちた巨大な岩が、冷たく静かに横たわっています。",
+     "start_ms": 7140,
+     "end_ms": 13500,
+     "start_p_slot": 0.1511,
+     "end_p_slot": 0.2857,
+     "boundary_start_mid_ms": 6650,
+     "boundary_end_mid_ms": 14000,
+     "chars_per_sec_boundary": 5.03,
+     "chars_per_sec_speech": 5.82,
+     "keywords": [
+      {
+       "text": "冷たく静かに横たわっています",
+       "sentence_index": 1,
+       "char_offset": 22,
+       "start_ms": 11284,
+       "start_p_slot": 0.2388,
+       "gemini_start_ms": 11215,
+       "mora_est_start_ms": 11353,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "神々はそれを、「無理やり押させるための罰」としてそこに置きました。",
+     "start_ms": 14500,
+     "end_ms": 18840,
+     "start_p_slot": 0.3068,
+     "end_p_slot": 0.3987,
+     "boundary_start_mid_ms": 14000,
+     "boundary_end_mid_ms": 19290,
+     "chars_per_sec_boundary": 6.24,
+     "chars_per_sec_speech": 7.6,
+     "keywords": [
+      {
+       "text": "無理やり押させるための罰",
+       "sentence_index": 2,
+       "char_offset": 8,
+       "start_ms": 15293,
+       "start_p_slot": 0.3236,
+       "gemini_start_ms": 15909,
+       "mora_est_start_ms": 15293,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "けれど今、誰に急かされるでも、誰に命じられるでもなく、自ら一歩前へ進み出て、そのざらついた岩肌に自分の両手を重ねるのは――他の誰でもない、シーシュポス自身の意思です。",
+     "start_ms": 19740,
+     "end_ms": 34660,
+     "start_p_slot": 0.4177,
+     "end_p_slot": 0.7334,
+     "boundary_start_mid_ms": 19290,
+     "boundary_end_mid_ms": 35140,
+     "chars_per_sec_boundary": 5.24,
+     "chars_per_sec_speech": 5.56,
+     "keywords": [
+      {
+       "text": "自ら一歩前へ進み出て",
+       "sentence_index": 3,
+       "char_offset": 27,
+       "start_ms": 25004,
+       "start_p_slot": 0.5291,
+       "gemini_start_ms": 25065,
+       "mora_est_start_ms": 24944,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "自分の両手を重ねる",
+       "sentence_index": 3,
+       "char_offset": 48,
+       "start_ms": 28610,
+       "start_p_slot": 0.6054,
+       "gemini_start_ms": 28490,
+       "mora_est_start_ms": 28729,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "その瞬間、カミュの言葉が響きます。",
+     "start_ms": 35620,
+     "end_ms": 38400,
+     "start_p_slot": 0.7537,
+     "end_p_slot": 0.8125,
+     "boundary_start_mid_ms": 35140,
+     "boundary_end_mid_ms": 38840,
+     "chars_per_sec_boundary": 4.59,
+     "chars_per_sec_speech": 6.12,
+     "keywords": []
+    },
+    {
+     "index": 5,
+     "text": "「彼の運命は、彼自身のものとなる。",
+     "start_ms": 39280,
+     "end_ms": 41760,
+     "start_p_slot": 0.8312,
+     "end_p_slot": 0.8836,
+     "boundary_start_mid_ms": 38840,
+     "boundary_end_mid_ms": 42240,
+     "chars_per_sec_boundary": 5.0,
+     "chars_per_sec_speech": 6.85,
+     "keywords": [
+      {
+       "text": "彼の運命は、彼自身のものとなる",
+       "sentence_index": 5,
+       "char_offset": 1,
+       "start_ms": 39347,
+       "start_p_slot": 0.8326,
+       "gemini_start_ms": 39404,
+       "mora_est_start_ms": 39290,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 6,
+     "text": "彼の岩は、彼自身のものとなるのだ」。",
+     "start_ms": 42720,
+     "end_ms": 45509,
+     "start_p_slot": 0.904,
+     "end_p_slot": 0.963,
+     "boundary_start_mid_ms": 42240,
+     "boundary_end_mid_ms": 45509,
+     "chars_per_sec_boundary": 5.51,
+     "chars_per_sec_speech": 6.45,
+     "keywords": [
+      {
+       "text": "彼の岩は、彼自身のものとなるのだ",
+       "sentence_index": 6,
+       "char_offset": 0,
+       "start_ms": 42720,
+       "start_p_slot": 0.904,
+       "gemini_start_ms": 42639,
+       "mora_est_start_ms": 42720,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "ふもとへ降り立ちます",
+     "sentence_index": 0,
+     "char_offset": 26,
+     "start_ms": 4708,
+     "start_p_slot": 0.0996,
+     "gemini_start_ms": 4595,
+     "mora_est_start_ms": 4821,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "冷たく静かに横たわっています",
+     "sentence_index": 1,
+     "char_offset": 22,
+     "start_ms": 11284,
+     "start_p_slot": 0.2388,
+     "gemini_start_ms": 11215,
+     "mora_est_start_ms": 11353,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "無理やり押させるための罰",
+     "sentence_index": 2,
+     "char_offset": 8,
+     "start_ms": 15293,
+     "start_p_slot": 0.3236,
+     "gemini_start_ms": 15909,
+     "mora_est_start_ms": 15293,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "自ら一歩前へ進み出て",
+     "sentence_index": 3,
+     "char_offset": 27,
+     "start_ms": 25004,
+     "start_p_slot": 0.5291,
+     "gemini_start_ms": 25065,
+     "mora_est_start_ms": 24944,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "自分の両手を重ねる",
+     "sentence_index": 3,
+     "char_offset": 48,
+     "start_ms": 28610,
+     "start_p_slot": 0.6054,
+     "gemini_start_ms": 28490,
+     "mora_est_start_ms": 28729,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "彼の運命は、彼自身のものとなる",
+     "sentence_index": 5,
+     "char_offset": 1,
+     "start_ms": 39347,
+     "start_p_slot": 0.8326,
+     "gemini_start_ms": 39404,
+     "mora_est_start_ms": 39290,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "彼の岩は、彼自身のものとなるのだ",
+     "sentence_index": 6,
+     "char_offset": 0,
+     "start_ms": 42720,
+     "start_p_slot": 0.904,
+     "gemini_start_ms": 42639,
+     "mora_est_start_ms": 42720,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp7-grains",
+   "scene": 7,
+   "is_scene_end": false,
+   "audio_ms": 34760,
+   "pad_ms": 1050,
+   "slot_ms": 35810,
+   "chars": 202,
+   "boundary_mid_ms": [
+    0,
+    6290,
+    9380,
+    18700,
+    21650,
+    34760
+   ],
+   "boundary_pause_indices": [
+    1,
+    2,
+    5,
+    6
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 1,
+     "pause_start_ms": 5900,
+     "pause_end_ms": 6680,
+     "pause_mid_ms": 6290,
+     "pause_dur_ms": 780,
+     "gemini_boundary_ms": 5914
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 2,
+     "pause_start_ms": 8960,
+     "pause_end_ms": 9800,
+     "pause_mid_ms": 9380,
+     "pause_dur_ms": 840,
+     "gemini_boundary_ms": 9328
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 5,
+     "pause_start_ms": 18340,
+     "pause_end_ms": 19060,
+     "pause_mid_ms": 18700,
+     "pause_dur_ms": 720,
+     "gemini_boundary_ms": 18611
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 6,
+     "pause_start_ms": 21360,
+     "pause_end_ms": 21940,
+     "pause_mid_ms": 21650,
+     "pause_dur_ms": 580,
+     "gemini_boundary_ms": 22004
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "神々の支配が消え去った静かな山で、シーシュポスは再び斜面へと向き直ります。",
+     "start_ms": 0,
+     "end_ms": 5900,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1648,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 6290,
+     "chars_per_sec_boundary": 5.88,
+     "chars_per_sec_speech": 6.27,
+     "keywords": [
+      {
+       "text": "神々の支配が消え去った",
+       "sentence_index": 0,
+       "char_offset": 0,
+       "start_ms": 25,
+       "start_p_slot": 0.0007,
+       "gemini_start_ms": 50,
+       "mora_est_start_ms": 0,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "再び斜面へと向き直ります",
+       "sentence_index": 0,
+       "char_offset": 24,
+       "start_ms": 3862,
+       "start_p_slot": 0.1079,
+       "gemini_start_ms": 3743,
+       "mora_est_start_ms": 3981,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "カミュは最後の情景を、こう描いています。",
+     "start_ms": 6680,
+     "end_ms": 8960,
+     "start_p_slot": 0.1865,
+     "end_p_slot": 0.2502,
+     "boundary_start_mid_ms": 6290,
+     "boundary_end_mid_ms": 9380,
+     "chars_per_sec_boundary": 6.47,
+     "chars_per_sec_speech": 8.77,
+     "keywords": []
+    },
+    {
+     "index": 2,
+     "text": "「この岩のひとつひとつの粒、夜に満ちたこの山の鉱物のひとつひとつのきらめきが、それだけでひとつの世界を形づくる」。",
+     "start_ms": 9800,
+     "end_ms": 18340,
+     "start_p_slot": 0.2737,
+     "end_p_slot": 0.5121,
+     "boundary_start_mid_ms": 9380,
+     "boundary_end_mid_ms": 18700,
+     "chars_per_sec_boundary": 6.12,
+     "chars_per_sec_speech": 6.67,
+     "keywords": [
+      {
+       "text": "この岩のひとつひとつの粒",
+       "sentence_index": 2,
+       "char_offset": 1,
+       "start_ms": 9921,
+       "start_p_slot": 0.2771,
+       "gemini_start_ms": 10032,
+       "mora_est_start_ms": 9811,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "鉱物のひとつひとつのきらめき",
+       "sentence_index": 2,
+       "char_offset": 23,
+       "start_ms": 13709,
+       "start_p_slot": 0.3828,
+       "gemini_start_ms": 13874,
+       "mora_est_start_ms": 13543,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "ひとつの世界を形づくる",
+       "sentence_index": 2,
+       "char_offset": 44,
+       "start_ms": 16652,
+       "start_p_slot": 0.465,
+       "gemini_start_ms": 16560,
+       "mora_est_start_ms": 16745,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "約束されたゴールはどこにもありません。",
+     "start_ms": 19060,
+     "end_ms": 21360,
+     "start_p_slot": 0.5323,
+     "end_p_slot": 0.5965,
+     "boundary_start_mid_ms": 18700,
+     "boundary_end_mid_ms": 21650,
+     "chars_per_sec_boundary": 6.44,
+     "chars_per_sec_speech": 8.26,
+     "keywords": [
+      {
+       "text": "約束されたゴールはどこにもありません",
+       "sentence_index": 3,
+       "char_offset": 0,
+       "start_ms": 19082,
+       "start_p_slot": 0.5329,
+       "gemini_start_ms": 19105,
+       "mora_est_start_ms": 19060,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "けれど、頬に触れる石の確かな冷たさも、夜の山の深い静けさも、大地を踏みしめる自分の足の力も、いまこの瞬間、驚くほど鮮やかにそこにあります。",
+     "start_ms": 21940,
+     "end_ms": 34760,
+     "start_p_slot": 0.6127,
+     "end_p_slot": 0.9707,
+     "boundary_start_mid_ms": 21650,
+     "boundary_end_mid_ms": 34760,
+     "chars_per_sec_boundary": 5.26,
+     "chars_per_sec_speech": 5.38,
+     "keywords": [
+      {
+       "text": "驚くほど鮮やかにそこにあります",
+       "sentence_index": 4,
+       "char_offset": 53,
+       "start_ms": 32912,
+       "start_p_slot": 0.9191,
+       "gemini_start_ms": 32121,
+       "mora_est_start_ms": 32912,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "神々の支配が消え去った",
+     "sentence_index": 0,
+     "char_offset": 0,
+     "start_ms": 25,
+     "start_p_slot": 0.0007,
+     "gemini_start_ms": 50,
+     "mora_est_start_ms": 0,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "再び斜面へと向き直ります",
+     "sentence_index": 0,
+     "char_offset": 24,
+     "start_ms": 3862,
+     "start_p_slot": 0.1079,
+     "gemini_start_ms": 3743,
+     "mora_est_start_ms": 3981,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "この岩のひとつひとつの粒",
+     "sentence_index": 2,
+     "char_offset": 1,
+     "start_ms": 9921,
+     "start_p_slot": 0.2771,
+     "gemini_start_ms": 10032,
+     "mora_est_start_ms": 9811,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "鉱物のひとつひとつのきらめき",
+     "sentence_index": 2,
+     "char_offset": 23,
+     "start_ms": 13709,
+     "start_p_slot": 0.3828,
+     "gemini_start_ms": 13874,
+     "mora_est_start_ms": 13543,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "ひとつの世界を形づくる",
+     "sentence_index": 2,
+     "char_offset": 44,
+     "start_ms": 16652,
+     "start_p_slot": 0.465,
+     "gemini_start_ms": 16560,
+     "mora_est_start_ms": 16745,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "約束されたゴールはどこにもありません",
+     "sentence_index": 3,
+     "char_offset": 0,
+     "start_ms": 19082,
+     "start_p_slot": 0.5329,
+     "gemini_start_ms": 19105,
+     "mora_est_start_ms": 19060,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "驚くほど鮮やかにそこにあります",
+     "sentence_index": 4,
+     "char_offset": 53,
+     "start_ms": 32912,
+     "start_p_slot": 0.9191,
+     "gemini_start_ms": 32121,
+     "mora_est_start_ms": 32912,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  },
+  {
+   "id": "sp7-close",
+   "scene": 7,
+   "is_scene_end": true,
+   "audio_ms": 33580,
+   "pad_ms": 1750,
+   "slot_ms": 35330,
+   "chars": 196,
+   "boundary_mid_ms": [
+    0,
+    5460,
+    11780,
+    17320,
+    23220,
+    33580
+   ],
+   "boundary_pause_indices": [
+    2,
+    4,
+    7,
+    10
+   ],
+   "boundary_calibration": [
+    {
+     "after_sentence": 0,
+     "pause_index": 2,
+     "pause_start_ms": 4820,
+     "pause_end_ms": 6100,
+     "pause_mid_ms": 5460,
+     "pause_dur_ms": 1280,
+     "gemini_boundary_ms": 5250
+    },
+    {
+     "after_sentence": 1,
+     "pause_index": 4,
+     "pause_start_ms": 11340,
+     "pause_end_ms": 12220,
+     "pause_mid_ms": 11780,
+     "pause_dur_ms": 880,
+     "gemini_boundary_ms": 11702
+    },
+    {
+     "after_sentence": 2,
+     "pause_index": 7,
+     "pause_start_ms": 16640,
+     "pause_end_ms": 18000,
+     "pause_mid_ms": 17320,
+     "pause_dur_ms": 1360,
+     "gemini_boundary_ms": 17002
+    },
+    {
+     "after_sentence": 3,
+     "pause_index": 10,
+     "pause_start_ms": 22740,
+     "pause_end_ms": 23700,
+     "pause_mid_ms": 23220,
+     "pause_dur_ms": 960,
+     "gemini_boundary_ms": 23234
+    }
+   ],
+   "sentences": [
+    {
+     "index": 0,
+     "text": "そしてカミュは、この本の最後を、たったふたつの文で締めくくりました。",
+     "start_ms": 0,
+     "end_ms": 4820,
+     "start_p_slot": 0.0,
+     "end_p_slot": 0.1364,
+     "boundary_start_mid_ms": 0,
+     "boundary_end_mid_ms": 5460,
+     "chars_per_sec_boundary": 6.23,
+     "chars_per_sec_speech": 7.05,
+     "keywords": [
+      {
+       "text": "たったふたつの文",
+       "sentence_index": 0,
+       "char_offset": 16,
+       "start_ms": 2325,
+       "start_p_slot": 0.0658,
+       "gemini_start_ms": 2336,
+       "mora_est_start_ms": 2315,
+       "pause_snapped": false,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "text": "「頂上へと向かう闘いそのものだけで、人間の心を満たすには十分である。",
+     "start_ms": 6100,
+     "end_ms": 11340,
+     "start_p_slot": 0.1727,
+     "end_p_slot": 0.321,
+     "boundary_start_mid_ms": 5460,
+     "boundary_end_mid_ms": 11780,
+     "chars_per_sec_boundary": 5.38,
+     "chars_per_sec_speech": 6.49,
+     "keywords": [
+      {
+       "text": "頂上へと向かう闘いそのものだけで",
+       "sentence_index": 1,
+       "char_offset": 1,
+       "start_ms": 6100,
+       "start_p_slot": 0.1727,
+       "gemini_start_ms": 5949,
+       "mora_est_start_ms": 6111,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      },
+      {
+       "text": "人間の心を満たすには十分である",
+       "sentence_index": 1,
+       "char_offset": 18,
+       "start_ms": 8960,
+       "start_p_slot": 0.2536,
+       "gemini_start_ms": 8394,
+       "mora_est_start_ms": 8960,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "text": "私たちは、シーシュポスを幸福なのだと想像しなければならない」。",
+     "start_ms": 12220,
+     "end_ms": 16640,
+     "start_p_slot": 0.3459,
+     "end_p_slot": 0.471,
+     "boundary_start_mid_ms": 11780,
+     "boundary_end_mid_ms": 17320,
+     "chars_per_sec_boundary": 5.6,
+     "chars_per_sec_speech": 7.01,
+     "keywords": [
+      {
+       "text": "シーシュポスを幸福なのだと想像しなければならない",
+       "sentence_index": 2,
+       "char_offset": 5,
+       "start_ms": 13312,
+       "start_p_slot": 0.3768,
+       "gemini_start_ms": 12196,
+       "mora_est_start_ms": 13312,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "text": "……カミュは、「シーシュポスは幸福だった」と物語を閉じてはいません。",
+     "start_ms": 18000,
+     "end_ms": 22740,
+     "start_p_slot": 0.5095,
+     "end_p_slot": 0.6436,
+     "boundary_start_mid_ms": 17320,
+     "boundary_end_mid_ms": 23220,
+     "chars_per_sec_boundary": 5.76,
+     "chars_per_sec_speech": 7.17,
+     "keywords": [
+      {
+       "text": "物語を閉じてはいません",
+       "sentence_index": 3,
+       "char_offset": 22,
+       "start_ms": 21240,
+       "start_p_slot": 0.6012,
+       "gemini_start_ms": 20360,
+       "mora_est_start_ms": 21240,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "text": "「幸福なのだと想像しなければならない」――そう書き残して、最後の想像を、いまこの山を見つめている私たち自身の手に委ねたのです。",
+     "start_ms": 23700,
+     "end_ms": 33580,
+     "start_p_slot": 0.6708,
+     "end_p_slot": 0.9505,
+     "boundary_start_mid_ms": 23220,
+     "boundary_end_mid_ms": 33580,
+     "chars_per_sec_boundary": 6.08,
+     "chars_per_sec_speech": 6.38,
+     "keywords": [
+      {
+       "text": "最後の想像",
+       "sentence_index": 4,
+       "char_offset": 29,
+       "start_ms": 28200,
+       "start_p_slot": 0.7982,
+       "gemini_start_ms": 27645,
+       "mora_est_start_ms": 28200,
+       "pause_snapped": true,
+       "corrected_from_gemini": false
+      },
+      {
+       "text": "私たち自身の手に委ねた",
+       "sentence_index": 4,
+       "char_offset": 48,
+       "start_ms": 31593,
+       "start_p_slot": 0.8942,
+       "gemini_start_ms": 29681,
+       "mora_est_start_ms": 31593,
+       "pause_snapped": false,
+       "corrected_from_gemini": true
+      }
+     ]
+    }
+   ],
+   "keywords": [
+    {
+     "text": "たったふたつの文",
+     "sentence_index": 0,
+     "char_offset": 16,
+     "start_ms": 2325,
+     "start_p_slot": 0.0658,
+     "gemini_start_ms": 2336,
+     "mora_est_start_ms": 2315,
+     "pause_snapped": false,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "頂上へと向かう闘いそのものだけで",
+     "sentence_index": 1,
+     "char_offset": 1,
+     "start_ms": 6100,
+     "start_p_slot": 0.1727,
+     "gemini_start_ms": 5949,
+     "mora_est_start_ms": 6111,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "人間の心を満たすには十分である",
+     "sentence_index": 1,
+     "char_offset": 18,
+     "start_ms": 8960,
+     "start_p_slot": 0.2536,
+     "gemini_start_ms": 8394,
+     "mora_est_start_ms": 8960,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "シーシュポスを幸福なのだと想像しなければならない",
+     "sentence_index": 2,
+     "char_offset": 5,
+     "start_ms": 13312,
+     "start_p_slot": 0.3768,
+     "gemini_start_ms": 12196,
+     "mora_est_start_ms": 13312,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    },
+    {
+     "text": "物語を閉じてはいません",
+     "sentence_index": 3,
+     "char_offset": 22,
+     "start_ms": 21240,
+     "start_p_slot": 0.6012,
+     "gemini_start_ms": 20360,
+     "mora_est_start_ms": 21240,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "最後の想像",
+     "sentence_index": 4,
+     "char_offset": 29,
+     "start_ms": 28200,
+     "start_p_slot": 0.7982,
+     "gemini_start_ms": 27645,
+     "mora_est_start_ms": 28200,
+     "pause_snapped": true,
+     "corrected_from_gemini": false
+    },
+    {
+     "text": "私たち自身の手に委ねた",
+     "sentence_index": 4,
+     "char_offset": 48,
+     "start_ms": 31593,
+     "start_p_slot": 0.8942,
+     "gemini_start_ms": 29681,
+     "mora_est_start_ms": 31593,
+     "pause_snapped": false,
+     "corrected_from_gemini": true
+    }
+   ]
+  }
+ ]
+}
