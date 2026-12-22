@@ -1,0 +1,186 @@
+[
+  {
+    "key": "雨",
+    "file": "u96e8-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:雨-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "魚",
+    "file": "u9b5a-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:魚-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u9b5a-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:魚-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u9b5a-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:魚-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "足",
+    "file": "u8db3-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:足-bronze.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "休",
+    "file": "u4f11-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:休-oracle.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "集",
+    "file": "u96c6-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:集-oracle.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "寒",
+    "file": "u5bd2-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:寒-bronze.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "氵",
+    "file": "u6c34-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文（水）",
+    "sourceTitle": "File:水-oracle.svg",
+    "license": "Public domain",
+    "isRadical": true
+  },
+  {
+    "key": "湖",
+    "file": "u6e56-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:湖-seal.svg",
+    "license": "Public domain",
+    "splitX": 0.36,
+    "eras": [
+      {
+        "radicalRef": "氵"
+      },
+      {
+        "file": "u6e56-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:湖-seal.svg",
+        "license": "Public domain",
+        "splitX": 0.36
+      }
+    ]
+  },
+  {
+    "key": "日",
+    "file": "u65e5-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文（日）",
+    "sourceTitle": "File:日-bronze.svg",
+    "license": "Public domain",
+    "isRadical": true
+  },
+  {
+    "key": "暗",
+    "file": "u6697-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:暗-seal.svg",
+    "license": "Public domain",
+    "splitX": 0.43,
+    "eras": [
+      {
+        "radicalRef": "日"
+      },
+      {
+        "file": "u6697-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:暗-seal.svg",
+        "license": "Public domain",
+        "splitX": 0.43
+      }
+    ]
+  },
+  {
+    "key": "女",
+    "file": "u5973-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文（女）",
+    "sourceTitle": "File:女-oracle.svg",
+    "license": "Public domain",
+    "isRadical": true
+  },
+  {
+    "key": "姉",
+    "file": "u59c9-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "originalForm": "姊",
+    "sourceTitle": "File:姉-bronze.svg",
+    "license": "Public domain",
+    "splitX": 0.47,
+    "note": "古くは「女」と音を表す「𠂔（シ）」を合わせた「姊」と書き、のちに「姉」の字体が広まりました。",
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "女",
+            "box": { "x": -29.08, "y": 47.52, "w": 193.49, "h": 140.31 },
+            "preserveAspectRatio": "none"
+          },
+          {
+            "glyphRef": "姉",
+            "clipRect": { "x": 0.47, "y": 0, "w": 0.53, "h": 1 },
+            "box": { "x": 16, "y": 16, "w": 168, "h": 168 }
+          }
+        ]
+      },
+      {
+        "file": "u59c9-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "originalForm": "姊",
+        "sourceTitle": "File:姉-bronze.svg",
+        "license": "Public domain",
+        "splitX": 0.47,
+        "note": "古くは「女」と音を表す「𠂔（シ）」を合わせた「姊」と書き、のちに「姉」の字体が広まりました。"
+      },
+      {
+        "file": "u59c9-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "姊",
+        "sourceTitle": "File:姉-seal.svg",
+        "license": "Public domain",
+        "splitX": 0.45,
+        "note": "古くは「女」と音を表す「𠂔（シ）」を合わせた「姊」と書き、のちに「姉」の字体が広まりました。"
+      }
+    ]
+  }
+]

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   xmlns:dc="http://purl.org/dc/elements/1.1/"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   width="300"
+   height="300"
+   id="svg2"
+   version="1.1"
+   inkscape:version="0.48.4 r9939"
+   sodipodi:docname="image-seal.svg">
+  <defs
+     id="defs4" />
+  <sodipodi:namedview
+     id="base"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:pageopacity="0.0"
+     inkscape:pageshadow="2"
+     inkscape:zoom="1.979899"
+     inkscape:cx="210.04556"
+     inkscape:cy="155.71586"
+     inkscape:document-units="px"
+     inkscape:current-layer="layer1"
+     showgrid="false"
+     inkscape:window-width="1215"
+     inkscape:window-height="1000"
+     inkscape:window-x="65"
+     inkscape:window-y="24"
+     inkscape:window-maximized="1" />
+  <metadata
+     id="metadata7">
+    <rdf:RDF>
+      <cc:Work
+         rdf:about="">
+        <dc:format>image/svg+xml</dc:format>
+        <dc:type
+           rdf:resource="http://purl.org/dc/dcmitype/StillImage" />
+        <dc:title />
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+  <g
+     inkscape:label="Calque 1"
+     inkscape:groupmode="layer"
+     id="layer1"
+     transform="translate(0,-752.36218)">
+    <path
+       style="fill:#000000"
+       d="m 70.711395,1039.0656 c 1.75104,-4.5632 9.44591,-31.5047 17.09969,-59.86996 l 13.915925,-51.57323 -13.833555,-75.6887 c -7.60855,-41.62876 -11.9541,-78.72988 -9.65681,-82.44694 6.22667,-10.07491 27.632615,11.62906 27.632615,28.01733 0,20.06461 12.50233,52.28904 20.65676,53.24246 25.33039,2.96152 44.75934,1.39799 48.6636,-3.91629 2.49326,-3.39362 4.57571,-16.16812 4.62766,-28.3878 0.11045,-25.91125 11.17031,-61.08029 19.20874,-61.08029 7.49113,0 7.7857,3.41515 8.2489,95.6383 l 0.40291,80.21276 23.1383,41.38473 c 24.56436,43.93533 28.52822,60.42383 14.52616,60.42383 -10.12267,0 -41.49227,-47.2843 -56.51711,-85.18989 -7.30442,-18.42796 -13.2762,-25.52006 -19.48307,-23.1383 -4.92259,1.88901 -16.72325,3.43453 -26.22365,3.43453 -15.39091,0 -18.05626,3.10861 -24.45551,28.52218 -9.01937,35.81919 -35.497235,88.71188 -44.408805,88.71188 -3.69954,0 -5.29374,-3.7335 -3.54269,-8.2966 z M 175.17549,890.99801 c 9.05035,-14.22327 4.3099,-17.69519 -18.35502,-13.44323 -28.64404,5.3737 -32.44057,7.67778 -32.44057,19.68804 0,7.72492 4.47359,8.73856 23.12416,5.23974 12.71829,-2.38596 25.1704,-7.55401 27.67143,-11.48455 z"
+       id="path3703"
+       inkscape:connector-curvature="0" />
+  </g>
+</svg>

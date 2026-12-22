@@ -1,0 +1,2090 @@
+[
+  {
+    "key": "青",
+    "file": "u9752-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:青-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u9752-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:青-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u9752-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:青-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "赤",
+    "file": "u8d64-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:赤-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u8d64-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:赤-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u8d64-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:赤-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "生",
+    "file": "u751f-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:生-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u751f-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:生-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u751f-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:生-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "石",
+    "file": "u77f3-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:石-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u77f3-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:石-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u77f3-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:石-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "一",
+    "file": "u4e00-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:一-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4e00-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:一-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4e00-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:一-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "糸",
+    "file": "u7cf8-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:糸-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7cf8-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:糸-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7cf8-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:糸-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "犬",
+    "file": "u72ac-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:犬-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u72ac-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:犬-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u72ac-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:犬-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "上",
+    "file": "u4e0a-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:上-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4e0a-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:上-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4e0a-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:上-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "円",
+    "file": "u5186-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "圓",
+    "sourceTitle": "File:圓-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "王",
+    "file": "u738b-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:王-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u738b-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:王-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u738b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:王-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "大",
+    "file": "u5927-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:大-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5927-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:大-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5927-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:大-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "音",
+    "file": "u97f3-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:音-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u97f3-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:音-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u97f3-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:音-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "男",
+    "file": "u7537-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:男-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7537-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:男-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7537-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:男-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "貝",
+    "file": "u8c9d-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:貝-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u8c9d-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:貝-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u8c9d-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:貝-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "金",
+    "file": "u91d1-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:金-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u91d1-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:金-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u91d1-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:金-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "川",
+    "file": "u5ddd-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:川-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5ddd-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:川-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5ddd-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:川-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "木",
+    "file": "u6728-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:木-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6728-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:木-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6728-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:木-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "気",
+    "file": "u6c17-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "氣",
+    "sourceTitle": "File:氣-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "九",
+    "file": "u4e5d-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:九-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4e5d-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:九-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4e5d-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:九-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "空",
+    "file": "u7a7a-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:空-seal.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "穴",
+            "box": {
+              "x": 16.5,
+              "y": 15.6,
+              "w": 167,
+              "h": 168.9
+            },
+            "preserveAspectRatio": "none"
+          },
+          {
+            "glyphRef": "工",
+            "box": {
+              "x": 69.1,
+              "y": 84.1,
+              "w": 61.8,
+              "h": 37.8
+            },
+            "preserveAspectRatio": "none"
+          }
+        ]
+      },
+      {
+        "file": "u7a7a-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:空-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "草",
+    "file": "u8349-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:草-seal.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "艸",
+            "box": {
+              "x": 7.7,
+              "y": 20.8,
+              "w": 184.6,
+              "h": 64.4
+            },
+            "preserveAspectRatio": "none"
+          },
+          {
+            "glyphRef": "早",
+            "box": {
+              "x": 18.1,
+              "y": 81,
+              "w": 163.8,
+              "h": 100
+            },
+            "preserveAspectRatio": "none"
+          }
+        ]
+      },
+      {
+        "file": "u8349-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:草-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "口",
+    "file": "u53e3-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:口-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u53e3-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:口-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u53e3-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:口-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "車",
+    "file": "u8eca-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:車-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u8eca-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:車-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u8eca-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:車-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "子",
+    "file": "u5b50-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:子-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5b50-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:子-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5b50-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:子-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "五",
+    "file": "u4e94-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:五-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4e94-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:五-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4e94-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:五-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "校",
+    "file": "u6821-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:校-seal.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "木",
+            "box": {
+              "x": 6,
+              "y": 12,
+              "w": 100,
+              "h": 176
+            },
+            "preserveAspectRatio": "none"
+          },
+          {
+            "glyphRef": "交",
+            "box": {
+              "x": 92,
+              "y": 12,
+              "w": 104,
+              "h": 176
+            },
+            "preserveAspectRatio": "none"
+          }
+        ]
+      },
+      {
+        "file": "u6821-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:校-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "先",
+    "file": "u5148-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:先-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5148-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:先-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5148-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:先-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "山",
+    "file": "u5c71-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:山-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5c71-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:山-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5c71-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:山-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "三",
+    "file": "u4e09-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:三-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4e09-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:三-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4e09-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:三-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "四",
+    "file": "u56db-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:四-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u56db-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:四-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u56db-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:四-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "字",
+    "file": "u5b57-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:字-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "宀",
+            "box": {
+              "x": 14,
+              "y": 10,
+              "w": 172,
+              "h": 96
+            },
+            "preserveAspectRatio": "none"
+          },
+          {
+            "glyphRef": "子",
+            "box": {
+              "x": 46,
+              "y": 76,
+              "w": 108,
+              "h": 110
+            },
+            "preserveAspectRatio": "none"
+          }
+        ]
+      },
+      {
+        "file": "u5b57-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:字-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5b57-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:字-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "下",
+    "file": "u4e0b-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:下-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4e0b-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:下-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4e0b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:下-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "七",
+    "file": "u4e03-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:七-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4e03-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:七-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4e03-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:七-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "十",
+    "file": "u5341-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:十-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5341-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:十-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5341-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:十-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "白",
+    "file": "u767d-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:白-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u767d-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:白-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u767d-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:白-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "千",
+    "file": "u5343-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:千-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5343-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:千-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5343-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:千-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "田",
+    "file": "u7530-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:田-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7530-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:田-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7530-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:田-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "竹",
+    "file": "u7af9-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:竹-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7af9-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:竹-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7af9-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:竹-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "正",
+    "file": "u6b63-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:正-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6b63-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:正-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6b63-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:正-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "立",
+    "file": "u7acb-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:立-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7acb-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:立-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7acb-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:立-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "玉",
+    "file": "u7389-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:玉-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7389-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:玉-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7389-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:玉-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "小",
+    "file": "u5c0f-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:小-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5c0f-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:小-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5c0f-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:小-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "力",
+    "file": "u529b-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:力-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u529b-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:力-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u529b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:力-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "月",
+    "file": "u6708-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:月-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6708-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:月-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6708-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:月-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "土",
+    "file": "u571f-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:土-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u571f-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:土-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u571f-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:土-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "手",
+    "file": "u624b-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:手-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u624b-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:手-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u624b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:手-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "出",
+    "file": "u51fa-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:出-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u51fa-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:出-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u51fa-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:出-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "天",
+    "file": "u5929-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:天-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5929-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:天-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5929-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:天-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "年",
+    "file": "u5e74-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:年-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5e74-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:年-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5e74-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:年-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "名",
+    "file": "u540d-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:名-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u540d-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:名-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u540d-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:名-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "中",
+    "file": "u4e2d-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:中-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4e2d-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:中-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4e2d-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:中-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "二",
+    "file": "u4e8c-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:二-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4e8c-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:二-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4e8c-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:二-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "入",
+    "file": "u5165-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:入-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5165-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:入-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5165-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:入-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "八",
+    "file": "u516b-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:八-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u516b-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:八-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u516b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:八-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "花",
+    "file": "u82b1-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:花-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "艸",
+            "box": {
+              "x": -14.3,
+              "y": 23.1,
+              "w": 228.6,
+              "h": 58.9
+            },
+            "preserveAspectRatio": "none"
+          },
+          {
+            "glyphRef": "化",
+            "box": {
+              "x": 11,
+              "y": 76.3,
+              "w": 170.9,
+              "h": 101.3
+            },
+            "preserveAspectRatio": "none"
+          }
+        ]
+      },
+      {
+        "file": "u82b1-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:花-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u82b1-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:花-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "早",
+    "file": "u65e9-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:早-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "林",
+    "file": "u6797-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:林-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6797-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:林-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6797-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:林-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "火",
+    "file": "u706b-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:火-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u706b-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:火-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u706b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:火-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "左",
+    "file": "u5de6-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:左-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5de6-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:左-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5de6-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:左-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "人",
+    "file": "u4eba-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:人-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4eba-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:人-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4eba-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:人-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "百",
+    "file": "u767e-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:百-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u767e-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:百-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u767e-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:百-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "文",
+    "file": "u6587-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:文-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6587-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:文-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6587-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:文-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "本",
+    "file": "u672c-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:本-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u672c-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:本-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u672c-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:本-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "町",
+    "file": "u753a-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:町-seal.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "田",
+            "box": {
+              "x": 8,
+              "y": 44,
+              "w": 94,
+              "h": 112
+            },
+            "preserveAspectRatio": "none"
+          },
+          {
+            "glyphRef": "丁",
+            "box": {
+              "x": 100,
+              "y": 4,
+              "w": 92,
+              "h": 220
+            },
+            "preserveAspectRatio": "none"
+          }
+        ]
+      },
+      {
+        "file": "u753a-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:町-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "学",
+    "file": "u5b66-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "originalForm": "學",
+    "sourceTitle": "File:學-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5b66-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "originalForm": "學",
+        "sourceTitle": "File:學-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5b66-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "學",
+        "sourceTitle": "File:學-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "右",
+    "file": "u53f3-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:右-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u53f3-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:右-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u53f3-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:右-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "水",
+    "file": "u6c34-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:水-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6c34-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:水-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6c34-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:水-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "耳",
+    "file": "u8033-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:耳-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u8033-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:耳-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u8033-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:耳-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "見",
+    "file": "u898b-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:見-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u898b-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:見-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u898b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:見-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "虫",
+    "file": "u866b-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:虫-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u866b-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:虫-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u866b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:虫-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "村",
+    "file": "u6751-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:村-seal.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "木",
+            "box": {
+              "x": 6,
+              "y": 12,
+              "w": 100,
+              "h": 176
+            },
+            "preserveAspectRatio": "none"
+          },
+          {
+            "glyphRef": "寸",
+            "box": {
+              "x": 92,
+              "y": 10,
+              "w": 104,
+              "h": 184
+            },
+            "preserveAspectRatio": "none"
+          }
+        ]
+      },
+      {
+        "file": "u6751-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:村-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "目",
+    "file": "u76ee-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:目-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u76ee-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:目-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u76ee-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:目-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "森",
+    "file": "u68ee-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:森-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u68ee-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:森-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u68ee-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:森-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "夕",
+    "file": "u5915-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:夕-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5915-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:夕-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5915-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:夕-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "六",
+    "file": "u516d-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:六-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u516d-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:六-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u516d-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:六-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "穴",
+    "file": "u7a74-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:穴-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "工",
+    "file": "u5de5-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:工-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5de5-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:工-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5de5-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:工-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "艸",
+    "file": "u8278-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:艸-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "交",
+    "file": "u4ea4-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:交-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4ea4-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:交-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4ea4-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:交-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "宀",
+    "file": "u5b80-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:宀-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5b80-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:宀-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5b80-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:宀-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "禾",
+    "file": "u79be-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:禾-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u79be-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:禾-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u79be-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:禾-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "化",
+    "file": "u5316-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:化-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5316-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:化-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5316-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:化-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "丁",
+    "file": "u4e01-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:丁-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4e01-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:丁-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4e01-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:丁-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "寸",
+    "file": "u5bf8-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:寸-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5bf8-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:寸-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5bf8-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:寸-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  }
+]

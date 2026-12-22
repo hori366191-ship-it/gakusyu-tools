@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>漢字の成り立ち</title>
+<meta name="description" content="原形イラスト・古代文字・現代漢字の3段階往復モーフィングで漢字の成り立ちを眺める図鑑です。">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<script src="../themes/theme.js"></script>
+<link rel="stylesheet" href="../themes/pop.css">
+<link rel="stylesheet" href="../themes/forest.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body class="k17-app">
+
+<header class="k17-header">
+  <div class="k17-header__in">
+    <div class="k17-header__left">
+      <a class="k17-back" href="../">
+        <span aria-hidden="true">←</span>
+        <span>学習ツール</span>
+      </a>
+      <h1 class="k17-title">漢字の成り立ち</h1>
+    </div>
+    <div class="k17-search">
+      <svg class="k17-search__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M13.2 13.2 L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <input
+        id="searchInput"
+        class="k17-search__input"
+        type="search"
+        inputmode="search"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="漢字・よみ"
+        aria-label="漢字や読みで検索"
+      >
+      <button id="searchClear" class="k17-search__clear" type="button" aria-label="検索をクリア" hidden>
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M4 4 L12 12 M12 4 L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="k17-main">
+  <div class="k17-nav-bar">
+    <nav class="k17-grades" id="gradeTabs" role="tablist" aria-label="学年"></nav>
+    <nav class="k17-gyo" id="gyoPills" aria-label="五十音"></nav>
+  </div>
+
+  <section class="k17-catalog" id="catalog" aria-live="polite"></section>
+</main>
+
+<div class="k17-modal" id="originModal" hidden>
+  <div class="k17-modal__backdrop" data-close="true"></div>
+  <div class="k17-dialog" role="dialog" aria-modal="true" aria-labelledby="dialogReadings" tabindex="-1">
+    <div class="k17-dialog__top">
+      <div class="k17-readings" id="dialogReadings"></div>
+      <button class="k17-icon-btn k17-close-btn" id="closeModalBtn" type="button" aria-label="閉じる">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="k17-stage-row">
+      <button class="k17-nav-btn k17-nav-btn--prev" id="prevKanjiBtn" type="button" aria-label="前の漢字">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M14.5 6 L8.5 12 L14.5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <div class="k17-stage">
+        <svg
+          id="morphSvg"
+          class="k17-svg"
+          viewBox="0 0 100 100"
+          role="img"
+          aria-label=""
+        >
+          <g id="guideLayer" class="k17-guide" aria-hidden="true">
+            <rect x="6" y="6" width="88" height="88" rx="4" fill="none"/>
+            <line x1="50" y1="6" x2="50" y2="94" stroke-dasharray="2.4 2.8"/>
+            <line x1="6" y1="50" x2="94" y2="50" stroke-dasharray="2.4 2.8"/>
+          </g>
+          <g id="fillLayer" aria-hidden="true"></g>
+          <g id="auxLayer" aria-hidden="true"></g>
+          <g id="strokeLayer"></g>
+        </svg>
+      </div>
+
+      <button class="k17-nav-btn k17-nav-btn--next" id="nextKanjiBtn" type="button" aria-label="次の漢字">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9.5 6 L15.5 12 L9.5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="k17-controls">
+      <button class="k17-play-btn" id="playToggleBtn" type="button" aria-label="一時停止" aria-pressed="true">
+        <svg class="k17-icon-pause" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="5" y="4" width="3.6" height="12" rx="1.2" fill="currentColor"/>
+          <rect x="11.4" y="4" width="3.6" height="12" rx="1.2" fill="currentColor"/>
+        </svg>
+        <svg class="k17-icon-play" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M6.2 4.2 L15.6 10 L6.2 15.8 Z" fill="currentColor"/>
+        </svg>
+      </button>
+
+      <div class="k17-scrubber">
+        <div class="k17-range-wrap">
+          <span class="k17-tick-dot" style="left:0%" aria-hidden="true"></span>
+          <span class="k17-tick-dot" style="left:50%" aria-hidden="true"></span>
+          <span class="k17-tick-dot" style="left:100%" aria-hidden="true"></span>
+          <input
+            id="morphSlider"
+            class="k17-range"
+            type="range"
+            min="0"
+            max="1"
+            step="0.001"
+            value="1"
+            aria-label="モーフィング進行度"
+          >
+        </div>
+        <div class="k17-ticks" role="group" aria-label="段階を選択">
+          <button class="k17-tick-btn" type="button" data-snap="0">原形</button>
+          <button class="k17-tick-btn" type="button" data-snap="0.5">古文字</button>
+          <button class="k17-tick-btn is-active" type="button" data-snap="1">漢字</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="k17-memo" id="dialogMemo"></div>
+  </div>
+</div>
+
+<div class="k17-note-modal" id="noteModal" hidden>
+  <div class="k17-note-modal__backdrop" data-note-close="true"></div>
+  <div class="k17-note-dialog" role="dialog" aria-modal="true" aria-labelledby="noteDialogTitle" tabindex="-1">
+    <div class="k17-note-dialog__top">
+      <h2 class="k17-note-dialog__title" id="noteDialogTitle"></h2>
+      <button class="k17-icon-btn k17-note-close-btn" id="closeNoteModalBtn" type="button" aria-label="補足を閉じる">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="k17-note-dialog__body" id="noteDialogBody"></div>
+  </div>
+</div>
+
+<script src="./data/core.js"></script>
+<script src="./data/primitives.js"></script>
+<script src="./data/grade1-nature.js"></script>
+<script src="./data/grade1-living.js"></script>
+<script src="./data/grade1-numbers.js"></script>
+<script src="./data/grade1-life.js"></script>
+<script src="./data/grade2.js"></script>
+<script src="./data/grade2-nature.js"></script>
+<script src="./data/grade2-living.js"></script>
+<script src="./data/grade2-body.js"></script>
+<script src="./data/grade2-life.js"></script>
+<script src="./data/grade2-motion.js"></script>
+<script src="./data/grade2-state.js"></script>
+<script src="./data/kvg-grade3.js"></script>
+<script src="./data/grade3-nature.js"></script>
+<script src="./data/grade3-body.js"></script>
+<script src="./data/grade3-people.js"></script>
+<script src="./data/grade3-life.js"></script>
+<script src="./data/grade3-learn.js"></script>
+<script src="./data/grade3-motion.js"></script>
+<script src="./data/grade3-action.js"></script>
+<script src="./data/grade3-state.js"></script>
+<script src="./kanji-data.js"></script>
+<script src="./morph.js"></script>
+<script src="./v2/radicals.js"></script>
+<script src="./v2/radicals-extra.js"></script>
+<script src="./v2/ancient-glyphs.js"></script>
+<script src="./v2/ancient-glyphs-g1.js"></script>
+<script src="./v2/ancient-glyphs-g2.js"></script>
+<script src="./v2/ancient-glyphs-g3.js"></script>
+<script src="./v2/pictograph.js"></script>
+<script src="./v2/ideograph.js"></script>
+<script src="./v2/phono.js"></script>
+<script src="./v2/grade1-nature.js"></script>
+<script src="./v2/grade1-living.js"></script>
+<script src="./v2/grade1-numbers.js"></script>
+<script src="./v2/grade1-life.js"></script>
+<script src="./v2/grade2-nature.js"></script>
+<script src="./v2/grade2-living.js"></script>
+<script src="./v2/grade2-body.js"></script>
+<script src="./v2/grade2-life.js"></script>
+<script src="./v2/grade2-motion.js"></script>
+<script src="./v2/grade2-state.js"></script>
+<script src="./v2/grade3-nature.js"></script>
+<script src="./v2/grade3-body.js"></script>
+<script src="./v2/grade3-people.js"></script>
+<script src="./v2/grade3-life.js"></script>
+<script src="./v2/grade3-learn.js"></script>
+<script src="./v2/grade3-motion.js"></script>
+<script src="./v2/grade3-action.js"></script>
+<script src="./v2/grade3-state.js"></script>
+<script src="./v2/engine.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

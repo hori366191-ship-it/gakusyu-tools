@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="300"
+   height="300"
+   viewBox="0 0 79.374998 79.375002"
+   version="1.1"
+   id="svg5"
+   inkscape:version="1.1 (c68e22c387, 2021-05-23)"
+   sodipodi:docname="绘图-1.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <sodipodi:namedview
+     id="namedview7"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:pageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:document-units="px"
+     showgrid="false"
+     units="px"
+     width="300px"
+     inkscape:zoom="1.2350798"
+     inkscape:cx="147.3589"
+     inkscape:cy="129.14145"
+     inkscape:window-width="1280"
+     inkscape:window-height="778"
+     inkscape:window-x="-6"
+     inkscape:window-y="-6"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="layer2"
+     showguides="false" />
+  <defs
+     id="defs2">
+    <inkscape:perspective
+       sodipodi:type="inkscape:persp3d"
+       inkscape:vp_x="0 : 39.687501 : 1"
+       inkscape:vp_y="0 : 1000 : 0"
+       inkscape:vp_z="79.374998 : 39.687501 : 1"
+       inkscape:persp3d-origin="39.687499 : 26.458334 : 1"
+       id="perspective29286" />
+    <pattern
+       id="EMFhbasepattern"
+       patternUnits="userSpaceOnUse"
+       width="6"
+       height="6"
+       x="0"
+       y="0" />
+    <pattern
+       id="EMFhbasepattern-3"
+       patternUnits="userSpaceOnUse"
+       width="6"
+       height="6"
+       x="0"
+       y="0" />
+    <pattern
+       id="EMFhbasepattern-9"
+       patternUnits="userSpaceOnUse"
+       width="6"
+       height="6"
+       x="0"
+       y="0" />
+    <pattern
+       id="EMFhbasepattern-98"
+       patternUnits="userSpaceOnUse"
+       width="6"
+       height="6"
+       x="0"
+       y="0" />
+    <pattern
+       id="EMFhbasepattern-6"
+       patternUnits="userSpaceOnUse"
+       width="6"
+       height="6"
+       x="0"
+       y="0" />
+    <pattern
+       id="EMFhbasepattern-69"
+       patternUnits="userSpaceOnUse"
+       width="6"
+       height="6"
+       x="0"
+       y="0" />
+    <pattern
+       id="EMFhbasepattern-36"
+       patternUnits="userSpaceOnUse"
+       width="6"
+       height="6"
+       x="0"
+       y="0" />
+  </defs>
+  <g
+     inkscape:label="图层 1"
+     inkscape:groupmode="layer"
+     id="layer1" />
+  <g
+     inkscape:groupmode="layer"
+     id="layer2"
+     inkscape:label="图层 2">
+    <path
+       style="fill:#000000;stroke-width:0.817397"
+       d="M 54.308459,73.760767 C 52.082713,71.479141 49.077854,66.877968 46.41632,61.973775 44.009368,55.38304 39.043819,47.735339 36.942434,41.844698 L 35.92053,38.74188 34.157178,40.725986 c -4.034196,7.183318 -7.710162,12.984214 -12.389517,19.200005 -2.59973,3.47234 -5.747751,5.510915 -6.537309,4.233382 -0.541057,-0.875448 4.057394,-10.272201 8.182837,-16.721306 2.281196,-4.112213 5.166567,-7.550489 6.317362,-11.599986 0.732059,-2.632475 1.594038,-5.471374 1.915512,-6.308665 0.523483,-1.363421 0.294356,-1.459672 -2.194757,-0.921994 -4.237177,0.91528 -8.777984,3.438935 -14.63152,8.131799 -10.0454926,8.053615 -11.4435616,8.571605 -11.4435616,4.239877 0,-2.265438 0.755305,-3.438119 4.34339,-6.743529 2.3888616,-2.20066 5.1998076,-4.686027 6.2465426,-5.523027 2.966211,-1.468771 6.457912,-3.82693 9.846052,-5.581246 2.495709,-1.292232 4.935226,-2.256829 7.067142,-2.296999 2.481165,0 3.726912,-2.983558 3.3921,-8.124043 L 34.028628,8.9820345 22.993764,8.5483695 C 11.532474,8.0979475 7.9661464,7.1387905 8.4451634,4.6355495 8.8490314,2.5250225 12.892893,1.5760563 23.518734,1.4393281 c 7.767607,0.3392361 15.116585,-0.67962029 22.376757,0.3810476 4.720298,0.7041418 9.326165,1.8470128 13.526284,2.3057198 10.192297,1.064923 12.986825,3.486818 7.458551,6.4639905 -2.565875,1.381816 -3.237907,1.38844 -13.059001,0.128695 C 48.126671,9.9883445 42.906954,9.3907145 42.221956,9.3907145 c -0.995326,0 -1.24545,1.1325865 -1.24545,5.6394725 v 5.639476 l 3.473937,0.363364 c 16.213327,1.695868 36.65126,14.575261 30.391991,19.152154 -0.815373,0.596215 -1.690674,1.084026 -1.945112,1.084026 -0.25444,0 -2.483065,-1.679643 -4.952507,-3.732545 -2.469436,-2.0529 -6.512943,-4.770259 -8.985572,-6.038575 -8.138949,-4.174817 -17.982737,-6.302081 -17.982737,-3.886105 0,3.603644 10.881973,26.647892 16.974927,35.947018 6.543769,9.987156 7.428186,14.493084 2.844685,14.493084 -1.699795,0 -3.395754,-1.12181 -6.487653,-4.291337 z"
+       id="path13820"
+       sodipodi:nodetypes="ccccccsccssssscscscsscccsssscsssssssscc" />
+  </g>
+  <metadata
+     id="metadata822">
+    <rdf:RDF />
+  </metadata>
+</svg>

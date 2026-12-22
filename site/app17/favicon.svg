@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- 和紙風の角丸正方形に、朱の落款ドットと三連峰（山）の墨線 -->
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="#f8f4ea" stroke="#26221c" stroke-width="3.5"/>
+  <rect x="43" y="12" width="9" height="9" rx="1.5" fill="#c4452b"/>
+  <path d="M13 48 L22 30 L30 41 L32 18 L34 41 L42 32 L51 48" fill="none" stroke="#26221c" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M11 49 H53" fill="none" stroke="#26221c" stroke-width="3.8" stroke-linecap="round"/>
+</svg>

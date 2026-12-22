@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>漢字の成り立ち v2 モック</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./v2.css">
+</head>
+<body>
+
+<header class="v2-header">
+  <h1 class="v2-title">漢字の成り立ち <span class="v2-badge">v2</span></h1>
+  <div class="v2-controls">
+    <div class="v2-filter" role="group" aria-label="成り立ちの分類">
+      <button type="button" class="v2-filter__btn is-active" data-filter="all">すべて</button>
+      <button type="button" class="v2-filter__btn" data-filter="pictograph">象形・指事</button>
+      <button type="button" class="v2-filter__btn" data-filter="ideograph">会意</button>
+      <button type="button" class="v2-filter__btn" data-filter="phono">形声</button>
+    </div>
+    <div class="v2-toggles">
+      <button type="button" class="v2-toggle" id="toggleHide" aria-pressed="false">文字隠しテスト</button>
+      <button type="button" class="v2-toggle" id="toggleCompare" aria-pressed="false">v1と比較</button>
+    </div>
+  </div>
+</header>
+
+<main class="v2-catalog" id="catalog" aria-live="polite"></main>
+
+<!-- 拡大再生モーダル -->
+<div class="v2-modal" id="modal" hidden>
+  <div class="v2-modal__backdrop" data-close></div>
+  <div class="v2-modal__panel" role="dialog" aria-modal="true" aria-labelledby="modalChar">
+    <div class="v2-modal__head">
+      <div class="v2-modal__char" id="modalChar"></div>
+      <div class="v2-modal__meta" id="modalMeta"></div>
+      <button type="button" class="v2-icon-btn v2-modal__close" data-close aria-label="閉じる">×</button>
+    </div>
+    <div class="v2-modal__memo-row">
+      <p class="v2-modal__memo" id="modalMemo"></p>
+      <button type="button" class="v2-note-btn" id="btnNote" aria-label="補足" title="補足">?</button>
+    </div>
+    <div class="v2-modal__stage">
+      <svg class="v2-svg" id="modalSvg" viewBox="0 0 200 200" aria-hidden="true"></svg>
+    </div>
+    <div class="v2-slider-row">
+      <input type="range" id="morphSlider" min="0" max="1" step="0.001" value="0" aria-label="成り立ちの進行度">
+      <div class="v2-ticks" role="group" aria-label="目盛り">
+        <button type="button" class="v2-tick" data-snap="0">原形</button>
+        <button type="button" class="v2-tick" data-snap="0.5">古文字</button>
+        <button type="button" class="v2-tick" data-snap="1">漢字</button>
+      </div>
+    </div>
+    <div class="v2-modal__controls">
+      <button type="button" class="v2-btn" id="btnPrev">前へ</button>
+      <button type="button" class="v2-btn v2-btn--primary" id="btnPlay" aria-pressed="true">一時停止</button>
+      <button type="button" class="v2-btn" id="btnNext">次へ</button>
+      <button type="button" class="v2-btn v2-btn--ghost" id="btnSpeed">速度 標準</button>
+    </div>
+  </div>
+</div>
+
+<footer class="v2-footer">古文字出典: Wikimedia Commons (Public Domain) / 現代漢字: KanjiVG</footer>
+
+<!-- 補足小ダイアログ -->
+<div class="v2-note-modal" id="noteModal" hidden>
+  <div class="v2-note-modal__backdrop" id="noteBackdrop"></div>
+  <div class="v2-note-modal__panel" role="dialog" aria-modal="true" aria-labelledby="noteTitle">
+    <button type="button" class="v2-icon-btn v2-note-modal__close" id="noteClose" aria-label="閉じる">×</button>
+    <div class="v2-note-modal__body" id="noteBody"></div>
+  </div>
+</div>
+
+<!-- 既存 v1 データ（site/app17 をそのまま再利用・二重管理しない） -->
+<script src="../../site/app17/data/core.js"></script>
+<script src="../../site/app17/data/primitives.js"></script>
+<script src="../../site/app17/data/grade1-nature.js"></script>
+<script src="../../site/app17/data/grade1-living.js"></script>
+<script src="../../site/app17/data/grade1-numbers.js"></script>
+<script src="../../site/app17/data/grade1-life.js"></script>
+<script src="../../site/app17/data/grade2.js"></script>
+<script src="../../site/app17/data/grade2-nature.js"></script>
+<script src="../../site/app17/data/grade2-living.js"></script>
+<script src="../../site/app17/data/grade2-body.js"></script>
+<script src="../../site/app17/data/grade2-life.js"></script>
+<script src="../../site/app17/data/grade2-motion.js"></script>
+<script src="../../site/app17/data/grade2-state.js"></script>
+<script src="../../site/app17/data/kvg-grade3.js"></script>
+<script src="../../site/app17/data/grade3-nature.js"></script>
+<script src="../../site/app17/data/grade3-body.js"></script>
+<script src="../../site/app17/data/grade3-people.js"></script>
+<script src="../../site/app17/data/grade3-life.js"></script>
+<script src="../../site/app17/data/grade3-learn.js"></script>
+<script src="../../site/app17/data/grade3-motion.js"></script>
+<script src="../../site/app17/data/grade3-action.js"></script>
+<script src="../../site/app17/data/grade3-state.js"></script>
+<script src="../../site/app17/kanji-data.js"></script>
+<script src="../../site/app17/morph.js"></script>
+
+<!-- v2 データ登録枠とエンジン -->
+<script src="./data/radicals.js"></script>
+<script src="./data/pictograph.js"></script>
+<script src="./data/ideograph.js"></script>
+<script src="./data/phono.js"></script>
+<script src="./data/ancient-glyphs.js"></script>
+<script src="./v2-engine.js"></script>
+</body>
+</html>
