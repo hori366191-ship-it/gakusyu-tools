@@ -551,6 +551,244 @@
     return true;
   }
 
+  // ---------- 形声文字の赤（意符）・青（音符）色分け支援 ----------
+
+  // 部首・異体字の等価テーブル（v1 の semanticPart / phoneticPart と複合パーツ glyphRef の照合用）
+  const PHONO_RADICAL_EQUIV_GROUPS = [
+    ['艹', '艸', '⺿', '⺾'],
+    ['水', '氵', '氺'],
+    ['言', '訁', '讠'],
+    ['糸', '糹', '纟'],
+    ['金', '釒', '钅'],
+    ['手', '扌', '龵'],
+    ['心', '忄', '㣺'],
+    ['火', '灬'],
+    ['犬', '犭'],
+    ['玉', '王', '𤣩'],
+    ['肉', '月'],
+    ['辵', '辶', '⻌', '⻍'],
+    ['示', '礻'],
+    ['衣', '衤'],
+    ['食', '飠', '饣'],
+    ['刀', '刂'],
+    ['人', '亻'],
+    ['竹', '⺮'],
+    ['攵', '攴'],
+    ['阜', '阝', '⻖'],
+    ['邑', '阝', '⻏'],
+    ['老', '耂'],
+    ['爪', '爫'],
+    ['牛', '牜'],
+    ['欠', '⺈']
+  ];
+
+  function normalizePhonoRadical(value) {
+    const str = String(value == null ? '' : value).trim();
+    if (!str) return '';
+    for (let i = 0; i < PHONO_RADICAL_EQUIV_GROUPS.length; i++) {
+      const group = PHONO_RADICAL_EQUIV_GROUPS[i];
+      if (group.indexOf(str) >= 0) return group[0];
+    }
+    return str;
+  }
+
+  function samePhonoRadical(a, b) {
+    const na = normalizePhonoRadical(a);
+    const nb = normalizePhonoRadical(b);
+    return Boolean(na && nb && na === nb);
+  }
+
+  let v1ItemIndexCache = null;
+
+  function getV1PhonoItem(char) {
+    if (!v1ItemIndexCache) {
+      v1ItemIndexCache = Object.create(null);
+      const items = Array.isArray(DATA.items) ? DATA.items : [];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it && typeof it.char === 'string') v1ItemIndexCache[it.char] = it;
+      }
+    }
+    return v1ItemIndexCache[char] || null;
+  }
+
+  function getPhonoCompositePartsForChar(char) {
+    const g = getAncientGlyph(char);
+    if (!g) return null;
+    const eras = (Array.isArray(g.eras) && g.eras.length) ? g.eras : [g];
+    for (let i = 0; i < eras.length; i++) {
+      const era = eras[i];
+      if (era && Array.isArray(era.parts) && era.parts.length) return era.parts;
+    }
+    return null;
+  }
+
+  function getPhonoSplitsData() {
+    const splits = window.APP17_V2_PHONO_SPLITS;
+    return splits && typeof splits === 'object' ? splits : null;
+  }
+
+  function isValidPhonoRole(role) {
+    return role === 'semantic' || role === 'phonetic';
+  }
+
+  // APP17_V2_PHONO_SPLITS.compositeRoles[char] からの役割解決
+  // 対応形式: { glyphRef: role } / [role, ...]（index 順）/ [{ glyphRef?, index?, role }, ...]
+  function roleFromCompositeRoles(char, partSpec) {
+    const splits = getPhonoSplitsData();
+    if (!splits || !splits.compositeRoles) return null;
+    const table = splits.compositeRoles[char];
+    if (!table) return null;
+    const ref = typeof partSpec.glyphRef === 'string' ? partSpec.glyphRef : null;
+    const idx = Number.isInteger(partSpec.index) ? partSpec.index : null;
+    if (Array.isArray(table)) {
+      // [{ glyphRef?, index?, role }]
+      for (let i = 0; i < table.length; i++) {
+        const e = table[i];
+        if (typeof e === 'string') {
+          if (idx !== null && idx === i && isValidPhonoRole(e)) return e;
+          continue;
+        }
+        if (!e || typeof e !== 'object') continue;
+        const eIdx = Number.isInteger(e.index) ? e.index : i;
+        const eRef = typeof e.glyphRef === 'string' ? e.glyphRef : null;
+        const matchRef = Boolean(ref && eRef && (ref === eRef || samePhonoRadical(ref, eRef)));
+        const matchIdx = idx !== null && idx === eIdx;
+        if (matchRef || matchIdx) {
+          if (isValidPhonoRole(e.role)) return e.role;
+        }
+      }
+      return null;
+    }
+    if (typeof table === 'object') {
+      if (ref) {
+        if (isValidPhonoRole(table[ref])) return table[ref];
+        for (const key in table) {
+          if (Object.prototype.hasOwnProperty.call(table, key) && typeof key === 'string' &&
+            isValidPhonoRole(table[key]) && samePhonoRadical(key, ref)) {
+            return table[key];
+          }
+        }
+      }
+      if (idx !== null && isValidPhonoRole(table[String(idx)])) return table[String(idx)];
+    }
+    return null;
+  }
+
+  // v1 データ（semanticPart / phoneticPart）との照合による直接判定
+  function v1DirectPartRole(v1Item, glyphRef) {
+    if (!v1Item || typeof glyphRef !== 'string' || !glyphRef) return null;
+    if (v1Item.semanticPart && samePhonoRadical(v1Item.semanticPart, glyphRef)) return 'semantic';
+    if (v1Item.phoneticPart && samePhonoRadical(v1Item.phoneticPart, glyphRef)) return 'phonetic';
+    return null;
+  }
+
+  // パーツの静的な役割（role プロパティ / compositeRoles / v1 照合）
+  function staticPhonoPartRole(char, partSpec, v1Item, index) {
+    if (!partSpec || typeof partSpec !== 'object') return null;
+    if (isValidPhonoRole(partSpec.role)) return partSpec.role;
+    const withIdx = (Number.isInteger(index) && !Number.isInteger(partSpec.index))
+      ? Object.assign({}, partSpec, { index: index })
+      : partSpec;
+    const fromSplits = roleFromCompositeRoles(char, withIdx);
+    if (fromSplits) return fromSplits;
+    return v1DirectPartRole(v1Item || getV1PhonoItem(char), partSpec.glyphRef);
+  }
+
+  // 形声文字のパーツ役割（semantic=意符 / phonetic=音符）を解決する
+  function resolvePhonoPartRole(char, partSpec) {
+    if (!partSpec || typeof partSpec !== 'object') return null;
+    if (isValidPhonoRole(partSpec.role)) return partSpec.role;
+    const v1Item = getV1PhonoItem(char);
+    const direct = staticPhonoPartRole(char, partSpec, v1Item, partSpec.index);
+    if (direct) return direct;
+    // 2パーツ / 3パーツ構成: 片方の役割が確定していれば残余を補完する
+    const parts = getPhonoCompositePartsForChar(char);
+    if (Array.isArray(parts) && parts.length >= 2) {
+      let pos = Number.isInteger(partSpec.index) ? partSpec.index : -1;
+      if (pos < 0 && typeof partSpec.glyphRef === 'string') {
+        for (let i = 0; i < parts.length; i++) {
+          const p = parts[i];
+          if (p && p.glyphRef === partSpec.glyphRef) { pos = i; break; }
+        }
+      }
+      if (pos >= 0 && pos < parts.length) {
+        const roles = parts.map(function (p, i) {
+          return staticPhonoPartRole(char, p, v1Item, i);
+        });
+        let semIdx = -1;
+        let phoIdx = -1;
+        let semCount = 0;
+        let phoCount = 0;
+        for (let i = 0; i < roles.length; i++) {
+          if (roles[i] === 'semantic') { semCount++; semIdx = i; }
+          else if (roles[i] === 'phonetic') { phoCount++; phoIdx = i; }
+        }
+        if (semCount === 1 && semIdx !== pos) return 'phonetic';
+        if (phoCount === 1 && phoIdx !== pos) return 'semantic';
+      }
+    }
+    return null;
+  }
+
+  function isValidPhonoColorSplit(def) {
+    if (!def || typeof def !== 'object') return false;
+    const type = def.type;
+    if (type === 'lr') {
+      return Number.isFinite(def.x) && def.x > 0 && def.x < 1.2 &&
+        (def.semantic === 'left' || def.semantic === 'right');
+    }
+    if (type === 'tb') {
+      return Number.isFinite(def.y) && def.y > 0 && def.y < 1.2 &&
+        (def.semantic === 'top' || def.semantic === 'bottom');
+    }
+    if (type === 'rect') {
+      const r = def.rect;
+      if (!r || typeof r !== 'object') return false;
+      if (![r.x, r.y, r.w, r.h].every(function (v) { return typeof v === 'number' && Number.isFinite(v); })) return false;
+      if (!(r.w > 0 && r.h > 0)) return false;
+      return def.semantic === 'inside' || def.semantic === 'outside';
+    }
+    if (type === 'paths') {
+      if (!Array.isArray(def.semantic) || def.semantic.length === 0) return false;
+      return def.semantic.every(function (v) { return Number.isInteger(v) && v >= 0; });
+    }
+    return false;
+  }
+
+  // 単一 SVG 古文字の分割定義を解決する（era.colorSplit → APP17_V2_PHONO_SPLITS.eras[char]）
+  function resolvePhonoColorSplit(char, era, eraIndex, glyph) {
+    if (era && isValidPhonoColorSplit(era.colorSplit)) return era.colorSplit;
+    const splits = getPhonoSplitsData();
+    const table = splits && splits.eras ? splits.eras[char] : null;
+    if (!table) return null;
+    let def = null;
+    if (Array.isArray(table)) {
+      if (Number.isInteger(eraIndex) && isValidPhonoColorSplit(table[eraIndex])) {
+        def = table[eraIndex];
+      } else {
+        for (let i = 0; i < table.length; i++) {
+          const e = table[i];
+          if (!e || typeof e !== 'object') continue;
+          if (e.script && era && e.script === era.script) {
+            const cand = e.split || e.colorSplit || e;
+            if (isValidPhonoColorSplit(cand)) { def = cand; break; }
+          }
+        }
+      }
+    } else if (typeof table === 'object') {
+      if (Number.isInteger(eraIndex) && Object.prototype.hasOwnProperty.call(table, String(eraIndex))) {
+        def = table[String(eraIndex)];
+      } else if (era && typeof era.script === 'string' && Object.prototype.hasOwnProperty.call(table, era.script)) {
+        def = table[era.script];
+      }
+      if (def && typeof def === 'object' && !isValidPhonoColorSplit(def) && isValidPhonoColorSplit(def.split)) {
+        def = def.split;
+      }
+    }
+    return isValidPhonoColorSplit(def) ? def : null;
+  }
+
   // 可変ステージ配列（原形 → 時代1 → 時代2 … → 漢字）を構築する
   function buildStagePlan(entry) {
     const g = getAncientGlyph(entry.char);
@@ -564,9 +802,10 @@
     // 象形・会意と同じ統一全体描画経路へ
     const hasWhole = hasWholeIllustration(entry);
     const hasRadicalRefEra = eras.some(function (era) { return era && era.radicalRef; });
-    const isPhono = entry.mode === 'phono' && entry.phonoConfig && typeof entry.phonoConfig === 'object' &&
-      !(hasWhole && !hasRadicalRefEra);
+    const isPhono = Boolean(entry.mode === 'phono' && entry.phonoConfig && typeof entry.phonoConfig === 'object' &&
+      !(hasWhole && !hasRadicalRefEra));
     const phono = isPhono ? entry.phonoConfig : null;
+    const isPhonoColor = !isPhono && entry.mode === 'phono';
     const items = new Array();
     items.push({ kind: 'origin', label: '原形' });
     eras.forEach(function (era, i) {
@@ -577,13 +816,42 @@
           items.push({ kind: 'combinedAncient', era: era, glyph: resolveEraGlyph(era), label: eraLabel(era) });
         }
       } else {
-        items.push({ kind: 'ancient', era: era, glyph: resolveEraGlyph(era), label: eraLabel(era) });
+        items.push({ kind: 'ancient', era: era, eraIndex: i, glyph: resolveEraGlyph(era), label: eraLabel(era) });
       }
     });
+    if (isPhonoColor) {
+      items.forEach(function (it) {
+        if (it.kind !== 'ancient') return;
+        const gl = it.glyph;
+        if (gl && Array.isArray(gl.compositeParts) && gl.compositeParts.length > 0) {
+          let hasSemantic = false;
+          let hasPhonetic = false;
+          gl.compositeParts.forEach(function (p, idx) {
+            const role = resolvePhonoPartRole(entry.char, Object.assign({}, p, { index: idx }));
+            if (role === 'semantic') hasSemantic = true;
+            else if (role === 'phonetic') hasPhonetic = true;
+          });
+          it.colorMode = (hasSemantic && hasPhonetic) ? 'composite' : 'ink';
+          return;
+        }
+        const splitDef = (gl && typeof gl.markup === 'string' && gl.markup.trim())
+          ? resolvePhonoColorSplit(entry.char, it.era, it.eraIndex, gl)
+          : null;
+        if (splitDef) {
+          it.colorMode = 'split';
+          it.colorSplit = splitDef;
+        } else {
+          it.colorMode = 'ink';
+        }
+      });
+    }
     items.push({ kind: 'kanji', label: '漢字' });
     const N = items.length;
     const stops = items.map(function (_, i) { return i / (N - 1); });
-    return { items: items, stops: stops, N: N, isPhono: isPhono, phono: phono, hasGlyph: Boolean(g) };
+    return {
+      items: items, stops: stops, N: N, isPhono: isPhono, isPhonoColor: isPhonoColor,
+      phono: phono, hasGlyph: Boolean(g)
+    };
   }
 
   function stageLabelsOf(entry) {
@@ -785,7 +1053,7 @@
     };
   }
 
-  function buildNestedGlyph(parent, glyph, box, color, clipId, preserveAspectRatio) {
+  function buildNestedGlyph(parent, glyph, box, color, clipId, preserveAspectRatio, wrapKind) {
     const nested = svgNode('svg', {
       x: round2(box.x), y: round2(box.y),
       width: round2(box.w), height: round2(box.h),
@@ -794,10 +1062,28 @@
       overflow: 'hidden'
     }, parent);
     nested.style.color = color;
-    const inner = clipId
-      ? '<g clip-path="url(#' + clipId + ')">' + glyph.markup + '</g>'
-      : glyph.markup;
+    let inner;
+    if (clipId) {
+      const attrName = wrapKind === 'mask' ? 'mask' : 'clip-path';
+      inner = '<g ' + attrName + '="url(#' + clipId + ')">' + glyph.markup + '</g>';
+    } else {
+      inner = glyph.markup;
+    }
     nested.innerHTML = inner;
+    return nested;
+  }
+
+  // マークアップ断片（paths 分割用）を直接流し込む（viewBox / box は buildNestedGlyph と同一）
+  function buildNestedMarkup(parent, markup, viewBox, box, color, preserveAspectRatio) {
+    const nested = svgNode('svg', {
+      x: round2(box.x), y: round2(box.y),
+      width: round2(box.w), height: round2(box.h),
+      viewBox: viewBox || '0 0 300 300',
+      preserveAspectRatio: preserveAspectRatio || 'xMidYMid meet',
+      overflow: 'hidden'
+    }, parent);
+    nested.style.color = color;
+    nested.innerHTML = markup;
     return nested;
   }
 
@@ -841,11 +1127,12 @@
   }
 
   // 部品古文字合成ステージ（古文字/部首の parts を box 配置＋クリップで合成する・200x200 座標空間）
-  function buildCompositeAncientGlyph(parent, parts, defs, uid, color) {
+  function buildCompositeAncientGlyph(parent, parts, defs, uid, color, roleFilter) {
     if (!Array.isArray(parts) || parts.length === 0) return 0;
     let built = 0;
     parts.forEach(function (part, idx) {
       if (!part || typeof part.glyphRef !== 'string') return;
+      if (roleFilter && !roleFilter(part, idx)) return;
       const glyph = resolveGlyphPartSource(part);
       if (!glyph) return;
       const box = part.box;
@@ -873,6 +1160,246 @@
       built++;
     });
     return built;
+  }
+
+  // ---------- 単一 SVG 古文字の赤青分割描画 ----------
+
+  const PATH_CMD_ARGS = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+
+  function formatPathNumber(v) {
+    if (!Number.isFinite(v)) return '0';
+    return String(Math.round(v * 1000) / 1000);
+  }
+
+  // パス d をサブパス（M/m ごと）に分割し、各サブパスの先頭 moveto を絶対 M へ正規化する
+  function splitPathDataSubpaths(d) {
+    const toks = String(d == null ? '' : d).match(/[a-zA-Z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || [];
+    const out = [];
+    let cur = '';
+    let hasDraw = false;
+    let cx = 0;
+    let cy = 0;
+    let sx = 0;
+    let sy = 0;
+    let i = 0;
+    let cmd = null;
+    function flush() {
+      if (cur && hasDraw) out.push(cur.trim());
+      cur = '';
+      hasDraw = false;
+    }
+    while (i < toks.length) {
+      const tk = toks[i];
+      let C;
+      if (/^[a-zA-Z]$/.test(tk)) {
+        C = tk;
+        i++;
+        cmd = C;
+      } else {
+        if (!cmd) break;
+        C = cmd;
+        if (C === 'M') C = 'L';
+        else if (C === 'm') C = 'l';
+      }
+      const up = C.toUpperCase();
+      const rel = C !== up;
+      const need = PATH_CMD_ARGS[up];
+      if (need === undefined) break;
+      if (need === 0) {
+        cur += ' ' + C;
+        cx = sx;
+        cy = sy;
+        continue;
+      }
+      if (i + need > toks.length) break;
+      const args = toks.slice(i, i + need);
+      i += need;
+      if (up === 'M') {
+        const nx = rel ? cx + Number(args[0]) : Number(args[0]);
+        const ny = rel ? cy + Number(args[1]) : Number(args[1]);
+        flush();
+        cur = 'M ' + formatPathNumber(nx) + ' ' + formatPathNumber(ny);
+        hasDraw = false;
+        cx = nx;
+        cy = ny;
+        sx = nx;
+        sy = ny;
+        continue;
+      }
+      cur += ' ' + C + ' ' + args.join(' ');
+      hasDraw = true;
+      if (up === 'H') {
+        const nx = Number(args[0]);
+        cx = rel ? cx + nx : nx;
+      } else if (up === 'V') {
+        const ny = Number(args[0]);
+        cy = rel ? cy + ny : ny;
+      } else if (up === 'L' || up === 'T' || up === 'A') {
+        const nx = Number(args[need - 2]);
+        const ny = Number(args[need - 1]);
+        cx = rel ? cx + nx : nx;
+        cy = rel ? cy + ny : ny;
+      } else if (up === 'C' || up === 'S' || up === 'Q') {
+        const nx = Number(args[need - 2]);
+        const ny = Number(args[need - 1]);
+        cx = rel ? cx + nx : nx;
+        cy = rel ? cy + ny : ny;
+      }
+    }
+    flush();
+    return out;
+  }
+
+  // markup 内の <path> のサブパスをソース順に平坦化して、keepFn(flatIndex) で絞り込んだ markup を返す
+  function filterMarkupSubpaths(markup, keepFn) {
+    if (typeof markup !== 'string' || !markup) return '';
+    let flatIndex = 0;
+    let out = '';
+    let last = 0;
+    const re = /<path\b([^>]*?)(\/?)>/g;
+    let m;
+    while ((m = re.exec(markup)) !== null) {
+      out += markup.slice(last, m.index);
+      const tagText = m[0];
+      const attrs = m[1];
+      const selfClosing = m[2] === '/';
+      let consumedEnd = m.index + tagText.length;
+      let tail = '';
+      if (!selfClosing) {
+        const close = /^\s*<\/path>/.exec(markup.slice(consumedEnd));
+        if (close) {
+          tail = '</path>';
+          consumedEnd += close[0].length;
+        }
+      }
+      last = consumedEnd;
+      re.lastIndex = consumedEnd;
+      const dm = /\sd\s*=\s*"([^"]*)"/.exec(attrs);
+      if (!dm) {
+        out += tagText + tail;
+        continue;
+      }
+      const subs = splitPathDataSubpaths(dm[1]);
+      const kept = [];
+      for (let k = 0; k < subs.length; k++) {
+        if (!keepFn || keepFn(flatIndex)) kept.push(subs[k]);
+        flatIndex++;
+      }
+      if (!kept.length) continue;
+      const newD = kept.join(' ');
+      const replaced = tagText.replace(/(\sd\s*=\s*")[^"]*(")/, function (_all, p1, p2) {
+        return p1 + newD + p2;
+      });
+      out += replaced + tail;
+    }
+    out += markup.slice(last);
+    return out;
+  }
+
+  // 分割定義（lr / tb / rect / paths）から赤側・青側の古文字を parent へ描画する
+  function buildSplitAncientGlyph(parent, glyph, def, defs, uid, color, wantSemantic) {
+    const vb = parseViewBox(glyph.viewBox || '0 0 300 300');
+    const box = { x: 16, y: 16, w: 168, h: 168 };
+    const type = def && def.type;
+    if (type === 'paths') {
+      const semSet = Object.create(null);
+      (def.semantic || []).forEach(function (i) { semSet[i] = true; });
+      const markup = filterMarkupSubpaths(glyph.markup, function (i) {
+        return wantSemantic ? Boolean(semSet[i]) : !semSet[i];
+      });
+      if (!markup || !markup.trim()) return null;
+      buildNestedMarkup(parent, markup, glyph.viewBox || '0 0 300 300', box, color, glyph.preserveAspectRatio);
+      return { cx: 100, cy: 100, w: 168, h: 168 };
+    }
+    if (type === 'lr' || type === 'tb') {
+      const raw = type === 'lr' ? def.x : def.y;
+      const norm = raw <= 1 ? raw : raw / (type === 'lr' ? vb.w : vb.h);
+      if (!(norm > 0 && norm < 1)) return null;
+      const semIsLow = type === 'lr' ? def.semantic === 'left' : def.semantic === 'top';
+      const wantLow = wantSemantic ? semIsLow : !semIsLow;
+      const clipId = 'ink-split-' + uid;
+      const cp = svgNode('clipPath', { id: clipId, clipPathUnits: 'userSpaceOnUse' }, defs);
+      if (type === 'lr') {
+        const cut = vb.x + vb.w * norm;
+        const rx = wantLow ? vb.x : cut;
+        const rw = wantLow ? cut - vb.x : vb.x + vb.w - cut;
+        svgNode('rect', { x: round2(rx), y: round2(vb.y), width: round2(rw), height: round2(vb.h) }, cp);
+        buildNestedGlyph(parent, glyph, box, color, clipId, glyph.preserveAspectRatio);
+        return {
+          cx: 16 + 168 * (wantLow ? norm * 0.5 : (1 + norm) * 0.5),
+          cy: 100,
+          w: 168 * (wantLow ? norm : 1 - norm),
+          h: 168
+        };
+      }
+      const cut = vb.y + vb.h * norm;
+      const ry = wantLow ? vb.y : cut;
+      const rh = wantLow ? cut - vb.y : vb.y + vb.h - cut;
+      svgNode('rect', { x: round2(vb.x), y: round2(ry), width: round2(vb.w), height: round2(rh) }, cp);
+      buildNestedGlyph(parent, glyph, box, color, clipId, glyph.preserveAspectRatio);
+      return {
+        cx: 100,
+        cy: 16 + 168 * (wantLow ? norm * 0.5 : (1 + norm) * 0.5),
+        w: 168,
+        h: 168 * (wantLow ? norm : 1 - norm)
+      };
+    }
+    if (type === 'rect') {
+      const r = def.rect;
+      const rx = vb.x + vb.w * r.x;
+      const ry = vb.y + vb.h * r.y;
+      const rw = vb.w * r.w;
+      const rh = vb.h * r.h;
+      const semInside = def.semantic === 'inside';
+      const wantInside = wantSemantic ? semInside : !semInside;
+      const id = 'ink-split-rect-' + uid;
+      if (wantInside) {
+        const cp = svgNode('clipPath', { id: id, clipPathUnits: 'userSpaceOnUse' }, defs);
+        svgNode('rect', { x: round2(rx), y: round2(ry), width: round2(rw), height: round2(rh) }, cp);
+        buildNestedGlyph(parent, glyph, box, color, id, glyph.preserveAspectRatio);
+        return {
+          cx: 16 + 168 * (r.x + r.w / 2),
+          cy: 16 + 168 * (r.y + r.h / 2),
+          w: 168 * r.w,
+          h: 168 * r.h
+        };
+      }
+      const mk = svgNode('mask', {
+        id: id, maskUnits: 'userSpaceOnUse',
+        x: round2(vb.x), y: round2(vb.y), width: round2(vb.w), height: round2(vb.h)
+      }, defs);
+      svgNode('rect', { x: round2(vb.x), y: round2(vb.y), width: round2(vb.w), height: round2(vb.h), fill: '#ffffff' }, mk);
+      svgNode('rect', { x: round2(rx), y: round2(ry), width: round2(rw), height: round2(rh), fill: '#000000' }, mk);
+      buildNestedGlyph(parent, glyph, box, color, id, glyph.preserveAspectRatio, 'mask');
+      return { cx: 100, cy: 100, w: 168, h: 168 };
+    }
+    return null;
+  }
+
+  // 複合パーツから役割別の外接矩形（200x200 空間）を求める
+  function compositePartsGeo(parts, includeFn) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    (parts || []).forEach(function (p, idx) {
+      if (includeFn && !includeFn(p, idx)) return;
+      const b = p && p.box;
+      if (!b) return;
+      const x = Number(b.x);
+      const y = Number(b.y);
+      const w = Number(b.w);
+      const h = Number(b.h);
+      if (![x, y, w, h].every(Number.isFinite)) return;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x + w > maxX) maxX = x + w;
+      if (y + h > maxY) maxY = y + h;
+    });
+    if (!Number.isFinite(minX) || !Number.isFinite(minY)) return { cx: 100, cy: 100, w: 168, h: 168 };
+    const w = Math.max(1, maxX - minX);
+    const h = Math.max(1, maxY - minY);
+    return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w: w, h: h };
   }
 
   // 現代漢字ストローク（セル内に直接描く）
@@ -1164,14 +1691,223 @@
     updateInkFilter(cfg.filter, u, cfg.inkTarget, inkMix, k === 0 ? GOO_STAGE0 : GOO);
   }
 
-  function buildInkRenderer(host, entry, v1Item, models, plan) {
-    const uid = 'v2-' + (++stageUid);
+  // CSS 変数 --v2-semantic / --v2-phonetic を参照（Node VM 等ではフォールバック色）
+  function readV2CssColor(name, fallback) {
+    try {
+      if (typeof window !== 'undefined' && window && typeof window.getComputedStyle === 'function' &&
+        typeof document !== 'undefined' && document && document.documentElement) {
+        const cs = window.getComputedStyle(document.documentElement);
+        if (cs && typeof cs.getPropertyValue === 'function') {
+          const v = String(cs.getPropertyValue(name) || '').trim();
+          if (v) return v;
+        }
+      }
+    } catch (e) {
+      // フォールバック
+    }
+    return fallback;
+  }
+
+  // 統一全体経路の形声文字: 赤（意符）・青（音符）の色分け＋ink フォールバック描画
+  function buildPhonoColorRenderer(host, entry, v1Item, models, plan) {
+    const uid = 'v2p-' + (++stageUid);
     const root = host.root;
     const defs = host.defs;
     const guideLayer = buildGuideLayer(root);
     const N = plan.N;
+    const semanticColor = readV2CssColor('--v2-semantic', ANCIENT_SEMANTIC_COLOR);
+    const phoneticColor = readV2CssColor('--v2-phonetic', ANCIENT_PHONETIC_COLOR);
+
+    const inkFilter = createInkFilter(defs, 'ink-goo-' + uid + '-ink');
+    const redFilter = createInkFilter(defs, 'ink-goo-' + uid + '-sem');
+    const blueFilter = createInkFilter(defs, 'ink-goo-' + uid + '-pho');
+
+    const inkGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'ink' }, root);
+    const redGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'semantic' }, root);
+    const blueGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'phonetic' }, root);
+
+    const inkCells = new Array(N).fill(null);
+    const redCells = new Array(N).fill(null);
+    const blueCells = new Array(N).fill(null);
+
+    const isSemanticModel = function (m) { return Boolean(m && m.role === 'semantic'); };
+    const isPhoneticModel = function (m) { return Boolean(m && m.role !== 'semantic'); };
+
+    // 現代漢字ストロークの意符・音符ロール。ロール情報が無い形声字は重心クラスタで左右/上下分割する
+    function resolveModelRoles() {
+      const hasRoles = models.some(function (m) {
+        return m && (m.role === 'semantic' || m.role === 'phonetic');
+      });
+      if (hasRoles) return { sem: isSemanticModel, pho: isPhoneticModel };
+      const list = models.filter(function (m) { return m && Array.isArray(m.s2) && m.s2.length > 0; });
+      if (list.length < 2) return { sem: isSemanticModel, pho: isPhoneticModel };
+      const cen = list.map(function (m) {
+        let sx = 0;
+        let sy = 0;
+        for (let i = 0; i < m.s2.length; i++) {
+          sx += m.s2[i][0];
+          sy += m.s2[i][1];
+        }
+        return { m: m, cx: sx / m.s2.length, cy: sy / m.s2.length };
+      });
+      function lowGroup(axisKey) {
+        const sorted = cen.slice().sort(function (a, b) { return a[axisKey] - b[axisKey]; });
+        let best = -1;
+        let gap = -Infinity;
+        for (let i = 1; i < sorted.length; i++) {
+          const g = sorted[i][axisKey] - sorted[i - 1][axisKey];
+          if (g > gap) { gap = g; best = i; }
+        }
+        if (best < 0 || !(gap > 0)) return null;
+        const low = new Set();
+        for (let i = 0; i < best; i++) low.add(sorted[i].m);
+        return low;
+      }
+      let lowSet = lowGroup('cx');
+      if (!lowSet || lowSet.size === 0 || lowSet.size === cen.length) lowSet = lowGroup('cy');
+      if (!lowSet || lowSet.size === 0 || lowSet.size === cen.length) {
+        return { sem: isSemanticModel, pho: isPhoneticModel };
+      }
+      return {
+        sem: function (m) { return lowSet.has(m); },
+        pho: function (m) { return !lowSet.has(m); }
+      };
+    }
+    const modelRoles = resolveModelRoles();
+
+    function makeCell(group, item, i) {
+      return svgNode('g', { 'data-cell': String(i), 'data-kind': item.kind, opacity: '0' }, group);
+    }
+
+    plan.items.forEach(function (item, i) {
+      if (item.kind === 'origin') {
+        const el = makeCell(inkGroup, item, i);
+        if (typeof entry.illustrationSvg === 'string' && entry.illustrationSvg.trim()) {
+          el.innerHTML = entry.illustrationSvg;
+        } else if (Array.isArray(entry.illustrationParts) && entry.illustrationParts.length) {
+          buildIllustrationParts(el, entry.illustrationParts);
+        }
+        const info = { el: el, bdx: 0, bdy: 0, geo: { cx: 100, cy: 100, w: 194, h: 194 } };
+        info.lineArt = prepareLineArt(el);
+        inkCells[i] = info;
+        return;
+      }
+      if (item.kind === 'ancient') {
+        const gl = item.glyph;
+        const mode = item.colorMode || 'ink';
+        if (mode === 'composite' && gl && Array.isArray(gl.compositeParts) && gl.compositeParts.length > 0) {
+          const parts = gl.compositeParts;
+          const semTest = function (p, idx) {
+            return resolvePhonoPartRole(entry.char, { glyphRef: p.glyphRef, role: p.role, index: idx }) === 'semantic';
+          };
+          const phoTest = function (p, idx) {
+            return resolvePhonoPartRole(entry.char, { glyphRef: p.glyphRef, role: p.role, index: idx }) === 'phonetic';
+          };
+          const rEl = makeCell(redGroup, item, i);
+          buildCompositeAncientGlyph(rEl, parts, defs, uid + '-cs' + i, semanticColor, semTest);
+          redCells[i] = { el: rEl, bdx: 0, bdy: 0, geo: compositePartsGeo(parts, semTest) };
+          const bEl = makeCell(blueGroup, item, i);
+          buildCompositeAncientGlyph(bEl, parts, defs, uid + '-cp' + i, phoneticColor, phoTest);
+          blueCells[i] = { el: bEl, bdx: 0, bdy: 0, geo: compositePartsGeo(parts, phoTest) };
+          return;
+        }
+        if (mode === 'split' && gl && item.colorSplit) {
+          const rEl = makeCell(redGroup, item, i);
+          const rGeo = buildSplitAncientGlyph(rEl, gl, item.colorSplit, defs, uid + '-ss' + i, semanticColor, true);
+          if (rGeo) redCells[i] = { el: rEl, bdx: 0, bdy: 0, geo: rGeo };
+          else redGroup.removeChild(rEl);
+          const bEl = makeCell(blueGroup, item, i);
+          const bGeo = buildSplitAncientGlyph(bEl, gl, item.colorSplit, defs, uid + '-sp' + i, phoneticColor, false);
+          if (bGeo) blueCells[i] = { el: bEl, bdx: 0, bdy: 0, geo: bGeo };
+          else blueGroup.removeChild(bEl);
+          return;
+        }
+        // 墨色フォールバック（綺麗に分離できない単一 SVG 古文字）
+        const el = makeCell(inkGroup, item, i);
+        if (gl) {
+          if (Array.isArray(gl.compositeParts) && gl.compositeParts.length > 0) {
+            buildCompositeAncientGlyph(el, gl.compositeParts, defs, uid + '-ci' + i, ANCIENT_INK_COLOR);
+          } else {
+            buildNestedGlyph(el, gl, { x: 16, y: 16, w: 168, h: 168 }, ANCIENT_INK_COLOR, null);
+          }
+        }
+        inkCells[i] = { el: el, bdx: 0, bdy: 0, geo: { cx: 100, cy: 100, w: 168, h: 168 } };
+        return;
+      }
+      if (item.kind === 'kanji') {
+        const rEl = makeCell(redGroup, item, i);
+        buildModernCell(rEl, models, modelRoles.sem, semanticColor);
+        redCells[i] = { el: rEl, bdx: 0, bdy: 0, geo: modelsGeo(models, modelRoles.sem) };
+        const bEl = makeCell(blueGroup, item, i);
+        buildModernCell(bEl, models, modelRoles.pho, phoneticColor);
+        blueCells[i] = { el: bEl, bdx: 0, bdy: 0, geo: modelsGeo(models, modelRoles.pho) };
+      }
+    });
+
+    function drawEntity(cells, group, filter, inkTarget, k, u, opts) {
+      for (let i = 0; i < N; i++) {
+        const c = cells[i];
+        if (!c) continue;
+        updateLineArt(c, (i === 0 && k === 0) ? u : null);
+        setOpacity(c.el, 0);
+        applyCellTransform(c, 0, 0, 1, 1);
+      }
+      const cF = cells[k];
+      const cT = cells[k + 1];
+      if (cF && cT) {
+        drawInkEntity({
+          cells: cells, group: group, filter: filter, N: N, k: k, u: u,
+          inkTarget: inkTarget, inkifyK: opts ? opts.inkifyK : -1
+        });
+        return;
+      }
+      if (!cF && !cT) {
+        group.removeAttribute('filter');
+        return;
+      }
+      // 片側のみ: ink ↔ 赤・青 のクロスフェード
+      const crossFilter = Boolean(opts && opts.crossfadeFilterK === k);
+      if (crossFilter) {
+        group.setAttribute('filter', 'url(#' + filter.id + ')');
+        const inkMix = (opts && opts.inkifyK === k) ? clamp01(u / 0.28) : 0;
+        updateInkFilter(filter, u, inkTarget, inkMix, k === 0 ? GOO_STAGE0 : GOO);
+      } else {
+        group.removeAttribute('filter');
+      }
+      if (cF) {
+        const op = (u <= 0.015) ? 1 : (k === 0 ? fromFirstLayerOpacity(u) : fromLayerOpacity(u));
+        setOpacity(cF.el, op);
+      } else {
+        const op = (u >= 0.985) ? 1 : (k === 0 ? toFirstLayerOpacity(u) : toLayerOpacity(u));
+        setOpacity(cT.el, op);
+      }
+    }
+
+    function draw(pRaw) {
+      const p = clamp01(pRaw);
+      setOpacity(guideLayer, guideOpacity(p));
+      const seg = locateStageSegment(p, plan.stops);
+      const k = seg.k;
+      const u = seg.u;
+      drawEntity(inkCells, inkGroup, inkFilter, INK_TARGETS.ink, k, u, { inkifyK: 0, crossfadeFilterK: 0 });
+      drawEntity(redCells, redGroup, redFilter, INK_TARGETS.semantic, k, u, { inkifyK: -1 });
+      drawEntity(blueCells, blueGroup, blueFilter, INK_TARGETS.phonetic, k, u, { inkifyK: -1 });
+    }
+    draw(0);
+    return { draw: draw, entry: entry, v1Item: v1Item, models: models, plan: plan };
+  }
+
+  function buildInkRenderer(host, entry, v1Item, models, plan) {
+    const uid = 'v2-' + (++stageUid);
+    const root = host.root;
+    const defs = host.defs;
+    const N = plan.N;
 
     if (!plan.isPhono) {
+      if (plan.isPhonoColor === true) {
+        return buildPhonoColorRenderer(host, entry, v1Item, models, plan);
+      }
+      const guideLayer = buildGuideLayer(root);
       const filter = createInkFilter(defs, 'ink-goo-' + uid);
       const group = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'ink' }, root);
       const cells = new Array(N).fill(null);
@@ -1217,6 +1953,7 @@
     }
 
     // ---- 形声：赤（意味）・青（音のひびき）の2色独立メタボール ----
+    const guideLayer = buildGuideLayer(root);
     const phono = plan.phono;
     const rb = phono.radicalBox || { x: 10, y: 18, w: 72, h: 164 };
     const pb = phono.phoneticBox || { x: 102, y: 26, w: 86, h: 148 };
@@ -1641,6 +2378,9 @@
     hasWholeIllustration: hasWholeIllustration,
     buildIllustrationParts: buildIllustrationParts,
     buildStagePlan: buildStagePlan,
+    resolvePhonoPartRole: resolvePhonoPartRole,
+    resolvePhonoColorSplit: resolvePhonoColorSplit,
+    isValidPhonoColorSplit: isValidPhonoColorSplit,
     stageLabelsOf: stageLabelsOf,
     scriptLabelOf: scriptLabelOf,
     createStageRenderer: createStageRenderer,
