@@ -1,0 +1,6660 @@
+[
+  {
+    "key": "圧",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "厂",
+        "box": {
+          "x": 8,
+          "y": 8,
+          "w": 186,
+          "h": 182
+        }
+      },
+      {
+        "glyphRef": "土",
+        "box": {
+          "x": 54,
+          "y": 76,
+          "w": 100,
+          "h": 104
+        }
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "厂",
+            "box": {
+              "x": 8,
+              "y": 8,
+              "w": 186,
+              "h": 182
+            }
+          },
+          {
+            "glyphRef": "土",
+            "box": {
+              "x": 54,
+              "y": 76,
+              "w": 100,
+              "h": 104
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "囲",
+    "file": "u56f2-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "originalForm": "圍",
+    "sourceTitle": "File:圍-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u56f2-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "originalForm": "圍",
+        "sourceTitle": "File:圍-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u56f2-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "圍",
+        "sourceTitle": "File:圍-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "移",
+    "file": "u79fb-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:移-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "因",
+    "file": "u56e0-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:因-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u56e0-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:因-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u56e0-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:因-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "永",
+    "file": "u6c38-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:永-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6c38-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:永-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6c38-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:永-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "営",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "尚",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 112
+        }
+      },
+      {
+        "glyphRef": "口",
+        "box": {
+          "x": 22,
+          "y": 118,
+          "w": 156,
+          "h": 76
+        }
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "尚",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 112
+            }
+          },
+          {
+            "glyphRef": "口",
+            "box": {
+              "x": 22,
+              "y": 118,
+              "w": 156,
+              "h": 76
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "衛",
+    "file": "u885b-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:衛-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u885b-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:衛-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u885b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:衛-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "易",
+    "file": "u6613-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:易-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6613-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:易-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6613-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:易-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "益",
+    "file": "u76ca-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:益-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u76ca-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:益-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u76ca-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:益-bronze.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "液",
+    "file": "u6db2-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:液-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "演",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "氵",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "寅",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "氵",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "寅",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "応",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "广",
+        "box": {
+          "x": 6,
+          "y": 6,
+          "w": 188,
+          "h": 186
+        }
+      },
+      {
+        "glyphRef": "心",
+        "box": {
+          "x": 50,
+          "y": 66,
+          "w": 112,
+          "h": 112
+        }
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "广",
+            "box": {
+              "x": 6,
+              "y": 6,
+              "w": 188,
+              "h": 186
+            }
+          },
+          {
+            "glyphRef": "心",
+            "box": {
+              "x": 50,
+              "y": 66,
+              "w": 112,
+              "h": 112
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "往",
+    "file": "u5f80-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:往-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5f80-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:往-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5f80-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:往-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "桜",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "木",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 66,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "小",
+        "box": {
+          "x": 76,
+          "y": 4,
+          "w": 114,
+          "h": 68
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "女",
+        "box": {
+          "x": 72,
+          "y": 76,
+          "w": 118,
+          "h": 116
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "木",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 66,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "小",
+            "box": {
+              "x": 76,
+              "y": 4,
+              "w": 114,
+              "h": 68
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "女",
+            "box": {
+              "x": 72,
+              "y": 76,
+              "w": 118,
+              "h": 116
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "可",
+    "file": "u53ef-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:可-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u53ef-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:可-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u53ef-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:可-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "仮",
+    "file": "u4eee-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "假",
+    "sourceTitle": "File:假-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "価",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "亻",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "西",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "亻",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "西",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "河",
+    "file": "u6cb3-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:河-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6cb3-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:河-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6cb3-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:河-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "過",
+    "file": "u904e-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:過-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u904e-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:過-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u904e-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:過-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "快",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "忄",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "夬",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "忄",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "夬",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "解",
+    "file": "u89e3-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:解-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u89e3-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:解-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u89e3-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:解-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "格",
+    "file": "u683c-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:格-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u683c-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:格-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u683c-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:格-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "確",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "石",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 66,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "隺",
+        "box": {
+          "x": 76,
+          "y": 10,
+          "w": 114,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "石",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 66,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "隺",
+            "box": {
+              "x": 76,
+              "y": 10,
+              "w": 114,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "額",
+    "file": "u984d-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:額-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "刊",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "干",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 126,
+          "h": 168
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "刂",
+        "box": {
+          "x": 136,
+          "y": 10,
+          "w": 54,
+          "h": 180
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "干",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 126,
+              "h": 168
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "刂",
+            "box": {
+              "x": 136,
+              "y": 10,
+              "w": 54,
+              "h": 180
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "幹",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "十",
+        "box": {
+          "x": 28,
+          "y": 4,
+          "w": 56,
+          "h": 44
+        }
+      },
+      {
+        "glyphRef": "日",
+        "box": {
+          "x": 20,
+          "y": 50,
+          "w": 78,
+          "h": 64
+        }
+      },
+      {
+        "glyphRef": "十",
+        "box": {
+          "x": 34,
+          "y": 118,
+          "w": 50,
+          "h": 54
+        }
+      },
+      {
+        "glyphRef": "人",
+        "box": {
+          "x": 112,
+          "y": 12,
+          "w": 70,
+          "h": 78
+        }
+      },
+      {
+        "glyphRef": "干",
+        "box": {
+          "x": 112,
+          "y": 94,
+          "w": 76,
+          "h": 96
+        }
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "十",
+            "box": {
+              "x": 28,
+              "y": 4,
+              "w": 56,
+              "h": 44
+            }
+          },
+          {
+            "glyphRef": "日",
+            "box": {
+              "x": 20,
+              "y": 50,
+              "w": 78,
+              "h": 64
+            }
+          },
+          {
+            "glyphRef": "十",
+            "box": {
+              "x": 34,
+              "y": 118,
+              "w": 50,
+              "h": 54
+            }
+          },
+          {
+            "glyphRef": "人",
+            "box": {
+              "x": 112,
+              "y": 12,
+              "w": 70,
+              "h": 78
+            }
+          },
+          {
+            "glyphRef": "干",
+            "box": {
+              "x": 112,
+              "y": 94,
+              "w": 76,
+              "h": 96
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "慣",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "忄",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "母",
+        "box": {
+          "x": 58,
+          "y": 4,
+          "w": 132,
+          "h": 78
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "貝",
+        "box": {
+          "x": 54,
+          "y": 86,
+          "w": 136,
+          "h": 106
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "忄",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "母",
+            "box": {
+              "x": 58,
+              "y": 4,
+              "w": 132,
+              "h": 78
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "貝",
+            "box": {
+              "x": 54,
+              "y": 86,
+              "w": 136,
+              "h": 106
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "眼",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "目",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 66,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "艮",
+        "box": {
+          "x": 76,
+          "y": 10,
+          "w": 114,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "目",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 66,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "艮",
+            "box": {
+              "x": 76,
+              "y": 10,
+              "w": 114,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "紀",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "糸",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 66,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "己",
+        "box": {
+          "x": 76,
+          "y": 10,
+          "w": 114,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "糸",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 66,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "己",
+            "box": {
+              "x": 76,
+              "y": 10,
+              "w": 114,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "基",
+    "file": "u57fa-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:基-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u57fa-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:基-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u57fa-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:基-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "寄",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "宀",
+        "box": {
+          "x": 38,
+          "y": 2,
+          "w": 124,
+          "h": 46
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "大",
+        "box": {
+          "x": 44,
+          "y": 48,
+          "w": 112,
+          "h": 66
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "可",
+        "box": {
+          "x": 42,
+          "y": 110,
+          "w": 116,
+          "h": 84
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "宀",
+            "box": {
+              "x": 38,
+              "y": 2,
+              "w": 124,
+              "h": 46
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "大",
+            "box": {
+              "x": 44,
+              "y": 48,
+              "w": 112,
+              "h": 66
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "可",
+            "box": {
+              "x": 42,
+              "y": 110,
+              "w": 116,
+              "h": 84
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "規",
+    "file": "u898f-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:規-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "喜",
+    "file": "u559c-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:喜-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u559c-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:喜-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u559c-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:喜-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "技",
+    "file": "u6280-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:技-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "義",
+    "file": "u7fa9-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:義-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7fa9-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:義-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7fa9-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:義-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "逆",
+    "file": "u9006-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:逆-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "久",
+    "file": "u4e45-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:久-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "旧",
+    "file": "u65e7-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "originalForm": "舊",
+    "sourceTitle": "File:舊-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u65e7-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "originalForm": "舊",
+        "sourceTitle": "File:舊-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u65e7-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "舊",
+        "sourceTitle": "File:舊-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "救",
+    "file": "u6551-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:救-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "居",
+    "file": "u5c45-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:居-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "許",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "言",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 74,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "午",
+        "box": {
+          "x": 84,
+          "y": 10,
+          "w": 106,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "言",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 74,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "午",
+            "box": {
+              "x": 84,
+              "y": 10,
+              "w": 106,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "境",
+    "file": "u5883-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:境-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "均",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "土",
+        "box": {
+          "x": 8,
+          "y": 18,
+          "w": 68,
+          "h": 164
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "勹",
+        "box": {
+          "x": 80,
+          "y": 14,
+          "w": 114,
+          "h": 168
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "冫",
+        "box": {
+          "x": 106,
+          "y": 58,
+          "w": 58,
+          "h": 84
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "土",
+            "box": {
+              "x": 8,
+              "y": 18,
+              "w": 68,
+              "h": 164
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "勹",
+            "box": {
+              "x": 80,
+              "y": 14,
+              "w": 114,
+              "h": 168
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "冫",
+            "box": {
+              "x": 106,
+              "y": 58,
+              "w": 58,
+              "h": 84
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "禁",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "林",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 94
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "示",
+        "box": {
+          "x": 22,
+          "y": 100,
+          "w": 156,
+          "h": 94
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "林",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 94
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "示",
+            "box": {
+              "x": 22,
+              "y": 100,
+              "w": 156,
+              "h": 94
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "句",
+    "file": "u53e5-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:句-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u53e5-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:句-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u53e5-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:句-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "型",
+    "file": "u578b-silk.svg",
+    "script": "silk",
+    "scriptLabel": "楚文字",
+    "sourceTitle": "File:型-silk.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "経",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "糸",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 66,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "圣",
+        "box": {
+          "x": 76,
+          "y": 10,
+          "w": 114,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "糸",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 66,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "圣",
+            "box": {
+              "x": 76,
+              "y": 10,
+              "w": 114,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "潔",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "氵",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 46,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "㓞",
+        "box": {
+          "x": 56,
+          "y": 4,
+          "w": 134,
+          "h": 78
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "糸",
+        "box": {
+          "x": 52,
+          "y": 86,
+          "w": 138,
+          "h": 106
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "氵",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 46,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "㓞",
+            "box": {
+              "x": 56,
+              "y": 4,
+              "w": 134,
+              "h": 78
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "糸",
+            "box": {
+              "x": 52,
+              "y": 86,
+              "w": 138,
+              "h": 106
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "件",
+    "file": "u4ef6-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:件-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "険",
+    "file": "u967a-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "險",
+    "sourceTitle": "File:險-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "検",
+    "file": "u691c-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "檢",
+    "sourceTitle": "File:檢-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "限",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "阝",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 54,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "艮",
+        "box": {
+          "x": 64,
+          "y": 10,
+          "w": 126,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "阝",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 54,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "艮",
+            "box": {
+              "x": 64,
+              "y": 10,
+              "w": 126,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "現",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "王",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 66,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "見",
+        "box": {
+          "x": 76,
+          "y": 10,
+          "w": 114,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "王",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 66,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "見",
+            "box": {
+              "x": 76,
+              "y": 10,
+              "w": 114,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "減",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "氵",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 46,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "咸",
+        "box": {
+          "x": 56,
+          "y": 10,
+          "w": 134,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "氵",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 46,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "咸",
+            "box": {
+              "x": 56,
+              "y": 10,
+              "w": 134,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "故",
+    "file": "u6545-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:故-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6545-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:故-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6545-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:故-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "個",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "亻",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "固",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "亻",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "固",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "護",
+    "file": "u8b77-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:護-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "効",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "交",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 114,
+          "h": 168
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "力",
+        "box": {
+          "x": 124,
+          "y": 10,
+          "w": 66,
+          "h": 180
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "交",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 114,
+              "h": 168
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "力",
+            "box": {
+              "x": 124,
+              "y": 10,
+              "w": 66,
+              "h": 180
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "厚",
+    "file": "u539a-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:厚-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u539a-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:厚-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u539a-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:厚-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "耕",
+    "file": "u8015-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:耕-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "航",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "舟",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 76,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "亢",
+        "box": {
+          "x": 86,
+          "y": 10,
+          "w": 104,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "舟",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 76,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "亢",
+            "box": {
+              "x": 86,
+              "y": 10,
+              "w": 104,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "鉱",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "金",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 74,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "広",
+        "box": {
+          "x": 84,
+          "y": 10,
+          "w": 106,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "金",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 74,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "広",
+            "box": {
+              "x": 84,
+              "y": 10,
+              "w": 106,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "構",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "木",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 70,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "冓",
+        "box": {
+          "x": 80,
+          "y": 10,
+          "w": 110,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "木",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 70,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "冓",
+            "box": {
+              "x": 80,
+              "y": 10,
+              "w": 110,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "興",
+    "file": "u8208-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:興-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u8208-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:興-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u8208-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:興-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "講",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "言",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 74,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "冓",
+        "box": {
+          "x": 84,
+          "y": 10,
+          "w": 106,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "言",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 74,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "冓",
+            "box": {
+              "x": 84,
+              "y": 10,
+              "w": 106,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "告",
+    "file": "u544a-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:告-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u544a-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:告-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u544a-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:告-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "混",
+    "file": "u6df7-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:混-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "査",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "木",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 92
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "且",
+        "box": {
+          "x": 22,
+          "y": 98,
+          "w": 156,
+          "h": 96
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "木",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 92
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "且",
+            "box": {
+              "x": 22,
+              "y": 98,
+              "w": 156,
+              "h": 96
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "再",
+    "file": "u518d-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:再-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u518d-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:再-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u518d-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:再-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "災",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "巛",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 64
+        }
+      },
+      {
+        "glyphRef": "火",
+        "box": {
+          "x": 22,
+          "y": 70,
+          "w": 156,
+          "h": 124
+        }
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "巛",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 64
+            }
+          },
+          {
+            "glyphRef": "火",
+            "box": {
+              "x": 22,
+              "y": 70,
+              "w": 156,
+              "h": 124
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "妻",
+    "file": "u59bb-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:妻-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u59bb-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:妻-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u59bb-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:妻-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "採",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "扌",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "采",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "扌",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "采",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "際",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "阝",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 54,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "祭",
+        "box": {
+          "x": 64,
+          "y": 10,
+          "w": 126,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "阝",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 54,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "祭",
+            "box": {
+              "x": 64,
+              "y": 10,
+              "w": 126,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "在",
+    "file": "u5728-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:在-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5728-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:在-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5728-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:在-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "財",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "貝",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 78,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "才",
+        "box": {
+          "x": 88,
+          "y": 10,
+          "w": 102,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "貝",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 78,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "才",
+            "box": {
+              "x": 88,
+              "y": 10,
+              "w": 102,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "罪",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "网",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 60
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "非",
+        "box": {
+          "x": 22,
+          "y": 66,
+          "w": 156,
+          "h": 128
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "网",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 60
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "非",
+            "box": {
+              "x": 22,
+              "y": 66,
+              "w": 156,
+              "h": 128
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "殺",
+    "file": "u6bba-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:殺-oracle.svg",
+    "license": "CC0",
+    "eras": [
+      {
+        "file": "u6bba-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:殺-oracle.svg",
+        "license": "CC0"
+      },
+      {
+        "file": "u6bba-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:殺-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "雑",
+    "file": "u96d1-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "雜",
+    "sourceTitle": "File:雜-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "酸",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "酉",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 78,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "夋",
+        "box": {
+          "x": 88,
+          "y": 10,
+          "w": 102,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "酉",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 78,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "夋",
+            "box": {
+              "x": 88,
+              "y": 10,
+              "w": 102,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "賛",
+    "file": "u8cdb-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "贊",
+    "sourceTitle": "File:贊-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "士",
+    "file": "u58eb-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:士-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u58eb-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:士-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u58eb-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:士-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "支",
+    "file": "u652f-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:支-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "史",
+    "file": "u53f2-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:史-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u53f2-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:史-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u53f2-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:史-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "志",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "士",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 76
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "心",
+        "box": {
+          "x": 22,
+          "y": 82,
+          "w": 156,
+          "h": 112
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "士",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 76
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "心",
+            "box": {
+              "x": 22,
+              "y": 82,
+              "w": 156,
+              "h": 112
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "枝",
+    "file": "u679d-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:枝-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "師",
+    "file": "u5e2b-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:師-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5e2b-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:師-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5e2b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:師-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "資",
+    "file": "u8cc7-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:資-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "飼",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "飠",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 64,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "司",
+        "box": {
+          "x": 74,
+          "y": 10,
+          "w": 116,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "飠",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 64,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "司",
+            "box": {
+              "x": 74,
+              "y": 10,
+              "w": 116,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "示",
+    "file": "u793a-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:示-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u793a-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:示-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u793a-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:示-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "似",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "亻",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "以",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "亻",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "以",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "識",
+    "file": "u8b58-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:識-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u8b58-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:識-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u8b58-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:識-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "質",
+    "file": "u8cea-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:質-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "舎",
+    "file": "u820e-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "originalForm": "舍",
+    "sourceTitle": "File:舍-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u820e-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "originalForm": "舍",
+        "sourceTitle": "File:舍-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u820e-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "舍",
+        "sourceTitle": "File:舍-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "謝",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "言",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 72,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "射",
+        "box": {
+          "x": 82,
+          "y": 10,
+          "w": 108,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "言",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 72,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "射",
+            "box": {
+              "x": 82,
+              "y": 10,
+              "w": 108,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "授",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "扌",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "受",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "扌",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "受",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "修",
+    "file": "u4fee-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:修-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "述",
+    "file": "u8ff0-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:述-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u8ff0-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:述-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u8ff0-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:述-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "術",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "彳",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 44,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "木",
+        "box": {
+          "x": 52,
+          "y": 16,
+          "w": 88,
+          "h": 168
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "亍",
+        "box": {
+          "x": 142,
+          "y": 14,
+          "w": 52,
+          "h": 168
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "彳",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 44,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "木",
+            "box": {
+              "x": 52,
+              "y": 16,
+              "w": 88,
+              "h": 168
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "亍",
+            "box": {
+              "x": 142,
+              "y": 14,
+              "w": 52,
+              "h": 168
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "準",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "氵",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "隹",
+        "box": {
+          "x": 62,
+          "y": 4,
+          "w": 124,
+          "h": 112
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "十",
+        "box": {
+          "x": 78,
+          "y": 118,
+          "w": 92,
+          "h": 76
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "氵",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "隹",
+            "box": {
+              "x": 62,
+              "y": 4,
+              "w": 124,
+              "h": 112
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "十",
+            "box": {
+              "x": 78,
+              "y": 118,
+              "w": 92,
+              "h": 76
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "序",
+    "file": "u5e8f-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:序-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "招",
+    "file": "u62db-slip.svg",
+    "script": "slip",
+    "scriptLabel": "簡牘",
+    "sourceTitle": "File:招-slip.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "証",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "言",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 74,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "正",
+        "box": {
+          "x": 84,
+          "y": 10,
+          "w": 106,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "言",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 74,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "正",
+            "box": {
+              "x": 84,
+              "y": 10,
+              "w": 106,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "象",
+    "file": "u8c61-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:象-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u8c61-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:象-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u8c61-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:象-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "賞",
+    "file": "u8cde-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:賞-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u8cde-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:賞-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u8cde-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:賞-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "条",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "夂",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 78
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "木",
+        "box": {
+          "x": 22,
+          "y": 84,
+          "w": 156,
+          "h": 110
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "夂",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 78
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "木",
+            "box": {
+              "x": 22,
+              "y": 84,
+              "w": 156,
+              "h": 110
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "状",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "爿",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 70,
+          "h": 168
+        }
+      },
+      {
+        "glyphRef": "犬",
+        "box": {
+          "x": 80,
+          "y": 10,
+          "w": 110,
+          "h": 180
+        }
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "爿",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 70,
+              "h": 168
+            }
+          },
+          {
+            "glyphRef": "犬",
+            "box": {
+              "x": 80,
+              "y": 10,
+              "w": 110,
+              "h": 180
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "常",
+    "file": "u5e38-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:常-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5e38-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:常-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5e38-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:常-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "情",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "忄",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "青",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "忄",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "青",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "織",
+    "file": "u7e54-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:織-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7e54-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:織-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7e54-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:織-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "職",
+    "file": "u8077-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:職-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "制",
+    "file": "u5236-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:制-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5236-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:制-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5236-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:制-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "性",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "忄",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "生",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "忄",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "生",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "政",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "正",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 116,
+          "h": 168
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "攵",
+        "box": {
+          "x": 126,
+          "y": 10,
+          "w": 64,
+          "h": 180
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "正",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 116,
+              "h": 168
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "攵",
+            "box": {
+              "x": 126,
+              "y": 10,
+              "w": 64,
+              "h": 180
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "勢",
+    "file": "u52e2-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:勢-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "精",
+    "file": "u7cbe-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:精-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "製",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "制",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 108
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "衣",
+        "box": {
+          "x": 22,
+          "y": 114,
+          "w": 156,
+          "h": 80
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "制",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 108
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "衣",
+            "box": {
+              "x": 22,
+              "y": 114,
+              "w": 156,
+              "h": 80
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "税",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "禾",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 68,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "兌",
+        "box": {
+          "x": 78,
+          "y": 10,
+          "w": 112,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "禾",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 68,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "兌",
+            "box": {
+              "x": 78,
+              "y": 10,
+              "w": 112,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "責",
+    "file": "u8cac-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:責-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "績",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "糸",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 60,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "丰",
+        "box": {
+          "x": 70,
+          "y": 4,
+          "w": 120,
+          "h": 54
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "貝",
+        "box": {
+          "x": 66,
+          "y": 62,
+          "w": 124,
+          "h": 130
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "糸",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 60,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "丰",
+            "box": {
+              "x": 70,
+              "y": 4,
+              "w": 120,
+              "h": 54
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "貝",
+            "box": {
+              "x": 66,
+              "y": 62,
+              "w": 124,
+              "h": 130
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "接",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "扌",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "妾",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "扌",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "妾",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "設",
+    "file": "u8a2d-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:設-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "絶",
+    "file": "u7d76-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "originalForm": "絕",
+    "sourceTitle": "File:絕-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7d76-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "originalForm": "絕",
+        "sourceTitle": "File:絕-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7d76-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "絕",
+        "sourceTitle": "File:絕-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "祖",
+    "file": "u7956-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:祖-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7956-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:祖-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7956-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:祖-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "素",
+    "file": "u7d20-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:素-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7d20-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:素-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7d20-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:素-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "総",
+    "file": "u7dcf-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "總",
+    "sourceTitle": "File:總-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "造",
+    "file": "u9020-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:造-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "像",
+    "file": "u50cf-silk.svg",
+    "script": "silk",
+    "scriptLabel": "楚文字",
+    "sourceTitle": "File:像-silk.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "増",
+    "file": "u5897-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "originalForm": "增",
+    "sourceTitle": "File:增-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5897-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "originalForm": "增",
+        "sourceTitle": "File:增-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5897-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "增",
+        "sourceTitle": "File:增-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "則",
+    "file": "u5247-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:則-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5247-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:則-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5247-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:則-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "測",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "氵",
+        "box": {
+          "x": 6,
+          "y": 18,
+          "w": 44,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "貝",
+        "box": {
+          "x": 52,
+          "y": 18,
+          "w": 86,
+          "h": 168
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "刂",
+        "box": {
+          "x": 140,
+          "y": 14,
+          "w": 50,
+          "h": 168
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "氵",
+            "box": {
+              "x": 6,
+              "y": 18,
+              "w": 44,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "貝",
+            "box": {
+              "x": 52,
+              "y": 18,
+              "w": 86,
+              "h": 168
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "刂",
+            "box": {
+              "x": 140,
+              "y": 14,
+              "w": 50,
+              "h": 168
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "属",
+    "file": "u5c5e-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "屬",
+    "sourceTitle": "File:屬-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "率",
+    "file": "u7387-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:率-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7387-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:率-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7387-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:率-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "損",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "扌",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "員",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "扌",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "員",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "貸",
+    "file": "u8cb8-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:貸-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "態",
+    "file": "u614b-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:態-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "団",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "囗",
+        "box": {
+          "x": 8,
+          "y": 8,
+          "w": 184,
+          "h": 184
+        }
+      },
+      {
+        "glyphRef": "寸",
+        "box": {
+          "x": 64,
+          "y": 56,
+          "w": 92,
+          "h": 112
+        }
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "囗",
+            "box": {
+              "x": 8,
+              "y": 8,
+              "w": 184,
+              "h": 184
+            }
+          },
+          {
+            "glyphRef": "寸",
+            "box": {
+              "x": 64,
+              "y": 56,
+              "w": 92,
+              "h": 112
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "断",
+    "file": "u65ad-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "originalForm": "斷",
+    "sourceTitle": "File:斷-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u65ad-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "originalForm": "斷",
+        "sourceTitle": "File:斷-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u65ad-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "斷",
+        "sourceTitle": "File:斷-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "築",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "竹",
+        "box": {
+          "x": 18,
+          "y": 2,
+          "w": 164,
+          "h": 44
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "工",
+        "box": {
+          "x": 40,
+          "y": 48,
+          "w": 58,
+          "h": 64
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "凡",
+        "box": {
+          "x": 100,
+          "y": 48,
+          "w": 58,
+          "h": 64
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "木",
+        "box": {
+          "x": 54,
+          "y": 114,
+          "w": 92,
+          "h": 84
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "竹",
+            "box": {
+              "x": 18,
+              "y": 2,
+              "w": 164,
+              "h": 44
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "工",
+            "box": {
+              "x": 40,
+              "y": 48,
+              "w": 58,
+              "h": 64
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "凡",
+            "box": {
+              "x": 100,
+              "y": 48,
+              "w": 58,
+              "h": 64
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "木",
+            "box": {
+              "x": 54,
+              "y": 114,
+              "w": 92,
+              "h": 84
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "貯",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "貝",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 78,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "宁",
+        "box": {
+          "x": 88,
+          "y": 10,
+          "w": 102,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "貝",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 78,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "宁",
+            "box": {
+              "x": 88,
+              "y": 10,
+              "w": 102,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "張",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "弓",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 68,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "長",
+        "box": {
+          "x": 78,
+          "y": 10,
+          "w": 112,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "弓",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 68,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "長",
+            "box": {
+              "x": 78,
+              "y": 10,
+              "w": 112,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "停",
+    "file": "u505c-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:停-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "提",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "扌",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 48,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "是",
+        "box": {
+          "x": 58,
+          "y": 10,
+          "w": 132,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "扌",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 48,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "是",
+            "box": {
+              "x": 58,
+              "y": 10,
+              "w": 132,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "程",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "禾",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 68,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "呈",
+        "box": {
+          "x": 78,
+          "y": 10,
+          "w": 112,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "禾",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 68,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "呈",
+            "box": {
+              "x": 78,
+              "y": 10,
+              "w": 112,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "適",
+    "file": "u9069-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:適-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "統",
+    "file": "u7d71-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:統-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "堂",
+    "file": "u5802-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:堂-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5802-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:堂-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5802-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:堂-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "銅",
+    "file": "u9285-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:銅-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "導",
+    "file": "u5c0e-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:導-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "得",
+    "file": "u5f97-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:得-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5f97-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:得-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5f97-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:得-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "毒",
+    "file": "u6bd2-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:毒-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "独",
+    "file": "u72ec-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "獨",
+    "sourceTitle": "File:獨-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "任",
+    "file": "u4efb-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:任-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4efb-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:任-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4efb-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:任-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "燃",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "火",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 64,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "然",
+        "box": {
+          "x": 74,
+          "y": 10,
+          "w": 116,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "火",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 64,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "然",
+            "box": {
+              "x": 74,
+              "y": 10,
+              "w": 116,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "能",
+    "file": "u80fd-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:能-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u80fd-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:能-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u80fd-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:能-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "破",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "石",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 66,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "皮",
+        "box": {
+          "x": 76,
+          "y": 10,
+          "w": 114,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "石",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 66,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "皮",
+            "box": {
+              "x": 76,
+              "y": 10,
+              "w": 114,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "犯",
+    "file": "u72af-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:犯-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "判",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "半",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 124,
+          "h": 168
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "刂",
+        "box": {
+          "x": 134,
+          "y": 10,
+          "w": 56,
+          "h": 180
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "半",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 124,
+              "h": 168
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "刂",
+            "box": {
+              "x": 134,
+              "y": 10,
+              "w": 56,
+              "h": 180
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "版",
+    "file": "u7248-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:版-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "比",
+    "file": "u6bd4-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:比-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6bd4-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:比-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6bd4-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:比-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "肥",
+    "file": "u80a5-bigseal.svg",
+    "script": "bigseal",
+    "scriptLabel": "大篆",
+    "sourceTitle": "File:肥-bigseal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "非",
+    "file": "u975e-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:非-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u975e-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:非-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u975e-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:非-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "費",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "弗",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 92
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "貝",
+        "box": {
+          "x": 22,
+          "y": 98,
+          "w": 156,
+          "h": 96
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "弗",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 92
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "貝",
+            "box": {
+              "x": 22,
+              "y": 98,
+              "w": 156,
+              "h": 96
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "備",
+    "file": "u5099-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:備-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5099-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:備-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5099-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:備-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "評",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "言",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 74,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "平",
+        "box": {
+          "x": 84,
+          "y": 10,
+          "w": 106,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "言",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 74,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "平",
+            "box": {
+              "x": 84,
+              "y": 10,
+              "w": 106,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "貧",
+    "file": "u8ca7-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:貧-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "布",
+    "file": "u5e03-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:布-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5e03-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:布-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5e03-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:布-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "婦",
+    "file": "u5a66-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:婦-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5a66-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:婦-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5a66-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:婦-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "武",
+    "file": "u6b66-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:武-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u6b66-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:武-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u6b66-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:武-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "復",
+    "file": "u5fa9-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:復-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5fa9-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:復-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5fa9-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:復-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "複",
+    "file": "u8907-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:複-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "仏",
+    "file": "u4ecf-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "佛",
+    "sourceTitle": "File:佛-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "粉",
+    "file": "u7c89-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:粉-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "編",
+    "file": "u7de8-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:編-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u7de8-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:編-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u7de8-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:編-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "弁",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "厶",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 80
+        }
+      },
+      {
+        "glyphRef": "廾",
+        "box": {
+          "x": 22,
+          "y": 86,
+          "w": 156,
+          "h": 108
+        }
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "厶",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 80
+            }
+          },
+          {
+            "glyphRef": "廾",
+            "box": {
+              "x": 22,
+              "y": 86,
+              "w": 156,
+              "h": 108
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "保",
+    "file": "u4fdd-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:保-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4fdd-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:保-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4fdd-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:保-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "墓",
+    "file": "u5893-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:墓-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "報",
+    "file": "u5831-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:報-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5831-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:報-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5831-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:報-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "豊",
+    "file": "u8c4a-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "originalForm": "豐",
+    "sourceTitle": "File:豐-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u8c4a-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "originalForm": "豐",
+        "sourceTitle": "File:豐-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u8c4a-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "豐",
+        "sourceTitle": "File:豐-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "防",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "阝",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 54,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "方",
+        "box": {
+          "x": 64,
+          "y": 10,
+          "w": 126,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "阝",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 54,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "方",
+            "box": {
+              "x": 64,
+              "y": 10,
+              "w": 126,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "貿",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "卯",
+        "box": {
+          "x": 16,
+          "y": 2,
+          "w": 168,
+          "h": 90
+        },
+        "role": "phonetic"
+      },
+      {
+        "glyphRef": "貝",
+        "box": {
+          "x": 22,
+          "y": 96,
+          "w": 156,
+          "h": 98
+        },
+        "role": "semantic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "卯",
+            "box": {
+              "x": 16,
+              "y": 2,
+              "w": 168,
+              "h": 90
+            },
+            "role": "phonetic"
+          },
+          {
+            "glyphRef": "貝",
+            "box": {
+              "x": 22,
+              "y": 96,
+              "w": 156,
+              "h": 98
+            },
+            "role": "semantic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "暴",
+    "file": "u66b4-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:暴-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u66b4-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:暴-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u66b4-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:暴-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "脈",
+    "script": "composite",
+    "scriptLabel": "部品古文字",
+    "license": "Public domain",
+    "note": "一次資料（Wikimedia Commons PD）に単体古文字が存在しないため、構成部品の古文字を合成した仮ステージです。",
+    "parts": [
+      {
+        "glyphRef": "月",
+        "box": {
+          "x": 6,
+          "y": 16,
+          "w": 58,
+          "h": 168
+        },
+        "role": "semantic"
+      },
+      {
+        "glyphRef": "永",
+        "box": {
+          "x": 68,
+          "y": 10,
+          "w": 122,
+          "h": 180
+        },
+        "role": "phonetic"
+      }
+    ],
+    "eras": [
+      {
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "月",
+            "box": {
+              "x": 6,
+              "y": 16,
+              "w": 58,
+              "h": 168
+            },
+            "role": "semantic"
+          },
+          {
+            "glyphRef": "永",
+            "box": {
+              "x": 68,
+              "y": 10,
+              "w": 122,
+              "h": 180
+            },
+            "role": "phonetic"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "務",
+    "file": "u52d9-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:務-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u52d9-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:務-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u52d9-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:務-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "夢",
+    "file": "u5922-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:夢-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5922-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:夢-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5922-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:夢-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "迷",
+    "file": "u8ff7-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:迷-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "綿",
+    "file": "u7dbf-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:綿-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "輸",
+    "file": "u8f38-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:輸-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "余",
+    "file": "u4f59-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:余-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4f59-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:余-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4f59-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "餘",
+        "sourceTitle": "File:餘-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "容",
+    "file": "u5bb9-bronze.svg",
+    "script": "bronze",
+    "scriptLabel": "金文",
+    "sourceTitle": "File:容-bronze.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5bb9-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:容-bronze.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5bb9-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:容-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "略",
+    "file": "u7565-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:略-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "留",
+    "file": "u7559-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:留-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "領",
+    "file": "u9818-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:領-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "歴",
+    "file": "u6b74-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "originalForm": "歷",
+    "sourceTitle": "File:歷-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "寅",
+    "file": "u5bc5-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:寅-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5bc5-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:寅-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5bc5-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:寅-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "忄",
+    "file": "u5fc4-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "originalForm": "心",
+    "sourceTitle": "File:心-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5fc4-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "originalForm": "心",
+        "sourceTitle": "File:心-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5fc4-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "originalForm": "心",
+        "sourceTitle": "File:心-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "隺",
+    "file": "u96ba-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:隺-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "勹",
+    "file": "u52f9-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:勹-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u52f9-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:勹-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u52f9-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:勹-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "冫",
+    "file": "u51ab-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:冫-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u51ab-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:冫-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u51ab-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:冫-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "㓞",
+    "file": "u34de-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:㓞-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u34de-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:㓞-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u34de-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:㓞-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "亢",
+    "file": "u4ea2-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:亢-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u4ea2-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:亢-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u4ea2-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:亢-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "冓",
+    "file": "u5193-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:冓-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5193-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:冓-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5193-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:冓-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "巛",
+    "file": "u5ddb-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:巛-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5ddb-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:巛-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5ddb-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:巛-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "采",
+    "file": "u91c7-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:采-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u91c7-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:采-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u91c7-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:采-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "夋",
+    "file": "u590b-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:夋-oracle.svg",
+    "license": "CC0",
+    "eras": [
+      {
+        "file": "u590b-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:夋-oracle.svg",
+        "license": "CC0"
+      },
+      {
+        "file": "u590b-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:夋-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "夂",
+    "file": "u5902-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:夂-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "爿",
+    "file": "u723f-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:爿-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u723f-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:爿-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u723f-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:爿-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "兌",
+    "file": "u514c-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:兌-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u514c-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:兌-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u514c-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:兌-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "妾",
+    "file": "u59be-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:妾-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u59be-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:妾-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u59be-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:妾-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "宁",
+    "file": "u5b81-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:宁-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5b81-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:宁-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5b81-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:宁-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "呈",
+    "file": "u5448-seal.svg",
+    "script": "seal",
+    "scriptLabel": "小篆",
+    "sourceTitle": "File:呈-seal.svg",
+    "license": "Public domain"
+  },
+  {
+    "key": "弗",
+    "file": "u5f17-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:弗-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5f17-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:弗-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5f17-bronze.svg",
+        "script": "bronze",
+        "scriptLabel": "金文",
+        "sourceTitle": "File:弗-bronze.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "廾",
+    "file": "u5efe-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:廾-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u5efe-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:廾-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u5efe-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:廾-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  },
+  {
+    "key": "卯",
+    "file": "u536f-oracle.svg",
+    "script": "oracle",
+    "scriptLabel": "甲骨文",
+    "sourceTitle": "File:卯-oracle.svg",
+    "license": "Public domain",
+    "eras": [
+      {
+        "file": "u536f-oracle.svg",
+        "script": "oracle",
+        "scriptLabel": "甲骨文",
+        "sourceTitle": "File:卯-oracle.svg",
+        "license": "Public domain"
+      },
+      {
+        "file": "u536f-seal.svg",
+        "script": "seal",
+        "scriptLabel": "小篆",
+        "sourceTitle": "File:卯-seal.svg",
+        "license": "Public domain"
+      }
+    ]
+  }
+]

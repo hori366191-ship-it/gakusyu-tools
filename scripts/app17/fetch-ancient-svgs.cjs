@@ -7,12 +7,15 @@
  * 使い方:
  *   node scripts/app17/fetch-ancient-svgs.cjs --grade=all --include-parts
  *   node scripts/app17/fetch-ancient-svgs.cjs --grade=1
+ *   node scripts/app17/fetch-ancient-svgs.cjs --grade=4 --skip-existing
  *   node scripts/app17/fetch-ancient-svgs.cjs --chars=山,川
  *   node scripts/app17/fetch-ancient-svgs.cjs --grade=1 --primary-only
  *   node scripts/app17/fetch-ancient-svgs.cjs --grade=1 --offset=0 --limit=20
  *
  * - --primary-only: まず oracle / bronze / seal の3書体のみ照会・DL し、
  *   3書体すべて未ヒットの文字だけ bigseal / silk / slip をフォールバック照会する
+ * - --grade=4|5|6: 対象漢字は scripts/app17/kyouiku-kanji.json（現行学習指導要領・全1,026字）から読む
+ *   （1〜3は従来どおり site/app17/kanji-data.js の学年を使用）
  * - --offset=N / --limit=M: 対象文字配列を分割実行する
  *
  * - 外部 npm パッケージ不使用（Node.js 標準モジュールのみ）
@@ -41,6 +44,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const DEFAULT_OUT_DIR = path.join(__dirname, 'ancient-svgs');
 const DEFAULT_CATALOG = path.join(DEFAULT_OUT_DIR, 'catalog.json');
 const KANJI_DATA_PATH = path.join(ROOT, 'site', 'app17', 'kanji-data.js');
+const KYOUIKU_KANJI_PATH = path.join(__dirname, 'kyouiku-kanji.json');
 
 /**
  * 学年字・primitives・componentOrigins・semanticPart/phoneticPart のいずれにも現れないが、
@@ -272,6 +276,47 @@ const TRADITIONAL_MAP = {
   '亜': ['亞'],
   '乚': ['乙'],
   '录': ['錄', '録'],
+  // 小4〜小6の旧字体・本字候補
+  '栄': ['榮'],
+  '挙': ['舉'],
+  '径': ['徑'],
+  '単': ['單'],
+  '灯': ['燈'],
+  '徳': ['德'],
+  '変': ['變'],
+  '争': ['爭'],
+  '帯': ['帶'],
+  '届': ['屆'],
+  '労': ['勞'],
+  '巣': ['巢'],
+  '参': ['參'],
+  '圧': ['壓'],
+  '囲': ['圍'],
+  '営': ['營'],
+  '衛': ['衞'],
+  '応': ['應'],
+  '桜': ['櫻'],
+  '価': ['價'],
+  '効': ['效'],
+  '条': ['條'],
+  '状': ['狀'],
+  '税': ['稅'],
+  '増': ['增'],
+  '属': ['屬'],
+  '余': ['餘'],
+  '拡': ['擴'],
+  '巻': ['卷'],
+  '厳': ['嚴'],
+  '収': ['收'],
+  '衆': ['眾'],
+  '従': ['從'],
+  '将': ['將'],
+  '窓': ['窗'],
+  '庁': ['廳'],
+  '担': ['擔'],
+  '拝': ['拜'],
+  '宝': ['寶'],
+  '乱': ['亂'],
 };
 
 /**
@@ -301,6 +346,49 @@ function isPublicDomainLicense(licenseStr) {
   if (/^pd(?:-|$)/.test(s)) return true;
   if (/^cc0(?:\b|$)/.test(s)) return true;
   return false;
+}
+
+let cachedKyouikuKanji = null;
+
+/**
+ * scripts/app17/kyouiku-kanji.json（現行学習指導要領・全1,026字）を読み込む
+ * @returns {{ [grade:number]: string[] }}
+ */
+function loadKyouikuKanjiGrades() {
+  if (!cachedKyouikuKanji) {
+    const parsed = JSON.parse(fs.readFileSync(KYOUIKU_KANJI_PATH, 'utf8'));
+    const grades = {};
+    for (let g = 1; g <= 6; g++) {
+      const list = parsed && parsed.grades ? parsed.grades[String(g)] : null;
+      grades[g] = Array.isArray(list) ? list.filter((c) => typeof c === 'string' && c) : [];
+    }
+    cachedKyouikuKanji = grades;
+  }
+  return cachedKyouikuKanji;
+}
+
+/**
+ * 指定学年の配当漢字を返す（小1〜小3は kanji-data.js、小4〜小6は kyouiku-kanji.json）
+ * @param {number} grade
+ * @returns {string[]}
+ */
+function getGradeChars(grade) {
+  const g = Number(grade);
+  if (g >= 4 && g <= 6) {
+    return loadKyouikuKanjiGrades()[g].slice();
+  }
+  const data = loadKanjiData();
+  const items = Array.isArray(data.items) ? data.items : [];
+  const out = [];
+  const seen = new Set();
+  for (const item of items) {
+    if (!item || typeof item.char !== 'string' || !item.char) continue;
+    if (Number(item.grade) !== g) continue;
+    if (seen.has(item.char)) continue;
+    seen.add(item.char);
+    out.push(item.char);
+  }
+  return out;
 }
 
 let cachedKanjiData = null;
@@ -377,10 +465,21 @@ function extractTargetChars() {
   semanticParts.forEach(addExtra);
   phoneticParts.forEach(addExtra);
 
+  let grade456 = { 4: [], 5: [], 6: [] };
+  try {
+    const kyouiku = loadKyouikuKanjiGrades();
+    grade456 = { 4: kyouiku[4].slice(), 5: kyouiku[5].slice(), 6: kyouiku[6].slice() };
+  } catch (err) {
+    // kyouiku-kanji.json が無い環境でも既存 grade1〜3 の抽出は維持する
+  }
+
   return {
     grade1: gradeLists[1],
     grade2: gradeLists[2],
     grade3: gradeLists[3],
+    grade4: grade456[4],
+    grade5: grade456[5],
+    grade6: grade456[6],
     allKanji: allKanji,
     semanticParts: semanticParts,
     phoneticParts: phoneticParts,
@@ -461,6 +560,9 @@ function selectTargetChars(args) {
     if (g === '1' || g === 'grade1') targets.grade1.forEach(add);
     else if (g === '2' || g === 'grade2') targets.grade2.forEach(add);
     else if (g === '3' || g === 'grade3') targets.grade3.forEach(add);
+    else if (g === '4' || g === 'grade4') targets.grade4.forEach(add);
+    else if (g === '5' || g === 'grade5') targets.grade5.forEach(add);
+    else if (g === '6' || g === 'grade6') targets.grade6.forEach(add);
     else targets.allKanji.forEach(add);
   }
 
@@ -811,6 +913,8 @@ module.exports = {
   getQueryForms,
   isPublicDomainLicense,
   extractTargetChars,
+  loadKyouikuKanjiGrades,
+  getGradeChars,
   parseArgs,
   selectTargetChars,
   apiUrlForTitles,

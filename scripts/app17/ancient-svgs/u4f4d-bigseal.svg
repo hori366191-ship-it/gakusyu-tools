@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   xmlns:dc="http://purl.org/dc/elements/1.1/"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   inkscape:version="1.0 (4035a4fb49, 2020-05-01)"
+   sodipodi:docname="ACC-L36337.svg"
+   id="svg8"
+   preserveAspectRatio="xMidYMid meet"
+   viewBox="0 0 225 225"
+   height="300"
+   width="300"
+   version="1.0">
+  <defs
+     id="defs12" />
+  <sodipodi:namedview
+     inkscape:current-layer="svg8"
+     inkscape:window-maximized="1"
+     inkscape:window-y="-8"
+     inkscape:window-x="-8"
+     inkscape:cy="46.407367"
+     inkscape:cx="267.73703"
+     inkscape:zoom="1.0966702"
+     units="px"
+     showgrid="false"
+     id="namedview10"
+     inkscape:window-height="838"
+     inkscape:window-width="1600"
+     inkscape:pageshadow="2"
+     inkscape:pageopacity="0"
+     guidetolerance="10"
+     gridtolerance="10"
+     objecttolerance="10"
+     borderopacity="1"
+     bordercolor="#666666"
+     pagecolor="#ffffff" />
+  <metadata
+     id="metadata2">
+Created by potrace 1.13, written by Peter Selinger 2001-2015
+<rdf:RDF>
+  <cc:Work
+     rdf:about="">
+    <dc:format>image/svg+xml</dc:format>
+    <dc:type
+       rdf:resource="http://purl.org/dc/dcmitype/StillImage" />
+    <dc:title></dc:title>
+  </cc:Work>
+</rdf:RDF>
+</metadata>
+  <g
+     id="g6"
+     stroke="none"
+     fill="#000000"
+     transform="matrix(0.37972161,0,0,-0.37972161,-43.364971,223.24304)">
+    <path
+       id="path4"
+       d="m 379,544 c -11,-13 -10,-19 1,-37 11,-18 10,-23 -5,-32 -10,-5 -32,-22 -49,-36 -17,-15 -56,-41 -86,-57 -30,-17 -55,-36 -55,-44 0,-24 35,-20 68,8 33,28 102,63 125,64 18,0 4,-110 -18,-135 -9,-11 -32,-58 -50,-105 -18,-47 -34,-87 -37,-89 -2,-3 -20,-4 -41,-3 -49,3 -71,-11 -56,-35 6,-10 20,-18 30,-18 10,0 115,4 232,9 222,9 235,12 192,51 -13,11 -27,15 -44,11 -25,-6 -39,10 -88,104 -10,19 -30,55 -43,80 -18,33 -25,60 -25,103 v 58 l 53,-39 c 82,-60 126,-84 142,-78 8,3 15,9 15,14 0,8 -147,118 -185,137 -13,7 -19,19 -17,34 6,43 -33,66 -59,35 z m 72,-360 c 16,-36 37,-74 46,-83 15,-15 10,-16 -71,-19 -49,-2 -91,0 -94,3 -9,8 71,165 84,165 2,0 18,-30 35,-66 z" />
+  </g>
+</svg>

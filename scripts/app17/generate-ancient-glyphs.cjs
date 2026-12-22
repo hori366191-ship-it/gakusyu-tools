@@ -220,6 +220,9 @@ const MANIFESTS = [
   { selected: 'selected-grade1.json', out: 'ancient-glyphs-g1.js' },
   { selected: 'selected-grade2.json', out: 'ancient-glyphs-g2.js' },
   { selected: 'selected-grade3.json', out: 'ancient-glyphs-g3.js' },
+  { selected: 'selected-grade4.json', out: 'ancient-glyphs-g4.js' },
+  { selected: 'selected-grade5.json', out: 'ancient-glyphs-g5.js' },
+  { selected: 'selected-grade6.json', out: 'ancient-glyphs-g6.js' },
 ];
 
 function main() {
