@@ -407,6 +407,274 @@ window.APP17_V2_PHONO_SPLITS = {
       "車": "semantic",
       "侖": "phonetic"
     },
+    "証": {
+      "言": "semantic",
+      "正": "phonetic"
+    },
+    "価": {
+      "亻": "semantic",
+      "西": "phonetic"
+    },
+    "謝": {
+      "言": "semantic",
+      "射": "phonetic"
+    },
+    "鉱": {
+      "金": "semantic",
+      "広": "phonetic"
+    },
+    "現": {
+      "王": "semantic",
+      "見": "phonetic"
+    },
+    "潔": {
+      "氵": "semantic",
+      "㓞": "phonetic",
+      "糸": "phonetic"
+    },
+    "演": {
+      "氵": "semantic",
+      "寅": "phonetic"
+    },
+    "飼": {
+      "飠": "semantic",
+      "司": "phonetic"
+    },
+    "限": {
+      "阝": "semantic",
+      "艮": "phonetic"
+    },
+    "団": {
+      "囗": "semantic",
+      "寸": "phonetic"
+    },
+    "構": {
+      "木": "semantic",
+      "冓": "phonetic"
+    },
+    "刊": {
+      "干": "phonetic",
+      "刂": "semantic"
+    },
+    "紀": {
+      "糸": "semantic",
+      "己": "phonetic"
+    },
+    "効": {
+      "交": "phonetic",
+      "力": "semantic"
+    },
+    "築": {
+      "竹": "phonetic",
+      "工": "phonetic",
+      "凡": "phonetic",
+      "木": "semantic"
+    },
+    "際": {
+      "阝": "semantic",
+      "祭": "phonetic"
+    },
+    "禁": {
+      "林": "phonetic",
+      "示": "semantic"
+    },
+    "個": {
+      "亻": "semantic",
+      "固": "phonetic"
+    },
+    "航": {
+      "舟": "semantic",
+      "亢": "phonetic"
+    },
+    "講": {
+      "言": "semantic",
+      "冓": "phonetic"
+    },
+    "志": {
+      "士": "phonetic",
+      "心": "semantic"
+    },
+    "快": {
+      "忄": "semantic",
+      "夬": "phonetic"
+    },
+    "応": {
+      "广": "phonetic",
+      "心": "semantic"
+    },
+    "査": {
+      "木": "semantic",
+      "且": "phonetic"
+    },
+    "財": {
+      "貝": "semantic",
+      "才": "phonetic"
+    },
+    "性": {
+      "忄": "semantic",
+      "生": "phonetic"
+    },
+    "桜": {
+      "木": "semantic",
+      "小": "phonetic",
+      "女": "phonetic"
+    },
+    "提": {
+      "扌": "semantic",
+      "是": "phonetic"
+    },
+    "授": {
+      "扌": "semantic",
+      "受": "phonetic"
+    },
+    "準": {
+      "氵": "semantic",
+      "隹": "phonetic",
+      "十": "phonetic"
+    },
+    "条": {
+      "夂": "phonetic",
+      "木": "semantic"
+    },
+    "状": {
+      "爿": "phonetic",
+      "犬": "semantic"
+    },
+    "酸": {
+      "酉": "semantic",
+      "夋": "phonetic"
+    },
+    "製": {
+      "制": "phonetic",
+      "衣": "semantic"
+    },
+    "税": {
+      "禾": "semantic",
+      "兌": "phonetic"
+    },
+    "績": {
+      "糸": "semantic",
+      "丰": "phonetic",
+      "貝": "phonetic"
+    },
+    "損": {
+      "扌": "semantic",
+      "員": "phonetic"
+    },
+    "貯": {
+      "貝": "semantic",
+      "宁": "phonetic"
+    },
+    "確": {
+      "石": "semantic",
+      "隺": "phonetic"
+    },
+    "費": {
+      "弗": "phonetic",
+      "貝": "semantic"
+    },
+    "接": {
+      "扌": "semantic",
+      "妾": "phonetic"
+    },
+    "採": {
+      "扌": "semantic",
+      "采": "phonetic"
+    },
+    "情": {
+      "忄": "semantic",
+      "青": "phonetic"
+    },
+    "均": {
+      "土": "semantic",
+      "勹": "phonetic",
+      "冫": "phonetic"
+    },
+    "慣": {
+      "忄": "semantic",
+      "母": "phonetic",
+      "貝": "phonetic"
+    },
+    "似": {
+      "亻": "semantic",
+      "以": "phonetic"
+    },
+    "測": {
+      "氵": "semantic",
+      "貝": "phonetic",
+      "刂": "phonetic"
+    },
+    "張": {
+      "弓": "semantic",
+      "長": "phonetic"
+    },
+    "判": {
+      "半": "phonetic",
+      "刂": "semantic"
+    },
+    "評": {
+      "言": "semantic",
+      "平": "phonetic"
+    },
+    "防": {
+      "阝": "semantic",
+      "方": "phonetic"
+    },
+    "経": {
+      "糸": "semantic",
+      "圣": "phonetic"
+    },
+    "減": {
+      "氵": "semantic",
+      "咸": "phonetic"
+    },
+    "貿": {
+      "卯": "phonetic",
+      "貝": "semantic"
+    },
+    "程": {
+      "禾": "semantic",
+      "呈": "phonetic"
+    },
+    "政": {
+      "正": "phonetic",
+      "攵": "semantic"
+    },
+    "幹": {
+      "十": "semantic",
+      "日": "semantic",
+      "人": "semantic",
+      "干": "phonetic"
+    },
+    "脈": {
+      "月": "semantic",
+      "永": "phonetic"
+    },
+    "眼": {
+      "目": "semantic",
+      "艮": "phonetic"
+    },
+    "燃": {
+      "火": "semantic",
+      "然": "phonetic"
+    },
+    "破": {
+      "石": "semantic",
+      "皮": "phonetic"
+    },
+    "許": {
+      "言": "semantic",
+      "午": "phonetic"
+    },
+    "寄": {
+      "宀": "semantic",
+      "大": "phonetic",
+      "可": "phonetic"
+    },
+    "災": {
+      "巛": "phonetic",
+      "火": "semantic"
+    },
     "預": {
       "予": "phonetic",
       "頁": "semantic"
@@ -2369,6 +2637,615 @@ window.APP17_V2_PHONO_SPLITS = {
           1,
           2,
           3
+        ]
+      }
+    },
+    "編": {
+      "1": {
+        "type": "lr",
+        "x": 0.405,
+        "semantic": "left"
+      }
+    },
+    "在": {
+      "1": {
+        "type": "paths",
+        "semantic": [
+          1
+        ]
+      }
+    },
+    "勢": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          1
+        ]
+      }
+    },
+    "容": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    "移": {
+      "0": {
+        "type": "lr",
+        "x": 0.454,
+        "semantic": "left"
+      }
+    },
+    "液": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          2,
+          3,
+          4,
+          6
+        ]
+      }
+    },
+    "得": {
+      "0": {
+        "type": "lr",
+        "x": 0.397,
+        "semantic": "left"
+      },
+      "1": {
+        "type": "paths",
+        "semantic": [
+          4,
+          6
+        ]
+      }
+    },
+    "往": {
+      "1": {
+        "type": "lr",
+        "x": 0.411,
+        "semantic": "left"
+      }
+    },
+    "犯": {
+      "0": {
+        "type": "lr",
+        "x": 0.468,
+        "semantic": "left"
+      }
+    },
+    "修": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          5
+        ]
+      }
+    },
+    "織": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          3,
+          4
+        ]
+      },
+      "1": {
+        "type": "paths",
+        "semantic": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      }
+    },
+    "格": {
+      "1": {
+        "type": "paths",
+        "semantic": [
+          2
+        ]
+      }
+    },
+    "型": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          2
+        ]
+      }
+    },
+    "適": {
+      "0": {
+        "type": "lr",
+        "x": 0.422,
+        "semantic": "left"
+      }
+    },
+    "仮": {
+      "0": {
+        "type": "lr",
+        "x": 0.41,
+        "semantic": "left"
+      }
+    },
+    "河": {
+      "1": {
+        "type": "lr",
+        "x": 0.378,
+        "semantic": "left"
+      }
+    },
+    "規": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          4
+        ]
+      }
+    },
+    "義": {
+      "1": {
+        "type": "paths",
+        "semantic": [
+          1
+        ]
+      }
+    },
+    "険": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    "粉": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          1,
+          2,
+          3,
+          6,
+          7
+        ]
+      }
+    },
+    "逆": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "資": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    "質": {
+      "0": {
+        "type": "tb",
+        "y": 0.377,
+        "semantic": "bottom"
+      }
+    },
+    "職": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      }
+    },
+    "検": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          2
+        ]
+      }
+    },
+    "識": {
+      "1": {
+        "type": "paths",
+        "semantic": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      }
+    },
+    "過": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          1,
+          3
+        ]
+      },
+      "1": {
+        "type": "lr",
+        "x": 0.485,
+        "semantic": "left"
+      }
+    },
+    "救": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          1
+        ]
+      }
+    },
+    "総": {
+      "0": {
+        "type": "lr",
+        "x": 0.447,
+        "semantic": "left"
+      }
+    },
+    "統": {
+      "0": {
+        "type": "lr",
+        "x": 0.45,
+        "semantic": "left"
+      }
+    },
+    "精": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          4,
+          5,
+          6,
+          7
+        ]
+      }
+    },
+    "祖": {
+      "1": {
+        "type": "paths",
+        "semantic": [
+          0,
+          5,
+          6,
+          7
+        ]
+      }
+    },
+    "像": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          2
+        ]
+      }
+    },
+    "備": {
+      "1": {
+        "type": "paths",
+        "semantic": [
+          5
+        ]
+      }
+    },
+    "態": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    "耕": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          2
+        ]
+      }
+    },
+    "造": {
+      "0": {
+        "type": "lr",
+        "x": 0.463,
+        "semantic": "left"
+      }
+    },
+    "務": {
+      "1": {
+        "type": "paths",
+        "semantic": [
+          0
+        ]
+      }
+    },
+    "銅": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          0,
+          2,
+          4,
+          7,
+          8
+        ]
+      }
+    },
+    "停": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          1
+        ]
+      }
+    },
+    "布": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          0
+        ]
+      }
+    },
+    "述": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6
+        ]
+      },
+      "1": {
+        "type": "lr",
+        "x": 0.463,
+        "semantic": "left"
+      }
+    },
+    "版": {
+      "0": {
+        "type": "lr",
+        "x": 0.414,
+        "semantic": "left"
+      }
+    },
+    "独": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          4
+        ]
+      }
+    },
+    "婦": {
+      "0": {
+        "type": "lr",
+        "x": 0.493,
+        "semantic": "left"
+      },
+      "1": {
+        "type": "paths",
+        "semantic": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "増": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "1": {
+        "type": "paths",
+        "semantic": [
+          6
+        ]
+      }
+    },
+    "復": {
+      "1": {
+        "type": "lr",
+        "x": 0.409,
+        "semantic": "left"
+      }
+    },
+    "複": {
+      "0": {
+        "type": "lr",
+        "x": 0.51,
+        "semantic": "left"
+      }
+    },
+    "肥": {
+      "0": {
+        "type": "lr",
+        "x": 0.494,
+        "semantic": "left"
+      }
+    },
+    "仏": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          6,
+          7
+        ]
+      }
+    },
+    "賞": {
+      "1": {
+        "type": "paths",
+        "semantic": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "任": {
+      "0": {
+        "type": "lr",
+        "x": 0.441,
+        "semantic": "left"
+      },
+      "1": {
+        "type": "paths",
+        "semantic": [
+          0
+        ]
+      }
+    },
+    "混": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          2,
+          3,
+          4,
+          5,
+          9
+        ]
+      }
+    },
+    "貧": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "護": {
+      "0": {
+        "type": "lr",
+        "x": 0.47,
+        "semantic": "left"
+      }
+    },
+    "迷": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          3,
+          4
+        ]
+      }
+    },
+    "設": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          1,
+          2,
+          3,
+          5
+        ]
+      }
+    },
+    "基": {
+      "1": {
+        "type": "paths",
+        "semantic": [
+          0,
+          1
+        ]
+      }
+    },
+    "故": {
+      "0": {
+        "type": "lr",
+        "x": 0.515,
+        "semantic": "right"
+      },
+      "1": {
+        "type": "paths",
+        "semantic": [
+          0
+        ]
+      }
+    },
+    "略": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      }
+    },
+    "領": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    "技": {
+      "0": {
+        "type": "paths",
+        "semantic": [
+          1
         ]
       }
     },

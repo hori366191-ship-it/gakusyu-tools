@@ -46,6 +46,15 @@
     require('./data/grade4-6.js');
     require('./data/grade4-7.js');
     require('./data/grade4-8.js');
+    require('./data/kvg-grade5.js');
+    require('./data/grade5-1.js');
+    require('./data/grade5-2.js');
+    require('./data/grade5-3.js');
+    require('./data/grade5-4.js');
+    require('./data/grade5-5.js');
+    require('./data/grade5-6.js');
+    require('./data/grade5-7.js');
+    require('./data/grade5-8.js');
     require('./data/kvg-grade6.js');
     require('./data/grade6-1.js');
     require('./data/grade6-2.js');
