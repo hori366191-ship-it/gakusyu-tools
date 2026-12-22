@@ -6612,7 +6612,7 @@
           "w": 168,
           "h": 88
         },
-        "role": "semantic"
+        "role": "phonetic"
       },
       {
         "glyphRef": "立",
@@ -6622,7 +6622,7 @@
           "w": 156,
           "h": 100
         },
-        "role": "phonetic"
+        "role": "semantic"
       }
     ],
     "eras": [
@@ -6638,7 +6638,7 @@
               "w": 168,
               "h": 88
             },
-            "role": "semantic"
+            "role": "phonetic"
           },
           {
             "glyphRef": "立",
@@ -6648,7 +6648,7 @@
               "w": 156,
               "h": 100
             },
-            "role": "phonetic"
+            "role": "semantic"
           }
         ]
       }

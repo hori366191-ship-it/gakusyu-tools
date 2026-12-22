@@ -3283,7 +3283,7 @@
           "w": 86,
           "h": 168
         },
-        "role": "semantic"
+        "role": "phonetic"
       },
       {
         "glyphRef": "争",
@@ -3293,7 +3293,7 @@
           "w": 94,
           "h": 180
         },
-        "role": "phonetic"
+        "role": "semantic"
       }
     ],
     "eras": [
@@ -3309,7 +3309,7 @@
               "w": 86,
               "h": 168
             },
-            "role": "semantic"
+            "role": "phonetic"
           },
           {
             "glyphRef": "争",
@@ -3319,7 +3319,7 @@
               "w": 94,
               "h": 180
             },
-            "role": "phonetic"
+            "role": "semantic"
           }
         ]
       }

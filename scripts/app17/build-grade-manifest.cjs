@@ -655,8 +655,8 @@ const COMPOSITE_SPECS = {
   },
   '静': {
     parts: [
-      { glyphRef: '青', role: 'semantic', box: { x: 6, y: 16, w: 86, h: 168 } },
-      { glyphRef: '争', role: 'phonetic', box: { x: 96, y: 10, w: 94, h: 180 } },
+      { glyphRef: '青', role: 'phonetic', box: { x: 6, y: 16, w: 86, h: 168 } },
+      { glyphRef: '争', role: 'semantic', box: { x: 96, y: 10, w: 94, h: 180 } },
     ],
   },
   '席': {
@@ -1706,8 +1706,8 @@ const COMPOSITE_SPECS = {
   },
   '翌': {
     parts: [
-      { glyphRef: '羽', role: 'semantic', box: { x: 16, y: 2, w: 168, h: 88 } },
-      { glyphRef: '立', role: 'phonetic', box: { x: 22, y: 94, w: 156, h: 100 } },
+      { glyphRef: '羽', role: 'phonetic', box: { x: 16, y: 2, w: 168, h: 88 } },
+      { glyphRef: '立', role: 'semantic', box: { x: 22, y: 94, w: 156, h: 100 } },
     ],
   },
   '乱': {

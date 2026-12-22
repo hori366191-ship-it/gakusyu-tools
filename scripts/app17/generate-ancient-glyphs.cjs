@@ -91,7 +91,7 @@ function cleanAttrs(s) {
         if (idx < 0) return part;
         const prop = part.slice(0, idx).trim();
         let val = part.slice(idx + 1).trim();
-        if (prop === 'fill' || prop === 'stroke') {
+        if (prop === 'fill' || prop === 'stroke' || prop === 'color') {
           const lower = val.toLowerCase();
           if (lower !== 'none' && lower !== 'currentcolor' && lower !== 'transparent') {
             val = 'currentColor';
@@ -110,6 +110,8 @@ function cleanAttrs(s) {
     }
     return pre + 'currentColor' + post;
   });
+  // Inkscape 由来の style に残る固定黒（#000 / #000000）を currentColor に（color / text-decoration-color / solid-color 等）
+  out = out.replace(/#000(?:000)?\b/gi, 'currentColor');
   return out;
 }
 
