@@ -20,6 +20,7 @@ html[data-theme="forest"] {
   --gakusyu-math: var(--color-slate-hush);    /* #b6ced5 — cool counter-balance */
   --gakusyu-eng:  var(--color-sage-mist);     /* #b1dbb8 — mid-tone sage */
   --gakusyu-sci:  var(--color-mint-veil);     /* #cfe7d3 — soft mint */
+  --gakusyu-jp:   #e3b8ae;                    /* 淡紅 — 和紙に映える朱の淡色 */
   --gakusyu-tool: var(--color-keylime-wash);  /* #e1f4df — dominant light tint */
 }
 
@@ -88,6 +89,7 @@ html[data-theme="forest"] .section__bar {
 html[data-theme="forest"] .sec--math .section__bar { background: var(--gakusyu-math) !important; }
 html[data-theme="forest"] .sec--eng  .section__bar { background: var(--gakusyu-eng) !important; }
 html[data-theme="forest"] .sec--sci  .section__bar { background: var(--gakusyu-sci) !important; }
+html[data-theme="forest"] .sec--jp   .section__bar { background: var(--gakusyu-jp) !important; }
 html[data-theme="forest"] .sec--tool .section__bar { background: var(--gakusyu-tool) !important; }
 html[data-theme="forest"] .section__title {
   font-family: var(--font-jp-serif), var(--font-faire-octave);
@@ -130,6 +132,7 @@ html[data-theme="forest"] .card,
 html[data-theme="forest"] .subj--tool,
 html[data-theme="forest"] .subj--eng,
 html[data-theme="forest"] .subj--sci,
+html[data-theme="forest"] .subj--jp,
 html[data-theme="forest"] .subj--math {
   background: var(--color-cream-paper) !important; /* #fffefc 白 */
 }
@@ -137,12 +140,14 @@ html[data-theme="forest"] .subj--math {
 html[data-theme="forest"] .subj--math .card__title,
 html[data-theme="forest"] .subj--eng .card__title,
 html[data-theme="forest"] .subj--sci .card__title,
+html[data-theme="forest"] .subj--jp .card__title,
 html[data-theme="forest"] .subj--tool .card__title {
   color: var(--color-forest-ink) !important;
 }
 html[data-theme="forest"] .subj--math .card__desc,
 html[data-theme="forest"] .subj--eng .card__desc,
 html[data-theme="forest"] .subj--sci .card__desc,
+html[data-theme="forest"] .subj--jp .card__desc,
 html[data-theme="forest"] .subj--tool .card__desc {
   color: var(--color-charcoal) !important;
 }
@@ -156,6 +161,7 @@ html[data-theme="forest"] .card__icon {
 html[data-theme="forest"] .subj--math .card__icon,
 html[data-theme="forest"] .subj--eng .card__icon,
 html[data-theme="forest"] .subj--sci .card__icon,
+html[data-theme="forest"] .subj--jp .card__icon,
 html[data-theme="forest"] .subj--tool .card__icon {
   background: var(--color-sage-mist) !important;
 }
@@ -201,6 +207,7 @@ html[data-theme="forest"] .card__btn {
 html[data-theme="forest"] .subj--math .card__btn,
 html[data-theme="forest"] .subj--eng .card__btn,
 html[data-theme="forest"] .subj--sci .card__btn,
+html[data-theme="forest"] .subj--jp .card__btn,
 html[data-theme="forest"] .subj--tool .card__btn {
   background: var(--color-sage-mist) !important;
   color: var(--color-forest-ink) !important;
