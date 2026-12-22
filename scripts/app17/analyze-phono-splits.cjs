@@ -908,7 +908,16 @@ const SKIP_SPLITS = {
   // 甲骨文: 示（意符）と畐（音符）の左右が逆転
   福: ['oracle'],
   // 甲骨文（禮）: 豊（一連の器）の一部の細片だけが音符側へ分離され不自然
-  礼: ['oracle']
+  礼: ['oracle'],
+  // 小4（目視検品 2026-12-22 追記）------------------------------------------------
+  // 金文・小篆: 與（音符）の舁（両手）が手（意符）側へ混色するため
+  挙: ['bronze', 'seal'],
+  // 小篆: 化（音符）の亻が貝（意符）側へ混色するため
+  貨: ['seal'],
+  // 小篆（鹽）: 現代字の意符「土」が古代字形（鹽）に存在せず、番号付けが不適切
+  塩: ['seal'],
+  // 金文・小篆: 昭（音符）の口・日が灬（意符）側へ混色するため
+  照: ['bronze', 'seal']
 };
 
 const EXPLICIT_COMPOSITE_ROLES = {
@@ -989,7 +998,7 @@ function deriveCompositeRoles(v1Item, parts) {
 // ---------------------------------------------------------------------------
 
 function parseGrades(value) {
-  if (value === null || value === undefined || value === '') return [1, 2, 3];
+  if (value === null || value === undefined || value === '') return [1, 2, 3, 4, 5, 6];
   const raw = String(value).trim().toLowerCase();
   if (raw === 'all') return [1, 2, 3, 4, 5, 6];
   const out = [];
@@ -997,11 +1006,11 @@ function parseGrades(value) {
     const n = Number(part.trim());
     if (Number.isInteger(n) && n >= 1 && n <= 6 && !out.includes(n)) out.push(n);
   }
-  return out.length ? out : [1, 2, 3];
+  return out.length ? out : [1, 2, 3, 4, 5, 6];
 }
 
 function parseArgs(argv) {
-  const out = { grades: [1, 2, 3], dry: false, report: null, outPath: null };
+  const out = { grades: [1, 2, 3, 4, 5, 6], dry: false, report: null, outPath: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry') { out.dry = true; continue; }

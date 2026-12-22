@@ -37,6 +37,15 @@
     require('./data/grade3-motion.js');
     require('./data/grade3-action.js');
     require('./data/grade3-state.js');
+    require('./data/kvg-grade4.js');
+    require('./data/grade4-1.js');
+    require('./data/grade4-2.js');
+    require('./data/grade4-3.js');
+    require('./data/grade4-4.js');
+    require('./data/grade4-5.js');
+    require('./data/grade4-6.js');
+    require('./data/grade4-7.js');
+    require('./data/grade4-8.js');
     return require('./data/core.js').finalize();
   }
 

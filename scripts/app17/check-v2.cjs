@@ -24,6 +24,32 @@ const INDEX_HTML = path.join(APP_DIR, 'index.html');
 const VALID_MODES = ['pictograph', 'ideograph', 'phono'];
 const LEGACY_PHONO_CHARS = ['湖', '暗'];
 
+// 複合部品 glyphRef の異体字エイリアス（部首の正字体 ↔ 偏旁形）。
+// 古文字ライブラリ側が偏旁形キーしか持たない場合に同じ部品として解決する。
+const PART_GLYPH_ALIASES = {
+  示: ['礻'],
+  水: ['氵'],
+  言: ['訁'],
+  糸: ['糹'],
+  金: ['釒'],
+  手: ['扌'],
+  心: ['忄'],
+  火: ['灬'],
+  犬: ['犭'],
+  玉: ['王'],
+  肉: ['月'],
+  辵: ['辶'],
+  衣: ['衤'],
+  食: ['飠'],
+  刀: ['刂'],
+  人: ['亻'],
+  竹: ['⺮'],
+  攵: ['攴'],
+  阜: ['阝'],
+  邑: ['阝'],
+  艸: ['艹']
+};
+
 const SCRIPT_RE = /<script\s+src="\.\/((?:data\/[^"]+|kanji-data|morph|v2\/[^"]+)\.js)"><\/script>/g;
 
 function loadApp17Vm() {
@@ -78,11 +104,11 @@ function hasUnnormalizedMarkup(markup) {
 function parseGrades(value) {
   if (value === null || value === undefined || value === '') return [];
   const raw = String(value).trim().toLowerCase();
-  if (raw === 'all') return [1, 2, 3];
+  if (raw === 'all') return [1, 2, 3, 4, 5, 6];
   const out = [];
   raw.split(',').forEach((part) => {
     const n = Number(part.trim());
-    if (Number.isInteger(n) && n >= 1 && n <= 3 && !out.includes(n)) out.push(n);
+    if (Number.isInteger(n) && n >= 1 && n <= 6 && !out.includes(n)) out.push(n);
   });
   return out;
 }
@@ -185,10 +211,27 @@ function checkV2(options) {
         }
         const spec = { glyphRef: part.glyphRef };
         if (Number.isInteger(part.eraIndex)) spec.eraIndex = part.eraIndex;
-        const src = engine.resolveGlyphPartSource(spec);
+        let src = engine.resolveGlyphPartSource(spec);
+        let usedAlias = null;
+        if (!src) {
+          const aliases = PART_GLYPH_ALIASES[part.glyphRef] || [];
+          for (const alt of aliases) {
+            const altSpec = { glyphRef: alt };
+            if (Number.isInteger(part.eraIndex)) altSpec.eraIndex = part.eraIndex;
+            const altSrc = engine.resolveGlyphPartSource(altSpec);
+            if (altSrc) {
+              src = altSrc;
+              usedAlias = alt;
+              break;
+            }
+          }
+        }
         if (!src) {
           err(`[${plabel}] resolveGlyphPartSource("${part.glyphRef}"${Number.isInteger(part.eraIndex) ? ', eraIndex=' + part.eraIndex : ''}) が失敗しました`);
         } else {
+          if (usedAlias) {
+            warn(`[${plabel}] composite 部品 glyphRef "${part.glyphRef}" を異体字「${usedAlias}」で解決しました`);
+          }
           verifyMarkupAndLicense(plabel + '->' + part.glyphRef, src);
         }
         const box = part.box;

@@ -421,11 +421,12 @@ function extractTargetChars() {
   for (const item of items) {
     if (!item || typeof item.char !== 'string' || !item.char) continue;
     const ch = item.char;
-    if (!allSeen.has(ch)) {
+    const g = Number(item.grade);
+    // allKanji は従来どおり小1〜小3の440字（小4以降は kyouiku-kanji.json 側で扱う）
+    if (g >= 1 && g <= 3 && !allSeen.has(ch)) {
       allSeen.add(ch);
       allKanji.push(ch);
     }
-    const g = Number(item.grade);
     if (gradeLists[g] && !seen[g].has(ch)) {
       seen[g].add(ch);
       gradeLists[g].push(ch);
