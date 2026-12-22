@@ -99,7 +99,7 @@ test('Scenario: 共通パーツ合成＋部品古文字ステージにより、�
   assert.equal(typeof engine.hasWholeIllustration, 'function', 'APP17V2Engine.hasWholeIllustration が公開されていること');
   assert.equal(engine.hasWholeIllustration(ane), true, '「姉」が全体イラストあり（パーツ合成）と判定されること');
   assert.equal(engine.hasWholeIllustration(engine.getV2Entry('魚')), true, '専用1枚絵の「魚」も全体イラストありと判定されること');
-  assert.equal(engine.hasWholeIllustration(engine.getV2Entry('湖')), false, '未改修の「湖」は全体イラストなしと判定されること');
+  assert.equal(engine.hasWholeIllustration({ char: '仮', mode: 'phono' }), false, '原形イラスト無しのエントリは全体イラストなしと判定されること');
 
   // 古文字データが 3 時代（部品古文字合成 -> 金文 -> 小篆）であること
   const aneGlyph = glyphs['姉'];
@@ -148,14 +148,15 @@ test('Scenario: 共通パーツ合成＋部品古文字ステージにより、�
     'ステージ1の解決済み glyph に compositeParts（2部品）が含まれること'
   );
 
-  // 未改修の形声文字（湖・暗）は既存挙動を壊さないこと
+  // 統一方式へ刷新済みの形声文字（湖・暗）は 4 段階の統一赤青経路で描画されること
   for (const ch of ['湖', '暗']) {
     const otherPlan = engine.buildStagePlan(engine.getV2Entry(ch));
-    assert.equal(otherPlan.isPhono, true, `未改修の「${ch}」は既存の形声経路を維持すること`);
+    assert.equal(otherPlan.isPhono, false, `刷新済みの「${ch}」は統一全体経路（isPhono=false）であること`);
+    assert.equal(otherPlan.isPhonoColor, true, `刷新済みの「${ch}」は形声赤青色分け（isPhonoColor=true）であること`);
     assert.deepEqual(
       otherPlan.items.map((it) => it.kind),
-      ['origin', 'radicalAncient', 'combinedAncient', 'kanji'],
-      `未改修の「${ch}」のステージ種別が維持されること`
+      ['origin', 'ancient', 'ancient', 'kanji'],
+      `刷新済みの「${ch}」のステージ種別が統一4段階であること`
     );
   }
 });

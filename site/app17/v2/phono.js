@@ -17,31 +17,38 @@ window.APP17_V2_ITEMS.push(
       { glyph: '氵', label: 'さんずい（水）' },
       { glyph: '胡', label: 'コ（音）' }
     ],
-    phonoConfig: {
-      radicalKey: '氵',
-      phoneticChar: '胡',
-      phoneticReading: 'コ',
-      radicalBox: { x: -17, y: 40, w: 112, h: 112 },
-      radicalShift: { dx: 18, dy: 0 },
-      phoneticBox: { x: 78, y: 35, w: 72, h: 130 },
-      phoneticShift: { dx: 44, dy: 0 }
-    },
-    ancientStrokes: [
-      /* 意味側: 氵 → 流れ落ちる3条の水（雫→雫→跳ね上げる波） */
-      { role: 'semantic', w1: 3.9, d: 'M 15 25 C 19 28 24 33 28 37' },
-      { role: 'semantic', w1: 3.9, d: 'M 11 43 C 15 47 20 50 25 51' },
-      { role: 'semantic', w1: 4.3, d: 'M 11 71 C 14 62 19 56 28 52' },
-      /* 音側: 胡 → 古（十＋口）＋月 */
-      { role: 'phonetic', w1: 3.6, d: 'M 31 36 C 40 34 52 35 60 37' },
-      { role: 'phonetic', w1: 3.6, d: 'M 45 16 C 44 28 45 42 46 53' },
-      { role: 'phonetic', w1: 3.4, d: 'M 34 55 C 34 62 35 69 37 75' },
-      { role: 'phonetic', w1: 3.6, parts: ['M 35 56 C 42 55 49 54 55 53', 'M 55 53 C 55 59 55 65 55 70'], counts: [15, 13] },
-      { role: 'phonetic', w1: 3.4, d: 'M 37 72 C 43 71 50 70 57 69' },
-      { role: 'phonetic', w1: 3.8, d: 'M 66 18 C 64 38 61 60 56 81' },
-      { role: 'phonetic', w1: 3.6, parts: ['M 67 19 C 74 20 81 26 84 36', 'M 84 36 C 84 52 82 68 78 80'], counts: [12, 16] },
-      { role: 'phonetic', w1: 3.4, d: 'M 68 38 C 73 37 78 36 83 36' },
-      { role: 'phonetic', w1: 3.4, d: 'M 67 54 C 72 54 78 53 83 53' }
-    ]
+    // 左に流れ落ちる水しずく（氵）、右に山と太陽を映す静かで大きな湖水＋小舟＋葦（胡の広がり）
+    illustrationSvg: [
+      '<g stroke-linecap="round" stroke-linejoin="round">',
+      '  <!-- 左の水しずく（氵） -->',
+      '  <path d="M 34 32 C 42 44 46 56 46 66 C 46 78 40 86 32 86 C 24 86 18 78 18 66 C 18 56 26 44 34 32 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.4"/>',
+      '  <path d="M 30 50 C 34 56 36 62 36 68" fill="none" stroke="#bce2f2" stroke-width="3.2"/>',
+      '  <path d="M 30 96 C 38 108 42 118 42 128 C 42 140 36 146 28 146 C 20 146 16 140 16 128 C 16 118 24 108 30 96 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.4"/>',
+      '  <path d="M 27 112 C 31 118 33 124 33 130" fill="none" stroke="#bce2f2" stroke-width="3.2"/>',
+      '  <path d="M 36 150 C 44 160 48 170 48 176 C 48 184 42 186 34 186 C 26 186 20 184 20 176 C 20 170 28 160 36 150 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.4"/>',
+      '  <path d="M 33 164 C 37 169 39 174 39 178" fill="none" stroke="#bce2f2" stroke-width="3.2"/>',
+      '  <!-- 右上の太陽 -->',
+      '  <circle cx="154" cy="44" r="17" fill="#e8b84b" stroke="#3a332c" stroke-width="4.4"/>',
+      '  <path d="M 145 38 C 149 34 155 33 160 35" fill="none" stroke="#fae39e" stroke-width="3.4"/>',
+      '  <!-- 遠くの山 -->',
+      '  <path d="M 60 122 C 74 98 90 78 108 80 C 122 82 132 100 140 122 Z" fill="#b5dcb0" stroke="#3a332c" stroke-width="4.4"/>',
+      '  <path d="M 112 122 C 128 100 148 82 164 84 C 176 86 184 102 186 122 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.4"/>',
+      '  <!-- 静かで大きな湖水 -->',
+      '  <path d="M 60 122 C 82 114 102 128 124 122 C 146 116 166 128 186 120 C 182 134 184 150 178 168 C 152 182 90 182 60 168 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.8"/>',
+      '  <path d="M 70 142 C 86 136 100 146 118 142 M 134 138 C 150 132 164 142 178 138" fill="none" stroke="#bce2f2" stroke-width="3.6"/>',
+      '  <path d="M 74 160 C 94 154 114 164 134 160 C 150 156 164 162 174 160" fill="none" stroke="#357396" stroke-width="3.2"/>',
+      '  <!-- 岸辺の葦 -->',
+      '  <path d="M 166 176 C 166 162 164 150 166 138" fill="none" stroke="#3a332c" stroke-width="6.4"/>',
+      '  <path d="M 166 176 C 166 162 164 150 166 138" fill="none" stroke="#68a365" stroke-width="3.2"/>',
+      '  <ellipse cx="165" cy="134" rx="4.4" ry="9" fill="#9e6d43" stroke="#3a332c" stroke-width="3.2"/>',
+      '  <path d="M 176 176 C 176 160 174 148 178 130" fill="none" stroke="#3a332c" stroke-width="6.4"/>',
+      '  <path d="M 176 176 C 176 160 174 148 178 130" fill="none" stroke="#68a365" stroke-width="3.2"/>',
+      '  <ellipse cx="178" cy="125" rx="4.6" ry="10" fill="#9e6d43" stroke="#3a332c" stroke-width="3.2"/>',
+      '  <!-- 小舟 -->',
+      '  <path d="M 104 150 C 118 156 148 156 162 150 L 156 162 C 144 166 122 166 110 162 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.4"/>',
+      '  <path d="M 114 156 C 126 152 140 152 152 156" fill="none" stroke="#e7c98f" stroke-width="3.2"/>',
+      '</g>'
+    ].join('')
   },
 
   /* ---------------------------------------------------------------
@@ -54,32 +61,37 @@ window.APP17_V2_ITEMS.push(
       { glyph: '日', label: 'ひへん（太陽）' },
       { glyph: '音', label: 'アン（音）' }
     ],
-    phonoConfig: {
-      radicalKey: '日',
-      phoneticChar: '音',
-      phoneticReading: 'アン',
-      radicalBox: { x: -14, y: 45, w: 112, h: 112 },
-      radicalShift: { dx: 16, dy: 0 },
-      phoneticBox: { x: 94, y: 35, w: 72, h: 130 },
-      phoneticShift: { dx: 28, dy: 0 }
-    },
-    ancientStrokes: [
-      /* 意味側: 日 → 丸い太陽の古代形（丸い輪郭＋中央の点） */
-      { role: 'semantic', w1: 3.6, d: 'M 20 33 C 11 35 3 42 3 50 C 3 55 5 60 9 64' },
-      { role: 'semantic', w1: 3.6, parts: ['M 20 33 C 27 33 33 37 37 44', 'M 37 44 C 40 49 39 57 34 62'], counts: [12, 16] },
-      { role: 'semantic', w1: 4.2, d: 'M 19 50.5 C 20 50 21.5 50 22.5 50.5' },
-      { role: 'semantic', w1: 3.6, d: 'M 9 64 C 13 68 29 68 34 62' },
-      /* 音側: 音 → 言＋日（上点・上横・左右の点・長横・日） */
-      { role: 'phonetic', w1: 3.4, d: 'M 59 14 C 59 18 60 23 61 27' },
-      { role: 'phonetic', w1: 3.6, d: 'M 43 26 C 56 24 70 23 84 24' },
-      { role: 'phonetic', w1: 3.2, d: 'M 49 31 C 51 35 53 39 55 43' },
-      { role: 'phonetic', w1: 3.4, d: 'M 74 27 C 73 32 71 37 69 42' },
-      { role: 'phonetic', w1: 3.8, d: 'M 40 47 C 56 45 73 45 90 45' },
-      { role: 'phonetic', w1: 3.6, d: 'M 48 56 C 48 67 48 78 49 88' },
-      { role: 'phonetic', w1: 3.6, parts: ['M 50 58 C 59 59 68 59 76 59', 'M 76 59 C 76 68 76 77 75 86'], counts: [15, 13] },
-      { role: 'phonetic', w1: 3.4, d: 'M 49 71 C 58 70 66 70 75 70' },
-      { role: 'phonetic', w1: 3.4, d: 'M 49 86 C 58 85 66 84 74 84' }
-    ]
+    // 左に夕方の暗い雲に隠れて薄暗くなった太陽（日）、右に音をひびかせる太鼓（音）
+    illustrationSvg: [
+      '<g stroke-linecap="round" stroke-linejoin="round">',
+      '  <!-- 左の太陽（日） -->',
+      '  <circle cx="56" cy="66" r="32" fill="#e8b84b" stroke="#3a332c" stroke-width="4.8"/>',
+      '  <path d="M 40 54 C 47 46 58 42 68 44" fill="none" stroke="#fae39e" stroke-width="3.6"/>',
+      '  <!-- 夕方の暗い雲 -->',
+      '  <path d="M 14 86 C 14 74 26 68 38 72 C 44 60 62 58 72 68 C 84 62 100 68 102 80 C 112 82 118 92 114 102 C 108 112 92 114 78 112 L 30 114 C 18 112 14 100 14 86 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.6"/>',
+      '  <path d="M 28 92 C 40 86 54 88 64 94" fill="none" stroke="#9fc3e0" stroke-width="3.2"/>',
+      '  <path d="M 70 100 C 82 96 94 98 102 102" fill="none" stroke="#9fc3e0" stroke-width="3.2"/>',
+      '  <!-- 右の太鼓（音） -->',
+      '  <path d="M 98 146 L 108 178 M 158 146 L 148 178" fill="none" stroke="#3a332c" stroke-width="11"/>',
+      '  <path d="M 98 146 L 108 178 M 158 146 L 148 178" fill="none" stroke="#9e6d43" stroke-width="5.6"/>',
+      '  <circle cx="128" cy="118" r="38" fill="#9e6d43" stroke="#3a332c" stroke-width="4.8"/>',
+      '  <circle cx="128" cy="118" r="33" fill="#f4dec2" stroke="#3a332c" stroke-width="4.2"/>',
+      '  <circle cx="128" cy="118" r="26" fill="none" stroke="#d4ab82" stroke-width="3.2"/>',
+      '  <path d="M 128 100 C 138 100 144 108 142 118 C 140 128 130 132 124 126 C 120 120 122 112 128 110 C 132 110 136 114 134 118" fill="none" stroke="#c4452b" stroke-width="4"/>',
+      '  <circle cx="128" cy="91" r="2.6" fill="#3a332c"/>',
+      '  <circle cx="148" cy="98" r="2.6" fill="#3a332c"/>',
+      '  <circle cx="155" cy="118" r="2.6" fill="#3a332c"/>',
+      '  <circle cx="148" cy="138" r="2.6" fill="#3a332c"/>',
+      '  <circle cx="128" cy="145" r="2.6" fill="#3a332c"/>',
+      '  <circle cx="108" cy="138" r="2.6" fill="#3a332c"/>',
+      '  <circle cx="101" cy="118" r="2.6" fill="#3a332c"/>',
+      '  <circle cx="108" cy="98" r="2.6" fill="#3a332c"/>',
+      '  <!-- ひびく音（音） -->',
+      '  <path d="M 136 73 A 46 46 0 0 1 170 99" fill="none" stroke="#3a332c" stroke-width="4.4"/>',
+      '  <path d="M 138 63 A 56 56 0 0 1 179 94" fill="none" stroke="#3a332c" stroke-width="4.4"/>',
+      '  <path d="M 139 57 A 62 62 0 0 1 184 92" fill="none" stroke="#3a332c" stroke-width="4.4"/>',
+      '</g>'
+    ].join('')
   },
 
   /* ---------------------------------------------------------------

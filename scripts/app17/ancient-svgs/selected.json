@@ -82,7 +82,21 @@
     "splitX": 0.36,
     "eras": [
       {
-        "radicalRef": "氵"
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "氵",
+            "box": { "x": -8, "y": 30, "w": 100, "h": 156 },
+            "preserveAspectRatio": "none"
+          },
+          {
+            "glyphRef": "湖",
+            "eraIndex": 1,
+            "clipRect": { "x": 0.36, "y": 0, "w": 0.64, "h": 1 },
+            "box": { "x": 16, "y": 16, "w": 168, "h": 168 }
+          }
+        ]
       },
       {
         "file": "u6e56-seal.svg",
@@ -113,7 +127,21 @@
     "splitX": 0.43,
     "eras": [
       {
-        "radicalRef": "日"
+        "script": "composite",
+        "scriptLabel": "部品古文字",
+        "parts": [
+          {
+            "glyphRef": "日",
+            "box": { "x": 6, "y": 42, "w": 72, "h": 116 },
+            "preserveAspectRatio": "none"
+          },
+          {
+            "glyphRef": "暗",
+            "eraIndex": 1,
+            "clipRect": { "x": 0.43, "y": 0, "w": 0.57, "h": 1 },
+            "box": { "x": 16, "y": 16, "w": 168, "h": 168 }
+          }
+        ]
       },
       {
         "file": "u6697-seal.svg",
