@@ -1655,7 +1655,7 @@
     }
     /* 外壁・床スラブ */
     ctx.strokeStyle = lc; ctx.lineWidth = 2; ctx.globalAlpha = clamp(ctx.globalAlpha * 0.95, 0, 1);
-    ctx.strokeRect(g.left, g.f1t, g.right - g.left, g.baseY - g.f1t - g.hb);
+    ctx.strokeRect(g.left, g.f2t, g.right - g.left, g.gy - g.f2t);
     ctx.strokeRect(g.bl, g.gy, g.br - g.bl, g.baseY - g.gy);
     /* 床板 */
     ctx.beginPath();
@@ -1678,9 +1678,13 @@
     ctx.restore();
     /* 壁のハッチ（外壁の内側） */
     ctx.strokeStyle = 'rgba(217,180,100,0.28)'; ctx.lineWidth = 1;
-    for (var wy2 = g.f2t + 8; wy2 < g.baseY - 6; wy2 += 9) {
+    for (var wy2 = g.f2t + 8; wy2 < g.gy - 2; wy2 += 9) {
       ctx.beginPath(); ctx.moveTo(g.left + 2, wy2); ctx.lineTo(g.left + 8, wy2 - 6); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(g.right - 2, wy2); ctx.lineTo(g.right - 8, wy2 - 6); ctx.stroke();
+    }
+    for (var wyb = g.gy + 8; wyb < g.baseY - 4; wyb += 9) {
+      ctx.beginPath(); ctx.moveTo(g.bl + 2, wyb); ctx.lineTo(g.bl + 8, wyb - 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(g.br - 2, wyb); ctx.lineTo(g.br - 8, wyb - 6); ctx.stroke();
     }
     /* 設計寸法線 */
     ctx.strokeStyle = 'rgba(154,169,196,0.45)'; ctx.lineWidth = 1;
