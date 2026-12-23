@@ -626,8 +626,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '欠',
       mode: 'pictograph',
-      illustrationSvg: AKUBI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.455 11.9936) scale(0.78 0.9197)">' + AKUBI_SVG + '</g>'},
     /* 結（形声: 糸＋吉） */
     {
       char: '結',
@@ -646,8 +645,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '廴', label: 'のびる道（廴）' },
         { glyph: '聿', label: '筆を持つ手（聿）' }
       ],
-      illustrationSvg: TATERU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(11.5511 2.0075) scale(0.8712 1.028)">' + TATERU_SVG + '</g>'},
     /* 健（形声: 亻＋建） */
     {
       char: '健',
@@ -656,8 +654,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '亻', label: 'にんべん（亻）' },
         { glyph: '建', label: 'ケン（音）' }
       ],
-      illustrationSvg: SUKOYAKA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.9819 16.1203) scale(0.7873 0.929)">' + SUKOYAKA_SVG + '</g>'},
     /* 験（形声: 馬＋僉） */
     {
       char: '験',
@@ -706,8 +703,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '禾', label: '穀物（禾）' },
         { glyph: '甘', label: 'あまい味（甘）' }
       ],
-      illustrationSvg: KAORI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(23.482 13.8069) scale(0.78 0.8989)">' + KAORI_SVG + '</g>'},
     /* 候（形声: 亻＋侯） */
     {
       char: '候',
@@ -726,8 +722,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '广', label: 'まだれ（广）' },
         { glyph: '隶', label: 'コウ（音）' }
       ],
-      illustrationSvg: YASURAKA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(6.576 2.685) scale(0.8441 0.9961)">' + YASURAKA_SVG + '</g>'},
     /* 佐（形声: 亻＋左・部品合成） */
     {
       char: '佐',
@@ -749,8 +744,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '羊', label: 'ひつじ（羊）' },
         { glyph: '左', label: 'サ（音）' }
       ],
-      illustrationSvg: CHIGAI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(15.6065 -1.4514) scale(0.8429 0.9947)">' + CHIGAI_SVG + '</g>'},
     /* 菜（形声: 艹＋采） */
     {
       char: '菜',
@@ -759,8 +753,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '艹', label: 'くさかんむり（艹）' },
         { glyph: '采', label: 'サイ（音）' }
       ],
-      illustrationSvg: SAI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(16.1274 2.0912) scale(0.8135 0.9599)">' + SAI_SVG + '</g>'},
     /* 最（会意: 日＋取） */
     {
       char: '最',

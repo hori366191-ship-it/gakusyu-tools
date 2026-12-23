@@ -325,28 +325,35 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var SHI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- われた骨（歹） -->',
-    '  <path d="M 66 24 C 56 22 50 30 54 38 C 56 42 58 44 60 46 L 60 78 C 56 82 52 86 50 92 C 44 102 54 112 64 108 C 70 106 74 100 74 94 L 74 46 C 76 44 78 42 80 38 C 84 30 76 22 66 24 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 60 68 L 66 73 L 60 78 L 68 82" fill="none" stroke="#3a332c" stroke-width="3.2"/>',
-    '  <path d="M 60 78 L 62 96" fill="none" stroke="#3a332c" stroke-width="3.2"/>',
-    '  <path d="M 64 114 L 68 124" fill="none" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <rect x="48" y="128" width="40" height="44" rx="8" fill="#fff6e8" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 56 136 L 64 146 L 58 156 L 66 164" fill="none" stroke="#3a332c" stroke-width="3.2"/>',
-    '  <!-- ひざまずく人（匕） -->',
-    '  <path d="M 138 68 C 156 78 168 104 166 132 C 164 144 154 146 146 142 L 126 140 C 122 112 126 86 138 68 Z" fill="#2d5478" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 152 140 C 136 148 116 156 100 164" fill="none" stroke="#3a332c" stroke-width="24"/>',
-    '  <path d="M 152 140 C 136 148 116 156 100 164" fill="none" stroke="#2d5478" stroke-width="15"/>',
-    '  <path d="M 100 164 C 86 170 72 174 60 176" fill="none" stroke="#3a332c" stroke-width="20"/>',
-    '  <path d="M 100 164 C 86 170 72 174 60 176" fill="none" stroke="#2d5478" stroke-width="11"/>',
-    '  <ellipse cx="54" cy="176" rx="12" ry="7" fill="#4d7ea8" stroke="#3a332c" stroke-width="4"/>',
-    '  <path d="M 142 78 C 132 94 122 112 114 130" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 142 78 C 132 94 122 112 114 130" fill="none" stroke="#5fa8cc" stroke-width="7.6"/>',
-    '  <circle cx="112" cy="134" r="7" fill="#f4dec2" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <circle cx="132" cy="54" r="17" fill="#f4dec2" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 120 46 C 122 28 142 22 154 32 C 160 38 156 46 148 44 C 138 36 130 42 128 52 C 126 60 118 56 120 46 Z" fill="#5a4636" stroke="#3a332c" stroke-width="3.8"/>',
-    '  <path d="M 124 56 C 128 58 132 58 136 56" fill="none" stroke="#3a332c" stroke-width="3.2"/>',
-    '  ' + sparkle(28, 122, 4.4),
-    '  ' + sparkle(178, 108, 4.4),
+    '  <!-- 甲骨文「死」: 左に縦長の朽ちた骨（歹）、右にひざまずいて悼む人（匕） -->',
+    '  <!-- 左上の骨（と側面の骨の枝） -->',
+    '  <path d="M 74 40 C 70 28 86 23 92 34 C 96 40 92 48 88 52 L 86 84 C 95 80 103 80 107 85 C 111 92 103 98 94 96 L 82 97 L 80 112 L 69 110 L 72 62 C 68 56 70 46 74 40 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 77 45 C 75 60 75 78 76 92" fill="none" stroke="#d4ab82" stroke-width="3"/>',
+    '  <path d="M 78 52 L 84 58 L 78 65 L 84 72 M 82 84 L 86 90 L 80 94" fill="none" stroke="#3a332c" stroke-width="2.8"/>',
+    '  <path d="M 90 88 C 95 86 100 86 103 88" fill="none" stroke="#d4ab82" stroke-width="2.8"/>',
+    '  <!-- 左下に横たわる骨のかけら -->',
+    '  <path d="M 68 118 L 104 112 L 108 170 L 66 174 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <circle cx="69" cy="121" r="7" fill="#fff6e8" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <circle cx="102" cy="116" r="7" fill="#fff6e8" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <path d="M 68 139 L 106 134" fill="none" stroke="#3a332c" stroke-width="3.2"/>',
+    '  <path d="M 76 152 L 96 149 M 84 158 L 88 164 L 82 168" fill="none" stroke="#d4ab82" stroke-width="2.8"/>',
+    '  <!-- 右でひざまずく人（匕）のかお -->',
+    '  <ellipse cx="124" cy="41" rx="15" ry="15.5" fill="#f4dec2" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 111 45 C 110 29 122 22 132 27 C 139 31 140 41 137 47 C 132 39 124 35 118 43 C 116 47 112 49 111 45 Z" fill="#5a4636" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <path d="M 114 42 C 117 40 120 40 122 42" fill="none" stroke="#3a332c" stroke-width="3.2"/>',
+    '  <path d="M 113 50 C 117 52 120 52 123 50" fill="none" stroke="#3a332c" stroke-width="2.8"/>',
+    '  <circle cx="109" cy="47" r="2.6" fill="#f4a6b8"/>',
+    '  <path d="M 112 54 C 109 60 110 64 113 65 C 116 63 116 59 114 54 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="2.6"/>',
+    '  <!-- 祈りをささげる、前にのばした腕と手 -->',
+    '  <path d="M 122 74 C 112 78 104 86 98 94 L 104 104 C 112 96 122 90 128 88 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 98 90 C 104 90 108 96 106 104 C 102 110 94 108 92 102 C 90 96 93 91 98 90 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <path d="M 97 92 L 100 106" fill="none" stroke="#3a332c" stroke-width="2.6"/>',
+    '  <!-- 右のからだ（ひざまずいて前に傾く喪の姿） -->',
+    '  <path d="M 118 56 C 130 52 139 64 139 82 C 139 100 132 116 128 132 C 124 148 126 162 132 175 L 114 175 C 108 160 108 144 112 128 C 116 112 116 100 114 86 C 112 72 112 62 118 56 Z" fill="#2d5478" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 126 66 C 130 84 130 104 124 124 C 120 140 118 156 120 170" fill="none" stroke="#4d7ea8" stroke-width="3.4"/>',
+    '  <path d="M 128 140 C 137 146 137 160 131 170" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <!-- 悼みのしずく -->',
+    '  <circle cx="90" cy="126" r="3" fill="#bce2f2" stroke="#3a332c" stroke-width="2.2"/>',
     '</g>'
   ].join('');
 
@@ -562,8 +569,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '心', label: 'こころ（心）' },
         { glyph: '亜', label: 'ア（音）' }
       ],
-      illustrationSvg: AKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.839 6.6061) scale(0.78 0.9111)">' + AKU_SVG + '</g>'},
     /* 医（会意: 匚＋矢） */
     {
       char: '医',
@@ -582,8 +588,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '心', label: 'こころ（心）' },
         { glyph: '音', label: 'イン（音）' }
       ],
-      illustrationSvg: IMI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(13.1957 1.0216) scale(0.8341 0.9842)">' + IMI_SVG + '</g>'},
     /* 育（会意: 子＋肉） */
     {
       char: '育',
@@ -592,8 +597,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '子', label: '逆さに生まれる子（子）' },
         { glyph: '肉', label: '母のからだ（月）' }
       ],
-      illustrationSvg: IKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(19.718 10.37) scale(0.78 0.8979)">' + IKU_SVG + '</g>'},
     /* 飲（形声: 飠＋欠） */
     {
       char: '飲',
@@ -612,8 +616,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '心', label: 'こころ（心）' },
         { glyph: '咸', label: 'カン（音）' }
       ],
-      illustrationSvg: KAN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(18.3836 1.6892) scale(0.8168 0.9638)">' + KAN_SVG + '</g>'},
     /* 急（形声: 心＋及） */
     {
       char: '急',
@@ -622,8 +625,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '心', label: 'こころ（心）' },
         { glyph: '及', label: 'キュウ（音）' }
       ],
-      illustrationSvg: KYUU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.02 8.1221) scale(0.78 0.9008)">' + KYUU_SVG + '</g>'},
     /* 苦（形声: 艹＋古） */
     {
       char: '苦',
@@ -660,8 +662,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
       components: [
         { glyph: '人', label: '横むきの人のからだ' }
       ],
-      illustrationSvg: KARADA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(17.255 3.9063) scale(0.7886 0.9306)">' + KARADA_SVG + '</g>'},
     /* 面（象形: かおのわく＋目） */
     {
       char: '面',
@@ -703,15 +704,15 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 息（会意: 自＋心／古文字の部品合成） */
     {
-      char: '息',
+      char: '息', originFit: 1,
       mode: 'ideograph',
       components: [
         { glyph: '自', label: 'はな（自）' },
         { glyph: '心', label: 'こころ（心）' }
       ],
       illustrationParts: [
-        { part: '自', box: { x: 44, y: 10, w: 112, h: 104 }, preserveAspectRatio: 'none' },
-        { part: '心', box: { x: 22, y: 118, w: 156, h: 74 }, preserveAspectRatio: 'none' }
+        { part: '自', box: { x: 49.7, y: 4.4, w: 100.7, h: 110.3 }, preserveAspectRatio: 'none' },
+        { part: '心', box: { x: 29.9, y: 118.9, w: 140.2, h: 78.5 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 想（形声: 心＋相＝木＋目／古文字の部品合成） */
@@ -736,8 +737,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '心', label: 'こころ（心）' },
         { glyph: '非', label: 'ヒ（音）' }
       ],
-      illustrationSvg: KANASHII_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.6527 -3.7183) scale(0.8451 0.9972)">' + KANASHII_SVG + '</g>'},
     /* 美（会意: 羊＋大） */
     {
       char: '美',
@@ -746,8 +746,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '羊', label: '角のある羊（羊）' },
         { glyph: '大', label: '手足をひろげた人（大）' }
       ],
-      illustrationSvg: UTSUKUSHII_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.195 8.7541) scale(0.78 0.9047)">' + UTSUKUSHII_SVG + '</g>'},
     /* 鼻（形声: 自＋畀） */
     {
       char: '鼻',
@@ -792,8 +791,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '亼', label: 'おおう屋根（亼）' },
         { glyph: '卩', label: 'ひざまずく人（卩）' }
       ],
-      illustrationSvg: INOCHI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(11.905 12.5746) scale(0.78 0.8825)">' + INOCHI_SVG + '</g>'},
     /* 薬（形声: 艹＋楽） */
     {
       char: '薬',

@@ -302,24 +302,30 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   /* =========================================================
      過 — 金文「過」: 道を行く足（辶）と、通り過ぎる標（咼）
      ========================================================= */
+  /* =========================================================
+     過 — 金文「過」: 左に細い道（歩み）、中央に丸い渦（咼）、下に流れる足
+     ========================================================= */
   var SUGIRU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 辶: 左から下へ回り込む道 -->',
-    '  <path d="M 60 32 C 40 40 30 54 34 68 C 38 80 48 84 52 94 C 42 102 36 116 40 130 C 44 144 52 150 56 160 C 50 168 44 174 40 180 C 54 186 78 186 96 182" fill="none" stroke="#3a332c" stroke-width="15" />',
-    '  <path d="M 60 32 C 40 40 30 54 34 68 C 38 80 48 84 52 94 C 42 102 36 116 40 130 C 44 144 52 150 56 160 C 50 168 44 174 40 180 C 54 186 78 186 96 182" fill="none" stroke="#e7c98f" stroke-width="8.6" />',
-    '  <path d="M 44 62 L 52 54 M 38 118 L 46 110 M 50 154 L 58 146" fill="none" stroke="#9e6d43" stroke-width="3.8" />',
-    '  <!-- 咼: 通り過ぎる関の標（骨の飾りと門） -->',
-    '  <path d="M 104 36 C 122 30 142 34 152 46 C 154 54 150 60 144 58 C 134 50 122 48 110 52 Z" fill="#cbd4db" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <circle cx="126" cy="78" r="20" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 114 78 C 118 72 122 70 126 70 C 130 70 134 72 138 78 M 114 84 C 120 88 132 88 138 84" fill="none" stroke="#3a332c" stroke-width="3.8" />',
-    '  <circle cx="119" cy="76" r="2.4" fill="#3a332c"/>',
-    '  <circle cx="133" cy="76" r="2.4" fill="#3a332c"/>',
-    '  <rect x="104" y="106" width="52" height="60" rx="12" fill="#c9915a" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <rect x="118" y="120" width="24" height="32" rx="8" fill="#fae39e" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <path d="M 118 136 L 142 136" fill="none" stroke="#3a332c" stroke-width="3.6" />',
-    '  <path d="M 126 180 C 124 186 130 188 134 182 M 138 180 C 136 186 142 188 146 182" fill="none" stroke="#68a365" stroke-width="4" />',
-    '  ' + sparkle(86, 44, 4.2),
-    '  ' + sparkle(164, 92, 4.2),
+    '  <!-- 道: 左上の足あとから下へ流れる細い道 -->',
+    '  <ellipse cx="64" cy="38" rx="6.4" ry="12" fill="#e7c98f" stroke="#3a332c" stroke-width="4.2" transform="rotate(28 64 38)"/>',
+    '  <path d="M 74 82 C 62 90 60 102 69 110 C 79 120 84 136 80 150 C 78 158 82 164 88 170" fill="none" stroke="#3a332c" stroke-width="13"/>',
+    '  <path d="M 74 82 C 62 90 60 102 69 110 C 79 120 84 136 80 150 C 78 158 82 164 88 170" fill="none" stroke="#e7c98f" stroke-width="6.6"/>',
+    '  <path d="M 66 98 L 72 102 M 78 132 L 84 136 M 76 154 L 82 158" fill="none" stroke="#9e6d43" stroke-width="3.6"/>',
+    '  <!-- 咼: 上のふたと柱 -->',
+    '  <path d="M 90 34 C 90 27 100 25 108 29 L 132 28 C 139 31 139 39 132 41 L 96 42 C 90 42 88 38 90 34 Z" fill="#cbd4db" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <rect x="88" y="24" width="12" height="62" rx="6" fill="#cbd4db" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <!-- 咼: 中央の丸い渦 -->',
+    '  <circle cx="114" cy="70" r="22" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 114 70 C 114 64 121 62 124 68 C 128 76 122 86 113 87 C 103 88 97 79 98 69 C 99 58 110 51 121 53" fill="none" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <rect x="90" y="98" width="52" height="12" rx="6" fill="#cbd4db" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <!-- 足: 下に流れる二本のつま先と足裏 -->',
+    '  <path d="M 106 112 C 102 122 100 132 100 140" fill="none" stroke="#3a332c" stroke-width="9"/>',
+    '  <path d="M 106 112 C 102 122 100 132 100 140" fill="none" stroke="#f4dec2" stroke-width="4.6"/>',
+    '  <path d="M 124 112 C 128 122 130 132 130 140" fill="none" stroke="#3a332c" stroke-width="9"/>',
+    '  <path d="M 124 112 C 128 122 130 132 130 140" fill="none" stroke="#f4dec2" stroke-width="4.6"/>',
+    '  <path d="M 88 150 C 102 146 120 150 132 158 C 140 163 144 168 145 173 C 130 176 106 172 92 164 C 85 160 84 154 88 150 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 100 158 C 112 162 126 166 138 170" fill="none" stroke="#d4ab82" stroke-width="3.6"/>',
     '</g>'
   ].join('');
 
@@ -454,6 +460,33 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '</g>'
   ].join('');
 
+    /* =========================================================
+     往 — 甲骨文「往」: 上へ踏み出す足（止）と下の土台（王）。彳はまだ無い
+     ========================================================= */
+  var NOBORU_SVG = [
+    '<g stroke-linecap="round" stroke-linejoin="round">',
+    '  <!-- 足: 三本の足指 -->',
+    '  <path d="M 94 68 C 87 57 85 39 88 27 C 90 21 98 23 99 31 C 100 43 99 57 102 68 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 102 72 C 103 59 108 46 112 40 C 115 36 121 40 120 47 C 117 56 113 65 112 76 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 112 80 C 117 71 122 62 126 57 C 129 53 133 58 131 65 C 128 74 123 83 119 90 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <!-- 足の甲（まるい顔） -->',
+    '  <path d="M 91 64 C 99 56 113 58 120 69 C 126 79 121 91 109 93 C 97 95 89 84 91 64 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <circle cx="101" cy="74" r="3.2" fill="#3a332c"/>',
+    '  <circle cx="114" cy="76" r="3.2" fill="#3a332c"/>',
+    '  <path d="M 103 84 C 107 88 112 88 116 84" fill="none" stroke="#3a332c" stroke-width="3.4"/>',
+    '  <circle cx="96" cy="82" r="3" fill="#e88c8c"/>',
+    '  <circle cx="119" cy="84" r="3" fill="#e88c8c"/>',
+    '  <!-- 踏み板 -->',
+    '  <rect x="70" y="94" width="61" height="11" rx="5.5" fill="#e7c98f" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 80 99.5 L 121 99.5" fill="none" stroke="#c9915a" stroke-width="3.4"/>',
+    '  <!-- 脚: ふんばる二本の脚 -->',
+    '  <path d="M 92 105 L 107 105 C 107 118 106 130 104 138 C 108 146 111 153 112 160 L 102 160 C 99 152 96 145 94 138 C 92 146 90 153 88 160 L 78 160 C 80 150 86 142 90 136 C 91 126 92 116 92 105 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <!-- 土台（王） -->',
+    '  <rect x="69" y="158" width="62" height="17" rx="7" fill="#c9915a" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 80 166.5 L 120 166.5" fill="none" stroke="#e7c98f" stroke-width="3.8"/>',
+    '</g>'
+  ].join('');
+
   window.APP17_V2_ITEMS.push(
     /* 圧（会意: 厂＋土・部品合成） */
     {
@@ -496,14 +529,12 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '囗', label: '敷物（囗）' },
         { glyph: '大', label: '人（大）' }
       ],
-      illustrationSvg: YORU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(9.7583 -15.9303) scale(0.9022 1.0646)">' + YORU_SVG + '</g>'},
     /* 永（象形） */
     {
       char: '永',
       mode: 'pictograph',
-      illustrationSvg: NAGAI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(11.3959 -6.242) scale(0.8757 1.0333)">' + NAGAI_SVG + '</g>'},
     /* 営（形声: 呂＋𤇾） */
     {
       char: '営',
@@ -565,15 +596,15 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 応（形声: 心＋䧹・部品合成） */
     {
-      char: '応',
+      char: '応', originFit: 1,
       mode: 'phono',
       components: [
         { glyph: '心', label: 'こころ（心）' },
         { glyph: '䧹', label: 'オウ（音）' }
       ],
       illustrationParts: [
-        { part: '广', box: { x: 6, y: 6, w: 188, h: 186 }, preserveAspectRatio: 'none' },
-        { part: '心', box: { x: 50, y: 66, w: 112, h: 112 }, preserveAspectRatio: 'none' }
+        { part: '广', box: { x: -36.7, y: -8.2, w: 272.5, h: 228.4 }, preserveAspectRatio: 'none' },
+        { part: '心', box: { x: 27.1, y: 65.5, w: 162.3, h: 137.6 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 往（形声: 彳＋主・部品合成） */
@@ -584,10 +615,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '彳', label: 'ぎょうにんべん（彳）' },
         { glyph: '主', label: 'オウ（音）' }
       ],
-      illustrationParts: [
-        { part: '彳', box: { x: 20, y: 24, w: 68, h: 152 }, preserveAspectRatio: 'none' },
-        { part: '主', box: { x: 84, y: 16, w: 98, h: 168 }, preserveAspectRatio: 'none' }
-      ]
+      illustrationSvg: NOBORU_SVG
     },
     /* 桜（形声: 木＋嬰・部品合成） */
     {

@@ -30,6 +30,8 @@
   const morphSliderEl = document.getElementById('morphSlider');
   const rangeWrapEl = modalEl.querySelector('.k17-range-wrap');
   const ticksEl = modalEl.querySelector('.k17-ticks');
+  const trackJumpFxEl = document.getElementById('trackJumpFx');
+  const dialogJumpNoteEl = document.getElementById('dialogJumpNote');
   let tickBtns = [];
 
   const noteModalEl = document.getElementById('noteModal');
@@ -44,6 +46,12 @@
   const fillLayerEl = document.getElementById('fillLayer');
   const auxLayerEl = document.getElementById('auxLayer');
   const strokeLayerEl = document.getElementById('strokeLayer');
+
+  // 公開済み学年（小 1 のみ公開。小 2〜6 は検品未了のため「準備中」）
+  const PUBLISHED_GRADES = [1];
+  function isPublishedGrade(grade) {
+    return PUBLISHED_GRADES.indexOf(Number(grade)) >= 0;
+  }
 
   // 状態
   const state = {
@@ -64,9 +72,216 @@
     v2Entry: null,
     v2Plan: null,
     v2Renderer: null,
+    historyJump: null,
     stageCount: 3,
     lastDir: -1
   };
+
+  // 隠し墨アニメ調整パネル（?tune=1 のときのみ有効化・表示。通常 URL では一切読み込まない）
+  const inkTunePanelEl = document.getElementById('inkTunePanel');
+  const inkTuneCopyBtn = document.getElementById('inkTuneCopyBtn');
+  const inkTuneResetBtn = document.getElementById('inkTuneResetBtn');
+  const INK_TUNE_STORAGE_KEY = 'app17-ink-tune-v1';
+  const INK_TUNE_PRESETS = {
+    delicate: {
+      gooDisp: 12, gooBlur: 2.8, gooGain: 20, gooBias: -9.5,
+      goo0Disp: 8, goo0Blur: 1.4, goo0Gain: 24, goo0Bias: -11,
+      noiseFreq: 0.022, noiseOctaves: 2, wavePower: 1.2,
+      overlapSpan: 0.26, pullPos: 0.36, pullScale: 0.3,
+      lineArtEnd: 0.22, lineArtMaxWidth: 2.4, inkMixEnd: 0.24
+    },
+    light: {
+      gooDisp: 18, gooBlur: 4.6, gooGain: 26, gooBias: -10.5,
+      goo0Disp: 11, goo0Blur: 2, goo0Gain: 30, goo0Bias: -12.2,
+      noiseFreq: 0.018, noiseOctaves: 2, wavePower: 1,
+      overlapSpan: 0.34, pullPos: 0.42, pullScale: 0.38,
+      lineArtEnd: 0.26, lineArtMaxWidth: 3.2, inkMixEnd: 0.28
+    }
+  };
+  let inkTuneControls = [];
+  let inkTunePresetBtns = [];
+  let inkTuneEnabled = false;
+  let inkTuneCopyResetTimer = 0;
+  let inkTuneCopyLabel = 'コピー';
+
+  function isInkTuneQueryEnabled() {
+    try {
+      if (window.location && typeof window.location.search === 'string') {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('tune') === '1';
+      }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
+  function formatInkTuneValue(key, value) {
+    if (key === 'easing') return String(value);
+    if (key === 'noiseOctaves') return String(Math.round(Number(value) || 0));
+    const num = Number(value);
+    if (!Number.isFinite(num)) return '';
+    return String(Math.round(num * 1000) / 1000);
+  }
+
+  function saveInkTuneConfig() {
+    if (!inkTuneEnabled || !V2 || typeof V2.getInkTuneConfig !== 'function') return;
+    try {
+      window.localStorage.setItem(INK_TUNE_STORAGE_KEY, JSON.stringify(V2.getInkTuneConfig()));
+    } catch (e) { /* ignore */ }
+  }
+
+  function resyncInkTunePlayback() {
+    if (!inkTuneEnabled || !state.currentItem || state.renderMode !== 'v2' || !V2) return;
+    if (state.playing && typeof V2.cycleTimeForP === 'function') {
+      state.elapsedMs = V2.cycleTimeForP(state.p, state.stageCount || 3, state.lastDir === 1 ? 1 : -1);
+    }
+    drawFrame(state.p);
+  }
+
+  function syncInkTuneControls() {
+    if (!V2 || typeof V2.getInkTuneConfig !== 'function') return;
+    const cfg = V2.getInkTuneConfig();
+    for (let i = 0; i < inkTuneControls.length; i++) {
+      const el = inkTuneControls[i];
+      const key = el.getAttribute('data-tune-key');
+      if (!key || cfg[key] === undefined) continue;
+      el.value = String(cfg[key]);
+      const out = inkTunePanelEl.querySelector('[data-tune-val="' + key + '"]');
+      if (out) out.textContent = formatInkTuneValue(key, cfg[key]);
+    }
+  }
+
+  function syncInkTunePresetActive(presetName) {
+    for (let i = 0; i < inkTunePresetBtns.length; i++) {
+      const b = inkTunePresetBtns[i];
+      b.classList.toggle('is-active', Boolean(presetName) && b.getAttribute('data-tune-preset') === presetName);
+    }
+  }
+
+  function applyInkTuneChange(partial, presetName) {
+    if (!inkTuneEnabled || !V2 || typeof V2.setInkTuneConfig !== 'function') return;
+    V2.setInkTuneConfig(partial);
+    saveInkTuneConfig();
+    syncInkTuneControls();
+    syncInkTunePresetActive(presetName || null);
+    resyncInkTunePlayback();
+  }
+
+  function resetInkTuneAll() {
+    if (!V2 || typeof V2.resetInkTuneConfig !== 'function') return;
+    V2.resetInkTuneConfig();
+    saveInkTuneConfig();
+    syncInkTuneControls();
+    syncInkTunePresetActive('standard');
+    resyncInkTunePlayback();
+  }
+
+  function copyTextFallback(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand && document.execCommand('copy');
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function copyInkTuneConfig() {
+    if (!V2 || typeof V2.getInkTuneConfig !== 'function') return;
+    const text = JSON.stringify(V2.getInkTuneConfig());
+    let done;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        done = navigator.clipboard.writeText(text).then(function () {
+          return true;
+        }).catch(function () {
+          return copyTextFallback(text);
+        });
+      } else {
+        done = Promise.resolve(copyTextFallback(text));
+      }
+    } catch (e) {
+      done = Promise.resolve(copyTextFallback(text));
+    }
+    done.then(function (ok) {
+      if (!ok || !inkTuneCopyBtn) return;
+      if (inkTuneCopyResetTimer) clearTimeout(inkTuneCopyResetTimer);
+      inkTuneCopyBtn.textContent = 'コピー済';
+      inkTuneCopyResetTimer = setTimeout(function () {
+        inkTuneCopyResetTimer = 0;
+        if (inkTuneCopyBtn) inkTuneCopyBtn.textContent = inkTuneCopyLabel;
+      }, 1200);
+    });
+  }
+
+  function initInkTunePanel() {
+    inkTuneEnabled = isInkTuneQueryEnabled();
+    if (!inkTuneEnabled || !inkTunePanelEl || !V2) return;
+
+    // ?tune=1 のときだけ保存済みチューニング値を読み込む
+    try {
+      const raw = window.localStorage.getItem(INK_TUNE_STORAGE_KEY);
+      if (raw && typeof V2.setInkTuneConfig === 'function') {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') V2.setInkTuneConfig(parsed);
+      }
+    } catch (e) { /* ignore */ }
+
+    inkTuneControls = Array.prototype.slice.call(inkTunePanelEl.querySelectorAll('[data-tune-key]'));
+    inkTunePresetBtns = Array.prototype.slice.call(inkTunePanelEl.querySelectorAll('[data-tune-preset]'));
+
+    for (let i = 0; i < inkTuneControls.length; i++) {
+      (function (el) {
+        const key = el.getAttribute('data-tune-key');
+        if (!key) return;
+        function handle() {
+          if (key === 'easing') {
+            applyInkTuneChange({ easing: el.value }, null);
+            return;
+          }
+          const num = parseFloat(el.value);
+          if (!Number.isFinite(num)) return;
+          const partial = {};
+          partial[key] = num;
+          applyInkTuneChange(partial, null);
+        }
+        el.addEventListener('input', handle);
+        if (el.tagName === 'SELECT') el.addEventListener('change', handle);
+      })(inkTuneControls[i]);
+    }
+
+    for (let i = 0; i < inkTunePresetBtns.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          const name = btn.getAttribute('data-tune-preset');
+          if (name === 'standard') {
+            resetInkTuneAll();
+          } else if (name && INK_TUNE_PRESETS[name]) {
+            applyInkTuneChange(INK_TUNE_PRESETS[name], name);
+          }
+        });
+      })(inkTunePresetBtns[i]);
+    }
+
+    if (inkTuneResetBtn) {
+      inkTuneResetBtn.addEventListener('click', resetInkTuneAll);
+    }
+    if (inkTuneCopyBtn) {
+      inkTuneCopyLabel = inkTuneCopyBtn.textContent || 'コピー';
+      inkTuneCopyBtn.addEventListener('click', copyInkTuneConfig);
+    }
+
+    inkTunePanelEl.hidden = false;
+    document.body.classList.add('is-tune-open');
+    syncInkTuneControls();
+  }
 
   // v1 の SVG レイヤーを破壊せずに表示だけ切り替える（v2 描画時に隠す）
   function setV1LayersHidden(hidden) {
@@ -107,11 +322,12 @@
     return parts.join('・');
   }
 
-  // 現在のフィルタ条件（検索中なら全学年横断、空なら選択学年）に一致する漢字リストを返す
+  // 現在のフィルタ条件（検索中なら公開済み学年を横断、空なら選択学年）に一致する漢字リストを返す
   function getFilteredItems() {
     const q = normalizeQuery(state.query);
     if (q) {
       return DATA.items.filter(function (item) {
+        if (!isPublishedGrade(item.grade)) return false;
         if (item.char.includes(state.query.trim())) return true;
         if (normalizeQuery(item.sortKana).includes(q)) return true;
         if ((item.on || []).some(function (r) { return normalizeQuery(r).includes(q); })) return true;
@@ -119,36 +335,53 @@
         return false;
       });
     }
+    const grade = isPublishedGrade(state.grade) ? state.grade : PUBLISHED_GRADES[0];
     return DATA.items.filter(function (item) {
-      return item.grade === state.grade;
+      return isPublishedGrade(item.grade) && item.grade === grade;
     });
   }
 
-  // 学年タブの描画
+  // 学年タブの描画（未公開学年は disabled の「準備中」表示）
   function renderGradeTabs() {
     const q = normalizeQuery(state.query);
     gradeTabsEl.innerHTML = '';
+    gradeTabsEl.style.setProperty('--k17-grade-count', String(DATA.grades.length));
     for (let i = 0; i < DATA.grades.length; i++) {
       const grade = DATA.grades[i];
       const hasItems = DATA.items.some(function (it) { return it.grade === grade; });
+      const published = isPublishedGrade(grade);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'k17-grade-btn';
       btn.setAttribute('role', 'tab');
-      const active = !q && state.grade === grade;
+      const active = published && !q && state.grade === grade;
       btn.setAttribute('aria-selected', String(active));
       if (active) btn.classList.add('is-active');
       if (!hasItems) btn.classList.add('is-empty');
-      btn.textContent = grade + '年';
-      btn.addEventListener('click', function () {
-        state.grade = grade;
-        if (state.query) {
-          state.query = '';
-          searchInputEl.value = '';
-          searchClearEl.hidden = true;
-        }
-        renderCatalog();
-      });
+      const yearEl = document.createElement('span');
+      yearEl.className = 'k17-grade-btn__year';
+      yearEl.textContent = grade + '年';
+      btn.appendChild(yearEl);
+      if (!published) {
+        btn.classList.add('is-locked');
+        btn.disabled = true;
+        btn.setAttribute('aria-disabled', 'true');
+        btn.removeAttribute('role');
+        const noteEl = document.createElement('span');
+        noteEl.className = 'k17-grade-btn__note';
+        noteEl.textContent = '準備中';
+        btn.appendChild(noteEl);
+      } else {
+        btn.addEventListener('click', function () {
+          state.grade = grade;
+          if (state.query) {
+            state.query = '';
+            searchInputEl.value = '';
+            searchClearEl.hidden = true;
+          }
+          renderCatalog();
+        });
+      }
       gradeTabsEl.appendChild(btn);
     }
   }
@@ -417,6 +650,9 @@
     for (let i = 0; i < tickBtns.length; i++) {
       tickBtns[i].classList.toggle('is-active', i === nearestIdx);
     }
+
+    // 歴史ジャンプ区間の通過中は上品な強調（点滅は禁止）
+    dialogEl.classList.toggle('is-jump-passing', isInHistoryJumpRange(p));
   }
 
   // 共通補足辞書から指定キーの補足オブジェクトを安全に取得
@@ -490,6 +726,33 @@
           listEl.appendChild(li);
         }
         sectionEl.appendChild(listEl);
+      }
+
+      if (sec.figure && typeof sec.figure.markup === 'string' && sec.figure.markup.trim()) {
+        const figureEl = document.createElement('figure');
+        figureEl.className = 'k17-note-figure';
+
+        const frameEl = document.createElement('div');
+        frameEl.className = 'k17-note-figure__frame';
+
+        const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svgEl.setAttribute('class', 'k17-note-figure__svg');
+        svgEl.setAttribute('viewBox', sec.figure.viewBox || '0 0 100 100');
+        svgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        svgEl.setAttribute('role', 'img');
+        svgEl.setAttribute('aria-label', sec.figure.label || '古文字の図');
+        svgEl.innerHTML = sec.figure.markup;
+        frameEl.appendChild(svgEl);
+        figureEl.appendChild(frameEl);
+
+        if (sec.figure.caption) {
+          const captionEl = document.createElement('figcaption');
+          captionEl.className = 'k17-note-figure__caption';
+          captionEl.textContent = sec.figure.caption;
+          figureEl.appendChild(captionEl);
+        }
+
+        sectionEl.appendChild(figureEl);
       }
 
       noteDialogBodyEl.appendChild(sectionEl);
@@ -727,16 +990,105 @@
     nextKanjiBtn.disabled = list.length <= 1 || state.currentIndex >= list.length - 1;
   }
 
+  // 歴史ジャンプ（案A: タイムライン連動型）: トラック上の区間マーカーを描画
+  // strong=true は朱の破線帯＋中央ピル、strong=false は控えめな小ドットのみ
+  function renderHistoryJumpFx(jump, plan) {
+    if (trackJumpFxEl) trackJumpFxEl.innerHTML = '';
+    if (!jump || !plan || !Array.isArray(plan.stops)) return;
+    if (!trackJumpFxEl) return;
+    const stops = plan.stops;
+    const from = stops[jump.from];
+    const to = stops[jump.to];
+    if (typeof from !== 'number' || typeof to !== 'number') return;
+    const leftPct = from * 100;
+    const widthPct = (to - from) * 100;
+    const centerPct = ((from + to) / 2) * 100;
+    if (jump.strong) {
+      const band = document.createElement('span');
+      band.className = 'k17-jump-band';
+      band.style.left = leftPct + '%';
+      band.style.width = widthPct + '%';
+      trackJumpFxEl.appendChild(band);
+      const pill = document.createElement('span');
+      pill.className = 'k17-jump-pill';
+      pill.style.left = centerPct + '%';
+      pill.textContent = (jump.symbol || '›') + ' ' + (jump.pill || jump.label || '');
+      trackJumpFxEl.appendChild(pill);
+    } else {
+      const dot = document.createElement('span');
+      dot.className = 'k17-jump-dot';
+      dot.style.left = centerPct + '%';
+      trackJumpFxEl.appendChild(dot);
+    }
+  }
+
+  // 歴史ジャンプ注記（解説枠の先頭に 1 行）を描画 / 非表示化
+  function renderHistoryJumpNote(jump) {
+    if (!dialogJumpNoteEl) return;
+    dialogJumpNoteEl.innerHTML = '';
+    dialogJumpNoteEl.classList.remove('k17-jump-note--strong', 'k17-jump-note--quiet');
+    if (!jump) {
+      dialogJumpNoteEl.hidden = true;
+      return;
+    }
+    dialogJumpNoteEl.hidden = false;
+    dialogJumpNoteEl.classList.add(jump.strong ? 'k17-jump-note--strong' : 'k17-jump-note--quiet');
+    const tag = document.createElement('span');
+    tag.className = 'k17-jump-note__tag';
+    if (jump.strong && jump.symbol) {
+      const sym = document.createElement('span');
+      sym.className = 'k17-jump-note__sym';
+      sym.textContent = jump.symbol;
+      tag.appendChild(sym);
+    }
+    tag.appendChild(document.createTextNode(jump.label || ''));
+    const txt = document.createElement('span');
+    txt.className = 'k17-jump-note__text';
+    txt.textContent = jump.body || '';
+    dialogJumpNoteEl.appendChild(tag);
+    dialogJumpNoteEl.appendChild(txt);
+  }
+
+  // 歴史ジャンプ演出をすべて片付ける（通常字・v1・モーダルを閉じたとき）
+  function clearHistoryJumpFx() {
+    if (trackJumpFxEl) trackJumpFxEl.innerHTML = '';
+    if (dialogJumpNoteEl) {
+      dialogJumpNoteEl.innerHTML = '';
+      dialogJumpNoteEl.hidden = true;
+      dialogJumpNoteEl.classList.remove('k17-jump-note--strong', 'k17-jump-note--quiet');
+    }
+    if (dialogEl) {
+      dialogEl.removeAttribute('data-jump-kind');
+      dialogEl.classList.remove('is-jump-passing');
+    }
+  }
+
+  // 再生位置 p がジャンプ区間（stops[from]..stops[to]）にあるかを判定
+  function isInHistoryJumpRange(p) {
+    const jump = state.historyJump;
+    const plan = state.v2Plan;
+    if (!jump || !plan || !Array.isArray(plan.stops)) return false;
+    const a = plan.stops[jump.from];
+    const b = plan.stops[jump.to];
+    if (typeof a !== 'number' || typeof b !== 'number') return false;
+    return p >= Math.min(a, b) - 1e-6 && p <= Math.max(a, b) + 1e-6;
+  }
+
   // v2（代表9字）ステージへ切り替え: v1 レイヤーは破壊せず隠すだけ
   function enterV2Stage(item, entry) {
     state.renderMode = 'v2';
     state.v2Entry = entry;
     state.v2Plan = V2.buildStagePlan(entry);
     state.stageCount = state.v2Plan.N || 3;
+    state.historyJump = (V2 && typeof V2.getHistoryJump === 'function') ? V2.getHistoryJump(item.char) : null;
     dialogEl.setAttribute('data-render-mode', 'v2');
+    dialogEl.setAttribute('data-jump-kind', state.historyJump ? state.historyJump.kind : '');
+    dialogEl.classList.remove('is-jump-passing');
     setV1LayersHidden(true);
     state.v2Renderer = V2.createStageRenderer(morphSvgEl, entry, item);
     buildStageTicks(item);
+    renderHistoryJumpFx(state.historyJump, state.v2Plan);
+    renderHistoryJumpNote(state.historyJump);
   }
 
   // 未移行字（v1）へフォールバック: v2 レイヤーを除去して 100x100 に戻す
@@ -745,8 +1097,10 @@
     state.v2Entry = null;
     state.v2Plan = null;
     state.v2Renderer = null;
+    state.historyJump = null;
     state.stageCount = MORPH.getStageCount ? MORPH.getStageCount(item) : 3;
     dialogEl.setAttribute('data-render-mode', 'v1');
+    clearHistoryJumpFx();
     if (V2 && typeof V2.clearStageLayers === 'function') V2.clearStageLayers(morphSvgEl);
     morphSvgEl.setAttribute('viewBox', '0 0 100 100');
     setV1LayersHidden(false);
@@ -779,13 +1133,16 @@
     modalEl.hidden = false;
     document.body.classList.add('is-modal-open');
 
+    // 自動再生の厳守: autoPlay 未指定時は prefers-reduced-motion でない限り必ず自動再生
+    // （どの経路で開いても p=1.0 から往復ピンポン再生が始まる）
+    const shouldAutoPlay = opts && opts.autoPlay !== undefined ? Boolean(opts.autoPlay) : !REDUCED_MOTION;
     const startP = typeof options.initialP === 'number' ? MORPH.clamp01(options.initialP) : 1.0;
     stopAnimation();
     state.elapsedMs = 0;
     state.lastDir = -1;
     drawFrame(startP);
 
-    if (options.autoPlay) {
+    if (shouldAutoPlay) {
       startAnimation(true);
     }
 
@@ -799,6 +1156,8 @@
     closeNoteDialog({ restoreFocus: false, resume: false });
     state.noteSuspended = false;
     stopAnimation();
+    clearHistoryJumpFx();
+    state.historyJump = null;
     modalEl.hidden = true;
     document.body.classList.remove('is-modal-open');
     state.currentItem = null;
@@ -1139,18 +1498,18 @@
     const kanjiParam = params.get('kanji');
     const pParamRaw = params.get('p');
 
-    if (DATA.grades.includes(gradeParam)) {
+    // 未公開学年は無視して公開済み学年（小 1）へフォールバック
+    state.grade = PUBLISHED_GRADES[0];
+    if (DATA.grades.includes(gradeParam) && isPublishedGrade(gradeParam)) {
       state.grade = gradeParam;
     }
 
     let targetItem = null;
     if (kanjiParam) {
       targetItem = DATA.items.find(function (it) { return it.char === kanjiParam; }) || null;
-      if (targetItem && !DATA.grades.includes(gradeParam)) {
-        state.grade = targetItem.grade;
-      } else if (targetItem && targetItem.grade !== state.grade) {
-        state.grade = targetItem.grade;
-      }
+      // 未公開字はモーダルを開かず、公開済み字のみ対象にする
+      if (targetItem && !isPublishedGrade(targetItem.grade)) targetItem = null;
+      if (targetItem) state.grade = targetItem.grade;
     }
 
     renderCatalog();
@@ -1171,5 +1530,6 @@
     }
   }
 
+  initInkTunePanel();
   applyInitialQuery();
 })();

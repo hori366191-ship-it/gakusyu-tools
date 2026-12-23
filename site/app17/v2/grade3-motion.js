@@ -670,36 +670,24 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var HATSU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 弓（弓） -->',
-    '  <path d="M 48 76 C 74 46 126 46 152 76" fill="none" stroke="#3a332c" stroke-width="14"/>',
-    '  <path d="M 48 76 C 74 46 126 46 152 76" fill="none" stroke="#9e6d43" stroke-width="8"/>',
-    '  <path d="M 48 76 C 40 80 36 88 38 96 M 152 76 C 160 80 164 88 162 96" fill="none" stroke="#3a332c" stroke-width="11"/>',
-    '  <path d="M 48 76 C 40 80 36 88 38 96 M 152 76 C 160 80 164 88 162 96" fill="none" stroke="#9e6d43" stroke-width="5.4"/>',
-    '  <path d="M 48 76 L 152 76" fill="none" stroke="#3a332c" stroke-width="4"/>',
-    '  <circle cx="48" cy="76" r="5.4" fill="#e8b84b" stroke="#3a332c" stroke-width="3.8"/>',
-    '  <circle cx="152" cy="76" r="5.4" fill="#e8b84b" stroke="#3a332c" stroke-width="3.8"/>',
-    '  <rect x="93" y="55" width="14" height="17" rx="5" fill="#e8b84b" stroke="#3a332c" stroke-width="4" transform="rotate(2 100 63)"/>',
-    '  <!-- 放つ矢（矢） -->',
-    '  <path d="M 100 94 L 100 32" fill="none" stroke="#3a332c" stroke-width="7.4"/>',
-    '  <path d="M 100 92 L 100 34" fill="none" stroke="#c9965f" stroke-width="3.6"/>',
-    '  <path d="M 100 16 L 89 38 L 100 32 L 111 38 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <path d="M 100 88 L 85 100 L 93 105 L 100 97 L 107 105 L 115 100 Z" fill="#e88c8c" stroke="#3a332c" stroke-width="4"/>',
-    '  <!-- ふんばる両足（癶） -->',
-    '  <path d="M 86 132 C 94 128 106 128 114 132 L 112 146 L 88 146 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 88 136 L 112 136" fill="none" stroke="#e8b84b" stroke-width="5.4"/>',
-    '  <path d="M 90 144 C 80 152 72 162 68 170" fill="none" stroke="#3a332c" stroke-width="17"/>',
-    '  <path d="M 90 144 C 80 152 72 162 68 170" fill="none" stroke="#2d5478" stroke-width="9"/>',
-    '  <path d="M 110 144 C 120 152 128 162 132 170" fill="none" stroke="#3a332c" stroke-width="17"/>',
-    '  <path d="M 110 144 C 120 152 128 162 132 170" fill="none" stroke="#2d5478" stroke-width="9"/>',
-    '  <ellipse cx="65" cy="174" rx="13" ry="7" fill="#5a4636" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <ellipse cx="135" cy="174" rx="13" ry="7" fill="#5a4636" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <ellipse cx="100" cy="180" rx="46" ry="3.2" fill="#e7c98f" stroke="#3a332c" stroke-width="3.4"/>',
-    '  <path d="M 42 146 L 28 140 M 44 158 L 30 158 M 158 146 L 172 140 M 156 158 L 170 158" fill="none" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <!-- 空を切る風 -->',
-    '  <path d="M 72 26 C 80 20 90 18 98 18 M 128 26 C 120 20 110 18 102 18" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
-    '  ' + sparkle(160, 48, 4.4),
-    '  ' + sparkle(38, 72, 4),
-    '  ' + sparkle(166, 102, 4),
+    '  <!-- 甲骨文の縦長「発」: 上へ放つ矢と、下でふんばる足が縦に連なる -->',
+    '  <!-- 上へ向かう矢じり -->',
+    '  <path d="M 103 29 L 114 53 L 103 47 L 92 53 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <path d="M 103 36 L 103 45" fill="none" stroke="#fae39e" stroke-width="2.8"/>',
+    '  <!-- 細くうねる矢の軸 -->',
+    '  <path d="M 103 47 C 96 64 112 82 109 98 C 104 114 108 134 100 152 C 96 160 98 167 99 172" fill="none" stroke="#3a332c" stroke-width="8"/>',
+    '  <path d="M 103 47 C 96 64 112 82 109 98 C 104 114 108 134 100 152 C 96 160 98 167 99 172" fill="none" stroke="#e8b84b" stroke-width="4"/>',
+    '  <!-- 左に添える弓のはし（短い縦のきざみ） -->',
+    '  <path d="M 85 60 C 83 72 87 84 84 96" fill="none" stroke="#3a332c" stroke-width="5.6"/>',
+    '  <path d="M 85 60 C 83 72 87 84 84 96" fill="none" stroke="#c9965f" stroke-width="2.6"/>',
+    '  <!-- 右にそる弓のふくらみ -->',
+    '  <path d="M 110 83 C 116 91 116 100 110 108" fill="none" stroke="#3a332c" stroke-width="5.4"/>',
+    '  <path d="M 110 83 C 116 91 116 100 110 108" fill="none" stroke="#c9965f" stroke-width="2.4"/>',
+    '  <!-- 下でふんばる小さな両足（癶のもと） -->',
+    '  <path d="M 96 164 C 91 166 89 170 88 175 C 93 178 99 177 102 172 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <path d="M 101 166 C 105 168 107 172 108 176 C 104 179 98 178 96 174 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <path d="M 100 158 L 93 168 M 100 158 L 105 169" fill="none" stroke="#3a332c" stroke-width="4"/>',
+    '  <path d="M 93 171 C 95 169 98 169 100 171 M 102 171 C 104 169 106 170 107 172" fill="none" stroke="#9fc3e0" stroke-width="2.4"/>',
     '</g>'
   ].join('');
 
@@ -803,15 +791,15 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 泳（氵＋永・部品合成） */
     {
-      char: '泳',
+      char: '泳', originFit: 1,
       mode: 'phono',
       components: [
         { glyph: '氵', label: 'みず（氵）' },
         { glyph: '永', label: 'エイ（音）' }
       ],
       illustrationParts: [
-        { part: '氵', box: { x: 18, y: 20, w: 62, h: 162 }, preserveAspectRatio: 'none' },
-        { part: '永', box: { x: 78, y: 12, w: 106, h: 176 }, preserveAspectRatio: 'none' }
+        { part: '氵', box: { x: 33.4, y: 17.4, w: 54.6, h: 168.4 }, preserveAspectRatio: 'none' },
+        { part: '永', box: { x: 86.2, y: 9.1, w: 93.4, h: 183 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 駅（馬＋尺） */
@@ -852,8 +840,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '辶', label: 'みち（辶）' },
         { glyph: '隹', label: 'シン（音）' }
       ],
-      illustrationSvg: SHIN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(-2.3403 -26.8208) scale(1.0062 1.1873)">' + SHIN_SVG + '</g>'},
     /* 速（辶＋束） */
     {
       char: '速',
@@ -862,8 +849,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '辶', label: 'みち（辶）' },
         { glyph: '束', label: 'ソク（音）' }
       ],
-      illustrationSvg: SOKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(27.119 11.9563) scale(0.78 0.8765)">' + SOKU_SVG + '</g>'},
     /* 待（彳＋寺・部品合成） */
     {
       char: '待',
@@ -905,8 +891,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '力', label: 'ちから（力）' },
         { glyph: '重', label: 'ドウ（音）' }
       ],
-      illustrationSvg: DOU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(-3.4957 -23.5122) scale(0.997 1.1764)">' + DOU_SVG + '</g>'},
     /* 配（酉＋己） */
     {
       char: '配',
@@ -935,8 +920,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '攵', label: 'てでうつ（攵）' },
         { glyph: '方', label: 'ホウ（音）' }
       ],
-      illustrationSvg: HOU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(8.0185 -10.2248) scale(0.8911 1.0515)">' + HOU_SVG + '</g>'},
     /* 遊（辶＋斿） */
     {
       char: '遊',
@@ -975,8 +959,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '大', label: '立つ人（大）' },
         { glyph: '凵', label: '立ち去る場所（凵）' }
       ],
-      illustrationSvg: KYO_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(19.8265 6.785) scale(0.7861 0.9276)">' + KYO_SVG + '</g>'},
     /* 乗（大＋木） */
     {
       char: '乗',
@@ -989,7 +972,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 送（辶＋八＋天・部品合成） */
     {
-      char: '送',
+      char: '送', originFit: 1,
       mode: 'ideograph',
       components: [
         { glyph: '辶', label: 'みち（辶）' },
@@ -997,9 +980,9 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '天', label: '差し出す人（天）' }
       ],
       illustrationParts: [
-        { part: '辶', box: { x: 4, y: 26, w: 190, h: 168 }, preserveAspectRatio: 'none' },
-        { part: '八', box: { x: 78, y: 10, w: 64, h: 44 }, preserveAspectRatio: 'none' },
-        { part: '天', box: { x: 56, y: 48, w: 102, h: 112 }, preserveAspectRatio: 'none' }
+        { part: '辶', box: { x: -50.7, y: 10.3, w: 280.4, h: 210.1 }, preserveAspectRatio: 'none' },
+        { part: '八', box: { x: 58.5, y: -9.7, w: 94.4, h: 55 }, preserveAspectRatio: 'none' },
+        { part: '天', box: { x: 26, y: 37.8, w: 150.5, h: 140.1 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 登（癶＋豆） */
@@ -1010,8 +993,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '癶', label: '両足（癶）' },
         { glyph: '豆', label: '高い台（豆）' }
       ],
-      illustrationSvg: TOU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(7.6657 -8.4595) scale(0.9047 1.0675)">' + TOU_SVG + '</g>'},
     /* 発（癶＋弓＋矢） */
     {
       char: '発',
@@ -1031,13 +1013,11 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '㫃', label: 'なびく旗（㫃）' },
         { glyph: '从', label: '隊を組む人々（从）' }
       ],
-      illustrationSvg: RYO_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(27.167 11.1039) scale(0.78 0.8864)">' + RYO_SVG + '</g>'},
     /* 向（屋根と窓） */
     {
       char: '向',
       mode: 'pictograph',
-      illustrationSvg: KOU_SVG
-    }
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(24.423 21.83) scale(0.78 0.78)">' + KOU_SVG + '</g>'}
   );
 })();

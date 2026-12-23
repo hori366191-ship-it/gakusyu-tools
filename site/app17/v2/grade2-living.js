@@ -626,32 +626,45 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   ].join('');
 
   /* =========================================================
-     友 — 上下に重ねた2本の手（甲骨文「友」の2つの手の形に一致）
+     友 — 同じ向きに並んで差し出す2本の手（甲骨文「友」の2つの手に一致）
      ========================================================= */
   var TOMO_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 左上からの腕（青い袖） -->',
-    '  <path d="M 26 34 C 44 24 64 30 78 44 L 60 68 C 50 56 38 50 24 48 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 36 36 C 48 32 60 38 68 48" fill="none" stroke="#9fc3e0" stroke-width="3.2"/>',
-    '  <!-- 左上の手のひら -->',
-    '  <path d="M 70 46 C 88 40 108 50 120 68 C 132 84 130 102 116 110 C 102 116 86 108 76 94 C 64 80 58 60 70 46 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="5"/>',
-    '  <!-- 右下からの腕（緑の袖） -->',
-    '  <path d="M 174 166 C 156 176 136 172 122 158 L 140 134 C 150 146 162 152 176 152 Z" fill="#68a365" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 164 162 C 152 166 140 162 132 152" fill="none" stroke="#b5dcb0" stroke-width="3.2"/>',
-    '  <!-- 右下の手のひら -->',
-    '  <path d="M 132 154 C 112 158 94 148 82 130 C 72 114 74 96 88 90 C 102 86 118 94 128 108 C 140 122 146 142 132 154 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="5"/>',
-    '  <!-- しっかり握り合う指 -->',
-    '  <path d="M 82 98 C 90 94 100 96 108 102 L 100 114 C 92 110 84 108 78 110 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <path d="M 94 84 C 104 82 114 86 122 94 L 114 108 C 106 102 98 98 90 96 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <path d="M 104 104 C 112 106 120 104 126 100 L 124 114 C 116 118 108 118 100 114 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <path d="M 88 120 C 96 124 106 124 114 120 L 112 132 C 104 136 94 134 86 130 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <!-- 手のしわ -->',
-    '  <path d="M 92 100 C 98 100 104 102 108 106 M 96 116 C 102 116 108 114 112 110" fill="none" stroke="#d6b692" stroke-width="3"/>',
-    '  <!-- 友情のきらめき -->',
-    '  ' + sparkle(100, 40, 6),
-    '  ' + sparkle(138, 54, 4),
-    '  ' + sparkle(58, 128, 4),
-    '  <path d="M 150 66 C 154 60 162 60 166 66 C 160 72 154 74 150 66 Z" fill="#e88c8c" stroke="#3a332c" stroke-width="3.4"/>',
+    '<!-- 左の手: うで（そで） -->',
+    '<path d="M 60 152 C 64 136 70 120 76 106" fill="none" stroke="#3a332c" stroke-width="15"/>',
+    '<path d="M 60 152 C 64 136 70 120 76 106" fill="none" stroke="#f0a24a" stroke-width="9"/>',
+    '<path d="M 61 146 C 64 137 68 127 72 118" fill="none" stroke="#f6c85f" stroke-width="3"/>',
+    '<path d="M 68 112 C 74 114 80 112 84 106" fill="none" stroke="#3a332c" stroke-width="5.4"/>',
+    '<!-- 左の手: 手のひら -->',
+    '<ellipse cx="79" cy="97" rx="15" ry="13.6" transform="rotate(-22 79 97)" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
+    '<!-- 左の手: 指（上へ・右上へ）と親指 -->',
+    '<path d="M 76 88 C 82 74 88 60 94 45" fill="none" stroke="#3a332c" stroke-width="12"/>',
+    '<path d="M 76 88 C 82 74 88 60 94 45" fill="none" stroke="#f4dec2" stroke-width="6.2"/>',
+    '<path d="M 86 96 C 93 90 102 80 112 68" fill="none" stroke="#3a332c" stroke-width="11.6"/>',
+    '<path d="M 86 96 C 93 90 102 80 112 68" fill="none" stroke="#f4dec2" stroke-width="6"/>',
+    '<path d="M 82 104 C 86 112 89 118 92 126" fill="none" stroke="#3a332c" stroke-width="11.6"/>',
+    '<path d="M 82 104 C 86 112 89 118 92 126" fill="none" stroke="#f4dec2" stroke-width="6"/>',
+    '<!-- 手のひらのしわ -->',
+    '<path d="M 72 100 C 78 102 84 100 88 96" fill="none" stroke="#d8b894" stroke-width="2.6"/>',
+    '<!-- 右の手（同じ向きで並ぶ） -->',
+    '<g transform="translate(48 7)">',
+    '<path d="M 60 152 C 64 136 70 120 76 106" fill="none" stroke="#3a332c" stroke-width="15"/>',
+    '<path d="M 60 152 C 64 136 70 120 76 106" fill="none" stroke="#4fa7a0" stroke-width="9"/>',
+    '<path d="M 61 146 C 64 137 68 127 72 118" fill="none" stroke="#9fd8d2" stroke-width="3"/>',
+    '<path d="M 68 112 C 74 114 80 112 84 106" fill="none" stroke="#3a332c" stroke-width="5.4"/>',
+    '<ellipse cx="79" cy="97" rx="15" ry="13.6" transform="rotate(-22 79 97)" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
+    '<path d="M 76 88 C 82 74 88 60 94 45" fill="none" stroke="#3a332c" stroke-width="12"/>',
+    '<path d="M 76 88 C 82 74 88 60 94 45" fill="none" stroke="#f0c9a2" stroke-width="6.2"/>',
+    '<path d="M 86 96 C 93 90 102 80 112 68" fill="none" stroke="#3a332c" stroke-width="11.6"/>',
+    '<path d="M 86 96 C 93 90 102 80 112 68" fill="none" stroke="#f0c9a2" stroke-width="6"/>',
+    '<path d="M 82 104 C 86 112 89 118 92 126" fill="none" stroke="#3a332c" stroke-width="11.6"/>',
+    '<path d="M 82 104 C 86 112 89 118 92 126" fill="none" stroke="#f0c9a2" stroke-width="6"/>',
+    '<path d="M 72 100 C 78 102 84 100 88 96" fill="none" stroke="#d8b894" stroke-width="2.6"/>',
+    '</g>',
+    '<!-- 二人のあいだのハート -->',
+    '<path d="M 100 128 C 96 123 93 121 95 117 C 97 114 100 116 100 119 C 100 116 103 114 105 117 C 107 121 104 123 100 128 Z" fill="#e36846" stroke="#3a332c" stroke-width="3"/>',
+    '<!-- きらめき -->',
+    '<path d="M 128 150 L 130 155 L 135 157 L 130 159 L 128 164 L 126 159 L 121 157 L 126 155 Z" fill="#fae39e"/>',
     '</g>'
   ].join('');
 
@@ -726,12 +739,50 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '</g>'
   ].join('');
 
+  /* =========================================================
+     何 — 1人で戈（ほこ）を肩にかついで立つ姿（甲骨文「何」に一致）
+     ========================================================= */
+  var NANI_SVG = [
+    '<g stroke-linecap="round" stroke-linejoin="round">',
+    '<!-- 戈（ほこ）: 長い柄 -->',
+    '<path d="M 62 80 L 135 45" fill="none" stroke="#3a332c" stroke-width="13"/>',
+    '<path d="M 62 80 L 135 45" fill="none" stroke="#c98f52" stroke-width="7"/>',
+    '<path d="M 66 77 L 130 46" fill="none" stroke="#ecc28c" stroke-width="2.6"/>',
+    '<!-- 戈の刃（ほこの刃） -->',
+    '<path d="M 131 24 C 134 19 141 20 140 30 C 139 44 140 58 137 70 C 135 77 129 76 129 68 C 131 56 130 40 131 24 Z" fill="#b9c7d1" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 134 32 C 135 43 134 54 133 64" fill="none" stroke="#e7eef3" stroke-width="3"/>',
+    '<!-- 刃の横の突起（とげ） -->',
+    '<path d="M 140 40 C 144 40 147 37 148 33 C 149 40 146 46 140 47 Z" fill="#b9c7d1" stroke="#3a332c" stroke-width="3.8"/>',
+    '<!-- 柄の赤いふさ -->',
+    '<path d="M 126 50 C 130 58 128 66 122 70 C 124 62 123 55 126 50 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.4"/>',
+    '<!-- 人: 体（縦長の衣） -->',
+    '<path d="M 92 56 C 88 80 84 110 82 140 C 81 154 80 166 80 175 L 108 175 C 110 152 113 122 116 92 C 117 78 114 64 108 56 Z" fill="#6f9ec9" stroke="#3a332c" stroke-width="4.8"/>',
+    '<path d="M 100 60 L 98 172" fill="none" stroke="#4d7ea8" stroke-width="2.8"/>',
+    '<!-- 帯 -->',
+    '<path d="M 84 100 C 94 104 104 104 114 100 L 114 112 C 104 116 94 116 84 112 Z" fill="#f6c85f" stroke="#3a332c" stroke-width="4.2"/>',
+    '<!-- 手（ほこの柄をにぎる） -->',
+    '<path d="M 94 66 C 86 70 78 74 70 78" fill="none" stroke="#3a332c" stroke-width="12"/>',
+    '<path d="M 94 66 C 86 70 78 74 70 78" fill="none" stroke="#6f9ec9" stroke-width="6.4"/>',
+    '<circle cx="68" cy="79" r="6.6" fill="#f4dec2" stroke="#3a332c" stroke-width="4.2"/>',
+    '<!-- 頭と顔（左向き） -->',
+    '<circle cx="104" cy="42" r="12.4" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
+    '<path d="M 92 40 C 92 30 100 26 108 28 C 115 30 118 38 116 46 C 112 38 102 36 92 40 Z" fill="#3a332c" stroke="#3a332c" stroke-width="3"/>',
+    '<circle cx="97" cy="45" r="2.4" fill="#3a332c"/>',
+    '<circle cx="106" cy="45" r="2.4" fill="#3a332c"/>',
+    '<path d="M 98 50 C 101 53 105 53 108 50" fill="none" stroke="#3a332c" stroke-width="2.6"/>',
+    '<!-- 足 -->',
+    '<path d="M 88 175 C 88 179 92 180 96 178" fill="none" stroke="#8a5a3a" stroke-width="5"/>',
+    '<path d="M 102 175 C 102 179 106 180 110 178" fill="none" stroke="#8a5a3a" stroke-width="5"/>',
+    '<!-- きらめき -->',
+    '<path d="M 118 88 L 120 93 L 125 95 L 120 97 L 118 102 L 116 97 L 111 95 L 116 93 Z" fill="#fae39e"/>',
+    '</g>'
+  ].join('');
+
   window.APP17_V2_ITEMS.push(
     {
       char: '羽',
       mode: 'pictograph',
-      illustrationSvg: HANE_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.1683 15.4347) scale(0.78 0.8418)">' + HANE_SVG + '</g>'},
     {
       char: '角',
       mode: 'pictograph',
@@ -740,8 +791,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '牛',
       mode: 'pictograph',
-      illustrationSvg: USHI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.02 13.6065) scale(0.78 0.871)">' + USHI_SVG + '</g>'},
     {
       char: '鳥',
       mode: 'pictograph',
@@ -750,8 +800,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '肉',
       mode: 'pictograph',
-      illustrationSvg: NIKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(16.462 10.03) scale(0.78 0.8988)">' + NIKU_SVG + '</g>'},
     {
       char: '毛',
       mode: 'pictograph',
@@ -759,15 +808,15 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 鳴（口＋鳥・部品古文字と同一 box 合成） */
     {
-      char: '鳴',
+      char: '鳴', originFit: 1,
       mode: 'ideograph',
       components: [
         { glyph: '口', label: 'くち' },
         { glyph: '鳥', label: 'なく鳥' }
       ],
       illustrationParts: [
-        { part: '口', box: { x: 8, y: 50, w: 72, h: 86 } },
-        { part: '鳥', box: { x: 80, y: 10, w: 112, h: 180 } }
+        { part: '口', box: { x: -14.7, y: 30.1, w: 95.3, h: 107.9 }, preserveAspectRatio: 'none' },
+        { part: '鳥', box: { x: 80.6, y: -20.1, w: 148.3, h: 225.9 }, preserveAspectRatio: 'none' }
       ]
     },
     {
@@ -814,8 +863,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '亼', label: '屋根のふた' },
         { glyph: '皀', label: '食べ物を盛った器（高坏）' }
       ],
-      illustrationSvg: SHOKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(16.2937 13.9724) scale(0.78 0.869)">' + SHOKU_SVG + '</g>'},
     {
       char: '里',
       mode: 'ideograph',
@@ -827,15 +875,15 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 野（里＋予・部品古文字と同一 box 合成） */
     {
-      char: '野',
+      char: '野', originFit: 1,
       mode: 'phono',
       components: [
         { glyph: '里', label: 'さと（田畑と集落）' },
         { glyph: '予', label: 'ヨ（音）' }
       ],
       illustrationParts: [
-        { part: '里', box: { x: 8, y: 20, w: 86, h: 160 } },
-        { part: '予', box: { x: 96, y: 18, w: 96, h: 164 } }
+        { part: '里', box: { x: -7.7, y: 6.8, w: 110.7, h: 186.6 }, preserveAspectRatio: 'none' },
+        { part: '予', box: { x: 105.5, y: 4.5, w: 123.5, h: 191.3 }, preserveAspectRatio: 'none' }
       ]
     },
     {
@@ -845,8 +893,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '口', label: '大きな口' },
         { glyph: '儿', label: '両足を広げた人' }
       ],
-      illustrationSvg: ANI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(17.6512 9.4066) scale(0.7813 0.9219)">' + ANI_SVG + '</g>'},
     {
       char: '弟',
       mode: 'pictograph',
@@ -864,13 +911,11 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '父',
       mode: 'pictograph',
-      illustrationSvg: CHICHI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(31.35 10.1722) scale(0.78 0.8892)">' + CHICHI_SVG + '</g>'},
     {
       char: '母',
       mode: 'pictograph',
-      illustrationSvg: HAHA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(29.8 10.2127) scale(0.78 0.8867)">' + HAHA_SVG + '</g>'},
     {
       char: '毎',
       mode: 'ideograph',
@@ -889,7 +934,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
       ],
       illustrationSvg: TOMO_SVG
     },
-    /* 何（亻＋可・左右配置のパーツ合成） */
+    /* 何（1人で戈を肩にかつぐ姿・1枚絵） */
     {
       char: '何',
       mode: 'phono',
@@ -897,20 +942,15 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '亻', label: 'ひと（人）' },
         { glyph: '可', label: 'カ（音）' }
       ],
-      illustrationParts: [
-        { part: '亻', box: { x: 34, y: 22, w: 74, h: 166 }, preserveAspectRatio: 'none' },
-        { part: '可', box: { x: 82, y: 10, w: 88, h: 180 }, preserveAspectRatio: 'none' }
-      ]
+      illustrationSvg: NANI_SVG
     },
     {
       char: '自',
       mode: 'pictograph',
-      illustrationSvg: JI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(19.1655 14.0809) scale(0.814 0.8591)">' + JI_SVG + '</g>'},
     {
       char: '馬',
       mode: 'pictograph',
-      illustrationSvg: UMA_SVG
-    }
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(24.107 15.6525) scale(0.78 0.8578)">' + UMA_SVG + '</g>'}
   );
 })();

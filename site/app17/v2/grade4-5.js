@@ -735,8 +735,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '臣',
       mode: 'pictograph',
-      illustrationSvg: OMI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.347 19.1964) scale(0.78 0.8791)">' + OMI_SVG + '</g>'},
     /* 信（会意: 亻＋言・部品合成） */
     {
       char: '信',
@@ -771,8 +770,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '目', label: 'め（目）' },
         { glyph: '少', label: 'セイ（音）' }
       ],
-      illustrationSvg: KAERIMIRU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(2.1098 -12.4381) scale(0.9686 1.143)">' + KAERIMIRU_SVG + '</g>'},
     /* 清（形声: 氵＋青・部品合成） */
     {
       char: '清',
@@ -861,8 +859,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '戈', label: 'ほこ（戈）' },
         { glyph: '単', label: 'セン（音）' }
       ],
-      illustrationSvg: TATAKAU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.9856 -5.7523) scale(0.8174 0.9646)">' + TATAKAU_SVG + '</g>'},
     /* 選（形声: 辶＋巽） */
     {
       char: '選',
@@ -891,26 +888,22 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '爪', label: '手（爪）' },
         { glyph: '又', label: '手（又）' }
       ],
-      illustrationSvg: ARASOU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(24.185 21.6885) scale(0.78 0.784)">' + ARASOU_SVG + '</g>'},
     /* 倉（象形） */
     {
       char: '倉',
       mode: 'pictograph',
-      illustrationSvg: KURA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.0414 7.7367) scale(0.7902 0.9324)">' + KURA_SVG + '</g>'},
     /* 巣（象形） */
     {
       char: '巣',
       mode: 'pictograph',
-      illustrationSvg: SU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(18.6489 2.9186) scale(0.8103 0.9561)">' + SU_SVG + '</g>'},
     /* 束（象形） */
     {
       char: '束',
       mode: 'pictograph',
-      illustrationSvg: TABANERU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.1181 5.7244) scale(0.7994 0.9433)">' + TABANERU_SVG + '</g>'},
     /* 側（形声: 亻＋則） */
     {
       char: '側',
@@ -929,8 +922,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '糸', label: 'いとへん（糸）' },
         { glyph: '売', label: 'ゾク（音）' }
       ],
-      illustrationSvg: TSUZUKU_SVG
-    }
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(11.9319 -0.0512) scale(0.8149 0.9616)">' + TSUZUKU_SVG + '</g>'}
   );
 
 })();

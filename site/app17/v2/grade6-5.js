@@ -884,8 +884,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '寸', label: 'て（寸）' },
         { glyph: '叀', label: 'セン（音）' }
       ],
-      illustrationSvg: SEN2_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(15.2108 -0.6489) scale(0.8405 0.9918)">' + SEN2_SVG + '</g>'},
     /* 泉（象形） */
     {
       char: '泉',
@@ -1002,8 +1001,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '扌', label: 'てへん（扌）' },
         { glyph: '喿', label: 'ソウ（音）' }
       ],
-      illustrationSvg: SOU6_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(19.29 -4.3786) scale(0.8544 1.0082)">' + SOU6_SVG + '</g>'},
     /* 蔵（形声: 艹＋臧） */
     {
       char: '蔵',

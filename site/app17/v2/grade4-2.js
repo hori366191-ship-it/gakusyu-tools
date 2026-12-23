@@ -764,8 +764,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '宀', label: '屋根（宀）' },
         { glyph: '㠯', label: '役所の部屋（㠯）' }
       ],
-      illustrationSvg: KAN_B_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(10.3071 -6.7012) scale(0.897 1.0584)">' + KAN_B_SVG + '</g>'},
     /* 管（形声: 竹＋官） */
     {
       char: '管',
@@ -794,8 +793,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '見', label: 'みる（見）' },
         { glyph: '雚', label: 'カン（音）' }
       ],
-      illustrationSvg: KAN_E_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.0585 6.1017) scale(0.78 0.9173)">' + KAN_E_SVG + '</g>'},
     /* 願（形声: 頁＋原） */
     {
       char: '願',
@@ -814,8 +812,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '山', label: 'やまへん（山）' },
         { glyph: '支', label: 'キ（音）' }
       ],
-      illustrationSvg: KI_A_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(17.4398 4.9447) scale(0.8268 0.9756)">' + KI_A_SVG + '</g>'},
     /* 希（会意: 爻＋巾） */
     {
       char: '希',
@@ -834,8 +831,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '禾', label: 'のぎへん（禾）' },
         { glyph: '子', label: 'こ（子）' }
       ],
-      illustrationSvg: KI_C_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(23.4464 4.8327) scale(0.7899 0.932)">' + KI_C_SVG + '</g>'},
     /* 旗（形声: 方＋其） */
     {
       char: '旗',
@@ -880,8 +876,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '求',
       mode: 'pictograph',
-      illustrationSvg: KYUU_A_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.697 8.1482) scale(0.78 0.9007)">' + KYUU_A_SVG + '</g>'},
     /* 泣（形声: 氵＋立） */
     {
       char: '泣',
@@ -890,8 +885,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '氵', label: 'さんずい（氵）' },
         { glyph: '立', label: 'キュウ（音）' }
       ],
-      illustrationSvg: KYUU_B_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.5394 3.8863) scale(0.78 0.8718)">' + KYUU_B_SVG + '</g>'},
     /* 給（形声: 糸＋合） */
     {
       char: '給',
@@ -910,8 +904,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '手', label: 'て（手）' },
         { glyph: '與', label: 'キョ（音）' }
       ],
-      illustrationSvg: KYO_A_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.01 13.5637) scale(0.78 0.8929)">' + KYO_A_SVG + '</g>'},
     /* 漁（形声: 氵＋魚） */
     {
       char: '漁',
@@ -940,8 +933,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '十', label: '十（十）' },
         { glyph: '劦', label: 'キョウ（音）' }
       ],
-      illustrationSvg: KYO_C_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(23.6775 5.9674) scale(0.78 0.9027)">' + KYO_C_SVG + '</g>'},
     /* 鏡（形声: 金＋竟） */
     {
       char: '鏡',
@@ -950,8 +942,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '金', label: 'かねへん（金）' },
         { glyph: '竟', label: 'キョウ（音）' }
       ],
-      illustrationSvg: KYO_D_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.232 8.967) scale(0.78 0.9059)">' + KYO_D_SVG + '</g>'},
     /* 競（会意: 立＋兄） */
     {
       char: '競',
@@ -970,8 +961,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '木', label: 'きへん（木）' },
         { glyph: '亟', label: 'キョク（音）' }
       ],
-      illustrationSvg: KYOKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.866 8.2928) scale(0.7851 0.9264)">' + KYOKU_SVG + '</g>'},
     /* 熊（形声: 能＋灬） */
     {
       char: '熊',
@@ -980,8 +970,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '能', label: 'くま（能）' },
         { glyph: '灬', label: 'ユウ（音）' }
       ],
-      illustrationSvg: YUU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(25.645 12.4338) scale(0.78 0.8579)">' + YUU_SVG + '</g>'},
     /* 訓（形声: 言＋川） */
     {
       char: '訓',

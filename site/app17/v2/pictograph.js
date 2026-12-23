@@ -159,7 +159,7 @@
     {
       char: '雨',
       mode: 'pictograph',
-      illustrationSvg: RAIN_SVG,
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(-0.221 -23.8648) scale(0.9607 1.1336)">' + RAIN_SVG + '</g>',
       ancientStrokes: [
         // [0] 上の天（左→右）: 雲の上の空の線 y≈18
         { role: 'main', w1: 3.6, d: 'M 13 17 Q 50 13 87 16' },
@@ -211,7 +211,7 @@
     {
       char: '足',
       mode: 'pictograph',
-      illustrationSvg: LEG_SVG,
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(15.755 13.0897) scale(0.78 0.8893)">' + LEG_SVG + '</g>',
       ancientStrokes: [
         // [0] ひざ左輪郭（上→下）
         { role: 'main', w1: 3.8, d: 'M 33 19 Q 31 29 34 40' },

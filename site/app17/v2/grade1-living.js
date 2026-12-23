@@ -238,34 +238,41 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   ].join('');
 
   /* =========================================================
-     虫 — 三角の頭のマムシがとぐろを巻く形（甲骨文「虫」の頭・S字の体・巻いた尾に一致）
+     虫 — 頭を上に向けた三角の頭のマムシ（えりを広げ、S字の体に巻いた尾）
      ========================================================= */
   var MUSHI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- とぐろを巻く体 -->',
-    '  <path d="M 108 70 C 92 96 86 126 100 150 C 112 172 136 180 152 164 C 162 154 158 138 146 136 C 136 135 130 144 136 154" fill="none" stroke="#3a332c" stroke-width="26"/>',
-    '  <path d="M 108 70 C 92 96 86 126 100 150 C 112 172 136 180 152 164 C 162 154 158 138 146 136 C 136 135 130 144 136 154" fill="none" stroke="#68a365" stroke-width="16.5"/>',
-    '  <!-- うろこ模様 -->',
-    '  <path d="M 93 98 L 106 102" fill="none" stroke="#3f7340" stroke-width="3.2"/>',
-    '  <path d="M 88 126 L 101 130" fill="none" stroke="#3f7340" stroke-width="3.2"/>',
-    '  <path d="M 98 150 L 109 144" fill="none" stroke="#3f7340" stroke-width="3.2"/>',
-    '  <path d="M 140 164 L 140 154" fill="none" stroke="#3f7340" stroke-width="3.2"/>',
-    '  <ellipse cx="110" cy="88" rx="5" ry="3" transform="rotate(35 110 88)" fill="#3f7340" opacity="0.75"/>',
-    '  <ellipse cx="116" cy="114" rx="5" ry="3" transform="rotate(60 116 114)" fill="#3f7340" opacity="0.75"/>',
-    '  <ellipse cx="128" cy="144" rx="5" ry="3" transform="rotate(30 128 144)" fill="#3f7340" opacity="0.75"/>',
-    '  <!-- 三角の頭 -->',
-    '  <path d="M 52 54 C 66 36 94 24 122 28 C 136 30 144 42 140 56 C 136 70 122 78 108 76 C 88 74 70 66 52 60 Z" fill="#68a365" stroke="#3a332c" stroke-width="5.2"/>',
-    '  <path d="M 86 30 L 88 17 L 99 30 Z" fill="#3f7340" stroke="#3a332c" stroke-width="4"/>',
-    '  <path d="M 112 26 L 120 15 L 127 28 Z" fill="#3f7340" stroke="#3a332c" stroke-width="4"/>',
-    '  <!-- 目と鼻孔 -->',
-    '  <circle cx="110" cy="47" r="6" fill="#fae39e" stroke="#3a332c" stroke-width="3.4"/>',
-    '  <ellipse cx="110" cy="47" rx="2" ry="5" fill="#3a332c"/>',
-    '  <circle cx="64" cy="50" r="2" fill="#3a332c"/>',
-    '  <!-- 二股の舌 -->',
-    '  <path d="M 52 54 C 42 50 36 46 30 40" fill="none" stroke="#3a332c" stroke-width="7"/>',
-    '  <path d="M 52 54 C 42 50 36 46 30 40" fill="none" stroke="#c45c5c" stroke-width="3.4"/>',
-    '  <path d="M 52 58 C 42 60 36 66 32 72" fill="none" stroke="#3a332c" stroke-width="7"/>',
-    '  <path d="M 52 58 C 42 60 36 66 32 72" fill="none" stroke="#c45c5c" stroke-width="3.4"/>',
+    '<!-- えりを広げたマムシの体（S字にうねる胴） -->',
+    '<path d="M 98 66 C 98 78 94 88 90 100 C 85 114 83 126 85 140 C 87 154 93 162 100 164 C 107 166 113 158 115 148 C 117 140 119 136 121 132" fill="none" stroke="#3a332c" stroke-width="23"/>',
+    '<path d="M 98 66 C 98 78 94 88 90 100 C 85 114 83 126 85 140 C 87 154 93 162 100 164 C 107 166 113 158 115 148 C 117 140 119 136 121 132" fill="none" stroke="#68a365" stroke-width="15"/>',
+    '<!-- 背中のまだら模様 -->',
+    '<path d="M 90 92 L 94 106 L 87 112 L 95 116 L 88 124" fill="none" stroke="#3f7340" stroke-width="3.6"/>',
+    '<path d="M 86 136 L 94 140 L 88 148 L 96 152" fill="none" stroke="#3f7340" stroke-width="3.6"/>',
+    '<ellipse cx="103" cy="158" rx="4.6" ry="3" transform="rotate(20 103 158)" fill="#3f7340" opacity="0.8"/>',
+    '<ellipse cx="97" cy="120" rx="4.4" ry="2.8" transform="rotate(70 97 120)" fill="#3f7340" opacity="0.8"/>',
+    '<!-- えり（左右に広げたフリル） -->',
+    '<path d="M 94 60 C 88 66 74 80 62 99 C 74 103 86 96 92 84 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.8"/>',
+    '<path d="M 100 60 C 112 68 126 78 138 91 C 126 97 112 88 102 76 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.8"/>',
+    '<path d="M 88 70 C 80 80 72 90 66 96 C 76 97 84 90 88 82 Z" fill="#9ccf8f"/>',
+    '<path d="M 104 68 C 114 74 124 82 132 89 C 124 90 114 84 104 76 Z" fill="#9ccf8f"/>',
+    '<circle cx="79" cy="88" r="2.2" fill="#3f7340"/>',
+    '<circle cx="117" cy="80" r="2.2" fill="#3f7340"/>',
+    '<!-- 上を向いた三角の頭 -->',
+    '<path d="M 86 24 C 93 30 102 38 106 46 C 109 53 104 59 97 59 C 90 59 82 53 80 46 C 78 39 82 30 86 24 Z" fill="#68a365" stroke="#3a332c" stroke-width="5"/>',
+    '<path d="M 86 29 C 90 33 95 38 98 43" fill="none" stroke="#9ccf8f" stroke-width="3"/>',
+    '<!-- 目と鼻先の表情 -->',
+    '<circle cx="89" cy="47" r="4.4" fill="#fae39e" stroke="#3a332c" stroke-width="2.8"/>',
+    '<circle cx="89" cy="47" r="1.8" fill="#3a332c"/>',
+    '<circle cx="101" cy="49" r="4.4" fill="#fae39e" stroke="#3a332c" stroke-width="2.8"/>',
+    '<circle cx="101" cy="49" r="1.8" fill="#3a332c"/>',
+    '<path d="M 92 54 C 94 57 97 57 99 55" fill="none" stroke="#3a332c" stroke-width="2.4"/>',
+    '<!-- ちょこんと出た二股の舌 -->',
+    '<path d="M 95 56 C 91 60 89 62 85 65" fill="none" stroke="#3a332c" stroke-width="4"/>',
+    '<path d="M 95 56 C 91 60 89 62 85 65" fill="none" stroke="#c45c5c" stroke-width="2"/>',
+    '<path d="M 94 57 C 93 62 92 65 90 69" fill="none" stroke="#3a332c" stroke-width="4"/>',
+    '<path d="M 94 57 C 93 62 92 65 90 69" fill="none" stroke="#c45c5c" stroke-width="2"/>',
+    '<!-- 尾先の飾り -->',
+    '<path d="M 119 138 C 122 134 125 130 127 125 C 128 132 125 138 120 141 Z" fill="#fae39e" stroke="#3a332c" stroke-width="3.4"/>',
     '</g>'
   ].join('');
 
@@ -473,18 +480,17 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '人',
       mode: 'pictograph',
-      illustrationSvg: HITO_SVG
-    },
+      illustrationSvg: '<g transform="translate(37.487 8.3227) scale(0.62 0.9184)">' + HITO_SVG + '</g>'},
     {
-      char: '男',
+      char: '男', originFit: 1,
       mode: 'ideograph',
       components: [
         { glyph: '田', label: 'た（田んぼ）' },
         { glyph: '力', label: 'ちから（すき）' }
       ],
       illustrationParts: [
-        { part: '田', box: { x: 18.1, y: 3.9, w: 109.8, h: 109.8 }, preserveAspectRatio: 'none' },
-        { part: '力', box: { x: 58.2, y: -4.8, w: 173.7, h: 206.7 }, preserveAspectRatio: 'none' }
+        { part: '田', box: { x: 31.5, y: 15.5, w: 85.6, h: 96.5 }, preserveAspectRatio: 'none' },
+        { part: '力', box: { x: 62.7, y: 7.8, w: 135.5, h: 181.7 }, preserveAspectRatio: 'none' }
       ]
     },
     {
@@ -542,6 +548,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
       mode: 'pictograph',
       illustrationSvg: RITSU_SVG
     },
+    /* 見（目＋人・上下配置） */
     {
       char: '見',
       mode: 'ideograph',
@@ -549,13 +556,16 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '目', label: 'め（大きな目）' },
         { glyph: '人', label: 'ひざまずく人' }
       ],
-      illustrationSvg: KEN_SVG
+      illustrationParts: [
+        { part: '目', box: { x: 56, y: -3.5, w: 88, h: 118 }, preserveAspectRatio: 'none' },
+        { part: '人', box: { x: 14, y: 75.5, w: 172, h: 114 }, preserveAspectRatio: 'none' }
+      ]
     },
     {
       char: '入',
       mode: 'pictograph',
-      illustrationSvg: IRU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.1787 22.7275) scale(0.8582 0.78)">' + IRU_SVG + '</g>'},
+    /* 出（止＋凵・上下配置） */
     {
       char: '出',
       mode: 'ideograph',
@@ -563,16 +573,23 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '凵', label: 'くぼみ' },
         { glyph: '止', label: 'あし（足）' }
       ],
-      illustrationSvg: DERU_SVG
+      illustrationParts: [
+        { part: '止', box: { x: 50, y: 6, w: 100, h: 130 }, preserveAspectRatio: 'none' },
+        { part: '凵', box: { x: 12, y: 80, w: 176, h: 110 }, preserveAspectRatio: 'none' }
+      ]
     },
+    /* 名（口＋夕・甲骨文の左右配置に一致） */
     {
       char: '名',
       mode: 'ideograph',
       components: [
-        { glyph: '夕', label: 'ゆうべの三日月' },
-        { glyph: '口', label: 'くち' }
+        { glyph: '口', label: 'くち' },
+        { glyph: '夕', label: 'ゆうべの三日月' }
       ],
-      illustrationSvg: NA_SVG
+      illustrationParts: [
+        { part: '口', box: { x: -6, y: 86, w: 96, h: 100 }, preserveAspectRatio: 'none' },
+        { part: '夕', box: { x: 75, y: 0, w: 122, h: 190 }, preserveAspectRatio: 'none' }
+      ]
     }
   );
 })();

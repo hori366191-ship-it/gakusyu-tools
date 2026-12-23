@@ -415,8 +415,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '尸', label: '人の体（尸）' },
         { glyph: '丶', label: '測るしるし（丶）' }
       ],
-      illustrationSvg: SHAKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.8911 7.6874) scale(0.7841 0.9252)">' + SHAKU_SVG + '</g>'},
     /* 若（会意: 艹＋右） */
     {
       char: '若',
@@ -465,8 +464,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '京', label: '高い所（京）' },
         { glyph: '人', label: '乗り移る人（人）' }
       ],
-      illustrationSvg: SHUU2_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(15.838 12.0747) scale(0.78 0.879)">' + SHUU2_SVG + '</g>'},
     /* 衆（会意: 日＋亻） */
     {
       char: '衆',

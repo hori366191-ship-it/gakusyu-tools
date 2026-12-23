@@ -172,25 +172,29 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var JI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 左の二（ふたつの息） -->',
-    '  <path d="M 24 56 C 40 42 64 42 78 54 C 66 62 46 64 32 60 C 26 59 22 58 24 56 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <path d="M 30 100 C 46 86 70 86 84 98 C 72 106 52 108 38 104 C 32 103 28 102 30 100 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <path d="M 38 56 C 48 50 58 50 66 52 M 44 100 C 54 94 64 94 72 96" fill="none" stroke="#fff6e8" stroke-width="3"/>',
-    '  <!-- 右の欠（あくびをする人） -->',
-    '  <path d="M 154 92 C 172 96 182 110 178 128" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 154 92 C 172 96 182 110 178 128" fill="none" stroke="#5fa8cc" stroke-width="7"/>',
-    '  <path d="M 116 82 C 134 76 154 80 166 96 C 178 116 180 150 170 180 L 124 180 C 124 152 118 120 116 82 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 138 96 C 148 110 154 136 152 166" fill="none" stroke="#bce2f2" stroke-width="3.8"/>',
-    '  <circle cx="134" cy="58" r="25" fill="#f8b195" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 109 52 C 112 32 142 26 158 40 C 162 46 160 54 152 56 C 144 50 134 50 126 56 C 120 60 112 60 109 52 Z" fill="#6b4527" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <path d="M 112 62 C 102 62 98 72 106 78 C 114 82 122 76 120 68 Z" fill="#c45c5c" stroke="#3a332c" stroke-width="3.4"/>',
-    '  <path d="M 108 74 C 112 72 116 72 118 76" fill="none" stroke="#f4a6b8" stroke-width="3.2"/>',
-    '  <path d="M 128 50 C 134 46 140 46 144 50" fill="none" stroke="#3a332c" stroke-width="3.4"/>',
-    '  <path d="M 122 102 C 108 106 98 116 92 128" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 122 102 C 108 106 98 116 92 128" fill="none" stroke="#5fa8cc" stroke-width="7"/>',
-    '  <circle cx="90" cy="132" r="8" fill="#f8b195" stroke="#3a332c" stroke-width="3.6"/>',
-    '  ' + sparkle(62, 146, 4.2),
-    '  ' + sparkle(178, 44, 4.2),
+    '  <!-- 甲骨文「欠」: 左を向いて口をあけ、ひざまずく人（左の二＝息はまだ無い） -->',
+    '  <!-- 床の線 -->',
+    '  <path d="M 62 180 C 84 177 120 177 140 180" fill="none" stroke="#3a332c" stroke-width="5"/>',
+    '  <path d="M 62 180 C 84 177 120 177 140 180" fill="none" stroke="#d4ab82" stroke-width="2.2"/>',
+    '  <!-- ひざまずいた脚（曲げたひざと足） -->',
+    '  <path d="M 106 126 C 92 130 80 140 78 150 C 78 160 90 166 104 170 C 114 172 124 174 130 176 C 134 170 130 164 122 163 C 112 161 102 157 98 151 C 106 148 116 144 124 138 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 88 148 C 96 146 106 144 114 140" fill="none" stroke="#9fc3e0" stroke-width="3.4"/>',
+    '  <ellipse cx="128" cy="175" rx="8" ry="5.5" fill="#e8b84b" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <!-- 上着（青い服）の背中とおなか -->',
+    '  <path d="M 108 66 C 122 70 130 84 126 100 C 122 114 112 122 102 132 L 90 122 C 99 112 104 102 103 88 C 102 78 104 70 108 66 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 118 80 C 122 90 120 102 114 112" fill="none" stroke="#bce2f2" stroke-width="3.6"/>',
+    '  <!-- 前にのばした腕 -->',
+    '  <path d="M 106 80 C 98 88 90 98 87 108 C 91 116 99 118 104 114 C 104 104 108 94 112 88 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <circle cx="90" cy="116" r="6.5" fill="#f8b195" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <!-- 頭（左向き・口を大きくあける） -->',
+    '  <ellipse cx="112" cy="43" rx="27" ry="24" fill="#f8b195" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 88 40 C 90 24 106 20 116 20 C 128 20 138 28 139 42 C 132 38 124 34 114 34 C 102 34 94 38 88 40 Z" fill="#6b4527" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <path d="M 94 47 C 98 42 104 42 108 46" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <circle cx="109" cy="57" r="4.2" fill="#f4a6b8"/>',
+    '  <!-- あいた口と、たらす息・よだれ -->',
+    '  <path d="M 96 54 C 88 52 82 56 82 62 C 86 68 96 66 100 60 Z" fill="#c45c5c" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <path d="M 90 62 C 90 66 92 68 95 67" fill="none" stroke="#f4a6b8" stroke-width="2.8"/>',
+    '  <path d="M 86 69 C 82 77 82 83 86 85 C 90 83 90 77 86 69 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="3.4"/>',
     '</g>'
   ].join('');
 
@@ -639,8 +643,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '穴', label: 'あな・どうくつ（穴）' },
         { glyph: '九', label: 'キュウ（音）' }
       ],
-      illustrationSvg: KYU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(16.3809 7.1489) scale(0.7887 0.9306)">' + KYU_SVG + '</g>'},
     /* 級（形声: 糸＋及） */
     {
       char: '級',
@@ -649,8 +652,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '糸', label: 'いとへん（糸）' },
         { glyph: '及', label: 'キュウ（音）' }
       ],
-      illustrationSvg: KYUU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(13.1011 0.2247) scale(0.8519 1.0052)">' + KYUU_SVG + '</g>'},
     /* 球（形声: 王＋求） */
     {
       char: '球',
@@ -669,8 +671,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '石', label: 'いしへん（石）' },
         { glyph: '开', label: 'ケン（音）' }
       ],
-      illustrationSvg: KEN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(15.3674 -3.7337) scale(0.8216 0.9695)">' + KEN_SVG + '</g>'},
     /* 詩（形声: 言＋寺） */
     {
       char: '詩',
@@ -765,8 +766,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '亻', label: 'にんべん（亻）' },
         { glyph: '咅', label: 'バイ（音）' }
       ],
-      illustrationSvg: BAI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(-11.9962 -6.0128) scale(0.8887 1.0486)">' + BAI_SVG + '</g>'},
     /* 秒（形声: 禾＋少・部品合成） */
     {
       char: '秒',
@@ -788,8 +788,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '口', label: 'たずねる口（口）' },
         { glyph: '門', label: 'モン（音）' }
       ],
-      illustrationSvg: MON_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(16.0341 -0.566) scale(0.8397 0.9908)">' + MON_SVG + '</g>'},
     /* 練（形声: 糸＋柬） */
     {
       char: '練',
@@ -828,8 +827,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '羽', label: 'ふたつのつばさ（羽）' },
         { glyph: '白', label: 'ひな鳥の白いからだ（白）' }
       ],
-      illustrationSvg: SHUU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(11.6954 1.9537) scale(0.8651 1.0208)">' + SHUU_SVG + '</g>'},
     /* 章（会意: 音＋十） */
     {
       char: '章',
@@ -868,19 +866,16 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '曲',
       mode: 'pictograph',
-      illustrationSvg: KYOKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.8956 4.3127) scale(0.8669 1.023)">' + KYOKU_SVG + '</g>'},
     /* 申（象形） */
     {
       char: '申',
       mode: 'pictograph',
-      illustrationSvg: SHIN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.6928 2.4764) scale(0.8299 0.9793)">' + SHIN_SVG + '</g>'},
     /* 丁（象形） */
     {
       char: '丁',
       mode: 'pictograph',
-      illustrationSvg: TEI_SVG
-    }
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(27.71 24.276) scale(0.78 0.78)">' + TEI_SVG + '</g>'}
   );
 })();

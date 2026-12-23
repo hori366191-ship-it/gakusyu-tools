@@ -192,20 +192,31 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var I_SVG_7 = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 廴: 長くのびる道 -->',
-    '  <path d="M 62 22 C 52 50 44 82 46 112 C 48 138 62 158 88 170 C 110 180 138 180 162 172" fill="none" stroke="#3a332c" stroke-width="18"/>',
-    '  <path d="M 62 22 C 52 50 44 82 46 112 C 48 138 62 158 88 170 C 110 180 138 180 162 172" fill="none" stroke="#d4ab82" stroke-width="10.5"/>',
-    '  <path d="M 62 22 C 52 50 44 82 46 112 C 48 138 62 158 88 170 C 110 180 138 180 162 172" fill="none" stroke="#fff6e8" stroke-width="2.8" stroke-dasharray="8 12"/>',
-    '  <!-- 正: 進む足あと -->',
-    '  <path d="M 128 20 C 126 58 124 96 126 126" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 128 20 C 126 58 124 96 126 126" fill="none" stroke="#9fc3e0" stroke-width="7"/>',
-    '  <path d="M 128 34 C 142 26 156 22 170 20" fill="none" stroke="#3a332c" stroke-width="12"/>',
-    '  <path d="M 128 34 C 142 26 156 22 170 20" fill="none" stroke="#9fc3e0" stroke-width="6.4"/>',
-    '  <path d="M 126 68 C 142 62 156 60 170 58" fill="none" stroke="#3a332c" stroke-width="12"/>',
-    '  <path d="M 126 68 C 142 62 156 60 170 58" fill="none" stroke="#9fc3e0" stroke-width="6.4"/>',
-    '  <path d="M 92 126 C 110 120 140 118 166 124 C 176 128 174 142 162 144 C 140 140 112 140 94 142 C 82 140 82 130 92 126 Z" fill="#9fc3e0" stroke="#3a332c" stroke-width="4.6"/>',
-    '  ' + sparkle(166, 104, 4.2),
-    '</g>'
+    '  <!-- 止: 踏み出す足あと -->',
+    '  <path d="M 63 29 C 58 32 53.28 45 54.2 56 C 54.9 63 57.5 68 60.5 67.6 C 63.8 64 67.3 53 67.4 44 C 67.5 36 65.8 31 63 29 Z" fill="#f4a6b8" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 61.5 38 C 58.5 42 56.5 50 57 57 C 57.6 61 59.5 63.5 61 63 C 63 60 65 52 65 45 C 65 41 63.5 38.5 61.5 38 Z" fill="#fad0d0"/>',
+    '  <circle cx="60.5" cy="36" r="2.2" fill="#fff6e8" stroke="#c45c5c" stroke-width="2"/>',
+    '  <circle cx="63" cy="40" r="2.2" fill="#fff6e8" stroke="#c45c5c" stroke-width="2"/>',
+    '  <circle cx="64.5" cy="44.5" r="2" fill="#fff6e8" stroke="#c45c5c" stroke-width="2"/>',
+    '  <!-- 廴: のびていく道すじ -->',
+    '  <path d="M 78 18.85 C 79 36 81 54 84 70" fill="none" stroke="#3a332c" stroke-width="14"/>',
+    '  <path d="M 78 18.85 C 79 36 81 54 84 70" fill="none" stroke="#f0c766" stroke-width="8"/>',
+    '  <path d="M 106 27 C 99 42 91 57 84 70" fill="none" stroke="#3a332c" stroke-width="14"/>',
+    '  <path d="M 106 27 C 99 42 91 57 84 70" fill="none" stroke="#f0c766" stroke-width="8"/>',
+    '  <path d="M 84 70 C 87 90 90 110 94 128 C 96 136 100 142 106 146" fill="none" stroke="#3a332c" stroke-width="15"/>',
+    '  <path d="M 84 70 C 87 90 90 110 94 128 C 96 136 100 142 106 146" fill="none" stroke="#f0c766" stroke-width="8.8"/>',
+    '  <path d="M 66.5 96 C 73 113 84 128 98 141 C 112 152 130 158.5 146.7 158.9" fill="none" stroke="#3a332c" stroke-width="16"/>',
+    '  <path d="M 66.5 96 C 73 113 84 128 98 141 C 112 152 130 158.5 146.7 158.9" fill="none" stroke="#f0c766" stroke-width="9.4"/>',
+    '  <path d="M 71 149 C 80 158 94 166 110 170 C 124 173 138 169 145 163" fill="none" stroke="#3a332c" stroke-width="15"/>',
+    '  <path d="M 71 149 C 80 158 94 166 110 170 C 124 173 138 169 145 163" fill="none" stroke="#f0c766" stroke-width="8.8"/>',
+    '  <path d="M 69 125 C 67 140 68 160 70.5 181.15" fill="none" stroke="#3a332c" stroke-width="14"/>',
+    '  <path d="M 69 125 C 67 140 68 160 70.5 181.15" fill="none" stroke="#f0c766" stroke-width="8"/>',
+    '  <!-- 道の中央線（白い破線） -->',
+    '  <path d="M 84 74 C 87 94 90 112 94 130 M 70 100 C 77 118 89 134 104 146 C 118 156 132 160 143 160 M 74 152 C 84 161 98 167 112 170 M 69 130 C 68 146 69 163 70.5 178" fill="none" stroke="#fff6e8" stroke-width="2.6" stroke-dasharray="6 8"/>',
+    '  <!-- 足あとのまわりの陽だまり -->',
+    '  ' + sparkle(120, 40, 3.6),
+    '  ' + sparkle(58, 92, 3.2),
+    '</g>',
   ].join('');
 
   /* =========================================================
@@ -526,24 +537,32 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var I_SVG_21 = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- がけ -->',
-    '  <path d="M 182 26 C 162 20 142 24 128 36 C 118 44 114 56 116 66 L 116 100 L 130 104 L 130 180 C 146 186 162 184 176 176 L 182 170 Z" fill="#8e9aa3" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 138 62 L 164 50 M 140 110 L 162 100 M 140 148 L 164 138" fill="none" stroke="#5d6870" stroke-width="3.4"/>',
-    '  <path d="M 110 100 C 132 96 160 96 180 100" fill="none" stroke="#3a332c" stroke-width="5"/>',
-    '  <!-- がけの上で身をかがめる人 -->',
-    '  <path d="M 108 100 C 108 86 106 76 98 70" fill="none" stroke="#3a332c" stroke-width="12"/>',
-    '  <path d="M 108 100 C 108 86 106 76 98 70" fill="none" stroke="#f4dec2" stroke-width="6.4"/>',
-    '  <path d="M 98 70 C 86 64 72 62 58 66" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 98 70 C 86 64 72 62 58 66" fill="none" stroke="#f4dec2" stroke-width="7"/>',
-    '  <circle cx="46" cy="70" r="14" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 40 60 C 46 50 60 48 68 56" fill="none" stroke="#3a332c" stroke-width="7"/>',
-    '  <path d="M 62 74 C 56 86 54 98 56 110" fill="none" stroke="#3a332c" stroke-width="11"/>',
-    '  <path d="M 62 74 C 56 86 54 98 56 110" fill="none" stroke="#f4dec2" stroke-width="5.8"/>',
-    '  <path d="M 98 72 C 104 82 108 92 108 100" fill="none" stroke="#3a332c" stroke-width="11"/>',
-    '  <path d="M 98 72 C 104 82 108 92 108 100" fill="none" stroke="#f4dec2" stroke-width="5.8"/>',
-    '  ' + sparkle(166, 70, 4.2),
-    '  ' + sparkle(34, 130, 4),
-    '</g>'
+    '  <!-- 厂: 反り返る崖 -->',
+    '  <path d="M 39.87 123 C 48 112 55 102 61 96.5 C 65 93.8 69 98 72 105 C 75 112 80 118 88 117.5 C 95 117 101 114.5 106 113.5" fill="none" stroke="#3a332c" stroke-width="15"/>',
+    '  <path d="M 39.87 123 C 48 112 55 102 61 96.5 C 65 93.8 69 98 72 105 C 75 112 80 118 88 117.5 C 95 117 101 114.5 106 113.5" fill="none" stroke="#8e9aa3" stroke-width="9"/>',
+    '  <path d="M 64 124 C 72 128 82 135 93 143 C 104 151 116 158 128 164 C 136 168 142 171.5 146.2 173.8" fill="none" stroke="#3a332c" stroke-width="16"/>',
+    '  <path d="M 64 124 C 72 128 82 135 93 143 C 104 151 116 158 128 164 C 136 168 142 171.5 146.2 173.8" fill="none" stroke="#8e9aa3" stroke-width="9.6"/>',
+    '  <path d="M 115 113 C 119 102 124 88 130 80.5 C 133 78 136 82 140 88 C 146 95 151 102 157.34 110" fill="none" stroke="#3a332c" stroke-width="15"/>',
+    '  <path d="M 115 113 C 119 102 124 88 130 80.5 C 133 78 136 82 140 88 C 146 95 151 102 157.34 110" fill="none" stroke="#8e9aa3" stroke-width="9"/>',
+    '  <path d="M 130 80.5 C 127 93 124 106 121.5 118 C 119.5 128 118 136 121 143 C 126 150 137 157 146 163 C 150 166 152 169 151 171" fill="none" stroke="#3a332c" stroke-width="15"/>',
+    '  <path d="M 130 80.5 C 127 93 124 106 121.5 118 C 119.5 128 118 136 121 143 C 126 150 137 157 146 163 C 150 166 152 169 151 171" fill="none" stroke="#8e9aa3" stroke-width="9"/>',
+    '  <!-- 崖の岩目 -->',
+    '  <path d="M 54 112 C 58 108 62 106 66 106 M 76 126 C 82 130 88 134 92 138 M 100 152 C 106 156 112 160 118 162 M 134 160 C 138 162 142 164 145 166" fill="none" stroke="#5d6870" stroke-width="3.2"/>',
+    '  <!-- 危: 崖の上からのぞきこむ人 -->',
+    '  <path d="M 99.5 25.74 C 96 36 88 50 85 64 C 82.5 77 83 91 87 102 C 89.5 109 95 113.5 101 114" fill="none" stroke="#3a332c" stroke-width="15"/>',
+    '  <path d="M 99.5 25.74 C 96 36 88 50 85 64 C 82.5 77 83 91 87 102 C 89.5 109 95 113.5 101 114" fill="none" stroke="#f0c766" stroke-width="9"/>',
+    '  <path d="M 99.5 25.74 C 106 32 117 43 126.5 55" fill="none" stroke="#3a332c" stroke-width="13"/>',
+    '  <path d="M 99.5 25.74 C 106 32 117 43 126.5 55" fill="none" stroke="#f0c766" stroke-width="7.4"/>',
+    '  <circle cx="99" cy="34.5" r="8.2" fill="#f9e3c8" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <path d="M 91.5 31 C 93 25 102 23.5 107 28 C 108.5 30 107 32 104 31.4 C 99 29.6 95 30.4 93.5 33.5 Z" fill="#5a4636" stroke="#3a332c" stroke-width="3.2"/>',
+    '  <circle cx="96" cy="35.5" r="1.9" fill="#3a332c"/>',
+    '  <circle cx="104" cy="35" r="1.9" fill="#3a332c"/>',
+    '  <ellipse cx="100" cy="40.6" rx="2.1" ry="2.6" fill="#3a332c"/>',
+    '  <path d="M 111 34 C 112 37 113 39 113 40.6 C 113 42 111.8 42.8 110.6 42.2 C 109.4 41.6 109.2 40 110 38.4 Z" fill="#9fc3e0" stroke="#3a332c" stroke-width="1.8"/>',
+    '  <circle cx="127" cy="56.5" r="4.2" fill="#f9e3c8" stroke="#3a332c" stroke-width="3.2"/>',
+    '  ' + sparkle(94, 150, 3.4),
+    '  ' + sparkle(70, 106, 3.0),
+    '</g>',
   ].join('');
 
   /* =========================================================
@@ -645,8 +664,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '田', label: '食べ物をためる胃袋（田）' },
         { glyph: '肉', label: '体の肉（肉）' }
       ],
-      illustrationSvg: I_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(13.6427 -0.2946) scale(0.8652 1.0209)">' + I_SVG + '</g>'},
     /* 異（会意: 田＋共） */
     {
       char: '異',
@@ -741,8 +759,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '厂', label: 'がけ（厂）' },
         { glyph: '火', label: '火（火）' }
       ],
-      illustrationSvg: I_SVG_11
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(17.7783 7.1824) scale(0.78 0.9173)">' + I_SVG_11 + '</g>'},
     /* 拡（形声: 扌＋広） */
     {
       char: '拡',
@@ -757,8 +774,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '革',
       mode: 'pictograph',
-      illustrationSvg: I_SVG_13
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(5.6019 0.4017) scale(0.8592 1.0139)">' + I_SVG_13 + '</g>'},
     /* 閣（形声: 門＋各） */
     {
       char: '閣',
@@ -793,8 +809,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '干',
       mode: 'pictograph',
-      illustrationSvg: I_SVG_17
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.3459 -2.7414) scale(0.8379 0.9887)">' + I_SVG_17 + '</g>'},
     /* 巻（形声: 己＋𠔉） */
     {
       char: '巻',

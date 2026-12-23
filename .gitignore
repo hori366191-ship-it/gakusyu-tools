@@ -37,3 +37,5 @@ __pycache__/
 
 # app17 KanjiVG SVG ダウンロードキャッシュ（scripts/app17/build-kvg-grades.cjs）
 scripts/app17/.cache/
+# app17 一時生成物（スプレッドシートの一時キャッシュ）
+scripts/app17/.tmp-sheets/

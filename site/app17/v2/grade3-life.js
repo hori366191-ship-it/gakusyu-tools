@@ -709,8 +709,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '阝', label: 'こざとへん（阝）' },
         { glyph: '完', label: 'イン（音）' }
       ],
-      illustrationSvg: IN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(18.3518 15.0744) scale(0.78 0.888)">' + IN_SVG + '</g>'},
     /* 荷（形声: 艹＋何） */
     {
       char: '荷',
@@ -719,8 +718,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '艹', label: 'くさかんむり（艹）' },
         { glyph: '何', label: 'カ（音）' }
       ],
-      illustrationSvg: KA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.015 11.8521) scale(0.78 0.8989)">' + KA_SVG + '</g>'},
     /* 階（形声: 阝＋皆） */
     {
       char: '階',
@@ -739,8 +737,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '飠', label: 'しょくへん（飠）' },
         { glyph: '官', label: 'カン（音）' }
       ],
-      illustrationSvg: KAN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.6138 19.8361) scale(0.78 0.8507)">' + KAN_SVG + '</g>'},
     /* 橋（形声: 木＋喬） */
     {
       char: '橋',
@@ -749,8 +746,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '木', label: 'きへん（木）' },
         { glyph: '喬', label: 'キョウ（音）' }
       ],
-      illustrationSvg: KYO_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.3138 7.1233) scale(0.8016 0.9459)">' + KYO_SVG + '</g>'},
     /* 港（形声: 氵＋巷） */
     {
       char: '港',
@@ -779,8 +775,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '巾', label: 'はばへん（巾）' },
         { glyph: '長', label: 'チョウ（音）' }
       ],
-      illustrationSvg: CHOU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(5.7893 -7.6534) scale(0.8805 1.039)">' + CHOU_SVG + '</g>'},
     /* 庭（形声: 广＋廷） */
     {
       char: '庭',
@@ -869,8 +864,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '宀', label: '屋根（宀）' },
         { glyph: '吕', label: '二つの部屋（吕）' }
       ],
-      illustrationSvg: KYUU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.995 22.1708) scale(0.78 0.8279)">' + KYUU_SVG + '</g>'},
     /* 具（会意: 貝＋八） */
     {
       char: '具',
@@ -879,8 +873,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '貝', label: '宝物の器（貝）' },
         { glyph: '八', label: '両手（八）' }
       ],
-      illustrationSvg: GU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.937 11.055) scale(0.78 0.894)">' + GU_SVG + '</g>'},
     /* 庫（会意: 广＋車） */
     {
       char: '庫',
@@ -910,8 +903,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '亻', label: '休む人（亻）' },
         { glyph: '百', label: 'むしろ（百）' }
       ],
-      illustrationSvg: SHUKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(8.214 5.5519) scale(0.9109 1.0748)">' + SHUKU_SVG + '</g>'},
     /* 所（会意: 戶＋斤） */
     {
       char: '所',
@@ -920,14 +912,12 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '戶', label: 'とびら（戶）' },
         { glyph: '斤', label: '斧（斤）' }
       ],
-      illustrationSvg: SHO_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(10.644 -10.1531) scale(0.8721 1.0291)">' + SHO_SVG + '</g>'},
     /* 皿（象形） */
     {
       char: '皿',
       mode: 'pictograph',
-      illustrationSvg: SARA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.005 4.4256) scale(0.78 0.9079)">' + SARA_SVG + '</g>'},
     /* 豆（象形） */
     {
       char: '豆',

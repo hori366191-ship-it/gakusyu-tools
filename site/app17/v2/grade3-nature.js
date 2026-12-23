@@ -118,22 +118,32 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var UERU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- まっすぐな支柱（直） -->',
-    '  <path d="M 142 40 C 142 34 156 34 156 40 L 152 178 C 152 185 142 185 142 178 Z" fill="#d4ab82" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 143 88 L 154 88 M 143 124 L 154 124 M 143 158 L 154 158" fill="none" stroke="#9e6d43" stroke-width="3.6"/>',
-    '  <!-- 土のもり -->',
-    '  <path d="M 20 182 C 42 154 68 142 98 142 C 128 142 152 156 170 182 Z" fill="#d4ab82" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 74 174 C 86 166 100 164 112 166" fill="none" stroke="#9e6d43" stroke-width="3.4"/>',
-    '  <!-- なえの木（木） -->',
-    '  <path d="M 86 146 C 90 124 92 102 90 84 L 102 84 C 102 102 106 124 110 146 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 92 90 C 72 78 48 74 28 80 C 40 102 66 112 92 104 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 86 92 C 68 86 52 83 38 84" fill="none" stroke="#3f7340" stroke-width="3.4"/>',
-    '  <path d="M 100 88 C 112 78 126 74 136 78 C 128 96 114 104 100 100 Z" fill="#8fbf6a" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 104 90 C 114 85 124 82 130 82" fill="none" stroke="#3f7340" stroke-width="3.2"/>',
-    '  <!-- 支柱に結んだひも -->',
-    '  <path d="M 102 128 C 116 122 132 122 144 128 M 104 140 C 118 134 132 134 144 140" fill="none" stroke="#e88c8c" stroke-width="4.6"/>',
-    '  <path d="M 142 130 C 154 126 164 130 170 138 C 160 142 150 140 144 136 Z" fill="#f4a6b8" stroke="#3a332c" stroke-width="3.4"/>',
-    '  ' + sparkle(52, 56, 4.6),
+    '  <!-- 甲骨文の部品「木」: 左に立つ、根をはった木 -->',
+    '  <path d="M 44 184 C 45 150 46 118 46 92 L 46 24 C 46 16 52 16 52 24 L 54 92 C 54 118 56 150 58 184 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 46 112 C 34 88 20 62 11 37 C 18 36 24 40 28 46 C 36 64 44 82 52 100 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 50 106 C 58 84 68 62 80 42 C 85 36 88 40 85 46 C 75 66 65 88 57 112 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 48 146 C 36 158 24 172 9.5 182 C 19 185 26 183 32 177 C 40 168 46 160 54 154 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 54 148 C 62 158 72 168 82 176 C 84 182 78 184 72 180 C 64 172 56 164 50 156 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 46 162 L 46 184 C 46 189 54 189 54 184 L 54 162 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 49 44 C 49 72 49 100 50 130" fill="none" stroke="#d4ab82" stroke-width="3.2"/>',
+    '  <ellipse cx="50" cy="126" rx="3.2" ry="6" fill="#6b4527" stroke="#3a332c" stroke-width="2.6"/>',
+    '  <path d="M 26 60 C 32 72 38 84 44 94 M 68 64 C 64 76 60 88 56 100" fill="none" stroke="#d4ab82" stroke-width="2.8"/>',
+    '  <!-- 木にそっと添えた小さな若葉 -->',
+    '  <path d="M 53 96 C 58 86 66 82 72 84 C 68 92 61 98 54 100 Z" fill="#8fbf6a" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <path d="M 44 86 C 37 78 29 76 24 79 C 29 86 36 91 43 92 Z" fill="#68a365" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <!-- 甲骨文の部品「直」: 右に立つ、まっすぐな柱と大きな目 -->',
+    '  <path d="M 143 98 L 144 20 C 144 9 157 9 157 20 L 156 100 Z" fill="#d4ab82" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 146 34 L 156 34 M 146 58 L 156 58 M 146 82 L 156 82" fill="none" stroke="#e8b84b" stroke-width="3.4"/>',
+    '  <circle cx="150.5" cy="13" r="4.2" fill="#e8b84b" stroke="#3a332c" stroke-width="3.2"/>',
+    '  <!-- まっすぐな柱をながめる大きな目 -->',
+    '  <path d="M 96 192 C 88 174 87 148 96 130 C 110 110 140 99 168 96 C 179 96 188 100 192 106 C 189 128 173 148 150 164 C 130 178 112 190 96 192 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <circle cx="139" cy="139" r="23" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <circle cx="139" cy="139" r="10" fill="#2d5478" stroke="#3a332c" stroke-width="3.4"/>',
+    '  <circle cx="132" cy="131" r="4.5" fill="#fff6e8" stroke="#3a332c" stroke-width="2.6"/>',
+    '  <circle cx="147" cy="148" r="2.6" fill="#bce2f2"/>',
+    '  <path d="M 108 149 C 112 154 116 158 121 162 M 102 168 C 106 173 110 178 114 183" fill="none" stroke="#bce2f2" stroke-width="3.4"/>',
+    '  <path d="M 168 112 C 172 116 176 119 180 121" fill="none" stroke="#fae39e" stroke-width="3.4"/>',
+    '  ' + sparkle(112, 118, 4.2),
     '</g>'
   ].join('');
 
@@ -470,8 +480,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '氵', label: 'さんずい（氵）' },
         { glyph: '昷', label: 'オン（音）' }
       ],
-      illustrationSvg: WARM_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(10.3782 -8.8874) scale(0.8788 1.037)">' + WARM_SVG + '</g>'},
     /* 銀（形声: 金＋艮） */
     {
       char: '銀',
@@ -570,19 +579,18 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '土', label: 'つちへん（土）' },
         { glyph: '反', label: 'ハン（音）' }
       ],
-      illustrationSvg: SAKA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(-12.3635 -60.5727) scale(1.1109 1.3109)">' + SAKA_SVG + '</g>'},
     /* 洋（形声: 氵＋羊・部品合成） */
     {
-      char: '洋',
+      char: '洋', originFit: 1,
       mode: 'phono',
       components: [
         { glyph: '氵', label: 'さんずい（氵）' },
         { glyph: '羊', label: 'ヨウ（音）' }
       ],
       illustrationParts: [
-        { part: '氵', box: { x: 6, y: 24, w: 62, h: 152 }, preserveAspectRatio: 'none' },
-        { part: '羊', box: { x: 72, y: 8, w: 118, h: 178 }, preserveAspectRatio: 'none' }
+        { part: '氵', box: { x: 24.7, y: 28.2, w: 53.2, h: 153.8 }, preserveAspectRatio: 'none' },
+        { part: '羊', box: { x: 81.3, y: 12, w: 101.2, h: 180.1 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 葉（形声: 艹＋枼） */
@@ -593,8 +601,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '艹', label: 'くさかんむり（艹）' },
         { glyph: '枼', label: 'ヨウ（音）' }
       ],
-      illustrationSvg: HA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(-14.0752 -7.2447) scale(0.9529 1.1245)">' + HA_SVG + '</g>'},
     /* 陽（形声: 阝＋昜） */
     {
       char: '陽',
@@ -603,8 +610,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '阝', label: 'こざとへん（阝）' },
         { glyph: '昜', label: 'ヨウ（音）' }
       ],
-      illustrationSvg: HI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.795 11.8275) scale(0.78 0.8995)">' + HI_SVG + '</g>'},
     /* 緑（形声: 糸＋录） */
     {
       char: '緑',
@@ -613,8 +619,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '糸', label: 'いとへん（糸）' },
         { glyph: '录', label: 'リョク（音）' }
       ],
-      illustrationSvg: MIDORI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(5.2388 -18.1231) scale(0.902 1.0644)">' + MIDORI_SVG + '</g>'},
     /* 流（形声: 氵＋㐬） */
     {
       char: '流',
@@ -623,8 +628,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '氵', label: 'さんずい（氵）' },
         { glyph: '㐬', label: 'リュウ（音）' }
       ],
-      illustrationSvg: NAGARE_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(-12.294 -10.7755) scale(0.9052 1.0682)">' + NAGARE_SVG + '</g>'},
     /* 岸（会意: 山＋厂） */
     {
       char: '岸',
@@ -633,8 +637,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '山', label: 'やま（山）' },
         { glyph: '厂', label: 'がけ（厂）' }
       ],
-      illustrationSvg: KISHI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.005 9.8266) scale(0.78 0.8996)">' + KISHI_SVG + '</g>'},
     /* 炭（会意: 山＋厂＋火・部品合成） */
     {
       char: '炭',
@@ -658,8 +661,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '鳥', label: 'とり（鳥）' },
         { glyph: '山', label: 'やま（山）' }
       ],
-      illustrationSvg: SHIMA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(11.3346 -16.7474) scale(0.8859 1.0454)">' + SHIMA_SVG + '</g>'},
     /* 畑（会意: 火＋田・部品合成） */
     {
       char: '畑',
@@ -687,13 +689,11 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '州',
       mode: 'pictograph',
-      illustrationSvg: SU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.5372 12.9343) scale(0.78 0.9054)">' + SU_SVG + '</g>'},
     /* 羊（象形） */
     {
       char: '羊',
       mode: 'pictograph',
-      illustrationSvg: HITSUJI_SVG
-    }
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.99 14.3847) scale(0.78 0.8761)">' + HITSUJI_SVG + '</g>'}
   );
 })();

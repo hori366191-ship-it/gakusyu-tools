@@ -16,6 +16,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { measureInkBox } = require('./svg-bbox.cjs');
 
 const DEFAULT_SRC = path.join(__dirname, 'ancient-svgs');
 const DEFAULT_SELECTED = path.join(DEFAULT_SRC, 'selected.json');
@@ -127,11 +128,71 @@ function roundExcessiveDecimals(s) {
   });
 }
 
+// 高明度（白〜オフホワイト）の塗り判定: R,G,B すべて >= 224（#e0e0e0 以上）
+function parseRgbColor(value) {
+  const v = String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!v) return null;
+  if (v === 'white') return [255, 255, 255];
+  let m = v.match(/^#([0-9a-f]{3})$/);
+  if (m) {
+    return [
+      parseInt(m[1][0] + m[1][0], 16),
+      parseInt(m[1][1] + m[1][1], 16),
+      parseInt(m[1][2] + m[1][2], 16)
+    ];
+  }
+  m = v.match(/^#([0-9a-f]{6})$/);
+  if (m) {
+    return [
+      parseInt(m[1].slice(0, 2), 16),
+      parseInt(m[1].slice(2, 4), 16),
+      parseInt(m[1].slice(4, 6), 16)
+    ];
+  }
+  m = v.match(/^rgb\(\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*([0-9]+(?:\.[0-9]+)?)\s*\)$/);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  return null;
+}
+
+function isWhiteFillAttrs(attrStr) {
+  const s = String(attrStr || '');
+  const fillMatch = s.match(/\bfill\s*=\s*"([^"]*)"/i) || s.match(/\bfill\s*=\s*'([^']*)'/i);
+  if (fillMatch) {
+    const rgb = parseRgbColor(fillMatch[1]);
+    if (rgb && rgb[0] >= 224 && rgb[1] >= 224 && rgb[2] >= 224) return true;
+  }
+  const styleMatch = s.match(/\bstyle\s*=\s*"([^"]*)"/i) || s.match(/\bstyle\s*=\s*'([^']*)'/i);
+  if (styleMatch) {
+    const fm = styleMatch[1].match(/(?:^|;)\s*fill\s*:\s*([^;]+)/i);
+    if (fm) {
+      const rgb = parseRgbColor(fm[1]);
+      if (rgb && rgb[0] >= 224 && rgb[1] >= 224 && rgb[2] >= 224) return true;
+    }
+  }
+  return false;
+}
+
+// 白背景・白透かし（高明度 fill の path/rect/polygon と空になった g）を除去する
+// ※ cleanAttrs で fill を currentColor に置換する前に実行すること（白が黒ベタに化けるのを防ぐ）
+function stripWhiteShapes(inner) {
+  let s = String(inner || '');
+  const elemRe = /<(path|rect|polygon)\b([^>]*?)(?:\/>|>\s*<\/\1>)/gi;
+  s = s.replace(elemRe, (m, tag, attrs) => (isWhiteFillAttrs(attrs) ? '' : m));
+  let prev;
+  do {
+    prev = s;
+    s = s.replace(/<g\b[^>]*>\s*<\/g>/gi, '');
+    s = s.replace(/<g\b[^>]*\/>/gi, '');
+  } while (s !== prev);
+  return s;
+}
+
 function normalize(raw) {
   const { viewBox, openEnd } = parseRoot(raw);
   const closeIdx = raw.lastIndexOf('</svg>');
   let inner = raw.slice(openEnd, closeIdx);
   inner = stripBlocks(inner);
+  inner = stripWhiteShapes(inner);
   inner = cleanAttrs(inner);
   inner = roundExcessiveDecimals(inner);
   inner = inner.replace(/\s+/g, ' ').trim();
@@ -149,7 +210,7 @@ function buildEntry(srcDir, item) {
   let entry;
   if (item && typeof item.file === 'string' && item.file) {
     const { viewBox, markup } = readGlyph(srcDir, item.file);
-    entry = { viewBox: viewBox, markup: markup };
+    entry = { viewBox: viewBox, markup: markup, inkBox: measureInkBox(markup, viewBox) };
   } else if (item && Array.isArray(item.parts) && item.parts.length > 0) {
     // 単体 SVG の一次資料が無い「部品古文字」エントリ（top-level composite）
     entry = { viewBox: typeof item.viewBox === 'string' && item.viewBox ? item.viewBox : '0 0 200 200' };
@@ -208,6 +269,18 @@ function generateFile(args) {
   for (const key of Object.keys(entries)) {
     lines.push('window.APP17_V2_ANCIENT_GLYPHS[' + JSON.stringify(key) + '] = ' + JSON.stringify(entries[key]) + ';');
   }
+  // inkBox は配列 [x, y, w, h] のまま、x/y/w/h の名前付きプロパティも付与（検品・監査の双方が参照できるように）
+  lines.push('(function () {');
+  lines.push('  var G = window.APP17_V2_ANCIENT_GLYPHS;');
+  lines.push('  function hydrate(g) {');
+  lines.push('    if (!g || typeof g !== "object") return;');
+  lines.push('    if (Array.isArray(g.inkBox) && g.inkBox.length === 4) {');
+  lines.push('      g.inkBox.x = g.inkBox[0]; g.inkBox.y = g.inkBox[1]; g.inkBox.w = g.inkBox[2]; g.inkBox.h = g.inkBox[3];');
+  lines.push('    }');
+  lines.push('    if (Array.isArray(g.eras)) { for (var i = 0; i < g.eras.length; i++) hydrate(g.eras[i]); }');
+  lines.push('  }');
+  lines.push('  for (var k in G) { if (Object.prototype.hasOwnProperty.call(G, k)) hydrate(G[k]); }');
+  lines.push('})();');
   lines.push('');
 
   fs.mkdirSync(path.dirname(args.out), { recursive: true });

@@ -79,13 +79,9 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   var ICHI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
     '  <!-- 一本の横木 -->',
-    '  ' + rod('M 26 105 C 58 97 140 93 174 100', 18),
-    '  <path d="M 38 108 C 50 105 60 104 70 103" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
-    '  <path d="M 130 99 C 142 98 152 98 162 99" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
-    '  <!-- 朱の数珠玉ひとつ -->',
-    '  ' + bead(100, 97, 12),
-    '  ' + sparkle(54, 76, 5),
-    '  ' + sparkle(148, 126, 4.2),
+    '  ' + rod('M 21 100 C 62 88 138 112 179 100', 13),
+    '  <path d="M 38 100 C 50 98 60 98 70 99" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
+    '  <path d="M 130 103 C 142 104 152 104 162 102" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
     '</g>'
   ].join('');
 
@@ -95,18 +91,13 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   var NI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
     '  <!-- 上の横木 -->',
-    '  ' + rod('M 32 70 C 64 64 132 58 166 57', 17),
-    '  <path d="M 44 72 C 54 70 62 69 72 68" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
-    '  <path d="M 124 62 C 136 61 144 60 154 60" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
+    '  ' + rod('M 20 73 C 58 67 140 62 180 60', 15),
+    '  <path d="M 34 72 C 46 70 56 69 66 68" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
+    '  <path d="M 130 66 C 142 64 152 63 162 62" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
     '  <!-- 下の横木 -->',
-    '  ' + rod('M 22 142 C 58 138 140 130 178 128', 17),
-    '  <path d="M 34 143 C 46 141 56 140 68 139" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
-    '  <path d="M 134 134 C 146 133 156 132 166 131" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
-    '  <!-- 朱の数珠玉ふたつ -->',
-    '  ' + bead(98, 62, 11.5),
-    '  ' + bead(99, 134, 11.5),
-    '  ' + sparkle(48, 104, 5),
-    '  ' + sparkle(154, 94, 4.2),
+    '  ' + rod('M 20 140 C 58 136 140 129 180 127', 15),
+    '  <path d="M 34 139 C 46 137 56 136 68 135" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
+    '  <path d="M 134 132 C 146 131 156 130 166 129" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
     '</g>'
   ].join('');
 
@@ -116,28 +107,22 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   var SAN_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
     '  <!-- 上の横木 -->',
-    '  ' + rod('M 34 54 C 66 48 136 40 166 39', 16),
-    '  <path d="M 46 52 C 58 50 68 49 78 48" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
+    '  ' + rod('M 34 52 C 66 46 136 40 166 39', 15),
+    '  <path d="M 46 50 C 58 48 68 47 78 46" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
     '  <path d="M 126 44 C 138 43 146 42 156 42" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
     '  <!-- 中の横木 -->',
-    '  ' + rod('M 26 108 C 60 104 140 94 174 92', 16),
+    '  ' + rod('M 26 108 C 60 104 140 94 174 92', 15),
     '  <path d="M 40 106 C 52 105 62 104 72 103" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
     '  <path d="M 132 98 C 144 97 152 96 162 95" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
     '  <!-- 下の横木 -->',
-    '  ' + rod('M 22 164 C 58 160 146 150 178 146', 16),
-    '  <path d="M 34 163 C 46 162 58 161 68 160" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
-    '  <path d="M 136 154 C 148 153 158 152 168 150" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
-    '  <!-- 朱の数珠玉みっつ -->',
-    '  ' + bead(100, 44, 10.5),
-    '  ' + bead(100, 98, 10.5),
-    '  ' + bead(100, 155, 10.5),
-    '  ' + sparkle(50, 78, 4.5),
-    '  ' + sparkle(150, 128, 4.5),
+    '  ' + rod('M 22 162 C 58 158 146 148 178 144', 15),
+    '  <path d="M 34 161 C 46 160 58 159 68 158" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
+    '  <path d="M 136 152 C 148 151 158 150 168 148" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
     '</g>'
   ].join('');
 
   /* =========================================================
-     四 — 四本の算木（甲骨文「四」の四横画に一致）＋朱の珠よっつ
+     四 — 四本の横木（もとの字「亖」の四横画に一致）
      ========================================================= */
   var SHI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
@@ -157,28 +142,21 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '  <path d="M 140 127 C 148 127 154 127 160 128" fill="none" stroke="#9e6d43" stroke-width="2.4"/>',
     '  <path d="M 42 167 C 50 166 58 166 66 166" fill="none" stroke="#9e6d43" stroke-width="2.4"/>',
     '  <path d="M 134 165 C 142 165 148 165 154 166" fill="none" stroke="#9e6d43" stroke-width="2.4"/>',
-    '  <!-- 朱の数珠玉よっつ -->',
-    '  ' + bead(98, 46, 9.5),
-    '  ' + bead(98, 86, 9.5),
-    '  ' + bead(98, 126, 9.5),
-    '  ' + bead(98, 164, 9.5),
-    '  ' + sparkle(42, 104, 4.2),
-    '  ' + sparkle(158, 146, 4.2),
     '</g>'
   ].join('');
 
   /* =========================================================
-     五 — 上下の横木と交差する二本の算木（甲骨文「五」の骨格に一致）＋朱の珠いつつ
+     五 — 上下の横木と交差する二本の算木（甲骨文「五」の骨格に一致）
      ========================================================= */
   var GO_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
     '  <!-- 上の横木 -->',
-    '  ' + rod('M 44 38 C 72 32 128 30 158 34', 16),
+    '  ' + rod('M 48 35 C 74 27 126 25 152 30', 15),
     '  <!-- 下の横木 -->',
-    '  ' + rod('M 42 156 C 72 152 130 150 160 154', 16),
+    '  ' + rod('M 48 165 C 74 173 126 175 152 170', 15),
     '  <!-- 交差する二本の算木（X） -->',
-    '  ' + rodDark('M 64 42 C 88 78 118 120 142 154', 13),
-    '  ' + rodDark('M 142 42 C 118 78 88 120 64 154', 13),
+    '  ' + rodDark('M 62 34 C 86 72 118 122 141 166', 13),
+    '  ' + rodDark('M 138 34 C 114 72 82 122 59 166', 13),
     '  <!-- 交差を留める金の紐 -->',
     '  <rect x="89" y="89" width="28" height="20" rx="9" fill="#e8b84b" stroke="#3a332c" stroke-width="4"/>',
     '  <path d="M 95 95 C 100 98 106 98 111 95" fill="none" stroke="#fae39e" stroke-width="3"/>',
@@ -186,15 +164,6 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '  <path d="M 103 109 C 106 117 110 121 116 125" fill="none" stroke="#3a332c" stroke-width="5"/>',
     '  <path d="M 103 109 C 100 117 96 121 90 125" fill="none" stroke="#e8b84b" stroke-width="2.6"/>',
     '  <path d="M 103 109 C 106 117 110 121 116 125" fill="none" stroke="#e8b84b" stroke-width="2.6"/>',
-    '  <!-- 五つの朱の珠（下の横木から吊る） -->',
-    '  <path d="M 54 166 L 54 170 M 78 164 L 78 170 M 102 163 L 102 170 M 126 164 L 126 170 M 150 165 L 150 170" fill="none" stroke="#b58524" stroke-width="3"/>',
-    '  ' + bead(54, 176, 7.2),
-    '  ' + bead(78, 176, 7.2),
-    '  ' + bead(102, 176, 7.2),
-    '  ' + bead(126, 176, 7.2),
-    '  ' + bead(150, 176, 7.2),
-    '  ' + sparkle(34, 66, 4.2),
-    '  ' + sparkle(168, 78, 4.2),
     '</g>'
   ].join('');
 
@@ -232,7 +201,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   ].join('');
 
   /* =========================================================
-     七 — 縦木と横木の交差（甲骨文「七」の十字形に一致）＋朱の珠ななつ
+     七 — 縦木と横木の交差（甲骨文「七」の切断の印・十字形に一致）
      ========================================================= */
   var SHICHI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
@@ -247,23 +216,13 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '  <!-- 交差を留める金の紐 -->',
     '  <rect x="88" y="91" width="30" height="20" rx="9" fill="#e8b84b" stroke="#3a332c" stroke-width="4"/>',
     '  <path d="M 94 97 C 100 100 106 100 112 97" fill="none" stroke="#fae39e" stroke-width="3"/>',
-    '  <!-- 吊るした六つの朱の珠 -->',
-    '  <path d="M 42 112 L 42 121 M 63 112 L 63 121 M 84 112 L 84 121 M 124 112 L 124 121 M 145 112 L 145 121 M 166 112 L 166 121" fill="none" stroke="#b58524" stroke-width="3"/>',
-    '  ' + bead(42, 129, 7.5),
-    '  ' + bead(63, 129, 7.5),
-    '  ' + bead(84, 129, 7.5),
-    '  ' + bead(124, 129, 7.5),
-    '  ' + bead(145, 129, 7.5),
-    '  ' + bead(166, 129, 7.5),
-    '  <!-- 縦木に通した七つめの朱の珠 -->',
-    '  ' + bead(104, 141, 8),
     '  ' + sparkle(64, 56, 4.2),
     '  ' + sparkle(142, 152, 4.2),
     '</g>'
   ].join('');
 
   /* =========================================================
-     八 — 左右に分かれ開く二本の木（甲骨文「八」の二画に一致）＋朱の珠やっつ
+     八 — 左右に分かれ開く二本の線（甲骨文「八」の二画に一致）
      ========================================================= */
   var HACHI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
@@ -276,65 +235,54 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '  <path d="M 133 66 C 132 76 132 86 134 96" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
     '  <path d="M 60 140 C 58 148 56 154 54 160" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
     '  <path d="M 140 140 C 142 148 144 154 146 160" fill="none" stroke="#9e6d43" stroke-width="2.5"/>',
-    '  <!-- 朱の数珠玉やっつ（左右に四つずつ） -->',
-    '  ' + bead(69, 52, 6.2),
-    '  ' + bead(72, 84, 6.2),
-    '  ' + bead(67, 116, 6.2),
-    '  ' + bead(57, 148, 6.2),
-    '  ' + bead(131, 52, 6.2),
-    '  ' + bead(127, 84, 6.2),
-    '  ' + bead(131, 116, 6.2),
-    '  ' + bead(141, 148, 6.2),
-    '  ' + sparkle(100, 92, 4.5),
-    '  ' + sparkle(100, 124, 4),
     '</g>'
   ].join('');
 
   /* =========================================================
-     九 — 縦木に掛かる曲がった鉤の木（甲骨文「九」の骨格に一致）
+     九 — ひじを曲げた腕と手（甲骨文「九」の骨格に一致）
      ========================================================= */
   var KYU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 縦木 -->',
-    '  ' + rodDark('M 68 28 C 65 70 65 124 67 164', 14),
-    '  <path d="M 66 46 C 65 56 65 66 65 76" fill="none" stroke="#d4ab82" stroke-width="2.4"/>',
-    '  <path d="M 66 132 C 66 142 67 150 67 156" fill="none" stroke="#d4ab82" stroke-width="2.4"/>',
-    '  <!-- 曲がった鉤の木 -->',
-    '  ' + rod('M 30 112 C 56 96 84 74 100 66 C 118 58 128 80 126 104 C 124 128 114 146 119 162 C 125 178 144 172 150 150 C 155 132 151 108 142 88', 14),
-    '  <!-- 鉤に通した九つの朱の珠 -->',
-    '  ' + bead(55, 100, 5.8),
-    '  ' + bead(79, 83, 5.8),
-    '  ' + bead(102, 68, 5.8),
-    '  ' + bead(125, 87, 5.8),
-    '  ' + bead(127, 111, 5.8),
-    '  ' + bead(120, 138, 5.8),
-    '  ' + bead(127, 162, 5.8),
-    '  ' + bead(147, 154, 5.8),
-    '  ' + bead(149, 126, 5.8),
-    '  ' + sparkle(44, 64, 4.2),
-    '  ' + sparkle(172, 168, 4.2),
+    '  <!-- ひじを曲げた腕と手（甲骨文「九」の骨格に一致） -->',
+    '  <!-- 上腕（肩からひじへ） -->',
+    '  <path d="M 140 38 C 120 60 98 88 76 124" fill="none" stroke="#3a332c" stroke-width="34"/>',
+    '  <path d="M 140 38 C 120 60 98 88 76 124" fill="none" stroke="#f4dec2" stroke-width="23"/>',
+    '  <path d="M 134 46 C 116 66 98 90 82 118" fill="none" stroke="#fff6e8" stroke-width="5.5" opacity="0.9"/>',
+    '  <!-- 前腕（ひじから手首へ） -->',
+    '  <path d="M 76 124 C 94 152 128 156 146 130 C 152 120 154 108 152 96" fill="none" stroke="#3a332c" stroke-width="34"/>',
+    '  <path d="M 76 124 C 94 152 128 156 146 130 C 152 120 154 108 152 96" fill="none" stroke="#f4dec2" stroke-width="23"/>',
+    '  <path d="M 88 138 C 106 148 128 146 140 130" fill="none" stroke="#d6b692" stroke-width="4"/>',
+    '  <!-- ひじのしわ -->',
+    '  <path d="M 86 118 C 98 122 108 118 114 108" fill="none" stroke="#d6b692" stroke-width="3.4"/>',
+    '  <!-- 手のひら -->',
+    '  <circle cx="152" cy="86" r="18" fill="#f4dec2" stroke="#3a332c" stroke-width="5"/>',
+    '  <!-- 五本の指 -->',
+    '  <path d="M 141 76 C 134 64 128 54 124 44" fill="none" stroke="#3a332c" stroke-width="17"/>',
+    '  <path d="M 141 76 C 134 64 128 54 124 44" fill="none" stroke="#f4dec2" stroke-width="9"/>',
+    '  <path d="M 149 72 C 146 58 145 48 146 36" fill="none" stroke="#3a332c" stroke-width="17"/>',
+    '  <path d="M 149 72 C 146 58 145 48 146 36" fill="none" stroke="#f4dec2" stroke-width="9"/>',
+    '  <path d="M 158 74 C 162 62 168 52 176 44" fill="none" stroke="#3a332c" stroke-width="17"/>',
+    '  <path d="M 158 74 C 162 62 168 52 176 44" fill="none" stroke="#f4dec2" stroke-width="9"/>',
+    '  <path d="M 165 84 C 174 80 182 78 188 78" fill="none" stroke="#3a332c" stroke-width="16"/>',
+    '  <path d="M 165 84 C 174 80 182 78 188 78" fill="none" stroke="#f4dec2" stroke-width="8.5"/>',
+    '  <path d="M 139 94 C 130 96 120 100 112 106" fill="none" stroke="#3a332c" stroke-width="16"/>',
+    '  <path d="M 139 94 C 130 96 120 100 112 106" fill="none" stroke="#f4dec2" stroke-width="8.5"/>',
+    '  <!-- ひじの丸みハイライト -->',
+    '  <path d="M 68 120 C 74 126 80 130 88 132" fill="none" stroke="#fff6e8" stroke-width="4"/>',
+    '  ' + sparkle(48, 62, 4.2),
+    '  ' + sparkle(174, 150, 4.2),
     '</g>'
   ].join('');
 
   /* =========================================================
-     十 — 縦木に中央の目印（甲骨文「十」の縦棒＋中央の印に一致）
+     十 — 縦の棒1本（甲骨文「十」の縦画「｜」に一致）
      ========================================================= */
   var JU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 縦木 -->',
-    '  ' + rod('M 100 26 C 98 72 98 128 100 170', 16),
-    '  <path d="M 99 44 C 98 54 98 64 98 74" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
-    '  <path d="M 98 134 C 98 144 99 152 100 160" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
-    '  <!-- 中央の朱の珠と金の紐 -->',
-    '  <rect x="84" y="91" width="32" height="20" rx="9" fill="#e8b84b" stroke="#3a332c" stroke-width="4"/>',
-    '  <path d="M 90 97 C 96 100 104 100 110 97" fill="none" stroke="#fae39e" stroke-width="3"/>',
-    '  <path d="M 100 111 C 98 119 94 123 88 127" fill="none" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 100 111 C 102 119 106 123 112 127" fill="none" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 100 111 C 98 119 94 123 88 127" fill="none" stroke="#e8b84b" stroke-width="2.6"/>',
-    '  <path d="M 100 111 C 102 119 106 123 112 127" fill="none" stroke="#e8b84b" stroke-width="2.6"/>',
-    '  ' + bead(100, 101, 8.5),
-    '  ' + sparkle(70, 56, 4.5),
-    '  ' + sparkle(134, 140, 4.5),
+    '  <!-- 縦の棒1本（10のまとまりを表す） -->',
+    '  ' + rod('M 100 25 C 88 70 112 130 100 175', 11),
+    '  <path d="M 97 48 C 96 60 97 72 97 84" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
+    '  <path d="M 101 126 C 102 136 102 146 101 154" fill="none" stroke="#9e6d43" stroke-width="2.6"/>',
     '</g>'
   ].join('');
 
@@ -393,28 +341,30 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   ].join('');
 
   /* =========================================================
-     円（圓） — 小篆「圓」の外枠・口・貝を刻んだ丸い銭貨
+     円（圓） — 小篆「圓」の丸い囲み（囗）と丸い器（員）
      ========================================================= */
   var EN_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 銭貨の外枠（小篆「圓」の囗） -->',
-    '  <rect x="54" y="22" width="92" height="156" rx="28" fill="#e8b84b" stroke="#3a332c" stroke-width="5.5"/>',
-    '  <rect x="61" y="29" width="78" height="142" rx="22" fill="none" stroke="#fae39e" stroke-width="4"/>',
-    '  <path d="M 68 46 C 63 54 61 64 61 76" fill="none" stroke="#fff6e8" stroke-width="4.5"/>',
-    '  <!-- 上の口（小篆「員」の口） -->',
-    '  <ellipse cx="100" cy="51" rx="28" ry="14" fill="#fae39e" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <ellipse cx="100" cy="51" rx="14" ry="6.5" fill="#b58524" stroke="#3a332c" stroke-width="3.4"/>',
-    '  <!-- 下の貝 -->',
-    '  <rect x="68" y="77" width="64" height="72" rx="24" fill="#fae39e" stroke="#3a332c" stroke-width="4.5"/>',
-    '  <rect x="79" y="95" width="42" height="11" rx="5.5" fill="#b58524" stroke="#3a332c" stroke-width="3.2"/>',
-    '  <rect x="79" y="115" width="42" height="11" rx="5.5" fill="#b58524" stroke="#3a332c" stroke-width="3.2"/>',
-    '  <path d="M 80 88 C 86 85 94 84 102 84" fill="none" stroke="#fff6e8" stroke-width="3.4"/>',
-    '  <!-- 貝の足（下の小環） -->',
-    '  <ellipse cx="100" cy="159" rx="14" ry="11" fill="#fae39e" stroke="#3a332c" stroke-width="4"/>',
-    '  <ellipse cx="100" cy="159" rx="6" ry="4.5" fill="#b58524" stroke="#3a332c" stroke-width="3"/>',
+    '  <!-- 丸い囲み（囗） -->',
+    '  <circle cx="100" cy="100" r="82" fill="#fae39e" stroke="#3a332c" stroke-width="5.5"/>',
+    '  <circle cx="100" cy="100" r="68" fill="#fff6e8" stroke="#3a332c" stroke-width="4.5"/>',
+    '  <path d="M 48 62 C 58 42 78 28 100 24" fill="none" stroke="#ffffff" stroke-width="5"/>',
+    '  <!-- 上の丸い口（員の口） -->',
+    '  <circle cx="100" cy="66" r="22" fill="#e8b84b" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <circle cx="100" cy="66" r="11" fill="#fff6e8" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <!-- 下の丸い器（貝・鼎の丸い形） -->',
+    '  <ellipse cx="100" cy="126" rx="34" ry="28" fill="#e8b84b" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 74 120 C 86 114 114 114 126 120" fill="none" stroke="#b58524" stroke-width="4"/>',
+    '  <path d="M 76 134 C 88 140 112 140 124 134" fill="none" stroke="#b58524" stroke-width="4"/>',
+    '  <path d="M 78 112 C 86 108 94 106 102 106" fill="none" stroke="#fae39e" stroke-width="3.4"/>',
+    '  <!-- 器の足（丸い支え） -->',
+    '  <path d="M 84 150 L 80 164" fill="none" stroke="#3a332c" stroke-width="11"/>',
+    '  <path d="M 84 150 L 80 164" fill="none" stroke="#e8b84b" stroke-width="5"/>',
+    '  <path d="M 116 150 L 120 164" fill="none" stroke="#3a332c" stroke-width="11"/>',
+    '  <path d="M 116 150 L 120 164" fill="none" stroke="#e8b84b" stroke-width="5"/>',
     '  <!-- きらめき -->',
-    '  ' + sparkle(163, 42, 5.5),
-    '  ' + sparkle(43, 152, 4.5),
+    '  ' + sparkle(164, 42, 5),
+    '  ' + sparkle(44, 154, 4.2),
     '</g>'
   ].join('');
 
@@ -624,15 +574,39 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     { char: '六', mode: 'pictograph', illustrationSvg: ROKU_SVG },
     { char: '七', mode: 'ideograph', illustrationSvg: SHICHI_SVG },
     { char: '八', mode: 'pictograph', illustrationSvg: HACHI_SVG },
-    { char: '九', mode: 'pictograph', illustrationSvg: KYU_SVG },
+    { char: '九', mode: 'pictograph', illustrationSvg: '<g transform="translate(-6.008 -21.645) scale(0.9146 1.279)">' + KYU_SVG + '</g>'},
     { char: '十', mode: 'ideograph', illustrationSvg: JU_SVG },
-    { char: '百', mode: 'ideograph', illustrationSvg: HYAKU_SVG },
-    { char: '千', mode: 'ideograph', illustrationSvg: SEN_SVG },
-    { char: '円', mode: 'pictograph', illustrationSvg: EN_SVG },
+    /* 百（一＋白・上下配置） */
+    { char: '百', mode: 'ideograph',
+      components: [
+        { glyph: '一', label: '横線（一）' },
+        { glyph: '白', label: 'どんぐりの実（白）' }
+      ],
+      illustrationParts: [
+        { part: '一', box: { x: 22, y: 18, w: 156, h: 34 }, preserveAspectRatio: 'none' },
+        { part: '白', box: { x: 28, y: 54, w: 144, h: 140 }, preserveAspectRatio: 'none' }
+      ] },
+    /* 千（人＋一・人を横切る横線） */
+    { char: '千', mode: 'ideograph',
+      components: [
+        { glyph: '人', label: '横向きに立つ人（人）' },
+        { glyph: '一', label: '横線（一）' }
+      ],
+      illustrationParts: [
+        { part: '人', box: { x: 6, y: 0, w: 188, h: 200 }, preserveAspectRatio: 'none' },
+        { part: '一', box: { x: 59.5, y: 83, w: 81, h: 32 }, preserveAspectRatio: 'none' }
+      ] },
+    /* 円（舊字 圓: 囗＋員） */
+    { char: '円', mode: 'phono',
+      components: [
+        { glyph: '囗', label: '丸い囲み（囗）' },
+        { glyph: '員', label: '丸い器（員）' }
+      ],
+      illustrationSvg: EN_SVG },
     { char: '上', mode: 'ideograph', illustrationSvg: JO_SVG },
-    { char: '下', mode: 'ideograph', illustrationSvg: KA_SVG },
-    { char: '左', mode: 'ideograph', illustrationSvg: HIDARI_SVG },
-    { char: '右', mode: 'ideograph', illustrationSvg: MIGI_SVG },
+    { char: '下', mode: 'ideograph', illustrationSvg: '<g data-origin-fit="1" transform="translate(-4.2837 -7.3376) scale(1.0422 0.8833)">' + KA_SVG + '</g>'},
+    { char: '左', mode: 'ideograph', illustrationSvg: '<g data-origin-fit="1" transform="translate(12.2903 -7.9936) scale(0.9151 1.0798)">' + HIDARI_SVG + '</g>'},
+    { char: '右', mode: 'ideograph', illustrationSvg: '<g data-origin-fit="1" transform="translate(3.1183 -11.9743) scale(0.9484 1.1191)">' + MIGI_SVG + '</g>'},
     { char: '中', mode: 'pictograph', illustrationSvg: CHU_SVG },
     { char: '大', mode: 'pictograph', illustrationSvg: DAI_SVG },
     { char: '小', mode: 'pictograph', illustrationSvg: SHO_SVG }

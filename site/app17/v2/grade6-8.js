@@ -500,23 +500,26 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var I_SVG_19 = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 言: ことば -->',
-    '  <path d="M 46 106 L 46 62" fill="none" stroke="#3a332c" stroke-width="14"/>',
-    '  <path d="M 46 106 L 46 62" fill="none" stroke="#fff6e8" stroke-width="7"/>',
-    '  <rect x="22" y="36" width="48" height="9" rx="4.5" fill="#fff6e8" stroke="#3a332c" stroke-width="3.8"/>',
-    '  <rect x="22" y="52" width="48" height="9" rx="4.5" fill="#fff6e8" stroke="#3a332c" stroke-width="3.8"/>',
-    '  <path d="M 24 110 L 74 110 C 78 130 76 148 72 162 L 28 162 C 22 148 20 130 24 110 Z" fill="#f4a6b8" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 32 124 C 40 118 58 118 66 124" fill="none" stroke="#fdfaf3" stroke-width="3.2"/>',
-    '  <path d="M 82 84 C 90 90 90 102 82 108 M 88 74 C 100 84 100 108 88 118" fill="none" stroke="#4d7ea8" stroke-width="3.4"/>',
-    '  <!-- 侖: 竹簡を順序よく並べる -->',
-    '  <path d="M 94 32 L 132 16 L 170 32 L 132 46 Z" fill="#d4ab82" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <rect x="100" y="52" width="64" height="122" rx="8" fill="#fae39e" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 116 54 L 116 172 M 132 54 L 132 174 M 148 54 L 148 172" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <path d="M 102 84 L 162 84 M 102 120 L 162 120" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <path d="M 102 146 L 162 146" fill="none" stroke="#b58524" stroke-width="3"/>',
-    '  ' + sparkle(166, 164, 3.8),
-    '  ' + sparkle(88, 42, 4),
-    '</g>'
+    '  <!-- 亼: 竹簡をまとめる屋根 -->',
+    '  <path d="M 98 19.42 C 103 24 112 36 120 47 C 127 56 132 64 133.62 71.6 C 129 70 124 65 118 58 C 110 48 103 38 98 32 C 93 39 86 50 78 60 C 72 66 68 70 66.8 72.5 C 69 65 76 54 84 43 C 90 34 95 25 98 19.42 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 81 58 C 91 54.5 105 54.5 114 57.5" fill="none" stroke="#3a332c" stroke-width="9.5"/>',
+    '  <path d="M 81 58 C 91 54.5 105 54.5 114 57.5" fill="none" stroke="#d4ab82" stroke-width="5.2"/>',
+    '  <!-- 冊: ひもで束ねた竹簡 -->',
+    '  <path d="M 86 53 C 87 64 87 76 86 86 M 106 53 C 107 64 107 76 106 86" fill="none" stroke="#3a332c" stroke-width="10"/>',
+    '  <path d="M 86 53 C 87 64 87 76 86 86 M 106 53 C 107 64 107 76 106 86" fill="none" stroke="#fae39e" stroke-width="5.4"/>',
+    '  <path d="M 74.5 79 C 73.5 92 72 106 70 117 C 68.5 122 67.3 126 66.4 129.5 M 121.5 79 C 122.5 92 123.5 104 124.5 114 C 126 122 128 127 130.5 131.5" fill="none" stroke="#3a332c" stroke-width="10.5"/>',
+    '  <path d="M 74.5 79 C 73.5 92 72 106 70 117 C 68.5 122 67.3 126 66.4 129.5 M 121.5 79 C 122.5 92 123.5 104 124.5 114 C 126 122 128 127 130.5 131.5" fill="none" stroke="#fae39e" stroke-width="5.8"/>',
+    '  <path d="M 83.5 84 C 84 104 84.5 124 85 144 C 85.3 158 85 170 84.5 180.58 M 109.5 84 C 110 104 110.5 124 111 144 C 111.3 158 111.3 170 110.8 180.5" fill="none" stroke="#3a332c" stroke-width="10.5"/>',
+    '  <path d="M 83.5 84 C 84 104 84.5 124 85 144 C 85.3 158 85 170 84.5 180.58 M 109.5 84 C 110 104 110.5 124 111 144 C 111.3 158 111.3 170 110.8 180.5" fill="none" stroke="#fae39e" stroke-width="5.8"/>',
+    '  <path d="M 97 82 C 97 94 97 106 96.5 116 C 96.3 119 96 121 96 121.5" fill="none" stroke="#3a332c" stroke-width="10.5"/>',
+    '  <path d="M 97 82 C 97 94 97 106 96.5 116 C 96.3 119 96 121 96 121.5" fill="none" stroke="#fae39e" stroke-width="5.8"/>',
+    '  <path d="M 75 90.5 L 121 90.5 M 74 100.5 L 122 100.5" fill="none" stroke="#3a332c" stroke-width="9.5"/>',
+    '  <path d="M 75 90.5 L 121 90.5 M 74 100.5 L 122 100.5" fill="none" stroke="#c45c5c" stroke-width="5"/>',
+    '  <!-- 竹簡のつや -->',
+    '  <path d="M 84.5 108 L 85 136 M 110.5 108 L 111 136" fill="none" stroke="#fff6e8" stroke-width="1.8"/>',
+    '  ' + sparkle(78, 32, 3.2),
+    '  ' + sparkle(124, 30, 3.2),
+    '</g>',
   ].join('');
 
   window.APP17_V2_ITEMS.push(
@@ -528,8 +531,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '人', label: '身を隠す人（人）' },
         { glyph: '匸', label: 'かくしがまえ（匸）' }
       ],
-      illustrationSvg: I_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(24.099 20.3743) scale(0.78 0.8528)">' + I_SVG + '</g>'},
     /* 忘（形声: 心＋亡） */
     {
       char: '忘',
@@ -581,8 +583,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '山', label: 'やま（山）' },
         { glyph: '宓', label: 'ミツ（音）' }
       ],
-      illustrationSvg: I_SVG_5
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(5.8378 -8.2081) scale(0.9405 1.1098)">' + I_SVG_5 + '</g>'},
     /* 盟（形声: 皿＋明） */
     {
       char: '盟',
@@ -601,8 +602,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '木', label: 'きへん（木）' },
         { glyph: '莫', label: 'モ（音）' }
       ],
-      illustrationSvg: I_SVG_7
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.5328 11.9736) scale(0.7866 0.9282)">' + I_SVG_7 + '</g>'},
     /* 訳（形声: 言＋尺） */
     {
       char: '訳',
@@ -654,8 +654,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '幺', label: '細い糸（幺）' },
         { glyph: '力', label: '力の弱い子ども（力）' }
       ],
-      illustrationSvg: I_SVG_11
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(12.5102 -17.9026) scale(0.9181 1.0833)">' + I_SVG_11 + '</g>'},
     /* 欲（形声: 欠＋谷） */
     {
       char: '欲',
@@ -703,8 +702,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '見', label: 'みる（見）' },
         { glyph: '監', label: 'ラン（音）' }
       ],
-      illustrationSvg: I_SVG_15
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.0003 4.9981) scale(0.7972 0.9407)">' + I_SVG_15 + '</g>'},
     /* 裏（会意: 衣＋里） */
     {
       char: '裏',
@@ -737,8 +735,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '人', label: '下を見おろす人（人）' },
         { glyph: '品', label: '並んだ口（品）' }
       ],
-      illustrationSvg: I_SVG_17
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(13.1111 -2.8385) scale(0.8768 1.0347)">' + I_SVG_17 + '</g>'},
     /* 朗（形声: 月＋良） */
     {
       char: '朗',
@@ -747,8 +744,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '月', label: 'つき（月）' },
         { glyph: '良', label: 'ロウ（音）' }
       ],
-      illustrationSvg: I_SVG_18
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(17.9242 -3.4926) scale(0.8283 0.9774)">' + I_SVG_18 + '</g>'},
     /* 論（形声: 言＋侖） */
     {
       char: '論',

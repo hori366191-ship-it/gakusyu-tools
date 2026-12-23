@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { measureMarkupBBox, parseViewBox } = require('./svg-bbox.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const APP_DIR = path.join(ROOT, 'site', 'app17');
@@ -101,6 +102,53 @@ function hasUnnormalizedMarkup(markup) {
   return /#000/i.test(markup) || /inkscape:/i.test(markup) || /<metadata/i.test(markup);
 }
 
+function isWhiteFillValue(value) {
+  const v = String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!v) return false;
+  if (v === 'white' || v === '#fff' || v === '#ffffff') return true;
+  let m = v.match(/^#([0-9a-f]{6})$/);
+  if (m) {
+    const n = m[1];
+    return parseInt(n.slice(0, 2), 16) >= 224 &&
+      parseInt(n.slice(2, 4), 16) >= 224 &&
+      parseInt(n.slice(4, 6), 16) >= 224;
+  }
+  m = v.match(/^#([0-9a-f]{3})$/);
+  if (m) {
+    const n = m[1];
+    return parseInt(n[0] + n[0], 16) >= 224 &&
+      parseInt(n[1] + n[1], 16) >= 224 &&
+      parseInt(n[2] + n[2], 16) >= 224;
+  }
+  m = v.match(/^rgb\(\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*([0-9]+(?:\.[0-9]+)?)\s*,\s*([0-9]+(?:\.[0-9]+)?)\s*\)$/);
+  if (m) return Number(m[1]) >= 224 && Number(m[2]) >= 224 && Number(m[3]) >= 224;
+  return false;
+}
+
+function hasWhiteFillMarkup(markup) {
+  if (typeof markup !== 'string' || !markup) return false;
+  const re = /fill\s*=\s*"([^"]*)"|fill\s*=\s*'([^']*)'|style\s*=\s*"([^"]*)"/gi;
+  let m;
+  while ((m = re.exec(markup)) !== null) {
+    let value = m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : null);
+    if (value === null && m[3] !== undefined) {
+      const fm = m[3].match(/(?:^|;)\s*fill\s*:\s*([^;]+)/i);
+      if (fm) value = fm[1];
+    }
+    if (value !== null && isWhiteFillValue(value)) return true;
+  }
+  return false;
+}
+
+function hasBlackoutBackgroundMarkup(markup) {
+  if (typeof markup !== 'string' || !markup) return false;
+  // 白背景全面パス（例: 殺/甲骨文の M -0.5,-0.5 〜 127.5,127.5）の取り残し
+  if (/M\s*-?0?\.5\s*,\s*-?0?\.5\b/i.test(markup)) return true;
+  // 将（小篆）の右下白透かしパス
+  if (/m377\.9\s+391\.2/i.test(markup) || /m396\.5\s+388\.5/i.test(markup)) return true;
+  return false;
+}
+
 function parseGrades(value) {
   if (value === null || value === undefined || value === '') return [];
   const raw = String(value).trim().toLowerCase();
@@ -152,6 +200,156 @@ function checkV2(options) {
   const seenChars = new Set();
   const checkedGlyphObjects = new WeakSet();
   const checkedMarkupObjects = new WeakSet();
+  const checkedInkBoxObjects = new WeakSet();
+
+  const verifyInkBox = (label, obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    if (typeof obj.markup !== 'string' || !obj.markup.trim()) return;
+    if (checkedInkBoxObjects.has(obj)) return;
+    checkedInkBoxObjects.add(obj);
+    const ib = obj.inkBox;
+    const ok = Array.isArray(ib) && ib.length === 4 &&
+      ib.every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+      ib[2] > 0 && ib[3] > 0;
+    if (!ok) err(`[${label}] 実インクBBox（inkBox）が欠落または不正です`);
+  };
+
+  // 部品古文字（composite）の実効描画BBox検証（box 配置 + tight inkBox + ソフトフィット）
+  const THIN_STROKE_REFS = new Set(['一', '丨', '十', '丿', '丶', '乙']);
+  const PART_SOFT_FIT_MAX_STRETCH = 2.0;
+  const ENCLOSURE_REFS = new Set(['广', '辶', '門', '囗', '冂', '疒', '厂', '勹', '穴', '弋', '匚', '匸', '行', '氣', '气', '廴', '走']);
+  const STRICT_OVERLAP_CHARS = new Set(['姉', '湖', '暗']);
+  const validateCompositeBalance = (label, parts) => {
+    const glyphs = win.APP17_V2_ANCIENT_GLYPHS || {};
+    const effs = [];
+    parts.forEach((part, idx) => {
+      const box = part && part.box;
+      if (!box || ![box.x, box.y, box.w, box.h].every((n) => typeof n === 'number' && Number.isFinite(n)) || !(box.w > 0 && box.h > 0)) return;
+      const plabel = label + '.parts[' + idx + ']';
+      let src = engine.resolveGlyphPartSource({ glyphRef: part.glyphRef, eraIndex: part.eraIndex });
+      if (!src) {
+        const aliases = PART_GLYPH_ALIASES[part.glyphRef] || [];
+        for (const alt of aliases) {
+          const as = engine.resolveGlyphPartSource({ glyphRef: alt, eraIndex: part.eraIndex });
+          if (as) { src = as; break; }
+        }
+      }
+      if (!src) return;
+      const vb = parseViewBox(src.viewBox || '0 0 300 300');
+      const bx = Number(box.x), by = Number(box.y), bw = Number(box.w), bh = Number(box.h);
+      if (part.clipRect && typeof part.clipRect === 'object') {
+        const cr = part.clipRect;
+        const cx = Number(cr.x), cy = Number(cr.y), cw = Number(cr.w), ch = Number(cr.h);
+        if (![cx, cy, cw, ch].every(Number.isFinite) || !(cw > 0 && ch > 0)) {
+          err(`[${plabel}] clipRect が不正です`);
+          return;
+        }
+        const ink = measureMarkupBBox(src.markup || '');
+        if (!ink) { effs.push({ x: bx, y: by, w: bw, h: bh }); return; }
+        const x0 = Math.max(ink.x, vb.x + vb.w * cx);
+        const y0 = Math.max(ink.y, vb.y + vb.h * cy);
+        const x1 = Math.min(ink.x + ink.w, vb.x + vb.w * (cx + cw));
+        const y1 = Math.min(ink.y + ink.h, vb.y + vb.h * (cy + ch));
+        const clipped = (x1 > x0 && y1 > y0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : ink;
+        const par = part.preserveAspectRatio || 'xMidYMid meet';
+        if (par === 'none') {
+          const sx = bw / vb.w, sy = bh / vb.h;
+          effs.push({ x: bx + (clipped.x - vb.x) * sx, y: by + (clipped.y - vb.y) * sy, w: clipped.w * sx, h: clipped.h * sy });
+        } else {
+          const s = Math.min(bw / vb.w, bh / vb.h);
+          const ox = bx + (bw - vb.w * s) / 2;
+          const oy = by + (bh - vb.h * s) / 2;
+          effs.push({ x: ox + (clipped.x - vb.x) * s, y: oy + (clipped.y - vb.y) * s, w: clipped.w * s, h: clipped.h * s });
+        }
+        return;
+      }
+      const ib = src.inkBox;
+      if (Array.isArray(ib) && ib.length === 4 && ib.every((n) => Number.isFinite(n)) && ib[2] > 0 && ib[3] > 0) {
+        if (part.preserveAspectRatio === 'none') {
+          effs.push({ x: bx, y: by, w: bw, h: bh });
+          return;
+        }
+        const iw = ib[2], ih = ib[3];
+        const inkAspect = iw / ih;
+        const boxAspect = bw / bh;
+        let ew, eh;
+        if (inkAspect > boxAspect) {
+          ew = bw;
+          const h0 = bw / inkAspect;
+          eh = h0 * Math.min(bh / Math.max(1e-6, h0), PART_SOFT_FIT_MAX_STRETCH);
+        } else {
+          eh = bh;
+          const w0 = bh * inkAspect;
+          ew = w0 * Math.min(bw / Math.max(1e-6, w0), PART_SOFT_FIT_MAX_STRETCH);
+        }
+        effs.push({ x: bx + (bw - ew) / 2, y: by + (bh - eh) / 2, w: ew, h: eh });
+        return;
+      }
+      effs.push({ x: bx, y: by, w: bw, h: bh });
+    });
+    if (!effs.length) return;
+    let ux0 = Infinity, uy0 = Infinity, ux1 = -Infinity, uy1 = -Infinity;
+    effs.forEach((e) => {
+      if (e.x < ux0) ux0 = e.x;
+      if (e.y < uy0) uy0 = e.y;
+      if (e.x + e.w > ux1) ux1 = e.x + e.w;
+      if (e.y + e.h > uy1) uy1 = e.y + e.h;
+      if (e.x < -2 || e.y < -2 || e.x + e.w > 202 || e.y + e.h > 202) {
+        err(`[${label}] 部品古文字が 200x200 枠外にはみ出します (${e.x.toFixed(1)},${e.y.toFixed(1)} ${e.w.toFixed(1)}x${e.h.toFixed(1)})`);
+      }
+    });
+    const uw = ux1 - ux0, uh = uy1 - uy0;
+    if (uw < 72 || uh < 90) {
+      err(`[${label}] 部品古文字の実効全体サイズが小さい/細長すぎます (${uw.toFixed(1)}x${uh.toFixed(1)}, 下限 72x90)`);
+    }
+    if (parts.length === 2 && !parts.some((p) => THIN_STROKE_REFS.has(p.glyphRef))) {
+      const a0 = effs[0].w * effs[0].h;
+      const a1 = effs[1].w * effs[1].h;
+      const ratio = Math.max(a0, a1) / Math.max(1, Math.min(a0, a1));
+      if (ratio > 8.0) {
+        err(`[${label}] 2部品間の面積比が 8 倍を超えています (${ratio.toFixed(2)}x)`);
+      }
+    }
+    // 過度な縦横引き伸ばし（ペシャンコ歪み > 2.3x）
+    if (effs.length === parts.length) {
+      effs.forEach((e, i) => {
+        const part = parts[i];
+        if (!part || part.clipRect) return;
+        const src = engine.resolveGlyphPartSource({ glyphRef: part.glyphRef, eraIndex: part.eraIndex });
+        if (!src) return;
+        let srcAr = null;
+        if (Array.isArray(src.inkBox) && src.inkBox[2] > 0 && src.inkBox[3] > 0) {
+          srcAr = src.inkBox[2] / src.inkBox[3];
+        } else {
+          const vb = parseViewBox(src.viewBox || '0 0 300 300');
+          srcAr = vb.w / vb.h;
+        }
+        if (!(srcAr > 0) || srcAr > 4.0 || srcAr < 0.25) return;
+        const effAr = e.w / Math.max(0.1, e.h);
+        const stretch = Math.max(effAr / srcAr, srcAr / effAr);
+        if (stretch > 2.3) {
+          err(`[${label}] 部品古文字の過度な引き伸ばし(>2.3x)があります (part${i}: ${stretch.toFixed(2)}x)`);
+        }
+      });
+    }
+    // 非囲み部品同士の重なり（>25%、姉・湖・暗は >15%）
+    const hasEnclosure = parts.some((p) => ENCLOSURE_REFS.has(p.glyphRef));
+    const hasThinStroke = parts.some((p) => THIN_STROKE_REFS.has(p.glyphRef));
+    if (!hasEnclosure && !hasThinStroke) {
+      const limit = STRICT_OVERLAP_CHARS.has(label) ? 0.15 : 0.25;
+      for (let i = 0; i < effs.length; i++) {
+        for (let j = i + 1; j < effs.length; j++) {
+          const a = effs[i], b = effs[j];
+          const ox = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+          const oy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+          const ov = (ox * oy) / Math.max(1, Math.min(a.w * a.h, b.w * b.h));
+          if (ov > limit) {
+            err(`[${label}] 非囲み部品同士の重なりが ${Math.round(limit * 100)}% を超えています (${Math.round(ov * 100)}%)`);
+          }
+        }
+      }
+    }
+  };
 
   const verifyMarkupAndLicense = (label, obj) => {
     if (!obj || typeof obj !== 'object') return;
@@ -162,6 +360,7 @@ function checkV2(options) {
         err(`[${label}] markup が未正規化です（#000 / inkscape: / <metadata）`);
       }
     }
+    verifyInkBox(label, obj);
     if (obj.license !== undefined) {
       if (!isPdLicense(obj.license)) {
         err(`[${label}] ライセンスが PD/CC0 ではありません: ${JSON.stringify(obj.license)}`);
@@ -177,6 +376,13 @@ function checkV2(options) {
       if (hasUnnormalizedMarkup(glyph.markup)) {
         err(`[${label}] 古文字 markup が未正規化です（#000 / inkscape: / <metadata）`);
       }
+      if (hasWhiteFillMarkup(glyph.markup)) {
+        err(`[${label}] 古文字 markup に白背景・白透かし由来の高明度 fill が残存しています`);
+      }
+      if (hasBlackoutBackgroundMarkup(glyph.markup)) {
+        err(`[${label}] 古文字 markup に全面背景パス／白透かしパスが混入しています（黒潰れ再発防止）`);
+      }
+      verifyInkBox(label, glyph);
     }
     if (!isPdLicense(glyph.license)) {
       err(`[${label}] 古文字ライセンスが PD/CC0 ではありません: ${JSON.stringify(glyph.license)}`);
@@ -344,6 +550,14 @@ function checkV2(options) {
     } else {
       if (plan.stops[0] !== 0) err(`[${ch}] buildStagePlan.stops[0] が 0 ではありません: ${plan.stops[0]}`);
       if (plan.stops[plan.N - 1] !== 1) err(`[${ch}] buildStagePlan.stops[N-1] が 1 ではありません: ${plan.stops[plan.N - 1]}`);
+    }
+
+    // 部品古文字バランス（実インクBBox基準の枠内・全体サイズ・部品面積比）
+    if (g && typeof g === 'object') {
+      const era0 = (Array.isArray(g.eras) && g.eras[0]) || g;
+      const parts = (era0 && Array.isArray(era0.parts) && era0.parts.length) ? era0.parts :
+        (Array.isArray(g.parts) && g.parts.length ? g.parts : null);
+      if (parts) validateCompositeBalance(ch, parts);
     }
   });
 

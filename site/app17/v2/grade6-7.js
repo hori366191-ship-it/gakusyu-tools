@@ -812,8 +812,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '片',
       mode: 'pictograph',
-      illustrationSvg: KATA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(10.3625 -4.38) scale(0.875 1.0325)">' + KATA_SVG + '</g>'},
     /* 補（形声: 衤＋甫） */
     {
       char: '補',
@@ -842,8 +841,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '宀', label: '屋根（宀）' },
         { glyph: '玉', label: '宝玉（玉）' }
       ],
-      illustrationSvg: TAKARA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.38 8.2492) scale(0.78 0.9063)">' + TAKARA_SVG + '</g>'},
     /* 訪（形声: 言＋方） */
     {
       char: '訪',

@@ -359,7 +359,22 @@ html[data-theme="pop"] .k17-search__input:focus {
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1.05;
+  min-height: 44px;
   transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.k17-grade-btn__note {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  opacity: 0.85;
 }
 
 .k17-grade-btn:hover {
@@ -375,6 +390,16 @@ html[data-theme="pop"] .k17-search__input:focus {
 
 .k17-grade-btn.is-empty:not(.is-active) {
   color: var(--k17-subtle);
+}
+
+/* 未公開学年（準備中）: 色を落として押せないことを伝える */
+.k17-grade-btn.is-locked,
+.k17-grade-btn.is-locked:hover {
+  color: var(--k17-subtle);
+  background: transparent;
+  border-color: transparent;
+  cursor: default;
+  box-shadow: none;
 }
 
 html[data-theme="pop"] .k17-grade-btn {
@@ -1245,6 +1270,76 @@ html[data-theme="forest"] .k17-note-dialog__title {
   color: var(--k17-note-accent);
 }
 
+/* 補足ダイアログ内の古文字図版（例：甲骨文の「学」） */
+.k17-note-figure {
+  --k17-note-figure-bg: rgba(241, 235, 224, 0.5);
+  --k17-note-figure-frame-bg: #f8f2e6;
+  margin: 10px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--k17-line);
+  border-radius: var(--k17-radius-sm);
+  background: var(--k17-note-figure-bg);
+}
+
+.k17-note-figure__frame {
+  flex: 0 0 auto;
+  width: 86px;
+  height: 86px;
+  padding: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--k17-line-strong);
+  border-radius: calc(var(--k17-radius-sm) - 2px);
+  background: var(--k17-note-figure-frame-bg);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.k17-note-figure__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--k17-ink, #3a332c);
+}
+
+.k17-note-figure__caption {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--k17-muted);
+  overflow-wrap: anywhere;
+}
+
+html[data-theme="pop"] .k17-note-figure {
+  --k17-note-figure-bg: #f8f8f7;
+  --k17-note-figure-frame-bg: #ffffff;
+  border: 1.5px solid #383838;
+  border-radius: 2px;
+}
+
+html[data-theme="pop"] .k17-note-figure__frame {
+  border: 1.5px solid #383838;
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+html[data-theme="forest"] .k17-note-figure {
+  --k17-note-figure-bg: #f4fbf2;
+  --k17-note-figure-frame-bg: #fffefc;
+  border-color: var(--k17-line);
+  border-radius: 10px;
+}
+
+html[data-theme="forest"] .k17-note-figure__frame {
+  border-color: var(--k17-line);
+  border-radius: 8px;
+  box-shadow: none;
+}
+
 /* フォーカスリング共通 */
 button:focus-visible,
 a:focus-visible,
@@ -1296,9 +1391,23 @@ html[data-theme="pop"] input:focus-visible {
     margin-bottom: 22px;
   }
 
+  .k17-grades {
+    display: grid;
+    grid-template-columns: repeat(var(--k17-grade-count, 6), minmax(0, 1fr));
+    gap: 4px;
+  }
+
   .k17-grade-btn {
-    font-size: 14px;
-    padding: 6px 13px;
+    width: 100%;
+    min-width: 0;
+    font-size: 13px;
+    letter-spacing: 0.01em;
+    padding: 6px 2px;
+  }
+
+  .k17-grade-btn__note {
+    font-size: 9px;
+    letter-spacing: 0;
   }
 
   .k17-gyo {
@@ -1722,4 +1831,412 @@ body.k17-app .k17-inspect-card[data-render-mode="v2"] .k17-inspect-svg {
   aspect-ratio: 1 / 1;
   margin: 4px 0;
   overflow: hidden;
+}
+
+/* ============================================================
+   隠し墨アニメ調整パネル（?tune=1 時のみ #inkTunePanel を表示）
+   PC: 右サイドパネル / モバイル: 下部シート
+   ============================================================ */
+body.is-tune-open .k17-modal {
+  padding-right: 332px;
+}
+
+.k17-tune {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 70;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--k17-radius);
+  border: var(--k17-border);
+  background: var(--k17-surface);
+  box-shadow: var(--k17-dialog-shadow);
+  overflow: hidden;
+}
+
+.k17-tune[hidden] {
+  display: none;
+}
+
+.k17-tune__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.k17-tune__title {
+  margin: 0;
+  font-family: var(--k17-font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--k17-ink);
+}
+
+.k17-tune__actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.k17-tune__btn,
+.k17-tune__preset {
+  appearance: none;
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: var(--k17-radius-sm);
+  border: var(--k17-border);
+  background: var(--k17-surface);
+  color: var(--k17-ink);
+  font-family: var(--k17-font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.k17-tune__btn:hover,
+.k17-tune__preset:hover {
+  background: var(--k17-accent-soft);
+  border-color: var(--k17-accent);
+}
+
+.k17-tune__preset.is-active {
+  background: var(--k17-accent);
+  border-color: var(--k17-accent);
+  color: var(--k17-accent-ink);
+}
+
+.k17-tune__btn:focus-visible,
+.k17-tune__preset:focus-visible,
+.k17-tune__range:focus-visible,
+.k17-tune__select:focus-visible {
+  outline: 2px solid var(--k17-accent);
+  outline-offset: 1px;
+}
+
+.k17-tune__presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.k17-tune__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+.k17-tune__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--k17-radius-sm);
+  background: var(--k17-surface-soft);
+  min-width: 0;
+}
+
+.k17-tune__group-title {
+  margin: 0;
+  font-family: var(--k17-font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--k17-muted);
+}
+
+.k17-tune__row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.k17-tune__label {
+  font-family: var(--k17-font-ui);
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--k17-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.k17-tune__range {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--k17-accent);
+}
+
+.k17-tune__val {
+  font-family: var(--k17-font-ui);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: right;
+  color: var(--k17-muted);
+  white-space: nowrap;
+}
+
+.k17-tune__select {
+  grid-column: 2 / -1;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 2px 4px;
+  border-radius: var(--k17-radius-sm);
+  border: var(--k17-border);
+  background: var(--k17-surface);
+  color: var(--k17-ink);
+  font-family: var(--k17-font-ui);
+  font-size: 11px;
+}
+
+html[data-theme="pop"] .k17-tune {
+  border-radius: 2px;
+  border-width: 2px;
+}
+
+@media (max-width: 900px) {
+  body.is-tune-open .k17-modal {
+    align-items: flex-start;
+    padding: 10px 10px 46dvh 10px;
+  }
+
+  body.is-tune-open .k17-dialog {
+    max-height: calc(54dvh - 24px);
+  }
+
+  .k17-tune {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-width: none;
+    max-height: 44dvh;
+    padding: 10px;
+    gap: 8px;
+  }
+}
+
+/* ============================================================
+   歴史ジャンプ（案A: タイムライン連動型）
+   - strong（別字交代）: 朱の破線帯＋中央ピル / quiet: 控えめな小ドット
+   - 朱アクセントは --k17-stroke-semantic に追従（標準 / ポップ / フォレスト対応）
+   ============================================================ */
+.k17-dialog {
+  --k17-jump: var(--k17-stroke-semantic, #b34224);
+  --k17-jump-soft: color-mix(in srgb, var(--k17-stroke-semantic, #b34224) 9%, var(--k17-surface));
+  --k17-jump-border: color-mix(in srgb, var(--k17-stroke-semantic, #b34224) 26%, var(--k17-surface));
+  --k17-jump-ink: var(--k17-stroke-semantic, #b34224);
+  --k17-jump-on: #fffdf8;
+}
+
+.k17-track-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* strong: 破線区間（交代の飛躍を示す朱の帯） */
+.k17-jump-band {
+  position: absolute;
+  top: 50%;
+  height: 0;
+  transform: translateY(-50%);
+  border-top: 2px dashed var(--k17-jump);
+  opacity: 0.95;
+}
+
+/* strong: 区間中央の小ピル */
+.k17-jump-pill {
+  position: absolute;
+  bottom: calc(50% + 6px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1.5px;
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-jump);
+  color: var(--k17-jump-on);
+  font-family: var(--k17-font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  opacity: 0.7;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  transition: opacity 0.22s ease, box-shadow 0.22s ease;
+}
+
+/* 再生位置がジャンプ区間にある間の上品な強調（点滅は禁止） */
+.k17-dialog.is-jump-passing .k17-jump-pill {
+  opacity: 1;
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--k17-jump) 42%, transparent);
+}
+
+/* quiet: 控えめな小ドットのみ */
+.k17-jump-dot {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--k17-surface);
+  border: 1.5px solid var(--k17-muted);
+  opacity: 0.85;
+}
+
+/* ピルの高さぶんコントロール上部に余白を確保（全字で一定・切替時の揺れ防止） */
+.k17-dialog .k17-controls {
+  padding-top: 14px;
+}
+
+/* 解説エリア先頭のジャンプ注記（1 行） */
+.k17-jump-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+  margin-bottom: -8px;
+  padding: 10px 14px 0;
+  border-top: 1px solid var(--k17-line);
+  font-family: var(--k17-font-ui);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.k17-jump-note[hidden] {
+  display: none;
+}
+
+.k17-jump-note:not([hidden]) + .k17-memo {
+  border-top: none;
+  padding-top: 4px;
+}
+
+.k17-jump-note__tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 5px;
+  margin: 0 -5px;
+  border-radius: 4px;
+  font-weight: 700;
+  transition: background 0.22s ease;
+}
+
+.k17-jump-note__sym {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.k17-jump-note__text {
+  min-width: 0;
+}
+
+.k17-jump-note--strong .k17-jump-note__tag {
+  color: var(--k17-jump-ink);
+}
+
+.k17-jump-note--strong .k17-jump-note__text {
+  color: var(--k17-ink);
+}
+
+.k17-jump-note--quiet .k17-jump-note__tag {
+  color: var(--k17-muted);
+  font-weight: 600;
+}
+
+.k17-jump-note--quiet .k17-jump-note__tag::before {
+  content: '\203A';
+  color: var(--k17-subtle);
+  font-weight: 700;
+}
+
+.k17-jump-note--quiet .k17-jump-note__text {
+  color: var(--k17-subtle);
+}
+
+.k17-dialog.is-jump-passing .k17-jump-note--strong .k17-jump-note__tag {
+  background: var(--k17-jump-soft);
+}
+
+/* ポップテーマ: 2px 角＋ハードシャドウに合わせる */
+html[data-theme="pop"] .k17-jump-pill {
+  border-radius: 2px;
+  border: 1.5px solid #383838;
+  box-shadow: -2px 2px 0 0 #383838;
+  opacity: 0.86;
+}
+
+html[data-theme="pop"] .k17-dialog.is-jump-passing .k17-jump-pill {
+  opacity: 1;
+  box-shadow: -3px 3px 0 0 #383838;
+}
+
+html[data-theme="pop"] .k17-jump-dot {
+  border-radius: 2px;
+  border-color: #383838;
+}
+
+html[data-theme="pop"] .k17-jump-note__tag {
+  border-radius: 2px;
+}
+
+/* フォレストテーマ: 注記の強い見出しは森の朱に追従しつつ柔らかく */
+html[data-theme="forest"] .k17-jump-note--strong .k17-jump-note__tag {
+  letter-spacing: 0.01em;
+}
+
+html[data-theme="forest"] .k17-jump-pill {
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--k17-jump) 30%, transparent);
+}
+
+@media (max-width: 600px) {
+  .k17-dialog .k17-controls {
+    padding-top: 13px;
+  }
+
+  .k17-jump-pill {
+    font-size: 10px;
+    padding: 1px 7px 1.5px;
+  }
+
+  .k17-jump-note {
+    padding: 9px 2px 0;
+    gap: 1px 6px;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k17-jump-pill,
+  .k17-jump-note__tag {
+    transition: none;
+  }
 }

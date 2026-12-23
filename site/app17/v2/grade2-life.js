@@ -345,18 +345,23 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var TOU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 柄（つか） -->',
-    '  <path d="M 100 14 C 100 10 114 10 116 14 C 118 28 120 42 120 54 L 100 54 C 100 42 99 28 100 14 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 105 18 L 106 50 M 112 18 L 113 50" fill="none" stroke="#6b4527" stroke-width="2.8"/>',
-    '  <!-- 鍔（つば） -->',
-    '  <path d="M 88 54 C 102 50 122 50 136 56 C 142 58 140 70 130 68 C 120 64 104 64 94 68 C 84 66 84 56 88 54 Z" fill="#b58524" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <!-- 刃（反りのあるかたな） -->',
-    '  <path d="M 100 64 C 132 70 150 98 146 130 C 142 156 130 172 120 184 L 114 184 C 108 166 92 148 80 132 C 86 108 92 84 100 64 Z" fill="#cbd4db" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 102 72 C 128 80 142 102 140 128 C 136 150 126 166 118 176" fill="none" stroke="#ffffff" stroke-width="3.4"/>',
-    '  <path d="M 88 132 C 94 112 98 90 102 74" fill="none" stroke="#8e9aa3" stroke-width="3.2"/>',
-    '  <!-- 刃先の光 -->',
-    '  ' + sparkle(78, 126, 5),
-    '  ' + sparkle(150, 100, 4),
+    '<!-- 細長い柄（左下へ） -->',
+    '<path d="M 90 129 L 104 112" fill="none" stroke="#3a332c" stroke-width="16"/>',
+    '<path d="M 90 129 L 104 112" fill="none" stroke="#e36846" stroke-width="9.4"/>',
+    '<path d="M 94 124 L 99 129 M 98 119 L 103 124 M 102 115 L 107 120" fill="none" stroke="#f6c85f" stroke-width="3"/>',
+    '<path d="M 90 129 C 86 134 85 139 87 143 C 91 139 93 135 90 129 Z" fill="#f6c85f" stroke="#3a332c" stroke-width="3.2"/>',
+    '<!-- 鍔（つば） -->',
+    '<ellipse cx="104" cy="110" rx="9.4" ry="6" transform="rotate(-42 104 110)" fill="#f6c85f" stroke="#3a332c" stroke-width="4.2"/>',
+    '<!-- 緩やかにS字に反る細長い刀身 -->',
+    '<path d="M 115 20 C 107 30 100 46 96 62 C 93 76 98 90 106 102 C 112 112 116 122 116 134 C 116 150 110 164 100 176 C 107 168 111 158 112 148 C 113 136 108 124 101 112 C 93 100 87 84 87 66 C 88 48 99 31 115 20 Z" fill="#cfe0ec" stroke="#3a332c" stroke-width="4.6"/>',
+    '<!-- 刃の照り -->',
+    '<path d="M 110 32 C 101 46 96 60 96 72 C 97 86 104 98 111 108" fill="none" stroke="#f4fafe" stroke-width="3.2"/>',
+    '<path d="M 114 122 C 114 138 110 152 104 164" fill="none" stroke="#f4fafe" stroke-width="2.8"/>',
+    '<!-- 刃の波（刃文） -->',
+    '<path d="M 104 94 C 108 100 112 106 115 114" fill="none" stroke="#9fb6c6" stroke-width="2.8"/>',
+    '<path d="M 104 138 C 104 148 102 158 98 166" fill="none" stroke="#9fb6c6" stroke-width="2.8"/>',
+    '<!-- きらめき -->',
+    '<path d="M 113 86 L 114.6 90 L 118 91.6 L 114.6 93.2 L 113 97 L 111.4 93.2 L 108 91.6 L 111.4 90 Z" fill="#fae39e"/>',
     '</g>'
   ].join('');
 
@@ -622,15 +627,15 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 店（广＋占・部品合成） */
     {
-      char: '店',
+      char: '店', originFit: 1,
       mode: 'phono',
       components: [
         { glyph: '广', label: 'がけの下の家（广）' },
         { glyph: '占', label: 'テン（音）' }
       ],
       illustrationParts: [
-        { part: '广', box: { x: 14, y: 0, w: 168, h: 196 } },
-        { part: '占', box: { x: 45, y: 58, w: 117, h: 120 } }
+        { part: '广', box: { x: -15.9, y: -8.2, w: 231.1, h: 228.4 }, preserveAspectRatio: 'none' },
+        { part: '占', box: { x: 26.8, y: 59.4, w: 160.9, h: 139.9 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 市（亠＋巾） */
@@ -680,8 +685,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '止', label: 'あし（止）' },
         { glyph: '寸', label: 'て（寸）' }
       ],
-      illustrationSvg: JI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(24.317 11.6667) scale(0.78 0.9017)">' + JI_SVG + '</g>'},
     /* 園（囗＋袁・部品合成） */
     {
       char: '園',
@@ -748,14 +752,12 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '弓',
       mode: 'pictograph',
-      illustrationSvg: KYU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.86 14.7315) scale(0.78 0.879)">' + KYU_SVG + '</g>'},
     /* 矢 */
     {
       char: '矢',
       mode: 'pictograph',
-      illustrationSvg: YA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(19.499 13.8505) scale(0.78 0.8791)">' + YA_SVG + '</g>'},
     /* 刀 */
     {
       char: '刀',
@@ -839,8 +841,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '聿', label: 'ふで（筆）' },
         { glyph: '田', label: 'たんぼ（田）' }
       ],
-      illustrationSvg: GA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(23.497 13.0602) scale(0.78 0.8733)">' + GA_SVG + '</g>'},
     /* 図（囗＋しるし） */
     {
       char: '図',

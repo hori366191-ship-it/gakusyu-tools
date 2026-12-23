@@ -26,44 +26,45 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var NEN_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 稲穂の茎（背にまっすぐ立てる） -->',
-    '  <path d="M 96 24 C 99 20 103 20 106 24 C 108 62 109 98 110 126 L 96 128 C 96 96 95 60 96 24 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 100 32 C 100 66 101 98 102 122" fill="none" stroke="#fae39e" stroke-width="3.2"/>',
-    '  <!-- 垂れる稲穂 -->',
-    '  <path d="M 96 26 C 86 20 72 26 64 42 C 58 54 56 66 62 76 C 70 66 80 58 92 56 C 98 50 100 38 96 26 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <g fill="#fae39e" stroke="#3a332c" stroke-width="3.2">',
-    '    <ellipse cx="80" cy="36" rx="7" ry="5" transform="rotate(-32 80 36)"/>',
-    '    <ellipse cx="70" cy="46" rx="7" ry="5" transform="rotate(-46 70 46)"/>',
-    '    <ellipse cx="64" cy="58" rx="7" ry="5" transform="rotate(-62 64 58)"/>',
-    '    <ellipse cx="62" cy="70" rx="6.5" ry="4.6" transform="rotate(-76 62 70)"/>',
-    '  </g>',
-    '  <!-- 稲の葉（左右へ張る） -->',
-    '  <path d="M 96 62 C 86 58 74 48 64 32 C 60 26 68 22 74 28 C 84 42 94 52 100 56 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 106 72 C 118 70 132 60 144 42 C 148 36 156 42 150 50 C 138 68 122 78 108 82 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 104 84 C 116 86 128 96 138 110 C 142 116 134 122 128 116 C 118 104 110 96 102 92 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <!-- 赤い結び -->',
-    '  <rect x="90" y="108" width="28" height="12" rx="6" fill="#e36846" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <path d="M 96 114 L 112 114" fill="none" stroke="#f8b195" stroke-width="2.6"/>',
-    '  <!-- 運ぶ人（背を丸めて稲穂を支える） -->',
-    '  <path d="M 86 142 C 80 154 78 166 80 175 L 92 177 C 92 166 94 158 100 150 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 112 142 C 120 152 126 162 130 173 L 142 169 C 136 158 128 146 120 136 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="5"/>',
-    '  <ellipse cx="78" cy="179" rx="12" ry="6.5" fill="#f4dec2" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <ellipse cx="136" cy="175" rx="12" ry="6.5" transform="rotate(-14 136 175)" fill="#f4dec2" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <!-- 胴（右へ傾けて運ぶ） -->',
-    '  <path d="M 104 116 C 92 122 82 136 80 150 C 90 160 112 162 128 152 C 130 140 126 126 118 116 C 114 112 108 112 104 116 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="5.2"/>',
-    '  <path d="M 112 120 C 118 130 120 140 118 150" fill="none" stroke="#9fc3e0" stroke-width="3.6"/>',
-    '  <path d="M 84 148 C 96 154 112 154 124 148" fill="none" stroke="#f4dec2" stroke-width="4.2"/>',
-    '  <!-- 腕を上げて茎を持つ -->',
-    '  <path d="M 110 120 C 114 106 112 96 106 92" fill="none" stroke="#3a332c" stroke-width="19"/>',
-    '  <path d="M 110 120 C 114 106 112 96 106 92" fill="none" stroke="#f4dec2" stroke-width="10"/>',
-    '  <circle cx="104" cy="92" r="8" fill="#f4dec2" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <!-- 頭（右へ向けて支える） -->',
-    '  <circle cx="128" cy="132" r="14" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 116 128 C 118 112 138 112 142 126 C 136 120 124 120 116 128 Z" fill="#3a332c" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <circle cx="124" cy="134" r="2.4" fill="#3a332c"/>',
-    '  <path d="M 130 139 C 132 141 135 141 137 139" fill="none" stroke="#3a332c" stroke-width="2.6"/>',
-    '  ' + sparkle(46, 110, 4.6),
-    '  ' + sparkle(160, 96, 4.2),
+    '<!-- 稲穂の茎 -->',
+    '<path d="M 96 26 C 99 46 101 70 100 94 L 100 112" fill="none" stroke="#3a332c" stroke-width="6"/>',
+    '<path d="M 96 26 C 99 46 101 70 100 94 L 100 112" fill="none" stroke="#c9973c" stroke-width="2.6"/>',
+    '<!-- 穂先 -->',
+    '<path d="M 96 24 C 101 30 101 36 98 41 C 93 36 93 30 96 24 Z" fill="#f0c25a" stroke="#3a332c" stroke-width="3.2"/>',
+    '<!-- たわわな実（左） -->',
+    '<g transform="translate(96 34) rotate(32)"><path d="M 0 0 C -5 5 -5 14 0 19 C 5 14 5 5 0 0 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="2.8"/></g>',
+    '<g transform="translate(96 50) rotate(32)"><path d="M 0 0 C -5 5 -5 14 0 19 C 5 14 5 5 0 0 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="2.8"/></g>',
+    '<g transform="translate(96 66) rotate(32)"><path d="M 0 0 C -5 5 -5 14 0 19 C 5 14 5 5 0 0 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="2.8"/></g>',
+    '<g transform="translate(96 82) rotate(32)"><path d="M 0 0 C -5 5 -5 13 0 18 C 5 13 5 5 0 0 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="2.8"/></g>',
+    '<!-- たわわな実（右） -->',
+    '<g transform="translate(101 42) rotate(-32)"><path d="M 0 0 C -5 5 -5 14 0 19 C 5 14 5 5 0 0 Z" fill="#f0c25a" stroke="#3a332c" stroke-width="2.8"/></g>',
+    '<g transform="translate(101 58) rotate(-32)"><path d="M 0 0 C -5 5 -5 14 0 19 C 5 14 5 5 0 0 Z" fill="#f0c25a" stroke="#3a332c" stroke-width="2.8"/></g>',
+    '<g transform="translate(101 74) rotate(-32)"><path d="M 0 0 C -5 5 -5 14 0 19 C 5 14 5 5 0 0 Z" fill="#f0c25a" stroke="#3a332c" stroke-width="2.8"/></g>',
+    '<g transform="translate(101 88) rotate(-32)"><path d="M 0 0 C -5 5 -5 13 0 18 C 5 13 5 5 0 0 Z" fill="#f0c25a" stroke="#3a332c" stroke-width="2.8"/></g>',
+    '<!-- 茎の根元の葉 -->',
+    '<path d="M 100 96 C 92 98 88 104 88 110 C 94 110 99 104 100 96 Z" fill="#8cb85f" stroke="#3a332c" stroke-width="2.8"/>',
+    '<path d="M 100 102 C 107 103 112 108 113 114 C 107 114 101 110 100 102 Z" fill="#8cb85f" stroke="#3a332c" stroke-width="2.8"/>',
+    '<!-- 稲穂を背負って立つ人（頭） -->',
+    '<circle cx="100" cy="120" r="10" fill="#f4dec2" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 90 118 C 90 110 96 106 102 107 C 108 108 111 113 110 121 C 106 116 98 114 90 118 Z" fill="#3a332c" stroke="#3a332c" stroke-width="3"/>',
+    '<circle cx="96" cy="124" r="2.2" fill="#3a332c"/>',
+    '<circle cx="104" cy="124" r="2.2" fill="#3a332c"/>',
+    '<path d="M 97 128 C 99 131 102 131 104 128" fill="none" stroke="#3a332c" stroke-width="2.2"/>',
+    '<!-- 体（縦長の衣） -->',
+    '<path d="M 92 131 C 89 140 88 150 88 160 L 112 160 C 112 150 111 140 108 131 Z" fill="#6f9ec9" stroke="#3a332c" stroke-width="4.4"/>',
+    '<path d="M 100 133 L 100 158" fill="none" stroke="#4d7ea8" stroke-width="2.4"/>',
+    '<!-- 稲穂を支える手 -->',
+    '<path d="M 91 134 C 91 127 92 121 93 117" fill="none" stroke="#3a332c" stroke-width="5.4"/>',
+    '<path d="M 91 134 C 91 127 92 121 93 117" fill="none" stroke="#f4dec2" stroke-width="2.8"/>',
+    '<path d="M 109 134 C 109 127 108 121 107 117" fill="none" stroke="#3a332c" stroke-width="5.4"/>',
+    '<path d="M 109 134 C 109 127 108 121 107 117" fill="none" stroke="#f4dec2" stroke-width="2.8"/>',
+    '<!-- 足 -->',
+    '<path d="M 96 160 L 96 171" fill="none" stroke="#3a332c" stroke-width="7"/>',
+    '<path d="M 96 160 L 96 171" fill="none" stroke="#f4dec2" stroke-width="3.4"/>',
+    '<path d="M 104 160 L 104 171" fill="none" stroke="#3a332c" stroke-width="7"/>',
+    '<path d="M 104 160 L 104 171" fill="none" stroke="#f4dec2" stroke-width="3.4"/>',
+    '<path d="M 92 175 C 94 172 99 172 101 175 C 99 178 94 178 92 175 Z" fill="#8a5a3a" stroke="#3a332c" stroke-width="2.8"/>',
+    '<path d="M 101 175 C 103 172 108 172 110 175 C 108 178 103 178 101 175 Z" fill="#8a5a3a" stroke="#3a332c" stroke-width="2.8"/>',
     '</g>'
   ].join('');
 
@@ -76,43 +77,10 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '  <path d="M 88 16 C 132 26 162 62 158 106 C 154 150 118 180 70 186 C 94 164 112 138 112 106 C 112 76 102 44 88 16 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5.5"/>',
     '  <path d="M 124 38 C 146 64 152 98 144 128 C 138 148 122 166 100 178" fill="none" stroke="#fae39e" stroke-width="5"/>',
     '  <path d="M 104 44 C 118 72 124 104 118 134 C 114 152 104 168 92 178" fill="none" stroke="#b58524" stroke-width="3.4"/>',
-    '  <!-- おやすみの顔 -->',
-    '  <path d="M 124 98 C 127 102 132 102 135 98" fill="none" stroke="#3a332c" stroke-width="3"/>',
-    '  <path d="M 124 114 C 127 117 131 117 134 114" fill="none" stroke="#3a332c" stroke-width="2.6"/>',
-    '  <circle cx="136" cy="106" r="4" fill="#f8b195"/>',
     '  <!-- 宵の星 -->',
     '  ' + sparkle(54, 52, 6),
     '  ' + sparkle(162, 44, 5),
     '  ' + sparkle(44, 146, 4.6),
-    '</g>'
-  ].join('');
-
-  /* =========================================================
-     音 — 響く青銅の鉦（金文「音」の横棒＋三角＋左右の飾り＋底の器に一致）
-     ========================================================= */
-  var ON_SVG = [
-    '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 上の横棒（両端が尖る） -->',
-    '  <path d="M 26 38 C 50 31 84 28 100 30 C 116 28 150 31 174 38 C 180 40 178 48 170 48 C 148 43 116 43 100 45 C 84 43 52 43 30 48 C 22 48 20 40 26 38 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 40 41 C 64 36 86 34 100 36 C 114 34 138 36 160 41" fill="none" stroke="#fae39e" stroke-width="3.2"/>',
-    '  <!-- 垂れ下がる三角の舌 -->',
-    '  <path d="M 86 48 C 92 48 108 48 114 48 L 104 78 C 102 83 98 83 96 78 Z" fill="#b58524" stroke="#3a332c" stroke-width="4.5"/>',
-    '  <path d="M 95 53 L 100 68" fill="none" stroke="#fae39e" stroke-width="2.8"/>',
-    '  <!-- 左右の飾り玉 -->',
-    '  <circle cx="58" cy="84" r="15" fill="#b58524" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <circle cx="58" cy="84" r="6" fill="#fae39e" stroke="#3a332c" stroke-width="3.2"/>',
-    '  <circle cx="142" cy="84" r="15" fill="#b58524" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <circle cx="142" cy="84" r="6" fill="#fae39e" stroke="#3a332c" stroke-width="3.2"/>',
-    '  <!-- 底の丸い器（音を響かせる鉦） -->',
-    '  <path d="M 56 104 C 50 132 54 162 72 176 C 88 187 112 187 128 176 C 146 162 150 132 144 104 C 138 96 122 94 108 96 L 108 110 C 122 108 132 110 134 118 C 136 138 128 156 114 164 C 104 170 96 170 86 164 C 72 156 64 138 66 118 C 68 110 78 108 92 110 L 92 96 C 78 94 62 96 56 104 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5.2"/>',
-    '  <path d="M 68 120 C 66 140 72 158 86 168" fill="none" stroke="#fae39e" stroke-width="4"/>',
-    '  <path d="M 132 120 C 134 140 128 158 114 168" fill="none" stroke="#b58524" stroke-width="3.4"/>',
-    '  <path d="M 80 132 C 92 127 108 127 120 132 C 125 135 125 143 120 146 C 108 151 92 151 80 146 C 75 143 75 135 80 132 Z" fill="#b58524" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <path d="M 86 137 C 96 134 106 134 116 138" fill="none" stroke="#fae39e" stroke-width="2.8"/>',
-    '  <!-- 音のきらめき -->',
-    '  ' + sparkle(36, 130, 4.8),
-    '  ' + sparkle(164, 132, 4.4),
-    '  ' + sparkle(160, 58, 3.8),
     '</g>'
   ].join('');
 
@@ -151,42 +119,6 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '  <ellipse cx="112" cy="49" rx="4" ry="2.6" fill="#f8b195"/>',
     '  ' + sparkle(38, 68, 4.4),
     '  ' + sparkle(162, 74, 4.4),
-    '</g>'
-  ].join('');
-
-  /* =========================================================
-     学 — 交差した筆と学び舎の屋根で学ぶ子（甲骨文「學」の骨格に一致）
-     ========================================================= */
-  var GAKU_SVG = [
-    '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 交差した二本の筆（甲骨文「學」の上の✕） -->',
-    '  <path d="M 74 22 L 128 76" fill="none" stroke="#3a332c" stroke-width="18"/>',
-    '  <path d="M 74 22 L 128 76" fill="none" stroke="#d4ab82" stroke-width="10"/>',
-    '  <path d="M 78 26 L 120 68" fill="none" stroke="#fff6e8" stroke-width="3.2"/>',
-    '  <path d="M 116 64 L 132 80 C 136 84 132 90 126 88 L 112 76 Z" fill="#3a332c" stroke="#3a332c" stroke-width="4"/>',
-    '  <path d="M 126 22 L 72 76" fill="none" stroke="#3a332c" stroke-width="18"/>',
-    '  <path d="M 126 22 L 72 76" fill="none" stroke="#d4ab82" stroke-width="10"/>',
-    '  <path d="M 122 26 L 80 68" fill="none" stroke="#fff6e8" stroke-width="3.2"/>',
-    '  <path d="M 84 64 L 68 80 C 64 84 68 90 74 88 L 88 76 Z" fill="#3a332c" stroke="#3a332c" stroke-width="4"/>',
-    '  <!-- 学び舎の屋根（∧）と二本の柱 -->',
-    '  <path d="M 58 120 C 60 114 66 108 74 100 L 94 84 C 98 80 102 80 106 84 L 126 100 C 134 108 140 114 142 120 C 146 128 138 134 130 128 L 106 110 L 100 106 L 94 110 L 70 128 C 62 134 54 128 58 120 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="5.2"/>',
-    '  <path d="M 70 112 C 80 102 92 94 100 88 C 108 94 120 102 130 112" fill="none" stroke="#d4ab82" stroke-width="3.6"/>',
-    '  <path d="M 68 126 C 66 142 66 162 68 182 L 84 182 C 82 162 82 142 86 122 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 132 126 C 134 142 134 162 132 182 L 116 182 C 118 162 118 142 114 122 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 73 132 C 73 148 73 164 74 176" fill="none" stroke="#d4ab82" stroke-width="3.2"/>',
-    '  <path d="M 127 132 C 127 148 127 164 126 176" fill="none" stroke="#d4ab82" stroke-width="3.2"/>',
-    '  <!-- 屋根の下で学ぶ子 -->',
-    '  <circle cx="100" cy="140" r="14" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 87 136 C 88 122 112 122 113 136 C 106 129 94 129 87 136 Z" fill="#3a332c" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <circle cx="95" cy="141" r="2.4" fill="#3a332c"/>',
-    '  <circle cx="105" cy="141" r="2.4" fill="#3a332c"/>',
-    '  <path d="M 96 148 C 99 152 101 152 104 148" fill="none" stroke="#3a332c" stroke-width="2.6"/>',
-    '  <ellipse cx="89" cy="147" rx="3.8" ry="2.4" fill="#f8b195"/>',
-    '  <ellipse cx="111" cy="147" rx="3.8" ry="2.4" fill="#f8b195"/>',
-    '  <!-- 地面の帯 -->',
-    '  <path d="M 62 180 C 78 176 122 176 138 180 C 144 182 142 186 134 186 L 66 186 C 58 186 56 182 62 180 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.4"/>',
-    '  ' + sparkle(40, 62, 4.6),
-    '  ' + sparkle(160, 58, 4.2),
     '</g>'
   ].join('');
 
@@ -382,7 +314,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   ].join('');
 
   /* =========================================================
-     青 — 土台から伸びる青草と藍の染め壺（金文「青」の生＋丹に一致）
+     青 — 芽生える草（生）と、澄んだ水・丹砂の井戸（丹）（金文「青」の生＋丹に一致）
      ========================================================= */
   var AO_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
@@ -396,16 +328,20 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '  <path d="M 76 68 C 88 64 112 64 124 68 C 130 70 130 80 124 82 C 112 86 88 86 76 82 C 70 80 70 70 76 68 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.8"/>',
     '  <path d="M 64 86 C 86 80 114 80 136 86 C 142 88 142 100 136 102 C 114 108 86 108 64 102 C 58 100 58 88 64 86 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="5"/>',
     '  <path d="M 74 91 C 92 87 108 87 126 91" fill="none" stroke="#d4ab82" stroke-width="3.2"/>',
-    '  <!-- 藍の染め壺（丹の部分） -->',
-    '  <path d="M 58 106 C 50 106 44 112 44 122 L 44 154 C 44 170 58 182 76 184 L 124 184 C 142 182 156 170 156 154 L 156 122 C 156 112 150 106 142 106 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="5.5"/>',
-    '  <path d="M 54 116 C 72 110 128 110 146 116" fill="none" stroke="#bce2f2" stroke-width="4.4"/>',
-    '  <path d="M 52 158 C 68 170 132 170 148 158" fill="none" stroke="#357396" stroke-width="4"/>',
-    '  <path d="M 56 122 C 56 138 56 152 58 164" fill="none" stroke="#bce2f2" stroke-width="3.2"/>',
-    '  <!-- 壺の中の印（丹の点） -->',
-    '  <path d="M 78 132 C 92 127 108 127 122 132 C 128 135 128 145 122 148 C 108 153 92 153 78 148 C 72 145 72 135 78 132 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <circle cx="100" cy="140" r="7" fill="#e36846" stroke="#3a332c" stroke-width="3.4"/>',
-    '  <path d="M 50 168 C 44 176 42 182 44 186 L 58 186 C 56 180 58 174 62 168 Z" fill="#357396" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <path d="M 150 168 C 156 176 158 182 156 186 L 142 186 C 144 180 142 174 138 168 Z" fill="#357396" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <!-- 井戸の枠（丹の井戸） -->',
+    '  <rect x="50" y="112" width="100" height="72" rx="12" fill="#8e9aa3" stroke="#3a332c" stroke-width="5"/>',
+    '  <!-- 澄んだ井戸の水 -->',
+    '  <rect x="64" y="128" width="72" height="44" rx="8" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 72 138 C 84 134 100 134 112 138" fill="none" stroke="#bce2f2" stroke-width="4"/>',
+    '  <path d="M 78 150 C 86 148 92 148 98 150" fill="none" stroke="#bce2f2" stroke-width="3"/>',
+    '  <!-- 水底の丹砂（赤い鉱物） -->',
+    '  <path d="M 88 160 C 94 150 108 150 114 160 C 110 168 92 168 88 160 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <circle cx="97" cy="157" r="2.8" fill="#f8b195"/>',
+    '  <!-- 井戸枠のハイライトと留め具 -->',
+    '  <path d="M 58 118 C 78 114 122 114 142 118" fill="none" stroke="#cbd4db" stroke-width="3.8"/>',
+    '  <path d="M 58 176 C 78 180 122 180 142 176" fill="none" stroke="#5c6770" stroke-width="3.4"/>',
+    '  <circle cx="58" cy="148" r="4.2" fill="#cbd4db" stroke="#3a332c" stroke-width="3"/>',
+    '  <circle cx="142" cy="148" r="4.2" fill="#cbd4db" stroke="#3a332c" stroke-width="3"/>',
     '  ' + sparkle(32, 62, 4.4),
     '  ' + sparkle(168, 52, 4.2),
     '</g>'
@@ -449,31 +385,31 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   ].join('');
 
   /* =========================================================
-     白 — つややかな白い米粒（甲骨文「白」の涙型＋中の帯に一致）
+     白 — どんぐりの実（台座の殻斗と白い実。甲骨文「白」の尖った楕円＋横線に一致）
      ========================================================= */
   var HAKU_SVG = [
-    '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 白い米粒（甲骨文「白」の涙型） -->',
-    '  <path d="M 100 20 C 112 34 134 62 142 96 C 152 132 138 164 112 176 C 104 180 96 180 88 176 C 62 164 48 132 58 96 C 66 62 88 34 100 20 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="5.5"/>',
-    '  <!-- 右側の淡い陰 -->',
-    '  <path d="M 122 46 C 136 70 141 98 136 124 C 130 150 116 166 100 174 C 120 158 128 134 128 106 C 128 82 126 60 122 46 Z" fill="#d6b692"/>',
-    '  <!-- 中ほどの帯 -->',
-    '  <path d="M 68 104 C 82 98 118 98 132 104 C 139 107 139 119 132 122 C 118 128 82 128 68 122 C 61 119 61 107 68 104 Z" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 76 108 C 90 104 110 104 124 108" fill="none" stroke="#d6b692" stroke-width="3.2"/>',
-    '  <!-- 左のつや -->',
-    '  <path d="M 78 62 C 70 78 66 98 66 118" fill="none" stroke="#ffffff" stroke-width="5"/>',
-    '  <path d="M 92 44 C 86 54 82 66 80 78" fill="none" stroke="#ffffff" stroke-width="4"/>',
-    '  <!-- 穂先の小さな葉 -->',
-    '  <path d="M 100 22 C 94 16 86 14 80 16 C 86 22 92 26 98 28 Z" fill="#68a365" stroke="#3a332c" stroke-width="3.8"/>',
-    '  <path d="M 100 22 C 106 16 114 14 120 16 C 114 22 108 26 102 28 Z" fill="#68a365" stroke="#3a332c" stroke-width="3.8"/>',
-    '  ' + sparkle(42, 74, 4.6),
-    '  ' + sparkle(160, 66, 4.2),
-    '  ' + sparkle(46, 148, 4),
+    '<g stroke-linecap="round" stroke-linejoin="round" transform="translate(30.05 37.52) scale(0.756)">',
+    '  <!-- 白い実（どんぐりの実） -->',
+    '  <path d="M 56 78 C 52 112 62 150 100 186 C 138 150 148 112 144 78 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="5.5"/>',
+    '  <!-- 実の右側の淡い陰 -->',
+    '  <path d="M 128 86 C 136 112 130 142 104 176 C 124 152 132 122 128 86 Z" fill="#e6d2b5"/>',
+    '  <!-- 台座（どんぐりの殻斗） -->',
+    '  <path d="M 44 80 C 44 50 68 28 100 28 C 132 28 156 50 156 80 C 140 92 120 96 100 96 C 80 96 60 92 44 80 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="5.2"/>',
+    '  <!-- 殻斗の鱗模様 -->',
+    '  <path d="M 60 72 C 68 62 76 54 84 48 M 84 78 C 92 66 100 56 110 46 M 108 80 C 116 68 124 58 132 50" fill="none" stroke="#d4ab82" stroke-width="3.2"/>',
+    '  <path d="M 100 36 C 100 50 100 64 100 80 M 70 48 C 78 58 86 68 94 80 M 130 48 C 122 58 114 68 106 80" fill="none" stroke="#6b4527" stroke-width="2.6" opacity="0.8"/>',
+    '  <!-- 殻斗のふちの帯 -->',
+    '  <path d="M 48 78 C 64 90 80 94 100 94 C 120 94 136 90 152 78 C 152 86 138 100 100 100 C 62 100 48 86 48 78 Z" fill="#b58524" stroke="#3a332c" stroke-width="4"/>',
+    '  <!-- へたの短い柄 -->',
+    '  <path d="M 97 28 C 96 20 100 12 106 8 C 110 14 109 22 104 28 Z" fill="#6b4527" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <!-- 実のつや -->',
+    '  <path d="M 76 104 C 70 124 72 146 86 166" fill="none" stroke="#ffffff" stroke-width="5"/>',
+    '  <path d="M 90 106 C 88 116 88 126 90 136" fill="none" stroke="#ffffff" stroke-width="3.6"/>',
     '</g>'
   ].join('');
 
   /* =========================================================
-     正 — 朱の印へまっすぐ踏み出す足（甲骨文「正」の口＋止に一致）
+     正 — 城郭・目標の囲いへまっすぐ踏み出す足（甲骨文「正」の囗＋止に一致）
      ========================================================= */
   var TADASHI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
@@ -503,15 +439,18 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      登録（小1 バッチ 1-4: 20字）
      ========================================================= */
   window.APP17_V2_ITEMS.push(
-    /* 年（形声・甲骨文一体: 禾＋人） */
+    /* 年（会意: 稲穂禾を人が背負う・禾＋人） */
     {
       char: '年',
-      mode: 'phono',
+      mode: 'ideograph',
       components: [
         { glyph: '禾', label: 'いね（稲穂）' },
         { glyph: '人', label: 'ひと（運ぶ人）' }
       ],
-      illustrationSvg: NEN_SVG
+      illustrationParts: [
+        { part: '禾', box: { x: 46.1, y: 12.7, w: 107.3, h: 107.3 }, preserveAspectRatio: 'none' },
+        { part: '人', box: { x: 43.8, y: 78.4, w: 112.4, h: 110.7 }, preserveAspectRatio: 'none' }
+      ]
     },
     /* 早（既存の共通部首「早」を再利用） */
     {
@@ -530,10 +469,13 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
       char: '音',
       mode: 'ideograph',
       components: [
-        { glyph: '言', label: 'ことば（音）' },
-        { glyph: '・', label: '音を表す点' }
+        { glyph: '言', label: 'ことば（言）' },
+        { glyph: '指事点', label: '口の中の音の印' }
       ],
-      illustrationSvg: ON_SVG
+      illustrationParts: [
+        { part: '言', box: { x: 0, y: 0, w: 200, h: 200 } },
+        { part: '指事点', box: { x: 66, y: 130, w: 68, h: 40 } }
+      ]
     },
     {
       char: '文',
@@ -553,16 +495,20 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { part: '子', box: { x: 46, y: 76, w: 108, h: 110 }, preserveAspectRatio: 'none' }
       ]
     },
+    /* 学（爻＋宀＋子・木組みの算木と屋根と学ぶ子） */
     {
       char: '学',
       mode: 'ideograph',
       components: [
-        { glyph: '爻', label: '交差した筆' },
-        { glyph: '子', label: '学ぶ子' }
+        { glyph: '爻', label: '交差する木組み・算木（爻）' },
+        { glyph: '子', label: '学ぶ子ども' }
       ],
-      illustrationSvg: GAKU_SVG
-    },
-    /* 校（木＋交・左右配置） */
+      illustrationParts: [
+        { part: '爻', box: { x: 44, y: 34, w: 112, h: 84 }, preserveAspectRatio: 'none' },
+        { part: '宀', box: { x: 16.5, y: 20.4, w: 167, h: 90 }, preserveAspectRatio: 'none' },
+        { part: '子', box: { x: 42, y: 84, w: 116, h: 104 }, preserveAspectRatio: 'none' }
+      ]
+    },    /* 校（木＋交・左右配置） */
     {
       char: '校',
       mode: 'phono',
@@ -582,22 +528,27 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '止', label: 'あし（足あと）' },
         { glyph: '人', label: 'ひと（歩む人）' }
       ],
-      illustrationSvg: SEN_SVG
+      illustrationParts: [
+        { part: '止', box: { x: 53.3, y: 13.7, w: 90.5, h: 75.6 }, preserveAspectRatio: 'none' },
+        { part: '人', box: { x: 37.2, y: 76.5, w: 125.7, h: 110.5 }, preserveAspectRatio: 'none' }
+      ]
     },
     {
       char: '本',
       mode: 'ideograph',
       components: [
         { glyph: '木', label: 'き（木）' },
-        { glyph: '・', label: '根もとの印' }
+        { glyph: '指事横線', label: '根もとの印' }
       ],
-      illustrationSvg: HON_SVG
+      illustrationParts: [
+        { part: '木', box: { x: 4, y: 6, w: 192, h: 188 }, preserveAspectRatio: 'none' },
+        { part: '指事横線', box: { x: 44, y: 136, w: 112, h: 46 }, preserveAspectRatio: 'none' }
+      ]
     },
     {
       char: '玉',
       mode: 'pictograph',
-      illustrationSvg: GYOKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.366 12.0706) scale(0.78 0.8792)">' + GYOKU_SVG + '</g>'},
     {
       char: '王',
       mode: 'pictograph',
@@ -611,19 +562,18 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '糸',
       mode: 'pictograph',
-      illustrationSvg: ITO_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.308 10.1932) scale(0.78 0.8892)">' + ITO_SVG + '</g>'},
     /* 町（田＋丁・左右配置） */
     {
-      char: '町',
+      char: '町', originFit: 1,
       mode: 'phono',
       components: [
         { glyph: '田', label: 'たんぼ（田）' },
         { glyph: '丁', label: 'チョウ（音）' }
       ],
       illustrationParts: [
-        { part: '田', box: { x: 8, y: 44, w: 94, h: 112 }, preserveAspectRatio: 'none' },
-        { part: '丁', box: { x: 100, y: 4, w: 92, h: 220 }, preserveAspectRatio: 'none' }
+        { part: '田', box: { x: -2.1, y: 18.9, w: 113.3, h: 123.8 }, preserveAspectRatio: 'none' },
+        { part: '丁', box: { x: 108.8, y: -25.3, w: 110.9, h: 243.1 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 村（木＋寸・左右配置） */
@@ -644,10 +594,11 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
       mode: 'ideograph',
       components: [
         { glyph: '生', label: '芽生える草' },
-        { glyph: '丹', label: '藍の染め壺' }
+        { glyph: '丹', label: '井戸・丹砂（丹）' }
       ],
       illustrationSvg: AO_SVG
     },
+    /* 赤（大＋火・上下配置） */
     {
       char: '赤',
       mode: 'ideograph',
@@ -655,22 +606,28 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '大', label: 'ひと（大）' },
         { glyph: '火', label: 'ひ（火）' }
       ],
-      illustrationSvg: SEKI_SVG
+      illustrationParts: [
+        { part: '大', box: { x: 44.4, y: 10.8, w: 110.5, h: 107.3 }, preserveAspectRatio: 'none' },
+        { part: '火', box: { x: 60.1, y: 84.0, w: 79.8, h: 100.1 }, preserveAspectRatio: 'none' }
+      ]
     },
     {
       char: '白',
       mode: 'pictograph',
       illustrationSvg: HAKU_SVG
     },
+    /* 正（囗＋止・上下配置） */
     {
       char: '正',
       mode: 'ideograph',
       components: [
-        { glyph: '口', label: 'まち（めあて）' },
+        { glyph: '囗', label: 'まち・めあての囲い（囗）' },
         { glyph: '止', label: 'あし（足）' }
       ],
-      illustrationSvg: TADASHI_SVG
+      illustrationParts: [
+        { part: '囗', box: { x: 34, y: -6, w: 132, h: 82 }, preserveAspectRatio: 'none' },
+        { part: '止', box: { x: 8, y: 76, w: 184, h: 120 }, preserveAspectRatio: 'none' }
+      ]
     }
   );
-
 })();

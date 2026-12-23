@@ -61,19 +61,41 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var YUKI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 雨雲 -->',
-    '  <path d="M 34 52 C 26 32 46 16 70 20 C 80 8 108 8 118 22 C 142 14 166 30 162 52 C 170 62 162 72 150 72 L 50 72 C 36 70 26 60 34 52 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 54 40 C 64 30 78 26 90 28 M 112 28 C 126 28 140 34 148 44" fill="none" stroke="#fff6e8" stroke-width="3.6"/>',
-    '  <!-- 降る雪のかけら -->',
-    '  ' + snowflake(60, 86, 9),
-    '  ' + snowflake(100, 90, 10),
-    '  ' + snowflake(140, 86, 9),
-    '  <!-- 彗（ほうきで掃くような2本の大雪の帯） -->',
-    '  <path d="M 86 100 C 74 120 62 148 56 174 C 52 188 74 194 78 180 C 84 152 94 124 104 108 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 114 106 C 126 124 138 150 146 174 C 150 188 172 184 168 170 C 158 144 146 120 132 100 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 82 122 C 76 142 72 160 70 176 M 130 124 C 136 142 144 160 152 174" fill="none" stroke="#9fc3e0" stroke-width="3.6"/>',
-    '  ' + sparkle(24, 122, 4.4),
-    '  ' + sparkle(176, 124, 4.4),
+    '<!-- 上の雲（雨雲の覆い） -->',
+    '<path d="M 78 84 C 74 72 74 56 80 48 C 88 40 102 40 112 39 C 122 36 132 38 136 46 C 140 54 138 64 134 72" fill="none" stroke="#3a332c" stroke-width="15"/>',
+    '<path d="M 78 84 C 74 72 74 56 80 48 C 88 40 102 40 112 39 C 122 36 132 38 136 46 C 140 54 138 64 134 72" fill="none" stroke="#b9d6ea" stroke-width="8.8"/>',
+    '<path d="M 80 54 C 88 44 104 43 114 42 C 124 40 132 42 136 48" fill="none" stroke="#e7f2fa" stroke-width="3"/>',
+    '<!-- 雲から垂れる雨のしずく（3本） -->',
+    '<path d="M 104 44 C 107 54 108 66 106 78" fill="none" stroke="#3a332c" stroke-width="13"/>',
+    '<path d="M 104 44 C 107 54 108 66 106 78" fill="none" stroke="#b9d6ea" stroke-width="7"/>',
+    '<path d="M 78 78 C 76 82 76 86 78 90" fill="none" stroke="#8fc0e2" stroke-width="5"/>',
+    '<path d="M 134 66 C 136 70 136 74 134 78" fill="none" stroke="#8fc0e2" stroke-width="5"/>',
+    '<!-- 左の雪の結晶枝（縦に降る筋） -->',
+    '<path d="M 88 64 C 86 92 81 124 78 166" fill="none" stroke="#3a332c" stroke-width="10.4"/>',
+    '<path d="M 88 64 C 86 92 81 124 78 166" fill="none" stroke="#ffffff" stroke-width="5"/>',
+    '<path d="M 86 104 C 82 96 78 90 72 86" fill="none" stroke="#3a332c" stroke-width="9.6"/>',
+    '<path d="M 86 104 C 82 96 78 90 72 86" fill="none" stroke="#ffffff" stroke-width="4.4"/>',
+    '<path d="M 83 126 C 78 116 74 110 68 106" fill="none" stroke="#3a332c" stroke-width="9.6"/>',
+    '<path d="M 83 126 C 78 116 74 110 68 106" fill="none" stroke="#ffffff" stroke-width="4.4"/>',
+    '<path d="M 80 146 C 76 138 73 133 69 129" fill="none" stroke="#3a332c" stroke-width="9"/>',
+    '<path d="M 80 146 C 76 138 73 133 69 129" fill="none" stroke="#ffffff" stroke-width="4"/>',
+    '<!-- 右の雪の結晶枝 -->',
+    '<path d="M 120 64 C 116 94 108 128 100 166" fill="none" stroke="#3a332c" stroke-width="10.4"/>',
+    '<path d="M 120 64 C 116 94 108 128 100 166" fill="none" stroke="#ffffff" stroke-width="5"/>',
+    '<path d="M 116 106 C 112 98 108 92 102 88" fill="none" stroke="#3a332c" stroke-width="9.6"/>',
+    '<path d="M 116 106 C 112 98 108 92 102 88" fill="none" stroke="#ffffff" stroke-width="4.4"/>',
+    '<path d="M 111 128 C 106 120 102 114 96 110" fill="none" stroke="#3a332c" stroke-width="9.6"/>',
+    '<path d="M 111 128 C 106 120 102 114 96 110" fill="none" stroke="#ffffff" stroke-width="4.4"/>',
+    '<path d="M 106 148 C 102 141 99 136 95 132" fill="none" stroke="#3a332c" stroke-width="9"/>',
+    '<path d="M 106 148 C 102 141 99 136 95 132" fill="none" stroke="#ffffff" stroke-width="4"/>',
+    '<!-- 左右の雪つぶ（しずく形） -->',
+    '<path d="M 50 96 C 56 106 58 126 54 140 C 50 146 46 142 45 132 C 44 118 46 104 50 96 Z" fill="#bfe0f5" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 48 112 C 47 122 47 130 49 136" fill="none" stroke="#e7f2fa" stroke-width="3"/>',
+    '<path d="M 140 88 C 146 98 148 118 144 132 C 140 138 136 134 135 124 C 134 110 136 96 140 88 Z" fill="#bfe0f5" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 138 104 C 137 114 137 122 139 128" fill="none" stroke="#e7f2fa" stroke-width="3"/>',
+    '<!-- 雪のアクセント -->',
+    '<path d="M 62 148 L 65 154 M 62 160 L 65 154 M 56 151 L 71 157 M 56 157 L 71 151" fill="none" stroke="#8fc0e2" stroke-width="3"/>',
+    '<path d="M 132 146 L 135 152 M 132 158 L 135 152 M 126 149 L 141 155 M 126 155 L 141 149" fill="none" stroke="#8fc0e2" stroke-width="3"/>',
     '</g>'
   ].join('');
 
@@ -229,23 +251,44 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var KAZE_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 尾羽（右下へ流れる3枚） -->',
-    '  <path d="M 116 94 C 136 78 156 64 178 58 C 182 68 170 78 152 90 C 138 100 126 106 118 110 Z" fill="#b5dcb0" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 120 110 C 142 102 164 100 184 104 C 184 116 166 118 146 120 C 132 122 122 120 118 116 Z" fill="#68a365" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 112 124 C 134 128 154 140 170 156 C 164 166 148 158 130 148 C 118 142 110 136 108 130 Z" fill="#b5dcb0" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 86 128 C 74 144 62 162 56 180 C 46 176 54 156 66 138 C 74 126 80 120 86 116 Z" fill="#68a365" stroke="#3a332c" stroke-width="5"/>',
-    '  <!-- からだ -->',
-    '  <path d="M 84 56 C 96 44 118 48 122 66 C 124 78 114 88 116 100 C 120 114 134 124 148 130 C 160 136 156 150 142 148 C 116 144 92 132 82 112 C 74 96 76 78 84 66 C 78 62 78 58 84 56 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 92 116 C 104 126 122 134 142 138" fill="none" stroke="#357396" stroke-width="3.6"/>',
-    '  <circle cx="99" cy="66" r="9" fill="#fff6e8" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <circle cx="100" cy="67" r="4" fill="#3a332c"/>',
-    '  <path d="M 110 56 C 122 54 134 58 142 66 C 134 68 124 66 116 62 Z" fill="#fae39e" stroke="#3a332c" stroke-width="4"/>',
-    '  <!-- 冠（3本のとさか） -->',
-    '  <path d="M 82 52 C 74 38 72 22 78 12 C 84 24 88 38 88 50 Z" fill="#e88c8c" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 94 48 C 92 32 96 18 104 12 C 102 26 100 40 98 52 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 106 54 C 112 40 122 30 132 26 C 124 38 118 48 112 58 Z" fill="#fae39e" stroke="#3a332c" stroke-width="4.6"/>',
-    '  ' + sparkle(36, 124, 4.4),
-    '  ' + sparkle(166, 170, 4.2),
+    '<!-- 下へ流れる長い尾羽 -->',
+    '<path d="M 48 112 C 42 132 48 156 72 174 C 63 159 58 142 62 122 Z" fill="#4fa7a0" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 50 126 C 50 142 58 158 68 168" fill="none" stroke="#9fd8d2" stroke-width="3"/>',
+    '<!-- 下の翼（後ろ下へ広がる羽） -->',
+    '<path d="M 64 108 C 82 122 100 132 118 142 C 128 147 136 152 140 156 C 126 154 112 148 96 140 C 82 132 70 124 60 120 Z" fill="#f0a24a" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 84 126 C 92 134 98 142 100 152 C 94 146 88 138 82 132 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.6"/>',
+    '<path d="M 104 138 C 112 146 118 154 120 162 C 114 156 108 148 102 143 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.6"/>',
+    '<path d="M 74 114 C 94 126 114 136 130 146" fill="none" stroke="#f6c85f" stroke-width="3"/>',
+    '<!-- 上の翼（右へ大きく伸びる羽） -->',
+    '<path d="M 72 82 C 96 80 120 84 140 94 C 152 99 162 103 166 101 C 158 109 144 112 130 107 C 114 102 92 96 72 92 Z" fill="#f6c85f" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 108 88 C 120 86 130 86 138 90 C 128 92 118 92 108 92 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.4"/>',
+    '<path d="M 130 100 C 138 104 144 110 146 118 C 140 112 134 106 128 104 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.4"/>',
+    '<path d="M 148 104 C 154 108 158 114 158 121 C 154 115 150 110 144 107 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.4"/>',
+    '<path d="M 82 88 C 104 86 126 92 146 100" fill="none" stroke="#fdf3dc" stroke-width="3"/>',
+    '<!-- 体（丸い胴） -->',
+    '<path d="M 58 68 C 42 78 38 98 46 112 C 52 122 66 126 78 120 C 88 114 90 98 84 86 C 78 76 68 70 58 68 Z" fill="#e36846" stroke="#3a332c" stroke-width="5"/>',
+    '<path d="M 54 92 C 50 102 52 112 58 118" fill="none" stroke="#f6c85f" stroke-width="4"/>',
+    '<!-- 胸の小羽 -->',
+    '<path d="M 62 116 C 70 120 76 128 76 136 C 70 132 64 126 58 122 Z" fill="#f0a24a" stroke="#3a332c" stroke-width="3.4"/>',
+    '<!-- 首 -->',
+    '<path d="M 56 66 C 54 76 52 84 52 96" fill="none" stroke="#3a332c" stroke-width="17"/>',
+    '<path d="M 56 66 C 54 76 52 84 52 96" fill="none" stroke="#e36846" stroke-width="9.4"/>',
+    '<!-- 立派な冠羽（三本） -->',
+    '<path d="M 50 52 C 45 43 45 34 51 27 C 56 34 58 43 56 54 Z" fill="#f6c85f" stroke="#3a332c" stroke-width="4.2"/>',
+    '<path d="M 58 52 C 58 39 62 30 70 26 C 76 34 72 45 66 54 Z" fill="#e36846" stroke="#3a332c" stroke-width="4.2"/>',
+    '<path d="M 70 50 C 74 42 78 36 84 34 C 84 42 80 50 74 56 Z" fill="#f6c85f" stroke="#3a332c" stroke-width="3.8"/>',
+    '<!-- 頭とくちばし（左向き） -->',
+    '<path d="M 52 50 C 62 48 70 54 72 62 C 74 70 68 76 60 76 C 52 76 46 70 46 62 C 46 56 48 52 52 50 Z" fill="#e36846" stroke="#3a332c" stroke-width="5"/>',
+    '<path d="M 48 58 C 43 58 38 58 34 59 C 39 64 44 66 50 66 Z" fill="#f6c85f" stroke="#3a332c" stroke-width="4.2"/>',
+    '<path d="M 48 63 C 44 65 40 66 36 65" fill="none" stroke="#3a332c" stroke-width="2.4"/>',
+    '<!-- 目と冠の飾り -->',
+    '<circle cx="60" cy="58" r="4.8" fill="#fdf3dc" stroke="#3a332c" stroke-width="3"/>',
+    '<circle cx="59" cy="58" r="2" fill="#3a332c"/>',
+    '<path d="M 50 44 C 52 40 56 40 58 44" fill="none" stroke="#3a332c" stroke-width="3"/>',
+    '<circle cx="52" cy="46" r="2.6" fill="#fdf3dc" stroke="#3a332c" stroke-width="2.2"/>',
+    '<!-- きらめき -->',
+    '<path d="M 140 74 L 142 80 L 148 82 L 142 84 L 140 90 L 138 84 L 132 82 L 138 80 Z" fill="#fae39e"/>',
+    '<path d="M 39 148 L 41 153 L 46 155 L 41 157 L 39 162 L 37 157 L 32 155 L 37 153 Z" fill="#fae39e"/>',
     '</g>'
   ].join('');
 
@@ -412,18 +455,31 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var TOKI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 上の止（足あと） -->',
-    '  <path d="M 54 90 C 54 82 146 82 146 90 C 150 98 142 104 132 102 L 68 102 C 58 104 50 98 54 90 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 56 88 C 48 70 44 52 48 38 C 56 34 64 44 64 60 L 66 86 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 94 86 C 88 64 86 40 92 26 C 102 22 110 36 108 52 L 106 86 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 132 86 C 134 66 138 50 146 40 C 156 42 156 56 152 70 L 144 90 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 64 68 L 62 82 M 100 58 L 100 78 M 144 62 L 140 80" fill="none" stroke="#d4ab82" stroke-width="3.4"/>',
-    '  <!-- 下の日（太陽の枠） -->',
-    '  <path d="M 52 118 C 52 110 140 110 148 118 L 148 176 C 148 186 140 190 130 188 L 70 188 C 58 190 52 182 52 174 Z" fill="#fae39e" stroke="#3a332c" stroke-width="5"/>',
-    '  <ellipse cx="100" cy="150" rx="26" ry="12" fill="#e8b84b" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <path d="M 64 130 C 76 124 124 124 136 130" fill="none" stroke="#fae39e" stroke-width="3.6"/>',
-    '  ' + sparkle(36, 46, 4.2),
-    '  ' + sparkle(168, 154, 4.2),
+    '<!-- 上: 足（止）のかかと（足のうら） -->',
+    '<path d="M 74 102 C 84 96 112 96 126 100 C 133 102 133 109 126 111 C 112 115 86 115 76 113 C 69 111 69 104 74 102 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
+    '<!-- 足の甲と足首 -->',
+    '<path d="M 92 100 C 87 80 85 58 89 42" fill="none" stroke="#3a332c" stroke-width="21"/>',
+    '<path d="M 92 100 C 87 80 85 58 89 42" fill="none" stroke="#f4dec2" stroke-width="12"/>',
+    '<!-- 上向きの足の指（2本） -->',
+    '<path d="M 94 40 C 98 36 102 33 105 32" fill="none" stroke="#3a332c" stroke-width="15"/>',
+    '<path d="M 94 40 C 98 36 102 33 105 32" fill="none" stroke="#f4dec2" stroke-width="6.6"/>',
+    '<path d="M 96 48 C 108 43 119 37 127 33" fill="none" stroke="#3a332c" stroke-width="16"/>',
+    '<path d="M 96 48 C 108 43 119 37 127 33" fill="none" stroke="#f4dec2" stroke-width="7.6"/>',
+    '<!-- 足首のわらじのひも（輪） -->',
+    '<ellipse cx="97" cy="74" rx="8.4" ry="9.4" fill="none" stroke="#3a332c" stroke-width="5.6"/>',
+    '<ellipse cx="97" cy="74" rx="8.4" ry="9.4" fill="none" stroke="#f6c85f" stroke-width="2.4"/>',
+    '<path d="M 88 82 C 94 86 102 86 107 82" fill="none" stroke="#e36846" stroke-width="4.6"/>',
+    '<!-- 下: 太陽（日）の額縁 -->',
+    '<path d="M 72 128 C 90 125 116 126 128 129 C 133 131 135 137 134 144 L 130 166 C 129 172 124 175 118 174 C 104 172 84 171 71 173 C 65 173 63 168 63 162 L 66 138 C 67 132 69 129 72 128 Z" fill="#c98f52" stroke="#3a332c" stroke-width="5"/>',
+    '<path d="M 72 136 C 88 133 114 134 127 137 C 129 138 130 141 130 145 L 127 163 C 126 167 123 169 118 168 C 104 166 86 165 73 167 C 69 167 67 164 67 160 L 70 142 C 70 139 71 137 72 136 Z" fill="#fdf3dc" stroke="#3a332c" stroke-width="3.6"/>',
+    '<!-- 太陽（日）: にっこり顔の太陽 -->',
+    '<circle cx="100" cy="151" r="14" fill="#f6c85f" stroke="#3a332c" stroke-width="4.2"/>',
+    '<circle cx="95" cy="148" r="2.2" fill="#3a332c"/>',
+    '<circle cx="105" cy="148" r="2.2" fill="#3a332c"/>',
+    '<path d="M 96 155 C 99 158 102 158 105 155" fill="none" stroke="#3a332c" stroke-width="2.4"/>',
+    '<path d="M 100 133 L 100 136 M 86 138 L 88 141 M 114 138 L 112 141" fill="none" stroke="#e8a63a" stroke-width="3"/>',
+    '<!-- きらめき -->',
+    '<path d="M 100 116 L 102 120 L 106 122 L 102 124 L 100 128 L 98 124 L 94 122 L 98 120 Z" fill="#fae39e"/>',
     '</g>'
   ].join('');
 
@@ -630,8 +686,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '谷',
       mode: 'pictograph',
-      illustrationSvg: TANI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(35.915 29.8244) scale(0.78 0.8261)">' + TANI_SVG + '</g>'},
     /* 池（形声: 氵＋也） */
     {
       char: '池',
@@ -676,8 +731,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '光',
       mode: 'ideograph',
-      illustrationSvg: HIKARI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.4227 15.0187) scale(0.7959 0.9391)">' + HIKARI_SVG + '</g>'},
     /* 春（会意） */
     {
       char: '春',
@@ -688,8 +742,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '夏',
       mode: 'ideograph',
-      illustrationSvg: NATSU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(18.281 14.1939) scale(0.78 0.8538)">' + NATSU_SVG + '</g>'},
     /* 秋（会意: 禾＋火） */
     {
       char: '秋',
@@ -698,8 +751,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '禾', label: 'いね（禾）' },
         { glyph: '火', label: 'ひ（火）' }
       ],
-      illustrationSvg: AKI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.142 14.1612) scale(0.78 0.8541)">' + AKI_SVG + '</g>'},
     /* 冬（会意） */
     {
       char: '冬',
@@ -710,8 +762,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '朝',
       mode: 'ideograph',
-      illustrationSvg: ASA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(19.69 14.5189) scale(0.78 0.8568)">' + ASA_SVG + '</g>'},
     /* 昼（会意: 聿＋日・古文字の配置に合わせた専用1枚絵） */
     {
       char: '昼',
@@ -777,8 +828,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '東',
       mode: 'pictograph',
-      illustrationSvg: HIGASHI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(18.87 16.7587) scale(0.78 0.8602)">' + HIGASHI_SVG + '</g>'},
     /* 西（象形） */
     {
       char: '西',
@@ -789,8 +839,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '南',
       mode: 'pictograph',
-      illustrationSvg: MINAMI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.985 15.5965) scale(0.78 0.8803)">' + MINAMI_SVG + '</g>'},
     /* 北（会意） */
     {
       char: '北',
@@ -801,8 +850,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '方',
       mode: 'pictograph',
-      illustrationSvg: HOU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(15.8508 33.3472) scale(0.78 0.78)">' + HOU_SVG + '</g>'},
     /* 海（形声: 氵＋毎・部品合成） */
     {
       char: '海',

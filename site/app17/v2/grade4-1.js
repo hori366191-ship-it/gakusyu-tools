@@ -107,31 +107,27 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var KURAI_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 亻: 左の立ち人 -->',
-    '  <circle cx="52" cy="44" r="17" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8" />',
-    '  <path d="M 38 40 C 40 28 52 24 62 28 C 68 32 68 40 66 46 C 60 38 50 38 46 46 C 44 50 38 48 38 40 Z" fill="#5a4636" stroke="#3a332c" stroke-width="3.4" />',
-    '  <circle cx="46" cy="46" r="2.2" fill="#3a332c" />',
-    '  <circle cx="58" cy="46" r="2.2" fill="#3a332c" />',
-    '  <path d="M 48 54 C 52 56 56 56 58 54" fill="none" stroke="#3a332c" stroke-width="3" />',
-    '  <path d="M 34 74 C 44 64 62 64 72 74 C 80 86 74 102 58 104 C 42 102 32 88 34 74 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="5" />',
-    '  <path d="M 38 84 C 30 108 28 136 32 162 L 54 162 C 50 138 50 112 56 96" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8" />',
-    '  <path d="M 34 160 C 28 166 28 176 36 178 C 48 180 56 178 60 170 C 60 164 56 160 52 160 Z" fill="#2d5478" stroke="#3a332c" stroke-width="4.4" />',
-    '  <!-- 立: 大地の台 -->',
-    '  <path d="M 96 164 C 118 154 150 154 174 164 C 186 170 186 180 172 182 L 102 182 C 90 180 88 170 96 164 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="5" />',
-    '  <path d="M 108 168 C 124 162 146 162 162 168" fill="none" stroke="#d4ab82" stroke-width="3.8" />',
-    '  <!-- 台の上にまっすぐ立つ人（立） -->',
-    '  <circle cx="136" cy="52" r="16" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8" />',
-    '  <path d="M 122 48 C 124 36 136 32 146 36 C 152 40 152 48 150 54 C 144 46 134 46 130 54 C 128 58 122 56 122 48 Z" fill="#5a4636" stroke="#3a332c" stroke-width="3.4" />',
-    '  <circle cx="131" cy="54" r="2.2" fill="#3a332c" />',
-    '  <circle cx="142" cy="54" r="2.2" fill="#3a332c" />',
-    '  <path d="M 132 61 C 136 63 140 63 143 61" fill="none" stroke="#3a332c" stroke-width="3" />',
-    '  <path d="M 136 72 C 122 76 112 86 112 98 C 120 104 152 104 160 98 C 160 86 150 76 136 72 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5" />',
-    '  <path d="M 126 98 C 122 120 122 142 126 162 M 146 98 C 150 120 150 142 146 162" fill="none" stroke="#3a332c" stroke-width="5" />',
-    '  <path d="M 118 164 C 114 170 116 176 124 178 L 148 178 C 156 176 158 170 154 164 Z" fill="#b58524" stroke="#3a332c" stroke-width="4.4" />',
-    '  <!-- 位置を示す光 -->',
-    '  <path d="M 164 42 L 172 34 M 168 58 L 180 58" fill="none" stroke="#e8b84b" stroke-width="4" />',
-    '  ' + sparkle(70, 34, 4),
-    '  ' + sparkle(166, 128, 4),
+    '  <!-- 大地: 両足を踏ん張る地面の線 -->',
+    '  <path d="M 40 152 C 70 157 108 162 148 164 C 151 165 150 170 145 170 C 108 168 70 164 40 158 C 39 156 39 152 40 152 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 52 158 C 76 162 108 166 136 168" fill="none" stroke="#d4ab82" stroke-width="3.2"/>',
+    '  <!-- 立: まっすぐ立つ人 -->',
+    '  <path d="M 88 38 C 92 39 95 43 96 48 L 84 48 C 85 43 86 40 88 38 Z" fill="#5a4636" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <circle cx="91" cy="58" r="15" fill="#f4dec2" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 78 52 C 80 43 90 39 98 43 C 104 46 104 52 103 56 C 97 50 88 50 84 54 C 82 57 77 56 78 52 Z" fill="#5a4636" stroke="#3a332c" stroke-width="3.4"/>',
+    '  <circle cx="86" cy="59" r="2.2" fill="#3a332c"/>',
+    '  <circle cx="97" cy="59" r="2.2" fill="#3a332c"/>',
+    '  <path d="M 88 65 C 91 67 94 67 97 65" fill="none" stroke="#3a332c" stroke-width="2.8"/>',
+    '  <!-- 黄の上衣と左右にのばした腕 -->',
+    '  <path d="M 82 68 C 70 82 58 102 46 121 C 43 127 50 131 54 125 C 66 108 79 92 90 82 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 100 68 C 112 82 123 100 132 118 C 135 124 142 121 139 114 C 131 96 119 78 107 66 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 80 68 C 72 80 72 94 78 106 L 107 106 C 113 94 113 80 105 68 C 97 64 88 64 80 68 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <!-- 両足 -->',
+    '  <path d="M 79 104 C 75 120 72 138 73 152 L 85 153 C 85 137 88 120 92 106 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 99 104 C 101 122 103 140 103 155 L 115 156 C 114 138 111 120 107 106 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 72 150 C 68 156 70 162 78 163 L 91 163 C 94 160 93 153 85 152 Z" fill="#2d5478" stroke="#3a332c" stroke-width="4"/>',
+    '  <path d="M 102 153 C 100 160 103 167 112 168 L 122 167 C 125 163 123 156 115 155 Z" fill="#2d5478" stroke="#3a332c" stroke-width="4"/>',
+    '  ' + sparkle(62, 92, 3.4),
+    '  ' + sparkle(130, 140, 3.2),
     '</g>'
   ].join('');
 
@@ -783,8 +779,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '夂', label: '足をひきずる形（夂）' },
         { glyph: '旡', label: '胸を詰まらせる形（旡）' }
       ],
-      illustrationSvg: AI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.6483 15.5865) scale(0.78 0.8804)">' + AI_SVG + '</g>'},
     /* 案（形声: 木＋安・部品合成） */
     {
       char: '案',
@@ -802,8 +797,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '以',
       mode: 'pictograph',
-      illustrationSvg: I_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(12.6316 10.3977) scale(0.78 0.8776)">' + I_SVG + '</g>'},
     /* 衣（象形） */
     {
       char: '衣',
@@ -828,8 +822,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '艹', label: 'くさかんむり（艹）' },
         { glyph: '次', label: 'シ（音）' }
       ],
-      illustrationSvg: IBARA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(17.1886 1.3876) scale(0.8198 0.9674)">' + IBARA_SVG + '</g>'},
     /* 印（会意: 爪＋卩） */
     {
       char: '印',
@@ -838,8 +831,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '爪', label: '手（爪）' },
         { glyph: '卩', label: 'ひざまずく人（卩）' }
       ],
-      illustrationSvg: IN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(17.0415 -2.0012) scale(0.8278 0.9768)">' + IN_SVG + '</g>'},
     /* 英（形声: 艹＋央） */
     {
       char: '英',
@@ -858,8 +850,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '木', label: 'き（木）' },
         { glyph: '𤇾', label: 'エイ（音）' }
       ],
-      illustrationSvg: SAKAE_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(10.2746 -10.5825) scale(0.8973 1.0588)">' + SAKAE_SVG + '</g>'},
     /* 媛（形声: 女＋爰） */
     {
       char: '媛',
@@ -878,8 +869,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '土', label: 'つちへん（土）' },
         { glyph: '監', label: 'エン（音）' }
       ],
-      illustrationSvg: SHIO_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.82 24.8888) scale(0.78 0.8393)">' + SHIO_SVG + '</g>'},
     /* 岡（形声: 山＋网） */
     {
       char: '岡',
@@ -954,8 +944,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '貝', label: 'かい（貝）' },
         { glyph: '加', label: 'ガ（音）' }
       ],
-      illustrationSvg: GA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(8.544 -11.293) scale(0.8621 1.0173)">' + GA_SVG + '</g>'},
     /* 改（形声: 攵＋己） */
     {
       char: '改',
@@ -964,8 +953,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '攵', label: 'ぼくづくり（攵）' },
         { glyph: '己', label: 'カイ（音）' }
       ],
-      illustrationSvg: ARATAME_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(-5.5693 -6.851) scale(0.9979 1.1775)">' + ARATAME_SVG + '</g>'},
     /* 械（形声: 木＋戒） */
     {
       char: '械',
@@ -984,8 +972,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '宀', label: '屋根（宀）' },
         { glyph: '口', label: '災いのもと（口）' }
       ],
-      illustrationSvg: GAI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.01 14.6086) scale(0.78 0.8651)">' + GAI_SVG + '</g>'},
     /* 街（形声: 行＋圭） */
     {
       char: '街',

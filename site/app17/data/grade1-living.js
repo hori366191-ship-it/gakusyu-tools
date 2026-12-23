@@ -1377,7 +1377,7 @@
     fromPrimitive('見', {
       gyo: 'ま', sortKana: 'みる',
       on: ['ケン'], kun: ['み・る', 'み・える', 'み・せる'], category: '会意'
-    }, makeKenParts(), ['大きな目（目）をのせた、', 'ひざまずく人（儿）の形']),
+    }, makeKenParts(), ['大きな「目」を、', 'ひざまずく「人」の上にのせた形']),
     fromPrimitive('虫', {
       gyo: 'ま', sortKana: 'むし',
       on: ['チュウ'], kun: ['むし'], category: '象形'

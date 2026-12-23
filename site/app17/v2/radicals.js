@@ -441,30 +441,268 @@ window.APP17_V2_RADICALS['寸'] = `
   <circle cx="150" cy="172" r="3" fill="#e36846" stroke="#3a332c" stroke-width="1.8"/>
 </g>`;
 
-/* 早（そう・はやい）: 草や甲の上から昇る朝日（小篆「早」の骨格に一致） */
+/* 早（そう・はやい）: 草の芽（下）の上に、いち早く昇る朝日（上）。小篆「早」の日＋屮の骨格に一致 */
 window.APP17_V2_RADICALS['早'] = `
 <g stroke-linecap="round" stroke-linejoin="round">
-  <!-- 朝日の光線 -->
-  <path d="M 65 18 L 69 10 L 75 17 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="3.4"/>
-  <path d="M 94 14 L 100 7 L 106 14 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="3.4"/>
-  <path d="M 125 17 L 131 10 L 135 18 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="3.4"/>
-  <!-- 朝日（上のお日さま） -->
-  <ellipse cx="100" cy="38" rx="34" ry="24" fill="#e36846" stroke="#3a332c" stroke-width="5.5"/>
-  <ellipse cx="91" cy="31" rx="17" ry="8" fill="#f8b195"/>
-  <ellipse cx="100" cy="38" rx="15" ry="9" fill="#fae39e"/>
-  <!-- 地平線の帯 -->
-  <path d="M 62 33 C 62 31 64 30 66 30 L 134 30 C 136 30 138 31 138 33 L 138 43 C 138 45 136 46 134 46 L 66 46 C 64 46 62 45 62 43 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4"/>
-  <!-- 下の緑の丘（苗を包む甲） -->
-  <ellipse cx="100" cy="102" rx="38" ry="28" fill="#68a365" stroke="#3a332c" stroke-width="5.5"/>
-  <ellipse cx="88" cy="90" rx="19" ry="9" transform="rotate(-14 88 90)" fill="#b5dcb0"/>
-  <path d="M 70 116 C 82 124 100 128 118 124 C 128 121 134 116 136 110 C 138 122 126 132 100 132 C 78 132 66 124 64 112 Z" fill="#3f7340"/>
-  <!-- 丘をわたる帯 -->
-  <path d="M 68 98 C 68 96 70 95 72 95 L 128 95 C 130 95 132 96 132 98 L 132 106 C 132 108 130 109 128 109 L 72 109 C 70 109 68 108 68 106 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4"/>
-  <!-- 中央の苗の茎（下へ伸びる） -->
-  <path d="M 95 72 C 98 68 102 68 105 72 L 105 184 C 102 189 98 189 95 184 Z" fill="#68a365" stroke="#3a332c" stroke-width="5"/>
-  <path d="M 98 78 C 98 110 98 150 98 180" fill="none" stroke="#b5dcb0" stroke-width="3"/>
-  <path d="M 102 82 C 102 114 102 150 102 178" fill="none" stroke="#3f7340" stroke-width="2.2"/>
-  <!-- 丘の両脇の若草 -->
-  <path d="M 68 106 C 62 96 60 88 62 80 C 66 86 70 94 72 102 Z" fill="#68a365" stroke="#3a332c" stroke-width="3.8"/>
-  <path d="M 132 106 C 138 96 140 88 138 80 C 134 86 130 94 128 102 Z" fill="#68a365" stroke="#3a332c" stroke-width="3.8"/>
+  <!-- 朝日の光線（上・左右へ短く放射） -->
+  <path d="M 94 13 L 100 3 L 106 13 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="3.6"/>
+  <path d="M 65 25 L 72 17 L 80 25 Z" fill="#fae39e" stroke="#3a332c" stroke-width="3.4"/>
+  <path d="M 135 25 L 128 17 L 120 25 Z" fill="#fae39e" stroke="#3a332c" stroke-width="3.4"/>
+  <path d="M 44 50 L 54 45 L 56 55 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="3.4"/>
+  <path d="M 156 50 L 146 45 L 144 55 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="3.4"/>
+  <!-- 朝日（日） -->
+  <circle cx="100" cy="56" r="30" fill="#e8b84b" stroke="#3a332c" stroke-width="5.5"/>
+  <circle cx="100" cy="56" r="21" fill="#e36846" stroke="#3a332c" stroke-width="4.4"/>
+  <circle cx="100" cy="56" r="11" fill="#fae39e"/>
+  <path d="M 80 44 C 84 34 92 27 102 25" fill="none" stroke="#ffffff" stroke-width="5"/>
+  <!-- 草の芽の茎（下へ伸びる） -->
+  <path d="M 96 92 L 104 92 L 104 180 C 102 186 98 186 96 180 Z" fill="#68a365" stroke="#3a332c" stroke-width="5"/>
+  <path d="M 99 104 L 99 172" fill="none" stroke="#b5dcb0" stroke-width="3.2"/>
+  <!-- 左右へ開く若葉 -->
+  <path d="M 100 118 C 84 114 68 104 56 90 C 70 88 88 96 100 108 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.6"/>
+  <path d="M 100 118 C 116 114 132 104 144 90 C 130 88 112 96 100 108 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.6"/>
+  <path d="M 70 99 C 79 100 88 104 96 110" fill="none" stroke="#b5dcb0" stroke-width="3"/>
+  <path d="M 130 99 C 121 100 112 104 104 110" fill="none" stroke="#b5dcb0" stroke-width="3"/>
+  <!-- 下の芽（地面から出る小さな双葉） -->
+  <path d="M 100 150 C 88 148 76 142 68 132 C 80 130 92 136 100 144 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.2"/>
+  <path d="M 100 150 C 112 148 124 142 132 132 C 120 130 108 136 100 144 Z" fill="#68a365" stroke="#3a332c" stroke-width="4.2"/>
+  <!-- 地面の土 -->
+  <ellipse cx="100" cy="182" rx="42" ry="8" fill="#9e6d43" stroke="#3a332c" stroke-width="4.6"/>
+  <path d="M 70 182 C 88 178 112 178 130 182" fill="none" stroke="#d4ab82" stroke-width="3"/>
 </g>`;
+
+/* 刀（かたな）: 汎用部首パーツ。柄・鍔・反りのある刃。切（右）や分（下）の部品として使う */
+window.APP17_V2_RADICALS['刀'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- 柄（つか）: 木の柄に金のひも巻き -->
+  <path d="M 102 16 C 102 12 118 12 120 16 C 122 30 123 44 123 56 L 101 56 C 101 44 100 30 102 16 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.8"/>
+  <path d="M 105 22 C 110 26 114 26 119 22 M 104 34 C 110 38 115 38 121 34 M 104 46 C 110 50 115 50 121 46" fill="none" stroke="#e8b84b" stroke-width="3.4"/>
+  <path d="M 108 20 L 106 52" fill="none" stroke="#6b4527" stroke-width="2.6"/>
+  <!-- 鍔（つば） -->
+  <path d="M 88 56 C 100 52 126 52 138 58 C 144 62 140 72 130 70 C 118 66 104 66 94 70 C 84 70 82 60 88 56 Z" fill="#b58524" stroke="#3a332c" stroke-width="4.4"/>
+  <path d="M 96 60 C 108 57 122 58 132 61" fill="none" stroke="#fae39e" stroke-width="3"/>
+  <!-- 刃（反りのあるかたな） -->
+  <path d="M 101 68 C 132 72 150 100 146 132 C 142 158 130 174 120 185 L 112 185 C 106 166 92 148 80 132 C 86 108 93 86 101 68 Z" fill="#cbd4db" stroke="#3a332c" stroke-width="5"/>
+  <path d="M 104 76 C 128 84 142 104 140 130 C 136 152 126 168 119 178" fill="none" stroke="#ffffff" stroke-width="3.4"/>
+  <path d="M 88 132 C 94 112 98 90 103 76" fill="none" stroke="#8e9aa3" stroke-width="3.2"/>
+  <path d="M 96 124 C 104 128 114 130 126 128" fill="none" stroke="#e7eef3" stroke-width="2.8"/>
+  <!-- きらめき -->
+  <path d="M 74 116 L 75.6 120 L 79.6 121.6 L 75.6 123.2 L 74 127 L 72.4 123.2 L 68.4 121.6 L 72.4 120 Z" fill="#fae39e"/>
+</g>`;
+
+/* 止（とまる・あし）: 前を向いた足あとの象形（つま先3本＋土踏まず＋かかと）。先・正・出などの共通部首 */
+window.APP17_V2_RADICALS['止'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- 足形の輪郭（甲骨文の足あと: 上へ向かって踏み出す素朴な足。上に3本のつま先） -->
+  <path d="M 64 88 C 56 78 56 66 62 56 C 68 46 80 42 87 46 C 90 48 91 52 92 54 C 92 44 96 34 104 34 C 112 34 116 44 116 54 C 117 52 118 48 121 46 C 128 42 140 46 146 56 C 152 66 152 78 144 88 C 150 100 152 116 150 130 C 146 152 128 170 106 174 C 86 178 68 166 60 146 C 54 130 54 108 64 88 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="5"/>
+  <!-- つま先の付け根の区切り -->
+  <path d="M 92 54 C 90 62 90 72 94 80" fill="none" stroke="#3a332c" stroke-width="3.2"/>
+  <path d="M 116 54 C 118 62 118 72 114 80" fill="none" stroke="#3a332c" stroke-width="3.2"/>
+  <!-- つま先の丸みハイライト（淡い光） -->
+  <path d="M 68 58 C 71 50 78 46 84 47" fill="none" stroke="#fdf3e4" stroke-width="3.6"/>
+  <path d="M 96 44 C 99 38 104 36 108 38" fill="none" stroke="#fdf3e4" stroke-width="3.6"/>
+  <path d="M 126 48 C 132 47 139 51 142 58" fill="none" stroke="#fdf3e4" stroke-width="3.6"/>
+  <!-- 足裏の影（つま先の付け根・かかと） -->
+  <path d="M 74 86 C 84 92 100 94 112 90 C 122 87 130 84 136 80" fill="none" stroke="#d6b692" stroke-width="4"/>
+  <path d="M 138 94 C 148 108 150 124 146 140 C 141 156 128 166 112 170" fill="none" stroke="#d6b692" stroke-width="5"/>
+  <path d="M 82 150 C 90 162 106 168 122 160" fill="none" stroke="#d6b692" stroke-width="4.2"/>
+  <!-- 左側の淡いハイライト -->
+  <path d="M 66 98 C 60 112 60 128 64 142 C 68 154 76 163 86 168" fill="none" stroke="#fdf3e4" stroke-width="4.6"/>
+</g>`;
+
+/* 言（ことば・ごんべん）: 口＋辛（誓いの儀式に使う刃器・針）。甲骨文の Y 字＋横線＋口の骨格に合わせる */
+window.APP17_V2_RADICALS['言'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- 辛（しん）の地の輪郭: 上へ開く Y 字の穂先＋軸＋二本の横木 -->
+  <path d="M 100 66 C 92 56 84 46 78 32" fill="none" stroke="#3a332c" stroke-width="16"/>
+  <path d="M 100 66 C 108 56 116 46 122 32" fill="none" stroke="#3a332c" stroke-width="16"/>
+  <path d="M 100 62 L 100 132" fill="none" stroke="#3a332c" stroke-width="18"/>
+  <path d="M 78 102 L 122 102" fill="none" stroke="#3a332c" stroke-width="15"/>
+  <path d="M 84 82 L 116 82" fill="none" stroke="#3a332c" stroke-width="15"/>
+  <!-- 青銅の刃器（本体） -->
+  <path d="M 100 66 C 92 56 84 46 78 32" fill="none" stroke="#e8b84b" stroke-width="9.5"/>
+  <path d="M 100 66 C 108 56 116 46 122 32" fill="none" stroke="#e8b84b" stroke-width="9.5"/>
+  <path d="M 100 62 L 100 132" fill="none" stroke="#e8b84b" stroke-width="11"/>
+  <path d="M 78 102 L 122 102" fill="none" stroke="#e8b84b" stroke-width="8.5"/>
+  <path d="M 84 82 L 116 82" fill="none" stroke="#e8b84b" stroke-width="8.5"/>
+  <!-- 刃先（尖った穂先） -->
+  <path d="M 71 20 L 85 28 L 71 36 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.2"/>
+  <path d="M 129 20 L 115 28 L 129 36 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.2"/>
+  <!-- 淡黄のハイライトと青銅の影 -->
+  <path d="M 94 62 C 88 52 82 43 77 33" fill="none" stroke="#fae39e" stroke-width="2.8"/>
+  <path d="M 96 68 L 96 124" fill="none" stroke="#fae39e" stroke-width="2.8"/>
+  <path d="M 82 99 L 118 99" fill="none" stroke="#fae39e" stroke-width="2.4"/>
+  <path d="M 106 68 C 112 56 117 47 122 36" fill="none" stroke="#b58524" stroke-width="2.8"/>
+  <path d="M 104 68 L 104 126" fill="none" stroke="#b58524" stroke-width="2.6"/>
+  <path d="M 82 105 L 118 105" fill="none" stroke="#b58524" stroke-width="2.2"/>
+  <!-- Y 字の分岐を留める丸い鋲 -->
+  <circle cx="100" cy="64" r="10" fill="#b58524" stroke="#3a332c" stroke-width="4"/>
+  <circle cx="100" cy="64" r="3.8" fill="#fae39e"/>
+  <!-- 口（ことばを放つ口。内側は朱系の口腔） -->
+  <path d="M 78 124 C 64 124 56 132 56 144 C 56 158 64 176 78 176 L 122 176 C 136 176 144 158 144 144 C 144 132 136 124 122 124 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="5"/>
+  <path d="M 82 138 C 74 138 72 144 72 150 C 72 158 76 164 84 164 L 116 164 C 124 164 128 158 128 150 C 128 144 126 138 118 138 Z" fill="#c45c5c" stroke="#3a332c" stroke-width="3.6"/>
+  <path d="M 80 156 C 90 162 110 162 120 156" fill="none" stroke="#9c3c3c" stroke-width="3.4"/>
+  <path d="M 66 138 C 70 130 78 127 88 126" fill="none" stroke="#fdf3e4" stroke-width="4"/>
+  <path d="M 136 140 C 139 150 136 162 130 170" fill="none" stroke="#d6b692" stroke-width="3.8"/>
+  <path d="M 80 169 C 92 173 108 173 120 169" fill="none" stroke="#d6b692" stroke-width="3.2"/>
+  <!-- きらめき -->
+  <path d="M 44 50 L 45.6 54.4 L 50 56 L 45.6 57.6 L 44 62 L 42.4 57.6 L 38 56 L 42.4 54.4 Z" fill="#fae39e" stroke="#3a332c" stroke-width="3"/>
+  <path d="M 156 40 L 157.6 44.4 L 162 46 L 157.6 47.6 L 156 52 L 154.4 47.6 L 150 46 L 154.4 44.4 Z" fill="#fae39e" stroke="#3a332c" stroke-width="3"/>
+</g>`;
+
+/* 爻（こう・まじわる）: 交差する木組み・算木（学・教などの上部）。木の梁を X 字に組み、丸い留め具で締める */
+window.APP17_V2_RADICALS['爻'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- 奥の梁（右上 → 左下）: 地の輪郭 → 木の本体 -->
+  <path d="M 154 40 L 46 164" fill="none" stroke="#3a332c" stroke-width="23"/>
+  <path d="M 154 40 L 46 164" fill="none" stroke="#9e6d43" stroke-width="15"/>
+  <path d="M 140 50 L 54 149" fill="none" stroke="#d4ab82" stroke-width="3.2"/>
+  <path d="M 134 64 L 69 143" fill="none" stroke="#6b4527" stroke-width="2.2" opacity="0.85"/>
+  <!-- 手前の梁（左上 → 右下）: 地の輪郭 → 木の本体 -->
+  <path d="M 46 40 L 154 164" fill="none" stroke="#3a332c" stroke-width="23"/>
+  <path d="M 46 40 L 154 164" fill="none" stroke="#9e6d43" stroke-width="15"/>
+  <path d="M 60 50 L 146 149" fill="none" stroke="#d4ab82" stroke-width="3.2"/>
+  <path d="M 66 64 L 131 143" fill="none" stroke="#6b4527" stroke-width="2.2" opacity="0.85"/>
+  <!-- 四隅の丸い留め具（梁の端） -->
+  <circle cx="46" cy="40" r="9" fill="#d4ab82" stroke="#3a332c" stroke-width="3.4"/>
+  <circle cx="46" cy="40" r="3" fill="#6b4527"/>
+  <circle cx="154" cy="40" r="9" fill="#d4ab82" stroke="#3a332c" stroke-width="3.4"/>
+  <circle cx="154" cy="40" r="3" fill="#6b4527"/>
+  <circle cx="46" cy="164" r="9" fill="#d4ab82" stroke="#3a332c" stroke-width="3.4"/>
+  <circle cx="46" cy="164" r="3" fill="#6b4527"/>
+  <circle cx="154" cy="164" r="9" fill="#d4ab82" stroke="#3a332c" stroke-width="3.4"/>
+  <circle cx="154" cy="164" r="3" fill="#6b4527"/>
+  <!-- 中央の交差を締める大きな留め具 -->
+  <circle cx="100" cy="102" r="12" fill="#d4ab82" stroke="#3a332c" stroke-width="3.8"/>
+  <path d="M 93 96 C 95 93 98 92 101 92" fill="none" stroke="#fdf3e4" stroke-width="2.6"/>
+  <circle cx="100" cy="102" r="4.4" fill="#6b4527"/>
+</g>`;
+
+/* 凵（かんにょう・くぼみ）: 住居の出入り口・くぼみ。土のふちと奥の暗がり（出などの部品） */
+window.APP17_V2_RADICALS['凵'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- くぼみの奥（暗がり） -->
+  <path d="M 44 58 L 156 58 L 156 140 C 156 160 138 174 112 178 L 88 178 C 62 174 44 160 44 140 Z" fill="#6b4527" stroke="#3a332c" stroke-width="4.8"/>
+  <!-- くぼみのふち（土のU字） -->
+  <path d="M 24 50 C 24 44 28 40 34 40 L 58 40 C 64 40 68 44 68 50 L 68 138 C 68 154 80 166 100 170 C 120 166 132 154 132 138 L 132 50 C 132 44 136 40 142 40 L 166 40 C 172 40 176 44 176 50 L 176 140 C 176 170 144 192 100 194 C 56 192 24 170 24 140 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="5.2"/>
+  <!-- 土のハイライトと影 -->
+  <path d="M 34 52 L 34 140 C 34 160 58 180 90 187" fill="none" stroke="#d4ab82" stroke-width="3.8"/>
+  <path d="M 166 52 L 166 140 C 166 162 142 181 110 188" fill="none" stroke="#6b4527" stroke-width="3.2"/>
+  <!-- 奥のくぼみに落ちる影 -->
+  <path d="M 80 170 C 92 174 108 174 120 170" fill="none" stroke="#3a332c" stroke-width="3.2" opacity="0.7"/>
+</g>`;
+
+/* 指事点（しじてん）: 口の中などに添える短い印と点（音の口内印など）。200×200の中央に配置 */
+window.APP17_V2_RADICALS['指事点'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <path d="M 48 92 C 72 88 128 88 152 92 C 158 94 158 104 152 106 C 128 110 72 110 48 106 C 42 104 42 94 48 92 Z" fill="#fae39e" stroke="#3a332c" stroke-width="4.6"/>
+  <path d="M 60 97 C 82 94 118 94 140 97" fill="none" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="100" cy="120" r="8" fill="#e8b84b" stroke="#3a332c" stroke-width="3.8"/>
+  <circle cx="97.5" cy="117.5" r="2.6" fill="#fae39e"/>
+</g>`;
+
+/* 指事横線（しじおうせん）: 木の根元などに添える金の横印（本の根元印など）。200×200の中央に配置 */
+window.APP17_V2_RADICALS['指事横線'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <path d="M 22 88 C 22 82 26 78 32 78 L 168 78 C 174 78 178 82 178 88 L 178 104 C 178 110 174 114 168 114 L 32 114 C 26 114 22 110 22 104 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5"/>
+  <path d="M 34 86 C 66 82 134 82 166 86" fill="none" stroke="#fae39e" stroke-width="3.8"/>
+  <path d="M 36 106 C 66 110 134 110 164 106" fill="none" stroke="#b58524" stroke-width="3"/>
+  <path d="M 100 76 L 100 86" fill="none" stroke="#3a332c" stroke-width="3.6"/>
+</g>`;
+
+/* 今（いま・キン）: 屋根の形の覆い。金の音符として使う（内側に小さな印を添える） */
+window.APP17_V2_RADICALS['今'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- 覆いの屋根（A字形のキャップ） -->
+  <path d="M 100 22 C 108 22 114 28 118 38 L 174 148 C 180 160 172 172 158 168 L 100 148 L 42 168 C 28 172 20 160 26 148 L 82 38 C 86 28 92 22 100 22 Z" fill="#b58524" stroke="#3a332c" stroke-width="5.4"/>
+  <path d="M 100 30 C 106 30 110 34 113 42 L 166 148" fill="none" stroke="#fae39e" stroke-width="3.8"/>
+  <path d="M 100 30 C 94 30 90 34 87 42 L 34 148" fill="none" stroke="#6b4527" stroke-width="3.2"/>
+  <!-- 覆いの中の印 -->
+  <path d="M 84 108 C 92 104 108 104 116 108" fill="none" stroke="#3a332c" stroke-width="4.4"/>
+  <path d="M 86 110 C 94 107 106 107 114 110" fill="none" stroke="#fae39e" stroke-width="2.6"/>
+  <!-- 覆いの縁の影 -->
+  <path d="M 36 158 C 52 154 76 148 100 142 C 124 148 148 154 164 158" fill="none" stroke="#6b4527" stroke-width="3.2" opacity="0.8"/>
+</g>`;
+
+/* 金属粒（きんぞくりゅう）: 土の中から掘り出した、光る金属の粒2つ（金の左側） */
+window.APP17_V2_RADICALS['金属粒'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- 上の金塊 -->
+  <path d="M 42 58 C 40 40 56 28 76 30 C 96 32 110 46 108 64 C 106 82 90 92 70 90 C 52 88 44 74 42 58 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5.2"/>
+  <path d="M 56 46 C 66 38 82 38 92 46" fill="none" stroke="#fae39e" stroke-width="4.2"/>
+  <path d="M 52 76 C 64 84 84 82 96 70" fill="none" stroke="#b58524" stroke-width="3.6"/>
+  <circle cx="66" cy="47" r="4" fill="#ffffff"/>
+  <!-- 下の金塊 -->
+  <path d="M 90 130 C 88 112 104 100 124 102 C 144 104 158 118 156 136 C 154 154 138 164 118 162 C 100 160 92 146 90 130 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5.2"/>
+  <path d="M 104 118 C 114 110 130 110 140 118" fill="none" stroke="#fae39e" stroke-width="4.2"/>
+  <path d="M 100 148 C 112 156 132 154 144 142" fill="none" stroke="#b58524" stroke-width="3.6"/>
+  <circle cx="114" cy="119" r="4" fill="#ffffff"/>
+  <!-- きらめき -->
+  <path d="M 150 34 L 152 40 L 158 42 L 152 44 L 150 50 L 148 44 L 142 42 L 148 40 Z" fill="#fae39e" stroke="#3a332c" stroke-width="2.8"/>
+  <path d="M 42 114 L 43.5 118 L 47.5 119.5 L 43.5 121 L 42 125 L 40.5 121 L 36.5 119.5 L 40.5 118 Z" fill="#fae39e" stroke="#3a332c" stroke-width="2.4"/>
+</g>`;
+
+/* 土台（どだい）: 平らな土の層と、こんもり盛った土の台（金の下部の土） */
+window.APP17_V2_RADICALS['土台'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- 土の層（底の横帯） -->
+  <path d="M 28 162 C 28 156 32 152 40 152 L 160 152 C 168 152 172 156 172 162 L 172 176 C 172 182 168 186 160 186 L 40 186 C 32 186 28 182 28 176 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="5"/>
+  <path d="M 42 164 L 158 164" fill="none" stroke="#d4ab82" stroke-width="3.6"/>
+  <!-- 盛り上がった土台 -->
+  <path d="M 46 152 C 52 110 76 82 100 78 C 124 82 148 110 154 152 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="5.2"/>
+  <path d="M 68 144 C 72 112 84 94 96 88" fill="none" stroke="#d4ab82" stroke-width="4"/>
+  <path d="M 132 144 C 128 112 116 94 104 88" fill="none" stroke="#6b4527" stroke-width="3.2"/>
+  <path d="M 84 140 C 90 146 96 148 100 146 M 116 140 C 110 146 104 148 100 146" fill="none" stroke="#6b4527" stroke-width="2.6"/>
+</g>`;
+
+/* 囗（くにがまえ・かこい）: 城郭や目標を表す四角い囲い。内側は透明（国・園・図・回の外枠、正の上部） */
+window.APP17_V2_RADICALS['囗'] = `
+<g stroke-linecap="round" stroke-linejoin="round">
+  <!-- 石垣の四角い囲い（内側をくり抜く） -->
+  <path d="M 50 34 C 50 26 56 22 64 22 L 136 22 C 144 22 150 26 150 34 L 150 166 C 150 174 144 178 136 178 L 64 178 C 56 178 50 174 50 166 Z
+           M 68 48 C 64 48 62 50 62 54 L 62 146 C 62 150 64 152 68 152 L 132 152 C 136 152 138 150 138 146 L 138 54 C 138 50 136 48 132 48 Z"
+        fill="#8e9aa3" fill-rule="evenodd" stroke="#3a332c" stroke-width="5.2"/>
+  <!-- 石のハイライト（上辺・左辺の光） -->
+  <path d="M 58 36 L 58 30 C 58 25 62 23 66 23 L 112 23" fill="none" stroke="#cbd4db" stroke-width="4"/>
+  <path d="M 54 70 L 54 110 M 146 96 L 146 140" fill="none" stroke="#cbd4db" stroke-width="3.4"/>
+  <!-- 内側の壁の影 -->
+  <path d="M 66 148 L 66 56 C 66 51 68 50 72 50 L 126 50" fill="none" stroke="#5d6870" stroke-width="3.2"/>
+  <!-- 石の目地 -->
+  <path d="M 78 25 L 78 34 M 106 25 L 106 34 M 78 164 L 78 176 M 110 164 L 110 176 M 52 84 L 62 84 M 52 122 L 62 122 M 138 70 L 148 70 M 138 130 L 148 130" fill="none" stroke="#5d6870" stroke-width="2.8" opacity="0.8"/>
+</g>`;
+
+/* 他学年の部品として参照される複合字（見・正・先）は、単体の原形絵を持たず
+ * illustrationParts の合成結果から遅延生成する（読み込み順に依存せず解決するため）。
+ */
+(function () {
+  var lib = window.APP17_V2_RADICALS;
+  ['見', '正', '先'].forEach(function (ch) {
+    Object.defineProperty(lib, ch, {
+      enumerable: false,
+      configurable: true,
+      get: function () {
+        var items = window.APP17_V2_ITEMS || [];
+        var entry = null;
+        for (var i = items.length - 1; i >= 0; i--) {
+          if (items[i] && items[i].char === ch) { entry = items[i]; break; }
+        }
+        if (!entry || !Array.isArray(entry.illustrationParts)) return '';
+        return entry.illustrationParts.map(function (spec) {
+          var inner = '';
+          var direct = lib[spec.part];
+          if (typeof direct === 'string' && direct) inner = direct;
+          if (!inner) {
+            for (var j = items.length - 1; j >= 0; j--) {
+              if (items[j] && items[j].char === spec.part && typeof items[j].illustrationSvg === 'string' && items[j].illustrationSvg) {
+                inner = items[j].illustrationSvg;
+                break;
+              }
+            }
+          }
+          var b = spec.box || {};
+          return '<svg x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '" viewBox="0 0 200 200" preserveAspectRatio="' + (spec.preserveAspectRatio || 'xMidYMid meet') + '" overflow="hidden">' + inner + '</svg>';
+        }).join('');
+      }
+    });
+  });
+})();

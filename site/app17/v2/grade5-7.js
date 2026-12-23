@@ -102,28 +102,36 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   /* =========================================================
      得 — 甲骨文「得」: 左に歩く三本の足あと（彳）、右に目と手（㝵）
      ========================================================= */
+  /* =========================================================
+     得 — 甲骨文「得」: 左に細い道すじ（足あと）、右に貝を掴む手
+     ========================================================= */
+  /* =========================================================
+     得 — 甲骨文「得」: 左に細い道すじ（足あと）、右に貝を掴む手
+     ========================================================= */
   var TOKU_GAIN_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 彳: 歩く足あと -->',
-    '  <path d="M 58 32 C 44 40 36 52 40 64" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 58 32 C 44 40 36 52 40 64" fill="none" stroke="#f4dec2" stroke-width="7"/>',
-    '  <path d="M 64 70 C 48 78 40 92 44 104" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 64 70 C 48 78 40 92 44 104" fill="none" stroke="#f4dec2" stroke-width="7"/>',
-    '  <path d="M 34 122 C 32 142 36 158 42 174" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 34 122 C 32 142 36 158 42 174" fill="none" stroke="#f4dec2" stroke-width="7"/>',
-    '  <!-- 㝵: 角のある目 -->',
-    '  <path d="M 112 36 C 118 28 128 26 136 30 M 168 36 C 162 28 152 26 144 30" fill="none" stroke="#3a332c" stroke-width="6"/>',
-    '  <rect x="102" y="44" width="78" height="46" rx="16" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <circle cx="141" cy="67" r="13" fill="#3a332c"/>',
-    '  <circle cx="137" cy="63" r="4" fill="#fdfaf3"/>',
-    '  <!-- 㝵: 手（寸） -->',
-    '  <rect x="114" y="104" width="54" height="46" rx="16" fill="#d4ab82" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <rect x="116" y="82" width="12" height="30" rx="6" fill="#d4ab82" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <rect x="134" y="76" width="12" height="36" rx="6" fill="#d4ab82" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <rect x="152" y="82" width="12" height="30" rx="6" fill="#d4ab82" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <rect x="120" y="146" width="42" height="16" rx="8" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.4"/>',
-    '  ' + sparkle(180, 100, 4.4),
-    '  ' + sparkle(92, 138, 4.2),
+    '  <!-- 左: 細い道すじをたどる足あと -->',
+    '  <ellipse cx="77" cy="40" rx="5.4" ry="15" fill="#f4dec2" stroke="#3a332c" stroke-width="4.2" transform="rotate(6 77 40)"/>',
+    '  <ellipse cx="64" cy="80" rx="8.4" ry="17" fill="#f4dec2" stroke="#3a332c" stroke-width="4.2" transform="rotate(-14 64 80)"/>',
+    '  <ellipse cx="74" cy="122" rx="5.6" ry="21" fill="#f4dec2" stroke="#3a332c" stroke-width="4.2" transform="rotate(4 74 122)"/>',
+    '  <circle cx="74" cy="31" r="2.6" fill="#3a332c"/>',
+    '  <circle cx="70" cy="70" r="3" fill="#3a332c"/>',
+    '  <circle cx="74" cy="108" r="2.6" fill="#3a332c"/>',
+    '  <!-- 右: 貝（かい）の貝がら -->',
+    '  <path d="M 106 58 C 102 50 105 43 110 43 C 115 45 116 52 114 58 Z" fill="#fad0d0" stroke="#3a332c" stroke-width="4"/>',
+    '  <path d="M 126 56 C 126 47 131 42 136 44 C 141 48 140 55 136 61 Z" fill="#fad0d0" stroke="#3a332c" stroke-width="4"/>',
+    '  <path d="M 97 94 C 97 68 106 48 120 44 C 136 48 145 68 145 94 C 132 100 110 100 97 94 Z" fill="#fad0d0" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 109 58 C 105 68 104 80 104 92 M 120 46 L 120 93 M 133 58 C 139 68 140 80 140 92" fill="none" stroke="#e88c8c" stroke-width="3.4"/>',
+    '  <!-- 貝を掴む手 -->',
+    '  <rect x="98" y="84" width="11" height="30" rx="5.5" fill="#f8b195" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <rect x="113" y="82" width="11" height="32" rx="5.5" fill="#f8b195" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <rect x="128" y="86" width="11" height="28" rx="5.5" fill="#f8b195" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <path d="M 92 98 C 86 108 88 122 96 128" fill="none" stroke="#3a332c" stroke-width="9"/>',
+    '  <path d="M 92 98 C 86 108 88 122 96 128" fill="none" stroke="#f8b195" stroke-width="4.6"/>',
+    '  <path d="M 88 98 C 100 90 120 90 134 98 C 146 106 148 124 140 134 C 130 144 106 144 96 136 C 86 126 82 108 88 98 Z" fill="#f8b195" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 104 140 C 104 152 106 164 109 173 L 122 173 C 125 164 127 152 128 140 Z" fill="#f8b195" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 106 150 C 114 154 122 154 128 150" fill="none" stroke="#3a332c" stroke-width="3.8"/>',
+    '  ' + sparkle(60, 158, 4.2),
     '</g>'
   ].join('');
 
@@ -314,31 +322,36 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   /* =========================================================
      比 — 甲骨文「比」: 二人が並んで背をくらべ合う
      ========================================================= */
+  /* =========================================================
+     比 — 甲骨文「比」: 同じ方向（右）を向いて肩を並べる二人
+     ========================================================= */
+  /* =========================================================
+     比 — 甲骨文「比」: 同じ方向（右）を向いて肩を並べる二人
+     ========================================================= */
   var HI_COMPARE_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 左の人 -->',
-    '  <circle cx="58" cy="50" r="21" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 42 42 C 46 28 62 22 76 28 C 82 32 83 42 80 48 C 72 38 58 36 48 40 Z" fill="#5a4636" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <circle cx="52" cy="52" r="3.6" fill="#3a332c"/>',
-    '  <circle cx="68" cy="52" r="3.6" fill="#3a332c"/>',
-    '  <path d="M 54 62 C 58 66 64 66 68 62" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <path d="M 30 126 C 28 96 40 76 58 76 C 76 76 88 96 86 126 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <rect x="40" y="124" width="14" height="46" rx="7" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <rect x="62" y="124" width="14" height="46" rx="7" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <!-- 右の人（手をかざして見くらべる） -->',
-    '  <circle cx="144" cy="50" r="21" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 160 42 C 156 28 140 22 126 28 C 120 32 119 42 122 48 C 130 38 144 36 154 40 Z" fill="#5a4636" stroke="#3a332c" stroke-width="4.2"/>',
-    '  <circle cx="134" cy="52" r="3.6" fill="#3a332c"/>',
-    '  <circle cx="150" cy="52" r="3.6" fill="#3a332c"/>',
-    '  <path d="M 136 62 C 140 66 146 66 150 62" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <path d="M 116 126 C 114 96 126 76 144 76 C 162 76 174 96 172 126 Z" fill="#f4a6b8" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 168 96 C 178 88 180 76 174 66" fill="none" stroke="#3a332c" stroke-width="12"/>',
-    '  <path d="M 168 96 C 178 88 180 76 174 66" fill="none" stroke="#f4dec2" stroke-width="6"/>',
-    '  <circle cx="172" cy="58" r="8" fill="#f4dec2" stroke="#3a332c" stroke-width="4"/>',
-    '  <rect x="126" y="124" width="14" height="46" rx="7" fill="#e88c8c" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <rect x="148" y="124" width="14" height="46" rx="7" fill="#e88c8c" stroke="#3a332c" stroke-width="4.4"/>',
-    '  ' + sparkle(100, 34, 4.6),
-    '  ' + sparkle(180, 138, 4.2),
+    '  <!-- 左の人（背をのばして前を向く） -->',
+    '  <path d="M 66 70 C 64 55 75 49 87 53 C 89 57 88 61 85 63 C 79 57 70 60 68 70 Z" fill="#5a4636" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <circle cx="77" cy="66" r="11" fill="#f4dec2" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <circle cx="83" cy="67" r="2.6" fill="#3a332c"/>',
+    '  <path d="M 81 74 C 84 77 88 76 90 73" fill="none" stroke="#3a332c" stroke-width="3.2"/>',
+    '  <path d="M 73 78 C 81 76 87 82 86 92 C 86 100 82 106 80 112 L 66 112 C 64 106 60 102 61 96 C 62 88 66 81 73 78 Z" fill="#5fa8cc" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 82 85 C 87 83 91 81 94 78" fill="none" stroke="#3a332c" stroke-width="9"/>',
+    '  <path d="M 82 85 C 87 83 91 81 94 78" fill="none" stroke="#f4dec2" stroke-width="4.6"/>',
+    '  <circle cx="95" cy="77" r="4.2" fill="#f4dec2" stroke="#3a332c" stroke-width="3.4"/>',
+    '  <path d="M 69 110 L 67 142 C 67 152 71 159 76 165 L 86 164 C 84 152 84 142 85 130 L 86 110 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 76 164 C 71 165 69 169 71 171 L 88 171 C 89 168 87 165 85 164 Z" fill="#5a4636" stroke="#3a332c" stroke-width="4"/>',
+    '  <!-- 右の人（少し低く、手をのばして指さす） -->',
+    '  <path d="M 94 95 C 92 81 102 75 113 79 C 115 83 114 87 111 89 C 104 83 97 87 95 95 Z" fill="#5a4636" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <circle cx="103" cy="93" r="10.5" fill="#f4dec2" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <circle cx="109" cy="94" r="2.6" fill="#3a332c"/>',
+    '  <path d="M 107 100 C 110 103 114 102 116 99" fill="none" stroke="#3a332c" stroke-width="3.2"/>',
+    '  <path d="M 97 104 C 105 102 111 108 111 118 C 111 126 107 132 105 138 L 92 138 C 90 132 89 120 91 110 C 92 106 95 105 97 104 Z" fill="#f4a6b8" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 108 110 C 115 102 124 95 133 88" fill="none" stroke="#3a332c" stroke-width="9"/>',
+    '  <path d="M 108 110 C 115 102 124 95 133 88" fill="none" stroke="#f4dec2" stroke-width="4.6"/>',
+    '  <circle cx="135" cy="86" r="4.2" fill="#f4dec2" stroke="#3a332c" stroke-width="3.4"/>',
+    '  <path d="M 95 136 L 96 158 C 96 164 99 168 102 171 L 110 170 C 108 164 107 158 107 152 L 106 136 Z" fill="#e88c8c" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 101 170 C 97 171 95 174 97 176 L 112 175 C 113 172 111 170 109 170 Z" fill="#5a4636" stroke="#3a332c" stroke-width="4"/>',
     '</g>'
   ].join('');
 
@@ -536,24 +549,30 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   /* =========================================================
      復 — 甲骨文「復」: 左に歩く足あと（彳）、右に行って帰る器（复）
      ========================================================= */
+  /* =========================================================
+     復 — 甲骨文「復」: 行って帰る壺（首・胴・台）と歩く二本の足
+     ========================================================= */
   var FUKU_RETURN_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 彳: 歩く足あと -->',
-    '  <path d="M 56 34 C 42 42 34 54 38 66" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 56 34 C 42 42 34 54 38 66" fill="none" stroke="#f4dec2" stroke-width="7"/>',
-    '  <path d="M 62 70 C 46 78 38 92 42 104" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 62 70 C 46 78 38 92 42 104" fill="none" stroke="#f4dec2" stroke-width="7"/>',
-    '  <path d="M 30 122 C 28 142 32 158 38 174" fill="none" stroke="#3a332c" stroke-width="13"/>',
-    '  <path d="M 30 122 C 28 142 32 158 38 174" fill="none" stroke="#f4dec2" stroke-width="7"/>',
-    '  <!-- 复: 行って帰る器 -->',
-    '  <rect x="132" y="20" width="24" height="30" rx="8" fill="#c9915a" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <rect x="114" y="46" width="60" height="62" rx="14" fill="#c9915a" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 122 66 C 136 60 152 60 166 66" fill="none" stroke="#6b4527" stroke-width="4"/>',
-    '  <path d="M 126 108 L 162 108 L 156 134 L 132 134 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <!-- 足 -->',
-    '  <path d="M 144 140 C 154 146 158 158 154 170 C 148 180 132 182 124 174 C 118 166 122 152 132 146 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.4"/>',
-    '  ' + sparkle(104, 40, 4.4),
-    '  ' + sparkle(180, 118, 4.2),
+    '  <!-- 壺の首: 上広がりの台形 -->',
+    '  <path d="M 87 25 L 105 25 C 104 34 103 43 102 51 L 90 51 C 89 43 88 34 87 25 Z" fill="#c9915a" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 91 32 L 101 32" fill="none" stroke="#e7c98f" stroke-width="3.6"/>',
+    '  <!-- 壺の胴: まるみのある四角 -->',
+    '  <rect x="79.4" y="51" width="41.2" height="54" rx="8" fill="#c9915a" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 85 64 C 94 59 106 59 115 64" fill="none" stroke="#e7c98f" stroke-width="4"/>',
+    '  <circle cx="91" cy="78" r="3.4" fill="#3a332c"/>',
+    '  <circle cx="109" cy="78" r="3.4" fill="#3a332c"/>',
+    '  <path d="M 94 87 C 97 92 103 92 106 87" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <circle cx="86" cy="87" r="3" fill="#e88c8c"/>',
+    '  <circle cx="114" cy="87" r="3" fill="#e88c8c"/>',
+    '  <!-- 台: 下すぼまりの台形 -->',
+    '  <path d="M 92 108 L 111 108 L 113 128 C 113 131 111 133 108 133 L 95 133 C 92 133 90 131 90 128 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 97 118 L 107 118" fill="none" stroke="#c9915a" stroke-width="3.6"/>',
+    '  <!-- 足: 歩き出す二本の脚 -->',
+    '  <path d="M 101 133 C 101 144 98 153 93 161" fill="none" stroke="#3a332c" stroke-width="5.6"/>',
+    '  <path d="M 103 133 C 104 144 108 154 113 162" fill="none" stroke="#3a332c" stroke-width="5.6"/>',
+    '  <path d="M 92 160 C 86 162 84 168 87 172 C 90 176 96 175 98 171 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4"/>',
+    '  <path d="M 113 161 C 108 164 106 170 109 173 C 113 177 119 175 120 171 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4"/>',
     '</g>'
   ].join('');
 
@@ -710,8 +729,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '非',
       mode: 'pictograph',
-      illustrationSvg: HI_WING_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(19.4494 2.1178) scale(0.8056 0.9506)">' + HI_WING_SVG + '</g>'},
     /* 費（形声: 貝＋弗） */
     {
       char: '費',
@@ -753,8 +771,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '貝', label: 'かい（貝）' },
         { glyph: '分', label: 'ヒン（音）' }
       ],
-      illustrationSvg: HIN_POOR_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(9.8586 -1.4837) scale(0.8557 1.0097)">' + HIN_POOR_SVG + '</g>'},
     /* 布（形声: 巾＋父） */
     {
       char: '布',
@@ -783,8 +800,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '戈', label: 'ほこ（戈）' },
         { glyph: '止', label: '足（止）' }
       ],
-      illustrationSvg: BU_MARTIAL_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(3.816 8.0158) scale(0.78 0.9108)">' + BU_MARTIAL_SVG + '</g>'},
     /* 復（形声: 彳＋复） */
     {
       char: '復',

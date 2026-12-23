@@ -300,38 +300,42 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var JU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 背負う大きな荷物（東）の、しぼった口 -->',
-    '  <path d="M 86 36 C 92 22 96 16 100 14 C 104 16 108 22 114 36 Z" fill="#d4ab82" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <path d="M 82 38 C 92 44 108 44 118 38" fill="none" stroke="#3a332c" stroke-width="6"/>',
-    '  <path d="M 86 42 C 82 50 80 54 78 60 M 114 42 C 118 50 120 54 122 60" fill="none" stroke="#6b4527" stroke-width="4"/>',
-    '  <!-- 荷物の袋 -->',
-    '  <path d="M 100 36 C 130 40 144 62 142 88 C 140 110 122 124 100 124 C 78 124 60 110 58 88 C 56 62 70 40 100 36 Z" fill="#d4ab82" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 60 86 C 80 94 120 94 140 86" fill="none" stroke="#9e6d43" stroke-width="3.6"/>',
-    '  <rect x="88" y="96" width="24" height="18" rx="4" fill="#e7c98f" stroke="#9e6d43" stroke-width="2.8"/>',
-    '  <path d="M 94 105 L 106 105" fill="none" stroke="#9e6d43" stroke-width="2.4"/>',
-    '  <!-- 荷物を背負ってふんばる人 -->',
-    '  <circle cx="100" cy="136" r="15" fill="#f4dec2" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <path d="M 90 131 C 94 126 106 126 110 131" fill="none" stroke="#5a4636" stroke-width="6"/>',
-    '  <path d="M 93 137 C 95 134 97 136 97 139 M 103 137 C 105 134 107 136 107 139" fill="none" stroke="#3a332c" stroke-width="2.4"/>',
-    '  <path d="M 96 145 C 99 142 101 142 104 145" fill="none" stroke="#3a332c" stroke-width="2.4"/>',
-    '  <path d="M 80 154 C 68 144 62 130 64 116" fill="none" stroke="#3a332c" stroke-width="15"/>',
-    '  <path d="M 80 154 C 68 144 62 130 64 116" fill="none" stroke="#4d7ea8" stroke-width="8"/>',
-    '  <circle cx="65" cy="112" r="8" fill="#f4dec2" stroke="#3a332c" stroke-width="3.4"/>',
-    '  <path d="M 120 154 C 132 144 138 130 136 116" fill="none" stroke="#3a332c" stroke-width="15"/>',
-    '  <path d="M 120 154 C 132 144 138 130 136 116" fill="none" stroke="#4d7ea8" stroke-width="8"/>',
-    '  <circle cx="135" cy="112" r="8" fill="#f4dec2" stroke="#3a332c" stroke-width="3.4"/>',
-    '  <path d="M 84 150 C 90 146 110 146 116 150 L 120 166 L 80 166 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <path d="M 86 164 C 78 172 68 176 56 180" fill="none" stroke="#3a332c" stroke-width="16"/>',
-    '  <path d="M 86 164 C 78 172 68 176 56 180" fill="none" stroke="#2d5478" stroke-width="9"/>',
-    '  <path d="M 114 164 C 122 172 132 176 144 180" fill="none" stroke="#3a332c" stroke-width="16"/>',
-    '  <path d="M 114 164 C 122 172 132 176 144 180" fill="none" stroke="#2d5478" stroke-width="9"/>',
-    '  <ellipse cx="50" cy="182" rx="12" ry="6" fill="#6b4527" stroke="#3a332c" stroke-width="3.4"/>',
-    '  <ellipse cx="150" cy="182" rx="12" ry="6" fill="#6b4527" stroke="#3a332c" stroke-width="3.4"/>',
-    '  <!-- 重さの汗 -->',
-    '  <path d="M 38 92 C 34 100 34 106 40 108 C 46 106 46 100 42 92 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="3.2"/>',
-    '  <path d="M 164 96 C 160 104 160 110 166 112 C 172 110 172 104 168 96 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="3.2"/>',
-    '  ' + sparkle(34, 150, 4.2),
-    '  ' + sparkle(168, 150, 4),
+    '  <!-- 甲骨文「重」: 左上に傾けた大きな荷袋を担ぎ、下の地面にふんばる縦長の姿 -->',
+    '  <!-- 広い地面と土台 -->',
+    '  <ellipse cx="100" cy="171" rx="56" ry="10" fill="#d4ab82" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <ellipse cx="82" cy="171" rx="10" ry="3.2" fill="#fae39e" stroke="#9e6d43" stroke-width="2.6"/>',
+    '  <ellipse cx="116" cy="172" rx="9" ry="2.8" fill="#fae39e" stroke="#9e6d43" stroke-width="2.6"/>',
+    '  <path d="M 68 164 C 78 168 90 170 100 170" fill="none" stroke="#9e6d43" stroke-width="3.2"/>',
+    '  <!-- ふんばる両足 -->',
+    '  <ellipse cx="60" cy="168" rx="13" ry="7" fill="#6b4527" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <ellipse cx="140" cy="168" rx="13" ry="7" fill="#6b4527" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <path d="M 94 136 C 84 146 74 156 64 164 L 76 170 C 86 160 96 150 106 142 Z" fill="#2d5478" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 106 136 C 116 146 126 156 136 164 L 124 170 C 114 160 104 150 94 142 Z" fill="#2d5478" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 86 148 C 80 154 74 160 68 164 M 114 148 C 120 154 126 160 132 164" fill="none" stroke="#5fa8cc" stroke-width="3.2"/>',
+    '  <!-- 荷袋をしょった胴と小さな顔 -->',
+    '  <path d="M 90 80 C 102 78 112 88 111 104 C 110 120 108 132 108 140 L 88 140 C 88 126 86 110 84 96 C 83 88 85 82 90 80 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <circle cx="92" cy="88" r="10" fill="#f8b195" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <path d="M 83 84 C 86 76 96 74 102 79 C 99 82 94 82 90 82 C 87 82 85 84 83 84 Z" fill="#5a4636" stroke="#3a332c" stroke-width="3.4"/>',
+    '  <path d="M 86 89 C 88 88 90 88 91 89 M 96 89 C 98 88 100 88 101 89" fill="none" stroke="#3a332c" stroke-width="2.6"/>',
+    '  <path d="M 90 94 C 92 96 95 96 97 94" fill="none" stroke="#3a332c" stroke-width="2.6"/>',
+    '  <circle cx="88" cy="92" r="1.8" fill="#f4a6b8"/><circle cx="100" cy="92" r="1.8" fill="#f4a6b8"/>',
+    '  <!-- 左肩で支える腕 -->',
+    '  <path d="M 88 90 C 80 84 76 78 78 70 C 84 68 90 74 94 82 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <!-- 左上に傾いた大きな荷袋 -->',
+    '  <path d="M 104 19 C 88 24 78 40 80 56 C 82 70 94 78 108 78 C 122 78 130 68 126 56 C 122 44 114 30 104 19 Z" fill="#d4ab82" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 86 53 C 98 59 114 59 127 52" fill="none" stroke="#9e6d43" stroke-width="3.4"/>',
+    '  <path d="M 95 24 C 100 31 105 38 109 46" fill="none" stroke="#e88c8c" stroke-width="4"/>',
+    '  <ellipse cx="102" cy="51" rx="12" ry="6" transform="rotate(-10 102 51)" fill="#fae39e" stroke="#9e6d43" stroke-width="2.8"/>',
+    '  <path d="M 98 50 L 106 48" fill="none" stroke="#9e6d43" stroke-width="2.4"/>',
+    '  <path d="M 90 68 C 92 72 96 74 100 74 M 112 70 C 116 70 120 68 122 64" fill="none" stroke="#d4ab82" stroke-width="3"/>',
+    '  <!-- 右手で荷袋のひもをしっかり握る -->',
+    '  <path d="M 106 88 C 114 84 120 82 126 86 C 124 94 118 98 108 98 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 122 64 C 130 72 131 82 126 90" fill="none" stroke="#3a332c" stroke-width="6"/>',
+    '  <path d="M 122 64 C 130 72 131 82 126 90" fill="none" stroke="#e88c8c" stroke-width="3.2"/>',
+    '  <circle cx="127" cy="89" r="5.5" fill="#f8b195" stroke="#3a332c" stroke-width="3.4"/>',
+    '  <!-- おもさで光る汗 -->',
+    '  <path d="M 74 108 C 71 114 72 119 76 120 C 80 119 80 114 77 108 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="2.8"/>',
+    '  <path d="M 122 112 C 119 118 120 123 124 124 C 128 123 128 118 125 112 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="2.8"/>',
     '</g>'
   ].join('');
 
@@ -529,21 +533,25 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var YUU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 持ち上げる肉（月） -->',
-    '  <path d="M 118 38 C 140 34 162 48 170 74 C 176 96 170 118 152 130 C 140 138 124 138 114 130 Z" fill="#e88c8c" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 128 56 C 140 50 154 58 158 72 C 150 68 138 64 128 68 Z" fill="#fad0d0" stroke="#c45c5c" stroke-width="3"/>',
-    '  <path d="M 126 94 C 138 88 152 94 158 106 C 148 104 136 102 126 106 Z" fill="#fad0d0" stroke="#c45c5c" stroke-width="3"/>',
-    '  <circle cx="134" cy="42" r="8" fill="#fff6e8" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <!-- 右手（又） -->',
-    '  <path d="M 70 22 C 52 34 46 58 54 84 C 64 116 84 148 98 174" fill="none" stroke="#3a332c" stroke-width="22"/>',
-    '  <path d="M 70 22 C 52 34 46 58 54 84 C 64 116 84 148 98 174" fill="none" stroke="#4d7ea8" stroke-width="13"/>',
-    '  <path d="M 76 26 C 94 28 112 36 124 48 C 132 56 128 66 118 64 C 114 54 102 46 88 42 C 80 40 74 34 76 26 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <path d="M 96 46 C 106 50 114 56 120 64 M 88 54 C 98 58 106 64 112 72" fill="none" stroke="#3a332c" stroke-width="3"/>',
-    '  <path d="M 54 82 C 60 90 68 96 76 98" fill="none" stroke="#2d5478" stroke-width="3.4"/>',
-    '  <path d="M 90 168 L 100 176 L 108 166" fill="none" stroke="#3a332c" stroke-width="8"/>',
-    '  <path d="M 90 168 L 100 176 L 108 166" fill="none" stroke="#4d7ea8" stroke-width="4.4"/>',
-    '  ' + sparkle(34, 128, 4.4),
-    '  ' + sparkle(160, 152, 4.2),
+    '  <!-- 甲骨文「有」: 上から斜め下へ伸びる手（又）が、肉片をしっかり持つ細長い姿 -->',
+    '  <!-- 斜め下にのびる腕（青い袖） -->',
+    '  <path d="M 102 100 C 110 116 120 140 126 160 L 134 170 L 122 176 C 112 160 104 138 96 116 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 108 128 C 114 142 120 156 126 166" fill="none" stroke="#9fc3e0" stroke-width="3.4"/>',
+    '  <path d="M 100 112 C 108 118 116 120 124 118" fill="none" stroke="#e8b84b" stroke-width="4"/>',
+    '  <!-- 上へ開く指（又） -->',
+    '  <path d="M 88 64 C 78 48 76 32 82 25 C 92 28 98 38 102 50 L 106 64 Z" fill="#f8b195" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 98 64 C 100 44 108 28 118 26 C 127 28 126 42 120 56 L 112 72 Z" fill="#f8b195" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <!-- 手のひら -->',
+    '  <path d="M 86 66 C 102 60 118 68 121 86 C 123 100 114 112 100 112 C 84 110 78 94 82 80 Z" fill="#f8b195" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <!-- つかんだ肉片 -->',
+    '  <path d="M 96 86 C 106 80 118 82 124 90 C 128 98 126 108 120 114 C 112 120 102 120 96 114 Z" fill="#e88c8c" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <path d="M 102 92 C 108 88 116 90 120 96" fill="none" stroke="#fad0d0" stroke-width="3.4"/>',
+    '  <path d="M 108 108 C 112 108 116 110 118 114" fill="none" stroke="#c45c5c" stroke-width="2.8"/>',
+    '  <!-- 左へ出す親指 -->',
+    '  <path d="M 88 94 C 78 86 66 88 67 98 C 68 108 80 114 94 108 Z" fill="#f8b195" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 78 95 C 82 94 86 95 89 98" fill="none" stroke="#c45c5c" stroke-width="2.8"/>',
+    '  <!-- 手元の小さなきらめき -->',
+    '  <path d="M 112 70 L 114 76 L 120 78 L 114 80 L 112 86 L 110 80 L 104 78 L 110 76 Z" fill="#fae39e" stroke="#3a332c" stroke-width="2.6"/>',
     '</g>'
   ].join('');
 
@@ -666,15 +674,15 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 横（形声: 木＋黄・部品合成） */
     {
-      char: '横',
+      char: '横', originFit: 1,
       mode: 'phono',
       components: [
         { glyph: '木', label: 'きへん（木）' },
         { glyph: '黄', label: 'オウ（音）' }
       ],
       illustrationParts: [
-        { part: '木', box: { x: -37, y: 0, w: 169, h: 199 }, preserveAspectRatio: 'none' },
-        { part: '黄', box: { x: 68, y: -20, w: 149, h: 216 }, preserveAspectRatio: 'none' }
+        { part: '木', box: { x: -8.4, y: 13.6, w: 131.8, h: 173.5 }, preserveAspectRatio: 'none' },
+        { part: '黄', box: { x: 73.5, y: -3.9, w: 116.2, h: 188.3 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 界（形声: 田＋介） */
@@ -778,8 +786,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '目', label: '大きく開いた目（目）' },
         { glyph: '八', label: 'しっかり立つ足（八）' }
       ],
-      illustrationSvg: SHIN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.98 9.7992) scale(0.78 0.9022)">' + SHIN_SVG + '</g>'},
     /* 昔（会意: 日＋肉） */
     {
       char: '昔',
@@ -880,8 +887,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '手', label: '差し出す手（手）' },
         { glyph: '物', label: '前もって渡す包み（物）' }
       ],
-      illustrationSvg: YO_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.4525 3.6241) scale(0.8007 0.9448)">' + YO_SVG + '</g>'},
     /* 様（形声: 木＋羊） */
     {
       char: '様',

@@ -15,24 +15,56 @@
   const ANCIENT_SEMANTIC_COLOR = '#b83a2b';
   const ANCIENT_PHONETIC_COLOR = '#285987';
 
-  // 強メタボール墨汁ゲージ（実機目視で追い込み済み）
-  const GOO = {
-    disp: 18,
-    blur: 4.6,
-    gain: 26,
-    bias: -10.5
+  // 墨アニメーション調整（?tune=1 の隠し調整パネルからリアルタイム変更可能）
+  const DEFAULT_INK_TUNE = {
+    transMs: 2400,        // 遷移1区間の時間（400..6000）
+    endHoldMs: 2000,      // 両端（漢字 1.0 と原形 0.0）の静止ホールド（200..6000）
+    midHoldMs: 1800,      // 中間駅の静止ホールド（200..6000）
+    easing: 'sine',       // 'sine' | 'cubic' | 'linear'
+    gooDisp: 26,          // 通常メタボール: 変位（0..40）
+    gooBlur: 6.4,         // 通常メタボール: ぼかし（0..12）
+    gooGain: 34,          // 通常メタボール: アルファゲイン（4..50）
+    gooBias: -12.5,       // 通常メタボール: アルファバイアス（-24..0）
+    goo0Disp: 16,         // Stage 0（絵→古文字）: 変位（0..40）
+    goo0Blur: 3,          // Stage 0: ぼかし（0..10）
+    goo0Gain: 38,         // Stage 0: アルファゲイン（4..50）
+    goo0Bias: -14.5,      // Stage 0: アルファバイアス（-24..0）
+    noiseFreq: 0.014,     // ノイズ周波数（基準 0.014、0.004..0.08）
+    noiseOctaves: 3,      // ノイズオクターブ数（1..4）
+    wavePower: 0.85,      // 波形 sin(pi*u) のべき乗（0.4..3.0）
+    overlapSpan: 0.44,    // 前後レイヤーの重なり幅（0.08..0.60）
+    pullPos: 0.5,         // 重心の引き寄せ係数（0..0.9）
+    pullScale: 0.46,      // 縦横比の引き寄せ係数（0..0.8）
+    lineArtEnd: 0.32,     // 線画化が完了する u（0.10..0.60）
+    lineArtMaxWidth: 4.2, // 線画の線幅上限（1.0..8.0）
+    inkMixEnd: 0.34       // 墨色ミックス完了 u（0.10..0.60）
   };
 
-  // Stage 0 → 1（線画化したイラスト → 古文字）は線を溶かしすぎないよう少し繊細に
-  const GOO_STAGE0 = {
-    disp: 11,
-    blur: 2.0,
-    gain: 30,
-    bias: -12.2
+  const INK_TUNE_NUM_RANGES = {
+    transMs: [400, 6000],
+    endHoldMs: [200, 6000],
+    midHoldMs: [200, 6000],
+    gooDisp: [0, 40],
+    gooBlur: [0, 12],
+    gooGain: [4, 50],
+    gooBias: [-24, 0],
+    goo0Disp: [0, 40],
+    goo0Blur: [0, 10],
+    goo0Gain: [4, 50],
+    goo0Bias: [-24, 0],
+    noiseFreq: [0.004, 0.08],
+    noiseOctaves: [1, 4],
+    wavePower: [0.4, 3.0],
+    overlapSpan: [0.08, 0.6],
+    pullPos: [0, 0.9],
+    pullScale: [0, 0.8],
+    lineArtEnd: [0.1, 0.6],
+    lineArtMaxWidth: [1.0, 8.0],
+    inkMixEnd: [0.1, 0.6]
   };
-
-  // 線画化時の線幅上限（原形イラストの太い下塗りストロークを墨線の太さへ均す）
-  const LINE_ART_MAX_WIDTH = 3.2;
+  const INK_TUNE_EASINGS = ['sine', 'cubic', 'linear'];
+  const inkTune = Object.assign({}, DEFAULT_INK_TUNE);
+  const cycleCache = Object.create(null);
 
   let stageUid = 0;
 
@@ -83,10 +115,7 @@
   };
 
   // 往復（ピンポン）ループ: 現代漢字(1.0) → 時代… → 原形(0.0) → 時代… → 現代漢字(1.0)
-  // 往路・復路とも全区間で同一速度・同一イージング（easeInOutSine）
-  const END_HOLD_MS = 1000; // 両端（漢字 1.0 と原形 0.0）のホールド
-  const MID_HOLD_MS = 900;  // 中間駅ホールド（往路・復路とも）
-  const TRANS_MS = 1200;    // 全遷移区間共通
+  // 往路・復路とも全区間で同一速度・同一イージング（既定 easeInOutSine）
 
   function easeInOutSine(t) {
     const x = clamp01(t);
@@ -97,7 +126,87 @@
     return Math.acos(1 - 2 * clamp01(y)) / Math.PI;
   }
 
-  const cycleCache = Object.create(null);
+  function easeInkBy(t) {
+    const x = clamp01(t);
+    if (inkTune.easing === 'linear') return x;
+    if (inkTune.easing === 'cubic') return easeInOutCubic(x);
+    return easeInOutSine(x);
+  }
+
+  function invEaseInOutCubic(y) {
+    const t = clamp01(y);
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) * 0.5;
+      if (easeInOutCubic(mid) < t) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) * 0.5;
+  }
+
+  function invEaseInkBy(y) {
+    const t = clamp01(y);
+    if (inkTune.easing === 'linear') return t;
+    if (inkTune.easing === 'cubic') return invEaseInOutCubic(t);
+    return invEaseInOutSine(t);
+  }
+
+  function clearCycleCache() {
+    for (const key in cycleCache) {
+      if (Object.prototype.hasOwnProperty.call(cycleCache, key)) delete cycleCache[key];
+    }
+  }
+
+  function clampTuneNumber(v, lo, hi) {
+    if (!Number.isFinite(v)) return lo;
+    return Math.min(hi, Math.max(lo, v));
+  }
+
+  function getInkTuneConfig() {
+    return Object.assign({}, inkTune);
+  }
+
+  function getDefaultInkTuneConfig() {
+    return Object.assign({}, DEFAULT_INK_TUNE);
+  }
+
+  function setInkTuneConfig(partial) {
+    if (!partial || typeof partial !== 'object') return getInkTuneConfig();
+    let timingChanged = false;
+    for (const key in partial) {
+      if (!Object.prototype.hasOwnProperty.call(partial, key)) continue;
+      const val = partial[key];
+      if (key === 'easing') {
+        const s = String(val == null ? '' : val);
+        if (INK_TUNE_EASINGS.indexOf(s) >= 0 && s !== inkTune.easing) {
+          inkTune.easing = s;
+          timingChanged = true;
+        }
+        continue;
+      }
+      if (!Object.prototype.hasOwnProperty.call(INK_TUNE_NUM_RANGES, key)) continue;
+      const num = Number(val);
+      if (!Number.isFinite(num)) continue;
+      const range = INK_TUNE_NUM_RANGES[key];
+      let clamped = clampTuneNumber(num, range[0], range[1]);
+      if (key === 'noiseOctaves') clamped = Math.round(clamped);
+      if (clamped !== inkTune[key]) {
+        inkTune[key] = clamped;
+        if (key === 'transMs' || key === 'endHoldMs' || key === 'midHoldMs') timingChanged = true;
+      }
+    }
+    if (timingChanged) clearCycleCache();
+    return getInkTuneConfig();
+  }
+
+  function resetInkTuneConfig() {
+    for (const key in DEFAULT_INK_TUNE) {
+      if (Object.prototype.hasOwnProperty.call(DEFAULT_INK_TUNE, key)) inkTune[key] = DEFAULT_INK_TUNE[key];
+    }
+    clearCycleCache();
+    return getInkTuneConfig();
+  }
 
   function cycleForStageCount(n) {
     const N = Math.max(3, n | 0);
@@ -112,17 +221,17 @@
     for (let k = 0; k < N; k++) anchors.push(1 - k / (N - 1));
 
     // 往路（現代漢字 1.0 → 原形 0.0）: dir = -1
-    push(END_HOLD_MS, anchors[0], anchors[0], -1);
+    push(inkTune.endHoldMs, anchors[0], anchors[0], -1);
     for (let k = 0; k < N - 1; k++) {
-      push(TRANS_MS, anchors[k], anchors[k + 1], -1);
-      if (k === N - 2) push(END_HOLD_MS, anchors[k + 1], anchors[k + 1], 1);
-      else push(MID_HOLD_MS, anchors[k + 1], anchors[k + 1], -1);
+      push(inkTune.transMs, anchors[k], anchors[k + 1], -1);
+      if (k === N - 2) push(inkTune.endHoldMs, anchors[k + 1], anchors[k + 1], 1);
+      else push(inkTune.midHoldMs, anchors[k + 1], anchors[k + 1], -1);
     }
 
     // 復路（原形 0.0 → 現代漢字 1.0）: dir = +1
     for (let k = N - 1; k >= 1; k--) {
-      push(TRANS_MS, anchors[k], anchors[k - 1], 1);
-      if (k - 1 > 0) push(MID_HOLD_MS, anchors[k - 1], anchors[k - 1], 1);
+      push(inkTune.transMs, anchors[k], anchors[k - 1], 1);
+      if (k - 1 > 0) push(inkTune.midHoldMs, anchors[k - 1], anchors[k - 1], 1);
     }
     const cyc = { segments: segments, total: t };
     cycleCache[N] = cyc;
@@ -495,11 +604,18 @@
     return (typeof era.markup === 'string' && era.markup.trim()) ? era : null;
   }
 
-  function eraLabel(era) {
+  function eraLabel(era, originalFormOverride) {
     const g = resolveEraGlyph(era);
-    if (!g) return '古文字';
+    const originalForm = (typeof originalFormOverride === 'string' && originalFormOverride)
+      ? originalFormOverride
+      : (g && g.originalForm);
+    if (!g) {
+      let baseLabel = (era && era.scriptLabel) || '古文字';
+      if (originalForm) baseLabel += '（' + originalForm + '）';
+      return baseLabel;
+    }
     let label = g.scriptLabel || (era && era.scriptLabel) || (Array.isArray(g.compositeParts) ? '部品古文字' : '古文字');
-    if (g.originalForm) label += '（' + g.originalForm + '）';
+    if (originalForm) label += '（' + originalForm + '）';
     return label;
   }
 
@@ -808,15 +924,26 @@
     const isPhonoColor = !isPhono && entry.mode === 'phono';
     const items = new Array();
     items.push({ kind: 'origin', label: '原形' });
+    // 歴史ジャンプ定義の eraOriginalForms（例: 四の甲骨文「亖」・小篆「四」）を該当時代ラベルへ反映
+    const historyJump = getHistoryJump(entry.char);
+    const eraOriginalForms = (historyJump && historyJump.eraOriginalForms && typeof historyJump.eraOriginalForms === 'object')
+      ? historyJump.eraOriginalForms
+      : null;
+    function labelForEra(era, idx) {
+      const override = eraOriginalForms && Object.prototype.hasOwnProperty.call(eraOriginalForms, idx)
+        ? eraOriginalForms[idx]
+        : null;
+      return eraLabel(era, override);
+    }
     eras.forEach(function (era, i) {
       if (isPhono) {
         if (i === 0) {
-          items.push({ kind: 'radicalAncient', era: era, glyph: resolveEraGlyph(era), label: eraLabel(era) });
+          items.push({ kind: 'radicalAncient', era: era, glyph: resolveEraGlyph(era), label: labelForEra(era, i) });
         } else {
-          items.push({ kind: 'combinedAncient', era: era, glyph: resolveEraGlyph(era), label: eraLabel(era) });
+          items.push({ kind: 'combinedAncient', era: era, glyph: resolveEraGlyph(era), label: labelForEra(era, i) });
         }
       } else {
-        items.push({ kind: 'ancient', era: era, eraIndex: i, glyph: resolveEraGlyph(era), label: eraLabel(era) });
+        items.push({ kind: 'ancient', era: era, eraIndex: i, glyph: resolveEraGlyph(era), label: labelForEra(era, i) });
       }
     });
     if (isPhonoColor) {
@@ -872,6 +999,338 @@
       return { x: parts[0], y: parts[1], w: parts[2], h: parts[3] };
     }
     return { x: 0, y: 0, w: 300, h: 300 };
+  }
+
+  // ---------- Stage 0 原形絵の実インク BBox 計測（scripts/app17/svg-bbox.cjs と同等の軽量ロジック） ----------
+
+  const OM_IDENTITY = [1, 0, 0, 1, 0, 0];
+
+  function omMul(m1, m2) {
+    return [
+      m1[0] * m2[0] + m1[2] * m2[1], m1[1] * m2[0] + m1[3] * m2[1],
+      m1[0] * m2[2] + m1[2] * m2[3], m1[1] * m2[2] + m1[3] * m2[3],
+      m1[0] * m2[4] + m1[2] * m2[5] + m1[4], m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
+    ];
+  }
+
+  function omPt(mat, x, y) {
+    return [mat[0] * x + mat[2] * y + mat[4], mat[1] * x + mat[3] * y + mat[5]];
+  }
+
+  function omParseTransform(str) {
+    if (!str) return OM_IDENTITY;
+    let res = OM_IDENTITY;
+    const re = /(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/g;
+    let mm;
+    while ((mm = re.exec(str)) !== null) {
+      const fn = mm[1];
+      const nums = mm[2].trim().split(/[\s,]+/).filter(Boolean).map(Number);
+      let t = OM_IDENTITY;
+      if (fn === 'matrix' && nums.length === 6) t = nums;
+      else if (fn === 'translate') t = [1, 0, 0, 1, nums[0] || 0, nums[1] || 0];
+      else if (fn === 'scale') t = [nums[0], 0, 0, nums.length > 1 ? nums[1] : nums[0], 0, 0];
+      else if (fn === 'rotate') {
+        const a = (nums[0] || 0) * Math.PI / 180;
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        if (nums.length >= 3) {
+          t = omMul(omMul([1, 0, 0, 1, nums[1], nums[2]], [c, s, -s, c, 0, 0]), [1, 0, 0, 1, -nums[1], -nums[2]]);
+        } else {
+          t = [c, s, -s, c, 0, 0];
+        }
+      } else if (fn === 'skewX') {
+        t = [1, 0, Math.tan((nums[0] || 0) * Math.PI / 180), 1, 0, 0];
+      } else if (fn === 'skewY') {
+        t = [1, Math.tan((nums[0] || 0) * Math.PI / 180), 0, 1, 0, 0];
+      }
+      res = omMul(res, t);
+    }
+    return res;
+  }
+
+  function omParseAttrs(s) {
+    const out = {};
+    const re = /([a-zA-Z0-9:_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    let mm;
+    while ((mm = re.exec(s)) !== null) out[mm[1]] = mm[2] !== undefined ? mm[2] : mm[3];
+    return out;
+  }
+
+  function omSamplePath(d, mat, onPt) {
+    const tokens = String(d || '').match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g);
+    if (!tokens) return;
+    let i = 0;
+    let cmd = '';
+    let cx = 0;
+    let cy = 0;
+    let sx = 0;
+    let sy = 0;
+    let pcx = 0;
+    let pcy = 0;
+    let lastCmd = '';
+    const num = function () { return Number(tokens[i++]); };
+    const emit = function (x, y) {
+      const p = omPt(mat, x, y);
+      onPt(p[0], p[1]);
+    };
+    while (i < tokens.length) {
+      if (/^[a-zA-Z]$/.test(tokens[i])) cmd = tokens[i++];
+      const rel = cmd === cmd.toLowerCase();
+      const C = cmd.toUpperCase();
+      if (C === 'M') {
+        let x = num();
+        let y = num();
+        if (rel) { x += cx; y += cy; }
+        cx = sx = x;
+        cy = sy = y;
+        emit(cx, cy);
+        cmd = rel ? 'l' : 'L';
+      } else if (C === 'L') {
+        let x = num();
+        let y = num();
+        if (rel) { x += cx; y += cy; }
+        for (let k = 1; k <= 4; k++) emit(cx + (x - cx) * k / 4, cy + (y - cy) * k / 4);
+        cx = x;
+        cy = y;
+      } else if (C === 'H') {
+        let x = num();
+        if (rel) x += cx;
+        emit((cx + x) / 2, cy);
+        emit(x, cy);
+        cx = x;
+      } else if (C === 'V') {
+        let y = num();
+        if (rel) y += cy;
+        emit(cx, (cy + y) / 2);
+        emit(cx, y);
+        cy = y;
+      } else if (C === 'C') {
+        let x1 = num();
+        let y1 = num();
+        let x2 = num();
+        let y2 = num();
+        let x = num();
+        let y = num();
+        if (rel) { x1 += cx; y1 += cy; x2 += cx; y2 += cy; x += cx; y += cy; }
+        for (let k = 1; k <= 6; k++) {
+          const t = k / 6;
+          const u = 1 - t;
+          emit(
+            u * u * u * cx + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x,
+            u * u * u * cy + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y
+          );
+        }
+        pcx = x2; pcy = y2; cx = x; cy = y;
+      } else if (C === 'S') {
+        let x2 = num();
+        let y2 = num();
+        let x = num();
+        let y = num();
+        if (rel) { x2 += cx; y2 += cy; x += cx; y += cy; }
+        const x1 = (lastCmd === 'C' || lastCmd === 'S') ? 2 * cx - pcx : cx;
+        const y1 = (lastCmd === 'C' || lastCmd === 'S') ? 2 * cy - pcy : cy;
+        for (let k = 1; k <= 6; k++) {
+          const t = k / 6;
+          const u = 1 - t;
+          emit(
+            u * u * u * cx + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x,
+            u * u * u * cy + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y
+          );
+        }
+        pcx = x2; pcy = y2; cx = x; cy = y;
+      } else if (C === 'Q') {
+        let x1 = num();
+        let y1 = num();
+        let x = num();
+        let y = num();
+        if (rel) { x1 += cx; y1 += cy; x += cx; y += cy; }
+        for (let k = 1; k <= 5; k++) {
+          const t = k / 5;
+          const u = 1 - t;
+          emit(u * u * cx + 2 * u * t * x1 + t * t * x, u * u * cy + 2 * u * t * y1 + t * t * y);
+        }
+        pcx = x1; pcy = y1; cx = x; cy = y;
+      } else if (C === 'T') {
+        let x = num();
+        let y = num();
+        if (rel) { x += cx; y += cy; }
+        const x1 = (lastCmd === 'Q' || lastCmd === 'T') ? 2 * cx - pcx : cx;
+        const y1 = (lastCmd === 'Q' || lastCmd === 'T') ? 2 * cy - pcy : cy;
+        for (let k = 1; k <= 5; k++) {
+          const t = k / 5;
+          const u = 1 - t;
+          emit(u * u * cx + 2 * u * t * x1 + t * t * x, u * u * cy + 2 * u * t * y1 + t * t * y);
+        }
+        pcx = x1; pcy = y1; cx = x; cy = y;
+      } else if (C === 'A') {
+        num(); num(); num(); num(); num();
+        let x = num();
+        let y = num();
+        if (rel) { x += cx; y += cy; }
+        emit((cx + x) / 2, (cy + y) / 2);
+        emit(x, y);
+        cx = x; cy = y;
+      } else if (C === 'Z') {
+        cx = sx; cy = sy; emit(cx, cy);
+      } else {
+        break;
+      }
+      lastCmd = C;
+    }
+  }
+
+  function omEmitMarkupPoints(markup, onPt) {
+    if (!markup) return;
+    const clean = String(markup).replace(/<!--[\s\S]*?-->/g, '');
+    const stack = [OM_IDENTITY];
+    const tagRe = /<\/?([a-zA-Z0-9:_-]+)([^>]*?)(\/?)>/g;
+    let mm;
+    while ((mm = tagRe.exec(clean)) !== null) {
+      const full = mm[0];
+      const tag = mm[1].toLowerCase();
+      const attrStr = mm[2];
+      const selfClose = mm[3] === '/';
+      if (full.startsWith('</')) {
+        if (stack.length > 1) stack.pop();
+        continue;
+      }
+      const attrs = omParseAttrs(attrStr);
+      const curM = omMul(stack[stack.length - 1], omParseTransform(attrs.transform));
+      if (!selfClose) stack.push(curM);
+      if (tag === 'path' && attrs.d) {
+        omSamplePath(attrs.d, curM, onPt);
+      } else if (tag === 'circle') {
+        const cx = +attrs.cx || 0, cy = +attrs.cy || 0, r = +attrs.r || 0;
+        for (let a = 0; a < 16; a++) {
+          const ang = a * Math.PI / 8;
+          const p = omPt(curM, cx + r * Math.cos(ang), cy + r * Math.sin(ang));
+          onPt(p[0], p[1]);
+        }
+      } else if (tag === 'ellipse') {
+        const cx = +attrs.cx || 0, cy = +attrs.cy || 0, rx = +attrs.rx || 0, ry = +attrs.ry || 0;
+        for (let a = 0; a < 16; a++) {
+          const ang = a * Math.PI / 8;
+          const p = omPt(curM, cx + rx * Math.cos(ang), cy + ry * Math.sin(ang));
+          onPt(p[0], p[1]);
+        }
+      } else if (tag === 'rect') {
+        const x = +attrs.x || 0, y = +attrs.y || 0, w = +attrs.width || 0, h = +attrs.height || 0;
+        [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(function (c) {
+          const p = omPt(curM, c[0], c[1]);
+          onPt(p[0], p[1]);
+        });
+      } else if (tag === 'line') {
+        const x1 = +attrs.x1 || 0, y1 = +attrs.y1 || 0, x2 = +attrs.x2 || 0, y2 = +attrs.y2 || 0;
+        [[x1, y1], [x2, y2]].forEach(function (c) {
+          const p = omPt(curM, c[0], c[1]);
+          onPt(p[0], p[1]);
+        });
+      } else if (tag === 'polygon' || tag === 'polyline') {
+        const nums = String(attrs.points || '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+        for (let k = 0; k + 1 < nums.length; k += 2) {
+          const p = omPt(curM, nums[k], nums[k + 1]);
+          onPt(p[0], p[1]);
+        }
+      }
+    }
+  }
+
+  function omMeasureMarkupBBox(markup) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let found = false;
+    omEmitMarkupPoints(markup, function (x, y) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      found = true;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    });
+    if (!found) return null;
+    return { x: minX, y: minY, w: Math.max(0.01, maxX - minX), h: Math.max(0.01, maxY - minY) };
+  }
+
+  function omMeasurePartsBBox(parts) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let found = false;
+    const onPt = function (x, y) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      found = true;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    };
+    for (let pi = 0; pi < parts.length; pi++) {
+      const spec = parts[pi];
+      if (!spec || typeof spec.part !== 'string') continue;
+      const markup = resolvePartMarkup(spec.part);
+      const box = spec.box;
+      if (!markup || !box || typeof box !== 'object') continue;
+      const bx = Number(box.x), by = Number(box.y), bw = Number(box.w), bh = Number(box.h);
+      if (!Number.isFinite(bx) || !Number.isFinite(by) || !Number.isFinite(bw) || !Number.isFinite(bh) || !(bw > 0) || !(bh > 0)) continue;
+      const par = spec.preserveAspectRatio || 'xMidYMid meet';
+      let sx, sy, ox, oy;
+      if (par === 'none') {
+        sx = bw / 200;
+        sy = bh / 200;
+        ox = bx;
+        oy = by;
+      } else {
+        const s = Math.min(bw / 200, bh / 200);
+        sx = s;
+        sy = s;
+        ox = bx + (bw - 200 * s) / 2;
+        oy = by + (bh - 200 * s) / 2;
+      }
+      const cx = bx + bw / 2;
+      const cy = by + bh / 2;
+      let wrapM = OM_IDENTITY;
+      const rot = Number(spec.rotate);
+      const hasRot = Number.isFinite(rot) && rot !== 0;
+      const flipX = Boolean(spec.flipX);
+      if (hasRot || flipX) {
+        let tr = 'translate(' + cx + ' ' + cy + ')';
+        if (hasRot) tr += ' rotate(' + rot + ')';
+        if (flipX) tr += ' scale(-1 1)';
+        tr += ' translate(' + (-cx) + ' ' + (-cy) + ')';
+        wrapM = omParseTransform(tr);
+      }
+      omEmitMarkupPoints(markup, function (px, py) {
+        if (px < 0 || px > 200 || py < 0 || py > 200) return;
+        const X = ox + px * sx;
+        const Y = oy + py * sy;
+        const q = omPt(wrapM, X, Y);
+        onPt(q[0], q[1]);
+      });
+    }
+    if (!found) return null;
+    return { x: minX, y: minY, w: Math.max(0.01, maxX - minX), h: Math.max(0.01, maxY - minY) };
+  }
+
+  const originGeoCache = new Map();
+
+  // Stage 0 (origin) の実インク BBox から { cx, cy, w, h } を返す（entry.char 単位でキャッシュ）
+  function measureOriginGeo(entry) {
+    const fallback = { cx: 100, cy: 100, w: 194, h: 194 };
+    if (!entry || typeof entry.char !== 'string') return { cx: fallback.cx, cy: fallback.cy, w: fallback.w, h: fallback.h };
+    if (originGeoCache.has(entry.char)) return originGeoCache.get(entry.char);
+    let bbox = null;
+    if (typeof entry.illustrationSvg === 'string' && entry.illustrationSvg.trim()) {
+      bbox = omMeasureMarkupBBox(entry.illustrationSvg);
+    } else if (Array.isArray(entry.illustrationParts) && entry.illustrationParts.length) {
+      bbox = omMeasurePartsBBox(entry.illustrationParts);
+    }
+    const geo = (bbox && Number.isFinite(bbox.x) && Number.isFinite(bbox.y) && bbox.w > 0 && bbox.h > 0)
+      ? {
+        cx: round2(bbox.x + bbox.w / 2),
+        cy: round2(bbox.y + bbox.h / 2),
+        w: round2(bbox.w),
+        h: round2(bbox.h)
+      }
+      : { cx: fallback.cx, cy: fallback.cy, w: fallback.w, h: fallback.h };
+    originGeoCache.set(entry.char, geo);
+    return geo;
   }
 
   function centerScaleTransform(s) {
@@ -939,14 +1398,34 @@
     return { id: id, filter: filter, turb: turb, ink: ink, disp: disp, blur: blur, matrix: matrix, matrix2: matrix2 };
   }
 
-  function updateInkFilter(f, u, inkTarget, inkMix, goo) {
-    const g = goo || GOO;
-    const wave = Math.sin(Math.PI * clamp01(u));
-    f.turb.setAttribute('baseFrequency', round3(0.018 + 0.016 * u) + ' ' + round3(0.026 - 0.010 * u));
-    f.disp.setAttribute('scale', String(round3(g.disp * wave)));
-    f.blur.setAttribute('stdDeviation', String(round3(g.blur * wave)));
-    const gGain = 1 + (g.gain - 1) * wave;
-    const gBias = g.bias * wave;
+  // 案A の原形線画を墨色へ寄せるだけの軽量フィルター（ぼかし・変位なし）
+  function createInkTintFilter(defs, id) {
+    const filter = svgNode('filter', {
+      id: id,
+      filterUnits: 'userSpaceOnUse',
+      x: '-34', y: '-34', width: '268', height: '268',
+      'color-interpolation-filters': 'sRGB'
+    }, defs);
+    const ink = svgNode('feColorMatrix', {
+      in: 'SourceGraphic', type: 'matrix',
+      values: IDENTITY_MTX, result: 'inked'
+    }, filter);
+    return { id: id, filter: filter, ink: ink };
+  }
+
+  function updateInkFilter(f, u, inkTarget, inkMix, isStage0) {
+    const disp = isStage0 ? inkTune.goo0Disp : inkTune.gooDisp;
+    const blur = isStage0 ? inkTune.goo0Blur : inkTune.gooBlur;
+    const gain = isStage0 ? inkTune.goo0Gain : inkTune.gooGain;
+    const bias = isStage0 ? inkTune.goo0Bias : inkTune.gooBias;
+    const wave = Math.pow(Math.sin(Math.PI * clamp01(u)), Math.max(0.01, inkTune.wavePower));
+    const scale = inkTune.noiseFreq / 0.018;
+    f.turb.setAttribute('baseFrequency', round3((0.018 + 0.016 * u) * scale) + ' ' + round3((0.026 - 0.010 * u) * scale));
+    f.turb.setAttribute('numOctaves', String(inkTune.noiseOctaves));
+    f.disp.setAttribute('scale', String(round3(disp * wave)));
+    f.blur.setAttribute('stdDeviation', String(round3(blur * wave)));
+    const gGain = 1 + (gain - 1) * wave;
+    const gBias = bias * wave;
     const alphaMtx = '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ' + round3(gGain) + ' ' + round3(gBias);
     f.matrix.setAttribute('values', alphaMtx);
     f.matrix2.setAttribute('values', alphaMtx);
@@ -960,14 +1439,16 @@
   // 駅間ローカル進捗 u に対する高密度オーバーラップ（中央 u≈0.5 で両者が濃墨融合）
   function fromLayerOpacity(u) {
     if (u <= 0.48) return 1;
-    if (u <= 0.82) return 1 - (u - 0.48) / 0.34;
-    return 0;
+    const end = Math.min(0.99, 0.48 + inkTune.overlapSpan);
+    if (u >= end) return 0;
+    return 1 - (u - 0.48) / Math.max(1e-4, end - 0.48);
   }
 
   function toLayerOpacity(u) {
-    if (u <= 0.18) return 0;
-    if (u <= 0.52) return (u - 0.18) / 0.34;
-    return 1;
+    const start = Math.max(0.01, 0.52 - inkTune.overlapSpan);
+    if (u <= start) return 0;
+    if (u >= 0.52) return 1;
+    return (u - start) / Math.max(1e-4, 0.52 - start);
   }
 
   // Stage 0 → 1 専用: 線画スケッチ（イラストの輪郭線）を早めに墨へ溶かし、古文字の線を主役にする
@@ -1004,10 +1485,10 @@
   // 重心・縦横比の差へ引き寄せる変形（phase 0 = 自形 / 1 = 相手へ最大）
   function pullTransform(fromGeo, toGeo, phase) {
     if (phase <= 0) return { dx: 0, dy: 0, sx: 1, sy: 1 };
-    const dx = (toGeo.cx - fromGeo.cx) * 0.42 * phase;
-    const dy = (toGeo.cy - fromGeo.cy) * 0.42 * phase;
-    let sx = 1 + (toGeo.w / Math.max(1, fromGeo.w) - 1) * 0.38 * phase;
-    let sy = 1 + (toGeo.h / Math.max(1, fromGeo.h) - 1) * 0.38 * phase;
+    const dx = (toGeo.cx - fromGeo.cx) * inkTune.pullPos * phase;
+    const dy = (toGeo.cy - fromGeo.cy) * inkTune.pullPos * phase;
+    let sx = 1 + (toGeo.w / Math.max(1, fromGeo.w) - 1) * inkTune.pullScale * phase;
+    let sy = 1 + (toGeo.h / Math.max(1, fromGeo.h) - 1) * inkTune.pullScale * phase;
     sx = Math.max(0.6, Math.min(1.7, sx));
     sy = Math.max(0.6, Math.min(1.7, sy));
     return { dx: dx, dy: dy, sx: sx, sy: sy };
@@ -1024,6 +1505,53 @@
       t.push('translate(' + round2(cell.geo.cx) + ' ' + round2(cell.geo.cy) + ')');
       t.push('scale(' + round3(sx) + ' ' + round3(sy) + ')');
       t.push('translate(' + round2(-cell.geo.cx) + ' ' + round2(-cell.geo.cy) + ')');
+    }
+    if (t.length) cell.el.setAttribute('transform', t.join(' '));
+    else cell.el.removeAttribute('transform');
+  }
+
+  // セルの合成外接枠（形声の赤・青セルを一体として扱うための補助）
+  function cellUnionBounds(cell) {
+    const g = (cell && cell.geo) || { cx: 100, cy: 100, w: 120, h: 120 };
+    const cx = g.cx + ((cell && cell.bdx) || 0);
+    const cy = g.cy + ((cell && cell.bdy) || 0);
+    const w = Math.max(1, g.w || 120);
+    const h = Math.max(1, g.h || 120);
+    return { minX: cx - w / 2, maxX: cx + w / 2, minY: cy - h / 2, maxY: cy + h / 2 };
+  }
+
+  function unionGeo(cellA, cellB) {
+    const bA = cellA ? cellUnionBounds(cellA) : null;
+    const bB = cellB ? cellUnionBounds(cellB) : null;
+    if (!bA && !bB) return { cx: 100, cy: 100, w: 120, h: 120 };
+    if (!bA) return { cx: (bB.minX + bB.maxX) / 2, cy: (bB.minY + bB.maxY) / 2, w: bB.maxX - bB.minX, h: bB.maxY - bB.minY };
+    if (!bB) return { cx: (bA.minX + bA.maxX) / 2, cy: (bA.minY + bA.maxY) / 2, w: bA.maxX - bA.minX, h: bA.maxY - bA.minY };
+    const minX = Math.min(bA.minX, bB.minX);
+    const maxX = Math.max(bA.maxX, bB.maxX);
+    const minY = Math.min(bA.minY, bB.minY);
+    const maxY = Math.max(bA.maxY, bB.maxY);
+    return {
+      cx: (minX + maxX) / 2,
+      cy: (minY + maxY) / 2,
+      w: Math.max(1, maxX - minX),
+      h: Math.max(1, maxY - minY)
+    };
+  }
+
+  // 共通ピボット（赤青合成枠の重心）まわりに同一変形を適用し、相対位置を保つ
+  function applyCellTransformAround(cell, pivot, dx, dy, sx, sy) {
+    if (!cell || !cell.el) return;
+    const t = [];
+    if (cell.bdx || cell.bdy) {
+      t.push('translate(' + round2(cell.bdx) + ' ' + round2(cell.bdy) + ')');
+    }
+    if (Math.abs(dx) > 1e-4 || Math.abs(dy) > 1e-4 || Math.abs(sx - 1) > 1e-4 || Math.abs(sy - 1) > 1e-4) {
+      const px = pivot ? pivot.cx : cell.geo.cx;
+      const py = pivot ? pivot.cy : cell.geo.cy;
+      t.push('translate(' + round2(dx) + ' ' + round2(dy) + ')');
+      t.push('translate(' + round2(px) + ' ' + round2(py) + ')');
+      t.push('scale(' + round3(sx) + ' ' + round3(sy) + ')');
+      t.push('translate(' + round2(-px) + ' ' + round2(-py) + ')');
     }
     if (t.length) cell.el.setAttribute('transform', t.join(' '));
     else cell.el.removeAttribute('transform');
@@ -1053,15 +1581,21 @@
     };
   }
 
-  function buildNestedGlyph(parent, glyph, box, color, clipId, preserveAspectRatio, wrapKind) {
+  function setNestedColor(el, color) {
+    if (!el) return;
+    if (el.style) el.style.color = color;
+    else el.setAttribute('color', String(color));
+  }
+
+  function buildNestedGlyph(parent, glyph, box, color, clipId, preserveAspectRatio, wrapKind, viewBoxOverride) {
     const nested = svgNode('svg', {
       x: round2(box.x), y: round2(box.y),
       width: round2(box.w), height: round2(box.h),
-      viewBox: glyph.viewBox || '0 0 300 300',
+      viewBox: viewBoxOverride || glyph.viewBox || '0 0 300 300',
       preserveAspectRatio: preserveAspectRatio || 'xMidYMid meet',
       overflow: 'hidden'
     }, parent);
-    nested.style.color = color;
+    setNestedColor(nested, color);
     let inner;
     if (clipId) {
       const attrName = wrapKind === 'mask' ? 'mask' : 'clip-path';
@@ -1082,7 +1616,7 @@
       preserveAspectRatio: preserveAspectRatio || 'xMidYMid meet',
       overflow: 'hidden'
     }, parent);
-    nested.style.color = color;
+    setNestedColor(nested, color);
     nested.innerHTML = markup;
     return nested;
   }
@@ -1126,6 +1660,60 @@
     return built;
   }
 
+  // 部品古文字の実効配置計算: 参照元 inkBox（実インク範囲）へ tight crop し、
+  // 縦横比の歪みを最大 maxStretch 倍に抑えたソフトフィットで part.box 内へ中央配置する
+  const PART_SOFT_FIT_MAX_STRETCH = 2.0;
+
+  function computeCompositePartPlacement(part, glyph, box) {
+    const bx = Number(box.x), by = Number(box.y), bw = Number(box.w), bh = Number(box.h);
+    const glyphViewBox = (glyph && glyph.viewBox) || '0 0 300 300';
+    const hasClip = Boolean(part && part.clipRect && typeof part.clipRect === 'object');
+    if (hasClip) {
+      return {
+        x: bx, y: by, w: bw, h: bh,
+        viewBox: glyphViewBox,
+        preserveAspectRatio: (part && part.preserveAspectRatio) || 'xMidYMid meet'
+      };
+    }
+    const ib = glyph && glyph.inkBox;
+    if (Array.isArray(ib) && ib.length === 4) {
+      let ix = Number(ib[0]), iy = Number(ib[1]), iw = Number(ib[2]), ih = Number(ib[3]);
+      if ([ix, iy, iw, ih].every(Number.isFinite) && iw > 0 && ih > 0) {
+        const vb = parseViewBox(glyphViewBox);
+        const x0 = Math.max(vb.x, ix), y0 = Math.max(vb.y, iy);
+        const x1 = Math.min(vb.x + vb.w, ix + iw), y1 = Math.min(vb.y + vb.h, iy + ih);
+        if (x1 - x0 > 0.05 && y1 - y0 > 0.05) { ix = x0; iy = y0; iw = x1 - x0; ih = y1 - y0; }
+        const tightViewBox = round2(ix) + ' ' + round2(iy) + ' ' + round2(iw) + ' ' + round2(ih);
+        if (part && part.preserveAspectRatio === 'none') {
+          return { x: bx, y: by, w: bw, h: bh, viewBox: tightViewBox, preserveAspectRatio: 'none' };
+        }
+        const inkAspect = iw / ih;
+        let ew, eh;
+        if (inkAspect > bw / bh) {
+          ew = bw;
+          const h0 = bw / inkAspect;
+          eh = h0 * Math.min(bh / Math.max(1e-6, h0), PART_SOFT_FIT_MAX_STRETCH);
+        } else {
+          eh = bh;
+          const w0 = bh * inkAspect;
+          ew = w0 * Math.min(bw / Math.max(1e-6, w0), PART_SOFT_FIT_MAX_STRETCH);
+        }
+        return {
+          x: bx + (bw - ew) / 2,
+          y: by + (bh - eh) / 2,
+          w: ew, h: eh,
+          viewBox: tightViewBox,
+          preserveAspectRatio: 'none'
+        };
+      }
+    }
+    return {
+      x: bx, y: by, w: bw, h: bh,
+      viewBox: glyphViewBox,
+      preserveAspectRatio: (part && part.preserveAspectRatio) || 'xMidYMid meet'
+    };
+  }
+
   // 部品古文字合成ステージ（古文字/部首の parts を box 配置＋クリップで合成する・200x200 座標空間）
   function buildCompositeAncientGlyph(parent, parts, defs, uid, color, roleFilter) {
     if (!Array.isArray(parts) || parts.length === 0) return 0;
@@ -1156,7 +1744,8 @@
           }, cp);
         }
       }
-      buildNestedGlyph(parent, glyph, { x: bx, y: by, w: bw, h: bh }, color, clipId, part.preserveAspectRatio);
+      const placement = computeCompositePartPlacement(part, glyph, box);
+      buildNestedGlyph(parent, glyph, { x: placement.x, y: placement.y, w: placement.w, h: placement.h }, color, clipId, placement.preserveAspectRatio, undefined, placement.viewBox);
       built++;
     });
     return built;
@@ -1386,10 +1975,17 @@
       if (includeFn && !includeFn(p, idx)) return;
       const b = p && p.box;
       if (!b) return;
-      const x = Number(b.x);
-      const y = Number(b.y);
-      const w = Number(b.w);
-      const h = Number(b.h);
+      const bx = Number(b.x);
+      const by = Number(b.y);
+      const bw = Number(b.w);
+      const bh = Number(b.h);
+      if (![bx, by, bw, bh].every(Number.isFinite)) return;
+      const glyph = (typeof p.glyphRef === 'string') ? resolveGlyphPartSource(p) : null;
+      const placement = glyph ? computeCompositePartPlacement(p, glyph, b) : { x: bx, y: by, w: bw, h: bh };
+      const x = placement.x;
+      const y = placement.y;
+      const w = placement.w;
+      const h = placement.h;
       if (![x, y, w, h].every(Number.isFinite)) return;
       if (x < minX) minX = x;
       if (y < minY) minY = y;
@@ -1621,8 +2217,9 @@
       }
       return;
     }
-    // u 0.02 → 0.26 でカラー塗りを抜き、線画へ
-    const fade = smooth01((activeU - 0.02) / 0.24);
+    // u 0.02 → lineArtEnd でカラー塗りを抜き、線画へ
+    const fadeEnd = Math.max(0.06, inkTune.lineArtEnd);
+    const fade = smooth01((activeU - 0.02) / Math.max(0.01, fadeEnd - 0.02));
     const wave = Math.sin(Math.PI * clamp01(activeU));
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
@@ -1632,7 +2229,7 @@
       }
       if (it.hasStroke) {
         const sc = (Number.isFinite(it.effScale) && it.effScale > 0) ? it.effScale : 1;
-        const maxUserWidth = LINE_ART_MAX_WIDTH / sc;
+        const maxUserWidth = inkTune.lineArtMaxWidth / sc;
         const base = lerp(it.origStrokeWidth, Math.min(it.origStrokeWidth, maxUserWidth), wave);
         const boost = Math.max(base * 0.15, 0.6 / sc) * wave;
         it.el.style.strokeWidth = String(round3(base + boost));
@@ -1687,8 +2284,8 @@
     applyCellTransform(cT, tT.dx, tT.dy, tT.sx, tT.sy);
 
     cfg.group.setAttribute('filter', 'url(#' + cfg.filter.id + ')');
-    const inkMix = (cfg.inkifyK === k) ? clamp01(u / 0.28) : 0;
-    updateInkFilter(cfg.filter, u, cfg.inkTarget, inkMix, k === 0 ? GOO_STAGE0 : GOO);
+    const inkMix = (cfg.inkifyK === k) ? clamp01(u / Math.max(0.04, inkTune.inkMixEnd)) : 0;
+    updateInkFilter(cfg.filter, u, cfg.inkTarget, inkMix, k === 0);
   }
 
   // CSS 変数 --v2-semantic / --v2-phonetic を参照（Node VM 等ではフォールバック色）
@@ -1721,10 +2318,13 @@
     const inkFilter = createInkFilter(defs, 'ink-goo-' + uid + '-ink');
     const redFilter = createInkFilter(defs, 'ink-goo-' + uid + '-sem');
     const blueFilter = createInkFilter(defs, 'ink-goo-' + uid + '-pho');
+    const mergeFilter = createInkFilter(defs, 'ink-goo-' + uid + '-merge');
+    const inkTintFilter = createInkTintFilter(defs, 'ink-tint-' + uid);
 
-    const inkGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'ink' }, root);
-    const redGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'semantic' }, root);
-    const blueGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'phonetic' }, root);
+    const mergeGroup = svgNode('g', { 'data-layer': 'phono-merge' }, root);
+    const inkGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'ink' }, mergeGroup);
+    const redGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'semantic' }, mergeGroup);
+    const blueGroup = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'phonetic' }, mergeGroup);
 
     const inkCells = new Array(N).fill(null);
     const redCells = new Array(N).fill(null);
@@ -1776,7 +2376,7 @@
     const modelRoles = resolveModelRoles();
 
     function makeCell(group, item, i) {
-      return svgNode('g', { 'data-cell': String(i), 'data-kind': item.kind, opacity: '0' }, group);
+      return svgNode('g', { 'data-cell': String(i), 'data-stage': String(i), 'data-kind': item.kind, opacity: '0' }, group);
     }
 
     plan.items.forEach(function (item, i) {
@@ -1787,7 +2387,7 @@
         } else if (Array.isArray(entry.illustrationParts) && entry.illustrationParts.length) {
           buildIllustrationParts(el, entry.illustrationParts);
         }
-        const info = { el: el, bdx: 0, bdy: 0, geo: { cx: 100, cy: 100, w: 194, h: 194 } };
+        const info = { el: el, bdx: 0, bdy: 0, geo: measureOriginGeo(entry) };
         info.lineArt = prepareLineArt(el);
         inkCells[i] = info;
         return;
@@ -1866,11 +2466,12 @@
         return;
       }
       // 片側のみ: ink ↔ 赤・青 のクロスフェード
-      const crossFilter = Boolean(opts && opts.crossfadeFilterK === k);
+      const atEndpoint = (u <= 0.015 || u >= 0.985);
+      const crossFilter = !atEndpoint && Boolean(opts && opts.crossfadeFilterK === k);
       if (crossFilter) {
         group.setAttribute('filter', 'url(#' + filter.id + ')');
-        const inkMix = (opts && opts.inkifyK === k) ? clamp01(u / 0.28) : 0;
-        updateInkFilter(filter, u, inkTarget, inkMix, k === 0 ? GOO_STAGE0 : GOO);
+        const inkMix = (opts && opts.inkifyK === k) ? clamp01(u / Math.max(0.04, inkTune.inkMixEnd)) : 0;
+        updateInkFilter(filter, u, inkTarget, inkMix, k === 0);
       } else {
         group.removeAttribute('filter');
       }
@@ -1883,12 +2484,113 @@
       }
     }
 
+    function resetPhonoCells(k, u) {
+      const lists = [inkCells, redCells, blueCells];
+      for (let li = 0; li < lists.length; li++) {
+        const cells = lists[li];
+        for (let i = 0; i < N; i++) {
+          const c = cells[i];
+          if (!c) continue;
+          updateLineArt(c, null);
+          setOpacity(c.el, 0);
+          applyCellTransform(c, 0, 0, 1, 1);
+        }
+      }
+      if (inkCells[0]) updateLineArt(inkCells[0], k === 0 ? u : null);
+    }
+
+    function applyColorPivotTransform(rCell, bCell, pivot, t) {
+      applyCellTransformAround(rCell, pivot, t.dx, t.dy, t.sx, t.sy);
+      applyCellTransformAround(bCell, pivot, t.dx, t.dy, t.sx, t.sy);
+    }
+
+    // 墨 ↔ 赤青 のクロスレイヤー遷移（案A: 色保持の親ラッパー墨メタボール）
+    function drawCrossLayerMerge(k, u) {
+      resetPhonoCells(k, u);
+      inkGroup.removeAttribute('filter');
+      redGroup.removeAttribute('filter');
+      blueGroup.removeAttribute('filter');
+
+      // 端点（静止画）は完全に無フィルターで本来のステージだけ表示
+      if (u <= 0.015 || u >= 0.985) {
+        mergeGroup.removeAttribute('filter');
+        const idx = (u <= 0.015) ? k : k + 1;
+        const ends = [inkCells[idx], redCells[idx], blueCells[idx]];
+        for (let i = 0; i < ends.length; i++) {
+          if (ends[i]) setOpacity(ends[i].el, 1);
+        }
+        return;
+      }
+
+      const hasInkF = Boolean(inkCells[k]);
+      const fromOp = (k === 0) ? fromFirstLayerOpacity(u) : fromLayerOpacity(u);
+      const toOp = (k === 0) ? toFirstLayerOpacity(u) : toLayerOpacity(u);
+
+      const inkIdx = hasInkF ? k : k + 1;
+      const colorIdx = hasInkF ? k + 1 : k;
+      const inkCell = inkCells[inkIdx];
+      const rCell = redCells[colorIdx];
+      const bCell = blueCells[colorIdx];
+      const inkGeo = {
+        cx: inkCell.geo.cx + (inkCell.bdx || 0),
+        cy: inkCell.geo.cy + (inkCell.bdy || 0),
+        w: inkCell.geo.w,
+        h: inkCell.geo.h
+      };
+      const colorGeo = unionGeo(rCell, bCell);
+
+      const phaseFrom = smooth01((u - 0.06) / 0.72);
+      const phaseTo = 1 - smooth01((u - 0.22) / 0.62);
+      let inkT;
+      let colorT;
+      if (hasInkF) {
+        inkT = pullTransform(inkGeo, colorGeo, phaseFrom);
+        colorT = pullTransform(colorGeo, inkGeo, phaseTo);
+      } else {
+        colorT = pullTransform(colorGeo, inkGeo, phaseFrom);
+        inkT = pullTransform(inkGeo, colorGeo, phaseTo);
+      }
+      applyCellTransform(inkCell, inkT.dx, inkT.dy, inkT.sx, inkT.sy);
+      applyColorPivotTransform(rCell, bCell, colorGeo, colorT);
+
+      const inkOp = (inkIdx === k) ? fromOp : toOp;
+      const colorOp = (colorIdx === k) ? fromOp : toOp;
+      setOpacity(inkCell.el, inkOp);
+      if (rCell) setOpacity(rCell.el, colorOp);
+      if (bCell) setOpacity(bCell.el, colorOp);
+
+      mergeGroup.setAttribute('filter', 'url(#' + mergeFilter.id + ')');
+
+      // 案A: 原形線画だけ墨色化し、親フィルターは恒等のまま赤青の色を保持
+      if (k === 0) {
+        inkGroup.setAttribute('filter', 'url(#' + inkTintFilter.id + ')');
+        inkTintFilter.ink.setAttribute('values', inkMatrixString(clamp01(u / Math.max(0.04, inkTune.inkMixEnd)), INK_TARGETS.ink));
+      } else {
+        inkGroup.removeAttribute('filter');
+      }
+      updateInkFilter(mergeFilter, u, INK_TARGETS.ink, 0, k === 0);
+    }
+
     function draw(pRaw) {
       const p = clamp01(pRaw);
       setOpacity(guideLayer, guideOpacity(p));
       const seg = locateStageSegment(p, plan.stops);
       const k = seg.k;
       const u = seg.u;
+
+      const hasInkF = Boolean(inkCells[k]);
+      const hasInkT = Boolean(inkCells[k + 1]);
+      const hasColorF = Boolean(redCells[k] || blueCells[k]);
+      const hasColorT = Boolean(redCells[k + 1] || blueCells[k + 1]);
+      const isCrossLayer = (hasInkF && !hasColorF && !hasInkT && hasColorT) ||
+        (!hasInkF && hasColorF && hasInkT && !hasColorT);
+
+      if (isCrossLayer) {
+        drawCrossLayerMerge(k, u);
+        return;
+      }
+
+      mergeGroup.removeAttribute('filter');
       drawEntity(inkCells, inkGroup, inkFilter, INK_TARGETS.ink, k, u, { inkifyK: 0, crossfadeFilterK: 0 });
       drawEntity(redCells, redGroup, redFilter, INK_TARGETS.semantic, k, u, { inkifyK: -1 });
       drawEntity(blueCells, blueGroup, blueFilter, INK_TARGETS.phonetic, k, u, { inkifyK: -1 });
@@ -1912,7 +2614,7 @@
       const group = svgNode('g', { 'data-layer': 'ink', 'data-entity': 'ink' }, root);
       const cells = new Array(N).fill(null);
       plan.items.forEach(function (item, i) {
-        const cellEl = svgNode('g', { 'data-cell': String(i), 'data-kind': item.kind, opacity: '0' }, group);
+        const cellEl = svgNode('g', { 'data-cell': String(i), 'data-stage': String(i), 'data-kind': item.kind, opacity: '0' }, group);
         const info = { el: cellEl, bdx: 0, bdy: 0, geo: { cx: 100, cy: 100, w: 168, h: 168 } };
         if (item.kind === 'origin') {
           if (typeof entry.illustrationSvg === 'string' && entry.illustrationSvg.trim()) {
@@ -1920,7 +2622,7 @@
           } else if (Array.isArray(entry.illustrationParts) && entry.illustrationParts.length) {
             buildIllustrationParts(cellEl, entry.illustrationParts);
           }
-          info.geo = { cx: 100, cy: 100, w: 194, h: 194 };
+          info.geo = measureOriginGeo(entry);
           info.lineArt = prepareLineArt(cellEl);
         } else if (item.kind === 'ancient') {
           if (item.glyph) {
@@ -2009,7 +2711,7 @@
 
     plan.items.forEach(function (item, i) {
       // --- 赤（意味側） ---
-      const rEl = svgNode('g', { 'data-cell': String(i), 'data-kind': item.kind, opacity: '0' }, redGroup);
+      const rEl = svgNode('g', { 'data-cell': String(i), 'data-stage': String(i), 'data-kind': item.kind, opacity: '0' }, redGroup);
       const rInfo = {
         el: rEl, bdx: rdx, bdy: rdy,
         geo: { cx: rb.x + rb.w / 2, cy: rb.y + rb.h / 2, w: rb.w, h: rb.h }
@@ -2039,7 +2741,7 @@
       redCells[i] = rInfo;
 
       // --- 青（音のひびき） ---
-      const bEl = svgNode('g', { 'data-cell': String(i), 'data-kind': item.kind, opacity: '0' }, blueGroup);
+      const bEl = svgNode('g', { 'data-cell': String(i), 'data-stage': String(i), 'data-kind': item.kind, opacity: '0' }, blueGroup);
       const bInfo = {
         el: bEl, bdx: pdx, bdy: pdy,
         geo: { cx: pb.x + pb.w / 2, cy: pb.y + pb.h / 2, w: pb.w, h: pb.h }
@@ -2291,6 +2993,16 @@
     return Boolean(getV2Entry(char));
   }
 
+  // 歴史ジャンプ定義（entry.historyJump 優先、無ければ APP17_V2_HISTORY_JUMPS の正本マップ）
+  function getHistoryJump(char) {
+    if (typeof char !== 'string' || !char) return null;
+    const entry = getV2Entry(char);
+    if (entry && entry.historyJump) return entry.historyJump;
+    const map = window.APP17_V2_HISTORY_JUMPS;
+    if (map && Object.prototype.hasOwnProperty.call(map, char) && map[char]) return map[char];
+    return null;
+  }
+
   function getAncientNote(key) {
     const g = getAncientGlyph(key);
     if (!g || typeof g.note !== 'string' || !g.note.trim()) return null;
@@ -2312,7 +3024,7 @@
       if (tMs >= s.t0 && tMs <= s.t1) {
         if (s.from === s.to) return s.from;
         const u = (tMs - s.t0) / Math.max(1e-6, s.t1 - s.t0);
-        return clamp01(lerp(s.from, s.to, easeInOutSine(u)));
+        return clamp01(lerp(s.from, s.to, easeInkBy(u)));
       }
     }
     return 1;
@@ -2330,7 +3042,7 @@
       if (tMs >= s.t0 && tMs <= s.t1) {
         if (s.from === s.to) return { p: s.from, dir: s.dir };
         const u = (tMs - s.t0) / Math.max(1e-6, s.t1 - s.t0);
-        return { p: clamp01(lerp(s.from, s.to, easeInOutSine(u))), dir: s.dir };
+        return { p: clamp01(lerp(s.from, s.to, easeInkBy(u))), dir: s.dir };
       }
     }
     return { p: 1, dir: -1 };
@@ -2358,7 +3070,7 @@
       const hi = Math.max(s.from, s.to);
       if (target >= lo - 1e-6 && target <= hi + 1e-6) {
         const ratio = clamp01((target - s.from) / (s.to - s.from));
-        const u = invEaseInOutSine(ratio);
+        const u = invEaseInkBy(ratio);
         return s.t0 + u * (s.t1 - s.t0);
       }
     }
@@ -2369,6 +3081,7 @@
   window.APP17V2Engine = {
     hasV2Entry: hasV2Entry,
     getV2Entry: getV2Entry,
+    getHistoryJump: getHistoryJump,
     getAncientGlyph: getAncientGlyph,
     resolveEraGlyph: resolveEraGlyph,
     resolveGlyphPartSource: resolveGlyphPartSource,
@@ -2384,6 +3097,10 @@
     stageLabelsOf: stageLabelsOf,
     scriptLabelOf: scriptLabelOf,
     createStageRenderer: createStageRenderer,
+    getInkTuneConfig: getInkTuneConfig,
+    getDefaultInkTuneConfig: getDefaultInkTuneConfig,
+    setInkTuneConfig: setInkTuneConfig,
+    resetInkTuneConfig: resetInkTuneConfig,
     clearStageLayers: clearStageLayers,
     cycleForStageCount: cycleForStageCount,
     sampleCycle: sampleCycle,
@@ -2394,6 +3111,13 @@
     ancientStrokeOpacity: ancientStrokeOpacity,
     guideOpacity: guideOpacity,
     phonoCardOpacity: phonoCardOpacity,
-    buildStrokeModels: buildStrokeModels
+    buildStrokeModels: buildStrokeModels,
+    measureOriginGeo: measureOriginGeo
   };
+
+  // APP17_V2_ENTRIES / APP17_V2._internal（Stage 0 geo 計測関数の公開）
+  window.APP17_V2_ENTRIES = Array.isArray(window.APP17_V2_ITEMS) ? window.APP17_V2_ITEMS : [];
+  window.APP17_V2 = window.APP17_V2 || {};
+  window.APP17_V2._internal = window.APP17_V2._internal || {};
+  window.APP17_V2._internal.measureOriginGeo = measureOriginGeo;
 })();

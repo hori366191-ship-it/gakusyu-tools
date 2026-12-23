@@ -239,11 +239,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '  <ellipse cx="116" cy="70" rx="7" ry="5" fill="#fae39e"/>',
     '  <ellipse cx="110" cy="132" rx="6" ry="4" transform="rotate(-18 110 132)" fill="#fae39e"/>',
     '  <ellipse cx="104" cy="48" rx="4" ry="3" fill="#fae39e"/>',
-    '  <!-- おやすみの顔 -->',
-    '  <path d="M 106 94 C 109 98 114 98 117 94" fill="none" stroke="#3a332c" stroke-width="3"/>',
-    '  <path d="M 108 108 C 111 111 115 111 117 108" fill="none" stroke="#3a332c" stroke-width="2.6"/>',
-    '  <circle cx="117" cy="102" r="3.6" fill="#f8b195"/>',
-    '  <!-- きらめき -->',
+    '  <!-- 静かな月の暈（きらめき） -->',
     '  <path d="M 80 58 L 82 64 L 88 66 L 82 68 L 80 74 L 78 68 L 72 66 L 78 64 Z" fill="#fae39e" stroke="#3a332c" stroke-width="2.4"/>',
     '  <path d="M 74 150 L 75.5 154 L 79.5 155.5 L 75.5 157 L 74 161 L 72.5 157 L 68.5 155.5 L 72.5 154 Z" fill="#fae39e" stroke="#3a332c" stroke-width="2.2"/>',
     '</g>'
@@ -296,35 +292,32 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var TEN_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 天の金の帯（上の一） -->',
-    '  <path d="M 56 14 C 78 10 124 14 146 20 C 154 22 154 32 146 32 C 124 28 78 26 56 28 C 48 28 48 18 56 14 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 64 18 C 86 15 118 17 140 22" fill="none" stroke="#fae39e" stroke-width="3.4"/>',
-    '  <!-- 雲の帯（肩のあたり） -->',
-    '  <path d="M 48 44 C 70 40 130 40 152 46 C 160 48 160 58 152 58 C 130 54 70 54 48 56 C 40 56 40 46 48 44 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 56 48 C 80 45 118 45 144 50" fill="none" stroke="#ffffff" stroke-width="3.2"/>',
+    '  <!-- 頭頂を指し示す印（のちの上の横画「一」の元） -->',
+    '  <path d="M 66 12 C 82 8 118 8 134 12 C 140 14 140 24 134 26 C 118 23 82 23 66 26 C 60 24 60 14 66 12 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5"/>',
+    '  <path d="M 74 16 C 90 13 110 13 126 16" fill="none" stroke="#fae39e" stroke-width="3.4"/>',
+    '  <path d="M 100 26 L 108 38 L 100 50 L 92 38 Z" fill="#fae39e" stroke="#3a332c" stroke-width="3.8"/>',
     '  <!-- 脚 -->',
-    '  <path d="M 100 126 C 92 144 82 162 76 178 C 72 184 82 186 86 180 C 94 166 102 150 108 134 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 100 126 C 108 144 118 162 124 178 C 128 184 118 186 114 180 C 106 166 98 150 92 134 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <ellipse cx="80" cy="181" rx="8" ry="5" fill="#f4dec2" stroke="#3a332c" stroke-width="4"/>',
-    '  <ellipse cx="120" cy="181" rx="8" ry="5" fill="#f4dec2" stroke="#3a332c" stroke-width="4"/>',
+    '  <path d="M 100 128 C 92 146 82 164 76 180 C 72 186 82 188 86 182 C 94 168 102 152 108 136 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 100 128 C 108 146 118 164 124 180 C 128 186 118 188 114 182 C 106 168 98 152 92 136 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <ellipse cx="80" cy="183" rx="8" ry="5" fill="#f4dec2" stroke="#3a332c" stroke-width="4"/>',
+    '  <ellipse cx="120" cy="183" rx="8" ry="5" fill="#f4dec2" stroke="#3a332c" stroke-width="4"/>',
     '  <!-- 両腕（斜め下へ広げる） -->',
-    '  <path d="M 100 86 C 88 88 72 94 56 100 C 50 103 52 111 60 110 C 76 108 90 102 100 98 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <circle cx="56" cy="105" r="6.5" fill="#f4dec2" stroke="#3a332c" stroke-width="4"/>',
-    '  <path d="M 100 86 C 112 86 128 90 144 94 C 152 96 150 106 142 104 C 126 100 112 96 100 98 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <circle cx="145" cy="99" r="6.5" fill="#f4dec2" stroke="#3a332c" stroke-width="4"/>',
+    '  <path d="M 100 88 C 88 90 72 96 56 102 C 50 105 52 113 60 112 C 76 110 90 104 100 100 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <circle cx="56" cy="107" r="6.5" fill="#f4dec2" stroke="#3a332c" stroke-width="4"/>',
+    '  <path d="M 100 88 C 112 88 128 92 144 96 C 152 98 150 108 142 106 C 126 102 112 98 100 100 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <circle cx="145" cy="101" r="6.5" fill="#f4dec2" stroke="#3a332c" stroke-width="4"/>',
     '  <!-- 胴体 -->',
-    '  <path d="M 100 68 C 108 68 114 76 114 88 C 114 104 112 118 108 128 L 92 128 C 88 118 86 104 86 88 C 86 76 92 68 100 68 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 94 74 C 92 88 93 102 96 114" fill="none" stroke="#9fc3e0" stroke-width="3.6"/>',
-    '  <!-- 頭と髪 -->',
-    '  <circle cx="100" cy="58" r="13" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 87 54 C 86 38 114 38 113 54 C 108 44 92 44 87 54 Z" fill="#3a332c" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <circle cx="100" cy="42" r="6" fill="#3a332c" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <path d="M 100 70 C 108 70 114 78 114 90 C 114 106 112 120 108 130 L 92 130 C 88 120 86 106 86 90 C 86 78 92 70 100 70 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="5"/>',
+    '  <path d="M 94 76 C 92 90 93 104 96 116" fill="none" stroke="#9fc3e0" stroke-width="3.6"/>',
+    '  <!-- 頭（正面・大きな頭） -->',
+    '  <circle cx="100" cy="62" r="13" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 87 58 C 86 46 114 46 113 58 C 108 51 92 51 87 58 Z" fill="#3a332c" stroke="#3a332c" stroke-width="3.6"/>',
     '  <!-- 顔 -->',
-    '  <circle cx="95" cy="58" r="1.8" fill="#3a332c"/>',
-    '  <circle cx="105" cy="58" r="1.8" fill="#3a332c"/>',
-    '  <path d="M 96 65 C 98 67 102 67 104 65" fill="none" stroke="#3a332c" stroke-width="2.4"/>',
-    '  <circle cx="90" cy="64" r="3.4" fill="#f8b195"/>',
-    '  <circle cx="110" cy="64" r="3.4" fill="#f8b195"/>',
+    '  <circle cx="95" cy="63" r="1.8" fill="#3a332c"/>',
+    '  <circle cx="105" cy="63" r="1.8" fill="#3a332c"/>',
+    '  <path d="M 96 69 C 98 71 102 71 104 69" fill="none" stroke="#3a332c" stroke-width="2.4"/>',
+    '  <circle cx="89.5" cy="68" r="3.2" fill="#f8b195"/>',
+    '  <circle cx="110.5" cy="68" r="3.2" fill="#f8b195"/>',
     '</g>'
   ].join('');
 
@@ -370,34 +363,49 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   ].join('');
 
   /* =========================================================
-     金 — 金塊と金色の器物（金文「金」の骨格に一致）
+     空 — 上に洞窟（穴）、下に木の道具（工）の2段構成（部品古文字「空」に一致）
      ========================================================= */
-  var KIN_SVG = [
+  var KU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 左の金塊（2つ） -->',
-    '  <path d="M 48 88 C 46 78 56 72 68 72 C 80 72 90 78 88 88 C 86 98 76 102 66 102 C 56 102 50 96 48 88 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5"/>',
-    '  <ellipse cx="62" cy="82" rx="9" ry="4" transform="rotate(-16 62 82)" fill="#fae39e"/>',
-    '  <path d="M 46 130 C 44 120 54 114 66 114 C 78 114 88 120 86 130 C 84 140 74 144 64 144 C 54 144 48 138 46 130 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5"/>',
-    '  <ellipse cx="60" cy="124" rx="9" ry="4" transform="rotate(-16 60 124)" fill="#fae39e"/>',
-    '  <!-- 右の器物: 柱 -->',
-    '  <path d="M 118 82 L 138 82 L 140 176 L 118 176 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 124 90 L 125 168" fill="none" stroke="#fae39e" stroke-width="3.4"/>',
-    '  <!-- 横の帯（3段） -->',
-    '  <path d="M 100 94 C 100 90 104 88 108 88 L 156 90 C 162 90 164 96 162 102 C 160 108 154 110 148 110 L 108 108 C 102 108 98 100 100 94 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 96 114 C 96 110 100 108 104 108 L 160 110 C 166 110 168 116 166 122 C 164 128 158 130 152 130 L 104 128 C 98 128 94 120 96 114 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 94 134 C 94 130 98 128 102 128 L 160 130 C 166 130 168 136 166 142 C 164 148 158 150 152 150 L 102 148 C 96 148 92 140 94 134 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 108 96 L 154 98 M 104 116 L 158 118 M 102 136 L 158 138" fill="none" stroke="#fae39e" stroke-width="3.2"/>',
-    '  <!-- 上部の山形の冠 -->',
-    '  <path d="M 122 20 C 128 10 136 10 142 20 L 168 78 C 172 88 166 96 158 92 L 128 76 L 104 92 C 96 98 90 90 94 80 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5.2"/>',
-    '  <path d="M 124 30 L 102 80" fill="none" stroke="#fae39e" stroke-width="3.4"/>',
-    '  <path d="M 140 28 L 162 80" fill="none" stroke="#b58524" stroke-width="3"/>',
-    '  <!-- 台座の鉢 -->',
-    '  <path d="M 100 164 C 112 160 150 160 164 164 C 168 166 168 174 162 180 C 152 186 132 188 118 186 C 108 184 100 178 98 172 C 96 168 98 164 100 164 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="5.2"/>',
-    '  <path d="M 110 168 C 124 165 144 165 156 168" fill="none" stroke="#fae39e" stroke-width="3.2"/>',
-    '  <!-- きらめき -->',
-    '  <path d="M 78 34 L 80 41 L 87 43 L 80 45 L 78 52 L 76 45 L 69 43 L 76 41 Z" fill="#fae39e" stroke="#3a332c" stroke-width="2.6"/>',
-    '  <path d="M 170 116 L 171.5 120 L 175.5 121.5 L 171.5 123 L 170 127 L 168.5 123 L 164.5 121.5 L 168.5 120 Z" fill="#fae39e" stroke="#3a332c" stroke-width="2.2"/>',
-    '  <path d="M 40 58 L 41.5 62 L 45.5 63.5 L 41.5 65 L 40 69 L 38.5 65 L 34.5 63.5 L 38.5 62 Z" fill="#fae39e" stroke="#3a332c" stroke-width="2.2"/>',
+    '<!-- 洞窟の奥のあたたかな光 -->',
+    '<path d="M 60 112 L 60 66 C 60 56 72 52 86 54 C 93 55 96 59 98 63 C 99 65 101 65 102 63 C 104 59 107 55 114 54 C 128 52 140 56 140 66 L 140 112 Z" fill="#fbe8b8"/>',
+    '<path d="M 72 112 L 72 80 C 72 70 84 66 100 66 C 116 66 128 70 128 80 L 128 112 Z" fill="#f6d483" opacity="0.8"/>',
+    '<!-- 岩の洞窟（左右の壁と上部のアーチ・天井の突起） -->',
+    '<path d="M 48 113 L 48 58 C 48 38 69 27 92 25 C 96 19 104 19 108 25 C 131 27 152 38 152 58 L 152 113 L 139 113 L 139 64 C 139 56 128 53 116 54 C 108 55 104 58 102 62 C 101 64 99 64 98 62 C 96 58 92 55 84 54 C 72 53 61 56 61 64 L 61 113 Z" fill="#8e9aa3" stroke="#3a332c" stroke-width="5"/>',
+    '<!-- 岩のハイライトと影 -->',
+    '<path d="M 52 104 L 52 58 C 52 42 66 32 84 27" fill="none" stroke="#cbd4db" stroke-width="4.4"/>',
+    '<path d="M 148 106 L 148 58 C 148 46 140 38 128 32" fill="none" stroke="#5d6870" stroke-width="3.8"/>',
+    '<path d="M 112 21 C 124 25 134 32 142 42" fill="none" stroke="#cbd4db" stroke-width="3"/>',
+    '<!-- 岩肌のひび割れ -->',
+    '<path d="M 150 84 L 144 92 L 148 99" fill="none" stroke="#5d6870" stroke-width="2.4"/>',
+    '<path d="M 50 88 L 56 95 L 52 102" fill="none" stroke="#5d6870" stroke-width="2.4"/>',
+    '<!-- 穴（丸い窓）二つ -->',
+    '<circle cx="72" cy="46" r="11.5" fill="#fdf3dc" stroke="#3a332c" stroke-width="4.6"/>',
+    '<circle cx="128" cy="49" r="12.5" fill="#fdf3dc" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 66 50 C 68 54 74 55 78 52" fill="none" stroke="#c8b48a" stroke-width="2.6"/>',
+    '<path d="M 122 54 C 125 58 131 58 135 55" fill="none" stroke="#c8b48a" stroke-width="2.6"/>',
+    '<!-- 屋根の苔 -->',
+    '<path d="M 58 34 C 60 27 68 24 76 26 C 78 30 74 34 68 35 C 64 36 60 36 58 34 Z" fill="#7fae5a" stroke="#3a332c" stroke-width="3"/>',
+    '<path d="M 120 24 C 126 23 134 27 136 33 C 132 35 126 34 122 31 C 119 29 118 26 120 24 Z" fill="#7fae5a" stroke="#3a332c" stroke-width="3"/>',
+    '<!-- 天井から垂れる小さなしずく石 -->',
+    '<path d="M 96 70 L 99 80 L 102 70 Z" fill="#cbd4db" stroke="#3a332c" stroke-width="2.6"/>',
+    '<!-- 洞窟の入口の小石 -->',
+    '<path d="M 64 110 C 68 104 76 104 79 109 C 76 113 67 114 64 110 Z" fill="#cbd4db" stroke="#3a332c" stroke-width="2.8"/>',
+    '<!-- 下の道具（工）: 木の台と柱 -->',
+    '<rect x="66" y="119" width="64" height="12" rx="6" fill="#d09a5c" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 72 122 C 84 120 112 120 124 122" fill="none" stroke="#ecc28c" stroke-width="2.8"/>',
+    '<rect x="93" y="127" width="15" height="44" rx="6" fill="#c08a4f" stroke="#3a332c" stroke-width="4.6"/>',
+    '<rect x="52" y="163" width="100" height="12" rx="6" fill="#d09a5c" stroke="#3a332c" stroke-width="4.6" transform="rotate(-1.5 102 169)"/>',
+    '<path d="M 62 169 C 88 168 120 167 142 167" fill="none" stroke="#ecc28c" stroke-width="2.8"/>',
+    '<!-- 柱の表情（にっこり） -->',
+    '<circle cx="97" cy="140" r="2.2" fill="#3a332c"/>',
+    '<circle cx="104" cy="140" r="2.2" fill="#3a332c"/>',
+    '<path d="M 97 147 C 99 150 102 150 104 147" fill="none" stroke="#3a332c" stroke-width="2.4"/>',
+    '<!-- ひもを巻いたアクセント -->',
+    '<path d="M 93 154 C 99 157 103 157 108 154" fill="none" stroke="#e8c56a" stroke-width="4"/>',
+    '<path d="M 93 159 C 99 162 103 162 108 159" fill="none" stroke="#e8c56a" stroke-width="4"/>',
+    '<!-- きらめき -->',
+    '<path d="M 84 30 L 86 35 L 91 37 L 86 39 L 84 44 L 82 39 L 77 37 L 82 35 Z" fill="#fdf3dc"/>',
     '</g>'
   ].join('');
 
@@ -493,10 +501,10 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 日（既存の共通部首「日」を再利用） */
     {
-      char: '日',
+      char: '日', originFit: 1,
       mode: 'pictograph',
       illustrationParts: [
-        { part: '日', box: { x: 0, y: 0, w: 200, h: 200 } }
+        { part: '日', box: { x: 21.8, y: 22.5, w: 157.6, h: 156 }, preserveAspectRatio: 'none' }
       ]
     },
     {
@@ -523,8 +531,8 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '工', label: 'コウ（音）' }
       ],
       illustrationParts: [
-        { part: '穴', box: { x: 16.5, y: 15.6, w: 167.0, h: 168.9 }, preserveAspectRatio: 'none' },
-        { part: '工', box: { x: 69.1, y: 84.1, w: 61.8, h: 37.8 }, preserveAspectRatio: 'none' }
+        { part: '穴', box: { x: 22, y: -4, w: 156, h: 106 }, preserveAspectRatio: 'none' },
+        { part: '工', box: { x: 26, y: 84, w: 148, h: 100 }, preserveAspectRatio: 'none' }
       ]
     },
     {
@@ -535,12 +543,25 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '気',
       mode: 'ideograph',
+      components: [
+        { glyph: '气', label: '立ちのぼる雲気（气）' },
+        { glyph: '米', label: '米（こめ）' }
+      ],
       illustrationSvg: KIKE_SVG
     },
+    /* 金（金属粒＋今＋土台・金文の配置に一致） */
     {
       char: '金',
-      mode: 'pictograph',
-      illustrationSvg: KIN_SVG
+      mode: 'phono',
+      components: [
+        { glyph: '今', label: '覆い・音「今」' },
+        { glyph: '土', label: '土台（土）' }
+      ],
+      illustrationParts: [
+        { part: '金属粒', box: { x: 14, y: 52, w: 86, h: 124 }, preserveAspectRatio: 'none' },
+        { part: '今', box: { x: 78, y: 2, w: 114, h: 108 }, preserveAspectRatio: 'none' },
+        { part: '土台', box: { x: 84, y: 86, w: 108, h: 106 }, preserveAspectRatio: 'none' }
+      ]
     }
   );
 

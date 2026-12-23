@@ -168,23 +168,35 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   /* =========================================================
      増 — 甲骨文「增」: 左に積み上がる土（土）、右にせいろと湯気（曽）
      ========================================================= */
+  /* =========================================================
+     増 — 甲骨文「增」: 立ちのぼる湯気と火、右に二段の蒸し器（曾）。土はまだ無い
+     ========================================================= */
+  /* =========================================================
+     増 — 甲骨文「增」: 立ちのぼる湯気と火、右に二段の蒸し器（曾）。土はまだ無い
+     ========================================================= */
   var ZOU3_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 土: 左に積み上がった土 -->',
-    '  <rect x="16" y="158" width="66" height="18" rx="7" fill="#c9915a" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <rect x="24" y="118" width="50" height="40" rx="8" fill="#d4ab82" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <rect x="32" y="86" width="34" height="32" rx="8" fill="#e7c98f" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <path d="M 49 86 C 47 72 50 60 58 50 M 49 76 C 39 70 33 62 31 52 M 49 76 C 59 70 65 62 67 52" fill="none" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 49 84 C 47 72 50 62 57 54 M 48 74 C 40 69 35 62 33 55" fill="none" stroke="#68a365" stroke-width="2.8"/>',
-    '  <!-- 曽: 右のせいろと湯気 -->',
-    '  <path d="M 104 40 C 100 32 102 24 108 18 M 134 40 C 130 32 132 24 138 18 M 164 40 C 160 32 162 24 168 18" fill="none" stroke="#9fc3e0" stroke-width="4.2"/>',
-    '  <path d="M 102 62 L 134 42 L 166 62" fill="none" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <rect x="96" y="64" width="76" height="46" rx="10" fill="#9e6d43" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <rect x="102" y="114" width="64" height="44" rx="10" fill="#d4ab82" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 110 87 L 158 87 M 114 136 L 154 136" fill="none" stroke="#6b4527" stroke-width="3.4"/>',
-    '  <rect x="94" y="160" width="80" height="16" rx="7" fill="#6b4527" stroke="#3a332c" stroke-width="4.6"/>',
-    '  ' + sparkle(176, 152, 3.4),
-    '  ' + sparkle(22, 46, 3.4),
+    '  <!-- 湯気: 左に立ちのぼる白い湯気のもくもく -->',
+    '  <circle cx="76" cy="134" r="14" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <circle cx="82" cy="110" r="16" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <circle cx="72" cy="84" r="15" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <circle cx="84" cy="58" r="16" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <circle cx="80" cy="32" r="13" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 62 112 C 72 106 84 110 88 120 C 86 130 74 134 64 128" fill="none" stroke="#9fc3e0" stroke-width="3.6"/>',
+    '  <path d="M 74 64 C 82 56 92 58 94 70" fill="none" stroke="#9fc3e0" stroke-width="3.6"/>',
+    '  <!-- 火: 蒸し器をあたためる焰 -->',
+    '  <path d="M 74 181 C 65 172 63 158 70 149 C 75 156 79 162 82 152 C 88 162 85 176 78 181 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 75 177 C 70 172 70 164 74 158 C 78 164 81 170 78 177 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.2"/>',
+    '  <!-- 右上: 湯気の雲 -->',
+    '  <circle cx="119" cy="52" r="15" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <circle cx="106" cy="44" r="7" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <circle cx="131" cy="42" r="7" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <!-- 蒸し器: 取っ手二本と二段のせいろ -->',
+    '  <rect x="110" y="98" width="9" height="24" rx="4.5" fill="#e7c98f" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <rect x="124" y="96" width="11" height="26" rx="5.5" fill="#e7c98f" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <rect x="102" y="116" width="36" height="17" rx="6" fill="#e7c98f" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <rect x="101" y="133" width="38" height="18" rx="6" fill="#c9915a" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 108 124 L 132 124 M 107 142 L 133 142" fill="none" stroke="#9e6d43" stroke-width="3.4"/>',
     '</g>'
   ].join('');
 
@@ -588,8 +600,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '糸', label: 'いとへん（糸）' },
         { glyph: '忩', label: 'ソウ（音）' }
       ],
-      illustrationSvg: SOU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.4931 -0.7743) scale(0.8619 1.017)">' + SOU_SVG + '</g>'},
     /* 造（形声: 辶＋告） */
     {
       char: '造',
@@ -654,8 +665,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '率',
       mode: 'pictograph',
-      illustrationSvg: RITSU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(18.7743 -0.3084) scale(0.8257 0.9744)">' + RITSU_SVG + '</g>'},
     /* 損（形声: 扌＋員・部品合成） */
     {
       char: '損',
@@ -687,19 +697,18 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '心', label: 'こころ（心）' },
         { glyph: '能', label: 'タイ（音）' }
       ],
-      illustrationSvg: TAI2_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(12.6543 -2.0071) scale(0.873 1.0301)">' + TAI2_SVG + '</g>'},
     /* 団（形声: 囗＋專・部品合成） */
     {
-      char: '団',
+      char: '団', originFit: 1,
       mode: 'phono',
       components: [
         { glyph: '囗', label: 'くにがまえ（囗）' },
         { glyph: '專', label: 'ダン（音）' }
       ],
       illustrationParts: [
-        { part: '囗', box: { x: 8, y: 8, w: 184, h: 184 }, preserveAspectRatio: 'none' },
-        { part: '寸', box: { x: 64, y: 56, w: 92, h: 112 }, preserveAspectRatio: 'none' }
+        { part: '囗', box: { x: -32, y: -14.2, w: 272.3, h: 230.8 }, preserveAspectRatio: 'none' },
+        { part: '寸', box: { x: 50.9, y: 46, w: 136.2, h: 140.5 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 断（会意: 糸＋刀＋斤） */

@@ -440,22 +440,20 @@
           {
             "glyphRef": "穴",
             "box": {
-              "x": 16.5,
-              "y": 15.6,
-              "w": 167,
-              "h": 168.9
-            },
-            "preserveAspectRatio": "none"
+              "x": 38.18,
+              "y": 19.02,
+              "w": 122.22,
+              "h": 96.36
+            }
           },
           {
             "glyphRef": "工",
             "box": {
-              "x": 69.1,
-              "y": 84.1,
-              "w": 61.8,
-              "h": 37.8
-            },
-            "preserveAspectRatio": "none"
+              "x": 32.78,
+              "y": 118.48,
+              "w": 139.94,
+              "h": 56.08
+            }
           }
         ]
       },
@@ -487,8 +485,7 @@
               "y": 20.8,
               "w": 184.6,
               "h": 64.4
-            },
-            "preserveAspectRatio": "none"
+            }
           },
           {
             "glyphRef": "早",
@@ -497,8 +494,7 @@
               "y": 81,
               "w": 163.8,
               "h": 100
-            },
-            "preserveAspectRatio": "none"
+            }
           }
         ]
       },
@@ -626,8 +622,7 @@
               "y": 12,
               "w": 100,
               "h": 176
-            },
-            "preserveAspectRatio": "none"
+            }
           },
           {
             "glyphRef": "交",
@@ -636,8 +631,7 @@
               "y": 12,
               "w": 104,
               "h": 176
-            },
-            "preserveAspectRatio": "none"
+            }
           }
         ]
       },
@@ -761,22 +755,20 @@
           {
             "glyphRef": "宀",
             "box": {
-              "x": 14,
-              "y": 10,
-              "w": 172,
-              "h": 96
-            },
-            "preserveAspectRatio": "none"
+              "x": 20,
+              "y": 6,
+              "w": 160,
+              "h": 88
+            }
           },
           {
             "glyphRef": "子",
             "box": {
               "x": 46,
-              "y": 76,
+              "y": 86,
               "w": 108,
               "h": 110
-            },
-            "preserveAspectRatio": "none"
+            }
           }
         ]
       },
@@ -1363,12 +1355,11 @@
           {
             "glyphRef": "艸",
             "box": {
-              "x": -14.3,
+              "x": 4,
               "y": 23.1,
-              "w": 228.6,
+              "w": 192,
               "h": 58.9
-            },
-            "preserveAspectRatio": "none"
+            }
           },
           {
             "glyphRef": "化",
@@ -1377,8 +1368,7 @@
               "y": 76.3,
               "w": 170.9,
               "h": 101.3
-            },
-            "preserveAspectRatio": "none"
+            }
           }
         ]
       },
@@ -1593,18 +1583,16 @@
               "y": 44,
               "w": 94,
               "h": 112
-            },
-            "preserveAspectRatio": "none"
+            }
           },
           {
             "glyphRef": "丁",
             "box": {
               "x": 100,
-              "y": 4,
+              "y": 28,
               "w": 92,
-              "h": 220
-            },
-            "preserveAspectRatio": "none"
+              "h": 142
+            }
           }
         ]
       },
@@ -1783,8 +1771,7 @@
               "y": 12,
               "w": 100,
               "h": 176
-            },
-            "preserveAspectRatio": "none"
+            }
           },
           {
             "glyphRef": "寸",
@@ -1793,8 +1780,7 @@
               "y": 10,
               "w": 104,
               "h": 184
-            },
-            "preserveAspectRatio": "none"
+            }
           }
         ]
       },

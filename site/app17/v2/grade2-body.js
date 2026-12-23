@@ -666,8 +666,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '頁', label: 'かお・あたま（頁）' },
         { glyph: '彦', label: 'ガン（音）' }
       ],
-      illustrationSvg: GAN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(17.3436 16.7311) scale(0.78 0.8329)">' + GAN_SVG + '</g>'},
     /* 首 */
     {
       char: '首',
@@ -688,8 +687,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '亻', label: 'ひと（亻）' },
         { glyph: '本', label: 'きのねもと（本）' }
       ],
-      illustrationSvg: KARADA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.7058 8.6427) scale(0.7904 0.9327)">' + KARADA_SVG + '</g>'},
     /* 色 */
     {
       char: '色',
@@ -718,20 +716,17 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '磬', label: 'うつ石の楽器（磬）' },
         { glyph: '耳', label: 'きく耳（耳）' }
       ],
-      illustrationSvg: KOE_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(15.058 12.3649) scale(0.78 0.8682)">' + KOE_SVG + '</g>'},
     /* 長 */
     {
       char: '長',
       mode: 'pictograph',
-      illustrationSvg: NAGAI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.093 16.0977) scale(0.78 0.8372)">' + NAGAI_SVG + '</g>'},
     /* 高 */
     {
       char: '高',
       mode: 'pictograph',
-      illustrationSvg: TAKAI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.288 14.1409) scale(0.78 0.8591)">' + TAKAI_SVG + '</g>'},
     /* 太（指事: 大＋点） */
     {
       char: '太',
@@ -789,15 +784,15 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 知（矢＋口・部品合成） */
     {
-      char: '知',
+      char: '知', originFit: 1,
       mode: 'ideograph',
       components: [
         { glyph: '矢', label: 'や（矢）' },
         { glyph: '口', label: 'くち（口）' }
       ],
       illustrationParts: [
-        { part: '矢', box: { x: 8, y: 9, w: 163, h: 192 }, preserveAspectRatio: 'none' },
-        { part: '口', box: { x: 117, y: 76, w: 95, h: 108 }, preserveAspectRatio: 'none' }
+        { part: '矢', box: { x: 11.6, y: 16.5, w: 127.1, h: 170.7 }, preserveAspectRatio: 'none' },
+        { part: '口', box: { x: 96.7, y: 76, w: 74.1, h: 96 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 言 */
@@ -808,16 +803,16 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 語（言＋吾＝五＋口・部品合成） */
     {
-      char: '語',
+      char: '語', originFit: 1,
       mode: 'phono',
       components: [
         { glyph: '言', label: 'ことば（言）' },
         { glyph: '吾', label: 'ゴ（音）' }
       ],
       illustrationParts: [
-        { part: '言', box: { x: 33, y: 14, w: 91, h: 180 }, preserveAspectRatio: 'none' },
-        { part: '五', box: { x: 107, y: 20, w: 91, h: 90 }, preserveAspectRatio: 'none' },
-        { part: '口', box: { x: 95, y: 108, w: 121, h: 80 }, preserveAspectRatio: 'none' }
+        { part: '言', box: { x: 25.5, y: 12.8, w: 79.1, h: 171 }, preserveAspectRatio: 'none' },
+        { part: '五', box: { x: 89.8, y: 18.5, w: 79.1, h: 85.5 }, preserveAspectRatio: 'none' },
+        { part: '口', box: { x: 79.4, y: 102.1, w: 105.1, h: 76 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 計（言＋十） */
@@ -895,8 +890,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '子', label: 'こ（子）' },
         { glyph: '攵', label: 'てでうつむち（攵）' }
       ],
-      illustrationSvg: OSHIERU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.346 14.0306) scale(0.78 0.8641)">' + OSHIERU_SVG + '</g>'},
     /* 算（竹＋廾） */
     {
       char: '算',

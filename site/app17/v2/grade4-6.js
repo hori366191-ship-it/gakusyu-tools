@@ -263,20 +263,24 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var DEN_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 伝: 人（亻） -->',
-    '  <circle cx="46" cy="46" r="14" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 38 62 C 32 86 28 114 26 142 L 22 176 C 20 186 34 188 36 178 L 42 142 L 50 142 L 54 176 C 56 186 70 184 68 174 L 62 140 C 56 114 54 86 56 62 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 42 74 C 50 86 58 96 64 102" fill="none" stroke="#3a332c" stroke-width="10"/>',
-    '  <path d="M 42 74 C 50 86 58 96 64 102" fill="none" stroke="#4d7ea8" stroke-width="5"/>',
-    '  <circle cx="66" cy="104" r="6" fill="#f4dec2" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <!-- 伝: 云（たなびく雲） -->',
-    '  <path d="M 86 62 C 86 46 104 40 114 48 C 120 34 142 34 148 48 C 164 46 172 60 164 72 C 176 78 172 96 158 96 L 96 96 C 82 96 78 78 86 62 Z" fill="#bce2f2" stroke="#3a332c" stroke-width="5"/>',
-    '  <path d="M 100 76 C 118 72 140 72 154 76" fill="none" stroke="#5fa8cc" stroke-width="4"/>',
-    '  <!-- 伝: 雲の渦（厶） -->',
-    '  <path d="M 154 96 C 158 122 146 148 122 164 C 108 174 90 166 100 154 C 116 142 128 124 128 100 Z" fill="#9fc3e0" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <circle cx="112" cy="156" r="7" fill="#fdfaf3" stroke="#3a332c" stroke-width="3.4"/>',
-    '  ' + sparkle(170, 120, 4.2),
-    '  ' + sparkle(78, 130, 4.0),
+    '  <!-- 人: 荷物を背負って歩く人 -->',
+    '  <circle cx="81" cy="42" r="9.5" fill="#f4dec2" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 76 35 C 78 31 84 31 87 34 C 89 37 88 40 86 42 C 84 38 80 37 77 39 Z" fill="#5a4636" stroke="#3a332c" stroke-width="3.2"/>',
+    '  <circle cx="83" cy="42" r="1.8" fill="#3a332c"/>',
+    '  <path d="M 76 51 C 72 62 69 72 67 80 C 64 85 63 90 64 93 C 68 96 74 92 78 87 C 81 80 83 70 86 59 Z" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 78 82 C 74 98 70 116 66 130 C 68 134 74 132 76 128 C 80 114 83 98 86 85 Z" fill="#2d5478" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <circle cx="65.5" cy="92" r="5.5" fill="#f4dec2" stroke="#3a332c" stroke-width="3.4"/>',
+    '  <!-- 専: 背負った大きな糸巻き（布包み） -->',
+    '  <path d="M 106 48 C 106 40 108 34 112 31 C 115 34 114 40 112 46 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <path d="M 116 47 C 119 39 122 36 126 35 C 128 38 126 44 121 49 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <path d="M 100 46 C 112 42 124 46 130 56 C 135 66 133 80 130 92 C 127 104 128 120 132 132 C 134 142 132 154 126 160 C 122 164 114 164 110 158 C 104 148 98 136 94 122 C 90 108 90 96 93 84 C 96 74 96 62 96 54 C 96 50 98 47 100 46 Z" fill="#fae39e" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 98 68 C 110 62 122 64 130 72 M 94 96 C 108 90 122 92 132 100 M 100 128 C 110 122 122 124 130 132" fill="none" stroke="#b58524" stroke-width="3.4"/>',
+    '  <ellipse cx="104" cy="106" rx="3.6" ry="6" fill="#fdfaf3" stroke="#3a332c" stroke-width="2.6"/>',
+    '  <ellipse cx="118" cy="106" rx="3.6" ry="6" fill="#fdfaf3" stroke="#3a332c" stroke-width="2.6"/>',
+    '  <path d="M 104 84 C 107 81 112 81 115 84" fill="none" stroke="#3a332c" stroke-width="3"/>',
+    '  <path d="M 106 118 C 110 122 116 122 120 118" fill="none" stroke="#3a332c" stroke-width="3"/>',
+    '  ' + sparkle(130, 118, 3.2),
+    '  ' + sparkle(88, 146, 3),
     '</g>'
   ].join('');
 
@@ -341,29 +345,19 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var TOKU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 徳: 歩く道（彳） -->',
-    '  <path d="M 68 30 C 54 40 42 50 32 62" fill="none" stroke="#3a332c" stroke-width="11"/>',
-    '  <path d="M 68 30 C 54 40 42 50 32 62" fill="none" stroke="#b58524" stroke-width="5.4"/>',
-    '  <path d="M 74 56 C 60 68 48 80 38 94" fill="none" stroke="#3a332c" stroke-width="11"/>',
-    '  <path d="M 74 56 C 60 68 48 80 38 94" fill="none" stroke="#b58524" stroke-width="5.4"/>',
-    '  <path d="M 68 100 C 56 116 44 136 34 158" fill="none" stroke="#3a332c" stroke-width="11"/>',
-    '  <path d="M 68 100 C 56 116 44 136 34 158" fill="none" stroke="#b58524" stroke-width="5.4"/>',
-    '  <!-- 徳: 直の十 -->',
-    '  <path d="M 136 26 L 136 78" fill="none" stroke="#3a332c" stroke-width="11"/>',
-    '  <path d="M 136 26 L 136 78" fill="none" stroke="#cbd4db" stroke-width="5.4"/>',
-    '  <path d="M 104 48 L 176 48" fill="none" stroke="#3a332c" stroke-width="11"/>',
-    '  <path d="M 104 48 L 176 48" fill="none" stroke="#cbd4db" stroke-width="5.4"/>',
-    '  <!-- 徳: 直の目 -->',
-    '  <rect x="108" y="64" width="58" height="46" rx="8" fill="#fdfaf3" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 112 80 L 162 80 M 112 94 L 162 94" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <!-- 徳: 一 -->',
-    '  <path d="M 102 122 L 178 122" fill="none" stroke="#3a332c" stroke-width="8"/>',
-    '  <path d="M 102 122 L 178 122" fill="none" stroke="#cbd4db" stroke-width="4"/>',
-    '  <!-- 徳: 心（こころ） -->',
-    '  <path d="M 140 138 C 128 130 110 134 108 148 C 106 162 120 176 140 186 C 160 176 174 162 172 148 C 170 134 152 130 140 138 Z" fill="#e88c8c" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 124 150 C 130 158 134 162 140 164" fill="none" stroke="#fad0d0" stroke-width="4"/>',
-    '  ' + sparkle(86, 96, 4.0),
-    '  ' + sparkle(34, 176, 3.8),
+    '  <!-- 彳: 左の道・十字路 -->',
+    '  <path d="M 58 25 C 62 24 67 25 68 29 C 67 40 68 50 68 56 C 68 64 50 76 34 89 C 30 92 27 87 31 83 C 44 72 58 62 59 56 C 59 48 58 38 58 25 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <path d="M 32 136 C 40 128 50 116 58 103 C 62 100 67 104 64 108 C 60 128 59 150 59 174 C 59 178 52 178 52 174 C 52 158 53 140 54 122 C 46 130 40 138 36 141 C 32 143 29 138 32 136 Z" fill="#e8b84b" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <!-- 直: まっすぐな目 -->',
+    '  <path d="M 108 25 C 112 24 117 24 120 26 L 119 70 L 107 70 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <path d="M 72 83 C 86 73 108 66 130 64 C 148 62 162 63 172 66 C 168 78 152 90 132 97 C 112 103 88 103 75 95 C 71 91 70 86 72 83 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <path d="M 150 67 C 152 76 151 86 146 93" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
+    '  <circle cx="126" cy="83" r="14" fill="#9fc3e0" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <circle cx="128" cy="83" r="6.5" fill="#3a332c"/>',
+    '  <circle cx="123" cy="78" r="2.6" fill="#fdfaf3"/>',
+    '  <path d="M 86 80 C 96 75 108 72 118 71" fill="none" stroke="#b58524" stroke-width="3"/>',
+    '  ' + sparkle(46, 112, 3),
+    '  ' + sparkle(104, 132, 3),
     '</g>'
   ].join('');
 
@@ -500,6 +494,24 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     '</g>'
   ].join('');
 
+  var NAKA_SVG = [
+    '<g stroke-linecap="round" stroke-linejoin="round">',
+    '  <!-- 中: 中央に堂々と立つ旗竿 -->',
+    '  <path d="M 103 19 C 106 30 108 44 108 60 L 108 120 C 108 142 106 162 101 181 C 97 162 95 142 95 122 L 95 60 C 95 44 98 30 103 19 Z" fill="#9e6d43" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <!-- 旗の布（左右の窓あき） -->',
+    '  <path d="M 70 50 C 84 46 122 44 136 48 C 141 50 142 58 141 66 L 139 120 C 138 127 131 130 122 129 L 78 126 C 70 125 64 120 63 112 L 61 66 C 60 58 63 52 70 50 Z" fill="#f8b195" stroke="#3a332c" stroke-width="4.8"/>',
+    '  <rect x="73" y="64" width="23" height="48" rx="8" fill="#fdfaf3" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <rect x="113" y="64" width="20" height="50" rx="8" fill="#fdfaf3" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <path d="M 78 56 C 90 53 116 52 130 54" fill="none" stroke="#e36846" stroke-width="3.4"/>',
+    '  <!-- 旗のきょとん顔 -->',
+    '  <circle cx="99" cy="140" r="2.2" fill="#3a332c"/>',
+    '  <circle cx="106" cy="140" r="2.2" fill="#3a332c"/>',
+    '  <path d="M 99 146 C 102 148 105 148 107 146" fill="none" stroke="#3a332c" stroke-width="2.4"/>',
+    '  ' + sparkle(126, 150, 3),
+    '  ' + sparkle(74, 144, 3),
+    '</g>'
+  ].join('');
+
   window.APP17_V2_ITEMS.push(
     /* 卒（象形: 兵士の衣服） */
     {
@@ -509,15 +521,15 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 孫（会意: 子＋糸・部品合成） */
     {
-      char: '孫',
+      char: '孫', originFit: 1,
       mode: 'ideograph',
       components: [
         { glyph: '子', label: 'こ（子）' },
         { glyph: '糸', label: 'つながる糸（糸）' }
       ],
       illustrationParts: [
-        { part: '子', box: { x: 6, y: 14, w: 78, h: 172 }, preserveAspectRatio: 'none' },
-        { part: '糸', box: { x: 92, y: 12, w: 94, h: 174 }, preserveAspectRatio: 'none' }
+        { part: '子', box: { x: 18.3, y: 7.4, w: 74.1, h: 192.9 }, preserveAspectRatio: 'none' },
+        { part: '糸', box: { x: 100.1, y: 5.2, w: 89.3, h: 195.2 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 帯（会意: 腰に巻くおび） */
@@ -527,8 +539,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
       components: [
         { glyph: '巾', label: 'おびの布（巾）' }
       ],
-      illustrationSvg: OBI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(18.5177 2.5408) scale(0.8147 0.9614)">' + OBI_SVG + '</g>'},
     /* 隊（形声: 阝＋㒸） */
     {
       char: '隊',
@@ -541,16 +552,16 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     },
     /* 達（形声: 辶＋羍・部品合成） */
     {
-      char: '達',
+      char: '達', originFit: 1,
       mode: 'phono',
       components: [
         { glyph: '辶', label: 'しんにょう（辶）' },
         { glyph: '羍', label: 'タツ（音）' }
       ],
       illustrationParts: [
-        { part: '辶', box: { x: 4, y: 24, w: 190, h: 170 }, preserveAspectRatio: 'none' },
-        { part: '羊', box: { x: 78, y: 64, w: 108, h: 120 }, preserveAspectRatio: 'none' },
-        { part: '土', box: { x: 92, y: 8, w: 84, h: 58 }, preserveAspectRatio: 'none' }
+        { part: '辶', box: { x: -47.6, y: 13.6, w: 272.3, h: 206.5 }, preserveAspectRatio: 'none' },
+        { part: '羊', box: { x: 58.5, y: 62.2, w: 154.8, h: 145.8 }, preserveAspectRatio: 'none' },
+        { part: '土', box: { x: 78.5, y: -5.9, w: 120.4, h: 70.5 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 単（象形: 先のとがった盾） */
@@ -569,7 +580,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
       ],
       illustrationSvg: OKU_SVG
     },
-    /* 仲（形声: 亻＋中・部品合成） */
+    /* 仲（形声: 亻＋中・甲骨文は中央の旗「中」のみ） */
     {
       char: '仲',
       mode: 'phono',
@@ -577,10 +588,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '亻', label: 'にんべん（亻）' },
         { glyph: '中', label: 'チュウ（音）' }
       ],
-      illustrationParts: [
-        { part: '亻', box: { x: 6, y: 16, w: 50, h: 168 }, preserveAspectRatio: 'none' },
-        { part: '中', box: { x: 66, y: 12, w: 118, h: 174 }, preserveAspectRatio: 'none' }
-      ]
+      illustrationSvg: NAKA_SVG
     },
     /* 沖（形声: 氵＋中・部品合成） */
     {
@@ -639,8 +647,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '冊', label: '神聖な書物（冊）' },
         { glyph: '丌', label: '書物をのせる机（丌）' }
       ],
-      illustrationSvg: TEN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(13.9423 -2.1656) scale(0.8275 0.9765)">' + TEN_SVG + '</g>'},
     /* 伝（形声: 亻＋云） */
     {
       char: '伝',
@@ -744,8 +751,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '大', label: 'おおきい（大）' },
         { glyph: '示', label: '祭壇（示）' }
       ],
-      illustrationSvg: NA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(6.2667 -5.7683) scale(0.9198 1.0854)">' + NA_SVG + '</g>'},
     /* 梨（形声: 木＋利） */
     {
       char: '梨',

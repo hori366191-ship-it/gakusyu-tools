@@ -487,13 +487,17 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   ];
 
   window.APP17_V2_ITEMS.push(
+    /* 休（亻＋木・左右配置） */
     {
       char: '休',
       mode: 'ideograph',
-      illustrationSvg: KYU_ILLO,
       components: [
         { glyph: '亻', label: 'ひと' },
         { glyph: '木', label: 'き' }
+      ],
+      illustrationParts: [
+        { part: '亻', box: { x: -32, y: 10, w: 190, h: 180 }, preserveAspectRatio: 'none' },
+        { part: '木', box: { x: 38, y: 4, w: 158, h: 192 }, preserveAspectRatio: 'none' }
       ],
       ancientStrokes: KYU_ANCIENT
     },
@@ -510,7 +514,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '寒',
       mode: 'ideograph',
-      illustrationSvg: KAN_ILLO,
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.21 21.756) scale(0.78 0.78)">' + KAN_ILLO + '</g>',
       components: [
         { glyph: '宀', label: 'やね' },
         { glyph: '艹・人', label: 'わらと人' },

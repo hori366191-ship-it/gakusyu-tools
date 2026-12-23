@@ -688,8 +688,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '宀', label: 'やね（宀）' },
         { glyph: '乇', label: 'タク（音）' }
       ],
-      illustrationSvg: TAKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(3.5178 -18.5679) scale(0.9563 1.1284)">' + TAKU_SVG + '</g>'},
     /* 担（形声: 扌＋旦） */
     {
       char: '担',
@@ -878,8 +877,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '尚', label: '高い所（尚）' },
         { glyph: '兄', label: '人（兄）' }
       ],
-      illustrationSvg: TOU2_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(13.3658 1.9805) scale(0.8117 0.9578)">' + TOU2_SVG + '</g>'},
     /* 糖（形声: 米＋唐） */
     {
       char: '糖',
@@ -898,8 +896,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '尸', label: '人の体（尸）' },
         { glyph: '由', label: '中から外へ出ない（由）' }
       ],
-      illustrationSvg: TODOKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(12.4496 -6.4041) scale(0.8427 0.9944)">' + TODOKU_SVG + '</g>'},
     /* 難（形声: 隹＋堇） */
     {
       char: '難',

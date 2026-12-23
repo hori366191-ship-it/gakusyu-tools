@@ -320,30 +320,41 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
   /* =========================================================
      暴 — 甲骨文「暴」: 上に太陽「日」、両手「廾」、下に日にさらす米「米」
      ========================================================= */
+  /* =========================================================
+     暴 — 甲骨文「暴」: 左上に縦長の太陽「日」、右に両手と米「米」
+     ========================================================= */
+  /* =========================================================
+     暴 — 甲骨文「暴」: 左上に縦長の太陽「日」、右に両手と米「米」
+     ========================================================= */
   var ABARERU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 日: 太陽 -->',
-    '  <circle cx="100" cy="48" r="24" fill="#fae39e" stroke="#3a332c" stroke-width="5"/>',
-    '  <circle cx="100" cy="48" r="12" fill="#e8b84b" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <path d="M 100 20 L 100 14 M 70 30 L 64 24 M 130 30 L 136 24 M 62 48 L 56 48 M 138 48 L 144 48" fill="none" stroke="#e8b84b" stroke-width="5"/>',
-    '  <!-- 廾: 両手 -->',
-    '  <rect x="22" y="126" width="36" height="24" rx="10" fill="#68a365" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 26 128 C 26 108 42 98 58 102 C 74 106 82 122 78 138 C 74 152 62 158 50 154 C 36 150 26 140 26 128 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 62 110 C 70 114 76 122 76 132 M 58 122 C 66 126 70 132 70 140 M 54 134 C 60 136 64 140 64 146" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <rect x="142" y="126" width="36" height="24" rx="10" fill="#4d7ea8" stroke="#3a332c" stroke-width="4.6"/>',
-    '  <path d="M 174 128 C 174 108 158 98 142 102 C 126 106 118 122 122 138 C 126 152 138 158 150 154 C 164 150 174 140 174 128 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 138 110 C 130 114 124 122 124 132 M 142 122 C 134 126 130 132 130 140 M 146 134 C 140 136 136 140 136 146" fill="none" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <!-- 米: 日にさらす米 -->',
-    '  <path d="M 64 156 C 72 132 86 120 100 120 C 114 120 128 132 136 156 Z" fill="#fff6e8" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <ellipse cx="82" cy="138" rx="7" ry="4" fill="#e8c9a0" stroke="#3a332c" stroke-width="3"/>',
-    '  <ellipse cx="100" cy="132" rx="7" ry="4" fill="#e8c9a0" stroke="#3a332c" stroke-width="3"/>',
-    '  <ellipse cx="118" cy="138" rx="7" ry="4" fill="#e8c9a0" stroke="#3a332c" stroke-width="3"/>',
-    '  <ellipse cx="92" cy="148" rx="7" ry="4" fill="#e8c9a0" stroke="#3a332c" stroke-width="3"/>',
-    '  <ellipse cx="110" cy="148" rx="7" ry="4" fill="#e8c9a0" stroke="#3a332c" stroke-width="3"/>',
-    '  <rect x="52" y="154" width="96" height="24" rx="12" fill="#d4ab82" stroke="#3a332c" stroke-width="4.8"/>',
-    '  <path d="M 66 166 L 134 166" fill="none" stroke="#9e6d43" stroke-width="3.6"/>',
-    '  ' + sparkle(170, 28, 4),
-    '  ' + sparkle(26, 62, 4),
+    '  <!-- 日: 縦長の太陽 -->',
+    '  <rect x="79" y="32" width="14" height="46" rx="7" fill="#e8b84b" stroke="#3a332c" stroke-width="4.6"/>',
+    '  <rect x="75" y="25" width="25" height="8" rx="4" fill="#f0c766" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <rect x="74" y="77" width="26" height="8" rx="4" fill="#f0c766" stroke="#3a332c" stroke-width="4.2"/>',
+    '  <circle cx="83" cy="50" r="2" fill="#3a332c"/>',
+    '  <circle cx="89" cy="50" r="2" fill="#3a332c"/>',
+    '  <path d="M 83 58 C 85 61 88 61 90 58" fill="none" stroke="#3a332c" stroke-width="3"/>',
+    '  <!-- 左の手: 米をすくい上げる -->',
+    '  <rect x="92" y="58" width="7" height="26" rx="3.5" fill="#f4dec2" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <rect x="99" y="54" width="7" height="30" rx="3.5" fill="#f4dec2" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <rect x="106" y="58" width="7" height="26" rx="3.5" fill="#f4dec2" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <path d="M 88 94 C 86 82 94 74 103 76 C 110 78 113 86 110 94 C 106 102 92 102 88 94 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <!-- 右の手: もう片方の手をそえる -->',
+    '  <rect x="112" y="60" width="6.5" height="28" rx="3.2" fill="#f4dec2" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <rect x="119" y="56" width="6.5" height="32" rx="3.2" fill="#f4dec2" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <rect x="125.5" y="62" width="6.5" height="26" rx="3.2" fill="#f4dec2" stroke="#3a332c" stroke-width="3.8"/>',
+    '  <path d="M 108 96 C 106 84 115 76 124 79 C 132 82 134 92 130 98 C 124 106 112 104 108 96 Z" fill="#f4dec2" stroke="#3a332c" stroke-width="4.4"/>',
+    '  <!-- 米: 縦に連なる米つぶ -->',
+    '  <path d="M 104 102 C 106 118 104 138 100 156" fill="none" stroke="#68a365" stroke-width="7"/>',
+    '  <ellipse cx="96" cy="112" rx="7" ry="10" fill="#fae39e" stroke="#3a332c" stroke-width="4" transform="rotate(-18 96 112)"/>',
+    '  <ellipse cx="117" cy="116" rx="7" ry="10" fill="#fae39e" stroke="#3a332c" stroke-width="4" transform="rotate(18 117 116)"/>',
+    '  <ellipse cx="95" cy="130" rx="7" ry="10" fill="#fae39e" stroke="#3a332c" stroke-width="4" transform="rotate(-18 95 130)"/>',
+    '  <ellipse cx="114" cy="134" rx="7" ry="10" fill="#f0c766" stroke="#3a332c" stroke-width="4" transform="rotate(18 114 134)"/>',
+    '  <ellipse cx="96" cy="148" rx="6.4" ry="9" fill="#fae39e" stroke="#3a332c" stroke-width="3.8" transform="rotate(-14 96 148)"/>',
+    '  <ellipse cx="110" cy="151" rx="6.4" ry="9" fill="#f0c766" stroke="#3a332c" stroke-width="3.8" transform="rotate(14 110 151)"/>',
+    '  <path d="M 98 158 C 92 164 90 170 92 175 C 100 174 108 168 110 160 Z" fill="#8fbf6a" stroke="#3a332c" stroke-width="4"/>',
+    '  <path d="M 104 158 C 110 164 112 170 110 175 C 104 174 100 168 100 160 Z" fill="#68a365" stroke="#3a332c" stroke-width="4"/>',
     '</g>'
   ].join('');
 
@@ -696,8 +707,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '糸', label: 'いとへん（糸）' },
         { glyph: '扁', label: 'ヘン（音）' }
       ],
-      illustrationSvg: HEN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.2586 4.125) scale(0.8125 0.9588)">' + HEN_SVG + '</g>'},
     /* 弁（象形） */
     {
       char: '弁',
@@ -708,8 +718,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '保',
       mode: 'pictograph',
-      illustrationSvg: TAMOTSU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.0155 7.2375) scale(0.8099 0.9557)">' + TAMOTSU_SVG + '</g>'},
     /* 墓（形声: 土＋莫） */
     {
       char: '墓',
@@ -739,8 +748,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '玉', label: 'たま（玉）' },
         { glyph: '壴', label: 'たいこ（壴）' }
       ],
-      illustrationSvg: YUTAKA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(12.5315 -10.233) scale(0.8651 1.0208)">' + YUTAKA_SVG + '</g>'},
     /* 防（形声: 阝＋方・部品合成） */
     {
       char: '防',
@@ -796,8 +804,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '力', label: 'ちから（力）' },
         { glyph: '敄', label: 'ム（音）' }
       ],
-      illustrationSvg: TSUTOMERU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(16.5907 6.4775) scale(0.8089 0.9545)">' + TSUTOMERU_SVG + '</g>'},
     /* 夢（象形） */
     {
       char: '夢',
@@ -822,8 +829,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '糸', label: 'いと（糸）' },
         { glyph: '帛', label: '白い絹布（帛）' }
       ],
-      illustrationSvg: WATA_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(8.9336 1.2062) scale(0.8509 1.004)">' + WATA_SVG + '</g>'},
     /* 輸（形声: 車＋俞） */
     {
       char: '輸',
@@ -838,8 +844,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '余',
       mode: 'pictograph',
-      illustrationSvg: AMARI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.137 8.1041) scale(0.78 0.9053)">' + AMARI_SVG + '</g>'},
     /* 容（形声: 宀＋谷） */
     {
       char: '容',
@@ -878,8 +883,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '頁', label: 'おおがい（頁）' },
         { glyph: '令', label: 'レイ（音）' }
       ],
-      illustrationSvg: ERABU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.5824 2.0201) scale(0.812 0.9582)">' + ERABU_SVG + '</g>'},
     /* 歴（形声: 止＋厤） */
     {
       char: '歴',

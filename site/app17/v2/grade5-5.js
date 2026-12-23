@@ -688,8 +688,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '象',
       mode: 'pictograph',
-      illustrationSvg: SVG_ZOU
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(6.8661 -5.9726) scale(0.8457 0.9979)">' + SVG_ZOU + '</g>'},
     /* 賞（形声: 貝＋尚） */
     {
       char: '賞',
@@ -708,8 +707,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '木', label: 'き（木）' },
         { glyph: '攸', label: 'ジョウ（音）' }
       ],
-      illustrationSvg: SVG_EDA
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(3.7839 -15.9466) scale(0.967 1.141)">' + SVG_EDA + '</g>'},
     /* 状（形声: 犬＋爿） */
     {
       char: '状',
@@ -764,8 +762,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '制',
       mode: 'pictograph',
-      illustrationSvg: SVG_TADASU
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(10.1 17.165) scale(0.78 0.9036)">' + SVG_TADASU + '</g>'},
     /* 性（形声: 忄＋生） */
     {
       char: '性',
@@ -797,8 +794,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '力', label: 'ちから（力）' },
         { glyph: '埶', label: 'セイ（音）' }
       ],
-      illustrationSvg: SVG_IKIOI
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(17.5457 3.6878) scale(0.8244 0.9728)">' + SVG_IKIOI + '</g>'},
     /* 精（形声: 米＋青） */
     {
       char: '精',
@@ -867,7 +863,6 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '言', label: 'ごんべん（言）' },
         { glyph: '埶', label: 'セツ（音）' }
       ],
-      illustrationSvg: SVG_MOUKERU
-    }
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(18.1197 5.6548) scale(0.8084 0.9539)">' + SVG_MOUKERU + '</g>'}
   );
 })();

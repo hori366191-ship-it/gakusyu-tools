@@ -578,19 +578,26 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
      ========================================================= */
   var DOU_SVG = [
     '<g stroke-linecap="round" stroke-linejoin="round">',
-    '  <!-- 屋根のわく（冂） -->',
-    '  <path d="M 54 164 L 54 66 C 54 42 68 28 86 28 C 95 28 100 32 104 40 C 108 32 114 28 124 28 C 142 28 152 42 152 66 L 152 164" fill="none" stroke="#3a332c" stroke-width="23"/>',
-    '  <path d="M 54 164 L 54 66 C 54 42 68 28 86 28 C 95 28 100 32 104 40 C 108 32 114 28 124 28 C 142 28 152 42 152 66 L 152 164" fill="none" stroke="#9e6d43" stroke-width="13.5"/>',
-    '  <!-- 足元の柱の台 -->',
-    '  <ellipse cx="54" cy="166" rx="15" ry="6.5" fill="#d4ab82" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <ellipse cx="152" cy="166" rx="15" ry="6.5" fill="#d4ab82" stroke="#3a332c" stroke-width="4.4"/>',
-    '  <path d="M 47 116 C 45 98 46 84 50 72" fill="none" stroke="#d4ab82" stroke-width="3.4"/>',
-    '  <path d="M 159 116 C 161 98 160 84 156 72" fill="none" stroke="#d4ab82" stroke-width="3.4"/>',
-    '  <!-- 中の口（そろった言葉） -->',
-    '  <rect x="80" y="76" width="58" height="58" rx="14" fill="#fff6e8" stroke="#3a332c" stroke-width="5"/>',
-    '  <rect x="90" y="99" width="38" height="14" rx="7" fill="#e36846" stroke="#3a332c" stroke-width="3.6"/>',
-    '  <path d="M 96 106 L 122 106" fill="none" stroke="#f0c766" stroke-width="3"/>',
-    '  ' + sparkle(100, 150, 4.2),
+    '<!-- 台形のふた・器（凡）: 左右の角が上へ反る -->',
+    '<path d="M 73 42 C 78 46 84 50 90 51 C 98 53 106 52 114 49 C 121 46 127 39 131 32 C 135 42 135 54 135 64 C 136 82 139 102 143 118 C 147 132 150 142 152 146 C 142 149 132 150 122 152 C 110 156 96 156 84 152 C 74 149 66 144 62 140 C 68 122 70 100 70 78 C 70 62 70 50 73 42 Z" fill="#a9bfd0" stroke="#3a332c" stroke-width="5"/>',
+    '<!-- ふたの板（木） -->',
+    '<path d="M 70 46 C 80 52 96 55 112 52 C 122 50 130 44 135 38 L 137 60 C 131 68 120 72 108 73 C 94 74 80 70 70 64 Z" fill="#c98f52" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 78 52 C 88 56 102 57 114 55" fill="none" stroke="#ecc28c" stroke-width="3"/>',
+    '<!-- 器の影と照り -->',
+    '<path d="M 74 82 C 73 100 71 120 66 136" fill="none" stroke="#8ba3b6" stroke-width="4"/>',
+    '<path d="M 140 108 C 144 122 147 132 149 140" fill="none" stroke="#7f97aa" stroke-width="3.6"/>',
+    '<path d="M 132 74 C 133 90 135 104 138 116" fill="none" stroke="#cfe0ec" stroke-width="3.6"/>',
+    '<!-- 上の小穴（なかまのしるし） -->',
+    '<ellipse cx="86" cy="64" rx="9" ry="4.8" fill="#fdf3dc" stroke="#3a332c" stroke-width="3.6"/>',
+    '<!-- 中央の口（口）: 大きく開いた元気な口 -->',
+    '<path d="M 78 84 C 90 81 99 86 100 97 C 101 107 96 115 86 115 C 76 115 69 107 69 97 C 69 89 72 85 78 84 Z" fill="#fdf3dc" stroke="#3a332c" stroke-width="4.6"/>',
+    '<path d="M 73 99 C 78 95 86 94 97 97 C 98 106 94 112 86 112 C 78 112 73 106 73 99 Z" fill="#e36846" stroke="#3a332c" stroke-width="3.6"/>',
+    '<path d="M 80 107 C 84 103 90 103 93 106 C 90 110 84 111 80 107 Z" fill="#f4a58a"/>',
+    '<path d="M 76 92 C 80 90 86 89 92 91" fill="none" stroke="#3a332c" stroke-width="2.6"/>',
+    '<!-- 下の小穴 -->',
+    '<ellipse cx="86" cy="136" rx="9" ry="5" fill="#fdf3dc" stroke="#3a332c" stroke-width="3.6"/>',
+    '<!-- きらめき -->',
+    '<path d="M 120 96 L 122 101 L 127 103 L 122 105 L 120 110 L 118 105 L 113 103 L 118 101 Z" fill="#fae39e"/>',
     '</g>'
   ].join('');
 
@@ -693,14 +700,12 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '夕', label: '夜の月（夕）' },
         { glyph: '卜', label: 'うらなう骨（卜）' }
       ],
-      illustrationSvg: GAI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(19.52 4.2716) scale(0.78 0.9117)">' + GAI_SVG + '</g>'},
     /* 楽（象形） */
     {
       char: '楽',
       mode: 'pictograph',
-      illustrationSvg: RAKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(22.005 10.5853) scale(0.78 0.8593)">' + RAKU_SVG + '</g>'},
     /* 汽（氵＋气／形声） */
     {
       char: '汽',
@@ -745,8 +750,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '午',
       mode: 'pictograph',
-      illustrationSvg: GO_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(21.834 10.3808) scale(0.78 0.8576)">' + GO_SVG + '</g>'},
     /* 公（八＋厶／会意） */
     {
       char: '公',
@@ -771,8 +775,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '囱', label: '煙突の窓（囱）' },
         { glyph: '火', label: 'すすの火（火）' }
       ],
-      illustrationSvg: KOKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(17.362 4.636) scale(0.78 0.8984)">' + KOKU_SVG + '</g>'},
     /* 今（指事） */
     {
       char: '今',
@@ -787,8 +790,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '才',
       mode: 'pictograph',
-      illustrationSvg: SAI_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(19.2113 10.2956) scale(0.78 0.8796)">' + SAI_SVG + '</g>'},
     /* 弱（弓＋弓＋彡／会意） */
     {
       char: '弱',
@@ -808,8 +810,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '聿', label: '筆を持つ手（聿）' },
         { glyph: '者', label: 'ショ（音）' }
       ],
-      illustrationSvg: SHO_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(26.235 10.7918) scale(0.78 0.9065)">' + SHO_SVG + '</g>'},
     /* 新（亲＋斤／形声） */
     {
       char: '新',
@@ -853,8 +854,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '目', label: 'まっすぐ見る目（目）' },
         { glyph: '丨', label: 'たての測り綱（丨）' }
       ],
-      illustrationSvg: CHOKU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(-5.8122 19.2427) scale(0.8995 0.8349)">' + CHOKU_SVG + '</g>'},
     /* 点（黒＋占／形声） */
     {
       char: '点',
@@ -909,8 +909,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '万',
       mode: 'pictograph',
-      illustrationSvg: MAN_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(24.35 3.0034) scale(0.78 0.9079)">' + MAN_SVG + '</g>'},
     /* 理（王＋里／形声・部品合成） */
     {
       char: '理',

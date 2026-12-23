@@ -684,8 +684,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '壴', label: 'たいこ（壴）' },
         { glyph: '口', label: 'くち（口）' }
       ],
-      illustrationSvg: SVG_YOROKOBI
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(19.795 0.4345) scale(0.825 0.9735)">' + SVG_YOROKOBI + '</g>'},
     /* 技（形声: 扌＋支） */
     {
       char: '技',
@@ -694,8 +693,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '扌', label: 'てへん（扌）' },
         { glyph: '支', label: 'ギ（音）' }
       ],
-      illustrationSvg: SVG_WAZA
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(11.284 -9.0538) scale(0.871 1.0278)">' + SVG_WAZA + '</g>'},
     /* 義（形声: 羊＋我） */
     {
       char: '義',
@@ -720,14 +718,12 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
     {
       char: '久',
       mode: 'pictograph',
-      illustrationSvg: SVG_HISA
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(15.8358 10.1192) scale(0.8226 0.9707)">' + SVG_HISA + '</g>'},
     /* 旧（象形） */
     {
       char: '旧',
       mode: 'pictograph',
-      illustrationSvg: SVG_FURU
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(16.7391 4.4844) scale(0.8267 0.9755)">' + SVG_FURU + '</g>'},
     /* 救（形声: 攵＋求） */
     {
       char: '救',
@@ -799,8 +795,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '口', label: 'くち（口）' },
         { glyph: '丩', label: 'ク（音）' }
       ],
-      illustrationSvg: SVG_KU
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(7.6125 -5.8448) scale(0.8484 1.0011)">' + SVG_KU + '</g>'},
     /* 型（形声: 土＋刑） */
     {
       char: '型',
@@ -839,7 +834,6 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '亻', label: 'にんべん（亻）' },
         { glyph: '牛', label: 'うし（牛）' }
       ],
-      illustrationSvg: SVG_KEN
-    }
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(20.8248 17.268) scale(0.78 0.882)">' + SVG_KEN + '</g>'}
   );
 })();

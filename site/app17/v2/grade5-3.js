@@ -758,8 +758,7 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '厂', label: 'がけ（厂）' },
         { glyph: '𣆪', label: 'コウ（音）' }
       ],
-      illustrationSvg: KOU_SVG
-    },
+      illustrationSvg: '<g data-origin-fit="1" transform="translate(14.0122 17.2815) scale(0.78 0.8121)">' + KOU_SVG + '</g>'},
     /* 耕（形声: 耒＋井） */
     {
       char: '耕',
