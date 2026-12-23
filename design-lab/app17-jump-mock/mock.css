@@ -1,0 +1,597 @@
+/* 漢字の成り立ち 歴史ジャンプ型モック — 差分スタイル
+ * 本番 site/app17/app.css の .k17-dialog トーンを継承し、検証コントロールバーと
+ * 歴史ジャンプ演出（案A / 案B / 案C）の差分だけを定義する。
+ */
+
+/* ============================================================
+   検証コントロールバー
+   ============================================================ */
+.mock-bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  padding: 8px 16px;
+  background: var(--k17-header-bg, rgba(255, 253, 248, 0.94));
+  border-bottom: var(--k17-border);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.mock-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mock-group__label {
+  font-family: var(--k17-font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--k17-subtle);
+  white-space: nowrap;
+}
+
+.mock-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mock-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--k17-line);
+  border-radius: var(--k17-radius-pill);
+  background: var(--k17-surface);
+  color: var(--k17-muted);
+  font-family: var(--k17-font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mock-chip b {
+  font-weight: 700;
+}
+
+.mock-chip:hover {
+  color: var(--k17-ink);
+  border-color: var(--k17-line-strong);
+}
+
+.mock-chip.is-active {
+  background: var(--k17-accent);
+  border-color: var(--k17-accent);
+  color: var(--k17-accent-ink);
+  font-weight: 700;
+}
+
+.mock-chip__ch {
+  font-family: var(--k17-font-kanji);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.mock-chip__sub {
+  font-size: 10.5px;
+  opacity: 0.82;
+}
+
+html[data-theme="pop"] .mock-chip {
+  border-radius: 2px;
+  border-width: 1.5px;
+}
+
+html[data-theme="pop"] .mock-chip.is-active {
+  box-shadow: -2px 2px 0 0 #383838;
+}
+
+/* ============================================================
+   プレビューカード（本番 .k17-dialog を常時表示）
+   ============================================================ */
+.mock-main {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 18px 16px 32px;
+}
+
+.mock-dialog {
+  width: min(640px, 100%);
+  max-height: none;
+  overflow: visible;
+
+  /* ジャンプ演出トークン（テーマ追従） */
+  --mock-jump: var(--k17-stroke-semantic, #b34224);
+  --mock-jump-soft: color-mix(in srgb, var(--k17-stroke-semantic, #b34224) 9%, var(--k17-surface));
+  --mock-jump-border: color-mix(in srgb, var(--k17-stroke-semantic, #b34224) 26%, var(--k17-surface));
+  --mock-jump-ink: var(--k17-stroke-semantic, #b34224);
+  --mock-jump-on: #fffdf8;
+}
+
+/* ============================================================
+   スクラバー: トラック＋区間マーカー
+   ============================================================ */
+.mock-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.mock-track .k17-range {
+  width: 100%;
+}
+
+.mock-track__fx {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* 案A: 破線区間（③のみ） */
+.mock-seg-band {
+  position: absolute;
+  top: 50%;
+  height: 0;
+  transform: translateY(-50%);
+  border-top: 2px dashed var(--mock-jump);
+  opacity: 0.95;
+}
+
+/* 案A: 区間中央の小ピル（③のみ） */
+.mock-seg-pill {
+  position: absolute;
+  bottom: calc(50% + 6px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1.5px;
+  border-radius: var(--k17-radius-pill);
+  background: var(--mock-jump);
+  color: var(--mock-jump-on);
+  font-family: var(--k17-font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  opacity: 0.7;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  transition: opacity 0.22s ease, box-shadow 0.22s ease;
+}
+
+.mock-dialog.is-passing .mock-seg-pill {
+  opacity: 1;
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--mock-jump) 42%, transparent);
+}
+
+/* 案A: ①②④は控えめな小ドットのみ */
+.mock-seg-dot {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--k17-surface);
+  border: 1.5px solid var(--k17-muted);
+  opacity: 0.85;
+}
+
+/* 案C: 記号のみのバッジ（③は朱、①②④は控えめ） */
+.mock-seg-badge {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--k17-surface);
+  border: 1.5px solid var(--k17-line-strong);
+  color: var(--k17-muted);
+  font-family: var(--k17-font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--k17-stage-bg);
+}
+
+.mock-seg-badge--strong {
+  background: var(--mock-jump);
+  border-color: var(--mock-jump);
+  color: var(--mock-jump-on);
+  box-shadow: 0 0 0 2px var(--k17-surface), 0 1px 4px color-mix(in srgb, var(--mock-jump) 35%, transparent);
+}
+
+/* 案A はピルの高さぶんコントロール上に余白を取る */
+.mock-dialog[data-variant="a"] .k17-controls {
+  padding-top: 14px;
+}
+
+html[data-theme="pop"] .mock-seg-pill {
+  border-radius: 2px;
+  border: 1.5px solid #383838;
+  box-shadow: -2px 2px 0 0 #383838;
+  opacity: 0.86;
+}
+
+html[data-theme="pop"] .mock-dialog.is-passing .mock-seg-pill {
+  opacity: 1;
+  box-shadow: -3px 3px 0 0 #383838;
+}
+
+html[data-theme="pop"] .mock-seg-dot {
+  border-radius: 2px;
+  border-color: #383838;
+}
+
+html[data-theme="pop"] .mock-seg-badge {
+  border-radius: 2px;
+  border-color: #383838;
+}
+
+/* ============================================================
+   解説エリア（ジャンプ注記＋解説文）
+   ============================================================ */
+.mock-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid var(--k17-line);
+}
+
+.mock-explain .k17-memo {
+  padding: 0 14px 2px;
+  border-top: none;
+}
+
+.mock-jump[hidden] {
+  display: none;
+}
+
+/* ---- 案A: 1 行の短い注記ライン ---- */
+.mock-note-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+  padding: 0 6px;
+  font-family: var(--k17-font-ui);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.mock-note-line__tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 5px;
+  margin: 0 -5px;
+  border-radius: 4px;
+  font-weight: 700;
+  transition: background 0.22s ease;
+}
+
+.mock-note-line__sym {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.mock-note-line__text {
+  min-width: 0;
+}
+
+.mock-note-line--strong .mock-note-line__tag {
+  color: var(--mock-jump-ink);
+}
+
+.mock-note-line--strong .mock-note-line__text {
+  color: var(--k17-ink);
+}
+
+.mock-note-line--quiet .mock-note-line__tag {
+  color: var(--k17-muted);
+  font-weight: 600;
+}
+
+.mock-note-line--quiet .mock-note-line__tag::before {
+  content: '\203A';
+  color: var(--k17-subtle);
+  font-weight: 700;
+}
+
+.mock-note-line--quiet .mock-note-line__text {
+  color: var(--k17-subtle);
+}
+
+.mock-dialog.is-passing .mock-note-line--strong .mock-note-line__tag {
+  background: var(--mock-jump-soft);
+}
+
+/* ---- 案B: 解説コールアウト ---- */
+.mock-callout {
+  font-family: var(--k17-font-ui);
+}
+
+.mock-callout--strong {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 2px;
+  padding: 10px 12px;
+  background: var(--mock-jump-soft);
+  border: 1px solid var(--mock-jump-border);
+  border-left: 5px solid var(--mock-jump);
+  border-radius: var(--k17-radius-sm);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--mock-jump) 10%, transparent);
+}
+
+.mock-callout__icon {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--mock-jump);
+  color: var(--mock-jump-on);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mock-callout__content {
+  min-width: 0;
+}
+
+.mock-callout__label {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color: var(--mock-jump-ink);
+}
+
+.mock-callout__body {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--k17-ink);
+}
+
+.mock-callout--quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 8px;
+  margin: 0 2px;
+  padding: 5px 10px;
+  background: color-mix(in srgb, var(--k17-surface-soft) 50%, transparent);
+  border: 1px solid var(--k17-line);
+  border-radius: var(--k17-radius-sm);
+}
+
+.mock-callout__tag {
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border: 1px solid var(--k17-line-strong);
+  border-radius: var(--k17-radius-pill);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.75;
+  letter-spacing: 0.04em;
+  color: var(--k17-muted);
+  white-space: nowrap;
+}
+
+.mock-callout__text {
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--k17-muted);
+}
+
+/* ---- 案C: 1 行コンパクト帯 ---- */
+.mock-band {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--k17-font-ui);
+}
+
+.mock-band--strong {
+  padding: 0 2px;
+}
+
+.mock-band__pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--k17-radius-pill);
+  background: var(--mock-jump);
+  color: var(--mock-jump-on);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--mock-jump) 30%, transparent);
+}
+
+.mock-band--strong .mock-band__text {
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--k17-ink);
+}
+
+.mock-band--quiet {
+  padding: 0 2px;
+}
+
+.mock-band__tag {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border: 1px solid var(--k17-line-strong);
+  border-radius: var(--k17-radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+  color: var(--k17-muted);
+  white-space: nowrap;
+}
+
+.mock-band--quiet .mock-band__text {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--k17-muted);
+}
+
+/* ---- テーマ別の角・影の追従 ---- */
+html[data-theme="pop"] .mock-callout--strong,
+html[data-theme="pop"] .mock-callout--quiet {
+  border-radius: 2px;
+  border-width: 1.5px;
+}
+
+html[data-theme="pop"] .mock-callout--strong {
+  border-left-width: 6px;
+  box-shadow: -3px 3px 0 0 #383838;
+}
+
+html[data-theme="pop"] .mock-callout__icon,
+html[data-theme="pop"] .mock-band__pill,
+html[data-theme="pop"] .mock-callout__tag,
+html[data-theme="pop"] .mock-band__tag {
+  border-radius: 2px;
+}
+
+html[data-theme="pop"] .mock-band__pill {
+  border: 1.5px solid #383838;
+  box-shadow: -2px 2px 0 0 #383838;
+}
+
+/* ============================================================
+   モバイル（390px 基準）
+   ============================================================ */
+@media (max-width: 520px) {
+  .mock-bar {
+    gap: 4px 10px;
+    padding: 6px 10px;
+  }
+
+  .mock-group {
+    gap: 4px;
+  }
+
+  .mock-group__label {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .mock-seg {
+    gap: 4px;
+  }
+
+  .mock-chip {
+    padding: 2px 7px;
+    gap: 3px;
+    font-size: 11px;
+  }
+
+  .mock-chip--kanji {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    padding: 2px 7px 3px;
+    line-height: 1.15;
+  }
+
+  .mock-chip__ch {
+    font-size: 14px;
+  }
+
+  .mock-chip__sub {
+    font-size: 9.5px;
+  }
+
+  .mock-main {
+    padding: 10px 10px 20px;
+  }
+
+  .mock-dialog {
+    padding: 14px 14px 16px;
+    gap: 11px;
+  }
+
+  .mock-dialog[data-variant="c"] {
+    gap: 9px;
+  }
+
+  .mock-dialog[data-variant="c"] .k17-stage-row {
+    gap: 8px;
+  }
+
+  .mock-dialog[data-variant="c"] .k17-stage {
+    max-width: 310px;
+  }
+
+  .mock-dialog[data-variant="c"] .mock-explain {
+    padding-top: 8px;
+    gap: 6px;
+  }
+
+  .mock-dialog[data-variant="c"] .k17-memo {
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+
+  .mock-note-line {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+
+  .mock-callout--strong {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .mock-callout__label {
+    font-size: 14px;
+  }
+
+  .mock-callout__body {
+    font-size: 12.5px;
+  }
+}

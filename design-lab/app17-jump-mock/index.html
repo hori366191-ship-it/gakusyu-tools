@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>漢字の成り立ち — 歴史ジャンプ型モック</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../site/themes/pop.css">
+<link rel="stylesheet" href="../../site/themes/forest.css">
+<link rel="stylesheet" href="../../site/app17/app.css">
+<link rel="stylesheet" href="./mock.css">
+<script>
+/* モック内テーマ切替専用: theme.js（localStorage 強制）は読み込まず、?theme= だけを早期反映する（フラッシュ防止） */
+(function () {
+  try {
+    var t = new URLSearchParams(location.search).get('theme');
+    if (t === 'pop' || t === 'forest') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { /* ignore */ }
+})();
+</script>
+</head>
+<body class="k17-app mock-page">
+
+<header class="mock-bar" role="region" aria-label="検証コントロール">
+  <div class="mock-group">
+    <span class="mock-group__label">サンプル</span>
+    <div class="mock-seg" id="kanjiSeg" role="group" aria-label="検証サンプル切替"></div>
+  </div>
+  <div class="mock-group">
+    <span class="mock-group__label">UI案</span>
+    <div class="mock-seg" id="variantSeg" role="group" aria-label="UI案切替">
+      <button class="mock-chip" type="button" data-variant="a"><b>案A</b><span class="mock-chip__sub">タイムライン連動</span></button>
+      <button class="mock-chip" type="button" data-variant="b"><b>案B</b><span class="mock-chip__sub">解説コールアウト</span></button>
+      <button class="mock-chip" type="button" data-variant="c"><b>案C</b><span class="mock-chip__sub">コンパクト複合</span></button>
+    </div>
+  </div>
+  <div class="mock-group">
+    <span class="mock-group__label">テーマ</span>
+    <div class="mock-seg" id="themeSeg" role="group" aria-label="テーマ切替">
+      <button class="mock-chip" type="button" data-theme="default">標準</button>
+      <button class="mock-chip" type="button" data-theme="pop">ポップ</button>
+      <button class="mock-chip" type="button" data-theme="forest">フォレスト</button>
+    </div>
+  </div>
+</header>
+
+<main class="mock-main">
+  <div class="k17-dialog mock-dialog" id="mockDialog" data-render-mode="v2" data-variant="a" role="dialog" aria-label="漢字の成り立ちプレビュー" tabindex="-1">
+
+    <div class="k17-dialog__top">
+      <div class="k17-readings" id="dialogReadings"></div>
+    </div>
+
+    <div class="k17-stage-row">
+      <button class="k17-nav-btn k17-nav-btn--prev" id="prevKanjiBtn" type="button" aria-label="前の漢字">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M14.5 6 L8.5 12 L14.5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <div class="k17-stage" id="morphStage">
+        <svg id="morphSvg" class="k17-svg" viewBox="0 0 100 100" role="img" aria-label="">
+          <g id="guideLayer" class="k17-guide" aria-hidden="true" hidden>
+            <rect x="6" y="6" width="88" height="88" rx="4" fill="none"/>
+            <line x1="50" y1="6" x2="50" y2="94" stroke-dasharray="2.4 2.8"/>
+            <line x1="6" y1="50" x2="94" y2="50" stroke-dasharray="2.4 2.8"/>
+          </g>
+          <g id="fillLayer" aria-hidden="true" hidden></g>
+          <g id="auxLayer" aria-hidden="true" hidden></g>
+          <g id="strokeLayer" hidden></g>
+        </svg>
+      </div>
+
+      <button class="k17-nav-btn k17-nav-btn--next" id="nextKanjiBtn" type="button" aria-label="次の漢字">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9.5 6 L15.5 12 L9.5 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="k17-controls">
+      <button class="k17-play-btn" id="playToggleBtn" type="button" aria-label="再生" aria-pressed="false">
+        <svg class="k17-icon-pause" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="5" y="4" width="3.6" height="12" rx="1.2" fill="currentColor"/>
+          <rect x="11.4" y="4" width="3.6" height="12" rx="1.2" fill="currentColor"/>
+        </svg>
+        <svg class="k17-icon-play" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M6.2 4.2 L15.6 10 L6.2 15.8 Z" fill="currentColor"/>
+        </svg>
+      </button>
+
+      <div class="k17-scrubber">
+        <div class="k17-range-wrap" id="rangeWrap">
+          <div class="mock-track" id="mockTrack">
+            <input
+              id="morphSlider"
+              class="k17-range"
+              type="range"
+              min="0"
+              max="1"
+              step="0.001"
+              value="1"
+              aria-label="モーフィング進行度"
+            >
+            <div class="mock-track__fx" id="trackFx" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="k17-ticks" id="ticksEl" role="group" aria-label="段階を選択"></div>
+      </div>
+    </div>
+
+    <div class="mock-explain" id="explainEl">
+      <div class="mock-jump" id="jumpNote"></div>
+      <div class="k17-memo" id="dialogMemo"></div>
+    </div>
+
+  </div>
+</main>
+
+<div class="k17-note-modal" id="noteModal" hidden>
+  <div class="k17-note-modal__backdrop" data-note-close="true"></div>
+  <div class="k17-note-dialog" role="dialog" aria-modal="true" aria-labelledby="noteDialogTitle" tabindex="-1">
+    <div class="k17-note-dialog__top">
+      <h2 class="k17-note-dialog__title" id="noteDialogTitle"></h2>
+      <button class="k17-icon-btn k17-note-close-btn" id="closeNoteModalBtn" type="button" aria-label="補足を閉じる">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="k17-note-dialog__body" id="noteDialogBody"></div>
+  </div>
+</div>
+
+<script src="../../site/app17/data/core.js"></script>
+<script src="../../site/app17/data/primitives.js"></script>
+<script src="../../site/app17/data/grade1-nature.js"></script>
+<script src="../../site/app17/data/grade1-living.js"></script>
+<script src="../../site/app17/data/grade1-numbers.js"></script>
+<script src="../../site/app17/data/grade1-life.js"></script>
+<script src="../../site/app17/kanji-data.js"></script>
+<script src="../../site/app17/morph.js"></script>
+<script src="../../site/app17/v2/radicals.js"></script>
+<script src="../../site/app17/v2/radicals-extra.js"></script>
+<script src="../../site/app17/v2/ancient-glyphs.js"></script>
+<script src="../../site/app17/v2/ancient-glyphs-g1.js"></script>
+<script src="../../site/app17/v2/grade1-nature.js"></script>
+<script src="../../site/app17/v2/grade1-numbers.js"></script>
+<script src="../../site/app17/v2/grade1-life.js"></script>
+<script src="../../site/app17/v2/engine.js"></script>
+<script src="./mock-data.js"></script>
+<script src="./mock.js"></script>
+</body>
+</html>
