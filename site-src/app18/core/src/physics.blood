@@ -10,9 +10,12 @@ pub struct MechState {
     pub key_vel: [f32; 10]
     pub key_held: [u8; 10]
     pub hover_key: i32
-    // タクトスイッチ（スタート/リセット）沈み込み
+    // タクトスイッチ（リセット）沈み込み
     pub tact_pos: f32
     pub tact_vel: f32
+    // 左上増設「終了」スイッチ沈み込み
+    pub exit_pos: f32
+    pub exit_vel: f32
     // トグルスイッチ（0=pos1, 1=pos2, 2=pos3）位置と現在角度
     pub toggle_mode: u32
     pub toggle_angle: f32
@@ -68,6 +71,8 @@ pub fn mech_new() -> MechState {
         hover_key: -1,
         tact_pos: 0.0,
         tact_vel: 0.0,
+        exit_pos: 0.0,
+        exit_vel: 0.0,
         toggle_mode: 0,
         toggle_angle: -0.48,
         gear_phase: 0.0,
@@ -151,6 +156,12 @@ pub fn mech_press_tact(mut m: MechState) {
     m.active_timer = 3.0
 }
 
+pub fn mech_press_exit(mut m: MechState) {
+    m.exit_pos = 1.0
+    m.exit_vel = 5.0
+    m.active_timer = 3.0
+}
+
 pub fn mech_cycle_toggle(mut m: MechState) {
     m.toggle_mode = (m.toggle_mode + 1) % 3
     m.gear_speed = std.f32.min(m.gear_speed + 2.2, 10.0)
@@ -220,10 +231,14 @@ pub fn mech_step_game(mut m: MechState, raw_dt: f32, reduced_motion: bool, is_pl
         }
     }
 
-    // 2. タクトスイッチばね
+    // 2. タクトスイッチ＆左上「終了」スイッチばね
     let t_acc: f32 = -240.0 * m.tact_pos - 24.0 * m.tact_vel
     m.tact_vel = m.tact_vel + t_acc * dt
     m.tact_pos = std.f32.clamp(m.tact_pos + m.tact_vel * dt, 0.0, 1.1)
+
+    let e_acc: f32 = -220.0 * m.exit_pos - 22.0 * m.exit_vel
+    m.exit_vel = m.exit_vel + e_acc * dt
+    m.exit_pos = std.f32.clamp(m.exit_pos + m.exit_vel * dt, 0.0, 1.1)
 
     // 3. トグルスイッチ角度補間（3段: -0.48 / 0.0 / +0.48 rad）
     let t_goal: f32 = if m.toggle_mode == 0 { -0.48 } else if m.toggle_mode == 1 { 0.0 } else { 0.48 }
@@ -308,11 +323,49 @@ pub fn ray_hit_plane_y(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32, plane_y:
     (true, hx, hz)
 }
 
-// ヒット種別: 0..9=数字キー, 10=タクトスイッチ(リセット), 11=トグルスイッチ, -1=なし
+// 左上増設「終了」スイッチモジュールの配置定数（右上時間表示サブボードと左右対称）
+pub const EXIT_CX: f32 = -9.90
+pub const EXIT_CY: f32 = 1.05
+pub const EXIT_CZ: f32 = -8.85
+pub const EXIT_TILT_X: f32 = 0.48
+
+// 終了スイッチの傾斜上面とのレイ交差判定（ローカル XZ 座標を返す）
+pub fn ray_hit_exit_plane(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32) -> (bool, f32, f32) {
+    let p_near = app18.math.mat4_transform_pt(inv_vp, app18.math.v3(ndc_x, ndc_y, -1.0))
+    let p_far = app18.math.mat4_transform_pt(inv_vp, app18.math.v3(ndc_x, ndc_y, 1.0))
+    let dir = app18.math.v3_sub(p_far, p_near)
+    let ct: f32 = std.f32.cos(EXIT_TILT_X)
+    let st: f32 = std.f32.sin(EXIT_TILT_X)
+    let n = app18.math.v3(0.0, ct, st)
+    let denom: f32 = app18.math.v3_dot(dir, n)
+    if std.f32.abs(denom) < 0.00001 {
+        return (false, 0.0, 0.0)
+    }
+    // ボタン上面（ローカル y = 0.66）のワールド中心点
+    let ly_top: f32 = 0.66
+    let p0 = app18.math.v3(EXIT_CX, EXIT_CY + ly_top * ct, EXIT_CZ + ly_top * st)
+    let t: f32 = app18.math.v3_dot(app18.math.v3_sub(p0, p_near), n) / denom
+    if t < 0.0 || !std.f32.is_finite(t) {
+        return (false, 0.0, 0.0)
+    }
+    let hw = app18.math.v3_add(p_near, app18.math.v3_mul(dir, t))
+    let dx: f32 = hw.x - EXIT_CX
+    let dy: f32 = hw.y - EXIT_CY
+    let dz: f32 = hw.z - EXIT_CZ
+    let lz: f32 = -dy * st + dz * ct
+    (true, dx, lz)
+}
+
+// ヒット種別: 0..9=数字キー, 10=タクトスイッチ(リセット), 11=トグルスイッチ, 12=終了スイッチ, -1=なし
 pub fn pick_control(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32, radius_pad: f32) -> i32 {
+    let pad: f32 = std.f32.clamp(radius_pad, 0.0, 0.5) * 4.5
+    // 左上増設「終了」スイッチ（傾斜上面で専用ヒット判定）
+    let (e_ok, elx, elz) = ray_hit_exit_plane(inv_vp, ndc_x, ndc_y)
+    if e_ok && std.f32.abs(elx) <= (1.48 + pad) && std.f32.abs(elz) <= (0.92 + pad) {
+        return 12
+    }
     let (ok, hx, hz) = ray_hit_plane_y(inv_vp, ndc_x, ndc_y, 0.56)
     if !ok { return -1 }
-    let pad: f32 = std.f32.clamp(radius_pad, 0.0, 0.5) * 4.5
     // 大型テンキーは隣接キー境界での誤爆を防ぐため、ヒット領域内で中心距離が最小のキーを優先選択
     let best_key: i32 = -1
     let best_d2: f32 = 1e9
@@ -377,11 +430,15 @@ test "pick_control accurately hits all 10 keys from default camera" {
         let hit = pick_control(inv_vp, clip.x, clip.y, 0.01)
         assert hit == d.to_i32()
     }
-    // タクトスイッチ(10)とトグルスイッチ(11)も正確に命中することを確認
+    // タクトスイッチ(10)・トグルスイッチ(11)・左上終了スイッチ(12)も正確に命中することを確認
     let clip_tact = app18.math.mat4_transform_pt(vp, app18.math.v3(-2.9, 0.56, 6.6))
     assert pick_control(inv_vp, clip_tact.x, clip_tact.y, 0.01) == 10
     let clip_tog = app18.math.mat4_transform_pt(vp, app18.math.v3(2.7, 0.56, 6.6))
     assert pick_control(inv_vp, clip_tog.x, clip_tog.y, 0.01) == 11
+    let ct_e: f32 = std.f32.cos(EXIT_TILT_X)
+    let st_e: f32 = std.f32.sin(EXIT_TILT_X)
+    let clip_exit = app18.math.mat4_transform_pt(vp, app18.math.v3(EXIT_CX, EXIT_CY + 0.66 * ct_e, EXIT_CZ + 0.66 * st_e))
+    assert pick_control(inv_vp, clip_exit.x, clip_exit.y, 0.01) == 12
 }
 
 test "toggle 3-way cycling, tact spring decay, and dial angle monotonicity" {

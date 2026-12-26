@@ -26,6 +26,48 @@ pub fn sub_to_world(lx: f32, ly: f32, lz: f32) -> app18.math.Vec3 {
     app18.math.v3(SUB_CX + lx, SUB_CY + wy, SUB_CZ + wz)
 }
 
+// 左上増設「終了」照光スイッチモジュールのローカル座標 → ワールド座標
+pub fn exit_to_world(lx: f32, ly: f32, lz: f32) -> app18.math.Vec3 {
+    let ct: f32 = std.f32.cos(app18.physics.EXIT_TILT_X)
+    let st: f32 = std.f32.sin(app18.physics.EXIT_TILT_X)
+    let wy: f32 = ly * ct - lz * st
+    let wz: f32 = ly * st + lz * ct
+    app18.math.v3(app18.physics.EXIT_CX + lx, app18.physics.EXIT_CY + wy, app18.physics.EXIT_CZ + wz)
+}
+
+// ローカルメッシュを傾斜＋平行移動して結合（終了スイッチの角丸真鍮ベゼル用）
+priv fn append_tilted_mesh(
+    mut dst: app18.math.MeshBuilder,
+    src: app18.math.MeshBuilder,
+    cx: f32, cy: f32, cz: f32, tilt_x: f32,
+) {
+    let base_v: u32 = app18.math.mb_vert_count(dst)
+    let ct: f32 = std.f32.cos(tilt_x)
+    let st: f32 = std.f32.sin(tilt_x)
+    let vcnt: u64 = src.verts.len() / 14
+    for i in 0u64..vcnt {
+        let o: u64 = i * 14
+        let px: f32 = src.verts[o]
+        let py: f32 = src.verts[o + 1]
+        let pz: f32 = src.verts[o + 2]
+        let nx: f32 = src.verts[o + 3]
+        let ny: f32 = src.verts[o + 4]
+        let nz: f32 = src.verts[o + 5]
+        let wp = app18.math.v3(cx + px, cy + py * ct - pz * st, cz + py * st + pz * ct)
+        let wn = app18.math.v3(nx, ny * ct - nz * st, ny * st + nz * ct)
+        let col = app18.math.v3(src.verts[o + 8], src.verts[o + 9], src.verts[o + 10])
+        let _ = app18.math.mb_push_v(
+            mut dst, wp, wn,
+            src.verts[o + 6], src.verts[o + 7],
+            col,
+            src.verts[o + 11], src.verts[o + 12], src.verts[o + 13],
+        )
+    }
+    for i in 0u64..src.indices.len() {
+        dst.indices.push(base_v + src.indices[i])
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 1. 木製作業机＋周囲の電子工作小物
 // ---------------------------------------------------------------------------
@@ -763,6 +805,35 @@ pub fn build_electronics_mesh() -> app18.math.MeshBuilder {
     // 傾斜した真鍮額縁付きヴィンテージ緑サブボード本体を配置
     add_tilted_sub_board(mut mb)
 
+    // === H2. 【増設】左上上辺「終了」ヴィンテージ照光スイッチモジュール（右上時間表示パネルと左右対称マウント） ===
+    let ex_st_xs: [f32; 2] = [-10.60, -8.70]
+    for si in 0u64..2 {
+        let sx: f32 = ex_st_xs[si]
+        app18.math.mb_cyl_y(mut mb, sx, 0.0, -7.70, 0.36, 0.36, 0.04, 18, col_steel(), 0.24, 0.92, 5.0, true, false)
+        app18.math.mb_cyl_y(mut mb, sx, 0.04, -7.70, 0.28, 0.25, 0.15, 6, col_brass_dark(), 0.28, 0.92, 5.0, true, false)
+        app18.math.mb_rod(mut mb, app18.math.v3(sx, 0.15, -7.70), exit_to_world(sx - app18.physics.EXIT_CX, -0.05, 0.30), 0.15, 0.13, 12, col_brass(), 0.24, 0.94, 5.0)
+        // 斜め補強ステー
+        app18.math.mb_rod(mut mb, app18.math.v3(sx, 0.13, -7.56), exit_to_world(sx - app18.physics.EXIT_CX, -0.02, 0.72), 0.058, 0.054, 8, col_brass_dark(), 0.26, 0.92, 5.0)
+    }
+    // 終了スイッチモジュール用 3本リード配線（赤・橙・黒）＋メイン基板側小ヘッダ
+    app18.math.mb_box(mut mb, -8.35, 0.14, -7.32, 0.72, 0.24, 0.26, col_ic_black(), 0.42, 0.05, 0.0)
+    let ex_wire_cols: [f32; 9] = [
+        0.84, 0.15, 0.14,
+        0.92, 0.46, 0.10,
+        0.12, 0.12, 0.14,
+    ]
+    for j in 0u64..3 {
+        let fj: f32 = j.to_f32()
+        let spread: f32 = fj - 1.0
+        let c = app18.math.v3(ex_wire_cols[j * 3], ex_wire_cols[j * 3 + 1], ex_wire_cols[j * 3 + 2])
+        let p0 = app18.math.v3(-8.35 + spread * 0.18, 0.24, -7.32)
+        let p1 = app18.math.v3(-8.40 + spread * 0.12, 0.72 + (fj % 2.0) * 0.06, -7.52)
+        let p2 = exit_to_world(1.15 + spread * 0.12, 0.42, 0.96)
+        let p3 = exit_to_world(1.15 + spread * 0.16, 0.02, 0.82)
+        app18.math.mb_bezier_cable(mut mb, p0, p1, p2, p3, 0.032, 10, 8, c, 0.28, 0.04, 0.0)
+    }
+    add_tilted_exit_module(mut mb)
+
     // === I. ぜんまい・脱進機ベース（コンパクト中央座金のみで渦巻きの全周から基板が透ける参照画像の軽快機械構造！） ===
     app18.math.mb_cyl_y(mut mb, 2.75, 0.0, 0.95, 0.68, 0.64, 0.03, 28, app18.math.v3(0.32, 0.28, 0.20), 0.36, 0.82, 18.0, true, false)
     app18.math.mb_cyl_y(mut mb, 4.00, 0.03, 0.95, 0.10, 0.09, 0.46, 12, col_brass(), 0.20, 0.95, 5.0, true, false)
@@ -985,6 +1056,88 @@ priv fn add_tilted_sub_board(mut mb: app18.math.MeshBuilder) {
         let s1 = sub_to_world(sx_b + ca * 0.12, h + 0.155, sz_b + sa * 0.12)
         app18.math.mb_rod(mut mb, s0, s1, 0.022, 0.022, 6, app18.math.v3(0.14, 0.09, 0.04), 0.6, 0.3, 0.0)
     }
+}
+
+// 傾斜した左上「終了」照光プッシュスイッチモジュールの台座・真鍮額縁・真鍮角丸ベゼル
+priv fn add_tilted_exit_module(mut mb: app18.math.MeshBuilder) {
+    let w: f32 = 3.40
+    let d: f32 = 2.05
+    let h: f32 = 0.24
+    let hx: f32 = w * 0.5
+    let hz: f32 = d * 0.5
+
+    let p00 = exit_to_world(-hx, h, -hz)
+    let p01 = exit_to_world(-hx, h, hz)
+    let p11 = exit_to_world(hx, h, hz)
+    let p10 = exit_to_world(hx, h, -hz)
+    let q00 = exit_to_world(-hx, 0.0, -hz)
+    let q01 = exit_to_world(-hx, 0.0, hz)
+    let q11 = exit_to_world(hx, 0.0, hz)
+    let q10 = exit_to_world(hx, 0.0, -hz)
+    let n_top = app18.math.v3(0.0, std.f32.cos(app18.physics.EXIT_TILT_X), std.f32.sin(app18.physics.EXIT_TILT_X))
+    let n_front = app18.math.v3(0.0, -std.f32.sin(app18.physics.EXIT_TILT_X), std.f32.cos(app18.physics.EXIT_TILT_X))
+    let c = col_green_pcb()
+    let a0 = app18.math.mb_push_v(mut mb, p00, n_top, 0.0, 0.0, c, 0.36, 0.12, 8.0)
+    let a1 = app18.math.mb_push_v(mut mb, p01, n_top, 0.0, 1.0, c, 0.36, 0.12, 8.0)
+    let a2 = app18.math.mb_push_v(mut mb, p11, n_top, 1.0, 1.0, c, 0.36, 0.12, 8.0)
+    let a3 = app18.math.mb_push_v(mut mb, p10, n_top, 1.0, 0.0, c, 0.36, 0.12, 8.0)
+    app18.math.mb_quad(mut mb, a0, a1, a2, a3)
+
+    // 赤銅4側面
+    let cu = col_copper()
+    let f0 = app18.math.mb_push_v(mut mb, p01, n_front, 0.0, 0.0, cu, 0.28, 0.90, 5.0)
+    let f1 = app18.math.mb_push_v(mut mb, q01, n_front, 0.0, 1.0, cu, 0.28, 0.90, 5.0)
+    let f2 = app18.math.mb_push_v(mut mb, q11, n_front, 1.0, 1.0, cu, 0.28, 0.90, 5.0)
+    let f3 = app18.math.mb_push_v(mut mb, p11, n_front, 1.0, 0.0, cu, 0.28, 0.90, 5.0)
+    app18.math.mb_quad(mut mb, f0, f1, f2, f3)
+
+    let k0 = app18.math.mb_push_v(mut mb, p10, app18.math.v3_mul(n_front, -1.0), 0.0, 0.0, c, 0.38, 0.1, 8.0)
+    let k1 = app18.math.mb_push_v(mut mb, q10, app18.math.v3_mul(n_front, -1.0), 0.0, 1.0, c, 0.38, 0.1, 8.0)
+    let k2 = app18.math.mb_push_v(mut mb, q00, app18.math.v3_mul(n_front, -1.0), 1.0, 1.0, c, 0.38, 0.1, 8.0)
+    let k3 = app18.math.mb_push_v(mut mb, p00, app18.math.v3_mul(n_front, -1.0), 1.0, 0.0, c, 0.38, 0.1, 8.0)
+    app18.math.mb_quad(mut mb, k0, k1, k2, k3)
+
+    let nr = app18.math.v3(1.0, 0.0, 0.0)
+    let r0 = app18.math.mb_push_v(mut mb, p11, nr, 0.0, 0.0, cu, 0.3, 0.88, 5.0)
+    let r1 = app18.math.mb_push_v(mut mb, q11, nr, 0.0, 1.0, cu, 0.3, 0.88, 5.0)
+    let r2 = app18.math.mb_push_v(mut mb, q10, nr, 1.0, 1.0, cu, 0.3, 0.88, 5.0)
+    let r3 = app18.math.mb_push_v(mut mb, p10, nr, 1.0, 0.0, cu, 0.3, 0.88, 5.0)
+    app18.math.mb_quad(mut mb, r0, r1, r2, r3)
+
+    let nl = app18.math.v3(-1.0, 0.0, 0.0)
+    let l0 = app18.math.mb_push_v(mut mb, p00, nl, 0.0, 0.0, cu, 0.3, 0.88, 5.0)
+    let l1 = app18.math.mb_push_v(mut mb, q00, nl, 0.0, 1.0, cu, 0.3, 0.88, 5.0)
+    let l2 = app18.math.mb_push_v(mut mb, q01, nl, 1.0, 1.0, cu, 0.3, 0.88, 5.0)
+    let l3 = app18.math.mb_push_v(mut mb, p01, nl, 1.0, 0.0, cu, 0.3, 0.88, 5.0)
+    app18.math.mb_quad(mut mb, l0, l1, l2, l3)
+
+    // 4辺の燻し真鍮額縁フレーム（右上サブボードと完全お揃い）
+    app18.math.mb_rod(mut mb, exit_to_world(-hx, h + 0.05, hz), exit_to_world(hx, h + 0.05, hz), 0.08, 0.08, 10, col_brass_dark(), 0.26, 0.92, 5.0)
+    app18.math.mb_rod(mut mb, exit_to_world(-hx, h + 0.05, -hz), exit_to_world(hx, h + 0.05, -hz), 0.08, 0.08, 10, col_brass_dark(), 0.26, 0.92, 5.0)
+    app18.math.mb_rod(mut mb, exit_to_world(-hx, h + 0.05, -hz), exit_to_world(-hx, h + 0.05, hz), 0.08, 0.08, 10, col_brass_dark(), 0.26, 0.92, 5.0)
+    app18.math.mb_rod(mut mb, exit_to_world(hx, h + 0.05, -hz), exit_to_world(hx, h + 0.05, hz), 0.08, 0.08, 10, col_brass_dark(), 0.26, 0.92, 5.0)
+
+    // 四隅の真鍮マイナスビス
+    let eb_s: [f32; 8] = [-1.46, -0.78, 1.46, -0.78, -1.46, 0.78, 1.46, 0.78]
+    let eb_ang: [f32; 4] = [0.42, -0.55, 0.92, -0.24]
+    for i in 0u64..4 {
+        let sx_b: f32 = eb_s[i * 2]
+        let sz_b: f32 = eb_s[i * 2 + 1]
+        let p0 = exit_to_world(sx_b, h, sz_b)
+        let p1 = exit_to_world(sx_b, h + 0.14, sz_b)
+        app18.math.mb_rod(mut mb, p0, p1, 0.14, 0.125, 14, col_brass(), 0.22, 0.95, 5.0)
+        let ca: f32 = std.f32.cos(eb_ang[i])
+        let sa: f32 = std.f32.sin(eb_ang[i])
+        let s0 = exit_to_world(sx_b - ca * 0.10, h + 0.145, sz_b - sa * 0.10)
+        let s1 = exit_to_world(sx_b + ca * 0.10, h + 0.145, sz_b + sa * 0.10)
+        app18.math.mb_rod(mut mb, s0, s1, 0.020, 0.020, 6, app18.math.v3(0.14, 0.09, 0.04), 0.6, 0.3, 0.0)
+    }
+
+    // 中央の削り出し真鍮角丸ベゼル＆暗いスイッチポケット（ローカル生成→傾斜転写）
+    let loc = app18.math.mb_new()
+    app18.math.mb_rounded_slab_rot_y(mut loc, 0.0, h, 0.0, 2.74, 1.56, 0.20, 0.24, 0.0, col_brass(), 0.22, 0.95, 5.0)
+    app18.math.mb_rounded_slab_rot_y(mut loc, 0.0, h + 0.12, 0.0, 2.54, 1.38, 0.11, 0.20, 0.0, app18.math.v3(0.045, 0.032, 0.028), 0.58, 0.10, 0.0)
+    append_tilted_mesh(mut mb, loc, app18.physics.EXIT_CX, app18.physics.EXIT_CY, app18.physics.EXIT_CZ, app18.physics.EXIT_TILT_X)
 }
 
 // ---------------------------------------------------------------------------
@@ -1296,6 +1449,21 @@ pub fn build_keycap_mesh() -> app18.math.MeshBuilder {
     mb
 }
 
+// 左上「終了」ヴィンテージ照光プッシュスイッチ可動ボタン本体（深紅アクリル側面 matId=19.0、上面「終了」刻印 matId=20.0）
+pub fn build_exit_btn_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    app18.math.mb_rounded_button(
+        mut mb,
+        2.44, 1.28,
+        2.24, 1.12,
+        0.42, 0.18,
+        app18.math.v3(0.62, 0.085, 0.065),
+        19.0,
+        20.0,
+    )
+    mb
+}
+
 // 丸タクトスイッチボタン（上面外周リム＋指にフィットする微細凹みディンプル＋艶消中心皿！）
 pub fn build_tact_btn_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
@@ -1365,12 +1533,13 @@ test "all movable mechanism meshes are non-empty and finite" {
     let m16 = build_tact_btn_mesh()
     let m17 = build_toggle_lever_mesh()
     let m18 = build_nixie_quad_mesh()
+    let m19 = build_exit_btn_mesh()
     assert m1.indices.len() > 50 && m2.indices.len() > 50 && m3.indices.len() > 50
     assert m4.indices.len() > 50 && m5.indices.len() > 50 && m6.indices.len() > 50
     assert m7.indices.len() > 20 && m8.indices.len() > 100 && m9.indices.len() > 50
     assert m10.indices.len() > 20 && m11.indices.len() > 50 && m12.indices.len() > 50
     assert m13.indices.len() > 50 && m14.indices.len() > 50 && m15.indices.len() > 50
-    assert m16.indices.len() > 20 && m17.indices.len() > 20 && m18.indices.len() == 6
+    assert m16.indices.len() > 20 && m17.indices.len() > 20 && m18.indices.len() == 6 && m19.indices.len() > 50
     for i in 0u64..m11.verts.len() {
         assert std.f32.is_finite(m11.verts[i])
     }

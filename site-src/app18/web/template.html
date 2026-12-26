@@ -1091,8 +1091,9 @@
       hostStatus.v1 = v1 | 0;
       hostStatus.v2 = v2 | 0;
       if (c === 1) {
-        // 通常状態更新: v0=phase
-        setCornerBarVisible((v0 | 0) === 4);
+        // 通常状態更新: v0=phase（4=完走, 5=途中終了のどちらもズームアウトUIを表示）
+        const ph = v0 | 0;
+        setCornerBarVisible(ph === 4 || ph === 5);
       } else if (c === 2) {
         // レンジ切替: v0=range_mode, v1=best_ds
         setCornerBarVisible(false);
@@ -1207,11 +1208,15 @@
       btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
       btnView.textContent = vLabels[viewMode];
       code = 20 + viewMode;
-    } else if (e.key === 'Escape' && viewMode !== 0) {
-      viewMode = 0;
-      btnView.setAttribute('aria-pressed', 'false');
-      btnView.textContent = '視点切替';
-      code = 20;
+    } else if (e.key === 'Escape') {
+      if (viewMode !== 0) {
+        viewMode = 0;
+        btnView.setAttribute('aria-pressed', 'false');
+        btnView.textContent = '視点切替';
+        code = 20;
+      } else if (!cornerVisible) {
+        code = 14;
+      }
     }
     if (code >= 0) {
       e.preventDefault();
@@ -1266,7 +1271,7 @@
 
   function updateDiagText() {
     const gi = readGameInfo();
-    const pNames = ['IDLE', 'PLAY', 'ERR', 'PRINT', 'FIN'];
+    const pNames = ['IDLE', 'PLAY', 'ERR', 'PRINT', 'FIN', 'STOP'];
     const rNames = ['1-9', '2-9', '6-9+'];
     diagText.textContent =
       `FPS: ${fpsEma.toFixed(1)} (worst ${worstMs.toFixed(1)}ms)\n` +

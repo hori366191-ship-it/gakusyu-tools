@@ -129,7 +129,7 @@ priv fn dispatch_game_event(mut s: AppState, ev: app18.game.GameEvent) needs { a
     }
 }
 
-// キー入力（0..9=数字, 10=Backspace, 11=タクト開始/リセット, 12=強制リセット, 13=トグル切替, 20..24/30..34=視点切替）
+// キー入力（0..9=数字, 10=Backspace, 11=タクトリセット, 12=強制リセット, 13=トグル切替, 14=終了スイッチ, 20..24/30..34=視点切替）
 pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.host.UiHost } {
     s.rest_frames = 0
     if code < 10 {
@@ -157,6 +157,13 @@ pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.h
         s.mech.view_mode = 0
         s.mech.zoom_target = 0.0
         dispatch_game_event(mut s, ev)
+    } else if code == 14 {
+        if s.game.phase != app18.game.PHASE_FINISHED && s.game.phase != app18.game.PHASE_STOPPED {
+            app18.physics.mech_press_exit(mut s.mech)
+            let ev = app18.game.game_stop(mut s.game)
+            s.mech.zoom_target = 1.0
+            dispatch_game_event(mut s, ev)
+        }
     } else if code >= 20 && code <= 24 {
         s.mech.view_mode = code - 20
         s.mech.active_timer = 2.0
@@ -172,7 +179,10 @@ pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f
     let ny: f32 = std.f32.clamp(app18.math.finite_or(ndc_y, 0.0), -1.0, 1.0)
     s.mech.ptr_x = nx
     s.mech.ptr_y = ny
-    let hit: i32 = app18.physics.pick_control(s.render.inv_vp, nx, ny, radius)
+    let is_zoom_out: bool = s.game.phase == app18.game.PHASE_FINISHED || s.game.phase == app18.game.PHASE_STOPPED
+    let raw_hit: i32 = app18.physics.pick_control(s.render.inv_vp, nx, ny, radius)
+    // ズームアウト中は終了スイッチを消灯・押下不要とする
+    let hit: i32 = if raw_hit == 12 && is_zoom_out { -1 } else { raw_hit }
     if hit != s.mech.hover_key {
         s.rest_frames = 0
     }
@@ -186,6 +196,8 @@ pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f
             app_key(mut s, 11)
         } else if hit == 11 {
             app_key(mut s, 13)
+        } else if hit == 12 {
+            app_key(mut s, 14)
         }
     } else if kind == 2 || kind == 3 {
         app18.physics.mech_release_all_keys(mut s.mech)
@@ -217,15 +229,15 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
         dispatch_game_event(mut s, ev)
     }
 
-    let is_finished: bool = s.game.phase == app18.game.PHASE_FINISHED
+    let is_zoom_out: bool = s.game.phase == app18.game.PHASE_FINISHED || s.game.phase == app18.game.PHASE_STOPPED
     let is_active_game: bool =
         s.game.phase == app18.game.PHASE_PLAYING ||
         s.game.phase == app18.game.PHASE_ERROR ||
         s.game.phase == app18.game.PHASE_PRINTING
 
-    // 計算時（開始前・プレイ中）はズームイン、20問クリア時のみズームアウト
-    s.mech.zoom_target = if is_finished { 1.0 } else { 0.0 }
-    if !is_finished && s.mech.view_mode != 0 {
+    // 計算時（開始前・プレイ中）はズームイン、20問クリア時および途中終了時はズームアウト
+    s.mech.zoom_target = if is_zoom_out { 1.0 } else { 0.0 }
+    if !is_zoom_out && s.mech.view_mode != 0 {
         s.mech.view_mode = 0
     }
 

@@ -73,6 +73,7 @@ uniform sampler2D uTexWood;
 uniform sampler2D uTexReceipt;
 uniform sampler2D uTexKey;
 uniform sampler2D uShadowMap;
+uniform sampler2D uTexExit;
 uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uNixieGlow;
@@ -262,13 +263,15 @@ void evalWorkbenchWood(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) 
     float aoSolder = mix(0.20, 1.0, smoothstep(1.9, 3.9, length(p - vec2(-16.8, -3.9))));
     float aoStand  = mix(0.24, 1.0, smoothstep(2.2, 4.5, length(p - vec2(14.4, -10.6))));
     float aoMeter  = mix(0.24, 1.0, smoothstep(2.6, 5.1, length(p - vec2(-16.4, -12.3))));
-    // 増設ニキシー管サブボードが机上に落とす柔らかな浮遊アンビエント影
+    // 増設ニキシー管サブボード＆左上終了スイッチモジュールが机上に落とす柔らかな浮遊アンビエント影
     vec2 dSub = abs(p - vec2(6.80, -8.85)) - vec2(4.5, 0.9);
     float aoSub    = mix(0.62, 1.0, smoothstep(0.0, 2.6, length(max(dSub, 0.0))));
+    vec2 dExit = abs(p - vec2(-9.90, -8.85)) - vec2(1.6, 0.9);
+    float aoExit   = mix(0.64, 1.0, smoothstep(0.0, 2.2, length(max(dExit, 0.0))));
     float aoGreen  = mix(0.42, 1.0, smoothstep(1.1, 2.4, length(p - vec2(-17.8, 0.5))));
     float aoCap    = mix(0.45, 1.0, smoothstep(0.35, 1.2, length(p - vec2(-15.3, 0.1))));
     float aoTo220  = mix(0.48, 1.0, smoothstep(0.45, 1.4, length(p - vec2(-13.8, -3.2))));
-    albedo = col * min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoGreen * aoCap * aoTo220;
+    albedo = col * min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoExit * aoGreen * aoCap * aoTo220;
 
     // 使い込まれた無垢材の微細導管ピット＋ニス艶ムラ（磨かれた艶面 rough=0.26 × 傷・剥げマット rough=0.92 の写真的対比！）
     float pits = smoothstep(0.66, 0.89, vnoise(vec2(p.x * 16.0, p.y * 54.0)));
@@ -286,6 +289,7 @@ void main() {
     float rough = clamp(vMat.x, 0.05, 0.98);
     float metal = clamp(vMat.y, 0.0, 1.0);
     float matId = vMat.z;
+    vec3 emissive = vec3(0.0);
 
     // 質感別テクスチャ・プロシージャル合成
     if (matId > 0.5 && matId < 1.5) {
@@ -542,6 +546,31 @@ void main() {
         float sideShade = mix(0.76, 1.0, smoothstep(0.15, 0.85, abs(N.y)));
         albedo *= (0.74 + 0.26 * lathe) * (0.85 + 0.24 * aniso) * (0.84 + 0.22 * patina) * sideShade;
         rough = clamp(rough + (1.0 - lathe) * 0.11 - aniso * 0.065 + (oilFilm - 0.5) * 0.09, 0.13, 0.52);
+    } else if (matId > 18.5 && matId < 19.5) {
+        // 19: 左上「終了」ヴィンテージ照光プッシュスイッチ側面（深紅アクリル、uHoverBoost=0.0消灯 / 1.0点灯 / 1.45ホバー）
+        float lit = clamp(uHoverBoost, 0.0, 1.6);
+        vec3 baseC = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        albedo = baseC * mix(0.46, 1.0, min(lit, 1.0));
+        rough = 0.22;
+        metal = 0.02;
+        emissive = vec3(0.48, 0.048, 0.014) * lit * 0.42;
+    } else if (matId > 19.5 && matId < 20.5) {
+        // 20: 左上「終了」ヴィンテージ照光プッシュスイッチ上面（「終了」白文字＋内部バックライト照光）
+        float lit = clamp(uHoverBoost, 0.0, 1.6);
+        vec4 s = texture(uTexExit, vUv);
+        float isText = smoothstep(0.20, 0.65, s.a);
+        vec2 c = vUv * 2.0 - 1.0;
+        float lamp = clamp(1.0 - dot(c * vec2(0.82, 1.0), c * vec2(0.82, 1.0)) * 0.48, 0.35, 1.0);
+        vec3 baseC = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
+        // ズームアウト時(lit=0)は落ち着いた暗いエンジ＆控えめ白文字、ズームイン時(lit>=1)は温かく点灯！
+        albedo = mix(baseC * mix(0.42, 1.0, min(lit, 1.0)), baseC * mix(0.62, 1.0, min(lit, 1.0)), isText);
+        // わずかな中央凹み曲面でヴィンテージ照光キャップの艶感を演出
+        N = safeNorm(N + vec3(-c.x * 0.06, 0.0, -c.y * 0.06));
+        rough = mix(0.18, 0.48, isText);
+        metal = 0.01;
+        vec3 redGlow = vec3(0.72, 0.085, 0.024) * lamp * lit * 0.72;
+        vec3 txtGlow = vec3(0.95, 0.86, 0.76) * lit * 0.62;
+        emissive = mix(redGlow, txtGlow, isText);
     } else {
         albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
     }
@@ -624,7 +653,7 @@ void main() {
 
     // 基板面付近の自然な接地キャビティAO（PBR反射は最大1.75に抑えてニキシー管のみBloomさせる！）
     float cavity = smoothstep(-0.78, 0.30, vWorldPos.y) * 0.24 + 0.76;
-    vec3 col = min((lo + amb) * cavity, vec3(1.75));
+    vec3 col = min((lo + amb) * cavity + emissive, vec3(1.78));
 
     if (any(isnan(col)) || any(isinf(col))) col = vec3(0.04);
     oColor = vec4(max(col, vec3(0.0)), 1.0);

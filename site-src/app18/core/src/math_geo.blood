@@ -1230,6 +1230,71 @@ pub fn mb_rounded_keycap(
     }
 }
 
+// 汎用角丸照光プッシュボタン（16分割・2段丸肩ベベル、上面 UV [0..1]x[0..1]・側面/上面の matId 指定可）
+pub fn mb_rounded_button(
+    mut mb: MeshBuilder,
+    bw: f32, bd: f32,
+    tw: f32, td: f32,
+    h: f32, corner_r: f32,
+    col: Vec3,
+    side_mat_id: f32,
+    top_mat_id: f32,
+) {
+    let n_pts: u32 = 16
+    let mw: f32 = tw + (bw - tw) * 0.34
+    let md: f32 = td + (bd - td) * 0.34
+    let ym: f32 = h * 0.76
+    let cr_b: f32 = corner_r
+    let cr_m: f32 = corner_r * 0.90
+    let cr_t: f32 = corner_r * 0.74
+
+    // 側面下段 (0 -> ym)
+    let base1: u32 = mb_vert_count(mb)
+    for i in 0u32..=n_pts {
+        let k: u32 = i % n_pts
+        let (x0, z0, nx0, nz0) = rounded_rect_pt(k, bw, bd, cr_b)
+        let (x1, z1, nx1, nz1) = rounded_rect_pt(k, mw, md, cr_m)
+        let n0 = v3_norm(v3(nx0, 0.22, nz0))
+        let n1 = v3_norm(v3(nx1, 0.38, nz1))
+        let _ = mb_push_v(mut mb, v3(x0, 0.0, z0), n0, 0.0, 1.0, col, 0.24, 0.04, side_mat_id)
+        let _ = mb_push_v(mut mb, v3(x1, ym, z1), n1, 0.0, 0.3, col, 0.19, 0.05, side_mat_id)
+    }
+    for i in 0u32..n_pts {
+        let a: u32 = base1 + i * 2
+        mb_quad(mut mb, a, a + 1, a + 3, a + 2)
+    }
+
+    // 側面上段丸肩ベベル (ym -> h)
+    let base2: u32 = mb_vert_count(mb)
+    for i in 0u32..=n_pts {
+        let k: u32 = i % n_pts
+        let (x1, z1, nx1, nz1) = rounded_rect_pt(k, mw, md, cr_m)
+        let (x2, z2, nx2, nz2) = rounded_rect_pt(k, tw, td, cr_t)
+        let n1 = v3_norm(v3(nx1, 0.45, nz1))
+        let n2 = v3_norm(v3(nx2 * 0.52, 0.85, nz2 * 0.52))
+        let _ = mb_push_v(mut mb, v3(x1, ym, z1), n1, 0.0, 0.3, col, 0.16, 0.05, side_mat_id)
+        let _ = mb_push_v(mut mb, v3(x2, h, z2), n2, 0.0, 0.0, col, 0.14, 0.05, side_mat_id)
+    }
+    for i in 0u32..n_pts {
+        let a: u32 = base2 + i * 2
+        mb_quad(mut mb, a, a + 1, a + 3, a + 2)
+    }
+
+    // 上面フラット（UV [0..1] x [0..1]）
+    let c_idx = mb_push_v(mut mb, v3(0.0, h, 0.0), v3(0.0, 1.0, 0.0), 0.5, 0.5, col, 0.22, 0.02, top_mat_id)
+    let top_ring: u32 = mb_vert_count(mb)
+    for i in 0u32..=n_pts {
+        let k: u32 = i % n_pts
+        let (x2, z2, _, _) = rounded_rect_pt(k, tw, td, cr_t)
+        let u: f32 = (x2 / tw) + 0.5
+        let v: f32 = (z2 / td) + 0.5
+        let _ = mb_push_v(mut mb, v3(x2, h, z2), v3(0.0, 1.0, 0.0), u, v, col, 0.22, 0.02, top_mat_id)
+    }
+    for i in 0u32..n_pts {
+        mb_tri(mut mb, c_idx, top_ring + i + 1, top_ring + i)
+    }
+}
+
 // 任意回転角付きの角丸スラブ／筐体（マルチメーターの丸角ラバーケース・コテ台ベース用）
 pub fn mb_rounded_slab_rot_y(
     mut mb: MeshBuilder,

@@ -6,6 +6,7 @@ pub const PHASE_PLAYING: u32 = 1
 pub const PHASE_ERROR: u32 = 2
 pub const PHASE_PRINTING: u32 = 3
 pub const PHASE_FINISHED: u32 = 4
+pub const PHASE_STOPPED: u32 = 5
 
 // 効果音ビットマスク
 pub const SFX_KEY: u32 = 1
@@ -276,18 +277,27 @@ pub fn game_set_range(mut g: GameState, mode: u32, mut rng: app18.math.Rng) -> G
     ev
 }
 
-// タクトスイッチ押下：待機中なら即開始、プレイ中／完了後なら新ゲームへリセット
+// タクトスイッチ押下：状態に関わらず常に待機状態(PHASE_IDLE)へリセットするのみ（カウントアップは開始しない）
 pub fn game_tact(mut g: GameState, mut rng: app18.math.Rng) -> GameEvent {
-    if g.phase == PHASE_IDLE {
-        g.phase = PHASE_PLAYING
-        g.elapsed_sec = 0.0
-        g.last_tick_sec = 0
-        let ev = event_none()
-        ev.sfx_mask = SFX_TACT
-        ev.status_code = 1
-        return ev
-    }
     game_reset(mut g, mut rng)
+}
+
+// 終了スイッチ押下：計算を途中終了してタイマー停止・ベスト未記録のままズームアウト画面へ遷移
+pub fn game_stop(mut g: GameState) -> GameEvent {
+    if g.phase == PHASE_FINISHED || g.phase == PHASE_STOPPED {
+        return event_none()
+    }
+    g.phase = PHASE_STOPPED
+    g.phase_timer = 0.0
+    g.input_len = 0
+    g.input_tens = BLANK_DIGIT
+    g.input_ones = BLANK_DIGIT
+    g.finish_ds = 0
+    g.is_new_best = false
+    let ev = event_none()
+    ev.sfx_mask = SFX_TACT
+    ev.status_code = 1
+    ev
 }
 
 // Printing 余韻から次問へ即座に進める内部ヘルパー
@@ -363,8 +373,8 @@ pub fn game_press_digit(mut g: GameState, digit: u32) -> GameEvent {
     if digit >= 10 { return ev }
     ev.sfx_mask = SFX_KEY
 
-    // 完了状態ではスコア保護のため数字入力で消さない（キー音＆物理押下のみ）
-    if g.phase == PHASE_FINISHED {
+    // 完了／途中終了状態ではスコア・終了画面保護のため数字入力で消さない（キー音＆物理押下のみ）
+    if g.phase == PHASE_FINISHED || g.phase == PHASE_STOPPED {
         return ev
     }
     // 誤答赤フラッシュ中は0.25sガード（誤連打による二重ミスを防止）

@@ -15,7 +15,7 @@ priv fn answer_current_correctly(mut s: app18.app.AppState) needs { app18.host.A
 }
 
 priv fn assert_game_invariants(g: app18.game.GameState) {
-    assert g.phase <= app18.game.PHASE_FINISHED
+    assert g.phase <= app18.game.PHASE_STOPPED
     assert g.range_mode < 3
     assert g.q_idx <= app18.game.TOTAL_QUESTIONS
     assert g.hist_cnt <= app18.game.TOTAL_QUESTIONS
@@ -42,6 +42,12 @@ priv fn assert_game_invariants(g: app18.game.GameState) {
         assert g.q_idx == app18.game.TOTAL_QUESTIONS
         assert g.hist_cnt == app18.game.TOTAL_QUESTIONS
         assert g.finish_ds > 0
+    }
+    if g.phase == app18.game.PHASE_STOPPED {
+        assert g.q_idx < app18.game.TOTAL_QUESTIONS
+        assert g.finish_ds == 0
+        assert !g.is_new_best
+        assert g.input_len == 0
     }
 }
 
@@ -140,6 +146,84 @@ test "full 20-question game run, receipt printing, error recovery, and timer fre
     }
 }
 
+test "reset button only resets to idle without starting timer" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 待機中(PHASE_IDLE)に物理リセット(code=11)を押してもカウントアップ開始しないこと
+        app18.app.app_key(mut s, 11)
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert s.mech.zoom_target == 0.0
+        for _ in 0u32..20 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert s.game.elapsed_sec == 0.0
+        assert app18.game.current_elapsed_ds(s.game) == 0
+
+        // 数字キーで開始後に物理リセット(code=11)／UIリセット(code=12)を押してもタイマーは止まったまま
+        answer_current_correctly(mut s)
+        let _ = app18.app.app_frame(mut s, 0.05, 1)
+        assert s.game.elapsed_sec > 0.0
+        app18.app.app_key(mut s, 11)
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert s.game.elapsed_sec == 0.0
+        for _ in 0u32..15 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert s.game.elapsed_sec == 0.0
+
+        app18.app.app_key(mut s, 12)
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert s.game.elapsed_sec == 0.0
+    }
+}
+
+test "exit switch stops run, zooms out without saving best, and reset returns to zoom-in" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 1問正解して少し時間を進めた状態で終了スイッチ(code=14)を押下
+        answer_current_correctly(mut s)
+        for _ in 0u32..10 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.game.phase == app18.game.PHASE_PLAYING
+        assert s.mech.zoom_target == 0.0
+
+        app18.app.app_key(mut s, 14)
+        assert s.game.phase == app18.game.PHASE_STOPPED
+        assert s.mech.exit_pos > 0.5
+        assert s.mech.zoom_target == 1.0
+        assert s.game.finish_ds == 0
+        assert s.game.best_ds[0] == 0
+        let stopped_ds: u32 = app18.game.current_elapsed_ds(s.game)
+
+        // ズームアウト中はタイマーが進まず、数字キー入力も無視される
+        for _ in 0u32..30 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.game.phase == app18.game.PHASE_STOPPED
+        assert app18.game.current_elapsed_ds(s.game) == stopped_ds
+        assert s.mech.zoom_out > 0.9
+        app18.app.app_key(mut s, 5)
+        assert s.game.phase == app18.game.PHASE_STOPPED
+
+        // ズームアウト画面でリセットを押すと新問題・待機状態で再びズームインへ復帰
+        app18.app.app_key(mut s, 12)
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert s.game.elapsed_sec == 0.0
+        assert s.mech.zoom_target == 0.0
+    }
+}
+
 test "reduced motion resting skip returns 0 and wakes on input" {
     provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
         let s = app18.app.app_new(42, true)
@@ -230,15 +314,15 @@ test "property: random dt, pointer orbits, and key inputs never produce NaN or b
         }
         let prng = app18.math.rng_new((seed.to_u32() + 77) | 1)
         for _ in 0u32..90 {
-            let act: u32 = app18.math.rng_u32(mut prng) % 20
+            let act: u32 = app18.math.rng_u32(mut prng) % 21
             if act < 10 {
                 app18.app.app_key(mut s, act)
-            } else if act < 14 {
-                app18.app.app_key(mut s, act) // 10..13: BS/tact/reset/toggle
-            } else if act < 17 {
+            } else if act < 15 {
+                app18.app.app_key(mut s, act) // 10..14: BS/tact/reset/toggle/exit
+            } else if act < 18 {
                 let nx: f32 = app18.math.rng_f32(mut prng) * 2.4 - 1.2
                 let ny: f32 = app18.math.rng_f32(mut prng) * 2.4 - 1.2
-                app18.app.app_pointer(mut s, act - 14, nx, ny, 0.03)
+                app18.app.app_pointer(mut s, act - 15, nx, ny, 0.03)
             } else {
                 answer_current_correctly(mut s)
             }
@@ -255,18 +339,18 @@ test "property: random dt, pointer orbits, and key inputs never produce NaN or b
 
 // ---------------------------------------------------------------------------
 // 5. モデル検査：有限状態機械の全遷移探索（不正遷移・デッドロック不在証明）
-//    状態空間: phase(0..4) × input_len(0..1) × is_last_q(0..1) × is_1digit(0..1)
+//    状態空間: phase(0..5) × input_len(0..1) × is_last_q(0..1) × is_1digit(0..1)
 // ---------------------------------------------------------------------------
 test "model check: exhaustive state transitions have no invalid states or deadlocks" {
-    // 5フェーズ全状態から全アクション（正解1桁/2桁・誤答・BS・時間経過・タクト・リセット・トグル）を網羅検査
-    let visited_phases: [u8; 5] = [0; 5]
+    // 6フェーズ全状態から全アクション（正解1桁/2桁・誤答・BS・時間経過・タクト・リセット・トグル・終了）を網羅検査
+    let visited_phases: [u8; 6] = [0; 6]
     let rng = app18.math.rng_new(20261226)
 
     // 代表状態テンプレートを構築し、全アクションで不変条件と回復性を網羅チェック
-    for start_phase in 0u32..5 {
+    for start_phase in 0u32..6 {
         for is_last in 0u32..2 {
             for one_digit in 0u32..2 {
-                for act in 0u32..8 {
+                for act in 0u32..9 {
                     let g = app18.game.game_new(0, mut rng)
                     // 対象出題ペアを強制構成（1桁答え=2x3=6、2桁答え=7x8=56）
                     let q_pos: u32 = if is_last == 1 { 19 } else { 0 }
@@ -294,17 +378,23 @@ test "model check: exhaustive state transitions have no invalid states or deadlo
                         g.hist_cnt = 1
                         g.phase_timer = 0.16
                         g.elapsed_sec = 5.0
-                    } else {
+                    } else if start_phase == app18.game.PHASE_FINISHED {
                         g.phase = app18.game.PHASE_FINISHED
                         g.q_idx = 20
                         g.hist_cnt = 20
                         g.elapsed_sec = 32.4
                         g.finish_ds = 324
+                    } else {
+                        g.phase = app18.game.PHASE_STOPPED
+                        g.q_idx = q_pos
+                        g.hist_cnt = q_pos
+                        g.elapsed_sec = 8.5
+                        g.finish_ds = 0
                     }
                     assert_game_invariants(g)
 
                     // アクション実行:
-                    // 0=正解1打鍵目, 1=誤答打鍵, 2=Backspace, 3=時間経過(0.3s), 4=タクト, 5=リセット, 6=トグル, 7=先読み連続正解
+                    // 0=正解1打鍵目, 1=誤答打鍵, 2=Backspace, 3=時間経過(0.3s), 4=タクト, 5=リセット, 6=トグル, 7=先読み連続正解, 8=終了
                     if act == 0 {
                         let _ = app18.game.game_press_digit(mut g, if one_digit == 1 { 6 } else { 5 })
                     } else if act == 1 {
@@ -318,19 +408,22 @@ test "model check: exhaustive state transitions have no invalid states or deadlo
                         }
                     } else if act == 4 {
                         let _ = app18.game.game_tact(mut g, mut rng)
+                        assert g.phase == app18.game.PHASE_IDLE
                     } else if act == 5 {
                         let _ = app18.game.game_reset(mut g, mut rng)
                         assert g.phase == app18.game.PHASE_IDLE
                     } else if act == 6 {
                         let _ = app18.game.game_set_range(mut g, (g.range_mode + 1) % 3, mut rng)
                         assert g.phase == app18.game.PHASE_IDLE
-                    } else {
+                    } else if act == 7 {
                         if one_digit == 1 {
                             let _ = app18.game.game_press_digit(mut g, 6)
                         } else {
                             let _ = app18.game.game_press_digit(mut g, 5)
                             let _ = app18.game.game_press_digit(mut g, 6)
                         }
+                    } else {
+                        let _ = app18.game.game_stop(mut g)
                     }
                     assert_game_invariants(g)
                     visited_phases[g.phase.to_u64()] = 1
@@ -343,8 +436,8 @@ test "model check: exhaustive state transitions have no invalid states or deadlo
             }
         }
     }
-    // 全 5 フェーズすべてが到達可能であることを証明
-    for p in 0u64..5 {
+    // 全 6 フェーズすべてが到達可能であることを証明
+    for p in 0u64..6 {
         assert visited_phases[p] == 1
     }
 }
