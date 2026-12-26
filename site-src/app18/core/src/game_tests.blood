@@ -1,0 +1,350 @@
+namespace app18.game_tests
+
+// ---------------------------------------------------------------------------
+// 1. ヘルパー：現在出題の正解キーを自動入力する
+// ---------------------------------------------------------------------------
+priv fn answer_current_correctly(mut s: app18.app.AppState) needs { app18.host.AudioHost, app18.host.UiHost } {
+    let (a, b) = app18.game.current_ab(s.game)
+    let ans: u32 = a * b
+    if ans < 10 {
+        app18.app.app_key(mut s, ans)
+    } else {
+        app18.app.app_key(mut s, ans / 10)
+        app18.app.app_key(mut s, ans % 10)
+    }
+}
+
+priv fn assert_game_invariants(g: app18.game.GameState) {
+    assert g.phase <= app18.game.PHASE_FINISHED
+    assert g.range_mode < 3
+    assert g.q_idx <= app18.game.TOTAL_QUESTIONS
+    assert g.hist_cnt <= app18.game.TOTAL_QUESTIONS
+    assert g.input_len <= 2
+    assert std.f32.is_finite(g.elapsed_sec)
+    assert g.elapsed_sec >= 0.0 && g.elapsed_sec <= 999.91
+    assert std.f32.is_finite(g.phase_timer)
+    assert g.phase_timer >= 0.0
+    if g.phase == app18.game.PHASE_IDLE {
+        assert g.q_idx == 0
+        assert g.hist_cnt == 0
+        assert g.elapsed_sec == 0.0
+        assert g.finish_ds == 0
+    }
+    if g.phase == app18.game.PHASE_PLAYING || g.phase == app18.game.PHASE_ERROR {
+        assert g.q_idx < app18.game.TOTAL_QUESTIONS
+        assert g.hist_cnt == g.q_idx
+    }
+    if g.phase == app18.game.PHASE_PRINTING {
+        assert g.q_idx < app18.game.TOTAL_QUESTIONS
+        assert g.hist_cnt == g.q_idx + 1
+    }
+    if g.phase == app18.game.PHASE_FINISHED {
+        assert g.q_idx == app18.game.TOTAL_QUESTIONS
+        assert g.hist_cnt == app18.game.TOTAL_QUESTIONS
+        assert g.finish_ds > 0
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. サービスモック単体テスト（20問フル完走・誤答復帰・Backspace・静止スキップ）
+// ---------------------------------------------------------------------------
+test "full 20-question game run, receipt printing, error recovery, and timer freeze" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        assert s.render.baked_mask == 15
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert s.game.hist_cnt == 0
+
+        // 1問目開始＆意図的に1回誤答して ErrorFlash(0.25s) → 自動復帰を検証
+        let (a0, b0) = app18.game.current_ab(s.game)
+        let ans0: u32 = a0 * b0
+        if ans0 < 10 {
+            let wrong: u32 = (ans0 + 1) % 10
+            app18.app.app_key(mut s, wrong)
+        } else {
+            // 1桁目入力 → Backspace 取り消し → 改めて誤答入力
+            app18.app.app_key(mut s, 9)
+            assert s.game.input_len == 1
+            app18.app.app_key(mut s, 10)
+            assert s.game.input_len == 0
+            let wrong_tens: u32 = ((ans0 / 10) + 1) % 10
+            app18.app.app_key(mut s, wrong_tens)
+            app18.app.app_key(mut s, 0)
+        }
+        assert s.game.phase == app18.game.PHASE_ERROR
+        assert s.game.mistakes == 1
+        assert s.disp.error_flash > 0.5
+        // 0.30秒進めると ErrorFlash から自動クリアされて Playing に復帰
+        for _ in 0u32..10 {
+            let _ = app18.app.app_frame(mut s, 0.03, 1)
+        }
+        assert s.game.phase == app18.game.PHASE_PLAYING
+        assert s.game.input_len == 0
+
+        // 全20問を連続正解（途中にフレーム進行を挟みつつレシート動的印字も検証）
+        for q in 0u32..20 {
+            assert_game_invariants(s.game)
+            answer_current_correctly(mut s)
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+            assert !s.rec_dirty
+            if q < 19 {
+                // Printing 余韻を終えて次問へ（あるいは先読み入力も可だがここは通常待機で検証）
+                for _ in 0u32..5 {
+                    let _ = app18.app.app_frame(mut s, 0.04, 1)
+                }
+                assert s.game.phase == app18.game.PHASE_PLAYING
+                assert s.game.q_idx == q + 1
+            }
+        }
+
+        // 20問完了検証：タイマーがピタッと停止＆ベスト記録＆レシート末尾タイム印字
+        assert s.game.phase == app18.game.PHASE_FINISHED
+        assert s.game.hist_cnt == 20
+        assert s.game.finish_ds > 0
+        assert s.game.is_new_best
+        assert s.game.best_ds[0] == s.game.finish_ds
+        let frozen_ds: u32 = s.game.finish_ds
+        for _ in 0u32..30 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert app18.game.current_elapsed_ds(s.game) == frozen_ds
+        assert s.disp.elapsed_ds == frozen_ds
+
+        // レシート完了テクスチャの健全性（512x512 RGBA8、合計タイム行の黒インクが存在）
+        let (la, lb, lc, cnt, fin_ds, is_fin) = app18.game.game_receipt_window(s.game)
+        assert cnt == 5 && is_fin && fin_ds == frozen_ds
+        let rec_px = app18.textures.bake_receipt_tex_ex(la, lb, lc, cnt, fin_ds, is_fin)
+        assert rec_px.len() == 512 * 512 * 4
+        let dark_footer: u32 = 0
+        for y in 410u32..475 {
+            for x in 40u32..460 {
+                let idx: u64 = ((y * 512 + x) * 4).to_u64()
+                if rec_px[idx] < 60 { dark_footer += 1 }
+            }
+        }
+        assert dark_footer > 200
+
+        // トグルスイッチでレンジ 0 -> 1 -> 2 -> 0 切替＆リセット復帰
+        app18.app.app_key(mut s, 13)
+        assert s.game.range_mode == 1 && s.game.phase == app18.game.PHASE_IDLE
+        app18.app.app_key(mut s, 13)
+        assert s.game.range_mode == 2 && s.game.phase == app18.game.PHASE_IDLE
+        app18.app.app_key(mut s, 13)
+        assert s.game.range_mode == 0 && s.game.phase == app18.game.PHASE_IDLE
+        // 記録済みベストタイムはリセット後も保持される
+        assert s.game.best_ds[0] == frozen_ds
+    }
+}
+
+test "reduced motion resting skip returns 0 and wakes on input" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(42, true)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // active_timer が尽きるまで進めると静止スキップ（戻り値 0）へ移行
+        let saw_skip: bool = false
+        for _ in 0u32..120 {
+            let drew = app18.app.app_frame(mut s, 0.05, 1)
+            if drew == 0 { saw_skip = true }
+        }
+        assert saw_skip
+        // 入力が来たら即座に描画再開（戻り値 1）
+        app18.app.app_key(mut s, 5)
+        assert app18.app.app_frame(mut s, 0.016, 1) == 1
+        // 明示 draw_flag=0 は常に 0
+        assert app18.app.app_frame(mut s, 0.016, 0) == 0
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. 48kHz ステレオ PCM 合成 全12音の品質・不変条件テスト
+// ---------------------------------------------------------------------------
+test "all 12 synthesized PCM sounds are stereo, finite, in [-1, 1], and non-silent" {
+    for id in 0u32..app18.synth.SOUND_COUNT {
+        let buf = app18.synth.synth_sound(id)
+        assert buf.len() > 200
+        assert (buf.len() % 2) == 0
+        let peak: f32 = 0.0
+        for i in 0u64..buf.len() {
+            let v: f32 = buf[i]
+            assert std.f32.is_finite(v)
+            assert v >= -1.0 && v <= 1.0
+            let av: f32 = std.f32.abs(v)
+            if av > peak { peak = av }
+        }
+        assert peak > 0.02
+    }
+    // emit_sound もモック AudioHost 下で安全に完走する
+    provide { app18.host.AudioHost.Mock } {
+        for id in 0u32..app18.synth.SOUND_COUNT {
+            app18.synth.emit_sound(id)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. プロパティベーステスト（多シード：重複なし20問・レンジ制約・乱数入力安全性）
+// ---------------------------------------------------------------------------
+test "property: question generation has 20 unique pairs matching range constraints" (seed: u64) {
+    let base_seed: u32 = ((seed & 0xffffffff) ^ 0x9e3779b9).to_u32()
+    for mode in 0u32..3 {
+        let rng = app18.math.rng_new(base_seed + mode * 17)
+        let g = app18.game.game_new(mode, mut rng)
+        assert_game_invariants(g)
+        let hard_cnt: u32 = 0
+        for i in 0u64..20 {
+            let a: u32 = g.q_a[i].to_u32()
+            let b: u32 = g.q_b[i].to_u32()
+            assert a >= 1 && a <= 9 && b >= 1 && b <= 9
+            if mode == 1 {
+                assert a >= 2 && b >= 2
+            } else if mode == 2 {
+                assert a >= 2 && b >= 2
+                assert a >= 6 || b >= 6
+                if a >= 6 && b >= 6 { hard_cnt += 1 }
+            }
+            // 重複なしチェック
+            for j in (i + 1)..20 {
+                let same: bool = g.q_a[i] == g.q_a[j] && g.q_b[i] == g.q_b[j]
+                assert !same
+            }
+        }
+        if mode == 2 {
+            assert hard_cnt == 12
+        }
+    }
+}
+
+test "property: random dt, pointer orbits, and key inputs never produce NaN or break invariants" (seed: u64) {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new((seed.to_u32() ^ 12345) | 1, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        let prng = app18.math.rng_new((seed.to_u32() + 77) | 1)
+        for _ in 0u32..90 {
+            let act: u32 = app18.math.rng_u32(mut prng) % 20
+            if act < 10 {
+                app18.app.app_key(mut s, act)
+            } else if act < 14 {
+                app18.app.app_key(mut s, act) // 10..13: BS/tact/reset/toggle
+            } else if act < 17 {
+                let nx: f32 = app18.math.rng_f32(mut prng) * 2.4 - 1.2
+                let ny: f32 = app18.math.rng_f32(mut prng) * 2.4 - 1.2
+                app18.app.app_pointer(mut s, act - 14, nx, ny, 0.03)
+            } else {
+                answer_current_correctly(mut s)
+            }
+            let dt: f32 = app18.math.rng_f32(mut prng) * 0.08 - 0.01
+            let _ = app18.app.app_frame(mut s, dt, 0)
+            assert_game_invariants(s.game)
+            assert std.f32.is_finite(s.mech.gear_phase)
+            assert std.f32.is_finite(s.mech.gov_open)
+            assert s.mech.gov_open >= 0.15 && s.mech.gov_open <= 1.0
+            assert std.f32.is_finite(s.mech.receipt_scroll)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5. モデル検査：有限状態機械の全遷移探索（不正遷移・デッドロック不在証明）
+//    状態空間: phase(0..4) × input_len(0..1) × is_last_q(0..1) × is_1digit(0..1)
+// ---------------------------------------------------------------------------
+test "model check: exhaustive state transitions have no invalid states or deadlocks" {
+    // 5フェーズ全状態から全アクション（正解1桁/2桁・誤答・BS・時間経過・タクト・リセット・トグル）を網羅検査
+    let visited_phases: [u8; 5] = [0; 5]
+    let rng = app18.math.rng_new(20261226)
+
+    // 代表状態テンプレートを構築し、全アクションで不変条件と回復性を網羅チェック
+    for start_phase in 0u32..5 {
+        for is_last in 0u32..2 {
+            for one_digit in 0u32..2 {
+                for act in 0u32..8 {
+                    let g = app18.game.game_new(0, mut rng)
+                    // 対象出題ペアを強制構成（1桁答え=2x3=6、2桁答え=7x8=56）
+                    let q_pos: u32 = if is_last == 1 { 19 } else { 0 }
+                    g.q_a[q_pos.to_u64()] = if one_digit == 1 { 2 } else { 7 }
+                    g.q_b[q_pos.to_u64()] = if one_digit == 1 { 3 } else { 8 }
+
+                    // start_phase へ合法的に到達させる
+                    if start_phase == app18.game.PHASE_IDLE {
+                        // 初期状態そのまま
+                    } else if start_phase == app18.game.PHASE_PLAYING {
+                        g.phase = app18.game.PHASE_PLAYING
+                        g.q_idx = q_pos
+                        g.hist_cnt = q_pos
+                        g.elapsed_sec = 5.0
+                    } else if start_phase == app18.game.PHASE_ERROR {
+                        g.phase = app18.game.PHASE_ERROR
+                        g.q_idx = q_pos
+                        g.hist_cnt = q_pos
+                        g.phase_timer = 0.25
+                        g.elapsed_sec = 5.0
+                    } else if start_phase == app18.game.PHASE_PRINTING {
+                        if is_last == 1 { continue } // 最終問は Printing を経ず即 Finished
+                        g.phase = app18.game.PHASE_PRINTING
+                        g.q_idx = 0
+                        g.hist_cnt = 1
+                        g.phase_timer = 0.16
+                        g.elapsed_sec = 5.0
+                    } else {
+                        g.phase = app18.game.PHASE_FINISHED
+                        g.q_idx = 20
+                        g.hist_cnt = 20
+                        g.elapsed_sec = 32.4
+                        g.finish_ds = 324
+                    }
+                    assert_game_invariants(g)
+
+                    // アクション実行:
+                    // 0=正解1打鍵目, 1=誤答打鍵, 2=Backspace, 3=時間経過(0.3s), 4=タクト, 5=リセット, 6=トグル, 7=先読み連続正解
+                    if act == 0 {
+                        let _ = app18.game.game_press_digit(mut g, if one_digit == 1 { 6 } else { 5 })
+                    } else if act == 1 {
+                        let _ = app18.game.game_press_digit(mut g, 9)
+                        let _ = app18.game.game_press_digit(mut g, 9)
+                    } else if act == 2 {
+                        let _ = app18.game.game_backspace(mut g)
+                    } else if act == 3 {
+                        for _ in 0u32..10 {
+                            let _ = app18.game.game_step(mut g, 0.03)
+                        }
+                    } else if act == 4 {
+                        let _ = app18.game.game_tact(mut g, mut rng)
+                    } else if act == 5 {
+                        let _ = app18.game.game_reset(mut g, mut rng)
+                        assert g.phase == app18.game.PHASE_IDLE
+                    } else if act == 6 {
+                        let _ = app18.game.game_set_range(mut g, (g.range_mode + 1) % 3, mut rng)
+                        assert g.phase == app18.game.PHASE_IDLE
+                    } else {
+                        if one_digit == 1 {
+                            let _ = app18.game.game_press_digit(mut g, 6)
+                        } else {
+                            let _ = app18.game.game_press_digit(mut g, 5)
+                            let _ = app18.game.game_press_digit(mut g, 6)
+                        }
+                    }
+                    assert_game_invariants(g)
+                    visited_phases[g.phase.to_u64()] = 1
+
+                    // デッドロック不在：どんな到達先状態からも Reset で Idle へ必ず復帰可能
+                    let _ = app18.game.game_reset(mut g, mut rng)
+                    assert g.phase == app18.game.PHASE_IDLE
+                    assert_game_invariants(g)
+                }
+            }
+        }
+    }
+    // 全 5 フェーズすべてが到達可能であることを証明
+    for p in 0u64..5 {
+        assert visited_phases[p] == 1
+    }
+}

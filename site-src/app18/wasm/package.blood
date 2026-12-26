@@ -1,0 +1,12 @@
+Package {
+    name: "app18_wasm"
+    deps: [
+        Dep { name: "app18_core", source: .Path { path: "../core" } }
+    ]
+    ffi: Ffi {
+        symbols: ["gl_*", "host_*", "app_*"]
+        common: Link {
+            ld_flags: ["--allow-undefined"]
+        }
+    }
+}

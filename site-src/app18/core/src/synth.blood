@@ -1,0 +1,355 @@
+namespace app18.synth
+
+// 48kHz ステレオ PCM プロシージャル音響合成エンジン（外部音声ファイルゼロ）
+pub const SAMPLE_RATE: f32 = 48000.0
+pub const SOUND_COUNT: u32 = 12
+
+pub const SND_KEY: u32 = 0
+pub const SND_BACKSPACE: u32 = 1
+pub const SND_CORRECT: u32 = 2
+pub const SND_ERROR: u32 = 3
+pub const SND_PRINT: u32 = 4
+pub const SND_TOGGLE: u32 = 5
+pub const SND_TACT: u32 = 6
+pub const SND_DIAL: u32 = 7
+pub const SND_FINISH: u32 = 8
+pub const SND_GEAR_LOOP: u32 = 9
+pub const SND_TICK: u32 = 10
+pub const SND_REVERB_IR: u32 = 11
+
+priv fn safe_sample(v: f32) -> f32 {
+    std.f32.clamp(app18.math.finite_or(v, 0.0), -0.95, 0.95)
+}
+
+priv fn soft_clip(x: f32) -> f32 {
+    let c: f32 = std.f32.clamp(x, -4.0, 4.0)
+    c / (1.0 + std.f32.abs(c) * 0.65)
+}
+
+priv fn rng_bipolar(mut rng: app18.math.Rng) -> f32 {
+    app18.math.rng_f32(mut rng) * 2.0 - 1.0
+}
+
+priv fn push_stereo(mut buf: Vec<f32>, l: f32, r: f32) {
+    buf.push(safe_sample(l))
+    buf.push(safe_sample(r))
+}
+
+// 0: メカニカルキー押下クリック音（乾いたタクタイル接点＋樹脂底打ちコツン）
+priv fn gen_key_click() -> Vec<f32> {
+    let frames: u32 = 4080 // 0.085s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1001)
+    let lp_n: f32 = 0.0
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        lp_n = lp_n + (n - lp_n) * 0.35
+        // 接点の鋭い「カチッ」(0..14ms)
+        let click_env: f32 = std.f32.exp(-t * 260.0)
+        let click: f32 = (std.f32.sin(tau * 3350.0 * t) * 0.45 + std.f32.sin(tau * 5420.0 * t) * 0.25 + (n - lp_n) * 0.55) * click_env
+        // キートップ底打ちの温かみある「コツン」(5ms遅延)
+        let td: f32 = std.f32.max(0.0, t - 0.005)
+        let thud_gate: f32 = if t >= 0.005 { 1.0 } else { 0.0 }
+        let f_thud: f32 = 225.0 - 95.0 * (1.0 - std.f32.exp(-td * 70.0))
+        let thud_env: f32 = std.f32.exp(-td * 62.0) * thud_gate
+        let thud: f32 = (std.f32.sin(tau * f_thud * td) * 0.65 + std.f32.sin(tau * 680.0 * td) * 0.18 + lp_n * 0.25) * thud_env
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 160.0)
+        let s: f32 = soft_clip((click * 0.52 + thud * 0.55) * fade) * 0.85
+        push_stereo(mut buf, s * 0.96, s * 1.04)
+    }
+    buf
+}
+
+// 1: Backspace・キー戻り音（軽やかなスプリング戻り）
+priv fn gen_backspace() -> Vec<f32> {
+    let frames: u32 = 3120 // 0.065s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1002)
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        let env: f32 = std.f32.exp(-t * 145.0)
+        let body: f32 = (std.f32.sin(tau * 1850.0 * t) * 0.45 + std.f32.sin(tau * 4150.0 * t) * 0.28 + n * 0.22) * env
+        let spring: f32 = std.f32.sin(tau * (620.0 + t * 1800.0) * t) * std.f32.exp(-t * 75.0) * 0.35
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 140.0)
+        let s: f32 = soft_clip((body + spring) * fade) * 0.72
+        push_stereo(mut buf, s * 1.03, s * 0.97)
+    }
+    buf
+}
+
+// 2: 正解リレー＆真鍮ベル和音チャイム
+priv fn gen_correct() -> Vec<f32> {
+    let frames: u32 = 13440 // 0.28s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1003)
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        // 電磁リレーの「カチン」(0..12ms)
+        let relay: f32 = (std.f32.sin(tau * 2900.0 * t) * 0.5 + n * 0.45) * std.f32.exp(-t * 280.0) * 0.40
+        // 澄んだ真鍮チャイム2音和音（C5=523.25Hz → 18ms後 G5=783.99Hz + E6微倍音）
+        let c1_env: f32 = std.f32.exp(-t * 12.5) * std.f32.min(1.0, t * 400.0)
+        let c1: f32 = (std.f32.sin(tau * 523.25 * t) * 0.55 + std.f32.sin(tau * 1046.5 * t) * 0.22 + std.f32.sin(tau * 1569.75 * t) * 0.10) * c1_env
+        let t2: f32 = std.f32.max(0.0, t - 0.022)
+        let g2: f32 = if t >= 0.022 { 1.0 } else { 0.0 }
+        let c2_env: f32 = std.f32.exp(-t2 * 11.0) * std.f32.min(1.0, t2 * 380.0) * g2
+        let c2: f32 = (std.f32.sin(tau * 783.99 * t2) * 0.52 + std.f32.sin(tau * 1567.98 * t2) * 0.20 + std.f32.sin(tau * 2160.0 * t2) * 0.09) * c2_env
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 480.0)
+        let l: f32 = soft_clip((relay + c1 * 0.58 + c2 * 0.44) * fade) * 0.78
+        let r: f32 = soft_clip((relay + c1 * 0.46 + c2 * 0.56) * fade) * 0.78
+        push_stereo(mut buf, l, r)
+    }
+    buf
+}
+
+// 3: 誤答ヴィンテージ計器ブザー
+priv fn gen_error() -> Vec<f32> {
+    let frames: u32 = 11520 // 0.24s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let tau: f32 = std.f32.TAU
+    let lp: f32 = 0.0
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let atk: f32 = std.f32.min(1.0, t * 250.0)
+        let rel: f32 = std.f32.exp(-t * 10.5)
+        // 155Hz + 219Hz（減5度の明快な警告ブザー、丸めた奇数倍音）
+        let w1: f32 = std.f32.sin(tau * 155.0 * t) + 0.34 * std.f32.sin(tau * 465.0 * t) + 0.16 * std.f32.sin(tau * 775.0 * t)
+        let w2: f32 = std.f32.sin(tau * 219.0 * t) + 0.28 * std.f32.sin(tau * 657.0 * t)
+        let raw: f32 = soft_clip((w1 * 0.62 + w2 * 0.42) * 1.25)
+        lp = lp + (raw - lp) * 0.22
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 480.0)
+        let s: f32 = lp * atk * rel * fade * 0.72
+        push_stereo(mut buf, s * 1.02, s * 0.98)
+    }
+    buf
+}
+
+// 4: レシートドット印字＆紙送りローラー音
+priv fn gen_receipt_print() -> Vec<f32> {
+    let frames: u32 = 14400 // 0.30s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1005)
+    let tau: f32 = std.f32.TAU
+    let lp: f32 = 0.0
+    let hp_prev: f32 = 0.0
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        lp = lp + (n - lp) * 0.28
+        let bp: f32 = lp - hp_prev
+        hp_prev = hp_prev + (lp - hp_prev) * 0.12
+
+        // 0..160ms: 7連ドット印字ヘッドの高速「ジジジジッ」
+        let dot_s: f32 = 0.0
+        if t < 0.165 {
+            let cyc: f32 = (t * 48.0) - std.f32.floor(t * 48.0)
+            let p_env: f32 = std.f32.exp(-cyc * 14.0)
+            dot_s = (std.f32.sin(tau * 2750.0 * t) * 0.42 + std.f32.sin(tau * 4320.0 * t) * 0.22 + bp * 0.75) * p_env
+        }
+        // 110..290ms: ステッピングローラー＆感熱紙せり出し「ウィーン・サッ」
+        let feed_s: f32 = 0.0
+        if t >= 0.10 {
+            let tf: f32 = t - 0.10
+            let f_env: f32 = std.f32.min(1.0, tf * 45.0) * std.f32.exp(-tf * 11.0)
+            let motor: f32 = std.f32.sin(tau * (290.0 + tf * 140.0) * tf) * 0.28 + std.f32.sin(tau * 580.0 * tf) * 0.14
+            let paper: f32 = bp * 0.95
+            feed_s = (motor + paper) * f_env
+        }
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 420.0)
+        // レシート機構は基板の左寄り（パン左）
+        let s: f32 = soft_clip((dot_s * 0.56 + feed_s * 0.52) * fade) * 0.74
+        push_stereo(mut buf, s * 1.12, s * 0.86)
+    }
+    buf
+}
+
+// 5: 金属トグルスイッチ切替音（鋭い「パチッ！」）
+priv fn gen_toggle() -> Vec<f32> {
+    let frames: u32 = 3840 // 0.08s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1006)
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        let snap1: f32 = (std.f32.sin(tau * 4650.0 * t) * 0.5 + std.f32.sin(tau * 7100.0 * t) * 0.3 + n * 0.5) * std.f32.exp(-t * 320.0)
+        let t2: f32 = std.f32.max(0.0, t - 0.011)
+        let g2: f32 = if t >= 0.011 { 1.0 } else { 0.0 }
+        let snap2: f32 = (std.f32.sin(tau * 340.0 * t2) * 0.65 + std.f32.sin(tau * 1850.0 * t2) * 0.45 + n * 0.3) * std.f32.exp(-t2 * 130.0) * g2
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 160.0)
+        let s: f32 = soft_clip((snap1 * 0.65 + snap2 * 0.58) * fade) * 0.82
+        push_stereo(mut buf, s * 0.94, s * 1.06)
+    }
+    buf
+}
+
+// 6: タクトスイッチ＆リセット機械音
+priv fn gen_tact_reset() -> Vec<f32> {
+    let frames: u32 = 8640 // 0.18s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1007)
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        let btn: f32 = (std.f32.sin(tau * 2400.0 * t) * 0.4 + std.f32.sin(tau * 185.0 * t) * 0.6 + n * 0.35) * std.f32.exp(-t * 140.0)
+        // リセット時の歯車ラチェット復帰（30ms後）
+        let t2: f32 = std.f32.max(0.0, t - 0.030)
+        let g2: f32 = if t >= 0.030 { 1.0 } else { 0.0 }
+        let ratch: f32 = (std.f32.sin(tau * (520.0 + t2 * 1200.0) * t2) * 0.35 + std.f32.sin(tau * 1420.0 * t2) * 0.25) * std.f32.exp(-t2 * 28.0) * g2
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 320.0)
+        let s: f32 = soft_clip((btn * 0.65 + ratch * 0.48) * fade) * 0.78
+        push_stereo(mut buf, s, s)
+    }
+    buf
+}
+
+// 7: ロータリーダイヤル・デテントクリック音
+priv fn gen_dial_click() -> Vec<f32> {
+    let frames: u32 = 2400 // 0.05s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1008)
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        let env: f32 = std.f32.exp(-t * 210.0)
+        let s: f32 = soft_clip((std.f32.sin(tau * 2650.0 * t) * 0.42 + std.f32.sin(tau * 920.0 * t) * 0.48 + n * 0.28) * env) * 0.62
+        // ダイヤルは基板右側
+        push_stereo(mut buf, s * 0.88, s * 1.12)
+    }
+    buf
+}
+
+// 8: 20問完了アンティーク真鍮ベル祝福音（「チーーーーン♪」）
+priv fn gen_finish_bell() -> Vec<f32> {
+    let frames: u32 = 52800 // 1.10s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1009)
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        // 金属ハンマー打撃トランジェント
+        let hit: f32 = (std.f32.sin(tau * 5200.0 * t) * 0.5 + n * 0.5) * std.f32.exp(-t * 240.0) * 0.35
+        // 真鍮レジスターベルの部分音群（A5=880Hz基準＋澄んだ長三和音＋非調和金属倍音）
+        let atk: f32 = std.f32.min(1.0, t * 500.0)
+        let p1: f32 = std.f32.sin(tau * 880.0 * t) * std.f32.exp(-t * 3.1) * 0.44
+        let p2: f32 = std.f32.sin(tau * 1318.5 * t) * std.f32.exp(-t * 3.8) * 0.30
+        let p3: f32 = std.f32.sin(tau * 1760.0 * t) * std.f32.exp(-t * 4.5) * 0.24
+        let p4: f32 = std.f32.sin(tau * 2425.0 * t) * std.f32.exp(-t * 6.5) * 0.16
+        let p5: f32 = std.f32.sin(tau * 3520.0 * t) * std.f32.exp(-t * 9.5) * 0.10
+        // 2段目の煌めきアルペジオ打音（95ms後 C#6=1108.73Hz + A6=1760Hz）
+        let t2: f32 = std.f32.max(0.0, t - 0.095)
+        let g2: f32 = if t >= 0.095 { 1.0 } else { 0.0 }
+        let atk2: f32 = std.f32.min(1.0, t2 * 450.0) * g2
+        let b2: f32 = (std.f32.sin(tau * 1108.73 * t2) * 0.32 + std.f32.sin(tau * 2217.46 * t2) * 0.16) * std.f32.exp(-t2 * 3.6) * atk2
+
+        let trem_l: f32 = 1.0 + 0.08 * std.f32.sin(tau * 4.2 * t)
+        let trem_r: f32 = 1.0 - 0.08 * std.f32.sin(tau * 4.2 * t)
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 1600.0)
+        let base: f32 = (hit + (p1 + p2 + p3 + p4 + p5) * atk + b2) * fade
+        push_stereo(mut buf, soft_clip(base * trem_l) * 0.80, soft_clip(base * trem_r) * 0.80)
+    }
+    buf
+}
+
+// 9: 環境ギア駆動ハム・シームレスループ（2.0s・整数周期で繋ぎ目クリックゼロ！）
+priv fn gen_gear_loop() -> Vec<f32> {
+    let frames: u32 = 96000 // 2.00s (基本周期 T=2.0s, f0=0.5Hz)
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let phase: f32 = i.to_f32() / frames.to_f32() // [0, 1)
+        // すべて整数サイクル波なので末尾→先頭が数学的に完全連続！
+        let hum: f32 =
+            std.f32.sin(tau * 110.0 * phase) * 0.24 + // 55Hz
+            std.f32.sin(tau * 220.0 * phase) * 0.14 + // 110Hz
+            std.f32.sin(tau * 330.0 * phase) * 0.08   // 165Hz
+        // 歯車噛み合い周期変調（毎秒 6歯＝2秒で12周期）
+        let tooth_env: f32 = 0.5 + 0.5 * std.f32.sin(tau * 12.0 * phase)
+        let mesh_hi: f32 = (std.f32.sin(tau * 760.0 * phase) * 0.07 + std.f32.sin(tau * 1380.0 * phase) * 0.04) * tooth_env
+        // 緩やかな回転うねり（2秒1周期）
+        let wobble_l: f32 = 0.88 + 0.12 * std.f32.sin(tau * 1.0 * phase)
+        let wobble_r: f32 = 0.88 + 0.12 * std.f32.cos(tau * 1.0 * phase)
+        let s: f32 = (hum + mesh_hi) * 0.55
+        push_stereo(mut buf, s * wobble_l, s * wobble_r)
+    }
+    buf
+}
+
+// 10: 脱進機チクタク単発音（精密時計エスケープメント）
+priv fn gen_escapement_tick() -> Vec<f32> {
+    let frames: u32 = 2640 // 0.055s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1011)
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        let env: f32 = std.f32.exp(-t * 250.0)
+        let tick: f32 = (std.f32.sin(tau * 4150.0 * t) * 0.45 + std.f32.sin(tau * 1680.0 * t) * 0.35 + n * 0.30) * env
+        let ring: f32 = std.f32.sin(tau * 2950.0 * t) * std.f32.exp(-t * 95.0) * 0.16
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 120.0)
+        let s: f32 = soft_clip((tick + ring) * fade) * 0.56
+        push_stereo(mut buf, s * 0.96, s * 1.04)
+    }
+    buf
+}
+
+// 11: 木机・電子工房ショートリバーブ IR（0.32s ステレオ減衰）
+priv fn gen_reverb_ir() -> Vec<f32> {
+    let frames: u32 = 15360 // 0.32s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng_l = app18.math.rng_new(2021)
+    let rng_r = app18.math.rng_new(2029)
+    let lp_l: f32 = 0.0
+    let lp_r: f32 = 0.0
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let nl: f32 = rng_bipolar(mut rng_l)
+        let nr: f32 = rng_bipolar(mut rng_r)
+        // 時間経過とともに高域が自然に吸収される木製工房特性
+        let cut: f32 = std.f32.clamp(0.45 - t * 0.9, 0.08, 0.45)
+        lp_l = lp_l + (nl - lp_l) * cut
+        lp_r = lp_r + (nr - lp_r) * cut
+        let env: f32 = std.f32.exp(-t * 12.0) * std.f32.min(1.0, t * 220.0)
+        // 机面・奥壁の初期反射（7ms, 15ms, 26ms）
+        let er_l: f32 = if i == 336 { 0.42 } else if i == 720 { 0.28 } else if i == 1248 { 0.18 } else { 0.0 }
+        let er_r: f32 = if i == 360 { 0.40 } else if i == 768 { 0.26 } else if i == 1296 { 0.18 } else { 0.0 }
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 640.0)
+        let l: f32 = (lp_l * env * 0.42 + er_l) * fade
+        let r: f32 = (lp_r * env * 0.42 + er_r) * fade
+        push_stereo(mut buf, l, r)
+    }
+    buf
+}
+
+// 純粋関数：ID に応じた 48kHz ステレオ Float32 PCM 波形を生成
+pub fn synth_sound(id: u32) -> Vec<f32> {
+    if id == SND_KEY { return gen_key_click() }
+    if id == SND_BACKSPACE { return gen_backspace() }
+    if id == SND_CORRECT { return gen_correct() }
+    if id == SND_ERROR { return gen_error() }
+    if id == SND_PRINT { return gen_receipt_print() }
+    if id == SND_TOGGLE { return gen_toggle() }
+    if id == SND_TACT { return gen_tact_reset() }
+    if id == SND_DIAL { return gen_dial_click() }
+    if id == SND_FINISH { return gen_finish_bell() }
+    if id == SND_GEAR_LOOP { return gen_gear_loop() }
+    if id == SND_TICK { return gen_escapement_tick() }
+    if id == SND_REVERB_IR { return gen_reverb_ir() }
+    Vec.new<f32>()
+}
+
+// AudioHost 経由で PCM をホストへ送信（Web Worker / メインスレッド両対応）
+pub fn emit_sound(id: u32) needs { app18.host.AudioHost } {
+    if id >= SOUND_COUNT { return }
+    let pcm = synth_sound(id)
+    app18.host.AudioHost.pcm(id, pcm)
+}

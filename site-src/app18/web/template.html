@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>九九計算機（試作）</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1a120b; color: #f5e6d3;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #gl {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    cursor: default;
+  }
+  .corner-bar {
+    position: fixed; right: 12px; bottom: 12px; z-index: 20;
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end;
+    max-width: calc(100vw - 24px);
+  }
+  .pill {
+    appearance: none; border: 1px solid rgba(255, 198, 128, .20);
+    background: rgba(18, 12, 8, .58); color: #edd4b4;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    padding: 5px 10px; border-radius: 6px; font-size: 11px; font-family: inherit;
+    cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  .pill:hover { background: rgba(48, 32, 18, .86); border-color: rgba(255, 160, 72, .65); }
+  .pill[aria-pressed="true"] { border-color: #ff8c32; color: #ffd7a8; }
+  .best-chip {
+    border: 1px solid rgba(255, 168, 76, .34);
+    background: rgba(24, 14, 7, .64); color: #ffc88a;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    padding: 5px 9px; border-radius: 6px; font-size: 11px; font-family: inherit;
+    display: none; white-space: nowrap;
+  }
+  .best-chip.visible { display: inline-block; }
+  .best-chip.flash { border-color: #ff9c3b; color: #fff1d6; background: rgba(74, 34, 8, .82); }
+  #diag {
+    position: fixed; left: 12px; bottom: 12px; z-index: 20;
+    background: rgba(16, 11, 8, .84); border: 1px solid rgba(255, 198, 128, .25);
+    border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.5;
+    color: #e8d5bc; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    min-width: 240px; display: none;
+  }
+  #diag.open { display: block; }
+  #diag-text { white-space: pre; }
+  .diag-actions { margin-top: 6px; display: flex; gap: 6px; }
+  #err-box {
+    position: fixed; inset: 16px; z-index: 100; display: none;
+    background: rgba(30, 8, 8, .94); border: 1px solid #f87171; border-radius: 10px;
+    padding: 16px; color: #fecaca; font-size: 12px; white-space: pre-wrap; overflow: auto;
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="diag" aria-live="off">
+  <div id="diag-text"></div>
+  <div class="diag-actions">
+    <button id="btn-test-tone" class="pill" type="button">テスト音</button>
+  </div>
+</div>
+<div class="corner-bar">
+  <span id="best-chip" class="best-chip" aria-live="polite"></span>
+  <button id="btn-reset" class="pill" type="button">リセット</button>
+  <button id="btn-view" class="pill" type="button" aria-pressed="false">視点切替</button>
+  <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
+  <button id="btn-diag" class="pill" type="button" aria-pressed="false">HUD</button>
+</div>
+<div id="err-box"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Blood WASM バイナリ（ビルドスクリプトが置換）
+  const WASM_B64 = "__WASM_BASE64__";
+  const SAMPLE_RATE = 48000;
+  const BEST_KEY_PREFIX = 'gakusyu-app18-best-';
+
+  const canvas = document.getElementById('gl');
+  const diagEl = document.getElementById('diag');
+  const diagText = document.getElementById('diag-text');
+  const errBox = document.getElementById('err-box');
+  const bestChip = document.getElementById('best-chip');
+  const btnReset = document.getElementById('btn-reset');
+  const btnView = document.getElementById('btn-view');
+  const btnMute = document.getElementById('btn-mute');
+  const btnDiag = document.getElementById('btn-diag');
+  const btnTestTone = document.getElementById('btn-test-tone');
+
+  const errors = [];
+  function recordError(msg) {
+    console.error('[app18]', msg);
+    errors.push(String(msg));
+    errBox.style.display = 'block';
+    errBox.textContent = errors.join('\n\n');
+  }
+
+  function decodeBase64(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function formatDs(ds) {
+    const v = Math.max(0, ds | 0);
+    return `${Math.floor(v / 10)}.${v % 10}s`;
+  }
+
+  function loadBestDs(mode) {
+    try {
+      const raw = localStorage.getItem(BEST_KEY_PREFIX + (mode % 3));
+      const v = raw ? parseInt(raw, 10) : 0;
+      return Number.isFinite(v) && v > 0 && v < 10000 ? v : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function saveBestDs(mode, ds) {
+    try {
+      localStorage.setItem(BEST_KEY_PREFIX + (mode % 3), String(ds | 0));
+    } catch (_) {}
+  }
+
+  let currentRangeMode = 0;
+  let flashTimer = 0;
+  function updateBestChip(mode, bestDs, highlight) {
+    currentRangeMode = mode % 3;
+    if (bestDs > 0) {
+      bestChip.textContent = `BEST ${formatDs(bestDs)}`;
+      bestChip.classList.add('visible');
+      if (highlight) {
+        bestChip.classList.add('flash');
+        if (flashTimer) clearTimeout(flashTimer);
+        flashTimer = setTimeout(() => bestChip.classList.remove('flash'), 2200);
+      }
+    } else {
+      bestChip.textContent = '';
+      bestChip.classList.remove('visible', 'flash');
+    }
+  }
+
+  // WebGL2 初期化
+  const gl = canvas.getContext('webgl2', {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: false,
+  });
+  if (!gl) {
+    recordError('WebGL2 が利用できません。対応ブラウザで開いてください。');
+    return;
+  }
+
+  const extColorFloat = gl.getExtension('EXT_color_buffer_float');
+  const extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
+  const extAniso = gl.getExtension('EXT_texture_filter_anisotropic')
+    || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+  const maxAniso = extAniso ? Math.min(8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+  const maxSamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+  const floatLinear = !!gl.getExtension('OES_texture_float_linear');
+  const halfLinear = !!gl.getExtension('OES_texture_half_float_linear');
+
+  // リソーステーブル
+  const programs = [null];
+  const uniformLocs = [null];
+  const meshes = [null];
+  const textures = [null];
+  const targets = [null]; // { fbo, colorTex, depthTex, colorRb, depthRb, w, h, kind }
+  const emptyVao = gl.createVertexArray();
+  let currentProg = 0;
+  let drawCalls = 0;
+  let wasmMemory = null;
+  let wasmExports = null;
+  let appHandle = 0;
+  const td = new TextDecoder('utf-8');
+
+  function memU8() { return new Uint8Array(wasmMemory.buffer); }
+  function memU32() { return new Uint32Array(wasmMemory.buffer); }
+  function memF32() { return new Float32Array(wasmMemory.buffer); }
+  function readStr(ptr, len) {
+    const p = ptr >>> 0;
+    const n = len >>> 0;
+    return td.decode(memU8().subarray(p, p + n));
+  }
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh) || 'unknown shader error';
+      gl.deleteShader(sh);
+      recordError((type === gl.VERTEX_SHADER ? 'VS' : 'FS') + ' compile error:\n' + log + '\n---\n' + src.slice(0, 600));
+      return null;
+    }
+    return sh;
+  }
+
+  function lookupTex(id) {
+    const k = id >>> 0;
+    if (k >= 20000) {
+      const t = targets[k - 20000];
+      return t ? t.depthTex : null;
+    }
+    if (k >= 10000) {
+      const t = targets[k - 10000];
+      return t ? t.colorTex : null;
+    }
+    return textures[k] || null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Web Audio ＋ オフスレッド Blood PCM 音声合成 ＆ クロスブラウザ防衛
+  // -------------------------------------------------------------------------
+  const audioState = {
+    ac: null,
+    master: null,
+    sfxBus: null,
+    convolver: null,
+    wetGain: null,
+    comp: null,
+    analyser: null,
+    analyserBuf: new Float32Array(256),
+    gearNode: null,
+    gearGain: null,
+    gearTarget: 0.03,
+    muted: false,
+    peak: 0,
+    ready: 0,
+    total: 12,
+    lastSfx: -1,
+    rawPcm: [],
+    buffers: [],
+    safariUnlocked: false,
+    lastCheckTime: -1,
+    lastCheckPerf: 0,
+    stuckCount: 0,
+  };
+
+  // Safari 無音バグ回避用の極小無音 WAV（44バイト＋2サンプル）
+  const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  function wakeSafariAudio() {
+    if (audioState.safariUnlocked) return;
+    audioState.safariUnlocked = true;
+    try {
+      const a = new Audio(SILENT_WAV_URI);
+      a.volume = 0.001;
+      a.playsInline = true;
+      const p = a.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (_) {}
+  }
+
+  function pcmToAudioBuffer(ac, f32) {
+    const frames = Math.max(1, (f32.length >> 1));
+    const ab = ac.createBuffer(2, frames, SAMPLE_RATE);
+    const chL = ab.getChannelData(0);
+    const chR = ab.getChannelData(1);
+    for (let i = 0; i < frames; i++) {
+      chL[i] = f32[i * 2];
+      chR[i] = f32[i * 2 + 1];
+    }
+    return ab;
+  }
+
+  function bindReverbIfReady() {
+    if (!audioState.ac || !audioState.convolver) return;
+    if (audioState.buffers[11] && audioState.convolver.buffer !== audioState.buffers[11]) {
+      try {
+        audioState.convolver.buffer = audioState.buffers[11];
+      } catch (_) {}
+    }
+  }
+
+  function startGearLoopIfReady() {
+    const ac = audioState.ac;
+    if (!ac || audioState.gearNode || !audioState.buffers[9] || !audioState.gearGain) return;
+    try {
+      const src = ac.createBufferSource();
+      src.buffer = audioState.buffers[9];
+      src.loop = true;
+      src.connect(audioState.gearGain);
+      src.start();
+      audioState.gearNode = src;
+    } catch (_) {}
+  }
+
+  function syncBuffersToContext() {
+    const ac = audioState.ac;
+    if (!ac) return;
+    for (let i = 0; i < audioState.total; i++) {
+      if (audioState.rawPcm[i] && !audioState.buffers[i]) {
+        audioState.buffers[i] = pcmToAudioBuffer(ac, audioState.rawPcm[i]);
+      }
+    }
+    bindReverbIfReady();
+    startGearLoopIfReady();
+  }
+
+  function buildAudioGraph(forceRebuild) {
+    if (forceRebuild && audioState.ac) {
+      try { audioState.gearNode?.stop(); } catch (_) {}
+      try { audioState.ac.close(); } catch (_) {}
+      audioState.ac = null;
+      audioState.gearNode = null;
+      audioState.buffers = [];
+    }
+    if (!audioState.ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      const ac = new AC({ sampleRate: SAMPLE_RATE });
+      const master = ac.createGain();
+      master.gain.value = audioState.muted ? 0.0 : 0.92;
+
+      const sfxBus = ac.createGain();
+      sfxBus.gain.value = 1.0;
+
+      const dryGain = ac.createGain();
+      dryGain.gain.value = 1.0;
+
+      const convolver = ac.createConvolver();
+      const wetGain = ac.createGain();
+      wetGain.gain.value = 0.18;
+
+      const gearGain = ac.createGain();
+      gearGain.gain.value = audioState.gearTarget;
+
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -10;
+      comp.knee.value = 12;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.12;
+
+      const analyser = ac.createAnalyser();
+      analyser.fftSize = 256;
+
+      sfxBus.connect(dryGain);
+      dryGain.connect(master);
+      sfxBus.connect(convolver);
+      convolver.connect(wetGain);
+      wetGain.connect(master);
+      gearGain.connect(master);
+
+      master.connect(comp);
+      comp.connect(analyser);
+      analyser.connect(ac.destination);
+
+      audioState.ac = ac;
+      audioState.master = master;
+      audioState.sfxBus = sfxBus;
+      audioState.convolver = convolver;
+      audioState.wetGain = wetGain;
+      audioState.gearGain = gearGain;
+      audioState.comp = comp;
+      audioState.analyser = analyser;
+      audioState.lastCheckTime = ac.currentTime;
+      audioState.lastCheckPerf = performance.now();
+      audioState.stuckCount = 0;
+    }
+    syncBuffersToContext();
+    return audioState.ac;
+  }
+
+  function ensureAudio() {
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (_) {}
+    wakeSafariAudio();
+    const ac = buildAudioGraph(false);
+    if (!ac) return;
+    if (ac.state === 'suspended') {
+      ac.resume().catch(() => {});
+    }
+    if (audioState.master) {
+      audioState.master.gain.setTargetAtTime(audioState.muted ? 0.0 : 0.92, ac.currentTime, 0.015);
+    }
+  }
+
+  function playSfx(id, gain, pan, pitch) {
+    audioState.lastSfx = id >>> 0;
+    if (audioState.muted) return;
+    const ac = audioState.ac;
+    if (!ac || ac.state !== 'running') return;
+    const buf = audioState.buffers[id >>> 0];
+    if (!buf) return;
+    try {
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = Math.max(0.5, Math.min(2.0, pitch || 1.0));
+      const g = ac.createGain();
+      g.gain.value = Math.max(0.0, Math.min(1.5, gain || 0.8));
+      src.connect(g);
+      if (typeof ac.createStereoPanner === 'function') {
+        const p = ac.createStereoPanner();
+        p.pan.value = Math.max(-1.0, Math.min(1.0, pan || 0.0));
+        g.connect(p);
+        p.connect(audioState.sfxBus);
+      } else {
+        g.connect(audioState.sfxBus);
+      }
+      src.start();
+    } catch (_) {}
+  }
+
+  // 診断HUD用の迂回テスト音（Web Audio 出力経路を単体検証）
+  function playTestTone() {
+    ensureAudio();
+    const ac = audioState.ac;
+    if (!ac) return;
+    const go = () => {
+      if (audioState.buffers[8]) {
+        playSfx(8, 0.75, 0.0, 1.0);
+        return;
+      }
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 660;
+      g.gain.setValueAtTime(0.001, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.18, ac.currentTime + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.25);
+      osc.connect(g);
+      g.connect(audioState.master);
+      osc.start();
+      osc.stop(ac.currentTime + 0.26);
+    };
+    if (ac.state === 'suspended') ac.resume().then(go).catch(() => {});
+    else go();
+  }
+
+  function storePcm(id, f32) {
+    const idx = id >>> 0;
+    if (idx >= audioState.total || audioState.rawPcm[idx]) return;
+    audioState.rawPcm[idx] = f32;
+    audioState.ready++;
+    if (audioState.ac) {
+      audioState.buffers[idx] = pcmToAudioBuffer(audioState.ac, f32);
+      if (idx === 11) bindReverbIfReady();
+      if (idx === 9) startGearLoopIfReady();
+    }
+  }
+
+  function startMainThreadPcmFallback() {
+    let nextId = 0;
+    function step() {
+      while (nextId < audioState.total && audioState.rawPcm[nextId]) nextId++;
+      if (nextId >= audioState.total) return;
+      if (wasmExports && typeof wasmExports.app_sound === 'function') {
+        try { wasmExports.app_sound(nextId); } catch (_) {}
+      }
+      nextId++;
+      if (nextId < audioState.total) setTimeout(step, 10);
+    }
+    setTimeout(step, 12);
+  }
+
+  function startWorkerAudioSynth(wasmBytes) {
+    if (typeof Worker !== 'function' || typeof Blob !== 'function') {
+      startMainThreadPcmFallback();
+      return;
+    }
+    const workerSrc = `
+      self.onmessage = async (e) => {
+        try {
+          const bytes = e.data.bytes;
+          let mem = null;
+          const noop = () => 0;
+          const env = {
+            gl_program: noop, gl_use: noop, gl_floats: noop, gl_bind: noop,
+            gl_mesh: noop, gl_draw: noop, gl_image: noop, gl_table: noop,
+            gl_target: noop, gl_free: noop, gl_into: noop, gl_resolve: noop,
+            gl_state: noop, gl_full: noop,
+            host_sfx: noop, host_layer: noop, host_status: noop,
+            host_pcm(id, ptr, len) {
+              const off = (ptr >>> 0) >> 2;
+              const n = len >>> 0;
+              const copy = new Float32Array(new Float32Array(mem.buffer, off * 4, n));
+              self.postMessage({ type: 'pcm', id: id >>> 0, buf: copy.buffer }, [copy.buffer]);
+            },
+          };
+          const { instance } = await WebAssembly.instantiate(bytes, { env });
+          const ex = instance.exports;
+          mem = ex.memory;
+          if (typeof ex.__wasm_call_ctors === 'function') ex.__wasm_call_ctors();
+          const total = typeof ex.app_sound_count === 'function' ? (ex.app_sound_count() >>> 0) : 12;
+          self.postMessage({ type: 'meta', total });
+          for (let i = 0; i < total; i++) {
+            if (typeof ex.app_sound === 'function') ex.app_sound(i);
+          }
+          self.postMessage({ type: 'done' });
+        } catch (err) {
+          self.postMessage({ type: 'err', msg: String(err) });
+        }
+      };
+    `;
+    let worker = null;
+    let url = '';
+    let settled = false;
+    const fallbackTimer = setTimeout(() => {
+      if (!settled && audioState.ready < audioState.total) {
+        settled = true;
+        try { worker?.terminate(); } catch (_) {}
+        if (url) URL.revokeObjectURL(url);
+        startMainThreadPcmFallback();
+      }
+    }, 4500);
+    try {
+      const blob = new Blob([workerSrc], { type: 'application/javascript' });
+      url = URL.createObjectURL(blob);
+      worker = new Worker(url);
+      worker.onmessage = (ev) => {
+        const d = ev.data || {};
+        if (d.type === 'meta' && d.total > 0) {
+          audioState.total = d.total | 0;
+        } else if (d.type === 'pcm' && d.buf) {
+          storePcm(d.id, new Float32Array(d.buf));
+        } else if (d.type === 'done') {
+          settled = true;
+          clearTimeout(fallbackTimer);
+          worker.terminate();
+          URL.revokeObjectURL(url);
+        } else if (d.type === 'err') {
+          if (!settled) {
+            settled = true;
+            clearTimeout(fallbackTimer);
+            worker.terminate();
+            URL.revokeObjectURL(url);
+            startMainThreadPcmFallback();
+          }
+        }
+      };
+      worker.onerror = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(fallbackTimer);
+          try { worker.terminate(); } catch (_) {}
+          if (url) URL.revokeObjectURL(url);
+          startMainThreadPcmFallback();
+        }
+      };
+      const copy = wasmBytes.slice(0);
+      worker.postMessage({ bytes: copy }, [copy.buffer]);
+    } catch (_) {
+      clearTimeout(fallbackTimer);
+      if (url) URL.revokeObjectURL(url);
+      startMainThreadPcmFallback();
+    }
+  }
+
+  function pollAudioTelemetry(nowPerf) {
+    const ac = audioState.ac;
+    if (!ac) return;
+    if (audioState.analyser && ac.state === 'running') {
+      audioState.analyser.getFloatTimeDomainData(audioState.analyserBuf);
+      let pk = 0;
+      for (let i = 0; i < audioState.analyserBuf.length; i++) {
+        const a = Math.abs(audioState.analyserBuf[i]);
+        if (a > pk) pk = a;
+      }
+      audioState.peak = Math.max(pk, audioState.peak * 0.88);
+    }
+    // running なのに currentTime が進まないブラウザスタックを検知して再生成
+    if (ac.state === 'running' && nowPerf - audioState.lastCheckPerf > 1500) {
+      if (ac.currentTime <= audioState.lastCheckTime + 0.001) {
+        audioState.stuckCount++;
+        if (audioState.stuckCount >= 2 && interacted) {
+          buildAudioGraph(true);
+          audioState.ac?.resume().catch(() => {});
+        }
+      } else {
+        audioState.stuckCount = 0;
+      }
+      audioState.lastCheckTime = ac.currentTime;
+      audioState.lastCheckPerf = nowPerf;
+    }
+  }
+
+  // WASM へ渡す環境インポート（18関数）
+  const envImports = {
+    gl_program(vsPtr, vsLen, fsPtr, fsLen) {
+      const vsSrc = readStr(vsPtr, vsLen);
+      const fsSrc = readStr(fsPtr, fsLen);
+      const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+      const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+      if (!vs || !fs) return 0;
+      const p = gl.createProgram();
+      gl.attachShader(p, vs);
+      gl.attachShader(p, fs);
+      gl.linkProgram(p);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        const log = gl.getProgramInfoLog(p) || 'link error';
+        gl.deleteProgram(p);
+        recordError('Program link error:\n' + log);
+        return 0;
+      }
+      const id = programs.length;
+      programs.push(p);
+      const uMap = new Map();
+      const numU = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
+      for (let i = 0; i < numU; i++) {
+        const info = gl.getActiveUniform(p, i);
+        if (!info) continue;
+        const uname = info.name.replace(/\[0\]$/, '');
+        const loc = gl.getUniformLocation(p, uname);
+        const isInt = info.type === gl.SAMPLER_2D || info.type === gl.INT || info.type === gl.BOOL
+          || info.type === gl.SAMPLER_2D_SHADOW || info.type === gl.INT_SAMPLER_2D || info.type === gl.UNSIGNED_INT_SAMPLER_2D;
+        uMap.set(uname, { loc, isInt });
+      }
+      uniformLocs.push(uMap);
+      return id;
+    },
+    gl_use(prog) {
+      const p = programs[prog >>> 0];
+      if (!p) return;
+      currentProg = prog >>> 0;
+      gl.useProgram(p);
+    },
+    gl_floats(prog, namePtr, nameLen, dataPtr, dataLen) {
+      const pid = prog >>> 0;
+      const p = programs[pid];
+      if (!p) return;
+      const name = readStr(namePtr, nameLen);
+      const cache = uniformLocs[pid];
+      let entry = cache.get(name);
+      if (entry === undefined) {
+        const loc = gl.getUniformLocation(p, name);
+        entry = { loc, isInt: false };
+        cache.set(name, entry);
+      }
+      if (!entry.loc) return;
+      const n = dataLen >>> 0;
+      const off = (dataPtr >>> 0) >> 2;
+      const arr = memF32().subarray(off, off + n);
+      if (entry.isInt) {
+        gl.uniform1i(entry.loc, arr[0] | 0);
+        return;
+      }
+      if (n === 1) gl.uniform1f(entry.loc, arr[0]);
+      else if (n === 2) gl.uniform2fv(entry.loc, arr);
+      else if (n === 3) gl.uniform3fv(entry.loc, arr);
+      else if (n === 4) gl.uniform4fv(entry.loc, arr);
+      else if (n === 9) gl.uniformMatrix3fv(entry.loc, false, arr);
+      else if (n === 16) gl.uniformMatrix4fv(entry.loc, false, arr);
+      else if ((n & 3) === 0) gl.uniform4fv(entry.loc, arr);
+      else gl.uniform1fv(entry.loc, arr);
+    },
+    gl_bind(unit, texId) {
+      gl.activeTexture(gl.TEXTURE0 + (unit >>> 0));
+      gl.bindTexture(gl.TEXTURE_2D, lookupTex(texId));
+    },
+    gl_mesh(vertsPtr, vertsLen, idxPtr, idxLen) {
+      const vOff = (vertsPtr >>> 0) >> 2;
+      const vCount = vertsLen >>> 0;
+      const iOff = (idxPtr >>> 0) >> 2;
+      const iCount = idxLen >>> 0;
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, memF32().subarray(vOff, vOff + vCount), gl.STATIC_DRAW);
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, memU32().subarray(iOff, iOff + iCount), gl.STATIC_DRAW);
+      const stride = 14 * 4;
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 24);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, stride, 32);
+      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, stride, 44);
+      gl.bindVertexArray(null);
+      const id = meshes.length;
+      meshes.push({ vao, vbo, ibo, count: iCount });
+      return id;
+    },
+    gl_draw(meshId, instCount) {
+      const m = meshes[meshId >>> 0];
+      if (!m) return;
+      gl.bindVertexArray(m.vao);
+      const ic = instCount >>> 0;
+      if (ic > 1) gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0, ic);
+      else gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+      drawCalls++;
+    },
+    gl_image(texId, w, h, fmt, pxPtr, pxLen) {
+      const tw = w >>> 0, th = h >>> 0;
+      const pOff = pxPtr >>> 0, pLen = pxLen >>> 0;
+      const bytes = memU8().subarray(pOff, pOff + pLen);
+      let id = texId >>> 0;
+      let tex = id > 0 ? textures[id] : null;
+      const isNew = !tex;
+      if (isNew) {
+        tex = gl.createTexture();
+        id = textures.length;
+        textures.push(tex);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      if (isNew) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+      }
+      const mode = fmt >>> 0;
+      if (mode === 2) {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      } else {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        const wrap = mode === 0 ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+        if (extAniso && maxAniso > 1) {
+          gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+        }
+      }
+      return id;
+    },
+    gl_table(texId, w, h, dataPtr, dataLen) {
+      const tw = w >>> 0, th = h >>> 0;
+      const dOff = (dataPtr >>> 0) >> 2, dLen = dataLen >>> 0;
+      const floats = memF32().subarray(dOff, dOff + dLen);
+      let id = texId >>> 0;
+      let tex = id > 0 ? textures[id] : null;
+      const isNew = !tex;
+      if (isNew) {
+        tex = gl.createTexture();
+        id = textures.length;
+        textures.push(tex);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      if (isNew) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, tw, th, 0, gl.RGBA, gl.FLOAT, floats);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, tw, th, gl.RGBA, gl.FLOAT, floats);
+      }
+      return id;
+    },
+    gl_target(w, h, kind) {
+      const tw = Math.max(1, w >>> 0), th = Math.max(1, h >>> 0);
+      const k = kind >>> 0;
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      let colorTex = null, depthTex = null, colorRb = null, depthRb = null;
+      const hdrFmt = (extColorFloat || extColorHalf) ? gl.RGBA16F : gl.RGBA8;
+      const hdrType = (extColorFloat || extColorHalf) ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+      const filter = (hdrFmt === gl.RGBA16F && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
+
+      if (k === 0) {
+        depthTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, depthTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, tw, th, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+        gl.drawBuffers([gl.NONE]);
+        gl.readBuffer(gl.NONE);
+      } else if (k === 1 && maxSamples >= 2) {
+        colorRb = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, colorRb);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, maxSamples, hdrFmt, tw, th);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colorRb);
+        depthRb = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, maxSamples, gl.DEPTH_COMPONENT24, tw, th);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
+      } else if (k === 1 || k === 2) {
+        colorTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, colorTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, hdrFmt, tw, th, 0, gl.RGBA, hdrType, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
+        depthTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, depthTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, tw, th, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+      } else {
+        colorTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, colorTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, hdrFmt, tw, th, 0, gl.RGBA, hdrType, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
+      }
+
+      const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      if (st !== gl.FRAMEBUFFER_COMPLETE) {
+        recordError('Framebuffer incomplete (kind=' + k + ', status=0x' + st.toString(16) + ')');
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const id = targets.length;
+      targets.push({ fbo, colorTex, depthTex, colorRb, depthRb, w: tw, h: th, kind: k });
+      return id;
+    },
+    gl_free(kind, id) {
+      const k = kind >>> 0, i = id >>> 0;
+      if (k === 0 && targets[i]) {
+        const t = targets[i];
+        if (t.fbo) gl.deleteFramebuffer(t.fbo);
+        if (t.colorTex) gl.deleteTexture(t.colorTex);
+        if (t.depthTex) gl.deleteTexture(t.depthTex);
+        if (t.colorRb) gl.deleteRenderbuffer(t.colorRb);
+        if (t.depthRb) gl.deleteRenderbuffer(t.depthRb);
+        targets[i] = null;
+      } else if (k === 1 && textures[i]) {
+        gl.deleteTexture(textures[i]);
+        textures[i] = null;
+      } else if (k === 2 && meshes[i]) {
+        const m = meshes[i];
+        gl.deleteVertexArray(m.vao);
+        gl.deleteBuffer(m.vbo);
+        gl.deleteBuffer(m.ibo);
+        meshes[i] = null;
+      }
+    },
+    gl_into(targetId, w, h, clearFlags) {
+      const tid = targetId >>> 0;
+      const t = tid === 0 ? null : targets[tid];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null);
+      gl.viewport(0, 0, w >>> 0, h >>> 0);
+      let mask = 0;
+      if (clearFlags & 1) {
+        gl.clearColor(0.06, 0.04, 0.025, 1.0);
+        mask |= gl.COLOR_BUFFER_BIT;
+      }
+      if (clearFlags & 2) {
+        gl.depthMask(true);
+        gl.clearDepth(1.0);
+        mask |= gl.DEPTH_BUFFER_BIT;
+      }
+      if (mask) gl.clear(mask);
+    },
+    gl_resolve(srcId, dstId, w, h) {
+      const s = targets[srcId >>> 0];
+      const d = targets[dstId >>> 0];
+      if (!s || !d) return;
+      const tw = w >>> 0, th = h >>> 0;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.fbo);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, d.fbo);
+      gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      if (s.depthRb || s.depthTex) {
+        gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      }
+      if (s.colorRb) {
+        gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+      }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    },
+    gl_state(flags) {
+      const f = flags >>> 0;
+      if (f & 1) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); }
+      else gl.disable(gl.DEPTH_TEST);
+      gl.depthMask((f & 2) !== 0);
+      if (f & 4) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      } else if (f & 8) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+      } else {
+        gl.disable(gl.BLEND);
+      }
+      if (f & 16) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
+      else if (f & 32) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }
+      else gl.disable(gl.CULL_FACE);
+    },
+    gl_full() {
+      gl.bindVertexArray(emptyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      drawCalls++;
+    },
+    host_pcm(id, ptr, len) {
+      const off = (ptr >>> 0) >> 2;
+      const n = len >>> 0;
+      const copy = new Float32Array(memF32().subarray(off, off + n));
+      storePcm(id >>> 0, copy);
+    },
+    host_sfx(id, gain, pan, pitch) {
+      playSfx(id >>> 0, gain, pan, pitch);
+    },
+    host_layer(id, gain) {
+      if ((id >>> 0) === 0) {
+        audioState.gearTarget = Math.max(0.0, Math.min(0.4, gain || 0.0));
+        if (audioState.ac && audioState.gearGain) {
+          audioState.gearGain.gain.setTargetAtTime(audioState.gearTarget, audioState.ac.currentTime, 0.08);
+        }
+      }
+    },
+    host_status(code, v0, v1, v2) {
+      const c = code >>> 0;
+      hostStatus.code = c;
+      hostStatus.v0 = v0 | 0;
+      hostStatus.v1 = v1 | 0;
+      hostStatus.v2 = v2 | 0;
+      if (c === 2) {
+        // レンジ切替: v0=range_mode, v1=best_ds
+        updateBestChip(v0 | 0, v1 | 0, false);
+      } else if (c === 3) {
+        // 20問完走: v0=finish_ds, v1=range_mode, v2=is_new_best
+        const finDs = v0 | 0;
+        const rm = v1 | 0;
+        const isNew = (v2 | 0) !== 0;
+        if (isNew && finDs > 0) saveBestDs(rm, finDs);
+        const best = Math.min(finDs, loadBestDs(rm) || finDs);
+        updateBestChip(rm, best, isNew);
+      }
+    },
+  };
+
+  const hostStatus = { code: 0, v0: 0, v1: 0, v2: 0 };
+  let renderScale = 1.0;
+  let scaleLocked = false;
+  let slowFrames = 0;
+  let fastFrames = 0;
+  let recoverCooldown = 0;
+  let recoverBackoff = 90;
+  let outW = 1, outH = 1, renW = 1, renH = 1;
+  let lastTs = 0, fpsEma = 60, worstMs = 0, cpuMs = 0, resting = false;
+  let interacted = false;
+  let diagOpen = false;
+  let viewMode = 0;
+  let frameCounter = 0;
+
+  function syncSize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(window.innerWidth * dpr));
+    const h = Math.max(1, Math.round(window.innerHeight * dpr));
+    const rw = Math.max(1, Math.round(w * renderScale));
+    const rh = Math.max(1, Math.round(h * renderScale));
+    if (w !== outW || h !== outH || rw !== renW || rh !== renH) {
+      outW = w; outH = h; renW = rw; renH = rh;
+      canvas.width = outW;
+      canvas.height = outH;
+      if (wasmExports && wasmExports.app_resize && appHandle) {
+        wasmExports.app_resize(appHandle, renW, renH, outW, outH);
+      }
+    }
+  }
+
+  function pointerToNdc(e) {
+    const r = canvas.getBoundingClientRect();
+    const isTouch = e.pointerType === 'touch';
+    const yOff = isTouch ? -10 : 0;
+    const x = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
+    const y = -(((e.clientY + yOff - r.top) / Math.max(1, r.height)) * 2 - 1);
+    return [x, y, isTouch ? 0.04 : 0.01];
+  }
+
+  function sendPointer(kind, e) {
+    if (!wasmExports || !wasmExports.app_pointer || !appHandle) return;
+    const [nx, ny, rad] = pointerToNdc(e);
+    wasmExports.app_pointer(appHandle, kind, nx, ny, rad);
+    if (typeof wasmExports.app_hover === 'function') {
+      const hv = wasmExports.app_hover(appHandle) | 0;
+      canvas.style.cursor = hv >= 0 ? 'pointer' : 'default';
+    }
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    interacted = true;
+    ensureAudio();
+    canvas.setPointerCapture?.(e.pointerId);
+    sendPointer(1, e);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    sendPointer(0, e);
+    // 初回クリック前の rAF 間引き対策（マウス移動で滑らかに1フレーム補完）
+    if (!interacted && frameCounter > 0 && wasmExports && appHandle) {
+      stepFrame(1 / 60, true);
+    }
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    sendPointer(2, e);
+  });
+  canvas.addEventListener('pointercancel', (e) => {
+    sendPointer(3, e);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    interacted = true;
+    ensureAudio();
+    if (!wasmExports || !wasmExports.app_key || !appHandle) return;
+    let code = -1;
+    if (e.key >= '0' && e.key <= '9') code = e.key.charCodeAt(0) - 48;
+    else if (e.key === 'Backspace') code = 10;
+    else if (e.key === 'Enter' || e.key === ' ') code = 11;
+    else if (e.key === 'r' || e.key === 'R') code = 12;
+    else if (e.key === 't' || e.key === 'T') code = 13;
+    else if (e.key === 'v' || e.key === 'V') {
+      viewMode = (viewMode + 1) % 5;
+      const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
+      btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
+      btnView.textContent = vLabels[viewMode];
+      code = 20 + viewMode;
+    } else if (e.key === 'Escape' && viewMode !== 0) {
+      viewMode = 0;
+      btnView.setAttribute('aria-pressed', 'false');
+      btnView.textContent = '視点切替';
+      code = 20;
+    }
+    if (code >= 0) {
+      e.preventDefault();
+      wasmExports.app_key(appHandle, code);
+    }
+  });
+
+  btnReset.addEventListener('click', () => {
+    interacted = true;
+    ensureAudio();
+    if (wasmExports && wasmExports.app_key && appHandle) {
+      wasmExports.app_key(appHandle, 12);
+    }
+  });
+  btnView.addEventListener('click', () => {
+    interacted = true;
+    ensureAudio();
+    viewMode = (viewMode + 1) % 5;
+    const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
+    btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
+    btnView.textContent = vLabels[viewMode];
+    if (wasmExports && wasmExports.app_key && appHandle) {
+      wasmExports.app_key(appHandle, 20 + viewMode);
+    }
+  });
+  btnMute.addEventListener('click', () => {
+    interacted = true;
+    audioState.muted = !audioState.muted;
+    btnMute.setAttribute('aria-pressed', audioState.muted ? 'true' : 'false');
+    btnMute.textContent = audioState.muted ? '音 OFF' : '音 ON';
+    if (!audioState.muted) ensureAudio();
+    if (audioState.ac && audioState.master) {
+      audioState.master.gain.setTargetAtTime(audioState.muted ? 0.0 : 0.92, audioState.ac.currentTime, 0.015);
+    }
+  });
+  btnTestTone.addEventListener('click', () => {
+    interacted = true;
+    playTestTone();
+  });
+
+  function readGameInfo() {
+    if (!wasmExports || typeof wasmExports.app_game_info !== 'function' || !appHandle) {
+      return { phase: 0, a: 0, b: 0, qIdx: 0, rangeMode: 0, elapsedDs: 0, finishDs: 0, bestDs: 0, streak: 0, mistakes: 0, histCnt: 0, inputLen: 0 };
+    }
+    const g = (f) => wasmExports.app_game_info(appHandle, f) | 0;
+    return {
+      phase: g(0), a: g(1), b: g(2), qIdx: g(3), rangeMode: g(4),
+      elapsedDs: g(5), finishDs: g(6), bestDs: g(7), streak: g(8),
+      mistakes: g(9), histCnt: g(10), inputLen: g(11),
+    };
+  }
+
+  function updateDiagText() {
+    const gi = readGameInfo();
+    const pNames = ['IDLE', 'PLAY', 'ERR', 'PRINT', 'FIN'];
+    const rNames = ['1-9', '2-9', '6-9+'];
+    diagText.textContent =
+      `FPS: ${fpsEma.toFixed(1)} (worst ${worstMs.toFixed(1)}ms)\n` +
+      `CPU: ${cpuMs.toFixed(2)}ms | DC: ${drawCalls}\n` +
+      `RES: ${renW}x${renH} / ${outW}x${outH} (${renderScale.toFixed(2)}x)\n` +
+      `STATE: ${resting ? 'resting' : 'active'} | VIEW: ${viewMode}\n` +
+      `GAME: ${pNames[gi.phase] || gi.phase} Q${Math.min(20, gi.qIdx + 1)}/20 (${rNames[gi.rangeMode] || gi.rangeMode}) ${formatDs(gi.elapsedDs)}\n` +
+      `AUDIO: ${audioState.ready}/${audioState.total} ${audioState.ac ? audioState.ac.state : 'idle'} pk=${audioState.peak.toFixed(3)} | ERR:${errors.length}`;
+  }
+
+  btnDiag.addEventListener('click', () => {
+    diagOpen = !diagOpen;
+    btnDiag.setAttribute('aria-pressed', diagOpen ? 'true' : 'false');
+    diagEl.classList.toggle('open', diagOpen);
+    if (diagOpen) updateDiagText();
+  });
+
+  window.addEventListener('resize', syncSize);
+
+  function stepFrame(dtSec, drawFlag) {
+    if (!wasmExports || !wasmExports.app_frame || !appHandle) return 0;
+    syncSize();
+    drawCalls = 0;
+    const t0 = performance.now();
+    const drew = wasmExports.app_frame(appHandle, dtSec, drawFlag ? 1 : 0) | 0;
+    const t1 = performance.now();
+    cpuMs = t1 - t0;
+    resting = drew === 0;
+    frameCounter++;
+    return drew;
+  }
+
+  function updateAdaptiveScale(ms) {
+    // 初回操作前や手動固定中はスケールを落とさない
+    if (!interacted || scaleLocked || resting) return;
+    if (recoverCooldown > 0) recoverCooldown--;
+    if (ms > 22.0) {
+      slowFrames++;
+      fastFrames = 0;
+      if (slowFrames >= 24 && renderScale > 0.60) {
+        renderScale = Math.max(0.60, Math.round((renderScale - 0.10) * 100) / 100);
+        slowFrames = 0;
+        recoverBackoff = Math.min(600, recoverBackoff * 2);
+        recoverCooldown = recoverBackoff;
+        syncSize();
+      }
+    } else if (ms < 14.5) {
+      fastFrames++;
+      slowFrames = 0;
+      if (fastFrames >= 60 && recoverCooldown === 0 && renderScale < 1.0) {
+        renderScale = Math.min(1.0, Math.round((renderScale + 0.10) * 100) / 100);
+        fastFrames = 0;
+        recoverCooldown = 90;
+        syncSize();
+      }
+    } else {
+      slowFrames = Math.max(0, slowFrames - 1);
+    }
+  }
+
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (!lastTs) lastTs = ts;
+    const rawDt = Math.max(0.001, Math.min(0.1, (ts - lastTs) * 0.001));
+    lastTs = ts;
+    const instFps = 1 / rawDt;
+    fpsEma = fpsEma * 0.92 + instFps * 0.08;
+    const ms = rawDt * 1000;
+    if (ms > worstMs && frameCounter > 8) worstMs = ms;
+
+    stepFrame(rawDt, true);
+    updateAdaptiveScale(ms);
+    pollAudioTelemetry(ts);
+
+    if (diagOpen && (frameCounter % 6 === 0)) {
+      updateDiagText();
+    }
+  }
+
+  async function boot() {
+    try {
+      const wasmBytes = decodeBase64(WASM_B64);
+      const { instance } = await WebAssembly.instantiate(wasmBytes, { env: envImports });
+      wasmExports = instance.exports;
+      wasmMemory = wasmExports.memory;
+      if (typeof wasmExports.__wasm_call_ctors === 'function') {
+        wasmExports.__wasm_call_ctors();
+      }
+      if (typeof wasmExports.app_sound_count === 'function') {
+        audioState.total = wasmExports.app_sound_count() >>> 0;
+      }
+
+      const params = new URLSearchParams(location.search);
+      const urlSeed = params.get('seed');
+      const seed = urlSeed !== null
+        ? ((parseInt(urlSeed, 10) >>> 0) || 180909)
+        : (((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0) || 180909);
+      const reducedParam = params.get('reduced');
+      const reduced = reducedParam === '1'
+        ? 1
+        : (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0);
+
+      if (typeof wasmExports.app_state_size === 'function' && typeof wasmExports.app_init === 'function') {
+        const sz = wasmExports.app_state_size() >>> 0;
+        const ptr = wasmExports.blood_alloc(sz, 16) >>> 0;
+        appHandle = wasmExports.app_init(ptr, seed, reduced) >>> 0;
+        // 保存済みベストタイムをレンジ別に同期
+        if (typeof wasmExports.app_set_best === 'function') {
+          for (let m = 0; m < 3; m++) {
+            const b = loadBestDs(m);
+            if (b > 0) wasmExports.app_set_best(appHandle, m, b);
+          }
+        }
+        updateBestChip(0, loadBestDs(0), false);
+        syncSize();
+        if (typeof wasmExports.app_bake === 'function') {
+          for (let s = 0; s < 4; s++) {
+            wasmExports.app_bake(appHandle, s);
+          }
+        }
+      }
+
+      // オフスレッド 48kHz PCM 音声合成を開始（Worker 失敗時はメインスレッド分割フォールバック）
+      startWorkerAudioSynth(wasmBytes);
+
+      // URLクエリ ?view=0..4 で初期撮影視点を即時指定可能
+      const urlView = params.get('view');
+      if (urlView !== null && wasmExports?.app_key && appHandle) {
+        const vm = Math.max(0, Math.min(4, parseInt(urlView, 10) || 0));
+        viewMode = vm;
+        const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
+        btnView.setAttribute('aria-pressed', vm > 0 ? 'true' : 'false');
+        btnView.textContent = vLabels[vm];
+        wasmExports.app_key(appHandle, 30 + vm);
+      }
+
+      // テスト用フック公開
+      window.__appTest = {
+        get errors() { return errors.slice(); },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter }; },
+        get game() { return readGameInfo(); },
+        get audio() {
+          return {
+            ready: audioState.ready,
+            total: audioState.total,
+            state: audioState.ac ? audioState.ac.state : 'idle',
+            peak: audioState.peak,
+            muted: audioState.muted,
+            lastSfx: audioState.lastSfx,
+            ensureAudio,
+            playTestTone,
+          };
+        },
+        get exports() { return wasmExports; },
+        get handle() { return appHandle; },
+        tick(dt = 1 / 60, draw = true) { return stepFrame(dt, draw); },
+        key(code) { interacted = true; ensureAudio(); if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, code); },
+        pointer(kind, nx, ny, rad = 0.01) { if (kind === 1) { interacted = true; ensureAudio(); } if (wasmExports?.app_pointer && appHandle) wasmExports.app_pointer(appHandle, kind, nx, ny, rad); },
+        setView(m) {
+          viewMode = m | 0;
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 20 + viewMode);
+        },
+        setViewNow(m) {
+          viewMode = m | 0;
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 30 + viewMode);
+        },
+        setScale(s) {
+          scaleLocked = true;
+          renderScale = Math.max(0.5, Math.min(1.0, Number(s) || 1.0));
+          syncSize();
+        },
+      };
+
+      requestAnimationFrame(loop);
+    } catch (e) {
+      recordError('WASM boot error: ' + (e && e.stack ? e.stack : String(e)));
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

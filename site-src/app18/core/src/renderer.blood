@@ -1,0 +1,656 @@
+namespace app18.renderer
+
+// 描画ハンドル群（すべて u32、Copy・フレーム内ゼロアロケーション）
+@derive(Copy)
+pub struct RenderState {
+    pub ren_w: u32
+    pub ren_h: u32
+    pub out_w: u32
+    pub out_h: u32
+    // シェーダープログラム
+    pub prog_shadow: u32
+    pub prog_pbr: u32
+    pub prog_nixie: u32
+    pub prog_glass: u32
+    pub prog_extract: u32
+    pub prog_blur: u32
+    pub prog_comp: u32
+    // テクスチャ
+    pub tex_wood: u32
+    pub tex_pcb: u32
+    pub tex_key: u32
+    pub tex_nixie: u32
+    pub tex_receipt: u32
+    // FBO ターゲット
+    pub fbo_shadow: u32
+    pub fbo_msaa: u32
+    pub fbo_resolved: u32
+    pub fbo_bloom_a: u32
+    pub fbo_bloom_b: u32
+    pub fbo_bloom_c: u32
+    pub fbo_bloom_d: u32
+    // 静的メッシュ
+    pub m_desk: u32
+    pub m_pcb: u32
+    pub m_elec: u32
+    pub m_glass: u32
+    // 可動メッシュ
+    pub m_rec_roll: u32
+    pub m_rec_paper: u32
+    pub m_gear1: u32
+    pub m_gear2: u32
+    pub m_gear3: u32
+    pub m_pulley: u32
+    pub m_crank_w: u32
+    pub m_crank_r: u32
+    pub m_spiral: u32
+    pub m_gov_arm: u32
+    pub m_gov_low: u32
+    pub m_gov_collar: u32
+    pub m_gyro_out: u32
+    pub m_gyro_in: u32
+    pub m_dial: u32
+    pub m_keycap: u32
+    pub m_tact: u32
+    pub m_toggle: u32
+    pub m_nixie_q: u32
+    // 現在の逆VP行列（レイキャスト当たり判定用）
+    pub inv_vp: app18.math.Mat4
+    pub baked_mask: u32
+}
+
+pub fn render_new() -> RenderState {
+    RenderState {
+        ren_w: 1280,
+        ren_h: 720,
+        out_w: 1280,
+        out_h: 720,
+        prog_shadow: 0,
+        prog_pbr: 0,
+        prog_nixie: 0,
+        prog_glass: 0,
+        prog_extract: 0,
+        prog_blur: 0,
+        prog_comp: 0,
+        tex_wood: 0,
+        tex_pcb: 0,
+        tex_key: 0,
+        tex_nixie: 0,
+        tex_receipt: 0,
+        fbo_shadow: 0,
+        fbo_msaa: 0,
+        fbo_resolved: 0,
+        fbo_bloom_a: 0,
+        fbo_bloom_b: 0,
+        fbo_bloom_c: 0,
+        fbo_bloom_d: 0,
+        m_desk: 0,
+        m_pcb: 0,
+        m_elec: 0,
+        m_glass: 0,
+        m_rec_roll: 0,
+        m_rec_paper: 0,
+        m_gear1: 0,
+        m_gear2: 0,
+        m_gear3: 0,
+        m_pulley: 0,
+        m_crank_w: 0,
+        m_crank_r: 0,
+        m_spiral: 0,
+        m_gov_arm: 0,
+        m_gov_low: 0,
+        m_gov_collar: 0,
+        m_gyro_out: 0,
+        m_gyro_in: 0,
+        m_dial: 0,
+        m_keycap: 0,
+        m_tact: 0,
+        m_toggle: 0,
+        m_nixie_q: 0,
+        inv_vp: app18.math.mat4_id(),
+        baked_mask: 0,
+    }
+}
+
+priv fn upload_mesh(mb: app18.math.MeshBuilder) -> u32 needs { app18.host.Gl } {
+    app18.host.Gl.mesh(mb.verts, mb.indices)
+}
+
+// 起動時の段階ベイク（step 0..3）
+pub fn render_bake(
+    mut r: RenderState,
+    step: u32,
+    rec_a: [u8; 6],
+    rec_b: [u8; 6],
+    rec_ans: [u8; 6],
+    rec_cnt: u32,
+    finish_ds: u32,
+    is_finished: bool,
+) needs { app18.host.Gl } {
+    if step == 0 {
+        r.prog_shadow = app18.host.Gl.program(app18.shaders.VS_SHADOW, app18.shaders.FS_SHADOW)
+        r.prog_pbr = app18.host.Gl.program(app18.shaders.VS_PBR, app18.shaders.FS_PBR)
+        r.prog_nixie = app18.host.Gl.program(app18.shaders.VS_NIXIE, app18.shaders.FS_NIXIE)
+        r.prog_glass = app18.host.Gl.program(app18.shaders.VS_GLASS, app18.shaders.FS_GLASS)
+        r.prog_extract = app18.host.Gl.program(app18.shaders.VS_FULL, app18.shaders.FS_BLOOM_EXTRACT)
+        r.prog_blur = app18.host.Gl.program(app18.shaders.VS_FULL, app18.shaders.FS_BLUR)
+        r.prog_comp = app18.host.Gl.program(app18.shaders.VS_FULL, app18.shaders.FS_COMPOSITE)
+
+        let wood = app18.textures.bake_wood_tex()
+        r.tex_wood = app18.host.Gl.image(0, 64, 64, 0, wood)
+        let pcb = app18.textures.bake_pcb_tex()
+        r.tex_pcb = app18.host.Gl.image(0, 2048, 1024, 1, pcb)
+        let key = app18.textures.bake_key_atlas()
+        r.tex_key = app18.host.Gl.image(0, 1024, 128, 1, key)
+        let nix = app18.textures.bake_nixie_atlas()
+        r.tex_nixie = app18.host.Gl.image(0, 1024, 128, 1, nix)
+        let rec = app18.textures.bake_receipt_tex_ex(rec_a, rec_b, rec_ans, rec_cnt, finish_ds, is_finished)
+        r.tex_receipt = app18.host.Gl.image(0, 512, 512, 1, rec)
+        r.baked_mask = r.baked_mask | 1
+    } else if step == 1 {
+        r.m_desk = upload_mesh(app18.scene.build_desk_mesh())
+        r.m_pcb = upload_mesh(app18.scene.build_pcb_mesh())
+        r.m_elec = upload_mesh(app18.scene.build_electronics_mesh())
+        r.m_glass = upload_mesh(app18.scene.build_nixie_glass_mesh())
+        r.baked_mask = r.baked_mask | 2
+    } else if step == 2 {
+        r.m_rec_roll = upload_mesh(app18.scene.build_receipt_roll_mesh())
+        r.m_rec_paper = upload_mesh(app18.scene.build_receipt_paper_mesh())
+        r.m_gear1 = upload_mesh(app18.scene.build_gear1_mesh())
+        r.m_gear2 = upload_mesh(app18.scene.build_gear2_mesh())
+        r.m_gear3 = upload_mesh(app18.scene.build_gear3_mesh())
+        r.m_pulley = upload_mesh(app18.scene.build_pulley_mesh())
+        r.m_crank_w = upload_mesh(app18.scene.build_crank_wheel_mesh())
+        r.m_crank_r = upload_mesh(app18.scene.build_crank_rod_mesh())
+        r.m_spiral = upload_mesh(app18.scene.build_spiral_mesh())
+        r.m_gov_arm = upload_mesh(app18.scene.build_gov_arm_mesh())
+        r.m_gov_low = upload_mesh(app18.scene.build_gov_low_mesh())
+        r.m_gov_collar = upload_mesh(app18.scene.build_gov_collar_mesh())
+        r.m_gyro_out = upload_mesh(app18.scene.build_gyro_outer_mesh())
+        r.m_gyro_in = upload_mesh(app18.scene.build_gyro_inner_mesh())
+        r.m_dial = upload_mesh(app18.scene.build_dial_knob_mesh())
+        r.m_keycap = upload_mesh(app18.scene.build_keycap_mesh())
+        r.m_tact = upload_mesh(app18.scene.build_tact_btn_mesh())
+        r.m_toggle = upload_mesh(app18.scene.build_toggle_lever_mesh())
+        r.m_nixie_q = upload_mesh(app18.scene.build_nixie_quad_mesh())
+        r.baked_mask = r.baked_mask | 4
+    } else if step == 3 {
+        r.fbo_shadow = app18.host.Gl.target(2048, 2048, 0)
+        rebuild_screen_targets(mut r)
+        r.baked_mask = r.baked_mask | 8
+    }
+}
+
+pub fn render_update_receipt(
+    r: RenderState,
+    rec_a: [u8; 6],
+    rec_b: [u8; 6],
+    rec_ans: [u8; 6],
+    rec_cnt: u32,
+    finish_ds: u32,
+    is_finished: bool,
+) needs { app18.host.Gl } {
+    if r.tex_receipt == 0 { return }
+    let rec = app18.textures.bake_receipt_tex_ex(rec_a, rec_b, rec_ans, rec_cnt, finish_ds, is_finished)
+    let _ = app18.host.Gl.image(r.tex_receipt, 512, 512, 1, rec)
+}
+
+priv fn rebuild_screen_targets(mut r: RenderState) needs { app18.host.Gl } {
+    if r.fbo_msaa != 0 { app18.host.Gl.free(0, r.fbo_msaa) }
+    if r.fbo_resolved != 0 { app18.host.Gl.free(0, r.fbo_resolved) }
+    if r.fbo_bloom_a != 0 { app18.host.Gl.free(0, r.fbo_bloom_a) }
+    if r.fbo_bloom_b != 0 { app18.host.Gl.free(0, r.fbo_bloom_b) }
+    if r.fbo_bloom_c != 0 { app18.host.Gl.free(0, r.fbo_bloom_c) }
+    if r.fbo_bloom_d != 0 { app18.host.Gl.free(0, r.fbo_bloom_d) }
+    let w: u32 = if r.ren_w < 64 { 64 } else { r.ren_w }
+    let h: u32 = if r.ren_h < 64 { 64 } else { r.ren_h }
+    let bw1: u32 = if w / 2 < 32 { 32 } else { w / 2 }
+    let bh1: u32 = if h / 2 < 32 { 32 } else { h / 2 }
+    let bw2: u32 = if w / 8 < 16 { 16 } else { w / 8 }
+    let bh2: u32 = if h / 8 < 16 { 16 } else { h / 8 }
+    r.fbo_msaa = app18.host.Gl.target(w, h, 1)
+    r.fbo_resolved = app18.host.Gl.target(w, h, 2)
+    r.fbo_bloom_a = app18.host.Gl.target(bw1, bh1, 3)
+    r.fbo_bloom_b = app18.host.Gl.target(bw1, bh1, 3)
+    r.fbo_bloom_c = app18.host.Gl.target(bw2, bh2, 3)
+    r.fbo_bloom_d = app18.host.Gl.target(bw2, bh2, 3)
+}
+
+pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) needs { app18.host.Gl } {
+    r.ren_w = if rw < 64 { 64 } else { rw }
+    r.ren_h = if rh < 64 { 64 } else { rh }
+    r.out_w = if ow < 64 { 64 } else { ow }
+    r.out_h = if oh < 64 { 64 } else { oh }
+    if (r.baked_mask & 8) != 0 {
+        rebuild_screen_targets(mut r)
+    }
+}
+
+// カメラ行列計算（参照画像準拠の望遠寄り高俯瞰＋縦画面自動フレーミング＋観察用複数視点）
+pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math.Vec3, app18.math.Mat4) {
+    let aspect: f32 = r.out_w.to_f32() / std.f32.max(1.0, r.out_h.to_f32())
+    // 縦長スマホ時は基板全幅(24cm)が画面幅の約92%で堂々と収まり、テンキーも押しやすい最適倍率！
+    let dist_scale: f32 = if aspect < 1.35 { std.f32.clamp(1.32 / aspect, 1.0, 2.95) } else { 1.0 }
+
+    // 視点0: 参照画像と黄金比一致の望遠寄り高俯瞰（基板の上下左右に使い込まれた木机の余白が優雅に収まる！）
+    let eye0 = app18.math.v3(0.0 + m.cam_px * 0.35, 35.8 * dist_scale, 12.2 * dist_scale + m.cam_py * 0.28)
+    let tgt0 = app18.math.v3(0.0, 0.20, -0.30)
+    // 視点1: 立体造形・ニキシー管・増設表示板をじっくり見る斜め俯瞰
+    let eye1 = app18.math.v3(-5.8 + m.cam_px * 0.9, 15.2 * dist_scale, 17.6 * dist_scale + m.cam_py * 0.6)
+    let tgt1 = app18.math.v3(0.2, 0.75, -0.9)
+    // 視点2: ニキシー管＆レシート＆ジャイロ寄りクローズアップ
+    let eye2 = app18.math.v3(-4.6 + m.cam_px * 0.8, 12.6 * dist_scale, 7.6 * dist_scale + m.cam_py * 0.5)
+    let tgt2 = app18.math.v3(-4.8, 0.90, -2.5)
+    // 視点3: 右側ギア＆クランク＆ぜんまい＆ダイヤル＆増設表示板クローズアップ
+    let eye3 = app18.math.v3(5.2 + m.cam_px * 0.8, 13.8 * dist_scale, 5.4 * dist_scale + m.cam_py * 0.5)
+    let tgt3 = app18.math.v3(5.2, 0.70, -3.2)
+    // 視点4: 下段IC・ワットガバナー・テンキークローズアップ
+    let eye4 = app18.math.v3(0.8 + m.cam_px * 0.8, 13.2 * dist_scale, 12.2 * dist_scale + m.cam_py * 0.5)
+    let tgt4 = app18.math.v3(0.8, 0.55, 3.8)
+
+    let (eye, tgt) = if m.view_blend <= 1.0 {
+        let t: f32 = std.f32.clamp(m.view_blend, 0.0, 1.0)
+        (app18.math.v3_lerp(eye0, eye1, t), app18.math.v3_lerp(tgt0, tgt1, t))
+    } else if m.view_blend <= 2.0 {
+        let t: f32 = std.f32.clamp(m.view_blend - 1.0, 0.0, 1.0)
+        (app18.math.v3_lerp(eye1, eye2, t), app18.math.v3_lerp(tgt1, tgt2, t))
+    } else if m.view_blend <= 3.0 {
+        let t: f32 = std.f32.clamp(m.view_blend - 2.0, 0.0, 1.0)
+        (app18.math.v3_lerp(eye2, eye3, t), app18.math.v3_lerp(tgt2, tgt3, t))
+    } else {
+        let t: f32 = std.f32.clamp(m.view_blend - 3.0, 0.0, 1.0)
+        (app18.math.v3_lerp(eye3, eye4, t), app18.math.v3_lerp(tgt3, tgt4, t))
+    }
+    let view = app18.math.mat4_look_at(eye, tgt, app18.math.v3(0.0, 1.0, 0.0))
+    let proj = app18.math.mat4_perspective(0.56, aspect, 0.5, 220.0)
+    (eye, app18.math.mat4_mul(proj, view))
+}
+
+priv fn draw_obj_uv(prog: u32, mesh_id: u32, model: app18.math.Mat4, uv_ox: f32, uv_oy: f32, hover: f32, is_shadow: bool) needs { app18.host.Gl } {
+    if mesh_id == 0 { return }
+    app18.host.Gl.floats(prog, "uModel", model.m)
+    if !is_shadow {
+        let uvo: [f32; 2] = [uv_ox, uv_oy]
+        let hv: [f32; 1] = [hover]
+        app18.host.Gl.floats(prog, "uUvOffset", uvo)
+        app18.host.Gl.floats(prog, "uHoverBoost", hv)
+    }
+    app18.host.Gl.draw(mesh_id, 1)
+}
+
+priv fn draw_obj(prog: u32, mesh_id: u32, model: app18.math.Mat4, uv_ox: f32, hover: f32, is_shadow: bool) needs { app18.host.Gl } {
+    draw_obj_uv(prog, mesh_id, model, uv_ox, 0.0, hover, is_shadow)
+}
+
+// 全不透明オブジェクト描画（シャドウパスとメインPBRパスで完全共用！）
+priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32, is_shadow: bool) needs { app18.host.Gl } {
+    let id = app18.math.mat4_id()
+    // 1. 静的メッシュ
+    if !is_shadow {
+        draw_obj(prog, r.m_desk, id, 0.0, 0.0, is_shadow)
+    }
+    draw_obj(prog, r.m_pcb, id, 0.0, 0.0, is_shadow)
+    draw_obj(prog, r.m_elec, id, 0.0, 0.0, is_shadow)
+
+    // 2. レシートロール＆垂れ下がり紙帯（印字ごとに滑らかに1行分せり出す物理送り！）
+    let roll_rot = app18.math.mat4_rot_x(m.receipt_feed * 2.8 + m.crank_phase * 0.18)
+    let m_roll = app18.math.mat4_mul(app18.math.mat4_translate(-4.90, 1.52, -7.75), roll_rot)
+    draw_obj(prog, r.m_rec_roll, m_roll, 0.0, 0.0, is_shadow)
+
+    let feed_wiggle: f32 = std.f32.sin(m.receipt_feed * 6.28318) * 0.05 + m.receipt_scroll * 0.09
+    let m_paper = app18.math.mat4_translate(-4.90, 0.02 + feed_wiggle * 0.18, -6.48 + feed_wiggle)
+    // receipt_scroll (1->0) で印字面がスリット奥から手前へ滑らかにせり出すUVアニメーション
+    let uv_slide_y: f32 = m.receipt_scroll * 0.11
+    draw_obj_uv(prog, r.m_rec_paper, m_paper, 0.0, uv_slide_y, 0.0, is_shadow)
+
+    // 3. 右上 連動ギアトレイン（歯数比 20 : -24 : +22 : 大プーリー）
+    let gp: f32 = m.gear_phase
+    let mg1 = app18.math.mat4_mul(app18.math.mat4_translate(5.10, 0.56, -6.10), app18.math.mat4_rot_y(gp))
+    let mg2 = app18.math.mat4_mul(app18.math.mat4_translate(6.80, 0.56, -6.00), app18.math.mat4_rot_y(-gp * (20.0 / 24.0) + 0.13))
+    let mg3 = app18.math.mat4_mul(app18.math.mat4_translate(8.20, 0.56, -5.20), app18.math.mat4_rot_y(gp * (20.0 / 22.0) + 0.07))
+    let mpul = app18.math.mat4_mul(app18.math.mat4_translate(9.85, 0.81, -6.05), app18.math.mat4_rot_y(gp * (20.0 / 22.0) * 0.45))
+    draw_obj(prog, r.m_gear1, mg1, 0.0, 0.0, is_shadow)
+    draw_obj(prog, r.m_gear2, mg2, 0.0, 0.0, is_shadow)
+    draw_obj(prog, r.m_gear3, mg3, 0.0, 0.0, is_shadow)
+    draw_obj(prog, r.m_pulley, mpul, 0.0, 0.0, is_shadow)
+
+    // 4. 中央クランク機構（2プーリー＋連動ロッド）
+    let cp: f32 = m.crank_phase
+    let mc1 = app18.math.mat4_mul(app18.math.mat4_translate(-2.35, 0.55, -3.50), app18.math.mat4_rot_y(cp))
+    let mc2 = app18.math.mat4_mul(app18.math.mat4_translate(0.15, 0.55, -3.50), app18.math.mat4_rot_y(cp))
+    draw_obj(prog, r.m_crank_w, mc1, 0.0, 0.0, is_shadow)
+    draw_obj(prog, r.m_crank_w, mc2, 0.0, 0.0, is_shadow)
+    let rod_ox: f32 = std.f32.cos(cp) * 0.34
+    let rod_oz: f32 = -std.f32.sin(cp) * 0.34
+    let mrod = app18.math.mat4_translate(-1.10 + rod_ox, 0.84, -3.50 + rod_oz)
+    draw_obj(prog, r.m_crank_r, mrod, 0.0, 0.0, is_shadow)
+
+    // 5. 中段中央 渦巻きぜんまい＆脱進小歯車（チクタク脈動）
+    let sp_s: f32 = 1.0 + m.spring_pulse * 0.045
+    let msp = app18.math.mat4_mul(
+        app18.math.mat4_translate(2.75, 0.24, 0.95),
+        app18.math.mat4_mul(app18.math.mat4_rot_y(m.spring_pulse * 0.14), app18.math.mat4_scale(sp_s, 1.0, sp_s)),
+    )
+    draw_obj(prog, r.m_spiral, msp, 0.0, 0.0, is_shadow)
+    let mesc = app18.math.mat4_mul(
+        app18.math.mat4_translate(2.85, 0.52, -0.45),
+        app18.math.mat4_mul(app18.math.mat4_rot_y(m.spring_tick * 0.6 + m.spring_pulse * 0.18), app18.math.mat4_scale(0.62, 0.85, 0.62)),
+    )
+    draw_obj(prog, r.m_gear1, mesc, 0.0, 0.0, is_shadow)
+
+    // 6. 下段中央 ワットガバナー（上下二重の菱形パンタグラフ遠心リンク＋水平上下摺動スライドカラー＋磨き黄金真鍮球！）
+    let open_rad: f32 = 0.46 + m.gov_open * 0.50
+    let arm_len: f32 = 1.48
+    let y_top: f32 = 2.66
+    let y_collar: f32 = std.f32.max(0.56, y_top - 2.0 * arm_len * std.f32.cos(open_rad))
+    let m_col = app18.math.mat4_mul(
+        app18.math.mat4_translate(-0.30, y_collar, 3.80),
+        app18.math.mat4_rot_y(m.gov_angle),
+    )
+    draw_obj(prog, r.m_gov_collar, m_col, 0.0, 0.0, is_shadow)
+    for arm in 0u32..3 {
+        let az: f32 = m.gov_angle + arm.to_f32() * (std.f32.TAU / 3.0)
+        // 上側アーム＋真鍮球（(0,-L) を rot_z(open_rad) → (+L*sin, -L*cos) へ！）
+        let mg_up = app18.math.mat4_mul(
+            app18.math.mat4_translate(-0.30, y_top, 3.80),
+            app18.math.mat4_mul(app18.math.mat4_rot_y(az), app18.math.mat4_rot_z(open_rad)),
+        )
+        draw_obj(prog, r.m_gov_arm, mg_up, 0.0, 0.0, is_shadow)
+        // 下側パンタグラフリターンリンク（(0,+L) を rot_z(-open_rad) → (+L*sin, +L*cos) で球中心と完全合致！）
+        let mg_lo = app18.math.mat4_mul(
+            app18.math.mat4_translate(-0.30, y_collar, 3.80),
+            app18.math.mat4_mul(app18.math.mat4_rot_y(az), app18.math.mat4_rot_z(-open_rad)),
+        )
+        draw_obj(prog, r.m_gov_low, mg_lo, 0.0, 0.0, is_shadow)
+    }
+
+    // 7. 左上 ジャイロスコープ（直交二重軸回転）
+    let gy_base = app18.math.mat4_translate(-8.0, 1.22, -4.40)
+    let m_go = app18.math.mat4_mul(gy_base, app18.math.mat4_rot_x(m.gyro_outer))
+    let m_gi = app18.math.mat4_mul(m_go, app18.math.mat4_rot_z(m.gyro_inner))
+    draw_obj(prog, r.m_gyro_out, m_go, 0.0, 0.0, is_shadow)
+    draw_obj(prog, r.m_gyro_in, m_gi, 0.0, 0.0, is_shadow)
+
+    // 8. 中段右 ロータリーダイヤル2基（固定ナットの上に載る）
+    let mdl = app18.math.mat4_mul(app18.math.mat4_translate(5.85, 0.36, -0.40), app18.math.mat4_rot_y(-m.dial_l_ang))
+    let mdr = app18.math.mat4_mul(app18.math.mat4_translate(9.35, 0.36, -0.40), app18.math.mat4_rot_y(-m.dial_r_ang))
+    draw_obj(prog, r.m_dial, mdl, 0.0, 0.0, is_shadow)
+    draw_obj(prog, r.m_dial, mdr, 0.0, 0.0, is_shadow)
+
+    // 9. 下段右 数字キーパッド 0..9（ばね物理押し込み＋上面数字アトラスUV）
+    for d in 0u32..10 {
+        let (kx, kz) = app18.physics.key_pos_xz(d)
+        let press: f32 = m.key_pos[d.to_u64()]
+        let y: f32 = 0.20 - press * 0.30
+        let mk = app18.math.mat4_translate(kx, y, kz)
+        let hv: f32 = if m.hover_key == d.to_i32() { 1.0 } else { 0.0 }
+        draw_obj(prog, r.m_keycap, mk, d.to_f32() * 0.1, hv, is_shadow)
+    }
+
+    // 10. タクトスイッチ＆ミニトグルスイッチ
+    let mtact = app18.math.mat4_translate(-2.90, 0.36 - m.tact_pos * 0.16, 6.60)
+    let hv_tact: f32 = if m.hover_key == 10 { 1.0 } else { 0.0 }
+    draw_obj(prog, r.m_tact, mtact, 0.0, hv_tact, is_shadow)
+
+    let mtog = app18.math.mat4_mul(app18.math.mat4_translate(2.70, 0.62, 6.60), app18.math.mat4_rot_z(-m.toggle_angle))
+    let hv_tog: f32 = if m.hover_key == 11 { 1.0 } else { 0.0 }
+    draw_obj(prog, r.m_toggle, mtog, 0.0, hv_tog, is_shadow)
+}
+
+// 1スロット分のニキシー管内部発光プレートを描画
+priv fn draw_nixie_slot(
+    r: RenderState,
+    model: app18.math.Mat4,
+    glyph: u32,
+    cr: f32, cg: f32, cb: f32, intensity: f32,
+) needs { app18.host.Gl } {
+    if glyph >= 14 || std.f32.abs(intensity) <= 0.01 { return }
+    app18.host.Gl.floats(r.prog_nixie, "uModel", model.m)
+    let uvo: [f32; 2] = [glyph.to_f32() / 14.0, 0.0]
+    let gc: [f32; 4] = [cr, cg, cb, intensity]
+    app18.host.Gl.floats(r.prog_nixie, "uUvOffset", uvo)
+    app18.host.Gl.floats(r.prog_nixie, "uGlowColor", gc)
+    app18.host.Gl.draw(r.m_nixie_q, 1)
+}
+
+// ニキシー管表示データ（メイン4桁＋増設進捗2桁/20＋経過時間4桁）
+@derive(Copy)
+pub struct NixieDisplay {
+    pub a: u32         // 被乗数 (1..9)
+    pub b: u32         // 乗数 (1..9)
+    pub p_tens: u32    // 積 十の位 (0..9, 99=消灯)
+    pub p_ones: u32    // 積 一の位 (0..9, 99=消灯)
+    pub q_cur: u32     // 現在問数 (0..20)
+    pub q_total: u32   // 総問題数 (20)
+    pub elapsed_ds: u32 // 経過時間（0.1秒単位、例 124 = 12.4秒）
+    pub error_flash: f32
+}
+
+// 1フレーム全パス描画（Shadow → Main MSAA PBR + Nixie + Glass → Resolve → Bloom → Composite）
+pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieDisplay) needs { app18.host.Gl } {
+    if (r.baked_mask & 15) != 15 { return }
+
+    let (cam_pos, vp) = compute_camera(r, m)
+    r.inv_vp = app18.math.mat4_inv(vp)
+
+    // シャドウカメラ（主光方向 L=(-0.32, 0.88, -0.35) と一致）
+    let light_eye = app18.math.v3(-9.2, 26.8, -10.4)
+    let light_view = app18.math.mat4_look_at(light_eye, app18.math.v3(0.0, 0.0, -0.5), app18.math.v3(0.0, 1.0, 0.0))
+    let light_proj = app18.math.mat4_ortho(-17.5, 17.5, -13.5, 13.5, 8.0, 48.0)
+    let light_vp = app18.math.mat4_mul(light_proj, light_view)
+
+    // === Pass 1: Shadow Map (2048x2048) ===
+    app18.host.Gl.into(r.fbo_shadow, 2048, 2048, 2)
+    app18.host.Gl.state(1 | 2 | 32) // depth test + write + cull front
+    app18.host.Gl.use_prog(r.prog_shadow)
+    app18.host.Gl.floats(r.prog_shadow, "uLightVP", light_vp.m)
+    draw_opaque_scene(r, m, r.prog_shadow, true)
+
+    // === Pass 2: Main 4x MSAA HDR PBR Scene ===
+    app18.host.Gl.into(r.fbo_msaa, r.ren_w, r.ren_h, 3)
+    app18.host.Gl.state(1 | 2 | 16) // depth test + write + cull back
+    app18.host.Gl.use_prog(r.prog_pbr)
+    app18.host.Gl.bind(0, r.tex_pcb)
+    app18.host.Gl.bind(1, r.tex_wood)
+    app18.host.Gl.bind(2, r.tex_receipt)
+    app18.host.Gl.bind(3, r.tex_key)
+    app18.host.Gl.bind(4, 20000 + r.fbo_shadow)
+
+    let u0: [f32; 1] = [0.0]
+    let u1: [f32; 1] = [1.0]
+    let u2: [f32; 1] = [2.0]
+    let u3: [f32; 1] = [3.0]
+    let u4: [f32; 1] = [4.0]
+    app18.host.Gl.floats(r.prog_pbr, "uTexPcb", u0)
+    app18.host.Gl.floats(r.prog_pbr, "uTexWood", u1)
+    app18.host.Gl.floats(r.prog_pbr, "uTexReceipt", u2)
+    app18.host.Gl.floats(r.prog_pbr, "uTexKey", u3)
+    app18.host.Gl.floats(r.prog_pbr, "uShadowMap", u4)
+    app18.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
+    app18.host.Gl.floats(r.prog_pbr, "uLightVP", light_vp.m)
+    let cp_arr: [f32; 3] = [cam_pos.x, cam_pos.y, cam_pos.z]
+    let tm_arr: [f32; 1] = [m.clock]
+    let ng_arr: [f32; 1] = [1.0 + m.led_pulse * 0.25]
+    app18.host.Gl.floats(r.prog_pbr, "uCamPos", cp_arr)
+    app18.host.Gl.floats(r.prog_pbr, "uTime", tm_arr)
+    app18.host.Gl.floats(r.prog_pbr, "uNixieGlow", ng_arr)
+    draw_opaque_scene(r, m, r.prog_pbr, false)
+
+    // === Pass 2b: ニキシー管 内部未点灯カソード多重層（通常アルファ） → 発光カソード（加算ブレンド） ===
+    app18.host.Gl.use_prog(r.prog_nixie)
+    app18.host.Gl.bind(0, r.tex_nixie)
+    app18.host.Gl.floats(r.prog_nixie, "uTexNixie", u0)
+    app18.host.Gl.floats(r.prog_nixie, "uVP", vp.m)
+    app18.host.Gl.floats(r.prog_nixie, "uTime", tm_arr)
+
+    // 俯瞰・斜めの両方でガラス管の中央いっぱいまで堂々と輝く参照画像通りの大型フィラメントサイズ！
+    let main_tilt = app18.math.mat4_mul(app18.math.mat4_rot_x(-0.88), app18.math.mat4_scale(0.95, 0.98, 1.0))
+    let main_xs: [f32; 4] = [-8.80, -5.85, -2.45, -0.70]
+    let sub_tilt = app18.math.mat4_rot_x(-0.66)
+    let sub_sc = app18.math.mat4_scale(0.44, 0.48, 1.0)
+    let sub_orient = app18.math.mat4_mul(sub_tilt, sub_sc)
+    let sub_xs: [f32; 8] = [-3.95, -3.05, -1.75, -0.85, 0.75, 1.65, 2.55, 3.75]
+
+    // 2b-1: 奥側に重なる未点灯カソード金属ワイヤーの3重層（本物IN-18の10層積層メタルカソードの圧倒的な奥行き！）
+    app18.host.Gl.state(1 | 4) // depth test + alpha blend
+    for i in 0u64..4 {
+        let x: f32 = main_xs[i]
+        let m_bg1 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.56, -0.58), main_tilt)
+        let m_bg2 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.64, -0.49), main_tilt)
+        let m_bg3 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.70, -0.40), main_tilt)
+        draw_nixie_slot(r, m_bg1, ((i * 3 + 0) % 10).to_u32(), 0.26, 0.14, 0.07, -0.68)
+        draw_nixie_slot(r, m_bg2, ((i * 7 + 3) % 10).to_u32(), 0.34, 0.18, 0.08, -0.58)
+        draw_nixie_slot(r, m_bg3, ((i * 5 + 9) % 10).to_u32(), 0.44, 0.21, 0.08, -0.46)
+    }
+    for i in 0u64..8 {
+        let wp = app18.scene.sub_to_world(sub_xs[i], 0.88, 0.02)
+        let mm = app18.math.mat4_mul(app18.math.mat4_translate(wp.x, wp.y, wp.z), sub_orient)
+        draw_nixie_slot(r, mm, ((i * 3 + 8) % 10).to_u32(), 0.24, 0.14, 0.08, -0.46)
+        if i == 4 {
+            // 百の位（待機中の消灯管）は異なる数字の極細暗鉄カソードを奥に重ねて本物の未点灯管の自然な積層感に！
+            let wp2 = app18.scene.sub_to_world(sub_xs[i], 0.91, 0.05)
+            let mm2 = app18.math.mat4_mul(app18.math.mat4_translate(wp2.x, wp2.y, wp2.z), sub_orient)
+            draw_nixie_slot(r, mm2, 3, 0.22, 0.13, 0.08, -0.38)
+        }
+    }
+
+    // 2b-2: 点灯中の白熱カソード＋濃厚赤橙ネオンプラズマ（加算ブレンド・深度書込OFF）
+    app18.host.Gl.state(1 | 8) // depth test + additive
+    let err: f32 = disp.error_flash
+    let gr: f32 = 4.6 + err * 2.4
+    let gg: f32 = std.f32.max(0.18, 1.02 - err * 0.80)
+    let gb: f32 = std.f32.max(0.03, 0.10 - err * 0.06)
+
+    let m_a = app18.math.mat4_mul(app18.math.mat4_translate(-8.80, 1.74, -0.30), main_tilt)
+    let m_mul = app18.math.mat4_mul(app18.math.mat4_translate(-7.32, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
+    let m_b = app18.math.mat4_mul(app18.math.mat4_translate(-5.85, 1.74, -0.30), main_tilt)
+    let m_eq = app18.math.mat4_mul(app18.math.mat4_translate(-4.15, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
+    let m_pt = app18.math.mat4_mul(app18.math.mat4_translate(-2.45, 1.74, -0.30), main_tilt)
+    let m_po = app18.math.mat4_mul(app18.math.mat4_translate(-0.70, 1.74, -0.30), main_tilt)
+
+    draw_nixie_slot(r, m_a, disp.a, 4.4, 0.86, 0.03, 1.32)
+    draw_nixie_slot(r, m_mul, 10, 4.8, 1.15, 0.12, 1.35) // ×（参照画像通り鮮烈な白熱クリームオレンジ！）
+    draw_nixie_slot(r, m_b, disp.b, 4.4, 0.86, 0.03, 1.32)
+    draw_nixie_slot(r, m_eq, 11, 4.8, 1.15, 0.12, 1.35) // =（参照画像通り鮮烈な白熱クリームオレンジ！）
+    if disp.p_tens < 10 {
+        draw_nixie_slot(r, m_pt, disp.p_tens, gr, gg, gb, 1.32)
+    }
+    if disp.p_ones < 10 {
+        draw_nixie_slot(r, m_po, disp.p_ones, gr, gg, gb, 1.32)
+    }
+
+    // 【増設】進捗 (03/20) ＆ 経過時間 (12.6) ミニニキシー管群（先頭0は清潔に消灯し未点灯カソードのみ見せる！）
+    let qt1: u32 = (disp.q_cur / 10) % 10
+    let qt0: u32 = disp.q_cur % 10
+    let qm1: u32 = (disp.q_total / 10) % 10
+    let qm0: u32 = disp.q_total % 10
+    let sec_total: u32 = disp.elapsed_ds / 10
+    let ds_part: u32 = disp.elapsed_ds % 10
+    let t_hun: u32 = (sec_total / 100) % 10
+    let t_ten: u32 = (sec_total / 10) % 10
+    let t_one: u32 = sec_total % 10
+
+    let sub_digits: [u32; 8] = [qt1, qt0, qm1, qm0, t_hun, t_ten, t_one, ds_part]
+    for i in 0u64..8 {
+        if i == 4 && t_hun == 0 { continue }
+        let wp = app18.scene.sub_to_world(sub_xs[i], 0.98, 0.14)
+        let mm = app18.math.mat4_mul(app18.math.mat4_translate(wp.x, wp.y, wp.z), sub_orient)
+        draw_nixie_slot(r, mm, sub_digits[i], 4.2, 0.86, 0.03, 1.28)
+    }
+    // 進捗のスラッシュ `/` と 経過時間の小数点 `.`
+    let p_slash = app18.scene.sub_to_world(-2.40, 0.94, 0.14)
+    let m_slash = app18.math.mat4_mul(app18.math.mat4_translate(p_slash.x, p_slash.y, p_slash.z), sub_orient)
+    draw_nixie_slot(r, m_slash, 12, 4.0, 0.88, 0.04, 1.16)
+
+    let p_dot = app18.scene.sub_to_world(3.16, 0.78, 0.16)
+    let m_dot = app18.math.mat4_mul(app18.math.mat4_translate(p_dot.x, p_dot.y, p_dot.z), sub_orient)
+    draw_nixie_slot(r, m_dot, 13, 4.2, 0.96, 0.05, 1.28)
+
+    // === Pass 2c: 透明ガラスドーム＆フレネル反射（アルファブレンド・深度書込OFF） ===
+    app18.host.Gl.state(1 | 4 | 16)
+    app18.host.Gl.use_prog(r.prog_glass)
+    app18.host.Gl.floats(r.prog_glass, "uVP", vp.m)
+    app18.host.Gl.floats(r.prog_glass, "uModel", app18.math.mat4_id().m)
+    app18.host.Gl.floats(r.prog_glass, "uCamPos", cp_arr)
+    app18.host.Gl.floats(r.prog_glass, "uNixieGlow", ng_arr)
+    let hun_lit: [f32; 1] = [if t_hun > 0 { 1.0 } else { 0.0 }]
+    app18.host.Gl.floats(r.prog_glass, "uSubHunLit", hun_lit)
+    app18.host.Gl.draw(r.m_glass, 1)
+
+    // === Pass 3: MSAA Resolve ===
+    app18.host.Gl.resolve(r.fbo_msaa, r.fbo_resolved, r.ren_w, r.ren_h)
+
+    // === Pass 4: 2段 Bloom (Tight 1/2解像度 + Wide 1/8解像度) ===
+    let bw1: u32 = if r.ren_w / 2 < 32 { 32 } else { r.ren_w / 2 }
+    let bh1: u32 = if r.ren_h / 2 < 32 { 32 } else { r.ren_h / 2 }
+    let bw2: u32 = if r.ren_w / 8 < 16 { 16 } else { r.ren_w / 8 }
+    let bh2: u32 = if r.ren_h / 8 < 16 { 16 } else { r.ren_h / 8 }
+    app18.host.Gl.state(0)
+
+    // 4a. 高輝度抽出 (1/2)
+    app18.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
+    app18.host.Gl.use_prog(r.prog_extract)
+    app18.host.Gl.bind(0, 10000 + r.fbo_resolved)
+    app18.host.Gl.floats(r.prog_extract, "uScene", u0)
+    app18.host.Gl.full()
+
+    // 4b. タイトブラー (1/2 H → V)
+    app18.host.Gl.into(r.fbo_bloom_b, bw1, bh1, 0)
+    app18.host.Gl.use_prog(r.prog_blur)
+    app18.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
+    app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
+    let dir_h1: [f32; 2] = [1.2 / bw1.to_f32(), 0.0]
+    app18.host.Gl.floats(r.prog_blur, "uDir", dir_h1)
+    app18.host.Gl.full()
+
+    app18.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
+    app18.host.Gl.bind(0, 10000 + r.fbo_bloom_b)
+    app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
+    let dir_v1: [f32; 2] = [0.0, 1.2 / bh1.to_f32()]
+    app18.host.Gl.floats(r.prog_blur, "uDir", dir_v1)
+    app18.host.Gl.full()
+
+    // 4c. ワイドブラー (1/8 ダウンサンプル H → V × 2回)
+    app18.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
+    app18.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
+    app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
+    let dir_h2: [f32; 2] = [1.6 / bw2.to_f32(), 0.0]
+    app18.host.Gl.floats(r.prog_blur, "uDir", dir_h2)
+    app18.host.Gl.full()
+
+    app18.host.Gl.into(r.fbo_bloom_d, bw2, bh2, 0)
+    app18.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
+    app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
+    let dir_v2: [f32; 2] = [0.0, 1.6 / bh2.to_f32()]
+    app18.host.Gl.floats(r.prog_blur, "uDir", dir_v2)
+    app18.host.Gl.full()
+
+    app18.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
+    app18.host.Gl.bind(0, 10000 + r.fbo_bloom_d)
+    app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
+    let dir_h3: [f32; 2] = [2.4 / bw2.to_f32(), 0.0]
+    app18.host.Gl.floats(r.prog_blur, "uDir", dir_h3)
+    app18.host.Gl.full()
+
+    app18.host.Gl.into(r.fbo_bloom_d, bw2, bh2, 0)
+    app18.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
+    app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
+    let dir_v3: [f32; 2] = [0.0, 2.4 / bh2.to_f32()]
+    app18.host.Gl.floats(r.prog_blur, "uDir", dir_v3)
+    app18.host.Gl.full()
+
+    // === Pass 5: 最終合成（デフォルトフレームバッファへ） ===
+    app18.host.Gl.into(0, r.out_w, r.out_h, 0)
+    app18.host.Gl.use_prog(r.prog_comp)
+    app18.host.Gl.bind(0, 10000 + r.fbo_resolved)
+    app18.host.Gl.bind(1, 20000 + r.fbo_resolved)
+    app18.host.Gl.bind(2, 10000 + r.fbo_bloom_a)
+    app18.host.Gl.bind(3, 10000 + r.fbo_bloom_d)
+    app18.host.Gl.floats(r.prog_comp, "uScene", u0)
+    app18.host.Gl.floats(r.prog_comp, "uDepth", u1)
+    app18.host.Gl.floats(r.prog_comp, "uBloomTight", u2)
+    app18.host.Gl.floats(r.prog_comp, "uBloomWide", u3)
+    let inv_res: [f32; 2] = [1.0 / r.ren_w.to_f32(), 1.0 / r.ren_h.to_f32()]
+    app18.host.Gl.floats(r.prog_comp, "uInvRes", inv_res)
+    app18.host.Gl.full()
+}

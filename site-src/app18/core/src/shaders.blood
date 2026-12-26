@@ -1,0 +1,949 @@
+namespace app18.shaders
+
+// ---------------------------------------------------------------------------
+// 1. シャドウマップパス（深度のみ）
+// ---------------------------------------------------------------------------
+
+pub const VS_SHADOW: str = r#"#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+uniform mat4 uLightVP;
+uniform mat4 uModel;
+void main() {
+    gl_Position = uLightVP * uModel * vec4(aPos, 1.0);
+}
+"#
+
+pub const FS_SHADOW: str = r#"#version 300 es
+precision highp float;
+void main() {}
+"#
+
+// ---------------------------------------------------------------------------
+// 2. メイン PBR パス（基板・木机・金属・レシート・キーパッド・電子部品）
+// ---------------------------------------------------------------------------
+
+pub const VS_PBR: str = r#"#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNorm;
+layout(location=2) in vec2 aUv;
+layout(location=3) in vec3 aCol;
+layout(location=4) in vec3 aMat;
+
+uniform mat4 uVP;
+uniform mat4 uModel;
+uniform mat4 uLightVP;
+uniform vec2 uUvOffset;
+
+out vec3 vWorldPos;
+out vec3 vLocalPos;
+out vec3 vNorm;
+out vec2 vUv;
+out vec3 vCol;
+out vec3 vMat;
+out vec4 vLightPos;
+
+void main() {
+    vLocalPos = aPos;
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWorldPos = wp.xyz;
+    vNorm = normalize(mat3(uModel) * aNorm);
+    vUv = aUv + uUvOffset;
+    vCol = aCol;
+    vMat = aMat;
+    vLightPos = uLightVP * wp;
+    gl_Position = uVP * wp;
+}
+"#
+
+pub const FS_PBR: str = r#"#version 300 es
+precision highp float;
+
+in vec3 vWorldPos;
+in vec3 vLocalPos;
+in vec3 vNorm;
+in vec2 vUv;
+in vec3 vCol;
+in vec3 vMat;
+in vec4 vLightPos;
+
+uniform sampler2D uTexPcb;
+uniform sampler2D uTexWood;
+uniform sampler2D uTexReceipt;
+uniform sampler2D uTexKey;
+uniform sampler2D uShadowMap;
+uniform vec3 uCamPos;
+uniform float uTime;
+uniform float uNixieGlow;
+uniform float uHoverBoost;
+
+out vec4 oColor;
+
+const float PI = 3.14159265;
+
+vec3 safeNorm(vec3 v) {
+    float l = dot(v, v);
+    return l > 1e-10 ? v * inversesqrt(l) : vec3(0.0, 1.0, 0.0);
+}
+
+// 軽量ハッシュ＆2D値ノイズ（プロシージャル木目・金属微細傷・樹脂シボ用）
+float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm4(vec2 p) {
+    float s = 0.0;
+    float a = 0.5;
+    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    for (int i = 0; i < 4; i++) {
+        s += a * vnoise(p);
+        p = rot * p * 2.03 + vec2(17.3, 9.2);
+        a *= 0.5;
+    }
+    return s;
+}
+
+// 高コントラスト工房疑似HDRI（真鍮・赤銅・鋼の豊かな色味を飛ばさず、深い暗部と鋭いハイライトを両立）
+vec3 workshopEnv(vec3 R, float rough) {
+    float up = clamp(R.y, -1.0, 1.0);
+    // 深い暗部の工房天井と落ち着いた暖色の壁
+    vec3 darkWall = vec3(0.018, 0.012, 0.008);
+    vec3 midRoom  = vec3(0.088, 0.066, 0.044);
+    vec3 sky = mix(darkWall, midRoom, smoothstep(-0.15, 0.72, up));
+
+    // 水平付近に程よい暗帯（磨き真鍮・クロームに締まりを与えつつ、球体が目玉状に黒潰れしない自然な帯幅）
+    float horizonBand = exp(-abs(up - 0.14) * 5.2);
+    sky *= (1.0 - horizonBand * 0.50);
+    sky += vec3(0.045, 0.030, 0.014) * (1.0 - abs(up));
+
+    // 面光源1: 左奥上空の温かい工房デスクランプ（鋭く細身で白飛びを抑えつつ金属色を輝かせる）
+    float sharp1 = mix(86.0, 5.0, rough * rough);
+    vec3 l1 = normalize(vec3(-0.34, 0.86, -0.38));
+    float d1 = max(dot(R, l1), 0.0);
+    float strip1 = pow(d1, sharp1) * (1.85 - rough * 1.05);
+    float soft1  = pow(d1, mix(14.0, 3.0, rough)) * (0.48 - rough * 0.24);
+
+    // 面光源2: 右上奥のゴールデン作業灯（真鍮ギア・プーリー・ガバナーを豊かな黄金に輝かせる）
+    vec3 l2 = normalize(vec3(0.62, 0.68, -0.39));
+    float d2 = max(dot(R, l2), 0.0);
+    float spec2 = pow(d2, mix(54.0, 4.5, rough * rough)) * (1.45 - rough * 0.80);
+
+    // 面光源3: 左側からの控えめな窓光リム
+    vec3 l3 = normalize(vec3(-0.82, 0.44, 0.36));
+    float d3 = max(dot(R, l3), 0.0);
+    float spec3 = pow(d3, mix(36.0, 4.0, rough * rough)) * (0.58 - rough * 0.32);
+
+    // 面光源4: 手前斜め上の小さなキャッチライト（キーパッドを白飛びさせないよう控えめ）
+    vec3 l4 = normalize(vec3(0.28, 0.56, 0.78));
+    float d4 = max(dot(R, l4), 0.0);
+    float spec4 = pow(d4, mix(48.0, 5.0, rough * rough)) * (0.34 - rough * 0.18);
+
+    // 下半球: 使い込まれた木机と赤銅基板の濃厚な琥珀バウンス
+    float down = smoothstep(0.10, -0.55, up);
+    vec3 bounce = vec3(0.22, 0.11, 0.042) * down;
+
+    return sky
+        + vec3(1.36, 1.18, 0.92) * (strip1 + soft1)
+        + vec3(1.28, 0.96, 0.60) * spec2
+        + vec3(0.50, 0.58, 0.72) * spec3
+        + vec3(0.84, 0.70, 0.52) * spec4
+        + bounce;
+}
+
+// 16タップ回転ポアソン 2048px ソフトシャドウ
+float sampleShadow(vec4 lp, vec3 N, vec3 L) {
+    vec3 proj = lp.xyz / max(lp.w, 1e-5);
+    proj = proj * 0.5 + 0.5;
+    if (proj.x <= 0.005 || proj.x >= 0.995 || proj.y <= 0.005 || proj.y >= 0.995 || proj.z >= 0.999) {
+        return 1.0;
+    }
+    float ndl = max(dot(N, L), 0.0);
+    float bias = max(0.00055, 0.0020 * (1.0 - ndl));
+    float ang = hash21(gl_FragCoord.xy) * 6.283185;
+    float ca = cos(ang), sa = sin(ang);
+    mat2 rot = mat2(ca, -sa, sa, ca);
+    vec2 texel = vec2(1.0 / 2048.0) * 1.75;
+    const vec2 offs[16] = vec2[16](
+        vec2(-0.942, -0.399), vec2(0.945, -0.768),
+        vec2(-0.094, -0.929), vec2(0.344, 0.293),
+        vec2(-0.915, 0.457),  vec2(-0.815, -0.879),
+        vec2(-0.382, 0.276),  vec2(0.974, 0.756),
+        vec2(0.443, -0.975),  vec2(0.537, -0.473),
+        vec2(-0.264, -0.418), vec2(0.791, 0.190),
+        vec2(-0.241, 0.997),  vec2(-0.814, 0.914),
+        vec2(0.199, 0.786),   vec2(0.143, -0.141)
+    );
+    float sum = 0.0;
+    for (int i = 0; i < 16; i++) {
+        vec2 uv = proj.xy + (rot * offs[i]) * texel;
+        float d = texture(uShadowMap, uv).r;
+        sum += (proj.z - bias <= d) ? 1.0 : 0.0;
+    }
+    return sum / 16.0;
+}
+
+float D_GGX(float ndh, float a) {
+    float a2 = a * a;
+    float d = ndh * ndh * (a2 - 1.0) + 1.0;
+    return a2 / max(PI * d * d, 1e-6);
+}
+
+float G_Smith(float ndv, float ndl, float r) {
+    float k = (r + 1.0);
+    k = (k * k) * 0.125;
+    float gv = ndv / max(ndv * (1.0 - k) + k, 1e-5);
+    float gl = ndl / max(ndl * (1.0 - k) + k, 1e-5);
+    return gv * gl;
+}
+
+vec3 F_Schlick(float c, vec3 f0) {
+    float m = clamp(1.0 - c, 0.0, 1.0);
+    float m2 = m * m;
+    return f0 + (1.0 - f0) * (m2 * m2 * m);
+}
+
+// ワールド空間プロシージャル無垢木製作業机（規則的横継ぎ目を廃止！荒々しい年輪・微細繊維・作業傷・焦げ汚れ・全小物接地影）
+void evalWorkbenchWood(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) {
+    vec2 p = wp.xz;
+    // 2段ドメインワープ＋非周期広域杢目による自然な無垢広葉樹（スマホ縦の広域でも反復縞ゼロ！）
+    vec2 w1 = vec2(fbm4(p * 0.065 + vec2(1.7, 5.2)), fbm4(p * 0.085 + vec2(8.3, 2.1)));
+    float macroGrain = fbm4(vec2(p.x * 0.04, p.y * 0.14) + w1 * 1.6);
+    vec2 gp = vec2(p.x * 0.095 + w1.x * 1.9, p.y * 0.48 + w1.y * 3.1 + macroGrain * 2.2);
+    float warp = fbm4(gp * vec2(0.58, 0.42)) * 4.8;
+    float rings = sin(gp.y * 1.95 + warp * 2.35) * 0.5 + 0.5;
+    rings = mix(pow(rings, 0.82), macroGrain, 0.32);
+    // 多層木繊維＆導管の微細なザラつき（参照画像の荒々しく使い込まれた木肌！）
+    float fiber = fbm4(vec2(p.x * 0.75 + w1.x * 2.0, p.y * 8.5 + w1.y * 1.5));
+    float pore  = fbm4(vec2(p.x * 2.8, p.y * 22.0));
+    float dust  = fbm4(p * 0.35 + vec2(3.4, 9.1));
+    // 使い込まれた油染み・焦げ・色ムラ（大中小スケール）
+    float stain = fbm4(p * 0.075 + vec2(4.2, 1.9));
+    float burnSpot = smoothstep(0.66, 0.90, fbm4(p * 0.24 + vec2(11.4, 6.7)));
+    // ランダム方向の細かな工作引っ掻き傷・白っぽい擦り傷・打痕
+    float sc1 = smoothstep(0.76, 0.91, fbm4(vec2(p.x * 2.3 + p.y * 1.8, p.y * 8.2 - p.x * 2.6)));
+    float sc2 = smoothstep(0.81, 0.95, vnoise(vec2(p.x * 5.6 - p.y * 3.1, p.y * 14.0 + p.x * 2.1)));
+    float sc3 = smoothstep(0.84, 0.96, vnoise(vec2(p.x * 9.5 + p.y * 4.2, p.y * 5.2 - p.x * 7.8)));
+    float scratch = max(sc1 * 0.65, max(sc2 * 0.52, sc3 * 0.42));
+
+    // 参照画像の使い込まれたヴィンテージ無垢ウォールナット作業机（赤みのある深い栗色〜飴色ブラウン、緑みゼロの豊かな木肌！）
+    vec3 darkWood = vec3(0.036, 0.014, 0.005);
+    vec3 midWood  = vec3(0.220, 0.108, 0.044);
+    vec3 litWood  = vec3(0.415, 0.226, 0.098);
+    float tone = clamp(rings * 0.48 + fiber * 0.34 + pore * 0.18, 0.0, 1.0);
+    // 木目の明暗メリハリを写真らしく引き立てるコントラスト曲線
+    float toneSharp = smoothstep(0.08, 0.92, tone);
+    vec3 col = mix(darkWood, midWood, smoothstep(0.05, 0.50, toneSharp));
+    col = mix(col, litWood, smoothstep(0.48, 0.95, toneSharp));
+    col *= (0.64 + 0.46 * stain) * (1.0 - burnSpot * 0.42);
+    // 使い込まれた工房机の細かな引っ掻き傷・白い擦り傷・ハンダ跡
+    col = mix(col, vec3(0.50, 0.34, 0.18), scratch * 0.64);
+    col = mix(col, vec3(0.28, 0.18, 0.10), smoothstep(0.58, 0.85, dust) * 0.24);
+    // 基板のすぐ外周1.5cmのタイトな接地影＋広域の柔らか影の2段重ねで、基板が机上にどっしり沈み込む実写感！
+    vec2 dBoard = abs(p - vec2(0.0, 0.0)) - vec2(12.05, 8.05);
+    float distB = length(max(dBoard, 0.0));
+    float boardAoTight = mix(0.32, 1.0, smoothstep(0.0, 0.85, distB));
+    float boardAoWide  = mix(0.16, 1.0, smoothstep(0.0, 3.6, distB));
+    float boardAo = boardAoTight * (0.45 + 0.55 * boardAoWide);
+    float underB = (dBoard.x < 0.0 && dBoard.y < 0.0) ? 0.07 : 1.0;
+    float aoSolder = mix(0.20, 1.0, smoothstep(1.9, 3.9, length(p - vec2(-16.8, -3.9))));
+    float aoStand  = mix(0.24, 1.0, smoothstep(2.2, 4.5, length(p - vec2(14.4, -10.6))));
+    float aoMeter  = mix(0.24, 1.0, smoothstep(2.6, 5.1, length(p - vec2(-16.4, -12.3))));
+    // 増設ニキシー管サブボードが机上に落とす柔らかな浮遊アンビエント影
+    vec2 dSub = abs(p - vec2(6.80, -8.85)) - vec2(4.5, 0.9);
+    float aoSub    = mix(0.62, 1.0, smoothstep(0.0, 2.6, length(max(dSub, 0.0))));
+    float aoGreen  = mix(0.42, 1.0, smoothstep(1.1, 2.4, length(p - vec2(-17.8, 0.5))));
+    float aoCap    = mix(0.45, 1.0, smoothstep(0.35, 1.2, length(p - vec2(-15.3, 0.1))));
+    float aoTo220  = mix(0.48, 1.0, smoothstep(0.45, 1.4, length(p - vec2(-13.8, -3.2))));
+    albedo = col * min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoGreen * aoCap * aoTo220;
+
+    // 使い込まれた無垢材の微細導管ピット＋ニス艶ムラ（磨かれた艶面 rough=0.26 × 傷・剥げマット rough=0.92 の写真的対比！）
+    float pits = smoothstep(0.66, 0.89, vnoise(vec2(p.x * 16.0, p.y * 54.0)));
+    albedo *= (1.0 - pits * 0.26);
+    float varnishWear = fbm4(p * 0.18 + vec2(7.3, 2.8));
+    rough = clamp(0.27 + (1.0 - toneSharp) * 0.24 + scratch * 0.32 + varnishWear * 0.24 + pits * 0.14, 0.22, 0.94);
+    float h = rings * 0.22 + fiber * 0.28 - scratch * 0.28 - pits * 0.16;
+    N = safeNorm(N + vec3(-dFdx(h), 0.0, -dFdy(h)) * 0.52);
+}
+
+void main() {
+    vec3 N = safeNorm(vNorm);
+    vec3 V = safeNorm(uCamPos - vWorldPos);
+    vec3 albedo = vCol;
+    float rough = clamp(vMat.x, 0.05, 0.98);
+    float metal = clamp(vMat.y, 0.0, 1.0);
+    float matId = vMat.z;
+
+    // 質感別テクスチャ・プロシージャル合成
+    if (matId > 0.5 && matId < 1.5) {
+        // 1: メインPCB基板（A値: 0..80=基板, 110..195=銅箔/燻し赤銅, 200..235=銀ハンダ玉, 240..255=白シルク）
+        vec4 s = texture(uTexPcb, vUv);
+        albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
+        float mask = s.a;
+        // UV 1テクセル差分の滑らかソーベル法線（モアレ＆ブロックノイズ皆無でエッチング銅箔と丸いハンダ玉に本物の立体段差を生む！）
+        vec2 du = vec2(1.0 / 2048.0, 0.0);
+        vec2 dv = vec2(0.0, 1.0 / 1024.0);
+        float hL = texture(uTexPcb, vUv - du).a;
+        float hR = texture(uTexPcb, vUv + du).a;
+        float hU = texture(uTexPcb, vUv - dv).a;
+        float hD = texture(uTexPcb, vUv + dv).a;
+        // 白シルク以外の段差（内部エッチング銅箔＆銀ハンダ盛り）をキレのある立体法線化
+        float bumpScale = (mask > 0.92) ? 0.22 : ((mask > 0.77) ? 1.60 : ((mask > 0.60) ? 0.96 : 0.48));
+        N = safeNorm(N + vec3((hL - hR) * bumpScale, 0.0, (hU - hD) * bumpScale));
+
+        float flux = fbm4(vWorldPos.xz * 0.45 + vec2(3.1, 7.4));
+        float fineM = fbm4(vWorldPos.xz * 2.2 + vec2(1.4, 5.8));
+        if (mask > 0.92) {
+            // 白シルクインク（くっきりしたマット白、わずかに紙のような柔らかさ）
+            rough = 0.56;
+            metal = 0.0;
+        } else if (mask > 0.77) {
+            // ふっくら盛り上がったピカピカ鉛ハンダランド＆スルーホール玉
+            rough = 0.12;
+            metal = 0.97;
+        } else if (mask > 0.60) {
+            // 内部エッチング銅箔トレース（参照画像通りの落ち着いたシャンパン・クリーム銅の繊細な半艶！）
+            albedo *= (0.90 + 0.22 * fineM);
+            rough = 0.34 + flux * 0.10;
+            metal = 0.56;
+        } else if (mask > 0.35) {
+            // 外周の落ち着いたヴィンテージ薄銅フレーム（オレンジ額縁感を抑え基板と自然に一体化する渋銅！）
+            float patinaCu = fbm4(vWorldPos.xz * 1.2 + vec2(5.2, 2.7));
+            albedo *= (0.78 + 0.24 * fineM) * (0.86 + 0.20 * patinaCu);
+            rough = 0.38 + flux * 0.14;
+            metal = 0.58;
+        } else {
+            // ヴィンテージ半艶ベークライト／FR-4ガラスエポキシ地肌（人工格子感ゼロの有機的ガラス繊維艶ムラ＋フラックスムラ！）
+            float epox = fbm4(vWorldPos.xz * 7.2 + vec2(4.3, 1.9));
+            albedo *= (0.85 + 0.23 * flux + 0.06 * fineM);
+            rough = clamp(0.36 + flux * 0.16 + (epox - 0.5) * 0.06, 0.24, 0.72);
+            metal = 0.03;
+        }
+        // 基板上の全主要アセンブリ足元の1mm密着コンタクトシャドウ（浮き感を完全ゼロにする！）
+        vec2 dNix = abs(vWorldPos.xz - vec2(-5.05, -0.80)) - vec2(5.32, 1.30);
+        float aoNix = mix(0.62, 1.0, smoothstep(0.0, 0.65, length(max(dNix, 0.0))));
+        vec2 dRec = abs(vWorldPos.xz - vec2(-4.90, -5.20)) - vec2(1.65, 2.40);
+        float aoRec = mix(0.74, 1.0, smoothstep(0.0, 0.75, length(max(dRec, 0.0))));
+        vec2 dCrk = abs(vWorldPos.xz - vec2(-1.10, -3.50)) - vec2(1.90, 0.76);
+        float aoCrk = mix(0.68, 1.0, smoothstep(0.0, 0.48, length(max(dCrk, 0.0))));
+        vec2 dGr  = abs(vWorldPos.xz - vec2(7.50, -5.85)) - vec2(2.70, 0.95);
+        float aoGr  = mix(0.86, 1.0, smoothstep(0.0, 0.52, length(max(dGr, 0.0))));
+        float aoGov = mix(0.64, 1.0, smoothstep(0.95, 1.75, length(vWorldPos.xz - vec2(-0.30, 3.80))));
+        float aoSpr = mix(0.66, 1.0, smoothstep(1.22, 1.95, length(vWorldPos.xz - vec2(2.75, 0.95))));
+        float aoGyr = mix(0.68, 1.0, smoothstep(1.25, 2.00, length(vWorldPos.xz - vec2(-8.0, -4.4))));
+        albedo *= aoNix * aoRec * aoCrk * aoGr * aoGov * aoSpr * aoGyr;
+    } else if (matId > 1.5 && matId < 2.5) {
+        // 2: ワールド空間プロシージャル木製作業机
+        evalWorkbenchWood(vWorldPos, N, albedo, rough);
+        metal = 0.02;
+    } else if (matId > 2.5 && matId < 3.5) {
+        // 3: レシート感熱紙（清潔で明るいオフホワイト感熱紙＋繊細な紙繊維＋スリット直下2mmの鋭い差し込み影＆自然な下端カール！）
+        vec4 r = texture(uTexReceipt, vUv);
+        albedo = pow(max(r.rgb, vec3(0.001)), vec3(2.2));
+        float paperGrain = fbm4(vUv * 48.0);
+        float ripple = fbm4(vec2(vUv.x * 5.0, vUv.y * 9.0 + 1.4));
+        N = safeNorm(N + vec3((ripple - 0.5) * 0.05, 0.0, (paperGrain - 0.5) * 0.035));
+        // 上のスリット直下だけキュッと締まった影＋左右紙エッジの微細反り影＋下端の自然な丸み影
+        float slitShadow = mix(0.72, 1.0, smoothstep(0.0, 0.068, vUv.y));
+        float botShade = mix(1.0, 0.85, smoothstep(0.84, 1.0, vUv.y));
+        float sideEdge = mix(0.88, 1.0, smoothstep(0.0, 0.035, min(vUv.x, 1.0 - vUv.x)));
+        albedo *= (0.97 + 0.05 * paperGrain) * slitShadow * botShade * sideEdge;
+        rough = 0.86;
+        metal = 0.0;
+    } else if (matId > 3.5 && matId < 4.5) {
+        // 4: キートップ上面（艶あり漆黒硬質プラ＋クッキリ白数字＋穏やかな凹面、白飛び完全防止！）
+        vec4 k = texture(uTexKey, vUv);
+        albedo = pow(max(k.rgb, vec3(0.001)), vec3(2.2));
+        albedo += vec3(0.035, 0.02, 0.008) * uHoverBoost;
+        vec2 cell = vec2(fract(vUv.x * 10.0), vUv.y) - vec2(0.5);
+        N = safeNorm(N + vec3(-cell.x * 0.12, 0.0, -cell.y * 0.12));
+        float isInk = smoothstep(0.25, 0.65, max(k.r, max(k.g, k.b)));
+        rough = mix(0.18, 0.52, isInk);
+        metal = 0.01;
+    } else if (matId > 4.5 && matId < 5.5) {
+        // 5: 旋盤加工の真鍮・赤銅・クローム（滑らかなパティナ＆低周波ヘアライン粗さ変調、ブロックノイズ完全排除）
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        float patina = fbm4(vWorldPos.xz * 1.8 + vec2(vWorldPos.y * 2.2, 1.3));
+        float brush = fbm4(vec2(vUv.x * 24.0, vUv.y * 6.0));
+        albedo *= (0.84 + 0.24 * patina);
+        rough = clamp(rough + (patina - 0.5) * 0.08 + (brush - 0.5) * 0.06, 0.12, 0.48);
+    } else if (matId > 7.5 && matId < 8.5) {
+        // 8: 緑ドーターボード＆増設表示板PCB（本物のソルダーマスク下の微細銅箔トレース＋落ち着いた深エメラルド！）
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2)) * 0.72;
+        float tr = fbm4(vWorldPos.xz * 4.5);
+        // 緑レジスト越しにうっすら透ける細かい基板パターン
+        float gridX = smoothstep(0.42, 0.49, abs(fract(vWorldPos.x * 3.8) - 0.5));
+        float gridZ = smoothstep(0.42, 0.49, abs(fract(vWorldPos.z * 3.8) - 0.5));
+        float maskTrace = max(gridX * step(0.45, vnoise(floor(vWorldPos.xz * 1.4))), gridZ * step(0.55, vnoise(floor(vWorldPos.xz * 1.4 + 4.1))));
+        albedo *= (0.86 + 0.22 * tr + 0.14 * maskTrace);
+        rough = mix(0.40, 0.30, maskTrace);
+        metal = 0.05;
+    } else if (matId > 8.5 && matId < 9.5) {
+        // 9: 36山精密ローレット（ナーリング）加工金属（キレのある周期溝＋深い谷AO！）
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        float kWave = sin(vUv.x * 226.195) * 0.5 + 0.5; // 36*2pi 精密ローレット
+        float groove = smoothstep(0.14, 0.86, kWave);
+        albedo *= (0.52 + 0.56 * groove);
+        rough = clamp(rough + (1.0 - groove) * 0.24, 0.15, 0.56);
+    } else if (matId > 9.5 && matId < 10.5) {
+        // 10: リボンケーブル（滑らかな曲面上に16本芯線のかまぼこ型立体法線バンプ＋谷影＋端ストライプ！）
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        float wires = 16.0;
+        float wf = fract(vUv.x * wires);
+        float ridge = sin(wf * PI);
+        float slope = cos(wf * PI); // -1..+1 の各芯線左右の丸み傾き！
+        // 16本1本ずつが丸く隆起し、細いハイライト筋が走る本物フラットケーブルの立体法線！
+        // 横リボン(Z幅)と縦リボン(X幅)をワールド位置から自動判別して正確な直交方向へ法線摂動
+        vec3 bumpDir = (vWorldPos.x > 1.2) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+        N = safeNorm(N + bumpDir * (slope * 0.36));
+        if (vUv.x < 1.0 / wires) {
+            albedo = pow(vec3(0.66, 0.21, 0.18), vec3(2.2));
+        } else if (vUv.x > 1.0 - 1.0 / wires) {
+            albedo = pow(vec3(0.26, 0.42, 0.58), vec3(2.2));
+        }
+        albedo *= (0.50 + 0.54 * ridge);
+        rough = mix(0.68, 0.30, ridge);
+    } else if (matId > 10.5 && matId < 11.5) {
+        // 11: DIP IC モールド樹脂（微細梨地シボ＋IC個体ごとに異なる2行型番レーザー刻印！）
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        float grain = fbm4(vWorldPos.xz * 28.0);
+        rough = clamp(rough + (grain - 0.5) * 0.08, 0.30, 0.56);
+        if (N.y > 0.7) {
+            // ICのワールド座標から個体別シードを生成（全18個の型番印字が別々の本物ICに！）
+            vec2 icSeed = floor(vWorldPos.xz * 0.85) * vec2(13.7, 29.3);
+            float row1 = smoothstep(0.28, 0.33, vUv.y) * smoothstep(0.45, 0.40, vUv.y);
+            float row2 = smoothstep(0.55, 0.60, vUv.y) * smoothstep(0.72, 0.67, vUv.y);
+            float segs = step(0.26, hash21(floor(vec2(vUv.x * 26.0, vUv.y * 8.0)) + icSeed));
+            float margin = smoothstep(0.14, 0.20, vUv.x) * smoothstep(0.88, 0.82, vUv.x);
+            float txt = (row1 + row2) * segs * margin;
+            albedo = mix(albedo, vec3(0.30, 0.30, 0.28), txt * 0.50);
+        }
+    } else if (matId > 11.5 && matId < 12.5) {
+        // 12: ハンダ巻きスプールの細かい金属線巻き筋＋上面ラベル印刷風
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        float turns = sin(vUv.y * 160.0) * 0.5 + 0.5;
+        albedo *= (0.64 + 0.44 * turns);
+        rough = clamp(0.18 + (1.0 - turns) * 0.22, 0.14, 0.48);
+    } else if (matId > 12.5 && matId < 13.5) {
+        // 13: ハンダごて台の黄色クリーニングスポンジ（多孔質セル＋中央丸穴＋焦げ＋こて先拭き取り跡の銀ハンダくず＋外周皿縁影！）
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        float pores = fbm4(vWorldPos.xz * 15.0);
+        float pores2 = vnoise(vWorldPos.xz * 46.0);
+        float rHole = length(vUv - vec2(0.50, 0.50));
+        float holeMask = smoothstep(0.16, 0.11, rHole);
+        float burn = exp(-rHole * rHole * 12.0);
+        float edgeShade = smoothstep(0.0, 0.08, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));
+        albedo *= (0.64 + 0.40 * pores + 0.16 * pores2) * (0.68 + 0.32 * edgeShade);
+        albedo = mix(albedo, vec3(0.085, 0.052, 0.022), burn * 0.74);
+        // 中央穴周りの極小銀ハンダ拭き取り粒（実機ハンダごて台の象徴ディテール！）
+        float fleck = smoothstep(0.955, 0.985, vnoise(vUv * 54.0 + vec2(4.2, 1.7))) * smoothstep(0.36, 0.18, rHole) * (1.0 - holeMask);
+        albedo = mix(albedo, vec3(0.72, 0.74, 0.78), fleck * 0.85);
+        // 中央のこて先拭き取り用丸穴（奥の暗い皿底が覗く！）
+        albedo = mix(albedo, vec3(0.014, 0.011, 0.009), holeMask * 0.93);
+        rough = mix(0.95, 0.18, fleck);
+        metal = fleck * 0.92;
+    } else if (matId > 13.5 && matId < 14.5) {
+        // 14: ハンダ巻きスプール上面の紙ラベル（円弧工業印刷＋微細仕様テキスト帯＋経年紙質感！）
+        vec2 c = vUv - vec2(0.5);
+        float rr = length(c) * 2.0; // 0..1
+        float ang = atan(c.y, c.x);
+        float paper = fbm4(vUv * 26.0);
+        // 清潔な白工業紙ラベル（わずかにクリーム味を帯びたマット紙）
+        albedo = pow(vec3(0.90, 0.89, 0.85), vec3(2.2)) * (0.91 + 0.12 * paper);
+        // 内外周の繊細な黒リング線
+        float ring1 = smoothstep(0.014, 0.003, abs(rr - 0.86));
+        float ring2 = smoothstep(0.010, 0.003, abs(rr - 0.56));
+        float ring3 = smoothstep(0.008, 0.002, abs(rr - 0.80));
+        // 円弧に沿った工業テキスト風マイクロ文字パターン（ブランド名ボールド帯＋仕様細字行のメリハリ！）
+        float band1 = smoothstep(0.68, 0.70, rr) * smoothstep(0.80, 0.78, rr);
+        float band2 = smoothstep(0.58, 0.60, rr) * smoothstep(0.655, 0.64, rr);
+        float glyph1 = step(0.28, hash21(vec2(floor(ang * 18.0), floor(rr * 32.0))));
+        float glyph2 = step(0.36, hash21(vec2(floor(ang * 32.0 + 3.1), floor(rr * 46.0))));
+        float arcMask1 = smoothstep(0.12, 0.22, abs(sin(ang + 0.55)));
+        float arcMask2 = smoothstep(0.32, 0.42, abs(cos(ang - 0.35)));
+        float ink = max(max(ring1 * 0.56, ring2 * 0.46), ring3 * 0.36);
+        ink = max(ink, band1 * glyph1 * arcMask1 * 0.64);
+        ink = max(ink, band2 * glyph2 * arcMask2 * 0.48);
+        albedo = mix(albedo, vec3(0.06, 0.065, 0.07), clamp(ink, 0.0, 0.68));
+        // 中央穴周りの暗いプラ縁影
+        float holeShade = smoothstep(0.36, 0.46, rr);
+        albedo *= (0.45 + 0.55 * holeShade);
+        rough = 0.72;
+        metal = 0.0;
+    } else if (matId > 14.5 && matId < 15.5) {
+        // 15: マルチメーター黒パネル上面（端子ラベル白枠・レンジ目盛り・記号シルク印刷！）
+        albedo = pow(vec3(0.068, 0.070, 0.078), vec3(2.2));
+        float grain = vnoise(vUv * 60.0);
+        rough = 0.42 + grain * 0.08;
+        metal = 0.03;
+        // 外周の細い白枠ライン＋下部3端子周りの警告枠＆白ラベル文字
+        float borderX = smoothstep(0.016, 0.005, abs(abs(vUv.x - 0.5) - 0.44)) * step(0.08, vUv.y) * step(vUv.y, 0.92);
+        float borderY = smoothstep(0.018, 0.006, abs(abs(vUv.y - 0.5) - 0.42)) * step(0.06, vUv.x) * step(vUv.x, 0.94);
+        float divLine = smoothstep(0.014, 0.004, abs(vUv.y - 0.42)) * step(0.08, vUv.x) * step(vUv.x, 0.92);
+        // 上部のロータリーレンジ円弧目盛り
+        float rDial = length((vUv - vec2(0.5, 0.02)) * vec2(1.0, 1.3));
+        float dialArc = smoothstep(0.015, 0.004, abs(rDial - 0.36)) * step(vUv.y, 0.38);
+        // 端子上の微小記号印字（COM / VΩmA / 10A風）
+        float lblBand = smoothstep(0.47, 0.49, vUv.y) * smoothstep(0.56, 0.54, vUv.y);
+        float lblChars = step(0.38, hash21(vec2(floor(vUv.x * 38.0), floor(vUv.y * 22.0))));
+        float lblCols = step(0.14, fract(vUv.x * 3.0)) * step(fract(vUv.x * 3.0), 0.82);
+        float whiteSilk = max(max(borderX, borderY) * 0.55, max(divLine * 0.72, max(dialArc * 0.65, lblBand * lblChars * lblCols * 0.85)));
+        albedo = mix(albedo, vec3(0.68, 0.68, 0.66), clamp(whiteSilk, 0.0, 0.9));
+        // 赤端子の小さな赤注意マーク
+        float redMark = step(0.70, vUv.x) * step(vUv.x, 0.88) * step(0.47, vUv.y) * step(vUv.y, 0.55) * lblChars;
+        albedo = mix(albedo, vec3(0.62, 0.08, 0.06), redMark * 0.85);
+    } else if (matId > 15.5 && matId < 16.5) {
+        // 16: レシートロール紙（側面は清潔なマット白紙繊維、左右端面は幾重にも巻かれた同心円紙層！）
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        float fiber = fbm4(vWorldPos.xz * 22.0 + vWorldPos.y * 14.0);
+        if (abs(N.x) > 0.7) {
+            vec2 c = vUv - vec2(0.5);
+            float rr = length(c) * 2.0;
+            float layers = sin(rr * 88.0 + atan(c.y, c.x) * 1.0) * 0.5 + 0.5;
+            float ringShade = mix(0.78, 1.0, layers);
+            float innerCore = smoothstep(0.32, 0.42, rr);
+            albedo *= ringShade * (0.70 + 0.30 * innerCore) * (0.94 + 0.08 * fiber);
+        } else {
+            albedo *= (0.97 + 0.05 * fiber);
+        }
+        rough = 0.78;
+        metal = 0.0;
+    } else if (matId > 16.5 && matId < 17.5) {
+        // 17: 演算子「×」「=」の無反射アンチグレア漆黒光学窓（正反射による白っぽさを100%撲滅！）
+        albedo = vec3(0.0025, 0.0020, 0.0028);
+        rough = 0.86;
+        metal = 0.0;
+    } else if (matId > 17.5 && matId < 18.5) {
+        // 18: 旋盤切削金属（同心円の極細切削溝＋ラジアル異方性スピン光沢＋アンティーク油膜パティナ！歯車・プーリー・クランクに実機の重厚感！）
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        vec2 c = vUv - vec2(0.5);
+        float rr = length(c) * 2.0;
+        float ang = atan(c.y, c.x);
+        // 細かい旋盤レコード溝（高周波すぎない滑らか同心円）
+        float lathe = sin(rr * 64.0) * 0.5 + 0.5;
+        // 回転切削特有のX字状ラジアル異方性スピン輝き（本物のアルミ・真鍮挽き物の象徴！）
+        float aniso = pow(abs(sin(ang * 2.0 + 0.65)), 1.65);
+        float patina = fbm4(vWorldPos.xz * 2.1 + vec2(2.3, 4.1));
+        float oilFilm = fbm4(vWorldPos.xz * 5.4 + vec2(7.1, 1.8));
+        // 側面・エッジ・歯底にわずかな焼き付き暗部を入れて立体的な彫りの深さを強調
+        float sideShade = mix(0.76, 1.0, smoothstep(0.15, 0.85, abs(N.y)));
+        albedo *= (0.74 + 0.26 * lathe) * (0.85 + 0.24 * aniso) * (0.84 + 0.22 * patina) * sideShade;
+        rough = clamp(rough + (1.0 - lathe) * 0.11 - aniso * 0.065 + (oilFilm - 0.5) * 0.09, 0.13, 0.52);
+    } else {
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+    }
+
+    // 幾何学的スペキュラAA（微細エッジのちらつき防止）
+    vec3 dndu = dFdx(N);
+    vec3 dndv = dFdy(N);
+    float variance = dot(dndu, dndu) + dot(dndv, dndv);
+    rough = clamp(sqrt(rough * rough + min(variance * 0.28, 0.14)), 0.07, 0.98);
+
+    // 主光1（左奥上空からの温かい作業灯）
+    vec3 L = normalize(vec3(-0.32, 0.88, -0.35));
+    vec3 H = safeNorm(L + V);
+    float ndl = max(dot(N, L), 0.0);
+    float ndv = max(dot(N, V), 0.001);
+    float ndh = max(dot(N, H), 0.0);
+    float hdv = max(dot(H, V), 0.0);
+
+    vec3 f0 = mix((matId > 16.5 && matId < 17.5) ? vec3(0.006) : vec3(0.04), albedo, metal);
+    float a = rough * rough;
+    float D = D_GGX(ndh, a);
+    float G = G_Smith(ndv, ndl, rough);
+    vec3 F = F_Schlick(hdv, f0);
+    vec3 spec = min((D * G * F) / max(4.0 * ndv * ndl, 1e-4), vec3(1.05));
+    vec3 kD = (vec3(1.0) - F) * (1.0 - metal);
+
+    float shadow = sampleShadow(vLightPos, N, L);
+    // 参照画像の澄んだ一眼レフ工房作業灯（白レシート・銀ハンダ・銀アルミが凛と澄み、真鍮とオレンジニキシーが宝石のように映える！）
+    vec3 sunCol = vec3(1.48, 1.28, 1.03);
+    vec3 lo = (kD * albedo / PI + spec) * sunCol * ndl * (0.12 + 0.88 * shadow);
+
+    // 主光2（右側上空からのクリーン・ウォーム作業リフレクタ）
+    vec3 L2 = normalize(vec3(0.42, 0.84, -0.34));
+    vec3 H2 = safeNorm(L2 + V);
+    float ndl2 = max(dot(N, L2), 0.0);
+    float ndh2 = max(dot(N, H2), 0.0);
+    float hdv2 = max(dot(H2, V), 0.0);
+    float D2 = D_GGX(ndh2, a);
+    float G2 = G_Smith(ndv, ndl2, rough);
+    vec3 F2 = F_Schlick(hdv2, f0);
+    vec3 spec2 = min((D2 * G2 * F2) / max(4.0 * ndv * ndl2, 1e-4), vec3(1.10));
+    vec3 kD2 = (vec3(1.0) - F2) * (1.0 - metal);
+    vec3 light2Col = vec3(1.14, 1.00, 0.79);
+    lo += (kD2 * albedo / PI * 0.62 + spec2 * mix(0.32, 1.28, metal)) * light2Col * ndl2 * (0.45 + 0.55 * shadow);
+
+    // メインニキシー管4本個別位置からの濃厚な朱赤〜オレンジ照り返し（緑バックボード奥壁による物理遮蔽で奥の白いレシートをピンクに汚さない！）
+    float nixBackShield = mix(0.14, 1.0, smoothstep(-2.35, -1.75, vWorldPos.z));
+    // レシート紙自身(matId==3)はさらに控えめな照り返しにして清潔な白感を守る
+    float recShield = (matId > 2.5 && matId < 3.5) ? 0.10 : nixBackShield;
+    const float nxs[4] = float[4](-8.80, -5.85, -2.45, -0.70);
+    for (int i = 0; i < 4; i++) {
+        vec3 np = vec3(nxs[i], 1.50, -0.35);
+        vec3 dn = np - vWorldPos;
+        float d2 = dot(dn, dn) + 0.95;
+        vec3 ln = dn * inversesqrt(d2);
+        float ndln = max(dot(N, ln), 0.0);
+        vec3 hn = safeNorm(ln + V);
+        float sn = pow(max(dot(N, hn), 0.0), mix(38.0, 5.0, rough));
+        vec3 nc = vec3(1.0, 0.24, 0.015) * (3.15 * uNixieGlow * recShield / d2);
+        lo += (albedo * (1.0 - metal) * 0.90 + f0 * sn * 1.15) * nc * (0.20 + 0.80 * ndln);
+    }
+
+    // 増設ニキシー管サブボードからの温かなオレンジ照り返し
+    vec3 nixSubPos = vec3(6.8, 1.85, -8.55);
+    vec3 ds = nixSubPos - vWorldPos;
+    float d2s = dot(ds, ds) + 2.4;
+    vec3 ls = ds * inversesqrt(d2s);
+    float ndls = max(dot(N, ls), 0.0);
+    vec3 nixSubCol = vec3(1.0, 0.30, 0.04) * (2.6 * uNixieGlow / d2s);
+    lo += (albedo * (1.0 - metal) * 0.85) * nixSubCol * (0.18 + 0.82 * ndls);
+
+    // 高コントラスト工房IBL（物理真鍮・赤銅・クロームが参照画像そのままに煌めく金属反射！）
+    vec3 R = reflect(-V, N);
+    vec3 envSpec = workshopEnv(R, rough);
+    vec3 envDiff = workshopEnv(N, 0.94);
+    vec3 Fv = F_Schlick(ndv, f0);
+    float specAtten = (1.0 - rough * 0.46);
+    vec3 amb = (vec3(1.0) - Fv) * (1.0 - metal) * albedo * envDiff * 0.56
+             + envSpec * Fv * specAtten * mix(0.85, 1.48, metal);
+
+    // 基板面付近の自然な接地キャビティAO（PBR反射は最大1.75に抑えてニキシー管のみBloomさせる！）
+    float cavity = smoothstep(-0.78, 0.30, vWorldPos.y) * 0.24 + 0.76;
+    vec3 col = min((lo + amb) * cavity, vec3(1.75));
+
+    if (any(isnan(col)) || any(isinf(col))) col = vec3(0.04);
+    oColor = vec4(max(col, vec3(0.0)), 1.0);
+}
+"#
+
+// ---------------------------------------------------------------------------
+// 3. ニキシー管 内部発光カソードパス（HDR 加算発光）
+// ---------------------------------------------------------------------------
+
+pub const VS_NIXIE: str = r#"#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=2) in vec2 aUv;
+uniform mat4 uVP;
+uniform mat4 uModel;
+uniform vec2 uUvOffset;
+out vec2 vUv;
+void main() {
+    vUv = aUv + uUvOffset;
+    gl_Position = uVP * uModel * vec4(aPos, 1.0);
+}
+"#
+
+pub const FS_NIXIE: str = r#"#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uTexNixie;
+uniform vec4 uGlowColor; // rgb=発光色(HDR), a=強度（負値は未点灯カソードの暗色シルエット）
+uniform float uTime;
+out vec4 oColor;
+
+void main() {
+    vec4 s = texture(uTexNixie, vUv);
+    float core = s.r;
+    float halo = s.g;
+    if (uGlowColor.a < 0.0) {
+        // 未点灯カソード金属ワイヤー（暗い銅〜鉄ワイヤーの繊細なシルエット）
+        float wire = smoothstep(0.18, 0.72, core);
+        if (wire < 0.05) discard;
+        oColor = vec4(uGlowColor.rgb * wire, wire * (-uGlowColor.a));
+        return;
+    }
+    float flicker = 0.97 + 0.03 * sin(uTime * 41.0 + vUv.x * 29.0);
+    // 参照画像そのままの炎のような純ネオン放電色（白熱黄金芯＋燃える深い真紅オレンジプラズマ！）
+    vec3 coreCol  = vec3(1.0, 0.60, 0.065) * pow(core, 1.35) * 3.60;
+    vec3 midCol   = vec3(1.0, 0.15, 0.002) * halo * 3.05;
+    vec3 outerCol = uGlowColor.rgb * pow(halo, 0.76) * 0.44;
+    vec3 col = (coreCol + midCol + outerCol) * uGlowColor.a * flicker;
+    float alpha = clamp(max(core, halo * 0.90) * uGlowColor.a, 0.0, 1.0);
+    if (alpha < 0.01) discard;
+    oColor = vec4(col, alpha);
+}
+"#
+
+// ---------------------------------------------------------------------------
+// 4. ニキシー管 透明ガラスドーム＆内部六角メッシュパス
+// ---------------------------------------------------------------------------
+
+pub const VS_GLASS: str = r#"#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNorm;
+layout(location=2) in vec2 aUv;
+uniform mat4 uVP;
+uniform mat4 uModel;
+out vec3 vWorldPos;
+out vec3 vNorm;
+out vec2 vUv;
+void main() {
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWorldPos = wp.xyz;
+    vNorm = normalize(mat3(uModel) * aNorm);
+    vUv = aUv;
+    gl_Position = uVP * wp;
+}
+"#
+
+pub const FS_GLASS: str = r#"#version 300 es
+precision highp float;
+in vec3 vWorldPos;
+in vec3 vNorm;
+in vec2 vUv;
+uniform vec3 uCamPos;
+uniform float uNixieGlow;
+uniform float uSubHunLit;
+out vec4 oColor;
+
+void main() {
+    vec3 N = normalize(vNorm);
+    vec3 V = normalize(uCamPos - vWorldPos);
+    float ndv = max(dot(N, V), 0.0);
+    float fresnel = pow(1.0 - ndv, 4.4);
+
+    // ガラス管の物理反射（CG的な白丸スポットを抑え、本物の円筒ガラス特有の左右縦筋＋ドーム上肩カーブ光を主役に！）
+    vec3 R = reflect(-V, N);
+    vec3 l1 = normalize(vec3(-0.48, 0.58, 0.65));
+    vec3 l2 = normalize(vec3(0.62, 0.50, 0.60));
+    vec3 l3 = normalize(vec3(-0.14, 0.84, 0.52));
+    float spec1 = pow(max(dot(R, l1), 0.0), 340.0) * 0.42;
+    float spec2 = pow(max(dot(R, l2), 0.0), 260.0) * 0.34;
+    float spec3 = pow(max(dot(R, l3), 0.0), 220.0) * 0.32;
+    // 左右エッジの極細ガラス肉厚縦筋（本物のホウケイ酸ガラス管の縦ハイライトライン！）
+    float streakL = pow(max(dot(N, normalize(vec3(-0.88, 0.12, 0.46))), 0.0), 72.0);
+    float streakR = pow(max(dot(N, normalize(vec3( 0.89, 0.12, 0.44))), 0.0), 82.0);
+    float streakZone = smoothstep(0.05, 0.14, vUv.y) * smoothstep(0.84, 0.66, vUv.y);
+    // 丸肩ドーム上端の細く繊細な白い弧状ハイライト（硬質ホウケイ酸ガラスのシャープな映り込み！）
+    float domeArc = pow(max(dot(N, normalize(vec3(-0.14, 0.80, 0.58))), 0.0), 115.0)
+                  * smoothstep(0.68, 0.80, vUv.y) * smoothstep(0.95, 0.85, vUv.y);
+    float edgeHighlight = (streakL * 1.22 + streakR * 0.86) * streakZone + domeArc * 1.24;
+
+    // 内部の繊細でシャープな六角ハニカムアノード金網（俯瞰で数字の手前を通る上部域までカバーし、側面白化ゼロの暗鉄金網！）
+    float inMeshZone = smoothstep(0.06, 0.12, vUv.y) * smoothstep(0.80, 0.70, vUv.y);
+    vec2 g = vec2(vUv.x * 26.0, vUv.y * 16.5);
+    float d1 = abs(fract(g.x + g.y * 0.5) - 0.5);
+    float d2 = abs(fract(g.x - g.y * 0.5) - 0.5);
+    float d3 = abs(fract(g.y) - 0.5);
+    float w1 = min(fwidth(d1) * 1.05, 0.06);
+    float w2 = min(fwidth(d2) * 1.05, 0.06);
+    float w3 = min(fwidth(d3) * 1.05, 0.06);
+    float hexWire = max(
+        smoothstep(0.448 - w1, 0.486 + w1 * 0.4, d1),
+        max(smoothstep(0.448 - w2, 0.486 + w2 * 0.4, d2), smoothstep(0.452 - w3, 0.488 + w3 * 0.4, d3))
+    );
+    // 視線が浅すぎる側面でのモアレ・白化をフェードアウトさせ、正面〜斜め45°で一番繊細に暗鉄金網が透ける！
+    float grid = hexWire * inMeshZone * smoothstep(0.14, 0.42, ndv);
+
+    // ガラス頂点排気チップの小さな白点ハイライト
+    float topCap = smoothstep(0.86, 0.97, vUv.y);
+    float tipShine = pow(max(dot(N, normalize(vec3(-0.08, 0.94, 0.33))), 0.0), 90.0) * topCap * 0.78;
+
+    // 増設表示板の百の位（x ≈ 7.55, z < -7.5）が消灯中は内部自発光を抑え、隣の1からの僅かな漏れ光だけを残す物理正確な透明ガラス！
+    float isSubHun = step(6.95, vWorldPos.x) * step(vWorldPos.x, 8.05) * step(vWorldPos.z, -7.5);
+    float localGlow = uNixieGlow * mix(1.0, mix(0.14, 1.0, uSubHunLit), isSubHun);
+
+    // クリアガラスの物理表現：上半分は完全クリア、左右の肉厚ガラス壁にオレンジ内部全反射(TIR)＋締まった底面全反射リング！
+    float baseGlassRing = smoothstep(0.0, 0.035, vUv.y) * smoothstep(0.14, 0.04, vUv.y);
+    float lowerGlow = smoothstep(0.02, 0.18, vUv.y) * smoothstep(0.54, 0.15, vUv.y) * ndv;
+    // 左右のガラス肉厚をネオン光が全反射して伝わる本物真空管特有のアンバー縁光 (TIR)！
+    float tirWall = pow(1.0 - ndv, 3.8) * smoothstep(0.04, 0.16, vUv.y) * smoothstep(0.74, 0.42, vUv.y);
+    vec3 volumeGlow = vec3(1.0, 0.22, 0.008) * (lowerGlow * 0.13 + baseGlassRing * 0.88 + tirWall * 0.48) * localGlow;
+    vec3 rimGlow = mix(vec3(0.86, 0.90, 0.94), vec3(1.0, 0.30, 0.025), smoothstep(0.72, 0.14, vUv.y) * mix(1.0, mix(0.15, 1.0, uSubHunLit), isSubHun))
+                 * (pow(1.0 - ndv, 4.6) * 0.72) * (0.45 + 0.55 * localGlow);
+    // ガラス白反射は必ず 1.36 以下にクランプし、Bloom暴走（白玉化）を100%防ぐ！
+    vec3 specCol = vec3(1.0, 0.99, 0.96) * min(spec1 + spec2 + spec3 + tipShine + edgeHighlight, 1.36);
+    // ハニカム金網：暗鉄ワイヤー（正面で数字の手前を極細に横切り、写真の真空管と同じ立体感を生む！）
+    vec3 meshCol = vec3(0.025, 0.008, 0.002);
+
+    float specMask = clamp((spec1 + spec2 + spec3 + tipShine + edgeHighlight) * 0.46, 0.0, 0.80);
+    float alpha = clamp(0.015 + lowerGlow * 0.055 + baseGlassRing * 0.32 + tirWall * 0.18 + pow(1.0 - ndv, 4.4) * 0.30 + specMask + grid * 0.52, 0.015, 0.92);
+    vec3 innerCol = mix(volumeGlow + rimGlow, meshCol, grid * 0.86);
+    vec3 col = innerCol + specCol * (1.0 - grid * 0.35);
+    oColor = vec4(col, alpha);
+}
+"#
+
+// ---------------------------------------------------------------------------
+// 5. ポストプロセス共通 フルスクリーン三角形 VS
+// ---------------------------------------------------------------------------
+
+pub const VS_FULL: str = r#"#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+    vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+    vUv = p * 0.5 + 0.5;
+    gl_Position = vec4(p, 0.0, 1.0);
+}
+"#
+
+// Bloom 高輝度抽出（ソフトニー）
+pub const FS_BLOOM_EXTRACT: str = r#"#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uScene;
+out vec4 oColor;
+void main() {
+    vec3 c = texture(uScene, vUv).rgb;
+    if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
+    float lum = max(c.r, max(c.g, c.b));
+    float thr = 1.95;
+    float soft = clamp((lum - thr + 0.25) / 0.50, 0.0, 1.0);
+    float contrib = max(lum - thr, 0.0) + soft * soft * 0.14;
+    vec3 outC = c * (contrib / max(lum, 1e-4));
+    oColor = vec4(min(outC, vec3(14.0)), 1.0);
+}
+"#
+
+// Bloom ガウスブラー（uDir で水平／垂直切替）
+pub const FS_BLUR: str = r#"#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uSrc;
+uniform vec2 uDir;
+out vec4 oColor;
+void main() {
+    vec3 sum = texture(uSrc, vUv).rgb * 0.227027;
+    sum += (texture(uSrc, vUv + uDir * 1.3846).rgb + texture(uSrc, vUv - uDir * 1.3846).rgb) * 0.316216;
+    sum += (texture(uSrc, vUv + uDir * 3.2307).rgb + texture(uSrc, vUv - uDir * 3.2307).rgb) * 0.070270;
+    oColor = vec4(sum, 1.0);
+}
+"#
+
+// 最終合成（多半径16タップ深度SSAO ＋ 2段広狭Bloom ＋ CAS風鮮鋭化 ＋ ビネット ＋ PBR Neutral トーンマップ）
+pub const FS_COMPOSITE: str = r#"#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uScene;
+uniform sampler2D uDepth;
+uniform sampler2D uBloomTight;
+uniform sampler2D uBloomWide;
+uniform vec2 uInvRes;
+out vec4 oColor;
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+// 深度バッファを線形ビュー距離へ変換（near=0.5, far=220.0）
+float linearDepth(float d) {
+    float z = d * 2.0 - 1.0;
+    return (2.0 * 0.5 * 220.0) / max(220.0 + 0.5 - z * (220.0 - 0.5), 0.001);
+}
+
+// Khronos PBR Neutral トーンマッピング
+vec3 pbrNeutralToneMap(vec3 color) {
+    const float startCompression = 0.8 - 0.04;
+    const float desaturation = 0.14;
+    float x = min(color.r, min(color.g, color.b));
+    float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+    color -= offset;
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak < startCompression) return max(color, vec3(0.0));
+    const float d = 1.0 - startCompression;
+    float newPeak = 1.0 - d * d / (peak + d - startCompression);
+    color *= newPeak / peak;
+    float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
+    return max(mix(color, vec3(newPeak), g), vec3(0.0));
+}
+
+void main() {
+    vec3 col = texture(uScene, vUv).rgb;
+    vec3 bTight = texture(uBloomTight, vUv).rgb;
+    vec3 bWide  = texture(uBloomWide, vUv).rgb;
+    if (any(isnan(col)) || any(isinf(col))) col = vec3(0.0);
+    if (any(isnan(bTight)) || any(isinf(bTight))) bTight = vec3(0.0);
+    if (any(isnan(bWide)) || any(isinf(bWide))) bWide = vec3(0.0);
+
+    // 軽いコントラスト適応シャープニング（CAS風：金属エッジ・配線・文字を写真のようにカリッと立てる）
+    vec3 cL = texture(uScene, vUv - vec2(uInvRes.x, 0.0)).rgb;
+    vec3 cR = texture(uScene, vUv + vec2(uInvRes.x, 0.0)).rgb;
+    vec3 cU = texture(uScene, vUv - vec2(0.0, uInvRes.y)).rgb;
+    vec3 cD = texture(uScene, vUv + vec2(0.0, uInvRes.y)).rgb;
+    vec3 avgN = (cL + cR + cU + cD) * 0.25;
+    vec3 sharp = col + clamp(col - avgN, vec3(-0.18), vec3(0.18)) * 0.34;
+    col = max(sharp, vec3(0.0));
+
+    // 多半径16タップ回転深度SSAO（近距離の鋭い隙間影＋中距離の柔らかな接地影）
+    float zc = linearDepth(texture(uDepth, vUv).r);
+    float ang = hash21(gl_FragCoord.xy) * 6.283185;
+    float ca = cos(ang), sa = sin(ang);
+    mat2 rot = mat2(ca, -sa, sa, ca);
+    const vec2 dirs[8] = vec2[8](
+        vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
+        vec2(0.707, 0.707), vec2(-0.707, 0.707), vec2(0.707, -0.707), vec2(-0.707, -0.707)
+    );
+    float occNear = 0.0;
+    float occFar = 0.0;
+    for (int i = 0; i < 8; i++) {
+        vec2 d = rot * dirs[i];
+        float zn = linearDepth(texture(uDepth, vUv + d * uInvRes * 2.8).r);
+        float dzN = zc - zn;
+        if (dzN > 0.022 && dzN < 1.7) {
+            occNear += smoothstep(0.022, 0.42, dzN) * (1.0 - dzN / 1.7);
+        }
+        float zf = linearDepth(texture(uDepth, vUv + d * uInvRes * 10.5).r);
+        float dzF = zc - zf;
+        if (dzF > 0.055 && dzF < 3.4) {
+            occFar += smoothstep(0.055, 0.90, dzF) * (1.0 - dzF / 3.4);
+        }
+    }
+    float ao = 1.0 - clamp(occNear * 0.088 + occFar * 0.044, 0.0, 0.60);
+
+    // 画面最外周のみの極微細な実写単焦点レンズ色収差（四隅の金属エッジが虹滲みしないアポクロマート級の透明感！）
+    vec2 q = vUv * 2.0 - 1.0;
+    float r2 = dot(q, q);
+    vec2 caShift = q * (r2 * 0.16) * uInvRes;
+    float colR = texture(uScene, vUv + caShift).r;
+    float colB = texture(uScene, vUv - caShift).b;
+    col = mix(col, vec3(colR, col.g, colB), smoothstep(0.55, 1.35, r2) * 0.26);
+
+    // 2段Bloom合成（タイト芯グロー0.48 + ワイド大気ハロー0.42）
+    col = col * ao + bTight * 0.48 + bWide * 0.42;
+
+    // 参照画像の一眼レフ適正露出・澄んだ抜け感・自然な周辺減光（四隅の小物まで階調豊かに！）
+    float vig = clamp(1.0 - r2 * 0.23, 0.56, 1.0);
+    col *= vig * 1.24;
+
+    // Khronos PBR Neutral トーンマップ → sRGB
+    vec3 mapped = pbrNeutralToneMap(col);
+    mapped = clamp(mapped, vec3(0.0), vec3(1.0));
+    vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
+    // 実写一眼レフの自然なラティチュードSカーブ（暗部階調を守りつつ金属とネオンが冴えわたる！）
+    srgb = mix(srgb, srgb * srgb * (3.0 - 2.0 * srgb), 0.14);
+
+    // 微細な写真フィルムグレイン＋ディザリング
+    float n = hash21(gl_FragCoord.xy + vec2(1.7, 3.3)) - 0.5;
+    srgb = clamp(srgb + n * (1.6 / 255.0), 0.0, 1.0);
+
+    oColor = vec4(srgb, 1.0);
+}
+"#
+
+test "shaders are non-empty GLSL ES 300" {
+    assert VS_PBR.starts_with("#version 300 es")
+    assert FS_PBR.starts_with("#version 300 es")
+    assert FS_NIXIE.starts_with("#version 300 es")
+    assert FS_GLASS.starts_with("#version 300 es")
+    assert FS_COMPOSITE.starts_with("#version 300 es")
+}

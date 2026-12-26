@@ -1,0 +1,253 @@
+namespace app18.app
+
+// アプリ全体状態（完全Copy・フレーム内ゼロアロケーション）
+@derive(Copy)
+pub struct AppState {
+    pub rng: app18.math.Rng
+    pub reduced_motion: bool
+    pub game: app18.game.GameState
+    pub mech: app18.physics.MechState
+    pub render: app18.renderer.RenderState
+    pub disp: app18.renderer.NixieDisplay
+    pub rec_dirty: bool
+    pub gear_layer_gain: f32
+    pub rest_frames: u32
+}
+
+pub fn app_new(seed: u32, reduced_motion: bool) -> AppState {
+    let rng = app18.math.rng_new(seed)
+    let game = app18.game.game_new(0, mut rng)
+    let mech = app18.physics.mech_new()
+    let (a, b) = app18.game.current_ab(game)
+    mech.dial_l_val = a
+    mech.dial_r_val = b
+    mech.dial_l_ang = app18.physics.dial_angle_for(a)
+    mech.dial_r_ang = app18.physics.dial_angle_for(b)
+    mech.toggle_mode = game.range_mode
+    let disp = app18.game.game_to_nixie(game)
+    AppState {
+        rng,
+        reduced_motion,
+        game,
+        mech,
+        render: app18.renderer.render_new(),
+        disp,
+        rec_dirty: false,
+        gear_layer_gain: -1.0,
+        rest_frames: 0,
+    }
+}
+
+pub fn app_bake(mut s: AppState, step: u32) needs { app18.host.Gl } {
+    let (la, lb, lc, cnt, fin_ds, is_fin) = app18.game.game_receipt_window(s.game)
+    app18.renderer.render_bake(mut s.render, step, la, lb, lc, cnt, fin_ds, is_fin)
+}
+
+pub fn app_resize(mut s: AppState, rw: u32, rh: u32, ow: u32, oh: u32) needs { app18.host.Gl } {
+    app18.renderer.render_resize(mut s.render, rw, rh, ow, oh)
+    s.rest_frames = 0
+}
+
+pub fn app_set_best(mut s: AppState, range_mode: u32, best_ds: u32) {
+    app18.game.game_set_best(mut s.game, range_mode, best_ds)
+}
+
+// ゲームイベントを物理機構・音響・UIホストへ反映する共通ディスパッチャ
+priv fn dispatch_game_event(mut s: AppState, ev: app18.game.GameEvent) needs { app18.host.AudioHost, app18.host.UiHost } {
+    if ev.receipt_dirty {
+        s.rec_dirty = true
+    }
+    if ev.trigger_print {
+        let (na, nb) = app18.game.game_dial_target(s.game)
+        app18.physics.mech_trigger_print_combo(mut s.mech, na, nb, s.game.streak)
+    } else if ev.dial_changed {
+        let (na, nb) = app18.game.game_dial_target(s.game)
+        s.mech.dial_l_val = na
+        s.mech.dial_r_val = nb
+        s.mech.active_timer = std.f32.max(s.mech.active_timer, 2.0)
+    }
+    if ev.trigger_error {
+        app18.physics.mech_trigger_error(mut s.mech)
+    }
+    if ev.trigger_finish {
+        app18.physics.mech_trigger_finish(mut s.mech)
+    }
+
+    // 音響イベント発火（コンボに応じて正解チャイムのピッチを心地よく微上昇！）
+    let mask: u32 = ev.sfx_mask
+    if (mask & app18.game.SFX_KEY) != 0 {
+        app18.host.AudioHost.sfx(app18.synth.SND_KEY, 0.78, 0.22, 1.0)
+    }
+    if (mask & app18.game.SFX_BACKSPACE) != 0 {
+        app18.host.AudioHost.sfx(app18.synth.SND_BACKSPACE, 0.65, 0.15, 1.0)
+    }
+    if (mask & app18.game.SFX_CORRECT) != 0 {
+        let pitch: f32 = std.f32.min(1.22, 0.98 + s.game.streak.to_f32() * 0.015)
+        app18.host.AudioHost.sfx(app18.synth.SND_CORRECT, 0.85, 0.0, pitch)
+    }
+    if (mask & app18.game.SFX_ERROR) != 0 {
+        app18.host.AudioHost.sfx(app18.synth.SND_ERROR, 0.82, -0.15, 1.0)
+    }
+    if (mask & app18.game.SFX_PRINT) != 0 {
+        app18.host.AudioHost.sfx(app18.synth.SND_PRINT, 0.76, -0.25, 1.0)
+    }
+    if (mask & app18.game.SFX_TOGGLE) != 0 {
+        app18.host.AudioHost.sfx(app18.synth.SND_TOGGLE, 0.84, 0.08, 1.0)
+    }
+    if (mask & app18.game.SFX_TACT) != 0 {
+        app18.host.AudioHost.sfx(app18.synth.SND_TACT, 0.82, -0.10, 1.0)
+    }
+    if (mask & app18.game.SFX_DIAL) != 0 {
+        app18.host.AudioHost.sfx(app18.synth.SND_DIAL, 0.56, 0.28, 1.0)
+    }
+    if (mask & app18.game.SFX_FINISH) != 0 {
+        app18.host.AudioHost.sfx(app18.synth.SND_FINISH, 0.92, 0.0, 1.0)
+    }
+    if (mask & app18.game.SFX_TICK) != 0 {
+        let alt: f32 = if (s.game.last_tick_sec % 2) == 0 { 1.0 } else { 1.08 }
+        app18.host.AudioHost.sfx(app18.synth.SND_TICK, 0.28, 0.06, alt)
+    }
+
+    s.disp = app18.game.game_to_nixie(s.game)
+
+    // UIホスト状態通知
+    // code=1: 通常状態更新 (v0=phase, v1=q_cur, v2=elapsed_ds)
+    // code=2: レンジ切替   (v0=range_mode, v1=best_ds, v2=0)
+    // code=3: 20問完走     (v0=finish_ds, v1=range_mode, v2=is_new_best)
+    if ev.status_code == 1 {
+        app18.host.UiHost.status(1, s.game.phase.to_i32(), s.disp.q_cur.to_i32(), s.disp.elapsed_ds.to_i32())
+    } else if ev.status_code == 2 {
+        let best: u32 = s.game.best_ds[(s.game.range_mode % 3).to_u64()]
+        app18.host.UiHost.status(2, s.game.range_mode.to_i32(), best.to_i32(), 0)
+    } else if ev.status_code == 3 {
+        let nb: i32 = if s.game.is_new_best { 1 } else { 0 }
+        app18.host.UiHost.status(3, s.game.finish_ds.to_i32(), s.game.range_mode.to_i32(), nb)
+    }
+}
+
+// キー入力（0..9=数字, 10=Backspace, 11=タクト開始/リセット, 12=強制リセット, 13=トグル切替, 20..24/30..34=視点切替）
+pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.host.UiHost } {
+    s.rest_frames = 0
+    if code < 10 {
+        app18.physics.mech_press_key(mut s.mech, code)
+        let ev = app18.game.game_press_digit(mut s.game, code)
+        dispatch_game_event(mut s, ev)
+    } else if code == 10 {
+        let ev = app18.game.game_backspace(mut s.game)
+        dispatch_game_event(mut s, ev)
+    } else if code == 11 {
+        app18.physics.mech_press_tact(mut s.mech)
+        let ev = app18.game.game_tact(mut s.game, mut s.rng)
+        dispatch_game_event(mut s, ev)
+    } else if code == 12 {
+        app18.physics.mech_press_tact(mut s.mech)
+        let ev = app18.game.game_reset(mut s.game, mut s.rng)
+        dispatch_game_event(mut s, ev)
+    } else if code == 13 {
+        app18.physics.mech_cycle_toggle(mut s.mech)
+        let ev = app18.game.game_set_range(mut s.game, s.mech.toggle_mode, mut s.rng)
+        dispatch_game_event(mut s, ev)
+    } else if code >= 20 && code <= 24 {
+        s.mech.view_mode = code - 20
+        s.mech.active_timer = 2.0
+    } else if code >= 30 && code <= 34 {
+        s.mech.view_mode = code - 30
+        s.mech.view_blend = (code - 30).to_f32()
+        s.mech.active_timer = 2.0
+    }
+}
+
+pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f32) needs { app18.host.AudioHost, app18.host.UiHost } {
+    let nx: f32 = std.f32.clamp(app18.math.finite_or(ndc_x, 0.0), -1.0, 1.0)
+    let ny: f32 = std.f32.clamp(app18.math.finite_or(ndc_y, 0.0), -1.0, 1.0)
+    s.mech.ptr_x = nx
+    s.mech.ptr_y = ny
+    let hit: i32 = app18.physics.pick_control(s.render.inv_vp, nx, ny, radius)
+    if hit != s.mech.hover_key {
+        s.rest_frames = 0
+    }
+    s.mech.hover_key = hit
+
+    if kind == 1 {
+        // pointerdown
+        if hit >= 0 && hit < 10 {
+            app_key(mut s, hit.to_u32())
+        } else if hit == 10 {
+            app_key(mut s, 11)
+        } else if hit == 11 {
+            app_key(mut s, 13)
+        }
+    } else if kind == 2 || kind == 3 {
+        app18.physics.mech_release_all_keys(mut s.mech)
+    }
+}
+
+// テスト・診断フック用の状態読み出し（field 0..11）
+pub fn app_game_info(s: AppState, field: u32) -> i32 {
+    let (a, b) = app18.game.current_ab(s.game)
+    if field == 0 { return s.game.phase.to_i32() }
+    if field == 1 { return a.to_i32() }
+    if field == 2 { return b.to_i32() }
+    if field == 3 { return s.game.q_idx.to_i32() }
+    if field == 4 { return s.game.range_mode.to_i32() }
+    if field == 5 { return app18.game.current_elapsed_ds(s.game).to_i32() }
+    if field == 6 { return s.game.finish_ds.to_i32() }
+    if field == 7 { return s.game.best_ds[(s.game.range_mode % 3).to_u64()].to_i32() }
+    if field == 8 { return s.game.streak.to_i32() }
+    if field == 9 { return s.game.mistakes.to_i32() }
+    if field == 10 { return s.game.hist_cnt.to_i32() }
+    if field == 11 { return s.game.input_len.to_i32() }
+    0
+}
+
+pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.host.Gl, app18.host.AudioHost, app18.host.UiHost } {
+    let ev = app18.game.game_step(mut s.game, dt)
+    if ev.sfx_mask != 0 || ev.status_code != 0 || ev.receipt_dirty {
+        dispatch_game_event(mut s, ev)
+    }
+
+    let is_active_game: bool =
+        s.game.phase == app18.game.PHASE_PLAYING ||
+        s.game.phase == app18.game.PHASE_ERROR ||
+        s.game.phase == app18.game.PHASE_PRINTING
+
+    app18.physics.mech_step_game(mut s.mech, dt, s.reduced_motion, is_active_game, s.game.streak)
+    s.disp = app18.game.game_to_nixie(s.game)
+
+    // ギア環境駆動音レイヤーの音量更新（ギア速度に応じて穏やかに変調）
+    let target_gain: f32 = if is_active_game {
+        std.f32.clamp(0.05 + (s.mech.gear_speed - 0.7) * 0.016, 0.04, 0.22)
+    } else if s.mech.active_timer > 0.0 {
+        std.f32.clamp(0.03 + (s.mech.gear_speed - 0.7) * 0.012, 0.02, 0.14)
+    } else {
+        0.02
+    }
+    if std.f32.abs(target_gain - s.gear_layer_gain) > 0.015 {
+        s.gear_layer_gain = target_gain
+        app18.host.AudioHost.layer(0, target_gain)
+    }
+
+    if s.rec_dirty {
+        let (la, lb, lc, cnt, fin_ds, is_fin) = app18.game.game_receipt_window(s.game)
+        app18.renderer.render_update_receipt(s.render, la, lb, lc, cnt, fin_ds, is_fin)
+        s.rec_dirty = false
+        s.rest_frames = 0
+    }
+
+    if draw_flag == 0 {
+        return 0
+    }
+
+    // 静止時描画スキップ（reduced_motion かつ非プレイ中かつ物理・視点補間が収束したフレーム）
+    if s.reduced_motion && !is_active_game && s.mech.active_timer <= 0.0 && s.mech.receipt_scroll <= 0.002 {
+        if s.rest_frames >= 2 {
+            return 0
+        }
+        s.rest_frames += 1
+    } else {
+        s.rest_frames = 0
+    }
+
+    app18.renderer.render_frame(mut s.render, s.mech, s.disp)
+    1
+}

@@ -1,0 +1,189 @@
+namespace app18.wasm
+
+// JS ホストからインポートする WebGL2 / Audio / UI ブリッジ（18関数）
+extern service WasmEnv {
+    fn gl_program(vs: [u8], fs: [u8]) -> u32 = "gl_program"
+    fn gl_use(prog: u32) = "gl_use"
+    fn gl_floats(prog: u32, name: [u8], data: [f32]) = "gl_floats"
+    fn gl_bind(unit: u32, tex: u32) = "gl_bind"
+    fn gl_mesh(verts: [f32], indices: [u32]) -> u32 = "gl_mesh"
+    fn gl_draw(mesh_id: u32, inst_count: u32) = "gl_draw"
+    fn gl_image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32 = "gl_image"
+    fn gl_table(tex: u32, w: u32, h: u32, data: [f32]) -> u32 = "gl_table"
+    fn gl_target(w: u32, h: u32, kind: u32) -> u32 = "gl_target"
+    fn gl_free(kind: u32, id: u32) = "gl_free"
+    fn gl_into(target_id: u32, w: u32, h: u32, clear_flags: u32) = "gl_into"
+    fn gl_resolve(src_target: u32, dst_target: u32, w: u32, h: u32) = "gl_resolve"
+    fn gl_state(flags: u32) = "gl_state"
+    fn gl_full() = "gl_full"
+    fn host_pcm(id: u32, samples: [f32]) = "host_pcm"
+    fn host_sfx(id: u32, gain: f32, pan: f32, pitch: f32) = "host_sfx"
+    fn host_layer(id: u32, gain: f32) = "host_layer"
+    fn host_status(code: u32, v0: i32, v1: i32, v2: i32) = "host_status"
+}
+
+layer GlLive: app18.host.Gl needs { WasmEnv } {
+    fn program(vs: [u8], fs: [u8]) -> u32 { WasmEnv.gl_program(vs, fs) }
+    fn use_prog(prog: u32) { WasmEnv.gl_use(prog) }
+    fn floats(prog: u32, name: [u8], data: [f32]) { WasmEnv.gl_floats(prog, name, data) }
+    fn bind(unit: u32, tex: u32) { WasmEnv.gl_bind(unit, tex) }
+    fn mesh(verts: [f32], indices: [u32]) -> u32 { WasmEnv.gl_mesh(verts, indices) }
+    fn draw(mesh_id: u32, inst_count: u32) { WasmEnv.gl_draw(mesh_id, inst_count) }
+    fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32 { WasmEnv.gl_image(tex, w, h, fmt, pixels) }
+    fn table(tex: u32, w: u32, h: u32, data: [f32]) -> u32 { WasmEnv.gl_table(tex, w, h, data) }
+    fn target(w: u32, h: u32, kind: u32) -> u32 { WasmEnv.gl_target(w, h, kind) }
+    fn free(kind: u32, id: u32) { WasmEnv.gl_free(kind, id) }
+    fn into(target_id: u32, w: u32, h: u32, clear_flags: u32) { WasmEnv.gl_into(target_id, w, h, clear_flags) }
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32) { WasmEnv.gl_resolve(src_target, dst_target, w, h) }
+    fn state(flags: u32) { WasmEnv.gl_state(flags) }
+    fn full() { WasmEnv.gl_full() }
+}
+
+layer AudioLive: app18.host.AudioHost needs { WasmEnv } {
+    fn pcm(id: u32, samples: [f32]) { WasmEnv.host_pcm(id, samples) }
+    fn sfx(id: u32, gain: f32, pan: f32, pitch: f32) { WasmEnv.host_sfx(id, gain, pan, pitch) }
+    fn layer(id: u32, gain: f32) { WasmEnv.host_layer(id, gain) }
+}
+
+layer UiLive: app18.host.UiHost needs { WasmEnv } {
+    fn status(code: u32, v0: i32, v1: i32, v2: i32) { WasmEnv.host_status(code, v0, v1, v2) }
+}
+
+@export("app_state_size")
+pub fn app_state_size() -> u32 {
+    std.mem.size_of<app18.app.AppState>().to_u32()
+}
+
+@export("app_init")
+pub fn app_init(handle: u32, seed: u32, reduced: u32) -> u32 {
+    if handle == 0 { return 0 }
+    let st = app18.app.app_new(seed, reduced != 0)
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+        std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+    }
+    handle
+}
+
+@export("app_bake")
+pub fn app_bake(handle: u32, step: u32) {
+    if handle == 0 { return }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+            app18.app.app_bake(mut st, step)
+            std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_resize")
+pub fn app_resize(handle: u32, rw: u32, rh: u32, ow: u32, oh: u32) {
+    if handle == 0 { return }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+            app18.app.app_resize(mut st, rw, rh, ow, oh)
+            std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_pointer")
+pub fn app_pointer(handle: u32, kind: u32, nx: f32, ny: f32, rad: f32) {
+    if handle == 0 { return }
+    provide { WasmEnv, AudioLive, UiLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+            app18.app.app_pointer(mut st, kind, nx, ny, rad)
+            std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_key")
+pub fn app_key(handle: u32, code: u32) {
+    if handle == 0 { return }
+    provide { WasmEnv, AudioLive, UiLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+            app18.app.app_key(mut st, code)
+            std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_frame")
+pub fn app_frame(handle: u32, dt: f32, draw_flag: u32) -> u32 {
+    if handle == 0 { return 0 }
+    provide { WasmEnv, GlLive, AudioLive, UiLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+            let drew = app18.app.app_frame(mut st, dt, draw_flag)
+            std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+            drew
+        }
+    }
+}
+
+@export("app_hover")
+pub fn app_hover(handle: u32) -> i32 {
+    if handle == 0 { return -1 }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+        st.mech.hover_key
+    }
+}
+
+@export("app_reset")
+pub fn app_reset(handle: u32) {
+    if handle == 0 { return }
+    provide { WasmEnv, AudioLive, UiLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+            app18.app.app_key(mut st, 12)
+            std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+        }
+    }
+}
+
+@export("app_set_best")
+pub fn app_set_best(handle: u32, range_mode: u32, best_ds: u32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+        app18.app.app_set_best(mut st, range_mode, best_ds)
+        std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_game_info")
+pub fn app_game_info(handle: u32, field: u32) -> i32 {
+    if handle == 0 { return 0 }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+        app18.app.app_game_info(st, field)
+    }
+}
+
+// Worker からも handle 非依存で単独実行できる 48kHz ステレオ PCM 生成エントリ
+@export("app_sound_count")
+pub fn app_sound_count() -> u32 {
+    app18.synth.SOUND_COUNT
+}
+
+@export("app_sound")
+pub fn app_sound(id: u32) {
+    provide { WasmEnv, AudioLive } {
+        app18.synth.emit_sound(id)
+    }
+}

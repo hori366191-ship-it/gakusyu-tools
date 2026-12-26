@@ -1,0 +1,531 @@
+namespace app18.game
+
+// ゲーム状態定数（有限状態機械）
+pub const PHASE_IDLE: u32 = 0
+pub const PHASE_PLAYING: u32 = 1
+pub const PHASE_ERROR: u32 = 2
+pub const PHASE_PRINTING: u32 = 3
+pub const PHASE_FINISHED: u32 = 4
+
+// 効果音ビットマスク
+pub const SFX_KEY: u32 = 1
+pub const SFX_BACKSPACE: u32 = 2
+pub const SFX_CORRECT: u32 = 4
+pub const SFX_ERROR: u32 = 8
+pub const SFX_PRINT: u32 = 16
+pub const SFX_TOGGLE: u32 = 32
+pub const SFX_TACT: u32 = 64
+pub const SFX_DIAL: u32 = 128
+pub const SFX_FINISH: u32 = 256
+pub const SFX_TICK: u32 = 512
+
+pub const TOTAL_QUESTIONS: u32 = 20
+pub const BLANK_DIGIT: u32 = 99
+
+// ゲーム進行で発生する副作用イベント（純粋な値で返し、app層が物理・音響・UIへ橋渡し）
+@derive(Copy)
+pub struct GameEvent {
+    pub sfx_mask: u32
+    pub trigger_print: bool
+    pub receipt_dirty: bool
+    pub trigger_error: bool
+    pub trigger_finish: bool
+    pub dial_changed: bool
+    pub status_code: u32
+}
+
+pub fn event_none() -> GameEvent {
+    GameEvent {
+        sfx_mask: 0,
+        trigger_print: false,
+        receipt_dirty: false,
+        trigger_error: false,
+        trigger_finish: false,
+        dial_changed: false,
+        status_code: 0,
+    }
+}
+
+// 九九20問タイムアタック状態（完全Copy・フレーム内ゼロアロケーション）
+@derive(Copy)
+pub struct GameState {
+    pub phase: u32
+    // 出題レンジ（0=全段1..9, 1=2..9の段, 2=6..9の段重点）
+    pub range_mode: u32
+    // 20問の出題キュー（重複なし）
+    pub q_a: [u8; 20]
+    pub q_b: [u8; 20]
+    // 現在インデックス (0..19, 完了時は20)
+    pub q_idx: u32
+    // 積の入力状態 (BLANK_DIGIT=消灯)
+    pub input_len: u32
+    pub input_tens: u32
+    pub input_ones: u32
+    // 経過時間（秒、20問正解で即停止）
+    pub elapsed_sec: f32
+    pub last_tick_sec: u32
+    // ErrorFlash(0.25s) / Printing(0.16s) 用タイマー
+    pub phase_timer: f32
+    // 連続正解数（ワットガバナー・ギア加速へ連動）＆ミス数
+    pub streak: u32
+    pub mistakes: u32
+    // 印字済み正解履歴（全20問分保持）
+    pub hist_a: [u8; 20]
+    pub hist_b: [u8; 20]
+    pub hist_ans: [u8; 20]
+    pub hist_cnt: u32
+    // 完了時の確定スコア（0.1秒単位、0=未完了）
+    pub finish_ds: u32
+    // レンジ別ベストタイム（0.1秒単位、0=未記録）
+    pub best_ds: [u32; 3]
+    pub is_new_best: bool
+}
+
+// Fisher-Yates シャッフル付き 20問重複なし生成
+priv fn generate_questions(mut g: GameState, mut rng: app18.math.Rng) {
+    let pool_a: [u8; 81] = [1; 81]
+    let pool_b: [u8; 81] = [1; 81]
+    let pool_len: u32 = 0
+
+    if g.range_mode == 0 {
+        // モード1: 全段 1..9 × 1..9（81通り）
+        for a in 1u32..=9 {
+            for b in 1u32..=9 {
+                let idx: u64 = pool_len.to_u64()
+                pool_a[idx] = a.to_u8()
+                pool_b[idx] = b.to_u8()
+                pool_len += 1
+            }
+        }
+    } else if g.range_mode == 1 {
+        // モード2: 2..9 × 2..9（64通り）
+        for a in 2u32..=9 {
+            for b in 2u32..=9 {
+                let idx: u64 = pool_len.to_u64()
+                pool_a[idx] = a.to_u8()
+                pool_b[idx] = b.to_u8()
+                pool_len += 1
+            }
+        }
+    } else {
+        // モード3: 6..9 の段重点（6..9×6..9 の16通り＋6..9を含む 2..9 の全48通りから、難所を厚めに選出）
+        // まず 6..9 × 6..9（16通り）を前半、残り 32通りを後半に入れてシャッフル
+        let hard_a: [u8; 16] = [6; 16]
+        let hard_b: [u8; 16] = [6; 16]
+        let hc: u32 = 0
+        for a in 6u32..=9 {
+            for b in 6u32..=9 {
+                let hi: u64 = hc.to_u64()
+                hard_a[hi] = a.to_u8()
+                hard_b[hi] = b.to_u8()
+                hc += 1
+            }
+        }
+        // hard 16通りをシャッフル
+        let hi_i: u32 = 15
+        while hi_i > 0 {
+            let j: u32 = app18.math.rng_u32(mut rng) % (hi_i + 1)
+            let ta = hard_a[hi_i.to_u64()]
+            let tb = hard_b[hi_i.to_u64()]
+            hard_a[hi_i.to_u64()] = hard_a[j.to_u64()]
+            hard_b[hi_i.to_u64()] = hard_b[j.to_u64()]
+            hard_a[j.to_u64()] = ta
+            hard_b[j.to_u64()] = tb
+            hi_i -= 1
+        }
+        // 残り 32通り（片方が 6..9、もう片方が 2..5）を収集してシャッフル
+        let mid_a: [u8; 32] = [6; 32]
+        let mid_b: [u8; 32] = [2; 32]
+        let mc: u32 = 0
+        for a in 2u32..=9 {
+            for b in 2u32..=9 {
+                if (a >= 6 && b < 6) || (a < 6 && b >= 6) {
+                    let mi: u64 = mc.to_u64()
+                    mid_a[mi] = a.to_u8()
+                    mid_b[mi] = b.to_u8()
+                    mc += 1
+                }
+            }
+        }
+        let mi_i: u32 = 31
+        while mi_i > 0 {
+            let j: u32 = app18.math.rng_u32(mut rng) % (mi_i + 1)
+            let ta = mid_a[mi_i.to_u64()]
+            let tb = mid_b[mi_i.to_u64()]
+            mid_a[mi_i.to_u64()] = mid_a[j.to_u64()]
+            mid_b[mi_i.to_u64()] = mid_b[j.to_u64()]
+            mid_a[j.to_u64()] = ta
+            mid_b[j.to_u64()] = tb
+            mi_i -= 1
+        }
+        // hard から 12問 + mid から 8問 = 計20問を合体して全体シャッフル
+        for k in 0u64..12 {
+            g.q_a[k] = hard_a[k]
+            g.q_b[k] = hard_b[k]
+        }
+        for k in 0u64..8 {
+            g.q_a[12 + k] = mid_a[k]
+            g.q_b[12 + k] = mid_b[k]
+        }
+        let qi: u32 = 19
+        while qi > 0 {
+            let j: u32 = app18.math.rng_u32(mut rng) % (qi + 1)
+            let ta = g.q_a[qi.to_u64()]
+            let tb = g.q_b[qi.to_u64()]
+            g.q_a[qi.to_u64()] = g.q_a[j.to_u64()]
+            g.q_b[qi.to_u64()] = g.q_b[j.to_u64()]
+            g.q_a[j.to_u64()] = ta
+            g.q_b[j.to_u64()] = tb
+            qi -= 1
+        }
+        return
+    }
+
+    // モード1/2: Fisher-Yates 部分シャッフル（20問）
+    for i in 0u32..TOTAL_QUESTIONS {
+        let rem: u32 = pool_len - i
+        let j: u32 = i + (app18.math.rng_u32(mut rng) % rem)
+        let ta = pool_a[i.to_u64()]
+        let tb = pool_b[i.to_u64()]
+        pool_a[i.to_u64()] = pool_a[j.to_u64()]
+        pool_b[i.to_u64()] = pool_b[j.to_u64()]
+        pool_a[j.to_u64()] = ta
+        pool_b[j.to_u64()] = tb
+        g.q_a[i.to_u64()] = pool_a[i.to_u64()]
+        g.q_b[i.to_u64()] = pool_b[i.to_u64()]
+    }
+}
+
+pub fn game_new(range_mode: u32, mut rng: app18.math.Rng) -> GameState {
+    let g = GameState {
+        phase: PHASE_IDLE,
+        range_mode: range_mode % 3,
+        q_a: [7; 20],
+        q_b: [8; 20],
+        q_idx: 0,
+        input_len: 0,
+        input_tens: BLANK_DIGIT,
+        input_ones: BLANK_DIGIT,
+        elapsed_sec: 0.0,
+        last_tick_sec: 0,
+        phase_timer: 0.0,
+        streak: 0,
+        mistakes: 0,
+        hist_a: [0; 20],
+        hist_b: [0; 20],
+        hist_ans: [0; 20],
+        hist_cnt: 0,
+        finish_ds: 0,
+        best_ds: [0, 0, 0],
+        is_new_best: false,
+    }
+    generate_questions(mut g, mut rng)
+    g
+}
+
+// 現在の出題ペア (a, b) を取得（完了時は最終20問目の式を保持表示）
+pub fn current_ab(g: GameState) -> (u32, u32) {
+    let idx: u64 = if g.q_idx >= TOTAL_QUESTIONS { 19 } else { g.q_idx.to_u64() }
+    (g.q_a[idx].to_u32(), g.q_b[idx].to_u32())
+}
+
+// 現在の経過時間（0.1秒単位）
+pub fn current_elapsed_ds(g: GameState) -> u32 {
+    if g.phase == PHASE_FINISHED {
+        return g.finish_ds
+    }
+    let clamped: f32 = std.f32.clamp(app18.math.finite_or(g.elapsed_sec, 0.0), 0.0, 999.9)
+    (clamped * 10.0 + 0.001).to_u32()
+}
+
+// リセット（ベストタイム配列は保持しつつ新20問を生成）
+pub fn game_reset(mut g: GameState, mut rng: app18.math.Rng) -> GameEvent {
+    g.phase = PHASE_IDLE
+    g.q_idx = 0
+    g.input_len = 0
+    g.input_tens = BLANK_DIGIT
+    g.input_ones = BLANK_DIGIT
+    g.elapsed_sec = 0.0
+    g.last_tick_sec = 0
+    g.phase_timer = 0.0
+    g.streak = 0
+    g.mistakes = 0
+    g.hist_cnt = 0
+    g.finish_ds = 0
+    g.is_new_best = false
+    for i in 0u64..20 {
+        g.hist_a[i] = 0
+        g.hist_b[i] = 0
+        g.hist_ans[i] = 0
+    }
+    generate_questions(mut g, mut rng)
+    let ev = event_none()
+    ev.sfx_mask = SFX_TACT | SFX_DIAL
+    ev.receipt_dirty = true
+    ev.dial_changed = true
+    ev.status_code = 1
+    ev
+}
+
+// トグルスイッチによる出題レンジ切替（0/1/2）
+pub fn game_set_range(mut g: GameState, mode: u32, mut rng: app18.math.Rng) -> GameEvent {
+    g.range_mode = mode % 3
+    let ev = game_reset(mut g, mut rng)
+    ev.sfx_mask = SFX_TOGGLE | SFX_DIAL
+    ev.status_code = 2
+    ev
+}
+
+// タクトスイッチ押下：待機中なら即開始、プレイ中／完了後なら新ゲームへリセット
+pub fn game_tact(mut g: GameState, mut rng: app18.math.Rng) -> GameEvent {
+    if g.phase == PHASE_IDLE {
+        g.phase = PHASE_PLAYING
+        g.elapsed_sec = 0.0
+        g.last_tick_sec = 0
+        let ev = event_none()
+        ev.sfx_mask = SFX_TACT
+        ev.status_code = 1
+        return ev
+    }
+    game_reset(mut g, mut rng)
+}
+
+// Printing 余韻から次問へ即座に進める内部ヘルパー
+priv fn advance_from_printing(mut g: GameState) {
+    if g.q_idx + 1 < TOTAL_QUESTIONS {
+        g.q_idx += 1
+        g.phase = PHASE_PLAYING
+        g.phase_timer = 0.0
+        g.input_len = 0
+        g.input_tens = BLANK_DIGIT
+        g.input_ones = BLANK_DIGIT
+    } else {
+        g.q_idx = TOTAL_QUESTIONS
+        g.phase = PHASE_FINISHED
+        g.phase_timer = 0.0
+    }
+}
+
+// 正解確定処理（履歴追記・印字・20問完了判定）
+priv fn commit_correct(mut g: GameState, a: u32, b: u32, ans: u32, mut ev: GameEvent) {
+    if g.hist_cnt < TOTAL_QUESTIONS {
+        let hi: u64 = g.hist_cnt.to_u64()
+        g.hist_a[hi] = a.to_u8()
+        g.hist_b[hi] = b.to_u8()
+        g.hist_ans[hi] = ans.to_u8()
+        g.hist_cnt += 1
+    }
+    g.streak += 1
+    ev.trigger_print = true
+    ev.receipt_dirty = true
+
+    if g.q_idx + 1 >= TOTAL_QUESTIONS {
+        // 20問目正解！タイマーを即停止してスコア確定
+        g.q_idx = TOTAL_QUESTIONS
+        g.phase = PHASE_FINISHED
+        g.phase_timer = 0.0
+        let ds: u32 = (std.f32.clamp(app18.math.finite_or(g.elapsed_sec, 0.0), 0.1, 999.9) * 10.0 + 0.5).to_u32()
+        g.finish_ds = if ds == 0 { 1 } else { ds }
+        let rm: u64 = (g.range_mode % 3).to_u64()
+        if g.best_ds[rm] == 0 || g.finish_ds < g.best_ds[rm] {
+            g.best_ds[rm] = g.finish_ds
+            g.is_new_best = true
+        } else {
+            g.is_new_best = false
+        }
+        ev.sfx_mask = ev.sfx_mask | SFX_CORRECT | SFX_PRINT | SFX_FINISH
+        ev.trigger_finish = true
+        ev.status_code = 3
+    } else {
+        // 次問への短い正解点灯＆紙送り演出（0.16s、先読み入力で即スキップ可）
+        g.phase = PHASE_PRINTING
+        g.phase_timer = 0.16
+        ev.sfx_mask = ev.sfx_mask | SFX_CORRECT | SFX_PRINT | SFX_DIAL
+        ev.dial_changed = true
+        ev.status_code = 1
+    }
+}
+
+// 誤答処理（0.25s 赤フラッシュ＋自動クリア）
+priv fn commit_error(mut g: GameState, mut ev: GameEvent) {
+    g.streak = 0
+    g.mistakes += 1
+    g.phase = PHASE_ERROR
+    g.phase_timer = 0.25
+    ev.sfx_mask = ev.sfx_mask | SFX_ERROR
+    ev.trigger_error = true
+    ev.status_code = 1
+}
+
+// 数字キー 0..9 押下
+pub fn game_press_digit(mut g: GameState, digit: u32) -> GameEvent {
+    let ev = event_none()
+    if digit >= 10 { return ev }
+    ev.sfx_mask = SFX_KEY
+
+    // 完了状態ではスコア保護のため数字入力で消さない（キー音＆物理押下のみ）
+    if g.phase == PHASE_FINISHED {
+        return ev
+    }
+    // 誤答赤フラッシュ中は0.25sガード（誤連打による二重ミスを防止）
+    if g.phase == PHASE_ERROR {
+        return ev
+    }
+    // 待機中なら最初の数字キー入力で即スタート！
+    if g.phase == PHASE_IDLE {
+        g.phase = PHASE_PLAYING
+        g.elapsed_sec = 0.0
+        g.last_tick_sec = 0
+    }
+    // 正解余韻中に入力が来たら、即座に次問へ進めて先読み受理（爆速タイピング対応！）
+    if g.phase == PHASE_PRINTING {
+        advance_from_printing(mut g)
+        if g.phase == PHASE_FINISHED {
+            return ev
+        }
+    }
+
+    let (a, b) = current_ab(g)
+    let ans: u32 = a * b
+
+    if ans < 10 {
+        // 答えが1桁（1..9）：1桁目を押した瞬間に即判定
+        g.input_tens = BLANK_DIGIT
+        g.input_ones = digit
+        g.input_len = 1
+        if digit == ans {
+            commit_correct(mut g, a, b, ans, mut ev)
+        } else {
+            commit_error(mut g, mut ev)
+        }
+    } else {
+        // 答えが2桁（10..81）：2桁目を押した瞬間に即判定
+        if g.input_len == 0 {
+            g.input_tens = digit
+            g.input_ones = BLANK_DIGIT
+            g.input_len = 1
+            ev.status_code = 1
+        } else {
+            g.input_ones = digit
+            g.input_len = 2
+            let val: u32 = g.input_tens * 10 + digit
+            if val == ans {
+                commit_correct(mut g, a, b, ans, mut ev)
+            } else {
+                commit_error(mut g, mut ev)
+            }
+        }
+    }
+    ev
+}
+
+// Backspace（1桁目入力中の取り消し）
+pub fn game_backspace(mut g: GameState) -> GameEvent {
+    let ev = event_none()
+    if g.phase == PHASE_PLAYING && g.input_len == 1 {
+        g.input_len = 0
+        g.input_tens = BLANK_DIGIT
+        g.input_ones = BLANK_DIGIT
+        ev.sfx_mask = SFX_BACKSPACE
+        ev.status_code = 1
+    }
+    ev
+}
+
+// 1フレームの時間進行
+pub fn game_step(mut g: GameState, raw_dt: f32) -> GameEvent {
+    let ev = event_none()
+    let dt: f32 = std.f32.clamp(app18.math.finite_or(raw_dt, 0.016), 0.0, 0.05)
+
+    if g.phase == PHASE_PLAYING || g.phase == PHASE_ERROR || g.phase == PHASE_PRINTING {
+        g.elapsed_sec = std.f32.min(999.9, g.elapsed_sec + dt)
+        let cur_sec: u32 = g.elapsed_sec.to_u32()
+        if cur_sec > g.last_tick_sec {
+            g.last_tick_sec = cur_sec
+            ev.sfx_mask = ev.sfx_mask | SFX_TICK
+        }
+    }
+
+    if g.phase == PHASE_ERROR {
+        g.phase_timer = g.phase_timer - dt
+        if g.phase_timer <= 0.0 {
+            g.phase = PHASE_PLAYING
+            g.phase_timer = 0.0
+            g.input_len = 0
+            g.input_tens = BLANK_DIGIT
+            g.input_ones = BLANK_DIGIT
+            ev.status_code = 1
+        }
+    } else if g.phase == PHASE_PRINTING {
+        g.phase_timer = g.phase_timer - dt
+        if g.phase_timer <= 0.0 {
+            advance_from_printing(mut g)
+            ev.status_code = 1
+        }
+    }
+    ev
+}
+
+// 外部（localStorage）から復元したベストタイムを設定
+pub fn game_set_best(mut g: GameState, range_mode: u32, best_ds: u32) {
+    let rm: u64 = (range_mode % 3).to_u64()
+    if best_ds > 0 && best_ds < 10000 {
+        if g.best_ds[rm] == 0 || best_ds < g.best_ds[rm] {
+            g.best_ds[rm] = best_ds
+        }
+    }
+}
+
+// レシート可視領域（最大6行、完了時は直近5行＋合計タイム行）を抽出
+pub fn game_receipt_window(g: GameState) -> ([u8; 6], [u8; 6], [u8; 6], u32, u32, bool) {
+    let la: [u8; 6] = [0; 6]
+    let lb: [u8; 6] = [0; 6]
+    let lc: [u8; 6] = [0; 6]
+    let is_fin: bool = g.phase == PHASE_FINISHED
+    let max_rows: u32 = if is_fin { 5 } else { 6 }
+    let cnt: u32 = g.hist_cnt
+    let start: u32 = if cnt > max_rows { cnt - max_rows } else { 0 }
+    let vis: u32 = if cnt > max_rows { max_rows } else { cnt }
+    for i in 0u32..vis {
+        let src: u64 = (start + i).to_u64()
+        let dst: u64 = i.to_u64()
+        la[dst] = g.hist_a[src]
+        lb[dst] = g.hist_b[src]
+        lc[dst] = g.hist_ans[src]
+    }
+    (la, lb, lc, vis, g.finish_ds, is_fin)
+}
+
+// ダイヤルが指すべき次の (a, b)（Printing中は一足先に次問へ回し始める！）
+pub fn game_dial_target(g: GameState) -> (u32, u32) {
+    if g.phase == PHASE_PRINTING && g.q_idx + 1 < TOTAL_QUESTIONS {
+        let ni: u64 = (g.q_idx + 1).to_u64()
+        return (g.q_a[ni].to_u32(), g.q_b[ni].to_u32())
+    }
+    current_ab(g)
+}
+
+// ニキシー管表示データへ変換
+pub fn game_to_nixie(g: GameState) -> app18.renderer.NixieDisplay {
+    let (a, b) = current_ab(g)
+    let q_cur: u32 = if g.phase == PHASE_FINISHED {
+        TOTAL_QUESTIONS
+    } else {
+        g.q_idx + 1
+    }
+    let err_f: f32 = if g.phase == PHASE_ERROR {
+        std.f32.clamp(g.phase_timer / 0.25, 0.0, 1.0)
+    } else {
+        0.0
+    }
+    app18.renderer.NixieDisplay {
+        a,
+        b,
+        p_tens: g.input_tens,
+        p_ones: g.input_ones,
+        q_cur,
+        q_total: TOTAL_QUESTIONS,
+        elapsed_ds: current_elapsed_ds(g),
+        error_flash: err_f,
+    }
+}
