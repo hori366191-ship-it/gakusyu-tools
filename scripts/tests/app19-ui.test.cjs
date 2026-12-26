@@ -3,7 +3,7 @@
  * - 全4シート共通タッチ貫通（ゴーストクリック）ガード
  * - 誤答時の赤字正解スペル大型化＋長語・複数語 2 行折り返し＆送り量整合
  * - 純粋な全画面表示切替（横画面ロックなし）＋ iPhone Safari / PWA マニフェスト対応
- * - 教室取り違え防止 UI（識別カラー・用紙見出し・ユーザー名バッジ・交代ボタン・初回本人確認）
+ * - 教室取り違え防止 UI（識別カラー・用紙見出し・ユーザー名バッジ・初回本人確認、完了レポートの交代ボタン非設置）
  *
  * 実行: node --test scripts/tests/app19-ui.test.cjs
  */
@@ -129,6 +129,7 @@ function createUiHarness(opts = {}) {
       getLearnerAccent,
       CONFIRMED_LEARNER_KEY,
       shouldConfirmLearnerOnStart,
+      syncCornerUserControls,
     };
   `;
   const ctx = vm.createContext(sandbox);
@@ -182,7 +183,8 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
     assert.match(html, /id="btn-simple-play"/);
     assert.match(html, /id="btn-simple"/);
     assert.match(html, /id="btn-user-badge"/);
-    assert.match(html, /id="btn-res-logout"/);
+    assert.match(html, /syncCornerUserControls\(store\.learner\?\.nickname \|\| '', btnUserBadge, userBadgeNameEl, btnCourse\)/);
+    assert.doesNotMatch(html, /id="btn-res-logout"/, '完了レポートに交代（ログアウト）ボタンを含めない（誤タップ防止）');
     assert.match(html, /id="sheet-confirm-user"/);
     assert.match(html, /id="btn-confirm-user-ok"/);
     assert.match(html, /id="btn-confirm-user-switch"/);
@@ -517,4 +519,47 @@ test('初回スタート時本人確認: 未ログイン・初回・確認済み
   // 5. skipConfirm: true（自動起動・確認モーダル通過後等）→ 常に確認不要
   assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { skipConfirm: true }), false);
   assert.equal(h.ui.shouldConfirmLearnerOnStart('はなこ', 'たろう', { skipConfirm: true }), false);
+});
+
+test('待機バーのコースボタン出し分け: ログイン中は #btn-course を非表示にして1本化し、未ログイン時は両方表示', () => {
+  const h = createUiHarness();
+  const cssVars = {};
+  const badgeBtn = {
+    style: { setProperty(k, v) { cssVars[k] = String(v); } },
+    title: '',
+    dataset: {},
+  };
+  const badgeNameEl = { textContent: '' };
+  const courseBtn = { hidden: false, style: { display: '' } };
+
+  // 1. 未ログイン時: 「ログイン」バッジと「コース」ボタンの両方を表示
+  const guest = h.ui.syncCornerUserControls('', badgeBtn, badgeNameEl, courseBtn);
+  assert.equal(guest.loggedIn, false);
+  assert.equal(courseBtn.hidden, false);
+  assert.equal(courseBtn.style.display, '');
+  assert.equal(badgeNameEl.textContent, 'ログイン');
+  assert.equal(badgeBtn.title, 'ログイン・登録');
+  assert.equal(badgeBtn.dataset.authed, '0');
+  assert.equal(badgeBtn.dataset.accent, 'guest');
+
+  // 2. ログイン中: #btn-course を非表示にしてバッジへ1本化
+  const authed = h.ui.syncCornerUserControls('たろう', badgeBtn, badgeNameEl, courseBtn);
+  assert.equal(authed.loggedIn, true);
+  assert.equal(courseBtn.hidden, true);
+  assert.equal(courseBtn.style.display, 'none');
+  assert.equal(badgeNameEl.textContent, 'たろうさん');
+  assert.equal(badgeBtn.title, 'たろうさん（コース・交代）');
+  assert.equal(badgeBtn.dataset.authed, '1');
+  assert.notEqual(badgeBtn.dataset.accent, 'guest');
+  assert.ok(cssVars['--badge-dot']);
+
+  // 3. ログアウト直後（空白のみ・null含む）: 即座に #btn-course を再表示へ復帰
+  const afterLogout = h.ui.syncCornerUserControls('   ', badgeBtn, badgeNameEl, courseBtn);
+  assert.equal(afterLogout.loggedIn, false);
+  assert.equal(courseBtn.hidden, false);
+  assert.equal(courseBtn.style.display, '');
+  assert.equal(badgeNameEl.textContent, 'ログイン');
+  assert.equal(badgeBtn.title, 'ログイン・登録');
+  assert.equal(badgeBtn.dataset.authed, '0');
+  assert.equal(badgeBtn.dataset.accent, 'guest');
 });

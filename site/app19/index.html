@@ -99,20 +99,6 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     min-width: 0;
   }
-  .result-cta-row { justify-content: space-between; }
-  .result-cta-left, .result-cta-right {
-    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-  }
-  .result-cta-right { margin-left: auto; }
-  .btn-res-logout {
-    border-color: rgba(125, 34, 41, .52);
-    color: #6d1f26;
-    background: linear-gradient(180deg, #f7ebe6 0%, #ebd7cf 100%);
-  }
-  .btn-res-logout:hover {
-    background: linear-gradient(180deg, #f0ddd6 0%, #e1c3b7 100%);
-    border-color: #8c261b;
-  }
   .sheet.sheet-confirm { max-width: 420px; }
   .confirm-user-card {
     display: flex; align-items: center; gap: 10px;
@@ -547,14 +533,9 @@
       <button class="sheet-close" type="button" data-close="sheet-result">×</button>
     </div>
     <div id="result-body"></div>
-    <div class="cta-row result-cta-row">
-      <div class="result-cta-left">
-        <button id="btn-res-logout" class="btn-sub btn-res-logout" type="button" style="display:none">交代（ログアウト）</button>
-      </div>
-      <div class="result-cta-right">
-        <button id="btn-res-retry" class="btn-sub" type="button">もう一度</button>
-        <button id="btn-res-next" class="btn-primary" type="button">次のパートへ</button>
-      </div>
+    <div class="cta-row">
+      <button id="btn-res-retry" class="btn-sub" type="button">もう一度</button>
+      <button id="btn-res-next" class="btn-primary" type="button">次のパートへ</button>
     </div>
   </div>
 </div>
@@ -1556,6 +1537,32 @@
     if (confirmed === nick) return false;
     return true;
   }
+
+  // 7. 待機バーのユーザー名バッジとコースボタンの出し分け（ログイン中は1本化）
+  function syncCornerUserControls(nickname, badgeBtn, badgeNameEl, courseBtn) {
+    const nick = String(nickname || '').trim();
+    const loggedIn = !!nick;
+    const accent = getLearnerAccent(nick);
+    if (badgeBtn) {
+      if (badgeBtn.style && typeof badgeBtn.style.setProperty === 'function') {
+        badgeBtn.style.setProperty('--badge-bg', accent.bg);
+        badgeBtn.style.setProperty('--badge-border', accent.border);
+        badgeBtn.style.setProperty('--badge-dot', accent.dot);
+        badgeBtn.style.setProperty('--badge-text', accent.badgeText);
+      }
+      if (badgeNameEl) badgeNameEl.textContent = loggedIn ? `${nick}さん` : 'ログイン';
+      badgeBtn.title = loggedIn ? `${nick}さん（コース・交代）` : 'ログイン・登録';
+      if (badgeBtn.dataset) {
+        badgeBtn.dataset.authed = loggedIn ? '1' : '0';
+        badgeBtn.dataset.accent = accent.key;
+      }
+    }
+    if (courseBtn) {
+      courseBtn.hidden = loggedIn;
+      if (courseBtn.style) courseBtn.style.display = loggedIn ? 'none' : '';
+    }
+    return { loggedIn, accent };
+  }
   // TESTABLE-APP19-UI-END
 
   function getConfirmedLearner() {
@@ -1575,24 +1582,7 @@
   }
 
   function renderUserBadge() {
-    if (!btnUserBadge) return;
-    const nick = (store.learner?.nickname || '').trim();
-    const accent = getLearnerAccent(nick);
-    btnUserBadge.style.setProperty('--badge-bg', accent.bg);
-    btnUserBadge.style.setProperty('--badge-border', accent.border);
-    btnUserBadge.style.setProperty('--badge-dot', accent.dot);
-    btnUserBadge.style.setProperty('--badge-text', accent.badgeText);
-    if (nick) {
-      if (userBadgeNameEl) userBadgeNameEl.textContent = `${nick}さん`;
-      btnUserBadge.title = `${nick}さん（クリックで確認・切替）`;
-      btnUserBadge.dataset.authed = '1';
-      btnUserBadge.dataset.accent = accent.key;
-    } else {
-      if (userBadgeNameEl) userBadgeNameEl.textContent = 'ログイン';
-      btnUserBadge.title = 'ログイン・登録';
-      btnUserBadge.dataset.authed = '0';
-      btnUserBadge.dataset.accent = accent.key;
-    }
+    syncCornerUserControls(store.learner?.nickname || '', btnUserBadge, userBadgeNameEl, btnCourse);
   }
 
   function syncLearnerDisplay(immediate) {
@@ -4496,11 +4486,6 @@
         </div>
         ${wrongHtml}`;
     }
-    const resLogoutBtn = document.getElementById('btn-res-logout');
-    if (resLogoutBtn) {
-      const authed = !!(store.learner?.nickname || '').trim();
-      resLogoutBtn.style.display = authed ? '' : 'none';
-    }
     const retryBtn = document.getElementById('btn-res-retry');
     if (retryBtn) {
       retryBtn.style.display = allWeakCleared ? 'none' : '';
@@ -5074,11 +5059,6 @@
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.close) { closeAllSheets(); return; }
-    if (btn.id === 'btn-res-logout') {
-      handleLogout();
-      closeAllSheets();
-      return;
-    }
     if (btn.id === 'btn-res-retry') { closeAllSheets(); startPractice(null, true); return; }
     if (btn.id === 'btn-res-next') {
       closeAllSheets();
