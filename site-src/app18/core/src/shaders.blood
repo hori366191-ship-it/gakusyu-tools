@@ -75,6 +75,7 @@ uniform sampler2D uTexKey;
 uniform sampler2D uShadowMap;
 uniform sampler2D uTexExit;
 uniform sampler2D uTexRank;
+uniform sampler2D uTexMode;
 uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uNixieGlow;
@@ -273,10 +274,13 @@ void evalWorkbenchWood(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) 
     vec2 dPr = abs(p - vec2(42.0, 2.55)) - vec2(4.25, 5.10);
     float aoPr = mix(0.24, 1.0, smoothstep(0.0, 2.4, length(max(dPr, 0.0))));
     float aoPrTank = mix(0.28, 1.0, smoothstep(1.35, 2.8, length(p - vec2(36.15, 6.25))));
+    // 左側モード切替盤コンソール本体の重厚な接地アンビエント影
+    vec2 dMd = abs(p - vec2(-42.0, 0.20)) - vec2(5.70, 5.80);
+    float aoMd = mix(0.22, 1.0, smoothstep(0.0, 2.6, length(max(dMd, 0.0))));
     float aoGreen  = mix(0.42, 1.0, smoothstep(1.1, 2.4, length(p - vec2(-17.8, 0.5))));
     float aoCap    = mix(0.45, 1.0, smoothstep(0.35, 1.2, length(p - vec2(-15.3, 0.1))));
     float aoTo220  = mix(0.48, 1.0, smoothstep(0.45, 1.4, length(p - vec2(-13.8, -3.2))));
-    albedo = col * min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoExit * aoPr * aoPrTank * aoGreen * aoCap * aoTo220;
+    albedo = col * min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoExit * aoPr * aoPrTank * aoMd * aoGreen * aoCap * aoTo220;
 
     // 使い込まれた無垢材の微細導管ピット＋ニス艶ムラ（磨かれた艶面 rough=0.26 × 傷・剥げマット rough=0.92 の写真的対比！）
     float pits = smoothstep(0.66, 0.89, vnoise(vec2(p.x * 16.0, p.y * 54.0)));
@@ -608,6 +612,35 @@ void main() {
         albedo *= (0.90 + 0.16 * fiber);
         rough = 0.88;
         metal = 0.0;
+    } else if (matId > 23.5 && matId < 24.5) {
+        // 24: 左側モード切替盤 照光プッシュスイッチ側面（uHoverBoost: 0=非選択, 0.35=ホバー, 1.0=選択中点灯, 1.35=選択中ホバー）
+        float lit = clamp(uHoverBoost, 0.0, 1.5);
+        vec3 offCol = vec3(0.065, 0.045, 0.028);
+        vec3 onCol  = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        albedo = mix(offCol, onCol, clamp(lit, 0.0, 1.0));
+        rough = 0.22;
+        metal = 0.02;
+        emissive = vec3(0.75, 0.24, 0.025) * max(lit - 0.10, 0.0) * 0.42;
+    } else if (matId > 24.5 && matId < 25.5) {
+        // 25: 左側モード切替盤 照光プッシュスイッチ上面（漢字＋数式刻印＋選択中アンバー照光）
+        float lit = clamp(uHoverBoost, 0.0, 1.5);
+        vec4 s = texture(uTexMode, vUv);
+        float isText = smoothstep(0.20, 0.65, s.a);
+        vec3 baseOn = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
+        vec3 baseOff = mix(vec3(0.055, 0.042, 0.030), vec3(0.48, 0.44, 0.38), isText);
+        albedo = mix(baseOff, baseOn, clamp(lit, 0.0, 1.0));
+        rough = mix(0.20, 0.48, isText);
+        metal = 0.01;
+        vec3 amberGlow = vec3(0.92, 0.32, 0.035) * max(lit - 0.12, 0.0) * 0.68;
+        vec3 txtGlow   = vec3(1.00, 0.90, 0.72) * max(lit - 0.12, 0.0) * 0.72;
+        emissive = mix(amberGlow, txtGlow, isText);
+    } else if (matId > 25.5 && matId < 26.5) {
+        // 26: 左側モード切替盤 真鍮エッチング銘板（"MODE SELECT"）
+        vec4 s = texture(uTexMode, vUv);
+        float isInk = smoothstep(0.25, 0.65, s.a);
+        albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
+        rough = mix(0.24, 0.68, isInk);
+        metal = mix(0.90, 0.05, isInk);
     } else {
         albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
     }

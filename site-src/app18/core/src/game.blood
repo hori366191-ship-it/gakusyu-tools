@@ -23,6 +23,20 @@ pub const SFX_TICK: u32 = 512
 pub const TOTAL_QUESTIONS: u32 = 20
 pub const BLANK_DIGIT: u32 = 99
 
+// 回答モード定数（0=積, 1=乗数, 2=被乗数, 3=被乗数・乗数）
+pub const MODE_PRODUCT: u32 = 0
+pub const MODE_MULTIPLIER: u32 = 1
+pub const MODE_MULTIPLICAND: u32 = 2
+pub const MODE_BOTH: u32 = 3
+pub const ANSWER_MODE_COUNT: u32 = 4
+pub const RANGE_MODE_COUNT: u32 = 3
+pub const MODE_SLOT_COUNT: u32 = 12
+
+// 回答モード × 出題レンジの統合スロット番号 (0..11)
+pub fn mode_slot(answer_mode: u32, range_mode: u32) -> u32 {
+    (answer_mode % ANSWER_MODE_COUNT) * RANGE_MODE_COUNT + (range_mode % RANGE_MODE_COUNT)
+}
+
 // ゲーム進行で発生する副作用イベント（純粋な値で返し、app層が物理・音響・UIへ橋渡し）
 @derive(Copy)
 pub struct GameEvent {
@@ -53,15 +67,20 @@ pub struct GameState {
     pub phase: u32
     // 出題レンジ（0=全段1..9, 1=2..9の段, 2=6..9の段重点）
     pub range_mode: u32
+    // 回答モード（0=積, 1=乗数, 2=被乗数, 3=被乗数・乗数）
+    pub answer_mode: u32
     // 20問の出題キュー（重複なし）
     pub q_a: [u8; 20]
     pub q_b: [u8; 20]
     // 現在インデックス (0..19, 完了時は20)
     pub q_idx: u32
-    // 積の入力状態 (BLANK_DIGIT=消灯)
+    // 入力状態 (BLANK_DIGIT=消灯。積モード: tens/ones、乗数: ones、被乗数: tens、両方: tens=被乗数/ones=乗数)
     pub input_len: u32
     pub input_tens: u32
     pub input_ones: u32
+    // 最終正解ペア（被乗数・乗数モード完了時に回答者が入力した組をニキシー管へ保持表示）
+    pub last_ans_a: u8
+    pub last_ans_b: u8
     // 経過時間（秒、20問正解で即停止）
     pub elapsed_sec: f32
     pub last_tick_sec: u32
@@ -77,40 +96,18 @@ pub struct GameState {
     pub hist_cnt: u32
     // 完了時の確定スコア（0.1秒単位、0=未完了）
     pub finish_ds: u32
-    // レンジ別ベストタイム（0.1秒単位、0=未記録）
-    pub best_ds: [u32; 3]
+    // 回答モード × 出題レンジ別ベストタイム（全12区分、0.1秒単位、0=未記録）
+    pub best_ds: [u32; 12]
     pub is_new_best: bool
 }
 
-// Fisher-Yates シャッフル付き 20問重複なし生成
+// Fisher-Yates シャッフル付き 20問重複なし生成（被乗数・乗数モードでは積の値も全20問ユニーク選出）
 priv fn generate_questions(mut g: GameState, mut rng: app18.math.Rng) {
-    let pool_a: [u8; 81] = [1; 81]
-    let pool_b: [u8; 81] = [1; 81]
-    let pool_len: u32 = 0
+    let unique_prod: bool = g.answer_mode == MODE_BOTH
+    let seen_prod: [u8; 82] = [0; 82]
 
-    if g.range_mode == 0 {
-        // モード1: 全段 1..9 × 1..9（81通り）
-        for a in 1u32..=9 {
-            for b in 1u32..=9 {
-                let idx: u64 = pool_len.to_u64()
-                pool_a[idx] = a.to_u8()
-                pool_b[idx] = b.to_u8()
-                pool_len += 1
-            }
-        }
-    } else if g.range_mode == 1 {
-        // モード2: 2..9 × 2..9（64通り）
-        for a in 2u32..=9 {
-            for b in 2u32..=9 {
-                let idx: u64 = pool_len.to_u64()
-                pool_a[idx] = a.to_u8()
-                pool_b[idx] = b.to_u8()
-                pool_len += 1
-            }
-        }
-    } else {
-        // モード3: 6..9 の段重点（6..9×6..9 の16通り＋6..9を含む 2..9 の全48通りから、難所を厚めに選出）
-        // まず 6..9 × 6..9（16通り）を前半、残り 32通りを後半に入れてシャッフル
+    if g.range_mode == 2 {
+        // モード3: 6..9 の段重点（6..9×6..9 の16通り＋片方6..9・片方2..5 の32通り）
         let hard_a: [u8; 16] = [6; 16]
         let hard_b: [u8; 16] = [6; 16]
         let hc: u32 = 0
@@ -122,7 +119,6 @@ priv fn generate_questions(mut g: GameState, mut rng: app18.math.Rng) {
                 hc += 1
             }
         }
-        // hard 16通りをシャッフル
         let hi_i: u32 = 15
         while hi_i > 0 {
             let j: u32 = app18.math.rng_u32(mut rng) % (hi_i + 1)
@@ -134,7 +130,6 @@ priv fn generate_questions(mut g: GameState, mut rng: app18.math.Rng) {
             hard_b[j.to_u64()] = tb
             hi_i -= 1
         }
-        // 残り 32通り（片方が 6..9、もう片方が 2..5）を収集してシャッフル
         let mid_a: [u8; 32] = [6; 32]
         let mid_b: [u8; 32] = [2; 32]
         let mc: u32 = 0
@@ -159,14 +154,40 @@ priv fn generate_questions(mut g: GameState, mut rng: app18.math.Rng) {
             mid_b[j.to_u64()] = tb
             mi_i -= 1
         }
-        // hard から 12問 + mid から 8問 = 計20問を合体して全体シャッフル
-        for k in 0u64..12 {
-            g.q_a[k] = hard_a[k]
-            g.q_b[k] = hard_b[k]
-        }
-        for k in 0u64..8 {
-            g.q_a[12 + k] = mid_a[k]
-            g.q_b[12 + k] = mid_b[k]
+
+        if unique_prod {
+            // hard (6..9×6..9) のユニーク積全10種を先に採用し、残り10問を mid から積重複なしで採用
+            let picked: u32 = 0
+            for k in 0u64..16 {
+                if picked >= 10 { break }
+                let p: u64 = (hard_a[k].to_u32() * hard_b[k].to_u32()).to_u64()
+                if seen_prod[p] == 0 {
+                    seen_prod[p] = 1
+                    g.q_a[picked.to_u64()] = hard_a[k]
+                    g.q_b[picked.to_u64()] = hard_b[k]
+                    picked += 1
+                }
+            }
+            for k in 0u64..32 {
+                if picked >= TOTAL_QUESTIONS { break }
+                let p: u64 = (mid_a[k].to_u32() * mid_b[k].to_u32()).to_u64()
+                if seen_prod[p] == 0 {
+                    seen_prod[p] = 1
+                    g.q_a[picked.to_u64()] = mid_a[k]
+                    g.q_b[picked.to_u64()] = mid_b[k]
+                    picked += 1
+                }
+            }
+        } else {
+            // 通常: hard から 12問 + mid から 8問 = 計20問
+            for k in 0u64..12 {
+                g.q_a[k] = hard_a[k]
+                g.q_b[k] = hard_b[k]
+            }
+            for k in 0u64..8 {
+                g.q_a[12 + k] = mid_a[k]
+                g.q_b[12 + k] = mid_b[k]
+            }
         }
         let qi: u32 = 19
         while qi > 0 {
@@ -178,6 +199,47 @@ priv fn generate_questions(mut g: GameState, mut rng: app18.math.Rng) {
             g.q_a[j.to_u64()] = ta
             g.q_b[j.to_u64()] = tb
             qi -= 1
+        }
+        return
+    }
+
+    let pool_a: [u8; 81] = [1; 81]
+    let pool_b: [u8; 81] = [1; 81]
+    let pool_len: u32 = 0
+    let lo: u32 = if g.range_mode == 1 { 2 } else { 1 }
+    for a in lo..=9 {
+        for b in lo..=9 {
+            let idx: u64 = pool_len.to_u64()
+            pool_a[idx] = a.to_u8()
+            pool_b[idx] = b.to_u8()
+            pool_len += 1
+        }
+    }
+
+    if unique_prod {
+        // プール全体をシャッフルして積ユニークな先頭20問を選出
+        let si: u32 = pool_len - 1
+        while si > 0 {
+            let j: u32 = app18.math.rng_u32(mut rng) % (si + 1)
+            let ta = pool_a[si.to_u64()]
+            let tb = pool_b[si.to_u64()]
+            pool_a[si.to_u64()] = pool_a[j.to_u64()]
+            pool_b[si.to_u64()] = pool_b[j.to_u64()]
+            pool_a[j.to_u64()] = ta
+            pool_b[j.to_u64()] = tb
+            si -= 1
+        }
+        let picked: u32 = 0
+        for k in 0u32..pool_len {
+            if picked >= TOTAL_QUESTIONS { break }
+            let ku: u64 = k.to_u64()
+            let p: u64 = (pool_a[ku].to_u32() * pool_b[ku].to_u32()).to_u64()
+            if seen_prod[p] == 0 {
+                seen_prod[p] = 1
+                g.q_a[picked.to_u64()] = pool_a[ku]
+                g.q_b[picked.to_u64()] = pool_b[ku]
+                picked += 1
+            }
         }
         return
     }
@@ -200,13 +262,16 @@ priv fn generate_questions(mut g: GameState, mut rng: app18.math.Rng) {
 pub fn game_new(range_mode: u32, mut rng: app18.math.Rng) -> GameState {
     let g = GameState {
         phase: PHASE_IDLE,
-        range_mode: range_mode % 3,
+        range_mode: range_mode % RANGE_MODE_COUNT,
+        answer_mode: MODE_PRODUCT,
         q_a: [7; 20],
         q_b: [8; 20],
         q_idx: 0,
         input_len: 0,
         input_tens: BLANK_DIGIT,
         input_ones: BLANK_DIGIT,
+        last_ans_a: 7,
+        last_ans_b: 8,
         elapsed_sec: 0.0,
         last_tick_sec: 0,
         phase_timer: 0.0,
@@ -217,7 +282,7 @@ pub fn game_new(range_mode: u32, mut rng: app18.math.Rng) -> GameState {
         hist_ans: [0; 20],
         hist_cnt: 0,
         finish_ds: 0,
-        best_ds: [0, 0, 0],
+        best_ds: [0; 12],
         is_new_best: false,
     }
     generate_questions(mut g, mut rng)
@@ -270,8 +335,32 @@ pub fn game_reset(mut g: GameState, mut rng: app18.math.Rng) -> GameEvent {
 
 // トグルスイッチによる出題レンジ切替（0/1/2）
 pub fn game_set_range(mut g: GameState, mode: u32, mut rng: app18.math.Rng) -> GameEvent {
-    g.range_mode = mode % 3
+    g.range_mode = mode % RANGE_MODE_COUNT
     let ev = game_reset(mut g, mut rng)
+    ev.sfx_mask = SFX_TOGGLE | SFX_DIAL
+    ev.status_code = 2
+    ev
+}
+
+// モード切替盤からの回答モード切替（0..3、keep_stopped=true のときはズームアウト待機を維持）
+pub fn game_set_answer_mode(mut g: GameState, mode: u32, keep_stopped: bool, mut rng: app18.math.Rng) -> GameEvent {
+    g.answer_mode = mode % ANSWER_MODE_COUNT
+    let ev = game_reset(mut g, mut rng)
+    if keep_stopped {
+        g.phase = PHASE_STOPPED
+    }
+    ev.sfx_mask = SFX_TOGGLE | SFX_DIAL
+    ev.status_code = 2
+    ev
+}
+
+// モード切替盤からの出題レンジ切替（keep_stopped=true のときはズームアウト待機を維持）
+pub fn game_set_range_ex(mut g: GameState, mode: u32, keep_stopped: bool, mut rng: app18.math.Rng) -> GameEvent {
+    g.range_mode = mode % RANGE_MODE_COUNT
+    let ev = game_reset(mut g, mut rng)
+    if keep_stopped {
+        g.phase = PHASE_STOPPED
+    }
     ev.sfx_mask = SFX_TOGGLE | SFX_DIAL
     ev.status_code = 2
     ev
@@ -336,9 +425,9 @@ priv fn commit_correct(mut g: GameState, a: u32, b: u32, ans: u32, mut ev: GameE
         g.phase_timer = 0.0
         let ds: u32 = (std.f32.clamp(app18.math.finite_or(g.elapsed_sec, 0.0), 0.1, 999.9) * 10.0 + 0.5).to_u32()
         g.finish_ds = if ds == 0 { 1 } else { ds }
-        let rm: u64 = (g.range_mode % 3).to_u64()
-        if g.best_ds[rm] == 0 || g.finish_ds < g.best_ds[rm] {
-            g.best_ds[rm] = g.finish_ds
+        let slot: u64 = mode_slot(g.answer_mode, g.range_mode).to_u64()
+        if g.best_ds[slot] == 0 || g.finish_ds < g.best_ds[slot] {
+            g.best_ds[slot] = g.finish_ds
             g.is_new_best = true
         } else {
             g.is_new_best = false
@@ -398,18 +487,65 @@ pub fn game_press_digit(mut g: GameState, digit: u32) -> GameEvent {
     let (a, b) = current_ab(g)
     let ans: u32 = a * b
 
-    if ans < 10 {
-        // 答えが1桁（1..9）：1桁目を押した瞬間に即判定
+    if g.answer_mode == MODE_PRODUCT {
+        if ans < 10 {
+            // 答えが1桁（1..9）：1桁目を押した瞬間に即判定
+            g.input_tens = BLANK_DIGIT
+            g.input_ones = digit
+            g.input_len = 1
+            if digit == ans {
+                g.last_ans_a = a.to_u8()
+                g.last_ans_b = b.to_u8()
+                commit_correct(mut g, a, b, ans, mut ev)
+            } else {
+                commit_error(mut g, mut ev)
+            }
+        } else {
+            // 答えが2桁（10..81）：2桁目を押した瞬間に即判定
+            if g.input_len == 0 {
+                g.input_tens = digit
+                g.input_ones = BLANK_DIGIT
+                g.input_len = 1
+                ev.status_code = 1
+            } else {
+                g.input_ones = digit
+                g.input_len = 2
+                let val: u32 = g.input_tens * 10 + digit
+                if val == ans {
+                    g.last_ans_a = a.to_u8()
+                    g.last_ans_b = b.to_u8()
+                    commit_correct(mut g, a, b, ans, mut ev)
+                } else {
+                    commit_error(mut g, mut ev)
+                }
+            }
+        }
+    } else if g.answer_mode == MODE_MULTIPLIER {
+        // 乗数モード（a × □ = c）：1打で即判定
         g.input_tens = BLANK_DIGIT
         g.input_ones = digit
         g.input_len = 1
-        if digit == ans {
+        if digit == b {
+            g.last_ans_a = a.to_u8()
+            g.last_ans_b = b.to_u8()
+            commit_correct(mut g, a, b, ans, mut ev)
+        } else {
+            commit_error(mut g, mut ev)
+        }
+    } else if g.answer_mode == MODE_MULTIPLICAND {
+        // 被乗数モード（□ × b = c）：1打で即判定
+        g.input_tens = digit
+        g.input_ones = BLANK_DIGIT
+        g.input_len = 1
+        if digit == a {
+            g.last_ans_a = a.to_u8()
+            g.last_ans_b = b.to_u8()
             commit_correct(mut g, a, b, ans, mut ev)
         } else {
             commit_error(mut g, mut ev)
         }
     } else {
-        // 答えが2桁（10..81）：2桁目を押した瞬間に即判定
+        // 被乗数・乗数モード（□ × □ = c）：1打目=被乗数、2打目=乗数。積が一致する九九ペアなら全正解！
         if g.input_len == 0 {
             g.input_tens = digit
             g.input_ones = BLANK_DIGIT
@@ -418,9 +554,12 @@ pub fn game_press_digit(mut g: GameState, digit: u32) -> GameEvent {
         } else {
             g.input_ones = digit
             g.input_len = 2
-            let val: u32 = g.input_tens * 10 + digit
-            if val == ans {
-                commit_correct(mut g, a, b, ans, mut ev)
+            let in_a: u32 = g.input_tens
+            let in_b: u32 = digit
+            if in_a >= 1 && in_a <= 9 && in_b >= 1 && in_b <= 9 && in_a * in_b == ans {
+                g.last_ans_a = in_a.to_u8()
+                g.last_ans_b = in_b.to_u8()
+                commit_correct(mut g, in_a, in_b, ans, mut ev)
             } else {
                 commit_error(mut g, mut ev)
             }
@@ -476,12 +615,12 @@ pub fn game_step(mut g: GameState, raw_dt: f32) -> GameEvent {
     ev
 }
 
-// 外部（localStorage）から復元したベストタイムを設定
-pub fn game_set_best(mut g: GameState, range_mode: u32, best_ds: u32) {
-    let rm: u64 = (range_mode % 3).to_u64()
+// 外部（localStorage）から復元したベストタイムを設定（slot = answer_mode * 3 + range_mode, 0..11）
+pub fn game_set_best(mut g: GameState, slot: u32, best_ds: u32) {
+    let idx: u64 = (slot % MODE_SLOT_COUNT).to_u64()
     if best_ds > 0 && best_ds < 10000 {
-        if g.best_ds[rm] == 0 || best_ds < g.best_ds[rm] {
-            g.best_ds[rm] = best_ds
+        if g.best_ds[idx] == 0 || best_ds < g.best_ds[idx] {
+            g.best_ds[idx] = best_ds
         }
     }
 }
@@ -515,27 +654,46 @@ pub fn game_dial_target(g: GameState) -> (u32, u32) {
     current_ab(g)
 }
 
-// ニキシー管表示データへ変換
+// ニキシー管表示データへ変換（回答モードに応じて出題桁を点灯・回答待ち桁を消灯）
 pub fn game_to_nixie(g: GameState) -> app18.renderer.NixieDisplay {
     let (a, b) = current_ab(g)
-    let q_cur: u32 = if g.phase == PHASE_FINISHED {
-        TOTAL_QUESTIONS
-    } else {
-        g.q_idx + 1
-    }
+    let prod: u32 = a * b
+    let prod_t: u32 = if prod >= 10 { prod / 10 } else { BLANK_DIGIT }
+    let prod_o: u32 = prod % 10
+    let is_fin: bool = g.phase == PHASE_FINISHED
+
+    let q_cur: u32 = if is_fin { TOTAL_QUESTIONS } else { g.q_idx + 1 }
     let err_f: f32 = if g.phase == PHASE_ERROR {
         std.f32.clamp(g.phase_timer / 0.25, 0.0, 1.0)
     } else {
         0.0
     }
+
+    let (da, db, dpt, dpo, emask): (u32, u32, u32, u32, u32) = if g.answer_mode == MODE_PRODUCT {
+        (a, b, if is_fin { prod_t } else { g.input_tens }, if is_fin { prod_o } else { g.input_ones }, 4)
+    } else if g.answer_mode == MODE_MULTIPLIER {
+        (a, if is_fin { b } else { g.input_ones }, prod_t, prod_o, 2)
+    } else if g.answer_mode == MODE_MULTIPLICAND {
+        (if is_fin { a } else { g.input_tens }, b, prod_t, prod_o, 1)
+    } else {
+        (
+            if is_fin { g.last_ans_a.to_u32() } else { g.input_tens },
+            if is_fin { g.last_ans_b.to_u32() } else { g.input_ones },
+            prod_t,
+            prod_o,
+            3,
+        )
+    }
+
     app18.renderer.NixieDisplay {
-        a,
-        b,
-        p_tens: g.input_tens,
-        p_ones: g.input_ones,
+        a: da,
+        b: db,
+        p_tens: dpt,
+        p_ones: dpo,
         q_cur,
         q_total: TOTAL_QUESTIONS,
         elapsed_ds: current_elapsed_ds(g),
         error_flash: err_f,
+        error_mask: emask,
     }
 }

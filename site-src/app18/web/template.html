@@ -102,6 +102,7 @@
 <div id="corner-bar" class="corner-bar" aria-hidden="true">
   <span id="best-chip" class="best-chip" aria-live="polite"></span>
   <button id="btn-reset" class="pill pill--primary" type="button">スタート/リセット</button>
+  <button id="btn-mode" class="pill" type="button" aria-pressed="false">モード切替</button>
   <button id="btn-rank" class="pill" type="button" aria-pressed="false">ランキング</button>
   <button id="btn-reprint" class="pill" type="button" style="display:none">再印刷</button>
   <button id="btn-view" class="pill" type="button" aria-pressed="false">視点切替</button>
@@ -132,6 +133,7 @@
   const SAMPLE_RATE = 48000;
   const BEST_KEY_PREFIX = 'gakusyu-app18-best-';
   const RANK_KEY_PREFIX = 'gakusyu-app18-ranking-v1-';
+  const RANK_V2_PREFIX = 'gakusyu-app18-ranking-v2-';
 
   const canvas = document.getElementById('gl');
   const diagEl = document.getElementById('diag');
@@ -145,6 +147,7 @@
   const cornerBar = document.getElementById('corner-bar');
   const bestChip = document.getElementById('best-chip');
   const btnReset = document.getElementById('btn-reset');
+  const btnMode = document.getElementById('btn-mode');
   const btnRank = document.getElementById('btn-rank');
   const btnReprint = document.getElementById('btn-reprint');
   const btnView = document.getElementById('btn-view');
@@ -154,16 +157,37 @@
 
   let cornerVisible = false;
   let rankOpen = false;
-  function setRankUiOpen(open) {
-    rankOpen = !!open;
-    btnRank.setAttribute('aria-pressed', rankOpen ? 'true' : 'false');
-    btnRank.textContent = rankOpen ? 'もどる' : 'ランキング';
-    btnReprint.style.display = rankOpen ? 'inline-flex' : 'none';
+  let modeOpen = false;
+  function resetViewUi() {
     if (viewMode !== 0) {
       viewMode = 0;
       btnView.setAttribute('aria-pressed', 'false');
       btnView.textContent = '視点切替';
     }
+  }
+  function setRankUiOpen(open) {
+    rankOpen = !!open;
+    if (rankOpen && modeOpen) {
+      modeOpen = false;
+      btnMode.setAttribute('aria-pressed', 'false');
+      btnMode.textContent = 'モード切替';
+    }
+    btnRank.setAttribute('aria-pressed', rankOpen ? 'true' : 'false');
+    btnRank.textContent = rankOpen ? 'もどる' : 'ランキング';
+    btnReprint.style.display = rankOpen ? 'inline-flex' : 'none';
+    resetViewUi();
+  }
+  function setModeUiOpen(open) {
+    modeOpen = !!open;
+    if (modeOpen && rankOpen) {
+      rankOpen = false;
+      btnRank.setAttribute('aria-pressed', 'false');
+      btnRank.textContent = 'ランキング';
+      btnReprint.style.display = 'none';
+    }
+    btnMode.setAttribute('aria-pressed', modeOpen ? 'true' : 'false');
+    btnMode.textContent = modeOpen ? 'もどる' : 'モード切替';
+    resetViewUi();
   }
   function setCornerBarVisible(show) {
     const next = !!show;
@@ -173,16 +197,13 @@
     cornerBar.setAttribute('aria-hidden', next ? 'false' : 'true');
     if (!next) {
       if (rankOpen) setRankUiOpen(false);
+      if (modeOpen) setModeUiOpen(false);
       if (diagOpen) {
         diagOpen = false;
         btnDiag.setAttribute('aria-pressed', 'false');
         diagEl.classList.remove('open');
       }
-      if (viewMode !== 0) {
-        viewMode = 0;
-        btnView.setAttribute('aria-pressed', 'false');
-        btnView.textContent = '視点切替';
-      }
+      resetViewUi();
     }
   }
 
@@ -210,9 +231,21 @@
     return `${Math.floor(v / 10)}.${v % 10}s`;
   }
 
-  function loadBestDs(mode) {
+  function bestStorageKey(answerMode, rangeMode) {
+    const am = ((answerMode | 0) % 4 + 4) % 4;
+    const rm = ((rangeMode | 0) % 3 + 3) % 3;
+    return am === 0 ? (BEST_KEY_PREFIX + rm) : (BEST_KEY_PREFIX + 'm' + am + '-r' + rm);
+  }
+
+  function rankStorageKey(answerMode, rangeMode) {
+    const am = ((answerMode | 0) % 4 + 4) % 4;
+    const rm = ((rangeMode | 0) % 3 + 3) % 3;
+    return am === 0 ? (RANK_KEY_PREFIX + rm) : (RANK_V2_PREFIX + 'm' + am + '-r' + rm);
+  }
+
+  function loadBestDs(answerMode, rangeMode) {
     try {
-      const raw = localStorage.getItem(BEST_KEY_PREFIX + (mode % 3));
+      const raw = localStorage.getItem(bestStorageKey(answerMode, rangeMode));
       const v = raw ? parseInt(raw, 10) : 0;
       return Number.isFinite(v) && v > 0 && v < 10000 ? v : 0;
     } catch (_) {
@@ -220,9 +253,9 @@
     }
   }
 
-  function saveBestDs(mode, ds) {
+  function saveBestDs(answerMode, rangeMode, ds) {
     try {
-      localStorage.setItem(BEST_KEY_PREFIX + (mode % 3), String(ds | 0));
+      localStorage.setItem(bestStorageKey(answerMode, rangeMode), String(ds | 0));
     } catch (_) {}
   }
 
@@ -245,9 +278,9 @@
     }
   }
 
-  function loadRanking(mode) {
+  function loadRanking(answerMode, rangeMode) {
     try {
-      const raw = localStorage.getItem(RANK_KEY_PREFIX + (mode % 3));
+      const raw = localStorage.getItem(rankStorageKey(answerMode, rangeMode));
       if (!raw) return [];
       const arr = JSON.parse(raw);
       if (!Array.isArray(arr)) return [];
@@ -261,18 +294,19 @@
     }
   }
 
-  function saveRanking(mode, list) {
+  function saveRanking(answerMode, rangeMode, list) {
     try {
-      localStorage.setItem(RANK_KEY_PREFIX + (mode % 3), JSON.stringify(list.slice(0, 10)));
+      localStorage.setItem(rankStorageKey(answerMode, rangeMode), JSON.stringify(list.slice(0, 10)));
     } catch (_) {}
   }
 
-  function syncRankingToWasm(mode) {
+  function syncRankingToWasm(answerMode, rangeMode) {
     if (!wasmExports || !appHandle) return;
-    const rm = mode % 3;
-    const list = loadRanking(rm);
+    const am = ((answerMode | 0) % 4 + 4) % 4;
+    const rm = ((rangeMode | 0) % 3 + 3) % 3;
+    const list = loadRanking(am, rm);
     if (typeof wasmExports.app_rank_clear === 'function') {
-      wasmExports.app_rank_clear(appHandle, rm);
+      wasmExports.app_rank_clear(appHandle, am, rm);
     }
     if (typeof wasmExports.app_rank_push === 'function') {
       for (let i = 0; i < list.length && i < 10; i++) {
@@ -281,26 +315,29 @@
     }
   }
 
-  function addRankingRecord(mode, ds, customYmd, customHm) {
-    const rm = mode % 3;
+  function addRankingRecord(answerMode, rangeMode, ds, customYmd, customHm) {
+    const am = ((answerMode | 0) % 4 + 4) % 4;
+    const rm = ((rangeMode | 0) % 3 + 3) % 3;
     const v = ds | 0;
-    if (!(v > 0 && v < 10000)) return loadRanking(rm);
+    if (!(v > 0 && v < 10000)) return loadRanking(am, rm);
     const jst = (Number.isFinite(customYmd) && Number.isFinite(customHm))
       ? { ymd: customYmd | 0, hm: customHm | 0 }
       : nowJstParts();
-    const list = loadRanking(rm);
+    const list = loadRanking(am, rm);
     list.push({ ds: v, ymd: jst.ymd, hm: jst.hm });
     list.sort((a, b) => a.ds - b.ds);
     const trimmed = list.slice(0, 10);
-    saveRanking(rm, trimmed);
-    syncRankingToWasm(rm);
+    saveRanking(am, rm, trimmed);
+    syncRankingToWasm(am, rm);
     return trimmed;
   }
 
+  let currentAnswerMode = 0;
   let currentRangeMode = 0;
   let flashTimer = 0;
-  function updateBestChip(mode, bestDs, highlight) {
-    currentRangeMode = mode % 3;
+  function updateBestChip(answerMode, rangeMode, bestDs, highlight) {
+    currentAnswerMode = ((answerMode | 0) % 4 + 4) % 4;
+    currentRangeMode = ((rangeMode | 0) % 3 + 3) % 3;
     if (bestDs > 0) {
       bestChip.textContent = `BEST ${formatDs(bestDs)}`;
       bestChip.classList.add('visible');
@@ -1184,20 +1221,25 @@
         const ph = v0 | 0;
         setCornerBarVisible(ph === 4 || ph === 5);
       } else if (c === 2) {
-        // レンジ切替: v0=range_mode, v1=best_ds
-        const rm = v0 | 0;
-        setCornerBarVisible(false);
-        updateBestChip(rm, v1 | 0, false);
-        syncRankingToWasm(rm);
+        // 回答モード/出題レンジ切替: v0=slot(0..11), v1=best_ds, v2=phase
+        const slot = ((v0 | 0) % 12 + 12) % 12;
+        const am = Math.floor(slot / 3);
+        const rm = slot % 3;
+        const ph = v2 | 0;
+        setCornerBarVisible(ph === 4 || ph === 5);
+        updateBestChip(am, rm, v1 | 0, false);
+        syncRankingToWasm(am, rm);
       } else if (c === 3) {
-        // 20問完走: v0=finish_ds, v1=range_mode, v2=is_new_best
+        // 20問完走: v0=finish_ds, v1=slot(0..11), v2=is_new_best
         const finDs = v0 | 0;
-        const rm = v1 | 0;
+        const slot = ((v1 | 0) % 12 + 12) % 12;
+        const am = Math.floor(slot / 3);
+        const rm = slot % 3;
         const isNew = (v2 | 0) !== 0;
-        if (isNew && finDs > 0) saveBestDs(rm, finDs);
-        if (finDs > 0) addRankingRecord(rm, finDs);
-        const best = Math.min(finDs, loadBestDs(rm) || finDs);
-        updateBestChip(rm, best, isNew);
+        if (isNew && finDs > 0) saveBestDs(am, rm, finDs);
+        if (finDs > 0) addRankingRecord(am, rm, finDs);
+        const best = Math.min(finDs, loadBestDs(am, rm) || finDs);
+        updateBestChip(am, rm, best, isNew);
         setCornerBarVisible(true);
       }
     },
@@ -1300,6 +1342,11 @@
         const rLabels = ['視点切替', '視点:紙面', '視点:斜め'];
         btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
         btnView.textContent = rLabels[viewMode];
+      } else if (modeOpen) {
+        viewMode = (viewMode + 1) % 2;
+        const mLabels = ['視点切替', '視点:斜め'];
+        btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
+        btnView.textContent = mLabels[viewMode];
       } else {
         viewMode = (viewMode + 1) % 5;
         const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
@@ -1316,13 +1363,19 @@
       } else if (rankOpen) {
         setRankUiOpen(false);
         code = 16;
+      } else if (modeOpen) {
+        setModeUiOpen(false);
+        code = 19;
       } else if (!cornerVisible) {
         code = 14;
       }
     }
     if (code >= 0) {
       e.preventDefault();
-      if (code === 11 || code === 12 || code === 13) setRankUiOpen(false);
+      if (code === 11 || code === 12 || code === 13) {
+        setRankUiOpen(false);
+        setModeUiOpen(false);
+      }
       wasmExports.app_key(appHandle, code);
     }
   });
@@ -1331,8 +1384,21 @@
     interacted = true;
     ensureAudio();
     setRankUiOpen(false);
+    setModeUiOpen(false);
     if (wasmExports && wasmExports.app_key && appHandle) {
       wasmExports.app_key(appHandle, 12);
+    }
+  });
+  btnMode.addEventListener('click', () => {
+    interacted = true;
+    ensureAudio();
+    if (!wasmExports || !wasmExports.app_key || !appHandle) return;
+    if (!modeOpen) {
+      setModeUiOpen(true);
+      wasmExports.app_key(appHandle, 18);
+    } else {
+      setModeUiOpen(false);
+      wasmExports.app_key(appHandle, 19);
     }
   });
   btnRank.addEventListener('click', () => {
@@ -1340,7 +1406,7 @@
     ensureAudio();
     if (!wasmExports || !wasmExports.app_key || !appHandle) return;
     if (!rankOpen) {
-      syncRankingToWasm(currentRangeMode);
+      syncRankingToWasm(currentAnswerMode, currentRangeMode);
       setRankUiOpen(true);
       wasmExports.app_key(appHandle, 15);
     } else {
@@ -1352,7 +1418,7 @@
     interacted = true;
     ensureAudio();
     if (!wasmExports || !wasmExports.app_key || !appHandle) return;
-    syncRankingToWasm(currentRangeMode);
+    syncRankingToWasm(currentAnswerMode, currentRangeMode);
     wasmExports.app_key(appHandle, 17);
   });
   btnView.addEventListener('click', () => {
@@ -1363,6 +1429,11 @@
       const rLabels = ['視点切替', '視点:紙面', '視点:斜め'];
       btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
       btnView.textContent = rLabels[viewMode];
+    } else if (modeOpen) {
+      viewMode = (viewMode + 1) % 2;
+      const mLabels = ['視点切替', '視点:斜め'];
+      btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
+      btnView.textContent = mLabels[viewMode];
     } else {
       viewMode = (viewMode + 1) % 5;
       const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
@@ -1390,7 +1461,7 @@
 
   function readGameInfo() {
     if (!wasmExports || typeof wasmExports.app_game_info !== 'function' || !appHandle) {
-      return { phase: 0, a: 0, b: 0, qIdx: 0, rangeMode: 0, elapsedDs: 0, finishDs: 0, bestDs: 0, streak: 0, mistakes: 0, histCnt: 0, inputLen: 0, zoomOut: 0, rankOpen: 0, rankBlend: 0, prFeed: 0, rankCnt: 0 };
+      return { phase: 0, a: 0, b: 0, qIdx: 0, rangeMode: 0, answerMode: 0, elapsedDs: 0, finishDs: 0, bestDs: 0, streak: 0, mistakes: 0, histCnt: 0, inputLen: 0, zoomOut: 0, rankOpen: 0, rankBlend: 0, prFeed: 0, rankCnt: 0, modeOpen: 0, modeBlend: 0 };
     }
     const g = (f) => wasmExports.app_game_info(appHandle, f) | 0;
     return {
@@ -1398,6 +1469,7 @@
       elapsedDs: g(5), finishDs: g(6), bestDs: g(7), streak: g(8),
       mistakes: g(9), histCnt: g(10), inputLen: g(11), zoomOut: g(12) / 1000,
       rankOpen: g(13), rankBlend: g(14) / 1000, prFeed: g(15) / 1000, rankCnt: g(16),
+      answerMode: g(17), modeOpen: g(18), modeBlend: g(19) / 1000,
     };
   }
 
@@ -1405,12 +1477,13 @@
     const gi = readGameInfo();
     const pNames = ['IDLE', 'PLAY', 'ERR', 'PRINT', 'FIN', 'STOP'];
     const rNames = ['1-9', '2-9', '6-9+'];
+    const aNames = ['積', '乗数', '被乗数', '両方'];
     diagText.textContent =
       `FPS: ${fpsEma.toFixed(1)} (worst ${worstMs.toFixed(1)}ms)\n` +
       `CPU: ${cpuMs.toFixed(2)}ms | DC: ${drawCalls}\n` +
       `RES: ${renW}x${renH} / ${outW}x${outH} (${renderScale.toFixed(2)}x)\n` +
       `STATE: ${resting ? 'resting' : 'active'} | VIEW: ${viewMode}\n` +
-      `GAME: ${pNames[gi.phase] || gi.phase} Q${Math.min(20, gi.qIdx + 1)}/20 (${rNames[gi.rangeMode] || gi.rangeMode}) ${formatDs(gi.elapsedDs)}\n` +
+      `GAME: ${pNames[gi.phase] || gi.phase} Q${Math.min(20, gi.qIdx + 1)}/20 [${aNames[gi.answerMode] || gi.answerMode} / ${rNames[gi.rangeMode] || gi.rangeMode}] ${formatDs(gi.elapsedDs)}\n` +
       `AUDIO: ${audioState.ready}/${audioState.total} ${audioState.ac ? audioState.ac.state : 'idle'} pk=${audioState.peak.toFixed(3)} | ERR:${errors.length}`;
   }
 
@@ -1573,15 +1646,17 @@
         const sz = wasmExports.app_state_size() >>> 0;
         const ptr = wasmExports.blood_alloc(sz, 16) >>> 0;
         appHandle = wasmExports.app_init(ptr, seed, reduced) >>> 0;
-        // 保存済みベストタイムをレンジ別に同期
+        // 保存済みベストタイムを全12区分（4回答モード × 3出題レンジ）同期
         if (typeof wasmExports.app_set_best === 'function') {
-          for (let m = 0; m < 3; m++) {
-            const b = loadBestDs(m);
-            if (b > 0) wasmExports.app_set_best(appHandle, m, b);
+          for (let am = 0; am < 4; am++) {
+            for (let rm = 0; rm < 3; rm++) {
+              const b = loadBestDs(am, rm);
+              if (b > 0) wasmExports.app_set_best(appHandle, am * 3 + rm, b);
+            }
           }
         }
-        updateBestChip(0, loadBestDs(0), false);
-        syncRankingToWasm(0);
+        updateBestChip(0, 0, loadBestDs(0, 0), false);
+        syncRankingToWasm(0, 0);
         syncSize();
         if (typeof wasmExports.app_bake === 'function') {
           for (let s = 0; s < 4; s++) {
@@ -1607,7 +1682,7 @@
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, rankOpen }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, rankOpen, modeOpen, currentAnswerMode, currentRangeMode }; },
         get game() { return readGameInfo(); },
         get audio() {
           return {
@@ -1626,9 +1701,26 @@
         tick(dt = 1 / 60, draw = true) { return stepFrame(dt, draw); },
         key(code) { interacted = true; ensureAudio(); if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, code); },
         pointer(kind, nx, ny, rad = 0.01) { if (kind === 1) { interacted = true; ensureAudio(); } if (wasmExports?.app_pointer && appHandle) wasmExports.app_pointer(appHandle, kind, nx, ny, rad); },
+        openMode() {
+          interacted = true; ensureAudio();
+          setModeUiOpen(true);
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 18);
+        },
+        closeMode() {
+          setModeUiOpen(false);
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 19);
+        },
+        setAnswerMode(am) {
+          interacted = true; ensureAudio();
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 40 + (((am | 0) % 4 + 4) % 4));
+        },
+        setRangeMode(rm) {
+          interacted = true; ensureAudio();
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 44 + (((rm | 0) % 3 + 3) % 3));
+        },
         openRanking() {
           interacted = true; ensureAudio();
-          syncRankingToWasm(currentRangeMode);
+          syncRankingToWasm(currentAnswerMode, currentRangeMode);
           setRankUiOpen(true);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 15);
         },
@@ -1638,11 +1730,11 @@
         },
         reprintRanking() {
           interacted = true; ensureAudio();
-          syncRankingToWasm(currentRangeMode);
+          syncRankingToWasm(currentAnswerMode, currentRangeMode);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 17);
         },
-        addRanking(mode, ds, ymd, hm) { return addRankingRecord(mode, ds, ymd, hm); },
-        getRanking(mode) { return loadRanking(mode); },
+        addRanking(am, rm, ds, ymd, hm) { return addRankingRecord(am, rm, ds, ymd, hm); },
+        getRanking(am, rm) { return loadRanking(am, rm); },
         nowJstParts,
         setView(m) {
           viewMode = m | 0;

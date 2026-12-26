@@ -23,6 +23,7 @@ pub struct RenderState {
     pub tex_receipt: u32
     pub tex_exit: u32
     pub tex_rank: u32
+    pub tex_mode: u32
     // FBO ターゲット
     pub fbo_shadow: u32
     pub fbo_msaa: u32
@@ -63,6 +64,10 @@ pub struct RenderState {
     pub m_pr_platen: u32
     pub m_pr_crank: u32
     pub m_pr_paper: u32
+    // 左側モード切替盤メッシュ
+    pub m_mode_body: u32
+    pub m_mode_btn: u32
+    pub m_range_btn: u32
     // 現在の逆VP行列（レイキャスト当たり判定用）
     pub inv_vp: app18.math.Mat4
     pub baked_mask: u32
@@ -88,6 +93,7 @@ pub fn render_new() -> RenderState {
         tex_receipt: 0,
         tex_exit: 0,
         tex_rank: 0,
+        tex_mode: 0,
         fbo_shadow: 0,
         fbo_msaa: 0,
         fbo_resolved: 0,
@@ -124,6 +130,9 @@ pub fn render_new() -> RenderState {
         m_pr_platen: 0,
         m_pr_crank: 0,
         m_pr_paper: 0,
+        m_mode_body: 0,
+        m_mode_btn: 0,
+        m_range_btn: 0,
         inv_vp: app18.math.mat4_id(),
         baked_mask: 0,
     }
@@ -168,8 +177,10 @@ pub fn render_bake(
         let zds: [u32; 10] = [0; 10]
         let zymd: [u32; 10] = [0; 10]
         let zhm: [u32; 10] = [0; 10]
-        let rnk_t = app18.textures.bake_rank_paper_tex(0, 0, zds, zymd, zhm)
+        let rnk_t = app18.textures.bake_rank_paper_tex(0, 0, 0, zds, zymd, zhm)
         r.tex_rank = app18.host.Gl.image(0, 512, 1024, 1, rnk_t)
+        let mode_t = app18.textures.bake_mode_panel_tex()
+        r.tex_mode = app18.host.Gl.image(0, 512, 512, 1, mode_t)
         r.baked_mask = r.baked_mask | 1
     } else if step == 1 {
         r.m_desk = upload_mesh(app18.scene.build_desk_mesh())
@@ -203,6 +214,9 @@ pub fn render_bake(
         r.m_pr_platen = upload_mesh(app18.scene.build_pr_platen_mesh())
         r.m_pr_crank = upload_mesh(app18.scene.build_pr_crank_mesh())
         r.m_pr_paper = upload_mesh(app18.scene.build_pr_paper_mesh())
+        r.m_mode_body = upload_mesh(app18.scene.build_mode_body_mesh())
+        r.m_mode_btn = upload_mesh(app18.scene.build_mode_btn_mesh())
+        r.m_range_btn = upload_mesh(app18.scene.build_range_btn_mesh())
         r.baked_mask = r.baked_mask | 4
     } else if step == 3 {
         r.fbo_shadow = app18.host.Gl.target(2048, 2048, 0)
@@ -227,6 +241,7 @@ pub fn render_update_receipt(
 
 pub fn render_update_rank_paper(
     r: RenderState,
+    answer_mode: u32,
     range_mode: u32,
     rank_cnt: u32,
     rank_ds: [u32; 10],
@@ -234,7 +249,7 @@ pub fn render_update_rank_paper(
     rank_hm: [u32; 10],
 ) needs { app18.host.Gl } {
     if r.tex_rank == 0 { return }
-    let rnk = app18.textures.bake_rank_paper_tex(range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
+    let rnk = app18.textures.bake_rank_paper_tex(answer_mode, range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
     let _ = app18.host.Gl.image(r.tex_rank, 512, 1024, 1, rnk)
 }
 
@@ -357,10 +372,46 @@ pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math
         (app18.math.v3_lerp(pr_eye1, pr_eye2, t), app18.math.v3_lerp(pr_tgt1, pr_tgt2, t))
     }
 
+    // 左側モード切替盤視点（テーブル左側 X=-42 へ横パン：PC・スマホ両方で4連大ボタン＋3連レンジボタンが大きく見やすく収まる）
+    let mcx: f32 = app18.physics.MODE_CX
+    let mcz: f32 = app18.physics.MODE_CZ
+    let md_dw: f32 = 6.45 / (0.2876 * std.f32.max(0.35, aspect))
+    let md_dh: f32 = 28.0
+    let md_d: f32 = std.f32.max(md_dh, md_dw)
+    // スマホ縦画面では下部ボタンバーと重ならないよう注視点をわずかに手前へ寄せて切替盤を画面中央やや上へ配置
+    let md_zoff: f32 = if aspect < 0.85 { 1.85 } else { -0.35 }
+    let md_tgt0 = app18.math.v3(mcx, 0.85, mcz + md_zoff)
+    let md_eye0 = app18.math.v3(
+        mcx + m.cam_px * 0.22,
+        0.85 + md_d * 0.962,
+        mcz + md_zoff + md_d * 0.273 + m.cam_py * 0.16,
+    )
+    let md_tgt1 = app18.math.v3(mcx, 0.95, mcz - 0.60)
+    let md_eye1 = app18.math.v3(
+        mcx - 6.8 + m.cam_px * 0.55,
+        11.4 * dist_scale,
+        mcz + 13.8 * dist_scale + m.cam_py * 0.45,
+    )
+    let mt_v: f32 = std.f32.clamp(m.view_blend, 0.0, 1.0)
+    let eye_mode = app18.math.v3_lerp(md_eye0, md_eye1, mt_v)
+    let tgt_mode = app18.math.v3_lerp(md_tgt0, md_tgt1, mt_v)
+
     let rt: f32 = std.f32.clamp(m.rank_blend, 0.0, 1.0)
     let rs: f32 = rt * rt * (3.0 - 2.0 * rt)
-    let eye = app18.math.v3_lerp(eye_calc, eye_rank, rs)
-    let tgt = app18.math.v3_lerp(tgt_calc, tgt_rank, rs)
+    let mt: f32 = std.f32.clamp(m.mode_blend, 0.0, 1.0)
+    let ms: f32 = mt * mt * (3.0 - 2.0 * mt)
+    let wc: f32 = std.f32.max(0.0, 1.0 - rs - ms)
+    let wsum: f32 = std.f32.max(0.0001, wc + rs + ms)
+    let eye = app18.math.v3(
+        (eye_calc.x * wc + eye_rank.x * rs + eye_mode.x * ms) / wsum,
+        (eye_calc.y * wc + eye_rank.y * rs + eye_mode.y * ms) / wsum,
+        (eye_calc.z * wc + eye_rank.z * rs + eye_mode.z * ms) / wsum,
+    )
+    let tgt = app18.math.v3(
+        (tgt_calc.x * wc + tgt_rank.x * rs + tgt_mode.x * ms) / wsum,
+        (tgt_calc.y * wc + tgt_rank.y * rs + tgt_mode.y * ms) / wsum,
+        (tgt_calc.z * wc + tgt_rank.z * rs + tgt_mode.z * ms) / wsum,
+    )
 
     let view = app18.math.mat4_look_at(eye, tgt, app18.math.v3(0.0, 1.0, 0.0))
     let proj = app18.math.mat4_perspective(0.56, aspect, 0.5, 240.0)
@@ -568,6 +619,43 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
         app18.math.mat4_scale(1.0, 1.0, feed_p),
     )
     draw_obj(prog, r.m_pr_paper, m_ppap, 0.0, feed_p, is_shadow)
+
+    // 13. テーブル左側：アンティーク機械式モード切替盤（通常時は画面外待機）
+    let mcx: f32 = app18.physics.MODE_CX
+    let mcy: f32 = -0.78
+    let mcz: f32 = app18.physics.MODE_CZ
+    let m_md_root = app18.math.mat4_translate(mcx, mcy, mcz)
+    draw_obj(prog, r.m_mode_body, m_md_root, 0.0, 0.0, is_shadow)
+
+    // 13a. 奥側の連動真鍮歯車2枚（切替操作でガチャンと回転）
+    let mgp: f32 = m.mode_gear_phase
+    let m_mg1 = app18.math.mat4_mul(app18.math.mat4_translate(mcx + 1.55, mcy + 1.05, mcz - 6.10), app18.math.mat4_rot_y(mgp))
+    let m_mg2 = app18.math.mat4_mul(app18.math.mat4_translate(mcx + 3.25, mcy + 1.05, mcz - 6.10), app18.math.mat4_rot_y(-mgp * (20.0 / 24.0) + 0.14))
+    draw_obj(prog, r.m_gear1, m_mg1, 0.0, 0.0, is_shadow)
+    draw_obj(prog, r.m_gear2, m_mg2, 0.0, 0.0, is_shadow)
+
+    // 13b. 4連大型回答モード照光プッシュスイッチ（0=積, 1=乗数, 2=被乗数, 3=被乗数・乗数）
+    for bi in 0u32..4 {
+        let (bx, bz) = app18.physics.mode_btn_pos_xz(bi)
+        let press: f32 = m.mode_btn_pos[bi.to_u64()]
+        let m_mb = app18.math.mat4_translate(bx, 0.68 - press * 0.18, bz)
+        let uo: f32 = (bi % 2).to_f32() * 0.5
+        let vo: f32 = (bi / 2).to_f32() * 0.25
+        let sel: f32 = if m.active_answer_mode == bi { 1.0 } else { 0.0 }
+        let hov: f32 = if m.hover_key == (20 + bi).to_i32() { 0.35 } else { 0.0 }
+        draw_obj_uv(prog, r.m_mode_btn, m_mb, uo, vo, sel + hov, is_shadow)
+    }
+
+    // 13c. 下段3連出題レンジ照光プッシュスイッチ（0=1-9, 1=2-9, 2=6-9+）
+    for ri in 0u32..3 {
+        let (rx, rz) = app18.physics.mode_btn_pos_xz(4 + ri)
+        let press: f32 = m.mode_btn_pos[(4 + ri).to_u64()]
+        let m_rb = app18.math.mat4_translate(rx, 0.68 - press * 0.16, rz)
+        let uo: f32 = (ri.to_f32() * 171.0) / 512.0
+        let sel: f32 = if m.toggle_mode == ri { 1.0 } else { 0.0 }
+        let hov: f32 = if m.hover_key == (24 + ri).to_i32() { 0.35 } else { 0.0 }
+        draw_obj_uv(prog, r.m_range_btn, m_rb, uo, 0.0, sel + hov, is_shadow)
+    }
 }
 
 // 1スロット分のニキシー管内部発光プレートを描画
@@ -589,14 +677,15 @@ priv fn draw_nixie_slot(
 // ニキシー管表示データ（メイン4桁＋増設進捗2桁/20＋経過時間4桁）
 @derive(Copy)
 pub struct NixieDisplay {
-    pub a: u32         // 被乗数 (1..9)
-    pub b: u32         // 乗数 (1..9)
-    pub p_tens: u32    // 積 十の位 (0..9, 99=消灯)
-    pub p_ones: u32    // 積 一の位 (0..9, 99=消灯)
-    pub q_cur: u32     // 現在問数 (0..20)
-    pub q_total: u32   // 総問題数 (20)
+    pub a: u32          // 被乗数 (1..9, 99=消灯)
+    pub b: u32          // 乗数 (1..9, 99=消灯)
+    pub p_tens: u32     // 積 十の位 (0..9, 99=消灯)
+    pub p_ones: u32     // 積 一の位 (0..9, 99=消灯)
+    pub q_cur: u32      // 現在問数 (0..20)
+    pub q_total: u32    // 総問題数 (20)
     pub elapsed_ds: u32 // 経過時間（0.1秒単位、例 124 = 12.4秒）
     pub error_flash: f32
+    pub error_mask: u32 // 赤フラッシュ対象ビットマスク (1=被乗数, 2=乗数, 4=積)
 }
 
 // 1フレーム全パス描画（Shadow → Main MSAA PBR + Nixie + Glass → Resolve → Bloom → Composite）
@@ -631,6 +720,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     app18.host.Gl.bind(4, 20000 + r.fbo_shadow)
     app18.host.Gl.bind(5, r.tex_exit)
     app18.host.Gl.bind(6, r.tex_rank)
+    app18.host.Gl.bind(7, r.tex_mode)
 
     let u0: [f32; 1] = [0.0]
     let u1: [f32; 1] = [1.0]
@@ -639,6 +729,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     let u4: [f32; 1] = [4.0]
     let u5: [f32; 1] = [5.0]
     let u6: [f32; 1] = [6.0]
+    let u7: [f32; 1] = [7.0]
     app18.host.Gl.floats(r.prog_pbr, "uTexPcb", u0)
     app18.host.Gl.floats(r.prog_pbr, "uTexWood", u1)
     app18.host.Gl.floats(r.prog_pbr, "uTexReceipt", u2)
@@ -646,6 +737,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     app18.host.Gl.floats(r.prog_pbr, "uShadowMap", u4)
     app18.host.Gl.floats(r.prog_pbr, "uTexExit", u5)
     app18.host.Gl.floats(r.prog_pbr, "uTexRank", u6)
+    app18.host.Gl.floats(r.prog_pbr, "uTexMode", u7)
     app18.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
     app18.host.Gl.floats(r.prog_pbr, "uLightVP", light_vp.m)
     let cp_arr: [f32; 3] = [cam_pos.x, cam_pos.y, cam_pos.z]
@@ -697,9 +789,12 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     // 2b-2: 点灯中の白熱カソード＋濃厚赤橙ネオンプラズマ（加算ブレンド・深度書込OFF）
     app18.host.Gl.state(1 | 8) // depth test + additive
     let err: f32 = disp.error_flash
-    let gr: f32 = 4.6 + err * 2.4
-    let gg: f32 = std.f32.max(0.18, 1.02 - err * 0.80)
-    let gb: f32 = std.f32.max(0.03, 0.10 - err * 0.06)
+    let er_r: f32 = 4.6 + err * 2.4
+    let er_g: f32 = std.f32.max(0.18, 1.02 - err * 0.80)
+    let er_b: f32 = std.f32.max(0.03, 0.10 - err * 0.06)
+    let a_err: bool = (disp.error_mask & 1) != 0 && err > 0.01
+    let b_err: bool = (disp.error_mask & 2) != 0 && err > 0.01
+    let p_err: bool = (disp.error_mask & 4) != 0 && err > 0.01
 
     let m_a = app18.math.mat4_mul(app18.math.mat4_translate(-8.80, 1.74, -0.30), main_tilt)
     let m_mul = app18.math.mat4_mul(app18.math.mat4_translate(-7.32, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
@@ -708,15 +803,19 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     let m_pt = app18.math.mat4_mul(app18.math.mat4_translate(-2.45, 1.74, -0.30), main_tilt)
     let m_po = app18.math.mat4_mul(app18.math.mat4_translate(-0.70, 1.74, -0.30), main_tilt)
 
-    draw_nixie_slot(r, m_a, disp.a, 4.4, 0.86, 0.03, 1.32)
+    if disp.a < 10 {
+        draw_nixie_slot(r, m_a, disp.a, if a_err { er_r } else { 4.4 }, if a_err { er_g } else { 0.86 }, if a_err { er_b } else { 0.03 }, 1.32)
+    }
     draw_nixie_slot(r, m_mul, 10, 4.8, 1.15, 0.12, 1.35) // ×（参照画像通り鮮烈な白熱クリームオレンジ！）
-    draw_nixie_slot(r, m_b, disp.b, 4.4, 0.86, 0.03, 1.32)
+    if disp.b < 10 {
+        draw_nixie_slot(r, m_b, disp.b, if b_err { er_r } else { 4.4 }, if b_err { er_g } else { 0.86 }, if b_err { er_b } else { 0.03 }, 1.32)
+    }
     draw_nixie_slot(r, m_eq, 11, 4.8, 1.15, 0.12, 1.35) // =（参照画像通り鮮烈な白熱クリームオレンジ！）
     if disp.p_tens < 10 {
-        draw_nixie_slot(r, m_pt, disp.p_tens, gr, gg, gb, 1.32)
+        draw_nixie_slot(r, m_pt, disp.p_tens, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
     }
     if disp.p_ones < 10 {
-        draw_nixie_slot(r, m_po, disp.p_ones, gr, gg, gb, 1.32)
+        draw_nixie_slot(r, m_po, disp.p_ones, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
     }
 
     // 【増設】進捗 (03/20) ＆ 経過時間 (12.6) ミニニキシー管群（先頭0は清潔に消灯し未点灯カソードのみ見せる！）

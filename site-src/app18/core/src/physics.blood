@@ -54,6 +54,14 @@ pub struct MechState {
     // ランキング印刷機モード＆カメラ横移動補間（0.0=九九計算機, 1.0=右側の印刷機）
     pub rank_open: bool
     pub rank_blend: f32
+    // 左側モード切替盤マシン＆カメラ横移動補間（0.0=九九計算機, 1.0=左側のモード切替盤）
+    pub mode_open: bool
+    pub mode_blend: f32
+    pub active_answer_mode: u32
+    pub mode_btn_pos: [f32; 7]
+    pub mode_btn_vel: [f32; 7]
+    pub mode_gear_phase: f32
+    pub mode_gear_speed: f32
     // 印刷機稼働状態（カメラ到着後に1行ずつガシャガシャ印字）
     pub pr_pending: bool
     pub pr_active: bool
@@ -114,6 +122,13 @@ pub fn mech_new() -> MechState {
         zoom_target: 0.0,
         rank_open: false,
         rank_blend: 0.0,
+        mode_open: false,
+        mode_blend: 0.0,
+        active_answer_mode: 0,
+        mode_btn_pos: [0.0; 7],
+        mode_btn_vel: [0.0; 7],
+        mode_gear_phase: 0.0,
+        mode_gear_speed: 0.5,
         pr_pending: false,
         pr_active: false,
         pr_timer: 0.0,
@@ -190,6 +205,7 @@ pub fn mech_press_exit(mut m: MechState) {
 
 // ランキング印刷機画面を開く（カメラ到着後に印刷稼働開始）
 pub fn mech_open_ranking(mut m: MechState) {
+    m.mode_open = false
     m.rank_open = true
     m.view_mode = 0
     m.zoom_target = 1.0
@@ -212,6 +228,35 @@ pub fn mech_close_ranking(mut m: MechState) {
     m.view_mode = 0
     m.pr_sfx_pulse = false
     m.active_timer = 3.0
+}
+
+// 左側モード切替盤マシンを開く
+pub fn mech_open_mode(mut m: MechState) {
+    m.rank_open = false
+    m.pr_pending = false
+    m.pr_active = false
+    m.mode_open = true
+    m.view_mode = 0
+    m.zoom_target = 1.0
+    m.mode_gear_speed = std.f32.max(m.mode_gear_speed, 2.4)
+    m.active_timer = 4.5
+}
+
+// 左側モード切替盤マシンを閉じて九九計算機側へ戻る
+pub fn mech_close_mode(mut m: MechState) {
+    m.mode_open = false
+    m.view_mode = 0
+    m.active_timer = 3.0
+}
+
+// 左側モード切替盤のボタン押下（0..3=回答モード, 4..6=出題レンジ）
+pub fn mech_press_mode_btn(mut m: MechState, idx: u32) {
+    if idx >= 7 { return }
+    let i: u64 = idx.to_u64()
+    m.mode_btn_pos[i] = 1.0
+    m.mode_btn_vel[i] = 5.5
+    m.mode_gear_speed = std.f32.min(m.mode_gear_speed + 6.5, 13.0)
+    m.active_timer = 3.5
 }
 
 // ランキング印刷機を最初から再印刷する
@@ -367,13 +412,29 @@ pub fn mech_step_game(mut m: MechState, raw_dt: f32, reduced_motion: bool, is_pl
         m.zoom_out = m.zoom_target
     }
 
-    // 11. ランキング印刷機へのカメラ横パン補間＆1行ずつの段階印字アニメーション
+    // 11. ランキング印刷機＆左側モード切替盤へのカメラ横パン補間
     let rk_goal: f32 = if m.rank_open { 1.0 } else { 0.0 }
     let rk_rate: f32 = if reduced_motion { 16.0 } else { 3.6 }
     m.rank_blend = m.rank_blend + (rk_goal - m.rank_blend) * std.f32.min(1.0, dt * rk_rate)
     if std.f32.abs(rk_goal - m.rank_blend) < 0.001 {
         m.rank_blend = rk_goal
     }
+
+    let md_goal: f32 = if m.mode_open { 1.0 } else { 0.0 }
+    m.mode_blend = m.mode_blend + (md_goal - m.mode_blend) * std.f32.min(1.0, dt * rk_rate)
+    if std.f32.abs(md_goal - m.mode_blend) < 0.001 {
+        m.mode_blend = md_goal
+    }
+    // 左側モード切替盤ボタンのばね物理＆連動ギア回転
+    for bi in 0u64..7 {
+        let acc_b: f32 = -220.0 * m.mode_btn_pos[bi] - 22.0 * m.mode_btn_vel[bi]
+        m.mode_btn_vel[bi] = m.mode_btn_vel[bi] + acc_b * dt
+        m.mode_btn_pos[bi] = std.f32.clamp(m.mode_btn_pos[bi] + m.mode_btn_vel[bi] * dt, 0.0, 1.1)
+    }
+    let idle_mg: f32 = (if m.mode_open { 0.85 } else { 0.25 }) * motion_scale
+    m.mode_gear_speed = m.mode_gear_speed + (idle_mg - m.mode_gear_speed) * std.f32.min(1.0, dt * 2.8)
+    m.mode_gear_phase = m.mode_gear_phase + m.mode_gear_speed * dt
+    if m.mode_gear_phase > 628.318 { m.mode_gear_phase = m.mode_gear_phase - 628.318 }
 
     m.pr_sfx_pulse = false
     // カメラが印刷機へ十分近づいたら印刷稼働スタート
@@ -460,6 +521,46 @@ pub const EXIT_TILT_X: f32 = 0.48
 // テーブル右側に配置するアンティーク機械式ランキング印刷機の中心座標
 pub const PRINTER_CX: f32 = 42.0
 pub const PRINTER_CZ: f32 = 1.80
+
+// テーブル左側に配置するアンティーク機械式モード切替盤の中心座標
+pub const MODE_CX: f32 = -42.0
+pub const MODE_CZ: f32 = 0.60
+pub const MODE_BTN_TOP_Y: f32 = 1.08
+
+// モード切替盤上のボタンワールド XZ 座標（0..3=回答モード2x2, 4..6=出題レンジ1x3）
+pub fn mode_btn_pos_xz(idx: u32) -> (f32, f32) {
+    if idx == 0 { return (MODE_CX - 2.45, MODE_CZ - 1.55) }
+    if idx == 1 { return (MODE_CX + 2.45, MODE_CZ - 1.55) }
+    if idx == 2 { return (MODE_CX - 2.45, MODE_CZ + 1.25) }
+    if idx == 3 { return (MODE_CX + 2.45, MODE_CZ + 1.25) }
+    if idx == 4 { return (MODE_CX - 3.00, MODE_CZ + 3.55) }
+    if idx == 5 { return (MODE_CX,        MODE_CZ + 3.55) }
+    (MODE_CX + 3.00, MODE_CZ + 3.55)
+}
+
+// 左側モード切替盤のボタン当たり判定（0..3=回答モード, 4..6=出題レンジ, -1=なし）
+pub fn pick_mode_panel(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32, radius_pad: f32) -> i32 {
+    let pad: f32 = std.f32.clamp(radius_pad, 0.0, 0.5) * 4.5
+    let (ok, hx, hz) = ray_hit_plane_y(inv_vp, ndc_x, ndc_y, MODE_BTN_TOP_Y)
+    if !ok { return -1 }
+    let best_idx: i32 = -1
+    let best_d2: f32 = 1e9
+    for idx in 0u32..7 {
+        let (bx, bz) = mode_btn_pos_xz(idx)
+        let hw: f32 = if idx < 4 { 2.15 } else { 1.34 }
+        let hd: f32 = if idx < 4 { 1.12 } else { 0.66 }
+        let dx: f32 = hx - bx
+        let dz: f32 = hz - bz
+        if std.f32.abs(dx) <= (hw + pad) && std.f32.abs(dz) <= (hd + pad) {
+            let d2: f32 = dx * dx + dz * dz
+            if d2 < best_d2 {
+                best_d2 = d2
+                best_idx = idx.to_i32()
+            }
+        }
+    }
+    best_idx
+}
 
 // 終了スイッチの傾斜上面とのレイ交差判定（ローカル XZ 座標を返す）
 pub fn ray_hit_exit_plane(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32) -> (bool, f32, f32) {

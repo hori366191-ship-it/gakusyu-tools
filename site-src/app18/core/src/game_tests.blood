@@ -5,18 +5,29 @@ namespace app18.game_tests
 // ---------------------------------------------------------------------------
 priv fn answer_current_correctly(mut s: app18.app.AppState) needs { app18.host.AudioHost, app18.host.UiHost } {
     let (a, b) = app18.game.current_ab(s.game)
-    let ans: u32 = a * b
-    if ans < 10 {
-        app18.app.app_key(mut s, ans)
+    let am: u32 = s.game.answer_mode
+    if am == app18.game.MODE_MULTIPLIER {
+        app18.app.app_key(mut s, b)
+    } else if am == app18.game.MODE_MULTIPLICAND {
+        app18.app.app_key(mut s, a)
+    } else if am == app18.game.MODE_BOTH {
+        app18.app.app_key(mut s, a)
+        app18.app.app_key(mut s, b)
     } else {
-        app18.app.app_key(mut s, ans / 10)
-        app18.app.app_key(mut s, ans % 10)
+        let ans: u32 = a * b
+        if ans < 10 {
+            app18.app.app_key(mut s, ans)
+        } else {
+            app18.app.app_key(mut s, ans / 10)
+            app18.app.app_key(mut s, ans % 10)
+        }
     }
 }
 
 priv fn assert_game_invariants(g: app18.game.GameState) {
     assert g.phase <= app18.game.PHASE_STOPPED
     assert g.range_mode < 3
+    assert g.answer_mode < 4
     assert g.q_idx <= app18.game.TOTAL_QUESTIONS
     assert g.hist_cnt <= app18.game.TOTAL_QUESTIONS
     assert g.input_len <= 2
@@ -232,7 +243,7 @@ test "ranking printer pans right, runs printing animation, and returns cleanly" 
             app18.app.app_bake(mut s, step)
         }
         // Best 10 ダミーデータ（JST日時）を投入
-        app18.app.app_rank_clear(mut s, 0)
+        app18.app.app_rank_clear(mut s, 0, 0)
         for i in 0u32..10 {
             app18.app.app_rank_push(mut s, 215 + i * 17, 20261226, 1705 + i)
         }
@@ -272,6 +283,154 @@ test "ranking printer pans right, runs printing animation, and returns cleanly" 
             let _ = app18.app.app_frame(mut s, 0.05, 1)
         }
         assert s.mech.rank_blend < 0.05
+    }
+}
+
+test "all 4 answer modes run cleanly, accept equivalent factor pairs, and keep 12 best slots isolated" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(20261226, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+
+        // 1. 乗数モード(1): 被乗数と積が点灯、乗数が消灯(99)、誤答時は error_mask==2
+        app18.app.app_key(mut s, 41)
+        assert s.game.answer_mode == app18.game.MODE_MULTIPLIER
+        assert s.disp.a >= 1 && s.disp.a <= 9
+        assert s.disp.b == app18.game.BLANK_DIGIT
+        assert s.disp.p_ones < 10
+        assert s.disp.error_mask == 2
+        // 1問目を誤答→復帰→全20問完走
+        let (_, b0) = app18.game.current_ab(s.game)
+        app18.app.app_key(mut s, (b0 % 9) + 1)
+        assert s.game.phase == app18.game.PHASE_ERROR
+        for _ in 0u32..10 { let _ = app18.app.app_frame(mut s, 0.03, 1) }
+        assert s.game.phase == app18.game.PHASE_PLAYING
+        for q in 0u32..20 {
+            answer_current_correctly(mut s)
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+            if q < 19 {
+                for _ in 0u32..5 { let _ = app18.app.app_frame(mut s, 0.04, 1) }
+            }
+        }
+        assert s.game.phase == app18.game.PHASE_FINISHED
+        assert s.game.best_ds[3] > 0
+        assert s.game.best_ds[0] == 0
+
+        // 2. 被乗数モード(2): 乗数と積が点灯、被乗数が消灯(99)、error_mask==1
+        app18.app.app_key(mut s, 42)
+        assert s.game.answer_mode == app18.game.MODE_MULTIPLICAND
+        assert s.disp.a == app18.game.BLANK_DIGIT
+        assert s.disp.b >= 1 && s.disp.b <= 9
+        assert s.disp.error_mask == 1
+        for q in 0u32..20 {
+            answer_current_correctly(mut s)
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+            if q < 19 {
+                for _ in 0u32..5 { let _ = app18.app.app_frame(mut s, 0.04, 1) }
+            }
+        }
+        assert s.game.phase == app18.game.PHASE_FINISHED
+        assert s.game.best_ds[6] > 0
+
+        // 3. 被乗数・乗数モード(3): 被乗数・乗数とも消灯(99)、20問の積がすべてユニーク、別ペア正解＆BS取消
+        app18.app.app_key(mut s, 43)
+        assert s.game.answer_mode == app18.game.MODE_BOTH
+        assert s.disp.a == app18.game.BLANK_DIGIT
+        assert s.disp.b == app18.game.BLANK_DIGIT
+        assert s.disp.error_mask == 3
+        // 全20問の積に重複がないことを確認
+        for i in 0u64..20 {
+            let pi: u32 = s.game.q_a[i].to_u32() * s.game.q_b[i].to_u32()
+            for j in (i + 1)..20 {
+                let pj: u32 = s.game.q_a[j].to_u32() * s.game.q_b[j].to_u32()
+                assert pi != pj
+            }
+        }
+        // 1問目を 2x6=12 に固定して、1打目BS取消 → 異なる掛け算ペア 3x4 で正解する検証！
+        s.game.q_a[0] = 2
+        s.game.q_b[0] = 6
+        app18.app.app_key(mut s, 9)
+        assert s.game.input_len == 1
+        app18.app.app_key(mut s, 10)
+        assert s.game.input_len == 0
+        app18.app.app_key(mut s, 3)
+        assert s.game.input_len == 1
+        assert s.disp.a == 3
+        app18.app.app_key(mut s, 4)
+        assert s.game.phase == app18.game.PHASE_PRINTING
+        assert s.game.hist_a[0] == 3 && s.game.hist_b[0] == 4 && s.game.hist_ans[0] == 12
+        for _ in 0u32..5 { let _ = app18.app.app_frame(mut s, 0.04, 1) }
+        // 残り19問を完走（交換順 b × a で回答してもすべて正解！）
+        for q in 1u32..20 {
+            let (qa, qb) = app18.game.current_ab(s.game)
+            app18.app.app_key(mut s, qb)
+            app18.app.app_key(mut s, qa)
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+            if q < 19 {
+                for _ in 0u32..5 { let _ = app18.app.app_frame(mut s, 0.04, 1) }
+            }
+        }
+        assert s.game.phase == app18.game.PHASE_FINISHED
+        assert s.game.best_ds[9] > 0
+    }
+}
+
+test "left mode panel pans cleanly, hits all 7 buttons, switches modes, and connects to ranking" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 左側モード切替盤を開く(code=18)
+        app18.app.app_key(mut s, 18)
+        assert s.mech.mode_open
+        assert s.game.phase == app18.game.PHASE_STOPPED
+        for _ in 0u32..80 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.mech.mode_blend > 0.95
+
+        // 左カメラから7ボタンすべてに pick_mode_panel が正確に命中することを検証
+        let (_, _, vp) = app18.renderer.compute_camera(s.render, s.mech)
+        let inv_vp = app18.math.mat4_inv(vp)
+        for idx in 0u32..7 {
+            let (bx, bz) = app18.physics.mode_btn_pos_xz(idx)
+            let clip = app18.math.mat4_transform_pt(vp, app18.math.v3(bx, app18.physics.MODE_BTN_TOP_Y, bz))
+            let hit = app18.physics.pick_mode_panel(inv_vp, clip.x, clip.y, 0.01)
+            assert hit == idx.to_i32()
+        }
+
+        // ポインタークリックで「被乗数・乗数」(idx=3)と「6-9+」(idx=6)を選択（ズームアウトのまま留まる）
+        let (b3x, b3z) = app18.physics.mode_btn_pos_xz(3)
+        let c3 = app18.math.mat4_transform_pt(vp, app18.math.v3(b3x, app18.physics.MODE_BTN_TOP_Y, b3z))
+        app18.app.app_pointer(mut s, 1, c3.x, c3.y, 0.01)
+        assert s.game.answer_mode == app18.game.MODE_BOTH
+        assert s.game.phase == app18.game.PHASE_STOPPED
+        assert s.mech.mode_open
+
+        let (b6x, b6z) = app18.physics.mode_btn_pos_xz(6)
+        let c6 = app18.math.mat4_transform_pt(vp, app18.math.v3(b6x, app18.physics.MODE_BTN_TOP_Y, b6z))
+        app18.app.app_pointer(mut s, 1, c6.x, c6.y, 0.01)
+        assert s.game.range_mode == 2
+        assert s.mech.toggle_mode == 2
+        assert s.game.phase == app18.game.PHASE_STOPPED
+
+        // モード切替盤から直接右側ランキング印刷機へ移動できること
+        app18.app.app_key(mut s, 15)
+        assert !s.mech.mode_open
+        assert s.mech.rank_open
+
+        // リセットで中央九九計算機へズームイン復帰し、選択したモード・レンジが保持されること
+        app18.app.app_key(mut s, 12)
+        assert !s.mech.rank_open
+        assert !s.mech.mode_open
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert s.game.answer_mode == app18.game.MODE_BOTH
+        assert s.game.range_mode == 2
+        assert s.mech.zoom_target == 0.0
     }
 }
 
@@ -352,6 +511,16 @@ test "property: question generation has 20 unique pairs matching range constrain
         }
         if mode == 2 {
             assert hard_cnt == 12
+        }
+        // 被乗数・乗数モード(3)では全レンジで20問の積がすべてユニーク
+        let _ = app18.game.game_set_answer_mode(mut g, app18.game.MODE_BOTH, false, mut rng)
+        assert_game_invariants(g)
+        for i in 0u64..20 {
+            let pi: u32 = g.q_a[i].to_u32() * g.q_b[i].to_u32()
+            for j in (i + 1)..20 {
+                let pj: u32 = g.q_a[j].to_u32() * g.q_b[j].to_u32()
+                assert pi != pj
+            }
         }
     }
 }

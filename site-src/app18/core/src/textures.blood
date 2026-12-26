@@ -277,15 +277,13 @@ pub fn draw_glyph(
     draw_glyph_aniso(mut buf, w, h, glyph, ox, oy, gw, gh, rad, 1.0, r, g, b, out_a, false)
 }
 
-// ゴシック調・高精度漢字シルク描画（0:九, 1:計, 2:算, 3:機, 4:被, 5:乗, 6:数, 7:積）
-// ys=0.75 の異方性補正により 2048x1024 PCB上で崩れゼロの端正な白シルクを実現
-priv fn draw_kanji_pcb(
+// ゴシック調・高精度漢字描画（0:九, 1:計, 2:算, 3:機, 4:被, 5:乗, 6:数, 7:積）
+priv fn draw_kanji_aniso(
     mut buf: Vec<u8>, w: u32, h: u32,
     id: u32,
     ox: f32, oy: f32, gw: f32, gh: f32,
-    rad_x: f32, r: f32, g: f32, b: f32, out_a: u8,
+    rad_x: f32, ys: f32, r: f32, g: f32, b: f32, out_a: u8,
 ) {
-    let ys: f32 = 0.75
     if id == 0 {
         // 九
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.44, 0.08, 0.42, 0.48, rad_x, ys, r, g, b, out_a)
@@ -412,6 +410,15 @@ priv fn draw_kanji_pcb(
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.58, 0.83, 0.44, 0.94, rad_x, ys, r, g, b, out_a)
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.78, 0.83, 0.92, 0.94, rad_x, ys, r, g, b, out_a)
     }
+}
+
+priv fn draw_kanji_pcb(
+    mut buf: Vec<u8>, w: u32, h: u32,
+    id: u32,
+    ox: f32, oy: f32, gw: f32, gh: f32,
+    rad_x: f32, r: f32, g: f32, b: f32, out_a: u8,
+) {
+    draw_kanji_aniso(mut buf, w, h, id, ox, oy, gw, gh, rad_x, 0.75, r, g, b, out_a)
 }
 
 // ゴシック調・カタカナ白シルク描画（0:リ, 1:セ, 2:ッ, 3:ト, 4:ス, 5:タ, 6:ー）
@@ -1347,6 +1354,18 @@ priv fn draw_letterpress_char(
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.72, 0.12, 0.64, 0.88, rad * 0.9, 1.0, r, g, b, 255)
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.12, 0.36, 0.88, 0.36, rad * 0.9, 1.0, r, g, b, 255)
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.10, 0.66, 0.86, 0.66, rad * 0.9, 1.0, r, g, b, 255)
+    } else if ch == 61 {
+        // '='
+        draw_glyph_aniso(mut buf, w, h, 11, ox, oy, gw, gh, rad, 1.0, r, g, b, 255, false)
+    } else if ch == 63 {
+        // '?'
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.30, 0.28, 0.20, -std.f32.PI * 0.92, std.f32.PI * 0.30, 12, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.74, 0.40, 0.50, 0.56, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.56, 0.50, 0.69, rad, 1.0, r, g, b, 255)
+        draw_disc(mut buf, w, h, ox + gw * 0.50, oy + gh * 0.86, rad * 1.45, r, g, b, 255)
+    } else if ch == 120 {
+        // 'x' (乗算記号)
+        draw_glyph_aniso(mut buf, w, h, 10, ox, oy, gw, gh, rad, 1.0, r, g, b, 255, false)
     } else if ch == 115 {
         // 's'
         draw_letter_s(mut buf, w, h, ox, oy, gw, gh, rad, r, g, b)
@@ -1472,6 +1491,7 @@ priv fn draw_letterpress_str(
 // ---------------------------------------------------------------------------
 
 pub fn bake_rank_paper_tex(
+    answer_mode: u32,
     range_mode: u32,
     rank_cnt: u32,
     rank_ds: [u32; 10],
@@ -1510,16 +1530,20 @@ pub fn bake_rank_paper_tex(
     let dim_g: f32 = 84.0
     let dim_b: f32 = 68.0
 
-    // 上部見出し「RANKING BEST 10」＆出題モード＋JST表記
+    // 上部見出し「RANKING BEST 10」＆回答モード数式＋出題レンジ＋JST表記
     draw_letterpress_str(mut buf, w, h, "RANKING BEST 10", 48.0, 74.0, 24.0, 44.0, 27.6, 2.35, ink_r, ink_g, ink_b)
-    let mode_lbl: str = if range_mode == 1 {
-        "MODE 2 (2-9)  JST"
-    } else if range_mode == 2 {
-        "MODE 3 (6-9+) JST"
+    let am: u32 = answer_mode % 4
+    let rm: u32 = range_mode % 3
+    let mode_lbl: str = if am == 0 {
+        if rm == 1 { "AxB=? (2-9) JST" } else if rm == 2 { "AxB=? (6-9+)JST" } else { "AxB=? (1-9) JST" }
+    } else if am == 1 {
+        if rm == 1 { "Ax?=C (2-9) JST" } else if rm == 2 { "Ax?=C (6-9+)JST" } else { "Ax?=C (1-9) JST" }
+    } else if am == 2 {
+        if rm == 1 { "?xB=C (2-9) JST" } else if rm == 2 { "?xB=C (6-9+)JST" } else { "?xB=C (1-9) JST" }
     } else {
-        "MODE 1 (1-9)  JST"
+        if rm == 1 { "?x?=C (2-9) JST" } else if rm == 2 { "?x?=C (6-9+)JST" } else { "?x?=C (1-9) JST" }
     }
-    draw_letterpress_str(mut buf, w, h, mode_lbl, 86.0, 134.0, 17.0, 28.0, 20.0, 1.75, ink_r, ink_g, ink_b)
+    draw_letterpress_str(mut buf, w, h, mode_lbl, 84.0, 134.0, 18.0, 29.0, 23.0, 1.85, ink_r, ink_g, ink_b)
 
     // 活版二重装飾罫線
     draw_seg(mut buf, w, h, 26.0, 178.0, 486.0, 178.0, 2.0, ink_r, ink_g, ink_b, 255)
@@ -1627,6 +1651,113 @@ pub fn bake_rank_paper_tex(
     buf
 }
 
+// ---------------------------------------------------------------------------
+// 7. 左側モード切替盤 ボタン＆銘板アトラス（512x512 RGBA8）
+//    上半分(y=0..256): 2x2 大型回答モードボタン各 256x128 (積/乗数/被乗数/被乗数・乗数)
+//    y=256..384: 3連出題レンジボタン各 170x128 (1-9 / 2-9 / 6-9+)
+//    y=384..512: 真鍮エッチング銘板 (MODE SELECT)
+//    A チャンネル: 0=ボタン地肌, 255=文字・記号マスク
+// ---------------------------------------------------------------------------
+
+priv fn fill_mode_btn_cell(mut buf: Vec<u8>, x0: u32, y0: u32, cw: u32, ch: u32) {
+    let w: u32 = 512
+    let h: u32 = 512
+    for ly in 0u32..ch {
+        let fy: f32 = (ly.to_f32() / ch.to_f32()) * 2.0 - 1.0
+        for lx in 0u32..cw {
+            let fx: f32 = (lx.to_f32() / cw.to_f32()) * 2.0 - 1.0
+            let r2: f32 = fx * fx * 0.62 + fy * fy
+            let glow: f32 = std.f32.clamp(1.0 - r2 * 0.34, 0.56, 1.0)
+            // 温かい琥珀〜アンバー系照光アクリルベース（非選択時はシェーダー側で落ち着いたダークブロンズへ減光！）
+            put_px(
+                mut buf, w, h,
+                (x0 + lx).to_i32(), (y0 + ly).to_i32(),
+                clamp_u8(206.0 * glow),
+                clamp_u8(102.0 * glow),
+                clamp_u8(26.0 * glow),
+                0,
+            )
+        }
+    }
+    draw_rrect_stroke_aniso(
+        mut buf, w, h,
+        x0.to_f32() + 6.0, y0.to_f32() + 6.0,
+        (x0 + cw).to_f32() - 6.0, (y0 + ch).to_f32() - 6.0,
+        14.0, 1.8, 1.0, 110.0, 52.0, 14.0, 0,
+    )
+}
+
+pub fn bake_mode_panel_tex() -> Vec<u8> {
+    let w: u32 = 512
+    let h: u32 = 512
+    let total: u64 = (w * h * 4).to_u64()
+    let buf: Vec<u8> = Vec.with_capacity<u8>(total)
+    for _ in 0u64..(w * h).to_u64() {
+        buf.push(48)
+        buf.push(36)
+        buf.push(20)
+        buf.push(0)
+    }
+
+    let tr: f32 = 254.0
+    let tg: f32 = 250.0
+    let tb: f32 = 240.0
+
+    // 4つの大型回答モードセル背景
+    fill_mode_btn_cell(mut buf, 0,   0,   256, 128)
+    fill_mode_btn_cell(mut buf, 256, 0,   256, 128)
+    fill_mode_btn_cell(mut buf, 0,   128, 256, 128)
+    fill_mode_btn_cell(mut buf, 256, 128, 256, 128)
+
+    // セル0 (0,0): 「積」 + 「A x B = ?」
+    draw_kanji_aniso(mut buf, w, h, 7, 98.0, 14.0, 60.0, 58.0, 3.2, 1.0, tr, tg, tb, 255)
+    draw_letterpress_str(mut buf, w, h, "A x B = ?", 28.0, 82.0, 20.0, 30.0, 23.0, 2.1, tr, tg, tb)
+
+    // セル1 (256,0): 「乗数」 + 「A x ? = C」
+    draw_kanji_aniso(mut buf, w, h, 5, 256.0 + 66.0,  14.0, 56.0, 56.0, 3.0, 1.0, tr, tg, tb, 255)
+    draw_kanji_aniso(mut buf, w, h, 6, 256.0 + 134.0, 14.0, 56.0, 56.0, 3.0, 1.0, tr, tg, tb, 255)
+    draw_letterpress_str(mut buf, w, h, "A x ? = C", 256.0 + 28.0, 82.0, 20.0, 30.0, 23.0, 2.1, tr, tg, tb)
+
+    // セル2 (0,128): 「被乗数」 + 「? x B = C」
+    draw_kanji_aniso(mut buf, w, h, 4, 42.0,  128.0 + 14.0, 52.0, 54.0, 2.8, 1.0, tr, tg, tb, 255)
+    draw_kanji_aniso(mut buf, w, h, 5, 102.0, 128.0 + 14.0, 52.0, 54.0, 2.8, 1.0, tr, tg, tb, 255)
+    draw_kanji_aniso(mut buf, w, h, 6, 162.0, 128.0 + 14.0, 52.0, 54.0, 2.8, 1.0, tr, tg, tb, 255)
+    draw_letterpress_str(mut buf, w, h, "? x B = C", 28.0, 128.0 + 82.0, 20.0, 30.0, 23.0, 2.1, tr, tg, tb)
+
+    // セル3 (256,128): 「被乗数・乗数」 + 「? x ? = C」
+    draw_kanji_aniso(mut buf, w, h, 4, 256.0 + 14.0,  128.0 + 18.0, 39.0, 48.0, 2.3, 1.0, tr, tg, tb, 255)
+    draw_kanji_aniso(mut buf, w, h, 5, 256.0 + 56.0,  128.0 + 18.0, 39.0, 48.0, 2.3, 1.0, tr, tg, tb, 255)
+    draw_kanji_aniso(mut buf, w, h, 6, 256.0 + 98.0,  128.0 + 18.0, 39.0, 48.0, 2.3, 1.0, tr, tg, tb, 255)
+    draw_disc(mut buf, w, h, 256.0 + 149.0, 128.0 + 42.0, 3.6, tr, tg, tb, 255)
+    draw_kanji_aniso(mut buf, w, h, 5, 256.0 + 160.0, 128.0 + 18.0, 39.0, 48.0, 2.3, 1.0, tr, tg, tb, 255)
+    draw_kanji_aniso(mut buf, w, h, 6, 256.0 + 202.0, 128.0 + 18.0, 39.0, 48.0, 2.3, 1.0, tr, tg, tb, 255)
+    draw_letterpress_str(mut buf, w, h, "? x ? = C", 256.0 + 28.0, 128.0 + 82.0, 20.0, 30.0, 23.0, 2.1, tr, tg, tb)
+
+    // 下段3連レンジセル背景 (y=256..384, 3分割: 0..170, 171..341, 342..512)
+    fill_mode_btn_cell(mut buf, 0,   256, 170, 128)
+    fill_mode_btn_cell(mut buf, 171, 256, 170, 128)
+    fill_mode_btn_cell(mut buf, 342, 256, 170, 128)
+
+    draw_letterpress_str(mut buf, w, h, "1-9",  26.0,        256.0 + 36.0, 34.0, 56.0, 42.0, 3.2, tr, tg, tb)
+    draw_letterpress_str(mut buf, w, h, "2-9",  171.0 + 26.0, 256.0 + 36.0, 34.0, 56.0, 42.0, 3.2, tr, tg, tb)
+    draw_letterpress_str(mut buf, w, h, "6-9+", 342.0 + 12.0, 256.0 + 38.0, 30.0, 52.0, 38.0, 3.0, tr, tg, tb)
+
+    // 最下段 真鍮エッチング銘板 (y=384..512: 燻し真鍮地に深黒エッチング文字 "MODE SELECT")
+    for y in 384u32..512 {
+        let fy: f32 = (y - 384).to_f32() / 128.0
+        for x in 0u32..512 {
+            let fx: f32 = x.to_f32() / 512.0
+            let n: f32 = app18.math.value_noise_2d(fx * 28.0, fy * 8.0, 613)
+            let sh: f32 = 0.88 + n * 0.20
+            put_px(mut buf, w, h, x.to_i32(), y.to_i32(), clamp_u8(212.0 * sh), clamp_u8(178.0 * sh), clamp_u8(108.0 * sh), 0)
+        }
+    }
+    draw_rrect_stroke_aniso(mut buf, w, h, 10.0, 394.0, 502.0, 502.0, 10.0, 2.4, 1.0, 44.0, 30.0, 14.0, 255)
+    draw_letterpress_str(mut buf, w, h, "MODE SELECT", 44.0, 418.0, 30.0, 60.0, 39.5, 3.2, 34.0, 22.0, 10.0)
+
+    buf
+}
+
 test "baked textures have expected byte lengths" {
     let key = bake_key_atlas()
     assert key.len() == 1024 * 128 * 4
@@ -1642,6 +1773,8 @@ test "baked textures have expected byte lengths" {
     let rds: [u32; 10] = [248, 312, 0, 0, 0, 0, 0, 0, 0, 0]
     let rymd: [u32; 10] = [20261226, 20261226, 0, 0, 0, 0, 0, 0, 0, 0]
     let rhm: [u32; 10] = [1715, 1720, 0, 0, 0, 0, 0, 0, 0, 0]
-    let rnk = bake_rank_paper_tex(0, 2, rds, rymd, rhm)
+    let rnk = bake_rank_paper_tex(0, 0, 2, rds, rymd, rhm)
     assert rnk.len() == 512 * 1024 * 4
+    let mpt = bake_mode_panel_tex()
+    assert mpt.len() == 512 * 512 * 4
 }

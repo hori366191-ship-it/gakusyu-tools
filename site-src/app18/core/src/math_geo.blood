@@ -1230,8 +1230,8 @@ pub fn mb_rounded_keycap(
     }
 }
 
-// 汎用角丸照光プッシュボタン（16分割・2段丸肩ベベル、上面 UV [0..1]x[0..1]・側面/上面の matId 指定可）
-pub fn mb_rounded_button(
+// 汎用角丸照光プッシュボタン（UV範囲指定版：アトラス内セル割り当て対応）
+pub fn mb_rounded_button_uv(
     mut mb: MeshBuilder,
     bw: f32, bd: f32,
     tw: f32, td: f32,
@@ -1239,6 +1239,7 @@ pub fn mb_rounded_button(
     col: Vec3,
     side_mat_id: f32,
     top_mat_id: f32,
+    u0: f32, v0: f32, u1: f32, v1: f32,
 ) {
     let n_pts: u32 = 16
     let mw: f32 = tw + (bw - tw) * 0.34
@@ -1280,19 +1281,36 @@ pub fn mb_rounded_button(
         mb_quad(mut mb, a, a + 1, a + 3, a + 2)
     }
 
-    // 上面フラット（UV [0..1] x [0..1]）
-    let c_idx = mb_push_v(mut mb, v3(0.0, h, 0.0), v3(0.0, 1.0, 0.0), 0.5, 0.5, col, 0.22, 0.02, top_mat_id)
+    // 上面フラット（指定UV範囲 [u0..u1] x [v0..v1]）
+    let um: f32 = (u0 + u1) * 0.5
+    let vm: f32 = (v0 + v1) * 0.5
+    let du: f32 = u1 - u0
+    let dv: f32 = v1 - v0
+    let c_idx = mb_push_v(mut mb, v3(0.0, h, 0.0), v3(0.0, 1.0, 0.0), um, vm, col, 0.22, 0.02, top_mat_id)
     let top_ring: u32 = mb_vert_count(mb)
     for i in 0u32..=n_pts {
         let k: u32 = i % n_pts
         let (x2, z2, _, _) = rounded_rect_pt(k, tw, td, cr_t)
-        let u: f32 = (x2 / tw) + 0.5
-        let v: f32 = (z2 / td) + 0.5
+        let u: f32 = u0 + ((x2 / tw) + 0.5) * du
+        let v: f32 = v0 + ((z2 / td) + 0.5) * dv
         let _ = mb_push_v(mut mb, v3(x2, h, z2), v3(0.0, 1.0, 0.0), u, v, col, 0.22, 0.02, top_mat_id)
     }
     for i in 0u32..n_pts {
         mb_tri(mut mb, c_idx, top_ring + i + 1, top_ring + i)
     }
+}
+
+// 汎用角丸照光プッシュボタン（16分割・2段丸肩ベベル、上面 UV [0..1]x[0..1]・側面/上面の matId 指定可）
+pub fn mb_rounded_button(
+    mut mb: MeshBuilder,
+    bw: f32, bd: f32,
+    tw: f32, td: f32,
+    h: f32, corner_r: f32,
+    col: Vec3,
+    side_mat_id: f32,
+    top_mat_id: f32,
+) {
+    mb_rounded_button_uv(mut mb, bw, bd, tw, td, h, corner_r, col, side_mat_id, top_mat_id, 0.0, 0.0, 1.0, 1.0)
 }
 
 // 任意回転角付きの角丸スラブ／筐体（マルチメーターの丸角ラバーケース・コテ台ベース用）

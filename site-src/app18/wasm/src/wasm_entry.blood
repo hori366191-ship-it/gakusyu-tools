@@ -166,23 +166,23 @@ pub fn app_reset(handle: u32) {
 }
 
 @export("app_set_best")
-pub fn app_set_best(handle: u32, range_mode: u32, best_ds: u32) {
+pub fn app_set_best(handle: u32, slot: u32, best_ds: u32) {
     if handle == 0 { return }
     provide { std.Unsafe } {
         let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
         let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
-        app18.app.app_set_best(mut st, range_mode, best_ds)
+        app18.app.app_set_best(mut st, slot, best_ds)
         std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
     }
 }
 
 @export("app_rank_clear")
-pub fn app_rank_clear(handle: u32, range_mode: u32) {
+pub fn app_rank_clear(handle: u32, answer_mode: u32, range_mode: u32) {
     if handle == 0 { return }
     provide { std.Unsafe } {
         let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
         let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
-        app18.app.app_rank_clear(mut st, range_mode)
+        app18.app.app_rank_clear(mut st, answer_mode, range_mode)
         std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
     }
 }
