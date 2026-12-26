@@ -1,0 +1,815 @@
+/**
+ * app19（レトロタイプライター英単語）双方向自動同期・認証・ログアウト回帰テスト
+ * 実行: node --test scripts/tests/app19-sync.test.cjs
+ *
+ * ローカル 127.0.0.1 モック HTTP サーバーのみを使用し、本番さくらサーバーへは一切アクセスしない。
+ */
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.join(__dirname, '..', '..');
+const TEMPLATE_PATH = path.join(ROOT, 'site-src', 'app19', 'web', 'template.html');
+const BUILT_PATH = path.join(ROOT, 'site', 'app19', 'index.html');
+
+const TEMPLATE_HTML = fs.readFileSync(TEMPLATE_PATH, 'utf8');
+const BUILT_HTML = fs.readFileSync(BUILT_PATH, 'utf8');
+
+function extractBetween(src, startMarker, endMarker) {
+  const i = src.indexOf(startMarker);
+  if (i < 0) throw new Error('start marker not found: ' + startMarker);
+  const j = src.indexOf(endMarker, i + startMarker.length);
+  if (j < 0) throw new Error('end marker not found: ' + endMarker);
+  return src.slice(i + startMarker.length, j);
+}
+
+function extractInlineScript(html) {
+  const m = html.match(/<script>\s*\(\(\) => \{[\s\S]*\}\)\(\);\s*<\/script>/);
+  if (!m) throw new Error('inline script not found');
+  return m[0].replace(/^<script>/, '').replace(/<\/script>$/, '');
+}
+
+/**
+ * site-src/app19/api/{auth,record,sync,stats}.php の契約を忠実に再現するローカルモックAPIサーバー
+ */
+function createMockApp19Server() {
+  let nextLearnerId = 1;
+  let nextTokenSeq = 1;
+  const learners = new Map(); // nickname -> { id, nickname, pin, stats: Map, sessions: Map }
+  const tokens = new Map();   // token -> nickname
+  const requests = [];
+
+  const hooks = {
+    syncDelayMs: 0,
+    onSyncBeforeRespond: null, // async ({ req, body, learner }) => void
+    forceStatus: null,         // { endpoint, status, body? } | null
+    emptyPhpArrayStats: false, // PHP json_encode([]) の再現
+  };
+
+  function serializeStats(learner) {
+    if (learner.stats.size === 0 && hooks.emptyPhpArrayStats) return [];
+    const obj = {};
+    for (const [wid, st] of learner.stats.entries()) {
+      obj[wid] = Object.assign({}, st);
+    }
+    return obj;
+  }
+
+  function serializeSessions(learner) {
+    // stats.php と同様に played_at DESC LIMIT 40、かつ acc / weakScope なし
+    return Array.from(learner.sessions.values())
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 40)
+      .map((s) => ({
+        grade: s.grade,
+        mode: s.mode,
+        part: s.part,
+        pos: s.pos,
+        total: s.total,
+        correct: s.correct,
+        wpm: s.wpm,
+        durationMs: s.durationMs,
+        at: s.at,
+      }));
+  }
+
+  function applyAnswerState(cur, isCorrect, usedHint, responseMs, nowMs) {
+    let status = (cur && cur.status) || 'new';
+    let streak = (cur && cur.streak) || 0;
+    let weakClear = (cur && cur.weakClear) || 0;
+    const attempts = ((cur && cur.attempts) || 0) + 1;
+    let correct = (cur && cur.correct) || 0;
+    let wrong = (cur && cur.wrong) || 0;
+    const prevAvg = (cur && cur.avgMs) || 0;
+    const ms = Math.max(100, Math.min(60000, responseMs || 1500));
+    const avgMs = attempts <= 1 ? ms : Math.round((prevAvg * (attempts - 1) + ms) / attempts);
+
+    if (isCorrect) {
+      correct++;
+      if (status === 'weak') {
+        if (!usedHint) {
+          weakClear++;
+          if (weakClear >= 2) {
+            status = 'learning';
+            streak = 2;
+            weakClear = 0;
+          }
+        }
+      } else {
+        if (!usedHint) {
+          streak++;
+          status = streak >= 3 ? 'mastered' : 'learning';
+        } else if (status === 'new') {
+          status = 'learning';
+        }
+      }
+    } else {
+      wrong++;
+      status = 'weak';
+      streak = 0;
+      weakClear = 0;
+    }
+
+    return { status, streak, weakClear, attempts, correct, wrong, avgMs, lastAt: nowMs };
+  }
+
+  const server = http.createServer(async (req, res) => {
+    const endpoint = (req.url || '/').replace(/^\/+/, '').split('?')[0];
+    const chunks = [];
+    for await (const ch of req) chunks.push(ch);
+    let body = {};
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    } catch (_) {
+      body = {};
+    }
+    requests.push({ endpoint, body, at: Date.now() });
+
+    const send = (status, data) => {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(data));
+    };
+
+    if (hooks.forceStatus && (!hooks.forceStatus.endpoint || hooks.forceStatus.endpoint === endpoint)) {
+      const f = hooks.forceStatus;
+      return send(f.status, f.body || { ok: false, error: f.status === 401 ? 'unauthorized' : 'forced_error' });
+    }
+
+    if (endpoint === 'auth.php') {
+      const nick = String(body.nickname || '').trim();
+      const pin = String(body.pin || '').trim();
+      const mode = String(body.mode || 'auto');
+      if (!nick || !/^\d{4}$/.test(pin)) {
+        return send(400, { ok: false, error: 'invalid_credentials_format' });
+      }
+      const existing = learners.get(nick);
+      if (mode === 'register') {
+        if (existing) return send(409, { ok: false, error: 'nickname_taken' });
+        const lr = { id: nextLearnerId++, nickname: nick, pin, stats: new Map(), sessions: new Map() };
+        learners.set(nick, lr);
+        const token = `tok_${lr.id}_${nextTokenSeq++}`;
+        tokens.set(token, nick);
+        return send(200, { ok: true, created: true, learner_id: lr.id, nickname: nick, token });
+      }
+      if (mode === 'login') {
+        if (!existing) return send(404, { ok: false, error: 'not_found' });
+        if (existing.pin !== pin) return send(401, { ok: false, error: 'pin_mismatch' });
+        const token = `tok_${existing.id}_${nextTokenSeq++}`;
+        tokens.set(token, nick);
+        return send(200, { ok: true, created: false, learner_id: existing.id, nickname: nick, token });
+      }
+      return send(400, { ok: false, error: 'invalid_mode' });
+    }
+
+    const token = String(body.token || '');
+    const nick = tokens.get(token);
+    if (!nick || !learners.has(nick)) {
+      return send(401, { ok: false, error: 'unauthorized' });
+    }
+    const lr = learners.get(nick);
+
+    if (endpoint === 'record.php') {
+      const wid = String(body.word_id || '').trim();
+      if (!wid) return send(400, { ok: false, error: 'invalid_word_id' });
+      const cur = lr.stats.get(wid) || null;
+      const next = applyAnswerState(cur, !!body.correct, !!body.used_hint, Number(body.response_ms || 1200), Date.now());
+      lr.stats.set(wid, next);
+      return send(200, { ok: true, word_id: wid, stat: next });
+    }
+
+    if (endpoint === 'sync.php') {
+      const clientStats = (body.stats && typeof body.stats === 'object' && !Array.isArray(body.stats)) ? body.stats : {};
+      for (const [wid, cs] of Object.entries(clientStats)) {
+        if (!cs || typeof cs !== 'object') continue;
+        const cLast = Number(cs.lastAt || 0);
+        const cAttempts = Math.max(0, Number(cs.attempts || 0));
+        const sv = lr.stats.get(wid) || null;
+        if (!sv || cLast > sv.lastAt || (cLast === sv.lastAt && cAttempts > sv.attempts)) {
+          lr.stats.set(wid, {
+            status: String(cs.status || 'new'),
+            streak: Math.max(0, Number(cs.streak || 0)),
+            weakClear: Math.max(0, Number(cs.weakClear || 0)),
+            attempts: Math.max(cAttempts, sv ? sv.attempts : 0),
+            correct: Math.max(0, Number(cs.correct || 0)),
+            wrong: Math.max(0, Number(cs.wrong || 0)),
+            avgMs: Math.max(0, Number(cs.avgMs || 0)),
+            lastAt: cLast,
+          });
+        }
+      }
+
+      const clientSessions = Array.isArray(body.sessions) ? body.sessions.slice(0, 40) : [];
+      for (const s of clientSessions) {
+        if (!s || typeof s !== 'object') continue;
+        const at = Math.round(Number(s.at || 0));
+        if (at <= 0 || lr.sessions.has(at)) continue;
+        lr.sessions.set(at, {
+          at,
+          grade: String(s.grade || '5').slice(0, 12),
+          mode: String(s.mode || 'normal').slice(0, 16),
+          part: Math.max(0, parseInt(s.part || 0, 10) || 0),
+          pos: String(s.pos || '').slice(0, 16),
+          total: Math.max(1, parseInt(s.total || 1, 10) || 1),
+          correct: Math.max(0, parseInt(s.correct || 0, 10) || 0),
+          wpm: Math.max(0, Number(s.wpm || 0)),
+          durationMs: Math.max(0, Math.round(Number(s.durationMs || 0))),
+        });
+      }
+
+      // サーバー計算結果をスナップショットしてから遅延／フックを実行（通信中のローカル更新シナリオ再現）
+      const responseBody = {
+        ok: true,
+        nickname: lr.nickname,
+        stats: serializeStats(lr),
+        sessions: serializeSessions(lr),
+      };
+
+      if (hooks.onSyncBeforeRespond) {
+        await hooks.onSyncBeforeRespond({ req, body, learner: lr });
+      }
+      if (hooks.syncDelayMs > 0) {
+        await new Promise((r) => setTimeout(r, hooks.syncDelayMs));
+      }
+      return send(200, responseBody);
+    }
+
+    if (endpoint === 'stats.php') {
+      return send(200, {
+        ok: true,
+        nickname: lr.nickname,
+        stats: serializeStats(lr),
+        sessions: serializeSessions(lr),
+      });
+    }
+
+    return send(404, { ok: false, error: 'unknown_endpoint' });
+  });
+
+  return {
+    server,
+    learners,
+    tokens,
+    requests,
+    hooks,
+    revokeToken(tok) { tokens.delete(tok); },
+    revokeAllTokensFor(nick) {
+      for (const [tok, n] of Array.from(tokens.entries())) {
+        if (n === nick) tokens.delete(tok);
+      }
+    },
+    async listen() {
+      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const addr = server.address();
+      return `http://127.0.0.1:${addr.port}`;
+    },
+    async close() {
+      if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    },
+  };
+}
+
+function makeFakeEl(initial = {}) {
+  const classes = new Set(initial.classes || []);
+  const attrs = {};
+  return {
+    style: { display: initial.display || '' },
+    textContent: initial.textContent || '',
+    value: initial.value || '',
+    disabled: false,
+    focused: false,
+    focus() { this.focused = true; },
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return attrs[k]; },
+    classList: {
+      add(c) { classes.add(c); },
+      remove(c) { classes.delete(c); },
+      contains(c) { return classes.has(c); },
+      toggle(c, force) {
+        if (force === undefined) {
+          if (classes.has(c)) classes.delete(c); else classes.add(c);
+        } else if (force) {
+          classes.add(c);
+        } else {
+          classes.delete(c);
+        }
+      },
+    },
+  };
+}
+
+/**
+ * ビルド済み site/app19/index.html から同期モジュール本体を抽出し、
+ * 独立した端末（PC / スマホ）として実行するハーネス
+ */
+function createDeviceHarness(apiBase, opts = {}) {
+  const block = extractBetween(BUILT_HTML, '// TESTABLE-APP19-SYNC-START', '// TESTABLE-APP19-SYNC-END');
+  let nowMs = opts.initialNow || 1760000000000;
+  const storage = new Map();
+  const toasts = [];
+  const renderCounts = { course: 0, karte: 0, pinOut: 0 };
+
+  const store = opts.initialStore || {
+    stats: {},
+    sessions: [],
+    prefs: { grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal', part: 1, pos: 'noun', count: 10, hintEnabled: true },
+    learner: null,
+  };
+
+  const els = {
+    syncGuestViewEl: makeFakeEl(),
+    syncAuthedViewEl: makeFakeEl({ display: 'none' }),
+    syncGuestStatusEl: makeFakeEl(),
+    syncAuthedStatusEl: makeFakeEl(),
+    syncExportRowEl: makeFakeEl({ display: 'none' }),
+    syncNickEl: makeFakeEl(),
+    syncPinEl: makeFakeEl(),
+    btnAuthTabRegister: makeFakeEl(),
+    btnAuthTabLogin: makeFakeEl(),
+    btnPinGen: makeFakeEl(),
+    btnAuthSubmit: makeFakeEl(),
+    btnSyncRelogin: makeFakeEl({ display: 'none' }),
+    sheetCourse: makeFakeEl(),
+    sheetKarte: makeFakeEl(),
+  };
+
+  const FakeDate = class extends Date {
+    static now() { return nowMs; }
+  };
+
+  const sandbox = {
+    API_BASE: apiBase,
+    VALID_WEAK_SCOPES: ['all', '5', '4', '3', 'pre2', '2', 'pre1'],
+    store,
+    activeKarteTab: 'summary',
+    fetch: opts.fetch || global.fetch,
+    Date: FakeDate,
+    setTimeout,
+    clearTimeout,
+    Promise,
+    Map,
+    Set,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    JSON,
+    parseInt,
+    ...els,
+    saveStore() {
+      storage.set('app19_state_v1', JSON.stringify(store));
+    },
+    setPinOutStatus() { renderCounts.pinOut++; },
+    showToast(msg) { toasts.push(msg); },
+    renderCourseSheet() { renderCounts.course++; },
+    renderKarteSheet() { renderCounts.karte++; },
+  };
+
+  const exportTail = `
+    globalThis.__api = {
+      syncWithServer,
+      submitAuth,
+      handleLogout,
+      pushWordRecordAsync,
+      enterReloginMode,
+      renderSyncBox,
+      mergeStatsFromServer,
+      mergeSessionsFromServer,
+      normalizeWordStat,
+      normalizeSessionEntry,
+      setAuthMode(m) { authMode = m; },
+      getState() {
+        return {
+          authMode,
+          sessionPlainPin,
+          authStatusMsg,
+          authStatusKind,
+          authGeneration,
+          reloginMode,
+          syncState,
+          lastSyncOkAt,
+          inFlight: !!syncInFlight,
+        };
+      },
+    };
+  `;
+
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(block + '\n' + exportTail, ctx);
+  const api = ctx.__api;
+
+  return {
+    api,
+    store,
+    els,
+    storage,
+    toasts,
+    renderCounts,
+    getNow: () => nowMs,
+    advanceTime: (ms) => { nowMs += ms; },
+    setNow: (ms) => { nowMs = ms; },
+    recordLocalAnswer(wordId, { status = 'learning', streak = 1, weakClear = 0, attempts = 1, correct = 1, wrong = 0, lastAt } = {}) {
+      store.stats[wordId] = {
+        status,
+        streak,
+        weakClear,
+        attempts,
+        correct,
+        wrong,
+        avgMs: 900,
+        lastAt: lastAt !== undefined ? lastAt : nowMs,
+      };
+      sandbox.saveStore();
+    },
+    async finishLocalSession({ grade = '5', mode = 'normal', part = 1, total = 10, correct = 9 } = {}) {
+      const prevLastAt = store.sessions.length ? (store.sessions[store.sessions.length - 1].at || 0) : 0;
+      const session = api.normalizeSessionEntry({
+        at: Math.max(nowMs, prevLastAt + 1),
+        grade,
+        mode,
+        part,
+        pos: 'noun',
+        total,
+        correct,
+        acc: Math.round((correct / total) * 100),
+        wpm: 18.5,
+        durationMs: 32000,
+        weakScope: 'all',
+      });
+      store.sessions = api.mergeSessionsFromServer(store.sessions, [session]);
+      sandbox.saveStore();
+      return api.syncWithServer({ reason: 'finish', force: true, session });
+    },
+  };
+}
+
+test('静的契約検証: template.html とビルド済み site/app19/index.html の同期トリガと構文', () => {
+  // ビルド済みインラインスクリプトが構文エラーゼロでパースできること
+  const builtScript = extractInlineScript(BUILT_HTML);
+  assert.doesNotThrow(() => new vm.Script(builtScript));
+
+  // template.html と built index.html の同期モジュール本体が完全一致すること
+  const tplBlock = extractBetween(TEMPLATE_HTML, '// TESTABLE-APP19-SYNC-START', '// TESTABLE-APP19-SYNC-END');
+  const builtBlock = extractBetween(BUILT_HTML, '// TESTABLE-APP19-SYNC-START', '// TESTABLE-APP19-SYNC-END');
+  assert.equal(builtBlock, tplBlock);
+
+  // すべての必須トリガとUI要素が存在すること
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /id="btn-sync-relogin"/);
+    assert.match(html, /syncWithServer\(\{\s*reason:\s*'boot',\s*force:\s*true\s*\}\)/);
+    assert.match(html, /syncWithServer\(\{\s*reason:\s*'resume'\s*\}\)/);
+    assert.match(html, /window\.addEventListener\('online'/);
+    assert.match(html, /syncWithServer\(\{\s*reason:\s*'course'\s*\}\)/);
+    assert.match(html, /syncWithServer\(\{\s*reason:\s*'karte'\s*\}\)/);
+    assert.match(html, /syncWithServer\(\{\s*reason:\s*'finish',\s*force:\s*true,\s*session:\s*sessionEntry\s*\}\)/);
+    assert.match(html, /syncWithServer\(\{\s*reason:\s*'auth',\s*force:\s*true\s*\}\)/);
+  }
+});
+
+test('端末A・端末B 双方向自動同期: 起動時・復帰時(クールダウン)・シート開封時・セッション終了時', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const devA = createDeviceHarness(baseUrl, { initialNow: 1760000010000 });
+    const devB = createDeviceHarness(baseUrl, { initialNow: 1760000010000 });
+
+    // 端末Aで新規登録
+    devA.api.setAuthMode('register');
+    devA.els.syncNickEl.value = 'taro';
+    devA.els.syncPinEl.value = '1234';
+    await devA.api.submitAuth();
+    assert.equal(devA.store.learner.nickname, 'taro');
+    assert.ok(devA.store.learner.token);
+
+    // 端末Bで同一ニックネームにログイン
+    devB.api.setAuthMode('login');
+    devB.els.syncNickEl.value = 'taro';
+    devB.els.syncPinEl.value = '1234';
+    await devB.api.submitAuth();
+    assert.equal(devB.store.learner.nickname, 'taro');
+    assert.ok(devB.store.learner.token);
+
+    // 端末Aで学習してセッション完了
+    devA.advanceTime(5000);
+    devA.recordLocalAnswer('e5:apple:noun', { status: 'learning', streak: 1, attempts: 1, correct: 1, wrong: 0 });
+    await devA.api.pushWordRecordAsync('e5:apple:noun', true, false, 950);
+    const finA = await devA.finishLocalSession({ grade: '5', part: 1, total: 10, correct: 10 });
+    assert.equal(finA.ok, true);
+
+    // 1. 端末B 起動時同期（force: true）で stats・sessions とも自動反映
+    devB.advanceTime(2000);
+    const bootB = await devB.api.syncWithServer({ reason: 'boot', force: true });
+    assert.equal(bootB.ok, true);
+    assert.equal(devB.store.stats['e5:apple:noun'].status, 'learning');
+    assert.equal(devB.store.stats['e5:apple:noun'].correct, 1);
+    assert.equal(devB.store.sessions.length, 1);
+    assert.equal(devB.store.sessions[0].correct, 10);
+
+    // 2. 端末Aでさらに学習 → 端末B タブ復帰時（クールダウン内はスキップ、経過後は取得反映）
+    devA.advanceTime(3000);
+    devA.recordLocalAnswer('e5:dog:noun', { status: 'weak', streak: 0, attempts: 1, correct: 0, wrong: 1 });
+    await devA.api.syncWithServer({ reason: 'finish', force: true });
+
+    const reqCountBeforeCooldown = mock.requests.filter((r) => r.endpoint === 'sync.php').length;
+    devB.advanceTime(2000); // 8秒未満
+    const resumeSkip = await devB.api.syncWithServer({ reason: 'resume' });
+    assert.equal(resumeSkip.skipped, true);
+    assert.equal(resumeSkip.reason, 'cooldown');
+    assert.equal(mock.requests.filter((r) => r.endpoint === 'sync.php').length, reqCountBeforeCooldown);
+
+    devB.advanceTime(9000); // クールダウン経過
+    const resumePull = await devB.api.syncWithServer({ reason: 'resume' });
+    assert.equal(resumePull.ok, true);
+    assert.equal(devB.store.stats['e5:dog:noun'].status, 'weak');
+
+    // 3. コース画面開封時・カルテ画面開封時に自動取得＆シート再描画
+    devA.advanceTime(10000);
+    devA.recordLocalAnswer('e5:cat:noun', { status: 'mastered', streak: 3, attempts: 3, correct: 3, wrong: 0 });
+    await devA.api.syncWithServer({ reason: 'finish', force: true });
+
+    devB.advanceTime(10000);
+    devB.els.sheetCourse.classList.add('open');
+    const prevCourseRenders = devB.renderCounts.course;
+    const courseRes = await devB.api.syncWithServer({ reason: 'course' });
+    assert.equal(courseRes.ok, true);
+    assert.equal(devB.store.stats['e5:cat:noun'].status, 'mastered');
+    assert.equal(devB.renderCounts.course, prevCourseRenders + 1);
+    devB.els.sheetCourse.classList.remove('open');
+
+    devA.advanceTime(10000);
+    devA.recordLocalAnswer('e5:book:noun', { status: 'learning', streak: 2, attempts: 2, correct: 2, wrong: 0 });
+    await devA.api.syncWithServer({ reason: 'finish', force: true });
+
+    devB.advanceTime(10000);
+    devB.els.sheetKarte.classList.add('open');
+    const prevKarteRenders = devB.renderCounts.karte;
+    const karteRes = await devB.api.syncWithServer({ reason: 'karte' });
+    assert.equal(karteRes.ok, true);
+    assert.equal(devB.store.stats['e5:book:noun'].status, 'learning');
+    assert.equal(devB.renderCounts.karte, prevKarteRenders + 1);
+    devB.els.sheetKarte.classList.remove('open');
+
+    // 4. セッション終了時にサーバー返却のマージ済み stats / sessions を破棄せずローカルへ取り込む
+    devA.advanceTime(10000);
+    devA.recordLocalAnswer('e5:pen:noun', { status: 'mastered', streak: 3, attempts: 3, correct: 3, wrong: 0 });
+    await devA.finishLocalSession({ grade: '5', part: 2, total: 10, correct: 8 });
+
+    devB.advanceTime(12000);
+    devB.recordLocalAnswer('e5:sun:noun', { status: 'learning', streak: 1, attempts: 1, correct: 1, wrong: 0 });
+    const finB = await devB.finishLocalSession({ grade: '5', part: 3, total: 10, correct: 9 });
+    assert.equal(finB.ok, true);
+    // 端末Aの pen と端末Bの sun の両方が端末Bに残っており、セッションも3件揃っていること
+    assert.equal(devB.store.stats['e5:pen:noun'].status, 'mastered');
+    assert.equal(devB.store.stats['e5:sun:noun'].status, 'learning');
+    assert.equal(devB.store.sessions.length, 3);
+    assert.deepEqual(
+      devB.store.sessions.map((s) => s.part),
+      [1, 2, 3],
+    );
+  } finally {
+    await mock.close();
+  }
+});
+
+test('in-flight 安全性: 通信中の新規回答が古い応答で巻き戻されず、並列の session 送信も欠落しない', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const dev = createDeviceHarness(baseUrl, { initialNow: 1760000100000 });
+    dev.api.setAuthMode('register');
+    dev.els.syncNickEl.value = 'hanako';
+    dev.els.syncPinEl.value = '5678';
+    await dev.api.submitAuth();
+
+    // 初期レコードをサーバーへ反映
+    dev.recordLocalAnswer('e5:apple:noun', { status: 'learning', streak: 1, attempts: 1, correct: 1, wrong: 0, lastAt: 1760000100000 });
+    dev.recordLocalAnswer('e5:dog:noun', { status: 'learning', streak: 1, attempts: 1, correct: 1, wrong: 0, lastAt: 1760000100000 });
+    await dev.api.syncWithServer({ reason: 'boot', force: true });
+
+    // 1回目の sync.php を一時停止させ、その間にローカルで最新回答＋セッション終了を発生させる
+    let releaseFirstSync;
+    let firstSyncEntered;
+    const firstSyncEnteredPromise = new Promise((r) => { firstSyncEntered = r; });
+    let callIdx = 0;
+    mock.hooks.onSyncBeforeRespond = async () => {
+      callIdx++;
+      if (callIdx === 1) {
+        firstSyncEntered();
+        await new Promise((r) => { releaseFirstSync = r; });
+      }
+    };
+
+    dev.advanceTime(10000);
+    const pFirst = dev.api.syncWithServer({ reason: 'course' });
+    await firstSyncEnteredPromise;
+
+    // 非force の多重呼出は進行中 Promise を共有し余分なリクエストを増やさない
+    const pCoalesced = dev.api.syncWithServer({ reason: 'karte' });
+    assert.equal(pCoalesced, pFirst);
+
+    // 通信中にローカルで3パターンの更新：
+    // 1) lastAt が新しい更新
+    dev.recordLocalAnswer('e5:apple:noun', { status: 'mastered', streak: 3, attempts: 3, correct: 3, wrong: 0, lastAt: 1760000115000 });
+    // 2) lastAt 同一だが attempts が多い更新
+    dev.recordLocalAnswer('e5:dog:noun', { status: 'weak', streak: 0, attempts: 2, correct: 1, wrong: 1, lastAt: 1760000100000 });
+    // 3) サーバー未登録の完全新規単語
+    dev.recordLocalAnswer('e5:bird:noun', { status: 'learning', streak: 1, attempts: 1, correct: 1, wrong: 0, lastAt: 1760000116000 });
+
+    // さらに通信中にセッション終了（force: true, session）が発生 → 捨てられずに追送されるべき
+    dev.advanceTime(16000);
+    const pFinish = dev.finishLocalSession({ grade: '5', part: 4, total: 10, correct: 10 });
+
+    // 1回目の古いサーバー応答を解放
+    releaseFirstSync();
+    const resFirst = await pFirst;
+    assert.equal(resFirst.ok, true);
+
+    // 古い応答でローカル最新記録が巻き戻されていないこと
+    assert.equal(dev.store.stats['e5:apple:noun'].status, 'mastered');
+    assert.equal(dev.store.stats['e5:apple:noun'].lastAt, 1760000115000);
+    assert.equal(dev.store.stats['e5:dog:noun'].status, 'weak');
+    assert.equal(dev.store.stats['e5:dog:noun'].attempts, 2);
+    assert.equal(dev.store.stats['e5:bird:noun'].status, 'learning');
+
+    // 追送された finish セッションも完了し、サーバー側へ確実に保存されていること
+    const resFinish = await pFinish;
+    assert.equal(resFinish.ok, true);
+    const serverLearner = mock.learners.get('hanako');
+    assert.equal(serverLearner.stats.get('e5:apple:noun').status, 'mastered');
+    assert.equal(serverLearner.stats.get('e5:dog:noun').attempts, 2);
+    assert.equal(serverLearner.stats.get('e5:bird:noun').status, 'learning');
+    assert.equal(serverLearner.sessions.size, 1);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('401 unauthorized 検出（sync / record）とローカル成績保持・再ログイン復帰、5xx オフライン表示と復帰', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const dev = createDeviceHarness(baseUrl, { initialNow: 1760000200000 });
+    dev.api.setAuthMode('register');
+    dev.els.syncNickEl.value = 'jiro';
+    dev.els.syncPinEl.value = '2468';
+    await dev.api.submitAuth();
+
+    dev.recordLocalAnswer('e5:water:noun', { status: 'learning', streak: 2, attempts: 2, correct: 2, wrong: 0 });
+    assert.equal(dev.els.btnSyncRelogin.style.display, 'none');
+
+    // 1. 一時的な 500 エラー → オフライン表示へ変化、token は維持
+    mock.hooks.forceStatus = { endpoint: 'sync.php', status: 500, body: { ok: false, error: 'sync_failed' } };
+    const errRes = await dev.api.syncWithServer({ reason: 'boot', force: true });
+    assert.equal(errRes.ok, false);
+    assert.ok(dev.store.learner.token, '500ではtokenを消さない');
+    assert.equal(dev.api.getState().syncState, 'offline');
+    assert.match(dev.els.syncAuthedStatusEl.textContent, /未同期|オフライン/);
+    assert.equal(dev.els.syncAuthedStatusEl.classList.contains('is-err'), true);
+
+    // サーバー復旧 → 次回同期成功で「同期中: jiroさん」へ復帰
+    mock.hooks.forceStatus = null;
+    const recovRes = await dev.api.syncWithServer({ reason: 'online', force: true });
+    assert.equal(recovRes.ok, true);
+    assert.equal(dev.api.getState().syncState, 'ok');
+    assert.equal(dev.els.syncAuthedStatusEl.textContent, '同期中: jiroさん');
+    assert.equal(dev.els.syncAuthedStatusEl.classList.contains('is-ok'), true);
+
+    // 2. syncWithServer で 401 unauthorized → token クリア、ローカル stats は保持、再ログイン案内表示
+    dev.advanceTime(10000);
+    dev.recordLocalAnswer('e5:unsynced:noun', { status: 'weak', streak: 0, attempts: 1, correct: 0, wrong: 1 });
+    mock.revokeAllTokensFor('jiro');
+
+    const unauthSync = await dev.api.syncWithServer({ reason: 'course' });
+    assert.equal(unauthSync.unauthorized, true);
+    assert.equal(dev.store.learner.token, '');
+    assert.equal(dev.store.learner.tokenExpired, true);
+    assert.equal(dev.store.stats['e5:unsynced:noun'].status, 'weak', '401でもローカル成績を消さない');
+    assert.match(dev.els.syncAuthedStatusEl.textContent, /再ログインが必要/);
+    assert.equal(dev.els.syncAuthedStatusEl.classList.contains('is-err'), true);
+    assert.equal(dev.els.btnSyncRelogin.style.display, '');
+
+    // 再ログイン導線から同一ニックネームで再認証 → 未同期ローカル成績がサーバーへ引き継がれる
+    dev.api.enterReloginMode();
+    assert.equal(dev.els.syncNickEl.value, 'jiro');
+    dev.els.syncPinEl.value = '2468';
+    await dev.api.submitAuth();
+    assert.ok(dev.store.learner.token);
+    assert.equal(dev.els.btnSyncRelogin.style.display, 'none');
+    assert.equal(mock.learners.get('jiro').stats.get('e5:unsynced:noun').status, 'weak');
+
+    // 3. pushWordRecordAsync で 401 unauthorized → 同様に検出・ステータス更新・ローカル保持
+    mock.revokeAllTokensFor('jiro');
+    const unauthRec = await dev.api.pushWordRecordAsync('e5:water:noun', true, false, 800);
+    assert.equal(unauthRec.unauthorized, true);
+    assert.equal(dev.store.learner.token, '');
+    assert.equal(dev.store.stats['e5:water:noun'].status, 'learning');
+    assert.match(dev.els.syncAuthedStatusEl.textContent, /再ログインが必要/);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('ログアウト時のローカル成績クリア・別ユーザー切替非混入・通信中ログアウト競合防止', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const dev = createDeviceHarness(baseUrl, { initialNow: 1760000300000 });
+
+    // ユーザーA 登録＆学習
+    dev.api.setAuthMode('register');
+    dev.els.syncNickEl.value = 'userA';
+    dev.els.syncPinEl.value = '1111';
+    await dev.api.submitAuth();
+    dev.recordLocalAnswer('e5:apple:noun', { status: 'mastered', streak: 3, attempts: 3, correct: 3, wrong: 0 });
+    await dev.finishLocalSession({ grade: '5', part: 1, total: 10, correct: 10 });
+    assert.equal(Object.keys(dev.store.stats).length, 1);
+    assert.equal(dev.store.sessions.length, 1);
+
+    // 通信中の sync.php の最中にログアウトしても、古い応答が再混入しないこと
+    let releaseStaleSync;
+    let enteredStaleSync;
+    const enteredPromise = new Promise((r) => { enteredStaleSync = r; });
+    mock.hooks.onSyncBeforeRespond = async () => {
+      mock.hooks.onSyncBeforeRespond = null;
+      enteredStaleSync();
+      await new Promise((r) => { releaseStaleSync = r; });
+    };
+
+    dev.els.sheetCourse.classList.add('open');
+    const staleP = dev.api.syncWithServer({ reason: 'boot', force: true });
+    await enteredPromise;
+
+    dev.api.handleLogout();
+    assert.equal(dev.store.learner, null);
+    assert.deepEqual(JSON.parse(JSON.stringify(dev.store.stats)), {});
+    assert.deepEqual(JSON.parse(JSON.stringify(dev.store.sessions)), []);
+
+    releaseStaleSync();
+    const staleRes = await staleP;
+    assert.equal(staleRes.stale, true);
+    assert.deepEqual(JSON.parse(JSON.stringify(dev.store.stats)), {});
+    assert.deepEqual(JSON.parse(JSON.stringify(dev.store.sessions)), []);
+
+    // 同一端末で別ユーザーBを新規登録してもユーザーAの記録が混入しないこと
+    dev.api.setAuthMode('register');
+    dev.els.syncNickEl.value = 'userB';
+    dev.els.syncPinEl.value = '2222';
+    await dev.api.submitAuth();
+    assert.deepEqual(JSON.parse(JSON.stringify(dev.store.stats)), {});
+    assert.deepEqual(JSON.parse(JSON.stringify(dev.store.sessions)), []);
+    assert.equal(mock.learners.get('userB').stats.size, 0);
+    assert.equal(mock.learners.get('userB').sessions.size, 0);
+
+    // ユーザーBをログアウトし、ユーザーAで再ログインするとサーバーから復元されること
+    dev.api.handleLogout();
+    dev.api.setAuthMode('login');
+    dev.els.syncNickEl.value = 'userA';
+    dev.els.syncPinEl.value = '1111';
+    await dev.api.submitAuth();
+    assert.equal(dev.store.stats['e5:apple:noun'].status, 'mastered');
+    assert.equal(dev.store.sessions.length, 1);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('ゲスト状態で練習後に初回ログイン・登録するとローカル記録がサーバーへ同期され、PHP空配列応答にも耐える', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    // 1. ゲスト練習 → 初回登録でローカル stats / sessions がサーバーへ引き継がれる
+    const dev = createDeviceHarness(baseUrl, { initialNow: 1760000400000 });
+    dev.recordLocalAnswer('e5:music:noun', { status: 'learning', streak: 2, attempts: 2, correct: 2, wrong: 0 });
+    await dev.finishLocalSession({ grade: '5', part: 1, total: 10, correct: 8 });
+    assert.equal(dev.store.learner, null);
+
+    dev.api.setAuthMode('register');
+    dev.els.syncNickEl.value = 'guest_grad';
+    dev.els.syncPinEl.value = '9999';
+    await dev.api.submitAuth();
+
+    assert.equal(dev.store.stats['e5:music:noun'].status, 'learning');
+    assert.equal(dev.store.sessions.length, 1);
+    assert.equal(mock.learners.get('guest_grad').stats.get('e5:music:noun').status, 'learning');
+    assert.equal(mock.learners.get('guest_grad').sessions.size, 1);
+
+    // 2. PHP json_encode([]) で stats: [] が返った場合でも store.stats が配列化されないこと
+    mock.hooks.emptyPhpArrayStats = true;
+    const fresh = createDeviceHarness(baseUrl, { initialNow: 1760000500000 });
+    fresh.api.setAuthMode('register');
+    fresh.els.syncNickEl.value = 'empty_user';
+    fresh.els.syncPinEl.value = '0000';
+    await fresh.api.submitAuth();
+    assert.equal(Array.isArray(fresh.store.stats), false);
+    assert.deepEqual(JSON.parse(JSON.stringify(fresh.store.stats)), {});
+    assert.deepEqual(JSON.parse(JSON.stringify(fresh.store.sessions)), []);
+  } finally {
+    await mock.close();
+  }
+});

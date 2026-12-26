@@ -1,0 +1,341 @@
+/**
+ * app19（レトロタイプライター英単語）UI 回帰テスト
+ * - 全3シート共通タッチ貫通（ゴーストクリック）ガード
+ * - 誤答時の赤字正解スペル大型化＋長語・複数語 2 行折り返し＆送り量整合
+ * - 純粋な全画面表示切替（横画面ロックなし）＋ iPhone Safari / PWA マニフェスト対応
+ *
+ * 実行: node --test scripts/tests/app19-ui.test.cjs
+ */
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.join(__dirname, '..', '..');
+const TEMPLATE_PATH = path.join(ROOT, 'site-src', 'app19', 'web', 'template.html');
+const BUILT_PATH = path.join(ROOT, 'site', 'app19', 'index.html');
+const APP_MANIFEST_PATH = path.join(ROOT, 'site', 'app19', 'app-manifest.json');
+const DATA_MANIFEST_PATH = path.join(ROOT, 'site', 'app19', 'data', 'manifest.json');
+
+const TEMPLATE_HTML = fs.readFileSync(TEMPLATE_PATH, 'utf8');
+const BUILT_HTML = fs.readFileSync(BUILT_PATH, 'utf8');
+
+function extractBetween(src, startMarker, endMarker) {
+  const i = src.indexOf(startMarker);
+  if (i < 0) throw new Error('start marker not found: ' + startMarker);
+  const j = src.indexOf(endMarker, i + startMarker.length);
+  if (j < 0) throw new Error('end marker not found: ' + endMarker);
+  return src.slice(i + startMarker.length, j);
+}
+
+function extractInlineScript(html) {
+  const m = html.match(/<script>\s*\(\(\) => \{[\s\S]*\}\)\(\);\s*<\/script>/);
+  if (!m) throw new Error('inline script not found');
+  return m[0].replace(/^<script>/, '').replace(/<\/script>$/, '');
+}
+
+function makeFakeButton() {
+  const attrs = {};
+  return {
+    style: { display: '' },
+    textContent: '',
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return attrs[k]; },
+  };
+}
+
+function createUiHarness(opts = {}) {
+  const block = extractBetween(BUILT_HTML, '// TESTABLE-APP19-UI-START', '// TESTABLE-APP19-UI-END');
+  let nowPerf = opts.initialPerf || 1000;
+  let fsElement = null;
+  let syncSizeCalls = 0;
+  let rafQueue = [];
+  const toasts = [];
+  const btnFullscreen = makeFakeButton();
+  const btnFullscreenPlay = makeFakeButton();
+
+  const rootEl = {};
+  if (opts.fullscreenMode === 'standard') {
+    rootEl.requestFullscreen = async () => { fsElement = rootEl; };
+  } else if (opts.fullscreenMode === 'webkit') {
+    rootEl.webkitRequestFullscreen = async () => { fsElement = rootEl; };
+  } else if (opts.fullscreenMode === 'reject') {
+    rootEl.requestFullscreen = async () => { throw new Error('denied'); };
+  }
+
+  const fakeDocument = {
+    documentElement: rootEl,
+    fullscreenEnabled: opts.fullscreenMode !== 'unsupported',
+    webkitFullscreenEnabled: opts.fullscreenMode === 'webkit',
+    get fullscreenElement() { return opts.fullscreenMode === 'webkit' ? null : fsElement; },
+    get webkitFullscreenElement() { return opts.fullscreenMode === 'webkit' ? fsElement : null; },
+  };
+  if (opts.fullscreenMode === 'standard' || opts.fullscreenMode === 'reject') {
+    fakeDocument.exitFullscreen = async () => { fsElement = null; };
+  } else if (opts.fullscreenMode === 'webkit') {
+    fakeDocument.webkitExitFullscreen = async () => { fsElement = null; };
+  }
+
+  const fakeWindow = {
+    navigator: { standalone: !!opts.iosStandalone },
+    matchMedia(q) {
+      return { matches: q === '(display-mode: standalone)' ? !!opts.displayModeStandalone : false };
+    },
+  };
+
+  const sandbox = {
+    window: fakeWindow,
+    document: fakeDocument,
+    performance: { now: () => nowPerf },
+    requestAnimationFrame(fn) { rafQueue.push(fn); return rafQueue.length; },
+    btnFullscreen,
+    btnFullscreenPlay,
+    markUserInput() {},
+    showToast(msg) { toasts.push(msg); },
+    syncSize() { syncSizeCalls++; },
+    Math,
+    Array,
+    String,
+    Number,
+    Infinity,
+  };
+
+  const tail = `
+    globalThis.__ui = {
+      SHEET_CLICK_GUARD_MS,
+      shouldBlockSheetClick,
+      armSheetClickGuard,
+      releaseSheetClickGuardOnPointerEnd,
+      wrapCorrectionLines,
+      getCorrectionLayout,
+      makeCorrectionTapeItem,
+      correctionFeedLines,
+      isStandaloneDisplayMode,
+      getFullscreenElement,
+      canUseFullscreenApi,
+      syncFullscreenButtons,
+      scheduleSyncSize,
+      toggleFullscreen,
+    };
+  `;
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(block + '\n' + tail, ctx);
+
+  return {
+    ui: ctx.__ui,
+    btnFullscreen,
+    btnFullscreenPlay,
+    toasts,
+    setPerf: (v) => { nowPerf = v; },
+    advancePerf: (d) => { nowPerf += d; },
+    getSyncSizeCalls: () => syncSizeCalls,
+    flushRaf() {
+      const q = rafQueue.slice();
+      rafQueue = [];
+      for (const fn of q) fn();
+    },
+  };
+}
+
+test('静的契約・PWAマニフェスト・横画面ロック未使用の検証', () => {
+  // 1. ビルド済みスクリプト構文チェックおよび template.html との同期一致
+  assert.doesNotThrow(() => new vm.Script(extractInlineScript(BUILT_HTML)));
+  assert.equal(
+    extractBetween(BUILT_HTML, '// TESTABLE-APP19-UI-START', '// TESTABLE-APP19-UI-END'),
+    extractBetween(TEMPLATE_HTML, '// TESTABLE-APP19-UI-START', '// TESTABLE-APP19-UI-END'),
+  );
+
+  // 2. PWA マニフェストの整合性（既存語彙 manifest.json は無傷）
+  const appManifest = JSON.parse(fs.readFileSync(APP_MANIFEST_PATH, 'utf8'));
+  assert.equal(appManifest.display, 'standalone');
+  assert.equal(appManifest.start_url, './index.html');
+  assert.ok(Array.isArray(appManifest.icons) && appManifest.icons.length >= 1);
+  assert.ok(fs.existsSync(path.join(ROOT, 'site', 'app19', 'favicon.svg')));
+
+  const dataManifest = JSON.parse(fs.readFileSync(DATA_MANIFEST_PATH, 'utf8'));
+  assert.equal(dataManifest.version, 2);
+  assert.ok(dataManifest.total > 7000);
+
+  // 3. 必須メタタグ・CSS・ボタン・ガード配線・横画面ロック禁止
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /name="apple-mobile-web-app-capable"\s+content="yes"/);
+    assert.match(html, /name="mobile-web-app-capable"\s+content="yes"/);
+    assert.match(html, /name="apple-mobile-web-app-status-bar-style"\s+content="black-translucent"/);
+    assert.match(html, /name="theme-color"/);
+    assert.match(html, /rel="manifest"\s+href="\.\/app-manifest\.json"/);
+    assert.match(html, /height:\s*100dvh/);
+    assert.match(html, /id="btn-fullscreen-play"/);
+    assert.match(html, /id="btn-fullscreen"/);
+    assert.match(html, /fullscreenchange/);
+    assert.match(html, /webkitfullscreenchange/);
+    assert.match(html, /orientationchange/);
+    assert.match(html, /visualViewport\?\.addEventListener\('resize'/);
+    assert.match(html, /window\.addEventListener\('pointerup',\s*\(\)\s*=>\s*releaseSheetClickGuardOnPointerEnd\(\)\)/);
+    assert.match(html, /window\.addEventListener\('pointercancel',\s*\(\)\s*=>\s*releaseSheetClickGuardOnPointerEnd\(\)\)/);
+    assert.doesNotMatch(html, /orientation\.lock/, '横画面自動ロックは禁止');
+  }
+
+  // 全3シート click リスナー冒頭にガードがあること
+  const guardMatches = BUILT_HTML.match(/if \(shouldBlockSheetClick\(\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); return; \}/g) || [];
+  assert.equal(guardMatches.length, 3);
+});
+
+test('タッチ貫通ガード: canvas pointerdown 起点のゴーストクリックのみブロックし、長押し・450ms後・通常ボタン操作も正確動作', () => {
+  const h = createUiHarness({ initialPerf: 1000 });
+
+  // 1. 通常ボタン（下部ボタン／キーボード等）経由で開いた直後はガード未発火 → 即座に操作可能
+  assert.equal(h.ui.shouldBlockSheetClick(), false);
+  h.ui.releaseSheetClickGuardOnPointerEnd();
+  assert.equal(h.ui.shouldBlockSheetClick(), false);
+
+  // 2. canvas pointerdown でシートが開いた瞬間（短押し）
+  h.ui.armSheetClickGuard();
+  assert.equal(h.ui.shouldBlockSheetClick(), true);
+  h.advancePerf(80); // t=1080 で指を離す
+  h.ui.releaseSheetClickGuardOnPointerEnd();
+  assert.equal(h.ui.shouldBlockSheetClick(), true); // 直後の合成 click をブロック
+  h.advancePerf(449); // t=1529（450ms未満）
+  assert.equal(h.ui.shouldBlockSheetClick(), true);
+  h.advancePerf(1); // t=1530（450ms到達）
+  assert.equal(h.ui.shouldBlockSheetClick(), false);
+
+  // 3. 500ms 以上の長押し後に指を離すケースでも確実にブロック
+  h.setPerf(3000);
+  h.ui.armSheetClickGuard();
+  h.advancePerf(700); // t=3700（まだ指を離していない）
+  assert.equal(h.ui.shouldBlockSheetClick(), true);
+  h.ui.releaseSheetClickGuardOnPointerEnd(); // t=3700 で離す → 4150 まで延長
+  h.advancePerf(10); // t=3710 合成 click
+  assert.equal(h.ui.shouldBlockSheetClick(), true);
+  h.advancePerf(439); // t=4149
+  assert.equal(h.ui.shouldBlockSheetClick(), true);
+  h.advancePerf(1); // t=4150
+  assert.equal(h.ui.shouldBlockSheetClick(), false);
+});
+
+test('誤答赤字スペル: 短語・中語・長語・ハイフン語・複数語の折り返し・フォントサイズ・送り量・非重複間隔', () => {
+  const h = createUiHarness();
+
+  // 短語（1〜6文字）: 1行・56px・1行送り
+  const shortItem = h.ui.makeCorrectionTapeItem('apple');
+  assert.equal(shortItem.text, '→ APPLE');
+  assert.deepEqual(JSON.parse(JSON.stringify(shortItem.lines)), ['APPLE']);
+  assert.equal(h.ui.getCorrectionLayout(shortItem.lines).fontSize, 56);
+  assert.equal(h.ui.correctionFeedLines(shortItem), 1.05);
+
+  // 中語（7〜9文字）: 1行・50px
+  const medItem = h.ui.makeCorrectionTapeItem('important');
+  assert.deepEqual(JSON.parse(JSON.stringify(medItem.lines)), ['IMPORTANT']);
+  assert.equal(h.ui.getCorrectionLayout(medItem.lines).fontSize, 50);
+  assert.equal(h.ui.correctionFeedLines(medItem), 1.05);
+
+  // 10文字単一語: 1行・46px
+  const tenItem = h.ui.makeCorrectionTapeItem('dictionary');
+  assert.deepEqual(JSON.parse(JSON.stringify(tenItem.lines)), ['DICTIONARY']);
+  assert.equal(h.ui.getCorrectionLayout(tenItem.lines).fontSize, 46);
+
+  // 長語（11文字以上）: 偽ハイフンを足さず均等2行折り返し・44〜48px帯・2行送り
+  const long1 = h.ui.makeCorrectionTapeItem('international');
+  assert.equal(long1.text, '→ INTERNATIONAL');
+  assert.equal(long1.lines.length, 2);
+  assert.equal(long1.lines.join(''), 'INTERNATIONAL');
+  assert.ok(!long1.lines[0].endsWith('-'), '単一語に偽ハイフンを付与しない');
+  const layoutLong1 = h.ui.getCorrectionLayout(long1.lines);
+  assert.ok(layoutLong1.fontSize >= 44 && layoutLong1.fontSize <= 48);
+  assert.equal(h.ui.correctionFeedLines(long1), 1.65);
+
+  const long2 = h.ui.makeCorrectionTapeItem('telecommunications');
+  assert.equal(long2.lines.length, 2);
+  assert.equal(long2.lines.join(''), 'TELECOMMUNICATIONS');
+  const layoutLong2 = h.ui.getCorrectionLayout(long2.lines);
+  assert.ok(layoutLong2.fontSize >= 44 && layoutLong2.fontSize <= 48);
+
+  // ハイフン付き長語: ハイフン直後で2行折り返し
+  const hyph = h.ui.makeCorrectionTapeItem('self-control');
+  assert.deepEqual(JSON.parse(JSON.stringify(hyph.lines)), ['SELF-', 'CONTROL']);
+  assert.equal(h.ui.correctionFeedLines(hyph), 1.65);
+
+  // 複数語（スペース入り）: 単語境界で均等2行折り返し
+  const multi1 = h.ui.makeCorrectionTapeItem('mobile phone');
+  assert.deepEqual(JSON.parse(JSON.stringify(multi1.lines)), ['MOBILE', 'PHONE']);
+  assert.equal(h.ui.getCorrectionLayout(multi1.lines).fontSize, 48);
+  assert.equal(h.ui.correctionFeedLines(multi1), 1.65);
+
+  const multi2 = h.ui.makeCorrectionTapeItem('take care of');
+  assert.deepEqual(JSON.parse(JSON.stringify(multi2.lines)), ['TAKE', 'CARE OF']);
+  assert.equal(h.ui.correctionFeedLines(multi2), 1.65);
+
+  const multi3 = h.ui.makeCorrectionTapeItem('all over the world');
+  assert.deepEqual(JSON.parse(JSON.stringify(multi3.lines)), ['ALL OVER', 'THE WORLD']);
+  assert.equal(h.ui.correctionFeedLines(multi3), 1.65);
+
+  // 区切り線(blockBottom+16) と次要素上端(curY_next - 30 = blockBottom + 54 - 30) が重ならないこと
+  for (const item of [shortItem, medItem, long1, long2, multi1]) {
+    const lay = h.ui.getCorrectionLayout(item.lines);
+    const blockBottom = 144 + (item.lines.length - 1) * lay.lineStep + lay.fontSize * 0.5;
+    const ruleBottom = blockBottom + 16 + 2.5;
+    const nextTop = (blockBottom + 54) - 30;
+    assert.ok(nextTop > ruleBottom, `次要素上端(${nextTop})が赤区切り線(${ruleBottom})と重ならないこと`);
+  }
+});
+
+test('全画面トグル: 標準/WebKit切替・状態同期・非対応環境トースト・スタンドアロン時非表示', async () => {
+  // 1. 標準 Fullscreen API 対応環境
+  const std = createUiHarness({ fullscreenMode: 'standard' });
+  std.ui.syncFullscreenButtons();
+  assert.equal(std.btnFullscreen.style.display, '');
+  assert.equal(std.btnFullscreen.textContent, '⛶ 全画面');
+  assert.equal(std.btnFullscreenPlay.textContent, '⛶ 全画面');
+  assert.equal(std.btnFullscreen.getAttribute('aria-pressed'), 'false');
+
+  const r1 = await std.ui.toggleFullscreen();
+  assert.equal(r1.ok, true);
+  assert.equal(r1.active, true);
+  assert.equal(std.btnFullscreen.textContent, '⛶ 全画面解除');
+  assert.equal(std.btnFullscreenPlay.textContent, '⛶ 解除');
+  assert.equal(std.btnFullscreen.getAttribute('aria-pressed'), 'true');
+  assert.equal(std.btnFullscreenPlay.getAttribute('aria-pressed'), 'true');
+  assert.equal(std.getSyncSizeCalls(), 1);
+  std.flushRaf();
+  assert.equal(std.getSyncSizeCalls(), 2);
+
+  const r2 = await std.ui.toggleFullscreen();
+  assert.equal(r2.ok, true);
+  assert.equal(r2.active, false);
+  assert.equal(std.btnFullscreen.textContent, '⛶ 全画面');
+  assert.equal(std.btnFullscreenPlay.textContent, '⛶ 全画面');
+  assert.equal(std.btnFullscreen.getAttribute('aria-pressed'), 'false');
+
+  // 2. WebKit プレフィックス環境
+  const wk = createUiHarness({ fullscreenMode: 'webkit' });
+  const w1 = await wk.ui.toggleFullscreen();
+  assert.equal(w1.ok, true);
+  assert.equal(w1.active, true);
+  const w2 = await wk.ui.toggleFullscreen();
+  assert.equal(w2.ok, true);
+  assert.equal(w2.active, false);
+
+  // 3. Fullscreen API 非対応環境（iOS Safari 等）→ ホーム画面追加トースト案内
+  const ios = createUiHarness({ fullscreenMode: 'unsupported' });
+  ios.ui.syncFullscreenButtons();
+  assert.equal(ios.btnFullscreen.style.display, '');
+  const ir = await ios.ui.toggleFullscreen();
+  assert.equal(ir.ok, false);
+  assert.equal(ir.reason, 'unsupported');
+  assert.equal(ios.toasts.length, 1);
+  assert.match(ios.toasts[0], /ホーム画面に追加/);
+
+  // 4. スタンドアロン起動中（iOS navigator.standalone / display-mode: standalone）→ ボタン非表示
+  const saIos = createUiHarness({ fullscreenMode: 'unsupported', iosStandalone: true });
+  saIos.ui.syncFullscreenButtons();
+  assert.equal(saIos.btnFullscreen.style.display, 'none');
+  assert.equal(saIos.btnFullscreenPlay.style.display, 'none');
+
+  const saPwa = createUiHarness({ fullscreenMode: 'standard', displayModeStandalone: true });
+  saPwa.ui.syncFullscreenButtons();
+  assert.equal(saPwa.btnFullscreen.style.display, 'none');
+  assert.equal(saPwa.btnFullscreenPlay.style.display, 'none');
+});
