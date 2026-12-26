@@ -1008,7 +1008,7 @@
   }
 
   function makePromptTapeItem(w) {
-    const wrapped = wrapJapaneseLines(w.ja, 6, 7);
+    const wrapped = wrapJapaneseLines(w.ja, 5, 6);
     const wordCount = countEnglishWords(w.en);
     const badgePos = w.subpos || w.pos || 'other';
     return { text: w.ja, kind: 'prompt', pos: badgePos, subpos: badgePos, lines: wrapped, wordCount };
@@ -1018,7 +1018,7 @@
     const n = (item && Array.isArray(item.lines)) ? item.lines.length : 1;
     // 2語以上表現は品詞バッジ直下に複数語スタンプを印字するため最低2行分の高さを確保する
     const eff = (item && item.wordCount >= 2) ? Math.max(n, 2) : n;
-    return eff <= 1 ? 1.0 : (eff === 2 ? 1.65 : 2.25);
+    return eff <= 1 ? 1.15 : (eff === 2 ? 1.75 : 2.35);
   }
 
   // 指定範囲の苦手単語一覧を返す（ロード済み級から抽出。件数判定には getWeakWordIds を使用）
@@ -1384,35 +1384,34 @@
     tapeCtx.textBaseline = 'middle';
     // 待機モード（未開始）は完全白紙！
     // 3Dロール紙の実寸比(6.89:1)とCanvas比(4.00:1)の差(1.723倍)を横スケールで補正し、
-    // 品詞バッジは厳密1:1正方形・大型化、日本語明朝体と深紅正解スペルも読みやすい正体比率で左揃え描画する
+    // スマホ横向きでも一目で読めるようロール紙幅いっぱいに大型太字の日本語・品詞バッジ・正解スペルを印字する
     const MINCHO_FONT = '"Shippori Mincho", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "UD Digi Kyokasho N-R", "BIZ UDPMincho", "Noto Serif JP", "MS PMincho", Georgia, serif';
     const GOTHIC_FONT = '"BIZ UDGothic", "Yu Gothic", "Hiragino Sans", sans-serif';
     const SERIF_EN_FONT = 'Georgia, "Times New Roman", "Yu Mincho", serif';
-    const leftX = 28;
-    const rightEdge = w - 28;
+    const leftX = 18;
+    const rightEdge = w - 18;
     const ruleW = rightEdge - leftX;
     const badgeScaleX = 1.72;
-    const badgeH = 45;
-    const badgeW = Math.round(badgeH * badgeScaleX); // 約77〜78px（3D上で厳密1:1正方形）
+    const badgeH = 52;
+    const badgeW = Math.round(badgeH * badgeScaleX); // 約89px（3D上で厳密1:1正方形）
     const boxCx = leftX + badgeW * 0.5;
-    const textX = leftX + badgeW + 14;
+    const textX = leftX + badgeW + 12;
     const maxTextW = rightEdge - textX;
-    const textScaleX = 1.52;
-    const scaledMaxTextW = maxTextW / textScaleX;
-    let curY = 148;
+    const stampH = 38;
+    let curY = 144;
     const maxItems = Math.min(tapeLines.length, 22);
     for (let i = 0; i < maxItems; i++) {
-      if (curY > h - 56) break;
+      if (curY > h - 64) break;
       const item = tapeLines[i];
       const txt = typeof item === 'string' ? item : item.text;
       const isCorrection = (typeof item === 'object' && item.kind === 'correct') || txt.startsWith('→ ');
       const alphaFade = i === 0 ? 1.0 : (i === 1 && quiz.retryMode ? 0.96 : Math.max(0.56, 0.94 - i * 0.032));
 
       if (isCorrection) {
-        // 誤答時の正解スペル（深紅クラシックセリフ・左揃え・横アスペクト補正で正体表示）
+        // 誤答時の正解スペル（深紅クラシックセリフ・大型左揃え・横アスペクト補正でくっきり表示）
         const len = txt.length;
-        const fontSize = len >= 14 ? 26 : (len >= 10 ? 30 : 34);
-        const corrScaleX = 1.38;
+        const fontSize = len >= 14 ? 34 : (len >= 10 ? 38 : 42);
+        const corrScaleX = 1.42;
         const scaledRuleW = ruleW / corrScaleX;
         tapeCtx.save();
         tapeCtx.translate(leftX, curY);
@@ -1420,27 +1419,46 @@
         tapeCtx.textAlign = 'left';
         tapeCtx.textBaseline = 'middle';
         tapeCtx.font = `700 ${fontSize}px ${SERIF_EN_FONT}`;
-        tapeCtx.fillStyle = `rgba(130, 28, 22, ${0.22 * alphaFade})`;
-        tapeCtx.fillText(txt, 0.8, 0.8, scaledRuleW);
-        tapeCtx.fillStyle = `rgba(148, 24, 18, ${0.98 * alphaFade})`;
+        tapeCtx.fillStyle = `rgba(130, 28, 22, ${0.26 * alphaFade})`;
+        tapeCtx.fillText(txt, 0.9, 0.9, scaledRuleW);
+        tapeCtx.fillStyle = `rgba(148, 22, 16, ${0.98 * alphaFade})`;
         tapeCtx.fillText(txt, 0, 0, scaledRuleW);
+        tapeCtx.fillStyle = `rgba(148, 22, 16, ${0.42 * alphaFade})`;
+        tapeCtx.fillText(txt, 0.45, 0, scaledRuleW);
         tapeCtx.restore();
         if (i === 0) {
-          tapeCtx.fillStyle = 'rgba(148, 24, 18, 0.28)';
-          tapeCtx.fillRect(leftX, curY + 28, ruleW, 2);
+          tapeCtx.fillStyle = 'rgba(148, 24, 18, 0.30)';
+          tapeCtx.fillRect(leftX, curY + 34, ruleW, 2.5);
         }
-        curY += 72;
+        curY += 86;
         continue;
       }
 
       const lines = (typeof item === 'object' && Array.isArray(item.lines) && item.lines.length)
         ? item.lines
-        : wrapJapaneseLines(txt, 6, 7);
+        : wrapJapaneseLines(txt, 5, 6);
       const maxLineChars = lines.reduce((m, s) => Math.max(m, s.length), 0);
-      const isSingleShort = lines.length === 1 && maxLineChars <= 5;
-      // 最小34〜36px相当を保証し、横圧縮で潰れないよう文字数と行数に応じて最適サイズを選択
-      const fontSize = isSingleShort ? 38 : (lines.length >= 3 || maxLineChars >= 7 ? 34 : 36);
-      const lineStep = fontSize + 12;
+      // 文字数・行数に応じてロール紙幅を最大限活かすダイナミック大型フォントサイズを選択
+      let fontSize = 48;
+      let textScaleX = 1.50;
+      if (lines.length === 1 && maxLineChars <= 4) {
+        fontSize = 60;
+        textScaleX = 1.56;
+      } else if (lines.length === 1 && maxLineChars === 5) {
+        fontSize = 51;
+        textScaleX = 1.48;
+      } else if (maxLineChars <= 5) {
+        fontSize = 48;
+        textScaleX = 1.50;
+      } else if (maxLineChars === 6) {
+        fontSize = 44;
+        textScaleX = 1.42;
+      } else {
+        fontSize = 42;
+        textScaleX = 1.38;
+      }
+      const scaledMaxTextW = maxTextW / textScaleX;
+      const lineStep = Math.round(fontSize * 1.24);
       const isActivePrompt = (i === 0) || (i === 1 && quiz.retryMode);
 
       // 1行目の左端（leftX）に品詞アイコン角枠バッジを3D上1:1正方形＆大型サイズで描画（10区分 subpos 優先）
@@ -1456,20 +1474,19 @@
       tapeCtx.scale(badgeScaleX, 1.0);
       tapeCtx.fillStyle = badge.bg;
       tapeCtx.fillRect(-half, -half, badgeH, badgeH);
-      tapeCtx.strokeStyle = 'rgba(248, 240, 224, 0.68)';
-      tapeCtx.lineWidth = 1.6;
+      tapeCtx.strokeStyle = 'rgba(248, 240, 224, 0.72)';
+      tapeCtx.lineWidth = 1.8;
       tapeCtx.strokeRect(-half + 2.5, -half + 2.5, badgeH - 5, badgeH - 5);
       tapeCtx.fillStyle = badge.fg;
       tapeCtx.textAlign = 'center';
       tapeCtx.textBaseline = 'middle';
-      tapeCtx.font = `700 28px ${GOTHIC_FONT}`;
+      tapeCtx.font = `700 32px ${GOTHIC_FONT}`;
       tapeCtx.fillText(badge.ch, 0, 1.0);
       tapeCtx.restore();
 
       // 複数語（スペース入り）表現の専用スタンプタグ（品詞バッジ直下・幅は badgeW 内に収め日本語と非重複）
       if (isMultiWord) {
-        const stampH = 34;
-        const stampCy = curY + badgeH * 0.5 + 8 + stampH * 0.5;
+        const stampCy = curY + half + 8 + stampH * 0.5;
         const stampScaleX = 1.44;
         const localW = badgeW / stampScaleX;
         const lwHalf = localW * 0.5;
@@ -1478,47 +1495,50 @@
         tapeCtx.globalAlpha = alphaFade;
         tapeCtx.translate(boxCx, stampCy);
         tapeCtx.scale(stampScaleX, 1.0);
-        tapeCtx.fillStyle = 'rgba(154, 34, 22, 0.11)';
+        tapeCtx.fillStyle = 'rgba(154, 34, 22, 0.12)';
         tapeCtx.fillRect(-lwHalf, -lhHalf, localW, stampH);
-        tapeCtx.strokeStyle = 'rgba(148, 28, 18, 0.92)';
-        tapeCtx.lineWidth = 2.0;
+        tapeCtx.strokeStyle = 'rgba(148, 28, 18, 0.94)';
+        tapeCtx.lineWidth = 2.2;
         tapeCtx.strokeRect(-lwHalf + 1.0, -lhHalf + 1.0, localW - 2.0, stampH - 2.0);
-        tapeCtx.strokeStyle = 'rgba(148, 28, 18, 0.36)';
-        tapeCtx.lineWidth = 0.9;
+        tapeCtx.strokeStyle = 'rgba(148, 28, 18, 0.38)';
+        tapeCtx.lineWidth = 1.0;
         tapeCtx.strokeRect(-lwHalf + 3.5, -lhHalf + 3.5, localW - 7.0, stampH - 7.0);
         tapeCtx.fillStyle = '#861b12';
         tapeCtx.textAlign = 'left';
         tapeCtx.textBaseline = 'middle';
-        tapeCtx.font = `700 18px ${GOTHIC_FONT}`;
-        tapeCtx.fillText(`${wordCount}語`, -lwHalf + 5.5, 0.5, localW - 22);
-        drawSpaceSymbol(tapeCtx, lwHalf - 11.5, 1.0, 5.5, 9.0, '#861b12', 2.2);
+        tapeCtx.font = `700 20px ${GOTHIC_FONT}`;
+        tapeCtx.fillText(`${wordCount}語`, -lwHalf + 5.5, 0.5, localW - 23);
+        drawSpaceSymbol(tapeCtx, lwHalf - 12.0, 1.0, 6.0, 10.0, '#861b12', 2.4);
         tapeCtx.restore();
       }
 
-      // 日本語本体（明朝体・横アスペクト補正・左揃え・2〜3行目も textX で頭揃え）
+      // 日本語本体（太字明朝体＋濃い墨色＋活版インク重ねでスマホ縮小時も掠れずくっきり左揃え）
       tapeCtx.textAlign = 'left';
       tapeCtx.textBaseline = 'middle';
-      tapeCtx.font = `600 ${fontSize}px ${MINCHO_FONT}`;
+      tapeCtx.font = `700 ${fontSize}px ${MINCHO_FONT}`;
       for (let li = 0; li < lines.length; li++) {
         const ly = curY + li * lineStep;
-        if (ly > h - 40) break;
+        if (ly > h - 44) break;
         tapeCtx.save();
         tapeCtx.translate(textX, ly);
         tapeCtx.scale(textScaleX, 1.0);
-        tapeCtx.fillStyle = `rgba(28, 23, 19, ${0.20 * alphaFade})`;
-        tapeCtx.fillText(lines[li], 0.8, 0.8, scaledMaxTextW);
-        tapeCtx.fillStyle = `rgba(18, 15, 12, ${0.96 * alphaFade})`;
+        tapeCtx.fillStyle = `rgba(24, 18, 14, ${0.26 * alphaFade})`;
+        tapeCtx.fillText(lines[li], 0.9, 0.9, scaledMaxTextW);
+        tapeCtx.fillStyle = `rgba(14, 11, 8, ${0.98 * alphaFade})`;
         tapeCtx.fillText(lines[li], 0, 0, scaledMaxTextW);
+        tapeCtx.fillStyle = `rgba(14, 11, 8, ${0.42 * alphaFade})`;
+        tapeCtx.fillText(lines[li], 0.45, 0, scaledMaxTextW);
         tapeCtx.restore();
       }
 
-      const textBottom = curY + (lines.length - 1) * lineStep;
-      const blockBottom = isMultiWord ? Math.max(textBottom, curY + 50) : textBottom;
+      const textBottom = curY + (lines.length - 1) * lineStep + fontSize * 0.5;
+      const badgeBottom = isMultiWord ? (curY + half + 8 + stampH) : (curY + half);
+      const blockBottom = Math.max(textBottom, badgeBottom);
       if (isActivePrompt && i === 0) {
-        tapeCtx.fillStyle = 'rgba(138, 102, 58, 0.30)';
-        tapeCtx.fillRect(leftX, blockBottom + 28, ruleW, 2);
+        tapeCtx.fillStyle = 'rgba(138, 102, 58, 0.34)';
+        tapeCtx.fillRect(leftX, blockBottom + 18, ruleW, 2.5);
       }
-      curY = blockBottom + 62;
+      curY = blockBottom + 56;
     }
 
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -3164,7 +3184,7 @@
 
         tapeLines.unshift({ text: '→ ' + target.en.toUpperCase(), kind: 'correct' });
         if (tapeLines.length > 28) tapeLines.length = 28;
-        pendingTapeFeed += 0.85;
+        pendingTapeFeed += 0.90;
         playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, feedDelaySec);
       }
       quiz.retryMode = true;
