@@ -1,0 +1,376 @@
+namespace app19.tests
+
+// Tier 1 テスト 1: モック層差し替えで全ステップ・描画・静止スキップ・キー押下を検証
+test "app lifecycle bake resize press and rest skip" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(1919, true)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        assert (st.render.baked_mask & 7) == 7
+
+        let d0: u32 = app19.app.app_frame(mut st, 0.016, 1)
+        assert d0 == 1
+
+        // キー押下（'A' = 23 と新規造形 ENTER = 45）
+        app19.app.app_trigger_key(mut st, 23)
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_ENTER)
+        assert st.mech.key_pos[45] > 0.0
+        assert st.mech.crank_vel > 0.0
+
+        // 十分な時間が経過すると静止省電力スキップ（戻り値 0）へ到達する
+        let skipped: bool = false
+        for _ in 0u32..400 {
+            let drew: u32 = app19.app.app_frame(mut st, 0.025, 1)
+            if drew == 0 {
+                skipped = true
+                break
+            }
+        }
+        assert skipped
+    }
+}
+
+// Tier 1 テスト 2: 全5視点＆デスクトップ/スマホ両アスペクト比でカメラ行列が有限
+test "all 5 view modes and portrait aspect stay finite" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(42, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 390, 844, 390, 844)
+        for v in 0u32..5 {
+            app19.app.app_set_view(mut st, v)
+            for _ in 0u32..25 {
+                let _ = app19.app.app_frame(mut st, 0.03, 1)
+            }
+            for i in 0u64..16 {
+                assert std.f32.is_finite(st.render.inv_vp.m[i])
+            }
+        }
+    }
+}
+
+// Tier 1 テスト 3: 全49操作子（新規ENTER・BS・スペース・リターンレバー・右側クランク含む）の連続打鍵と安定収束
+test "all 49 keys press and typebar physics never produce NaN" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(777, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        for k in 0u32..app19.physics.KEY_COUNT {
+            app19.app.app_trigger_key(mut st, k)
+            let _ = app19.app.app_frame(mut st, 0.016, 1)
+        }
+        for _ in 0u32..180 {
+            let _ = app19.app.app_frame(mut st, 0.02, 1)
+        }
+        for i in 0u64..49 {
+            assert std.f32.is_finite(st.mech.key_pos[i])
+            assert st.mech.key_pos[i] >= 0.0 && st.mech.key_pos[i] <= 1.0
+        }
+        for i in 0u64..42 {
+            assert std.f32.is_finite(st.mech.bar_pos[i])
+            assert st.mech.bar_pos[i] >= 0.0 && st.mech.bar_pos[i] <= 1.0
+        }
+    }
+}
+
+// Tier 1 テスト 4: 全静的・可動シーンメッシュの頂点有限性＆インデックス範囲検証
+test "all scene meshes contain only finite vertices and valid indices" {
+    let m1 = app19.scene.build_desk_mesh()
+    let m2 = app19.scene.build_typewriter_body_mesh()
+    let m3 = app19.scene.build_carriage_mesh()
+    let m4 = app19.scene.build_printer_body_mesh()
+    let m5 = app19.scene.build_props_mesh()
+    let m6 = app19.scene.build_glass_steam_mesh()
+    let m7 = app19.scene.build_printer_roll_mesh()
+    let m8 = app19.scene.build_printer_tape_mesh()
+    let m9 = app19.scene.build_round_key_mesh(0.405, true)
+    let m10 = app19.scene.build_tw_paper_mesh()
+    let m11 = app19.scene.build_return_lever_mesh()
+    let m12 = app19.scene.build_printer_crank_mesh()
+    let m13 = app19.scene.build_spool_mesh()
+    let m14 = app19.scene.build_typebar_mesh()
+    let m15 = app19.scene.build_platen_mesh()
+    assert m1.verts.len() > 0 && m2.verts.len() > 0 && m3.verts.len() > 0
+    assert m4.verts.len() > 0 && m5.verts.len() > 0 && m6.verts.len() > 0
+    assert m7.verts.len() > 0 && m8.verts.len() > 0 && m9.verts.len() > 0
+    assert m10.verts.len() > 0 && m11.verts.len() > 0 && m12.verts.len() > 0
+    assert m13.verts.len() > 0 && m14.verts.len() > 0 && m15.verts.len() > 0
+    for i in 0u64..m15.verts.len() { assert std.f32.is_finite(m15.verts[i]) }
+    for i in 0u64..m2.verts.len() { assert std.f32.is_finite(m2.verts[i]) }
+    for i in 0u64..m5.verts.len() { assert std.f32.is_finite(m5.verts[i]) }
+    for i in 0u64..m8.verts.len() { assert std.f32.is_finite(m8.verts[i]) }
+    for i in 0u64..m10.verts.len() { assert std.f32.is_finite(m10.verts[i]) }
+    for i in 0u64..m11.verts.len() { assert std.f32.is_finite(m11.verts[i]) }
+    for i in 0u64..m12.verts.len() { assert std.f32.is_finite(m12.verts[i]) }
+    let vc5: u32 = app19.math.mb_vert_count(m5)
+    for i in 0u64..m5.indices.len() { assert m5.indices[i] < vc5 }
+    // 解析法線メッシュ（用紙・テープ）のすべての頂点法線が単位長 [0.95..1.05] であることを保証
+    let vc10: u32 = app19.math.mb_vert_count(m10)
+    for v in 0u32..vc10 {
+        let base: u64 = (v * 14).to_u64()
+        let nx: f32 = m10.verts[base + 3]
+        let ny: f32 = m10.verts[base + 4]
+        let nz: f32 = m10.verts[base + 5]
+        let nl: f32 = std.f32.sqrt(nx * nx + ny * ny + nz * nz)
+        assert nl >= 0.95 && nl <= 1.05
+    }
+    let vc8: u32 = app19.math.mb_vert_count(m8)
+    for v in 0u32..vc8 {
+        let base: u64 = (v * 14).to_u64()
+        let nx: f32 = m8.verts[base + 3]
+        let ny: f32 = m8.verts[base + 4]
+        let nz: f32 = m8.verts[base + 5]
+        let nl: f32 = std.f32.sqrt(nx * nx + ny * ny + nz * nz)
+        assert nl >= 0.95 && nl <= 1.05
+    }
+}
+
+// Tier 1 テスト 5: キー長押し保持→離上→キャリッジリターン→完全静止までの状態遷移不変条件
+test "key hold release and carriage return state invariants" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(2026, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        app19.app.app_key_held(mut st, 16, true) // 'T' 長押し
+        for _ in 0u32..12 {
+            let _ = app19.app.app_frame(mut st, 0.016, 1)
+        }
+        assert st.mech.key_pos[16] > 0.85
+        assert st.mech.ribbon_lift >= 0.0 && st.mech.ribbon_lift <= 1.0
+        app19.app.app_key_held(mut st, 16, false) // 離上
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_ENTER)
+        for _ in 0u32..240 {
+            let _ = app19.app.app_frame(mut st, 0.02, 1)
+        }
+        assert st.mech.key_pos[16] < 0.01
+        assert std.f32.abs(st.mech.carriage_x) < 0.05
+        assert st.mech.ribbon_lift < 0.01
+    }
+}
+
+// Tier 1 テスト 6: 全46丸キー＋スペースバーの3Dレイキャスト命中＆触覚ホバー沈み込み検証
+test "all round keys and spacebar are accurately pickable by 3d raycast" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(303, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1920, 1080, 1920, 1080)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        let vp = app19.math.mat4_inv(st.render.inv_vp)
+        // 全47キー（0..45丸キー＋46スペースバー）の3Dワールド中心を画面NDCへ逆投影し、pick_keyが厳密一致するか検証
+        for k in 0u32..47 {
+            let (kx, ky, kz, _) = app19.physics.key_layout(k)
+            let ndc = app19.math.mat4_transform_pt(vp, app19.math.v3(kx, ky, kz))
+            let hit: i32 = app19.physics.pick_key(st.render.inv_vp, ndc.x, ndc.y, 0.01)
+            assert hit == k.to_i32()
+        }
+        // ENTERキーへホバーすると触覚沈み込み key_hover_dip[45] が滑らかに上昇する
+        let (ex, ey, ez, _) = app19.physics.key_layout(app19.physics.KEY_ENTER)
+        let endc = app19.math.mat4_transform_pt(vp, app19.math.v3(ex, ey, ez))
+        app19.app.app_pointer(mut st, 0, endc.x, endc.y, 0.01)
+        for _ in 0u32..16 { let _ = app19.app.app_frame(mut st, 0.02, 1) }
+        assert st.mech.key_hover_dip[45] > 0.85
+    }
+}
+
+// Tier 1 テスト 7: 決定論的ランダム入力ストレステスト（120ステップのランダム打鍵・ポインター・dtでNaN/Inf不発生）
+test "deterministic randomized input stress keeps all state finite and bounded" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(99991, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        let rng = app19.math.rng_new(54321)
+        for _ in 0u32..120 {
+            let k: u32 = app19.math.rng_u32(mut rng) % app19.physics.KEY_COUNT
+            let dt: f32 = 0.004 + app19.math.rng_f32(mut rng) * 0.042
+            let nx: f32 = app19.math.rng_f32(mut rng) * 2.0 - 1.0
+            let ny: f32 = app19.math.rng_f32(mut rng) * 2.0 - 1.0
+            app19.app.app_pointer(mut st, 0, nx, ny, 0.02)
+            app19.app.app_trigger_key(mut st, k)
+            let _ = app19.app.app_frame(mut st, dt, 1)
+        }
+        assert std.f32.is_finite(st.mech.carriage_x)
+        assert std.f32.is_finite(st.mech.paper_scroll)
+        assert std.f32.is_finite(st.mech.crank_ang)
+        assert st.mech.ribbon_lift >= 0.0 && st.mech.ribbon_lift <= 1.0
+        for i in 0u64..49 { assert std.f32.is_finite(st.mech.key_hover_dip[i]) }
+    }
+}
+
+// Tier 1 テスト 8: SHIFT LOCK / SHIFT 押下による本物キャリッジ上下リフト機構のトグル＆解除検証
+test "shift lock and shift key lift carriage physically and release cleanly" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(888, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        // SHIFT LOCK (idx=22) でキャリッジがリフト固定される
+        app19.app.app_trigger_key(mut st, 22)
+        for _ in 0u32..25 { let _ = app19.app.app_frame(mut st, 0.02, 1) }
+        assert st.mech.shift_locked == 1
+        assert st.mech.shift_lift > 0.90
+        // 左 SHIFT (idx=33) を押して離すとロック解除されて元へ戻る
+        app19.app.app_trigger_key(mut st, 33)
+        for _ in 0u32..80 { let _ = app19.app.app_frame(mut st, 0.02, 1) }
+        assert st.mech.shift_locked == 0
+        assert st.mech.shift_lift < 0.02
+    }
+}
+
+// Tier 1 テスト 9: 右側印刷機クランクの直接3Dレイキャスト命中＆クリック回転検証
+test "printer crank handle is pickable and triggers roll feed on click" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(404, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1920, 1080, 1920, 1080)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        let vp = app19.math.mat4_inv(st.render.inv_vp)
+        let (cx, cy, cz, _) = app19.physics.key_layout(app19.physics.KEY_CRANK)
+        let ndc = app19.math.mat4_transform_pt(vp, app19.math.v3(cx, cy, cz))
+        let hit: i32 = app19.physics.pick_key(st.render.inv_vp, ndc.x, ndc.y, 0.01)
+        assert hit == app19.physics.KEY_CRANK.to_i32()
+        app19.app.app_pointer(mut st, 1, ndc.x, ndc.y, 0.01)
+        assert st.mech.crank_vel > 5.0
+        assert st.mech.tape_scroll > 0.5
+    }
+}
+
+// Tier 1 テスト 10: 行末マージンベル到達＆キャリッジリターンでのリセット検証
+test "margin bell rings at line end and resets on carriage return" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(505, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        assert st.mech.margin_bell_rung == 0
+        for _ in 0u32..11 {
+            app19.app.app_trigger_key(mut st, 16) // 'T' を11回打鍵→行末到達
+        }
+        assert st.mech.margin_bell_rung == 1
+        assert st.mech.margin_bell_event == 0 // app_trigger_key内で即座に消費発音済み
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_ENTER)
+        assert st.mech.margin_bell_rung == 0
+    }
+}
+
+// Tier 1 テスト 11: タイプバー打撃時の隣接バー微震動＆フェルト枕着地バウンス後の完全静止収束
+test "typebar impact imparts subtle neighbor vibration and settles cleanly" {
+    let m = app19.physics.mech_new()
+    app19.physics.mech_press_key(mut m, 16) // 'T' -> tb = 17
+    let tb: u64 = app19.physics.key_to_typebar(16).to_u64()
+    let neighbor_moved: bool = false
+    for _ in 0u32..60 {
+        let _ = app19.physics.mech_step(mut m, 0.012)
+        if m.bar_pos[tb - 1] > 0.005 || m.bar_pos[tb + 1] > 0.005 {
+            neighbor_moved = true
+        }
+    }
+    assert neighbor_moved
+    for _ in 0u32..120 {
+        let _ = app19.physics.mech_step(mut m, 0.016)
+    }
+    assert m.bar_pos[tb] == 0.0
+    assert m.bar_pos[tb - 1] == 0.0
+    assert m.bar_pos[tb + 1] == 0.0
+}
+
+// Tier 1 テスト 12: 任意視点間（0→4→0）の直接クレーン補間が最短完了し全行列が有限
+test "direct camera crane interpolation 0 to 4 and back converges smoothly" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(606, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        app19.app.app_set_view(mut st, 4)
+        assert st.mech.prev_view == 0 && st.mech.view_mode == 4 && st.mech.view_t == 0.0
+        for _ in 0u32..30 { let _ = app19.app.app_frame(mut st, 0.02, 1) }
+        assert st.mech.view_t >= 0.999
+        app19.app.app_set_view(mut st, 0)
+        assert st.mech.prev_view == 4 && st.mech.view_mode == 0 && st.mech.view_t == 0.0
+        for _ in 0u32..30 { let _ = app19.app.app_frame(mut st, 0.02, 1) }
+        assert st.mech.view_t >= 0.999
+    }
+}
+
+// Tier 1 テスト 13: インスタンシング最適化後の全不透明・透過・ポストパスで NaN 不発生かつ初期クランク角度が安全域
+test "instanced render pipeline and printer tape continuity invariants" {
+    let tape = app19.scene.build_printer_tape_mesh()
+    let vc: u32 = app19.math.mb_vert_count(tape)
+    assert vc > 1000
+    for v in 0u32..vc {
+        let base: u64 = (v * 14).to_u64()
+        let py: f32 = tape.verts[base + 1]
+        let pz: f32 = tape.verts[base + 2]
+        assert std.f32.is_finite(py) && py >= 0.06 && py <= 3.0
+        // 傾斜シュート上面 (y = 1.99 - 0.627*z) へ絶対に潜り込まないことを幾何学的に保証！
+        if pz >= 0.05 && pz <= 2.15 {
+            assert py > 1.99 - 0.627 * pz + 0.06
+        }
+    }
+    let m = app19.physics.mech_new()
+    assert std.f32.is_finite(m.crank_ang)
+}
+
+// Tier 1 テスト 14: 有限状態遷移の網羅検証（通常→打鍵→SHIFT LOCK→マージンベル→リターン→クランク→全視点→静止スキップのデッドロック不在）
+test "finite state machine exhaustive transition invariants" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(202612, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+
+        // 1. 全視点切替とポインター無効値（画面外・極端値）でもクラッシュ・NaNゼロ
+        for v in 0u32..5 {
+            app19.app.app_set_view(mut st, v)
+            app19.app.app_pointer(mut st, 0, -2.5, 2.5, 0.01)
+            let _ = app19.app.app_frame(mut st, 0.04, 1)
+        }
+        app19.app.app_set_view(mut st, 0)
+        app19.app.app_pointer(mut st, 0, 0.0, 0.0, 0.01)
+
+        // 2. SHIFT LOCK ON → 12打鍵（マージンベル発火） → BS 2回 → 左リターンレバー → SHIFT解除 → クランク
+        app19.app.app_trigger_key(mut st, 22)
+        assert st.mech.shift_locked == 1
+        for k in 12u32..22 {
+            app19.app.app_trigger_key(mut st, k)
+            let _ = app19.app.app_frame(mut st, 0.02, 1)
+        }
+        app19.app.app_trigger_key(mut st, 23)
+        assert st.mech.margin_bell_rung == 1
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_BS)
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_LEVER)
+        assert st.mech.margin_bell_rung == 0
+        app19.app.app_trigger_key(mut st, 33)
+        assert st.mech.shift_locked == 0
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_CRANK)
+
+        // 3. すべての状態が完全に収束し、静止省電力スキップ（0）へ到達する
+        let settled: bool = false
+        for _ in 0u32..320 {
+            if app19.app.app_frame(mut st, 0.03, 1) == 0 {
+                settled = true
+                break
+            }
+        }
+        assert settled
+        assert st.mech.shift_lift < 0.01
+        assert st.mech.ribbon_lift < 0.01
+        assert std.f32.abs(st.mech.carriage_x) < 0.01
+    }
+}

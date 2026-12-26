@@ -1,0 +1,129 @@
+namespace app19.app
+
+// アプリ全体状態（完全Copy・フレーム内ゼロアロケーション）
+@derive(Copy)
+pub struct AppState {
+    pub rng: app19.math.Rng
+    pub reduced_motion: bool
+    pub mech: app19.physics.MechState
+    pub render: app19.renderer.RenderState
+    pub rest_frames: u32
+}
+
+pub fn app_new(seed: u32, reduced_motion: bool) -> AppState {
+    AppState {
+        rng: app19.math.rng_new(seed),
+        reduced_motion,
+        mech: app19.physics.mech_new(),
+        render: app19.renderer.render_new(),
+        rest_frames: 0,
+    }
+}
+
+pub fn app_bake(mut s: AppState, step: u32) needs { app19.host.Gl } {
+    app19.renderer.render_bake(mut s.render, step)
+}
+
+pub fn app_reset_render(mut s: AppState) {
+    s.render = app19.renderer.render_new()
+    s.rest_frames = 0
+}
+
+pub fn app_resize(mut s: AppState, rw: u32, rh: u32, ow: u32, oh: u32) needs { app19.host.Gl } {
+    app19.renderer.render_resize(mut s.render, rw, rh, ow, oh)
+    s.rest_frames = 0
+}
+
+pub fn app_set_view(mut s: AppState, mode: u32) {
+    let next: u32 = mode % 5
+    if next != s.mech.view_mode {
+        s.mech.prev_view = s.mech.view_mode
+        s.mech.view_mode = next
+        s.mech.view_t = 0.0
+    }
+    s.mech.active_timer = 2.0
+    s.rest_frames = 0
+}
+
+priv fn emit_key_sfx(idx: u32) needs { app19.host.AudioHost } {
+    if idx == app19.physics.KEY_CRANK {
+        app19.host.AudioHost.sfx(app19.synth.SND_PRINTER_FEED, 0.80, 0.48, 1.0)
+    } else if idx == app19.physics.KEY_ENTER || idx == app19.physics.KEY_LEVER {
+        app19.host.AudioHost.sfx(app19.synth.SND_RETURN_BELL, 0.85, -0.08, 1.0)
+        app19.host.AudioHost.sfx(app19.synth.SND_PRINTER_FEED, 0.72, 0.45, 1.0)
+    } else if idx == app19.physics.KEY_SPACE {
+        app19.host.AudioHost.sfx(app19.synth.SND_SPACE, 0.82, 0.0, 1.0)
+    } else if idx == app19.physics.KEY_BS {
+        app19.host.AudioHost.sfx(app19.synth.SND_BACKSPACE, 0.76, 0.22, 1.0)
+    } else if idx == 22 || idx == 33 || idx == 44 {
+        // SHIFT / SHIFT LOCK 押下時はキャリッジが持ち上がる重厚な機械音！
+        app19.host.AudioHost.sfx(app19.synth.SND_SPACE, 0.78, if idx == 44 { 0.22 } else { -0.22 }, 0.82)
+    } else {
+        let (kx, _, _, _) = app19.physics.key_layout(idx)
+        let pan: f32 = std.f32.clamp(kx * 0.08, -0.35, 0.35)
+        let pitch: f32 = 0.94 + ((idx * 7) % 11).to_f32() * 0.012
+        app19.host.AudioHost.sfx(app19.synth.SND_KEY_STRIKE, 0.84, pan, pitch)
+    }
+}
+
+pub fn app_trigger_key(mut s: AppState, idx: u32) needs { app19.host.AudioHost, app19.host.UiHost } {
+    if idx >= app19.physics.KEY_COUNT { return }
+    app19.physics.mech_press_key(mut s.mech, idx)
+    emit_key_sfx(idx)
+    if s.mech.margin_bell_event != 0 {
+        s.mech.margin_bell_event = 0
+        // 行末マージンベル到達！澄んだ真鍮ベルが「チーン♪」と鳴る実機演出
+        app19.host.AudioHost.sfx(app19.synth.SND_CORRECT, 0.74, -0.18, 1.18)
+    }
+    app19.host.UiHost.status(1, idx.to_i32(), 0, 0)
+    s.rest_frames = 0
+}
+
+pub fn app_key_held(mut s: AppState, idx: u32, held: bool) needs { app19.host.AudioHost, app19.host.UiHost } {
+    if idx >= app19.physics.KEY_COUNT { return }
+    app19.physics.mech_set_key_held(mut s.mech, idx, held)
+    if held {
+        emit_key_sfx(idx)
+        if s.mech.margin_bell_event != 0 {
+            s.mech.margin_bell_event = 0
+            app19.host.AudioHost.sfx(app19.synth.SND_CORRECT, 0.74, -0.18, 1.18)
+        }
+        app19.host.UiHost.status(1, idx.to_i32(), 0, 0)
+    }
+    s.rest_frames = 0
+}
+
+pub fn app_freeze_strike(mut s: AppState, idx: u32) {
+    app19.physics.mech_freeze_strike(mut s.mech, idx)
+    s.rest_frames = 0
+}
+
+pub fn app_pointer(mut s: AppState, kind: u32, nx: f32, ny: f32, rad: f32) needs { app19.host.AudioHost, app19.host.UiHost } {
+    s.mech.ptr_x = std.f32.clamp(app19.math.finite_or(nx, 0.0), -1.0, 1.0)
+    s.mech.ptr_y = std.f32.clamp(app19.math.finite_or(ny, 0.0), -1.0, 1.0)
+    let prev_hv: i32 = s.mech.hover_key
+    let hit: i32 = app19.physics.pick_key(s.render.inv_vp, nx, ny, rad)
+    s.mech.hover_key = hit
+    if prev_hv != hit {
+        s.mech.active_timer = std.f32.max(s.mech.active_timer, 0.35)
+        s.rest_frames = 0
+    }
+    if kind == 1 && hit >= 0 {
+        app_trigger_key(mut s, hit.to_u32())
+    }
+}
+
+pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app19.host.Gl, app19.host.AudioHost, app19.host.UiHost } {
+    let active: bool = app19.physics.mech_step(mut s.mech, dt)
+    if active {
+        s.rest_frames = 0
+    } else {
+        s.rest_frames = s.rest_frames + 1
+    }
+    // 省電力静止スキップ（reduced_motion時は30フレーム、通常はactive_timer終了から60フレーム経過でGPU描画を完全スキップ！）
+    if draw_flag == 0 || (s.reduced_motion && s.rest_frames > 30) || s.rest_frames > 60 {
+        return 0
+    }
+    app19.renderer.render_draw(mut s.render, s.mech)
+    1
+}

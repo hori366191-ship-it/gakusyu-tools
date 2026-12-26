@@ -1,0 +1,1694 @@
+{
+  "schema_version": 1,
+  "grade": "pre1",
+  "label": "準1級目安（CEFR-J B2〜C1基礎）",
+  "credit": "CEFR-J Wordlist / Vocabulary Profile (Tono Laboratory, TUFS) 準拠レベル・品詞基準",
+  "total": 120,
+  "parts": 6,
+  "words": [
+    {
+      "id": "ep1:hypothesis:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "仮説",
+      "en": "hypothesis",
+      "accepts": [
+        "hypothesis"
+      ],
+      "ipa": "/haɪˈpɑː.θə.sɪs/",
+      "example_en": "The experiment tested a bold hypothesis.",
+      "example_ja": "その実験は大胆な仮説を検証しました。"
+    },
+    {
+      "id": "ep1:consensus:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "合意・総意",
+      "en": "consensus",
+      "accepts": [
+        "consensus"
+      ],
+      "ipa": "/kənˈsen.səs/",
+      "example_en": "The panel reached a broad consensus.",
+      "example_ja": "委員会は幅広い合意に達しました。"
+    },
+    {
+      "id": "ep1:controversy:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "論争・議論の的",
+      "en": "controversy",
+      "accepts": [
+        "controversy"
+      ],
+      "ipa": "/ˈkɑːn.trə.vɜːr.si/",
+      "example_en": "The new zoning plan sparked controversy.",
+      "example_ja": "新しい区画計画は論争を巻き起こしました。"
+    },
+    {
+      "id": "ep1:dilemma:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "ジレンマ・板挟み",
+      "en": "dilemma",
+      "accepts": [
+        "dilemma"
+      ],
+      "ipa": "/dɪˈlem.ə/",
+      "example_en": "Leaders faced a difficult ethical dilemma.",
+      "example_ja": "指導者たちは難しい倫理的ジレンマに直面しました。"
+    },
+    {
+      "id": "ep1:paradox:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "逆説・パラドックス",
+      "en": "paradox",
+      "accepts": [
+        "paradox"
+      ],
+      "ipa": "/ˈpær.ə.dɑːks/",
+      "example_en": "It is a paradox that less can sometimes be more.",
+      "example_ja": "少ないほうが豊かなことがあるというのは逆説です。"
+    },
+    {
+      "id": "ep1:criterion:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "判断基準（単数）",
+      "en": "criterion",
+      "accepts": [
+        "criterion"
+      ],
+      "ipa": "/kraɪˈtɪr.i.ən/",
+      "example_en": "Accuracy is the primary criterion for grading.",
+      "example_ja": "正確さが採点の第一基準です。"
+    },
+    {
+      "id": "ep1:integrity:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "誠実さ・高潔さ",
+      "en": "integrity",
+      "accepts": [
+        "integrity"
+      ],
+      "ipa": "/ɪnˈteɡ.rə.ti/",
+      "example_en": "She is admired for her personal integrity.",
+      "example_ja": "彼女は誠実な人柄で尊敬されています。"
+    },
+    {
+      "id": "ep1:empathy:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "共感・感情移入",
+      "en": "empathy",
+      "accepts": [
+        "empathy"
+      ],
+      "ipa": "/ˈem.pə.θi/",
+      "example_en": "Reading novels nurtures empathy for others.",
+      "example_ja": "小説を読むことは他者への共感を育みます。"
+    },
+    {
+      "id": "ep1:resilience:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "回復力・しなやかな強さ",
+      "en": "resilience",
+      "accepts": [
+        "resilience"
+      ],
+      "ipa": "/rɪˈzɪl.jəns/",
+      "example_en": "The community showed remarkable resilience.",
+      "example_ja": "地域社会は目覚ましい回復力を示しました。"
+    },
+    {
+      "id": "ep1:incentive:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "動機づけ・報奨",
+      "en": "incentive",
+      "accepts": [
+        "incentive"
+      ],
+      "ipa": "/ɪnˈsen.tɪv/",
+      "example_en": "Tax breaks provide an incentive to go green.",
+      "example_ja": "減税は環境対策を進める動機づけになります。"
+    },
+    {
+      "id": "ep1:subsidy:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "補助金・助成金",
+      "en": "subsidy",
+      "accepts": [
+        "subsidy"
+      ],
+      "ipa": "/ˈsʌb.sə.di/",
+      "example_en": "Farmers received a government subsidy.",
+      "example_ja": "農家は政府から補助金を受け取りました。"
+    },
+    {
+      "id": "ep1:deficit:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "赤字・不足",
+      "en": "deficit",
+      "accepts": [
+        "deficit"
+      ],
+      "ipa": "/ˈdef.ə.sɪt/",
+      "example_en": "The city worked to cut its budget deficit.",
+      "example_ja": "市は財政赤字の削減に取り組みました。"
+    },
+    {
+      "id": "ep1:surplus:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "余剰・黒字",
+      "en": "surplus",
+      "accepts": [
+        "surplus"
+      ],
+      "ipa": "/ˈsɜːr.pləs/",
+      "example_en": "The surplus harvest was donated to food banks.",
+      "example_ja": "余剰収穫物はフードバンクに寄付されました。"
+    },
+    {
+      "id": "ep1:infrastructure:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "社会基盤・インフラ",
+      "en": "infrastructure",
+      "accepts": [
+        "infrastructure"
+      ],
+      "ipa": "/ˈɪn.frə.strʌk.tʃər/",
+      "example_en": "Aging infrastructure needs steady maintenance.",
+      "example_ja": "老朽化したインフラには継続的な保守が必要です。"
+    },
+    {
+      "id": "ep1:legislation:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "法律・立法",
+      "en": "legislation",
+      "accepts": [
+        "legislation"
+      ],
+      "ipa": "/ˌledʒ.ɪˈsleɪ.ʃən/",
+      "example_en": "Parliament passed strict privacy legislation.",
+      "example_ja": "議会は厳格なプライバシー保護法を可決しました。"
+    },
+    {
+      "id": "ep1:jurisdiction:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "管轄権・司法権",
+      "en": "jurisdiction",
+      "accepts": [
+        "jurisdiction"
+      ],
+      "ipa": "/ˌdʒʊr.ɪsˈdɪk.ʃən/",
+      "example_en": "This case falls under federal jurisdiction.",
+      "example_ja": "この案件は連邦の管轄権に属します。"
+    },
+    {
+      "id": "ep1:sovereignty:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "主権・統治権",
+      "en": "sovereignty",
+      "accepts": [
+        "sovereignty"
+      ],
+      "ipa": "/ˈsɑː.vrən.ti/",
+      "example_en": "Nations respect each other's sovereignty.",
+      "example_ja": "各国は互いの主権を尊重します。"
+    },
+    {
+      "id": "ep1:diplomacy:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "外交",
+      "en": "diplomacy",
+      "accepts": [
+        "diplomacy"
+      ],
+      "ipa": "/dɪˈploʊ.mə.si/",
+      "example_en": "Quiet diplomacy eased regional tensions.",
+      "example_ja": "静かな外交が地域の緊張を和らげました。"
+    },
+    {
+      "id": "ep1:migration:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "移住・（鳥などの）渡り",
+      "en": "migration",
+      "accepts": [
+        "migration"
+      ],
+      "ipa": "/maɪˈɡreɪ.ʃən/",
+      "example_en": "Scientists track bird migration by satellite.",
+      "example_ja": "科学者は衛星で鳥の渡りを追跡しています。"
+    },
+    {
+      "id": "ep1:demographic:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 1,
+      "ja": "人口統計・年齢層",
+      "en": "demographic",
+      "accepts": [
+        "demographic"
+      ],
+      "ipa": "/ˌdem.əˈɡræf.ɪk/",
+      "example_en": "The survey studied a younger demographic.",
+      "example_ja": "その調査は若年層を対象にしました。"
+    },
+    {
+      "id": "ep1:biodiversity:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "生物多様性",
+      "en": "biodiversity",
+      "accepts": [
+        "biodiversity"
+      ],
+      "ipa": "/ˌbaɪ.oʊ.daɪˈvɜːr.sə.ti/",
+      "example_en": "Coral reefs are rich in marine biodiversity.",
+      "example_ja": "サンゴ礁は海洋の生物多様性に富んでいます。"
+    },
+    {
+      "id": "ep1:ecosystem:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "生態系",
+      "en": "ecosystem",
+      "accepts": [
+        "ecosystem"
+      ],
+      "ipa": "/ˈiː.koʊ.sɪs.təm/",
+      "example_en": "Every insect plays a role in the ecosystem.",
+      "example_ja": "あらゆる昆虫が生態系の中で役割を担っています。"
+    },
+    {
+      "id": "ep1:erosion:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "浸食・風化",
+      "en": "erosion",
+      "accepts": [
+        "erosion"
+      ],
+      "ipa": "/ɪˈroʊ.ʒən/",
+      "example_en": "Tree roots help prevent soil erosion.",
+      "example_ja": "木の根は土壌浸食を防ぐのに役立ちます。"
+    },
+    {
+      "id": "ep1:drought:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "干ばつ",
+      "en": "drought",
+      "accepts": [
+        "drought"
+      ],
+      "ipa": "/draʊt/",
+      "example_en": "A prolonged drought damaged the crops.",
+      "example_ja": "長引く干ばつが作物を傷めました。"
+    },
+    {
+      "id": "ep1:emission:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "排出・放出",
+      "en": "emission",
+      "accepts": [
+        "emission"
+      ],
+      "ipa": "/ɪˈmɪʃ.ən/",
+      "example_en": "The city aims to cut carbon emissions in half.",
+      "example_ja": "市は二酸化炭素排出量の半減を目指しています。"
+    },
+    {
+      "id": "ep1:catalyst:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "触媒・きっかけ",
+      "en": "catalyst",
+      "accepts": [
+        "catalyst"
+      ],
+      "ipa": "/ˈkæt.əl.ɪst/",
+      "example_en": "The invention served as a catalyst for change.",
+      "example_ja": "その発明は変革のきっかけとなりました。"
+    },
+    {
+      "id": "ep1:metabolism:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "新陳代謝",
+      "en": "metabolism",
+      "accepts": [
+        "metabolism"
+      ],
+      "ipa": "/məˈtæb.ə.lɪ.zəm/",
+      "example_en": "Regular exercise boosts your metabolism.",
+      "example_ja": "定期的な運動は新陳代謝を高めます。"
+    },
+    {
+      "id": "ep1:immunity:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "免疫・免除",
+      "en": "immunity",
+      "accepts": [
+        "immunity"
+      ],
+      "ipa": "/ɪˈmjuː.nə.ti/",
+      "example_en": "Vaccines help build lasting immunity.",
+      "example_ja": "ワクチンは持続的な免疫の形成を助けます。"
+    },
+    {
+      "id": "ep1:epidemic:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "流行病・急拡大",
+      "en": "epidemic",
+      "accepts": [
+        "epidemic"
+      ],
+      "ipa": "/ˌep.əˈdem.ɪk/",
+      "example_en": "Quick action halted the flu epidemic.",
+      "example_ja": "迅速な対応がインフルエンザの流行を止めました。"
+    },
+    {
+      "id": "ep1:cognition:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "認知・認識作用",
+      "en": "cognition",
+      "accepts": [
+        "cognition"
+      ],
+      "ipa": "/kɑːɡˈnɪʃ.ən/",
+      "example_en": "Sleep plays a vital role in human cognition.",
+      "example_ja": "睡眠は人間の認知機能に重要な役割を果たします。"
+    },
+    {
+      "id": "ep1:perception:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "知覚・認識",
+      "en": "perception",
+      "accepts": [
+        "perception"
+      ],
+      "ipa": "/pərˈsep.ʃən/",
+      "example_en": "Lighting alters our perception of color.",
+      "example_ja": "照明は私たちの色の知覚を変えます。"
+    },
+    {
+      "id": "ep1:intuition:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "直感",
+      "en": "intuition",
+      "accepts": [
+        "intuition"
+      ],
+      "ipa": "/ˌɪn.tuˈɪʃ.ən/",
+      "example_en": "Experience sharpens a craftsperson's intuition.",
+      "example_ja": "経験は職人の直感を研ぎ澄ませます。"
+    },
+    {
+      "id": "ep1:prejudice:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "偏見",
+      "en": "prejudice",
+      "accepts": [
+        "prejudice"
+      ],
+      "ipa": "/ˈpredʒ.ə.dɪs/",
+      "example_en": "Education helps overcome social prejudice.",
+      "example_ja": "教育は社会的な偏見を乗り越える助けになります。"
+    },
+    {
+      "id": "ep1:ambition:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "野心・大志",
+      "en": "ambition",
+      "accepts": [
+        "ambition"
+      ],
+      "ipa": "/æmˈbɪʃ.ən/",
+      "example_en": "Her ambition is to design zero-energy homes.",
+      "example_ja": "彼女の志はゼロエネルギー住宅を設計することです。"
+    },
+    {
+      "id": "ep1:nostalgia:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "郷愁・懐かしさ",
+      "en": "nostalgia",
+      "accepts": [
+        "nostalgia"
+      ],
+      "ipa": "/nɑːˈstæl.dʒə/",
+      "example_en": "The typewriter sound filled him with nostalgia.",
+      "example_ja": "タイプライターの音は彼を懐かしさで満たしました。"
+    },
+    {
+      "id": "ep1:heritage:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "遺産（文化・自然）",
+      "en": "heritage",
+      "accepts": [
+        "heritage"
+      ],
+      "ipa": "/ˈher.ə.tɪdʒ/",
+      "example_en": "The old village is a treasured cultural heritage.",
+      "example_ja": "その古い村は大切な文化遺産です。"
+    },
+    {
+      "id": "ep1:artifact:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "人工遺物・工芸品",
+      "en": "artifact",
+      "accepts": [
+        "artifact",
+        "artefact"
+      ],
+      "ipa": "/ˈɑːr.tə.fækt/",
+      "example_en": "The museum displays bronze artifacts.",
+      "example_ja": "博物館は青銅の遺物を展示しています。"
+    },
+    {
+      "id": "ep1:manuscript:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "原稿・写本",
+      "en": "manuscript",
+      "accepts": [
+        "manuscript"
+      ],
+      "ipa": "/ˈmæn.jə.skrɪpt/",
+      "example_en": "She finished typing the final manuscript.",
+      "example_ja": "彼女は最終原稿を打ち終えました。"
+    },
+    {
+      "id": "ep1:threshold:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "しきい値・入り口",
+      "en": "threshold",
+      "accepts": [
+        "threshold"
+      ],
+      "ipa": "/ˈθreʃ.hoʊld/",
+      "example_en": "Noise levels exceeded the safe threshold.",
+      "example_ja": "騒音レベルが安全なしきい値を超えました。"
+    },
+    {
+      "id": "ep1:trajectory:noun",
+      "grade": "pre1",
+      "pos": "noun",
+      "part": 2,
+      "ja": "軌道・推移",
+      "en": "trajectory",
+      "accepts": [
+        "trajectory"
+      ],
+      "ipa": "/trəˈdʒek.tər.i/",
+      "example_en": "Scientists calculated the comet's trajectory.",
+      "example_ja": "科学者は彗星の軌道を計算しました。"
+    },
+    {
+      "id": "ep1:advocate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "提唱する・擁護する",
+      "en": "advocate",
+      "accepts": [
+        "advocate"
+      ],
+      "ipa": "/ˈæd.və.keɪt/",
+      "example_en": "Many educators advocate hands-on learning.",
+      "example_ja": "多くの教育者が体験型学習を提唱しています。"
+    },
+    {
+      "id": "ep1:alleviate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "和らげる・軽減する",
+      "en": "alleviate",
+      "accepts": [
+        "alleviate"
+      ],
+      "ipa": "/əˈliː.vi.eɪt/",
+      "example_en": "Trees help alleviate urban heat.",
+      "example_ja": "木々は都市の暑さを和らげるのに役立ちます。"
+    },
+    {
+      "id": "ep1:mitigate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "緩和する・軽くする",
+      "en": "mitigate",
+      "accepts": [
+        "mitigate"
+      ],
+      "ipa": "/ˈmɪt.ə.ɡeɪt/",
+      "example_en": "Flood walls mitigate storm damage.",
+      "example_ja": "防潮堤は嵐による被害を緩和します。"
+    },
+    {
+      "id": "ep1:exacerbate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "悪化させる",
+      "en": "exacerbate",
+      "accepts": [
+        "exacerbate"
+      ],
+      "ipa": "/ɪɡˈzæs.ər.beɪt/",
+      "example_en": "Lack of sleep can exacerbate stress.",
+      "example_ja": "睡眠不足はストレスを悪化させることがあります。"
+    },
+    {
+      "id": "ep1:fluctuate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "変動する・上下する",
+      "en": "fluctuate",
+      "accepts": [
+        "fluctuate"
+      ],
+      "ipa": "/ˈflʌk.tʃu.eɪt/",
+      "example_en": "Fuel prices fluctuate throughout the year.",
+      "example_ja": "燃料価格は年間を通じて変動します。"
+    },
+    {
+      "id": "ep1:accumulate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "蓄積する・積み重なる",
+      "en": "accumulate",
+      "accepts": [
+        "accumulate"
+      ],
+      "ipa": "/əˈkjuː.mjə.leɪt/",
+      "example_en": "Small daily habits accumulate over time.",
+      "example_ja": "小さな毎日の習慣は時間とともに積み重なります。"
+    },
+    {
+      "id": "ep1:allocate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "割り当てる・配分する",
+      "en": "allocate",
+      "accepts": [
+        "allocate"
+      ],
+      "ipa": "/ˈæl.ə.keɪt/",
+      "example_en": "The school allocated funds for new books.",
+      "example_ja": "学校は新しい本のために予算を割り当てました。"
+    },
+    {
+      "id": "ep1:implement:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "実行する・導入する",
+      "en": "implement",
+      "accepts": [
+        "implement"
+      ],
+      "ipa": "/ˈɪm.plə.ment/",
+      "example_en": "The team implemented the new schedule smoothly.",
+      "example_ja": "チームは新しい日程を円滑に導入しました。"
+    },
+    {
+      "id": "ep1:facilitate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "促進する・容易にする",
+      "en": "facilitate",
+      "accepts": [
+        "facilitate"
+      ],
+      "ipa": "/fəˈsɪl.ə.teɪt/",
+      "example_en": "Clear visuals facilitate deep understanding.",
+      "example_ja": "明確な視覚表現は深い理解を助けます。"
+    },
+    {
+      "id": "ep1:foster:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "育む・促進する",
+      "en": "foster",
+      "accepts": [
+        "foster"
+      ],
+      "ipa": "/ˈfɑː.stər/",
+      "example_en": "Group projects foster teamwork.",
+      "example_ja": "グループ課題はチームワークを育みます。"
+    },
+    {
+      "id": "ep1:cultivate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "耕す・養う",
+      "en": "cultivate",
+      "accepts": [
+        "cultivate"
+      ],
+      "ipa": "/ˈkʌl.tə.veɪt/",
+      "example_en": "Reading helps cultivate critical thinking.",
+      "example_ja": "読書は批判的思考力を養う助けになります。"
+    },
+    {
+      "id": "ep1:scrutinize:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "精査する・じろじろ調べる",
+      "en": "scrutinize",
+      "accepts": [
+        "scrutinize",
+        "scrutinise"
+      ],
+      "ipa": "/ˈskruː.tə.naɪz/",
+      "example_en": "Auditors scrutinized every financial record.",
+      "example_ja": "監査人はすべての財務記録を精査しました。"
+    },
+    {
+      "id": "ep1:corroborate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "裏づける・確証する",
+      "en": "corroborate",
+      "accepts": [
+        "corroborate"
+      ],
+      "ipa": "/kəˈrɑː.bə.reɪt/",
+      "example_en": "New fossils corroborated the earlier theory.",
+      "example_ja": "新しい化石が従来の学説を裏づけました。"
+    },
+    {
+      "id": "ep1:contradict:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "矛盾する・反論する",
+      "en": "contradict",
+      "accepts": [
+        "contradict"
+      ],
+      "ipa": "/ˌkɑːn.trəˈdɪkt/",
+      "example_en": "The witness's statement contradicted the facts.",
+      "example_ja": "証人の証言は事実と矛盾していました。"
+    },
+    {
+      "id": "ep1:undermine:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "弱体化させる・損なう",
+      "en": "undermine",
+      "accepts": [
+        "undermine"
+      ],
+      "ipa": "/ˌʌn.dərˈmaɪn/",
+      "example_en": "False rumors can undermine public trust.",
+      "example_ja": "誤った噂は社会の信頼を損ないます。"
+    },
+    {
+      "id": "ep1:deteriorate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "悪化する・劣化する",
+      "en": "deteriorate",
+      "accepts": [
+        "deteriorate"
+      ],
+      "ipa": "/dɪˈtɪr.i.ə.reɪt/",
+      "example_en": "Weather conditions deteriorated rapidly.",
+      "example_ja": "気象状況が急速に悪化しました。"
+    },
+    {
+      "id": "ep1:proliferate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "急増する・拡散する",
+      "en": "proliferate",
+      "accepts": [
+        "proliferate"
+      ],
+      "ipa": "/prəˈlɪf.ə.reɪt/",
+      "example_en": "Coffee shops proliferated near the station.",
+      "example_ja": "駅の近くにコーヒー店が急増しました。"
+    },
+    {
+      "id": "ep1:diminish:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "減少する・弱まる",
+      "en": "diminish",
+      "accepts": [
+        "diminish"
+      ],
+      "ipa": "/dɪˈmɪn.ɪʃ/",
+      "example_en": "Her nervousness diminished after the first minute.",
+      "example_ja": "最初の1分が過ぎると彼女の緊張は和らぎました。"
+    },
+    {
+      "id": "ep1:reconcile:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "和解させる・調和させる",
+      "en": "reconcile",
+      "accepts": [
+        "reconcile"
+      ],
+      "ipa": "/ˈrek.ən.saɪl/",
+      "example_en": "It is hard to reconcile speed with perfection.",
+      "example_ja": "速さと完璧さを両立させるのは難しいです。"
+    },
+    {
+      "id": "ep1:articulate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 3,
+      "ja": "はっきり言葉で表す",
+      "en": "articulate",
+      "accepts": [
+        "articulate"
+      ],
+      "ipa": "/ɑːrˈtɪk.jə.leɪt/",
+      "example_en": "She articulated her vision with clarity.",
+      "example_ja": "彼女は自分の構想を明確に言葉で表しました。"
+    },
+    {
+      "id": "ep1:speculate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "推測する・投機する",
+      "en": "speculate",
+      "accepts": [
+        "speculate"
+      ],
+      "ipa": "/ˈspek.jə.leɪt/",
+      "example_en": "Analysts speculated about the next release.",
+      "example_ja": "アナリストは次の発表について推測しました。"
+    },
+    {
+      "id": "ep1:deduce:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "推論する・演繹する",
+      "en": "deduce",
+      "accepts": [
+        "deduce"
+      ],
+      "ipa": "/dɪˈduːs/",
+      "example_en": "From the clues, we deduced the answer.",
+      "example_ja": "手がかりから私たちは答えを推論しました。"
+    },
+    {
+      "id": "ep1:infer:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "推測する・読み取る",
+      "en": "infer",
+      "accepts": [
+        "infer"
+      ],
+      "ipa": "/ɪnˈfɜːr/",
+      "example_en": "You can infer the meaning from the context.",
+      "example_ja": "文脈から意味を推測することができます。"
+    },
+    {
+      "id": "ep1:elicit:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "引き出す（反応・回答を）",
+      "en": "elicit",
+      "accepts": [
+        "elicit"
+      ],
+      "ipa": "/iˈlɪs.ɪt/",
+      "example_en": "Her question elicited thoughtful replies.",
+      "example_ja": "彼女の質問は思慮深い回答を引き出しました。"
+    },
+    {
+      "id": "ep1:evoke:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "呼び起こす（記憶・感情を）",
+      "en": "evoke",
+      "accepts": [
+        "evoke"
+      ],
+      "ipa": "/ɪˈvoʊk/",
+      "example_en": "The smell of old paper evoked memories.",
+      "example_ja": "古い紙の匂いが記憶を呼び起こしました。"
+    },
+    {
+      "id": "ep1:disseminate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "広める・普及させる",
+      "en": "disseminate",
+      "accepts": [
+        "disseminate"
+      ],
+      "ipa": "/dɪˈsem.ə.neɪt/",
+      "example_en": "Journals disseminate new research findings.",
+      "example_ja": "学術誌は新しい研究成果を広めます。"
+    },
+    {
+      "id": "ep1:consolidate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "統合する・強固にする",
+      "en": "consolidate",
+      "accepts": [
+        "consolidate"
+      ],
+      "ipa": "/kənˈsɑː.lə.deɪt/",
+      "example_en": "Reviewing helps consolidate new vocabulary.",
+      "example_ja": "復習は新しい語彙の定着を強固にします。"
+    },
+    {
+      "id": "ep1:integrate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "統合する・組み込む",
+      "en": "integrate",
+      "accepts": [
+        "integrate"
+      ],
+      "ipa": "/ˈɪn.tə.ɡreɪt/",
+      "example_en": "The app integrates 3D visuals with drills.",
+      "example_ja": "このアプリは3D映像と反復練習を統合しています。"
+    },
+    {
+      "id": "ep1:differentiate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "区別する・差別化する",
+      "en": "differentiate",
+      "accepts": [
+        "differentiate"
+      ],
+      "ipa": "/ˌdɪf.əˈren.ʃi.eɪt/",
+      "example_en": "Learn to differentiate similar English verbs.",
+      "example_ja": "似た英語の動詞を見分けられるようになりましょう。"
+    },
+    {
+      "id": "ep1:substitute:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "代用する・差し替える",
+      "en": "substitute",
+      "accepts": [
+        "substitute"
+      ],
+      "ipa": "/ˈsʌb.stə.tuːt/",
+      "example_en": "You can substitute honey for sugar.",
+      "example_ja": "砂糖の代わりに蜂蜜を使えます。"
+    },
+    {
+      "id": "ep1:compensate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "補う・補償する",
+      "en": "compensate",
+      "accepts": [
+        "compensate"
+      ],
+      "ipa": "/ˈkɑːm.pən.seɪt/",
+      "example_en": "Steady effort can compensate for lack of talent.",
+      "example_ja": "地道な努力は才能不足を補えます。"
+    },
+    {
+      "id": "ep1:flatter:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "お世辞を言う・引き立てる",
+      "en": "flatter",
+      "accepts": [
+        "flatter"
+      ],
+      "ipa": "/ˈflæt.ər/",
+      "example_en": "He was flattered by the warm praise.",
+      "example_ja": "彼は温かい称賛に気を良くしました。"
+    },
+    {
+      "id": "ep1:detain:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "引き留める・拘束する",
+      "en": "detain",
+      "accepts": [
+        "detain"
+      ],
+      "ipa": "/dɪˈteɪn/",
+      "example_en": "Bad weather detained the flight for hours.",
+      "example_ja": "悪天候でフライトが何時間も足止めされました。"
+    },
+    {
+      "id": "ep1:evacuate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "避難する・避難させる",
+      "en": "evacuate",
+      "accepts": [
+        "evacuate"
+      ],
+      "ipa": "/ɪˈvæk.ju.eɪt/",
+      "example_en": "Residents evacuated safely before the typhoon.",
+      "example_ja": "住民は台風の前に安全に避難しました。"
+    },
+    {
+      "id": "ep1:eradicate:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "根絶する",
+      "en": "eradicate",
+      "accepts": [
+        "eradicate"
+      ],
+      "ipa": "/ɪˈræd.ə.keɪt/",
+      "example_en": "Global campaigns aim to eradicate the disease.",
+      "example_ja": "世界的な活動がその病気の根絶を目指しています。"
+    },
+    {
+      "id": "ep1:replenish:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "補充する",
+      "en": "replenish",
+      "accepts": [
+        "replenish"
+      ],
+      "ipa": "/rɪˈplen.ɪʃ/",
+      "example_en": "Spring rains replenish the mountain reservoirs.",
+      "example_ja": "春の雨が山の貯水池を潤します。"
+    },
+    {
+      "id": "ep1:revitalize:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "活性化する・再生する",
+      "en": "revitalize",
+      "accepts": [
+        "revitalize",
+        "revitalise"
+      ],
+      "ipa": "/ˌriːˈvaɪ.tə.laɪz/",
+      "example_en": "Art festivals helped revitalize the old town.",
+      "example_ja": "芸術祭が古い町の活性化を助けました。"
+    },
+    {
+      "id": "ep1:persevere:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "粘り強くやり抜く",
+      "en": "persevere",
+      "accepts": [
+        "persevere"
+      ],
+      "ipa": "/ˌpɜːr.səˈvɪr/",
+      "example_en": "She persevered despite many setbacks.",
+      "example_ja": "彼女は多くの挫折にもかかわらずやり抜きました。"
+    },
+    {
+      "id": "ep1:transcend:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "超越する",
+      "en": "transcend",
+      "accepts": [
+        "transcend"
+      ],
+      "ipa": "/trænˈsend/",
+      "example_en": "Great music transcends national borders.",
+      "example_ja": "素晴らしい音楽は国境を越えます。"
+    },
+    {
+      "id": "ep1:encompass:verb",
+      "grade": "pre1",
+      "pos": "verb",
+      "part": 4,
+      "ja": "包含する・網羅する",
+      "en": "encompass",
+      "accepts": [
+        "encompass"
+      ],
+      "ipa": "/ɪnˈkʌm.pəs/",
+      "example_en": "The course encompasses grammar and speaking.",
+      "example_ja": "その講座は文法とスピーキングを網羅しています。"
+    },
+    {
+      "id": "ep1:ambiguous:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "あいまいな・多義的な",
+      "en": "ambiguous",
+      "accepts": [
+        "ambiguous"
+      ],
+      "ipa": "/æmˈbɪɡ.ju.əs/",
+      "example_en": "Avoid ambiguous wording in quiz prompts.",
+      "example_ja": "クイズの問題文ではあいまいな表現を避けよう。"
+    },
+    {
+      "id": "ep1:coherent:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "首尾一貫した・分かりやすい",
+      "en": "coherent",
+      "accepts": [
+        "coherent"
+      ],
+      "ipa": "/koʊˈhɪr.ənt/",
+      "example_en": "She wrote a clear and coherent essay.",
+      "example_ja": "彼女は明快で首尾一貫した小論文を書きました。"
+    },
+    {
+      "id": "ep1:comprehensive:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "包括的な・網羅的な",
+      "en": "comprehensive",
+      "accepts": [
+        "comprehensive"
+      ],
+      "ipa": "/ˌkɑːm.prəˈhen.sɪv/",
+      "example_en": "This guide offers a comprehensive overview.",
+      "example_ja": "このガイドは包括的な概要を提供します。"
+    },
+    {
+      "id": "ep1:conspicuous:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "目立つ・人目を引く",
+      "en": "conspicuous",
+      "accepts": [
+        "conspicuous"
+      ],
+      "ipa": "/kənˈspɪk.ju.əs/",
+      "example_en": "A bright green lamp was conspicuous on the desk.",
+      "example_ja": "明るい緑のランプが机の上で目を引きました。"
+    },
+    {
+      "id": "ep1:credible:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "信頼できる・信用に足る",
+      "en": "credible",
+      "accepts": [
+        "credible"
+      ],
+      "ipa": "/ˈkred.ə.bəl/",
+      "example_en": "Always rely on credible scientific sources.",
+      "example_ja": "常に信頼できる科学的情報源に依拠しなさい。"
+    },
+    {
+      "id": "ep1:elaborate:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "精巧な・入念な",
+      "en": "elaborate",
+      "accepts": [
+        "elaborate"
+      ],
+      "ipa": "/ɪˈlæb.ər.ət/",
+      "example_en": "The clock had an elaborate brass mechanism.",
+      "example_ja": "その時計には精巧な真鍮の機構がありました。"
+    },
+    {
+      "id": "ep1:empirical:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "実証的な・経験に基づく",
+      "en": "empirical",
+      "accepts": [
+        "empirical"
+      ],
+      "ipa": "/ɪmˈpɪr.ɪ.kəl/",
+      "example_en": "The claim is backed by empirical evidence.",
+      "example_ja": "その主張は実証的な証拠に裏づけられています。"
+    },
+    {
+      "id": "ep1:ephemeral:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "はかない・つかの間の",
+      "en": "ephemeral",
+      "accepts": [
+        "ephemeral"
+      ],
+      "ipa": "/ɪˈfem.ər.əl/",
+      "example_en": "Cherry blossoms are famous for their ephemeral beauty.",
+      "example_ja": "桜はそのはかない美しさで有名です。"
+    },
+    {
+      "id": "ep1:feasible:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "実行可能な",
+      "en": "feasible",
+      "accepts": [
+        "feasible"
+      ],
+      "ipa": "/ˈfiː.zə.bəl/",
+      "example_en": "We chose the most feasible engineering plan.",
+      "example_ja": "最も実行可能な設計案を選びました。"
+    },
+    {
+      "id": "ep1:fragile:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "壊れやすい・繊細な",
+      "en": "fragile",
+      "accepts": [
+        "fragile"
+      ],
+      "ipa": "/ˈfrædʒ.əl/",
+      "example_en": "Handle the antique glass shade carefully; it is fragile.",
+      "example_ja": "アンティークのガラスシェードは壊れやすいので丁寧に扱って。"
+    },
+    {
+      "id": "ep1:imminent:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "差し迫った",
+      "en": "imminent",
+      "accepts": [
+        "imminent"
+      ],
+      "ipa": "/ˈɪm.ə.nənt/",
+      "example_en": "Dark clouds signaled an imminent storm.",
+      "example_ja": "暗い雲が嵐の切迫を告げていました。"
+    },
+    {
+      "id": "ep1:indispensable:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "欠くことのできない",
+      "en": "indispensable",
+      "accepts": [
+        "indispensable"
+      ],
+      "ipa": "/ˌɪn.dɪˈspen.sə.bəl/",
+      "example_en": "A good dictionary is indispensable for learners.",
+      "example_ja": "良い辞書は学習者にとって不可欠です。"
+    },
+    {
+      "id": "ep1:inherent:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "固有の・本来備わった",
+      "en": "inherent",
+      "accepts": [
+        "inherent"
+      ],
+      "ipa": "/ɪnˈhɪr.ənt/",
+      "example_en": "Every new venture carries inherent risks.",
+      "example_ja": "どんな新しい挑戦にも固有のリスクが伴います。"
+    },
+    {
+      "id": "ep1:intricate:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "入り組んだ・精緻な",
+      "en": "intricate",
+      "accepts": [
+        "intricate"
+      ],
+      "ipa": "/ˈɪn.trə.kət/",
+      "example_en": "Typewriters contain dozens of intricate levers.",
+      "example_ja": "タイプライターには数十もの精緻なレバーが入っています。"
+    },
+    {
+      "id": "ep1:lucrative:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "利益の上がる・儲かる",
+      "en": "lucrative",
+      "accepts": [
+        "lucrative"
+      ],
+      "ipa": "/ˈluː.krə.tɪv/",
+      "example_en": "Tourism became a lucrative local industry.",
+      "example_ja": "観光は収益性の高い地元産業になりました。"
+    },
+    {
+      "id": "ep1:meticulous:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "細心の・きちょうめんな",
+      "en": "meticulous",
+      "accepts": [
+        "meticulous"
+      ],
+      "ipa": "/məˈtɪk.jə.ləs/",
+      "example_en": "The restoration required meticulous craftsmanship.",
+      "example_ja": "修復には細心の職人技が必要でした。"
+    },
+    {
+      "id": "ep1:obsolete:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "時代遅れの・廃れた",
+      "en": "obsolete",
+      "accepts": [
+        "obsolete"
+      ],
+      "ipa": "/ˌɑːb.səˈliːt/",
+      "example_en": "Floppy disks have become completely obsolete.",
+      "example_ja": "フロッピーディスクは完全に時代遅れになりました。"
+    },
+    {
+      "id": "ep1:plausible:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "もっともらしい・妥当な",
+      "en": "plausible",
+      "accepts": [
+        "plausible"
+      ],
+      "ipa": "/ˈplɔː.zə.bəl/",
+      "example_en": "She offered a plausible explanation.",
+      "example_ja": "彼女はもっともらしい説明をしました。"
+    },
+    {
+      "id": "ep1:pragmatic:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "実用的な・現実的な",
+      "en": "pragmatic",
+      "accepts": [
+        "pragmatic"
+      ],
+      "ipa": "/præɡˈmæt.ɪk/",
+      "example_en": "They took a pragmatic approach to the budget.",
+      "example_ja": "彼らは予算に対して現実的なアプローチを取りました。"
+    },
+    {
+      "id": "ep1:ubiquitous:adj",
+      "grade": "pre1",
+      "pos": "adj",
+      "part": 5,
+      "ja": "どこにでもある・遍在する",
+      "en": "ubiquitous",
+      "accepts": [
+        "ubiquitous"
+      ],
+      "ipa": "/juːˈbɪk.wə.təs/",
+      "example_en": "Smartphones have become ubiquitous worldwide.",
+      "example_ja": "スマートフォンは世界中でどこにでもある存在になりました。"
+    },
+    {
+      "id": "ep1:inadvertently:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "うっかり・不注意に",
+      "en": "inadvertently",
+      "accepts": [
+        "inadvertently"
+      ],
+      "ipa": "/ˌɪn.ədˈvɜːr.tənt.li/",
+      "example_en": "He inadvertently pressed the wrong key.",
+      "example_ja": "彼はうっかり違うキーを押してしまいました。"
+    },
+    {
+      "id": "ep1:inevitably:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "必然的に・避けられず",
+      "en": "inevitably",
+      "accepts": [
+        "inevitably"
+      ],
+      "ipa": "/ɪnˈev.ə.tə.bli/",
+      "example_en": "Rapid growth inevitably brings new challenges.",
+      "example_ja": "急速な成長は必然的に新たな課題をもたらします。"
+    },
+    {
+      "id": "ep1:simultaneously:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "同時に",
+      "en": "simultaneously",
+      "accepts": [
+        "simultaneously"
+      ],
+      "ipa": "/ˌsaɪ.məlˈteɪ.ni.əs.li/",
+      "example_en": "Two bells rang almost simultaneously.",
+      "example_ja": "2つのベルがほぼ同時に鳴りました。"
+    },
+    {
+      "id": "ep1:spontaneously:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "自発的に・自然に",
+      "en": "spontaneously",
+      "accepts": [
+        "spontaneously"
+      ],
+      "ipa": "/spɑːnˈteɪ.ni.əs.li/",
+      "example_en": "The audience applauded spontaneously.",
+      "example_ja": "観客は自然と拍手を送りました。"
+    },
+    {
+      "id": "ep1:substantially:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "大幅に・実質的に",
+      "en": "substantially",
+      "accepts": [
+        "substantially"
+      ],
+      "ipa": "/səbˈstæn.ʃəl.i/",
+      "example_en": "Battery life has improved substantially.",
+      "example_ja": "バッテリー寿命は大幅に向上しました。"
+    },
+    {
+      "id": "ep1:predominantly:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "主に・圧倒的に",
+      "en": "predominantly",
+      "accepts": [
+        "predominantly"
+      ],
+      "ipa": "/prɪˈdɑː.mə.nənt.li/",
+      "example_en": "The region is predominantly agricultural.",
+      "example_ja": "その地域は主に農業地帯です。"
+    },
+    {
+      "id": "ep1:presumably:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "おそらく・推定では",
+      "en": "presumably",
+      "accepts": [
+        "presumably"
+      ],
+      "ipa": "/prɪˈzuː.mə.bli/",
+      "example_en": "Presumably, the train was delayed by snow.",
+      "example_ja": "おそらく電車は雪で遅れたのでしょう。"
+    },
+    {
+      "id": "ep1:tentatively:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "暫定的に・試しに",
+      "en": "tentatively",
+      "accepts": [
+        "tentatively"
+      ],
+      "ipa": "/ˈten.tə.tɪv.li/",
+      "example_en": "The meeting is tentatively set for Tuesday.",
+      "example_ja": "会議は暫定的に火曜日に設定されています。"
+    },
+    {
+      "id": "ep1:unanimously:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "満場一致で",
+      "en": "unanimously",
+      "accepts": [
+        "unanimously"
+      ],
+      "ipa": "/juːˈnæn.ə.məs.li/",
+      "example_en": "The committee unanimously approved the plan.",
+      "example_ja": "委員会は満場一致で計画を承認しました。"
+    },
+    {
+      "id": "ep1:rigorously:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "厳密に・徹底的に",
+      "en": "rigorously",
+      "accepts": [
+        "rigorously"
+      ],
+      "ipa": "/ˈrɪɡ.ər.əs.li/",
+      "example_en": "Every bridge is rigorously inspected.",
+      "example_ja": "すべての橋が厳密に点検されます。"
+    },
+    {
+      "id": "ep1:explicitly:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "明示的に・はっきりと",
+      "en": "explicitly",
+      "accepts": [
+        "explicitly"
+      ],
+      "ipa": "/ɪkˈsplɪs.ɪt.li/",
+      "example_en": "The rule was explicitly stated on page one.",
+      "example_ja": "その規則は1ページ目に明記されていました。"
+    },
+    {
+      "id": "ep1:implicitly:adv",
+      "grade": "pre1",
+      "pos": "adv",
+      "part": 6,
+      "ja": "暗黙のうちに",
+      "en": "implicitly",
+      "accepts": [
+        "implicitly"
+      ],
+      "ipa": "/ɪmˈplɪs.ɪt.li/",
+      "example_en": "Her silence implicitly signaled agreement.",
+      "example_ja": "彼女の沈黙は暗黙の同意を示していました。"
+    },
+    {
+      "id": "ep1:notwithstanding:other",
+      "grade": "pre1",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜にもかかわらず（硬い語）",
+      "en": "notwithstanding",
+      "accepts": [
+        "notwithstanding"
+      ],
+      "ipa": "/ˌnɑːt.wɪθˈstæn.dɪŋ/",
+      "example_en": "Notwithstanding the delay, the launch succeeded.",
+      "example_ja": "遅延にもかかわらず打ち上げは成功しました。"
+    },
+    {
+      "id": "ep1:albeit:other",
+      "grade": "pre1",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜ではあるけれども",
+      "en": "albeit",
+      "accepts": [
+        "albeit"
+      ],
+      "ipa": "/ɔːlˈbiː.ɪt/",
+      "example_en": "He finished the race, albeit slowly.",
+      "example_ja": "ゆっくりではあったが彼は完走しました。"
+    },
+    {
+      "id": "ep1:hence:other",
+      "grade": "pre1",
+      "pos": "other",
+      "part": 6,
+      "ja": "それゆえに・したがって",
+      "en": "hence",
+      "accepts": [
+        "hence"
+      ],
+      "ipa": "/hens/",
+      "example_en": "The road was icy; hence, we walked slowly.",
+      "example_ja": "道が凍っていたのでゆっくり歩きました。"
+    },
+    {
+      "id": "ep1:thereby:other",
+      "grade": "pre1",
+      "pos": "other",
+      "part": 6,
+      "ja": "それによって",
+      "en": "thereby",
+      "accepts": [
+        "thereby"
+      ],
+      "ipa": "/ˌðerˈbaɪ/",
+      "example_en": "She saved energy, thereby lowering the bill.",
+      "example_ja": "彼女は節電し、それによって光熱費を下げました。"
+    },
+    {
+      "id": "ep1:conversely:other",
+      "grade": "pre1",
+      "pos": "other",
+      "part": 6,
+      "ja": "反対に・逆に",
+      "en": "conversely",
+      "accepts": [
+        "conversely"
+      ],
+      "ipa": "/kənˈvɜːrs.li/",
+      "example_en": "Warm air rises; conversely, cold air sinks.",
+      "example_ja": "暖かい空気は上昇し、逆に冷たい空気は沈みます。"
+    },
+    {
+      "id": "ep1:likewise:other",
+      "grade": "pre1",
+      "pos": "other",
+      "part": 6,
+      "ja": "同様に",
+      "en": "likewise",
+      "accepts": [
+        "likewise"
+      ],
+      "ipa": "/ˈlaɪk.waɪz/",
+      "example_en": "Read daily, and likewise practice speaking.",
+      "example_ja": "毎日読み、同様に話す練習もしなさい。"
+    },
+    {
+      "id": "ep1:amid:other",
+      "grade": "pre1",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜の真っただ中で",
+      "en": "amid",
+      "accepts": [
+        "amid",
+        "amidst"
+      ],
+      "ipa": "/əˈmɪd/",
+      "example_en": "She stayed calm amid the busy crowd.",
+      "example_ja": "彼女は混雑した人混みの中で冷静さを保ちました。"
+    },
+    {
+      "id": "ep1:whereby:other",
+      "grade": "pre1",
+      "pos": "other",
+      "part": 6,
+      "ja": "それによって〜する（関係副詞）",
+      "en": "whereby",
+      "accepts": [
+        "whereby"
+      ],
+      "ipa": "/werˈbaɪ/",
+      "example_en": "They created a system whereby students track weak words.",
+      "example_ja": "生徒が苦手単語を記録できる仕組みを作りました。"
+    }
+  ]
+}

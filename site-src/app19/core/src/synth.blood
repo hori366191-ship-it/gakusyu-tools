@@ -1,0 +1,263 @@
+namespace app19.synth
+
+// 48kHz ステレオ PCM プロシージャル音響合成エンジン（レトロタイプライター＆印刷機専用）
+pub const SAMPLE_RATE: f32 = 48000.0
+pub const SOUND_COUNT: u32 = 8
+
+pub const SND_KEY_STRIKE: u32 = 0   // 金属タイプバー打鍵「カシャッ！タン！」
+pub const SND_SPACE: u32 = 1        // スペースバーの低い「ボコッ」
+pub const SND_BACKSPACE: u32 = 2    // BACKSPACE のラチェット戻り音
+pub const SND_RETURN_BELL: u32 = 3  // キャリッジリターン「ジジジッ＋チーン♪」
+pub const SND_BEEP_ERR: u32 = 4     // 不正解レトロビープ音
+pub const SND_PRINTER_FEED: u32 = 5 // 右側印刷機インパクト＋クランク紙送り
+pub const SND_CORRECT: u32 = 6      // 正解の澄んだタイプライターベル
+pub const SND_REVERB_IR: u32 = 7    // 書斎の木製デスク・ショートルームリバーブIR
+
+priv fn safe_sample(v: f32) -> f32 {
+    std.f32.clamp(app19.math.finite_or(v, 0.0), -0.95, 0.95)
+}
+
+priv fn soft_clip(x: f32) -> f32 {
+    let c: f32 = std.f32.clamp(x, -4.0, 4.0)
+    c / (1.0 + std.f32.abs(c) * 0.65)
+}
+
+priv fn rng_bipolar(mut rng: app19.math.Rng) -> f32 {
+    app19.math.rng_f32(mut rng) * 2.0 - 1.0
+}
+
+priv fn push_stereo(mut buf: Vec<f32>, l: f32, r: f32) {
+    buf.push(safe_sample(l))
+    buf.push(safe_sample(r))
+}
+
+// 0: 機械式タイプライターの3段階打鍵音（①キー＆金属リンク始動 → ②11ms後に鋼鉄バーが紙とプラテンへ「カツン！」衝突 → ③52ms後にフェルト枕へ戻る極小着地音！）
+priv fn gen_key_strike() -> Vec<f32> {
+    let frames: u32 = 6720 // 0.14s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app19.math.rng_new(2101)
+    let lp: f32 = 0.0
+    let lp2: f32 = 0.0
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        lp = lp + (n - lp) * 0.28
+        lp2 = lp2 + (n - lp2) * 0.10
+        let hp: f32 = n - lp
+        // ① 初動の金属リンクカチッ音
+        let link_env: f32 = std.f32.exp(-t * 250.0)
+        let link: f32 = (std.f32.sin(tau * 2720.0 * t) * 0.34 + hp * 0.66) * link_env * 0.42
+        // ② 11ms後のプラテン打撃「カツンッ！」（硬質ゴム胴鳴り＋紙スナップ＋鋼鉄活字高域）
+        let ti: f32 = std.f32.max(0.0, t - 0.011)
+        let gate: f32 = if t >= 0.011 { 1.0 } else { 0.0 }
+        let imp_env: f32 = std.f32.exp(-ti * 88.0) * gate
+        let paper_env: f32 = std.f32.exp(-ti * 320.0) * gate
+        let body_f: f32 = 295.0 - 115.0 * (1.0 - std.f32.exp(-ti * 95.0))
+        let snap: f32 = (std.f32.sin(tau * body_f * ti) * 0.64 + std.f32.sin(tau * 1860.0 * ti) * 0.32 + std.f32.sin(tau * 4280.0 * ti) * 0.24 + hp * 0.58) * imp_env
+        let paper_pop: f32 = (hp * 0.72 + std.f32.sin(tau * 3380.0 * ti) * 0.28) * paper_env * 0.35
+        // 鋳鉄フレームの繊細な共鳴＋無垢オーク書斎デスクの重厚な低音胴鳴り（132Hz）
+        let ring: f32 = std.f32.sin(tau * 615.0 * ti) * std.f32.exp(-ti * 44.0) * gate * 0.13
+        let desk_thump: f32 = std.f32.sin(tau * 132.0 * ti) * std.f32.exp(-ti * 52.0) * gate * 0.26
+        // ③ 52ms後のタイプバー戻り・フェルト枕着地音「コッ」＋極小二段バウンス（74ms）
+        let tr: f32 = std.f32.max(0.0, t - 0.052)
+        let r_gate: f32 = if t >= 0.052 { 1.0 } else { 0.0 }
+        let rest_thud: f32 = (std.f32.sin(tau * 240.0 * tr) * 0.55 + lp2 * 0.45) * std.f32.exp(-tr * 165.0) * r_gate * 0.24
+        let tr2: f32 = std.f32.max(0.0, t - 0.074)
+        let r2_gate: f32 = if t >= 0.074 { 1.0 } else { 0.0 }
+        let rest_bounce: f32 = (std.f32.sin(tau * 265.0 * tr2) * 0.50 + lp2 * 0.50) * std.f32.exp(-tr2 * 210.0) * r2_gate * 0.09
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 200.0)
+        let s: f32 = soft_clip((link + snap * 0.86 + paper_pop + ring + desk_thump + rest_thud + rest_bounce) * fade) * 0.86
+        push_stereo(mut buf, s * 0.98, s * 1.02)
+    }
+    buf
+}
+
+// 1: スペースバー（低くて重いラチェット音）
+priv fn gen_space() -> Vec<f32> {
+    let frames: u32 = 4800 // 0.10s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app19.math.rng_new(2102)
+    let lp: f32 = 0.0
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        lp = lp + (n - lp) * 0.18
+        let env: f32 = std.f32.exp(-t * 58.0)
+        let thud: f32 = (std.f32.sin(tau * 155.0 * t) * 0.72 + std.f32.sin(tau * 420.0 * t) * 0.25 + lp * 0.45) * env
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 160.0)
+        let s: f32 = soft_clip(thud * fade) * 0.78
+        push_stereo(mut buf, s, s)
+    }
+    buf
+}
+
+// 2: Backspace（乾いた逆送りラチェット）
+priv fn gen_backspace() -> Vec<f32> {
+    let frames: u32 = 3840 // 0.08s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app19.math.rng_new(2103)
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        let env: f32 = std.f32.exp(-t * 120.0)
+        let click: f32 = (std.f32.sin(tau * 1450.0 * t) * 0.48 + std.f32.sin(tau * 2980.0 * t) * 0.28 + n * 0.25) * env
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 140.0)
+        let s: f32 = soft_clip(click * fade) * 0.72
+        push_stereo(mut buf, s * 1.04, s * 0.96)
+    }
+    buf
+}
+
+// 3: キャリッジリターン（歯車スライド「ジジジッ」＋左端ストッパー「ガチャン！」＋澄んだ真鍮ベル「チーーーン♪」）
+priv fn gen_return_bell() -> Vec<f32> {
+    let frames: u32 = 36000 // 0.75s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app19.math.rng_new(2104)
+    let lp: f32 = 0.0
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        lp = lp + (n - lp) * 0.20
+        // 0..0.17s: キャリッジスライドのラチェット音
+        let z_gate: f32 = if t < 0.17 { 1.0 } else { 0.0 }
+        let z_pulse: f32 = std.f32.max(0.0, std.f32.sin(tau * 48.0 * t))
+        let slide: f32 = (n * 0.34 + std.f32.sin(tau * 1020.0 * t) * 0.24) * z_pulse * z_gate * 0.36
+        // 0.165s: 左端ストッパー衝突「ガチャン！」
+        let ts: f32 = std.f32.max(0.0, t - 0.165)
+        let s_gate: f32 = if t >= 0.165 { 1.0 } else { 0.0 }
+        let stop_hit: f32 = (std.f32.sin(tau * 175.0 * ts) * 0.60 + lp * 0.40 + std.f32.sin(tau * 920.0 * ts) * 0.22) * std.f32.exp(-ts * 52.0) * s_gate * 0.42
+        // 0.145s〜: 真鍮ベル（倍音豊かで澄んだ余韻）
+        let tb: f32 = std.f32.max(0.0, t - 0.145)
+        let b_gate: f32 = if t >= 0.145 { 1.0 } else { 0.0 }
+        let bell: f32 = (
+            std.f32.sin(tau * 2093.0 * tb) * std.f32.exp(-tb * 4.2) * 0.54 +
+            std.f32.sin(tau * 4195.0 * tb) * std.f32.exp(-tb * 7.6) * 0.28 +
+            std.f32.sin(tau * 6310.0 * tb) * std.f32.exp(-tb * 13.0) * 0.14 +
+            std.f32.sin(tau * 8430.0 * tb) * std.f32.exp(-tb * 22.0) * 0.07
+        ) * b_gate
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 560.0)
+        let s: f32 = soft_clip((slide + stop_hit + bell) * fade) * 0.85
+        push_stereo(mut buf, s * 1.05, s * 0.95)
+    }
+    buf
+}
+
+// 4: 不正解レトロビープ音（温かみある2段ブザー）
+priv fn gen_beep_err() -> Vec<f32> {
+    let frames: u32 = 16800 // 0.35s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let f: f32 = if t < 0.16 { 330.0 } else { 246.94 }
+        let seg_t: f32 = if t < 0.16 { t } else { t - 0.16 }
+        let atk: f32 = std.f32.min(1.0, seg_t / 0.008)
+        let env: f32 = atk * std.f32.exp(-seg_t * 5.5)
+        let raw: f32 = std.f32.sin(tau * f * t) + std.f32.sin(tau * f * 3.0 * t) * 0.32 + std.f32.sin(tau * f * 5.0 * t) * 0.14
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 320.0)
+        let s: f32 = soft_clip(raw * env * 0.55 * fade) * 0.78
+        push_stereo(mut buf, s, s)
+    }
+    buf
+}
+
+// 5: 右側印刷機の活版スタンプ「ガシャッ！」＋クランク歯車＆乾いた紙擦れ送り音（ステレオ右定位！）
+priv fn gen_printer_feed() -> Vec<f32> {
+    let frames: u32 = 16320 // 0.34s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app19.math.rng_new(2106)
+    let lp: f32 = 0.0
+    let lp_p: f32 = 0.0
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+        lp = lp + (n - lp) * 0.30
+        lp_p = lp_p + (n - lp_p) * 0.12
+        // 0..0.04s: 活版スタンプ打刻インパクト
+        let stamp: f32 = (std.f32.sin(tau * 210.0 * t) * 0.55 + (n - lp) * 0.45) * std.f32.exp(-t * 95.0) * 0.55
+        // 0.03..0.32s: 金属ラチェット歯車＆ロール紙が引き出される乾いた紙擦れ音
+        let pulse: f32 = std.f32.max(0.0, std.f32.sin(tau * 34.0 * t))
+        let env: f32 = std.f32.exp(-t * 5.2)
+        let mech: f32 = ((n - lp) * 0.40 + std.f32.sin(tau * 540.0 * t) * 0.34 + std.f32.sin(tau * 1240.0 * t) * 0.18) * (0.32 + 0.68 * pulse) * env
+        let paper_rub: f32 = (lp - lp_p) * 0.62 * std.f32.min(1.0, t / 0.04) * std.f32.exp(-t * 4.5)
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 280.0)
+        let s: f32 = soft_clip((stamp + mech * 0.72 + paper_rub) * fade) * 0.76
+        push_stereo(mut buf, s * 0.80, s * 1.18)
+    }
+    buf
+}
+
+// 6: 正解チャイム（明るいベル和音）
+priv fn gen_correct() -> Vec<f32> {
+    let frames: u32 = 24000 // 0.50s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let tau: f32 = std.f32.TAU
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let b1: f32 = std.f32.sin(tau * 1568.0 * t) * std.f32.exp(-t * 7.0) * 0.45
+        let t2: f32 = std.f32.max(0.0, t - 0.075)
+        let g2: f32 = if t >= 0.075 { 1.0 } else { 0.0 }
+        let b2: f32 = (std.f32.sin(tau * 2093.0 * t2) * 0.52 + std.f32.sin(tau * 4186.0 * t2) * 0.22) * std.f32.exp(-t2 * 6.0) * g2
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 360.0)
+        let s: f32 = soft_clip((b1 + b2) * fade) * 0.82
+        push_stereo(mut buf, s * 0.98, s * 1.02)
+    }
+    buf
+}
+
+// 7: 書斎の木机ショートルームリバーブ IR (0.38s)
+priv fn gen_reverb_ir() -> Vec<f32> {
+    let frames: u32 = 18240
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app19.math.rng_new(2108)
+    let lp_l: f32 = 0.0
+    let lp_r: f32 = 0.0
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let env: f32 = std.f32.exp(-t * 11.5)
+        let nl: f32 = rng_bipolar(mut rng)
+        let nr: f32 = rng_bipolar(mut rng)
+        lp_l = lp_l + (nl - lp_l) * 0.22
+        lp_r = lp_r + (nr - lp_r) * 0.22
+        let early: f32 = if i == 360 || i == 920 || i == 1580 { 0.42 } else { 0.0 }
+        push_stereo(mut buf, (lp_l * env * 0.30 + early * 0.5), (lp_r * env * 0.30 + early * 0.46))
+    }
+    buf
+}
+
+pub fn generate_sound(id: u32) -> Vec<f32> {
+    if id == SND_KEY_STRIKE { gen_key_strike() }
+    else if id == SND_SPACE { gen_space() }
+    else if id == SND_BACKSPACE { gen_backspace() }
+    else if id == SND_RETURN_BELL { gen_return_bell() }
+    else if id == SND_BEEP_ERR { gen_beep_err() }
+    else if id == SND_PRINTER_FEED { gen_printer_feed() }
+    else if id == SND_CORRECT { gen_correct() }
+    else { gen_reverb_ir() }
+}
+
+pub fn emit_sound(id: u32) needs { app19.host.AudioHost } {
+    let pcm = generate_sound(id)
+    app19.host.AudioHost.pcm(id, pcm)
+}
+
+test "all synth sounds are finite, bounded and non-silent" {
+    for id in 0u32..SOUND_COUNT {
+        let buf = generate_sound(id)
+        assert buf.len() > 100
+        let pk: f32 = 0.0
+        for i in 0u64..buf.len() {
+            let s: f32 = buf[i]
+            assert std.f32.is_finite(s)
+            assert s >= -1.0 && s <= 1.0
+            let a: f32 = std.f32.abs(s)
+            if a > pk { pk = a }
+        }
+        assert pk > 0.05
+    }
+}

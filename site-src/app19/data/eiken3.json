@@ -1,0 +1,1694 @@
+{
+  "schema_version": 1,
+  "grade": "3",
+  "label": "3級目安（CEFR-J A2）",
+  "credit": "CEFR-J Wordlist / Vocabulary Profile (Tono Laboratory, TUFS) 準拠レベル・品詞基準",
+  "total": 120,
+  "parts": 6,
+  "words": [
+    {
+      "id": "e3:culture:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "文化",
+      "en": "culture",
+      "accepts": [
+        "culture"
+      ],
+      "ipa": "/ˈkʌl.tʃər/",
+      "example_en": "I am interested in traditional Japanese culture.",
+      "example_ja": "私は日本の伝統文化に興味があります。"
+    },
+    {
+      "id": "e3:nature:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "自然",
+      "en": "nature",
+      "accepts": [
+        "nature"
+      ],
+      "ipa": "/ˈneɪ.tʃər/",
+      "example_en": "We should protect nature for the future.",
+      "example_ja": "未来のために自然を守るべきです。"
+    },
+    {
+      "id": "e3:science:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "科学・理科",
+      "en": "science",
+      "accepts": [
+        "science"
+      ],
+      "ipa": "/ˈsaɪ.əns/",
+      "example_en": "Science helps us understand the universe.",
+      "example_ja": "科学は宇宙を理解する助けになります。"
+    },
+    {
+      "id": "e3:history:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "歴史",
+      "en": "history",
+      "accepts": [
+        "history"
+      ],
+      "ipa": "/ˈhɪs.tər.i/",
+      "example_en": "This castle has a long history.",
+      "example_ja": "この城には長い歴史があります。"
+    },
+    {
+      "id": "e3:language:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "言語",
+      "en": "language",
+      "accepts": [
+        "language"
+      ],
+      "ipa": "/ˈlæŋ.ɡwɪdʒ/",
+      "example_en": "Learning a new language opens new doors.",
+      "example_ja": "新しい言語を学ぶと新しい扉が開きます。"
+    },
+    {
+      "id": "e3:experience:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "経験",
+      "en": "experience",
+      "accepts": [
+        "experience"
+      ],
+      "ipa": "/ɪkˈspɪr.i.əns/",
+      "example_en": "Studying abroad was a great experience.",
+      "example_ja": "留学は素晴らしい経験でした。"
+    },
+    {
+      "id": "e3:chance:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "機会・チャンス",
+      "en": "chance",
+      "accepts": [
+        "chance"
+      ],
+      "ipa": "/tʃæns/",
+      "example_en": "Do not miss this chance to speak English.",
+      "example_ja": "英語を話すこの機会を逃さないで。"
+    },
+    {
+      "id": "e3:reason:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "理由",
+      "en": "reason",
+      "accepts": [
+        "reason"
+      ],
+      "ipa": "/ˈriː.zən/",
+      "example_en": "Could you tell me the reason?",
+      "example_ja": "その理由を教えていただけますか？"
+    },
+    {
+      "id": "e3:problem:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "問題・困りごと",
+      "en": "problem",
+      "accepts": [
+        "problem"
+      ],
+      "ipa": "/ˈprɑː.bləm/",
+      "example_en": "Let us solve this problem together.",
+      "example_ja": "この問題を一緒に解決しましょう。"
+    },
+    {
+      "id": "e3:idea:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "考え・アイデア",
+      "en": "idea",
+      "accepts": [
+        "idea"
+      ],
+      "ipa": "/aɪˈdiː.ə/",
+      "example_en": "That is a wonderful idea!",
+      "example_ja": "それは素晴らしいアイデアですね！"
+    },
+    {
+      "id": "e3:plan:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "計画",
+      "en": "plan",
+      "accepts": [
+        "plan"
+      ],
+      "ipa": "/plæn/",
+      "example_en": "What is your plan for the weekend?",
+      "example_ja": "週末の計画は何ですか？"
+    },
+    {
+      "id": "e3:rule:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "規則・ルール",
+      "en": "rule",
+      "accepts": [
+        "rule"
+      ],
+      "ipa": "/ruːl/",
+      "example_en": "Everyone must follow the traffic rules.",
+      "example_ja": "誰もが交通ルールを守らなければなりません。"
+    },
+    {
+      "id": "e3:message:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "伝言・メッセージ",
+      "en": "message",
+      "accepts": [
+        "message"
+      ],
+      "ipa": "/ˈmes.ɪdʒ/",
+      "example_en": "I left a message on his desk.",
+      "example_ja": "彼の机に伝言を残しました。"
+    },
+    {
+      "id": "e3:information:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "情報",
+      "en": "information",
+      "accepts": [
+        "information"
+      ],
+      "ipa": "/ˌɪn.fərˈmeɪ.ʃən/",
+      "example_en": "You can find useful information online.",
+      "example_ja": "オンラインで役立つ情報を見つけられます。"
+    },
+    {
+      "id": "e3:health:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "健康",
+      "en": "health",
+      "accepts": [
+        "health"
+      ],
+      "ipa": "/helθ/",
+      "example_en": "Daily exercise is good for your health.",
+      "example_ja": "毎日の運動は健康に良いです。"
+    },
+    {
+      "id": "e3:medicine:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "薬・医学",
+      "en": "medicine",
+      "accepts": [
+        "medicine"
+      ],
+      "ipa": "/ˈmed.ə.sən/",
+      "example_en": "Take this medicine after meals.",
+      "example_ja": "食後にこの薬を飲んでください。"
+    },
+    {
+      "id": "e3:memory:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "記憶・思い出",
+      "en": "memory",
+      "accepts": [
+        "memory"
+      ],
+      "ipa": "/ˈmem.ər.i/",
+      "example_en": "That trip is my best memory.",
+      "example_ja": "その旅行は私の一番の思い出です。"
+    },
+    {
+      "id": "e3:contest:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "競技会・コンテスト",
+      "en": "contest",
+      "accepts": [
+        "contest"
+      ],
+      "ipa": "/ˈkɑːn.test/",
+      "example_en": "She won first prize in the speech contest.",
+      "example_ja": "彼女はスピーチコンテストで1等を取りました。"
+    },
+    {
+      "id": "e3:festival:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "祭り",
+      "en": "festival",
+      "accepts": [
+        "festival"
+      ],
+      "ipa": "/ˈfes.tə.vəl/",
+      "example_en": "Many people enjoy the autumn festival.",
+      "example_ja": "多くの人が秋祭りを楽しみます。"
+    },
+    {
+      "id": "e3:volunteer:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 1,
+      "ja": "ボランティア",
+      "en": "volunteer",
+      "accepts": [
+        "volunteer"
+      ],
+      "ipa": "/ˌvɑː.lənˈtɪr/",
+      "example_en": "He works as a volunteer at the library.",
+      "example_ja": "彼は図書館でボランティアをしています。"
+    },
+    {
+      "id": "e3:energy:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "エネルギー・元気",
+      "en": "energy",
+      "accepts": [
+        "energy"
+      ],
+      "ipa": "/ˈen.ər.dʒi/",
+      "example_en": "Solar power is a clean source of energy.",
+      "example_ja": "太陽光発電はクリーンなエネルギー源です。"
+    },
+    {
+      "id": "e3:earth:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "地球・大地",
+      "en": "earth",
+      "accepts": [
+        "earth"
+      ],
+      "ipa": "/ɜːrθ/",
+      "example_en": "We must keep the earth clean.",
+      "example_ja": "私たちは地球をきれいに保たなければなりません。"
+    },
+    {
+      "id": "e3:forest:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "森・森林",
+      "en": "forest",
+      "accepts": [
+        "forest"
+      ],
+      "ipa": "/ˈfɔːr.ɪst/",
+      "example_en": "Many wild animals live in this forest.",
+      "example_ja": "この森には多くの野生動物が住んでいます。"
+    },
+    {
+      "id": "e3:village:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "村",
+      "en": "village",
+      "accepts": [
+        "village"
+      ],
+      "ipa": "/ˈvɪl.ɪdʒ/",
+      "example_en": "My grandparents live in a quiet village.",
+      "example_ja": "祖父母は静かな村に住んでいます。"
+    },
+    {
+      "id": "e3:market:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "市場",
+      "en": "market",
+      "accepts": [
+        "market"
+      ],
+      "ipa": "/ˈmɑːr.kɪt/",
+      "example_en": "We bought fresh fish at the morning market.",
+      "example_ja": "朝市で新鮮な魚を買いました。"
+    },
+    {
+      "id": "e3:customer:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "客・顧客",
+      "en": "customer",
+      "accepts": [
+        "customer"
+      ],
+      "ipa": "/ˈkʌs.tə.mər/",
+      "example_en": "The clerk greeted every customer politely.",
+      "example_ja": "店員はすべての客に丁寧に挨拶しました。"
+    },
+    {
+      "id": "e3:guest:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "招待客・宿泊客",
+      "en": "guest",
+      "accepts": [
+        "guest"
+      ],
+      "ipa": "/ɡest/",
+      "example_en": "We welcomed a special guest from Canada.",
+      "example_ja": "カナダからの特別な客を迎えました。"
+    },
+    {
+      "id": "e3:neighbor:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "近所の人",
+      "en": "neighbor",
+      "accepts": [
+        "neighbor",
+        "neighbour"
+      ],
+      "ipa": "/ˈneɪ.bər/",
+      "example_en": "Our neighbor shared fresh tomatoes with us.",
+      "example_ja": "近所の人が新鮮なトマトを分けてくれました。"
+    },
+    {
+      "id": "e3:accident:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "事故",
+      "en": "accident",
+      "accepts": [
+        "accident"
+      ],
+      "ipa": "/ˈæk.sə.dənt/",
+      "example_en": "Luckily, no one was hurt in the accident.",
+      "example_ja": "幸い、その事故で誰もけがをしませんでした。"
+    },
+    {
+      "id": "e3:danger:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "危険",
+      "en": "danger",
+      "accepts": [
+        "danger"
+      ],
+      "ipa": "/ˈdeɪn.dʒər/",
+      "example_en": "The sign warns hikers of danger.",
+      "example_ja": "その標識は登山者に危険を警告しています。"
+    },
+    {
+      "id": "e3:safety:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "安全",
+      "en": "safety",
+      "accepts": [
+        "safety"
+      ],
+      "ipa": "/ˈseɪf.ti/",
+      "example_en": "Safety always comes first.",
+      "example_ja": "安全は常に最優先です。"
+    },
+    {
+      "id": "e3:habit:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "習慣・くせ",
+      "en": "habit",
+      "accepts": [
+        "habit"
+      ],
+      "ipa": "/ˈhæb.ɪt/",
+      "example_en": "Reading before sleep is a good habit.",
+      "example_ja": "寝る前に読書するのは良い習慣です。"
+    },
+    {
+      "id": "e3:effort:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "努力",
+      "en": "effort",
+      "accepts": [
+        "effort"
+      ],
+      "ipa": "/ˈef.ərt/",
+      "example_en": "Her hard effort led to success.",
+      "example_ja": "彼女の懸命な努力が成功につながりました。"
+    },
+    {
+      "id": "e3:success:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "成功",
+      "en": "success",
+      "accepts": [
+        "success"
+      ],
+      "ipa": "/səkˈses/",
+      "example_en": "The school play was a big success.",
+      "example_ja": "学芸会は大成功でした。"
+    },
+    {
+      "id": "e3:mistake:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "間違い・ミス",
+      "en": "mistake",
+      "accepts": [
+        "mistake"
+      ],
+      "ipa": "/mɪˈsteɪk/",
+      "example_en": "We can learn a lot from our mistakes.",
+      "example_ja": "間違いから多くのことを学べます。"
+    },
+    {
+      "id": "e3:advice:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "助言・アドバイス",
+      "en": "advice",
+      "accepts": [
+        "advice"
+      ],
+      "ipa": "/ədˈvaɪs/",
+      "example_en": "Thank you for your helpful advice.",
+      "example_ja": "役に立つアドバイスをありがとう。"
+    },
+    {
+      "id": "e3:opinion:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "意見",
+      "en": "opinion",
+      "accepts": [
+        "opinion"
+      ],
+      "ipa": "/əˈpɪn.jən/",
+      "example_en": "What is your opinion on this topic?",
+      "example_ja": "この話題についてあなたの意見は何ですか？"
+    },
+    {
+      "id": "e3:purpose:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "目的",
+      "en": "purpose",
+      "accepts": [
+        "purpose"
+      ],
+      "ipa": "/ˈpɜːr.pəs/",
+      "example_en": "What is the purpose of your visit?",
+      "example_ja": "訪問の目的は何ですか？"
+    },
+    {
+      "id": "e3:result:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "結果",
+      "en": "result",
+      "accepts": [
+        "result"
+      ],
+      "ipa": "/rɪˈzʌlt/",
+      "example_en": "I am waiting for the test result.",
+      "example_ja": "テストの結果を待っています。"
+    },
+    {
+      "id": "e3:planet:noun",
+      "grade": "3",
+      "pos": "noun",
+      "part": 2,
+      "ja": "惑星",
+      "en": "planet",
+      "accepts": [
+        "planet"
+      ],
+      "ipa": "/ˈplæn.ɪt/",
+      "example_en": "Mars is known as the red planet.",
+      "example_ja": "火星は赤い惑星として知られています。"
+    },
+    {
+      "id": "e3:decide:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "決める・決心する",
+      "en": "decide",
+      "accepts": [
+        "decide"
+      ],
+      "ipa": "/dɪˈsaɪd/",
+      "example_en": "We decided to go hiking on Sunday.",
+      "example_ja": "日曜日にハイキングへ行くことに決めました。"
+    },
+    {
+      "id": "e3:choose:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "選ぶ",
+      "en": "choose",
+      "accepts": [
+        "choose"
+      ],
+      "ipa": "/tʃuːz/",
+      "example_en": "You can choose any book you like.",
+      "example_ja": "好きな本をどれでも選べます。"
+    },
+    {
+      "id": "e3:agree:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "賛成する・同意する",
+      "en": "agree",
+      "accepts": [
+        "agree"
+      ],
+      "ipa": "/əˈɡriː/",
+      "example_en": "I completely agree with your idea.",
+      "example_ja": "あなたの考えに完全に賛成です。"
+    },
+    {
+      "id": "e3:believe:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "信じる",
+      "en": "believe",
+      "accepts": [
+        "believe"
+      ],
+      "ipa": "/bɪˈliːv/",
+      "example_en": "Believe in yourself and keep trying.",
+      "example_ja": "自分を信じて挑戦し続けなさい。"
+    },
+    {
+      "id": "e3:explain:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "説明する",
+      "en": "explain",
+      "accepts": [
+        "explain"
+      ],
+      "ipa": "/ɪkˈspleɪn/",
+      "example_en": "Could you explain this rule again?",
+      "example_ja": "このルールをもう一度説明してもらえますか？"
+    },
+    {
+      "id": "e3:describe:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "描写する・言葉で説明する",
+      "en": "describe",
+      "accepts": [
+        "describe"
+      ],
+      "ipa": "/dɪˈskraɪb/",
+      "example_en": "Can you describe the lost bag?",
+      "example_ja": "なくしたかばんの特徴を説明できますか？"
+    },
+    {
+      "id": "e3:discuss:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "話し合う・議論する",
+      "en": "discuss",
+      "accepts": [
+        "discuss"
+      ],
+      "ipa": "/dɪˈskʌs/",
+      "example_en": "We discussed the festival plan in class.",
+      "example_ja": "授業で祭りの計画を話し合いました。"
+    },
+    {
+      "id": "e3:prepare:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "準備する",
+      "en": "prepare",
+      "accepts": [
+        "prepare"
+      ],
+      "ipa": "/prɪˈper/",
+      "example_en": "We need to prepare for the exam.",
+      "example_ja": "試験の準備をする必要があります。"
+    },
+    {
+      "id": "e3:create:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "創り出す・作成する",
+      "en": "create",
+      "accepts": [
+        "create"
+      ],
+      "ipa": "/kriˈeɪt/",
+      "example_en": "The students created a colorful poster.",
+      "example_ja": "生徒たちはカラフルなポスターを作りました。"
+    },
+    {
+      "id": "e3:invent:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "発明する",
+      "en": "invent",
+      "accepts": [
+        "invent"
+      ],
+      "ipa": "/ɪnˈvent/",
+      "example_en": "Who invented the telephone?",
+      "example_ja": "誰が電話を発明しましたか？"
+    },
+    {
+      "id": "e3:discover:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "発見する",
+      "en": "discover",
+      "accepts": [
+        "discover"
+      ],
+      "ipa": "/dɪˈskʌv.ər/",
+      "example_en": "Scientists discovered a new star.",
+      "example_ja": "科学者たちが新しい星を発見しました。"
+    },
+    {
+      "id": "e3:protect:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "守る・保護する",
+      "en": "protect",
+      "accepts": [
+        "protect"
+      ],
+      "ipa": "/prəˈtekt/",
+      "example_en": "Trees help protect the soil from rain.",
+      "example_ja": "木々は雨から土壌を守る助けになります。"
+    },
+    {
+      "id": "e3:save:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "救う・節約する",
+      "en": "save",
+      "accepts": [
+        "save"
+      ],
+      "ipa": "/seɪv/",
+      "example_en": "Turn off the light to save electricity.",
+      "example_ja": "電気を節約するために明かりを消しましょう。"
+    },
+    {
+      "id": "e3:share:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "共有する・分け合う",
+      "en": "share",
+      "accepts": [
+        "share"
+      ],
+      "ipa": "/ʃer/",
+      "example_en": "Let us share this pizza.",
+      "example_ja": "このピザを分け合いましょう。"
+    },
+    {
+      "id": "e3:collect:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "集める",
+      "en": "collect",
+      "accepts": [
+        "collect"
+      ],
+      "ipa": "/kəˈlekt/",
+      "example_en": "He collects old stamps from many countries.",
+      "example_ja": "彼はいろいろな国の古い切手を集めています。"
+    },
+    {
+      "id": "e3:receive:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "受け取る",
+      "en": "receive",
+      "accepts": [
+        "receive"
+      ],
+      "ipa": "/rɪˈsiːv/",
+      "example_en": "I received a postcard from London.",
+      "example_ja": "ロンドンからはがきを受け取りました。"
+    },
+    {
+      "id": "e3:return:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "戻る・返す",
+      "en": "return",
+      "accepts": [
+        "return"
+      ],
+      "ipa": "/rɪˈtɜːrn/",
+      "example_en": "Please return the book by Friday.",
+      "example_ja": "金曜日までに本を返してください。"
+    },
+    {
+      "id": "e3:continue:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "続ける・続く",
+      "en": "continue",
+      "accepts": [
+        "continue"
+      ],
+      "ipa": "/kənˈtɪn.juː/",
+      "example_en": "Please continue your story.",
+      "example_ja": "話の続きをしてください。"
+    },
+    {
+      "id": "e3:improve:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "上達させる・改善する",
+      "en": "improve",
+      "accepts": [
+        "improve"
+      ],
+      "ipa": "/ɪmˈpruːv/",
+      "example_en": "Daily reading will improve your vocabulary.",
+      "example_ja": "毎日の読書は語彙力を高めます。"
+    },
+    {
+      "id": "e3:solve:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 3,
+      "ja": "解決する・解く",
+      "en": "solve",
+      "accepts": [
+        "solve"
+      ],
+      "ipa": "/sɑːlv/",
+      "example_en": "She solved the difficult math puzzle.",
+      "example_ja": "彼女はその難しい数学パズルを解きました。"
+    },
+    {
+      "id": "e3:expect:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "予期する・期待する",
+      "en": "expect",
+      "accepts": [
+        "expect"
+      ],
+      "ipa": "/ɪkˈspekt/",
+      "example_en": "We expect sunny weather this weekend.",
+      "example_ja": "今週末は晴れを期待しています。"
+    },
+    {
+      "id": "e3:imagine:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "想像する",
+      "en": "imagine",
+      "accepts": [
+        "imagine"
+      ],
+      "ipa": "/ɪˈmædʒ.ɪn/",
+      "example_en": "Imagine living on the moon.",
+      "example_ja": "月に住むことを想像してみてください。"
+    },
+    {
+      "id": "e3:notice:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "気づく",
+      "en": "notice",
+      "accepts": [
+        "notice"
+      ],
+      "ipa": "/ˈnoʊ.tɪs/",
+      "example_en": "I did not notice the typo at first.",
+      "example_ja": "最初は打ち間違いに気づきませんでした。"
+    },
+    {
+      "id": "e3:realize:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "悟る・はっきり気づく",
+      "en": "realize",
+      "accepts": [
+        "realize",
+        "realise"
+      ],
+      "ipa": "/ˈrɪə.laɪz/",
+      "example_en": "I realized I had left my wallet at home.",
+      "example_ja": "家に財布を忘れたことに気づきました。"
+    },
+    {
+      "id": "e3:prefer:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "〜のほうを好む",
+      "en": "prefer",
+      "accepts": [
+        "prefer"
+      ],
+      "ipa": "/prɪˈfɜːr/",
+      "example_en": "I prefer tea to coffee.",
+      "example_ja": "コーヒーより紅茶のほうが好きです。"
+    },
+    {
+      "id": "e3:promise:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "約束する",
+      "en": "promise",
+      "accepts": [
+        "promise"
+      ],
+      "ipa": "/ˈprɑː.mɪs/",
+      "example_en": "I promise to write to you every week.",
+      "example_ja": "毎週手紙を書くと約束します。"
+    },
+    {
+      "id": "e3:suggest:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "提案する",
+      "en": "suggest",
+      "accepts": [
+        "suggest"
+      ],
+      "ipa": "/səɡˈdʒest/",
+      "example_en": "She suggested visiting the art museum.",
+      "example_ja": "彼女は美術館を訪れることを提案しました。"
+    },
+    {
+      "id": "e3:introduce:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "紹介する",
+      "en": "introduce",
+      "accepts": [
+        "introduce"
+      ],
+      "ipa": "/ˌɪn.trəˈduːs/",
+      "example_en": "Let me introduce my cousin to you.",
+      "example_ja": "いとこをあなたに紹介させてください。"
+    },
+    {
+      "id": "e3:celebrate:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "祝う",
+      "en": "celebrate",
+      "accepts": [
+        "celebrate"
+      ],
+      "ipa": "/ˈsel.ə.breɪt/",
+      "example_en": "We celebrated her victory with cake.",
+      "example_ja": "ケーキで彼女の勝利を祝いました。"
+    },
+    {
+      "id": "e3:repair:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "修理する",
+      "en": "repair",
+      "accepts": [
+        "repair",
+        "fix"
+      ],
+      "ipa": "/rɪˈper/",
+      "example_en": "My uncle repaired my broken bicycle.",
+      "example_ja": "おじが壊れた自転車を修理してくれました。"
+    },
+    {
+      "id": "e3:deliver:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "配達する",
+      "en": "deliver",
+      "accepts": [
+        "deliver"
+      ],
+      "ipa": "/dɪˈlɪv.ər/",
+      "example_en": "The courier delivered the package this morning.",
+      "example_ja": "今朝、配達員が荷物を届けてくれました。"
+    },
+    {
+      "id": "e3:order:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "注文する・命じる",
+      "en": "order",
+      "accepts": [
+        "order"
+      ],
+      "ipa": "/ˈɔːr.dər/",
+      "example_en": "We ordered two bowls of ramen.",
+      "example_ja": "ラーメンを2杯注文しました。"
+    },
+    {
+      "id": "e3:belong:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "所属する・所有物である",
+      "en": "belong",
+      "accepts": [
+        "belong"
+      ],
+      "ipa": "/bɪˈlɔːŋ/",
+      "example_en": "Does this scarf belong to you?",
+      "example_ja": "このマフラーはあなたのものですか？"
+    },
+    {
+      "id": "e3:follow:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "従う・ついて行く",
+      "en": "follow",
+      "accepts": [
+        "follow"
+      ],
+      "ipa": "/ˈfɑː.loʊ/",
+      "example_en": "Please follow me to the conference room.",
+      "example_ja": "会議室までついて来てください。"
+    },
+    {
+      "id": "e3:reach:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "到着する・手が届く",
+      "en": "reach",
+      "accepts": [
+        "reach"
+      ],
+      "ipa": "/riːtʃ/",
+      "example_en": "Can you reach the top shelf?",
+      "example_ja": "一番上の棚に手が届きますか？"
+    },
+    {
+      "id": "e3:enter:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "入る・入力する",
+      "en": "enter",
+      "accepts": [
+        "enter"
+      ],
+      "ipa": "/ˈen.tər/",
+      "example_en": "Knock before you enter the room.",
+      "example_ja": "部屋に入る前にノックしなさい。"
+    },
+    {
+      "id": "e3:produce:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "生産する",
+      "en": "produce",
+      "accepts": [
+        "produce"
+      ],
+      "ipa": "/prəˈduːs/",
+      "example_en": "This region produces sweet peaches.",
+      "example_ja": "この地域は甘い桃を生産しています。"
+    },
+    {
+      "id": "e3:support:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "支える・応援する",
+      "en": "support",
+      "accepts": [
+        "support"
+      ],
+      "ipa": "/səˈpɔːrt/",
+      "example_en": "Thank you for supporting our team.",
+      "example_ja": "私たちのチームを応援してくれてありがとう。"
+    },
+    {
+      "id": "e3:wonder:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "〜かなと思う・不思議に思う",
+      "en": "wonder",
+      "accepts": [
+        "wonder"
+      ],
+      "ipa": "/ˈwʌn.dər/",
+      "example_en": "I wonder why the sky is blue.",
+      "example_ja": "なぜ空は青いのだろうと思います。"
+    },
+    {
+      "id": "e3:succeed:verb",
+      "grade": "3",
+      "pos": "verb",
+      "part": 4,
+      "ja": "成功する",
+      "en": "succeed",
+      "accepts": [
+        "succeed"
+      ],
+      "ipa": "/səkˈsiːd/",
+      "example_en": "If you keep trying, you will succeed.",
+      "example_ja": "努力を続ければ成功します。"
+    },
+    {
+      "id": "e3:necessary:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "必要な",
+      "en": "necessary",
+      "accepts": [
+        "necessary"
+      ],
+      "ipa": "/ˈnes.ə.ser.i/",
+      "example_en": "Water is necessary for all living things.",
+      "example_ja": "水はすべての生き物に必要です。"
+    },
+    {
+      "id": "e3:possible:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "可能な",
+      "en": "possible",
+      "accepts": [
+        "possible"
+      ],
+      "ipa": "/ˈpɑː.sə.bəl/",
+      "example_en": "Please reply as soon as possible.",
+      "example_ja": "できるだけ早く返事をしてください。"
+    },
+    {
+      "id": "e3:useful:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "役に立つ",
+      "en": "useful",
+      "accepts": [
+        "useful"
+      ],
+      "ipa": "/ˈjuːs.fəl/",
+      "example_en": "This dictionary is very useful.",
+      "example_ja": "この辞書はとても役に立ちます。"
+    },
+    {
+      "id": "e3:comfortable:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "快適な・心地よい",
+      "en": "comfortable",
+      "accepts": [
+        "comfortable"
+      ],
+      "ipa": "/ˈkʌmf.tə.bəl/",
+      "example_en": "These shoes are very comfortable.",
+      "example_ja": "この靴はとても履き心地が良いです。"
+    },
+    {
+      "id": "e3:convenient:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "便利な",
+      "en": "convenient",
+      "accepts": [
+        "convenient"
+      ],
+      "ipa": "/kənˈviː.ni.ənt/",
+      "example_en": "Living near the station is convenient.",
+      "example_ja": "駅の近くに住むのは便利です。"
+    },
+    {
+      "id": "e3:dangerous:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "危険な",
+      "en": "dangerous",
+      "accepts": [
+        "dangerous"
+      ],
+      "ipa": "/ˈdeɪn.dʒər.əs/",
+      "example_en": "It is dangerous to swim in a storm.",
+      "example_ja": "嵐の中で泳ぐのは危険です。"
+    },
+    {
+      "id": "e3:safe:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "安全な",
+      "en": "safe",
+      "accepts": [
+        "safe"
+      ],
+      "ipa": "/seɪf/",
+      "example_en": "This path is safe for children.",
+      "example_ja": "この道は子どもにとって安全です。"
+    },
+    {
+      "id": "e3:healthy:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "健康な",
+      "en": "healthy",
+      "accepts": [
+        "healthy"
+      ],
+      "ipa": "/ˈhel.θi/",
+      "example_en": "Eating vegetables keeps you healthy.",
+      "example_ja": "野菜を食べると健康を保てます。"
+    },
+    {
+      "id": "e3:fresh:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "新鮮な",
+      "en": "fresh",
+      "accepts": [
+        "fresh"
+      ],
+      "ipa": "/freʃ/",
+      "example_en": "Open the window for some fresh air.",
+      "example_ja": "新鮮な空気を入れるために窓を開けよう。"
+    },
+    {
+      "id": "e3:local:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "地元の・地域の",
+      "en": "local",
+      "accepts": [
+        "local"
+      ],
+      "ipa": "/ˈloʊ.kəl/",
+      "example_en": "We tried local dishes in Hokkaido.",
+      "example_ja": "北海道で郷土料理を食べてみました。"
+    },
+    {
+      "id": "e3:foreign:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "外国の",
+      "en": "foreign",
+      "accepts": [
+        "foreign"
+      ],
+      "ipa": "/ˈfɔːr.ən/",
+      "example_en": "She can speak two foreign languages.",
+      "example_ja": "彼女は外国語を2つ話せます。"
+    },
+    {
+      "id": "e3:traditional:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "伝統的な",
+      "en": "traditional",
+      "accepts": [
+        "traditional"
+      ],
+      "ipa": "/trəˈdɪʃ.ən.əl/",
+      "example_en": "They performed a traditional dance.",
+      "example_ja": "彼らは伝統舞踊を披露しました。"
+    },
+    {
+      "id": "e3:modern:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "現代の・近代的な",
+      "en": "modern",
+      "accepts": [
+        "modern"
+      ],
+      "ipa": "/ˈmɑː.dərn/",
+      "example_en": "This city has many modern buildings.",
+      "example_ja": "この街には近代的な建物が多いです。"
+    },
+    {
+      "id": "e3:crowded:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "混雑した",
+      "en": "crowded",
+      "accepts": [
+        "crowded"
+      ],
+      "ipa": "/ˈkraʊ.dɪd/",
+      "example_en": "The morning train was very crowded.",
+      "example_ja": "朝の電車はとても混雑していました。"
+    },
+    {
+      "id": "e3:polite:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "礼儀正しい",
+      "en": "polite",
+      "accepts": [
+        "polite"
+      ],
+      "ipa": "/pəˈlaɪt/",
+      "example_en": "He is always polite to everyone.",
+      "example_ja": "彼はいつも誰に対しても礼儀正しいです。"
+    },
+    {
+      "id": "e3:honest:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "正直な",
+      "en": "honest",
+      "accepts": [
+        "honest"
+      ],
+      "ipa": "/ˈɑː.nɪst/",
+      "example_en": "Thank you for being honest with me.",
+      "example_ja": "正直に話してくれてありがとう。"
+    },
+    {
+      "id": "e3:brave:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "勇敢な",
+      "en": "brave",
+      "accepts": [
+        "brave"
+      ],
+      "ipa": "/breɪv/",
+      "example_en": "The brave firefighter saved the cat.",
+      "example_ja": "勇敢な消防士がその猫を救いました。"
+    },
+    {
+      "id": "e3:nervous:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "緊張した",
+      "en": "nervous",
+      "accepts": [
+        "nervous"
+      ],
+      "ipa": "/ˈnɜːr.vəs/",
+      "example_en": "I felt nervous before the speech.",
+      "example_ja": "スピーチの前に緊張しました。"
+    },
+    {
+      "id": "e3:proud:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "誇りに思う",
+      "en": "proud",
+      "accepts": [
+        "proud"
+      ],
+      "ipa": "/praʊd/",
+      "example_en": "We are proud of our school band.",
+      "example_ja": "私たちは学校の吹奏楽部を誇りに思います。"
+    },
+    {
+      "id": "e3:similar:adj",
+      "grade": "3",
+      "pos": "adj",
+      "part": 5,
+      "ja": "似ている",
+      "en": "similar",
+      "accepts": [
+        "similar"
+      ],
+      "ipa": "/ˈsɪm.ə.lər/",
+      "example_en": "Our jackets look very similar.",
+      "example_ja": "私たちのジャケットはとても似ています。"
+    },
+    {
+      "id": "e3:especially:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "特に",
+      "en": "especially",
+      "accepts": [
+        "especially"
+      ],
+      "ipa": "/ɪˈspeʃ.əl.i/",
+      "example_en": "I like fruit, especially peaches.",
+      "example_ja": "果物が好きです、特に桃が好きです。"
+    },
+    {
+      "id": "e3:probably:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "たぶん・おそらく",
+      "en": "probably",
+      "accepts": [
+        "probably"
+      ],
+      "ipa": "/ˈprɑː.bə.bli/",
+      "example_en": "It will probably rain tonight.",
+      "example_ja": "今夜はおそらく雨が降るでしょう。"
+    },
+    {
+      "id": "e3:suddenly:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "突然",
+      "en": "suddenly",
+      "accepts": [
+        "suddenly"
+      ],
+      "ipa": "/ˈsʌd.ən.li/",
+      "example_en": "The lights suddenly went out.",
+      "example_ja": "明かりが突然消えました。"
+    },
+    {
+      "id": "e3:actually:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "実は・実際には",
+      "en": "actually",
+      "accepts": [
+        "actually"
+      ],
+      "ipa": "/ˈæk.tʃu.ə.li/",
+      "example_en": "Actually, I have never been to Okinawa.",
+      "example_ja": "実は沖縄に行ったことがありません。"
+    },
+    {
+      "id": "e3:recently:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "最近",
+      "en": "recently",
+      "accepts": [
+        "recently"
+      ],
+      "ipa": "/ˈriː.sənt.li/",
+      "example_en": "A new bakery opened here recently.",
+      "example_ja": "最近ここに新しいパン屋が開店しました。"
+    },
+    {
+      "id": "e3:abroad:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "海外へ・外国で",
+      "en": "abroad",
+      "accepts": [
+        "abroad"
+      ],
+      "ipa": "/əˈbrɔːd/",
+      "example_en": "She plans to study abroad next year.",
+      "example_ja": "彼女は来年留学する計画です。"
+    },
+    {
+      "id": "e3:instead:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "代わりに",
+      "en": "instead",
+      "accepts": [
+        "instead"
+      ],
+      "ipa": "/ɪnˈsted/",
+      "example_en": "It rained, so we stayed inside instead.",
+      "example_ja": "雨が降ったので代わりに室内にいました。"
+    },
+    {
+      "id": "e3:however:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "しかしながら",
+      "en": "however",
+      "accepts": [
+        "however"
+      ],
+      "ipa": "/haʊˈev.ər/",
+      "example_en": "The test was hard; however, I passed.",
+      "example_ja": "テストは難しかったが、合格しました。"
+    },
+    {
+      "id": "e3:therefore:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "それゆえに・したがって",
+      "en": "therefore",
+      "accepts": [
+        "therefore"
+      ],
+      "ipa": "/ˈðer.fɔːr/",
+      "example_en": "He practiced hard; therefore, he won.",
+      "example_ja": "彼は熱心に練習したので勝ちました。"
+    },
+    {
+      "id": "e3:nearly:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "ほとんど・もう少しで",
+      "en": "nearly",
+      "accepts": [
+        "nearly"
+      ],
+      "ipa": "/ˈnɪr.li/",
+      "example_en": "It took nearly two hours to get there.",
+      "example_ja": "そこに着くのにほぼ2時間かかりました。"
+    },
+    {
+      "id": "e3:easily:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "簡単に・容易に",
+      "en": "easily",
+      "accepts": [
+        "easily"
+      ],
+      "ipa": "/ˈiː.zə.li/",
+      "example_en": "She solved the riddle easily.",
+      "example_ja": "彼女はそのなぞなぞを簡単に解きました。"
+    },
+    {
+      "id": "e3:carefully:adv",
+      "grade": "3",
+      "pos": "adv",
+      "part": 6,
+      "ja": "注意深く・丁寧に",
+      "en": "carefully",
+      "accepts": [
+        "carefully"
+      ],
+      "ipa": "/ˈker.fəl.i/",
+      "example_en": "Read the instructions carefully.",
+      "example_ja": "説明書を注意深く読みなさい。"
+    },
+    {
+      "id": "e3:across:other",
+      "grade": "3",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜を横切って",
+      "en": "across",
+      "accepts": [
+        "across"
+      ],
+      "ipa": "/əˈkrɔːs/",
+      "example_en": "He swam across the river.",
+      "example_ja": "彼は川を泳いで渡りました。"
+    },
+    {
+      "id": "e3:along:other",
+      "grade": "3",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜に沿って",
+      "en": "along",
+      "accepts": [
+        "along"
+      ],
+      "ipa": "/əˈlɔːŋ/",
+      "example_en": "Cherry trees grow along the river.",
+      "example_ja": "川沿いに桜の木が生えています。"
+    },
+    {
+      "id": "e3:among:other",
+      "grade": "3",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜の中で（3つ以上）",
+      "en": "among",
+      "accepts": [
+        "among"
+      ],
+      "ipa": "/əˈmʌŋ/",
+      "example_en": "This song is popular among teenagers.",
+      "example_ja": "この歌は10代の間で人気です。"
+    },
+    {
+      "id": "e3:toward:other",
+      "grade": "3",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜の方へ",
+      "en": "toward",
+      "accepts": [
+        "toward",
+        "towards"
+      ],
+      "ipa": "/tɔːrd/",
+      "example_en": "The dog ran toward its owner.",
+      "example_ja": "犬は飼い主の方へ走りました。"
+    },
+    {
+      "id": "e3:since:other",
+      "grade": "3",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜以来・〜なので",
+      "en": "since",
+      "accepts": [
+        "since"
+      ],
+      "ipa": "/sɪns/",
+      "example_en": "I have lived here since 2020.",
+      "example_ja": "2020年からここに住んでいます。"
+    },
+    {
+      "id": "e3:unless:other",
+      "grade": "3",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜しない限り",
+      "en": "unless",
+      "accepts": [
+        "unless"
+      ],
+      "ipa": "/ənˈles/",
+      "example_en": "We will have a picnic unless it rains.",
+      "example_ja": "雨が降らない限りピクニックをします。"
+    },
+    {
+      "id": "e3:whether:other",
+      "grade": "3",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜かどうか",
+      "en": "whether",
+      "accepts": [
+        "whether"
+      ],
+      "ipa": "/ˈweð.ər/",
+      "example_en": "I do not know whether he will come.",
+      "example_ja": "彼が来るかどうか分かりません。"
+    },
+    {
+      "id": "e3:besides:other",
+      "grade": "3",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜のほかに・さらに",
+      "en": "besides",
+      "accepts": [
+        "besides"
+      ],
+      "ipa": "/bɪˈsaɪdz/",
+      "example_en": "Besides English, she studies French.",
+      "example_ja": "英語のほかに彼女はフランス語を勉強しています。"
+    }
+  ]
+}

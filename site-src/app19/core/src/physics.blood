@@ -1,0 +1,502 @@
+namespace app19.physics
+
+// キー総数: 48個
+// 0..11 : 上段 1,2,3,4,5,6,7,8,9,0,-,BS
+// 12..21: 2段目 Q,W,E,R,T,Y,U,I,O,P
+// 22..32: 3段目 LOCK,A,S,D,F,G,H,J,K,L,;
+// 33..44: 4段目 SHIFT,Z,X,C,V,B,N,M,,,.,/,SHIFT
+// 45    : 新規造形 ENTER キー（2〜3段目右端のヴィンテージ二重リム丸キー）
+// 46    : スペースバー（最下段中央）
+// 47    : 左上キャリッジリターンレバー
+// 48    : 右側印刷機クランクハンドル（直接クリックで日本語テープ送り＆クランク回転！）
+pub const KEY_COUNT: u32 = 49
+pub const KEY_BS: u32 = 11
+pub const KEY_ENTER: u32 = 45
+pub const KEY_SPACE: u32 = 46
+pub const KEY_LEVER: u32 = 47
+pub const KEY_CRANK: u32 = 48
+
+// 扇状タイプバスケット内の金属タイプバー本数（Underwood No.5 準拠の42本）
+pub const TYPEBAR_COUNT: u32 = 42
+
+// タイプバー半円セグメントの幾何中心（プラテン打点 P_hit = (0.0, 3.72, -2.46) の真下！）
+// これにより42本すべてが厳密に同一長 L = sqrt(1.56^2 + 1.44^2) = 2.123 で中央1点へ命中する
+pub const SEG_CENTER_Y: f32 = 2.28
+pub const SEG_CENTER_Z: f32 = -2.46
+pub const SEG_RADIUS: f32 = 1.56
+pub const HIT_Y: f32 = 3.72
+pub const HIT_Z: f32 = -2.46
+
+// タイプライター＆右側印刷機の全可動物理状態（完全Copy・フレーム内ゼロアロケーション）
+@derive(Copy)
+pub struct MechState {
+    pub clock: f32
+    pub key_pos: [f32; 49]
+    pub key_vel: [f32; 49]
+    pub key_held: [u8; 49]
+    pub key_hover_dip: [f32; 49]
+    pub hover_key: i32
+    // 各タイプバーの跳ね上がり位置 [0..1]（0=バスケット待機, 1=プラテン紙面へ「カツン！」命中）
+    pub bar_pos: [f32; 42]
+    pub bar_vel: [f32; 42]
+    pub bar_hold: [f32; 42]
+    // 中央V字インクリボンフォーク（バイブレーター）の上下せり上がり [0..1]
+    pub ribbon_lift: f32
+    // 打撃時の用紙・プラテンの微震動 [0..1]
+    pub paper_jolt: f32
+    // キャリッジ水平位置（+1.6 右端 〜 -1.6 左端）＆本物の SHIFT / SHIFT LOCK キャリッジ上下リフト機構＆行末マージンベル！
+    pub carriage_x: f32
+    pub carriage_target: f32
+    pub shift_lift: f32
+    pub shift_locked: u8
+    pub margin_bell_rung: u8
+    pub margin_bell_event: u8
+    pub lever_pull: f32
+    pub paper_scroll: f32
+    pub paper_target: f32
+    pub spool_ang: f32
+    // 右側印刷機のクランク・ロール紙・テープ送り
+    pub crank_ang: f32
+    pub crank_vel: f32
+    pub tape_feed: f32
+    pub tape_scroll: f32
+    // 5視点カメラ（任意視点間の最短スムーズ直接補間）＆視差
+    pub prev_view: u32
+    pub view_mode: u32
+    pub view_t: f32
+    pub ptr_x: f32
+    pub ptr_y: f32
+    pub cam_px: f32
+    pub cam_py: f32
+    pub active_timer: f32
+}
+
+pub fn mech_new() -> MechState {
+    MechState {
+        clock: 0.0,
+        key_pos: [0.0; 49],
+        key_vel: [0.0; 49],
+        key_held: [0; 49],
+        key_hover_dip: [0.0; 49],
+        hover_key: -1,
+        bar_pos: [0.0; 42],
+        bar_vel: [0.0; 42],
+        bar_hold: [0.0; 42],
+        ribbon_lift: 0.0,
+        paper_jolt: 0.0,
+        carriage_x: 0.0,
+        carriage_target: 0.0,
+        shift_lift: 0.0,
+        shift_locked: 0,
+        margin_bell_rung: 0,
+        margin_bell_event: 0,
+        lever_pull: 0.0,
+        paper_scroll: 0.0,
+        paper_target: 0.0,
+        spool_ang: 0.0,
+        crank_ang: -2.42,
+        crank_vel: 0.0,
+        tape_feed: 0.0,
+        tape_scroll: 0.0,
+        prev_view: 0,
+        view_mode: 0,
+        view_t: 1.0,
+        ptr_x: 0.0,
+        ptr_y: 0.0,
+        cam_px: 0.0,
+        cam_py: 0.0,
+        active_timer: 1.5,
+    }
+}
+
+// 各キーのワールド基準座標 (x, y, z) と当たり半径 r
+pub fn key_layout(idx: u32) -> (f32, f32, f32, f32) {
+    let pitch: f32 = 0.725
+    if idx < 12 {
+        let i: f32 = idx.to_f32()
+        let x: f32 = -3.99 + i * pitch
+        (x, 2.34, 1.92, 0.320)
+    } else if idx < 22 {
+        let i: f32 = (idx - 12).to_f32()
+        let x: f32 = -3.68 + i * pitch
+        (x, 2.04, 2.72, 0.320)
+    } else if idx < 33 {
+        let i: f32 = (idx - 22).to_f32()
+        let x: f32 = -4.10 + i * pitch
+        (x, 1.74, 3.52, 0.320)
+    } else if idx < 45 {
+        let i: f32 = (idx - 33).to_f32()
+        let x: f32 = -3.99 + i * pitch
+        (x, 1.44, 4.32, 0.320)
+    } else if idx == KEY_ENTER {
+        // 新規造形 ENTER キー（2〜3段目右脇にP・;・SHIFTと美しい均等余白で収まるヴィンテージ二重リム丸キー）
+        (4.02, 1.94, 3.12, 0.405)
+    } else if idx == KEY_SPACE {
+        (0.0, 1.15, 5.10, 2.52)
+    } else if idx == KEY_LEVER {
+        // 左上キャリッジリターンレバー先端パドル
+        (-5.75, 4.18, -0.72, 0.78)
+    } else {
+        // 右側印刷機の木製クランクハンドル（直接3Dクリック対応！）
+        (11.10, 1.28, 1.75, 1.05)
+    }
+}
+
+// キーIDから対応するタイプバー番号 (0..41) へ写像（実際の左右手配置に対応）
+pub fn key_to_typebar(idx: u32) -> i32 {
+    if idx < 11 {
+        let b: u32 = 2 + idx * 3
+        if b < TYPEBAR_COUNT { b.to_i32() } else { 20 }
+    } else if idx >= 12 && idx < 22 {
+        // Q..P → 左端から右端へ均等配置
+        (1 + (idx - 12) * 4).to_i32()
+    } else if idx >= 23 && idx < 33 {
+        // A..;
+        (3 + (idx - 23) * 4).to_i32()
+    } else if idx >= 34 && idx < 44 {
+        // Z../
+        (2 + (idx - 34) * 4).to_i32()
+    } else {
+        -1
+    }
+}
+
+// キー押下を物理機構へ注入
+pub fn mech_press_key(mut m: MechState, idx: u32) {
+    if idx >= KEY_COUNT { return }
+    let k: u64 = idx.to_u64()
+    m.key_pos[k] = 0.30
+    m.key_vel[k] = 18.0
+    m.active_timer = std.f32.max(m.active_timer, 2.4)
+
+    if idx == KEY_CRANK {
+        mech_trigger_printer(mut m)
+        return
+    }
+    if idx == KEY_ENTER || idx == KEY_LEVER {
+        m.lever_pull = 1.0
+        m.carriage_target = 0.0
+        m.margin_bell_rung = 0
+        m.paper_target = m.paper_target + 1.0
+        m.crank_vel = 11.5
+        m.tape_scroll = 1.0
+        return
+    }
+    if idx == KEY_BS {
+        m.carriage_target = std.f32.min(1.4, m.carriage_target + 0.14)
+        if m.carriage_target > -1.20 {
+            m.margin_bell_rung = 0
+        }
+        return
+    }
+    // 本物の SHIFT LOCK（idx=22）＆左右 SHIFT（idx=33, 44）：キャリッジ全体を物理的に上下リフト！
+    if idx == 22 {
+        m.shift_locked = if m.shift_locked == 0 { 1 } else { 0 }
+        return
+    }
+    if idx == 33 || idx == 44 {
+        m.shift_locked = 0
+        return
+    }
+    if idx == KEY_SPACE {
+        m.carriage_target = std.f32.max(-1.6, m.carriage_target - 0.14)
+        if m.carriage_target <= -1.40 && m.margin_bell_rung == 0 {
+            m.margin_bell_rung = 1
+            m.margin_bell_event = 1
+        }
+        m.spool_ang = m.spool_ang + 0.08
+        return
+    }
+    let tb: i32 = key_to_typebar(idx)
+    if tb >= 0 && tb < TYPEBAR_COUNT.to_i32() {
+        let bi: u64 = tb.to_u64()
+        m.bar_pos[bi] = 0.12
+        // キレよく飛び上がり、打点で「カツン！」と約45msインパクト滞在させて視認性を最大化！
+        m.bar_vel[bi] = 26.0
+        m.bar_hold[bi] = 0.045
+        m.carriage_target = std.f32.max(-1.6, m.carriage_target - 0.14)
+        if m.carriage_target <= -1.40 && m.margin_bell_rung == 0 {
+            m.margin_bell_rung = 1
+            m.margin_bell_event = 1
+        }
+        m.spool_ang = m.spool_ang + 0.14
+    }
+}
+
+// キー押下中／離上状態の設定（押しっぱなしでタイプバーを打点に保持可能）
+pub fn mech_set_key_held(mut m: MechState, idx: u32, held: bool) {
+    if idx >= KEY_COUNT { return }
+    m.key_held[idx.to_u64()] = if held { 1 } else { 0 }
+    if held {
+        mech_press_key(mut m, idx)
+    }
+}
+
+// 検証用：指定キーのタイプバーがプラテンへ「カツン！」と命中している瞬間姿勢へ即時セット
+pub fn mech_freeze_strike(mut m: MechState, idx: u32) {
+    if idx >= KEY_COUNT { return }
+    let k: u64 = idx.to_u64()
+    m.key_pos[k] = 0.92
+    m.key_vel[k] = 0.0
+    m.key_held[k] = 1
+    let tb: i32 = key_to_typebar(idx)
+    if tb >= 0 && tb < TYPEBAR_COUNT.to_i32() {
+        let bi: u64 = tb.to_u64()
+        m.bar_pos[bi] = 1.0
+        m.bar_vel[bi] = 0.0
+        m.bar_hold[bi] = 0.50
+    }
+    m.ribbon_lift = 1.0
+    m.paper_jolt = 0.65
+    m.active_timer = 2.0
+}
+
+pub fn mech_trigger_printer(mut m: MechState) {
+    m.crank_vel = 12.5
+    m.tape_scroll = 1.0
+    m.active_timer = std.f32.max(m.active_timer, 2.5)
+}
+
+// 1フレーム分の物理更新（NaN/Inf 厳禁）
+pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
+    let dt: f32 = std.f32.clamp(app19.math.finite_or(raw_dt, 0.016), 0.001, 0.05)
+    m.clock = m.clock + dt
+    let moving: bool = false
+
+    // キーばね物理（49個、押しっぱなし時は底打ち保持＋触覚ホバーの極小沈み込み補間！）
+    for i in 0u64..49 {
+        let hv_tgt: f32 = if m.hover_key == i.to_i32() { 1.0 } else { 0.0 }
+        let dhv: f32 = hv_tgt - m.key_hover_dip[i]
+        if std.f32.abs(dhv) > 0.002 {
+            m.key_hover_dip[i] = m.key_hover_dip[i] + dhv * std.f32.min(1.0, dt * 18.0)
+            moving = true
+        } else {
+            m.key_hover_dip[i] = hv_tgt
+        }
+        if m.key_held[i] != 0 {
+            let p: f32 = m.key_pos[i]
+            let np: f32 = p + (0.95 - p) * std.f32.min(1.0, dt * 28.0)
+            m.key_pos[i] = np
+            m.key_vel[i] = 0.0
+            moving = true
+        } else {
+            let p: f32 = m.key_pos[i]
+            let v: f32 = m.key_vel[i]
+            if p > 0.0005 || std.f32.abs(v) > 0.002 {
+                let acc: f32 = -220.0 * p - 24.0 * v
+                let nv: f32 = v + acc * dt
+                let np: f32 = std.f32.clamp(p + nv * dt, 0.0, 1.0)
+                m.key_pos[i] = np
+                m.key_vel[i] = if np >= 0.999 && nv > 0.0 { -nv * 0.25 } else { nv }
+                moving = true
+            } else {
+                m.key_pos[i] = 0.0
+                m.key_vel[i] = 0.0
+            }
+        }
+    }
+
+    // 42本タイプバーの「カツン！」打撃物理＋バイブレーター（インクリボン）連動
+    let max_bar: f32 = 0.0
+    for i in 0u64..42 {
+        let p: f32 = m.bar_pos[i]
+        let v: f32 = m.bar_vel[i]
+        let h: f32 = m.bar_hold[i]
+        if p >= 0.995 && h > 0.0 {
+            // プラテン打点での「カツン！」インパクト滞在（視覚的にハッキリぶつかったと分かる！）
+            m.bar_pos[i] = 1.0
+            m.bar_hold[i] = std.f32.max(0.0, h - dt)
+            if m.bar_hold[i] <= 0.0 {
+                m.bar_vel[i] = -11.5 // キレのあるバネ戻り開始
+            }
+            moving = true
+        } else if p > 0.0005 || std.f32.abs(v) > 0.002 {
+            // 本格打鍵の振り上げ中（v > 8.0）のみ上向き駆動し、微震動や着地バウンス（v <= 8.0）は自然な戻しバネで減衰静止する！
+            let acc: f32 = if v > 8.0 { 120.0 } else { -180.0 * p - 14.0 * v }
+            let nv: f32 = v + acc * dt
+            let np: f32 = p + nv * dt
+            if np >= 1.0 {
+                np = 1.0
+                nv = 0.0
+                // プラテン衝突の瞬間に用紙微震動＋両隣タイプバーへのリアルな衝撃伝達を注入！
+                m.paper_jolt = 1.0
+                if i > 0 && m.bar_pos[i - 1] < 0.05 && m.bar_vel[i - 1] <= 0.1 {
+                    m.bar_vel[i - 1] = 1.85
+                }
+                if i + 1 < 42 && m.bar_pos[i + 1] < 0.05 && m.bar_vel[i + 1] <= 0.1 {
+                    m.bar_vel[i + 1] = 1.85
+                }
+                if m.bar_hold[i] <= 0.0 {
+                    m.bar_hold[i] = 0.042
+                }
+            } else if np < 0.0 {
+                np = 0.0
+                // フェルト枕着地時のごく小さな弾性バウンス（復元域 <= 3.2 に収め確実に完全静止へ！）
+                if nv < -2.4 {
+                    nv = std.f32.min(3.2, -nv * 0.24)
+                } else {
+                    nv = 0.0
+                }
+                m.bar_hold[i] = 0.0
+            }
+            m.bar_pos[i] = np
+            m.bar_vel[i] = nv
+            moving = true
+        } else {
+            m.bar_pos[i] = 0.0
+            m.bar_vel[i] = 0.0
+            m.bar_hold[i] = 0.0
+        }
+        if m.bar_pos[i] > max_bar {
+            max_bar = m.bar_pos[i]
+        }
+    }
+
+    // 中央V字インクリボンフォークの上下せり上がり（タイプバー打撃に同期してパチッと上がる！）
+    let rib_tgt: f32 = std.f32.clamp(max_bar * 1.35, 0.0, 1.0)
+    let dr: f32 = rib_tgt - m.ribbon_lift
+    if std.f32.abs(dr) > 0.001 {
+        m.ribbon_lift = m.ribbon_lift + dr * std.f32.min(1.0, dt * 32.0)
+        moving = true
+    } else {
+        m.ribbon_lift = rib_tgt
+    }
+    if m.paper_jolt > 0.001 {
+        m.paper_jolt = std.f32.max(0.0, m.paper_jolt - dt * 9.0)
+        moving = true
+    }
+
+    // キャリッジ水平移動＆本物の SHIFT / SHIFT LOCK キャリッジ上下リフト＆リターンレバー
+    let cdx: f32 = m.carriage_target - m.carriage_x
+    if std.f32.abs(cdx) > 0.001 {
+        m.carriage_x = m.carriage_x + cdx * std.f32.min(1.0, dt * 14.0)
+        moving = true
+    } else {
+        m.carriage_x = m.carriage_target
+    }
+    let sh_active: bool = m.shift_locked != 0 || m.key_held[33] != 0 || m.key_held[44] != 0 || m.key_pos[33] > 0.25 || m.key_pos[44] > 0.25
+    let sh_tgt: f32 = if sh_active { 1.0 } else { 0.0 }
+    let dsh: f32 = sh_tgt - m.shift_lift
+    if std.f32.abs(dsh) > 0.001 {
+        m.shift_lift = m.shift_lift + dsh * std.f32.min(1.0, dt * 22.0)
+        moving = true
+    } else {
+        m.shift_lift = sh_tgt
+    }
+    if m.lever_pull > 0.001 {
+        m.lever_pull = std.f32.max(0.0, m.lever_pull - dt * 4.5)
+        moving = true
+    }
+
+    let pd: f32 = m.paper_target - m.paper_scroll
+    if std.f32.abs(pd) > 0.001 {
+        m.paper_scroll = m.paper_scroll + pd * std.f32.min(1.0, dt * 10.0)
+        moving = true
+    } else {
+        m.paper_scroll = m.paper_target
+    }
+
+    if std.f32.abs(m.crank_vel) > 0.02 {
+        m.crank_ang = m.crank_ang + m.crank_vel * dt
+        m.tape_feed = m.tape_feed + m.crank_vel * dt * 0.08
+        m.crank_vel = m.crank_vel * std.f32.exp(-dt * 4.2)
+        moving = true
+    } else {
+        m.crank_vel = 0.0
+    }
+    if m.tape_scroll > 0.001 {
+        m.tape_scroll = std.f32.max(0.0, m.tape_scroll - dt * 3.8)
+        moving = true
+    }
+
+    if m.view_t < 1.0 {
+        m.view_t = std.f32.min(1.0, m.view_t + dt * 2.5)
+        moving = true
+    }
+
+    let dpx: f32 = m.ptr_x - m.cam_px
+    let dpy: f32 = m.ptr_y - m.cam_py
+    if std.f32.abs(dpx) > 0.001 || std.f32.abs(dpy) > 0.001 {
+        m.cam_px = m.cam_px + dpx * std.f32.min(1.0, dt * 8.0)
+        m.cam_py = m.cam_py + dpy * std.f32.min(1.0, dt * 8.0)
+        moving = true
+    } else {
+        m.cam_px = m.ptr_x
+        m.cam_py = m.ptr_y
+    }
+
+    if moving {
+        m.active_timer = std.f32.max(m.active_timer, 0.45)
+    } else if m.active_timer > 0.0 {
+        m.active_timer = std.f32.max(0.0, m.active_timer - dt)
+    }
+    m.active_timer > 0.0 || moving
+}
+
+pub fn pick_key(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32) -> i32 {
+    let p_near = app19.math.mat4_transform_pt(inv_vp, app19.math.v3(nx, ny, -1.0))
+    let p_far = app19.math.mat4_transform_pt(inv_vp, app19.math.v3(nx, ny, 1.0))
+    let dir = app19.math.v3_norm(app19.math.v3_sub(p_far, p_near))
+    if std.f32.abs(dir.y) < 0.0001 { return -1 }
+
+    let best_id: i32 = -1
+    let best_d: f32 = 999.0
+
+    for k in 0u32..KEY_COUNT {
+        let (kx, ky, kz, kr) = key_layout(k)
+        let t: f32 = (ky - p_near.y) / dir.y
+        if t <= 0.0 { continue }
+        let hx: f32 = p_near.x + dir.x * t
+        let hz: f32 = p_near.z + dir.z * t
+        if k == KEY_SPACE {
+            if std.f32.abs(hx - kx) <= (2.52 + pad_r) && std.f32.abs(hz - kz) <= (0.36 + pad_r) {
+                let d: f32 = std.f32.abs(hz - kz)
+                if d < best_d {
+                    best_d = d
+                    best_id = k.to_i32()
+                }
+            }
+        } else {
+            let dx: f32 = hx - kx
+            let dz: f32 = hz - kz
+            let d: f32 = std.f32.sqrt(dx * dx + dz * dz)
+            if d <= kr + pad_r && d < best_d {
+                best_d = d
+                best_id = k.to_i32()
+            }
+        }
+    }
+    best_id
+}
+
+test "typebar reaches impact point and returns cleanly" {
+    let m = mech_new()
+    mech_press_key(mut m, 16) // 'T'
+    let hit_peak: f32 = 0.0
+    for _ in 0u32..40 {
+        let _ = mech_step(mut m, 0.012)
+        let tb: u64 = key_to_typebar(16).to_u64()
+        if m.bar_pos[tb] > hit_peak { hit_peak = m.bar_pos[tb] }
+    }
+    assert hit_peak >= 0.99
+    assert m.paper_jolt >= 0.0
+}
+
+test "all 42 typebars converge precisely onto platen strike center" {
+    // 各タイプバー先端(ローカル (0, 0, 2.123)) が打撃角(-2.396rad)でプラテン中央打点 (0, 3.72, -2.46) へ厳密一致することを全42本検証
+    let tip = app19.math.v3(0.0, 0.0, 2.123)
+    for b in 0u32..TYPEBAR_COUNT {
+        let frac: f32 = b.to_f32() / (TYPEBAR_COUNT - 1).to_f32()
+        let fan: f32 = -1.24 + frac * 2.48
+        let hx: f32 = std.f32.sin(fan) * SEG_RADIUS
+        let hz: f32 = SEG_CENTER_Z + std.f32.cos(fan) * SEG_RADIUS
+        let mat = app19.math.mat4_mul(
+            app19.math.mat4_translate(hx, SEG_CENTER_Y, hz),
+            app19.math.mat4_mul(app19.math.mat4_rot_y(fan), app19.math.mat4_rot_x(-2.396)),
+        )
+        let wp = app19.math.mat4_transform_pt(mat, tip)
+        assert std.f32.abs(wp.x) < 0.02
+        assert std.f32.abs(wp.y - HIT_Y) < 0.02
+        assert std.f32.abs(wp.z - HIT_Z) < 0.02
+    }
+}

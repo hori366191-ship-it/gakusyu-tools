@@ -1,0 +1,1697 @@
+{
+  "schema_version": 1,
+  "grade": "5",
+  "label": "5級目安（CEFR-J A1基礎）",
+  "credit": "CEFR-J Wordlist / Vocabulary Profile (Tono Laboratory, TUFS) 準拠レベル・品詞基準",
+  "total": 120,
+  "parts": 6,
+  "words": [
+    {
+      "id": "e5:apple:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "リンゴ",
+      "en": "apple",
+      "accepts": [
+        "apple"
+      ],
+      "ipa": "/ˈæp.əl/",
+      "example_en": "I eat an apple every morning.",
+      "example_ja": "私は毎朝リンゴを食べます。"
+    },
+    {
+      "id": "e5:dog:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "犬",
+      "en": "dog",
+      "accepts": [
+        "dog"
+      ],
+      "ipa": "/dɔːɡ/",
+      "example_en": "My dog likes to run in the park.",
+      "example_ja": "私の犬は公園で走るのが好きです。"
+    },
+    {
+      "id": "e5:tokyo:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "東京",
+      "en": "Tokyo",
+      "accepts": [
+        "tokyo"
+      ],
+      "ipa": "/ˈtoʊ.kjoʊ/",
+      "example_en": "She lives in Tokyo with her family.",
+      "example_ja": "彼女は家族と東京に住んでいます。"
+    },
+    {
+      "id": "e5:cat:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "猫",
+      "en": "cat",
+      "accepts": [
+        "cat"
+      ],
+      "ipa": "/kæt/",
+      "example_en": "A white cat is sleeping on the sofa.",
+      "example_ja": "白い猫がソファの上で眠っています。"
+    },
+    {
+      "id": "e5:book:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "本",
+      "en": "book",
+      "accepts": [
+        "book"
+      ],
+      "ipa": "/bʊk/",
+      "example_en": "This book is very interesting.",
+      "example_ja": "この本はとても面白いです。"
+    },
+    {
+      "id": "e5:school:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "学校",
+      "en": "school",
+      "accepts": [
+        "school"
+      ],
+      "ipa": "/skuːl/",
+      "example_en": "I walk to school with my friend.",
+      "example_ja": "私は友達と歩いて学校へ行きます。"
+    },
+    {
+      "id": "e5:teacher:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "先生",
+      "en": "teacher",
+      "accepts": [
+        "teacher"
+      ],
+      "ipa": "/ˈtiː.tʃər/",
+      "example_en": "Our English teacher is very kind.",
+      "example_ja": "私たちの英語の先生はとても親切です。"
+    },
+    {
+      "id": "e5:student:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "生徒・学生",
+      "en": "student",
+      "accepts": [
+        "student"
+      ],
+      "ipa": "/ˈstjuː.dənt/",
+      "example_en": "He is a junior high school student.",
+      "example_ja": "彼は中学生です。"
+    },
+    {
+      "id": "e5:friend:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "友達",
+      "en": "friend",
+      "accepts": [
+        "friend"
+      ],
+      "ipa": "/frend/",
+      "example_en": "Ken is my best friend.",
+      "example_ja": "ケンは私の親友です。"
+    },
+    {
+      "id": "e5:family:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "家族",
+      "en": "family",
+      "accepts": [
+        "family"
+      ],
+      "ipa": "/ˈfæm.ə.li/",
+      "example_en": "There are four people in my family.",
+      "example_ja": "私の家族は4人です。"
+    },
+    {
+      "id": "e5:mother:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "母",
+      "en": "mother",
+      "accepts": [
+        "mother",
+        "mom"
+      ],
+      "ipa": "/ˈmʌð.ər/",
+      "example_en": "My mother makes delicious curry.",
+      "example_ja": "私の母はおいしいカレーを作ります。"
+    },
+    {
+      "id": "e5:father:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "父",
+      "en": "father",
+      "accepts": [
+        "father",
+        "dad"
+      ],
+      "ipa": "/ˈfɑː.ðər/",
+      "example_en": "My father works at a bank.",
+      "example_ja": "私の父は銀行で働いています。"
+    },
+    {
+      "id": "e5:sister:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "姉・妹",
+      "en": "sister",
+      "accepts": [
+        "sister"
+      ],
+      "ipa": "/ˈsɪs.tər/",
+      "example_en": "I have an older sister.",
+      "example_ja": "私には姉が1人います。"
+    },
+    {
+      "id": "e5:brother:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "兄・弟",
+      "en": "brother",
+      "accepts": [
+        "brother"
+      ],
+      "ipa": "/ˈbrʌð.ər/",
+      "example_en": "My little brother plays soccer.",
+      "example_ja": "私の弟はサッカーをします。"
+    },
+    {
+      "id": "e5:water:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "水",
+      "en": "water",
+      "accepts": [
+        "water"
+      ],
+      "ipa": "/ˈwɔː.tər/",
+      "example_en": "Please give me a glass of water.",
+      "example_ja": "水を1杯ください。"
+    },
+    {
+      "id": "e5:milk:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "牛乳",
+      "en": "milk",
+      "accepts": [
+        "milk"
+      ],
+      "ipa": "/mɪlk/",
+      "example_en": "I drink warm milk before bed.",
+      "example_ja": "私は寝る前に温かい牛乳を飲みます。"
+    },
+    {
+      "id": "e5:bread:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "パン",
+      "en": "bread",
+      "accepts": [
+        "bread"
+      ],
+      "ipa": "/bred/",
+      "example_en": "We have bread and eggs for breakfast.",
+      "example_ja": "朝食にパンと卵を食べます。"
+    },
+    {
+      "id": "e5:house:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "家（建物）",
+      "en": "house",
+      "accepts": [
+        "house"
+      ],
+      "ipa": "/haʊs/",
+      "example_en": "They live in a big red house.",
+      "example_ja": "彼らは大きな赤い家に住んでいます。"
+    },
+    {
+      "id": "e5:room:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "部屋",
+      "en": "room",
+      "accepts": [
+        "room"
+      ],
+      "ipa": "/ruːm/",
+      "example_en": "Clean your room before dinner.",
+      "example_ja": "夕食前に部屋を掃除しなさい。"
+    },
+    {
+      "id": "e5:desk:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 1,
+      "ja": "机",
+      "en": "desk",
+      "accepts": [
+        "desk"
+      ],
+      "ipa": "/desk/",
+      "example_en": "There is a lamp on my desk.",
+      "example_ja": "私の机の上にランプがあります。"
+    },
+    {
+      "id": "e5:chair:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "いす",
+      "en": "chair",
+      "accepts": [
+        "chair"
+      ],
+      "ipa": "/tʃer/",
+      "example_en": "Please sit down on this chair.",
+      "example_ja": "このいすに座ってください。"
+    },
+    {
+      "id": "e5:pen:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "ペン",
+      "en": "pen",
+      "accepts": [
+        "pen"
+      ],
+      "ipa": "/pen/",
+      "example_en": "May I use your blue pen?",
+      "example_ja": "あなたの青いペンを使ってもいいですか？"
+    },
+    {
+      "id": "e5:pencil:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "鉛筆",
+      "en": "pencil",
+      "accepts": [
+        "pencil"
+      ],
+      "ipa": "/ˈpen.səl/",
+      "example_en": "Write your name with a pencil.",
+      "example_ja": "鉛筆で名前を書いてください。"
+    },
+    {
+      "id": "e5:bag:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "かばん",
+      "en": "bag",
+      "accepts": [
+        "bag"
+      ],
+      "ipa": "/bæɡ/",
+      "example_en": "My school bag is very heavy.",
+      "example_ja": "私の通学かばんはとても重いです。"
+    },
+    {
+      "id": "e5:clock:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "時計（掛け・置き）",
+      "en": "clock",
+      "accepts": [
+        "clock"
+      ],
+      "ipa": "/klɑːk/",
+      "example_en": "Look at the clock on the wall.",
+      "example_ja": "壁の時計を見てください。"
+    },
+    {
+      "id": "e5:time:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "時間",
+      "en": "time",
+      "accepts": [
+        "time"
+      ],
+      "ipa": "/taɪm/",
+      "example_en": "What time do you get up?",
+      "example_ja": "何時に起きますか？"
+    },
+    {
+      "id": "e5:morning:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "朝",
+      "en": "morning",
+      "accepts": [
+        "morning"
+      ],
+      "ipa": "/ˈmɔːr.nɪŋ/",
+      "example_en": "Good morning, everyone.",
+      "example_ja": "みなさん、おはようございます。"
+    },
+    {
+      "id": "e5:night:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "夜",
+      "en": "night",
+      "accepts": [
+        "night"
+      ],
+      "ipa": "/naɪt/",
+      "example_en": "The stars are bright at night.",
+      "example_ja": "夜は星が明るいです。"
+    },
+    {
+      "id": "e5:sunday:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "日曜日",
+      "en": "Sunday",
+      "accepts": [
+        "sunday"
+      ],
+      "ipa": "/ˈsʌn.deɪ/",
+      "example_en": "I play tennis every Sunday.",
+      "example_ja": "私は毎週日曜日にテニスをします。"
+    },
+    {
+      "id": "e5:summer:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "夏",
+      "en": "summer",
+      "accepts": [
+        "summer"
+      ],
+      "ipa": "/ˈsʌm.ər/",
+      "example_en": "It is very hot in summer.",
+      "example_ja": "夏はとても暑いです。"
+    },
+    {
+      "id": "e5:winter:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "冬",
+      "en": "winter",
+      "accepts": [
+        "winter"
+      ],
+      "ipa": "/ˈwɪn.tər/",
+      "example_en": "It often snows here in winter.",
+      "example_ja": "ここは冬によく雪が降ります。"
+    },
+    {
+      "id": "e5:flower:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "花",
+      "en": "flower",
+      "accepts": [
+        "flower"
+      ],
+      "ipa": "/ˈflaʊ.ər/",
+      "example_en": "That yellow flower is pretty.",
+      "example_ja": "あの黄色い花はきれいです。"
+    },
+    {
+      "id": "e5:tree:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "木",
+      "en": "tree",
+      "accepts": [
+        "tree"
+      ],
+      "ipa": "/triː/",
+      "example_en": "A bird is singing in the tree.",
+      "example_ja": "鳥が木の中で歌っています。"
+    },
+    {
+      "id": "e5:park:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "公園",
+      "en": "park",
+      "accepts": [
+        "park"
+      ],
+      "ipa": "/pɑːrk/",
+      "example_en": "Let us go to the park.",
+      "example_ja": "公園へ行きましょう。"
+    },
+    {
+      "id": "e5:station:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "駅",
+      "en": "station",
+      "accepts": [
+        "station"
+      ],
+      "ipa": "/ˈsteɪ.ʃən/",
+      "example_en": "The station is near my house.",
+      "example_ja": "駅は私の家の近くです。"
+    },
+    {
+      "id": "e5:train:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "電車",
+      "en": "train",
+      "accepts": [
+        "train"
+      ],
+      "ipa": "/treɪn/",
+      "example_en": "I go to town by train.",
+      "example_ja": "私は電車で町へ行きます。"
+    },
+    {
+      "id": "e5:bike:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "自転車",
+      "en": "bike",
+      "accepts": [
+        "bike",
+        "bicycle"
+      ],
+      "ipa": "/baɪk/",
+      "example_en": "He rides his bike to school.",
+      "example_ja": "彼は自転車で学校へ通います。"
+    },
+    {
+      "id": "e5:music:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "音楽",
+      "en": "music",
+      "accepts": [
+        "music"
+      ],
+      "ipa": "/ˈmjuː.zɪk/",
+      "example_en": "She likes listening to music.",
+      "example_ja": "彼女は音楽を聴くのが好きです。"
+    },
+    {
+      "id": "e5:soccer:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "サッカー",
+      "en": "soccer",
+      "accepts": [
+        "soccer"
+      ],
+      "ipa": "/ˈsɑː.kər/",
+      "example_en": "They play soccer after school.",
+      "example_ja": "彼らは放課後にサッカーをします。"
+    },
+    {
+      "id": "e5:color:noun",
+      "grade": "5",
+      "pos": "noun",
+      "part": 2,
+      "ja": "色",
+      "en": "color",
+      "accepts": [
+        "color",
+        "colour"
+      ],
+      "ipa": "/ˈkʌl.ər/",
+      "example_en": "What color do you like best?",
+      "example_ja": "どの色が一番好きですか？"
+    },
+    {
+      "id": "e5:go:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "行く",
+      "en": "go",
+      "accepts": [
+        "go"
+      ],
+      "ipa": "/ɡoʊ/",
+      "example_en": "I go to the library on Saturdays.",
+      "example_ja": "土曜日に図書館へ行きます。"
+    },
+    {
+      "id": "e5:come:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "来る",
+      "en": "come",
+      "accepts": [
+        "come"
+      ],
+      "ipa": "/kʌm/",
+      "example_en": "Please come to my birthday party.",
+      "example_ja": "私の誕生日パーティーに来てください。"
+    },
+    {
+      "id": "e5:eat:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "食べる",
+      "en": "eat",
+      "accepts": [
+        "eat"
+      ],
+      "ipa": "/iːt/",
+      "example_en": "We eat lunch at twelve.",
+      "example_ja": "私たちは12時に昼食を食べます。"
+    },
+    {
+      "id": "e5:drink:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "飲む",
+      "en": "drink",
+      "accepts": [
+        "drink"
+      ],
+      "ipa": "/drɪŋk/",
+      "example_en": "I drink green tea after dinner.",
+      "example_ja": "夕食のあとに緑茶を飲みます。"
+    },
+    {
+      "id": "e5:read:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "読む",
+      "en": "read",
+      "accepts": [
+        "read"
+      ],
+      "ipa": "/riːd/",
+      "example_en": "He reads a comic book every night.",
+      "example_ja": "彼は毎晩まんがを読みます。"
+    },
+    {
+      "id": "e5:write:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "書く",
+      "en": "write",
+      "accepts": [
+        "write"
+      ],
+      "ipa": "/raɪt/",
+      "example_en": "Please write your answer here.",
+      "example_ja": "ここに答えを書いてください。"
+    },
+    {
+      "id": "e5:speak:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "話す（言語を）",
+      "en": "speak",
+      "accepts": [
+        "speak"
+      ],
+      "ipa": "/spiːk/",
+      "example_en": "Can you speak English?",
+      "example_ja": "英語を話せますか？"
+    },
+    {
+      "id": "e5:listen:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "聞く（耳を傾ける）",
+      "en": "listen",
+      "accepts": [
+        "listen"
+      ],
+      "ipa": "/ˈlɪs.ən/",
+      "example_en": "Listen to this song carefully.",
+      "example_ja": "この歌をよく聴いてください。"
+    },
+    {
+      "id": "e5:look:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "見る（目を向ける）",
+      "en": "look",
+      "accepts": [
+        "look"
+      ],
+      "ipa": "/lʊk/",
+      "example_en": "Look at the white cloud.",
+      "example_ja": "あの白い雲を見てください。"
+    },
+    {
+      "id": "e5:watch:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "見る（テレビ・試合を）",
+      "en": "watch",
+      "accepts": [
+        "watch"
+      ],
+      "ipa": "/wɑːtʃ/",
+      "example_en": "I watch baseball games on TV.",
+      "example_ja": "テレビで野球の試合を見ます。"
+    },
+    {
+      "id": "e5:see:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "見る・会う（目に入る）",
+      "en": "see",
+      "accepts": [
+        "see"
+      ],
+      "ipa": "/siː/",
+      "example_en": "I can see Mount Fuji from here.",
+      "example_ja": "ここから富士山が見えます。"
+    },
+    {
+      "id": "e5:play:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "遊ぶ・演奏する",
+      "en": "play",
+      "accepts": [
+        "play"
+      ],
+      "ipa": "/pleɪ/",
+      "example_en": "She plays the piano very well.",
+      "example_ja": "彼女はとても上手にピアノを弾きます。"
+    },
+    {
+      "id": "e5:study:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "勉強する",
+      "en": "study",
+      "accepts": [
+        "study"
+      ],
+      "ipa": "/ˈstʌd.i/",
+      "example_en": "I study math for an hour every day.",
+      "example_ja": "毎日1時間数学を勉強します。"
+    },
+    {
+      "id": "e5:like:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "好きである",
+      "en": "like",
+      "accepts": [
+        "like"
+      ],
+      "ipa": "/laɪk/",
+      "example_en": "I like sweet strawberries.",
+      "example_ja": "私は甘いイチゴが好きです。"
+    },
+    {
+      "id": "e5:love:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "大好きである・愛する",
+      "en": "love",
+      "accepts": [
+        "love"
+      ],
+      "ipa": "/lʌv/",
+      "example_en": "We love our cute puppy.",
+      "example_ja": "私たちはかわいい子犬が大好きです。"
+    },
+    {
+      "id": "e5:want:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "欲しい・〜したい",
+      "en": "want",
+      "accepts": [
+        "want"
+      ],
+      "ipa": "/wɑːnt/",
+      "example_en": "I want a new notebook.",
+      "example_ja": "新しいノートが欲しいです。"
+    },
+    {
+      "id": "e5:have:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "持っている・食べる",
+      "en": "have",
+      "accepts": [
+        "have"
+      ],
+      "ipa": "/hæv/",
+      "example_en": "I have two pencils in my case.",
+      "example_ja": "筆箱に鉛筆を2本持っています。"
+    },
+    {
+      "id": "e5:make:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "作る",
+      "en": "make",
+      "accepts": [
+        "make"
+      ],
+      "ipa": "/meɪk/",
+      "example_en": "Let us make sandwiches together.",
+      "example_ja": "一緒にサンドイッチを作りましょう。"
+    },
+    {
+      "id": "e5:open:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "開ける",
+      "en": "open",
+      "accepts": [
+        "open"
+      ],
+      "ipa": "/ˈoʊ.pən/",
+      "example_en": "Please open the window.",
+      "example_ja": "窓を開けてください。"
+    },
+    {
+      "id": "e5:close:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 3,
+      "ja": "閉める",
+      "en": "close",
+      "accepts": [
+        "close"
+      ],
+      "ipa": "/kloʊz/",
+      "example_en": "Close your eyes for a moment.",
+      "example_ja": "少しの間、目を閉じてください。"
+    },
+    {
+      "id": "e5:run:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "走る",
+      "en": "run",
+      "accepts": [
+        "run"
+      ],
+      "ipa": "/rʌn/",
+      "example_en": "He can run very fast.",
+      "example_ja": "彼はとても速く走れます。"
+    },
+    {
+      "id": "e5:walk:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "歩く",
+      "en": "walk",
+      "accepts": [
+        "walk"
+      ],
+      "ipa": "/wɔːk/",
+      "example_en": "I walk my dog every morning.",
+      "example_ja": "毎朝犬の散歩をします。"
+    },
+    {
+      "id": "e5:swim:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "泳ぐ",
+      "en": "swim",
+      "accepts": [
+        "swim"
+      ],
+      "ipa": "/swɪm/",
+      "example_en": "She swims in the pool on Fridays.",
+      "example_ja": "金曜日にプールで泳ぎます。"
+    },
+    {
+      "id": "e5:sing:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "歌う",
+      "en": "sing",
+      "accepts": [
+        "sing"
+      ],
+      "ipa": "/sɪŋ/",
+      "example_en": "Let us sing a happy song.",
+      "example_ja": "楽しい歌を歌いましょう。"
+    },
+    {
+      "id": "e5:dance:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "踊る",
+      "en": "dance",
+      "accepts": [
+        "dance"
+      ],
+      "ipa": "/dæns/",
+      "example_en": "They dance together at the festival.",
+      "example_ja": "祭りで一緒に踊ります。"
+    },
+    {
+      "id": "e5:cook:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "料理する",
+      "en": "cook",
+      "accepts": [
+        "cook"
+      ],
+      "ipa": "/kʊk/",
+      "example_en": "My father cooks dinner on Sundays.",
+      "example_ja": "父は日曜日に夕食を作ります。"
+    },
+    {
+      "id": "e5:sleep:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "眠る",
+      "en": "sleep",
+      "accepts": [
+        "sleep"
+      ],
+      "ipa": "/sliːp/",
+      "example_en": "I sleep for eight hours every night.",
+      "example_ja": "毎晩8時間眠ります。"
+    },
+    {
+      "id": "e5:live:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "住む",
+      "en": "live",
+      "accepts": [
+        "live"
+      ],
+      "ipa": "/lɪv/",
+      "example_en": "Where do you live?",
+      "example_ja": "どこに住んでいますか？"
+    },
+    {
+      "id": "e5:work:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "働く",
+      "en": "work",
+      "accepts": [
+        "work"
+      ],
+      "ipa": "/wɜːrk/",
+      "example_en": "She works at a flower shop.",
+      "example_ja": "彼女は花屋で働いています。"
+    },
+    {
+      "id": "e5:help:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "手伝う・助ける",
+      "en": "help",
+      "accepts": [
+        "help"
+      ],
+      "ipa": "/help/",
+      "example_en": "Can you help me with this box?",
+      "example_ja": "この箱を持つのを手伝ってくれますか？"
+    },
+    {
+      "id": "e5:buy:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "買う",
+      "en": "buy",
+      "accepts": [
+        "buy"
+      ],
+      "ipa": "/baɪ/",
+      "example_en": "I want to buy a red cap.",
+      "example_ja": "赤い帽子を買いたいです。"
+    },
+    {
+      "id": "e5:use:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "使う",
+      "en": "use",
+      "accepts": [
+        "use"
+      ],
+      "ipa": "/juːz/",
+      "example_en": "We use a computer in class.",
+      "example_ja": "授業でコンピュータを使います。"
+    },
+    {
+      "id": "e5:know:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "知っている",
+      "en": "know",
+      "accepts": [
+        "know"
+      ],
+      "ipa": "/noʊ/",
+      "example_en": "I know his name.",
+      "example_ja": "彼の名前を知っています。"
+    },
+    {
+      "id": "e5:think:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "思う・考える",
+      "en": "think",
+      "accepts": [
+        "think"
+      ],
+      "ipa": "/θɪŋk/",
+      "example_en": "I think this cake is yummy.",
+      "example_ja": "このケーキはおいしいと思います。"
+    },
+    {
+      "id": "e5:meet:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "会う",
+      "en": "meet",
+      "accepts": [
+        "meet"
+      ],
+      "ipa": "/miːt/",
+      "example_en": "Nice to meet you.",
+      "example_ja": "はじめまして。"
+    },
+    {
+      "id": "e5:wash:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "洗う",
+      "en": "wash",
+      "accepts": [
+        "wash"
+      ],
+      "ipa": "/wɑːʃ/",
+      "example_en": "Wash your hands before meals.",
+      "example_ja": "食事の前に手を洗いなさい。"
+    },
+    {
+      "id": "e5:clean:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "掃除する",
+      "en": "clean",
+      "accepts": [
+        "clean"
+      ],
+      "ipa": "/kliːn/",
+      "example_en": "We clean our classroom together.",
+      "example_ja": "みんなで教室を掃除します。"
+    },
+    {
+      "id": "e5:sit:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "座る",
+      "en": "sit",
+      "accepts": [
+        "sit"
+      ],
+      "ipa": "/sɪt/",
+      "example_en": "Please sit next to me.",
+      "example_ja": "私の隣に座ってください。"
+    },
+    {
+      "id": "e5:stand:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "立つ",
+      "en": "stand",
+      "accepts": [
+        "stand"
+      ],
+      "ipa": "/stænd/",
+      "example_en": "Please stand up now.",
+      "example_ja": "今立ってください。"
+    },
+    {
+      "id": "e5:stop:verb",
+      "grade": "5",
+      "pos": "verb",
+      "part": 4,
+      "ja": "止まる・止める",
+      "en": "stop",
+      "accepts": [
+        "stop"
+      ],
+      "ipa": "/stɑːp/",
+      "example_en": "The bus stops in front of the park.",
+      "example_ja": "バスは公園の前で止まります。"
+    },
+    {
+      "id": "e5:big:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "大きい",
+      "en": "big",
+      "accepts": [
+        "big",
+        "large"
+      ],
+      "ipa": "/bɪɡ/",
+      "example_en": "An elephant is a very big animal.",
+      "example_ja": "ゾウはとても大きな動物です。"
+    },
+    {
+      "id": "e5:small:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "小さい",
+      "en": "small",
+      "accepts": [
+        "small",
+        "little"
+      ],
+      "ipa": "/smɔːl/",
+      "example_en": "That small bird is cute.",
+      "example_ja": "あの小さな鳥はかわいいです。"
+    },
+    {
+      "id": "e5:new:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "新しい",
+      "en": "new",
+      "accepts": [
+        "new"
+      ],
+      "ipa": "/nuː/",
+      "example_en": "I have a new pair of shoes.",
+      "example_ja": "新しい靴を持っています。"
+    },
+    {
+      "id": "e5:old:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "古い・年をとった",
+      "en": "old",
+      "accepts": [
+        "old"
+      ],
+      "ipa": "/oʊld/",
+      "example_en": "This is a very old temple.",
+      "example_ja": "これはとても古いお寺です。"
+    },
+    {
+      "id": "e5:good:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "良い",
+      "en": "good",
+      "accepts": [
+        "good"
+      ],
+      "ipa": "/ɡʊd/",
+      "example_en": "Have a good day!",
+      "example_ja": "良い一日を！"
+    },
+    {
+      "id": "e5:bad:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "悪い",
+      "en": "bad",
+      "accepts": [
+        "bad"
+      ],
+      "ipa": "/bæd/",
+      "example_en": "The weather is bad today.",
+      "example_ja": "今日は天気が悪いです。"
+    },
+    {
+      "id": "e5:happy:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "うれしい・幸せな",
+      "en": "happy",
+      "accepts": [
+        "happy"
+      ],
+      "ipa": "/ˈhæp.i/",
+      "example_en": "I am very happy to see you.",
+      "example_ja": "あなたに会えてとてもうれしいです。"
+    },
+    {
+      "id": "e5:sad:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "悲しい",
+      "en": "sad",
+      "accepts": [
+        "sad"
+      ],
+      "ipa": "/sæd/",
+      "example_en": "This movie has a sad ending.",
+      "example_ja": "この映画は悲しい結末です。"
+    },
+    {
+      "id": "e5:hot:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "暑い・熱い",
+      "en": "hot",
+      "accepts": [
+        "hot"
+      ],
+      "ipa": "/hɑːt/",
+      "example_en": "Be careful, the soup is hot.",
+      "example_ja": "気をつけて、スープは熱いです。"
+    },
+    {
+      "id": "e5:cold:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "寒い・冷たい",
+      "en": "cold",
+      "accepts": [
+        "cold"
+      ],
+      "ipa": "/koʊld/",
+      "example_en": "It is very cold this morning.",
+      "example_ja": "今朝はとても寒いです。"
+    },
+    {
+      "id": "e5:tall:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "背が高い",
+      "en": "tall",
+      "accepts": [
+        "tall"
+      ],
+      "ipa": "/tɔːl/",
+      "example_en": "My brother is very tall.",
+      "example_ja": "私の兄はとても背が高いです。"
+    },
+    {
+      "id": "e5:long:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "長い",
+      "en": "long",
+      "accepts": [
+        "long"
+      ],
+      "ipa": "/lɔːŋ/",
+      "example_en": "She has long black hair.",
+      "example_ja": "彼女は長い黒髪です。"
+    },
+    {
+      "id": "e5:short:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "短い・背が低い",
+      "en": "short",
+      "accepts": [
+        "short"
+      ],
+      "ipa": "/ʃɔːrt/",
+      "example_en": "This pencil is too short.",
+      "example_ja": "この鉛筆は短すぎます。"
+    },
+    {
+      "id": "e5:fast:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "速い",
+      "en": "fast",
+      "accepts": [
+        "fast",
+        "quick"
+      ],
+      "ipa": "/fæst/",
+      "example_en": "The bullet train is very fast.",
+      "example_ja": "新幹線はとても速いです。"
+    },
+    {
+      "id": "e5:slow:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "遅い（スピードが）",
+      "en": "slow",
+      "accepts": [
+        "slow"
+      ],
+      "ipa": "/sloʊ/",
+      "example_en": "A turtle is a slow animal.",
+      "example_ja": "カメは動きの遅い動物です。"
+    },
+    {
+      "id": "e5:cute:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "かわいい",
+      "en": "cute",
+      "accepts": [
+        "cute"
+      ],
+      "ipa": "/kjuːt/",
+      "example_en": "Look at that cute kitten.",
+      "example_ja": "あのかわいい子猫を見て。"
+    },
+    {
+      "id": "e5:nice:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "すてきな・親切な",
+      "en": "nice",
+      "accepts": [
+        "nice"
+      ],
+      "ipa": "/naɪs/",
+      "example_en": "What a nice picture!",
+      "example_ja": "なんてすてきな絵でしょう！"
+    },
+    {
+      "id": "e5:busy:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "忙しい",
+      "en": "busy",
+      "accepts": [
+        "busy"
+      ],
+      "ipa": "/ˈbɪz.i/",
+      "example_en": "My mother is busy on Mondays.",
+      "example_ja": "母は月曜日に忙しいです。"
+    },
+    {
+      "id": "e5:hungry:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "おなかがすいた",
+      "en": "hungry",
+      "accepts": [
+        "hungry"
+      ],
+      "ipa": "/ˈhʌŋ.ɡri/",
+      "example_en": "I am hungry after practice.",
+      "example_ja": "練習のあとでおなかがすきました。"
+    },
+    {
+      "id": "e5:kind:adj",
+      "grade": "5",
+      "pos": "adj",
+      "part": 5,
+      "ja": "親切な",
+      "en": "kind",
+      "accepts": [
+        "kind"
+      ],
+      "ipa": "/kaɪnd/",
+      "example_en": "Thank you, you are very kind.",
+      "example_ja": "ありがとう、とても親切ですね。"
+    },
+    {
+      "id": "e5:very:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "とても",
+      "en": "very",
+      "accepts": [
+        "very"
+      ],
+      "ipa": "/ˈver.i/",
+      "example_en": "This book is very useful.",
+      "example_ja": "この本はとても役に立ちます。"
+    },
+    {
+      "id": "e5:always:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "いつも",
+      "en": "always",
+      "accepts": [
+        "always"
+      ],
+      "ipa": "/ˈɔːl.weɪz/",
+      "example_en": "I always brush my teeth after meals.",
+      "example_ja": "食後はいつも歯を磨きます。"
+    },
+    {
+      "id": "e5:often:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "よく・しばしば",
+      "en": "often",
+      "accepts": [
+        "often"
+      ],
+      "ipa": "/ˈɔːf.ən/",
+      "example_en": "We often go swimming in July.",
+      "example_ja": "7月にはよく泳ぎに行きます。"
+    },
+    {
+      "id": "e5:sometimes:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "ときどき",
+      "en": "sometimes",
+      "accepts": [
+        "sometimes"
+      ],
+      "ipa": "/ˈsʌm.taɪmz/",
+      "example_en": "Sometimes I walk to the station.",
+      "example_ja": "ときどき駅まで歩きます。"
+    },
+    {
+      "id": "e5:never:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "決して〜ない",
+      "en": "never",
+      "accepts": [
+        "never"
+      ],
+      "ipa": "/ˈnev.ər/",
+      "example_en": "He is never late for school.",
+      "example_ja": "彼は決して学校に遅刻しません。"
+    },
+    {
+      "id": "e5:here:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "ここに",
+      "en": "here",
+      "accepts": [
+        "here"
+      ],
+      "ipa": "/hɪr/",
+      "example_en": "Please come here.",
+      "example_ja": "こちらへ来てください。"
+    },
+    {
+      "id": "e5:there:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "そこに・あそこに",
+      "en": "there",
+      "accepts": [
+        "there"
+      ],
+      "ipa": "/ðer/",
+      "example_en": "Put your bag over there.",
+      "example_ja": "あそこにかばんを置いてください。"
+    },
+    {
+      "id": "e5:now:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "今",
+      "en": "now",
+      "accepts": [
+        "now"
+      ],
+      "ipa": "/naʊ/",
+      "example_en": "I am studying English now.",
+      "example_ja": "今、英語を勉強しています。"
+    },
+    {
+      "id": "e5:today:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "今日",
+      "en": "today",
+      "accepts": [
+        "today"
+      ],
+      "ipa": "/təˈdeɪ/",
+      "example_en": "It is sunny today.",
+      "example_ja": "今日は晴れです。"
+    },
+    {
+      "id": "e5:tomorrow:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "明日",
+      "en": "tomorrow",
+      "accepts": [
+        "tomorrow"
+      ],
+      "ipa": "/təˈmɑː.roʊ/",
+      "example_en": "See you tomorrow!",
+      "example_ja": "また明日ね！"
+    },
+    {
+      "id": "e5:yesterday:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "昨日",
+      "en": "yesterday",
+      "accepts": [
+        "yesterday"
+      ],
+      "ipa": "/ˈjes.tər.deɪ/",
+      "example_en": "I visited my uncle yesterday.",
+      "example_ja": "昨日おじを訪ねました。"
+    },
+    {
+      "id": "e5:well:adv",
+      "grade": "5",
+      "pos": "adv",
+      "part": 6,
+      "ja": "上手に・よく",
+      "en": "well",
+      "accepts": [
+        "well"
+      ],
+      "ipa": "/wel/",
+      "example_en": "She speaks Japanese very well.",
+      "example_ja": "彼女は日本語をとても上手に話します。"
+    },
+    {
+      "id": "e5:under:other",
+      "grade": "5",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜の下に",
+      "en": "under",
+      "accepts": [
+        "under"
+      ],
+      "ipa": "/ˈʌn.dər/",
+      "example_en": "The ball is under the desk.",
+      "example_ja": "ボールは机の下にあります。"
+    },
+    {
+      "id": "e5:near:other",
+      "grade": "5",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜の近くに",
+      "en": "near",
+      "accepts": [
+        "near"
+      ],
+      "ipa": "/nɪr/",
+      "example_en": "There is a bakery near my house.",
+      "example_ja": "家の近くにパン屋があります。"
+    },
+    {
+      "id": "e5:with:other",
+      "grade": "5",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜と一緒に",
+      "en": "with",
+      "accepts": [
+        "with"
+      ],
+      "ipa": "/wɪð/",
+      "example_en": "I play games with my sister.",
+      "example_ja": "妹と一緒にゲームをします。"
+    },
+    {
+      "id": "e5:after:other",
+      "grade": "5",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜のあとに",
+      "en": "after",
+      "accepts": [
+        "after"
+      ],
+      "ipa": "/ˈæf.tər/",
+      "example_en": "Let us talk after class.",
+      "example_ja": "授業のあとに話しましょう。"
+    },
+    {
+      "id": "e5:before:other",
+      "grade": "5",
+      "pos": "other",
+      "part": 6,
+      "ja": "〜の前に",
+      "en": "before",
+      "accepts": [
+        "before"
+      ],
+      "ipa": "/bɪˈfɔːr/",
+      "example_en": "Wash your hands before lunch.",
+      "example_ja": "昼食の前に手を洗ってください。"
+    },
+    {
+      "id": "e5:because:other",
+      "grade": "5",
+      "pos": "other",
+      "part": 6,
+      "ja": "なぜなら〜だから",
+      "en": "because",
+      "accepts": [
+        "because"
+      ],
+      "ipa": "/bɪˈkɔːz/",
+      "example_en": "I like spring because it is warm.",
+      "example_ja": "暖かいので春が好きです。"
+    },
+    {
+      "id": "e5:when:other",
+      "grade": "5",
+      "pos": "other",
+      "part": 6,
+      "ja": "いつ（疑問詞）",
+      "en": "when",
+      "accepts": [
+        "when"
+      ],
+      "ipa": "/wen/",
+      "example_en": "When is your birthday?",
+      "example_ja": "あなたの誕生日はいつですか？"
+    },
+    {
+      "id": "e5:where:other",
+      "grade": "5",
+      "pos": "other",
+      "part": 6,
+      "ja": "どこに（疑問詞）",
+      "en": "where",
+      "accepts": [
+        "where"
+      ],
+      "ipa": "/wer/",
+      "example_en": "Where is the post office?",
+      "example_ja": "郵便局はどこですか？"
+    }
+  ]
+}

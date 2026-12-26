@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>レトロタイプライター英単語（3Dモデル試作）</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1a120b; color: #f5e6d3;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .corner-bar {
+    position: fixed; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 20;
+    display: flex; gap: 8px; align-items: center;
+  }
+  .pill {
+    appearance: none; border: 1px solid rgba(255, 204, 136, .28);
+    background: rgba(18, 12, 8, .72); color: #f2dec4;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 8px 13px; min-height: 38px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; font-family: inherit;
+    cursor: pointer; transition: background .15s, border-color .15s, transform .1s;
+  }
+  .pill:hover { background: rgba(54, 34, 18, .92); border-color: rgba(255, 178, 86, .76); }
+  .pill:active { transform: scale(.97); }
+  .pill[aria-pressed="true"] { border-color: #d99b43; color: #fff2dc; }
+  #diag {
+    position: fixed; left: 12px; bottom: 62px; z-index: 20;
+    background: rgba(16, 11, 8, .88); border: 1px solid rgba(255, 198, 128, .25);
+    border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.5;
+    color: #e8d5bc; min-width: 240px; display: none;
+  }
+  #diag.open { display: block; }
+  #diag-text { white-space: pre; }
+  #err-box {
+    position: fixed; inset: 16px; z-index: 100; display: none;
+    background: rgba(30, 8, 8, .94); border: 1px solid #f87171; border-radius: 10px;
+    padding: 16px; color: #fecaca; font-size: 12px; line-height: 1.6; overflow: auto;
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="diag" aria-live="off">
+  <div id="diag-text"></div>
+  <div style="margin-top:6px"><button id="btn-test-tone" class="pill" type="button" style="min-height:30px;padding:4px 10px;font-size:12px">テスト音</button></div>
+</div>
+<div class="corner-bar">
+  <button id="btn-view" class="pill" type="button">視点: 俯瞰</button>
+  <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
+  <button id="btn-diag" class="pill" type="button" aria-pressed="false">HUD</button>
+</div>
+<div id="err-box" role="alert"><pre id="err-msg"></pre></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const WASM_B64 = "__WASM_BASE64__";
+  const SAMPLE_RATE = 48000;
+
+  const canvas = document.getElementById('gl');
+  const diagEl = document.getElementById('diag');
+  const diagText = document.getElementById('diag-text');
+  const errBox = document.getElementById('err-box');
+  const errMsg = document.getElementById('err-msg');
+  const btnView = document.getElementById('btn-view');
+  const btnMute = document.getElementById('btn-mute');
+  const btnDiag = document.getElementById('btn-diag');
+  const btnTestTone = document.getElementById('btn-test-tone');
+
+  const errors = [];
+  function recordError(msg) {
+    console.error('[app19]', msg);
+    errors.push(String(msg));
+    errBox.style.display = 'block';
+    errMsg.textContent = errors.join('\n\n');
+  }
+
+  function decodeBase64(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  let gl = null;
+  let extColorFloat = null, extColorHalf = null, extAniso = null;
+  let maxAniso = 1, maxSamples = 0, floatLinear = false, halfLinear = false;
+  let emptyVao = null, contextLost = false;
+  const programs = [null], uniformLocs = [null], meshes = [null], textures = [null], targets = [null];
+  let drawCalls = 0, wasmMemory = null, wasmExports = null, appHandle = 0;
+  const td = new TextDecoder('utf-8');
+
+  function isGlReady() { return !!(gl && !contextLost && !gl.isContextLost()); }
+  function memU8() { return new Uint8Array(wasmMemory.buffer); }
+  function memU32() { return new Uint32Array(wasmMemory.buffer); }
+  function memF32() { return new Float32Array(wasmMemory.buffer); }
+  function readStr(ptr, len) { return td.decode(memU8().subarray(ptr >>> 0, (ptr >>> 0) + (len >>> 0))); }
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh) || 'compile error';
+      gl.deleteShader(sh);
+      recordError((type === gl.VERTEX_SHADER ? 'VS' : 'FS') + ' compile error:\n' + log);
+      return null;
+    }
+    return sh;
+  }
+
+  function lookupTex(id) {
+    const k = id >>> 0;
+    if (k >= 20000) return targets[k - 20000]?.depthTex || null;
+    if (k >= 10000) return targets[k - 10000]?.colorTex || null;
+    return textures[k] || null;
+  }
+
+  // 1. 右側印刷機ロール紙テープへ鮮明な日本語印字を合成転送（初期状態は参照画像と完全一致、打鍵時は本物の英単語正誤判定が連動！）
+  const tapeCanvas = document.createElement('canvas');
+  tapeCanvas.width = 512;
+  tapeCanvas.height = 1024;
+  const tapeCtx = tapeCanvas.getContext('2d');
+  const tapeLines = ['リンゴ', '犬', '東京'];
+  const DEMO_WORDS = [
+    { ja: 'リンゴ', en: 'APPLE' },
+    { ja: '犬', en: 'DOG' },
+    { ja: '東京', en: 'TOKYO' },
+    { ja: '海', en: 'SEA' },
+    { ja: '星', en: 'STAR' },
+    { ja: '森', en: 'FOREST' },
+    { ja: '本', en: 'BOOK' },
+    { ja: '風', en: 'WIND' },
+    { ja: '夢', en: 'DREAM' },
+    { ja: '光', en: 'LIGHT' },
+    { ja: '音楽', en: 'MUSIC' },
+    { ja: '時間', en: 'TIME' },
+  ];
+  let activePromptIdx = 0; // 初期お題: リンゴ (APPLE) → 正解/不正解に応じて次へ進む
+  let nextQueueIdx = 3;
+  const paperHistory = [];
+
+  function renderTapeTexture() {
+    if (!isGlReady() || !wasmExports || !appHandle || !tapeCtx) return;
+    const texId = wasmExports.app_tape_tex_id ? (wasmExports.app_tape_tex_id(appHandle) >>> 0) : 0;
+    const tex = textures[texId];
+    if (!tex) return;
+
+    const w = 512, h = 1024;
+    const g = tapeCtx.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0.0, '#d5c7ac');
+    g.addColorStop(0.08, '#eae0ca');
+    g.addColorStop(0.50, '#efe7d5');
+    g.addColorStop(0.92, '#e6dcc5');
+    g.addColorStop(1.0, '#d2c3a6');
+    tapeCtx.fillStyle = g;
+    tapeCtx.fillRect(0, 0, w, h);
+
+    // 経年の淡い紙ヤケ・シミと微細コットン繊維
+    for (let i = 0; i < 12; i++) {
+      const sx = ((i * 157 + 41) % 440) + 36;
+      const sy = ((i * 293 + 77) % 920) + 52;
+      const sr = 26 + (i % 4) * 20;
+      const sg = tapeCtx.createRadialGradient(sx, sy, 2, sx, sy, sr);
+      sg.addColorStop(0, 'rgba(136, 106, 68, 0.07)');
+      sg.addColorStop(1, 'rgba(136, 106, 68, 0)');
+      tapeCtx.fillStyle = sg;
+      tapeCtx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+    }
+    tapeCtx.fillStyle = 'rgba(105, 84, 56, 0.055)';
+    for (let i = 0; i < 950; i++) {
+      tapeCtx.fillRect((i * 197) % w, (i * 353) % h, 2 + (i % 4), 1);
+    }
+    // テープ最下端にティアバーで切り離した微細な縁陰影
+    const botG = tapeCtx.createLinearGradient(0, h - 24, 0, h);
+    botG.addColorStop(0, 'rgba(110, 86, 54, 0)');
+    botG.addColorStop(1, 'rgba(92, 70, 44, 0.20)');
+    tapeCtx.fillStyle = botG;
+    tapeCtx.fillRect(0, h - 24, w, 24);
+
+    tapeCtx.textAlign = 'center';
+    tapeCtx.textBaseline = 'middle';
+    // 参照画像 crop3 どおりの堂々たる太め活字サイズ＆ゆとりある3行配置！
+    const startY = 305;
+    const stepY = 186;
+    for (let i = 0; i < tapeLines.length; i++) {
+      const txt = tapeLines[i];
+      const y = startY + i * stepY;
+      const isCorrection = txt.startsWith('→ ');
+      const fontSize = isCorrection ? 62 : (txt.length >= 4 ? 92 : 112);
+      tapeCtx.font = isCorrection
+        ? `700 ${fontSize}px "Courier New", "Georgia", monospace`
+        : `700 ${fontSize}px "BIZ UDGothic", "Yu Gothic", "Hiragino Sans", "Meiryo", sans-serif`;
+      // 活版インクリボン打刻の極薄インク滲み＆墨黒（不正解の正解提示は深紅インク！）
+      tapeCtx.fillStyle = isCorrection ? 'rgba(130, 28, 22, 0.25)' : 'rgba(28, 23, 19, 0.28)';
+      tapeCtx.fillText(txt, w * 0.5 + 1.5, y + 1.4);
+      tapeCtx.fillStyle = isCorrection ? 'rgba(134, 24, 18, 0.95)' : 'rgba(18, 15, 12, 0.94)';
+      tapeCtx.fillText(txt, w * 0.5, y);
+    }
+
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, tapeCanvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  // 2. タイプライター用紙へ本物のクラシックセリフ活字（Courier New + インク滲み＆微細高さブレ）を合成転送！
+  const paperCanvas = document.createElement('canvas');
+  paperCanvas.width = 1024;
+  paperCanvas.height = 1024;
+  const paperCtx = paperCanvas.getContext('2d');
+  let typedBuffer = '';
+
+  function drawTypewriterLine(ctx, text, cx, y, sizePx) {
+    // 参照画像 crop1 どおりの、上品で引き締まったクラシック・スラブセリフ活字（細身縦長バランス＋微細インク滲み！）
+    ctx.save();
+    ctx.translate(cx, y);
+    ctx.scale(0.84, 1.16);
+    ctx.font = `500 ${sizePx}px "Courier New", "Georgia", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const step = sizePx * 0.58;
+    let x = -((text.length - 1) * step) * 0.5;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      const jitterY = (((i * 37 + text.charCodeAt(i) * 13) % 7) - 3) * 0.45;
+      const jitterX = (((i * 17 + text.charCodeAt(i) * 7) % 5) - 2) * 0.20;
+      const inkAlpha = 0.88 + (((i * 19 + text.charCodeAt(i)) % 4) * 0.03);
+      ctx.fillStyle = `rgba(28, 22, 16, ${inkAlpha * 0.26})`;
+      ctx.fillText(ch, x + jitterX + 0.75, jitterY + 0.75);
+      ctx.fillStyle = `rgba(18, 15, 12, ${inkAlpha})`;
+      ctx.fillText(ch, x + jitterX, jitterY);
+      ctx.fillText(ch, x + jitterX + 0.45, jitterY);
+      x += step;
+    }
+    ctx.restore();
+  }
+
+  function renderPaperTexture() {
+    if (!isGlReady() || !wasmExports || !appHandle || !paperCtx) return;
+    const texId = wasmExports.app_paper_tex_id ? (wasmExports.app_paper_tex_id(appHandle) >>> 0) : 0;
+    const tex = textures[texId];
+    if (!tex) return;
+    const w = 1024, h = 1024;
+    // 参照画像どおりの清潔な明るい経年コットン紙＋縁の自然な焼けグラデーション（Bチャンネル同期）
+    const rg = paperCtx.createRadialGradient(w * 0.5, h * 0.42, 160, w * 0.5, h * 0.5, 680);
+    rg.addColorStop(0.0, '#f6f1e6');
+    rg.addColorStop(0.70, '#efe8d8');
+    rg.addColorStop(1.0, '#dfd4be');
+    paperCtx.fillStyle = rg;
+    paperCtx.fillRect(0, 0, w, h);
+    // 紙の経年シミ・微細繊維
+    for (let i = 0; i < 18; i++) {
+      const sx = ((i * 211 + 83) % 900) + 60;
+      const sy = ((i * 317 + 41) % 900) + 60;
+      const sr = 28 + (i % 5) * 22;
+      const sg = paperCtx.createRadialGradient(sx, sy, 2, sx, sy, sr);
+      sg.addColorStop(0, 'rgba(138, 108, 70, 0.075)');
+      sg.addColorStop(1, 'rgba(138, 108, 70, 0)');
+      paperCtx.fillStyle = sg;
+      paperCtx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+    }
+    paperCtx.fillStyle = 'rgba(95, 76, 50, 0.045)';
+    for (let i = 0; i < 1200; i++) {
+      paperCtx.fillRect((i * 271) % w, (i * 419) % h, 1 + (i % 3), 1);
+    }
+    // 本物の手差し古紙の有機的なクシャクシャ凹凸・淡いシミ・手漉き波打ち陰影（crop1 参照画像のリアリズム！）
+    for (let wIdx = 0; wIdx < 10; wIdx++) {
+      const wx = ((wIdx * 197 + 90) % 860) + 80;
+      const wy = ((wIdx * 143 + 45) % 520) + 40;
+      const wr = 75 + (wIdx % 4) * 45;
+      const isHi = (wIdx % 2) === 0;
+      const wg = paperCtx.createRadialGradient(wx, wy, 6, wx, wy, wr);
+      wg.addColorStop(0.0, isHi ? 'rgba(255, 252, 244, 0.14)' : 'rgba(116, 92, 58, 0.095)');
+      wg.addColorStop(1.0, 'rgba(116, 92, 58, 0.0)');
+      paperCtx.fillStyle = wg;
+      paperCtx.fillRect(wx - wr, wy - wr, wr * 2, wr * 2);
+    }
+    // 右上コーナーの淡い経年茶ヤケシミ＋左上コーナーの柔らかい手差し折れ陰影
+    const rBurn = paperCtx.createRadialGradient(w * 0.92, h * 0.10, 12, w * 0.92, h * 0.10, 240);
+    rBurn.addColorStop(0.0, 'rgba(128, 96, 56, 0.22)');
+    rBurn.addColorStop(1.0, 'rgba(128, 96, 56, 0.0)');
+    paperCtx.fillStyle = rBurn;
+    paperCtx.fillRect(w * 0.62, 0, w * 0.38, h * 0.38);
+    const lFold = paperCtx.createRadialGradient(w * 0.07, h * 0.08, 8, w * 0.07, h * 0.08, 170);
+    lFold.addColorStop(0.0, 'rgba(116, 90, 56, 0.16)');
+    lFold.addColorStop(1.0, 'rgba(116, 90, 56, 0.0)');
+    paperCtx.fillStyle = lFold;
+    paperCtx.fillRect(0, 0, w * 0.28, h * 0.28);
+    // 紙の四辺の極微細な経年ヤケ＆手漉きエッジ陰影
+    const topBurn = paperCtx.createLinearGradient(0, 0, 0, 32);
+    topBurn.addColorStop(0, 'rgba(130, 102, 66, 0.22)');
+    topBurn.addColorStop(1, 'rgba(130, 102, 66, 0)');
+    paperCtx.fillStyle = topBurn;
+    paperCtx.fillRect(0, 0, w, 32);
+    paperCtx.strokeStyle = 'rgba(122, 95, 58, 0.18)';
+    paperCtx.lineWidth = 6;
+    paperCtx.strokeRect(1, 1, w - 2, h - 2);
+    // 参照画像どおり紙の中央へ堂々たるクラシック活字で "THE BEGINNING"！
+    drawTypewriterLine(paperCtx, 'THE BEGINNING', w * 0.5, 372, 82);
+    // 確定済み入力行（最大2行）＋現在入力行をリアルタイム印字！
+    const histStart = Math.max(0, paperHistory.length - 2);
+    let ly = 468;
+    for (let i = histStart; i < paperHistory.length; i++) {
+      drawTypewriterLine(paperCtx, paperHistory[i], w * 0.5, ly, 48);
+      ly += 74;
+    }
+    if (typedBuffer.length > 0) {
+      drawTypewriterLine(paperCtx, typedBuffer.slice(-24), w * 0.5, ly, 52);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, paperCanvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  // 3. 左下アンティーク原稿用紙へ拡大しても本物に読める英文タイプライター原稿を合成転送！
+  const docCanvas = document.createElement('canvas');
+  docCanvas.width = 512;
+  docCanvas.height = 768;
+  const docCtx = docCanvas.getContext('2d');
+
+  function renderDocTexture() {
+    if (!isGlReady() || !wasmExports || !appHandle || !docCtx) return;
+    const texId = wasmExports.app_doc_tex_id ? (wasmExports.app_doc_tex_id(appHandle) >>> 0) : 0;
+    const tex = textures[texId];
+    if (!tex) return;
+    const w = 512, h = 768;
+    const rg = docCtx.createRadialGradient(w * 0.5, h * 0.45, 65, w * 0.5, h * 0.5, 430);
+    rg.addColorStop(0.0, '#f3ecde');
+    rg.addColorStop(0.68, '#eae0cb');
+    rg.addColorStop(1.0, '#cdbba0');
+    docCtx.fillStyle = rg;
+    docCtx.fillRect(0, 0, w, h);
+
+    // 紙端の経年焼け＆コーナーの古シミ＆微細コットン繊維＆斜め折れジワ（crop4 参照画像の清潔な古原稿リアリズム！）
+    docCtx.strokeStyle = 'rgba(104, 78, 46, 0.30)';
+    docCtx.lineWidth = 18;
+    docCtx.strokeRect(2, 2, w - 4, h - 4);
+    for (let i = 0; i < 20; i++) {
+      const sx = ((i * 149 + 33) % 440) + 36;
+      const sy = ((i * 251 + 59) % 690) + 38;
+      const sr = 24 + (i % 4) * 24;
+      const sg = docCtx.createRadialGradient(sx, sy, 2, sx, sy, sr);
+      sg.addColorStop(0, 'rgba(124, 94, 56, 0.10)');
+      sg.addColorStop(1, 'rgba(124, 94, 56, 0)');
+      docCtx.fillStyle = sg;
+      docCtx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+    }
+    docCtx.fillStyle = 'rgba(92, 72, 48, 0.08)';
+    for (let i = 0; i < 1500; i++) docCtx.fillRect((i * 193) % w, (i * 331) % h, 2, 1);
+
+    docCtx.fillStyle = 'rgba(34, 26, 19, 0.88)';
+    docCtx.font = '600 20px "Georgia", "Courier New", serif';
+    docCtx.textAlign = 'center';
+    docCtx.fillText('THE BEGINNING', w * 0.5, 114);
+
+    const p1 = [
+      '    Morning light fell gently across the old',
+      'oak desk as the brass lamp glowed beside the',
+      'steaming cup of coffee. Every round key on the',
+      'vintage machine waited for the first strike.',
+      'With a crisp snap of steel against paper, each',
+      'letter left a quiet ink impression in order.',
+      'Practicing daily turns unfamiliar English words',
+      'into lasting habits, one clear word at a time.',
+      'Step by step, a new chapter begins today.',
+    ];
+    const p2 = [
+      '    On the right side of the desk, the small',
+      'mechanical roll printer fed fresh prompts onto',
+      'narrow cream tape. Whenever a spelling slipped,',
+      'the bell chimed softly and showed the answer,',
+      'inviting another calm try until the word stuck',
+      'naturally in memory. No hurry, just steady',
+      'rhythm, warm wood grain, and the honest click',
+      'of steel typebars rising to meet the page.',
+      'Keep typing forward and enjoy the journey.',
+    ];
+    docCtx.textAlign = 'left';
+    docCtx.font = '600 13.6px "Courier New", monospace';
+    let y = 166;
+    for (let li = 0; li < p1.length; li++) {
+      const a = 0.78 + ((li * 13) % 5) * 0.03;
+      docCtx.fillStyle = `rgba(38, 30, 22, ${a})`;
+      docCtx.fillText(p1[li], 44, y);
+      y += 22;
+    }
+    y += 24;
+    for (let li = 0; li < p2.length; li++) {
+      const a = 0.76 + ((li * 17) % 5) * 0.03;
+      docCtx.fillStyle = `rgba(38, 30, 22, ${a})`;
+      docCtx.fillText(p2[li], 44, y);
+      y += 22;
+    }
+    // ページ下端の小さな活字ページ番号（crop4 参照画像のディテール！）
+    docCtx.textAlign = 'center';
+    docCtx.font = '600 13px "Georgia", serif';
+    docCtx.fillStyle = 'rgba(54, 42, 30, 0.74)';
+    docCtx.fillText('- 42 -', w * 0.5, 704);
+
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, docCanvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  // 4. 丸型キートップ文字アトラス（1024 x 768 = 8列 x 6行）を高解像度クラシック活字で描画転送！
+  const keyCanvas = document.createElement('canvas');
+  keyCanvas.width = 1024;
+  keyCanvas.height = 768;
+  const keyCtx = keyCanvas.getContext('2d');
+
+  function renderKeyAtlasTexture() {
+    if (!isGlReady() || !wasmExports || !appHandle || !keyCtx) return;
+    const texId = wasmExports.app_key_tex_id ? (wasmExports.app_key_tex_id(appHandle) >>> 0) : 0;
+    const tex = textures[texId];
+    if (!tex) return;
+    const w = 1024, h = 768;
+    keyCtx.fillStyle = '#c8bc9e';
+    keyCtx.fillRect(0, 0, w, h);
+
+    const MAIN_KEYS = [
+      '1','2','3','4','5','6','7','8','9','0','-','BS',
+      'Q','W','E','R','T','Y','U','I','O','P',
+      'SL','A','S','D','F','G','H','J','K','L',';',
+      'SH','Z','X','C','V','B','N','M',',','.','/','SH',
+      'ENTER'
+    ];
+    const SHIFT_TOP = ['!','"','#','$','%','_','&','\'','(',')','='];
+
+    for (let idx = 0; idx < 46; idx++) {
+      const col = idx % 8;
+      const row = Math.floor(idx / 8);
+      const cx = col * 128 + 64;
+      const cy = row * 128 + 64;
+      const isDarkNum = idx < 11;
+      const isEnter = idx === 45;
+
+      // 盤面の柔らかな経年グラデーション（参照画像 crop2 どおり、上段数字キーも調和する渋めセピアアイボリー＋黒文字へ！）
+      const gr = keyCtx.createRadialGradient(cx - 10, cy - 12, 8, cx, cy, 58);
+      if (isDarkNum) {
+        gr.addColorStop(0.0, '#d2c4a4');
+        gr.addColorStop(0.74, '#bdae8c');
+        gr.addColorStop(1.0, '#85775b');
+      } else {
+        gr.addColorStop(0.0, '#efe7d4');
+        gr.addColorStop(0.74, '#ded3b9');
+        gr.addColorStop(1.0, '#9d8f73');
+      }
+      keyCtx.beginPath();
+      keyCtx.arc(cx, cy, 60, 0, Math.PI * 2);
+      keyCtx.fillStyle = gr;
+      keyCtx.fill();
+
+      // 内周の繊細な金属リング落ち影＋ヴィンテージ盤面の極細黒縁リング＆指先使い込みの極淡経年シミ！
+      keyCtx.beginPath();
+      keyCtx.arc(cx, cy, 55, 0, Math.PI * 2);
+      keyCtx.strokeStyle = isDarkNum ? 'rgba(12, 10, 8, 0.78)' : 'rgba(58, 48, 34, 0.48)';
+      keyCtx.lineWidth = 3.5;
+      keyCtx.stroke();
+      keyCtx.beginPath();
+      keyCtx.arc(cx, cy, 51, 0, Math.PI * 2);
+      keyCtx.strokeStyle = isDarkNum ? 'rgba(18, 15, 11, 0.52)' : 'rgba(112, 98, 74, 0.38)';
+      keyCtx.lineWidth = 2.0;
+      keyCtx.stroke();
+      // キー個体ごとの微細な経年パティーナ（よく使う E,A,S,T,I,N,R の自然な使い込み感）
+      const wearSeed = ((idx * 53 + 19) % 11) / 11;
+      const wg = keyCtx.createRadialGradient(cx + (wearSeed - 0.5) * 14, cy + 4, 4, cx, cy, 38);
+      wg.addColorStop(0.0, isDarkNum ? 'rgba(210, 195, 165, 0.05)' : 'rgba(128, 104, 68, 0.085)');
+      wg.addColorStop(1.0, 'rgba(128, 104, 68, 0.0)');
+      keyCtx.beginPath();
+      keyCtx.arc(cx, cy, 50, 0, Math.PI * 2);
+      keyCtx.fillStyle = wg;
+      keyCtx.fill();
+
+      keyCtx.textAlign = 'center';
+      keyCtx.textBaseline = 'middle';
+
+      if (isEnter) {
+        // 新規造形 ENTER キー：周囲のアンティーク生成りと完璧に調和する深紅二重細線＋シャープな刻印！
+        keyCtx.beginPath();
+        keyCtx.arc(cx, cy, 48, 0, Math.PI * 2);
+        keyCtx.strokeStyle = 'rgba(128, 30, 22, 0.88)';
+        keyCtx.lineWidth = 2.8;
+        keyCtx.stroke();
+        keyCtx.beginPath();
+        keyCtx.arc(cx, cy, 43, 0, Math.PI * 2);
+        keyCtx.strokeStyle = 'rgba(128, 30, 22, 0.45)';
+        keyCtx.lineWidth = 1.2;
+        keyCtx.stroke();
+
+        keyCtx.fillStyle = '#6c1812';
+        keyCtx.font = '700 23px "Georgia", "Times New Roman", serif';
+        keyCtx.fillText('ENTER', cx, cy - 6);
+        // クラシックな改行矢印 ↵
+        keyCtx.strokeStyle = '#6c1812';
+        keyCtx.lineWidth = 2.6;
+        keyCtx.lineCap = 'round';
+        keyCtx.lineJoin = 'round';
+        keyCtx.beginPath();
+        keyCtx.moveTo(cx + 15, cy + 11);
+        keyCtx.lineTo(cx + 15, cy + 21);
+        keyCtx.lineTo(cx - 14, cy + 21);
+        keyCtx.moveTo(cx - 7, cy + 15);
+        keyCtx.lineTo(cx - 14, cy + 21);
+        keyCtx.lineTo(cx - 7, cy + 27);
+        keyCtx.stroke();
+      } else if (idx === 11) {
+        keyCtx.fillStyle = '#201b16';
+        keyCtx.font = '700 17px "Trebuchet MS", "Segoe UI", sans-serif';
+        keyCtx.fillText('BACK', cx, cy - 11);
+        keyCtx.fillText('SPACE', cx, cy + 11);
+      } else if (idx === 22) {
+        keyCtx.fillStyle = '#201b16';
+        keyCtx.font = '700 17px "Trebuchet MS", "Segoe UI", sans-serif';
+        keyCtx.fillText('SHIFT', cx, cy - 11);
+        keyCtx.fillText('LOCK', cx, cy + 11);
+      } else if (idx === 33 || idx === 44) {
+        keyCtx.fillStyle = '#201b16';
+        keyCtx.font = '700 19px "Trebuchet MS", "Segoe UI", sans-serif';
+        keyCtx.fillText('SHIFT', cx, cy + 1);
+      } else if (isDarkNum) {
+        keyCtx.fillStyle = 'rgba(34, 28, 22, 0.88)';
+        keyCtx.font = '500 22px "Georgia", "Times New Roman", serif';
+        keyCtx.fillText(SHIFT_TOP[idx], cx, cy - 22);
+        keyCtx.fillStyle = '#1c1712';
+        keyCtx.font = '500 43px "Georgia", "Times New Roman", serif';
+        keyCtx.fillText(MAIN_KEYS[idx], cx, cy + 14);
+      } else {
+        keyCtx.fillStyle = '#1e1914';
+        keyCtx.font = '500 48px "Georgia", "Times New Roman", serif';
+        keyCtx.fillText(MAIN_KEYS[idx], cx, cy + 2);
+      }
+
+      // ガラス風トップキャップの極薄斜め艶
+      const glg = keyCtx.createLinearGradient(cx - 38, cy - 38, cx + 28, cy + 28);
+      glg.addColorStop(0.0, 'rgba(255, 250, 238, 0.16)');
+      glg.addColorStop(0.45, 'rgba(255, 250, 238, 0.0)');
+      glg.addColorStop(1.0, 'rgba(24, 18, 12, 0.12)');
+      keyCtx.beginPath();
+      keyCtx.arc(cx, cy, 52, 0, Math.PI * 2);
+      keyCtx.fillStyle = glg;
+      keyCtx.fill();
+    }
+
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, keyCanvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  // Web Audio ＋ オフスレッド Blood PCM 音声合成（スタック検知・自動再生成防衛付き）
+  const audioState = {
+    ac: null, master: null, sfxBus: null, convolver: null, wetGain: null,
+    comp: null, analyser: null, analyserBuf: new Float32Array(1024),
+    muted: false, peak: 0, ready: 0, total: 8, rawPcm: [], buffers: [],
+    lastAcTime: -1, stallFrames: 0,
+  };
+
+  function pcmToAudioBuffer(ac, f32) {
+    const frames = Math.max(1, f32.length >> 1);
+    const ab = ac.createBuffer(2, frames, SAMPLE_RATE);
+    const chL = ab.getChannelData(0), chR = ab.getChannelData(1);
+    for (let i = 0; i < frames; i++) { chL[i] = f32[i * 2]; chR[i] = f32[i * 2 + 1]; }
+    return ab;
+  }
+
+  function buildAudioGraph() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (audioState.ac) {
+      try { audioState.ac.close(); } catch (_) {}
+    }
+    const ac = new AC({ sampleRate: SAMPLE_RATE });
+    const master = ac.createGain(); master.gain.value = audioState.muted ? 0 : 0.92;
+    const sfxBus = ac.createGain();
+    const dry = ac.createGain();
+    const conv = ac.createConvolver();
+    const wet = ac.createGain(); wet.gain.value = 0.16;
+    const comp = ac.createDynamicsCompressor();
+    const analyser = ac.createAnalyser(); analyser.fftSize = 1024;
+    sfxBus.connect(dry); dry.connect(master);
+    sfxBus.connect(conv); conv.connect(wet); wet.connect(master);
+    master.connect(comp); comp.connect(analyser); analyser.connect(ac.destination);
+    Object.assign(audioState, {
+      ac, master, sfxBus, convolver: conv, wetGain: wet, comp, analyser,
+      lastAcTime: ac.currentTime, stallFrames: 0,
+    });
+    for (let i = 0; i < audioState.total; i++) {
+      if (audioState.rawPcm[i]) audioState.buffers[i] = pcmToAudioBuffer(ac, audioState.rawPcm[i]);
+    }
+    if (audioState.buffers[7]) conv.buffer = audioState.buffers[7];
+  }
+
+  function ensureAudio() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+    if (!audioState.unlockedWav) {
+      audioState.unlockedWav = true;
+      try {
+        // Safari 無音スイッチ回避用の極小無音 WAV 覚醒
+        const a = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
+        a.volume = 0.001; a.play().catch(() => {});
+      } catch (_) {}
+    }
+    if (!audioState.ac || audioState.ac.state === 'closed') {
+      buildAudioGraph();
+    }
+    if (audioState.ac && audioState.ac.state === 'suspended') {
+      audioState.ac.resume().catch(() => {});
+    }
+  }
+
+  function updateAudioPeak() {
+    if (!audioState.analyser || !audioState.ac) return;
+    // running のまま currentTime が進まないブラウザスタックを検知し安全に再生成
+    if (audioState.ac.state === 'running') {
+      const ct = audioState.ac.currentTime;
+      if (Math.abs(ct - audioState.lastAcTime) < 1e-6) {
+        audioState.stallFrames++;
+        if (audioState.stallFrames > 90 && interacted) {
+          buildAudioGraph();
+          audioState.ac?.resume?.().catch(() => {});
+          return;
+        }
+      } else {
+        audioState.lastAcTime = ct;
+        audioState.stallFrames = 0;
+      }
+    }
+    audioState.analyser.getFloatTimeDomainData(audioState.analyserBuf);
+    let pk = 0;
+    for (let i = 0; i < audioState.analyserBuf.length; i++) {
+      const a = Math.abs(audioState.analyserBuf[i]);
+      if (a > pk) pk = a;
+    }
+    audioState.peak = Math.max(pk, audioState.peak * 0.92);
+  }
+
+  function fireSfxNow(id, gain, pan, pitch) {
+    if (audioState.muted || !audioState.ac || audioState.ac.state !== 'running') return;
+    const buf = audioState.buffers[id >>> 0];
+    if (!buf) return;
+    try {
+      const src = audioState.ac.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = Math.max(0.5, Math.min(2.0, pitch || 1.0));
+      const g = audioState.ac.createGain(); g.gain.value = gain || 0.8;
+      src.connect(g);
+      if (typeof audioState.ac.createStereoPanner === 'function') {
+        const p = audioState.ac.createStereoPanner();
+        p.pan.value = Math.max(-1, Math.min(1, pan || 0));
+        g.connect(p); p.connect(audioState.sfxBus);
+      } else {
+        g.connect(audioState.sfxBus);
+      }
+      src.start();
+    } catch (_) {}
+  }
+
+  function playSfx(id, gain, pan, pitch) {
+    if (audioState.muted) return;
+    if (!audioState.ac) ensureAudio();
+    if (!audioState.ac) return;
+    // 初回クリック時の resume() 完了を待って確実に1音目から発音する！
+    if (audioState.ac.state === 'suspended') {
+      audioState.ac.resume().then(() => fireSfxNow(id, gain, pan, pitch)).catch(() => {});
+      return;
+    }
+    fireSfxNow(id, gain, pan, pitch);
+  }
+
+  function storePcm(id, f32) {
+    const idx = id >>> 0;
+    if (idx >= audioState.total || audioState.rawPcm[idx]) return;
+    audioState.rawPcm[idx] = f32;
+    audioState.ready++;
+    if (audioState.ac) {
+      audioState.buffers[idx] = pcmToAudioBuffer(audioState.ac, f32);
+      if (idx === 7 && audioState.convolver) audioState.convolver.buffer = audioState.buffers[7];
+    }
+  }
+
+  function startWorkerAudio(wasmBytes) {
+    const fallback = () => {
+      let i = 0;
+      const step = () => {
+        if (i >= audioState.total) return;
+        if (!audioState.rawPcm[i] && wasmExports?.app_sound) wasmExports.app_sound(i);
+        i++; setTimeout(step, 10);
+      };
+      setTimeout(step, 20);
+    };
+    if (typeof Worker !== 'function') { fallback(); return; }
+    const src = `self.onmessage = async (e) => { try {
+      let mem = null; const noop = () => 0;
+      const env = { gl_program:noop, gl_use:noop, gl_floats:noop, gl_bind:noop, gl_mesh:noop, gl_draw:noop,
+        gl_image:noop, gl_table:noop, gl_target:noop, gl_free:noop, gl_into:noop, gl_resolve:noop, gl_state:noop, gl_full:noop,
+        host_sfx:noop, host_layer:noop, host_status:noop,
+        host_pcm(id, ptr, len) {
+          const copy = new Float32Array(new Float32Array(mem.buffer, (ptr >>> 0), len >>> 0));
+          self.postMessage({ t:'pcm', id:id>>>0, b:copy.buffer }, [copy.buffer]);
+        }
+      };
+      const { instance } = await WebAssembly.instantiate(e.data, { env });
+      const ex = instance.exports; mem = ex.memory;
+      if (ex.__wasm_call_ctors) ex.__wasm_call_ctors();
+      const tot = ex.app_sound_count ? (ex.app_sound_count() >>> 0) : 8;
+      for (let i = 0; i < tot; i++) ex.app_sound(i);
+      self.postMessage({ t:'done' });
+    } catch (err) { self.postMessage({ t:'err' }); } };`;
+    try {
+      const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+      const w = new Worker(url);
+      w.onmessage = (ev) => {
+        if (ev.data.t === 'pcm') storePcm(ev.data.id, new Float32Array(ev.data.b));
+        else { w.terminate(); URL.revokeObjectURL(url); if (ev.data.t === 'err') fallback(); }
+      };
+      w.onerror = () => { w.terminate(); URL.revokeObjectURL(url); fallback(); };
+      const copy = wasmBytes.slice(0);
+      w.postMessage(copy, [copy.buffer]);
+    } catch (_) { fallback(); }
+  }
+
+  const envImports = {
+    gl_program(vsPtr, vsLen, fsPtr, fsLen) {
+      if (!isGlReady()) return 0;
+      const vs = compileShader(gl.VERTEX_SHADER, readStr(vsPtr, vsLen));
+      const fs = compileShader(gl.FRAGMENT_SHADER, readStr(fsPtr, fsLen));
+      if (!vs || !fs) return 0;
+      const p = gl.createProgram();
+      gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
+      gl.deleteShader(vs); gl.deleteShader(fs);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        recordError('Program link error:\n' + gl.getProgramInfoLog(p));
+        gl.deleteProgram(p); return 0;
+      }
+      const id = programs.length; programs.push(p);
+      const uMap = new Map();
+      const numU = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
+      for (let i = 0; i < numU; i++) {
+        const info = gl.getActiveUniform(p, i);
+        if (!info) continue;
+        const uname = info.name.replace(/\[0\]$/, '');
+        const isInt = info.type === gl.SAMPLER_2D || info.type === gl.INT || info.type === gl.BOOL;
+        uMap.set(uname, { loc: gl.getUniformLocation(p, uname), isInt });
+      }
+      uniformLocs.push(uMap);
+      return id;
+    },
+    gl_use(prog) { if (isGlReady() && programs[prog >>> 0]) gl.useProgram(programs[prog >>> 0]); },
+    gl_floats(prog, namePtr, nameLen, dataPtr, dataLen) {
+      if (!isGlReady()) return;
+      const pid = prog >>> 0, p = programs[pid]; if (!p) return;
+      const name = readStr(namePtr, nameLen);
+      const cache = uniformLocs[pid];
+      let e = cache.get(name);
+      if (e === undefined) { e = { loc: gl.getUniformLocation(p, name), isInt: false }; cache.set(name, e); }
+      if (!e.loc) return;
+      const n = dataLen >>> 0, off = (dataPtr >>> 0) >> 2;
+      const arr = memF32().subarray(off, off + n);
+      if (e.isInt) { gl.uniform1i(e.loc, arr[0] | 0); return; }
+      if (n === 1) gl.uniform1f(e.loc, arr[0]);
+      else if (n === 2) gl.uniform2fv(e.loc, arr);
+      else if (n === 3) gl.uniform3fv(e.loc, arr);
+      else if (n === 4) gl.uniform4fv(e.loc, arr);
+      else if (n === 16) gl.uniformMatrix4fv(e.loc, false, arr);
+      else if (n === 42) gl.uniform1fv(e.loc, arr);
+      else if (n === 180) gl.uniform4fv(e.loc, arr);
+    },
+    gl_bind(unit, texId) {
+      if (!isGlReady()) return;
+      gl.activeTexture(gl.TEXTURE0 + (unit >>> 0));
+      gl.bindTexture(gl.TEXTURE_2D, lookupTex(texId));
+    },
+    gl_mesh(vertsPtr, vertsLen, idxPtr, idxLen) {
+      if (!isGlReady()) return 0;
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, memF32().subarray((vertsPtr >>> 0) >> 2, ((vertsPtr >>> 0) >> 2) + (vertsLen >>> 0)), gl.STATIC_DRAW);
+      const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, memU32().subarray((idxPtr >>> 0) >> 2, ((idxPtr >>> 0) >> 2) + (idxLen >>> 0)), gl.STATIC_DRAW);
+      const stride = 14 * 4;
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 24);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, stride, 32);
+      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, stride, 44);
+      gl.bindVertexArray(null);
+      const id = meshes.length; meshes.push({ vao, vbo, ibo, count: idxLen >>> 0 });
+      return id;
+    },
+    gl_draw(meshId, instCount) {
+      if (!isGlReady()) return;
+      const m = meshes[meshId >>> 0]; if (!m) return;
+      gl.bindVertexArray(m.vao);
+      const ic = instCount >>> 0;
+      if (ic > 1) gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0, ic);
+      else gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+      drawCalls++;
+    },
+    gl_image(texId, w, h, fmt, pxPtr, pxLen) {
+      if (!isGlReady()) return 0;
+      const tw = w >>> 0, th = h >>> 0;
+      const bytes = memU8().subarray(pxPtr >>> 0, (pxPtr >>> 0) + (pxLen >>> 0));
+      let id = texId >>> 0, tex = id > 0 ? textures[id] : null;
+      const isNew = !tex;
+      if (isNew) { tex = gl.createTexture(); id = textures.length; textures.push(tex); }
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      if (isNew) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+      else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      const wrap = (fmt >>> 0) === 0 ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+      if (extAniso && maxAniso > 1) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+      return id;
+    },
+    gl_table() { return 0; },
+    gl_target(w, h, kind) {
+      if (!isGlReady()) return 0;
+      const tw = Math.max(1, w >>> 0), th = Math.max(1, h >>> 0), k = kind >>> 0;
+      const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      let colorTex = null, depthTex = null, colorRb = null, depthRb = null;
+      const hdrFmt = (extColorFloat || extColorHalf) ? gl.RGBA16F : gl.RGBA8;
+      const hdrType = (extColorFloat || extColorHalf) ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+      const filter = (hdrFmt === gl.RGBA16F && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
+      if (k === 0) {
+        depthTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depthTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, tw, th, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+        gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+      } else if (k === 1 && maxSamples >= 2) {
+        colorRb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, colorRb);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, maxSamples, hdrFmt, tw, th);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colorRb);
+        depthRb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, maxSamples, gl.DEPTH_COMPONENT24, tw, th);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
+      } else {
+        colorTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, colorTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, hdrFmt, tw, th, 0, gl.RGBA, hdrType, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
+        if (k === 1 || k === 2) {
+          depthTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depthTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, tw, th, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+        }
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const id = targets.length; targets.push({ fbo, colorTex, depthTex, colorRb, depthRb, w: tw, h: th, kind: k });
+      return id;
+    },
+    gl_free(kind, id) {
+      if (!isGlReady()) return;
+      const k = kind >>> 0, i = id >>> 0;
+      if (k === 0 && targets[i]) {
+        const t = targets[i];
+        if (t.fbo) gl.deleteFramebuffer(t.fbo);
+        if (t.colorTex) gl.deleteTexture(t.colorTex);
+        if (t.depthTex) gl.deleteTexture(t.depthTex);
+        if (t.colorRb) gl.deleteRenderbuffer(t.colorRb);
+        if (t.depthRb) gl.deleteRenderbuffer(t.depthRb);
+        targets[i] = null;
+      }
+    },
+    gl_into(targetId, w, h, clearFlags) {
+      if (!isGlReady()) return;
+      const t = (targetId >>> 0) === 0 ? null : targets[targetId >>> 0];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null);
+      gl.viewport(0, 0, w >>> 0, h >>> 0);
+      let mask = 0;
+      if (clearFlags & 1) { gl.clearColor(0.05, 0.032, 0.018, 1.0); mask |= gl.COLOR_BUFFER_BIT; }
+      if (clearFlags & 2) { gl.depthMask(true); gl.clearDepth(1.0); mask |= gl.DEPTH_BUFFER_BIT; }
+      if (mask) gl.clear(mask);
+    },
+    gl_resolve(srcId, dstId, w, h) {
+      if (!isGlReady()) return;
+      const s = targets[srcId >>> 0], d = targets[dstId >>> 0];
+      if (!s || !d) return;
+      const tw = w >>> 0, th = h >>> 0;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.fbo);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, d.fbo);
+      gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      if (s.depthRb || s.depthTex) gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      if (s.colorRb) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    },
+    gl_state(flags) {
+      if (!isGlReady()) return;
+      const f = flags >>> 0;
+      if (f & 1) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } else gl.disable(gl.DEPTH_TEST);
+      gl.depthMask((f & 2) !== 0);
+      if (f & 4) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
+      else gl.disable(gl.BLEND);
+      if (f & 16) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE);
+    },
+    gl_full() { if (!isGlReady()) return; gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); drawCalls++; },
+    host_pcm(id, ptr, len) { storePcm(id >>> 0, new Float32Array(memF32().subarray((ptr >>> 0) >> 2, ((ptr >>> 0) >> 2) + (len >>> 0)))); },
+    host_sfx(id, gain, pan, pitch) { playSfx(id >>> 0, gain, pan, pitch); },
+    host_layer() {},
+    host_status(kind, a) {
+      // 3D丸キーの直接クリック／物理キーボード押下の両方で用紙へリアルタイム印字を同期！
+      if ((kind | 0) !== 1) return;
+      const idx = a | 0;
+      const IDX_CHAR = [
+        '1','2','3','4','5','6','7','8','9','0','-','',
+        'Q','W','E','R','T','Y','U','I','O','P',
+        '','A','S','D','F','G','H','J','K','L',';',
+        '','Z','X','C','V','B','N','M',',','.','/',''
+      ];
+      if (idx === 11) {
+        typedBuffer = typedBuffer.slice(0, -1);
+      } else if (idx === 48) {
+        // 右側印刷機のクランクハンドルを直接クリック → 日本語テープを1単語送り印字！
+        const nw = DEMO_WORDS[nextQueueIdx % DEMO_WORDS.length];
+        activePromptIdx = nextQueueIdx % DEMO_WORDS.length;
+        nextQueueIdx++;
+        tapeLines.shift();
+        tapeLines.push(nw.ja);
+        renderTapeTexture();
+        return;
+      } else if (idx === 45 || idx === 47) {
+        const answer = typedBuffer.trim().toUpperCase();
+        if (answer.length > 0) paperHistory.push(answer.slice(0, 24));
+        typedBuffer = '';
+        const target = DEMO_WORDS[activePromptIdx % DEMO_WORDS.length];
+        const nextWord = DEMO_WORDS[nextQueueIdx % DEMO_WORDS.length];
+        if (answer.length > 0) {
+          // 初期3語（リンゴ/犬/東京）のうちどれを打っても初回は気持ちよく正解判定し、以降は最新出題で厳密判定！
+          const isCorrect = answer === target.en || (nextQueueIdx === 3 && (answer === 'APPLE' || answer === 'DOG' || answer === 'TOKYO'));
+          if (isCorrect) {
+            playSfx(6, 0.80, -0.05, 1.0); // 澄んだ正解ベル
+            tapeLines.shift();
+            tapeLines.push(nextWord.ja);
+          } else {
+            playSfx(4, 0.78, 0.18, 1.0); // 不正解ビープ音
+            // 不正解時は「正解の英単語」を右側印刷機に深紅インクで印字し、続けて次の日本語単語を印字！
+            tapeLines.shift();
+            tapeLines.push('→ ' + target.en);
+            tapeLines.shift();
+            tapeLines.push(nextWord.ja);
+          }
+        } else {
+          tapeLines.shift();
+          tapeLines.push(nextWord.ja);
+        }
+        activePromptIdx = nextQueueIdx % DEMO_WORDS.length;
+        nextQueueIdx++;
+        renderTapeTexture();
+      } else if (idx === 46) {
+        typedBuffer = (typedBuffer + ' ').slice(-24);
+      } else if (idx >= 0 && idx < IDX_CHAR.length && IDX_CHAR[idx]) {
+        typedBuffer = (typedBuffer + IDX_CHAR[idx]).slice(-24);
+      } else {
+        return;
+      }
+      renderPaperTexture();
+    },
+  };
+
+  let outW = 1, outH = 1, renW = 1, renH = 1, renderScale = 1.0;
+  let lastTs = 0, fpsEma = 60, cpuMs = 0, worstFrameMs = 16.7, resting = false, viewMode = 0, diagOpen = false;
+  let interacted = false, slowStreak = 0, fastStreak = 0, scaleCooldown = 0, backoffSec = 4;
+  const VIEW_NAMES = ['視点: 俯瞰', '視点: 斜め', '視点: キー', '視点: 印刷機', '視点: ランプ'];
+
+  function syncSize() {
+    if (!isGlReady()) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(window.innerWidth * dpr));
+    const h = Math.max(1, Math.round(window.innerHeight * dpr));
+    const rw = Math.max(1, Math.round(w * renderScale));
+    const rh = Math.max(1, Math.round(h * renderScale));
+    if (w !== outW || h !== outH || rw !== renW || rh !== renH) {
+      outW = w; outH = h; renW = rw; renH = rh;
+      canvas.width = outW; canvas.height = outH;
+      if (wasmExports?.app_resize && appHandle) wasmExports.app_resize(appHandle, renW, renH, outW, outH);
+    }
+  }
+
+  function pointerToNdc(e) {
+    const r = canvas.getBoundingClientRect();
+    const touchLift = e.pointerType === 'touch' ? 12 : 0;
+    const x = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
+    const y = -(((e.clientY - touchLift - r.top) / Math.max(1, r.height)) * 2 - 1);
+    return [x, y, e.pointerType === 'touch' ? 0.045 : 0.01];
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    interacted = true;
+    ensureAudio();
+    const [nx, ny, rad] = pointerToNdc(e);
+    wasmExports?.app_pointer?.(appHandle, 1, nx, ny, rad);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const [nx, ny, rad] = pointerToNdc(e);
+    wasmExports?.app_pointer?.(appHandle, 0, nx, ny, rad);
+    if (wasmExports?.app_hover && appHandle) {
+      canvas.style.cursor = (wasmExports.app_hover(appHandle) | 0) >= 0 ? 'pointer' : 'default';
+    }
+  });
+
+  const KEY_MAP = {
+    '1':0,'2':1,'3':2,'4':3,'5':4,'6':5,'7':6,'8':7,'9':8,'0':9,'-':10,'Backspace':11,
+    'q':12,'w':13,'e':14,'r':15,'t':16,'y':17,'u':18,'i':19,'o':20,'p':21,
+    'CapsLock':22,'a':23,'s':24,'d':25,'f':26,'g':27,'h':28,'j':29,'k':30,'l':31,';':32,
+    'Shift':33,'z':34,'x':35,'c':36,'v':37,'b':38,'n':39,'m':40,',':41,'.':42,'/':43,
+    'Enter':45,' ':46
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    interacted = true;
+    ensureAudio();
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k in KEY_MAP && wasmExports && appHandle) {
+      e.preventDefault();
+      const idx = KEY_MAP[k];
+      if (typeof wasmExports.app_key_held === 'function') wasmExports.app_key_held(appHandle, idx, 1);
+      else wasmExports.app_key?.(appHandle, idx);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k in KEY_MAP && wasmExports?.app_key_held && appHandle) {
+      wasmExports.app_key_held(appHandle, KEY_MAP[k], 0);
+    }
+  });
+
+  btnView.addEventListener('click', () => {
+    viewMode = (viewMode + 1) % 5;
+    btnView.textContent = VIEW_NAMES[viewMode];
+    wasmExports?.app_set_view?.(appHandle, viewMode);
+  });
+  btnMute.addEventListener('click', () => {
+    audioState.muted = !audioState.muted;
+    btnMute.textContent = audioState.muted ? '音 OFF' : '音 ON';
+    btnMute.setAttribute('aria-pressed', audioState.muted ? 'true' : 'false');
+    if (audioState.master && audioState.ac) audioState.master.gain.value = audioState.muted ? 0 : 0.92;
+  });
+  btnDiag.addEventListener('click', () => {
+    diagOpen = !diagOpen;
+    diagEl.classList.toggle('open', diagOpen);
+    btnDiag.setAttribute('aria-pressed', diagOpen ? 'true' : 'false');
+  });
+  btnTestTone.addEventListener('click', () => { ensureAudio(); playSfx(3, 0.85, 0.0, 1.0); });
+
+  function stepFrame(dt) {
+    if (!isGlReady() || !wasmExports || !appHandle) return;
+    // Adaptive 60fps 動的解像度スケーリング（初回操作後のアクティブ描画時のみ判定、指数バックオフ復帰）
+    const frameMs = dt * 1000;
+    if (frameMs > worstFrameMs) worstFrameMs = frameMs;
+    else worstFrameMs = worstFrameMs * 0.992 + frameMs * 0.008;
+    if (scaleCooldown > 0) scaleCooldown -= dt;
+    if (interacted && !resting && scaleCooldown <= 0) {
+      if (frameMs > 26 && renderScale > 0.65) {
+        slowStreak++; fastStreak = 0;
+        if (slowStreak >= 18) {
+          renderScale = Math.max(0.65, Math.round((renderScale - 0.12) * 100) / 100);
+          slowStreak = 0; scaleCooldown = 2.0; backoffSec = Math.min(20, backoffSec * 1.5);
+        }
+      } else if (frameMs < 18.5 && renderScale < 1.0) {
+        fastStreak++; slowStreak = 0;
+        if (fastStreak >= 45) {
+          renderScale = Math.min(1.0, Math.round((renderScale + 0.10) * 100) / 100);
+          fastStreak = 0; scaleCooldown = backoffSec;
+        }
+      } else {
+        slowStreak = Math.max(0, slowStreak - 1);
+      }
+    }
+    syncSize();
+    drawCalls = 0;
+    const t0 = performance.now();
+    const drew = wasmExports.app_frame(appHandle, dt, 1) >>> 0;
+    cpuMs = performance.now() - t0;
+    resting = drew === 0;
+    updateAudioPeak();
+    if (diagOpen) {
+      diagText.textContent =
+        `FPS: ${fpsEma.toFixed(1)} | Worst: ${worstFrameMs.toFixed(1)}ms | CPU: ${cpuMs.toFixed(2)}ms\n` +
+        `Res: ${renW}x${renH} (scale ${renderScale.toFixed(2)})\n` +
+        `Draws: ${drawCalls} | Rest: ${resting ? 'YES' : 'NO'}\n` +
+        `Audio: ${audioState.ready}/${audioState.total} (${audioState.ac?.state || 'idle'}) Peak: ${audioState.peak.toFixed(3)}`;
+    }
+  }
+
+  function loop(ts) {
+    const dt = lastTs ? Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000)) : 0.016;
+    lastTs = ts;
+    fpsEma = fpsEma * 0.9 + (1 / dt) * 0.1;
+    stepFrame(dt);
+    requestAnimationFrame(loop);
+  }
+
+  async function boot() {
+    gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: true, powerPreference: 'high-performance' });
+    if (!gl) { recordError('WebGL2 を初期化できませんでした。'); return; }
+    extColorFloat = gl.getExtension('EXT_color_buffer_float');
+    extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
+    floatLinear = !!gl.getExtension('OES_texture_float_linear');
+    halfLinear = !!gl.getExtension('OES_texture_half_float_linear');
+    extAniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    maxAniso = extAniso ? Math.min(8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
+    maxSamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+    emptyVao = gl.createVertexArray();
+
+    const wasmBytes = decodeBase64(WASM_B64);
+    const { instance } = await WebAssembly.instantiate(wasmBytes, { env: envImports });
+    wasmExports = instance.exports;
+    wasmMemory = wasmExports.memory;
+    if (typeof wasmExports.__wasm_call_ctors === 'function') wasmExports.__wasm_call_ctors();
+
+    const stateSize = wasmExports.app_state_size() >>> 0;
+    let handle = 0;
+    if (typeof wasmExports.blood_alloc === 'function') {
+      handle = wasmExports.blood_alloc(stateSize, 16) >>> 0;
+    } else if (typeof wasmExports.malloc === 'function') {
+      handle = wasmExports.malloc(stateSize) >>> 0;
+    } else {
+      const pages = Math.ceil((stateSize + 4096) / 65536);
+      const oldPages = wasmMemory.grow(pages);
+      handle = (oldPages * 65536 + 64) >>> 0;
+    }
+    appHandle = wasmExports.app_init(handle, 192601, 0) >>> 0;
+    wasmExports.app_bake(appHandle, 0);
+    wasmExports.app_bake(appHandle, 1);
+    wasmExports.app_bake(appHandle, 2);
+    renderKeyAtlasTexture();
+    renderPaperTexture();
+    renderDocTexture();
+    renderTapeTexture();
+    const params = new URLSearchParams(location.search);
+    const urlView = params.get('view');
+    if (urlView !== null && wasmExports.app_set_view) {
+      viewMode = Math.max(0, Math.min(4, parseInt(urlView, 10) || 0));
+      btnView.textContent = VIEW_NAMES[viewMode];
+      wasmExports.app_set_view(appHandle, viewMode);
+      syncSize();
+      for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
+    }
+    const urlStrike = params.get('strike');
+    if (urlStrike !== null && wasmExports.app_freeze_strike) {
+      const sk = Math.max(0, Math.min(44, parseInt(urlStrike, 10) || 16));
+      wasmExports.app_freeze_strike(appHandle, sk);
+    }
+    // 検証用ライブ打鍵デモ（?demo=APPLE 等で打鍵→用紙印字→ENTER→右側印刷機送りまで自動再現！）
+    const urlDemo = params.get('demo');
+    if (urlDemo && wasmExports.app_key) {
+      const txt = urlDemo.slice(0, 18);
+      for (let i = 0; i < txt.length; i++) {
+        const ch = txt[i].toLowerCase();
+        if (ch in KEY_MAP) {
+          wasmExports.app_key(appHandle, KEY_MAP[ch]);
+          wasmExports.app_frame(appHandle, 0.04, 0);
+        }
+      }
+      if (params.get('enter') === '1') {
+        wasmExports.app_key(appHandle, 45);
+        for (let i = 0; i < 8; i++) wasmExports.app_frame(appHandle, 0.03, 0);
+      }
+    }
+    syncSize();
+    stepFrame(0.016);
+    startWorkerAudio(wasmBytes);
+
+    window.__appTest = {
+      tick(dt) { stepFrame(typeof dt === 'number' ? dt : 0.016); return !resting; },
+      setView(v) {
+        viewMode = v % 5;
+        btnView.textContent = VIEW_NAMES[viewMode];
+        wasmExports.app_set_view(appHandle, viewMode);
+        for (let i = 0; i < 40; i++) stepFrame(0.05);
+      },
+      pressKey(k) { wasmExports.app_key(appHandle, k); stepFrame(0.016); },
+      typeWord(word, doEnter) {
+        for (const ch of String(word || '').toLowerCase()) {
+          if (ch in KEY_MAP) { wasmExports.app_key(appHandle, KEY_MAP[ch]); stepFrame(0.03); }
+        }
+        if (doEnter) { wasmExports.app_key(appHandle, 45); for (let i = 0; i < 6; i++) stepFrame(0.03); }
+      },
+      freezeStrike(k) { wasmExports.app_freeze_strike?.(appHandle, k); stepFrame(0.016); },
+      setScale(sc) { renderScale = Math.max(0.5, Math.min(1.0, sc)); syncSize(); stepFrame(0.016); },
+      tapeLines: () => tapeLines.slice(),
+      paperHistory: () => paperHistory.slice(),
+      hoverKey: () => (wasmExports?.app_hover && appHandle) ? (wasmExports.app_hover(appHandle) | 0) : -1,
+      errors: () => errors.slice(),
+      stats: () => {
+        updateAudioPeak();
+        return {
+          fps: fpsEma, worstFrameMs, cpuMs, drawCalls, renW, renH, renderScale, resting, viewMode,
+          audioReady: audioState.ready,
+          audioState: audioState.ac ? audioState.ac.state : 'idle',
+          audioTime: audioState.ac ? audioState.ac.currentTime : 0,
+          audioPeak: audioState.peak,
+        };
+      },
+    };
+    window.addEventListener('resize', syncSize);
+    requestAnimationFrame(loop);
+  }
+
+  boot().catch((e) => recordError(e?.stack || e));
+})();
+</script>
+</body>
+</html>

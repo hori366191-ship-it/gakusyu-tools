@@ -1,0 +1,443 @@
+namespace app19.renderer
+
+// 描画ハンドル群（すべて u32、完全Copy・フレーム内ゼロアロケーション）
+@derive(Copy)
+pub struct RenderState {
+    pub ren_w: u32
+    pub ren_h: u32
+    pub out_w: u32
+    pub out_h: u32
+    // シェーダープログラム
+    pub prog_shadow: u32
+    pub prog_pbr: u32
+    pub prog_glass: u32
+    pub prog_extract: u32
+    pub prog_blur: u32
+    pub prog_comp: u32
+    // テクスチャ
+    pub tex_paper: u32
+    pub tex_key: u32
+    pub tex_tape: u32
+    pub tex_doc: u32
+    // FBO ターゲット
+    pub fbo_shadow: u32
+    pub fbo_msaa: u32
+    pub fbo_resolved: u32
+    pub fbo_bloom_a: u32
+    pub fbo_bloom_b: u32
+    pub fbo_bloom_c: u32
+    pub fbo_bloom_d: u32
+    // 静的メッシュ
+    pub m_desk: u32
+    pub m_tw_body: u32
+    pub m_pr_body: u32
+    pub m_props: u32
+    pub m_glass_steam: u32
+    // 可動メッシュ
+    pub m_spool: u32
+    pub m_vibrator: u32
+    pub m_typebar: u32
+    pub m_carriage: u32
+    pub m_platen: u32
+    pub m_lever: u32
+    pub m_tw_paper: u32
+    pub m_key_std: u32
+    pub m_key_enter: u32
+    pub m_spacebar: u32
+    pub m_pr_roll: u32
+    pub m_pr_crank: u32
+    pub m_pr_tape: u32
+    // 現在の逆VP行列（レイキャスト用）
+    pub inv_vp: app19.math.Mat4
+    pub baked_mask: u32
+}
+
+pub fn render_new() -> RenderState {
+    RenderState {
+        ren_w: 1280,
+        ren_h: 720,
+        out_w: 1280,
+        out_h: 720,
+        prog_shadow: 0,
+        prog_pbr: 0,
+        prog_glass: 0,
+        prog_extract: 0,
+        prog_blur: 0,
+        prog_comp: 0,
+        tex_paper: 0,
+        tex_key: 0,
+        tex_tape: 0,
+        tex_doc: 0,
+        fbo_shadow: 0,
+        fbo_msaa: 0,
+        fbo_resolved: 0,
+        fbo_bloom_a: 0,
+        fbo_bloom_b: 0,
+        fbo_bloom_c: 0,
+        fbo_bloom_d: 0,
+        m_desk: 0,
+        m_tw_body: 0,
+        m_pr_body: 0,
+        m_props: 0,
+        m_glass_steam: 0,
+        m_spool: 0,
+        m_vibrator: 0,
+        m_typebar: 0,
+        m_carriage: 0,
+        m_platen: 0,
+        m_lever: 0,
+        m_tw_paper: 0,
+        m_key_std: 0,
+        m_key_enter: 0,
+        m_spacebar: 0,
+        m_pr_roll: 0,
+        m_pr_crank: 0,
+        m_pr_tape: 0,
+        inv_vp: app19.math.mat4_id(),
+        baked_mask: 0,
+    }
+}
+
+priv fn upload_mesh(mb: app19.math.MeshBuilder) -> u32 needs { app19.host.Gl } {
+    app19.host.Gl.mesh(mb.verts, mb.indices)
+}
+
+// 起動時の段階ベイク（step 0..2）
+pub fn render_bake(mut r: RenderState, step: u32) needs { app19.host.Gl } {
+    if step == 0 {
+        r.prog_shadow = app19.host.Gl.program(app19.shaders.VS_SHADOW, app19.shaders.FS_SHADOW)
+        r.prog_pbr = app19.host.Gl.program(app19.shaders.VS_PBR, app19.shaders.FS_PBR)
+        r.prog_glass = app19.host.Gl.program(app19.shaders.VS_GLASS, app19.shaders.FS_GLASS)
+        r.prog_extract = app19.host.Gl.program(app19.shaders.VS_FULL, app19.shaders.FS_BLOOM_EXTRACT)
+        r.prog_blur = app19.host.Gl.program(app19.shaders.VS_FULL, app19.shaders.FS_BLUR)
+        r.prog_comp = app19.host.Gl.program(app19.shaders.VS_FULL, app19.shaders.FS_COMPOSITE)
+
+        let p_tex = app19.textures.bake_paper_tex()
+        r.tex_paper = app19.host.Gl.image(0, 1024, 1024, 1, p_tex)
+        let k_tex = app19.textures.bake_key_atlas()
+        r.tex_key = app19.host.Gl.image(0, 1024, 768, 1, k_tex)
+        let t_tex = app19.textures.bake_tape_base_tex()
+        r.tex_tape = app19.host.Gl.image(0, 512, 1024, 1, t_tex)
+        let d_tex = app19.textures.bake_manuscript_tex()
+        r.tex_doc = app19.host.Gl.image(0, 512, 768, 1, d_tex)
+        r.baked_mask = r.baked_mask | 1
+    } else if step == 1 {
+        r.m_desk = upload_mesh(app19.scene.build_desk_mesh())
+        r.m_tw_body = upload_mesh(app19.scene.build_typewriter_body_mesh())
+        r.m_pr_body = upload_mesh(app19.scene.build_printer_body_mesh())
+        r.m_props = upload_mesh(app19.scene.build_props_mesh())
+        r.m_glass_steam = upload_mesh(app19.scene.build_glass_steam_mesh())
+        r.baked_mask = r.baked_mask | 2
+    } else if step == 2 {
+        r.m_spool = upload_mesh(app19.scene.build_spool_mesh())
+        r.m_vibrator = upload_mesh(app19.scene.build_ribbon_vibrator_mesh())
+        r.m_typebar = upload_mesh(app19.scene.build_typebar_mesh())
+        r.m_carriage = upload_mesh(app19.scene.build_carriage_mesh())
+        r.m_platen = upload_mesh(app19.scene.build_platen_mesh())
+        r.m_lever = upload_mesh(app19.scene.build_return_lever_mesh())
+        r.m_tw_paper = upload_mesh(app19.scene.build_tw_paper_mesh())
+        r.m_key_std = upload_mesh(app19.scene.build_round_key_mesh(0.320, false))
+        r.m_key_enter = upload_mesh(app19.scene.build_round_key_mesh(0.405, true))
+        r.m_spacebar = upload_mesh(app19.scene.build_spacebar_mesh())
+        r.m_pr_roll = upload_mesh(app19.scene.build_printer_roll_mesh())
+        r.m_pr_crank = upload_mesh(app19.scene.build_printer_crank_mesh())
+        r.m_pr_tape = upload_mesh(app19.scene.build_printer_tape_mesh())
+        r.fbo_shadow = app19.host.Gl.target(2048, 2048, 0)
+        r.baked_mask = r.baked_mask | 4
+    }
+}
+
+pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) needs { app19.host.Gl } {
+    r.ren_w = if rw > 1 { rw } else { 1 }
+    r.ren_h = if rh > 1 { rh } else { 1 }
+    r.out_w = if ow > 1 { ow } else { 1 }
+    r.out_h = if oh > 1 { oh } else { 1 }
+    if r.fbo_msaa != 0 { app19.host.Gl.free(0, r.fbo_msaa) }
+    if r.fbo_resolved != 0 { app19.host.Gl.free(0, r.fbo_resolved) }
+    if r.fbo_bloom_a != 0 { app19.host.Gl.free(0, r.fbo_bloom_a) }
+    if r.fbo_bloom_b != 0 { app19.host.Gl.free(0, r.fbo_bloom_b) }
+    if r.fbo_bloom_c != 0 { app19.host.Gl.free(0, r.fbo_bloom_c) }
+    if r.fbo_bloom_d != 0 { app19.host.Gl.free(0, r.fbo_bloom_d) }
+
+    r.fbo_msaa = app19.host.Gl.target(r.ren_w, r.ren_h, 1)
+    r.fbo_resolved = app19.host.Gl.target(r.ren_w, r.ren_h, 2)
+    let bw1: u32 = if r.ren_w / 2 > 1 { r.ren_w / 2 } else { 1 }
+    let bh1: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
+    let bw2: u32 = if r.ren_w / 4 > 1 { r.ren_w / 4 } else { 1 }
+    let bh2: u32 = if r.ren_h / 4 > 1 { r.ren_h / 4 } else { 1 }
+    r.fbo_bloom_a = app19.host.Gl.target(bw1, bh1, 3)
+    r.fbo_bloom_b = app19.host.Gl.target(bw1, bh1, 3)
+    r.fbo_bloom_c = app19.host.Gl.target(bw2, bh2, 3)
+    r.fbo_bloom_d = app19.host.Gl.target(bw2, bh2, 3)
+}
+
+priv fn view_pose(mode: u32, dist_scale: f32, mob_shift_x: f32, cam_px: f32, cam_py: f32) -> (app19.math.Vec3, app19.math.Vec3) {
+    if mode == 0 {
+        // 視点0: 参照画像完全準拠の書斎俯瞰（紙の上端に自然な木机余白が残り、全小物の黄金比率が一致！）
+        (app19.math.v3(mob_shift_x + cam_px * 0.28, 29.6 * dist_scale, 11.4 * dist_scale + cam_py * 0.22),
+         app19.math.v3(mob_shift_x, 1.10, -0.82))
+    } else if mode == 1 {
+        // 視点1: 斜め立体観察
+        (app19.math.v3(-5.8 + cam_px * 0.5, 15.6 * dist_scale, 18.8 * dist_scale + cam_py * 0.3),
+         app19.math.v3(0.8, 1.65, -0.25))
+    } else if mode == 2 {
+        // 視点2: 丸型キー＆増設ENTER＆扇状タイプバスケット寄り
+        (app19.math.v3(0.4 + cam_px * 0.3, 12.8 * dist_scale, 9.8 * dist_scale + cam_py * 0.25),
+         app19.math.v3(0.3, 1.85, 1.45))
+    } else if mode == 3 {
+        // 視点3: 右側機械式ロール紙印刷機＆木製クランク寄り
+        (app19.math.v3(8.3 + cam_px * 0.3, 11.2 * dist_scale, 7.8 * dist_scale + cam_py * 0.25),
+         app19.math.v3(9.1, 1.35, 0.35))
+    } else {
+        // 視点4: 左側バンカーズランプ・マグカップ・眼鏡・原稿・万年筆寄り
+        (app19.math.v3(-8.8 + cam_px * 0.3, 17.8 * dist_scale, 5.4 * dist_scale + cam_py * 0.25),
+         app19.math.v3(-9.4, 1.35, -3.10))
+    }
+}
+
+// 5視点カメラ計算（どの視点間も最短距離の滑らかなクレーン smoothstep 直接補間！）
+priv fn compute_camera(r: RenderState, m: app19.physics.MechState) -> (app19.math.Vec3, app19.math.Mat4) {
+    let aspect: f32 = r.out_w.to_f32() / std.f32.max(1.0, r.out_h.to_f32())
+    // 縦長モバイルでも「左リターンレバー先端〜タイプライター全キー〜右側印刷機＆クランク先端」まで 100% 余裕を持って収まる黄金フレーミング！
+    let dist_scale: f32 = if aspect < 1.55 { std.f32.min(2.58, 1.54 / std.f32.max(0.42, aspect)) } else { 1.0 }
+    let mob_shift_x: f32 = if aspect < 1.05 { 2.15 } else { 0.0 }
+
+    let (eye_a, tgt_a) = view_pose(m.prev_view, dist_scale, mob_shift_x, m.cam_px, m.cam_py)
+    let (eye_b, tgt_b) = view_pose(m.view_mode, dist_scale, mob_shift_x, m.cam_px, m.cam_py)
+    let u: f32 = std.f32.clamp(m.view_t, 0.0, 1.0)
+    let s: f32 = u * u * (3.0 - 2.0 * u)
+    let eye = app19.math.v3_lerp(eye_a, eye_b, s)
+    let tgt = app19.math.v3_lerp(tgt_a, tgt_b, s)
+
+    let view = app19.math.mat4_look_at(eye, tgt, app19.math.v3(0.0, 1.0, 0.0))
+    let proj = app19.math.mat4_perspective(0.52, aspect, 0.5, 180.0)
+    (eye, app19.math.mat4_mul(proj, view))
+}
+
+priv fn draw_obj_uv(prog: u32, mesh_id: u32, model: app19.math.Mat4, uv_ox: f32, uv_oy: f32, hover: f32, is_shadow: bool) needs { app19.host.Gl } {
+    if mesh_id == 0 { return }
+    let mode0: [f32; 1] = [0.0]
+    app19.host.Gl.floats(prog, "uInstMode", mode0)
+    app19.host.Gl.floats(prog, "uModel", model.m)
+    if !is_shadow {
+        let uvo: [f32; 2] = [uv_ox, uv_oy]
+        let hv: [f32; 1] = [hover]
+        app19.host.Gl.floats(prog, "uUvOffset", uvo)
+        app19.host.Gl.floats(prog, "uHoverBoost", hv)
+    }
+    app19.host.Gl.draw(mesh_id, 1)
+}
+
+priv fn draw_obj(prog: u32, mesh_id: u32, model: app19.math.Mat4, is_shadow: bool) needs { app19.host.Gl } {
+    draw_obj_uv(prog, mesh_id, model, 0.0, 0.0, 0.0, is_shadow)
+}
+
+// 全不透明オブジェクト描画（42本タイプバー＆45個標準キーを WebGL2 ハードウェアインスタンシング一括描画で 212→44 draws へ 5倍高速化！）
+priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32, is_shadow: bool) needs { app19.host.Gl } {
+    let id = app19.math.mat4_id()
+    if !is_shadow {
+        draw_obj(prog, r.m_desk, id, is_shadow)
+    }
+    draw_obj(prog, r.m_tw_body, id, is_shadow)
+    draw_obj(prog, r.m_props, id, is_shadow)
+
+    // 1. 左右露出リボンスプール（打鍵で回転）＆中央可動リボンバイブレーター（打鍵で上下パチッ！）
+    let m_sp_l = app19.math.mat4_mul(app19.math.mat4_translate(-3.52, 2.86, -0.92), app19.math.mat4_rot_y(m.spool_ang))
+    let m_sp_r = app19.math.mat4_mul(app19.math.mat4_translate( 3.52, 2.86, -0.92), app19.math.mat4_rot_y(m.spool_ang))
+    draw_obj(prog, r.m_spool, m_sp_l, is_shadow)
+    draw_obj(prog, r.m_spool, m_sp_r, is_shadow)
+    let m_vib = app19.math.mat4_translate(0.0, m.ribbon_lift * 0.24, 0.0)
+    draw_obj(prog, r.m_vibrator, m_vib, is_shadow)
+
+    // 2. 扇状42本の金属タイプバー（1ドローコール一括インスタンシング！どのキーを押しても正確にプラテン中央打点へ命中！）
+    if r.m_typebar != 0 {
+        let mode1: [f32; 1] = [1.0]
+        app19.host.Gl.floats(prog, "uInstMode", mode1)
+        app19.host.Gl.floats(prog, "uBarLift", m.bar_pos)
+        app19.host.Gl.draw(r.m_typebar, app19.physics.TYPEBAR_COUNT)
+    }
+
+    // 3. 可動キャリッジ・回転プラテン（ENTER改行で実回転＋SHIFTで本物キャリッジ上下リフト！）＆用紙＆左上リターンレバー
+    let jolt_z: f32 = -m.paper_jolt * 0.025
+    let scroll_bump: f32 = std.f32.clamp(m.paper_target - m.paper_scroll, 0.0, 1.0)
+    let feed_lift: f32 = std.f32.sin(scroll_bump * std.f32.PI) * 0.14
+    let shift_y: f32 = m.shift_lift * 0.22
+    let m_car = app19.math.mat4_translate(m.carriage_x, shift_y, 0.0)
+    let m_pla = app19.math.mat4_mul(
+        app19.math.mat4_translate(m.carriage_x, 3.68 + shift_y, -3.10),
+        app19.math.mat4_rot_x(-m.paper_scroll * 0.65),
+    )
+    let m_pap = app19.math.mat4_translate(m.carriage_x, shift_y + feed_lift * 0.45, jolt_z - feed_lift * 0.85)
+    draw_obj(prog, r.m_carriage, m_car, is_shadow)
+    draw_obj(prog, r.m_platen, m_pla, is_shadow)
+    draw_obj(prog, r.m_tw_paper, m_pap, is_shadow)
+    let hv_lev: f32 = if m.hover_key == app19.physics.KEY_LEVER.to_i32() { 1.0 } else { 0.0 }
+    let m_lev = app19.math.mat4_mul(
+        app19.math.mat4_translate(-4.55 + m.carriage_x, 4.02 + shift_y, -2.85),
+        app19.math.mat4_rot_y(m.lever_pull * 0.32),
+    )
+    draw_obj_uv(prog, r.m_lever, m_lev, 0.0, 0.0, hv_lev, is_shadow)
+
+    // 4. 標準45個の丸型ガラス＆金属リングキー（1ドローコール一括インスタンシング！）＋新規造形 ENTER キー＋スペースバー
+    if r.m_key_std != 0 {
+        let kdata: [f32; 180] = [0.0; 180]
+        for k in 0u32..45 {
+            let (kx, ky, kz, _) = app19.physics.key_layout(k)
+            let press: f32 = m.key_pos[k.to_u64()]
+            let dip: f32 = m.key_hover_dip[k.to_u64()]
+            let base: u64 = (k * 4).to_u64()
+            kdata[base] = kx
+            kdata[base + 1] = ky - press * 0.24 - dip * 0.042
+            kdata[base + 2] = kz
+            kdata[base + 3] = dip
+        }
+        let mode2: [f32; 1] = [2.0]
+        app19.host.Gl.floats(prog, "uInstMode", mode2)
+        app19.host.Gl.floats(prog, "uKeyInst", kdata)
+        app19.host.Gl.draw(r.m_key_std, 45)
+    }
+    let (ex, ey, ez, _) = app19.physics.key_layout(app19.physics.KEY_ENTER)
+    let e_press: f32 = m.key_pos[app19.physics.KEY_ENTER.to_u64()]
+    let e_dip: f32 = m.key_hover_dip[app19.physics.KEY_ENTER.to_u64()]
+    draw_obj_uv(
+        prog, r.m_key_enter,
+        app19.math.mat4_translate(ex, ey - e_press * 0.24 - e_dip * 0.042, ez),
+        5.0 / 8.0, 5.0 / 6.0, e_dip, is_shadow,
+    )
+    let (sx, sy, sz, _) = app19.physics.key_layout(app19.physics.KEY_SPACE)
+    let sp_press: f32 = m.key_pos[app19.physics.KEY_SPACE.to_u64()]
+    let sp_dip: f32 = m.key_hover_dip[app19.physics.KEY_SPACE.to_u64()]
+    draw_obj_uv(prog, r.m_spacebar, app19.math.mat4_translate(sx, sy - sp_press * 0.18 - sp_dip * 0.032, sz), 0.0, 0.0, sp_dip, is_shadow)
+
+    // 5. 右側機械式ロール紙印刷機（斜め -24度配置＋可動ロール・木製クランク・紙テープ）
+    let pm = app19.scene.printer_base_mat()
+    draw_obj(prog, r.m_pr_body, pm, is_shadow)
+    let m_roll = app19.math.mat4_mul(
+        pm,
+        app19.math.mat4_mul(app19.math.mat4_translate(0.0, 2.94, -1.32), app19.math.mat4_rot_x(m.tape_feed * 2.4)),
+    )
+    draw_obj(prog, r.m_pr_roll, m_roll, is_shadow)
+    let hv_crk: f32 = if m.hover_key == app19.physics.KEY_CRANK.to_i32() { 1.0 } else { 0.0 }
+    let m_crank = app19.math.mat4_mul(
+        pm,
+        app19.math.mat4_mul(app19.math.mat4_translate(1.74, 1.25, 0.25), app19.math.mat4_rot_x(m.crank_ang)),
+    )
+    draw_obj_uv(prog, r.m_pr_crank, m_crank, 0.0, 0.0, hv_crk, is_shadow)
+    draw_obj_uv(prog, r.m_pr_tape, pm, 0.0, -m.tape_scroll * 0.08, 0.0, is_shadow)
+}
+
+// 1フレーム全パス描画（Shadow → Main PBR MSAA → Glass/Steam → Bloom2段 → Composite）
+pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19.host.Gl } {
+    if (r.baked_mask & 7) != 7 { return }
+    let (eye, vp) = compute_camera(r, m)
+    r.inv_vp = app19.math.mat4_inv(vp)
+
+    // 主光シャドウ用行列（左奥上からの柔らかい朝の書斎窓光 L1=(-0.56,0.72,-0.40) に厳密同期・タイト範囲で実効解像度 +30% 向上！）
+    let l_eye = app19.math.v3(-21.3, 28.4, -15.2)
+    let l_tgt = app19.math.v3(0.4, 1.0, -0.4)
+    let l_view = app19.math.mat4_look_at(l_eye, l_tgt, app19.math.v3(0.0, 1.0, 0.0))
+    let l_proj = app19.math.mat4_ortho(-16.4, 16.4, -12.8, 12.8, 5.0, 74.0)
+    let light_vp = app19.math.mat4_mul(l_proj, l_view)
+
+    // --- Pass 1: 2048px Shadow Map ---
+    app19.host.Gl.into(r.fbo_shadow, 2048, 2048, 2)
+    app19.host.Gl.state(1 | 2 | 16)
+    app19.host.Gl.use_prog(r.prog_shadow)
+    app19.host.Gl.floats(r.prog_shadow, "uLightVP", light_vp.m)
+    draw_opaque_scene(r, m, r.prog_shadow, true)
+
+    // --- Pass 2: Main PBR Scene (MSAA HDR) ---
+    app19.host.Gl.into(r.fbo_msaa, r.ren_w, r.ren_h, 1 | 2)
+    app19.host.Gl.state(1 | 2)
+    app19.host.Gl.use_prog(r.prog_pbr)
+    app19.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
+    app19.host.Gl.floats(r.prog_pbr, "uLightVP", light_vp.m)
+    let cam_a: [f32; 3] = [eye.x, eye.y, eye.z]
+    app19.host.Gl.floats(r.prog_pbr, "uCamPos", cam_a)
+    let tm_a: [f32; 1] = [m.clock]
+    app19.host.Gl.floats(r.prog_pbr, "uTime", tm_a)
+
+    app19.host.Gl.bind(0, r.tex_paper)
+    app19.host.Gl.bind(1, r.tex_key)
+    app19.host.Gl.bind(2, r.tex_tape)
+    app19.host.Gl.bind(3, r.tex_doc)
+    app19.host.Gl.bind(4, 20000 + r.fbo_shadow)
+    let u0: [f32; 1] = [0.0]
+    let u1: [f32; 1] = [1.0]
+    let u2: [f32; 1] = [2.0]
+    let u3: [f32; 1] = [3.0]
+    let u4: [f32; 1] = [4.0]
+    app19.host.Gl.floats(r.prog_pbr, "uTexPaper", u0)
+    app19.host.Gl.floats(r.prog_pbr, "uTexKey", u1)
+    app19.host.Gl.floats(r.prog_pbr, "uTexTape", u2)
+    app19.host.Gl.floats(r.prog_pbr, "uTexDoc", u3)
+    app19.host.Gl.floats(r.prog_pbr, "uShadowMap", u4)
+
+    draw_opaque_scene(r, m, r.prog_pbr, false)
+
+    // --- Pass 3: 透過ガラス（眼鏡レンズ）＆コーヒー湯気 ---
+    app19.host.Gl.state(1 | 4)
+    app19.host.Gl.use_prog(r.prog_glass)
+    app19.host.Gl.floats(r.prog_glass, "uVP", vp.m)
+    app19.host.Gl.floats(r.prog_glass, "uModel", app19.math.mat4_id().m)
+    app19.host.Gl.floats(r.prog_glass, "uCamPos", cam_a)
+    app19.host.Gl.floats(r.prog_glass, "uTime", tm_a)
+    app19.host.Gl.draw(r.m_glass_steam, 1)
+
+    // MSAA Resolve
+    app19.host.Gl.resolve(r.fbo_msaa, r.fbo_resolved, r.ren_w, r.ren_h)
+
+    // --- Pass 4: 2段 Bloom ---
+    let bw1: u32 = if r.ren_w / 2 > 1 { r.ren_w / 2 } else { 1 }
+    let bh1: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
+    let bw2: u32 = if r.ren_w / 4 > 1 { r.ren_w / 4 } else { 1 }
+    let bh2: u32 = if r.ren_h / 4 > 1 { r.ren_h / 4 } else { 1 }
+
+    app19.host.Gl.state(0)
+    app19.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
+    app19.host.Gl.use_prog(r.prog_extract)
+    app19.host.Gl.bind(0, 10000 + r.fbo_resolved)
+    app19.host.Gl.floats(r.prog_extract, "uScene", u0)
+    app19.host.Gl.full()
+
+    let dx1: [f32; 2] = [1.0 / bw1.to_f32(), 0.0]
+    let dy1: [f32; 2] = [0.0, 1.0 / bh1.to_f32()]
+    app19.host.Gl.into(r.fbo_bloom_b, bw1, bh1, 0)
+    app19.host.Gl.use_prog(r.prog_blur)
+    app19.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
+    app19.host.Gl.floats(r.prog_blur, "uSrc", u0)
+    app19.host.Gl.floats(r.prog_blur, "uDir", dx1)
+    app19.host.Gl.full()
+
+    app19.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
+    app19.host.Gl.bind(0, 10000 + r.fbo_bloom_b)
+    app19.host.Gl.floats(r.prog_blur, "uDir", dy1)
+    app19.host.Gl.full()
+
+    let dx2: [f32; 2] = [1.5 / bw2.to_f32(), 0.0]
+    let dy2: [f32; 2] = [0.0, 1.5 / bh2.to_f32()]
+    app19.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
+    app19.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
+    app19.host.Gl.floats(r.prog_blur, "uDir", dx2)
+    app19.host.Gl.full()
+
+    app19.host.Gl.into(r.fbo_bloom_d, bw2, bh2, 0)
+    app19.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
+    app19.host.Gl.floats(r.prog_blur, "uDir", dy2)
+    app19.host.Gl.full()
+
+    // --- Pass 5: 最終合成（深度SSAO＋Bloom＋ビネット＋Khronos PBR Neutral＋sRGB） ---
+    app19.host.Gl.into(0, r.out_w, r.out_h, 0)
+    app19.host.Gl.use_prog(r.prog_comp)
+    app19.host.Gl.bind(0, 10000 + r.fbo_resolved)
+    app19.host.Gl.bind(1, 20000 + r.fbo_resolved)
+    app19.host.Gl.bind(2, 10000 + r.fbo_bloom_a)
+    app19.host.Gl.bind(3, 10000 + r.fbo_bloom_d)
+    app19.host.Gl.floats(r.prog_comp, "uScene", u0)
+    app19.host.Gl.floats(r.prog_comp, "uDepth", u1)
+    app19.host.Gl.floats(r.prog_comp, "uBloom1", u2)
+    app19.host.Gl.floats(r.prog_comp, "uBloom2", u3)
+    let texel: [f32; 2] = [1.0 / r.ren_w.to_f32(), 1.0 / r.ren_h.to_f32()]
+    app19.host.Gl.floats(r.prog_comp, "uTexel", texel)
+    app19.host.Gl.full()
+}
