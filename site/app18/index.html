@@ -3,19 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="九九計算">
+<meta name="theme-color" content="#1a120b">
 <title>機械仕掛けの九九計算</title>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
-    width: 100%; height: 100%; overflow: hidden;
+    width: 100%; height: 100%; height: 100dvh; overflow: hidden;
     background: #1a120b; color: #f5e6d3;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     touch-action: none; user-select: none; -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
   #gl {
-    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; display: block;
     cursor: default; outline: none;
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
@@ -84,19 +89,24 @@
   }
   #err-msg { white-space: pre-wrap; }
   .err-actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-  #gl-notice {
+  #gl-notice, #fs-notice {
     position: fixed; inset: 0; z-index: 90; display: none;
     align-items: center; justify-content: center; padding: 20px;
     background: rgba(16, 10, 6, .76); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   }
-  #gl-notice.open { display: flex; }
-  .gl-notice-card {
+  #gl-notice.open, #fs-notice.open { display: flex; }
+  .gl-notice-card, .fs-notice-card {
     max-width: 340px; width: 100%; text-align: center;
     background: rgba(24, 15, 9, .94); border: 1px solid rgba(255, 168, 76, .42);
     border-radius: 10px; padding: 18px 16px; color: #f5e6d3; font-size: 13px; line-height: 1.6;
   }
-  #gl-notice-text { white-space: pre-wrap; }
-  .gl-notice-actions { margin-top: 12px; display: flex; justify-content: center; }
+  #gl-notice-text, #fs-notice-text { white-space: pre-wrap; }
+  .gl-notice-actions, .fs-notice-actions { margin-top: 12px; display: flex; justify-content: center; }
+  @media (max-width: 520px) {
+    .corner-bar { right: 10px; max-width: calc(100vw - 20px); gap: 8px; }
+    .pill { padding: 9px 12px; min-height: 42px; font-size: 13.5px; }
+    .best-chip { padding: 9px 11px; min-height: 42px; font-size: 13px; }
+  }
 </style>
 </head>
 <body>
@@ -113,8 +123,18 @@
   <button id="btn-calc" class="pill" type="button">九九練習</button>
   <button id="btn-rank" class="pill" type="button">ランキング</button>
   <button id="btn-view" class="pill" type="button" aria-pressed="false">視点切替</button>
+  <button id="btn-fs" class="pill" type="button" aria-pressed="false">全画面</button>
   <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
   <button id="btn-diag" class="pill" type="button" aria-pressed="false">HUD</button>
+</div>
+<div id="fs-notice" role="dialog" aria-modal="true" aria-labelledby="fs-notice-text" aria-hidden="true">
+  <div class="fs-notice-card">
+    <div id="fs-notice-text">このブラウザは全画面表示に対応していません。
+Safari の共有メニューから「ホーム画面に追加」すると全画面で表示できます。</div>
+    <div class="fs-notice-actions">
+      <button id="btn-fs-notice-close" class="pill" type="button">閉じる</button>
+    </div>
+  </div>
 </div>
 <div id="gl-notice" role="status" aria-live="polite">
   <div class="gl-notice-card">
@@ -161,12 +181,15 @@
   const glNotice = document.getElementById('gl-notice');
   const glNoticeText = document.getElementById('gl-notice-text');
   const btnNoticeReload = document.getElementById('btn-notice-reload');
+  const fsNotice = document.getElementById('fs-notice');
+  const btnFsNoticeClose = document.getElementById('btn-fs-notice-close');
   const cornerBar = document.getElementById('corner-bar');
   const bestChip = document.getElementById('best-chip');
   const btnMode = document.getElementById('btn-mode');
   const btnCalc = document.getElementById('btn-calc');
   const btnRank = document.getElementById('btn-rank');
   const btnView = document.getElementById('btn-view');
+  const btnFs = document.getElementById('btn-fs');
   const btnMute = document.getElementById('btn-mute');
   const btnDiag = document.getElementById('btn-diag');
   const btnTestTone = document.getElementById('btn-test-tone');
@@ -215,6 +238,140 @@
   const reloadPage = () => location.reload();
   btnErrReload.addEventListener('click', reloadPage);
   btnNoticeReload.addEventListener('click', reloadPage);
+
+  // 全画面表示・スタンドアロン起動の判定と案内モーダル制御
+  let fsNoticeOpen = false;
+  function isStandaloneMode() {
+    return !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || window.navigator.standalone === true);
+  }
+  function isNativeFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function canNativeFullscreen() {
+    const el = document.documentElement;
+    const hasReq = !!(el && (typeof el.requestFullscreen === 'function' || typeof el.webkitRequestFullscreen === 'function'));
+    const enabled = document.fullscreenEnabled !== false && document.webkitFullscreenEnabled !== false;
+    return hasReq && enabled;
+  }
+  function syncFullscreenUi() {
+    if (isStandaloneMode()) {
+      btnFs.textContent = '全画面';
+      btnFs.setAttribute('aria-pressed', 'false');
+      btnFs.disabled = true;
+      return;
+    }
+    const active = isNativeFullscreen();
+    btnFs.textContent = active ? '全画面解除' : '全画面';
+    btnFs.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btnFs.disabled = false;
+  }
+  function showFsNotice() {
+    fsNoticeOpen = true;
+    fsNotice.classList.add('open');
+    fsNotice.setAttribute('aria-hidden', 'false');
+  }
+  function hideFsNotice() {
+    if (!fsNoticeOpen) return;
+    fsNoticeOpen = false;
+    fsNotice.classList.remove('open');
+    fsNotice.setAttribute('aria-hidden', 'true');
+  }
+  function waitFullscreenResult() {
+    if (isNativeFullscreen()) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        document.removeEventListener('fullscreenchange', finish);
+        document.removeEventListener('webkitfullscreenchange', finish);
+        document.removeEventListener('fullscreenerror', finish);
+        document.removeEventListener('webkitfullscreenerror', finish);
+        resolve(isNativeFullscreen());
+      };
+      document.addEventListener('fullscreenchange', finish);
+      document.addEventListener('webkitfullscreenchange', finish);
+      document.addEventListener('fullscreenerror', finish);
+      document.addEventListener('webkitfullscreenerror', finish);
+      const timer = setTimeout(finish, 250);
+    });
+  }
+  async function tryRequestFullscreen(el) {
+    if (!el) return false;
+    if (typeof el.requestFullscreen === 'function') {
+      try {
+        const p = el.requestFullscreen({ navigationUI: 'hide' });
+        if (p && typeof p.then === 'function') {
+          await p;
+          if (isNativeFullscreen()) return true;
+        } else if (await waitFullscreenResult()) {
+          return true;
+        }
+      } catch (_) {
+        // オプションオブジェクト非対応ブラウザ向けに引数なしで再試行
+        try {
+          const p2 = el.requestFullscreen();
+          if (p2 && typeof p2.then === 'function') {
+            await p2;
+            if (isNativeFullscreen()) return true;
+          } else if (await waitFullscreenResult()) {
+            return true;
+          }
+        } catch (_) {}
+      }
+    }
+    if (typeof el.webkitRequestFullscreen === 'function') {
+      try {
+        const p3 = el.webkitRequestFullscreen();
+        if (p3 && typeof p3.then === 'function') {
+          await p3;
+          if (isNativeFullscreen()) return true;
+        } else if (await waitFullscreenResult()) {
+          return true;
+        }
+      } catch (_) {}
+    }
+    return isNativeFullscreen();
+  }
+  async function toggleFullscreen() {
+    if (isStandaloneMode()) return;
+    if (isNativeFullscreen()) {
+      const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof exitFn === 'function') {
+        try {
+          const p = exitFn.call(document);
+          if (p && typeof p.then === 'function') await p.catch(() => {});
+        } catch (_) {}
+      }
+      syncFullscreenUi();
+      scheduleResizeSync();
+      return;
+    }
+    if (!canNativeFullscreen()) {
+      showFsNotice();
+      return;
+    }
+    const ok = await tryRequestFullscreen(document.documentElement);
+    if (!ok && !isNativeFullscreen()) {
+      showFsNotice();
+      return;
+    }
+    syncFullscreenUi();
+    scheduleResizeSync();
+  }
+  btnFsNoticeClose.addEventListener('click', () => {
+    markUserInput();
+    hideFsNotice();
+  });
+  fsNotice.addEventListener('click', (e) => {
+    if (e.target === fsNotice) {
+      markUserInput();
+      hideFsNotice();
+    }
+  });
+  syncFullscreenUi();
 
   const errors = [];
   function recordError(msg) {
@@ -1267,8 +1424,10 @@
   function syncSize() {
     if (!isGlReady()) return;
     const dpr = Math.min(isMobile ? 1.5 : 2, window.devicePixelRatio || 1);
-    const w = Math.max(1, Math.round(window.innerWidth * dpr));
-    const h = Math.max(1, Math.round(window.innerHeight * dpr));
+    const cssW = canvas.clientWidth || window.innerWidth;
+    const cssH = canvas.clientHeight || window.innerHeight;
+    const w = Math.max(1, Math.round(cssW * dpr));
+    const h = Math.max(1, Math.round(cssH * dpr));
     const rw = Math.max(1, Math.round(w * renderScale));
     const rh = Math.max(1, Math.round(h * renderScale));
     if (w !== outW || h !== outH || rw !== renW || rh !== renH) {
@@ -1279,6 +1438,23 @@
         wasmExports.app_resize(appHandle, renW, renH, outW, outH);
       }
     }
+  }
+
+  // 全画面切替・回転・ブラウザバー収納完了後のサイズ確定まで追従させるリサイズ同期
+  let resizeSyncRaf = 0;
+  let resizeSyncTimer = 0;
+  function scheduleResizeSync() {
+    syncSize();
+    if (resizeSyncRaf) cancelAnimationFrame(resizeSyncRaf);
+    resizeSyncRaf = requestAnimationFrame(() => {
+      resizeSyncRaf = 0;
+      syncSize();
+    });
+    if (resizeSyncTimer) clearTimeout(resizeSyncTimer);
+    resizeSyncTimer = setTimeout(() => {
+      resizeSyncTimer = 0;
+      syncSize();
+    }, 160);
   }
 
   function pointerToNdc(e) {
@@ -1332,6 +1508,12 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape' && fsNoticeOpen) {
+      e.preventDefault();
+      markUserInput();
+      hideFsNotice();
+      return;
+    }
     interacted = true;
     markUserInput();
     ensureAudio();
@@ -1439,6 +1621,12 @@
       wasmExports.app_key(appHandle, 20 + viewMode);
     }
   });
+  btnFs.addEventListener('click', () => {
+    interacted = true;
+    markUserInput();
+    ensureAudio();
+    toggleFullscreen();
+  });
   btnMute.addEventListener('click', () => {
     interacted = true;
     markUserInput();
@@ -1509,7 +1697,19 @@
     if (diagOpen) updateDiagText();
   });
 
-  window.addEventListener('resize', syncSize);
+  const onFullscreenChange = () => {
+    syncFullscreenUi();
+    scheduleResizeSync();
+  };
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+  document.addEventListener('fullscreenerror', onFullscreenChange);
+  document.addEventListener('webkitfullscreenerror', onFullscreenChange);
+  window.addEventListener('resize', scheduleResizeSync);
+  window.addEventListener('orientationchange', scheduleResizeSync);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', scheduleResizeSync);
+  }
 
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
@@ -1733,6 +1933,7 @@
       // 起動直後は左側モード切替盤＋右下バー表示（モード切替ボタンをグレーアウト）へ同期
       setActiveScreen('mode');
       setCornerBarVisible(true);
+      syncFullscreenUi();
 
       // URLクエリ ?view=0..4 で初期撮影視点を即時指定可能
       const urlView = params.get('view');
@@ -1748,7 +1949,7 @@
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps, isFullscreen: isNativeFullscreen(), canFullscreen: canNativeFullscreen(), isStandalone: isStandaloneMode() }; },
         get activeScreen() { return activeScreen; },
         get game() { return readGameInfo(); },
         get audio() {
