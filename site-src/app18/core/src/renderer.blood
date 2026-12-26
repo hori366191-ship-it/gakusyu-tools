@@ -49,6 +49,7 @@ pub struct RenderState {
     pub m_crank_w: u32
     pub m_crank_r: u32
     pub m_spiral: u32
+    pub m_esc_fork: u32
     pub m_gov_arm: u32
     pub m_gov_low: u32
     pub m_gov_collar: u32
@@ -122,6 +123,7 @@ pub fn render_new() -> RenderState {
         m_crank_w: 0,
         m_crank_r: 0,
         m_spiral: 0,
+        m_esc_fork: 0,
         m_gov_arm: 0,
         m_gov_low: 0,
         m_gov_collar: 0,
@@ -214,6 +216,7 @@ pub fn render_bake(
         r.m_crank_w = upload_mesh(app18.scene.build_crank_wheel_mesh())
         r.m_crank_r = upload_mesh(app18.scene.build_crank_rod_mesh())
         r.m_spiral = upload_mesh(app18.scene.build_spiral_mesh())
+        r.m_esc_fork = upload_mesh(app18.scene.build_esc_fork_mesh())
         r.m_gov_arm = upload_mesh(app18.scene.build_gov_arm_mesh())
         r.m_gov_low = upload_mesh(app18.scene.build_gov_low_mesh())
         r.m_gov_collar = upload_mesh(app18.scene.build_gov_collar_mesh())
@@ -509,6 +512,13 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
         app18.math.mat4_mul(app18.math.mat4_rot_y(m.spring_tick * 0.6 + m.spring_pulse * 0.18), app18.math.mat4_scale(0.62, 0.85, 0.62)),
     )
     draw_obj(prog, r.m_gear1, mesc, 0.0, 0.0, is_shadow)
+    // 脱進機スイスレバーアンクル（脱進小歯車の回転に同期してルビーパレット石がチクタク往復揺動！）
+    let fork_ang: f32 = std.f32.sin(m.spring_tick * 4.2) * 0.14
+    let mfork = app18.math.mat4_mul(
+        app18.math.mat4_translate(3.55, 0.56, -0.95),
+        app18.math.mat4_rot_y(fork_ang),
+    )
+    draw_obj(prog, r.m_esc_fork, mfork, 0.0, 0.0, is_shadow)
 
     // 6. 下段中央 ワットガバナー（上下二重の菱形パンタグラフ遠心リンク＋水平上下摺動スライドカラー＋磨き黄金真鍮球！）
     let open_rad: f32 = 0.46 + m.gov_open * 0.50

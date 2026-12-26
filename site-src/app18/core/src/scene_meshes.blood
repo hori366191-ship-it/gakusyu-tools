@@ -104,7 +104,7 @@ pub fn build_desk_mesh() -> app18.math.MeshBuilder {
         let rz_r: f32 = sz + std.f32.sin(ang) * 0.61
         app18.math.mb_box_rot_y(mut mb, rx_r, desk_y + 1.79, rz_r, 0.14, 0.04, 0.045, ang, app18.math.v3(0.46, 0.44, 0.41), 0.52, 0.0, 0.0)
     }
-    // 滑らかなベジェ曲線ハンダ線（スプールから自然に飛び出す！）
+    // 滑らかなベジェ曲線ハンダ線（スプールから自然に飛び出す＋先端に溶けて丸まった極小銀ハンダ玉！）
     app18.math.mb_bezier_cable(
         mut mb,
         app18.math.v3(sx + 1.86, desk_y + 0.82, sz + 0.20),
@@ -113,6 +113,7 @@ pub fn build_desk_mesh() -> app18.math.MeshBuilder {
         app18.math.v3(sx + 2.92, desk_y + 0.08, sz + 1.48),
         0.052, 10, 8, col_chrome(), 0.16, 0.97, 5.0,
     )
+    app18.math.mb_sphere(mut mb, sx + 2.94, desk_y + 0.08, sz + 1.50, 0.085, 8, 10, col_chrome(), 0.12, 0.98, 5.0)
 
     // 左上デジタルマルチメーター角 (-16.4, -12.3) — 使い込まれた重厚マットアンバーラバーホルスター＋工業シルク黒パネル！
     let mm_ang: f32 = -0.22
@@ -273,6 +274,16 @@ pub fn build_desk_mesh() -> app18.math.MeshBuilder {
         app18.math.mb_torus(mut mb, hx_st, desk_y + 0.94 + fsp * 0.17, hz_st + fsp * 0.04, 0.46 + fsp * 0.055, 0.055, 22, 8, 0, app18.math.v3(0.74, 0.76, 0.79), 0.19, 0.96, 5.0)
     }
     app18.math.mb_cyl_y(mut mb, hx_st, desk_y + 0.86, hz_st + 0.06, 0.36, 0.56, 0.76, 18, app18.math.v3(0.05, 0.05, 0.06), 0.62, 0.16, 0.0, true, false)
+    // こてホルダーに斜め奥へ差し込まれたヴィンテージハンダごて（熱焼けステンレスバレル＋真鍮放熱カラー＋黒鍔ガード＋ウォールナット木柄！）
+    let ir_p0 = app18.math.v3(hx_st + 0.04, desk_y + 1.08, hz_st - 0.02)
+    let ir_p1 = app18.math.v3(hx_st + 0.68, desk_y + 2.35, hz_st - 1.18)
+    let ir_p2 = app18.math.v3(hx_st + 0.86, desk_y + 2.70, hz_st - 1.50)
+    let ir_p3 = app18.math.v3(hx_st + 1.02, desk_y + 3.00, hz_st - 1.78)
+    let ir_p4 = app18.math.v3(hx_st + 2.35, desk_y + 5.45, hz_st - 4.10)
+    app18.math.mb_rod(mut mb, ir_p0, ir_p1, 0.17, 0.22, 16, app18.math.v3(0.42, 0.38, 0.34), 0.34, 0.90, 5.0)
+    app18.math.mb_rod(mut mb, ir_p1, ir_p2, 0.28, 0.30, 18, col_brass_dark(), 0.22, 0.95, 9.0)
+    app18.math.mb_rod(mut mb, ir_p2, ir_p3, 0.44, 0.40, 18, app18.math.v3(0.07, 0.07, 0.08), 0.42, 0.05, 0.0)
+    app18.math.mb_rod(mut mb, ir_p3, ir_p4, 0.36, 0.42, 20, app18.math.v3(0.28, 0.13, 0.06), 0.36, 0.04, 0.0)
     // こて台背面のラバーストレインリリーフ（電源ケーブル接続口）
     app18.math.mb_rod(mut mb, app18.math.v3(st_cx - 2.75 * cst, desk_y + 0.34, st_cz - 2.75 * sst), app18.math.v3(st_cx - 3.40 * cst, desk_y + 0.26, st_cz - 3.40 * sst), 0.30, 0.22, 12, app18.math.v3(0.05, 0.05, 0.06), 0.50, 0.02, 0.0)
 
@@ -684,8 +695,9 @@ pub fn build_pcb_mesh() -> app18.math.MeshBuilder {
         let ang: f32 = screw_angs[i]
         // 真鍮スペーサー脚
         app18.math.mb_cyl_y(mut mb, sx, -0.78, sz, 0.34, 0.34, 0.54, 12, col_brass_dark(), 0.34, 0.90, 5.0, false, true)
-        // ビス座金＆5段滑らか半球ドーム丸頭ナベ小ねじ（クローズアップでも段差ゼロの極上ヴィンテージ真鍮ビス！）
-        app18.math.mb_cyl_y(mut mb, sx, 0.0, sz, 0.36, 0.35, 0.04, 24, col_brass_dark(), 0.32, 0.90, 5.0, true, false)
+        // ヴィンテージ高級測定器の象徴：深紅フェノールファイバー絶縁ワッシャー＋真鍮座金＋5段滑らか半球ドーム丸頭ナベ小ねじ！
+        app18.math.mb_cyl_y(mut mb, sx, 0.0, sz, 0.44, 0.43, 0.022, 24, app18.math.v3(0.54, 0.09, 0.06), 0.62, 0.02, 0.0, true, false)
+        app18.math.mb_cyl_y(mut mb, sx, 0.022, sz, 0.36, 0.35, 0.024, 24, col_brass_dark(), 0.32, 0.90, 5.0, true, false)
         app18.math.mb_cyl_y(mut mb, sx, 0.04, sz, 0.31, 0.295, 0.045, 24, col_brass_dark(), 0.26, 0.94, 5.0, false, false)
         app18.math.mb_cyl_y(mut mb, sx, 0.085, sz, 0.295, 0.260, 0.045, 24, col_brass(), 0.23, 0.95, 5.0, false, false)
         app18.math.mb_cyl_y(mut mb, sx, 0.130, sz, 0.260, 0.210, 0.040, 24, col_brass(), 0.21, 0.95, 5.0, false, false)
@@ -850,9 +862,10 @@ priv fn add_ribbon_x(mut mb: app18.math.MeshBuilder, x0: f32, x1: f32, cz: f32, 
 pub fn build_electronics_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
 
-    // === A. 左上: DC電源ジャック（角丸面取りモールド＋深い丸穴＋銀センターピン＋背面ハンダタブ！）＋小IC＋コンデンサ＋高密度アナログ小部品 ===
+    // === A. 左上: DC電源ジャック（角丸面取りモールド＋真鍮パネル丸口金＋深い丸穴＋銀センターピン＋背面ハンダタブ！）＋小IC＋コンデンサ＋高密度アナログ小部品 ===
     app18.math.mb_rounded_slab_rot_y(mut mb, -9.45, 0.0, -6.75, 1.06, 1.36, 0.90, 0.12, 0.0, col_ic_black(), 0.34, 0.06, 0.0)
-    app18.math.mb_torus(mut mb, -9.45, 0.92, -6.75, 0.34, 0.06, 20, 8, 0, app18.math.v3(0.16, 0.16, 0.18), 0.30, 0.25, 0.0)
+    app18.math.mb_cyl_y(mut mb, -9.45, 0.90, -6.75, 0.44, 0.42, 0.045, 6, col_brass_dark(), 0.24, 0.94, 5.0, true, false)
+    app18.math.mb_torus(mut mb, -9.45, 0.94, -6.75, 0.34, 0.055, 20, 8, 0, app18.math.v3(0.22, 0.22, 0.25), 0.28, 0.55, 0.0)
     app18.math.mb_cyl_y(mut mb, -9.45, 0.89, -6.75, 0.30, 0.30, 0.03, 18, app18.math.v3(0.015, 0.015, 0.018), 0.90, 0.0, 0.0, true, false)
     app18.math.mb_cyl_y(mut mb, -9.45, 0.90, -6.75, 0.09, 0.08, 0.14, 12, col_chrome(), 0.16, 0.97, 5.0, true, false)
     app18.math.mb_box(mut mb, -9.45, 0.08, -6.00, 0.24, 0.14, 0.12, col_chrome(), 0.18, 0.96, 5.0)
@@ -915,12 +928,14 @@ pub fn build_electronics_mesh() -> app18.math.MeshBuilder {
     // ブラケット内側の送りラチェットリング（真鍮の精密機構感！）
     app18.math.mb_cyl_x(mut mb, -6.96, 1.02, -6.92, 0.36, 0.14, 20, col_brass(), 0.22, 0.95, 9.0)
     app18.math.mb_cyl_x(mut mb, -2.98, 1.02, -6.92, 0.36, 0.14, 20, col_brass(), 0.22, 0.95, 9.0)
-    // ローラー手前の細銀シャフト＆精密紙切りギザ刃（ティアバー 15 歯）＆奥上真鍮テンションバー＆左右ボルト頭
+    // ローラー手前の細銀シャフト＆精密紙切りギザ刃（ティアバー 15 歯＋両端マイナス小ねじ）＆奥上真鍮テンションバー＆左右ボルト頭
     app18.math.mb_cyl_x(mut mb, -6.78, 0.90, -6.36, 0.095, 3.76, 14, col_chrome(), 0.16, 0.97, 5.0)
     for tb in 0u32..15 {
         let tx_t: f32 = -6.16 + tb.to_f32() * 0.18
         app18.math.mb_box_rot_y(mut mb, tx_t, 0.99, -6.38, 0.085, 0.032, 0.085, 0.785, col_steel(), 0.20, 0.96, 5.0)
     }
+    app18.math.mb_cyl_y(mut mb, -6.34, 0.93, -6.24, 0.055, 0.050, 0.04, 10, col_brass(), 0.20, 0.96, 5.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -3.46, 0.93, -6.24, 0.055, 0.050, 0.04, 10, col_brass(), 0.20, 0.96, 5.0, true, false)
     app18.math.mb_cyl_x(mut mb, -6.74, 1.72, -8.74, 0.058, 3.68, 12, col_brass(), 0.20, 0.95, 5.0)
     app18.math.mb_cyl_y(mut mb, -6.68, 0.28, -5.92, 0.16, 0.15, 0.10, 6, col_brass(), 0.20, 0.95, 5.0, true, false)
     app18.math.mb_cyl_y(mut mb, -3.12, 0.28, -5.92, 0.16, 0.15, 0.10, 6, col_brass(), 0.20, 0.95, 5.0, true, false)
@@ -1230,13 +1245,9 @@ pub fn build_electronics_mesh() -> app18.math.MeshBuilder {
     app18.math.mb_cyl_y(mut mb, 2.85, 0.72, -0.45, 0.13, 0.12, 0.06, 14, col_brass(), 0.20, 0.96, 5.0, true, false)
     app18.math.mb_cyl_y(mut mb, 2.85, 0.78, -0.45, 0.085, 0.080, 0.045, 14, ruby_c, 0.10, 0.08, 0.0, true, false)
     app18.math.mb_cyl_y(mut mb, 2.85, 0.825, -0.45, 0.036, 0.034, 0.03, 10, col_chrome(), 0.14, 0.98, 5.0, true, false)
-    // 脱進機アンクル（歯車に噛み合う真鍮フォーク爪＋ルビー支点＋両爪ルビーパレット石）
+    // 脱進機アンクル支点支柱（可動スイスレバーフォーク m_esc_fork がこの頂上ルビー軸受を中心にチクタク往復揺動！）
     app18.math.mb_cyl_y(mut mb, 3.55, 0.0, -0.95, 0.15, 0.14, 0.62, 14, col_brass_dark(), 0.24, 0.94, 5.0, true, false)
     app18.math.mb_cyl_y(mut mb, 3.55, 0.62, -0.95, 0.075, 0.070, 0.04, 12, ruby_c, 0.10, 0.08, 0.0, true, false)
-    app18.math.mb_rod(mut mb, app18.math.v3(3.55, 0.56, -0.95), app18.math.v3(3.16, 0.56, -0.70), 0.042, 0.036, 8, col_brass(), 0.20, 0.95, 5.0)
-    app18.math.mb_rod(mut mb, app18.math.v3(3.55, 0.56, -0.95), app18.math.v3(3.38, 0.56, -0.46), 0.042, 0.036, 8, col_brass(), 0.20, 0.95, 5.0)
-    app18.math.mb_box_rot_y(mut mb, 3.14, 0.56, -0.69, 0.075, 0.065, 0.042, 0.62, ruby_c, 0.12, 0.08, 0.0)
-    app18.math.mb_box_rot_y(mut mb, 3.37, 0.56, -0.45, 0.075, 0.065, 0.042, -0.45, ruby_c, 0.12, 0.08, 0.0)
     // ぜんまい左側の面取り真鍮コンロッド（落ち着いたスチールマイナスビス＋Iビーム中央凹み溝＋ぜんまい軸連結アーム！）
     app18.math.mb_cyl_y(mut mb, 1.45, 0.0, 1.15, 0.44, 0.40, 0.46, 20, col_brass_dark(), 0.24, 0.94, 5.0, true, false)
     app18.math.mb_cyl_y(mut mb, 1.45, 0.46, 1.15, 0.26, 0.24, 0.18, 18, col_brass(), 0.18, 0.96, 5.0, true, false)
@@ -1667,9 +1678,11 @@ pub fn build_receipt_roll_mesh() -> app18.math.MeshBuilder {
     app18.math.mb_cyl_x(mut mb, 1.96, 0.0, 0.0, 0.34, 0.32, 20, col_brass_dark(), 0.26, 0.94, 5.0)
     app18.math.mb_cyl_x(mut mb, -2.72, 0.0, 0.0, 0.62, 0.44, 32, col_brass(), 0.26, 0.94, 9.0)
     app18.math.mb_cyl_x(mut mb, 2.28, 0.0, 0.0, 0.62, 0.44, 32, col_brass(), 0.26, 0.94, 9.0)
-    // ノブ端の面取りキャップ
+    // ノブ端の面取りキャップ＋中央の精密スチール軸止めマイナスねじ
     app18.math.mb_cyl_x(mut mb, -2.78, 0.0, 0.0, 0.46, 0.08, 24, col_brass(), 0.20, 0.96, 5.0)
-    app18.math.mb_cyl_x(mut mb, 2.70, 0.0, 0.0, 0.46, 0.08, 24, col_brass(), 0.20, 0.96, 5.0)
+    app18.math.mb_cyl_x(mut mb,  2.70, 0.0, 0.0, 0.46, 0.08, 24, col_brass(), 0.20, 0.96, 5.0)
+    app18.math.mb_cyl_x(mut mb, -2.84, 0.0, 0.0, 0.16, 0.06, 14, col_steel(), 0.20, 0.96, 5.0)
+    app18.math.mb_cyl_x(mut mb,  2.78, 0.0, 0.0, 0.16, 0.06, 14, col_steel(), 0.20, 0.96, 5.0)
     mb
 }
 
@@ -1785,6 +1798,20 @@ pub fn build_crank_rod_mesh() -> app18.math.MeshBuilder {
 pub fn build_spiral_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
     app18.math.mb_spiral_spring(mut mb, 11.0, 0.18, 1.24, 0.032, 0.35, 320, app18.math.v3(0.86, 0.89, 0.92), 0.17, 0.96, 5.0)
+    mb
+}
+
+// 脱進機 可動スイスレバーアンクル（原点＝支点 (3.55, 0.56, -0.95)、Y軸チクタク往復揺動＋深紅人工ルビーパレット石2粒！）
+pub fn build_esc_fork_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    let ruby_c = app18.math.v3(0.76, 0.06, 0.16)
+    // 支点カラー＋左右の繊細な真鍮アンクル爪アーム＋カウンターテール＋両爪の深紅ルビーパレット石
+    app18.math.mb_cyl_y(mut mb, 0.0, -0.04, 0.0, 0.13, 0.12, 0.08, 14, col_brass(), 0.20, 0.96, 5.0, true, true)
+    app18.math.mb_rod(mut mb, app18.math.v3(0.0, 0.0, 0.0), app18.math.v3(-0.39, 0.0, 0.25), 0.044, 0.036, 8, col_brass(), 0.20, 0.96, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(0.0, 0.0, 0.0), app18.math.v3(-0.17, 0.0, 0.49), 0.044, 0.036, 8, col_brass(), 0.20, 0.96, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(0.0, 0.0, 0.0), app18.math.v3( 0.20, 0.0, -0.22), 0.036, 0.026, 8, col_brass_dark(), 0.22, 0.95, 5.0)
+    app18.math.mb_box_rot_y(mut mb, -0.41, 0.0, 0.26, 0.078, 0.068, 0.044, 0.62, ruby_c, 0.10, 0.08, 0.0)
+    app18.math.mb_box_rot_y(mut mb, -0.18, 0.0, 0.50, 0.078, 0.068, 0.044, -0.45, ruby_c, 0.10, 0.08, 0.0)
     mb
 }
 
@@ -2935,6 +2962,7 @@ test "all movable mechanism meshes are non-empty and finite" {
     let m28 = build_mode_needle_mesh()
     let m29 = build_mode_relay_mesh()
     let m30 = build_pilot_jewel_mesh()
+    let m31 = build_esc_fork_mesh()
     assert m1.indices.len() > 50 && m2.indices.len() > 50 && m3.indices.len() > 50
     assert m4.indices.len() > 50 && m5.indices.len() > 50 && m6.indices.len() > 50
     assert m7.indices.len() > 20 && m8.indices.len() > 100 && m9.indices.len() > 50
@@ -2942,7 +2970,10 @@ test "all movable mechanism meshes are non-empty and finite" {
     assert m13.indices.len() > 50 && m14.indices.len() > 50 && m15.indices.len() > 50
     assert m16.indices.len() > 20 && m17.indices.len() > 20 && m18.indices.len() == 6 && m19.indices.len() > 50
     assert m20.indices.len() > 200 && m21.indices.len() > 50 && m22.indices.len() > 50 && m23.indices.len() > 50 && m24.indices.len() > 30 && m24b.indices.len() > 50
-    assert m25.indices.len() > 150 && m26.indices.len() > 50 && m27.indices.len() > 50 && m28.indices.len() > 30 && m29.indices.len() > 30 && m30.indices.len() > 30
+    assert m25.indices.len() > 150 && m26.indices.len() > 50 && m27.indices.len() > 50 && m28.indices.len() > 30 && m29.indices.len() > 30 && m30.indices.len() > 30 && m31.indices.len() > 20
+    for i in 0u64..m31.verts.len() {
+        assert std.f32.is_finite(m31.verts[i])
+    }
     for i in 0u64..m20.verts.len() {
         assert std.f32.is_finite(m20.verts[i])
     }
