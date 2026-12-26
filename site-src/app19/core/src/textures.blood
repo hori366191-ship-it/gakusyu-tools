@@ -344,11 +344,11 @@ priv fn draw_str_center(
 }
 
 // ---------------------------------------------------------------------------
-// 1. 丸型キートップ文字アトラス（1024 x 768 = 8列 x 6行 = 48セル、各128x128px）
+// 1. 丸型キートップ文字アトラス（1024 x 512 = 8列 x 4行 = 32セル、各128x128px、0..28使用）
 // ---------------------------------------------------------------------------
 pub fn bake_key_atlas() -> Vec<u8> {
     let w: u32 = 1024
-    let h: u32 = 768
+    let h: u32 = 512
     let total: u64 = (w * h * 4).to_u64()
     let buf: Vec<u8> = Vec.with_capacity<u8>(total)
     // 落ち着いたアンティーク生成り〜グレージュ盤面（眩しい真っ白さを抑え、ヴィンテージ実機の深みを再現！）
@@ -362,8 +362,8 @@ pub fn bake_key_atlas() -> Vec<u8> {
         buf.push(255)
     }
 
-    // 48セルに丸キー盤面陰影と刻印文字を描画
-    for idx in 0u32..48 {
+    // 29キー（0..28）に丸キー盤面陰影と大判刻印文字を描画
+    for idx in 0u32..29 {
         let col: u32 = idx % 8
         let row: u32 = idx / 8
         let cx: f32 = col.to_f32() * 128.0 + 64.0
@@ -373,91 +373,39 @@ pub fn bake_key_atlas() -> Vec<u8> {
         draw_ring(mut buf, w, h, cx, cy, 56.0, 6.5, 92.0, 82.0, 64.0, 0.72)
         draw_ring(mut buf, w, h, cx, cy, 48.0, 2.2, 138.0, 126.0, 102.0, 0.42)
 
-        if idx == 45 {
-            // 新規造形 ENTER キー：周囲と完全に調和するアンティーク生成り＋深紅二重細線
+        if idx == 28 {
+            // 3段目右端 ENTER キー：周囲と完全に調和するアンティーク生成り＋深紅二重細線
             draw_disc(mut buf, w, h, cx, cy, 54.0, 202.0, 190.0, 160.0, 0.96)
             draw_ring(mut buf, w, h, cx, cy, 55.0, 5.5, 92.0, 82.0, 64.0, 0.65)
             draw_ring(mut buf, w, h, cx, cy, 48.0, 2.4, 126.0, 32.0, 24.0, 0.86)
             draw_ring(mut buf, w, h, cx, cy, 43.0, 1.0, 126.0, 32.0, 24.0, 0.50)
-            draw_str_center(mut buf, w, h, "ENTER", cx, cy - 3.0, 15.0, 24.0, 2.0, 108.0, 24.0, 18.0, 0.96)
-            draw_seg(mut buf, w, h, cx + 16.0, cy + 15.0, cx + 16.0, cy + 23.0, 1.8, 108.0, 24.0, 18.0, 0.90)
-            draw_seg(mut buf, w, h, cx + 16.0, cy + 23.0, cx - 14.0, cy + 23.0, 1.8, 108.0, 24.0, 18.0, 0.90)
-            draw_seg(mut buf, w, h, cx - 14.0, cy + 23.0, cx - 7.0, cy + 17.5, 1.7, 108.0, 24.0, 18.0, 0.90)
-            draw_seg(mut buf, w, h, cx - 14.0, cy + 23.0, cx - 7.0, cy + 28.5, 1.7, 108.0, 24.0, 18.0, 0.90)
-        } else if idx == 11 {
-            draw_str_center(mut buf, w, h, "BACK", cx, cy - 12.0, 14.5, 19.0, 1.7, 32.0, 27.0, 21.0, 0.94)
-            draw_str_center(mut buf, w, h, "SPACE", cx, cy + 12.0, 13.0, 19.0, 1.6, 32.0, 27.0, 21.0, 0.94)
-        } else if idx == 22 {
-            draw_str_center(mut buf, w, h, "SHIFT", cx, cy - 12.0, 13.0, 18.0, 1.6, 32.0, 27.0, 21.0, 0.94)
-            draw_str_center(mut buf, w, h, "LOCK", cx, cy + 12.0, 14.0, 18.0, 1.6, 32.0, 27.0, 21.0, 0.94)
-        } else if idx == 33 || idx == 44 {
-            draw_str_center(mut buf, w, h, "SHIFT", cx, cy, 14.0, 23.0, 1.8, 32.0, 27.0, 21.0, 0.94)
-        } else if idx < 11 {
-            // 参照画像どおり上段数字キーは少し濃いチャコール〜燻し盤面＋アイボリー文字でクラシック実機再現！
-            draw_disc(mut buf, w, h, cx, cy, 52.0, 68.0, 62.0, 50.0, 0.92)
-            draw_ring(mut buf, w, h, cx, cy, 52.0, 3.0, 42.0, 36.0, 28.0, 0.78)
+            draw_str_center(mut buf, w, h, "ENTER", cx, cy - 5.0, 15.5, 25.0, 2.1, 108.0, 24.0, 18.0, 0.96)
+            draw_seg(mut buf, w, h, cx + 16.0, cy + 14.0, cx + 16.0, cy + 23.0, 1.9, 108.0, 24.0, 18.0, 0.92)
+            draw_seg(mut buf, w, h, cx + 16.0, cy + 23.0, cx - 14.0, cy + 23.0, 1.9, 108.0, 24.0, 18.0, 0.92)
+            draw_seg(mut buf, w, h, cx - 14.0, cy + 23.0, cx - 7.0, cy + 17.0, 1.8, 108.0, 24.0, 18.0, 0.92)
+            draw_seg(mut buf, w, h, cx - 14.0, cy + 23.0, cx - 7.0, cy + 29.0, 1.8, 108.0, 24.0, 18.0, 0.92)
+        } else if idx == 19 {
+            // 2段目右端 BS キー（大きく明瞭な BS＋左矢印）
+            draw_str_center(mut buf, w, h, "BS", cx, cy - 10.0, 26.0, 32.0, 2.4, 32.0, 27.0, 21.0, 0.96)
+            draw_seg(mut buf, w, h, cx + 18.0, cy + 20.0, cx - 18.0, cy + 20.0, 2.0, 32.0, 27.0, 21.0, 0.92)
+            draw_seg(mut buf, w, h, cx - 18.0, cy + 20.0, cx - 9.0, cy + 13.0, 2.0, 32.0, 27.0, 21.0, 0.92)
+            draw_seg(mut buf, w, h, cx - 18.0, cy + 20.0, cx - 9.0, cy + 27.0, 2.0, 32.0, 27.0, 21.0, 0.92)
+        } else if idx == 27 {
+            // 3段目 M の右隣 SPACE 丸キー（明瞭な ␣ 記号＆小さな SP）
+            draw_seg(mut buf, w, h, cx - 22.0, cy - 12.0, cx - 22.0, cy + 4.0, 2.6, 28.0, 24.0, 19.0, 0.95)
+            draw_seg(mut buf, w, h, cx - 22.0, cy + 4.0, cx + 22.0, cy + 4.0, 2.6, 28.0, 24.0, 19.0, 0.95)
+            draw_seg(mut buf, w, h, cx + 22.0, cy + 4.0, cx + 22.0, cy - 12.0, 2.6, 28.0, 24.0, 19.0, 0.95)
+            draw_str_center(mut buf, w, h, "SP", cx, cy + 23.0, 14.0, 17.0, 1.5, 52.0, 44.0, 35.0, 0.88)
+        } else {
             let label: u8 = key_char(idx)
-            draw_shift_mark(mut buf, w, h, idx, cx, cy - 24.0, 218.0, 206.0, 174.0)
-            draw_glyph(mut buf, w, h, label, cx - 20.0, cy - 7.0, 40.0, 46.0, 2.9, 224.0, 212.0, 180.0, 0.95)
-        } else if idx < 45 {
-            let label: u8 = key_char(idx)
-            draw_glyph(mut buf, w, h, label, cx - 22.0, cy - 26.0, 44.0, 52.0, 3.1, 28.0, 24.0, 19.0, 0.95)
+            draw_glyph(mut buf, w, h, label, cx - 25.0, cy - 30.0, 50.0, 60.0, 3.5, 26.0, 22.0, 18.0, 0.96)
         }
     }
     buf
 }
 
-priv fn draw_shift_mark(mut buf: Vec<u8>, w: u32, h: u32, idx: u32, cx: f32, cy: f32, r: f32, g: f32, b: f32) {
-    let rd: f32 = 1.65
-    if idx == 0 {
-        // !
-        draw_seg(mut buf, w, h, cx, cy - 8.0, cx, cy + 2.0, rd, r, g, b, 0.86)
-        draw_disc(mut buf, w, h, cx, cy + 6.5, 1.9, r, g, b, 0.86)
-    } else if idx == 1 {
-        // "
-        draw_seg(mut buf, w, h, cx - 3.5, cy - 7.0, cx - 3.5, cy + 1.0, rd, r, g, b, 0.86)
-        draw_seg(mut buf, w, h, cx + 3.5, cy - 7.0, cx + 3.5, cy + 1.0, rd, r, g, b, 0.86)
-    } else if idx == 2 {
-        // #
-        draw_seg(mut buf, w, h, cx - 3.5, cy - 7.0, cx - 5.0, cy + 7.0, rd * 0.85, r, g, b, 0.86)
-        draw_seg(mut buf, w, h, cx + 4.5, cy - 7.0, cx + 3.0, cy + 7.0, rd * 0.85, r, g, b, 0.86)
-        draw_seg(mut buf, w, h, cx - 7.5, cy - 2.5, cx + 7.5, cy - 2.5, rd * 0.85, r, g, b, 0.86)
-        draw_seg(mut buf, w, h, cx - 8.0, cy + 3.0, cx + 7.0, cy + 3.0, rd * 0.85, r, g, b, 0.86)
-    } else if idx == 3 {
-        // $
-        draw_glyph(mut buf, w, h, 'S', cx - 7.5, cy - 8.0, 15.0, 16.0, 1.35, r, g, b, 0.86)
-        draw_seg(mut buf, w, h, cx, cy - 10.0, cx, cy + 9.5, 1.25, r, g, b, 0.86)
-    } else if idx == 4 {
-        // %
-        draw_seg(mut buf, w, h, cx + 6.5, cy - 7.0, cx - 6.5, cy + 7.0, rd * 0.85, r, g, b, 0.86)
-        draw_ring(mut buf, w, h, cx - 5.0, cy - 4.5, 2.5, 1.0, r, g, b, 0.86)
-        draw_ring(mut buf, w, h, cx + 5.0, cy + 4.5, 2.5, 1.0, r, g, b, 0.86)
-    } else if idx == 5 {
-        // _
-        draw_seg(mut buf, w, h, cx - 7.0, cy + 4.0, cx + 7.0, cy + 4.0, rd, r, g, b, 0.86)
-    } else if idx == 6 {
-        // &
-        draw_glyph(mut buf, w, h, '8', cx - 7.0, cy - 8.0, 14.0, 16.0, 1.3, r, g, b, 0.86)
-    } else if idx == 7 {
-        // '
-        draw_seg(mut buf, w, h, cx, cy - 7.0, cx - 1.5, cy + 1.0, rd, r, g, b, 0.86)
-    } else if idx == 8 {
-        // (
-        draw_seg(mut buf, w, h, cx + 2.5, cy - 8.0, cx - 2.5, cy, rd, r, g, b, 0.86)
-        draw_seg(mut buf, w, h, cx - 2.5, cy, cx + 2.5, cy + 8.0, rd, r, g, b, 0.86)
-    } else if idx == 9 {
-        // )
-        draw_seg(mut buf, w, h, cx - 2.5, cy - 8.0, cx + 2.5, cy, rd, r, g, b, 0.86)
-        draw_seg(mut buf, w, h, cx + 2.5, cy, cx - 2.5, cy + 8.0, rd, r, g, b, 0.86)
-    } else {
-        // =
-        draw_seg(mut buf, w, h, cx - 6.5, cy - 3.0, cx + 6.5, cy - 3.0, rd * 0.9, r, g, b, 0.86)
-        draw_seg(mut buf, w, h, cx - 6.5, cy + 3.0, cx + 6.5, cy + 3.0, rd * 0.9, r, g, b, 0.86)
-    }
-}
-
 priv fn key_char(idx: u32) -> u8 {
-    let table: str = "1234567890- QWERTYUIOP ASDFGHJKL; ZXCVBNM,./ "
+    let table: str = "QWERTYUIOPASDFGHJKL ZXCVBNM  "
     if idx.to_u64() < table.len() { table.byte(idx.to_u64()) } else { ' ' }
 }
 

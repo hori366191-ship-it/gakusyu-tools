@@ -5909,15 +5909,15 @@
       "example_ja": ""
     },
     {
-      "id": "e3:mp3_player:noun",
+      "id": "e3:music_player:noun",
       "grade": "3",
       "pos": "noun",
       "subpos": "noun",
       "part": 20,
-      "ja": "音楽プレーヤー（MP3）",
-      "en": "MP3 player",
+      "ja": "音楽プレーヤー",
+      "en": "music player",
       "accepts": [
-        "mp3 player"
+        "music player"
       ],
       "ipa": "",
       "example_en": "",

@@ -12,21 +12,21 @@ uniform mat4 uModel;
 uniform float uInstMode;
 uniform float uPaperGrow;
 uniform float uTapeGrow;
-uniform float uBarLift[42];
-uniform vec4 uKeyInst[45];
+uniform float uBarLift[32];
+uniform vec4 uKeyInst[28];
 void main() {
     vec3 wp;
     if (uInstMode > 0.5 && uInstMode < 1.5) {
-        int b = clamp(gl_InstanceID, 0, 41);
-        float fan = -1.24 + (float(b) / 41.0) * 2.48;
+        int b = clamp(gl_InstanceID, 0, 31);
+        float fan = -1.24 + (float(b) / 31.0) * 2.48;
         float sf = sin(fan), cf = cos(fan);
-        float pitch = 0.18 - uBarLift[b] * 2.576;
+        float pitch = 0.18 - uBarLift[b] * 2.5361945;
         float sp = sin(pitch), cp = cos(pitch);
         vec3 p1 = vec3(aPos.x, cp * aPos.y - sp * aPos.z, sp * aPos.y + cp * aPos.z);
         vec3 p2 = vec3(cf * p1.x + sf * p1.z, p1.y, -sf * p1.x + cf * p1.z);
-        wp = p2 + vec3(sf * 1.56, 2.28, -2.46 + cf * 1.56);
+        wp = p2 + vec3(sf * 1.08, 2.64, -2.46 + cf * 1.08);
     } else if (uInstMode > 1.5 && uInstMode < 2.5) {
-        int k = clamp(gl_InstanceID, 0, 44);
+        int k = clamp(gl_InstanceID, 0, 27);
         wp = aPos + uKeyInst[k].xyz;
     } else if (uInstMode > 2.5 && uInstMode < 3.5) {
         // タイプライター用紙の上方向物理伸長（プラテン接点より上を奥へ伸ばす）
@@ -71,8 +71,8 @@ uniform float uHoverBoost;
 uniform float uInstMode;
 uniform float uPaperGrow;
 uniform float uTapeGrow;
-uniform float uBarLift[42];
-uniform vec4 uKeyInst[45];
+uniform float uBarLift[32];
+uniform vec4 uKeyInst[28];
 
 out vec3 vWorldPos;
 out vec3 vLocalPos;
@@ -90,24 +90,24 @@ void main() {
     vec2 outUv = aUv + uUvOffset;
     float hv = uHoverBoost;
     if (uInstMode > 0.5 && uInstMode < 1.5) {
-        int b = clamp(gl_InstanceID, 0, 41);
-        float fan = -1.24 + (float(b) / 41.0) * 2.48;
+        int b = clamp(gl_InstanceID, 0, 31);
+        float fan = -1.24 + (float(b) / 31.0) * 2.48;
         float sf = sin(fan), cf = cos(fan);
-        float pitch = 0.18 - uBarLift[b] * 2.576;
+        float pitch = 0.18 - uBarLift[b] * 2.5361945;
         float sp = sin(pitch), cp = cos(pitch);
         vec3 p1 = vec3(aPos.x, cp * aPos.y - sp * aPos.z, sp * aPos.y + cp * aPos.z);
         vec3 p2 = vec3(cf * p1.x + sf * p1.z, p1.y, -sf * p1.x + cf * p1.z);
-        wp = p2 + vec3(sf * 1.56, 2.28, -2.46 + cf * 1.56);
+        wp = p2 + vec3(sf * 1.08, 2.64, -2.46 + cf * 1.08);
         vec3 n1 = vec3(aNorm.x, cp * aNorm.y - sp * aNorm.z, sp * aNorm.y + cp * aNorm.z);
         wn = normalize(vec3(cf * n1.x + sf * n1.z, n1.y, -sf * n1.x + cf * n1.z));
         outUv = aUv;
         hv = 0.0;
     } else if (uInstMode > 1.5 && uInstMode < 2.5) {
-        int k = clamp(gl_InstanceID, 0, 44);
+        int k = clamp(gl_InstanceID, 0, 27);
         vec4 ki = uKeyInst[k];
         wp = aPos + ki.xyz;
         wn = normalize(aNorm);
-        outUv = aUv + vec2(float(k % 8) / 8.0, float(k / 8) / 6.0);
+        outUv = aUv + vec2(float(k % 8) / 8.0, float(k / 8) / 4.0);
         hv = ki.w;
     } else if (uInstMode > 2.5 && uInstMode < 3.5) {
         // タイプライター用紙の上方向物理伸長＆文字歪みゼロの実距離ベース UV マッピング（1024x2048）
@@ -401,17 +401,15 @@ void evalAntiqueDesk(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) {
     col = mix(col, drySunWood, leftWindowBeam * 0.26);
     col = col * (1.0 + leftWindowBeam * 0.56) + vec3(0.052, 0.058, 0.072) * leftWindowBeam;
 
-    // 各アイテムの重厚な二重接地アンビエントオクルージョン
-    vec2 dTw = abs(p - vec2(0.0, 0.48)) - vec2(4.62, 4.72);
+    // 各アイテムの重厚な二重接地アンビエントオクルージョン（コンパクト本体＆密着印刷機へ厳密同期）
+    vec2 dTw = abs(p - vec2(0.0, -0.12)) - vec2(4.85, 3.68);
     float distTw = length(max(dTw, 0.0));
     float aoTw = mix(0.08, 1.0, smoothstep(0.0, 0.72, distTw)) * mix(0.42, 1.0, smoothstep(0.0, 2.4, distTw));
-    vec2 prP = p - vec2(9.45, -0.55);
-    float prC = cos(0.49), prS = sin(0.49);
-    vec2 prL = vec2(prP.x * prC - prP.y * prS, prP.x * prS + prP.y * prC);
-    vec2 dPr = abs(prL) - vec2(1.72, 2.28);
+    vec2 prL = p - vec2(7.05, 0.35);
+    vec2 dPr = abs(prL) - vec2(1.74, 2.20);
     float distPr = length(max(dPr, 0.0));
     float aoPr = mix(0.09, 1.0, smoothstep(0.0, 0.62, distPr)) * mix(0.46, 1.0, smoothstep(0.0, 1.9, distPr));
-    vec2 dTape = abs(prL - vec2(0.0, 2.48)) - vec2(1.02, 1.05);
+    vec2 dTape = abs(prL - vec2(0.0, 2.55)) - vec2(1.04, 1.35);
     float aoTape = mix(0.40, 1.0, smoothstep(0.0, 0.65, length(max(dTape, 0.0))));
     float aoLamp = mix(0.10, 1.0, smoothstep(1.36, 2.75, length(p - vec2(-9.95, -7.25))));
     float aoMug = mix(0.09, 1.0, smoothstep(0.92, 2.10, length(p - vec2(-8.15, -1.65))));
@@ -488,8 +486,8 @@ void main() {
         // よく使うキーの自然な経年黄ばみバラつき
         float keyAge = hash21(floor(vWorldPos.xz * 1.15 + vec2(9.2, 4.7)));
         albedo *= mix(vec3(0.92, 0.89, 0.83), vec3(1.03, 1.01, 0.97), keyAge);
-        // ガラスドーム外周の濃いリム落ち影（REF crop2 のくっきり縁陰影！）
-        float rLoc = length(vLocalPos.xz) / 0.30;
+        // ガラスドーム外周の濃いリム落ち影（大判キー半径 0.415/0.440 に同期）
+        float rLoc = length(vLocalPos.xz) / 0.39;
         float innerRimAo = mix(1.0, 0.62, smoothstep(0.68, 1.00, rLoc));
         albedo *= innerRimAo;
         rough = 0.15;
@@ -835,10 +833,10 @@ void main() {
     vec3 spec2 = (D_GGX(max(dot(N, H2), 0.0), a) * G_Smith(ndv, ndl2, rough) * F2) / max(4.0 * ndv * ndl2, 1e-4);
     lo += ((1.0 - F2) * (1.0 - metal) * albedo / PI + spec2) * C2 * ndl2;
 
-    // タイプバスケット内部の自然な谷間AO（奥の溝は深く引き締めつつ、42本の銀スチールバー上面はシャープに光る高コントラスト！）
+    // タイプバスケット内部の自然な谷間AO（コンパクトセグメント r=1.08..2.48 / y=2.25..2.95 に同期）
     float basketR = length(vWorldPos.xz - vec2(0.0, -2.46));
-    float inBasket = (1.0 - smoothstep(1.30, 3.05, basketR)) * smoothstep(-2.40, -1.65, vWorldPos.z) * (1.0 - smoothstep(2.38, 2.86, vWorldPos.y));
-    float basketAo = mix(1.0, 0.32, inBasket * smoothstep(2.68, 1.85, vWorldPos.y));
+    float inBasket = (1.0 - smoothstep(0.95, 2.48, basketR)) * smoothstep(-2.40, -1.75, vWorldPos.z) * (1.0 - smoothstep(2.60, 3.05, vWorldPos.y));
+    float basketAo = mix(1.0, 0.34, inBasket * smoothstep(2.90, 2.15, vWorldPos.y));
     lo *= basketAo;
 
     // クリアコート層（黒エナメル塗装・丸キーガラス・陶器・べっ甲・緑ガラス）

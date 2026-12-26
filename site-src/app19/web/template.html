@@ -17,8 +17,8 @@
   }
   #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
   .play-bar {
-    position: fixed; left: 12px; top: max(10px, env(safe-area-inset-top)); z-index: 22;
-    display: flex; gap: 6px; align-items: center; max-width: calc(100vw - 24px);
+    position: fixed; right: max(10px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); z-index: 22;
+    display: flex; gap: 6px; align-items: center; max-width: calc(100vw - 20px);
     opacity: 0; pointer-events: none; transform: translateY(-8px);
     will-change: opacity, transform;
     transition: opacity .22s ease, transform .22s ease;
@@ -343,7 +343,7 @@
     .pill { padding: 6px 8px; font-size: 11px; min-height: 32px; }
     .pill-start { padding: 6px 12px; }
     .corner-bar { right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; }
-    .play-bar { left: 8px; top: max(8px, env(safe-area-inset-top)); gap: 4px; }
+    .play-bar { right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); gap: 4px; }
     .sheet { padding: 12px 14px; }
     .sheet.sheet-fixed { height: min(90vh, 560px); max-height: min(90vh, 560px); }
     .tab-btn { padding: 4px 8px; font-size: 11.5px; }
@@ -1257,6 +1257,7 @@
   }
 
   let startingPractice = false;
+  let portraitHintShown = false;
 
   async function startPractice(opts, resetVisual = true) {
     if (startingPractice) return false;
@@ -1317,6 +1318,10 @@
     startSession(opts, resetVisual);
     viewMode = VIEW_PLAY_ZOOM;
     wasmExports?.app_set_view?.(appHandle, VIEW_PLAY_ZOOM);
+    if (isMobile && window.innerHeight > window.innerWidth && !portraitHintShown) {
+      portraitHintShown = true;
+      showToast('横向きにするとキーが大きく押しやすくなります');
+    }
     return true;
   }
 
@@ -1802,10 +1807,10 @@
     gl.generateMipmap(gl.TEXTURE_2D);
   }
 
-  // 4. 丸型キートップ文字アトラス（1024 x 768 = 8列 x 6行）を高解像度クラシック活字で描画転送！
+  // 4. 丸型キートップ文字アトラス（1024 x 512 = 8列 x 4行、29キー：0..28）を高解像度クラシック活字で描画転送！
   const keyCanvas = document.createElement('canvas');
   keyCanvas.width = 1024;
-  keyCanvas.height = 768;
+  keyCanvas.height = 512;
   const keyCtx = keyCanvas.getContext('2d');
 
   function renderKeyAtlasTexture() {
@@ -1813,58 +1818,55 @@
     const texId = wasmExports.app_key_tex_id ? (wasmExports.app_key_tex_id(appHandle) >>> 0) : 0;
     const tex = textures[texId];
     if (!tex) return;
-    const w = 1024, h = 768;
+    const w = 1024, h = 512;
     keyCtx.fillStyle = '#c8bc9e';
     keyCtx.fillRect(0, 0, w, h);
 
     const MAIN_KEYS = [
-      '1','2','3','4','5','6','7','8','9','0','-','BS',
       'Q','W','E','R','T','Y','U','I','O','P',
-      'SL','A','S','D','F','G','H','J','K','L',';',
-      'SH','Z','X','C','V','B','N','M',',','.','/','SH',
-      'ENTER'
+      'A','S','D','F','G','H','J','K','L','BS',
+      'Z','X','C','V','B','N','M','SP','ENTER'
     ];
-    const SHIFT_TOP = ['!','"','#','$','%','_','&','\'','(',')','='];
 
-    for (let idx = 0; idx < 46; idx++) {
+    for (let idx = 0; idx < 29; idx++) {
       const col = idx % 8;
       const row = Math.floor(idx / 8);
       const cx = col * 128 + 64;
       const cy = row * 128 + 64;
-      const isDarkNum = idx < 11;
-      const isEnter = idx === 45;
+      const isBs = idx === 19;
+      const isSpace = idx === 27;
+      const isEnter = idx === 28;
 
-      // 盤面の柔らかな経年グラデーション（参照画像 crop2 どおり、上段数字キーも調和する渋めセピアアイボリー＋黒文字へ！）
+      // 盤面の柔らかなアンティーク生成りグラデーション
       const gr = keyCtx.createRadialGradient(cx - 10, cy - 12, 8, cx, cy, 58);
-      if (isDarkNum) {
-        gr.addColorStop(0.0, '#d2c4a4');
-        gr.addColorStop(0.74, '#bdae8c');
-        gr.addColorStop(1.0, '#85775b');
+      if (isBs || isSpace) {
+        gr.addColorStop(0.0, '#e6dcc5');
+        gr.addColorStop(0.74, '#d3c5a6');
+        gr.addColorStop(1.0, '#96876a');
       } else {
-        gr.addColorStop(0.0, '#efe7d4');
-        gr.addColorStop(0.74, '#ded3b9');
-        gr.addColorStop(1.0, '#9d8f73');
+        gr.addColorStop(0.0, '#f1e9d7');
+        gr.addColorStop(0.74, '#e0d5bc');
+        gr.addColorStop(1.0, '#9e9073');
       }
       keyCtx.beginPath();
       keyCtx.arc(cx, cy, 60, 0, Math.PI * 2);
       keyCtx.fillStyle = gr;
       keyCtx.fill();
 
-      // 内周の繊細な金属リング落ち影＋ヴィンテージ盤面の極細黒縁リング＆指先使い込みの極淡経年シミ！
+      // 内周の繊細な金属リング落ち影＋ヴィンテージ盤面の極細黒縁リング＆経年パティーナ
       keyCtx.beginPath();
       keyCtx.arc(cx, cy, 55, 0, Math.PI * 2);
-      keyCtx.strokeStyle = isDarkNum ? 'rgba(12, 10, 8, 0.78)' : 'rgba(58, 48, 34, 0.48)';
+      keyCtx.strokeStyle = 'rgba(58, 48, 34, 0.50)';
       keyCtx.lineWidth = 3.5;
       keyCtx.stroke();
       keyCtx.beginPath();
       keyCtx.arc(cx, cy, 51, 0, Math.PI * 2);
-      keyCtx.strokeStyle = isDarkNum ? 'rgba(18, 15, 11, 0.52)' : 'rgba(112, 98, 74, 0.38)';
+      keyCtx.strokeStyle = 'rgba(112, 98, 74, 0.38)';
       keyCtx.lineWidth = 2.0;
       keyCtx.stroke();
-      // キー個体ごとの微細な経年パティーナ（よく使う E,A,S,T,I,N,R の自然な使い込み感）
       const wearSeed = ((idx * 53 + 19) % 11) / 11;
       const wg = keyCtx.createRadialGradient(cx + (wearSeed - 0.5) * 14, cy + 4, 4, cx, cy, 38);
-      wg.addColorStop(0.0, isDarkNum ? 'rgba(210, 195, 165, 0.05)' : 'rgba(128, 104, 68, 0.085)');
+      wg.addColorStop(0.0, 'rgba(128, 104, 68, 0.08)');
       wg.addColorStop(1.0, 'rgba(128, 104, 68, 0.0)');
       keyCtx.beginPath();
       keyCtx.arc(cx, cy, 50, 0, Math.PI * 2);
@@ -1875,58 +1877,59 @@
       keyCtx.textBaseline = 'middle';
 
       if (isEnter) {
-        // 新規造形 ENTER キー：周囲のアンティーク生成りと完璧に調和する深紅二重細線＋シャープな刻印！
+        // 3段目右端 ENTER キー：深紅二重細線＋くっきり高視認性の ENTER＆改行矢印 ↵
         keyCtx.beginPath();
         keyCtx.arc(cx, cy, 48, 0, Math.PI * 2);
-        keyCtx.strokeStyle = 'rgba(128, 30, 22, 0.88)';
-        keyCtx.lineWidth = 2.8;
+        keyCtx.strokeStyle = 'rgba(132, 28, 20, 0.90)';
+        keyCtx.lineWidth = 3.0;
         keyCtx.stroke();
         keyCtx.beginPath();
         keyCtx.arc(cx, cy, 43, 0, Math.PI * 2);
-        keyCtx.strokeStyle = 'rgba(128, 30, 22, 0.45)';
-        keyCtx.lineWidth = 1.2;
+        keyCtx.strokeStyle = 'rgba(132, 28, 20, 0.48)';
+        keyCtx.lineWidth = 1.3;
         keyCtx.stroke();
 
-        keyCtx.fillStyle = '#6c1812';
-        keyCtx.font = '700 23px "Georgia", "Times New Roman", serif';
-        keyCtx.fillText('ENTER', cx, cy - 6);
-        // クラシックな改行矢印 ↵
-        keyCtx.strokeStyle = '#6c1812';
-        keyCtx.lineWidth = 2.6;
+        keyCtx.fillStyle = '#6c1610';
+        keyCtx.font = '700 25px "Georgia", "Times New Roman", serif';
+        keyCtx.fillText('ENTER', cx, cy - 8);
+        keyCtx.strokeStyle = '#6c1610';
+        keyCtx.lineWidth = 3.0;
         keyCtx.lineCap = 'round';
         keyCtx.lineJoin = 'round';
         keyCtx.beginPath();
-        keyCtx.moveTo(cx + 15, cy + 11);
-        keyCtx.lineTo(cx + 15, cy + 21);
-        keyCtx.lineTo(cx - 14, cy + 21);
+        keyCtx.moveTo(cx + 16, cy + 10);
+        keyCtx.lineTo(cx + 16, cy + 22);
+        keyCtx.lineTo(cx - 15, cy + 22);
         keyCtx.moveTo(cx - 7, cy + 15);
-        keyCtx.lineTo(cx - 14, cy + 21);
-        keyCtx.lineTo(cx - 7, cy + 27);
+        keyCtx.lineTo(cx - 15, cy + 22);
+        keyCtx.lineTo(cx - 7, cy + 29);
         keyCtx.stroke();
-      } else if (idx === 11) {
-        keyCtx.fillStyle = '#201b16';
-        keyCtx.font = '700 17px "Trebuchet MS", "Segoe UI", sans-serif';
-        keyCtx.fillText('BACK', cx, cy - 11);
-        keyCtx.fillText('SPACE', cx, cy + 11);
-      } else if (idx === 22) {
-        keyCtx.fillStyle = '#201b16';
-        keyCtx.font = '700 17px "Trebuchet MS", "Segoe UI", sans-serif';
-        keyCtx.fillText('SHIFT', cx, cy - 11);
-        keyCtx.fillText('LOCK', cx, cy + 11);
-      } else if (idx === 33 || idx === 44) {
-        keyCtx.fillStyle = '#201b16';
-        keyCtx.font = '700 19px "Trebuchet MS", "Segoe UI", sans-serif';
-        keyCtx.fillText('SHIFT', cx, cy + 1);
-      } else if (isDarkNum) {
-        keyCtx.fillStyle = 'rgba(34, 28, 22, 0.88)';
-        keyCtx.font = '500 22px "Georgia", "Times New Roman", serif';
-        keyCtx.fillText(SHIFT_TOP[idx], cx, cy - 22);
-        keyCtx.fillStyle = '#1c1712';
-        keyCtx.font = '500 43px "Georgia", "Times New Roman", serif';
-        keyCtx.fillText(MAIN_KEYS[idx], cx, cy + 14);
+      } else if (isBs) {
+        // 2段目右端 BS キー：太字 BS＋左矢印
+        keyCtx.fillStyle = '#1d1813';
+        keyCtx.font = '700 34px "Trebuchet MS", "Segoe UI", sans-serif';
+        keyCtx.fillText('BS', cx, cy - 11);
+        keyCtx.strokeStyle = '#2a221a';
+        keyCtx.lineWidth = 3.4;
+        keyCtx.lineCap = 'round';
+        keyCtx.lineJoin = 'round';
+        keyCtx.beginPath();
+        keyCtx.moveTo(cx + 20, cy + 19);
+        keyCtx.lineTo(cx - 18, cy + 19);
+        keyCtx.moveTo(cx - 9, cy + 12);
+        keyCtx.lineTo(cx - 18, cy + 19);
+        keyCtx.lineTo(cx - 9, cy + 26);
+        keyCtx.stroke();
+      } else if (isSpace) {
+        // 3段目 SPACE 丸キー：くっきりベクター ␣ 記号＆小さな SP ラベル
+        drawSpaceSymbol(keyCtx, cx, cy - 8, 24, 24, '#1c1712', 5.2);
+        keyCtx.fillStyle = '#3c3226';
+        keyCtx.font = '700 18px "Trebuchet MS", "Segoe UI", sans-serif';
+        keyCtx.fillText('SP', cx, cy + 24);
       } else {
-        keyCtx.fillStyle = '#1e1914';
-        keyCtx.font = '500 48px "Georgia", "Times New Roman", serif';
+        // A..Z 大判くっきりクラシック活字
+        keyCtx.fillStyle = '#181410';
+        keyCtx.font = '600 56px "Georgia", "Times New Roman", serif';
         keyCtx.fillText(MAIN_KEYS[idx], cx, cy + 2);
       }
 
@@ -2169,8 +2172,8 @@
       else if (n === 3) gl.uniform3fv(e.loc, arr);
       else if (n === 4) gl.uniform4fv(e.loc, arr);
       else if (n === 16) gl.uniformMatrix4fv(e.loc, false, arr);
-      else if (n === 42) gl.uniform1fv(e.loc, arr);
-      else if (n === 180) gl.uniform4fv(e.loc, arr);
+      else if (n === 32) gl.uniform1fv(e.loc, arr);
+      else if (n === 112) gl.uniform4fv(e.loc, arr);
     },
     gl_bind(unit, texId) {
       if (!isGlReady()) return;
@@ -2411,27 +2414,26 @@
     host_sfx(id, gain, pan, pitch) { playSfx(id >>> 0, gain, pan, pitch); },
     host_layer() {},
     host_status(kind, a) {
-      // 3D丸キー／物理キーボード／古書・原稿束クリックの全イベントを統合処理！
+      // 3D大判29丸キー／物理キーボード／古書・原稿束クリックの全イベントを統合処理！
       if ((kind | 0) !== 1) return;
       const idx = a | 0;
-      if (idx === 49) { openCourseSheet(); return; }
-      if (idx === 50) { openKarteSheet('summary'); return; }
+      if (idx === 31) { openCourseSheet(); return; }
+      if (idx === 32) { openKarteSheet('summary'); return; }
       const IDX_CHAR = [
-        '1','2','3','4','5','6','7','8','9','0','-','',
         'Q','W','E','R','T','Y','U','I','O','P',
-        '','A','S','D','F','G','H','J','K','L',';',
-        '','Z','X','C','V','B','N','M',',','.','/',''
+        'A','S','D','F','G','H','J','K','L','',
+        'Z','X','C','V','B','N','M','',''
       ];
-      if (idx === 11) {
+      if (idx === 19) {
         typedBuffer = typedBuffer.slice(0, -1);
-      } else if (idx === 48) {
-        // 縦置き右側印刷機のクランクハンドルを直接クリック → スキップ＆次の単語を印刷口（一番上）へ印字！
+      } else if (idx === 30) {
+        // 密着配置した右側印刷機のクランクハンドルを直接クリック → スキップ＆次の単語を印刷口（一番上）へ印字！
         advancePrompt(true);
         return;
-      } else if (idx === 45 || idx === 47) {
+      } else if (idx === 28 || idx === 29) {
         submitCurrentInput();
         return;
-      } else if (idx === 46) {
+      } else if (idx === 27) {
         typedBuffer = (typedBuffer + ' ').slice(0, 22);
       } else if (idx >= 0 && idx < IDX_CHAR.length && IDX_CHAR[idx]) {
         typedBuffer = (typedBuffer + IDX_CHAR[idx]).slice(0, 22);
@@ -3770,10 +3772,10 @@
 
   function pointerToNdc(e) {
     const r = canvas.getBoundingClientRect();
-    const touchLift = e.pointerType === 'touch' ? 12 : 0;
+    const touchLift = e.pointerType === 'touch' ? 6 : 0;
     const x = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
     const y = -(((e.clientY - touchLift - r.top) / Math.max(1, r.height)) * 2 - 1);
-    return [x, y, e.pointerType === 'touch' ? 0.045 : 0.01];
+    return [x, y, e.pointerType === 'touch' ? 0.035 : 0.01];
   }
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -3791,12 +3793,11 @@
     }
   });
 
+  // 完全3段29キー配列＋PC物理キーボードのハイフン互換（'-' はスペースキー27へ写像し全ハイフン語と完全互換）
   const KEY_MAP = {
-    '1':0,'2':1,'3':2,'4':3,'5':4,'6':5,'7':6,'8':7,'9':8,'0':9,'-':10,'Backspace':11,
-    'q':12,'w':13,'e':14,'r':15,'t':16,'y':17,'u':18,'i':19,'o':20,'p':21,
-    'CapsLock':22,'a':23,'s':24,'d':25,'f':26,'g':27,'h':28,'j':29,'k':30,'l':31,';':32,
-    'Shift':33,'z':34,'x':35,'c':36,'v':37,'b':38,'n':39,'m':40,',':41,'.':42,'/':43,
-    'Enter':45,' ':46
+    'q':0,'w':1,'e':2,'r':3,'t':4,'y':5,'u':6,'i':7,'o':8,'p':9,
+    'a':10,'s':11,'d':12,'f':13,'g':14,'h':15,'j':16,'k':17,'l':18,'Backspace':19,
+    'z':20,'x':21,'c':22,'v':23,'b':24,'n':25,'m':26,' ':27,'-':27,'Enter':28
   };
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
@@ -4068,7 +4069,7 @@
     }
     const urlStrike = params.get('strike');
     if (urlStrike !== null && wasmExports.app_freeze_strike) {
-      const sk = Math.max(0, Math.min(44, parseInt(urlStrike, 10) || 16));
+      const sk = Math.max(0, Math.min(26, parseInt(urlStrike, 10) || 4));
       wasmExports.app_freeze_strike(appHandle, sk);
     }
     // 検証用ライブ打鍵デモ（?demo=APPLE,DOG,TOK 等で複数語連続打鍵→用紙印字→印刷機送りまで自動再現！）
@@ -4085,7 +4086,7 @@
         }
         const doEnter = wi < parts.length - 1 || params.get('enter') === '1';
         if (doEnter) {
-          wasmExports.app_key(appHandle, 45);
+          wasmExports.app_key(appHandle, 28);
           flushPendingWasmOps();
           for (let i = 0; i < 16; i++) wasmExports.app_frame(appHandle, 0.03, 0);
         }
@@ -4152,7 +4153,7 @@
         for (const ch of String(word || '').toLowerCase()) {
           if (ch in KEY_MAP) { wasmExports.app_key(appHandle, KEY_MAP[ch]); flushPendingWasmOps(); wasmExports.app_frame(appHandle, 0.03, 0); }
         }
-        if (doEnter) { wasmExports.app_key(appHandle, 45); flushPendingWasmOps(); for (let i = 0; i < 16; i++) wasmExports.app_frame(appHandle, 0.04, 0); }
+        if (doEnter) { wasmExports.app_key(appHandle, 28); flushPendingWasmOps(); for (let i = 0; i < 16; i++) wasmExports.app_frame(appHandle, 0.04, 0); }
         if (!skipDraw) stepFrame(0.016);
       },
       freezeStrike(k) { wasmExports.app_freeze_strike?.(appHandle, k); stepFrame(0.016); },

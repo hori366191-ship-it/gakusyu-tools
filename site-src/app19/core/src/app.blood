@@ -81,8 +81,6 @@ priv fn emit_key_sfx(idx: u32, carriage_x: f32, strike_seq: u32) needs { app19.h
         app19.host.AudioHost.sfx(app19.synth.SND_SPACE, 0.84, 0.0, 1.0)
     } else if idx == app19.physics.KEY_BS {
         app19.host.AudioHost.sfx(app19.synth.SND_BACKSPACE, 0.82, 0.22, 1.0)
-    } else if idx == 22 || idx == 33 || idx == 44 {
-        app19.host.AudioHost.sfx(app19.synth.SND_SPACE, 0.72, if idx == 44 { 0.20 } else { -0.20 }, 0.88)
     } else {
         // 12バリエーション5層物理モデルの打鍵音をキャリッジ連動ステレオパン＆微細ピッチ/音量揺らぎで再生
         let snd_id: u32 = (strike_seq * 5 + idx * 3) % 12
