@@ -4,7 +4,7 @@ import { MAP_LEVELS, preferredMapSize } from './texture-policy.mjs?v=20261206-in
 // 地球の多層マップ・地球型惑星の法線マップ・太陽表面マップを補助ロードする定義。
 const EXTRA_MAPS = {
   sun: [
-    { file: 'sun-2048.webp', target: 'surface', uniform: 'observationMap', flag: 'observationMix', srgb: true },
+    { file: 'sun-2048.webp', hiFile: 'sun-4096.webp', target: 'surface', uniform: 'observationMap', flag: 'observationMix', srgb: true },
   ],
   earth: [
     { file: 'earth-night-2048.webp', target: 'surface', uniform: 'nightMap', flag: 'hasNightMap', srgb: true },
@@ -13,7 +13,7 @@ const EXTRA_MAPS = {
     { file: 'earth-normal-2048.webp', target: 'surface', uniform: 'normalMap', flag: 'hasNormalMap', srgb: false },
   ],
   mercury: [
-    { file: 'mercury-normal-1024.webp', target: 'surface', uniform: 'normalMap', flag: 'hasNormalMap', srgb: false },
+    { file: 'mercury-normal-1024.webp', hiFile: 'mercury-normal-2048.webp', target: 'surface', uniform: 'normalMap', flag: 'hasNormalMap', srgb: false },
   ],
   mars: [
     { file: 'mars-normal-2048.webp', target: 'surface', uniform: 'normalMap', flag: 'hasNormalMap', srgb: false },
@@ -91,12 +91,13 @@ export function makePlanetMaps(models, maxTextureSize, anisotropy) {
     });
   }
 
-  // 起動直後の主役となる地球は初期表示から高品位な昼夜・雲・法線・海面反射を準備する。
+  // 起動直後の主役となる地球と太陽は初期表示から高品位マップを準備する。
   const earthEntry = entries.find(e => e.model.body.id === 'earth');
   if (earthEntry) {
     requestPreview(earthEntry);
     requestExtras('earth');
   }
+  requestExtras('sun');
 
   function survey(camera, quality, coarse, focus) {
     camera.getWorldDirection(eye);

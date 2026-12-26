@@ -6,7 +6,7 @@ import { createCutawayCap } from './interiors.mjs?v=20261206-interplanetary';
 
 const up = new THREE.Vector3(0, 1, 0);
 const vertex = /* glsl */`
-varying vec3 viewNormal, worldPoint, terrain, poleView;
+varying vec3 viewNormal, worldPoint, terrain, poleView, vView;
 varying vec2 mapUV;
 void main() {
   mapUV = uv;
@@ -14,13 +14,16 @@ void main() {
   viewNormal = normalize(normalMatrix * normal);
   poleView = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
   worldPoint = (modelMatrix * vec4(position, 1.)).xyz;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  vec4 viewPos = modelViewMatrix * vec4(position, 1.);
+  vView = -viewPos.xyz;
+  gl_Position = projectionMatrix * viewPos;
 }`;
 
 const fragment = /* glsl */`
-varying vec3 viewNormal, worldPoint, terrain, poleView;
+varying vec3 viewNormal, worldPoint, terrain, poleView, vView;
 varying vec2 mapUV;
-uniform vec3 tint, sunlight;
+uniform vec3 tint, sunlight, airColor;
+uniform float airPower;
 uniform sampler2D surfaceMap;
 uniform bool hasSurfaceMap;
 uniform sampler2D normalMap;
@@ -28,7 +31,7 @@ uniform bool hasNormalMap;
 uniform float cutHalfAngle, cutYaw;
 vec3 perturbMoonNormal(vec3 localP, vec3 viewN, vec2 uv) {
   vec3 mapN = texture2D(normalMap, uv).xyz * 2.0 - 1.0;
-  mapN.xy *= 0.95;
+  mapN.xy *= 1.05;
   vec3 viewT = cross(viewN, normalize(poleView));
   float tLen = length(viewT);
   if (tLen < 0.002) return viewN;
@@ -47,12 +50,48 @@ void main() {
   }
   vec3 nGeo = normalize(viewNormal);
   vec3 normal = hasNormalMap ? perturbMoonNormal(lp, nGeo, mapUV) : nGeo;
+  if (airPower > 0.01) normal = normalize(mix(nGeo, normal, 0.25));
+  vec3 view = normalize(vView);
   vec3 light = normalize(mat3(viewMatrix) * (sunlight - worldPoint));
   float dayGeo = dot(nGeo, light);
   float day = max(0., mix(dayGeo, dot(normal, light), smoothstep(-.06, .16, dayGeo)));
   vec3 albedo = hasSurfaceMap ? texture2D(surfaceMap, mapUV).rgb : tint * .76;
-  vec3 color = albedo * (.010 + 1.04 * pow(day, .78));
+  vec3 color;
+  if (airPower > 0.01) {
+    // タイタンのような厚いヘイズ大気：柔らかな昼夜境界と琥珀色のリム散乱
+    float soft = smoothstep(-.24, .28, dayGeo);
+    float facing = clamp(dot(nGeo, view), 0., 1.);
+    color = albedo * (.022 + .98 * pow(day, .66) + .16 * soft);
+    color += airColor * pow(1. - facing, 2.3) * (.10 + .50 * soft) * airPower;
+  } else {
+    color = albedo * (.010 + 1.05 * pow(day, .78));
+  }
   gl_FragColor = vec4(color, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const moonAirFragment = /* glsl */`
+varying vec3 worldPoint, terrain;
+uniform vec3 airColor, sunlight, moonCenter;
+uniform float airPower, moonRadius, shellScale, cutHalfAngle, cutYaw;
+void main() {
+  vec3 lp = normalize(terrain);
+  if (cutHalfAngle > .0005) {
+    float delta = atan(lp.z, lp.x) - cutYaw;
+    delta = atan(sin(delta), cos(delta));
+    if (abs(delta) < cutHalfAngle) discard;
+  }
+  vec3 D = normalize(worldPoint - cameraPosition);
+  vec3 oc = moonCenter - cameraPosition;
+  float tca = dot(oc, D);
+  vec3 Q = cameraPosition + D * tca - moonCenter;
+  float b = length(Q) / max(moonRadius, 1e-5);
+  float h = clamp((b - 1.0) / max(shellScale - 1.0, 0.005), 0.0, 1.0);
+  float glow = exp(-h * 4.2) * (1.0 - smoothstep(0.68, 1.0, h));
+  vec3 sunDir = normalize(sunlight - moonCenter);
+  float lit = 0.12 + 0.88 * smoothstep(-0.30, 0.48, dot(normalize(Q), sunDir));
+  gl_FragColor = vec4(airColor, glow * lit * airPower);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -93,10 +132,13 @@ export function createMoonModels(scene, planets, sunlight) {
     const shapeScale = radius / Math.cbrt(shape[0]*shape[1]*shape[2]);
     const custom = body.shape ? rockGeometry(body) : null;
     if (custom) rockGeometries.push(custom);
+    const isTitan = body.id === 'titan';
     const surface = new THREE.Mesh(custom || lowSphere, new THREE.ShaderMaterial({
       vertexShader: vertex, fragmentShader: fragment,
       uniforms: {
         tint: { value: new THREE.Color(body.color) }, sunlight: { value: sunlight },
+        airColor: { value: new THREE.Color(isTitan ? '#f2a84b' : '#000000') },
+        airPower: { value: isTitan ? 0.78 : 0.0 },
         surfaceMap: { value: null }, hasSurfaceMap: { value: false },
         normalMap: { value: null }, hasNormalMap: { value: false },
         cutHalfAngle: { value: 0 }, cutYaw: { value: 0 },
@@ -105,8 +147,27 @@ export function createMoonModels(scene, planets, sunlight) {
     surface.scale.fromArray(shape).multiplyScalar(shapeScale);
     surface.name = body.id;
     surface.visible = false;
+    let haze = null;
+    if (isTitan) {
+      haze = new THREE.Mesh(sphere, new THREE.ShaderMaterial({
+        vertexShader: vertex, fragmentShader: moonAirFragment,
+        transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+        uniforms: {
+          airColor: { value: new THREE.Color('#f7b55c') },
+          airPower: { value: 0.78 },
+          moonCenter: { value: surface.position },
+          moonRadius: { value: radius },
+          shellScale: { value: 1.088 },
+          sunlight: { value: sunlight },
+          cutHalfAngle: { value: 0 }, cutYaw: { value: 0 },
+        },
+      }));
+      haze.scale.setScalar(1.088);
+      haze.renderOrder = 3;
+      surface.add(haze);
+    }
     scene.add(surface);
-    const model = { body, parent, basis, axis, radius, custom, surface, au: new THREE.Vector3(),
+    const model = { body, parent, basis, axis, radius, custom, surface, haze, au: new THREE.Vector3(),
       viewingRadius: custom ? Math.max(...shape) * shapeScale * 1.04 : radius };
     if (!groups.has(body.parentId)) groups.set(body.parentId, []);
     groups.get(body.parentId).push(model);
@@ -149,17 +210,15 @@ export function createMoonModels(scene, planets, sunlight) {
       uniforms.surfaceMap.value = texture;
       uniforms.hasSurfaceMap.value = true;
     });
-    if (target.body.id === 'moon') {
-      loader.load(new URL('./textures/moons/moon-normal-1024.webp', import.meta.url).href, texture => {
-        if (disposed || token !== request) { texture.dispose(); return; }
-        texture.colorSpace = THREE.NoColorSpace;
-        texture.wrapS = THREE.RepeatWrapping;
-        normalTexture = texture;
-        const { uniforms } = target.surface.material;
-        uniforms.normalMap.value = texture;
-        uniforms.hasNormalMap.value = true;
-      });
-    }
+    loader.load(new URL(`./textures/moons/${target.body.id}-normal.webp`, import.meta.url).href, texture => {
+      if (disposed || token !== request) { texture.dispose(); return; }
+      texture.colorSpace = THREE.NoColorSpace;
+      texture.wrapS = THREE.RepeatWrapping;
+      normalTexture = texture;
+      const { uniforms } = target.surface.material;
+      uniforms.normalMap.value = texture;
+      uniforms.hasNormalMap.value = true;
+    });
   }
 
   return {
@@ -195,6 +254,11 @@ export function createMoonModels(scene, planets, sunlight) {
         const uniforms = surface.material.uniforms;
         uniforms.cutHalfAngle.value = active ? cut.halfAngle : 0;
         uniforms.cutYaw.value = active ? cut.yaw : 0;
+        if (model.haze) {
+          const hu = model.haze.material.uniforms;
+          hu.cutHalfAngle.value = active ? cut.halfAngle : 0;
+          hu.cutYaw.value = active ? cut.yaw : 0;
+        }
       }
       if (cut) {
         // キャップは表面メッシュの子にして position / quaternion / scale を継承させる。
@@ -245,7 +309,11 @@ export function createMoonModels(scene, planets, sunlight) {
       sphere.dispose();
       lowSphere.dispose();
       for (const geometry of rockGeometries) geometry.dispose();
-      for (const { surface } of models) { scene.remove(surface); surface.material.dispose(); }
+      for (const { surface, haze } of models) {
+        if (haze) haze.material.dispose();
+        scene.remove(surface);
+        surface.material.dispose();
+      }
     },
   };
 }

@@ -32,8 +32,9 @@ const destinations = new Map();
 let flight;
 
 const visualSources = {
-  mercury: '観測地図：MESSENGERのモノクロ観測。表示色は調整しています。',
-  venus: '「あかつき」が紫外線で捉えた雲頂{{cloudTop}}を着色しました。その観測画像を参照に、観測できなかった部分だけを画像生成AIで補っています。補完部分は実際の観測ではありません。',
+  sun: '光球{{photosphere}}：Solar System Scope（NASA観測由来）の高解像度表面地図に、対流する粒状斑・周辺減光・コロナを重ねて描画しています。',
+  mercury: '観測地図：MESSENGER探査機の観測をもとにした高解像度地図（Solar System Scope 8K由来・法線マップ付）。',
+  venus: '大気雲頂{{cloudTop}}：NASA観測をもとに制作された高解像度雲頂地図（Solar System Scope 4K由来）。厚い大気散乱と雲の流れは観察用の描画です。',
   earth: '観測地図：NASA・Solar System Scope の合成画像（昼・夜間都市光・実測雲）。大気散乱とオーロラは観察用の描画です。',
   mars: '観測地図：Viking探査機の画像をつないで着色した天体全体の地図です。',
   jupiter: '観測地図：Cassiniが2000年に撮影した雲頂{{cloudTop}}。見た目の色に近づけた合成画像です。',
@@ -932,6 +933,12 @@ function applySmallBodies(next, opts = {}) {
   return smallBodiesState;
 }
 
+const smallBodyVisualSources = {
+  ceres: '描画：Solar System Scope（Dawn探査機観測ベース）の高解像度地図と法線マップで表面を再現しています。',
+  pluto: '描画：ニュー・ホライズンズ探査機の観測特徴をもとに画像生成AI（Gemini Nano Banana 3）で作成した高解像度地図・法線マップに、薄い窒素大気の描画を重ねています。',
+  halley: '描画：ジオット探査機の観測特徴をもとに画像生成AI（Gemini Nano Banana 3）で作成した炭質核の質感・法線マップに、太陽接近時のコマと尾を組み合わせています。',
+};
+
 function openSmallBodyMemo(body) {
   const days = flight?.getDays?.() ?? 0;
   const ephemerisOn = Boolean(flight?.getEphemerisState?.().on);
@@ -939,7 +946,7 @@ function openSmallBodyMemo(body) {
   $('learn-kind').textContent = `${body.kind} / ${body.en}`;
   $('learn-title').textContent = body.name;
   renderRich($('learn-intro'), body.intro);
-  renderRich($('learn-visual'), '描画：小天体の見え方をコードで再現したモデルです。追加の画像テクスチャは使っていません。');
+  renderRich($('learn-visual'), smallBodyVisualSources[body.id] || '描画：小天体の見え方を高解像度地図とシェーダーで再現しています。');
   coverage.open = false;
   coverage.hidden = true;
   coverageImage.removeAttribute('src');

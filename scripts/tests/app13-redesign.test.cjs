@@ -23,8 +23,17 @@ test('大型刷新で追加した実測テクスチャと星表データが存�
     'textures/earth-normal-2048.webp',
     'textures/mars-normal-2048.webp',
     'textures/mercury-normal-1024.webp',
+    'textures/mercury-normal-2048.webp',
     'textures/moons/moon-normal-1024.webp',
+    'textures/moons/moon-normal.webp',
     'textures/sun-2048.webp',
+    'textures/sun-4096.webp',
+    'textures/small-bodies/pluto.webp',
+    'textures/small-bodies/pluto-normal.webp',
+    'textures/small-bodies/ceres.webp',
+    'textures/small-bodies/ceres-normal.webp',
+    'textures/small-bodies/halley.webp',
+    'textures/small-bodies/halley-normal.webp',
   ];
   for (const rel of required) {
     const full = path.join(APP, rel);
@@ -34,7 +43,7 @@ test('大型刷新で追加した実測テクスチャと星表データが存�
 });
 
 test('フラグメントシェーダー内で頂点専用の normalMatrix を参照していない', () => {
-  for (const file of ['world.mjs', 'moon-models.mjs']) {
+  for (const file of ['world.mjs', 'moon-models.mjs', 'small-bodies.mjs']) {
     const src = read(file);
     const fragMatches = [...src.matchAll(/const\s+\w*[Ff]ragment\s*=\s*\/\* glsl \*\/`([\s\S]*?)`;/g)];
     assert.ok(fragMatches.length > 0, `${file} にフラグメントシェーダーが見つかりません`);

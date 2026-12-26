@@ -1,6 +1,6 @@
 // 準惑星（ケレス・冥王星）とハレー彗星の 3D 描画。
 // 位置計算は small-bodies-data.mjs の純粋関数に任せ、ここでは Three.js の
-// メッシュ・シェーダー・粒子へ変換する。追加の画像テクスチャは使わない。
+// メッシュ・高精細テクスチャ・シェーダー・粒子へ変換する。
 import * as THREE from 'three';
 import { SCENE_UNITS_PER_AU, sceneRadius } from './bodies.mjs?v=20261206-interplanetary';
 import {
@@ -50,64 +50,113 @@ const beltFragment = /* glsl */`
     gl_FragColor = vec4(color, a * 0.62);
   }`;
 
-// 小天体表面の手続き描画。天体ごとの分岐で模様を作る。
+// 小天体表面のシェーダー。テクスチャと法線マップを優先し、読込前は手続き描画へフォールバックする。
 const bodyFragment = /* glsl */`
-  varying vec3 vWorld, vNormal, vLocal, vView;
+  varying vec3 vWorld, vNormal, vLocal, vView, vPoleView;
+  varying vec2 vUv;
   uniform int uBody;
   uniform vec3 uSunPosition, uTint;
+  uniform sampler2D uMap, uNormalMap;
+  uniform float uHasMap, uHasNormalMap, uNormalStrength;
+
+  vec3 perturbSmallNormal(vec3 localP, vec3 viewN, vec2 uv, float strength) {
+    vec3 mapN = texture2D(uNormalMap, uv).xyz * 2.0 - 1.0;
+    mapN.xy *= strength;
+    vec3 viewT = cross(viewN, normalize(vPoleView));
+    float tLen = length(viewT);
+    if (tLen < 0.002) return viewN;
+    viewT /= tLen;
+    vec3 viewB = normalize(cross(viewN, viewT));
+    float polarFade = smoothstep(0.995, 0.92, abs(localP.y));
+    return normalize(viewN + (viewT * mapN.x + viewB * mapN.y) * polarFade);
+  }
+
   void main() {
     vec3 p = normalize(vLocal);
-    vec3 n = normalize(vNormal);
+    vec3 nGeo = normalize(vNormal);
+    vec3 n = uHasNormalMap > 0.5 ? perturbSmallNormal(p, nGeo, vUv, uNormalStrength) : nGeo;
     vec3 light = normalize(mat3(viewMatrix) * (uSunPosition - vWorld));
-    float day = max(0.0, dot(n, light));
-    float fres = pow(1.0 - max(dot(n, normalize(vView)), 0.0), 3.0);
+    float dayGeo = dot(nGeo, light);
+    float day = max(0.0, mix(dayGeo, dot(n, light), smoothstep(-0.06, 0.16, dayGeo)));
+    float fres = pow(1.0 - max(dot(nGeo, normalize(vView)), 0.0), 3.0);
     vec3 base;
 
-    float mottle = 0.5 * noise(p * 7.0) + 0.3 * noise(p * 19.0) + 0.2 * noise(p * 41.0);
-
-    if (uBody == 0) {
-      // ケレス: 暗い灰褐色の表面に、明るい塩の斑点を置く。
-      base = mix(vec3(0.16, 0.15, 0.14), vec3(0.44, 0.41, 0.35), mottle);
-      float craters = smoothstep(0.62, 0.92, noise(p * 23.0));
-      base *= 1.0 - 0.28 * craters;
-      vec3 spotA = normalize(vec3(-0.24, 0.18, 0.95));
-      vec3 spotB = normalize(vec3(0.30, -0.10, 0.95));
-      float bright = smoothstep(0.17, 0.0, distance(p, spotA));
-      bright += 0.7 * smoothstep(0.09, 0.0, distance(p, spotB));
-      base = mix(base, vec3(0.93, 0.91, 0.85), clamp(bright, 0.0, 1.0));
-    } else if (uBody == 1) {
-      // 冥王星: クリーム色と赤褐色の二色、正面に明るいハート形の平原。
-      base = mix(vec3(0.52, 0.33, 0.25), vec3(0.82, 0.72, 0.60), mottle);
-      vec2 h = vec2(p.x * 1.55 + 0.02, p.y * 1.55 - 0.06);
-      float heart = pow(h.x * h.x + h.y * h.y - 0.30, 3.0)
-        - h.x * h.x * h.y * h.y * h.y * 0.85;
-      float plain = smoothstep(0.0, -0.03, heart) * smoothstep(-0.25, 0.25, p.z);
-      base = mix(base, vec3(0.94, 0.90, 0.82), plain);
-      float dark = smoothstep(0.55, 0.95, mottle) * smoothstep(0.0, 0.4, -p.z);
-      base = mix(base, vec3(0.20, 0.13, 0.12), dark * 0.75);
-      base += vec3(0.22, 0.42, 0.78) * fres * 0.30 * smoothstep(-0.2, 0.4, day);
+    if (uHasMap > 0.5) {
+      base = texture2D(uMap, vUv).rgb;
+      if (uBody == 1) {
+        // 冥王星：薄い窒素大気の青いリム散乱を重ねる
+        base += vec3(0.20, 0.46, 0.92) * fres * 0.34 * smoothstep(-0.18, 0.45, dayGeo);
+      } else if (uBody == 2) {
+        // ハレー彗星：暗い炭質核の太陽側に淡い青白のガス噴出を重ねる
+        base *= 0.42;
+        vec3 jetDir = normalize(vec3(1.0, 0.12, 0.10));
+        float jet = smoothstep(0.42, 0.02, distance(p, jetDir));
+        base += vec3(0.50, 0.72, 0.95) * jet * (0.20 + 0.34 * day);
+      }
     } else {
-      // ハレー: 漆黒の炭色。太陽側に淡い青白の噴き出しを見せる。
-      base = vec3(0.030, 0.028, 0.032) * (0.70 + 0.60 * mottle);
-      vec3 jetDir = normalize(vec3(1.0, 0.12, 0.10));
-      float jet = smoothstep(0.42, 0.02, distance(p, jetDir));
-      base += vec3(0.55, 0.75, 0.95) * jet * (0.25 + 0.35 * day);
+      float mottle = 0.5 * noise(p * 7.0) + 0.3 * noise(p * 19.0) + 0.2 * noise(p * 41.0);
+      if (uBody == 0) {
+        base = mix(vec3(0.16, 0.15, 0.14), vec3(0.44, 0.41, 0.35), mottle);
+        float craters = smoothstep(0.62, 0.92, noise(p * 23.0));
+        base *= 1.0 - 0.28 * craters;
+        vec3 spotA = normalize(vec3(-0.24, 0.18, 0.95));
+        vec3 spotB = normalize(vec3(0.30, -0.10, 0.95));
+        float bright = smoothstep(0.17, 0.0, distance(p, spotA)) + 0.7 * smoothstep(0.09, 0.0, distance(p, spotB));
+        base = mix(base, vec3(0.93, 0.91, 0.85), clamp(bright, 0.0, 1.0));
+      } else if (uBody == 1) {
+        base = mix(vec3(0.52, 0.33, 0.25), vec3(0.82, 0.72, 0.60), mottle);
+        vec2 h = vec2(p.x * 1.55 + 0.02, p.y * 1.55 - 0.06);
+        float heart = pow(h.x * h.x + h.y * h.y - 0.30, 3.0) - h.x * h.x * h.y * h.y * h.y * 0.85;
+        float plain = smoothstep(0.0, -0.03, heart) * smoothstep(-0.25, 0.25, p.z);
+        base = mix(base, vec3(0.94, 0.90, 0.82), plain);
+        float dark = smoothstep(0.55, 0.95, mottle) * smoothstep(0.0, 0.4, -p.z);
+        base = mix(base, vec3(0.20, 0.13, 0.12), dark * 0.75);
+        base += vec3(0.22, 0.42, 0.78) * fres * 0.30 * smoothstep(-0.2, 0.4, dayGeo);
+      } else {
+        base = vec3(0.030, 0.028, 0.032) * (0.70 + 0.60 * mottle);
+        vec3 jetDir = normalize(vec3(1.0, 0.12, 0.10));
+        float jet = smoothstep(0.42, 0.02, distance(p, jetDir));
+        base += vec3(0.55, 0.75, 0.95) * jet * (0.25 + 0.35 * day);
+      }
     }
 
-    float shade = 0.025 + 0.985 * pow(day, 0.78);
+    float shade = 0.018 + 1.02 * pow(day, 0.78);
     gl_FragColor = vec4(base * shade, 1.0);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
 
 const bodyVertex = /* glsl */`
-  varying vec3 vWorld, vNormal, vLocal, vView;
+  varying vec3 vWorld, vNormal, vLocal, vView, vPoleView;
+  varying vec2 vUv;
   void main() {
+    vUv = uv;
     vLocal = position;
     vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
     vNormal = normalize(normalMatrix * normal);
+    vPoleView = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
     vec4 view = modelViewMatrix * vec4(position, 1.0);
     vView = -view.xyz;
     gl_Position = projectionMatrix * view;
+  }`;
+
+const plutoAirFragment = /* glsl */`
+  varying vec3 vWorld;
+  uniform vec3 uSunPosition, uCenter;
+  uniform float uRadius, uShellScale;
+  void main() {
+    vec3 D = normalize(vWorld - cameraPosition);
+    vec3 oc = uCenter - cameraPosition;
+    float tca = dot(oc, D);
+    vec3 Q = cameraPosition + D * tca - uCenter;
+    float b = length(Q) / max(uRadius, 1e-5);
+    float h = clamp((b - 1.0) / max(uShellScale - 1.0, 0.005), 0.0, 1.0);
+    float glow = exp(-h * 4.5) * (1.0 - smoothstep(0.66, 1.0, h));
+    vec3 sunDir = normalize(uSunPosition - uCenter);
+    float lit = 0.08 + 0.92 * smoothstep(-0.28, 0.48, dot(normalize(Q), sunDir));
+    gl_FragColor = vec4(vec3(0.24, 0.58, 1.0), glow * lit * 0.56);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`;
 
 const noiseBlock = /* glsl */`
@@ -205,8 +254,8 @@ function potatoGeometry(shape) {
   return geometry;
 }
 
-function createSurface(body, index, sunPosition) {
-  const custom = body.id === 'halley' ? potatoGeometry(body.shape) : new THREE.SphereGeometry(1, 48, 32);
+function createSurface(body, index, sunPosition, rootPosition) {
+  const custom = body.id === 'halley' ? potatoGeometry(body.shape) : new THREE.SphereGeometry(1, 56, 38);
   const shape = body.shape;
   const material = new THREE.ShaderMaterial({
     vertexShader: bodyVertex,
@@ -215,13 +264,37 @@ function createSurface(body, index, sunPosition) {
       uBody: { value: index },
       uSunPosition: { value: sunPosition },
       uTint: { value: new THREE.Color(body.color) },
+      uMap: { value: null },
+      uHasMap: { value: 0 },
+      uNormalMap: { value: null },
+      uHasNormalMap: { value: 0 },
+      uNormalStrength: { value: body.id === 'halley' ? 1.25 : 1.05 },
     },
   });
   const mesh = new THREE.Mesh(custom, material);
   const radius = sceneRadius(body);
   if (body.id === 'halley') mesh.scale.setScalar(radius);
   else mesh.scale.set(shape[0] * radius, shape[1] * radius * (1 - (body.oblateness || 0)), shape[2] * radius);
-  return { mesh, geometry: custom };
+  let haze = null;
+  if (body.id === 'pluto') {
+    haze = new THREE.Mesh(custom, new THREE.ShaderMaterial({
+      vertexShader: bodyVertex,
+      fragmentShader: plutoAirFragment,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uSunPosition: { value: sunPosition },
+        uCenter: { value: rootPosition },
+        uRadius: { value: radius },
+        uShellScale: { value: 1.062 },
+      },
+    }));
+    haze.scale.copy(mesh.scale).multiplyScalar(1.062);
+    haze.renderOrder = 3;
+  }
+  return { mesh, geometry: custom, haze };
 }
 
 function createTail(color, widthRatio) {
@@ -364,8 +437,9 @@ export function createSmallBodies(scene, tracks, sunPosition) {
     const body = { ...data, spin: data.spinHours / 24, flatten: data.oblateness || 0 };
     const root = new THREE.Group();
     const axial = new THREE.Group();
-    const { mesh: surface, geometry } = createSurface(body, index, sunPosition);
+    const { mesh: surface, geometry, haze } = createSurface(body, index, sunPosition, root.position);
     axial.add(surface);
+    if (haze) axial.add(haze);
 
     // 軌道面の向きを 2 点の外積から求める。
     const orbitalNormal = new THREE.Vector3(0, 1, 0);
@@ -382,7 +456,7 @@ export function createSmallBodies(scene, tracks, sunPosition) {
     const shapeMax = Math.max(...body.shape);
     const viewingRadius = radius * shapeMax * 1.04;
     const model = {
-      body, root, axial, surface, radius, viewingRadius, axis, orbitalNormal,
+      body, root, axial, surface, haze, radius, viewingRadius, axis, orbitalNormal,
       position: root.position, au: new THREE.Vector3(), isSmallBody: true,
       geometry, marker: null, comet: null,
     };
@@ -422,8 +496,40 @@ export function createSmallBodies(scene, tracks, sunPosition) {
   const tmpDir = new THREE.Vector3();
   const clamp01 = value => Math.min(1, Math.max(0, value));
 
+  const loader = new THREE.TextureLoader();
+  const loadedTextures = [];
+  let mapsRequested = false;
+  let disposed = false;
+
+  function requestMaps() {
+    if (mapsRequested || disposed) return;
+    mapsRequested = true;
+    for (const model of models) {
+      const id = model.body.id;
+      loader.load(new URL(`./textures/small-bodies/${id}.webp`, import.meta.url).href, texture => {
+        if (disposed) { texture.dispose(); return; }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.wrapS = THREE.RepeatWrapping;
+        loadedTextures.push(texture);
+        const u = model.surface.material.uniforms;
+        u.uMap.value = texture;
+        u.uHasMap.value = 1;
+      });
+      loader.load(new URL(`./textures/small-bodies/${id}-normal.webp`, import.meta.url).href, texture => {
+        if (disposed) { texture.dispose(); return; }
+        texture.colorSpace = THREE.NoColorSpace;
+        texture.wrapS = THREE.RepeatWrapping;
+        loadedTextures.push(texture);
+        const u = model.surface.material.uniforms;
+        u.uNormalMap.value = texture;
+        u.uHasNormalMap.value = 1;
+      });
+    }
+  }
+
   function setVisible(on, opts = {}) {
     visible = Boolean(on);
+    if (visible) requestMaps();
     if (opts.belt !== undefined) beltOn = Boolean(opts.belt);
     if (opts.orbits !== undefined) orbitsOn = Boolean(opts.orbits);
     group.visible = visible;
@@ -531,9 +637,13 @@ export function createSmallBodies(scene, tracks, sunPosition) {
   }
 
   function dispose() {
+    disposed = true;
+    for (const texture of loadedTextures) texture.dispose();
+    loadedTextures.length = 0;
     for (const model of models) {
       scene.remove(model.root);
       model.surface.material.dispose();
+      if (model.haze) model.haze.material.dispose();
       model.geometry.dispose();
       if (model.marker) model.marker.material.dispose();
       if (model.comet) {

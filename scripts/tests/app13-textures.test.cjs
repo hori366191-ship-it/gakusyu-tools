@@ -14,7 +14,7 @@ test('only visible, large planets are eligible for detailed maps', async () => {
   assert.equal(pick('earth', .14, 2, false, 8192), 2048);
   assert.equal(pick('earth', .22, 3, false, 8192), 4096);
   assert.equal(pick('jupiter', .22, 3, false, 8192), 3600);
-  assert.equal(pick('venus', .24, 3, false, 8192), 1440);
+  assert.equal(pick('venus', .24, 3, false, 8192), 4096);
   assert.equal(pick('saturn', .17, 3, false, 8192), 1800);
   assert.equal(pick('uranus', .08, 3, false, 8192), 384);
   assert.equal(pick('neptune', .24, 3, false, 8192), 720);
@@ -29,7 +29,8 @@ test('coarse pointers, performance and GPU limits bound requested texture sizes'
   assert.equal(pick('earth', .24, 0, true, 8192), 1024);
   assert.equal(pick('earth', .18, 1, true, 8192), 1024);
   assert.equal(pick('earth', .24, 1, true, 8192), 2048);
-  assert.equal(pick('mercury', .28, 3, false, 8192), 1024);
+  assert.equal(pick('mercury', .28, 3, false, 8192), 4096);
+  assert.equal(pick('mercury', .28, 3, true, 8192), 2048);
 });
 
 function webpInfo(data) {
@@ -62,28 +63,47 @@ test('all generated maps are local 2:1 assets with bounded download size and sou
   }
 });
 
-test('Venus distinguishes generated cloud fill from Akatsuki observations', () => {
+test('Venus documents Solar System Scope 4K cloud source and shader atmosphere', () => {
   const credits = readFileSync(join(root, 'credits.html'), 'utf8');
   const app = readFileSync(join(root, 'app13', 'app.mjs'), 'utf8');
-  assert.match(credits, /id="solar-venus"[^\n]+画像生成AI/);
-  assert.match(app, /venus: '[^'\n]+補完部分は実際の観測ではありません/);
+  assert.match(credits, /id="solar-venus"[^\n]+Solar System Scope/);
+  assert.match(app, /venus: '[^'\n]+Solar System Scope/);
 });
 
-test('each moon has a bounded lossless map and its own observation or generation note', async () => {
+test('each moon has a bounded 2K WebP map, normal map, and transparent source note', async () => {
   const { MOONS } = await import('../../site/app13/moons.mjs');
   const { MOON_MAPS } = await import('../../site/app13/moon-maps.mjs');
   assert.equal(Object.keys(MOON_MAPS).length, 21);
   for (const { id } of MOONS) {
-    const { href, note, partial } = MOON_MAPS[id];
+    const { href, note, aiEnhanced } = MOON_MAPS[id];
     assert.match(href, /^https:\/\//);
-    assert.equal(note.includes('OpenAI'), partial);
+    assert.equal(note.includes('Gemini Nano Banana 3'), Boolean(aiEnhanced), id);
     const data = readFileSync(join(root, 'app13', 'textures', 'moons', `${id}.webp`));
-    assert.equal(data.toString('ascii', 12, 16), 'VP8L');
-    assert.deepEqual(webpInfo(data), [1024, 512, false]);
-    assert.ok(data.length < 850_000, id);
+    assert.deepEqual(webpInfo(data), [2048, 1024, false], id);
+    assert.ok(data.length < 1_000_000, `${id} too large: ${data.length}`);
+    const normalData = readFileSync(join(root, 'app13', 'textures', 'moons', `${id}-normal.webp`));
+    const [nw, nh, na] = webpInfo(normalData);
+    assert.ok(nw >= 1024 && nh === nw / 2 && !na, `${id}-normal`);
+    assert.ok(normalData.length < 700_000, `${id}-normal too large: ${normalData.length}`);
   }
-  assert.match(MOON_MAPS.nereid.note, /全体がOpenAIの画像生成/);
+  assert.match(MOON_MAPS.nereid.note, /全体が画像生成AI/);
   assert.match(readFileSync(join(root, 'credits.html'), 'utf8'), /id="solar-moons"/);
+});
+
+test('small bodies have 2:1 WebP albedo and normal maps', () => {
+  const specs = [
+    ['ceres', 2048],
+    ['pluto', 2048],
+    ['halley', 1024],
+  ];
+  for (const [id, width] of specs) {
+    const color = readFileSync(join(root, 'app13', 'textures', 'small-bodies', `${id}.webp`));
+    assert.deepEqual(webpInfo(color), [width, width / 2, false], id);
+    assert.ok(color.length < 1_000_000, id);
+    const norm = readFileSync(join(root, 'app13', 'textures', 'small-bodies', `${id}-normal.webp`));
+    const [nw, nh, na] = webpInfo(norm);
+    assert.ok(nw >= 1024 && nh === nw / 2 && !na, `${id}-normal`);
+  }
 });
 
 test('mixed moon maps have one compact binary coverage image matching the base map size', async () => {

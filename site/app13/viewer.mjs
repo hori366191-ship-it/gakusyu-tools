@@ -39,9 +39,9 @@ const ringExtents = { saturn: 2.34, uranus: 2.03 };
 const bodyById = new Map([...BODIES, ...MOONS].map(body => [body.id, body]));
 // 比較側に使う代表テクスチャ。用意の無い天体は色と陰影だけで表示する。
 const COMPARISON_MAPS = {
-  earth: './textures/earth-1024.webp',
+  earth: './textures/earth-day-1024.webp',
   mercury: './textures/mercury-1024.webp',
-  venus: './textures/venus-720.webp',
+  venus: './textures/venus-1024.webp',
   mars: './textures/mars-1024.webp',
   jupiter: './textures/jupiter-1024.webp',
   saturn: './textures/saturn-720.webp',

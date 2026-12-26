@@ -151,26 +151,38 @@ void main() {
   if (body == 0) {
     vec3 flow = p + vec3(0., clock * .009, 0.);
     float cell = fbm(flow*15. + 1.5*vec3(fbm(flow*5.),fbm(flow*6.+7.),fbm(flow*7.+3.)));
-    float granules = noise(flow*98.)*.59 + noise(flow*181.)*.41;
+    float procGran = noise(flow*98.)*.59 + noise(flow*181.)*.41;
     float detail = 1.-smoothstep(.16,.50,length(fwidth(p))*45.);
-    float plasma = smoothstep(.16,.82,cell + .20*mix(.5,granules,detail));
+    float plasma = smoothstep(.16,.82,cell + .20*mix(.5,procGran,detail));
     vec3 procSun = mix(vec3(.88,.17,.025),vec3(1.55,1.12,.52),plasma);
     if (observationMix > 0.) {
-      vec2 sunUv = vec2(fract(mapUV.x + clock * .0018), mapUV.y);
-      vec3 sunPhoto = texture2D(observationMap, sunUv).rgb;
-      // 実測太陽マップの粒状・活動領域に動的プラズマ揺らぎを重ねて HDR 発光へ
-      vec3 photoHdr = pow(max(sunPhoto, vec3(0.)), vec3(.92)) * vec3(1.68, 1.38, .92);
-      base = mix(procSun, photoHdr * (.82 + .34 * plasma), observationMix * .76);
+      // 2方向逆ドリフトで太陽表面の対流ゆらぎを表現し、5倍・19倍の粒状斑を重ねる
+      vec2 uvA = vec2(fract(mapUV.x + clock * .0014), mapUV.y);
+      vec2 uvB = vec2(
+        fract(mapUV.x - clock * .0010),
+        clamp(mapUV.y + .0035 * sin(clock * .22 + mapUV.x * 38.0), .002, .998)
+      );
+      vec3 tex = mix(texture2D(observationMap, uvA).rgb, texture2D(observationMap, uvB).rgb, .5);
+      vec2 granUv = fract(mapUV * 5.0 + vec2(sin(mapUV.y * 68.0 + clock * .16) * .01, -clock * .0009));
+      float granules = texture2D(observationMap, granUv).r;
+      vec2 cellUv = fract(mapUV * 19.0 + .016 * granules - vec2(clock * .0013, clock * .0007));
+      float microCells = texture2D(observationMap, cellUv).g;
+      float poleCalm = smoothstep(.985, .86, abs(p.y));
+      float granFactor = mix(1.0, (.58 + .78 * granules) * (.82 + .52 * smoothstep(.05, .92, microCells)), poleCalm * detail);
+      vec3 tempTint = mix(vec3(1.08, .74, .66), vec3(1.02, 1.0, .84), smoothstep(.18, .76, granules));
+      vec3 photoHdr = tex * granFactor * tempTint * vec3(2.35, 1.52, .80) + vec3(1.0, .32, .05) * .24;
+      base = mix(procSun, photoHdr, observationMix * .92);
     } else {
       base = procSun;
     }
-    float spots = max(spotDarkening(p,vec3(-.68,.29,.67),.072),spotDarkening(p,vec3(-.73,.31,.61),.040));
-    spots = max(spots,spotDarkening(p,vec3(.33,-.36,-.87),.060));
-    // 物理的な周辺減光（中心は白熱、縁は深橙へ）
-    float limb = pow(facing, .52);
-    base *= (1. - spots * .88) * (.38 + .88 * limb);
-    base.g *= .68 + .32 * pow(facing, .46);
-    base.b *= .48 + .52 * pow(facing, .70);
+    float spots = max(spotDarkening(p,vec3(-.68,.29,.67),.068),spotDarkening(p,vec3(-.73,.31,.61),.038));
+    spots = max(spots,spotDarkening(p,vec3(.33,-.36,-.87),.056));
+    // 物理的な周辺減光（中心は白熱、縁は深橙へ）＋彩層リムグロー
+    float limb = .42 + .58 * pow(facing, .54);
+    base *= (1. - spots * .86) * limb;
+    base.g *= .72 + .28 * pow(facing, .46);
+    base.b *= .54 + .46 * pow(facing, .68);
+    base += vec3(1.0, .54, .18) * pow(1. - facing, 2.5) * .56;
     gl_FragColor = vec4(base, 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -234,9 +246,14 @@ void main() {
       }
     }
   } else if (body == 2) {
-    // Venus is an opaque observation + image-generation composite. If the map
-    // is still loading, show a neutral cloud deck, not invented shader bands.
-    base = mix(vec3(.67,.56,.39), recorded, mapMix);
+    // 金星：高精細雲頂マップに、ゆっくり流れるスーパーローテーションの上層雲を重ねる
+    vec3 venusDeck = recorded;
+    if (observationMix > 0. && detailLevel > 0) {
+      vec2 upperUv = vec2(fract(mapUV.x - clock * .0018), clamp(mapUV.y + .004 * sin(mapUV.x * 12.566 + clock * .12), .002, .998));
+      vec3 upper = texture2D(observationMap, upperUv).rgb;
+      venusDeck = mix(recorded, upper * vec3(1.06, 1.03, .97), .26);
+    }
+    base = mix(vec3(.78, .66, .46), venusDeck * vec3(1.08, 1.04, .96), mapMix);
   } else if (body >= 5) {
     base = observed ? vec3(0.) : giantClouds(p,body,detailLevel > 0);
     vec3 mapColor = body == 5 ? recorded*vec3(1.18,1.13,1.08) : recorded;
@@ -266,18 +283,18 @@ void main() {
       }
     }
     if (observationMix > 0.) {
-      vec3 terrainColor = body == 1 ? recorded*vec3(.96,.90,.82) : recorded*vec3(1.22,1.18,1.12);
+      vec3 terrainColor = body == 1 ? recorded*vec3(1.06,1.03,.99) : recorded*vec3(1.22,1.18,1.12);
       base = mix(base, terrainColor, mapMix);
     }
   }
   bool rocky = body == 1 || body == 4;
   // 法線マップによる陰影と幾何学的な昼夜境界を自然につなぐ
   float shadeDot = mix(daylightGeo, daylight, smoothstep(-.08, .18, daylightGeo));
-  float lambert = pow(max(shadeDot, 0.), rocky ? .92 : .76);
-  float softness = smoothstep(-.14, .22, daylightGeo);
+  float lambert = pow(max(shadeDot, 0.), rocky ? .92 : (body == 2 ? .66 : .76));
+  float softness = body == 2 ? smoothstep(-.26, .28, daylightGeo) : smoothstep(-.14, .22, daylightGeo);
   if (body == 6 && daylightGeo > 0.) cloudShade *= ringTransmission(worldPoint);
-  float ambientLevel = body == 3 ? .009 : (rocky ? .007 : .016);
-  vec3 radiance = base * (ambientLevel + (1.02 * lambert + .085 * softness) * cloudShade);
+  float ambientLevel = body == 3 ? .009 : (rocky ? .007 : (body == 2 ? .024 : .016));
+  vec3 radiance = base * (ambientLevel + (1.02 * lambert + (body == 2 ? .18 : .085) * softness) * cloudShade);
   if (body == 3) {
     // 物理ベースの太陽光スペクトル：昼は澄んだ明るい白光、昼夜境界だけ自然にゴールデンアワーへ
     vec3 sunshine = mix(vec3(1.65, .58, .17), vec3(1.32, 1.30, 1.26), smoothstep(.0, .42, daylightGeo));
@@ -310,7 +327,9 @@ void main() {
     vec3 auroraColor = mix(vec3(.04, .78, .46), vec3(.22, .38, .92), smoothstep(.0, .022, oval));
     radiance += auroraColor * auroraFade * .54;
   } else {
-    radiance += air * pow(1. - facing, 3.0) * (.06 + .28 * softness);
+    float rimPow = body == 2 ? 2.4 : 3.0;
+    float rimGain = body == 2 ? (.10 + .52 * softness) : (.06 + .28 * softness);
+    radiance += air * pow(1. - facing, rimPow) * rimGain;
   }
   gl_FragColor = vec4(radiance, 1.);
   #include <tonemapping_fragment>
@@ -319,8 +338,8 @@ void main() {
 
 const airFragment = /* glsl */`
 varying vec3 worldPoint, localPoint, nView, vView;
-uniform vec3 tint, sunPosition;
-uniform float power;
+uniform vec3 tint, planetCenter, sunPosition;
+uniform float power, planetRadius, shellScale;
 uniform float cutHalfAngle, cutYaw, cutSpin;
 void main() {
   // 切り口の手前で大気が白くもやらないよう、くさび内のグロウは描かない。
@@ -331,11 +350,17 @@ void main() {
     delta = atan(sin(delta), cos(delta));
     if (abs(delta) < cutHalfAngle) discard;
   }
-  vec3 toSun = normalize(mat3(viewMatrix) * (sunPosition-worldPoint));
-  vec3 n = normalize(nView);
-  float facing = abs(dot(n,normalize(vView)));
-  float glow = pow(1.-facing,4.5) * (.14 + .86*smoothstep(-.38,.62,dot(n,toSun)));
-  gl_FragColor = vec4(tint,glow*power);
+  // 視線レイと天体中心の最近接距離から、本体表面直上で最大・外端で 0 へ溶ける大気ハローを計算
+  vec3 D = normalize(worldPoint - cameraPosition);
+  vec3 oc = planetCenter - cameraPosition;
+  float tca = dot(oc, D);
+  vec3 Q = cameraPosition + D * tca - planetCenter;
+  float b = length(Q) / max(planetRadius, 1e-5);
+  float h = clamp((b - 1.0) / max(shellScale - 1.0, 0.005), 0.0, 1.0);
+  float glow = exp(-h * 4.4) * (1.0 - smoothstep(0.68, 1.0, h));
+  vec3 sunDir = normalize(sunPosition - planetCenter);
+  float lit = 0.10 + 0.90 * smoothstep(-0.32, 0.48, dot(normalize(Q), sunDir));
+  gl_FragColor = vec4(tint, glow * lit * power);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -423,7 +448,7 @@ function corona() {
 }
 
 const atmosphere = {
-  venus: ['#fac08b', .52, 1.041], earth: ['#428dff', .78, 1.054],
+  venus: ['#ffd48a', .84, 1.074], earth: ['#428dff', .78, 1.054],
   mars: ['#e28563', .38, 1.032], jupiter: ['#f5c2a1', .32, 1.019],
   saturn: ['#f9d995', .36, 1.022], uranus: ['#6ee5ed', .48, 1.034], neptune: ['#568dff', .48, 1.034],
 };
@@ -469,7 +494,7 @@ export function createWorld(scene) {
         nightMap: { value: null }, hasNightMap: { value: 0 },
         specularMap: { value: null }, hasSpecularMap: { value: 0 },
         normalMap: { value: null }, hasNormalMap: { value: 0 },
-        normalStrength: { value: body.id === 'earth' ? 1.15 : body.id === 'mars' ? 0.85 : 0.95 },
+        normalStrength: { value: body.id === 'earth' ? 1.15 : body.id === 'mercury' ? 1.08 : body.id === 'mars' ? 0.85 : 0.95 },
         cloudMap: { value: null }, hasCloudMap: { value: 0 },
         sunLocal: { value: new THREE.Vector3(1, 0, 0) }, cloudShift: { value: 0 },
         cutHalfAngle: { value: 0 }, cutYaw: { value: 0 }, cutSpin: { value: 0 },
@@ -484,7 +509,7 @@ export function createWorld(scene) {
         depthWrite: false, transparent: true, side: earth ? THREE.FrontSide : THREE.BackSide, blending: THREE.AdditiveBlending,
         uniforms: {
           tint: { value: new THREE.Color(params[0]) }, power: { value: params[1] },
-          planetCenter: { value: root.position }, planetRadius: { value: radius }, detailLevel: { value: 2 },
+          planetCenter: { value: root.position }, planetRadius: { value: radius }, shellScale: { value: params[2] }, detailLevel: { value: 2 },
           sunPosition: { value: sunPosition },
           cutHalfAngle: { value: 0 }, cutYaw: { value: 0 }, cutSpin: { value: 0 },
         },

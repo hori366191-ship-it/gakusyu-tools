@@ -1,6 +1,6 @@
 export const MAP_LEVELS = Object.freeze({
-  mercury: Object.freeze([512, 1024]),
-  venus: Object.freeze([720, 1440]),
+  mercury: Object.freeze([1024, 2048, 4096]),
+  venus: Object.freeze([1024, 2048, 4096]),
   earth: Object.freeze([1024, 2048, 4096]),
   mars: Object.freeze([1024, 2048, 4096]),
   jupiter: Object.freeze([1024, 2048, 3600]),
