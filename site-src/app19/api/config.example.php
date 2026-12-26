@@ -4,7 +4,7 @@
 
 return [
     // DBファイルは必ず公開ディレクトリ(www)の外へ配置する
-    'db_path' => getenv('APP19_DB_PATH') ?: (dirname(__DIR__, 2) . '/data/app19/app19.sqlite'),
+    'db_path' => getenv('APP19_DB_PATH') ?: (dirname(__DIR__, 3) . '/data/app19/app19.sqlite'),
     // CORS 許可 Origin 一覧
     'allowed_origins' => [
         'https://hori366191-ship-it.github.io',

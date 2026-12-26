@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>レトロタイプライター英単語 — app19</title>
+<title>レトロタイプライター英単語</title>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <script src="../shared/transport.js" onerror="void 0"></script>
 <script src="../shared/classroom-session.js" onerror="void 0"></script>
@@ -2284,7 +2284,7 @@
   // --- さくらレンタルサーバー（PHP + SQLite3）ハイブリッド同期クライアント ---
   // 生PINはJSメモリ上の sessionPlainPin のみに保持し、localStorage には絶対に保存しない
   const urlParamsInit = new URLSearchParams(location.search);
-  const API_BASE = (urlParamsInit.get('api') || './api').replace(/\/+$/, '');
+  const API_BASE = (urlParamsInit.get('api') || 'https://olivekitchen83.sakura.ne.jp/gakusyu-api/app19').replace(/\/+$/, '');
   const syncGuestViewEl = document.getElementById('sync-guest-view');
   const syncAuthedViewEl = document.getElementById('sync-authed-view');
   const syncGuestStatusEl = document.getElementById('sync-guest-status');
