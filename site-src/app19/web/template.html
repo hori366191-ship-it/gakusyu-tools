@@ -348,9 +348,9 @@
   @media (max-width: 520px), (max-height: 460px) {
     .pill { padding: 6px 8px; font-size: 11px; min-height: 32px; }
     .pill-start { padding: 6px 12px; }
-    .chip { padding: 4px 7px; font-size: 11px; }
+    .chip { padding: 3px 6px; font-size: 10.5px; }
     .corner-bar { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; max-width: calc(100vw - 16px); }
-    .play-bar { right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); gap: 4px; max-width: calc(100vw - 16px); }
+    .play-bar { right: max(6px, env(safe-area-inset-right)); top: max(4px, env(safe-area-inset-top)); gap: 4px; max-width: calc(100vw - 12px); }
     .sheet { padding: 12px 14px; }
     .sheet.sheet-fixed { height: min(90vh, 560px); max-height: min(90vh, 560px); }
     .tab-btn { padding: 4px 8px; font-size: 11.5px; }
@@ -365,6 +365,7 @@
 <div class="play-bar" aria-label="練習ステータス">
   <button id="btn-course-chip" class="chip" type="button">5級 P1 <span class="accent">1/10</span></button>
   <button id="btn-hint" class="chip" type="button">ヒント</button>
+  <button id="btn-simple-play" class="chip" type="button" aria-pressed="true">簡易: ON</button>
   <button id="btn-fullscreen-play" class="chip" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
   <button id="btn-exit-play" class="chip chip-exit" type="button">終了 ×</button>
 </div>
@@ -381,6 +382,7 @@
   <button id="btn-course" class="pill" type="button">コース</button>
   <button id="btn-karte" class="pill" type="button">カルテ</button>
   <button id="btn-view" class="pill" type="button">視点: 俯瞰</button>
+  <button id="btn-simple" class="pill" type="button" aria-pressed="true">簡易: ON</button>
   <button id="btn-fullscreen" class="pill" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
   <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
   <button id="btn-diag" class="pill" type="button" aria-pressed="false">HUD</button>
@@ -528,6 +530,8 @@
   const btnKarte = document.getElementById('btn-karte');
   const btnHint = document.getElementById('btn-hint');
   const btnView = document.getElementById('btn-view');
+  const btnSimple = document.getElementById('btn-simple');
+  const btnSimplePlay = document.getElementById('btn-simple-play');
   const btnFullscreen = document.getElementById('btn-fullscreen');
   const btnFullscreenPlay = document.getElementById('btn-fullscreen-play');
   const btnMute = document.getElementById('btn-mute');
@@ -1224,8 +1228,133 @@
       return { ok: false, reason: 'failed' };
     }
   }
+  // 4. 簡易モード（用紙内2カラムお題印字＋印刷機非表示＋タイプライター完全センターズーム）
+  const SIMPLE_MODE_KEY = 'app19_simple_mode_v1';
+
+  function resolveInitialSimpleMode(urlSimpleParam, storedVal) {
+    if (urlSimpleParam === '0' || urlSimpleParam === 'false') return false;
+    if (urlSimpleParam === '1' || urlSimpleParam === 'true') return true;
+    if (storedVal === '0') return false;
+    return true;
+  }
+
+  function nextIdleViewMode(currentView, isSimple) {
+    const cycle = isSimple ? [0, 1, 2, 4] : [0, 1, 2, 3, 4];
+    const idx = cycle.indexOf(currentView);
+    return idx >= 0 ? cycle[(idx + 1) % cycle.length] : cycle[0];
+  }
+
+  function syncSimpleModeButtons(active, elIdle, elPlay) {
+    const on = !!active;
+    const label = on ? '簡易: ON' : '簡易: OFF';
+    const pressed = on ? 'true' : 'false';
+    if (elIdle) {
+      elIdle.textContent = label;
+      elIdle.setAttribute('aria-pressed', pressed);
+    }
+    if (elPlay) {
+      elPlay.textContent = label;
+      elPlay.setAttribute('aria-pressed', pressed);
+    }
+  }
+
+  function computeSimplePaperRowLayout(opts) {
+    const o = opts || {};
+    const kind = o.kind || 'active';
+    const marginX = 1024 * 0.16;
+    const baseCharStep = 1024 / 30;
+    const defaultColX = 536;
+    const defaultRightEdge = 934;
+    const count = Math.max(0, Math.min(22, Number(o.charCount) || 0));
+
+    if (kind === 'active') {
+      const leftEndX = count > 0 ? (marginX + (count - 0.5) * baseCharStep + 20) : marginX;
+      const rightEdge = o.rightEdge || (
+        leftEndX > 520
+          ? Math.min(994, defaultRightEdge + Math.round((leftEndX - 520) * 0.32))
+          : defaultRightEdge
+      );
+      const rightStartX = Math.max(defaultColX, Math.ceil(leftEndX + 16));
+      const rightMaxW = Math.max(0, rightEdge - rightStartX);
+      return {
+        charStep: baseCharStep,
+        leftEndX,
+        markX: 0,
+        rightStartX,
+        rightEdge,
+        rightMaxW,
+        canDrawRight: rightMaxW >= 56,
+      };
+    }
+
+    const rightEdge = o.rightEdge || defaultRightEdge;
+    const rawLeftEnd = marginX + Math.max(count, 1) * baseCharStep + 38;
+    if (kind === 'wrong') {
+      let charStep = baseCharStep;
+      if (count > 0 && rawLeftEnd > 574) {
+        charStep = Math.max(15, (530 - marginX) / count);
+      }
+      const markX = Math.min(564, Math.round(marginX + Math.max(count, 1) * charStep + (charStep < baseCharStep ? 18 : 24)));
+      const leftEndX = markX + 18;
+      const rightStartX = Math.max(430, leftEndX + 14);
+      const rightMaxW = Math.max(0, rightEdge - rightStartX);
+      return {
+        charStep,
+        leftEndX,
+        markX,
+        rightStartX,
+        rightEdge,
+        rightMaxW,
+        canDrawRight: rightMaxW >= 120,
+      };
+    }
+
+    // kind === 'correct'
+    let charStep = baseCharStep;
+    if (count > 0 && rawLeftEnd > 590) {
+      charStep = Math.max(16, (560 - marginX) / count);
+    }
+    const markX = Math.min(600, Math.round(marginX + Math.max(count, 1) * charStep + (charStep < baseCharStep ? 18 : 24)));
+    const leftEndX = markX + 18;
+    const rightStartX = Math.max(defaultColX, leftEndX + 14);
+    const rightMaxW = Math.max(0, rightEdge - rightStartX);
+    return {
+      charStep,
+      leftEndX,
+      markX,
+      rightStartX,
+      rightEdge,
+      rightMaxW,
+      canDrawRight: rightMaxW >= 120,
+    };
+  }
   // TESTABLE-APP19-UI-END
   syncFullscreenButtons();
+
+  const urlSimpleParam = urlParamsInit.get('simple');
+  let storedSimpleVal = null;
+  try { storedSimpleVal = localStorage.getItem(SIMPLE_MODE_KEY); } catch (_) {}
+  let simpleMode = resolveInitialSimpleMode(urlSimpleParam, storedSimpleVal);
+  syncSimpleModeButtons(simpleMode, btnSimple, btnSimplePlay);
+
+  function setSimpleMode(nextVal, persist = true) {
+    simpleMode = !!nextVal;
+    if (persist) {
+      try { localStorage.setItem(SIMPLE_MODE_KEY, simpleMode ? '1' : '0'); } catch (_) {}
+    }
+    if (simpleMode && !isPracticing && idleViewMode === 3) {
+      idleViewMode = 0;
+      viewMode = 0;
+      if (btnView) btnView.textContent = VIEW_NAMES[0];
+    }
+    syncSimpleModeButtons(simpleMode, btnSimple, btnSimplePlay);
+    wasmExports?.app_set_simple_mode?.(appHandle, simpleMode ? 1 : 0);
+    paperDirty = true;
+    tapeDirty = true;
+    if (isGlReady() && wasmExports && appHandle) {
+      flushDynamicTextures();
+    }
+  }
 
   // 指定範囲の苦手単語一覧を返す（ロード済み級から抽出。件数判定には getWeakWordIds を使用）
   function getWeakWords(scope) {
@@ -1448,14 +1577,18 @@
       paperHistory.length = 0;
       tapeLines = [firstItem];
       if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
-      // 白紙から1問目が印刷機で印字・繰り出される実機演出！
-      pendingTapeFeed += Math.max(0.75, promptFeedLines(firstItem) * 0.72);
-      playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, 0.08);
+      // 通常モード時のみ白紙から1問目を印刷機で印字・繰り出す実機演出を実行
+      if (!simpleMode) {
+        pendingTapeFeed += Math.max(0.75, promptFeedLines(firstItem) * 0.72);
+        playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, 0.08);
+      }
     } else {
       tapeLines.unshift(firstItem);
       if (tapeLines.length > 28) tapeLines.length = 28;
-      pendingTapeFeed += promptFeedLines(firstItem);
-      playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, 0.08);
+      if (!simpleMode) {
+        pendingTapeFeed += promptFeedLines(firstItem);
+        playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, 0.08);
+      }
     }
     updateTopChip();
     tapeDirty = true;
@@ -1605,7 +1738,7 @@
     const maxTextW = rightEdge - textX;
     const stampH = 38;
     // 180°回転後の物理向きに同期：下端(y=2048=印刷口直上)から上(y→0=奥側)へ最新→過去の順に正立描画
-    let curBottomY = h - 60;
+    let curBottomY = h - 32;
     const maxItems = Math.min(tapeLines.length, 22);
     for (let i = 0; i < maxItems; i++) {
       if (curBottomY < 88) break;
@@ -1646,7 +1779,7 @@
         tapeCtx.font = `700 ${fontSize}px ${SERIF_EN_FONT}`;
         for (let li = 0; li < corrLines.length; li++) {
           const ly = firstLineY + li * lineStep;
-          if (ly < 44 || ly > h - 36) continue;
+          if (ly < 44 || ly > h - 20) continue;
           tapeCtx.save();
           tapeCtx.translate(corrTextX, ly);
           tapeCtx.scale(corrScaleX, 1.0);
@@ -1660,9 +1793,9 @@
         }
         if (i === 0) {
           tapeCtx.fillStyle = 'rgba(148, 24, 18, 0.34)';
-          tapeCtx.fillRect(leftX, blockTop - 18.5, ruleW, 2.5);
+          tapeCtx.fillRect(leftX, blockTop - 16.0, ruleW, 2.5);
         }
-        curBottomY = blockTop - 50;
+        curBottomY = blockTop - 38;
         continue;
       }
 
@@ -1758,7 +1891,7 @@
       tapeCtx.font = `700 ${fontSize}px ${MINCHO_FONT}`;
       for (let li = 0; li < lines.length; li++) {
         const ly = firstLineY + li * lineStep;
-        if (ly < 44 || ly > h - 36) continue;
+        if (ly < 44 || ly > h - 20) continue;
         tapeCtx.save();
         tapeCtx.translate(textX, ly);
         tapeCtx.scale(textScaleX, 1.0);
@@ -1831,8 +1964,10 @@
     ctx.restore();
   }
 
-  function drawTypewriterLineLeft(ctx, text, y, sizePx, mark, strike) {
+  function drawTypewriterLineLeft(ctx, text, y, sizePx, mark, strike, customStep, customMarkX) {
     ctx.save();
+    const step = (typeof customStep === 'number' && customStep > 0) ? customStep : PAPER_CHAR_STEP;
+    const scaleX = Math.min(0.86, 0.86 * (step / PAPER_CHAR_STEP));
     ctx.font = `600 ${sizePx}px "Courier New", "Georgia", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1840,13 +1975,13 @@
     const count = Math.min(str.length, 22);
     for (let i = 0; i < count; i++) {
       const ch = str[i];
-      const x = PAPER_MARGIN_X + i * PAPER_CHAR_STEP;
+      const x = PAPER_MARGIN_X + i * step;
       const jitterY = (((i * 37 + str.charCodeAt(i) * 13) % 7) - 3) * 0.42;
       const jitterX = (((i * 17 + str.charCodeAt(i) * 7) % 5) - 2) * 0.18;
       const inkAlpha = 0.88 + (((i * 19 + str.charCodeAt(i)) % 4) * 0.03);
       ctx.save();
       ctx.translate(x + jitterX, y + jitterY);
-      ctx.scale(0.86, 1.14);
+      ctx.scale(scaleX, 1.14);
       ctx.fillStyle = `rgba(28, 22, 16, ${inkAlpha * 0.25})`;
       ctx.fillText(ch, 0.75, 0.75);
       ctx.fillStyle = `rgba(18, 15, 12, ${inkAlpha})`;
@@ -1856,8 +1991,8 @@
     }
     // 誤答時の赤インク横一本取り消し線（2色タイプライターリボンの赤側イメージ！）
     if (strike && count > 0) {
-      const x0 = PAPER_MARGIN_X - PAPER_CHAR_STEP * 0.42;
-      const x1 = PAPER_MARGIN_X + (count - 1) * PAPER_CHAR_STEP + PAPER_CHAR_STEP * 0.44;
+      const x0 = PAPER_MARGIN_X - step * 0.42;
+      const x1 = PAPER_MARGIN_X + (count - 1) * step + step * 0.44;
       ctx.save();
       ctx.strokeStyle = 'rgba(164, 24, 18, 0.90)';
       ctx.lineWidth = 4.0;
@@ -1872,11 +2007,109 @@
       ctx.restore();
     }
     if (mark === 'ok' || mark === 'ng') {
-      const mx = Math.min(910, PAPER_MARGIN_X + Math.max(count, 1) * PAPER_CHAR_STEP + 26);
+      const mx = (typeof customMarkX === 'number' && customMarkX > 0)
+        ? customMarkX
+        : Math.min(910, PAPER_MARGIN_X + Math.max(count, 1) * step + 26);
       ctx.font = '700 34px "Georgia", serif';
       ctx.fillStyle = mark === 'ok' ? 'rgba(42, 102, 54, 0.84)' : 'rgba(164, 24, 18, 0.90)';
       ctx.fillText(mark === 'ok' ? '✓' : '×', mx, y);
     }
+    ctx.restore();
+  }
+
+  // 簡易モード用：用紙右余白に品詞バッジ＋複数語スタンプ＋日本語お題をテスト用紙風プリプリント
+  function drawSimplePromptColumn(ctx, jaText, rawPos, wordCount, startX, rightEdge, y, alpha) {
+    const availTotal = rightEdge - startX;
+    if (availTotal < 56) return;
+    const MINCHO_FONT = '"Shippori Mincho", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "UD Digi Kyokasho N-R", "BIZ UDPMincho", "Noto Serif JP", "MS PMincho", Georgia, serif';
+    const GOTHIC_FONT = '"BIZ UDGothic", "Yu Gothic", "Hiragino Sans", sans-serif';
+    const posKey = (rawPos && POS_BADGE[rawPos]) ? rawPos : 'other';
+    const badge = POS_BADGE[posKey];
+    const isMulti = (wordCount || 1) >= 2;
+    const compact = availTotal < 180;
+    const badgeSize = compact ? 28 : 38;
+    let curX = startX;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // 1. 品詞バッジ（スペースが極端に狭い超長語入力中のみ省略して日本語本体を優先）
+    if (availTotal >= 120) {
+      const bx = curX;
+      const by = y - badgeSize * 0.5;
+      ctx.fillStyle = badge.bg;
+      ctx.fillRect(bx, by, badgeSize, badgeSize);
+      ctx.strokeStyle = 'rgba(248, 240, 224, 0.78)';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(bx + 2, by + 2, badgeSize - 4, badgeSize - 4);
+      ctx.fillStyle = badge.fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${compact ? 18 : 24}px ${GOTHIC_FONT}`;
+      ctx.fillText(badge.ch, bx + badgeSize * 0.5, y + 0.5);
+      curX += badgeSize + (compact ? 6 : 9);
+    }
+
+    // 2. 複数語（2語以上）スタンプ（1行高に収めて上下行と非干渉）
+    if (isMulti && (rightEdge - curX) >= 168) {
+      const sw = 68;
+      const sh = 32;
+      const sx = curX;
+      const sy = y - sh * 0.5;
+      ctx.fillStyle = 'rgba(154, 34, 22, 0.11)';
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = 'rgba(148, 28, 18, 0.92)';
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(sx + 0.9, sy + 0.9, sw - 1.8, sh - 1.8);
+      ctx.fillStyle = '#861b12';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 19px ${GOTHIC_FONT}`;
+      ctx.fillText(`${wordCount}語`, sx + 5.5, y + 0.5, sw - 24);
+      drawSpaceSymbol(ctx, sx + sw - 12.0, y + 1.0, 5.5, 9.0, '#861b12', 2.2);
+      curX += sw + 8;
+    }
+
+    // 3. 日本語お題（明朝体・濃墨・活版重ね打ち＋maxWidth自動収容）
+    const textMaxW = rightEdge - curX;
+    if (textMaxW >= 40) {
+      const s = String(jaText || '');
+      let fontSize = 40;
+      if (compact) fontSize = 30;
+      else if (s.length >= 11) fontSize = 32;
+      else if (s.length >= 8) fontSize = 36;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${fontSize}px ${MINCHO_FONT}`;
+      ctx.fillStyle = 'rgba(28, 22, 16, 0.24)';
+      ctx.fillText(s, curX + 0.85, y + 0.85, textMaxW);
+      ctx.fillStyle = 'rgba(14, 10, 8, 0.98)';
+      ctx.fillText(s, curX, y, textMaxW);
+      ctx.fillStyle = 'rgba(14, 10, 8, 0.46)';
+      ctx.fillText(s, curX + 0.45, y, textMaxW);
+    }
+    ctx.restore();
+  }
+
+  // 簡易モード用：誤答確定行の右余白に深紅の赤ペン正解スペル（→ APPLE 等）を添削印字
+  function drawSimpleCorrectionColumn(ctx, correctEn, startX, rightEdge, y, alpha) {
+    const availW = rightEdge - startX;
+    if (availW < 80) return;
+    const clean = String(correctEn || '').trim().replace(/\s+/g, ' ').toUpperCase();
+    if (!clean) return;
+    const label = '→ ' + clean;
+    const fontSize = clean.length >= 14 ? 36 : (clean.length >= 10 ? 40 : 44);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${fontSize}px Georgia, "Times New Roman", serif`;
+    ctx.fillStyle = 'rgba(128, 22, 16, 0.25)';
+    ctx.fillText(label, startX + 0.9, y + 0.9, availW);
+    ctx.fillStyle = 'rgba(162, 20, 14, 0.98)';
+    ctx.fillText(label, startX, y, availW);
+    ctx.fillStyle = 'rgba(162, 20, 14, 0.48)';
+    ctx.fillText(label, startX + 0.5, y, availW);
     ctx.restore();
   }
 
@@ -1923,6 +2156,7 @@
     paperCtx.drawImage(paperBaseCanvas, 0, 0);
 
     const k = paperHistory.length;
+    const isSimplePaper = simpleMode && isPracticing;
     // 見出し "THE BEGINNING" も空ENTER含む全改行数 k と 1:1 同期して必ず紙と一緒に上へ流れていく！
     const titleY = 1525 - k * PAPER_LINE_STEP;
     if (titleY > -60) {
@@ -1935,11 +2169,29 @@
       const entry = paperHistory[i];
       if (!entry || !entry.text) continue;
       const mark = entry.ok === true ? 'ok' : (entry.ok === false ? 'ng' : null);
-      drawTypewriterLineLeft(paperCtx, entry.text, ly, 46, mark, !!entry.strike);
+      if (isSimplePaper && entry.ok === false) {
+        const lay = computeSimplePaperRowLayout({ kind: 'wrong', charCount: entry.text.length });
+        drawTypewriterLineLeft(paperCtx, entry.text, ly, 46, 'ng', !!entry.strike, lay.charStep, lay.markX);
+        const corrEn = entry.correctEn || entry.en || '';
+        if (corrEn && lay.canDrawRight) {
+          const isImmediateRetry = (i === k - 1 && quiz.retryMode);
+          drawSimpleCorrectionColumn(paperCtx, corrEn, lay.rightStartX, lay.rightEdge, ly, isImmediateRetry ? 0.98 : 0.72);
+        }
+      } else if (isSimplePaper && entry.ok === true) {
+        const lay = computeSimplePaperRowLayout({ kind: 'correct', charCount: entry.text.length });
+        drawTypewriterLineLeft(paperCtx, entry.text, ly, 46, 'ok', false, lay.charStep, lay.markX);
+        if (entry.ja && lay.canDrawRight) {
+          drawSimplePromptColumn(paperCtx, entry.ja, entry.pos, entry.wordCount || 1, lay.rightStartX, lay.rightEdge, ly, 0.56);
+        }
+      } else {
+        drawTypewriterLineLeft(paperCtx, entry.text, ly, 46, mark, !!entry.strike);
+      }
     }
     // ヒントガイド（練習中かつヒント開示時のみ、実機打点ラインに薄い鉛筆書き風ガイドを表示）
-    if (isPracticing && quiz.hintEnabled && quiz.mode !== 'test' && quiz.hintRevealed > 0 && !quiz.finished) {
-      const targetEn = currentWord().en.toUpperCase();
+    const activeTarget = isPracticing && !quiz.finished ? currentWord() : null;
+    const showHintGuide = !!(activeTarget && quiz.hintEnabled && quiz.mode !== 'test' && quiz.hintRevealed > 0);
+    if (showHintGuide) {
+      const targetEn = activeTarget.en.toUpperCase();
       paperCtx.save();
       paperCtx.font = '600 46px "Courier New", "Georgia", monospace';
       paperCtx.textAlign = 'center';
@@ -1960,6 +2212,24 @@
     // 現在入力中の行（実機打点ライン：プラテン前面上端・ペーパーベイル中央切欠き直上！）
     if (typedBuffer.length > 0) {
       drawTypewriterLineLeft(paperCtx, typedBuffer.slice(0, 22), PAPER_ACTIVE_Y, 48, null);
+    }
+    // 簡易モード ON かつ練習中は、現在入力中の行の右余白に「品詞バッジ＋（複数語スタンプ）＋日本語お題」をプリプリント！
+    if (isSimplePaper && activeTarget) {
+      const hintChars = showHintGuide ? Math.min(activeTarget.en.length, 22) : 0;
+      const activeChars = Math.max(typedBuffer.length, hintChars);
+      const lay = computeSimplePaperRowLayout({ kind: 'active', charCount: activeChars });
+      if (lay.canDrawRight) {
+        drawSimplePromptColumn(
+          paperCtx,
+          activeTarget.ja,
+          activeTarget.subpos || activeTarget.pos || 'other',
+          countEnglishWords(activeTarget.en),
+          lay.rightStartX,
+          lay.rightEdge,
+          PAPER_ACTIVE_Y,
+          0.98
+        );
+      }
     }
 
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -3634,7 +3904,7 @@
     const item = makePromptTapeItem(nw);
     tapeLines.unshift(item);
     if (tapeLines.length > 28) tapeLines.length = 28;
-    if (!isSkip) {
+    if (!isSkip && !simpleMode) {
       pendingTapeFeed += promptFeedLines(item);
       playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, 0.05);
     }
@@ -3710,8 +3980,20 @@
         pushWordRecordAsync(target.id, true, usedHint, elapsedMs);
       }
 
-      // タイプライター用紙へ正解行を印字
-      paperHistory.push({ text: answer, ok: true, strike: false, isBlank: false, isRetry: quiz.retryMode, en: target.en, ja: target.ja, hinted: usedHint });
+      // タイプライター用紙へ正解行を印字（簡易モード用の品詞・語数メタデータも保持）
+      paperHistory.push({
+        text: answer,
+        ok: true,
+        strike: false,
+        isBlank: false,
+        isRetry: quiz.retryMode,
+        en: target.en,
+        correctEn: target.en,
+        ja: target.ja,
+        pos: target.subpos || target.pos || 'other',
+        wordCount: countEnglishWords(target.en),
+        hinted: usedHint,
+      });
       playSfx(SND_BELL, 0.80, -0.06, 1.0, bellDelaySec);
 
       // 正解スペルを打ち終えたので次の問題へ進む！
@@ -3725,8 +4007,10 @@
       if (hasNext) {
         const nextItem = makePromptTapeItem(currentWord());
         tapeLines.unshift(nextItem);
-        pendingTapeFeed += promptFeedLines(nextItem);
-        playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, feedDelaySec);
+        if (!simpleMode) {
+          pendingTapeFeed += promptFeedLines(nextItem);
+          playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, feedDelaySec);
+        }
       }
       if (tapeLines.length > 28) tapeLines.length = 28;
       updateTopChip();
@@ -3734,9 +4018,20 @@
       tapeDirty = true;
       if (!hasNext) finishSession();
     } else {
-      // スペル誤答：タイプライター用紙へ「赤インク横一本取り消し線＋赤×」を引き、
-      // 右側印刷機は新しい日本語を出さず深紅の「→ 正解スペル」のみ印字してリトライ待機！
-      paperHistory.push({ text: answer, ok: false, strike: true, isBlank: false, en: target.en, ja: target.ja, hinted: usedHint });
+      // スペル誤答：タイプライター用紙へ「赤インク横一本取り消し線＋赤×」（簡易モードでは右余白に赤字正解スペル添削）を引き、
+      // 通常モードの右側印刷機は深紅の「→ 正解スペル」を印字してリトライ待機！
+      paperHistory.push({
+        text: answer,
+        ok: false,
+        strike: true,
+        isBlank: false,
+        en: target.en,
+        correctEn: target.en,
+        ja: target.ja,
+        pos: target.subpos || target.pos || 'other',
+        wordCount: countEnglishWords(target.en),
+        hinted: usedHint,
+      });
       playSfx(SND_BEEP_ERR, 0.76, 0.16, 1.0, bellDelaySec);
 
       if (!quiz.retryMode) {
@@ -3754,8 +4049,10 @@
         const corrItem = makeCorrectionTapeItem(target.en);
         tapeLines.unshift(corrItem);
         if (tapeLines.length > 28) tapeLines.length = 28;
-        pendingTapeFeed += correctionFeedLines(corrItem);
-        playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, feedDelaySec);
+        if (!simpleMode) {
+          pendingTapeFeed += correctionFeedLines(corrItem);
+          playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, feedDelaySec);
+        }
       }
       quiz.retryMode = true;
       updateTopChip();
@@ -4444,10 +4741,18 @@
 
   btnView.addEventListener('click', () => {
     markUserInput();
-    idleViewMode = (idleViewMode + 1) % 5;
+    idleViewMode = nextIdleViewMode(idleViewMode, simpleMode);
     viewMode = idleViewMode;
     btnView.textContent = VIEW_NAMES[viewMode];
     wasmExports?.app_set_view?.(appHandle, viewMode);
+  });
+  btnSimple?.addEventListener('click', () => {
+    markUserInput();
+    setSimpleMode(!simpleMode, true);
+  });
+  btnSimplePlay?.addEventListener('click', () => {
+    markUserInput();
+    setSimpleMode(!simpleMode, true);
   });
   btnMute.addEventListener('click', () => {
     interacted = true;
@@ -4507,6 +4812,7 @@
       contextLost = false;
       wasmExports.app_reset_render?.(appHandle);
       wasmExports.app_set_quality?.(appHandle, isMobile ? 1 : 0);
+      wasmExports.app_set_simple_mode?.(appHandle, simpleMode ? 1 : 0);
       wasmExports.app_bake(appHandle, 0);
       wasmExports.app_bake(appHandle, 1);
       wasmExports.app_bake(appHandle, 2);
@@ -4650,9 +4956,12 @@
       handle = (oldPages * 65536 + 64) >>> 0;
     }
     appHandle = wasmExports.app_init(handle, 192601, 0) >>> 0;
-    // モバイル品質プロファイルを app_bake 前に適用（シャドウ解像度・シェーダータップ数）
+    // モバイル品質プロファイル＆簡易モード（既定 ON）を app_bake 前に適用
     if (typeof wasmExports.app_set_quality === 'function') {
       wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
+    }
+    if (typeof wasmExports.app_set_simple_mode === 'function') {
+      wasmExports.app_set_simple_mode(appHandle, simpleMode ? 1 : 0);
     }
     wasmExports.app_bake(appHandle, 0);
     wasmExports.app_bake(appHandle, 1);
@@ -4714,7 +5023,9 @@
       const demoPrompt = makePromptTapeItem(demoWord);
       tapeLines = [demoPrompt];
       if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
-      pendingTapeFeed += Math.max(0.75, promptFeedLines(demoPrompt) * 0.72);
+      if (!simpleMode) {
+        pendingTapeFeed += Math.max(0.75, promptFeedLines(demoPrompt) * 0.72);
+      }
       updateTopChip();
       tapeDirty = true;
       paperDirty = true;
@@ -4743,6 +5054,7 @@
     const urlSheet = params.get('sheet');
     if (urlSheet === 'course') openCourseSheet();
     else if (urlSheet === 'karte') openKarteSheet('summary');
+    wasmExports.app_set_simple_mode?.(appHandle, simpleMode ? 1 : 0);
     syncSize();
     stepFrame(0.016);
     startWorkerAudio(wasmBytes);
@@ -4779,6 +5091,13 @@
         stepFrame(0.016);
       },
       isPracticing: () => isPracticing,
+      isSimpleMode: () => simpleMode,
+      setSimpleMode(v, persist = false) {
+        setSimpleMode(!!v, !!persist);
+        flushPendingWasmOps();
+        for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
+        stepFrame(0.016);
+      },
       playSfx(id, gain, pan, pitch) { ensureAudio(); playSfx(id, gain ?? 0.9, pan ?? 0, pitch ?? 1.0, 0); },
       getRawPcm(id) {
         const a = audioState.rawPcm[id >>> 0];
@@ -4859,7 +5178,9 @@
         const firstItem = makePromptTapeItem(list[0]);
         tapeLines = [firstItem];
         if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
-        pendingTapeFeed += Math.max(0.75, promptFeedLines(firstItem) * 0.72);
+        if (!simpleMode) {
+          pendingTapeFeed += Math.max(0.75, promptFeedLines(firstItem) * 0.72);
+        }
         updateTopChip();
         tapeDirty = true;
         paperDirty = true;
@@ -4895,9 +5216,11 @@
           audioState: audioState.ac ? audioState.ac.state : 'idle',
           audioTime: audioState.ac ? audioState.ac.currentTime : 0,
           audioPeak: audioState.peak,
+          simpleMode,
         };
       },
     };
+    window.__app19Debug = window.__appTest;
     window.addEventListener('resize', syncSize);
     if (!document.hidden) {
       rafId = requestAnimationFrame(loop);

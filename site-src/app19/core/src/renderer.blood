@@ -50,8 +50,9 @@ pub struct RenderState {
     // 現在の逆VP行列（レイキャスト用）
     pub inv_vp: app19.math.Mat4
     pub baked_mask: u32
-    // モバイル省電力品質プロファイル＆シャドウ間引き制御
+    // モバイル省電力品質プロファイル＆シャドウ間引き制御＆簡易モード（印刷機非表示・センターズーム）
     pub mobile_mode: bool
+    pub simple_mode: bool
     pub shadow_frame: u32
     pub shadow_dirty: bool
     pub last_light_vp: app19.math.Mat4
@@ -101,6 +102,7 @@ pub fn render_new() -> RenderState {
         inv_vp: app19.math.mat4_id(),
         baked_mask: 0,
         mobile_mode: false,
+        simple_mode: false,
         shadow_frame: 0,
         shadow_dirty: true,
         last_light_vp: app19.math.mat4_id(),
@@ -184,7 +186,7 @@ pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) nee
     r.fbo_bloom_d = app19.host.Gl.target(bw2, bh2, 3)
 }
 
-priv fn view_pose(mode: u32, aspect: f32, dist_scale: f32, mob_shift_x: f32, cam_px: f32, cam_py: f32) -> (app19.math.Vec3, app19.math.Vec3) {
+priv fn view_pose(mode: u32, aspect: f32, dist_scale: f32, mob_shift_x: f32, cam_px: f32, cam_py: f32, simple_mode: bool) -> (app19.math.Vec3, app19.math.Vec3) {
     if mode == 0 {
         // 視点0: 待機時の書斎俯瞰（コンパクトボディ＆密着印刷機の黄金バランス）
         (app19.math.v3(mob_shift_x + cam_px * 0.28, 28.4 * dist_scale, 10.6 * dist_scale + cam_py * 0.22),
@@ -199,14 +201,26 @@ priv fn view_pose(mode: u32, aspect: f32, dist_scale: f32, mob_shift_x: f32, cam
          app19.math.v3(0.2, 1.85, 0.65))
     } else if mode == 3 {
         // 視点3: 180°回転した右側機械式ロール紙印刷機＆緩傾斜デッキ＆木製クランク寄り
-        (app19.math.v3(7.2 + cam_px * 0.3, 11.8 * dist_scale, 6.4 * dist_scale + cam_py * 0.25),
-         app19.math.v3(7.15, 1.35, -0.35))
+        (app19.math.v3(7.2 + cam_px * 0.3, 11.8 * dist_scale, 5.55 * dist_scale + cam_py * 0.25),
+         app19.math.v3(7.15, 1.35, -1.20))
     } else if mode == 4 {
         // 視点4: 左側バンカーズランプ・マグカップ・眼鏡・原稿・万年筆寄り
         (app19.math.v3(-8.8 + cam_px * 0.3, 17.8 * dist_scale, 5.4 * dist_scale + cam_py * 0.25),
          app19.math.v3(-9.4, 1.35, -3.10))
+    } else if simple_mode {
+        // 視点5 (VIEW_PLAY_ZOOM・簡易モード): タイプライター完全センター・ズームインカメラ
+        // 印刷機非表示のぶん横幅を詰めて拡大し、全29キーと用紙2カラム（英単語＋右余白日本語お題＋直前赤字添削行）を .play-bar 非干渉で大きく鮮明に収める
+        let safe_asp: f32 = std.f32.max(0.42, aspect)
+        let d_vert: f32 = 15.0
+        let d_horiz: f32 = 21.8 / safe_asp
+        let d: f32 = std.f32.max(d_vert, d_horiz)
+        let tx: f32 = 0.0
+        let ty: f32 = 2.05
+        let tz: f32 = -0.88
+        (app19.math.v3(tx + cam_px * 0.10, ty + d * 0.975, tz + d * 0.222 + cam_py * 0.08),
+         app19.math.v3(tx, ty, tz))
     } else {
-        // 視点5 (VIEW_PLAY_ZOOM): 単語練習専用・限界ズームインカメラ（急め俯角約77°）
+        // 視点5 (VIEW_PLAY_ZOOM・通常モード): 単語練習専用・限界ズームインカメラ（急め俯角約77°）
         // スマホ横向き(844x390 / 800x360)で「現在行の紙＋大判3段29キー(直径41〜45px)＋密着印刷機テープ」を最大サイズで収める！
         let safe_asp: f32 = std.f32.max(0.42, aspect)
         let d_vert: f32 = 13.9
@@ -225,10 +239,10 @@ priv fn compute_camera(r: RenderState, m: app19.physics.MechState) -> (app19.mat
     let aspect: f32 = r.out_w.to_f32() / std.f32.max(1.0, r.out_h.to_f32())
     // 縦長モバイルでも「左リターンレバー先端〜大判3段キー〜密着右側印刷機＆クランク先端」まで綺麗に収まるフレーミング
     let dist_scale: f32 = if aspect < 1.55 { std.f32.min(2.45, 1.48 / std.f32.max(0.42, aspect)) } else { 1.0 }
-    let mob_shift_x: f32 = if aspect < 1.05 { 1.45 } else { 0.0 }
+    let mob_shift_x: f32 = if aspect < 1.05 && !r.simple_mode { 1.45 } else { 0.0 }
 
-    let (eye_a, tgt_a) = view_pose(m.prev_view, aspect, dist_scale, mob_shift_x, m.cam_px, m.cam_py)
-    let (eye_b, tgt_b) = view_pose(m.view_mode, aspect, dist_scale, mob_shift_x, m.cam_px, m.cam_py)
+    let (eye_a, tgt_a) = view_pose(m.prev_view, aspect, dist_scale, mob_shift_x, m.cam_px, m.cam_py, r.simple_mode)
+    let (eye_b, tgt_b) = view_pose(m.view_mode, aspect, dist_scale, mob_shift_x, m.cam_px, m.cam_py, r.simple_mode)
     let u: f32 = std.f32.clamp(m.view_t, 0.0, 1.0)
     let s: f32 = u * u * (3.0 - 2.0 * u)
     let eye = app19.math.v3_lerp(eye_a, eye_b, s)
@@ -343,34 +357,36 @@ priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32,
         4.0 / 8.0, 3.0 / 4.0, e_dip, is_shadow,
     )
 
-    // 5. 右側機械式ロール紙印刷機（180°回転：手前ロール＋奥上方向ロール紙排出＋右側外向きクランク）
-    let pm = app19.scene.printer_base_mat()
-    draw_obj(prog, r.m_pr_body, pm, is_shadow)
-    let m_roll = app19.math.mat4_mul(
-        pm,
-        app19.math.mat4_mul(app19.math.mat4_translate(0.0, 2.36, 1.36), app19.math.mat4_rot_x(-m.tape_feed * 2.4)),
-    )
-    draw_obj(prog, r.m_pr_roll, m_roll, is_shadow)
-    let hv_crk: f32 = if m.hover_key == app19.physics.KEY_CRANK.to_i32() { 1.0 } else { 0.0 }
-    let m_crank = app19.math.mat4_mul(
-        pm,
-        app19.math.mat4_mul(app19.math.mat4_translate(1.74, 1.28, 0.95), app19.math.mat4_rot_x(-m.crank_ang)),
-    )
-    draw_obj_uv(prog, r.m_pr_crank, m_crank, 0.0, 0.0, hv_crk, is_shadow)
-    // 右側印刷機のロール紙テープ（uInstMode = 4.0 で上方向 -Z へ物理伸長＆印刷口から上へ滑らかにせり出し！）
-    if r.m_pr_tape != 0 {
-        let mode4: [f32; 1] = [4.0]
-        let tg_a: [f32; 1] = [m.tape_grow]
-        app19.host.Gl.floats(prog, "uInstMode", mode4)
-        app19.host.Gl.floats(prog, "uTapeGrow", tg_a)
-        app19.host.Gl.floats(prog, "uModel", pm.m)
-        if !is_shadow {
-            let uvo_t: [f32; 2] = [0.0, -m.tape_scroll * 0.055]
-            let hv0: [f32; 1] = [0.0]
-            app19.host.Gl.floats(prog, "uUvOffset", uvo_t)
-            app19.host.Gl.floats(prog, "uHoverBoost", hv0)
+    // 5. 右側機械式ロール紙印刷機（簡易モード時はシャドウ・本体とも完全非表示）
+    if !r.simple_mode {
+        let pm = app19.scene.printer_base_mat()
+        draw_obj(prog, r.m_pr_body, pm, is_shadow)
+        let m_roll = app19.math.mat4_mul(
+            pm,
+            app19.math.mat4_mul(app19.math.mat4_translate(0.0, 2.36, 1.36), app19.math.mat4_rot_x(-m.tape_feed * 2.4)),
+        )
+        draw_obj(prog, r.m_pr_roll, m_roll, is_shadow)
+        let hv_crk: f32 = if m.hover_key == app19.physics.KEY_CRANK.to_i32() { 1.0 } else { 0.0 }
+        let m_crank = app19.math.mat4_mul(
+            pm,
+            app19.math.mat4_mul(app19.math.mat4_translate(1.74, 1.28, 0.95), app19.math.mat4_rot_x(-m.crank_ang)),
+        )
+        draw_obj_uv(prog, r.m_pr_crank, m_crank, 0.0, 0.0, hv_crk, is_shadow)
+        // 右側印刷機のロール紙テープ（uInstMode = 4.0 で上方向 -Z へ物理伸長＆印刷口から上へ滑らかにせり出し！）
+        if r.m_pr_tape != 0 {
+            let mode4: [f32; 1] = [4.0]
+            let tg_a: [f32; 1] = [m.tape_grow]
+            app19.host.Gl.floats(prog, "uInstMode", mode4)
+            app19.host.Gl.floats(prog, "uTapeGrow", tg_a)
+            app19.host.Gl.floats(prog, "uModel", pm.m)
+            if !is_shadow {
+                let uvo_t: [f32; 2] = [0.0, -m.tape_scroll * 0.055]
+                let hv0: [f32; 1] = [0.0]
+                app19.host.Gl.floats(prog, "uUvOffset", uvo_t)
+                app19.host.Gl.floats(prog, "uHoverBoost", hv0)
+            }
+            app19.host.Gl.draw(r.m_pr_tape, 1)
         }
-        app19.host.Gl.draw(r.m_pr_tape, 1)
     }
 }
 
@@ -380,11 +396,11 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19
     let (eye, vp) = compute_camera(r, m)
     r.inv_vp = app19.math.mat4_inv(vp)
 
-    // 主光シャドウ用行列（左奥上からの柔らかい朝の書斎窓光 L1=(-0.56,0.72,-0.40) に厳密同期・タイト範囲で実効解像度 +30% 向上！）
-    let l_eye = app19.math.v3(-21.3, 28.4, -15.2)
+    // 主光シャドウ用行列（右横上〜やや右奥上からの朝の書斎窓光 L1=(0.72,0.68,-0.14) に厳密同期）
+    let l_eye = app19.math.v3(27.8, 26.8, -5.7)
     let l_tgt = app19.math.v3(0.4, 1.0, -0.4)
     let l_view = app19.math.mat4_look_at(l_eye, l_tgt, app19.math.v3(0.0, 1.0, 0.0))
-    let l_proj = app19.math.mat4_ortho(-16.4, 16.4, -12.8, 12.8, 5.0, 74.0)
+    let l_proj = app19.math.mat4_ortho(-16.4, 16.4, -14.2, 14.2, 5.0, 74.0)
     let light_vp = app19.math.mat4_mul(l_proj, l_view)
 
     // --- Pass 1: Shadow Map (PC: 2048px毎フレーム / モバイル: 1024px・2フレームに1回、初回・視点切替は即更新) ---
@@ -413,6 +429,8 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19
     app19.host.Gl.floats(r.prog_pbr, "uTime", tm_a)
     let mob_a: [f32; 1] = [if r.mobile_mode { 1.0 } else { 0.0 }]
     app19.host.Gl.floats(r.prog_pbr, "uMobile", mob_a)
+    let smp_a: [f32; 1] = [if r.simple_mode { 1.0 } else { 0.0 }]
+    app19.host.Gl.floats(r.prog_pbr, "uSimpleMode", smp_a)
 
     app19.host.Gl.bind(0, r.tex_paper)
     app19.host.Gl.bind(1, r.tex_key)

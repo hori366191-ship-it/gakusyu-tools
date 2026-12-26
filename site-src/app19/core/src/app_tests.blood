@@ -591,3 +591,75 @@ test "landscape mobile play zoom frames all 29 large keys and active paper line"
         assert hit_ndc.y >= -0.98 && hit_ndc.y <= 0.98
     }
 }
+
+// Tier 1 テスト 20: 簡易モード ON（印刷機非表示・KEY_CRANK 除外・視点3→0復帰・reset_render保持・844x390＆1280x900 センターズーム収容）
+test "simple mode hides printer crank resets view 3 preserves across reset and frames paper columns" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261229, false)
+        assert !st.render.simple_mode
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+
+        // 視点3（印刷機寄り）から簡易モード ON へ切り替えると視点0（俯瞰）へ自動復帰する
+        app19.app.app_set_view(mut st, 3)
+        for _ in 0u32..35 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+        assert st.mech.view_mode == 3
+        app19.app.app_set_simple_mode(mut st, true)
+        assert st.render.simple_mode
+        assert st.mech.prev_view == 3
+        assert st.mech.view_mode == 0
+        assert st.mech.view_t == 0.0
+        for _ in 0u32..40 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+        assert st.mech.view_t >= 0.999
+
+        // 簡易モード ON では KEY_CRANK のワールド位置をクリックしても命中しない
+        let vp0 = app19.math.mat4_inv(st.render.inv_vp)
+        let (cx, cy, cz, _) = app19.physics.key_layout(app19.physics.KEY_CRANK)
+        let cndc = app19.math.mat4_transform_pt(vp0, app19.math.v3(cx, cy, cz))
+        let hit_ex: i32 = app19.physics.pick_key_ex(st.render.inv_vp, cndc.x, cndc.y, 0.02, true)
+        assert hit_ex != app19.physics.KEY_CRANK.to_i32()
+        app19.app.app_pointer_core(mut st, 1, cndc.x, cndc.y, 0.02)
+        assert app19.app.app_take_pending_ui_key(mut st) != app19.physics.KEY_CRANK.to_i32()
+
+        // app_reset_render 後も simple_mode == true が維持される
+        app19.app.app_reset_render(mut st)
+        assert st.render.simple_mode
+        assert st.render.shadow_dirty
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+
+        // 844x390 練習ズーム（視点5）で全29キー・現在行左端打点・右余白お題位置 (u=0.85, X≈4.38) が NDC [-0.98, 0.98] に収まる
+        app19.app.app_resize(mut st, 844, 390, 844, 390)
+        app19.app.app_set_view(mut st, 5)
+        for _ in 0u32..45 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+        let vp_mob = app19.math.mat4_inv(st.render.inv_vp)
+        for k in 0u32..29 {
+            let (kx, ky, kz, _) = app19.physics.key_layout(k)
+            let ndc = app19.math.mat4_transform_pt(vp_mob, app19.math.v3(kx, ky, kz))
+            assert ndc.x >= -0.98 && ndc.x <= 0.98
+            assert ndc.y >= -0.98 && ndc.y <= 0.98
+        }
+        let hit_m = app19.math.mat4_transform_pt(vp_mob, app19.math.v3(0.0, 4.18, -2.76))
+        let prm_m = app19.math.mat4_transform_pt(vp_mob, app19.math.v3(4.38, 4.18, -2.76))
+        assert hit_m.x >= -0.98 && hit_m.x <= 0.98 && hit_m.y >= -0.98 && hit_m.y <= 0.98
+        assert prm_m.x >= -0.98 && prm_m.x <= 0.98 && prm_m.y >= -0.98 && prm_m.y <= 0.98
+
+        // 1280x900 練習ズーム（視点5）でも全29キー・現在行左端打点・右余白お題位置が NDC [-0.98, 0.98] に収まる
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        let vp_pc = app19.math.mat4_inv(st.render.inv_vp)
+        for k in 0u32..29 {
+            let (kx, ky, kz, _) = app19.physics.key_layout(k)
+            let ndc = app19.math.mat4_transform_pt(vp_pc, app19.math.v3(kx, ky, kz))
+            assert ndc.x >= -0.98 && ndc.x <= 0.98
+            assert ndc.y >= -0.98 && ndc.y <= 0.98
+        }
+        let hit_p = app19.math.mat4_transform_pt(vp_pc, app19.math.v3(0.0, 4.18, -2.76))
+        let prm_p = app19.math.mat4_transform_pt(vp_pc, app19.math.v3(4.38, 4.18, -2.76))
+        assert hit_p.x >= -0.98 && hit_p.x <= 0.98 && hit_p.y >= -0.98 && hit_p.y <= 0.98
+        assert prm_p.x >= -0.98 && prm_p.x <= 0.98 && prm_p.y >= -0.98 && prm_p.y <= 0.98
+    }
+}

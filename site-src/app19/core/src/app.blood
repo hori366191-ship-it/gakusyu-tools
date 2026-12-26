@@ -30,15 +30,30 @@ pub fn app_set_quality(mut s: AppState, mobile: bool) {
     s.rest_frames = 0
 }
 
+// 簡易モード切替（true=印刷機非表示・タイプライター完全センターズーム / false=通常モード）
+pub fn app_set_simple_mode(mut s: AppState, simple: bool) {
+    s.render.simple_mode = simple
+    if simple && s.mech.view_mode == 3 {
+        s.mech.prev_view = 3
+        s.mech.view_mode = 0
+        s.mech.view_t = 0.0
+    }
+    s.mech.active_timer = std.f32.max(s.mech.active_timer, 1.0)
+    s.render.shadow_dirty = true
+    s.rest_frames = 0
+}
+
 pub fn app_bake(mut s: AppState, step: u32) needs { app19.host.Gl } {
     app19.renderer.render_bake(mut s.render, step)
 }
 
-// WebGL2 コンテキスト復帰用：物理状態と品質モードを保持したまま描画ハンドルだけ初期化する
+// WebGL2 コンテキスト復帰用：物理状態と品質・簡易モードを保持したまま描画ハンドルだけ初期化する
 pub fn app_reset_render(mut s: AppState) {
     let mob: bool = s.render.mobile_mode
+    let smp: bool = s.render.simple_mode
     s.render = app19.renderer.render_new()
     s.render.mobile_mode = mob
+    s.render.simple_mode = smp
     s.render.shadow_dirty = true
     s.rest_frames = 0
 }
@@ -165,7 +180,7 @@ pub fn app_pointer_core(mut s: AppState, kind: u32, nx: f32, ny: f32, rad: f32) 
     s.mech.ptr_x = std.f32.clamp(app19.math.finite_or(nx, 0.0), -1.0, 1.0)
     s.mech.ptr_y = std.f32.clamp(app19.math.finite_or(ny, 0.0), -1.0, 1.0)
     let prev_hv: i32 = s.mech.hover_key
-    let hit: i32 = app19.physics.pick_key(s.render.inv_vp, nx, ny, rad)
+    let hit: i32 = app19.physics.pick_key_ex(s.render.inv_vp, nx, ny, rad, s.render.simple_mode)
     s.mech.hover_key = hit
     if prev_hv != hit {
         s.mech.active_timer = std.f32.max(s.mech.active_timer, 0.35)

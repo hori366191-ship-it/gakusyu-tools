@@ -119,6 +119,11 @@ function createUiHarness(opts = {}) {
       syncFullscreenButtons,
       scheduleSyncSize,
       toggleFullscreen,
+      SIMPLE_MODE_KEY,
+      resolveInitialSimpleMode,
+      nextIdleViewMode,
+      syncSimpleModeButtons,
+      computeSimplePaperRowLayout,
     };
   `;
   const ctx = vm.createContext(sandbox);
@@ -169,6 +174,9 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
     assert.match(html, /height:\s*100dvh/);
     assert.match(html, /id="btn-fullscreen-play"/);
     assert.match(html, /id="btn-fullscreen"/);
+    assert.match(html, /id="btn-simple-play"/);
+    assert.match(html, /id="btn-simple"/);
+    assert.match(html, /app_set_simple_mode/);
     assert.match(html, /fullscreenchange/);
     assert.match(html, /webkitfullscreenchange/);
     assert.match(html, /orientationchange/);
@@ -272,14 +280,14 @@ test('誤答赤字スペル: 短語・中語・長語・ハイフン語・複数
   assert.deepEqual(JSON.parse(JSON.stringify(multi3.lines)), ['ALL OVER', 'THE WORLD']);
   assert.equal(h.ui.correctionFeedLines(multi3), 1.65);
 
-  // 180°回転後の下基準描画：上側赤区切り線(blockTop-18.5) と上側直前お題の下端(blockTop-50) が重ならないこと
+  // 180°回転後の下基準描画：上側赤区切り線(blockTop-16.0) と上側直前お題の下端(blockTop-38) が重ならないこと
   for (const item of [shortItem, medItem, long1, long2, multi1]) {
     const lay = h.ui.getCorrectionLayout(item.lines);
-    const curBottomY = 2048 - 60;
+    const curBottomY = 2048 - 32;
     const blockH = (item.lines.length - 1) * lay.lineStep + lay.fontSize;
     const blockTop = curBottomY - blockH;
-    const ruleTop = blockTop - 18.5;
-    const prevBottom = blockTop - 50;
+    const ruleTop = blockTop - 16.0;
+    const prevBottom = blockTop - 38;
     assert.ok(prevBottom < ruleTop, `上側直前お題下端(${prevBottom})が赤区切り線上端(${ruleTop})と重ならないこと`);
   }
 });
@@ -371,4 +379,67 @@ test('全画面トグル: 標準/WebKit/PWAスタンドアロン常時表示＆�
   assert.equal(rjs.reason, 'failed');
   assert.equal(rejStandalone.toasts.length, 1);
   assert.match(rejStandalone.toasts[0], /これ以上の全画面切替に対応していません/);
+});
+
+test('簡易モード: 初期判定(デフォルトON・URL優先・localStorage)・トグルボタン同期・視点3スキップ・2カラム非重複レイアウト', () => {
+  const h = createUiHarness();
+
+  // 1. 初期判定（未保存はデフォルト ON、'0' 保存で OFF、URL パラメータは保存値より優先）
+  assert.equal(h.ui.SIMPLE_MODE_KEY, 'app19_simple_mode_v1');
+  assert.equal(h.ui.resolveInitialSimpleMode(null, null), true);
+  assert.equal(h.ui.resolveInitialSimpleMode(null, '1'), true);
+  assert.equal(h.ui.resolveInitialSimpleMode(null, '0'), false);
+  assert.equal(h.ui.resolveInitialSimpleMode('0', '1'), false);
+  assert.equal(h.ui.resolveInitialSimpleMode('0', null), false);
+  assert.equal(h.ui.resolveInitialSimpleMode('1', '0'), true);
+  assert.equal(h.ui.resolveInitialSimpleMode('false', '1'), false);
+  assert.equal(h.ui.resolveInitialSimpleMode('true', '0'), true);
+
+  // 2. ボタン表示・aria-pressed 同期
+  const bIdle = makeFakeButton();
+  const bPlay = makeFakeButton();
+  h.ui.syncSimpleModeButtons(true, bIdle, bPlay);
+  assert.equal(bIdle.textContent, '簡易: ON');
+  assert.equal(bPlay.textContent, '簡易: ON');
+  assert.equal(bIdle.getAttribute('aria-pressed'), 'true');
+  assert.equal(bPlay.getAttribute('aria-pressed'), 'true');
+  h.ui.syncSimpleModeButtons(false, bIdle, bPlay);
+  assert.equal(bIdle.textContent, '簡易: OFF');
+  assert.equal(bPlay.textContent, '簡易: OFF');
+  assert.equal(bIdle.getAttribute('aria-pressed'), 'false');
+  assert.equal(bPlay.getAttribute('aria-pressed'), 'false');
+
+  // 3. 視点切替サイクル（簡易 ON は視点 3=印刷機 をスキップし [0,1,2,4] で循環）
+  assert.equal(h.ui.nextIdleViewMode(0, true), 1);
+  assert.equal(h.ui.nextIdleViewMode(1, true), 2);
+  assert.equal(h.ui.nextIdleViewMode(2, true), 4);
+  assert.equal(h.ui.nextIdleViewMode(4, true), 0);
+  assert.equal(h.ui.nextIdleViewMode(3, true), 0);
+  assert.equal(h.ui.nextIdleViewMode(2, false), 3);
+  assert.equal(h.ui.nextIdleViewMode(3, false), 4);
+  assert.equal(h.ui.nextIdleViewMode(4, false), 0);
+
+  // 4. 2カラム非重複レイアウト（短語・複数語・長語 TELECOMMUNICATIONS=18文字 の全パターンで leftEndX < rightStartX）
+  for (const len of [0, 5, 10, 12, 18, 22]) {
+    const act = h.ui.computeSimplePaperRowLayout({ kind: 'active', charCount: len });
+    assert.ok(act.rightStartX > act.leftEndX, `active len=${len} で左入力と右お題が重ならないこと`);
+    if (len <= 18) {
+      assert.equal(act.canDrawRight, true, `active len=${len} で右余白お題を描画できること`);
+      assert.ok(act.rightMaxW >= 180, `active len=${len} で十分な右余白幅があること`);
+    }
+  }
+  // 誤答行（短語・複数語・長語 18 文字）は常に赤字正解スペル用の十分な幅（>= 340px）を非重複確保
+  for (const len of [3, 5, 12, 18, 22]) {
+    const wr = h.ui.computeSimplePaperRowLayout({ kind: 'wrong', charCount: len });
+    assert.ok(wr.rightStartX > wr.leftEndX, `wrong len=${len} で左誤答+×と右赤字正解が重ならないこと`);
+    assert.equal(wr.canDrawRight, true);
+    assert.ok(wr.rightMaxW >= 340, `wrong len=${len} で赤字正解スペル幅 >= 340px (${wr.rightMaxW})`);
+  }
+  // 正解確定行（短語・長語）も常に非重複
+  for (const len of [5, 12, 18]) {
+    const ok = h.ui.computeSimplePaperRowLayout({ kind: 'correct', charCount: len });
+    assert.ok(ok.rightStartX > ok.leftEndX, `correct len=${len} で左正解+✓と右お題履歴が重ならないこと`);
+    assert.equal(ok.canDrawRight, true);
+    assert.ok(ok.rightMaxW >= 300, `correct len=${len} で右お題履歴幅 >= 300px (${ok.rightMaxW})`);
+  }
 });

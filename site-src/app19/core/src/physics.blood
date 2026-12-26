@@ -150,8 +150,8 @@ pub fn key_layout(idx: u32) -> (f32, f32, f32, f32) {
         // 左上キャリッジリターンレバー先端パドル (29)
         (-3.65, 4.18, -0.72, 0.85)
     } else if idx == KEY_CRANK {
-        // 180°回転後の右側外向き木製クランクハンドル (30)（360°全回転域を網羅）
-        (9.55, 1.28, 0.90, 1.25)
+        // 180°回転後の右側外向き木製クランクハンドル (30)（PRINTER_Z + 0.95 に同期・360°全回転域を網羅）
+        (9.55, 1.28, 0.05, 1.25)
     } else if idx == KEY_BOOK {
         // 右上古書スタック（クリックでコース選択シート開閉）(31)
         (12.20, 1.40, -7.80, 2.55)
@@ -473,7 +473,7 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
     m.active_timer > 0.0 || moving
 }
 
-pub fn pick_key(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32) -> i32 {
+pub fn pick_key_ex(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32, hide_printer: bool) -> i32 {
     let p_near = app19.math.mat4_transform_pt(inv_vp, app19.math.v3(nx, ny, -1.0))
     let p_far = app19.math.mat4_transform_pt(inv_vp, app19.math.v3(nx, ny, 1.0))
     let dir = app19.math.v3_norm(app19.math.v3_sub(p_far, p_near))
@@ -483,6 +483,7 @@ pub fn pick_key(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32) -> i32 {
     let best_d: f32 = 999.0
 
     for k in 0u32..KEY_COUNT {
+        if hide_printer && k == KEY_CRANK { continue }
         let (kx, ky, kz, kr) = key_layout(k)
         let t: f32 = (ky - p_near.y) / dir.y
         if t <= 0.0 { continue }
@@ -497,6 +498,10 @@ pub fn pick_key(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32) -> i32 {
         }
     }
     best_id
+}
+
+pub fn pick_key(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32) -> i32 {
+    pick_key_ex(inv_vp, nx, ny, pad_r, false)
 }
 
 test "typebar reaches impact point and returns cleanly" {

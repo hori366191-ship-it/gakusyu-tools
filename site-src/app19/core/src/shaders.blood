@@ -171,6 +171,7 @@ uniform sampler2D uTexWood;
 uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uMobile;
+uniform float uSimpleMode;
 
 out vec4 oColor;
 
@@ -221,8 +222,8 @@ vec3 studyEnv(vec3 R, float rough) {
     float horizon = exp(-abs(up - 0.08) * 5.2);
     sky *= (1.0 - horizon * 0.50);
 
-    // 左奥からの大きな窓のクリアな朝の自然光（金属・ガラス・コーヒー面に美しい白いソフトボックス反射！）
-    vec3 lWin = normalize(vec3(-0.58, 0.68, -0.44));
+    // 右横上〜やや右奥上からの大きな窓のクリアな朝の自然光（金属・ガラス・コーヒー面に美しい白いソフトボックス反射！）
+    vec3 lWin = normalize(vec3(0.72, 0.66, -0.16));
     float dWin = max(dot(R, lWin), 0.0);
     float sWin = pow(dWin, mix(42.0, 4.2, rough * rough)) * (2.35 - rough * 1.10);
     // 窓枠のシャープな長方形ハイライト（低粗さガラス・コーヒー・クローム用）
@@ -233,10 +234,10 @@ vec3 studyEnv(vec3 R, float rough) {
     float dLamp = max(dot(R, lLamp), 0.0);
     float sLamp = pow(dLamp, mix(36.0, 3.5, rough)) * (0.85 - rough * 0.42);
 
-    // 右奥からの爽やかな室内クールフィル（黒塗装とクローム・タイプバーのエッジを起こす）
-    vec3 lRight = normalize(vec3(0.62, 0.68, -0.38));
-    float dRight = max(dot(R, lRight), 0.0);
-    float sRight = pow(dRight, mix(44.0, 4.0, rough * rough)) * (1.42 - rough * 0.65);
+    // 左奥からの爽やかな室内クールフィル（黒塗装とクローム・タイプバーのエッジを起こす）
+    vec3 lLeft = normalize(vec3(-0.62, 0.68, -0.38));
+    float dLeft = max(dot(R, lLeft), 0.0);
+    float sLeft = pow(dLeft, mix(44.0, 4.0, rough * rough)) * (1.42 - rough * 0.65);
 
     // 手前上からの柔らかい自然光フィル反射（丸型キーのガラスドームと42本タイプバーをキラッと光らせる！）
     vec3 lFront = normalize(vec3(0.05, 0.62, 0.78));
@@ -250,7 +251,7 @@ vec3 studyEnv(vec3 R, float rough) {
     return sky
         + vec3(1.55, 1.50, 1.42) * (sWin + winRect)
         + vec3(1.55, 1.24, 0.76) * sLamp
-        + vec3(1.06, 1.08, 1.14) * sRight
+        + vec3(1.06, 1.08, 1.14) * sLeft
         + vec3(1.02, 0.98, 0.92) * sFront
         + bounce;
 }
@@ -394,26 +395,30 @@ void evalAntiqueDesk(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) {
     col *= (0.30 + 0.70 * seam);
     col *= (1.0 + seamTopLip * 0.11 - seamBotLip * 0.07);
 
-    // 書斎の自然な明暗グラデーション＋左側の大きな窓から差し込む爽やかな朝の斜め自然光ストリーム
-    float spotGrad = clamp(1.16 - length((p - vec2(-7.2, -2.2)) * vec2(0.032, 0.042)), 0.58, 1.16);
-    float leftWindowBeam = smoothstep(-0.6, -13.8, p.x) * (0.76 + 0.24 * smoothstep(8.0, -4.5, p.y));
-    float rightCalm = smoothstep(5.5, 16.5, p.x) * 0.14;
-    col *= spotGrad * (1.0 - rightCalm);
+    // 書斎の自然な明暗グラデーション＋右側の大きな窓から差し込む爽やかな朝の斜め自然光ストリーム
+    float spotGrad = clamp(1.16 - length((p - vec2(7.2, -2.2)) * vec2(0.032, 0.042)), 0.58, 1.16);
+    float rightWindowBeam = smoothstep(0.6, 13.8, p.x) * (0.76 + 0.24 * smoothstep(8.0, -4.5, p.y));
+    float leftCalm = smoothstep(-5.5, -16.5, p.x) * 0.14;
+    col *= spotGrad * (1.0 - leftCalm);
     float lumWood = dot(col, vec3(0.299, 0.587, 0.114));
     vec3 drySunWood = vec3(lumWood * 1.07, lumWood * 0.99, lumWood * 0.89);
-    col = mix(col, drySunWood, leftWindowBeam * 0.26);
-    col = col * (1.0 + leftWindowBeam * 0.56) + vec3(0.052, 0.058, 0.072) * leftWindowBeam;
+    col = mix(col, drySunWood, rightWindowBeam * 0.26);
+    col = col * (1.0 + rightWindowBeam * 0.56) + vec3(0.052, 0.058, 0.072) * rightWindowBeam;
 
     // 各アイテムの重厚な二重接地アンビエントオクルージョン（コンパクト本体＆密着印刷機へ厳密同期）
     vec2 dTw = abs(p - vec2(0.0, -0.12)) - vec2(4.85, 3.68);
     float distTw = length(max(dTw, 0.0));
     float aoTw = mix(0.08, 1.0, smoothstep(0.0, 0.72, distTw)) * mix(0.42, 1.0, smoothstep(0.0, 2.4, distTw));
-    vec2 prL = p - vec2(7.05, -0.05);
-    vec2 dPr = abs(prL) - vec2(1.74, 2.25);
-    float distPr = length(max(dPr, 0.0));
-    float aoPr = mix(0.09, 1.0, smoothstep(0.0, 0.62, distPr)) * mix(0.46, 1.0, smoothstep(0.0, 1.9, distPr));
-    vec2 dTape = abs(prL - vec2(0.0, -3.55)) - vec2(1.04, 1.25);
-    float aoTape = mix(0.46, 1.0, smoothstep(0.0, 0.65, length(max(dTape, 0.0))));
+    float aoPr = 1.0;
+    float aoTape = 1.0;
+    if (uSimpleMode <= 0.5) {
+        vec2 prL = p - vec2(7.05, -0.90);
+        vec2 dPr = abs(prL) - vec2(1.74, 2.25);
+        float distPr = length(max(dPr, 0.0));
+        aoPr = mix(0.09, 1.0, smoothstep(0.0, 0.62, distPr)) * mix(0.46, 1.0, smoothstep(0.0, 1.9, distPr));
+        vec2 dTape = abs(prL - vec2(0.0, -3.55)) - vec2(1.04, 1.25);
+        aoTape = mix(0.46, 1.0, smoothstep(0.0, 0.65, length(max(dTape, 0.0))));
+    }
     float aoLamp = mix(0.10, 1.0, smoothstep(1.36, 2.75, length(p - vec2(-9.95, -7.25))));
     float aoMug = mix(0.09, 1.0, smoothstep(0.92, 2.10, length(p - vec2(-8.15, -1.65))));
     float aoGls = mix(0.38, 1.0, smoothstep(0.85, 2.25, length(p - vec2(-11.65, -1.95))));
@@ -793,8 +798,8 @@ void main() {
     vec3 F0 = mix(vec3(0.04), albedo, metal);
     float ndv = max(dot(N, V), 0.001);
 
-    // 主光1: 左奥上からの爽やかで力強い朝の書斎窓光（紙とテープの清潔な白さをREF rgb=(215,202,183)へ精密同期！）
-    vec3 L1 = normalize(vec3(-0.56, 0.72, -0.40));
+    // 主光1: 右横上〜やや右奥上からの爽やかで力強い朝の書斎窓光（印刷機デッキ・英単語打点への落ち影を回避！）
+    vec3 L1 = normalize(vec3(0.72, 0.68, -0.14));
     vec3 C1 = vec3(3.38, 3.24, 3.06);
     float sh = sampleShadow(vLightPos, N, L1);
 
@@ -828,8 +833,8 @@ void main() {
     float greenBounce = exp(-dLamp * dLamp * 0.11) * smoothstep(-0.3, 0.9, N.y);
     lo += albedo * vec3(0.022, 0.072, 0.026) * greenBounce * (1.0 - metal);
 
-    // 主光3: 右上からの柔らかなクールめ室内窓フィル光（影側の立体感と銀・紙の清潔感を支える！）
-    vec3 L2 = normalize(vec3(0.68, 0.66, 0.34));
+    // 主光3: 左上からの柔らかなクールめ室内窓フィル光（影側の立体感と銀・紙の清潔感を支える！）
+    vec3 L2 = normalize(vec3(-0.68, 0.66, 0.34));
     vec3 C2 = vec3(1.06, 1.10, 1.18);
     float ndl2 = max(dot(N, L2), 0.0);
     vec3 H2 = safeNorm(L2 + V);
@@ -949,11 +954,11 @@ void main() {
         float a = clamp(strand * vert * sideFade * 0.24, 0.0, 0.24);
         oColor = vec4(vec3(1.00, 0.98, 0.95), a);
     } else {
-        // 眼鏡レンズ（ほぼ完全透明＋左上の窓＆ランプを映す柔らかな斜めガラス反射帯！）
+        // 眼鏡レンズ（ほぼ完全透明＋右側の窓＆左上のランプを映す柔らかな斜めガラス反射帯！）
         vec3 N = normalize(vNorm);
         vec3 V = normalize(uCamPos - vWorldPos);
         float fr = pow(clamp(1.0 - abs(dot(N, V)), 0.0, 1.0), 3.2);
-        vec3 L = normalize(vec3(-0.56, 0.72, -0.40));
+        vec3 L = normalize(vec3(0.72, 0.68, -0.14));
         vec3 H = normalize(L + V);
         float sp = pow(max(dot(N, H), 0.0), 95.0) * 1.65;
         float band1 = exp(-pow((vUv.x * 0.82 + vUv.y * 0.62 - 0.58) * 5.2, 2.0)) * 0.22;
@@ -1100,8 +1105,8 @@ void main() {
     if (any(isnan(b2)) || any(isinf(b2))) b2 = vec3(0.0);
     col += b1 * 0.14 + b2 * 0.12;
 
-    // 非対称書斎ビネット（左側の明るい窓光側は落とさず、右側＆手前隅だけ穏やかに締める！）
-    vec2 dv = (vUv - vec2(0.42, 0.50)) * vec2(1.08, 1.0);
+    // 非対称書斎ビネット（右側の明るい窓光側は落とさず、左側＆手前隅だけ穏やかに締める！）
+    vec2 dv = (vUv - vec2(0.58, 0.50)) * vec2(1.08, 1.0);
     float vig = 1.0 - smoothstep(0.50, 1.04, length(dv)) * 0.18;
     col *= vig;
 

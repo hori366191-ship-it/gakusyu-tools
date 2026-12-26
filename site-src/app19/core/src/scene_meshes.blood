@@ -26,9 +26,9 @@ priv fn col_leather_red() -> app19.math.Vec3 { app19.math.v3(0.33, 0.15, 0.11) }
 priv fn col_book_cloth_green() -> app19.math.Vec3 { app19.math.v3(0.24, 0.28, 0.25) }
 priv fn col_book_pages() -> app19.math.Vec3 { app19.math.v3(0.89, 0.83, 0.70) }
 
-// 右側印刷機のワールド配置基準（180°回転・やや奥寄せ：ロールを手前右下へ退避し、ロール紙を奥上方向へ排出）
+// 右側印刷機のワールド配置基準（180°回転・奥寄せ：英単語打点との視線移動を短縮し、ロール紙を奥上方向へ排出）
 pub const PRINTER_X: f32 = 7.05
-pub const PRINTER_Z: f32 = -0.05
+pub const PRINTER_Z: f32 = -0.90
 pub const PRINTER_YAW: f32 = 0.0
 
 pub fn printer_base_mat() -> app19.math.Mat4 {
