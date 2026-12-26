@@ -1397,11 +1397,21 @@ priv fn draw_letterpress_char(
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.10, 0.82, 0.10, rad, 1.0, r, g, b, 255)
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.49, 0.72, 0.49, rad, 1.0, r, g, b, 255)
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.90, 0.84, 0.90, rad, 1.0, r, g, b, 255)
+    } else if ch == 70 {
+        // F
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.10, 0.22, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.10, 0.82, 0.10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.50, 0.72, 0.50, rad, 1.0, r, g, b, 255)
     } else if ch == 71 {
         // G
         garc(mut buf, w, h, ox, oy, gw, gh, 0.54, 0.50, 0.36, 0.40, 0.15, std.f32.TAU - 0.62, 14, rad, 1.0, r, g, b, 255)
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.54, 0.54, 0.88, 0.54, rad, 1.0, r, g, b, 255)
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.86, 0.54, 0.86, 0.88, rad, 1.0, r, g, b, 255)
+    } else if ch == 72 {
+        // H
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.10, 0.20, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.80, 0.10, 0.80, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.50, 0.80, 0.50, rad, 1.0, r, g, b, 255)
     } else if ch == 73 {
         // I
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.10, 0.50, 0.90, rad, 1.0, r, g, b, 255)
@@ -1462,6 +1472,20 @@ priv fn draw_letterpress_char(
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.10, 0.20, 0.66, rad, 1.0, r, g, b, 255)
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.80, 0.10, 0.80, 0.66, rad, 1.0, r, g, b, 255)
         garc(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.66, 0.30, 0.24, 0.0, std.f32.PI, 10, rad, 1.0, r, g, b, 255)
+    } else if ch == 86 {
+        // V
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.16, 0.10, 0.50, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.84, 0.10, 0.50, 0.90, rad, 1.0, r, g, b, 255)
+    } else if ch == 87 {
+        // W
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.10, 0.10, 0.28, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.28, 0.90, 0.50, 0.38, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.38, 0.72, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.72, 0.90, 0.90, 0.10, rad, 1.0, r, g, b, 255)
+    } else if ch == 88 {
+        // X
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.16, 0.10, 0.84, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.84, 0.10, 0.16, 0.90, rad, 1.0, r, g, b, 255)
     } else if ch == 89 {
         // Y
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.16, 0.10, 0.50, 0.50, rad, 1.0, r, g, b, 255)
@@ -1503,19 +1527,26 @@ pub fn bake_rank_paper_tex(
     let total: u64 = (w * h * 4).to_u64()
     let buf: Vec<u8> = Vec.with_capacity<u8>(total)
 
-    // 参照画像(印刷機.png)そのままの温かみあるアンティーク古紙パーチメント地肌
+    // 参照画像(印刷機.png)そのままの温かみあるアンティーク古紙パーチメント地肌（縁焼け＋繊維筋＋微細フォクシング斑点！）
     for y in 0u32..h {
         let fy: f32 = y.to_f32() / h.to_f32()
         for x in 0u32..w {
             let fx: f32 = x.to_f32() / w.to_f32()
-            let n0: f32 = app18.math.value_noise_2d(fx * 7.5 + 1.3, fy * 15.0 + 4.1, 419)
-            let n1: f32 = app18.math.value_noise_2d(fx * 28.0 + 5.2, fy * 52.0 + 2.7, 521)
-            let age: f32 = n0 * 0.68 + n1 * 0.32
-            let edge: f32 = std.f32.min(fx, 1.0 - fx)
-            let edge_k: f32 = if edge < 0.055 { 0.85 + (edge / 0.055) * 0.15 } else { 1.0 }
-            let r_v: f32 = (224.0 + age * 18.0) * edge_k
-            let g_v: f32 = (206.0 + age * 16.0) * edge_k
-            let b_v: f32 = (176.0 + age * 14.0) * edge_k
+            let n0: f32 = app18.math.value_noise_2d(fx * 6.5 + 1.3, fy * 13.0 + 4.1, 419)
+            let n1: f32 = app18.math.value_noise_2d(fx * 26.0 + 5.2, fy * 54.0 + 2.7, 521)
+            let fiber_h: f32 = app18.math.value_noise_2d(fx * 4.0 + 8.1, fy * 145.0 + 1.2, 607)
+            let foxing_raw: f32 = app18.math.value_noise_2d(fx * 14.0 + 2.9, fy * 28.0 + 7.4, 709)
+            let foxing: f32 = if foxing_raw > 0.78 { (foxing_raw - 0.78) * 1.45 } else { 0.0 }
+            let age: f32 = n0 * 0.56 + n1 * 0.28 + fiber_h * 0.16
+            // 左右縁＆上下先端の自然な経年セピア焼けグラデーション
+            let edge_x: f32 = std.f32.min(fx, 1.0 - fx)
+            let edge_y: f32 = std.f32.min(fy * 1.6, (1.0 - fy) * 2.0)
+            let burn_x: f32 = if edge_x < 0.095 { (0.095 - edge_x) / 0.095 } else { 0.0 }
+            let burn_y: f32 = if edge_y < 0.085 { (0.085 - edge_y) / 0.085 } else { 0.0 }
+            let burn: f32 = std.f32.min(1.0, burn_x * burn_x * 0.78 + burn_y * burn_y * 0.52 + foxing * 0.42)
+            let r_v: f32 = (228.0 + age * 18.0) * (1.0 - burn * 0.16)
+            let g_v: f32 = (209.0 + age * 16.0) * (1.0 - burn * 0.22)
+            let b_v: f32 = (176.0 + age * 14.0) * (1.0 - burn * 0.30)
             buf.push(clamp_u8(r_v))
             buf.push(clamp_u8(g_v))
             buf.push(clamp_u8(b_v))
@@ -1523,15 +1554,16 @@ pub fn bake_rank_paper_tex(
         }
     }
 
-    let ink_r: f32 = 24.0
-    let ink_g: f32 = 20.0
-    let ink_b: f32 = 16.0
-    let dim_r: f32 = 96.0
-    let dim_g: f32 = 84.0
-    let dim_b: f32 = 68.0
+    let ink_r: f32 = 22.0
+    let ink_g: f32 = 18.0
+    let ink_b: f32 = 14.0
+    let dim_r: f32 = 94.0
+    let dim_g: f32 = 80.0
+    let dim_b: f32 = 62.0
 
-    // 上部見出し「RANKING BEST 10」＆回答モード数式＋出題レンジ＋JST表記
-    draw_letterpress_str(mut buf, w, h, "RANKING BEST 10", 48.0, 74.0, 24.0, 44.0, 27.6, 2.35, ink_r, ink_g, ink_b)
+    // 上部見出し「RANKING BEST 10」（紙先端カールの品格ある余白を守り、二重罫線に活版ダイヤ飾りを配置！）
+    draw_letterpress_str(mut buf, w, h, "RANKING BEST 10", 48.0, 62.0, 24.0, 40.0, 27.6, 2.30, 244.0, 232.0, 206.0)
+    draw_letterpress_str(mut buf, w, h, "RANKING BEST 10", 48.0, 60.0, 24.0, 40.0, 27.6, 2.30, ink_r, ink_g, ink_b)
     let am: u32 = answer_mode % 4
     let rm: u32 = range_mode % 3
     let mode_lbl: str = if am == 0 {
@@ -1543,39 +1575,43 @@ pub fn bake_rank_paper_tex(
     } else {
         if rm == 1 { "?x?=C (2-9) JST" } else if rm == 2 { "?x?=C (6-9+)JST" } else { "?x?=C (1-9) JST" }
     }
-    draw_letterpress_str(mut buf, w, h, mode_lbl, 84.0, 134.0, 18.0, 29.0, 23.0, 1.85, ink_r, ink_g, ink_b)
+    draw_letterpress_str(mut buf, w, h, mode_lbl, 84.0, 114.0, 18.0, 27.0, 23.0, 1.80, ink_r, ink_g, ink_b)
 
-    // 活版二重装飾罫線
-    draw_seg(mut buf, w, h, 26.0, 178.0, 486.0, 178.0, 2.0, ink_r, ink_g, ink_b, 255)
-    draw_seg(mut buf, w, h, 26.0, 186.0, 486.0, 186.0, 1.0, ink_r, ink_g, ink_b, 255)
+    // 活版二重装飾罫線（両端と中央に小さな活版オーナメントドット）
+    draw_seg(mut buf, w, h, 26.0, 154.0, 486.0, 154.0, 2.0, ink_r, ink_g, ink_b, 255)
+    draw_seg(mut buf, w, h, 26.0, 162.0, 486.0, 162.0, 1.0, ink_r, ink_g, ink_b, 255)
+    draw_disc(mut buf, w, h, 28.0,  154.0, 3.2, ink_r, ink_g, ink_b, 255)
+    draw_disc(mut buf, w, h, 484.0, 154.0, 3.2, ink_r, ink_g, ink_b, 255)
 
     // 列見出し（順位 / タイム / 日時 JST）
-    draw_letterpress_str(mut buf, w, h, "#", 40.0, 202.0, 14.0, 22.0, 15.0, 1.45, dim_r, dim_g, dim_b)
-    draw_letterpress_str(mut buf, w, h, "TIME", 112.0, 202.0, 14.0, 22.0, 16.5, 1.45, dim_r, dim_g, dim_b)
-    draw_letterpress_str(mut buf, w, h, "DATE / TIME", 264.0, 202.0, 14.0, 22.0, 16.5, 1.45, dim_r, dim_g, dim_b)
-    draw_seg(mut buf, w, h, 26.0, 236.0, 486.0, 236.0, 1.1, dim_r, dim_g, dim_b, 255)
+    draw_letterpress_str(mut buf, w, h, "#", 40.0, 174.0, 14.0, 21.0, 15.0, 1.45, dim_r, dim_g, dim_b)
+    draw_letterpress_str(mut buf, w, h, "TIME", 112.0, 174.0, 14.0, 21.0, 16.5, 1.45, dim_r, dim_g, dim_b)
+    draw_letterpress_str(mut buf, w, h, "DATE / TIME", 264.0, 174.0, 14.0, 21.0, 16.5, 1.45, dim_r, dim_g, dim_b)
+    draw_seg(mut buf, w, h, 26.0, 206.0, 486.0, 206.0, 1.1, dim_r, dim_g, dim_b, 255)
 
-    // Best 10 各行（y = 256 .. 936、行ピッチ 68px）
+    // Best 10 各行（y = 222 .. 806、行ピッチ 60px → 10位の下端が y=800 で太真鍮ガイドバー y≈890 より完全に上へ収まる！）
     let cnt: u32 = if rank_cnt > 10 { 10 } else { rank_cnt }
     if cnt == 0 {
-        draw_letterpress_str(mut buf, w, h, "NO RECORDS", 126.0, 468.0, 22.0, 38.0, 26.0, 2.0, dim_r, dim_g, dim_b)
+        draw_letterpress_str(mut buf, w, h, "NO RECORDS", 126.0, 440.0, 22.0, 38.0, 26.0, 2.0, dim_r, dim_g, dim_b)
     } else {
         for i in 0u32..10 {
-            let ry: f32 = 258.0 + i.to_f32() * 68.0
+            let ry: f32 = 222.0 + i.to_f32() * 60.0
             let is_filled: bool = i < cnt
-            let cr: f32 = if is_filled { ink_r } else { dim_r }
-            let cg: f32 = if is_filled { ink_g } else { dim_g }
-            let cb: f32 = if is_filled { ink_b } else { dim_b }
+            // 行ごとにごくわずかな活版インク濃淡ゆらぎを与え、本物の手押し活版印刷の風合いに！
+            let ink_var: f32 = 1.0 + ((i % 3).to_f32() - 1.0) * 0.14
+            let cr: f32 = if is_filled { ink_r * ink_var } else { dim_r }
+            let cg: f32 = if is_filled { ink_g * ink_var } else { dim_g }
+            let cb: f32 = if is_filled { ink_b * ink_var } else { dim_b }
             let rank_num: u32 = i + 1
 
             // 1. 順位（" 1." .. "10."）
             if rank_num >= 10 {
-                draw_glyph_aniso(mut buf, w, h, 1, 24.0, ry, 18.0, 38.0, 2.0, 1.0, cr, cg, cb, 255, true)
-                draw_glyph_aniso(mut buf, w, h, 0, 43.0, ry, 18.0, 38.0, 2.0, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, 1, 24.0, ry, 18.0, 35.0, 1.95, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, 0, 43.0, ry, 18.0, 35.0, 1.95, 1.0, cr, cg, cb, 255, true)
             } else {
-                draw_glyph_aniso(mut buf, w, h, rank_num, 43.0, ry, 18.0, 38.0, 2.0, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, rank_num, 43.0, ry, 18.0, 35.0, 1.95, 1.0, cr, cg, cb, 255, true)
             }
-            draw_glyph_aniso(mut buf, w, h, 13, 61.0, ry + 3.0, 12.0, 36.0, 1.8, 1.0, cr, cg, cb, 255, false)
+            draw_glyph_aniso(mut buf, w, h, 13, 61.0, ry + 2.0, 12.0, 33.0, 1.75, 1.0, cr, cg, cb, 255, false)
 
             if is_filled {
                 let idx: u64 = i.to_u64()
@@ -1588,15 +1624,15 @@ pub fn bake_rank_paper_tex(
                 let one: u32 = sec % 10
                 let tx: f32 = 82.0
                 if hun > 0 {
-                    draw_glyph_aniso(mut buf, w, h, hun, tx, ry, 18.0, 38.0, 2.1, 1.0, cr, cg, cb, 255, true)
+                    draw_glyph_aniso(mut buf, w, h, hun, tx, ry, 18.0, 35.0, 2.0, 1.0, cr, cg, cb, 255, true)
                 }
                 if hun > 0 || ten > 0 {
-                    draw_glyph_aniso(mut buf, w, h, ten, tx + 21.0, ry, 18.0, 38.0, 2.1, 1.0, cr, cg, cb, 255, true)
+                    draw_glyph_aniso(mut buf, w, h, ten, tx + 21.0, ry, 18.0, 35.0, 2.0, 1.0, cr, cg, cb, 255, true)
                 }
-                draw_glyph_aniso(mut buf, w, h, one, tx + 42.0, ry, 18.0, 38.0, 2.1, 1.0, cr, cg, cb, 255, true)
-                draw_glyph_aniso(mut buf, w, h, 13, tx + 60.0, ry + 3.0, 12.0, 36.0, 1.9, 1.0, cr, cg, cb, 255, false)
-                draw_glyph_aniso(mut buf, w, h, ds, tx + 72.0, ry, 18.0, 38.0, 2.1, 1.0, cr, cg, cb, 255, true)
-                draw_letter_s(mut buf, w, h, tx + 93.0, ry + 2.0, 17.0, 36.0, 1.9, cr, cg, cb)
+                draw_glyph_aniso(mut buf, w, h, one, tx + 42.0, ry, 18.0, 35.0, 2.0, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, 13, tx + 60.0, ry + 2.0, 12.0, 33.0, 1.85, 1.0, cr, cg, cb, 255, false)
+                draw_glyph_aniso(mut buf, w, h, ds, tx + 72.0, ry, 18.0, 35.0, 2.0, 1.0, cr, cg, cb, 255, true)
+                draw_letter_s(mut buf, w, h, tx + 93.0, ry + 2.0, 17.0, 33.0, 1.85, cr, cg, cb)
 
                 // 3. クリア日付・時刻（JST: "YYYY/MM/DD HH:MM"）
                 let ymd: u32 = rank_ymd[idx]
@@ -1609,32 +1645,32 @@ pub fn bake_rank_paper_tex(
                 let dx0: f32 = 216.0
                 let dy0: f32 = ry + 3.0
                 let dgw: f32 = 14.5
-                let dgh: f32 = 33.0
-                let drad: f32 = 1.65
+                let dgh: f32 = 30.0
+                let drad: f32 = 1.60
                 draw_glyph_aniso(mut buf, w, h, (yr / 1000) % 10, dx0 + 0.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
                 draw_glyph_aniso(mut buf, w, h, (yr / 100) % 10,  dx0 + 16.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
                 draw_glyph_aniso(mut buf, w, h, (yr / 10) % 10,   dx0 + 32.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
                 draw_glyph_aniso(mut buf, w, h, yr % 10,          dx0 + 48.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
-                draw_glyph_aniso(mut buf, w, h, 12,               dx0 + 63.0, dy0 + 1.0, 12.0, dgh - 2.0, 1.45, 1.0, cr, cg, cb, 255, false)
+                draw_glyph_aniso(mut buf, w, h, 12,               dx0 + 63.0, dy0 + 1.0, 12.0, dgh - 2.0, 1.40, 1.0, cr, cg, cb, 255, false)
                 draw_glyph_aniso(mut buf, w, h, (mo / 10) % 10,   dx0 + 76.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
                 draw_glyph_aniso(mut buf, w, h, mo % 10,          dx0 + 92.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
-                draw_glyph_aniso(mut buf, w, h, 12,               dx0 + 107.0, dy0 + 1.0, 12.0, dgh - 2.0, 1.45, 1.0, cr, cg, cb, 255, false)
+                draw_glyph_aniso(mut buf, w, h, 12,               dx0 + 107.0, dy0 + 1.0, 12.0, dgh - 2.0, 1.40, 1.0, cr, cg, cb, 255, false)
                 draw_glyph_aniso(mut buf, w, h, (dy / 10) % 10,   dx0 + 120.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
                 draw_glyph_aniso(mut buf, w, h, dy % 10,          dx0 + 136.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
 
                 let hx0: f32 = dx0 + 166.0
                 draw_glyph_aniso(mut buf, w, h, (hr / 10) % 10,   hx0 + 0.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
                 draw_glyph_aniso(mut buf, w, h, hr % 10,          hx0 + 16.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
-                draw_letterpress_char(mut buf, w, h, 58,          hx0 + 30.0, dy0, 12.0, dgh, 1.45, cr, cg, cb)
+                draw_letterpress_char(mut buf, w, h, 58,          hx0 + 30.0, dy0, 12.0, dgh, 1.40, cr, cg, cb)
                 draw_glyph_aniso(mut buf, w, h, (mn / 10) % 10,   hx0 + 44.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
                 draw_glyph_aniso(mut buf, w, h, mn % 10,          hx0 + 60.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
             } else {
-                draw_letterpress_str(mut buf, w, h, "--.-s   ----/--/-- --:--", 104.0, ry + 4.0, 13.0, 30.0, 15.8, 1.4, cr, cg, cb)
+                draw_letterpress_str(mut buf, w, h, "--.-s   ----/--/-- --:--", 104.0, ry + 3.0, 13.0, 28.0, 15.8, 1.35, cr, cg, cb)
             }
 
-            // 行間の極薄ガイド点線
+            // 行間の極薄ガイド点線（1位の直下は控えめ二重ドットで王座を演出）
             if i < 9 {
-                let ly: f32 = ry + 52.0
+                let ly: f32 = ry + 47.0
                 for d in 0u32..24 {
                     let px: f32 = 28.0 + d.to_f32() * 19.2
                     draw_seg(mut buf, w, h, px, ly, px + 7.5, ly, 0.7, 156.0, 140.0, 118.0, 255)
@@ -1643,10 +1679,10 @@ pub fn bake_rank_paper_tex(
         }
     }
 
-    // フッター装飾線
-    draw_seg(mut buf, w, h, 26.0, 956.0, 486.0, 956.0, 1.0, ink_r, ink_g, ink_b, 255)
-    draw_seg(mut buf, w, h, 26.0, 964.0, 486.0, 964.0, 1.8, ink_r, ink_g, ink_b, 255)
-    draw_letterpress_str(mut buf, w, h, "KUKU TELETYPE", 142.0, 976.0, 14.0, 22.0, 17.5, 1.4, dim_r, dim_g, dim_b)
+    // 10位直下の閉じ罫線（y = 824: 真鍮ガイドバーのすぐ上に綺麗に収まる！）＋バー手前下のテレタイプ銘
+    draw_seg(mut buf, w, h, 26.0, 822.0, 486.0, 822.0, 1.0, ink_r, ink_g, ink_b, 255)
+    draw_seg(mut buf, w, h, 26.0, 830.0, 486.0, 830.0, 1.8, ink_r, ink_g, ink_b, 255)
+    draw_letterpress_str(mut buf, w, h, "KUKU TELETYPE", 142.0, 956.0, 14.0, 22.0, 17.5, 1.4, dim_r, dim_g, dim_b)
 
     buf
 }
@@ -1758,6 +1794,336 @@ pub fn bake_mode_panel_tex() -> Vec<u8> {
     buf
 }
 
+// ---------------------------------------------------------------------------
+// 8. 8連活字ドラム浮き彫り活字ストリップ ＋ アナログ指針メーター文字盤（512x256 RGBA8）
+//    上半分(y=0..128): 12面活字プレート (0..9, '.', '-') — R/G/B=金属明暗, A=浮き彫り高さ(0..255)
+//    下半分(y=128..256): アナログ指針メーター文字盤 (0=積, 1=乗, 2=被, 3=両)
+// ---------------------------------------------------------------------------
+
+pub fn bake_drum_meter_tex() -> Vec<u8> {
+    let w: u32 = 512
+    let h: u32 = 256
+    let total: u64 = (w * h * 4).to_u64()
+    let buf: Vec<u8> = Vec.with_capacity<u8>(total)
+    for _ in 0u64..(w * h).to_u64() {
+        buf.push(58)
+        buf.push(60)
+        buf.push(66)
+        buf.push(80)
+    }
+
+    // --- 上半分: 12面活字ストリップ (各セル幅 42px、x0 = k * 42 + 4) ---
+    for k in 0u32..12 {
+        let cx0: u32 = k * 42 + 4
+        let cw: u32 = 42
+        for ly in 0u32..128 {
+            let fy: f32 = ly.to_f32() / 128.0
+            for lx in 0u32..cw {
+                let fx: f32 = lx.to_f32() / cw.to_f32()
+                let px: i32 = (cx0 + lx).to_i32()
+                let py: i32 = ly.to_i32()
+                let n: f32 = app18.math.value_noise_2d(fx * 9.0 + k.to_f32() * 2.3, fy * 16.0, 811)
+                // 外周は深い区切り溝(暗いインク溜まり)、内側は削り出し鋼鉄台面
+                let border: bool = lx < 3 || lx >= cw - 3 || ly < 8 || ly >= 120
+                let rim: bool = !border && (lx < 6 || lx >= cw - 6 || ly < 14 || ly >= 114)
+                if border {
+                    put_px(mut buf, w, h, px, py, 24, 24, 28, 12)
+                } else if rim {
+                    let sh: f32 = 0.86 + n * 0.22
+                    put_px(mut buf, w, h, px, py, clamp_u8(122.0 * sh), clamp_u8(124.0 * sh), clamp_u8(130.0 * sh), 170)
+                } else {
+                    let sh: f32 = 0.82 + n * 0.24
+                    put_px(mut buf, w, h, px, py, clamp_u8(54.0 * sh), clamp_u8(56.0 * sh), clamp_u8(62.0 * sh), 72)
+                }
+            }
+        }
+        // 中央に大きく鮮明な浮き彫り金属活字（A=255 で強烈な立体バンプ＋銀白摩耗ハイライト！）
+        let gx: f32 = cx0.to_f32() + 8.0
+        let gy: f32 = 22.0
+        let gw: f32 = 26.0
+        let gh: f32 = 84.0
+        let cr: f32 = 224.0
+        let cg: f32 = 228.0
+        let cb: f32 = 236.0
+        if k < 10 {
+            draw_glyph_aniso(mut buf, w, h, k, gx, gy, gw, gh, 3.3, 1.0, cr, cg, cb, 255, true)
+        } else if k == 10 {
+            draw_disc(mut buf, w, h, cx0.to_f32() + 21.0, 82.0, 6.2, cr, cg, cb, 255)
+        } else {
+            draw_seg(mut buf, w, h, cx0.to_f32() + 10.0, 64.0, cx0.to_f32() + 32.0, 64.0, 3.8, cr, cg, cb, 255)
+        }
+    }
+
+    // --- 下半分 (y=128..256): アナログ指針メーター文字盤（512x128→物理2.24x1.60のアスペクト比2.86x補正済み真円扇形目盛り！） ---
+    for y in 128u32..256 {
+        let fy: f32 = (y - 128).to_f32() / 128.0
+        for x in 0u32..w {
+            let fx: f32 = x.to_f32() / w.to_f32()
+            let dx: f32 = (fx - 0.5) * 2.0
+            let dy: f32 = (fy - 0.5) * 2.0
+            // ガラス額縁が落とす柔らかな内周ドロップシャドウ＋アンティーク乳白琺瑯ムラ
+            let frame_x: f32 = std.f32.min(fx, 1.0 - fx)
+            let frame_y: f32 = std.f32.min(fy, 1.0 - fy)
+            let inset_sh: f32 = std.f32.min(
+                if frame_x < 0.08 { 0.72 + (frame_x / 0.08) * 0.28 } else { 1.0 },
+                if frame_y < 0.14 { 0.68 + (frame_y / 0.14) * 0.32 } else { 1.0 },
+            )
+            let vig: f32 = std.f32.clamp(1.0 - (dx * dx * 0.10 + dy * dy * 0.14), 0.78, 1.0)
+            let n: f32 = app18.math.value_noise_2d(fx * 18.0, fy * 14.0, 919)
+            let age: f32 = 0.94 + n * 0.08
+            put_px(
+                mut buf, w, h, x.to_i32(), y.to_i32(),
+                clamp_u8(244.0 * vig * inset_sh * age),
+                clamp_u8(234.0 * vig * inset_sh * age),
+                clamp_u8(206.0 * vig * inset_sh * age),
+                0,
+            )
+        }
+    }
+    // 物理平面 2.24 x 1.60 に貼ったとき完全な真円扇形になるアスペクト比 (sx = 2.857) 補正付き目盛り弧！
+    let mcx: f32 = 256.0
+    let mcy: f32 = 248.0
+    let m_ax: f32 = 2.857
+    let mr_in: f32 = 54.0
+    let mr_out: f32 = 64.0
+    for s in 0u32..48 {
+        let t0: f32 = -0.82 + (s.to_f32() / 48.0) * 1.64
+        let t1: f32 = -0.82 + ((s + 1).to_f32() / 48.0) * 1.64
+        let p0x: f32 = mcx + std.f32.sin(t0) * mr_in * m_ax
+        let p0y: f32 = mcy - std.f32.cos(t0) * mr_in
+        let p1x: f32 = mcx + std.f32.sin(t1) * mr_in * m_ax
+        let p1y: f32 = mcy - std.f32.cos(t1) * mr_in
+        draw_seg_aniso(mut buf, w, h, p0x, p0y, p1x, p1y, 1.6, 0.36, 36.0, 28.0, 22.0, 255)
+        // 右端ゾーン（モード4: 被乗数・乗数）の赤い強調弧
+        if s >= 34 {
+            let r0x: f32 = mcx + std.f32.sin(t0) * (mr_in - 4.5) * m_ax
+            let r0y: f32 = mcy - std.f32.cos(t0) * (mr_in - 4.5)
+            let r1x: f32 = mcx + std.f32.sin(t1) * (mr_in - 4.5) * m_ax
+            let r1y: f32 = mcy - std.f32.cos(t1) * (mr_in - 4.5)
+            draw_seg_aniso(mut buf, w, h, r0x, r0y, r1x, r1y, 2.4, 0.36, 188.0, 38.0, 24.0, 255)
+        }
+    }
+    // 細目盛り（19本）と4大目盛り（モード0..3: -0.72, -0.24, +0.24, +0.72 rad）
+    for tk in 0u32..19 {
+        let ang: f32 = -0.72 + (tk.to_f32() / 18.0) * 1.44
+        let is_maj: bool = (tk % 6) == 0
+        let r0: f32 = if is_maj { mr_in - 4.0 } else { mr_in }
+        let r1: f32 = if is_maj { mr_out + 5.0 } else { mr_out - 2.0 }
+        let lw: f32 = if is_maj { 2.6 } else { 1.4 }
+        let x0: f32 = mcx + std.f32.sin(ang) * r0 * m_ax
+        let y0: f32 = mcy - std.f32.cos(ang) * r0
+        let x1: f32 = mcx + std.f32.sin(ang) * r1 * m_ax
+        let y1: f32 = mcy - std.f32.cos(ang) * r1
+        let is_red_tk: bool = tk >= 16
+        let tr_c: f32 = if is_red_tk { 176.0 } else { 30.0 }
+        let tg_c: f32 = if is_red_tk { 34.0 } else { 22.0 }
+        let tb_c: f32 = if is_red_tk { 22.0 } else { 16.0 }
+        draw_seg_aniso(mut buf, w, h, x0, y0, x1, y1, lw, 0.36, tr_c, tg_c, tb_c, 255)
+    }
+    // 4大目盛りの数字ラベル "1", "2", "3", "4"（横伸び補正で真円フォント表示！）
+    let maj_angs: [f32; 4] = [-0.72, -0.24, 0.24, 0.72]
+    for mi in 0u64..4 {
+        let ang: f32 = maj_angs[mi]
+        let lx: f32 = mcx + std.f32.sin(ang) * (mr_out + 18.0) * m_ax - 17.0
+        let ly: f32 = mcy - std.f32.cos(ang) * (mr_out + 18.0) - 9.0
+        let cr_m: f32 = if mi == 3 { 176.0 } else { 28.0 }
+        let cg_m: f32 = if mi == 3 { 34.0 } else { 20.0 }
+        let cb_m: f32 = if mi == 3 { 22.0 } else { 14.0 }
+        draw_glyph_aniso(mut buf, w, h, (mi + 1).to_u32(), lx, ly, 34.0, 18.0, 2.2, 0.36, cr_m, cg_m, cb_m, 255, true)
+    }
+    // 中央 "MODE"（目盛り弧とピボットキャップの間の黄金位置 y=198 にクリア配置！）＋二重内枠線
+    draw_letterpress_str(mut buf, w, h, "MODE", 174.0, 198.0, 34.0, 15.0, 44.0, 1.75, 48.0, 36.0, 24.0)
+    // 文字盤外周の繊細な二重黒額縁線
+    draw_rrect_stroke_aniso(mut buf, w, h, 14.0, 134.0, 498.0, 249.0, 10.0, 2.2, 0.36, 48.0, 36.0, 24.0, 255)
+    draw_rrect_stroke_aniso(mut buf, w, h, 24.0, 138.0, 488.0, 245.0, 8.0, 1.1, 0.36, 128.0, 108.0, 82.0, 255)
+
+    buf
+}
+
+// ---------------------------------------------------------------------------
+// 9. 左側モード切替盤 専用高精細深緑 PCB 基板テクスチャ（1024x1024 RGBA8）
+//    ローカル盤面 X[-5.40..+5.40] -> u[0..1024], Z[-5.00..+5.00] -> v[0..1024]
+//    A チャンネル: 0=深緑ソルダーマスク, 165=銅箔45°トレース, 218=銀ハンダランド玉, 255=白シルク印刷
+// ---------------------------------------------------------------------------
+
+const MPCB_W: u32 = 1024
+const MPCB_H: u32 = 1024
+
+priv fn mpcb_u(lx: f32) -> f32 { ((lx + 5.40) / 10.80) * 1024.0 }
+priv fn mpcb_v(lz: f32) -> f32 { ((lz + 5.00) / 10.00) * 1024.0 }
+
+priv fn draw_mpcb_trace(mut buf: Vec<u8>, x0: f32, z0: f32, x1: f32, z1: f32, rad_px: f32) {
+    // 深緑レジスト越しにうっすら金色に浮き出る銅箔トレース（A=168）
+    draw_seg(mut buf, MPCB_W, MPCB_H, mpcb_u(x0), mpcb_v(z0), mpcb_u(x1), mpcb_v(z1), rad_px, 68.0, 134.0, 74.0, 168)
+}
+
+priv fn draw_mpcb_pad(mut buf: Vec<u8>, lx: f32, lz: f32, r_px: f32) {
+    let cx: f32 = mpcb_u(lx)
+    let cy: f32 = mpcb_v(lz)
+    draw_disc(mut buf, MPCB_W, MPCB_H, cx, cy, r_px * 1.18, 198.0, 168.0, 96.0, 178)
+    draw_disc(mut buf, MPCB_W, MPCB_H, cx, cy, r_px * 0.88, 232.0, 234.0, 238.0, 218)
+    draw_disc(mut buf, MPCB_W, MPCB_H, cx, cy, r_px * 0.32, 26.0, 32.0, 24.0, 0)
+}
+
+priv fn draw_mpcb_route(mut buf: Vec<u8>, x0: f32, z0: f32, x1: f32, z1: f32, rad_px: f32) {
+    let dx: f32 = x1 - x0
+    let dz: f32 = z1 - z0
+    let adx: f32 = std.f32.abs(dx)
+    let adz: f32 = std.f32.abs(dz)
+    let diag: f32 = std.f32.min(adx, adz) * 0.48
+    let sx: f32 = if dx >= 0.0 { 1.0 } else { -1.0 }
+    let sz: f32 = if dz >= 0.0 { 1.0 } else { -1.0 }
+    let mx: f32 = x0 + sx * diag
+    let mz: f32 = z0 + sz * diag
+    draw_mpcb_trace(mut buf, x0, z0, mx, mz, rad_px)
+    if adx > adz {
+        let mx2: f32 = x1 - sx * (diag * 0.42)
+        draw_mpcb_trace(mut buf, mx, mz, mx2, mz, rad_px)
+        draw_mpcb_trace(mut buf, mx2, mz, x1, z1, rad_px)
+    } else {
+        let mz2: f32 = z1 - sz * (diag * 0.42)
+        draw_mpcb_trace(mut buf, mx, mz, mx, mz2, rad_px)
+        draw_mpcb_trace(mut buf, mx, mz2, x1, z1, rad_px)
+    }
+    draw_mpcb_pad(mut buf, x0, z0, rad_px * 1.9)
+    draw_mpcb_pad(mut buf, x1, z1, rad_px * 1.9)
+}
+
+priv fn stamp_mpcb_ic(mut buf: Vec<u8>, cx: f32, cz: f32, sx: f32, sz: f32, pins: u32) {
+    draw_rect_stroke_aniso(
+        mut buf, MPCB_W, MPCB_H,
+        mpcb_u(cx - sx * 0.54), mpcb_v(cz - sz * 0.58),
+        mpcb_u(cx + sx * 0.54), mpcb_v(cz + sz * 0.58),
+        1.4, 1.0, 232.0, 230.0, 218.0, 255,
+    )
+    let nf: f32 = if pins > 1 { (pins - 1).to_f32() } else { 1.0 }
+    for p in 0u32..pins {
+        let frac: f32 = p.to_f32() / nf - 0.5
+        let px: f32 = cx + frac * (sx * 0.80)
+        let zt: f32 = cz - sz * 0.56
+        let zb: f32 = cz + sz * 0.56
+        draw_mpcb_pad(mut buf, px, zt, 4.2)
+        draw_mpcb_pad(mut buf, px, zb, 4.2)
+        draw_mpcb_trace(mut buf, px, zt, px, zt - 0.24, 1.7)
+        draw_mpcb_trace(mut buf, px, zb, px, zb + 0.24, 1.7)
+    }
+}
+
+pub fn bake_mode_pcb_tex() -> Vec<u8> {
+    let total: u64 = (MPCB_W * MPCB_H * 4).to_u64()
+    let buf: Vec<u8> = Vec.with_capacity<u8>(total)
+
+    // 深エメラルドグリーン FR-4 ソルダーマスク地肌＋外周の繊細な銅グランド枠
+    for y in 0u32..MPCB_H {
+        let fy: f32 = y.to_f32() / MPCB_H.to_f32()
+        for x in 0u32..MPCB_W {
+            let fx: f32 = x.to_f32() / MPCB_W.to_f32()
+            let n0: f32 = app18.math.value_noise_2d(fx * 9.0 + 2.1, fy * 9.0 + 4.3, 827)
+            let n1: f32 = app18.math.value_noise_2d(fx * 28.0 + 5.7, fy * 28.0 + 1.4, 853)
+            let m: f32 = n0 * 0.65 + n1 * 0.35
+            let is_gnd: bool = fx < 0.022 || fx > 0.978 || fy < 0.022 || fy > 0.978
+            if is_gnd {
+                let cu: f32 = 0.82 + m * 0.22
+                buf.push(clamp_u8(94.0 * cu))
+                buf.push(clamp_u8(136.0 * cu))
+                buf.push(clamp_u8(84.0 * cu))
+                buf.push(142)
+            } else {
+                let s: f32 = 0.86 + m * 0.24
+                buf.push(clamp_u8(24.0 * s))
+                buf.push(clamp_u8(74.0 * s))
+                buf.push(clamp_u8(46.0 * s))
+                buf.push(0)
+            }
+        }
+    }
+
+    // 1. 外周電源レール（+5V / GND）＆等間隔スルーホールビア列
+    draw_mpcb_trace(mut buf, -5.05, -4.68, 5.05, -4.68, 2.8)
+    draw_mpcb_trace(mut buf, -5.05,  4.68, 5.05,  4.68, 2.8)
+    draw_mpcb_trace(mut buf, -5.05, -4.68, -5.05, 4.68, 2.8)
+    draw_mpcb_trace(mut buf,  5.05, -4.68,  5.05, 4.68, 2.8)
+    for k in 0u32..14 {
+        let kx: f32 = -4.55 + k.to_f32() * 0.70
+        draw_mpcb_pad(mut buf, kx, -4.68, 3.6)
+        draw_mpcb_pad(mut buf, kx,  4.68, 3.6)
+    }
+    for k in 0u32..12 {
+        let kz: f32 = -4.05 + k.to_f32() * 0.74
+        draw_mpcb_pad(mut buf, -5.05, kz, 3.4)
+        draw_mpcb_pad(mut buf,  5.05, kz, 3.4)
+    }
+
+    // 2. 上部電子デッキ↔4連モードボタン↔右側航空コネクタを結ぶ高密度 45°銅箔バス配線！
+    // 中央縦バス（ボタン列の間のスリット x = -0.14..+0.14 を駆け抜ける4本並行線）
+    for i in 0u32..4 {
+        let bx: f32 = -0.12 + i.to_f32() * 0.08
+        draw_mpcb_trace(mut buf, bx, -3.10, bx, 2.62, 1.55)
+    }
+    // 中段横バス（上2ボタンと下2ボタンの間 z = -0.26..-0.04 を走る4本並行線）
+    for i in 0u32..4 {
+        let bz: f32 = -0.24 + i.to_f32() * 0.068
+        draw_mpcb_trace(mut buf, -4.95, bz, 4.95, bz, 1.55)
+    }
+    // 仕切りバー下（z = 2.55..2.78）と最下部（z = 4.38..4.62）の横データバス
+    for i in 0u32..3 {
+        let bz: f32 = 2.52 + i.to_f32() * 0.10
+        draw_mpcb_trace(mut buf, -4.95, bz, 4.95, bz, 1.50)
+    }
+    for i in 0u32..3 {
+        let bz: f32 = 4.38 + i.to_f32() * 0.10
+        draw_mpcb_trace(mut buf, -4.60, bz, 4.60, bz, 1.50)
+    }
+    // 上部左右の電子部品群→銘板下→奥側リレー/メーター/歯車へ抜ける45°有機配線束
+    for i in 0u32..6 {
+        let fi: f32 = i.to_f32()
+        draw_mpcb_route(mut buf, -4.65 + fi * 0.34, -4.45, -4.20 + fi * 0.42, -2.92, 1.65)
+        draw_mpcb_route(mut buf,  2.95 + fi * 0.34, -4.45,  2.70 + fi * 0.42, -2.92, 1.65)
+    }
+    // 右端コネクタ方向（x=+4.75..+5.05, z=-1.60 / +1.20）へ集束する出力バス
+    for i in 0u32..5 {
+        let fi: f32 = i.to_f32()
+        draw_mpcb_route(mut buf, 4.76, -2.35 + fi * 0.36, 5.04, -1.85 + fi * 0.14, 1.50)
+        draw_mpcb_route(mut buf, 4.76,  0.45 + fi * 0.36, 5.04,  0.95 + fi * 0.14, 1.50)
+    }
+
+    // 3. 上部左右の DIP IC フットプリント＋抵抗・コンデンサ用銀ハンダランド群
+    stamp_mpcb_ic(mut buf, -3.72, -3.72, 1.38, 0.56, 6)
+    stamp_mpcb_ic(mut buf,  3.72, -3.72, 1.38, 0.56, 6)
+    // 上部抵抗＆コンデンサのランド
+    let r_xs: [f32; 6] = [-4.62, -4.32, -2.84, 2.84, 4.32, 4.62]
+    for i in 0u64..6 {
+        let rx: f32 = r_xs[i]
+        draw_mpcb_pad(mut buf, rx, -4.25, 3.8)
+        draw_mpcb_pad(mut buf, rx, -3.22, 3.8)
+    }
+    // 左右エッジの縦部品ランド
+    let edge_zs: [f32; 5] = [-2.10, -0.85, 0.65, 1.95, 3.55]
+    for i in 0u64..5 {
+        let ez: f32 = edge_zs[i]
+        draw_mpcb_pad(mut buf, -4.92, ez - 0.30, 3.4)
+        draw_mpcb_pad(mut buf, -4.92, ez + 0.30, 3.4)
+        draw_mpcb_pad(mut buf,  4.92, ez - 0.30, 3.4)
+        draw_mpcb_pad(mut buf,  4.92, ez + 0.30, 3.4)
+    }
+
+    // 4. 白シルク印刷（外周技術枠線・ボタン番号 SW1..4 / RNG1..3・基板型番）
+    let sr: f32 = 236.0
+    let sg: f32 = 234.0
+    let sb: f32 = 222.0
+    draw_rrect_stroke_aniso(mut buf, MPCB_W, MPCB_H, 26.0, 26.0, 998.0, 998.0, 14.0, 1.6, 1.0, sr, sg, sb, 255)
+    // ボタンラベルシルク（部品パッド・ベゼルと1pxも重ならないクリアな緑基板余白へ精密整列！）
+    draw_letterpress_str(mut buf, MPCB_W, MPCB_H, "SW1", 122.0, 190.0, 12.0, 16.0, 15.0, 1.35, sr, sg, sb)
+    draw_letterpress_str(mut buf, MPCB_W, MPCB_H, "SW2", 526.0, 190.0, 12.0, 16.0, 15.0, 1.35, sr, sg, sb)
+    draw_letterpress_str(mut buf, MPCB_W, MPCB_H, "SW3", 72.0,  468.0, 12.0, 16.0, 15.0, 1.35, sr, sg, sb)
+    draw_letterpress_str(mut buf, MPCB_W, MPCB_H, "SW4", 526.0, 468.0, 12.0, 16.0, 15.0, 1.35, sr, sg, sb)
+    draw_letterpress_str(mut buf, MPCB_W, MPCB_H, "U1",  140.0, 56.0,  11.0, 15.0, 14.0, 1.3,  sr, sg, sb)
+    draw_letterpress_str(mut buf, MPCB_W, MPCB_H, "U2",  840.0, 56.0,  11.0, 15.0, 14.0, 1.3,  sr, sg, sb)
+    draw_letterpress_str(mut buf, MPCB_W, MPCB_H, "RANGE SELECT   KUKU-CTRL REV.4", 244.0, 956.0, 12.0, 18.0, 15.5, 1.35, sr, sg, sb)
+
+    buf
+}
+
 test "baked textures have expected byte lengths" {
     let key = bake_key_atlas()
     assert key.len() == 1024 * 128 * 4
@@ -1777,4 +2143,8 @@ test "baked textures have expected byte lengths" {
     assert rnk.len() == 512 * 1024 * 4
     let mpt = bake_mode_panel_tex()
     assert mpt.len() == 512 * 512 * 4
+    let dm = bake_drum_meter_tex()
+    assert dm.len() == 512 * 256 * 4
+    let mpcb = bake_mode_pcb_tex()
+    assert mpcb.len() == 1024 * 1024 * 4
 }

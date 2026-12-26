@@ -312,6 +312,241 @@ pub fn build_desk_mesh() -> app18.math.MeshBuilder {
     app18.math.mb_box_rot_y(mut mb, 21.52, desk_y + 0.12, -8.46, 3.80, 0.055, 0.18, 0.56, app18.math.v3(0.36, 0.38, 0.41), 0.38, 0.90, 5.0)
     app18.math.mb_box_rot_y(mut mb, 23.22, desk_y + 0.13, -7.38, 0.46, 0.065, 0.34, 0.60, app18.math.v3(0.40, 0.42, 0.45), 0.36, 0.92, 5.0)
 
+    // === 右側ランキング印刷機（X=42.0, Z=1.80）周囲のアンティーク工房小物 ===
+    // 1. 予備のアンティーク古紙ロール (32.8, -4.60, 斜め配置: 閉じた端面キャップ＋巻き層＋紙芯＋同じ角度で自然にめくれた無地紙端！)
+    let pr_roll_c = app18.math.v3(0.87, 0.80, 0.67)
+    let pr_core_c = app18.math.v3(0.38, 0.25, 0.14)
+    let roll_tmp = app18.math.mb_new()
+    // ローカル X 軸方向にロールを構築してから Y 軸回転して机上へ配置（端面キャップが完全に閉じて中空ゼロ！）
+    app18.math.mb_cyl_x(mut roll_tmp, -2.55, 0.92, 0.0, 0.92, 5.10, 32, pr_roll_c, 0.84, 0.0, 16.0)
+    app18.math.mb_cyl_x(mut roll_tmp, -2.58, 0.92, 0.0, 0.40, 5.16, 20, pr_core_c, 0.86, 0.0, 0.0)
+    app18.math.mb_cyl_x(mut roll_tmp, -2.60, 0.92, 0.0, 0.28, 5.20, 18, app18.math.v3(0.05, 0.03, 0.02), 0.95, 0.0, 0.0)
+    // 中央の渋い麻紙帯ベルト＋同じ軸方向へ自然に少しだけめくれ出た無地の古紙端（十字交差ゼロ！）
+    app18.math.mb_cyl_x(mut roll_tmp, -0.26, 0.92, 0.0, 0.945, 0.52, 30, app18.math.v3(0.56, 0.44, 0.28), 0.88, 0.0, 0.0)
+    app18.math.mb_box(mut roll_tmp, 0.0, 0.03, 0.96, 5.06, 0.04, 1.38, pr_roll_c, 0.86, 0.0, 16.0)
+    let r_ang: f32 = 0.78
+    let r_ca: f32 = std.f32.cos(r_ang)
+    let r_sa: f32 = std.f32.sin(r_ang)
+    let r_vbase: u32 = app18.math.mb_vert_count(mb)
+    let r_vn: u64 = roll_tmp.verts.len() / 14
+    for vi in 0u64..r_vn {
+        let o: u64 = vi * 14
+        let lx: f32 = roll_tmp.verts[o]
+        let ly: f32 = roll_tmp.verts[o + 1]
+        let lz: f32 = roll_tmp.verts[o + 2]
+        let nx: f32 = roll_tmp.verts[o + 3]
+        let ny: f32 = roll_tmp.verts[o + 4]
+        let nz: f32 = roll_tmp.verts[o + 5]
+        let _ = app18.math.mb_push_v(
+            mut mb,
+            app18.math.v3(32.85 + lx * r_ca - lz * r_sa, desk_y + ly, -4.65 + lx * r_sa + lz * r_ca),
+            app18.math.v3(nx * r_ca - nz * r_sa, ny, nx * r_sa + nz * r_ca),
+            roll_tmp.verts[o + 6], roll_tmp.verts[o + 7],
+            app18.math.v3(roll_tmp.verts[o + 8], roll_tmp.verts[o + 9], roll_tmp.verts[o + 10]),
+            roll_tmp.verts[o + 11], roll_tmp.verts[o + 12], roll_tmp.verts[o + 13],
+        )
+    }
+    for ii in 0u64..roll_tmp.indices.len() {
+        mb.indices.push(r_vbase + roll_tmp.indices[ii])
+    }
+
+    // 2. アンティークガラス製インク瓶 (50.8, -3.20: 重厚八角濃茶ガラス瓶＋紙ラベル＋真鍮ローレット蓋！)
+    let ink_x: f32 = 50.80
+    let ink_z: f32 = -3.20
+    let ink_glass = app18.math.v3(0.055, 0.042, 0.032)
+    let ink_rim   = app18.math.v3(0.18, 0.15, 0.11)
+    // 底の厚ガラス台座＋八角形ボトル胴＋丸肩テーパー＋首＋ローレット真鍮スクリューキャップ
+    app18.math.mb_cyl_y(mut mb, ink_x, desk_y,        ink_z, 1.24, 1.22, 0.22, 8, ink_rim, 0.12, 0.14, 0.0, true, true)
+    app18.math.mb_cyl_y(mut mb, ink_x, desk_y + 0.22, ink_z, 1.18, 1.16, 1.38, 8, ink_glass, 0.09, 0.12, 0.0, true, false)
+    app18.math.mb_cyl_y(mut mb, ink_x, desk_y + 1.60, ink_z, 1.16, 0.62, 0.42, 16, ink_glass, 0.09, 0.12, 0.0, true, false)
+    app18.math.mb_cyl_y(mut mb, ink_x, desk_y + 2.02, ink_z, 0.62, 0.62, 0.26, 20, ink_rim, 0.14, 0.12, 0.0, true, false)
+    // ローレット付き真鍮スクリューキャップ＋天面旋盤段差
+    app18.math.mb_cyl_y(mut mb, ink_x, desk_y + 2.24, ink_z, 0.72, 0.72, 0.44, 28, col_brass(), 0.22, 0.95, 9.0, true, false)
+    app18.math.mb_cyl_y(mut mb, ink_x, desk_y + 2.68, ink_z, 0.66, 0.62, 0.08, 24, col_brass_dark(), 0.20, 0.96, 18.0, true, false)
+    // 瓶の手前斜め側面に貼られたアンティーククリーム紙ラベル（matId=31.0: 二重黒枠＋活版文字＋インク滲み！）
+    app18.math.mb_box_rot_y(mut mb, ink_x - 0.36, desk_y + 0.94, ink_z + 0.98, 1.02, 0.82, 0.04, -0.34, app18.math.v3(0.88, 0.81, 0.66), 0.84, 0.0, 31.0)
+    // 2b. インク瓶の隣に斜めに添えたアンティーク木軸つけペン（ウォールナット軸＋真鍮口金＋鋭利な銀鋼Gペン先！）
+    let pen_p0 = app18.math.v3(49.25, desk_y + 0.16, -6.45)
+    let pen_p1 = app18.math.v3(52.55, desk_y + 0.22, -8.55)
+    let pen_p2 = app18.math.v3(48.65, desk_y + 0.14, -6.08)
+    let pen_tip = app18.math.v3(47.90, desk_y + 0.10, -5.60)
+    app18.math.mb_rod(mut mb, pen_p0, pen_p1, 0.18, 0.11, 14, app18.math.v3(0.24, 0.11, 0.05), 0.34, 0.04, 0.0)
+    app18.math.mb_rod(mut mb, pen_p2, pen_p0, 0.16, 0.185, 14, col_brass(), 0.20, 0.96, 18.0)
+    app18.math.mb_rod(mut mb, pen_tip, pen_p2, 0.015, 0.135, 12, col_chrome(), 0.14, 0.98, 5.0)
+
+    // 3. 真鍮製ヴィンテージ・オイル差し（オイラー）(51.4, 3.90: 旋盤真鍮タンク＋ローレット首＋長細赤銅テーパーノズル！)
+    let oil_x: f32 = 51.40
+    let oil_z: f32 = 3.90
+    app18.math.mb_cyl_y(mut mb, oil_x, desk_y,        oil_z, 1.32, 1.28, 0.16, 30, col_brass_dark(), 0.24, 0.94, 18.0, true, true)
+    app18.math.mb_cyl_y(mut mb, oil_x, desk_y + 0.16, oil_z, 1.24, 1.02, 0.88, 30, col_brass(), 0.20, 0.96, 18.0, true, false)
+    app18.math.mb_torus(mut mb, oil_x, desk_y + 0.18, oil_z, 1.26, 0.065, 30, 8, 0, col_brass(), 0.20, 0.96, 5.0)
+    app18.math.mb_cyl_y(mut mb, oil_x, desk_y + 1.04, oil_z, 0.44, 0.42, 0.24, 24, col_brass_dark(), 0.22, 0.95, 9.0, true, false)
+    app18.math.mb_cyl_y(mut mb, oil_x, desk_y + 1.28, oil_z, 0.28, 0.26, 0.18, 6, col_brass(), 0.19, 0.96, 5.0, true, false)
+    // 斜め上・左奥へ優雅に伸びる細長いテーパー赤銅注油ノズル
+    app18.math.mb_rod(
+        mut mb,
+        app18.math.v3(oil_x, desk_y + 1.44, oil_z),
+        app18.math.v3(oil_x - 1.95, desk_y + 2.72, oil_z - 1.45),
+        0.135, 0.042, 14, col_copper(), 0.20, 0.96, 5.0,
+    )
+    app18.math.mb_sphere(mut mb, oil_x - 1.98, desk_y + 2.74, oil_z - 1.47, 0.052, 8, 10, col_brass(), 0.18, 0.96, 5.0)
+
+    // 4. 印刷機左脇のメンテナンス予備小物（深い燻しブロンズ平歯車 1 枚＋転がるマイナスビス 2 本＋六角ナット 2 個）
+    let sp_gx: f32 = 33.40
+    let sp_gz: f32 = 0.65
+    let g_tmp = app18.math.mb_new()
+    app18.math.mb_gear(mut g_tmp, 18, 0.92, 1.12, 0.58, 0.28, 0.22, 5, app18.math.v3(0.56, 0.42, 0.20), 0.30, 0.92, 5.0)
+    let g_vbase: u32 = app18.math.mb_vert_count(mb)
+    let g_vn: u64 = g_tmp.verts.len() / 14
+    for vi in 0u64..g_vn {
+        let o: u64 = vi * 14
+        let _ = app18.math.mb_push_v(
+            mut mb,
+            app18.math.v3(g_tmp.verts[o] + sp_gx, g_tmp.verts[o + 1] + desk_y + 0.12, g_tmp.verts[o + 2] + sp_gz),
+            app18.math.v3(g_tmp.verts[o + 3], g_tmp.verts[o + 4], g_tmp.verts[o + 5]),
+            g_tmp.verts[o + 6], g_tmp.verts[o + 7],
+            app18.math.v3(g_tmp.verts[o + 8], g_tmp.verts[o + 9], g_tmp.verts[o + 10]),
+            g_tmp.verts[o + 11], g_tmp.verts[o + 12], g_tmp.verts[o + 13],
+        )
+    }
+    for ii in 0u64..g_tmp.indices.len() {
+        mb.indices.push(g_vbase + g_tmp.indices[ii])
+    }
+    // 歯車中心のクロームブッシング＆軸穴
+    app18.math.mb_cyl_y(mut mb, sp_gx, desk_y + 0.22, sp_gz, 0.22, 0.20, 0.04, 16, col_steel(), 0.22, 0.95, 5.0, true, false)
+    app18.math.mb_cyl_y(mut mb, sp_gx, desk_y + 0.255, sp_gz, 0.11, 0.11, 0.02, 12, app18.math.v3(0.05, 0.03, 0.02), 0.9, 0.0, 0.0, true, false)
+    // 脇に転がる真鍮六角ナット 2 個＆真鍮マイナスビス 2 本
+    app18.math.mb_cyl_y(mut mb, 34.90, desk_y, 1.85, 0.24, 0.24, 0.16, 6, col_brass_dark(), 0.22, 0.95, 5.0, true, true)
+    app18.math.mb_cyl_y(mut mb, 34.90, desk_y + 0.16, 1.85, 0.11, 0.11, 0.02, 10, app18.math.v3(0.05, 0.03, 0.02), 0.9, 0.0, 0.0, true, false)
+    app18.math.mb_cyl_y(mut mb, 35.45, desk_y, 1.32, 0.20, 0.20, 0.14, 6, col_brass(), 0.20, 0.96, 5.0, true, true)
+    app18.math.mb_cyl_y(mut mb, 35.45, desk_y + 0.14, 1.32, 0.09, 0.09, 0.02, 10, app18.math.v3(0.05, 0.03, 0.02), 0.9, 0.0, 0.0, true, false)
+    // 転がったマイナスビス 2 本
+    app18.math.mb_rod(mut mb, app18.math.v3(33.90, desk_y + 0.12, 2.55), app18.math.v3(34.68, desk_y + 0.10, 2.78), 0.085, 0.075, 10, col_brass_dark(), 0.24, 0.94, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(33.76, desk_y + 0.15, 2.51), app18.math.v3(33.92, desk_y + 0.14, 2.56), 0.18, 0.16, 14, col_brass(), 0.20, 0.96, 18.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(34.80, desk_y + 0.11, -1.10), app18.math.v3(35.42, desk_y + 0.09, -0.68), 0.075, 0.068, 10, col_steel(), 0.20, 0.96, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(34.68, desk_y + 0.13, -1.18), app18.math.v3(34.82, desk_y + 0.12, -1.09), 0.16, 0.14, 14, col_chrome(), 0.18, 0.97, 5.0)
+
+    // === 左側モード切替盤（X=-42.0, Z=+0.60）周囲の電子工房小物 ===
+    // 1. ヴィンテージ精密マイナスドライバー (-51.5, -1.80: 6本リブ赤×黒アセテート柄＋真鍮フェルール＋クローム軸＋平研ぎ刃！)
+    let drv_tmp = app18.math.mb_new()
+    let drv_red = app18.math.v3(0.68, 0.11, 0.08)
+    let drv_blk = app18.math.v3(0.07, 0.07, 0.08)
+    // アセテート柄本体（X: -3.2 .. -0.3）＋後端丸キャップ＋6本黒溝リブ＋段付き真鍮フェルール＋クローム軸＋平刃先
+    app18.math.mb_cyl_x(mut drv_tmp, -3.10, 0.44, 0.0, 0.42, 2.70, 22, drv_red, 0.26, 0.05, 0.0)
+    app18.math.mb_sphere(mut drv_tmp, -3.12, 0.44, 0.0, 0.41, 10, 14, drv_red, 0.26, 0.05, 0.0)
+    app18.math.mb_cyl_x(mut drv_tmp, -0.45, 0.44, 0.0, 0.34, 0.36, 18, drv_blk, 0.38, 0.04, 0.0)
+    for rb in 0u32..6 {
+        let ra: f32 = (rb.to_f32() / 6.0) * std.f32.TAU
+        let ry: f32 = 0.44 + std.f32.cos(ra) * 0.41
+        let rz: f32 = std.f32.sin(ra) * 0.41
+        app18.math.mb_rod(mut drv_tmp, app18.math.v3(-2.95, ry, rz), app18.math.v3(-0.55, ry, rz), 0.068, 0.068, 8, drv_blk, 0.42, 0.04, 0.0)
+    }
+    app18.math.mb_cyl_x(mut drv_tmp, -0.10, 0.44, 0.0, 0.24, 0.42, 18, col_brass(), 0.20, 0.96, 9.0)
+    app18.math.mb_cyl_x(mut drv_tmp,  0.32, 0.44, 0.0, 0.11, 3.10, 14, col_chrome(), 0.15, 0.97, 5.0)
+    // 平研ぎマイナス先端ブレード
+    app18.math.mb_box(mut drv_tmp, 3.62, 0.44, 0.0, 0.56, 0.045, 0.22, col_steel(), 0.20, 0.96, 5.0)
+    let d_ang: f32 = 1.24
+    let d_ca: f32 = std.f32.cos(d_ang)
+    let d_sa: f32 = std.f32.sin(d_ang)
+    let d_vbase: u32 = app18.math.mb_vert_count(mb)
+    let d_vn: u64 = drv_tmp.verts.len() / 14
+    for vi in 0u64..d_vn {
+        let o: u64 = vi * 14
+        let lx: f32 = drv_tmp.verts[o]
+        let ly: f32 = drv_tmp.verts[o + 1]
+        let lz: f32 = drv_tmp.verts[o + 2]
+        let nx: f32 = drv_tmp.verts[o + 3]
+        let ny: f32 = drv_tmp.verts[o + 4]
+        let nz: f32 = drv_tmp.verts[o + 5]
+        let _ = app18.math.mb_push_v(
+            mut mb,
+            app18.math.v3(-51.30 + lx * d_ca - lz * d_sa, desk_y + ly, -2.10 + lx * d_sa + lz * d_ca),
+            app18.math.v3(nx * d_ca - nz * d_sa, ny, nx * d_sa + nz * d_ca),
+            drv_tmp.verts[o + 6], drv_tmp.verts[o + 7],
+            app18.math.v3(drv_tmp.verts[o + 8], drv_tmp.verts[o + 9], drv_tmp.verts[o + 10]),
+            drv_tmp.verts[o + 11], drv_tmp.verts[o + 12], drv_tmp.verts[o + 13],
+        )
+    }
+    for ii in 0u64..drv_tmp.indices.len() {
+        mb.indices.push(d_vbase + drv_tmp.indices[ii])
+    }
+
+    // 2. アルミ削り出し小部品皿（サテンアルマイト浅皿 matId=5.0: -51.6, +4.20、中に真鍮ビス＋カラー帯付き抵抗2本＋六角ナット＋セラミックコンデンサ！）
+    let tx_p: f32 = -51.60
+    let tz_p: f32 = 4.20
+    let alu_c = app18.math.v3(0.56, 0.58, 0.62)
+    let alu_d = app18.math.v3(0.36, 0.38, 0.42)
+    app18.math.mb_cyl_y(mut mb, tx_p, desk_y,        tz_p, 1.88, 1.96, 0.14, 36, alu_d, 0.30, 0.92, 5.0, true, true)
+    app18.math.mb_cyl_y(mut mb, tx_p, desk_y + 0.14, tz_p, 1.72, 1.72, 0.04, 34, alu_c, 0.28, 0.92, 5.0, true, false)
+    app18.math.mb_torus(mut mb, tx_p, desk_y + 0.18, tz_p, 1.38, 0.025, 32, 6, 0, alu_d, 0.28, 0.92, 5.0)
+    app18.math.mb_torus(mut mb, tx_p, desk_y + 0.30, tz_p, 1.88, 0.13, 36, 10, 0, alu_c, 0.22, 0.95, 5.0)
+    // 皿の中の小部品群（真鍮ビス2本・六角ナット2個・カラーコード帯付き抵抗2本・黄土セラミックコンデンサ1個）
+    app18.math.mb_rod(mut mb, app18.math.v3(tx_p - 0.85, desk_y + 0.26, tz_p - 0.35), app18.math.v3(tx_p - 0.18, desk_y + 0.24, tz_p - 0.10), 0.08, 0.07, 10, col_brass_dark(), 0.24, 0.94, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(tx_p - 0.98, desk_y + 0.28, tz_p - 0.40), app18.math.v3(tx_p - 0.82, desk_y + 0.27, tz_p - 0.34), 0.17, 0.15, 14, col_brass(), 0.20, 0.96, 18.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(tx_p + 0.20, desk_y + 0.26, tz_p + 0.65), app18.math.v3(tx_p + 0.85, desk_y + 0.24, tz_p + 0.38), 0.075, 0.068, 10, col_brass(), 0.22, 0.95, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(tx_p + 0.08, desk_y + 0.28, tz_p + 0.70), app18.math.v3(tx_p + 0.22, desk_y + 0.27, tz_p + 0.64), 0.16, 0.14, 14, col_brass(), 0.20, 0.96, 18.0)
+    app18.math.mb_cyl_y(mut mb, tx_p + 0.55, desk_y + 0.18, tz_p - 0.55, 0.22, 0.22, 0.14, 6, col_brass(), 0.20, 0.96, 5.0, true, false)
+    app18.math.mb_cyl_y(mut mb, tx_p - 0.45, desk_y + 0.18, tz_p + 0.52, 0.20, 0.20, 0.14, 6, col_brass_dark(), 0.22, 0.95, 5.0, true, false)
+    // 皿の中のカラーコード帯付き抵抗 2 本
+    let rb_p0 = app18.math.v3(tx_p - 0.25, desk_y + 0.26, tz_p - 0.82)
+    let rb_p1 = app18.math.v3(tx_p + 0.32, desk_y + 0.26, tz_p - 0.74)
+    app18.math.mb_rod(mut mb, rb_p0, rb_p1, 0.105, 0.105, 10, app18.math.v3(0.76, 0.60, 0.42), 0.28, 0.04, 0.0)
+    app18.math.mb_rod(mut mb, app18.math.v3_lerp(rb_p0, rb_p1, 0.18), app18.math.v3_lerp(rb_p0, rb_p1, 0.30), 0.112, 0.112, 10, app18.math.v3(0.78, 0.14, 0.12), 0.30, 0.02, 0.0)
+    app18.math.mb_rod(mut mb, app18.math.v3_lerp(rb_p0, rb_p1, 0.42), app18.math.v3_lerp(rb_p0, rb_p1, 0.54), 0.112, 0.112, 10, app18.math.v3(0.16, 0.52, 0.20), 0.30, 0.02, 0.0)
+    app18.math.mb_rod(mut mb, app18.math.v3_lerp(rb_p0, rb_p1, 0.70), app18.math.v3_lerp(rb_p0, rb_p1, 0.80), 0.112, 0.112, 10, col_brass(), 0.20, 0.95, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(tx_p - 0.55, desk_y + 0.24, tz_p - 0.86), app18.math.v3(tx_p + 0.62, desk_y + 0.24, tz_p - 0.70), 0.028, 0.028, 6, col_chrome(), 0.18, 0.96, 5.0)
+    let rb_q0 = app18.math.v3(tx_p + 0.05, desk_y + 0.26, tz_p + 0.06)
+    let rb_q1 = app18.math.v3(tx_p + 0.62, desk_y + 0.26, tz_p - 0.04)
+    app18.math.mb_rod(mut mb, rb_q0, rb_q1, 0.105, 0.105, 10, app18.math.v3(0.72, 0.56, 0.38), 0.28, 0.04, 0.0)
+    app18.math.mb_rod(mut mb, app18.math.v3_lerp(rb_q0, rb_q1, 0.20), app18.math.v3_lerp(rb_q0, rb_q1, 0.32), 0.112, 0.112, 10, app18.math.v3(0.88, 0.46, 0.08), 0.30, 0.02, 0.0)
+    app18.math.mb_rod(mut mb, app18.math.v3_lerp(rb_q0, rb_q1, 0.45), app18.math.v3_lerp(rb_q0, rb_q1, 0.57), 0.112, 0.112, 10, app18.math.v3(0.46, 0.18, 0.62), 0.30, 0.02, 0.0)
+    app18.math.mb_rod(mut mb, app18.math.v3_lerp(rb_q0, rb_q1, 0.72), app18.math.v3_lerp(rb_q0, rb_q1, 0.82), 0.112, 0.112, 10, col_brass(), 0.20, 0.95, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(tx_p - 0.25, desk_y + 0.24, tz_p + 0.11), app18.math.v3(tx_p + 0.92, desk_y + 0.24, tz_p - 0.09), 0.028, 0.028, 6, col_chrome(), 0.18, 0.96, 5.0)
+    // 皿の中の黄土セラミックディスクコンデンサ1個
+    app18.math.mb_cyl_y(mut mb, tx_p - 0.78, desk_y + 0.19, tz_p + 0.22, 0.22, 0.20, 0.08, 16, app18.math.v3(0.82, 0.52, 0.20), 0.30, 0.04, 0.0, true, false)
+
+    // 3. 右下机上のカラフルなフックアップ配線束＆真鍮タイバンド (-33.0, +4.90)
+    let w_cols: [f32; 12] = [
+        0.78, 0.14, 0.10,
+        0.84, 0.66, 0.14,
+        0.16, 0.52, 0.22,
+        0.18, 0.34, 0.72,
+    ]
+    for wi in 0u64..4 {
+        let fw: f32 = wi.to_f32() - 1.5
+        let wc = app18.math.v3(w_cols[wi * 3], w_cols[wi * 3 + 1], w_cols[wi * 3 + 2])
+        app18.math.mb_bezier_cable(
+            mut mb,
+            app18.math.v3(-34.2 + fw * 0.22, desk_y + 0.10, 3.10 + fw * 0.14),
+            app18.math.v3(-33.4 + fw * 0.09, desk_y + 0.12, 4.45),
+            app18.math.v3(-32.8 + fw * 0.09, desk_y + 0.12, 5.55),
+            app18.math.v3(-31.8 + fw * 0.26, desk_y + 0.10, 6.75 - fw * 0.12),
+            0.088, 12, 8, wc, 0.38, 0.04, 0.0,
+        )
+        // 先端の剥き出し銀錫メッキ芯線
+        app18.math.mb_rod(
+            mut mb,
+            app18.math.v3(-34.2 + fw * 0.22, desk_y + 0.10, 3.10 + fw * 0.14),
+            app18.math.v3(-34.45 + fw * 0.28, desk_y + 0.08, 2.72 + fw * 0.16),
+            0.036, 0.032, 6, col_chrome(), 0.16, 0.97, 5.0,
+        )
+    }
+    // 配線束の中央を締める真鍮バンドリング
+    app18.math.mb_box_rot_y(mut mb, -33.10, desk_y + 0.14, 5.00, 0.96, 0.24, 0.28, 0.32, col_brass(), 0.22, 0.95, 5.0)
+
+    // 4. 右上机上の予備電解コンデンサ＆真鍮六角スペーサー＆黄土フィルムコンデンサ (-33.0, -5.10)
+    app18.math.mb_cyl_x(mut mb, -33.6, desk_y + 0.34, -5.20, 0.34, 0.92, 20, app18.math.v3(0.10, 0.14, 0.24), 0.28, 0.12, 0.0)
+    app18.math.mb_cyl_x(mut mb, -33.64, desk_y + 0.34, -5.20, 0.31, 0.05, 18, col_chrome(), 0.20, 0.96, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(-32.68, desk_y + 0.26, -5.28), app18.math.v3(-32.02, desk_y + 0.12, -5.32), 0.034, 0.034, 6, col_chrome(), 0.18, 0.96, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(-32.68, desk_y + 0.42, -5.12), app18.math.v3(-32.00, desk_y + 0.22, -5.06), 0.034, 0.034, 6, col_chrome(), 0.18, 0.96, 5.0)
+    // 真鍮六角スタンドオフスペーサー 2 本＋ヴィンテージ橙フィルムコンデンサ 1 個（黒ケーブルと十分クリアランス確保！）
+    app18.math.mb_cyl_y(mut mb, -33.80, desk_y, -3.75, 0.22, 0.22, 0.78, 6, col_brass(), 0.20, 0.96, 5.0, true, true)
+    app18.math.mb_cyl_y(mut mb, -33.80, desk_y + 0.78, -3.75, 0.10, 0.09, 0.24, 12, col_brass_dark(), 0.24, 0.94, 5.0, true, false)
+    app18.math.mb_cyl_x(mut mb, -33.15, desk_y + 0.20, -4.15, 0.20, 0.82, 6, col_brass_dark(), 0.22, 0.95, 5.0)
+    app18.math.mb_box_rot_y(mut mb, -34.05, desk_y + 0.18, -2.75, 0.58, 0.26, 0.32, 0.36, app18.math.v3(0.76, 0.32, 0.10), 0.30, 0.05, 0.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(-34.22, desk_y + 0.12, -2.58), app18.math.v3(-34.48, desk_y + 0.06, -2.18), 0.024, 0.024, 6, col_chrome(), 0.18, 0.96, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(-33.88, desk_y + 0.12, -2.48), app18.math.v3(-34.14, desk_y + 0.06, -2.08), 0.024, 0.024, 6, col_chrome(), 0.18, 0.96, 5.0)
+
     mb
 }
 
@@ -1204,6 +1439,19 @@ pub fn build_nixie_glass_mesh() -> app18.math.MeshBuilder {
         let b = sub_to_world(sub_xs[i], 0.42, 0.05)
         add_nixie_dome_world(mut mb, b, sub_up, 0.40, 1.48)
     }
+    // 左側モード切替盤 アナログ指針メーターの透明ガラスカバー窓（FS_GLASS 側で x < -20 は無色クリア計測器ガラス描画！）
+    let mx: f32 = app18.physics.MODE_CX
+    let my: f32 = -0.78 + 1.54
+    let mz: f32 = app18.physics.MODE_CZ - 6.55
+    let gn = app18.math.v3(0.0, 1.0, 0.0)
+    let gc = app18.math.v3(1.0, 1.0, 1.0)
+    let gw: f32 = 1.14
+    let gd: f32 = 0.80
+    let g0 = app18.math.mb_push_v(mut mb, app18.math.v3(mx - gw, my, mz - gd), gn, 0.0, 0.0, gc, 0.05, 0.0, 0.0)
+    let g1 = app18.math.mb_push_v(mut mb, app18.math.v3(mx - gw, my, mz + gd), gn, 0.0, 1.0, gc, 0.05, 0.0, 0.0)
+    let g2 = app18.math.mb_push_v(mut mb, app18.math.v3(mx + gw, my, mz + gd), gn, 1.0, 1.0, gc, 0.05, 0.0, 0.0)
+    let g3 = app18.math.mb_push_v(mut mb, app18.math.v3(mx + gw, my, mz - gd), gn, 1.0, 0.0, gc, 0.05, 0.0, 0.0)
+    app18.math.mb_quad(mut mb, g0, g1, g2, g3)
     mb
 }
 
@@ -1505,183 +1753,384 @@ pub fn build_nixie_quad_mesh() -> app18.math.MeshBuilder {
 // ---------------------------------------------------------------------------
 
 // 印刷機 静的本体（ローカル原点 = 机面中心 (PRINTER_CX, -0.78, PRINTER_CZ)）
+// 参照画像（印刷機.png）準拠の博物館級精密機械構造：
+//   多層削り出し段付きサイドフレーム＋肉抜きポケット＋ピロー軸受＋上端鋳造アーチブラケット＋
+//   ラチェット爪バー＋3本スプリング式ローラー紙押さえ＋縦リブ付き真鍮インクタンク＋連続ループ革ベルト＆張りプーリー
 pub fn build_printer_body_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
     let brass = col_brass()
     let brass_d = col_brass_dark()
+    let brass_b = app18.math.v3(0.86, 0.72, 0.40)
     let copper = col_copper()
     let steel = col_steel()
     let chrome = col_chrome()
-    let paper_old = app18.math.v3(0.89, 0.83, 0.72)
+    let dark_iron = app18.math.v3(0.14, 0.14, 0.16)
+    let slot_col = app18.math.v3(0.08, 0.06, 0.03)
+    let paper_old = app18.math.v3(0.89, 0.82, 0.70)
 
-    // 1. 重厚な削り出し真鍮ベースプレート＋四隅マイナスビス
-    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.0, 0.75, 8.50, 10.20, 0.34, 0.32, 0.0, brass_d, 0.28, 0.92, 5.0)
-    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.32, 0.75, 7.90, 9.50, 0.08, 0.22, 0.0, app18.math.v3(0.32, 0.26, 0.14), 0.42, 0.82, 5.0)
-    let base_sc: [f32; 8] = [-3.82, -3.92, 3.82, -3.92, -3.82, 5.42, 3.82, 5.42]
+    // 1. 重厚な多段削り出し真鍮ベースプレート＋段付き内皿＋四隅マイナス皿ねじ＋側面固定六角ボルト
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.0, 0.75, 8.70, 10.45, 0.22, 0.34, 0.0, brass_d, 0.28, 0.92, 5.0)
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.20, 0.75, 8.30, 10.00, 0.16, 0.28, 0.0, brass, 0.24, 0.94, 5.0)
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.34, 0.75, 7.60, 9.20, 0.08, 0.20, 0.0, app18.math.v3(0.24, 0.19, 0.10), 0.48, 0.80, 5.0)
+    // ベース四隅の丸座金付きマイナスビス＋前後中間の六角止めボルト
+    let base_sc: [f32; 8] = [-3.92, -4.02, 3.92, -4.02, -3.92, 5.52, 3.92, 5.52]
     let base_ang: [f32; 4] = [0.42, -0.65, 1.10, -0.25]
     for i in 0u64..4 {
         let sx: f32 = base_sc[i * 2]
         let sz: f32 = base_sc[i * 2 + 1]
-        app18.math.mb_cyl_y(mut mb, sx, 0.34, sz, 0.26, 0.24, 0.12, 16, brass, 0.22, 0.95, 18.0, true, false)
-        app18.math.mb_box_rot_y(mut mb, sx, 0.465, sz, 0.34, 0.025, 0.048, base_ang[i], app18.math.v3(0.10, 0.07, 0.03), 0.7, 0.2, 0.0)
+        app18.math.mb_cyl_y(mut mb, sx, 0.36, sz, 0.32, 0.32, 0.035, 16, brass_d, 0.26, 0.92, 5.0, true, false)
+        app18.math.mb_cyl_y(mut mb, sx, 0.39, sz, 0.25, 0.22, 0.11, 16, brass_b, 0.20, 0.96, 18.0, true, false)
+        app18.math.mb_box_rot_y(mut mb, sx, 0.505, sz, 0.34, 0.028, 0.048, base_ang[i], slot_col, 0.7, 0.2, 0.0)
     }
 
-    // 2. 左右の削り出し真鍮サイドフレーム（段付き縦壁＋軸受けボス＋側面プレート＆ビス）
+    // 2. 左右の多層削り出し真鍮サイドフレーム（段付き輪郭・肉抜き軽量化ポケット・補強リブ・独立ピロー軸受！）
     let sides: [f32; 2] = [-3.68, 3.68]
     for si in 0u64..2 {
         let sx: f32 = sides[si]
         let out_sign: f32 = if si == 0 { -1.0 } else { 1.0 }
-        app18.math.mb_box(mut mb, sx, 1.56, 0.75, 0.56, 2.44, 9.60, brass, 0.24, 0.94, 5.0)
-        // 上部面取りクラウン＆外側補強リブ
-        app18.math.mb_box(mut mb, sx, 2.86, 0.75, 0.42, 0.22, 9.20, brass_d, 0.26, 0.92, 5.0)
-        app18.math.mb_box(mut mb, sx + out_sign * 0.32, 1.55, 0.75, 0.14, 1.85, 8.40, brass_d, 0.28, 0.92, 5.0)
-        // 4箇所の軸受け丸ボス（プラテン・活字ドラム・中間ギア・下部軸）
+        // 下段フルレングス主桁（z=-4.1..+5.6, 低めの土台壁）
+        app18.math.mb_box(mut mb, sx, 1.02, 0.75, 0.54, 1.38, 9.70, brass_d, 0.26, 0.93, 5.0)
+        // 上段段付きクラウン壁（奥側 z=-4.1..+2.8 が高く、手前 z=+2.8..+5.5 は一段下がる本物フレーム輪郭！）
+        app18.math.mb_box(mut mb, sx, 2.24, -0.65, 0.50, 1.24, 6.90, brass, 0.22, 0.95, 5.0)
+        app18.math.mb_box(mut mb, sx, 1.98, 4.15, 0.46, 0.72, 2.75, brass, 0.24, 0.94, 5.0)
+        // 上縁の面取り真鍮キャップレール＋マイナス止めねじ列
+        app18.math.mb_box(mut mb, sx, 2.92, -0.65, 0.38, 0.14, 6.72, brass_b, 0.20, 0.96, 5.0)
+        app18.math.mb_box(mut mb, sx, 2.38, 4.15, 0.36, 0.12, 2.60, brass_b, 0.22, 0.95, 5.0)
+        let cap_zs: [f32; 5] = [-3.65, -1.25, 0.85, 2.35, 4.95]
+        for ci in 0u64..5 {
+            let cz_c: f32 = cap_zs[ci]
+            let cy_c: f32 = if ci == 4 { 2.44 } else { 2.99 }
+            app18.math.mb_cyl_y(mut mb, sx, cy_c, cz_c, 0.14, 0.13, 0.06, 14, brass_d, 0.22, 0.95, 18.0, true, false)
+            app18.math.mb_box_rot_y(mut mb, sx, cy_c + 0.064, cz_c, 0.20, 0.02, 0.036, 0.55 * ci.to_f32() + out_sign * 0.3, slot_col, 0.7, 0.2, 0.0)
+        }
+        // 外側＆内側の段付き肉抜き軽量化ポケット＋縦補強リブ（単調な板壁を完全払拭！）
+        app18.math.mb_box(mut mb, sx + out_sign * 0.27, 1.56, 0.75, 0.08, 1.62, 8.80, app18.math.v3(0.36, 0.28, 0.14), 0.38, 0.88, 5.0)
+        // 外側フレーム外枠リブ（上下＋縦リブ5本で肉抜き窓を4つ刻む）
+        app18.math.mb_box(mut mb, sx + out_sign * 0.32, 2.32, -0.65, 0.10, 0.22, 6.60, brass, 0.22, 0.95, 5.0)
+        app18.math.mb_box(mut mb, sx + out_sign * 0.32, 0.82,  0.75, 0.10, 0.24, 8.90, brass, 0.24, 0.94, 5.0)
+        let rib_zs: [f32; 5] = [-3.80, -1.10, 0.95, 2.90, 5.10]
+        for ri in 0u64..5 {
+            let rz: f32 = rib_zs[ri]
+            let rh: f32 = if ri >= 3 { 1.38 } else { 1.72 }
+            let ry: f32 = 0.72 + rh * 0.5
+            app18.math.mb_box(mut mb, sx + out_sign * 0.32, ry, rz, 0.12, rh, 0.32, brass_d, 0.24, 0.94, 5.0)
+        }
+        // 4箇所の独立ピローブロック型真鍮軸受け（ベース＋丸ハウジング＋2本止め六角小ボルト＋上部注油カップ＋クロームブッシング！）
         let boss_z: [f32; 4] = [-2.10, -0.10, 1.85, 3.95]
         let boss_y: [f32; 4] = [2.18, 1.95, 1.85, 1.65]
         for bi in 0u64..4 {
-            app18.math.mb_cyl_x(mut mb, sx - 0.38, boss_y[bi], boss_z[bi], 0.42, 0.76, 18, brass, 0.22, 0.95, 5.0)
-            app18.math.mb_cyl_x(mut mb, sx + out_sign * 0.36 - 0.08, boss_y[bi], boss_z[bi], 0.22, 0.16, 14, chrome, 0.18, 0.96, 5.0)
+            let by: f32 = boss_y[bi]
+            let bz: f32 = boss_z[bi]
+            app18.math.mb_box(mut mb, sx + out_sign * 0.34, by, bz, 0.20, 0.62, 1.12, brass_d, 0.26, 0.93, 5.0)
+            app18.math.mb_cyl_x(mut mb, sx - 0.34, by, bz, 0.45, 0.78, 22, brass, 0.20, 0.95, 18.0)
+            app18.math.mb_cyl_x(mut mb, sx + out_sign * 0.40 - 0.10, by, bz, 0.34, 0.20, 18, brass_d, 0.24, 0.94, 5.0)
+            app18.math.mb_cyl_x(mut mb, sx + out_sign * 0.46 - 0.08, by, bz, 0.22, 0.16, 16, chrome, 0.16, 0.97, 5.0)
+            // ピローブロック前後2本の六角固定ボルト
+            app18.math.mb_cyl_x(mut mb, sx + out_sign * 0.45 - 0.06, by, bz - 0.44, 0.11, 0.12, 6, brass_b, 0.20, 0.96, 5.0)
+            app18.math.mb_cyl_x(mut mb, sx + out_sign * 0.45 - 0.06, by, bz + 0.44, 0.11, 0.12, 6, brass_b, 0.20, 0.96, 5.0)
+            // 軸受け頂部の微小真鍮オイルカップ（注油キャップ）
+            app18.math.mb_cyl_y(mut mb, sx + out_sign * 0.34, by + 0.34, bz, 0.09, 0.08, 0.12, 12, brass_b, 0.20, 0.96, 5.0, true, false)
         }
-        // 上端(-Z側)のロール紙出力ガイドブラケット（参照画像最上部の特徴的な左右ブラケット！）
-        let bx: f32 = out_sign * 3.52
-        app18.math.mb_box(mut mb, bx, 0.22, -6.25, 0.62, 0.44, 3.80, brass_d, 0.26, 0.92, 5.0)
-        app18.math.mb_box(mut mb, bx, 1.25, -7.25, 0.42, 1.75, 0.72, brass, 0.24, 0.94, 5.0)
-        app18.math.mb_cyl_x(mut mb, bx - 0.28, 2.02, -7.25, 0.34, 0.56, 16, brass_d, 0.24, 0.94, 5.0)
-        app18.math.mb_cyl_x(mut mb, bx + out_sign * 0.32 - 0.08, 2.02, -7.25, 0.24, 0.16, 6, brass, 0.22, 0.95, 5.0)
-        // ブラケット固定マイナスビス
-        app18.math.mb_cyl_y(mut mb, bx, 0.44, -5.05, 0.18, 0.16, 0.09, 14, brass, 0.22, 0.95, 5.0, true, false)
-        app18.math.mb_box_rot_y(mut mb, bx, 0.535, -5.05, 0.24, 0.02, 0.04, 0.5, app18.math.v3(0.10, 0.07, 0.03), 0.7, 0.2, 0.0)
-        app18.math.mb_cyl_y(mut mb, bx, 0.44, -7.95, 0.18, 0.16, 0.09, 14, brass, 0.22, 0.95, 5.0, true, false)
-        app18.math.mb_box_rot_y(mut mb, bx, 0.535, -7.95, 0.24, 0.02, 0.04, -0.4, app18.math.v3(0.10, 0.07, 0.03), 0.7, 0.2, 0.0)
+
+        // 上端(-Z側)の鋳造風ロール紙支持ブラケット（参照画像最上部の特徴的な左右ブラケット＆六角ナット＆ガイドカラー！）
+        let bx: f32 = out_sign * 3.54
+        // 段付き鋳造ベースフット＋ガセット補強リブ
+        app18.math.mb_rounded_slab_rot_y(mut mb, bx, 0.0, -6.45, 0.88, 4.10, 0.34, 0.18, 0.0, brass_d, 0.26, 0.93, 5.0)
+        app18.math.mb_box(mut mb, bx, 0.48, -6.20, 0.54, 0.32, 3.20, brass, 0.24, 0.94, 5.0)
+        // 立ち上がり鋳造タワー＋斜め補強ガセット
+        app18.math.mb_box(mut mb, bx, 1.32, -7.25, 0.46, 1.64, 0.84, brass, 0.22, 0.95, 5.0)
+        app18.math.mb_rod(mut mb, app18.math.v3(bx, 0.54, -5.95), app18.math.v3(bx, 1.88, -7.08), 0.16, 0.13, 10, brass_d, 0.24, 0.94, 5.0)
+        // 上端ロール軸受けボス＋外側六角ナット＋ローレット調整ノブ＋内側ロール紙ガイドフランジ＋手前フレーム端面エンドキャップ＆ボルト！
+        app18.math.mb_cyl_x(mut mb, bx - 0.32, 2.06, -7.25, 0.42, 0.64, 20, brass_d, 0.22, 0.95, 18.0)
+        app18.math.mb_cyl_x(mut mb, bx + out_sign * 0.34 - 0.09, 2.06, -7.25, 0.28, 0.18, 6, brass_b, 0.20, 0.96, 5.0)
+        app18.math.mb_cyl_x(mut mb, bx + out_sign * 0.50 - 0.08, 2.06, -7.25, 0.24, 0.16, 20, brass, 0.22, 0.95, 9.0)
+        app18.math.mb_cyl_x(mut mb, out_sign * 3.16 - 0.05, 2.06, -7.25, 0.56, 0.10, 24, brass_d, 0.24, 0.94, 18.0)
+        // 手前フレーム端面 (z=+5.62) の削り出しエンドキャップ＆上下2本の六角小ボルト
+        app18.math.mb_box(mut mb, sx, 1.48, 5.62, 0.52, 1.64, 0.08, brass_d, 0.24, 0.94, 5.0)
+        app18.math.mb_rod(mut mb, app18.math.v3(sx, 2.02, 5.64), app18.math.v3(sx, 2.02, 5.76), 0.12, 0.11, 6, brass_b, 0.20, 0.96, 5.0)
+        app18.math.mb_rod(mut mb, app18.math.v3(sx, 0.92, 5.64), app18.math.v3(sx, 0.92, 5.76), 0.12, 0.11, 6, brass_b, 0.20, 0.96, 5.0)
+        // ブラケット固定マイナスビス3本
+        let bsc_z: [f32; 3] = [-4.92, -6.25, -8.08]
+        for bsi in 0u64..3 {
+            let bsz: f32 = bsc_z[bsi]
+            let bsy: f32 = if bsi == 1 { 0.64 } else { 0.34 }
+            app18.math.mb_cyl_y(mut mb, bx, bsy, bsz, 0.19, 0.17, 0.09, 14, brass_b, 0.20, 0.96, 18.0, true, false)
+            app18.math.mb_box_rot_y(mut mb, bx, bsy + 0.095, bsz, 0.26, 0.022, 0.04, 0.45 - 0.38 * bsi.to_f32(), slot_col, 0.7, 0.2, 0.0)
+        }
     }
 
-    // 3. 上部の太真鍮ガイドローラー（z = -3.45）＆奥ガイド軸（z = -7.25）＆活字ドラム貫通軸（z = -0.10）
-    app18.math.mb_cyl_x(mut mb, -3.55, 2.50, -3.45, 0.34, 7.10, 24, brass, 0.19, 0.96, 5.0)
-    app18.math.mb_cyl_x(mut mb, -4.15, 2.50, -3.45, 0.16, 8.30, 14, steel, 0.22, 0.94, 5.0)
-    app18.math.mb_cyl_x(mut mb, -3.50, 2.02, -7.25, 0.14, 7.00, 16, brass_d, 0.24, 0.94, 5.0)
-    app18.math.mb_cyl_x(mut mb, -4.45, 1.95, -0.10, 0.22, 9.20, 16, steel, 0.22, 0.94, 5.0)
+    // 3. 上部の太真鍮ガイドローラー（z = -3.45：段付きカラー＆止め輪付き）＆奥ガイド軸（z = -7.25）＆活字ドラム貫通軸
+    app18.math.mb_cyl_x(mut mb, -3.22, 2.52, -3.45, 0.38, 6.44, 28, brass_b, 0.18, 0.96, 18.0)
+    app18.math.mb_cyl_x(mut mb, -3.46, 2.52, -3.45, 0.44, 0.24, 22, brass_d, 0.24, 0.94, 9.0)
+    app18.math.mb_cyl_x(mut mb,  3.22, 2.52, -3.45, 0.44, 0.24, 22, brass_d, 0.24, 0.94, 9.0)
+    app18.math.mb_cyl_x(mut mb, -4.25, 2.52, -3.45, 0.16, 8.50, 16, steel, 0.20, 0.95, 5.0)
+    app18.math.mb_cyl_x(mut mb, -4.38, 2.52, -3.45, 0.24, 0.14, 6, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_x(mut mb,  4.24, 2.52, -3.45, 0.24, 0.14, 6, brass_d, 0.24, 0.94, 5.0)
+    // 上端ガイド軸＆紙巻き受け芯
+    app18.math.mb_cyl_x(mut mb, -3.48, 2.06, -7.25, 0.15, 6.96, 16, steel, 0.20, 0.95, 5.0)
+    app18.math.mb_cyl_x(mut mb, -4.55, 1.95, -0.10, 0.22, 9.45, 18, steel, 0.20, 0.95, 5.0)
 
-    // 4. 中〜下部の水平ステンレス＆真鍮クロスシャフト群（両端六角ナット）
+    // 3b. 8連活字ドラムの背後＆下側 ラチェット爪機構（8輪それぞれの歯に噛む位置決め鋼鉄爪＋支点シャフト！）
+    app18.math.mb_cyl_x(mut mb, -3.55, 2.66, 0.94, 0.10, 7.10, 14, steel, 0.22, 0.95, 5.0)
+    for ri in 0u64..8 {
+        let rx: f32 = -2.45 + ri.to_f32() * 0.70
+        // ラチェット爪ハブ（真鍮リング）＋鋼鉄爪アーム（ドラム外周へ食い込む精密ディテール）
+        app18.math.mb_cyl_x(mut mb, rx - 0.10, 2.66, 0.94, 0.17, 0.20, 14, brass_d, 0.24, 0.94, 5.0)
+        app18.math.mb_rod(mut mb, app18.math.v3(rx, 2.66, 0.94), app18.math.v3(rx, 2.82, 0.22), 0.065, 0.042, 8, dark_iron, 0.30, 0.90, 5.0)
+        // 小さな戻りバネ
+        app18.math.mb_rod(mut mb, app18.math.v3(rx + 0.12, 2.66, 0.94), app18.math.v3(rx + 0.12, 2.34, 1.48), 0.032, 0.032, 6, brass, 0.24, 0.94, 5.0)
+    }
+
+    // 4. 中〜下部の水平ステンレス＆真鍮クロスシャフト群（段付きスペーサーカラー＋両端六角ナット＆ワッシャー）
     let sh_z: [f32; 4] = [1.55, 2.38, 4.42, 5.20]
-    let sh_y: [f32; 4] = [2.30, 2.15, 1.98, 1.65]
+    let sh_y: [f32; 4] = [2.32, 2.15, 1.98, 1.66]
     for i in 0u64..4 {
-        app18.math.mb_cyl_x(mut mb, -4.18, sh_y[i], sh_z[i], 0.145, 8.36, 16, chrome, 0.18, 0.96, 5.0)
-        app18.math.mb_cyl_x(mut mb, -4.28, sh_y[i], sh_z[i], 0.22, 0.14, 6, brass_d, 0.24, 0.94, 5.0)
-        app18.math.mb_cyl_x(mut mb,  4.14, sh_y[i], sh_z[i], 0.22, 0.14, 6, brass_d, 0.24, 0.94, 5.0)
+        let sy: f32 = sh_y[i]
+        let sz: f32 = sh_z[i]
+        app18.math.mb_cyl_x(mut mb, -4.22, sy, sz, 0.145, 8.44, 18, chrome, 0.16, 0.97, 5.0)
+        // 内側の真鍮位置決めカラー
+        app18.math.mb_cyl_x(mut mb, -3.38, sy, sz, 0.23, 0.22, 16, brass_d, 0.24, 0.94, 5.0)
+        app18.math.mb_cyl_x(mut mb,  3.16, sy, sz, 0.23, 0.22, 16, brass_d, 0.24, 0.94, 5.0)
+        // 外側のワッシャー＆六角ナット
+        app18.math.mb_cyl_x(mut mb, -4.34, sy, sz, 0.24, 0.14, 6, brass_b, 0.20, 0.96, 5.0)
+        app18.math.mb_cyl_x(mut mb,  4.20, sy, sz, 0.24, 0.14, 6, brass_b, 0.20, 0.96, 5.0)
     }
 
-    // 5. 下部の紙押さえ機構（横架橋真鍮バー＋3本の縦プレッシャーフィンガー＋マイナスビス＋先端リベット）
-    app18.math.mb_box(mut mb, 0.0, 2.46, 3.45, 7.10, 0.30, 0.42, brass, 0.22, 0.95, 5.0)
-    app18.math.mb_box(mut mb, 0.0, 2.26, 4.88, 7.10, 0.24, 0.32, brass_d, 0.24, 0.94, 5.0)
-    let f_xs: [f32; 3] = [-1.45, 0.0, 1.45]
+    // 5. 下部の紙押さえ機構（段付き架橋真鍮バー＋3組のクランプブロック＋巻きバネ＋細身アーム＋先端回転真鍮ローラー！）
+    app18.math.mb_box(mut mb, 0.0, 2.48, 3.45, 7.04, 0.28, 0.44, brass, 0.22, 0.95, 5.0)
+    app18.math.mb_box(mut mb, 0.0, 2.64, 3.45, 6.80, 0.06, 0.26, brass_b, 0.18, 0.96, 5.0)
+    app18.math.mb_box(mut mb, 0.0, 2.24, 4.88, 7.04, 0.22, 0.30, brass_d, 0.24, 0.94, 5.0)
+    let f_xs: [f32; 3] = [-1.52, 0.0, 1.52]
     for fi in 0u64..3 {
         let fx: f32 = f_xs[fi]
-        app18.math.mb_box(mut mb, fx, 2.38, 3.65, 0.34, 0.18, 3.35, brass, 0.20, 0.96, 5.0)
-        app18.math.mb_cyl_y(mut mb, fx, 2.47, 3.45, 0.16, 0.15, 0.09, 14, brass_d, 0.22, 0.95, 5.0, true, false)
-        app18.math.mb_box_rot_y(mut mb, fx, 2.565, 3.45, 0.22, 0.02, 0.04, 0.35 * fi.to_f32(), app18.math.v3(0.10, 0.07, 0.03), 0.7, 0.2, 0.0)
-        app18.math.mb_cyl_y(mut mb, fx, 2.47, 2.25, 0.13, 0.12, 0.07, 12, chrome, 0.18, 0.96, 5.0, true, false)
-        app18.math.mb_cyl_y(mut mb, fx, 2.47, 5.05, 0.13, 0.12, 0.07, 12, chrome, 0.18, 0.96, 5.0, true, false)
+        // クランプブロック（架橋バーを挟み込む削り出しブロック＋上面マイナス止めねじ）
+        app18.math.mb_box(mut mb, fx, 2.48, 3.45, 0.56, 0.40, 0.64, brass_d, 0.24, 0.94, 5.0)
+        app18.math.mb_cyl_y(mut mb, fx, 2.68, 3.45, 0.18, 0.16, 0.10, 14, brass_b, 0.20, 0.96, 18.0, true, false)
+        app18.math.mb_box_rot_y(mut mb, fx, 2.785, 3.45, 0.24, 0.024, 0.042, 0.42 * fi.to_f32() - 0.2, slot_col, 0.7, 0.2, 0.0)
+        // クランプ付け根のトーション巻きバネ（左右両側にステンレス螺旋コイル 4連×2！）
+        for sp in 0u32..4 {
+            let spx_l: f32 = fx - 0.34 - sp.to_f32() * 0.058
+            let spx_r: f32 = fx + 0.34 + sp.to_f32() * 0.058
+            app18.math.mb_torus(mut mb, spx_l, 2.48, 3.45, 0.20, 0.026, 16, 6, 1, steel, 0.20, 0.96, 5.0)
+            app18.math.mb_torus(mut mb, spx_r, 2.48, 3.45, 0.20, 0.026, 16, 6, 1, steel, 0.20, 0.96, 5.0)
+        }
+        // 奥方向(-Z)と手前方向(+Z)へ伸びる細身テーパー紙押さえアーム
+        app18.math.mb_box(mut mb, fx, 2.38, 2.62, 0.26, 0.15, 1.48, brass, 0.20, 0.96, 5.0)
+        app18.math.mb_box(mut mb, fx, 2.30, 4.30, 0.26, 0.15, 1.50, brass, 0.20, 0.96, 5.0)
+        // 奥先端(z=1.84)と手前先端(z=5.06)の Y字フォーク金具＆小型回転真鍮プレッシャーローラー＆銀ピン！
+        let tip_zs: [f32; 2] = [1.84, 5.06]
+        let tip_ys: [f32; 2] = [1.82, 1.72]
+        for ti in 0u64..2 {
+            let tz: f32 = tip_zs[ti]
+            let ty: f32 = tip_ys[ti]
+            // Y字フォーク左右脚
+            app18.math.mb_rod(mut mb, app18.math.v3(fx - 0.11, 2.34, if ti == 0 { 2.02 } else { 4.86 }), app18.math.v3(fx - 0.17, ty, tz), 0.045, 0.042, 8, brass_d, 0.24, 0.94, 5.0)
+            app18.math.mb_rod(mut mb, app18.math.v3(fx + 0.11, 2.34, if ti == 0 { 2.02 } else { 4.86 }), app18.math.v3(fx + 0.17, ty, tz), 0.045, 0.042, 8, brass_d, 0.24, 0.94, 5.0)
+            // 先端の回転式小型真鍮プレッシャーローラー＋ステンレス貫通軸ピン
+            app18.math.mb_cyl_x(mut mb, fx - 0.14, ty, tz, 0.20, 0.28, 18, brass_b, 0.19, 0.96, 18.0)
+            app18.math.mb_cyl_x(mut mb, fx - 0.23, ty, tz, 0.055, 0.46, 10, chrome, 0.16, 0.97, 5.0)
+        }
+        // 中間固定リベットピン
+        app18.math.mb_cyl_y(mut mb, fx, 2.36, 4.88, 0.13, 0.12, 0.07, 12, chrome, 0.16, 0.97, 5.0, true, false)
     }
 
-    // 6. 下端（+Z側）の供給古紙ロール＆左右真鍮軸受けフランジ＋本体内を通る古紙帯
-    app18.math.mb_box(mut mb, 0.0, 1.32, 2.15, 6.24, 0.04, 8.70, paper_old, 0.86, 0.0, 23.0)
-    app18.math.mb_cyl_x(mut mb, -3.12, 0.84, 6.65, 0.68, 6.24, 28, paper_old, 0.84, 0.0, 23.0)
-    app18.math.mb_cyl_x(mut mb, -3.72, 0.84, 6.65, 0.34, 0.62, 18, brass_d, 0.24, 0.94, 5.0)
-    app18.math.mb_cyl_x(mut mb,  3.10, 0.84, 6.65, 0.34, 0.62, 18, brass_d, 0.24, 0.94, 5.0)
-    app18.math.mb_cyl_x(mut mb, -3.96, 0.84, 6.65, 0.20, 0.26, 14, brass, 0.20, 0.96, 5.0)
-    app18.math.mb_cyl_x(mut mb,  3.70, 0.84, 6.65, 0.20, 0.26, 14, brass, 0.20, 0.96, 5.0)
+    // 6. 下端（+Z側）の供給古紙ロール＆本体内を通る供給古紙帯（UV整備で matId=23.0 による古紙活字断片＆繊維表現！）
+    let p_nrm = app18.math.v3(0.0, 1.0, 0.0)
+    let p0 = app18.math.mb_push_v(mut mb, app18.math.v3(-3.12, 1.35, -2.20), p_nrm, 0.0, 0.0, paper_old, 0.86, 0.0, 23.0)
+    let p1 = app18.math.mb_push_v(mut mb, app18.math.v3(-3.12, 1.35,  6.50), p_nrm, 0.0, 1.0, paper_old, 0.86, 0.0, 23.0)
+    let p2 = app18.math.mb_push_v(mut mb, app18.math.v3( 3.12, 1.35,  6.50), p_nrm, 1.0, 1.0, paper_old, 0.86, 0.0, 23.0)
+    let p3 = app18.math.mb_push_v(mut mb, app18.math.v3( 3.12, 1.35, -2.20), p_nrm, 1.0, 0.0, paper_old, 0.86, 0.0, 23.0)
+    app18.math.mb_quad(mut mb, p0, p1, p2, p3)
+    // 下端供給ロール紙（段差巻き層＋左右真鍮エンドフランジ＋軸受けブラケット＆ローレット固定ノブ）
+    app18.math.mb_cyl_x(mut mb, -3.12, 0.84, 6.65, 0.70, 6.24, 32, paper_old, 0.84, 0.0, 23.0)
+    app18.math.mb_cyl_x(mut mb, -3.20, 0.84, 6.65, 0.74, 0.08, 28, brass_d, 0.24, 0.94, 18.0)
+    app18.math.mb_cyl_x(mut mb,  3.12, 0.84, 6.65, 0.74, 0.08, 28, brass_d, 0.24, 0.94, 18.0)
+    app18.math.mb_cyl_x(mut mb, -3.76, 0.84, 6.65, 0.36, 0.58, 20, brass, 0.22, 0.95, 5.0)
+    app18.math.mb_cyl_x(mut mb,  3.18, 0.84, 6.65, 0.36, 0.58, 20, brass, 0.22, 0.95, 5.0)
+    app18.math.mb_cyl_x(mut mb, -4.08, 0.84, 6.65, 0.25, 0.30, 22, brass_b, 0.20, 0.96, 9.0)
+    app18.math.mb_cyl_x(mut mb,  3.78, 0.84, 6.65, 0.25, 0.30, 22, brass_b, 0.20, 0.96, 9.0)
 
-    // 7. 右上側面のU字曲げ赤銅パイプ＆真鍮ユニオンナット（参照画像右上のアクセント）
-    app18.math.mb_cyl_x(mut mb, 3.85, 2.25, -3.50, 0.24, 0.24, 6, brass_d, 0.24, 0.94, 5.0)
-    app18.math.mb_cyl_x(mut mb, 3.85, 2.25, -2.10, 0.24, 0.24, 6, brass_d, 0.24, 0.94, 5.0)
+    // 7. 右上側面のU字曲げ赤銅パイプ＆両端六角ユニオン継手＆パイプクランプ（参照画像右上の精密配管！）
+    app18.math.mb_cyl_x(mut mb, 3.84, 2.26, -3.50, 0.28, 0.26, 6, brass_b, 0.20, 0.96, 5.0)
+    app18.math.mb_cyl_x(mut mb, 4.10, 2.26, -3.50, 0.20, 0.18, 16, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_x(mut mb, 3.84, 2.26, -2.10, 0.28, 0.26, 6, brass_b, 0.20, 0.96, 5.0)
+    app18.math.mb_cyl_x(mut mb, 4.10, 2.26, -2.10, 0.20, 0.18, 16, brass_d, 0.24, 0.94, 5.0)
     app18.math.mb_bezier_cable(
         mut mb,
-        app18.math.v3(4.02, 2.25, -3.50),
-        app18.math.v3(4.92, 2.25, -3.50),
-        app18.math.v3(4.92, 2.25, -2.10),
-        app18.math.v3(4.02, 2.25, -2.10),
-        0.135, 14, 10, copper, 0.24, 0.94, 5.0,
+        app18.math.v3(4.22, 2.26, -3.50),
+        app18.math.v3(5.06, 2.26, -3.50),
+        app18.math.v3(5.06, 2.26, -2.10),
+        app18.math.v3(4.22, 2.26, -2.10),
+        0.14, 16, 12, copper, 0.22, 0.95, 5.0,
     )
+    // U字パイプ頂点の真鍮サポートクリップ＋フレームへ固定するステー脚
+    app18.math.mb_torus(mut mb, 4.86, 2.26, -2.80, 0.16, 0.045, 16, 8, 2, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_x(mut mb, 3.92, 2.26, -2.80, 0.075, 0.92, 12, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_x(mut mb, 3.88, 2.26, -2.80, 0.16, 0.12, 6, brass_b, 0.20, 0.96, 5.0)
 
-    // 8. 左下側面の真鍮インクタンク（オイルポット）＋3本ビスフランジ＋太曲がり赤銅供給パイプ（参照画像左下！）
-    // ベース左側の丸フランジ
-    app18.math.mb_cyl_y(mut mb, -4.65, 0.0, 2.35, 0.88, 0.84, 0.28, 24, brass, 0.24, 0.94, 18.0, true, false)
-    app18.math.mb_cyl_y(mut mb, -4.65, 0.28, 2.35, 0.44, 0.38, 0.48, 18, brass_d, 0.24, 0.94, 5.0, true, false)
+    // 8. 左下側面の真鍮インクタンク（オイルポット）＋3点皿ねじフランジ＋本体連絡赤銅管＋2段六角ユニオン継手＋太赤銅パイプ＋16本縦リブ胴＆ローレット蓋！
+    // マニホールド→印刷機左側面へ直結する短い横向き赤銅連絡管＆六角ユニオン
+    app18.math.mb_cyl_x(mut mb, -4.60, 0.56, 2.35, 0.13, 0.86, 14, copper, 0.22, 0.95, 5.0)
+    app18.math.mb_cyl_x(mut mb, -4.08, 0.56, 2.35, 0.22, 0.18, 6, brass_b, 0.20, 0.96, 5.0)
+    // ベース左側のマニホールド丸フランジ (-4.65, 0.0, 2.35)
+    app18.math.mb_cyl_y(mut mb, -4.65, 0.0,  2.35, 0.96, 0.92, 0.22, 28, brass_d, 0.26, 0.93, 18.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -4.65, 0.22, 2.35, 0.84, 0.82, 0.10, 24, brass, 0.22, 0.95, 18.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -4.65, 0.32, 2.35, 0.46, 0.42, 0.24, 6, brass_b, 0.20, 0.96, 5.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -4.65, 0.56, 2.35, 0.34, 0.32, 0.22, 6, brass_d, 0.24, 0.94, 5.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -4.65, 0.78, 2.35, 0.25, 0.24, 0.14, 16, brass, 0.22, 0.95, 5.0, true, false)
     for b3 in 0u32..3 {
         let ba: f32 = (b3.to_f32() / 3.0) * std.f32.TAU + 0.45
-        let bx: f32 = -4.65 + std.f32.cos(ba) * 0.64
-        let bz: f32 = 2.35 + std.f32.sin(ba) * 0.64
-        app18.math.mb_cyl_y(mut mb, bx, 0.28, bz, 0.11, 0.10, 0.06, 10, brass, 0.22, 0.95, 5.0, true, false)
+        let bx: f32 = -4.65 + std.f32.cos(ba) * 0.68
+        let bz: f32 = 2.35 + std.f32.sin(ba) * 0.68
+        app18.math.mb_cyl_y(mut mb, bx, 0.32, bz, 0.13, 0.11, 0.065, 12, brass_b, 0.20, 0.96, 5.0, true, false)
+        app18.math.mb_box_rot_y(mut mb, bx, 0.39, bz, 0.18, 0.018, 0.032, ba + 0.3, slot_col, 0.7, 0.2, 0.0)
     }
-    // 丸い重厚真鍮インクタンク本体 (-5.85, 0.0, 4.45)
-    app18.math.mb_cyl_y(mut mb, -5.85, 0.0, 4.45, 1.48, 1.42, 0.22, 32, brass_d, 0.26, 0.93, 18.0, true, true)
-    app18.math.mb_cyl_y(mut mb, -5.85, 0.22, 4.45, 1.32, 1.32, 1.62, 32, brass, 0.22, 0.95, 18.0, true, false)
-    app18.math.mb_torus(mut mb, -5.85, 1.84, 4.45, 1.28, 0.10, 32, 10, 0, brass_d, 0.24, 0.94, 5.0)
-    app18.math.mb_cyl_y(mut mb, -5.85, 1.86, 4.45, 1.12, 1.04, 0.22, 28, brass, 0.20, 0.96, 18.0, true, false)
-    app18.math.mb_cyl_y(mut mb, -5.85, 2.08, 4.45, 0.44, 0.38, 0.22, 22, brass_d, 0.22, 0.95, 18.0, true, false)
-    // フランジ→インクタンクへ優雅に曲がる赤銅供給パイプ
+    // 左下の重厚真鍮インクタンク本体 (-5.85, 0.0, 4.45)：段付き底座＋16本縦フルートリブ＋中段帯＋ローレット段付き蓋＋注油六角キャップ！
+    app18.math.mb_cyl_y(mut mb, -5.85, 0.0,  4.45, 1.56, 1.48, 0.20, 32, brass_d, 0.26, 0.93, 18.0, true, true)
+    app18.math.mb_cyl_y(mut mb, -5.85, 0.20, 4.45, 1.38, 1.36, 0.14, 32, brass, 0.22, 0.95, 18.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -5.85, 0.34, 4.45, 1.30, 1.30, 1.48, 32, brass, 0.22, 0.95, 18.0, true, false)
+    // 16本の精密縦リブ（フルート加工の陰影で円筒の立体感が劇的向上！）
+    for fl in 0u32..16 {
+        let fa: f32 = (fl.to_f32() / 16.0) * std.f32.TAU
+        let fx_r: f32 = -5.85 + std.f32.cos(fa) * 1.30
+        let fz_r: f32 = 4.45 + std.f32.sin(fa) * 1.30
+        app18.math.mb_rod(mut mb, app18.math.v3(fx_r, 0.38, fz_r), app18.math.v3(fx_r, 1.78, fz_r), 0.062, 0.062, 8, brass_d, 0.24, 0.94, 5.0)
+    }
+    // 中段と上端のモールディング真鍮リング＋ローレット段付きスクリュー蓋＋中央注油六角ツマミ
+    app18.math.mb_torus(mut mb, -5.85, 1.06, 4.45, 1.35, 0.065, 32, 8, 0, brass_b, 0.20, 0.96, 5.0)
+    app18.math.mb_torus(mut mb, -5.85, 1.82, 4.45, 1.35, 0.095, 32, 10, 0, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_y(mut mb, -5.85, 1.84, 4.45, 1.22, 1.20, 0.22, 32, brass_b, 0.20, 0.96, 9.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -5.85, 2.06, 4.45, 0.98, 0.90, 0.14, 28, brass, 0.20, 0.96, 18.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -5.85, 2.20, 4.45, 0.42, 0.40, 0.16, 6, brass_b, 0.19, 0.96, 5.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -5.85, 2.36, 4.45, 0.28, 0.24, 0.14, 20, brass_d, 0.22, 0.95, 18.0, true, false)
+    // タンク側面の六角ユニオン継手＋フランジ→タンクへ優雅に曲がる太赤銅供給パイプ
+    app18.math.mb_cyl_y(mut mb, -5.85, 1.56, 3.42, 0.28, 0.26, 0.18, 6, brass_b, 0.20, 0.96, 5.0, true, false)
     app18.math.mb_bezier_cable(
         mut mb,
-        app18.math.v3(-4.65, 0.72, 2.35),
-        app18.math.v3(-4.72, 1.68, 2.12),
-        app18.math.v3(-5.92, 1.74, 2.82),
-        app18.math.v3(-5.85, 1.56, 3.65),
-        0.18, 16, 10, copper, 0.24, 0.94, 5.0,
+        app18.math.v3(-4.65, 0.88, 2.35),
+        app18.math.v3(-4.74, 1.82, 2.08),
+        app18.math.v3(-5.90, 1.92, 2.68),
+        app18.math.v3(-5.85, 1.66, 3.42),
+        0.17, 18, 12, copper, 0.22, 0.95, 5.0,
     )
 
-    // 9. 右側面の黒ゴム伝動ベルト（活字ドラム軸 z=-0.10 ↔ 下部ギア軸 z=+3.95）
-    let belt_c = app18.math.v3(0.06, 0.06, 0.07)
-    app18.math.mb_box(mut mb, 4.62, 2.30, 1.92, 0.14, 0.18, 4.10, belt_c, 0.72, 0.02, 0.0)
-    app18.math.mb_box(mut mb, 4.62, 1.28, 1.92, 0.14, 0.18, 4.10, belt_c, 0.72, 0.02, 0.0)
-    app18.math.mb_cyl_x(mut mb, 4.48, 1.95, -0.10, 0.56, 0.28, 22, brass_d, 0.26, 0.92, 5.0)
-    app18.math.mb_cyl_x(mut mb, 4.48, 1.65,  3.95, 0.52, 0.28, 22, brass_d, 0.26, 0.92, 5.0)
+    // 9. 右側面の連続ループ黒革駆動ベルト（mb_belt_loop_yz）＋段付き真鍮プーリー2基＋張りアイドラープーリー＆スイングアーム！
+    let belt_c = app18.math.v3(0.065, 0.052, 0.044)
+    // 上下段付き溝付き真鍮Vプーリー（フランジ付き）
+    app18.math.mb_cyl_x(mut mb, 4.44, 1.95, -0.10, 0.64, 0.06, 26, brass_b, 0.20, 0.96, 18.0)
+    app18.math.mb_cyl_x(mut mb, 4.50, 1.95, -0.10, 0.54, 0.24, 26, brass_d, 0.26, 0.92, 5.0)
+    app18.math.mb_cyl_x(mut mb, 4.74, 1.95, -0.10, 0.64, 0.06, 26, brass_b, 0.20, 0.96, 18.0)
+    app18.math.mb_cyl_x(mut mb, 4.44, 1.65,  3.95, 0.60, 0.06, 26, brass_b, 0.20, 0.96, 18.0)
+    app18.math.mb_cyl_x(mut mb, 4.50, 1.65,  3.95, 0.50, 0.24, 26, brass_d, 0.26, 0.92, 5.0)
+    app18.math.mb_cyl_x(mut mb, 4.74, 1.65,  3.95, 0.60, 0.06, 26, brass_b, 0.20, 0.96, 18.0)
+    // 連続ループ黒革ベルト本体（プーリーにピッタリ巻き付く完全閉ループ！）
+    app18.math.mb_belt_loop_yz(mut mb, 4.62, 1.95, -0.10, 0.57, 1.65, 3.95, 0.53, 0.20, 0.11, belt_c)
+    // ベルト中間の張り調整アイドラープーリー＋スイングテンションアーム＋ピボットボルト
+    app18.math.mb_cyl_x(mut mb, 4.48, 2.52, 1.85, 0.30, 0.28, 20, brass, 0.20, 0.96, 18.0)
+    app18.math.mb_cyl_x(mut mb, 4.76, 2.52, 1.85, 0.14, 0.10, 6, chrome, 0.16, 0.97, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(4.36, 1.85, 1.85), app18.math.v3(4.42, 2.52, 1.85), 0.10, 0.08, 10, brass_d, 0.24, 0.94, 5.0)
 
     mb
 }
 
 // 印刷機 可動パーツ1: 金属活字ドラム 1輪分（原点中心、X軸回転、8輪並べて描画）
+// 12面の接線方向に正しく傾いた削り出し活字プレート＋uTexDrum の 0..9 浮き彫り文字＋真鍮スペーサー＋ラチェット歯輪！
 pub fn build_pr_drum_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
-    let gunmetal = app18.math.v3(0.28, 0.30, 0.34)
-    let gun_hi = app18.math.v3(0.46, 0.48, 0.52)
-    // メイン活字ドラム円筒（matId=22.0 でシェーダー内に12面の活字刻み溝＆文字レリーフを描画！）
-    app18.math.mb_cyl_x(mut mb, -0.30, 0.0, 0.0, 0.92, 0.60, 24, gunmetal, 0.30, 0.88, 22.0)
-    // 両端の真鍮スペーサーリング（8輪並んだときの美しい区切り線＋端面を引き締める暗ガンメタル内皿）
-    app18.math.mb_cyl_x(mut mb, -0.34, 0.0, 0.0, 0.95, 0.04, 24, col_brass_dark(), 0.26, 0.92, 5.0)
-    app18.math.mb_cyl_x(mut mb,  0.30, 0.0, 0.0, 0.95, 0.04, 24, col_brass_dark(), 0.26, 0.92, 5.0)
-    app18.math.mb_cyl_x(mut mb, -0.345, 0.0, 0.0, 0.82, 0.69, 24, app18.math.v3(0.16, 0.17, 0.20), 0.36, 0.85, 5.0)
-    // 外周12面の立体凸活字ブロック（回転時にキラッと光る実体レリーフ！）
+    let gunmetal = app18.math.v3(0.24, 0.26, 0.30)
+    let plate_c = app18.math.v3(0.54, 0.56, 0.62)
+    let brass_d = col_brass_dark()
+    let brass = col_brass()
+
+    // 中心の暗ガンメタル円筒コア＋両端面取り真鍮スペーサーリング＋暗ガンメタル削り出し端面ボス＆6リベット（外端面ののっぺり完全解消！）
+    app18.math.mb_cyl_x(mut mb, -0.29, 0.0, 0.0, 0.87, 0.58, 28, gunmetal, 0.34, 0.88, 5.0)
+    app18.math.mb_cyl_x(mut mb, -0.34, 0.0, 0.0, 0.94, 0.045, 28, brass_d, 0.24, 0.94, 18.0)
+    app18.math.mb_cyl_x(mut mb,  0.295, 0.0, 0.0, 0.94, 0.045, 28, brass_d, 0.24, 0.94, 18.0)
+    app18.math.mb_cyl_x(mut mb, -0.346, 0.0, 0.0, 0.80, 0.692, 28, app18.math.v3(0.14, 0.15, 0.18), 0.36, 0.86, 5.0)
+    app18.math.mb_cyl_x(mut mb, -0.354, 0.0, 0.0, 0.42, 0.708, 20, gunmetal, 0.28, 0.90, 18.0)
+    app18.math.mb_cyl_x(mut mb, -0.305, 0.0, 0.0, 0.91, 0.015, 28, brass, 0.20, 0.96, 5.0)
+    app18.math.mb_cyl_x(mut mb,  0.29, 0.0, 0.0, 0.91, 0.015, 28, brass, 0.20, 0.96, 5.0)
+    for rv in 0u32..6 {
+        let ra: f32 = (rv.to_f32() / 6.0) * std.f32.TAU
+        let ry: f32 = std.f32.cos(ra) * 0.60
+        let rz: f32 = std.f32.sin(ra) * 0.60
+        app18.math.mb_cyl_x(mut mb, -0.358, ry, rz, 0.055, 0.716, 8, brass_d, 0.22, 0.95, 5.0)
+    }
+    // 外周12面の接線方向・浮き彫り活字プレート（0..9, ., - を uTexDrum 上半分 12スロットから精密マッピング！）
     for k in 0u32..12 {
         let ang: f32 = (k.to_f32() / 12.0) * std.f32.TAU
-        let cy: f32 = std.f32.cos(ang) * 0.93
-        let cz: f32 = std.f32.sin(ang) * 0.93
-        app18.math.mb_box(mut mb, 0.0, cy, cz, 0.44, 0.14, 0.14, gun_hi, 0.26, 0.90, 22.0)
+        let cy: f32 = std.f32.cos(ang) * 0.915
+        let cz: f32 = std.f32.sin(ang) * 0.915
+        let u0: f32 = (k.to_f32() * 42.0 + 4.0) / 512.0
+        let u1: f32 = ((k + 1).to_f32() * 42.0 + 4.0) / 512.0
+        // 接線方向へ正しく回転（ローカル+Yが放射外向き (0, cos(ang), sin(ang)) になる角 = ang）
+        app18.math.mb_box_rot_x_uv(
+            mut mb,
+            0.0, cy, cz,
+            0.52, 0.11, 0.42,
+            ang,
+            plate_c,
+            0.24, 0.92,
+            5.0,
+            22.0,
+            u0, 0.0, u1, 0.5,
+        )
     }
     mb
 }
 
-// 印刷機 可動パーツ2: 黒ゴム製プラテンローラー＆左突出ローレット銀軸（原点中心、X軸回転）
+// 印刷機 可動パーツ2: 黒ゴム製プラテンローラー＆左突出トーションバネ＋段付きローレットツマミ（原点中心、X軸回転）
 pub fn build_pr_platen_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
-    app18.math.mb_cyl_x(mut mb, -3.04, 0.0, 0.0, 0.60, 6.08, 32, app18.math.v3(0.085, 0.085, 0.095), 0.66, 0.04, 0.0)
-    // 左右の真鍮エンドカラー＆左突出ローレットツマミ軸
-    app18.math.mb_cyl_x(mut mb, -3.32, 0.0, 0.0, 0.44, 0.28, 22, col_brass(), 0.22, 0.95, 5.0)
-    app18.math.mb_cyl_x(mut mb,  3.04, 0.0, 0.0, 0.44, 0.28, 22, col_brass(), 0.22, 0.95, 5.0)
-    app18.math.mb_cyl_x(mut mb, -5.25, 0.0, 0.0, 0.14, 1.95, 16, col_steel(), 0.20, 0.95, 5.0)
-    app18.math.mb_cyl_x(mut mb, -4.45, 0.0, 0.0, 0.48, 0.34, 28, col_brass(), 0.24, 0.94, 9.0)
+    let rubber = app18.math.v3(0.085, 0.085, 0.092)
+    let rubber_end = app18.math.v3(0.055, 0.055, 0.062)
+    // 黒ゴム本体（matId=27.0: 微細加硫シボ＋中央紙幅のインク擦れツヤ帯！）＋両端段差ゴム肩
+    app18.math.mb_cyl_x(mut mb, -2.96, 0.0, 0.0, 0.61, 5.92, 36, rubber, 0.64, 0.04, 27.0)
+    app18.math.mb_cyl_x(mut mb, -3.08, 0.0, 0.0, 0.56, 0.12, 28, rubber_end, 0.72, 0.03, 0.0)
+    app18.math.mb_cyl_x(mut mb,  2.96, 0.0, 0.0, 0.56, 0.12, 28, rubber_end, 0.72, 0.03, 0.0)
+    // 左右の段付き真鍮エンドカラー＆ベアリングスリーブ
+    app18.math.mb_cyl_x(mut mb, -3.34, 0.0, 0.0, 0.46, 0.26, 24, col_brass(), 0.20, 0.96, 18.0)
+    app18.math.mb_cyl_x(mut mb,  3.08, 0.0, 0.0, 0.46, 0.26, 24, col_brass(), 0.20, 0.96, 18.0)
+    app18.math.mb_cyl_x(mut mb, -3.52, 0.0, 0.0, 0.30, 0.18, 18, col_brass_dark(), 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_x(mut mb,  3.34, 0.0, 0.0, 0.30, 0.18, 18, col_brass_dark(), 0.24, 0.94, 5.0)
+    // 左突出ステンレス軸＋トーションスプリング螺旋コイル6連＋段付きローレット真鍮ツマミ＋先端Eリング＆皿ビス！
+    app18.math.mb_cyl_x(mut mb, -5.50, 0.0, 0.0, 0.145, 2.02, 18, col_chrome(), 0.16, 0.97, 5.0)
+    for sp in 0u32..6 {
+        let sx: f32 = -4.08 - sp.to_f32() * 0.075
+        app18.math.mb_torus(mut mb, sx, 0.0, 0.0, 0.24, 0.028, 18, 6, 1, col_steel(), 0.20, 0.96, 5.0)
+    }
+    app18.math.mb_cyl_x(mut mb, -4.92, 0.0, 0.0, 0.54, 0.34, 32, col_brass(), 0.22, 0.95, 9.0)
+    app18.math.mb_cyl_x(mut mb, -5.06, 0.0, 0.0, 0.40, 0.14, 24, col_brass_dark(), 0.22, 0.95, 18.0)
+    app18.math.mb_cyl_x(mut mb, -5.56, 0.0, 0.0, 0.20, 0.06, 16, col_brass(), 0.20, 0.96, 5.0)
     mb
 }
 
-// 印刷機 可動パーツ3: 右側面L字真鍮手回しクランクハンドル（原点＝回転軸、X軸回転）
+// 印刷機 可動パーツ3: 右側面 削り出しテーパーS字真鍮手回しクランクハンドル（原点＝回転軸、X軸回転）
 pub fn build_pr_crank_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
-    app18.math.mb_cyl_x(mut mb, 0.0, 0.0, 0.0, 0.32, 0.44, 18, col_brass_dark(), 0.24, 0.94, 5.0)
-    app18.math.mb_rod(mut mb, app18.math.v3(0.32, 0.0, 0.0), app18.math.v3(0.32, 1.38, 0.0), 0.14, 0.12, 12, col_brass(), 0.20, 0.95, 5.0)
-    app18.math.mb_sphere(mut mb, 0.32, 1.38, 0.0, 0.16, 10, 12, col_brass(), 0.20, 0.95, 5.0)
-    // 旋盤挽きの先太りグリップ
-    app18.math.mb_cyl_x(mut mb, 0.32, 1.38, 0.0, 0.11, 0.42, 14, col_brass_dark(), 0.22, 0.95, 5.0)
-    app18.math.mb_cyl_x(mut mb, 0.74, 1.38, 0.0, 0.19, 0.72, 18, col_brass(), 0.19, 0.96, 18.0)
-    app18.math.mb_sphere(mut mb, 1.48, 1.38, 0.0, 0.19, 10, 14, col_brass(), 0.18, 0.96, 5.0)
+    let brass = col_brass()
+    let brass_d = col_brass_dark()
+    let brass_b = app18.math.v3(0.86, 0.72, 0.40)
+    let wood_grip = app18.math.v3(0.24, 0.13, 0.06)
+
+    // 付け根の段付き真鍮ハブボス＋中央六角ロックナット
+    app18.math.mb_cyl_x(mut mb, 0.0, 0.0, 0.0, 0.38, 0.40, 22, brass_d, 0.24, 0.94, 18.0)
+    app18.math.mb_cyl_x(mut mb, 0.40, 0.0, 0.0, 0.22, 0.14, 6, brass_b, 0.19, 0.96, 5.0)
+    // 優雅に外へオフセットするテーパーS字削り出しクランクアーム（ベジェ曲線＋付け根＆先端ボス）
+    app18.math.mb_bezier_cable(
+        mut mb,
+        app18.math.v3(0.24, 0.0, 0.0),
+        app18.math.v3(0.26, 0.56, 0.18),
+        app18.math.v3(0.56, 1.02, -0.14),
+        app18.math.v3(0.52, 1.56, 0.0),
+        0.135, 14, 10, brass, 0.20, 0.96, 5.0,
+    )
+    app18.math.mb_cyl_x(mut mb, 0.38, 1.56, 0.0, 0.22, 0.26, 18, brass_d, 0.22, 0.95, 18.0)
+    // 旋盤挽きの木製×真鍮ハイブリッド丸グリップ（真鍮フェルール→ウォールナット先太り握り→真鍮ドームキャップ！）
+    app18.math.mb_cyl_x(mut mb, 0.64, 1.56, 0.0, 0.13, 0.22, 16, brass_b, 0.19, 0.96, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(0.84, 1.56, 0.0), app18.math.v3(1.56, 1.56, 0.0), 0.17, 0.23, 20, wood_grip, 0.36, 0.04, 0.0)
+    app18.math.mb_cyl_x(mut mb, 1.54, 1.56, 0.0, 0.23, 0.08, 20, brass_b, 0.18, 0.96, 18.0)
+    app18.math.mb_sphere(mut mb, 1.64, 1.56, 0.0, 0.21, 10, 16, brass, 0.18, 0.96, 5.0)
     mb
 }
 
@@ -1713,130 +2162,345 @@ pub fn build_pr_paper_mesh() -> app18.math.MeshBuilder {
 
 // ---------------------------------------------------------------------------
 // 7. アンティーク機械式モード切替盤（テーブル左側 X=-42.0, Z=+0.60 に独立配置）
-//    真鍮削り出し卓上コンソール＋深緑PCB＋4連大型照光モードボタン＋3連レンジボタン＋
-//    真鍮エッチング銘板＋奥側小型リレー＆連動歯車＋中央計算機へ伸びる太制御ケーブル
+//    「剥き出しのレトロ電子・機械式制御盤」：
+//    専用高精細PCB(matId=28)＋実体電子部品群(DIP IC/抵抗/コンデンサ/ダイオード/TO-18)＋
+//    ガラス窓付き真鍮アナログ指針メーター＋可動接点付き赤銅電磁リレー2基＋3連連動歯車＆カム＋
+//    放熱ルーバー＋左右真鍮持ち手ハンドル＋GX16航空コネクタ＆中央計算機へ完全接続する制御ケーブル！
 // ---------------------------------------------------------------------------
 
 pub fn build_mode_body_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
     let brass = col_brass()
     let brass_d = col_brass_dark()
+    let brass_b = app18.math.v3(0.86, 0.72, 0.40)
     let copper = col_copper()
     let steel = col_steel()
     let chrome = col_chrome()
-    let pcb_g = col_green_pcb()
+    let slot_col = app18.math.v3(0.08, 0.06, 0.03)
     let dark_p = app18.math.v3(0.045, 0.036, 0.028)
 
-    // 1. 重厚な削り出し真鍮コンソール本体ベース（ローカル y=0 が机面 y=-0.78、天板面 y=1.46 -> ワールド y=+0.68）
-    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.0, 0.0, 11.40, 10.60, 0.34, 0.42, 0.0, brass_d, 0.28, 0.92, 5.0)
-    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.30, 0.0, 10.76, 9.96, 1.12, 0.36, 0.0, brass, 0.24, 0.94, 5.0)
-    // 深緑PCBフェイスプレート（真鍮額縁の内側に収まるヴィンテージ制御基板）
-    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 1.38, 0.0, 10.18, 9.38, 0.10, 0.24, 0.0, pcb_g, 0.38, 0.08, 8.0)
+    // 1. 重厚な多段削り出し真鍮コンソール本体ベース（ローカル y=0 が机面 y=-0.78、PCB上面 y=1.48）
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.0,  0.0, 12.10, 11.20, 0.28, 0.42, 0.0, brass_d, 0.28, 0.92, 5.0)
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.26, 0.0, 11.46, 10.60, 1.18, 0.36, 0.0, brass, 0.24, 0.94, 5.0)
+    // 専用高精細深緑 PCB フェイスプレート（幅 10.80 × 奥行 10.00、UV [0..1]x[0..1], matId=28.0！）
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 1.38, 0.0, 10.86, 10.06, 0.09, 0.20, 0.0, col_green_pcb(), 0.38, 0.08, 8.0)
+    let pcb_y: f32 = 1.478
+    let pcb_n = app18.math.v3(0.0, 1.0, 0.0)
+    let pcb_c = app18.math.v3(1.0, 1.0, 1.0)
+    let mp0 = app18.math.mb_push_v(mut mb, app18.math.v3(-5.40, pcb_y, -5.00), pcb_n, 0.0, 0.0, pcb_c, 0.36, 0.05, 28.0)
+    let mp1 = app18.math.mb_push_v(mut mb, app18.math.v3(-5.40, pcb_y,  5.00), pcb_n, 0.0, 1.0, pcb_c, 0.36, 0.05, 28.0)
+    let mp2 = app18.math.mb_push_v(mut mb, app18.math.v3( 5.40, pcb_y,  5.00), pcb_n, 1.0, 1.0, pcb_c, 0.36, 0.05, 28.0)
+    let mp3 = app18.math.mb_push_v(mut mb, app18.math.v3( 5.40, pcb_y, -5.00), pcb_n, 1.0, 0.0, pcb_c, 0.36, 0.05, 28.0)
+    app18.math.mb_quad(mut mb, mp0, mp1, mp2, mp3)
 
-    // 4辺の燻し真鍮額縁フレーム＆四隅の真鍮マイナスビス
-    app18.math.mb_rod(mut mb, app18.math.v3(-5.18, 1.50, -4.78), app18.math.v3(5.18, 1.50, -4.78), 0.10, 0.10, 10, brass_d, 0.24, 0.94, 5.0)
-    app18.math.mb_rod(mut mb, app18.math.v3(-5.18, 1.50,  4.78), app18.math.v3(5.18, 1.50,  4.78), 0.10, 0.10, 10, brass_d, 0.24, 0.94, 5.0)
-    app18.math.mb_rod(mut mb, app18.math.v3(-5.18, 1.50, -4.78), app18.math.v3(-5.18, 1.50, 4.78), 0.10, 0.10, 10, brass_d, 0.24, 0.94, 5.0)
-    app18.math.mb_rod(mut mb, app18.math.v3( 5.18, 1.50, -4.78), app18.math.v3( 5.18, 1.50, 4.78), 0.10, 0.10, 10, brass_d, 0.24, 0.94, 5.0)
-
-    let sc: [f32; 8] = [-4.72, -4.32, 4.72, -4.32, -4.72, 4.32, 4.72, 4.32]
+    // 4辺の燻し真鍮額縁フレーム＆四隅の座金付き真鍮マイナスビス
+    app18.math.mb_rod(mut mb, app18.math.v3(-5.50, 1.50, -5.08), app18.math.v3(5.50, 1.50, -5.08), 0.11, 0.11, 10, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(-5.50, 1.50,  5.08), app18.math.v3(5.50, 1.50,  5.08), 0.11, 0.11, 10, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(-5.50, 1.50, -5.08), app18.math.v3(-5.50, 1.50, 5.08), 0.11, 0.11, 10, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3( 5.50, 1.50, -5.08), app18.math.v3( 5.50, 1.50, 5.08), 0.11, 0.11, 10, brass_d, 0.24, 0.94, 5.0)
+    let sc: [f32; 8] = [-5.08, -4.68, 5.08, -4.68, -5.08, 4.68, 5.08, 4.68]
     let sc_a: [f32; 4] = [0.38, -0.72, 1.05, -0.35]
     for i in 0u64..4 {
         let sx: f32 = sc[i * 2]
         let sz: f32 = sc[i * 2 + 1]
-        app18.math.mb_cyl_y(mut mb, sx, 1.48, sz, 0.24, 0.22, 0.12, 16, brass, 0.22, 0.95, 18.0, true, false)
-        app18.math.mb_box_rot_y(mut mb, sx, 1.605, sz, 0.30, 0.025, 0.045, sc_a[i], app18.math.v3(0.10, 0.07, 0.03), 0.7, 0.2, 0.0)
+        app18.math.mb_cyl_y(mut mb, sx, 1.48, sz, 0.28, 0.28, 0.03, 16, brass_d, 0.26, 0.92, 5.0, true, false)
+        app18.math.mb_cyl_y(mut mb, sx, 1.51, sz, 0.23, 0.20, 0.11, 16, brass_b, 0.20, 0.96, 18.0, true, false)
+        app18.math.mb_box_rot_y(mut mb, sx, 1.625, sz, 0.30, 0.025, 0.044, sc_a[i], slot_col, 0.7, 0.2, 0.0)
     }
 
-    // 2. 上部 真鍮エッチング銘板（"MODE SELECT"、UV [0..1] x [0.75..1.0], matId=26.0）
-    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 1.46, -3.72, 6.20, 1.38, 0.12, 0.14, 0.0, brass_d, 0.26, 0.92, 5.0)
-    let np_y: f32 = 1.585
-    let nw: f32 = 2.95
-    let nz0: f32 = -4.30
-    let nz1: f32 = -3.14
-    let n_up = app18.math.v3(0.0, 1.0, 0.0)
-    let nc = app18.math.v3(1.0, 1.0, 1.0)
-    let p0 = app18.math.mb_push_v(mut mb, app18.math.v3(-nw, np_y, nz0), n_up, 0.0, 0.75, nc, 0.28, 0.85, 26.0)
-    let p1 = app18.math.mb_push_v(mut mb, app18.math.v3(-nw, np_y, nz1), n_up, 0.0, 1.00, nc, 0.28, 0.85, 26.0)
-    let p2 = app18.math.mb_push_v(mut mb, app18.math.v3( nw, np_y, nz1), n_up, 1.0, 1.00, nc, 0.28, 0.85, 26.0)
-    let p3 = app18.math.mb_push_v(mut mb, app18.math.v3( nw, np_y, nz0), n_up, 1.0, 0.75, nc, 0.28, 0.85, 26.0)
-    app18.math.mb_quad(mut mb, p0, p1, p2, p3)
-    // 銘板左右のリベットピン
-    app18.math.mb_cyl_y(mut mb, -2.72, 1.58, -3.72, 0.09, 0.08, 0.05, 12, chrome, 0.18, 0.96, 5.0, true, false)
-    app18.math.mb_cyl_y(mut mb,  2.72, 1.58, -3.72, 0.09, 0.08, 0.05, 12, chrome, 0.18, 0.96, 5.0, true, false)
+    // 1b. PCB 盤面上の実体電子部品群（中央計算機と同じ品質の DIP IC・カラーコード抵抗・電解コンデンサ・ダイオード・TO-18金属缶！）
+    let e_tmp = app18.math.mb_new()
+    // 上部左デッキ (X=-5.0..-2.8, Z=-4.6..-3.0): DIP IC U1 + 抵抗3本 + 電解コンデンサ + セラミック + ダイオード
+    add_dip_ic(mut e_tmp, -3.72, -3.72, 1.38, 0.56, 6)
+    add_resistor_v(mut e_tmp, -4.62, -3.72, false, 0)
+    add_resistor_v(mut e_tmp, -4.32, -3.72, false, 1)
+    add_resistor_v(mut e_tmp, -2.84, -3.72, false, 2)
+    add_cap(mut e_tmp, -4.60, -4.42, 0.22, 0.48)
+    add_ceramic_cap(mut e_tmp, -3.20, -4.42)
+    add_glass_diode(mut e_tmp, -3.90, -4.42, true)
+    // 上部右デッキ (X=+2.8..+5.0, Z=-4.6..-3.0): DIP IC U2 + 抵抗3本 + 電解コンデンサ + TO-18銀金属缶トランジスタ + ダイオード
+    add_dip_ic(mut e_tmp, 3.72, -3.72, 1.38, 0.56, 6)
+    add_resistor_v(mut e_tmp, 2.84, -3.72, false, 3)
+    add_resistor_v(mut e_tmp, 4.32, -3.72, false, 0)
+    add_resistor_v(mut e_tmp, 4.62, -3.72, false, 1)
+    add_cap(mut e_tmp, 4.60, -4.42, 0.22, 0.48)
+    add_glass_diode(mut e_tmp, 3.90, -4.42, true)
+    // TO-18 ヴィンテージ銀金属缶トランジスタ (3.18, -4.42)
+    app18.math.mb_cyl_y(mut e_tmp, 3.18, 0.14, -4.42, 0.20, 0.20, 0.04, 16, steel, 0.20, 0.95, 5.0, true, true)
+    app18.math.mb_cyl_y(mut e_tmp, 3.18, 0.18, -4.42, 0.16, 0.155, 0.24, 16, chrome, 0.18, 0.96, 18.0, true, false)
+    // 左右エッジの縦並びアナログ小部品（カラーコード抵抗＆ガラスダイオード）
+    add_resistor_v(mut e_tmp, -4.96, -2.10, false, 2)
+    add_glass_diode(mut e_tmp, -4.96, -0.85, false)
+    add_resistor_v(mut e_tmp, -4.96,  0.65, false, 3)
+    add_glass_diode(mut e_tmp, -4.96,  1.95, false)
+    add_ceramic_cap(mut e_tmp, -4.96, 3.55)
+    add_resistor_v(mut e_tmp,  4.96, -2.10, false, 1)
+    add_glass_diode(mut e_tmp,  4.96, -0.85, false)
+    add_resistor_v(mut e_tmp,  4.96,  0.65, false, 0)
+    add_glass_diode(mut e_tmp,  4.96,  1.95, false)
+    add_ceramic_cap(mut e_tmp,  4.96, 3.55)
+    // PCB上面 y = 1.48 へ一括転写
+    let ev_base: u32 = app18.math.mb_vert_count(mb)
+    let ev_n: u64 = e_tmp.verts.len() / 14
+    for vi in 0u64..ev_n {
+        let o: u64 = vi * 14
+        let _ = app18.math.mb_push_v(
+            mut mb,
+            app18.math.v3(e_tmp.verts[o], e_tmp.verts[o + 1] + 1.48, e_tmp.verts[o + 2]),
+            app18.math.v3(e_tmp.verts[o + 3], e_tmp.verts[o + 4], e_tmp.verts[o + 5]),
+            e_tmp.verts[o + 6], e_tmp.verts[o + 7],
+            app18.math.v3(e_tmp.verts[o + 8], e_tmp.verts[o + 9], e_tmp.verts[o + 10]),
+            e_tmp.verts[o + 11], e_tmp.verts[o + 12], e_tmp.verts[o + 13],
+        )
+    }
+    for ii in 0u64..e_tmp.indices.len() {
+        mb.indices.push(ev_base + e_tmp.indices[ii])
+    }
 
-    // 3. 4連大型回答モードボタン用 真鍮削り出し角丸ベゼル＆スイッチポケット（2x2）
+    // 2. 上部中央 真鍮エッチング銘板（"MODE SELECT"、UV [0..1] x [0.75..1.0], matId=26.0、左右に電子部品が映える精悍幅！）
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 1.47, -3.72, 5.10, 1.24, 0.12, 0.14, 0.0, brass_d, 0.26, 0.92, 5.0)
+    let np_y: f32 = 1.595
+    let nw: f32 = 2.42
+    let nz0: f32 = -4.24
+    let nz1: f32 = -3.20
+    let p0 = app18.math.mb_push_v(mut mb, app18.math.v3(-nw, np_y, nz0), pcb_n, 0.0, 0.75, pcb_c, 0.28, 0.85, 26.0)
+    let p1 = app18.math.mb_push_v(mut mb, app18.math.v3(-nw, np_y, nz1), pcb_n, 0.0, 1.00, pcb_c, 0.28, 0.85, 26.0)
+    let p2 = app18.math.mb_push_v(mut mb, app18.math.v3( nw, np_y, nz1), pcb_n, 1.0, 1.00, pcb_c, 0.28, 0.85, 26.0)
+    let p3 = app18.math.mb_push_v(mut mb, app18.math.v3( nw, np_y, nz0), pcb_n, 1.0, 0.75, pcb_c, 0.28, 0.85, 26.0)
+    app18.math.mb_quad(mut mb, p0, p1, p2, p3)
+    app18.math.mb_cyl_y(mut mb, -2.22, 1.59, -3.72, 0.085, 0.075, 0.05, 12, chrome, 0.16, 0.97, 5.0, true, false)
+    app18.math.mb_cyl_y(mut mb,  2.22, 1.59, -3.72, 0.085, 0.075, 0.05, 12, chrome, 0.16, 0.97, 5.0, true, false)
+
+    // 3. 4連大型回答モードボタン用 真鍮削り出し角丸ベゼル＆スイッチポケット（2x2、既存座標厳守！）
     let mode_bx: [f32; 4] = [-2.45, 2.45, -2.45, 2.45]
     let mode_bz: [f32; 4] = [-1.55, -1.55, 1.25, 1.25]
     for i in 0u64..4 {
         let bx: f32 = mode_bx[i]
         let bz: f32 = mode_bz[i]
-        app18.math.mb_rounded_slab_rot_y(mut mb, bx, 1.44, bz, 4.56, 2.48, 0.20, 0.26, 0.0, brass, 0.22, 0.95, 5.0)
-        app18.math.mb_rounded_slab_rot_y(mut mb, bx, 1.56, bz, 4.34, 2.28, 0.11, 0.22, 0.0, dark_p, 0.58, 0.10, 0.0)
+        app18.math.mb_rounded_slab_rot_y(mut mb, bx, 1.45, bz, 4.56, 2.48, 0.20, 0.26, 0.0, brass, 0.22, 0.95, 5.0)
+        app18.math.mb_rounded_slab_rot_y(mut mb, bx, 1.57, bz, 4.34, 2.28, 0.11, 0.22, 0.0, dark_p, 0.58, 0.10, 0.0)
     }
 
-    // 中央仕切り真鍮バー（上4連回答モード ↔ 下3連出題レンジ）
-    app18.math.mb_rod(mut mb, app18.math.v3(-4.65, 1.54, 2.66), app18.math.v3(4.65, 1.54, 2.66), 0.065, 0.065, 10, brass_d, 0.26, 0.92, 5.0)
+    // 中央仕切り真鍮バー＆固定リベット
+    app18.math.mb_rod(mut mb, app18.math.v3(-4.65, 1.55, 2.66), app18.math.v3(4.65, 1.55, 2.66), 0.068, 0.068, 10, brass_d, 0.26, 0.92, 5.0)
+    app18.math.mb_cyl_y(mut mb, -4.65, 1.48, 2.66, 0.13, 0.12, 0.14, 12, brass_b, 0.20, 0.96, 5.0, true, false)
+    app18.math.mb_cyl_y(mut mb,  4.65, 1.48, 2.66, 0.13, 0.12, 0.14, 12, brass_b, 0.20, 0.96, 5.0, true, false)
 
-    // 4. 下段3連レンジボタン用 真鍮削り出し角丸ベゼル＆スイッチポケット（1x3、四隅ビスと完全非接触）
+    // 4. 下段3連レンジボタン用 真鍮削り出し角丸ベゼル＆スイッチポケット（1x3、既存座標厳守！）
     let rng_bx: [f32; 3] = [-3.00, 0.0, 3.00]
     for i in 0u64..3 {
         let bx: f32 = rng_bx[i]
-        app18.math.mb_rounded_slab_rot_y(mut mb, bx, 1.44, 3.55, 2.78, 1.48, 0.18, 0.20, 0.0, brass_d, 0.24, 0.94, 5.0)
-        app18.math.mb_rounded_slab_rot_y(mut mb, bx, 1.54, 3.55, 2.60, 1.32, 0.10, 0.16, 0.0, dark_p, 0.58, 0.10, 0.0)
+        app18.math.mb_rounded_slab_rot_y(mut mb, bx, 1.45, 3.55, 2.78, 1.48, 0.18, 0.20, 0.0, brass_d, 0.24, 0.94, 5.0)
+        app18.math.mb_rounded_slab_rot_y(mut mb, bx, 1.55, 3.55, 2.60, 1.32, 0.10, 0.16, 0.0, dark_p, 0.58, 0.10, 0.0)
     }
 
-    // 5. 奥側(-Z)のヴィンテージ電子・機械機構（赤銅リレーコイル2基＋ガラスヒューズ＋連動歯車軸受＋端子台！）
-    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.0, -6.10, 9.20, 1.75, 0.34, 0.24, 0.0, brass_d, 0.28, 0.92, 5.0)
-    // 左奥の赤銅電磁リレーコイル2基
-    app18.math.mb_cyl_y(mut mb, -3.15, 0.34, -6.10, 0.62, 0.62, 1.32, 24, copper, 0.26, 0.92, 12.0, true, false)
-    app18.math.mb_cyl_y(mut mb, -3.15, 1.66, -6.10, 0.72, 0.70, 0.14, 24, brass, 0.22, 0.95, 18.0, true, false)
-    app18.math.mb_cyl_y(mut mb, -1.65, 0.34, -6.10, 0.62, 0.62, 1.32, 24, copper, 0.26, 0.92, 12.0, true, false)
-    app18.math.mb_cyl_y(mut mb, -1.65, 1.66, -6.10, 0.72, 0.70, 0.14, 24, brass, 0.22, 0.95, 18.0, true, false)
-    // リレー上部架橋真鍮バー＆接点
-    app18.math.mb_box(mut mb, -2.40, 1.88, -6.10, 2.40, 0.14, 0.44, brass, 0.22, 0.95, 5.0)
-    app18.math.mb_cyl_y(mut mb, -2.40, 1.95, -6.10, 0.14, 0.12, 0.16, 12, chrome, 0.18, 0.96, 5.0, true, false)
-    // 右奥の連動歯車スピンドル軸2本（可動歯車2枚が乗る）
-    app18.math.mb_cyl_y(mut mb, 1.55, 0.34, -6.10, 0.22, 0.20, 1.20, 16, steel, 0.22, 0.94, 5.0, true, false)
-    app18.math.mb_cyl_y(mut mb, 3.25, 0.34, -6.10, 0.22, 0.20, 1.20, 16, steel, 0.22, 0.94, 5.0, true, false)
-    // コンソール本体とリレー台を繋ぐ赤銅バスパイプ2本
-    app18.math.mb_bezier_cable(
-        mut mb,
-        app18.math.v3(-3.15, 1.15, -5.15),
-        app18.math.v3(-3.15, 1.90, -5.45),
-        app18.math.v3(-3.15, 1.90, -5.85),
-        app18.math.v3(-3.15, 1.45, -6.10),
-        0.10, 10, 8, copper, 0.24, 0.94, 5.0,
-    )
-    app18.math.mb_bezier_cable(
-        mut mb,
-        app18.math.v3(-1.65, 1.15, -5.15),
-        app18.math.v3(-1.65, 1.90, -5.45),
-        app18.math.v3(-1.65, 1.90, -5.85),
-        app18.math.v3(-1.65, 1.45, -6.10),
-        0.10, 10, 8, copper, 0.24, 0.94, 5.0,
-    )
+    // 5. 奥側(-Z)のメカニカル制御デッキ（幅11.4 × 奥行2.65、Z=-6.55）：
+    //    左＝赤銅電磁リレー2基 / 中央＝ガラス窓付き真鍮アナログ指針メーター / 右＝3連連動真鍮歯車＆カム軸受！
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.0, -6.55, 11.40, 2.65, 0.36, 0.28, 0.0, brass_d, 0.28, 0.92, 5.0)
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.34, -6.55, 10.90, 2.25, 0.08, 0.20, 0.0, app18.math.v3(0.24, 0.19, 0.10), 0.44, 0.82, 5.0)
 
-    // 6. 右側面の真鍮丸コネクタ＆中央九九計算機方向へ伸びる太い黒布巻き制御ケーブル2本
-    app18.math.mb_cyl_x(mut mb, 5.42, 0.78, -1.60, 0.44, 0.62, 18, brass_d, 0.24, 0.94, 9.0)
-    app18.math.mb_cyl_x(mut mb, 5.42, 0.78,  1.20, 0.44, 0.62, 18, brass_d, 0.24, 0.94, 9.0)
-    app18.math.mb_bezier_cable(
-        mut mb,
-        app18.math.v3(6.02, 0.78, -1.60),
-        app18.math.v3(9.40, 0.30, -1.90),
-        app18.math.v3(13.20, 0.24, -4.40),
-        app18.math.v3(20.50, 0.24, -6.40),
-        0.24, 20, 10, app18.math.v3(0.06, 0.06, 0.07), 0.42, 0.02, 0.0,
-    )
-    app18.math.mb_bezier_cable(
-        mut mb,
-        app18.math.v3(6.02, 0.78, 1.20),
-        app18.math.v3(9.20, 0.28, 1.55),
-        app18.math.v3(13.00, 0.24, 3.60),
-        app18.math.v3(20.50, 0.24, 5.40),
-        0.22, 20, 10, app18.math.v3(0.18, 0.07, 0.05), 0.44, 0.02, 0.0,
-    )
+    // 5a. 左奥：本格赤銅電磁リレー2基（絶縁ベークライトボビン＋巻き筋赤銅コイル matId=12＋鉄芯ヨーク＋端子台！）
+    let rel_xs: [f32; 2] = [-3.95, -2.35]
+    let bake_c = app18.math.v3(0.16, 0.07, 0.04)
+    for ri in 0u64..2 {
+        let rx: f32 = rel_xs[ri]
+        // L字鉄芯ヨーク台座＆背面立ち上がりヨーク柱
+        app18.math.mb_box(mut mb, rx, 0.48, -6.55, 1.32, 0.16, 1.48, steel, 0.28, 0.92, 5.0)
+        app18.math.mb_box(mut mb, rx, 1.18, -7.18, 0.96, 1.36, 0.18, steel, 0.26, 0.93, 5.0)
+        // 上下ベークライト絶縁ボビンフランジ＋極細銅線巻き筋コイル（matId=12.0）＋中央鉄芯ポールピース
+        app18.math.mb_cyl_y(mut mb, rx, 0.56, -6.48, 0.64, 0.64, 0.10, 24, bake_c, 0.42, 0.08, 0.0, true, false)
+        app18.math.mb_cyl_y(mut mb, rx, 0.66, -6.48, 0.54, 0.54, 0.98, 24, copper, 0.24, 0.94, 12.0, true, false)
+        app18.math.mb_cyl_y(mut mb, rx, 1.64, -6.48, 0.64, 0.62, 0.10, 24, bake_c, 0.40, 0.08, 0.0, true, false)
+        app18.math.mb_cyl_y(mut mb, rx, 1.74, -6.48, 0.24, 0.22, 0.12, 18, chrome, 0.18, 0.96, 5.0, true, false)
+        // 手前側のセラミック端子ブロック＋銀ハンダ端子2本＋コンソールへ繋がる赤銅バスパイプ
+        app18.math.mb_box(mut mb, rx, 0.58, -5.66, 0.88, 0.28, 0.26, app18.math.v3(0.10, 0.09, 0.09), 0.50, 0.06, 0.0)
+        app18.math.mb_cyl_y(mut mb, rx - 0.24, 0.72, -5.66, 0.07, 0.06, 0.16, 10, chrome, 0.16, 0.97, 5.0, true, false)
+        app18.math.mb_cyl_y(mut mb, rx + 0.24, 0.72, -5.66, 0.07, 0.06, 0.16, 10, chrome, 0.16, 0.97, 5.0, true, false)
+        app18.math.mb_bezier_cable(
+            mut mb,
+            app18.math.v3(rx, 1.15, -5.25),
+            app18.math.v3(rx, 1.56, -5.42),
+            app18.math.v3(rx, 1.48, -5.62),
+            app18.math.v3(rx, 0.82, -5.66),
+            0.085, 10, 8, copper, 0.22, 0.95, 5.0,
+        )
+    }
+    // 左奥リレー脇の横置きヴィンテージガラス管ヒューズ（真鍮両端クリップ＆エンドキャップ＋内部銀線！）
+    app18.math.mb_box(mut mb, -4.92, 0.66, -6.55, 0.22, 0.44, 0.38, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_box(mut mb, -4.92, 0.66, -5.68, 0.22, 0.44, 0.38, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(-4.92, 0.88, -6.55), app18.math.v3(-4.92, 0.88, -6.32), 0.16, 0.16, 14, chrome, 0.16, 0.97, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(-4.92, 0.88, -5.91), app18.math.v3(-4.92, 0.88, -5.68), 0.16, 0.16, 14, chrome, 0.16, 0.97, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(-4.92, 0.88, -6.32), app18.math.v3(-4.92, 0.88, -5.91), 0.13, 0.13, 14, app18.math.v3(0.76, 0.82, 0.84), 0.10, 0.10, 0.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(-4.92, 0.88, -6.32), app18.math.v3(-4.92, 0.88, -5.91), 0.025, 0.025, 6, col_brass(), 0.20, 0.96, 5.0)
 
+    // 筐体手前側面の4本極小六角ソケットボルト（斜め立体視点での重厚ディテール！）
+    let front_bx: [f32; 4] = [-4.40, -1.55, 1.55, 4.40]
+    for fi in 0u64..4 {
+        let fx_b: f32 = front_bx[fi]
+        app18.math.mb_rod(mut mb, app18.math.v3(fx_b, 0.84, 5.26), app18.math.v3(fx_b, 0.84, 5.42), 0.14, 0.13, 6, brass_b, 0.20, 0.96, 5.0)
+    }
+
+    // 5b. 中央奥：ガラス窓付き真鍮アナログ指針メーター（下台 y=0.40..1.38 → クリーム目盛り盤 y=1.415 → 赤指針 y=1.455 → 4辺真鍮額縁枠 → 透明カバーガラス y=1.57！）
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.40, -6.55, 2.74, 2.08, 0.98, 0.24, 0.0, brass, 0.22, 0.95, 5.0)
+    // メーター内部の暗い落とし込みフレーム底
+    app18.math.mb_box(mut mb, 0.0, 1.39, -6.55, 2.34, 0.04, 1.66, app18.math.v3(0.08, 0.06, 0.04), 0.65, 0.1, 0.0)
+    // メーター内部文字盤（matId=29.0, uTexDrum 下半分 v=0.5..1.0、確実に露出する y=1.425！）
+    let mf_y: f32 = 1.425
+    let mfw: f32 = 1.12
+    let mfd: f32 = 0.78
+    let md0 = app18.math.mb_push_v(mut mb, app18.math.v3(-mfw, mf_y, -6.55 - mfd), pcb_n, 0.0, 0.50, pcb_c, 0.34, 0.0, 29.0)
+    let md1 = app18.math.mb_push_v(mut mb, app18.math.v3(-mfw, mf_y, -6.55 + mfd), pcb_n, 0.0, 1.00, pcb_c, 0.34, 0.0, 29.0)
+    let md2 = app18.math.mb_push_v(mut mb, app18.math.v3( mfw, mf_y, -6.55 + mfd), pcb_n, 1.0, 1.00, pcb_c, 0.34, 0.0, 29.0)
+    let md3 = app18.math.mb_push_v(mut mb, app18.math.v3( mfw, mf_y, -6.55 - mfd), pcb_n, 1.0, 0.50, pcb_c, 0.34, 0.0, 29.0)
+    app18.math.mb_quad(mut mb, md0, md1, md2, md3)
+    // メーター窓の4辺立体真鍮額縁ベゼル（中央は完全にくり抜き開口！）＆四隅の微小マイナスビス＆手前中央ゼロ点調整ネジ
+    app18.math.mb_box(mut mb, 0.0,   1.49, -7.43, 2.58, 0.22, 0.22, brass_d, 0.22, 0.95, 5.0)
+    app18.math.mb_box(mut mb, 0.0,   1.49, -5.67, 2.58, 0.22, 0.22, brass_d, 0.22, 0.95, 5.0)
+    app18.math.mb_box(mut mb, -1.21, 1.49, -6.55, 0.22, 0.22, 1.66, brass_d, 0.22, 0.95, 5.0)
+    app18.math.mb_box(mut mb,  1.21, 1.49, -6.55, 0.22, 0.22, 1.66, brass_d, 0.22, 0.95, 5.0)
+    let msc: [f32; 8] = [-1.14, -7.39, 1.14, -7.39, -1.14, -5.71, 1.14, -5.71]
+    for i in 0u64..4 {
+        app18.math.mb_cyl_y(mut mb, msc[i * 2], 1.60, msc[i * 2 + 1], 0.085, 0.075, 0.04, 12, chrome, 0.18, 0.96, 5.0, true, false)
+    }
+    app18.math.mb_cyl_y(mut mb, 0.0, 1.60, -5.67, 0.13, 0.12, 0.05, 14, brass_b, 0.20, 0.96, 18.0, true, false)
+    app18.math.mb_box(mut mb, 0.0, 1.655, -5.67, 0.18, 0.018, 0.032, slot_col, 0.7, 0.2, 0.0)
+
+    // 5c. 右奥：3連連動真鍮歯車＆カムリンク用の段付き軸受けボス3基＋スピンドル＋六角ナット
+    let mg_ax: [f32; 6] = [2.25, -6.55, 3.78, -6.68, 4.68, -5.94]
+    for i in 0u64..3 {
+        let gx: f32 = mg_ax[i * 2]
+        let gz: f32 = mg_ax[i * 2 + 1]
+        app18.math.mb_cyl_y(mut mb, gx, 0.40, gz, 0.36, 0.32, 0.16, 20, brass_d, 0.24, 0.94, 18.0, true, false)
+        app18.math.mb_cyl_y(mut mb, gx, 0.56, gz, 0.16, 0.16, 0.92, 16, steel, 0.20, 0.95, 5.0, true, false)
+        app18.math.mb_cyl_y(mut mb, gx, 1.38, gz, 0.24, 0.22, 0.10, 6, brass_b, 0.20, 0.96, 5.0, true, false)
+    }
+
+    // 6. 筐体左右側面の放熱ルーバー（6本スリット溝）＆真鍮キャリングハンドル（U字持ち手）！
+    let h_sides: [f32; 2] = [-1.0, 1.0]
+    for hi in 0u64..2 {
+        let sgn: f32 = h_sides[hi]
+        // 側面放熱ルーバー（暗いスリット6本）
+        for lv in 0u32..6 {
+            let lz: f32 = -3.20 + lv.to_f32() * 1.28
+            // 右側面は航空コネクタ位置 (z=-1.60, +1.20) を避ける
+            if hi == 1 && (std.f32.abs(lz + 1.60) < 0.72 || std.f32.abs(lz - 1.20) < 0.72) { continue }
+            app18.math.mb_box(mut mb, sgn * 5.75, 0.86, lz, 0.08, 0.62, 0.22, app18.math.v3(0.05, 0.04, 0.025), 0.78, 0.10, 0.0)
+        }
+        // 左右の削り出し真鍮キャリングハンドル（左側面は中央、右側面は手前・奥を綺麗に避ける位置）
+        let hz0: f32 = -3.35
+        let hz1: f32 =  3.35
+        let hx_wall: f32 = sgn * 5.74
+        let hx_grip: f32 = sgn * 6.52
+        if hi == 0 {
+            // 左側面フルサイズ持ち手ハンドル（取付フランジ2基＋U字真鍮バー＋中央ローレット握り）
+            app18.math.mb_cyl_x(mut mb, hx_wall - 0.12, 0.86, hz0, 0.30, 0.24, 16, brass_d, 0.24, 0.94, 5.0)
+            app18.math.mb_cyl_x(mut mb, hx_wall - 0.12, 0.86, hz1, 0.30, 0.24, 16, brass_d, 0.24, 0.94, 5.0)
+            app18.math.mb_rod(mut mb, app18.math.v3(hx_wall, 0.86, hz0), app18.math.v3(hx_grip, 0.86, hz0 + 0.25), 0.14, 0.14, 12, brass, 0.20, 0.96, 5.0)
+            app18.math.mb_rod(mut mb, app18.math.v3(hx_wall, 0.86, hz1), app18.math.v3(hx_grip, 0.86, hz1 - 0.25), 0.14, 0.14, 12, brass, 0.20, 0.96, 5.0)
+            app18.math.mb_rod(mut mb, app18.math.v3(hx_grip, 0.86, hz0 + 0.25), app18.math.v3(hx_grip, 0.86, hz1 - 0.25), 0.15, 0.15, 14, brass_b, 0.20, 0.96, 5.0)
+            app18.math.mb_rod(mut mb, app18.math.v3(hx_grip, 0.86, -1.65), app18.math.v3(hx_grip, 0.86, 1.65), 0.19, 0.19, 18, brass_d, 0.22, 0.95, 9.0)
+            app18.math.mb_sphere(mut mb, hx_grip, 0.86, hz0 + 0.25, 0.16, 10, 12, brass, 0.20, 0.96, 5.0)
+            app18.math.mb_sphere(mut mb, hx_grip, 0.86, hz1 - 0.25, 0.16, 10, 12, brass, 0.20, 0.96, 5.0)
+        }
+    }
+
+    // 7. 右側面の GX16 風マルチピン真鍮航空コネクタ 2 基＋中央九九計算機へ完全接続する編み組制御ケーブル 2 本！
+    let conn_zs: [f32; 2] = [-1.60, 1.20]
+    for ci in 0u64..2 {
+        let cz: f32 = conn_zs[ci]
+        // 筐体フランジ六角ナット＋36山ローレットカップリングリング＋ケーブルクランプカラー＋段付き黒ゴムブーツ
+        app18.math.mb_cyl_x(mut mb, 5.72, 0.82, cz, 0.50, 0.20, 6, brass_b, 0.20, 0.96, 5.0)
+        app18.math.mb_cyl_x(mut mb, 5.92, 0.82, cz, 0.44, 0.36, 28, brass, 0.22, 0.95, 9.0)
+        app18.math.mb_cyl_x(mut mb, 6.28, 0.82, cz, 0.34, 0.24, 18, chrome, 0.18, 0.96, 5.0)
+        app18.math.mb_cyl_x(mut mb, 6.52, 0.82, cz, 0.28, 0.38, 16, app18.math.v3(0.06, 0.06, 0.07), 0.56, 0.02, 0.0)
+    }
+    // ケーブル1（太黒編み組）: ローカル X=6.85 (world -35.15) → 安全な奥側回廊 Z=-8.0 経由 → ローカル X=+30.2 (world -11.80: 中央計算機左端へ完全接続！)
+    app18.math.mb_bezier_cable(
+        mut mb,
+        app18.math.v3(6.85, 0.82, -1.60),
+        app18.math.v3(11.50, 0.26, -3.20),
+        app18.math.v3(15.50, 0.24, -8.40),
+        app18.math.v3(22.50, 0.24, -8.30),
+        0.23, 22, 10, app18.math.v3(0.055, 0.055, 0.065), 0.42, 0.02, 0.0,
+    )
+    app18.math.mb_bezier_cable(
+        mut mb,
+        app18.math.v3(22.50, 0.24, -8.30),
+        app18.math.v3(26.20, 0.24, -8.25),
+        app18.math.v3(28.40, 0.24, -7.20),
+        app18.math.v3(30.30, 0.24, -6.40),
+        0.23, 14, 10, app18.math.v3(0.055, 0.055, 0.065), 0.42, 0.02, 0.0,
+    )
+    // ケーブル2（渋い暗赤銅ブラウン編み組）: 同様に奥側へ寄り添って並行配線し、途中で途切れゼロで中央計算機へ完全接続！
+    app18.math.mb_bezier_cable(
+        mut mb,
+        app18.math.v3(6.85, 0.82, 1.20),
+        app18.math.v3(12.20, 0.26, 0.20),
+        app18.math.v3(16.20, 0.24, -7.50),
+        app18.math.v3(22.50, 0.24, -7.60),
+        0.21, 24, 10, app18.math.v3(0.22, 0.08, 0.055), 0.44, 0.02, 0.0,
+    )
+    app18.math.mb_bezier_cable(
+        mut mb,
+        app18.math.v3(22.50, 0.24, -7.60),
+        app18.math.v3(26.00, 0.24, -7.55),
+        app18.math.v3(28.40, 0.24, -6.50),
+        app18.math.v3(30.30, 0.24, -5.60),
+        0.21, 14, 10, app18.math.v3(0.22, 0.08, 0.055), 0.44, 0.02, 0.0,
+    )
+    // 机上に2本のケーブルを束ねて固定する真鍮サドルクリップ
+    app18.math.mb_box(mut mb, 21.80, 0.28, -7.95, 0.52, 0.56, 1.48, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_y(mut mb, 21.80, 0.02, -8.82, 0.14, 0.12, 0.12, 12, brass_b, 0.20, 0.96, 5.0, true, false)
+    app18.math.mb_cyl_y(mut mb, 21.80, 0.02, -7.08, 0.14, 0.12, 0.12, 12, brass_b, 0.20, 0.96, 5.0, true, false)
+
+    mb
+}
+
+// モード切替盤 可動パーツ3: アナログ指針メーターの赤い物理金属指針（原点＝ピボット、Y軸回転、-Z方向へ伸びる！ドロップシャドウ付き！）
+pub fn build_mode_needle_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    let needle_red = app18.math.v3(0.88, 0.12, 0.07)
+    let shadow_c   = app18.math.v3(0.18, 0.15, 0.11)
+    // 文字盤直上に落ちる繊細な針ドロップシャドウ（立体浮遊感！）
+    app18.math.mb_rod(mut mb, app18.math.v3(0.03, -0.015, 0.14), app18.math.v3(0.03, -0.015, -0.92), 0.032, 0.009, 6, shadow_c, 0.95, 0.0, 0.0)
+    // 真鍮中心ピボットキャップ＋バランスウェイト尾翼＋細鋭い赤指針ブレード（目盛り弧の上を正確に掃く長さ 0.94）
+    app18.math.mb_cyl_y(mut mb, 0.0, -0.01, 0.0, 0.14, 0.12, 0.08, 18, col_brass(), 0.20, 0.96, 18.0, true, false)
+    app18.math.mb_cyl_y(mut mb, 0.0,  0.07, 0.0, 0.06, 0.05, 0.03, 12, col_chrome(), 0.16, 0.97, 5.0, true, false)
+    app18.math.mb_rod(mut mb, app18.math.v3(0.0, 0.035, 0.16), app18.math.v3(0.0, 0.035, -0.94), 0.040, 0.011, 8, needle_red, 0.24, 0.18, 0.0)
+    app18.math.mb_cyl_y(mut mb, 0.0, 0.015, 0.16, 0.065, 0.065, 0.04, 12, col_brass_dark(), 0.24, 0.94, 5.0, true, false)
+    mb
+}
+
+// モード切替盤 可動パーツ4: 赤銅電磁リレー2基の可動銅板アーマチュア接点アーム（原点＝背面ヒンジ、X軸回転でパチンと吸い付く！）
+pub fn build_mode_relay_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    let brass = col_brass()
+    let copper = col_copper()
+    let steel = col_steel()
+    let chrome = col_chrome()
+    let bake = app18.math.v3(0.14, 0.06, 0.04)
+    // 2基のリレー(x=-3.95, -2.35)を1つの共有ヒンジバー上で一体駆動（x=-0.80, +0.80 ローカルオフセット）
+    app18.math.mb_cyl_x(mut mb, -1.25, 0.0, 0.0, 0.075, 2.50, 14, steel, 0.20, 0.96, 5.0)
+    let offs: [f32; 2] = [-0.80, 0.80]
+    for i in 0u64..2 {
+        let ox: f32 = offs[i]
+        // 繊細なL字鋼鉄アーマチュア＋黒ベークライト絶縁ブロック＋極細赤銅リーフスプリング＋輝く銀接点ポイント！
+        app18.math.mb_box(mut mb, ox, 0.03, 0.42, 0.44, 0.07, 0.92, steel, 0.22, 0.95, 5.0)
+        app18.math.mb_box(mut mb, ox, 0.09, 0.22, 0.36, 0.08, 0.24, bake, 0.42, 0.06, 0.0)
+        app18.math.mb_box(mut mb, ox, 0.14, 0.66, 0.14, 0.03, 1.06, copper, 0.22, 0.95, 5.0)
+        app18.math.mb_cyl_y(mut mb, ox, 0.06, 1.14, 0.075, 0.07, 0.10, 12, chrome, 0.14, 0.98, 5.0, true, true)
+        app18.math.mb_cyl_y(mut mb, ox, 0.12, 0.22, 0.045, 0.04, 0.06, 10, brass, 0.20, 0.96, 5.0, true, false)
+    }
+    mb
+}
+
+// モード切替盤 可動パーツ5: 真鍮ベゼル付き宝石カット小型パイロットランプ（選択中のみルビーアンバー点灯、matId=30.0！）
+pub fn build_pilot_jewel_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    // 削り出しローレット真鍮ベゼルリング＋12面ファセット宝石ドームレンズ
+    app18.math.mb_cyl_y(mut mb, 0.0, 0.0,  0.0, 0.20, 0.18, 0.10, 20, col_brass_dark(), 0.24, 0.94, 9.0, true, false)
+    app18.math.mb_cyl_y(mut mb, 0.0, 0.10, 0.0, 0.17, 0.15, 0.05, 18, col_brass(), 0.20, 0.96, 5.0, true, false)
+    app18.math.mb_sphere(mut mb, 0.0, 0.14, 0.0, 0.135, 8, 12, app18.math.v3(0.95, 0.34, 0.06), 0.14, 0.08, 30.0)
     mb
 }
 
@@ -1916,6 +2580,9 @@ test "all movable mechanism meshes are non-empty and finite" {
     let m25 = build_mode_body_mesh()
     let m26 = build_mode_btn_mesh()
     let m27 = build_range_btn_mesh()
+    let m28 = build_mode_needle_mesh()
+    let m29 = build_mode_relay_mesh()
+    let m30 = build_pilot_jewel_mesh()
     assert m1.indices.len() > 50 && m2.indices.len() > 50 && m3.indices.len() > 50
     assert m4.indices.len() > 50 && m5.indices.len() > 50 && m6.indices.len() > 50
     assert m7.indices.len() > 20 && m8.indices.len() > 100 && m9.indices.len() > 50
@@ -1923,7 +2590,7 @@ test "all movable mechanism meshes are non-empty and finite" {
     assert m13.indices.len() > 50 && m14.indices.len() > 50 && m15.indices.len() > 50
     assert m16.indices.len() > 20 && m17.indices.len() > 20 && m18.indices.len() == 6 && m19.indices.len() > 50
     assert m20.indices.len() > 200 && m21.indices.len() > 50 && m22.indices.len() > 50 && m23.indices.len() > 50 && m24.indices.len() > 30
-    assert m25.indices.len() > 150 && m26.indices.len() > 50 && m27.indices.len() > 50
+    assert m25.indices.len() > 150 && m26.indices.len() > 50 && m27.indices.len() > 50 && m28.indices.len() > 30 && m29.indices.len() > 30 && m30.indices.len() > 30
     for i in 0u64..m11.verts.len() {
         assert std.f32.is_finite(m11.verts[i])
     }

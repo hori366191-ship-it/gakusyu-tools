@@ -410,9 +410,11 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
     // 静止時描画スキップ（reduced_motion かつ非プレイ中かつ物理・視点・ズーム・印刷機・モード盤遷移が収束したフレーム）
     let zoom_settled: bool = std.f32.abs(s.mech.zoom_out - s.mech.zoom_target) <= 0.002
     let rank_goal: f32 = if s.mech.rank_open { 1.0 } else { 0.0 }
-    let rank_settled: bool = std.f32.abs(s.mech.rank_blend - rank_goal) <= 0.002 && !s.mech.pr_pending && !s.mech.pr_active
+    let rank_settled: bool = std.f32.abs(s.mech.rank_blend - rank_goal) <= 0.002 && !s.mech.pr_pending && !s.mech.pr_active && s.mech.pr_strike_kick <= 0.002
     let mode_goal: f32 = if s.mech.mode_open { 1.0 } else { 0.0 }
     let mode_settled: bool = std.f32.abs(s.mech.mode_blend - mode_goal) <= 0.002
+        && std.f32.abs(s.mech.mode_meter_vel) <= 0.02
+        && s.mech.mode_relay_pos <= 0.002
     if s.reduced_motion && !is_active_game && zoom_settled && rank_settled && mode_settled && s.mech.active_timer <= 0.0 && s.mech.receipt_scroll <= 0.002 {
         if s.rest_frames >= 2 {
             return 0

@@ -1076,6 +1076,126 @@ pub fn mb_belt_loop(
     mb_rod(mut mb, t_b1, t_b0, belt_r, belt_r, 8, col, 0.72, 0.02, 0.0)
 }
 
+// YZ平面（X固定）の2プーリー (y0, z0, r0) ↔ (y1, z1, r1) を巻く完全閉ループ立体ベルト（側面駆動用）
+pub fn mb_belt_loop_yz(
+    mut mb: MeshBuilder,
+    x: f32,
+    y0: f32, z0: f32, r0: f32,
+    y1: f32, z1: f32, r1: f32,
+    belt_w: f32, belt_t: f32,
+    col: Vec3,
+) {
+    let dy: f32 = y1 - y0
+    let dz: f32 = z1 - z0
+    let dist: f32 = std.f32.sqrt(dy * dy + dz * dz)
+    if dist < 0.01 { return }
+    let base_ang: f32 = std.f32.atan2(dz, dy)
+    let dr_clamp: f32 = std.f32.clamp((r1 - r0) / dist, -0.92, 0.92)
+    let alpha: f32 = std.f32.acos(dr_clamp)
+    let segs: u32 = 12
+    let a1_start: f32 = base_ang - alpha
+    let a1_end: f32 = base_ang + alpha
+    let a0_start: f32 = base_ang + alpha
+    let a0_end: f32 = base_ang + std.f32.TAU - alpha
+
+    // 閉ループ経路の頂点列を順次生成し、隙間ゼロの平革ベルト断面（3列密接ストリップ）で押し出す
+    let r_rod: f32 = belt_t * 0.62
+    let hx: f32 = belt_w * 0.34
+    let lane_xs: [f32; 3] = [x - hx, x, x + hx]
+    for lane in 0u64..3 {
+        let lx: f32 = lane_xs[lane]
+        for i in 0u32..segs {
+            let t0: f32 = a1_start + (a1_end - a1_start) * (i.to_f32() / segs.to_f32())
+            let t1: f32 = a1_start + (a1_end - a1_start) * ((i + 1).to_f32() / segs.to_f32())
+            let p0 = v3(lx, y1 + std.f32.cos(t0) * r1, z1 + std.f32.sin(t0) * r1)
+            let p1 = v3(lx, y1 + std.f32.cos(t1) * r1, z1 + std.f32.sin(t1) * r1)
+            mb_rod(mut mb, p0, p1, r_rod, r_rod, 8, col, 0.68, 0.03, 0.0)
+        }
+        for i in 0u32..segs {
+            let t0: f32 = a0_start + (a0_end - a0_start) * (i.to_f32() / segs.to_f32())
+            let t1: f32 = a0_start + (a0_end - a0_start) * ((i + 1).to_f32() / segs.to_f32())
+            let p0 = v3(lx, y0 + std.f32.cos(t0) * r0, z0 + std.f32.sin(t0) * r0)
+            let p1 = v3(lx, y0 + std.f32.cos(t1) * r0, z0 + std.f32.sin(t1) * r0)
+            mb_rod(mut mb, p0, p1, r_rod, r_rod, 8, col, 0.68, 0.03, 0.0)
+        }
+        let t_a1 = v3(lx, y1 + std.f32.cos(a1_start) * r1, z1 + std.f32.sin(a1_start) * r1)
+        let t_a0 = v3(lx, y0 + std.f32.cos(a0_end) * r0, z0 + std.f32.sin(a0_end) * r0)
+        let t_b1 = v3(lx, y1 + std.f32.cos(a1_end) * r1, z1 + std.f32.sin(a1_end) * r1)
+        let t_b0 = v3(lx, y0 + std.f32.cos(a0_start) * r0, z0 + std.f32.sin(a0_start) * r0)
+        mb_rod(mut mb, t_a0, t_a1, r_rod, r_rod, 8, col, 0.68, 0.03, 0.0)
+        mb_rod(mut mb, t_b1, t_b0, r_rod, r_rod, 8, col, 0.68, 0.03, 0.0)
+    }
+}
+
+priv fn rot_pt_x(cx: f32, cy: f32, cz: f32, ca: f32, sa: f32, lx: f32, ly: f32, lz: f32) -> Vec3 {
+    v3(cx + lx, cy + ly * ca - lz * sa, cz + ly * sa + lz * ca)
+}
+
+priv fn rot_nrm_x(ca: f32, sa: f32, nx: f32, ny: f32, nz: f32) -> Vec3 {
+    v3(nx, ny * ca - nz * sa, ny * sa + nz * ca)
+}
+
+// 任意の X 軸回転角付きボックス（活字ドラム外周の接線方向活字プレート用・上面UV範囲指定対応）
+pub fn mb_box_rot_x_uv(
+    mut mb: MeshBuilder,
+    cx: f32, cy: f32, cz: f32,
+    sx: f32, sy: f32, sz: f32,
+    ang_x: f32,
+    col: Vec3,
+    rough: f32, metal: f32,
+    side_mat_id: f32,
+    top_mat_id: f32,
+    u0: f32, v0: f32, u1: f32, v1: f32,
+) {
+    let ca: f32 = std.f32.cos(ang_x)
+    let sa: f32 = std.f32.sin(ang_x)
+    let hx: f32 = sx * 0.5
+    let hy: f32 = sy * 0.5
+    let hz: f32 = sz * 0.5
+    // +Y（活字刻印面：指定UV範囲を割り当て）
+    let ny_p = rot_nrm_x(ca, sa, 0.0, 1.0, 0.0)
+    let t0 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx, hy, -hz), ny_p, u0, v0, col, rough, metal, top_mat_id)
+    let t1 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx, hy,  hz), ny_p, u0, v1, col, rough, metal, top_mat_id)
+    let t2 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa,  hx, hy,  hz), ny_p, u1, v1, col, rough, metal, top_mat_id)
+    let t3 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa,  hx, hy, -hz), ny_p, u1, v0, col, rough, metal, top_mat_id)
+    mb_quad(mut mb, t0, t1, t2, t3)
+    // -Y
+    let ny_m = rot_nrm_x(ca, sa, 0.0, -1.0, 0.0)
+    let b0 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx, -hy,  hz), ny_m, 0.0, 1.0, col, rough, metal, side_mat_id)
+    let b1 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx, -hy, -hz), ny_m, 0.0, 0.0, col, rough, metal, side_mat_id)
+    let b2 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa,  hx, -hy, -hz), ny_m, 1.0, 0.0, col, rough, metal, side_mat_id)
+    let b3 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa,  hx, -hy,  hz), ny_m, 1.0, 1.0, col, rough, metal, side_mat_id)
+    mb_quad(mut mb, b0, b1, b2, b3)
+    // +Z
+    let nz_p = rot_nrm_x(ca, sa, 0.0, 0.0, 1.0)
+    let f0 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx,  hy, hz), nz_p, 0.0, 0.0, col, rough, metal, side_mat_id)
+    let f1 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx, -hy, hz), nz_p, 0.0, 1.0, col, rough, metal, side_mat_id)
+    let f2 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa,  hx, -hy, hz), nz_p, 1.0, 1.0, col, rough, metal, side_mat_id)
+    let f3 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa,  hx,  hy, hz), nz_p, 1.0, 0.0, col, rough, metal, side_mat_id)
+    mb_quad(mut mb, f0, f1, f2, f3)
+    // -Z
+    let nz_m = rot_nrm_x(ca, sa, 0.0, 0.0, -1.0)
+    let k0 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa,  hx,  hy, -hz), nz_m, 0.0, 0.0, col, rough, metal, side_mat_id)
+    let k1 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa,  hx, -hy, -hz), nz_m, 0.0, 1.0, col, rough, metal, side_mat_id)
+    let k2 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx, -hy, -hz), nz_m, 1.0, 1.0, col, rough, metal, side_mat_id)
+    let k3 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx,  hy, -hz), nz_m, 1.0, 0.0, col, rough, metal, side_mat_id)
+    mb_quad(mut mb, k0, k1, k2, k3)
+    // +X
+    let nx_p = v3(1.0, 0.0, 0.0)
+    let r0 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, hx,  hy,  hz), nx_p, 0.0, 0.0, col, rough, metal, side_mat_id)
+    let r1 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, hx, -hy,  hz), nx_p, 0.0, 1.0, col, rough, metal, side_mat_id)
+    let r2 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, hx, -hy, -hz), nx_p, 1.0, 1.0, col, rough, metal, side_mat_id)
+    let r3 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, hx,  hy, -hz), nx_p, 1.0, 0.0, col, rough, metal, side_mat_id)
+    mb_quad(mut mb, r0, r1, r2, r3)
+    // -X
+    let nx_m = v3(-1.0, 0.0, 0.0)
+    let l0 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx,  hy, -hz), nx_m, 0.0, 0.0, col, rough, metal, side_mat_id)
+    let l1 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx, -hy, -hz), nx_m, 0.0, 1.0, col, rough, metal, side_mat_id)
+    let l2 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx, -hy,  hz), nx_m, 1.0, 1.0, col, rough, metal, side_mat_id)
+    let l3 = mb_push_v(mut mb, rot_pt_x(cx, cy, cz, ca, sa, -hx,  hy,  hz), nx_m, 1.0, 0.0, col, rough, metal, side_mat_id)
+    mb_quad(mut mb, l0, l1, l2, l3)
+}
+
 priv fn rot_pt_y(cx: f32, cy: f32, cz: f32, ca: f32, sa: f32, lx: f32, ly: f32, lz: f32) -> Vec3 {
     v3(cx + lx * ca - lz * sa, cy + ly, cz + lx * sa + lz * ca)
 }
