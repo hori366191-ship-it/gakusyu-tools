@@ -471,3 +471,71 @@ test "deferred ui key event preserves view change and enter release reaches rest
         assert app19.app.app_take_pending_ui_key(mut st) == app19.physics.KEY_ENTER.to_i32()
     }
 }
+
+// Tier 1 テスト 17: モバイル品質プロファイル（app_set_quality・シャドウ間引き・コンテキスト復帰保持）＆ is_busy 判定検証
+test "mobile quality profile shadow throttling reset preservation and busy state" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261227, false)
+        assert !st.render.mobile_mode
+        app19.app.app_set_quality(mut st, true)
+        assert st.render.mobile_mode
+        assert st.render.shadow_dirty
+
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        assert st.render.tex_wood != 0
+        app19.app.app_resize(mut st, 585, 1266, 585, 1266)
+
+        // 初回フレームでシャドウが描画され shadow_dirty が解除、shadow_frame が進む
+        let d0: u32 = app19.app.app_frame(mut st, 0.016, 1)
+        assert d0 == 1
+        assert !st.render.shadow_dirty
+        assert st.render.shadow_frame == 1
+
+        // 2フレーム目以降も正常描画かつ shadow_frame が単調増加
+        let d1: u32 = app19.app.app_frame(mut st, 0.016, 1)
+        assert d1 == 1
+        assert st.render.shadow_frame == 2
+
+        // app_reset_render 後も mobile_mode が維持され shadow_dirty が再点灯する
+        app19.app.app_reset_render(mut st)
+        assert st.render.mobile_mode
+        assert st.render.shadow_dirty
+        assert st.render.baked_mask == 0
+
+        // 再ベイク後の打鍵時は app_is_busy == 1、十分な経過後は app_is_busy == 0 へ落ち着く
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 585, 1266, 585, 1266)
+        app19.app.app_trigger_key(mut st, 23)
+        assert app19.app.app_is_busy(st) == 1
+        for _ in 0u32..320 {
+            let _ = app19.app.app_frame(mut st, 0.03, 1)
+        }
+        assert app19.app.app_is_busy(st) == 0
+    }
+}
+
+// Tier 1 テスト 18: 事前ベイクアンティーク木目テクスチャ（512x512 RGBA8）のサイズと値域検証
+test "baked antique oak wood texture has valid 512x512 rgba8 layout and height range" {
+    let wood = app19.textures.bake_wood_tex()
+    assert wood.len() == (512u64 * 512u64 * 4u64)
+    let min_a: u8 = 255
+    let max_a: u8 = 0
+    let sum_r: u64 = 0
+    for i in 0u64..(512u64 * 512u64) {
+        let base: u64 = i * 4
+        let r: u8 = wood[base]
+        let a: u8 = wood[base + 3]
+        sum_r = sum_r + r.to_u64()
+        if a < min_a { min_a = a }
+        if a > max_a { max_a = a }
+    }
+    // 高さチャンネルに明暗の凹凸バリエーションがあり、赤チャンネルも妥当な古オーク帯域にある
+    assert min_a >= 4 && max_a <= 252
+    assert max_a > min_a + 40
+    let avg_r: u64 = sum_r / (512u64 * 512u64)
+    assert avg_r >= 70 && avg_r <= 210
+}

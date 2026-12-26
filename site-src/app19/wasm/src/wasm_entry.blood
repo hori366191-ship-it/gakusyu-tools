@@ -65,6 +65,27 @@ pub fn app_init(handle: u32, seed: u32, reduced: u32) -> u32 {
     handle
 }
 
+@export("app_set_quality")
+pub fn app_set_quality(handle: u32, mobile: u32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_set_quality(mut st, mobile != 0)
+        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_is_busy")
+pub fn app_is_busy(handle: u32) -> u32 {
+    if handle == 0 { return 0 }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_is_busy(st)
+    }
+}
+
 @export("app_bake")
 pub fn app_bake(handle: u32, step: u32) {
     if handle == 0 { return }

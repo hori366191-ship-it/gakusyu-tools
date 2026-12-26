@@ -488,6 +488,21 @@
   let WORDS_MANIFEST = __WORDS_MANIFEST__;
   const SAMPLE_RATE = 48000;
 
+  // モバイル自動判定（?quality=mobile / ?quality=desktop、互換で ?mobile=1 / ?mobile=0 で強制切替可能）
+  const urlParamsInit = new URLSearchParams(location.search);
+  const urlQuality = (urlParamsInit.get('quality') || '').toLowerCase();
+  const urlMobile = urlParamsInit.get('mobile');
+  const isMobile = urlQuality === 'mobile'
+    ? true
+    : (urlQuality === 'desktop'
+      ? false
+      : (urlMobile === '1'
+        ? true
+        : (urlMobile === '0'
+          ? false
+          : ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+            || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')))));
+
   const canvas = document.getElementById('gl');
   const diagEl = document.getElementById('diag');
   const diagText = document.getElementById('diag-text');
@@ -806,12 +821,66 @@
   let gl = null;
   let extColorFloat = null, extColorHalf = null, extAniso = null;
   let maxAniso = 1, maxSamples = 0, floatLinear = false, halfLinear = false;
-  let emptyVao = null, contextLost = false;
+  let hdrColorSupported = false, activeSamples = 0, activeHdrFmt = 'RGBA8';
+  let emptyVao = null, contextLost = false, restoreCount = 0;
   const programs = [null], uniformLocs = [null], meshes = [null], textures = [null], targets = [null];
   let drawCalls = 0, wasmMemory = null, wasmExports = null, appHandle = 0;
   const td = new TextDecoder('utf-8');
 
   function isGlReady() { return !!(gl && !contextLost && !gl.isContextLost()); }
+
+  function tryGetWebGL2() {
+    // 全パスが自前 FBO を使用し最終パスのみ深度なしでバックバッファへ転送するため depth: false で VRAM 節約
+    const attempts = [
+      {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: isMobile ? 'default' : 'high-performance',
+        preserveDrawingBuffer: false,
+      },
+      {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'default',
+        preserveDrawingBuffer: false,
+      },
+      undefined,
+    ];
+    for (const opts of attempts) {
+      try {
+        const ctx = opts ? canvas.getContext('webgl2', opts) : canvas.getContext('webgl2');
+        if (ctx && !ctx.isContextLost()) return ctx;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  function initGlState(ctx) {
+    gl = ctx;
+    extColorFloat = gl.getExtension('EXT_color_buffer_float');
+    extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
+    floatLinear = !!gl.getExtension('OES_texture_float_linear');
+    halfLinear = !!gl.getExtension('OES_texture_half_float_linear');
+    extAniso = gl.getExtension('EXT_texture_filter_anisotropic')
+      || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+    maxAniso = extAniso ? Math.min(8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
+    maxSamples = Math.min(isMobile ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+    hdrColorSupported = !!(extColorFloat || extColorHalf);
+    activeSamples = maxSamples;
+    activeHdrFmt = hdrColorSupported ? 'RGBA16F' : 'RGBA8';
+    programs.length = 1;
+    uniformLocs.length = 1;
+    meshes.length = 1;
+    textures.length = 1;
+    targets.length = 1;
+    tapeTexAllocated = false;
+    paperTexAllocated = false;
+    emptyVao = gl.createVertexArray();
+  }
   function memU8() { return new Uint8Array(wasmMemory.buffer); }
   function memU32() { return new Uint32Array(wasmMemory.buffer); }
   function memF32() { return new Float32Array(wasmMemory.buffer); }
@@ -1939,7 +2008,7 @@
     if (!audioState.ac || audioState.ac.state === 'closed') {
       buildAudioGraph();
     }
-    if (audioState.ac && audioState.ac.state === 'suspended') {
+    if (!audioState.muted && audioState.ac && audioState.ac.state === 'suspended') {
       audioState.ac.resume().catch(() => {});
     }
   }
@@ -1951,7 +2020,7 @@
       const ct = audioState.ac.currentTime;
       if (Math.abs(ct - audioState.lastAcTime) < 1e-6) {
         audioState.stallFrames++;
-        if (audioState.stallFrames > 90 && interacted) {
+        if (audioState.stallFrames > 90 && interacted && !audioState.muted) {
           buildAudioGraph();
           audioState.ac?.resume?.().catch(() => {});
           return;
@@ -1961,6 +2030,7 @@
         audioState.stallFrames = 0;
       }
     }
+    if (!diagOpen) return;
     audioState.analyser.getFloatTimeDomainData(audioState.analyserBuf);
     let pk = 0;
     for (let i = 0; i < audioState.analyserBuf.length; i++) {
@@ -2157,44 +2227,135 @@
     gl_target(w, h, kind) {
       if (!isGlReady()) return 0;
       const tw = Math.max(1, w >>> 0), th = Math.max(1, h >>> 0), k = kind >>> 0;
-      const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       let colorTex = null, depthTex = null, colorRb = null, depthRb = null;
-      const hdrFmt = (extColorFloat || extColorHalf) ? gl.RGBA16F : gl.RGBA8;
-      const hdrType = (extColorFloat || extColorHalf) ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
-      const filter = (hdrFmt === gl.RGBA16F && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
+
+      const clearAttachments = () => {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, null, 0);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, null);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
+        if (colorTex) { gl.deleteTexture(colorTex); colorTex = null; }
+        if (depthTex) { gl.deleteTexture(depthTex); depthTex = null; }
+        if (colorRb) { gl.deleteRenderbuffer(colorRb); colorRb = null; }
+        if (depthRb) { gl.deleteRenderbuffer(depthRb); depthRb = null; }
+      };
+
+      let ok = false;
+      let lastSt = 0;
+
       if (k === 0) {
-        depthTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depthTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, tw, th, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
-        gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
-      } else if (k === 1 && maxSamples >= 2) {
-        colorRb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, colorRb);
-        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, maxSamples, hdrFmt, tw, th);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colorRb);
-        depthRb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb);
-        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, maxSamples, gl.DEPTH_COMPONENT24, tw, th);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
-      } else {
-        colorTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, colorTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, hdrFmt, tw, th, 0, gl.RGBA, hdrType, null);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
-        if (k === 1 || k === 2) {
-          depthTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depthTex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, tw, th, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+        // シャドウマップ：DEPTH_COMPONENT24 → DEPTH_COMPONENT16 フォールバック
+        const depthCands = [
+          { ifmt: gl.DEPTH_COMPONENT24, type: gl.UNSIGNED_INT },
+          { ifmt: gl.DEPTH_COMPONENT16, type: gl.UNSIGNED_SHORT },
+        ];
+        for (const dc of depthCands) {
+          clearAttachments();
+          depthTex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, depthTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, dc.ifmt, tw, th, 0, gl.DEPTH_COMPONENT, dc.type, null);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
           gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+          gl.drawBuffers([gl.NONE]);
+          gl.readBuffer(gl.NONE);
+          lastSt = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+          if (lastSt === gl.FRAMEBUFFER_COMPLETE) { ok = true; break; }
         }
+      } else if (k === 1) {
+        // MSAA メインターゲット：RGBA16F (maxSamples→2→0) → RGBA8 (2→0) 段階フォールバック
+        const cands = [];
+        const addForFmt = (isHdr) => {
+          const fmt = isHdr ? gl.RGBA16F : gl.RGBA8;
+          const type = isHdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+          const sList = [];
+          if (maxSamples >= 4) sList.push(4);
+          if (maxSamples >= 2) sList.push(2);
+          sList.push(0);
+          for (const samples of sList) cands.push({ isHdr, fmt, type, samples });
+        };
+        if (hdrColorSupported) addForFmt(true);
+        addForFmt(false);
+
+        for (const c of cands) {
+          clearAttachments();
+          if (c.samples >= 2) {
+            colorRb = gl.createRenderbuffer();
+            gl.bindRenderbuffer(gl.RENDERBUFFER, colorRb);
+            gl.renderbufferStorageMultisample(gl.RENDERBUFFER, c.samples, c.fmt, tw, th);
+            gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colorRb);
+            depthRb = gl.createRenderbuffer();
+            gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb);
+            gl.renderbufferStorageMultisample(gl.RENDERBUFFER, c.samples, gl.DEPTH_COMPONENT24, tw, th);
+            gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
+          } else {
+            const flt = (c.isHdr && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
+            colorTex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, colorTex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, c.fmt, tw, th, 0, gl.RGBA, c.type, null);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, flt);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, flt);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
+            depthTex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, depthTex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, tw, th, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+          }
+          lastSt = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+          if (lastSt === gl.FRAMEBUFFER_COMPLETE) {
+            if (!c.isHdr) hdrColorSupported = false;
+            activeSamples = c.samples;
+            activeHdrFmt = c.isHdr ? 'RGBA16F' : 'RGBA8';
+            ok = true;
+            break;
+          }
+        }
+      } else {
+        // Resolved (k===2) / Bloom (k===3)：RGBA16F → RGBA8 フォールバック
+        const fmtCands = hdrColorSupported
+          ? [{ isHdr: true, fmt: gl.RGBA16F, type: gl.HALF_FLOAT }, { isHdr: false, fmt: gl.RGBA8, type: gl.UNSIGNED_BYTE }]
+          : [{ isHdr: false, fmt: gl.RGBA8, type: gl.UNSIGNED_BYTE }];
+        for (const c of fmtCands) {
+          clearAttachments();
+          const flt = (c.isHdr && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
+          colorTex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, colorTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, c.fmt, tw, th, 0, gl.RGBA, c.type, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, flt);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, flt);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
+          if (k === 2) {
+            depthTex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, depthTex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, tw, th, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+          }
+          lastSt = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+          if (lastSt === gl.FRAMEBUFFER_COMPLETE) {
+            if (!c.isHdr) { hdrColorSupported = false; activeHdrFmt = 'RGBA8'; }
+            ok = true;
+            break;
+          }
+        }
+      }
+      if (!ok && isGlReady()) {
+        recordError('Framebuffer incomplete (kind=' + k + ', status=0x' + lastSt.toString(16) + ')');
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       const id = targets.length; targets.push({ fbo, colorTex, depthTex, colorRb, depthRb, w: tw, h: th, kind: k });
@@ -2283,7 +2444,6 @@
 
   // --- さくらレンタルサーバー（PHP + SQLite3）ハイブリッド同期クライアント ---
   // 生PINはJSメモリ上の sessionPlainPin のみに保持し、localStorage には絶対に保存しない
-  const urlParamsInit = new URLSearchParams(location.search);
   const API_BASE = (urlParamsInit.get('api') || 'https://olivekitchen83.sakura.ne.jp/gakusyu-api/app19').replace(/\/+$/, '');
   const syncGuestViewEl = document.getElementById('sync-guest-view');
   const syncAuthedViewEl = document.getElementById('sync-authed-view');
@@ -3466,6 +3626,7 @@
 
   // シート内クリックイベント委任
   sheetCourse.addEventListener('click', (e) => {
+    markUserInput();
     if (e.target === sheetCourse) { closeAllSheets(); return; }
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -3548,6 +3709,7 @@
     if (btn.id === 'btn-pin-classroom') { handlePinClassroomPrint(); return; }
   });
   sheetKarte.addEventListener('click', (e) => {
+    markUserInput();
     if (e.target === sheetKarte) { closeAllSheets(); return; }
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -3559,6 +3721,7 @@
     if (btn.dataset.ktab) { renderKarteSheet(btn.dataset.ktab); }
   });
   sheetResult.addEventListener('click', (e) => {
+    markUserInput();
     if (e.target === sheetResult) { closeAllSheets(); return; }
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -3570,21 +3733,30 @@
       startPractice({ part: Math.min(maxParts, (quiz.part || 1) + 1) }, true);
     }
   });
-  btnStart?.addEventListener('click', () => startPractice(null, true));
-  btnExitPlay?.addEventListener('click', () => stopPractice());
-  btnCourseChip.addEventListener('click', openCourseSheet);
-  btnCourse.addEventListener('click', openCourseSheet);
-  btnKarte.addEventListener('click', () => openKarteSheet('summary'));
-  btnHint.addEventListener('click', revealHintChar);
+  btnStart?.addEventListener('click', () => { markUserInput(); startPractice(null, true); });
+  btnExitPlay?.addEventListener('click', () => { markUserInput(); stopPractice(); });
+  btnCourseChip.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
+  btnCourse.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
+  btnKarte.addEventListener('click', () => { markUserInput(); openKarteSheet('summary'); });
+  btnHint.addEventListener('click', () => { markUserInput(); revealHintChar(); });
 
   let outW = 1, outH = 1, renW = 1, renH = 1, renderScale = 1.0;
-  let lastTs = 0, fpsEma = 60, cpuMs = 0, worstFrameMs = 16.7, resting = false, viewMode = 0, diagOpen = false;
+  let lastTs = 0, lastDrawTs = 0, fpsEma = 60, cpuMs = 0, worstFrameMs = 16.7, resting = false, viewMode = 0, diagOpen = false;
+  let lastInputTs = performance.now();
+  let targetFps = 60;
+  let rafId = 0;
+  let muteSuspendTimer = 0;
   let interacted = false, slowStreak = 0, fastStreak = 0, scaleCooldown = 0, backoffSec = 4;
   const VIEW_NAMES = ['視点: 俯瞰', '視点: 斜め', '視点: キー', '視点: 印刷機', '視点: ランプ'];
 
+  function markUserInput() {
+    lastInputTs = performance.now();
+    targetFps = 60;
+  }
+
   function syncSize() {
     if (!isGlReady()) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(isMobile ? 1.5 : 2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(window.innerWidth * dpr));
     const h = Math.max(1, Math.round(window.innerHeight * dpr));
     const rw = Math.max(1, Math.round(w * renderScale));
@@ -3606,6 +3778,7 @@
 
   canvas.addEventListener('pointerdown', (e) => {
     interacted = true;
+    markUserInput();
     ensureAudio();
     const [nx, ny, rad] = pointerToNdc(e);
     wasmExports?.app_pointer?.(appHandle, 1, nx, ny, rad);
@@ -3627,6 +3800,7 @@
   };
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    markUserInput();
     if (e.key === 'Escape' && anySheetOpen()) { closeAllSheets(); return; }
     const tag = document.activeElement?.tagName;
     if (anySheetOpen() || tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -3654,40 +3828,117 @@
   });
 
   btnView.addEventListener('click', () => {
+    markUserInput();
     idleViewMode = (idleViewMode + 1) % 5;
     viewMode = idleViewMode;
     btnView.textContent = VIEW_NAMES[viewMode];
     wasmExports?.app_set_view?.(appHandle, viewMode);
   });
   btnMute.addEventListener('click', () => {
+    interacted = true;
+    markUserInput();
     audioState.muted = !audioState.muted;
     btnMute.textContent = audioState.muted ? '音 OFF' : '音 ON';
     btnMute.setAttribute('aria-pressed', audioState.muted ? 'true' : 'false');
-    if (audioState.master && audioState.ac) audioState.master.gain.value = audioState.muted ? 0 : 0.94;
+    if (muteSuspendTimer) {
+      clearTimeout(muteSuspendTimer);
+      muteSuspendTimer = 0;
+    }
+    if (audioState.muted) {
+      if (audioState.master && audioState.ac) {
+        audioState.master.gain.setTargetAtTime(0.0, audioState.ac.currentTime, 0.015);
+      }
+      // フェード後に AudioContext を suspend して Web Audio DSP 消費を完全停止
+      muteSuspendTimer = setTimeout(() => {
+        muteSuspendTimer = 0;
+        if (audioState.muted && audioState.ac && audioState.ac.state === 'running') {
+          audioState.ac.suspend().catch(() => {});
+        }
+      }, 60);
+    } else {
+      ensureAudio();
+      if (audioState.master && audioState.ac) {
+        audioState.master.gain.setTargetAtTime(0.94, audioState.ac.currentTime, 0.015);
+      }
+    }
   });
   btnDiag.addEventListener('click', () => {
+    markUserInput();
     diagOpen = !diagOpen;
     diagEl.classList.toggle('open', diagOpen);
     btnDiag.setAttribute('aria-pressed', diagOpen ? 'true' : 'false');
   });
   btnTestTone.addEventListener('click', () => {
+    markUserInput();
     ensureAudio();
     for (let i = 0; i < 4; i++) playSfx(i * 3, 0.88, -0.12 + i * 0.08, 0.98 + i * 0.015, i * 0.085);
   });
   btnTestReturn?.addEventListener('click', () => {
+    markUserInput();
     ensureAudio();
     playSfx(SND_RETURN_MED, 0.92, -0.04, 1.0, 0);
     playSfx(SND_BELL, 0.78, -0.06, 1.0, 0.24);
   });
 
+  // WebGL2 コンテキスト喪失・自動復帰（スマホのバックグラウンド遷移／省電力復帰対応）
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    contextLost = true;
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (!gl || !wasmExports || !appHandle) return;
+    try {
+      initGlState(gl);
+      contextLost = false;
+      wasmExports.app_reset_render?.(appHandle);
+      wasmExports.app_set_quality?.(appHandle, isMobile ? 1 : 0);
+      wasmExports.app_bake(appHandle, 0);
+      wasmExports.app_bake(appHandle, 1);
+      wasmExports.app_bake(appHandle, 2);
+      renderKeyAtlasTexture();
+      renderDocTexture();
+      paperDirty = true;
+      tapeDirty = true;
+      outW = 0; outH = 0; renW = 0; renH = 0;
+      syncSize();
+      restoreCount++;
+      stepFrame(0.016);
+    } catch (err) {
+      contextLost = true;
+      recordError('WebGL2 コンテキスト復帰エラー: ' + (err?.stack || err));
+    }
+  });
+
+  // バックグラウンド休止（タブ非表示・画面オフ時に rAF と AudioContext を完全停止）
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (audioState.ac && audioState.ac.state === 'running') {
+        audioState.ac.suspend().catch(() => {});
+      }
+    } else {
+      lastTs = 0;
+      lastDrawTs = 0;
+      if (!rafId && wasmExports && appHandle) {
+        rafId = requestAnimationFrame(loop);
+      }
+      if (!audioState.muted && audioState.ac && audioState.ac.state === 'suspended') {
+        audioState.ac.resume().catch(() => {});
+      }
+    }
+  });
+
   function stepFrame(dt) {
     if (!isGlReady() || !wasmExports || !appHandle) return;
-    // Adaptive 60fps 動的解像度スケーリング（初回操作後のアクティブ描画時のみ判定、指数バックオフ復帰）
+    // Adaptive 60fps 動的解像度スケーリング（初回操作後のアクティブ60fps描画時のみ判定、指数バックオフ復帰）
     const frameMs = dt * 1000;
     if (frameMs > worstFrameMs) worstFrameMs = frameMs;
     else worstFrameMs = worstFrameMs * 0.992 + frameMs * 0.008;
     if (scaleCooldown > 0) scaleCooldown -= dt;
-    if (interacted && !resting && scaleCooldown <= 0) {
+    if (targetFps === 60 && interacted && !resting && scaleCooldown <= 0) {
       if (frameMs > 26 && renderScale > 0.65) {
         slowStreak++; fastStreak = 0;
         if (slowStreak >= 18) {
@@ -3716,6 +3967,7 @@
     if (diagOpen) {
       diagText.textContent =
         `FPS: ${fpsEma.toFixed(1)} | Worst: ${worstFrameMs.toFixed(1)}ms | CPU: ${cpuMs.toFixed(2)}ms\n` +
+        `Mode: ${isMobile ? 'mobile' : 'desktop'} | Cap: ${targetFps}fps | FBO: ${activeHdrFmt} ${activeSamples}x\n` +
         `Res: ${renW}x${renH} (scale ${renderScale.toFixed(2)})\n` +
         `Draws: ${drawCalls} | Rest: ${resting ? 'YES' : 'NO'}\n` +
         `Audio: ${audioState.ready}/${audioState.total} (${audioState.ac?.state || 'idle'}) Peak: ${audioState.peak.toFixed(3)}`;
@@ -3723,24 +3975,39 @@
   }
 
   function loop(ts) {
-    const dt = lastTs ? Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000)) : 0.016;
+    rafId = 0;
+    if (document.hidden) return;
+    rafId = requestAnimationFrame(loop);
+    if (contextLost || (gl && gl.isContextLost())) {
+      lastTs = ts;
+      lastDrawTs = ts;
+      return;
+    }
+
+    // 120Hz/90Hz端末も最大60fpsキャップ＋無入力2.5秒＆落ち着き状態（またはモーダル表示中）で30fps自動省電力化
+    const isBusy = (wasmExports && typeof wasmExports.app_is_busy === 'function' && appHandle)
+      ? (wasmExports.app_is_busy(appHandle) | 0)
+      : 1;
+    const want30 = ((isBusy === 0) || anySheetOpen()) && ((ts - lastInputTs) >= 2500);
+    targetFps = want30 ? 30 : 60;
+    const minIntervalMs = want30 ? 32.5 : 15.5;
+
+    if (lastDrawTs && (ts - lastDrawTs) < minIntervalMs) {
+      return;
+    }
+
+    const elapsedMs = lastDrawTs ? (ts - lastDrawTs) : 16.67;
+    const dt = Math.min(0.05, Math.max(0.001, elapsedMs * 0.001));
     lastTs = ts;
+    lastDrawTs = ts;
     fpsEma = fpsEma * 0.9 + (1 / dt) * 0.1;
     stepFrame(dt);
-    requestAnimationFrame(loop);
   }
 
   async function boot() {
-    gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: true, powerPreference: 'high-performance' });
-    if (!gl) { recordError('WebGL2 を初期化できませんでした。'); return; }
-    extColorFloat = gl.getExtension('EXT_color_buffer_float');
-    extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
-    floatLinear = !!gl.getExtension('OES_texture_float_linear');
-    halfLinear = !!gl.getExtension('OES_texture_half_float_linear');
-    extAniso = gl.getExtension('EXT_texture_filter_anisotropic');
-    maxAniso = extAniso ? Math.min(8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
-    maxSamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
-    emptyVao = gl.createVertexArray();
+    const ctx = tryGetWebGL2();
+    if (!ctx) { recordError('WebGL2 を初期化できませんでした。'); return; }
+    initGlState(ctx);
 
     const wasmBytes = decodeBase64(WASM_B64);
     const { instance } = await WebAssembly.instantiate(wasmBytes, { env: envImports });
@@ -3760,13 +4027,17 @@
       handle = (oldPages * 65536 + 64) >>> 0;
     }
     appHandle = wasmExports.app_init(handle, 192601, 0) >>> 0;
+    // モバイル品質プロファイルを app_bake 前に適用（シャドウ解像度・シェーダータップ数）
+    if (typeof wasmExports.app_set_quality === 'function') {
+      wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
+    }
     wasmExports.app_bake(appHandle, 0);
     wasmExports.app_bake(appHandle, 1);
     wasmExports.app_bake(appHandle, 2);
     renderKeyAtlasTexture();
     renderDocTexture();
     // 初期状態は「待機モード（書斎全体俯瞰・右側印刷機ロール紙は完全白紙・右下スタートメニュー表示）」
-    const params = new URLSearchParams(location.search);
+    const params = urlParamsInit;
     const urlGrade = params.get('grade');
     const urlPart = params.get('part');
     const urlPlay = params.get('play');
@@ -3876,7 +4147,7 @@
         }
         return out;
       },
-      pressKey(k) { wasmExports.app_key(appHandle, k); flushPendingWasmOps(); stepFrame(0.016); },
+      pressKey(k) { markUserInput(); wasmExports.app_key(appHandle, k); flushPendingWasmOps(); stepFrame(0.016); },
       typeWord(word, doEnter, skipDraw) {
         for (const ch of String(word || '').toLowerCase()) {
           if (ch in KEY_MAP) { wasmExports.app_key(appHandle, KEY_MAP[ch]); flushPendingWasmOps(); wasmExports.app_frame(appHandle, 0.03, 0); }
@@ -3957,8 +4228,12 @@
       errors: () => errors.slice(),
       stats: () => {
         updateAudioPeak();
+        const isBusy = (wasmExports && typeof wasmExports.app_is_busy === 'function' && appHandle)
+          ? (wasmExports.app_is_busy(appHandle) | 0)
+          : 0;
         return {
-          fps: fpsEma, worstFrameMs, cpuMs, drawCalls, renW, renH, renderScale, resting, viewMode, isPracticing,
+          fps: fpsEma, worstFrameMs, cpuMs, drawCalls, renW, renH, outW, outH, renderScale, resting, viewMode, isPracticing,
+          isMobile, targetFps, isBusy, rafActive: rafId !== 0, contextLost, restoreCount, activeSamples, activeHdrFmt,
           wasmViewMode: wasmExports?.app_view_mode ? (wasmExports.app_view_mode(appHandle) >>> 0) : -1,
           audioReady: audioState.ready,
           audioTotal: audioState.total,
@@ -3969,7 +4244,9 @@
       },
     };
     window.addEventListener('resize', syncSize);
-    requestAnimationFrame(loop);
+    if (!document.hidden) {
+      rafId = requestAnimationFrame(loop);
+    }
   }
 
   boot().catch((e) => recordError(e?.stack || e));

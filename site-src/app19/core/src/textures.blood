@@ -572,3 +572,167 @@ pub fn bake_tape_base_tex() -> Vec<u8> {
     }
     buf
 }
+
+// ---------------------------------------------------------------------------
+// 5. アンティーク無垢オーク書斎デスク シームレス事前ベイクテクスチャ（512 x 512 RGBA8）
+//    RGB: ヴィンテージ・チェスナット／古オーク色調（sqrt ガンマ格納 → シェーダーで rgb*rgb リニア復元）
+//    A  : 表面高さ・滑らかさ（シェーダーで dFdx/dFdy バンプ法線＆粗さ変調に使用）
+// ---------------------------------------------------------------------------
+
+priv fn smoothstep_f(e0: f32, e1: f32, x: f32) -> f32 {
+    let t: f32 = std.f32.clamp((x - e0) / (e1 - e0), 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+// 2の冪周期 (px, py) で完全シームレスにラップする高速整数ハッシュ値ノイズ
+@overflow(wrap)
+priv fn tile_noise(x: f32, y: f32, px: u32, py: u32, seed: u32) -> f32 {
+    let fx: f32 = std.f32.floor(x)
+    let fy: f32 = std.f32.floor(y)
+    let tx: f32 = x - fx
+    let ty: f32 = y - fy
+    let ux: f32 = tx * tx * (3.0 - 2.0 * tx)
+    let uy: f32 = ty * ty * (3.0 - 2.0 * ty)
+    let mx: u32 = px - 1
+    let my: u32 = py - 1
+    let ix0: u32 = (fx.to_i32() + 65536).to_u32() & mx
+    let iy0: u32 = (fy.to_i32() + 65536).to_u32() & my
+    let ix1: u32 = (ix0 + 1) & mx
+    let iy1: u32 = (iy0 + 1) & my
+    let a: f32 = app19.math.hash2d(ix0, iy0, seed)
+    let b: f32 = app19.math.hash2d(ix1, iy0, seed)
+    let c: f32 = app19.math.hash2d(ix0, iy1, seed)
+    let d: f32 = app19.math.hash2d(ix1, iy1, seed)
+    let ab: f32 = a + (b - a) * ux
+    let cd: f32 = c + (d - c) * ux
+    ab + (cd - ab) * uy
+}
+
+priv fn tile_fbm2(x: f32, y: f32, px: u32, py: u32, seed: u32) -> f32 {
+    let n0: f32 = tile_noise(x, y, px, py, seed)
+    let n1: f32 = tile_noise(x * 2.0, y * 2.0, px * 2, py * 2, seed + 37)
+    n0 * 0.67 + n1 * 0.33
+}
+
+priv fn tile_fbm3(x: f32, y: f32, px: u32, py: u32, seed: u32) -> f32 {
+    let n0: f32 = tile_noise(x, y, px, py, seed)
+    let n1: f32 = tile_noise(x * 2.0, y * 2.0, px * 2, py * 2, seed + 37)
+    let n2: f32 = tile_noise(x * 4.0, y * 4.0, px * 4, py * 4, seed + 91)
+    n0 * 0.56 + n1 * 0.29 + n2 * 0.15
+}
+
+pub fn bake_wood_tex() -> Vec<u8> {
+    let w: u32 = 512
+    let h: u32 = 512
+    let total: u64 = (w * h * 4).to_u64()
+    let buf: Vec<u8> = Vec.with_capacity<u8>(total)
+    let inv_w: f32 = 1.0 / 512.0
+    let inv_h: f32 = 1.0 / 512.0
+    let tau: f32 = std.f32.TAU
+
+    for y in 0u32..h {
+        let v: f32 = y.to_f32() * inv_h
+        for x in 0u32..w {
+            let u: f32 = x.to_f32() * inv_w
+
+            // 控えめなドメインワープ（直線的〜緩やか年輪のヴィンテージ無垢オーク木肌）
+            let wx: f32 = tile_fbm2(u * 4.0, v * 4.0, 4, 4, 101)
+            let wy: f32 = tile_fbm2(u * 4.0, v * 4.0, 4, 4, 211)
+            let wmid_x: f32 = tile_fbm2(u * 8.0 + (wx - 0.5) * 0.65, v * 8.0 + (wy - 0.5) * 0.65, 8, 8, 263)
+            let wmid_y: f32 = tile_fbm2(u * 8.0 + (wx - 0.5) * 0.55, v * 8.0 + (wy - 0.5) * 0.75, 8, 8, 307)
+
+            // 繊細で自然な年輪
+            let ring_phase: f32 = v * tau * 3.0 + (wy - 0.5) * 2.8 + (wmid_y - 0.5) * 1.4 + std.f32.sin(u * tau + wx * 1.6) * 0.65
+            let rings_raw: f32 = std.f32.sin(ring_phase) * 0.5 + 0.5
+            let rings_pow: f32 = rings_raw * 0.64 + std.f32.sqrt(rings_raw) * 0.36
+            let rings: f32 = smoothstep_f(0.18, 0.84, rings_pow)
+            let dark_ring: f32 = smoothstep_f(0.88, 0.99, std.f32.abs(std.f32.sin(ring_phase + 0.6)))
+
+            // 高密度な横方向の微細木繊維束＋オーク特有の導管点線＋乾燥ヒビ割れ
+            let grain_med: f32 = tile_fbm3(u * 4.0 + wx * 0.75, v * 32.0 + wmid_y * 1.35, 4, 32, 409)
+            let grain_fine: f32 = tile_fbm2(u * 16.0 + wmid_x * 0.55, v * 96.0 + wmid_y * 1.05, 16, 96, 461)
+            let micro_fiber: f32 = tile_noise(u * 32.0 + wmid_x * 0.8, v * 192.0 + wmid_y * 1.8, 32, 192, 521)
+            let fine_grit: f32 = tile_noise(u * 64.0, v * 64.0, 64, 64, 577) * 0.55 + tile_noise(u * 128.0, v * 128.0, 128, 128, 613) * 0.45
+            let dry_pore: f32 = smoothstep_f(0.58, 0.88, tile_fbm2(u * 16.0, v * 128.0 + wmid_y * 1.5, 16, 128, 647))
+            let pore_cluster: f32 = smoothstep_f(0.32, 0.76, tile_fbm2(u * 4.0, v * 8.0, 4, 8, 683))
+            let pore_dash: f32 = smoothstep_f(0.74, 0.94, tile_noise(u * 32.0, v * 192.0 + wmid_y * 2.0, 32, 192, 719)) * smoothstep_f(0.38, 0.78, grain_fine) * pore_cluster
+            let oak_ray: f32 = smoothstep_f(0.68, 0.90, tile_fbm2(u * 16.0, v * 8.0 + wx * 0.5, 16, 8, 751)) * smoothstep_f(0.35, 0.75, rings)
+            let crack_line: f32 = smoothstep_f(0.875, 0.968, tile_fbm2(u * 4.0 + wx * 0.4, v * 64.0 + wmid_y * 1.2, 4, 64, 787))
+
+            // 経年オイルムラ・退色擦れ・微細打痕・マルチ方向引っ掻き傷
+            let age_wash: f32 = tile_fbm2(u * 2.0, v * 2.0, 2, 2, 823)
+            let patina: f32 = tile_fbm2(u * 4.0, v * 4.0, 4, 4, 863)
+            let pale_wear: f32 = smoothstep_f(0.44, 0.80, tile_fbm2(u * 4.0, v * 4.0, 4, 4, 887))
+            let dry_dust: f32 = smoothstep_f(0.56, 0.86, tile_fbm2(u * 8.0, v * 32.0, 8, 32, 911))
+            let speck_cluster: f32 = smoothstep_f(0.42, 0.82, tile_fbm2(u * 8.0, v * 8.0, 8, 8, 941))
+            let dent: f32 = smoothstep_f(0.77, 0.93, tile_noise(u * 32.0, v * 32.0, 32, 32, 967)) * speck_cluster
+            let dark_speck: f32 = smoothstep_f(0.89, 0.975, tile_noise(u * 64.0, v * 64.0, 64, 64, 991)) * (0.35 + 0.65 * speck_cluster)
+            let pale_speck: f32 = smoothstep_f(0.88, 0.97, tile_noise(u * 128.0, v * 128.0, 128, 128, 1019))
+
+            // 斜め方向の極細白い引っ掻き傷（周期整合座標でシームレス保証）
+            let sc_a: f32 = smoothstep_f(0.82, 0.955, tile_noise(u * 8.0 + v * 8.0, v * 64.0 - u * 16.0, 8, 64, 1051))
+            let sc_b: f32 = smoothstep_f(0.83, 0.960, tile_noise(u * 16.0 - v * 8.0, v * 64.0 + u * 16.0, 16, 64, 1087))
+            let sc_c: f32 = smoothstep_f(0.85, 0.968, tile_noise(u * 32.0 + v * 16.0, v * 128.0 - u * 32.0, 32, 128, 1123))
+            let scratch: f32 = std.f32.clamp(sc_a * 0.56 + sc_b * 0.48 + sc_c * 0.40, 0.0, 1.0)
+
+            // ヴィンテージ・チェスナット／古オーク色調（リニア色空間）
+            // deepOak(0.088, 0.042, 0.016) -> midOak(0.300, 0.150, 0.058) -> honeyOak(0.515, 0.298, 0.136)
+            let tone: f32 = std.f32.clamp(rings * 0.18 + grain_med * 0.35 + grain_fine * 0.25 + micro_fiber * 0.15 + fine_grit * 0.07, 0.0, 1.0)
+            let tone_c: f32 = smoothstep_f(0.08, 0.92, tone)
+            let t_lo: f32 = smoothstep_f(0.06, 0.48, tone_c)
+            let t_hi: f32 = smoothstep_f(0.46, 0.92, tone_c)
+
+            let cr0: f32 = 0.088 + (0.300 - 0.088) * t_lo
+            let cg0: f32 = 0.042 + (0.150 - 0.042) * t_lo
+            let cb0: f32 = 0.016 + (0.058 - 0.016) * t_lo
+
+            let cr1: f32 = cr0 + (0.515 - cr0) * t_hi
+            let cg1: f32 = cg0 + (0.298 - cg0) * t_hi
+            let cb1: f32 = cb0 + (0.136 - cb0) * t_hi
+
+            let age_k: f32 = (0.78 + 0.32 * age_wash) * (0.84 + 0.22 * patina)
+            let cr2: f32 = cr1 * age_k
+            let cg2: f32 = cg1 * age_k
+            let cb2: f32 = cb1 * age_k
+
+            // bleached(0.640, 0.455, 0.270) ブレンド
+            let bk: f32 = std.f32.clamp(pale_wear * 0.18 + dry_dust * 0.16 + oak_ray * 0.11 + pale_speck * 0.20, 0.0, 0.42)
+            let cr3: f32 = cr2 + (0.640 - cr2) * bk
+            let cg3: f32 = cg2 + (0.455 - cg2) * bk
+            let cb3: f32 = cb2 + (0.270 - cb2) * bk
+
+            let dark_k: f32 =
+                (1.0 - dark_ring * 0.20) *
+                (1.0 - dry_pore * 0.38) *
+                (1.0 - pore_dash * 0.38) *
+                (1.0 - crack_line * 0.68) *
+                (1.0 - dent * 0.46) *
+                (1.0 - dark_speck * 0.48)
+            let cr4: f32 = cr3 * dark_k
+            let cg4: f32 = cg3 * dark_k
+            let cb4: f32 = cb3 * dark_k
+
+            // 引っ掻き傷（表面ニスが削れた乾いた白茶色）
+            let sk: f32 = scratch * 0.54
+            let cr: f32 = std.f32.clamp(cr4 + (0.64 - cr4) * sk, 0.0001, 1.0)
+            let cg: f32 = std.f32.clamp(cg4 + (0.50 - cg4) * sk, 0.0001, 1.0)
+            let cb: f32 = std.f32.clamp(cb4 + (0.33 - cb4) * sk, 0.0001, 1.0)
+
+            // 高さ・艶面情報（高いほど艶があり、傷・導管・ヒビほど低く粗い）
+            let sheen_wear: f32 = tile_noise(u * 8.0, v * 8.0, 8, 8, 1163)
+            let wax_patch: f32 = smoothstep_f(0.55, 0.82, tile_noise(u * 4.0, v * 4.0, 4, 4, 1201))
+            let h_val: f32 = std.f32.clamp(
+                0.56 + (tone - 0.5) * 0.22 + (grain_fine - 0.5) * 0.20 + (micro_fiber - 0.5) * 0.16 + wax_patch * 0.14
+                - dry_pore * 0.34 - pore_dash * 0.30 - crack_line * 0.48 - scratch * 0.36 - dent * 0.34 - (sheen_wear - 0.5) * 0.14,
+                0.02, 0.98,
+            )
+
+            // sqrt 格納により暗部階調を高精度に保持（シェーダー側で rgb * rgb により高速リニア復元）
+            buf.push(clamp_u8(std.f32.sqrt(cr) * 255.0))
+            buf.push(clamp_u8(std.f32.sqrt(cg) * 255.0))
+            buf.push(clamp_u8(std.f32.sqrt(cb) * 255.0))
+            buf.push(clamp_u8(h_val * 255.0))
+        }
+    }
+    buf
+}

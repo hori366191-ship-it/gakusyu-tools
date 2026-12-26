@@ -19,6 +19,7 @@ pub struct RenderState {
     pub tex_key: u32
     pub tex_tape: u32
     pub tex_doc: u32
+    pub tex_wood: u32
     // FBO ターゲット
     pub fbo_shadow: u32
     pub fbo_msaa: u32
@@ -50,6 +51,11 @@ pub struct RenderState {
     // 現在の逆VP行列（レイキャスト用）
     pub inv_vp: app19.math.Mat4
     pub baked_mask: u32
+    // モバイル省電力品質プロファイル＆シャドウ間引き制御
+    pub mobile_mode: bool
+    pub shadow_frame: u32
+    pub shadow_dirty: bool
+    pub last_light_vp: app19.math.Mat4
 }
 
 pub fn render_new() -> RenderState {
@@ -68,6 +74,7 @@ pub fn render_new() -> RenderState {
         tex_key: 0,
         tex_tape: 0,
         tex_doc: 0,
+        tex_wood: 0,
         fbo_shadow: 0,
         fbo_msaa: 0,
         fbo_resolved: 0,
@@ -95,6 +102,10 @@ pub fn render_new() -> RenderState {
         m_pr_tape: 0,
         inv_vp: app19.math.mat4_id(),
         baked_mask: 0,
+        mobile_mode: false,
+        shadow_frame: 0,
+        shadow_dirty: true,
+        last_light_vp: app19.math.mat4_id(),
     }
 }
 
@@ -120,6 +131,8 @@ pub fn render_bake(mut r: RenderState, step: u32) needs { app19.host.Gl } {
         r.tex_tape = app19.host.Gl.image(0, 512, 1024, 1, t_tex)
         let d_tex = app19.textures.bake_manuscript_tex()
         r.tex_doc = app19.host.Gl.image(0, 512, 768, 1, d_tex)
+        let w_tex = app19.textures.bake_wood_tex()
+        r.tex_wood = app19.host.Gl.image(0, 512, 512, 0, w_tex)
         r.baked_mask = r.baked_mask | 1
     } else if step == 1 {
         r.m_desk = upload_mesh(app19.scene.build_desk_mesh())
@@ -142,7 +155,10 @@ pub fn render_bake(mut r: RenderState, step: u32) needs { app19.host.Gl } {
         r.m_pr_roll = upload_mesh(app19.scene.build_printer_roll_mesh())
         r.m_pr_crank = upload_mesh(app19.scene.build_printer_crank_mesh())
         r.m_pr_tape = upload_mesh(app19.scene.build_printer_tape_mesh())
-        r.fbo_shadow = app19.host.Gl.target(2048, 2048, 0)
+        let shadow_res: u32 = if r.mobile_mode { 1024 } else { 2048 }
+        r.fbo_shadow = app19.host.Gl.target(shadow_res, shadow_res, 0)
+        r.shadow_dirty = true
+        r.shadow_frame = 0
         r.baked_mask = r.baked_mask | 4
     }
 }
@@ -380,39 +396,51 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19
     let l_proj = app19.math.mat4_ortho(-16.4, 16.4, -12.8, 12.8, 5.0, 74.0)
     let light_vp = app19.math.mat4_mul(l_proj, l_view)
 
-    // --- Pass 1: 2048px Shadow Map ---
-    app19.host.Gl.into(r.fbo_shadow, 2048, 2048, 2)
-    app19.host.Gl.state(1 | 2 | 16)
-    app19.host.Gl.use_prog(r.prog_shadow)
-    app19.host.Gl.floats(r.prog_shadow, "uLightVP", light_vp.m)
-    draw_opaque_scene(r, m, r.prog_shadow, true)
+    // --- Pass 1: Shadow Map (PC: 2048px毎フレーム / モバイル: 1024px・2フレームに1回、初回・視点切替は即更新) ---
+    let do_shadow: bool = !r.mobile_mode || r.shadow_dirty || (r.shadow_frame % 2) == 0
+    r.shadow_frame = r.shadow_frame + 1
+    if do_shadow {
+        let shadow_res: u32 = if r.mobile_mode { 1024 } else { 2048 }
+        app19.host.Gl.into(r.fbo_shadow, shadow_res, shadow_res, 2)
+        app19.host.Gl.state(1 | 2 | 16)
+        app19.host.Gl.use_prog(r.prog_shadow)
+        app19.host.Gl.floats(r.prog_shadow, "uLightVP", light_vp.m)
+        draw_opaque_scene(r, m, r.prog_shadow, true)
+        r.last_light_vp = light_vp
+        r.shadow_dirty = false
+    }
 
     // --- Pass 2: Main PBR Scene (MSAA HDR) ---
     app19.host.Gl.into(r.fbo_msaa, r.ren_w, r.ren_h, 1 | 2)
     app19.host.Gl.state(1 | 2)
     app19.host.Gl.use_prog(r.prog_pbr)
     app19.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
-    app19.host.Gl.floats(r.prog_pbr, "uLightVP", light_vp.m)
+    app19.host.Gl.floats(r.prog_pbr, "uLightVP", r.last_light_vp.m)
     let cam_a: [f32; 3] = [eye.x, eye.y, eye.z]
     app19.host.Gl.floats(r.prog_pbr, "uCamPos", cam_a)
     let tm_a: [f32; 1] = [m.clock]
     app19.host.Gl.floats(r.prog_pbr, "uTime", tm_a)
+    let mob_a: [f32; 1] = [if r.mobile_mode { 1.0 } else { 0.0 }]
+    app19.host.Gl.floats(r.prog_pbr, "uMobile", mob_a)
 
     app19.host.Gl.bind(0, r.tex_paper)
     app19.host.Gl.bind(1, r.tex_key)
     app19.host.Gl.bind(2, r.tex_tape)
     app19.host.Gl.bind(3, r.tex_doc)
     app19.host.Gl.bind(4, 20000 + r.fbo_shadow)
+    app19.host.Gl.bind(5, r.tex_wood)
     let u0: [f32; 1] = [0.0]
     let u1: [f32; 1] = [1.0]
     let u2: [f32; 1] = [2.0]
     let u3: [f32; 1] = [3.0]
     let u4: [f32; 1] = [4.0]
+    let u5: [f32; 1] = [5.0]
     app19.host.Gl.floats(r.prog_pbr, "uTexPaper", u0)
     app19.host.Gl.floats(r.prog_pbr, "uTexKey", u1)
     app19.host.Gl.floats(r.prog_pbr, "uTexTape", u2)
     app19.host.Gl.floats(r.prog_pbr, "uTexDoc", u3)
     app19.host.Gl.floats(r.prog_pbr, "uShadowMap", u4)
+    app19.host.Gl.floats(r.prog_pbr, "uTexWood", u5)
 
     draw_opaque_scene(r, m, r.prog_pbr, false)
 
@@ -480,5 +508,6 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19
     app19.host.Gl.floats(r.prog_comp, "uBloom2", u3)
     let texel: [f32; 2] = [1.0 / r.ren_w.to_f32(), 1.0 / r.ren_h.to_f32()]
     app19.host.Gl.floats(r.prog_comp, "uTexel", texel)
+    app19.host.Gl.floats(r.prog_comp, "uMobile", mob_a)
     app19.host.Gl.full()
 }
