@@ -34,9 +34,9 @@ void main() {
         vec3 lp = aPos + vec3(0.0, 0.1931, -0.9812) * uPaperGrow * freeT;
         wp = (uModel * vec4(lp, 1.0)).xyz;
     } else if (uInstMode > 3.5) {
-        // 縦置き右側印刷機ロール紙テープの下方向物理伸長（机着地後の手前側を+Zへ伸ばす）
-        float tailT = clamp((aPos.z - 2.59) / 1.37, 0.0, 1.0);
-        vec3 lp = aPos + vec3(0.0, 0.0, uTapeGrow * tailT);
+        // 180度回転した右側印刷機ロール紙テープの上方向(-Z)物理伸長（机着地後の奥側を-Zへ伸ばす）
+        float tailT = clamp((-3.188 - aPos.z) / 0.432, 0.0, 1.0);
+        vec3 lp = aPos + vec3(0.0, 0.0, -uTapeGrow * tailT);
         wp = (uModel * vec4(lp, 1.0)).xyz;
     } else {
         wp = (uModel * vec4(aPos, 1.0)).xyz;
@@ -121,15 +121,18 @@ void main() {
         float tv = clamp(1.0 - distBottom / 12.6, 0.001, 0.999);
         outUv = vec2(aUv.x, tv) + uUvOffset;
     } else if (uInstMode > 3.5) {
-        // 縦置き右側印刷機ロール紙テープの下方向物理伸長＆実距離ベース UV マッピング（512x2048）
-        float tailT = clamp((aUv.y - 0.65) / 0.35, 0.0, 1.0);
-        vec3 lp = aPos + vec3(0.0, 0.0, uTapeGrow * tailT);
+        // 180度回転した右側印刷機ロール紙テープの上方向(-Z)物理伸長＆実距離ベース正立UVマッピング（512x2048）
+        float s = clamp(1.0 - aUv.y, 0.0, 1.0);
+        float tailT = clamp((s - 0.88) / 0.12, 0.0, 1.0);
+        vec3 lp = aPos + vec3(0.0, 0.0, -uTapeGrow * tailT);
         wp = (uModel * vec4(lp, 1.0)).xyz;
         wn = normalize(mat3(uModel) * aNorm);
-        float distHead = (aUv.y <= 0.65)
-            ? (aUv.y * 4.65)
-            : (3.0225 + tailT * (1.6275 + uTapeGrow));
-        float tv = clamp(distHead / 14.2, 0.001, 0.999);
+        float distSlot = (s <= 0.62)
+            ? (s * 3.6034)
+            : ((s <= 0.88)
+                ? (2.2341 + ((s - 0.62) / 0.26) * 1.6546)
+                : (3.8887 + tailT * (0.4339 + uTapeGrow)));
+        float tv = clamp(1.0 - distSlot / 14.2, 0.001, 0.999);
         outUv = vec2(aUv.x, tv) + uUvOffset;
     } else {
         wp = (uModel * vec4(aPos, 1.0)).xyz;
@@ -405,12 +408,12 @@ void evalAntiqueDesk(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) {
     vec2 dTw = abs(p - vec2(0.0, -0.12)) - vec2(4.85, 3.68);
     float distTw = length(max(dTw, 0.0));
     float aoTw = mix(0.08, 1.0, smoothstep(0.0, 0.72, distTw)) * mix(0.42, 1.0, smoothstep(0.0, 2.4, distTw));
-    vec2 prL = p - vec2(7.05, 0.35);
-    vec2 dPr = abs(prL) - vec2(1.74, 2.20);
+    vec2 prL = p - vec2(7.05, -0.05);
+    vec2 dPr = abs(prL) - vec2(1.74, 2.25);
     float distPr = length(max(dPr, 0.0));
     float aoPr = mix(0.09, 1.0, smoothstep(0.0, 0.62, distPr)) * mix(0.46, 1.0, smoothstep(0.0, 1.9, distPr));
-    vec2 dTape = abs(prL - vec2(0.0, 2.55)) - vec2(1.04, 1.35);
-    float aoTape = mix(0.40, 1.0, smoothstep(0.0, 0.65, length(max(dTape, 0.0))));
+    vec2 dTape = abs(prL - vec2(0.0, -3.55)) - vec2(1.04, 1.25);
+    float aoTape = mix(0.46, 1.0, smoothstep(0.0, 0.65, length(max(dTape, 0.0))));
     float aoLamp = mix(0.10, 1.0, smoothstep(1.36, 2.75, length(p - vec2(-9.95, -7.25))));
     float aoMug = mix(0.09, 1.0, smoothstep(0.92, 2.10, length(p - vec2(-8.15, -1.65))));
     float aoGls = mix(0.38, 1.0, smoothstep(0.85, 2.25, length(p - vec2(-11.65, -1.95))));
@@ -503,10 +506,11 @@ void main() {
         float pf = fbm4(vUv * vec2(32.0, 64.0));
         float curlWave = fbm4(vUv * vec2(5.0, 14.0) + vec2(1.4, 2.7));
         albedo *= (0.93 + 0.10 * pf) * (0.96 + 0.07 * curlWave);
-        // ティアバー直下の濃い落とし影（印刷口すぐ下だけ締めて1行目日本語はクッキリ！）＋左右紙縁のわずかな経年ヤケ
-        float topShade = mix(0.56, 1.0, smoothstep(0.0, 0.042, vUv.y));
+        // ティアバー出口直上（ローカル z ≈ -0.02）の濃い落とし影＋左右紙縁のわずかな経年ヤケ
+        float slotDist = max(0.0, -0.02 - vLocalPos.z);
+        float slotShade = mix(0.56, 1.0, smoothstep(0.0, 0.30, slotDist));
         float sideEdge = 1.0 - smoothstep(0.42, 0.50, abs(vUv.x - 0.5)) * 0.12;
-        albedo *= topShade * sideEdge;
+        albedo *= slotShade * sideEdge;
         rough = 0.90;
         metal = 0.0;
         float th = pf * 0.14 + curlWave * 0.18;

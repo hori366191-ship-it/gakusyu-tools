@@ -337,7 +337,7 @@ test "direct camera crane interpolation 0 to 4 and back converges smoothly" {
     }
 }
 
-// Tier 1 テスト 13: インスタンシング最適化後の全不透明・透過・ポストパスで NaN 不発生かつ初期クランク角度が安全域
+// Tier 1 テスト 13: インスタンシング最適化後の全不透明・透過・ポストパスで NaN 不発生かつ180°回転ロール紙のデッキ・キャリッジ非干渉保証
 test "instanced render pipeline and printer tape continuity invariants" {
     let tape = app19.scene.build_printer_tape_mesh()
     let vc: u32 = app19.math.mb_vert_count(tape)
@@ -346,12 +346,19 @@ test "instanced render pipeline and printer tape continuity invariants" {
         let base: u64 = (v * 14).to_u64()
         let py: f32 = tape.verts[base + 1]
         let pz: f32 = tape.verts[base + 2]
-        assert std.f32.is_finite(py) && py >= 0.06 && py <= 3.0
-        // 傾斜シュート上面 (y = 1.99 - 0.627*z) へ絶対に潜り込まないことを幾何学的に保証！
-        if pz >= 0.05 && pz <= 2.15 {
-            assert py > 1.99 - 0.627 * pz + 0.06
+        assert std.f32.is_finite(py) && py >= 0.06 && py <= 2.0
+        // 読み取りデッキ床板上面 (y = 1.35 + (z + 1.08) * 0.040) へ絶対に潜り込まないことを幾何学的に保証！
+        if pz <= -0.02 && pz >= -2.18 {
+            assert py > 1.35 + (pz + 1.08) * 0.040 + 0.05
+        }
+        // 奥側(-Z)へ抜けてキャリッジ右端下 (底面 Y=2.98) を潜る区間は机面付近に収まること
+        if pz <= -3.18 {
+            assert py >= 0.06 && py <= 0.30
         }
     }
+    // 移設後のクランク当たり判定がタイプライター本体右壁 (X=4.99) と衝突しない右側外向きにあること
+    let (cx, _, _, _) = app19.physics.key_layout(app19.physics.KEY_CRANK)
+    assert cx > 8.5
     let m = app19.physics.mech_new()
     assert std.f32.is_finite(m.crank_ang)
 }

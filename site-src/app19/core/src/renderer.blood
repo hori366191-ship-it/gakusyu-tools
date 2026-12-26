@@ -198,9 +198,9 @@ priv fn view_pose(mode: u32, aspect: f32, dist_scale: f32, mob_shift_x: f32, cam
         (app19.math.v3(0.3 + cam_px * 0.3, 11.4 * dist_scale, 7.6 * dist_scale + cam_py * 0.25),
          app19.math.v3(0.2, 1.85, 0.65))
     } else if mode == 3 {
-        // 視点3: 密着配置した右側機械式ロール紙印刷機＆木製クランク寄り
-        (app19.math.v3(7.2 + cam_px * 0.3, 11.6 * dist_scale, 7.8 * dist_scale + cam_py * 0.25),
-         app19.math.v3(7.15, 1.25, 1.35))
+        // 視点3: 180°回転した右側機械式ロール紙印刷機＆緩傾斜デッキ＆木製クランク寄り
+        (app19.math.v3(7.2 + cam_px * 0.3, 11.8 * dist_scale, 6.4 * dist_scale + cam_py * 0.25),
+         app19.math.v3(7.15, 1.35, -0.35))
     } else if mode == 4 {
         // 視点4: 左側バンカーズランプ・マグカップ・眼鏡・原稿・万年筆寄り
         (app19.math.v3(-8.8 + cam_px * 0.3, 17.8 * dist_scale, 5.4 * dist_scale + cam_py * 0.25),
@@ -343,21 +343,21 @@ priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32,
         4.0 / 8.0, 3.0 / 4.0, e_dip, is_shadow,
     )
 
-    // 5. 右側機械式ロール紙印刷機（斜め -24度配置＋可動ロール・木製クランク・紙テープ）
+    // 5. 右側機械式ロール紙印刷機（180°回転：手前ロール＋奥上方向ロール紙排出＋右側外向きクランク）
     let pm = app19.scene.printer_base_mat()
     draw_obj(prog, r.m_pr_body, pm, is_shadow)
     let m_roll = app19.math.mat4_mul(
         pm,
-        app19.math.mat4_mul(app19.math.mat4_translate(0.0, 2.94, -1.32), app19.math.mat4_rot_x(m.tape_feed * 2.4)),
+        app19.math.mat4_mul(app19.math.mat4_translate(0.0, 2.36, 1.36), app19.math.mat4_rot_x(-m.tape_feed * 2.4)),
     )
     draw_obj(prog, r.m_pr_roll, m_roll, is_shadow)
     let hv_crk: f32 = if m.hover_key == app19.physics.KEY_CRANK.to_i32() { 1.0 } else { 0.0 }
     let m_crank = app19.math.mat4_mul(
         pm,
-        app19.math.mat4_mul(app19.math.mat4_translate(1.74, 1.25, 0.25), app19.math.mat4_rot_x(m.crank_ang)),
+        app19.math.mat4_mul(app19.math.mat4_translate(1.74, 1.28, 0.95), app19.math.mat4_rot_x(-m.crank_ang)),
     )
     draw_obj_uv(prog, r.m_pr_crank, m_crank, 0.0, 0.0, hv_crk, is_shadow)
-    // 縦置き右側印刷機のロール紙テープ（uInstMode = 4.0 で下方向へ物理伸長＆上端印刷口から滑らかに繰り出し！）
+    // 右側印刷機のロール紙テープ（uInstMode = 4.0 で上方向 -Z へ物理伸長＆印刷口から上へ滑らかにせり出し！）
     if r.m_pr_tape != 0 {
         let mode4: [f32; 1] = [4.0]
         let tg_a: [f32; 1] = [m.tape_grow]
@@ -365,7 +365,7 @@ priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32,
         app19.host.Gl.floats(prog, "uTapeGrow", tg_a)
         app19.host.Gl.floats(prog, "uModel", pm.m)
         if !is_shadow {
-            let uvo_t: [f32; 2] = [0.0, m.tape_scroll * 0.055]
+            let uvo_t: [f32; 2] = [0.0, -m.tape_scroll * 0.055]
             let hv0: [f32; 1] = [0.0]
             app19.host.Gl.floats(prog, "uUvOffset", uvo_t)
             app19.host.Gl.floats(prog, "uHoverBoost", hv0)

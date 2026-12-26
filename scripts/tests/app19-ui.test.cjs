@@ -272,13 +272,15 @@ test('誤答赤字スペル: 短語・中語・長語・ハイフン語・複数
   assert.deepEqual(JSON.parse(JSON.stringify(multi3.lines)), ['ALL OVER', 'THE WORLD']);
   assert.equal(h.ui.correctionFeedLines(multi3), 1.65);
 
-  // 区切り線(blockBottom+16) と次要素上端(curY_next - 30 = blockBottom + 54 - 30) が重ならないこと
+  // 180°回転後の下基準描画：上側赤区切り線(blockTop-18.5) と上側直前お題の下端(blockTop-50) が重ならないこと
   for (const item of [shortItem, medItem, long1, long2, multi1]) {
     const lay = h.ui.getCorrectionLayout(item.lines);
-    const blockBottom = 144 + (item.lines.length - 1) * lay.lineStep + lay.fontSize * 0.5;
-    const ruleBottom = blockBottom + 16 + 2.5;
-    const nextTop = (blockBottom + 54) - 30;
-    assert.ok(nextTop > ruleBottom, `次要素上端(${nextTop})が赤区切り線(${ruleBottom})と重ならないこと`);
+    const curBottomY = 2048 - 60;
+    const blockH = (item.lines.length - 1) * lay.lineStep + lay.fontSize;
+    const blockTop = curBottomY - blockH;
+    const ruleTop = blockTop - 18.5;
+    const prevBottom = blockTop - 50;
+    assert.ok(prevBottom < ruleTop, `上側直前お題下端(${prevBottom})が赤区切り線上端(${ruleTop})と重ならないこと`);
   }
 });
 

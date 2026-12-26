@@ -920,8 +920,8 @@
     return textures[k] || null;
   }
 
-  // 1. 縦置き右側印刷機ロール紙テープ（512 x 2048）へ鮮明な日本語印字を合成転送
-  // ロールが上にある物理どおり「一番上（印刷口直下）に最新単語」を印字し、下方向へ押し出して無限伸長！
+  // 1. 180°回転した右側印刷機ロール紙テープ（512 x 2048）へ鮮明な日本語印字を合成転送
+  // ロールが手前下側にある物理どおり「一番下（印刷口直上）に最新単語」を印字し、上方向（奥・キャリッジ下）へ押し出して無限伸長！
   const tapeCanvas = document.createElement('canvas');
   tapeCanvas.width = 512;
   tapeCanvas.height = 2048;
@@ -1604,10 +1604,11 @@
     const textX = leftX + badgeW + 12;
     const maxTextW = rightEdge - textX;
     const stampH = 38;
-    let curY = 144;
+    // 180°回転後の物理向きに同期：下端(y=2048=印刷口直上)から上(y→0=奥側)へ最新→過去の順に正立描画
+    let curBottomY = h - 60;
     const maxItems = Math.min(tapeLines.length, 22);
     for (let i = 0; i < maxItems; i++) {
-      if (curY > h - 64) break;
+      if (curBottomY < 88) break;
       const item = tapeLines[i];
       const txt = typeof item === 'string' ? item : item.text;
       const isCorrection = (typeof item === 'object' && item.kind === 'correct') || txt.startsWith('→ ');
@@ -1619,6 +1620,10 @@
           ? item.lines
           : wrapCorrectionLines(txt);
         const { fontSize, scaleX: corrScaleX, lineStep } = getCorrectionLayout(corrLines);
+        const blockH = (corrLines.length - 1) * lineStep + fontSize;
+        const blockTop = curBottomY - blockH;
+        if (blockTop < 44) break;
+        const firstLineY = blockTop + fontSize * 0.5;
         const arrowW = 46;
         const corrTextX = leftX + arrowW;
         const corrMaxW = rightEdge - corrTextX;
@@ -1626,7 +1631,7 @@
 
         // 先頭の矢印記号は小型描画して英単語本体へ横幅を譲る
         tapeCtx.save();
-        tapeCtx.translate(leftX, curY);
+        tapeCtx.translate(leftX, firstLineY);
         tapeCtx.scale(1.18, 1.0);
         tapeCtx.textAlign = 'left';
         tapeCtx.textBaseline = 'middle';
@@ -1640,8 +1645,8 @@
         tapeCtx.textBaseline = 'middle';
         tapeCtx.font = `700 ${fontSize}px ${SERIF_EN_FONT}`;
         for (let li = 0; li < corrLines.length; li++) {
-          const ly = curY + li * lineStep;
-          if (ly > h - 44) break;
+          const ly = firstLineY + li * lineStep;
+          if (ly < 44 || ly > h - 36) continue;
           tapeCtx.save();
           tapeCtx.translate(corrTextX, ly);
           tapeCtx.scale(corrScaleX, 1.0);
@@ -1653,12 +1658,11 @@
           tapeCtx.fillText(corrLines[li], 0.55, 0, scaledCorrW);
           tapeCtx.restore();
         }
-        const blockBottom = curY + (corrLines.length - 1) * lineStep + fontSize * 0.5;
         if (i === 0) {
           tapeCtx.fillStyle = 'rgba(148, 24, 18, 0.34)';
-          tapeCtx.fillRect(leftX, blockBottom + 16, ruleW, 2.5);
+          tapeCtx.fillRect(leftX, blockTop - 18.5, ruleW, 2.5);
         }
-        curY = blockBottom + 54;
+        curBottomY = blockTop - 50;
         continue;
       }
 
@@ -1689,16 +1693,24 @@
       const lineStep = Math.round(fontSize * 1.24);
       const isActivePrompt = (i === 0) || (i === 1 && quiz.retryMode);
 
-      // 1行目の左端（leftX）に品詞アイコン角枠バッジを3D上1:1正方形＆大型サイズで描画（10区分 subpos 優先）
       const rawPos = (typeof item === 'object' && item) ? (item.subpos || item.pos) : 'other';
       const posKey = (rawPos && POS_BADGE[rawPos]) ? rawPos : 'other';
       const badge = POS_BADGE[posKey];
       const wordCount = (typeof item === 'object' && item.wordCount) ? item.wordCount : 1;
       const isMultiWord = wordCount >= 2;
       const half = badgeH * 0.5;
+      const topExtent = Math.max(fontSize * 0.5, half);
+      const textBotExtent = (lines.length - 1) * lineStep + fontSize * 0.5;
+      const badgeBotExtent = isMultiWord ? (half + 8 + stampH) : half;
+      const botExtent = Math.max(textBotExtent, badgeBotExtent);
+      const firstLineY = curBottomY - botExtent;
+      const blockTop = firstLineY - topExtent;
+      if (blockTop < 44) break;
+
+      // 1行目の左端（leftX）に品詞アイコン角枠バッジを3D上1:1正方形＆大型サイズで描画（10区分 subpos 優先）
       tapeCtx.save();
       tapeCtx.globalAlpha = alphaFade;
-      tapeCtx.translate(boxCx, curY);
+      tapeCtx.translate(boxCx, firstLineY);
       tapeCtx.scale(badgeScaleX, 1.0);
       tapeCtx.fillStyle = badge.bg;
       tapeCtx.fillRect(-half, -half, badgeH, badgeH);
@@ -1714,7 +1726,7 @@
 
       // 複数語（スペース入り）表現の専用スタンプタグ（品詞バッジ直下・幅は badgeW 内に収め日本語と非重複）
       if (isMultiWord) {
-        const stampCy = curY + half + 8 + stampH * 0.5;
+        const stampCy = firstLineY + half + 8 + stampH * 0.5;
         const stampScaleX = 1.44;
         const localW = badgeW / stampScaleX;
         const lwHalf = localW * 0.5;
@@ -1745,8 +1757,8 @@
       tapeCtx.textBaseline = 'middle';
       tapeCtx.font = `700 ${fontSize}px ${MINCHO_FONT}`;
       for (let li = 0; li < lines.length; li++) {
-        const ly = curY + li * lineStep;
-        if (ly > h - 44) break;
+        const ly = firstLineY + li * lineStep;
+        if (ly < 44 || ly > h - 36) continue;
         tapeCtx.save();
         tapeCtx.translate(textX, ly);
         tapeCtx.scale(textScaleX, 1.0);
@@ -1759,14 +1771,11 @@
         tapeCtx.restore();
       }
 
-      const textBottom = curY + (lines.length - 1) * lineStep + fontSize * 0.5;
-      const badgeBottom = isMultiWord ? (curY + half + 8 + stampH) : (curY + half);
-      const blockBottom = Math.max(textBottom, badgeBottom);
       if (isActivePrompt && i === 0) {
         tapeCtx.fillStyle = 'rgba(138, 102, 58, 0.34)';
-        tapeCtx.fillRect(leftX, blockBottom + 18, ruleW, 2.5);
+        tapeCtx.fillRect(leftX, blockTop - 18.5, ruleW, 2.5);
       }
-      curY = blockBottom + 56;
+      curBottomY = blockTop - 52;
     }
 
     gl.bindTexture(gl.TEXTURE_2D, tex);

@@ -107,7 +107,7 @@ pub fn mech_new() -> MechState {
         paper_grow: 0.0,
         paper_grow_target: 0.0,
         spool_ang: 0.0,
-        crank_ang: -2.42,
+        crank_ang: 2.45,
         crank_vel: 0.0,
         tape_feed: 0.0,
         tape_scroll: 0.0,
@@ -150,8 +150,8 @@ pub fn key_layout(idx: u32) -> (f32, f32, f32, f32) {
         // 左上キャリッジリターンレバー先端パドル (29)
         (-3.65, 4.18, -0.72, 0.85)
     } else if idx == KEY_CRANK {
-        // 密着配置した右側印刷機の木製クランクハンドル (30)
-        (9.00, 1.28, 1.55, 1.15)
+        // 180°回転後の右側外向き木製クランクハンドル (30)（360°全回転域を網羅）
+        (9.55, 1.28, 0.90, 1.25)
     } else if idx == KEY_BOOK {
         // 右上古書スタック（クリックでコース選択シート開閉）(31)
         (12.20, 1.40, -7.80, 2.55)
