@@ -57,8 +57,23 @@
   #err-box {
     position: fixed; inset: 16px; z-index: 100; display: none;
     background: rgba(30, 8, 8, .94); border: 1px solid #f87171; border-radius: 10px;
-    padding: 16px; color: #fecaca; font-size: 12px; white-space: pre-wrap; overflow: auto;
+    padding: 16px; color: #fecaca; font-size: 12px; line-height: 1.6; overflow: auto;
   }
+  #err-msg { white-space: pre-wrap; }
+  .err-actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  #gl-notice {
+    position: fixed; inset: 0; z-index: 90; display: none;
+    align-items: center; justify-content: center; padding: 20px;
+    background: rgba(16, 10, 6, .76); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  }
+  #gl-notice.open { display: flex; }
+  .gl-notice-card {
+    max-width: 340px; width: 100%; text-align: center;
+    background: rgba(24, 15, 9, .94); border: 1px solid rgba(255, 168, 76, .42);
+    border-radius: 10px; padding: 18px 16px; color: #f5e6d3; font-size: 13px; line-height: 1.6;
+  }
+  #gl-notice-text { white-space: pre-wrap; }
+  .gl-notice-actions { margin-top: 12px; display: flex; justify-content: center; }
 </style>
 </head>
 <body>
@@ -76,7 +91,20 @@
   <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
   <button id="btn-diag" class="pill" type="button" aria-pressed="false">HUD</button>
 </div>
-<div id="err-box"></div>
+<div id="gl-notice" role="status" aria-live="polite">
+  <div class="gl-notice-card">
+    <div id="gl-notice-text"></div>
+    <div class="gl-notice-actions">
+      <button id="btn-notice-reload" class="pill" type="button">再読み込み</button>
+    </div>
+  </div>
+</div>
+<div id="err-box" role="alert">
+  <div id="err-msg"></div>
+  <div class="err-actions">
+    <button id="btn-err-reload" class="pill" type="button">再読み込み</button>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -91,6 +119,11 @@
   const diagEl = document.getElementById('diag');
   const diagText = document.getElementById('diag-text');
   const errBox = document.getElementById('err-box');
+  const errMsg = document.getElementById('err-msg');
+  const btnErrReload = document.getElementById('btn-err-reload');
+  const glNotice = document.getElementById('gl-notice');
+  const glNoticeText = document.getElementById('gl-notice-text');
+  const btnNoticeReload = document.getElementById('btn-notice-reload');
   const bestChip = document.getElementById('best-chip');
   const btnReset = document.getElementById('btn-reset');
   const btnView = document.getElementById('btn-view');
@@ -98,12 +131,16 @@
   const btnDiag = document.getElementById('btn-diag');
   const btnTestTone = document.getElementById('btn-test-tone');
 
+  const reloadPage = () => location.reload();
+  btnErrReload.addEventListener('click', reloadPage);
+  btnNoticeReload.addEventListener('click', reloadPage);
+
   const errors = [];
   function recordError(msg) {
     console.error('[app18]', msg);
     errors.push(String(msg));
     errBox.style.display = 'block';
-    errBox.textContent = errors.join('\n\n');
+    errMsg.textContent = errors.join('\n\n');
   }
 
   function decodeBase64(b64) {
@@ -152,28 +189,19 @@
     }
   }
 
-  // WebGL2 初期化
-  const gl = canvas.getContext('webgl2', {
-    alpha: false,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    powerPreference: 'high-performance',
-    preserveDrawingBuffer: false,
-  });
-  if (!gl) {
-    recordError('WebGL2 が利用できません。対応ブラウザで開いてください。');
-    return;
-  }
-
-  const extColorFloat = gl.getExtension('EXT_color_buffer_float');
-  const extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
-  const extAniso = gl.getExtension('EXT_texture_filter_anisotropic')
-    || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
-  const maxAniso = extAniso ? Math.min(8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
-  const maxSamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
-  const floatLinear = !!gl.getExtension('OES_texture_float_linear');
-  const halfLinear = !!gl.getExtension('OES_texture_half_float_linear');
+  // WebGL2 状態（段階フォールバック取得＋コンテキスト喪失復帰対応）
+  let gl = null;
+  let extColorFloat = null;
+  let extColorHalf = null;
+  let extAniso = null;
+  let maxAniso = 1;
+  let maxSamples = 0;
+  let floatLinear = false;
+  let halfLinear = false;
+  let emptyVao = null;
+  let contextLost = false;
+  let restoreCount = 0;
+  let restoreFallbackTimer = 0;
 
   // リソーステーブル
   const programs = [null];
@@ -181,13 +209,89 @@
   const meshes = [null];
   const textures = [null];
   const targets = [null]; // { fbo, colorTex, depthTex, colorRb, depthRb, w, h, kind }
-  const emptyVao = gl.createVertexArray();
   let currentProg = 0;
   let drawCalls = 0;
   let wasmMemory = null;
   let wasmExports = null;
   let appHandle = 0;
   const td = new TextDecoder('utf-8');
+
+  function isGlReady() {
+    return !!(gl && !contextLost && !gl.isContextLost());
+  }
+
+  function showGlNotice(msg) {
+    glNoticeText.textContent = msg;
+    glNotice.classList.add('open');
+  }
+
+  function hideGlNotice() {
+    glNotice.classList.remove('open');
+    if (restoreFallbackTimer) {
+      clearTimeout(restoreFallbackTimer);
+      restoreFallbackTimer = 0;
+    }
+  }
+
+  function tryGetWebGL2() {
+    const attempts = [
+      {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: false,
+      },
+      {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'default',
+        preserveDrawingBuffer: false,
+      },
+      undefined,
+    ];
+    for (const opts of attempts) {
+      try {
+        const ctx = opts ? canvas.getContext('webgl2', opts) : canvas.getContext('webgl2');
+        if (ctx && !ctx.isContextLost()) return ctx;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  async function acquireWebGL2WithRetry() {
+    const delays = [0, 150, 400, 900];
+    for (let i = 0; i < delays.length; i++) {
+      if (delays[i] > 0) {
+        await new Promise((r) => setTimeout(r, delays[i]));
+      }
+      const ctx = tryGetWebGL2();
+      if (ctx) return ctx;
+    }
+    return null;
+  }
+
+  function initGlState(ctx) {
+    gl = ctx;
+    extColorFloat = gl.getExtension('EXT_color_buffer_float');
+    extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
+    extAniso = gl.getExtension('EXT_texture_filter_anisotropic')
+      || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+    maxAniso = extAniso ? Math.min(8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+    maxSamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+    floatLinear = !!gl.getExtension('OES_texture_float_linear');
+    halfLinear = !!gl.getExtension('OES_texture_half_float_linear');
+    programs.length = 1;
+    uniformLocs.length = 1;
+    meshes.length = 1;
+    textures.length = 1;
+    targets.length = 1;
+    currentProg = 0;
+    emptyVao = gl.createVertexArray();
+  }
 
   function memU8() { return new Uint8Array(wasmMemory.buffer); }
   function memU32() { return new Uint32Array(wasmMemory.buffer); }
@@ -199,13 +303,17 @@
   }
 
   function compileShader(type, src) {
+    if (!isGlReady()) return null;
     const sh = gl.createShader(type);
+    if (!sh) return null;
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
       const log = gl.getShaderInfoLog(sh) || 'unknown shader error';
       gl.deleteShader(sh);
-      recordError((type === gl.VERTEX_SHADER ? 'VS' : 'FS') + ' compile error:\n' + log + '\n---\n' + src.slice(0, 600));
+      if (isGlReady()) {
+        recordError((type === gl.VERTEX_SHADER ? 'VS' : 'FS') + ' compile error:\n' + log + '\n---\n' + src.slice(0, 600));
+      }
       return null;
     }
     return sh;
@@ -596,6 +704,7 @@
   // WASM へ渡す環境インポート（18関数）
   const envImports = {
     gl_program(vsPtr, vsLen, fsPtr, fsLen) {
+      if (!isGlReady()) return 0;
       const vsSrc = readStr(vsPtr, vsLen);
       const fsSrc = readStr(fsPtr, fsLen);
       const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
@@ -610,7 +719,7 @@
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
         const log = gl.getProgramInfoLog(p) || 'link error';
         gl.deleteProgram(p);
-        recordError('Program link error:\n' + log);
+        if (isGlReady()) recordError('Program link error:\n' + log);
         return 0;
       }
       const id = programs.length;
@@ -630,12 +739,14 @@
       return id;
     },
     gl_use(prog) {
+      if (!isGlReady()) return;
       const p = programs[prog >>> 0];
       if (!p) return;
       currentProg = prog >>> 0;
       gl.useProgram(p);
     },
     gl_floats(prog, namePtr, nameLen, dataPtr, dataLen) {
+      if (!isGlReady()) return;
       const pid = prog >>> 0;
       const p = programs[pid];
       if (!p) return;
@@ -665,10 +776,12 @@
       else gl.uniform1fv(entry.loc, arr);
     },
     gl_bind(unit, texId) {
+      if (!isGlReady()) return;
       gl.activeTexture(gl.TEXTURE0 + (unit >>> 0));
       gl.bindTexture(gl.TEXTURE_2D, lookupTex(texId));
     },
     gl_mesh(vertsPtr, vertsLen, idxPtr, idxLen) {
+      if (!isGlReady()) return 0;
       const vOff = (vertsPtr >>> 0) >> 2;
       const vCount = vertsLen >>> 0;
       const iOff = (idxPtr >>> 0) >> 2;
@@ -693,6 +806,7 @@
       return id;
     },
     gl_draw(meshId, instCount) {
+      if (!isGlReady()) return;
       const m = meshes[meshId >>> 0];
       if (!m) return;
       gl.bindVertexArray(m.vao);
@@ -702,6 +816,7 @@
       drawCalls++;
     },
     gl_image(texId, w, h, fmt, pxPtr, pxLen) {
+      if (!isGlReady()) return 0;
       const tw = w >>> 0, th = h >>> 0;
       const pOff = pxPtr >>> 0, pLen = pxLen >>> 0;
       const bytes = memU8().subarray(pOff, pOff + pLen);
@@ -740,6 +855,7 @@
       return id;
     },
     gl_table(texId, w, h, dataPtr, dataLen) {
+      if (!isGlReady()) return 0;
       const tw = w >>> 0, th = h >>> 0;
       const dOff = (dataPtr >>> 0) >> 2, dLen = dataLen >>> 0;
       const floats = memF32().subarray(dOff, dOff + dLen);
@@ -764,6 +880,7 @@
       return id;
     },
     gl_target(w, h, kind) {
+      if (!isGlReady()) return 0;
       const tw = Math.max(1, w >>> 0), th = Math.max(1, h >>> 0);
       const k = kind >>> 0;
       const fbo = gl.createFramebuffer();
@@ -822,7 +939,7 @@
       }
 
       const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-      if (st !== gl.FRAMEBUFFER_COMPLETE) {
+      if (st !== gl.FRAMEBUFFER_COMPLETE && isGlReady()) {
         recordError('Framebuffer incomplete (kind=' + k + ', status=0x' + st.toString(16) + ')');
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -831,6 +948,7 @@
       return id;
     },
     gl_free(kind, id) {
+      if (!isGlReady()) return;
       const k = kind >>> 0, i = id >>> 0;
       if (k === 0 && targets[i]) {
         const t = targets[i];
@@ -852,6 +970,7 @@
       }
     },
     gl_into(targetId, w, h, clearFlags) {
+      if (!isGlReady()) return;
       const tid = targetId >>> 0;
       const t = tid === 0 ? null : targets[tid];
       gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null);
@@ -869,6 +988,7 @@
       if (mask) gl.clear(mask);
     },
     gl_resolve(srcId, dstId, w, h) {
+      if (!isGlReady()) return;
       const s = targets[srcId >>> 0];
       const d = targets[dstId >>> 0];
       if (!s || !d) return;
@@ -886,6 +1006,7 @@
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
     },
     gl_state(flags) {
+      if (!isGlReady()) return;
       const f = flags >>> 0;
       if (f & 1) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); }
       else gl.disable(gl.DEPTH_TEST);
@@ -904,6 +1025,7 @@
       else gl.disable(gl.CULL_FACE);
     },
     gl_full() {
+      if (!isGlReady()) return;
       gl.bindVertexArray(emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       drawCalls++;
@@ -961,6 +1083,7 @@
   let frameCounter = 0;
 
   function syncSize() {
+    if (!isGlReady()) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(window.innerWidth * dpr));
     const h = Math.max(1, Math.round(window.innerHeight * dpr));
@@ -1120,8 +1243,55 @@
 
   window.addEventListener('resize', syncSize);
 
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    contextLost = true;
+    showGlNotice('3D 描画を再開しています…');
+    if (restoreFallbackTimer) clearTimeout(restoreFallbackTimer);
+    restoreFallbackTimer = setTimeout(() => {
+      if (contextLost) {
+        showGlNotice('3D 描画が一時停止しました。\n下のボタンから再読み込みしてください。');
+      }
+    }, 4000);
+  });
+
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (!gl || !wasmExports || !appHandle) {
+      location.reload();
+      return;
+    }
+    try {
+      initGlState(gl);
+      contextLost = false;
+      if (typeof wasmExports.app_reset_render === 'function') {
+        wasmExports.app_reset_render(appHandle);
+      }
+      outW = 0; outH = 0; renW = 0; renH = 0;
+      syncSize();
+      if (typeof wasmExports.app_bake === 'function') {
+        for (let s = 0; s < 4; s++) {
+          wasmExports.app_bake(appHandle, s);
+        }
+      }
+      restoreCount++;
+      hideGlNotice();
+      stepFrame(1 / 60, true);
+    } catch (err) {
+      contextLost = true;
+      showGlNotice('3D 描画の復元に失敗しました。\n下のボタンから再読み込みしてください。');
+      console.error('[app18] context restore error:', err);
+    }
+  });
+
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && gl && gl.isContextLost()) {
+      contextLost = true;
+      showGlNotice('3D 描画が一時停止しました。\n下のボタンから再読み込みしてください。');
+    }
+  });
+
   function stepFrame(dtSec, drawFlag) {
-    if (!wasmExports || !wasmExports.app_frame || !appHandle) return 0;
+    if (!isGlReady() || !wasmExports || !wasmExports.app_frame || !appHandle) return 0;
     syncSize();
     drawCalls = 0;
     const t0 = performance.now();
@@ -1164,6 +1334,10 @@
   function loop(ts) {
     requestAnimationFrame(loop);
     if (!lastTs) lastTs = ts;
+    if (contextLost || (gl && gl.isContextLost())) {
+      lastTs = ts;
+      return;
+    }
     const rawDt = Math.max(0.001, Math.min(0.1, (ts - lastTs) * 0.001));
     lastTs = ts;
     const instFps = 1 / rawDt;
@@ -1182,6 +1356,18 @@
 
   async function boot() {
     try {
+      const ctx = await acquireWebGL2WithRetry();
+      if (!ctx) {
+        const supported = typeof window.WebGL2RenderingContext !== 'undefined';
+        if (supported) {
+          recordError('一時的に 3D 描画（WebGL2）を開始できませんでした。\n不要なタブを閉じるか、下のボタンから再読み込みしてください。');
+        } else {
+          recordError('このブラウザは WebGL2 に対応していません。\n対応ブラウザ（Chrome / Safari / Edge / Firefox の最新版）で開いてください。');
+        }
+        return;
+      }
+      initGlState(ctx);
+
       const wasmBytes = decodeBase64(WASM_B64);
       const { instance } = await WebAssembly.instantiate(wasmBytes, { env: envImports });
       wasmExports = instance.exports;
@@ -1240,7 +1426,7 @@
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount }; },
         get game() { return readGameInfo(); },
         get audio() {
           return {
@@ -1271,6 +1457,12 @@
           scaleLocked = true;
           renderScale = Math.max(0.5, Math.min(1.0, Number(s) || 1.0));
           syncSize();
+        },
+        simulateContextLoss() {
+          const ext = gl && gl.getExtension('WEBGL_lose_context');
+          if (!ext) return null;
+          ext.loseContext();
+          return () => ext.restoreContext();
         },
       };
 

@@ -78,6 +78,17 @@ pub fn app_bake(handle: u32, step: u32) {
     }
 }
 
+@export("app_reset_render")
+pub fn app_reset_render(handle: u32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+        app18.app.app_reset_render(mut st)
+        std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+    }
+}
+
 @export("app_resize")
 pub fn app_resize(handle: u32, rw: u32, rh: u32, ow: u32, oh: u32) {
     if handle == 0 { return }
