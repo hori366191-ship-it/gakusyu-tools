@@ -421,14 +421,13 @@ priv fn draw_kanji_pcb(
     draw_kanji_aniso(mut buf, w, h, id, ox, oy, gw, gh, rad_x, 0.75, r, g, b, out_a)
 }
 
-// ゴシック調・カタカナ白シルク描画（0:リ, 1:セ, 2:ッ, 3:ト, 4:ス, 5:タ, 6:ー）
-priv fn draw_kana_pcb(
+// ゴシック調・カタカナ描画（0:リ, 1:セ, 2:ッ, 3:ト, 4:ス, 5:タ, 6:ー、アスペクト比 ys 指定可）
+priv fn draw_kana_aniso(
     mut buf: Vec<u8>, w: u32, h: u32,
     id: u32,
     ox: f32, oy: f32, gw: f32, gh: f32,
-    rad_x: f32, r: f32, g: f32, b: f32, out_a: u8,
+    rad_x: f32, ys: f32, r: f32, g: f32, b: f32, out_a: u8,
 ) {
-    let ys: f32 = 0.75
     if id == 0 {
         // リ
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.26, 0.14, 0.26, 0.56, rad_x, ys, r, g, b, out_a)
@@ -952,21 +951,10 @@ pub fn bake_pcb_tex() -> Vec<u8> {
     draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(-7.48), pcb_v(1.16), pcb_u(-6.70), pcb_v(1.16), 4.6, 0.75, sr, sg, sb, 255)
     draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(-4.92), pcb_v(1.16), pcb_u(-3.55), pcb_v(1.16), 4.6, 0.75, sr, sg, sb, 255)
 
-    // タクトスイッチ下の「スタート/リセット」白シルク刻印＆周囲の識別枠
-    clear_pcb_zone(mut buf, -4.52, 7.06, -1.30, 7.49)
-    draw_rrect_stroke_aniso(mut buf, PCB_W, PCB_H, pcb_u(-3.62), pcb_v(6.02), pcb_u(-2.18), pcb_v(7.06), 6.0, 1.6, 0.75, sr, sg, sb, 255)
-    let rst_y: f32 = pcb_v(7.11)
-    let rst_w: f32 = 26.0
-    let rst_h: f32 = 23.0
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 4, pcb_u(-4.37), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // ス
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 5, pcb_u(-4.02), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // タ
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 6, pcb_u(-3.67), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // ー
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 3, pcb_u(-3.33), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // ト
-    draw_glyph_aniso(mut buf, PCB_W, PCB_H, 12, pcb_u(-3.01), rst_y, 22.0, rst_h, 1.85, 0.75, sr, sg, sb, 255, false) // /
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 0, pcb_u(-2.75), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // リ
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 1, pcb_u(-2.41), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // セ
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 2, pcb_u(-2.07), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // ッ
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 3, pcb_u(-1.73), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // ト
+    // 大型「スタート/リセット」真鍮角丸ベゼル周囲のクリアゾーン（直下の旧シルクを整理）
+    let tcx: f32 = app18.physics.TACT_CX
+    let tcz: f32 = app18.physics.TACT_CZ
+    clear_pcb_zone(mut buf, tcx - 1.38, tcz - 0.74, tcx + 1.38, tcz + 0.66)
 
     // トグルスイッチ下の「1 2 3」刻印（下辺電源レール貫通をクリア抜きして清潔に浮かび上がらせる！）
     clear_pcb_zone(mut buf, 1.98, 7.06, 3.40, 7.48)
@@ -1049,13 +1037,9 @@ pub fn bake_pcb_tex() -> Vec<u8> {
         draw_solder_pad(mut buf, 2.78, rz, 3.0)
         draw_solder_pad(mut buf, 3.70, rz, 3.0)
     }
-    // タクトスイッチ4隅のガルウィング足元ハンダパッド＋接続銅箔トレース
-    draw_solder_pad(mut buf, -3.45, 6.26, 3.5)
-    draw_solder_pad(mut buf, -2.35, 6.26, 3.5)
-    draw_solder_pad(mut buf, -3.45, 6.94, 3.5)
-    draw_solder_pad(mut buf, -2.35, 6.94, 3.5)
-    draw_pcb_route(mut buf, -3.45, 6.26, -3.95, 5.78, 1.25)
-    draw_pcb_route(mut buf, -2.35, 6.94, -1.85, 7.22, 1.25)
+    // 大型「スタート/リセット」スイッチ周囲の接続銅箔トレース＆信号ビア
+    draw_pcb_route(mut buf, tcx - 1.34, tcz - 0.56, -4.48, 5.76, 1.25)
+    draw_pcb_route(mut buf, tcx + 1.34, tcz + 0.56, -1.78, 7.22, 1.25)
     // トグルスイッチ「1 2 3」の3端子配線ルート＆ハンダランド（電気回路として完全に接続！）
     draw_pcb_route(mut buf, 2.38, 6.60, 2.38, 5.88, 1.25)
     draw_pcb_route(mut buf, 2.70, 6.60, 2.73, 5.88, 1.25)
@@ -1084,11 +1068,11 @@ pub fn bake_pcb_tex() -> Vec<u8> {
     draw_trace(mut buf, 10.95, -4.00, 10.95, -4.70, 1.15)
     draw_trace(mut buf, 10.55, -3.10, 10.55, -2.42, 1.2)
     draw_trace(mut buf, 10.95, -3.10, 10.95, -2.08, 1.2)
-    // 下段大型電解コンデンサ脇の「+」極性シルクマーキング
-    draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(-2.22), pcb_v(6.45), pcb_u(-2.12), pcb_v(6.45), 1.3, 0.75, sr, sg, sb, 255)
-    draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(-2.17), pcb_v(6.40), pcb_u(-2.17), pcb_v(6.50), 1.3, 0.75, sr, sg, sb, 255)
-    draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(-2.20), pcb_v(5.75), pcb_u(-2.10), pcb_v(5.75), 1.3, 0.75, sr, sg, sb, 255)
-    draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(-2.15), pcb_v(5.70), pcb_u(-2.15), pcb_v(5.80), 1.3, 0.75, sr, sg, sb, 255)
+    // 下段大型電解コンデンサ脇の「+」極性シルクマーキング（新移設座標 1.42, 6.55 / 0.78, 6.55 へ追従）
+    draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(1.37), pcb_v(6.95), pcb_u(1.47), pcb_v(6.95), 1.3, 0.75, sr, sg, sb, 255)
+    draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(1.42), pcb_v(6.90), pcb_u(1.42), pcb_v(7.00), 1.3, 0.75, sr, sg, sb, 255)
+    draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(0.73), pcb_v(6.95), pcb_u(0.83), pcb_v(6.95), 1.3, 0.75, sr, sg, sb, 255)
+    draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(0.78), pcb_v(6.90), pcb_u(0.78), pcb_v(7.00), 1.3, 0.75, sr, sg, sb, 255)
     // 基板各所のテストポイント銀ビア群（クローズアップで圧倒的な実機密度を生む！）
     let tp_vias: [f32; 24] = [
         -10.85, 1.68, -8.50, 1.68, -6.18, 1.68, -3.85, 1.68,
@@ -1207,6 +1191,53 @@ pub fn bake_exit_tex() -> Vec<u8> {
     // 白文字「終了」を中央に大きくくっきり刻印（A=255 でシェーダーから文字領域を厳密識別）
     draw_kanji_exit(mut buf, w, h, 0, 36.0, 20.0, 82.0, 88.0, 4.35, 254.0, 250.0, 244.0, 255)
     draw_kanji_exit(mut buf, w, h, 1, 138.0, 20.0, 80.0, 88.0, 4.35, 254.0, 250.0, 244.0, 255)
+    buf
+}
+
+// ---------------------------------------------------------------------------
+// 3c. 基板下段 大型「スタート/リセット」照光プッシュスイッチ上面テクスチャ（256x128 RGBA8）
+//     RGB=ヴィンテージ・エメラルドグリーンベース＋2段組み太角ゴシック白文字「スタート」「リセット」
+//     A=文字マスク(0=緑面, 255=白文字)
+// ---------------------------------------------------------------------------
+
+pub fn bake_tact_tex() -> Vec<u8> {
+    let w: u32 = 256
+    let h: u32 = 128
+    let total: u64 = (w * h * 4).to_u64()
+    let buf: Vec<u8> = Vec.with_capacity<u8>(total)
+    for y in 0u32..h {
+        let fy: f32 = (y.to_f32() / h.to_f32()) * 2.0 - 1.0
+        for x in 0u32..w {
+            let fx: f32 = (x.to_f32() / w.to_f32()) * 2.0 - 1.0
+            let r2: f32 = fx * fx * 0.62 + fy * fy
+            // 中央が明るく周辺が引き締まったヴィンテージ・エメラルドグリーン照光アクリル
+            let glow: f32 = std.f32.clamp(1.0 - r2 * 0.34, 0.56, 1.0)
+            buf.push(clamp_u8(24.0 * glow))
+            buf.push(clamp_u8(148.0 * glow))
+            buf.push(clamp_u8(92.0 * glow))
+            buf.push(0)
+        }
+    }
+    // 縁の繊細な暗緑内枠ライン
+    draw_rrect_stroke_aniso(mut buf, w, h, 7.0, 7.0, 249.0, 121.0, 14.0, 1.6, 1.0, 12.0, 82.0, 50.0, 0)
+    // 上段「スタート」（大きく鮮明に刻印、正方アスペクト ys=1.0）
+    let top_y: f32 = 14.0
+    let top_w: f32 = 42.0
+    let top_h: f32 = 44.0
+    draw_kana_aniso(mut buf, w, h, 4,  35.0, top_y, top_w, top_h, 3.10, 1.0, 252.0, 255.0, 250.0, 255) // ス
+    draw_kana_aniso(mut buf, w, h, 5,  83.0, top_y, top_w, top_h, 3.10, 1.0, 252.0, 255.0, 250.0, 255) // タ
+    draw_kana_aniso(mut buf, w, h, 6, 131.0, top_y, top_w, top_h, 3.10, 1.0, 252.0, 255.0, 250.0, 255) // ー
+    draw_kana_aniso(mut buf, w, h, 3, 179.0, top_y, top_w, top_h, 3.10, 1.0, 252.0, 255.0, 250.0, 255) // ト
+    // 中央の極細控えめな区切り線
+    draw_seg(mut buf, w, h, 46.0, 65.5, 210.0, 65.5, 1.05, 196.0, 232.0, 212.0, 140)
+    // 下段「リセット」
+    let bot_y: f32 = 75.0
+    let bot_w: f32 = 36.0
+    let bot_h: f32 = 36.0
+    draw_kana_aniso(mut buf, w, h, 0,  47.0, bot_y, bot_w, bot_h, 2.75, 1.0, 248.0, 254.0, 248.0, 255) // リ
+    draw_kana_aniso(mut buf, w, h, 1,  89.0, bot_y, bot_w, bot_h, 2.75, 1.0, 248.0, 254.0, 248.0, 255) // セ
+    draw_kana_aniso(mut buf, w, h, 2, 131.0, bot_y, bot_w, bot_h, 2.75, 1.0, 248.0, 254.0, 248.0, 255) // ッ
+    draw_kana_aniso(mut buf, w, h, 3, 173.0, bot_y, bot_w, bot_h, 2.75, 1.0, 248.0, 254.0, 248.0, 255) // ト
     buf
 }
 
@@ -2256,6 +2287,8 @@ test "baked textures have expected byte lengths" {
     assert key.len() == 1024 * 128 * 4
     let exit_t = bake_exit_tex()
     assert exit_t.len() == 256 * 128 * 4
+    let tact_t = bake_tact_tex()
+    assert tact_t.len() == 256 * 128 * 4
     let nix = bake_nixie_atlas()
     assert nix.len() == 1024 * 128 * 4
     let la: [u8; 6] = [3, 5, 7, 0, 0, 0]

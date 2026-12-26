@@ -25,6 +25,8 @@ pub struct AppState {
 pub fn app_new(seed: u32, reduced_motion: bool) -> AppState {
     let rng = app18.math.rng_new(seed)
     let game = app18.game.game_new(0, mut rng)
+    // 起動時の初期画面は左側モード切替盤（ズームアウト待機）とする
+    game.phase = app18.game.PHASE_STOPPED
     let mech = app18.physics.mech_new()
     let (a, b) = app18.game.current_ab(game)
     mech.dial_l_val = a
@@ -242,8 +244,14 @@ pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.h
         app18.physics.mech_open_ranking(mut s.mech)
         app18.host.AudioHost.sfx(app18.synth.SND_TOGGLE, 0.72, 0.25, 0.95)
     } else if code == 16 {
-        // ランキング画面から九九計算機へ戻る
+        // ランキング画面から中央の九九計算機（ズームアウト全景）へ移動
+        if s.game.phase != app18.game.PHASE_FINISHED && s.game.phase != app18.game.PHASE_STOPPED {
+            let ev = app18.game.game_stop(mut s.game)
+            dispatch_game_event(mut s, ev)
+        }
         app18.physics.mech_close_ranking(mut s.mech)
+        app18.physics.mech_close_mode(mut s.mech)
+        s.mech.zoom_target = 1.0
         app18.host.AudioHost.sfx(app18.synth.SND_TOGGLE, 0.68, -0.15, 1.05)
     } else if code == 17 {
         // ランキング用紙を再印刷
@@ -259,8 +267,14 @@ pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.h
         app18.physics.mech_open_mode(mut s.mech)
         app18.host.AudioHost.sfx(app18.synth.SND_TOGGLE, 0.72, -0.25, 0.96)
     } else if code == 19 {
-        // 左側モード切替盤マシンから九九計算機へ戻る
+        // 左側モード切替盤マシンから中央の九九計算機（ズームアウト全景）へ移動
+        if s.game.phase != app18.game.PHASE_FINISHED && s.game.phase != app18.game.PHASE_STOPPED {
+            let ev = app18.game.game_stop(mut s.game)
+            dispatch_game_event(mut s, ev)
+        }
+        app18.physics.mech_close_ranking(mut s.mech)
         app18.physics.mech_close_mode(mut s.mech)
+        s.mech.zoom_target = 1.0
         app18.host.AudioHost.sfx(app18.synth.SND_TOGGLE, 0.68, 0.15, 1.05)
     } else if code >= 40 && code <= 43 {
         // 回答モード切替（0=積, 1=乗数, 2=被乗数, 3=被乗数・乗数）
@@ -291,10 +305,15 @@ pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f
     let ny: f32 = std.f32.clamp(app18.math.finite_or(ndc_y, 0.0), -1.0, 1.0)
     s.mech.ptr_x = nx
     s.mech.ptr_y = ny
-    // ランキング印刷機を表示中はボタンヒットを無効化
+    // ランキング印刷機を表示中は印刷機本体・クランクへの 3D タップで再印刷を発火（hover_key=30）
     if s.mech.rank_open {
-        if s.mech.hover_key != -1 { s.rest_frames = 0 }
-        s.mech.hover_key = -1
+        let hit_pr: bool = app18.physics.pick_printer(s.render.inv_vp, nx, ny, radius)
+        let mapped: i32 = if hit_pr { 30 } else { -1 }
+        if mapped != s.mech.hover_key { s.rest_frames = 0 }
+        s.mech.hover_key = mapped
+        if kind == 1 && hit_pr && s.mech.rank_blend > 0.85 && !s.mech.pr_active {
+            app_key(mut s, 17)
+        }
         return
     }
     // 左側モード切替盤を表示中は切替盤の7ボタンをヒット判定（20..26）
@@ -310,8 +329,8 @@ pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f
     }
     let is_zoom_out: bool = s.game.phase == app18.game.PHASE_FINISHED || s.game.phase == app18.game.PHASE_STOPPED
     let raw_hit: i32 = app18.physics.pick_control(s.render.inv_vp, nx, ny, radius)
-    // ズームアウト中は終了スイッチを消灯・押下不要とする
-    let hit: i32 = if raw_hit == 12 && is_zoom_out { -1 } else { raw_hit }
+    // ズームアウト全景では操作可能な基板ボタン（大型スタート/リセット=10、トグルスイッチ=11）のみホバー・操作対象とする
+    let hit: i32 = if is_zoom_out && raw_hit != 10 && raw_hit != 11 { -1 } else { raw_hit }
     if hit != s.mech.hover_key {
         s.rest_frames = 0
     }

@@ -26,6 +26,7 @@ pub struct RenderState {
     pub tex_mode: u32
     pub tex_drum: u32
     pub tex_mode_pcb: u32
+    pub tex_tact: u32
     // FBO ターゲット
     pub fbo_shadow: u32
     pub fbo_msaa: u32
@@ -108,6 +109,7 @@ pub fn render_new() -> RenderState {
         tex_mode: 0,
         tex_drum: 0,
         tex_mode_pcb: 0,
+        tex_tact: 0,
         fbo_shadow: 0,
         fbo_msaa: 0,
         fbo_resolved: 0,
@@ -208,6 +210,8 @@ pub fn render_bake(
         r.tex_drum = app18.host.Gl.image(0, 512, 256, 1, drum_t)
         let mpcb_t = app18.textures.bake_mode_pcb_tex()
         r.tex_mode_pcb = app18.host.Gl.image(0, 1024, 1024, 1, mpcb_t)
+        let tact_t = app18.textures.bake_tact_tex()
+        r.tex_tact = app18.host.Gl.image(0, 256, 128, 1, tact_t)
         r.baked_mask = r.baked_mask | 1
     } else if step == 1 {
         r.m_desk = upload_mesh(app18.scene.build_desk_mesh())
@@ -583,10 +587,18 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             draw_obj(prog, r.m_keycap, mk, d.to_f32() * 0.1, hv, is_shadow)
         }
 
-        // 10. タクトスイッチ＆ミニトグルスイッチ
-        let mtact = app18.math.mat4_translate(-2.90, 0.36 - m.tact_pos * 0.16, 6.60)
-        let hv_tact: f32 = if m.hover_key == 10 { 1.0 } else { 0.0 }
-        draw_obj(prog, r.m_tact, mtact, 0.0, hv_tact, is_shadow)
+        // 10. 大型角丸照光「スタート/リセット」スイッチ＆ミニトグルスイッチ
+        let mtact = app18.math.mat4_translate(app18.physics.TACT_CX, 0.18 - m.tact_pos * 0.16, app18.physics.TACT_CZ)
+        let tact_lit: f32 = if m.zoom_target > 0.5 {
+            if m.hover_key == 10 {
+                1.55
+            } else {
+                1.05 + 0.18 * std.f32.sin(m.clock * 2.6)
+            }
+        } else {
+            if m.hover_key == 10 { 1.25 } else { 0.55 }
+        }
+        draw_obj(prog, r.m_tact, mtact, 0.0, tact_lit, is_shadow)
 
         let mtog = app18.math.mat4_mul(app18.math.mat4_translate(2.70, 0.62, 6.60), app18.math.mat4_rot_z(-m.toggle_angle))
         let hv_tog: f32 = if m.hover_key == 11 { 1.0 } else { 0.0 }
@@ -854,6 +866,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     app18.host.Gl.bind(7, r.tex_mode)
     app18.host.Gl.bind(8, r.tex_drum)
     app18.host.Gl.bind(9, r.tex_mode_pcb)
+    app18.host.Gl.bind(10, r.tex_tact)
 
     let u0: [f32; 1] = [0.0]
     let u1: [f32; 1] = [1.0]
@@ -865,6 +878,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     let u7: [f32; 1] = [7.0]
     let u8: [f32; 1] = [8.0]
     let u9: [f32; 1] = [9.0]
+    let u10: [f32; 1] = [10.0]
     let mob_arr: [f32; 1] = [if r.mobile_mode { 1.0 } else { 0.0 }]
     app18.host.Gl.floats(r.prog_pbr, "uTexPcb", u0)
     app18.host.Gl.floats(r.prog_pbr, "uTexWood", u1)
@@ -876,6 +890,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     app18.host.Gl.floats(r.prog_pbr, "uTexMode", u7)
     app18.host.Gl.floats(r.prog_pbr, "uTexDrum", u8)
     app18.host.Gl.floats(r.prog_pbr, "uTexModePcb", u9)
+    app18.host.Gl.floats(r.prog_pbr, "uTexTact", u10)
     app18.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
     app18.host.Gl.floats(r.prog_pbr, "uLightVP", r.last_light_vp.m)
     let cp_arr: [f32; 3] = [cam_pos.x, cam_pos.y, cam_pos.z]

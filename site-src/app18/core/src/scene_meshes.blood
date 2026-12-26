@@ -1337,31 +1337,29 @@ pub fn build_electronics_mesh() -> app18.math.MeshBuilder {
     add_glass_diode(mut mb, -8.95, 5.35, false)
     add_glass_diode(mut mb, -4.35, 2.45, false)
     add_to92(mut mb, -11.05, 5.75)
-    add_to92(mut mb, -3.95, 6.65)
+    add_to92(mut mb, -4.42, 4.62)
     add_ceramic_cap(mut mb, -6.68, 6.62)
-    add_glass_diode(mut mb, -4.32, 6.62, false)
+    add_glass_diode(mut mb, -6.68, 5.95, false)
     add_ceramic_cap(mut mb, 0.30, 1.55)
-    add_cap(mut mb, -1.85, 6.45, 0.26, 0.68)
-    add_cap(mut mb, -1.85, 5.75, 0.24, 0.60)
+    add_cap(mut mb, 1.42, 6.55, 0.26, 0.68)
+    add_cap(mut mb, 0.78, 6.55, 0.24, 0.60)
     add_cap(mut mb, -11.0, 6.55, 0.22, 0.52)
     add_cap(mut mb, 0.48, 2.22, 0.22, 0.54)
 
-    // === L. タクトスイッチ（角丸面取りステンレス角カバー＋4辺曲げカシメタブ＋4隅黒樹脂カシメピン＋4本ガルウィング銀リード！）& トグルスイッチ精密座 ===
-    app18.math.mb_box(mut mb, -2.90, 0.12, 6.60, 0.98, 0.24, 0.98, col_ic_black(), 0.42, 0.05, 0.0)
-    app18.math.mb_rounded_slab_rot_y(mut mb, -2.90, 0.23, 6.60, 0.96, 0.96, 0.12, 0.10, 0.0, app18.math.v3(0.38, 0.40, 0.44), 0.34, 0.90, 5.0)
-    app18.math.mb_cyl_y(mut mb, -2.90, 0.35, 6.60, 0.36, 0.34, 0.035, 22, app18.math.v3(0.28, 0.30, 0.34), 0.34, 0.88, 5.0, true, false)
-    // 金属カバー4辺のプレス曲げ爪タブ
-    app18.math.mb_box(mut mb, -2.90, 0.18, 6.10, 0.26, 0.22, 0.04, app18.math.v3(0.42, 0.44, 0.48), 0.32, 0.90, 5.0)
-    app18.math.mb_box(mut mb, -2.90, 0.18, 7.10, 0.26, 0.22, 0.04, app18.math.v3(0.42, 0.44, 0.48), 0.32, 0.90, 5.0)
-    // タクトスイッチ4隅のガルウィング銀リード端子＋ハンダ盛り
-    app18.math.mb_box(mut mb, -3.45, 0.05, 6.26, 0.14, 0.06, 0.12, col_chrome(), 0.18, 0.96, 5.0)
-    app18.math.mb_box(mut mb, -2.35, 0.05, 6.26, 0.14, 0.06, 0.12, col_chrome(), 0.18, 0.96, 5.0)
-    app18.math.mb_box(mut mb, -3.45, 0.05, 6.94, 0.14, 0.06, 0.12, col_chrome(), 0.18, 0.96, 5.0)
-    app18.math.mb_box(mut mb, -2.35, 0.05, 6.94, 0.14, 0.06, 0.12, col_chrome(), 0.18, 0.96, 5.0)
-    app18.math.mb_cyl_y(mut mb, -3.26, 0.35, 6.24, 0.072, 0.068, 0.04, 10, col_ic_black(), 0.38, 0.04, 0.0, true, false)
-    app18.math.mb_cyl_y(mut mb, -2.54, 0.35, 6.24, 0.072, 0.068, 0.04, 10, col_ic_black(), 0.38, 0.04, 0.0, true, false)
-    app18.math.mb_cyl_y(mut mb, -3.26, 0.35, 6.96, 0.072, 0.068, 0.04, 10, col_ic_black(), 0.38, 0.04, 0.0, true, false)
-    app18.math.mb_cyl_y(mut mb, -2.54, 0.35, 6.96, 0.072, 0.068, 0.04, 10, col_ic_black(), 0.38, 0.04, 0.0, true, false)
+    // === L. 大型角丸照光「スタート/リセット」スイッチ（削り出し真鍮角丸ベゼル＋暗いスイッチポケット＋四隅真鍮小ビス）& トグルスイッチ精密座 ===
+    let tcx: f32 = app18.physics.TACT_CX
+    let tcz: f32 = app18.physics.TACT_CZ
+    app18.math.mb_rounded_slab_rot_y(mut mb, tcx, 0.0, tcz, 2.58, 1.38, 0.22, 0.22, 0.0, col_brass(), 0.22, 0.95, 5.0)
+    app18.math.mb_rounded_slab_rot_y(mut mb, tcx, 0.13, tcz, 2.38, 1.20, 0.11, 0.18, 0.0, app18.math.v3(0.036, 0.052, 0.042), 0.58, 0.10, 0.0)
+    // 真鍮角丸ベゼル四隅の真鍮小ビス
+    let tb_s: [f32; 8] = [-1.16, -0.57, 1.16, -0.57, -1.16, 0.57, 1.16, 0.57]
+    let tb_a: [f32; 4] = [0.35, -0.62, 0.95, -0.28]
+    for ti in 0u64..4 {
+        let sx_t: f32 = tcx + tb_s[ti * 2]
+        let sz_t: f32 = tcz + tb_s[ti * 2 + 1]
+        app18.math.mb_cyl_y(mut mb, sx_t, 0.22, sz_t, 0.058, 0.052, 0.036, 12, col_brass_dark(), 0.22, 0.95, 5.0, true, false)
+        app18.math.mb_box_rot_y(mut mb, sx_t, 0.258, sz_t, 0.078, 0.012, 0.016, tb_a[ti], app18.math.v3(0.12, 0.08, 0.03), 0.7, 0.2, 0.0)
+    }
 
     app18.math.mb_box(mut mb, 2.70, 0.18, 6.60, 1.04, 0.36, 0.82, app18.math.v3(0.10, 0.10, 0.12), 0.40, 0.06, 0.0)
     // トグルスイッチ黒モールド四隅の銀カシメピン＋ギザギザ菊座金（歯付きロックワッシャー matId=9.0）＋六角ナット＋M6ブッシュ！
@@ -1934,13 +1932,18 @@ pub fn build_exit_btn_mesh() -> app18.math.MeshBuilder {
     mb
 }
 
-// 丸タクトスイッチボタン（上面外周リム＋二重同心円滑り止め溝＋艶消中心ディンプル！）
+// 基板下段 大型角丸照光「スタート/リセット」プッシュスイッチ可動ボタン本体（エメラルドグリーン側面 matId=32.0、上面刻印 matId=33.0）
 pub fn build_tact_btn_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
-    app18.math.mb_cyl_y(mut mb, 0.0, 0.0, 0.0, 0.31, 0.29, 0.26, 22, app18.math.v3(0.085, 0.085, 0.10), 0.30, 0.04, 0.0, true, false)
-    app18.math.mb_torus(mut mb, 0.0, 0.26, 0.0, 0.25, 0.036, 22, 8, 0, app18.math.v3(0.12, 0.12, 0.14), 0.24, 0.05, 0.0)
-    app18.math.mb_torus(mut mb, 0.0, 0.268, 0.0, 0.15, 0.016, 20, 6, 0, app18.math.v3(0.13, 0.13, 0.15), 0.26, 0.05, 0.0)
-    app18.math.mb_cyl_y(mut mb, 0.0, 0.255, 0.0, 0.20, 0.20, 0.012, 18, app18.math.v3(0.055, 0.055, 0.065), 0.48, 0.02, 0.0, true, false)
+    app18.math.mb_rounded_button(
+        mut mb,
+        2.30, 1.14,
+        2.12, 0.98,
+        0.42, 0.16,
+        app18.math.v3(0.08, 0.48, 0.28),
+        32.0,
+        33.0,
+    )
     mb
 }
 

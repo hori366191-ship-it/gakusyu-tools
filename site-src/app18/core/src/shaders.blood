@@ -78,6 +78,7 @@ uniform sampler2D uTexRank;
 uniform sampler2D uTexMode;
 uniform sampler2D uTexDrum;
 uniform sampler2D uTexModePcb;
+uniform sampler2D uTexTact;
 uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uNixieGlow;
@@ -812,6 +813,29 @@ void main() {
         albedo = mix(albedo * (0.90 + 0.14 * fib), vec3(0.04, 0.03, 0.02), ink);
         rough = 0.86;
         metal = 0.0;
+    } else if (matId > 31.5 && matId < 32.5) {
+        // 32: 基板下段 大型「スタート/リセット」照光プッシュスイッチ側面（ヴィンテージ・エメラルドグリーン）
+        float lit = clamp(uHoverBoost, 0.0, 1.7);
+        vec3 baseC = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        albedo = baseC * mix(0.42, 1.0, min(lit, 1.0));
+        rough = 0.22;
+        metal = 0.02;
+        emissive = vec3(0.055, 0.44, 0.22) * lit * 0.40;
+    } else if (matId > 32.5 && matId < 33.5) {
+        // 33: 基板下段 大型「スタート/リセット」照光プッシュスイッチ上面（「スタート／リセット」2段刻印＋エメラルド照光）
+        float lit = clamp(uHoverBoost, 0.0, 1.7);
+        vec4 s = texture(uTexTact, vUv);
+        float isText = smoothstep(0.20, 0.65, s.a);
+        vec2 c = vUv * 2.0 - 1.0;
+        float lamp = clamp(1.0 - dot(c * vec2(0.82, 1.0), c * vec2(0.82, 1.0)) * 0.46, 0.36, 1.0);
+        vec3 baseC = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
+        albedo = mix(baseC * mix(0.45, 1.0, min(lit, 1.0)), baseC * mix(0.68, 1.0, min(lit, 1.0)), isText);
+        N = safeNorm(N + vec3(-c.x * 0.06, 0.0, -c.y * 0.06));
+        rough = mix(0.18, 0.46, isText);
+        metal = 0.01;
+        vec3 greenGlow = vec3(0.065, 0.56, 0.28) * lamp * lit * 0.68;
+        vec3 txtGlow   = vec3(0.88, 0.98, 0.92) * lit * 0.66;
+        emissive = mix(greenGlow, txtGlow, isText);
     } else if (matId > 25.5 && matId < 26.5) {
         // 26: 左側モード切替盤 真鍮エッチング銘板（"MODE SELECT"＋横ヘアラインブラシ＋エッチング凹み法線！）
         vec4 s = texture(uTexMode, vUv);

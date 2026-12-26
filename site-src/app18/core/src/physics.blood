@@ -122,12 +122,12 @@ pub fn mech_new() -> MechState {
         dial_r_val: 8,
         view_mode: 0,
         view_blend: 0.0,
-        zoom_out: 0.0,
-        zoom_target: 0.0,
+        zoom_out: 1.0,
+        zoom_target: 1.0,
         rank_open: false,
         rank_blend: 0.0,
-        mode_open: false,
-        mode_blend: 0.0,
+        mode_open: true,
+        mode_blend: 1.0,
         active_answer_mode: 0,
         mode_btn_pos: [0.0; 7],
         mode_btn_vel: [0.0; 7],
@@ -543,9 +543,27 @@ pub const EXIT_CY: f32 = 1.05
 pub const EXIT_CZ: f32 = -8.85
 pub const EXIT_TILT_X: f32 = 0.48
 
+// 基板下段 大型角丸照光「スタート/リセット」スイッチの配置定数
+pub const TACT_CX: f32 = -3.15
+pub const TACT_CZ: f32 = 6.56
+
 // テーブル右側に配置するアンティーク機械式ランキング印刷機の中心座標
 pub const PRINTER_CX: f32 = 42.0
 pub const PRINTER_CZ: f32 = 1.80
+
+// ランキング印刷機本体・手回しクランク周辺の 3D タップ当たり判定（再印刷用）
+pub fn pick_printer(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32, radius_pad: f32) -> bool {
+    let pad: f32 = std.f32.clamp(radius_pad, 0.0, 0.5) * 4.5
+    let (ok, hx, hz) = ray_hit_plane_y(inv_vp, ndc_x, ndc_y, 1.65)
+    if !ok { return false }
+    let dx: f32 = hx - PRINTER_CX
+    let dz: f32 = hz - PRINTER_CZ
+    // 印刷機本体（プラテン・活字ドラム・紙押さえ・左右歯車列）
+    let hit_body: bool = dx >= -(4.6 + pad) && dx <= (4.8 + pad) && dz >= -(2.8 + pad) && dz <= (6.2 + pad)
+    // 右側面の手回しクランクハンドル周辺
+    let hit_crank: bool = dx >= (4.2 - pad) && dx <= (6.6 + pad) && dz >= -(2.2 + pad) && dz <= (2.2 + pad)
+    hit_body || hit_crank
+}
 
 // テーブル左側に配置するアンティーク機械式モード切替盤の中心座標
 pub const MODE_CX: f32 = -42.0
@@ -642,8 +660,9 @@ pub fn pick_control(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32, radius_pad:
     if best_key >= 0 {
         return best_key
     }
-    // タクトスイッチ (-2.9, 6.6)
-    if std.f32.abs(hx - (-2.9)) <= (0.92 + pad) && std.f32.abs(hz - 6.6) <= (0.92 + pad) {
+    // 大型角丸照光「スタート/リセット」スイッチ（上面高さ 0.58 付近で広めに判定）
+    let (t_ok, thx, thz) = ray_hit_plane_y(inv_vp, ndc_x, ndc_y, 0.58)
+    if t_ok && std.f32.abs(thx - TACT_CX) <= (1.32 + pad) && std.f32.abs(thz - TACT_CZ) <= (0.74 + pad) {
         return 10
     }
     // トグルスイッチ (+2.7, 6.6)
@@ -688,8 +707,8 @@ test "pick_control accurately hits all 10 keys from default camera" {
         let hit = pick_control(inv_vp, clip.x, clip.y, 0.01)
         assert hit == d.to_i32()
     }
-    // タクトスイッチ(10)・トグルスイッチ(11)・左上終了スイッチ(12)も正確に命中することを確認
-    let clip_tact = app18.math.mat4_transform_pt(vp, app18.math.v3(-2.9, 0.56, 6.6))
+    // 大型スタート/リセット(10)・トグルスイッチ(11)・左上終了スイッチ(12)も正確に命中することを確認
+    let clip_tact = app18.math.mat4_transform_pt(vp, app18.math.v3(TACT_CX, 0.58, TACT_CZ))
     assert pick_control(inv_vp, clip_tact.x, clip_tact.y, 0.01) == 10
     let clip_tog = app18.math.mat4_transform_pt(vp, app18.math.v3(2.7, 0.56, 6.6))
     assert pick_control(inv_vp, clip_tog.x, clip_tog.y, 0.01) == 11

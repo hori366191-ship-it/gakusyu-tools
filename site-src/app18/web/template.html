@@ -43,20 +43,28 @@
   .pill:hover { background: rgba(54, 34, 18, .92); border-color: rgba(255, 168, 76, .78); }
   .pill:active { transform: scale(.97); }
   .pill[aria-pressed="true"] { border-color: #ff8c32; color: #ffe0ba; }
-  .pill--primary {
-    border-color: rgba(255, 160, 64, .78);
-    background: rgba(84, 40, 12, .88); color: #fff2dc;
+  .pill:disabled {
+    opacity: 0.42;
+    filter: grayscale(0.55);
+    cursor: default;
+    border-color: rgba(255, 198, 128, .48);
+    background: rgba(28, 20, 14, .68);
+    color: #cbbba8;
+    transform: none;
   }
-  .pill--primary:hover { background: rgba(116, 56, 16, .96); border-color: #ffad52; }
+  .pill:disabled:hover, .pill:disabled:active {
+    background: rgba(28, 20, 14, .68);
+    border-color: rgba(255, 198, 128, .48);
+    transform: none;
+  }
   .best-chip {
     border: 1px solid rgba(255, 168, 76, .42);
     background: rgba(24, 14, 7, .78); color: #ffd098;
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     padding: 11px 15px; min-height: 46px; border-radius: 10px;
     font-size: 14px; font-weight: 600; font-family: inherit;
-    display: none; align-items: center; white-space: nowrap;
+    display: inline-flex; align-items: center; white-space: nowrap;
   }
-  .best-chip.visible { display: inline-flex; }
   .best-chip.flash { border-color: #ff9c3b; color: #fff1d6; background: rgba(74, 34, 8, .88); }
   #diag {
     position: fixed; left: 12px; bottom: 72px; z-index: 20;
@@ -99,12 +107,11 @@
     <button id="btn-test-tone" class="pill" type="button">テスト音</button>
   </div>
 </div>
-<div id="corner-bar" class="corner-bar" aria-hidden="true">
-  <span id="best-chip" class="best-chip" aria-live="polite"></span>
-  <button id="btn-reset" class="pill pill--primary" type="button">スタート/リセット</button>
-  <button id="btn-mode" class="pill" type="button" aria-pressed="false">モード切替</button>
-  <button id="btn-rank" class="pill" type="button" aria-pressed="false">ランキング</button>
-  <button id="btn-reprint" class="pill" type="button" style="display:none">再印刷</button>
+<div id="corner-bar" class="corner-bar visible" aria-hidden="false">
+  <span id="best-chip" class="best-chip" aria-live="polite">BEST --.-s</span>
+  <button id="btn-mode" class="pill" type="button" disabled aria-current="page">モード切替</button>
+  <button id="btn-calc" class="pill" type="button">九九練習</button>
+  <button id="btn-rank" class="pill" type="button">ランキング</button>
   <button id="btn-view" class="pill" type="button" aria-pressed="false">視点切替</button>
   <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
   <button id="btn-diag" class="pill" type="button" aria-pressed="false">HUD</button>
@@ -156,18 +163,18 @@
   const btnNoticeReload = document.getElementById('btn-notice-reload');
   const cornerBar = document.getElementById('corner-bar');
   const bestChip = document.getElementById('best-chip');
-  const btnReset = document.getElementById('btn-reset');
   const btnMode = document.getElementById('btn-mode');
+  const btnCalc = document.getElementById('btn-calc');
   const btnRank = document.getElementById('btn-rank');
-  const btnReprint = document.getElementById('btn-reprint');
   const btnView = document.getElementById('btn-view');
   const btnMute = document.getElementById('btn-mute');
   const btnDiag = document.getElementById('btn-diag');
   const btnTestTone = document.getElementById('btn-test-tone');
 
-  let cornerVisible = false;
+  let cornerVisible = true;
+  let activeScreen = 'mode';
   let rankOpen = false;
-  let modeOpen = false;
+  let modeOpen = true;
   function resetViewUi() {
     if (viewMode !== 0) {
       viewMode = 0;
@@ -175,28 +182,17 @@
       btnView.textContent = '視点切替';
     }
   }
-  function setRankUiOpen(open) {
-    rankOpen = !!open;
-    if (rankOpen && modeOpen) {
-      modeOpen = false;
-      btnMode.setAttribute('aria-pressed', 'false');
-      btnMode.textContent = 'モード切替';
-    }
-    btnRank.setAttribute('aria-pressed', rankOpen ? 'true' : 'false');
-    btnRank.textContent = rankOpen ? 'もどる' : 'ランキング';
-    btnReprint.style.display = rankOpen ? 'inline-flex' : 'none';
-    resetViewUi();
-  }
-  function setModeUiOpen(open) {
-    modeOpen = !!open;
-    if (modeOpen && rankOpen) {
-      rankOpen = false;
-      btnRank.setAttribute('aria-pressed', 'false');
-      btnRank.textContent = 'ランキング';
-      btnReprint.style.display = 'none';
-    }
-    btnMode.setAttribute('aria-pressed', modeOpen ? 'true' : 'false');
-    btnMode.textContent = modeOpen ? 'もどる' : 'モード切替';
+  function setActiveScreen(screen) {
+    const next = (screen === 'mode' || screen === 'rank') ? screen : 'calc';
+    activeScreen = next;
+    modeOpen = next === 'mode';
+    rankOpen = next === 'rank';
+    btnMode.disabled = modeOpen;
+    btnCalc.disabled = next === 'calc';
+    btnRank.disabled = rankOpen;
+    if (modeOpen) btnMode.setAttribute('aria-current', 'page'); else btnMode.removeAttribute('aria-current');
+    if (next === 'calc') btnCalc.setAttribute('aria-current', 'page'); else btnCalc.removeAttribute('aria-current');
+    if (rankOpen) btnRank.setAttribute('aria-current', 'page'); else btnRank.removeAttribute('aria-current');
     resetViewUi();
   }
   function setCornerBarVisible(show) {
@@ -206,8 +202,7 @@
     cornerBar.classList.toggle('visible', next);
     cornerBar.setAttribute('aria-hidden', next ? 'false' : 'true');
     if (!next) {
-      if (rankOpen) setRankUiOpen(false);
-      if (modeOpen) setModeUiOpen(false);
+      if (activeScreen !== 'calc') setActiveScreen('calc');
       if (diagOpen) {
         diagOpen = false;
         btnDiag.setAttribute('aria-pressed', 'false');
@@ -350,15 +345,14 @@
     currentRangeMode = ((rangeMode | 0) % 3 + 3) % 3;
     if (bestDs > 0) {
       bestChip.textContent = `BEST ${formatDs(bestDs)}`;
-      bestChip.classList.add('visible');
       if (highlight) {
         bestChip.classList.add('flash');
         if (flashTimer) clearTimeout(flashTimer);
         flashTimer = setTimeout(() => bestChip.classList.remove('flash'), 2200);
       }
     } else {
-      bestChip.textContent = '';
-      bestChip.classList.remove('visible', 'flash');
+      bestChip.textContent = 'BEST --.-s';
+      bestChip.classList.remove('flash');
     }
   }
 
@@ -1345,10 +1339,13 @@
     let code = -1;
     if (e.key >= '0' && e.key <= '9') code = e.key.charCodeAt(0) - 48;
     else if (e.key === 'Backspace') code = 10;
-    else if (e.key === 'Enter' || e.key === ' ') code = 11;
-    else if (e.key === 'r' || e.key === 'R') code = 12;
-    else if (e.key === 't' || e.key === 'T') code = 13;
-    else if (e.key === 'v' || e.key === 'V') {
+    else if (e.key === 'Enter' || e.key === ' ') {
+      if (activeScreen === 'calc') code = 11;
+    } else if (e.key === 'r' || e.key === 'R') {
+      if (activeScreen === 'calc') code = 12;
+    } else if (e.key === 't' || e.key === 'T') {
+      if (activeScreen === 'calc') code = 13;
+    } else if (e.key === 'v' || e.key === 'V') {
       if (!cornerVisible) return;
       if (rankOpen) {
         viewMode = (viewMode + 1) % 3;
@@ -1374,10 +1371,10 @@
         btnView.textContent = '視点切替';
         code = 20;
       } else if (rankOpen) {
-        setRankUiOpen(false);
+        setActiveScreen('calc');
         code = 16;
       } else if (modeOpen) {
-        setModeUiOpen(false);
+        setActiveScreen('calc');
         code = 19;
       } else if (!cornerVisible) {
         code = 14;
@@ -1386,57 +1383,37 @@
     if (code >= 0) {
       e.preventDefault();
       if (code === 11 || code === 12 || code === 13) {
-        setRankUiOpen(false);
-        setModeUiOpen(false);
+        setActiveScreen('calc');
       }
       wasmExports.app_key(appHandle, code);
     }
   });
 
-  btnReset.addEventListener('click', () => {
-    interacted = true;
-    markUserInput();
-    ensureAudio();
-    setRankUiOpen(false);
-    setModeUiOpen(false);
-    if (wasmExports && wasmExports.app_key && appHandle) {
-      wasmExports.app_key(appHandle, 12);
-    }
-  });
   btnMode.addEventListener('click', () => {
     interacted = true;
     markUserInput();
     ensureAudio();
-    if (!wasmExports || !wasmExports.app_key || !appHandle) return;
-    if (!modeOpen) {
-      setModeUiOpen(true);
-      wasmExports.app_key(appHandle, 18);
-    } else {
-      setModeUiOpen(false);
-      wasmExports.app_key(appHandle, 19);
-    }
+    if (activeScreen === 'mode' || !wasmExports || !wasmExports.app_key || !appHandle) return;
+    setActiveScreen('mode');
+    wasmExports.app_key(appHandle, 18);
+  });
+  btnCalc.addEventListener('click', () => {
+    interacted = true;
+    markUserInput();
+    ensureAudio();
+    if (activeScreen === 'calc' || !wasmExports || !wasmExports.app_key || !appHandle) return;
+    const wasRank = rankOpen;
+    setActiveScreen('calc');
+    wasmExports.app_key(appHandle, wasRank ? 16 : 19);
   });
   btnRank.addEventListener('click', () => {
     interacted = true;
     markUserInput();
     ensureAudio();
-    if (!wasmExports || !wasmExports.app_key || !appHandle) return;
-    if (!rankOpen) {
-      syncRankingToWasm(currentAnswerMode, currentRangeMode);
-      setRankUiOpen(true);
-      wasmExports.app_key(appHandle, 15);
-    } else {
-      setRankUiOpen(false);
-      wasmExports.app_key(appHandle, 16);
-    }
-  });
-  btnReprint.addEventListener('click', () => {
-    interacted = true;
-    markUserInput();
-    ensureAudio();
-    if (!wasmExports || !wasmExports.app_key || !appHandle) return;
+    if (activeScreen === 'rank' || !wasmExports || !wasmExports.app_key || !appHandle) return;
     syncRankingToWasm(currentAnswerMode, currentRangeMode);
-    wasmExports.app_key(appHandle, 17);
+    setActiveScreen('rank');
+    wasmExports.app_key(appHandle, 15);
   });
   btnView.addEventListener('click', () => {
     interacted = true;
@@ -1753,6 +1730,10 @@
       // オフスレッド 48kHz PCM 音声合成を開始（Worker 失敗時はメインスレッド分割フォールバック）
       startWorkerAudioSynth(wasmBytes);
 
+      // 起動直後は左側モード切替盤＋右下バー表示（モード切替ボタンをグレーアウト）へ同期
+      setActiveScreen('mode');
+      setCornerBarVisible(true);
+
       // URLクエリ ?view=0..4 で初期撮影視点を即時指定可能
       const urlView = params.get('view');
       if (urlView !== null && wasmExports?.app_key && appHandle) {
@@ -1767,7 +1748,8 @@
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps }; },
+        get activeScreen() { return activeScreen; },
         get game() { return readGameInfo(); },
         get audio() {
           return {
@@ -1784,17 +1766,32 @@
         get exports() { return wasmExports; },
         get handle() { return appHandle; },
         tick(dt = 1 / 60, draw = true) { return stepFrame(dt, draw); },
-        key(code) { interacted = true; markUserInput(); ensureAudio(); if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, code); },
+        key(code) {
+          interacted = true; markUserInput(); ensureAudio();
+          if (code === 15) setActiveScreen('rank');
+          else if (code === 18) setActiveScreen('mode');
+          else if (code === 11 || code === 12 || code === 13 || code === 16 || code === 19) setActiveScreen('calc');
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, code);
+        },
         pointer(kind, nx, ny, rad = 0.01) { if (kind === 1) { interacted = true; markUserInput(); ensureAudio(); } if (wasmExports?.app_pointer && appHandle) wasmExports.app_pointer(appHandle, kind, nx, ny, rad); },
         openMode() {
           interacted = true; markUserInput(); ensureAudio();
-          setModeUiOpen(true);
+          setActiveScreen('mode');
+          setCornerBarVisible(true);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 18);
         },
         closeMode() {
           markUserInput();
-          setModeUiOpen(false);
+          setActiveScreen('calc');
+          setCornerBarVisible(true);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 19);
+        },
+        openCalc() {
+          interacted = true; markUserInput(); ensureAudio();
+          const wasRank = rankOpen;
+          setActiveScreen('calc');
+          setCornerBarVisible(true);
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, wasRank ? 16 : 19);
         },
         setAnswerMode(am) {
           interacted = true; markUserInput(); ensureAudio();
@@ -1807,12 +1804,14 @@
         openRanking() {
           interacted = true; markUserInput(); ensureAudio();
           syncRankingToWasm(currentAnswerMode, currentRangeMode);
-          setRankUiOpen(true);
+          setActiveScreen('rank');
+          setCornerBarVisible(true);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 15);
         },
         closeRanking() {
           markUserInput();
-          setRankUiOpen(false);
+          setActiveScreen('calc');
+          setCornerBarVisible(true);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 16);
         },
         reprintRanking() {
