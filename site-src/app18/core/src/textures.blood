@@ -414,6 +414,40 @@ priv fn draw_kanji_pcb(
     }
 }
 
+// ゴシック調・カタカナ白シルク描画（0:リ, 1:セ, 2:ッ, 3:ト）
+priv fn draw_kana_pcb(
+    mut buf: Vec<u8>, w: u32, h: u32,
+    id: u32,
+    ox: f32, oy: f32, gw: f32, gh: f32,
+    rad_x: f32, r: f32, g: f32, b: f32, out_a: u8,
+) {
+    let ys: f32 = 0.75
+    if id == 0 {
+        // リ
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.26, 0.14, 0.26, 0.56, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.74, 0.10, 0.74, 0.52, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.74, 0.52, 0.62, 0.76, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.62, 0.76, 0.34, 0.92, rad_x, ys, r, g, b, out_a)
+    } else if id == 1 {
+        // セ
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.10, 0.42, 0.90, 0.29, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.90, 0.29, 0.70, 0.55, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.36, 0.12, 0.36, 0.78, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.36, 0.78, 0.46, 0.88, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.46, 0.88, 0.86, 0.88, rad_x, ys, r, g, b, out_a)
+    } else if id == 2 {
+        // ッ
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.28, 0.28, 0.48, rad_x * 0.92, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.46, 0.24, 0.52, 0.44, rad_x * 0.92, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.82, 0.28, 0.68, 0.66, rad_x * 0.95, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.68, 0.66, 0.36, 0.92, rad_x * 0.95, ys, r, g, b, out_a)
+    } else if id == 3 {
+        // ト
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.36, 0.08, 0.36, 0.92, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.36, 0.42, 0.84, 0.64, rad_x, ys, r, g, b, out_a)
+    }
+}
+
 // 極小PCBリファレンス文字（0='C', 1='R', 2='U'）
 priv fn draw_ref_letter(
     mut buf: Vec<u8>, w: u32, h: u32,
@@ -694,9 +728,9 @@ pub fn bake_pcb_tex() -> Vec<u8> {
     draw_pcb_route(mut buf, 6.20, -2.42, 6.40, -2.06, 1.25)
     draw_pcb_route(mut buf, 7.60, -2.42, 7.60, -2.06, 1.25)
     draw_pcb_route(mut buf, 8.95, -2.42, 9.15, -2.06, 1.25)
-    // 8. テンキー・ダイヤル外周の静かな外枠沿い接続トラック（白枠内を一切横切らず、参照画像と同じクリーンな無地オリーブを守る！）
-    draw_trace(mut buf, 11.30, 1.40, 11.30, 7.25, 1.8)
-    draw_trace(mut buf, 4.02, 1.40, 4.02, 7.25, 1.4)
+    // 8. テンキー外周の静かな外枠沿い接続トラック（白枠内を一切横切らず、クリーンな無地オリーブを守る）
+    draw_trace(mut buf, 11.34, -2.08, 11.34, 7.25, 1.8)
+    draw_trace(mut buf, 4.00, -2.08, 4.00, 7.25, 1.4)
 
     // -----------------------------------------------------------------------
     // B. 全 DIP IC フットプリント（白シルク枠＋銀ハンダランド 250個以上！）
@@ -732,37 +766,8 @@ pub fn bake_pcb_tex() -> Vec<u8> {
     let sg: f32 = 240.0
     let sb: f32 = 228.0
 
-    // ダイヤル左右＆テンキー領域の端正な角丸白シルク枠（全10キーの1R..0Rシルク＆SMD抵抗が100%枠内収容される精密マージン！）
-    draw_rrect_stroke_aniso(mut buf, PCB_W, PCB_H, pcb_u(4.22), pcb_v(-1.98), pcb_u(7.48), pcb_v(1.16), 14.0, 2.2, 0.75, sr, sg, sb, 255)
-    draw_rrect_stroke_aniso(mut buf, PCB_W, PCB_H, pcb_u(7.72), pcb_v(-1.98), pcb_u(10.98), pcb_v(1.16), 14.0, 2.2, 0.75, sr, sg, sb, 255)
-    draw_rrect_stroke_aniso(mut buf, PCB_W, PCB_H, pcb_u(4.18), pcb_v(1.30), pcb_u(11.02), pcb_v(7.66), 16.0, 2.2, 0.75, sr, sg, sb, 255)
-
-    // ダイヤル左右の 1〜9 放射状数字目盛り（参照画像通りの長めでクッキリした放射ティック＋端正な数字）
-    let dial_cx: [f32; 2] = [5.85, 9.35]
-    let dial_cz: f32 = -0.40
-    for side in 0u64..2 {
-        let dcx: f32 = dial_cx[side]
-        // 中心周りの細い基準円リング＋微細補助目盛り
-        garc(mut buf, PCB_W, PCB_H, pcb_u(dcx - 0.85), pcb_v(dial_cz - 0.85), 145.0, 108.8, 0.5, 0.5, 0.44, 0.44, 0.0, std.f32.TAU, 32, 1.3, 0.75, sr, sg, sb, 255)
-        for d in 1u32..=9 {
-            let ang: f32 = app18.physics.dial_angle_for(d)
-            let sx: f32 = dcx + std.f32.sin(ang) * 1.22
-            let sz: f32 = dial_cz - std.f32.cos(ang) * 1.22
-            let tx0: f32 = dcx + std.f32.sin(ang) * 0.68
-            let tz0: f32 = dial_cz - std.f32.cos(ang) * 0.68
-            let tx1: f32 = dcx + std.f32.sin(ang) * 0.96
-            let tz1: f32 = dial_cz - std.f32.cos(ang) * 0.96
-            draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(tx0), pcb_v(tz0), pcb_u(tx1), pcb_v(tz1), 2.0, 0.75, sr, sg, sb, 255)
-            draw_glyph_aniso(mut buf, PCB_W, PCB_H, d, pcb_u(sx) - 11.0, pcb_v(sz) - 10.5, 22.0, 21.0, 2.3, 0.75, sr, sg, sb, 255, false)
-            // 各目盛りの中間に極小の精密副目盛りドット（ヴィンテージ計測器ダイヤルの品格！）
-            if d < 9 {
-                let ang_m: f32 = (ang + app18.physics.dial_angle_for(d + 1)) * 0.5
-                let mx: f32 = dcx + std.f32.sin(ang_m) * 0.88
-                let mz: f32 = dial_cz - std.f32.cos(ang_m) * 0.88
-                draw_ellipse(mut buf, PCB_W, PCB_H, pcb_u(mx), pcb_v(mz), 1.9, 1.45, sr, sg, sb, 255, false)
-            }
-        }
-    }
+    // 大型テンキー領域の端正な角丸白シルク枠（旧ダイヤル領域まで縦拡張し全10キー＋SMD抵抗を完全収容・右下ビス非接触！）
+    draw_rrect_stroke_aniso(mut buf, PCB_W, PCB_H, pcb_u(4.16), pcb_v(-2.08), pcb_u(10.98), pcb_v(7.56), 18.0, 2.2, 0.75, sr, sg, sb, 255)
 
     // 文字シルク＆白帯が最高にクッキリ浮かび上がるよう、配置エリアの直下だけ基板地肌でクリア抜きする（境界ゼロ・完全平滑！）
     clear_pcb_zone(mut buf, 5.15, -3.88, 10.22, -2.76)   // 九九計算機 クリアゾーン
@@ -800,6 +805,17 @@ pub fn bake_pcb_tex() -> Vec<u8> {
     draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(-7.48), pcb_v(1.16), pcb_u(-6.70), pcb_v(1.16), 4.6, 0.75, sr, sg, sb, 255)
     draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(-4.92), pcb_v(1.16), pcb_u(-3.55), pcb_v(1.16), 4.6, 0.75, sr, sg, sb, 255)
 
+    // タクトスイッチ（リセットボタン）下の「リセット」白シルク刻印＆周囲の識別枠
+    clear_pcb_zone(mut buf, -3.90, 7.06, -1.90, 7.50)
+    draw_rrect_stroke_aniso(mut buf, PCB_W, PCB_H, pcb_u(-3.62), pcb_v(6.02), pcb_u(-2.18), pcb_v(7.06), 6.0, 1.6, 0.75, sr, sg, sb, 255)
+    let rst_y: f32 = pcb_v(7.11)
+    let rst_w: f32 = 30.0
+    let rst_h: f32 = 24.0
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 0, pcb_u(-3.76), rst_y, rst_w, rst_h, 2.05, sr, sg, sb, 255) // リ
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 1, pcb_u(-3.32), rst_y, rst_w, rst_h, 2.05, sr, sg, sb, 255) // セ
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 2, pcb_u(-2.88), rst_y, rst_w, rst_h, 2.05, sr, sg, sb, 255) // ッ
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 3, pcb_u(-2.44), rst_y, rst_w, rst_h, 2.05, sr, sg, sb, 255) // ト
+
     // トグルスイッチ下の「1 2 3」刻印（下辺電源レール貫通をクリア抜きして清潔に浮かび上がらせる！）
     clear_pcb_zone(mut buf, 1.98, 7.06, 3.40, 7.48)
     let tg_y: f32 = pcb_v(7.16)
@@ -807,14 +823,14 @@ pub fn bake_pcb_tex() -> Vec<u8> {
     draw_glyph_aniso(mut buf, PCB_W, PCB_H, 2, pcb_u(2.58), tg_y, 14.0, 14.0, 1.7, 0.75, sr, sg, sb, 255, false)
     draw_glyph_aniso(mut buf, PCB_W, PCB_H, 3, pcb_u(3.04), tg_y, 14.0, 14.0, 1.7, 0.75, sr, sg, sb, 255, false)
 
-    // キーパッド各キー上辺の小シルク番号＋「R」リファレンス＋SMDパッド（全10キーが角丸白枠内に完全収容・非接触で整列！）
+    // キーパッド各キー上辺の小シルク番号＋「R」リファレンス＋SMDパッド（大型10キーが角丸白枠内に完全収容・非接触で整列！）
     for d in 0u32..10 {
         let (kx, kz) = app18.physics.key_pos_xz(d)
-        let sy_k: f32 = pcb_v(kz - 0.85)
-        draw_glyph_aniso(mut buf, PCB_W, PCB_H, d, pcb_u(kx - 0.56), sy_k, 9.5, 9.5, 1.15, 0.75, sr, sg, sb, 255, false)
-        draw_ref_letter(mut buf, PCB_W, PCB_H, 1, pcb_u(kx - 0.43), sy_k, 9.5, 9.5, 1.1, sr, sg, sb)
-        draw_solder_pad(mut buf, kx - 0.14, kz - 0.78, 2.5)
-        draw_solder_pad(mut buf, kx + 0.26, kz - 0.78, 2.5)
+        let sy_k: f32 = pcb_v(kz - 1.22)
+        draw_glyph_aniso(mut buf, PCB_W, PCB_H, d, pcb_u(kx - 0.82), sy_k, 10.0, 10.0, 1.15, 0.75, sr, sg, sb, 255, false)
+        draw_ref_letter(mut buf, PCB_W, PCB_H, 1, pcb_u(kx - 0.68), sy_k, 10.0, 10.0, 1.1, sr, sg, sb)
+        draw_solder_pad(mut buf, kx - 0.14, kz - 1.14, 2.5)
+        draw_solder_pad(mut buf, kx + 0.30, kz - 1.14, 2.5)
     }
 
     // 参照画像の「実機PCBマイクロシルク密度」：左上 C113 / C26、下段 R1..R8、ニキシー下小番号、IC列脇 U1..U4

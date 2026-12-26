@@ -805,14 +805,7 @@ pub fn build_electronics_mesh() -> app18.math.MeshBuilder {
     }
     app18.math.mb_sphere(mut mb, -0.30, 3.02, 3.80, 0.25, 14, 18, app18.math.v3(0.95, 0.78, 0.38), 0.24, 0.95, 5.0)
 
-    // === J. ロータリーダイヤル2基の固定座（白飛び完全ゼロの落ち着いた削り出しスチール平ワッシャ＋六角ナット＋ネジ山ブッシュ！） ===
-    let d_xs: [f32; 2] = [5.85, 9.35]
-    for di in 0u64..2 {
-        let dx: f32 = d_xs[di]
-        app18.math.mb_cyl_y(mut mb, dx, 0.0, -0.40, 0.78, 0.78, 0.06, 28, app18.math.v3(0.45, 0.47, 0.50), 0.29, 0.92, 18.0, true, false)
-        app18.math.mb_cyl_y(mut mb, dx, 0.06, -0.40, 0.66, 0.64, 0.20, 6, app18.math.v3(0.50, 0.52, 0.55), 0.25, 0.94, 5.0, true, false)
-        app18.math.mb_cyl_y(mut mb, dx, 0.26, -0.40, 0.48, 0.46, 0.12, 20, app18.math.v3(0.42, 0.44, 0.47), 0.28, 0.92, 5.0, true, false)
-    }
+    // === J. ロータリーダイヤル2基は大型テンキー領域拡大のため撤去済み ===
 
     // === K. 下段左: DIP IC アレイ 18個＋抵抗列＋コンデンサ（写真通りびっしり） ===
     // 4列 x 3段 (12個) + 右脇2列 (6個)
@@ -876,17 +869,17 @@ pub fn build_electronics_mesh() -> app18.math.MeshBuilder {
     app18.math.mb_cyl_y(mut mb, 2.70, 0.58, 6.60, 0.20, 0.19, 0.14, 18, col_steel(), 0.22, 0.94, 9.0, true, false)
     app18.math.mb_sphere(mut mb, 2.70, 0.66, 6.60, 0.12, 10, 14, col_chrome(), 0.16, 0.97, 5.0)
 
-    // === M. テンキー×10の基板側ハウジング座（引き締まったサテン・ダークスチール薄縁枠＋内側黒座＋上部SMD抵抗整列！） ===
+    // === M. テンキー×10の基板側ハウジング座（大型キートップに合わせた精悍な角丸ダークスチール縁枠＋黒座＋上部SMD抵抗！） ===
     for d in 0u32..10 {
         let (kx, kz) = app18.physics.key_pos_xz(d)
-        // 外側の控えめで精悍な角丸ダークスチールスイッチハウジング縁枠（主張しすぎず漆黒キー本体を引き立てる！）
-        app18.math.mb_rounded_slab_rot_y(mut mb, kx, 0.0, kz, 1.35, 1.23, 0.11, 0.15, 0.0, app18.math.v3(0.30, 0.31, 0.33), 0.36, 0.72, 5.0)
+        // 外側の控えめで精悍な角丸ダークスチールスイッチハウジング縁枠
+        app18.math.mb_rounded_slab_rot_y(mut mb, kx, 0.0, kz, 2.08, 2.06, 0.12, 0.20, 0.0, app18.math.v3(0.30, 0.31, 0.33), 0.36, 0.72, 5.0)
         // 内側の引き締まった角丸黒スイッチ受け枠
-        app18.math.mb_rounded_slab_rot_y(mut mb, kx, 0.08, kz, 1.24, 1.13, 0.10, 0.13, 0.0, app18.math.v3(0.065, 0.065, 0.075), 0.40, 0.08, 0.0)
-        // 各キー奥側上辺の微小SMDチップ抵抗（キー本体と一切被らない位置に整列！）
-        app18.math.mb_box(mut mb, kx + 0.06, 0.055, kz - 0.78, 0.26, 0.09, 0.13, app18.math.v3(0.11, 0.11, 0.13), 0.38, 0.1, 0.0)
-        app18.math.mb_box(mut mb, kx - 0.09, 0.055, kz - 0.78, 0.075, 0.10, 0.14, col_chrome(), 0.18, 0.96, 5.0)
-        app18.math.mb_box(mut mb, kx + 0.21, 0.055, kz - 0.78, 0.075, 0.10, 0.14, col_chrome(), 0.18, 0.96, 5.0)
+        app18.math.mb_rounded_slab_rot_y(mut mb, kx, 0.08, kz, 1.98, 1.96, 0.10, 0.17, 0.0, app18.math.v3(0.065, 0.065, 0.075), 0.40, 0.08, 0.0)
+        // 各キー奥側上辺の微小SMDチップ抵抗（キー本体と非接触で整列）
+        app18.math.mb_box(mut mb, kx + 0.08, 0.055, kz - 1.14, 0.28, 0.09, 0.13, app18.math.v3(0.11, 0.11, 0.13), 0.38, 0.1, 0.0)
+        app18.math.mb_box(mut mb, kx - 0.08, 0.055, kz - 1.14, 0.075, 0.10, 0.14, col_chrome(), 0.18, 0.96, 5.0)
+        app18.math.mb_box(mut mb, kx + 0.24, 0.055, kz - 1.14, 0.075, 0.10, 0.14, col_chrome(), 0.18, 0.96, 5.0)
     }
 
     mb
@@ -1290,14 +1283,14 @@ pub fn build_dial_knob_mesh() -> app18.math.MeshBuilder {
     mb
 }
 
-// 共通メカニカルキートップ（本格角丸16分割＋2段丸肩ベベル＋艶あり硬質チャコールブラックプラ、上面 matId = 4.0）
+// 共通メカニカルキートップ（スマホでも押しやすい大型角丸16分割＋2段丸肩ベベル＋艶あり硬質チャコールブラックプラ、上面 matId = 4.0）
 pub fn build_keycap_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
     app18.math.mb_rounded_keycap(
         mut mb,
-        1.20, 1.10,
-        0.96, 0.88,
-        0.54, 0.18,
+        1.96, 1.94,
+        1.66, 1.64,
+        0.58, 0.22,
         app18.math.v3(0.068, 0.068, 0.075),
     )
     mb

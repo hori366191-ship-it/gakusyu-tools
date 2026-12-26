@@ -104,9 +104,6 @@ priv fn dispatch_game_event(mut s: AppState, ev: app18.game.GameEvent) needs { a
     if (mask & app18.game.SFX_TACT) != 0 {
         app18.host.AudioHost.sfx(app18.synth.SND_TACT, 0.82, -0.10, 1.0)
     }
-    if (mask & app18.game.SFX_DIAL) != 0 {
-        app18.host.AudioHost.sfx(app18.synth.SND_DIAL, 0.56, 0.28, 1.0)
-    }
     if (mask & app18.game.SFX_FINISH) != 0 {
         app18.host.AudioHost.sfx(app18.synth.SND_FINISH, 0.92, 0.0, 1.0)
     }
@@ -145,14 +142,20 @@ pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.h
     } else if code == 11 {
         app18.physics.mech_press_tact(mut s.mech)
         let ev = app18.game.game_tact(mut s.game, mut s.rng)
+        s.mech.view_mode = 0
+        s.mech.zoom_target = 0.0
         dispatch_game_event(mut s, ev)
     } else if code == 12 {
         app18.physics.mech_press_tact(mut s.mech)
         let ev = app18.game.game_reset(mut s.game, mut s.rng)
+        s.mech.view_mode = 0
+        s.mech.zoom_target = 0.0
         dispatch_game_event(mut s, ev)
     } else if code == 13 {
         app18.physics.mech_cycle_toggle(mut s.mech)
         let ev = app18.game.game_set_range(mut s.game, s.mech.toggle_mode, mut s.rng)
+        s.mech.view_mode = 0
+        s.mech.zoom_target = 0.0
         dispatch_game_event(mut s, ev)
     } else if code >= 20 && code <= 24 {
         s.mech.view_mode = code - 20
@@ -204,6 +207,7 @@ pub fn app_game_info(s: AppState, field: u32) -> i32 {
     if field == 9 { return s.game.mistakes.to_i32() }
     if field == 10 { return s.game.hist_cnt.to_i32() }
     if field == 11 { return s.game.input_len.to_i32() }
+    if field == 12 { return (s.mech.zoom_out * 1000.0).to_i32() }
     0
 }
 
@@ -213,10 +217,17 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
         dispatch_game_event(mut s, ev)
     }
 
+    let is_finished: bool = s.game.phase == app18.game.PHASE_FINISHED
     let is_active_game: bool =
         s.game.phase == app18.game.PHASE_PLAYING ||
         s.game.phase == app18.game.PHASE_ERROR ||
         s.game.phase == app18.game.PHASE_PRINTING
+
+    // 計算時（開始前・プレイ中）はズームイン、20問クリア時のみズームアウト
+    s.mech.zoom_target = if is_finished { 1.0 } else { 0.0 }
+    if !is_finished && s.mech.view_mode != 0 {
+        s.mech.view_mode = 0
+    }
 
     app18.physics.mech_step_game(mut s.mech, dt, s.reduced_motion, is_active_game, s.game.streak)
     s.disp = app18.game.game_to_nixie(s.game)
@@ -245,8 +256,9 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
         return 0
     }
 
-    // 静止時描画スキップ（reduced_motion かつ非プレイ中かつ物理・視点補間が収束したフレーム）
-    if s.reduced_motion && !is_active_game && s.mech.active_timer <= 0.0 && s.mech.receipt_scroll <= 0.002 {
+    // 静止時描画スキップ（reduced_motion かつ非プレイ中かつ物理・視点・ズーム補間が収束したフレーム）
+    let zoom_settled: bool = std.f32.abs(s.mech.zoom_out - s.mech.zoom_target) <= 0.002
+    if s.reduced_motion && !is_active_game && zoom_settled && s.mech.active_timer <= 0.0 && s.mech.receipt_scroll <= 0.002 {
         if s.rest_frames >= 2 {
             return 0
         }

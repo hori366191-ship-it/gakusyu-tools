@@ -226,13 +226,13 @@ pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) nee
     }
 }
 
-// カメラ行列計算（参照画像準拠の望遠寄り高俯瞰＋縦画面自動フレーミング＋観察用複数視点）
+// カメラ行列計算（計算時ズームイン：机がほぼ見えなくなる最大倍率 ↔ クリア時ズームアウト：全景鑑賞）
 pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math.Vec3, app18.math.Mat4) {
     let aspect: f32 = r.out_w.to_f32() / std.f32.max(1.0, r.out_h.to_f32())
-    // 縦長スマホ時は基板全幅(24cm)が画面幅の約92%で堂々と収まり、テンキーも押しやすい最適倍率！
+    // ズームアウト時（クリア後全景）の距離係数（従来の俯瞰全景を維持）
     let dist_scale: f32 = if aspect < 1.35 { std.f32.clamp(1.32 / aspect, 1.0, 2.95) } else { 1.0 }
 
-    // 視点0: 参照画像と黄金比一致の望遠寄り高俯瞰（基板の上下左右に使い込まれた木机の余白が優雅に収まる！）
+    // 視点0（ズームアウト全景）: 机や工具も含めて見渡す従来の高俯瞰
     let eye0 = app18.math.v3(0.0 + m.cam_px * 0.35, 35.8 * dist_scale, 12.2 * dist_scale + m.cam_py * 0.28)
     let tgt0 = app18.math.v3(0.0, 0.20, -0.30)
     // 視点1: 立体造形・ニキシー管・増設表示板をじっくり見る斜め俯瞰
@@ -241,14 +241,14 @@ pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math
     // 視点2: ニキシー管＆レシート＆ジャイロ寄りクローズアップ
     let eye2 = app18.math.v3(-4.6 + m.cam_px * 0.8, 12.6 * dist_scale, 7.6 * dist_scale + m.cam_py * 0.5)
     let tgt2 = app18.math.v3(-4.8, 0.90, -2.5)
-    // 視点3: 右側ギア＆クランク＆ぜんまい＆ダイヤル＆増設表示板クローズアップ
+    // 視点3: 右側ギア＆クランク＆ぜんまい＆大型テンキー＆増設表示板クローズアップ
     let eye3 = app18.math.v3(5.2 + m.cam_px * 0.8, 13.8 * dist_scale, 5.4 * dist_scale + m.cam_py * 0.5)
     let tgt3 = app18.math.v3(5.2, 0.70, -3.2)
-    // 視点4: 下段IC・ワットガバナー・テンキークローズアップ
+    // 視点4: 下段IC・ワットガバナー・大型テンキークローズアップ
     let eye4 = app18.math.v3(0.8 + m.cam_px * 0.8, 13.2 * dist_scale, 12.2 * dist_scale + m.cam_py * 0.5)
     let tgt4 = app18.math.v3(0.8, 0.55, 3.8)
 
-    let (eye, tgt) = if m.view_blend <= 1.0 {
+    let (eye_out, tgt_out) = if m.view_blend <= 1.0 {
         let t: f32 = std.f32.clamp(m.view_blend, 0.0, 1.0)
         (app18.math.v3_lerp(eye0, eye1, t), app18.math.v3_lerp(tgt0, tgt1, t))
     } else if m.view_blend <= 2.0 {
@@ -261,6 +261,24 @@ pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math
         let t: f32 = std.f32.clamp(m.view_blend - 3.0, 0.0, 1.0)
         (app18.math.v3_lerp(eye3, eye4, t), app18.math.v3_lerp(tgt3, tgt4, t))
     }
+
+    // 計算時ズームイン視点：基板全幅(24cm)と上部増設ニキシー管までが見切れず、机がほぼ見えない最大倍率
+    // FOV=0.56rad -> tan(0.28) ~= 0.2876
+    let d_w: f32 = 12.20 / (0.2876 * std.f32.max(0.32, aspect))
+    let d_h: f32 = 30.8
+    let d_in: f32 = std.f32.max(d_h, d_w)
+    let tgt_in = app18.math.v3(0.0, 0.22, -0.58)
+    let eye_in = app18.math.v3(
+        0.0 + m.cam_px * 0.16,
+        0.22 + d_in * 0.962,
+        -0.58 + d_in * 0.273 + m.cam_py * 0.12,
+    )
+
+    let zt: f32 = std.f32.clamp(m.zoom_out, 0.0, 1.0)
+    let zs: f32 = zt * zt * (3.0 - 2.0 * zt)
+    let eye = app18.math.v3_lerp(eye_in, eye_out, zs)
+    let tgt = app18.math.v3_lerp(tgt_in, tgt_out, zs)
+
     let view = app18.math.mat4_look_at(eye, tgt, app18.math.v3(0.0, 1.0, 0.0))
     let proj = app18.math.mat4_perspective(0.56, aspect, 0.5, 220.0)
     (eye, app18.math.mat4_mul(proj, view))
@@ -371,13 +389,9 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
     draw_obj(prog, r.m_gyro_out, m_go, 0.0, 0.0, is_shadow)
     draw_obj(prog, r.m_gyro_in, m_gi, 0.0, 0.0, is_shadow)
 
-    // 8. 中段右 ロータリーダイヤル2基（固定ナットの上に載る）
-    let mdl = app18.math.mat4_mul(app18.math.mat4_translate(5.85, 0.36, -0.40), app18.math.mat4_rot_y(-m.dial_l_ang))
-    let mdr = app18.math.mat4_mul(app18.math.mat4_translate(9.35, 0.36, -0.40), app18.math.mat4_rot_y(-m.dial_r_ang))
-    draw_obj(prog, r.m_dial, mdl, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_dial, mdr, 0.0, 0.0, is_shadow)
+    // 8. 中段右 ロータリーダイヤル2基は大型テンキー領域拡大のため撤去済み
 
-    // 9. 下段右 数字キーパッド 0..9（ばね物理押し込み＋上面数字アトラスUV）
+    // 9. 下段右 数字キーパッド 0..9（大型キーばね物理押し込み＋上面数字アトラスUV）
     for d in 0u32..10 {
         let (kx, kz) = app18.physics.key_pos_xz(d)
         let press: f32 = m.key_pos[d.to_u64()]

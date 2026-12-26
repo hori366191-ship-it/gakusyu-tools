@@ -22,31 +22,45 @@
   }
   #gl:focus, #gl:focus-visible { outline: none; }
   .corner-bar {
-    position: fixed; right: 12px; bottom: 12px; z-index: 20;
-    display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end;
-    max-width: calc(100vw - 24px);
+    position: fixed; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 20;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end;
+    max-width: calc(100vw - 28px);
+    opacity: 0; pointer-events: none; transform: translateY(12px);
+    transition: opacity .35s ease, transform .35s ease;
+  }
+  .corner-bar.visible {
+    opacity: 1; pointer-events: auto; transform: translateY(0);
   }
   .pill {
-    appearance: none; border: 1px solid rgba(255, 198, 128, .20);
-    background: rgba(18, 12, 8, .58); color: #edd4b4;
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    padding: 5px 10px; border-radius: 6px; font-size: 11px; font-family: inherit;
-    cursor: pointer; transition: background .15s, border-color .15s;
+    appearance: none; border: 1px solid rgba(255, 198, 128, .28);
+    background: rgba(18, 12, 8, .76); color: #f5dec2;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 11px 18px; min-height: 46px; border-radius: 10px;
+    font-size: 15px; font-weight: 600; font-family: inherit;
+    cursor: pointer; transition: background .15s, border-color .15s, transform .1s;
+    display: inline-flex; align-items: center; justify-content: center;
   }
-  .pill:hover { background: rgba(48, 32, 18, .86); border-color: rgba(255, 160, 72, .65); }
-  .pill[aria-pressed="true"] { border-color: #ff8c32; color: #ffd7a8; }
+  .pill:hover { background: rgba(54, 34, 18, .92); border-color: rgba(255, 168, 76, .78); }
+  .pill:active { transform: scale(.97); }
+  .pill[aria-pressed="true"] { border-color: #ff8c32; color: #ffe0ba; }
+  .pill--primary {
+    border-color: rgba(255, 160, 64, .78);
+    background: rgba(84, 40, 12, .88); color: #fff2dc;
+  }
+  .pill--primary:hover { background: rgba(116, 56, 16, .96); border-color: #ffad52; }
   .best-chip {
-    border: 1px solid rgba(255, 168, 76, .34);
-    background: rgba(24, 14, 7, .64); color: #ffc88a;
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    padding: 5px 9px; border-radius: 6px; font-size: 11px; font-family: inherit;
-    display: none; white-space: nowrap;
+    border: 1px solid rgba(255, 168, 76, .42);
+    background: rgba(24, 14, 7, .78); color: #ffd098;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 11px 15px; min-height: 46px; border-radius: 10px;
+    font-size: 14px; font-weight: 600; font-family: inherit;
+    display: none; align-items: center; white-space: nowrap;
   }
-  .best-chip.visible { display: inline-block; }
-  .best-chip.flash { border-color: #ff9c3b; color: #fff1d6; background: rgba(74, 34, 8, .82); }
+  .best-chip.visible { display: inline-flex; }
+  .best-chip.flash { border-color: #ff9c3b; color: #fff1d6; background: rgba(74, 34, 8, .88); }
   #diag {
-    position: fixed; left: 12px; bottom: 12px; z-index: 20;
-    background: rgba(16, 11, 8, .84); border: 1px solid rgba(255, 198, 128, .25);
+    position: fixed; left: 12px; bottom: 72px; z-index: 20;
+    background: rgba(16, 11, 8, .88); border: 1px solid rgba(255, 198, 128, .25);
     border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.5;
     color: #e8d5bc; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     min-width: 240px; display: none;
@@ -54,6 +68,7 @@
   #diag.open { display: block; }
   #diag-text { white-space: pre; }
   .diag-actions { margin-top: 6px; display: flex; gap: 6px; }
+  .diag-actions .pill { min-height: 32px; padding: 5px 12px; font-size: 12px; border-radius: 6px; }
   #err-box {
     position: fixed; inset: 16px; z-index: 100; display: none;
     background: rgba(30, 8, 8, .94); border: 1px solid #f87171; border-radius: 10px;
@@ -84,9 +99,9 @@
     <button id="btn-test-tone" class="pill" type="button">テスト音</button>
   </div>
 </div>
-<div class="corner-bar">
+<div id="corner-bar" class="corner-bar" aria-hidden="true">
   <span id="best-chip" class="best-chip" aria-live="polite"></span>
-  <button id="btn-reset" class="pill" type="button">リセット</button>
+  <button id="btn-reset" class="pill pill--primary" type="button">リセット</button>
   <button id="btn-view" class="pill" type="button" aria-pressed="false">視点切替</button>
   <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
   <button id="btn-diag" class="pill" type="button" aria-pressed="false">HUD</button>
@@ -124,12 +139,34 @@
   const glNotice = document.getElementById('gl-notice');
   const glNoticeText = document.getElementById('gl-notice-text');
   const btnNoticeReload = document.getElementById('btn-notice-reload');
+  const cornerBar = document.getElementById('corner-bar');
   const bestChip = document.getElementById('best-chip');
   const btnReset = document.getElementById('btn-reset');
   const btnView = document.getElementById('btn-view');
   const btnMute = document.getElementById('btn-mute');
   const btnDiag = document.getElementById('btn-diag');
   const btnTestTone = document.getElementById('btn-test-tone');
+
+  let cornerVisible = false;
+  function setCornerBarVisible(show) {
+    const next = !!show;
+    if (next === cornerVisible) return;
+    cornerVisible = next;
+    cornerBar.classList.toggle('visible', next);
+    cornerBar.setAttribute('aria-hidden', next ? 'false' : 'true');
+    if (!next) {
+      if (diagOpen) {
+        diagOpen = false;
+        btnDiag.setAttribute('aria-pressed', 'false');
+        diagEl.classList.remove('open');
+      }
+      if (viewMode !== 0) {
+        viewMode = 0;
+        btnView.setAttribute('aria-pressed', 'false');
+        btnView.textContent = '視点切替';
+      }
+    }
+  }
 
   const reloadPage = () => location.reload();
   btnErrReload.addEventListener('click', reloadPage);
@@ -1053,8 +1090,12 @@
       hostStatus.v0 = v0 | 0;
       hostStatus.v1 = v1 | 0;
       hostStatus.v2 = v2 | 0;
-      if (c === 2) {
+      if (c === 1) {
+        // 通常状態更新: v0=phase
+        setCornerBarVisible((v0 | 0) === 4);
+      } else if (c === 2) {
         // レンジ切替: v0=range_mode, v1=best_ds
+        setCornerBarVisible(false);
         updateBestChip(v0 | 0, v1 | 0, false);
       } else if (c === 3) {
         // 20問完走: v0=finish_ds, v1=range_mode, v2=is_new_best
@@ -1064,6 +1105,7 @@
         if (isNew && finDs > 0) saveBestDs(rm, finDs);
         const best = Math.min(finDs, loadBestDs(rm) || finDs);
         updateBestChip(rm, best, isNew);
+        setCornerBarVisible(true);
       }
     },
   };
@@ -1159,6 +1201,7 @@
     else if (e.key === 'r' || e.key === 'R') code = 12;
     else if (e.key === 't' || e.key === 'T') code = 13;
     else if (e.key === 'v' || e.key === 'V') {
+      if (!cornerVisible) return;
       viewMode = (viewMode + 1) % 5;
       const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
       btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
@@ -1211,13 +1254,13 @@
 
   function readGameInfo() {
     if (!wasmExports || typeof wasmExports.app_game_info !== 'function' || !appHandle) {
-      return { phase: 0, a: 0, b: 0, qIdx: 0, rangeMode: 0, elapsedDs: 0, finishDs: 0, bestDs: 0, streak: 0, mistakes: 0, histCnt: 0, inputLen: 0 };
+      return { phase: 0, a: 0, b: 0, qIdx: 0, rangeMode: 0, elapsedDs: 0, finishDs: 0, bestDs: 0, streak: 0, mistakes: 0, histCnt: 0, inputLen: 0, zoomOut: 0 };
     }
     const g = (f) => wasmExports.app_game_info(appHandle, f) | 0;
     return {
       phase: g(0), a: g(1), b: g(2), qIdx: g(3), rangeMode: g(4),
       elapsedDs: g(5), finishDs: g(6), bestDs: g(7), streak: g(8),
-      mistakes: g(9), histCnt: g(10), inputLen: g(11),
+      mistakes: g(9), histCnt: g(10), inputLen: g(11), zoomOut: g(12) / 1000,
     };
   }
 
@@ -1426,7 +1469,7 @@
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible }; },
         get game() { return readGameInfo(); },
         get audio() {
           return {

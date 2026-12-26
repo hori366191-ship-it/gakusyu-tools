@@ -42,9 +42,12 @@ pub struct MechState {
     pub dial_r_ang: f32
     pub dial_l_val: u32
     pub dial_r_val: u32
-    // 視点モード（0=標準俯瞰, 1=斜め立体観察, 2=ニキシー管・ギア寄り）
+    // 視点モード（0=標準俯瞰, 1=斜め立体観察, 2..4=寄り観察）
     pub view_mode: u32
     pub view_blend: f32
+    // ズーム状態（0.0=計算時ズームイン, 1.0=クリア時ズームアウト）
+    pub zoom_out: f32
+    pub zoom_target: f32
     // ポインター視差（-1..1）
     pub ptr_x: f32
     pub ptr_y: f32
@@ -88,6 +91,8 @@ pub fn mech_new() -> MechState {
         dial_r_val: 8,
         view_mode: 0,
         view_blend: 0.0,
+        zoom_out: 0.0,
+        zoom_target: 0.0,
         ptr_x: 0.0,
         ptr_y: 0.0,
         cam_px: 0.0,
@@ -105,16 +110,16 @@ pub fn dial_angle_for(digit: u32) -> f32 {
     -2.25 + idx * (4.50 / 8.0)
 }
 
-// 数字キー 0..9 のワールド XZ 中心座標（参照画像の下段右テンキー）
+// 数字キー 0..9 のワールド XZ 中心座標（旧ダイヤル領域まで縦拡大した大型テンキー）
 pub fn key_pos_xz(digit: u32) -> (f32, f32) {
     if digit == 0 {
-        return (7.60, 7.05)
+        return (7.59, 6.26)
     }
     let idx: u32 = digit - 1
     let col: u32 = idx % 3
     let row: u32 = idx / 3
-    let x: f32 = 5.15 + col.to_f32() * 2.45
-    let z: f32 = 2.25 + row.to_f32() * 1.60
+    let x: f32 = 5.28 + col.to_f32() * 2.31
+    let z: f32 = -0.73 + row.to_f32() * 2.33
     (x, z)
 }
 
@@ -267,11 +272,16 @@ pub fn mech_step_game(mut m: MechState, raw_dt: f32, reduced_motion: bool, is_pl
     m.dial_l_ang = m.dial_l_ang + (dl_goal - m.dial_l_ang) * std.f32.min(1.0, dt * 12.0)
     m.dial_r_ang = m.dial_r_ang + (dr_goal - m.dial_r_ang) * std.f32.min(1.0, dt * 12.0)
 
-    // 10. カメラ視差＆視点補間
+    // 10. カメラ視差＆視点補間＆ズームイン/アウト補間
     m.cam_px = m.cam_px + (m.ptr_x - m.cam_px) * std.f32.min(1.0, dt * 6.0)
     m.cam_py = m.cam_py + (m.ptr_y - m.cam_py) * std.f32.min(1.0, dt * 6.0)
     let vb_goal: f32 = m.view_mode.to_f32()
     m.view_blend = m.view_blend + (vb_goal - m.view_blend) * std.f32.min(1.0, dt * 5.0)
+    let z_rate: f32 = if reduced_motion { 16.0 } else { 4.2 }
+    m.zoom_out = m.zoom_out + (m.zoom_target - m.zoom_out) * std.f32.min(1.0, dt * z_rate)
+    if std.f32.abs(m.zoom_target - m.zoom_out) < 0.001 {
+        m.zoom_out = m.zoom_target
+    }
 
     m.led_pulse = std.f32.max(0.0, m.led_pulse - dt * 2.5)
     m.active_timer = std.f32.max(0.0, m.active_timer - dt)
@@ -298,23 +308,35 @@ pub fn ray_hit_plane_y(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32, plane_y:
     (true, hx, hz)
 }
 
-// ヒット種別: 0..9=数字キー, 10=タクトスイッチ, 11=トグルスイッチ, -1=なし
+// ヒット種別: 0..9=数字キー, 10=タクトスイッチ(リセット), 11=トグルスイッチ, -1=なし
 pub fn pick_control(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32, radius_pad: f32) -> i32 {
-    let (ok, hx, hz) = ray_hit_plane_y(inv_vp, ndc_x, ndc_y, 0.52)
+    let (ok, hx, hz) = ray_hit_plane_y(inv_vp, ndc_x, ndc_y, 0.56)
     if !ok { return -1 }
-    let pad: f32 = std.f32.clamp(radius_pad, 0.0, 0.5) * 6.0
+    let pad: f32 = std.f32.clamp(radius_pad, 0.0, 0.5) * 4.5
+    // 大型テンキーは隣接キー境界での誤爆を防ぐため、ヒット領域内で中心距離が最小のキーを優先選択
+    let best_key: i32 = -1
+    let best_d2: f32 = 1e9
     for d in 0u32..10 {
         let (kx, kz) = key_pos_xz(d)
-        if std.f32.abs(hx - kx) <= (0.85 + pad) && std.f32.abs(hz - kz) <= (0.68 + pad) {
-            return d.to_i32()
+        let dx: f32 = hx - kx
+        let dz: f32 = hz - kz
+        if std.f32.abs(dx) <= (1.08 + pad) && std.f32.abs(dz) <= (1.06 + pad) {
+            let d2: f32 = dx * dx + dz * dz
+            if d2 < best_d2 {
+                best_d2 = d2
+                best_key = d.to_i32()
+            }
         }
     }
+    if best_key >= 0 {
+        return best_key
+    }
     // タクトスイッチ (-2.9, 6.6)
-    if std.f32.abs(hx - (-2.9)) <= (0.75 + pad) && std.f32.abs(hz - 6.6) <= (0.75 + pad) {
+    if std.f32.abs(hx - (-2.9)) <= (0.92 + pad) && std.f32.abs(hz - 6.6) <= (0.92 + pad) {
         return 10
     }
     // トグルスイッチ (+2.7, 6.6)
-    if std.f32.abs(hx - 2.7) <= (0.85 + pad) && std.f32.abs(hz - 6.6) <= (0.85 + pad) {
+    if std.f32.abs(hx - 2.7) <= (0.88 + pad) && std.f32.abs(hz - 6.6) <= (0.88 + pad) {
         return 11
     }
     -1
@@ -351,14 +373,14 @@ test "pick_control accurately hits all 10 keys from default camera" {
     let inv_vp = app18.math.mat4_inv(vp)
     for d in 0u32..10 {
         let (kx, kz) = key_pos_xz(d)
-        let clip = app18.math.mat4_transform_pt(vp, app18.math.v3(kx, 0.52, kz))
+        let clip = app18.math.mat4_transform_pt(vp, app18.math.v3(kx, 0.56, kz))
         let hit = pick_control(inv_vp, clip.x, clip.y, 0.01)
         assert hit == d.to_i32()
     }
     // タクトスイッチ(10)とトグルスイッチ(11)も正確に命中することを確認
-    let clip_tact = app18.math.mat4_transform_pt(vp, app18.math.v3(-2.9, 0.52, 6.6))
+    let clip_tact = app18.math.mat4_transform_pt(vp, app18.math.v3(-2.9, 0.56, 6.6))
     assert pick_control(inv_vp, clip_tact.x, clip_tact.y, 0.01) == 10
-    let clip_tog = app18.math.mat4_transform_pt(vp, app18.math.v3(2.7, 0.52, 6.6))
+    let clip_tog = app18.math.mat4_transform_pt(vp, app18.math.v3(2.7, 0.56, 6.6))
     assert pick_control(inv_vp, clip_tog.x, clip_tog.y, 0.01) == 11
 }
 
