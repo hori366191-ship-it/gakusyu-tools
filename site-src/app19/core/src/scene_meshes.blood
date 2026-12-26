@@ -26,10 +26,10 @@ priv fn col_leather_red() -> app19.math.Vec3 { app19.math.v3(0.33, 0.15, 0.11) }
 priv fn col_book_cloth_green() -> app19.math.Vec3 { app19.math.v3(0.24, 0.28, 0.25) }
 priv fn col_book_pages() -> app19.math.Vec3 { app19.math.v3(0.89, 0.83, 0.70) }
 
-// 右側印刷機のワールド配置基準（参照画像の時計回り約 -27度＆右やや奥の黄金構図へ厳密同期！）
-pub const PRINTER_X: f32 = 9.45
-pub const PRINTER_Z: f32 = -0.55
-pub const PRINTER_YAW: f32 = -0.49
+// 右側印刷機のワールド配置基準（ほぼ垂直縦置き・キャリッジ右端と干渉ゼロ＆ロール紙が真下へ伸びる黄金配置！）
+pub const PRINTER_X: f32 = 10.25
+pub const PRINTER_Z: f32 = -0.35
+pub const PRINTER_YAW: f32 = 0.0
 
 pub fn printer_base_mat() -> app19.math.Mat4 {
     app19.math.mat4_mul(
@@ -395,44 +395,47 @@ pub fn build_carriage_mesh() -> app19.math.MeshBuilder {
         app19.math.mb_box(mut mb, rx, 3.24, -3.86, 0.12, 0.14, 0.10, gun, 0.28, 0.84, 5.0)
     }
 
-    // 燻しサテンシルバー製ペーパーベイル（REF crop1 どおり手前上向きで朝の窓光を受け、80目盛り定規が明るくクッキリ輝く！）
+    // 燻しサテンシルバー製ペーパーベイル（プラテン上端奥側 z=-3.68 へ上移動し、バー下側に2行分の広い実機印字視認窓を確保！）
     let pb_mb = app19.math.mb_new()
-    app19.math.mb_box(mut pb_mb, 0.0, 0.0, 0.0, 8.72, 0.14, 0.22, app19.math.v3(0.84, 0.84, 0.82), 0.22, 0.90, 22.0)
+    app19.math.mb_box(mut pb_mb, 0.0, 0.0, 0.0, 8.72, 0.10, 0.14, app19.math.v3(0.84, 0.84, 0.82), 0.22, 0.90, 22.0)
     let m_pb = app19.math.mat4_mul(
-        app19.math.mat4_translate(0.0, 4.22, -2.72),
-        app19.math.mat4_rot_x(0.36),
+        app19.math.mat4_translate(0.0, 4.50, -3.68),
+        app19.math.mat4_rot_x(0.20),
     )
     app19.math.mb_append_mat4(mut mb, pb_mb, m_pb)
-    // 細めの第2ガイドロッド
-    app19.math.mb_cyl_x(mut mb, -4.35, 3.92, -2.44, 0.036, 8.70, 10, gun, 0.26, 0.86, 5.0)
-    app19.math.mb_cyl_x(mut mb, -2.18, 4.22, -2.72, 0.175, 0.56, 16, rub, 0.72, 0.02, 0.0)
-    app19.math.mb_cyl_x(mut mb,  1.62, 4.22, -2.72, 0.175, 0.56, 16, rub, 0.72, 0.02, 0.0)
+    // 細めの第2ガイドロッド（打点視界を遮らないようプラテン下縁へ整理）
+    app19.math.mb_cyl_x(mut mb, -4.35, 3.46, -2.36, 0.032, 8.70, 10, gun, 0.26, 0.86, 5.0)
+    // 実機どおり紙の左右余白端を押さえるゴムローラー配置（文字印字領域と一切干渉しない！）
+    app19.math.mb_cyl_x(mut mb, -2.96, 4.50, -3.68, 0.135, 0.44, 16, rub, 0.72, 0.02, 0.0)
+    app19.math.mb_cyl_x(mut mb,  2.52, 4.50, -3.68, 0.135, 0.44, 16, rub, 0.72, 0.02, 0.0)
     // ゴムローラー両脇のサテンスチールカラーリング
-    app19.math.mb_cyl_x(mut mb, -2.22, 4.22, -2.72, 0.184, 0.04, 14, stl, 0.24, 0.88, 5.0)
-    app19.math.mb_cyl_x(mut mb, -1.62, 4.22, -2.72, 0.184, 0.04, 14, stl, 0.24, 0.88, 5.0)
-    app19.math.mb_cyl_x(mut mb,  1.58, 4.22, -2.72, 0.184, 0.04, 14, stl, 0.24, 0.88, 5.0)
-    app19.math.mb_cyl_x(mut mb,  2.18, 4.22, -2.72, 0.184, 0.04, 14, stl, 0.24, 0.88, 5.0)
-    app19.math.mb_rod(mut mb, app19.math.v3(-4.35, 3.72, -3.10), app19.math.v3(-4.35, 4.22, -2.72), 0.068, 0.068, 8, chr, 0.18, 0.94, 5.0)
-    app19.math.mb_rod(mut mb, app19.math.v3( 4.35, 3.72, -3.10), app19.math.v3( 4.35, 4.22, -2.72), 0.068, 0.068, 8, chr, 0.18, 0.94, 5.0)
-    // プラテン中央手前の特徴的な黒鋳鉄三角V字ガイド（REF crop1 下端中央の象徴的三角クリップを肉厚立体化！）
-    app19.math.mb_rod(mut mb, app19.math.v3(-0.36, 3.54, -2.34), app19.math.v3(0.0, 4.02, -2.44), 0.048, 0.048, 10, blk, 0.24, 0.18, 7.0)
-    app19.math.mb_rod(mut mb, app19.math.v3( 0.36, 3.54, -2.34), app19.math.v3(0.0, 4.02, -2.44), 0.048, 0.048, 10, blk, 0.24, 0.18, 7.0)
-    app19.math.mb_sphere(mut mb, 0.0, 4.02, -2.44, 0.052, 8, 8, blk, 0.24, 0.18, 7.0)
+    app19.math.mb_cyl_x(mut mb, -3.00, 4.50, -3.68, 0.144, 0.04, 14, stl, 0.24, 0.88, 5.0)
+    app19.math.mb_cyl_x(mut mb, -2.52, 4.50, -3.68, 0.144, 0.04, 14, stl, 0.24, 0.88, 5.0)
+    app19.math.mb_cyl_x(mut mb,  2.48, 4.50, -3.68, 0.144, 0.04, 14, stl, 0.24, 0.88, 5.0)
+    app19.math.mb_cyl_x(mut mb,  2.96, 4.50, -3.68, 0.144, 0.04, 14, stl, 0.24, 0.88, 5.0)
+    app19.math.mb_rod(mut mb, app19.math.v3(-4.35, 3.72, -3.10), app19.math.v3(-4.35, 4.50, -3.68), 0.062, 0.062, 8, chr, 0.18, 0.94, 5.0)
+    app19.math.mb_rod(mut mb, app19.math.v3( 4.35, 3.72, -3.10), app19.math.v3( 4.35, 4.50, -3.68), 0.062, 0.062, 8, chr, 0.18, 0.94, 5.0)
+    // プラテン中央手前の特徴的な黒鋳鉄三角V字ガイド（打点文字の下側に収め視界を100%確保）
+    app19.math.mb_rod(mut mb, app19.math.v3(-0.34, 3.42, -2.34), app19.math.v3(0.0, 3.78, -2.42), 0.044, 0.044, 10, blk, 0.24, 0.18, 7.0)
+    app19.math.mb_rod(mut mb, app19.math.v3( 0.34, 3.42, -2.34), app19.math.v3(0.0, 3.78, -2.42), 0.044, 0.044, 10, blk, 0.24, 0.18, 7.0)
+    app19.math.mb_sphere(mut mb, 0.0, 3.78, -2.42, 0.046, 8, 8, blk, 0.24, 0.18, 7.0)
 
-    // 用紙の上からしっかり押さえる斜め38°上向きクローム目盛りスケールバー（俯瞰から朝の窓光を直接受け、80精密目盛りがクッキリ銀色に輝く！）
+    // 用紙の上からしっかり押さえる斜め38°上向きクローム目盛りスケールバー（中央打点の直上を開放し、実機カードホルダー越しに打ちたての文字がクッキリ見える！）
     let sb_mb = app19.math.mb_new()
-    app19.math.mb_box(mut sb_mb, 0.0, 0.0, 0.0, 8.50, 0.28, 0.055, chr, 0.14, 0.96, 22.0)
+    app19.math.mb_box(mut sb_mb, -2.35, 0.0, 0.0, 3.80, 0.22, 0.052, chr, 0.14, 0.96, 22.0)
+    app19.math.mb_box(mut sb_mb,  2.35, 0.0, 0.0, 3.80, 0.22, 0.052, chr, 0.14, 0.96, 22.0)
+    app19.math.mb_box(mut sb_mb,  0.0, -0.075, 0.0, 0.92, 0.07, 0.048, chr, 0.14, 0.96, 22.0)
     // スケールバー両端のクローム締結ブラケット＆極小マイナスネジ
     app19.math.mb_cyl_y(mut sb_mb, -4.12, 0.02, 0.03, 0.055, 0.055, 0.03, 10, chr, 0.14, 0.96, 5.0, true, false)
     app19.math.mb_cyl_y(mut sb_mb,  4.12, 0.02, 0.03, 0.055, 0.055, 0.03, 10, chr, 0.14, 0.96, 5.0, true, false)
     let m_sb = app19.math.mat4_mul(
-        app19.math.mat4_translate(0.0, 3.52, -2.35),
+        app19.math.mat4_translate(0.0, 3.44, -2.33),
         app19.math.mat4_rot_x(-0.66),
     )
     app19.math.mb_append_mat4(mut mb, sb_mb, m_sb)
-    // 中央打点両脇のクローム紙押さえカードホルダー翼（実機 Underwood の特徴的な銀色ウィング！）
-    app19.math.mb_box(mut mb, -0.58, 3.70, -2.38, 0.44, 0.26, 0.025, chr, 0.12, 0.96, 5.0)
-    app19.math.mb_box(mut mb,  0.58, 3.70, -2.38, 0.44, 0.26, 0.025, chr, 0.12, 0.96, 5.0)
+    // 中央打点両脇のクローム紙押さえカードホルダー翼（中央を開けて打点印字を100%視認可能に！）
+    app19.math.mb_box(mut mb, -0.64, 3.68, -2.37, 0.36, 0.24, 0.025, chr, 0.12, 0.96, 5.0)
+    app19.math.mb_box(mut mb,  0.64, 3.68, -2.37, 0.36, 0.24, 0.025, chr, 0.12, 0.96, 5.0)
     // 左右キャリッジエンド手前の精密クローム小ブラケット＆黒ベークライト小つまみ
     app19.math.mb_box(mut mb, -4.55, 3.45, -2.28, 0.24, 0.18, 0.26, chr, 0.14, 0.95, 5.0)
     app19.math.mb_box(mut mb,  4.55, 3.45, -2.28, 0.24, 0.18, 0.26, chr, 0.14, 0.95, 5.0)

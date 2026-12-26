@@ -1,0 +1,238 @@
+{
+  "ok": true,
+  "errorCount": 0,
+  "errors": [],
+  "summary": {
+    "totalWords": 7820,
+    "preservedCur720": 720,
+    "newWords": 7100,
+    "posCounts": {
+      "noun": 4113,
+      "verb": 1393,
+      "adj": 1510,
+      "adv": 559,
+      "other": 245
+    },
+    "subposCounts": {
+      "noun": 4113,
+      "verb": 1381,
+      "adj": 1510,
+      "adv": 575,
+      "prep": 76,
+      "conj": 22,
+      "pron": 82,
+      "aux": 12,
+      "num": 30,
+      "other": 19
+    },
+    "multiwordTotal": 137,
+    "multiword2": 134,
+    "multiword3Plus": 3,
+    "hyphenWords": 56,
+    "exactJaCollisions": 0,
+    "maxEnLength": 18,
+    "maxNewJaLength": 18,
+    "maxJaLength": 22,
+    "legacyJaOver21": [
+      {
+        "id": "e2:regardless:other",
+        "en": "regardless",
+        "len": 22,
+        "ja": "〜にかかわらず（regardless of）"
+      }
+    ]
+  },
+  "grades": [
+    {
+      "grade": "5",
+      "prefix": "e5",
+      "file": "eiken5.json",
+      "total": 548,
+      "parts": 28,
+      "lastPartSize": 8,
+      "posCounts": {
+        "noun": 375,
+        "verb": 64,
+        "adj": 45,
+        "adv": 34,
+        "other": 30
+      },
+      "subposCounts": {
+        "noun": 375,
+        "verb": 60,
+        "adj": 45,
+        "adv": 36,
+        "prep": 13,
+        "conj": 4,
+        "pron": 6,
+        "aux": 4,
+        "num": 0,
+        "other": 5
+      },
+      "multiwordCount": 7
+    },
+    {
+      "grade": "4",
+      "prefix": "e4",
+      "file": "eiken4.json",
+      "total": 560,
+      "parts": 28,
+      "lastPartSize": 20,
+      "posCounts": {
+        "noun": 234,
+        "verb": 79,
+        "adj": 104,
+        "adv": 40,
+        "other": 103
+      },
+      "subposCounts": {
+        "noun": 234,
+        "verb": 75,
+        "adj": 104,
+        "adv": 40,
+        "prep": 18,
+        "conj": 5,
+        "pron": 44,
+        "aux": 4,
+        "num": 27,
+        "other": 9
+      },
+      "multiwordCount": 8
+    },
+    {
+      "grade": "3",
+      "prefix": "e3",
+      "file": "eiken3.json",
+      "total": 760,
+      "parts": 38,
+      "lastPartSize": 20,
+      "posCounts": {
+        "noun": 480,
+        "verb": 93,
+        "adj": 74,
+        "adv": 65,
+        "other": 48
+      },
+      "subposCounts": {
+        "noun": 480,
+        "verb": 93,
+        "adj": 74,
+        "adv": 65,
+        "prep": 16,
+        "conj": 3,
+        "pron": 25,
+        "aux": 0,
+        "num": 3,
+        "other": 1
+      },
+      "multiwordCount": 33
+    },
+    {
+      "grade": "pre2",
+      "prefix": "ep2",
+      "file": "eiken_pre2.json",
+      "total": 1150,
+      "parts": 58,
+      "lastPartSize": 10,
+      "posCounts": {
+        "noun": 765,
+        "verb": 133,
+        "adj": 181,
+        "adv": 63,
+        "other": 8
+      },
+      "subposCounts": {
+        "noun": 765,
+        "verb": 131,
+        "adj": 181,
+        "adv": 66,
+        "prep": 4,
+        "conj": 1,
+        "pron": 0,
+        "aux": 2,
+        "num": 0,
+        "other": 0
+      },
+      "multiwordCount": 31
+    },
+    {
+      "grade": "2",
+      "prefix": "e2",
+      "file": "eiken2.json",
+      "total": 1978,
+      "parts": 99,
+      "lastPartSize": 18,
+      "posCounts": {
+        "noun": 825,
+        "verb": 458,
+        "adj": 509,
+        "adv": 153,
+        "other": 33
+      },
+      "subposCounts": {
+        "noun": 825,
+        "verb": 456,
+        "adj": 509,
+        "adv": 159,
+        "prep": 13,
+        "conj": 5,
+        "pron": 6,
+        "aux": 2,
+        "num": 0,
+        "other": 3
+      },
+      "multiwordCount": 25
+    },
+    {
+      "grade": "pre1",
+      "prefix": "ep1",
+      "file": "eiken_pre1.json",
+      "total": 2824,
+      "parts": 142,
+      "lastPartSize": 4,
+      "posCounts": {
+        "noun": 1434,
+        "verb": 566,
+        "adj": 597,
+        "adv": 204,
+        "other": 23
+      },
+      "subposCounts": {
+        "noun": 1434,
+        "verb": 566,
+        "adj": 597,
+        "adv": 209,
+        "prep": 12,
+        "conj": 4,
+        "pron": 1,
+        "aux": 0,
+        "num": 0,
+        "other": 1
+      },
+      "multiwordCount": 33
+    }
+  ],
+  "cleanse": {
+    "cefrj_csv_rows": 7799,
+    "excluded": {
+      "dot_abbrev": 5,
+      "be_do_have_inflection": 12,
+      "apostrophe": 5,
+      "over_22_chars": 1,
+      "infinitive_to": 1,
+      "duplicate_after_pos_map": 54,
+      "existing_720_overlap": 621
+    },
+    "cur720_count": 720,
+    "cur720_accepts_augmented": 0,
+    "new_cefrj_count": 7100,
+    "total_words": 7820
+  },
+  "disambiguation": {
+    "initial_exact_groups": 0,
+    "initial_all_groups": 0,
+    "applied_from_cache": 73,
+    "updated_in_run": 0,
+    "remaining_exact_groups": 0
+  }
+}

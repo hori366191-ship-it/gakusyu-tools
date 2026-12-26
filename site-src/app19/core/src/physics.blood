@@ -1,6 +1,6 @@
 namespace app19.physics
 
-// キー総数: 48個
+// キー・インタラクティブ操作子総数: 51個
 // 0..11 : 上段 1,2,3,4,5,6,7,8,9,0,-,BS
 // 12..21: 2段目 Q,W,E,R,T,Y,U,I,O,P
 // 22..32: 3段目 LOCK,A,S,D,F,G,H,J,K,L,;
@@ -8,13 +8,23 @@ namespace app19.physics
 // 45    : 新規造形 ENTER キー（2〜3段目右端のヴィンテージ二重リム丸キー）
 // 46    : スペースバー（最下段中央）
 // 47    : 左上キャリッジリターンレバー
-// 48    : 右側印刷機クランクハンドル（直接クリックで日本語テープ送り＆クランク回転！）
-pub const KEY_COUNT: u32 = 49
+// 48    : 右側印刷機クランクハンドル
+// 49    : 右上古書スタック（クリックでコース選択シート開閉）
+// 50    : 左下原稿用紙束（クリックで学習カルテ・苦手単語帳開閉）
+pub const KEY_COUNT: u32 = 51
 pub const KEY_BS: u32 = 11
 pub const KEY_ENTER: u32 = 45
 pub const KEY_SPACE: u32 = 46
 pub const KEY_LEVER: u32 = 47
 pub const KEY_CRANK: u32 = 48
+pub const KEY_BOOK: u32 = 49
+pub const KEY_DOC: u32 = 50
+
+// 本物のタイプライター準拠のキャリッジ定数（左マージン u=0.16 が中央打点 X=0.0 に一致！）
+pub const CARRIAGE_START_X: f32 = 2.16
+pub const CARRIAGE_MIN_X: f32 = -2.50
+pub const CHAR_STEP_X: f32 = 0.212
+pub const MARGIN_BELL_X: f32 = -1.85
 
 // 扇状タイプバスケット内の金属タイプバー本数（Underwood No.5 準拠の42本）
 pub const TYPEBAR_COUNT: u32 = 42
@@ -31,10 +41,10 @@ pub const HIT_Z: f32 = -2.46
 @derive(Copy)
 pub struct MechState {
     pub clock: f32
-    pub key_pos: [f32; 49]
-    pub key_vel: [f32; 49]
-    pub key_held: [u8; 49]
-    pub key_hover_dip: [f32; 49]
+    pub key_pos: [f32; 51]
+    pub key_vel: [f32; 51]
+    pub key_held: [u8; 51]
+    pub key_hover_dip: [f32; 51]
     pub hover_key: i32
     // 各タイプバーの跳ね上がり位置 [0..1]（0=バスケット待機, 1=プラテン紙面へ「カツン！」命中）
     pub bar_pos: [f32; 42]
@@ -44,7 +54,7 @@ pub struct MechState {
     pub ribbon_lift: f32
     // 打撃時の用紙・プラテンの微震動 [0..1]
     pub paper_jolt: f32
-    // キャリッジ水平位置（+1.6 右端 〜 -1.6 左端）＆本物の SHIFT / SHIFT LOCK キャリッジ上下リフト機構＆行末マージンベル！
+    // キャリッジ水平位置（右端 +2.16 スタート→左へ1文字ずつ進行→改行で右端復帰）＆SHIFT上下リフト＆行末ベル
     pub carriage_x: f32
     pub carriage_target: f32
     pub shift_lift: f32
@@ -54,12 +64,18 @@ pub struct MechState {
     pub lever_pull: f32
     pub paper_scroll: f32
     pub paper_target: f32
+    pub paper_grow: f32
+    pub paper_grow_target: f32
     pub spool_ang: f32
-    // 右側印刷機のクランク・ロール紙・テープ送り
+    // 右側印刷機のクランク・ロール紙・下方向テープ伸長＆送り
     pub crank_ang: f32
     pub crank_vel: f32
     pub tape_feed: f32
     pub tape_scroll: f32
+    pub tape_grow: f32
+    pub tape_grow_target: f32
+    // 打鍵音バリエーション切替カウンタ
+    pub strike_seq: u32
     // 5視点カメラ（任意視点間の最短スムーズ直接補間）＆視差
     pub prev_view: u32
     pub view_mode: u32
@@ -74,18 +90,18 @@ pub struct MechState {
 pub fn mech_new() -> MechState {
     MechState {
         clock: 0.0,
-        key_pos: [0.0; 49],
-        key_vel: [0.0; 49],
-        key_held: [0; 49],
-        key_hover_dip: [0.0; 49],
+        key_pos: [0.0; 51],
+        key_vel: [0.0; 51],
+        key_held: [0; 51],
+        key_hover_dip: [0.0; 51],
         hover_key: -1,
         bar_pos: [0.0; 42],
         bar_vel: [0.0; 42],
         bar_hold: [0.0; 42],
         ribbon_lift: 0.0,
         paper_jolt: 0.0,
-        carriage_x: 0.0,
-        carriage_target: 0.0,
+        carriage_x: CARRIAGE_START_X,
+        carriage_target: CARRIAGE_START_X,
         shift_lift: 0.0,
         shift_locked: 0,
         margin_bell_rung: 0,
@@ -93,11 +109,16 @@ pub fn mech_new() -> MechState {
         lever_pull: 0.0,
         paper_scroll: 0.0,
         paper_target: 0.0,
+        paper_grow: 0.0,
+        paper_grow_target: 0.0,
         spool_ang: 0.0,
         crank_ang: -2.42,
         crank_vel: 0.0,
         tape_feed: 0.0,
         tape_scroll: 0.0,
+        tape_grow: 0.0,
+        tape_grow_target: 0.0,
+        strike_seq: 0,
         prev_view: 0,
         view_mode: 0,
         view_t: 1.0,
@@ -134,11 +155,17 @@ pub fn key_layout(idx: u32) -> (f32, f32, f32, f32) {
     } else if idx == KEY_SPACE {
         (0.0, 1.15, 5.10, 2.52)
     } else if idx == KEY_LEVER {
-        // 左上キャリッジリターンレバー先端パドル
-        (-5.75, 4.18, -0.72, 0.78)
+        // 左上キャリッジリターンレバー先端パドル（キャリッジ基準位置反映）
+        (-3.65, 4.18, -0.72, 0.85)
+    } else if idx == KEY_CRANK {
+        // 縦置き右側印刷機の木製クランクハンドル（直接3Dクリック対応！）
+        (12.20, 1.28, 0.85, 1.15)
+    } else if idx == KEY_BOOK {
+        // 右上古書スタック（クリックでコース選択シート開閉）
+        (12.20, 1.40, -7.80, 2.55)
     } else {
-        // 右側印刷機の木製クランクハンドル（直接3Dクリック対応！）
-        (11.10, 1.28, 1.75, 1.05)
+        // 左下原稿用紙束（クリックで学習カルテ＆苦手単語帳開閉）
+        (-10.80, 0.35, 3.60, 2.75)
     }
 }
 
@@ -169,22 +196,27 @@ pub fn mech_press_key(mut m: MechState, idx: u32) {
     m.key_vel[k] = 18.0
     m.active_timer = std.f32.max(m.active_timer, 2.4)
 
+    if idx == KEY_BOOK || idx == KEY_DOC {
+        return
+    }
     if idx == KEY_CRANK {
         mech_trigger_printer(mut m)
         return
     }
     if idx == KEY_ENTER || idx == KEY_LEVER {
         m.lever_pull = 1.0
-        m.carriage_target = 0.0
+        m.carriage_target = CARRIAGE_START_X
         m.margin_bell_rung = 0
         m.paper_target = m.paper_target + 1.0
+        // 改行ごとに紙が上方向へ +0.44 物理伸長（最大 12.6 で画面上端外まで完全貫通）
+        m.paper_grow_target = std.f32.min(12.6, m.paper_grow_target + 0.44)
         m.crank_vel = 11.5
         m.tape_scroll = 1.0
         return
     }
     if idx == KEY_BS {
-        m.carriage_target = std.f32.min(1.4, m.carriage_target + 0.14)
-        if m.carriage_target > -1.20 {
+        m.carriage_target = std.f32.min(CARRIAGE_START_X, m.carriage_target + CHAR_STEP_X)
+        if m.carriage_target > MARGIN_BELL_X + 0.20 {
             m.margin_bell_rung = 0
         }
         return
@@ -199,8 +231,8 @@ pub fn mech_press_key(mut m: MechState, idx: u32) {
         return
     }
     if idx == KEY_SPACE {
-        m.carriage_target = std.f32.max(-1.6, m.carriage_target - 0.14)
-        if m.carriage_target <= -1.40 && m.margin_bell_rung == 0 {
+        m.carriage_target = std.f32.max(CARRIAGE_MIN_X, m.carriage_target - CHAR_STEP_X)
+        if m.carriage_target <= MARGIN_BELL_X && m.margin_bell_rung == 0 {
             m.margin_bell_rung = 1
             m.margin_bell_event = 1
         }
@@ -214,12 +246,13 @@ pub fn mech_press_key(mut m: MechState, idx: u32) {
         // キレよく飛び上がり、打点で「カツン！」と約45msインパクト滞在させて視認性を最大化！
         m.bar_vel[bi] = 26.0
         m.bar_hold[bi] = 0.045
-        m.carriage_target = std.f32.max(-1.6, m.carriage_target - 0.14)
-        if m.carriage_target <= -1.40 && m.margin_bell_rung == 0 {
+        m.carriage_target = std.f32.max(CARRIAGE_MIN_X, m.carriage_target - CHAR_STEP_X)
+        if m.carriage_target <= MARGIN_BELL_X && m.margin_bell_rung == 0 {
             m.margin_bell_rung = 1
             m.margin_bell_event = 1
         }
         m.spool_ang = m.spool_ang + 0.14
+        m.strike_seq = m.strike_seq + 1
     }
 }
 
@@ -254,7 +287,26 @@ pub fn mech_freeze_strike(mut m: MechState, idx: u32) {
 pub fn mech_trigger_printer(mut m: MechState) {
     m.crank_vel = 12.5
     m.tape_scroll = 1.0
+    m.tape_grow_target = std.f32.min(11.0, m.tape_grow_target + 0.72)
     m.active_timer = std.f32.max(m.active_timer, 2.5)
+}
+
+// 印刷機のロール紙を指定行数ぶん下へ伸ばす（正解=+1行, 不正解=+2行：明朝スリム行間 102px と厳密同期）
+pub fn mech_feed_tape(mut m: MechState, lines: f32) {
+    let n: f32 = std.f32.clamp(app19.math.finite_or(lines, 1.0), 0.0, 4.0)
+    m.crank_vel = 12.0 + n * 2.5
+    m.tape_scroll = std.f32.min(2.0, n)
+    m.tape_grow_target = std.f32.min(11.0, m.tape_grow_target + n * 0.72)
+    m.active_timer = std.f32.max(m.active_timer, 2.5)
+}
+
+// 紙＆テープの長さをリセット（新セッション開始時など）
+pub fn mech_reset_paper(mut m: MechState) {
+    m.carriage_target = CARRIAGE_START_X
+    m.margin_bell_rung = 0
+    m.paper_grow_target = 0.0
+    m.tape_grow_target = 0.0
+    m.active_timer = std.f32.max(m.active_timer, 2.0)
 }
 
 // 1フレーム分の物理更新（NaN/Inf 厳禁）
@@ -263,8 +315,8 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
     m.clock = m.clock + dt
     let moving: bool = false
 
-    // キーばね物理（49個、押しっぱなし時は底打ち保持＋触覚ホバーの極小沈み込み補間！）
-    for i in 0u64..49 {
+    // キーばね物理（51操作子、押しっぱなし時は底打ち保持＋触覚ホバーの極小沈み込み補間！）
+    for i in 0u64..51 {
         let hv_tgt: f32 = if m.hover_key == i.to_i32() { 1.0 } else { 0.0 }
         let dhv: f32 = hv_tgt - m.key_hover_dip[i]
         if std.f32.abs(dhv) > 0.002 {
@@ -396,6 +448,22 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
         m.paper_scroll = m.paper_target
     }
 
+    let pgd: f32 = m.paper_grow_target - m.paper_grow
+    if std.f32.abs(pgd) > 0.001 {
+        m.paper_grow = m.paper_grow + pgd * std.f32.min(1.0, dt * 10.0)
+        moving = true
+    } else {
+        m.paper_grow = m.paper_grow_target
+    }
+
+    let tgd: f32 = m.tape_grow_target - m.tape_grow
+    if std.f32.abs(tgd) > 0.001 {
+        m.tape_grow = m.tape_grow + tgd * std.f32.min(1.0, dt * 8.0)
+        moving = true
+    } else {
+        m.tape_grow = m.tape_grow_target
+    }
+
     if std.f32.abs(m.crank_vel) > 0.02 {
         m.crank_ang = m.crank_ang + m.crank_vel * dt
         m.tape_feed = m.tape_feed + m.crank_vel * dt * 0.08
@@ -410,7 +478,8 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
     }
 
     if m.view_t < 1.0 {
-        m.view_t = std.f32.min(1.0, m.view_t + dt * 2.5)
+        let zoom_rate: f32 = if m.view_mode == 5 || m.prev_view == 5 { 1.28 } else { 2.5 }
+        m.view_t = std.f32.min(1.0, m.view_t + dt * zoom_rate)
         moving = true
     }
 

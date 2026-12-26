@@ -10,6 +10,8 @@ layout(location=0) in vec3 aPos;
 uniform mat4 uLightVP;
 uniform mat4 uModel;
 uniform float uInstMode;
+uniform float uPaperGrow;
+uniform float uTapeGrow;
 uniform float uBarLift[42];
 uniform vec4 uKeyInst[45];
 void main() {
@@ -23,9 +25,19 @@ void main() {
         vec3 p1 = vec3(aPos.x, cp * aPos.y - sp * aPos.z, sp * aPos.y + cp * aPos.z);
         vec3 p2 = vec3(cf * p1.x + sf * p1.z, p1.y, -sf * p1.x + cf * p1.z);
         wp = p2 + vec3(sf * 1.56, 2.28, -2.46 + cf * 1.56);
-    } else if (uInstMode > 1.5) {
+    } else if (uInstMode > 1.5 && uInstMode < 2.5) {
         int k = clamp(gl_InstanceID, 0, 44);
         wp = aPos + uKeyInst[k].xyz;
+    } else if (uInstMode > 2.5 && uInstMode < 3.5) {
+        // タイプライター用紙の上方向物理伸長（プラテン接点より上を奥へ伸ばす）
+        float freeT = clamp((-3.10 - aPos.z) / 3.76, 0.0, 1.0);
+        vec3 lp = aPos + vec3(0.0, 0.1931, -0.9812) * uPaperGrow * freeT;
+        wp = (uModel * vec4(lp, 1.0)).xyz;
+    } else if (uInstMode > 3.5) {
+        // 縦置き右側印刷機ロール紙テープの下方向物理伸長（机着地後の手前側を+Zへ伸ばす）
+        float tailT = clamp((aPos.z - 2.59) / 1.37, 0.0, 1.0);
+        vec3 lp = aPos + vec3(0.0, 0.0, uTapeGrow * tailT);
+        wp = (uModel * vec4(lp, 1.0)).xyz;
     } else {
         wp = (uModel * vec4(aPos, 1.0)).xyz;
     }
@@ -56,6 +68,8 @@ uniform mat4 uLightVP;
 uniform vec2 uUvOffset;
 uniform float uHoverBoost;
 uniform float uInstMode;
+uniform float uPaperGrow;
+uniform float uTapeGrow;
 uniform float uBarLift[42];
 uniform vec4 uKeyInst[45];
 
@@ -72,7 +86,7 @@ void main() {
     vLocalPos = aPos;
     vec3 wp;
     vec3 wn;
-    vec2 uvOff = uUvOffset;
+    vec2 outUv = aUv + uUvOffset;
     float hv = uHoverBoost;
     if (uInstMode > 0.5 && uInstMode < 1.5) {
         int b = clamp(gl_InstanceID, 0, 41);
@@ -85,22 +99,44 @@ void main() {
         wp = p2 + vec3(sf * 1.56, 2.28, -2.46 + cf * 1.56);
         vec3 n1 = vec3(aNorm.x, cp * aNorm.y - sp * aNorm.z, sp * aNorm.y + cp * aNorm.z);
         wn = normalize(vec3(cf * n1.x + sf * n1.z, n1.y, -sf * n1.x + cf * n1.z));
-        uvOff = vec2(0.0);
+        outUv = aUv;
         hv = 0.0;
-    } else if (uInstMode > 1.5) {
+    } else if (uInstMode > 1.5 && uInstMode < 2.5) {
         int k = clamp(gl_InstanceID, 0, 44);
         vec4 ki = uKeyInst[k];
         wp = aPos + ki.xyz;
         wn = normalize(aNorm);
-        uvOff = vec2(float(k % 8) / 8.0, float(k / 8) / 6.0);
+        outUv = aUv + vec2(float(k % 8) / 8.0, float(k / 8) / 6.0);
         hv = ki.w;
+    } else if (uInstMode > 2.5 && uInstMode < 3.5) {
+        // タイプライター用紙の上方向物理伸長＆文字歪みゼロの実距離ベース UV マッピング（1024x2048）
+        float freeT = clamp(1.0 - aUv.y / 0.72, 0.0, 1.0);
+        vec3 lp = aPos + vec3(0.0, 0.1931, -0.9812) * uPaperGrow * freeT;
+        wp = (uModel * vec4(lp, 1.0)).xyz;
+        wn = normalize(mat3(uModel) * aNorm);
+        float distBottom = (aUv.y >= 0.72)
+            ? ((1.0 - aUv.y) / 0.28) * 0.950
+            : (0.950 + freeT * (3.832 + uPaperGrow));
+        float tv = clamp(1.0 - distBottom / 12.6, 0.001, 0.999);
+        outUv = vec2(aUv.x, tv) + uUvOffset;
+    } else if (uInstMode > 3.5) {
+        // 縦置き右側印刷機ロール紙テープの下方向物理伸長＆実距離ベース UV マッピング（512x2048）
+        float tailT = clamp((aUv.y - 0.65) / 0.35, 0.0, 1.0);
+        vec3 lp = aPos + vec3(0.0, 0.0, uTapeGrow * tailT);
+        wp = (uModel * vec4(lp, 1.0)).xyz;
+        wn = normalize(mat3(uModel) * aNorm);
+        float distHead = (aUv.y <= 0.65)
+            ? (aUv.y * 4.65)
+            : (3.0225 + tailT * (1.6275 + uTapeGrow));
+        float tv = clamp(distHead / 14.2, 0.001, 0.999);
+        outUv = vec2(aUv.x, tv) + uUvOffset;
     } else {
         wp = (uModel * vec4(aPos, 1.0)).xyz;
         wn = normalize(mat3(uModel) * aNorm);
     }
     vWorldPos = wp;
     vNorm = wn;
-    vUv = aUv + uvOff;
+    vUv = outUv;
     vCol = aCol;
     vMat = aMat;
     vLightPos = uLightVP * vec4(wp, 1.0);
@@ -473,8 +509,8 @@ void main() {
         float topAge = smoothstep(0.18, 0.0, vUv.y) * (0.40 + 0.60 * w1);
         albedo *= (0.94 + 0.09 * pf) * (0.93 + 0.11 * softWave) * (1.0 - creaseA * 0.065) * (1.0 - creaseB * 0.045);
         albedo = mix(albedo, albedo * vec3(0.92, 0.83, 0.69), clamp(rightAge * 0.34 + topAge * 0.24, 0.0, 0.45));
-        // プラテン下部への自然な巻き込み暗がり（REF crop1 どおり紙帯の明るさを保ちつつ穏やかに陰らせる！）
-        float rollShade = mix(1.0, 0.87, smoothstep(0.72, 0.99, vUv.y));
+        // プラテン下部への自然な巻き込み暗がり（プラテン曲面 vUv.y >= 0.92 のみ穏やかに陰らせ、打点〜上側紙面をクッキリ明るく保つ！）
+        float rollShade = mix(1.0, 0.86, smoothstep(0.92, 0.995, vUv.y));
         albedo *= rollShade;
         rough = 0.89;
         metal = 0.0;
@@ -505,8 +541,8 @@ void main() {
         float pf = fbm4(vUv * vec2(32.0, 64.0));
         float curlWave = fbm4(vUv * vec2(5.0, 14.0) + vec2(1.4, 2.7));
         albedo *= (0.93 + 0.10 * pf) * (0.96 + 0.07 * curlWave);
-        // ティアバー直下の濃い落とし影＋左右紙縁のわずかな経年ヤケ
-        float topShade = mix(0.54, 1.0, smoothstep(0.0, 0.11, vUv.y));
+        // ティアバー直下の濃い落とし影（印刷口すぐ下だけ締めて1行目日本語はクッキリ！）＋左右紙縁のわずかな経年ヤケ
+        float topShade = mix(0.56, 1.0, smoothstep(0.0, 0.042, vUv.y));
         float sideEdge = 1.0 - smoothstep(0.42, 0.50, abs(vUv.x - 0.5)) * 0.12;
         albedo *= topShade * sideEdge;
         rough = 0.90;

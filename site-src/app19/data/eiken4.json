@@ -1,15 +1,66 @@
 {
-  "schema_version": 1,
+  "version": 2,
   "grade": "4",
+  "prefix": "e4",
   "label": "4級目安（CEFR-J A1標準）",
-  "credit": "CEFR-J Wordlist / Vocabulary Profile (Tono Laboratory, TUFS) 準拠レベル・品詞基準",
-  "total": 120,
-  "parts": 6,
+  "credit": "CEFR-J Wordlist / Vocabulary Profile Version 1.5 (Tono Laboratory, TUFS) 準拠レベル・品詞基準 + 独自学習用日本語訳（EJDict 参照）",
+  "total": 560,
+  "parts": 28,
+  "partSizes": [
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20
+  ],
+  "posCounts": {
+    "noun": 234,
+    "verb": 79,
+    "adj": 104,
+    "adv": 40,
+    "other": 103
+  },
+  "subposCounts": {
+    "noun": 234,
+    "verb": 75,
+    "adj": 104,
+    "adv": 40,
+    "prep": 18,
+    "conj": 5,
+    "pron": 44,
+    "aux": 4,
+    "num": 27,
+    "other": 9
+  },
   "words": [
     {
       "id": "e4:library:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "図書館",
       "en": "library",
@@ -24,6 +75,7 @@
       "id": "e4:hospital:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "病院",
       "en": "hospital",
@@ -38,6 +90,7 @@
       "id": "e4:airport:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "空港",
       "en": "airport",
@@ -52,6 +105,7 @@
       "id": "e4:museum:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "博物館・美術館",
       "en": "museum",
@@ -66,6 +120,7 @@
       "id": "e4:restaurant:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "レストラン",
       "en": "restaurant",
@@ -80,6 +135,7 @@
       "id": "e4:supermarket:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "スーパーマーケット",
       "en": "supermarket",
@@ -94,6 +150,7 @@
       "id": "e4:ticket:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "切符・チケット",
       "en": "ticket",
@@ -108,6 +165,7 @@
       "id": "e4:letter:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "手紙",
       "en": "letter",
@@ -122,6 +180,7 @@
       "id": "e4:present:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "プレゼント・贈り物",
       "en": "present",
@@ -137,6 +196,7 @@
       "id": "e4:party:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "パーティー",
       "en": "party",
@@ -151,6 +211,7 @@
       "id": "e4:holiday:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "休日・祝日",
       "en": "holiday",
@@ -165,6 +226,7 @@
       "id": "e4:vacation:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "休暇（夏休みなど）",
       "en": "vacation",
@@ -179,6 +241,7 @@
       "id": "e4:weather:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "天気",
       "en": "weather",
@@ -193,6 +256,7 @@
       "id": "e4:season:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "季節",
       "en": "season",
@@ -207,6 +271,7 @@
       "id": "e4:mountain:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "山",
       "en": "mountain",
@@ -221,6 +286,7 @@
       "id": "e4:river:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "川",
       "en": "river",
@@ -235,6 +301,7 @@
       "id": "e4:beach:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "浜辺・ビーチ",
       "en": "beach",
@@ -249,6 +316,7 @@
       "id": "e4:island:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "島",
       "en": "island",
@@ -263,6 +331,7 @@
       "id": "e4:bridge:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "橋",
       "en": "bridge",
@@ -277,6 +346,7 @@
       "id": "e4:street:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "通り・道",
       "en": "street",
@@ -291,6 +361,7 @@
       "id": "e4:hobby:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "趣味",
       "en": "hobby",
@@ -305,6 +376,7 @@
       "id": "e4:dream:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "夢",
       "en": "dream",
@@ -319,6 +391,7 @@
       "id": "e4:future:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "将来・未来",
       "en": "future",
@@ -333,6 +406,7 @@
       "id": "e4:subject:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "教科・主題",
       "en": "subject",
@@ -347,6 +421,7 @@
       "id": "e4:homework:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "宿題",
       "en": "homework",
@@ -361,6 +436,7 @@
       "id": "e4:question:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "質問・問題",
       "en": "question",
@@ -375,6 +451,7 @@
       "id": "e4:answer:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "答え",
       "en": "answer",
@@ -389,6 +466,7 @@
       "id": "e4:story:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "物語・話",
       "en": "story",
@@ -403,6 +481,7 @@
       "id": "e4:movie:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "映画",
       "en": "movie",
@@ -418,6 +497,7 @@
       "id": "e4:concert:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "コンサート",
       "en": "concert",
@@ -432,6 +512,7 @@
       "id": "e4:camera:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "カメラ",
       "en": "camera",
@@ -446,6 +527,7 @@
       "id": "e4:umbrella:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "かさ",
       "en": "umbrella",
@@ -460,6 +542,7 @@
       "id": "e4:kitchen:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "台所",
       "en": "kitchen",
@@ -474,6 +557,7 @@
       "id": "e4:garden:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "庭",
       "en": "garden",
@@ -488,6 +572,7 @@
       "id": "e4:breakfast:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "朝食",
       "en": "breakfast",
@@ -502,6 +587,7 @@
       "id": "e4:dinner:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "夕食",
       "en": "dinner",
@@ -516,6 +602,7 @@
       "id": "e4:doctor:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "医者",
       "en": "doctor",
@@ -530,6 +617,7 @@
       "id": "e4:nurse:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "看護師",
       "en": "nurse",
@@ -544,6 +632,7 @@
       "id": "e4:country:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "国・田舎",
       "en": "country",
@@ -558,6 +647,7 @@
       "id": "e4:world:noun",
       "grade": "4",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "世界",
       "en": "world",
@@ -572,6 +662,7 @@
       "id": "e4:visit:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "訪れる",
       "en": "visit",
@@ -586,6 +677,7 @@
       "id": "e4:travel:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "旅行する",
       "en": "travel",
@@ -600,6 +692,7 @@
       "id": "e4:arrive:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "到着する",
       "en": "arrive",
@@ -614,6 +707,7 @@
       "id": "e4:leave:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "出発する・離れる",
       "en": "leave",
@@ -628,6 +722,7 @@
       "id": "e4:stay:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "滞在する・とどまる",
       "en": "stay",
@@ -642,6 +737,7 @@
       "id": "e4:enjoy:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "楽しむ",
       "en": "enjoy",
@@ -656,6 +752,7 @@
       "id": "e4:finish:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "終える",
       "en": "finish",
@@ -670,6 +767,7 @@
       "id": "e4:begin:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "始める・始まる",
       "en": "begin",
@@ -685,6 +783,7 @@
       "id": "e4:try:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "試す・努力する",
       "en": "try",
@@ -699,6 +798,7 @@
       "id": "e4:learn:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "学ぶ・習う",
       "en": "learn",
@@ -713,6 +813,7 @@
       "id": "e4:teach:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "教える",
       "en": "teach",
@@ -727,6 +828,7 @@
       "id": "e4:ask:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "尋ねる・頼む",
       "en": "ask",
@@ -741,6 +843,7 @@
       "id": "e4:tell:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "伝える・話す",
       "en": "tell",
@@ -755,6 +858,7 @@
       "id": "e4:show:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "見せる",
       "en": "show",
@@ -769,6 +873,7 @@
       "id": "e4:give:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "与える・あげる",
       "en": "give",
@@ -783,6 +888,7 @@
       "id": "e4:bring:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "持ってくる",
       "en": "bring",
@@ -797,6 +903,7 @@
       "id": "e4:take:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "持っていく・（写真を）撮る",
       "en": "take",
@@ -811,6 +918,7 @@
       "id": "e4:send:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "送る",
       "en": "send",
@@ -825,6 +933,7 @@
       "id": "e4:call:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "電話する・呼ぶ",
       "en": "call",
@@ -839,6 +948,7 @@
       "id": "e4:wait:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "待つ",
       "en": "wait",
@@ -853,6 +963,7 @@
       "id": "e4:hope:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "望む・期待する",
       "en": "hope",
@@ -867,6 +978,7 @@
       "id": "e4:find:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "見つける",
       "en": "find",
@@ -881,6 +993,7 @@
       "id": "e4:lose:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "失う・（試合に）負ける",
       "en": "lose",
@@ -895,6 +1008,7 @@
       "id": "e4:win:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "勝つ",
       "en": "win",
@@ -909,6 +1023,7 @@
       "id": "e4:build:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "建てる・組み立てる",
       "en": "build",
@@ -923,6 +1038,7 @@
       "id": "e4:draw:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "（絵を）描く",
       "en": "draw",
@@ -937,6 +1053,7 @@
       "id": "e4:paint:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "（絵の具で）描く・塗る",
       "en": "paint",
@@ -951,6 +1068,7 @@
       "id": "e4:wear:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "着ている・身につける",
       "en": "wear",
@@ -965,6 +1083,7 @@
       "id": "e4:carry:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "運ぶ",
       "en": "carry",
@@ -979,6 +1098,7 @@
       "id": "e4:borrow:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "借りる",
       "en": "borrow",
@@ -993,6 +1113,7 @@
       "id": "e4:lend:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "貸す",
       "en": "lend",
@@ -1007,6 +1128,7 @@
       "id": "e4:forget:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "忘れる",
       "en": "forget",
@@ -1021,6 +1143,7 @@
       "id": "e4:remember:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "覚えている・思い出す",
       "en": "remember",
@@ -1035,6 +1158,7 @@
       "id": "e4:understand:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "理解する",
       "en": "understand",
@@ -1049,6 +1173,7 @@
       "id": "e4:practice:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "練習する",
       "en": "practice",
@@ -1064,6 +1189,7 @@
       "id": "e4:invite:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "招待する",
       "en": "invite",
@@ -1078,6 +1204,7 @@
       "id": "e4:join:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "参加する・加わる",
       "en": "join",
@@ -1092,6 +1219,7 @@
       "id": "e4:move:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "動く・引っ越す",
       "en": "move",
@@ -1106,6 +1234,7 @@
       "id": "e4:turn:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "曲がる・回す",
       "en": "turn",
@@ -1120,6 +1249,7 @@
       "id": "e4:feel:verb",
       "grade": "4",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "感じる",
       "en": "feel",
@@ -1134,6 +1264,7 @@
       "id": "e4:easy:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "簡単な",
       "en": "easy",
@@ -1148,6 +1279,7 @@
       "id": "e4:difficult:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "難しい",
       "en": "difficult",
@@ -1163,6 +1295,7 @@
       "id": "e4:important:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "重要な・大切な",
       "en": "important",
@@ -1177,6 +1310,7 @@
       "id": "e4:famous:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "有名な",
       "en": "famous",
@@ -1191,6 +1325,7 @@
       "id": "e4:popular:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "人気のある",
       "en": "popular",
@@ -1205,6 +1340,7 @@
       "id": "e4:interesting:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "面白い・興味深い",
       "en": "interesting",
@@ -1219,6 +1355,7 @@
       "id": "e4:exciting:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "わくわくさせる",
       "en": "exciting",
@@ -1233,6 +1370,7 @@
       "id": "e4:beautiful:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "美しい",
       "en": "beautiful",
@@ -1247,6 +1385,7 @@
       "id": "e4:delicious:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "おいしい",
       "en": "delicious",
@@ -1261,6 +1400,7 @@
       "id": "e4:favorite:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "一番好きな",
       "en": "favorite",
@@ -1276,6 +1416,7 @@
       "id": "e4:strong:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "強い",
       "en": "strong",
@@ -1290,6 +1431,7 @@
       "id": "e4:weak:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "弱い",
       "en": "weak",
@@ -1304,6 +1446,7 @@
       "id": "e4:heavy:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "重い",
       "en": "heavy",
@@ -1318,6 +1461,7 @@
       "id": "e4:light:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "軽い・明るい",
       "en": "light",
@@ -1332,6 +1476,7 @@
       "id": "e4:warm:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "暖かい",
       "en": "warm",
@@ -1346,6 +1491,7 @@
       "id": "e4:cool:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "涼しい・かっこいい",
       "en": "cool",
@@ -1360,6 +1506,7 @@
       "id": "e4:quiet:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "静かな",
       "en": "quiet",
@@ -1374,6 +1521,7 @@
       "id": "e4:bright:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "明るい・輝いている",
       "en": "bright",
@@ -1388,6 +1536,7 @@
       "id": "e4:careful:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "注意深い",
       "en": "careful",
@@ -1402,6 +1551,7 @@
       "id": "e4:ready:adj",
       "grade": "4",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "準備ができた",
       "en": "ready",
@@ -1416,6 +1566,7 @@
       "id": "e4:usually:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "普段は・たいてい",
       "en": "usually",
@@ -1430,6 +1581,7 @@
       "id": "e4:already:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "すでに・もう",
       "en": "already",
@@ -1444,6 +1596,7 @@
       "id": "e4:soon:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "もうすぐ・すぐに",
       "en": "soon",
@@ -1458,6 +1611,7 @@
       "id": "e4:early:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "早く（時刻が）",
       "en": "early",
@@ -1472,6 +1626,7 @@
       "id": "e4:late:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "遅く（時刻が）",
       "en": "late",
@@ -1486,6 +1641,7 @@
       "id": "e4:again:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "もう一度・再び",
       "en": "again",
@@ -1500,6 +1656,7 @@
       "id": "e4:together:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "一緒に",
       "en": "together",
@@ -1514,6 +1671,7 @@
       "id": "e4:really:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "本当に",
       "en": "really",
@@ -1528,6 +1686,7 @@
       "id": "e4:almost:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "ほとんど",
       "en": "almost",
@@ -1542,6 +1701,7 @@
       "id": "e4:finally:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "ついに・ようやく",
       "en": "finally",
@@ -1556,6 +1716,7 @@
       "id": "e4:quickly:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "素早く",
       "en": "quickly",
@@ -1570,6 +1731,7 @@
       "id": "e4:slowly:adv",
       "grade": "4",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "ゆっくりと",
       "en": "slowly",
@@ -1584,6 +1746,7 @@
       "id": "e4:during:other",
       "grade": "4",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜の間（名詞の前）",
       "en": "during",
@@ -1598,6 +1761,7 @@
       "id": "e4:between:other",
       "grade": "4",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜の間に（2つの）",
       "en": "between",
@@ -1612,6 +1776,7 @@
       "id": "e4:behind:other",
       "grade": "4",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜の後ろに",
       "en": "behind",
@@ -1626,6 +1791,7 @@
       "id": "e4:without:other",
       "grade": "4",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜なしで",
       "en": "without",
@@ -1640,6 +1806,7 @@
       "id": "e4:through:other",
       "grade": "4",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜を通って・抜けて",
       "en": "through",
@@ -1654,6 +1821,7 @@
       "id": "e4:until:other",
       "grade": "4",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜までずっと",
       "en": "until",
@@ -1669,6 +1837,7 @@
       "id": "e4:while:other",
       "grade": "4",
       "pos": "other",
+      "subpos": "conj",
       "part": 6,
       "ja": "〜する間に（接続詞）",
       "en": "while",
@@ -1683,6 +1852,7 @@
       "id": "e4:though:other",
       "grade": "4",
       "pos": "other",
+      "subpos": "conj",
       "part": 6,
       "ja": "〜だけれども",
       "en": "though",
@@ -1693,6 +1863,6611 @@
       "ipa": "/ðoʊ/",
       "example_en": "It was fun, though we got wet.",
       "example_ja": "濡れたけれど楽しかったです。"
+    },
+    {
+      "id": "e4:bat:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "コウモリ・バット",
+      "en": "bat",
+      "accepts": [
+        "bat"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:ring:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 7,
+      "ja": "鳴る・鳴らす",
+      "en": "ring",
+      "accepts": [
+        "ring"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:those:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 7,
+      "ja": "それら・あれら",
+      "en": "those",
+      "accepts": [
+        "those"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:conversation:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "会話・談話",
+      "en": "conversation",
+      "accepts": [
+        "conversation"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:spy:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "スパイ・密偵",
+      "en": "spy",
+      "accepts": [
+        "spy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:foggy:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 7,
+      "ja": "霧のかかった・霧の多い",
+      "en": "foggy",
+      "accepts": [
+        "foggy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:weekend:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "週末",
+      "en": "weekend",
+      "accepts": [
+        "weekend"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:ninety:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 7,
+      "ja": "90・九十",
+      "en": "ninety",
+      "accepts": [
+        "ninety"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:head:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "頭・頭脳",
+      "en": "head",
+      "accepts": [
+        "head"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:most:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 7,
+      "ja": "たいていの・最も多い",
+      "en": "most",
+      "accepts": [
+        "most"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:living:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 7,
+      "ja": "生きている・現存の",
+      "en": "living",
+      "accepts": [
+        "living"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:pop:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "ポップス・炭酸飲料",
+      "en": "pop",
+      "accepts": [
+        "pop"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:above:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 7,
+      "ja": "上に・上方に",
+      "en": "above",
+      "accepts": [
+        "above"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:evening:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "夕方・晩",
+      "en": "evening",
+      "accepts": [
+        "evening"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:way:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "道・方法",
+      "en": "way",
+      "accepts": [
+        "way"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:group:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "グループ・群れ",
+      "en": "group",
+      "accepts": [
+        "group"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:ours:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 7,
+      "ja": "私たちのもの",
+      "en": "ours",
+      "accepts": [
+        "ours"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:ugly:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 7,
+      "ja": "醜い・不快な",
+      "en": "ugly",
+      "accepts": [
+        "ugly"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:difference:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "違い・差",
+      "en": "difference",
+      "accepts": [
+        "difference"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:body:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "体・身体",
+      "en": "body",
+      "accepts": [
+        "body"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:beside:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 8,
+      "ja": "〜のそばに・〜の横に",
+      "en": "beside",
+      "accepts": [
+        "beside"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:good_morning:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "other",
+      "part": 8,
+      "ja": "おはよう",
+      "en": "good morning",
+      "accepts": [
+        "good morning"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:above:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 8,
+      "ja": "〜の上に・〜より高い",
+      "en": "above",
+      "accepts": [
+        "above"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:miss:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 8,
+      "ja": "逃す・恋しく思う",
+      "en": "miss",
+      "accepts": [
+        "miss"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:pleasure:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "喜び・楽しみ",
+      "en": "pleasure",
+      "accepts": [
+        "pleasure"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:tube:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "管・チューブ・地下鉄",
+      "en": "tube",
+      "accepts": [
+        "tube"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:shoulder:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "肩",
+      "en": "shoulder",
+      "accepts": [
+        "shoulder"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:closed:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 8,
+      "ja": "閉まった・閉鎖された",
+      "en": "closed",
+      "accepts": [
+        "closed"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:line:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "線・列",
+      "en": "line",
+      "accepts": [
+        "line"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hello:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "こんにちはのあいさつ",
+      "en": "hello",
+      "accepts": [
+        "hello"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:end:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "終わり・端",
+      "en": "end",
+      "accepts": [
+        "end"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:wake:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "目覚め・通夜",
+      "en": "wake",
+      "accepts": [
+        "wake"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:kick:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "蹴ること・キック",
+      "en": "kick",
+      "accepts": [
+        "kick"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:free:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 8,
+      "ja": "自由な・無料の",
+      "en": "free",
+      "accepts": [
+        "free"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:top:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "頂上・一番上",
+      "en": "top",
+      "accepts": [
+        "top"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:inside:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 8,
+      "ja": "〜の中に・〜の内側に",
+      "en": "inside",
+      "accepts": [
+        "inside"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:change:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "変化・お釣り",
+      "en": "change",
+      "accepts": [
+        "change"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:right:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 8,
+      "ja": "右へ・ちょうど・正しく",
+      "en": "right",
+      "accepts": [
+        "right"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:smart:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 8,
+      "ja": "賢い・利口な",
+      "en": "smart",
+      "accepts": [
+        "smart"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:mommy:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "お母ちゃん・ママ",
+      "en": "mommy",
+      "accepts": [
+        "mommy",
+        "mommie",
+        "mummy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:cow:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "牛・雌牛",
+      "en": "cow",
+      "accepts": [
+        "cow"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sum:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "合計・総計",
+      "en": "sum",
+      "accepts": [
+        "sum"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:much:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 9,
+      "ja": "多くの・多量の",
+      "en": "much",
+      "accepts": [
+        "much"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:pretty:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 9,
+      "ja": "きれいな・かわいらしい",
+      "en": "pretty",
+      "accepts": [
+        "pretty"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:eleven:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 9,
+      "ja": "11・十一",
+      "en": "eleven",
+      "accepts": [
+        "eleven"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:thirty:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 9,
+      "ja": "30・三十",
+      "en": "thirty",
+      "accepts": [
+        "thirty"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:little:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 9,
+      "ja": "小さい・少ない",
+      "en": "little",
+      "accepts": [
+        "little"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:before:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 9,
+      "ja": "以前に・前に",
+      "en": "before",
+      "accepts": [
+        "before"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hurry:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "急ぎ・急ぐこと",
+      "en": "hurry",
+      "accepts": [
+        "hurry"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:animal:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "動物",
+      "en": "animal",
+      "accepts": [
+        "animal"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:need:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 9,
+      "ja": "必要とする・〜する必要がある",
+      "en": "need",
+      "accepts": [
+        "need"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:wind:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "風",
+      "en": "wind",
+      "accepts": [
+        "wind"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:interview:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "面接・インタビュー",
+      "en": "interview",
+      "accepts": [
+        "interview"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:foreigner:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "外国人",
+      "en": "foreigner",
+      "accepts": [
+        "foreigner"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:your:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "other",
+      "part": 9,
+      "ja": "あなたの・あなたたちの",
+      "en": "your",
+      "accepts": [
+        "your"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:may:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "5月",
+      "en": "May",
+      "accepts": [
+        "may"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:only:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 9,
+      "ja": "唯一の・たった一つの",
+      "en": "only",
+      "accepts": [
+        "only"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:stand:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "台・屋台・スタンド",
+      "en": "stand",
+      "accepts": [
+        "stand"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:horse:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "馬",
+      "en": "horse",
+      "accepts": [
+        "horse"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:excuse:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "言い訳・弁解",
+      "en": "excuse",
+      "accepts": [
+        "excuse"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:seven:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 10,
+      "ja": "7・七",
+      "en": "seven",
+      "accepts": [
+        "seven"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:judge:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 10,
+      "ja": "判断する・審査する",
+      "en": "judge",
+      "accepts": [
+        "judge"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:wash:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "洗濯・洗うこと",
+      "en": "wash",
+      "accepts": [
+        "wash"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:ear:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "耳",
+      "en": "ear",
+      "accepts": [
+        "ear"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:lion:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "ライオン",
+      "en": "lion",
+      "accepts": [
+        "lion"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:heart:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "心・心臓",
+      "en": "heart",
+      "accepts": [
+        "heart"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:them:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 10,
+      "ja": "彼らを・彼女らを・それらを",
+      "en": "them",
+      "accepts": [
+        "them"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:guy:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "男・やつ・人",
+      "en": "guy",
+      "accepts": [
+        "guy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:all:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 10,
+      "ja": "すべての・全部の",
+      "en": "all",
+      "accepts": [
+        "all"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:finish:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "終わり・仕上げ",
+      "en": "finish",
+      "accepts": [
+        "finish"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:clever:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 10,
+      "ja": "利口な・器用な",
+      "en": "clever",
+      "accepts": [
+        "clever"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:monkey:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "サル",
+      "en": "monkey",
+      "accepts": [
+        "monkey"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:you:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 10,
+      "ja": "あなた・あなたがた",
+      "en": "you",
+      "accepts": [
+        "you"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:pig:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "ブタ",
+      "en": "pig",
+      "accepts": [
+        "pig"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:stop:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "停止・停留所",
+      "en": "stop",
+      "accepts": [
+        "stop"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:date:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "日付・デート",
+      "en": "date",
+      "accepts": [
+        "date"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:last_name:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "姓・名字",
+      "en": "last name",
+      "accepts": [
+        "last name"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:real:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 10,
+      "ja": "本当に・とても",
+      "en": "real",
+      "accepts": [
+        "real"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:brown:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 10,
+      "ja": "茶色の・褐色の",
+      "en": "brown",
+      "accepts": [
+        "brown"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:interested:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 10,
+      "ja": "興味のある・関心のある",
+      "en": "interested",
+      "accepts": [
+        "interested"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:survey:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "調査・測量",
+      "en": "survey",
+      "accepts": [
+        "survey"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:wednesday:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "水曜日",
+      "en": "Wednesday",
+      "accepts": [
+        "wednesday"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:thing:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "物・こと",
+      "en": "thing",
+      "accepts": [
+        "thing"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:each_other:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 11,
+      "ja": "お互いに",
+      "en": "each other",
+      "accepts": [
+        "each other"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:form:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "形・姿",
+      "en": "form",
+      "accepts": [
+        "form"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:light:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "光・明かり",
+      "en": "light",
+      "accepts": [
+        "light"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:october:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "10月",
+      "en": "October",
+      "accepts": [
+        "october"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:anyone:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 11,
+      "ja": "だれでも・だれか",
+      "en": "anyone",
+      "accepts": [
+        "anyone"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:point:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "点・先端",
+      "en": "point",
+      "accepts": [
+        "point"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:month:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "月・1か月",
+      "en": "month",
+      "accepts": [
+        "month"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:blank:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 11,
+      "ja": "白紙の・空白の",
+      "en": "blank",
+      "accepts": [
+        "blank"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:greet:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 11,
+      "ja": "あいさつする",
+      "en": "greet",
+      "accepts": [
+        "greet"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:yourself:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 11,
+      "ja": "あなた自身",
+      "en": "yourself",
+      "accepts": [
+        "yourself"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:correct:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 11,
+      "ja": "正しい・正確な",
+      "en": "correct",
+      "accepts": [
+        "correct"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:straight:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 11,
+      "ja": "まっすぐに",
+      "en": "straight",
+      "accepts": [
+        "straight"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:terrible:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 11,
+      "ja": "ひどい・恐ろしい",
+      "en": "terrible",
+      "accepts": [
+        "terrible"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:but:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "conj",
+      "part": 11,
+      "ja": "しかし・だが",
+      "en": "but",
+      "accepts": [
+        "but"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:wrong:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 11,
+      "ja": "間違った・悪い",
+      "en": "wrong",
+      "accepts": [
+        "wrong"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:neck:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "首",
+      "en": "neck",
+      "accepts": [
+        "neck"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:life:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "命・生活・一生",
+      "en": "life",
+      "accepts": [
+        "life"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:like:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 12,
+      "ja": "〜のように",
+      "en": "like",
+      "accepts": [
+        "like"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:special:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 12,
+      "ja": "特別な",
+      "en": "special",
+      "accepts": [
+        "special"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:merry:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 12,
+      "ja": "陽気な・楽しい",
+      "en": "merry",
+      "accepts": [
+        "merry"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:tuesday:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "火曜日",
+      "en": "Tuesday",
+      "accepts": [
+        "tuesday"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:would:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "aux",
+      "part": 12,
+      "ja": "〜だろう・〜したい",
+      "en": "would",
+      "accepts": [
+        "would"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:ghost:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "幽霊・亡霊",
+      "en": "ghost",
+      "accepts": [
+        "ghost"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:black:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 12,
+      "ja": "黒い",
+      "en": "black",
+      "accepts": [
+        "black"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:fourteen:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 12,
+      "ja": "十四（14）",
+      "en": "fourteen",
+      "accepts": [
+        "fourteen"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:peace:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "平和",
+      "en": "peace",
+      "accepts": [
+        "peace"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:around:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 12,
+      "ja": "〜の周りに",
+      "en": "around",
+      "accepts": [
+        "around"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:surprise:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "驚き",
+      "en": "surprise",
+      "accepts": [
+        "surprise"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:july:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "7月",
+      "en": "July",
+      "accepts": [
+        "july"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:december:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "12月",
+      "en": "December",
+      "accepts": [
+        "december"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:rabbit:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "ウサギ",
+      "en": "rabbit",
+      "accepts": [
+        "rabbit"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:eighty:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 12,
+      "ja": "八十（80）",
+      "en": "eighty",
+      "accepts": [
+        "eighty"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:only:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 12,
+      "ja": "ただ〜だけ・たった",
+      "en": "only",
+      "accepts": [
+        "only"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:kill:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 12,
+      "ja": "殺す",
+      "en": "kill",
+      "accepts": [
+        "kill"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:turn:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "順番・回転",
+      "en": "turn",
+      "accepts": [
+        "turn"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:brain:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "脳・頭脳",
+      "en": "brain",
+      "accepts": [
+        "brain"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:ideal:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 12,
+      "ja": "理想的な",
+      "en": "ideal",
+      "accepts": [
+        "ideal"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:suggestion:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "提案",
+      "en": "suggestion",
+      "accepts": [
+        "suggestion"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:many:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 13,
+      "ja": "多くの・たくさんの",
+      "en": "many",
+      "accepts": [
+        "many"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:phone:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 13,
+      "ja": "電話をかける",
+      "en": "phone",
+      "accepts": [
+        "phone"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:touch:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "接触・さわること",
+      "en": "touch",
+      "accepts": [
+        "touch"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:rich:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 13,
+      "ja": "金持ちの・豊かな",
+      "en": "rich",
+      "accepts": [
+        "rich"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:good_night:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "other",
+      "part": 13,
+      "ja": "おやすみなさい",
+      "en": "good night",
+      "accepts": [
+        "good night"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:about:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 13,
+      "ja": "およそ・約",
+      "en": "about",
+      "accepts": [
+        "about"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:white:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 13,
+      "ja": "白い",
+      "en": "white",
+      "accepts": [
+        "white"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:both:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 13,
+      "ja": "両方の・両方",
+      "en": "both",
+      "accepts": [
+        "both"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:look:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "見ること・表情",
+      "en": "look",
+      "accepts": [
+        "look"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:still:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 13,
+      "ja": "静かな・動かない",
+      "en": "still",
+      "accepts": [
+        "still"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:four:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 13,
+      "ja": "四（4）",
+      "en": "four",
+      "accepts": [
+        "four"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:code:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "暗号・規定",
+      "en": "code",
+      "accepts": [
+        "code"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:have_to:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "aux",
+      "part": 13,
+      "ja": "〜しなければならない",
+      "en": "have to",
+      "accepts": [
+        "have to"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:nose:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "鼻",
+      "en": "nose",
+      "accepts": [
+        "nose"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:pink:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 13,
+      "ja": "桃色の・ピンク色の",
+      "en": "pink",
+      "accepts": [
+        "pink"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:kind:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "種類",
+      "en": "kind",
+      "accepts": [
+        "kind"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:topic:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "話題・トピック",
+      "en": "topic",
+      "accepts": [
+        "topic"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:matter:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "事柄・問題・物質",
+      "en": "matter",
+      "accepts": [
+        "matter"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:bone:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "骨",
+      "en": "bone",
+      "accepts": [
+        "bone"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:site:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "場所・敷地・サイト",
+      "en": "site",
+      "accepts": [
+        "site"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:middle:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 14,
+      "ja": "真ん中の・中間の",
+      "en": "middle",
+      "accepts": [
+        "middle"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:thanks:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "感謝・お礼",
+      "en": "thanks",
+      "accepts": [
+        "thanks"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:whose:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 14,
+      "ja": "だれの・だれのもの",
+      "en": "whose",
+      "accepts": [
+        "whose"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:pick:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 14,
+      "ja": "選ぶ・摘む",
+      "en": "pick",
+      "accepts": [
+        "pick"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:butterfly:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "チョウ",
+      "en": "butterfly",
+      "accepts": [
+        "butterfly"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:lot:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 14,
+      "ja": "たくさん・くじ",
+      "en": "lot",
+      "accepts": [
+        "lot"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:face:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "顔・表情",
+      "en": "face",
+      "accepts": [
+        "face"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:all_right:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 14,
+      "ja": "問題なく・大丈夫で",
+      "en": "all right",
+      "accepts": [
+        "all right"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:goal:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "目標・ゴール",
+      "en": "goal",
+      "accepts": [
+        "goal"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:repeat:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 14,
+      "ja": "繰り返す",
+      "en": "repeat",
+      "accepts": [
+        "repeat"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:cloudy:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 14,
+      "ja": "曇った",
+      "en": "cloudy",
+      "accepts": [
+        "cloudy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:number:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "数・番号",
+      "en": "number",
+      "accepts": [
+        "number"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:day:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "日・1日・昼間",
+      "en": "day",
+      "accepts": [
+        "day"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:excited:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 14,
+      "ja": "興奮した",
+      "en": "excited",
+      "accepts": [
+        "excited"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hers:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 14,
+      "ja": "彼女のもの",
+      "en": "hers",
+      "accepts": [
+        "hers"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sorry:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 14,
+      "ja": "すまないと思う",
+      "en": "sorry",
+      "accepts": [
+        "sorry"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:friday:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "金曜日",
+      "en": "Friday",
+      "accepts": [
+        "friday"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:quarter:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "4分の1・15分",
+      "en": "quarter",
+      "accepts": [
+        "quarter"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:what:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 14,
+      "ja": "何・どんな",
+      "en": "what",
+      "accepts": [
+        "what"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sunshine:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "日光・日なた",
+      "en": "sunshine",
+      "accepts": [
+        "sunshine"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:maybe:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 15,
+      "ja": "たぶん・おそらく",
+      "en": "maybe",
+      "accepts": [
+        "maybe"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:cloud:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "雲",
+      "en": "cloud",
+      "accepts": [
+        "cloud"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:who:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 15,
+      "ja": "だれ",
+      "en": "who",
+      "accepts": [
+        "who"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:thank:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 15,
+      "ja": "感謝する",
+      "en": "thank",
+      "accepts": [
+        "thank"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:june:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "6月",
+      "en": "June",
+      "accepts": [
+        "june"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:and:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "conj",
+      "part": 15,
+      "ja": "〜と・そして",
+      "en": "and",
+      "accepts": [
+        "and"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hold:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "握ること・つかむこと・保留",
+      "en": "hold",
+      "accepts": [
+        "hold"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:personal:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 15,
+      "ja": "個人的な・一個人の",
+      "en": "personal",
+      "accepts": [
+        "personal"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:good_afternoon:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "other",
+      "part": 15,
+      "ja": "こんにちは（午後のあいさつ）",
+      "en": "good afternoon",
+      "accepts": [
+        "good afternoon"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:back:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "背中・後ろ・裏",
+      "en": "back",
+      "accepts": [
+        "back"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:fine:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 15,
+      "ja": "元気な・晴れた・りっぱな",
+      "en": "fine",
+      "accepts": [
+        "fine"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:spell:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "つづり・呪文・短い期間",
+      "en": "spell",
+      "accepts": [
+        "spell"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:welcome:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "other",
+      "part": 15,
+      "ja": "ようこそ・いらっしゃい",
+      "en": "welcome",
+      "accepts": [
+        "welcome"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:cry:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "叫び声・泣き声",
+      "en": "cry",
+      "accepts": [
+        "cry"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:role:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "役割・役",
+      "en": "role",
+      "accepts": [
+        "role"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:drop:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 15,
+      "ja": "落とす・落ちる・したたる",
+      "en": "drop",
+      "accepts": [
+        "drop"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:all_right:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 15,
+      "ja": "大丈夫な・問題ない",
+      "en": "all right",
+      "accepts": [
+        "all right",
+        "alright"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:blue:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 15,
+      "ja": "青い・憂うつな",
+      "en": "blue",
+      "accepts": [
+        "blue"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:eye:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "目・視力",
+      "en": "eye",
+      "accepts": [
+        "eye"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:september:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "9月",
+      "en": "September",
+      "accepts": [
+        "september"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:which:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 16,
+      "ja": "どちら（の）・どれ",
+      "en": "which",
+      "accepts": [
+        "which"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:her:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 16,
+      "ja": "彼女の・彼女に（を）",
+      "en": "her",
+      "accepts": [
+        "her"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:first:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 16,
+      "ja": "最初に・1番目に",
+      "en": "first",
+      "accepts": [
+        "first"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:angry:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 16,
+      "ja": "怒った・腹を立てた",
+      "en": "angry",
+      "accepts": [
+        "angry"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:bye:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "バイ（競技の得点・不戦勝）",
+      "en": "bye",
+      "accepts": [
+        "bye"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:tight:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 16,
+      "ja": "きつい・しっかり締まった",
+      "en": "tight",
+      "accepts": [
+        "tight"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:star:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "星・スター",
+      "en": "star",
+      "accepts": [
+        "star"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:city:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "都市・市・都会",
+      "en": "city",
+      "accepts": [
+        "city"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:pray:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 16,
+      "ja": "祈る・心から望む",
+      "en": "pray",
+      "accepts": [
+        "pray"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:more:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 16,
+      "ja": "もっと多くの・それ以上のもの",
+      "en": "more",
+      "accepts": [
+        "more"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:walk:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "散歩・歩行・歩道",
+      "en": "walk",
+      "accepts": [
+        "walk"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:half:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "半分・2分の1・半",
+      "en": "half",
+      "accepts": [
+        "half"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:dark:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 16,
+      "ja": "暗い・濃い",
+      "en": "dark",
+      "accepts": [
+        "dark"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:grow:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 16,
+      "ja": "成長する・育つ・〜になる",
+      "en": "grow",
+      "accepts": [
+        "grow"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:everybody:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 16,
+      "ja": "みんな（口語）",
+      "en": "everybody",
+      "accepts": [
+        "everybody"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:large:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 16,
+      "ja": "大きい・広い",
+      "en": "large",
+      "accepts": [
+        "large"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:action:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "行動・行為・動作",
+      "en": "action",
+      "accepts": [
+        "action"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:bear:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "クマ",
+      "en": "bear",
+      "accepts": [
+        "bear"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:daddy:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "お父ちゃん・パパ",
+      "en": "daddy",
+      "accepts": [
+        "daddy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:second:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 17,
+      "ja": "2番目の・第2の",
+      "en": "second",
+      "accepts": [
+        "second"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:when:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 17,
+      "ja": "いつ・〜のときに",
+      "en": "when",
+      "accepts": [
+        "when"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:forty:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 17,
+      "ja": "40（四十）",
+      "en": "forty",
+      "accepts": [
+        "forty"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:anything:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 17,
+      "ja": "何か・何でも・何も",
+      "en": "anything",
+      "accepts": [
+        "anything"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:broken:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 17,
+      "ja": "壊れた・折れた・破れた",
+      "en": "broken",
+      "accepts": [
+        "broken"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:example:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "例・実例・手本",
+      "en": "example",
+      "accepts": [
+        "example"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hope:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "希望・望み",
+      "en": "hope",
+      "accepts": [
+        "hope"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:leg:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "脚（あし）",
+      "en": "leg",
+      "accepts": [
+        "leg"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:guess:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 17,
+      "ja": "推測する・言い当てる・〜だと思う",
+      "en": "guess",
+      "accepts": [
+        "guess"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:care:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "世話・注意・心配",
+      "en": "care",
+      "accepts": [
+        "care"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:place:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "場所・位置",
+      "en": "place",
+      "accepts": [
+        "place"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:thick:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 17,
+      "ja": "厚い・太い・濃い",
+      "en": "thick",
+      "accepts": [
+        "thick"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:over:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 17,
+      "ja": "〜の上に・〜を越えて",
+      "en": "over",
+      "accepts": [
+        "over"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:real:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 17,
+      "ja": "本当の・現実の・本物の",
+      "en": "real",
+      "accepts": [
+        "real"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:start:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "始まり・出発",
+      "en": "start",
+      "accepts": [
+        "start"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:fifty:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 17,
+      "ja": "50（五十）",
+      "en": "fifty",
+      "accepts": [
+        "fifty"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:become:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 17,
+      "ja": "〜になる・似合う",
+      "en": "become",
+      "accepts": [
+        "become"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:mouth:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "口・入り口",
+      "en": "mouth",
+      "accepts": [
+        "mouth"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:worry:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "心配・不安・悩み",
+      "en": "worry",
+      "accepts": [
+        "worry"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:check:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "検査・確認・小切手",
+      "en": "check",
+      "accepts": [
+        "check",
+        "cheque"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:six:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 18,
+      "ja": "6（六）",
+      "en": "six",
+      "accepts": [
+        "six"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:twenty:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 18,
+      "ja": "20（二十）",
+      "en": "twenty",
+      "accepts": [
+        "twenty"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:catch:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 18,
+      "ja": "捕まえる・受け止める・間に合う",
+      "en": "catch",
+      "accepts": [
+        "catch"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:woman:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "女性・女の人",
+      "en": "woman",
+      "accepts": [
+        "woman"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hand:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "手・（時計の）針",
+      "en": "hand",
+      "accepts": [
+        "hand"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:everywhere:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 18,
+      "ja": "どこでも・至る所に",
+      "en": "everywhere",
+      "accepts": [
+        "everywhere"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:other:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 18,
+      "ja": "ほかの（もの）・別の",
+      "en": "other",
+      "accepts": [
+        "other"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:fire:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "火・炎・火事",
+      "en": "fire",
+      "accepts": [
+        "fire"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:nine:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 18,
+      "ja": "9（九）",
+      "en": "nine",
+      "accepts": [
+        "nine"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:late:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 18,
+      "ja": "遅い・遅れた",
+      "en": "late",
+      "accepts": [
+        "late"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:blow:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 18,
+      "ja": "吹く・吹き飛ばす",
+      "en": "blow",
+      "accepts": [
+        "blow"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:rat:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "ネズミ（大型）",
+      "en": "rat",
+      "accepts": [
+        "rat"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:yellow:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 18,
+      "ja": "黄色の",
+      "en": "yellow",
+      "accepts": [
+        "yellow"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:march:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "3月",
+      "en": "March",
+      "accepts": [
+        "march"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:spot:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "場所・しみ・斑点",
+      "en": "spot",
+      "accepts": [
+        "spot"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:wheel:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "車輪・ハンドル",
+      "en": "wheel",
+      "accepts": [
+        "wheel"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:different:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 18,
+      "ja": "異なった・違う・別々の",
+      "en": "different",
+      "accepts": [
+        "different"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:today:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "今日・本日・現代",
+      "en": "today",
+      "accepts": [
+        "today"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:clean:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 18,
+      "ja": "清潔な・きれいな",
+      "en": "clean",
+      "accepts": [
+        "clean"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:order:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "順序・注文・命令",
+      "en": "order",
+      "accepts": [
+        "order"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:smile:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "ほほえみ・笑顔",
+      "en": "smile",
+      "accepts": [
+        "smile"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:their:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "other",
+      "part": 19,
+      "ja": "彼らの・彼女らの・それらの",
+      "en": "their",
+      "accepts": [
+        "their"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:circle:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "円・輪・仲間",
+      "en": "circle",
+      "accepts": [
+        "circle"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:open:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 19,
+      "ja": "開いた・開いている",
+      "en": "open",
+      "accepts": [
+        "open"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:where:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 19,
+      "ja": "どこに（で・へ）",
+      "en": "where",
+      "accepts": [
+        "where"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:first:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 19,
+      "ja": "最初の・1番目の",
+      "en": "first",
+      "accepts": [
+        "first"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:rain:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 19,
+      "ja": "雨が降る",
+      "en": "rain",
+      "accepts": [
+        "rain"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:eighteen:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 19,
+      "ja": "18（十八）",
+      "en": "eighteen",
+      "accepts": [
+        "eighteen"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:love:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "愛・愛情・大好き",
+      "en": "love",
+      "accepts": [
+        "love"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:pair:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "組・対・1足（1組）",
+      "en": "pair",
+      "accepts": [
+        "pair"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:visit:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "訪問・滞在",
+      "en": "visit",
+      "accepts": [
+        "visit"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:him:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 19,
+      "ja": "彼を・彼に",
+      "en": "him",
+      "accepts": [
+        "him"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:noise:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "音・物音・騒音",
+      "en": "noise",
+      "accepts": [
+        "noise"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:mind:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "心・精神",
+      "en": "mind",
+      "accepts": [
+        "mind"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:smell:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "におい・かおり",
+      "en": "smell",
+      "accepts": [
+        "smell"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:team:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "チーム・一団",
+      "en": "team",
+      "accepts": [
+        "team"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:dirty:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 19,
+      "ja": "汚い・汚れた",
+      "en": "dirty",
+      "accepts": [
+        "dirty"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:better:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 19,
+      "ja": "よりよい",
+      "en": "better",
+      "accepts": [
+        "better"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:into:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 19,
+      "ja": "〜の中へ（に）",
+      "en": "into",
+      "accepts": [
+        "into"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:breathe:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 19,
+      "ja": "呼吸する・息をする",
+      "en": "breathe",
+      "accepts": [
+        "breathe"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:surf:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "寄せ波・波打ち際のあわ",
+      "en": "surf",
+      "accepts": [
+        "surf"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:thursday:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "木曜日",
+      "en": "Thursday",
+      "accepts": [
+        "thursday"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:laugh:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 20,
+      "ja": "笑う",
+      "en": "laugh",
+      "accepts": [
+        "laugh"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hide:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 20,
+      "ja": "隠す・隠れる",
+      "en": "hide",
+      "accepts": [
+        "hide"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:from:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 20,
+      "ja": "〜から",
+      "en": "from",
+      "accepts": [
+        "from"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:catch:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "捕まえること・キャッチ",
+      "en": "catch",
+      "accepts": [
+        "catch"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:wonderful:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 20,
+      "ja": "すばらしい・驚くべき",
+      "en": "wonderful",
+      "accepts": [
+        "wonderful"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:nothing:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 20,
+      "ja": "何も〜ない",
+      "en": "nothing",
+      "accepts": [
+        "nothing"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:rainy:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 20,
+      "ja": "雨の・雨降りの",
+      "en": "rainy",
+      "accepts": [
+        "rainy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:girl:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "女の子・少女",
+      "en": "girl",
+      "accepts": [
+        "girl"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:april:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "4月",
+      "en": "April",
+      "accepts": [
+        "april"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:dig:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "掘ること・一掘り",
+      "en": "dig",
+      "accepts": [
+        "dig"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:same:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 20,
+      "ja": "同じ",
+      "en": "same",
+      "accepts": [
+        "same"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:below:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 20,
+      "ja": "〜の下に（で）",
+      "en": "below",
+      "accepts": [
+        "below"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:clothes:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "衣服・服",
+      "en": "clothes",
+      "accepts": [
+        "clothes"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:row:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "列・並び",
+      "en": "row",
+      "accepts": [
+        "row"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:either:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 20,
+      "ja": "（否定文で）〜もまた",
+      "en": "either",
+      "accepts": [
+        "either"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:our:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "other",
+      "part": 20,
+      "ja": "私たちの",
+      "en": "our",
+      "accepts": [
+        "our"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:moon:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "月",
+      "en": "moon",
+      "accepts": [
+        "moon"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:following:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 20,
+      "ja": "次の・以下の",
+      "en": "following",
+      "accepts": [
+        "following"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:someone:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 21,
+      "ja": "だれか・ある人",
+      "en": "someone",
+      "accepts": [
+        "someone"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:welcome:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 21,
+      "ja": "歓迎する",
+      "en": "welcome",
+      "accepts": [
+        "welcome"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:right:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 21,
+      "ja": "右の・正しい",
+      "en": "right",
+      "accepts": [
+        "right"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:call:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "電話・呼び出し",
+      "en": "call",
+      "accepts": [
+        "call"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:grade:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "学年・成績",
+      "en": "grade",
+      "accepts": [
+        "grade"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:ten:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 21,
+      "ja": "十（10）",
+      "en": "ten",
+      "accepts": [
+        "ten"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:haircut:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "散髪・ヘアカット",
+      "en": "haircut",
+      "accepts": [
+        "haircut"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:everything:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 21,
+      "ja": "すべて・何もかも",
+      "en": "everything",
+      "accepts": [
+        "everything"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:break:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 21,
+      "ja": "壊す・割る",
+      "en": "break",
+      "accepts": [
+        "break"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:false:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 21,
+      "ja": "誤った・偽の",
+      "en": "false",
+      "accepts": [
+        "false"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:nineteen:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 21,
+      "ja": "十九（19）",
+      "en": "nineteen",
+      "accepts": [
+        "nineteen"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:moment:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "瞬間・ちょっとの間",
+      "en": "moment",
+      "accepts": [
+        "moment"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:afternoon:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "午後",
+      "en": "afternoon",
+      "accepts": [
+        "afternoon"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:left:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 21,
+      "ja": "左の・左側の",
+      "en": "left",
+      "accepts": [
+        "left"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:knee:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "ひざ",
+      "en": "knee",
+      "accepts": [
+        "knee"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:snake:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "ヘビ",
+      "en": "snake",
+      "accepts": [
+        "snake"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:down:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 21,
+      "ja": "下へ・下に",
+      "en": "down",
+      "accepts": [
+        "down"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:ruler:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "定規・支配者",
+      "en": "ruler",
+      "accepts": [
+        "ruler"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:close:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 21,
+      "ja": "近い・親しい",
+      "en": "close",
+      "accepts": [
+        "close"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:type:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "型・タイプ・種類",
+      "en": "type",
+      "accepts": [
+        "type"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:same:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 22,
+      "ja": "同じもの",
+      "en": "same",
+      "accepts": [
+        "same"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:two:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 22,
+      "ja": "二（2）",
+      "en": "two",
+      "accepts": [
+        "two"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:bottom:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "底・下部",
+      "en": "bottom",
+      "accepts": [
+        "bottom"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:feeling:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "感じ・感情",
+      "en": "feeling",
+      "accepts": [
+        "feeling"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:celebration:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "祝い・祝典",
+      "en": "celebration",
+      "accepts": [
+        "celebration"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:autumn:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "秋",
+      "en": "autumn",
+      "accepts": [
+        "autumn"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:his:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 22,
+      "ja": "彼の（もの）",
+      "en": "his",
+      "accepts": [
+        "his"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:elementary:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 22,
+      "ja": "初歩の・基礎の",
+      "en": "elementary",
+      "accepts": [
+        "elementary"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:piece:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "部分・断片・1個",
+      "en": "piece",
+      "accepts": [
+        "piece"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sight:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "視力・光景",
+      "en": "sight",
+      "accepts": [
+        "sight"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:later:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 22,
+      "ja": "後で・のちに",
+      "en": "later",
+      "accepts": [
+        "later"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:year:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "年・1年間",
+      "en": "year",
+      "accepts": [
+        "year"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:rose:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "バラ",
+      "en": "rose",
+      "accepts": [
+        "rose"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:tired:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 22,
+      "ja": "疲れた・飽きた",
+      "en": "tired",
+      "accepts": [
+        "tired"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:front:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 22,
+      "ja": "前の・正面の",
+      "en": "front",
+      "accepts": [
+        "front"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:orange:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 22,
+      "ja": "オレンジ色の",
+      "en": "orange",
+      "accepts": [
+        "orange"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:anybody:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 22,
+      "ja": "だれか・だれでも",
+      "en": "anybody",
+      "accepts": [
+        "anybody"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:kick:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 22,
+      "ja": "ける・け飛ばす",
+      "en": "kick",
+      "accepts": [
+        "kick"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hear:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 22,
+      "ja": "聞く・聞こえる",
+      "en": "hear",
+      "accepts": [
+        "hear"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:past:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 22,
+      "ja": "〜を過ぎて",
+      "en": "past",
+      "accepts": [
+        "past"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:self:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "自己・自分",
+      "en": "self",
+      "accepts": [
+        "self"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:favorite:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "お気に入り",
+      "en": "favorite",
+      "accepts": [
+        "favorite",
+        "favourite"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:the:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "other",
+      "part": 23,
+      "ja": "その・例の",
+      "en": "the",
+      "accepts": [
+        "the"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:every:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "other",
+      "part": 23,
+      "ja": "すべての・毎〜",
+      "en": "every",
+      "accepts": [
+        "every"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:awake:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 23,
+      "ja": "目が覚めて",
+      "en": "awake",
+      "accepts": [
+        "awake"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:happen:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 23,
+      "ja": "起こる・発生する",
+      "en": "happen",
+      "accepts": [
+        "happen"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:yours:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 23,
+      "ja": "あなた（たち）のもの",
+      "en": "yours",
+      "accepts": [
+        "yours"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:bird:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "鳥",
+      "en": "bird",
+      "accepts": [
+        "bird"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sixteen:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 23,
+      "ja": "十六（16）",
+      "en": "sixteen",
+      "accepts": [
+        "sixteen"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:january:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "1月",
+      "en": "January",
+      "accepts": [
+        "january"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:zoo:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "動物園",
+      "en": "zoo",
+      "accepts": [
+        "zoo"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:lovely:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 23,
+      "ja": "美しい・かわいらしい",
+      "en": "lovely",
+      "accepts": [
+        "lovely"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:outside:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 23,
+      "ja": "外側に・外へ",
+      "en": "outside",
+      "accepts": [
+        "outside"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:could:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "aux",
+      "part": 23,
+      "ja": "〜することができた",
+      "en": "could",
+      "accepts": [
+        "could"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hour:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "1時間・時刻",
+      "en": "hour",
+      "accepts": [
+        "hour"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:dear:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 23,
+      "ja": "親愛な・大事な",
+      "en": "dear",
+      "accepts": [
+        "dear"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:please:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 23,
+      "ja": "どうぞ・どうか",
+      "en": "please",
+      "accepts": [
+        "please"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:boring:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 23,
+      "ja": "退屈な・うんざりする",
+      "en": "boring",
+      "accepts": [
+        "boring"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:november:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "11月",
+      "en": "November",
+      "accepts": [
+        "november"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:three:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 23,
+      "ja": "3（さん）",
+      "en": "three",
+      "accepts": [
+        "three"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:should:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "aux",
+      "part": 24,
+      "ja": "〜すべきである",
+      "en": "should",
+      "accepts": [
+        "should"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:february:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "2月",
+      "en": "February",
+      "accepts": [
+        "february"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:tiger:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "トラ",
+      "en": "tiger",
+      "accepts": [
+        "tiger"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:everyone:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 24,
+      "ja": "すべての人（やや硬い）",
+      "en": "everyone",
+      "accepts": [
+        "everyone"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:luck:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "運・幸運",
+      "en": "luck",
+      "accepts": [
+        "luck"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:young:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 24,
+      "ja": "若い・幼い",
+      "en": "young",
+      "accepts": [
+        "young"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:back:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 24,
+      "ja": "後ろへ・戻って",
+      "en": "back",
+      "accepts": [
+        "back"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:wish:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "願い・望み",
+      "en": "wish",
+      "accepts": [
+        "wish"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:afraid:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 24,
+      "ja": "恐れて・心配して",
+      "en": "afraid",
+      "accepts": [
+        "afraid"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:strict:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 24,
+      "ja": "厳しい・厳格な",
+      "en": "strict",
+      "accepts": [
+        "strict"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:underline:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "下線・アンダーライン",
+      "en": "underline",
+      "accepts": [
+        "underline"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:that:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 24,
+      "ja": "あれ・それ／あの",
+      "en": "that",
+      "accepts": [
+        "that"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hard:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 24,
+      "ja": "一生懸命に・激しく",
+      "en": "hard",
+      "accepts": [
+        "hard"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:eight:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 24,
+      "ja": "8（はち）",
+      "en": "eight",
+      "accepts": [
+        "eight"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:frog:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "カエル",
+      "en": "frog",
+      "accepts": [
+        "frog"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:about:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 24,
+      "ja": "〜について・〜の回りに",
+      "en": "about",
+      "accepts": [
+        "about"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:period:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "期間・時代",
+      "en": "period",
+      "accepts": [
+        "period"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:seventeen:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 24,
+      "ja": "17（じゅうなな）",
+      "en": "seventeen",
+      "accepts": [
+        "seventeen"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:change:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 24,
+      "ja": "変える・変わる",
+      "en": "change",
+      "accepts": [
+        "change"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:lucky:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 24,
+      "ja": "幸運な・運のよい",
+      "en": "lucky",
+      "accepts": [
+        "lucky"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sure:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 25,
+      "ja": "確信して・確実な",
+      "en": "sure",
+      "accepts": [
+        "sure"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:try:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "試み・トライ",
+      "en": "try",
+      "accepts": [
+        "try"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:august:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "8月",
+      "en": "August",
+      "accepts": [
+        "august"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:little:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 25,
+      "ja": "ほとんど〜ない・少し",
+      "en": "little",
+      "accepts": [
+        "little"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:people:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "人々・国民",
+      "en": "people",
+      "accepts": [
+        "people"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:fifteen:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 25,
+      "ja": "15（じゅうご）",
+      "en": "fifteen",
+      "accepts": [
+        "fifteen"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:behind:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 25,
+      "ja": "後ろに・遅れて",
+      "en": "behind",
+      "accepts": [
+        "behind"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:something:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 25,
+      "ja": "何か・あるもの",
+      "en": "something",
+      "accepts": [
+        "something"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:excellent:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 25,
+      "ja": "優れた・優秀な",
+      "en": "excellent",
+      "accepts": [
+        "excellent"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:twelve:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 25,
+      "ja": "12（じゅうに）",
+      "en": "twelve",
+      "accepts": [
+        "twelve"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:its:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 25,
+      "ja": "それの・その",
+      "en": "its",
+      "accepts": [
+        "its"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:another:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 25,
+      "ja": "もう一つの・別の",
+      "en": "another",
+      "accepts": [
+        "another"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:hurt:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 25,
+      "ja": "傷つける・痛む",
+      "en": "hurt",
+      "accepts": [
+        "hurt"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:glad:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 25,
+      "ja": "うれしい・喜んで",
+      "en": "glad",
+      "accepts": [
+        "glad"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:minute:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "分（時間の単位）",
+      "en": "minute",
+      "accepts": [
+        "minute"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:push:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 25,
+      "ja": "押す・推進する",
+      "en": "push",
+      "accepts": [
+        "push"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:funny:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 25,
+      "ja": "おかしい・変な",
+      "en": "funny",
+      "accepts": [
+        "funny"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:lily:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "ユリ",
+      "en": "lily",
+      "accepts": [
+        "lily"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sheep:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "羊",
+      "en": "sheep",
+      "accepts": [
+        "sheep"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:ribbon:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "リボン",
+      "en": "ribbon",
+      "accepts": [
+        "ribbon"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:saturday:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "土曜日",
+      "en": "Saturday",
+      "accepts": [
+        "saturday"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:this:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 26,
+      "ja": "これ／この",
+      "en": "this",
+      "accepts": [
+        "this"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:person:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "人・個人",
+      "en": "person",
+      "accepts": [
+        "person"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:kiss:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "キス・口づけ",
+      "en": "kiss",
+      "accepts": [
+        "kiss"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:any:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 26,
+      "ja": "いくらかの・どんな〜でも",
+      "en": "any",
+      "accepts": [
+        "any"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:each:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 26,
+      "ja": "それぞれの・各自",
+      "en": "each",
+      "accepts": [
+        "each"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:five:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 26,
+      "ja": "5（ご）",
+      "en": "five",
+      "accepts": [
+        "five"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:miss:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "〜嬢・〜さん（未婚女性）",
+      "en": "Miss",
+      "accepts": [
+        "miss"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:brush:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 26,
+      "ja": "ブラシをかける・磨く",
+      "en": "brush",
+      "accepts": [
+        "brush"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:week:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "週・1週間",
+      "en": "week",
+      "accepts": [
+        "week"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:handsome:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 26,
+      "ja": "ハンサムな・魅力的な",
+      "en": "handsome",
+      "accepts": [
+        "handsome"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:step:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 26,
+      "ja": "歩く・踏み出す",
+      "en": "step",
+      "accepts": [
+        "step"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:one:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 26,
+      "ja": "1（いち）・一つの",
+      "en": "one",
+      "accepts": [
+        "one"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:throw:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "投げ・投げること",
+      "en": "throw",
+      "accepts": [
+        "throw"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:interviewer:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "面接官・インタビュアー",
+      "en": "interviewer",
+      "accepts": [
+        "interviewer"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:lonely:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 26,
+      "ja": "寂しい・孤独な",
+      "en": "lonely",
+      "accepts": [
+        "lonely"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:great:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 26,
+      "ja": "偉大な・素晴らしい",
+      "en": "great",
+      "accepts": [
+        "great"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:everyday:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 26,
+      "ja": "毎日の・日常の",
+      "en": "everyday",
+      "accepts": [
+        "everyday"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:alone:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 26,
+      "ja": "ひとりで・単独で",
+      "en": "alone",
+      "accepts": [
+        "alone"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:below:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 26,
+      "ja": "下に・下方へ",
+      "en": "below",
+      "accepts": [
+        "below"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sixty:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 27,
+      "ja": "60（ろくじゅう）",
+      "en": "sixty",
+      "accepts": [
+        "sixty"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:expensive:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 27,
+      "ja": "高価な・費用がかかる",
+      "en": "expensive",
+      "accepts": [
+        "expensive"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:along:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 27,
+      "ja": "沿って・並んで",
+      "en": "along",
+      "accepts": [
+        "along"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:they:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 27,
+      "ja": "彼らは・それらは",
+      "en": "they",
+      "accepts": [
+        "they"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:move:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "動き・移動",
+      "en": "move",
+      "accepts": [
+        "move"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:pardon:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "許すこと・容赦",
+      "en": "pardon",
+      "accepts": [
+        "pardon"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:spend:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 27,
+      "ja": "使う・過ごす",
+      "en": "spend",
+      "accepts": [
+        "spend"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:tomorrow:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "明日・将来",
+      "en": "tomorrow",
+      "accepts": [
+        "tomorrow"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:for:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 27,
+      "ja": "〜のために・〜の間",
+      "en": "for",
+      "accepts": [
+        "for"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:mine:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 27,
+      "ja": "私のもの",
+      "en": "mine",
+      "accepts": [
+        "mine"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:best:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 27,
+      "ja": "最もよく・最高に",
+      "en": "best",
+      "accepts": [
+        "best"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:snowy:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 27,
+      "ja": "雪の・雪の降る",
+      "en": "snowy",
+      "accepts": [
+        "snowy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sweet:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 27,
+      "ja": "甘い・心地よい",
+      "en": "sweet",
+      "accepts": [
+        "sweet"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:monday:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "月曜日",
+      "en": "Monday",
+      "accepts": [
+        "monday"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:answer:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 27,
+      "ja": "答える・返事をする",
+      "en": "answer",
+      "accepts": [
+        "answer"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:mouse:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "ハツカネズミ（小型）",
+      "en": "mouse",
+      "accepts": [
+        "mouse"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:section:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "部分・部門",
+      "en": "section",
+      "accepts": [
+        "section"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:meeting:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "会議・会合",
+      "en": "meeting",
+      "accepts": [
+        "meeting"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sunny:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 27,
+      "ja": "晴れた・日当たりのよい",
+      "en": "sunny",
+      "accepts": [
+        "sunny"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:these:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 27,
+      "ja": "これら／これらの",
+      "en": "these",
+      "accepts": [
+        "these"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:start:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 28,
+      "ja": "始める・出発する",
+      "en": "start",
+      "accepts": [
+        "start"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:successful:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 28,
+      "ja": "成功した・順調な",
+      "en": "successful",
+      "accepts": [
+        "successful"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:tonight:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 28,
+      "ja": "今晩・今夜",
+      "en": "tonight",
+      "accepts": [
+        "tonight"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:side:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "側面・側・面",
+      "en": "side",
+      "accepts": [
+        "side"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:super:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 28,
+      "ja": "素晴らしい・最高の",
+      "en": "super",
+      "accepts": [
+        "super"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:thirteen:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 28,
+      "ja": "十三（13）",
+      "en": "thirteen",
+      "accepts": [
+        "thirteen"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:short:adv",
+      "grade": "4",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 28,
+      "ja": "短く・突然に",
+      "en": "short",
+      "accepts": [
+        "short"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:smoke:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "煙・喫煙",
+      "en": "smoke",
+      "accepts": [
+        "smoke"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:exercise:verb",
+      "grade": "4",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 28,
+      "ja": "運動する・行使する",
+      "en": "exercise",
+      "accepts": [
+        "exercise"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:strange:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 28,
+      "ja": "奇妙な・変な",
+      "en": "strange",
+      "accepts": [
+        "strange"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:than:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "conj",
+      "part": 28,
+      "ja": "〜よりも",
+      "en": "than",
+      "accepts": [
+        "than"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:shake:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "握手・揺れ・シェイク",
+      "en": "shake",
+      "accepts": [
+        "shake"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sky:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "空・天候",
+      "en": "sky",
+      "accepts": [
+        "sky"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:she:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 28,
+      "ja": "彼女は・彼女が",
+      "en": "she",
+      "accepts": [
+        "she"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:sun:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "太陽・日光",
+      "en": "sun",
+      "accepts": [
+        "sun"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:social:adj",
+      "grade": "4",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 28,
+      "ja": "社会の・社交的な",
+      "en": "social",
+      "accepts": [
+        "social"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:seventy:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "num",
+      "part": 28,
+      "ja": "七十（70）",
+      "en": "seventy",
+      "accepts": [
+        "seventy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:spring:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "春・ばね・泉",
+      "en": "spring",
+      "accepts": [
+        "spring"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:stone:noun",
+      "grade": "4",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "石・小石",
+      "en": "stone",
+      "accepts": [
+        "stone"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e4:some:other",
+      "grade": "4",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 28,
+      "ja": "いくらかの・いくつかの",
+      "en": "some",
+      "accepts": [
+        "some"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
     }
   ]
 }

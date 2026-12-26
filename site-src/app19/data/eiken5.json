@@ -1,15 +1,66 @@
 {
-  "schema_version": 1,
+  "version": 2,
   "grade": "5",
+  "prefix": "e5",
   "label": "5級目安（CEFR-J A1基礎）",
-  "credit": "CEFR-J Wordlist / Vocabulary Profile (Tono Laboratory, TUFS) 準拠レベル・品詞基準",
-  "total": 120,
-  "parts": 6,
+  "credit": "CEFR-J Wordlist / Vocabulary Profile Version 1.5 (Tono Laboratory, TUFS) 準拠レベル・品詞基準 + 独自学習用日本語訳（EJDict 参照）",
+  "total": 548,
+  "parts": 28,
+  "partSizes": [
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    8
+  ],
+  "posCounts": {
+    "noun": 375,
+    "verb": 64,
+    "adj": 45,
+    "adv": 34,
+    "other": 30
+  },
+  "subposCounts": {
+    "noun": 375,
+    "verb": 60,
+    "adj": 45,
+    "adv": 36,
+    "prep": 13,
+    "conj": 4,
+    "pron": 6,
+    "aux": 4,
+    "num": 0,
+    "other": 5
+  },
   "words": [
     {
       "id": "e5:apple:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "リンゴ",
       "en": "apple",
@@ -24,6 +75,7 @@
       "id": "e5:dog:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "犬",
       "en": "dog",
@@ -38,6 +90,7 @@
       "id": "e5:tokyo:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "東京",
       "en": "Tokyo",
@@ -52,6 +105,7 @@
       "id": "e5:cat:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "猫",
       "en": "cat",
@@ -66,6 +120,7 @@
       "id": "e5:book:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "本",
       "en": "book",
@@ -80,6 +135,7 @@
       "id": "e5:school:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "学校",
       "en": "school",
@@ -94,6 +150,7 @@
       "id": "e5:teacher:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "先生",
       "en": "teacher",
@@ -108,6 +165,7 @@
       "id": "e5:student:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "生徒・学生",
       "en": "student",
@@ -122,6 +180,7 @@
       "id": "e5:friend:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "友達",
       "en": "friend",
@@ -136,6 +195,7 @@
       "id": "e5:family:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "家族",
       "en": "family",
@@ -150,6 +210,7 @@
       "id": "e5:mother:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "母",
       "en": "mother",
@@ -165,6 +226,7 @@
       "id": "e5:father:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "父",
       "en": "father",
@@ -180,6 +242,7 @@
       "id": "e5:sister:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "姉・妹",
       "en": "sister",
@@ -194,6 +257,7 @@
       "id": "e5:brother:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "兄・弟",
       "en": "brother",
@@ -208,6 +272,7 @@
       "id": "e5:water:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "水",
       "en": "water",
@@ -222,6 +287,7 @@
       "id": "e5:milk:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "牛乳",
       "en": "milk",
@@ -236,6 +302,7 @@
       "id": "e5:bread:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "パン",
       "en": "bread",
@@ -250,6 +317,7 @@
       "id": "e5:house:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "家（建物）",
       "en": "house",
@@ -264,6 +332,7 @@
       "id": "e5:room:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "部屋",
       "en": "room",
@@ -278,6 +347,7 @@
       "id": "e5:desk:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 1,
       "ja": "机",
       "en": "desk",
@@ -292,6 +362,7 @@
       "id": "e5:chair:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "いす",
       "en": "chair",
@@ -306,6 +377,7 @@
       "id": "e5:pen:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "ペン",
       "en": "pen",
@@ -320,6 +392,7 @@
       "id": "e5:pencil:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "鉛筆",
       "en": "pencil",
@@ -334,6 +407,7 @@
       "id": "e5:bag:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "かばん",
       "en": "bag",
@@ -348,6 +422,7 @@
       "id": "e5:clock:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "時計（掛け・置き）",
       "en": "clock",
@@ -362,6 +437,7 @@
       "id": "e5:time:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "時間",
       "en": "time",
@@ -376,6 +452,7 @@
       "id": "e5:morning:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "朝",
       "en": "morning",
@@ -390,6 +467,7 @@
       "id": "e5:night:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "夜",
       "en": "night",
@@ -404,6 +482,7 @@
       "id": "e5:sunday:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "日曜日",
       "en": "Sunday",
@@ -418,6 +497,7 @@
       "id": "e5:summer:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "夏",
       "en": "summer",
@@ -432,6 +512,7 @@
       "id": "e5:winter:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "冬",
       "en": "winter",
@@ -446,6 +527,7 @@
       "id": "e5:flower:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "花",
       "en": "flower",
@@ -460,6 +542,7 @@
       "id": "e5:tree:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "木",
       "en": "tree",
@@ -474,6 +557,7 @@
       "id": "e5:park:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "公園",
       "en": "park",
@@ -488,6 +572,7 @@
       "id": "e5:station:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "駅",
       "en": "station",
@@ -502,6 +587,7 @@
       "id": "e5:train:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "電車",
       "en": "train",
@@ -516,6 +602,7 @@
       "id": "e5:bike:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "自転車",
       "en": "bike",
@@ -531,6 +618,7 @@
       "id": "e5:music:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "音楽",
       "en": "music",
@@ -545,6 +633,7 @@
       "id": "e5:soccer:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "サッカー",
       "en": "soccer",
@@ -559,6 +648,7 @@
       "id": "e5:color:noun",
       "grade": "5",
       "pos": "noun",
+      "subpos": "noun",
       "part": 2,
       "ja": "色",
       "en": "color",
@@ -574,6 +664,7 @@
       "id": "e5:go:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "行く",
       "en": "go",
@@ -588,6 +679,7 @@
       "id": "e5:come:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "来る",
       "en": "come",
@@ -602,6 +694,7 @@
       "id": "e5:eat:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "食べる",
       "en": "eat",
@@ -616,6 +709,7 @@
       "id": "e5:drink:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "飲む",
       "en": "drink",
@@ -630,6 +724,7 @@
       "id": "e5:read:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "読む",
       "en": "read",
@@ -644,6 +739,7 @@
       "id": "e5:write:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "書く",
       "en": "write",
@@ -658,6 +754,7 @@
       "id": "e5:speak:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "話す（言語を）",
       "en": "speak",
@@ -672,6 +769,7 @@
       "id": "e5:listen:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "聞く（耳を傾ける）",
       "en": "listen",
@@ -686,6 +784,7 @@
       "id": "e5:look:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "見る（目を向ける）",
       "en": "look",
@@ -700,6 +799,7 @@
       "id": "e5:watch:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "見る（テレビ・試合を）",
       "en": "watch",
@@ -714,6 +814,7 @@
       "id": "e5:see:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "見る・会う（目に入る）",
       "en": "see",
@@ -728,6 +829,7 @@
       "id": "e5:play:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "遊ぶ・演奏する",
       "en": "play",
@@ -742,6 +844,7 @@
       "id": "e5:study:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "勉強する",
       "en": "study",
@@ -756,6 +859,7 @@
       "id": "e5:like:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "好きである",
       "en": "like",
@@ -770,6 +874,7 @@
       "id": "e5:love:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "大好きである・愛する",
       "en": "love",
@@ -784,6 +889,7 @@
       "id": "e5:want:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "欲しい・〜したい",
       "en": "want",
@@ -798,6 +904,7 @@
       "id": "e5:have:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "持っている・食べる",
       "en": "have",
@@ -812,6 +919,7 @@
       "id": "e5:make:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "作る",
       "en": "make",
@@ -826,6 +934,7 @@
       "id": "e5:open:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "開ける",
       "en": "open",
@@ -840,6 +949,7 @@
       "id": "e5:close:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 3,
       "ja": "閉める",
       "en": "close",
@@ -854,6 +964,7 @@
       "id": "e5:run:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "走る",
       "en": "run",
@@ -868,6 +979,7 @@
       "id": "e5:walk:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "歩く",
       "en": "walk",
@@ -882,6 +994,7 @@
       "id": "e5:swim:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "泳ぐ",
       "en": "swim",
@@ -896,6 +1009,7 @@
       "id": "e5:sing:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "歌う",
       "en": "sing",
@@ -910,6 +1024,7 @@
       "id": "e5:dance:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "踊る",
       "en": "dance",
@@ -924,6 +1039,7 @@
       "id": "e5:cook:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "料理する",
       "en": "cook",
@@ -938,6 +1054,7 @@
       "id": "e5:sleep:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "眠る",
       "en": "sleep",
@@ -952,6 +1069,7 @@
       "id": "e5:live:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "住む",
       "en": "live",
@@ -966,6 +1084,7 @@
       "id": "e5:work:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "働く",
       "en": "work",
@@ -980,6 +1099,7 @@
       "id": "e5:help:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "手伝う・助ける",
       "en": "help",
@@ -994,6 +1114,7 @@
       "id": "e5:buy:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "買う",
       "en": "buy",
@@ -1008,6 +1129,7 @@
       "id": "e5:use:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "使う",
       "en": "use",
@@ -1022,6 +1144,7 @@
       "id": "e5:know:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "知っている",
       "en": "know",
@@ -1036,6 +1159,7 @@
       "id": "e5:think:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "思う・考える",
       "en": "think",
@@ -1050,6 +1174,7 @@
       "id": "e5:meet:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "会う",
       "en": "meet",
@@ -1064,6 +1189,7 @@
       "id": "e5:wash:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "洗う",
       "en": "wash",
@@ -1078,6 +1204,7 @@
       "id": "e5:clean:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "掃除する",
       "en": "clean",
@@ -1092,6 +1219,7 @@
       "id": "e5:sit:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "座る",
       "en": "sit",
@@ -1106,6 +1234,7 @@
       "id": "e5:stand:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "立つ",
       "en": "stand",
@@ -1120,6 +1249,7 @@
       "id": "e5:stop:verb",
       "grade": "5",
       "pos": "verb",
+      "subpos": "verb",
       "part": 4,
       "ja": "止まる・止める",
       "en": "stop",
@@ -1134,6 +1264,7 @@
       "id": "e5:big:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "大きい",
       "en": "big",
@@ -1149,6 +1280,7 @@
       "id": "e5:small:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "小さい",
       "en": "small",
@@ -1164,6 +1296,7 @@
       "id": "e5:new:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "新しい",
       "en": "new",
@@ -1178,6 +1311,7 @@
       "id": "e5:old:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "古い・年をとった",
       "en": "old",
@@ -1192,6 +1326,7 @@
       "id": "e5:good:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "良い",
       "en": "good",
@@ -1206,6 +1341,7 @@
       "id": "e5:bad:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "悪い",
       "en": "bad",
@@ -1220,6 +1356,7 @@
       "id": "e5:happy:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "うれしい・幸せな",
       "en": "happy",
@@ -1234,6 +1371,7 @@
       "id": "e5:sad:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "悲しい",
       "en": "sad",
@@ -1248,6 +1386,7 @@
       "id": "e5:hot:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "暑い・熱い",
       "en": "hot",
@@ -1262,6 +1401,7 @@
       "id": "e5:cold:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "寒い・冷たい",
       "en": "cold",
@@ -1276,6 +1416,7 @@
       "id": "e5:tall:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "背が高い",
       "en": "tall",
@@ -1290,6 +1431,7 @@
       "id": "e5:long:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "長い",
       "en": "long",
@@ -1304,6 +1446,7 @@
       "id": "e5:short:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "短い・背が低い",
       "en": "short",
@@ -1318,6 +1461,7 @@
       "id": "e5:fast:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "速い",
       "en": "fast",
@@ -1333,6 +1477,7 @@
       "id": "e5:slow:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "遅い（スピードが）",
       "en": "slow",
@@ -1347,6 +1492,7 @@
       "id": "e5:cute:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "かわいい",
       "en": "cute",
@@ -1361,6 +1507,7 @@
       "id": "e5:nice:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "すてきな・親切な",
       "en": "nice",
@@ -1375,6 +1522,7 @@
       "id": "e5:busy:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "忙しい",
       "en": "busy",
@@ -1389,6 +1537,7 @@
       "id": "e5:hungry:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "おなかがすいた",
       "en": "hungry",
@@ -1403,6 +1552,7 @@
       "id": "e5:kind:adj",
       "grade": "5",
       "pos": "adj",
+      "subpos": "adj",
       "part": 5,
       "ja": "親切な",
       "en": "kind",
@@ -1417,6 +1567,7 @@
       "id": "e5:very:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "とても",
       "en": "very",
@@ -1431,6 +1582,7 @@
       "id": "e5:always:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "いつも",
       "en": "always",
@@ -1445,6 +1597,7 @@
       "id": "e5:often:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "よく・しばしば",
       "en": "often",
@@ -1459,6 +1612,7 @@
       "id": "e5:sometimes:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "ときどき",
       "en": "sometimes",
@@ -1473,6 +1627,7 @@
       "id": "e5:never:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "決して〜ない",
       "en": "never",
@@ -1487,6 +1642,7 @@
       "id": "e5:here:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "ここに",
       "en": "here",
@@ -1501,6 +1657,7 @@
       "id": "e5:there:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "そこに・あそこに",
       "en": "there",
@@ -1515,6 +1672,7 @@
       "id": "e5:now:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "今",
       "en": "now",
@@ -1529,6 +1687,7 @@
       "id": "e5:today:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "今日",
       "en": "today",
@@ -1543,6 +1702,7 @@
       "id": "e5:tomorrow:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "明日",
       "en": "tomorrow",
@@ -1557,6 +1717,7 @@
       "id": "e5:yesterday:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "昨日",
       "en": "yesterday",
@@ -1571,6 +1732,7 @@
       "id": "e5:well:adv",
       "grade": "5",
       "pos": "adv",
+      "subpos": "adv",
       "part": 6,
       "ja": "上手に・よく",
       "en": "well",
@@ -1585,6 +1747,7 @@
       "id": "e5:under:other",
       "grade": "5",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜の下に",
       "en": "under",
@@ -1599,6 +1762,7 @@
       "id": "e5:near:other",
       "grade": "5",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜の近くに",
       "en": "near",
@@ -1613,6 +1777,7 @@
       "id": "e5:with:other",
       "grade": "5",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜と一緒に",
       "en": "with",
@@ -1627,6 +1792,7 @@
       "id": "e5:after:other",
       "grade": "5",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜のあとに",
       "en": "after",
@@ -1641,6 +1807,7 @@
       "id": "e5:before:other",
       "grade": "5",
       "pos": "other",
+      "subpos": "prep",
       "part": 6,
       "ja": "〜の前に",
       "en": "before",
@@ -1655,6 +1822,7 @@
       "id": "e5:because:other",
       "grade": "5",
       "pos": "other",
+      "subpos": "conj",
       "part": 6,
       "ja": "なぜなら〜だから",
       "en": "because",
@@ -1669,6 +1837,7 @@
       "id": "e5:when:other",
       "grade": "5",
       "pos": "other",
+      "subpos": "adv",
       "part": 6,
       "ja": "いつ（疑問詞）",
       "en": "when",
@@ -1683,6 +1852,7 @@
       "id": "e5:where:other",
       "grade": "5",
       "pos": "other",
+      "subpos": "adv",
       "part": 6,
       "ja": "どこに（疑問詞）",
       "en": "where",
@@ -1692,6 +1862,6444 @@
       "ipa": "/wer/",
       "example_en": "Where is the post office?",
       "example_ja": "郵便局はどこですか？"
+    },
+    {
+      "id": "e5:drink:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "飲み物",
+      "en": "drink",
+      "accepts": [
+        "drink"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:purple:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "紫・紫色",
+      "en": "purple",
+      "accepts": [
+        "purple"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:biscuit:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "ビスケット・小型パン",
+      "en": "biscuit",
+      "accepts": [
+        "biscuit"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:us:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 7,
+      "ja": "私たちを（に）",
+      "en": "us",
+      "accepts": [
+        "us"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:yard:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "ヤード・庭",
+      "en": "yard",
+      "accepts": [
+        "yard"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:glasses:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "眼鏡",
+      "en": "glasses",
+      "accepts": [
+        "glasses"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:scientist:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "科学者",
+      "en": "scientist",
+      "accepts": [
+        "scientist"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:turkey:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "トルコ・七面鳥",
+      "en": "turkey",
+      "accepts": [
+        "turkey"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fight:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "戦い・けんか",
+      "en": "fight",
+      "accepts": [
+        "fight"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:nationality:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "国籍・民族",
+      "en": "nationality",
+      "accepts": [
+        "nationality"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:volleyball:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "バレーボール",
+      "en": "volleyball",
+      "accepts": [
+        "volleyball"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:ride:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 7,
+      "ja": "（自転車・馬などに）乗る",
+      "en": "ride",
+      "accepts": [
+        "ride"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:coat:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "コート・上着",
+      "en": "coat",
+      "accepts": [
+        "coat"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:lesson:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "授業・課・教訓",
+      "en": "lesson",
+      "accepts": [
+        "lesson"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:hotel:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "ホテル",
+      "en": "hotel",
+      "accepts": [
+        "hotel"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:arm:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "腕",
+      "en": "arm",
+      "accepts": [
+        "arm"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:own:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 7,
+      "ja": "自分自身の",
+      "en": "own",
+      "accepts": [
+        "own"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:why:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 7,
+      "ja": "なぜ・どうして",
+      "en": "why",
+      "accepts": [
+        "why"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:jet:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "ジェット機・噴出",
+      "en": "jet",
+      "accepts": [
+        "jet"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:money:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 7,
+      "ja": "お金・金銭",
+      "en": "money",
+      "accepts": [
+        "money"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:phone:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "電話（略語・口語）",
+      "en": "phone",
+      "accepts": [
+        "phone"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:building:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "建物・ビル",
+      "en": "building",
+      "accepts": [
+        "building"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:grandmother:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "祖母・おばあさん",
+      "en": "grandmother",
+      "accepts": [
+        "grandmother"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fly:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "ハエ",
+      "en": "fly",
+      "accepts": [
+        "fly"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:dress:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "ドレス・服",
+      "en": "dress",
+      "accepts": [
+        "dress"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cookie:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "クッキー",
+      "en": "cookie",
+      "accepts": [
+        "cookie"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:kid:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "子ども・子ヤギ",
+      "en": "kid",
+      "accepts": [
+        "kid"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:hair:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "髪の毛・毛",
+      "en": "hair",
+      "accepts": [
+        "hair"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:tooth:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "歯",
+      "en": "tooth",
+      "accepts": [
+        "tooth"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sofa:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "ソファ（一般的）",
+      "en": "sofa",
+      "accepts": [
+        "sofa"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:no:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 8,
+      "ja": "いいえ",
+      "en": "no",
+      "accepts": [
+        "no"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:work:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "仕事・作業・勉強",
+      "en": "work",
+      "accepts": [
+        "work"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bucket:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "バケツ",
+      "en": "bucket",
+      "accepts": [
+        "bucket"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:red:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 8,
+      "ja": "赤い",
+      "en": "red",
+      "accepts": [
+        "red"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:mom:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "お母さん・ママ",
+      "en": "mom",
+      "accepts": [
+        "mom",
+        "mum"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:garbage:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "ごみ・生ごみ",
+      "en": "garbage",
+      "accepts": [
+        "garbage"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:let:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 8,
+      "ja": "（人に）〜させる",
+      "en": "let",
+      "accepts": [
+        "let"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:orange:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "オレンジ・オレンジ色",
+      "en": "orange",
+      "accepts": [
+        "orange"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:as:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 8,
+      "ja": "〜として／〜なので",
+      "en": "as",
+      "accepts": [
+        "as"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:player:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 8,
+      "ja": "選手・演奏者・俳優",
+      "en": "player",
+      "accepts": [
+        "player"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:button:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "ボタン",
+      "en": "button",
+      "accepts": [
+        "button"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:dancing:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "ダンス・踊ること",
+      "en": "dancing",
+      "accepts": [
+        "dancing"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:tea:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "お茶・紅茶",
+      "en": "tea",
+      "accepts": [
+        "tea"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cd:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "シーディー・CD",
+      "en": "CD",
+      "accepts": [
+        "cd"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:gift:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "贈り物・才能",
+      "en": "gift",
+      "accepts": [
+        "gift"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fun:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "楽しみ・おもしろいこと",
+      "en": "fun",
+      "accepts": [
+        "fun"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:paint:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "ペンキ・絵の具",
+      "en": "paint",
+      "accepts": [
+        "paint"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:mobile_phone:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "携帯電話",
+      "en": "mobile phone",
+      "accepts": [
+        "mobile phone"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:hometown:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "故郷・生まれ育った町",
+      "en": "hometown",
+      "accepts": [
+        "hometown"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:yet:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 9,
+      "ja": "まだ・もう",
+      "en": "yet",
+      "accepts": [
+        "yet"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:smith:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "かじ屋・職人",
+      "en": "smith",
+      "accepts": [
+        "smith"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:add:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 9,
+      "ja": "加える・足す",
+      "en": "add",
+      "accepts": [
+        "add"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:rice:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "米・ご飯",
+      "en": "rice",
+      "accepts": [
+        "rice"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bookstore:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "本屋・書店",
+      "en": "bookstore",
+      "accepts": [
+        "bookstore"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:lunch:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "昼食・ランチ",
+      "en": "lunch",
+      "accepts": [
+        "lunch"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:club:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "クラブ・部活動",
+      "en": "club",
+      "accepts": [
+        "club"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:design:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "デザイン・設計・図案",
+      "en": "design",
+      "accepts": [
+        "design"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:we:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 9,
+      "ja": "私たちは（が）",
+      "en": "we",
+      "accepts": [
+        "we"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:trip:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 9,
+      "ja": "旅行・旅",
+      "en": "trip",
+      "accepts": [
+        "trip"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:key:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 9,
+      "ja": "重要な・主要な",
+      "en": "key",
+      "accepts": [
+        "key"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bowl:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "どんぶり・茶わん・ボウル",
+      "en": "bowl",
+      "accepts": [
+        "bowl"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:painting:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "絵画・絵",
+      "en": "painting",
+      "accepts": [
+        "painting"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fan:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "扇風機・うちわ・ファン",
+      "en": "fan",
+      "accepts": [
+        "fan"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:else:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 10,
+      "ja": "そのほかに・別に",
+      "en": "else",
+      "accepts": [
+        "else"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:yogurt:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "ヨーグルト",
+      "en": "yogurt",
+      "accepts": [
+        "yogurt",
+        "yoghurt"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:salad:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "サラダ",
+      "en": "salad",
+      "accepts": [
+        "salad"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:home:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "家・家庭・故郷",
+      "en": "home",
+      "accepts": [
+        "home"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:course:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "進路・コース・講座",
+      "en": "course",
+      "accepts": [
+        "course"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:machine:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "機械",
+      "en": "machine",
+      "accepts": [
+        "machine"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:list:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "表・リスト・名簿",
+      "en": "list",
+      "accepts": [
+        "list"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:video:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "ビデオ・映像",
+      "en": "video",
+      "accepts": [
+        "video"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:up:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 10,
+      "ja": "〜の上に（を上がって）",
+      "en": "up",
+      "accepts": [
+        "up"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:grandma:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "おばあちゃん",
+      "en": "grandma",
+      "accepts": [
+        "grandma"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:age:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "年齢・時代",
+      "en": "age",
+      "accepts": [
+        "age"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:internet:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "インターネット",
+      "en": "Internet",
+      "accepts": [
+        "internet"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:due:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 10,
+      "ja": "支払うべき・予定の",
+      "en": "due",
+      "accepts": [
+        "due"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bottle:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "びん・ボトル",
+      "en": "bottle",
+      "accepts": [
+        "bottle"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:toy:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "おもちゃ",
+      "en": "toy",
+      "accepts": [
+        "toy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:size:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 10,
+      "ja": "大きさ・サイズ・寸法",
+      "en": "size",
+      "accepts": [
+        "size"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:jump:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 10,
+      "ja": "跳ぶ・ジャンプする",
+      "en": "jump",
+      "accepts": [
+        "jump"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:poor:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 11,
+      "ja": "貧しい・かわいそうな",
+      "en": "poor",
+      "accepts": [
+        "poor"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sentence:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "文・文章・判決",
+      "en": "sentence",
+      "accepts": [
+        "sentence"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cafe:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "カフェ・喫茶店",
+      "en": "cafe",
+      "accepts": [
+        "cafe"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bicycle:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "自転車（正式）",
+      "en": "bicycle",
+      "accepts": [
+        "bicycle"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:farmer:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "農家・農場主",
+      "en": "farmer",
+      "accepts": [
+        "farmer"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:me:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 11,
+      "ja": "私を・私に",
+      "en": "me",
+      "accepts": [
+        "me"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:ground:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "地面・土",
+      "en": "ground",
+      "accepts": [
+        "ground"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:vote:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "投票・票",
+      "en": "vote",
+      "accepts": [
+        "vote"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:egg:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "卵",
+      "en": "egg",
+      "accepts": [
+        "egg"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:husband:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "夫",
+      "en": "husband",
+      "accepts": [
+        "husband"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:door:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "ドア・扉",
+      "en": "door",
+      "accepts": [
+        "door"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:key:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "かぎ",
+      "en": "key",
+      "accepts": [
+        "key"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:album:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "アルバム",
+      "en": "album",
+      "accepts": [
+        "album"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cloth:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "布・生地",
+      "en": "cloth",
+      "accepts": [
+        "cloth"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:towel:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "タオル",
+      "en": "towel",
+      "accepts": [
+        "towel"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:pocket:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "ポケット",
+      "en": "pocket",
+      "accepts": [
+        "pocket"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:flat:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "アパート（英）・平面",
+      "en": "flat",
+      "accepts": [
+        "flat"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:reader:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 11,
+      "ja": "読者・リーダー",
+      "en": "reader",
+      "accepts": [
+        "reader"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:not:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 11,
+      "ja": "〜でない・〜しない",
+      "en": "not",
+      "accepts": [
+        "not"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:set:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 11,
+      "ja": "置く・設定する",
+      "en": "set",
+      "accepts": [
+        "set"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cinema:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "映画館・映画",
+      "en": "cinema",
+      "accepts": [
+        "cinema"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:piano:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "ピアノ",
+      "en": "piano",
+      "accepts": [
+        "piano"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:map:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "地図",
+      "en": "map",
+      "accepts": [
+        "map"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:flag:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "旗",
+      "en": "flag",
+      "accepts": [
+        "flag"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:singer:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "歌手",
+      "en": "singer",
+      "accepts": [
+        "singer"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:also:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 12,
+      "ja": "〜もまた",
+      "en": "also",
+      "accepts": [
+        "also"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:burger:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "ハンバーガー（略語）",
+      "en": "burger",
+      "accepts": [
+        "burger"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:jeans:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "ジーンズ",
+      "en": "jeans",
+      "accepts": [
+        "jeans"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:hard:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 12,
+      "ja": "硬い・難しい",
+      "en": "hard",
+      "accepts": [
+        "hard"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:of:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 12,
+      "ja": "〜の",
+      "en": "of",
+      "accepts": [
+        "of"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:ice_cream:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "アイスクリーム",
+      "en": "ice cream",
+      "accepts": [
+        "ice cream"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:practice:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "練習",
+      "en": "practice",
+      "accepts": [
+        "practice"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cousin:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "いとこ",
+      "en": "cousin",
+      "accepts": [
+        "cousin"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fruit:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "果物",
+      "en": "fruit",
+      "accepts": [
+        "fruit"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:ball:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "ボール・球",
+      "en": "ball",
+      "accepts": [
+        "ball"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:knife:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "ナイフ・包丁",
+      "en": "knife",
+      "accepts": [
+        "knife"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sea:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "海",
+      "en": "sea",
+      "accepts": [
+        "sea"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:talk:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 12,
+      "ja": "話す・しゃべる",
+      "en": "talk",
+      "accepts": [
+        "talk"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:copy:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "写し・コピー",
+      "en": "copy",
+      "accepts": [
+        "copy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:price:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 12,
+      "ja": "値段・価格",
+      "en": "price",
+      "accepts": [
+        "price"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:so:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "conj",
+      "part": 13,
+      "ja": "だから・それで",
+      "en": "so",
+      "accepts": [
+        "so"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:child:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "子供",
+      "en": "child",
+      "accepts": [
+        "child"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:play:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "遊び・試合・劇",
+      "en": "play",
+      "accepts": [
+        "play"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:best:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 13,
+      "ja": "一番よい・最高の",
+      "en": "best",
+      "accepts": [
+        "best"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:name:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "名前",
+      "en": "name",
+      "accepts": [
+        "name"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:classroom:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "教室",
+      "en": "classroom",
+      "accepts": [
+        "classroom"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sport:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "スポーツ・運動競技",
+      "en": "sport",
+      "accepts": [
+        "sport"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:brush:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "ブラシ・はけ",
+      "en": "brush",
+      "accepts": [
+        "brush"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:man:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "男性・男",
+      "en": "man",
+      "accepts": [
+        "man"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:jacket:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "ジャケット・上着",
+      "en": "jacket",
+      "accepts": [
+        "jacket"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:tv:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "テレビ（略語）",
+      "en": "TV",
+      "accepts": [
+        "tv"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fill:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 13,
+      "ja": "いっぱいにする・満たす",
+      "en": "fill",
+      "accepts": [
+        "fill"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:headache:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "頭痛",
+      "en": "headache",
+      "accepts": [
+        "headache"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cream:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "クリーム",
+      "en": "cream",
+      "accepts": [
+        "cream"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:wife:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "妻",
+      "en": "wife",
+      "accepts": [
+        "wife"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:test:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "テスト・試験",
+      "en": "test",
+      "accepts": [
+        "test"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:item:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "項目・品目",
+      "en": "item",
+      "accepts": [
+        "item"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:grape:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "ぶどう",
+      "en": "grape",
+      "accepts": [
+        "grape"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bus:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 13,
+      "ja": "バス",
+      "en": "bus",
+      "accepts": [
+        "bus"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:lot:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 13,
+      "ja": "たくさん・大いに",
+      "en": "lot",
+      "accepts": [
+        "lot"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:car:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "自動車・車",
+      "en": "car",
+      "accepts": [
+        "car"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:basketball:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "バスケットボール",
+      "en": "basketball",
+      "accepts": [
+        "basketball"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sugar:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "砂糖",
+      "en": "sugar",
+      "accepts": [
+        "sugar"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:telephone:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "電話・電話機（正式）",
+      "en": "telephone",
+      "accepts": [
+        "telephone"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:waitress:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "ウェイトレス",
+      "en": "waitress",
+      "accepts": [
+        "waitress"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:meat:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "肉",
+      "en": "meat",
+      "accepts": [
+        "meat"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:driver:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "運転手",
+      "en": "driver",
+      "accepts": [
+        "driver"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:vase:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "花瓶",
+      "en": "vase",
+      "accepts": [
+        "vase"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:he:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 14,
+      "ja": "彼は・彼が",
+      "en": "he",
+      "accepts": [
+        "he"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fast:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 14,
+      "ja": "速く・素早く",
+      "en": "fast",
+      "accepts": [
+        "fast"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:prince:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "王子",
+      "en": "prince",
+      "accepts": [
+        "prince"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:classmate:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "級友・同級生",
+      "en": "classmate",
+      "accepts": [
+        "classmate"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:swimming:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "水泳",
+      "en": "swimming",
+      "accepts": [
+        "swimming"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bee:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "ハチ・ミツバチ",
+      "en": "bee",
+      "accepts": [
+        "bee"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:get:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 14,
+      "ja": "手に入れる・得る",
+      "en": "get",
+      "accepts": [
+        "get"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:king:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "王・国王",
+      "en": "king",
+      "accepts": [
+        "king"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:opera:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "オペラ・歌劇",
+      "en": "opera",
+      "accepts": [
+        "opera"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:watch:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "腕時計",
+      "en": "watch",
+      "accepts": [
+        "watch"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:lazy:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 14,
+      "ja": "怠惰な・なまけものの",
+      "en": "lazy",
+      "accepts": [
+        "lazy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:tomato:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 14,
+      "ja": "トマト",
+      "en": "tomato",
+      "accepts": [
+        "tomato"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:collection:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "収集・コレクション",
+      "en": "collection",
+      "accepts": [
+        "collection"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:say:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 15,
+      "ja": "言う・述べる",
+      "en": "say",
+      "accepts": [
+        "say"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:baby:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "赤ちゃん・赤ん坊",
+      "en": "baby",
+      "accepts": [
+        "baby"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:how:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 15,
+      "ja": "どのように・どれくらい",
+      "en": "how",
+      "accepts": [
+        "how"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:engineer:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "技師・エンジニア",
+      "en": "engineer",
+      "accepts": [
+        "engineer"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:drum:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "太鼓・ドラム",
+      "en": "drum",
+      "accepts": [
+        "drum"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:musician:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "音楽家",
+      "en": "musician",
+      "accepts": [
+        "musician"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:job:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "仕事・職業",
+      "en": "job",
+      "accepts": [
+        "job"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:note:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "メモ・覚え書き",
+      "en": "note",
+      "accepts": [
+        "note"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:television:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "テレビ・テレビ放送（正式）",
+      "en": "television",
+      "accepts": [
+        "television"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:climb:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "登ること・登山",
+      "en": "climb",
+      "accepts": [
+        "climb"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:post:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "柱・郵便",
+      "en": "post",
+      "accepts": [
+        "post"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:shirt:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "シャツ",
+      "en": "shirt",
+      "accepts": [
+        "shirt"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:grandpa:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "おじいちゃん",
+      "en": "grandpa",
+      "accepts": [
+        "grandpa"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:hall:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "会館・広間・ホール",
+      "en": "hall",
+      "accepts": [
+        "hall"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:floor:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "床・階",
+      "en": "floor",
+      "accepts": [
+        "floor"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:off:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 15,
+      "ja": "離れた・消えた",
+      "en": "off",
+      "accepts": [
+        "off"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:at:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 15,
+      "ja": "〜に・〜で",
+      "en": "at",
+      "accepts": [
+        "at"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:boy:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "少年・男の子",
+      "en": "boy",
+      "accepts": [
+        "boy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:poster:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 15,
+      "ja": "ポスター",
+      "en": "poster",
+      "accepts": [
+        "poster"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:couch:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "長いす・ソファ（診察用も）",
+      "en": "couch",
+      "accepts": [
+        "couch"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:son:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "息子",
+      "en": "son",
+      "accepts": [
+        "son"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:theater:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "劇場・映画館",
+      "en": "theater",
+      "accepts": [
+        "theater",
+        "theatre"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:dollar:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "ドル",
+      "en": "dollar",
+      "accepts": [
+        "dollar"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fat:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 16,
+      "ja": "太った・脂肪の多い",
+      "en": "fat",
+      "accepts": [
+        "fat"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:juice:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "ジュース・果汁",
+      "en": "juice",
+      "accepts": [
+        "juice"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:be:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 16,
+      "ja": "〜である・いる",
+      "en": "be",
+      "accepts": [
+        "be"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:program:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "番組・プログラム",
+      "en": "program",
+      "accepts": [
+        "program",
+        "programme"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:credit_card:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "クレジットカード",
+      "en": "credit card",
+      "accepts": [
+        "credit card"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:swim:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "水泳・ひと泳ぎ",
+      "en": "swim",
+      "accepts": [
+        "swim"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:living_room:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "居間・リビング",
+      "en": "living room",
+      "accepts": [
+        "living room"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:review:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "復習・再検討・批評",
+      "en": "review",
+      "accepts": [
+        "review"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:yes:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 16,
+      "ja": "はい・そうです",
+      "en": "yes",
+      "accepts": [
+        "yes"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:birthday:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "誕生日",
+      "en": "birthday",
+      "accepts": [
+        "birthday"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:picnic:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "ピクニック",
+      "en": "picnic",
+      "accepts": [
+        "picnic"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:tool:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "道具・工具",
+      "en": "tool",
+      "accepts": [
+        "tool"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:ride:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "乗ること・ドライブ",
+      "en": "ride",
+      "accepts": [
+        "ride"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cop:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "警官",
+      "en": "cop",
+      "accepts": [
+        "cop"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:notebook:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 16,
+      "ja": "ノート",
+      "en": "notebook",
+      "accepts": [
+        "notebook"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:my:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "other",
+      "part": 16,
+      "ja": "私の",
+      "en": "my",
+      "accepts": [
+        "my"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:shy:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 17,
+      "ja": "恥ずかしがり屋の・内気な",
+      "en": "shy",
+      "accepts": [
+        "shy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cover:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "カバー・表紙・おおい",
+      "en": "cover",
+      "accepts": [
+        "cover"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:picture:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "絵・写真・映画",
+      "en": "picture",
+      "accepts": [
+        "picture"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bed:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "ベッド・花壇",
+      "en": "bed",
+      "accepts": [
+        "bed"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:leader:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "指導者・リーダー",
+      "en": "leader",
+      "accepts": [
+        "leader"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:shelf:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "棚",
+      "en": "shelf",
+      "accepts": [
+        "shelf"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:airplane:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "飛行機",
+      "en": "airplane",
+      "accepts": [
+        "airplane",
+        "aeroplane"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:college:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "大学・専門学校",
+      "en": "college",
+      "accepts": [
+        "college"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:no:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "other",
+      "part": 17,
+      "ja": "少しも〜ない・ゼロ",
+      "en": "no",
+      "accepts": [
+        "no"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:mean:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 17,
+      "ja": "意味する・意図する",
+      "en": "mean",
+      "accepts": [
+        "mean"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fever:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "熱・発熱",
+      "en": "fever",
+      "accepts": [
+        "fever"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:just:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 17,
+      "ja": "ちょうど・ただ〜だけ",
+      "en": "just",
+      "accepts": [
+        "just"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:dad:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "お父さん",
+      "en": "dad",
+      "accepts": [
+        "dad"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:poem:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "詩",
+      "en": "poem",
+      "accepts": [
+        "poem"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:grandparent:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "祖父母",
+      "en": "grandparent",
+      "accepts": [
+        "grandparent"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:black:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "黒・黒色",
+      "en": "black",
+      "accepts": [
+        "black"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:mobile:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "携帯電話・モビール",
+      "en": "mobile",
+      "accepts": [
+        "mobile"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:toilet:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "トイレ・便器",
+      "en": "toilet",
+      "accepts": [
+        "toilet"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:activity:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "活動・行事",
+      "en": "activity",
+      "accepts": [
+        "activity"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:jewelry:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 17,
+      "ja": "宝石類・装身具",
+      "en": "jewelry",
+      "accepts": [
+        "jewelry",
+        "jewellery"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:chicken:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "鶏・鶏肉",
+      "en": "chicken",
+      "accepts": [
+        "chicken"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:song:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "歌",
+      "en": "song",
+      "accepts": [
+        "song"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:gray:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 18,
+      "ja": "灰色の",
+      "en": "gray",
+      "accepts": [
+        "gray",
+        "grey"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bedroom:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "寝室",
+      "en": "bedroom",
+      "accepts": [
+        "bedroom"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:match:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "試合・マッチ",
+      "en": "match",
+      "accepts": [
+        "match"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:pay:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 18,
+      "ja": "支払う",
+      "en": "pay",
+      "accepts": [
+        "pay"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:hat:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "帽子",
+      "en": "hat",
+      "accepts": [
+        "hat"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:worker:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "労働者・働く人",
+      "en": "worker",
+      "accepts": [
+        "worker"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:once:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 18,
+      "ja": "1回・かつて",
+      "en": "once",
+      "accepts": [
+        "once"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:address:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "住所・演説",
+      "en": "address",
+      "accepts": [
+        "address"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cd_player:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "CDプレーヤー",
+      "en": "CD player",
+      "accepts": [
+        "cd player"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:farm:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "農場・牧場",
+      "en": "farm",
+      "accepts": [
+        "farm"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sailor:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "船員・水夫",
+      "en": "sailor",
+      "accepts": [
+        "sailor"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:blue:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "青・青色",
+      "en": "blue",
+      "accepts": [
+        "blue"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:page:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "ページ",
+      "en": "page",
+      "accepts": [
+        "page"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:mum:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "お母さん",
+      "en": "mum",
+      "accepts": [
+        "mum",
+        "mom"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:dvd:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "ディーヴィーディー",
+      "en": "DVD",
+      "accepts": [
+        "dvd"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:chocolate:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "チョコレート",
+      "en": "chocolate",
+      "accepts": [
+        "chocolate"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:yellow:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 18,
+      "ja": "黄・黄色",
+      "en": "yellow",
+      "accepts": [
+        "yellow"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:if:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "conj",
+      "part": 18,
+      "ja": "もし〜なら",
+      "en": "if",
+      "accepts": [
+        "if"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sandwich:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "サンドイッチ",
+      "en": "sandwich",
+      "accepts": [
+        "sandwich"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:corn:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "とうもろこし・穀物",
+      "en": "corn",
+      "accepts": [
+        "corn"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bean:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "豆",
+      "en": "bean",
+      "accepts": [
+        "bean"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:field:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "野原・畑・競技場",
+      "en": "field",
+      "accepts": [
+        "field"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:event:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "出来事・行事",
+      "en": "event",
+      "accepts": [
+        "event"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:uncle:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "おじ",
+      "en": "uncle",
+      "accepts": [
+        "uncle"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:truck:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "トラック",
+      "en": "truck",
+      "accepts": [
+        "truck"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:seat:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "座席・いす",
+      "en": "seat",
+      "accepts": [
+        "seat"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:drama:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "劇・ドラマ",
+      "en": "drama",
+      "accepts": [
+        "drama"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:in:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 19,
+      "ja": "〜の中に・〜に",
+      "en": "in",
+      "accepts": [
+        "in"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:run:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "走ること・ランニング",
+      "en": "run",
+      "accepts": [
+        "run"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:coffee:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "コーヒー",
+      "en": "coffee",
+      "accepts": [
+        "coffee"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:grammar:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "文法",
+      "en": "grammar",
+      "accepts": [
+        "grammar"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:mail:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "郵便・メール",
+      "en": "mail",
+      "accepts": [
+        "mail"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:put:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 19,
+      "ja": "置く",
+      "en": "put",
+      "accepts": [
+        "put"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:ok:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 19,
+      "ja": "問題なく・うまく",
+      "en": "OK",
+      "accepts": [
+        "ok",
+        "okay"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:t-shirt:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "Tシャツ",
+      "en": "T-shirt",
+      "accepts": [
+        "t-shirt",
+        "t shirt",
+        "tee-shirt",
+        "tee shirt"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:plane:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "飛行機・平面",
+      "en": "plane",
+      "accepts": [
+        "plane"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:game:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 19,
+      "ja": "試合・ゲーム",
+      "en": "game",
+      "accepts": [
+        "game"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:high:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 19,
+      "ja": "高い",
+      "en": "high",
+      "accepts": [
+        "high"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:shopping:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "買い物",
+      "en": "shopping",
+      "accepts": [
+        "shopping"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cartoon:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "漫画・アニメ",
+      "en": "cartoon",
+      "accepts": [
+        "cartoon"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:note:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 20,
+      "ja": "気づく・メモする",
+      "en": "note",
+      "accepts": [
+        "note"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:ice:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "氷",
+      "en": "ice",
+      "accepts": [
+        "ice"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bank:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "銀行・土手",
+      "en": "bank",
+      "accepts": [
+        "bank"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:palace:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "宮殿",
+      "en": "palace",
+      "accepts": [
+        "palace"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:tennis:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "テニス",
+      "en": "tennis",
+      "accepts": [
+        "tennis"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:stage:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "舞台・段階",
+      "en": "stage",
+      "accepts": [
+        "stage"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:factory:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "工場",
+      "en": "factory",
+      "accepts": [
+        "factory"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:magazine:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "雑誌",
+      "en": "magazine",
+      "accepts": [
+        "magazine"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:candy:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "キャンディ・お菓子",
+      "en": "candy",
+      "accepts": [
+        "candy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:business:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "仕事・商売",
+      "en": "business",
+      "accepts": [
+        "business"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:glass:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "コップ・ガラス",
+      "en": "glass",
+      "accepts": [
+        "glass"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:town:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "町",
+      "en": "town",
+      "accepts": [
+        "town"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:potato:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "ジャガイモ",
+      "en": "potato",
+      "accepts": [
+        "potato"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:ago:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 20,
+      "ja": "〜前に",
+      "en": "ago",
+      "accepts": [
+        "ago"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:word:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "単語・言葉",
+      "en": "word",
+      "accepts": [
+        "word"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:or:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "conj",
+      "part": 20,
+      "ja": "または・それとも",
+      "en": "or",
+      "accepts": [
+        "or"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:girlfriend:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 20,
+      "ja": "女友達・恋人",
+      "en": "girlfriend",
+      "accepts": [
+        "girlfriend"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:dry:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 20,
+      "ja": "乾いた・乾燥した",
+      "en": "dry",
+      "accepts": [
+        "dry"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sir:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "（男性への敬称）〜様",
+      "en": "sir",
+      "accepts": [
+        "sir"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cap:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "帽子・キャップ",
+      "en": "cap",
+      "accepts": [
+        "cap"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:may:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "aux",
+      "part": 21,
+      "ja": "〜してもよい・〜かもしれない",
+      "en": "may",
+      "accepts": [
+        "may"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:banana:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "バナナ",
+      "en": "banana",
+      "accepts": [
+        "banana"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:true:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 21,
+      "ja": "本当の・真実の",
+      "en": "true",
+      "accepts": [
+        "true"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:file:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "ファイル・書類つづり",
+      "en": "file",
+      "accepts": [
+        "file"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:grass:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "草・芝生",
+      "en": "grass",
+      "accepts": [
+        "grass"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:a:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "other",
+      "part": 21,
+      "ja": "1つの・ある（子音の前）",
+      "en": "a",
+      "accepts": [
+        "a"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:photo:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "写真",
+      "en": "photo",
+      "accepts": [
+        "photo"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:daughter:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "娘",
+      "en": "daughter",
+      "accepts": [
+        "daughter"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:out:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 21,
+      "ja": "外へ・外で",
+      "en": "out",
+      "accepts": [
+        "out"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:hill:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "丘・小山",
+      "en": "hill",
+      "accepts": [
+        "hill"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:swimming_pool:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "水泳プール",
+      "en": "swimming pool",
+      "accepts": [
+        "swimming pool"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:leaf:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "葉",
+      "en": "leaf",
+      "accepts": [
+        "leaf"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:kite:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "たこ（凧）",
+      "en": "kite",
+      "accepts": [
+        "kite"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:reading:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "読書",
+      "en": "reading",
+      "accepts": [
+        "reading"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:card:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "カード・トランプ",
+      "en": "card",
+      "accepts": [
+        "card"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:box:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "箱",
+      "en": "box",
+      "accepts": [
+        "box"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:dictionary:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "辞書",
+      "en": "dictionary",
+      "accepts": [
+        "dictionary"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:pet:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 21,
+      "ja": "ペット",
+      "en": "pet",
+      "accepts": [
+        "pet"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sale:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "特売・販売",
+      "en": "sale",
+      "accepts": [
+        "sale"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:class:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "クラス・授業",
+      "en": "class",
+      "accepts": [
+        "class"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:must:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "aux",
+      "part": 22,
+      "ja": "〜しなければならない",
+      "en": "must",
+      "accepts": [
+        "must"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:boyfriend:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "男友達・恋人",
+      "en": "boyfriend",
+      "accepts": [
+        "boyfriend"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:an:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "other",
+      "part": 22,
+      "ja": "1つの・ある（母音の前）",
+      "en": "an",
+      "accepts": [
+        "an"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:olympics:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "オリンピック",
+      "en": "Olympics",
+      "accepts": [
+        "olympics"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:writer:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "作家・筆者",
+      "en": "writer",
+      "accepts": [
+        "writer"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:radio:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "ラジオ",
+      "en": "radio",
+      "accepts": [
+        "radio"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:full:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 22,
+      "ja": "いっぱいの・満ちた",
+      "en": "full",
+      "accepts": [
+        "full"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:vegetable:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "野菜",
+      "en": "vegetable",
+      "accepts": [
+        "vegetable"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:hamburger:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "ハンバーガー（正式）",
+      "en": "hamburger",
+      "accepts": [
+        "hamburger"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:paragraph:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "段落",
+      "en": "paragraph",
+      "accepts": [
+        "paragraph"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:tower:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "塔・タワー",
+      "en": "tower",
+      "accepts": [
+        "tower"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:ship:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "船",
+      "en": "ship",
+      "accepts": [
+        "ship"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cup:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "カップ・茶碗",
+      "en": "cup",
+      "accepts": [
+        "cup"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bar:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "棒・バー",
+      "en": "bar",
+      "accepts": [
+        "bar"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fishing:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "釣り・漁業",
+      "en": "fishing",
+      "accepts": [
+        "fishing"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:then:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 22,
+      "ja": "その時・それから",
+      "en": "then",
+      "accepts": [
+        "then"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:pool:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "プール・水たまり",
+      "en": "pool",
+      "accepts": [
+        "pool"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:actor:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 22,
+      "ja": "俳優",
+      "en": "actor",
+      "accepts": [
+        "actor"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:soup:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "スープ",
+      "en": "soup",
+      "accepts": [
+        "soup"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cold:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "風邪・寒さ",
+      "en": "cold",
+      "accepts": [
+        "cold"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:feed:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "えさ・食事",
+      "en": "feed",
+      "accepts": [
+        "feed"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:birth:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "誕生・生まれ",
+      "en": "birth",
+      "accepts": [
+        "birth"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:aunt:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "おば",
+      "en": "aunt",
+      "accepts": [
+        "aunt"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:newspaper:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "新聞",
+      "en": "newspaper",
+      "accepts": [
+        "newspaper"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:white:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "白・白色",
+      "en": "white",
+      "accepts": [
+        "white"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:hole:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "穴",
+      "en": "hole",
+      "accepts": [
+        "hole"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:taxi:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "タクシー",
+      "en": "taxi",
+      "accepts": [
+        "taxi"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:officer:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "警官・役員",
+      "en": "officer",
+      "accepts": [
+        "officer"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:subway:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "地下鉄",
+      "en": "subway",
+      "accepts": [
+        "subway"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:corner:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "角・隅",
+      "en": "corner",
+      "accepts": [
+        "corner"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:do:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 23,
+      "ja": "する・行う",
+      "en": "do",
+      "accepts": [
+        "do"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:green:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 23,
+      "ja": "緑の・緑色の",
+      "en": "green",
+      "accepts": [
+        "green"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:past:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 23,
+      "ja": "通り過ぎて",
+      "en": "past",
+      "accepts": [
+        "past"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:board:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "板・黒板",
+      "en": "board",
+      "accepts": [
+        "board"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fish:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "魚",
+      "en": "fish",
+      "accepts": [
+        "fish"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:drive:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "ドライブ・運転",
+      "en": "drive",
+      "accepts": [
+        "drive"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:i:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 23,
+      "ja": "私は・私が",
+      "en": "I",
+      "accepts": [
+        "i"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:pants:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 23,
+      "ja": "ズボン（米）",
+      "en": "pants",
+      "accepts": [
+        "pants"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:by:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 24,
+      "ja": "〜のそばに／〜によって",
+      "en": "by",
+      "accepts": [
+        "by"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:skirt:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "スカート",
+      "en": "skirt",
+      "accepts": [
+        "skirt"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cook:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "料理人・コック",
+      "en": "cook",
+      "accepts": [
+        "cook"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:ok:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 24,
+      "ja": "大丈夫な・問題ない",
+      "en": "OK",
+      "accepts": [
+        "ok",
+        "okay"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:email:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "電子メール",
+      "en": "email",
+      "accepts": [
+        "email",
+        "e-mail",
+        "e mail"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:pay:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "給料・賃金",
+      "en": "pay",
+      "accepts": [
+        "pay"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:dance:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "ダンス・踊り",
+      "en": "dance",
+      "accepts": [
+        "dance"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:apron:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "エプロン・前掛け",
+      "en": "apron",
+      "accepts": [
+        "apron"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:store:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "店・商店",
+      "en": "store",
+      "accepts": [
+        "store"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fly:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 24,
+      "ja": "飛ぶ・飛行機で行く",
+      "en": "fly",
+      "accepts": [
+        "fly"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:baseball:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "野球",
+      "en": "baseball",
+      "accepts": [
+        "baseball"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:camp:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "キャンプ・野営地",
+      "en": "camp",
+      "accepts": [
+        "camp"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:partner:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "相手・パートナー",
+      "en": "partner",
+      "accepts": [
+        "partner"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:too:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 24,
+      "ja": "〜もまた・あまりにも",
+      "en": "too",
+      "accepts": [
+        "too"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:article:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "記事・品物",
+      "en": "article",
+      "accepts": [
+        "article"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:food:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "食べ物・食品",
+      "en": "food",
+      "accepts": [
+        "food"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:dining_room:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "食堂・ダイニングルーム",
+      "en": "dining room",
+      "accepts": [
+        "dining room"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:guitar:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "ギター",
+      "en": "guitar",
+      "accepts": [
+        "guitar"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:shoe:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "靴（片方）",
+      "en": "shoe",
+      "accepts": [
+        "shoe"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:waiter:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 24,
+      "ja": "ウェイター・給仕人",
+      "en": "waiter",
+      "accepts": [
+        "waiter"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:shower:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "シャワー・にわか雨",
+      "en": "shower",
+      "accepts": [
+        "shower"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bathroom:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "浴室・トイレ",
+      "en": "bathroom",
+      "accepts": [
+        "bathroom"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:case:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "場合・箱・事例",
+      "en": "case",
+      "accepts": [
+        "case"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:princess:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "王女・お姫様",
+      "en": "princess",
+      "accepts": [
+        "princess"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:keep:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 25,
+      "ja": "保つ・取っておく",
+      "en": "keep",
+      "accepts": [
+        "keep"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:office:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "事務所・オフィス",
+      "en": "office",
+      "accepts": [
+        "office"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:trousers:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "ズボン（英）",
+      "en": "trousers",
+      "accepts": [
+        "trousers"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:football:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "フットボール・サッカー",
+      "en": "football",
+      "accepts": [
+        "football"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:math:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "数学",
+      "en": "math",
+      "accepts": [
+        "math",
+        "maths"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:window:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "窓",
+      "en": "window",
+      "accepts": [
+        "window"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:lady:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "淑女・婦人",
+      "en": "lady",
+      "accepts": [
+        "lady"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bell:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "鐘・ベル・鈴",
+      "en": "bell",
+      "accepts": [
+        "bell"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:hi:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "other",
+      "part": 25,
+      "ja": "やあ・こんにちは",
+      "en": "hi",
+      "accepts": [
+        "hi"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:gold:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 25,
+      "ja": "金色の・金製の",
+      "en": "gold",
+      "accepts": [
+        "gold"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:away:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 25,
+      "ja": "離れて・向こうへ",
+      "en": "away",
+      "accepts": [
+        "away"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:smoking:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "喫煙",
+      "en": "smoking",
+      "accepts": [
+        "smoking"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:news:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "ニュース・知らせ",
+      "en": "news",
+      "accepts": [
+        "news"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:rude:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 25,
+      "ja": "失礼な・無作法な",
+      "en": "rude",
+      "accepts": [
+        "rude"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:church:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "教会",
+      "en": "church",
+      "accepts": [
+        "church"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:table:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 25,
+      "ja": "テーブル・食卓・表",
+      "en": "table",
+      "accepts": [
+        "table"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:speech:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "スピーチ・演説",
+      "en": "speech",
+      "accepts": [
+        "speech"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:butter:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "バター",
+      "en": "butter",
+      "accepts": [
+        "butter"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:thin:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 26,
+      "ja": "薄い・細い・やせた",
+      "en": "thin",
+      "accepts": [
+        "thin"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cake:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "ケーキ",
+      "en": "cake",
+      "accepts": [
+        "cake"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:owner:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "持ち主・所有者",
+      "en": "owner",
+      "accepts": [
+        "owner"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:art:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "芸術・美術",
+      "en": "art",
+      "accepts": [
+        "art"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:will:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "aux",
+      "part": 26,
+      "ja": "〜だろう・するつもりだ",
+      "en": "will",
+      "accepts": [
+        "will"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:meal:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "食事",
+      "en": "meal",
+      "accepts": [
+        "meal"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fairy:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "妖精",
+      "en": "fairy",
+      "accepts": [
+        "fairy"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:dish:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "皿・料理",
+      "en": "dish",
+      "accepts": [
+        "dish"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sick:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 26,
+      "ja": "病気の・気分が悪い",
+      "en": "sick",
+      "accepts": [
+        "sick"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:parent:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "親（父または母）",
+      "en": "parent",
+      "accepts": [
+        "parent"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:grandfather:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "祖父・おじいさん",
+      "en": "grandfather",
+      "accepts": [
+        "grandfather"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:bath:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "風呂・入浴",
+      "en": "bath",
+      "accepts": [
+        "bath"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:it:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "pron",
+      "part": 26,
+      "ja": "それ（を・は）",
+      "en": "it",
+      "accepts": [
+        "it"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:much:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 26,
+      "ja": "ずっと・大いに",
+      "en": "much",
+      "accepts": [
+        "much"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cut:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 26,
+      "ja": "切る・切断する",
+      "en": "cut",
+      "accepts": [
+        "cut"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:doll:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "人形",
+      "en": "doll",
+      "accepts": [
+        "doll"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:war:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "戦争",
+      "en": "war",
+      "accepts": [
+        "war"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:reporter:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 26,
+      "ja": "記者・リポーター",
+      "en": "reporter",
+      "accepts": [
+        "reporter"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:band:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "バンド・帯",
+      "en": "band",
+      "accepts": [
+        "band"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:same:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 27,
+      "ja": "同じように",
+      "en": "same",
+      "accepts": [
+        "same"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:coke:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "コーラ",
+      "en": "coke",
+      "accepts": [
+        "coke"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:paper:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "紙・新聞",
+      "en": "paper",
+      "accepts": [
+        "paper"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:well:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 27,
+      "ja": "元気な・健康な",
+      "en": "well",
+      "accepts": [
+        "well"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:temple:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "寺・神殿",
+      "en": "temple",
+      "accepts": [
+        "temple"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:gray:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "灰色・グレー",
+      "en": "gray",
+      "accepts": [
+        "gray",
+        "grey"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:rain:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "雨",
+      "en": "rain",
+      "accepts": [
+        "rain"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sell:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 27,
+      "ja": "売る・販売する",
+      "en": "sell",
+      "accepts": [
+        "sell"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:block:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "ブロック・街区",
+      "en": "block",
+      "accepts": [
+        "block"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:coach:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "コーチ・指導者",
+      "en": "coach",
+      "accepts": [
+        "coach"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:pizza:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "ピザ",
+      "en": "pizza",
+      "accepts": [
+        "pizza"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:wall:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "壁・塀",
+      "en": "wall",
+      "accepts": [
+        "wall"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:can:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "aux",
+      "part": 27,
+      "ja": "〜できる",
+      "en": "can",
+      "accepts": [
+        "can"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:on:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 27,
+      "ja": "〜の上に／〜に（曜日）",
+      "en": "on",
+      "accepts": [
+        "on"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:saw:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "のこぎり",
+      "en": "saw",
+      "accepts": [
+        "saw"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:boat:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "ボート・小舟",
+      "en": "boat",
+      "accepts": [
+        "boat"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:snow:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "雪",
+      "en": "snow",
+      "accepts": [
+        "snow"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fair:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 27,
+      "ja": "公正な・公平な",
+      "en": "fair",
+      "accepts": [
+        "fair"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:computer:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 27,
+      "ja": "コンピューター",
+      "en": "computer",
+      "accepts": [
+        "computer"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:color:verb",
+      "grade": "5",
+      "pos": "verb",
+      "subpos": "verb",
+      "part": 28,
+      "ja": "色を塗る・染める",
+      "en": "color",
+      "accepts": [
+        "color",
+        "colour"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:to:other",
+      "grade": "5",
+      "pos": "other",
+      "subpos": "prep",
+      "part": 28,
+      "ja": "〜へ・〜まで",
+      "en": "to",
+      "accepts": [
+        "to"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:sign:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "標識・合図・印",
+      "en": "sign",
+      "accepts": [
+        "sign"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:both:adv",
+      "grade": "5",
+      "pos": "adv",
+      "subpos": "adv",
+      "part": 28,
+      "ja": "両方とも",
+      "en": "both",
+      "accepts": [
+        "both"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:cheese:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "チーズ",
+      "en": "cheese",
+      "accepts": [
+        "cheese"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:shop:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "店・小売店",
+      "en": "shop",
+      "accepts": [
+        "shop"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:fun:adj",
+      "grade": "5",
+      "pos": "adj",
+      "subpos": "adj",
+      "part": 28,
+      "ja": "楽しい・おもしろい",
+      "en": "fun",
+      "accepts": [
+        "fun"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
+    },
+    {
+      "id": "e5:beef:noun",
+      "grade": "5",
+      "pos": "noun",
+      "subpos": "noun",
+      "part": 28,
+      "ja": "牛肉",
+      "en": "beef",
+      "accepts": [
+        "beef"
+      ],
+      "ipa": "",
+      "example_en": "",
+      "example_ja": ""
     }
   ]
 }

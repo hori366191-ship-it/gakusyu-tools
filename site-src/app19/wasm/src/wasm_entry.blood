@@ -106,11 +106,17 @@ pub fn app_resize(handle: u32, rw: u32, rh: u32, ow: u32, oh: u32) {
 pub fn app_pointer(handle: u32, kind: u32, nx: f32, ny: f32, rad: f32) {
     if handle == 0 { return }
     provide { WasmEnv, AudioLive, UiLive } {
-        provide { std.Unsafe } {
+        let ui_ev: i32 = provide { std.Unsafe } {
             let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
             let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
-            app19.app.app_pointer(mut st, kind, nx, ny, rad)
+            app19.app.app_pointer_core(mut st, kind, nx, ny, rad)
+            let ev: i32 = app19.app.app_take_pending_ui_key(mut st)
             std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+            ev
+        }
+        // リエンタラント呼び出し（app_set_view 等）を上書きしないよう状態書き戻し完了後に通知する
+        if ui_ev >= 0 {
+            app19.host.UiHost.status(1, ui_ev, 0, 0)
         }
     }
 }
@@ -119,11 +125,16 @@ pub fn app_pointer(handle: u32, kind: u32, nx: f32, ny: f32, rad: f32) {
 pub fn app_key(handle: u32, idx: u32) {
     if handle == 0 { return }
     provide { WasmEnv, AudioLive, UiLive } {
-        provide { std.Unsafe } {
+        let ui_ev: i32 = provide { std.Unsafe } {
             let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
             let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
-            app19.app.app_trigger_key(mut st, idx)
+            app19.app.app_trigger_key_core(mut st, idx)
+            let ev: i32 = app19.app.app_take_pending_ui_key(mut st)
             std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+            ev
+        }
+        if ui_ev >= 0 {
+            app19.host.UiHost.status(1, ui_ev, 0, 0)
         }
     }
 }
@@ -132,11 +143,16 @@ pub fn app_key(handle: u32, idx: u32) {
 pub fn app_key_held(handle: u32, idx: u32, held: u32) {
     if handle == 0 { return }
     provide { WasmEnv, AudioLive, UiLive } {
-        provide { std.Unsafe } {
+        let ui_ev: i32 = provide { std.Unsafe } {
             let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
             let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
-            app19.app.app_key_held(mut st, idx, held != 0)
+            app19.app.app_key_held_core(mut st, idx, held != 0)
+            let ev: i32 = app19.app.app_take_pending_ui_key(mut st)
             std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+            ev
+        }
+        if ui_ev >= 0 {
+            app19.host.UiHost.status(1, ui_ev, 0, 0)
         }
     }
 }
@@ -160,6 +176,48 @@ pub fn app_set_view(handle: u32, mode: u32) {
         let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
         app19.app.app_set_view(mut st, mode)
         std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_view_mode")
+pub fn app_view_mode(handle: u32) -> u32 {
+    if handle == 0 { return 0 }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        st.mech.view_mode
+    }
+}
+
+@export("app_feed_tape")
+pub fn app_feed_tape(handle: u32, lines: f32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_feed_tape(mut st, lines)
+        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_reset_paper")
+pub fn app_reset_paper(handle: u32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_reset_paper(mut st)
+        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_carriage_x")
+pub fn app_carriage_x(handle: u32) -> f32 {
+    if handle == 0 { return 0.0 }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        st.mech.carriage_x
     }
 }
 

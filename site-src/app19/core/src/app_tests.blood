@@ -32,23 +32,40 @@ test "app lifecycle bake resize press and rest skip" {
     }
 }
 
-// Tier 1 テスト 2: 全5視点＆デスクトップ/スマホ両アスペクト比でカメラ行列が有限
-test "all 5 view modes and portrait aspect stay finite" {
+// Tier 1 テスト 2: 全6視点（練習ズーム含む）＆横長スマホ・タブレット・縦長スマホでカメラ行列が有限
+test "all 6 view modes and mobile tablet aspects stay finite" {
     provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
         let st = app19.app.app_new(42, false)
         app19.app.app_bake(mut st, 0)
         app19.app.app_bake(mut st, 1)
         app19.app.app_bake(mut st, 2)
-        app19.app.app_resize(mut st, 390, 844, 390, 844)
-        for v in 0u32..5 {
+        app19.app.app_resize(mut st, 844, 390, 844, 390)
+        for v in 0u32..6 {
             app19.app.app_set_view(mut st, v)
-            for _ in 0u32..25 {
+            for _ in 0u32..35 {
                 let _ = app19.app.app_frame(mut st, 0.03, 1)
             }
             for i in 0u64..16 {
                 assert std.f32.is_finite(st.render.inv_vp.m[i])
             }
         }
+        // 練習ズーム(5)時は全47キーがNDC画面内 [-0.98, 0.98] に収まりレイキャストも厳密一致する
+        app19.app.app_set_view(mut st, 5)
+        for _ in 0u32..40 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+        let vp = app19.math.mat4_inv(st.render.inv_vp)
+        for k in 0u32..47 {
+            let (kx, ky, kz, _) = app19.physics.key_layout(k)
+            let ndc = app19.math.mat4_transform_pt(vp, app19.math.v3(kx, ky, kz))
+            assert ndc.x >= -0.98 && ndc.x <= 0.98
+            assert ndc.y >= -0.98 && ndc.y <= 0.98
+        }
+        // タブレット(1024x768)＆縦長(390x844)でも有限
+        app19.app.app_resize(mut st, 1024, 768, 1024, 768)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        for i in 0u64..16 { assert std.f32.is_finite(st.render.inv_vp.m[i]) }
+        app19.app.app_resize(mut st, 390, 844, 390, 844)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        for i in 0u64..16 { assert std.f32.is_finite(st.render.inv_vp.m[i]) }
     }
 }
 
@@ -150,7 +167,7 @@ test "key hold release and carriage return state invariants" {
             let _ = app19.app.app_frame(mut st, 0.02, 1)
         }
         assert st.mech.key_pos[16] < 0.01
-        assert std.f32.abs(st.mech.carriage_x) < 0.05
+        assert std.f32.abs(st.mech.carriage_x - app19.physics.CARRIAGE_START_X) < 0.05
         assert st.mech.ribbon_lift < 0.01
     }
 }
@@ -257,13 +274,15 @@ test "margin bell rings at line end and resets on carriage return" {
         app19.app.app_bake(mut st, 2)
         app19.app.app_resize(mut st, 1280, 720, 1280, 720)
         assert st.mech.margin_bell_rung == 0
-        for _ in 0u32..11 {
-            app19.app.app_trigger_key(mut st, 16) // 'T' を11回打鍵→行末到達
+        for _ in 0u32..20 {
+            app19.app.app_trigger_key(mut st, 16) // 'T' を20回打鍵→左進して行末マージン到達
         }
         assert st.mech.margin_bell_rung == 1
         assert st.mech.margin_bell_event == 0 // app_trigger_key内で即座に消費発音済み
         app19.app.app_trigger_key(mut st, app19.physics.KEY_ENTER)
         assert st.mech.margin_bell_rung == 0
+        assert std.f32.abs(st.mech.carriage_target - app19.physics.CARRIAGE_START_X) < 0.01
+        assert st.mech.paper_grow_target > 0.40
     }
 }
 
@@ -344,14 +363,15 @@ test "finite state machine exhaustive transition invariants" {
         app19.app.app_set_view(mut st, 0)
         app19.app.app_pointer(mut st, 0, 0.0, 0.0, 0.01)
 
-        // 2. SHIFT LOCK ON → 12打鍵（マージンベル発火） → BS 2回 → 左リターンレバー → SHIFT解除 → クランク
+        // 2. SHIFT LOCK ON → 20打鍵（左進→マージンベル発火） → BS 2回 → 左リターンレバー → SHIFT解除 → クランク
         app19.app.app_trigger_key(mut st, 22)
         assert st.mech.shift_locked == 1
-        for k in 12u32..22 {
-            app19.app.app_trigger_key(mut st, k)
-            let _ = app19.app.app_frame(mut st, 0.02, 1)
+        for _ in 0u32..2 {
+            for k in 12u32..22 {
+                app19.app.app_trigger_key(mut st, k)
+                let _ = app19.app.app_frame(mut st, 0.02, 1)
+            }
         }
-        app19.app.app_trigger_key(mut st, 23)
         assert st.mech.margin_bell_rung == 1
         app19.app.app_trigger_key(mut st, app19.physics.KEY_BS)
         app19.app.app_trigger_key(mut st, app19.physics.KEY_LEVER)
@@ -371,6 +391,83 @@ test "finite state machine exhaustive transition invariants" {
         assert settled
         assert st.mech.shift_lift < 0.01
         assert st.mech.ribbon_lift < 0.01
-        assert std.f32.abs(st.mech.carriage_x) < 0.01
+        assert std.f32.abs(st.mech.carriage_x - app19.physics.CARRIAGE_START_X) < 0.01
+    }
+}
+
+// Tier 1 テスト 15: 本物タイプライター挙動（右端スタート→左進1文字ピッチ厳密同期→改行で右端復帰＆紙上方向伸長＆ロール紙下方向伸長）
+test "real typewriter carriage left margin start, paper upward growth and tape downward growth" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(1955, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        // 打ち始めは右寄り（左マージン u=0.16 が中央打点 X=0 に一致）
+        assert std.f32.abs(st.mech.carriage_x - app19.physics.CARRIAGE_START_X) < 0.001
+        // 5文字打鍵で左へ 5 * CHAR_STEP_X 厳密進行
+        for _ in 0u32..5 {
+            app19.app.app_trigger_key(mut st, 23)
+        }
+        let exp_x: f32 = app19.physics.CARRIAGE_START_X - 5.0 * app19.physics.CHAR_STEP_X
+        assert std.f32.abs(st.mech.carriage_target - exp_x) < 0.001
+        // 改行で右端へ戻り、紙が上へ伸長
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_ENTER)
+        assert std.f32.abs(st.mech.carriage_target - app19.physics.CARRIAGE_START_X) < 0.001
+        assert st.mech.paper_grow_target > 0.40
+        // 印刷機送り（不正解2行分：スリム行間 0.72*2 = 1.44）でロール紙が下へ伸長
+        app19.app.app_feed_tape(mut st, 2.0)
+        assert st.mech.tape_grow_target > 1.40
+        for _ in 0u32..80 { let _ = app19.app.app_frame(mut st, 0.025, 1) }
+        assert st.mech.paper_grow > 0.40
+        assert st.mech.tape_grow > 1.40
+    }
+}
+
+// Tier 1 テスト 16: 遅延 UI イベント送出（pending_ui_key）により状態確定後のリエンタラント視点変更が保持され、ENTER離上後に静止収束する
+test "deferred ui key event preserves view change and enter release reaches rest" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261227, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        app19.app.app_set_view(mut st, 5)
+        for _ in 0u32..40 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+        assert st.mech.view_mode == 5
+
+        // Enter 押下（app_key_held_core）で pending_ui_key = KEY_ENTER が記録・1回のみ取り出される
+        app19.app.app_key_held_core(mut st, app19.physics.KEY_ENTER, true)
+        let ev1: i32 = app19.app.app_take_pending_ui_key(mut st)
+        assert ev1 == app19.physics.KEY_ENTER.to_i32()
+        assert app19.app.app_take_pending_ui_key(mut st) == -1
+
+        // WASM 側と同じ「状態確定後」にリエンタラント app_set_view(0) を実行しても view_mode == 0 が維持される
+        app19.app.app_set_view(mut st, 0)
+        assert st.mech.view_mode == 0
+
+        // Enter 離上（app_key_held_core false）では UI イベントは発火せず、キーが戻って静止スキップへ到達する
+        app19.app.app_key_held_core(mut st, app19.physics.KEY_ENTER, false)
+        assert app19.app.app_take_pending_ui_key(mut st) == -1
+        let settled: bool = false
+        for _ in 0u32..320 {
+            if app19.app.app_frame(mut st, 0.03, 1) == 0 {
+                settled = true
+                break
+            }
+        }
+        assert settled
+        assert st.mech.view_mode == 0
+        assert st.mech.key_held[45] == 0
+        assert st.mech.key_pos[45] < 0.01
+
+        // app_pointer_core のホバーでは -1、クリック命中時は命中キー番号が pending_ui_key に記録される
+        let vp = app19.math.mat4_inv(st.render.inv_vp)
+        let (ex, ey, ez, _) = app19.physics.key_layout(app19.physics.KEY_ENTER)
+        let endc = app19.math.mat4_transform_pt(vp, app19.math.v3(ex, ey, ez))
+        app19.app.app_pointer_core(mut st, 0, endc.x, endc.y, 0.01)
+        assert app19.app.app_take_pending_ui_key(mut st) == -1
+        app19.app.app_pointer_core(mut st, 1, endc.x, endc.y, 0.01)
+        assert app19.app.app_take_pending_ui_key(mut st) == app19.physics.KEY_ENTER.to_i32()
     }
 }

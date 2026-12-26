@@ -171,9 +171,9 @@ pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) nee
     r.fbo_bloom_d = app19.host.Gl.target(bw2, bh2, 3)
 }
 
-priv fn view_pose(mode: u32, dist_scale: f32, mob_shift_x: f32, cam_px: f32, cam_py: f32) -> (app19.math.Vec3, app19.math.Vec3) {
+priv fn view_pose(mode: u32, aspect: f32, dist_scale: f32, mob_shift_x: f32, cam_px: f32, cam_py: f32) -> (app19.math.Vec3, app19.math.Vec3) {
     if mode == 0 {
-        // 視点0: 参照画像完全準拠の書斎俯瞰（紙の上端に自然な木机余白が残り、全小物の黄金比率が一致！）
+        // 視点0: 待機時の書斎俯瞰（紙の上端に自然な木机余白が残り、全小物の黄金比率が一致）
         (app19.math.v3(mob_shift_x + cam_px * 0.28, 29.6 * dist_scale, 11.4 * dist_scale + cam_py * 0.22),
          app19.math.v3(mob_shift_x, 1.10, -0.82))
     } else if mode == 1 {
@@ -185,25 +185,38 @@ priv fn view_pose(mode: u32, dist_scale: f32, mob_shift_x: f32, cam_px: f32, cam
         (app19.math.v3(0.4 + cam_px * 0.3, 12.8 * dist_scale, 9.8 * dist_scale + cam_py * 0.25),
          app19.math.v3(0.3, 1.85, 1.45))
     } else if mode == 3 {
-        // 視点3: 右側機械式ロール紙印刷機＆木製クランク寄り
-        (app19.math.v3(8.3 + cam_px * 0.3, 11.2 * dist_scale, 7.8 * dist_scale + cam_py * 0.25),
-         app19.math.v3(9.1, 1.35, 0.35))
-    } else {
+        // 視点3: 縦置き右側機械式ロール紙印刷機＆木製クランク寄り
+        (app19.math.v3(10.0 + cam_px * 0.3, 12.2 * dist_scale, 7.6 * dist_scale + cam_py * 0.25),
+         app19.math.v3(10.25, 1.25, 0.85))
+    } else if mode == 4 {
         // 視点4: 左側バンカーズランプ・マグカップ・眼鏡・原稿・万年筆寄り
         (app19.math.v3(-8.8 + cam_px * 0.3, 17.8 * dist_scale, 5.4 * dist_scale + cam_py * 0.25),
          app19.math.v3(-9.4, 1.35, -3.10))
+    } else {
+        // 視点5 (VIEW_PLAY_ZOOM): 単語練習専用ズームインカメラ
+        // スマホ横向き(844x390)・タブレット(1024x768)・PC(1280x720)すべてで
+        // 「タイプライター全47キー＋直近2単語＆現在行の紙＋右側印刷機」が画面いっぱいに大きく収まる自動フレーミング！
+        let safe_asp: f32 = std.f32.max(0.42, aspect)
+        let d_vert: f32 = 22.0
+        let d_horiz: f32 = 34.8 / safe_asp
+        let d: f32 = std.f32.max(d_vert, d_horiz)
+        let tx: f32 = 3.55
+        let ty: f32 = 1.40
+        let tz: f32 = 0.14
+        (app19.math.v3(tx + cam_px * 0.14, ty + d * 0.924, tz + d * 0.382 + cam_py * 0.12),
+         app19.math.v3(tx, ty, tz))
     }
 }
 
-// 5視点カメラ計算（どの視点間も最短距離の滑らかなクレーン smoothstep 直接補間！）
+// 6視点カメラ計算（待機5視点＋練習専用ズームイン、どの視点間も最短距離の滑らかな smoothstep 直接補間！）
 priv fn compute_camera(r: RenderState, m: app19.physics.MechState) -> (app19.math.Vec3, app19.math.Mat4) {
     let aspect: f32 = r.out_w.to_f32() / std.f32.max(1.0, r.out_h.to_f32())
-    // 縦長モバイルでも「左リターンレバー先端〜タイプライター全キー〜右側印刷機＆クランク先端」まで 100% 余裕を持って収まる黄金フレーミング！
-    let dist_scale: f32 = if aspect < 1.55 { std.f32.min(2.58, 1.54 / std.f32.max(0.42, aspect)) } else { 1.0 }
-    let mob_shift_x: f32 = if aspect < 1.05 { 2.15 } else { 0.0 }
+    // 縦長モバイルでも「左リターンレバー先端〜タイプライター全キー〜縦置き右側印刷機＆クランク先端」まで 100% 余裕を持って収まる黄金フレーミング！
+    let dist_scale: f32 = if aspect < 1.55 { std.f32.min(2.74, 1.62 / std.f32.max(0.42, aspect)) } else { 1.0 }
+    let mob_shift_x: f32 = if aspect < 1.05 { 2.65 } else { 0.0 }
 
-    let (eye_a, tgt_a) = view_pose(m.prev_view, dist_scale, mob_shift_x, m.cam_px, m.cam_py)
-    let (eye_b, tgt_b) = view_pose(m.view_mode, dist_scale, mob_shift_x, m.cam_px, m.cam_py)
+    let (eye_a, tgt_a) = view_pose(m.prev_view, aspect, dist_scale, mob_shift_x, m.cam_px, m.cam_py)
+    let (eye_b, tgt_b) = view_pose(m.view_mode, aspect, dist_scale, mob_shift_x, m.cam_px, m.cam_py)
     let u: f32 = std.f32.clamp(m.view_t, 0.0, 1.0)
     let s: f32 = u * u * (3.0 - 2.0 * u)
     let eye = app19.math.v3_lerp(eye_a, eye_b, s)
@@ -270,7 +283,21 @@ priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32,
     let m_pap = app19.math.mat4_translate(m.carriage_x, shift_y + feed_lift * 0.45, jolt_z - feed_lift * 0.85)
     draw_obj(prog, r.m_carriage, m_car, is_shadow)
     draw_obj(prog, r.m_platen, m_pla, is_shadow)
-    draw_obj(prog, r.m_tw_paper, m_pap, is_shadow)
+    // タイプライター用紙（uInstMode = 3.0 で上方向へ物理的に無限伸長＆文字歪みゼロ！）
+    if r.m_tw_paper != 0 {
+        let mode3: [f32; 1] = [3.0]
+        let pg_a: [f32; 1] = [m.paper_grow]
+        app19.host.Gl.floats(prog, "uInstMode", mode3)
+        app19.host.Gl.floats(prog, "uPaperGrow", pg_a)
+        app19.host.Gl.floats(prog, "uModel", m_pap.m)
+        if !is_shadow {
+            let uvo0: [f32; 2] = [0.0, 0.0]
+            let hv0: [f32; 1] = [0.0]
+            app19.host.Gl.floats(prog, "uUvOffset", uvo0)
+            app19.host.Gl.floats(prog, "uHoverBoost", hv0)
+        }
+        app19.host.Gl.draw(r.m_tw_paper, 1)
+    }
     let hv_lev: f32 = if m.hover_key == app19.physics.KEY_LEVER.to_i32() { 1.0 } else { 0.0 }
     let m_lev = app19.math.mat4_mul(
         app19.math.mat4_translate(-4.55 + m.carriage_x, 4.02 + shift_y, -2.85),
@@ -323,7 +350,21 @@ priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32,
         app19.math.mat4_mul(app19.math.mat4_translate(1.74, 1.25, 0.25), app19.math.mat4_rot_x(m.crank_ang)),
     )
     draw_obj_uv(prog, r.m_pr_crank, m_crank, 0.0, 0.0, hv_crk, is_shadow)
-    draw_obj_uv(prog, r.m_pr_tape, pm, 0.0, -m.tape_scroll * 0.08, 0.0, is_shadow)
+    // 縦置き右側印刷機のロール紙テープ（uInstMode = 4.0 で下方向へ物理伸長＆上端印刷口から滑らかに繰り出し！）
+    if r.m_pr_tape != 0 {
+        let mode4: [f32; 1] = [4.0]
+        let tg_a: [f32; 1] = [m.tape_grow]
+        app19.host.Gl.floats(prog, "uInstMode", mode4)
+        app19.host.Gl.floats(prog, "uTapeGrow", tg_a)
+        app19.host.Gl.floats(prog, "uModel", pm.m)
+        if !is_shadow {
+            let uvo_t: [f32; 2] = [0.0, m.tape_scroll * 0.055]
+            let hv0: [f32; 1] = [0.0]
+            app19.host.Gl.floats(prog, "uUvOffset", uvo_t)
+            app19.host.Gl.floats(prog, "uHoverBoost", hv0)
+        }
+        app19.host.Gl.draw(r.m_pr_tape, 1)
+    }
 }
 
 // 1フレーム全パス描画（Shadow → Main PBR MSAA → Glass/Steam → Bloom2段 → Composite）
