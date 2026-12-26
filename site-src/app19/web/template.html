@@ -1165,17 +1165,24 @@
   }
 
   function syncFullscreenButtons() {
-    const standalone = isStandaloneDisplayMode();
     const active = !!getFullscreenElement();
     if (btnFullscreen) {
-      btnFullscreen.style.display = standalone ? 'none' : '';
+      btnFullscreen.style.display = '';
       btnFullscreen.textContent = active ? '⛶ 全画面解除' : '⛶ 全画面';
       btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
     if (btnFullscreenPlay) {
-      btnFullscreenPlay.style.display = standalone ? 'none' : '';
+      btnFullscreenPlay.style.display = '';
       btnFullscreenPlay.textContent = active ? '⛶ 解除' : '⛶ 全画面';
       btnFullscreenPlay.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+  }
+
+  function showFullscreenUnavailableToast() {
+    if (isStandaloneDisplayMode()) {
+      showToast('この環境ではブラウザ仕様上、これ以上の全画面切替に対応していません');
+    } else {
+      showToast('共有 →『ホーム画面に追加』から開くと全画面になります');
     }
   }
 
@@ -1188,12 +1195,9 @@
 
   async function toggleFullscreen() {
     markUserInput();
-    if (isStandaloneDisplayMode()) {
-      syncFullscreenButtons();
-      return { ok: false, reason: 'standalone' };
-    }
     if (!canUseFullscreenApi()) {
-      showToast('共有 →『ホーム画面に追加』から開くと全画面になります');
+      syncFullscreenButtons();
+      showFullscreenUnavailableToast();
       return { ok: false, reason: 'unsupported' };
     }
     const root = document.documentElement;
@@ -1216,7 +1220,7 @@
       return { ok: true, active: !!getFullscreenElement() };
     } catch (_) {
       syncFullscreenButtons();
-      showToast('共有 →『ホーム画面に追加』から開くと全画面になります');
+      showFullscreenUnavailableToast();
       return { ok: false, reason: 'failed' };
     }
   }

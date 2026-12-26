@@ -282,11 +282,12 @@ test('誤答赤字スペル: 短語・中語・長語・ハイフン語・複数
   }
 });
 
-test('全画面トグル: 標準/WebKit切替・状態同期・非対応環境トースト・スタンドアロン時非表示', async () => {
+test('全画面トグル: 標準/WebKit/PWAスタンドアロン常時表示＆切替・reject/非対応時フォールバック案内', async () => {
   // 1. 標準 Fullscreen API 対応環境
   const std = createUiHarness({ fullscreenMode: 'standard' });
   std.ui.syncFullscreenButtons();
   assert.equal(std.btnFullscreen.style.display, '');
+  assert.equal(std.btnFullscreenPlay.style.display, '');
   assert.equal(std.btnFullscreen.textContent, '⛶ 全画面');
   assert.equal(std.btnFullscreenPlay.textContent, '⛶ 全画面');
   assert.equal(std.btnFullscreen.getAttribute('aria-pressed'), 'false');
@@ -318,24 +319,54 @@ test('全画面トグル: 標準/WebKit切替・状態同期・非対応環境�
   assert.equal(w2.ok, true);
   assert.equal(w2.active, false);
 
-  // 3. Fullscreen API 非対応環境（iOS Safari 等）→ ホーム画面追加トースト案内
+  // 3. ポータルPWA経由（display-mode: standalone）でもボタンを常時表示し Fullscreen API で切替できること
+  const saPwa = createUiHarness({ fullscreenMode: 'standard', displayModeStandalone: true });
+  saPwa.ui.syncFullscreenButtons();
+  assert.equal(saPwa.btnFullscreen.style.display, '');
+  assert.equal(saPwa.btnFullscreenPlay.style.display, '');
+  const p1 = await saPwa.ui.toggleFullscreen();
+  assert.equal(p1.ok, true);
+  assert.equal(p1.active, true);
+  assert.equal(saPwa.btnFullscreen.textContent, '⛶ 全画面解除');
+  assert.equal(saPwa.btnFullscreenPlay.textContent, '⛶ 解除');
+  const p2 = await saPwa.ui.toggleFullscreen();
+  assert.equal(p2.ok, true);
+  assert.equal(p2.active, false);
+
+  // 4. Fullscreen API 非対応環境（通常ブラウザ：iOS Safari 等）→ ホーム画面追加トースト案内
   const ios = createUiHarness({ fullscreenMode: 'unsupported' });
   ios.ui.syncFullscreenButtons();
   assert.equal(ios.btnFullscreen.style.display, '');
+  assert.equal(ios.btnFullscreenPlay.style.display, '');
   const ir = await ios.ui.toggleFullscreen();
   assert.equal(ir.ok, false);
   assert.equal(ir.reason, 'unsupported');
   assert.equal(ios.toasts.length, 1);
   assert.match(ios.toasts[0], /ホーム画面に追加/);
 
-  // 4. スタンドアロン起動中（iOS navigator.standalone / display-mode: standalone）→ ボタン非表示
+  // 5. スタンドアロン＋API非対応環境（iOS ホーム画面アプリ等）→ ボタンは表示維持、押下時に制限案内トースト
   const saIos = createUiHarness({ fullscreenMode: 'unsupported', iosStandalone: true });
   saIos.ui.syncFullscreenButtons();
-  assert.equal(saIos.btnFullscreen.style.display, 'none');
-  assert.equal(saIos.btnFullscreenPlay.style.display, 'none');
+  assert.equal(saIos.btnFullscreen.style.display, '');
+  assert.equal(saIos.btnFullscreenPlay.style.display, '');
+  const sir = await saIos.ui.toggleFullscreen();
+  assert.equal(sir.ok, false);
+  assert.equal(sir.reason, 'unsupported');
+  assert.equal(saIos.toasts.length, 1);
+  assert.match(saIos.toasts[0], /これ以上の全画面切替に対応していません/);
 
-  const saPwa = createUiHarness({ fullscreenMode: 'standard', displayModeStandalone: true });
-  saPwa.ui.syncFullscreenButtons();
-  assert.equal(saPwa.btnFullscreen.style.display, 'none');
-  assert.equal(saPwa.btnFullscreenPlay.style.display, 'none');
+  // 6. requestFullscreen() が reject された場合も例外にせず環境別トーストへ安全フォールバック
+  const rejNormal = createUiHarness({ fullscreenMode: 'reject' });
+  const rjn = await rejNormal.ui.toggleFullscreen();
+  assert.equal(rjn.ok, false);
+  assert.equal(rjn.reason, 'failed');
+  assert.equal(rejNormal.toasts.length, 1);
+  assert.match(rejNormal.toasts[0], /ホーム画面に追加/);
+
+  const rejStandalone = createUiHarness({ fullscreenMode: 'reject', displayModeStandalone: true });
+  const rjs = await rejStandalone.ui.toggleFullscreen();
+  assert.equal(rjs.ok, false);
+  assert.equal(rjs.reason, 'failed');
+  assert.equal(rejStandalone.toasts.length, 1);
+  assert.match(rejStandalone.toasts[0], /これ以上の全画面切替に対応していません/);
 });
