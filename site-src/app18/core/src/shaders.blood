@@ -279,24 +279,32 @@ void evalWorkbenchWood(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) 
     float aoPrRoll = mix(0.32, 1.0, smoothstep(1.3, 3.2, length(p - vec2(32.8, -4.60))));
     float aoPrInk  = mix(0.26, 1.0, smoothstep(1.1, 2.5, length(p - vec2(50.8, -3.20))));
     float aoPrOil  = mix(0.28, 1.0, smoothstep(1.2, 2.6, length(p - vec2(51.4, 3.90))));
-    float aoPrGear = mix(0.45, 1.0, smoothstep(0.95, 1.9, length(p - vec2(33.4, 0.65))));
+    float aoPrGear = mix(0.32, 1.0, smoothstep(0.92, 1.85, length(p - vec2(33.4, 0.65))));
+    float aoPrBrsh = mix(0.42, 1.0, smoothstep(0.55, 2.0, length(p - vec2(53.85, -0.55))));
+    // インク瓶足元のさりげない乾いたセピアインク滴跡2点（わずかな乾燥艶コントラスト！）
+    float inkDrop1 = smoothstep(0.38, 0.14, length(p - vec2(49.15, -3.65)));
+    float inkDrop2 = smoothstep(0.20, 0.06, length(p - vec2(48.72, -3.98)));
+    float inkStain = clamp(inkDrop1 * 0.65 + inkDrop2 * 0.50, 0.0, 0.70);
+    col = mix(col, vec3(0.016, 0.012, 0.010), inkStain);
     // 左側モード切替盤コンソール本体＆左机上工房小物の重厚な接地アンビエント影
     vec2 dMd = abs(p - vec2(-42.0, -0.35)) - vec2(6.05, 6.50);
     float aoMd = mix(0.22, 1.0, smoothstep(0.0, 2.7, length(max(dMd, 0.0))));
     float aoMdTray = mix(0.26, 1.0, smoothstep(1.75, 3.2, length(p - vec2(-51.6, 4.2))));
     float aoMdDrv  = mix(0.45, 1.0, smoothstep(0.75, 2.4, length(p - vec2(-51.3, -2.1))));
+    float aoMdCal  = mix(0.36, 1.0, smoothstep(0.95, 2.9, length(p - vec2(-53.05, -8.15))));
     float aoMdWire = mix(0.42, 1.0, smoothstep(0.85, 2.2, length(p - vec2(-33.1, 5.0))));
     float aoMdCap  = mix(0.46, 1.0, smoothstep(0.55, 1.6, length(p - vec2(-33.3, -4.8))));
     float aoGreen  = mix(0.42, 1.0, smoothstep(1.1, 2.4, length(p - vec2(-17.8, 0.5))));
     float aoCap    = mix(0.45, 1.0, smoothstep(0.35, 1.2, length(p - vec2(-15.3, 0.1))));
     float aoTo220  = mix(0.48, 1.0, smoothstep(0.45, 1.4, length(p - vec2(-13.8, -3.2))));
-    albedo = col * min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoExit * aoPr * aoPrTank * aoPrRoll * aoPrInk * aoPrOil * aoPrGear * aoMd * aoMdTray * aoMdDrv * aoMdWire * aoMdCap * aoGreen * aoCap * aoTo220;
+    albedo = col * min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoExit * aoPr * aoPrTank * aoPrRoll * aoPrInk * aoPrOil * aoPrGear * aoPrBrsh * aoMd * aoMdTray * aoMdDrv * aoMdCal * aoMdWire * aoMdCap * aoGreen * aoCap * aoTo220;
 
     // 使い込まれた無垢材の微細導管ピット＋ニス艶ムラ（磨かれた艶面 rough=0.26 × 傷・剥げマット rough=0.92 の写真的対比！）
     float pits = smoothstep(0.66, 0.89, vnoise(vec2(p.x * 16.0, p.y * 54.0)));
     albedo *= (1.0 - pits * 0.26);
     float varnishWear = fbm4(p * 0.18 + vec2(7.3, 2.8));
     rough = clamp(0.27 + (1.0 - toneSharp) * 0.24 + scratch * 0.32 + varnishWear * 0.24 + pits * 0.14, 0.22, 0.94);
+    rough = mix(rough, 0.18, inkStain * 0.85);
     float h = rings * 0.22 + fiber * 0.28 - scratch * 0.28 - pits * 0.16;
     N = safeNorm(N + vec3(-dFdx(h), 0.0, -dFdy(h)) * 0.52);
 }
@@ -630,15 +638,16 @@ void main() {
         float wear = smoothstep(0.72, 0.96, hC);
         float inkCrevice = smoothstep(0.32, 0.08, hC);
         float grain = fbm4(vWorldPos.xz * 12.0 + vec2(vWorldPos.y * 8.0, 2.3));
-        // 使い込まれた暗ガンメタル鋼ベース × 摩耗してキラッと光る銀白活字凸面 × 溝の艶消し黒インク溜まり
-        vec3 darkSteel = vec3(0.055, 0.058, 0.068) * (0.85 + 0.30 * grain);
-        vec3 wornTop   = vec3(0.58, 0.60, 0.66) * (0.88 + 0.20 * grain);
-        vec3 rimMetal  = vec3(0.24, 0.25, 0.28) * (0.88 + 0.22 * grain);
+        // 使い込まれた暗ガンメタル鋼ベース × 摩耗してキラッと光る銀白活字凸面＆面取り枠エッジ × 溝の艶消し黒インク溜まり
+        float edgeGrad = clamp(length(vec2(hL - hR, hU - hD)) * 2.4, 0.0, 1.0);
+        vec3 darkSteel = vec3(0.052, 0.055, 0.065) * (0.85 + 0.30 * grain);
+        vec3 wornTop   = vec3(0.62, 0.64, 0.70) * (0.88 + 0.20 * grain);
+        vec3 rimMetal  = vec3(0.28, 0.30, 0.34) * (0.88 + 0.22 * grain);
         albedo = mix(darkSteel, rimMetal, smoothstep(0.35, 0.68, hC));
-        albedo = mix(albedo, wornTop, wear);
+        albedo = mix(albedo, wornTop, clamp(wear + edgeGrad * 0.28, 0.0, 1.0));
         albedo = mix(albedo, vec3(0.012, 0.011, 0.013), inkCrevice * 0.85);
-        rough = clamp(mix(0.44, 0.17, wear) + inkCrevice * 0.36, 0.14, 0.82);
-        metal = mix(0.86, 0.96, wear) * (1.0 - inkCrevice * 0.78);
+        rough = clamp(mix(0.44, 0.15, clamp(wear + edgeGrad * 0.35, 0.0, 1.0)) + inkCrevice * 0.36, 0.13, 0.82);
+        metal = mix(0.86, 0.97, wear) * (1.0 - inkCrevice * 0.78);
     } else if (matId > 22.5 && matId < 23.5) {
         // 23: 印刷機下部の供給古紙素地（参照画像下部の経年紙ムラ＋縁焼け＋繊細な細字活版テスト行！）
         albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
@@ -704,10 +713,13 @@ void main() {
             metal = 0.05;
         }
     } else if (matId > 28.5 && matId < 29.5) {
-        // 29: 左側モード切替盤 アナログ指針メーター文字盤（uTexDrum 下半分）
+        // 29: 左側モード切替盤 アナログ指針メーター文字盤（uTexDrum 下半分＋温かな内部電球バックライト微照明！）
         vec4 m = texture(uTexDrum, vUv);
         albedo = pow(max(m.rgb, vec3(0.001)), vec3(2.2));
         float isInk = smoothstep(0.25, 0.65, m.a);
+        vec2 mc = vec2((vUv.x - 0.5) * 2.0, ((vUv.y - 0.5) * 2.0 - 0.5) * 2.0);
+        float warmLamp = clamp(1.0 - dot(mc, mc) * 0.45, 0.35, 1.0);
+        emissive = vec3(0.22, 0.16, 0.08) * warmLamp * (1.0 - isInk * 0.85);
         rough = mix(0.32, 0.62, isInk);
         metal = 0.0;
     } else if (matId > 23.5 && matId < 24.5) {
@@ -851,6 +863,19 @@ void main() {
     float ndls = max(dot(N, ls), 0.0);
     vec3 nixSubCol = vec3(1.0, 0.30, 0.04) * (2.6 * uNixieGlow / d2s);
     lo += (albedo * (1.0 - metal) * 0.85) * nixSubCol * (0.18 + 0.82 * ndls);
+
+    // 左側モード切替盤：照光プッシュスイッチ＆計器バックライトの温かな局所アンバー照り返し（真鍮ベゼルとPCBを光学的に馴染ませる！）
+    if (vWorldPos.x < -30.0) {
+        vec3 mdGlowPos = vec3(-42.0, 1.65, 0.80);
+        vec3 dm = mdGlowPos - vWorldPos;
+        float d2m = dot(dm, dm) + 6.0;
+        vec3 lm = dm * inversesqrt(d2m);
+        float ndlm = max(dot(N, lm), 0.0);
+        vec3 hm = safeNorm(lm + V);
+        float sm = pow(max(dot(N, hm), 0.0), mix(34.0, 6.0, rough));
+        vec3 mdCol = vec3(1.0, 0.38, 0.06) * (1.85 / d2m);
+        lo += (albedo * (1.0 - metal) * 0.45 + f0 * sm * 0.85) * mdCol * (0.22 + 0.78 * ndlm);
+    }
 
     // 高コントラスト工房IBL（物理真鍮・赤銅・クロームが参照画像そのままに煌めく金属反射！）
     vec3 R = reflect(-V, N);

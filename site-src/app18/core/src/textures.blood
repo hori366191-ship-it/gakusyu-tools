@@ -1567,15 +1567,17 @@ pub fn bake_rank_paper_tex(
     let am: u32 = answer_mode % 4
     let rm: u32 = range_mode % 3
     let mode_lbl: str = if am == 0 {
-        if rm == 1 { "AxB=? (2-9) JST" } else if rm == 2 { "AxB=? (6-9+)JST" } else { "AxB=? (1-9) JST" }
+        if rm == 1 { "AxB=? (2-9) JST" } else if rm == 2 { "AxB=? (6-9+) JST" } else { "AxB=? (1-9) JST" }
     } else if am == 1 {
-        if rm == 1 { "Ax?=C (2-9) JST" } else if rm == 2 { "Ax?=C (6-9+)JST" } else { "Ax?=C (1-9) JST" }
+        if rm == 1 { "Ax?=C (2-9) JST" } else if rm == 2 { "Ax?=C (6-9+) JST" } else { "Ax?=C (1-9) JST" }
     } else if am == 2 {
-        if rm == 1 { "?xB=C (2-9) JST" } else if rm == 2 { "?xB=C (6-9+)JST" } else { "?xB=C (1-9) JST" }
+        if rm == 1 { "?xB=C (2-9) JST" } else if rm == 2 { "?xB=C (6-9+) JST" } else { "?xB=C (1-9) JST" }
     } else {
-        if rm == 1 { "?x?=C (2-9) JST" } else if rm == 2 { "?x?=C (6-9+)JST" } else { "?x?=C (1-9) JST" }
+        if rm == 1 { "?x?=C (2-9) JST" } else if rm == 2 { "?x?=C (6-9+) JST" } else { "?x?=C (1-9) JST" }
     }
-    draw_letterpress_str(mut buf, w, h, mode_lbl, 84.0, 114.0, 18.0, 27.0, 23.0, 1.80, ink_r, ink_g, ink_b)
+    let lbl_x: f32 = if rm == 2 { 76.0 } else { 84.0 }
+    let lbl_pitch: f32 = if rm == 2 { 22.4 } else { 23.0 }
+    draw_letterpress_str(mut buf, w, h, mode_lbl, lbl_x, 114.0, 18.0, 27.0, lbl_pitch, 1.80, ink_r, ink_g, ink_b)
 
     // 活版二重装飾罫線（両端と中央に小さな活版オーナメントドット）
     draw_seg(mut buf, w, h, 26.0, 154.0, 486.0, 154.0, 2.0, ink_r, ink_g, ink_b, 255)
@@ -1682,7 +1684,7 @@ pub fn bake_rank_paper_tex(
     // 10位直下の閉じ罫線（y = 824: 真鍮ガイドバーのすぐ上に綺麗に収まる！）＋バー手前下のテレタイプ銘
     draw_seg(mut buf, w, h, 26.0, 822.0, 486.0, 822.0, 1.0, ink_r, ink_g, ink_b, 255)
     draw_seg(mut buf, w, h, 26.0, 830.0, 486.0, 830.0, 1.8, ink_r, ink_g, ink_b, 255)
-    draw_letterpress_str(mut buf, w, h, "KUKU TELETYPE", 142.0, 956.0, 14.0, 22.0, 17.5, 1.4, dim_r, dim_g, dim_b)
+    draw_letterpress_str(mut buf, w, h, "KUKU TELETYPE", 142.0, 974.0, 14.0, 21.0, 17.5, 1.4, dim_r, dim_g, dim_b)
 
     buf
 }
@@ -1881,11 +1883,12 @@ pub fn bake_drum_meter_tex() -> Vec<u8> {
         }
     }
     // 物理平面 2.24 x 1.60 に貼ったとき完全な真円扇形になるアスペクト比 (sx = 2.857) 補正付き目盛り弧！
+    // 弧半径を 60..70px に引き上げ、弧とピボットの間の余裕スペースに "MODE" を 1px も重ならず配置！
     let mcx: f32 = 256.0
     let mcy: f32 = 248.0
     let m_ax: f32 = 2.857
-    let mr_in: f32 = 54.0
-    let mr_out: f32 = 64.0
+    let mr_in: f32 = 60.0
+    let mr_out: f32 = 70.0
     for s in 0u32..48 {
         let t0: f32 = -0.82 + (s.to_f32() / 48.0) * 1.64
         let t1: f32 = -0.82 + ((s + 1).to_f32() / 48.0) * 1.64
@@ -1893,23 +1896,23 @@ pub fn bake_drum_meter_tex() -> Vec<u8> {
         let p0y: f32 = mcy - std.f32.cos(t0) * mr_in
         let p1x: f32 = mcx + std.f32.sin(t1) * mr_in * m_ax
         let p1y: f32 = mcy - std.f32.cos(t1) * mr_in
-        draw_seg_aniso(mut buf, w, h, p0x, p0y, p1x, p1y, 1.6, 0.36, 36.0, 28.0, 22.0, 255)
+        draw_seg_aniso(mut buf, w, h, p0x, p0y, p1x, p1y, 1.55, 0.36, 36.0, 28.0, 22.0, 255)
         // 右端ゾーン（モード4: 被乗数・乗数）の赤い強調弧
         if s >= 34 {
-            let r0x: f32 = mcx + std.f32.sin(t0) * (mr_in - 4.5) * m_ax
-            let r0y: f32 = mcy - std.f32.cos(t0) * (mr_in - 4.5)
-            let r1x: f32 = mcx + std.f32.sin(t1) * (mr_in - 4.5) * m_ax
-            let r1y: f32 = mcy - std.f32.cos(t1) * (mr_in - 4.5)
-            draw_seg_aniso(mut buf, w, h, r0x, r0y, r1x, r1y, 2.4, 0.36, 188.0, 38.0, 24.0, 255)
+            let r0x: f32 = mcx + std.f32.sin(t0) * (mr_in - 4.2) * m_ax
+            let r0y: f32 = mcy - std.f32.cos(t0) * (mr_in - 4.2)
+            let r1x: f32 = mcx + std.f32.sin(t1) * (mr_in - 4.2) * m_ax
+            let r1y: f32 = mcy - std.f32.cos(t1) * (mr_in - 4.2)
+            draw_seg_aniso(mut buf, w, h, r0x, r0y, r1x, r1y, 2.3, 0.36, 188.0, 38.0, 24.0, 255)
         }
     }
     // 細目盛り（19本）と4大目盛り（モード0..3: -0.72, -0.24, +0.24, +0.72 rad）
     for tk in 0u32..19 {
         let ang: f32 = -0.72 + (tk.to_f32() / 18.0) * 1.44
         let is_maj: bool = (tk % 6) == 0
-        let r0: f32 = if is_maj { mr_in - 4.0 } else { mr_in }
-        let r1: f32 = if is_maj { mr_out + 5.0 } else { mr_out - 2.0 }
-        let lw: f32 = if is_maj { 2.6 } else { 1.4 }
+        let r0: f32 = if is_maj { mr_in - 3.5 } else { mr_in }
+        let r1: f32 = if is_maj { mr_out + 5.5 } else { mr_out - 2.0 }
+        let lw: f32 = if is_maj { 2.6 } else { 1.35 }
         let x0: f32 = mcx + std.f32.sin(ang) * r0 * m_ax
         let y0: f32 = mcy - std.f32.cos(ang) * r0
         let x1: f32 = mcx + std.f32.sin(ang) * r1 * m_ax
@@ -1924,15 +1927,15 @@ pub fn bake_drum_meter_tex() -> Vec<u8> {
     let maj_angs: [f32; 4] = [-0.72, -0.24, 0.24, 0.72]
     for mi in 0u64..4 {
         let ang: f32 = maj_angs[mi]
-        let lx: f32 = mcx + std.f32.sin(ang) * (mr_out + 18.0) * m_ax - 17.0
-        let ly: f32 = mcy - std.f32.cos(ang) * (mr_out + 18.0) - 9.0
+        let lx: f32 = mcx + std.f32.sin(ang) * (mr_out + 16.5) * m_ax - 16.0
+        let ly: f32 = mcy - std.f32.cos(ang) * (mr_out + 16.5) - 8.5
         let cr_m: f32 = if mi == 3 { 176.0 } else { 28.0 }
         let cg_m: f32 = if mi == 3 { 34.0 } else { 20.0 }
         let cb_m: f32 = if mi == 3 { 22.0 } else { 14.0 }
-        draw_glyph_aniso(mut buf, w, h, (mi + 1).to_u32(), lx, ly, 34.0, 18.0, 2.2, 0.36, cr_m, cg_m, cb_m, 255, true)
+        draw_glyph_aniso(mut buf, w, h, (mi + 1).to_u32(), lx, ly, 32.0, 17.0, 2.2, 0.36, cr_m, cg_m, cb_m, 255, true)
     }
-    // 中央 "MODE"（目盛り弧とピボットキャップの間の黄金位置 y=198 にクリア配置！）＋二重内枠線
-    draw_letterpress_str(mut buf, w, h, "MODE", 174.0, 198.0, 34.0, 15.0, 44.0, 1.75, 48.0, 36.0, 24.0)
+    // 中央 "MODE"（目盛り弧の下側 y=211 にクリア配置！目盛り線との重なり完全ゼロ！）＋二重内枠線
+    draw_letterpress_str(mut buf, w, h, "MODE", 190.0, 211.0, 28.0, 13.0, 36.0, 1.55, 54.0, 40.0, 26.0)
     // 文字盤外周の繊細な二重黒額縁線
     draw_rrect_stroke_aniso(mut buf, w, h, 14.0, 134.0, 498.0, 249.0, 10.0, 2.2, 0.36, 48.0, 36.0, 24.0, 255)
     draw_rrect_stroke_aniso(mut buf, w, h, 24.0, 138.0, 488.0, 245.0, 8.0, 1.1, 0.36, 128.0, 108.0, 82.0, 255)

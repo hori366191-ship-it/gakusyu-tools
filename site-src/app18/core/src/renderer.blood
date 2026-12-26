@@ -66,6 +66,7 @@ pub struct RenderState {
     pub m_pr_platen: u32
     pub m_pr_crank: u32
     pub m_pr_paper: u32
+    pub m_pr_supply: u32
     // 左側モード切替盤メッシュ
     pub m_mode_body: u32
     pub m_mode_btn: u32
@@ -137,6 +138,7 @@ pub fn render_new() -> RenderState {
         m_pr_platen: 0,
         m_pr_crank: 0,
         m_pr_paper: 0,
+        m_pr_supply: 0,
         m_mode_body: 0,
         m_mode_btn: 0,
         m_range_btn: 0,
@@ -228,6 +230,7 @@ pub fn render_bake(
         r.m_pr_platen = upload_mesh(app18.scene.build_pr_platen_mesh())
         r.m_pr_crank = upload_mesh(app18.scene.build_pr_crank_mesh())
         r.m_pr_paper = upload_mesh(app18.scene.build_pr_paper_mesh())
+        r.m_pr_supply = upload_mesh(app18.scene.build_pr_supply_roll_mesh())
         r.m_mode_body = upload_mesh(app18.scene.build_mode_body_mesh())
         r.m_mode_btn = upload_mesh(app18.scene.build_mode_btn_mesh())
         r.m_range_btn = upload_mesh(app18.scene.build_range_btn_mesh())
@@ -651,6 +654,13 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
         app18.math.mat4_scale(1.0, 1.0, feed_p),
     )
     draw_obj(prog, r.m_pr_paper, m_ppap, 0.0, feed_p, is_shadow)
+
+    // 12f. 下端(+Z)の供給古紙ロール（紙送り連動回転！）
+    let m_psup = app18.math.mat4_mul(
+        app18.math.mat4_translate(pcx, pcy + 0.84, pcz + 6.65),
+        app18.math.mat4_rot_x(-m.pr_crank * 0.85 - m.pr_feed * 3.8),
+    )
+    draw_obj(prog, r.m_pr_supply, m_psup, 0.0, 0.0, is_shadow)
 
     // 13. テーブル左側：アンティーク機械式モード切替盤（通常時は画面外待機）
     let mcx: f32 = app18.physics.MODE_CX
