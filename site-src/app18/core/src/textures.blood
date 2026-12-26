@@ -414,7 +414,7 @@ priv fn draw_kanji_pcb(
     }
 }
 
-// ゴシック調・カタカナ白シルク描画（0:リ, 1:セ, 2:ッ, 3:ト）
+// ゴシック調・カタカナ白シルク描画（0:リ, 1:セ, 2:ッ, 3:ト, 4:ス, 5:タ, 6:ー）
 priv fn draw_kana_pcb(
     mut buf: Vec<u8>, w: u32, h: u32,
     id: u32,
@@ -445,6 +445,22 @@ priv fn draw_kana_pcb(
         // ト
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.36, 0.08, 0.36, 0.92, rad_x, ys, r, g, b, out_a)
         gsa(mut buf, w, h, ox, oy, gw, gh, 0.36, 0.42, 0.84, 0.64, rad_x, ys, r, g, b, out_a)
+    } else if id == 4 {
+        // ス
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.14, 0.16, 0.82, 0.16, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.82, 0.16, 0.56, 0.56, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.56, 0.56, 0.12, 0.90, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.54, 0.54, 0.88, 0.88, rad_x, ys, r, g, b, out_a)
+    } else if id == 5 {
+        // タ
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.40, 0.08, 0.14, 0.44, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.36, 0.20, 0.82, 0.20, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.82, 0.20, 0.64, 0.62, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.64, 0.62, 0.20, 0.92, rad_x, ys, r, g, b, out_a)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.34, 0.44, 0.64, 0.60, rad_x * 0.92, ys, r, g, b, out_a)
+    } else if id == 6 {
+        // ー
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.10, 0.50, 0.90, 0.50, rad_x, ys, r, g, b, out_a)
     }
 }
 
@@ -805,16 +821,21 @@ pub fn bake_pcb_tex() -> Vec<u8> {
     draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(-7.48), pcb_v(1.16), pcb_u(-6.70), pcb_v(1.16), 4.6, 0.75, sr, sg, sb, 255)
     draw_seg_aniso(mut buf, PCB_W, PCB_H, pcb_u(-4.92), pcb_v(1.16), pcb_u(-3.55), pcb_v(1.16), 4.6, 0.75, sr, sg, sb, 255)
 
-    // タクトスイッチ（リセットボタン）下の「リセット」白シルク刻印＆周囲の識別枠
-    clear_pcb_zone(mut buf, -3.90, 7.06, -1.90, 7.50)
+    // タクトスイッチ下の「スタート/リセット」白シルク刻印＆周囲の識別枠
+    clear_pcb_zone(mut buf, -4.52, 7.06, -1.30, 7.49)
     draw_rrect_stroke_aniso(mut buf, PCB_W, PCB_H, pcb_u(-3.62), pcb_v(6.02), pcb_u(-2.18), pcb_v(7.06), 6.0, 1.6, 0.75, sr, sg, sb, 255)
     let rst_y: f32 = pcb_v(7.11)
-    let rst_w: f32 = 30.0
-    let rst_h: f32 = 24.0
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 0, pcb_u(-3.76), rst_y, rst_w, rst_h, 2.05, sr, sg, sb, 255) // リ
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 1, pcb_u(-3.32), rst_y, rst_w, rst_h, 2.05, sr, sg, sb, 255) // セ
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 2, pcb_u(-2.88), rst_y, rst_w, rst_h, 2.05, sr, sg, sb, 255) // ッ
-    draw_kana_pcb(mut buf, PCB_W, PCB_H, 3, pcb_u(-2.44), rst_y, rst_w, rst_h, 2.05, sr, sg, sb, 255) // ト
+    let rst_w: f32 = 26.0
+    let rst_h: f32 = 23.0
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 4, pcb_u(-4.37), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // ス
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 5, pcb_u(-4.02), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // タ
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 6, pcb_u(-3.67), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // ー
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 3, pcb_u(-3.33), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // ト
+    draw_glyph_aniso(mut buf, PCB_W, PCB_H, 12, pcb_u(-3.01), rst_y, 22.0, rst_h, 1.85, 0.75, sr, sg, sb, 255, false) // /
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 0, pcb_u(-2.75), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // リ
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 1, pcb_u(-2.41), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // セ
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 2, pcb_u(-2.07), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // ッ
+    draw_kana_pcb(mut buf, PCB_W, PCB_H, 3, pcb_u(-1.73), rst_y, rst_w, rst_h, 1.90, sr, sg, sb, 255) // ト
 
     // トグルスイッチ下の「1 2 3」刻印（下辺電源レール貫通をクリア抜きして清潔に浮かび上がらせる！）
     clear_pcb_zone(mut buf, 1.98, 7.06, 3.40, 7.48)
