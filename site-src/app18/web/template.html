@@ -135,6 +135,16 @@
   const RANK_KEY_PREFIX = 'gakusyu-app18-ranking-v1-';
   const RANK_V2_PREFIX = 'gakusyu-app18-ranking-v2-';
 
+  // モバイル自動判定（URL クエリ ?mobile=1 / ?mobile=0 で強制切替可能）
+  const urlParams = new URLSearchParams(location.search);
+  const urlMobile = urlParams.get('mobile');
+  const isMobile = urlMobile === '1'
+    ? true
+    : (urlMobile === '0'
+      ? false
+      : ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+        || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')));
+
   const canvas = document.getElementById('gl');
   const diagEl = document.getElementById('diag');
   const diagText = document.getElementById('diag-text');
@@ -403,14 +413,6 @@
         antialias: false,
         depth: false,
         stencil: false,
-        powerPreference: 'high-performance',
-        preserveDrawingBuffer: false,
-      },
-      {
-        alpha: false,
-        antialias: false,
-        depth: false,
-        stencil: false,
         powerPreference: 'default',
         preserveDrawingBuffer: false,
       },
@@ -444,7 +446,7 @@
     extAniso = gl.getExtension('EXT_texture_filter_anisotropic')
       || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
     maxAniso = extAniso ? Math.min(8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
-    maxSamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+    maxSamples = Math.min(isMobile ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES) || 0);
     floatLinear = !!gl.getExtension('OES_texture_float_linear');
     halfLinear = !!gl.getExtension('OES_texture_half_float_linear');
     programs.length = 1;
@@ -657,7 +659,7 @@
     wakeSafariAudio();
     const ac = buildAudioGraph(false);
     if (!ac) return;
-    if (ac.state === 'suspended') {
+    if (!audioState.muted && ac.state === 'suspended') {
       ac.resume().catch(() => {});
     }
     if (audioState.master) {
@@ -839,7 +841,7 @@
   function pollAudioTelemetry(nowPerf) {
     const ac = audioState.ac;
     if (!ac) return;
-    if (audioState.analyser && ac.state === 'running') {
+    if (diagOpen && audioState.analyser && ac.state === 'running') {
       audioState.analyser.getFloatTimeDomainData(audioState.analyserBuf);
       let pk = 0;
       for (let i = 0; i < audioState.analyserBuf.length; i++) {
@@ -1253,15 +1255,24 @@
   let recoverCooldown = 0;
   let recoverBackoff = 90;
   let outW = 1, outH = 1, renW = 1, renH = 1;
-  let lastTs = 0, fpsEma = 60, worstMs = 0, cpuMs = 0, resting = false;
+  let lastTs = 0, lastDrawTs = 0, fpsEma = 60, worstMs = 0, cpuMs = 0, resting = false;
+  let lastInputTs = performance.now();
+  let targetFps = 60;
+  let rafId = 0;
+  let muteSuspendTimer = 0;
   let interacted = false;
   let diagOpen = false;
   let viewMode = 0;
   let frameCounter = 0;
 
+  function markUserInput() {
+    lastInputTs = performance.now();
+    targetFps = 60;
+  }
+
   function syncSize() {
     if (!isGlReady()) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(isMobile ? 1.5 : 2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(window.innerWidth * dpr));
     const h = Math.max(1, Math.round(window.innerHeight * dpr));
     const rw = Math.max(1, Math.round(w * renderScale));
@@ -1306,6 +1317,7 @@
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') e.preventDefault();
     interacted = true;
+    markUserInput();
     ensureAudio();
     canvas.setPointerCapture?.(e.pointerId);
     sendPointer(1, e);
@@ -1327,6 +1339,7 @@
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     interacted = true;
+    markUserInput();
     ensureAudio();
     if (!wasmExports || !wasmExports.app_key || !appHandle) return;
     let code = -1;
@@ -1382,6 +1395,7 @@
 
   btnReset.addEventListener('click', () => {
     interacted = true;
+    markUserInput();
     ensureAudio();
     setRankUiOpen(false);
     setModeUiOpen(false);
@@ -1391,6 +1405,7 @@
   });
   btnMode.addEventListener('click', () => {
     interacted = true;
+    markUserInput();
     ensureAudio();
     if (!wasmExports || !wasmExports.app_key || !appHandle) return;
     if (!modeOpen) {
@@ -1403,6 +1418,7 @@
   });
   btnRank.addEventListener('click', () => {
     interacted = true;
+    markUserInput();
     ensureAudio();
     if (!wasmExports || !wasmExports.app_key || !appHandle) return;
     if (!rankOpen) {
@@ -1416,6 +1432,7 @@
   });
   btnReprint.addEventListener('click', () => {
     interacted = true;
+    markUserInput();
     ensureAudio();
     if (!wasmExports || !wasmExports.app_key || !appHandle) return;
     syncRankingToWasm(currentAnswerMode, currentRangeMode);
@@ -1423,6 +1440,7 @@
   });
   btnView.addEventListener('click', () => {
     interacted = true;
+    markUserInput();
     ensureAudio();
     if (rankOpen) {
       viewMode = (viewMode + 1) % 3;
@@ -1446,22 +1464,41 @@
   });
   btnMute.addEventListener('click', () => {
     interacted = true;
+    markUserInput();
     audioState.muted = !audioState.muted;
     btnMute.setAttribute('aria-pressed', audioState.muted ? 'true' : 'false');
     btnMute.textContent = audioState.muted ? '音 OFF' : '音 ON';
-    if (!audioState.muted) ensureAudio();
-    if (audioState.ac && audioState.master) {
-      audioState.master.gain.setTargetAtTime(audioState.muted ? 0.0 : 0.92, audioState.ac.currentTime, 0.015);
+    if (muteSuspendTimer) {
+      clearTimeout(muteSuspendTimer);
+      muteSuspendTimer = 0;
+    }
+    if (audioState.muted) {
+      if (audioState.ac && audioState.master) {
+        audioState.master.gain.setTargetAtTime(0.0, audioState.ac.currentTime, 0.015);
+      }
+      // フェード後に AudioContext を suspend して ConvolverNode・gearNode の DSP 消費を完全停止
+      muteSuspendTimer = setTimeout(() => {
+        muteSuspendTimer = 0;
+        if (audioState.muted && audioState.ac && audioState.ac.state === 'running') {
+          audioState.ac.suspend().catch(() => {});
+        }
+      }, 60);
+    } else {
+      ensureAudio();
+      if (audioState.ac && audioState.master) {
+        audioState.master.gain.setTargetAtTime(0.92, audioState.ac.currentTime, 0.015);
+      }
     }
   });
   btnTestTone.addEventListener('click', () => {
     interacted = true;
+    markUserInput();
     playTestTone();
   });
 
   function readGameInfo() {
     if (!wasmExports || typeof wasmExports.app_game_info !== 'function' || !appHandle) {
-      return { phase: 0, a: 0, b: 0, qIdx: 0, rangeMode: 0, answerMode: 0, elapsedDs: 0, finishDs: 0, bestDs: 0, streak: 0, mistakes: 0, histCnt: 0, inputLen: 0, zoomOut: 0, rankOpen: 0, rankBlend: 0, prFeed: 0, rankCnt: 0, modeOpen: 0, modeBlend: 0 };
+      return { phase: 0, a: 0, b: 0, qIdx: 0, rangeMode: 0, answerMode: 0, elapsedDs: 0, finishDs: 0, bestDs: 0, streak: 0, mistakes: 0, histCnt: 0, inputLen: 0, zoomOut: 0, rankOpen: 0, rankBlend: 0, prFeed: 0, rankCnt: 0, modeOpen: 0, modeBlend: 0, isBusy: 0 };
     }
     const g = (f) => wasmExports.app_game_info(appHandle, f) | 0;
     return {
@@ -1469,7 +1506,7 @@
       elapsedDs: g(5), finishDs: g(6), bestDs: g(7), streak: g(8),
       mistakes: g(9), histCnt: g(10), inputLen: g(11), zoomOut: g(12) / 1000,
       rankOpen: g(13), rankBlend: g(14) / 1000, prFeed: g(15) / 1000, rankCnt: g(16),
-      answerMode: g(17), modeOpen: g(18), modeBlend: g(19) / 1000,
+      answerMode: g(17), modeOpen: g(18), modeBlend: g(19) / 1000, isBusy: g(20),
     };
   }
 
@@ -1480,14 +1517,15 @@
     const aNames = ['積', '乗数', '被乗数', '両方'];
     diagText.textContent =
       `FPS: ${fpsEma.toFixed(1)} (worst ${worstMs.toFixed(1)}ms)\n` +
-      `CPU: ${cpuMs.toFixed(2)}ms | DC: ${drawCalls}\n` +
-      `RES: ${renW}x${renH} / ${outW}x${outH} (${renderScale.toFixed(2)}x)\n` +
+      `MODE: ${isMobile ? 'mobile' : 'desktop'} | CAP: ${targetFps}fps | DC: ${drawCalls}\n` +
+      `CPU: ${cpuMs.toFixed(2)}ms | RES: ${renW}x${renH} / ${outW}x${outH} (${renderScale.toFixed(2)}x)\n` +
       `STATE: ${resting ? 'resting' : 'active'} | VIEW: ${viewMode}\n` +
       `GAME: ${pNames[gi.phase] || gi.phase} Q${Math.min(20, gi.qIdx + 1)}/20 [${aNames[gi.answerMode] || gi.answerMode} / ${rNames[gi.rangeMode] || gi.rangeMode}] ${formatDs(gi.elapsedDs)}\n` +
       `AUDIO: ${audioState.ready}/${audioState.total} ${audioState.ac ? audioState.ac.state : 'idle'} pk=${audioState.peak.toFixed(3)} | ERR:${errors.length}`;
   }
 
   btnDiag.addEventListener('click', () => {
+    markUserInput();
     diagOpen = !diagOpen;
     btnDiag.setAttribute('aria-pressed', diagOpen ? 'true' : 'false');
     diagEl.classList.toggle('open', diagOpen);
@@ -1518,6 +1556,9 @@
       contextLost = false;
       if (typeof wasmExports.app_reset_render === 'function') {
         wasmExports.app_reset_render(appHandle);
+      }
+      if (typeof wasmExports.app_set_quality === 'function') {
+        wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
       }
       outW = 0; outH = 0; renW = 0; renH = 0;
       syncSize();
@@ -1584,22 +1625,62 @@
     }
   }
 
+  // バックグラウンド休止（タブ非表示・画面オフ時に rAF と AudioContext を完全停止）
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (audioState.ac && audioState.ac.state === 'running') {
+        audioState.ac.suspend().catch(() => {});
+      }
+    } else {
+      lastTs = 0;
+      lastDrawTs = 0;
+      if (!rafId && wasmExports && appHandle) {
+        rafId = requestAnimationFrame(loop);
+      }
+      if (!audioState.muted && audioState.ac && audioState.ac.state === 'suspended') {
+        audioState.ac.resume().catch(() => {});
+      }
+    }
+  });
+
   function loop(ts) {
-    requestAnimationFrame(loop);
-    if (!lastTs) lastTs = ts;
+    rafId = 0;
+    if (document.hidden) return;
+    rafId = requestAnimationFrame(loop);
     if (contextLost || (gl && gl.isContextLost())) {
       lastTs = ts;
+      lastDrawTs = ts;
       return;
     }
-    const rawDt = Math.max(0.001, Math.min(0.1, (ts - lastTs) * 0.001));
+
+    // 120Hz/90Hz端末も最大60fps上限＋穏やかアイドル2.5秒経過で30fps自動省電力化
+    const isBusy = (wasmExports && typeof wasmExports.app_game_info === 'function' && appHandle)
+      ? (wasmExports.app_game_info(appHandle, 20) | 0)
+      : 1;
+    const want30 = (isBusy === 0) && ((ts - lastInputTs) >= 2500);
+    targetFps = want30 ? 30 : 60;
+    const minIntervalMs = want30 ? 32.5 : 15.5;
+
+    if (lastDrawTs && (ts - lastDrawTs) < minIntervalMs) {
+      return;
+    }
+
+    const elapsedMs = lastDrawTs ? (ts - lastDrawTs) : 16.67;
+    const rawDt = Math.max(0.001, Math.min(0.1, elapsedMs * 0.001));
     lastTs = ts;
+    lastDrawTs = ts;
     const instFps = 1 / rawDt;
     fpsEma = fpsEma * 0.92 + instFps * 0.08;
-    const ms = rawDt * 1000;
-    if (ms > worstMs && frameCounter > 8) worstMs = ms;
+    if (elapsedMs > worstMs && frameCounter > 8) worstMs = elapsedMs;
 
     stepFrame(rawDt, true);
-    updateAdaptiveScale(ms);
+    if (targetFps === 60) {
+      updateAdaptiveScale(elapsedMs);
+    }
     pollAudioTelemetry(ts);
 
     if (diagOpen && (frameCounter % 6 === 0)) {
@@ -1632,7 +1713,7 @@
         audioState.total = wasmExports.app_sound_count() >>> 0;
       }
 
-      const params = new URLSearchParams(location.search);
+      const params = urlParams;
       const urlSeed = params.get('seed');
       const seed = urlSeed !== null
         ? ((parseInt(urlSeed, 10) >>> 0) || 180909)
@@ -1646,6 +1727,10 @@
         const sz = wasmExports.app_state_size() >>> 0;
         const ptr = wasmExports.blood_alloc(sz, 16) >>> 0;
         appHandle = wasmExports.app_init(ptr, seed, reduced) >>> 0;
+        // モバイル品質プロファイルを app_bake 前に適用（シャドウ解像度・シェーダータップ数）
+        if (typeof wasmExports.app_set_quality === 'function') {
+          wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
+        }
         // 保存済みベストタイムを全12区分（4回答モード × 3出題レンジ）同期
         if (typeof wasmExports.app_set_best === 'function') {
           for (let am = 0; am < 4; am++) {
@@ -1682,7 +1767,7 @@
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, rankOpen, modeOpen, currentAnswerMode, currentRangeMode }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps }; },
         get game() { return readGameInfo(); },
         get audio() {
           return {
@@ -1699,37 +1784,39 @@
         get exports() { return wasmExports; },
         get handle() { return appHandle; },
         tick(dt = 1 / 60, draw = true) { return stepFrame(dt, draw); },
-        key(code) { interacted = true; ensureAudio(); if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, code); },
-        pointer(kind, nx, ny, rad = 0.01) { if (kind === 1) { interacted = true; ensureAudio(); } if (wasmExports?.app_pointer && appHandle) wasmExports.app_pointer(appHandle, kind, nx, ny, rad); },
+        key(code) { interacted = true; markUserInput(); ensureAudio(); if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, code); },
+        pointer(kind, nx, ny, rad = 0.01) { if (kind === 1) { interacted = true; markUserInput(); ensureAudio(); } if (wasmExports?.app_pointer && appHandle) wasmExports.app_pointer(appHandle, kind, nx, ny, rad); },
         openMode() {
-          interacted = true; ensureAudio();
+          interacted = true; markUserInput(); ensureAudio();
           setModeUiOpen(true);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 18);
         },
         closeMode() {
+          markUserInput();
           setModeUiOpen(false);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 19);
         },
         setAnswerMode(am) {
-          interacted = true; ensureAudio();
+          interacted = true; markUserInput(); ensureAudio();
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 40 + (((am | 0) % 4 + 4) % 4));
         },
         setRangeMode(rm) {
-          interacted = true; ensureAudio();
+          interacted = true; markUserInput(); ensureAudio();
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 44 + (((rm | 0) % 3 + 3) % 3));
         },
         openRanking() {
-          interacted = true; ensureAudio();
+          interacted = true; markUserInput(); ensureAudio();
           syncRankingToWasm(currentAnswerMode, currentRangeMode);
           setRankUiOpen(true);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 15);
         },
         closeRanking() {
+          markUserInput();
           setRankUiOpen(false);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 16);
         },
         reprintRanking() {
-          interacted = true; ensureAudio();
+          interacted = true; markUserInput(); ensureAudio();
           syncRankingToWasm(currentAnswerMode, currentRangeMode);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 17);
         },
@@ -1737,10 +1824,12 @@
         getRanking(am, rm) { return loadRanking(am, rm); },
         nowJstParts,
         setView(m) {
+          markUserInput();
           viewMode = m | 0;
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 20 + viewMode);
         },
         setViewNow(m) {
+          markUserInput();
           viewMode = m | 0;
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 30 + viewMode);
         },
@@ -1757,7 +1846,9 @@
         },
       };
 
-      requestAnimationFrame(loop);
+      if (!document.hidden) {
+        rafId = requestAnimationFrame(loop);
+      }
     } catch (e) {
       recordError('WASM boot error: ' + (e && e.stack ? e.stack : String(e)));
     }

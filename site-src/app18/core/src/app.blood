@@ -62,9 +62,20 @@ pub fn app_bake(mut s: AppState, step: u32) needs { app18.host.Gl } {
     }
 }
 
-// WebGL2 コンテキスト復帰用：ゲーム・物理状態を保持したまま描画ハンドルだけ初期化する
+// モバイル品質プロファイル設定（app_bake 前に呼び出し、コンテキスト復帰時にも再適用）
+pub fn app_set_quality(mut s: AppState, mobile: bool) {
+    s.render.mobile_mode = mobile
+    s.render.shadow_frame = 0
+    s.render.shadow_dirty = true
+    s.rest_frames = 0
+}
+
+// WebGL2 コンテキスト復帰用：ゲーム・物理状態と品質モードを保持したまま描画ハンドルだけ初期化する
 pub fn app_reset_render(mut s: AppState) {
+    let mob: bool = s.render.mobile_mode
     s.render = app18.renderer.render_new()
+    s.render.mobile_mode = mob
+    s.render.shadow_dirty = true
     s.rec_dirty = false
     s.rank_dirty = true
     s.rest_frames = 0
@@ -266,10 +277,12 @@ pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.h
     } else if code >= 20 && code <= 24 {
         s.mech.view_mode = code - 20
         s.mech.active_timer = 2.0
+        s.render.shadow_dirty = true
     } else if code >= 30 && code <= 34 {
         s.mech.view_mode = code - 30
         s.mech.view_blend = (code - 30).to_f32()
         s.mech.active_timer = 2.0
+        s.render.shadow_dirty = true
     }
 }
 
@@ -320,7 +333,7 @@ pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f
     }
 }
 
-// テスト・診断フック用の状態読み出し（field 0..19）
+// テスト・診断フック用の状態読み出し（field 0..20）
 pub fn app_game_info(s: AppState, field: u32) -> i32 {
     let (a, b) = app18.game.current_ab(s.game)
     let slot: u64 = app18.game.mode_slot(s.game.answer_mode, s.game.range_mode).to_u64()
@@ -344,6 +357,25 @@ pub fn app_game_info(s: AppState, field: u32) -> i32 {
     if field == 17 { return s.game.answer_mode.to_i32() }
     if field == 18 { return if s.mech.mode_open { 1 } else { 0 } }
     if field == 19 { return (s.mech.mode_blend * 1000.0).to_i32() }
+    if field == 20 {
+        // 高活動判定（1=高活動60fps維持, 0=穏やかアイドリングで30fps省電力移行可）
+        let active_phase: bool =
+            s.game.phase == app18.game.PHASE_PLAYING ||
+            s.game.phase == app18.game.PHASE_ERROR ||
+            s.game.phase == app18.game.PHASE_PRINTING
+        let rank_goal: f32 = if s.mech.rank_open { 1.0 } else { 0.0 }
+        let mode_goal: f32 = if s.mech.mode_open { 1.0 } else { 0.0 }
+        let cam_moving: bool =
+            std.f32.abs(s.mech.zoom_out - s.mech.zoom_target) > 0.002 ||
+            std.f32.abs(s.mech.view_blend - s.mech.view_mode.to_f32()) > 0.002 ||
+            std.f32.abs(s.mech.rank_blend - rank_goal) > 0.002 ||
+            std.f32.abs(s.mech.mode_blend - mode_goal) > 0.002
+        let printer_busy: bool = s.mech.pr_pending || s.mech.pr_active || s.mech.pr_strike_kick > 0.002
+        let receipt_busy: bool = s.mech.receipt_scroll > 0.002 || std.f32.abs(s.mech.receipt_target - s.mech.receipt_feed) > 0.005
+        let mode_mech_busy: bool = std.f32.abs(s.mech.mode_meter_vel) > 0.02 || s.mech.mode_relay_pos > 0.002
+        let busy: bool = active_phase || cam_moving || printer_busy || receipt_busy || mode_mech_busy || s.mech.active_timer > 0.0
+        return if busy { 1 } else { 0 }
+    }
     0
 }
 

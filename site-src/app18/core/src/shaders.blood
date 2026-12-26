@@ -82,6 +82,7 @@ uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uNixieGlow;
 uniform float uHoverBoost;
+uniform float uMobile;
 
 out vec4 oColor;
 
@@ -169,7 +170,7 @@ vec3 workshopEnv(vec3 R, float rough) {
         + bounce;
 }
 
-// 16タップ回転ポアソン 2048px ソフトシャドウ
+// 回転ポアソン ソフトシャドウ（PC: 16タップ 2048px / モバイル: 8タップ 1024px）
 float sampleShadow(vec4 lp, vec3 N, vec3 L) {
     vec3 proj = lp.xyz / max(lp.w, 1e-5);
     proj = proj * 0.5 + 0.5;
@@ -181,6 +182,22 @@ float sampleShadow(vec4 lp, vec3 N, vec3 L) {
     float ang = hash21(gl_FragCoord.xy) * 6.283185;
     float ca = cos(ang), sa = sin(ang);
     mat2 rot = mat2(ca, -sa, sa, ca);
+    if (uMobile > 0.5) {
+        vec2 texel = vec2(1.0 / 1024.0) * 1.45;
+        const vec2 offs8[8] = vec2[8](
+            vec2(-0.942, -0.399), vec2(0.945, -0.768),
+            vec2(-0.094, -0.929), vec2(0.344, 0.293),
+            vec2(-0.915, 0.457),  vec2(0.791, 0.190),
+            vec2(-0.241, 0.997),  vec2(0.143, -0.141)
+        );
+        float sum = 0.0;
+        for (int i = 0; i < 8; i++) {
+            vec2 uv = proj.xy + (rot * offs8[i]) * texel;
+            float d = texture(uShadowMap, uv).r;
+            sum += (proj.z - bias <= d) ? 1.0 : 0.0;
+        }
+        return sum * 0.125;
+    }
     vec2 texel = vec2(1.0 / 2048.0) * 1.75;
     const vec2 offs[16] = vec2[16](
         vec2(-0.942, -0.399), vec2(0.945, -0.768),
@@ -221,92 +238,76 @@ vec3 F_Schlick(float c, vec3 f0) {
     return f0 + (1.0 - f0) * (m2 * m2 * m);
 }
 
-// ワールド空間プロシージャル無垢木製作業机（規則的横継ぎ目を廃止！荒々しい年輪・微細繊維・作業傷・焦げ汚れ・全小物接地影）
+// 起動時ベイクテクスチャ2スケール合成による無垢木製作業机（毎ピクセル10連fbm4を廃止し超省電力化＋3ゾーン接地AO分岐）
 void evalWorkbenchWood(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) {
     vec2 p = wp.xz;
-    // 2段ドメインワープ＋非周期広域杢目による自然な無垢広葉樹（スマホ縦の広域でも反復縞ゼロ！）
-    vec2 w1 = vec2(fbm4(p * 0.065 + vec2(1.7, 5.2)), fbm4(p * 0.085 + vec2(8.3, 2.1)));
-    float macroGrain = fbm4(vec2(p.x * 0.04, p.y * 0.14) + w1 * 1.6);
-    vec2 gp = vec2(p.x * 0.095 + w1.x * 1.9, p.y * 0.48 + w1.y * 3.1 + macroGrain * 2.2);
-    float warp = fbm4(gp * vec2(0.58, 0.42)) * 4.8;
-    float rings = sin(gp.y * 1.95 + warp * 2.35) * 0.5 + 0.5;
-    rings = mix(pow(rings, 0.82), macroGrain, 0.32);
-    // 多層木繊維＆導管の微細なザラつき（参照画像の荒々しく使い込まれた木肌！）
-    float fiber = fbm4(vec2(p.x * 0.75 + w1.x * 2.0, p.y * 8.5 + w1.y * 1.5));
-    float pore  = fbm4(vec2(p.x * 2.8, p.y * 22.0));
-    float dust  = fbm4(p * 0.35 + vec2(3.4, 9.1));
-    // 使い込まれた油染み・焦げ・色ムラ（大中小スケール）
-    float stain = fbm4(p * 0.075 + vec2(4.2, 1.9));
-    float burnSpot = smoothstep(0.66, 0.90, fbm4(p * 0.24 + vec2(11.4, 6.7)));
-    // ランダム方向の細かな工作引っ掻き傷・白っぽい擦り傷・打痕
-    float sc1 = smoothstep(0.76, 0.91, fbm4(vec2(p.x * 2.3 + p.y * 1.8, p.y * 8.2 - p.x * 2.6)));
-    float sc2 = smoothstep(0.81, 0.95, vnoise(vec2(p.x * 5.6 - p.y * 3.1, p.y * 14.0 + p.x * 2.1)));
-    float sc3 = smoothstep(0.84, 0.96, vnoise(vec2(p.x * 9.5 + p.y * 4.2, p.y * 5.2 - p.x * 7.8)));
-    float scratch = max(sc1 * 0.65, max(sc2 * 0.52, sc3 * 0.42));
+    // 主木目＋非周期大域変調の2タップ合成（スマホ縦の広域でも反復縞ゼロ）
+    vec2 uv1 = p * vec2(0.036, 0.044);
+    vec2 uv2 = vec2(p.x * 0.0173 + p.y * 0.0041, -p.x * 0.0037 + p.y * 0.0219) + vec2(0.37, 0.61);
+    vec4 w1 = texture(uTexWood, uv1);
+    vec4 w2 = texture(uTexWood, uv2);
 
-    // 参照画像の使い込まれたヴィンテージ無垢ウォールナット作業机（赤みのある深い栗色〜飴色ブラウン、緑みゼロの豊かな木肌！）
-    vec3 darkWood = vec3(0.036, 0.014, 0.005);
-    vec3 midWood  = vec3(0.220, 0.108, 0.044);
-    vec3 litWood  = vec3(0.415, 0.226, 0.098);
-    float tone = clamp(rings * 0.48 + fiber * 0.34 + pore * 0.18, 0.0, 1.0);
-    // 木目の明暗メリハリを写真らしく引き立てるコントラスト曲線
-    float toneSharp = smoothstep(0.08, 0.92, tone);
-    vec3 col = mix(darkWood, midWood, smoothstep(0.05, 0.50, toneSharp));
-    col = mix(col, litWood, smoothstep(0.48, 0.95, toneSharp));
-    col *= (0.64 + 0.46 * stain) * (1.0 - burnSpot * 0.42);
-    // 使い込まれた工房机の細かな引っ掻き傷・白い擦り傷・ハンダ跡
-    col = mix(col, vec3(0.50, 0.34, 0.18), scratch * 0.64);
-    col = mix(col, vec3(0.28, 0.18, 0.10), smoothstep(0.58, 0.85, dust) * 0.24);
-    // 基板のすぐ外周1.5cmのタイトな接地影＋広域の柔らか影の2段重ねで、基板が机上にどっしり沈み込む実写感！
-    vec2 dBoard = abs(p - vec2(0.0, 0.0)) - vec2(12.05, 8.05);
-    float distB = length(max(dBoard, 0.0));
-    float boardAoTight = mix(0.32, 1.0, smoothstep(0.0, 0.85, distB));
-    float boardAoWide  = mix(0.16, 1.0, smoothstep(0.0, 3.6, distB));
-    float boardAo = boardAoTight * (0.45 + 0.55 * boardAoWide);
-    float underB = (dBoard.x < 0.0 && dBoard.y < 0.0) ? 0.07 : 1.0;
-    float aoSolder = mix(0.20, 1.0, smoothstep(1.9, 3.9, length(p - vec2(-16.8, -3.9))));
-    float aoStand  = mix(0.24, 1.0, smoothstep(2.2, 4.5, length(p - vec2(14.4, -10.6))));
-    float aoMeter  = mix(0.24, 1.0, smoothstep(2.6, 5.1, length(p - vec2(-16.4, -12.3))));
-    // 増設ニキシー管サブボード＆左上終了スイッチモジュールが机上に落とす柔らかな浮遊アンビエント影
-    vec2 dSub = abs(p - vec2(6.80, -8.85)) - vec2(4.5, 0.9);
-    float aoSub    = mix(0.62, 1.0, smoothstep(0.0, 2.6, length(max(dSub, 0.0))));
-    vec2 dExit = abs(p - vec2(-9.90, -8.85)) - vec2(1.6, 0.9);
-    float aoExit   = mix(0.64, 1.0, smoothstep(0.0, 2.2, length(max(dExit, 0.0))));
-    // 右側ランキング印刷機本体＆インクタンク＆右机上工房小物の重厚な接地アンビエント影
-    vec2 dPr = abs(p - vec2(42.0, 2.55)) - vec2(4.35, 5.20);
-    float aoPr = mix(0.24, 1.0, smoothstep(0.0, 2.4, length(max(dPr, 0.0))));
-    float aoPrTank = mix(0.26, 1.0, smoothstep(1.35, 2.8, length(p - vec2(36.15, 6.25))));
-    float aoPrRoll = mix(0.32, 1.0, smoothstep(1.3, 3.2, length(p - vec2(32.8, -4.60))));
-    float aoPrInk  = mix(0.26, 1.0, smoothstep(1.1, 2.5, length(p - vec2(50.8, -3.20))));
-    float aoPrOil  = mix(0.28, 1.0, smoothstep(1.2, 2.6, length(p - vec2(51.4, 3.90))));
-    float aoPrGear = mix(0.32, 1.0, smoothstep(0.92, 1.85, length(p - vec2(33.4, 0.65))));
-    float aoPrBrsh = mix(0.42, 1.0, smoothstep(0.55, 2.0, length(p - vec2(53.85, -0.55))));
-    // インク瓶足元のさりげない乾いたセピアインク滴跡2点（わずかな乾燥艶コントラスト！）
-    float inkDrop1 = smoothstep(0.38, 0.14, length(p - vec2(49.15, -3.65)));
-    float inkDrop2 = smoothstep(0.20, 0.06, length(p - vec2(48.72, -3.98)));
-    float inkStain = clamp(inkDrop1 * 0.65 + inkDrop2 * 0.50, 0.0, 0.70);
-    col = mix(col, vec3(0.016, 0.012, 0.010), inkStain);
-    // 左側モード切替盤コンソール本体＆左机上工房小物の重厚な接地アンビエント影
-    vec2 dMd = abs(p - vec2(-42.0, -0.35)) - vec2(6.05, 6.50);
-    float aoMd = mix(0.22, 1.0, smoothstep(0.0, 2.7, length(max(dMd, 0.0))));
-    float aoMdTray = mix(0.26, 1.0, smoothstep(1.75, 3.2, length(p - vec2(-51.6, 4.2))));
-    float aoMdDrv  = mix(0.45, 1.0, smoothstep(0.75, 2.4, length(p - vec2(-51.3, -2.1))));
-    float aoMdCal  = mix(0.36, 1.0, smoothstep(0.95, 2.9, length(p - vec2(-53.05, -8.15))));
-    float aoMdWire = mix(0.42, 1.0, smoothstep(0.85, 2.2, length(p - vec2(-33.1, 5.0))));
-    float aoMdCap  = mix(0.46, 1.0, smoothstep(0.55, 1.6, length(p - vec2(-33.3, -4.8))));
-    float aoGreen  = mix(0.42, 1.0, smoothstep(1.1, 2.4, length(p - vec2(-17.8, 0.5))));
-    float aoCap    = mix(0.45, 1.0, smoothstep(0.35, 1.2, length(p - vec2(-15.3, 0.1))));
-    float aoTo220  = mix(0.48, 1.0, smoothstep(0.45, 1.4, length(p - vec2(-13.8, -3.2))));
-    albedo = col * min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoExit * aoPr * aoPrTank * aoPrRoll * aoPrInk * aoPrOil * aoPrGear * aoPrBrsh * aoMd * aoMdTray * aoMdDrv * aoMdCal * aoMdWire * aoMdCap * aoGreen * aoCap * aoTo220;
+    // sqrt格納テクスチャの高速リニア復元
+    vec3 c1 = w1.rgb * w1.rgb;
+    vec3 c2 = w2.rgb * w2.rgb;
+    float l2 = dot(c2, vec3(0.55, 0.35, 0.10));
+    float macroMod = clamp(0.68 + l2 * 2.55, 0.64, 1.32);
+    vec3 col = mix(c1 * macroMod, c2, 0.18);
 
-    // 使い込まれた無垢材の微細導管ピット＋ニス艶ムラ（磨かれた艶面 rough=0.26 × 傷・剥げマット rough=0.92 の写真的対比！）
-    float pits = smoothstep(0.66, 0.89, vnoise(vec2(p.x * 16.0, p.y * 54.0)));
-    albedo *= (1.0 - pits * 0.26);
-    float varnishWear = fbm4(p * 0.18 + vec2(7.3, 2.8));
-    rough = clamp(0.27 + (1.0 - toneSharp) * 0.24 + scratch * 0.32 + varnishWear * 0.24 + pits * 0.14, 0.22, 0.94);
-    rough = mix(rough, 0.18, inkStain * 0.85);
-    float h = rings * 0.22 + fiber * 0.28 - scratch * 0.28 - pits * 0.16;
-    N = safeNorm(N + vec3(-dFdx(h), 0.0, -dFdy(h)) * 0.52);
+    float h = w1.a * 0.78 + w2.a * 0.22;
+    rough = clamp(0.24 + (1.0 - h) * 0.66, 0.22, 0.94);
+
+    // ワールドX座標による3ゾーン接地AO分岐（現在表示中ゾーンの小物のみ評価）
+    float ao = 1.0;
+    if (abs(p.x) < 26.0) {
+        // 中央ゾーン：基板2段接地影＋スプール・ハンダごて台・マルチメーター・サブボード・終了スイッチ・小物群
+        vec2 dBoard = abs(p) - vec2(12.05, 8.05);
+        float distB = length(max(dBoard, 0.0));
+        float boardAoTight = mix(0.32, 1.0, smoothstep(0.0, 0.85, distB));
+        float boardAoWide  = mix(0.16, 1.0, smoothstep(0.0, 3.6, distB));
+        float boardAo = boardAoTight * (0.45 + 0.55 * boardAoWide);
+        float underB = (dBoard.x < 0.0 && dBoard.y < 0.0) ? 0.07 : 1.0;
+        float aoSolder = mix(0.20, 1.0, smoothstep(1.9, 3.9, length(p - vec2(-16.8, -3.9))));
+        float aoStand  = mix(0.24, 1.0, smoothstep(2.2, 4.5, length(p - vec2(14.4, -10.6))));
+        float aoMeter  = mix(0.24, 1.0, smoothstep(2.6, 5.1, length(p - vec2(-16.4, -12.3))));
+        vec2 dSub = abs(p - vec2(6.80, -8.85)) - vec2(4.5, 0.9);
+        float aoSub  = mix(0.62, 1.0, smoothstep(0.0, 2.6, length(max(dSub, 0.0))));
+        vec2 dExit = abs(p - vec2(-9.90, -8.85)) - vec2(1.6, 0.9);
+        float aoExit = mix(0.64, 1.0, smoothstep(0.0, 2.2, length(max(dExit, 0.0))));
+        float aoGreen = mix(0.42, 1.0, smoothstep(1.1, 2.4, length(p - vec2(-17.8, 0.5))));
+        float aoCap   = mix(0.45, 1.0, smoothstep(0.35, 1.2, length(p - vec2(-15.3, 0.1))));
+        float aoTo220 = mix(0.48, 1.0, smoothstep(0.45, 1.4, length(p - vec2(-13.8, -3.2))));
+        ao = min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoExit * aoGreen * aoCap * aoTo220;
+    } else if (p.x >= 26.0) {
+        // 右側ゾーン：ランキング印刷機本体＆インクタンク＆右机上工房小物＋乾いたインク滴跡
+        vec2 dPr = abs(p - vec2(42.0, 2.55)) - vec2(4.35, 5.20);
+        float aoPr     = mix(0.24, 1.0, smoothstep(0.0, 2.4, length(max(dPr, 0.0))));
+        float aoPrTank = mix(0.26, 1.0, smoothstep(1.35, 2.8, length(p - vec2(36.15, 6.25))));
+        float aoPrRoll = mix(0.32, 1.0, smoothstep(1.3, 3.2, length(p - vec2(32.8, -4.60))));
+        float aoPrInk  = mix(0.26, 1.0, smoothstep(1.1, 2.5, length(p - vec2(50.8, -3.20))));
+        float aoPrOil  = mix(0.28, 1.0, smoothstep(1.2, 2.6, length(p - vec2(51.4, 3.90))));
+        float aoPrGear = mix(0.32, 1.0, smoothstep(0.92, 1.85, length(p - vec2(33.4, 0.65))));
+        float aoPrBrsh = mix(0.42, 1.0, smoothstep(0.55, 2.0, length(p - vec2(53.85, -0.55))));
+        float inkDrop1 = smoothstep(0.38, 0.14, length(p - vec2(49.15, -3.65)));
+        float inkDrop2 = smoothstep(0.20, 0.06, length(p - vec2(48.72, -3.98)));
+        float inkStain = clamp(inkDrop1 * 0.65 + inkDrop2 * 0.50, 0.0, 0.70);
+        col = mix(col, vec3(0.016, 0.012, 0.010), inkStain);
+        rough = mix(rough, 0.18, inkStain * 0.85);
+        ao = aoPr * aoPrTank * aoPrRoll * aoPrInk * aoPrOil * aoPrGear * aoPrBrsh;
+    } else {
+        // 左側ゾーン：モード切替盤コンソール本体＆左机上工房小物
+        vec2 dMd = abs(p - vec2(-42.0, -0.35)) - vec2(6.05, 6.50);
+        float aoMd     = mix(0.22, 1.0, smoothstep(0.0, 2.7, length(max(dMd, 0.0))));
+        float aoMdTray = mix(0.26, 1.0, smoothstep(1.75, 3.2, length(p - vec2(-51.6, 4.2))));
+        float aoMdDrv  = mix(0.45, 1.0, smoothstep(0.75, 2.4, length(p - vec2(-51.3, -2.1))));
+        float aoMdCal  = mix(0.36, 1.0, smoothstep(0.95, 2.9, length(p - vec2(-53.05, -8.15))));
+        float aoMdWire = mix(0.42, 1.0, smoothstep(0.85, 2.2, length(p - vec2(-33.1, 5.0))));
+        float aoMdCap  = mix(0.46, 1.0, smoothstep(0.55, 1.6, length(p - vec2(-33.3, -4.8))));
+        ao = aoMd * aoMdTray * aoMdDrv * aoMdCal * aoMdWire * aoMdCap;
+    }
+
+    albedo = col * ao;
+    N = safeNorm(N + vec3(-dFdx(h), 0.0, -dFdy(h)) * 0.55);
 }
 
 void main() {
@@ -1152,6 +1153,7 @@ uniform sampler2D uDepth;
 uniform sampler2D uBloomTight;
 uniform sampler2D uBloomWide;
 uniform vec2 uInvRes;
+uniform float uMobile;
 out vec4 oColor;
 
 float hash21(vec2 p) {
@@ -1199,7 +1201,7 @@ void main() {
     vec3 sharp = col + clamp(col - avgN, vec3(-0.18), vec3(0.18)) * 0.34;
     col = max(sharp, vec3(0.0));
 
-    // 多半径16タップ回転深度SSAO（近距離の鋭い隙間影＋中距離の柔らかな接地影）
+    // 多半径回転深度SSAO（PC: 8方向×2層=16タップ / モバイル: 4方向×2層=8タップ・重み2倍で濃さ同等維持）
     float zc = linearDepth(texture(uDepth, vUv).r);
     float ang = hash21(gl_FragCoord.xy) * 6.283185;
     float ca = cos(ang), sa = sin(ang);
@@ -1210,20 +1212,38 @@ void main() {
     );
     float occNear = 0.0;
     float occFar = 0.0;
-    for (int i = 0; i < 8; i++) {
-        vec2 d = rot * dirs[i];
-        float zn = linearDepth(texture(uDepth, vUv + d * uInvRes * 2.8).r);
-        float dzN = zc - zn;
-        if (dzN > 0.022 && dzN < 1.7) {
-            occNear += smoothstep(0.022, 0.42, dzN) * (1.0 - dzN / 1.7);
+    float ao;
+    if (uMobile > 0.5) {
+        for (int i = 0; i < 4; i++) {
+            vec2 d = rot * dirs[i];
+            float zn = linearDepth(texture(uDepth, vUv + d * uInvRes * 2.8).r);
+            float dzN = zc - zn;
+            if (dzN > 0.022 && dzN < 1.7) {
+                occNear += smoothstep(0.022, 0.42, dzN) * (1.0 - dzN / 1.7);
+            }
+            float zf = linearDepth(texture(uDepth, vUv + d * uInvRes * 10.5).r);
+            float dzF = zc - zf;
+            if (dzF > 0.055 && dzF < 3.4) {
+                occFar += smoothstep(0.055, 0.90, dzF) * (1.0 - dzF / 3.4);
+            }
         }
-        float zf = linearDepth(texture(uDepth, vUv + d * uInvRes * 10.5).r);
-        float dzF = zc - zf;
-        if (dzF > 0.055 && dzF < 3.4) {
-            occFar += smoothstep(0.055, 0.90, dzF) * (1.0 - dzF / 3.4);
+        ao = 1.0 - clamp(occNear * 0.176 + occFar * 0.088, 0.0, 0.60);
+    } else {
+        for (int i = 0; i < 8; i++) {
+            vec2 d = rot * dirs[i];
+            float zn = linearDepth(texture(uDepth, vUv + d * uInvRes * 2.8).r);
+            float dzN = zc - zn;
+            if (dzN > 0.022 && dzN < 1.7) {
+                occNear += smoothstep(0.022, 0.42, dzN) * (1.0 - dzN / 1.7);
+            }
+            float zf = linearDepth(texture(uDepth, vUv + d * uInvRes * 10.5).r);
+            float dzF = zc - zf;
+            if (dzF > 0.055 && dzF < 3.4) {
+                occFar += smoothstep(0.055, 0.90, dzF) * (1.0 - dzF / 3.4);
+            }
         }
+        ao = 1.0 - clamp(occNear * 0.088 + occFar * 0.044, 0.0, 0.60);
     }
-    float ao = 1.0 - clamp(occNear * 0.088 + occFar * 0.044, 0.0, 0.60);
 
     // 画面最外周のみの極微細な実写単焦点レンズ色収差（四隅の金属エッジが虹滲みしないアポクロマート級の透明感！）
     vec2 q = vUv * 2.0 - 1.0;

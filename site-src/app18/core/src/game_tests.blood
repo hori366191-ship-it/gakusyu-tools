@@ -677,3 +677,123 @@ test "model check: exhaustive state transitions have no invalid states or deadlo
         assert visited_phases[p] == 1
     }
 }
+
+// ---------------------------------------------------------------------------
+// 6. 省電力最適化テスト（木目512x512シームレスベイク・is_busy・モバイル品質・3ゾーンカリング）
+// ---------------------------------------------------------------------------
+test "wood texture bakes 512x512 seamless walnut with height/roughness variation" {
+    let px = app18.textures.bake_wood_tex()
+    assert px.len() == 512 * 512 * 4
+
+    // 色調（R > G > B の赤みウォールナット）と明暗・Aチャンネルの十分なバリエーションを確認
+    let min_r: u32 = 255
+    let max_r: u32 = 0
+    let min_a: u32 = 255
+    let max_a: u32 = 0
+    let sum_r: u64 = 0
+    let sum_g: u64 = 0
+    let sum_b: u64 = 0
+    let y: u32 = 0
+    while y < 512 {
+        let x: u32 = 0
+        while x < 512 {
+            let idx: u64 = ((y * 512 + x) * 4).to_u64()
+            let r: u32 = px[idx].to_u32()
+            let g: u32 = px[idx + 1].to_u32()
+            let b: u32 = px[idx + 2].to_u32()
+            let a: u32 = px[idx + 3].to_u32()
+            if r < min_r { min_r = r }
+            if r > max_r { max_r = r }
+            if a < min_a { min_a = a }
+            if a > max_a { max_a = a }
+            sum_r += r.to_u64()
+            sum_g += g.to_u64()
+            sum_b += b.to_u64()
+            x += 4
+        }
+        y += 4
+    }
+    assert max_r - min_r > 50
+    assert max_a - min_a > 50
+    assert sum_r > sum_g && sum_g > sum_b
+
+    // 水平・垂直の対向エッジの平均輝度差が小さくシームレスであることを確認
+    let diff_x: u64 = 0
+    for row in 0u32..512 {
+        let i0: u64 = ((row * 512) * 4).to_u64()
+        let i1: u64 = ((row * 512 + 511) * 4).to_u64()
+        let d: i32 = px[i0].to_i32() - px[i1].to_i32()
+        diff_x += (if d < 0 { -d } else { d }).to_u64()
+    }
+    let diff_y: u64 = 0
+    for col in 0u32..512 {
+        let i0: u64 = (col * 4).to_u64()
+        let i1: u64 = ((511 * 512 + col) * 4).to_u64()
+        let d: i32 = px[i0].to_i32() - px[i1].to_i32()
+        diff_y += (if d < 0 { -d } else { d }).to_u64()
+    }
+    assert (diff_x / 512) < 12
+    assert (diff_y / 512) < 14
+}
+
+test "is_busy telemetry, mobile quality profile, and 3-zone culling state transitions" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_set_quality(mut s, true)
+        assert s.render.mobile_mode
+        assert s.render.shadow_dirty
+        app18.app.app_resize(mut s, 640, 1280, 640, 1280)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // コンテキスト復帰でも mobile_mode が保持されること
+        app18.app.app_reset_render(mut s)
+        assert s.render.mobile_mode
+        assert s.render.shadow_dirty
+        app18.app.app_resize(mut s, 640, 1280, 640, 1280)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+
+        // 起動直後は active_timer > 0 のため is_busy == 1
+        assert app18.app.app_game_info(s, 20) == 1
+        // 1フレーム描画で初回シャドウが生成され shadow_dirty がクリア、shadow_frame が進む
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert !s.render.shadow_dirty
+        assert s.render.shadow_frame == 1
+
+        // 待機状態で active_timer が尽きると is_busy == 0（30fps 省電力移行可能）
+        for _ in 0u32..80 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert app18.app.app_game_info(s, 20) == 0
+
+        // プレイ開始すると即座に is_busy == 1
+        answer_current_correctly(mut s)
+        assert app18.app.app_game_info(s, 20) == 1
+
+        // ランキング印刷機へパン → 遷移・印刷中は is_busy == 1、完了収束後は is_busy == 0
+        app18.app.app_key(mut s, 15)
+        assert app18.app.app_game_info(s, 20) == 1
+        for _ in 0u32..180 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.mech.rank_blend > 0.995
+        assert app18.app.app_game_info(s, 20) == 0
+
+        // モード切替盤へパン → 遷移中は is_busy == 1、完了収束後は is_busy == 0
+        app18.app.app_key(mut s, 18)
+        assert app18.app.app_game_info(s, 20) == 1
+        for _ in 0u32..140 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.mech.mode_blend > 0.995
+        assert app18.app.app_game_info(s, 20) == 0
+
+        // 視点切替で shadow_dirty が即座に立つこと
+        app18.app.app_key(mut s, 21)
+        assert s.render.shadow_dirty
+        assert app18.app.app_game_info(s, 20) == 1
+    }
+}

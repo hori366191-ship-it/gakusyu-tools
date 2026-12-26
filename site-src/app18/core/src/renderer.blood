@@ -78,6 +78,11 @@ pub struct RenderState {
     // 現在の逆VP行列（レイキャスト当たり判定用）
     pub inv_vp: app18.math.Mat4
     pub baked_mask: u32
+    // モバイル省電力品質プロファイル＆シャドウ間引き制御
+    pub mobile_mode: bool
+    pub shadow_frame: u32
+    pub shadow_dirty: bool
+    pub last_light_vp: app18.math.Mat4
 }
 
 pub fn render_new() -> RenderState {
@@ -149,6 +154,10 @@ pub fn render_new() -> RenderState {
         m_pilot_jewel: 0,
         inv_vp: app18.math.mat4_id(),
         baked_mask: 0,
+        mobile_mode: false,
+        shadow_frame: 0,
+        shadow_dirty: true,
+        last_light_vp: app18.math.mat4_id(),
     }
 }
 
@@ -177,7 +186,7 @@ pub fn render_bake(
         r.prog_comp = app18.host.Gl.program(app18.shaders.VS_FULL, app18.shaders.FS_COMPOSITE)
 
         let wood = app18.textures.bake_wood_tex()
-        r.tex_wood = app18.host.Gl.image(0, 64, 64, 0, wood)
+        r.tex_wood = app18.host.Gl.image(0, 512, 512, 0, wood)
         let pcb = app18.textures.bake_pcb_tex()
         r.tex_pcb = app18.host.Gl.image(0, 2048, 1024, 1, pcb)
         let key = app18.textures.bake_key_atlas()
@@ -242,7 +251,10 @@ pub fn render_bake(
         r.m_pilot_jewel = upload_mesh(app18.scene.build_pilot_jewel_mesh())
         r.baked_mask = r.baked_mask | 4
     } else if step == 3 {
-        r.fbo_shadow = app18.host.Gl.target(2048, 2048, 0)
+        let shadow_res: u32 = if r.mobile_mode { 1024 } else { 2048 }
+        r.fbo_shadow = app18.host.Gl.target(shadow_res, shadow_res, 0)
+        r.shadow_dirty = true
+        r.shadow_frame = 0
         rebuild_screen_targets(mut r)
         r.baked_mask = r.baked_mask | 8
     }
@@ -457,295 +469,306 @@ priv fn draw_obj(prog: u32, mesh_id: u32, model: app18.math.Mat4, uv_ox: f32, ho
     draw_obj_uv(prog, mesh_id, model, uv_ox, 0.0, hover, is_shadow)
 }
 
-// 全不透明オブジェクト描画（シャドウパスとメインPBRパスで完全共用！）
+// 全不透明オブジェクト描画（3ゾーン可視カリング対応・シャドウパスとメインPBRパスで完全共用）
 priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32, is_shadow: bool) needs { app18.host.Gl } {
     let id = app18.math.mat4_id()
-    // 1. 静的メッシュ
+    let show_calc: bool = m.rank_blend < 0.995 && m.mode_blend < 0.995
+    let show_rank: bool = m.rank_blend > 0.005
+    let show_mode: bool = m.mode_blend > 0.005
+
+    // 1. 木製作業机天板（シャドウ不要・常時描画）
     if !is_shadow {
         draw_obj(prog, r.m_desk, id, 0.0, 0.0, is_shadow)
     }
-    draw_obj(prog, r.m_pcb, id, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_elec, id, 0.0, 0.0, is_shadow)
 
-    // 2. レシートロール＆垂れ下がり紙帯（印字ごとに滑らかに1行分せり出す物理送り！）
-    let roll_rot = app18.math.mat4_rot_x(m.receipt_feed * 2.8 + m.crank_phase * 0.18)
-    let m_roll = app18.math.mat4_mul(app18.math.mat4_translate(-4.90, 1.52, -7.75), roll_rot)
-    draw_obj(prog, r.m_rec_roll, m_roll, 0.0, 0.0, is_shadow)
+    if show_calc {
+        draw_obj(prog, r.m_pcb, id, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_elec, id, 0.0, 0.0, is_shadow)
 
-    let feed_wiggle: f32 = std.f32.sin(m.receipt_feed * 6.28318) * 0.05 + m.receipt_scroll * 0.09
-    let m_paper = app18.math.mat4_translate(-4.90, 0.02 + feed_wiggle * 0.18, -6.48 + feed_wiggle)
-    // receipt_scroll (1->0) で印字面がスリット奥から手前へ滑らかにせり出すUVアニメーション
-    let uv_slide_y: f32 = m.receipt_scroll * 0.11
-    draw_obj_uv(prog, r.m_rec_paper, m_paper, 0.0, uv_slide_y, 0.0, is_shadow)
+        // 2. レシートロール＆垂れ下がり紙帯（印字ごとに滑らかに1行分せり出す物理送り！）
+        let roll_rot = app18.math.mat4_rot_x(m.receipt_feed * 2.8 + m.crank_phase * 0.18)
+        let m_roll = app18.math.mat4_mul(app18.math.mat4_translate(-4.90, 1.52, -7.75), roll_rot)
+        draw_obj(prog, r.m_rec_roll, m_roll, 0.0, 0.0, is_shadow)
 
-    // 3. 右上 連動ギアトレイン（歯数比 20 : -24 : +22 : 大プーリー）
-    let gp: f32 = m.gear_phase
-    let mg1 = app18.math.mat4_mul(app18.math.mat4_translate(5.10, 0.56, -6.10), app18.math.mat4_rot_y(gp))
-    let mg2 = app18.math.mat4_mul(app18.math.mat4_translate(6.80, 0.56, -6.00), app18.math.mat4_rot_y(-gp * (20.0 / 24.0) + 0.13))
-    let mg3 = app18.math.mat4_mul(app18.math.mat4_translate(8.20, 0.56, -5.20), app18.math.mat4_rot_y(gp * (20.0 / 22.0) + 0.07))
-    let mpul = app18.math.mat4_mul(app18.math.mat4_translate(9.85, 0.81, -6.05), app18.math.mat4_rot_y(gp * (20.0 / 22.0) * 0.45))
-    draw_obj(prog, r.m_gear1, mg1, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_gear2, mg2, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_gear3, mg3, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_pulley, mpul, 0.0, 0.0, is_shadow)
+        let feed_wiggle: f32 = std.f32.sin(m.receipt_feed * 6.28318) * 0.05 + m.receipt_scroll * 0.09
+        let m_paper = app18.math.mat4_translate(-4.90, 0.02 + feed_wiggle * 0.18, -6.48 + feed_wiggle)
+        // receipt_scroll (1->0) で印字面がスリット奥から手前へ滑らかにせり出すUVアニメーション
+        let uv_slide_y: f32 = m.receipt_scroll * 0.11
+        draw_obj_uv(prog, r.m_rec_paper, m_paper, 0.0, uv_slide_y, 0.0, is_shadow)
 
-    // 4. 中央クランク機構（2プーリー＋連動ロッド）
-    let cp: f32 = m.crank_phase
-    let mc1 = app18.math.mat4_mul(app18.math.mat4_translate(-2.35, 0.55, -3.50), app18.math.mat4_rot_y(cp))
-    let mc2 = app18.math.mat4_mul(app18.math.mat4_translate(0.15, 0.55, -3.50), app18.math.mat4_rot_y(cp))
-    draw_obj(prog, r.m_crank_w, mc1, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_crank_w, mc2, 0.0, 0.0, is_shadow)
-    let rod_ox: f32 = std.f32.cos(cp) * 0.34
-    let rod_oz: f32 = -std.f32.sin(cp) * 0.34
-    let mrod = app18.math.mat4_translate(-1.10 + rod_ox, 0.84, -3.50 + rod_oz)
-    draw_obj(prog, r.m_crank_r, mrod, 0.0, 0.0, is_shadow)
+        // 3. 右上 連動ギアトレイン（歯数比 20 : -24 : +22 : 大プーリー）
+        let gp: f32 = m.gear_phase
+        let mg1 = app18.math.mat4_mul(app18.math.mat4_translate(5.10, 0.56, -6.10), app18.math.mat4_rot_y(gp))
+        let mg2 = app18.math.mat4_mul(app18.math.mat4_translate(6.80, 0.56, -6.00), app18.math.mat4_rot_y(-gp * (20.0 / 24.0) + 0.13))
+        let mg3 = app18.math.mat4_mul(app18.math.mat4_translate(8.20, 0.56, -5.20), app18.math.mat4_rot_y(gp * (20.0 / 22.0) + 0.07))
+        let mpul = app18.math.mat4_mul(app18.math.mat4_translate(9.85, 0.81, -6.05), app18.math.mat4_rot_y(gp * (20.0 / 22.0) * 0.45))
+        draw_obj(prog, r.m_gear1, mg1, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_gear2, mg2, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_gear3, mg3, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_pulley, mpul, 0.0, 0.0, is_shadow)
 
-    // 5. 中段中央 渦巻きぜんまい＆脱進小歯車（チクタク脈動）
-    let sp_s: f32 = 1.0 + m.spring_pulse * 0.045
-    let msp = app18.math.mat4_mul(
-        app18.math.mat4_translate(2.75, 0.24, 0.95),
-        app18.math.mat4_mul(app18.math.mat4_rot_y(m.spring_pulse * 0.14), app18.math.mat4_scale(sp_s, 1.0, sp_s)),
-    )
-    draw_obj(prog, r.m_spiral, msp, 0.0, 0.0, is_shadow)
-    let mesc = app18.math.mat4_mul(
-        app18.math.mat4_translate(2.85, 0.52, -0.45),
-        app18.math.mat4_mul(app18.math.mat4_rot_y(m.spring_tick * 0.6 + m.spring_pulse * 0.18), app18.math.mat4_scale(0.62, 0.85, 0.62)),
-    )
-    draw_obj(prog, r.m_gear1, mesc, 0.0, 0.0, is_shadow)
-    // 脱進機スイスレバーアンクル（脱進小歯車の回転に同期してルビーパレット石がチクタク往復揺動！）
-    let fork_ang: f32 = std.f32.sin(m.spring_tick * 4.2) * 0.14
-    let mfork = app18.math.mat4_mul(
-        app18.math.mat4_translate(3.55, 0.56, -0.95),
-        app18.math.mat4_rot_y(fork_ang),
-    )
-    draw_obj(prog, r.m_esc_fork, mfork, 0.0, 0.0, is_shadow)
+        // 4. 中央クランク機構（2プーリー＋連動ロッド）
+        let cp: f32 = m.crank_phase
+        let mc1 = app18.math.mat4_mul(app18.math.mat4_translate(-2.35, 0.55, -3.50), app18.math.mat4_rot_y(cp))
+        let mc2 = app18.math.mat4_mul(app18.math.mat4_translate(0.15, 0.55, -3.50), app18.math.mat4_rot_y(cp))
+        draw_obj(prog, r.m_crank_w, mc1, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_crank_w, mc2, 0.0, 0.0, is_shadow)
+        let rod_ox: f32 = std.f32.cos(cp) * 0.34
+        let rod_oz: f32 = -std.f32.sin(cp) * 0.34
+        let mrod = app18.math.mat4_translate(-1.10 + rod_ox, 0.84, -3.50 + rod_oz)
+        draw_obj(prog, r.m_crank_r, mrod, 0.0, 0.0, is_shadow)
 
-    // 6. 下段中央 ワットガバナー（上下二重の菱形パンタグラフ遠心リンク＋水平上下摺動スライドカラー＋磨き黄金真鍮球！）
-    let open_rad: f32 = 0.46 + m.gov_open * 0.50
-    let arm_len: f32 = 1.48
-    let y_top: f32 = 2.66
-    let y_collar: f32 = std.f32.max(0.56, y_top - 2.0 * arm_len * std.f32.cos(open_rad))
-    let m_col = app18.math.mat4_mul(
-        app18.math.mat4_translate(-0.30, y_collar, 3.80),
-        app18.math.mat4_rot_y(m.gov_angle),
-    )
-    draw_obj(prog, r.m_gov_collar, m_col, 0.0, 0.0, is_shadow)
-    for arm in 0u32..3 {
-        let az: f32 = m.gov_angle + arm.to_f32() * (std.f32.TAU / 3.0)
-        // 上側アーム＋真鍮球（(0,-L) を rot_z(open_rad) → (+L*sin, -L*cos) へ！）
-        let mg_up = app18.math.mat4_mul(
-            app18.math.mat4_translate(-0.30, y_top, 3.80),
-            app18.math.mat4_mul(app18.math.mat4_rot_y(az), app18.math.mat4_rot_z(open_rad)),
+        // 5. 中段中央 渦巻きぜんまい＆脱進小歯車（チクタク脈動）
+        let sp_s: f32 = 1.0 + m.spring_pulse * 0.045
+        let msp = app18.math.mat4_mul(
+            app18.math.mat4_translate(2.75, 0.24, 0.95),
+            app18.math.mat4_mul(app18.math.mat4_rot_y(m.spring_pulse * 0.14), app18.math.mat4_scale(sp_s, 1.0, sp_s)),
         )
-        draw_obj(prog, r.m_gov_arm, mg_up, 0.0, 0.0, is_shadow)
-        // 下側パンタグラフリターンリンク（(0,+L) を rot_z(-open_rad) → (+L*sin, +L*cos) で球中心と完全合致！）
-        let mg_lo = app18.math.mat4_mul(
+        draw_obj(prog, r.m_spiral, msp, 0.0, 0.0, is_shadow)
+        let mesc = app18.math.mat4_mul(
+            app18.math.mat4_translate(2.85, 0.52, -0.45),
+            app18.math.mat4_mul(app18.math.mat4_rot_y(m.spring_tick * 0.6 + m.spring_pulse * 0.18), app18.math.mat4_scale(0.62, 0.85, 0.62)),
+        )
+        draw_obj(prog, r.m_gear1, mesc, 0.0, 0.0, is_shadow)
+        // 脱進機スイスレバーアンクル（脱進小歯車の回転に同期してルビーパレット石がチクタク往復揺動！）
+        let fork_ang: f32 = std.f32.sin(m.spring_tick * 4.2) * 0.14
+        let mfork = app18.math.mat4_mul(
+            app18.math.mat4_translate(3.55, 0.56, -0.95),
+            app18.math.mat4_rot_y(fork_ang),
+        )
+        draw_obj(prog, r.m_esc_fork, mfork, 0.0, 0.0, is_shadow)
+
+        // 6. 下段中央 ワットガバナー（上下二重の菱形パンタグラフ遠心リンク＋水平上下摺動スライドカラー＋磨き黄金真鍮球！）
+        let open_rad: f32 = 0.46 + m.gov_open * 0.50
+        let arm_len: f32 = 1.48
+        let y_top: f32 = 2.66
+        let y_collar: f32 = std.f32.max(0.56, y_top - 2.0 * arm_len * std.f32.cos(open_rad))
+        let m_col = app18.math.mat4_mul(
             app18.math.mat4_translate(-0.30, y_collar, 3.80),
-            app18.math.mat4_mul(app18.math.mat4_rot_y(az), app18.math.mat4_rot_z(-open_rad)),
+            app18.math.mat4_rot_y(m.gov_angle),
         )
-        draw_obj(prog, r.m_gov_low, mg_lo, 0.0, 0.0, is_shadow)
-    }
+        draw_obj(prog, r.m_gov_collar, m_col, 0.0, 0.0, is_shadow)
+        for arm in 0u32..3 {
+            let az: f32 = m.gov_angle + arm.to_f32() * (std.f32.TAU / 3.0)
+            // 上側アーム＋真鍮球（(0,-L) を rot_z(open_rad) → (+L*sin, -L*cos) へ！）
+            let mg_up = app18.math.mat4_mul(
+                app18.math.mat4_translate(-0.30, y_top, 3.80),
+                app18.math.mat4_mul(app18.math.mat4_rot_y(az), app18.math.mat4_rot_z(open_rad)),
+            )
+            draw_obj(prog, r.m_gov_arm, mg_up, 0.0, 0.0, is_shadow)
+            // 下側パンタグラフリターンリンク（(0,+L) を rot_z(-open_rad) → (+L*sin, +L*cos) で球中心と完全合致！）
+            let mg_lo = app18.math.mat4_mul(
+                app18.math.mat4_translate(-0.30, y_collar, 3.80),
+                app18.math.mat4_mul(app18.math.mat4_rot_y(az), app18.math.mat4_rot_z(-open_rad)),
+            )
+            draw_obj(prog, r.m_gov_low, mg_lo, 0.0, 0.0, is_shadow)
+        }
 
-    // 7. 左上 ジャイロスコープ（直交二重軸回転）
-    let gy_base = app18.math.mat4_translate(-8.0, 1.22, -4.40)
-    let m_go = app18.math.mat4_mul(gy_base, app18.math.mat4_rot_x(m.gyro_outer))
-    let m_gi = app18.math.mat4_mul(m_go, app18.math.mat4_rot_z(m.gyro_inner))
-    draw_obj(prog, r.m_gyro_out, m_go, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_gyro_in, m_gi, 0.0, 0.0, is_shadow)
+        // 7. 左上 ジャイロスコープ（直交二重軸回転）
+        let gy_base = app18.math.mat4_translate(-8.0, 1.22, -4.40)
+        let m_go = app18.math.mat4_mul(gy_base, app18.math.mat4_rot_x(m.gyro_outer))
+        let m_gi = app18.math.mat4_mul(m_go, app18.math.mat4_rot_z(m.gyro_inner))
+        draw_obj(prog, r.m_gyro_out, m_go, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_gyro_in, m_gi, 0.0, 0.0, is_shadow)
 
-    // 8. 中段右 ロータリーダイヤル2基は大型テンキー領域拡大のため撤去済み
+        // 8. 中段右 ロータリーダイヤル2基は大型テンキー領域拡大のため撤去済み
 
-    // 9. 下段右 数字キーパッド 0..9（大型キーばね物理押し込み＋上面数字アトラスUV）
-    for d in 0u32..10 {
-        let (kx, kz) = app18.physics.key_pos_xz(d)
-        let press: f32 = m.key_pos[d.to_u64()]
-        let y: f32 = 0.20 - press * 0.30
-        let mk = app18.math.mat4_translate(kx, y, kz)
-        let hv: f32 = if m.hover_key == d.to_i32() { 1.0 } else { 0.0 }
-        draw_obj(prog, r.m_keycap, mk, d.to_f32() * 0.1, hv, is_shadow)
-    }
+        // 9. 下段右 数字キーパッド 0..9（大型キーばね物理押し込み＋上面数字アトラスUV）
+        for d in 0u32..10 {
+            let (kx, kz) = app18.physics.key_pos_xz(d)
+            let press: f32 = m.key_pos[d.to_u64()]
+            let y: f32 = 0.20 - press * 0.30
+            let mk = app18.math.mat4_translate(kx, y, kz)
+            let hv: f32 = if m.hover_key == d.to_i32() { 1.0 } else { 0.0 }
+            draw_obj(prog, r.m_keycap, mk, d.to_f32() * 0.1, hv, is_shadow)
+        }
 
-    // 10. タクトスイッチ＆ミニトグルスイッチ
-    let mtact = app18.math.mat4_translate(-2.90, 0.36 - m.tact_pos * 0.16, 6.60)
-    let hv_tact: f32 = if m.hover_key == 10 { 1.0 } else { 0.0 }
-    draw_obj(prog, r.m_tact, mtact, 0.0, hv_tact, is_shadow)
+        // 10. タクトスイッチ＆ミニトグルスイッチ
+        let mtact = app18.math.mat4_translate(-2.90, 0.36 - m.tact_pos * 0.16, 6.60)
+        let hv_tact: f32 = if m.hover_key == 10 { 1.0 } else { 0.0 }
+        draw_obj(prog, r.m_tact, mtact, 0.0, hv_tact, is_shadow)
 
-    let mtog = app18.math.mat4_mul(app18.math.mat4_translate(2.70, 0.62, 6.60), app18.math.mat4_rot_z(-m.toggle_angle))
-    let hv_tog: f32 = if m.hover_key == 11 { 1.0 } else { 0.0 }
-    draw_obj(prog, r.m_toggle, mtog, 0.0, hv_tog, is_shadow)
+        let mtog = app18.math.mat4_mul(app18.math.mat4_translate(2.70, 0.62, 6.60), app18.math.mat4_rot_z(-m.toggle_angle))
+        let hv_tog: f32 = if m.hover_key == 11 { 1.0 } else { 0.0 }
+        draw_obj(prog, r.m_toggle, mtog, 0.0, hv_tog, is_shadow)
 
-    // 11. 左上増設「終了」ヴィンテージ照光プッシュスイッチ（押下沈み込み＋ズームアウト時消灯）
-    let exit_base = app18.math.mat4_mul(
-        app18.math.mat4_translate(app18.physics.EXIT_CX, app18.physics.EXIT_CY, app18.physics.EXIT_CZ),
-        app18.math.mat4_rot_x(app18.physics.EXIT_TILT_X),
-    )
-    let m_exit = app18.math.mat4_mul(exit_base, app18.math.mat4_translate(0.0, 0.24 - m.exit_pos * 0.18, 0.0))
-    let exit_lit: f32 = if m.zoom_target < 0.5 {
-        if m.hover_key == 12 { 1.45 } else { 1.0 }
-    } else {
-        0.0
-    }
-    draw_obj(prog, r.m_exit_btn, m_exit, 0.0, exit_lit, is_shadow)
-
-    // 12. テーブル右側：アンティーク機械式ランキング印刷機（通常時は画面外待機）
-    let pcx: f32 = app18.physics.PRINTER_CX
-    let pcy: f32 = -0.78
-    let pcz: f32 = app18.physics.PRINTER_CZ
-    let m_pr_root = app18.math.mat4_translate(pcx, pcy, pcz)
-    draw_obj(prog, r.m_pr_body, m_pr_root, 0.0, 0.0, is_shadow)
-
-    // 12a. 8連 金属活字ドラム（稼働中に各輪がカシャカシャ独立回転＋打刻瞬間の微細な機械振動！）
-    let strike_vib: f32 = std.f32.sin(m.clock * 95.0) * m.pr_strike_kick * 0.024
-    for i in 0u64..8 {
-        let dx: f32 = -2.45 + i.to_f32() * 0.70
-        let dy_vib: f32 = if ((i + m.pr_step.to_u64()) % 2) == 0 { strike_vib } else { -strike_vib * 0.5 }
-        let m_dm = app18.math.mat4_mul(
-            app18.math.mat4_translate(pcx + dx, pcy + 1.95 + dy_vib, pcz - 0.10),
-            app18.math.mat4_rot_x(m.pr_drums[i]),
+        // 11. 左上増設「終了」ヴィンテージ照光プッシュスイッチ（押下沈み込み＋ズームアウト時消灯）
+        let exit_base = app18.math.mat4_mul(
+            app18.math.mat4_translate(app18.physics.EXIT_CX, app18.physics.EXIT_CY, app18.physics.EXIT_CZ),
+            app18.math.mat4_rot_x(app18.physics.EXIT_TILT_X),
         )
-        draw_obj(prog, r.m_pr_drum, m_dm, 0.0, 0.0, is_shadow)
+        let m_exit = app18.math.mat4_mul(exit_base, app18.math.mat4_translate(0.0, 0.24 - m.exit_pos * 0.18, 0.0))
+        let exit_lit: f32 = if m.zoom_target < 0.5 {
+            if m.hover_key == 12 { 1.45 } else { 1.0 }
+        } else {
+            0.0
+        }
+        draw_obj(prog, r.m_exit_btn, m_exit, 0.0, exit_lit, is_shadow)
     }
 
-    // 12b. 黒ゴム製プラテンローラー（紙送り連動回転）
-    let m_pl = app18.math.mat4_mul(
-        app18.math.mat4_translate(pcx, pcy + 2.18, pcz - 2.10),
-        app18.math.mat4_rot_x(-m.pr_crank * 1.15 - m.pr_feed * 4.8),
-    )
-    draw_obj(prog, r.m_pr_platen, m_pl, 0.0, 0.0, is_shadow)
+    if show_rank {
+        // 12. テーブル右側：アンティーク機械式ランキング印刷機（通常時はカリング）
+        let pcx: f32 = app18.physics.PRINTER_CX
+        let pcy: f32 = -0.78
+        let pcz: f32 = app18.physics.PRINTER_CZ
+        let m_pr_root = app18.math.mat4_translate(pcx, pcy, pcz)
+        draw_obj(prog, r.m_pr_body, m_pr_root, 0.0, 0.0, is_shadow)
 
-    // 12c. 左右側面の噛み合う多段真鍮歯車列（Y軸歯車を Z90°回転して YZ 平面へ立ててX軸回転！）
-    let rz90 = app18.math.mat4_rot_z(std.f32.HALF_PI)
-    // 左側面: 活字ドラム大歯車(z=-0.10) ↔ プラテン駆動小歯車(z=-2.10) の2連噛み合い
-    let m_pg_l = app18.math.mat4_mul(
-        app18.math.mat4_translate(pcx - 4.30, pcy + 1.95, pcz - 0.10),
-        app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(m.pr_crank), app18.math.mat4_scale(1.22, 1.0, 1.22))),
-    )
-    let m_pg_lp = app18.math.mat4_mul(
-        app18.math.mat4_translate(pcx - 4.30, pcy + 2.18, pcz - 2.10),
-        app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(-m.pr_crank * 1.45 + 0.18), app18.math.mat4_scale(0.84, 0.9, 0.84))),
-    )
-    draw_obj(prog, r.m_gear2, m_pg_l, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_gear1, m_pg_lp, 0.0, 0.0, is_shadow)
+        // 12a. 8連 金属活字ドラム（稼働中に各輪がカシャカシャ独立回転＋打刻瞬間の微細な機械振動！）
+        let strike_vib: f32 = std.f32.sin(m.clock * 95.0) * m.pr_strike_kick * 0.024
+        for i in 0u64..8 {
+            let dx: f32 = -2.45 + i.to_f32() * 0.70
+            let dy_vib: f32 = if ((i + m.pr_step.to_u64()) % 2) == 0 { strike_vib } else { -strike_vib * 0.5 }
+            let m_dm = app18.math.mat4_mul(
+                app18.math.mat4_translate(pcx + dx, pcy + 1.95 + dy_vib, pcz - 0.10),
+                app18.math.mat4_rot_x(m.pr_drums[i]),
+            )
+            draw_obj(prog, r.m_pr_drum, m_dm, 0.0, 0.0, is_shadow)
+        }
 
-    // 右側面: プラテン小歯車(z=-2.10) ↔ 活字ドラム大歯車(z=-0.10) ↔ 中間歯車(z=+1.85) ↔ 下部歯車(z=+3.95) の4連噛み合い！
-    let m_pg_r0 = app18.math.mat4_mul(
-        app18.math.mat4_translate(pcx + 4.18, pcy + 2.18, pcz - 2.10),
-        app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(-m.pr_crank * 1.38 + 0.12), app18.math.mat4_scale(0.82, 0.9, 0.82))),
-    )
-    let m_pg_r1 = app18.math.mat4_mul(
-        app18.math.mat4_translate(pcx + 4.18, pcy + 1.95, pcz - 0.10),
-        app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(m.pr_crank), app18.math.mat4_scale(1.16, 1.0, 1.16))),
-    )
-    let m_pg_r2 = app18.math.mat4_mul(
-        app18.math.mat4_translate(pcx + 4.18, pcy + 1.85, pcz + 1.85),
-        app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(-m.pr_crank * 0.96 + 0.15), app18.math.mat4_scale(1.06, 1.0, 1.06))),
-    )
-    let m_pg_r3 = app18.math.mat4_mul(
-        app18.math.mat4_translate(pcx + 4.18, pcy + 1.65, pcz + 3.95),
-        app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(m.pr_crank * 1.05), app18.math.mat4_scale(1.18, 1.0, 1.18))),
-    )
-    draw_obj(prog, r.m_gear1, m_pg_r0, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_gear2, m_pg_r1, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_gear3, m_pg_r2, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_gear2, m_pg_r3, 0.0, 0.0, is_shadow)
+        // 12b. 黒ゴム製プラテンローラー（紙送り連動回転）
+        let m_pl = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx, pcy + 2.18, pcz - 2.10),
+            app18.math.mat4_rot_x(-m.pr_crank * 1.15 - m.pr_feed * 4.8),
+        )
+        draw_obj(prog, r.m_pr_platen, m_pl, 0.0, 0.0, is_shadow)
 
-    // 12d. 右側面の手回し真鍮クランクハンドル
-    let m_pcr = app18.math.mat4_mul(
-        app18.math.mat4_translate(pcx + 4.78, pcy + 1.95, pcz - 0.10),
-        app18.math.mat4_rot_x(m.pr_crank),
-    )
-    draw_obj(prog, r.m_pr_crank, m_pcr, 0.0, 0.0, is_shadow)
+        // 12c. 左右側面の噛み合う多段真鍮歯車列（Y軸歯車を Z90°回転して YZ 平面へ立ててX軸回転！）
+        let rz90 = app18.math.mat4_rot_z(std.f32.HALF_PI)
+        // 左側面: 活字ドラム大歯車(z=-0.10) ↔ プラテン駆動小歯車(z=-2.10) の2連噛み合い
+        let m_pg_l = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx - 4.30, pcy + 1.95, pcz - 0.10),
+            app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(m.pr_crank), app18.math.mat4_scale(1.22, 1.0, 1.22))),
+        )
+        let m_pg_lp = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx - 4.30, pcy + 2.18, pcz - 2.10),
+            app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(-m.pr_crank * 1.45 + 0.18), app18.math.mat4_scale(0.84, 0.9, 0.84))),
+        )
+        draw_obj(prog, r.m_gear2, m_pg_l, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_gear1, m_pg_lp, 0.0, 0.0, is_shadow)
 
-    // 12e. 上側(-Z)へ1行ずつ伸びる出力ランキング古紙帯（scale_z = feedP かつシェーダーUVも * feedP で1:1無歪み＋打刻微震！）
-    let feed_p: f32 = std.f32.clamp(m.pr_feed, 0.14, 1.0)
-    let paper_kick_y: f32 = std.f32.sin(m.clock * 78.0) * m.pr_strike_kick * 0.028
-    let m_ppap = app18.math.mat4_mul(
-        app18.math.mat4_translate(pcx, pcy + 2.74 + paper_kick_y, pcz - 2.38),
-        app18.math.mat4_scale(1.0, 1.0, feed_p),
-    )
-    draw_obj(prog, r.m_pr_paper, m_ppap, 0.0, feed_p, is_shadow)
+        // 右側面: プラテン小歯車(z=-2.10) ↔ 活字ドラム大歯車(z=-0.10) ↔ 中間歯車(z=+1.85) ↔ 下部歯車(z=+3.95) の4連噛み合い！
+        let m_pg_r0 = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx + 4.18, pcy + 2.18, pcz - 2.10),
+            app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(-m.pr_crank * 1.38 + 0.12), app18.math.mat4_scale(0.82, 0.9, 0.82))),
+        )
+        let m_pg_r1 = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx + 4.18, pcy + 1.95, pcz - 0.10),
+            app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(m.pr_crank), app18.math.mat4_scale(1.16, 1.0, 1.16))),
+        )
+        let m_pg_r2 = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx + 4.18, pcy + 1.85, pcz + 1.85),
+            app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(-m.pr_crank * 0.96 + 0.15), app18.math.mat4_scale(1.06, 1.0, 1.06))),
+        )
+        let m_pg_r3 = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx + 4.18, pcy + 1.65, pcz + 3.95),
+            app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(m.pr_crank * 1.05), app18.math.mat4_scale(1.18, 1.0, 1.18))),
+        )
+        draw_obj(prog, r.m_gear1, m_pg_r0, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_gear2, m_pg_r1, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_gear3, m_pg_r2, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_gear2, m_pg_r3, 0.0, 0.0, is_shadow)
 
-    // 12f. 下端(+Z)の供給古紙ロール（紙送り連動回転！）
-    let m_psup = app18.math.mat4_mul(
-        app18.math.mat4_translate(pcx, pcy + 0.84, pcz + 6.65),
-        app18.math.mat4_rot_x(-m.pr_crank * 0.85 - m.pr_feed * 3.8),
-    )
-    draw_obj(prog, r.m_pr_supply, m_psup, 0.0, 0.0, is_shadow)
+        // 12d. 右側面の手回し真鍮クランクハンドル
+        let m_pcr = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx + 4.78, pcy + 1.95, pcz - 0.10),
+            app18.math.mat4_rot_x(m.pr_crank),
+        )
+        draw_obj(prog, r.m_pr_crank, m_pcr, 0.0, 0.0, is_shadow)
 
-    // 13. テーブル左側：アンティーク機械式モード切替盤（通常時は画面外待機）
-    let mcx: f32 = app18.physics.MODE_CX
-    let mcy: f32 = -0.78
-    let mcz: f32 = app18.physics.MODE_CZ
-    let m_md_root = app18.math.mat4_translate(mcx, mcy, mcz)
-    draw_obj(prog, r.m_mode_body, m_md_root, 0.0, 0.0, is_shadow)
+        // 12e. 上側(-Z)へ1行ずつ伸びる出力ランキング古紙帯（scale_z = feedP かつシェーダーUVも * feedP で1:1無歪み＋打刻微震！）
+        let feed_p: f32 = std.f32.clamp(m.pr_feed, 0.14, 1.0)
+        let paper_kick_y: f32 = std.f32.sin(m.clock * 78.0) * m.pr_strike_kick * 0.028
+        let m_ppap = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx, pcy + 2.74 + paper_kick_y, pcz - 2.38),
+            app18.math.mat4_scale(1.0, 1.0, feed_p),
+        )
+        draw_obj(prog, r.m_pr_paper, m_ppap, 0.0, feed_p, is_shadow)
 
-    // 13a. 奥側の3連連動真鍮歯車＆カムリンク（切替操作でガチャンと連動回転！）
-    let mgp: f32 = m.mode_gear_phase
-    let m_mg1 = app18.math.mat4_mul(
-        app18.math.mat4_translate(mcx + 2.25, mcy + 0.96, mcz - 6.55),
-        app18.math.mat4_mul(app18.math.mat4_rot_y(mgp), app18.math.mat4_scale(0.88, 0.95, 0.88)),
-    )
-    let m_mg2 = app18.math.mat4_mul(
-        app18.math.mat4_translate(mcx + 3.78, mcy + 0.96, mcz - 6.68),
-        app18.math.mat4_mul(app18.math.mat4_rot_y(-mgp * (24.0 / 20.0) + 0.14), app18.math.mat4_scale(0.86, 0.95, 0.86)),
-    )
-    let m_mg3 = app18.math.mat4_mul(
-        app18.math.mat4_translate(mcx + 4.68, mcy + 0.96, mcz - 5.94),
-        app18.math.mat4_mul(app18.math.mat4_rot_y(mgp * (24.0 / 22.0) + 0.08), app18.math.mat4_scale(0.68, 0.95, 0.68)),
-    )
-    draw_obj(prog, r.m_gear2, m_mg1, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_gear1, m_mg2, 0.0, 0.0, is_shadow)
-    draw_obj(prog, r.m_gear3, m_mg3, 0.0, 0.0, is_shadow)
-    // 歯車に連動して揺動する真鍮カムリンクアーム
-    let cam_ox: f32 = std.f32.cos(mgp) * 0.24
-    let cam_oz: f32 = -std.f32.sin(mgp) * 0.24
-    let m_mcam = app18.math.mat4_mul(
-        app18.math.mat4_translate(mcx + 3.02 + cam_ox, mcy + 1.18, mcz - 6.62 + cam_oz),
-        app18.math.mat4_scale(0.56, 0.80, 0.72),
-    )
-    draw_obj(prog, r.m_crank_r, m_mcam, 0.0, 0.0, is_shadow)
-
-    // 13a2. 中央奥：アナログ指針メーターの赤い物理金属指針（右手+Y回転は -Z を左へ回すため -mode_meter_ang で 1(左)..4(右) へ完全一致！）
-    let m_ndl = app18.math.mat4_mul(
-        app18.math.mat4_translate(mcx, mcy + 1.45, mcz - 5.92),
-        app18.math.mat4_rot_y(-m.mode_meter_ang),
-    )
-    draw_obj(prog, r.m_mode_needle, m_ndl, 0.0, 0.0, is_shadow)
-
-    // 13a3. 左奥：赤銅電磁リレー2基の可動アーマチュア接点（切替時にパチンと電磁石へ吸い付く！）
-    let rel_tilt: f32 = 0.08 - m.mode_relay_pos * 0.14
-    let m_rel = app18.math.mat4_mul(
-        app18.math.mat4_translate(mcx - 3.15, mcy + 1.88, mcz - 7.16),
-        app18.math.mat4_rot_x(rel_tilt),
-    )
-    draw_obj(prog, r.m_mode_relay, m_rel, 0.0, 0.0, is_shadow)
-
-    // 13b. 4連大型回答モード照光プッシュスイッチ（0=積, 1=乗数, 2=被乗数, 3=被乗数・乗数）＋宝石カット小パイロットランプ！
-    for bi in 0u32..4 {
-        let (bx, bz) = app18.physics.mode_btn_pos_xz(bi)
-        let press: f32 = m.mode_btn_pos[bi.to_u64()]
-        let m_mb = app18.math.mat4_translate(bx, 0.68 - press * 0.18, bz)
-        let uo: f32 = (bi % 2).to_f32() * 0.5
-        let vo: f32 = (bi / 2).to_f32() * 0.25
-        let sel: f32 = if m.active_answer_mode == bi { 1.0 } else { 0.0 }
-        let hov: f32 = if m.hover_key == (20 + bi).to_i32() { 0.35 } else { 0.0 }
-        draw_obj_uv(prog, r.m_mode_btn, m_mb, uo, vo, sel + hov, is_shadow)
-        // 各モードボタン右上ベゼル脇の宝石カット小型パイロットランプ（選択中のみルビーアンバー点灯！）
-        let m_pj = app18.math.mat4_translate(bx + 2.02, 0.84, bz - 1.18)
-        draw_obj(prog, r.m_pilot_jewel, m_pj, 0.0, sel, is_shadow)
+        // 12f. 下端(+Z)の供給古紙ロール（紙送り連動回転！）
+        let m_psup = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx, pcy + 0.84, pcz + 6.65),
+            app18.math.mat4_rot_x(-m.pr_crank * 0.85 - m.pr_feed * 3.8),
+        )
+        draw_obj(prog, r.m_pr_supply, m_psup, 0.0, 0.0, is_shadow)
     }
 
-    // 13c. 下段3連出題レンジ照光プッシュスイッチ（0=1-9, 1=2-9, 2=6-9+）＋宝石カット小パイロットランプ！
-    for ri in 0u32..3 {
-        let (rx, rz) = app18.physics.mode_btn_pos_xz(4 + ri)
-        let press: f32 = m.mode_btn_pos[(4 + ri).to_u64()]
-        let m_rb = app18.math.mat4_translate(rx, 0.68 - press * 0.16, rz)
-        let uo: f32 = (ri.to_f32() * 171.0) / 512.0
-        let sel: f32 = if m.toggle_mode == ri { 1.0 } else { 0.0 }
-        let hov: f32 = if m.hover_key == (24 + ri).to_i32() { 0.35 } else { 0.0 }
-        draw_obj_uv(prog, r.m_range_btn, m_rb, uo, 0.0, sel + hov, is_shadow)
-        let m_rj = app18.math.mat4_translate(rx + 1.16, 0.82, rz - 0.68)
-        draw_obj(prog, r.m_pilot_jewel, m_rj, 0.0, sel, is_shadow)
+    if show_mode {
+        // 13. テーブル左側：アンティーク機械式モード切替盤（通常時はカリング）
+        let mcx: f32 = app18.physics.MODE_CX
+        let mcy: f32 = -0.78
+        let mcz: f32 = app18.physics.MODE_CZ
+        let m_md_root = app18.math.mat4_translate(mcx, mcy, mcz)
+        draw_obj(prog, r.m_mode_body, m_md_root, 0.0, 0.0, is_shadow)
+
+        // 13a. 奥側の3連連動真鍮歯車＆カムリンク（切替操作でガチャンと連動回転！）
+        let mgp: f32 = m.mode_gear_phase
+        let m_mg1 = app18.math.mat4_mul(
+            app18.math.mat4_translate(mcx + 2.25, mcy + 0.96, mcz - 6.55),
+            app18.math.mat4_mul(app18.math.mat4_rot_y(mgp), app18.math.mat4_scale(0.88, 0.95, 0.88)),
+        )
+        let m_mg2 = app18.math.mat4_mul(
+            app18.math.mat4_translate(mcx + 3.78, mcy + 0.96, mcz - 6.68),
+            app18.math.mat4_mul(app18.math.mat4_rot_y(-mgp * (24.0 / 20.0) + 0.14), app18.math.mat4_scale(0.86, 0.95, 0.86)),
+        )
+        let m_mg3 = app18.math.mat4_mul(
+            app18.math.mat4_translate(mcx + 4.68, mcy + 0.96, mcz - 5.94),
+            app18.math.mat4_mul(app18.math.mat4_rot_y(mgp * (24.0 / 22.0) + 0.08), app18.math.mat4_scale(0.68, 0.95, 0.68)),
+        )
+        draw_obj(prog, r.m_gear2, m_mg1, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_gear1, m_mg2, 0.0, 0.0, is_shadow)
+        draw_obj(prog, r.m_gear3, m_mg3, 0.0, 0.0, is_shadow)
+        // 歯車に連動して揺動する真鍮カムリンクアーム
+        let cam_ox: f32 = std.f32.cos(mgp) * 0.24
+        let cam_oz: f32 = -std.f32.sin(mgp) * 0.24
+        let m_mcam = app18.math.mat4_mul(
+            app18.math.mat4_translate(mcx + 3.02 + cam_ox, mcy + 1.18, mcz - 6.62 + cam_oz),
+            app18.math.mat4_scale(0.56, 0.80, 0.72),
+        )
+        draw_obj(prog, r.m_crank_r, m_mcam, 0.0, 0.0, is_shadow)
+
+        // 13a2. 中央奥：アナログ指針メーターの赤い物理金属指針（右手+Y回転は -Z を左へ回すため -mode_meter_ang で 1(左)..4(右) へ完全一致！）
+        let m_ndl = app18.math.mat4_mul(
+            app18.math.mat4_translate(mcx, mcy + 1.45, mcz - 5.92),
+            app18.math.mat4_rot_y(-m.mode_meter_ang),
+        )
+        draw_obj(prog, r.m_mode_needle, m_ndl, 0.0, 0.0, is_shadow)
+
+        // 13a3. 左奥：赤銅電磁リレー2基の可動アーマチュア接点（切替時にパチンと電磁石へ吸い付く！）
+        let rel_tilt: f32 = 0.08 - m.mode_relay_pos * 0.14
+        let m_rel = app18.math.mat4_mul(
+            app18.math.mat4_translate(mcx - 3.15, mcy + 1.88, mcz - 7.16),
+            app18.math.mat4_rot_x(rel_tilt),
+        )
+        draw_obj(prog, r.m_mode_relay, m_rel, 0.0, 0.0, is_shadow)
+
+        // 13b. 4連大型回答モード照光プッシュスイッチ（0=積, 1=乗数, 2=被乗数, 3=被乗数・乗数）＋宝石カット小パイロットランプ！
+        for bi in 0u32..4 {
+            let (bx, bz) = app18.physics.mode_btn_pos_xz(bi)
+            let press: f32 = m.mode_btn_pos[bi.to_u64()]
+            let m_mb = app18.math.mat4_translate(bx, 0.68 - press * 0.18, bz)
+            let uo: f32 = (bi % 2).to_f32() * 0.5
+            let vo: f32 = (bi / 2).to_f32() * 0.25
+            let sel: f32 = if m.active_answer_mode == bi { 1.0 } else { 0.0 }
+            let hov: f32 = if m.hover_key == (20 + bi).to_i32() { 0.35 } else { 0.0 }
+            draw_obj_uv(prog, r.m_mode_btn, m_mb, uo, vo, sel + hov, is_shadow)
+            // 各モードボタン右上ベゼル脇の宝石カット小型パイロットランプ（選択中のみルビーアンバー点灯！）
+            let m_pj = app18.math.mat4_translate(bx + 2.02, 0.84, bz - 1.18)
+            draw_obj(prog, r.m_pilot_jewel, m_pj, 0.0, sel, is_shadow)
+        }
+
+        // 13c. 下段3連出題レンジ照光プッシュスイッチ（0=1-9, 1=2-9, 2=6-9+）＋宝石カット小パイロットランプ！
+        for ri in 0u32..3 {
+            let (rx, rz) = app18.physics.mode_btn_pos_xz(4 + ri)
+            let press: f32 = m.mode_btn_pos[(4 + ri).to_u64()]
+            let m_rb = app18.math.mat4_translate(rx, 0.68 - press * 0.16, rz)
+            let uo: f32 = (ri.to_f32() * 171.0) / 512.0
+            let sel: f32 = if m.toggle_mode == ri { 1.0 } else { 0.0 }
+            let hov: f32 = if m.hover_key == (24 + ri).to_i32() { 0.35 } else { 0.0 }
+            draw_obj_uv(prog, r.m_range_btn, m_rb, uo, 0.0, sel + hov, is_shadow)
+            let m_rj = app18.math.mat4_translate(rx + 1.16, 0.82, rz - 0.68)
+            draw_obj(prog, r.m_pilot_jewel, m_rj, 0.0, sel, is_shadow)
+        }
     }
 }
 
@@ -793,14 +816,31 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     let light_proj = app18.math.mat4_ortho(-17.5, 17.5, -15.5, 15.5, 8.0, 48.0)
     let light_vp = app18.math.mat4_mul(light_proj, light_view)
 
-    // === Pass 1: Shadow Map (2048x2048) ===
-    app18.host.Gl.into(r.fbo_shadow, 2048, 2048, 2)
-    app18.host.Gl.state(1 | 2 | 32) // depth test + write + cull front
-    app18.host.Gl.use_prog(r.prog_shadow)
-    app18.host.Gl.floats(r.prog_shadow, "uLightVP", light_vp.m)
-    draw_opaque_scene(r, m, r.prog_shadow, true)
+    let show_calc: bool = m.rank_blend < 0.995 && m.mode_blend < 0.995
+    let show_mode: bool = m.mode_blend > 0.005
+    let rank_goal: f32 = if m.rank_open { 1.0 } else { 0.0 }
+    let mode_goal: f32 = if m.mode_open { 1.0 } else { 0.0 }
+    let cam_moving: bool =
+        std.f32.abs(m.zoom_out - m.zoom_target) > 0.002 ||
+        std.f32.abs(m.view_blend - m.view_mode.to_f32()) > 0.002 ||
+        std.f32.abs(m.rank_blend - rank_goal) > 0.002 ||
+        std.f32.abs(m.mode_blend - mode_goal) > 0.002
 
-    // === Pass 2: Main 4x MSAA HDR PBR Scene ===
+    // === Pass 1: Shadow Map (PC: 2048x2048毎フレーム / モバイル: 1024x1024・2フレームに1回、遷移・初回は即更新) ===
+    let do_shadow: bool = !r.mobile_mode || r.shadow_dirty || cam_moving || (r.shadow_frame % 2) == 0
+    r.shadow_frame += 1
+    if do_shadow {
+        let shadow_res: u32 = if r.mobile_mode { 1024 } else { 2048 }
+        app18.host.Gl.into(r.fbo_shadow, shadow_res, shadow_res, 2)
+        app18.host.Gl.state(1 | 2 | 32) // depth test + write + cull front
+        app18.host.Gl.use_prog(r.prog_shadow)
+        app18.host.Gl.floats(r.prog_shadow, "uLightVP", light_vp.m)
+        draw_opaque_scene(r, m, r.prog_shadow, true)
+        r.last_light_vp = light_vp
+        r.shadow_dirty = false
+    }
+
+    // === Pass 2: Main MSAA HDR PBR Scene ===
     app18.host.Gl.into(r.fbo_msaa, r.ren_w, r.ren_h, 3)
     app18.host.Gl.state(1 | 2 | 16) // depth test + write + cull back
     app18.host.Gl.use_prog(r.prog_pbr)
@@ -825,6 +865,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     let u7: [f32; 1] = [7.0]
     let u8: [f32; 1] = [8.0]
     let u9: [f32; 1] = [9.0]
+    let mob_arr: [f32; 1] = [if r.mobile_mode { 1.0 } else { 0.0 }]
     app18.host.Gl.floats(r.prog_pbr, "uTexPcb", u0)
     app18.host.Gl.floats(r.prog_pbr, "uTexWood", u1)
     app18.host.Gl.floats(r.prog_pbr, "uTexReceipt", u2)
@@ -836,122 +877,128 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     app18.host.Gl.floats(r.prog_pbr, "uTexDrum", u8)
     app18.host.Gl.floats(r.prog_pbr, "uTexModePcb", u9)
     app18.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
-    app18.host.Gl.floats(r.prog_pbr, "uLightVP", light_vp.m)
+    app18.host.Gl.floats(r.prog_pbr, "uLightVP", r.last_light_vp.m)
     let cp_arr: [f32; 3] = [cam_pos.x, cam_pos.y, cam_pos.z]
     let tm_arr: [f32; 1] = [m.clock]
     let ng_arr: [f32; 1] = [1.0 + m.led_pulse * 0.25]
     app18.host.Gl.floats(r.prog_pbr, "uCamPos", cp_arr)
     app18.host.Gl.floats(r.prog_pbr, "uTime", tm_arr)
     app18.host.Gl.floats(r.prog_pbr, "uNixieGlow", ng_arr)
+    app18.host.Gl.floats(r.prog_pbr, "uMobile", mob_arr)
     draw_opaque_scene(r, m, r.prog_pbr, false)
 
-    // === Pass 2b: ニキシー管 内部未点灯カソード多重層（通常アルファ） → 発光カソード（加算ブレンド） ===
-    app18.host.Gl.use_prog(r.prog_nixie)
-    app18.host.Gl.bind(0, r.tex_nixie)
-    app18.host.Gl.floats(r.prog_nixie, "uTexNixie", u0)
-    app18.host.Gl.floats(r.prog_nixie, "uVP", vp.m)
-    app18.host.Gl.floats(r.prog_nixie, "uTime", tm_arr)
-
-    // 俯瞰・斜めの両方でガラス管の中央いっぱいまで堂々と輝く参照画像通りの大型フィラメントサイズ！
-    let main_tilt = app18.math.mat4_mul(app18.math.mat4_rot_x(-0.88), app18.math.mat4_scale(0.95, 0.98, 1.0))
-    let main_xs: [f32; 4] = [-8.80, -5.85, -2.45, -0.70]
-    let sub_tilt = app18.math.mat4_rot_x(-0.66)
-    let sub_sc = app18.math.mat4_scale(0.44, 0.48, 1.0)
-    let sub_orient = app18.math.mat4_mul(sub_tilt, sub_sc)
-    let sub_xs: [f32; 8] = [-3.95, -3.05, -1.75, -0.85, 0.75, 1.65, 2.55, 3.75]
-
-    // 2b-1: 奥側に重なる未点灯カソード金属ワイヤーの3重層（本物IN-18の10層積層メタルカソードの圧倒的な奥行き！）
-    app18.host.Gl.state(1 | 4) // depth test + alpha blend
-    for i in 0u64..4 {
-        let x: f32 = main_xs[i]
-        let m_bg1 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.56, -0.58), main_tilt)
-        let m_bg2 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.64, -0.49), main_tilt)
-        let m_bg3 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.70, -0.40), main_tilt)
-        draw_nixie_slot(r, m_bg1, ((i * 3 + 0) % 10).to_u32(), 0.26, 0.14, 0.07, -0.68)
-        draw_nixie_slot(r, m_bg2, ((i * 7 + 3) % 10).to_u32(), 0.34, 0.18, 0.08, -0.58)
-        draw_nixie_slot(r, m_bg3, ((i * 5 + 9) % 10).to_u32(), 0.44, 0.21, 0.08, -0.46)
-    }
-    for i in 0u64..8 {
-        let wp = app18.scene.sub_to_world(sub_xs[i], 0.88, 0.02)
-        let mm = app18.math.mat4_mul(app18.math.mat4_translate(wp.x, wp.y, wp.z), sub_orient)
-        draw_nixie_slot(r, mm, ((i * 3 + 8) % 10).to_u32(), 0.24, 0.14, 0.08, -0.46)
-        if i == 4 {
-            // 百の位（待機中の消灯管）は異なる数字の極細暗鉄カソードを奥に重ねて本物の未点灯管の自然な積層感に！
-            let wp2 = app18.scene.sub_to_world(sub_xs[i], 0.91, 0.05)
-            let mm2 = app18.math.mat4_mul(app18.math.mat4_translate(wp2.x, wp2.y, wp2.z), sub_orient)
-            draw_nixie_slot(r, mm2, 3, 0.22, 0.13, 0.08, -0.38)
-        }
-    }
-
-    // 2b-2: 点灯中の白熱カソード＋濃厚赤橙ネオンプラズマ（加算ブレンド・深度書込OFF）
-    app18.host.Gl.state(1 | 8) // depth test + additive
-    let err: f32 = disp.error_flash
-    let er_r: f32 = 4.6 + err * 2.4
-    let er_g: f32 = std.f32.max(0.18, 1.02 - err * 0.80)
-    let er_b: f32 = std.f32.max(0.03, 0.10 - err * 0.06)
-    let a_err: bool = (disp.error_mask & 1) != 0 && err > 0.01
-    let b_err: bool = (disp.error_mask & 2) != 0 && err > 0.01
-    let p_err: bool = (disp.error_mask & 4) != 0 && err > 0.01
-
-    let m_a = app18.math.mat4_mul(app18.math.mat4_translate(-8.80, 1.74, -0.30), main_tilt)
-    let m_mul = app18.math.mat4_mul(app18.math.mat4_translate(-7.32, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
-    let m_b = app18.math.mat4_mul(app18.math.mat4_translate(-5.85, 1.74, -0.30), main_tilt)
-    let m_eq = app18.math.mat4_mul(app18.math.mat4_translate(-4.15, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
-    let m_pt = app18.math.mat4_mul(app18.math.mat4_translate(-2.45, 1.74, -0.30), main_tilt)
-    let m_po = app18.math.mat4_mul(app18.math.mat4_translate(-0.70, 1.74, -0.30), main_tilt)
-
-    if disp.a < 10 {
-        draw_nixie_slot(r, m_a, disp.a, if a_err { er_r } else { 4.4 }, if a_err { er_g } else { 0.86 }, if a_err { er_b } else { 0.03 }, 1.32)
-    }
-    draw_nixie_slot(r, m_mul, 10, 4.8, 1.15, 0.12, 1.35) // ×（参照画像通り鮮烈な白熱クリームオレンジ！）
-    if disp.b < 10 {
-        draw_nixie_slot(r, m_b, disp.b, if b_err { er_r } else { 4.4 }, if b_err { er_g } else { 0.86 }, if b_err { er_b } else { 0.03 }, 1.32)
-    }
-    draw_nixie_slot(r, m_eq, 11, 4.8, 1.15, 0.12, 1.35) // =（参照画像通り鮮烈な白熱クリームオレンジ！）
-    if disp.p_tens < 10 {
-        draw_nixie_slot(r, m_pt, disp.p_tens, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
-    }
-    if disp.p_ones < 10 {
-        draw_nixie_slot(r, m_po, disp.p_ones, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
-    }
-
-    // 【増設】進捗 (03/20) ＆ 経過時間 (12.6) ミニニキシー管群（先頭0は清潔に消灯し未点灯カソードのみ見せる！）
-    let qt1: u32 = (disp.q_cur / 10) % 10
-    let qt0: u32 = disp.q_cur % 10
-    let qm1: u32 = (disp.q_total / 10) % 10
-    let qm0: u32 = disp.q_total % 10
     let sec_total: u32 = disp.elapsed_ds / 10
-    let ds_part: u32 = disp.elapsed_ds % 10
     let t_hun: u32 = (sec_total / 100) % 10
-    let t_ten: u32 = (sec_total / 10) % 10
-    let t_one: u32 = sec_total % 10
 
-    let sub_digits: [u32; 8] = [qt1, qt0, qm1, qm0, t_hun, t_ten, t_one, ds_part]
-    for i in 0u64..8 {
-        if i == 4 && t_hun == 0 { continue }
-        let wp = app18.scene.sub_to_world(sub_xs[i], 0.98, 0.14)
-        let mm = app18.math.mat4_mul(app18.math.mat4_translate(wp.x, wp.y, wp.z), sub_orient)
-        draw_nixie_slot(r, mm, sub_digits[i], 4.2, 0.86, 0.03, 1.28)
+    // === Pass 2b: ニキシー管 内部未点灯カソード多重層（通常アルファ） → 発光カソード（加算ブレンド） ===
+    if show_calc {
+        app18.host.Gl.use_prog(r.prog_nixie)
+        app18.host.Gl.bind(0, r.tex_nixie)
+        app18.host.Gl.floats(r.prog_nixie, "uTexNixie", u0)
+        app18.host.Gl.floats(r.prog_nixie, "uVP", vp.m)
+        app18.host.Gl.floats(r.prog_nixie, "uTime", tm_arr)
+
+        // 俯瞰・斜めの両方でガラス管の中央いっぱいまで堂々と輝く参照画像通りの大型フィラメントサイズ！
+        let main_tilt = app18.math.mat4_mul(app18.math.mat4_rot_x(-0.88), app18.math.mat4_scale(0.95, 0.98, 1.0))
+        let main_xs: [f32; 4] = [-8.80, -5.85, -2.45, -0.70]
+        let sub_tilt = app18.math.mat4_rot_x(-0.66)
+        let sub_sc = app18.math.mat4_scale(0.44, 0.48, 1.0)
+        let sub_orient = app18.math.mat4_mul(sub_tilt, sub_sc)
+        let sub_xs: [f32; 8] = [-3.95, -3.05, -1.75, -0.85, 0.75, 1.65, 2.55, 3.75]
+
+        // 2b-1: 奥側に重なる未点灯カソード金属ワイヤーの3重層（本物IN-18の10層積層メタルカソードの圧倒的な奥行き！）
+        app18.host.Gl.state(1 | 4) // depth test + alpha blend
+        for i in 0u64..4 {
+            let x: f32 = main_xs[i]
+            let m_bg1 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.56, -0.58), main_tilt)
+            let m_bg2 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.64, -0.49), main_tilt)
+            let m_bg3 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.70, -0.40), main_tilt)
+            draw_nixie_slot(r, m_bg1, ((i * 3 + 0) % 10).to_u32(), 0.26, 0.14, 0.07, -0.68)
+            draw_nixie_slot(r, m_bg2, ((i * 7 + 3) % 10).to_u32(), 0.34, 0.18, 0.08, -0.58)
+            draw_nixie_slot(r, m_bg3, ((i * 5 + 9) % 10).to_u32(), 0.44, 0.21, 0.08, -0.46)
+        }
+        for i in 0u64..8 {
+            let wp = app18.scene.sub_to_world(sub_xs[i], 0.88, 0.02)
+            let mm = app18.math.mat4_mul(app18.math.mat4_translate(wp.x, wp.y, wp.z), sub_orient)
+            draw_nixie_slot(r, mm, ((i * 3 + 8) % 10).to_u32(), 0.24, 0.14, 0.08, -0.46)
+            if i == 4 {
+                // 百の位（待機中の消灯管）は異なる数字の極細暗鉄カソードを奥に重ねて本物の未点灯管の自然な積層感に！
+                let wp2 = app18.scene.sub_to_world(sub_xs[i], 0.91, 0.05)
+                let mm2 = app18.math.mat4_mul(app18.math.mat4_translate(wp2.x, wp2.y, wp2.z), sub_orient)
+                draw_nixie_slot(r, mm2, 3, 0.22, 0.13, 0.08, -0.38)
+            }
+        }
+
+        // 2b-2: 点灯中の白熱カソード＋濃厚赤橙ネオンプラズマ（加算ブレンド・深度書込OFF）
+        app18.host.Gl.state(1 | 8) // depth test + additive
+        let err: f32 = disp.error_flash
+        let er_r: f32 = 4.6 + err * 2.4
+        let er_g: f32 = std.f32.max(0.18, 1.02 - err * 0.80)
+        let er_b: f32 = std.f32.max(0.03, 0.10 - err * 0.06)
+        let a_err: bool = (disp.error_mask & 1) != 0 && err > 0.01
+        let b_err: bool = (disp.error_mask & 2) != 0 && err > 0.01
+        let p_err: bool = (disp.error_mask & 4) != 0 && err > 0.01
+
+        let m_a = app18.math.mat4_mul(app18.math.mat4_translate(-8.80, 1.74, -0.30), main_tilt)
+        let m_mul = app18.math.mat4_mul(app18.math.mat4_translate(-7.32, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
+        let m_b = app18.math.mat4_mul(app18.math.mat4_translate(-5.85, 1.74, -0.30), main_tilt)
+        let m_eq = app18.math.mat4_mul(app18.math.mat4_translate(-4.15, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
+        let m_pt = app18.math.mat4_mul(app18.math.mat4_translate(-2.45, 1.74, -0.30), main_tilt)
+        let m_po = app18.math.mat4_mul(app18.math.mat4_translate(-0.70, 1.74, -0.30), main_tilt)
+
+        if disp.a < 10 {
+            draw_nixie_slot(r, m_a, disp.a, if a_err { er_r } else { 4.4 }, if a_err { er_g } else { 0.86 }, if a_err { er_b } else { 0.03 }, 1.32)
+        }
+        draw_nixie_slot(r, m_mul, 10, 4.8, 1.15, 0.12, 1.35) // ×（参照画像通り鮮烈な白熱クリームオレンジ！）
+        if disp.b < 10 {
+            draw_nixie_slot(r, m_b, disp.b, if b_err { er_r } else { 4.4 }, if b_err { er_g } else { 0.86 }, if b_err { er_b } else { 0.03 }, 1.32)
+        }
+        draw_nixie_slot(r, m_eq, 11, 4.8, 1.15, 0.12, 1.35) // =（参照画像通り鮮烈な白熱クリームオレンジ！）
+        if disp.p_tens < 10 {
+            draw_nixie_slot(r, m_pt, disp.p_tens, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
+        }
+        if disp.p_ones < 10 {
+            draw_nixie_slot(r, m_po, disp.p_ones, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
+        }
+
+        // 【増設】進捗 (03/20) ＆ 経過時間 (12.6) ミニニキシー管群（先頭0は清潔に消灯し未点灯カソードのみ見せる！）
+        let qt1: u32 = (disp.q_cur / 10) % 10
+        let qt0: u32 = disp.q_cur % 10
+        let qm1: u32 = (disp.q_total / 10) % 10
+        let qm0: u32 = disp.q_total % 10
+        let ds_part: u32 = disp.elapsed_ds % 10
+        let t_ten: u32 = (sec_total / 10) % 10
+        let t_one: u32 = sec_total % 10
+
+        let sub_digits: [u32; 8] = [qt1, qt0, qm1, qm0, t_hun, t_ten, t_one, ds_part]
+        for i in 0u64..8 {
+            if i == 4 && t_hun == 0 { continue }
+            let wp = app18.scene.sub_to_world(sub_xs[i], 0.98, 0.14)
+            let mm = app18.math.mat4_mul(app18.math.mat4_translate(wp.x, wp.y, wp.z), sub_orient)
+            draw_nixie_slot(r, mm, sub_digits[i], 4.2, 0.86, 0.03, 1.28)
+        }
+        // 進捗のスラッシュ `/` と 経過時間の小数点 `.`
+        let p_slash = app18.scene.sub_to_world(-2.40, 0.94, 0.14)
+        let m_slash = app18.math.mat4_mul(app18.math.mat4_translate(p_slash.x, p_slash.y, p_slash.z), sub_orient)
+        draw_nixie_slot(r, m_slash, 12, 4.0, 0.88, 0.04, 1.16)
+
+        let p_dot = app18.scene.sub_to_world(3.16, 0.78, 0.16)
+        let m_dot = app18.math.mat4_mul(app18.math.mat4_translate(p_dot.x, p_dot.y, p_dot.z), sub_orient)
+        draw_nixie_slot(r, m_dot, 13, 4.2, 0.96, 0.05, 1.28)
     }
-    // 進捗のスラッシュ `/` と 経過時間の小数点 `.`
-    let p_slash = app18.scene.sub_to_world(-2.40, 0.94, 0.14)
-    let m_slash = app18.math.mat4_mul(app18.math.mat4_translate(p_slash.x, p_slash.y, p_slash.z), sub_orient)
-    draw_nixie_slot(r, m_slash, 12, 4.0, 0.88, 0.04, 1.16)
 
-    let p_dot = app18.scene.sub_to_world(3.16, 0.78, 0.16)
-    let m_dot = app18.math.mat4_mul(app18.math.mat4_translate(p_dot.x, p_dot.y, p_dot.z), sub_orient)
-    draw_nixie_slot(r, m_dot, 13, 4.2, 0.96, 0.05, 1.28)
-
-    // === Pass 2c: 透明ガラスドーム＆フレネル反射（アルファブレンド・深度書込OFF） ===
-    app18.host.Gl.state(1 | 4 | 16)
-    app18.host.Gl.use_prog(r.prog_glass)
-    app18.host.Gl.floats(r.prog_glass, "uVP", vp.m)
-    app18.host.Gl.floats(r.prog_glass, "uModel", app18.math.mat4_id().m)
-    app18.host.Gl.floats(r.prog_glass, "uCamPos", cp_arr)
-    app18.host.Gl.floats(r.prog_glass, "uNixieGlow", ng_arr)
-    let hun_lit: [f32; 1] = [if t_hun > 0 { 1.0 } else { 0.0 }]
-    app18.host.Gl.floats(r.prog_glass, "uSubHunLit", hun_lit)
-    app18.host.Gl.draw(r.m_glass, 1)
+    // === Pass 2c: 透明ガラスドーム＆フレネル反射（計算機またはモード切替盤が表示中のときのみ描画） ===
+    if show_calc || show_mode {
+        app18.host.Gl.state(1 | 4 | 16)
+        app18.host.Gl.use_prog(r.prog_glass)
+        app18.host.Gl.floats(r.prog_glass, "uVP", vp.m)
+        app18.host.Gl.floats(r.prog_glass, "uModel", app18.math.mat4_id().m)
+        app18.host.Gl.floats(r.prog_glass, "uCamPos", cp_arr)
+        app18.host.Gl.floats(r.prog_glass, "uNixieGlow", ng_arr)
+        let hun_lit: [f32; 1] = [if t_hun > 0 { 1.0 } else { 0.0 }]
+        app18.host.Gl.floats(r.prog_glass, "uSubHunLit", hun_lit)
+        app18.host.Gl.draw(r.m_glass, 1)
+    }
 
     // === Pass 3: MSAA Resolve ===
     app18.host.Gl.resolve(r.fbo_msaa, r.fbo_resolved, r.ren_w, r.ren_h)
@@ -1028,5 +1075,6 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     app18.host.Gl.floats(r.prog_comp, "uBloomWide", u3)
     let inv_res: [f32; 2] = [1.0 / r.ren_w.to_f32(), 1.0 / r.ren_h.to_f32()]
     app18.host.Gl.floats(r.prog_comp, "uInvRes", inv_res)
+    app18.host.Gl.floats(r.prog_comp, "uMobile", mob_arr)
     app18.host.Gl.full()
 }
