@@ -643,6 +643,43 @@ pub fn mb_sphere(
     }
 }
 
+// 楕円体（ふっくら碁石型セラミックディスクコンデンサ等の精密閉曲面）
+pub fn mb_ellipsoid(
+    mut mb: MeshBuilder,
+    cx: f32, cy: f32, cz: f32,
+    rx: f32, ry: f32, rz: f32,
+    stacks: u32, slices: u32,
+    col: Vec3,
+    rough: f32, metal: f32, mat_id: f32,
+) {
+    let base: u32 = mb_vert_count(mb)
+    let st_f: f32 = stacks.to_f32()
+    let sl_f: f32 = slices.to_f32()
+    for iy in 0u32..=stacks {
+        let v: f32 = iy.to_f32() / st_f
+        let phi: f32 = v * std.f32.PI
+        let sp: f32 = std.f32.sin(phi)
+        let cp: f32 = std.f32.cos(phi)
+        for ix in 0u32..=slices {
+            let u: f32 = ix.to_f32() / sl_f
+            let th: f32 = u * std.f32.TAU
+            let dx: f32 = sp * std.f32.cos(th)
+            let dy: f32 = cp
+            let dz: f32 = sp * std.f32.sin(th)
+            let nrm: Vec3 = v3_norm(v3(dx / rx, dy / ry, dz / rz))
+            let _ = mb_push_v(mut mb, v3(cx + dx * rx, cy + dy * ry, cz + dz * rz), nrm, u, v, col, rough, metal, mat_id)
+        }
+    }
+    let row: u32 = slices + 1
+    for iy in 0u32..stacks {
+        for ix in 0u32..slices {
+            let a: u32 = base + iy * row + ix
+            let b: u32 = a + row
+            mb_quad(mut mb, a, a + 1, b + 1, b)
+        }
+    }
+}
+
 // トーラス（ジャイロリング・プーリー溝・ゴムベルト輪）
 pub fn mb_torus(
     mut mb: MeshBuilder,

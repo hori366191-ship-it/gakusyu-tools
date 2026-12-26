@@ -395,14 +395,17 @@ void main() {
         rough = 0.86;
         metal = 0.0;
     } else if (matId > 3.5 && matId < 4.5) {
-        // 4: キートップ上面（艶あり漆黒硬質プラ＋クッキリ白数字＋穏やかな凹面、白飛び完全防止！）
+        // 4: キートップ上面（ヴィンテージ二色成形PBT微細梨地シボ＋指フィット凹曲面＋クッキリ白数字！）
         vec4 k = texture(uTexKey, vUv);
         albedo = pow(max(k.rgb, vec3(0.001)), vec3(2.2));
         albedo += vec3(0.035, 0.02, 0.008) * uHoverBoost;
         vec2 cell = vec2(fract(vUv.x * 10.0), vUv.y) - vec2(0.5);
-        N = safeNorm(N + vec3(-cell.x * 0.12, 0.0, -cell.y * 0.12));
+        float pbtGrain = vnoise(vWorldPos.xz * 34.0);
+        float edgeRim = smoothstep(0.36, 0.48, max(abs(cell.x), abs(cell.y)));
+        N = safeNorm(N + vec3(-cell.x * 0.16, 0.0, -cell.y * 0.16));
         float isInk = smoothstep(0.25, 0.65, max(k.r, max(k.g, k.b)));
-        rough = mix(0.18, 0.52, isInk);
+        albedo *= (1.0 + edgeRim * 0.10 * (1.0 - isInk));
+        rough = clamp(mix(0.20 + (pbtGrain - 0.5) * 0.06 - edgeRim * 0.04, 0.50, isInk), 0.13, 0.58);
         metal = 0.01;
     } else if (matId > 4.5 && matId < 5.5) {
         // 5: 旋盤加工の真鍮・赤銅・クローム（滑らかなパティナ＆低周波ヘアライン粗さ変調、ブロックノイズ完全排除）
@@ -448,19 +451,49 @@ void main() {
         albedo *= (0.50 + 0.54 * ridge);
         rough = mix(0.68, 0.30, ridge);
     } else if (matId > 10.5 && matId < 11.5) {
-        // 11: DIP IC モールド樹脂（微細梨地シボ＋IC個体ごとに異なる2行型番レーザー刻印！）
+        // 11: DIP IC モールド樹脂（微細エポキシ梨地＋左右イジェクターピン凹み跡＋精密ストローク2行レーザー刻印！）
         albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
-        float grain = fbm4(vWorldPos.xz * 28.0);
+        float grain = fbm4(vWorldPos.xz * 32.0);
         rough = clamp(rough + (grain - 0.5) * 0.08, 0.30, 0.56);
         if (N.y > 0.7) {
-            // ICのワールド座標から個体別シードを生成（全18個の型番印字が別々の本物ICに！）
+            // 成形金型の丸いイジェクターピン凹み跡（左右2箇所の極小リング影）
+            float ejL = length((vUv - vec2(0.15, 0.50)) * vec2(2.2, 1.0));
+            float ejR = length((vUv - vec2(0.85, 0.50)) * vec2(2.2, 1.0));
+            float ejRing = smoothstep(0.022, 0.006, abs(ejL - 0.14)) + smoothstep(0.022, 0.006, abs(ejR - 0.14));
+            float ejIn = smoothstep(0.14, 0.09, ejL) + smoothstep(0.14, 0.09, ejR);
+            albedo *= (1.0 - clamp(ejIn, 0.0, 1.0) * 0.18);
+            rough = clamp(rough - clamp(ejIn, 0.0, 1.0) * 0.08 + clamp(ejRing, 0.0, 1.0) * 0.10, 0.22, 0.64);
+            // ICのワールド座標から個体別シードを生成し、文字間隔のあるシャープな2行工業レーザー刻印を合成！
             vec2 icSeed = floor(vWorldPos.xz * 0.85) * vec2(13.7, 29.3);
-            float row1 = smoothstep(0.28, 0.33, vUv.y) * smoothstep(0.45, 0.40, vUv.y);
-            float row2 = smoothstep(0.55, 0.60, vUv.y) * smoothstep(0.72, 0.67, vUv.y);
-            float segs = step(0.26, hash21(floor(vec2(vUv.x * 26.0, vUv.y * 8.0)) + icSeed));
-            float margin = smoothstep(0.14, 0.20, vUv.x) * smoothstep(0.88, 0.82, vUv.x);
-            float txt = (row1 + row2) * segs * margin;
-            albedo = mix(albedo, vec3(0.30, 0.30, 0.28), txt * 0.50);
+            // 1行目: 長い型番 (例: SN74LS138N) — 11文字セル × 各セル内3x5細ストローク
+            float c1x = vUv.x * 16.0;
+            float c1y = (vUv.y - 0.25) / 0.22;
+            float in1 = step(0.0, c1y) * step(c1y, 1.0) * step(3.5, c1x) * step(c1x, 12.5);
+            vec2 f1 = fract(vec2(c1x, c1y));
+            float gap1 = step(0.16, f1.x) * step(f1.x, 0.84);
+            float cid1 = floor(c1x);
+            float h1 = hash21(vec2(cid1, 1.3) + icSeed);
+            float sTop1 = smoothstep(0.24, 0.12, abs(f1.y - 0.12)) * step(0.28, h1);
+            float sMid1 = smoothstep(0.24, 0.12, abs(f1.y - 0.50)) * step(0.42, fract(h1 * 3.7));
+            float sBot1 = smoothstep(0.24, 0.12, abs(f1.y - 0.88)) * step(0.35, fract(h1 * 7.3));
+            float sL1   = smoothstep(0.22, 0.10, abs(f1.x - 0.24)) * step(0.22, fract(h1 * 11.1));
+            float sR1   = smoothstep(0.22, 0.10, abs(f1.x - 0.76)) * step(0.32, fract(h1 * 17.9));
+            float g1 = clamp(max(max(sTop1, sMid1), max(sBot1, max(sL1, sR1))), 0.0, 1.0) * gap1 * in1;
+            // 2行目: 短いデートコード (例: 8429B) — 右寄り6文字セル
+            float c2x = vUv.x * 18.0;
+            float c2y = (vUv.y - 0.57) / 0.18;
+            float in2 = step(0.0, c2y) * step(c2y, 1.0) * step(5.2, c2x) * step(c2x, 11.8);
+            vec2 f2 = fract(vec2(c2x, c2y));
+            float gap2 = step(0.18, f2.x) * step(f2.x, 0.82);
+            float h2 = hash21(vec2(floor(c2x), 5.9) + icSeed);
+            float sTop2 = smoothstep(0.26, 0.12, abs(f2.y - 0.14)) * step(0.30, h2);
+            float sBot2 = smoothstep(0.26, 0.12, abs(f2.y - 0.86)) * step(0.35, fract(h2 * 5.1));
+            float sL2   = smoothstep(0.24, 0.10, abs(f2.x - 0.26)) * step(0.25, fract(h2 * 9.3));
+            float sR2   = smoothstep(0.24, 0.10, abs(f2.x - 0.74)) * step(0.32, fract(h2 * 13.7));
+            float g2 = clamp(max(max(sTop2, sBot2), max(sL2, sR2)), 0.0, 1.0) * gap2 * in2;
+            float txt = max(g1, g2 * 0.85);
+            albedo = mix(albedo, vec3(0.34, 0.34, 0.31), txt * 0.44);
+            rough = mix(rough, 0.62, txt * 0.40);
         }
     } else if (matId > 11.5 && matId < 12.5) {
         // 12: ハンダ巻きスプールの細かい金属線巻き筋＋上面ラベル印刷風
