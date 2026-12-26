@@ -432,8 +432,7 @@ pub fn bake_paper_tex() -> Vec<u8> {
             buf.push(255)
         }
     }
-    // 参照画像と同じクラシックタイプライター縦長セリフ比で "THE BEGINNING" を堂々と印字！
-    draw_str_center(mut buf, w, h, "THE BEGINNING", 512.0, 445.0, 38.0, 82.0, 3.9, 22.0, 19.0, 16.0, 0.96)
+    // 初回ロード直後の仮テクスチャは純粋なアンティーク紙地のみ（見出しは JS 側 renderPaperTexture で描画）
     buf
 }
 

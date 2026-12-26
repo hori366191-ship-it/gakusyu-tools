@@ -1,8 +1,9 @@
 /**
  * app19（レトロタイプライター英単語）UI 回帰テスト
- * - 全3シート共通タッチ貫通（ゴーストクリック）ガード
+ * - 全4シート共通タッチ貫通（ゴーストクリック）ガード
  * - 誤答時の赤字正解スペル大型化＋長語・複数語 2 行折り返し＆送り量整合
  * - 純粋な全画面表示切替（横画面ロックなし）＋ iPhone Safari / PWA マニフェスト対応
+ * - 教室取り違え防止 UI（識別カラー・用紙見出し・ユーザー名バッジ・交代ボタン・初回本人確認）
  *
  * 実行: node --test scripts/tests/app19-ui.test.cjs
  */
@@ -124,6 +125,10 @@ function createUiHarness(opts = {}) {
       nextIdleViewMode,
       syncSimpleModeButtons,
       computeSimplePaperRowLayout,
+      LEARNER_ACCENT_PALETTE,
+      getLearnerAccent,
+      CONFIRMED_LEARNER_KEY,
+      shouldConfirmLearnerOnStart,
     };
   `;
   const ctx = vm.createContext(sandbox);
@@ -176,6 +181,14 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
     assert.match(html, /id="btn-fullscreen"/);
     assert.match(html, /id="btn-simple-play"/);
     assert.match(html, /id="btn-simple"/);
+    assert.match(html, /id="btn-user-badge"/);
+    assert.match(html, /id="btn-res-logout"/);
+    assert.match(html, /id="sheet-confirm-user"/);
+    assert.match(html, /id="btn-confirm-user-ok"/);
+    assert.match(html, /id="btn-confirm-user-switch"/);
+    assert.match(html, /drawPaperHeader\(paperCtx,\s*w,\s*titleY\)/);
+    assert.doesNotMatch(html, /drawTypewriterLineCenter\(paperCtx,\s*'THE BEGINNING'/);
+    assert.match(html, /docCtx\.fillText\('THE BEGINNING'/, '左下装飾原稿の THE BEGINNING は維持');
     assert.match(html, /app_set_simple_mode/);
     assert.match(html, /fullscreenchange/);
     assert.match(html, /webkitfullscreenchange/);
@@ -186,9 +199,9 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
     assert.doesNotMatch(html, /orientation\.lock/, '横画面自動ロックは禁止');
   }
 
-  // 全3シート click リスナー冒頭にガードがあること
+  // 全4シート click リスナー冒頭にガードがあること
   const guardMatches = BUILT_HTML.match(/if \(shouldBlockSheetClick\(\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); return; \}/g) || [];
-  assert.equal(guardMatches.length, 3);
+  assert.equal(guardMatches.length, 4);
 });
 
 test('タッチ貫通ガード: canvas pointerdown 起点のゴーストクリックのみブロックし、長押し・450ms後・通常ボタン操作も正確動作', () => {
@@ -442,4 +455,66 @@ test('簡易モード: 初期判定(デフォルトON・URL優先・localStorage
     assert.equal(ok.canDrawRight, true);
     assert.ok(ok.rightMaxW >= 300, `correct len=${len} で右お題履歴幅 >= 300px (${ok.rightMaxW})`);
   }
+});
+
+test('識別カラー自動割当: 未ログインはニュートラル、ログイン名はヴィンテージ8色へ決定論的かつ日本語対応で割当', () => {
+  const h = createUiHarness();
+
+  // パレットは落ち着いたヴィンテージ 8 色
+  assert.equal(h.ui.LEARNER_ACCENT_PALETTE.length, 8);
+
+  // 未ログイン（空文字・空白・null・undefined）はすべてゲスト色
+  for (const empty of ['', '   ', null, undefined]) {
+    const g = h.ui.getLearnerAccent(empty);
+    assert.equal(g.key, 'guest');
+    assert.match(g.ink, /^#[0-9a-f]{6}$/i);
+    assert.match(g.dot, /^#[0-9a-f]{6}$/i);
+    assert.ok(g.bg && g.border && g.paperInk && g.paperLine && g.paperBand);
+  }
+
+  // 同一ニックネーム（日本語・英字・長名・前後空白含む）で決定論的に同一色
+  const sampleNames = ['たろう', 'はなこ', 'けんた', 'さくら', 'taro', 'hanako', 'Kenji_01', 'あいうえおかきくけこさしすせそた'];
+  const keys = new Set();
+  for (const name of sampleNames) {
+    const a1 = h.ui.getLearnerAccent(name);
+    const a2 = h.ui.getLearnerAccent('  ' + name + '  ');
+    assert.notEqual(a1.key, 'guest');
+    assert.deepEqual(JSON.parse(JSON.stringify(a1)), JSON.parse(JSON.stringify(a2)));
+    assert.match(a1.ink, /^#[0-9a-f]{6}$/i);
+    assert.match(a1.dot, /^#[0-9a-f]{6}$/i);
+    keys.add(a1.key);
+  }
+  assert.ok(keys.size >= 4, `複数名で複数色に分散すること (actual=${keys.size})`);
+
+  // 返り値を書き換えても内部パレットが汚染されないこと
+  const mutated = h.ui.getLearnerAccent('たろう');
+  const origKey = mutated.key;
+  mutated.key = 'hacked';
+  assert.equal(h.ui.getLearnerAccent('たろう').key, origKey);
+});
+
+test('初回スタート時本人確認: 未ログイン・初回・確認済み・別ユーザー・skipConfirm の全分岐', () => {
+  const h = createUiHarness();
+
+  assert.equal(h.ui.CONFIRMED_LEARNER_KEY, 'app19_confirmed_learner_v1');
+
+  // 1. 未ログイン時は確認不要
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('', ''), false);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('   ', ''), false);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart(null, null), false);
+
+  // 2. ログイン中かつ未確認 → 確認必須
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', ''), true);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', null), true);
+
+  // 3. ログイン中かつ同一ユーザーで確認済み → 確認不要
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', 'たろう'), false);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart(' たろう ', 'たろう'), false);
+
+  // 4. 別ユーザーの確認フラグが残っている場合 → 確認必須
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('はなこ', 'たろう'), true);
+
+  // 5. skipConfirm: true（自動起動・確認モーダル通過後等）→ 常に確認不要
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { skipConfirm: true }), false);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('はなこ', 'たろう', { skipConfirm: true }), false);
 });

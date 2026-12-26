@@ -79,6 +79,65 @@
     background: linear-gradient(180deg, #b53728 0%, #8e251b 100%);
     border-color: #f6cc86;
   }
+  .pill.user-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    max-width: 156px; padding: 7px 10px;
+    border-color: var(--badge-border, rgba(176, 162, 142, .42));
+    background: linear-gradient(180deg, var(--badge-bg, rgba(110, 98, 83, .18)), var(--badge-bg, rgba(110, 98, 83, .18))), rgba(18, 12, 8, .78);
+    color: var(--badge-text, #f2dec4);
+  }
+  .pill.user-badge:hover {
+    background: linear-gradient(180deg, var(--badge-bg, rgba(110, 98, 83, .28)), var(--badge-bg, rgba(110, 98, 83, .28))), rgba(38, 26, 16, .92);
+    border-color: var(--badge-dot, rgba(255, 178, 86, .78));
+  }
+  .user-badge-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px;
+    background: var(--badge-dot, #9d907e);
+    box-shadow: 0 0 0 1.5px rgba(255, 250, 240, .28);
+  }
+  .user-badge-name {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    min-width: 0;
+  }
+  .result-cta-row { justify-content: space-between; }
+  .result-cta-left, .result-cta-right {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  }
+  .result-cta-right { margin-left: auto; }
+  .btn-res-logout {
+    border-color: rgba(125, 34, 41, .52);
+    color: #6d1f26;
+    background: linear-gradient(180deg, #f7ebe6 0%, #ebd7cf 100%);
+  }
+  .btn-res-logout:hover {
+    background: linear-gradient(180deg, #f0ddd6 0%, #e1c3b7 100%);
+    border-color: #8c261b;
+  }
+  .sheet.sheet-confirm { max-width: 420px; }
+  .confirm-user-card {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 14px; margin: 6px 0 14px;
+    border: 1.5px solid var(--confirm-line, rgba(92, 67, 36, .48));
+    border-left: 6px solid var(--confirm-ink, #5c4324);
+    border-radius: 2px;
+    background: var(--confirm-band, rgba(252, 248, 238, .92));
+    font-size: 15px; font-weight: 700; color: #211810; line-height: 1.4;
+  }
+  .confirm-user-dot {
+    width: 12px; height: 12px; border-radius: 50%; flex: 0 0 12px;
+    background: var(--confirm-ink, #5c4324);
+    box-shadow: 0 0 0 2px rgba(255, 250, 240, .82);
+  }
+  .confirm-user-label { min-width: 0; overflow-wrap: anywhere; }
+  .confirm-user-name { color: var(--confirm-ink, #211810); font-size: 17px; }
+  .confirm-user-actions {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    align-items: center; justify-content: space-between;
+    padding-top: 10px; border-top: 1px double rgba(92, 67, 36, .45);
+  }
+  #btn-confirm-user-ok {
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
   #diag {
     position: fixed; left: 12px; bottom: 62px; z-index: 20;
     background: rgba(16, 11, 8, .88); border: 1px solid rgba(255, 198, 128, .25);
@@ -348,6 +407,8 @@
   @media (max-width: 520px), (max-height: 460px) {
     .pill { padding: 6px 8px; font-size: 11px; min-height: 32px; }
     .pill-start { padding: 6px 12px; }
+    .pill.user-badge { max-width: 112px; padding: 6px 8px; gap: 5px; }
+    .user-badge-dot { width: 8px; height: 8px; flex: 0 0 8px; }
     .chip { padding: 3px 6px; font-size: 10.5px; }
     .corner-bar { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; max-width: calc(100vw - 16px); }
     .play-bar { right: max(6px, env(safe-area-inset-right)); top: max(4px, env(safe-area-inset-top)); gap: 4px; max-width: calc(100vw - 12px); }
@@ -379,6 +440,7 @@
 </div>
 <div class="corner-bar">
   <button id="btn-start" class="pill pill-start" type="button">▶ スタート</button>
+  <button id="btn-user-badge" class="pill user-badge" type="button" title="ログイン・ユーザー切替"><span class="user-badge-dot" aria-hidden="true"></span><span class="user-badge-name">ログイン</span></button>
   <button id="btn-course" class="pill" type="button">コース</button>
   <button id="btn-karte" class="pill" type="button">カルテ</button>
   <button id="btn-view" class="pill" type="button">視点: 俯瞰</button>
@@ -485,9 +547,32 @@
       <button class="sheet-close" type="button" data-close="sheet-result">×</button>
     </div>
     <div id="result-body"></div>
-    <div class="cta-row">
-      <button id="btn-res-retry" class="btn-sub" type="button">もう一度</button>
-      <button id="btn-res-next" class="btn-primary" type="button">次のパートへ</button>
+    <div class="cta-row result-cta-row">
+      <div class="result-cta-left">
+        <button id="btn-res-logout" class="btn-sub btn-res-logout" type="button" style="display:none">交代（ログアウト）</button>
+      </div>
+      <div class="result-cta-right">
+        <button id="btn-res-retry" class="btn-sub" type="button">もう一度</button>
+        <button id="btn-res-next" class="btn-primary" type="button">次のパートへ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 初回スタート時の本人確認モーダル -->
+<div id="sheet-confirm-user" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="ユーザー確認">
+  <div class="sheet sheet-confirm">
+    <div class="sheet-head">
+      <div class="sheet-title">ユーザー確認</div>
+      <button class="sheet-close" type="button" data-close="sheet-confirm-user">×</button>
+    </div>
+    <div id="confirm-user-card" class="confirm-user-card">
+      <span id="confirm-user-dot" class="confirm-user-dot" aria-hidden="true"></span>
+      <span id="confirm-user-label" class="confirm-user-label"></span>
+    </div>
+    <div class="confirm-user-actions">
+      <button id="btn-confirm-user-switch" class="btn-sub" type="button">別の人に切替</button>
+      <button id="btn-confirm-user-ok" class="btn-primary" type="button">開始</button>
     </div>
   </div>
 </div>
@@ -524,6 +609,8 @@
   const errMsg = document.getElementById('err-msg');
   const toastEl = document.getElementById('toast');
   const btnStart = document.getElementById('btn-start');
+  const btnUserBadge = document.getElementById('btn-user-badge');
+  const userBadgeNameEl = btnUserBadge ? btnUserBadge.querySelector('.user-badge-name') : null;
   const btnExitPlay = document.getElementById('btn-exit-play');
   const btnCourseChip = document.getElementById('btn-course-chip');
   const btnCourse = document.getElementById('btn-course');
@@ -541,6 +628,10 @@
   const sheetCourse = document.getElementById('sheet-course');
   const sheetKarte = document.getElementById('sheet-karte');
   const sheetResult = document.getElementById('sheet-result');
+  const sheetConfirmUser = document.getElementById('sheet-confirm-user');
+  const confirmUserCardEl = document.getElementById('confirm-user-card');
+  const confirmUserLabelEl = document.getElementById('confirm-user-label');
+  const btnConfirmUserOk = document.getElementById('btn-confirm-user-ok');
   const chkHintEnable = document.getElementById('chk-hint-enable');
 
   const TOTAL_SOUNDS = 21;
@@ -1328,7 +1419,190 @@
       canDrawRight: rightMaxW >= 120,
     };
   }
+
+  // 5. ニックネームごとのヴィンテージ識別カラー（自動割当・決定論的ハッシュ）
+  const LEARNER_ACCENT_GUEST = Object.freeze({
+    key: 'guest',
+    ink: '#6e6253',
+    paperInk: '#5c5246',
+    paperLine: 'rgba(110, 98, 83, 0.42)',
+    paperBand: 'rgba(110, 98, 83, 0.10)',
+    bg: 'rgba(110, 98, 83, 0.18)',
+    border: 'rgba(176, 162, 142, 0.38)',
+    dot: '#9d907e',
+    badgeText: '#dfd3c2',
+  });
+
+  const LEARNER_ACCENT_PALETTE = [
+    // 深緑（フォレスト）
+    {
+      key: 'forest',
+      ink: '#214d36',
+      paperInk: '#1d4430',
+      paperLine: 'rgba(33, 77, 54, 0.62)',
+      paperBand: 'rgba(33, 77, 54, 0.12)',
+      bg: 'rgba(33, 77, 54, 0.36)',
+      border: 'rgba(98, 176, 132, 0.64)',
+      dot: '#58b380',
+      badgeText: '#e6f5ec',
+    },
+    // 濃紺（インディゴ）
+    {
+      key: 'indigo',
+      ink: '#233b66',
+      paperInk: '#1e345c',
+      paperLine: 'rgba(35, 59, 102, 0.62)',
+      paperBand: 'rgba(35, 59, 102, 0.12)',
+      bg: 'rgba(35, 59, 102, 0.38)',
+      border: 'rgba(112, 152, 214, 0.66)',
+      dot: '#6e9de0',
+      badgeText: '#e6effc',
+    },
+    // 臙脂（クリムゾン）
+    {
+      key: 'crimson',
+      ink: '#7d2229',
+      paperInk: '#6e1c23',
+      paperLine: 'rgba(125, 34, 41, 0.62)',
+      paperBand: 'rgba(125, 34, 41, 0.12)',
+      bg: 'rgba(125, 34, 41, 0.38)',
+      border: 'rgba(218, 118, 124, 0.66)',
+      dot: '#d96c74',
+      badgeText: '#fce8ea',
+    },
+    // 焦げ琥珀（アンバー）
+    {
+      key: 'amber',
+      ink: '#804a14',
+      paperInk: '#704010',
+      paperLine: 'rgba(128, 74, 20, 0.62)',
+      paperBand: 'rgba(128, 74, 20, 0.13)',
+      bg: 'rgba(128, 74, 20, 0.36)',
+      border: 'rgba(226, 168, 86, 0.68)',
+      dot: '#e0a24c',
+      badgeText: '#fdf1dc',
+    },
+    // 深紫（プラム）
+    {
+      key: 'plum',
+      ink: '#542d61',
+      paperInk: '#492654',
+      paperLine: 'rgba(84, 45, 97, 0.62)',
+      paperBand: 'rgba(84, 45, 97, 0.12)',
+      bg: 'rgba(84, 45, 97, 0.38)',
+      border: 'rgba(182, 130, 202, 0.66)',
+      dot: '#b67ec9',
+      badgeText: '#f4eaf8',
+    },
+    // 青磁（ティール）
+    {
+      key: 'teal',
+      ink: '#1d535c',
+      paperInk: '#184750',
+      paperLine: 'rgba(29, 83, 92, 0.62)',
+      paperBand: 'rgba(29, 83, 92, 0.12)',
+      bg: 'rgba(29, 83, 92, 0.38)',
+      border: 'rgba(94, 184, 196, 0.66)',
+      dot: '#56b5c2',
+      badgeText: '#e4f6f8',
+    },
+    // 苔色（モス）
+    {
+      key: 'moss',
+      ink: '#4e5920',
+      paperInk: '#434d1a',
+      paperLine: 'rgba(78, 89, 32, 0.62)',
+      paperBand: 'rgba(78, 89, 32, 0.12)',
+      bg: 'rgba(78, 89, 32, 0.36)',
+      border: 'rgba(168, 184, 92, 0.66)',
+      dot: '#a4b856',
+      badgeText: '#f2f5e2',
+    },
+    // 煉瓦（テラコッタ）
+    {
+      key: 'terracotta',
+      ink: '#8c3b20',
+      paperInk: '#7a321a',
+      paperLine: 'rgba(140, 59, 32, 0.62)',
+      paperBand: 'rgba(140, 59, 32, 0.12)',
+      bg: 'rgba(140, 59, 32, 0.38)',
+      border: 'rgba(226, 136, 98, 0.66)',
+      dot: '#df835c',
+      badgeText: '#fcece4',
+    },
+  ];
+
+  function getLearnerAccent(nickname) {
+    const nick = String(nickname || '').trim();
+    if (!nick) return Object.assign({}, LEARNER_ACCENT_GUEST);
+    // FNV-1a 32bit ベースの決定論的ハッシュ（日本語・英字・記号混在に対応）
+    let h = 2166136261;
+    for (let i = 0; i < nick.length; i++) {
+      h ^= nick.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const idx = (h >>> 0) % LEARNER_ACCENT_PALETTE.length;
+    return Object.assign({}, LEARNER_ACCENT_PALETTE[idx]);
+  }
+
+  // 6. 初回スタート時だけの本人確認判定
+  const CONFIRMED_LEARNER_KEY = 'app19_confirmed_learner_v1';
+
+  function shouldConfirmLearnerOnStart(nickname, confirmedNickname, opts) {
+    if (opts && opts.skipConfirm) return false;
+    const nick = String(nickname || '').trim();
+    if (!nick) return false;
+    const confirmed = String(confirmedNickname || '').trim();
+    if (confirmed === nick) return false;
+    return true;
+  }
   // TESTABLE-APP19-UI-END
+
+  function getConfirmedLearner() {
+    try { return String(sessionStorage.getItem(CONFIRMED_LEARNER_KEY) || '').trim(); } catch (_) { return ''; }
+  }
+
+  function setConfirmedLearner(nick) {
+    const clean = String(nick || '').trim();
+    try {
+      if (clean) sessionStorage.setItem(CONFIRMED_LEARNER_KEY, clean);
+      else sessionStorage.removeItem(CONFIRMED_LEARNER_KEY);
+    } catch (_) {}
+  }
+
+  function clearConfirmedLearner() {
+    try { sessionStorage.removeItem(CONFIRMED_LEARNER_KEY); } catch (_) {}
+  }
+
+  function renderUserBadge() {
+    if (!btnUserBadge) return;
+    const nick = (store.learner?.nickname || '').trim();
+    const accent = getLearnerAccent(nick);
+    btnUserBadge.style.setProperty('--badge-bg', accent.bg);
+    btnUserBadge.style.setProperty('--badge-border', accent.border);
+    btnUserBadge.style.setProperty('--badge-dot', accent.dot);
+    btnUserBadge.style.setProperty('--badge-text', accent.badgeText);
+    if (nick) {
+      if (userBadgeNameEl) userBadgeNameEl.textContent = `${nick}さん`;
+      btnUserBadge.title = `${nick}さん（クリックで確認・切替）`;
+      btnUserBadge.dataset.authed = '1';
+      btnUserBadge.dataset.accent = accent.key;
+    } else {
+      if (userBadgeNameEl) userBadgeNameEl.textContent = 'ログイン';
+      btnUserBadge.title = 'ログイン・登録';
+      btnUserBadge.dataset.authed = '0';
+      btnUserBadge.dataset.accent = accent.key;
+    }
+  }
+
+  function syncLearnerDisplay(immediate) {
+    renderUserBadge();
+    paperDirty = true;
+    if (immediate && isGlReady() && wasmExports && appHandle) {
+      flushDynamicTextures();
+    }
+  }
+  renderUserBadge();
   syncFullscreenButtons();
 
   const urlSimpleParam = urlParamsInit.get('simple');
@@ -1598,8 +1872,16 @@
   let startingPractice = false;
   let portraitHintShown = false;
 
-  async function startPractice(opts, resetVisual = true) {
+  async function startPractice(opts, resetVisual = true, control = null) {
     if (startingPractice) return false;
+    const currentNick = (store.learner?.nickname || '').trim();
+    const skipConfirm = !!(control && control.skipConfirm) || !!(opts && opts.skipConfirm);
+    if (shouldConfirmLearnerOnStart(currentNick, getConfirmedLearner(), { skipConfirm })) {
+      const cleanOpts = opts ? Object.assign({}, opts) : null;
+      if (cleanOpts && 'skipConfirm' in cleanOpts) delete cleanOpts.skipConfirm;
+      openConfirmUserSheet({ opts: cleanOpts, resetVisual });
+      return false;
+    }
     const nextMode = (opts && opts.mode !== undefined) ? opts.mode : quiz.mode;
     const nextGrade = (opts && opts.grade !== undefined) ? opts.grade : quiz.grade;
     const nextWeakScope = (opts && opts.weakScope !== undefined) ? opts.weakScope : quiz.weakScope;
@@ -2113,6 +2395,112 @@
     ctx.restore();
   }
 
+  // 用紙トップ見出し（ログイン中：ニックネーム＋識別カラーアクセント／未ログイン：ゲスト表記）
+  function drawPaperHeader(ctx, w, y) {
+    const nick = (store.learner?.nickname || '').trim();
+    const accent = getLearnerAccent(nick);
+    const cx = w * 0.5;
+    const MINCHO_FONT = '"Shippori Mincho", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "BIZ UDPMincho", "Noto Serif JP", Georgia, serif';
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (nick) {
+      const bandX = 136;
+      const bandW = w - bandX * 2;
+      const bandH = 104;
+      const topY = y - bandH * 0.5;
+      const botY = y + bandH * 0.5;
+
+      // 識別カラー帯（羊皮紙に馴染む落ち着いたヴィンテージ着色）
+      ctx.fillStyle = accent.paperBand;
+      ctx.fillRect(bandX, topY, bandW, bandH);
+
+      // 左右の識別カラーアクセントバー（文字を読む前に一目で自分の色が分かる）
+      ctx.fillStyle = accent.ink;
+      ctx.fillRect(bandX, topY, 14, bandH);
+      ctx.fillRect(bandX + bandW - 14, topY, 14, bandH);
+
+      // 上下の繊細な二重罫線
+      ctx.strokeStyle = accent.paperLine;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(bandX, topY);
+      ctx.lineTo(bandX + bandW, topY);
+      ctx.moveTo(bandX, botY);
+      ctx.lineTo(bandX + bandW, botY);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(bandX + 18, topY + 7);
+      ctx.lineTo(bandX + bandW - 18, topY + 7);
+      ctx.moveTo(bandX + 18, botY - 7);
+      ctx.lineTo(bandX + bandW - 18, botY - 7);
+      ctx.stroke();
+      ctx.restore();
+
+      // 左右の菱形オーナメント
+      const drawDiamond = (dx, dy, r) => {
+        ctx.beginPath();
+        ctx.moveTo(dx, dy - r);
+        ctx.lineTo(dx + r, dy);
+        ctx.lineTo(dx, dy + r);
+        ctx.lineTo(dx - r, dy);
+        ctx.closePath();
+        ctx.fill();
+      };
+      ctx.fillStyle = accent.ink;
+      drawDiamond(bandX + 38, y, 8.5);
+      drawDiamond(bandX + bandW - 38, y, 8.5);
+
+      // ニックネーム本体（日本語・英字混在および最大16文字対応・maxWidth自動縮小収容）
+      const label = `${nick} さん`;
+      const fontSize = nick.length <= 6 ? 60 : (nick.length <= 10 ? 52 : (nick.length <= 13 ? 44 : 38));
+      const maxTextW = bandW - 128;
+      ctx.font = `700 ${fontSize}px ${MINCHO_FONT}`;
+      ctx.fillStyle = 'rgba(24, 18, 12, 0.22)';
+      ctx.fillText(label, cx + 1.1, y + 1.2, maxTextW);
+      ctx.fillStyle = accent.paperInk;
+      ctx.fillText(label, cx, y, maxTextW);
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.fillText(label, cx + 0.45, y, maxTextW);
+      ctx.restore();
+    } else {
+      // 未ログイン時：控えめなセピアグレーのゲスト見出し
+      const bandX = 216;
+      const bandW = w - bandX * 2;
+      const bandH = 76;
+      const topY = y - bandH * 0.5;
+      const botY = y + bandH * 0.5;
+
+      ctx.fillStyle = accent.paperBand;
+      ctx.fillRect(bandX, topY, bandW, bandH);
+
+      ctx.strokeStyle = accent.paperLine;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(bandX, topY);
+      ctx.lineTo(bandX + bandW, topY);
+      ctx.moveTo(bandX, botY);
+      ctx.lineTo(bandX + bandW, botY);
+      ctx.stroke();
+
+      ctx.font = `600 40px ${MINCHO_FONT}`;
+      ctx.fillStyle = 'rgba(24, 18, 12, 0.14)';
+      ctx.fillText('ゲスト（未ログイン）', cx + 0.8, y + 0.9, bandW - 48);
+      ctx.fillStyle = accent.paperInk;
+      ctx.globalAlpha = 0.84;
+      ctx.fillText('ゲスト（未ログイン）', cx, y, bandW - 48);
+    }
+
+    ctx.restore();
+  }
+
   function renderPaperTexture() {
     if (!isGlReady() || !wasmExports || !appHandle || !paperCtx) return;
     const texId = wasmExports.app_paper_tex_id ? (wasmExports.app_paper_tex_id(appHandle) >>> 0) : 0;
@@ -2157,10 +2545,10 @@
 
     const k = paperHistory.length;
     const isSimplePaper = simpleMode && isPracticing;
-    // 見出し "THE BEGINNING" も空ENTER含む全改行数 k と 1:1 同期して必ず紙と一緒に上へ流れていく！
+    // 用紙見出し（ログイン中のユーザー名＋識別カラー／未ログイン時はゲスト表記）も全改行数 k と 1:1 同期して上へ流れる
     const titleY = 1525 - k * PAPER_LINE_STEP;
     if (titleY > -60) {
-      drawTypewriterLineCenter(paperCtx, 'THE BEGINNING', w * 0.5, titleY, 74);
+      drawPaperHeader(paperCtx, w, titleY);
     }
     // 確定済み全履歴（空行含む・金属バーの下をくぐって画面上端外まで連綿と上へ積み上がる！）
     for (let i = k - 1; i >= 0; i--) {
@@ -3103,6 +3491,7 @@
 
   function refreshUiAfterSync() {
     renderSyncBox();
+    if (typeof syncLearnerDisplay === 'function') syncLearnerDisplay(true);
     if (sheetCourse && sheetCourse.classList.contains('open')) renderCourseSheet();
     if (sheetKarte && sheetKarte.classList.contains('open')) renderKarteSheet(activeKarteTab);
   }
@@ -3392,6 +3781,8 @@
         store.learner = { nickname: finalNick, token: res.data.token, id: res.data.learner_id || 0 };
         sessionPlainPin = pin;
         saveStore();
+        if (typeof setConfirmedLearner === 'function') setConfirmedLearner(finalNick);
+        if (typeof syncLearnerDisplay === 'function') syncLearnerDisplay(true);
         if (syncPinEl) syncPinEl.value = '';
         const syncRes = await syncWithServer({ reason: 'auth', force: true });
         if (syncRes.ok) {
@@ -3432,6 +3823,8 @@
     store.learner = { nickname: nick, token: '', id: 0 };
     sessionPlainPin = pin;
     saveStore();
+    if (typeof setConfirmedLearner === 'function') setConfirmedLearner(nick);
+    if (typeof syncLearnerDisplay === 'function') syncLearnerDisplay(true);
     if (syncPinEl) syncPinEl.value = '';
     authStatusMsg = mode === 'register'
       ? `ローカル登録完了: ${nick}さん（サーバー未接続）`
@@ -3457,9 +3850,11 @@
     authStatusKind = '';
     setPinOutStatus('');
     saveStore();
+    if (typeof clearConfirmedLearner === 'function') clearConfirmedLearner();
     if (syncNickEl) syncNickEl.value = '';
     if (syncPinEl) syncPinEl.value = '';
     renderSyncBox();
+    if (typeof syncLearnerDisplay === 'function') syncLearnerDisplay(true);
     if (sheetCourse && sheetCourse.classList.contains('open')) renderCourseSheet();
     if (sheetKarte && sheetKarte.classList.contains('open')) renderKarteSheet(activeKarteTab);
     showToast('ログアウトしました');
@@ -4101,6 +4496,11 @@
         </div>
         ${wrongHtml}`;
     }
+    const resLogoutBtn = document.getElementById('btn-res-logout');
+    if (resLogoutBtn) {
+      const authed = !!(store.learner?.nickname || '').trim();
+      resLogoutBtn.style.display = authed ? '' : 'none';
+    }
     const retryBtn = document.getElementById('btn-res-retry');
     if (retryBtn) {
       retryBtn.style.display = allWeakCleared ? 'none' : '';
@@ -4167,13 +4567,46 @@
     });
   }
 
+  let pendingStartRequest = null;
+
   function anySheetOpen() {
-    return sheetCourse.classList.contains('open') || sheetKarte.classList.contains('open') || sheetResult.classList.contains('open');
+    return sheetCourse.classList.contains('open')
+      || sheetKarte.classList.contains('open')
+      || sheetResult.classList.contains('open')
+      || !!(sheetConfirmUser && sheetConfirmUser.classList.contains('open'));
   }
   function closeAllSheets() {
     sheetCourse.classList.remove('open');
     sheetKarte.classList.remove('open');
     sheetResult.classList.remove('open');
+    if (sheetConfirmUser) sheetConfirmUser.classList.remove('open');
+    pendingStartRequest = null;
+  }
+
+  function openConfirmUserSheet(pendingReq) {
+    const nick = (store.learner?.nickname || '').trim();
+    if (!nick || !sheetConfirmUser) return false;
+    const accent = getLearnerAccent(nick);
+    closeAllSheets();
+    pendingStartRequest = pendingReq || { opts: null, resetVisual: true };
+    if (confirmUserCardEl) {
+      confirmUserCardEl.style.setProperty('--confirm-ink', accent.ink);
+      confirmUserCardEl.style.setProperty('--confirm-line', accent.paperLine);
+      confirmUserCardEl.style.setProperty('--confirm-band', accent.paperBand);
+    }
+    if (confirmUserLabelEl) {
+      confirmUserLabelEl.textContent = '';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'confirm-user-name';
+      nameEl.textContent = `${nick}さん`;
+      confirmUserLabelEl.appendChild(nameEl);
+      confirmUserLabelEl.appendChild(document.createTextNode(' で始めますか？'));
+    }
+    if (btnConfirmUserOk) {
+      btnConfirmUserOk.textContent = `${nick}さん で開始`;
+    }
+    sheetConfirmUser.classList.add('open');
+    return true;
   }
 
   function progBarHtml(sum) {
@@ -4414,10 +4847,17 @@
     }
   }
 
-  function openCourseSheet() {
+  function openCourseSheet(opts) {
+    const focusAuth = !!(opts && opts.focusAuth);
     closeAllSheets();
     weakLoadError = null;
     reloginMode = false;
+    const nick = (store.learner?.nickname || '').trim();
+    if (focusAuth && !nick) {
+      authMode = 'login';
+      authStatusMsg = '';
+      authStatusKind = '';
+    }
     draftCourse = {
       grade: quiz.grade, mode: quiz.mode, weakScope: quiz.weakScope,
       lastGradeMode: quiz.lastGradeMode, part: quiz.part, partRange: 0, pos: quiz.pos,
@@ -4428,6 +4868,13 @@
     renderSyncBox();
     applyClassroomUiMode(isClassroomLoggedIn);
     sheetCourse.classList.add('open');
+    if (focusAuth) {
+      if (!nick) {
+        try { syncNickEl?.focus(); } catch (_) {}
+      } else {
+        try { document.getElementById('sync-box')?.scrollIntoView?.({ block: 'nearest' }); } catch (_) {}
+      }
+    }
     if (store.learner?.token) {
       syncWithServer({ reason: 'course' });
     }
@@ -4627,6 +5074,11 @@
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.close) { closeAllSheets(); return; }
+    if (btn.id === 'btn-res-logout') {
+      handleLogout();
+      closeAllSheets();
+      return;
+    }
     if (btn.id === 'btn-res-retry') { closeAllSheets(); startPractice(null, true); return; }
     if (btn.id === 'btn-res-next') {
       closeAllSheets();
@@ -4634,7 +5086,34 @@
       startPractice({ part: Math.min(maxParts, (quiz.part || 1) + 1) }, true);
     }
   });
+  sheetConfirmUser?.addEventListener('click', (e) => {
+    if (shouldBlockSheetClick()) { e.preventDefault(); e.stopPropagation(); return; }
+    markUserInput();
+    if (e.target === sheetConfirmUser) { closeAllSheets(); return; }
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.close) { closeAllSheets(); return; }
+    if (btn.id === 'btn-confirm-user-ok') {
+      const nick = (store.learner?.nickname || '').trim();
+      const pending = pendingStartRequest;
+      if (nick) setConfirmedLearner(nick);
+      closeAllSheets();
+      if (pending) {
+        startPractice(pending.opts, pending.resetVisual, { skipConfirm: true });
+      } else {
+        startPractice(null, true, { skipConfirm: true });
+      }
+      return;
+    }
+    if (btn.id === 'btn-confirm-user-switch') {
+      closeAllSheets();
+      handleLogout();
+      openCourseSheet({ focusAuth: true });
+      return;
+    }
+  });
   btnStart?.addEventListener('click', () => { markUserInput(); startPractice(null, true); });
+  btnUserBadge?.addEventListener('click', () => { markUserInput(); openCourseSheet({ focusAuth: true }); });
   btnExitPlay?.addEventListener('click', () => { markUserInput(); stopPractice(); });
   btnCourseChip.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
   btnCourse.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
@@ -4978,12 +5457,13 @@
     // 選択中級（既定5級）のみを非同期先読み開始（他級はオンデマンド）
     const preloadPromise = ensureGradeLoaded(preloadGrade).catch(() => {});
     initIdleState();
+    renderUserBadge();
     if (urlPlay === '1' || urlDemo) {
       await preloadPromise;
       const startOpts = {};
       if (urlGrade) startOpts.grade = urlGrade;
       if (urlPart !== null) startOpts.part = parseInt(urlPart, 10) || 1;
-      await startPractice(Object.keys(startOpts).length ? startOpts : null, true);
+      await startPractice(Object.keys(startOpts).length ? startOpts : null, true, { skipConfirm: true });
       syncSize();
       for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
     }
@@ -5079,12 +5559,16 @@
         for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.05, 0);
         stepFrame(0.016);
       },
-      async startPractice(opts) {
-        await startPractice(opts || null, true);
+      async startPractice(opts, control) {
+        const res = await startPractice(opts || null, true, Object.assign({ skipConfirm: true }, control || {}));
         flushPendingWasmOps();
         for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
         stepFrame(0.016);
+        return res;
       },
+      getLearnerAccent: (nick) => getLearnerAccent(nick),
+      resetStartConfirm: () => { clearConfirmedLearner(); },
+      openConfirmUser: () => openConfirmUserSheet({ opts: null, resetVisual: true }),
       stopPractice() {
         stopPractice();
         for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
@@ -5138,7 +5622,7 @@
       queue: () => quiz.queue.slice(),
       useHint: () => revealHintChar(),
       selectCourse: async (opts) => {
-        await startPractice(opts, true);
+        await startPractice(opts, true, { skipConfirm: true });
         flushPendingWasmOps();
         for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
         stepFrame(0.016);
