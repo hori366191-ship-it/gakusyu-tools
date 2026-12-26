@@ -1307,6 +1307,326 @@ pub fn bake_receipt_tex(
     bake_receipt_tex_ex(line_a, line_b, line_ans, line_count, 0, false)
 }
 
+// 活版印刷用 ASCII 文字描画（大文字 A-Z・数字 0-9・記号 ./:-+()#・小文字 s）
+priv fn draw_letterpress_char(
+    mut buf: Vec<u8>, w: u32, h: u32,
+    ch: u8,
+    ox: f32, oy: f32, gw: f32, gh: f32,
+    rad: f32, r: f32, g: f32, b: f32,
+) {
+    if ch >= 48 && ch <= 57 {
+        draw_glyph_aniso(mut buf, w, h, (ch - 48).to_u32(), ox, oy, gw, gh, rad, 1.0, r, g, b, 255, true)
+        return
+    }
+    if ch == 46 {
+        // '.'
+        draw_glyph_aniso(mut buf, w, h, 13, ox, oy, gw, gh, rad, 1.0, r, g, b, 255, false)
+    } else if ch == 47 {
+        // '/'
+        draw_glyph_aniso(mut buf, w, h, 12, ox, oy, gw, gh, rad * 0.9, 1.0, r, g, b, 255, false)
+    } else if ch == 58 {
+        // ':'
+        draw_disc(mut buf, w, h, ox + gw * 0.50, oy + gh * 0.34, rad * 1.45, r, g, b, 255)
+        draw_disc(mut buf, w, h, ox + gw * 0.50, oy + gh * 0.72, rad * 1.45, r, g, b, 255)
+    } else if ch == 45 {
+        // '-'
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.16, 0.52, 0.84, 0.52, rad, 1.0, r, g, b, 255)
+    } else if ch == 43 {
+        // '+'
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.16, 0.52, 0.84, 0.52, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.24, 0.50, 0.80, rad, 1.0, r, g, b, 255)
+    } else if ch == 40 {
+        // '('
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.72, 0.50, 0.36, 0.42, std.f32.PI * 0.65, std.f32.PI * 1.35, 8, rad, 1.0, r, g, b, 255)
+    } else if ch == 41 {
+        // ')'
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.28, 0.50, 0.36, 0.42, -std.f32.PI * 0.35, std.f32.PI * 0.35, 8, rad, 1.0, r, g, b, 255)
+    } else if ch == 35 {
+        // '#'
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.34, 0.12, 0.26, 0.88, rad * 0.9, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.72, 0.12, 0.64, 0.88, rad * 0.9, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.12, 0.36, 0.88, 0.36, rad * 0.9, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.10, 0.66, 0.86, 0.66, rad * 0.9, 1.0, r, g, b, 255)
+    } else if ch == 115 {
+        // 's'
+        draw_letter_s(mut buf, w, h, ox, oy, gw, gh, rad, r, g, b)
+    } else if ch == 65 {
+        // A
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.10, 0.14, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.10, 0.86, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.26, 0.62, 0.74, 0.62, rad, 1.0, r, g, b, 255)
+    } else if ch == 66 {
+        // B
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.10, 0.20, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.10, 0.60, 0.10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.48, 0.62, 0.48, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.90, 0.64, 0.90, rad, 1.0, r, g, b, 255)
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.58, 0.29, 0.22, 0.19, -std.f32.HALF_PI, std.f32.HALF_PI, 8, rad, 1.0, r, g, b, 255)
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.60, 0.69, 0.24, 0.21, -std.f32.HALF_PI, std.f32.HALF_PI, 8, rad, 1.0, r, g, b, 255)
+    } else if ch == 67 {
+        // C
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.56, 0.50, 0.36, 0.40, 0.60, std.f32.TAU - 0.60, 12, rad, 1.0, r, g, b, 255)
+    } else if ch == 68 {
+        // D
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.10, 0.20, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.10, 0.52, 0.10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.90, 0.52, 0.90, rad, 1.0, r, g, b, 255)
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.52, 0.50, 0.32, 0.40, -std.f32.HALF_PI, std.f32.HALF_PI, 10, rad, 1.0, r, g, b, 255)
+    } else if ch == 69 {
+        // E
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.10, 0.22, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.10, 0.82, 0.10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.49, 0.72, 0.49, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.90, 0.84, 0.90, rad, 1.0, r, g, b, 255)
+    } else if ch == 71 {
+        // G
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.54, 0.50, 0.36, 0.40, 0.15, std.f32.TAU - 0.62, 14, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.54, 0.54, 0.88, 0.54, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.86, 0.54, 0.86, 0.88, rad, 1.0, r, g, b, 255)
+    } else if ch == 73 {
+        // I
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.10, 0.50, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.26, 0.10, 0.74, 0.10, rad * 0.9, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.26, 0.90, 0.74, 0.90, rad * 0.9, 1.0, r, g, b, 255)
+    } else if ch == 74 {
+        // J
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.28, 0.10, 0.82, 0.10, rad * 0.9, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.66, 0.10, 0.66, 0.68, rad, 1.0, r, g, b, 255)
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.42, 0.68, 0.24, 0.22, 0.0, std.f32.PI, 8, rad, 1.0, r, g, b, 255)
+    } else if ch == 75 {
+        // K
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.10, 0.20, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.82, 0.10, 0.22, 0.54, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.40, 0.42, 0.84, 0.90, rad, 1.0, r, g, b, 255)
+    } else if ch == 76 {
+        // L
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.10, 0.22, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.90, 0.82, 0.90, rad, 1.0, r, g, b, 255)
+    } else if ch == 77 {
+        // M
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.14, 0.90, 0.14, 0.10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.14, 0.10, 0.50, 0.58, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.58, 0.86, 0.10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.86, 0.10, 0.86, 0.90, rad, 1.0, r, g, b, 255)
+    } else if ch == 78 {
+        // N
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.18, 0.90, 0.18, 0.10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.18, 0.10, 0.82, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.82, 0.90, 0.82, 0.10, rad, 1.0, r, g, b, 255)
+    } else if ch == 79 {
+        // O
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.50, 0.34, 0.40, 0.0, std.f32.TAU, 16, rad, 1.0, r, g, b, 255)
+    } else if ch == 80 {
+        // P
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.10, 0.22, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.10, 0.58, 0.10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.22, 0.52, 0.58, 0.52, rad, 1.0, r, g, b, 255)
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.58, 0.31, 0.24, 0.21, -std.f32.HALF_PI, std.f32.HALF_PI, 8, rad, 1.0, r, g, b, 255)
+    } else if ch == 82 {
+        // R
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.10, 0.20, 0.90, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.10, 0.56, 0.10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.50, 0.56, 0.50, rad, 1.0, r, g, b, 255)
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.56, 0.30, 0.24, 0.20, -std.f32.HALF_PI, std.f32.HALF_PI, 8, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.50, 0.84, 0.90, rad, 1.0, r, g, b, 255)
+    } else if ch == 83 {
+        // S
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.30, 0.30, 0.20, -std.f32.PI * 0.18, -std.f32.PI * 1.42, 10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.28, 0.44, 0.72, 0.56, rad, 1.0, r, g, b, 255)
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.70, 0.32, 0.20, -std.f32.PI * 0.32, std.f32.PI * 0.92, 10, rad, 1.0, r, g, b, 255)
+    } else if ch == 84 {
+        // T
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.14, 0.10, 0.86, 0.10, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.10, 0.50, 0.90, rad, 1.0, r, g, b, 255)
+    } else if ch == 85 {
+        // U
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.20, 0.10, 0.20, 0.66, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.80, 0.10, 0.80, 0.66, rad, 1.0, r, g, b, 255)
+        garc(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.66, 0.30, 0.24, 0.0, std.f32.PI, 10, rad, 1.0, r, g, b, 255)
+    } else if ch == 89 {
+        // Y
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.16, 0.10, 0.50, 0.50, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.84, 0.10, 0.50, 0.50, rad, 1.0, r, g, b, 255)
+        gsa(mut buf, w, h, ox, oy, gw, gh, 0.50, 0.50, 0.50, 0.90, rad, 1.0, r, g, b, 255)
+    }
+}
+
+priv fn draw_letterpress_str(
+    mut buf: Vec<u8>, w: u32, h: u32,
+    text: str,
+    ox: f32, oy: f32, gw: f32, gh: f32, step_x: f32,
+    rad: f32, r: f32, g: f32, b: f32,
+) {
+    let n: u64 = text.len()
+    for i in 0u64..n {
+        let ch: u8 = text.byte(i)
+        if ch != 32 {
+            draw_letterpress_char(mut buf, w, h, ch, ox + i.to_f32() * step_x, oy, gw, gh, rad, r, g, b)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 6. ランキング印刷機 ヴィンテージ古紙テクスチャ（512x1024 RGBA8）
+//    順位・クリアタイム・クリア日付・時刻（日本標準時 JST）を Best 10 活版印字
+// ---------------------------------------------------------------------------
+
+pub fn bake_rank_paper_tex(
+    range_mode: u32,
+    rank_cnt: u32,
+    rank_ds: [u32; 10],
+    rank_ymd: [u32; 10],
+    rank_hm: [u32; 10],
+) -> Vec<u8> {
+    let w: u32 = 512
+    let h: u32 = 1024
+    let total: u64 = (w * h * 4).to_u64()
+    let buf: Vec<u8> = Vec.with_capacity<u8>(total)
+
+    // 参照画像(印刷機.png)そのままの温かみあるアンティーク古紙パーチメント地肌
+    for y in 0u32..h {
+        let fy: f32 = y.to_f32() / h.to_f32()
+        for x in 0u32..w {
+            let fx: f32 = x.to_f32() / w.to_f32()
+            let n0: f32 = app18.math.value_noise_2d(fx * 7.5 + 1.3, fy * 15.0 + 4.1, 419)
+            let n1: f32 = app18.math.value_noise_2d(fx * 28.0 + 5.2, fy * 52.0 + 2.7, 521)
+            let age: f32 = n0 * 0.68 + n1 * 0.32
+            let edge: f32 = std.f32.min(fx, 1.0 - fx)
+            let edge_k: f32 = if edge < 0.055 { 0.85 + (edge / 0.055) * 0.15 } else { 1.0 }
+            let r_v: f32 = (224.0 + age * 18.0) * edge_k
+            let g_v: f32 = (206.0 + age * 16.0) * edge_k
+            let b_v: f32 = (176.0 + age * 14.0) * edge_k
+            buf.push(clamp_u8(r_v))
+            buf.push(clamp_u8(g_v))
+            buf.push(clamp_u8(b_v))
+            buf.push(255)
+        }
+    }
+
+    let ink_r: f32 = 24.0
+    let ink_g: f32 = 20.0
+    let ink_b: f32 = 16.0
+    let dim_r: f32 = 96.0
+    let dim_g: f32 = 84.0
+    let dim_b: f32 = 68.0
+
+    // 上部見出し「RANKING BEST 10」＆出題モード＋JST表記
+    draw_letterpress_str(mut buf, w, h, "RANKING BEST 10", 48.0, 74.0, 24.0, 44.0, 27.6, 2.35, ink_r, ink_g, ink_b)
+    let mode_lbl: str = if range_mode == 1 {
+        "MODE 2 (2-9)  JST"
+    } else if range_mode == 2 {
+        "MODE 3 (6-9+) JST"
+    } else {
+        "MODE 1 (1-9)  JST"
+    }
+    draw_letterpress_str(mut buf, w, h, mode_lbl, 86.0, 134.0, 17.0, 28.0, 20.0, 1.75, ink_r, ink_g, ink_b)
+
+    // 活版二重装飾罫線
+    draw_seg(mut buf, w, h, 26.0, 178.0, 486.0, 178.0, 2.0, ink_r, ink_g, ink_b, 255)
+    draw_seg(mut buf, w, h, 26.0, 186.0, 486.0, 186.0, 1.0, ink_r, ink_g, ink_b, 255)
+
+    // 列見出し（順位 / タイム / 日時 JST）
+    draw_letterpress_str(mut buf, w, h, "#", 40.0, 202.0, 14.0, 22.0, 15.0, 1.45, dim_r, dim_g, dim_b)
+    draw_letterpress_str(mut buf, w, h, "TIME", 112.0, 202.0, 14.0, 22.0, 16.5, 1.45, dim_r, dim_g, dim_b)
+    draw_letterpress_str(mut buf, w, h, "DATE / TIME", 264.0, 202.0, 14.0, 22.0, 16.5, 1.45, dim_r, dim_g, dim_b)
+    draw_seg(mut buf, w, h, 26.0, 236.0, 486.0, 236.0, 1.1, dim_r, dim_g, dim_b, 255)
+
+    // Best 10 各行（y = 256 .. 936、行ピッチ 68px）
+    let cnt: u32 = if rank_cnt > 10 { 10 } else { rank_cnt }
+    if cnt == 0 {
+        draw_letterpress_str(mut buf, w, h, "NO RECORDS", 126.0, 468.0, 22.0, 38.0, 26.0, 2.0, dim_r, dim_g, dim_b)
+    } else {
+        for i in 0u32..10 {
+            let ry: f32 = 258.0 + i.to_f32() * 68.0
+            let is_filled: bool = i < cnt
+            let cr: f32 = if is_filled { ink_r } else { dim_r }
+            let cg: f32 = if is_filled { ink_g } else { dim_g }
+            let cb: f32 = if is_filled { ink_b } else { dim_b }
+            let rank_num: u32 = i + 1
+
+            // 1. 順位（" 1." .. "10."）
+            if rank_num >= 10 {
+                draw_glyph_aniso(mut buf, w, h, 1, 24.0, ry, 18.0, 38.0, 2.0, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, 0, 43.0, ry, 18.0, 38.0, 2.0, 1.0, cr, cg, cb, 255, true)
+            } else {
+                draw_glyph_aniso(mut buf, w, h, rank_num, 43.0, ry, 18.0, 38.0, 2.0, 1.0, cr, cg, cb, 255, true)
+            }
+            draw_glyph_aniso(mut buf, w, h, 13, 61.0, ry + 3.0, 12.0, 36.0, 1.8, 1.0, cr, cg, cb, 255, false)
+
+            if is_filled {
+                let idx: u64 = i.to_u64()
+                // 2. クリアタイム（例: " 24.8s" / "102.4s"）
+                let ds_tot: u32 = rank_ds[idx]
+                let sec: u32 = ds_tot / 10
+                let ds: u32 = ds_tot % 10
+                let hun: u32 = (sec / 100) % 10
+                let ten: u32 = (sec / 10) % 10
+                let one: u32 = sec % 10
+                let tx: f32 = 82.0
+                if hun > 0 {
+                    draw_glyph_aniso(mut buf, w, h, hun, tx, ry, 18.0, 38.0, 2.1, 1.0, cr, cg, cb, 255, true)
+                }
+                if hun > 0 || ten > 0 {
+                    draw_glyph_aniso(mut buf, w, h, ten, tx + 21.0, ry, 18.0, 38.0, 2.1, 1.0, cr, cg, cb, 255, true)
+                }
+                draw_glyph_aniso(mut buf, w, h, one, tx + 42.0, ry, 18.0, 38.0, 2.1, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, 13, tx + 60.0, ry + 3.0, 12.0, 36.0, 1.9, 1.0, cr, cg, cb, 255, false)
+                draw_glyph_aniso(mut buf, w, h, ds, tx + 72.0, ry, 18.0, 38.0, 2.1, 1.0, cr, cg, cb, 255, true)
+                draw_letter_s(mut buf, w, h, tx + 93.0, ry + 2.0, 17.0, 36.0, 1.9, cr, cg, cb)
+
+                // 3. クリア日付・時刻（JST: "YYYY/MM/DD HH:MM"）
+                let ymd: u32 = rank_ymd[idx]
+                let hm: u32 = rank_hm[idx]
+                let yr: u32 = ymd / 10000
+                let mo: u32 = (ymd / 100) % 100
+                let dy: u32 = ymd % 100
+                let hr: u32 = hm / 100
+                let mn: u32 = hm % 100
+                let dx0: f32 = 216.0
+                let dy0: f32 = ry + 3.0
+                let dgw: f32 = 14.5
+                let dgh: f32 = 33.0
+                let drad: f32 = 1.65
+                draw_glyph_aniso(mut buf, w, h, (yr / 1000) % 10, dx0 + 0.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, (yr / 100) % 10,  dx0 + 16.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, (yr / 10) % 10,   dx0 + 32.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, yr % 10,          dx0 + 48.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, 12,               dx0 + 63.0, dy0 + 1.0, 12.0, dgh - 2.0, 1.45, 1.0, cr, cg, cb, 255, false)
+                draw_glyph_aniso(mut buf, w, h, (mo / 10) % 10,   dx0 + 76.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, mo % 10,          dx0 + 92.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, 12,               dx0 + 107.0, dy0 + 1.0, 12.0, dgh - 2.0, 1.45, 1.0, cr, cg, cb, 255, false)
+                draw_glyph_aniso(mut buf, w, h, (dy / 10) % 10,   dx0 + 120.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, dy % 10,          dx0 + 136.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+
+                let hx0: f32 = dx0 + 166.0
+                draw_glyph_aniso(mut buf, w, h, (hr / 10) % 10,   hx0 + 0.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, hr % 10,          hx0 + 16.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+                draw_letterpress_char(mut buf, w, h, 58,          hx0 + 30.0, dy0, 12.0, dgh, 1.45, cr, cg, cb)
+                draw_glyph_aniso(mut buf, w, h, (mn / 10) % 10,   hx0 + 44.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+                draw_glyph_aniso(mut buf, w, h, mn % 10,          hx0 + 60.0, dy0, dgw, dgh, drad, 1.0, cr, cg, cb, 255, true)
+            } else {
+                draw_letterpress_str(mut buf, w, h, "--.-s   ----/--/-- --:--", 104.0, ry + 4.0, 13.0, 30.0, 15.8, 1.4, cr, cg, cb)
+            }
+
+            // 行間の極薄ガイド点線
+            if i < 9 {
+                let ly: f32 = ry + 52.0
+                for d in 0u32..24 {
+                    let px: f32 = 28.0 + d.to_f32() * 19.2
+                    draw_seg(mut buf, w, h, px, ly, px + 7.5, ly, 0.7, 156.0, 140.0, 118.0, 255)
+                }
+            }
+        }
+    }
+
+    // フッター装飾線
+    draw_seg(mut buf, w, h, 26.0, 956.0, 486.0, 956.0, 1.0, ink_r, ink_g, ink_b, 255)
+    draw_seg(mut buf, w, h, 26.0, 964.0, 486.0, 964.0, 1.8, ink_r, ink_g, ink_b, 255)
+    draw_letterpress_str(mut buf, w, h, "KUKU TELETYPE", 142.0, 976.0, 14.0, 22.0, 17.5, 1.4, dim_r, dim_g, dim_b)
+
+    buf
+}
+
 test "baked textures have expected byte lengths" {
     let key = bake_key_atlas()
     assert key.len() == 1024 * 128 * 4
@@ -1319,4 +1639,9 @@ test "baked textures have expected byte lengths" {
     let lc: [u8; 6] = [12, 45, 56, 0, 0, 0]
     let rec = bake_receipt_tex(la, lb, lc, 3)
     assert rec.len() == 512 * 512 * 4
+    let rds: [u32; 10] = [248, 312, 0, 0, 0, 0, 0, 0, 0, 0]
+    let rymd: [u32; 10] = [20261226, 20261226, 0, 0, 0, 0, 0, 0, 0, 0]
+    let rhm: [u32; 10] = [1715, 1720, 0, 0, 0, 0, 0, 0, 0, 0]
+    let rnk = bake_rank_paper_tex(0, 2, rds, rymd, rhm)
+    assert rnk.len() == 512 * 1024 * 4
 }

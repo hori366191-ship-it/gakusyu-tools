@@ -176,6 +176,28 @@ pub fn app_set_best(handle: u32, range_mode: u32, best_ds: u32) {
     }
 }
 
+@export("app_rank_clear")
+pub fn app_rank_clear(handle: u32, range_mode: u32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+        app18.app.app_rank_clear(mut st, range_mode)
+        std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_rank_push")
+pub fn app_rank_push(handle: u32, ds: u32, ymd: u32, hm: u32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+        app18.app.app_rank_push(mut st, ds, ymd, hm)
+        std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+    }
+}
+
 @export("app_game_info")
 pub fn app_game_info(handle: u32, field: u32) -> i32 {
     if handle == 0 { return 0 }

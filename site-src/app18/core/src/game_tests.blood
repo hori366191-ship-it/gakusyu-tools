@@ -224,6 +224,57 @@ test "exit switch stops run, zooms out without saving best, and reset returns to
     }
 }
 
+test "ranking printer pans right, runs printing animation, and returns cleanly" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // Best 10 ダミーデータ（JST日時）を投入
+        app18.app.app_rank_clear(mut s, 0)
+        for i in 0u32..10 {
+            app18.app.app_rank_push(mut s, 215 + i * 17, 20261226, 1705 + i)
+        }
+        assert s.rank_cnt == 10
+        assert s.rank_dirty
+
+        // ランキング印刷機を開く(code=15)
+        app18.app.app_key(mut s, 15)
+        assert s.mech.rank_open
+        assert s.mech.pr_pending
+        assert s.mech.pr_feed < 0.2
+
+        // カメラ移動〜印刷稼働完了までフレームを進める
+        let saw_active: bool = false
+        for _ in 0u32..140 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+            if s.mech.pr_active { saw_active = true }
+        }
+        assert saw_active
+        assert !s.rank_dirty
+        assert s.mech.rank_blend > 0.95
+        assert s.mech.pr_feed > 0.99
+        assert !s.mech.pr_active
+        assert std.f32.is_finite(s.mech.pr_crank)
+        assert s.mech.pr_crank > 1.0
+
+        // 再印刷(code=17)で紙がリセットされ再び稼働すること
+        app18.app.app_key(mut s, 17)
+        assert s.mech.pr_active
+        assert s.mech.pr_feed < 0.2
+
+        // 閉じる(code=16)で九九計算機側へ戻ること
+        app18.app.app_key(mut s, 16)
+        assert !s.mech.rank_open
+        assert !s.mech.pr_active
+        for _ in 0u32..60 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.mech.rank_blend < 0.05
+    }
+}
+
 test "reduced motion resting skip returns 0 and wakes on input" {
     provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
         let s = app18.app.app_new(42, true)

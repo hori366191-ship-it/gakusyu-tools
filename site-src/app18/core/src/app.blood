@@ -12,6 +12,13 @@ pub struct AppState {
     pub rec_dirty: bool
     pub gear_layer_gain: f32
     pub rest_frames: u32
+    // 端末内ランキング（現在モードの Best 10・JST日時）
+    pub rank_mode_shown: u32
+    pub rank_cnt: u32
+    pub rank_ds: [u32; 10]
+    pub rank_ymd: [u32; 10]
+    pub rank_hm: [u32; 10]
+    pub rank_dirty: bool
 }
 
 pub fn app_new(seed: u32, reduced_motion: bool) -> AppState {
@@ -35,18 +42,29 @@ pub fn app_new(seed: u32, reduced_motion: bool) -> AppState {
         rec_dirty: false,
         gear_layer_gain: -1.0,
         rest_frames: 0,
+        rank_mode_shown: 0,
+        rank_cnt: 0,
+        rank_ds: [0; 10],
+        rank_ymd: [0; 10],
+        rank_hm: [0; 10],
+        rank_dirty: false,
     }
 }
 
 pub fn app_bake(mut s: AppState, step: u32) needs { app18.host.Gl } {
     let (la, lb, lc, cnt, fin_ds, is_fin) = app18.game.game_receipt_window(s.game)
     app18.renderer.render_bake(mut s.render, step, la, lb, lc, cnt, fin_ds, is_fin)
+    if step == 0 {
+        app18.renderer.render_update_rank_paper(s.render, s.rank_mode_shown, s.rank_cnt, s.rank_ds, s.rank_ymd, s.rank_hm)
+        s.rank_dirty = false
+    }
 }
 
 // WebGL2 コンテキスト復帰用：ゲーム・物理状態を保持したまま描画ハンドルだけ初期化する
 pub fn app_reset_render(mut s: AppState) {
     s.render = app18.renderer.render_new()
     s.rec_dirty = false
+    s.rank_dirty = true
     s.rest_frames = 0
 }
 
@@ -57,6 +75,29 @@ pub fn app_resize(mut s: AppState, rw: u32, rh: u32, ow: u32, oh: u32) needs { a
 
 pub fn app_set_best(mut s: AppState, range_mode: u32, best_ds: u32) {
     app18.game.game_set_best(mut s.game, range_mode, best_ds)
+}
+
+// ランキング配列をクリアして対象モードを設定（JS localStorage から同期）
+pub fn app_rank_clear(mut s: AppState, range_mode: u32) {
+    s.rank_mode_shown = range_mode % 3
+    s.rank_cnt = 0
+    for i in 0u64..10 {
+        s.rank_ds[i] = 0
+        s.rank_ymd[i] = 0
+        s.rank_hm[i] = 0
+    }
+    s.rank_dirty = true
+}
+
+// ランキング 1 件追加（ds=0.1秒単位, ymd=YYYYMMDD, hm=HHMM、すべて JST）
+pub fn app_rank_push(mut s: AppState, ds: u32, ymd: u32, hm: u32) {
+    if s.rank_cnt >= 10 { return }
+    let idx: u64 = s.rank_cnt.to_u64()
+    s.rank_ds[idx] = ds
+    s.rank_ymd[idx] = ymd
+    s.rank_hm[idx] = hm
+    s.rank_cnt += 1
+    s.rank_dirty = true
 }
 
 // ゲームイベントを物理機構・音響・UIホストへ反映する共通ディスパッチャ
@@ -129,41 +170,64 @@ priv fn dispatch_game_event(mut s: AppState, ev: app18.game.GameEvent) needs { a
     }
 }
 
-// キー入力（0..9=数字, 10=Backspace, 11=タクトリセット, 12=強制リセット, 13=トグル切替, 14=終了スイッチ, 20..24/30..34=視点切替）
+// キー入力（0..9=数字, 10=Backspace, 11=タクトリセット, 12=強制リセット, 13=トグル切替, 14=終了スイッチ, 15=ランキング開く, 16=ランキング閉じる, 17=再印刷, 20..24/30..34=視点切替）
 pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.host.UiHost } {
     s.rest_frames = 0
     if code < 10 {
+        if s.mech.rank_open { return }
         app18.physics.mech_press_key(mut s.mech, code)
         let ev = app18.game.game_press_digit(mut s.game, code)
         dispatch_game_event(mut s, ev)
     } else if code == 10 {
+        if s.mech.rank_open { return }
         let ev = app18.game.game_backspace(mut s.game)
         dispatch_game_event(mut s, ev)
     } else if code == 11 {
+        app18.physics.mech_close_ranking(mut s.mech)
         app18.physics.mech_press_tact(mut s.mech)
         let ev = app18.game.game_tact(mut s.game, mut s.rng)
         s.mech.view_mode = 0
         s.mech.zoom_target = 0.0
         dispatch_game_event(mut s, ev)
     } else if code == 12 {
+        app18.physics.mech_close_ranking(mut s.mech)
         app18.physics.mech_press_tact(mut s.mech)
         let ev = app18.game.game_reset(mut s.game, mut s.rng)
         s.mech.view_mode = 0
         s.mech.zoom_target = 0.0
         dispatch_game_event(mut s, ev)
     } else if code == 13 {
+        app18.physics.mech_close_ranking(mut s.mech)
         app18.physics.mech_cycle_toggle(mut s.mech)
         let ev = app18.game.game_set_range(mut s.game, s.mech.toggle_mode, mut s.rng)
         s.mech.view_mode = 0
         s.mech.zoom_target = 0.0
         dispatch_game_event(mut s, ev)
     } else if code == 14 {
-        if s.game.phase != app18.game.PHASE_FINISHED && s.game.phase != app18.game.PHASE_STOPPED {
+        if !s.mech.rank_open && s.game.phase != app18.game.PHASE_FINISHED && s.game.phase != app18.game.PHASE_STOPPED {
             app18.physics.mech_press_exit(mut s.mech)
             let ev = app18.game.game_stop(mut s.game)
             s.mech.zoom_target = 1.0
             dispatch_game_event(mut s, ev)
         }
+    } else if code == 15 {
+        // ランキング印刷機を表示して稼働
+        if s.game.phase != app18.game.PHASE_FINISHED && s.game.phase != app18.game.PHASE_STOPPED {
+            let ev = app18.game.game_stop(mut s.game)
+            dispatch_game_event(mut s, ev)
+        }
+        s.rank_dirty = true
+        app18.physics.mech_open_ranking(mut s.mech)
+        app18.host.AudioHost.sfx(app18.synth.SND_TOGGLE, 0.72, 0.25, 0.95)
+    } else if code == 16 {
+        // ランキング画面から九九計算機へ戻る
+        app18.physics.mech_close_ranking(mut s.mech)
+        app18.host.AudioHost.sfx(app18.synth.SND_TOGGLE, 0.68, -0.15, 1.05)
+    } else if code == 17 {
+        // ランキング用紙を再印刷
+        s.rank_dirty = true
+        app18.physics.mech_reprint_ranking(mut s.mech)
+        app18.host.AudioHost.sfx(app18.synth.SND_TACT, 0.78, 0.15, 1.0)
     } else if code >= 20 && code <= 24 {
         s.mech.view_mode = code - 20
         s.mech.active_timer = 2.0
@@ -179,6 +243,12 @@ pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f
     let ny: f32 = std.f32.clamp(app18.math.finite_or(ndc_y, 0.0), -1.0, 1.0)
     s.mech.ptr_x = nx
     s.mech.ptr_y = ny
+    // ランキング印刷機を表示中は九九計算機側のボタンヒットを無効化
+    if s.mech.rank_open {
+        if s.mech.hover_key != -1 { s.rest_frames = 0 }
+        s.mech.hover_key = -1
+        return
+    }
     let is_zoom_out: bool = s.game.phase == app18.game.PHASE_FINISHED || s.game.phase == app18.game.PHASE_STOPPED
     let raw_hit: i32 = app18.physics.pick_control(s.render.inv_vp, nx, ny, radius)
     // ズームアウト中は終了スイッチを消灯・押下不要とする
@@ -204,7 +274,7 @@ pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f
     }
 }
 
-// テスト・診断フック用の状態読み出し（field 0..11）
+// テスト・診断フック用の状態読み出し（field 0..16）
 pub fn app_game_info(s: AppState, field: u32) -> i32 {
     let (a, b) = app18.game.current_ab(s.game)
     if field == 0 { return s.game.phase.to_i32() }
@@ -220,6 +290,10 @@ pub fn app_game_info(s: AppState, field: u32) -> i32 {
     if field == 10 { return s.game.hist_cnt.to_i32() }
     if field == 11 { return s.game.input_len.to_i32() }
     if field == 12 { return (s.mech.zoom_out * 1000.0).to_i32() }
+    if field == 13 { return if s.mech.rank_open { 1 } else { 0 } }
+    if field == 14 { return (s.mech.rank_blend * 1000.0).to_i32() }
+    if field == 15 { return (s.mech.pr_feed * 1000.0).to_i32() }
+    if field == 16 { return s.rank_cnt.to_i32() }
     0
 }
 
@@ -244,8 +318,17 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
     app18.physics.mech_step_game(mut s.mech, dt, s.reduced_motion, is_active_game, s.game.streak)
     s.disp = app18.game.game_to_nixie(s.game)
 
-    // ギア環境駆動音レイヤーの音量更新（ギア速度に応じて穏やかに変調）
-    let target_gain: f32 = if is_active_game {
+    // 印刷機の1行打刻・紙送りサウンド発火
+    if s.mech.pr_sfx_pulse {
+        let pitch: f32 = 0.94 + (s.mech.pr_step % 3).to_f32() * 0.05
+        app18.host.AudioHost.sfx(app18.synth.SND_PRINT, 0.72, 0.12, pitch)
+        app18.host.AudioHost.sfx(app18.synth.SND_TICK, 0.44, -0.08, 1.08)
+    }
+
+    // ギア環境駆動音レイヤーの音量更新（ギア速度・印刷機稼働に応じて穏やかに変調）
+    let target_gain: f32 = if s.mech.pr_active {
+        0.16
+    } else if is_active_game {
         std.f32.clamp(0.05 + (s.mech.gear_speed - 0.7) * 0.016, 0.04, 0.22)
     } else if s.mech.active_timer > 0.0 {
         std.f32.clamp(0.03 + (s.mech.gear_speed - 0.7) * 0.012, 0.02, 0.14)
@@ -264,13 +347,21 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
         s.rest_frames = 0
     }
 
+    if s.rank_dirty {
+        app18.renderer.render_update_rank_paper(s.render, s.rank_mode_shown, s.rank_cnt, s.rank_ds, s.rank_ymd, s.rank_hm)
+        s.rank_dirty = false
+        s.rest_frames = 0
+    }
+
     if draw_flag == 0 {
         return 0
     }
 
-    // 静止時描画スキップ（reduced_motion かつ非プレイ中かつ物理・視点・ズーム補間が収束したフレーム）
+    // 静止時描画スキップ（reduced_motion かつ非プレイ中かつ物理・視点・ズーム・印刷機遷移が収束したフレーム）
     let zoom_settled: bool = std.f32.abs(s.mech.zoom_out - s.mech.zoom_target) <= 0.002
-    if s.reduced_motion && !is_active_game && zoom_settled && s.mech.active_timer <= 0.0 && s.mech.receipt_scroll <= 0.002 {
+    let rank_goal: f32 = if s.mech.rank_open { 1.0 } else { 0.0 }
+    let rank_settled: bool = std.f32.abs(s.mech.rank_blend - rank_goal) <= 0.002 && !s.mech.pr_pending && !s.mech.pr_active
+    if s.reduced_motion && !is_active_game && zoom_settled && rank_settled && s.mech.active_timer <= 0.0 && s.mech.receipt_scroll <= 0.002 {
         if s.rest_frames >= 2 {
             return 0
         }

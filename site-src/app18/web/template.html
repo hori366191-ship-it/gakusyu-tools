@@ -102,6 +102,8 @@
 <div id="corner-bar" class="corner-bar" aria-hidden="true">
   <span id="best-chip" class="best-chip" aria-live="polite"></span>
   <button id="btn-reset" class="pill pill--primary" type="button">スタート/リセット</button>
+  <button id="btn-rank" class="pill" type="button" aria-pressed="false">ランキング</button>
+  <button id="btn-reprint" class="pill" type="button" style="display:none">再印刷</button>
   <button id="btn-view" class="pill" type="button" aria-pressed="false">視点切替</button>
   <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
   <button id="btn-diag" class="pill" type="button" aria-pressed="false">HUD</button>
@@ -129,6 +131,7 @@
   const WASM_B64 = "__WASM_BASE64__";
   const SAMPLE_RATE = 48000;
   const BEST_KEY_PREFIX = 'gakusyu-app18-best-';
+  const RANK_KEY_PREFIX = 'gakusyu-app18-ranking-v1-';
 
   const canvas = document.getElementById('gl');
   const diagEl = document.getElementById('diag');
@@ -142,12 +145,26 @@
   const cornerBar = document.getElementById('corner-bar');
   const bestChip = document.getElementById('best-chip');
   const btnReset = document.getElementById('btn-reset');
+  const btnRank = document.getElementById('btn-rank');
+  const btnReprint = document.getElementById('btn-reprint');
   const btnView = document.getElementById('btn-view');
   const btnMute = document.getElementById('btn-mute');
   const btnDiag = document.getElementById('btn-diag');
   const btnTestTone = document.getElementById('btn-test-tone');
 
   let cornerVisible = false;
+  let rankOpen = false;
+  function setRankUiOpen(open) {
+    rankOpen = !!open;
+    btnRank.setAttribute('aria-pressed', rankOpen ? 'true' : 'false');
+    btnRank.textContent = rankOpen ? 'もどる' : 'ランキング';
+    btnReprint.style.display = rankOpen ? 'inline-flex' : 'none';
+    if (viewMode !== 0) {
+      viewMode = 0;
+      btnView.setAttribute('aria-pressed', 'false');
+      btnView.textContent = '視点切替';
+    }
+  }
   function setCornerBarVisible(show) {
     const next = !!show;
     if (next === cornerVisible) return;
@@ -155,6 +172,7 @@
     cornerBar.classList.toggle('visible', next);
     cornerBar.setAttribute('aria-hidden', next ? 'false' : 'true');
     if (!next) {
+      if (rankOpen) setRankUiOpen(false);
       if (diagOpen) {
         diagOpen = false;
         btnDiag.setAttribute('aria-pressed', 'false');
@@ -206,6 +224,77 @@
     try {
       localStorage.setItem(BEST_KEY_PREFIX + (mode % 3), String(ds | 0));
     } catch (_) {}
+  }
+
+  // 日本標準時（JST / Asia/Tokyo）の YYYYMMDD・HHMM を取得
+  function nowJstParts(date = new Date()) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Tokyo',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(date);
+      const get = (t) => parseInt(parts.find((p) => p.type === t)?.value || '0', 10);
+      const y = get('year'), mo = get('month'), d = get('day'), h = get('hour'), mi = get('minute');
+      return { ymd: y * 10000 + mo * 100 + d, hm: h * 100 + mi };
+    } catch (_) {
+      const jst = new Date(date.getTime() + 9 * 3600 * 1000);
+      const y = jst.getUTCFullYear(), mo = jst.getUTCMonth() + 1, d = jst.getUTCDate();
+      const h = jst.getUTCHours(), mi = jst.getUTCMinutes();
+      return { ymd: y * 10000 + mo * 100 + d, hm: h * 100 + mi };
+    }
+  }
+
+  function loadRanking(mode) {
+    try {
+      const raw = localStorage.getItem(RANK_KEY_PREFIX + (mode % 3));
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .filter((r) => r && Number.isFinite(r.ds) && r.ds > 0 && r.ds < 10000 && Number.isFinite(r.ymd) && Number.isFinite(r.hm))
+        .map((r) => ({ ds: r.ds | 0, ymd: r.ymd | 0, hm: r.hm | 0 }))
+        .sort((a, b) => a.ds - b.ds)
+        .slice(0, 10);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveRanking(mode, list) {
+    try {
+      localStorage.setItem(RANK_KEY_PREFIX + (mode % 3), JSON.stringify(list.slice(0, 10)));
+    } catch (_) {}
+  }
+
+  function syncRankingToWasm(mode) {
+    if (!wasmExports || !appHandle) return;
+    const rm = mode % 3;
+    const list = loadRanking(rm);
+    if (typeof wasmExports.app_rank_clear === 'function') {
+      wasmExports.app_rank_clear(appHandle, rm);
+    }
+    if (typeof wasmExports.app_rank_push === 'function') {
+      for (let i = 0; i < list.length && i < 10; i++) {
+        wasmExports.app_rank_push(appHandle, list[i].ds >>> 0, list[i].ymd >>> 0, list[i].hm >>> 0);
+      }
+    }
+  }
+
+  function addRankingRecord(mode, ds, customYmd, customHm) {
+    const rm = mode % 3;
+    const v = ds | 0;
+    if (!(v > 0 && v < 10000)) return loadRanking(rm);
+    const jst = (Number.isFinite(customYmd) && Number.isFinite(customHm))
+      ? { ymd: customYmd | 0, hm: customHm | 0 }
+      : nowJstParts();
+    const list = loadRanking(rm);
+    list.push({ ds: v, ymd: jst.ymd, hm: jst.hm });
+    list.sort((a, b) => a.ds - b.ds);
+    const trimmed = list.slice(0, 10);
+    saveRanking(rm, trimmed);
+    syncRankingToWasm(rm);
+    return trimmed;
   }
 
   let currentRangeMode = 0;
@@ -1096,14 +1185,17 @@
         setCornerBarVisible(ph === 4 || ph === 5);
       } else if (c === 2) {
         // レンジ切替: v0=range_mode, v1=best_ds
+        const rm = v0 | 0;
         setCornerBarVisible(false);
-        updateBestChip(v0 | 0, v1 | 0, false);
+        updateBestChip(rm, v1 | 0, false);
+        syncRankingToWasm(rm);
       } else if (c === 3) {
         // 20問完走: v0=finish_ds, v1=range_mode, v2=is_new_best
         const finDs = v0 | 0;
         const rm = v1 | 0;
         const isNew = (v2 | 0) !== 0;
         if (isNew && finDs > 0) saveBestDs(rm, finDs);
+        if (finDs > 0) addRankingRecord(rm, finDs);
         const best = Math.min(finDs, loadBestDs(rm) || finDs);
         updateBestChip(rm, best, isNew);
         setCornerBarVisible(true);
@@ -1203,10 +1295,17 @@
     else if (e.key === 't' || e.key === 'T') code = 13;
     else if (e.key === 'v' || e.key === 'V') {
       if (!cornerVisible) return;
-      viewMode = (viewMode + 1) % 5;
-      const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
-      btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
-      btnView.textContent = vLabels[viewMode];
+      if (rankOpen) {
+        viewMode = (viewMode + 1) % 3;
+        const rLabels = ['視点切替', '視点:紙面', '視点:斜め'];
+        btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
+        btnView.textContent = rLabels[viewMode];
+      } else {
+        viewMode = (viewMode + 1) % 5;
+        const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
+        btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
+        btnView.textContent = vLabels[viewMode];
+      }
       code = 20 + viewMode;
     } else if (e.key === 'Escape') {
       if (viewMode !== 0) {
@@ -1214,12 +1313,16 @@
         btnView.setAttribute('aria-pressed', 'false');
         btnView.textContent = '視点切替';
         code = 20;
+      } else if (rankOpen) {
+        setRankUiOpen(false);
+        code = 16;
       } else if (!cornerVisible) {
         code = 14;
       }
     }
     if (code >= 0) {
       e.preventDefault();
+      if (code === 11 || code === 12 || code === 13) setRankUiOpen(false);
       wasmExports.app_key(appHandle, code);
     }
   });
@@ -1227,17 +1330,45 @@
   btnReset.addEventListener('click', () => {
     interacted = true;
     ensureAudio();
+    setRankUiOpen(false);
     if (wasmExports && wasmExports.app_key && appHandle) {
       wasmExports.app_key(appHandle, 12);
     }
   });
+  btnRank.addEventListener('click', () => {
+    interacted = true;
+    ensureAudio();
+    if (!wasmExports || !wasmExports.app_key || !appHandle) return;
+    if (!rankOpen) {
+      syncRankingToWasm(currentRangeMode);
+      setRankUiOpen(true);
+      wasmExports.app_key(appHandle, 15);
+    } else {
+      setRankUiOpen(false);
+      wasmExports.app_key(appHandle, 16);
+    }
+  });
+  btnReprint.addEventListener('click', () => {
+    interacted = true;
+    ensureAudio();
+    if (!wasmExports || !wasmExports.app_key || !appHandle) return;
+    syncRankingToWasm(currentRangeMode);
+    wasmExports.app_key(appHandle, 17);
+  });
   btnView.addEventListener('click', () => {
     interacted = true;
     ensureAudio();
-    viewMode = (viewMode + 1) % 5;
-    const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
-    btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
-    btnView.textContent = vLabels[viewMode];
+    if (rankOpen) {
+      viewMode = (viewMode + 1) % 3;
+      const rLabels = ['視点切替', '視点:紙面', '視点:斜め'];
+      btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
+      btnView.textContent = rLabels[viewMode];
+    } else {
+      viewMode = (viewMode + 1) % 5;
+      const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
+      btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
+      btnView.textContent = vLabels[viewMode];
+    }
     if (wasmExports && wasmExports.app_key && appHandle) {
       wasmExports.app_key(appHandle, 20 + viewMode);
     }
@@ -1259,13 +1390,14 @@
 
   function readGameInfo() {
     if (!wasmExports || typeof wasmExports.app_game_info !== 'function' || !appHandle) {
-      return { phase: 0, a: 0, b: 0, qIdx: 0, rangeMode: 0, elapsedDs: 0, finishDs: 0, bestDs: 0, streak: 0, mistakes: 0, histCnt: 0, inputLen: 0, zoomOut: 0 };
+      return { phase: 0, a: 0, b: 0, qIdx: 0, rangeMode: 0, elapsedDs: 0, finishDs: 0, bestDs: 0, streak: 0, mistakes: 0, histCnt: 0, inputLen: 0, zoomOut: 0, rankOpen: 0, rankBlend: 0, prFeed: 0, rankCnt: 0 };
     }
     const g = (f) => wasmExports.app_game_info(appHandle, f) | 0;
     return {
       phase: g(0), a: g(1), b: g(2), qIdx: g(3), rangeMode: g(4),
       elapsedDs: g(5), finishDs: g(6), bestDs: g(7), streak: g(8),
       mistakes: g(9), histCnt: g(10), inputLen: g(11), zoomOut: g(12) / 1000,
+      rankOpen: g(13), rankBlend: g(14) / 1000, prFeed: g(15) / 1000, rankCnt: g(16),
     };
   }
 
@@ -1449,6 +1581,7 @@
           }
         }
         updateBestChip(0, loadBestDs(0), false);
+        syncRankingToWasm(0);
         syncSize();
         if (typeof wasmExports.app_bake === 'function') {
           for (let s = 0; s < 4; s++) {
@@ -1474,7 +1607,7 @@
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, rankOpen }; },
         get game() { return readGameInfo(); },
         get audio() {
           return {
@@ -1493,6 +1626,24 @@
         tick(dt = 1 / 60, draw = true) { return stepFrame(dt, draw); },
         key(code) { interacted = true; ensureAudio(); if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, code); },
         pointer(kind, nx, ny, rad = 0.01) { if (kind === 1) { interacted = true; ensureAudio(); } if (wasmExports?.app_pointer && appHandle) wasmExports.app_pointer(appHandle, kind, nx, ny, rad); },
+        openRanking() {
+          interacted = true; ensureAudio();
+          syncRankingToWasm(currentRangeMode);
+          setRankUiOpen(true);
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 15);
+        },
+        closeRanking() {
+          setRankUiOpen(false);
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 16);
+        },
+        reprintRanking() {
+          interacted = true; ensureAudio();
+          syncRankingToWasm(currentRangeMode);
+          if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 17);
+        },
+        addRanking(mode, ds, ymd, hm) { return addRankingRecord(mode, ds, ymd, hm); },
+        getRanking(mode) { return loadRanking(mode); },
+        nowJstParts,
         setView(m) {
           viewMode = m | 0;
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 20 + viewMode);

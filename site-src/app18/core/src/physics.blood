@@ -51,6 +51,20 @@ pub struct MechState {
     // ズーム状態（0.0=計算時ズームイン, 1.0=クリア時ズームアウト）
     pub zoom_out: f32
     pub zoom_target: f32
+    // ランキング印刷機モード＆カメラ横移動補間（0.0=九九計算機, 1.0=右側の印刷機）
+    pub rank_open: bool
+    pub rank_blend: f32
+    // 印刷機稼働状態（カメラ到着後に1行ずつガシャガシャ印字）
+    pub pr_pending: bool
+    pub pr_active: bool
+    pub pr_timer: f32
+    pub pr_step: u32
+    pub pr_feed: f32
+    pub pr_feed_target: f32
+    pub pr_crank: f32
+    pub pr_speed: f32
+    pub pr_drums: [f32; 8]
+    pub pr_sfx_pulse: bool
     // ポインター視差（-1..1）
     pub ptr_x: f32
     pub ptr_y: f32
@@ -98,6 +112,18 @@ pub fn mech_new() -> MechState {
         view_blend: 0.0,
         zoom_out: 0.0,
         zoom_target: 0.0,
+        rank_open: false,
+        rank_blend: 0.0,
+        pr_pending: false,
+        pr_active: false,
+        pr_timer: 0.0,
+        pr_step: 0,
+        pr_feed: 0.14,
+        pr_feed_target: 0.14,
+        pr_crank: 0.0,
+        pr_speed: 0.0,
+        pr_drums: [0.0, 0.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9],
+        pr_sfx_pulse: false,
         ptr_x: 0.0,
         ptr_y: 0.0,
         cam_px: 0.0,
@@ -160,6 +186,49 @@ pub fn mech_press_exit(mut m: MechState) {
     m.exit_pos = 1.0
     m.exit_vel = 5.0
     m.active_timer = 3.0
+}
+
+// ランキング印刷機画面を開く（カメラ到着後に印刷稼働開始）
+pub fn mech_open_ranking(mut m: MechState) {
+    m.rank_open = true
+    m.view_mode = 0
+    m.zoom_target = 1.0
+    m.pr_pending = true
+    m.pr_active = false
+    m.pr_timer = 0.0
+    m.pr_step = 0
+    m.pr_feed = 0.14
+    m.pr_feed_target = 0.14
+    m.pr_speed = 0.0
+    m.pr_sfx_pulse = false
+    m.active_timer = 6.0
+}
+
+// ランキング印刷機画面を閉じて九九計算機側へ戻る
+pub fn mech_close_ranking(mut m: MechState) {
+    m.rank_open = false
+    m.pr_pending = false
+    m.pr_active = false
+    m.view_mode = 0
+    m.pr_sfx_pulse = false
+    m.active_timer = 3.0
+}
+
+// ランキング印刷機を最初から再印刷する
+pub fn mech_reprint_ranking(mut m: MechState) {
+    if !m.rank_open {
+        mech_open_ranking(mut m)
+        return
+    }
+    m.pr_pending = false
+    m.pr_active = true
+    m.pr_timer = 0.0
+    m.pr_step = 0
+    m.pr_feed = 0.14
+    m.pr_feed_target = 0.14
+    m.pr_speed = 7.5
+    m.pr_sfx_pulse = true
+    m.active_timer = 5.0
 }
 
 pub fn mech_cycle_toggle(mut m: MechState) {
@@ -298,6 +367,65 @@ pub fn mech_step_game(mut m: MechState, raw_dt: f32, reduced_motion: bool, is_pl
         m.zoom_out = m.zoom_target
     }
 
+    // 11. ランキング印刷機へのカメラ横パン補間＆1行ずつの段階印字アニメーション
+    let rk_goal: f32 = if m.rank_open { 1.0 } else { 0.0 }
+    let rk_rate: f32 = if reduced_motion { 16.0 } else { 3.6 }
+    m.rank_blend = m.rank_blend + (rk_goal - m.rank_blend) * std.f32.min(1.0, dt * rk_rate)
+    if std.f32.abs(rk_goal - m.rank_blend) < 0.001 {
+        m.rank_blend = rk_goal
+    }
+
+    m.pr_sfx_pulse = false
+    // カメラが印刷機へ十分近づいたら印刷稼働スタート
+    if m.rank_open && m.pr_pending && m.rank_blend >= 0.72 {
+        m.pr_pending = false
+        m.pr_active = true
+        m.pr_timer = 0.0
+        m.pr_step = 0
+        m.pr_feed = 0.14
+        m.pr_feed_target = 0.21
+        m.pr_speed = 8.2
+        m.pr_sfx_pulse = true
+        m.active_timer = std.f32.max(m.active_timer, 4.5)
+    }
+
+    if m.pr_active {
+        m.active_timer = std.f32.max(m.active_timer, 2.5)
+        let step_dur: f32 = if reduced_motion { 0.06 } else { 0.20 }
+        m.pr_timer = m.pr_timer + dt
+        if m.pr_timer >= step_dur {
+            m.pr_timer = m.pr_timer - step_dur
+            m.pr_step += 1
+            if m.pr_step <= 12 {
+                // 見出し〜10位〜フッターまで 12 段階でガッ・ガッと紙送り
+                m.pr_feed_target = std.f32.min(1.0, 0.14 + (m.pr_step.to_f32() / 12.0) * 0.86)
+                m.pr_speed = 9.5
+                m.pr_sfx_pulse = true
+            } else {
+                m.pr_active = false
+                m.pr_feed_target = 1.0
+            }
+        }
+        // 8連活字ドラムが稼働中に各輪異なるリズムでカシャカシャ回転
+        for i in 0u64..8 {
+            let fi: f32 = i.to_f32()
+            let spin: f32 = (3.4 + (fi % 3.0) * 1.85 + ((m.pr_step.to_u64() + i) % 2).to_f32() * 2.1) * motion_scale
+            m.pr_drums[i] = m.pr_drums[i] + spin * dt
+            if m.pr_drums[i] > 628.318 { m.pr_drums[i] = m.pr_drums[i] - 628.318 }
+        }
+    }
+
+    // クランク・歯車・送り紙の慣性減衰と追従
+    let pr_goal_spd: f32 = if m.pr_active { 5.8 * motion_scale } else { 0.0 }
+    m.pr_speed = m.pr_speed + (pr_goal_spd - m.pr_speed) * std.f32.min(1.0, dt * 4.5)
+    m.pr_crank = m.pr_crank + m.pr_speed * dt
+    if m.pr_crank > 628.318 { m.pr_crank = m.pr_crank - 628.318 }
+    let feed_rate: f32 = if reduced_motion { 22.0 } else { 11.5 }
+    m.pr_feed = m.pr_feed + (m.pr_feed_target - m.pr_feed) * std.f32.min(1.0, dt * feed_rate)
+    if std.f32.abs(m.pr_feed_target - m.pr_feed) < 0.001 {
+        m.pr_feed = m.pr_feed_target
+    }
+
     m.led_pulse = std.f32.max(0.0, m.led_pulse - dt * 2.5)
     m.active_timer = std.f32.max(0.0, m.active_timer - dt)
 }
@@ -328,6 +456,10 @@ pub const EXIT_CX: f32 = -9.90
 pub const EXIT_CY: f32 = 1.05
 pub const EXIT_CZ: f32 = -8.85
 pub const EXIT_TILT_X: f32 = 0.48
+
+// テーブル右側に配置するアンティーク機械式ランキング印刷機の中心座標
+pub const PRINTER_CX: f32 = 42.0
+pub const PRINTER_CZ: f32 = 1.80
 
 // 終了スイッチの傾斜上面とのレイ交差判定（ローカル XZ 座標を返す）
 pub fn ray_hit_exit_plane(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32) -> (bool, f32, f32) {

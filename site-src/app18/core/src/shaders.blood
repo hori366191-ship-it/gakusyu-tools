@@ -74,6 +74,7 @@ uniform sampler2D uTexReceipt;
 uniform sampler2D uTexKey;
 uniform sampler2D uShadowMap;
 uniform sampler2D uTexExit;
+uniform sampler2D uTexRank;
 uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uNixieGlow;
@@ -268,10 +269,14 @@ void evalWorkbenchWood(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) 
     float aoSub    = mix(0.62, 1.0, smoothstep(0.0, 2.6, length(max(dSub, 0.0))));
     vec2 dExit = abs(p - vec2(-9.90, -8.85)) - vec2(1.6, 0.9);
     float aoExit   = mix(0.64, 1.0, smoothstep(0.0, 2.2, length(max(dExit, 0.0))));
+    // 右側ランキング印刷機本体＆インクタンクの重厚な接地アンビエント影
+    vec2 dPr = abs(p - vec2(42.0, 2.55)) - vec2(4.25, 5.10);
+    float aoPr = mix(0.24, 1.0, smoothstep(0.0, 2.4, length(max(dPr, 0.0))));
+    float aoPrTank = mix(0.28, 1.0, smoothstep(1.35, 2.8, length(p - vec2(36.15, 6.25))));
     float aoGreen  = mix(0.42, 1.0, smoothstep(1.1, 2.4, length(p - vec2(-17.8, 0.5))));
     float aoCap    = mix(0.45, 1.0, smoothstep(0.35, 1.2, length(p - vec2(-15.3, 0.1))));
     float aoTo220  = mix(0.48, 1.0, smoothstep(0.45, 1.4, length(p - vec2(-13.8, -3.2))));
-    albedo = col * min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoExit * aoGreen * aoCap * aoTo220;
+    albedo = col * min(boardAo, underB) * aoSolder * aoStand * aoMeter * aoSub * aoExit * aoPr * aoPrTank * aoGreen * aoCap * aoTo220;
 
     // 使い込まれた無垢材の微細導管ピット＋ニス艶ムラ（磨かれた艶面 rough=0.26 × 傷・剥げマット rough=0.92 の写真的対比！）
     float pits = smoothstep(0.66, 0.89, vnoise(vec2(p.x * 16.0, p.y * 54.0)));
@@ -571,6 +576,38 @@ void main() {
         vec3 redGlow = vec3(0.72, 0.085, 0.024) * lamp * lit * 0.72;
         vec3 txtGlow = vec3(0.95, 0.86, 0.76) * lit * 0.62;
         emissive = mix(redGlow, txtGlow, isText);
+    } else if (matId > 20.5 && matId < 21.5) {
+        // 21: ランキング印刷機 出力古紙ロール帯（uHoverBoost = せり出し割合 p でアスペクト 1:1 維持サンプリング！）
+        float feedP = clamp(uHoverBoost, 0.12, 1.0);
+        vec2 ruv = vec2(vUv.x, clamp(vUv.y * feedP, 0.0, 1.0));
+        vec4 rp = texture(uTexRank, ruv);
+        albedo = pow(max(rp.rgb, vec3(0.001)), vec3(2.2));
+        float fiber = fbm4(ruv * vec2(26.0, 52.0));
+        float crease = fbm4(vec2(ruv.x * 4.5, ruv.y * 10.0 + 2.1));
+        N = safeNorm(N + vec3((crease - 0.5) * 0.045, 0.0, (fiber - 0.5) * 0.03));
+        // プラテン出口の差し込み影＋先端カールの丸み影
+        float exitShade = mix(1.0, 0.74, smoothstep(0.90, 1.0, vUv.y));
+        float topCurl = mix(0.84, 1.0, smoothstep(0.0, 0.10, vUv.y));
+        albedo *= (0.96 + 0.07 * fiber) * exitShade * topCurl;
+        rough = 0.88;
+        metal = 0.0;
+    } else if (matId > 21.5 && matId < 22.5) {
+        // 22: 8連金属活字ドラム（ガンメタル鋼＋12面区切り溝＋微細活字レリーフ光沢！）
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        float cellU = fract(vUv.y * 12.0);
+        float groove = smoothstep(0.05, 0.14, cellU) * smoothstep(0.95, 0.86, cellU);
+        float glyph = step(0.36, hash21(floor(vec2(vUv.x * 10.0, vUv.y * 48.0))));
+        float stamp = groove * (0.68 + 0.36 * glyph);
+        albedo *= (0.58 + 0.52 * stamp);
+        rough = clamp(0.24 + (1.0 - groove) * 0.34, 0.18, 0.62);
+        metal = 0.88;
+    } else if (matId > 22.5 && matId < 23.5) {
+        // 23: 印刷機下部の供給用ヴィンテージ古紙素地
+        albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+        float fiber = fbm4(vWorldPos.xz * 4.2);
+        albedo *= (0.90 + 0.16 * fiber);
+        rough = 0.88;
+        metal = 0.0;
     } else {
         albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
     }

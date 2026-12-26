@@ -22,6 +22,7 @@ pub struct RenderState {
     pub tex_nixie: u32
     pub tex_receipt: u32
     pub tex_exit: u32
+    pub tex_rank: u32
     // FBO ターゲット
     pub fbo_shadow: u32
     pub fbo_msaa: u32
@@ -56,6 +57,12 @@ pub struct RenderState {
     pub m_toggle: u32
     pub m_exit_btn: u32
     pub m_nixie_q: u32
+    // 右側ランキング印刷機メッシュ
+    pub m_pr_body: u32
+    pub m_pr_drum: u32
+    pub m_pr_platen: u32
+    pub m_pr_crank: u32
+    pub m_pr_paper: u32
     // 現在の逆VP行列（レイキャスト当たり判定用）
     pub inv_vp: app18.math.Mat4
     pub baked_mask: u32
@@ -80,6 +87,7 @@ pub fn render_new() -> RenderState {
         tex_nixie: 0,
         tex_receipt: 0,
         tex_exit: 0,
+        tex_rank: 0,
         fbo_shadow: 0,
         fbo_msaa: 0,
         fbo_resolved: 0,
@@ -111,6 +119,11 @@ pub fn render_new() -> RenderState {
         m_toggle: 0,
         m_exit_btn: 0,
         m_nixie_q: 0,
+        m_pr_body: 0,
+        m_pr_drum: 0,
+        m_pr_platen: 0,
+        m_pr_crank: 0,
+        m_pr_paper: 0,
         inv_vp: app18.math.mat4_id(),
         baked_mask: 0,
     }
@@ -152,6 +165,11 @@ pub fn render_bake(
         r.tex_receipt = app18.host.Gl.image(0, 512, 512, 1, rec)
         let exit_t = app18.textures.bake_exit_tex()
         r.tex_exit = app18.host.Gl.image(0, 256, 128, 1, exit_t)
+        let zds: [u32; 10] = [0; 10]
+        let zymd: [u32; 10] = [0; 10]
+        let zhm: [u32; 10] = [0; 10]
+        let rnk_t = app18.textures.bake_rank_paper_tex(0, 0, zds, zymd, zhm)
+        r.tex_rank = app18.host.Gl.image(0, 512, 1024, 1, rnk_t)
         r.baked_mask = r.baked_mask | 1
     } else if step == 1 {
         r.m_desk = upload_mesh(app18.scene.build_desk_mesh())
@@ -180,6 +198,11 @@ pub fn render_bake(
         r.m_toggle = upload_mesh(app18.scene.build_toggle_lever_mesh())
         r.m_exit_btn = upload_mesh(app18.scene.build_exit_btn_mesh())
         r.m_nixie_q = upload_mesh(app18.scene.build_nixie_quad_mesh())
+        r.m_pr_body = upload_mesh(app18.scene.build_printer_body_mesh())
+        r.m_pr_drum = upload_mesh(app18.scene.build_pr_drum_mesh())
+        r.m_pr_platen = upload_mesh(app18.scene.build_pr_platen_mesh())
+        r.m_pr_crank = upload_mesh(app18.scene.build_pr_crank_mesh())
+        r.m_pr_paper = upload_mesh(app18.scene.build_pr_paper_mesh())
         r.baked_mask = r.baked_mask | 4
     } else if step == 3 {
         r.fbo_shadow = app18.host.Gl.target(2048, 2048, 0)
@@ -200,6 +223,19 @@ pub fn render_update_receipt(
     if r.tex_receipt == 0 { return }
     let rec = app18.textures.bake_receipt_tex_ex(rec_a, rec_b, rec_ans, rec_cnt, finish_ds, is_finished)
     let _ = app18.host.Gl.image(r.tex_receipt, 512, 512, 1, rec)
+}
+
+pub fn render_update_rank_paper(
+    r: RenderState,
+    range_mode: u32,
+    rank_cnt: u32,
+    rank_ds: [u32; 10],
+    rank_ymd: [u32; 10],
+    rank_hm: [u32; 10],
+) needs { app18.host.Gl } {
+    if r.tex_rank == 0 { return }
+    let rnk = app18.textures.bake_rank_paper_tex(range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
+    let _ = app18.host.Gl.image(r.tex_rank, 512, 1024, 1, rnk)
 }
 
 priv fn rebuild_screen_targets(mut r: RenderState) needs { app18.host.Gl } {
@@ -233,8 +269,8 @@ pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) nee
     }
 }
 
-// カメラ行列計算（計算時ズームイン：机がほぼ見えなくなる最大倍率 ↔ クリア時ズームアウト：全景鑑賞）
-pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math.Vec3, app18.math.Mat4) {
+// カメラ行列計算（計算時ズームイン ↔ クリア時ズームアウト ↔ 右側ランキング印刷機）
+pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math.Vec3, app18.math.Vec3, app18.math.Mat4) {
     let aspect: f32 = r.out_w.to_f32() / std.f32.max(1.0, r.out_h.to_f32())
     // ズームアウト時（クリア後全景）の距離係数（従来の俯瞰全景を維持）
     let dist_scale: f32 = if aspect < 1.35 { std.f32.clamp(1.32 / aspect, 1.0, 2.95) } else { 1.0 }
@@ -283,12 +319,52 @@ pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math
 
     let zt: f32 = std.f32.clamp(m.zoom_out, 0.0, 1.0)
     let zs: f32 = zt * zt * (3.0 - 2.0 * zt)
-    let eye = app18.math.v3_lerp(eye_in, eye_out, zs)
-    let tgt = app18.math.v3_lerp(tgt_in, tgt_out, zs)
+    let eye_calc = app18.math.v3_lerp(eye_in, eye_out, zs)
+    let tgt_calc = app18.math.v3_lerp(tgt_in, tgt_out, zs)
+
+    // ランキング印刷機視点（テーブル右側 X=+42 へ横パン：PC・スマホ両方で紙面と機構が美しく収まる）
+    let pcx: f32 = app18.physics.PRINTER_CX
+    let pcz: f32 = app18.physics.PRINTER_CZ
+    let pr_dw: f32 = 7.20 / (0.2876 * std.f32.max(0.35, aspect))
+    let pr_dh: f32 = 36.8
+    let pr_d: f32 = std.f32.max(pr_dh, pr_dw)
+    // 視点0: 印刷機＋Best10紙面全景 / 視点1: Best10紙面クローズアップ / 視点2: 活字ドラム＆クランク斜め立体観察
+    let pr_tgt0 = app18.math.v3(pcx - 0.15, 0.75, pcz - 2.65)
+    let pr_eye0 = app18.math.v3(
+        pcx - 0.15 + m.cam_px * 0.28,
+        0.75 + pr_d * 0.955,
+        pcz - 2.65 + pr_d * 0.296 + m.cam_py * 0.22,
+    )
+    let paper_dw: f32 = 3.80 / (0.2876 * std.f32.max(0.35, aspect))
+    let paper_d: f32 = std.f32.max(19.5, paper_dw)
+    let pr_tgt1 = app18.math.v3(pcx, 1.65, pcz - 7.10)
+    let pr_eye1 = app18.math.v3(
+        pcx + m.cam_px * 0.22,
+        1.65 + paper_d * 0.978,
+        pcz - 7.10 + paper_d * 0.208 + m.cam_py * 0.16,
+    )
+    let pr_tgt2 = app18.math.v3(pcx, 1.15, pcz - 0.60)
+    let pr_eye2 = app18.math.v3(
+        pcx + 7.2 + m.cam_px * 0.6,
+        11.8 * dist_scale,
+        pcz + 14.5 * dist_scale + m.cam_py * 0.5,
+    )
+    let (eye_rank, tgt_rank) = if m.view_blend <= 1.0 {
+        let t: f32 = std.f32.clamp(m.view_blend, 0.0, 1.0)
+        (app18.math.v3_lerp(pr_eye0, pr_eye1, t), app18.math.v3_lerp(pr_tgt0, pr_tgt1, t))
+    } else {
+        let t: f32 = std.f32.clamp(m.view_blend - 1.0, 0.0, 1.0)
+        (app18.math.v3_lerp(pr_eye1, pr_eye2, t), app18.math.v3_lerp(pr_tgt1, pr_tgt2, t))
+    }
+
+    let rt: f32 = std.f32.clamp(m.rank_blend, 0.0, 1.0)
+    let rs: f32 = rt * rt * (3.0 - 2.0 * rt)
+    let eye = app18.math.v3_lerp(eye_calc, eye_rank, rs)
+    let tgt = app18.math.v3_lerp(tgt_calc, tgt_rank, rs)
 
     let view = app18.math.mat4_look_at(eye, tgt, app18.math.v3(0.0, 1.0, 0.0))
-    let proj = app18.math.mat4_perspective(0.56, aspect, 0.5, 220.0)
-    (eye, app18.math.mat4_mul(proj, view))
+    let proj = app18.math.mat4_perspective(0.56, aspect, 0.5, 240.0)
+    (eye, tgt, app18.math.mat4_mul(proj, view))
 }
 
 priv fn draw_obj_uv(prog: u32, mesh_id: u32, model: app18.math.Mat4, uv_ox: f32, uv_oy: f32, hover: f32, is_shadow: bool) needs { app18.host.Gl } {
@@ -429,6 +505,69 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
         0.0
     }
     draw_obj(prog, r.m_exit_btn, m_exit, 0.0, exit_lit, is_shadow)
+
+    // 12. テーブル右側：アンティーク機械式ランキング印刷機（通常時は画面外待機）
+    let pcx: f32 = app18.physics.PRINTER_CX
+    let pcy: f32 = -0.78
+    let pcz: f32 = app18.physics.PRINTER_CZ
+    let m_pr_root = app18.math.mat4_translate(pcx, pcy, pcz)
+    draw_obj(prog, r.m_pr_body, m_pr_root, 0.0, 0.0, is_shadow)
+
+    // 12a. 8連 金属活字ドラム（稼働中に各輪がカシャカシャ独立回転）
+    for i in 0u64..8 {
+        let dx: f32 = -2.45 + i.to_f32() * 0.70
+        let m_dm = app18.math.mat4_mul(
+            app18.math.mat4_translate(pcx + dx, pcy + 1.95, pcz - 0.10),
+            app18.math.mat4_rot_x(m.pr_drums[i]),
+        )
+        draw_obj(prog, r.m_pr_drum, m_dm, 0.0, 0.0, is_shadow)
+    }
+
+    // 12b. 黒ゴム製プラテンローラー（紙送り連動回転）
+    let m_pl = app18.math.mat4_mul(
+        app18.math.mat4_translate(pcx, pcy + 2.18, pcz - 2.10),
+        app18.math.mat4_rot_x(-m.pr_crank * 1.15 - m.pr_feed * 4.8),
+    )
+    draw_obj(prog, r.m_pr_platen, m_pl, 0.0, 0.0, is_shadow)
+
+    // 12c. 左右側面の連動真鍮歯車列（Y軸歯車を Z90°回転して YZ 平面へ立ててX軸回転！）
+    let rz90 = app18.math.mat4_rot_z(std.f32.HALF_PI)
+    let m_pg_l = app18.math.mat4_mul(
+        app18.math.mat4_translate(pcx - 4.30, pcy + 1.95, pcz - 0.10),
+        app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(m.pr_crank), app18.math.mat4_scale(1.18, 1.0, 1.18))),
+    )
+    draw_obj(prog, r.m_gear2, m_pg_l, 0.0, 0.0, is_shadow)
+
+    let m_pg_r1 = app18.math.mat4_mul(
+        app18.math.mat4_translate(pcx + 4.18, pcy + 1.95, pcz - 0.10),
+        app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(m.pr_crank), app18.math.mat4_scale(1.12, 1.0, 1.12))),
+    )
+    let m_pg_r2 = app18.math.mat4_mul(
+        app18.math.mat4_translate(pcx + 4.18, pcy + 1.85, pcz + 1.85),
+        app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(-m.pr_crank * 0.92 + 0.15), app18.math.mat4_scale(1.06, 1.0, 1.06))),
+    )
+    let m_pg_r3 = app18.math.mat4_mul(
+        app18.math.mat4_translate(pcx + 4.18, pcy + 1.65, pcz + 3.95),
+        app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(m.pr_crank * 1.05), app18.math.mat4_scale(1.15, 1.0, 1.15))),
+    )
+    draw_obj(prog, r.m_gear2, m_pg_r1, 0.0, 0.0, is_shadow)
+    draw_obj(prog, r.m_gear1, m_pg_r2, 0.0, 0.0, is_shadow)
+    draw_obj(prog, r.m_gear2, m_pg_r3, 0.0, 0.0, is_shadow)
+
+    // 12d. 右側面の手回し真鍮クランクハンドル
+    let m_pcr = app18.math.mat4_mul(
+        app18.math.mat4_translate(pcx + 4.62, pcy + 1.95, pcz - 0.10),
+        app18.math.mat4_rot_x(m.pr_crank),
+    )
+    draw_obj(prog, r.m_pr_crank, m_pcr, 0.0, 0.0, is_shadow)
+
+    // 12e. 上側(-Z)へ1行ずつ伸びる出力ランキング古紙帯（scale_z = feedP かつシェーダーUVも * feedP で1:1無歪み！）
+    let feed_p: f32 = std.f32.clamp(m.pr_feed, 0.14, 1.0)
+    let m_ppap = app18.math.mat4_mul(
+        app18.math.mat4_translate(pcx, pcy + 2.74, pcz - 2.38),
+        app18.math.mat4_scale(1.0, 1.0, feed_p),
+    )
+    draw_obj(prog, r.m_pr_paper, m_ppap, 0.0, feed_p, is_shadow)
 }
 
 // 1スロット分のニキシー管内部発光プレートを描画
@@ -464,13 +603,14 @@ pub struct NixieDisplay {
 pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieDisplay) needs { app18.host.Gl } {
     if (r.baked_mask & 15) != 15 { return }
 
-    let (cam_pos, vp) = compute_camera(r, m)
+    let (cam_pos, cam_tgt, vp) = compute_camera(r, m)
     r.inv_vp = app18.math.mat4_inv(vp)
 
-    // シャドウカメラ（主光方向 L=(-0.32, 0.88, -0.35) と一致）
-    let light_eye = app18.math.v3(-9.2, 26.8, -10.4)
-    let light_view = app18.math.mat4_look_at(light_eye, app18.math.v3(0.0, 0.0, -0.5), app18.math.v3(0.0, 1.0, 0.0))
-    let light_proj = app18.math.mat4_ortho(-17.5, 17.5, -13.5, 13.5, 8.0, 48.0)
+    // シャドウカメラ（主光方向 L=(-0.32, 0.88, -0.35) と一致・注視点のXに合わせて九九計算機/印刷機の両方を高精細カバー）
+    let lcx: f32 = cam_tgt.x
+    let light_eye = app18.math.v3(lcx - 9.2, 26.8, -10.4)
+    let light_view = app18.math.mat4_look_at(light_eye, app18.math.v3(lcx, 0.0, -0.8), app18.math.v3(0.0, 1.0, 0.0))
+    let light_proj = app18.math.mat4_ortho(-17.5, 17.5, -15.5, 15.5, 8.0, 48.0)
     let light_vp = app18.math.mat4_mul(light_proj, light_view)
 
     // === Pass 1: Shadow Map (2048x2048) ===
@@ -490,6 +630,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     app18.host.Gl.bind(3, r.tex_key)
     app18.host.Gl.bind(4, 20000 + r.fbo_shadow)
     app18.host.Gl.bind(5, r.tex_exit)
+    app18.host.Gl.bind(6, r.tex_rank)
 
     let u0: [f32; 1] = [0.0]
     let u1: [f32; 1] = [1.0]
@@ -497,12 +638,14 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     let u3: [f32; 1] = [3.0]
     let u4: [f32; 1] = [4.0]
     let u5: [f32; 1] = [5.0]
+    let u6: [f32; 1] = [6.0]
     app18.host.Gl.floats(r.prog_pbr, "uTexPcb", u0)
     app18.host.Gl.floats(r.prog_pbr, "uTexWood", u1)
     app18.host.Gl.floats(r.prog_pbr, "uTexReceipt", u2)
     app18.host.Gl.floats(r.prog_pbr, "uTexKey", u3)
     app18.host.Gl.floats(r.prog_pbr, "uShadowMap", u4)
     app18.host.Gl.floats(r.prog_pbr, "uTexExit", u5)
+    app18.host.Gl.floats(r.prog_pbr, "uTexRank", u6)
     app18.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
     app18.host.Gl.floats(r.prog_pbr, "uLightVP", light_vp.m)
     let cp_arr: [f32; 3] = [cam_pos.x, cam_pos.y, cam_pos.z]

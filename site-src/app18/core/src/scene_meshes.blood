@@ -76,8 +76,8 @@ pub fn build_desk_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
     let desk_y: f32 = -0.78
 
-    // 使い込まれた木製作業机天板（縦長モバイルでも画面端まで木目が続く広さ）
-    app18.math.mb_box(mut mb, 0.0, desk_y - 0.50, 0.0, 92.0, 1.0, 92.0, app18.math.v3(1.0, 1.0, 1.0), 0.58, 0.02, 2.0)
+    // 使い込まれた木製作業机天板（右側の印刷機エリア X=+42 周辺までシームレスに続く広さ）
+    app18.math.mb_box(mut mb, 22.0, desk_y - 0.50, 0.0, 140.0, 1.0, 92.0, app18.math.v3(1.0, 1.0, 1.0), 0.58, 0.02, 2.0)
 
     // 左側小物: ハンダ巻きスプール (-16.8, -3.9) — 立体銀ハンダ線コイル束＋薄型フランジ＋ラベル印刷＋曲線ハンダ線
     let sx: f32 = -16.8
@@ -1498,6 +1498,219 @@ pub fn build_nixie_quad_mesh() -> app18.math.MeshBuilder {
     mb
 }
 
+// ---------------------------------------------------------------------------
+// 6. アンティーク機械式ランキング印刷機（テーブル右側 X=+38, Z=+1.8 に待機配置）
+//    参照画像（印刷機.png）準拠：真鍮フレーム・8連活字ドラム・黒ゴムプラテン・
+//    右側ギア列/黒ベルト/クランク・左下真鍮インクタンク＆赤銅パイプ・古紙ロール
+// ---------------------------------------------------------------------------
+
+// 印刷機 静的本体（ローカル原点 = 机面中心 (PRINTER_CX, -0.78, PRINTER_CZ)）
+pub fn build_printer_body_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    let brass = col_brass()
+    let brass_d = col_brass_dark()
+    let copper = col_copper()
+    let steel = col_steel()
+    let chrome = col_chrome()
+    let paper_old = app18.math.v3(0.89, 0.83, 0.72)
+
+    // 1. 重厚な削り出し真鍮ベースプレート＋四隅マイナスビス
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.0, 0.75, 8.50, 10.20, 0.34, 0.32, 0.0, brass_d, 0.28, 0.92, 5.0)
+    app18.math.mb_rounded_slab_rot_y(mut mb, 0.0, 0.32, 0.75, 7.90, 9.50, 0.08, 0.22, 0.0, app18.math.v3(0.32, 0.26, 0.14), 0.42, 0.82, 5.0)
+    let base_sc: [f32; 8] = [-3.82, -3.92, 3.82, -3.92, -3.82, 5.42, 3.82, 5.42]
+    let base_ang: [f32; 4] = [0.42, -0.65, 1.10, -0.25]
+    for i in 0u64..4 {
+        let sx: f32 = base_sc[i * 2]
+        let sz: f32 = base_sc[i * 2 + 1]
+        app18.math.mb_cyl_y(mut mb, sx, 0.34, sz, 0.26, 0.24, 0.12, 16, brass, 0.22, 0.95, 18.0, true, false)
+        app18.math.mb_box_rot_y(mut mb, sx, 0.465, sz, 0.34, 0.025, 0.048, base_ang[i], app18.math.v3(0.10, 0.07, 0.03), 0.7, 0.2, 0.0)
+    }
+
+    // 2. 左右の削り出し真鍮サイドフレーム（段付き縦壁＋軸受けボス＋側面プレート＆ビス）
+    let sides: [f32; 2] = [-3.68, 3.68]
+    for si in 0u64..2 {
+        let sx: f32 = sides[si]
+        let out_sign: f32 = if si == 0 { -1.0 } else { 1.0 }
+        app18.math.mb_box(mut mb, sx, 1.56, 0.75, 0.56, 2.44, 9.60, brass, 0.24, 0.94, 5.0)
+        // 上部面取りクラウン＆外側補強リブ
+        app18.math.mb_box(mut mb, sx, 2.86, 0.75, 0.42, 0.22, 9.20, brass_d, 0.26, 0.92, 5.0)
+        app18.math.mb_box(mut mb, sx + out_sign * 0.32, 1.55, 0.75, 0.14, 1.85, 8.40, brass_d, 0.28, 0.92, 5.0)
+        // 4箇所の軸受け丸ボス（プラテン・活字ドラム・中間ギア・下部軸）
+        let boss_z: [f32; 4] = [-2.10, -0.10, 1.85, 3.95]
+        let boss_y: [f32; 4] = [2.18, 1.95, 1.85, 1.65]
+        for bi in 0u64..4 {
+            app18.math.mb_cyl_x(mut mb, sx - 0.38, boss_y[bi], boss_z[bi], 0.42, 0.76, 18, brass, 0.22, 0.95, 5.0)
+            app18.math.mb_cyl_x(mut mb, sx + out_sign * 0.36 - 0.08, boss_y[bi], boss_z[bi], 0.22, 0.16, 14, chrome, 0.18, 0.96, 5.0)
+        }
+        // 上端(-Z側)のロール紙出力ガイドブラケット（参照画像最上部の特徴的な左右ブラケット！）
+        let bx: f32 = out_sign * 3.52
+        app18.math.mb_box(mut mb, bx, 0.22, -6.25, 0.62, 0.44, 3.80, brass_d, 0.26, 0.92, 5.0)
+        app18.math.mb_box(mut mb, bx, 1.25, -7.25, 0.42, 1.75, 0.72, brass, 0.24, 0.94, 5.0)
+        app18.math.mb_cyl_x(mut mb, bx - 0.28, 2.02, -7.25, 0.34, 0.56, 16, brass_d, 0.24, 0.94, 5.0)
+        app18.math.mb_cyl_x(mut mb, bx + out_sign * 0.32 - 0.08, 2.02, -7.25, 0.24, 0.16, 6, brass, 0.22, 0.95, 5.0)
+        // ブラケット固定マイナスビス
+        app18.math.mb_cyl_y(mut mb, bx, 0.44, -5.05, 0.18, 0.16, 0.09, 14, brass, 0.22, 0.95, 5.0, true, false)
+        app18.math.mb_box_rot_y(mut mb, bx, 0.535, -5.05, 0.24, 0.02, 0.04, 0.5, app18.math.v3(0.10, 0.07, 0.03), 0.7, 0.2, 0.0)
+        app18.math.mb_cyl_y(mut mb, bx, 0.44, -7.95, 0.18, 0.16, 0.09, 14, brass, 0.22, 0.95, 5.0, true, false)
+        app18.math.mb_box_rot_y(mut mb, bx, 0.535, -7.95, 0.24, 0.02, 0.04, -0.4, app18.math.v3(0.10, 0.07, 0.03), 0.7, 0.2, 0.0)
+    }
+
+    // 3. 上部の太真鍮ガイドローラー（z = -3.45）＆奥ガイド軸（z = -7.25）＆活字ドラム貫通軸（z = -0.10）
+    app18.math.mb_cyl_x(mut mb, -3.55, 2.50, -3.45, 0.34, 7.10, 24, brass, 0.19, 0.96, 5.0)
+    app18.math.mb_cyl_x(mut mb, -4.15, 2.50, -3.45, 0.16, 8.30, 14, steel, 0.22, 0.94, 5.0)
+    app18.math.mb_cyl_x(mut mb, -3.50, 2.02, -7.25, 0.14, 7.00, 16, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_x(mut mb, -4.45, 1.95, -0.10, 0.22, 9.20, 16, steel, 0.22, 0.94, 5.0)
+
+    // 4. 中〜下部の水平ステンレス＆真鍮クロスシャフト群（両端六角ナット）
+    let sh_z: [f32; 4] = [1.55, 2.38, 4.42, 5.20]
+    let sh_y: [f32; 4] = [2.30, 2.15, 1.98, 1.65]
+    for i in 0u64..4 {
+        app18.math.mb_cyl_x(mut mb, -4.18, sh_y[i], sh_z[i], 0.145, 8.36, 16, chrome, 0.18, 0.96, 5.0)
+        app18.math.mb_cyl_x(mut mb, -4.28, sh_y[i], sh_z[i], 0.22, 0.14, 6, brass_d, 0.24, 0.94, 5.0)
+        app18.math.mb_cyl_x(mut mb,  4.14, sh_y[i], sh_z[i], 0.22, 0.14, 6, brass_d, 0.24, 0.94, 5.0)
+    }
+
+    // 5. 下部の紙押さえ機構（横架橋真鍮バー＋3本の縦プレッシャーフィンガー＋マイナスビス＋先端リベット）
+    app18.math.mb_box(mut mb, 0.0, 2.46, 3.45, 7.10, 0.30, 0.42, brass, 0.22, 0.95, 5.0)
+    app18.math.mb_box(mut mb, 0.0, 2.26, 4.88, 7.10, 0.24, 0.32, brass_d, 0.24, 0.94, 5.0)
+    let f_xs: [f32; 3] = [-1.45, 0.0, 1.45]
+    for fi in 0u64..3 {
+        let fx: f32 = f_xs[fi]
+        app18.math.mb_box(mut mb, fx, 2.38, 3.65, 0.34, 0.18, 3.35, brass, 0.20, 0.96, 5.0)
+        app18.math.mb_cyl_y(mut mb, fx, 2.47, 3.45, 0.16, 0.15, 0.09, 14, brass_d, 0.22, 0.95, 5.0, true, false)
+        app18.math.mb_box_rot_y(mut mb, fx, 2.565, 3.45, 0.22, 0.02, 0.04, 0.35 * fi.to_f32(), app18.math.v3(0.10, 0.07, 0.03), 0.7, 0.2, 0.0)
+        app18.math.mb_cyl_y(mut mb, fx, 2.47, 2.25, 0.13, 0.12, 0.07, 12, chrome, 0.18, 0.96, 5.0, true, false)
+        app18.math.mb_cyl_y(mut mb, fx, 2.47, 5.05, 0.13, 0.12, 0.07, 12, chrome, 0.18, 0.96, 5.0, true, false)
+    }
+
+    // 6. 下端（+Z側）の供給古紙ロール＆左右真鍮軸受けフランジ＋本体内を通る古紙帯
+    app18.math.mb_box(mut mb, 0.0, 1.32, 2.15, 6.24, 0.04, 8.70, paper_old, 0.86, 0.0, 23.0)
+    app18.math.mb_cyl_x(mut mb, -3.12, 0.84, 6.65, 0.68, 6.24, 28, paper_old, 0.84, 0.0, 23.0)
+    app18.math.mb_cyl_x(mut mb, -3.72, 0.84, 6.65, 0.34, 0.62, 18, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_x(mut mb,  3.10, 0.84, 6.65, 0.34, 0.62, 18, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_x(mut mb, -3.96, 0.84, 6.65, 0.20, 0.26, 14, brass, 0.20, 0.96, 5.0)
+    app18.math.mb_cyl_x(mut mb,  3.70, 0.84, 6.65, 0.20, 0.26, 14, brass, 0.20, 0.96, 5.0)
+
+    // 7. 右上側面のU字曲げ赤銅パイプ＆真鍮ユニオンナット（参照画像右上のアクセント）
+    app18.math.mb_cyl_x(mut mb, 3.85, 2.25, -3.50, 0.24, 0.24, 6, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_x(mut mb, 3.85, 2.25, -2.10, 0.24, 0.24, 6, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_bezier_cable(
+        mut mb,
+        app18.math.v3(4.02, 2.25, -3.50),
+        app18.math.v3(4.92, 2.25, -3.50),
+        app18.math.v3(4.92, 2.25, -2.10),
+        app18.math.v3(4.02, 2.25, -2.10),
+        0.135, 14, 10, copper, 0.24, 0.94, 5.0,
+    )
+
+    // 8. 左下側面の真鍮インクタンク（オイルポット）＋3本ビスフランジ＋太曲がり赤銅供給パイプ（参照画像左下！）
+    // ベース左側の丸フランジ
+    app18.math.mb_cyl_y(mut mb, -4.65, 0.0, 2.35, 0.88, 0.84, 0.28, 24, brass, 0.24, 0.94, 18.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -4.65, 0.28, 2.35, 0.44, 0.38, 0.48, 18, brass_d, 0.24, 0.94, 5.0, true, false)
+    for b3 in 0u32..3 {
+        let ba: f32 = (b3.to_f32() / 3.0) * std.f32.TAU + 0.45
+        let bx: f32 = -4.65 + std.f32.cos(ba) * 0.64
+        let bz: f32 = 2.35 + std.f32.sin(ba) * 0.64
+        app18.math.mb_cyl_y(mut mb, bx, 0.28, bz, 0.11, 0.10, 0.06, 10, brass, 0.22, 0.95, 5.0, true, false)
+    }
+    // 丸い重厚真鍮インクタンク本体 (-5.85, 0.0, 4.45)
+    app18.math.mb_cyl_y(mut mb, -5.85, 0.0, 4.45, 1.48, 1.42, 0.22, 32, brass_d, 0.26, 0.93, 18.0, true, true)
+    app18.math.mb_cyl_y(mut mb, -5.85, 0.22, 4.45, 1.32, 1.32, 1.62, 32, brass, 0.22, 0.95, 18.0, true, false)
+    app18.math.mb_torus(mut mb, -5.85, 1.84, 4.45, 1.28, 0.10, 32, 10, 0, brass_d, 0.24, 0.94, 5.0)
+    app18.math.mb_cyl_y(mut mb, -5.85, 1.86, 4.45, 1.12, 1.04, 0.22, 28, brass, 0.20, 0.96, 18.0, true, false)
+    app18.math.mb_cyl_y(mut mb, -5.85, 2.08, 4.45, 0.44, 0.38, 0.22, 22, brass_d, 0.22, 0.95, 18.0, true, false)
+    // フランジ→インクタンクへ優雅に曲がる赤銅供給パイプ
+    app18.math.mb_bezier_cable(
+        mut mb,
+        app18.math.v3(-4.65, 0.72, 2.35),
+        app18.math.v3(-4.72, 1.68, 2.12),
+        app18.math.v3(-5.92, 1.74, 2.82),
+        app18.math.v3(-5.85, 1.56, 3.65),
+        0.18, 16, 10, copper, 0.24, 0.94, 5.0,
+    )
+
+    // 9. 右側面の黒ゴム伝動ベルト（活字ドラム軸 z=-0.10 ↔ 下部ギア軸 z=+3.95）
+    let belt_c = app18.math.v3(0.06, 0.06, 0.07)
+    app18.math.mb_box(mut mb, 4.62, 2.30, 1.92, 0.14, 0.18, 4.10, belt_c, 0.72, 0.02, 0.0)
+    app18.math.mb_box(mut mb, 4.62, 1.28, 1.92, 0.14, 0.18, 4.10, belt_c, 0.72, 0.02, 0.0)
+    app18.math.mb_cyl_x(mut mb, 4.48, 1.95, -0.10, 0.56, 0.28, 22, brass_d, 0.26, 0.92, 5.0)
+    app18.math.mb_cyl_x(mut mb, 4.48, 1.65,  3.95, 0.52, 0.28, 22, brass_d, 0.26, 0.92, 5.0)
+
+    mb
+}
+
+// 印刷機 可動パーツ1: 金属活字ドラム 1輪分（原点中心、X軸回転、8輪並べて描画）
+pub fn build_pr_drum_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    let gunmetal = app18.math.v3(0.28, 0.30, 0.34)
+    let gun_hi = app18.math.v3(0.46, 0.48, 0.52)
+    // メイン活字ドラム円筒（matId=22.0 でシェーダー内に12面の活字刻み溝＆文字レリーフを描画！）
+    app18.math.mb_cyl_x(mut mb, -0.30, 0.0, 0.0, 0.92, 0.60, 24, gunmetal, 0.30, 0.88, 22.0)
+    // 両端の真鍮スペーサーリング（8輪並んだときの美しい区切り線＋端面を引き締める暗ガンメタル内皿）
+    app18.math.mb_cyl_x(mut mb, -0.34, 0.0, 0.0, 0.95, 0.04, 24, col_brass_dark(), 0.26, 0.92, 5.0)
+    app18.math.mb_cyl_x(mut mb,  0.30, 0.0, 0.0, 0.95, 0.04, 24, col_brass_dark(), 0.26, 0.92, 5.0)
+    app18.math.mb_cyl_x(mut mb, -0.345, 0.0, 0.0, 0.82, 0.69, 24, app18.math.v3(0.16, 0.17, 0.20), 0.36, 0.85, 5.0)
+    // 外周12面の立体凸活字ブロック（回転時にキラッと光る実体レリーフ！）
+    for k in 0u32..12 {
+        let ang: f32 = (k.to_f32() / 12.0) * std.f32.TAU
+        let cy: f32 = std.f32.cos(ang) * 0.93
+        let cz: f32 = std.f32.sin(ang) * 0.93
+        app18.math.mb_box(mut mb, 0.0, cy, cz, 0.44, 0.14, 0.14, gun_hi, 0.26, 0.90, 22.0)
+    }
+    mb
+}
+
+// 印刷機 可動パーツ2: 黒ゴム製プラテンローラー＆左突出ローレット銀軸（原点中心、X軸回転）
+pub fn build_pr_platen_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    app18.math.mb_cyl_x(mut mb, -3.04, 0.0, 0.0, 0.60, 6.08, 32, app18.math.v3(0.085, 0.085, 0.095), 0.66, 0.04, 0.0)
+    // 左右の真鍮エンドカラー＆左突出ローレットツマミ軸
+    app18.math.mb_cyl_x(mut mb, -3.32, 0.0, 0.0, 0.44, 0.28, 22, col_brass(), 0.22, 0.95, 5.0)
+    app18.math.mb_cyl_x(mut mb,  3.04, 0.0, 0.0, 0.44, 0.28, 22, col_brass(), 0.22, 0.95, 5.0)
+    app18.math.mb_cyl_x(mut mb, -5.25, 0.0, 0.0, 0.14, 1.95, 16, col_steel(), 0.20, 0.95, 5.0)
+    app18.math.mb_cyl_x(mut mb, -4.45, 0.0, 0.0, 0.48, 0.34, 28, col_brass(), 0.24, 0.94, 9.0)
+    mb
+}
+
+// 印刷機 可動パーツ3: 右側面L字真鍮手回しクランクハンドル（原点＝回転軸、X軸回転）
+pub fn build_pr_crank_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    app18.math.mb_cyl_x(mut mb, 0.0, 0.0, 0.0, 0.32, 0.44, 18, col_brass_dark(), 0.24, 0.94, 5.0)
+    app18.math.mb_rod(mut mb, app18.math.v3(0.32, 0.0, 0.0), app18.math.v3(0.32, 1.38, 0.0), 0.14, 0.12, 12, col_brass(), 0.20, 0.95, 5.0)
+    app18.math.mb_sphere(mut mb, 0.32, 1.38, 0.0, 0.16, 10, 12, col_brass(), 0.20, 0.95, 5.0)
+    // 旋盤挽きの先太りグリップ
+    app18.math.mb_cyl_x(mut mb, 0.32, 1.38, 0.0, 0.11, 0.42, 14, col_brass_dark(), 0.22, 0.95, 5.0)
+    app18.math.mb_cyl_x(mut mb, 0.74, 1.38, 0.0, 0.19, 0.72, 18, col_brass(), 0.19, 0.96, 18.0)
+    app18.math.mb_sphere(mut mb, 1.48, 1.38, 0.0, 0.19, 10, 14, col_brass(), 0.18, 0.96, 5.0)
+    mb
+}
+
+// 印刷機 可動パーツ4: 上側(-Z)へ1行ずつせり出すランキング古紙ロール帯（ローカル z=0 がプラテン出口、z=-9.8 が紙先端カール！matId=21.0）
+pub fn build_pr_paper_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    let segs: u32 = 28
+    let hw: f32 = 3.12
+    let len: f32 = 9.80
+    let base: u32 = app18.math.mb_vert_count(mb)
+    for i in 0u32..=segs {
+        let t: f32 = i.to_f32() / segs.to_f32() // 0=紙先端(見出し側), 1=プラテン出口
+        let curl: f32 = if t < 0.12 { (0.12 - t) / 0.12 } else { 0.0 }
+        let exit_drop: f32 = if t > 0.92 { (t - 0.92) / 0.08 } else { 0.0 }
+        let z: f32 = -(1.0 - t) * len + curl * curl * 0.22
+        let y: f32 = 0.06 + std.f32.sin(t * std.f32.PI) * 0.18 - curl * curl * 0.62 - exit_drop * exit_drop * 0.22
+        let dz_dt: f32 = len - curl * 0.44 / 0.12
+        let dy_dt: f32 = std.f32.cos(t * std.f32.PI) * 0.18 * std.f32.PI + curl * 1.24 / 0.12 - exit_drop * 0.44 / 0.08
+        let nrm = app18.math.v3_norm(app18.math.v3(0.0, dz_dt, -dy_dt))
+        let _ = app18.math.mb_push_v(mut mb, app18.math.v3(-hw, y, z), nrm, 0.0, t, app18.math.v3(1.0, 1.0, 1.0), 0.86, 0.0, 21.0)
+        let _ = app18.math.mb_push_v(mut mb, app18.math.v3( hw, y, z), nrm, 1.0, t, app18.math.v3(1.0, 1.0, 1.0), 0.86, 0.0, 21.0)
+    }
+    for i in 0u32..segs {
+        let a: u32 = base + i * 2
+        app18.math.mb_quad(mut mb, a, a + 2, a + 3, a + 1)
+    }
+    mb
+}
+
 test "all 3d scene meshes build cleanly with finite bounds" {
     let d = build_desk_mesh()
     let p = build_pcb_mesh()
@@ -1534,12 +1747,18 @@ test "all movable mechanism meshes are non-empty and finite" {
     let m17 = build_toggle_lever_mesh()
     let m18 = build_nixie_quad_mesh()
     let m19 = build_exit_btn_mesh()
+    let m20 = build_printer_body_mesh()
+    let m21 = build_pr_drum_mesh()
+    let m22 = build_pr_platen_mesh()
+    let m23 = build_pr_crank_mesh()
+    let m24 = build_pr_paper_mesh()
     assert m1.indices.len() > 50 && m2.indices.len() > 50 && m3.indices.len() > 50
     assert m4.indices.len() > 50 && m5.indices.len() > 50 && m6.indices.len() > 50
     assert m7.indices.len() > 20 && m8.indices.len() > 100 && m9.indices.len() > 50
     assert m10.indices.len() > 20 && m11.indices.len() > 50 && m12.indices.len() > 50
     assert m13.indices.len() > 50 && m14.indices.len() > 50 && m15.indices.len() > 50
     assert m16.indices.len() > 20 && m17.indices.len() > 20 && m18.indices.len() == 6 && m19.indices.len() > 50
+    assert m20.indices.len() > 200 && m21.indices.len() > 50 && m22.indices.len() > 50 && m23.indices.len() > 50 && m24.indices.len() > 30
     for i in 0u64..m11.verts.len() {
         assert std.f32.is_finite(m11.verts[i])
     }
