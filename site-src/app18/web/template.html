@@ -182,6 +182,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   const glNoticeText = document.getElementById('gl-notice-text');
   const btnNoticeReload = document.getElementById('btn-notice-reload');
   const fsNotice = document.getElementById('fs-notice');
+  const fsNoticeText = document.getElementById('fs-notice-text');
   const btnFsNoticeClose = document.getElementById('btn-fs-notice-close');
   const cornerBar = document.getElementById('corner-bar');
   const bestChip = document.getElementById('best-chip');
@@ -240,6 +241,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   btnNoticeReload.addEventListener('click', reloadPage);
 
   // 全画面表示・スタンドアロン起動の判定と案内モーダル制御
+  const FS_NOTICE_TEXT_BROWSER = 'このブラウザは全画面表示に対応していません。\nSafari の共有メニューから「ホーム画面に追加」すると全画面で表示できます。';
+  const FS_NOTICE_TEXT_STANDALONE = 'この環境ではブラウザ仕様上、これ以上の全画面切替に対応していません。';
   let fsNoticeOpen = false;
   function isStandaloneMode() {
     return !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
@@ -255,18 +258,17 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     return hasReq && enabled;
   }
   function syncFullscreenUi() {
-    if (isStandaloneMode()) {
-      btnFs.textContent = '全画面';
-      btnFs.setAttribute('aria-pressed', 'false');
-      btnFs.disabled = true;
-      return;
-    }
     const active = isNativeFullscreen();
     btnFs.textContent = active ? '全画面解除' : '全画面';
     btnFs.setAttribute('aria-pressed', active ? 'true' : 'false');
     btnFs.disabled = false;
   }
   function showFsNotice() {
+    if (fsNoticeText) {
+      fsNoticeText.textContent = isStandaloneMode()
+        ? FS_NOTICE_TEXT_STANDALONE
+        : FS_NOTICE_TEXT_BROWSER;
+    }
     fsNoticeOpen = true;
     fsNotice.classList.add('open');
     fsNotice.setAttribute('aria-hidden', 'false');
@@ -336,7 +338,6 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     return isNativeFullscreen();
   }
   async function toggleFullscreen() {
-    if (isStandaloneMode()) return;
     if (isNativeFullscreen()) {
       const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
       if (typeof exitFn === 'function') {
