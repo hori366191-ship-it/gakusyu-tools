@@ -90,7 +90,8 @@ html[data-theme="pop"] .card {
 }
 /* ポータルのカードだけに hover を限定（教材アプリ内の .card は WAAPI の transform を優先） */
 html[data-theme="pop"] a.card:hover,
-html[data-theme="pop"] .cards > .card:hover {
+html[data-theme="pop"] .cards > .card:hover,
+html[data-theme="pop"] .cards > .card-slot > .card:hover {
   transform: translate(2px, 2px) !important;
   box-shadow: var(--shadow-subtle-sm) !important;
 }
@@ -153,6 +154,26 @@ html[data-theme="pop"] .subj--tool .card__btn {
 html[data-theme="pop"] a.card:hover .card__btn {
   transform: translate(1px,1px);
   box-shadow: rgb(56,56,56) -2px 2px 0 0 !important;
+}
+
+/* ポータルカードの「ホームに追加」ボタン（カード枠内右下に重ねる card-slot の兄弟要素） */
+html[data-theme="pop"] .card-install-btn {
+  border-radius: var(--radius-buttons) !important;
+  border: 1.5px solid var(--color-charcoal-ink) !important;
+  box-shadow: var(--shadow-subtle-sm) !important;
+  background: var(--color-frost-white) !important;
+  color: var(--color-charcoal-ink) !important;
+  font-family: var(--font-jp-mono);
+  letter-spacing: .02em;
+}
+html[data-theme="pop"] .card-install-btn:hover {
+  transform: translate(1px, 1px);
+  box-shadow: rgb(56,56,56) -2px 2px 0 0 !important;
+}
+/* カード本体の hover（2px 沈み込み）にボタンも同調させる */
+html[data-theme="pop"] .card-slot:has(> a.card:hover) .card-install-btn {
+  transform: translate(2px, 2px);
+  box-shadow: var(--shadow-subtle-sm) !important;
 }
 
 /* Notice banner: Canary yellow + ハード影 */
@@ -814,8 +835,11 @@ html[data-theme="pop"] .count { color: var(--color-charcoal-ink) !important; fon
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="pop"] a.card,
   html[data-theme="pop"] .card__btn,
+  html[data-theme="pop"] .card-install-btn,
   html[data-theme="pop"] .row .card { transition: none !important; }
   html[data-theme="pop"] a.card:hover { transform: none !important; }
+  html[data-theme="pop"] .card-install-btn:hover { transform: none !important; }
+  html[data-theme="pop"] .card-slot:has(> a.card:hover) .card-install-btn { transform: none !important; }
 }
 
 /* Canvas drawing areas: keep sharp corners (left top drawing area for app3/app4/app5/app6/app7) */

@@ -1,0 +1,25 @@
+{
+  "id": "../../app16/",
+  "name": "学問小話",
+  "short_name": "学問小話",
+  "start_url": "../../app16/",
+  "scope": "../../app16/",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#0B1325",
+  "background_color": "#081020",
+  "icons": [
+    {
+      "src": "../icons/app16-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/app16-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

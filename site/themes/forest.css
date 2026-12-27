@@ -117,7 +117,8 @@ html[data-theme="forest"] .card {
 }
 /* ポータルのカードだけに hover を限定（教材アプリ内の .card は WAAPI の transform を優先） */
 html[data-theme="forest"] a.card:hover,
-html[data-theme="forest"] .cards > .card:hover {
+html[data-theme="forest"] .cards > .card:hover,
+html[data-theme="forest"] .cards > .card-slot > .card:hover {
   transform: translateY(-2px) !important;
   box-shadow: none !important;
   border-color: rgba(15,62,23,.12) !important;
@@ -218,6 +219,25 @@ html[data-theme="forest"] a.card:hover .card__btn {
   transform: none !important;
   box-shadow: none !important;
   filter: none !important;
+}
+
+/* ポータルカードの「ホームに追加」ボタン（カード枠内右下に重ねる card-slot の兄弟要素） */
+html[data-theme="forest"] .card-install-btn {
+  border-radius: var(--radius-buttons) !important;
+  border: 1px solid var(--color-border-mist) !important;
+  box-shadow: none !important;
+  background: var(--color-cream-paper) !important;
+  color: var(--color-forest-ink) !important;
+  font-family: var(--font-suisse-intl);
+  font-weight: 600;
+}
+html[data-theme="forest"] .card-install-btn:hover {
+  background: var(--color-sage-mist) !important;
+  border-color: var(--color-forest-ink) !important;
+}
+/* カード本体の hover（2px 浮き上がり）にボタンも同調させる */
+html[data-theme="forest"] .card-slot:has(> a.card:hover) .card-install-btn {
+  transform: translateY(-2px);
 }
 
 /* Notice banner: 別バージョンでは白カードに（Keylime背景に白で浮かせる） */
@@ -909,8 +929,10 @@ html[data-theme="forest"] .pt-marker { border-radius: 0 !important; }
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="forest"] a.card,
   html[data-theme="forest"] .card__btn,
+  html[data-theme="forest"] .card-install-btn,
   html[data-theme="forest"] .row .card { transition: none !important; }
   html[data-theme="forest"] a.card:hover { transform: none !important; }
+  html[data-theme="forest"] .card-slot:has(> a.card:hover) .card-install-btn { transform: none !important; }
 }
 
 /* App共通変数 */

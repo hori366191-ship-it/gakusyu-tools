@@ -1,0 +1,25 @@
+{
+  "id": "../../app17/",
+  "name": "漢字の成り立ち",
+  "short_name": "漢字の成り立ち",
+  "start_url": "../../app17/",
+  "scope": "../../app17/",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#26221c",
+  "background_color": "#f8f4ea",
+  "icons": [
+    {
+      "src": "../icons/app17-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/app17-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

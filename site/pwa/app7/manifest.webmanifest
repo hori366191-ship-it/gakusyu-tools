@@ -1,0 +1,25 @@
+{
+  "id": "../../app7/",
+  "name": "月と星座シミュレーター",
+  "short_name": "月と星座",
+  "start_url": "../../app7/",
+  "scope": "../../app7/",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#8464c8",
+  "background_color": "#f7f4ec",
+  "icons": [
+    {
+      "src": "../icons/app7-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/app7-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

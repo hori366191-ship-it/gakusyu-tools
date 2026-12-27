@@ -27,7 +27,13 @@ buildApp({
     HEAD_EXTRA: [
       '<meta name="theme-color" content="#0B1325">',
       '<meta name="color-scheme" content="dark">',
-      '<link rel="icon" type="image/svg+xml" href="./favicon.svg">'
+      '<meta name="apple-mobile-web-app-capable" content="yes">',
+      '<meta name="mobile-web-app-capable" content="yes">',
+      '<meta name="apple-mobile-web-app-title" content="学問小話">',
+      '<link rel="icon" type="image/svg+xml" href="./favicon.svg">',
+      '<link rel="manifest" href="../pwa/app16/manifest.webmanifest">',
+      '<link rel="apple-touch-icon" href="../pwa/icons/app16-180.png">',
+      '<script defer src="../shared/pwa-install.js"></script>'
     ].join('\n'),
     TITLE: '学問小話',
     EYEBROW: '学問小話',

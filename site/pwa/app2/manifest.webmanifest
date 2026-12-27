@@ -1,0 +1,25 @@
+{
+  "id": "../../app2/",
+  "name": "英語長文 多読リーダー",
+  "short_name": "多読リーダー",
+  "start_url": "../../app2/",
+  "scope": "../../app2/",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#4d9e68",
+  "background_color": "#f6f7fb",
+  "icons": [
+    {
+      "src": "../icons/app2-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/app2-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

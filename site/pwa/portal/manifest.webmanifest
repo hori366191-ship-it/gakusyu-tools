@@ -1,0 +1,25 @@
+{
+  "id": "../../",
+  "name": "学習ツール",
+  "short_name": "学習ツール",
+  "start_url": "../../",
+  "scope": "../../",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#1e2a4a",
+  "background_color": "#fdfcf8",
+  "icons": [
+    {
+      "src": "../icons/portal-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/portal-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

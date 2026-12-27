@@ -1,0 +1,25 @@
+{
+  "id": "../../app11/",
+  "name": "有機反応マップ",
+  "short_name": "反応マップ",
+  "start_url": "../../app11/",
+  "scope": "../../app11/",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#146d75",
+  "background_color": "#f4f1e8",
+  "icons": [
+    {
+      "src": "../icons/app11-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/app11-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

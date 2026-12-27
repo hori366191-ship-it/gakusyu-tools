@@ -1,0 +1,25 @@
+{
+  "id": "../../app3/",
+  "name": "正規分布 シミュレーター",
+  "short_name": "正規分布",
+  "start_url": "../../app3/",
+  "scope": "../../app3/",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#4a7fc1",
+  "background_color": "#f7f4ec",
+  "icons": [
+    {
+      "src": "../icons/app3-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/app3-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

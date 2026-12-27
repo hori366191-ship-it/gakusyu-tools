@@ -1,0 +1,25 @@
+{
+  "id": "../../app12/",
+  "name": "学習プリント",
+  "short_name": "学習プリント",
+  "start_url": "../../app12/",
+  "scope": "../../app12/",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#a67c52",
+  "background_color": "#fdfcf8",
+  "icons": [
+    {
+      "src": "../icons/app12-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/app12-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

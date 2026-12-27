@@ -1,0 +1,25 @@
+{
+  "id": "../../app6/",
+  "name": "微分積分ビジュアライザー",
+  "short_name": "微分積分",
+  "start_url": "../../app6/",
+  "scope": "../../app6/",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#4a7fc1",
+  "background_color": "#f7f4ec",
+  "icons": [
+    {
+      "src": "../icons/app6-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/app6-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

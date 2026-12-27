@@ -1,9 +1,11 @@
 {
+  "id": "./index.html",
   "name": "レトロタイプライター英単語",
   "short_name": "タイプ英単語",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "lang": "ja",
   "background_color": "#1a120b",
   "theme_color": "#1a120b",
   "icons": [
@@ -11,6 +13,18 @@
       "src": "./favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "../pwa/icons/app19-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../pwa/icons/app19-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
