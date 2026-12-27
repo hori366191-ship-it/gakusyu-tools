@@ -6,7 +6,7 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/stats.php';
 
 function app19_handle_sync(array $in, PDO $pdo): array {
-    $auth = app19_verify_token((string)($in['token'] ?? ''));
+    $auth = app19_verify_token((string)($in['token'] ?? ''), $pdo);
     if (!$auth) {
         return ['status' => 401, 'body' => ['ok' => false, 'error' => 'unauthorized']];
     }

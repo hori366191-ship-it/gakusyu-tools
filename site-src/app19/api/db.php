@@ -67,6 +67,7 @@ function app19_db(): PDO {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             nickname TEXT NOT NULL UNIQUE,
             pin_hash TEXT NOT NULL,
+            token_version INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
         );
@@ -104,14 +105,53 @@ function app19_db(): PDO {
             count INTEGER NOT NULL
         );
     ');
+    app19_migrate_schema($pdo);
     return $pdo;
+}
+
+// 既存DB向け冪等マイグレーション（token_version列の追加・監査ログテーブルの作成）
+function app19_migrate_schema(PDO $pdo): void {
+    $hasTokenVersion = false;
+    foreach ($pdo->query('PRAGMA table_info(learners)')->fetchAll() as $col) {
+        if ((string)($col['name'] ?? '') === 'token_version') {
+            $hasTokenVersion = true;
+            break;
+        }
+    }
+    if (!$hasTokenVersion) {
+        $pdo->exec('ALTER TABLE learners ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0');
+    }
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS admin_audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            action TEXT NOT NULL,
+            target_learner_id INTEGER,
+            target_nickname TEXT NOT NULL DEFAULT '',
+            detail TEXT NOT NULL DEFAULT '',
+            ip_hash TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL
+        )
+    ");
+}
+
+// PIN 正規化（前後空白除去・4〜6桁半角英数字・大文字化。不正は null）
+function app19_normalize_pin(string $raw): ?string {
+    $pin = trim($raw);
+    if (!preg_match('/^[A-Za-z0-9]{4,6}$/', $pin)) return null;
+    return strtoupper($pin);
+}
+
+// クライアントIPのハッシュ化（生IPは保存しない）
+function app19_client_ip_hash(?string $ip = null): string {
+    $addr = $ip ?? (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    return hash('sha256', $addr);
 }
 
 function app19_check_rate_limit(PDO $pdo): bool {
     if (PHP_SAPI === 'cli') return true;
     $cfg = app19_config();
     $limit = (int)($cfg['rate_limit_per_min'] ?? 120);
-    $ip = hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    $ip = app19_client_ip_hash();
     $now = time();
     $stmt = $pdo->prepare('SELECT window_start, count FROM rate_limits WHERE ip_key = ?');
     $stmt->execute([$ip]);
@@ -128,19 +168,20 @@ function app19_check_rate_limit(PDO $pdo): bool {
     return true;
 }
 
-function app19_issue_token(int $learnerId, string $nickname): string {
+function app19_issue_token(int $learnerId, string $nickname, int $tokenVersion = 0): string {
     $cfg = app19_config();
     $exp = time() + (int)$cfg['token_ttl_sec'];
     $payload = rtrim(strtr(base64_encode(json_encode([
         'lid' => $learnerId,
         'nick' => $nickname,
         'exp' => $exp,
+        'tv' => $tokenVersion,
     ], JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');
     $sig = hash_hmac('sha256', $payload, $cfg['token_secret']);
     return $payload . '.' . $sig;
 }
 
-function app19_verify_token(string $token): ?array {
+function app19_verify_token(string $token, ?PDO $pdo = null): ?array {
     $parts = explode('.', $token, 2);
     if (count($parts) !== 2) return null;
     [$payload, $sig] = $parts;
@@ -151,7 +192,17 @@ function app19_verify_token(string $token): ?array {
     if ($raw === false) return null;
     $data = json_decode($raw, true);
     if (!is_array($data) || empty($data['lid']) || (int)($data['exp'] ?? 0) < time()) return null;
-    return ['learner_id' => (int)$data['lid'], 'nickname' => (string)($data['nick'] ?? '')];
+    $lid = (int)$data['lid'];
+    $tv = (int)($data['tv'] ?? 0);
+    if ($pdo !== null) {
+        $stmt = $pdo->prepare('SELECT id, nickname, token_version FROM learners WHERE id = :id');
+        $stmt->execute([':id' => $lid]);
+        $row = $stmt->fetch();
+        if (!$row) return null;
+        if ((int)$row['token_version'] !== $tv) return null;
+        return ['learner_id' => (int)$row['id'], 'nickname' => (string)$row['nickname']];
+    }
+    return ['learner_id' => $lid, 'nickname' => (string)($data['nick'] ?? '')];
 }
 
 function app19_validate_nickname(string $nick): string {

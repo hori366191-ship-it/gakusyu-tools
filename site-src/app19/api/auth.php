@@ -12,14 +12,13 @@ function app19_handle_auth(array $in, PDO $pdo): array {
     }
 
     $nick = app19_validate_nickname((string)($in['nickname'] ?? ''));
-    $pin = trim((string)($in['pin'] ?? ''));
-    if ($nick === '' || !preg_match('/^[A-Za-z0-9]{4,6}$/', $pin)) {
+    // 大文字・小文字を区別しない（既存4桁数字PINは不変）
+    $pin = app19_normalize_pin((string)($in['pin'] ?? ''));
+    if ($nick === '' || $pin === null) {
         return ['status' => 400, 'body' => ['ok' => false, 'error' => 'invalid_credentials_format']];
     }
-    // 大文字・小文字を区別しない（既存4桁数字PINは不変）
-    $pin = strtoupper($pin);
 
-    $stmt = $pdo->prepare('SELECT id, nickname, pin_hash FROM learners WHERE nickname = ?');
+    $stmt = $pdo->prepare('SELECT id, nickname, pin_hash, token_version FROM learners WHERE nickname = ?');
     $stmt->execute([$nick]);
     $row = $stmt->fetch();
     $now = time();
@@ -43,7 +42,7 @@ function app19_handle_auth(array $in, PDO $pdo): array {
                 'created' => true,
                 'learner_id' => $lid,
                 'nickname' => $nick,
-                'token' => app19_issue_token($lid, $nick),
+                'token' => app19_issue_token($lid, $nick, 0),
             ],
         ];
     }
@@ -65,7 +64,7 @@ function app19_handle_auth(array $in, PDO $pdo): array {
                 'created' => false,
                 'learner_id' => $lid,
                 'nickname' => (string)$row['nickname'],
-                'token' => app19_issue_token($lid, (string)$row['nickname']),
+                'token' => app19_issue_token($lid, (string)$row['nickname'], (int)$row['token_version']),
             ],
         ];
     }
@@ -85,7 +84,7 @@ function app19_handle_auth(array $in, PDO $pdo): array {
                 'created' => false,
                 'learner_id' => $lid,
                 'nickname' => (string)$row['nickname'],
-                'token' => app19_issue_token($lid, (string)$row['nickname']),
+                'token' => app19_issue_token($lid, (string)$row['nickname'], (int)$row['token_version']),
             ],
         ];
     }
@@ -101,7 +100,7 @@ function app19_handle_auth(array $in, PDO $pdo): array {
             'created' => true,
             'learner_id' => $lid,
             'nickname' => $nick,
-            'token' => app19_issue_token($lid, $nick),
+            'token' => app19_issue_token($lid, $nick, 0),
         ],
     ];
 }

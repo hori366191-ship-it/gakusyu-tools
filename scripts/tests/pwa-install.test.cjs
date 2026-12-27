@@ -80,6 +80,46 @@ test('[静的] 20 件のマニフェストが仕様どおりで、解決済み i
   assert.equal(resolvedIds.size, SLUGS.length);
   assert.equal(resolvedIds.get('https://example.test/gakusyu-tools/'), 'portal');
   assert.equal(resolvedIds.get('https://example.test/gakusyu-tools/app19/index.html'), 'app19');
+
+  // 教室タブレット用（app19 shared）マニフェストと app19 用マニフェストの整合
+  const sharedManifestPath = path.join(SITE, 'pwa', 'app19-shared', 'manifest.webmanifest');
+  assert.ok(fs.existsSync(sharedManifestPath), 'app19-shared: マニフェストがある');
+  const sharedManifest = JSON.parse(fs.readFileSync(sharedManifestPath, 'utf8'));
+  assert.equal(sharedManifest.id, '../../app19/index.html?shared=1');
+  assert.equal(sharedManifest.start_url, '../../app19/index.html?shared=1');
+  assert.equal(sharedManifest.scope, '../../app19/');
+  assert.equal(sharedManifest.name, 'レトロタイプライター英単語 (教室タブレット用)');
+  assert.equal(sharedManifest.short_name, '英単語(教室)');
+  assert.equal(sharedManifest.display, 'standalone');
+  assert.equal(sharedManifest.lang, 'ja');
+  assert.match(sharedManifest.theme_color, /^#[0-9a-fA-F]{6}$/);
+  assert.match(sharedManifest.background_color, /^#[0-9a-fA-F]{6}$/);
+  assert.ok(Array.isArray(sharedManifest.icons));
+  for (const size of [192, 512]) {
+    const icon = sharedManifest.icons.find((it) => it.sizes === size + 'x' + size);
+    assert.ok(icon, 'app19-shared: ' + size + ' アイコン定義');
+    assert.equal(icon.type, 'image/png');
+    const iconPath = path.resolve(path.dirname(sharedManifestPath), icon.src);
+    assert.ok(fs.existsSync(iconPath), 'app19-shared: ' + size + ' PNG が実在 (' + icon.src + ')');
+    const buf = fs.readFileSync(iconPath);
+    assert.equal(buf.slice(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.equal(buf.readUInt32BE(16), size);
+    assert.equal(buf.readUInt32BE(20), size);
+  }
+  const sharedResolved = new URL(sharedManifest.id, 'https://example.test/gakusyu-tools/pwa/app19-shared/manifest.webmanifest').href;
+  assert.equal(sharedResolved, 'https://example.test/gakusyu-tools/app19/index.html?shared=1');
+  assert.ok(!resolvedIds.has(sharedResolved), 'app19-shared の解決済み id は他と重複しない');
+
+  const appManifestSharedPath = path.join(SITE, 'app19', 'app-manifest-shared.json');
+  assert.ok(fs.existsSync(appManifestSharedPath), 'site/app19/app-manifest-shared.json がある');
+  const appManifestShared = JSON.parse(fs.readFileSync(appManifestSharedPath, 'utf8'));
+  assert.equal(appManifestShared.id, './index.html?shared=1');
+  assert.equal(appManifestShared.start_url, './index.html?shared=1');
+  assert.equal(appManifestShared.scope, './');
+  assert.equal(appManifestShared.name, 'レトロタイプライター英単語 (教室タブレット用)');
+  assert.equal(appManifestShared.short_name, '英単語(教室)');
+  assert.equal(appManifestShared.display, 'standalone');
+  assert.ok(Array.isArray(appManifestShared.icons) && appManifestShared.icons.length >= 1);
 });
 
 test('[静的] ポータルと全 19 アプリの head に manifest / apple-touch-icon / pwa-install.js がある', () => {
@@ -133,6 +173,12 @@ test('[静的] ポータルと全 19 アプリの head に manifest / apple-touc
   assert.match(templateHead, /<link rel="manifest" href="\.\/app-manifest\.json">/);
   assert.match(templateHead, /<link rel="apple-touch-icon" href="\.\.\/pwa\/icons\/app19-180\.png">/);
   assert.match(templateHead, /<script defer src="\.\.\/shared\/pwa-install\.js"><\/script>/);
+  // ?shared=1 起動時は pwa-install.js より前に共有端末用マニフェストへ差し替える
+  const manifestLinkAt = templateHead.indexOf('<link rel="manifest" href="./app-manifest.json">');
+  const sharedSwitchAt = templateHead.indexOf("setAttribute('href', './app-manifest-shared.json')");
+  const installScriptAt = templateHead.indexOf('<script defer src="../shared/pwa-install.js"></script>');
+  assert.ok(manifestLinkAt >= 0 && sharedSwitchAt > manifestLinkAt && installScriptAt > sharedSwitchAt, 'manifest 差し替えスクリプトの位置');
+  assert.match(templateHead, /params\.get\('shared'\) !== '1'/);
 
   // app19 の既存 app-manifest.json に id と PNG アイコンが追加されている
   const app19Manifest = JSON.parse(readSite('app19/app-manifest.json'));
@@ -148,7 +194,7 @@ test('[静的] ポータル全カードが card-slot で包まれ、兄弟に「
   const html = readSite('index.html');
   const cardRe = /<a class="card (subj--\w+)" href="\.\/(app\d+)\/" target="_blank" rel="noopener">[\s\S]*?<\/a>/g;
   const cards = [...html.matchAll(cardRe)];
-  assert.equal(cards.length, 18, 'ポータルのカードは 18 枚');
+  assert.equal(cards.length, 18, '通常カードは 18 枚');
 
   for (const m of cards) {
     const app = m[2];
@@ -176,9 +222,17 @@ test('[静的] ポータル全カードが card-slot で包まれ、兄弟に「
 
   const slotCount = (html.match(/<div class="card-slot">/g) || []).length;
   const btnCount = (html.match(/class="card-install-btn"/g) || []).length;
-  assert.equal(slotCount, 18, 'card-slot は 18 個');
-  assert.equal(btnCount, 18, 'card-install-btn は 18 個');
+  assert.equal(slotCount, 19, 'card-slot は 19 個（アプリ19種＋教室タブレット用別カード）');
+  assert.equal(btnCount, 19, 'card-install-btn は 19 個');
   assert.ok(!/<a\b[^>]*>(?:(?!<\/a>)[\s\S])*?<button\b/.test(html), '<a> 内に <button> をネストしない');
+
+  // 教室タブレット用（?shared=1）の別カードが app19 カード直後に追加されている
+  const sharedCardRe = /<div class="card-slot">\s*<a class="card subj--eng" href="\.\/app19\/\?shared=1" target="_blank" rel="noopener">[\s\S]*?<h3 class="card__title">レトロタイプライター英単語 \(教室タブレット用\)<\/h3>[\s\S]*?<\/a>\s*<button type="button" class="card-install-btn" data-pwa-install data-pwa-url="\.\/app19\/\?shared=1" data-pwa-manifest="\.\/pwa\/app19-shared\/manifest\.webmanifest" data-pwa-name="レトロタイプライター英単語 \(教室タブレット用\)" aria-label="レトロタイプライター英単語 \(教室タブレット用\)をホーム画面に追加"[\s\S]*?>[\s\S]*?ホームに追加<\/button>\s*<\/div>/;
+  const sharedCard = sharedCardRe.exec(html);
+  assert.ok(sharedCard, '教室タブレット用の別カード・PWAボタンがある');
+  const firstApp19CardAt = html.indexOf('<a class="card subj--eng" href="./app19/" target="_blank" rel="noopener">');
+  assert.ok(firstApp19CardAt >= 0 && sharedCard.index > firstApp19CardAt, 'app19 カードより後に配置');
+  assert.ok(!/<button\b/.test(sharedCard[0].slice(0, sharedCard[0].indexOf('</a>'))), '共有端末カードの <a> 内に button が無い');
 
   // 3 テーマとも card-slot / card-install-btn のスタイルを持つ
   assert.match(html, /\.card-slot \{/);
@@ -281,12 +335,15 @@ test('[vm] stripInstallParam / buildInstallUrl / resolveManifestUrl', () => {
   );
   assert.equal(api.stripInstallParam('/g/app1/?theme=pop'), '/g/app1/?theme=pop');
   assert.equal(api.stripInstallParam('/g/app1/?theme=pop#call'), '/g/app1/?theme=pop#call');
+  // 教室タブレット用 shared=1 は install 除去後も保持される
+  assert.equal(api.stripInstallParam('/g/app19/?shared=1&install=1'), '/g/app19/?shared=1');
 
   // install=1 を付与（既存クエリ・hash を維持し、重複させない）
   assert.equal(api.buildInstallUrl('/g/app1/'), '/g/app1/?install=1');
   assert.equal(api.buildInstallUrl('/g/app1/?theme=pop#sec'), '/g/app1/?theme=pop&install=1#sec');
   assert.equal(api.buildInstallUrl('/g/app1/?install=1&theme=pop'), '/g/app1/?theme=pop&install=1');
   assert.equal(api.buildInstallUrl(api.buildInstallUrl('/g/app1/?theme=pop')), '/g/app1/?theme=pop&install=1');
+  assert.equal(api.buildInstallUrl('/g/app19/?shared=1'), '/g/app19/?shared=1&install=1');
 
   // 相対マニフェスト URL を基準 URL から解決する
   assert.equal(

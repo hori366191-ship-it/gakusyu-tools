@@ -1,22 +1,40 @@
-# app19 さくらレンタルサーバー API 配置手順
+# app19 さくらレンタルサーバー API・講師管理ページ 配置手順
 
 ## 1. ディレクトリ構成（公開ディレクトリ外へ DB を配置）
 - API 公開先（例）: `~/www/gakusyu-api/app19/`
-  - `db.php`, `auth.php`, `stats.php`, `record.php`, `sync.php`, `config.php`
+  - `.htaccess`, `db.php`, `auth.php`, `stats.php`, `record.php`, `sync.php`, `config.php`（`600`）
+  - 講師専用管理ページ: `~/www/gakusyu-api/app19/admin/`
+    - `.htaccess`（一覧禁止・`noindex`・`lib.php` 等の直接アクセス 403 遮断）
+    - `lib.php`, `index.php`
   - ※ `test_api.php` / `config.example.php` はアップロード不要
+  - ※ GitHub Pages（`site/`）には講師管理ページを一切配置しない
 - SQLite3 DB 保存先（公開ディレクトリ外）: `~/data/app19/app19.sqlite`（ディレクトリ権限 `700`）
+- バックアップ保存先（公開ディレクトリ外）: `~/data/app19/backups/`（ディレクトリ権限 `700`・ファイル `600`）
 
 ## 2. 設定ファイル（`config.php`）
-`config.example.php` を `config.php` としてコピーし、以下を設定する：
+`config.example.php` を `config.php` としてコピーし、権限を `600` に設定したうえで以下を設定する：
 - `db_path`: `/home/<アカウント>/data/app19/app19.sqlite`
 - `token_secret`: 32バイト以上のランダム文字列（例: `openssl rand -hex 32`）
 - `allowed_origins`: `https://hori366191-ship-it.github.io` 等
+- `admin_password_hash`: 講師管理ページのパスワードハッシュ（未設定のままでは fail-closed で利用不可）
+  ```bash
+  php -r 'echo password_hash("新しい管理パスワード", PASSWORD_DEFAULT), PHP_EOL;'
+  ```
+- `admin_session_ttl_sec`: 無操作タイムアウト秒数（既定 `1800` = 30 分）
+- `admin_backup_dir`: `/home/<アカウント>/data/app19/backups`
 
-## 3. フロントエンド接続
-- `site/app19/index.html` を開く際、クエリ `?api=https://<ドメイン>/gakusyu-api/app19`（または本公開時に `API_BASE` 既定値を設定）で自動同期。
-- 未接続・オフライン時はエラーを出さず `localStorage` へ自動保存される。
+## 3. 講師向けアカウント管理ページ（`admin/`）の主な機能
+- 生徒アカウント検索・集計一覧（学習語数・習得／苦手・セッション数・最終利用・作成日）
+- PIN 再設定（4〜6 桁半角英数字・大文字正規化、同時に `learners.token_version` を加算して既存端末トークンを即 401 失効、再設定直後の 1 回のみ控えコピー・印刷に対応）
+- 強制ログアウト（PIN 不変のまま `token_version` 加算で全端末ログアウト）
+- アカウント削除（誤操作防止のためニックネーム完全一致入力を必須、`ON DELETE CASCADE`）
+- 手動 SQLite 一貫バックアップ作成（最新 20 世代保持）および直近監査ログ表示（平文 PIN 不記録）
 
-## 4. ローカル結合テスト
+## 4. フロントエンド接続
+- `site/app19/index.html` の `API_BASE` 既定値（または `?api=https://<ドメイン>/gakusyu-api/app19`）で自動同期。
+- 通常版は未接続・オフライン時はエラーを出さず `localStorage` へ自動保存。教室タブレット用（`?shared=1`）はオンライン専用・`localStorage` 完全隔離。
+
+## 5. 結合テスト（全 31 項目）
 ```bash
 php site-src/app19/api/test_api.php
 ```

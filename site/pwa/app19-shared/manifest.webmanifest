@@ -1,0 +1,25 @@
+{
+  "id": "../../app19/index.html?shared=1",
+  "name": "レトロタイプライター英単語 (教室タブレット用)",
+  "short_name": "英単語(教室)",
+  "start_url": "../../app19/index.html?shared=1",
+  "scope": "../../app19/",
+  "display": "standalone",
+  "lang": "ja",
+  "theme_color": "#1a120b",
+  "background_color": "#1a120b",
+  "icons": [
+    {
+      "src": "../icons/app19-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/app19-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

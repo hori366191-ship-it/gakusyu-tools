@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 
 function app19_handle_record(array $in, PDO $pdo): array {
-    $auth = app19_verify_token((string)($in['token'] ?? ''));
+    $auth = app19_verify_token((string)($in['token'] ?? ''), $pdo);
     if (!$auth) {
         return ['status' => 401, 'body' => ['ok' => false, 'error' => 'unauthorized']];
     }

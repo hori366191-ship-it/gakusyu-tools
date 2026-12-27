@@ -173,6 +173,11 @@ function createUiHarness(opts = {}) {
       computePaperActiveBand,
       isPaperPartialEligible,
       shouldIdleSuspendAudio,
+      SHARED_CONFIRM_IDLE_MS,
+      SHARED_AUTO_LOGOUT_MS,
+      resolveSharedIdleAction,
+      SHARED_ISOLATED_STORAGE_KEYS,
+      resolveAuthFormAttrs,
     };
   `;
   const ctx = vm.createContext(sandbox);
@@ -559,30 +564,48 @@ test('識別カラー自動割当: 未ログインはニュートラル、ログ
   assert.equal(h.ui.getLearnerAccent('たろう').key, origKey);
 });
 
-test('初回スタート時本人確認: 未ログイン・初回・確認済み・別ユーザー・skipConfirm の全分岐', () => {
+test('フェーズ8 本人確認要否: 通常版は常に確認不要、共有端末のみ5分〜30分の無操作で確認', () => {
   const h = createUiHarness();
 
   assert.equal(h.ui.CONFIRMED_LEARNER_KEY, 'app19_confirmed_learner_v1');
+  assert.equal(h.ui.SHARED_CONFIRM_IDLE_MS, 5 * 60 * 1000);
+  assert.equal(h.ui.SHARED_AUTO_LOGOUT_MS, 30 * 60 * 1000);
 
-  // 1. 未ログイン時は確認不要
-  assert.equal(h.ui.shouldConfirmLearnerOnStart('', ''), false);
-  assert.equal(h.ui.shouldConfirmLearnerOnStart('   ', ''), false);
-  assert.equal(h.ui.shouldConfirmLearnerOnStart(null, null), false);
+  // 1. 未ログイン時は共有端末でも確認不要
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('', '', { isShared: true, elapsedMs: 10 * 60 * 1000 }), false);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('   ', '', { isShared: true, elapsedMs: 10 * 60 * 1000 }), false);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart(null, null, { isShared: true, elapsedMs: 10 * 60 * 1000 }), false);
 
-  // 2. ログイン中かつ未確認 → 確認必須
-  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', ''), true);
-  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', null), true);
+  // 2. 通常版（isShared: false または未指定）は無操作時間に関わらず確認不要
+  const fiveMin = 5 * 60 * 1000;
+  const thirtyMin = 30 * 60 * 1000;
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { elapsedMs: 10 * 60 * 1000 }), false);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { isShared: false, elapsedMs: 10 * 60 * 1000 }), false);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', 'たろう', { elapsedMs: fiveMin }), false);
 
-  // 3. ログイン中かつ同一ユーザーで確認済み → 確認不要
-  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', 'たろう'), false);
-  assert.equal(h.ui.shouldConfirmLearnerOnStart(' たろう ', 'たろう'), false);
+  // 3. 共有端末は 5 分未満で確認不要、5 分以上 30 分未満で確認必須
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { isShared: true, elapsedMs: fiveMin - 1 }), false);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { isShared: true, elapsedMs: fiveMin }), true);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { isShared: true, elapsedMs: thirtyMin - 1 }), true);
 
-  // 4. 別ユーザーの確認フラグが残っている場合 → 確認必須
-  assert.equal(h.ui.shouldConfirmLearnerOnStart('はなこ', 'たろう'), true);
+  // 4. 共有端末でも 30 分以上は自動ログアウト側（確認ダイアログは出さない）
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { isShared: true, elapsedMs: thirtyMin }), false);
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { isShared: true, elapsedMs: thirtyMin + 1000 }), false);
 
-  // 5. skipConfirm: true（自動起動・確認モーダル通過後等）→ 常に確認不要
-  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { skipConfirm: true }), false);
-  assert.equal(h.ui.shouldConfirmLearnerOnStart('はなこ', 'たろう', { skipConfirm: true }), false);
+  // 5. skipConfirm: true は常に確認不要
+  assert.equal(h.ui.shouldConfirmLearnerOnStart('たろう', '', { isShared: true, elapsedMs: 10 * 60 * 1000, skipConfirm: true }), false);
+
+  // 6. 無操作アクション判定
+  const sharedOpts = { isShared: true, hasLearner: true };
+  assert.equal(h.ui.resolveSharedIdleAction(0, sharedOpts), 'none');
+  assert.equal(h.ui.resolveSharedIdleAction(fiveMin - 1, sharedOpts), 'none');
+  assert.equal(h.ui.resolveSharedIdleAction(fiveMin, sharedOpts), 'confirm');
+  assert.equal(h.ui.resolveSharedIdleAction(thirtyMin - 1, sharedOpts), 'confirm');
+  assert.equal(h.ui.resolveSharedIdleAction(thirtyMin, sharedOpts), 'auto_logout');
+  assert.equal(h.ui.resolveSharedIdleAction(thirtyMin + 5000, sharedOpts), 'auto_logout');
+  assert.equal(h.ui.resolveSharedIdleAction(thirtyMin, { isShared: false, hasLearner: true }), 'none');
+  assert.equal(h.ui.resolveSharedIdleAction(thirtyMin, { isShared: true, hasLearner: false }), 'none');
+  assert.equal(h.ui.resolveSharedIdleAction(NaN, sharedOpts), 'none');
 });
 
 test('待機バーのコースボタン出し分け: ログイン中は #btn-course を非表示にして1本化し、未ログイン時は両方表示', () => {
@@ -1668,4 +1691,149 @@ test('回帰（P7-5 整合）: enterLoopSleep は GL を発行せず、遅延ミ
   assert.equal(st.paperMipmapPending, false);
   assert.equal(st.paperMipmapDue, false);
   assert.equal(st.timers, 0);
+});
+
+test('フェーズ8 static contract: 認証必須ガード・共有端末モード・パスワードマネージャ・manifest 切替', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // モード判定は loadStore より前に確定する
+    const sharedIdx = html.indexOf("const isSharedDevice = urlParamsInit.get('shared') === '1';");
+    const loadIdx = html.indexOf('function loadStore() {');
+    assert.ok(sharedIdx > 0 && loadIdx > sharedIdx, 'isSharedDevice は loadStore より前に定義');
+
+    // ?shared=1 で <link rel="manifest"> を即時差し替え（head 内・pwa-install.js より前）
+    const manifestIdx = html.indexOf('rel="manifest" href="./app-manifest.json"');
+    const switchIdx = html.indexOf("setAttribute('href', './app-manifest-shared.json')");
+    const pwaInstallIdx = html.indexOf('pwa-install.js');
+    assert.ok(manifestIdx > 0 && switchIdx > manifestIdx && pwaInstallIdx > switchIdx, 'manifest 差し替えは head 内で即時実行');
+
+    // A案: 未ログイン時は練習を開始せず認証プロンプト付きコースシートを開く
+    assert.match(html, /const skipAuth = !!\(control && control\.skipAuth\) \|\| !!\(opts && opts\.skipAuth\);/);
+    assert.match(html, /if \(!skipAuth && !currentNick\) \{\s*openCourseSheet\(\{ focusAuth: true, authPrompt: true \}\);\s*return false;\s*\}/);
+    assert.match(html, /id="sync-auth-guide"[^>]*>はじめるにはログインまたははじめて登録をしてください<\/div>/);
+    assert.match(html, /authGuideVisible = authPrompt && !nick;/);
+    assert.match(html, /if \(syncAuthGuideEl\) syncAuthGuideEl\.hidden = !authGuideVisible;/);
+
+    // パスワードマネージャ対応のフォーム・属性・目アイコン
+    assert.match(html, /<form id="sync-auth-form" method="post" action="javascript:void\(0\)" novalidate>/);
+    assert.match(html, /id="btn-auth-submit"[^>]*type="submit"/);
+    assert.match(html, /syncAuthForm\?\.addEventListener\('submit', \(e\) => \{\s*e\.preventDefault\(\);\s*markUserInput\(\);\s*submitAuth\(\);\s*\}\);/);
+    assert.match(html, /id="sync-nick"[^>]*name="username"[^>]*autocomplete="username"/);
+    assert.match(html, /id="sync-pin"[^>]*type="password"[^>]*name="password"[^>]*autocomplete="new-password"/);
+    assert.match(html, /id="btn-pin-toggle"[^>]*type="button"[^>]*aria-label="PINを表示"/);
+    assert.match(html, /function resolveAuthFormAttrs\(isShared, authMode\) \{/);
+    assert.match(html, /pin: \{ type: 'password', autocomplete: isReg \? 'new-password' : 'current-password', name: 'password' \}/);
+    assert.match(html, /if \(attrs\.name\) el\.setAttribute\('name', attrs\.name\);\s*else if \(typeof el\.removeAttribute === 'function'\) el\.removeAttribute\('name'\);/);
+    assert.match(html, /function togglePinVisibility\(\) \{/);
+    assert.match(html, /btnPinToggle\.style\.display = spec\.showToggle \? '' : 'none';/);
+    assert.match(html, /if \(!isSharedDevice\) await storeBrowserCredential\(finalNick, pin\);/);
+    assert.match(html, /new PC\(\{ id: nick, password: pin, name: nick \}\)/);
+
+    // 共有端末: 隔離キー・オフライン抑止・5分確認・30分自動ログアウト・交代導線・視認性
+    assert.match(html, /const SHARED_CONFIRM_IDLE_MS = 5 \* 60 \* 1000;/);
+    assert.match(html, /const SHARED_AUTO_LOGOUT_MS = 30 \* 60 \* 1000;/);
+    assert.match(html, /const SHARED_ISOLATED_STORAGE_KEYS = \[[\s\S]*?'app19_state_v1'[\s\S]*?'app19_session_snapshot_v1'[\s\S]*?'app19_simple_mode_v1'[\s\S]*?'app19_lowercase_mode_v1'[\s\S]*?\];/);
+    assert.match(html, /if \(syncPinEl\) syncPinEl\.value = '';\s*renderSyncBox\(\);[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?store\.prefs = \{[\s\S]*?grade: '5'[\s\S]*?mode: 'normal'[\s\S]*?part: 1[\s\S]*?hintEnabled: true/);
+    assert.match(html, /if \(typeof setSimpleMode === 'function'\) setSimpleMode\(true, false\);/);
+    assert.match(html, /if \(typeof setLowercaseMode === 'function'\) setLowercaseMode\(false, false\);/);
+    assert.match(html, /if \(!isSharedDevice\) \{\s*pinVisible = false;\s*if \(typeof applyAuthFormAttrs === 'function'\) applyAuthFormAttrs\(\);\s*\}/);
+    assert.match(html, /authStatusMsg = '通信できる状態でログインしてください';/);
+    assert.match(html, /id="btn-shared-switch"[^>]*>交代<\/button>/);
+    assert.match(html, /id="btn-res-switch"[^>]*>別の人に交代<\/button>/);
+    assert.doesNotMatch(html, /id="btn-res-logout"/, '既存契約: 完了レポートに btn-res-logout を作らない');
+    assert.match(html, /function performSharedSwitch\(\) \{[\s\S]*?handleLogout\(\);[\s\S]*?openCourseSheet\(\{ focusAuth: true \}\);/);
+    assert.match(html, /showToast\(auto \? '長時間操作がなかったため自動ログアウトしました' : 'ログアウトしました'\);/);
+    assert.match(html, /const guestLabel = isSharedDevice \? 'ゲスト（教室タブレット用）' : 'ゲスト（未ログイン）';/);
+    assert.match(html, /ctx\.fillText\('教室タブレット', bandX \+ bandW - 40, y \+ 34, 180\);/);
+    assert.match(html, /if \(isSharedDevice && \(store\.learner\?\.nickname \|\| ''\)\.trim\(\)\) \{[\s\S]*?elapsed >= SHARED_AUTO_LOGOUT_MS[\s\S]*?performSharedAutoLogout\(\)/);
+    assert.match(html, /window\.__appTest = \{[\s\S]*?Object\.assign\(\{ skipConfirm: true, skipAuth: true \}, control \|\| \{\}\)/);
+    assert.match(html, /\{ skipConfirm: true, skipAuth: true \}\);/);
+  }
+});
+
+test('フェーズ8 認証フォーム属性: 通常版はパスワードマネージャ対応、共有端末は text/off/name なしで保存抑止', () => {
+  const h = createUiHarness();
+  assert.deepEqual(JSON.parse(JSON.stringify(h.ui.SHARED_ISOLATED_STORAGE_KEYS)), [
+    'app19_state_v1',
+    'app19_session_snapshot_v1',
+    'app19_simple_mode_v1',
+    'app19_lowercase_mode_v1',
+  ]);
+
+  const reg = h.ui.resolveAuthFormAttrs(false, 'register');
+  assert.deepEqual(JSON.parse(JSON.stringify(reg)), {
+    nick: { type: 'text', autocomplete: 'username', name: 'username' },
+    pin: { type: 'password', autocomplete: 'new-password', name: 'password' },
+    showToggle: true,
+    storeCredential: true,
+  });
+  const login = h.ui.resolveAuthFormAttrs(false, 'login');
+  assert.equal(login.pin.type, 'password');
+  assert.equal(login.pin.autocomplete, 'current-password');
+  assert.equal(login.pin.name, 'password');
+  assert.equal(login.showToggle, true);
+  assert.equal(login.storeCredential, true);
+
+  for (const mode of ['register', 'login']) {
+    const shared = h.ui.resolveAuthFormAttrs(true, mode);
+    assert.deepEqual(JSON.parse(JSON.stringify(shared)), {
+      nick: { type: 'text', autocomplete: 'off', name: null },
+      pin: { type: 'text', autocomplete: 'off', name: null },
+      showToggle: false,
+      storeCredential: false,
+    });
+  }
+});
+
+test('フェーズ8 共有端末の localStorage 隔離: 保存データを読まず・書かず・既存キーへ触れない', () => {
+  const SRC = TEMPLATE_HTML;
+  const start = SRC.indexOf('  const VALID_GRADE_MODES =');
+  const end = SRC.indexOf('  function getWordStat(id)');
+  assert.ok(start >= 0 && end > start, 'loadStore/saveStore 領域を抽出できる');
+  const block = SRC.slice(start, end);
+
+  function runStore(isShared, seeded) {
+    const storage = new Map(Object.entries(seeded || {}));
+    const sandbox = {
+      isSharedDevice: isShared,
+      localStorage: {
+        getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+        setItem: (k, v) => { storage.set(k, String(v)); },
+        removeItem: (k) => { storage.delete(k); },
+      },
+      JSON, Object, Array, Number, String,
+    };
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(block + '\nglobalThis.__storeApi = { store, loadStore, saveStore };', ctx);
+    return { ...ctx.__storeApi, storage };
+  }
+
+  const seededState = JSON.stringify({
+    stats: { 'e5:apple:noun': { status: 'mastered', streak: 3, attempts: 3, correct: 3, wrong: 0, lastAt: 100 } },
+    sessions: [{ at: 100, grade: '5', mode: 'normal', part: 1, total: 10, correct: 10 }],
+    prefs: { grade: '3', mode: 'test', weakScope: '4', lastGradeMode: 'test', part: 7, pos: 'verb', count: 30, hintEnabled: false },
+    learner: { nickname: 'まえのひと', token: 'tok_old', id: 9 },
+  });
+
+  // 通常版: 既存の自宅ゲスト履歴・ログイン状態をそのまま読み込み、保存もする
+  const normal = runStore(false, { app19_state_v1: seededState });
+  assert.equal(normal.store.learner.nickname, 'まえのひと');
+  assert.equal(normal.store.stats['e5:apple:noun'].status, 'mastered');
+  assert.equal(normal.store.sessions.length, 1);
+  assert.equal(normal.store.prefs.grade, '3');
+  normal.store.stats['e5:dog:noun'] = { status: 'weak', streak: 0, attempts: 1, correct: 0, wrong: 1, lastAt: 200 };
+  normal.saveStore();
+  assert.match(normal.storage.get('app19_state_v1'), /e5:dog:noun/);
+
+  // 共有端末: 既存データがあっても完全に無視し、保存しても書き換えない
+  const shared = runStore(true, { app19_state_v1: seededState });
+  assert.equal(shared.store.learner, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(shared.store.stats)), {});
+  assert.deepEqual(JSON.parse(JSON.stringify(shared.store.sessions)), []);
+  assert.equal(shared.store.prefs.grade, '5');
+  assert.equal(shared.store.prefs.mode, 'normal');
+  assert.equal(shared.store.prefs.part, 1);
+  assert.equal(shared.store.prefs.hintEnabled, true);
+  shared.store.stats['e5:dog:noun'] = { status: 'weak' };
+  shared.saveStore();
+  assert.equal(shared.storage.get('app19_state_v1'), seededState, '共有端末では既存 localStorage を書き換えない');
 });

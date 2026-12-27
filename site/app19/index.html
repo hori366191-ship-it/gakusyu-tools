@@ -11,6 +11,14 @@
 <title>レトロタイプライター英単語</title>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="./app-manifest.json">
+<script>
+  (function () {
+    var params = new URLSearchParams(location.search);
+    if (params.get('shared') !== '1') return;
+    var link = document.querySelector('link[rel="manifest"]');
+    if (link) link.setAttribute('href', './app-manifest-shared.json');
+  })();
+</script>
 <link rel="apple-touch-icon" href="../pwa/icons/app19-180.png">
 <script src="../shared/transport.js" onerror="void 0"></script>
 <script src="../shared/classroom-session.js" onerror="void 0"></script>
@@ -475,6 +483,18 @@
     font-family: "Courier New", "Yu Mincho", monospace;
   }
   .sync-input:focus { outline: 1.5px solid #842318; border-color: #842318; }
+  .sync-auth-guide {
+    margin: 0 0 7px; padding: 6px 9px; border: 1px solid rgba(140, 32, 22, .45);
+    border-left: 4px solid #8c2016; background: #f8e9e2; color: #6f1c13;
+    font-size: 12px; font-weight: 700; border-radius: 2px;
+  }
+  .sync-auth-guide[hidden] { display: none; }
+  .btn-pin-toggle {
+    padding: 4px 7px; display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+  }
+  .btn-pin-toggle[aria-pressed="true"] {
+    background: linear-gradient(180deg, #eadbc0 0%, #d8c29d 100%); border-color: #6a4c28;
+  }
   #print-card-area { display: none; }
   @media print {
     body > *:not(#print-card-area) { display: none !important; }
@@ -589,6 +609,7 @@
 <div class="corner-bar">
   <button id="btn-start" class="pill pill-start" type="button">▶ スタート</button>
   <button id="btn-user-badge" class="pill user-badge" type="button" title="ログイン・ユーザー切替"><span class="user-badge-dot" aria-hidden="true"></span><span class="user-badge-name">ログイン</span></button>
+  <button id="btn-shared-switch" class="pill" type="button" style="display:none" aria-label="別の人に交代">交代</button>
   <button id="btn-course" class="pill" type="button">コース</button>
   <button id="btn-word-search" class="pill" type="button">検索</button>
   <button id="btn-karte" class="pill" type="button">カルテ</button>
@@ -632,6 +653,7 @@
       <div class="sync-box" id="sync-box">
         <!-- 状態①：未ログイン時（はじめて登録／ログイン切替・控え出力ボタンは非表示） -->
         <div id="sync-guest-view">
+          <div id="sync-auth-guide" class="sync-auth-guide" hidden>はじめるにはログインまたははじめて登録をしてください</div>
           <div class="sync-head">
             <div class="sync-mode-tabs" role="tablist" aria-label="登録・ログイン切替">
               <button id="btn-auth-tab-register" class="sync-tab active" type="button" role="tab" aria-selected="true" data-auth-mode="register">はじめて登録</button>
@@ -639,12 +661,15 @@
             </div>
             <span id="sync-guest-status" class="sync-status">ローカル保存中</span>
           </div>
-          <div class="sync-row">
-            <input id="sync-nick" class="sync-input" type="text" maxlength="16" placeholder="ニックネーム" autocomplete="off">
-            <input id="sync-pin" class="sync-input" type="text" maxlength="6" placeholder="PIN(4〜6桁)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:104px;letter-spacing:.08em">
-            <button id="btn-pin-gen" class="btn-sub" type="button" title="ランダムな4桁PINを自動生成">PIN生成</button>
-            <button id="btn-auth-submit" class="btn-sub btn-auth-exec" type="button">登録する</button>
-          </div>
+          <form id="sync-auth-form" method="post" action="javascript:void(0)" novalidate>
+            <div class="sync-row">
+              <input id="sync-nick" class="sync-input" type="text" name="username" maxlength="16" placeholder="ニックネーム" autocomplete="username">
+              <input id="sync-pin" class="sync-input" type="password" name="password" maxlength="6" placeholder="PIN(4〜6桁)" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:104px;letter-spacing:.08em">
+              <button id="btn-pin-toggle" class="btn-sub btn-pin-toggle" type="button" aria-label="PINを表示" aria-pressed="false" title="PINの表示／非表示"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12s4-7 10.5-7 10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              <button id="btn-pin-gen" class="btn-sub" type="button" title="ランダムな4桁PINを自動生成">PIN生成</button>
+              <button id="btn-auth-submit" class="btn-sub btn-auth-exec" type="submit">登録する</button>
+            </div>
+          </form>
         </div>
         <!-- 状態②・③：登録完了後／ログイン中 -->
         <div id="sync-authed-view" style="display:none">
@@ -705,6 +730,7 @@
     <div class="cta-row">
       <button id="btn-res-retry" class="btn-sub" type="button">もう一度</button>
       <button id="btn-res-next" class="btn-primary" type="button">次のパートへ</button>
+      <button id="btn-res-switch" class="btn-sub" type="button" style="display:none">別の人に交代</button>
     </div>
   </div>
 </div>
@@ -721,8 +747,8 @@
       <span id="confirm-user-label" class="confirm-user-label"></span>
     </div>
     <div class="confirm-user-actions">
-      <button id="btn-confirm-user-switch" class="btn-sub" type="button">別の人に切替</button>
-      <button id="btn-confirm-user-ok" class="btn-primary" type="button">開始</button>
+      <button id="btn-confirm-user-switch" class="btn-sub" type="button">別の人に交代</button>
+      <button id="btn-confirm-user-ok" class="btn-primary" type="button">はい、続ける</button>
     </div>
   </div>
 </div>
@@ -2434,6 +2460,7 @@
 
   // モバイル自動判定（?quality=mobile / ?quality=desktop、互換で ?mobile=1 / ?mobile=0 で強制切替可能）
   const urlParamsInit = new URLSearchParams(location.search);
+  const isSharedDevice = urlParamsInit.get('shared') === '1';
   const urlQuality = (urlParamsInit.get('quality') || '').toLowerCase();
   const urlMobile = urlParamsInit.get('mobile');
   const isMobile = urlQuality === 'mobile'
@@ -2456,6 +2483,8 @@
   const btnStart = document.getElementById('btn-start');
   const btnUserBadge = document.getElementById('btn-user-badge');
   const userBadgeNameEl = btnUserBadge ? btnUserBadge.querySelector('.user-badge-name') : null;
+  const btnSharedSwitch = document.getElementById('btn-shared-switch');
+  const btnResSwitch = document.getElementById('btn-res-switch');
   const btnExitPlay = document.getElementById('btn-exit-play');
   const btnCourseChip = document.getElementById('btn-course-chip');
   const btnCourse = document.getElementById('btn-course');
@@ -2502,6 +2531,8 @@
 
   let isPracticing = false;
   let idleViewMode = 0;
+  let lastActivityAt = Date.now();
+  let sharedAutoLogoutTimer = 0;
 
   const GRADES = [
     { id: '5', short: '★1', label: '★1', cumRange: '★1', guide: '英検5級合格〜網羅目安（中学入門）', shortGuide: '5級合格〜網羅' },
@@ -2709,6 +2740,9 @@
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 1, pos: 'noun', count: 10, hintEnabled: true,
     };
+    if (isSharedDevice) {
+      return { stats: {}, sessions: [], prefs: defaultPrefs, learner: null };
+    }
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
@@ -2735,6 +2769,7 @@
   }
   const store = loadStore();
   function saveStore() {
+    if (isSharedDevice) return;
     try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (_) {}
   }
 
@@ -3404,16 +3439,29 @@
     return Object.assign({}, LEARNER_ACCENT_PALETTE[idx]);
   }
 
-  // 6. 初回スタート時だけの本人確認判定
+  // 6. 共有端末の無操作判定と本人確認要否（通常版は本人確認なし・共有端末は 5 分以上 30 分未満のみ確認）
   const CONFIRMED_LEARNER_KEY = 'app19_confirmed_learner_v1';
+  const SHARED_CONFIRM_IDLE_MS = 5 * 60 * 1000;
+  const SHARED_AUTO_LOGOUT_MS = 30 * 60 * 1000;
+
+  function resolveSharedIdleAction(elapsedMs, opts) {
+    const o = opts || {};
+    if (!o.isShared || !o.hasLearner) return 'none';
+    const e = Number(elapsedMs);
+    if (!Number.isFinite(e) || e < 0) return 'none';
+    if (e >= SHARED_AUTO_LOGOUT_MS) return 'auto_logout';
+    if (e >= SHARED_CONFIRM_IDLE_MS) return 'confirm';
+    return 'none';
+  }
 
   function shouldConfirmLearnerOnStart(nickname, confirmedNickname, opts) {
-    if (opts && opts.skipConfirm) return false;
+    const o = opts || {};
+    if (o.skipConfirm) return false;
     const nick = String(nickname || '').trim();
     if (!nick) return false;
-    const confirmed = String(confirmedNickname || '').trim();
-    if (confirmed === nick) return false;
-    return true;
+    const elapsed = Number(o.elapsedMs);
+    if (!Number.isFinite(elapsed)) return false;
+    return resolveSharedIdleAction(elapsed, { isShared: !!o.isShared, hasLearner: true }) === 'confirm';
   }
 
   // 7. 待機バーのユーザー名バッジとコースボタンの出し分け（ログイン中は1本化）
@@ -3870,6 +3918,57 @@
     if (s.alreadySuspended) return false;
     return true;
   }
+
+  // フェーズ8：共有端末モードの localStorage 隔離対象キーと認証フォーム（パスワードマネージャ）属性
+  const SHARED_ISOLATED_STORAGE_KEYS = [
+    'app19_state_v1',
+    'app19_session_snapshot_v1',
+    'app19_simple_mode_v1',
+    'app19_lowercase_mode_v1',
+  ];
+
+  function resolveAuthFormAttrs(isShared, authMode) {
+    const isReg = authMode !== 'login';
+    if (isShared) {
+      return {
+        nick: { type: 'text', autocomplete: 'off', name: null },
+        pin: { type: 'text', autocomplete: 'off', name: null },
+        showToggle: false,
+        storeCredential: false,
+      };
+    }
+    return {
+      nick: { type: 'text', autocomplete: 'username', name: 'username' },
+      pin: { type: 'password', autocomplete: isReg ? 'new-password' : 'current-password', name: 'password' },
+      showToggle: true,
+      storeCredential: true,
+    };
+  }
+
+  function applyAuthFormAttrs() {
+    if (!syncNickEl || !syncPinEl) return;
+    const spec = resolveAuthFormAttrs(isSharedDevice, authMode);
+    const applyEl = (el, attrs, pinField) => {
+      const type = (pinField && attrs.type === 'password' && pinVisible) ? 'text' : attrs.type;
+      el.setAttribute('type', type);
+      el.setAttribute('autocomplete', attrs.autocomplete);
+      if (attrs.name) el.setAttribute('name', attrs.name);
+      else if (typeof el.removeAttribute === 'function') el.removeAttribute('name');
+    };
+    applyEl(syncNickEl, spec.nick, false);
+    applyEl(syncPinEl, spec.pin, true);
+    if (btnPinToggle) {
+      btnPinToggle.style.display = spec.showToggle ? '' : 'none';
+      btnPinToggle.setAttribute('aria-pressed', pinVisible ? 'true' : 'false');
+      btnPinToggle.setAttribute('aria-label', pinVisible ? 'PINを隠す' : 'PINを表示');
+    }
+  }
+
+  function togglePinVisibility() {
+    if (isSharedDevice) return;
+    pinVisible = !pinVisible;
+    applyAuthFormAttrs();
+  }
   // TESTABLE-APP19-UI-END
 
   function getConfirmedLearner() {
@@ -3890,6 +3989,10 @@
 
   function renderUserBadge() {
     syncCornerUserControls(store.learner?.nickname || '', btnUserBadge, userBadgeNameEl, btnCourse);
+    if (btnSharedSwitch) {
+      const nick = (store.learner?.nickname || '').trim();
+      btnSharedSwitch.style.display = (isSharedDevice && nick) ? '' : 'none';
+    }
   }
 
   function syncLearnerDisplay(immediate) {
@@ -3904,13 +4007,15 @@
 
   const urlSimpleParam = urlParamsInit.get('simple');
   let storedSimpleVal = null;
-  try { storedSimpleVal = localStorage.getItem(SIMPLE_MODE_KEY); } catch (_) {}
-  let simpleMode = resolveInitialSimpleMode(urlSimpleParam, storedSimpleVal);
+  if (!isSharedDevice) {
+    try { storedSimpleVal = localStorage.getItem(SIMPLE_MODE_KEY); } catch (_) {}
+  }
+  let simpleMode = resolveInitialSimpleMode(urlSimpleParam, isSharedDevice ? null : storedSimpleVal);
   syncSimpleModeButtons(simpleMode, btnSimple, btnSimplePlay);
 
   function setSimpleMode(nextVal, persist = true) {
     simpleMode = !!nextVal;
-    if (persist) {
+    if (persist && !isSharedDevice) {
       try { localStorage.setItem(SIMPLE_MODE_KEY, simpleMode ? '1' : '0'); } catch (_) {}
     }
     if (simpleMode && !isPracticing && idleViewMode === 3) {
@@ -3930,13 +4035,15 @@
   // --- 小文字モード（表示＆3D キートップのリアルタイム切替） ---
   const urlLowerParam = urlParamsInit.get('lower');
   let storedLowerVal = null;
-  try { storedLowerVal = localStorage.getItem(LOWERCASE_MODE_KEY); } catch (_) {}
-  let lowercaseMode = resolveInitialLowercaseMode(urlLowerParam, storedLowerVal);
+  if (!isSharedDevice) {
+    try { storedLowerVal = localStorage.getItem(LOWERCASE_MODE_KEY); } catch (_) {}
+  }
+  let lowercaseMode = resolveInitialLowercaseMode(urlLowerParam, isSharedDevice ? null : storedLowerVal);
   syncLowercaseModeButtons(lowercaseMode, btnCase, btnCasePlay);
 
   function setLowercaseMode(nextVal, persist = true) {
     lowercaseMode = !!nextVal;
-    if (persist) {
+    if (persist && !isSharedDevice) {
       try { localStorage.setItem(LOWERCASE_MODE_KEY, lowercaseMode ? '1' : '0'); } catch (_) {}
     }
     syncLowercaseModeButtons(lowercaseMode, btnCase, btnCasePlay);
@@ -4049,6 +4156,7 @@
 
   function saveSessionSnapshot() {
     cancelScheduledSaveSessionSnapshot();
+    if (isSharedDevice) return;
     try {
       const snap = buildSessionSnapshot({
         learnerNickname: store.learner?.nickname || '',
@@ -4070,10 +4178,12 @@
 
   function clearSessionSnapshot() {
     cancelScheduledSaveSessionSnapshot();
+    if (isSharedDevice) return;
     try { localStorage.removeItem(SESSION_SNAPSHOT_KEY); } catch (_) {}
   }
 
   function readEvaluatedSessionSnapshot() {
+    if (isSharedDevice) return { valid: false, reason: 'missing' };
     let raw = null;
     try {
       const s = localStorage.getItem(SESSION_SNAPSHOT_KEY);
@@ -4335,10 +4445,29 @@
   async function startPractice(opts, resetVisual = true, control = null) {
     if (startingPractice) return false;
     const currentNick = (store.learner?.nickname || '').trim();
+    const skipAuth = !!(control && control.skipAuth) || !!(opts && opts.skipAuth);
+    if (!skipAuth && !currentNick) {
+      openCourseSheet({ focusAuth: true, authPrompt: true });
+      return false;
+    }
     const skipConfirm = !!(control && control.skipConfirm) || !!(opts && opts.skipConfirm);
-    if (shouldConfirmLearnerOnStart(currentNick, getConfirmedLearner(), { skipConfirm })) {
+    if (isSharedDevice && currentNick && !skipConfirm) {
+      const elapsedNow = Math.max(0, Date.now() - lastActivityAt);
+      if (resolveSharedIdleAction(elapsedNow, { isShared: true, hasLearner: true }) === 'auto_logout') {
+        performSharedAutoLogout();
+        return false;
+      }
+    }
+    if (shouldConfirmLearnerOnStart(currentNick, getConfirmedLearner(), {
+      skipConfirm,
+      isShared: isSharedDevice,
+      elapsedMs: Date.now() - lastActivityAt,
+    })) {
       const cleanOpts = opts ? Object.assign({}, opts) : null;
-      if (cleanOpts && 'skipConfirm' in cleanOpts) delete cleanOpts.skipConfirm;
+      if (cleanOpts) {
+        delete cleanOpts.skipConfirm;
+        delete cleanOpts.skipAuth;
+      }
       openConfirmUserSheet({ opts: cleanOpts, resetVisual });
       return false;
     }
@@ -4396,6 +4525,8 @@
     }
     isPracticing = true;
     document.body.classList.add('is-practicing');
+    lastActivityAt = Date.now();
+    scheduleSharedAutoLogoutTimer();
     startSession(opts, resetVisual);
     viewMode = VIEW_PLAY_ZOOM;
     wasmExports?.app_set_view?.(appHandle, VIEW_PLAY_ZOOM);
@@ -4991,6 +5122,15 @@
       ctx.globalAlpha = 0.42;
       ctx.fillText(label, cx + 0.45, y, maxTextW);
       ctx.restore();
+      if (isSharedDevice) {
+        ctx.save();
+        ctx.textAlign = 'right';
+        ctx.font = `700 22px ${MINCHO_FONT}`;
+        ctx.fillStyle = accent.paperInk;
+        ctx.globalAlpha = 0.82;
+        ctx.fillText('教室タブレット', bandX + bandW - 40, y + 34, 180);
+        ctx.restore();
+      }
     } else {
       // 未ログイン時：控えめなセピアグレーのゲスト見出し
       const bandX = 216;
@@ -5011,12 +5151,13 @@
       ctx.lineTo(bandX + bandW, botY);
       ctx.stroke();
 
+      const guestLabel = isSharedDevice ? 'ゲスト（教室タブレット用）' : 'ゲスト（未ログイン）';
       ctx.font = `600 40px ${MINCHO_FONT}`;
       ctx.fillStyle = 'rgba(24, 18, 12, 0.14)';
-      ctx.fillText('ゲスト（未ログイン）', cx + 0.8, y + 0.9, bandW - 48);
+      ctx.fillText(guestLabel, cx + 0.8, y + 0.9, bandW - 48);
       ctx.fillStyle = accent.paperInk;
       ctx.globalAlpha = 0.84;
-      ctx.fillText('ゲスト（未ログイン）', cx, y, bandW - 48);
+      ctx.fillText(guestLabel, cx, y, bandW - 48);
     }
 
     ctx.restore();
@@ -6288,6 +6429,8 @@
   const syncExportRowEl = document.getElementById('sync-export-row');
   const syncNickEl = document.getElementById('sync-nick');
   const syncPinEl = document.getElementById('sync-pin');
+  const syncAuthGuideEl = document.getElementById('sync-auth-guide');
+  const btnPinToggle = document.getElementById('btn-pin-toggle');
   const btnAuthTabRegister = document.getElementById('btn-auth-tab-register');
   const btnAuthTabLogin = document.getElementById('btn-auth-tab-login');
   const btnPinGen = document.getElementById('btn-pin-gen');
@@ -6302,6 +6445,8 @@
   function isValidPin(raw) { return PIN_PATTERN.test(normalizePin(raw)); }
 
   let authMode = 'register'; // 'register'（はじめて登録・既定）| 'login'（ログイン）
+  let authGuideVisible = false; // 未ログインでスタート押下したときだけ表示する案内
+  let pinVisible = false;       // 通常版の PIN 表示切替（共有端末は常に text）
   let sessionPlainPin = '';  // メモリ限定保持（リロードで消滅、localStorage 非保存）
   let authStatusMsg = '';
   let authStatusKind = '';   // '' | 'ok' | 'err'
@@ -6464,6 +6609,8 @@
       if (syncGuestViewEl) syncGuestViewEl.style.display = '';
       if (syncAuthedViewEl) syncAuthedViewEl.style.display = 'none';
       if (syncExportRowEl) syncExportRowEl.style.display = 'none';
+      if (syncAuthGuideEl) syncAuthGuideEl.hidden = !authGuideVisible;
+      if (typeof applyAuthFormAttrs === 'function') applyAuthFormAttrs();
       const isReg = authMode === 'register';
       if (btnAuthTabRegister) {
         btnAuthTabRegister.classList.toggle('active', isReg);
@@ -6490,6 +6637,7 @@
 
     if (syncGuestViewEl) syncGuestViewEl.style.display = 'none';
     if (syncAuthedViewEl) syncAuthedViewEl.style.display = '';
+    if (syncAuthGuideEl) syncAuthGuideEl.hidden = true;
     if (btnSyncRelogin) btnSyncRelogin.style.display = hasToken ? 'none' : '';
     if (syncExportRowEl) syncExportRowEl.style.display = (hasPlainPin && !isExpired) ? '' : 'none';
     if (syncAuthedStatusEl) {
@@ -6667,7 +6815,25 @@
     }
   }
 
+  function storeBrowserCredential(nick, pin) {
+    if (isSharedDevice) return Promise.resolve(false);
+    try {
+      const nav = (typeof navigator !== 'undefined') ? navigator : null;
+      const PC = (typeof window !== 'undefined' && window.PasswordCredential)
+        || (typeof PasswordCredential !== 'undefined' ? PasswordCredential : null);
+      if (nav && nav.credentials && typeof nav.credentials.store === 'function' && PC) {
+        return Promise.resolve(nav.credentials.store(new PC({ id: nick, password: pin, name: nick })))
+          .then(() => true, () => false);
+      }
+    } catch (_) {}
+    return Promise.resolve(false);
+  }
+
   async function submitAuth() {
+    if (!isSharedDevice) {
+      pinVisible = false;
+      if (typeof applyAuthFormAttrs === 'function') applyAuthFormAttrs();
+    }
     const nick = (syncNickEl?.value || '').trim();
     const pin = normalizePin(syncPinEl?.value || '');
     if (!nick || !isValidPin(pin)) {
@@ -6704,7 +6870,10 @@
         syncState = 'idle';
         store.learner = { nickname: finalNick, token: res.data.token, id: res.data.learner_id || 0 };
         sessionPlainPin = pin;
+        authGuideVisible = false;
         saveStore();
+        if (!isSharedDevice) await storeBrowserCredential(finalNick, pin);
+        if (typeof resetSharedActivityClock === 'function') resetSharedActivityClock();
         if (typeof setConfirmedLearner === 'function') setConfirmedLearner(finalNick);
         if (typeof syncLearnerDisplay === 'function') syncLearnerDisplay(true);
         if (syncPinEl) syncPinEl.value = '';
@@ -6731,6 +6900,15 @@
         authStatusKind = 'err';
         renderSyncBox();
       }
+      return;
+    }
+
+    // 共有端末モードではオフラインのローカルログインを禁止する（ログアウト時の成績消失を防ぐ）
+    if (isSharedDevice) {
+      authStatusMsg = '通信できる状態でログインしてください';
+      authStatusKind = 'err';
+      renderSyncBox();
+      showToast('通信できる状態でログインしてください');
       return;
     }
 
@@ -6761,7 +6939,8 @@
     showToast('オフラインのためローカルへ保存しました');
   }
 
-  function handleLogout() {
+  function handleLogout(opts) {
+    const auto = !!(opts && opts.auto);
     authGeneration++;
     cancelPendingSync('logout');
     syncInFlight = null;
@@ -6774,6 +6953,29 @@
     lastSyncOkAt = 0;
     authStatusMsg = '';
     authStatusKind = '';
+    authGuideVisible = false;
+    pinVisible = false;
+    if (isSharedDevice) {
+      // 共有端末では交代時に学習設定も初期値へ戻す（級・モード・パート・簡易・小文字）
+      store.prefs = {
+        grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+        part: 1, pos: 'noun', count: 10, hintEnabled: true,
+      };
+      if (typeof setSimpleMode === 'function') setSimpleMode(true, false);
+      if (typeof setLowercaseMode === 'function') setLowercaseMode(false, false);
+      if (typeof quiz !== 'undefined' && quiz) {
+        quiz.grade = '5';
+        quiz.mode = 'normal';
+        quiz.weakScope = 'all';
+        quiz.lastGradeMode = 'normal';
+        quiz.part = 1;
+        quiz.pos = 'noun';
+        quiz.count = 10;
+        quiz.hintEnabled = true;
+      }
+    }
+    if (typeof clearSharedAutoLogoutTimer === 'function') clearSharedAutoLogoutTimer();
+    if (typeof lastActivityAt !== 'undefined') lastActivityAt = Date.now();
     setPinOutStatus('');
     saveStore();
     if (typeof clearConfirmedLearner === 'function') clearConfirmedLearner();
@@ -6785,7 +6987,7 @@
     if (typeof syncLearnerDisplay === 'function') syncLearnerDisplay(true);
     if (sheetCourse && sheetCourse.classList.contains('open')) renderCourseSheet();
     if (sheetKarte && sheetKarte.classList.contains('open')) renderKarteSheet(activeKarteTab);
-    showToast('ログアウトしました');
+    showToast(auto ? '長時間操作がなかったため自動ログアウトしました' : 'ログアウトしました');
   }
 
   async function pushWordRecordAsync(wordId, isCorrect, usedHint, responseMs) {
@@ -7107,6 +7309,10 @@
   function handlePinGenerate() {
     const pin = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
     if (syncPinEl) syncPinEl.value = pin;
+    if (!isSharedDevice) {
+      pinVisible = true;
+      if (typeof applyAuthFormAttrs === 'function') applyAuthFormAttrs();
+    }
     authStatusMsg = `PIN ${pin} を生成しました`;
     authStatusKind = '';
     renderSyncBox();
@@ -7448,6 +7654,8 @@
       const maxParts = getGradeMeta(quiz.grade).parts || 0;
       nextBtn.style.display = (quiz.mode === 'normal' && quiz.part >= 1 && quiz.part < maxParts) ? '' : 'none';
     }
+    const switchBtn = document.getElementById('btn-res-switch');
+    if (switchBtn) switchBtn.style.display = isSharedDevice ? '' : 'none';
     sheetResult.classList.add('open');
     wakeLoop(true);
   }
@@ -7548,10 +7756,10 @@
       nameEl.className = 'confirm-user-name';
       nameEl.textContent = `${nick}さん`;
       confirmUserLabelEl.appendChild(nameEl);
-      confirmUserLabelEl.appendChild(document.createTextNode(' で始めますか？'));
+      confirmUserLabelEl.appendChild(document.createTextNode(' で続けますか？'));
     }
     if (btnConfirmUserOk) {
-      btnConfirmUserOk.textContent = `${nick}さん で開始`;
+      btnConfirmUserOk.textContent = 'はい、続ける';
     }
     sheetConfirmUser.classList.add('open');
     wakeLoop(true);
@@ -7842,11 +8050,13 @@
 
   function openCourseSheet(opts) {
     const focusAuth = !!(opts && opts.focusAuth);
+    const authPrompt = !!(opts && opts.authPrompt);
     closeAllSheets();
     weakLoadError = null;
     reloginMode = false;
     courseLevelGuideOpen = false;
     const nick = (store.learner?.nickname || '').trim();
+    authGuideVisible = authPrompt && !nick;
     if (focusAuth && !nick) {
       authMode = 'login';
       authStatusMsg = '';
@@ -8127,6 +8337,14 @@
     }
   }
 
+  // パスワードマネージャ認識用フォーム送信（通常版・共有端末とも Enter / 実行ボタンをここで受ける）
+  const syncAuthForm = document.getElementById('sync-auth-form');
+  syncAuthForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    markUserInput();
+    submitAuth();
+  });
+
   // シート内クリックイベント委任
   sheetCourse.addEventListener('click', (e) => {
     if (shouldBlockSheetClick()) { e.preventDefault(); e.stopPropagation(); return; }
@@ -8225,9 +8443,11 @@
       renderSyncBox();
       return;
     }
-    if (btn.id === 'btn-auth-submit') { submitAuth(); return; }
+    // #btn-auth-submit は type="submit" のため form の submit イベント側だけで実行する（二重発火防止）
+    if (btn.id === 'btn-auth-submit') { return; }
     if (btn.id === 'btn-sync-relogin') { enterReloginMode(); return; }
     if (btn.id === 'btn-sync-logout') { handleLogout(); return; }
+    if (btn.id === 'btn-pin-toggle') { togglePinVisibility(); return; }
     if (btn.id === 'btn-pin-gen') { handlePinGenerate(); return; }
     if (btn.id === 'btn-pin-copy') { handlePinCopy(); return; }
     if (btn.id === 'btn-pin-png') { handlePinSavePng(); return; }
@@ -8308,7 +8528,9 @@
       closeAllSheets();
       const maxParts = Math.max(1, getGradeMeta(quiz.grade).parts || 1);
       startPractice({ part: Math.min(maxParts, (quiz.part || 1) + 1) }, true);
+      return;
     }
+    if (btn.id === 'btn-res-switch') { performSharedSwitch(); return; }
   });
   sheetConfirmUser?.addEventListener('click', (e) => {
     if (shouldBlockSheetClick()) { e.preventDefault(); e.stopPropagation(); return; }
@@ -8318,10 +8540,13 @@
     if (!btn) return;
     if (btn.dataset.close) { closeAllSheets(); return; }
     if (btn.id === 'btn-confirm-user-ok') {
+      lastActivityAt = Date.now();
       const nick = (store.learner?.nickname || '').trim();
       const pending = pendingStartRequest;
       if (nick) setConfirmedLearner(nick);
       closeAllSheets();
+      scheduleSharedAutoLogoutTimer();
+      if (pending && pending.resumeOnly) return;
       if (pending) {
         startPractice(pending.opts, pending.resetVisual, { skipConfirm: true });
       } else {
@@ -8330,13 +8555,12 @@
       return;
     }
     if (btn.id === 'btn-confirm-user-switch') {
-      closeAllSheets();
-      handleLogout();
-      openCourseSheet({ focusAuth: true });
+      performSharedSwitch();
       return;
     }
   });
   btnStart?.addEventListener('click', () => { markUserInput(); startPractice(null, true); });
+  btnSharedSwitch?.addEventListener('click', () => { markUserInput(); performSharedSwitch(); });
   btnUserBadge?.addEventListener('click', () => { markUserInput(); openCourseSheet({ focusAuth: true }); });
   btnExitPlay?.addEventListener('click', () => { markUserInput(); stopPractice(); });
   btnCourseChip.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
@@ -8396,8 +8620,55 @@
 
   function markUserInput() {
     lastInputTs = performance.now();
+    lastActivityAt = Date.now();
     targetFps = 60;
     wakeLoop(false);
+    if (isSharedDevice) scheduleSharedAutoLogoutTimer();
+  }
+
+  // --- 共有端末（?shared=1）の 5 分確認・30 分自動ログアウト・交代 ---
+  function clearSharedAutoLogoutTimer() {
+    if (sharedAutoLogoutTimer) {
+      clearTimeout(sharedAutoLogoutTimer);
+      sharedAutoLogoutTimer = 0;
+    }
+  }
+
+  function scheduleSharedAutoLogoutTimer() {
+    clearSharedAutoLogoutTimer();
+    if (!isSharedDevice) return;
+    if (!(store.learner?.nickname || '').trim()) return;
+    const remain = (lastActivityAt + SHARED_AUTO_LOGOUT_MS) - Date.now();
+    sharedAutoLogoutTimer = setTimeout(() => {
+      sharedAutoLogoutTimer = 0;
+      if (!isSharedDevice || !(store.learner?.nickname || '').trim()) return;
+      if (Date.now() - lastActivityAt >= SHARED_AUTO_LOGOUT_MS) {
+        performSharedAutoLogout();
+      } else {
+        scheduleSharedAutoLogoutTimer();
+      }
+    }, Math.max(1000, remain + 50));
+  }
+
+  function resetSharedActivityClock() {
+    lastActivityAt = Date.now();
+    scheduleSharedAutoLogoutTimer();
+  }
+
+  function performSharedAutoLogout() {
+    if (!isSharedDevice || !store.learner) return;
+    const wasPracticing = isPracticing;
+    closeAllSheets();
+    if (wasPracticing) stopPractice();
+    handleLogout({ auto: true });
+  }
+
+  function performSharedSwitch() {
+    const wasPracticing = isPracticing;
+    closeAllSheets();
+    if (wasPracticing) stopPractice();
+    handleLogout();
+    openCourseSheet({ focusAuth: true });
   }
 
   function syncSize(forceImmediate) {
@@ -8816,6 +9087,14 @@
           });
         }
       }
+      if (isSharedDevice && (store.learner?.nickname || '').trim()) {
+        const elapsed = Math.max(0, Date.now() - lastActivityAt);
+        if (elapsed >= SHARED_AUTO_LOGOUT_MS) {
+          performSharedAutoLogout();
+        } else if (elapsed >= SHARED_CONFIRM_IDLE_MS && !(sheetConfirmUser && sheetConfirmUser.classList.contains('open'))) {
+          openConfirmUserSheet({ opts: null, resetVisual: false, resumeOnly: true });
+        }
+      }
       if (store.learner?.token) {
         syncWithServer({ reason: 'resume' });
       }
@@ -8969,7 +9248,7 @@
       const startOpts = {};
       if (urlGrade) startOpts.grade = urlGrade;
       if (urlPart !== null) startOpts.part = parseInt(urlPart, 10) || 1;
-      await startPractice(Object.keys(startOpts).length ? startOpts : null, true, { skipConfirm: true });
+      await startPractice(Object.keys(startOpts).length ? startOpts : null, true, { skipConfirm: true, skipAuth: true });
       syncSize();
       for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
     } else {
@@ -9155,7 +9434,7 @@
         stepFrame(0.016);
       },
       async startPractice(opts, control) {
-        const res = await startPractice(opts || null, true, Object.assign({ skipConfirm: true }, control || {}));
+        const res = await startPractice(opts || null, true, Object.assign({ skipConfirm: true, skipAuth: true }, control || {}));
         flushPendingWasmOps();
         for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
         stepFrame(0.016);
@@ -9258,12 +9537,19 @@
       queue: () => quiz.queue.slice(),
       useHint: () => revealHintChar(),
       selectCourse: async (opts) => {
-        await startPractice(opts, true, { skipConfirm: true });
+        await startPractice(opts, true, { skipConfirm: true, skipAuth: true });
         flushPendingWasmOps();
         for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
         stepFrame(0.016);
       },
-      openSheet: (which) => { if (which === 'course') openCourseSheet(); else if (which === 'karte') openKarteSheet('summary'); else closeAllSheets(); },
+      openSheet: (which) => {
+        if (which === 'course') openCourseSheet();
+        else if (which === 'course-auth') openCourseSheet({ focusAuth: true, authPrompt: true });
+        else if (which === 'karte') openKarteSheet('summary');
+        else closeAllSheets();
+      },
+      isSharedDevice: () => isSharedDevice,
+      getSharedIdleState: () => ({ lastActivityAt, elapsedMs: Date.now() - lastActivityAt }),
       manifest: () => WORDS_MANIFEST,
       loadedGrades: () => Array.from(WORDS_BY_GRADE.keys()),
       ensureGradeLoaded: (g) => ensureGradeLoaded(g),

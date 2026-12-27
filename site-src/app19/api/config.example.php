@@ -17,4 +17,10 @@ return [
     'token_ttl_sec' => 60 * 60 * 24 * 30,
     // 簡易レートリミット（同一IP・1分あたりの最大リクエスト数）
     'rate_limit_per_min' => 120,
+    // 講師向け管理ページのパスワードハッシュ（password_hash で生成。未設定なら管理画面は無効）
+    'admin_password_hash' => getenv('APP19_ADMIN_PASSWORD_HASH') ?: '',
+    // 管理画面の無操作タイムアウト（秒・既定30分）
+    'admin_session_ttl_sec' => 60 * 30,
+    // 管理画面の SQLite バックアップ保存先
+    'admin_backup_dir' => getenv('APP19_BACKUP_DIR') ?: dirname(__DIR__, 3) . '/data/app19/backups',
 ];

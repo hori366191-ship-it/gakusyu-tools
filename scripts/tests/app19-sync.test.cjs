@@ -279,6 +279,7 @@ function makeFakeEl(initial = {}) {
   const attrs = {};
   return {
     style: { display: initial.display || '' },
+    hidden: !!initial.hidden,
     textContent: initial.textContent || '',
     value: initial.value || '',
     disabled: false,
@@ -313,6 +314,11 @@ function createDeviceHarness(apiBase, opts = {}) {
   const storage = new Map();
   const toasts = [];
   const renderCounts = { course: 0, karte: 0, pinOut: 0 };
+  const modeCalls = [];
+  const credentialStoreCalls = [];
+  const FakePasswordCredential = class {
+    constructor(init) { this.init = init || {}; }
+  };
 
   const store = opts.initialStore || {
     stats: {},
@@ -329,6 +335,8 @@ function createDeviceHarness(apiBase, opts = {}) {
     syncExportRowEl: makeFakeEl({ display: 'none' }),
     syncNickEl: makeFakeEl(),
     syncPinEl: makeFakeEl(),
+    syncAuthGuideEl: makeFakeEl({ hidden: true }),
+    btnPinToggle: makeFakeEl(),
     btnAuthTabRegister: makeFakeEl(),
     btnAuthTabLogin: makeFakeEl(),
     btnPinGen: makeFakeEl(),
@@ -345,9 +353,23 @@ function createDeviceHarness(apiBase, opts = {}) {
   const sandbox = {
     API_BASE: apiBase,
     VALID_WEAK_SCOPES: ['all', '5', '4', '3', 'pre2', '2', 'pre1'],
+    isSharedDevice: !!opts.isShared,
     store,
     activeKarteTab: 'summary',
     fetch: opts.fetch || global.fetch,
+    navigator: {
+      credentials: {
+        store(cred) {
+          credentialStoreCalls.push(cred && cred.init ? Object.assign({}, cred.init) : {});
+          return Promise.resolve();
+        },
+      },
+    },
+    window: { PasswordCredential: FakePasswordCredential },
+    PasswordCredential: FakePasswordCredential,
+    lastActivityAt: 0,
+    setSimpleMode(v, p) { modeCalls.push({ kind: 'simple', v: !!v, p: !!p }); },
+    setLowercaseMode(v, p) { modeCalls.push({ kind: 'lower', v: !!v, p: !!p }); },
     Date: FakeDate,
     setTimeout,
     clearTimeout,
@@ -363,6 +385,7 @@ function createDeviceHarness(apiBase, opts = {}) {
     parseInt,
     ...els,
     saveStore() {
+      if (opts.isShared) return;
       storage.set('app19_state_v1', JSON.stringify(store));
     },
     setPinOutStatus() { renderCounts.pinOut++; },
@@ -413,6 +436,8 @@ function createDeviceHarness(apiBase, opts = {}) {
     storage,
     toasts,
     renderCounts,
+    modeCalls,
+    credentialStoreCalls,
     getNow: () => nowMs,
     advanceTime: (ms) => { nowMs += ms; },
     setNow: (ms) => { nowMs = ms; },
@@ -898,6 +923,108 @@ test('6桁英数字PIN 登録→大文字／混在ログイン成功→誤PIN・
       const j = await res.json();
       assert.equal(j.error, 'invalid_credentials_format', '不正形式 error: ' + badPin);
     }
+  } finally {
+    await mock.close();
+  }
+});
+
+test('フェーズ8 静的契約: 共有端末（?shared=1）の localStorage 隔離・オフライン抑止・保存抑止の配線', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /const isSharedDevice = urlParamsInit\.get\('shared'\) === '1';/);
+    assert.match(html, /function loadStore\(\) \{[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?return \{ stats: \{\}, sessions: \[\], prefs: defaultPrefs, learner: null \};/);
+    assert.match(html, /function saveStore\(\) \{\s*if \(isSharedDevice\) return;/);
+    assert.match(html, /function saveSessionSnapshot\(\) \{[\s\S]*?if \(isSharedDevice\) return;/);
+    assert.match(html, /function clearSessionSnapshot\(\) \{[\s\S]*?if \(isSharedDevice\) return;/);
+    assert.match(html, /function readEvaluatedSessionSnapshot\(\) \{\s*if \(isSharedDevice\) return \{ valid: false, reason: 'missing' \};/);
+    assert.match(html, /resolveInitialSimpleMode\(urlSimpleParam, isSharedDevice \? null : storedSimpleVal\)/);
+    assert.match(html, /resolveInitialLowercaseMode\(urlLowerParam, isSharedDevice \? null : storedLowerVal\)/);
+    assert.match(html, /通信できる状態でログインしてください/);
+    assert.match(html, /if \(isSharedDevice\) \{\s*authStatusMsg = '通信できる状態でログインしてください';/);
+    assert.match(html, /if \(!isSharedDevice\) await storeBrowserCredential\(finalNick, pin\);/);
+    assert.match(html, /if \(isSharedDevice\) return Promise\.resolve\(false\);/);
+  }
+});
+
+test('フェーズ8 通常版: 認証成功時にブラウザ資格情報ストアへ保存し、共有端末では保存・書込を抑止する', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const normal = createDeviceHarness(baseUrl, { initialNow: 1760002000000 });
+    normal.api.setAuthMode('register');
+    normal.els.syncNickEl.value = 'save_user';
+    normal.els.syncPinEl.value = '4321';
+    await normal.api.submitAuth();
+    assert.ok(normal.store.learner && normal.store.learner.token);
+    assert.equal(normal.credentialStoreCalls.length, 1, '通常版は認証成功時に1回だけ保存要求する');
+    assert.deepEqual(normal.credentialStoreCalls[0], { id: 'save_user', password: '4321', name: 'save_user' });
+    assert.equal(normal.storage.has('app19_state_v1'), true, '通常版は localStorage へ保存する');
+
+    const shared = createDeviceHarness(baseUrl, { initialNow: 1760002010000, isShared: true });
+    shared.api.setAuthMode('register');
+    shared.els.syncNickEl.value = 'shared_user';
+    shared.els.syncPinEl.value = '8765';
+    await shared.api.submitAuth();
+    assert.ok(shared.store.learner && shared.store.learner.token);
+    assert.equal(shared.credentialStoreCalls.length, 0, '共有端末では資格情報を保存しない');
+    assert.equal(shared.storage.size, 0, '共有端末では localStorage へ書かない');
+  } finally {
+    await mock.close();
+  }
+});
+
+test('フェーズ8 共有端末: オフラインのローカルログイン抑止とログアウト時の設定リセット・自動ログアウト文言', async () => {
+  // 1. 通信失敗時はローカルアカウントを作らず案内を表示する
+  const offline = createDeviceHarness('http://127.0.0.1:1', {
+    initialNow: 1760002100000,
+    isShared: true,
+    fetch: async () => { throw new Error('offline'); },
+  });
+  offline.api.setAuthMode('register');
+  offline.els.syncNickEl.value = 'offline_user';
+  offline.els.syncPinEl.value = '1234';
+  await offline.api.submitAuth();
+  assert.equal(offline.store.learner, null, '共有端末ではオフライン登録しない');
+  assert.equal(offline.api.getState().sessionPlainPin, '');
+  assert.equal(offline.api.getState().authStatusMsg, '通信できる状態でログインしてください');
+  assert.equal(offline.api.getState().authStatusKind, 'err');
+  assert.ok(offline.toasts.includes('通信できる状態でログインしてください'));
+  assert.equal(offline.credentialStoreCalls.length, 0);
+
+  // 2. ログイン後の手動交代で prefs・簡易モード・小文字モード・成績が初期値へ戻る
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const shared = createDeviceHarness(baseUrl, { initialNow: 1760002200000, isShared: true });
+    shared.api.setAuthMode('register');
+    shared.els.syncNickEl.value = 'switch_user';
+    shared.els.syncPinEl.value = '5555';
+    await shared.api.submitAuth();
+    assert.ok(shared.store.learner);
+    shared.store.prefs = { grade: '2', mode: 'test', weakScope: '4', lastGradeMode: 'pos', part: 9, pos: 'verb', count: 30, hintEnabled: false };
+    shared.recordLocalAnswer('e5:apple:noun', { status: 'learning' });
+    shared.modeCalls.length = 0;
+
+    shared.api.handleLogout();
+    assert.equal(shared.store.learner, null);
+    assert.deepEqual(JSON.parse(JSON.stringify(shared.store.stats)), {});
+    assert.deepEqual(JSON.parse(JSON.stringify(shared.store.sessions)), []);
+    assert.equal(shared.store.prefs.grade, '5');
+    assert.equal(shared.store.prefs.mode, 'normal');
+    assert.equal(shared.store.prefs.part, 1);
+    assert.deepEqual(shared.modeCalls, [
+      { kind: 'simple', v: true, p: false },
+      { kind: 'lower', v: false, p: false },
+    ]);
+    assert.equal(shared.toasts[shared.toasts.length - 1], 'ログアウトしました');
+
+    // 3. 自動ログアウト時は専用のトーストを出す
+    shared.api.setAuthMode('login');
+    shared.els.syncNickEl.value = 'switch_user';
+    shared.els.syncPinEl.value = '5555';
+    await shared.api.submitAuth();
+    shared.api.handleLogout({ auto: true });
+    assert.equal(shared.store.learner, null);
+    assert.equal(shared.toasts[shared.toasts.length - 1], '長時間操作がなかったため自動ログアウトしました');
   } finally {
     await mock.close();
   }
