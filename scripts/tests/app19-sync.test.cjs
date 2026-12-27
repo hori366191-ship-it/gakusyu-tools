@@ -276,7 +276,8 @@ function createMockApp19Server() {
 
 function makeFakeEl(initial = {}) {
   const classes = new Set(initial.classes || []);
-  const attrs = {};
+  const attrs = Object.assign({}, initial.attrs || {});
+  const listeners = {};
   return {
     style: { display: initial.display || '' },
     hidden: !!initial.hidden,
@@ -287,6 +288,15 @@ function makeFakeEl(initial = {}) {
     focus() { this.focused = true; },
     setAttribute(k, v) { attrs[k] = String(v); },
     getAttribute(k) { return attrs[k]; },
+    removeAttribute(k) { delete attrs[k]; },
+    getAttrs() { return Object.assign({}, attrs); },
+    addEventListener(type, fn) { (listeners[type] || (listeners[type] = [])).push(fn); },
+    hasListener(type) { return !!(listeners[type] && listeners[type].length); },
+    dispatch(type, ev) {
+      const list = (listeners[type] || []).slice();
+      for (const fn of list) fn(ev);
+      return list.length;
+    },
     classList: {
       add(c) { classes.add(c); },
       remove(c) { classes.delete(c); },
@@ -316,6 +326,7 @@ function createDeviceHarness(apiBase, opts = {}) {
   const renderCounts = { course: 0, karte: 0, pinOut: 0 };
   const modeCalls = [];
   const credentialStoreCalls = [];
+  const preventSilentCalls = [];
   const FakePasswordCredential = class {
     constructor(init) { this.init = init || {}; }
   };
@@ -363,6 +374,11 @@ function createDeviceHarness(apiBase, opts = {}) {
           credentialStoreCalls.push(cred && cred.init ? Object.assign({}, cred.init) : {});
           return Promise.resolve();
         },
+        preventSilentAccess() {
+          preventSilentCalls.push(true);
+          if (opts.preventSilentReject) return Promise.reject(new Error('silent-access-denied'));
+          return Promise.resolve();
+        },
       },
     },
     window: { PasswordCredential: FakePasswordCredential },
@@ -390,6 +406,7 @@ function createDeviceHarness(apiBase, opts = {}) {
     },
     setPinOutStatus() { renderCounts.pinOut++; },
     showToast(msg) { toasts.push(msg); },
+    markUserInput() {},
     renderCourseSheet() { renderCounts.course++; },
     renderKarteSheet() { renderCounts.karte++; },
   };
@@ -438,6 +455,7 @@ function createDeviceHarness(apiBase, opts = {}) {
     renderCounts,
     modeCalls,
     credentialStoreCalls,
+    preventSilentCalls,
     getNow: () => nowMs,
     advanceTime: (ms) => { nowMs += ms; },
     setNow: (ms) => { nowMs = ms; },
@@ -1028,4 +1046,135 @@ test('フェーズ8 共有端末: オフラインのローカルログイン抑�
   } finally {
     await mock.close();
   }
+});
+
+async function waitUntil(cond, timeoutMs = 4000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (cond()) return true;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  return !!cond();
+}
+
+test('フェーズ8 共有端末: 認証入力の多層防御（起動時readonly・操作時解除・click/Enter送信・二重発火防止・双方クリア・preventSilentAccess）', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const shared = createDeviceHarness(baseUrl, { initialNow: 1760002300000, isShared: true });
+
+    // 起動時: 入力欄は readonly で初期化され、preventSilentAccess が呼ばれる
+    assert.equal(shared.els.syncNickEl.getAttribute('readonly'), '');
+    assert.equal(shared.els.syncPinEl.getAttribute('readonly'), '');
+    assert.ok(shared.preventSilentCalls.length >= 1, '起動時に preventSilentAccess が呼ばれる');
+
+    // 共有端末の配線: 入力欄は keydown、実行ボタンは click 直接リスナー
+    assert.equal(shared.els.syncNickEl.hasListener('keydown'), true, 'sync-nick に keydown リスナー');
+    assert.equal(shared.els.syncPinEl.hasListener('keydown'), true, 'sync-pin に keydown リスナー');
+    assert.equal(shared.els.btnAuthSubmit.hasListener('click'), true, 'btn-auth-submit に click リスナー');
+
+    // focus / pointerdown / touchstart で readonly 解除
+    for (const ev of ['focus', 'pointerdown', 'touchstart']) {
+      shared.els.syncNickEl.setAttribute('readonly', '');
+      shared.els.syncPinEl.setAttribute('readonly', '');
+      shared.els.syncNickEl.dispatch(ev, {});
+      shared.els.syncPinEl.dispatch(ev, {});
+      assert.equal(shared.els.syncNickEl.getAttribute('readonly'), undefined, ev + ' で nick の readonly 解除');
+      assert.equal(shared.els.syncPinEl.getAttribute('readonly'), undefined, ev + ' で pin の readonly 解除');
+    }
+
+    const authRequests = () => mock.requests.filter((r) => r.endpoint === 'auth.php').length;
+
+    // 1. click 送信: 連続2回発火させても認証は 1 回だけ（二重発火防止）＋成功後に nick/pin 双方即クリア
+    shared.api.setAuthMode('register');
+    shared.els.syncNickEl.value = 'shared_click';
+    shared.els.syncPinEl.value = '1357';
+    const preventCalls = [];
+    const clickEv = { preventDefault() { preventCalls.push('click'); } };
+    shared.els.btnAuthSubmit.dispatch('click', clickEv);
+    shared.els.btnAuthSubmit.dispatch('click', clickEv);
+    await waitUntil(() => !!shared.store.learner && shared.els.btnAuthSubmit.disabled === false && shared.els.syncPinEl.value === '');
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(authRequests(), 1, 'click 連打でも auth.php は 1 回だけ');
+    assert.equal(preventCalls.length, 2, 'click は preventDefault される');
+    assert.equal(shared.store.learner.nickname, 'shared_click');
+    assert.equal(shared.els.syncNickEl.value, '', '成功後にニックネーム入力欄もクリア');
+    assert.equal(shared.els.syncPinEl.value, '', '成功後に PIN 入力欄もクリア');
+    assert.equal(shared.credentialStoreCalls.length, 0, '共有端末では資格情報を保存しない');
+
+    // 2. ログアウト（交代）: readonly 再付与 ＋ preventSilentAccess 再呼び出し
+    const silentBefore = shared.preventSilentCalls.length;
+    shared.api.handleLogout();
+    assert.equal(shared.store.learner, null);
+    assert.equal(shared.els.syncNickEl.getAttribute('readonly'), '', 'ログアウトで readonly を再付与');
+    assert.equal(shared.els.syncPinEl.getAttribute('readonly'), '');
+    assert.equal(shared.preventSilentCalls.length, silentBefore + 1, 'ログアウト時も preventSilentAccess を呼ぶ');
+
+    // 3. Enter キー送信: 連続 keydown でも認証は 1 回だけ
+    shared.api.setAuthMode('login');
+    shared.els.syncNickEl.dispatch('focus', {});
+    shared.els.syncPinEl.dispatch('focus', {});
+    shared.els.syncNickEl.value = 'shared_click';
+    shared.els.syncPinEl.value = '1357';
+    const authBefore = authRequests();
+    const enterEv = { key: 'Enter', preventDefault() {} };
+    shared.els.syncPinEl.dispatch('keydown', enterEv);
+    shared.els.syncPinEl.dispatch('keydown', enterEv);
+    await waitUntil(() => !!shared.store.learner && shared.els.btnAuthSubmit.disabled === false && shared.els.syncNickEl.value === '');
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(authRequests(), authBefore + 1, 'Enter 連打でも auth.php は 1 回だけ');
+    assert.equal(shared.store.learner.nickname, 'shared_click');
+    assert.equal(shared.els.syncNickEl.value, '', 'Enter 認証後もニックネームをクリア');
+    assert.equal(shared.els.syncPinEl.value, '', 'Enter 認証後も PIN をクリア');
+
+    // 4. Enter 以外のキーでは送信しない
+    shared.api.handleLogout();
+    shared.els.syncNickEl.value = 'shared_click';
+    shared.els.syncPinEl.value = '1357';
+    const beforeOther = authRequests();
+    shared.els.syncNickEl.dispatch('keydown', { key: 'a', preventDefault() {} });
+    assert.equal(authRequests(), beforeOther, 'Enter 以外では送信しない');
+    assert.equal(shared.store.learner, null);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('フェーズ8 通常版: 共有端末向けの抑止配線は張られず、従来どおり <form> と資格情報ストアで動作する', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const normal = createDeviceHarness(baseUrl, { initialNow: 1760002400000 });
+    assert.equal(normal.els.syncNickEl.hasListener('keydown'), false, '通常版は keydown リスナーを付けない（<form> の submit で受ける）');
+    assert.equal(normal.els.btnAuthSubmit.hasListener('click'), false, '通常版は click 直接リスナーを付けない（二重発火防止）');
+    assert.equal(normal.preventSilentCalls.length, 0, '通常版では preventSilentAccess を呼ばない');
+    assert.equal(normal.els.syncNickEl.getAttribute('readonly'), undefined, '通常版は readonly を付与しない');
+    assert.equal(normal.els.syncPinEl.getAttribute('readonly'), undefined);
+
+    normal.api.setAuthMode('register');
+    normal.els.syncNickEl.value = 'normal_form_user';
+    normal.els.syncPinEl.value = '2468';
+    await normal.api.submitAuth();
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(normal.store.learner.nickname, 'normal_form_user');
+    assert.equal(normal.credentialStoreCalls.length, 1, '通常版は認証成功時に資格情報ストアへ保存する');
+    assert.deepEqual(normal.credentialStoreCalls[0], { id: 'normal_form_user', password: '2468', name: 'normal_form_user' });
+    assert.equal(normal.storage.has('app19_state_v1'), true, '通常版は localStorage へ保存する');
+  } finally {
+    await mock.close();
+  }
+});
+
+test('フェーズ8 共有端末: preventSilentAccess の reject は安全に握りつぶされる', async () => {
+  const dev = createDeviceHarness('http://127.0.0.1:1', {
+    initialNow: 1760002500000,
+    isShared: true,
+    preventSilentReject: true,
+    fetch: async () => { throw new Error('offline'); },
+  });
+  assert.ok(dev.preventSilentCalls.length >= 1);
+  await new Promise((r) => setTimeout(r, 30));
+  dev.api.handleLogout();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(dev.preventSilentCalls.length >= 2, 'ログアウト時も呼ばれる');
 });

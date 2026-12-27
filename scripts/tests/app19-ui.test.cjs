@@ -38,6 +38,22 @@ function extractInlineScript(html) {
   return m[0].replace(/^<script>/, '').replace(/<\/script>$/, '');
 }
 
+function extractFunctionSource(src, signaturePrefix) {
+  const start = src.indexOf(signaturePrefix);
+  if (start < 0) throw new Error('function not found: ' + signaturePrefix);
+  let i = src.indexOf('{', start);
+  let depth = 0;
+  for (; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return src.slice(start, i + 1);
+    }
+  }
+  throw new Error('unterminated function: ' + signaturePrefix);
+}
+
 function makeFakeButton() {
   const attrs = {};
   return {
@@ -1713,12 +1729,34 @@ test('フェーズ8 static contract: 認証必須ガード・共有端末モー�
     assert.match(html, /authGuideVisible = authPrompt && !nick;/);
     assert.match(html, /if \(syncAuthGuideEl\) syncAuthGuideEl\.hidden = !authGuideVisible;/);
 
-    // パスワードマネージャ対応のフォーム・属性・目アイコン
-    assert.match(html, /<form id="sync-auth-form" method="post" action="javascript:void\(0\)" novalidate>/);
-    assert.match(html, /id="btn-auth-submit"[^>]*type="submit"/);
+    // 認証フォームの静的/通常切替: 静的 HTML は共有端末向けに非<form>・type="text"（逆転構成）
+    assert.match(html, /<div id="sync-auth-form" role="group" aria-label="アカウント認証">/);
+    assert.doesNotMatch(html, /<form id="sync-auth-form"/, '静的 HTML に <form id="sync-auth-form"> を直書きしない');
+    assert.match(html, /id="btn-auth-submit"[^>]*type="button"/);
+    assert.match(html, /id="sync-nick"[^>]*autocomplete="off"[^>]*data-bwignore="true"[^>]*data-lpignore="true"[^>]*data-1p-ignore="true"[^>]*data-form-type="other"[^>]*readonly>/);
+    assert.match(html, /id="sync-pin"[^>]*type="text"[^>]*autocomplete="off"[^>]*data-bwignore="true"[^>]*data-lpignore="true"[^>]*data-1p-ignore="true"[^>]*data-form-type="other"[^>]*readonly>/);
+    assert.doesNotMatch(html, /id="sync-nick"[^>]*name="username"/, '静的 HTML に name="username" を直書きしない');
+    assert.doesNotMatch(html, /id="sync-pin"[^>]*name="password"/, '静的 HTML に name="password" を直書きしない');
+    // 通常版のみ JS 起動時に <form> ＋パスワード入力へアップグレードする
     assert.match(html, /syncAuthForm\?\.addEventListener\('submit', \(e\) => \{\s*e\.preventDefault\(\);\s*markUserInput\(\);\s*submitAuth\(\);\s*\}\);/);
-    assert.match(html, /id="sync-nick"[^>]*name="username"[^>]*autocomplete="username"/);
-    assert.match(html, /id="sync-pin"[^>]*type="password"[^>]*name="password"[^>]*autocomplete="new-password"/);
+    assert.match(html, /function upgradeAuthFormForNormalDevice\(doc, wrap, nickEl, pinEl, submitBtn\) \{/);
+    assert.match(html, /d\.createElement\('form'\)/);
+    assert.match(html, /form\.setAttribute\('method', 'post'\);[\s\S]*?form\.setAttribute\('action', 'javascript:void\(0\)'\);[\s\S]*?form\.setAttribute\('novalidate', ''\);/);
+    assert.match(html, /submitBtn\.setAttribute\('type', 'submit'\);/);
+    assert.match(html, /removeSharedAutofillOffAttrs\(el\);\s*el\.removeAttribute\('readonly'\);/);
+    assert.match(html, /if \(isSharedDevice\) \{\s*\/\/ 共有端末: 前の利用者の本人確認情報[\s\S]*?\} else \{\s*const initialAuthFormWrap = document\.getElementById\('sync-auth-form'\);\s*upgradeAuthFormForNormalDevice\(document, initialAuthFormWrap, syncNickEl, syncPinEl, btnAuthSubmit\);\s*if \(typeof applyAuthFormAttrs === 'function'\) applyAuthFormAttrs\(\);\s*\}/);
+    // 共有端末: 非<form> のため Enter は keydown、実行ボタンは click 直接リスナーで受ける
+    assert.match(html, /function handleSharedAuthKeydown\(e\) \{\s*if \(!e \|\| e\.key !== 'Enter'\) return;[\s\S]*?e\.preventDefault\(\);\s*markUserInput\(\);\s*submitAuth\(\);\s*\}/);
+    assert.match(html, /btnAuthSubmit\.addEventListener\('click', handleSharedAuthSubmitClick\);/);
+    assert.match(html, /btnAuthSubmit\.addEventListener\('click', handleSharedAuthSubmitClick\);[\s\S]*?preventSilentCredentialAccess\(\);/);
+    assert.match(html, /function applySharedAutofillOffAttrs\(el\) \{/);
+    assert.match(html, /function removeSharedAutofillOffAttrs\(el\) \{/);
+    assert.match(html, /if \(isSharedDevice\) applySharedAutofillOffAttrs\(el\);\s*else removeSharedAutofillOffAttrs\(el\);/);
+    assert.match(html, /if \(isSharedDevice && syncNickEl\) syncNickEl\.value = '';/);
+    assert.match(html, /if \(isSharedDevice\) \{\s*setAuthInputsReadonly\(\);\s*preventSilentCredentialAccess\(\);\s*\}/);
+    assert.match(html, /try \{ sessionStorage\.removeItem\(CONFIRMED_LEARNER_KEY\); \} catch \(_\) \{\}/);
+    assert.match(html, /function getConfirmedLearner\(\) \{\s*if \(isSharedDevice\) return '';/);
+    assert.match(html, /function setConfirmedLearner\(nick\) \{\s*if \(isSharedDevice\) return;/);
     assert.match(html, /id="btn-pin-toggle"[^>]*type="button"[^>]*aria-label="PINを表示"/);
     assert.match(html, /function resolveAuthFormAttrs\(isShared, authMode\) \{/);
     assert.match(html, /pin: \{ type: 'password', autocomplete: isReg \? 'new-password' : 'current-password', name: 'password' \}/);
@@ -1782,6 +1820,142 @@ test('フェーズ8 認証フォーム属性: 通常版はパスワードマネ�
       storeCredential: false,
     });
   }
+});
+
+test('フェーズ8 認証フォーム逆転構成: ビルド済み静的 HTML に <form>/password/name を直書きせず、通常版へアップグレードできる', () => {
+  // 1. ビルド済み site/app19/index.html の静的マークアップ（<script> 前のマークアップ）に禁止要素が無いこと
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    const staticMarkup = html.slice(0, html.indexOf('// TESTABLE-APP19-UI-START'));
+    assert.ok(staticMarkup.length > 0, '静的マークアップを抽出できる');
+    assert.doesNotMatch(staticMarkup, /<form id="sync-auth-form"/, '静的マークアップに <form id="sync-auth-form"> が無い');
+    assert.doesNotMatch(staticMarkup, /type="password"/, '静的マークアップに type="password" が無い');
+    assert.doesNotMatch(staticMarkup, /name="password"/, '静的マークアップに name="password" が無い');
+    assert.doesNotMatch(staticMarkup, /name="username"/, '静的マークアップに name="username" が無い');
+    assert.doesNotMatch(staticMarkup, /id="btn-auth-submit"[^>]*type="submit"/, '静的マークアップの実行ボタンは type="button"');
+    assert.match(staticMarkup, /<div id="sync-auth-form" role="group" aria-label="アカウント認証">/);
+    assert.match(staticMarkup, /id="sync-nick"[^>]*type="text"[^>]*autocomplete="off"[^>]*data-bwignore="true"[^>]*data-lpignore="true"[^>]*data-1p-ignore="true"[^>]*data-form-type="other"[^>]*readonly>/);
+    assert.match(staticMarkup, /id="sync-pin"[^>]*type="text"[^>]*autocomplete="off"[^>]*data-bwignore="true"[^>]*data-lpignore="true"[^>]*data-1p-ignore="true"[^>]*data-form-type="other"[^>]*readonly>/);
+  }
+
+  // 2. upgradeAuthFormForNormalDevice: <div> を本物の <form> へ置換し子ノードを維持、属性を除去する
+  const fnSource = extractFunctionSource(BUILT_HTML, 'function upgradeAuthFormForNormalDevice(');
+  const removeSource = extractFunctionSource(BUILT_HTML, 'function removeSharedAutofillOffAttrs(');
+  const ctx = vm.createContext({
+    SHARED_AUTOFILL_OFF_REMOVE_ATTRS: ['data-bwignore', 'data-lpignore', 'data-1p-ignore', 'data-form-type'],
+  });
+  vm.runInContext(fnSource + '\n' + removeSource + '\nglobalThis.__up = upgradeAuthFormForNormalDevice;', ctx);
+  const upgrade = ctx.__up;
+
+  const created = [];
+  function makeNode(tag, attrs) {
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      id: '',
+      attrs: Object.assign({}, attrs || {}),
+      childNodes: [],
+      parentNode: null,
+      replacedWith: null,
+      get firstChild() { return this.childNodes[0] || null; },
+      appendChild(child) {
+        if (child.parentNode) {
+          const i = child.parentNode.childNodes.indexOf(child);
+          if (i >= 0) child.parentNode.childNodes.splice(i, 1);
+        }
+        child.parentNode = this;
+        this.childNodes.push(child);
+        return child;
+      },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return this.attrs[k]; },
+      removeAttribute(k) { delete this.attrs[k]; },
+      replaceWith(next) {
+        this.replacedWith = next;
+        next.parentNode = this.parentNode;
+        if (this.parentNode) {
+          const idx = this.parentNode.childNodes.indexOf(this);
+          if (idx >= 0) this.parentNode.childNodes[idx] = next;
+        }
+      },
+    };
+    return node;
+  }
+  const fakeDoc = {
+    createElement(tag) { created.push(String(tag).toLowerCase()); return makeNode(tag); },
+  };
+  const sharedOffAttrs = {
+    type: 'text', autocomplete: 'off', 'data-bwignore': 'true', 'data-lpignore': 'true',
+    'data-1p-ignore': 'true', 'data-form-type': 'other', readonly: '',
+  };
+  const parent = makeNode('div');
+  const wrap = makeNode('div');
+  wrap.id = 'sync-auth-form';
+  const nick = makeNode('input', sharedOffAttrs);
+  const pin = makeNode('input', sharedOffAttrs);
+  const btn = makeNode('button', { type: 'button' });
+  parent.appendChild(wrap);
+  wrap.appendChild(nick);
+  wrap.appendChild(pin);
+  wrap.appendChild(btn);
+
+  const form = upgrade(fakeDoc, wrap, nick, pin, btn);
+  assert.equal(form.tagName, 'FORM');
+  assert.equal(form.id, 'sync-auth-form');
+  assert.equal(form.attrs.method, 'post');
+  assert.equal(form.attrs.action, 'javascript:void(0)');
+  assert.equal('novalidate' in form.attrs, true);
+  assert.equal(wrap.replacedWith, form, '<div> が <form> に置換される');
+  assert.deepEqual(form.childNodes, [nick, pin, btn], '子ノードはそのまま移され、参照整合が保たれる');
+  assert.equal(parent.childNodes[0], form);
+  assert.equal(btn.attrs.type, 'submit');
+  for (const el of [nick, pin]) {
+    for (const key of ['data-bwignore', 'data-lpignore', 'data-1p-ignore', 'data-form-type', 'readonly']) {
+      assert.equal(key in el.attrs, false, '通常版では ' + key + ' を除去する');
+    }
+  }
+  // 既に <form> なら二重に作り直さない（冪等）
+  const before = created.length;
+  assert.equal(upgrade(fakeDoc, form, nick, pin, btn), form);
+  assert.equal(created.length, before);
+});
+
+test('フェーズ8 本人確認情報: 共有端末では sessionStorage へ書かず・読まない', () => {
+  const start = TEMPLATE_HTML.indexOf('  function getConfirmedLearner() {');
+  const end = TEMPLATE_HTML.indexOf('  function clearConfirmedLearner()');
+  assert.ok(start >= 0 && end > start, 'getConfirmedLearner/setConfirmedLearner を抽出できる');
+  const block = TEMPLATE_HTML.slice(start, end);
+
+  function run(isShared, seeded) {
+    const map = new Map(Object.entries(seeded || {}));
+    const calls = [];
+    const sandbox = {
+      isSharedDevice: isShared,
+      CONFIRMED_LEARNER_KEY: 'app19_confirmed_learner_v1',
+      sessionStorage: {
+        getItem: (k) => { calls.push(['get', k]); return map.has(k) ? map.get(k) : null; },
+        setItem: (k, v) => { calls.push(['set', k]); map.set(k, String(v)); },
+        removeItem: (k) => { calls.push(['remove', k]); map.delete(k); },
+      },
+      String,
+    };
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(block + '\nglobalThis.__cl = { getConfirmedLearner, setConfirmedLearner };', ctx);
+    return { ...ctx.__cl, map, calls };
+  }
+
+  // 共有端末: 残存していても読み出さず、書き込みも一切行わない
+  const shared = run(true, { app19_confirmed_learner_v1: 'まえのひと' });
+  assert.equal(shared.getConfirmedLearner(), '');
+  shared.setConfirmedLearner('taro');
+  shared.setConfirmedLearner('');
+  assert.equal(shared.calls.length, 0, '共有端末では sessionStorage に一切アクセスしない');
+  assert.equal(shared.map.get('app19_confirmed_learner_v1'), 'まえのひと');
+
+  // 通常版: 従来どおり読み書きする
+  const normal = run(false, {});
+  normal.setConfirmedLearner('hanako');
+  assert.equal(normal.getConfirmedLearner(), 'hanako');
+  normal.setConfirmedLearner('');
+  assert.equal(normal.getConfirmedLearner(), '');
 });
 
 test('フェーズ8 共有端末の localStorage 隔離: 保存データを読まず・書かず・既存キーへ触れない', () => {

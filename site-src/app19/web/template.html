@@ -661,15 +661,17 @@
             </div>
             <span id="sync-guest-status" class="sync-status">ローカル保存中</span>
           </div>
-          <form id="sync-auth-form" method="post" action="javascript:void(0)" novalidate>
+          <!-- 静的HTMLは非<form>・type="text"（共有端末 ?shared=1 では DOM パース時からパスワードマネージャ／自動入力を抑止）。
+               通常版（!isSharedDevice）のみ JS 起動時に本物の <form> ＋ password 入力へアップグレードする -->
+          <div id="sync-auth-form" role="group" aria-label="アカウント認証">
             <div class="sync-row">
-              <input id="sync-nick" class="sync-input" type="text" name="username" maxlength="16" placeholder="ニックネーム" autocomplete="username">
-              <input id="sync-pin" class="sync-input" type="password" name="password" maxlength="6" placeholder="PIN(4〜6桁)" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:104px;letter-spacing:.08em">
+              <input id="sync-nick" class="sync-input" type="text" maxlength="16" placeholder="ニックネーム" autocomplete="off" data-bwignore="true" data-lpignore="true" data-1p-ignore="true" data-form-type="other" autocapitalize="off" autocorrect="off" spellcheck="false" readonly>
+              <input id="sync-pin" class="sync-input" type="text" maxlength="6" placeholder="PIN(4〜6桁)" autocomplete="off" data-bwignore="true" data-lpignore="true" data-1p-ignore="true" data-form-type="other" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:104px;letter-spacing:.08em" readonly>
               <button id="btn-pin-toggle" class="btn-sub btn-pin-toggle" type="button" aria-label="PINを表示" aria-pressed="false" title="PINの表示／非表示"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12s4-7 10.5-7 10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
               <button id="btn-pin-gen" class="btn-sub" type="button" title="ランダムな4桁PINを自動生成">PIN生成</button>
-              <button id="btn-auth-submit" class="btn-sub btn-auth-exec" type="submit">登録する</button>
+              <button id="btn-auth-submit" class="btn-sub btn-auth-exec" type="button">登録する</button>
             </div>
-          </form>
+          </div>
         </div>
         <!-- 状態②・③：登録完了後／ログイン中 -->
         <div id="sync-authed-view" style="display:none">
@@ -2251,6 +2253,25 @@
     };
   }
 
+  // パスワードマネージャ（Bitwarden / LastPass / 1Password）とブラウザ自動入力を抑止する属性
+  // 共有端末では常時付与し、通常版では起動時の <form> アップグレードで除去する
+  const SHARED_AUTOFILL_OFF_ATTRS = [
+    ['autocomplete', 'off'],
+    ['data-bwignore', 'true'],
+    ['data-lpignore', 'true'],
+    ['data-1p-ignore', 'true'],
+    ['data-form-type', 'other'],
+  ];
+  const SHARED_AUTOFILL_OFF_REMOVE_ATTRS = ['data-bwignore', 'data-lpignore', 'data-1p-ignore', 'data-form-type'];
+  function applySharedAutofillOffAttrs(el) {
+    if (!el || typeof el.setAttribute !== 'function') return;
+    for (const pair of SHARED_AUTOFILL_OFF_ATTRS) el.setAttribute(pair[0], pair[1]);
+  }
+  function removeSharedAutofillOffAttrs(el) {
+    if (!el || typeof el.removeAttribute !== 'function') return;
+    for (const key of SHARED_AUTOFILL_OFF_REMOVE_ATTRS) el.removeAttribute(key);
+  }
+
   function applyAuthFormAttrs() {
     if (!syncNickEl || !syncPinEl) return;
     const spec = resolveAuthFormAttrs(isSharedDevice, authMode);
@@ -2260,6 +2281,8 @@
       el.setAttribute('autocomplete', attrs.autocomplete);
       if (attrs.name) el.setAttribute('name', attrs.name);
       else if (typeof el.removeAttribute === 'function') el.removeAttribute('name');
+      if (isSharedDevice) applySharedAutofillOffAttrs(el);
+      else removeSharedAutofillOffAttrs(el);
     };
     applyEl(syncNickEl, spec.nick, false);
     applyEl(syncPinEl, spec.pin, true);
@@ -2278,10 +2301,12 @@
   // TESTABLE-APP19-UI-END
 
   function getConfirmedLearner() {
+    if (isSharedDevice) return '';
     try { return String(sessionStorage.getItem(CONFIRMED_LEARNER_KEY) || '').trim(); } catch (_) { return ''; }
   }
 
   function setConfirmedLearner(nick) {
+    if (isSharedDevice) return;
     const clean = String(nick || '').trim();
     try {
       if (clean) sessionStorage.setItem(CONFIRMED_LEARNER_KEY, clean);
@@ -4763,6 +4788,64 @@
   let syncInFlight = null;
   let syncPending = null;
 
+  // --- 共有端末（?shared=1）認証入力の多層防御 ---
+  // 1) 初期 readonly でページ表示直後の自動入力を防ぎ、操作時（focus / pointerdown / touchstart）に解除する
+  // 2) Enter キーで送信（共有端末には <form> が無いため submit イベントが発生しない）
+  // 3) ブラウザのサイレントサインイン（保存済み資格情報の自動提示）を抑止する
+  const SHARED_AUTH_UNLOCK_EVENTS = ['focus', 'pointerdown', 'touchstart'];
+
+  function setAuthInputsReadonly() {
+    [syncNickEl, syncPinEl].forEach((el) => {
+      if (el && typeof el.setAttribute === 'function') el.setAttribute('readonly', '');
+    });
+  }
+
+  function unlockAuthInputReadonly(el) {
+    if (!el || typeof el.removeAttribute !== 'function') return;
+    el.removeAttribute('readonly');
+  }
+
+  function preventSilentCredentialAccess() {
+    try {
+      const creds = (typeof navigator !== 'undefined') ? navigator.credentials : null;
+      const pr = (creds && typeof creds.preventSilentAccess === 'function') ? creds.preventSilentAccess() : null;
+      if (pr && typeof pr.catch === 'function') pr.catch(() => {});
+    } catch (_) {}
+  }
+
+  function handleSharedAuthKeydown(e) {
+    if (!e || e.key !== 'Enter') return;
+    if (btnAuthSubmit && btnAuthSubmit.disabled) return;
+    e.preventDefault();
+    markUserInput();
+    submitAuth();
+  }
+
+  function handleSharedAuthSubmitClick(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (btnAuthSubmit && btnAuthSubmit.disabled) return;
+    markUserInput();
+    submitAuth();
+  }
+
+  function wireSharedAuthInputs() {
+    if (!isSharedDevice) return;
+    setAuthInputsReadonly();
+    [syncNickEl, syncPinEl].forEach((el) => {
+      if (!el || typeof el.addEventListener !== 'function') return;
+      SHARED_AUTH_UNLOCK_EVENTS.forEach((ev) => {
+        el.addEventListener(ev, () => unlockAuthInputReadonly(el));
+      });
+      el.addEventListener('keydown', handleSharedAuthKeydown);
+    });
+    // 共有端末は #btn-auth-submit が type="button"（<form> 無し）のため click を直接受ける
+    if (btnAuthSubmit && typeof btnAuthSubmit.addEventListener === 'function') {
+      btnAuthSubmit.addEventListener('click', handleSharedAuthSubmitClick);
+    }
+    preventSilentCredentialAccess();
+  }
+  wireSharedAuthInputs();
+
   function normalizeWordStat(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const status = VALID_WORD_STATUS.has(raw.status) ? raw.status : 'new';
@@ -5183,6 +5266,8 @@
         if (typeof setConfirmedLearner === 'function') setConfirmedLearner(finalNick);
         if (typeof syncLearnerDisplay === 'function') syncLearnerDisplay(true);
         if (syncPinEl) syncPinEl.value = '';
+        // 共有端末ではニックネームも即座にクリアし、画面・入力欄に前の利用者の情報を残さない
+        if (isSharedDevice && syncNickEl) syncNickEl.value = '';
         const syncRes = await syncWithServer({ reason: 'auth', force: true });
         if (syncRes.ok) {
           authStatusMsg = (mode === 'register' || res.data.created)
@@ -5287,6 +5372,11 @@
     if (typeof clearConfirmedLearner === 'function') clearConfirmedLearner();
     if (typeof clearSessionSnapshot === 'function') clearSessionSnapshot();
     if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
+    // 共有端末: 交代時に再度 readonly を付与し、サイレントサインインの自動提示も抑止する
+    if (isSharedDevice) {
+      setAuthInputsReadonly();
+      preventSilentCredentialAccess();
+    }
     if (syncNickEl) syncNickEl.value = '';
     if (syncPinEl) syncPinEl.value = '';
     renderSyncBox();
@@ -5327,6 +5417,42 @@
     return { ok: true, stat: res.data.stat || null };
   }
   // TESTABLE-APP19-SYNC-END
+
+  // --- 認証フォームの静的/通常切替 ---
+  // 静的 HTML は共有端末（?shared=1）向けに「非 <form>・type="text"」で固定し、
+  // 通常版（!isSharedDevice）のみ、この起動時点で本物の <form> ＋パスワード入力へアップグレードする。
+  // これにより共有端末では DOM パース時から <form> / type="password" / type="submit" / name 属性が
+  // 一度も存在せず、パスワードマネージャ・ブラウザ自動入力が反応しない。
+  function upgradeAuthFormForNormalDevice(doc, wrap, nickEl, pinEl, submitBtn) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!wrap || !d || typeof d.createElement !== 'function') return wrap;
+    if (String(wrap.tagName || '').toUpperCase() === 'FORM') return wrap;
+    const form = d.createElement('form');
+    form.id = 'sync-auth-form';
+    form.setAttribute('method', 'post');
+    form.setAttribute('action', 'javascript:void(0)');
+    form.setAttribute('novalidate', '');
+    while (wrap.firstChild) form.appendChild(wrap.firstChild);
+    if (typeof wrap.replaceWith === 'function') wrap.replaceWith(form);
+    else if (wrap.parentNode) wrap.parentNode.replaceChild(form, wrap);
+    if (submitBtn) submitBtn.setAttribute('type', 'submit');
+    [nickEl, pinEl].forEach((el) => {
+      if (!el || typeof el.removeAttribute !== 'function') return;
+      removeSharedAutofillOffAttrs(el);
+      el.removeAttribute('readonly');
+    });
+    return form;
+  }
+
+  if (isSharedDevice) {
+    // 共有端末: 前の利用者の本人確認情報（sessionStorage）と入力欄の readonly を初期化する
+    try { sessionStorage.removeItem(CONFIRMED_LEARNER_KEY); } catch (_) {}
+    setAuthInputsReadonly();
+  } else {
+    const initialAuthFormWrap = document.getElementById('sync-auth-form');
+    upgradeAuthFormForNormalDevice(document, initialAuthFormWrap, syncNickEl, syncPinEl, btnAuthSubmit);
+    if (typeof applyAuthFormAttrs === 'function') applyAuthFormAttrs();
+  }
 
   // --- PIN控えカード出力（コピー・アンティークPNG画像・ブラウザ印刷・教室タブレット印刷） ---
   const pinOutStatusEl = document.getElementById('pin-out-status');
@@ -6643,7 +6769,8 @@
     }
   }
 
-  // パスワードマネージャ認識用フォーム送信（通常版・共有端末とも Enter / 実行ボタンをここで受ける）
+  // パスワードマネージャ認識用フォーム送信（通常版のみ: 起動時に <form> へアップグレード済み。
+  // 共有端末は非 <form> のため submit は発生せず、#btn-auth-submit の click と Enter の keydown で実行する）
   const syncAuthForm = document.getElementById('sync-auth-form');
   syncAuthForm?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -6749,7 +6876,8 @@
       renderSyncBox();
       return;
     }
-    // #btn-auth-submit は type="submit" のため form の submit イベント側だけで実行する（二重発火防止）
+    // #btn-auth-submit: 通常版は type="submit" の form submit イベント側、共有端末は click 直接リスナー側で実行する
+    // （ここで処理しないことで二重発火を防ぐ）
     if (btn.id === 'btn-auth-submit') { return; }
     if (btn.id === 'btn-sync-relogin') { enterReloginMode(); return; }
     if (btn.id === 'btn-sync-logout') { handleLogout(); return; }
