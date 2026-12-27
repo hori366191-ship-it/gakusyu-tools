@@ -537,7 +537,7 @@
           </div>
           <div class="sync-row">
             <input id="sync-nick" class="sync-input" type="text" maxlength="16" placeholder="ニックネーム" autocomplete="off">
-            <input id="sync-pin" class="sync-input" type="text" inputmode="numeric" maxlength="4" placeholder="4桁PIN" autocomplete="off" style="width:76px;letter-spacing:.14em">
+            <input id="sync-pin" class="sync-input" type="text" maxlength="6" placeholder="PIN(4〜6桁)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:104px;letter-spacing:.08em">
             <button id="btn-pin-gen" class="btn-sub" type="button" title="ランダムな4桁PINを自動生成">PIN生成</button>
             <button id="btn-auth-submit" class="btn-sub btn-auth-exec" type="button">登録する</button>
           </div>
@@ -551,7 +551,7 @@
               <button id="btn-sync-logout" class="btn-sub" type="button">ログアウト</button>
             </div>
           </div>
-          <!-- 状態②のみ表示（登録/ログイン直後でメモリ上に4桁PINがある間のみ） -->
+          <!-- 状態②のみ表示（登録/ログイン直後でメモリ上にPINがある間のみ） -->
           <div id="sync-export-row" class="sync-row" style="display:none;margin-top:6px">
             <span style="font-size:11px;font-weight:700;color:#5c4529">控え出力:</span>
             <button id="btn-pin-copy" class="btn-sub" type="button">控えコピー</button>
@@ -5678,6 +5678,9 @@
   // TESTABLE-APP19-SYNC-START
   const SYNC_COOLDOWN_MS = 8000;
   const VALID_WORD_STATUS = new Set(['new', 'weak', 'learning', 'mastered']);
+  const PIN_PATTERN = /^[A-Za-z0-9]{4,6}$/;
+  function normalizePin(raw) { return String(raw == null ? '' : raw).trim().toUpperCase(); }
+  function isValidPin(raw) { return PIN_PATTERN.test(normalizePin(raw)); }
 
   let authMode = 'register'; // 'register'（はじめて登録・既定）| 'login'（ログイン）
   let sessionPlainPin = '';  // メモリ限定保持（リロードで消滅、localStorage 非保存）
@@ -5835,7 +5838,7 @@
   function renderSyncBox() {
     const nick = (store.learner?.nickname || '').trim();
     const hasLearner = nick.length > 0;
-    const hasPlainPin = /^\d{4}$/.test(sessionPlainPin);
+    const hasPlainPin = isValidPin(sessionPlainPin);
 
     if (!hasLearner || reloginMode) {
       // 状態①：未ログイン時、または再ログイン入力時（控え出力ボタン群は非表示）
@@ -6035,11 +6038,11 @@
       case 'not_found':
         return 'ニックネームが見つかりません。打ち間違いか『はじめて登録』を確認してください';
       case 'pin_mismatch':
-        return '4桁PINが違います';
+        return 'PINが違います';
       case 'rate_limited':
         return '試行回数が多すぎます。少し待ってから再度お試しください';
       case 'invalid_credentials_format':
-        return 'ニックネームと4桁数字PINを入力してください';
+        return 'ニックネームと4〜6桁の半角英数字PINを入力してください';
       default:
         return '処理に失敗しました。しばらくして再度お試しください';
     }
@@ -6047,9 +6050,9 @@
 
   async function submitAuth() {
     const nick = (syncNickEl?.value || '').trim();
-    const pin = (syncPinEl?.value || '').trim();
-    if (!nick || !/^\d{4}$/.test(pin)) {
-      authStatusMsg = 'ニックネームと4桁数字PINを入力してください';
+    const pin = normalizePin(syncPinEl?.value || '');
+    if (!nick || !isValidPin(pin)) {
+      authStatusMsg = 'ニックネームと4〜6桁の半角英数字PINを入力してください';
       authStatusKind = 'err';
       renderSyncBox();
       return;
@@ -6284,7 +6287,7 @@
 
   function getNickPinForExport() {
     const nick = (store.learner?.nickname || '').trim();
-    const pin = /^\d{4}$/.test(sessionPlainPin) ? sessionPlainPin : '';
+    const pin = isValidPin(sessionPlainPin) ? normalizePin(sessionPlainPin) : '';
     if (!nick || !pin) {
       setPinOutStatus('登録またはログイン直後のみ控えを出力できます');
       return null;
@@ -6342,7 +6345,7 @@
     ctx.fillStyle = '#6c502c';
     ctx.font = `700 24px ${MINCHO}`;
     ctx.fillText('ニックネーム', 148, 304);
-    ctx.fillText('4桁 PIN 番号', 148, 478);
+    ctx.fillText('ログイン PIN', 148, 478);
 
     ctx.fillStyle = '#1e150d';
     ctx.font = `700 54px ${MINCHO}`;
@@ -6350,7 +6353,7 @@
 
     ctx.fillStyle = '#8c261b';
     ctx.font = '700 64px "Courier New", Consolas, monospace';
-    ctx.fillText(pin.split('').join('  '), 152, 538);
+    ctx.fillText(pin.split('').join('  '), 152, 538, 900);
 
     // フッタ
     const d = new Date();
@@ -6493,7 +6496,7 @@
   async function handlePinCopy() {
     const pair = getNickPinForExport();
     if (!pair) return;
-    const text = `【レトロタイプライター英単語 ログイン控え】\nニックネーム: ${pair.nick}\n4桁PIN: ${pair.pin}`;
+    const text = `【レトロタイプライター英単語 ログイン控え】\nニックネーム: ${pair.nick}\nPIN: ${pair.pin}`;
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);

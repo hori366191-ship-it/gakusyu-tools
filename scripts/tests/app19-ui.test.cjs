@@ -244,6 +244,11 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
     assert.match(html, /class="word-search-link"/);
     assert.doesNotMatch(html, /\.toast\s*\{[^}]*left:\s*50%/, 'トーストは左上配置へ変更済みで中央配置が残っていないこと');
     assert.match(html, /\.toast\s*\{[^}]*left:\s*max\(12px,\s*env\(safe-area-inset-left\)\)[^}]*pointer-events:\s*none/);
+    // ログインPIN 4〜6桁半角英数字対応の静的契約
+    assert.match(html, /id="sync-pin"[^>]*maxlength="6"/);
+    assert.doesNotMatch(html, /id="sync-pin"[^>]*inputmode=/);
+    assert.match(html, /ctx\.fillText\(pin\.split\(''\)\.join\('  '\),\s*152,\s*538,\s*900\)/);
+    assert.match(html, /ctx\.fillText\('ログイン PIN',\s*148,\s*478\)/);
   }
   // ビルド済み単一 HTML には App19Gymnopedie が埋め込まれていること
   assert.match(BUILT_HTML, /App19Gymnopedie/);

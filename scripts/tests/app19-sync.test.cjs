@@ -142,9 +142,9 @@ function createMockApp19Server() {
 
     if (endpoint === 'auth.php') {
       const nick = String(body.nickname || '').trim();
-      const pin = String(body.pin || '').trim();
+      const pin = String(body.pin == null ? '' : body.pin).trim().toUpperCase();
       const mode = String(body.mode || 'auto');
-      if (!nick || !/^\d{4}$/.test(pin)) {
+      if (!nick || !/^[A-Za-z0-9]{4,6}$/.test(pin)) {
         return send(400, { ok: false, error: 'invalid_credentials_format' });
       }
       const existing = learners.get(nick);
@@ -383,6 +383,8 @@ function createDeviceHarness(apiBase, opts = {}) {
       mergeSessionsFromServer,
       normalizeWordStat,
       normalizeSessionEntry,
+      normalizePin,
+      isValidPin,
       setAuthMode(m) { authMode = m; },
       getState() {
         return {
@@ -809,6 +811,93 @@ test('ゲスト状態で練習後に初回ログイン・登録するとロー�
     assert.equal(Array.isArray(fresh.store.stats), false);
     assert.deepEqual(JSON.parse(JSON.stringify(fresh.store.stats)), {});
     assert.deepEqual(JSON.parse(JSON.stringify(fresh.store.sessions)), []);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('PIN形式の境界値: 4〜6桁半角英数字のみ許可・大小文字正規化・前後空白トリム', () => {
+  const dev = createDeviceHarness('http://127.0.0.1:1', { initialNow: 1760000900000 });
+  // 正規化
+  assert.equal(dev.api.normalizePin('  ab12 '), 'AB12');
+  assert.equal(dev.api.normalizePin(null), '');
+  assert.equal(dev.api.normalizePin(undefined), '');
+  assert.equal(dev.api.normalizePin(1234), '1234');
+  // 境界: 3桁拒否 / 4桁数字OK / 5桁英数字OK / 6桁英数字OK / 7桁拒否
+  assert.equal(dev.api.isValidPin('abc'), false);
+  assert.equal(dev.api.isValidPin('1234'), true);
+  assert.equal(dev.api.isValidPin('a1b2c'), true);
+  assert.equal(dev.api.isValidPin('ab12cd'), true);
+  assert.equal(dev.api.isValidPin('abc1234'), false);
+  // 記号・全角・空を拒否
+  assert.equal(dev.api.isValidPin('ab-12'), false);
+  assert.equal(dev.api.isValidPin('ab_cd'), false);
+  assert.equal(dev.api.isValidPin('１２３４'), false);
+  assert.equal(dev.api.isValidPin(''), false);
+  // 前後空白はトリム、大小文字は正規化
+  assert.equal(dev.api.isValidPin('  W8m9K4  '), true);
+  assert.equal(dev.api.normalizePin('  W8m9K4  '), 'W8M9K4');
+});
+
+test('6桁英数字PIN 登録→大文字／混在ログイン成功→誤PIN・不正形式拒否（PHP契約準拠モック）', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    // 1. 6桁英数字を小文字で登録（sessionPlainPin は大文字正規化）
+    const reg = createDeviceHarness(baseUrl, { initialNow: 1760001000000 });
+    reg.api.setAuthMode('register');
+    reg.els.syncNickEl.value = 'alnum_user';
+    reg.els.syncPinEl.value = 'ab12cd';
+    await reg.api.submitAuth();
+    assert.ok(reg.store.learner && reg.store.learner.token, '6桁英数字で登録成功');
+    assert.equal(reg.api.getState().sessionPlainPin, 'AB12CD', 'sessionPlainPin は大文字正規化');
+
+    // 2. 大文字でログイン成功
+    const loginUpper = createDeviceHarness(baseUrl, { initialNow: 1760001010000 });
+    loginUpper.api.setAuthMode('login');
+    loginUpper.els.syncNickEl.value = 'alnum_user';
+    loginUpper.els.syncPinEl.value = 'AB12CD';
+    await loginUpper.api.submitAuth();
+    assert.ok(loginUpper.store.learner && loginUpper.store.learner.token, '大文字PINでログイン成功');
+    assert.equal(loginUpper.store.learner.nickname, 'alnum_user');
+
+    // 3. 混在ケースでログイン成功
+    const loginMixed = createDeviceHarness(baseUrl, { initialNow: 1760001020000 });
+    loginMixed.api.setAuthMode('login');
+    loginMixed.els.syncNickEl.value = 'alnum_user';
+    loginMixed.els.syncPinEl.value = 'Ab12Cd';
+    await loginMixed.api.submitAuth();
+    assert.ok(loginMixed.store.learner && loginMixed.store.learner.token, '混在PINでログイン成功');
+
+    // 4. 誤PIN は 401 pin_mismatch → 'PINが違います'
+    const loginWrong = createDeviceHarness(baseUrl, { initialNow: 1760001030000 });
+    loginWrong.api.setAuthMode('login');
+    loginWrong.els.syncNickEl.value = 'alnum_user';
+    loginWrong.els.syncPinEl.value = 'AB12CE';
+    await loginWrong.api.submitAuth();
+    assert.equal(loginWrong.store.learner, null, '誤PINではログインされない');
+    assert.equal(loginWrong.api.getState().authStatusMsg, 'PINが違います');
+
+    // 5. 不正形式（3桁）はクライアント側で送信前に拒否
+    const bad = createDeviceHarness(baseUrl, { initialNow: 1760001040000 });
+    bad.api.setAuthMode('register');
+    bad.els.syncNickEl.value = 'bad_pin_user';
+    bad.els.syncPinEl.value = 'abc';
+    await bad.api.submitAuth();
+    assert.equal(bad.store.learner, null);
+    assert.equal(bad.api.getState().authStatusMsg, 'ニックネームと4〜6桁の半角英数字PINを入力してください');
+
+    // 6. モックサーバー側も不正形式を 400 invalid_credentials_format で拒否
+    for (const badPin of ['abc', 'abc1234', 'ab-12', '１２３４']) {
+      const res = await fetch(`${baseUrl}/auth.php`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nickname: 'bad_pin_user', pin: badPin, mode: 'register' }),
+      });
+      assert.equal(res.status, 400, '不正形式 400: ' + badPin);
+      const j = await res.json();
+      assert.equal(j.error, 'invalid_credentials_format', '不正形式 error: ' + badPin);
+    }
   } finally {
     await mock.close();
   }

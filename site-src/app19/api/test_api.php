@@ -121,7 +121,33 @@ assert_eq($badMode['status'], 400, 'invalid mode status');
 assert_eq($badMode['body']['ok'], false, 'invalid mode ok=false');
 assert_eq($badMode['body']['error'], 'invalid_mode', 'invalid mode error');
 
+// 17. 5桁英数字PIN 登録／ログイン成功
+$reg5 = app19_handle_auth(['nickname' => '英数字生徒C', 'pin' => 'a1b2c', 'mode' => 'register'], $pdo);
+assert_eq($reg5['status'], 200, '5-char alnum register status');
+assert_eq($reg5['body']['created'], true, '5-char alnum register created');
+$login5 = app19_handle_auth(['nickname' => '英数字生徒C', 'pin' => 'A1B2C', 'mode' => 'login'], $pdo);
+assert_eq($login5['status'], 200, '5-char alnum login status');
+assert_eq($login5['body']['created'], false, '5-char alnum login created=false');
+
+// 18. 6桁英数字PIN 小文字登録 → 大文字／混在でログイン成功・誤PIN拒否
+$reg6 = app19_handle_auth(['nickname' => '英数字生徒D', 'pin' => 'ab12cd', 'mode' => 'register'], $pdo);
+assert_eq($reg6['status'], 200, '6-char alnum register status');
+$login6Upper = app19_handle_auth(['nickname' => '英数字生徒D', 'pin' => 'AB12CD', 'mode' => 'login'], $pdo);
+assert_eq($login6Upper['status'], 200, '6-char alnum login upper status');
+$login6Mixed = app19_handle_auth(['nickname' => '英数字生徒D', 'pin' => 'Ab12Cd', 'mode' => 'login'], $pdo);
+assert_eq($login6Mixed['status'], 200, '6-char alnum login mixed case status');
+$login6Wrong = app19_handle_auth(['nickname' => '英数字生徒D', 'pin' => 'AB12CE', 'mode' => 'login'], $pdo);
+assert_eq($login6Wrong['status'], 401, '6-char alnum wrong pin status');
+assert_eq($login6Wrong['body']['error'], 'pin_mismatch', '6-char alnum wrong pin error');
+
+// 19. 不正形式拒否（3桁・7桁・記号・全角）は 400 invalid_credentials_format
+foreach (['abc', 'abc1234', 'ab-12', '１２３４'] as $badPin) {
+    $bad = app19_handle_auth(['nickname' => '英数字生徒D', 'pin' => $badPin, 'mode' => 'login'], $pdo);
+    assert_eq($bad['status'], 400, 'invalid pin format status: ' . $badPin);
+    assert_eq($bad['body']['error'], 'invalid_credentials_format', 'invalid pin format error: ' . $badPin);
+}
+
 @unlink($tmpDb);
 @unlink($tmpDb . '-wal');
 @unlink($tmpDb . '-shm');
-echo "ALL_PHP_API_TESTS_PASSED (16/16)\n";
+echo "ALL_PHP_API_TESTS_PASSED (19/19)\n";

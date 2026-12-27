@@ -1,5 +1,5 @@
 <?php
-// app19 生徒ログイン・新規登録（ニックネーム＋4桁PIN・個人情報非保持）
+// app19 生徒ログイン・新規登録（ニックネーム＋4〜6桁英数字PIN・大文字正規化・個人情報非保持）
 
 declare(strict_types=1);
 require_once __DIR__ . '/db.php';
@@ -13,9 +13,11 @@ function app19_handle_auth(array $in, PDO $pdo): array {
 
     $nick = app19_validate_nickname((string)($in['nickname'] ?? ''));
     $pin = trim((string)($in['pin'] ?? ''));
-    if ($nick === '' || !preg_match('/^\d{4}$/', $pin)) {
+    if ($nick === '' || !preg_match('/^[A-Za-z0-9]{4,6}$/', $pin)) {
         return ['status' => 400, 'body' => ['ok' => false, 'error' => 'invalid_credentials_format']];
     }
+    // 大文字・小文字を区別しない（既存4桁数字PINは不変）
+    $pin = strtoupper($pin);
 
     $stmt = $pdo->prepare('SELECT id, nickname, pin_hash FROM learners WHERE nickname = ?');
     $stmt->execute([$nick]);
