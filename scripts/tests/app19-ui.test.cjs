@@ -132,6 +132,22 @@ function createUiHarness(opts = {}) {
       syncCornerUserControls,
       shouldShowAnswerUnderlines,
       buildAnswerUnderlineSlots,
+      GYMNOPEDIE_MILESTONE_STEP,
+      GYMNOPEDIE_DEFAULT_OPTS,
+      advanceGymnopedieCounter,
+      SESSION_SNAPSHOT_KEY,
+      SESSION_SNAPSHOT_TTL_MS,
+      buildSessionSnapshot,
+      evaluateSessionSnapshot,
+      PAPER_SEARCH_HIT_MARGIN,
+      resolveWordForSearch,
+      buildGoogleSearchUrl,
+      findPaperSearchHit,
+      LOWERCASE_MODE_KEY,
+      resolveInitialLowercaseMode,
+      syncLowercaseModeButtons,
+      formatTypedDisplay,
+      formatAnswerDisplay,
     };
   `;
   const ctx = vm.createContext(sandbox);
@@ -204,7 +220,20 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
     assert.match(html, /shouldShowAnswerUnderlines\(\{[\s\S]*?isPracticing[\s\S]*?finished:\s*quiz\.finished[\s\S]*?mode:\s*quiz\.mode[\s\S]*?hasTarget:\s*!!activeTarget[\s\S]*?\}\)/);
     assert.match(html, /buildAnswerUnderlineSlots\(activeTarget\.en,\s*typedBuffer\.length,\s*22\)/);
     assert.doesNotMatch(html, /fillText\([^\n]*?targetEn\[i\]\s*:\s*'_'/, '旧ヒントの未開示 _ 描画は下線プリ印字へ統合し除去されていること');
+    // フェーズ 5 契約：5 機能の UI・WASM 配線・左上トースト・検索リンク
+    assert.match(html, /id="btn-case"/);
+    assert.match(html, /id="btn-case-play"/);
+    assert.match(html, /id="btn-bgm-stop"/);
+    assert.match(html, /app_restore_paper_state/);
+    assert.match(html, /app_wake/);
+    assert.match(html, /app_pick_paper_px/);
+    assert.match(html, /class="word-search-link"/);
+    assert.doesNotMatch(html, /\.toast\s*\{[^}]*left:\s*50%/, 'トーストは左上配置へ変更済みで中央配置が残っていないこと');
+    assert.match(html, /\.toast\s*\{[^}]*left:\s*max\(12px,\s*env\(safe-area-inset-left\)\)[^}]*pointer-events:\s*none/);
   }
+  // ビルド済み単一 HTML には App19Gymnopedie が埋め込まれていること
+  assert.match(BUILT_HTML, /App19Gymnopedie/);
+  assert.doesNotMatch(BUILT_HTML, /__GYMNOPEDIE_JS__/);
 
   // 全4シート click リスナー冒頭にガードがあること
   const guardMatches = BUILT_HTML.match(/if \(shouldBlockSheetClick\(\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); return; \}/g) || [];
@@ -662,4 +691,175 @@ test('答え文字数の区切り下線プリ印字: 表示条件・状態遷移
     assert.ok(lay.rightStartX > lay.leftEndX, `${longWord}(${longWord.length}文字)で下線と右余白お題が重ならないこと`);
     assert.equal(lay.canDrawRight, true);
   }
+});
+
+test('50単語ごとのジムノペディ第1番カウント: 確定パラメーター・初回解答のみ加算・リトライ非加算・50/100語発火', () => {
+  const h = createUiHarness();
+  assert.equal(h.ui.GYMNOPEDIE_MILESTONE_STEP, 50);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.ui.GYMNOPEDIE_DEFAULT_OPTS)), {
+    preset: 'felt',
+    bpm: 72,
+    reverb: 0.34,
+    softness: 0.58,
+    volume: 0.85,
+  });
+
+  let count = 0;
+  let milestone = 0;
+  let triggers = [];
+  for (let i = 1; i <= 105; i++) {
+    // リトライ打ち直しは一切加算・発火しない
+    const retryRes = h.ui.advanceGymnopedieCounter(count, milestone, true);
+    assert.equal(retryRes.solvedCount, count);
+    assert.equal(retryRes.lastMilestone, milestone);
+    assert.equal(retryRes.shouldTrigger, false);
+
+    const step = h.ui.advanceGymnopedieCounter(count, milestone, false);
+    count = step.solvedCount;
+    milestone = step.lastMilestone;
+    if (step.shouldTrigger) triggers.push(count);
+  }
+  assert.equal(count, 105);
+  assert.equal(milestone, 2);
+  assert.deepEqual(triggers, [50, 100]);
+});
+
+test('短時間セッション自動復元スナップショット: 30分TTL・同一ユーザー照合・カウント保持・期限切れ/別ユーザー拒否', () => {
+  const h = createUiHarness({ initialPerf: 12000 });
+  assert.equal(h.ui.SESSION_SNAPSHOT_KEY, 'app19_session_snapshot_v1');
+  assert.equal(h.ui.SESSION_SNAPSHOT_TTL_MS, 30 * 60 * 1000);
+
+  const now = 1700000000000;
+  const snap = h.ui.buildSessionSnapshot({
+    perfNow: 12000,
+    learnerNickname: 'さくら',
+    gymCount: 49,
+    gymMilestone: 0,
+    isPracticing: true,
+    viewMode: 5,
+    idleViewMode: 0,
+    quiz: {
+      grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+      part: 1, pos: 'noun', count: 10, hintEnabled: true,
+      queue: [{ id: 'e5:apple:noun', grade: '5', part: 1, pos: 'noun', subpos: 'noun', en: 'apple', ja: 'りんご', accepts: ['apple'] }],
+      index: 0, retryMode: false, hintRevealed: 1, usedHintThisWord: true,
+      startedAt: 2000, wordStartedAt: 9500, correctCount: 3, wrongWords: [], weakClearedNow: 0, finished: false,
+    },
+    typedBuffer: 'app',
+    paperHistory: [{ text: 'DOG', ok: true, en: 'dog', correctEn: 'dog', ja: 'いぬ' }],
+    tapeLines: [{ text: 'りんご', kind: 'prompt' }],
+    pendingTapeFeed: 0,
+    tapeGrow: 15.0, // 上限 11.0 へクランプ確認
+  }, now);
+
+  assert.equal(snap.version, 1);
+  assert.equal(snap.quiz.elapsedMs, 10000);
+  assert.equal(snap.quiz.wordElapsedMs, 2500);
+  assert.equal(snap.tapeGrow, 11.0);
+
+  // 29分59秒後・同一ユーザーは有効かつプレイ復帰可能
+  const okRes = h.ui.evaluateSessionSnapshot(snap, 'さくら', now + 29 * 60 * 1000 + 59 * 1000);
+  assert.equal(okRes.valid, true);
+  assert.equal(okRes.canResumePractice, true);
+  assert.equal(okRes.gymCount, 49);
+  assert.equal(okRes.gymMilestone, 0);
+  assert.equal(okRes.tapeGrow, 11.0);
+
+  // 待機中スナップショット（セッション完了後など）は valid だが canResumePractice: false でカウント保持のみ
+  const idleSnap = Object.assign({}, snap, { isPracticing: false });
+  const idleRes = h.ui.evaluateSessionSnapshot(idleSnap, 'さくら', now + 60 * 1000);
+  assert.equal(idleRes.valid, true);
+  assert.equal(idleRes.canResumePractice, false);
+  assert.equal(idleRes.gymCount, 49);
+
+  // 30分 + 1ms 超過は期限切れ
+  const expRes = h.ui.evaluateSessionSnapshot(snap, 'さくら', now + 30 * 60 * 1000 + 1);
+  assert.equal(expRes.valid, false);
+  assert.equal(expRes.reason, 'expired');
+
+  // 別ユーザーは不一致で拒否
+  const userRes = h.ui.evaluateSessionSnapshot(snap, 'たろう', now + 1000);
+  assert.equal(userRes.valid, false);
+  assert.equal(userRes.reason, 'user_mismatch');
+
+  // ゲスト同士は一致、ログイン済みとゲストは不一致
+  const guestSnap = Object.assign({}, snap, { learnerNickname: '' });
+  assert.equal(h.ui.evaluateSessionSnapshot(guestSnap, '', now + 1000).valid, true);
+  assert.equal(h.ui.evaluateSessionSnapshot(guestSnap, 'さくら', now + 1000).reason, 'user_mismatch');
+
+  // 破損データ・別バージョンは invalid
+  assert.equal(h.ui.evaluateSessionSnapshot(null, 'さくら', now).reason, 'invalid');
+  assert.equal(h.ui.evaluateSessionSnapshot({ version: 2, savedAt: now }, 'さくら', now).reason, 'invalid');
+});
+
+test('Google検索URL・誤答正解解決・3D用紙虫眼鏡ヒットボックス判定', () => {
+  const h = createUiHarness();
+
+  // 1. URL エンコードと誤答時の正解スペル優先
+  assert.equal(h.ui.buildGoogleSearchUrl('apple'), 'https://www.google.com/search?q=apple%20%E6%84%8F%E5%91%B3');
+  assert.equal(h.ui.buildGoogleSearchUrl('mobile phone'), 'https://www.google.com/search?q=mobile%20phone%20%E6%84%8F%E5%91%B3');
+  assert.equal(h.ui.resolveWordForSearch({ text: 'APLE', en: 'apple', correctEn: 'apple' }), 'apple');
+  assert.equal(h.ui.resolveWordForSearch({ text: 'APLE', en: '', correctEn: 'apple' }), 'apple');
+  assert.equal(h.ui.resolveWordForSearch({ text: 'HELLO', en: '' }), 'HELLO');
+  assert.equal(h.ui.buildGoogleSearchUrl({ text: '   ', en: '' }), '');
+
+  // 2. 3D 用紙ヒットボックス（±18px マージン・最近傍選択・範囲外 null）
+  const boxes = [
+    { x: 400, y: 1800, w: 32, h: 32, word: 'apple' },
+    { x: 400, y: 1872, w: 32, h: 32, word: 'orange' },
+  ];
+  assert.equal(h.ui.findPaperSearchHit(boxes, 416, 1816).word, 'apple');
+  assert.equal(h.ui.findPaperSearchHit(boxes, 400 - 18, 1800 - 18).word, 'apple');
+  assert.equal(h.ui.findPaperSearchHit(boxes, 400 - 19, 1800), null);
+  assert.equal(h.ui.findPaperSearchHit(boxes, 416, 1885).word, 'orange');
+  assert.equal(h.ui.findPaperSearchHit(boxes, NaN, 1816), null);
+});
+
+test('小文字モード: 初期解決・ボタン同期・入力/正解表示フォーマット（固有名詞/略語の原表記維持）', () => {
+  const h = createUiHarness();
+  assert.equal(h.ui.LOWERCASE_MODE_KEY, 'app19_lowercase_mode_v1');
+
+  // 1. 初期値解決（既定 false・localStorage 復元・URL パラメータ最優先）
+  assert.equal(h.ui.resolveInitialLowercaseMode(null, null), false);
+  assert.equal(h.ui.resolveInitialLowercaseMode(null, '0'), false);
+  assert.equal(h.ui.resolveInitialLowercaseMode(null, '1'), true);
+  assert.equal(h.ui.resolveInitialLowercaseMode('1', '0'), true);
+  assert.equal(h.ui.resolveInitialLowercaseMode('0', '1'), false);
+
+  // 2. ボタン同期（待機バー・プレイバー）
+  const elIdle = makeFakeButton();
+  const elPlay = makeFakeButton();
+  h.ui.syncLowercaseModeButtons(false, elIdle, elPlay);
+  assert.equal(elIdle.textContent, '小文字: OFF');
+  assert.equal(elIdle.getAttribute('aria-pressed'), 'false');
+  assert.equal(elPlay.textContent, 'A-Z');
+  assert.equal(elPlay.getAttribute('aria-pressed'), 'false');
+
+  h.ui.syncLowercaseModeButtons(true, elIdle, elPlay);
+  assert.equal(elIdle.textContent, '小文字: ON');
+  assert.equal(elIdle.getAttribute('aria-pressed'), 'true');
+  assert.equal(elPlay.textContent, 'a-z');
+  assert.equal(elPlay.getAttribute('aria-pressed'), 'true');
+
+  // 3. 入力文字フォーマット（小文字/大文字）
+  assert.equal(h.ui.formatTypedDisplay('APPLE', true), 'apple');
+  assert.equal(h.ui.formatTypedDisplay('apple', false), 'APPLE');
+
+  // 4. 正解・ヒント表示フォーマット（小文字モード時は原表記維持＝固有名詞・略語の大文字を保持）
+  for (const [word, expLower, expUpper] of [
+    ['apple', 'apple', 'APPLE'],
+    ['Tokyo', 'Tokyo', 'TOKYO'],
+    ['I', 'I', 'I'],
+    ['TV', 'TV', 'TV'],
+    ['T-shirt', 'T-shirt', 'T-SHIRT'],
+    ['pH', 'pH', 'PH'],
+  ]) {
+    assert.equal(h.ui.formatAnswerDisplay(word, true), expLower);
+    assert.equal(h.ui.formatAnswerDisplay(word, false), expUpper);
+  }
+
+  // 5. 誤答ロール紙アイテムが原表記を保持しつつ折り返せること
+  const corr = h.ui.makeCorrectionTapeItem('Tokyo station');
+  assert.equal(corr.en, 'Tokyo station');
+  assert.deepEqual(Array.from(h.ui.wrapCorrectionLines(corr.en, true)), ['Tokyo', 'station']);
 });

@@ -333,6 +333,20 @@
     padding: 6px 10px; border-bottom: 1px solid rgba(98, 72, 40, .18); font-size: 12.5px;
   }
   .weak-item:last-child { border-bottom: none; }
+  .weak-item-main { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+  .weak-item-actions { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .word-search-link {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; flex: 0 0 32px; border-radius: 3px;
+    border: 1px solid rgba(98, 72, 40, .40);
+    background: linear-gradient(180deg, #f6eedc 0%, #e7d9bc 100%);
+    color: #5a3e20; text-decoration: none; cursor: pointer;
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  .word-search-link:hover {
+    background: linear-gradient(180deg, #efe0c2 0%, #dac399 100%);
+    border-color: #7e2419; color: #7e2419;
+  }
   .weak-en { font-family: "Courier New", Consolas, monospace; font-weight: 700; color: #7a1d14; }
   .weak-badge { font-size: 11px; color: #5b4428; background: #eadcc3; border: 1px solid rgba(98, 72, 40, .28); padding: 1px 6px; border-radius: 2px; font-family: "Courier New", Consolas, monospace; }
   .sync-box {
@@ -384,18 +398,43 @@
     #print-card-img { width: 150mm; max-width: 100%; height: auto; border: 1px dashed #999; }
   }
   .toast {
-    position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%);
+    position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); transform: none;
+    max-width: min(320px, calc(100vw - 24px)); text-align: left;
     z-index: 35; background: rgba(24, 16, 10, .88); color: #f6e7cf;
     border: 1px solid rgba(226, 174, 96, .5); border-radius: 8px; padding: 7px 14px;
     font-size: 12.5px; font-weight: 700; pointer-events: none; opacity: 0; transition: opacity .2s;
   }
   .toast.show { opacity: 1; }
+  .bgm-pill {
+    position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 24;
+    display: none; align-items: center; gap: 5px;
+    appearance: none; border: 1px solid rgba(226, 174, 96, .48);
+    background: rgba(24, 16, 10, .82); color: #f6e7cf;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 5px 10px; min-height: 30px; border-radius: 7px;
+    font-size: 11px; font-weight: 700; font-family: inherit; letter-spacing: .02em;
+    cursor: pointer; white-space: nowrap; max-width: calc(100vw - 20px);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, .40);
+    transition: background .15s, border-color .15s;
+  }
+  .bgm-pill.playing { display: inline-flex; }
+  .bgm-pill:hover { background: rgba(62, 38, 18, .92); border-color: rgba(246, 204, 134, .82); }
+  @media (max-width: 640px) {
+    .toast {
+      left: max(8px, env(safe-area-inset-left));
+      top: max(48px, calc(env(safe-area-inset-top) + 42px));
+      max-width: min(260px, calc(100vw - 16px));
+      padding: 6px 11px;
+      font-size: 12px;
+    }
+  }
   @media (max-width: 520px), (max-height: 460px) {
     .pill { padding: 6px 8px; font-size: 11px; min-height: 32px; }
     .pill-start { padding: 6px 12px; }
     .pill.user-badge { max-width: 112px; padding: 6px 8px; gap: 5px; }
     .user-badge-dot { width: 8px; height: 8px; flex: 0 0 8px; }
-    .chip { padding: 3px 6px; font-size: 10.5px; }
+    .chip { padding: 3px 6px; font-size: 10.5px; flex: 0 0 auto; }
+    #btn-course-chip { flex: 0 1 auto; min-width: 0; max-width: 112px; }
     .corner-bar { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; max-width: calc(100vw - 16px); }
     .play-bar { right: max(6px, env(safe-area-inset-right)); top: max(4px, env(safe-area-inset-top)); gap: 4px; max-width: calc(100vw - 12px); }
     .sheet { padding: 12px 14px; }
@@ -412,11 +451,13 @@
 <div class="play-bar" aria-label="練習ステータス">
   <button id="btn-course-chip" class="chip" type="button">5級 P1 <span class="accent">1/10</span></button>
   <button id="btn-hint" class="chip" type="button">ヒント</button>
+  <button id="btn-case-play" class="chip" type="button" aria-pressed="false" title="大文字・小文字表示の切替">A-Z</button>
   <button id="btn-simple-play" class="chip" type="button" aria-pressed="true">簡易: ON</button>
   <button id="btn-fullscreen-play" class="chip" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
   <button id="btn-exit-play" class="chip chip-exit" type="button">終了 ×</button>
 </div>
 <div id="toast" class="toast" aria-live="polite"></div>
+<button id="btn-bgm-stop" class="bgm-pill" type="button" aria-label="ジムノペディ再生を停止">♪ Gymnopédie ⏹</button>
 <div id="diag" aria-live="off">
   <div id="diag-text"></div>
   <div style="margin-top:6px;display:flex;gap:6px">
@@ -430,6 +471,7 @@
   <button id="btn-course" class="pill" type="button">コース</button>
   <button id="btn-karte" class="pill" type="button">カルテ</button>
   <button id="btn-view" class="pill" type="button">視点: 俯瞰</button>
+  <button id="btn-case" class="pill" type="button" aria-pressed="false">小文字: OFF</button>
   <button id="btn-simple" class="pill" type="button" aria-pressed="true">簡易: ON</button>
   <button id="btn-fullscreen" class="pill" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
   <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
@@ -560,6 +602,7 @@
 
 <div id="err-box" role="alert"><pre id="err-msg"></pre></div>
 
+<script>/* __GYMNOPEDIE_JS__ */</script>
 <script>
 (() => {
   'use strict';
@@ -598,6 +641,9 @@
   const btnKarte = document.getElementById('btn-karte');
   const btnHint = document.getElementById('btn-hint');
   const btnView = document.getElementById('btn-view');
+  const btnCase = document.getElementById('btn-case');
+  const btnCasePlay = document.getElementById('btn-case-play');
+  const btnBgmStop = document.getElementById('btn-bgm-stop');
   const btnSimple = document.getElementById('btn-simple');
   const btnSimplePlay = document.getElementById('btn-simple-play');
   const btnFullscreen = document.getElementById('btn-fullscreen');
@@ -1136,8 +1182,9 @@
   }
 
   // 2. 誤答時の赤字正解スペル折り返し・サイズ・送り量計算
-  function wrapCorrectionLines(rawText) {
-    const clean = String(rawText || '').replace(/^(?:→\s*|->\s*)/, '').trim().replace(/\s+/g, ' ').toUpperCase();
+  function wrapCorrectionLines(rawText, preserveCase = false) {
+    const stripped = String(rawText || '').replace(/^(?:→\s*|->\s*)/, '').trim().replace(/\s+/g, ' ');
+    const clean = preserveCase ? stripped : stripped.toUpperCase();
     if (!clean) return [''];
     // 複数語（スペース入り・8文字以上）は単語境界で最も均等な2行へ折り返す
     if (clean.includes(' ') && clean.length >= 8) {
@@ -1206,10 +1253,12 @@
   }
 
   function makeCorrectionTapeItem(en) {
-    const clean = String(en || '').replace(/^(?:→\s*|->\s*)/, '').trim().replace(/\s+/g, ' ').toUpperCase();
+    const rawClean = String(en || '').replace(/^(?:→\s*|->\s*)/, '').trim().replace(/\s+/g, ' ');
+    const clean = rawClean.toUpperCase();
     const lines = wrapCorrectionLines(clean);
     return {
       text: '→ ' + clean,
+      en: rawClean,
       kind: 'correct',
       lines,
     };
@@ -1585,6 +1634,212 @@
     }
     return slots;
   }
+
+  // 9. 50 単語ごとのジムノペディ第1番再生カウント（非永続・リトライ非加算）
+  const GYMNOPEDIE_MILESTONE_STEP = 50;
+  const GYMNOPEDIE_DEFAULT_OPTS = Object.freeze({
+    preset: 'felt',
+    bpm: 72,
+    reverb: 0.34,
+    softness: 0.58,
+    volume: 0.85,
+  });
+
+  function advanceGymnopedieCounter(solvedCount, lastMilestone, isRetry) {
+    const curCount = Math.max(0, Math.floor(Number(solvedCount) || 0));
+    const curMilestone = Math.max(0, Math.floor(Number(lastMilestone) || 0));
+    if (isRetry) {
+      return { solvedCount: curCount, lastMilestone: curMilestone, shouldTrigger: false };
+    }
+    const nextCount = curCount + 1;
+    const nextMilestone = Math.floor(nextCount / GYMNOPEDIE_MILESTONE_STEP);
+    const shouldTrigger = nextMilestone > curMilestone;
+    return {
+      solvedCount: nextCount,
+      lastMilestone: shouldTrigger ? nextMilestone : curMilestone,
+      shouldTrigger,
+    };
+  }
+
+  // 10. 折りたたみスマホ開閉・再読み込み時の短時間セッション自動復元（30 分 TTL）
+  const SESSION_SNAPSHOT_KEY = 'app19_session_snapshot_v1';
+  const SESSION_SNAPSHOT_TTL_MS = 30 * 60 * 1000;
+
+  function buildSessionSnapshot(state, nowMs) {
+    const st = state || {};
+    const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+    const perfNow = typeof st.perfNow === 'number' && Number.isFinite(st.perfNow) ? st.perfNow : performance.now();
+    const q = st.quiz || {};
+    const elapsedMs = Number.isFinite(q.startedAt) && q.startedAt > 0 ? Math.max(0, Math.round(perfNow - q.startedAt)) : 0;
+    const wordElapsedMs = Number.isFinite(q.wordStartedAt) && q.wordStartedAt > 0 ? Math.max(0, Math.round(perfNow - q.wordStartedAt)) : 0;
+    const queue = Array.isArray(q.queue) ? q.queue.map((w) => ({
+      id: w.id,
+      grade: w.grade,
+      part: w.part,
+      pos: w.pos,
+      subpos: w.subpos || w.pos || 'other',
+      en: w.en,
+      ja: w.ja,
+      accepts: Array.isArray(w.accepts) ? w.accepts.slice() : [w.en],
+      ipa: w.ipa || '',
+      example_en: w.example_en || '',
+      example_ja: w.example_ja || '',
+    })) : [];
+    const safePaper = Array.isArray(st.paperHistory) ? st.paperHistory.slice(-120).map((h) => Object.assign({}, h)) : [];
+    const safeTape = Array.isArray(st.tapeLines) ? st.tapeLines.slice(0, 28).map((t) => (typeof t === 'object' && t ? Object.assign({}, t) : t)) : [];
+    return {
+      version: 1,
+      savedAt: now,
+      learnerNickname: String(st.learnerNickname || '').trim(),
+      gymCount: Math.max(0, Math.floor(Number(st.gymCount) || 0)),
+      gymMilestone: Math.max(0, Math.floor(Number(st.gymMilestone) || 0)),
+      isPracticing: !!st.isPracticing,
+      viewMode: Number.isFinite(st.viewMode) ? st.viewMode : 0,
+      idleViewMode: Number.isFinite(st.idleViewMode) ? st.idleViewMode : 0,
+      quiz: {
+        grade: q.grade || '5',
+        mode: q.mode || 'normal',
+        weakScope: q.weakScope || 'all',
+        lastGradeMode: q.lastGradeMode || 'normal',
+        part: Number(q.part) || 1,
+        pos: q.pos || 'noun',
+        count: Number(q.count) || 10,
+        hintEnabled: q.hintEnabled !== false,
+        queue,
+        index: Math.max(0, Math.floor(Number(q.index) || 0)),
+        retryMode: !!q.retryMode,
+        hintRevealed: Math.max(0, Math.floor(Number(q.hintRevealed) || 0)),
+        usedHintThisWord: !!q.usedHintThisWord,
+        elapsedMs,
+        wordElapsedMs,
+        correctCount: Math.max(0, Math.floor(Number(q.correctCount) || 0)),
+        wrongWords: Array.isArray(q.wrongWords) ? q.wrongWords.map((w) => Object.assign({}, w)) : [],
+        weakClearedNow: Math.max(0, Math.floor(Number(q.weakClearedNow) || 0)),
+        finished: !!q.finished,
+      },
+      typedBuffer: String(st.typedBuffer || '').slice(0, 22),
+      paperHistory: safePaper,
+      tapeLines: safeTape,
+      pendingTapeFeed: Math.max(0, Number(st.pendingTapeFeed) || 0),
+      tapeGrow: Math.max(0, Math.min(11.0, Number(st.tapeGrow) || 0)),
+    };
+  }
+
+  function evaluateSessionSnapshot(rawSnap, currentNickname, nowMs) {
+    if (!rawSnap || typeof rawSnap !== 'object' || rawSnap.version !== 1) {
+      return { valid: false, reason: 'invalid' };
+    }
+    const savedAt = Number(rawSnap.savedAt);
+    const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+    if (!Number.isFinite(savedAt) || savedAt <= 0) {
+      return { valid: false, reason: 'invalid' };
+    }
+    const age = now - savedAt;
+    if (age < -60000 || age > SESSION_SNAPSHOT_TTL_MS) {
+      return { valid: false, reason: 'expired' };
+    }
+    const snapNick = String(rawSnap.learnerNickname || '').trim();
+    const curNick = String(currentNickname || '').trim();
+    if (snapNick !== curNick) {
+      return { valid: false, reason: 'user_mismatch' };
+    }
+    const q = rawSnap.quiz;
+    const canResumePractice = Boolean(
+      rawSnap.isPracticing &&
+      q &&
+      Array.isArray(q.queue) &&
+      q.queue.length > 0 &&
+      Number.isInteger(q.index) &&
+      q.index >= 0 &&
+      q.index < q.queue.length &&
+      !q.finished
+    );
+    return {
+      valid: true,
+      reason: 'ok',
+      canResumePractice,
+      gymCount: Math.max(0, Math.floor(Number(rawSnap.gymCount) || 0)),
+      gymMilestone: Math.max(0, Math.floor(Number(rawSnap.gymMilestone) || 0)),
+      tapeGrow: Math.max(0, Math.min(11.0, Number(rawSnap.tapeGrow) || 0)),
+      snap: rawSnap,
+    };
+  }
+
+  // 11. 解答済み単語の Google 検索 URL ＆正解解決＆3D 用紙ヒットボックス判定
+  const PAPER_SEARCH_HIT_MARGIN = 18;
+
+  function resolveWordForSearch(entry) {
+    if (typeof entry === 'string') {
+      return entry.trim().replace(/\s+/g, ' ');
+    }
+    if (!entry || typeof entry !== 'object') return '';
+    // 誤答行でも誤スペル(text)ではなく正解スペル(en / correctEn)を優先する
+    const raw = entry.en || entry.correctEn || entry.text || '';
+    return String(raw).trim().replace(/\s+/g, ' ');
+  }
+
+  function buildGoogleSearchUrl(rawWord) {
+    const word = resolveWordForSearch(rawWord);
+    if (!word) return '';
+    return 'https://www.google.com/search?q=' + encodeURIComponent(word + ' 意味');
+  }
+
+  function findPaperSearchHit(hitboxes, px, py, margin = PAPER_SEARCH_HIT_MARGIN) {
+    if (!Array.isArray(hitboxes) || !hitboxes.length) return null;
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
+    const m = Number.isFinite(margin) ? Math.max(0, margin) : PAPER_SEARCH_HIT_MARGIN;
+    let best = null;
+    let bestDistSq = Infinity;
+    for (let i = 0; i < hitboxes.length; i++) {
+      const box = hitboxes[i];
+      if (!box || !box.word) continue;
+      if (px >= box.x - m && px <= box.x + box.w + m && py >= box.y - m && py <= box.y + box.h + m) {
+        const cx = box.x + box.w * 0.5;
+        const cy = box.y + box.h * 0.5;
+        const dx = px - cx;
+        const dy = py - cy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestDistSq) {
+          bestDistSq = d2;
+          best = box;
+        }
+      }
+    }
+    return best;
+  }
+
+  // 12. 小文字モード（表示＆3D キートップ切替・固有名詞・略語の原表記保持）
+  const LOWERCASE_MODE_KEY = 'app19_lowercase_mode_v1';
+
+  function resolveInitialLowercaseMode(urlLowerParam, storedVal) {
+    if (urlLowerParam === '1' || urlLowerParam === 'true') return true;
+    if (urlLowerParam === '0' || urlLowerParam === 'false') return false;
+    if (storedVal === '1') return true;
+    return false;
+  }
+
+  function syncLowercaseModeButtons(active, elIdle, elPlay) {
+    const on = !!active;
+    const pressed = on ? 'true' : 'false';
+    if (elIdle) {
+      elIdle.textContent = on ? '小文字: ON' : '小文字: OFF';
+      elIdle.setAttribute('aria-pressed', pressed);
+    }
+    if (elPlay) {
+      elPlay.textContent = on ? 'a-z' : 'A-Z';
+      elPlay.setAttribute('aria-pressed', pressed);
+    }
+  }
+
+  function formatTypedDisplay(text, isLowercase) {
+    const s = String(text || '');
+    return isLowercase ? s.toLowerCase() : s.toUpperCase();
+  }
+
+  function formatAnswerDisplay(origEn, isLowercase) {
+    const s = String(origEn || '');
+    return isLowercase ? s : s.toUpperCase();
+  }
   // TESTABLE-APP19-UI-END
 
   function getConfirmedLearner() {
@@ -1640,6 +1895,90 @@
     if (isGlReady() && wasmExports && appHandle) {
       flushDynamicTextures();
     }
+  }
+
+  // --- 小文字モード（表示＆3D キートップのリアルタイム切替） ---
+  const urlLowerParam = urlParamsInit.get('lower');
+  let storedLowerVal = null;
+  try { storedLowerVal = localStorage.getItem(LOWERCASE_MODE_KEY); } catch (_) {}
+  let lowercaseMode = resolveInitialLowercaseMode(urlLowerParam, storedLowerVal);
+  syncLowercaseModeButtons(lowercaseMode, btnCase, btnCasePlay);
+
+  function setLowercaseMode(nextVal, persist = true) {
+    lowercaseMode = !!nextVal;
+    if (persist) {
+      try { localStorage.setItem(LOWERCASE_MODE_KEY, lowercaseMode ? '1' : '0'); } catch (_) {}
+    }
+    syncLowercaseModeButtons(lowercaseMode, btnCase, btnCasePlay);
+    renderKeyAtlasTexture();
+    paperDirty = true;
+    tapeDirty = true;
+    if (isGlReady() && wasmExports && appHandle) {
+      flushDynamicTextures();
+      wasmExports.app_wake?.(appHandle);
+    }
+    if (sheetKarte && sheetKarte.classList.contains('open')) {
+      renderKarteSheet(activeKarteTab);
+    }
+  }
+
+  // --- フェーズ 5 共有ランタイム状態（非永続 50 語カウント・用紙虫眼鏡ヒットボックス・ロール紙伸び追跡） ---
+  let sessionGymSolvedCount = 0;
+  let sessionGymLastMilestone = 0;
+  let tapeGrowAccum = 0;
+  let paperSearchHitboxes = [];
+
+  function escapeHtmlAttr(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function renderWordSearchLinkHtml(rawWord) {
+    const word = resolveWordForSearch(rawWord);
+    const url = buildGoogleSearchUrl(word);
+    if (!url) return '';
+    const safeHref = escapeHtmlAttr(url);
+    const safeWord = escapeHtmlAttr(word);
+    return `<a class="word-search-link" href="${safeHref}" target="_blank" rel="noopener noreferrer" title="${safeWord} をGoogle検索" aria-label="${safeWord} の意味をGoogle検索"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.2" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12.4" y1="12.4" x2="17" y2="17" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></a>`;
+  }
+
+  function saveSessionSnapshot() {
+    try {
+      const snap = buildSessionSnapshot({
+        learnerNickname: store.learner?.nickname || '',
+        gymCount: sessionGymSolvedCount,
+        gymMilestone: sessionGymLastMilestone,
+        isPracticing,
+        viewMode,
+        idleViewMode,
+        quiz,
+        typedBuffer,
+        paperHistory,
+        tapeLines,
+        pendingTapeFeed,
+        tapeGrow: tapeGrowAccum,
+      });
+      localStorage.setItem(SESSION_SNAPSHOT_KEY, JSON.stringify(snap));
+    } catch (_) {}
+  }
+
+  function clearSessionSnapshot() {
+    try { localStorage.removeItem(SESSION_SNAPSHOT_KEY); } catch (_) {}
+  }
+
+  function readEvaluatedSessionSnapshot() {
+    let raw = null;
+    try {
+      const s = localStorage.getItem(SESSION_SNAPSHOT_KEY);
+      if (!s) return { valid: false, reason: 'missing' };
+      raw = JSON.parse(s);
+    } catch (_) {
+      return { valid: false, reason: 'invalid' };
+    }
+    return evaluateSessionSnapshot(raw, store.learner?.nickname || '', Date.now());
   }
 
   // 指定範囲の苦手単語一覧を返す（ロード済み級から抽出。件数判定には getWeakWordIds を使用）
@@ -1821,6 +2160,7 @@
     paperHistory.length = 0;
     // 待機モード中は右側印刷機のロール紙を完全白紙にする
     tapeLines = [];
+    tapeGrowAccum = 0;
     if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
     updateTopChip();
     tapeDirty = true;
@@ -1862,6 +2202,7 @@
     if (resetVisual) {
       paperHistory.length = 0;
       tapeLines = [firstItem];
+      tapeGrowAccum = 0;
       if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
       // 通常モード時のみ白紙から1問目を印刷機で印字・繰り出す実機演出を実行
       if (!simpleMode) {
@@ -1879,6 +2220,7 @@
     updateTopChip();
     tapeDirty = true;
     paperDirty = true;
+    saveSessionSnapshot();
   }
 
   let startingPractice = false;
@@ -1964,12 +2306,15 @@
     viewMode = idleViewMode;
     btnView.textContent = VIEW_NAMES[viewMode] || VIEW_NAMES[0];
     wasmExports?.app_set_view?.(appHandle, viewMode);
+    saveSessionSnapshot();
   }
 
   function flushPendingWasmOps() {
     if (pendingTapeFeed > 0 && wasmExports?.app_feed_tape && appHandle) {
       const f = pendingTapeFeed;
       pendingTapeFeed = 0;
+      const clampedN = Math.max(0, Math.min(4.0, Number.isFinite(f) ? f : 1.0));
+      tapeGrowAccum = Math.min(11.0, tapeGrowAccum + clampedN * 0.72);
       wasmExports.app_feed_tape(appHandle, f);
     }
   }
@@ -2042,10 +2387,13 @@
       const alphaFade = i === 0 ? 1.0 : (i === 1 && quiz.retryMode ? 0.96 : Math.max(0.56, 0.94 - i * 0.032));
 
       if (isCorrection) {
-        // 誤答時の正解スペル（小型矢印＋44〜56px大型深紅セリフ＋長語・複数語2行折り返し）
-        const corrLines = (typeof item === 'object' && Array.isArray(item.lines) && item.lines.length)
-          ? item.lines
-          : wrapCorrectionLines(txt);
+        // 誤答時の正解スペル（小型矢印＋44〜56px大型深紅セリフ＋長語・複数語2行折り返し・小文字モード時は原表記保持）
+        const rawCorr = (typeof item === 'object' && item.en) ? item.en : txt;
+        const corrLines = lowercaseMode
+          ? wrapCorrectionLines(rawCorr, true)
+          : ((typeof item === 'object' && Array.isArray(item.lines) && item.lines.length)
+            ? item.lines
+            : wrapCorrectionLines(rawCorr, false));
         const { fontSize, scaleX: corrScaleX, lineStep } = getCorrectionLayout(corrLines);
         const blockH = (corrLines.length - 1) * lineStep + fontSize;
         const blockTop = curBottomY - blockH;
@@ -2385,11 +2733,12 @@
     ctx.restore();
   }
 
-  // 簡易モード用：誤答確定行の右余白に深紅の赤ペン正解スペル（→ APPLE 等）を添削印字
+  // 簡易モード用：誤答確定行の右余白に深紅の赤ペン正解スペル（→ APPLE / → apple 等）を添削印字
   function drawSimpleCorrectionColumn(ctx, correctEn, startX, rightEdge, y, alpha) {
     const availW = rightEdge - startX;
     if (availW < 80) return;
-    const clean = String(correctEn || '').trim().replace(/\s+/g, ' ').toUpperCase();
+    const rawClean = String(correctEn || '').trim().replace(/\s+/g, ' ');
+    const clean = formatAnswerDisplay(rawClean, lowercaseMode);
     if (!clean) return;
     const label = '→ ' + clean;
     const fontSize = clean.length >= 14 ? 36 : (clean.length >= 10 ? 40 : 44);
@@ -2554,6 +2903,36 @@
       paperBaseReady = true;
     }
     paperCtx.drawImage(paperBaseCanvas, 0, 0);
+    paperSearchHitboxes = [];
+
+    function drawPaperSearchIcon(ctx, cx, cy, size, alpha) {
+      const r = size * 0.31;
+      const lensCx = cx - size * 0.08;
+      const lensCy = cy - size * 0.08;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // 控えめな羊皮紙馴染みの円下地でタップ可能感を演出
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.50, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(138, 102, 58, 0.13)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(110, 76, 38, 0.34)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // 虫眼鏡レンズ＆柄
+      ctx.strokeStyle = 'rgba(82, 54, 28, 0.88)';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(lensCx, lensCy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(lensCx + r * 0.72, lensCy + r * 0.72);
+      ctx.lineTo(cx + size * 0.34, cy + size * 0.34);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     const k = paperHistory.length;
     const isSimplePaper = simpleMode && isPracticing;
@@ -2567,24 +2946,47 @@
       const ly = PAPER_ACTIVE_Y - (k - i) * PAPER_LINE_STEP;
       if (ly < -50) break;
       const entry = paperHistory[i];
-      if (!entry || !entry.text) continue;
+      if (!entry || entry.isBlank || !entry.text) continue;
+      const dispText = formatTypedDisplay(entry.text, lowercaseMode);
+      const searchWord = resolveWordForSearch(entry);
       const mark = entry.ok === true ? 'ok' : (entry.ok === false ? 'ng' : null);
       if (isSimplePaper && entry.ok === false) {
-        const lay = computeSimplePaperRowLayout({ kind: 'wrong', charCount: entry.text.length });
-        drawTypewriterLineLeft(paperCtx, entry.text, ly, 46, 'ng', !!entry.strike, lay.charStep, lay.markX);
+        const lay = computeSimplePaperRowLayout({ kind: 'wrong', charCount: dispText.length });
+        drawTypewriterLineLeft(paperCtx, dispText, ly, 46, 'ng', !!entry.strike, lay.charStep, lay.markX);
+        let rightStart = lay.rightStartX;
+        if (searchWord && ly >= 20 && ly <= h - 20) {
+          const iconCx = Math.min(lay.rightEdge - 110, lay.markX + 34);
+          drawPaperSearchIcon(paperCtx, iconCx, ly, 28, 0.88);
+          paperSearchHitboxes.push({ x: iconCx - 16, y: ly - 16, w: 32, h: 32, word: searchWord });
+          rightStart = Math.max(rightStart, iconCx + 20);
+        }
         const corrEn = entry.correctEn || entry.en || '';
-        if (corrEn && lay.canDrawRight) {
+        if (corrEn && (lay.rightEdge - rightStart) >= 88) {
           const isImmediateRetry = (i === k - 1 && quiz.retryMode);
-          drawSimpleCorrectionColumn(paperCtx, corrEn, lay.rightStartX, lay.rightEdge, ly, isImmediateRetry ? 0.98 : 0.72);
+          drawSimpleCorrectionColumn(paperCtx, corrEn, rightStart, lay.rightEdge, ly, isImmediateRetry ? 0.98 : 0.72);
         }
       } else if (isSimplePaper && entry.ok === true) {
-        const lay = computeSimplePaperRowLayout({ kind: 'correct', charCount: entry.text.length });
-        drawTypewriterLineLeft(paperCtx, entry.text, ly, 46, 'ok', false, lay.charStep, lay.markX);
-        if (entry.ja && lay.canDrawRight) {
-          drawSimplePromptColumn(paperCtx, entry.ja, entry.pos, entry.wordCount || 1, lay.rightStartX, lay.rightEdge, ly, 0.56);
+        const lay = computeSimplePaperRowLayout({ kind: 'correct', charCount: dispText.length });
+        drawTypewriterLineLeft(paperCtx, dispText, ly, 46, 'ok', false, lay.charStep, lay.markX);
+        let rightStart = lay.rightStartX;
+        if (searchWord && ly >= 20 && ly <= h - 20) {
+          const iconCx = Math.min(lay.rightEdge - 110, lay.markX + 34);
+          drawPaperSearchIcon(paperCtx, iconCx, ly, 28, 0.82);
+          paperSearchHitboxes.push({ x: iconCx - 16, y: ly - 16, w: 32, h: 32, word: searchWord });
+          rightStart = Math.max(rightStart, iconCx + 20);
+        }
+        if (entry.ja && (lay.rightEdge - rightStart) >= 88) {
+          drawSimplePromptColumn(paperCtx, entry.ja, entry.pos, entry.wordCount || 1, rightStart, lay.rightEdge, ly, 0.56);
         }
       } else {
-        drawTypewriterLineLeft(paperCtx, entry.text, ly, 46, mark, !!entry.strike);
+        drawTypewriterLineLeft(paperCtx, dispText, ly, 46, mark, !!entry.strike);
+        if (searchWord && ly >= 20 && ly <= h - 20) {
+          const count = Math.min(dispText.length, 22);
+          const markPos = Math.min(910, PAPER_MARGIN_X + Math.max(count, 1) * PAPER_CHAR_STEP + 26);
+          const iconCx = Math.min(948, mark ? (markPos + 36) : (markPos + 8));
+          drawPaperSearchIcon(paperCtx, iconCx, ly, 30, 0.84);
+          paperSearchHitboxes.push({ x: iconCx - 16, y: ly - 16, w: 32, h: 32, word: searchWord });
+        }
       }
     }
     // 現在お題の答え文字数分の区切り下線プリ印字（練習モードのみ・実力テストでは非表示）
@@ -2624,7 +3026,7 @@
     // ヒントガイド（練習中かつヒント開示時のみ、未入力位置へ薄い正解文字とスペース記号を表示）
     const showHintGuide = !!(activeTarget && quiz.hintEnabled && quiz.mode !== 'test' && quiz.hintRevealed > 0);
     if (showHintGuide) {
-      const targetEn = activeTarget.en.toUpperCase();
+      const targetEn = formatAnswerDisplay(activeTarget.en, lowercaseMode);
       paperCtx.save();
       paperCtx.font = '600 46px "Courier New", "Georgia", monospace';
       paperCtx.textAlign = 'center';
@@ -2645,7 +3047,7 @@
     }
     // 現在入力中の行（実機打点ライン：プラテン前面上端・ペーパーベイル中央切欠き直上！）
     if (typedBuffer.length > 0) {
-      drawTypewriterLineLeft(paperCtx, typedBuffer.slice(0, 22), PAPER_ACTIVE_Y, 48, null);
+      drawTypewriterLineLeft(paperCtx, formatTypedDisplay(typedBuffer.slice(0, 22), lowercaseMode), PAPER_ACTIVE_Y, 48, null);
     }
     // 簡易モード ON かつ練習中は、現在入力中の行の右余白に「品詞バッジ＋（複数語スタンプ）＋日本語お題」をプリプリント！
     if (isSimplePaper && activeTarget) {
@@ -2888,10 +3290,13 @@
         keyCtx.font = '700 18px "Trebuchet MS", "Segoe UI", sans-serif';
         keyCtx.fillText('SP', cx, cy + 24);
       } else {
-        // A..Z 大判くっきりクラシック活字
+        // A..Z / a..z 大判くっきりクラシック活字（小文字モード時は x-height に合わせて拡大・中央微調整）
+        const ch = lowercaseMode ? MAIN_KEYS[idx].toLowerCase() : MAIN_KEYS[idx];
         keyCtx.fillStyle = '#181410';
-        keyCtx.font = '600 56px "Georgia", "Times New Roman", serif';
-        keyCtx.fillText(MAIN_KEYS[idx], cx, cy + 2);
+        keyCtx.font = lowercaseMode
+          ? '600 62px "Georgia", "Times New Roman", serif'
+          : '600 56px "Georgia", "Times New Roman", serif';
+        keyCtx.fillText(ch, cx, lowercaseMode ? (cy - 1) : (cy + 2));
       }
 
       // ガラス風トップキャップの極薄斜め艶
@@ -2913,11 +3318,114 @@
 
   // Web Audio ＋ オフスレッド Blood PCM 音声合成（全21サウンド・サンプル精度スケジュール・自動再生成防衛付き）
   const audioState = {
-    ac: null, master: null, sfxBus: null, convolver: null, wetGain: null,
+    ac: null, master: null, sfxBus: null, bgmBus: null, convolver: null, wetGain: null,
     comp: null, analyser: null, analyserBuf: new Float32Array(1024),
     muted: false, peak: 0, ready: 0, total: TOTAL_SOUNDS, rawPcm: [], buffers: [],
     lastAcTime: -1, stallFrames: 0,
   };
+
+  // --- エリック・サティ：ジムノペディ第1番（50単語ごと自動再生・専用 bgmBus 統合） ---
+  let gymPlayer = null;
+  let gymStarting = false;
+  let gymPausedByMute = false;
+  let gymPausedByHidden = false;
+  let gymTriggerCount = 0;
+
+  function isGymnopediePlaying() {
+    if (gymStarting) return true;
+    return !!(gymPlayer && typeof gymPlayer.getState === 'function' && gymPlayer.getState().playing);
+  }
+
+  function syncBgmStopButton() {
+    if (!btnBgmStop) return;
+    const active = isGymnopediePlaying() || gymPausedByMute || gymPausedByHidden;
+    btnBgmStop.classList.toggle('playing', active);
+  }
+
+  function ensureGymPlayer() {
+    if (!window.App19Gymnopedie || typeof window.App19Gymnopedie.createPlayer !== 'function') return null;
+    if (!audioState.ac || audioState.ac.state === 'closed' || !audioState.bgmBus) {
+      buildAudioGraph();
+    }
+    if (!audioState.ac || !audioState.bgmBus) return null;
+    if (!gymPlayer) {
+      gymPlayer = window.App19Gymnopedie.createPlayer(
+        audioState.ac,
+        audioState.bgmBus,
+        Object.assign({}, GYMNOPEDIE_DEFAULT_OPTS, {
+          onStateChange: () => syncBgmStopButton(),
+          onEnded: () => {
+            gymStarting = false;
+            gymPausedByMute = false;
+            gymPausedByHidden = false;
+            syncBgmStopButton();
+          },
+        })
+      );
+    }
+    return gymPlayer;
+  }
+
+  function startGymnopedieIfIdle() {
+    // すでに再生中なら途切れさせずそのまま完走させる
+    if (isGymnopediePlaying()) return false;
+    ensureAudio();
+    const player = ensureGymPlayer();
+    if (!player) return false;
+    gymTriggerCount++;
+    gymPausedByHidden = false;
+    if (audioState.muted) {
+      // ミュート中は AudioContext を起こさず待機し、ミュート解除時に最初から開始する
+      gymPausedByMute = true;
+      syncBgmStopButton();
+      return true;
+    }
+    gymPausedByMute = false;
+    gymStarting = true;
+    syncBgmStopButton();
+    // 冒頭フェードインなし：1音目 G2（beat 0）から静かにそのままフル演奏する
+    player.play(0).then(() => {
+      gymStarting = false;
+      syncBgmStopButton();
+    }, () => {
+      gymStarting = false;
+      syncBgmStopButton();
+    });
+    return true;
+  }
+
+  function stopGymnopedie() {
+    gymStarting = false;
+    gymPausedByMute = false;
+    gymPausedByHidden = false;
+    if (gymPlayer && typeof gymPlayer.stop === 'function') {
+      try { gymPlayer.stop(); } catch (_) {}
+    }
+    syncBgmStopButton();
+  }
+
+  function resetGymnopedieSession() {
+    sessionGymSolvedCount = 0;
+    sessionGymLastMilestone = 0;
+    stopGymnopedie();
+  }
+
+  function getGymnopedieState() {
+    const pState = (gymPlayer && typeof gymPlayer.getState === 'function') ? gymPlayer.getState() : null;
+    return {
+      available: !!(window.App19Gymnopedie && typeof window.App19Gymnopedie.createPlayer === 'function'),
+      solvedCount: sessionGymSolvedCount,
+      lastMilestone: sessionGymLastMilestone,
+      triggerCount: gymTriggerCount,
+      playing: isGymnopediePlaying(),
+      pausedByMute: gymPausedByMute,
+      pausedByHidden: gymPausedByHidden,
+      buttonVisible: !!(btnBgmStop && btnBgmStop.classList.contains('playing')),
+      hasBgmBus: !!audioState.bgmBus,
+      bgmBusGain: audioState.bgmBus ? audioState.bgmBus.gain.value : 0,
+      player: pState,
+    };
+  }
 
   function pcmToAudioBuffer(ac, f32) {
     const frames = Math.max(1, f32.length >> 1);
@@ -2930,12 +3438,23 @@
   function buildAudioGraph() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    // AudioContext 再生成前にジムノペディの再生状態と小節位置を退避する
+    const wasBgmPlaying = isGymnopediePlaying() && !audioState.muted && !document.hidden;
+    const resumeBar = (wasBgmPlaying && gymPlayer && typeof gymPlayer.getState === 'function')
+      ? (gymPlayer.getState().currentBar || 1)
+      : 0;
+    if (gymPlayer && typeof gymPlayer.dispose === 'function') {
+      try { gymPlayer.dispose(); } catch (_) {}
+    }
+    gymPlayer = null;
+    gymStarting = false;
     if (audioState.ac) {
       try { audioState.ac.close(); } catch (_) {}
     }
     const ac = new AC({ sampleRate: SAMPLE_RATE });
     const master = ac.createGain(); master.gain.value = audioState.muted ? 0 : 0.94;
     const sfxBus = ac.createGain();
+    const bgmBus = ac.createGain(); bgmBus.gain.value = 0.45;
     const dry = ac.createGain();
     const conv = ac.createConvolver();
     const wet = ac.createGain(); wet.gain.value = 0.14;
@@ -2948,15 +3467,34 @@
     const analyser = ac.createAnalyser(); analyser.fftSize = 1024;
     sfxBus.connect(dry); dry.connect(master);
     sfxBus.connect(conv); conv.connect(wet); wet.connect(master);
+    bgmBus.connect(master);
     master.connect(comp); comp.connect(analyser); analyser.connect(ac.destination);
     Object.assign(audioState, {
-      ac, master, sfxBus, convolver: conv, wetGain: wet, comp, analyser,
+      ac, master, sfxBus, bgmBus, convolver: conv, wetGain: wet, comp, analyser,
       lastAcTime: ac.currentTime, stallFrames: 0,
     });
     for (let i = 0; i < audioState.total; i++) {
       if (audioState.rawPcm[i]) audioState.buffers[i] = pcmToAudioBuffer(ac, audioState.rawPcm[i]);
     }
     if (audioState.buffers[SND_REVERB_IR]) conv.buffer = audioState.buffers[SND_REVERB_IR];
+    // 再生成前にジムノペディ再生中だった場合は新しい bgmBus へ再接続して直前小節から自動再開
+    if (wasBgmPlaying && resumeBar > 0) {
+      const nextPlayer = ensureGymPlayer();
+      if (nextPlayer) {
+        gymStarting = true;
+        syncBgmStopButton();
+        nextPlayer.seekToBar(resumeBar);
+        nextPlayer.play().then(() => {
+          gymStarting = false;
+          syncBgmStopButton();
+        }, () => {
+          gymStarting = false;
+          syncBgmStopButton();
+        });
+      }
+    } else {
+      syncBgmStopButton();
+    }
   }
 
   function ensureAudio() {
@@ -3402,6 +3940,7 @@
         return;
       }
       paperDirty = true;
+      if (isPracticing) saveSessionSnapshot();
     },
   };
 
@@ -3817,6 +4356,8 @@
         if (prevLearnerNick && prevLearnerNick !== finalNick) {
           store.stats = {};
           store.sessions = [];
+          if (typeof clearSessionSnapshot === 'function') clearSessionSnapshot();
+          if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
         }
         authGeneration++;
         cancelPendingSync('auth_switch');
@@ -3860,6 +4401,8 @@
     if (prevLearnerNick && prevLearnerNick !== nick) {
       store.stats = {};
       store.sessions = [];
+      if (typeof clearSessionSnapshot === 'function') clearSessionSnapshot();
+      if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
     }
     authGeneration++;
     cancelPendingSync('offline_auth');
@@ -3897,6 +4440,8 @@
     setPinOutStatus('');
     saveStore();
     if (typeof clearConfirmedLearner === 'function') clearConfirmedLearner();
+    if (typeof clearSessionSnapshot === 'function') clearSessionSnapshot();
+    if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
     if (syncNickEl) syncNickEl.value = '';
     if (syncPinEl) syncPinEl.value = '';
     renderSyncBox();
@@ -4326,6 +4871,7 @@
       quiz.usedHintThisWord = true;
       updateTopChip();
       paperDirty = true;
+      saveSessionSnapshot();
     }
   }
 
@@ -4352,6 +4898,7 @@
     updateTopChip();
     tapeDirty = true;
     paperDirty = true;
+    saveSessionSnapshot();
   }
 
   function submitCurrentInput() {
@@ -4389,6 +4936,16 @@
     const norm = normalized.toLowerCase();
     const isCorrect = target.accepts.some((a) => String(a).trim().replace(/\s+/g, ' ').toLowerCase() === norm);
     const usedHint = quiz.usedHintThisWord && quiz.mode !== 'test';
+
+    // 50 単語ごとのジムノペディ第1番再生（初回解答判定時のみカウント、リトライ非加算）
+    if (!quiz.retryMode) {
+      const gymStep = advanceGymnopedieCounter(sessionGymSolvedCount, sessionGymLastMilestone, false);
+      sessionGymSolvedCount = gymStep.solvedCount;
+      sessionGymLastMilestone = gymStep.lastMilestone;
+      if (gymStep.shouldTrigger) {
+        startGymnopedieIfIdle();
+      }
+    }
 
     if (isCorrect) {
       if (!quiz.retryMode) {
@@ -4458,6 +5015,7 @@
       paperDirty = true;
       tapeDirty = true;
       if (!hasNext) finishSession();
+      else saveSessionSnapshot();
     } else {
       // スペル誤答：タイプライター用紙へ「赤インク横一本取り消し線＋赤×」（簡易モードでは右余白に赤字正解スペル添削）を引き、
       // 通常モードの右側印刷機は深紅の「→ 正解スペル」を印字してリトライ待機！
@@ -4499,6 +5057,7 @@
       updateTopChip();
       paperDirty = true;
       tapeDirty = true;
+      saveSessionSnapshot();
     }
   }
 
@@ -4529,7 +5088,7 @@
       const wrongHtml = quiz.wrongWords.length
         ? `<div style="margin-top:10px;font-weight:700;font-size:12px;color:#7a1d14">今回ミスした単語（苦手登録済）</div>
            <div class="weak-list" style="margin-top:4px">${quiz.wrongWords.map((w) =>
-             `<div class="weak-item"><span><span class="weak-en">${w.en}</span> — ${w.ja}</span><span class="weak-badge">入力: ${w.typed}</span></div>`
+             `<div class="weak-item"><span class="weak-item-main"><span class="weak-en">${w.en}</span> — ${w.ja}</span><span class="weak-item-actions"><span class="weak-badge">入力: ${formatTypedDisplay(w.typed, lowercaseMode)}</span>${renderWordSearchLinkHtml(w.en)}</span></div>`
            ).join('')}</div>`
         : allWeakCleared
           ? `<div style="margin-top:10px;padding:10px;background:#eef5e8;border:1.5px solid #4e7d55;border-radius:4px;color:#234627;font-weight:700">${scopeName}の苦手単語をすべて克服しました！おめでとうございます！</div>`
@@ -4881,7 +5440,7 @@
             const st = store.stats[w.id] || {};
             const remain = Math.max(1, 2 - (st.weakClear || 0));
             const gTag = showGradeTag ? `<span class="weak-grade-tag">[${gradeShortMap.get(w.grade) || w.grade}]</span>` : '';
-            return `<div class="weak-item"><span>${gTag}<span class="weak-en">${w.en}</span> — ${w.ja}</span><span class="weak-badge">あと${remain}回連続</span></div>`;
+            return `<div class="weak-item"><span class="weak-item-main">${gTag}<span class="weak-en">${w.en}</span> — ${w.ja}</span><span class="weak-item-actions"><span class="weak-badge">あと${remain}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
           }).join('')}
         </div>`;
       if (btnStartCourse) btnStartCourse.disabled = false;
@@ -4979,7 +5538,7 @@
           <div class="weak-list">${weaks.map((w) => {
             const st = store.stats[w.id] || {};
             const gTag = `<span class="weak-grade-tag">[${gradeShortMap.get(w.grade) || w.grade}]</span>`;
-            return `<div class="weak-item"><span>${gTag}<span class="weak-en">${w.en}</span> — ${w.ja}</span><span class="weak-badge">あと${Math.max(1, 2 - (st.weakClear || 0))}回連続</span></div>`;
+            return `<div class="weak-item"><span class="weak-item-main">${gTag}<span class="weak-en">${w.en}</span> — ${w.ja}</span><span class="weak-item-actions"><span class="weak-badge">あと${Math.max(1, 2 - (st.weakClear || 0))}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
           }).join('')}</div>`;
         document.getElementById('btn-karte-start-weak')?.addEventListener('click', () => {
           closeAllSheets();
@@ -4994,7 +5553,7 @@
         body.innerHTML = `
           <div style="font-size:12px;font-weight:700;margin-bottom:6px">今回の印字履歴（計 ${typedRows.length}語）</div>
           <div class="weak-list">${typedRows.slice().reverse().map((h, i) =>
-            `<div class="weak-item"><span>#${typedRows.length - i} <span class="weak-en">${h.text}</span>${h.ok === false ? ` → ${h.en}` : ''}${h.ja ? `（${h.ja}）` : ''}</span><span class="weak-badge">${h.ok === true ? '✓ 正解' : h.ok === false ? '× ミス' : '試し打ち'}</span></div>`
+            `<div class="weak-item"><span class="weak-item-main">#${typedRows.length - i} <span class="weak-en">${formatTypedDisplay(h.text, lowercaseMode)}</span>${h.ok === false ? ` → ${h.en}` : ''}${h.ja ? `（${h.ja}）` : ''}</span><span class="weak-item-actions"><span class="weak-badge">${h.ok === true ? '✓ 正解' : h.ok === false ? '× ミス' : '試し打ち'}</span>${renderWordSearchLinkHtml(h)}</span></div>`
           ).join('')}</div>`;
       }
     }
@@ -5206,6 +5765,24 @@
     ensureAudio();
     const wasOpen = anySheetOpen();
     const [nx, ny, rad] = pointerToNdc(e);
+    // 3D キー打鍵判定より前に、解答済み行の用紙上虫眼鏡アイコンを同期チェックする
+    if (!wasOpen && wasmExports?.app_pick_paper_px && appHandle && paperSearchHitboxes.length > 0) {
+      const packed = wasmExports.app_pick_paper_px(appHandle, nx, ny) | 0;
+      if (packed >= 0) {
+        const px = (packed >>> 16) & 0xffff;
+        const py = packed & 0xffff;
+        const hitIcon = findPaperSearchHit(paperSearchHitboxes, px, py);
+        if (hitIcon) {
+          const url = buildGoogleSearchUrl(hitIcon.word);
+          if (url) {
+            e.preventDefault();
+            if (window.__appTest) window.__appTest.lastOpenedSearchUrl = url;
+            try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (_) {}
+            return;
+          }
+        }
+      }
+    }
     wasmExports?.app_pointer?.(appHandle, 1, nx, ny, rad);
     if (!wasOpen && anySheetOpen()) {
       armSheetClickGuard();
@@ -5214,8 +5791,17 @@
   canvas.addEventListener('pointermove', (e) => {
     const [nx, ny, rad] = pointerToNdc(e);
     wasmExports?.app_pointer?.(appHandle, 0, nx, ny, rad);
+    let overPaperIcon = false;
+    if (!anySheetOpen() && wasmExports?.app_pick_paper_px && appHandle && paperSearchHitboxes.length > 0) {
+      const packed = wasmExports.app_pick_paper_px(appHandle, nx, ny) | 0;
+      if (packed >= 0) {
+        const px = (packed >>> 16) & 0xffff;
+        const py = packed & 0xffff;
+        overPaperIcon = !!findPaperSearchHit(paperSearchHitboxes, px, py);
+      }
+    }
     if (wasmExports?.app_hover && appHandle) {
-      canvas.style.cursor = (wasmExports.app_hover(appHandle) | 0) >= 0 ? 'pointer' : 'default';
+      canvas.style.cursor = (overPaperIcon || (wasmExports.app_hover(appHandle) | 0) >= 0) ? 'pointer' : 'default';
     }
   });
 
@@ -5269,6 +5855,18 @@
     markUserInput();
     setSimpleMode(!simpleMode, true);
   });
+  btnCase?.addEventListener('click', () => {
+    markUserInput();
+    setLowercaseMode(!lowercaseMode, true);
+  });
+  btnCasePlay?.addEventListener('click', () => {
+    markUserInput();
+    setLowercaseMode(!lowercaseMode, true);
+  });
+  btnBgmStop?.addEventListener('click', () => {
+    markUserInput();
+    stopGymnopedie();
+  });
   btnMute.addEventListener('click', () => {
     interacted = true;
     markUserInput();
@@ -5280,6 +5878,12 @@
       muteSuspendTimer = 0;
     }
     if (audioState.muted) {
+      if (isGymnopediePlaying() && gymPlayer && typeof gymPlayer.pause === 'function') {
+        gymPausedByMute = true;
+        gymStarting = false;
+        try { gymPlayer.pause(); } catch (_) {}
+        syncBgmStopButton();
+      }
       if (audioState.master && audioState.ac) {
         audioState.master.gain.setTargetAtTime(0.0, audioState.ac.currentTime, 0.015);
       }
@@ -5294,6 +5898,21 @@
       ensureAudio();
       if (audioState.master && audioState.ac) {
         audioState.master.gain.setTargetAtTime(0.94, audioState.ac.currentTime, 0.015);
+      }
+      if (gymPausedByMute) {
+        gymPausedByMute = false;
+        const player = ensureGymPlayer();
+        if (player) {
+          gymStarting = true;
+          syncBgmStopButton();
+          player.play().then(() => {
+            gymStarting = false;
+            syncBgmStopButton();
+          }, () => {
+            gymStarting = false;
+            syncBgmStopButton();
+          });
+        }
       }
     }
   });
@@ -5345,12 +5964,22 @@
     }
   });
 
-  // バックグラウンド休止（タブ非表示・画面オフ時に rAF と AudioContext を完全停止）
+  // バックグラウンド休止（タブ非表示・画面オフ時にスナップショット保存＋rAF・AudioContext・ジムノペディを一時停止）
+  window.addEventListener('pagehide', () => {
+    saveSessionSnapshot();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      saveSessionSnapshot();
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
+      }
+      if (isGymnopediePlaying() && gymPlayer && typeof gymPlayer.pause === 'function') {
+        gymPausedByHidden = true;
+        gymStarting = false;
+        try { gymPlayer.pause(); } catch (_) {}
+        syncBgmStopButton();
       }
       if (audioState.ac && audioState.ac.state === 'running') {
         audioState.ac.suspend().catch(() => {});
@@ -5363,6 +5992,21 @@
       }
       if (!audioState.muted && audioState.ac && audioState.ac.state === 'suspended') {
         audioState.ac.resume().catch(() => {});
+      }
+      if (gymPausedByHidden && !audioState.muted) {
+        gymPausedByHidden = false;
+        const player = ensureGymPlayer();
+        if (player) {
+          gymStarting = true;
+          syncBgmStopButton();
+          player.play().then(() => {
+            gymStarting = false;
+            syncBgmStopButton();
+          }, () => {
+            gymStarting = false;
+            syncBgmStopButton();
+          });
+        }
       }
       if (store.learner?.token) {
         syncWithServer({ reason: 'resume' });
@@ -5502,6 +6146,81 @@
       await startPractice(Object.keys(startOpts).length ? startOpts : null, true, { skipConfirm: true });
       syncSize();
       for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
+    } else {
+      // 折りたたみスマホ開閉・再読み込み時の短時間セッション自動復元（30分以内・同一ユーザーのみ）
+      const snapEval = readEvaluatedSessionSnapshot();
+      if (!snapEval.valid) {
+        if (snapEval.reason !== 'missing') {
+          clearSessionSnapshot();
+        }
+        sessionGymSolvedCount = 0;
+        sessionGymLastMilestone = 0;
+      } else {
+        sessionGymSolvedCount = snapEval.gymCount;
+        sessionGymLastMilestone = snapEval.gymMilestone;
+        if (snapEval.canResumePractice) {
+          const snap = snapEval.snap;
+          const q = snap.quiz;
+          const gradesToLoad = new Set();
+          if (q.grade && GRADE_META.has(q.grade)) gradesToLoad.add(q.grade);
+          for (let i = 0; i < q.queue.length; i++) {
+            const g = q.queue[i]?.grade;
+            if (g && GRADE_META.has(g)) gradesToLoad.add(g);
+          }
+          let loadOk = true;
+          try {
+            await Promise.all(Array.from(gradesToLoad).map((g) => ensureGradeLoaded(g)));
+          } catch (_) {
+            loadOk = false;
+          }
+          if (loadOk) {
+            if (store.learner?.nickname) setConfirmedLearner(store.learner.nickname);
+            quiz.grade = q.grade || quiz.grade;
+            quiz.mode = q.mode || quiz.mode;
+            if (VALID_WEAK_SCOPES.includes(q.weakScope)) quiz.weakScope = q.weakScope;
+            if (VALID_GRADE_MODES.includes(q.lastGradeMode)) quiz.lastGradeMode = q.lastGradeMode;
+            quiz.part = Number(q.part) || quiz.part;
+            quiz.pos = q.pos || quiz.pos;
+            quiz.count = Number(q.count) || quiz.count;
+            quiz.hintEnabled = q.hintEnabled !== false;
+            quiz.queue = q.queue.map((w) => unpackWordRow(w, w?.grade || quiz.grade));
+            quiz.index = Math.max(0, Math.min(quiz.queue.length - 1, q.index));
+            quiz.retryMode = !!q.retryMode;
+            quiz.hintRevealed = Math.max(0, Number(q.hintRevealed) || 0);
+            quiz.usedHintThisWord = !!q.usedHintThisWord;
+            const nowPerf = performance.now();
+            quiz.startedAt = nowPerf - Math.max(0, Number(q.elapsedMs) || 0);
+            quiz.wordStartedAt = nowPerf - Math.max(0, Number(q.wordElapsedMs) || 0);
+            quiz.correctCount = Math.max(0, Number(q.correctCount) || 0);
+            quiz.wrongWords = Array.isArray(q.wrongWords) ? q.wrongWords.map((w) => Object.assign({}, w)) : [];
+            quiz.weakClearedNow = Math.max(0, Number(q.weakClearedNow) || 0);
+            quiz.finished = false;
+            typedBuffer = String(snap.typedBuffer || '').slice(0, 22);
+            paperHistory.length = 0;
+            if (Array.isArray(snap.paperHistory)) {
+              for (let i = 0; i < snap.paperHistory.length; i++) {
+                paperHistory.push(Object.assign({}, snap.paperHistory[i]));
+              }
+            }
+            tapeLines = Array.isArray(snap.tapeLines) ? snap.tapeLines.slice(0, 28) : [];
+            pendingTapeFeed = 0;
+            const restoredTapeGrow = Math.max(0, Math.min(11.0, snapEval.tapeGrow + (Number(snap.pendingTapeFeed) || 0) * 0.72));
+            tapeGrowAccum = restoredTapeGrow;
+            if (typeof snap.idleViewMode === 'number' && snap.idleViewMode >= 0 && snap.idleViewMode < 5) {
+              idleViewMode = snap.idleViewMode;
+            }
+            isPracticing = true;
+            document.body.classList.add('is-practicing');
+            viewMode = VIEW_PLAY_ZOOM;
+            wasmExports.app_set_view?.(appHandle, VIEW_PLAY_ZOOM);
+            wasmExports.app_restore_paper_state?.(appHandle, typedBuffer.length, paperHistory.length, restoredTapeGrow);
+            updateTopChip();
+            paperDirty = true;
+            tapeDirty = true;
+            flushDynamicTextures();
+          }
+        }
+      }
     }
     const urlView = params.get('view');
     if (urlView !== null && wasmExports.app_set_view) {
@@ -5618,6 +6337,31 @@
         for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
         stepFrame(0.016);
       },
+      getLowercaseMode: () => lowercaseMode,
+      setLowercaseMode(v, persist = false) {
+        setLowercaseMode(!!v, !!persist);
+        stepFrame(0.016);
+      },
+      showToast,
+      getBgmState: () => getGymnopedieState(),
+      triggerGymnopedie: () => startGymnopedieIfIdle(),
+      stopGymnopedie: () => stopGymnopedie(),
+      setGymSolvedCount(n) {
+        const c = Math.max(0, Math.floor(Number(n) || 0));
+        sessionGymSolvedCount = c;
+        sessionGymLastMilestone = Math.floor(c / GYMNOPEDIE_MILESTONE_STEP);
+        saveSessionSnapshot();
+        return getGymnopedieState();
+      },
+      getPaperSearchHitboxes: () => {
+        flushDynamicTextures();
+        return paperSearchHitboxes.map((b) => Object.assign({}, b));
+      },
+      pickPaperPx: (nx, ny) => (wasmExports?.app_pick_paper_px && appHandle) ? (wasmExports.app_pick_paper_px(appHandle, nx, ny) | 0) : -1,
+      lastOpenedSearchUrl: '',
+      saveSessionSnapshot: () => saveSessionSnapshot(),
+      clearSessionSnapshot: () => clearSessionSnapshot(),
+      typedBuffer: () => typedBuffer,
       playSfx(id, gain, pan, pitch) { ensureAudio(); playSfx(id, gain ?? 0.9, pan ?? 0, pitch ?? 1.0, 0); },
       getRawPcm(id) {
         const a = audioState.rawPcm[id >>> 0];
@@ -5697,6 +6441,7 @@
         paperHistory.length = 0;
         const firstItem = makePromptTapeItem(list[0]);
         tapeLines = [firstItem];
+        tapeGrowAccum = 0;
         if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
         if (!simpleMode) {
           pendingTapeFeed += Math.max(0.75, promptFeedLines(firstItem) * 0.72);

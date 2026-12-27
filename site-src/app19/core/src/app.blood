@@ -170,6 +170,24 @@ pub fn app_reset_paper(mut s: AppState) {
     s.rest_frames = 0
 }
 
+// 短時間自動復元用：キャリッジ・用紙伸長・ロール紙長・視点補間を無音・即時復元する（AudioHost / UiHost 発火なし）
+pub fn app_restore_paper_state(mut s: AppState, typed_len: u32, paper_lines: u32, tape_grow: f32) {
+    app19.physics.mech_restore_paper_state(mut s.mech, typed_len, paper_lines, tape_grow)
+    s.pending_ui_key = -1
+    s.render.shadow_dirty = true
+    s.rest_frames = 0
+}
+
+// 静止スキップ解除用：JS 側のテクスチャ更新直後に次フレーム描画を確定させる
+pub fn app_wake(mut s: AppState) {
+    s.rest_frames = 0
+}
+
+// 3D 用紙面クリック判定：NDC (nx, ny) から Canvas テクスチャ座標 (px << 16) | py を返す（非ヒット -1）
+pub fn app_pick_paper_px(s: AppState, nx: f32, ny: f32) -> i32 {
+    app19.physics.pick_paper_px(s.render.inv_vp, s.mech, nx, ny)
+}
+
 pub fn app_freeze_strike(mut s: AppState, idx: u32) {
     app19.physics.mech_freeze_strike(mut s.mech, idx)
     s.rest_frames = 0

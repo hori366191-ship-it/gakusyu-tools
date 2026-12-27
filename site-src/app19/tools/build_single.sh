@@ -30,12 +30,16 @@ GZ_BYTES=$(gzip -c -9 "$TMP_WASM" | wc -c)
 echo "[app19] WASM size: ${RAW_BYTES} bytes raw / ${GZ_BYTES} bytes gzip"
 
 mkdir -p "$(dirname "$OUT_HTML")" "$OUT_DATA_DIR"
-python3 - "$APP_SRC/web/template.html" "$TMP_WASM" "$APP_SRC/data" "$OUT_DATA_DIR" "$OUT_HTML" <<'PY'
+python3 - "$APP_SRC/web/template.html" "$TMP_WASM" "$APP_SRC/web/gymnopedie.js" "$APP_SRC/data" "$OUT_DATA_DIR" "$OUT_HTML" <<'PY'
 import base64, json, os, sys
 
-tpl_path, wasm_path, src_data_dir, out_data_dir, out_path = sys.argv[1:6]
+tpl_path, wasm_path, gym_js_path, src_data_dir, out_data_dir, out_path = sys.argv[1:7]
 tpl = open(tpl_path, "r", encoding="utf-8").read()
 b64 = base64.b64encode(open(wasm_path, "rb").read()).decode("ascii")
+if not os.path.isfile(gym_js_path):
+    raise FileNotFoundError(f"Missing gymnopedie.js: {gym_js_path}")
+gym_js = open(gym_js_path, "r", encoding="utf-8").read()
+assert "</script" not in gym_js.lower(), "gymnopedie.js must not contain </script"
 
 GRADE_SPECS = [
     ("5", "e5", "eiken5.json"),
@@ -168,9 +172,15 @@ print(f"[app19] Wrote {manifest_path} (total={grand_total}, {len(manifest_json)}
 embed_manifest = manifest_json.replace("</", "<\\/")
 assert "__WASM_BASE64__" in tpl, "placeholder __WASM_BASE64__ missing"
 assert "__WORDS_MANIFEST__" in tpl, "placeholder __WORDS_MANIFEST__ missing"
-out = tpl.replace("__WASM_BASE64__", b64, 1).replace("__WORDS_MANIFEST__", embed_manifest, 1)
+assert "/* __GYMNOPEDIE_JS__ */" in tpl, "placeholder /* __GYMNOPEDIE_JS__ */ missing"
+out = (
+    tpl.replace("__WASM_BASE64__", b64, 1)
+    .replace("__WORDS_MANIFEST__", embed_manifest, 1)
+    .replace("/* __GYMNOPEDIE_JS__ */", gym_js, 1)
+)
 with open(out_path, "w", encoding="utf-8", newline="\n") as f:
     f.write(out)
 print(f"[app19] Embedded manifest ({len(embed_manifest)} chars JSON, total={grand_total} words)")
+print(f"[app19] Embedded gymnopedie.js ({len(gym_js)} chars)")
 print(f"[app19] Wrote {out_path} ({len(out)} chars)")
 PY

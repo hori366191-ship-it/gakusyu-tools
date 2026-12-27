@@ -289,6 +289,34 @@ pub fn mech_reset_paper(mut m: MechState) {
     m.active_timer = std.f32.max(m.active_timer, 2.0)
 }
 
+// 短時間自動復元用：キャリッジ・用紙伸長・ロール紙長・視点補間を無音・即時復元する
+pub fn mech_restore_paper_state(mut m: MechState, typed_len: u32, paper_lines: u32, tape_grow: f32) {
+    let raw_cx: f32 = CARRIAGE_START_X - typed_len.to_f32() * CHAR_STEP_X
+    let cx: f32 = std.f32.clamp(raw_cx, CARRIAGE_MIN_X, CARRIAGE_START_X)
+    m.carriage_x = cx
+    m.carriage_target = cx
+    m.margin_bell_rung = if cx <= MARGIN_BELL_X { 1 } else { 0 }
+    m.margin_bell_event = 0
+
+    let pl: f32 = paper_lines.to_f32()
+    m.paper_scroll = pl
+    m.paper_target = pl
+    let pg: f32 = std.f32.clamp(pl * 0.44, 0.0, 12.6)
+    m.paper_grow = pg
+    m.paper_grow_target = pg
+
+    let tg: f32 = std.f32.clamp(app19.math.finite_or(tape_grow, 0.0), 0.0, 11.0)
+    m.tape_grow = tg
+    m.tape_grow_target = tg
+
+    m.lever_pull = 0.0
+    m.paper_jolt = 0.0
+    m.crank_vel = 0.0
+    m.tape_scroll = 0.0
+    m.prev_view = m.view_mode
+    m.view_t = 1.0
+}
+
 // 1フレーム分の物理更新（NaN/Inf 厳禁）
 pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
     let dt: f32 = std.f32.clamp(app19.math.finite_or(raw_dt, 0.016), 0.001, 0.05)
@@ -502,6 +530,183 @@ pub fn pick_key_ex(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32, hide_p
 
 pub fn pick_key(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32) -> i32 {
     pick_key_ex(inv_vp, nx, ny, pad_r, false)
+}
+
+// タイプライター用紙傾斜面 (vf <= 0.72) の伸長後ローカル座標（scene_meshes.tw_paper_pt + shaders.VS_PBR と完全一致）
+priv fn paper_slope_local_pt(uf: f32, vf: f32, paper_grow: f32) -> app19.math.Vec3 {
+    let pw: f32 = 6.36
+    let hw: f32 = 3.18
+    let free_k: f32 = std.f32.max(0.0, 1.0 - vf / 0.70)
+    let free_k2: f32 = free_k * free_k
+    let edge_wobble_x: f32 = (std.f32.sin(vf * 11.0 + uf * 3.1) * 0.018 + std.f32.cos(vf * 23.0) * 0.008) * free_k * (uf - 0.5) * 2.0
+    let x: f32 = -hw + uf * pw + edge_wobble_x
+    let t: f32 = vf / 0.72
+    let top_wobble_z: f32 = (std.f32.sin(uf * 6.8 + 0.7) * 0.036 + std.f32.cos(uf * 15.0) * 0.014 + (uf - 0.5) * 0.040) * free_k2
+    let zb: f32 = -6.86 + t * 3.76 + top_wobble_z
+    let yb: f32 = 5.06 - t * 0.74 + std.f32.sin(t * std.f32.PI) * 0.105
+    let ripple: f32 = (std.f32.sin(uf * 8.2 + vf * 4.0) * 0.040 + std.f32.cos(uf * 14.5 - vf * 6.2) * 0.016) * free_k
+    let edge_curl: f32 = (uf - 0.5) * (uf - 0.5) * 0.24 * free_k2
+    let top_sag: f32 = std.f32.sin(uf * std.f32.PI) * 0.052 * free_k2
+    let free_t: f32 = 1.0 - vf / 0.72
+    app19.math.v3(
+        x,
+        yb + ripple + edge_curl - top_sag + 0.1931 * paper_grow * free_t,
+        zb + ripple * 0.35 - 0.9812 * paper_grow * free_t,
+    )
+}
+
+// タイプライター用紙メッシュ UV (vf) から Canvas テクスチャ V 座標 tv を算出（shaders.VS_PBR と完全一致）
+priv fn paper_uv_to_tv(vf: f32, paper_grow: f32) -> f32 {
+    let dist_bottom: f32 = if vf >= 0.72 {
+        ((1.0 - vf) / 0.28) * 0.950
+    } else {
+        let free_t: f32 = std.f32.clamp(1.0 - vf / 0.72, 0.0, 1.0)
+        0.950 + free_t * (3.832 + paper_grow)
+    }
+    std.f32.clamp(1.0 - dist_bottom / 12.6, 0.001, 0.999)
+}
+
+// NDC 正規化座標 (nx, ny) からタイプライター用紙面（傾斜曲面＋プラテン前面円筒面）の交点 UV (u, tv) を厳密逆算する
+pub fn pick_paper_uv(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) -> (bool, f32, f32) {
+    if !std.f32.is_finite(nx) || !std.f32.is_finite(ny) {
+        return (false, 0.0, 0.0)
+    }
+    let p_near = app19.math.mat4_transform_pt(inv_vp, app19.math.v3(nx, ny, -1.0))
+    let p_far = app19.math.mat4_transform_pt(inv_vp, app19.math.v3(nx, ny, 1.0))
+    let diff = app19.math.v3_sub(p_far, p_near)
+    let diff_len: f32 = app19.math.v3_len(diff)
+    if !std.f32.is_finite(diff_len) || diff_len < 0.000001 {
+        return (false, 0.0, 0.0)
+    }
+    let dir = app19.math.v3_mul(diff, 1.0 / diff_len)
+
+    // renderer.blood の m_pap 平行移動と完全一致するローカル変換
+    let jolt_z: f32 = -m.paper_jolt * 0.025
+    let scroll_bump: f32 = std.f32.clamp(m.paper_target - m.paper_scroll, 0.0, 1.0)
+    let feed_lift: f32 = std.f32.sin(scroll_bump * std.f32.PI) * 0.14
+    let pap_off = app19.math.v3(m.carriage_x, feed_lift * 0.45, jolt_z - feed_lift * 0.85)
+    let ray_o = app19.math.v3_sub(p_near, pap_off)
+    let pg: f32 = std.f32.clamp(app19.math.finite_or(m.paper_grow, 0.0), 0.0, 12.6)
+
+    let best_hit: bool = false
+    let best_s: f32 = 1000000.0
+    let best_u: f32 = 0.0
+    let best_tv: f32 = 0.0
+
+    // 1. 傾斜曲面 (vf in [0, 0.72])：基準平面交点からニュートン反復で実曲面へ厳密収束させる
+    let p0 = app19.math.v3(0.0, 4.32, -3.10)
+    let u_up = app19.math.v3(0.0, 0.193104, -0.981178)
+    let n_plane = app19.math.v3(0.0, 0.981178, 0.193104)
+    let denom: f32 = app19.math.v3_dot(dir, n_plane)
+    if denom < -0.0001 {
+        let s0: f32 = app19.math.v3_dot(app19.math.v3_sub(p0, ray_o), n_plane) / denom
+        if s0 > 0.0 {
+            let h0 = app19.math.v3_add(ray_o, app19.math.v3_mul(dir, s0))
+            let uf: f32 = (h0.x + 3.18) / 6.36
+            let dist_up: f32 = app19.math.v3_dot(app19.math.v3_sub(h0, p0), u_up)
+            let free_t0: f32 = dist_up / (3.832127 + pg)
+            let vf: f32 = (1.0 - free_t0) * 0.72
+            if uf >= -0.08 && uf <= 1.08 && vf >= -0.08 && vf <= 0.80 {
+                let s: f32 = s0
+                let neg_dir = app19.math.v3_mul(dir, -1.0)
+                let eps: f32 = 0.0005
+                let inv_2eps: f32 = 0.5 / eps
+                let converged: bool = false
+                for _ in 0u32..6 {
+                    let p_cur = paper_slope_local_pt(uf, vf, pg)
+                    let ray_p = app19.math.v3_add(ray_o, app19.math.v3_mul(dir, s))
+                    let r = app19.math.v3_sub(ray_p, p_cur)
+                    if app19.math.v3_dot(r, r) < 0.00000025 {
+                        converged = true
+                        break
+                    }
+                    let c0 = app19.math.v3_mul(
+                        app19.math.v3_sub(
+                            paper_slope_local_pt(uf + eps, vf, pg),
+                            paper_slope_local_pt(uf - eps, vf, pg),
+                        ),
+                        inv_2eps,
+                    )
+                    let c1 = app19.math.v3_mul(
+                        app19.math.v3_sub(
+                            paper_slope_local_pt(uf, vf + eps, pg),
+                            paper_slope_local_pt(uf, vf - eps, pg),
+                        ),
+                        inv_2eps,
+                    )
+                    let c1xc2 = app19.math.v3_cross(c1, neg_dir)
+                    let det: f32 = app19.math.v3_dot(c0, c1xc2)
+                    if std.f32.abs(det) < 0.000001 { break }
+                    let inv_det: f32 = 1.0 / det
+                    let du: f32 = app19.math.v3_dot(r, c1xc2) * inv_det
+                    let dv: f32 = app19.math.v3_dot(c0, app19.math.v3_cross(r, neg_dir)) * inv_det
+                    let ds: f32 = app19.math.v3_dot(c0, app19.math.v3_cross(c1, r)) * inv_det
+                    uf = uf + du
+                    vf = vf + dv
+                    s = s + ds
+                    if !std.f32.is_finite(uf) || !std.f32.is_finite(vf) || !std.f32.is_finite(s) {
+                        converged = false
+                        break
+                    }
+                }
+                if !converged && std.f32.is_finite(uf) && std.f32.is_finite(vf) && std.f32.is_finite(s) {
+                    let p_fin = paper_slope_local_pt(uf, vf, pg)
+                    let r_fin = app19.math.v3_sub(app19.math.v3_add(ray_o, app19.math.v3_mul(dir, s)), p_fin)
+                    if app19.math.v3_dot(r_fin, r_fin) < 0.0001 {
+                        converged = true
+                    }
+                }
+                if converged && s > 0.0 && s < best_s && uf >= 0.0 && uf <= 1.0 && vf >= 0.0 && vf <= 0.72 {
+                    best_hit = true
+                    best_s = s
+                    best_u = uf
+                    best_tv = paper_uv_to_tv(vf, pg)
+                }
+            }
+        }
+    }
+
+    // 2. プラテン前面巻き込み円筒面 (vf in [0.72, 1.0])：厳密円筒との 2 次方程式解析交点
+    let oy: f32 = ray_o.y - 3.68
+    let oz: f32 = ray_o.z + 3.10
+    let a: f32 = dir.y * dir.y + dir.z * dir.z
+    if a > 0.000001 {
+        let half_b: f32 = oy * dir.y + oz * dir.z
+        let c: f32 = oy * oy + oz * oz - 0.642 * 0.642
+        let disc: f32 = half_b * half_b - a * c
+        if disc >= 0.0 {
+            let sq: f32 = std.f32.sqrt(disc)
+            for si in 0u32..2 {
+                let s: f32 = if si == 0 { (-half_b - sq) / a } else { (-half_b + sq) / a }
+                if s <= 0.0 || s >= best_s { continue }
+                let hx: f32 = ray_o.x + dir.x * s
+                let hy: f32 = ray_o.y + dir.y * s
+                let hz: f32 = ray_o.z + dir.z * s
+                let uf: f32 = (hx + 3.18) / 6.36
+                if uf < 0.0 || uf > 1.0 { continue }
+                let ang: f32 = std.f32.atan2(hz + 3.10, hy - 3.68)
+                if ang < -0.004 || ang > 1.48 { continue }
+                let n_cyl = app19.math.v3(0.0, std.f32.cos(ang), std.f32.sin(ang))
+                if app19.math.v3_dot(dir, n_cyl) >= 0.0 { continue }
+                let vf: f32 = std.f32.clamp(0.72 + (ang / 1.48) * 0.28, 0.72, 1.0)
+                best_hit = true
+                best_s = s
+                best_u = uf
+                best_tv = paper_uv_to_tv(vf, pg)
+            }
+        }
+    }
+
+    (best_hit, best_u, best_tv)
+}
+
+// NDC 正規化座標 (nx, ny) から用紙 Canvas テクスチャピクセル座標 (px << 16) | py を返す（非ヒット時は -1）
+pub fn pick_paper_px(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) -> i32 {
+    let (hit, u, v) = pick_paper_uv(inv_vp, m, nx, ny)
+    if !hit { return -1 }
+    let px: u32 = std.f32.clamp(std.f32.floor(u * 1024.0 + 0.5), 0.0, 1023.0).to_u32()
+    let py: u32 = std.f32.clamp(std.f32.floor(v * 2048.0 + 0.5), 0.0, 2047.0).to_u32()
+    ((px << 16) | py).to_i32()
 }
 
 test "typebar reaches impact point and returns cleanly" {

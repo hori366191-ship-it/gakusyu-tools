@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a120b">
+<title>Gymnopédie No. 1 — 書斎フェルトピアノ試聴</title>
+<style>
+  :root {
+    --walnut-deep: #140e09;
+    --walnut-mid: #231810;
+    --walnut-card: #2c1e14;
+    --parchment-top: #f7f0df;
+    --parchment-mid: #ece0c7;
+    --parchment-edge: #d8c6a6;
+    --ink: #241911;
+    --ink-soft: #634d37;
+    --brass: #c9923a;
+    --brass-bright: #e8ba68;
+    --brass-line: rgba(154, 110, 48, 0.42);
+    --crimson: #962c20;
+    --crimson-hover: #af3527;
+    --voice-melody: #d8962c;
+    --voice-chord: #457c63;
+    --voice-bass: #a8392c;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    min-height: 100%;
+    overflow-x: hidden;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(196, 138, 62, 0.16) 0%, transparent 56%),
+      radial-gradient(ellipse at 50% 100%, rgba(12, 7, 4, 0.85) 0%, transparent 65%),
+      linear-gradient(180deg, #1b120c 0%, #140e09 100%);
+    color: var(--ink);
+    font-family: "BIZ UDGothic", "Yu Gothic", "Hiragino Sans", system-ui, sans-serif;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 14px;
+  }
+
+  .desk-stage {
+    width: min(860px, 100%);
+  }
+
+  /* 書斎譜面カード */
+  .ledger-card {
+    background:
+      radial-gradient(ellipse at 50% 35%, rgba(251, 246, 234, 0.98) 0%, rgba(238, 226, 202, 0.99) 70%, rgba(217, 199, 168, 1) 100%);
+    border: 1.5px solid #6b4e2b;
+    border-radius: 6px;
+    box-shadow:
+      0 26px 64px rgba(0, 0, 0, 0.68),
+      0 0 0 1px rgba(232, 186, 104, 0.22),
+      inset 0 0 34px rgba(112, 82, 44, 0.18),
+      inset 0 0 0 5px rgba(245, 236, 218, 0.72),
+      inset 0 0 0 6px rgba(110, 80, 42, 0.42);
+    padding: 22px 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ヘッダー */
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px double rgba(105, 77, 41, 0.45);
+    flex-wrap: wrap;
+  }
+
+  .title-block {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .piece-title {
+    font-family: "Georgia", "Times New Roman", "Yu Mincho", "Hiragino Mincho ProN", serif;
+    font-size: clamp(22px, 3vw, 28px);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    line-height: 1.15;
+  }
+
+  .piece-composer {
+    font-family: "Georgia", "Times New Roman", serif;
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--brass-line);
+    background: rgba(38, 25, 14, 0.07);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #8f7b62;
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+
+  .status-pill[data-state="preparing"] .status-dot {
+    background: var(--brass);
+    box-shadow: 0 0 0 3px rgba(201, 146, 58, 0.25);
+  }
+
+  .status-pill[data-state="playing"] {
+    color: #5b3b0f;
+    border-color: rgba(201, 146, 58, 0.72);
+    background: rgba(216, 150, 44, 0.14);
+  }
+
+  .status-pill[data-state="playing"] .status-dot {
+    background: var(--crimson);
+    box-shadow: 0 0 0 3px rgba(150, 44, 32, 0.24);
+  }
+
+  /* トランスポート＋シーク帯 */
+  .transport-panel {
+    background: linear-gradient(180deg, #271b12 0%, #1d140d 100%);
+    border: 1px solid #593e22;
+    border-radius: 6px;
+    padding: 14px 16px;
+    color: #f3e4cc;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 224, 172, 0.10);
+  }
+
+  .transport-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .transport-buttons {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid rgba(232, 186, 104, 0.36);
+    background: rgba(255, 240, 214, 0.08);
+    color: #f5e5cc;
+    border-radius: 6px;
+    min-height: 38px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+
+  .btn:hover {
+    background: rgba(232, 186, 104, 0.18);
+    border-color: rgba(232, 186, 104, 0.72);
+  }
+
+  .btn:active {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-play {
+    min-width: 112px;
+    border: 1.5px solid var(--brass-bright);
+    background: linear-gradient(180deg, var(--crimson-hover) 0%, var(--crimson) 100%);
+    color: #fff8ea;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.38);
+  }
+
+  .btn-play:hover {
+    background: linear-gradient(180deg, #c13d2d 0%, #a53022 100%);
+    border-color: #f6d089;
+  }
+
+  .readout {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bar-readout {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--brass-bright);
+    letter-spacing: 0.03em;
+  }
+
+  .time-readout {
+    font-size: 13px;
+    color: #d6c2a5;
+  }
+
+  /* シークバー */
+  .seek-wrap {
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  input[type="range"].seek-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--brass-bright) var(--pct, 0%), rgba(243, 228, 204, 0.20) var(--pct, 0%));
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"].seek-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff5e0;
+    border: 2.5px solid var(--brass);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  }
+
+  input[type="range"].seek-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff5e0;
+    border: 2.5px solid var(--brass);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  }
+
+  /* セクションジャンプ 5ボタン */
+  .section-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .sec-btn {
+    appearance: none;
+    flex: 1 1 auto;
+    min-height: 34px;
+    padding: 5px 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(112, 82, 44, 0.38);
+    background: rgba(255, 250, 240, 0.65);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+
+  .sec-btn:hover {
+    background: rgba(216, 150, 44, 0.18);
+    border-color: var(--brass);
+  }
+
+  .sec-btn[aria-current="true"] {
+    background: #2b1d13;
+    border-color: #7d592b;
+    color: var(--brass-bright);
+  }
+
+  /* プリセット & コピー行 */
+  .preset-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .preset-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .preset-btn {
+    appearance: none;
+    min-height: 36px;
+    padding: 6px 13px;
+    border-radius: 5px;
+    border: 1.5px solid rgba(112, 82, 44, 0.42);
+    background: rgba(255, 251, 242, 0.72);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--brass);
+    background: rgba(232, 186, 104, 0.22);
+  }
+
+  .preset-btn[aria-pressed="true"] {
+    background: linear-gradient(180deg, #3c2919 0%, #26190f 100%);
+    border-color: var(--brass);
+    color: #fff3da;
+    box-shadow: 0 2px 8px rgba(36, 25, 17, 0.25);
+  }
+
+  .btn-copy {
+    appearance: none;
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 5px;
+    border: 1px solid rgba(112, 82, 44, 0.45);
+    background: rgba(66, 46, 26, 0.10);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .btn-copy:hover {
+    background: rgba(201, 146, 58, 0.22);
+    border-color: var(--brass);
+  }
+
+  .btn-copy.copied {
+    background: #2f5e48;
+    border-color: #2f5e48;
+    color: #f4fbf7;
+  }
+
+  /* 微調整スライダー 4本 */
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 18px;
+    padding: 12px 14px;
+    border-radius: 6px;
+    border: 1px solid rgba(112, 82, 44, 0.28);
+    background: rgba(255, 251, 243, 0.56);
+  }
+
+  .slider-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .slider-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .slider-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .slider-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #6f4915;
+  }
+
+  input[type="range"].param-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(94, 66, 35, 0.24);
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"].param-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #2c1e14;
+    border: 2px solid var(--brass-bright);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+
+  input[type="range"].param-slider::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #2c1e14;
+    border: 2px solid var(--brass-bright);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+
+  /* ミニ鍵盤ビジュアライザ（A1〜A5） */
+  .keyboard-box {
+    background: linear-gradient(180deg, #1f150e 0%, #140d08 100%);
+    border: 1.5px solid #593e22;
+    border-radius: 6px;
+    padding: 10px 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .keyboard-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: #c9b59a;
+    flex-wrap: wrap;
+  }
+
+  .range-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.04em;
+    color: #b79f80;
+  }
+
+  .voice-legend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 700;
+  }
+
+  .legend-swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+  }
+
+  .swatch-melody { background: var(--voice-melody); }
+  .swatch-chord  { background: var(--voice-chord); }
+  .swatch-bass   { background: var(--voice-bass); }
+
+  .piano-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 29 / 4.8;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .key-white {
+    fill: #f6efe1;
+    stroke: #6f5d49;
+    stroke-width: 0.045;
+    transition: fill 0.06s ease;
+  }
+
+  .key-black {
+    fill: #241b15;
+    stroke: #0e0906;
+    stroke-width: 0.04;
+    transition: fill 0.06s ease;
+  }
+
+  .key-white.active-melody { fill: #f3bd59; }
+  .key-black.active-melody { fill: #d8962c; }
+  .key-white.active-chord  { fill: #69ab8d; }
+  .key-black.active-chord  { fill: #457c63; }
+  .key-white.active-bass   { fill: #d45b4d; }
+  .key-black.active-bass   { fill: #a8392c; }
+
+  @media (max-width: 600px) {
+    body {
+      padding: 10px 8px;
+      align-items: flex-start;
+    }
+
+    .ledger-card {
+      padding: 14px 12px 14px;
+      gap: 12px;
+    }
+
+    .transport-panel {
+      padding: 12px;
+    }
+
+    .btn {
+      min-height: 36px;
+      padding: 0 11px;
+      font-size: 12.5px;
+    }
+
+    .btn-play {
+      min-width: 96px;
+    }
+
+    .bar-readout {
+      font-size: 15px;
+    }
+
+    .controls-grid {
+      grid-template-columns: 1fr;
+      gap: 10px;
+      padding: 11px 12px;
+    }
+
+    .sec-btn {
+      font-size: 11.5px;
+      padding: 5px 8px;
+    }
+
+    .preset-btn {
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+
+    .piano-svg {
+      aspect-ratio: 29 / 6.2;
+    }
+  }
+</style>
+</head>
+<body>
+  <main class="desk-stage">
+    <section class="ledger-card" aria-label="Gymnopédie No. 1 試聴プレイヤー">
+      <header class="card-head">
+        <div class="title-block">
+          <h1 class="piece-title">Gymnopédie No. 1</h1>
+          <span class="piece-composer">Erik Satie</span>
+        </div>
+        <div id="status-pill" class="status-pill" data-state="idle" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="status-text">待機中</span>
+        </div>
+      </header>
+
+      <div class="transport-panel">
+        <div class="transport-top">
+          <div class="transport-buttons">
+            <button id="btn-play" class="btn btn-play" type="button">▶ 再生</button>
+            <button id="btn-reset" class="btn" type="button">⏮ 頭出し</button>
+          </div>
+          <div class="readout">
+            <span id="bar-readout" class="bar-readout">m.01 / 78</span>
+            <span id="time-readout" class="time-readout">0:00 / 3:21</span>
+          </div>
+        </div>
+        <div class="seek-wrap">
+          <input id="seek-slider" class="seek-slider" type="range" min="0" max="1000" value="0" aria-label="再生位置">
+        </div>
+      </div>
+
+      <div id="section-row" class="section-row" aria-label="セクション移動"></div>
+
+      <div class="preset-bar">
+        <div id="preset-group" class="preset-group" role="group" aria-label="音色プリセット"></div>
+        <button id="btn-copy" class="btn-copy" type="button">設定をコピー</button>
+      </div>
+
+      <div class="controls-grid" aria-label="音色とテンポの微調整">
+        <label class="slider-item">
+          <span class="slider-head">
+            <span class="slider-label">音量</span>
+            <span id="val-volume" class="slider-val">85%</span>
+          </span>
+          <input id="sl-volume" class="param-slider" type="range" min="0" max="100" step="1" value="85">
+        </label>
+
+        <label class="slider-item">
+          <span class="slider-head">
+            <span class="slider-label">テンポ</span>
+            <span id="val-bpm" class="slider-val">72 BPM</span>
+          </span>
+          <input id="sl-bpm" class="param-slider" type="range" min="60" max="88" step="1" value="72">
+        </label>
+
+        <label class="slider-item">
+          <span class="slider-head">
+            <span class="slider-label">残響</span>
+            <span id="val-reverb" class="slider-val">34%</span>
+          </span>
+          <input id="sl-reverb" class="param-slider" type="range" min="0" max="100" step="1" value="34">
+        </label>
+
+        <label class="slider-item">
+          <span class="slider-head">
+            <span class="slider-label">柔らかさ</span>
+            <span id="val-softness" class="slider-val">58%</span>
+          </span>
+          <input id="sl-softness" class="param-slider" type="range" min="0" max="100" step="1" value="58">
+        </label>
+      </div>
+
+      <div class="keyboard-box" aria-label="鍵盤ビジュアライザ">
+        <div class="keyboard-top">
+          <span class="range-tag">A1 — A5</span>
+          <div class="voice-legend">
+            <span class="legend-item"><span class="legend-swatch swatch-melody"></span>主旋律</span>
+            <span class="legend-item"><span class="legend-swatch swatch-chord"></span>和音</span>
+            <span class="legend-item"><span class="legend-swatch swatch-bass"></span>低音</span>
+          </div>
+        </div>
+        <svg id="piano-svg" class="piano-svg" viewBox="0 0 29 5.2" preserveAspectRatio="none" role="img" aria-label="A1からA5のピアノ鍵盤"></svg>
+      </div>
+    </section>
+  </main>
+
+  <script src="../site-src/app19/web/gymnopedie.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var engine = window.App19Gymnopedie;
+      if (!engine) return;
+
+      // DOM 参照
+      var statusPill = document.getElementById('status-pill');
+      var statusText = document.getElementById('status-text');
+      var btnPlay = document.getElementById('btn-play');
+      var btnReset = document.getElementById('btn-reset');
+      var barReadout = document.getElementById('bar-readout');
+      var timeReadout = document.getElementById('time-readout');
+      var seekSlider = document.getElementById('seek-slider');
+      var sectionRow = document.getElementById('section-row');
+      var presetGroup = document.getElementById('preset-group');
+      var btnCopy = document.getElementById('btn-copy');
+
+      var slVolume = document.getElementById('sl-volume');
+      var slBpm = document.getElementById('sl-bpm');
+      var slReverb = document.getElementById('sl-reverb');
+      var slSoftness = document.getElementById('sl-softness');
+      var valVolume = document.getElementById('val-volume');
+      var valBpm = document.getElementById('val-bpm');
+      var valReverb = document.getElementById('val-reverb');
+      var valSoftness = document.getElementById('val-softness');
+      var pianoSvg = document.getElementById('piano-svg');
+
+      // 初期オプション（既定: 書斎フェルト）
+      var uiOpts = {
+        preset: 'felt',
+        volume: 0.85,
+        bpm: engine.PRESETS.felt.bpm,
+        reverb: engine.PRESETS.felt.reverb,
+        softness: engine.PRESETS.felt.softness,
+      };
+
+      var audioCtx = null;
+      var player = null;
+      var isSeeking = false;
+      var rafId = null;
+      var copyTimer = null;
+
+      // 鍵盤 SVG（A1=33 〜 A5=81）を構築
+      var keyElements = {};
+      var BLACK_MODS = { 1: true, 3: true, 6: true, 8: true, 10: true };
+
+      function buildKeyboardSvg() {
+        var ns = 'http://www.w3.org/2000/svg';
+        var whiteKeys = [];
+        var blackKeys = [];
+        var whiteIndex = 0;
+
+        for (var midi = 33; midi <= 81; midi++) {
+          var pc = midi % 12;
+          if (!BLACK_MODS[pc]) {
+            whiteKeys.push({ midi: midi, x: whiteIndex });
+            whiteIndex++;
+          } else {
+            blackKeys.push({ midi: midi, x: whiteIndex - 0.34 });
+          }
+        }
+
+        pianoSvg.setAttribute('viewBox', '0 0 ' + whiteIndex + ' 5.2');
+
+        for (var i = 0; i < whiteKeys.length; i++) {
+          var wk = whiteKeys[i];
+          var rectW = document.createElementNS(ns, 'rect');
+          rectW.setAttribute('x', String(wk.x));
+          rectW.setAttribute('y', '0');
+          rectW.setAttribute('width', '1');
+          rectW.setAttribute('height', '5.2');
+          rectW.setAttribute('rx', '0.07');
+          rectW.setAttribute('class', 'key-white');
+          rectW.setAttribute('data-midi', String(wk.midi));
+          pianoSvg.appendChild(rectW);
+          keyElements[wk.midi] = { el: rectW, isBlack: false, activeClass: '' };
+        }
+
+        for (var j = 0; j < blackKeys.length; j++) {
+          var bk = blackKeys[j];
+          var rectB = document.createElementNS(ns, 'rect');
+          rectB.setAttribute('x', bk.x.toFixed(3));
+          rectB.setAttribute('y', '0');
+          rectB.setAttribute('width', '0.66');
+          rectB.setAttribute('height', '3.25');
+          rectB.setAttribute('rx', '0.06');
+          rectB.setAttribute('class', 'key-black');
+          rectB.setAttribute('data-midi', String(bk.midi));
+          pianoSvg.appendChild(rectB);
+          keyElements[bk.midi] = { el: rectB, isBlack: true, activeClass: '' };
+        }
+      }
+
+      // セクションジャンプボタン生成
+      var sectionButtons = [];
+      function buildSectionButtons() {
+        for (var i = 0; i < engine.SECTIONS.length; i++) {
+          (function (sec) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'sec-btn';
+            btn.textContent = sec.label;
+            btn.setAttribute('data-bar', String(sec.bar));
+            btn.addEventListener('click', function () {
+              var p = ensurePlayer();
+              p.seekToBar(sec.bar);
+              if (!p.getState().playing) {
+                p.play();
+              }
+              updateUiNow();
+            });
+            sectionRow.appendChild(btn);
+            sectionButtons.push({ bar: sec.bar, el: btn });
+          })(engine.SECTIONS[i]);
+        }
+      }
+
+      // プリセット切替ボタン生成
+      var presetButtons = {};
+      function buildPresetButtons() {
+        var order = ['felt', 'upright', 'soft'];
+        for (var i = 0; i < order.length; i++) {
+          (function (id) {
+            var preset = engine.PRESETS[id];
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'preset-btn';
+            btn.textContent = preset.label;
+            btn.setAttribute('data-preset', id);
+            btn.setAttribute('aria-pressed', id === uiOpts.preset ? 'true' : 'false');
+            btn.addEventListener('click', function () {
+              applyPreset(id);
+            });
+            presetGroup.appendChild(btn);
+            presetButtons[id] = btn;
+          })(order[i]);
+        }
+      }
+
+      function formatTime(sec) {
+        var s = Math.max(0, Math.floor(sec || 0));
+        var m = Math.floor(s / 60);
+        var rem = s % 60;
+        return m + ':' + (rem < 10 ? '0' + rem : String(rem));
+      }
+
+      function formatBar(bar) {
+        var n = Math.max(1, Math.min(78, Math.round(bar || 1)));
+        return 'm.' + (n < 10 ? '0' + n : String(n)) + ' / 78';
+      }
+
+      function syncSlidersFromOptions() {
+        var volPct = Math.round(uiOpts.volume * 100);
+        var revPct = Math.round(uiOpts.reverb * 100);
+        var softPct = Math.round(uiOpts.softness * 100);
+
+        slVolume.value = String(volPct);
+        valVolume.textContent = volPct + '%';
+
+        slBpm.value = String(Math.round(uiOpts.bpm));
+        valBpm.textContent = Math.round(uiOpts.bpm) + ' BPM';
+
+        slReverb.value = String(revPct);
+        valReverb.textContent = revPct + '%';
+
+        slSoftness.value = String(softPct);
+        valSoftness.textContent = softPct + '%';
+
+        for (var id in presetButtons) {
+          if (Object.prototype.hasOwnProperty.call(presetButtons, id)) {
+            presetButtons[id].setAttribute('aria-pressed', id === uiOpts.preset ? 'true' : 'false');
+          }
+        }
+      }
+
+      function applyPreset(presetId) {
+        var p = engine.PRESETS[presetId];
+        if (!p) return;
+        uiOpts.preset = presetId;
+        uiOpts.bpm = p.bpm;
+        uiOpts.reverb = p.reverb;
+        uiOpts.softness = p.softness;
+        syncSlidersFromOptions();
+        if (player) {
+          player.setOptions({ preset: presetId });
+        } else {
+          // プレイヤー未初期化でも総時間表示を更新
+          var tl = engine.buildTimeline(uiOpts.bpm);
+          timeReadout.textContent = '0:00 / ' + formatTime(tl.totalTimeSec);
+        }
+      }
+
+      function ensurePlayer() {
+        if (player) return player;
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+        player = engine.createPlayer(audioCtx, audioCtx.destination, {
+          preset: uiOpts.preset,
+          volume: uiOpts.volume,
+          bpm: uiOpts.bpm,
+          reverb: uiOpts.reverb,
+          softness: uiOpts.softness,
+          onStateChange: function (st) {
+            renderState(st);
+          },
+          onEnded: function () {
+            renderKeyboard([]);
+          },
+        });
+        return player;
+      }
+
+      function renderKeyboard(activeNotes) {
+        // 同一鍵盤に複数声部が重なる場合は melody > chord > bass を優先表示
+        var activeByMidi = {};
+        var priority = { bass: 1, chord: 2, melody: 3 };
+        for (var i = 0; i < activeNotes.length; i++) {
+          var n = activeNotes[i];
+          var prev = activeByMidi[n.midi];
+          if (!prev || priority[n.voiceName] > priority[prev]) {
+            activeByMidi[n.midi] = n.voiceName;
+          }
+        }
+
+        for (var midiStr in keyElements) {
+          if (!Object.prototype.hasOwnProperty.call(keyElements, midiStr)) continue;
+          var entry = keyElements[midiStr];
+          var vName = activeByMidi[midiStr] || '';
+          var nextCls = vName ? ('active-' + vName) : '';
+          if (entry.activeClass !== nextCls) {
+            entry.activeClass = nextCls;
+            var base = entry.isBlack ? 'key-black' : 'key-white';
+            entry.el.setAttribute('class', nextCls ? (base + ' ' + nextCls) : base);
+          }
+        }
+      }
+
+      function renderSectionHighlight(currentBar) {
+        var activeBar = 1;
+        for (var i = 0; i < sectionButtons.length; i++) {
+          if (currentBar >= sectionButtons[i].bar) {
+            activeBar = sectionButtons[i].bar;
+          }
+        }
+        for (var j = 0; j < sectionButtons.length; j++) {
+          var isCur = sectionButtons[j].bar === activeBar;
+          sectionButtons[j].el.setAttribute('aria-current', isCur ? 'true' : 'false');
+        }
+      }
+
+      function renderState(st) {
+        if (st.preparing) {
+          var pct = Math.round((st.progress || 0) * 100);
+          statusPill.setAttribute('data-state', 'preparing');
+          statusText.textContent = '音源準備中 ' + pct + '%';
+          btnPlay.textContent = '準備中…';
+        } else if (st.playing) {
+          statusPill.setAttribute('data-state', 'playing');
+          statusText.textContent = '再生中';
+          btnPlay.textContent = '⏸ 一時停止';
+        } else if (st.paused) {
+          statusPill.setAttribute('data-state', 'paused');
+          statusText.textContent = '一時停止';
+          btnPlay.textContent = '▶ 再開';
+        } else {
+          statusPill.setAttribute('data-state', 'idle');
+          statusText.textContent = st.ready ? '準備完了' : '待機中';
+          btnPlay.textContent = '▶ 再生';
+        }
+
+        barReadout.textContent = formatBar(st.currentBar);
+        timeReadout.textContent = formatTime(st.currentTimeSec) + ' / ' + formatTime(st.totalTimeSec);
+        renderSectionHighlight(st.currentBar);
+
+        if (!isSeeking) {
+          var sliderVal = Math.round(st.ratio * 1000);
+          seekSlider.value = String(sliderVal);
+          seekSlider.style.setProperty('--pct', (st.ratio * 100).toFixed(2) + '%');
+        }
+      }
+
+      function updateUiNow() {
+        if (!player) return;
+        var st = player.getState();
+        renderState(st);
+        renderKeyboard(player.getActiveNotes());
+      }
+
+      function startAnimationLoop() {
+        if (rafId !== null) return;
+        function tick() {
+          if (player) {
+            var st = player.getState();
+            if (st.playing || st.preparing) {
+              renderState(st);
+              renderKeyboard(player.getActiveNotes());
+            }
+          }
+          rafId = requestAnimationFrame(tick);
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // ボタン操作
+      btnPlay.addEventListener('click', function () {
+        var p = ensurePlayer();
+        var st = p.getState();
+        if (st.playing) {
+          p.pause();
+          renderKeyboard([]);
+        } else {
+          if (!st.ready && !st.preparing) {
+            p.prepare(function (info) {
+              statusPill.setAttribute('data-state', 'preparing');
+              statusText.textContent = '音源準備中 ' + Math.round(info.ratio * 100) + '%';
+            });
+          }
+          p.play();
+        }
+      });
+
+      btnReset.addEventListener('click', function () {
+        if (!player) {
+          seekSlider.value = '0';
+          seekSlider.style.setProperty('--pct', '0%');
+          barReadout.textContent = 'm.01 / 78';
+          renderSectionHighlight(1);
+          return;
+        }
+        player.stop();
+        renderKeyboard([]);
+        updateUiNow();
+      });
+
+      // シークバー操作
+      seekSlider.addEventListener('input', function () {
+        isSeeking = true;
+        var ratio = Number(seekSlider.value) / 1000;
+        seekSlider.style.setProperty('--pct', (ratio * 100).toFixed(2) + '%');
+        var tl = engine.buildTimeline(uiOpts.bpm);
+        var sec = ratio * tl.totalTimeSec;
+        var beat = tl.secToBeat(sec);
+        var bar = Math.max(1, Math.min(78, Math.floor(beat / 3) + 1));
+        barReadout.textContent = formatBar(bar);
+        timeReadout.textContent = formatTime(sec) + ' / ' + formatTime(tl.totalTimeSec);
+        renderSectionHighlight(bar);
+      });
+
+      function commitSeek() {
+        if (!isSeeking) return;
+        isSeeking = false;
+        var ratio = Number(seekSlider.value) / 1000;
+        var p = ensurePlayer();
+        p.seekToRatio(ratio);
+        updateUiNow();
+      }
+
+      seekSlider.addEventListener('change', commitSeek);
+      seekSlider.addEventListener('pointerup', commitSeek);
+
+      // 微調整スライダー 4 本
+      slVolume.addEventListener('input', function () {
+        var pct = Number(slVolume.value);
+        uiOpts.volume = pct / 100;
+        valVolume.textContent = pct + '%';
+        if (player) player.setOptions({ volume: uiOpts.volume });
+      });
+
+      slBpm.addEventListener('input', function () {
+        var bpm = Number(slBpm.value);
+        uiOpts.bpm = bpm;
+        valBpm.textContent = bpm + ' BPM';
+        if (player) {
+          player.setOptions({ bpm: bpm });
+          updateUiNow();
+        } else {
+          var tl = engine.buildTimeline(bpm);
+          timeReadout.textContent = '0:00 / ' + formatTime(tl.totalTimeSec);
+        }
+      });
+
+      slReverb.addEventListener('input', function () {
+        var pct = Number(slReverb.value);
+        uiOpts.reverb = pct / 100;
+        valReverb.textContent = pct + '%';
+        if (player) player.setOptions({ reverb: uiOpts.reverb });
+      });
+
+      slSoftness.addEventListener('input', function () {
+        var pct = Number(slSoftness.value);
+        uiOpts.softness = pct / 100;
+        valSoftness.textContent = pct + '%';
+        if (player) player.setOptions({ softness: uiOpts.softness });
+      });
+
+      // 現在設定ワンクリックコピー
+      btnCopy.addEventListener('click', function () {
+        var summary =
+          'preset=' + uiOpts.preset +
+          ' | bpm=' + Math.round(uiOpts.bpm) +
+          ' | reverb=' + Math.round(uiOpts.reverb * 100) + '%' +
+          ' | softness=' + Math.round(uiOpts.softness * 100) + '%' +
+          ' | volume=' + Math.round(uiOpts.volume * 100) + '%';
+
+        function showCopied() {
+          btnCopy.textContent = 'コピー済み';
+          btnCopy.classList.add('copied');
+          if (copyTimer) clearTimeout(copyTimer);
+          copyTimer = setTimeout(function () {
+            btnCopy.textContent = '設定をコピー';
+            btnCopy.classList.remove('copied');
+          }, 1600);
+        }
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(summary).then(showCopied, fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+
+        function fallbackCopy() {
+          var ta = document.createElement('textarea');
+          ta.value = summary;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (_) {}
+          document.body.removeChild(ta);
+          showCopied();
+        }
+      });
+
+      // 初期レンダリング
+      buildKeyboardSvg();
+      buildSectionButtons();
+      buildPresetButtons();
+      syncSlidersFromOptions();
+      renderSectionHighlight(1);
+      var initTl = engine.buildTimeline(uiOpts.bpm);
+      timeReadout.textContent = '0:00 / ' + formatTime(initTl.totalTimeSec);
+      startAnimationLoop();
+    })();
+  </script>
+</body>
+</html>

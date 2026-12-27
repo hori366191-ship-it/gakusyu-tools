@@ -243,6 +243,41 @@ pub fn app_reset_paper(handle: u32) {
     }
 }
 
+// 短時間自動復元用：用紙・キャリッジ・ロール紙・視点補間を無音・即時復元する
+@export("app_restore_paper_state")
+pub fn app_restore_paper_state(handle: u32, typed_len: u32, paper_lines: u32, tape_grow: f32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_restore_paper_state(mut st, typed_len, paper_lines, tape_grow)
+        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
+// 静止スキップ解除用：JS 側のテクスチャ更新後に次フレーム描画を確実に行う
+@export("app_wake")
+pub fn app_wake(handle: u32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_wake(mut st)
+        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
+// 3D 用紙面クリック判定：用紙 Canvas ピクセル座標 (px << 16) | py を返す（非ヒット -1）
+@export("app_pick_paper_px")
+pub fn app_pick_paper_px(handle: u32, nx: f32, ny: f32) -> i32 {
+    if handle == 0 { return -1 }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_pick_paper_px(st, nx, ny)
+    }
+}
+
 @export("app_carriage_x")
 pub fn app_carriage_x(handle: u32) -> f32 {
     if handle == 0 { return 0.0 }

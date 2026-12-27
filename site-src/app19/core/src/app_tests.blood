@@ -663,3 +663,177 @@ test "simple mode hides printer crank resets view 3 preserves across reset and f
         assert prm_p.x >= -0.98 && prm_p.x <= 0.98 && prm_p.y >= -0.98 && prm_p.y <= 0.98
     }
 }
+
+// Tier 1 テスト 21: app_restore_paper_state が AudioHost/UiHost を一切呼ばず物理状態・視点補間・再描画フラグを即時復元すること
+test "app_restore_paper_state restores carriage paper tape view and rest_frames silently" {
+    // provide なし（AudioHost/UiHost なし）で呼び出せること自体が効果音・UI 通知ゼロの型レベル証明
+    let st = app19.app.app_new(20261230, false)
+    app19.app.app_set_view(mut st, 5)
+    st.mech.view_t = 0.25
+    st.mech.lever_pull = 0.8
+    st.mech.crank_vel = 9.5
+    st.mech.paper_jolt = 0.7
+    st.mech.margin_bell_event = 1
+    st.rest_frames = 90
+    st.pending_ui_key = 12
+    st.render.shadow_dirty = false
+
+    // 通常範囲の復元（6文字入力中・確定4行・テープ長3.6）
+    app19.app.app_restore_paper_state(mut st, 6, 4, 3.6)
+    let exp_cx: f32 = app19.physics.CARRIAGE_START_X - 6.0 * app19.physics.CHAR_STEP_X
+    assert std.f32.abs(st.mech.carriage_x - exp_cx) < 0.0001
+    assert std.f32.abs(st.mech.carriage_target - exp_cx) < 0.0001
+    assert st.mech.margin_bell_rung == 0
+    assert st.mech.margin_bell_event == 0
+    assert std.f32.abs(st.mech.paper_scroll - 4.0) < 0.0001
+    assert std.f32.abs(st.mech.paper_target - 4.0) < 0.0001
+    assert std.f32.abs(st.mech.paper_grow - 1.76) < 0.0001
+    assert std.f32.abs(st.mech.paper_grow_target - 1.76) < 0.0001
+    assert std.f32.abs(st.mech.tape_grow - 3.6) < 0.0001
+    assert std.f32.abs(st.mech.tape_grow_target - 3.6) < 0.0001
+    assert st.mech.view_t == 1.0
+    assert st.mech.prev_view == 5
+    assert st.mech.lever_pull == 0.0
+    assert st.mech.crank_vel == 0.0
+    assert st.mech.paper_jolt == 0.0
+    assert st.rest_frames == 0
+    assert st.pending_ui_key == -1
+    assert st.render.shadow_dirty
+
+    // 上限クランプ＆行末マージンベル整合（99文字・100行・テープ99.0）
+    app19.app.app_restore_paper_state(mut st, 99, 100, 99.0)
+    assert std.f32.abs(st.mech.carriage_x - app19.physics.CARRIAGE_MIN_X) < 0.0001
+    assert std.f32.abs(st.mech.carriage_target - app19.physics.CARRIAGE_MIN_X) < 0.0001
+    assert st.mech.margin_bell_rung == 1
+    assert st.mech.margin_bell_event == 0
+    assert std.f32.abs(st.mech.paper_grow - 12.6) < 0.0001
+    assert std.f32.abs(st.mech.paper_grow_target - 12.6) < 0.0001
+    assert std.f32.abs(st.mech.tape_grow - 11.0) < 0.0001
+    assert std.f32.abs(st.mech.tape_grow_target - 11.0) < 0.0001
+
+    // 負の tape_grow は 0.0 にクランプ
+    app19.app.app_restore_paper_state(mut st, 0, 0, -5.0)
+    assert std.f32.abs(st.mech.carriage_x - app19.physics.CARRIAGE_START_X) < 0.0001
+    assert st.mech.margin_bell_rung == 0
+    assert st.mech.paper_grow == 0.0
+    assert st.mech.tape_grow == 0.0
+}
+
+// Tier 1 テスト 22: app_wake が静止スキップ中の rest_frames を 0 に戻し次フレーム描画を再開させること
+test "app_wake clears rest_frames and resumes next frame draw after rest skip" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261231, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+
+        let skipped: bool = false
+        for _ in 0u32..400 {
+            if app19.app.app_frame(mut st, 0.025, 1) == 0 {
+                skipped = true
+                break
+            }
+        }
+        assert skipped
+        assert st.rest_frames > 60
+
+        app19.app.app_wake(mut st)
+        assert st.rest_frames == 0
+        let drew: u32 = app19.app.app_frame(mut st, 0.016, 1)
+        assert drew == 1
+    }
+}
+
+// テスト補助：build_tw_paper_mesh() の頂点 (row, col) に対して shaders.VS_PBR と同一変換後のワールド座標・期待 (px, py) を返す
+priv fn paper_mesh_sample(mesh: app19.math.MeshBuilder, row: u32, col: u32, carriage_x: f32, paper_grow: f32) -> (app19.math.Vec3, i32, i32) {
+    let idx: u32 = row * 33 + col
+    let base: u64 = (idx * 14).to_u64()
+    let ax: f32 = mesh.verts[base]
+    let ay: f32 = mesh.verts[base + 1]
+    let az: f32 = mesh.verts[base + 2]
+    let uf: f32 = mesh.verts[base + 6]
+    let vf: f32 = mesh.verts[base + 7]
+    let free_t: f32 = std.f32.clamp(1.0 - vf / 0.72, 0.0, 1.0)
+    let wp = app19.math.v3(
+        ax + carriage_x,
+        ay + 0.1931 * paper_grow * free_t,
+        az - 0.9812 * paper_grow * free_t,
+    )
+    let dist_bottom: f32 = if vf >= 0.72 {
+        ((1.0 - vf) / 0.28) * 0.950
+    } else {
+        0.950 + free_t * (3.832 + paper_grow)
+    }
+    let tv: f32 = std.f32.clamp(1.0 - dist_bottom / 12.6, 0.001, 0.999)
+    let epx: i32 = std.f32.clamp(std.f32.floor(uf * 1024.0 + 0.5), 0.0, 1023.0).to_i32()
+    let epy: i32 = std.f32.clamp(std.f32.floor(tv * 2048.0 + 0.5), 0.0, 2047.0).to_i32()
+    (wp, epx, epy)
+}
+
+// Tier 1 テスト 23: app_pick_paper_px が実メッシュ＋VS_PBR と高精度一致し、carriage_x / paper_grow 追従・用紙外 -1 を満たすこと
+test "app_pick_paper_px matches paper surface uv across slope platen carriage and growth" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261232, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        app19.app.app_set_view(mut st, 5)
+        app19.app.app_restore_paper_state(mut st, 0, 0, 0.0)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+
+        let mesh = app19.scene.build_tw_paper_mesh()
+        let vp = app19.math.mat4_inv(st.render.inv_vp)
+
+        // 1. 初期状態（carriage_x = +2.16, paper_grow = 0.0）：傾斜部中央(row=14, col=16)・傾斜部下寄り(row=22, col=10)・プラテン現在行付近(row=28, col=16)
+        let (wp1, epx1, epy1) = paper_mesh_sample(mesh, 14, 16, st.mech.carriage_x, st.mech.paper_grow)
+        let ndc1 = app19.math.mat4_transform_pt(vp, wp1)
+        let packed1: i32 = app19.app.app_pick_paper_px(st, ndc1.x, ndc1.y)
+        assert packed1 >= 0
+        let px1: i32 = (packed1 >> 16) & 65535
+        let py1: i32 = packed1 & 65535
+        assert std.f32.abs((px1 - epx1).to_f32()) <= 2.0
+        assert std.f32.abs((py1 - epy1).to_f32()) <= 2.0
+
+        let (wp2, epx2, epy2) = paper_mesh_sample(mesh, 22, 10, st.mech.carriage_x, st.mech.paper_grow)
+        let ndc2 = app19.math.mat4_transform_pt(vp, wp2)
+        let packed2: i32 = app19.app.app_pick_paper_px(st, ndc2.x, ndc2.y)
+        assert packed2 >= 0
+        let px2: i32 = (packed2 >> 16) & 65535
+        let py2: i32 = packed2 & 65535
+        assert std.f32.abs((px2 - epx2).to_f32()) <= 2.0
+        assert std.f32.abs((py2 - epy2).to_f32()) <= 2.0
+
+        let (wp3, epx3, epy3) = paper_mesh_sample(mesh, 28, 16, st.mech.carriage_x, st.mech.paper_grow)
+        let ndc3 = app19.math.mat4_transform_pt(vp, wp3)
+        let packed3: i32 = app19.app.app_pick_paper_px(st, ndc3.x, ndc3.y)
+        assert packed3 >= 0
+        let px3: i32 = (packed3 >> 16) & 65535
+        let py3: i32 = packed3 & 65535
+        assert std.f32.abs((px3 - epx3).to_f32()) <= 2.0
+        assert std.f32.abs((py3 - epy3).to_f32()) <= 2.0
+
+        // 2. carriage_x と paper_grow を大きく変更（8文字入力＋8行伸長 = paper_grow 3.52）しても追従一致すること
+        app19.app.app_restore_paper_state(mut st, 8, 8, 2.0)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        let vp_g = app19.math.mat4_inv(st.render.inv_vp)
+        let (wp4, epx4, epy4) = paper_mesh_sample(mesh, 12, 20, st.mech.carriage_x, st.mech.paper_grow)
+        let ndc4 = app19.math.mat4_transform_pt(vp_g, wp4)
+        let packed4: i32 = app19.app.app_pick_paper_px(st, ndc4.x, ndc4.y)
+        assert packed4 >= 0
+        let px4: i32 = (packed4 >> 16) & 65535
+        let py4: i32 = packed4 & 65535
+        assert std.f32.abs((px4 - epx4).to_f32()) <= 2.0
+        assert std.f32.abs((py4 - epy4).to_f32()) <= 2.0
+        // 紙が伸びたぶん、同じメッシュ行(row=12)でも初期状態より上側（py が小さい値）に写る
+        assert py4 < py1
+
+        // 3. 用紙外のレイ（画面左下・右下・キーボード手前段）では -1 を返すこと
+        assert app19.app.app_pick_paper_px(st, -0.98, -0.98) == -1
+        assert app19.app.app_pick_paper_px(st, 0.98, -0.98) == -1
+        let (kx, ky, kz, _) = app19.physics.key_layout(app19.physics.KEY_ENTER)
+        let kndc = app19.math.mat4_transform_pt(vp_g, app19.math.v3(kx, ky, kz))
+        assert app19.app.app_pick_paper_px(st, kndc.x, kndc.y) == -1
+    }
+}
