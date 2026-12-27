@@ -228,6 +228,69 @@
     box-shadow: inset 0 0 0 1px rgba(255, 224, 186, .30);
   }
   .tab-btn-scope { padding: 4px 8px; font-size: 11.5px; }
+  /* コース選択：レベル目安ガイドバー＋開閉早見表（オーバーレイ型ドロップダウン） */
+  .level-guide-wrap { position: relative; }
+  .level-guide {
+    display: flex; align-items: center; gap: 8px; justify-content: space-between;
+    margin: -2px 0 7px; padding: 4px 8px;
+    border: 1px solid rgba(98, 72, 40, .44); border-left: 3px solid #842318;
+    background: linear-gradient(180deg, rgba(252, 248, 238, .95) 0%, rgba(243, 234, 216, .92) 100%);
+    border-radius: 2px; font-size: 11.5px; color: #3d2d1c;
+    box-shadow: inset 0 1px 0 rgba(255, 250, 238, .6);
+  }
+  .level-guide[hidden] { display: none; }
+  .level-guide-text { flex: 1 1 auto; min-width: 0; line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
+  .level-guide-text .lg-level { color: #24180d; letter-spacing: .02em; }
+  .level-guide-text .lg-count-part { color: #3d2d1c; }
+  .level-guide-text .lg-sep { color: #7a6244; margin: 0 2px; }
+  .level-guide-text .lg-guide-part { color: #5c4529; }
+  .level-guide-text .lg-guide-label { white-space: nowrap; color: #5c4529; }
+  .level-guide-text .lg-guide { color: #5c4529; }
+  .level-guide-toggle {
+    flex: 0 0 auto; appearance: none; border: 1px solid rgba(98, 72, 40, .55);
+    background: linear-gradient(180deg, #f3ead6 0%, #e5d6b9 100%); color: #2e2115;
+    padding: 2px 7px; border-radius: 2px; font-size: 10.5px; font-weight: 700;
+    font-family: inherit; letter-spacing: .04em; cursor: pointer; white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255, 250, 238, .65);
+  }
+  .level-guide-toggle:hover { background: linear-gradient(180deg, #eadbc0 0%, #d8c29d 100%); border-color: #6a4c28; }
+  .level-guide-toggle[aria-expanded="true"] {
+    background: linear-gradient(180deg, #2d2117 0%, #1d150e 100%); color: #f4e8d1; border-color: #8c6c3f;
+  }
+  .level-guide-table {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 15;
+    display: grid; gap: 2px; margin: 0; padding: 5px;
+    border: 1.5px solid #6a4c28; border-radius: 2px;
+    background: linear-gradient(180deg, #fbf6ea 0%, #f1e7d2 100%);
+    box-shadow: 0 10px 24px rgba(30, 18, 6, .34), inset 0 1px 0 rgba(255, 250, 238, .7);
+  }
+  .level-guide-table[hidden] { display: none; }
+  @media (max-width: 560px) {
+    .level-guide { align-items: flex-start; gap: 6px; padding: 4px 7px; font-size: 11px; }
+    .level-guide-text { display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
+    .level-guide-text .lg-sep { display: none; }
+    .level-guide-text .lg-guide-part { text-wrap: pretty; word-break: auto-phrase; }
+    .level-guide-text .lg-count-part { white-space: normal; }
+    .level-guide-toggle { font-size: 10px; padding: 2px 6px; }
+  }
+  .level-guide-row {
+    appearance: none; display: grid; grid-template-columns: 34px minmax(0, auto) minmax(0, 1fr);
+    gap: 7px; align-items: baseline; width: 100%; text-align: left;
+    border: 1px solid transparent; border-radius: 2px; background: transparent;
+    padding: 3px 5px; font-family: inherit; font-size: 11px; color: #3d2d1c; cursor: pointer;
+  }
+  .level-guide-row:hover { background: rgba(234, 219, 192, .62); border-color: rgba(98, 72, 40, .35); }
+  .level-guide-row.active {
+    background: linear-gradient(180deg, #2d2117 0%, #1d150e 100%); color: #f4e8d1; border-color: #8c6c3f;
+  }
+  .lg-row-star { font-weight: 700; letter-spacing: .02em; }
+  .lg-row-count { font-size: 10.5px; color: #6a5233; white-space: nowrap; }
+  .level-guide-row.active .lg-row-count { color: #e3cfa8; }
+  .lg-row-guide { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+  .grade-guide-short {
+    flex: 0 1 auto; min-width: 0; text-align: right;
+    font-size: 10px; font-weight: 700; color: #6a5233; letter-spacing: .02em;
+  }
   .weak-grade-tag {
     display: inline-block; font-size: 10.5px; font-weight: 700;
     color: #5b4428; background: #ede1ca; border: 1px solid rgba(98, 72, 40, .32);
@@ -470,7 +533,7 @@
 <body>
 <canvas id="gl"></canvas>
 <div class="play-bar" aria-label="練習ステータス">
-  <button id="btn-course-chip" class="chip" type="button">5級 P1 <span class="accent">1/10</span></button>
+  <button id="btn-course-chip" class="chip" type="button">★1 P1 <span class="accent">1/10</span></button>
   <button id="btn-hint" class="chip" type="button">ヒント</button>
   <button id="btn-case-play" class="chip" type="button" aria-pressed="false" title="大文字・小文字表示の切替">A-Z</button>
   <button id="btn-simple-play" class="chip" type="button" aria-pressed="true">簡易: ON</button>
@@ -509,6 +572,10 @@
         <button class="sheet-close" type="button" data-close="sheet-course">×</button>
       </div>
       <div id="course-grades" class="tab-row"></div>
+      <div id="course-level-guide-wrap" class="level-guide-wrap">
+        <div id="course-level-guide" class="level-guide" hidden></div>
+        <div id="course-level-guide-table" class="level-guide-table" hidden></div>
+      </div>
       <div id="course-modes" class="seg-row"></div>
       <div id="course-subopts" class="seg-row"></div>
     </div>
@@ -578,7 +645,7 @@
         <button class="sheet-close" type="button" data-close="sheet-karte">×</button>
       </div>
       <div id="karte-tabs" class="tab-row">
-        <button class="tab-btn active" type="button" data-ktab="summary">級別習熟度</button>
+        <button class="tab-btn active" type="button" data-ktab="summary">レベル別習熟度</button>
         <button class="tab-btn" type="button" data-ktab="weak">苦手単語帳</button>
         <button class="tab-btn" type="button" data-ktab="history">印字履歴</button>
         <button class="tab-btn" type="button" data-ktab="search">単語検索</button>
@@ -2171,6 +2238,8 @@
   const confirmUserLabelEl = document.getElementById('confirm-user-label');
   const btnConfirmUserOk = document.getElementById('btn-confirm-user-ok');
   const chkHintEnable = document.getElementById('chk-hint-enable');
+  const courseLevelGuideEl = document.getElementById('course-level-guide');
+  const courseLevelGuideTableEl = document.getElementById('course-level-guide-table');
 
   const TOTAL_SOUNDS = 25;
   const SND_RETURN_SHORT = 14;
@@ -2191,12 +2260,12 @@
   let idleViewMode = 0;
 
   const GRADES = [
-    { id: '5', short: '5級', label: '5級目安' },
-    { id: '4', short: '4級', label: '4級目安' },
-    { id: '3', short: '3級', label: '3級目安' },
-    { id: 'pre2', short: '準2級', label: '準2級目安' },
-    { id: '2', short: '2級', label: '2級目安' },
-    { id: 'pre1', short: '準1級', label: '準1級目安' },
+    { id: '5', short: '★1', label: '★1', cumRange: '★1', guide: '英検5級合格〜網羅目安（中学入門）', shortGuide: '5級合格〜網羅' },
+    { id: '4', short: '★2', label: '★2', cumRange: '★1〜2', guide: '英検4級網羅 / 3級合格目安（中学基礎）', shortGuide: '4級網羅 / 3級合格' },
+    { id: '3', short: '★3', label: '★3', cumRange: '★1〜3', guide: '英検3級網羅 / 準2級の土台（中学卒業）', shortGuide: '3級網羅 / 準2級土台' },
+    { id: 'pre2', short: '★4', label: '★4', cumRange: '★1〜4', guide: '英検準2級合格〜網羅（高校標準）', shortGuide: '準2級合格〜網羅' },
+    { id: '2', short: '★5', label: '★5', cumRange: '★1〜5', guide: '英検2級合格〜網羅（高校卒業・入試）', shortGuide: '2級合格〜網羅' },
+    { id: 'pre1', short: '★6', label: '★6', cumRange: '★1〜6', guide: '英検準1級挑戦・網羅（難関大レベル）', shortGuide: '準1級挑戦・網羅' },
   ];
   const POS_LIST = [
     { id: 'noun', label: '名詞' },
@@ -3485,6 +3554,34 @@
     }
     return base;
   }
+
+  // 9. レベル表記（★1〜★6）の単体語数・累計語数ヘルパー
+  //    GRADE_META（マニフェスト）から GRADES 順に動的に算出し、ハードコードしない
+  function getGradeWordStats(gradeId, gradesList, metaMap) {
+    const list = Array.isArray(gradesList) ? gradesList : (typeof GRADES !== 'undefined' ? GRADES : []);
+    const map = metaMap && typeof metaMap.get === 'function'
+      ? metaMap
+      : (typeof GRADE_META !== 'undefined' && GRADE_META && typeof GRADE_META.get === 'function' ? GRADE_META : null);
+    let cumulative = 0;
+    for (let i = 0; i < list.length; i++) {
+      const g = list[i];
+      const meta = map ? map.get(g.id) : null;
+      const count = Number(meta && meta.total) || 0;
+      cumulative += count;
+      if (g.id === gradeId) return { id: g.id, count, cumulative };
+    }
+    return { id: gradeId, count: 0, cumulative: 0 };
+  }
+
+  function getGradeCumulativeCount(gradeId, gradesList, metaMap) {
+    return getGradeWordStats(gradeId, gradesList, metaMap).cumulative;
+  }
+
+  function formatWordCount(n) {
+    const v = Number(n);
+    if (!Number.isFinite(v)) return '0';
+    return Math.round(v).toLocaleString('en-US');
+  }
   // TESTABLE-APP19-UI-END
 
   function getConfirmedLearner() {
@@ -3716,7 +3813,7 @@
     const meta = getGradeMeta(cfg.grade);
     const gradeWords = getLoadedGradeWords(cfg.grade);
     if (cfg.mode === 'weak') {
-      // 苦手集中は指定範囲の苦手単語のみ出題し、0語時は別級や5級Part1へフォールバックしない
+      // 苦手集中は指定範囲の苦手単語のみ出題し、0語時は別レベルや★1 P1へフォールバックしない
       pool = getWeakWords(cfg.weakScope || 'all').slice();
       if (!pool.length) return [];
     } else if (cfg.mode === 'pos') {
@@ -3817,7 +3914,7 @@
     let label = '';
     if (quiz.mode === 'weak') {
       if (!quiz.weakScope || quiz.weakScope === 'all') {
-        label = '全級 苦手';
+        label = '全レベル 苦手';
       } else {
         const wg = GRADES.find((g) => g.id === quiz.weakScope) || GRADES[0];
         label = `${wg.short} 苦手`;
@@ -6801,7 +6898,7 @@
     const resBody = document.getElementById('result-body');
     if (resBody) {
       const scopeName = (!quiz.weakScope || quiz.weakScope === 'all')
-        ? '全級'
+        ? '全レベル'
         : ((GRADES.find((g) => g.id === quiz.weakScope) || GRADES[0]).short);
       const wrongHtml = quiz.wrongWords.length
         ? `<div style="margin-top:10px;font-weight:700;font-size:12px;color:#7a1d14">今回ミスした単語（苦手登録済）</div>
@@ -6839,6 +6936,7 @@
     count: quiz.count, hintEnabled: quiz.hintEnabled,
   };
   let activeKarteTab = 'summary';
+  let courseLevelGuideOpen = false;
   let courseLoadSeq = 0;
   let karteLoadSeq = 0;
   let weakLoadError = null;
@@ -6948,6 +7046,48 @@
       </div>`;
   }
 
+  // 1行目安ガイドバー＋開閉できる全6段階の早見表（★1〜★6選択時のみ表示）
+  function renderCourseLevelGuide(isWeakTab) {
+    if (!courseLevelGuideEl || !courseLevelGuideTableEl) return;
+    if (isWeakTab) {
+      courseLevelGuideEl.hidden = true;
+      courseLevelGuideEl.innerHTML = '';
+      courseLevelGuideTableEl.hidden = true;
+      courseLevelGuideTableEl.innerHTML = '';
+      return;
+    }
+    const gInfo = GRADES.find((g) => g.id === draftCourse.grade) || GRADES[0];
+    const idx = Math.max(0, GRADES.findIndex((g) => g.id === gInfo.id));
+    const gs = getGradeWordStats(gInfo.id);
+    const countText = idx === 0
+      ? `${formatWordCount(gs.count)}語`
+      : `+${formatWordCount(gs.count)}語 / ${gInfo.cumRange} 累計 ${formatWordCount(gs.cumulative)}語`;
+    courseLevelGuideEl.hidden = false;
+    courseLevelGuideEl.innerHTML =
+      `<span class="level-guide-text">` +
+        `<span class="lg-count-part"><span class="lg-level">${gInfo.label}</span>（${countText}）</span>` +
+        `<span class="lg-sep">｜</span>` +
+        `<span class="lg-guide-part"><span class="lg-guide-label">目安：</span><span class="lg-guide">${gInfo.guide}</span></span>` +
+      `</span>` +
+      `<button id="btn-level-guide-toggle" class="level-guide-toggle" type="button" aria-expanded="${courseLevelGuideOpen ? 'true' : 'false'}" aria-controls="course-level-guide-table">目安一覧 ${courseLevelGuideOpen ? '▴' : '▾'}</button>`;
+    courseLevelGuideTableEl.hidden = !courseLevelGuideOpen;
+    if (!courseLevelGuideOpen) {
+      courseLevelGuideTableEl.innerHTML = '';
+      return;
+    }
+    courseLevelGuideTableEl.innerHTML = GRADES.map((g, gi) => {
+      const s = getGradeWordStats(g.id);
+      const cnt = gi === 0
+        ? `${formatWordCount(s.count)}語`
+        : `${formatWordCount(s.count)}語 / 累計 ${formatWordCount(s.cumulative)}語`;
+      const isAct = g.id === gInfo.id;
+      return `<button class="level-guide-row${isAct ? ' active' : ''}" type="button" data-guide-grade="${g.id}"${isAct ? ' aria-current="true"' : ''}>` +
+        `<span class="lg-row-star">${g.label}</span>` +
+        `<span class="lg-row-count">${cnt}</span>` +
+        `<span class="lg-row-guide">${g.shortGuide}</span></button>`;
+    }).join('');
+  }
+
   function renderCourseSheet() {
     const gEl = document.getElementById('course-grades');
     const mEl = document.getElementById('course-modes');
@@ -6960,11 +7100,13 @@
     const isWeakTab = draftCourse.mode === 'weak';
     const weakTabLabel = allWeakIds.length > 0 ? `苦手集中(${allWeakIds.length})` : '苦手集中';
 
-    // 1段目：5級〜準1級 ＋ 準1級の右隣に独立した「苦手集中」タブ
+    // 1段目：★1〜★6 ＋ ★6の右隣に独立した「苦手集中」タブ
     gEl.innerHTML = GRADES.map((g) =>
       `<button class="tab-btn${!isWeakTab && draftCourse.grade === g.id ? ' active' : ''}" type="button" data-grade="${g.id}">${g.short}</button>`
     ).join('') +
       `<button class="tab-btn tab-btn-weak${isWeakTab ? ' active' : ''}" type="button" data-top-weak="1">${weakTabLabel}</button>`;
+
+    renderCourseLevelGuide(isWeakTab);
 
     if (chkHintEnable) {
       chkHintEnable.disabled = draftCourse.mode === 'test';
@@ -6972,7 +7114,7 @@
     }
 
     if (!isWeakTab) {
-      // A. 5級〜準1級タブ選択時
+      // A. ★1〜★6タブ選択時
       const meta = getGradeMeta(draftCourse.grade);
       if (draftCourse.part > meta.parts) {
         draftCourse.part = meta.parts > 0 ? 1 : 0;
@@ -7105,7 +7247,7 @@
       draftCourse.weakScope = 'all';
     }
     const scopeBtns = [
-      { id: 'all', label: `全級まとめて(${allWeakIds.length})`, count: allWeakIds.length },
+      { id: 'all', label: `全レベルまとめて(${allWeakIds.length})`, count: allWeakIds.length },
       ...GRADES.map((g) => {
         const cnt = getWeakWordIds(g.id).length;
         return { id: g.id, label: `${g.short}(${cnt})`, count: cnt };
@@ -7177,6 +7319,7 @@
     closeAllSheets();
     weakLoadError = null;
     reloginMode = false;
+    courseLevelGuideOpen = false;
     const nick = (store.learner?.nickname || '').trim();
     if (focusAuth && !nick) {
       authMode = 'login';
@@ -7205,7 +7348,7 @@
     }
   }
 
-  // --- フェーズ 6：収録単語検索タブ（オンデマンド全級ロード＋純粋検索ロジックの描画） ---
+  // --- フェーズ 6：収録単語検索タブ（オンデマンド全レベルロード＋純粋検索ロジックの描画） ---
   function isWordSearchAllLoaded() {
     for (let i = 0; i < GRADES.length; i++) {
       if (!isGradeLoaded(GRADES[i].id)) return false;
@@ -7293,7 +7436,7 @@
     const body = document.getElementById('karte-body');
     if (!body) return;
     const st = karteSearchState;
-    const gradeBtns = [{ id: 'all', label: '全級' }].concat(GRADES.map((g) => ({ id: g.id, label: g.short })));
+    const gradeBtns = [{ id: 'all', label: 'すべて' }].concat(GRADES.map((g) => ({ id: g.id, label: g.short })));
     const posBtns = [{ id: 'all', label: '全品詞' }].concat(POS_LIST);
     body.innerHTML = `
       <div class="search-bar-row">
@@ -7301,7 +7444,7 @@
         <button id="karte-search-clear" class="btn-sub search-clear" type="button" aria-label="検索をクリア">×</button>
       </div>
       <div class="seg-row" id="karte-search-grade-row">
-        <span class="seg-label">級:</span>
+        <span class="seg-label">レベル:</span>
         ${gradeBtns.map((g) => `<button class="tab-btn tab-btn-scope${st.grade === g.id ? ' active' : ''}" type="button" data-search-grade="${g.id}">${g.label}</button>`).join('')}
       </div>
       <div class="seg-row" id="karte-search-pos-row">
@@ -7371,7 +7514,7 @@
       b.classList.toggle('active', b.dataset.ktab === activeKarteTab);
     });
     if (activeKarteTab === 'summary') {
-      // WORDS_MANIFEST と store.stats から即座に算出（全級 JSON を無駄にフェッチしない）
+      // WORDS_MANIFEST と store.stats から即座に算出（全レベル JSON を無駄にフェッチしない）
       const allSum = summarizeAllFromStats();
       body.innerHTML = `
         <div class="part-card" style="cursor:default;margin-bottom:10px">
@@ -7381,7 +7524,7 @@
         <div class="card-grid">
           ${GRADES.map((g) => {
             const sum = summarizeGradeFromStats(g.id);
-            return `<div class="part-card" style="cursor:default"><div class="part-top"><span>${g.label}</span></div>${progBarHtml(sum)}</div>`;
+            return `<div class="part-card" style="cursor:default"><div class="part-top"><span>${g.label}</span><span class="grade-guide-short">${g.shortGuide}</span></div>${progBarHtml(sum)}</div>`;
           }).join('')}
         </div>`;
     } else if (activeKarteTab === 'weak') {
@@ -7460,6 +7603,11 @@
   sheetCourse.addEventListener('click', (e) => {
     if (shouldBlockSheetClick()) { e.preventDefault(); e.stopPropagation(); return; }
     markUserInput();
+    const guideWrapHit = e.target && typeof e.target.closest === 'function' ? e.target.closest('#course-level-guide-wrap') : null;
+    if (courseLevelGuideOpen && !guideWrapHit) {
+      courseLevelGuideOpen = false;
+      renderCourseSheet();
+    }
     if (e.target === sheetCourse) { closeAllSheets(); return; }
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -7474,6 +7622,22 @@
       weakLoadError = null;
       renderCourseSheet();
       triggerCourseWeakLoad(draftCourse.weakScope, true);
+      return;
+    }
+    if (btn.id === 'btn-level-guide-toggle') {
+      courseLevelGuideOpen = !courseLevelGuideOpen;
+      renderCourseSheet();
+      return;
+    }
+    if (btn.dataset.guideGrade) {
+      // 早見表の行クリックでレベルを選択し、ドロップダウンを閉じる
+      draftCourse.grade = btn.dataset.guideGrade;
+      if (draftCourse.mode === 'weak') {
+        draftCourse.mode = VALID_GRADE_MODES.includes(draftCourse.lastGradeMode) ? draftCourse.lastGradeMode : 'normal';
+      }
+      syncDraftPartRange();
+      courseLevelGuideOpen = false;
+      renderCourseSheet();
       return;
     }
     if (btn.dataset.grade) {
@@ -8177,7 +8341,7 @@
     const urlPlay = params.get('play');
     const urlDemo = params.get('demo');
     const preloadGrade = (urlGrade && GRADE_META.has(urlGrade)) ? urlGrade : (GRADE_META.has(quiz.grade) ? quiz.grade : '5');
-    // 選択中級（既定5級）のみを非同期先読み開始（他級はオンデマンド）
+    // 選択中レベル（既定★1）のみを非同期先読み開始（他レベルはオンデマンド）
     const preloadPromise = ensureGradeLoaded(preloadGrade).catch(() => {});
     initIdleState();
     renderUserBadge();

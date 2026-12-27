@@ -162,6 +162,9 @@ function createUiHarness(opts = {}) {
       evaluatePaperDragMove,
       resolvePaperTapAction,
       computePaperViewRebase,
+      getGradeWordStats,
+      getGradeCumulativeCount,
+      formatWordCount,
     };
   `;
   const ctx = vm.createContext(sandbox);
@@ -1067,4 +1070,99 @@ test('フェーズ6 静的契約: 検索ショートカット・単語検索タ�
   assert.match(TEMPLATE_HTML, /ensureGradeLoaded\(id, !!forceRetry\)/);
   // 検索入力中に 3D タイプライターへキーが漏れない既存ガードを維持
   assert.match(TEMPLATE_HTML, /anySheetOpen\(\) \|\| tag === 'INPUT'/);
+});
+
+test('コース表記刷新: ★1〜★6 定義・累計語数算出・目安ガイド／目安一覧の契約・旧表記の除去', () => {
+  const { ui } = createUiHarness();
+
+  // 1. GRADES 6段階の定義（内部 id は不変・表示は ★1〜★6）
+  const EXPECTED_GRADES = [
+    { id: '5', short: '★1', label: '★1', cumRange: '★1', guide: '英検5級合格〜網羅目安（中学入門）', shortGuide: '5級合格〜網羅' },
+    { id: '4', short: '★2', label: '★2', cumRange: '★1〜2', guide: '英検4級網羅 / 3級合格目安（中学基礎）', shortGuide: '4級網羅 / 3級合格' },
+    { id: '3', short: '★3', label: '★3', cumRange: '★1〜3', guide: '英検3級網羅 / 準2級の土台（中学卒業）', shortGuide: '3級網羅 / 準2級土台' },
+    { id: 'pre2', short: '★4', label: '★4', cumRange: '★1〜4', guide: '英検準2級合格〜網羅（高校標準）', shortGuide: '準2級合格〜網羅' },
+    { id: '2', short: '★5', label: '★5', cumRange: '★1〜5', guide: '英検2級合格〜網羅（高校卒業・入試）', shortGuide: '2級合格〜網羅' },
+    { id: 'pre1', short: '★6', label: '★6', cumRange: '★1〜6', guide: '英検準1級挑戦・網羅（難関大レベル）', shortGuide: '準1級挑戦・網羅' },
+  ];
+  const gradesBlock = extractBetween(TEMPLATE_HTML, 'const GRADES = [', '];');
+  for (const g of EXPECTED_GRADES) {
+    const needle = `{ id: '${g.id}', short: '${g.short}', label: '${g.label}', cumRange: '${g.cumRange}', guide: '${g.guide}', shortGuide: '${g.shortGuide}' }`;
+    assert.ok(gradesBlock.includes(needle), `GRADES 定義に ${needle} があること`);
+  }
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /function getGradeWordStats\(gradeId, gradesList, metaMap\)/);
+    assert.match(html, /function getGradeCumulativeCount\(gradeId, gradesList, metaMap\)/);
+    assert.match(html, /function formatWordCount\(n\)/);
+  }
+
+  // 2. 累計語数はマニフェストから GRADES 順に動的算出（単体・累計とも data と一致）
+  const dataManifest = JSON.parse(fs.readFileSync(DATA_MANIFEST_PATH, 'utf8'));
+  const metaMap = new Map(dataManifest.grades.map((g) => [g.grade, g]));
+  let expectedCum = 0;
+  for (const g of EXPECTED_GRADES) {
+    const total = Number(metaMap.get(g.id).total);
+    expectedCum += total;
+    const stat = ui.getGradeWordStats(g.id, EXPECTED_GRADES, metaMap);
+    assert.equal(stat.count, total, `${g.short} 単体語数`);
+    assert.equal(stat.cumulative, expectedCum, `${g.short} 累計語数`);
+    assert.equal(ui.getGradeCumulativeCount(g.id, EXPECTED_GRADES, metaMap), expectedCum);
+  }
+  // 例示どおりの数値（★1=548, ★2 累計=1,108）とカンマ区切り表示
+  assert.equal(ui.getGradeWordStats('5', EXPECTED_GRADES, metaMap).count, 548);
+  assert.equal(ui.getGradeWordStats('4', EXPECTED_GRADES, metaMap).cumulative, 1108);
+  assert.equal(ui.formatWordCount(1108), '1,108');
+  assert.equal(ui.formatWordCount(7820), '7,820');
+  assert.equal(ui.formatWordCount(0), '0');
+
+  // 3. コース選択モーダルの契約（ガイドバー直下配置・トグル・早見表・選択処理）
+  assert.match(TEMPLATE_HTML, /id="course-grades"[^>]*><\/div>\s*<div id="course-level-guide-wrap" class="level-guide-wrap">\s*<div id="course-level-guide" class="level-guide" hidden><\/div>\s*<div id="course-level-guide-table" class="level-guide-table" hidden><\/div>\s*<\/div>/);
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /function renderCourseLevelGuide\(isWeakTab\)/);
+    assert.match(html, /id="btn-level-guide-toggle"[^>]*aria-expanded=/);
+    assert.match(html, /aria-controls="course-level-guide-table"/);
+    assert.match(html, /目安一覧/);
+    assert.match(html, /data-guide-grade="\$\{g\.id\}"/);
+    assert.match(html, /courseLevelGuideOpen = !courseLevelGuideOpen/);
+    assert.match(html, /\.level-guide\[hidden\] \{ display: none; \}/);
+    assert.match(html, /\.level-guide-table\[hidden\] \{ display: none; \}/);
+    // 苦手集中タブではガイドバー／早見表を非表示にする
+    assert.match(html, /if \(isWeakTab\) \{\s*courseLevelGuideEl\.hidden = true;/);
+    // オーバーレイ型ドロップダウン（ラッパー relative・早見表 absolute・不透明背景＋影）
+    assert.match(html, /\.level-guide-wrap \{ position: relative; \}/);
+    assert.match(html, /\.level-guide-table \{\s*position: absolute; left: 0; right: 0; top: calc\(100% \+ 4px\); z-index: 15;/);
+    assert.match(html, /background: linear-gradient\(180deg, #fbf6ea 0%, #f1e7d2 100%\);/);
+    assert.match(html, /box-shadow: 0 10px 24px rgba\(30, 18, 6, \.34\)/);
+    // モバイル幅は 2 行構成（区切り｜を隠して count / guide を別 span で積む）
+    assert.match(html, /class="lg-count-part"><span class="lg-level">/);
+    assert.match(html, /<span class="lg-sep">｜<\/span>/);
+    assert.match(html, /class="lg-guide-part"><span class="lg-guide-label">目安：<\/span>/);
+    assert.match(html, /@media \(max-width: 560px\) \{\s*\.level-guide \{ align-items: flex-start;/);
+    assert.match(html, /\.level-guide-text \{ display: flex; flex-direction: column;/);
+    assert.match(html, /\.level-guide-text \.lg-sep \{ display: none; \}/);
+    assert.match(html, /text-wrap: pretty; word-break: auto-phrase;/);
+    // 行クリックでレベル選択して閉じる／ガイドバー外クリックで閉じる
+    assert.match(html, /if \(btn\.dataset\.guideGrade\) \{[\s\S]*?courseLevelGuideOpen = false;\s*renderCourseSheet\(\);/);
+    assert.match(html, /e\.target\.closest\('#course-level-guide-wrap'\)/);
+    assert.match(html, /if \(courseLevelGuideOpen && !guideWrapHit\) \{\s*courseLevelGuideOpen = false;/);
+  }
+
+  // 4. UI 全般の表記統一（旧「全級」「5級 P1」が残っていない）
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.doesNotMatch(html, /全級/, '旧「全級」表記が残っていないこと');
+    assert.doesNotMatch(html, /5級 P1/, '旧「5級 P1」表記が残っていないこと');
+    assert.match(html, /id="btn-course-chip"[^>]*>★1 P1 /);
+    assert.match(html, /label = '全レベル 苦手'/);
+    assert.match(html, /全レベルまとめて\(/);
+    assert.match(html, /\? '全レベル'/);
+    assert.match(html, /data-guide-grade="\$\{g\.id\}"/);
+    // カルテ達成度カード：★N 見出し＋shortGuide
+    assert.match(html, /<span>\$\{g\.label\}<\/span><span class="grade-guide-short">\$\{g\.shortGuide\}<\/span>/);
+    // カルテのタブ見出しは「レベル別習熟度」（旧「級別習熟度」は残さない）
+    assert.match(html, /data-ktab="summary">レベル別習熟度</);
+    assert.doesNotMatch(html, /級別習熟度/, '旧「級別習熟度」表記が残っていないこと');
+    // 単語検索フィルター：レベル: ／ すべて ／ [★N Pn] タグは short 由来
+    assert.match(html, /<span class="seg-label">レベル:<\/span>/);
+    assert.match(html, /\[\{ id: 'all', label: 'すべて' \}\]/);
+    assert.match(html, /gradeShortMap = new Map\(GRADES\.map\(\(g\) => \[g\.id, g\.short\]\)\)/);
+  }
 });
