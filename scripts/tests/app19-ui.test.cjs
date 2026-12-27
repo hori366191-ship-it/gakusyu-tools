@@ -1166,3 +1166,34 @@ test('コース表記刷新: ★1〜★6 定義・累計語数算出・目安ガ
     assert.match(html, /gradeShortMap = new Map\(GRADES\.map\(\(g\) => \[g\.id, g\.short\]\)\)/);
   }
 });
+
+test('BGM 再生バッジと一時通知の重なり回避契約', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // .bgm-pill は画面左上（top 指定）へ移動し、bottom 指定が残っていないこと
+    assert.match(html, /\.bgm-pill\s*\{[^}]*top:\s*max\(8px,\s*env\(safe-area-inset-top\)\)/);
+    assert.doesNotMatch(html, /\.bgm-pill\s*\{[^}]*bottom:/, '.bgm-pill に bottom 指定が残っていないこと');
+    // 狭幅プレイ中は .play-bar 直下へ退避
+    assert.match(
+      html,
+      /@media \(max-width: 720px\)\s*\{\s*body\.is-practicing \.bgm-pill\s*\{\s*top:\s*max\(40px,\s*calc\(env\(safe-area-inset-top\) \+ 36px\)\);/,
+    );
+    // BGM 再生中は通知を .bgm-pill の下へ逃がす（広幅・狭幅プレイ中の 3 者非重複）
+    assert.match(html, /body\.is-bgm-playing \.toast\s*\{[^}]*top:\s*max\(46px,\s*calc\(env\(safe-area-inset-top\) \+ 44px\)\)/);
+    assert.match(html, /body\.is-practicing\.is-bgm-playing \.toast\s*\{[^}]*top:\s*max\(76px,\s*calc\(env\(safe-area-inset-top\) \+ 72px\)\)/);
+    // コンパクト表示の .bgm-pill とプレイ中の退避位置
+    assert.match(html, /\.bgm-pill \{ left: max\(8px,\s*env\(safe-area-inset-left\)\); padding: 4px 8px; min-height: 26px; font-size: 10\.5px; \}/);
+    // 36px への退避は幅 520px 以下に限定（高さ 460px 以下のみの横向き画面には適用しない）
+    assert.match(
+      html,
+      /@media \(max-width: 520px\) \{\s*body\.is-practicing \.bgm-pill \{ top: max\(36px,\s*calc\(env\(safe-area-inset-top\) \+ 32px\)\); \}/,
+    );
+    const compactBlock = html.match(/@media \(max-width: 520px\), \(max-height: 460px\) \{[\s\S]*?\n  \}/);
+    assert.ok(compactBlock, '狭幅・低高さのコンパクト用メディアクエリが存在すること');
+    assert.doesNotMatch(compactBlock[0], /body\.is-practicing \.bgm-pill/, '高さ 460px 以下のみの横向き画面では 36px 退避を適用しないこと');
+    // 再生状態を body.is-bgm-playing へ同期
+    assert.match(
+      html,
+      /function syncBgmStopButton\(\) \{[\s\S]*?document\.body\.classList\.toggle\('is-bgm-playing', active\);[\s\S]*?btnBgmStop\.classList\.toggle\('playing', active\);/,
+    );
+  }
+});

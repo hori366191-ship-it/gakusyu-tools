@@ -486,11 +486,11 @@
     max-width: min(320px, calc(100vw - 24px)); text-align: left;
     z-index: 35; background: rgba(24, 16, 10, .88); color: #f6e7cf;
     border: 1px solid rgba(226, 174, 96, .5); border-radius: 8px; padding: 7px 14px;
-    font-size: 12.5px; font-weight: 700; pointer-events: none; opacity: 0; transition: opacity .2s;
+    font-size: 12.5px; font-weight: 700; pointer-events: none; opacity: 0; transition: opacity .2s, top .18s ease;
   }
   .toast.show { opacity: 1; }
   .bgm-pill {
-    position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 24;
+    position: fixed; left: max(10px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); z-index: 24;
     display: none; align-items: center; gap: 5px;
     appearance: none; border: 1px solid rgba(226, 174, 96, .48);
     background: rgba(24, 16, 10, .82); color: #f6e7cf;
@@ -499,10 +499,14 @@
     font-size: 11px; font-weight: 700; font-family: inherit; letter-spacing: .02em;
     cursor: pointer; white-space: nowrap; max-width: calc(100vw - 20px);
     box-shadow: 0 3px 12px rgba(0, 0, 0, .40);
-    transition: background .15s, border-color .15s;
+    transition: background .15s, border-color .15s, top .18s ease, left .18s ease;
   }
   .bgm-pill.playing { display: inline-flex; }
   .bgm-pill:hover { background: rgba(62, 38, 18, .92); border-color: rgba(246, 204, 134, .82); }
+  /* BGM 再生中は左上の .bgm-pill 直下へ一時通知を逃がす（PC・広幅） */
+  body.is-bgm-playing .toast {
+    top: max(46px, calc(env(safe-area-inset-top) + 44px));
+  }
   @media (max-width: 640px) {
     .toast {
       left: max(8px, env(safe-area-inset-left));
@@ -510,6 +514,20 @@
       max-width: min(260px, calc(100vw - 16px));
       padding: 6px 11px;
       font-size: 12px;
+    }
+    /* 狭幅の待機中も .bgm-pill の下を維持しつつ BGM 再生中の通知位置を揃える */
+    body.is-bgm-playing .toast {
+      top: max(48px, calc(env(safe-area-inset-top) + 42px));
+    }
+  }
+  /* 狭幅プレイ中は .play-bar の直下へ .bgm-pill を退避する */
+  @media (max-width: 720px) {
+    body.is-practicing .bgm-pill {
+      top: max(40px, calc(env(safe-area-inset-top) + 36px));
+    }
+    /* プレイ中 + BGM 再生中は退避した .bgm-pill のさらに下へ通知を逃がす */
+    body.is-practicing.is-bgm-playing .toast {
+      top: max(76px, calc(env(safe-area-inset-top) + 72px));
     }
   }
   @media (max-width: 520px), (max-height: 460px) {
@@ -521,12 +539,17 @@
     #btn-course-chip { flex: 0 1 auto; min-width: 0; max-width: 112px; }
     .corner-bar { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; max-width: calc(100vw - 16px); }
     .play-bar { right: max(6px, env(safe-area-inset-right)); top: max(4px, env(safe-area-inset-top)); gap: 4px; max-width: calc(100vw - 12px); }
+    .bgm-pill { left: max(8px, env(safe-area-inset-left)); padding: 4px 8px; min-height: 26px; font-size: 10.5px; }
     .sheet { padding: 12px 14px; }
     .sheet.sheet-fixed { height: min(90vh, 560px); max-height: min(90vh, 560px); }
     .tab-btn { padding: 4px 8px; font-size: 11.5px; }
     .tab-btn-weak { margin-left: 0; }
     .tab-btn-scope { padding: 4px 7px; font-size: 11px; }
     .range-pill { padding: 3px 7px; font-size: 10.5px; }
+  }
+  /* 狭幅プレイ中の退避は幅 520px 以下のみ（高さ 460px 以下のみの横向き画面は上段のまま） */
+  @media (max-width: 520px) {
+    body.is-practicing .bgm-pill { top: max(36px, calc(env(safe-area-inset-top) + 32px)); }
   }
 </style>
 </head>
@@ -3655,8 +3678,10 @@
   }
 
   function syncBgmStopButton() {
-    if (!btnBgmStop) return;
     const active = isGymnopediePlaying() || gymPausedByMute || gymPausedByHidden;
+    // タイトル左上の BGM バッジと一時通知の重なり回避用に再生状態を body へ同期する
+    document.body.classList.toggle('is-bgm-playing', active);
+    if (!btnBgmStop) return;
     btnBgmStop.classList.toggle('playing', active);
   }
 
