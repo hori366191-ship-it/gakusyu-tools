@@ -51,6 +51,7 @@ function normalizeToProduction(html) {
   return html
     .split('../../site/themes/').join('../themes/')
     .split('../../site/app11/').join('../app11/')
+    .split('../../site/pwa/').join('../pwa/')
     .split('../../site/shared/').join('../shared/')
     .split('../../site/credits.html').join('../credits.html');
 }
