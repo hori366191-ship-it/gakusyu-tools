@@ -130,6 +130,8 @@ function createUiHarness(opts = {}) {
       CONFIRMED_LEARNER_KEY,
       shouldConfirmLearnerOnStart,
       syncCornerUserControls,
+      shouldShowAnswerUnderlines,
+      buildAnswerUnderlineSlots,
     };
   `;
   const ctx = vm.createContext(sandbox);
@@ -199,6 +201,9 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
     assert.match(html, /window\.addEventListener\('pointerup',\s*\(\)\s*=>\s*releaseSheetClickGuardOnPointerEnd\(\)\)/);
     assert.match(html, /window\.addEventListener\('pointercancel',\s*\(\)\s*=>\s*releaseSheetClickGuardOnPointerEnd\(\)\)/);
     assert.doesNotMatch(html, /orientation\.lock/, '横画面自動ロックは禁止');
+    assert.match(html, /shouldShowAnswerUnderlines\(\{[\s\S]*?isPracticing[\s\S]*?finished:\s*quiz\.finished[\s\S]*?mode:\s*quiz\.mode[\s\S]*?hasTarget:\s*!!activeTarget[\s\S]*?\}\)/);
+    assert.match(html, /buildAnswerUnderlineSlots\(activeTarget\.en,\s*typedBuffer\.length,\s*22\)/);
+    assert.doesNotMatch(html, /fillText\([^\n]*?targetEn\[i\]\s*:\s*'_'/, '旧ヒントの未開示 _ 描画は下線プリ印字へ統合し除去されていること');
   }
 
   // 全4シート click リスナー冒頭にガードがあること
@@ -562,4 +567,99 @@ test('待機バーのコースボタン出し分け: ログイン中は #btn-cou
   assert.equal(badgeBtn.title, 'ログイン・登録');
   assert.equal(badgeBtn.dataset.authed, '0');
   assert.equal(badgeBtn.dataset.accent, 'guest');
+});
+
+test('答え文字数の区切り下線プリ印字: 表示条件・状態遷移・複数語/ハイフン語・22文字クランプ・簡易モード右余白非重複', () => {
+  const h = createUiHarness();
+
+  // 1. モード・状態別の表示／非表示
+  for (const mode of ['normal', 'pos', 'weak']) {
+    assert.equal(
+      h.ui.shouldShowAnswerUnderlines({ isPracticing: true, finished: false, mode, hasTarget: true }),
+      true,
+      `練習モード(${mode})では下線を表示すること`
+    );
+  }
+  assert.equal(
+    h.ui.shouldShowAnswerUnderlines({ isPracticing: true, finished: false, mode: 'test', hasTarget: true }),
+    false,
+    '実力テストモードでは下線を非表示にすること'
+  );
+  assert.equal(
+    h.ui.shouldShowAnswerUnderlines({ isPracticing: false, finished: false, mode: 'normal', hasTarget: true }),
+    false,
+    '待機中（試し打ち）は下線を非表示にすること'
+  );
+  assert.equal(
+    h.ui.shouldShowAnswerUnderlines({ isPracticing: true, finished: true, mode: 'normal', hasTarget: true }),
+    false,
+    'セッション完了後は下線を非表示にすること'
+  );
+  assert.equal(
+    h.ui.shouldShowAnswerUnderlines({ isPracticing: true, finished: false, mode: 'normal', hasTarget: false }),
+    false,
+    '対象単語なしでは下線を非表示にすること'
+  );
+
+  // 2. 通常語の typed / current / pending 遷移および超過入力（別解長語）時の安全動作
+  const s0 = JSON.parse(JSON.stringify(h.ui.buildAnswerUnderlineSlots('apple', 0)));
+  assert.deepEqual(s0, [
+    { index: 0, kind: 'char', state: 'current' },
+    { index: 1, kind: 'char', state: 'pending' },
+    { index: 2, kind: 'char', state: 'pending' },
+    { index: 3, kind: 'char', state: 'pending' },
+    { index: 4, kind: 'char', state: 'pending' },
+  ]);
+
+  const s2 = JSON.parse(JSON.stringify(h.ui.buildAnswerUnderlineSlots('apple', 2)));
+  assert.deepEqual(s2.map((x) => x.state), ['typed', 'typed', 'current', 'pending', 'pending']);
+
+  // 別解で代表語より長い入力中（例: bike に対して bicycle=7文字入力中）でも例外なく全 char が typed
+  const sOver = JSON.parse(JSON.stringify(h.ui.buildAnswerUnderlineSlots('bike', 7)));
+  assert.equal(sOver.length, 4);
+  assert.deepEqual(sOver.map((x) => x.state), ['typed', 'typed', 'typed', 'typed']);
+
+  // 3. 複数語（スペース位置が space、英字が char）
+  const multi1 = JSON.parse(JSON.stringify(h.ui.buildAnswerUnderlineSlots('mobile phone', 6)));
+  assert.equal(multi1.length, 12);
+  assert.deepEqual(multi1[6], { index: 6, kind: 'space' });
+  assert.equal(multi1.filter((x) => x.kind === 'space').length, 1);
+  assert.equal(multi1.filter((x) => x.kind === 'char').length, 11);
+  assert.deepEqual(multi1.slice(0, 6).map((x) => x.state), ['typed', 'typed', 'typed', 'typed', 'typed', 'typed']);
+  assert.deepEqual(multi1.slice(7).map((x) => x.state), ['pending', 'pending', 'pending', 'pending', 'pending']);
+
+  const multi2 = JSON.parse(JSON.stringify(h.ui.buildAnswerUnderlineSlots('chest of drawers', 0)));
+  assert.equal(multi2.length, 16);
+  assert.deepEqual(multi2.filter((x) => x.kind === 'space').map((x) => x.index), [5, 8]);
+  assert.equal(multi2.filter((x) => x.kind === 'char').length, 14);
+
+  // 4. ハイフン語（'-' は通常文字と同じ char、スペースのみ space）
+  const hyph1 = JSON.parse(JSON.stringify(h.ui.buildAnswerUnderlineSlots('T-shirt', 1)));
+  assert.equal(hyph1.length, 7);
+  assert.equal(hyph1.every((x) => x.kind === 'char'), true, 'T-shirt のハイフンも通常文字と同じ char スロットになること');
+  assert.deepEqual(hyph1[1], { index: 1, kind: 'char', state: 'current' });
+
+  const hyph2 = JSON.parse(JSON.stringify(h.ui.buildAnswerUnderlineSlots('check-in desk', 5)));
+  assert.equal(hyph2.length, 13);
+  assert.deepEqual(hyph2[5], { index: 5, kind: 'char', state: 'current' });
+  assert.deepEqual(hyph2[8], { index: 8, kind: 'space' });
+  assert.equal(hyph2.filter((x) => x.kind === 'space').length, 1);
+  assert.equal(hyph2.filter((x) => x.kind === 'char').length, 12);
+
+  // 5. 22文字クランプ
+  const longSlots = JSON.parse(JSON.stringify(h.ui.buildAnswerUnderlineSlots('abcdefghijklmnopqrstuvwxyz', 0)));
+  assert.equal(longSlots.length, 22);
+  assert.equal(longSlots[21].index, 21);
+
+  // 6. 簡易モード右余白レイアウト（10文字以下は不動・18文字長語でも非重複）
+  const base10 = h.ui.computeSimplePaperRowLayout({ kind: 'active', charCount: 10 });
+  const base5 = h.ui.computeSimplePaperRowLayout({ kind: 'active', charCount: 5 });
+  assert.equal(base5.rightStartX, 536);
+  assert.equal(base10.rightStartX, 536);
+  assert.equal(base10.rightStartX, base5.rightStartX);
+  for (const longWord of ['telecommunications', 'indefinite article']) {
+    const lay = h.ui.computeSimplePaperRowLayout({ kind: 'active', charCount: longWord.length });
+    assert.ok(lay.rightStartX > lay.leftEndX, `${longWord}(${longWord.length}文字)で下線と右余白お題が重ならないこと`);
+    assert.equal(lay.canDrawRight, true);
+  }
 });
