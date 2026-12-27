@@ -904,30 +904,35 @@ void main() {
     lo += (kD2 * albedo / PI * 0.62 + spec2 * mix(0.32, 1.28, metal)) * light2Col * ndl2 * (0.45 + 0.55 * shadow);
 
     // メインニキシー管4本個別位置からの濃厚な朱赤〜オレンジ照り返し（緑バックボード奥壁による物理遮蔽で奥の白いレシートをピンクに汚さない！）
-    float nixBackShield = mix(0.14, 1.0, smoothstep(-2.35, -1.75, vWorldPos.z));
-    // レシート紙自身(matId==3)はさらに控えめな照り返しにして清潔な白感を守る
-    float recShield = (matId > 2.5 && matId < 3.5) ? 0.10 : nixBackShield;
-    const float nxs[4] = float[4](-8.80, -5.85, -2.45, -0.70);
-    for (int i = 0; i < 4; i++) {
-        vec3 np = vec3(nxs[i], 1.50, -0.35);
-        vec3 dn = np - vWorldPos;
-        float d2 = dot(dn, dn) + 0.95;
-        vec3 ln = dn * inversesqrt(d2);
-        float ndln = max(dot(N, ln), 0.0);
-        vec3 hn = safeNorm(ln + V);
-        float sn = pow(max(dot(N, hn), 0.0), mix(38.0, 5.0, rough));
-        vec3 nc = vec3(1.0, 0.24, 0.015) * (3.15 * uNixieGlow * recShield / d2);
-        lo += (albedo * (1.0 - metal) * 0.90 + f0 * sn * 1.15) * nc * (0.20 + 0.80 * ndln);
-    }
+    // 中央計算機ゾーン |x| < 29 のみで計算し、モード盤（X≈-42）・印刷機（X≈+42）のピクセルは完全スキップする
+    if (vWorldPos.x > -29.0 && vWorldPos.x < 29.0) {
+        // 境界段差を防ぐフェード（|x| <= 24 で 1.0・計算機領域は完全不変）
+        float calcZoneFade = smoothstep(29.0, 24.0, abs(vWorldPos.x));
+        float nixBackShield = mix(0.14, 1.0, smoothstep(-2.35, -1.75, vWorldPos.z));
+        // レシート紙自身(matId==3)はさらに控えめな照り返しにして清潔な白感を守る
+        float recShield = (matId > 2.5 && matId < 3.5) ? 0.10 : nixBackShield;
+        const float nxs[4] = float[4](-8.80, -5.85, -2.45, -0.70);
+        for (int i = 0; i < 4; i++) {
+            vec3 np = vec3(nxs[i], 1.50, -0.35);
+            vec3 dn = np - vWorldPos;
+            float d2 = dot(dn, dn) + 0.95;
+            vec3 ln = dn * inversesqrt(d2);
+            float ndln = max(dot(N, ln), 0.0);
+            vec3 hn = safeNorm(ln + V);
+            float sn = pow(max(dot(N, hn), 0.0), mix(38.0, 5.0, rough));
+            vec3 nc = vec3(1.0, 0.24, 0.015) * (3.15 * uNixieGlow * recShield * calcZoneFade / d2);
+            lo += (albedo * (1.0 - metal) * 0.90 + f0 * sn * 1.15) * nc * (0.20 + 0.80 * ndln);
+        }
 
-    // 増設ニキシー管サブボードからの温かなオレンジ照り返し
-    vec3 nixSubPos = vec3(6.8, 1.85, -8.55);
-    vec3 ds = nixSubPos - vWorldPos;
-    float d2s = dot(ds, ds) + 2.4;
-    vec3 ls = ds * inversesqrt(d2s);
-    float ndls = max(dot(N, ls), 0.0);
-    vec3 nixSubCol = vec3(1.0, 0.30, 0.04) * (2.6 * uNixieGlow / d2s);
-    lo += (albedo * (1.0 - metal) * 0.85) * nixSubCol * (0.18 + 0.82 * ndls);
+        // 増設ニキシー管サブボードからの温かなオレンジ照り返し
+        vec3 nixSubPos = vec3(6.8, 1.85, -8.55);
+        vec3 ds = nixSubPos - vWorldPos;
+        float d2s = dot(ds, ds) + 2.4;
+        vec3 ls = ds * inversesqrt(d2s);
+        float ndls = max(dot(N, ls), 0.0);
+        vec3 nixSubCol = vec3(1.0, 0.30, 0.04) * (2.6 * uNixieGlow * calcZoneFade / d2s);
+        lo += (albedo * (1.0 - metal) * 0.85) * nixSubCol * (0.18 + 0.82 * ndls);
+    }
 
     // 左側モード切替盤：照光プッシュスイッチ＆計器バックライトの温かな局所アンバー照り返し（真鍮ベゼルとPCBを光学的に馴染ませる！）
     if (vWorldPos.x < -30.0) {
@@ -1322,12 +1327,16 @@ void main() {
     }
 
     // 画面最外周のみの極微細な実写単焦点レンズ色収差（四隅の金属エッジが虹滲みしないアポクロマート級の透明感！）
+    // 中央領域（重み 0）は 2 テクスチャ参照を丸ごとスキップ（数式上は完全同一）
     vec2 q = vUv * 2.0 - 1.0;
     float r2 = dot(q, q);
-    vec2 caShift = q * (r2 * 0.16) * uInvRes;
-    float colR = texture(uScene, vUv + caShift).r;
-    float colB = texture(uScene, vUv - caShift).b;
-    col = mix(col, vec3(colR, col.g, colB), smoothstep(0.55, 1.35, r2) * 0.26);
+    float caW = smoothstep(0.55, 1.35, r2) * 0.26;
+    if (caW > 0.001) {
+        vec2 caShift = q * (r2 * 0.16) * uInvRes;
+        float colR = texture(uScene, vUv + caShift).r;
+        float colB = texture(uScene, vUv - caShift).b;
+        col = mix(col, vec3(colR, col.g, colB), caW);
+    }
 
     // 2段Bloom合成（タイト芯グロー0.48 + ワイド大気ハロー0.42）
     col = col * ao + bTight * 0.48 + bWide * 0.42;

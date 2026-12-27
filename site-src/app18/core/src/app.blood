@@ -69,6 +69,7 @@ pub fn app_set_quality(mut s: AppState, mobile: bool) {
     s.render.mobile_mode = mobile
     s.render.shadow_frame = 0
     s.render.shadow_dirty = true
+    s.render.idle_mode = false
     s.rest_frames = 0
 }
 
@@ -85,6 +86,31 @@ pub fn app_reset_render(mut s: AppState) {
 
 pub fn app_resize(mut s: AppState, rw: u32, rh: u32, ow: u32, oh: u32) needs { app18.host.Gl } {
     app18.renderer.render_resize(mut s.render, rw, rh, ow, oh)
+    s.rest_frames = 0
+}
+
+// 高活動判定（true=高活動60fps維持・シャドウ2F間引き、false=穏やかアイドリングで30fps＆シャドウ4F間引き可）
+// app_game_info field 20 と app_frame の idle_mode 更新で共通利用する
+pub fn is_app_busy(s: AppState) -> bool {
+    let active_phase: bool =
+        s.game.phase == app18.game.PHASE_PLAYING ||
+        s.game.phase == app18.game.PHASE_ERROR ||
+        s.game.phase == app18.game.PHASE_PRINTING
+    let rank_goal: f32 = if s.mech.rank_open { 1.0 } else { 0.0 }
+    let mode_goal: f32 = if s.mech.mode_open { 1.0 } else { 0.0 }
+    let cam_moving: bool =
+        std.f32.abs(s.mech.zoom_out - s.mech.zoom_target) > 0.002 ||
+        std.f32.abs(s.mech.view_blend - s.mech.view_mode.to_f32()) > 0.002 ||
+        std.f32.abs(s.mech.rank_blend - rank_goal) > 0.002 ||
+        std.f32.abs(s.mech.mode_blend - mode_goal) > 0.002
+    let printer_busy: bool = s.mech.pr_pending || s.mech.pr_active || s.mech.pr_strike_kick > 0.002
+    let receipt_busy: bool = s.mech.receipt_scroll > 0.002 || std.f32.abs(s.mech.receipt_target - s.mech.receipt_feed) > 0.005
+    let mode_mech_busy: bool = std.f32.abs(s.mech.mode_meter_vel) > 0.02 || s.mech.mode_relay_pos > 0.002
+    active_phase || cam_moving || printer_busy || receipt_busy || mode_mech_busy || s.mech.active_timer > 0.0
+}
+
+// reduced_motion 静止スリープ（rAF 完全停止）から復帰するときに rest_frames を 0 へ戻す
+pub fn app_wake(mut s: AppState) {
     s.rest_frames = 0
 }
 
@@ -402,22 +428,7 @@ pub fn app_game_info(s: AppState, field: u32) -> i32 {
     if field == 19 { return (s.mech.mode_blend * 1000.0).to_i32() }
     if field == 20 {
         // 高活動判定（1=高活動60fps維持, 0=穏やかアイドリングで30fps省電力移行可）
-        let active_phase: bool =
-            s.game.phase == app18.game.PHASE_PLAYING ||
-            s.game.phase == app18.game.PHASE_ERROR ||
-            s.game.phase == app18.game.PHASE_PRINTING
-        let rank_goal: f32 = if s.mech.rank_open { 1.0 } else { 0.0 }
-        let mode_goal: f32 = if s.mech.mode_open { 1.0 } else { 0.0 }
-        let cam_moving: bool =
-            std.f32.abs(s.mech.zoom_out - s.mech.zoom_target) > 0.002 ||
-            std.f32.abs(s.mech.view_blend - s.mech.view_mode.to_f32()) > 0.002 ||
-            std.f32.abs(s.mech.rank_blend - rank_goal) > 0.002 ||
-            std.f32.abs(s.mech.mode_blend - mode_goal) > 0.002
-        let printer_busy: bool = s.mech.pr_pending || s.mech.pr_active || s.mech.pr_strike_kick > 0.002
-        let receipt_busy: bool = s.mech.receipt_scroll > 0.002 || std.f32.abs(s.mech.receipt_target - s.mech.receipt_feed) > 0.005
-        let mode_mech_busy: bool = std.f32.abs(s.mech.mode_meter_vel) > 0.02 || s.mech.mode_relay_pos > 0.002
-        let busy: bool = active_phase || cam_moving || printer_busy || receipt_busy || mode_mech_busy || s.mech.active_timer > 0.0
-        return if busy { 1 } else { 0 }
+        return if is_app_busy(s) { 1 } else { 0 }
     }
     if field == 21 { return s.mech.view_mode.to_i32() }
     0
@@ -440,6 +451,14 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
     if !is_zoom_out && s.mech.view_mode != 0 {
         s.mech.view_mode = 0
     }
+
+    // 待機時シャドウ4F間引き制御：高活動→待機で idle_mode=true、待機→高活動の遷移フレームは影を即更新
+    let busy_now: bool = is_app_busy(s)
+    let next_idle: bool = !busy_now
+    if s.render.idle_mode && !next_idle {
+        s.render.shadow_dirty = true
+    }
+    s.render.idle_mode = next_idle
 
     // 待機中（九九練習の全景待機・20問完走後の再挑戦待機）はスタート／リセットボタンを誘導発光する
     let tact_wait: bool =

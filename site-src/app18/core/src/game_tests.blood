@@ -1205,3 +1205,142 @@ test "tact hint glows in waiting states and settles after start, also under redu
         assert app18.app.app_frame(mut s, 0.016, 1) == 1
     }
 }
+
+// ---------------------------------------------------------------------------
+// 9. 省電力・モバイル最適化（m_desk 3 ゾーン分割 / 待機時シャドウ間引き / app_wake）
+// ---------------------------------------------------------------------------
+priv fn assert_mesh_integrity(mb: app18.math.MeshBuilder) {
+    assert mb.verts.len() > 0
+    assert mb.verts.len() % 14 == 0
+    assert mb.indices.len() > 0
+    assert mb.indices.len() % 3 == 0
+    let vc: u64 = mb.verts.len() / 14
+    for i in 0u64..mb.indices.len() {
+        assert mb.indices[i].to_u64() < vc
+    }
+}
+
+test "desk mesh 3-zone prop split keeps geometry integrity and zone targets" {
+    let desk = app18.scene.build_desk_mesh()
+    let calc = app18.scene.build_desk_calc_props_mesh()
+    let rank = app18.scene.build_desk_rank_props_mesh()
+    let mode = app18.scene.build_desk_mode_props_mesh()
+    assert_mesh_integrity(desk)
+    assert_mesh_integrity(calc)
+    assert_mesh_integrity(rank)
+    assert_mesh_integrity(mode)
+    // 天板は単一ボックス（24 頂点 / 36 インデックス）のみ
+    assert desk.verts.len() == 24 * 14
+    assert desk.indices.len() == 36
+    // 各ゾーン小物はいずれも独立して非空・互いに重複しない規模を持つ
+    assert calc.verts.len() / 14 > 100
+    assert rank.verts.len() / 14 > 100
+    assert mode.verts.len() / 14 > 100
+    // 3 ゾーン合算は分割前の机小物ボリュームを維持
+    let total_v: u64 = calc.verts.len() + rank.verts.len() + mode.verts.len()
+    assert total_v / 14 > 5000
+
+    // 描画対象一致：bake 後に 4 メッシュすべてが生成され、コンテキスト復帰後も再生成される
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_set_quality(mut s, true)
+        app18.app.app_resize(mut s, 640, 1280, 640, 1280)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        assert s.render.m_desk != 0
+        assert s.render.m_desk_calc != 0
+        assert s.render.m_desk_rank != 0
+        assert s.render.m_desk_mode != 0
+        assert !s.render.idle_mode
+        app18.app.app_reset_render(mut s)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        assert s.render.m_desk_calc != 0
+        assert s.render.m_desk_rank != 0
+        assert s.render.m_desk_mode != 0
+    }
+}
+
+test "idle shadow thinning runs 4-frame cadence on mobile and updates immediately on busy transition" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_set_quality(mut s, true)
+        app18.app.app_resize(mut s, 640, 1280, 640, 1280)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 起動直後（高活動）は idle_mode == false・シャドウは毎フレーム更新
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert !s.render.idle_mode
+        assert !s.render.shadow_dirty
+
+        // 待機へ収束させると idle_mode == true になる
+        for _ in 0u32..80 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert !app18.app.is_app_busy(s)
+        assert s.render.idle_mode
+        // モバイル待機中は 4 フレームに 1 回（16 フレームで 4 回）シャドウを描く
+        s.render.shadow_dirty = false
+        s.render.shadow_draws = 0
+        for _ in 0u32..16 {
+            let _ = app18.app.app_frame(mut s, 0.016, 1)
+        }
+        assert s.render.shadow_draws == 4
+        assert s.render.idle_mode
+
+        // 待機→アクティブ遷移フレームは shadow_dirty が立ち、次描画で即シャドウ更新される
+        app18.app.app_key(mut s, 11)
+        let _ = app18.app.app_frame(mut s, 0.016, 0)
+        assert !s.render.idle_mode
+        assert s.render.shadow_dirty
+        s.render.shadow_draws = 0
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.shadow_draws == 1
+        assert !s.render.shadow_dirty
+
+        // 高活動中（非待機・カメラ静止）は 2 フレームに 1 回（16 フレームで 8 回）へ即復帰する
+        s.mech.active_timer = 5.0
+        s.mech.zoom_out = 0.0
+        s.mech.zoom_target = 0.0
+        s.mech.view_mode = 0
+        s.mech.view_blend = 0.0
+        s.mech.mode_blend = 0.0
+        s.mech.rank_blend = 0.0
+        s.render.shadow_dirty = false
+        s.render.shadow_draws = 0
+        for _ in 0u32..16 {
+            s.mech.active_timer = 5.0
+            let _ = app18.app.app_frame(mut s, 0.016, 1)
+        }
+        assert !s.render.idle_mode
+        assert s.render.shadow_draws == 8
+    }
+}
+
+test "app_wake resets rest_frames and resumes redraw on the next frame under reduced motion" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(42, true)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 静止スキップ（戻り値 0）へ入るまで進める
+        let slept: bool = false
+        for _ in 0u32..120 {
+            if app18.app.app_frame(mut s, 0.05, 1) == 0 {
+                slept = true
+            }
+        }
+        assert slept
+        assert s.rest_frames >= 2
+        // スリープ中は 0 を返し続ける（rAF 完全停止の前提）
+        assert app18.app.app_frame(mut s, 0.016, 1) == 0
+        // app_wake で rest_frames が 0 に戻り、次フレームが必ず再描画される
+        app18.app.app_wake(mut s)
+        assert s.rest_frames == 0
+        assert app18.app.app_frame(mut s, 0.016, 1) == 1
+    }
+}

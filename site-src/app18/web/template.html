@@ -86,21 +86,23 @@
     animation: calc-arrow-nudge 1.6s ease-in-out infinite;
     pointer-events: none;
   }
-  /* シマーは ::after 全面の背景を横移動させるだけ（レイアウト再計算・はみ出しゼロ） */
+  /* シマーは ::after 全面の光沢帯を transform / opacity だけで横移動（再ペイント・レイアウト再計算・はみ出しゼロ） */
   #corner-bar.visible #btn-calc:not(:disabled)::after {
     content: '';
     position: absolute; inset: 0;
     border-radius: inherit;
-    background-image: linear-gradient(100deg, rgba(255, 255, 255, 0) 42%, rgba(255, 252, 238, .82) 50%, rgba(255, 255, 255, 0) 58%);
-    background-size: 260% 100%;
+    background-image: linear-gradient(100deg, rgba(255, 255, 255, 0) 38%, rgba(255, 252, 238, .82) 50%, rgba(255, 255, 255, 0) 62%);
+    background-size: 100% 100%;
     background-repeat: no-repeat;
-    background-position: 0% 0;
     opacity: 0;
+    transform: translateX(-110%);
+    will-change: transform, opacity;
     animation: calc-shimmer 2.4s ease-in-out infinite;
     pointer-events: none;
   }
   #corner-bar.visible #btn-calc:not(:disabled):hover { filter: brightness(1.09) saturate(1.06); }
-  #corner-bar.visible #btn-calc:not(:disabled):active { transform: scale(.97); filter: brightness(.95); }
+  /* 押下時は呼吸アニメを止めて即座に縮む（押した感触を優先） */
+  #corner-bar.visible #btn-calc:not(:disabled):active { animation: none; transform: scale(.97); filter: brightness(.95); }
   #corner-bar.visible #btn-calc:not(:disabled):focus-visible { outline: 3px solid #ffe6b5; outline-offset: 2px; }
   /* 現在画面が九九練習のとき：汎用 :disabled の灰色化を打ち消し、落ち着いた真鍮点灯バッジ表示にする */
   #btn-calc[aria-current="page"] {
@@ -117,23 +119,20 @@
   }
   #btn-calc[aria-current="page"]::before,
   #btn-calc[aria-current="page"]::after { content: none; animation: none; }
+  /* 呼吸は GPU コンポジタ完結の transform のみ（box-shadow 補間の再ペイントを廃止） */
   @keyframes calc-pulse {
-    0%, 100% {
-      box-shadow: 0 0 0 1px rgba(255, 226, 170, .55), 0 4px 14px rgba(245, 150, 40, .38), 0 0 12px rgba(255, 168, 60, .28), inset 0 1px 0 rgba(255, 248, 226, .78);
-    }
-    50% {
-      box-shadow: 0 0 0 2px rgba(255, 214, 140, .88), 0 6px 18px rgba(245, 150, 40, .55), 0 0 26px rgba(255, 178, 72, .62), inset 0 1px 0 rgba(255, 248, 226, .82);
-    }
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.018); }
   }
   @keyframes calc-arrow-nudge {
     0%, 100% { transform: translateY(-50%) translateX(0); }
     50% { transform: translateY(-50%) translateX(2px); }
   }
   @keyframes calc-shimmer {
-    0%, 52% { background-position: 0% 0; opacity: 0; }
+    0%, 52% { transform: translateX(-110%); opacity: 0; }
     60% { opacity: .9; }
-    92% { background-position: 100% 0; opacity: 0; }
-    100% { background-position: 100% 0; opacity: 0; }
+    92% { transform: translateX(110%); opacity: 0; }
+    100% { transform: translateX(110%); opacity: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     #corner-bar.visible #btn-calc:not(:disabled),
@@ -191,6 +190,18 @@
     #btn-calc { min-height: 46px; white-space: nowrap; }
     #corner-bar.visible #btn-calc:not(:disabled) { padding: 9px 12px 9px 26px; }
     #btn-calc[aria-current="page"] { padding: 9px 12px; }
+  }
+  /* スマホ等の粗ポインタ端末はライブ3D上の backdrop-filter を無効化して合成負荷を削減。
+     PC のすりガラス演出は維持し、モバイルのみ背景不透明度を少し上げて視認性を保つ */
+  @media (pointer: coarse) {
+    .pill, .best-chip, #diag, #gl-notice, #fs-notice {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .pill { background: rgba(18, 12, 8, .88); }
+    .best-chip { background: rgba(24, 14, 7, .90); }
+    #diag { background: rgba(16, 11, 8, .94); }
+    #gl-notice, #fs-notice { background: rgba(16, 10, 6, .84); }
   }
 </style>
 </head>
@@ -450,7 +461,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         } catch (_) {}
       }
       syncFullscreenUi();
-      scheduleResizeSync();
+      scheduleResizeSync(true);
       return;
     }
     if (!canNativeFullscreen()) {
@@ -463,7 +474,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       return;
     }
     syncFullscreenUi();
-    scheduleResizeSync();
+    scheduleResizeSync(true);
   }
   btnFsNoticeClose.addEventListener('click', () => {
     markUserInput();
@@ -671,7 +682,14 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         powerPreference: 'default',
         preserveDrawingBuffer: false,
       },
-      undefined,
+      // フォールバックも不要なバッファ・MSAA を明示的に無効化して取得する
+      {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: false,
+      },
     ];
     for (const opts of attempts) {
       try {
@@ -700,7 +718,10 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
     extAniso = gl.getExtension('EXT_texture_filter_anisotropic')
       || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
-    maxAniso = extAniso ? Math.min(8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+    // モバイルは異方性フィルタ 4x 上限（帯域抑制＋斜め視点のシマリング防止）、PC は従来の 8x 上限
+    maxAniso = extAniso
+      ? Math.min(isMobile ? 4 : 8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
+      : 1;
     maxSamples = Math.min(isMobile ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES) || 0);
     floatLinear = !!gl.getExtension('OES_texture_float_linear');
     halfLinear = !!gl.getExtension('OES_texture_half_float_linear');
@@ -779,7 +800,26 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     lastCheckTime: -1,
     lastCheckPerf: 0,
     stuckCount: 0,
+    // 省電力制御：Convolver 入力ゲート／Analyser オンデマンド接続／無操作アイドル suspend
+    reverbConnected: false,
+    analyserConnected: false,
+    idleSuspended: false,
+    idleSuspending: false,
+    lastActivityTs: 0,
   };
+  // 無操作 25 秒で AudioContext を自動 suspend（?audioIdleMs= は検証用の安全な上書き）
+  const AUDIO_IDLE_SUSPEND_MS_DEFAULT = 25000;
+  const audioIdleMsParam = parseInt(urlParams.get('audioIdleMs') || '', 10);
+  const AUDIO_IDLE_SUSPEND_MS = (
+    Number.isFinite(audioIdleMsParam) && audioIdleMsParam >= 500
+      ? Math.min(120000, audioIdleMsParam)
+      : AUDIO_IDLE_SUSPEND_MS_DEFAULT
+  );
+  const AUDIO_IDLE_FADE_MS = 220;
+  const AUDIO_REVERB_GATE_MS = 600;
+  let audioIdleCheckTimer = 0;
+  let audioIdleFadeTimer = 0;
+  let reverbGateTimer = 0;
 
   // Safari 無音バグ回避用の極小無音 WAV（44バイト＋2サンプル）
   const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -829,6 +869,197 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     } catch (_) {}
   }
 
+  // -------------------------------------------------------------------------
+  // Web Audio 省電力制御（Convolver ゲート／Analyser 分離／無操作アイドル suspend）
+  // -------------------------------------------------------------------------
+  function closeReverbGate() {
+    if (reverbGateTimer) {
+      clearTimeout(reverbGateTimer);
+      reverbGateTimer = 0;
+    }
+    if (audioState.reverbConnected && audioState.sfxBus && audioState.convolver) {
+      try { audioState.sfxBus.disconnect(audioState.convolver); } catch (_) {}
+    }
+    audioState.reverbConnected = false;
+  }
+
+  // SFX 発火時のみ畳み込みリバーブへ入力を開き、600ms 新規発火が無ければ自動で閉じる
+  function openReverbGate() {
+    const ac = audioState.ac;
+    if (!ac || !audioState.sfxBus || !audioState.convolver) return;
+    if (!audioState.reverbConnected) {
+      try {
+        audioState.sfxBus.connect(audioState.convolver);
+        audioState.reverbConnected = true;
+      } catch (_) {}
+    }
+    if (reverbGateTimer) clearTimeout(reverbGateTimer);
+    reverbGateTimer = setTimeout(() => {
+      reverbGateTimer = 0;
+      if (!audioState.reverbConnected || !audioState.sfxBus || !audioState.convolver) return;
+      try { audioState.sfxBus.disconnect(audioState.convolver); } catch (_) {}
+      audioState.reverbConnected = false;
+    }, AUDIO_REVERB_GATE_MS);
+  }
+
+  // 診断 HUD 表示中のみ analyser を再生チェーンへ挿入する（通常時は comp → destination 直結）
+  function syncAnalyserConnection(enable) {
+    const ac = audioState.ac;
+    const comp = audioState.comp;
+    const analyser = audioState.analyser;
+    if (!ac || !comp || !analyser) return;
+    const want = !!enable;
+    if (want === audioState.analyserConnected) return;
+    if (want) {
+      try { comp.disconnect(ac.destination); } catch (_) {}
+      try { comp.connect(analyser); } catch (_) {}
+      try { analyser.connect(ac.destination); } catch (_) {}
+      audioState.analyserConnected = true;
+    } else {
+      try { comp.disconnect(analyser); } catch (_) {}
+      try { analyser.disconnect(ac.destination); } catch (_) {}
+      try { comp.connect(ac.destination); } catch (_) {}
+      audioState.analyserConnected = false;
+      audioState.peak = 0;
+    }
+  }
+
+  function restoreMasterGain() {
+    const ac = audioState.ac;
+    if (!ac || !audioState.master) return;
+    try {
+      audioState.master.gain.setTargetAtTime(audioState.muted ? 0.0 : 0.92, ac.currentTime, 0.015);
+    } catch (_) {}
+  }
+
+  function clearAudioIdleCheckTimer() {
+    if (audioIdleCheckTimer) {
+      clearTimeout(audioIdleCheckTimer);
+      audioIdleCheckTimer = 0;
+    }
+  }
+
+  function clearAudioIdleFadeTimer() {
+    if (audioIdleFadeTimer) {
+      clearTimeout(audioIdleFadeTimer);
+      audioIdleFadeTimer = 0;
+    }
+  }
+
+  // 現在のアプリ状態が高活動（プレイ中・エラー・印字・印刷機・カメラ遷移中など）かどうか
+  function audioIdleBusyNow() {
+    if (wasmExports && typeof wasmExports.app_game_info === 'function' && appHandle) {
+      return (wasmExports.app_game_info(appHandle, 20) | 0) !== 0;
+    }
+    return true;
+  }
+
+  function canIdleSuspendAudio(now) {
+    return !audioState.muted
+      && !document.hidden
+      && !!audioState.ac
+      && audioState.ac.state === 'running'
+      && !audioState.idleSuspending
+      && !audioState.idleSuspended
+      && !audioIdleBusyNow()
+      && (now - audioState.lastActivityTs) >= AUDIO_IDLE_SUSPEND_MS
+      && (now - lastInputTs) >= AUDIO_IDLE_SUSPEND_MS;
+  }
+
+  function scheduleAudioIdleCheck() {
+    clearAudioIdleCheckTimer();
+    if (audioState.muted || !audioState.ac) return;
+    if (audioState.idleSuspended || audioState.idleSuspending) return;
+    const now = performance.now();
+    const remainActivity = AUDIO_IDLE_SUSPEND_MS - (now - audioState.lastActivityTs);
+    const remainInput = AUDIO_IDLE_SUSPEND_MS - (now - lastInputTs);
+    const wait = Math.max(250, Math.min(AUDIO_IDLE_SUSPEND_MS, Math.max(remainActivity, remainInput)));
+    audioIdleCheckTimer = setTimeout(audioIdleCheck, wait);
+  }
+
+  function audioIdleCheck() {
+    audioIdleCheckTimer = 0;
+    const now = performance.now();
+    if (canIdleSuspendAudio(now)) {
+      startAudioIdleSuspendSequence();
+      return;
+    }
+    // プレイ中・操作直後などは休止せず、条件が満たされる時刻まで再チェックする
+    const ac = audioState.ac;
+    if (!audioState.muted && ac && ac.state === 'running' && !audioState.idleSuspended && !audioState.idleSuspending) {
+      if (audioIdleBusyNow()) {
+        audioIdleCheckTimer = setTimeout(audioIdleCheck, 1000);
+      } else {
+        scheduleAudioIdleCheck();
+      }
+    }
+  }
+
+  // 約 220ms かけて無音へフェードアウトしてから AudioContext を suspend する
+  function startAudioIdleSuspendSequence() {
+    const ac = audioState.ac;
+    if (!ac) return;
+    audioState.idleSuspending = true;
+    closeReverbGate();
+    if (audioState.master) {
+      try { audioState.master.gain.setTargetAtTime(0.0, ac.currentTime, 0.06); } catch (_) {}
+    }
+    clearAudioIdleFadeTimer();
+    audioIdleFadeTimer = setTimeout(() => {
+      audioIdleFadeTimer = 0;
+      audioState.idleSuspending = false;
+      const ac2 = audioState.ac;
+      if (!ac2 || ac2.state !== 'running') return;
+      const now = performance.now();
+      const quiet = (now - audioState.lastActivityTs) >= AUDIO_IDLE_SUSPEND_MS
+        && (now - lastInputTs) >= AUDIO_IDLE_SUSPEND_MS;
+      if (audioState.muted || document.hidden || audioIdleBusyNow() || !quiet) {
+        restoreMasterGain();
+        scheduleAudioIdleCheck();
+        return;
+      }
+      audioState.idleSuspended = true;
+      try {
+        const p = ac2.suspend();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            audioState.idleSuspended = false;
+            restoreMasterGain();
+          });
+        }
+      } catch (_) {
+        audioState.idleSuspended = false;
+        restoreMasterGain();
+      }
+    }, AUDIO_IDLE_FADE_MS);
+  }
+
+  // 発音・操作・レイヤー変調で音声アクティビティ時刻を更新し、進行中の休止シーケンスをキャンセルする
+  function touchAudioActivity() {
+    audioState.lastActivityTs = performance.now();
+    if (audioState.idleSuspending) {
+      audioState.idleSuspending = false;
+      clearAudioIdleFadeTimer();
+      restoreMasterGain();
+    }
+    if (audioState.ac && audioState.ac.state === 'running') {
+      audioState.idleSuspended = false;
+    }
+    if (audioState.ac && !audioState.muted) scheduleAudioIdleCheck();
+  }
+
+  // ensureAudio / playSfx の resume 経路で、アイドル休止を解除してゲインを戻す
+  function resumeAudioFromIdle() {
+    if (audioState.idleSuspending) {
+      audioState.idleSuspending = false;
+      clearAudioIdleFadeTimer();
+    }
+    audioState.idleSuspended = false;
+    restoreMasterGain();
+    audioState.lastActivityTs = performance.now();
+    scheduleAudioIdleCheck();
+  }
+
   function syncBuffersToContext() {
     const ac = audioState.ac;
     if (!ac) return;
@@ -845,6 +1076,13 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
 
   function buildAudioGraph(forceRebuild) {
     if (forceRebuild && audioState.ac) {
+      // 再構築前に入力ゲート・アイドル休止タイマーを確実にクリアする
+      closeReverbGate();
+      clearAudioIdleCheckTimer();
+      clearAudioIdleFadeTimer();
+      audioState.idleSuspended = false;
+      audioState.idleSuspending = false;
+      audioState.analyserConnected = false;
       try { audioState.gearNode?.stop(); } catch (_) {}
       try { audioState.ac.close(); } catch (_) {}
       audioState.ac = null;
@@ -884,14 +1122,21 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
 
       sfxBus.connect(dryGain);
       dryGain.connect(master);
-      sfxBus.connect(convolver);
+      // Convolver は初期未接続（openReverbGate で SFX 発火時のみ接続）＝無音時の FFT 畳み込みを止める
       convolver.connect(wetGain);
       wetGain.connect(master);
       gearGain.connect(master);
 
       master.connect(comp);
-      comp.connect(analyser);
-      analyser.connect(ac.destination);
+      // Analyser は診断 HUD 表示中のみ再生チェーンへ挟む（通常時は comp → destination 直結）
+      if (diagOpen) {
+        comp.connect(analyser);
+        analyser.connect(ac.destination);
+        audioState.analyserConnected = true;
+      } else {
+        comp.connect(ac.destination);
+        audioState.analyserConnected = false;
+      }
 
       audioState.ac = ac;
       audioState.master = master;
@@ -904,6 +1149,11 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       audioState.lastCheckTime = ac.currentTime;
       audioState.lastCheckPerf = performance.now();
       audioState.stuckCount = 0;
+      audioState.reverbConnected = false;
+      audioState.idleSuspended = false;
+      audioState.idleSuspending = false;
+      audioState.lastActivityTs = performance.now();
+      scheduleAudioIdleCheck();
     }
     syncBuffersToContext();
     return audioState.ac;
@@ -924,6 +1174,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       ac = buildAudioGraph(false);
     }
     if (!ac) return;
+    // アイドル休止中・フェード中なら解除し、操作時に音欠けなく即復帰する
+    resumeAudioFromIdle();
     // suspended / interrupted はいずれも resume() を試みる
     if (!audioState.muted && (ac.state === 'suspended' || ac.state === 'interrupted')) {
       try { ac.resume().catch(() => {}); } catch (_) {}
@@ -931,6 +1183,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     if (audioState.master) {
       audioState.master.gain.setTargetAtTime(audioState.muted ? 0.0 : 0.92, ac.currentTime, 0.015);
     }
+    touchAudioActivity();
   }
 
   // PCM キュー（上限16件・TTL 350ms）から該当 ID を即時再生して取り出す
@@ -967,6 +1220,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       audioState.pending.push({ id: idx, gain, pan, pitch, at: now });
       return;
     }
+    // 発音時のみリバーブ入力を開き（600ms 後に自動切断）、音声アクティビティ時刻を更新する
+    openReverbGate();
+    touchAudioActivity();
     try {
       const src = ac.createBufferSource();
       src.buffer = buf;
@@ -993,6 +1249,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     const ac = audioState.ac;
     if (!ac || ac.state === 'closed') return;
     if (ac.state === 'suspended' || ac.state === 'interrupted') {
+      // アイドル休止・ミュート休止から復帰し、初回操作の resume() 完了前に落とさず解決直後に発音する
+      resumeAudioFromIdle();
+      restoreMasterGain();
       // 初回操作の resume() 完了前に落とさず、解決直後に発音する
       try {
         ac.resume().then(() => fireSfxNow(id, gain, pan, pitch)).catch(() => {});
@@ -1528,6 +1787,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         if (audioState.ac && audioState.gearGain) {
           audioState.gearGain.gain.setTargetAtTime(audioState.gearTarget, audioState.ac.currentTime, 0.08);
         }
+        // 待機時の微小駆動音（<= 0.03）は無音扱いとし、能動的な音変化のみアクティビティとして扱う
+        if (audioState.gearTarget > 0.03) touchAudioActivity();
       }
     },
     host_status(code, v0, v1, v2) {
@@ -1582,14 +1843,56 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   let diagOpen = false;
   let viewMode = 0;
   let frameCounter = 0;
+  // rAF 完全スリープ（reduced_motion 静止時）と復帰管理
+  let loopSleeping = false;
+  // rAF 実間隔から推定したディスプレイ更新周期と期待描画間隔（適応的解像度判定用）
+  let displayIntervalMs = 16.67;
+  let expectedMs = 16.67;
+  let prevRafTs = 0;
+  let adaptiveSkipFrames = 0;
+  // sizeDirty キャッシュ（毎フレームのレイアウト読み廃止）と URL バー伸縮デバウンス
+  const SYNC_SIZE_DEBOUNCE_MS = 150;
+  const SYNC_SIZE_SMALL_HEIGHT_PX = 80;
+  let sizeDirty = true;
+  let sizeCssW = 0, sizeCssH = 0;
+  let resizeDebounceTimer = 0;
+  // pointermove の rAF 合流バッファ
+  let pendingMove = null;
+
+  // 静止スリープから即座に 1 フレーム目で再開する統一入口（WASM の rest_frames も解除する）
+  function wakeLoop() {
+    if (wasmExports && typeof wasmExports.app_wake === 'function' && appHandle) {
+      try { wasmExports.app_wake(appHandle); } catch (_) {}
+    }
+    if (document.hidden) return;
+    if (!loopSleeping) return;
+    loopSleeping = false;
+    lastTs = 0;
+    lastDrawTs = 0;
+    prevRafTs = 0;
+    if (!rafId) rafId = requestAnimationFrame(loop);
+  }
+
+  // 静止フレームで rAF を完全に止める（発火ゼロ＝バッテリー消費ゼロ）
+  function enterLoopSleep() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    loopSleeping = true;
+  }
 
   function markUserInput() {
     lastInputTs = performance.now();
     targetFps = 60;
+    touchAudioActivity();
+    wakeLoop();
   }
 
-  function syncSize() {
+  function syncSize(force) {
     if (!isGlReady()) return;
+    if (!force && !sizeDirty) return;
+    sizeDirty = false;
     const dpr = Math.min(isMobile ? 1.5 : 2, window.devicePixelRatio || 1);
     const cssW = canvas.clientWidth || window.innerWidth;
     const cssH = canvas.clientHeight || window.innerHeight;
@@ -1597,6 +1900,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     const h = Math.max(1, Math.round(cssH * dpr));
     const rw = Math.max(1, Math.round(w * renderScale));
     const rh = Math.max(1, Math.round(h * renderScale));
+    sizeCssW = cssW;
+    sizeCssH = cssH;
     if (w !== outW || h !== outH || rw !== renW || rh !== renH) {
       outW = w; outH = h; renW = rw; renH = rh;
       canvas.width = outW;
@@ -1604,23 +1909,50 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       if (wasmExports && wasmExports.app_resize && appHandle) {
         wasmExports.app_resize(appHandle, renW, renH, outW, outH);
       }
+      // FBO 再生成直後のスパイクは適応的解像度の判定から除外する
+      adaptiveSkipFrames = 6;
+      slowFrames = 0;
+      fastFrames = 0;
     }
   }
 
   // 全画面切替・回転・ブラウザバー収納完了後のサイズ確定まで追従させるリサイズ同期
   let resizeSyncRaf = 0;
   let resizeSyncTimer = 0;
-  function scheduleResizeSync() {
+  function scheduleResizeSync(immediate) {
+    wakeLoop();
+    if (!isGlReady()) return;
+    const cssW = canvas.clientWidth || window.innerWidth;
+    const cssH = canvas.clientHeight || window.innerHeight;
+    const dh = Math.abs(cssH - sizeCssH);
+    // 幅不変＆高さ差 80px 未満（スマホ URL バー伸縮等）は 150ms デバウンスして FBO 再生成を抑える
+    const smallChange = sizeCssW > 0 && sizeCssH > 0
+      && cssW === sizeCssW && dh > 0 && dh < SYNC_SIZE_SMALL_HEIGHT_PX;
+    if (!immediate && smallChange) {
+      if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
+      resizeDebounceTimer = setTimeout(() => {
+        resizeDebounceTimer = 0;
+        sizeDirty = true;
+        syncSize();
+        wakeLoop();
+      }, SYNC_SIZE_DEBOUNCE_MS);
+      return;
+    }
+    sizeDirty = true;
     syncSize();
     if (resizeSyncRaf) cancelAnimationFrame(resizeSyncRaf);
     resizeSyncRaf = requestAnimationFrame(() => {
       resizeSyncRaf = 0;
+      sizeDirty = true;
       syncSize();
+      wakeLoop();
     });
     if (resizeSyncTimer) clearTimeout(resizeSyncTimer);
     resizeSyncTimer = setTimeout(() => {
       resizeSyncTimer = 0;
+      sizeDirty = true;
       syncSize();
+      wakeLoop();
     }, 160);
   }
 
@@ -1647,6 +1979,18 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
   }
 
+  // rAF 先頭で合流済みの pointermove を最大 1 回だけ処理する
+  function flushPendingMove() {
+    if (!pendingMove) return;
+    const pm = pendingMove;
+    pendingMove = null;
+    sendPointer(0, pm);
+    // 初回クリック前の rAF 間引き対策（マウス移動で滑らかに1フレーム補完）
+    if (!interacted && frameCounter > 0 && wasmExports && appHandle) {
+      stepFrame(1 / 60, true);
+    }
+  }
+
   canvas.addEventListener('touchstart', (e) => {
     e.preventDefault();
   }, { passive: false });
@@ -1662,10 +2006,12 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     sendPointer(1, e);
   });
   canvas.addEventListener('pointermove', (e) => {
-    sendPointer(0, e);
-    // 初回クリック前の rAF 間引き対策（マウス移動で滑らかに1フレーム補完）
-    if (!interacted && frameCounter > 0 && wasmExports && appHandle) {
-      stepFrame(1 / 60, true);
+    // 最新座標と pointerType を記録するだけにし、WASM レイキャストは rAF 先頭で最大 1 回に合流する
+    pendingMove = { clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType, buttons: e.buttons };
+    wakeLoop();
+    // ドラッグ中・タッチ移動は操作中として扱い、アイドリング 30fps 落ちを防ぐ
+    if (e.buttons !== 0 || e.pointerType !== 'mouse') {
+      markUserInput();
     }
   });
   canvas.addEventListener('pointerup', (e) => {
@@ -1776,6 +2122,12 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       clearTimeout(muteSuspendTimer);
       muteSuspendTimer = 0;
     }
+    // ミュート切替時はリバーブ入力ゲートとアイドル休止タイマーをリセットする
+    closeReverbGate();
+    clearAudioIdleCheckTimer();
+    clearAudioIdleFadeTimer();
+    audioState.idleSuspending = false;
+    audioState.idleSuspended = false;
     if (audioState.muted) {
       if (audioState.ac && audioState.master) {
         audioState.master.gain.setTargetAtTime(0.0, audioState.ac.currentTime, 0.015);
@@ -1830,24 +2182,29 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
 
   btnDiag.addEventListener('click', () => {
     markUserInput();
+    wakeLoop();
     diagOpen = !diagOpen;
     btnDiag.setAttribute('aria-pressed', diagOpen ? 'true' : 'false');
     diagEl.classList.toggle('open', diagOpen);
+    // 診断 HUD を開いている間だけ analyser を再生チェーンへ挟む
+    if (audioState.ac) syncAnalyserConnection(diagOpen);
     if (diagOpen) updateDiagText();
   });
 
   const onFullscreenChange = () => {
     syncFullscreenUi();
-    scheduleResizeSync();
+    // 全画面切替は即時同期（デバウンスしない）
+    scheduleResizeSync(true);
   };
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
   document.addEventListener('fullscreenerror', onFullscreenChange);
   document.addEventListener('webkitfullscreenerror', onFullscreenChange);
-  window.addEventListener('resize', scheduleResizeSync);
-  window.addEventListener('orientationchange', scheduleResizeSync);
+  window.addEventListener('resize', () => scheduleResizeSync(false));
+  // 回転は幅と高さが入れ替わるため即時同期
+  window.addEventListener('orientationchange', () => scheduleResizeSync(true));
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', scheduleResizeSync);
+    window.visualViewport.addEventListener('resize', () => scheduleResizeSync(false));
   }
 
   canvas.addEventListener('webglcontextlost', (e) => {
@@ -1877,6 +2234,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
       }
       outW = 0; outH = 0; renW = 0; renH = 0;
+      sizeCssW = 0; sizeCssH = 0;
+      sizeDirty = true;
       syncSize();
       if (typeof wasmExports.app_bake === 'function') {
         for (let s = 0; s < 4; s++) {
@@ -1884,7 +2243,13 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         }
       }
       restoreCount++;
+      // コンテキスト復帰直後は判定を 6 フレーム除外し、rAF スリープからも復帰する
+      adaptiveSkipFrames = 6;
+      slowFrames = 0;
+      fastFrames = 0;
+      prevRafTs = 0;
       hideGlNotice();
+      wakeLoop();
       stepFrame(1 / 60, true);
     } catch (err) {
       contextLost = true;
@@ -1913,11 +2278,30 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     return drew;
   }
 
+  // rAF 実間隔からディスプレイのリフレッシュ周期を推定（高リフレッシュ側へ即追従・範囲 [6.5, 22.0]）
+  function updateDisplayInterval(rawRafMs) {
+    if (!(rawRafMs >= 4.0 && rawRafMs <= 34.0)) return;
+    if (rawRafMs < displayIntervalMs) {
+      displayIntervalMs = Math.max(6.5, rawRafMs);
+    } else {
+      displayIntervalMs = Math.min(22.0, displayIntervalMs + (rawRafMs - displayIntervalMs) * 0.02);
+    }
+    // 60fps 上限（minIntervalMs = 15.5）での理論期待描画間隔（60/120Hz→16.67ms, 90Hz→22.22ms）
+    expectedMs = Math.max(16.67, Math.ceil(15.5 / displayIntervalMs) * displayIntervalMs);
+  }
+
   function updateAdaptiveScale(ms) {
     // 初回操作前や手動固定中はスケールを落とさない
     if (!interacted || scaleLocked || resting) return;
+    // FBO 再生成・可視復帰・コンテキスト復帰直後のスパイクは判定から除外する
+    if (adaptiveSkipFrames > 0) {
+      adaptiveSkipFrames--;
+      slowFrames = 0;
+      fastFrames = 0;
+      return;
+    }
     if (recoverCooldown > 0) recoverCooldown--;
-    if (ms > 22.0) {
+    if (ms > expectedMs * 1.35) {
       slowFrames++;
       fastFrames = 0;
       if (slowFrames >= 24 && renderScale > 0.60) {
@@ -1925,15 +2309,17 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         slowFrames = 0;
         recoverBackoff = Math.min(600, recoverBackoff * 2);
         recoverCooldown = recoverBackoff;
+        sizeDirty = true;
         syncSize();
       }
-    } else if (ms < 14.5) {
+    } else if (ms < expectedMs * 1.15) {
       fastFrames++;
       slowFrames = 0;
       if (fastFrames >= 60 && recoverCooldown === 0 && renderScale < 1.0) {
         renderScale = Math.min(1.0, Math.round((renderScale + 0.10) * 100) / 100);
         fastFrames = 0;
         recoverCooldown = 90;
+        sizeDirty = true;
         syncSize();
       }
     } else {
@@ -1948,30 +2334,50 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
+      // 背面時はリバーブ入力ゲート・アイドル休止タイマーをクリアする
+      closeReverbGate();
+      clearAudioIdleCheckTimer();
+      clearAudioIdleFadeTimer();
+      audioState.idleSuspending = false;
       if (audioState.ac && audioState.ac.state === 'running') {
         audioState.ac.suspend().catch(() => {});
       }
     } else {
       lastTs = 0;
       lastDrawTs = 0;
+      prevRafTs = 0;
+      // 可視復帰直後はスパイク除外＆判定カウンタをリセット
+      adaptiveSkipFrames = 6;
+      slowFrames = 0;
+      fastFrames = 0;
+      wakeLoop();
       if (!rafId && wasmExports && appHandle) {
         rafId = requestAnimationFrame(loop);
       }
-      if (!audioState.muted && audioState.ac && audioState.ac.state === 'suspended') {
+      // アイドル休止中だった場合は操作があるまで無駄に resume() しない
+      if (!audioState.muted && audioState.ac && audioState.ac.state === 'suspended' && !audioState.idleSuspended) {
         audioState.ac.resume().catch(() => {});
       }
+      if (!audioState.muted && audioState.ac) scheduleAudioIdleCheck();
     }
   });
 
   function loop(ts) {
     rafId = 0;
     if (document.hidden) return;
+    if (loopSleeping) return;
     rafId = requestAnimationFrame(loop);
     if (contextLost || (gl && gl.isContextLost())) {
       lastTs = ts;
       lastDrawTs = ts;
+      prevRafTs = ts;
       return;
     }
+    // rAF 実間隔からディスプレイ更新周期を推定し、期待描画間隔を更新する
+    if (prevRafTs > 0) updateDisplayInterval(ts - prevRafTs);
+    prevRafTs = ts;
+    // 合流済み pointermove を rAF 先頭で最大 1 回処理する
+    if (pendingMove) flushPendingMove();
 
     // 120Hz/90Hz端末も最大60fps上限＋穏やかアイドル2.5秒経過で30fps自動省電力化
     const isBusy = (wasmExports && typeof wasmExports.app_game_info === 'function' && appHandle)
@@ -1993,7 +2399,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     fpsEma = fpsEma * 0.92 + instFps * 0.08;
     if (elapsedMs > worstMs && frameCounter > 8) worstMs = elapsedMs;
 
-    stepFrame(rawDt, true);
+    const drew = stepFrame(rawDt, true);
     if (targetFps === 60) {
       updateAdaptiveScale(elapsedMs);
     }
@@ -2001,6 +2407,11 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
 
     if (diagOpen && (frameCounter % 6 === 0)) {
       updateDiagText();
+    }
+    // 完全静止（reduced_motion で app_frame が 0）かつ hover 更新も無いなら rAF を完全に止める
+    // （診断 HUD 表示中は FPS 更新を続けるためスリープしない。入力・リサイズ等の wakeLoop で即復帰）
+    if (drew === 0 && !pendingMove && !diagOpen) {
+      enterLoopSleep();
     }
   }
 
@@ -2060,6 +2471,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         }
         updateBestChip(0, 0, loadBestDs(0, 0), false);
         syncRankingToWasm(0, 0);
+        sizeDirty = true;
         syncSize();
         if (typeof wasmExports.app_bake === 'function') {
           for (let s = 0; s < 4; s++) {
@@ -2090,7 +2502,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps, isFullscreen: isNativeFullscreen(), canFullscreen: canNativeFullscreen(), isStandalone: isStandaloneMode() }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, displayIntervalMs, expectedMs, loopSleeping, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps, isFullscreen: isNativeFullscreen(), canFullscreen: canNativeFullscreen(), isStandalone: isStandaloneMode() }; },
         get activeScreen() { return activeScreen; },
         get game() { return readGameInfo(); },
         get audio() {
@@ -2101,13 +2513,17 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
             peak: audioState.peak,
             muted: audioState.muted,
             lastSfx: audioState.lastSfx,
+            idleSuspended: audioState.idleSuspended,
+            reverbConnected: audioState.reverbConnected,
+            analyserConnected: audioState.analyserConnected,
+            idleSuspendMs: AUDIO_IDLE_SUSPEND_MS,
             ensureAudio,
             playTestTone,
           };
         },
         get exports() { return wasmExports; },
         get handle() { return appHandle; },
-        tick(dt = 1 / 60, draw = true) { return stepFrame(dt, draw); },
+        tick(dt = 1 / 60, draw = true) { wakeLoop(); return stepFrame(dt, draw); },
         key(code) {
           interacted = true; markUserInput(); ensureAudio();
           if (code === 15) setActiveScreen('rank');
@@ -2130,6 +2546,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         },
         closeMode() {
           markUserInput();
+          wakeLoop();
           setActiveScreen('calc');
           setCornerBarVisible(true);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 19);
@@ -2158,6 +2575,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         },
         closeRanking() {
           markUserInput();
+          wakeLoop();
           setActiveScreen('calc');
           setCornerBarVisible(true);
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 16);
@@ -2172,24 +2590,29 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         nowJstParts,
         setView(m) {
           markUserInput();
+          wakeLoop();
           viewMode = m | 0;
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 20 + viewMode);
         },
         setViewNow(m) {
           markUserInput();
+          wakeLoop();
           viewMode = m | 0;
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, 30 + viewMode);
         },
         setScale(s) {
           scaleLocked = true;
           renderScale = Math.max(0.5, Math.min(1.0, Number(s) || 1.0));
+          sizeDirty = true;
           syncSize();
+          wakeLoop();
         },
         simulateContextLoss() {
+          wakeLoop();
           const ext = gl && gl.getExtension('WEBGL_lose_context');
           if (!ext) return null;
           ext.loseContext();
-          return () => ext.restoreContext();
+          return () => { wakeLoop(); ext.restoreContext(); };
         },
       };
 

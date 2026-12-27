@@ -79,6 +79,14 @@ pub fn build_desk_mesh() -> app18.math.MeshBuilder {
     // 使い込まれた木製作業机天板（左側モード切替盤 X=-42 〜 右側印刷機 X=+42 まで左右対称にシームレスに続く広さ）
     app18.math.mb_box(mut mb, 0.0, desk_y - 0.50, 0.0, 184.0, 1.0, 92.0, app18.math.v3(1.0, 1.0, 1.0), 0.58, 0.02, 2.0)
 
+    mb
+}
+
+// 中央九九計算機の周囲に広がる電子工作小物（天板以外・show_calc 時のみ描画）
+pub fn build_desk_calc_props_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    let desk_y: f32 = -0.78
+
     // 左側小物: ハンダ巻きスプール (-16.8, -3.9) — 立体銀ハンダ線コイル束＋薄型フランジ＋ラベル印刷＋曲線ハンダ線
     let sx: f32 = -16.8
     let sz: f32 = -3.9
@@ -323,6 +331,14 @@ pub fn build_desk_mesh() -> app18.math.MeshBuilder {
     app18.math.mb_box_rot_y(mut mb, 21.52, desk_y + 0.12, -8.46, 3.80, 0.055, 0.18, 0.56, app18.math.v3(0.36, 0.38, 0.41), 0.38, 0.90, 5.0)
     app18.math.mb_box_rot_y(mut mb, 23.22, desk_y + 0.13, -7.38, 0.46, 0.065, 0.34, 0.60, app18.math.v3(0.40, 0.42, 0.45), 0.36, 0.92, 5.0)
 
+    mb
+}
+
+// 右側ランキング印刷機の周囲に広がるアンティーク工房小物（show_rank 時のみ描画）
+pub fn build_desk_rank_props_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    let desk_y: f32 = -0.78
+
     // === 右側ランキング印刷機（X=42.0, Z=1.80）周囲のアンティーク工房小物 ===
     // 1. 予備のアンティーク古紙ロール (32.8, -4.60, 斜め配置: 閉じた端面キャップ＋巻き層＋紙芯＋同じ角度で自然にめくれた無地紙端！)
     let pr_roll_c = app18.math.v3(0.87, 0.80, 0.67)
@@ -481,6 +497,15 @@ pub fn build_desk_mesh() -> app18.math.MeshBuilder {
     app18.math.mb_rod(mut mb, app18.math.v3(33.76, desk_y + 0.15, 2.51), app18.math.v3(33.92, desk_y + 0.14, 2.56), 0.18, 0.16, 14, col_brass(), 0.20, 0.96, 18.0)
     app18.math.mb_rod(mut mb, app18.math.v3(34.80, desk_y + 0.11, -1.10), app18.math.v3(35.42, desk_y + 0.09, -0.68), 0.075, 0.068, 10, col_steel(), 0.20, 0.96, 5.0)
     app18.math.mb_rod(mut mb, app18.math.v3(34.68, desk_y + 0.13, -1.18), app18.math.v3(34.82, desk_y + 0.12, -1.09), 0.16, 0.14, 14, col_chrome(), 0.18, 0.97, 5.0)
+
+
+    mb
+}
+
+// 左側モード切替盤の周囲に広がる電子工房小物（show_mode 時のみ描画）
+pub fn build_desk_mode_props_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    let desk_y: f32 = -0.78
 
     // === 左側モード切替盤（X=-42.0, Z=+0.60）周囲の電子工房小物 ===
     // 1. ヴィンテージ精密マイナスドライバー (-51.5, -1.80: 6本リブ赤×黒アセテート柄＋真鍮フェルール＋クローム軸＋平研ぎ刃！)
@@ -2934,11 +2959,18 @@ pub fn build_range_btn_mesh() -> app18.math.MeshBuilder {
 
 test "all 3d scene meshes build cleanly with finite bounds" {
     let d = build_desk_mesh()
+    // 机小物は中央計算機／右印刷機／左モード盤の 3 ゾーンに分割済み
+    let dc = build_desk_calc_props_mesh()
+    let dr = build_desk_rank_props_mesh()
+    let dm = build_desk_mode_props_mesh()
     let p = build_pcb_mesh()
     let e = build_electronics_mesh()
     let g = build_nixie_glass_mesh()
     let r = build_receipt_paper_mesh()
-    assert d.indices.len() > 100
+    assert d.indices.len() > 30
+    assert dc.indices.len() > 100
+    assert dr.indices.len() > 100
+    assert dm.indices.len() > 100
     assert p.indices.len() > 100
     assert e.indices.len() > 500
     assert g.indices.len() > 200

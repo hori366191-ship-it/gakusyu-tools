@@ -187,6 +187,18 @@ pub fn app_set_best(handle: u32, slot: u32, best_ds: u32) {
     }
 }
 
+// reduced_motion 静止スリープからの復帰（rest_frames を 0 に戻して次フレーム描画を確定させる）
+@export("app_wake")
+pub fn app_wake(handle: u32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+        app18.app.app_wake(mut st)
+        std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+    }
+}
+
 @export("app_rank_clear")
 pub fn app_rank_clear(handle: u32, answer_mode: u32, range_mode: u32) {
     if handle == 0 { return }

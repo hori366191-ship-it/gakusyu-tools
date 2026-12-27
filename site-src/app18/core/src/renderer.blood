@@ -38,6 +38,10 @@ pub struct RenderState {
     pub fbo_bloom_d: u32
     // 静的メッシュ
     pub m_desk: u32
+    // 机小物の 3 ゾーン分割メッシュ（中央計算機／右印刷機／左モード盤・可視ゾーンのみ描画）
+    pub m_desk_calc: u32
+    pub m_desk_rank: u32
+    pub m_desk_mode: u32
     pub m_pcb: u32
     pub m_elec: u32
     pub m_glass: u32
@@ -85,6 +89,10 @@ pub struct RenderState {
     pub mobile_mode: bool
     pub shadow_frame: u32
     pub shadow_dirty: bool
+    // 完全待機中（非高活動）ならモバイルのシャドウ更新を 4 フレームに 1 回へ間引く
+    pub idle_mode: bool
+    // 診断・テスト用：シャドウパス（Pass 1）を実行した回数
+    pub shadow_draws: u32
     pub last_light_vp: app18.math.Mat4
 }
 
@@ -121,6 +129,9 @@ pub fn render_new() -> RenderState {
         fbo_bloom_c: 0,
         fbo_bloom_d: 0,
         m_desk: 0,
+        m_desk_calc: 0,
+        m_desk_rank: 0,
+        m_desk_mode: 0,
         m_pcb: 0,
         m_elec: 0,
         m_glass: 0,
@@ -163,6 +174,8 @@ pub fn render_new() -> RenderState {
         mobile_mode: false,
         shadow_frame: 0,
         shadow_dirty: true,
+        idle_mode: false,
+        shadow_draws: 0,
         last_light_vp: app18.math.mat4_id(),
     }
 }
@@ -220,6 +233,9 @@ pub fn render_bake(
         r.baked_mask = r.baked_mask | 1
     } else if step == 1 {
         r.m_desk = upload_mesh(app18.scene.build_desk_mesh())
+        r.m_desk_calc = upload_mesh(app18.scene.build_desk_calc_props_mesh())
+        r.m_desk_rank = upload_mesh(app18.scene.build_desk_rank_props_mesh())
+        r.m_desk_mode = upload_mesh(app18.scene.build_desk_mode_props_mesh())
         r.m_pcb = upload_mesh(app18.scene.build_pcb_mesh())
         r.m_elec = upload_mesh(app18.scene.build_electronics_mesh())
         r.m_glass = upload_mesh(app18.scene.build_nixie_glass_mesh())
@@ -492,6 +508,10 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
     }
 
     if show_calc {
+        // 中央ゾーンの机小物（天板以外・シャドウパス不要）
+        if !is_shadow {
+            draw_obj(prog, r.m_desk_calc, id, 0.0, 0.0, is_shadow)
+        }
         draw_obj(prog, r.m_pcb, id, 0.0, 0.0, is_shadow)
         draw_obj(prog, r.m_elec, id, 0.0, 0.0, is_shadow)
 
@@ -636,6 +656,10 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
     }
 
     if show_rank {
+        // 右側ゾーンの机小物（天板以外・シャドウパス不要）
+        if !is_shadow {
+            draw_obj(prog, r.m_desk_rank, id, 0.0, 0.0, is_shadow)
+        }
         // 12. テーブル右側：アンティーク機械式ランキング印刷機（通常時はカリング）
         let pcx: f32 = app18.physics.PRINTER_CX
         let pcy: f32 = -0.78
@@ -723,6 +747,10 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
     }
 
     if show_mode {
+        // 左側ゾーンの机小物（天板以外・シャドウパス不要）
+        if !is_shadow {
+            draw_obj(prog, r.m_desk_mode, id, 0.0, 0.0, is_shadow)
+        }
         // 13. テーブル左側：アンティーク機械式モード切替盤（通常時はカリング）
         let mcx: f32 = app18.physics.MODE_CX
         let mcy: f32 = -0.78
@@ -856,8 +884,9 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
         std.f32.abs(m.rank_blend - rank_goal) > 0.002 ||
         std.f32.abs(m.mode_blend - mode_goal) > 0.002
 
-    // === Pass 1: Shadow Map (PC: 2048x2048毎フレーム / モバイル: 1024x1024・2フレームに1回、遷移・初回は即更新) ===
-    let do_shadow: bool = !r.mobile_mode || r.shadow_dirty || cam_moving || (r.shadow_frame % 2) == 0
+    // === Pass 1: Shadow Map (PC: 2048x2048毎フレーム / モバイル: 1024x1024・2フレームに1回、完全待機中は4フレームに1回、遷移・初回は即更新) ===
+    let shadow_div: u32 = if r.idle_mode { 4 } else { 2 }
+    let do_shadow: bool = !r.mobile_mode || r.shadow_dirty || cam_moving || (r.shadow_frame % shadow_div) == 0
     r.shadow_frame += 1
     if do_shadow {
         let shadow_res: u32 = if r.mobile_mode { 1024 } else { 2048 }
@@ -868,6 +897,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
         draw_opaque_scene(r, m, r.prog_shadow, true)
         r.last_light_vp = light_vp
         r.shadow_dirty = false
+        r.shadow_draws += 1
     }
 
     // === Pass 2: Main MSAA HDR PBR Scene ===
