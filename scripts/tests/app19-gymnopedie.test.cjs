@@ -295,3 +295,240 @@ test('design-lab/app19-gymnopedie-preview.html が非moduleスクリプト読込
     assert.ok(html.includes(`id="${id}"`), `必須要素 #${id} が存在する`);
   }
 });
+
+// ===== フェーズ7 Stage 2（P7-4 / P7-7）回帰テスト =====
+
+function makeFakeCtxWithDestTracking() {
+  function makeParam(initial = 0) {
+    return {
+      value: initial,
+      setValueAtTime(v) { this.value = v; },
+      setTargetAtTime(v) { this.value = v; },
+      exponentialRampToValueAtTime() {},
+      cancelScheduledValues() {},
+    };
+  }
+  const dest = { _isDest: true };
+  function makeNode() {
+    return {
+      _targets: new Set(),
+      connect(target) { this._targets.add(target); },
+      disconnect() { this._targets.clear(); },
+    };
+  }
+  const nodes = [];
+  function trackedGain() {
+    const n = { ...makeNode(), gain: makeParam(1) };
+    nodes.push(n);
+    return n;
+  }
+  const fakeCtx = {
+    sampleRate: 24000,
+    currentTime: 0,
+    state: 'running',
+    destination: dest,
+    nodes,
+    resume: () => Promise.resolve(),
+    createGain: trackedGain,
+    createBiquadFilter: () => ({ ...makeNode(), type: 'lowpass', frequency: makeParam(1000), gain: makeParam(0), Q: makeParam(1) }),
+    createConvolver: () => ({ ...makeNode(), buffer: null }),
+    createStereoPanner: () => ({ ...makeNode(), pan: makeParam(0) }),
+    createBuffer: (ch, len, sr) => {
+      const chans = Array.from({ length: ch }, () => new Float32Array(len));
+      return { duration: len / sr, getChannelData: (idx) => chans[idx] };
+    },
+    createBufferSource: () => ({
+      ...makeNode(),
+      buffer: null,
+      start() {},
+      stop() {},
+      onended: null,
+    }),
+  };
+  return fakeCtx;
+}
+
+function countDestConnections(fakeCtx) {
+  let n = 0;
+  for (const node of fakeCtx.nodes) {
+    if (node._targets && node._targets.has(fakeCtx.destination)) n++;
+  }
+  return n;
+}
+
+test('P7-4 BGM 出力接続管理: 初期未接続→play 再接続→pause/stop/自然終了で切り離し', async () => {
+  const fakeCtx = makeFakeCtxWithDestTracking();
+  const player = engine.createPlayer(fakeCtx, fakeCtx.destination);
+  try {
+    assert.equal(player.getState().outputConnected, false, '初期生成直後は未接続（コンボルバ無音処理停止）');
+    assert.equal(countDestConnections(fakeCtx), 0);
+
+    await player.prepare();
+    assert.equal(player.getState().outputConnected, false, 'prepare だけでは未接続のまま');
+
+    await player.play();
+    assert.equal(player.getState().outputConnected, true, 'play() で masterGain を出力へ自動接続');
+    assert.equal(countDestConnections(fakeCtx), 1);
+
+    player.pause();
+    assert.equal(player.getState().outputConnected, false, 'pause() で出力を切り離す');
+    assert.equal(countDestConnections(fakeCtx), 0);
+
+    await player.play();
+    assert.equal(player.getState().outputConnected, true, '再開 play() で再接続');
+    player.stop();
+    assert.equal(player.getState().outputConnected, false, 'stop() で切り離す');
+
+    // 曲の自然終了でも切り離される（末尾へシーク後、スケジューラの終了検知を待つ）
+    await player.play();
+    const totalSec = player.getState().totalTimeSec;
+    player.seekToRatio(1);
+    // 末尾到達まで実時間で待つ（wall clock フォールバック：最大 0.3 秒程度）
+    const deadline = Date.now() + 2500;
+    while (player.getState().playing && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    assert.equal(player.getState().playing, false, '最終小節到達で再生終了');
+    assert.equal(player.getState().outputConnected, false, '自然終了でも出力を切り離す');
+    assert.equal(countDestConnections(fakeCtx), 0);
+    assert.ok(totalSec > 100);
+  } finally {
+    player.dispose();
+  }
+});
+
+test('P7-7 ジムノペディ 33 鍵合成の Blob Web Worker 化: Transferable 返却・PCM 整合・terminate/revoke', async () => {
+  const vmMod = vm;
+  const fakeCtx = makeFakeCtxWithDestTracking();
+
+  const blobSources = new Map();
+  let createdUrls = 0;
+  let revokedUrls = 0;
+  const receivedNotes = [];
+  let transferredZeroCopy = true;
+
+  const origWorker = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  const origCreate = URL.createObjectURL;
+  const origRevoke = URL.revokeObjectURL;
+
+  // Worker モック：Blob URL から実スクリプトを VM 実行し、self.postMessage を onmessage へ配信
+  const workers = [];
+  class TestWorker {
+    constructor(url) {
+      this.url = url;
+      this.onmessage = null;
+      this.onerror = null;
+      this.terminated = false;
+      this._ready = false;
+      this._queue = [];
+      workers.push(this);
+      Promise.resolve(blobSources.get(url)).then((src) => {
+        if (!src) return;
+        const selfObj = {
+          postMessage: (data, transfer) => {
+            if (this.terminated) return;
+            if (data && data.type === 'note') {
+              receivedNotes.push(data);
+              if (!Array.isArray(transfer) || transfer.length !== 1 || transfer[0] !== data.pcm.buffer) {
+                transferredZeroCopy = false;
+              }
+            }
+            if (this.onmessage) this.onmessage({ data });
+          },
+        };
+        this._self = selfObj;
+        const sandbox = { self: selfObj, Math, Float32Array, isFinite, Number, Object, Array, String };
+        vmMod.runInNewContext(src, sandbox);
+        this._ready = true;
+        const q = this._queue;
+        this._queue = [];
+        for (const msg of q) selfObj.onmessage({ data: msg });
+      });
+    }
+    postMessage(msg) {
+      if (this._ready && this._self && typeof this._self.onmessage === 'function') {
+        this._self.onmessage({ data: msg });
+      } else {
+        this._queue.push(msg);
+      }
+    }
+    terminate() { this.terminated = true; }
+  }
+
+  const blobSourceMap = blobSources;
+  globalThis.Worker = TestWorker;
+  URL.createObjectURL = (blob) => {
+    const url = 'blob:mock-' + (++createdUrls);
+    blobSourceMap.set(url, blob.text());
+    return url;
+  };
+  URL.revokeObjectURL = (url) => {
+    revokedUrls++;
+    blobSourceMap.delete(url);
+  };
+
+  const progress = [];
+  const player = engine.createPlayer(fakeCtx, fakeCtx.destination);
+  try {
+    await player.prepare((info) => progress.push(info));
+    assert.equal(player.getState().ready, true, 'Worker 経由でも prepare 完了');
+    assert.equal(progress[progress.length - 1].done, 33);
+    assert.equal(createdUrls, 1, 'Blob URL を 1 回生成');
+    assert.equal(revokedUrls, 1, '完了後に URL.revokeObjectURL を確実に実行');
+    assert.equal(workers.length, 1, 'Worker を 1 回起動');
+    assert.equal(workers[0].terminated, true, '完了後に worker.terminate を確実に実行');
+    assert.equal(receivedNotes.length, 33, '33 鍵すべてが Transferable で返却される');
+    assert.equal(transferredZeroCopy, true, 'Float32Array.buffer を Transferable リストでゼロコピー送信');
+
+    // 合成整合：Worker が返した PCM がメインスレッド合成関数と完全一致する
+    const sr = fakeCtx.sampleRate;
+    for (const midi of [33, 62, 81]) {
+      const got = receivedNotes.find((n) => n.midi === midi);
+      assert.ok(got, `midi=${midi} の PCM を受信`);
+      const expected = engine.synthesizePianoNotePcm(midi, sr, 0.44);
+      assert.equal(got.pcm.length, expected.length, `midi=${midi} 長さ一致`);
+      for (let i = 0; i < expected.length; i += 97) {
+        assert.equal(got.pcm[i], expected[i], `midi=${midi} サンプル一致 (i=${i})`);
+      }
+    }
+    // 生成された AudioBuffer を再生へ使えること
+    await player.play();
+    assert.equal(player.getState().playing, true);
+    player.stop();
+  } finally {
+    player.dispose();
+    URL.createObjectURL = origCreate;
+    URL.revokeObjectURL = origRevoke;
+    if (origWorker) Object.defineProperty(globalThis, 'Worker', origWorker);
+    else delete globalThis.Worker;
+  }
+});
+
+test('P7-7 Worker 起動失敗時はメインスレッド合成へシームレスにフォールバック', async () => {
+  const fakeCtx = makeFakeCtxWithDestTracking();
+  const origWorkerDesc = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  let revokeCount = 0;
+  URL.createObjectURL = () => 'blob:mock-fail';
+  URL.revokeObjectURL = () => { revokeCount++; };
+  globalThis.Worker = class {
+    constructor() { throw new Error('worker unavailable'); }
+  };
+  const player = engine.createPlayer(fakeCtx, fakeCtx.destination);
+  try {
+    await player.prepare();
+    assert.equal(player.getState().ready, true, 'Worker 失敗時もフォールバックで準備完了');
+    assert.ok(revokeCount >= 1, '失敗時も Blob URL を revoke する');
+    await player.play();
+    assert.equal(player.getState().playing, true);
+    player.stop();
+  } finally {
+    player.dispose();
+    if (origWorkerDesc) Object.defineProperty(globalThis, 'Worker', origWorkerDesc);
+    else delete globalThis.Worker;
+  }
+});
+
+test('gymnopedie.js に </script 文字列が含まれない（単一 HTML 埋め込み契約）', () => {
+  const src = fs.readFileSync(ENGINE_PATH, 'utf8');
+  assert.doesNotMatch(src, /<\/script/i);
+});

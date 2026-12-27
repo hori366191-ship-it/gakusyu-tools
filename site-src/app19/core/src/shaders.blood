@@ -168,6 +168,7 @@ uniform sampler2D uTexTape;
 uniform sampler2D uTexDoc;
 uniform sampler2D uShadowMap;
 uniform sampler2D uTexWood;
+uniform sampler2D uCastTex;
 uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uMobile;
@@ -537,23 +538,30 @@ void main() {
         float dh = pf * 0.10 + cr * 0.18;
         N = safeNorm(N + vec3(-dFdx(dh), 0.0, -dFdy(dh)) * 0.20);
     } else if (matId > 6.5 && matId < 7.5) {
-        // 7: ヴィンテージ黒鋳鉄エナメル塗装（局所クラスタ化チッピング！エッジ全体が一様に白くならず、よく擦れる角だけリアルに地金が覗く本物の漆黒エナメル！）
-        float castGrain = fbm4(vWorldPos.xz * 14.0 + vWorldPos.yy * 12.0);
-        float fineScratch = smoothstep(0.79, 0.94, fbm4(vec2(vWorldPos.x * 5.8 + vWorldPos.z * 2.8, vWorldPos.z * 22.0 - vWorldPos.x * 3.8)));
-        float fineDust = smoothstep(0.50, 0.84, fbm4(vWorldPos.xz * 4.2 + vec2(4.1, 7.8)));
-        float dustSpeck = smoothstep(0.88, 0.97, vnoise(vWorldPos.xz * 26.0 + vWorldPos.yy * 18.0));
+        // 7: ヴィンテージ黒鋳鉄エナメル塗装（フェーズ7 P7-2：毎ピクセル fbm4×6+vnoise×1 を起動時ベイク 256² uCastTex の
+        //    3 回参照へ置換。異なるスケール＆回転・異方性ストレッチで繰り返し感ゼロ、旧 fbm4 と同等の平均・分散へ再スケール）
+        //    R=細シボ / G=中シボ（オレンジピール） / B=クリアコート艶ムラ / A=エッジ摩耗・剥げクラスタ
+        vec2 wp = vWorldPos.xz + vWorldPos.yy * 0.86;
+        vec4 cast1 = texture(uCastTex, wp * 2.0);
+        vec4 cast2 = texture(uCastTex, vec2(wp.x * 0.305 - wp.y * 0.227, wp.x * 0.227 + wp.y * 0.305) + vec2(0.31, 0.57));
+        vec4 cast3 = texture(uCastTex, vec2(wp.x * 1.15 + wp.y * 2.35, wp.y * 4.35 - wp.x * 1.55) + vec2(0.73, 0.19));
+        float castGrain = clamp((mix(cast1.r, cast3.r, 0.20) - 0.54) * 0.78 + 0.475, 0.0, 1.0);
+        float fineScratch = smoothstep(0.79, 0.94, clamp((mix(cast3.g, cast3.r, 0.35) - 0.46) * 0.84 + 0.462, 0.0, 1.0));
+        float fineDust = smoothstep(0.50, 0.84, clamp((cast1.b - 0.52) * 1.00 + 0.462, 0.0, 1.0));
+        float dustSpeck = smoothstep(0.88, 0.97, cast3.r);
+        float glossVar = clamp((cast1.b - 0.52) * 0.85 + 0.5, 0.0, 1.0);
         float curv = clamp((length(dFdx(N)) + length(dFdy(N))) * 3.1, 0.0, 1.0);
         // 低周波クラスタ×高周波ギザノイズで「所々だけ剥げた」有機的アンティークチッピングを生成（スペースバー中央など一様白化を防止！）
-        float chipCluster = smoothstep(0.42, 0.78, fbm4(vWorldPos.xz * 1.45 + vec2(2.7, 6.1)));
-        float chipNoise = fbm4(vWorldPos.xz * 12.0 + vWorldPos.yy * 10.0);
+        float chipCluster = smoothstep(0.0, 0.82, cast2.a);
+        float chipNoise = clamp((cast1.g - 0.46) * 0.84 + 0.462, 0.0, 1.0);
         float chip = smoothstep(0.36, 0.76, curv * (0.45 + 1.15 * chipNoise) * (0.30 + 0.95 * chipCluster));
         vec3 baseBlack = vec3(0.0048, 0.0050, 0.0056) * (0.78 + 0.44 * castGrain);
         vec3 bareSteel = vec3(0.54, 0.52, 0.47);
         albedo = mix(baseBlack, bareSteel, clamp(chip * 0.74 + fineScratch * 0.16, 0.0, 0.78));
         albedo = mix(albedo, vec3(0.068, 0.062, 0.054), clamp(fineDust * 0.18 + dustSpeck * 0.14, 0.0, 0.28));
         metal = mix(0.05, 0.84, clamp(chip * 0.76 + fineScratch * 0.24, 0.0, 0.88));
-        rough = clamp(0.16 + castGrain * 0.14 + fineDust * 0.20 - chip * 0.08 + fineScratch * 0.08, 0.12, 0.56);
-        clearcoat = 0.62 * (1.0 - chip * 0.80);
+        rough = clamp(0.16 + castGrain * 0.14 + fineDust * 0.20 - chip * 0.08 + fineScratch * 0.08 + (glossVar - 0.5) * 0.10, 0.12, 0.56);
+        clearcoat = clamp(0.62 * (1.0 - chip * 0.80) * (0.90 + 0.20 * glossVar), 0.0, 1.0);
         N = safeNorm(N + vec3(-dFdx(castGrain), 0.0, -dFdy(castGrain)) * 0.18);
     } else if (matId > 7.5 && matId < 8.5) {
         // 8: 本物のアンティークチェスナットべっ甲柄（crop4 参照画像どおりの深い赤茶＋光が透ける鮮やかなハニーアンバー斑点！）

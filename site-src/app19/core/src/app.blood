@@ -70,7 +70,8 @@ pub fn app_set_view(mut s: AppState, mode: u32) {
         s.mech.view_mode = next
         s.mech.view_t = 0.0
     }
-    s.mech.active_timer = 2.4
+    // フェーズ7 P7-1：視点切替後の静止タイマーを 2.4 → 1.6 秒へ最適化（補間完了後は moving で継続）
+    s.mech.active_timer = 1.6
     s.render.shadow_dirty = true
     s.rest_frames = 0
 }
@@ -284,8 +285,8 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app19.
     } else {
         s.rest_frames = s.rest_frames + 1
     }
-    // 省電力静止スキップ（reduced_motion時は30フレーム、通常はactive_timer終了から60フレーム経過でGPU描画を完全スキップ！）
-    if draw_flag == 0 || (s.reduced_motion && s.rest_frames > 30) || s.rest_frames > 60 {
+    // 省電力静止スキップ（フェーズ7 P7-1：reduced_motion時は10フレーム、通常はactive_timer終了から20フレーム経過でGPU描画を完全スキップ！）
+    if draw_flag == 0 || (s.reduced_motion && s.rest_frames > 10) || s.rest_frames > 20 {
         return 0
     }
     app19.renderer.render_draw(mut s.render, s.mech)

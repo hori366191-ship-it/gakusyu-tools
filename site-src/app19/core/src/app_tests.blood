@@ -736,7 +736,7 @@ test "app_wake clears rest_frames and resumes next frame draw after rest skip" {
             }
         }
         assert skipped
-        assert st.rest_frames > 60
+        assert st.rest_frames > 20
 
         app19.app.app_wake(mut st)
         assert st.rest_frames == 0
@@ -1000,4 +1000,137 @@ test "pick_paper_px and pick_paper_dist track scroll back offset and uv shift" {
         let ndc_hi = app19.math.mat4_transform_pt(vp_hi, wp_hi)
         assert app19.app.app_pick_paper_px(st, ndc_hi.x, ndc_hi.y) == -1
     }
+}
+
+// Tier 1 テスト 26: フェーズ7 P7-1 静止移行の短縮（active_timer 1.35/1.6 秒・rest_frames 20/10 で描画スキップ）
+test "phase7 rest skip threshold 20 frames and reduced motion 10 frames with shorter active timer" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        // 通常モード：静止 20 フレームまでは描画、21 フレーム目で GPU 描画スキップ（0）
+        let st = app19.app.app_new(20261301, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        st.mech.active_timer = 0.0
+        for _ in 0u32..20 {
+            assert app19.app.app_frame(mut st, 0.025, 1) == 1
+        }
+        assert st.rest_frames == 20
+        assert app19.app.app_frame(mut st, 0.025, 1) == 0
+        assert st.rest_frames == 21
+
+        // reduced_motion：静止 10 フレームまでは描画、11 フレーム目で描画スキップ
+        let rm = app19.app.app_new(20261302, true)
+        app19.app.app_bake(mut rm, 0)
+        app19.app.app_bake(mut rm, 1)
+        app19.app.app_bake(mut rm, 2)
+        app19.app.app_resize(mut rm, 1280, 720, 1280, 720)
+        rm.mech.active_timer = 0.0
+        for _ in 0u32..10 {
+            assert app19.app.app_frame(mut rm, 0.025, 1) == 1
+        }
+        assert rm.rest_frames == 10
+        assert app19.app.app_frame(mut rm, 0.025, 1) == 0
+        assert rm.rest_frames == 11
+
+        // active_timer 最適化：視点切替 1.6 秒・打鍵 1.35 秒（物理動作中は moving で active が継続する）
+        let st2 = app19.app.app_new(20261303, false)
+        app19.app.app_set_view(mut st2, 2)
+        assert std.f32.abs(st2.mech.active_timer - 1.6) < 0.0001
+        // set_view の 1.6 秒が残っている間は max で 1.6 秒が維持される
+        app19.physics.mech_press_key(mut st2.mech, 10)
+        assert st2.mech.active_timer >= 1.6 - 0.0001
+        // 通常時（active_timer = 0）からの打鍵は 1.35 秒
+        let st3 = app19.app.app_new(20261304, false)
+        st3.mech.active_timer = 0.0
+        app19.physics.mech_press_key(mut st3.mech, app19.physics.KEY_ENTER)
+        assert st3.mech.active_timer >= 1.35 - 0.0001 && st3.mech.active_timer <= 1.35 + 0.0001
+        // ENTER リターンはクランク・キャリッジ・紙送りが動作中なので 1.35 秒経過しても active が途切れない
+        let simulated: f32 = 0.0
+        while simulated < 1.40 {
+            let _ = app19.app.app_frame(mut st3, 0.016, 1)
+            simulated = simulated + 0.016
+        }
+        assert st3.mech.crank_vel > 0.001
+        assert app19.app.app_is_busy(st3) == 1
+        // 十分に時間が経過すれば静止スキップ（0）へ収束する
+        let settled: bool = false
+        for _ in 0u32..200 {
+            if app19.app.app_frame(mut st3, 0.025, 1) == 0 {
+                settled = true
+                break
+            }
+        }
+        assert settled
+    }
+}
+
+// Tier 1 テスト 27: フェーズ7 P7-2 鋳鉄エナメル 256x256 ノイズテクスチャのサイズ・分散・シームレス境界検証
+test "baked cast iron enamel noise texture is 256x256 varied and seamless across wrap boundaries" {
+    let cast = app19.textures.bake_cast_tex()
+    let n: u64 = 256u64 * 256u64
+    assert cast.len() == n * 4u64
+    for c in 0u64..4 {
+        let min_v: u8 = 255
+        let max_v: u8 = 0
+        let sum: u64 = 0
+        let sum2: u64 = 0
+        for i in 0u64..n {
+            let v: u8 = cast[i * 4 + c]
+            if v < min_v { min_v = v }
+            if v > max_v { max_v = v }
+            let vf: f32 = v.to_f32()
+            sum = sum + v.to_u64()
+            sum2 = sum2 + (vf * vf).to_u64()
+        }
+        // 4 チャンネルすべてが定数でなく十分なレンジ・分散を持つ
+        assert max_v.to_i32() - min_v.to_i32() >= 48
+        let mean_f: f32 = sum.to_f32() / n.to_f32()
+        let var: f32 = sum2.to_f32() / n.to_f32() - mean_f * mean_f
+        assert var > 60.0
+
+        // 周期境界（x=0 と x=255 / y=0 と y=255）の平均差が内部隣接差と同オーダー＝シームレス
+        let edge_x: u64 = 0
+        let edge_y: u64 = 0
+        let inner_x: u64 = 0
+        for k in 0u64..256 {
+            edge_x = edge_x + u8_diff(cast[(k * 256) * 4 + c], cast[(k * 256 + 255) * 4 + c])
+            edge_y = edge_y + u8_diff(cast[k * 4 + c], cast[(255 * 256 + k) * 4 + c])
+            for x in 0u64..255 {
+                inner_x = inner_x + u8_diff(cast[(k * 256 + x) * 4 + c], cast[(k * 256 + x + 1) * 4 + c])
+            }
+        }
+        let edge_x_avg: f32 = edge_x.to_f32() / 256.0
+        let edge_y_avg: f32 = edge_y.to_f32() / 256.0
+        let inner_avg: f32 = inner_x.to_f32() / (256.0 * 255.0)
+        assert edge_x_avg < 16.0
+        assert edge_y_avg < 16.0
+        assert edge_x_avg < inner_avg * 3.0 + 4.0
+        assert edge_y_avg < inner_avg * 3.0 + 4.0
+    }
+}
+
+// Tier 1 テスト 28: フェーズ7 P7-2 render_bake が tex_cast を生成し render_free で解放・再ベイクで再生成すること
+test "renderer bakes cast enamel texture on step0 and frees it cleanly" {
+    provide { app19.host.Gl.Mock } {
+        let r = app19.renderer.render_new()
+        assert r.tex_cast == 0
+        app19.renderer.render_bake(mut r, 0)
+        assert r.tex_cast != 0
+        assert (r.baked_mask & 1) == 1
+        // 再ベイク時も既存ハンドルを解放してから再生成する
+        app19.renderer.render_bake(mut r, 0)
+        assert r.tex_cast != 0
+        app19.renderer.render_free(mut r)
+        assert r.tex_cast == 0
+        assert r.tex_paper == 0
+        assert r.baked_mask == 0
+        app19.renderer.render_bake(mut r, 0)
+        assert r.tex_cast != 0
+    }
+}
+
+// テスト補助：u8 値の絶対差（境界連続性・分散検証用）
+priv fn u8_diff(a: u8, b: u8) -> u64 {
+    if a >= b { (a - b).to_u64() } else { (b - a).to_u64() }
 }

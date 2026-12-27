@@ -165,6 +165,14 @@ function createUiHarness(opts = {}) {
       getGradeWordStats,
       getGradeCumulativeCount,
       formatWordCount,
+      SYNC_SIZE_DEBOUNCE_MS,
+      SYNC_SIZE_SMALL_HEIGHT_PX,
+      shouldDebounceSyncSize,
+      PAPER_BAND_MAX_H,
+      PAPER_BAND_TOP_OFFSET,
+      computePaperActiveBand,
+      isPaperPartialEligible,
+      shouldIdleSuspendAudio,
     };
   `;
   const ctx = vm.createContext(sandbox);
@@ -1195,5 +1203,177 @@ test('BGM 再生バッジと一時通知の重なり回避契約', () => {
       html,
       /function syncBgmStopButton\(\) \{[\s\S]*?document\.body\.classList\.toggle\('is-bgm-playing', active\);[\s\S]*?btnBgmStop\.classList\.toggle\('playing', active\);/,
     );
+  }
+});
+
+// ===== フェーズ7 Stage 2（P7-3〜P7-6：JS / CSS / Web Audio）回帰テスト =====
+
+test('P7-3 static contract: rAF 完全スリープ＆統一復帰 wakeLoop・syncSize デバウンス・観測フック', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // rAF 完全スリープと統一復帰入口
+    assert.match(html, /let loopSleeping = false;/);
+    assert.match(html, /function wakeLoop\(wakeWasm\) \{/);
+    assert.match(html, /function enterLoopSleep\(\) \{/);
+    assert.match(html, /if \(!diagOpen && \(drew === 0 \|\| \(anySheetOpen\(\) && resting\)\)\) \{/);
+    assert.match(html, /if \(loopSleeping\) return;/);
+    assert.match(html, /if \(paperMipmapPending\) flushPaperMipmap\(\);/);
+    assert.match(html, /if \(!loopSleeping && rafId\) return;/);
+    // 入力・操作の復帰経路
+    assert.match(html, /function markUserInput\(\) \{[\s\S]*?wakeLoop\(false\);/);
+    assert.match(html, /window\.addEventListener\('keydown', \(e\) => \{[\s\S]*?wakeLoop\(true\);/);
+    assert.match(html, /canvas\.addEventListener\('pointerdown', \(e\) => \{[\s\S]*?wakeLoop\(true\);/);
+    assert.match(html, /canvas\.addEventListener\('pointermove', \(e\) => \{[\s\S]*?e\.pointerType !== 'touch'[\s\S]*?wakeLoop\(true\);/);
+    assert.match(html, /canvas\.addEventListener\('wheel', \(e\) => \{[\s\S]*?wakeLoop\(true\);/);
+    assert.match(html, /function closeAllSheets\(\) \{[\s\S]*?wakeLoop\(true\);[\s\S]*?\}/);
+    assert.match(html, /function openCourseSheet\(opts\) \{[\s\S]*?sheetCourse\.classList\.add\('open'\);[\s\S]*?wakeLoop\(true\);/);
+    assert.match(html, /function openKarteSheet\(tab\) \{[\s\S]*?sheetKarte\.classList\.add\('open'\);[\s\S]*?wakeLoop\(true\);/);
+    assert.match(html, /function openConfirmUserSheet\(pendingReq\) \{[\s\S]*?sheetConfirmUser\.classList\.add\('open'\);[\s\S]*?wakeLoop\(true\);/);
+    assert.match(html, /document\.addEventListener\('visibilitychange',[\s\S]*?\} else \{[\s\S]*?wakeLoop\(true\);/);
+    // 用紙・テープ更新要求は統一ヘルパー経由で wakeLoop する
+    assert.match(html, /function markPaperFullDirty\(\) \{[\s\S]*?wakeLoop\(true\);/);
+    assert.match(html, /function markPaperPartialDirty\(\) \{[\s\S]*?wakeLoop\(true\);/);
+    assert.match(html, /function markTapeDirty\(\) \{[\s\S]*?wakeLoop\(true\);/);
+    // syncSize デバウンス
+    assert.match(html, /const SYNC_SIZE_DEBOUNCE_MS = 150;/);
+    assert.match(html, /const SYNC_SIZE_SMALL_HEIGHT_PX = 80;/);
+    assert.match(html, /function shouldDebounceSyncSize\(prevCssW, prevCssH, nextCssW, nextCssH\)/);
+    assert.match(html, /function syncSize\(forceImmediate\) \{/);
+    assert.match(html, /window\.addEventListener\('resize', \(\) => syncSize\(\)\)/);
+    // 観測フック
+    assert.match(html, /getPowerState\(\) \{[\s\S]*?loopSleeping,[\s\S]*?audioIdleSuspended,[\s\S]*?paperPartialUpdates,[\s\S]*?paperFullUpdates,[\s\S]*?paperMipmapPending,[\s\S]*?bgmOutputConnected:/);
+    // __appTest / __app19Debug 経由の操作でも復帰（読み取り系は起こさない）
+    assert.match(html, /window\.__appTest\[key\] = function \(\.\.\.args\) \{\s*wakeLoop\(true\);/);
+    assert.match(html, /window\.__app19Debug = window\.__appTest;/);
+  }
+});
+
+test('P7-3 behavior: syncSize デバウンス判定（幅不変＆高さ差分 < 80px のみ 150ms デバウンス）', () => {
+  const { ui } = createUiHarness();
+  assert.equal(ui.SYNC_SIZE_DEBOUNCE_MS, 150);
+  assert.equal(ui.SYNC_SIZE_SMALL_HEIGHT_PX, 80);
+  // URL バー伸縮相当（幅不変・高さ 40px 差分）→ デバウンス
+  assert.equal(ui.shouldDebounceSyncSize(390, 844, 390, 804), true);
+  assert.equal(ui.shouldDebounceSyncSize(390, 804, 390, 844), true);
+  // 80px 以上・差分 0 → 即時
+  assert.equal(ui.shouldDebounceSyncSize(390, 844, 390, 764), false);
+  assert.equal(ui.shouldDebounceSyncSize(390, 844, 390, 844), false);
+  // 幅が変わる（回転・ウィンドウ変形）→ 即時
+  assert.equal(ui.shouldDebounceSyncSize(390, 844, 844, 390), false);
+  assert.equal(ui.shouldDebounceSyncSize(390, 844, 391, 840), false);
+  // 初回（未適用 0,0）・不正値 → 即時
+  assert.equal(ui.shouldDebounceSyncSize(0, 0, 390, 844), false);
+  assert.equal(ui.shouldDebounceSyncSize(NaN, 844, 390, 840), false);
+  assert.equal(ui.shouldDebounceSyncSize(390, 844, 390, NaN), false);
+});
+
+test('P7-4 static contract: 無音 10 秒 AudioContext 自動 suspend・スタル検出スキップ・復帰', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /const AUDIO_IDLE_SUSPEND_MS = 10000;/);
+    assert.match(html, /let audioIdleSuspended = false;/);
+    assert.match(html, /function scheduleAudioIdleSuspend\(\) \{/);
+    assert.match(html, /function tryAudioIdleSuspend\(\) \{/);
+    assert.match(html, /function clearAudioIdleSuspendTimer\(\) \{/);
+    // 条件判定は shouldIdleSuspendAudio（純粋関数）を通す
+    assert.match(html, /if \(!shouldIdleSuspendAudio\(\{[\s\S]*?muted: audioState\.muted,[\s\S]*?bgmPlaying:[\s\S]*?diagOpen,[\s\S]*?hidden: document\.hidden,[\s\S]*?alreadySuspended: audioIdleSuspended,/);
+    // 休止中は updateAudioPeak のスタル検出を必ずスキップする
+    assert.match(html, /if \(audioState\.ac\.state === 'running' && !audioIdleSuspended\) \{/);
+    // ensureAudio 復帰時の resume＋張り直し
+    assert.match(html, /function ensureAudio\(\) \{[\s\S]*?audioIdleSuspended = false;[\s\S]*?audioState\.ac\.resume\(\)\.catch\(\(\) => \{\}\);[\s\S]*?scheduleAudioIdleSuspend\(\);/);
+    // SFX 発音時の張り直し
+    assert.match(html, /function fireSfxNow\(id, gain, pan, pitch, delaySec\) \{[\s\S]*?audioIdleSuspended = false;[\s\S]*?scheduleAudioIdleSuspend\(\);/);
+    // BGM 開始時の復帰と再生中のタイマー停止、停止・自然終了時の再開
+    assert.match(html, /function startGymnopedieIfIdle\(\) \{[\s\S]*?audioIdleSuspended = false;[\s\S]*?clearAudioIdleSuspendTimer\(\);/);
+    assert.match(html, /function stopGymnopedie\(\) \{[\s\S]*?scheduleAudioIdleSuspend\(\);/);
+    assert.match(html, /onEnded: \(\) => \{[\s\S]*?scheduleAudioIdleSuspend\(\);/);
+  }
+});
+
+test('P7-4 behavior: アイドル休止可否判定（非ミュート・BGM非再生・診断非表示・running のときだけ休止）', () => {
+  const { ui } = createUiHarness();
+  const base = { muted: false, acState: 'running', bgmPlaying: false, diagOpen: false, hidden: false, alreadySuspended: false };
+  assert.equal(ui.shouldIdleSuspendAudio(base), true);
+  assert.equal(ui.shouldIdleSuspendAudio({ ...base, muted: true }), false);
+  assert.equal(ui.shouldIdleSuspendAudio({ ...base, acState: 'suspended' }), false);
+  assert.equal(ui.shouldIdleSuspendAudio({ ...base, acState: 'idle' }), false);
+  assert.equal(ui.shouldIdleSuspendAudio({ ...base, bgmPlaying: true }), false);
+  assert.equal(ui.shouldIdleSuspendAudio({ ...base, diagOpen: true }), false);
+  assert.equal(ui.shouldIdleSuspendAudio({ ...base, hidden: true }), false);
+  assert.equal(ui.shouldIdleSuspendAudio({ ...base, alreadySuspended: true }), false);
+  assert.equal(ui.shouldIdleSuspendAudio(null), false);
+});
+
+test('P7-5 static contract: 用紙帯域部分更新・ミップ遅延生成・localStorage デバウンス', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /function renderPaperTexture\(mode\) \{/);
+    assert.match(html, /function renderPaperFull\(tex\) \{/);
+    assert.match(html, /function renderPaperBandPartial\(tex, band\) \{/);
+    assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);/);
+    assert.match(html, /if \(bandY < 0\) return null;/);
+    assert.match(html, /const PAPER_MIPMAP_DEBOUNCE_MS = 180;/);
+    assert.match(html, /function schedulePaperMipmapFlush\(\) \{[\s\S]*?paperMipmapPending = true;[\s\S]*?PAPER_MIPMAP_DEBOUNCE_MS/);
+    assert.match(html, /function flushPaperMipmap\(\) \{[\s\S]*?gl\.generateMipmap\(gl\.TEXTURE_2D\);[\s\S]*?wakeLoop\(false\);/);
+    assert.match(html, /paperFullSignature = computePaperStructureSignature\(\);/);
+    // 全面更新時は即時ミップ生成、部分更新時は遅延
+    assert.match(html, /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*paperMipmapPending = false;/);
+    // 通常入力は部分更新、確定・切替系は全面更新
+    assert.match(html, /typedBuffer = \(typedBuffer \+ IDX_CHAR\[idx\]\)\.slice\(0, 22\);[\s\S]*?markPaperPartialDirty\(\);/);
+    assert.match(html, /function revealHintChar\(\) \{[\s\S]*?markPaperPartialDirty\(\);/);
+    assert.match(html, /function advancePrompt\(isSkip\) \{[\s\S]*?markPaperFullDirty\(\);/);
+    assert.match(html, /function submitCurrentInput\(\) \{[\s\S]*?markPaperFullDirty\(\);/);
+    assert.match(html, /function setSimpleMode\(nextVal, persist = true\) \{[\s\S]*?markPaperFullDirty\(\);/);
+    assert.match(html, /function setLowercaseMode\(nextVal, persist = true\) \{[\s\S]*?markPaperFullDirty\(\);/);
+    assert.match(html, /function syncLearnerDisplay\(immediate\) \{[\s\S]*?markPaperFullDirty\(\);/);
+    // localStorage 書き込みデバウンス
+    assert.match(html, /function scheduleSaveSessionSnapshot\(delayMs\) \{/);
+    assert.match(html, /scheduleSaveSessionSnapshot\(400\);/);
+    assert.match(html, /function saveSessionSnapshot\(\) \{\s*cancelScheduledSaveSessionSnapshot\(\);/);
+    assert.match(html, /function clearSessionSnapshot\(\) \{\s*cancelScheduledSaveSessionSnapshot\(\);/);
+  }
+});
+
+test('P7-5 behavior: 用紙帯域計算（activeY=1952 で収容・基準行シフトで不成立→全面フォールバック）', () => {
+  const { ui } = createUiHarness();
+  assert.equal(ui.PAPER_BAND_MAX_H, 160);
+  assert.equal(ui.PAPER_BAND_TOP_OFFSET, 36);
+
+  // 基本位置（paperViewBase=0）: 現在行・下線・簡易モード右余白を帯内に完全収容
+  const band = ui.computePaperActiveBand(1952, 2048);
+  assert.ok(band, 'activeY=1952 で帯が算出される');
+  assert.equal(band.bandY, 1916);
+  assert.equal(band.bandH, 132);
+  assert.ok(band.bandH <= ui.PAPER_BAND_MAX_H + 0 && band.bandH <= 160);
+  assert.ok(band.bandY <= 1952 - 32, '上端は現在行インク上端より上');
+  assert.ok(band.bandY + band.bandH >= 1952 + 34, '下端は下線・ヒントより下');
+  assert.ok(band.bandY + band.bandH <= 2048, '帯はテクスチャ内に収まる');
+  // 前の履歴行（1878 中心±26 → 下端 1904 程度）と重ならない位置から始まる
+  assert.ok(band.bandY > 1952 - 71.52 + 28, '直前の履歴行のインク下端と重ならない');
+
+  // paperViewBase=1 相当（+71.52px シフト）は下端がはみ出すため不成立 → 全面フォールバック
+  assert.equal(ui.computePaperActiveBand(1952 + 71.52, 2048), null);
+  assert.equal(ui.computePaperActiveBand(NaN, 2048), null);
+
+  // 構造シグネチャと帯の両方が揃ったときだけ部分更新可
+  const sig = '3|0|1|0|1|2|0|0|normal|10|e5:apple:noun|';
+  assert.equal(ui.isPaperPartialEligible(sig, sig, band), true);
+  assert.equal(ui.isPaperPartialEligible(sig, sig + 'x', band), false);
+  assert.equal(ui.isPaperPartialEligible('', sig, band), false);
+  assert.equal(ui.isPaperPartialEligible(sig, sig, null), false);
+});
+
+test('P7-6 static contract: モバイル（pointer: coarse）の backdrop-filter 軽減（PC は不変）', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    const coarse = html.match(/@media \(pointer: coarse\) \{[\s\S]*?\n  \}\n<\/style>/);
+    assert.ok(coarse, '@media (pointer: coarse) ブロックが style 末尾に存在する');
+    const block = coarse[0];
+    assert.match(block, /\.chip, \.pill, \.bgm-pill \{\s*backdrop-filter: none;\s*-webkit-backdrop-filter: none;\s*\}/);
+    assert.match(block, /\.chip \{ background: rgba\(18, 12, 8, \.82\); \}/);
+    assert.match(block, /\.pill:not\(\.pill-start\):not\(\.user-badge\) \{ background: rgba\(18, 12, 8, \.88\); \}/);
+    assert.match(block, /\.bgm-pill \{ background: rgba\(24, 16, 10, \.92\); \}/);
+    // PC のすりガラス演出は据え置き（既存 blur 指定が残る）
+    assert.match(html, /\.chip \{\s*appearance: none;[\s\S]*?backdrop-filter: blur\(6px\); -webkit-backdrop-filter: blur\(6px\);/);
+    assert.match(html, /\.pill \{\s*appearance: none;[\s\S]*?backdrop-filter: blur\(8px\); -webkit-backdrop-filter: blur\(8px\);/);
+    assert.match(html, /\.bgm-pill \{[\s\S]*?backdrop-filter: blur\(8px\); -webkit-backdrop-filter: blur\(8px\);/);
+    // モバイルのみの適用であること（PC の既定に coarse 条件が混ざらない）
+    assert.equal((html.match(/@media \(pointer: coarse\)/g) || []).length, 1);
   }
 });

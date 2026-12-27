@@ -205,7 +205,9 @@ pub fn mech_press_key(mut m: MechState, idx: u32) {
     let k: u64 = idx.to_u64()
     m.key_pos[k] = 0.30
     m.key_vel[k] = 18.0
-    m.active_timer = std.f32.max(m.active_timer, 2.4)
+    // フェーズ7 P7-1：省電力のため打鍵後の静止タイマーを 2.4 → 1.35 秒へ短縮
+    // （キャリッジ・クランク・キー・タイプバー等が動作中の間は mech_step の moving で active が維持される）
+    m.active_timer = std.f32.max(m.active_timer, 1.35)
 
     if idx == KEY_BOOK || idx == KEY_DOC {
         return

@@ -423,6 +423,57 @@
     return buf;
   }
 
+  // フェーズ7 P7-7：33鍵のフェルトピアノ PCM 合成を Blob Web Worker で実行するための自己完結スクリプトを生成
+  // （純粋関数群を toString で埋め込み、Worker 環境でも同一の PCM をゼロコピー Transferable で返却する）
+  function buildPianoWorkerSource() {
+    var fns = [
+      ['clamp', clamp],
+      ['lerp', lerp],
+      ['createPrng', createPrng],
+      ['deterministicSigned', deterministicSigned],
+      ['midiToFreq', midiToFreq],
+      ['synthesizePianoNotePcm', synthesizePianoNotePcm],
+    ];
+    var lines = ["'use strict';"];
+    for (var i = 0; i < fns.length; i++) {
+      lines.push('var ' + fns[i][0] + ' = ' + fns[i][1].toString() + ';');
+    }
+    lines.push(
+      'self.onmessage = function (ev) {',
+      '  var d = ev && ev.data ? ev.data : null;',
+      "  if (!d || d.type !== 'synth') return;",
+      '  var midis = d.midis || [];',
+      '  var sr = d.sampleRate || 48000;',
+      '  try {',
+      '    for (var i = 0; i < midis.length; i++) {',
+      '      var m = midis[i];',
+      '      var pcm = synthesizePianoNotePcm(m, sr, d.softness);',
+      "      self.postMessage({ type: 'note', index: i, midi: m, pcm: pcm }, [pcm.buffer]);",
+      '    }',
+      "    self.postMessage({ type: 'done', total: midis.length });",
+      '  } catch (err) {',
+      "    self.postMessage({ type: 'error', message: String((err && err.message) || err) });",
+      '  }',
+      '};'
+    );
+    return lines.join('\n');
+  }
+
+  // Worker / Blob / ObjectURL が利用可能な環境かを判定（Node 等ではメインスレッド合成へフォールバック）
+  function canUseSynthWorker() {
+    try {
+      var g = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : null);
+      if (!g) return false;
+      if (typeof g.Worker !== 'function') return false;
+      if (typeof g.Blob !== 'function') return false;
+      if (typeof g.URL === 'undefined' || typeof g.URL.createObjectURL !== 'function') return false;
+      if (typeof g.URL.revokeObjectURL !== 'function') return false;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /**
    * 書斎ルームリバーブ IR（ステレオ無相関 Float32Array[2]）の純粋データ生成
    * - 木造書斎の初期反射（10〜64ms）
@@ -896,7 +947,22 @@
     warmthLowShelf.connect(warmthHighShelf);
     warmthHighShelf.connect(warmthLowPass);
     warmthLowPass.connect(masterGain);
-    masterGain.connect(dest);
+
+    // フェーズ7 P7-4：BGM 停止中は 2.2 秒 IR Convolver の無音処理を止めるため
+    // masterGain → dest を切り離しておき、play() 開始・再開時にだけ再接続する
+    var isOutputConnected = false;
+    function connectOutput() {
+      if (state.disposed || isOutputConnected) return;
+      try {
+        masterGain.connect(dest);
+        isOutputConnected = true;
+      } catch (_) {}
+    }
+    function disconnectOutput() {
+      if (!isOutputConnected) return;
+      try { masterGain.disconnect(); } catch (_) {}
+      isOutputConnected = false;
+    }
 
     function applyAudioParams(immediate) {
       if (state.disposed) return;
@@ -929,6 +995,25 @@
     var sampleCache = {};
     var preparePromise = null;
     var prepareListeners = [];
+    // フェーズ7 P7-7：合成 Worker と準備中断用の参照
+    var synthWorker = null;
+    var synthWorkerUrl = null;
+    var prepareCancel = null;
+
+    function cleanupSynthWorker() {
+      if (synthWorker) {
+        var w = synthWorker;
+        synthWorker = null;
+        try { w.onmessage = null; } catch (_) {}
+        try { w.onerror = null; } catch (_) {}
+        try { w.terminate(); } catch (_) {}
+      }
+      if (synthWorkerUrl) {
+        var u = synthWorkerUrl;
+        synthWorkerUrl = null;
+        try { URL.revokeObjectURL(u); } catch (_) {}
+      }
+    }
 
     // スケジューラ状態
     var LOOKAHEAD_SEC = 0.25;
@@ -988,6 +1073,7 @@
         bpm: state.bpm,
         reverb: state.reverb,
         softness: state.softness,
+        outputConnected: isOutputConnected,
       };
     }
 
@@ -1024,11 +1110,13 @@
       var midis = SCORE_META.uniqueMidis;
       var total = midis.length;
       var sr = audioCtx.sampleRate || 48000;
-      var cursor = 0;
       // 合成ベースは中庸なフェルト音色（再生時 EQ/LPF で 0〜1 へリアルタイム可変）
       var baseSynthSoftness = 0.44;
 
       preparePromise = new Promise(function (resolve, reject) {
+        var settled = false;
+        var mainThreadStarted = false;
+
         function notify(done, midi) {
           state.progress = total > 0 ? done / total : 1;
           var info = { done: done, total: total, ratio: state.progress, midi: midi };
@@ -1037,55 +1125,158 @@
           }
         }
 
-        function processChunk() {
-          if (state.disposed) {
-            reject(new Error('Player is disposed'));
+        // 書斎リバーブ IR（2.2秒）は初回のみ生成
+        function ensureReverbIr() {
+          if (convolver.buffer) return;
+          var irData = generateRoomImpulseResponseData(sr, 2.2);
+          var irBuf = audioCtx.createBuffer(2, irData.length, sr);
+          irBuf.getChannelData(0).set(irData.left);
+          irBuf.getChannelData(1).set(irData.right);
+          convolver.buffer = irBuf;
+        }
+
+        function finish() {
+          if (settled) return;
+          try {
+            ensureReverbIr();
+          } catch (err) {
+            fail(err);
             return;
           }
-          try {
-            // 最初のチャンクでリバーブ IR を生成
-            if (cursor === 0 && !convolver.buffer) {
-              var irData = generateRoomImpulseResponseData(sr, 2.2);
-              var irBuf = audioCtx.createBuffer(2, irData.length, sr);
-              irBuf.getChannelData(0).set(irData.left);
-              irBuf.getChannelData(1).set(irData.right);
-              convolver.buffer = irBuf;
-            }
+          settled = true;
+          prepareCancel = null;
+          cleanupSynthWorker();
+          state.ready = true;
+          state.preparing = false;
+          state.progress = 1;
+          prepareListeners = [];
+          emitState();
+          resolve();
+        }
 
-            // UIブロックを避けるため1チャンクあたり1鍵ずつ生成（平均約30ms）
-            var chunkEnd = Math.min(total, cursor + 1);
-            var lastMidi = null;
-            for (; cursor < chunkEnd; cursor++) {
-              var m = midis[cursor];
-              lastMidi = m;
-              if (!sampleCache[m]) {
-                var pcm = synthesizePianoNotePcm(m, sr, baseSynthSoftness);
-                var ab = audioCtx.createBuffer(1, pcm.length, sr);
-                ab.getChannelData(0).set(pcm);
-                sampleCache[m] = ab;
+        function fail(err) {
+          if (settled) return;
+          settled = true;
+          prepareCancel = null;
+          cleanupSynthWorker();
+          state.preparing = false;
+          preparePromise = null;
+          reject(err);
+        }
+
+        // メインスレッド 1鍵ずつ setTimeout(0) 合成（Worker 非対応・起動失敗時のフォールバック）
+        function startMainThreadSynth() {
+          if (mainThreadStarted || settled) return;
+          mainThreadStarted = true;
+          var cursor = 0;
+
+          function processChunk() {
+            if (settled) return;
+            if (state.disposed) {
+              fail(new Error('Player is disposed'));
+              return;
+            }
+            try {
+              // 最初のチャンクでリバーブ IR を生成
+              if (cursor === 0) ensureReverbIr();
+
+              // UIブロックを避けるため1チャンクあたり1鍵ずつ生成（平均約30ms）
+              var chunkEnd = Math.min(total, cursor + 1);
+              var lastMidi = null;
+              for (; cursor < chunkEnd; cursor++) {
+                var m = midis[cursor];
+                lastMidi = m;
+                if (!sampleCache[m]) {
+                  var pcm = synthesizePianoNotePcm(m, sr, baseSynthSoftness);
+                  var ab = audioCtx.createBuffer(1, pcm.length, sr);
+                  ab.getChannelData(0).set(pcm);
+                  sampleCache[m] = ab;
+                }
               }
-            }
 
-            notify(cursor, lastMidi);
+              notify(cursor, lastMidi);
 
-            if (cursor < total) {
-              setTimeout(processChunk, 0);
-            } else {
-              state.ready = true;
-              state.preparing = false;
-              state.progress = 1;
-              prepareListeners = [];
-              emitState();
-              resolve();
+              if (cursor < total) {
+                setTimeout(processChunk, 0);
+              } else {
+                finish();
+              }
+            } catch (err) {
+              fail(err);
             }
-          } catch (err) {
-            state.preparing = false;
-            preparePromise = null;
-            reject(err);
+          }
+
+          setTimeout(processChunk, 0);
+        }
+
+        // フェーズ7 P7-7：33鍵を Blob Web Worker でバックグラウンド合成し Transferable で返却
+        function startWorkerSynth() {
+          var blob = null;
+          var url = null;
+          try {
+            var g = typeof globalThis !== 'undefined' ? globalThis : window;
+            var source = buildPianoWorkerSource();
+            blob = new g.Blob([source], { type: 'text/javascript' });
+            url = g.URL.createObjectURL(blob);
+            var worker = new g.Worker(url);
+            synthWorker = worker;
+            synthWorkerUrl = url;
+            var done = 0;
+
+            worker.onmessage = function (ev) {
+              if (settled || synthWorker !== worker) return;
+              var msg = ev && ev.data ? ev.data : null;
+              if (!msg) return;
+              if (msg.type === 'note') {
+                if (state.disposed) {
+                  fail(new Error('Player is disposed'));
+                  return;
+                }
+                try {
+                  var pcm = msg.pcm;
+                  if (pcm && typeof pcm.length === 'number' && pcm.length > 0) {
+                    var ab = audioCtx.createBuffer(1, pcm.length, sr);
+                    ab.getChannelData(0).set(pcm);
+                    sampleCache[msg.midi] = ab;
+                  }
+                  done++;
+                  notify(done, msg.midi);
+                } catch (_) {
+                  // AudioBuffer 格納に失敗した場合はメインスレッド合成へフォールバック
+                  cleanupSynthWorker();
+                  startMainThreadSynth();
+                }
+              } else if (msg.type === 'done') {
+                finish();
+              } else if (msg.type === 'error') {
+                cleanupSynthWorker();
+                startMainThreadSynth();
+              }
+            };
+            worker.onerror = function () {
+              if (settled || synthWorker !== worker) return;
+              cleanupSynthWorker();
+              startMainThreadSynth();
+            };
+            worker.postMessage({
+              type: 'synth',
+              midis: midis.slice(),
+              sampleRate: sr,
+              softness: baseSynthSoftness,
+            });
+          } catch (_) {
+            cleanupSynthWorker();
+            if (url) { try { URL.revokeObjectURL(url); } catch (_) {} }
+            startMainThreadSynth();
           }
         }
 
-        setTimeout(processChunk, 0);
+        prepareCancel = function () {
+          fail(new Error('Player is disposed'));
+        };
+
+        if (canUseSynthWorker()) startWorkerSynth();
+        else startMainThreadSynth();
       });
 
       return preparePromise;
@@ -1252,6 +1443,8 @@
         state.paused = false;
         state.offsetSec = 0;
         activeVoices = [];
+        // フェーズ7 P7-4：自然終了時も出力を切り離して無音コンボルバ処理を停止する
+        disconnectOutput();
         emitState();
         if (onEnded && !state.disposed) {
           try { onEnded(); } catch (_) {}
@@ -1270,6 +1463,8 @@
       if (state.disposed || sessionId !== playSessionId) return;
       clearScheduler();
       stopAllActiveVoices(0.045);
+      // フェーズ7 P7-4：再生開始・再開時に出力を再接続
+      connectOutput();
 
       var clampedSec = clamp(songSec, 0, Math.max(0, timeline.totalTimeSec - 0.1));
       state.offsetSec = clampedSec;
@@ -1298,6 +1493,8 @@
         : (state.playing ? getCurrentSongSec() : state.offsetSec);
 
       var mySession = ++playSessionId;
+      // フェーズ7 P7-4：play() 開始時に出力を自動再接続（停止中の切り離しから復帰）
+      connectOutput();
 
       // AudioContext.resume() はユーザージェスチャ同期内で即呼出（未応答環境で詰まらないよう上限 120ms で保護）
       var resumeP = Promise.resolve();
@@ -1329,6 +1526,8 @@
       state.paused = true;
       clearScheduler();
       stopAllActiveVoices(0.06);
+      // フェーズ7 P7-4：一時停止時は 2.2 秒 IR Convolver の無音処理を止めるため出力を切り離す
+      disconnectOutput();
       emitState();
     }
 
@@ -1341,6 +1540,8 @@
       state.paused = false;
       state.offsetSec = 0;
       nextEventIdx = 0;
+      // フェーズ7 P7-4：停止時は出力を切り離す（次回 play() で自動再接続）
+      disconnectOutput();
       emitState();
     }
 
@@ -1448,6 +1649,11 @@
       playSessionId++;
       clearScheduler();
       stopAllActiveVoices(0.02);
+      if (prepareCancel) {
+        try { prepareCancel(); } catch (_) {}
+        prepareCancel = null;
+      }
+      cleanupSynthWorker();
       try { voiceBus.disconnect(); } catch (_) {}
       try { dryGain.disconnect(); } catch (_) {}
       try { convolver.disconnect(); } catch (_) {}
@@ -1456,6 +1662,7 @@
       try { warmthHighShelf.disconnect(); } catch (_) {}
       try { warmthLowPass.disconnect(); } catch (_) {}
       try { masterGain.disconnect(); } catch (_) {}
+      isOutputConnected = false;
       sampleCache = {};
     }
 
