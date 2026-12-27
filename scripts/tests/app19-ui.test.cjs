@@ -1216,7 +1216,11 @@ test('P7-3 static contract: rAF 完全スリープ＆統一復帰 wakeLoop・syn
     assert.match(html, /function enterLoopSleep\(\) \{/);
     assert.match(html, /if \(!diagOpen && \(drew === 0 \|\| \(anySheetOpen\(\) && resting\)\)\) \{/);
     assert.match(html, /if \(loopSleeping\) return;/);
-    assert.match(html, /if \(paperMipmapPending\) flushPaperMipmap\(\);/);
+    // enterLoopSleep は GL コマンドを発行しない（未確定ミップは描画フレーム内の flushDynamicTextures で確定）
+    const sleepBody = /function enterLoopSleep\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(sleepBody, 'enterLoopSleep 関数定義');
+    assert.doesNotMatch(sleepBody[1], /flushPaperMipmap|generateMipmap|\bgl\./, 'enterLoopSleep は GL コマンド・ミップ確定を直接呼ばない');
+    assert.match(sleepBody[1], /loopSleeping = true;/);
     assert.match(html, /if \(!loopSleeping && rafId\) return;/);
     // 入力・操作の復帰経路
     assert.match(html, /function markUserInput\(\) \{[\s\S]*?wakeLoop\(false\);/);
@@ -1310,8 +1314,15 @@ test('P7-5 static contract: 用紙帯域部分更新・ミップ遅延生成・l
     assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);/);
     assert.match(html, /if \(bandY < 0\) return null;/);
     assert.match(html, /const PAPER_MIPMAP_DEBOUNCE_MS = 180;/);
-    assert.match(html, /function schedulePaperMipmapFlush\(\) \{[\s\S]*?paperMipmapPending = true;[\s\S]*?PAPER_MIPMAP_DEBOUNCE_MS/);
-    assert.match(html, /function flushPaperMipmap\(\) \{[\s\S]*?gl\.generateMipmap\(gl\.TEXTURE_2D\);[\s\S]*?wakeLoop\(false\);/);
+    // 遅延ミップは「要求フラグ＋wakeLoop」だけを立て、GL 生成は描画フレーム（flushDynamicTextures）経由のみ
+    assert.match(html, /function schedulePaperMipmapFlush\(\) \{[\s\S]*?paperMipmapPending = true;[\s\S]*?paperMipmapDue = true;[\s\S]*?wakeLoop\(true\);[\s\S]*?PAPER_MIPMAP_DEBOUNCE_MS/);
+    const mipBody = /function flushPaperMipmap\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(mipBody, 'flushPaperMipmap 関数定義');
+    assert.match(mipBody[1], /gl\.generateMipmap\(gl\.TEXTURE_2D\);/);
+    assert.doesNotMatch(mipBody[1], /wakeLoop\(/, 'flushPaperMipmap は wakeLoop を直接呼ばない（描画フレーム専用）');
+    assert.match(html, /function flushDynamicTextures\(\) \{[\s\S]*?if \(paperMipmapDue && paperMipmapPending\) flushPaperMipmap\(\);/);
+    // loop() の静止スリープ判定前に未確定ミップが残る場合は即スリープせず、もう 1 フレーム描画させる
+    assert.match(html, /if \(paperMipmapPending\) \{\s*paperMipmapDue = true;[\s\S]*?wakeLoop\(true\);[\s\S]*?return;\s*\}\s*enterLoopSleep\(\);/);
     assert.match(html, /paperFullSignature = computePaperStructureSignature\(\);/);
     // 全面更新時は即時ミップ生成、部分更新時は遅延
     assert.match(html, /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*paperMipmapPending = false;/);
@@ -1376,4 +1387,285 @@ test('P7-6 static contract: モバイル（pointer: coarse）の backdrop-filter
     // モバイルのみの適用であること（PC の既定に coarse 条件が混ざらない）
     assert.equal((html.match(/@media \(pointer: coarse\)/g) || []).length, 1);
   }
+});
+
+// ===== 初回起動未描画バグ（WASM 準備前 syncSize レース）回帰テスト =====
+
+function toHostPlain(v) { return JSON.parse(JSON.stringify(v)); }
+
+function extractIndentedFunction(html, signatureRegex) {
+  const re = new RegExp(signatureRegex.source + '[\\s\\S]*?\\n  \\}');
+  const m = re.exec(html);
+  assert.ok(m, '関数定義が見つかる: ' + signatureRegex);
+  return m[0];
+}
+
+function createSyncSizeHarness() {
+  const fnSrc = extractIndentedFunction(BUILT_HTML, /function syncSize\(forceImmediate\) \{/);
+  const debounceSrc = extractIndentedFunction(BUILT_HTML, /function shouldDebounceSyncSize\(prevCssW, prevCssH, nextCssW, nextCssH\) \{/);
+  const code = `
+    let glReady = true;
+    let wasmExports = null;
+    let appHandle = 0;
+    let wasmResizeApplied = false;
+    let outW = 1, outH = 1, renW = 1, renH = 1, renderScale = 1.0;
+    let syncSizeCssW = 0, syncSizeCssH = 0;
+    let syncSizeDebounceTimer = 0;
+    const isMobile = true;
+    const canvas = { width: 0, height: 0 };
+    const window = { devicePixelRatio: 2, innerWidth: 390, innerHeight: 844 };
+    const SYNC_SIZE_DEBOUNCE_MS = 150;
+    const SYNC_SIZE_SMALL_HEIGHT_PX = 80;
+    const wakeCalls = [];
+    const timers = [];
+    let timerSeq = 1;
+    const resizeCalls = [];
+    function isGlReady() { return glReady; }
+    function wakeLoop(v) { wakeCalls.push(v); }
+    function setTimeout(fn, ms) { const id = timerSeq++; timers.push({ id, fn, ms }); return id; }
+    function clearTimeout(id) { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); }
+    ${debounceSrc}
+    ${fnSrc}
+    globalThis.__sync = {
+      syncSize,
+      setGlReady(v) { glReady = !!v; },
+      setWasmReady(ready) {
+        if (ready) {
+          wasmExports = { app_resize(h, rw, rh, w, hh) { resizeCalls.push([h, rw, rh, w, hh]); } };
+          appHandle = 123;
+        } else {
+          wasmExports = null;
+          appHandle = 0;
+        }
+      },
+      setHandle(h) { appHandle = h; },
+      setView(w, h, dpr) { window.innerWidth = w; window.innerHeight = h; window.devicePixelRatio = dpr; },
+      setApplied(v) { wasmResizeApplied = !!v; },
+      fireTimers() { const q = timers.splice(0); for (const t of q) t.fn(); },
+      state() {
+        return {
+          outW, outH, renW, renH, wasmResizeApplied, syncSizeCssW, syncSizeCssH,
+          canvasW: canvas.width, canvasH: canvas.height,
+          resizeCalls: resizeCalls.slice(), wakeCalls: wakeCalls.slice(), timers: timers.length,
+        };
+      },
+    };
+  `;
+  const ctx = vm.createContext({});
+  vm.runInContext(code, ctx);
+  return ctx.__sync;
+}
+
+test('回帰: syncSize は WASM 準備前（wasmExports/appHandle 未設定）に JS サイズ変数・canvas を先行更新しない', () => {
+  const s = createSyncSizeHarness();
+  // WebAssembly.instantiate 解決前に visualViewport.resize / orientationchange が発火した相当
+  s.setView(390, 844, 2);
+  s.syncSize();
+  let st = toHostPlain(s.state());
+  assert.equal(st.outW, 1);
+  assert.equal(st.outH, 1);
+  assert.equal(st.canvasW, 0);
+  assert.equal(st.canvasH, 0);
+  assert.equal(st.wasmResizeApplied, false);
+  assert.deepEqual(st.resizeCalls, []);
+  assert.deepEqual(st.wakeCalls, []);
+  assert.equal(st.timers, 0);
+
+  // wasmExports はあるが appHandle 未設定の間も同様
+  s.setWasmReady(true);
+  s.setHandle(0);
+  s.syncSize();
+  st = toHostPlain(s.state());
+  assert.equal(st.outW, 1);
+  assert.equal(st.outH, 1);
+  assert.equal(st.canvasW, 0);
+  assert.equal(st.wasmResizeApplied, false);
+  assert.deepEqual(st.resizeCalls, []);
+
+  // GL 未準備でも弾く
+  s.setHandle(123);
+  s.setGlReady(false);
+  s.syncSize();
+  st = toHostPlain(s.state());
+  assert.equal(st.outW, 1);
+  assert.deepEqual(st.resizeCalls, []);
+});
+
+test('回帰: wasmResizeApplied=false の間は早期 return・デバウンスせず、準備後 syncSize で app_resize が必ず 1 回呼ばれる', () => {
+  const s = createSyncSizeHarness();
+  s.setWasmReady(true);
+  s.setView(390, 844, 2);
+  // 初回（wasmResizeApplied=false）: 即時適用・デバウンスなし・app_resize 1 回・wakeLoop(true)
+  s.syncSize();
+  let st = toHostPlain(s.state());
+  assert.equal(st.outW, 585); // dpr = min(1.5, 2) = 1.5
+  assert.equal(st.outH, 1266);
+  assert.equal(st.renW, 585);
+  assert.equal(st.renH, 1266);
+  assert.equal(st.canvasW, 585);
+  assert.equal(st.canvasH, 1266);
+  assert.deepEqual(st.resizeCalls, [[123, 585, 1266, 585, 1266]]);
+  assert.equal(st.wasmResizeApplied, true);
+  assert.equal(st.wakeCalls.length, 1);
+  assert.equal(st.wakeCalls[0], true, 'app_resize 後のループ復帰は wakeLoop(true)');
+
+  // 適用済みでサイズ一致なら早期 return
+  s.syncSize();
+  st = toHostPlain(s.state());
+  assert.equal(st.resizeCalls.length, 1);
+  assert.equal(st.wakeCalls.length, 1);
+
+  // 未適用（wasmResizeApplied=false）に戻ると、サイズ一致でも早期 return せず app_resize を再実行
+  s.setApplied(false);
+  s.syncSize();
+  st = toHostPlain(s.state());
+  assert.equal(st.resizeCalls.length, 2);
+  assert.equal(st.wasmResizeApplied, true);
+
+  // 適用済み＆幅不変＆高さ 40px 差は 150ms デバウンス（即時 app_resize しない）
+  s.setView(390, 804, 2);
+  s.syncSize();
+  st = toHostPlain(s.state());
+  assert.equal(st.resizeCalls.length, 2);
+  assert.equal(st.timers, 1);
+  s.fireTimers();
+  st = toHostPlain(s.state());
+  assert.equal(st.resizeCalls.length, 3);
+  assert.equal(st.outH, Math.round(804 * 1.5));
+
+  // 未適用の間は同じ高さ差分でもデバウンスせず即時適用
+  s.setApplied(false);
+  s.setView(390, 764, 2);
+  s.syncSize();
+  st = toHostPlain(s.state());
+  assert.equal(st.timers, 0);
+  assert.equal(st.resizeCalls.length, 4);
+  assert.equal(st.outH, Math.round(764 * 1.5));
+  assert.equal(st.wasmResizeApplied, true);
+
+  // コンテキスト復帰相当（outW=0...＋wasmResizeApplied=false）後に同期すると必ず app_resize が呼ばれる
+  s.syncSize();
+  assert.equal(s.state().resizeCalls.length, 4, '同一サイズなら早期 return');
+  s.setApplied(false);
+  s.setView(390, 764, 2);
+  s.syncSize();
+  assert.equal(s.state().resizeCalls.length, 5, '復帰後は同一サイズでも app_resize が 1 回呼ばれる');
+});
+
+test('回帰 static contract: syncSize ガード・wasmResizeApplied・webglcontextrestored・pageshow', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /let wasmResizeApplied = false;/);
+    const syncBody = /function syncSize\(forceImmediate\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(syncBody, 'syncSize 関数定義');
+    assert.match(syncBody[1], /if \(!isGlReady\(\) \|\| !wasmExports \|\| !appHandle\) return;/);
+    assert.match(syncBody[1], /if \(wasmResizeApplied && w === outW && h === outH && rw === renW && rh === renH\) return;/);
+    assert.match(syncBody[1], /if \(wasmResizeApplied && !forceImmediate && shouldDebounceSyncSize\(syncSizeCssW, syncSizeCssH, cssW, cssH\)\) \{/);
+    assert.match(syncBody[1], /wasmExports\.app_resize\(appHandle, rw, rh, w, h\);\s*wasmResizeApplied = true;/);
+    assert.match(syncBody[1], /wakeLoop\(true\);/);
+    // webglcontextrestored: outW/outH リセットと併せ wasmResizeApplied もリセット
+    assert.match(html, /outW = 0; outH = 0; renW = 0; renH = 0;\s*wasmResizeApplied = false;\s*syncSize\(\);/);
+    // bfcache 復帰（戻る／進む）時の再同期とスリープ解除
+    assert.match(html, /window\.addEventListener\('pageshow', \(e\) => \{\s*if \(e\.persisted && loopStarted\) \{\s*scheduleSyncSize\(\);\s*wakeLoop\(true\);\s*\}\s*\}\);/);
+    // 観測フックを壊さない（wasmResizeApplied を追加）
+    assert.match(html, /getPowerState\(\) \{[\s\S]*?wasmResizeApplied,/);
+  }
+});
+
+function createMipmapHarness() {
+  const flushDynSrc = extractIndentedFunction(BUILT_HTML, /function flushDynamicTextures\(\) \{/);
+  const flushMipSrc = extractIndentedFunction(BUILT_HTML, /function flushPaperMipmap\(\) \{/);
+  const scheduleSrc = extractIndentedFunction(BUILT_HTML, /function schedulePaperMipmapFlush\(\) \{/);
+  const sleepSrc = extractIndentedFunction(BUILT_HTML, /function enterLoopSleep\(\) \{/);
+  const code = `
+    let paperDirty = false, paperPartialDirty = false, tapeDirty = false;
+    let paperMipmapPending = false, paperMipmapDue = false, paperMipmapTimer = 0;
+    let rafId = 5, loopSleeping = false;
+    const glCalls = [];
+    const wakeCalls = [];
+    const cancelled = [];
+    const timers = [];
+    let timerSeq = 1;
+    const PAPER_MIPMAP_DEBOUNCE_MS = 180;
+    const gl = { TEXTURE_2D: 3553, bindTexture() { glCalls.push('bind'); }, generateMipmap() { glCalls.push('mipmap'); } };
+    const textures = { 7: {} };
+    const wasmExports = { app_paper_tex_id: () => 7 };
+    const appHandle = 1;
+    function isGlReady() { return true; }
+    function wakeLoop(v) { wakeCalls.push(v); }
+    function setTimeout(fn, ms) { const id = timerSeq++; timers.push({ id, fn, ms }); return id; }
+    function clearTimeout(id) { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); }
+    function cancelAnimationFrame(id) { cancelled.push(id); }
+    function renderPaperTexture() {}
+    function renderTapeTexture() {}
+    ${flushDynSrc}
+    ${flushMipSrc}
+    ${scheduleSrc}
+    ${sleepSrc}
+    globalThis.__mip = {
+      schedulePaperMipmapFlush,
+      flushDynamicTextures,
+      enterLoopSleep,
+      fireTimers() {
+        const q = timers.splice(0);
+        for (const t of q) t.fn();
+      },
+      state() {
+        return {
+          paperMipmapPending, paperMipmapDue, paperMipmapTimer, rafId, loopSleeping,
+          glCalls: glCalls.slice(), wakeCalls: wakeCalls.slice(), cancelled: cancelled.slice(), timers: timers.length,
+        };
+      },
+    };
+  `;
+  const ctx = vm.createContext({});
+  vm.runInContext(code, ctx);
+  return ctx.__mip;
+}
+
+test('回帰（P7-5 整合）: enterLoopSleep は GL を発行せず、遅延ミップは描画フレーム内の flushDynamicTextures で確定', () => {
+  const m = createMipmapHarness();
+  // 部分更新相当: 180ms タイマーを設置するが GL コマンドは発行しない
+  m.schedulePaperMipmapFlush();
+  let st = toHostPlain(m.state());
+  assert.equal(st.paperMipmapPending, true);
+  assert.equal(st.paperMipmapDue, false);
+  assert.equal(st.timers, 1);
+  assert.deepEqual(st.wakeCalls, []);
+  assert.deepEqual(st.glCalls, []);
+
+  // タイマー未満了のうちに描画フレームが来ても、debounce 中はまだミップを生成しない
+  m.flushDynamicTextures();
+  st = toHostPlain(m.state());
+  assert.deepEqual(st.glCalls, []);
+  assert.equal(st.paperMipmapPending, true);
+
+  // タイマー満了: 生成要求フラグを立てて wakeLoop(true) するだけ（GL コマンドは発行しない）
+  m.fireTimers();
+  st = toHostPlain(m.state());
+  assert.equal(st.paperMipmapPending, true);
+  assert.equal(st.paperMipmapDue, true);
+  assert.deepEqual(st.wakeCalls, [true]);
+  assert.deepEqual(st.glCalls, [], 'タイマー経由で generateMipmap を呼ばない');
+  assert.equal(st.timers, 0, 'タイマー解除');
+
+  // 未確定ミップがあっても enterLoopSleep は GL コマンドを発行しない（rAF 停止のみ）
+  m.enterLoopSleep();
+  st = toHostPlain(m.state());
+  assert.deepEqual(st.glCalls, [], 'enterLoopSleep は generateMipmap 等を直接呼ばない');
+  assert.equal(st.loopSleeping, true);
+  assert.equal(st.rafId, 0);
+  assert.deepEqual(st.cancelled, [5]);
+  assert.equal(st.paperMipmapPending, true, 'enterLoopSleep 単体ではミップを確定させない');
+
+  // 次の描画フレーム: flushDynamicTextures() が app_frame 直前にミップを生成し pending/due を解消
+  m.loopSleepingReset = true;
+  const m2 = createMipmapHarness();
+  m2.schedulePaperMipmapFlush();
+  m2.fireTimers();
+  m2.flushDynamicTextures();
+  st = toHostPlain(m2.state());
+  assert.deepEqual(st.glCalls, ['bind', 'mipmap']);
+  assert.equal(st.paperMipmapPending, false);
+  assert.equal(st.paperMipmapDue, false);
+  assert.equal(st.timers, 0);
 });

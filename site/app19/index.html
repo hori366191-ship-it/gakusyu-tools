@@ -4433,6 +4433,8 @@
       renderPaperTexture(mode);
     }
     if (tapeDirty) { tapeDirty = false; renderTapeTexture(); }
+    // 遅延ミップマップ生成は描画フレーム（app_frame 直前）のこの経路でのみ実行する
+    if (paperMipmapDue && paperMipmapPending) flushPaperMipmap();
   }
 
   function renderTapeTexture() {
@@ -4692,6 +4694,7 @@
   let paperFullUpdates = 0;
   let paperPartialUpdates = 0;
   let paperMipmapPending = false;
+  let paperMipmapDue = false;              // 次に flushDynamicTextures() が走る描画フレームでミップ生成する要求
   let paperMipmapTimer = 0;
   const PAPER_MIPMAP_DEBOUNCE_MS = 180;
   // 部分転送専用の帯キャンバス（高さは実際の帯高 bandH <= PAPER_BAND_MAX_H）
@@ -5182,6 +5185,7 @@
     // 全面更新は即時ミップ生成（遅延中の部分更新分もここで確定）
     gl.generateMipmap(gl.TEXTURE_2D);
     paperMipmapPending = false;
+    paperMipmapDue = false;
     if (paperMipmapTimer) { clearTimeout(paperMipmapTimer); paperMipmapTimer = 0; }
     paperFullSignature = computePaperStructureSignature();
     paperFullUpdates++;
@@ -5301,17 +5305,24 @@
   }
 
   // フェーズ7 P7-5：遅延ミップマップ生成（180ms デバウンス）
+  // タイマーは「生成要求を立てて描画ループを起こす」だけにし、GL コマンドは描画フレーム内
+  // （flushDynamicTextures → app_frame）でのみ発行する（preserveDrawingBuffer: false 対策）
   function schedulePaperMipmapFlush() {
     paperMipmapPending = true;
     if (paperMipmapTimer) return;
     paperMipmapTimer = setTimeout(() => {
       paperMipmapTimer = 0;
-      if (paperMipmapPending) flushPaperMipmap();
+      if (paperMipmapPending) {
+        paperMipmapDue = true;
+        wakeLoop(true);
+      }
     }, PAPER_MIPMAP_DEBOUNCE_MS);
   }
 
+  // 描画フレーム（flushDynamicTextures）専用：単独呼び出しで GL コマンドを発行しない
   function flushPaperMipmap() {
     paperMipmapPending = false;
+    paperMipmapDue = false;
     if (paperMipmapTimer) { clearTimeout(paperMipmapTimer); paperMipmapTimer = 0; }
     if (!isGlReady() || !wasmExports || !appHandle) return;
     const texId = wasmExports.app_paper_tex_id ? (wasmExports.app_paper_tex_id(appHandle) >>> 0) : 0;
@@ -5319,7 +5330,6 @@
     if (!tex) return;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.generateMipmap(gl.TEXTURE_2D);
-    wakeLoop(false);
   }
 
   // 3. 左下アンティーク原稿用紙へ拡大しても本物に読める英文タイプライター原稿を合成転送！
@@ -8355,6 +8365,8 @@
   let loopStarted = false;
   let syncSizeCssW = 0, syncSizeCssH = 0;
   let syncSizeDebounceTimer = 0;
+  // WASM 側へ app_resize を実際に適用済みか（未適用の間は早期 return / デバウンスを行わない）
+  let wasmResizeApplied = false;
   const VIEW_NAMES = ['視点: 俯瞰', '視点: 斜め', '視点: キー', '視点: 印刷機', '視点: ランプ'];
 
   // フェーズ7 P7-3：スリープ中から即座に 1 フレーム目で再開する統一入口
@@ -8372,9 +8384,9 @@
     if (!rafId) rafId = requestAnimationFrame(loop);
   }
 
-  // 静止フレーム（またはモーダル表示中の静止）で rAF を完全に止める（スリープ直前の未生成ミップは確定させる）
+  // 静止フレーム（またはモーダル表示中の静止）で rAF を完全に止める
+  // （GL コマンドは発行しない。未確定ミップは flushDynamicTextures() 経由で描画フレーム内に確定させる）
   function enterLoopSleep() {
-    if (paperMipmapPending) flushPaperMipmap();
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = 0;
@@ -8389,7 +8401,9 @@
   }
 
   function syncSize(forceImmediate) {
-    if (!isGlReady()) return;
+    // WASM 準備完了前のリサイズイベント（visualViewport.resize / orientationchange）で
+    // JS 側サイズ変数や canvas が先行更新され、app_resize が永久にスキップされる事故を防ぐ
+    if (!isGlReady() || !wasmExports || !appHandle) return;
     const dpr = Math.min(isMobile ? 1.5 : 2, window.devicePixelRatio || 1);
     const cssW = Math.max(1, Math.round(window.innerWidth));
     const cssH = Math.max(1, Math.round(window.innerHeight));
@@ -8397,9 +8411,10 @@
     const h = Math.max(1, Math.round(cssH * dpr));
     const rw = Math.max(1, Math.round(w * renderScale));
     const rh = Math.max(1, Math.round(h * renderScale));
-    if (w === outW && h === outH && rw === renW && rh === renH) return;
+    if (wasmResizeApplied && w === outW && h === outH && rw === renW && rh === renH) return;
     // フェーズ7 P7-3：幅不変＆高さ差分 80px 未満（スマホ URL バー伸縮等）は 150ms デバウンスで FBO 再生成を抑止
-    if (!forceImmediate && shouldDebounceSyncSize(syncSizeCssW, syncSizeCssH, cssW, cssH)) {
+    // （wasmResizeApplied が false の初回適用まではデバウンスせず即時適用する）
+    if (wasmResizeApplied && !forceImmediate && shouldDebounceSyncSize(syncSizeCssW, syncSizeCssH, cssW, cssH)) {
       if (!syncSizeDebounceTimer) {
         syncSizeDebounceTimer = setTimeout(() => {
           syncSizeDebounceTimer = 0;
@@ -8415,8 +8430,12 @@
     outW = w; outH = h; renW = rw; renH = rh;
     syncSizeCssW = cssW; syncSizeCssH = cssH;
     canvas.width = outW; canvas.height = outH;
-    if (wasmExports?.app_resize && appHandle) wasmExports.app_resize(appHandle, renW, renH, outW, outH);
-    wakeLoop(false);
+    if (wasmExports.app_resize && appHandle) {
+      wasmExports.app_resize(appHandle, rw, rh, w, h);
+      wasmResizeApplied = true;
+    }
+    // WASM 側 rest_frames = 0 + 最低 1 回のフル描画を保証（初回起動時の未描画防止）
+    wakeLoop(true);
   }
 
   function pointerToNdc(e) {
@@ -8734,6 +8753,7 @@
       markPaperFullDirty();
       markTapeDirty();
       outW = 0; outH = 0; renW = 0; renH = 0;
+      wasmResizeApplied = false;
       syncSize();
       restoreCount++;
       stepFrame(0.016);
@@ -8751,8 +8771,11 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       saveSessionSnapshot();
-      // 遅延中のミップマップは停止前に確定させておく
-      if (paperMipmapPending) flushPaperMipmap();
+      // 遅延中のミップマップは要求フラグだけ残し、可視復帰後の描画フレームで確定させる
+      if (paperMipmapPending) {
+        paperMipmapDue = true;
+        if (paperMipmapTimer) { clearTimeout(paperMipmapTimer); paperMipmapTimer = 0; }
+      }
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
@@ -8770,7 +8793,7 @@
     } else {
       // フェーズ7 P7-3：可視復帰時はスリープ状態から即座に描画ループを再開
       wakeLoop(true);
-      if (paperMipmapPending) flushPaperMipmap();
+      if (paperMipmapPending) paperMipmapDue = true;
       if (!audioState.muted && audioState.ac && audioState.ac.state === 'suspended') {
         audioIdleSuspended = false;
         audioState.lastAcTime = -1;
@@ -8882,6 +8905,13 @@
     // フェーズ7 P7-3：完全静止（app_frame==0）またはモーダル表示中の静止で rAF を完全スリープ
     // （診断パネル表示中は FPS 表示更新のため継続。入力・シート開閉・リサイズ等の wakeLoop で即復帰）
     if (!diagOpen && (drew === 0 || (anySheetOpen() && resting))) {
+      // 未確定ミップが残る場合は即スリープせず、次の描画フレームで flushDynamicTextures() 経由で確定させる
+      if (paperMipmapPending) {
+        paperMipmapDue = true;
+        if (paperMipmapTimer) { clearTimeout(paperMipmapTimer); paperMipmapTimer = 0; }
+        wakeLoop(true);
+        return;
+      }
       enterLoopSleep();
     }
   }
@@ -9314,6 +9344,7 @@
           paperPartialUpdates,
           paperFullUpdates,
           paperMipmapPending,
+          wasmResizeApplied,
           bgmOutputConnected: !!(gymPlayer && typeof gymPlayer.getState === 'function' && gymPlayer.getState().outputConnected),
         };
       },
@@ -9332,6 +9363,8 @@
           diagOpen,
           resting,
           anySheetOpen: anySheetOpen(),
+          wasmResizeApplied,
+          paperMipmapDue,
         };
       },
     };
@@ -9356,6 +9389,13 @@
     }
     window.__app19Debug = window.__appTest;
     window.addEventListener('resize', () => syncSize());
+    // bfcache 復帰（モバイルの戻る／進む）時のサイズ不整合・スリープ固着を解消
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted && loopStarted) {
+        scheduleSyncSize();
+        wakeLoop(true);
+      }
+    });
     loopStarted = true;
     if (!document.hidden) {
       rafId = requestAnimationFrame(loop);
