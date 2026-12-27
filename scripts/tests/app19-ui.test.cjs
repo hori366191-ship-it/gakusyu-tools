@@ -148,6 +148,20 @@ function createUiHarness(opts = {}) {
       syncLowercaseModeButtons,
       formatTypedDisplay,
       formatAnswerDisplay,
+      WORD_SEARCH_LIMIT,
+      isJapaneseSearchQuery,
+      wordSearchTier,
+      searchWordList,
+      PAPER_LINE_DIST,
+      PAPER_SPAN_DIST,
+      PAPER_DRAG_THRESHOLD_MOUSE,
+      PAPER_DRAG_THRESHOLD_TOUCH,
+      getPaperDragThreshold,
+      isPaperDragExceeded,
+      computePaperDragTarget,
+      evaluatePaperDragMove,
+      resolvePaperTapAction,
+      computePaperViewRebase,
     };
   `;
   const ctx = vm.createContext(sandbox);
@@ -862,4 +876,190 @@ test('小文字モード: 初期解決・ボタン同期・入力/正解表示�
   const corr = h.ui.makeCorrectionTapeItem('Tokyo station');
   assert.equal(corr.en, 'Tokyo station');
   assert.deepEqual(Array.from(h.ui.wrapCorrectionLines(corr.en, true)), ['Tokyo', 'station']);
+});
+
+// 実データ（6級分の収録語）をテスト用に読み込む
+function loadAllSourceWords() {
+  const files = [
+    ['5', 'eiken5.json'], ['4', 'eiken4.json'], ['3', 'eiken3.json'],
+    ['pre2', 'eiken_pre2.json'], ['2', 'eiken2.json'], ['pre1', 'eiken_pre1.json'],
+  ];
+  const out = [];
+  for (const [grade, file] of files) {
+    const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'data', file), 'utf8'));
+    const rows = Array.isArray(raw) ? raw : (Array.isArray(raw && raw.words) ? raw.words : []);
+    for (const r of rows) {
+      if (Array.isArray(r)) {
+        const en = String(r[4] || '');
+        const acc = Array.isArray(r[6]) && r[6].length ? r[6].map((x) => String(x)) : (en ? [en] : []);
+        out.push({ id: String(r[0] || ''), grade: String(r[1] || grade), part: Number(r[2]) || 1, pos: String(r[3] || 'other'), en, ja: String(r[5] || ''), accepts: acc });
+      } else if (r) {
+        const en = String(r.en || '');
+        const acc = Array.isArray(r.accepts) && r.accepts.length ? r.accepts.map((x) => String(x)) : (en ? [en] : []);
+        out.push({ id: String(r.id || ''), grade: String(r.grade || grade), part: Number(r.part) || 1, pos: String(r.pos || 'other'), en, ja: String(r.ja || ''), accepts: acc });
+      }
+    }
+  }
+  return out;
+}
+
+test('フェーズ6 収録単語検索: still 優先順位・日本語検索・級/品詞フィルタ・上限80件', () => {
+  const h = createUiHarness();
+  const ui = h.ui;
+  const words = loadAllSourceWords();
+  assert.equal(ui.WORD_SEARCH_LIMIT, 80);
+  assert.equal(words.length, 7820);
+
+  // 1. still 検索（大文字小文字・前後空白を無視）: 4級 P13（形容詞）と 3級 P38（副詞）が最上部に並ぶ
+  for (const q of ['still', 'STILL', '  Still  ']) {
+    const r = ui.searchWordList(words, { query: q });
+    assert.ok(r.total >= 2, 'still hits: ' + r.total);
+    assert.deepEqual(Array.from(r.items.slice(0, 2).map((w) => `${w.grade}:${w.part}:${w.pos}`)), ['4:13:adj', '3:38:adv']);
+  }
+  const still = ui.searchWordList(words, { query: 'still' }).items;
+  assert.match(still[0].ja, /静か/);
+  assert.match(still[1].ja, /まだ/);
+
+  // 2. 日本語クエリ: isJapaneseSearchQuery 判定＋ ja 前方一致が部分一致より上位（級順より優先）
+  assert.equal(ui.isJapaneseSearchQuery('still'), false);
+  assert.equal(ui.isJapaneseSearchQuery('まだ'), true);
+  const jaPrefix = ui.searchWordList([
+    { id: 'a', grade: '5', part: 1, pos: 'noun', en: 'alpha', ja: 'とても重要', accepts: ['alpha'] },
+    { id: 'b', grade: '3', part: 2, pos: 'noun', en: 'beta', ja: '重要な', accepts: ['beta'] },
+  ], { query: '重要' });
+  assert.equal(jaPrefix.total, 2);
+  assert.equal(jaPrefix.items[0].id, 'b'); // 前方一致(3級)が部分一致(5級)に勝つ
+  assert.equal(jaPrefix.items[1].id, 'a');
+  // 実データ「まだ」検索: 3級 P38（still）が上位グループに含まれること
+  const jaReal = ui.searchWordList(words, { query: 'まだ' });
+  assert.ok(jaReal.total >= 1);
+  assert.ok(jaReal.items.slice(0, 3).some((w) => w.grade === '3' && w.part === 38 && w.en === 'still'));
+
+  // 3. 英語クエリ優先順位: en完全一致 → accepts完全一致 → en前方一致 → en部分一致 → accepts部分一致
+  const synth = [
+    { id: 'accepts-sub', grade: '5', part: 1, pos: 'noun', en: 'rework', accepts: ['xxcatxx'] },
+    { id: 'en-sub', grade: '5', part: 1, pos: 'noun', en: 'scatter', accepts: ['scatter'] },
+    { id: 'en-prefix', grade: '5', part: 1, pos: 'noun', en: 'catalog', accepts: ['catalog'] },
+    { id: 'accepts-exact', grade: '5', part: 1, pos: 'noun', en: 'feline', accepts: ['cat'] },
+    { id: 'en-exact', grade: '5', part: 1, pos: 'noun', en: 'cat', accepts: ['cat'] },
+  ];
+  const ranked = ui.searchWordList(synth, { query: 'cat' });
+  assert.deepEqual(Array.from(ranked.items, (w) => w.id), ['en-exact', 'accepts-exact', 'en-prefix', 'en-sub', 'accepts-sub']);
+  // 同順位内は 5級 → 準1級順・パート順
+  const gradeOrder = ui.searchWordList([
+    { id: 'pre1', grade: 'pre1', part: 1, pos: 'noun', en: 'cat', accepts: ['cat'] },
+    { id: 'g3p2', grade: '3', part: 2, pos: 'noun', en: 'cat', accepts: ['cat'] },
+    { id: 'g3p1', grade: '3', part: 1, pos: 'noun', en: 'cat', accepts: ['cat'] },
+    { id: 'g5', grade: '5', part: 9, pos: 'noun', en: 'cat', accepts: ['cat'] },
+  ], { query: 'cat' });
+  assert.deepEqual(Array.from(gradeOrder.items, (w) => w.id), ['g5', 'g3p1', 'g3p2', 'pre1']);
+
+  // 4. 級フィルタ・品詞フィルタ
+  const stillG3 = ui.searchWordList(words, { query: 'still', grade: '3' });
+  assert.ok(stillG3.total >= 1);
+  assert.ok(stillG3.items.every((w) => w.grade === '3'));
+  assert.ok(stillG3.items.some((w) => w.part === 38));
+  const stillAdj = ui.searchWordList(words, { query: 'still', pos: 'adj' });
+  assert.ok(stillAdj.total >= 1);
+  assert.ok(stillAdj.items.every((w) => w.pos === 'adj'));
+  assert.ok(stillAdj.items.some((w) => w.grade === '4' && w.part === 13));
+  const stillNone = ui.searchWordList(words, { query: 'still', grade: '5', pos: 'adv' });
+  assert.equal(stillNone.total, 0);
+
+  // 5. 描画上限 80 件＋全ヒット件数（total）表示
+  const many = [];
+  for (let i = 0; i < 200; i++) {
+    many.push({ id: 'w' + i, grade: '5', part: 1, pos: 'noun', en: 'testword' + i, ja: '試験' + i, accepts: ['testword' + i] });
+  }
+  const limited = ui.searchWordList(many, { query: 'test' });
+  assert.equal(limited.total, 200);
+  assert.equal(limited.items.length, 80);
+  assert.equal(limited.limited, true);
+  const small = ui.searchWordList(many.slice(0, 5), { query: 'test' });
+  assert.equal(small.total, 5);
+  assert.equal(small.items.length, 5);
+  assert.equal(small.limited, false);
+  const empty = ui.searchWordList(words, { query: '   ' });
+  assert.equal(empty.total, 0);
+  assert.equal(empty.items.length, 0);
+});
+
+test('フェーズ6 3D用紙ドラッグスクロール制御: ドラッグ/タップ判別・クランプ・paperViewBase リベース', () => {
+  const h = createUiHarness();
+  const ui = h.ui;
+
+  // 1. ドラッグ確定しきい値（マウス 6px / タッチ 8px）
+  assert.equal(ui.PAPER_DRAG_THRESHOLD_MOUSE, 6);
+  assert.equal(ui.PAPER_DRAG_THRESHOLD_TOUCH, 8);
+  assert.equal(ui.getPaperDragThreshold('mouse'), 6);
+  assert.equal(ui.getPaperDragThreshold('touch'), 8);
+  assert.equal(ui.getPaperDragThreshold('pen'), 6);
+  assert.equal(ui.isPaperDragExceeded(5.9, 0, 'mouse'), false);
+  assert.equal(ui.isPaperDragExceeded(6, 0, 'mouse'), true);
+  assert.equal(ui.isPaperDragExceeded(7.9, 0, 'touch'), false);
+  assert.equal(ui.isPaperDragExceeded(0, 8, 'touch'), true);
+  assert.equal(ui.isPaperDragExceeded(3, 4, 'mouse'), false);
+  assert.equal(ui.isPaperDragExceeded(NaN, undefined, 'mouse'), false);
+
+  // 2. ドラッグ vs タップ判別
+  const dragMove = ui.evaluatePaperDragMove({ dx: 15, dy: 0, pointerType: 'mouse', maxOffset: 10, startOffset: 0, deltaDist: -0.44 });
+  assert.deepEqual({ dragging: dragMove.dragging, targetOffset: dragMove.targetOffset }, { dragging: true, targetOffset: 1 });
+  assert.equal(ui.evaluatePaperDragMove({ dx: 2, dy: 2, pointerType: 'mouse', maxOffset: 10, startOffset: 0, deltaDist: -0.44 }).dragging, false);
+  assert.equal(ui.evaluatePaperDragMove({ dx: 20, dy: 0, pointerType: 'mouse', maxOffset: 0, startOffset: 0, deltaDist: -0.44 }).dragging, false);
+  // タップ判定: ドラッグ確定・キャンセルは何も起動せず、未ドラッグの hitIcon 有り=検索・無し=キー入力互換
+  assert.equal(ui.resolvePaperTapAction(false, { word: 'still' }, false), 'search');
+  assert.equal(ui.resolvePaperTapAction(false, null, false), 'key');
+  assert.equal(ui.resolvePaperTapAction(true, { word: 'still' }, false), 'none');
+  assert.equal(ui.resolvePaperTapAction(false, { word: 'still' }, true), 'none');
+
+  // 3. 最大巻き戻しクランプ
+  assert.equal(ui.PAPER_LINE_DIST, 0.44);
+  // 下へ引く（deltaDist 負）→ 過去へ巻き戻し（offset 増）
+  assert.ok(Math.abs(ui.computePaperDragTarget(2, -0.88, 10) - 4) < 1e-9);
+  // 上へ引く（deltaDist 正）→ 最新へ（offset 減）
+  assert.ok(Math.abs(ui.computePaperDragTarget(2, 0.44, 10) - 1) < 1e-9);
+  // 0 未満・maxOffset 超はクランプ
+  assert.equal(ui.computePaperDragTarget(0.2, 5, 10), 0);
+  assert.equal(ui.computePaperDragTarget(9.5, -99, 10), 10);
+  // 履歴 k 行のときの最大巻き戻しは k - 1 行
+  assert.equal(ui.computePaperDragTarget(0, -99, Math.max(0, 5 - 1)), 4);
+  // 非数値は安全に 0 へ
+  assert.equal(ui.computePaperDragTarget(NaN, NaN, NaN), 0);
+
+  // 4. paperViewBase リベース（差分が [-2, +10] を超えたら現在位置へ追従、offset <= 0.01 で必ず 0）
+  assert.equal(ui.computePaperViewRebase(0, 0), 0);
+  assert.equal(ui.computePaperViewRebase(0.009, 5), 0);     // 最新へ戻ったら base を 0 に
+  assert.equal(ui.computePaperViewRebase(6, 0), 0);         // delta 6 は範囲内 → 据え置き
+  assert.equal(ui.computePaperViewRebase(10, 0), 0);        // delta 10 はまだ範囲内
+  assert.equal(ui.computePaperViewRebase(10.6, 0), 11);     // delta > 10 → 現在位置へリベース
+  assert.equal(ui.computePaperViewRebase(7, 11), 7);        // delta -4 < -2 → 下方向へリベース
+  assert.equal(ui.computePaperViewRebase(9, 11), 11);       // delta -2 は範囲内 → 据え置き
+  assert.equal(ui.computePaperViewRebase(13, 11), 11);      // delta +2 は範囲内
+  assert.equal(ui.computePaperViewRebase(22, 11), 22);      // delta +11 > 10 → リベース
+  // 長履歴（最大 120 行）を前後に行き来しても、リベース後の差分は必ず窓内に収まる
+  let base = 0;
+  for (const off of [0, 5, 10, 12, 18, 30, 44, 60, 75, 90, 110, 119, 118, 115, 109, 100, 95, 80, 40, 12, 0]) {
+    base = ui.computePaperViewRebase(off, base);
+    if (off <= 0.01) assert.equal(base, 0);
+    else assert.ok(off - base >= -2.001 && off - base <= 10.001, `offset ${off} base ${base}`);
+  }
+  assert.equal(base, 0);
+});
+
+test('フェーズ6 静的契約: 検索ショートカット・単語検索タブ・WASMエクスポート・TOTAL_SOUNDS=25', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /id="btn-word-search"/);
+    assert.match(html, /data-ktab="search"/);
+    assert.match(html, /id="karte-search-input"/);
+    assert.match(html, /const TOTAL_SOUNDS = 25;/);
+    assert.match(html, /app_set_paper_view/);
+    assert.match(html, /app_set_paper_view_base/);
+    assert.match(html, /app_get_paper_view/);
+    assert.match(html, /app_pick_paper_dist/);
+  }
+  // 収録単語検索はタブを開いたときだけ未読込の級を並列フェッチする（起動時は従来どおり軽量）
+  assert.match(TEMPLATE_HTML, /function triggerWordSearchLoad/);
+  assert.match(TEMPLATE_HTML, /ensureGradeLoaded\(id, !!forceRetry\)/);
+  // 検索入力中に 3D タイプライターへキーが漏れない既存ガードを維持
+  assert.match(TEMPLATE_HTML, /anySheetOpen\(\) \|\| tag === 'INPUT'/);
 });

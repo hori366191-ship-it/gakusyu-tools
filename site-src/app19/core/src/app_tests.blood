@@ -746,7 +746,8 @@ test "app_wake clears rest_frames and resumes next frame draw after rest skip" {
 }
 
 // テスト補助：build_tw_paper_mesh() の頂点 (row, col) に対して shaders.VS_PBR と同一変換後のワールド座標・期待 (px, py) を返す
-priv fn paper_mesh_sample(mesh: app19.math.MeshBuilder, row: u32, col: u32, carriage_x: f32, paper_grow: f32) -> (app19.math.Vec3, i32, i32) {
+// uv_shift はフェーズ6の uUvOffset.y（= paper_uv_view_shift）と完全一致させる
+priv fn paper_mesh_sample_uv(mesh: app19.math.MeshBuilder, row: u32, col: u32, carriage_x: f32, paper_grow: f32, uv_shift: f32) -> (app19.math.Vec3, i32, i32) {
     let idx: u32 = row * 33 + col
     let base: u64 = (idx * 14).to_u64()
     let ax: f32 = mesh.verts[base]
@@ -765,10 +766,14 @@ priv fn paper_mesh_sample(mesh: app19.math.MeshBuilder, row: u32, col: u32, carr
     } else {
         0.950 + free_t * (3.832 + paper_grow)
     }
-    let tv: f32 = std.f32.clamp(1.0 - dist_bottom / 12.6, 0.001, 0.999)
+    let tv: f32 = std.f32.clamp(std.f32.clamp(1.0 - dist_bottom / 12.6, 0.001, 0.999) + uv_shift, 0.001, 0.999)
     let epx: i32 = std.f32.clamp(std.f32.floor(uf * 1024.0 + 0.5), 0.0, 1023.0).to_i32()
     let epy: i32 = std.f32.clamp(std.f32.floor(tv * 2048.0 + 0.5), 0.0, 2047.0).to_i32()
     (wp, epx, epy)
+}
+
+priv fn paper_mesh_sample(mesh: app19.math.MeshBuilder, row: u32, col: u32, carriage_x: f32, paper_grow: f32) -> (app19.math.Vec3, i32, i32) {
+    paper_mesh_sample_uv(mesh, row, col, carriage_x, paper_grow, 0.0)
 }
 
 // Tier 1 テスト 23: app_pick_paper_px が実メッシュ＋VS_PBR と高精度一致し、carriage_x / paper_grow 追従・用紙外 -1 を満たすこと
@@ -835,5 +840,164 @@ test "app_pick_paper_px matches paper surface uv across slope platen carriage an
         let (kx, ky, kz, _) = app19.physics.key_layout(app19.physics.KEY_ENTER)
         let kndc = app19.math.mat4_transform_pt(vp_g, app19.math.v3(kx, ky, kz))
         assert app19.app.app_pick_paper_px(st, kndc.x, kndc.y) == -1
+    }
+}
+
+// Tier 1 テスト 24: フェーズ6 用紙の物理巻き戻し（実効紙長・プラテン逆転・ラチェット音発火・キー入力自動復帰・省電力復帰）
+test "paper scroll back drives effective grow platen ratchet and key auto return" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261240, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        app19.app.app_set_view(mut st, 5)
+        // 12 行改行済みの状態（paper_scroll = 12, paper_grow = 5.28）
+        app19.app.app_restore_paper_state(mut st, 0, 12, 0.0)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        assert std.f32.abs(st.mech.paper_scroll - 12.0) < 0.0001
+        let base_grow: f32 = app19.physics.paper_effective_grow(st.mech)
+        assert std.f32.abs(base_grow - 5.28) < 0.0001
+        let pla0 = app19.renderer.platen_matrix(st.mech)
+        // プラテン回転行列の平行移動は (carriage_x, 3.68, -3.10) 固定
+        assert std.f32.abs(pla0.m[13] - 3.68) < 0.0001
+        assert std.f32.abs(pla0.m[14] + 3.10) < 0.0001
+        let cos0: f32 = pla0.m[5]
+
+        // 6 行巻き戻し（ドラッグ中：auto_return=false）
+        app19.app.app_set_paper_view(mut st, 6.0, false)
+        assert st.mech.paper_view_target == 6.0
+        assert st.mech.paper_auto_returning == 0
+        for _ in 0u32..120 {
+            let _ = app19.app.app_frame(mut st, 0.02, 1)
+        }
+        assert std.f32.abs(st.mech.paper_view_offset - 6.0) < 0.01
+        let scroll_grow: f32 = app19.physics.paper_effective_grow(st.mech)
+        assert std.f32.abs(scroll_grow - 2.64) < 0.0001
+        assert scroll_grow < base_grow - 1.0
+        // プラテン＆ノブ＆12枚歯ラチェットギアが逆転（回転角成分が変化する）
+        let pla1 = app19.renderer.platen_matrix(st.mech)
+        assert std.f32.abs(pla1.m[5] - cos0) > 0.02
+        // 0.5 行ごとのラチェットノッチが複数回発火し、app_frame が音イベントを消費している
+        assert st.mech.paper_ratchet_seq >= 3
+        assert st.mech.paper_ratchet_event == 0
+        assert std.f32.abs(st.mech.paper_detent_pos - 6.0) < 0.01
+        // 紙テクスチャ UV シフトは -(offset - base) * (0.44 / 12.6)
+        assert std.f32.abs(app19.physics.paper_uv_view_shift(st.mech) + 6.0 * (0.44 / 12.6)) < 0.0001
+        // paper_view_base を同期するとシフトが 0 になる
+        app19.app.app_set_paper_view_base(mut st, 6.0)
+        assert std.f32.abs(app19.physics.paper_uv_view_shift(st.mech)) < 0.0001
+        app19.app.app_set_paper_view_base(mut st, 0.0)
+
+        // 文字キーを押すと押したキーは通常処理しつつ自動復帰モードへ
+        let seq_before: u32 = st.mech.paper_ratchet_seq
+        app19.app.app_trigger_key(mut st, 10) // 'A'
+        assert st.mech.paper_view_target == 0.0
+        assert st.mech.paper_auto_returning == 1
+        assert st.mech.key_pos[10] > 0.1
+        assert st.mech.paper_view_offset > 0.05
+        // 自動復帰の完了と、復帰方向のラチェット音（seq 増加）発火
+        for _ in 0u32..200 {
+            let _ = app19.app.app_frame(mut st, 0.02, 1)
+        }
+        assert std.f32.abs(st.mech.paper_view_offset) < 0.01
+        assert st.mech.paper_auto_returning == 0
+        assert st.mech.paper_ratchet_seq > seq_before
+        // 復帰後は紙伸長も元に戻り、静止判定も 0 になる
+        assert std.f32.abs(app19.physics.paper_effective_grow(st.mech) - base_grow) < 0.01
+        assert app19.app.app_is_busy(st) == 0
+        // 静止後は 0 draws 省電力スキップへ正常復帰する
+        let skipped: bool = false
+        for _ in 0u32..400 {
+            let drew: u32 = app19.app.app_frame(mut st, 0.025, 1)
+            if drew == 0 {
+                skipped = true
+                break
+            }
+        }
+        assert skipped
+
+        // KEY_BOOK / KEY_DOC / KEY_CRANK は巻き戻し表示を自動復帰させない
+        app19.app.app_set_paper_view(mut st, 3.0, false)
+        for _ in 0u32..120 {
+            let _ = app19.app.app_frame(mut st, 0.02, 1)
+        }
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_BOOK)
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_DOC)
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_CRANK)
+        assert st.mech.paper_view_target > 2.5
+        assert st.mech.paper_auto_returning == 0
+        // KEY_ENTER は自動復帰させる
+        app19.app.app_trigger_key(mut st, app19.physics.KEY_ENTER)
+        assert st.mech.paper_view_target == 0.0
+        assert st.mech.paper_auto_returning == 1
+    }
+}
+
+// Tier 1 テスト 25: フェーズ6 巻き戻し時のレイキャスト整合（実効紙長・UV シフト・pick_paper_dist のオフセット非依存）
+test "pick_paper_px and pick_paper_dist track scroll back offset and uv shift" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261241, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        app19.app.app_set_view(mut st, 5)
+        app19.app.app_restore_paper_state(mut st, 0, 12, 0.0)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+
+        let mesh = app19.scene.build_tw_paper_mesh()
+        let pg0: f32 = app19.physics.paper_effective_grow(st.mech)
+        assert std.f32.abs(pg0 - 5.28) < 0.0001
+        let (wp0, _, _) = paper_mesh_sample_uv(mesh, 20, 16, st.mech.carriage_x, pg0, 0.0)
+        let vp0 = app19.math.mat4_inv(st.render.inv_vp)
+        let ndc0 = app19.math.mat4_transform_pt(vp0, wp0)
+        let dist_at_0: f32 = app19.app.app_pick_paper_dist(st, ndc0.x, ndc0.y)
+        assert dist_at_0 > 0.0
+
+        // 6 行巻き戻し（base=0 のまま → UV シフト -(6*0.44/12.6)）
+        app19.app.app_set_paper_view(mut st, 6.0, false)
+        for _ in 0u32..160 {
+            let _ = app19.app.app_frame(mut st, 0.02, 1)
+        }
+        assert std.f32.abs(st.mech.paper_view_offset - 6.0) < 0.01
+        let shift: f32 = app19.physics.paper_uv_view_shift(st.mech)
+        assert std.f32.abs(shift + 6.0 * (0.44 / 12.6)) < 0.0001
+
+        // pick_paper_dist は巻き戻しオフセット非依存（同一レイで同じ幾何距離を返す）
+        let dist_at_1: f32 = app19.app.app_pick_paper_dist(st, ndc0.x, ndc0.y)
+        assert std.f32.abs(dist_at_1 - dist_at_0) < 0.0001
+
+        // 実効紙長は (12-6)*0.44 = 2.64 へ物理収縮する
+        let pg1: f32 = app19.physics.paper_effective_grow(st.mech)
+        assert std.f32.abs(pg1 - 2.64) < 0.0001
+        let vp1 = app19.math.mat4_inv(st.render.inv_vp)
+        // 実際のメッシュ（実効紙長 + UV シフト）上の頂点をレイキャストし、(px, py) がサブピクセル精度で一致すること
+        let (wp1, epx1, epy1) = paper_mesh_sample_uv(mesh, 24, 16, st.mech.carriage_x, pg1, shift)
+        let ndc1 = app19.math.mat4_transform_pt(vp1, wp1)
+        let packed1: i32 = app19.app.app_pick_paper_px(st, ndc1.x, ndc1.y)
+        assert packed1 >= 0
+        let px1: i32 = (packed1 >> 16) & 65535
+        let py1: i32 = packed1 & 65535
+        assert std.f32.abs((px1 - epx1).to_f32()) <= 2.0
+        assert std.f32.abs((py1 - epy1).to_f32()) <= 2.0
+        // シフト前の素の tv と比較して、巻き戻し分だけ過去行（小さい py）を指している
+        let (_wp1b, _epx1b, epy1b) = paper_mesh_sample_uv(mesh, 24, 16, st.mech.carriage_x, pg1, 0.0)
+        assert epy1 < epy1b - 40
+
+        // 30 行入力 → 30 行巻き戻し（base=0 のまま）では UV シフトがテクスチャ範囲外へ出て非ヒットになること
+        app19.app.app_restore_paper_state(mut st, 0, 30, 0.0)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        app19.app.app_set_paper_view(mut st, 30.0, false)
+        for _ in 0u32..220 {
+            let _ = app19.app.app_frame(mut st, 0.02, 1)
+        }
+        assert std.f32.abs(st.mech.paper_view_offset - 30.0) < 0.02
+        let pg_hi: f32 = app19.physics.paper_effective_grow(st.mech)
+        assert pg_hi < 0.02
+        let vp_hi = app19.math.mat4_inv(st.render.inv_vp)
+        let (wp_hi, _, _) = paper_mesh_sample_uv(mesh, 2, 16, st.mech.carriage_x, pg_hi, 0.0)
+        let ndc_hi = app19.math.mat4_transform_pt(vp_hi, wp_hi)
+        assert app19.app.app_pick_paper_px(st, ndc_hi.x, ndc_hi.y) == -1
     }
 }

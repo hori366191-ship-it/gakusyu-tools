@@ -271,6 +271,16 @@ priv fn draw_obj(prog: u32, mesh_id: u32, model: app19.math.Mat4, is_shadow: boo
     draw_obj_uv(prog, mesh_id, model, 0.0, 0.0, 0.0, is_shadow)
 }
 
+// プラテン＆左右ノブ＆12枚歯ラチェットギアの回転行列（フェーズ6：巻き戻しで手前へ逆転・自動復帰で正転）
+// 実効スクロール = 確定行数 - 巻き戻し表示量（行）に同期する
+pub fn platen_matrix(m: app19.physics.MechState) -> app19.math.Mat4 {
+    let eff_scroll: f32 = app19.math.finite_or(m.paper_scroll - m.paper_view_offset, 0.0)
+    app19.math.mat4_mul(
+        app19.math.mat4_translate(m.carriage_x, 3.68, -3.10),
+        app19.math.mat4_rot_x(-eff_scroll * 0.65),
+    )
+}
+
 // 全不透明オブジェクト描画（42本タイプバー＆45個標準キーを WebGL2 ハードウェアインスタンシング一括描画で 212→44 draws へ 5倍高速化！）
 priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32, is_shadow: bool) needs { app19.host.Gl } {
     let id = app19.math.mat4_id()
@@ -301,24 +311,22 @@ priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32,
     let scroll_bump: f32 = std.f32.clamp(m.paper_target - m.paper_scroll, 0.0, 1.0)
     let feed_lift: f32 = std.f32.sin(scroll_bump * std.f32.PI) * 0.14
     let m_car = app19.math.mat4_translate(m.carriage_x, 0.0, 0.0)
-    let m_pla = app19.math.mat4_mul(
-        app19.math.mat4_translate(m.carriage_x, 3.68, -3.10),
-        app19.math.mat4_rot_x(-m.paper_scroll * 0.65),
-    )
+    let m_pla = platen_matrix(m)
     let m_pap = app19.math.mat4_translate(m.carriage_x, feed_lift * 0.45, jolt_z - feed_lift * 0.85)
     draw_obj(prog, r.m_carriage, m_car, is_shadow)
     draw_obj(prog, r.m_platen, m_pla, is_shadow)
     // タイプライター用紙（uInstMode = 3.0 で上方向へ物理的に無限伸長＆文字歪みゼロ！）
+    // フェーズ6：実効紙長（巻き戻し表示で紙上端が物理収縮）と UV シフトを両パス共通で適用
     if r.m_tw_paper != 0 {
         let mode3: [f32; 1] = [3.0]
-        let pg_a: [f32; 1] = [m.paper_grow]
+        let pg_a: [f32; 1] = [app19.physics.paper_effective_grow(m)]
         app19.host.Gl.floats(prog, "uInstMode", mode3)
         app19.host.Gl.floats(prog, "uPaperGrow", pg_a)
         app19.host.Gl.floats(prog, "uModel", m_pap.m)
         if !is_shadow {
-            let uvo0: [f32; 2] = [0.0, 0.0]
+            let uvo_pap: [f32; 2] = [0.0, app19.physics.paper_uv_view_shift(m)]
             let hv0: [f32; 1] = [0.0]
-            app19.host.Gl.floats(prog, "uUvOffset", uvo0)
+            app19.host.Gl.floats(prog, "uUvOffset", uvo_pap)
             app19.host.Gl.floats(prog, "uHoverBoost", hv0)
         }
         app19.host.Gl.draw(r.m_tw_paper, 1)

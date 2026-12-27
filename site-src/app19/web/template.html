@@ -349,6 +349,27 @@
   }
   .weak-en { font-family: "Courier New", Consolas, monospace; font-weight: 700; color: #7a1d14; }
   .weak-badge { font-size: 11px; color: #5b4428; background: #eadcc3; border: 1px solid rgba(98, 72, 40, .28); padding: 1px 6px; border-radius: 2px; font-family: "Courier New", Consolas, monospace; }
+  /* フェーズ6：収録単語検索タブ（アンティーク活版台帳テイスト） */
+  .search-bar-row { display: flex; gap: 6px; align-items: center; margin: 2px 0 8px; }
+  .search-input {
+    flex: 1 1 auto; min-width: 0; border: 1px solid #755834; background: #fcf7eb; color: #211810;
+    padding: 7px 10px; border-radius: 2px; font-size: 13px; font-weight: 700;
+    font-family: "Courier New", "Yu Mincho", "Yu Gothic", monospace;
+    box-shadow: inset 0 1px 2px rgba(92, 67, 36, .18);
+  }
+  .search-input:focus { outline: 1.5px solid #842318; border-color: #842318; }
+  .search-input::placeholder { color: #8a7558; font-weight: 600; }
+  .search-clear { flex: 0 0 auto; min-width: 34px; padding: 6px 9px; font-size: 15px; line-height: 1; }
+  .search-status { font-size: 11.5px; font-weight: 700; color: #5c4529; margin: 0 0 6px; min-height: 15px; }
+  .search-item { flex-wrap: wrap; row-gap: 4px; }
+  .search-item .weak-item-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .search-ja { color: #3d2d1c; font-weight: 600; }
+  .search-pos { background: #e5d7bd; }
+  .search-mastery.is-mastered { color: #8a5a12; border-color: rgba(180, 124, 36, .5); background: #f4e6c4; }
+  .search-mastery.is-learning { color: #264a30; border-color: rgba(59, 92, 65, .5); background: #e2ecdf; }
+  .search-mastery.is-weak { color: #8c2016; border-color: rgba(140, 32, 22, .5); background: #f6e0db; }
+  .search-mastery.is-new { color: #6a5a45; }
+  .search-practice-btn { padding: 5px 9px; font-size: 11px; white-space: nowrap; }
   .sync-box {
     margin-top: 8px; padding: 8px 10px; border: 1px solid rgba(98, 72, 40, .42);
     border-radius: 2px; background: rgba(234, 221, 196, .72);
@@ -469,6 +490,7 @@
   <button id="btn-start" class="pill pill-start" type="button">▶ スタート</button>
   <button id="btn-user-badge" class="pill user-badge" type="button" title="ログイン・ユーザー切替"><span class="user-badge-dot" aria-hidden="true"></span><span class="user-badge-name">ログイン</span></button>
   <button id="btn-course" class="pill" type="button">コース</button>
+  <button id="btn-word-search" class="pill" type="button">検索</button>
   <button id="btn-karte" class="pill" type="button">カルテ</button>
   <button id="btn-view" class="pill" type="button">視点: 俯瞰</button>
   <button id="btn-case" class="pill" type="button" aria-pressed="false">小文字: OFF</button>
@@ -559,6 +581,7 @@
         <button class="tab-btn active" type="button" data-ktab="summary">級別習熟度</button>
         <button class="tab-btn" type="button" data-ktab="weak">苦手単語帳</button>
         <button class="tab-btn" type="button" data-ktab="history">印字履歴</button>
+        <button class="tab-btn" type="button" data-ktab="search">単語検索</button>
       </div>
     </div>
     <div class="sheet-fixed-body">
@@ -638,6 +661,7 @@
   const btnExitPlay = document.getElementById('btn-exit-play');
   const btnCourseChip = document.getElementById('btn-course-chip');
   const btnCourse = document.getElementById('btn-course');
+  const btnWordSearch = document.getElementById('btn-word-search');
   const btnKarte = document.getElementById('btn-karte');
   const btnHint = document.getElementById('btn-hint');
   const btnView = document.getElementById('btn-view');
@@ -661,7 +685,7 @@
   const btnConfirmUserOk = document.getElementById('btn-confirm-user-ok');
   const chkHintEnable = document.getElementById('chk-hint-enable');
 
-  const TOTAL_SOUNDS = 21;
+  const TOTAL_SOUNDS = 25;
   const SND_RETURN_SHORT = 14;
   const SND_RETURN_MED = 15;
   const SND_RETURN_LONG = 16;
@@ -669,6 +693,11 @@
   const SND_PRINTER_FEED = 18;
   const SND_BELL = 19;
   const SND_REVERB_IR = 20;
+  // フェーズ6：プラテン・ラチェット爪クリック（21..24、既存21音の番号は不変）
+  const SND_PLATEN_BACK_0 = 21;
+  const SND_PLATEN_BACK_1 = 22;
+  const SND_PLATEN_FWD_0 = 23;
+  const SND_PLATEN_FWD_1 = 24;
   const VIEW_PLAY_ZOOM = 5;
 
   let isPracticing = false;
@@ -1840,6 +1869,135 @@
     const s = String(origEn || '');
     return isLowercase ? s : s.toUpperCase();
   }
+
+  // 13. フェーズ6：収録単語検索の純粋ロジック（英語・日本語クエリの優先順位付き）
+  const WORD_SEARCH_LIMIT = 80;
+  const WORD_SEARCH_GRADE_ORDER = { '5': 0, '4': 1, '3': 2, 'pre2': 3, '2': 4, 'pre1': 5 };
+
+  function wordSearchGradeRank(grade) {
+    const r = WORD_SEARCH_GRADE_ORDER[String(grade || '')];
+    return typeof r === 'number' ? r : 99;
+  }
+
+  function isJapaneseSearchQuery(query) {
+    return /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/.test(String(query || ''));
+  }
+
+  function wordSearchTier(word, rawQuery, isJa) {
+    if (!word) return -1;
+    if (isJa) {
+      const ja = String(word.ja || '');
+      if (!ja) return -1;
+      if (ja.startsWith(rawQuery)) return 0;
+      if (ja.includes(rawQuery)) return 1;
+      return -1;
+    }
+    const q = String(rawQuery || '').toLowerCase();
+    if (!q) return -1;
+    const en = String(word.en || '').toLowerCase();
+    const accepts = Array.isArray(word.accepts) ? word.accepts.map((a) => String(a).toLowerCase()) : [];
+    if (en === q) return 0;
+    if (accepts.indexOf(q) >= 0) return 1;
+    if (en && en.startsWith(q)) return 2;
+    if (en && en.includes(q)) return 3;
+    for (let i = 0; i < accepts.length; i++) {
+      if (accepts[i] && accepts[i].includes(q)) return 4;
+    }
+    return -1;
+  }
+
+  function searchWordList(words, opts) {
+    const o = opts || {};
+    const rawQuery = String(o.query == null ? '' : o.query).trim();
+    const gradeFilter = o.grade ? String(o.grade) : 'all';
+    const posFilter = o.pos ? String(o.pos) : 'all';
+    const limit = Number.isFinite(o.limit) ? Math.max(1, Math.floor(o.limit)) : WORD_SEARCH_LIMIT;
+    const list = Array.isArray(words) ? words : [];
+    if (!rawQuery) return { query: rawQuery, total: 0, items: [], limited: false };
+    const isJa = isJapaneseSearchQuery(rawQuery);
+    const hits = [];
+    for (let i = 0; i < list.length; i++) {
+      const w = list[i];
+      if (!w) continue;
+      if (gradeFilter !== 'all' && String(w.grade) !== gradeFilter) continue;
+      if (posFilter !== 'all' && String(w.pos) !== posFilter) continue;
+      const tier = wordSearchTier(w, rawQuery, isJa);
+      if (tier < 0) continue;
+      hits.push({ w, tier, order: i });
+    }
+    hits.sort((a, b) => {
+      if (a.tier !== b.tier) return a.tier - b.tier;
+      const ga = wordSearchGradeRank(a.w.grade);
+      const gb = wordSearchGradeRank(b.w.grade);
+      if (ga !== gb) return ga - gb;
+      const pa = Number(a.w.part) || 0;
+      const pb = Number(b.w.part) || 0;
+      if (pa !== pb) return pa - pb;
+      const ea = String(a.w.en || '');
+      const eb = String(b.w.en || '');
+      if (ea !== eb) return ea < eb ? -1 : 1;
+      return a.order - b.order;
+    });
+    const total = hits.length;
+    const items = hits.slice(0, limit).map((h) => h.w);
+    return { query: rawQuery, total, items, limited: total > items.length };
+  }
+
+  // 14. フェーズ6：3D 用紙ドラッグスクロール制御の純粋ロジック（ドラッグ/タップ判別・クランプ・ベース再計算）
+  const PAPER_LINE_DIST = 0.44;
+  const PAPER_SPAN_DIST = 12.6;
+  const PAPER_DRAG_THRESHOLD_MOUSE = 6;
+  const PAPER_DRAG_THRESHOLD_TOUCH = 8;
+  const PAPER_DRAG_FALLBACK_DIST_PER_PX = 0.06;
+  const PAPER_VIEW_BASE_MIN_DELTA = -2;
+  const PAPER_VIEW_BASE_MAX_DELTA = 10;
+  const PAPER_VIEW_BASE_RESET_EPS = 0.01;
+
+  function getPaperDragThreshold(pointerType) {
+    return pointerType === 'touch' ? PAPER_DRAG_THRESHOLD_TOUCH : PAPER_DRAG_THRESHOLD_MOUSE;
+  }
+
+  function isPaperDragExceeded(dx, dy, pointerType) {
+    const x = Number.isFinite(dx) ? dx : 0;
+    const y = Number.isFinite(dy) ? dy : 0;
+    return Math.sqrt(x * x + y * y) >= getPaperDragThreshold(pointerType);
+  }
+
+  function computePaperDragTarget(startOffset, deltaDist, maxOffset) {
+    const so = Number.isFinite(startOffset) ? Math.max(0, startOffset) : 0;
+    const dd = Number.isFinite(deltaDist) ? deltaDist : 0;
+    const max = Number.isFinite(maxOffset) ? Math.max(0, maxOffset) : 0;
+    const raw = so - dd / PAPER_LINE_DIST;
+    return Math.max(0, Math.min(max, raw));
+  }
+
+  function evaluatePaperDragMove(opts) {
+    const o = opts || {};
+    const maxOffset = Number.isFinite(o.maxOffset) ? Math.max(0, o.maxOffset) : 0;
+    if (!isPaperDragExceeded(o.dx, o.dy, o.pointerType) || maxOffset <= 0) {
+      return { dragging: false, targetOffset: null };
+    }
+    return {
+      dragging: true,
+      targetOffset: computePaperDragTarget(o.startOffset, o.deltaDist, maxOffset),
+    };
+  }
+
+  function resolvePaperTapAction(dragging, hitIcon, cancelled) {
+    if (dragging || cancelled) return 'none';
+    return hitIcon ? 'search' : 'key';
+  }
+
+  function computePaperViewRebase(offsetLines, baseLines) {
+    const off = Number.isFinite(offsetLines) ? Math.max(0, offsetLines) : 0;
+    const base = Number.isFinite(baseLines) ? Math.max(0, baseLines) : 0;
+    if (off <= PAPER_VIEW_BASE_RESET_EPS) return 0;
+    const delta = off - base;
+    if (delta < PAPER_VIEW_BASE_MIN_DELTA || delta > PAPER_VIEW_BASE_MAX_DELTA) {
+      return Math.max(0, Math.round(off));
+    }
+    return base;
+  }
   // TESTABLE-APP19-UI-END
 
   function getConfirmedLearner() {
@@ -1927,6 +2085,59 @@
   let sessionGymLastMilestone = 0;
   let tapeGrowAccum = 0;
   let paperSearchHitboxes = [];
+
+  // --- フェーズ 6：用紙の物理ドラッグスクロール（巻き戻し表示・テクスチャ再描画ベース・ドラッグ状態） ---
+  let paperViewOffset = 0;       // ホスト側キャッシュ（目標値）。実値は app_get_paper_view を参照
+  let paperViewBase = 0;         // 紙テクスチャの描画基準行（リベース）
+  let paperDrag = null;          // pointerdown で用紙にヒットしたときのドラッグ状態
+  let paperPointerDebug = null;  // 検証用：直近の用紙ポインタ判定結果
+
+  function getPaperViewOffset() {
+    if (wasmExports?.app_get_paper_view && appHandle) {
+      const v = wasmExports.app_get_paper_view(appHandle);
+      if (Number.isFinite(v)) return Math.max(0, v);
+    }
+    return Math.max(0, paperViewOffset);
+  }
+
+  function getPaperMaxViewOffset() {
+    return Math.max(0, paperHistory.length - 1);
+  }
+
+  function applyPaperViewTarget(targetLines, autoReturn = false) {
+    const maxOffset = getPaperMaxViewOffset();
+    const t = Math.max(0, Math.min(maxOffset, Number.isFinite(targetLines) ? targetLines : 0));
+    paperViewOffset = t;
+    if (wasmExports?.app_set_paper_view && appHandle) {
+      wasmExports.app_set_paper_view(appHandle, t, autoReturn ? 1 : 0);
+      wasmExports.app_wake?.(appHandle);
+    }
+    return t;
+  }
+
+  // 長履歴（27行超〜最大120行）で紙テクスチャの描画基準行を自動リベースする
+  function syncPaperViewBase() {
+    const off = getPaperViewOffset();
+    const next = computePaperViewRebase(off, paperViewBase);
+    if (next !== paperViewBase) {
+      paperViewBase = next;
+      paperViewOffset = off;
+      if (wasmExports?.app_set_paper_view_base && appHandle) {
+        wasmExports.app_set_paper_view_base(appHandle, next);
+      }
+      paperDirty = true;
+    }
+  }
+
+  // 用紙リセット系処理と常にセットでホスト側の巻き戻し追跡を初期化する
+  function resetPaperViewTracking() {
+    paperViewOffset = 0;
+    paperViewBase = 0;
+    paperDrag = null;
+    if (wasmExports?.app_set_paper_view_base && appHandle) {
+      wasmExports.app_set_paper_view_base(appHandle, 0);
+    }
+  }
 
   function escapeHtmlAttr(str) {
     return String(str || '')
@@ -2162,6 +2373,7 @@
     tapeLines = [];
     tapeGrowAccum = 0;
     if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
+    resetPaperViewTracking();
     updateTopChip();
     tapeDirty = true;
     paperDirty = true;
@@ -2204,6 +2416,7 @@
       tapeLines = [firstItem];
       tapeGrowAccum = 0;
       if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
+      resetPaperViewTracking();
       // 通常モード時のみ白紙から1問目を印刷機で印字・繰り出す実機演出を実行
       if (!simpleMode) {
         pendingTapeFeed += Math.max(0.75, promptFeedLines(firstItem) * 0.72);
@@ -2902,7 +3115,12 @@
       bctx.fillRect(w - 26, 0, 26, h);
       paperBaseReady = true;
     }
-    paperCtx.drawImage(paperBaseCanvas, 0, 0);
+    // フェーズ6：紙ベーステクスチャ（シミ・繊維）も見出し・本文と一緒に paperViewBase 分だけ
+    // 縦方向へラップ描画し、長履歴の巻き戻しでも継ぎ目なく連続させる
+    const paperViewShiftPx = paperViewBase * PAPER_LINE_STEP;
+    const paperWrapY = ((paperViewShiftPx % h) + h) % h;
+    paperCtx.drawImage(paperBaseCanvas, 0, paperWrapY);
+    if (paperWrapY > 0) paperCtx.drawImage(paperBaseCanvas, 0, paperWrapY - h);
     paperSearchHitboxes = [];
 
     function drawPaperSearchIcon(ctx, cx, cy, size, alpha) {
@@ -2936,15 +3154,18 @@
 
     const k = paperHistory.length;
     const isSimplePaper = simpleMode && isPracticing;
+    // フェーズ6：長履歴の巻き戻し用に全描画 Y を paperViewBase 行ぶん下へシフトする
+    const paperViewShift = paperViewBase * PAPER_LINE_STEP;
     // 用紙見出し（ログイン中のユーザー名＋識別カラー／未ログイン時はゲスト表記）も全改行数 k と 1:1 同期して上へ流れる
-    const titleY = 1525 - k * PAPER_LINE_STEP;
-    if (titleY > -60) {
+    const titleY = 1525 - k * PAPER_LINE_STEP + paperViewShift;
+    if (titleY > -60 && titleY < h + 240) {
       drawPaperHeader(paperCtx, w, titleY);
     }
     // 確定済み全履歴（空行含む・金属バーの下をくぐって画面上端外まで連綿と上へ積み上がる！）
     for (let i = k - 1; i >= 0; i--) {
-      const ly = PAPER_ACTIVE_Y - (k - i) * PAPER_LINE_STEP;
+      const ly = PAPER_ACTIVE_Y - (k - i) * PAPER_LINE_STEP + paperViewShift;
       if (ly < -50) break;
+      if (ly > h + 60) continue;
       const entry = paperHistory[i];
       if (!entry || entry.isBlank || !entry.text) continue;
       const dispText = formatTypedDisplay(entry.text, lowercaseMode);
@@ -2999,7 +3220,7 @@
     });
     if (showUnderlines) {
       const slots = buildAnswerUnderlineSlots(activeTarget.en, typedBuffer.length, 22);
-      const underlineY = PAPER_ACTIVE_Y + 25;
+      const underlineY = PAPER_ACTIVE_Y + 25 + paperViewShift;
       paperCtx.save();
       paperCtx.lineCap = 'round';
       for (let i = 0; i < slots.length; i++) {
@@ -3036,18 +3257,18 @@
         const x = PAPER_MARGIN_X + i * PAPER_CHAR_STEP;
         if (targetEn[i] === ' ') {
           // 複数語表現のスペース位置は「␣」で語区切りを明確に表示
-          drawSpaceSymbol(paperCtx, x, PAPER_ACTIVE_Y + 4, 11, 13, 'rgba(148, 52, 30, 0.62)', 3.2);
+          drawSpaceSymbol(paperCtx, x, PAPER_ACTIVE_Y + 4 + paperViewShift, 11, 13, 'rgba(148, 52, 30, 0.62)', 3.2);
           continue;
         }
         if (i >= quiz.hintRevealed) continue;
         paperCtx.fillStyle = 'rgba(132, 96, 56, 0.44)';
-        paperCtx.fillText(targetEn[i], x, PAPER_ACTIVE_Y);
+        paperCtx.fillText(targetEn[i], x, PAPER_ACTIVE_Y + paperViewShift);
       }
       paperCtx.restore();
     }
     // 現在入力中の行（実機打点ライン：プラテン前面上端・ペーパーベイル中央切欠き直上！）
     if (typedBuffer.length > 0) {
-      drawTypewriterLineLeft(paperCtx, formatTypedDisplay(typedBuffer.slice(0, 22), lowercaseMode), PAPER_ACTIVE_Y, 48, null);
+      drawTypewriterLineLeft(paperCtx, formatTypedDisplay(typedBuffer.slice(0, 22), lowercaseMode), PAPER_ACTIVE_Y + paperViewShift, 48, null);
     }
     // 簡易モード ON かつ練習中は、現在入力中の行の右余白に「品詞バッジ＋（複数語スタンプ）＋日本語お題」をプリプリント！
     if (isSimplePaper && activeTarget) {
@@ -3062,7 +3283,7 @@
           countEnglishWords(activeTarget.en),
           lay.rightStartX,
           lay.rightEdge,
-          PAPER_ACTIVE_Y,
+          PAPER_ACTIVE_Y + paperViewShift,
           0.98
         );
       }
@@ -3564,6 +3785,13 @@
     } catch (_) {}
   }
 
+  // テスト・検証用：直近の AudioHost.sfx 発火 ID 履歴（最大 400 件・リング）
+  const sfxHistory = [];
+  function recordSfxHistory(id) {
+    if (sfxHistory.length >= 400) sfxHistory.shift();
+    sfxHistory.push(id >>> 0);
+  }
+
   function playSfx(id, gain, pan, pitch, delaySec = 0) {
     if (audioState.muted) return;
     if (!audioState.ac) ensureAudio();
@@ -3910,7 +4138,7 @@
     },
     gl_full() { if (!isGlReady()) return; gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); drawCalls++; },
     host_pcm(id, ptr, len) { storePcm(id >>> 0, new Float32Array(memF32().subarray((ptr >>> 0) >> 2, ((ptr >>> 0) >> 2) + (len >>> 0)))); },
-    host_sfx(id, gain, pan, pitch) { playSfx(id >>> 0, gain, pan, pitch); },
+    host_sfx(id, gain, pan, pitch) { const sid = id >>> 0; recordSfxHistory(sid); playSfx(sid, gain, pan, pitch); },
     host_layer() {},
     host_status(kind, a) {
       // 3D大判29丸キー／物理キーボード／古書・原稿束クリックの全イベントを統合処理！
@@ -5125,6 +5353,13 @@
   let karteLoadSeq = 0;
   let weakLoadError = null;
 
+  // --- フェーズ 6：収録単語検索タブの状態（入力中はスケルトンを再構築せず結果だけ差し替える） ---
+  const karteSearchState = { query: '', grade: 'all', pos: 'all' };
+  let karteSearchTimer = 0;
+  let karteSearchLoadSeq = 0;
+  let karteSearchLoading = false;
+  let karteSearchError = null;
+
   function syncDraftPartRange() {
     const meta = getGradeMeta(draftCourse.grade);
     if (draftCourse.part > meta.parts) {
@@ -5480,6 +5715,165 @@
     }
   }
 
+  // --- フェーズ 6：収録単語検索タブ（オンデマンド全級ロード＋純粋検索ロジックの描画） ---
+  function isWordSearchAllLoaded() {
+    for (let i = 0; i < GRADES.length; i++) {
+      if (!isGradeLoaded(GRADES[i].id)) return false;
+    }
+    return true;
+  }
+
+  function collectLoadedWordsForSearch() {
+    const all = [];
+    for (let gi = 0; gi < GRADES.length; gi++) {
+      const list = WORDS_BY_GRADE.get(GRADES[gi].id);
+      if (!list || !list.length) continue;
+      for (let i = 0; i < list.length; i++) all.push(list[i]);
+    }
+    return all;
+  }
+
+  function karteWordMasteryMeta(wordId) {
+    const st = store.stats[wordId];
+    const status = st ? st.status : 'new';
+    if (status === 'mastered') return { text: '★習得', cls: 'is-mastered' };
+    if (status === 'weak') return { text: '苦手', cls: 'is-weak' };
+    if (status === 'learning') return { text: '学習中', cls: 'is-learning' };
+    return { text: '未出題', cls: 'is-new' };
+  }
+
+  function renderKarteSearchStatus(text) {
+    const el = document.getElementById('karte-search-status');
+    if (el) el.textContent = text || '';
+  }
+
+  function renderKarteSearchResults() {
+    const resEl = document.getElementById('karte-search-results');
+    if (!resEl) return;
+    const q = String(karteSearchState.query || '').trim();
+    if (!q) {
+      renderKarteSearchStatus('英単語・日本語訳を入力');
+      resEl.innerHTML = '';
+      return;
+    }
+    const res = searchWordList(collectLoadedWordsForSearch(), {
+      query: q,
+      grade: karteSearchState.grade,
+      pos: karteSearchState.pos,
+      limit: WORD_SEARCH_LIMIT,
+    });
+    if (!res.total) {
+      renderKarteSearchStatus('該当する単語がありません');
+      resEl.innerHTML = '';
+      return;
+    }
+    renderKarteSearchStatus(res.limited
+      ? `${res.total}件ヒット（上位${res.items.length}件を表示）`
+      : `${res.total}件ヒット`);
+    const gradeShortMap = new Map(GRADES.map((g) => [g.id, g.short]));
+    const posLabelMap = new Map(POS_LIST.map((p) => [p.id, p.label]));
+    resEl.innerHTML = res.items.map((w) => {
+      const gm = gradeShortMap.get(w.grade) || w.grade;
+      const pl = posLabelMap.get(w.pos) || 'その他';
+      const ml = karteWordMasteryMeta(w.id);
+      const disp = formatAnswerDisplay(w.en, lowercaseMode);
+      const part = Number(w.part) || 1;
+      return `<div class="weak-item search-item"><span class="weak-item-main"><span class="weak-grade-tag">[${escapeHtmlAttr(gm)} P${part}]</span><span class="weak-badge search-pos">${escapeHtmlAttr(pl)}</span><span class="weak-en">${escapeHtmlAttr(disp)}</span><span class="search-ja">${escapeHtmlAttr(w.ja)}</span><span class="weak-badge search-mastery ${ml.cls}">${ml.text}</span></span><span class="weak-item-actions"><button class="btn-sub search-practice-btn" type="button" data-practice-grade="${escapeHtmlAttr(w.grade)}" data-practice-part="${part}">このパートで練習</button>${renderWordSearchLinkHtml(w.en)}</span></div>`;
+    }).join('');
+  }
+
+  function syncKarteSearchFilterButtons() {
+    document.querySelectorAll('#karte-search-grade-row [data-search-grade]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.searchGrade === karteSearchState.grade);
+    });
+    document.querySelectorAll('#karte-search-pos-row [data-search-pos]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.searchPos === karteSearchState.pos);
+    });
+  }
+
+  function renderKarteSearchLoadError() {
+    renderKarteSearchStatus('');
+    const resEl = document.getElementById('karte-search-results');
+    if (resEl) {
+      resEl.innerHTML = `<div class="load-state-box is-err"><div>収録単語データの読み込みに失敗しました</div><div style="margin-top:8px"><button class="btn-sub" type="button" data-karte-retry-search="1">再読み込み</button></div></div>`;
+    }
+  }
+
+  function renderKarteSearchTab() {
+    const body = document.getElementById('karte-body');
+    if (!body) return;
+    const st = karteSearchState;
+    const gradeBtns = [{ id: 'all', label: '全級' }].concat(GRADES.map((g) => ({ id: g.id, label: g.short })));
+    const posBtns = [{ id: 'all', label: '全品詞' }].concat(POS_LIST);
+    body.innerHTML = `
+      <div class="search-bar-row">
+        <input id="karte-search-input" class="search-input" type="text" inputmode="search" enterkeyhint="search" placeholder="英語・日本語で検索（例: still / まだ）" autocomplete="off" spellcheck="false" value="${escapeHtmlAttr(st.query)}">
+        <button id="karte-search-clear" class="btn-sub search-clear" type="button" aria-label="検索をクリア">×</button>
+      </div>
+      <div class="seg-row" id="karte-search-grade-row">
+        <span class="seg-label">級:</span>
+        ${gradeBtns.map((g) => `<button class="tab-btn tab-btn-scope${st.grade === g.id ? ' active' : ''}" type="button" data-search-grade="${g.id}">${g.label}</button>`).join('')}
+      </div>
+      <div class="seg-row" id="karte-search-pos-row">
+        <span class="seg-label">品詞:</span>
+        ${posBtns.map((p) => `<button class="tab-btn tab-btn-scope${st.pos === p.id ? ' active' : ''}" type="button" data-search-pos="${p.id}">${p.label}</button>`).join('')}
+      </div>
+      <div id="karte-search-status" class="search-status"></div>
+      <div id="karte-search-results" class="weak-list"></div>`;
+    if (karteSearchLoading) {
+      renderKarteSearchStatus('収録単語を読み込み中…');
+      return;
+    }
+    if (karteSearchError) {
+      renderKarteSearchLoadError();
+      return;
+    }
+    if (!isWordSearchAllLoaded()) {
+      renderKarteSearchStatus('収録単語を読み込み中…');
+      triggerWordSearchLoad(false);
+      return;
+    }
+    renderKarteSearchResults();
+  }
+
+  function triggerWordSearchLoad(forceRetry) {
+    const missing = GRADES.map((g) => g.id).filter((id) => !isGradeLoaded(id));
+    if (!missing.length) return;
+    const seq = ++karteSearchLoadSeq;
+    karteSearchLoading = true;
+    karteSearchError = null;
+    Promise.all(missing.map((id) => ensureGradeLoaded(id, !!forceRetry))).then(() => {
+      if (seq !== karteSearchLoadSeq) return;
+      karteSearchLoading = false;
+      karteSearchError = null;
+      if (sheetKarte.classList.contains('open') && activeKarteTab === 'search') {
+        renderKarteSheet('search');
+        focusWordSearchInput();
+      }
+    }, (err) => {
+      if (seq !== karteSearchLoadSeq) return;
+      karteSearchLoading = false;
+      karteSearchError = err || new Error('load failed');
+      if (sheetKarte.classList.contains('open') && activeKarteTab === 'search') {
+        renderKarteSheet('search');
+      }
+    });
+  }
+
+  function focusWordSearchInput() {
+    const doFocus = () => {
+      if (!sheetKarte || !sheetKarte.classList.contains('open') || activeKarteTab !== 'search') return;
+      const el = document.getElementById('karte-search-input');
+      if (!el) return;
+      try { el.focus({ preventScroll: true }); } catch (_) { try { el.focus(); } catch (_) {} }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => { doFocus(); setTimeout(doFocus, 0); });
+    } else {
+      setTimeout(doFocus, 0);
+    }
+  }
+
   function renderKarteSheet(tab) {
     activeKarteTab = tab || 'summary';
     const body = document.getElementById('karte-body');
@@ -5545,6 +5939,8 @@
           startPractice({ mode: 'weak', weakScope: 'all' }, true);
         });
       }
+    } else if (activeKarteTab === 'search') {
+      renderKarteSearchTab();
     } else {
       const typedRows = paperHistory.filter((h) => h && !h.isBlank && h.text);
       if (!typedRows.length) {
@@ -5561,8 +5957,10 @@
 
   function openKarteSheet(tab) {
     closeAllSheets();
-    renderKarteSheet(tab || 'summary');
+    const nextTab = tab || 'summary';
+    renderKarteSheet(nextTab);
     sheetKarte.classList.add('open');
+    if (activeKarteTab === 'search') focusWordSearchInput();
     if (store.learner?.token) {
       syncWithServer({ reason: 'karte' });
     }
@@ -5665,7 +6063,56 @@
       ensureWeakGradesLoaded('all', true).then(() => renderKarteSheet('weak'), () => renderKarteSheet('weak'));
       return;
     }
-    if (btn.dataset.ktab) { renderKarteSheet(btn.dataset.ktab); }
+    if (btn.dataset.karteRetrySearch) {
+      karteSearchError = null;
+      karteSearchLoading = false;
+      renderKarteSheet('search');
+      return;
+    }
+    if (btn.dataset.searchGrade) {
+      karteSearchState.grade = btn.dataset.searchGrade;
+      syncKarteSearchFilterButtons();
+      renderKarteSearchResults();
+      return;
+    }
+    if (btn.dataset.searchPos) {
+      karteSearchState.pos = btn.dataset.searchPos;
+      syncKarteSearchFilterButtons();
+      renderKarteSearchResults();
+      return;
+    }
+    if (btn.id === 'karte-search-clear') {
+      karteSearchState.query = '';
+      const inputEl = document.getElementById('karte-search-input');
+      if (inputEl) inputEl.value = '';
+      renderKarteSearchResults();
+      try { inputEl?.focus({ preventScroll: true }); } catch (_) {}
+      return;
+    }
+    if (btn.dataset.practiceGrade) {
+      // 検索結果から該当級・パートの通常練習を開始（本人確認が必要なら既存フロー経由で安全に開始）
+      const g = btn.dataset.practiceGrade;
+      const part = parseInt(btn.dataset.practicePart, 10) || 1;
+      closeAllSheets();
+      startPractice({ grade: g, mode: 'normal', part, pos: 'all', count: 20 }, true);
+      return;
+    }
+    if (btn.dataset.ktab) {
+      renderKarteSheet(btn.dataset.ktab);
+      if (btn.dataset.ktab === 'search') focusWordSearchInput();
+    }
+  });
+  // 検索入力のデバウンス（80〜100ms）: 入力中はスケルトンを再構築せず結果だけ更新する
+  sheetKarte.addEventListener('input', (e) => {
+    if (!e.target || e.target.id !== 'karte-search-input') return;
+    karteSearchState.query = e.target.value || '';
+    if (karteSearchTimer) clearTimeout(karteSearchTimer);
+    karteSearchTimer = setTimeout(() => {
+      karteSearchTimer = 0;
+      if (sheetKarte.classList.contains('open') && activeKarteTab === 'search') {
+        renderKarteSearchResults();
+      }
+    }, 90);
   });
   sheetResult.addEventListener('click', (e) => {
     if (shouldBlockSheetClick()) { e.preventDefault(); e.stopPropagation(); return; }
@@ -5713,6 +6160,7 @@
   btnCourseChip.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
   btnCourse.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
   btnKarte.addEventListener('click', () => { markUserInput(); openKarteSheet('summary'); });
+  btnWordSearch?.addEventListener('click', () => { markUserInput(); openKarteSheet('search'); });
   btnHint.addEventListener('click', () => { markUserInput(); revealHintChar(); });
   btnFullscreen?.addEventListener('click', () => { toggleFullscreen(); });
   btnFullscreenPlay?.addEventListener('click', () => { toggleFullscreen(); });
@@ -5759,30 +6207,86 @@
     return [x, y, e.pointerType === 'touch' ? 0.035 : 0.01];
   }
 
+  // フェーズ6：用紙上のタップ（虫眼鏡検索）とドラッグ（物理スクロール）を厳密に判別する
+  function findPaperIconAt(nx, ny) {
+    if (!wasmExports?.app_pick_paper_px || !appHandle || !paperSearchHitboxes.length) return null;
+    const packed = wasmExports.app_pick_paper_px(appHandle, nx, ny) | 0;
+    if (packed < 0) return null;
+    const px = (packed >>> 16) & 0xffff;
+    const py = packed & 0xffff;
+    return findPaperSearchHit(paperSearchHitboxes, px, py);
+  }
+
+  function openPaperIconSearch(hitIcon) {
+    if (!hitIcon) return false;
+    const url = buildGoogleSearchUrl(hitIcon.word);
+    if (!url) return false;
+    // ヒットボックスは {x,y,w,h,word} 形状のため word 文字列を渡す（resolveWordForSearch 対応）
+    if (window.__appTest) window.__appTest.lastOpenedSearchUrl = url;
+    try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (_) {}
+    return true;
+  }
+
+  function finishPaperDrag(e, cancelled) {
+    const d = paperDrag;
+    if (!d) return false;
+    if (e && e.pointerId !== undefined && d.pointerId !== undefined && e.pointerId !== d.pointerId) return false;
+    paperDrag = null;
+    try {
+      if (e && e.pointerId !== undefined && canvas.releasePointerCapture) canvas.releasePointerCapture(e.pointerId);
+    } catch (_) {}
+    if (canvas.style.cursor === 'grabbing') canvas.style.cursor = 'default';
+    const action = resolvePaperTapAction(d.dragging, !!d.hitIcon, !!cancelled);
+    if (paperPointerDebug) {
+      paperPointerDebug.action = action;
+      paperPointerDebug.dragging = !!d.dragging;
+      paperPointerDebug.cancelled = !!cancelled;
+    }
+    if (action === 'search') {
+      openPaperIconSearch(d.hitIcon);
+      return true;
+    }
+    if (action === 'key') {
+      // 旧来のタップ挙動互換：用紙上のタップは 3D キー押下判定へ流す（通常は非ヒット）
+      const [nx, ny, rad] = pointerToNdc(e);
+      wasmExports?.app_pointer?.(appHandle, 1, nx, ny, rad);
+      if (anySheetOpen()) armSheetClickGuard();
+      return true;
+    }
+    return true;
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     interacted = true;
     markUserInput();
     ensureAudio();
     const wasOpen = anySheetOpen();
     const [nx, ny, rad] = pointerToNdc(e);
-    // 3D キー打鍵判定より前に、解答済み行の用紙上虫眼鏡アイコンを同期チェックする
-    if (!wasOpen && wasmExports?.app_pick_paper_px && appHandle && paperSearchHitboxes.length > 0) {
-      const packed = wasmExports.app_pick_paper_px(appHandle, nx, ny) | 0;
-      if (packed >= 0) {
-        const px = (packed >>> 16) & 0xffff;
-        const py = packed & 0xffff;
-        const hitIcon = findPaperSearchHit(paperSearchHitboxes, px, py);
-        if (hitIcon) {
-          const url = buildGoogleSearchUrl(hitIcon.word);
-          if (url) {
-            e.preventDefault();
-            if (window.__appTest) window.__appTest.lastOpenedSearchUrl = url;
-            try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (_) {}
-            return;
-          }
-        }
+    paperPointerDebug = { kind: 'down', nx, ny, wasOpen, dist: -2, icon: null, action: '' };
+    // フェーズ6：!wasOpen で用紙にヒットしたら即検索せずドラッグ候補として保留（up でタップ/ドラッグ確定）
+    if (!wasOpen && wasmExports?.app_pick_paper_dist && appHandle) {
+      const dist = wasmExports.app_pick_paper_dist(appHandle, nx, ny);
+      paperPointerDebug.dist = dist;
+      if (Number.isFinite(dist) && dist >= 0) {
+        const hitIcon = findPaperIconAt(nx, ny);
+        paperPointerDebug.icon = hitIcon ? hitIcon.word : null;
+        paperDrag = {
+          pointerId: e.pointerId,
+          pointerType: e.pointerType || 'mouse',
+          startX: e.clientX,
+          startY: e.clientY,
+          startOffset: getPaperViewOffset(),
+          startDist: dist,
+          startNx: nx,
+          startNy: ny,
+          hitIcon,
+          dragging: false,
+        };
+        canvas.style.cursor = hitIcon ? 'pointer' : (getPaperMaxViewOffset() > 0 ? 'grab' : 'default');
+        return;
       }
     }
+    // 3D キー打鍵判定（用紙外の通常タップ）
     wasmExports?.app_pointer?.(appHandle, 1, nx, ny, rad);
     if (!wasOpen && anySheetOpen()) {
       armSheetClickGuard();
@@ -5790,20 +6294,67 @@
   });
   canvas.addEventListener('pointermove', (e) => {
     const [nx, ny, rad] = pointerToNdc(e);
+    // フェーズ6：しきい値超過でドラッグ確定（setPointerCapture）し、用紙幾何距離の差分から目標行を算出
+    if (paperDrag && e.pointerId === paperDrag.pointerId) {
+      const d = paperDrag;
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+      const maxOffset = getPaperMaxViewOffset();
+      if (!d.dragging) {
+        if (isPaperDragExceeded(dx, dy, d.pointerType) && maxOffset > 0) {
+          d.dragging = true;
+          try { if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch (_) {}
+          canvas.style.cursor = 'grabbing';
+        }
+      }
+      if (d.dragging) {
+        let distNow = -1;
+        if (wasmExports?.app_pick_paper_dist && appHandle) {
+          const dd = wasmExports.app_pick_paper_dist(appHandle, nx, ny);
+          if (Number.isFinite(dd) && dd >= 0) distNow = dd;
+        }
+        // 紙の外へ出たらスクリーン Y 差分（下へ引くと過去へ巻き戻し）へフォールバック
+        const deltaDist = (distNow >= 0)
+          ? (distNow - d.startDist)
+          : (-dy * PAPER_DRAG_FALLBACK_DIST_PER_PX);
+        applyPaperViewTarget(computePaperDragTarget(d.startOffset, deltaDist, maxOffset), false);
+      }
+      return;
+    }
     wasmExports?.app_pointer?.(appHandle, 0, nx, ny, rad);
     let overPaperIcon = false;
-    if (!anySheetOpen() && wasmExports?.app_pick_paper_px && appHandle && paperSearchHitboxes.length > 0) {
-      const packed = wasmExports.app_pick_paper_px(appHandle, nx, ny) | 0;
-      if (packed >= 0) {
-        const px = (packed >>> 16) & 0xffff;
-        const py = packed & 0xffff;
-        overPaperIcon = !!findPaperSearchHit(paperSearchHitboxes, px, py);
-      }
+    if (!anySheetOpen()) overPaperIcon = !!findPaperIconAt(nx, ny);
+    let overPaper = false;
+    if (!anySheetOpen() && wasmExports?.app_pick_paper_dist && appHandle) {
+      const d = wasmExports.app_pick_paper_dist(appHandle, nx, ny);
+      overPaper = Number.isFinite(d) && d >= 0;
     }
     if (wasmExports?.app_hover && appHandle) {
-      canvas.style.cursor = (overPaperIcon || (wasmExports.app_hover(appHandle) | 0) >= 0) ? 'pointer' : 'default';
+      const hoverKey = wasmExports.app_hover(appHandle) | 0;
+      let cursor = 'default';
+      if (overPaperIcon || hoverKey >= 0) cursor = 'pointer';
+      else if (overPaper && getPaperMaxViewOffset() > 0) cursor = 'grab';
+      canvas.style.cursor = cursor;
     }
   });
+  canvas.addEventListener('pointerup', (e) => { finishPaperDrag(e, false); });
+  canvas.addEventListener('pointercancel', (e) => { finishPaperDrag(e, true); });
+
+  // フェーズ6：PC ホイール。上回転(deltaY<0)で過去へ巻き戻し（offset 増）・下回転で最新へ送る（offset 減）
+  canvas.addEventListener('wheel', (e) => {
+    if (anySheetOpen()) return;
+    if (!wasmExports?.app_pick_paper_dist || !appHandle) return;
+    const maxOffset = getPaperMaxViewOffset();
+    if (maxOffset <= 0) return;
+    const ndc = pointerToNdc(e);
+    const d = wasmExports.app_pick_paper_dist(appHandle, ndc[0], ndc[1]);
+    if (!(Number.isFinite(d) && d >= 0)) return;
+    e.preventDefault();
+    markUserInput();
+    const cur = getPaperViewOffset();
+    const target = Math.max(0, Math.min(maxOffset, cur + (-Number(e.deltaY || 0)) * 0.012));
+    applyPaperViewTarget(target, false);
+  }, { passive: false });
 
   // 完全3段29キー配列＋PC物理キーボードのハイフン互換（'-' はスペースキー27へ写像し全ハイフン語と完全互換）
   const KEY_MAP = {
@@ -6045,6 +6596,8 @@
     }
     syncSize();
     flushPendingWasmOps();
+    // フェーズ6：巻き戻し位置に応じた紙テクスチャ基準行の自動リベース（描画前に同期）
+    syncPaperViewBase();
     flushDynamicTextures();
     drawCalls = 0;
     const t0 = performance.now();
@@ -6214,6 +6767,7 @@
             viewMode = VIEW_PLAY_ZOOM;
             wasmExports.app_set_view?.(appHandle, VIEW_PLAY_ZOOM);
             wasmExports.app_restore_paper_state?.(appHandle, typedBuffer.length, paperHistory.length, restoredTapeGrow);
+            resetPaperViewTracking();
             updateTopChip();
             paperDirty = true;
             tapeDirty = true;
@@ -6258,6 +6812,7 @@
       const demoPrompt = makePromptTapeItem(demoWord);
       tapeLines = [demoPrompt];
       if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
+      resetPaperViewTracking();
       if (!simpleMode) {
         pendingTapeFeed += Math.max(0.75, promptFeedLines(demoPrompt) * 0.72);
       }
@@ -6285,6 +6840,18 @@
           for (let i = 0; i < 16; i++) wasmExports.app_frame(appHandle, 0.03, 0);
         }
       }
+    }
+    // 検証用：URL パラメータで用紙の巻き戻し表示位置（行）を指定（?paper_view=4 など・E2E/視覚検証用）
+    const urlPaperView = params.get('paper_view');
+    if (urlPaperView !== null && wasmExports?.app_set_paper_view && appHandle) {
+      const pvMax = Math.max(0, paperHistory.length - 1);
+      const pv = Math.max(0, Math.min(pvMax, Number(urlPaperView) || 0));
+      paperViewOffset = pv;
+      wasmExports.app_set_paper_view(appHandle, pv, 0);
+      for (let i = 0; i < 40; i++) wasmExports.app_frame(appHandle, 0.04, 0);
+      syncPaperViewBase();
+      paperDirty = true;
+      flushDynamicTextures();
     }
     const urlSheet = params.get('sheet');
     if (urlSheet === 'course') openCourseSheet();
@@ -6358,6 +6925,22 @@
         return paperSearchHitboxes.map((b) => Object.assign({}, b));
       },
       pickPaperPx: (nx, ny) => (wasmExports?.app_pick_paper_px && appHandle) ? (wasmExports.app_pick_paper_px(appHandle, nx, ny) | 0) : -1,
+      pickPaperDist: (nx, ny) => (wasmExports?.app_pick_paper_dist && appHandle) ? wasmExports.app_pick_paper_dist(appHandle, nx, ny) : -1,
+      // フェーズ6：用紙物理ドラッグスクロール＆収録単語検索のテストフック
+      paperViewOffset: () => getPaperViewOffset(),
+      paperViewTarget: () => paperViewOffset,
+      paperViewBase: () => paperViewBase,
+      setPaperView(lines, autoReturn) {
+        markUserInput();
+        const maxOffset = getPaperMaxViewOffset();
+        const v = Math.max(0, Math.min(maxOffset, Number(lines) || 0));
+        applyPaperViewTarget(v, !!autoReturn);
+        return v;
+      },
+      openWordSearch: () => { openKarteSheet('search'); },
+      runWordSearch: (query, opts) => searchWordList(collectLoadedWordsForSearch(), Object.assign({ query }, opts || {})),
+      sfxHistory: () => sfxHistory.slice(),
+      paperPointerDebug: () => (paperPointerDebug ? Object.assign({}, paperPointerDebug) : null),
       lastOpenedSearchUrl: '',
       saveSessionSnapshot: () => saveSessionSnapshot(),
       clearSessionSnapshot: () => clearSessionSnapshot(),
@@ -6443,6 +7026,7 @@
         tapeLines = [firstItem];
         tapeGrowAccum = 0;
         if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
+        resetPaperViewTracking();
         if (!simpleMode) {
           pendingTapeFeed += Math.max(0.75, promptFeedLines(firstItem) * 0.72);
         }

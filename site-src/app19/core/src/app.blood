@@ -188,6 +188,28 @@ pub fn app_pick_paper_px(s: AppState, nx: f32, ny: f32) -> i32 {
     app19.physics.pick_paper_px(s.render.inv_vp, s.mech, nx, ny)
 }
 
+// フェーズ6：1:1 ドラッグ用の用紙幾何位置（オフセット抜き dist_bottom、非ヒット -1.0）
+pub fn app_pick_paper_dist(s: AppState, nx: f32, ny: f32) -> f32 {
+    app19.physics.pick_paper_dist(s.render.inv_vp, s.mech, nx, ny)
+}
+
+// フェーズ6：用紙の巻き戻し表示目標（行）を設定する。auto_return=true は自動復帰モード
+pub fn app_set_paper_view(mut s: AppState, target_lines: f32, auto_return: bool) {
+    app19.physics.mech_set_paper_view(mut s.mech, target_lines, auto_return)
+    s.rest_frames = 0
+}
+
+// フェーズ6：紙テクスチャ再描画の基準行を同期する
+pub fn app_set_paper_view_base(mut s: AppState, base_lines: f32) {
+    app19.physics.mech_set_paper_view_base(mut s.mech, base_lines)
+    s.rest_frames = 0
+}
+
+// フェーズ6：現在の巻き戻し表示位置（行）を返す
+pub fn app_get_paper_view(s: AppState) -> f32 {
+    s.mech.paper_view_offset
+}
+
 pub fn app_freeze_strike(mut s: AppState, idx: u32) {
     app19.physics.mech_freeze_strike(mut s.mech, idx)
     s.rest_frames = 0
@@ -228,12 +250,35 @@ pub fn app_is_busy(s: AppState) -> u32 {
         m.ribbon_lift > 0.002 ||
         m.paper_jolt > 0.002 ||
         std.f32.abs(m.paper_grow_target - m.paper_grow) > 0.002 ||
-        std.f32.abs(m.tape_grow_target - m.tape_grow) > 0.002
+        std.f32.abs(m.tape_grow_target - m.tape_grow) > 0.002 ||
+        std.f32.abs(m.paper_view_target - m.paper_view_offset) > 0.002
     if busy { 1 } else { 0 }
+}
+
+// フェーズ6：巻き戻し／自動復帰のラチェット爪クリックを AudioHost へ発火（バリエーション＋微細ピッチ変化）
+priv fn emit_paper_ratchet(ev: i8, seq: u32) needs { app19.host.AudioHost } {
+    let variant: u32 = seq % 2
+    let snd: u32 = if ev < 0 {
+        // 送り・自動復帰（プラテン正転）は軽快な「カリッ」
+        app19.synth.SND_PLATEN_FWD_0 + variant
+    } else {
+        // 巻き戻し（プラテン逆転）はやや低く粘りのある「コリッ」
+        app19.synth.SND_PLATEN_BACK_0 + variant
+    }
+    let pitch: f32 = 0.94 + (seq % 5).to_f32() * 0.03
+    let gain: f32 = 0.58 + (seq % 3).to_f32() * 0.03
+    let pan: f32 = if ev < 0 { 0.05 } else { -0.06 }
+    app19.host.AudioHost.sfx(snd, gain, pan, pitch)
 }
 
 pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app19.host.Gl, app19.host.AudioHost, app19.host.UiHost } {
     let active: bool = app19.physics.mech_step(mut s.mech, dt)
+    // フェーズ6：mech_step が立てたラチェット爪イベントを検知して対応音を発火（1回で消費）
+    if s.mech.paper_ratchet_event != 0 {
+        let ev: i8 = s.mech.paper_ratchet_event
+        s.mech.paper_ratchet_event = 0
+        emit_paper_ratchet(ev, s.mech.paper_ratchet_seq)
+    }
     if active {
         s.rest_frames = 0
     } else {

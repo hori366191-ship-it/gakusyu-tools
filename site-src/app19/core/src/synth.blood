@@ -3,7 +3,7 @@ namespace app19.synth
 // 48kHz ステレオ PCM 物理モデリング音響合成エンジン（レトロ機械式タイプライター＆印刷機専用）
 // サイン波主体の電子音を廃し、2次IIRバイカッド共振器バンク＋広帯域機械インパルスによる5層物理モデルで合成する
 pub const SAMPLE_RATE: f32 = 48000.0
-pub const SOUND_COUNT: u32 = 21
+pub const SOUND_COUNT: u32 = 25
 
 // 0..11: 5層物理モデル打鍵音 12バリエーション（連打でも機械的ループ感ゼロの「カチャカチャ・タタンッ！」）
 pub const SND_KEY_STRIKE_0: u32 = 0
@@ -28,6 +28,11 @@ pub const SND_BEEP_ERR: u32 = 17     // 不正解の渋いレトロ機械ブザ�
 pub const SND_PRINTER_FEED: u32 = 18 // 右側印刷機の活版スタンプ＋クランク歯車＋紙擦れ送り（右定位）
 pub const SND_BELL: u32 = 19         // 澄んだ真鍮製タイプライターベル（正解・行末マージン共用）
 pub const SND_REVERB_IR: u32 = 20    // 書斎の木製デスク・ショートルームリバーブ IR
+// 21..24: プラテン巻き戻し／送りのラチェット爪クリック（フェーズ6：物理ドラッグスクロール音）
+pub const SND_PLATEN_BACK_0: u32 = 21 // 巻き戻し（逆送り）バリエーション0：やや低く粘りのある「コリッ」
+pub const SND_PLATEN_BACK_1: u32 = 22 // 巻き戻し（逆送り）バリエーション1
+pub const SND_PLATEN_FWD_0: u32 = 23  // 送り・自動復帰バリエーション0：軽快で歯切れのよい「カリッ」
+pub const SND_PLATEN_FWD_1: u32 = 24  // 送り・自動復帰バリエーション1
 
 // Direct Form II Transposed 2次IIRバイカッド共振フィルタ（完全Copy・ゼロアロケーション）
 @derive(Copy)
@@ -570,6 +575,66 @@ priv fn gen_reverb_ir() -> Vec<f32> {
     buf
 }
 
+// ---------------------------------------------------------------------------
+// 21..24: プラテン・ラチェット爪クリック（2次バイカッド共振器の物理モデリング）
+// 巻き戻し(back)  : ゴムローラー＆キャリッジ中低域がやや低く粘る「コリッ」
+// 送り・自動復帰(fwd): 金属爪 3.5〜6.2kHz が軽快で歯切れのよい「カリッ」
+// 2 バリエーションで連続ノッチ発音時の機械的ループ感を排除する
+// ---------------------------------------------------------------------------
+priv fn gen_platen_ratchet(back: bool, variant: u32) -> Vec<f32> {
+    let frames: u32 = if back { 3360 } else { 2880 } // 0.070s / 0.060s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let seed: u32 = if back { 9200 + variant * 389 } else { 9700 + variant * 431 }
+    let rng = app19.math.rng_new(seed)
+    let vf: f32 = variant.to_f32()
+
+    // 金属ラチェット爪の硬質アタック（3.5〜6.2kHz 帯の 2 次共振器）
+    let claw_f: f32 = if back { 3650.0 + vf * 420.0 } else { 4980.0 + vf * 640.0 }
+    let bq_claw1 = bq_bpf(claw_f, if back { 4.4 } else { 5.8 })
+    let bq_claw2 = bq_bpf(claw_f * 1.43, if back { 3.6 } else { 4.8 })
+    // ゴムローラー＆キャリッジの中低域共鳴（巻き戻しは低く粘る）
+    let body_f: f32 = if back { 410.0 + vf * 70.0 } else { 720.0 + vf * 110.0 }
+    let bq_body1 = bq_bpf(body_f, 3.0)
+    let bq_body2 = bq_bpf(body_f * 2.18, 3.8)
+    // 極薄紙の擦れノイズ（ローラーに巻き込まれる紙の質感）
+    let bq_paper = bq_hpf(if back { 1900.0 } else { 2700.0 }, 0.82)
+
+    // 巻き戻しは爪が深く噛み込むためパルス幅・減衰とも長めで粘る
+    let t0: f32 = if back { 0.0005 } else { 0.0003 }
+    let dur: f32 = if back { 0.00095 } else { 0.00068 }
+    let tau_body: f32 = if back { 42.0 } else { 62.0 }
+    let tau_claw: f32 = if back { 190.0 } else { 250.0 }
+    let tau_paper: f32 = if back { 110.0 } else { 140.0 }
+    let pan_l: f32 = if back { 0.90 } else { 1.04 }
+    let pan_r: f32 = if back { 1.06 } else { 0.96 }
+
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n1: f32 = rng_bipolar(mut rng)
+        let n2: f32 = rng_bipolar(mut rng)
+
+        let p_claw: f32 = strike_pulse(t, t0, dur)
+        let p_body: f32 = strike_pulse(t, t0, dur * 1.6)
+        let env_claw: f32 = std.f32.exp(-t * tau_claw)
+        let env_body: f32 = std.f32.exp(-t * tau_body)
+        let env_paper: f32 = std.f32.exp(-t * tau_paper) * std.f32.min(1.0, t / 0.0009)
+
+        let ex_claw: f32 = p_claw * 4.6 + n1 * env_claw * 0.62
+        let ex_body: f32 = p_body * 2.1 + n2 * env_body * 0.30
+        let ex_paper: f32 = n1 * env_paper * 0.85 + p_claw * 0.6
+
+        let s_claw: f32 = (bq_step(mut bq_claw1, ex_claw) * 1.02 + bq_step(mut bq_claw2, ex_claw) * 0.86) * env_claw
+        let s_body: f32 = (bq_step(mut bq_body1, ex_body) * 0.62 + bq_step(mut bq_body2, ex_body) * 0.44) * env_body
+        let s_paper: f32 = bq_step(mut bq_paper, ex_paper) * env_paper * 0.30
+
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 140.0)
+        let mix_l: f32 = (s_claw * 0.88 + s_body * 0.72 + s_paper) * pan_l
+        let mix_r: f32 = (s_claw * 0.90 + s_body * 0.68 + s_paper * 0.92) * pan_r
+        push_stereo(mut buf, soft_clip(mix_l * fade) * 0.84, soft_clip(mix_r * fade) * 0.84)
+    }
+    buf
+}
+
 pub fn generate_sound(id: u32) -> Vec<f32> {
     if id < 12 { gen_key_strike_var(id) }
     else if id == SND_SPACE { gen_space() }
@@ -580,6 +645,10 @@ pub fn generate_sound(id: u32) -> Vec<f32> {
     else if id == SND_BEEP_ERR { gen_beep_err() }
     else if id == SND_PRINTER_FEED { gen_printer_feed() }
     else if id == SND_BELL { gen_bell() }
+    else if id == SND_PLATEN_BACK_0 { gen_platen_ratchet(true, 0) }
+    else if id == SND_PLATEN_BACK_1 { gen_platen_ratchet(true, 1) }
+    else if id == SND_PLATEN_FWD_0 { gen_platen_ratchet(false, 0) }
+    else if id == SND_PLATEN_FWD_1 { gen_platen_ratchet(false, 1) }
     else { gen_reverb_ir() }
 }
 
@@ -588,7 +657,7 @@ pub fn emit_sound(id: u32) needs { app19.host.AudioHost } {
     app19.host.AudioHost.pcm(id, pcm)
 }
 
-test "all 21 physical synth sounds are finite, bounded, non-silent and have crisp attack" {
+test "all 25 physical synth sounds are finite, bounded, non-silent and have crisp attack" {
     for id in 0u32..SOUND_COUNT {
         let buf = generate_sound(id)
         assert buf.len() > 200
@@ -607,4 +676,14 @@ test "all 21 physical synth sounds are finite, bounded, non-silent and have cris
     let r1 = generate_sound(SND_RETURN_MED)
     let r2 = generate_sound(SND_RETURN_LONG)
     assert r0.len() < r1.len() && r1.len() < r2.len()
+    // フェーズ6：プラテン・ラチェット音4種は既存21音の通番を変えず 21..24 に追加され、
+    // 巻き戻し(back)は送り(fwd)より粘るためフレーム長が長く、4種とも非無音・有限であること
+    assert SND_PLATEN_BACK_0 == 21 && SND_PLATEN_BACK_1 == 22
+    assert SND_PLATEN_FWD_0 == 23 && SND_PLATEN_FWD_1 == 24
+    assert SOUND_COUNT == 25
+    let bk = generate_sound(SND_PLATEN_BACK_0)
+    let fw = generate_sound(SND_PLATEN_FWD_0)
+    assert bk.len() > fw.len()
+    assert generate_sound(SND_PLATEN_BACK_1).len() == bk.len()
+    assert generate_sound(SND_PLATEN_FWD_1).len() == fw.len()
 }

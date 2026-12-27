@@ -63,6 +63,20 @@ pub struct MechState {
     pub paper_target: f32
     pub paper_grow: f32
     pub paper_grow_target: f32
+    // フェーズ6：用紙の物理巻き戻し表示（行単位）とラチェット爪イベント
+    // paper_view_offset: 現在の巻き戻し表示位置（0=最新行, 増加するほど過去へ）
+    // paper_view_target: 追従目標（ドラッグ中はホストが更新、自動復帰時は 0）
+    // paper_view_base : 紙テクスチャ再描画の基準行（ホストと同期）
+    // paper_detent_pos: 最後にラチェットが噛み合った 0.5 行刻みのノッチ位置
+    // paper_ratchet_event: +1=巻き戻し(逆送り) / -1=送り・自動復帰 / 0=なし
+    pub paper_view_offset: f32
+    pub paper_view_target: f32
+    pub paper_view_base: f32
+    pub paper_detent_pos: f32
+    pub paper_ratchet_event: i8
+    pub paper_ratchet_seq: u32
+    pub paper_ratchet_cd: f32
+    pub paper_auto_returning: u8
     pub spool_ang: f32
     // 右側印刷機のクランク・ロール紙・下方向テープ伸長＆送り
     pub crank_ang: f32
@@ -106,6 +120,14 @@ pub fn mech_new() -> MechState {
         paper_target: 0.0,
         paper_grow: 0.0,
         paper_grow_target: 0.0,
+        paper_view_offset: 0.0,
+        paper_view_target: 0.0,
+        paper_view_base: 0.0,
+        paper_detent_pos: 0.0,
+        paper_ratchet_event: 0,
+        paper_ratchet_seq: 0,
+        paper_ratchet_cd: 0.0,
+        paper_auto_returning: 0,
         spool_ang: 0.0,
         crank_ang: 2.45,
         crank_vel: 0.0,
@@ -191,6 +213,14 @@ pub fn mech_press_key(mut m: MechState, idx: u32) {
     if idx == KEY_CRANK {
         mech_trigger_printer(mut m)
         return
+    }
+    // フェーズ6：巻き戻し表示中に文字キー・SPACE・BS・ENTER・LEVER のいずれかが押されたら、
+    // 押したキー自体は通常どおり処理しつつ、最新入力行まで機械音付きで自動復帰させる。
+    // （KEY_BOOK / KEY_DOC / KEY_CRANK は上の早期 return で除外済み）
+    if m.paper_view_offset > 0.01 || m.paper_view_target > 0.01 {
+        m.paper_view_target = 0.0
+        m.paper_auto_returning = 1
+        m.active_timer = std.f32.max(m.active_timer, 1.5)
     }
     if idx == KEY_ENTER || idx == KEY_LEVER {
         m.lever_pull = 1.0
@@ -286,7 +316,41 @@ pub fn mech_reset_paper(mut m: MechState) {
     m.margin_bell_rung = 0
     m.paper_grow_target = 0.0
     m.tape_grow_target = 0.0
+    // フェーズ6：巻き戻し表示も最新行・基準行 0 へ完全リセット
+    m.paper_target = 0.0
+    m.paper_view_target = 0.0
+    m.paper_view_offset = 0.0
+    m.paper_view_base = 0.0
+    m.paper_detent_pos = 0.0
+    m.paper_ratchet_event = 0
+    m.paper_ratchet_cd = 0.0
+    m.paper_auto_returning = 0
     m.active_timer = std.f32.max(m.active_timer, 2.0)
+}
+
+// フェーズ6：巻き戻し表示の目標位置（行）を設定する。auto_return=true は自動復帰モード
+pub fn mech_set_paper_view(mut m: MechState, target_lines: f32, auto_return: bool) {
+    let t: f32 = std.f32.max(0.0, app19.math.finite_or(target_lines, 0.0))
+    m.paper_view_target = t
+    m.paper_auto_returning = if auto_return { 1 } else { 0 }
+    m.active_timer = std.f32.max(m.active_timer, 1.5)
+}
+
+// フェーズ6：紙テクスチャ再描画の基準行（ホストの paperViewBase）を同期する
+pub fn mech_set_paper_view_base(mut m: MechState, base_lines: f32) {
+    m.paper_view_base = std.f32.max(0.0, app19.math.finite_or(base_lines, 0.0))
+}
+
+// フェーズ6：巻き戻し表示を反映した実効紙伸長（シャドウパス・PBRパス・レイキャスト共通の唯一式）
+pub fn paper_effective_grow(m: MechState) -> f32 {
+    let lines: f32 = app19.math.finite_or(m.paper_scroll - m.paper_view_offset, 0.0)
+    std.f32.clamp(lines * 0.44, 0.0, 12.6)
+}
+
+// フェーズ6：実効紙長から算出する紙テクスチャ V オフセット（uUvOffset.y とレイキャスト共通）
+pub fn paper_uv_view_shift(m: MechState) -> f32 {
+    let delta: f32 = app19.math.finite_or(m.paper_view_offset - m.paper_view_base, 0.0)
+    -(delta * (0.44 / 12.6))
 }
 
 // 短時間自動復元用：キャリッジ・用紙伸長・ロール紙長・視点補間を無音・即時復元する
@@ -313,6 +377,14 @@ pub fn mech_restore_paper_state(mut m: MechState, typed_len: u32, paper_lines: u
     m.paper_jolt = 0.0
     m.crank_vel = 0.0
     m.tape_scroll = 0.0
+    // フェーズ6：復元時も巻き戻し表示は最新行・基準行 0 に戻す
+    m.paper_view_offset = 0.0
+    m.paper_view_target = 0.0
+    m.paper_view_base = 0.0
+    m.paper_detent_pos = 0.0
+    m.paper_auto_returning = 0
+    m.paper_ratchet_event = 0
+    m.paper_ratchet_cd = 0.0
     m.prev_view = m.view_mode
     m.view_t = 1.0
 }
@@ -447,6 +519,37 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
         m.paper_scroll = m.paper_target
     }
 
+    // フェーズ6：用紙の巻き戻し表示を目標へ追従（ドラッグ中は速く、自動復帰中は機械らしい速度で）
+    if m.paper_ratchet_cd > 0.0 {
+        m.paper_ratchet_cd = std.f32.max(0.0, m.paper_ratchet_cd - dt)
+    }
+    let pvd: f32 = m.paper_view_target - m.paper_view_offset
+    if std.f32.abs(pvd) > 0.0005 {
+        let view_rate: f32 = if m.paper_auto_returning != 0 { 14.0 } else { 24.0 }
+        let step_v: f32 = pvd * std.f32.min(1.0, dt * view_rate)
+        m.paper_view_offset = m.paper_view_offset + step_v
+        moving = true
+    } else {
+        m.paper_view_offset = m.paper_view_target
+        if m.paper_auto_returning != 0 && std.f32.abs(m.paper_view_target) <= 0.01 {
+            m.paper_auto_returning = 0
+        }
+    }
+    // 0.5 行（1 ラチェットノッチ）通過ごとに爪クリックイベントを発火（過密発音防止の短クールダウン付き）
+    let det_guard: u32 = 0
+    while std.f32.abs(m.paper_view_offset - m.paper_detent_pos) >= 0.5 && det_guard < 8 {
+        let dir: f32 = if m.paper_view_offset > m.paper_detent_pos { 1.0 } else { -1.0 }
+        m.paper_detent_pos = m.paper_detent_pos + dir * 0.5
+        if m.paper_ratchet_cd <= 0.0 {
+            // +1 = 巻き戻し（逆送り）, -1 = 送り・自動復帰（正転）
+            m.paper_ratchet_event = if dir > 0.0 { 1 } else { -1 }
+            m.paper_ratchet_cd = 0.032
+            m.paper_ratchet_seq = m.paper_ratchet_seq + 1
+            moving = true
+        }
+        det_guard = det_guard + 1
+    }
+
     let pgd: f32 = m.paper_grow_target - m.paper_grow
     if std.f32.abs(pgd) > 0.001 {
         m.paper_grow = m.paper_grow + pgd * std.f32.min(1.0, dt * 10.0)
@@ -566,8 +669,9 @@ priv fn paper_uv_to_tv(vf: f32, paper_grow: f32) -> f32 {
     std.f32.clamp(1.0 - dist_bottom / 12.6, 0.001, 0.999)
 }
 
-// NDC 正規化座標 (nx, ny) からタイプライター用紙面（傾斜曲面＋プラテン前面円筒面）の交点 UV (u, tv) を厳密逆算する
-pub fn pick_paper_uv(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) -> (bool, f32, f32) {
+// NDC 正規化座標 (nx, ny) からタイプライター用紙面（傾斜曲面＋プラテン前面円筒面）へレイキャストし、
+// 交点 (u, vf) を返す共通コア（pg は紙伸長。実効紙長・基準紙長のどちらも渡せる）
+priv fn pick_paper_raw(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32, pg_in: f32) -> (bool, f32, f32) {
     if !std.f32.is_finite(nx) || !std.f32.is_finite(ny) {
         return (false, 0.0, 0.0)
     }
@@ -586,12 +690,12 @@ pub fn pick_paper_uv(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) ->
     let feed_lift: f32 = std.f32.sin(scroll_bump * std.f32.PI) * 0.14
     let pap_off = app19.math.v3(m.carriage_x, feed_lift * 0.45, jolt_z - feed_lift * 0.85)
     let ray_o = app19.math.v3_sub(p_near, pap_off)
-    let pg: f32 = std.f32.clamp(app19.math.finite_or(m.paper_grow, 0.0), 0.0, 12.6)
+    let pg: f32 = std.f32.clamp(app19.math.finite_or(pg_in, 0.0), 0.0, 12.6)
 
     let best_hit: bool = false
     let best_s: f32 = 1000000.0
     let best_u: f32 = 0.0
-    let best_tv: f32 = 0.0
+    let best_vf: f32 = 0.0
 
     // 1. 傾斜曲面 (vf in [0, 0.72])：基準平面交点からニュートン反復で実曲面へ厳密収束させる
     let p0 = app19.math.v3(0.0, 4.32, -3.10)
@@ -660,7 +764,7 @@ pub fn pick_paper_uv(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) ->
                     best_hit = true
                     best_s = s
                     best_u = uf
-                    best_tv = paper_uv_to_tv(vf, pg)
+                    best_vf = vf
                 }
             }
         }
@@ -692,12 +796,42 @@ pub fn pick_paper_uv(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) ->
                 best_hit = true
                 best_s = s
                 best_u = uf
-                best_tv = paper_uv_to_tv(vf, pg)
+                best_vf = vf
             }
         }
     }
 
-    (best_hit, best_u, best_tv)
+    (best_hit, best_u, best_vf)
+}
+
+// vf と紙伸長から用紙下端基準の紙上距離 dist_bottom を算出（shaders.VS_PBR と完全一致）
+pub fn paper_dist_from_vf(vf: f32, paper_grow: f32) -> f32 {
+    if vf >= 0.72 {
+        ((1.0 - vf) / 0.28) * 0.950
+    } else {
+        let free_t: f32 = std.f32.clamp(1.0 - vf / 0.72, 0.0, 1.0)
+        0.950 + free_t * (3.832 + paper_grow)
+    }
+}
+
+// NDC 正規化座標 (nx, ny) からタイプライター用紙面の交点 UV (u, tv) を厳密逆算する
+// フェーズ6：実効紙長 effective_grow と巻き戻し UV オフセット（uUvOffset.y）を反映し、
+// tv が [0.001, 0.999] の範囲外なら非ヒットを返す
+pub fn pick_paper_uv(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) -> (bool, f32, f32) {
+    let pg: f32 = paper_effective_grow(m)
+    let (hit, u, vf) = pick_paper_raw(inv_vp, m, nx, ny, pg)
+    if !hit { return (false, 0.0, 0.0) }
+    let tv: f32 = paper_uv_to_tv(vf, pg) + paper_uv_view_shift(m)
+    if tv < 0.001 || tv > 0.999 { return (false, 0.0, 0.0) }
+    (true, u, tv)
+}
+
+// フェーズ6：1:1 ドラッグ用。オフセット抜きの用紙幾何位置（基準紙長 paper_grow での dist_bottom）を返す
+pub fn pick_paper_dist(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) -> f32 {
+    let pg: f32 = std.f32.clamp(app19.math.finite_or(m.paper_grow, 0.0), 0.0, 12.6)
+    let (hit, _u, vf) = pick_paper_raw(inv_vp, m, nx, ny, pg)
+    if !hit { return -1.0 }
+    paper_dist_from_vf(vf, pg)
 }
 
 // NDC 正規化座標 (nx, ny) から用紙 Canvas テクスチャピクセル座標 (px << 16) | py を返す（非ヒット時は -1）

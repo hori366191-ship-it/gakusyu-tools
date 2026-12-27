@@ -278,6 +278,52 @@ pub fn app_pick_paper_px(handle: u32, nx: f32, ny: f32) -> i32 {
     }
 }
 
+// フェーズ6：1:1 ドラッグ用の用紙幾何位置（オフセット抜き dist_bottom、非ヒット -1.0）
+@export("app_pick_paper_dist")
+pub fn app_pick_paper_dist(handle: u32, nx: f32, ny: f32) -> f32 {
+    if handle == 0 { return -1.0 }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_pick_paper_dist(st, nx, ny)
+    }
+}
+
+// フェーズ6：用紙の巻き戻し表示目標（行）を設定（auto_return != 0 で自動復帰モード）
+@export("app_set_paper_view")
+pub fn app_set_paper_view(handle: u32, target_lines: f32, auto_return: u32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_set_paper_view(mut st, target_lines, auto_return != 0)
+        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
+// フェーズ6：紙テクスチャ再描画の基準行を同期
+@export("app_set_paper_view_base")
+pub fn app_set_paper_view_base(handle: u32, base_lines: f32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_set_paper_view_base(mut st, base_lines)
+        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
+// フェーズ6：現在の巻き戻し表示位置（行）を取得
+@export("app_get_paper_view")
+pub fn app_get_paper_view(handle: u32) -> f32 {
+    if handle == 0 { return 0.0 }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_get_paper_view(st)
+    }
+}
+
 @export("app_carriage_x")
 pub fn app_carriage_x(handle: u32) -> f32 {
     if handle == 0 { return 0.0 }
