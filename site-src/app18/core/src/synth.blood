@@ -2,7 +2,7 @@ namespace app18.synth
 
 // 48kHz ステレオ PCM プロシージャル音響合成エンジン（外部音声ファイルゼロ）
 pub const SAMPLE_RATE: f32 = 48000.0
-pub const SOUND_COUNT: u32 = 12
+pub const SOUND_COUNT: u32 = 14
 
 pub const SND_KEY: u32 = 0
 pub const SND_BACKSPACE: u32 = 1
@@ -16,6 +16,68 @@ pub const SND_FINISH: u32 = 8
 pub const SND_GEAR_LOOP: u32 = 9
 pub const SND_TICK: u32 = 10
 pub const SND_REVERB_IR: u32 = 11
+pub const SND_RANK_LINE: u32 = 12 // ランキング印刷機 1行印字＋紙送り（案A：アンティーク活字ドラム＆木質プラテン）
+pub const SND_RANK_DONE: u32 = 13 // ランキング印刷機 印刷完了クラッチ解除＋紙止まり
+
+// Direct Form II Transposed 2次IIRバイカッドフィルタ（ゼロアロケーション）
+@derive(Copy)
+priv struct Biquad {
+    b0: f32
+    b1: f32
+    b2: f32
+    a1: f32
+    a2: f32
+    z1: f32
+    z2: f32
+}
+
+// 一定ピークゲインのバンドパスフィルタ（物理共振器モード用：共振周波数でゲイン=1.0）
+priv fn bq_bpf(freq: f32, q: f32) -> Biquad {
+    let f: f32 = std.f32.clamp(freq, 40.0, SAMPLE_RATE * 0.44)
+    let qq: f32 = std.f32.clamp(q, 0.4, 40.0)
+    let w0: f32 = std.f32.TAU * f / SAMPLE_RATE
+    let cw: f32 = std.f32.cos(w0)
+    let sw: f32 = std.f32.sin(w0)
+    let alpha: f32 = sw / (2.0 * qq)
+    let inv_a0: f32 = 1.0 / (1.0 + alpha)
+    Biquad {
+        b0: alpha * inv_a0,
+        b1: 0.0,
+        b2: -alpha * inv_a0,
+        a1: (-2.0 * cw) * inv_a0,
+        a2: (1.0 - alpha) * inv_a0,
+        z1: 0.0,
+        z2: 0.0,
+    }
+}
+
+// 2次ローパスフィルタ（耳に刺さる高域ピークを丸める仕上げ用）
+priv fn bq_lpf(freq: f32, q: f32) -> Biquad {
+    let f: f32 = std.f32.clamp(freq, 40.0, SAMPLE_RATE * 0.44)
+    let qq: f32 = std.f32.clamp(q, 0.5, 10.0)
+    let w0: f32 = std.f32.TAU * f / SAMPLE_RATE
+    let cw: f32 = std.f32.cos(w0)
+    let sw: f32 = std.f32.sin(w0)
+    let alpha: f32 = sw / (2.0 * qq)
+    let inv_a0: f32 = 1.0 / (1.0 + alpha)
+    let b0: f32 = ((1.0 - cw) * 0.5) * inv_a0
+    Biquad {
+        b0: b0,
+        b1: (1.0 - cw) * inv_a0,
+        b2: b0,
+        a1: (-2.0 * cw) * inv_a0,
+        a2: (1.0 - alpha) * inv_a0,
+        z1: 0.0,
+        z2: 0.0,
+    }
+}
+
+priv fn bq_step(mut bq: Biquad, x: f32) -> f32 {
+    let y: f32 = bq.b0 * x + bq.z1
+    bq.z1 = bq.b1 * x - bq.a1 * y + bq.z2
+    bq.z2 = bq.b2 * x - bq.a2 * y
+    y
+}
 
 priv fn safe_sample(v: f32) -> f32 {
     std.f32.clamp(app18.math.finite_or(v, 0.0), -0.95, 0.95)
@@ -330,6 +392,118 @@ priv fn gen_reverb_ir() -> Vec<f32> {
     buf
 }
 
+// 12: ランキング印刷機 1行印字＋紙送り（案A：活字ドラム＆木質プラテン・約0.17s / 8160 frames）
+//     高域サイン波の直接合成を廃し、木質胴鳴り・ゴムプラテンの柔らかい活字タッチ・真鍮ラチェット・古紙擦れを
+//     2次IIRバイカッド共振器に通して最後に約3.2kHzのLPFで丸める。
+priv fn gen_rank_line() -> Vec<f32> {
+    let frames: u32 = 8160 // 0.17s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1012)
+    // 木質筐体胴鳴り（180〜320Hz）
+    let bq_body = bq_bpf(248.0, 3.2)
+    // ゴムプラテン上の柔らかい活字タッチ（750〜1350Hz）
+    let bq_touch = bq_bpf(1020.0, 2.4)
+    // 真鍮ラチェット歯車ノッチ 2 発（1400〜2100Hz）
+    let bq_rat1 = bq_bpf(1660.0, 7.5)
+    let bq_rat2 = bq_bpf(1980.0, 8.5)
+    // 帯域制限した古紙送り擦れ（1200〜2600Hz）
+    let bq_paper = bq_bpf(1820.0, 1.5)
+    // 仕上げのローパス（約3.2kHz）
+    let bq_lp = bq_lpf(3200.0, 0.7071)
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+
+        // プラテン打刻インパルス（0〜35ms）：0.2msの柔らかい立ち上がり→速い減衰
+        let hit_env: f32 = std.f32.exp(-t * 120.0) * std.f32.min(1.0, t * 5000.0)
+        let ex_hit: f32 = hit_env * (1.0 + n * 0.22)
+        let s_body: f32 = bq_step(mut bq_body, ex_hit)
+        let s_touch: f32 = bq_step(mut bq_touch, ex_hit)
+
+        // 真鍮ラチェット（40ms付近と72ms付近）：3.5msの小さな歯車ノッチ 2 発
+        let rat1_env: f32 = if t >= 0.040 && t < 0.0435 {
+            std.f32.sin(((t - 0.040) / 0.0035) * std.f32.PI)
+        } else {
+            0.0
+        }
+        let rat2_env: f32 = if t >= 0.072 && t < 0.0755 {
+            std.f32.sin(((t - 0.072) / 0.0035) * std.f32.PI)
+        } else {
+            0.0
+        }
+        let s_rat: f32 = bq_step(mut bq_rat1, rat1_env * 1.30) + bq_step(mut bq_rat2, rat2_env * 1.05)
+
+        // 古紙送り（30〜155ms）：滑らかな山型エンベロープの「サッ」
+        let pap_env: f32 = if t >= 0.030 && t <= 0.155 {
+            let u: f32 = (t - 0.030) / 0.125
+            std.f32.pow(std.f32.sin(u * std.f32.PI), 1.6)
+        } else {
+            0.0
+        }
+        let s_paper: f32 = bq_step(mut bq_paper, n * pap_env * 1.7)
+
+        let mix: f32 = s_body * 0.92 + s_touch * 0.70 + s_rat * 0.46 + s_paper * 0.34
+        let filt: f32 = bq_step(mut bq_lp, mix)
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 480.0)
+        let s: f32 = soft_clip(filt * fade) * 1.0
+        // 印刷機は基板の右側に位置するため僅かに右寄り
+        push_stereo(mut buf, s * 0.97, s * 1.03)
+    }
+    buf
+}
+
+// 13: ランキング印刷機 印刷完了・クラッチ解除＋紙止まり「カチャ…」（約0.22s / 10560 frames）
+priv fn gen_rank_done() -> Vec<f32> {
+    let frames: u32 = 10560 // 0.22s
+    let buf: Vec<f32> = Vec.with_capacity<f32>((frames * 2).to_u64())
+    let rng = app18.math.rng_new(1013)
+    let bq_body = bq_bpf(232.0, 3.0)
+    let bq_touch = bq_bpf(880.0, 2.2)
+    let bq_rat1 = bq_bpf(1520.0, 7.0)
+    let bq_rat2 = bq_bpf(1860.0, 8.0)
+    let bq_paper = bq_bpf(1700.0, 1.4)
+    let bq_lp = bq_lpf(3000.0, 0.7071)
+    for i in 0u32..frames {
+        let t: f32 = i.to_f32() / SAMPLE_RATE
+        let n: f32 = rng_bipolar(mut rng)
+
+        // クラッチ解除のやわらかい胴鳴り（0〜45ms）
+        let thud_env: f32 = std.f32.exp(-t * 95.0) * std.f32.min(1.0, t * 3500.0)
+        let ex1: f32 = thud_env * (1.0 + n * 0.20)
+        let s_body: f32 = bq_step(mut bq_body, ex1)
+        let s_touch: f32 = bq_step(mut bq_touch, ex1)
+
+        // クラッチ解除ノッチ（18〜22ms）と紙止まりノッチ（58〜63ms）の「カチャ…」
+        let notch1: f32 = if t >= 0.018 && t < 0.022 {
+            std.f32.sin(((t - 0.018) / 0.004) * std.f32.PI)
+        } else {
+            0.0
+        }
+        let notch2: f32 = if t >= 0.058 && t < 0.063 {
+            std.f32.sin(((t - 0.058) / 0.005) * std.f32.PI)
+        } else {
+            0.0
+        }
+        let s_rat: f32 = bq_step(mut bq_rat1, notch1 * 1.20) + bq_step(mut bq_rat2, notch2 * 0.90)
+
+        // 紙止まりの小さな擦れ（30〜210ms）：ゆっくり減衰する山型
+        let pap_env: f32 = if t >= 0.030 && t <= 0.210 {
+            let u: f32 = (t - 0.030) / 0.180
+            std.f32.pow(std.f32.sin(u * std.f32.PI), 1.5) * (1.0 - u * 0.55)
+        } else {
+            0.0
+        }
+        let s_paper: f32 = bq_step(mut bq_paper, n * pap_env * 1.4)
+
+        let mix: f32 = s_body * 0.86 + s_touch * 0.62 + s_rat * 0.46 + s_paper * 0.32
+        let filt: f32 = bq_step(mut bq_lp, mix)
+        let fade: f32 = std.f32.min(1.0, (frames - 1 - i).to_f32() / 720.0)
+        let s: f32 = soft_clip(filt * fade) * 1.0
+        push_stereo(mut buf, s * 0.97, s * 1.03)
+    }
+    buf
+}
+
 // 純粋関数：ID に応じた 48kHz ステレオ Float32 PCM 波形を生成
 pub fn synth_sound(id: u32) -> Vec<f32> {
     if id == SND_KEY { return gen_key_click() }
@@ -344,6 +518,8 @@ pub fn synth_sound(id: u32) -> Vec<f32> {
     if id == SND_GEAR_LOOP { return gen_gear_loop() }
     if id == SND_TICK { return gen_escapement_tick() }
     if id == SND_REVERB_IR { return gen_reverb_ir() }
+    if id == SND_RANK_LINE { return gen_rank_line() }
+    if id == SND_RANK_DONE { return gen_rank_done() }
     Vec.new<f32>()
 }
 

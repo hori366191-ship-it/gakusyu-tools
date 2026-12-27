@@ -820,7 +820,10 @@ void main() {
         albedo = baseC * mix(0.42, 1.0, min(lit, 1.0));
         rough = 0.22;
         metal = 0.02;
-        emissive = vec3(0.055, 0.44, 0.22) * lit * 0.40;
+        // 待機中の高輝度時のみ uTime 連動の穏やかなエメラルド光沢波を加える（生きている照光スイッチ表現）
+        float hintAmt = smoothstep(0.62, 1.45, lit);
+        float sheen32 = 0.5 + 0.5 * sin(uTime * 3.0 - length(vLocalPos.xz) * 1.6);
+        emissive = vec3(0.055, 0.44, 0.22) * lit * 0.40 + vec3(0.035, 0.27, 0.145) * hintAmt * sheen32 * 0.50;
     } else if (matId > 32.5 && matId < 33.5) {
         // 33: 基板下段 大型「スタート/リセット」照光プッシュスイッチ上面（「スタート／リセット」2段刻印＋エメラルド照光）
         float lit = clamp(uHoverBoost, 0.0, 1.7);
@@ -833,7 +836,11 @@ void main() {
         N = safeNorm(N + vec3(-c.x * 0.06, 0.0, -c.y * 0.06));
         rough = mix(0.18, 0.46, isText);
         metal = 0.01;
-        vec3 greenGlow = vec3(0.065, 0.56, 0.28) * lamp * lit * 0.68;
+        // 中心ランプから外周へ広がる穏やかなエメラルド光沢波（高輝度時のみ）
+        float hintAmt = smoothstep(0.62, 1.45, lit);
+        float sheen33 = 0.5 + 0.5 * sin(uTime * 3.0 - length(c) * 2.6);
+        vec3 greenGlow = vec3(0.065, 0.56, 0.28) * lamp * lit * 0.68
+                       + vec3(0.045, 0.34, 0.18) * lamp * hintAmt * sheen33 * 0.55;
         vec3 txtGlow   = vec3(0.88, 0.98, 0.92) * lit * 0.66;
         emissive = mix(greenGlow, txtGlow, isText);
     } else if (matId > 25.5 && matId < 26.5) {
@@ -1118,6 +1125,51 @@ void main() {
     vec3 innerCol = mix(volumeGlow + rimGlow, meshCol, grid * 0.86);
     vec3 col = innerCol + specCol * (1.0 - grid * 0.35);
     oColor = vec4(col, alpha);
+}
+"#
+
+// ---------------------------------------------------------------------------
+// 4b. 待機中スタート／リセット照光スイッチ周囲の柔らかなエメラルド光輪（加算ブレンドクワッド）
+// ---------------------------------------------------------------------------
+
+pub const VS_TACT_GLOW: str = r#"#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNorm;
+layout(location=2) in vec2 aUv;
+uniform mat4 uVP;
+uniform mat4 uModel;
+out vec2 vUv;
+void main() {
+    vUv = aUv;
+    gl_Position = uVP * uModel * vec4(aPos, 1.0);
+}
+"#
+
+pub const FS_TACT_GLOW: str = r#"#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform float uTime;
+uniform float uHint;
+uniform float uReduced;
+out vec4 oColor;
+
+void main() {
+    vec2 c = vUv * 2.0 - 1.0;
+    float r = length(c);
+    // クワッド外周を滑らかにフェードして四角い縁を出さない
+    float border = smoothstep(1.0, 0.72, r);
+    // 中心から外周へ滑らかに減衰する基調のエメラルドグロー
+    float base = pow(max(0.0, 1.0 - r), 1.7);
+    // ゆっくり外周へ広がる脈動リング（周期約2.4s、reduced_motion 時は静的）
+    float phase = fract(uTime * 0.42);
+    float ringR = 0.30 + phase * 0.56;
+    float ring = exp(-pow((r - ringR) / 0.085, 2.0)) * (1.0 - phase) * 0.62;
+    float breathe = mix(0.86 + 0.14 * sin(uTime * 3.0), 1.0, uReduced);
+    vec3 emerald = vec3(0.16, 0.72, 0.38);
+    vec3 col = emerald * (base * 0.95 + ring * mix(1.0, 0.45, uReduced)) * breathe * uHint * border * 0.80;
+    if (max(col.r, max(col.g, col.b)) < 0.002) discard;
+    oColor = vec4(col, 1.0);
 }
 "#
 

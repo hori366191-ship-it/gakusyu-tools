@@ -15,6 +15,7 @@ pub struct RenderState {
     pub prog_extract: u32
     pub prog_blur: u32
     pub prog_comp: u32
+    pub prog_tact_glow: u32
     // テクスチャ
     pub tex_wood: u32
     pub tex_pcb: u32
@@ -59,6 +60,7 @@ pub struct RenderState {
     pub m_dial: u32
     pub m_keycap: u32
     pub m_tact: u32
+    pub m_tact_glow: u32
     pub m_toggle: u32
     pub m_exit_btn: u32
     pub m_nixie_q: u32
@@ -99,6 +101,7 @@ pub fn render_new() -> RenderState {
         prog_extract: 0,
         prog_blur: 0,
         prog_comp: 0,
+        prog_tact_glow: 0,
         tex_wood: 0,
         tex_pcb: 0,
         tex_key: 0,
@@ -139,6 +142,7 @@ pub fn render_new() -> RenderState {
         m_dial: 0,
         m_keycap: 0,
         m_tact: 0,
+        m_tact_glow: 0,
         m_toggle: 0,
         m_exit_btn: 0,
         m_nixie_q: 0,
@@ -186,6 +190,7 @@ pub fn render_bake(
         r.prog_extract = app18.host.Gl.program(app18.shaders.VS_FULL, app18.shaders.FS_BLOOM_EXTRACT)
         r.prog_blur = app18.host.Gl.program(app18.shaders.VS_FULL, app18.shaders.FS_BLUR)
         r.prog_comp = app18.host.Gl.program(app18.shaders.VS_FULL, app18.shaders.FS_COMPOSITE)
+        r.prog_tact_glow = app18.host.Gl.program(app18.shaders.VS_TACT_GLOW, app18.shaders.FS_TACT_GLOW)
 
         let wood = app18.textures.bake_wood_tex()
         r.tex_wood = app18.host.Gl.image(0, 512, 512, 0, wood)
@@ -238,6 +243,7 @@ pub fn render_bake(
         r.m_dial = upload_mesh(app18.scene.build_dial_knob_mesh())
         r.m_keycap = upload_mesh(app18.scene.build_keycap_mesh())
         r.m_tact = upload_mesh(app18.scene.build_tact_btn_mesh())
+        r.m_tact_glow = upload_mesh(app18.scene.build_tact_glow_mesh())
         r.m_toggle = upload_mesh(app18.scene.build_toggle_lever_mesh())
         r.m_exit_btn = upload_mesh(app18.scene.build_exit_btn_mesh())
         r.m_nixie_q = upload_mesh(app18.scene.build_nixie_quad_mesh())
@@ -589,7 +595,8 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
 
         // 10. 大型角丸照光「スタート/リセット」スイッチ＆ミニトグルスイッチ
         let mtact = app18.math.mat4_translate(app18.physics.TACT_CX, 0.18 - m.tact_pos * 0.16, app18.physics.TACT_CZ)
-        let tact_lit: f32 = if m.zoom_target > 0.5 {
+        // 通常点灯（プレイ中 0.55 / 全景待機 1.05 前後）。待機中は tact_hint で明確な呼吸脈動へブレンドする
+        let tact_normal: f32 = if m.zoom_target > 0.5 {
             if m.hover_key == 10 {
                 1.55
             } else {
@@ -598,6 +605,16 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
         } else {
             if m.hover_key == 10 { 1.25 } else { 0.55 }
         }
+        // 呼吸脈動（周期約2.1s・範囲0.78〜1.64、hover 1.68、reduced_motion 時は静的 1.32）
+        let tact_wave: f32 = std.f32.pow(0.5 + 0.5 * std.f32.sin(m.clock * 3.0), 1.35)
+        let tact_hint_lit: f32 = if m.hover_key == 10 {
+            1.68
+        } else if m.reduced_motion {
+            1.32
+        } else {
+            0.78 + 0.86 * tact_wave
+        }
+        let tact_lit: f32 = tact_normal + (tact_hint_lit - tact_normal) * m.tact_hint
         draw_obj(prog, r.m_tact, mtact, 0.0, tact_lit, is_shadow)
 
         let mtog = app18.math.mat4_mul(app18.math.mat4_translate(2.70, 0.62, 6.60), app18.math.mat4_rot_z(-m.toggle_angle))
@@ -812,6 +829,7 @@ pub struct NixieDisplay {
     pub elapsed_ds: u32 // 経過時間（0.1秒単位、例 124 = 12.4秒）
     pub error_flash: f32
     pub error_mask: u32 // 赤フラッシュ対象ビットマスク (1=被乗数, 2=乗数, 4=積)
+    pub blank: bool     // 待機中（PHASE_STOPPED）は全ニキシー管を完全消灯する
 }
 
 // 1フレーム全パス描画（Shadow → Main MSAA PBR + Nixie + Glass → Resolve → Bloom → Composite）
@@ -945,61 +963,80 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
         }
 
         // 2b-2: 点灯中の白熱カソード＋濃厚赤橙ネオンプラズマ（加算ブレンド・深度書込OFF）
-        app18.host.Gl.state(1 | 8) // depth test + additive
-        let err: f32 = disp.error_flash
-        let er_r: f32 = 4.6 + err * 2.4
-        let er_g: f32 = std.f32.max(0.18, 1.02 - err * 0.80)
-        let er_b: f32 = std.f32.max(0.03, 0.10 - err * 0.06)
-        let a_err: bool = (disp.error_mask & 1) != 0 && err > 0.01
-        let b_err: bool = (disp.error_mask & 2) != 0 && err > 0.01
-        let p_err: bool = (disp.error_mask & 4) != 0 && err > 0.01
+        // 待機中（disp.blank）は点灯層を丸ごとスキップし、未点灯カソードとガラスドームだけの消灯状態にする
+        if !disp.blank {
+            app18.host.Gl.state(1 | 8) // depth test + additive
+            let err: f32 = disp.error_flash
+            let er_r: f32 = 4.6 + err * 2.4
+            let er_g: f32 = std.f32.max(0.18, 1.02 - err * 0.80)
+            let er_b: f32 = std.f32.max(0.03, 0.10 - err * 0.06)
+            let a_err: bool = (disp.error_mask & 1) != 0 && err > 0.01
+            let b_err: bool = (disp.error_mask & 2) != 0 && err > 0.01
+            let p_err: bool = (disp.error_mask & 4) != 0 && err > 0.01
 
-        let m_a = app18.math.mat4_mul(app18.math.mat4_translate(-8.80, 1.74, -0.30), main_tilt)
-        let m_mul = app18.math.mat4_mul(app18.math.mat4_translate(-7.32, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
-        let m_b = app18.math.mat4_mul(app18.math.mat4_translate(-5.85, 1.74, -0.30), main_tilt)
-        let m_eq = app18.math.mat4_mul(app18.math.mat4_translate(-4.15, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
-        let m_pt = app18.math.mat4_mul(app18.math.mat4_translate(-2.45, 1.74, -0.30), main_tilt)
-        let m_po = app18.math.mat4_mul(app18.math.mat4_translate(-0.70, 1.74, -0.30), main_tilt)
+            let m_a = app18.math.mat4_mul(app18.math.mat4_translate(-8.80, 1.74, -0.30), main_tilt)
+            let m_mul = app18.math.mat4_mul(app18.math.mat4_translate(-7.32, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
+            let m_b = app18.math.mat4_mul(app18.math.mat4_translate(-5.85, 1.74, -0.30), main_tilt)
+            let m_eq = app18.math.mat4_mul(app18.math.mat4_translate(-4.15, 1.02, -0.35), app18.math.mat4_mul(app18.math.mat4_rot_x(-1.52), app18.math.mat4_scale(0.78, 0.78, 1.0)))
+            let m_pt = app18.math.mat4_mul(app18.math.mat4_translate(-2.45, 1.74, -0.30), main_tilt)
+            let m_po = app18.math.mat4_mul(app18.math.mat4_translate(-0.70, 1.74, -0.30), main_tilt)
 
-        if disp.a < 10 {
-            draw_nixie_slot(r, m_a, disp.a, if a_err { er_r } else { 4.4 }, if a_err { er_g } else { 0.86 }, if a_err { er_b } else { 0.03 }, 1.32)
-        }
-        draw_nixie_slot(r, m_mul, 10, 4.8, 1.15, 0.12, 1.35) // ×（参照画像通り鮮烈な白熱クリームオレンジ！）
-        if disp.b < 10 {
-            draw_nixie_slot(r, m_b, disp.b, if b_err { er_r } else { 4.4 }, if b_err { er_g } else { 0.86 }, if b_err { er_b } else { 0.03 }, 1.32)
-        }
-        draw_nixie_slot(r, m_eq, 11, 4.8, 1.15, 0.12, 1.35) // =（参照画像通り鮮烈な白熱クリームオレンジ！）
-        if disp.p_tens < 10 {
-            draw_nixie_slot(r, m_pt, disp.p_tens, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
-        }
-        if disp.p_ones < 10 {
-            draw_nixie_slot(r, m_po, disp.p_ones, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
-        }
+            if disp.a < 10 {
+                draw_nixie_slot(r, m_a, disp.a, if a_err { er_r } else { 4.4 }, if a_err { er_g } else { 0.86 }, if a_err { er_b } else { 0.03 }, 1.32)
+            }
+            draw_nixie_slot(r, m_mul, 10, 4.8, 1.15, 0.12, 1.35) // ×（参照画像通り鮮烈な白熱クリームオレンジ！）
+            if disp.b < 10 {
+                draw_nixie_slot(r, m_b, disp.b, if b_err { er_r } else { 4.4 }, if b_err { er_g } else { 0.86 }, if b_err { er_b } else { 0.03 }, 1.32)
+            }
+            draw_nixie_slot(r, m_eq, 11, 4.8, 1.15, 0.12, 1.35) // =（参照画像通り鮮烈な白熱クリームオレンジ！）
+            if disp.p_tens < 10 {
+                draw_nixie_slot(r, m_pt, disp.p_tens, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
+            }
+            if disp.p_ones < 10 {
+                draw_nixie_slot(r, m_po, disp.p_ones, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
+            }
 
-        // 【増設】進捗 (03/20) ＆ 経過時間 (12.6) ミニニキシー管群（先頭0は清潔に消灯し未点灯カソードのみ見せる！）
-        let qt1: u32 = (disp.q_cur / 10) % 10
-        let qt0: u32 = disp.q_cur % 10
-        let qm1: u32 = (disp.q_total / 10) % 10
-        let qm0: u32 = disp.q_total % 10
-        let ds_part: u32 = disp.elapsed_ds % 10
-        let t_ten: u32 = (sec_total / 10) % 10
-        let t_one: u32 = sec_total % 10
+            // 【増設】進捗 (03/20) ＆ 経過時間 (12.6) ミニニキシー管群（先頭0は清潔に消灯し未点灯カソードのみ見せる！）
+            let qt1: u32 = (disp.q_cur / 10) % 10
+            let qt0: u32 = disp.q_cur % 10
+            let qm1: u32 = (disp.q_total / 10) % 10
+            let qm0: u32 = disp.q_total % 10
+            let ds_part: u32 = disp.elapsed_ds % 10
+            let t_ten: u32 = (sec_total / 10) % 10
+            let t_one: u32 = sec_total % 10
 
-        let sub_digits: [u32; 8] = [qt1, qt0, qm1, qm0, t_hun, t_ten, t_one, ds_part]
-        for i in 0u64..8 {
-            if i == 4 && t_hun == 0 { continue }
-            let wp = app18.scene.sub_to_world(sub_xs[i], 0.98, 0.14)
-            let mm = app18.math.mat4_mul(app18.math.mat4_translate(wp.x, wp.y, wp.z), sub_orient)
-            draw_nixie_slot(r, mm, sub_digits[i], 4.2, 0.86, 0.03, 1.28)
+            let sub_digits: [u32; 8] = [qt1, qt0, qm1, qm0, t_hun, t_ten, t_one, ds_part]
+            for i in 0u64..8 {
+                if i == 4 && t_hun == 0 { continue }
+                let wp = app18.scene.sub_to_world(sub_xs[i], 0.98, 0.14)
+                let mm = app18.math.mat4_mul(app18.math.mat4_translate(wp.x, wp.y, wp.z), sub_orient)
+                draw_nixie_slot(r, mm, sub_digits[i], 4.2, 0.86, 0.03, 1.28)
+            }
+            // 進捗のスラッシュ `/` と 経過時間の小数点 `.`
+            let p_slash = app18.scene.sub_to_world(-2.40, 0.94, 0.14)
+            let m_slash = app18.math.mat4_mul(app18.math.mat4_translate(p_slash.x, p_slash.y, p_slash.z), sub_orient)
+            draw_nixie_slot(r, m_slash, 12, 4.0, 0.88, 0.04, 1.16)
+
+            let p_dot = app18.scene.sub_to_world(3.16, 0.78, 0.16)
+            let m_dot = app18.math.mat4_mul(app18.math.mat4_translate(p_dot.x, p_dot.y, p_dot.z), sub_orient)
+            draw_nixie_slot(r, m_dot, 13, 4.2, 0.96, 0.05, 1.28)
         }
-        // 進捗のスラッシュ `/` と 経過時間の小数点 `.`
-        let p_slash = app18.scene.sub_to_world(-2.40, 0.94, 0.14)
-        let m_slash = app18.math.mat4_mul(app18.math.mat4_translate(p_slash.x, p_slash.y, p_slash.z), sub_orient)
-        draw_nixie_slot(r, m_slash, 12, 4.0, 0.88, 0.04, 1.16)
+    }
 
-        let p_dot = app18.scene.sub_to_world(3.16, 0.78, 0.16)
-        let m_dot = app18.math.mat4_mul(app18.math.mat4_translate(p_dot.x, p_dot.y, p_dot.z), sub_orient)
-        draw_nixie_slot(r, m_dot, 13, 4.2, 0.96, 0.05, 1.28)
+    // === Pass 2b-3: 待機中スタート／リセット照光スイッチ周囲の柔らかなエメラルド光輪（加算ブレンド） ===
+    // グローバルPBRクランプ(1.78)・Bloom閾値(1.95)は変えず、基板面直上の加算クワッドだけで誘導する
+    if show_calc && m.tact_hint > 0.01 {
+        app18.host.Gl.state(1 | 8) // depth test + additive（深度書込OFF）
+        app18.host.Gl.use_prog(r.prog_tact_glow)
+        app18.host.Gl.floats(r.prog_tact_glow, "uVP", vp.m)
+        let m_glow = app18.math.mat4_translate(app18.physics.TACT_CX, 0.22, app18.physics.TACT_CZ)
+        app18.host.Gl.floats(r.prog_tact_glow, "uModel", m_glow.m)
+        app18.host.Gl.floats(r.prog_tact_glow, "uTime", tm_arr)
+        let gh_arr: [f32; 1] = [m.tact_hint]
+        let gr_arr: [f32; 1] = [if m.reduced_motion { 1.0 } else { 0.0 }]
+        app18.host.Gl.floats(r.prog_tact_glow, "uHint", gh_arr)
+        app18.host.Gl.floats(r.prog_tact_glow, "uReduced", gr_arr)
+        app18.host.Gl.draw(r.m_tact_glow, 1)
     }
 
     // === Pass 2c: 透明ガラスドーム＆フレネル反射（計算機またはモード切替盤が表示中のときのみ描画） ===
@@ -1010,7 +1047,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
         app18.host.Gl.floats(r.prog_glass, "uModel", app18.math.mat4_id().m)
         app18.host.Gl.floats(r.prog_glass, "uCamPos", cp_arr)
         app18.host.Gl.floats(r.prog_glass, "uNixieGlow", ng_arr)
-        let hun_lit: [f32; 1] = [if t_hun > 0 { 1.0 } else { 0.0 }]
+        let hun_lit: [f32; 1] = [if !disp.blank && t_hun > 0 { 1.0 } else { 0.0 }]
         app18.host.Gl.floats(r.prog_glass, "uSubHunLit", hun_lit)
         app18.host.Gl.draw(r.m_glass, 1)
     }

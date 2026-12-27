@@ -290,10 +290,12 @@ pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.h
         dispatch_game_event(mut s, ev)
     } else if code >= 20 && code <= 24 {
         s.mech.view_mode = code - 20
+        s.mech.pr_paper_return_view = 0
         s.mech.active_timer = 2.0
         s.render.shadow_dirty = true
     } else if code >= 30 && code <= 34 {
         s.mech.view_mode = code - 30
+        s.mech.pr_paper_return_view = 0
         s.mech.view_blend = (code - 30).to_f32()
         s.mech.active_timer = 2.0
         s.render.shadow_dirty = true
@@ -305,14 +307,36 @@ pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f
     let ny: f32 = std.f32.clamp(app18.math.finite_or(ndc_y, 0.0), -1.0, 1.0)
     s.mech.ptr_x = nx
     s.mech.ptr_y = ny
-    // ランキング印刷機を表示中は印刷機本体・クランクへの 3D タップで再印刷を発火（hover_key=30）
+    // ランキング印刷機を表示中は紙面タップで拡大視点切替（hover_key=31）、本体・クランクで再印刷（hover_key=30）
     if s.mech.rank_open {
-        let hit_pr: bool = app18.physics.pick_printer(s.render.inv_vp, nx, ny, radius)
-        let mapped: i32 = if hit_pr { 30 } else { -1 }
+        // 紙面タップは紙面クローズアップ視点か、印刷が十分進んでいる場合のみ有効
+        let paper_ready: bool = s.mech.view_mode == 1 || s.mech.pr_feed >= 0.35
+        let hit_paper: bool = paper_ready && app18.physics.pick_rank_paper(s.render.inv_vp, nx, ny, s.mech.pr_feed, radius)
+        // 紙が本体の上に重なっているため紙を優先判定
+        let hit_pr: bool = !hit_paper && app18.physics.pick_printer(s.render.inv_vp, nx, ny, radius)
+        let mapped: i32 = if hit_paper { 31 } else if hit_pr { 30 } else { -1 }
         if mapped != s.mech.hover_key { s.rest_frames = 0 }
         s.mech.hover_key = mapped
-        if kind == 1 && hit_pr && s.mech.rank_blend > 0.85 && !s.mech.pr_active {
-            app_key(mut s, 17)
+        if kind == 1 && s.mech.rank_blend > 0.85 {
+            if hit_paper {
+                if s.mech.view_mode != 1 {
+                    s.mech.pr_paper_return_view = s.mech.view_mode
+                    s.mech.view_mode = 1
+                } else {
+                    let back: u32 = if s.mech.pr_paper_return_view == 1 || s.mech.pr_paper_return_view > 2 {
+                        0
+                    } else {
+                        s.mech.pr_paper_return_view
+                    }
+                    s.mech.view_mode = back
+                    s.mech.pr_paper_return_view = 0
+                }
+                s.mech.active_timer = 2.0
+                s.render.shadow_dirty = true
+                s.rest_frames = 0
+            } else if hit_pr && !s.mech.pr_active {
+                app_key(mut s, 17)
+            }
         }
         return
     }
@@ -352,7 +376,7 @@ pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f
     }
 }
 
-// テスト・診断フック用の状態読み出し（field 0..20）
+// テスト・診断フック用の状態読み出し（field 0..21）
 pub fn app_game_info(s: AppState, field: u32) -> i32 {
     let (a, b) = app18.game.current_ab(s.game)
     let slot: u64 = app18.game.mode_slot(s.game.answer_mode, s.game.range_mode).to_u64()
@@ -395,6 +419,7 @@ pub fn app_game_info(s: AppState, field: u32) -> i32 {
         let busy: bool = active_phase || cam_moving || printer_busy || receipt_busy || mode_mech_busy || s.mech.active_timer > 0.0
         return if busy { 1 } else { 0 }
     }
+    if field == 21 { return s.mech.view_mode.to_i32() }
     0
 }
 
@@ -416,19 +441,30 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
         s.mech.view_mode = 0
     }
 
+    // 待機中（九九練習の全景待機・20問完走後の再挑戦待機）はスタート／リセットボタンを誘導発光する
+    let tact_wait: bool =
+        (s.game.phase == app18.game.PHASE_STOPPED || s.game.phase == app18.game.PHASE_FINISHED) &&
+        !s.mech.mode_open && !s.mech.rank_open
+    s.mech.tact_hint_goal = if tact_wait { 1.0 } else { 0.0 }
+    s.mech.reduced_motion = s.reduced_motion
+
     app18.physics.mech_step_game(mut s.mech, dt, s.reduced_motion, is_active_game, s.game.streak)
     s.disp = app18.game.game_to_nixie(s.game)
 
-    // 印刷機の1行打刻・紙送りサウンド発火
+    // ランキング印刷機の1行印字サウンド（案A：SND_RANK_LINE 単音のみ・行ごとに微小な強弱とピッチ揺らぎ）
     if s.mech.pr_sfx_pulse {
-        let pitch: f32 = 0.94 + (s.mech.pr_step % 3).to_f32() * 0.05
-        app18.host.AudioHost.sfx(app18.synth.SND_PRINT, 0.72, 0.12, pitch)
-        app18.host.AudioHost.sfx(app18.synth.SND_TICK, 0.44, -0.08, 1.08)
+        let gain: f32 = 0.35 + (s.mech.pr_step % 4).to_f32() * 0.02
+        let pitch: f32 = 0.95 + (s.mech.pr_step % 6).to_f32() * 0.02
+        app18.host.AudioHost.sfx(app18.synth.SND_RANK_LINE, gain, 0.12, pitch)
+    }
+    // 印刷完了時の落ち着いたクラッチ解除＋紙止まり「カチャ…」1発
+    if s.mech.pr_done_sfx_pulse {
+        app18.host.AudioHost.sfx(app18.synth.SND_RANK_DONE, 0.34, 0.10, 1.0)
     }
 
     // ギア環境駆動音レイヤーの音量更新（ギア速度・印刷機稼働に応じて穏やかに変調）
     let target_gain: f32 = if s.mech.pr_active {
-        0.16
+        0.08
     } else if is_active_game {
         std.f32.clamp(0.05 + (s.mech.gear_speed - 0.7) * 0.016, 0.04, 0.22)
     } else if s.mech.active_timer > 0.0 {
@@ -466,7 +502,8 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
     let mode_settled: bool = std.f32.abs(s.mech.mode_blend - mode_goal) <= 0.002
         && std.f32.abs(s.mech.mode_meter_vel) <= 0.02
         && s.mech.mode_relay_pos <= 0.002
-    if s.reduced_motion && !is_active_game && zoom_settled && rank_settled && mode_settled && s.mech.active_timer <= 0.0 && s.mech.receipt_scroll <= 0.002 {
+    let tact_settled: bool = std.f32.abs(s.mech.tact_hint_goal - s.mech.tact_hint) <= 0.01
+    if s.reduced_motion && !is_active_game && zoom_settled && rank_settled && mode_settled && tact_settled && s.mech.active_timer <= 0.0 && s.mech.receipt_scroll <= 0.002 {
         if s.rest_frames >= 2 {
             return 0
         }

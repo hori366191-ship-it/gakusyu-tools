@@ -76,7 +76,17 @@ pub struct MechState {
     pub pr_speed: f32
     pub pr_drums: [f32; 8]
     pub pr_sfx_pulse: bool
+    // 印刷完了（pr_step > 12）フレームのみ true：クラッチ解除＋紙止まり音の1発発火用
+    pub pr_done_sfx_pulse: bool
+    // 再印刷直後に1度だけ開始パルスを立てるための内部アーム（mech_step_game で消費）
+    pub pr_reprint_pulse: bool
     pub pr_strike_kick: f32
+    // 紙面タップで拡大視点（view_mode=1）に入る前の戻り先視点（0=標準）
+    pub pr_paper_return_view: u32
+    // 待機中スタート／リセット照光スイッチの誘導発光（目標値・補間値・低モーション設定）
+    pub tact_hint_goal: f32
+    pub tact_hint: f32
+    pub reduced_motion: bool
     // ポインター視差（-1..1）
     pub ptr_x: f32
     pub ptr_y: f32
@@ -146,7 +156,13 @@ pub fn mech_new() -> MechState {
         pr_speed: 0.0,
         pr_drums: [0.0, 0.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9],
         pr_sfx_pulse: false,
+        pr_done_sfx_pulse: false,
+        pr_reprint_pulse: false,
         pr_strike_kick: 0.0,
+        pr_paper_return_view: 0,
+        tact_hint_goal: 0.0,
+        tact_hint: 0.0,
+        reduced_motion: false,
         ptr_x: 0.0,
         ptr_y: 0.0,
         cam_px: 0.0,
@@ -225,7 +241,10 @@ pub fn mech_open_ranking(mut m: MechState) {
     m.pr_feed_target = 0.14
     m.pr_speed = 0.0
     m.pr_sfx_pulse = false
+    m.pr_done_sfx_pulse = false
+    m.pr_reprint_pulse = false
     m.pr_strike_kick = 0.0
+    m.pr_paper_return_view = 0
     m.active_timer = 6.0
 }
 
@@ -236,6 +255,9 @@ pub fn mech_close_ranking(mut m: MechState) {
     m.pr_active = false
     m.view_mode = 0
     m.pr_sfx_pulse = false
+    m.pr_done_sfx_pulse = false
+    m.pr_reprint_pulse = false
+    m.pr_paper_return_view = 0
     m.active_timer = 3.0
 }
 
@@ -244,8 +266,11 @@ pub fn mech_open_mode(mut m: MechState) {
     m.rank_open = false
     m.pr_pending = false
     m.pr_active = false
+    m.pr_done_sfx_pulse = false
+    m.pr_reprint_pulse = false
     m.mode_open = true
     m.view_mode = 0
+    m.pr_paper_return_view = 0
     m.zoom_target = 1.0
     m.mode_gear_speed = std.f32.max(m.mode_gear_speed, 2.4)
     m.active_timer = 4.5
@@ -283,7 +308,9 @@ pub fn mech_reprint_ranking(mut m: MechState) {
     m.pr_feed = 0.14
     m.pr_feed_target = 0.14
     m.pr_speed = 7.5
-    m.pr_sfx_pulse = true
+    m.pr_sfx_pulse = false
+    m.pr_done_sfx_pulse = false
+    m.pr_reprint_pulse = true
     m.pr_strike_kick = 1.0
     m.active_timer = 5.0
 }
@@ -338,6 +365,7 @@ pub fn mech_step_game(mut m: MechState, raw_dt: f32, reduced_motion: bool, is_pl
     let dt0: f32 = app18.math.finite_or(raw_dt, 0.016)
     let dt: f32 = std.f32.clamp(dt0, 0.0005, 0.05)
     m.clock = m.clock + dt
+    m.reduced_motion = reduced_motion
 
     let motion_scale: f32 = if reduced_motion { 0.25 } else { 1.0 }
     let combo_idle: f32 = if is_playing { std.f32.min(streak.to_f32(), 10.0) * 0.42 } else { 0.0 }
@@ -456,7 +484,22 @@ pub fn mech_step_game(mut m: MechState, raw_dt: f32, reduced_motion: bool, is_pl
     m.mode_relay_pos = m.mode_relay_pos * std.f32.exp(-dt * 9.5)
     if m.mode_relay_pos < 0.002 { m.mode_relay_pos = 0.0 }
 
+    // 待機中スタート／リセット照光スイッチの誘導発光ヒント補間（待機中 1.0 ↔ プレイ中 0.0）
+    m.tact_hint = m.tact_hint + (m.tact_hint_goal - m.tact_hint) * std.f32.min(1.0, dt * 6.0)
+    if std.f32.abs(m.tact_hint_goal - m.tact_hint) < 0.01 {
+        m.tact_hint = m.tact_hint_goal
+    }
+
+    // 印刷パルスは毎ステップ開始時にクリア（同フレーム内で立てたものだけを1発として発火）
     m.pr_sfx_pulse = false
+    m.pr_done_sfx_pulse = false
+    // 再印刷（mech_reprint_ranking）直後の1フレームだけ開始パルスを立てる
+    if m.pr_reprint_pulse {
+        m.pr_reprint_pulse = false
+        if m.pr_active {
+            m.pr_sfx_pulse = true
+        }
+    }
     // カメラが印刷機へ十分近づいたら印刷稼働スタート
     if m.rank_open && m.pr_pending && m.rank_blend >= 0.72 {
         m.pr_pending = false
@@ -482,11 +525,16 @@ pub fn mech_step_game(mut m: MechState, raw_dt: f32, reduced_motion: bool, is_pl
                 // 見出し〜10位〜フッターまで 12 段階でガッ・ガッと紙送り＋活字打刻キック
                 m.pr_feed_target = std.f32.min(1.0, 0.14 + (m.pr_step.to_f32() / 12.0) * 0.86)
                 m.pr_speed = 10.2
-                m.pr_sfx_pulse = true
+                // reduced_motion 時は 60ms 間隔の連打を間引き、開始 1 発＋完了 1 発の計 2 発に抑える
+                if !reduced_motion {
+                    m.pr_sfx_pulse = true
+                }
                 m.pr_strike_kick = 1.0
             } else {
+                // 印刷完了フレーム：クラッチ解除＋紙止まり音を 1 発だけ鳴らす
                 m.pr_active = false
                 m.pr_feed_target = 1.0
+                m.pr_done_sfx_pulse = true
             }
         }
         // 8連活字ドラムが稼働中に各輪異なるリズムでカシャカシャ回転（打刻直後は急加速）
@@ -563,6 +611,20 @@ pub fn pick_printer(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32, radius_pad:
     // 右側面の手回しクランクハンドル周辺
     let hit_crank: bool = dx >= (4.2 - pad) && dx <= (6.6 + pad) && dz >= -(2.2 + pad) && dz <= (2.2 + pad)
     hit_body || hit_crank
+}
+
+// ランキング印刷機から伸びる印刷済み紙面帯の 3D タップ当たり判定（紙面タップで視点切替）
+pub fn pick_rank_paper(inv_vp: app18.math.Mat4, ndc_x: f32, ndc_y: f32, feed_p: f32, radius_pad: f32) -> bool {
+    let pad: f32 = std.f32.clamp(radius_pad, 0.0, 0.5) * 3.0
+    let f: f32 = std.f32.clamp(feed_p, 0.14, 1.0)
+    // 紙面の代表高さ平面でレイ交差を求める
+    let (ok, hx, hz) = ray_hit_plane_y(inv_vp, ndc_x, ndc_y, 2.00)
+    if !ok { return false }
+    // 紙メッシュのワールド配置（半幅 3.12、出口 z_exit、先端 z_tip）
+    let z_exit: f32 = PRINTER_CZ - 2.38
+    let z_tip: f32 = z_exit - 9.58 * f
+    let dx: f32 = hx - PRINTER_CX
+    std.f32.abs(dx) <= (3.12 + pad) && hz >= (z_tip - pad) && hz <= (z_exit + pad * 0.35)
 }
 
 // テーブル左側に配置するアンティーク機械式モード切替盤の中心座標

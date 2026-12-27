@@ -62,6 +62,87 @@
     border-color: rgba(255, 198, 128, .48);
     transform: none;
   }
+  /* 九九練習ボタン（#btn-calc）：起動直後の案内役としてアンティーク真鍮ハイライト＋穏やかな誘導アニメーション */
+  #btn-calc { position: relative; }
+  #corner-bar.visible #btn-calc:not(:disabled) {
+    color: #1a120b;
+    border-color: #ffe6b5;
+    background: linear-gradient(180deg, #ffd78a 0%, #f59b2d 52%, #d47118 100%);
+    box-shadow: 0 0 0 1px rgba(255, 226, 170, .55), 0 4px 14px rgba(245, 150, 40, .40), 0 0 14px rgba(255, 168, 60, .30), inset 0 1px 0 rgba(255, 248, 226, .78);
+    font-weight: 700;
+    text-shadow: 0 1px 0 rgba(255, 238, 204, .55);
+    padding-left: 30px;
+    /* シマーの擬似要素をクリップしつつ、スクロール可能領域（はみ出し計測）を増やさない */
+    overflow: hidden;
+    overflow: clip;
+    animation: calc-pulse 2.4s ease-in-out infinite;
+    transition: transform .12s ease, filter .18s ease, border-color .18s ease;
+  }
+  #corner-bar.visible #btn-calc:not(:disabled)::before {
+    content: '▶';
+    position: absolute; left: 11px; top: 50%;
+    font-size: 11px; line-height: 1; color: #5c2c06;
+    transform: translateY(-50%);
+    animation: calc-arrow-nudge 1.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+  /* シマーは ::after 全面の背景を横移動させるだけ（レイアウト再計算・はみ出しゼロ） */
+  #corner-bar.visible #btn-calc:not(:disabled)::after {
+    content: '';
+    position: absolute; inset: 0;
+    border-radius: inherit;
+    background-image: linear-gradient(100deg, rgba(255, 255, 255, 0) 42%, rgba(255, 252, 238, .82) 50%, rgba(255, 255, 255, 0) 58%);
+    background-size: 260% 100%;
+    background-repeat: no-repeat;
+    background-position: 0% 0;
+    opacity: 0;
+    animation: calc-shimmer 2.4s ease-in-out infinite;
+    pointer-events: none;
+  }
+  #corner-bar.visible #btn-calc:not(:disabled):hover { filter: brightness(1.09) saturate(1.06); }
+  #corner-bar.visible #btn-calc:not(:disabled):active { transform: scale(.97); filter: brightness(.95); }
+  #corner-bar.visible #btn-calc:not(:disabled):focus-visible { outline: 3px solid #ffe6b5; outline-offset: 2px; }
+  /* 現在画面が九九練習のとき：汎用 :disabled の灰色化を打ち消し、落ち着いた真鍮点灯バッジ表示にする */
+  #btn-calc[aria-current="page"] {
+    opacity: 1;
+    filter: none;
+    cursor: default;
+    color: #ffe6bd;
+    border-color: #f0b45c;
+    background: linear-gradient(180deg, rgba(86, 54, 22, .95) 0%, rgba(40, 25, 12, .98) 100%);
+    box-shadow: 0 0 0 1px rgba(255, 201, 120, .40), 0 0 12px rgba(255, 168, 60, .24), inset 0 1px 0 rgba(255, 236, 200, .30);
+    padding-left: 18px;
+    animation: none;
+    transform: none;
+  }
+  #btn-calc[aria-current="page"]::before,
+  #btn-calc[aria-current="page"]::after { content: none; animation: none; }
+  @keyframes calc-pulse {
+    0%, 100% {
+      box-shadow: 0 0 0 1px rgba(255, 226, 170, .55), 0 4px 14px rgba(245, 150, 40, .38), 0 0 12px rgba(255, 168, 60, .28), inset 0 1px 0 rgba(255, 248, 226, .78);
+    }
+    50% {
+      box-shadow: 0 0 0 2px rgba(255, 214, 140, .88), 0 6px 18px rgba(245, 150, 40, .55), 0 0 26px rgba(255, 178, 72, .62), inset 0 1px 0 rgba(255, 248, 226, .82);
+    }
+  }
+  @keyframes calc-arrow-nudge {
+    0%, 100% { transform: translateY(-50%) translateX(0); }
+    50% { transform: translateY(-50%) translateX(2px); }
+  }
+  @keyframes calc-shimmer {
+    0%, 52% { background-position: 0% 0; opacity: 0; }
+    60% { opacity: .9; }
+    92% { background-position: 100% 0; opacity: 0; }
+    100% { background-position: 100% 0; opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #corner-bar.visible #btn-calc:not(:disabled),
+    #corner-bar.visible #btn-calc:not(:disabled)::before,
+    #corner-bar.visible #btn-calc:not(:disabled)::after { animation: none; }
+  }
+  html.reduced-motion #corner-bar.visible #btn-calc:not(:disabled),
+  html.reduced-motion #corner-bar.visible #btn-calc:not(:disabled)::before,
+  html.reduced-motion #corner-bar.visible #btn-calc:not(:disabled)::after { animation: none; }
   .best-chip {
     border: 1px solid rgba(255, 168, 76, .42);
     background: rgba(24, 14, 7, .78); color: #ffd098;
@@ -106,6 +187,10 @@
     .corner-bar { right: 10px; max-width: calc(100vw - 20px); gap: 8px; }
     .pill { padding: 9px 12px; min-height: 42px; font-size: 13.5px; }
     .best-chip { padding: 9px 11px; min-height: 42px; font-size: 13px; }
+    /* 九九練習ボタンはモバイルでもタップ領域 44px 以上・折り返しなしを確保 */
+    #btn-calc { min-height: 46px; white-space: nowrap; }
+    #corner-bar.visible #btn-calc:not(:disabled) { padding: 9px 12px 9px 26px; }
+    #btn-calc[aria-current="page"] { padding: 9px 12px; }
   }
 </style>
 </head>
@@ -205,6 +290,24 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       btnView.setAttribute('aria-pressed', 'false');
       btnView.textContent = '視点切替';
     }
+  }
+  // viewMode と btnView のラベル・aria-pressed を画面種別に応じて一元更新する
+  function syncViewModeUi(vm) {
+    const n = Math.max(0, Math.min(4, vm | 0));
+    viewMode = n;
+    const labels = rankOpen
+      ? ['視点切替', '視点:紙面', '視点:斜め']
+      : (modeOpen
+        ? ['視点切替', '視点:斜め']
+        : ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄']);
+    const label = labels[Math.min(n, labels.length - 1)];
+    btnView.setAttribute('aria-pressed', n > 0 ? 'true' : 'false');
+    btnView.textContent = label;
+  }
+  function syncRankViewFromWasm() {
+    if (!rankOpen || !wasmExports || typeof wasmExports.app_game_info !== 'function' || !appHandle) return;
+    const vm = wasmExports.app_game_info(appHandle, 21) | 0;
+    syncViewModeUi(vm);
   }
   function setActiveScreen(screen) {
     const next = (screen === 'mode' || screen === 'rank') ? screen : 'calc';
@@ -667,10 +770,11 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     muted: false,
     peak: 0,
     ready: 0,
-    total: 12,
+    total: 14,
     lastSfx: -1,
     rawPcm: [],
     buffers: [],
+    pending: [],
     safariUnlocked: false,
     lastCheckTime: -1,
     lastCheckPerf: 0,
@@ -735,6 +839,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
     bindReverbIfReady();
     startGearLoopIfReady();
+    // コンテキスト再構築などで PCM が揃ったら、未到着キューに残っていた再生待ちも消化する
+    consumePendingSfx();
   }
 
   function buildAudioGraph(forceRebuild) {
@@ -766,9 +872,10 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       gearGain.gain.value = audioState.gearTarget;
 
       const comp = ac.createDynamicsCompressor();
-      comp.threshold.value = -10;
+      // 連続発火時の過度な持ち上げを抑える app19 同等のマスター設定
+      comp.threshold.value = -8;
       comp.knee.value = 12;
-      comp.ratio.value = 6;
+      comp.ratio.value = 3.5;
       comp.attack.value = 0.003;
       comp.release.value = 0.12;
 
@@ -809,23 +916,57 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       }
     } catch (_) {}
     wakeSafariAudio();
-    const ac = buildAudioGraph(false);
+    let ac = audioState.ac;
+    // 閉じられた AudioContext（iOS の interrupted 復帰やタブ復帰直後）はグラフごと再構築する
+    if (ac && ac.state === 'closed') {
+      ac = buildAudioGraph(true);
+    } else if (!ac) {
+      ac = buildAudioGraph(false);
+    }
     if (!ac) return;
-    if (!audioState.muted && ac.state === 'suspended') {
-      ac.resume().catch(() => {});
+    // suspended / interrupted はいずれも resume() を試みる
+    if (!audioState.muted && (ac.state === 'suspended' || ac.state === 'interrupted')) {
+      try { ac.resume().catch(() => {}); } catch (_) {}
     }
     if (audioState.master) {
       audioState.master.gain.setTargetAtTime(audioState.muted ? 0.0 : 0.92, ac.currentTime, 0.015);
     }
   }
 
-  function playSfx(id, gain, pan, pitch) {
-    audioState.lastSfx = id >>> 0;
-    if (audioState.muted) return;
+  // PCM キュー（上限16件・TTL 350ms）から該当 ID を即時再生して取り出す
+  function consumePendingSfx(onlyId) {
+    if (!audioState.pending.length) return;
+    const now = performance.now();
+    const keep = [];
+    const play = [];
+    for (let i = 0; i < audioState.pending.length; i++) {
+      const p = audioState.pending[i];
+      if (now - p.at > 350) continue; // 期限切れは破棄（遅れて突然鳴る現象を防止）
+      const ready = !!audioState.buffers[p.id];
+      if (ready && (onlyId === undefined || p.id === onlyId)) play.push(p);
+      else keep.push(p);
+    }
+    audioState.pending = keep;
+    for (let i = 0; i < play.length; i++) {
+      const p = play[i];
+      fireSfxNow(p.id, p.gain, p.pan, p.pitch);
+    }
+  }
+
+  // 解決済み AudioContext 上で即時発音する（resume 再帰呼び出しなし）
+  function fireSfxNow(id, gain, pan, pitch) {
     const ac = audioState.ac;
-    if (!ac || ac.state !== 'running') return;
-    const buf = audioState.buffers[id >>> 0];
-    if (!buf) return;
+    const idx = id >>> 0;
+    if (!ac || ac.state === 'closed') return;
+    const buf = audioState.buffers[idx];
+    if (!buf) {
+      // Worker PCM 到着前：短寿命キューへ積み、storePcm / syncBuffersToContext 完了時に再生する
+      const now = performance.now();
+      while (audioState.pending.length > 0 && now - audioState.pending[0].at > 350) audioState.pending.shift();
+      if (audioState.pending.length >= 16) audioState.pending.shift();
+      audioState.pending.push({ id: idx, gain, pan, pitch, at: now });
+      return;
+    }
     try {
       const src = ac.createBufferSource();
       src.buffer = buf;
@@ -843,6 +984,29 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       }
       src.start();
     } catch (_) {}
+  }
+
+  function playSfx(id, gain, pan, pitch) {
+    audioState.lastSfx = id >>> 0;
+    if (audioState.muted) return;
+    if (!audioState.ac || audioState.ac.state === 'closed') ensureAudio();
+    const ac = audioState.ac;
+    if (!ac || ac.state === 'closed') return;
+    if (ac.state === 'suspended' || ac.state === 'interrupted') {
+      // 初回操作の resume() 完了前に落とさず、解決直後に発音する
+      try {
+        ac.resume().then(() => fireSfxNow(id, gain, pan, pitch)).catch(() => {});
+      } catch (_) {}
+      return;
+    }
+    if (ac.state === 'running') {
+      fireSfxNow(id, gain, pan, pitch);
+      return;
+    }
+    // running / suspended / interrupted 以外は再構築してから発音を試みる
+    ensureAudio();
+    const ac2 = audioState.ac;
+    if (ac2 && ac2.state === 'running') fireSfxNow(id, gain, pan, pitch);
   }
 
   // 診断HUD用の迂回テスト音（Web Audio 出力経路を単体検証）
@@ -880,6 +1044,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       audioState.buffers[idx] = pcmToAudioBuffer(audioState.ac, f32);
       if (idx === 11) bindReverbIfReady();
       if (idx === 9) startGearLoopIfReady();
+      // 起動直後の操作でキューに積まれた未再生 SFX を即時再生
+      consumePendingSfx(idx);
     }
   }
 
@@ -925,7 +1091,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
           const ex = instance.exports;
           mem = ex.memory;
           if (typeof ex.__wasm_call_ctors === 'function') ex.__wasm_call_ctors();
-          const total = typeof ex.app_sound_count === 'function' ? (ex.app_sound_count() >>> 0) : 12;
+          const total = typeof ex.app_sound_count === 'function' ? (ex.app_sound_count() >>> 0) : 14;
           self.postMessage({ type: 'meta', total });
           for (let i = 0; i < total; i++) {
             if (typeof ex.app_sound === 'function') ex.app_sound(i);
@@ -1471,6 +1637,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     if (!wasmExports || !wasmExports.app_pointer || !appHandle) return;
     const [nx, ny, rad] = pointerToNdc(e);
     wasmExports.app_pointer(appHandle, kind, nx, ny, rad);
+    // 紙面タップ等で WASM 側の視点が変わったら JS 側 UI を即時同期
+    if (kind === 1 && rankOpen) syncRankViewFromWasm();
     if (e.pointerType === 'mouse' && typeof wasmExports.app_hover === 'function') {
       const hv = wasmExports.app_hover(appHandle) | 0;
       canvas.style.cursor = hv >= 0 ? 'pointer' : 'default';
@@ -1530,28 +1698,12 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       if (activeScreen === 'calc') code = 13;
     } else if (e.key === 'v' || e.key === 'V') {
       if (!cornerVisible) return;
-      if (rankOpen) {
-        viewMode = (viewMode + 1) % 3;
-        const rLabels = ['視点切替', '視点:紙面', '視点:斜め'];
-        btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
-        btnView.textContent = rLabels[viewMode];
-      } else if (modeOpen) {
-        viewMode = (viewMode + 1) % 2;
-        const mLabels = ['視点切替', '視点:斜め'];
-        btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
-        btnView.textContent = mLabels[viewMode];
-      } else {
-        viewMode = (viewMode + 1) % 5;
-        const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
-        btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
-        btnView.textContent = vLabels[viewMode];
-      }
+      const vCount = rankOpen ? 3 : (modeOpen ? 2 : 5);
+      syncViewModeUi((viewMode + 1) % vCount);
       code = 20 + viewMode;
     } else if (e.key === 'Escape') {
       if (viewMode !== 0) {
-        viewMode = 0;
-        btnView.setAttribute('aria-pressed', 'false');
-        btnView.textContent = '視点切替';
+        syncViewModeUi(0);
         code = 20;
       } else if (rankOpen) {
         setActiveScreen('calc');
@@ -1602,22 +1754,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     interacted = true;
     markUserInput();
     ensureAudio();
-    if (rankOpen) {
-      viewMode = (viewMode + 1) % 3;
-      const rLabels = ['視点切替', '視点:紙面', '視点:斜め'];
-      btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
-      btnView.textContent = rLabels[viewMode];
-    } else if (modeOpen) {
-      viewMode = (viewMode + 1) % 2;
-      const mLabels = ['視点切替', '視点:斜め'];
-      btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
-      btnView.textContent = mLabels[viewMode];
-    } else {
-      viewMode = (viewMode + 1) % 5;
-      const vLabels = ['視点切替', '視点:斜め', '視点:左寄', '視点:右寄', '視点:下寄'];
-      btnView.setAttribute('aria-pressed', viewMode > 0 ? 'true' : 'false');
-      btnView.textContent = vLabels[viewMode];
-    }
+    const vCount = rankOpen ? 3 : (modeOpen ? 2 : 5);
+    syncViewModeUi((viewMode + 1) % vCount);
     if (wasmExports && wasmExports.app_key && appHandle) {
       wasmExports.app_key(appHandle, 20 + viewMode);
     }
@@ -1900,6 +2038,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       const reduced = reducedParam === '1'
         ? 1
         : (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0);
+      // CSS 側のアニメーション停止（#btn-calc の脈動・シマー等）と連動させる
+      document.documentElement.classList.toggle('reduced-motion', reduced === 1);
 
       if (typeof wasmExports.app_state_size === 'function' && typeof wasmExports.app_init === 'function') {
         const sz = wasmExports.app_state_size() >>> 0;
@@ -1975,7 +2115,13 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
           else if (code === 11 || code === 12 || code === 13 || code === 16 || code === 19) setActiveScreen('calc');
           if (wasmExports?.app_key && appHandle) wasmExports.app_key(appHandle, code);
         },
-        pointer(kind, nx, ny, rad = 0.01) { if (kind === 1) { interacted = true; markUserInput(); ensureAudio(); } if (wasmExports?.app_pointer && appHandle) wasmExports.app_pointer(appHandle, kind, nx, ny, rad); },
+        pointer(kind, nx, ny, rad = 0.01) {
+          if (kind === 1) { interacted = true; markUserInput(); ensureAudio(); }
+          if (wasmExports?.app_pointer && appHandle) {
+            wasmExports.app_pointer(appHandle, kind, nx, ny, rad);
+            if (kind === 1 && rankOpen) syncRankViewFromWasm();
+          }
+        },
         openMode() {
           interacted = true; markUserInput(); ensureAudio();
           setActiveScreen('mode');

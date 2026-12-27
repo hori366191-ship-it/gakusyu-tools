@@ -483,9 +483,12 @@ test "reduced motion resting skip returns 0 and wakes on input" {
 }
 
 // ---------------------------------------------------------------------------
-// 3. 48kHz ステレオ PCM 合成 全12音の品質・不変条件テスト
+// 3. 48kHz ステレオ PCM 合成 全14音の品質・不変条件テスト
 // ---------------------------------------------------------------------------
-test "all 12 synthesized PCM sounds are stereo, finite, in [-1, 1], and non-silent" {
+test "all 14 synthesized PCM sounds are stereo, finite, in [-1, 1], and non-silent" {
+    assert app18.synth.SOUND_COUNT == 14
+    assert app18.synth.SND_RANK_LINE == 12
+    assert app18.synth.SND_RANK_DONE == 13
     for id in 0u32..app18.synth.SOUND_COUNT {
         let buf = app18.synth.synth_sound(id)
         assert buf.len() > 200
@@ -499,6 +502,15 @@ test "all 12 synthesized PCM sounds are stereo, finite, in [-1, 1], and non-sile
             if av > peak { peak = av }
         }
         assert peak > 0.02
+        // ランキング印刷機専用の新2音は案Aの設計尺（8160 / 10560 フレーム）どおり
+        if id == app18.synth.SND_RANK_LINE {
+            assert buf.len() == 8160 * 2
+            assert peak < 0.90
+        }
+        if id == app18.synth.SND_RANK_DONE {
+            assert buf.len() == 10560 * 2
+            assert peak < 0.90
+        }
     }
     // emit_sound もモック AudioHost 下で安全に完走する
     provide { app18.host.AudioHost.Mock } {
@@ -904,6 +916,73 @@ test "ranking printer 3d tap hits body and crank, sets hover 30, and triggers re
     }
 }
 
+test "ranking paper 3d tap toggles paper close-up view 1 and restores previous view" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        app18.app.app_key(mut s, 15)
+        for _ in 0u32..160 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.mech.rank_open
+        assert s.mech.rank_blend > 0.95
+        assert s.mech.pr_feed > 0.99
+        assert s.mech.view_mode == 0
+        assert s.mech.pr_paper_return_view == 0
+
+        // 視点0から紙面中央をタップ → hover 31・拡大視点1へ
+        let (_, _, vp0) = app18.renderer.compute_camera(s.render, s.mech)
+        let clip_p0 = app18.math.mat4_transform_pt(vp0, app18.math.v3(app18.physics.PRINTER_CX, 2.00, app18.physics.PRINTER_CZ - 5.0))
+        app18.app.app_pointer(mut s, 0, clip_p0.x, clip_p0.y, 0.01)
+        assert s.mech.hover_key == 31
+        assert app18.app.app_game_info(s, 21) == 0
+        app18.app.app_pointer(mut s, 1, clip_p0.x, clip_p0.y, 0.01)
+        assert s.mech.view_mode == 1
+        assert app18.app.app_game_info(s, 21) == 1
+        assert s.mech.pr_paper_return_view == 0
+        // 拡大視点のカメラ補間を進める
+        for _ in 0u32..40 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+
+        // 視点1で紙面を再タップ → 元の視点0へ復帰
+        let (_, _, vp1) = app18.renderer.compute_camera(s.render, s.mech)
+        let clip_p1 = app18.math.mat4_transform_pt(vp1, app18.math.v3(app18.physics.PRINTER_CX, 2.00, app18.physics.PRINTER_CZ - 7.10))
+        app18.app.app_pointer(mut s, 0, clip_p1.x, clip_p1.y, 0.01)
+        assert s.mech.hover_key == 31
+        app18.app.app_pointer(mut s, 1, clip_p1.x, clip_p1.y, 0.01)
+        assert s.mech.view_mode == 0
+        assert s.mech.pr_paper_return_view == 0
+
+        // 斜め視点2から紙面タップ → 視点1、再タップで視点2へ復帰
+        app18.app.app_key(mut s, 22)
+        for _ in 0u32..40 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.mech.view_mode == 2
+        let (_, _, vp2) = app18.renderer.compute_camera(s.render, s.mech)
+        let clip_p2 = app18.math.mat4_transform_pt(vp2, app18.math.v3(app18.physics.PRINTER_CX, 2.00, app18.physics.PRINTER_CZ - 2.60))
+        app18.app.app_pointer(mut s, 0, clip_p2.x, clip_p2.y, 0.01)
+        assert s.mech.hover_key == 31
+        app18.app.app_pointer(mut s, 1, clip_p2.x, clip_p2.y, 0.01)
+        assert s.mech.view_mode == 1
+        assert s.mech.pr_paper_return_view == 2
+        for _ in 0u32..40 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        let (_, _, vp2b) = app18.renderer.compute_camera(s.render, s.mech)
+        let clip_p2b = app18.math.mat4_transform_pt(vp2b, app18.math.v3(app18.physics.PRINTER_CX, 2.00, app18.physics.PRINTER_CZ - 7.10))
+        app18.app.app_pointer(mut s, 0, clip_p2b.x, clip_p2b.y, 0.01)
+        assert s.mech.hover_key == 31
+        app18.app.app_pointer(mut s, 1, clip_p2b.x, clip_p2b.y, 0.01)
+        assert s.mech.view_mode == 2
+        assert s.mech.pr_paper_return_view == 0
+    }
+}
+
 test "bake_tact_tex has valid 256x128 emerald base and two-row white text pixels" {
     let px = app18.textures.bake_tact_tex()
     assert px.len() == 256 * 128 * 4
@@ -927,4 +1006,202 @@ test "bake_tact_tex has valid 256x128 emerald base and two-row white text pixels
     assert top_txt > 400
     assert bot_txt > 300
     assert green_bg > 15000
+}
+
+// ---------------------------------------------------------------------------
+// 6. ランキング印刷機 効果音刷新（案A）のパルス検証
+// ---------------------------------------------------------------------------
+test "ranking printer emits 13 line pulses plus 1 done pulse, and reduced motion thins to 2 shots" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        // 通常モーション：開始1発＋12行＝13発の SND_RANK_LINE パルス、完了時に SND_RANK_DONE が1発
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        app18.app.app_key(mut s, 15)
+        let line_pulses: u32 = 0
+        let done_pulses: u32 = 0
+        let saw_active: bool = false
+        for _ in 0u32..200 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+            if s.mech.pr_active { saw_active = true }
+            if s.mech.pr_sfx_pulse { line_pulses += 1 }
+            if s.mech.pr_done_sfx_pulse { done_pulses += 1 }
+        }
+        assert saw_active
+        assert !s.mech.pr_active
+        assert line_pulses == 13
+        assert done_pulses == 1
+        // 再印刷（code=17）でも開始パルスが1発出て完了パルスが1発で終わる
+        app18.app.app_key(mut s, 17)
+        let line2: u32 = 0
+        let done2: u32 = 0
+        for _ in 0u32..160 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+            if s.mech.pr_sfx_pulse { line2 += 1 }
+            if s.mech.pr_done_sfx_pulse { done2 += 1 }
+        }
+        assert !s.mech.pr_active
+        assert line2 == 13
+        assert done2 == 1
+    }
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        // reduced_motion：60ms 連打は間引き、開始1発（SND_RANK_LINE）＋完了1発（SND_RANK_DONE）の計2発のみ
+        let s = app18.app.app_new(180909, true)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        app18.app.app_key(mut s, 15)
+        let line_pulses: u32 = 0
+        let done_pulses: u32 = 0
+        for _ in 0u32..200 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+            if s.mech.pr_sfx_pulse { line_pulses += 1 }
+            if s.mech.pr_done_sfx_pulse { done_pulses += 1 }
+        }
+        assert !s.mech.pr_active
+        assert s.mech.pr_feed > 0.99
+        assert line_pulses == 1
+        assert done_pulses == 1
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 7. 待機中ニキシー管完全消灯（PHASE_STOPPED のみ blank）
+// ---------------------------------------------------------------------------
+test "nixie display blanks only in stopped phase and lights from idle onward" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(777, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 起動直後（PHASE_STOPPED）：全管消灯（q_cur / elapsed_ds 等の数値フィールドは保持）
+        assert s.game.phase == app18.game.PHASE_STOPPED
+        assert s.disp.blank
+        assert s.disp.q_total == app18.game.TOTAL_QUESTIONS
+        // 九九練習の全景待機でも PHASE_STOPPED のまま消灯
+        app18.app.app_key(mut s, 19)
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.game.phase == app18.game.PHASE_STOPPED
+        assert s.disp.blank
+        // スタート／リセット押下（PHASE_IDLE）で初めて点灯
+        app18.app.app_key(mut s, 11)
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert !s.disp.blank
+        let (qa, qb) = app18.game.current_ab(s.game)
+        assert s.disp.a == qa && s.disp.b == qb
+        // プレイ中〜正解印字中（PLAYING / PRINTING）も点灯
+        answer_current_correctly(mut s)
+        let _ = app18.app.app_frame(mut s, 0.03, 1)
+        assert s.game.phase == app18.game.PHASE_PRINTING
+        assert !s.disp.blank
+        // 20問完走（PHASE_FINISHED）でも点灯維持
+        for _q in 1u32..20 {
+            for _ in 0u32..5 {
+                let _ = app18.app.app_frame(mut s, 0.04, 1)
+            }
+            assert !s.disp.blank
+            answer_current_correctly(mut s)
+            let _ = app18.app.app_frame(mut s, 0.03, 1)
+        }
+        assert s.game.phase == app18.game.PHASE_FINISHED
+        assert !s.disp.blank
+        assert s.disp.q_cur == app18.game.TOTAL_QUESTIONS
+        // 再度スタート→途中終了スイッチ（code=14）で PHASE_STOPPED に戻ると再び消灯
+        app18.app.app_key(mut s, 11)
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert !s.disp.blank
+        app18.app.app_key(mut s, 14)
+        assert s.game.phase == app18.game.PHASE_STOPPED
+        assert s.disp.blank
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 8. 待機中スタート／リセットボタン動的発光ヒント（tact_hint）と reduced_motion 回帰
+// ---------------------------------------------------------------------------
+test "tact hint glows in waiting states and settles after start, also under reduced motion" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 起動直後のモード切替盤表示中は発光ヒント不要（0.0）
+        let _ = app18.app.app_frame(mut s, 0.05, 1)
+        assert s.mech.tact_hint_goal == 0.0
+        assert s.mech.tact_hint < 0.05
+        // 九九練習の全景待機（PHASE_STOPPED・モード盤/ランキング閉）で発光ヒントが 1.0 へ収束
+        app18.app.app_key(mut s, 19)
+        for _ in 0u32..40 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.game.phase == app18.game.PHASE_STOPPED
+        assert s.mech.tact_hint_goal == 1.0
+        assert s.mech.tact_hint > 0.99
+        // スタート押下（PHASE_IDLE 以降）で 0.0 へ滑らかに減衰
+        app18.app.app_key(mut s, 11)
+        for _ in 0u32..40 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.game.phase == app18.game.PHASE_IDLE
+        assert s.mech.tact_hint_goal == 0.0
+        assert s.mech.tact_hint < 0.01
+        // 20問完走後の再挑戦待機（PHASE_FINISHED）で再び 1.0
+        for q in 0u32..20 {
+            answer_current_correctly(mut s)
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+            if q < 19 {
+                for _ in 0u32..5 {
+                    let _ = app18.app.app_frame(mut s, 0.04, 1)
+                }
+            }
+        }
+        assert s.game.phase == app18.game.PHASE_FINISHED
+        for _ in 0u32..40 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.mech.tact_hint_goal == 1.0
+        assert s.mech.tact_hint > 0.99
+        // ランキング画面を開いている間はヒントを消す
+        app18.app.app_key(mut s, 15)
+        for _ in 0u32..40 {
+            let _ = app18.app.app_frame(mut s, 0.05, 1)
+        }
+        assert s.mech.tact_hint_goal == 0.0
+        assert s.mech.tact_hint < 0.01
+    }
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        // reduced_motion：待機中も tact_hint は 1.0 へ収束し、静止スキップ（戻り値0）は従来どおり機能する
+        let s = app18.app.app_new(42, true)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 起動直後のモード盤でも従来どおり静止スキップへ移行できる（回帰なし）
+        let saw_skip_startup: bool = false
+        for _ in 0u32..120 {
+            let drew = app18.app.app_frame(mut s, 0.05, 1)
+            if drew == 0 { saw_skip_startup = true }
+        }
+        assert saw_skip_startup
+        // 九九練習の全景待機へ移行しても tact_hint が 1.0 に収束し、再び静止スキップへ入れる
+        app18.app.app_key(mut s, 19)
+        let saw_skip_calc: bool = false
+        for _ in 0u32..140 {
+            let drew = app18.app.app_frame(mut s, 0.05, 1)
+            if drew == 0 { saw_skip_calc = true }
+        }
+        assert saw_skip_calc
+        assert s.mech.tact_hint_goal == 1.0
+        assert s.mech.tact_hint > 0.99
+        assert s.mech.reduced_motion
+        // 入力が来たら即描画再開（戻り値 1）
+        app18.app.app_key(mut s, 11)
+        assert app18.app.app_frame(mut s, 0.016, 1) == 1
+    }
 }

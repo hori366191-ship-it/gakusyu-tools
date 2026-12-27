@@ -695,5 +695,7 @@ pub fn game_to_nixie(g: GameState) -> app18.renderer.NixieDisplay {
         elapsed_ds: current_elapsed_ds(g),
         error_flash: err_f,
         error_mask: emask,
+        // 待機中（起動直後・九九練習遷移直後・途中終了後・モード盤/ランキングからの戻り）は全管消灯
+        blank: g.phase == PHASE_STOPPED,
     }
 }

@@ -1947,6 +1947,21 @@ pub fn build_tact_btn_mesh() -> app18.math.MeshBuilder {
     mb
 }
 
+// 待機中スタート／リセット照光スイッチ周囲の柔らかなエメラルド光輪クワッド（基板面直上 Y=0.22、XZ平面）
+pub fn build_tact_glow_mesh() -> app18.math.MeshBuilder {
+    let mb = app18.math.mb_new()
+    let hw: f32 = 2.80
+    let hd: f32 = 2.20
+    let nrm = app18.math.v3(0.0, 1.0, 0.0)
+    let col = app18.math.v3(1.0, 1.0, 1.0)
+    let a0 = app18.math.mb_push_v(mut mb, app18.math.v3(-hw, 0.0, -hd), nrm, 0.0, 0.0, col, 0.5, 0.0, 0.0)
+    let a1 = app18.math.mb_push_v(mut mb, app18.math.v3(-hw, 0.0, hd), nrm, 0.0, 1.0, col, 0.5, 0.0, 0.0)
+    let a2 = app18.math.mb_push_v(mut mb, app18.math.v3(hw, 0.0, hd), nrm, 1.0, 1.0, col, 0.5, 0.0, 0.0)
+    let a3 = app18.math.mb_push_v(mut mb, app18.math.v3(hw, 0.0, -hd), nrm, 1.0, 0.0, col, 0.5, 0.0, 0.0)
+    app18.math.mb_quad(mut mb, a0, a1, a2, a3)
+    mb
+}
+
 // ミニトグルスイッチ金属レバー（原点＝支点）
 pub fn build_toggle_lever_mesh() -> app18.math.MeshBuilder {
     let mb = app18.math.mb_new()
