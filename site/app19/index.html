@@ -4004,6 +4004,9 @@
   ];
   const ADAPTIVE_SKIP_FRAMES = 6;
   const ADAPTIVE_SLOW_STREAK = 20;
+  // slow 判定 1 回を +2 として積算するリーキーバケット予算（slow 2 回分 = fast 1 回で -1）。
+  // 連続 slow は 20 回目（=40）で従来どおり降格し、16.7ms/33.3ms の交互コマ落ちでも確実に降格する。
+  const ADAPTIVE_SLOW_BUDGET = ADAPTIVE_SLOW_STREAK * 2;
   const ADAPTIVE_FAST_STREAK = 60;
   const ADAPTIVE_RECOVER_BASE = 90;
   const ADAPTIVE_RECOVER_MAX = 600;
@@ -4019,12 +4022,16 @@
     const i = Math.max(0, Math.min(ADAPTIVE_TIER_PROFILES.length - 1, Math.round(Number(step) || 0)));
     return ADAPTIVE_TIER_PROFILES[i];
   }
-  // rAF 生間隔（4.0〜34.0ms）からディスプレイ更新周期（60/90/120Hz）を推定する
+  // rAF 生間隔（4.0〜20.0ms）からディスプレイ更新周期（60/90/120Hz）を推定する
+  // 20ms 超のコマ落ち（30fps の 33.3ms 等）は 60Hz 端末の 2 vsync 落ちにすぎないため学習しない。
+  // 戻り値は 60Hz（16.67ms）より遅い値へ膨らまないよう 4.0〜16.67ms にクランプする。
   function estimateDisplayIntervalMs(prevMs, rawRafMs) {
+    const prev = (Number.isFinite(prevMs) && prevMs > 0)
+      ? Math.min(16.67, Math.max(4.0, prevMs))
+      : 16.67;
     const raw = Number(rawRafMs);
-    if (!(raw >= 4.0 && raw <= 34.0)) return (Number.isFinite(prevMs) && prevMs > 0) ? prevMs : 16.67;
-    const base = (Number.isFinite(prevMs) && prevMs > 0) ? prevMs : raw;
-    return base * 0.88 + raw * 0.12;
+    if (!(raw >= 4.0 && raw <= 20.0)) return prev;
+    return Math.min(16.67, Math.max(4.0, prev * 0.88 + raw * 0.12));
   }
   function computeExpectedFrameMs(displayMs) {
     const d = (Number.isFinite(displayMs) && displayMs > 0) ? displayMs : 16.67;
@@ -4059,9 +4066,10 @@
       const fastThreshold = expected * 1.15;
       const em = Number(elapsedMs);
       if (Number.isFinite(em) && em > slowThreshold) {
-        slowStreak++;
+        // slow は +2 加算。連続 20 回目（40）で 1 段降格する（従来の連続 20 回降格と同じタイミング）
+        slowStreak += 2;
         fastStreak = 0;
-        if (slowStreak >= ADAPTIVE_SLOW_STREAK && step > 0) {
+        if (slowStreak >= ADAPTIVE_SLOW_BUDGET && step > 0) {
           nextStep = step - 1;
           slowStreak = 0;
           cooldown = backoff;
@@ -4069,16 +4077,18 @@
           dropped = true;
         }
       } else if (Number.isFinite(em) && em < fastThreshold) {
+        // fast は slow 予算を 1 だけ減らす（全リセットしない）。交互コマ落ちでも降格に到達させる
         fastStreak++;
-        slowStreak = 0;
+        slowStreak = Math.max(0, slowStreak - 1);
         if (fastStreak >= ADAPTIVE_FAST_STREAK && cooldown === 0 && step < 4) {
           nextStep = step + 1;
           fastStreak = 0;
+          slowStreak = 0;
           cooldown = ADAPTIVE_RECOVER_BASE;
           recovered = true;
         }
       } else {
-        slowStreak = Math.max(0, slowStreak - 1);
+        // 中間帯は昇格側だけリセットする。slow 予算は増減させない（中間帯だけでは降格しない）
         fastStreak = 0;
       }
     }
@@ -4767,8 +4777,6 @@
       renderPaperTexture(mode);
     }
     if (tapeDirty) { tapeDirty = false; renderTapeTexture(); }
-    // 遅延ミップマップ生成は描画フレーム（app_frame 直前）のこの経路でのみ実行する
-    if (paperMipmapDue && paperMipmapPending) flushPaperMipmap();
   }
 
   function renderTapeTexture() {
@@ -5027,15 +5035,38 @@
   let paperFullSignature = '';             // 直近の全面描画時の構造シグネチャ
   let paperFullUpdates = 0;
   let paperPartialUpdates = 0;
-  let paperMipmapPending = false;
-  let paperMipmapDue = false;              // 次に flushDynamicTextures() が走る描画フレームでミップ生成する要求
-  let paperMipmapTimer = 0;
-  const PAPER_MIPMAP_DEBOUNCE_MS = 350;
+  let paperPartialMipUploads = 0;          // 帯部分更新で mip level 1 以降を即時転送した回数
   // 部分転送専用の帯キャンバス（高さは実際の帯高 bandH <= PAPER_BAND_MAX_H）
   const paperBandCanvas = document.createElement('canvas');
   paperBandCanvas.width = 1024;
   paperBandCanvas.height = PAPER_BAND_MAX_H;
   const paperBandCtx = paperBandCanvas.getContext('2d');
+  // フェーズ11：帯部分更新のミップチェーン即時更新（L=1..5 は 32px 境界アラインのカスケード縮小）
+  const PAPER_MIP_MAX_LEVEL = Math.floor(Math.log2(Math.max(1024, 2048))); // 1024x2048 なら 11
+  const PAPER_MIP_CASCADE_LEVELS = Math.min(5, PAPER_MIP_MAX_LEVEL);
+  const PAPER_MIP_CASCADE_ALIGN = 1 << PAPER_MIP_CASCADE_LEVELS; // 32px 境界
+  const PAPER_MIP_BAND_MAX_ALIGNED_H = 192; // 帯高 160px + 境界アライン余裕（32px × 6）
+  // 各レベルの作業キャンバスは初回アクセス時に固定サイズで確保し、以後は再利用する（GC ゼロ）
+  const paperMipLayers = [];
+  function getPaperMipLayer(level) {
+    let layer = paperMipLayers[level];
+    if (layer) return layer;
+    const lw = Math.max(1, 1024 >> level);
+    const lh = level <= PAPER_MIP_CASCADE_LEVELS
+      ? Math.max(1, PAPER_MIP_BAND_MAX_ALIGNED_H >> level)
+      : Math.max(1, 2048 >> level);
+    const canvas = document.createElement('canvas');
+    canvas.width = lw;
+    canvas.height = lh;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (ctx) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+    }
+    layer = { canvas, ctx, width: lw, height: lh };
+    paperMipLayers[level] = layer;
+    return layer;
+  }
   let typedBuffer = '';
   const PAPER_MARGIN_X = 1024 * 0.16;      // u = 0.16（打点 X=0 に完全一致）
   const PAPER_CHAR_STEP = 1024 / 30;       // 34.133px（CHAR_STEP_X / 6.36 に完全一致）
@@ -5526,11 +5557,8 @@
     } else {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, paperCanvas);
     }
-    // 全面更新は即時ミップ生成（遅延中の部分更新分もここで確定）
+    // 全面更新は従来どおり即時ミップ生成（部分更新側は帯ごとの即時転送で整合させる）
     gl.generateMipmap(gl.TEXTURE_2D);
-    paperMipmapPending = false;
-    paperMipmapDue = false;
-    if (paperMipmapTimer) { clearTimeout(paperMipmapTimer); paperMipmapTimer = 0; }
     paperFullSignature = computePaperStructureSignature();
     paperFullUpdates++;
   }
@@ -5619,6 +5647,52 @@
     }
   }
 
+  // フェーズ11：帯部分更新に合わせて mip level 1..maxLevel の該当帯だけを即時 texSubImage2D する
+  // L=1..5 は 32px 境界にアラインした範囲を 1/2 ずつカスケード縮小して継ぎ目なく更新し、
+  // L=6 以降はテクスチャ全体が 16×32 以下になるため直接縮小した帯を転送する。
+  // 呼び出し前提：tex は bind 済み、UNPACK_ALIGNMENT=1、renderPaperFull 済み（mip チェーン確保済み）
+  function updatePaperBandMipChain(tex, bandY, bandH) {
+    const w = 1024, h = 2048;
+    const alignY0 = Math.max(0, (bandY >> PAPER_MIP_CASCADE_LEVELS) << PAPER_MIP_CASCADE_LEVELS);
+    const alignY1 = Math.min(h, ((bandY + bandH + PAPER_MIP_CASCADE_ALIGN - 1) >> PAPER_MIP_CASCADE_LEVELS) << PAPER_MIP_CASCADE_LEVELS);
+    const alignH = Math.min(PAPER_MIP_BAND_MAX_ALIGNED_H, Math.max(PAPER_MIP_CASCADE_ALIGN, alignY1 - alignY0));
+    let prevLayer = null;
+    let prevW = 0;
+    let prevH = 0;
+    for (let L = 1; L <= PAPER_MIP_MAX_LEVEL; L++) {
+      const layer = getPaperMipLayer(L);
+      if (!layer || !layer.ctx) return;
+      let lw, subH, dstY;
+      if (L <= PAPER_MIP_CASCADE_LEVELS) {
+        // 前段（L-1、L=1 は paperCanvas のアライン帯）を 1/2 縮小し、同じ相対位置へ転送
+        lw = Math.min(layer.width, Math.max(1, w >> L));
+        const texLh = Math.max(1, h >> L);
+        subH = Math.min(layer.height, texLh - (alignY0 >> L), Math.max(1, alignH >> L));
+        dstY = Math.min(alignY0 >> L, Math.max(0, texLh - subH));
+        if (L === 1) {
+          layer.ctx.drawImage(paperCanvas, 0, alignY0, w, alignH, 0, 0, lw, subH);
+        } else {
+          layer.ctx.drawImage(prevLayer.canvas, 0, 0, prevW, prevH, 0, 0, lw, subH);
+        }
+      } else {
+        // L>=6：対応する paperCanvas のソース帯を直接縮小（lw/subH は 1 未満にしない）
+        const texLh = Math.max(1, h >> L);
+        lw = Math.min(layer.width, Math.max(1, w >> L));
+        const y0 = Math.max(0, Math.min(texLh - 1, bandY >> L));
+        const y1 = Math.min(texLh, Math.max(y0 + 1, (bandY + bandH + (1 << L) - 1) >> L));
+        subH = Math.min(layer.height, Math.max(1, y1 - y0));
+        dstY = Math.min(y0, Math.max(0, texLh - subH));
+        const srcY = Math.max(0, Math.min(h - 1, dstY << L));
+        const srcH = Math.max(1, Math.min(h - srcY, subH << L));
+        layer.ctx.drawImage(paperCanvas, 0, srcY, w, srcH, 0, 0, lw, subH);
+      }
+      gl.texSubImage2D(gl.TEXTURE_2D, L, 0, dstY, lw, subH, gl.RGBA, gl.UNSIGNED_BYTE, layer.canvas);
+      prevLayer = layer;
+      prevW = lw;
+      prevH = subH;
+    }
+  }
+
   // フェーズ7 P7-5：現在行帯域だけをベース紙面から復元して再描画し、texSubImage2D で部分転送する
   function renderPaperBandPartial(tex, band) {
     const w = 1024, h = 2048;
@@ -5644,40 +5718,9 @@
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, bandY, w, bandH, gl.RGBA, gl.UNSIGNED_BYTE, paperBandCanvas);
     paperPartialUpdates++;
-    // 4. ミップマップは最後の打鍵から 350ms 無入力で確定する真のデバウンスで 1 回だけ生成
-    schedulePaperMipmapFlush();
-  }
-
-  // フェーズ7 P7-5：遅延ミップマップ生成（フェーズ10：350ms の真のデバウンス）
-  // 部分更新ごとに既存タイマーを破棄して張り直し「最後の打鍵から 350ms 無入力で確定」させる。
-  // タイマーは「生成要求を立てて描画ループを起こす」だけにし、GL コマンドは描画フレーム内
-  // （flushDynamicTextures → app_frame）でのみ発行する（preserveDrawingBuffer: false 対策）
-  function schedulePaperMipmapFlush() {
-    paperMipmapPending = true;
-    if (paperMipmapTimer) {
-      clearTimeout(paperMipmapTimer);
-      paperMipmapTimer = 0;
-    }
-    paperMipmapTimer = setTimeout(() => {
-      paperMipmapTimer = 0;
-      if (paperMipmapPending) {
-        paperMipmapDue = true;
-        wakeLoop(true);
-      }
-    }, PAPER_MIPMAP_DEBOUNCE_MS);
-  }
-
-  // 描画フレーム（flushDynamicTextures）専用：単独呼び出しで GL コマンドを発行しない
-  function flushPaperMipmap() {
-    paperMipmapPending = false;
-    paperMipmapDue = false;
-    if (paperMipmapTimer) { clearTimeout(paperMipmapTimer); paperMipmapTimer = 0; }
-    if (!isGlReady() || !wasmExports || !appHandle) return;
-    const texId = wasmExports.app_paper_tex_id ? (wasmExports.app_paper_tex_id(appHandle) >>> 0) : 0;
-    const tex = textures[texId];
-    if (!tex) return;
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    // 4. mip level 1 以降も帯だけ即時更新する（350ms 遅延 generateMipmap を廃止し打鍵フレームで最終濃度）
+    updatePaperBandMipChain(tex, bandY, bandH);
+    paperPartialMipUploads++;
   }
 
   // 3. 左下アンティーク原稿用紙へ拡大しても本物に読める英文タイプライター原稿を合成転送！
@@ -9521,11 +9564,6 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       saveSessionSnapshot();
-      // 遅延中のミップマップは要求フラグだけ残し、可視復帰後の描画フレームで確定させる
-      if (paperMipmapPending) {
-        paperMipmapDue = true;
-        if (paperMipmapTimer) { clearTimeout(paperMipmapTimer); paperMipmapTimer = 0; }
-      }
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
@@ -9545,7 +9583,6 @@
       // フェーズ7 P7-3：可視復帰時はスリープ状態から即座に描画ループを再開
       wakeLoop(true);
       markAdaptiveSkipFrames();
-      if (paperMipmapPending) paperMipmapDue = true;
       if (!audioState.muted && audioState.ac && (audioState.ac.state === 'suspended' || audioState.ac.state === 'interrupted')) {
         audioIdleSuspended = false;
         audioState.lastAcTime = -1;
@@ -9659,10 +9696,11 @@
       lastRafTs = ts;
       return;
     }
-    // フェーズ10：rAF 生間隔（4.0〜34.0ms）からディスプレイ更新周期（60/90/120Hz）を推定する
+    // フェーズ10：rAF 生間隔（4.0〜20.0ms）からディスプレイ更新周期（60/90/120Hz）を推定する
+    // 20ms 超のコマ落ち（30fps の 33.3ms 等）は推定に取り込まない（30fps 誤学習の防止）
     if (lastRafTs) {
       const rawRafMs = ts - lastRafTs;
-      if (rawRafMs >= 4.0 && rawRafMs <= 34.0) {
+      if (rawRafMs >= 4.0 && rawRafMs <= 20.0) {
         displayIntervalMs = estimateDisplayIntervalMs(displayIntervalMs, rawRafMs);
         expectedMs = computeExpectedFrameMs(displayIntervalMs);
       }
@@ -9694,13 +9732,7 @@
     // フェーズ7 P7-3：完全静止（app_frame==0）またはモーダル表示中の静止で rAF を完全スリープ
     // （診断パネル表示中は FPS 表示更新のため継続。入力・シート開閉・リサイズ等の wakeLoop で即復帰）
     if (!diagOpen && (drew === 0 || (anySheetOpen() && resting))) {
-      // 未確定ミップが残る場合は即スリープせず、次の描画フレームで flushDynamicTextures() 経由で確定させる
-      if (paperMipmapPending) {
-        paperMipmapDue = true;
-        if (paperMipmapTimer) { clearTimeout(paperMipmapTimer); paperMipmapTimer = 0; }
-        wakeLoop(true);
-        return;
-      }
+      // ミップは部分更新時に即時転送済みのため、静止時は追加の描画フレームを待たずスリープする
       enterLoopSleep();
     }
   }
@@ -10155,6 +10187,7 @@
           activeSamples: qualityTier === 0 ? 1 : activeSamples, activeHdrFmt,
           qualityTier, tierLocked, scaleLocked, adaptiveStep, adaptiveSkipFrames,
           maxMobileOutPixels, displayIntervalMs, expectedMs,
+          slowStreak, fastStreak, recoverCooldown, recoverBackoff,
           wasmViewMode: wasmExports?.app_view_mode ? (wasmExports.app_view_mode(appHandle) >>> 0) : -1,
           audioReady: audioState.ready,
           audioTotal: audioState.total,
@@ -10167,8 +10200,8 @@
           loopSleeping,
           audioIdleSuspended,
           paperPartialUpdates,
+          paperPartialMipUploads,
           paperFullUpdates,
-          paperMipmapPending,
           wasmResizeApplied,
           bgmOutputConnected: !!(gymPlayer && typeof gymPlayer.getState === 'function' && gymPlayer.getState().outputConnected),
         };
@@ -10182,14 +10215,13 @@
           audioIdleSuspended,
           audioState: audioState.ac ? audioState.ac.state : 'idle',
           paperPartialUpdates,
+          paperPartialMipUploads,
           paperFullUpdates,
-          paperMipmapPending,
           bgmOutputConnected: !!(bgmState && bgmState.outputConnected),
           diagOpen,
           resting,
           anySheetOpen: anySheetOpen(),
           wasmResizeApplied,
-          paperMipmapDue,
           qualityTier,
           adaptiveSkipFrames,
           analyserConnected: !!audioState.analyserConnected,

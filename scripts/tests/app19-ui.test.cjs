@@ -1313,7 +1313,7 @@ test('P7-3 static contract: rAF 完全スリープ＆統一復帰 wakeLoop・syn
     assert.match(html, /function syncSize\(forceImmediate\) \{/);
     assert.match(html, /window\.addEventListener\('resize', \(\) => \{ sizeDirty = true; syncSize\(\); \}\)/);
     // 観測フック
-    assert.match(html, /getPowerState\(\) \{[\s\S]*?loopSleeping,[\s\S]*?audioIdleSuspended,[\s\S]*?paperPartialUpdates,[\s\S]*?paperFullUpdates,[\s\S]*?paperMipmapPending,[\s\S]*?bgmOutputConnected:/);
+    assert.match(html, /getPowerState\(\) \{[\s\S]*?loopSleeping,[\s\S]*?audioIdleSuspended,[\s\S]*?paperPartialUpdates,[\s\S]*?paperPartialMipUploads,[\s\S]*?paperFullUpdates,[\s\S]*?bgmOutputConnected:/);
     // __appTest / __app19Debug 経由の操作でも復帰（読み取り系は起こさない）
     assert.match(html, /window\.__appTest\[key\] = function \(\.\.\.args\) \{\s*wakeLoop\(true\);/);
     assert.match(html, /window\.__app19Debug = window\.__appTest;/);
@@ -1382,19 +1382,19 @@ test('P7-5 static contract: 用紙帯域部分更新・ミップ遅延生成・l
     assert.match(html, /function renderPaperBandPartial\(tex, band\) \{/);
     assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);/);
     assert.match(html, /if \(bandY < 0\) return null;/);
-    assert.match(html, /const PAPER_MIPMAP_DEBOUNCE_MS = 350;/);
-    // 遅延ミップは「要求フラグ＋wakeLoop」だけを立て、GL 生成は描画フレーム（flushDynamicTextures）経由のみ
-    assert.match(html, /function schedulePaperMipmapFlush\(\) \{[\s\S]*?paperMipmapPending = true;[\s\S]*?paperMipmapDue = true;[\s\S]*?wakeLoop\(true\);[\s\S]*?PAPER_MIPMAP_DEBOUNCE_MS/);
-    const mipBody = /function flushPaperMipmap\(\) \{([\s\S]*?)\n  \}/.exec(html);
-    assert.ok(mipBody, 'flushPaperMipmap 関数定義');
-    assert.match(mipBody[1], /gl\.generateMipmap\(gl\.TEXTURE_2D\);/);
-    assert.doesNotMatch(mipBody[1], /wakeLoop\(/, 'flushPaperMipmap は wakeLoop を直接呼ばない（描画フレーム専用）');
-    assert.match(html, /function flushDynamicTextures\(\) \{[\s\S]*?if \(paperMipmapDue && paperMipmapPending\) flushPaperMipmap\(\);/);
-    // loop() の静止スリープ判定前に未確定ミップが残る場合は即スリープせず、もう 1 フレーム描画させる
-    assert.match(html, /if \(paperMipmapPending\) \{\s*paperMipmapDue = true;[\s\S]*?wakeLoop\(true\);[\s\S]*?return;\s*\}\s*enterLoopSleep\(\);/);
+    // フェーズ11：350ms 遅延 generateMipmap は廃止し、帯部分更新で mip level 1 以降も即時転送する
+    assert.doesNotMatch(html, /PAPER_MIPMAP_DEBOUNCE_MS|schedulePaperMipmapFlush|flushPaperMipmap|paperMipmapPending|paperMipmapDue|paperMipmapTimer/);
+    assert.match(html, /function updatePaperBandMipChain\(tex, bandY, bandH\) \{/);
+    assert.match(html, /function getPaperMipLayer\(level\) \{/);
+    assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, L, 0, dstY, lw, subH, gl\.RGBA, gl\.UNSIGNED_BYTE, layer\.canvas\);/);
+    // 部分更新は帯の level 0 転送直後に mip チェーンを即時更新する
+    assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);\s*\n\s*paperPartialUpdates\+\+;\s*\n\s*\/\/ 4\.[^\n]*\n\s*updatePaperBandMipChain\(tex, bandY, bandH\);\s*\n\s*paperPartialMipUploads\+\+;/);
+    const bandBody = /function renderPaperBandPartial\(tex, band\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(bandBody, 'renderPaperBandPartial 関数定義');
+    assert.doesNotMatch(bandBody[1], /gl\.generateMipmap\s*\(/, '帯部分更新では generateMipmap を呼ばない');
     assert.match(html, /paperFullSignature = computePaperStructureSignature\(\);/);
-    // 全面更新時は即時ミップ生成、部分更新時は遅延
-    assert.match(html, /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*paperMipmapPending = false;/);
+    // 全面更新時は即時 generateMipmap を維持
+    assert.match(html, /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*paperFullSignature = computePaperStructureSignature\(\);/);
     // 通常入力は部分更新、確定・切替系は全面更新
     assert.match(html, /typedBuffer = \(typedBuffer \+ IDX_CHAR\[idx\]\)\.slice\(0, 22\);[\s\S]*?markPaperPartialDirty\(\);/);
     assert.match(html, /function revealHintChar\(\) \{[\s\S]*?markPaperPartialDirty\(\);/);
@@ -1646,103 +1646,143 @@ test('回帰 static contract: syncSize ガード・wasmResizeApplied・webglcont
   }
 });
 
-function createMipmapHarness() {
-  const flushDynSrc = extractIndentedFunction(BUILT_HTML, /function flushDynamicTextures\(\) \{/);
-  const flushMipSrc = extractIndentedFunction(BUILT_HTML, /function flushPaperMipmap\(\) \{/);
-  const scheduleSrc = extractIndentedFunction(BUILT_HTML, /function schedulePaperMipmapFlush\(\) \{/);
-  const sleepSrc = extractIndentedFunction(BUILT_HTML, /function enterLoopSleep\(\) \{/);
+function createBandMipHarness() {
+  const defsStart = BUILT_HTML.indexOf('// フェーズ11：帯部分更新のミップチェーン即時更新');
+  const defsEnd = BUILT_HTML.indexOf("let typedBuffer = '';", defsStart);
+  assert.ok(defsStart > 0 && defsEnd > defsStart, '帯ミップ定義ブロックが見つかる');
+  const defsSrc = BUILT_HTML.slice(defsStart, defsEnd);
+  const updateSrc = extractIndentedFunction(BUILT_HTML, /function updatePaperBandMipChain\(tex, bandY, bandH\) \{/);
   const code = `
-    let paperDirty = false, paperPartialDirty = false, tapeDirty = false;
-    let paperMipmapPending = false, paperMipmapDue = false, paperMipmapTimer = 0;
-    let rafId = 5, loopSleeping = false;
+    let canvasSeq = 0;
+    let createdCount = 0;
     const glCalls = [];
-    const wakeCalls = [];
-    const cancelled = [];
-    const timers = [];
-    let timerSeq = 1;
-    const PAPER_MIPMAP_DEBOUNCE_MS = 350;
-    const gl = { TEXTURE_2D: 3553, bindTexture() { glCalls.push('bind'); }, generateMipmap() { glCalls.push('mipmap'); } };
-    const textures = { 7: {} };
-    const wasmExports = { app_paper_tex_id: () => 7 };
-    const appHandle = 1;
-    function isGlReady() { return true; }
-    function wakeLoop(v) { wakeCalls.push(v); }
-    function setTimeout(fn, ms) { const id = timerSeq++; timers.push({ id, fn, ms }); return id; }
-    function clearTimeout(id) { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); }
-    function cancelAnimationFrame(id) { cancelled.push(id); }
-    function renderPaperTexture() {}
-    function renderTapeTexture() {}
-    ${flushDynSrc}
-    ${flushMipSrc}
-    ${scheduleSrc}
-    ${sleepSrc}
-    globalThis.__mip = {
-      schedulePaperMipmapFlush,
-      flushDynamicTextures,
-      enterLoopSleep,
-      fireTimers() {
-        const q = timers.splice(0);
-        for (const t of q) t.fn();
+    const paperCanvas = { _id: 'PAPER' };
+    const document = {
+      createElement(tag) {
+        if (tag !== 'canvas') throw new Error('unexpected tag: ' + tag);
+        createdCount++;
+        const id = 'mip' + (++canvasSeq);
+        const draws = [];
+        let opts = null;
+        const ctx = {
+          imageSmoothingEnabled: false,
+          imageSmoothingQuality: 'low',
+          _draws: draws,
+          drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh) {
+            draws.push({ src: src && src._id ? src._id : 'unknown', sx, sy, sw, sh, dx, dy, dw, dh });
+          },
+        };
+        const canvas = {
+          _id: id,
+          width: 0,
+          height: 0,
+          getContext(type, o) { opts = o || null; return ctx; },
+          _ctx: ctx,
+          _getOpts() { return opts; },
+        };
+        return canvas;
       },
+    };
+    const gl = {
+      TEXTURE_2D: 3553,
+      RGBA: 6408,
+      UNSIGNED_BYTE: 5121,
+      texSubImage2D(target, level, x, y, w, h, fmt, type, pixels) {
+        glCalls.push({
+          target, level, x, y, w, h, fmt, type,
+          canvasId: pixels && pixels._id ? pixels._id : 'unknown',
+        });
+      },
+      generateMipmap() { glCalls.push({ generateMipmap: true }); },
+    };
+    ${defsSrc}
+    ${updateSrc}
+    globalThis.__bandMip = {
+      updatePaperBandMipChain,
       state() {
         return {
-          paperMipmapPending, paperMipmapDue, paperMipmapTimer, rafId, loopSleeping,
-          glCalls: glCalls.slice(), wakeCalls: wakeCalls.slice(), cancelled: cancelled.slice(), timers: timers.length,
+          created: createdCount,
+          calls: glCalls.map((c) => Object.assign({}, c)),
+          layers: paperMipLayers.map((l) => l ? {
+            id: l.canvas._id,
+            width: l.width,
+            height: l.height,
+            canvasWidth: l.canvas.width,
+            canvasHeight: l.canvas.height,
+            alphaFalse: !!(l.canvas._getOpts() && l.canvas._getOpts().alpha === false),
+            smoothing: l.ctx.imageSmoothingEnabled,
+            quality: l.ctx.imageSmoothingQuality,
+            draws: l.ctx._draws.slice(),
+          } : null),
         };
       },
     };
   `;
   const ctx = vm.createContext({});
   vm.runInContext(code, ctx);
-  return ctx.__mip;
+  return ctx.__bandMip;
 }
 
-test('回帰（P7-5 整合）: enterLoopSleep は GL を発行せず、遅延ミップは描画フレーム内の flushDynamicTextures で確定', () => {
-  const m = createMipmapHarness();
-  // 部分更新相当: 180ms タイマーを設置するが GL コマンドは発行しない
-  m.schedulePaperMipmapFlush();
+test('回帰（フェーズ11）: 帯部分更新で mip level 1..11 を該当帯だけ即時 texSubImage2D（generateMipmap 不使用・GC ゼロ）', () => {
+  const m = createBandMipHarness();
+  m.updatePaperBandMipChain({}, 1916, 132);
   let st = toHostPlain(m.state());
-  assert.equal(st.paperMipmapPending, true);
-  assert.equal(st.paperMipmapDue, false);
-  assert.equal(st.timers, 1);
-  assert.deepEqual(st.wakeCalls, []);
-  assert.deepEqual(st.glCalls, []);
+  assert.equal(st.calls.length, 11, 'mip level 1..11 の 11 回');
+  assert.deepEqual(st.calls.map((c) => c.level), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.ok(st.calls.every((c) => !c.generateMipmap), 'updatePaperBandMipChain は generateMipmap を呼ばない');
+  for (const c of st.calls) {
+    assert.equal(c.target, 3553);
+    assert.equal(c.x, 0);
+    assert.equal(c.fmt, 6408);
+    assert.equal(c.type, 5121);
+    const texW = Math.max(1, 1024 >> c.level);
+    const texH = Math.max(1, 2048 >> c.level);
+    assert.ok(c.w >= 1 && c.h >= 1, `level ${c.level}: 幅高さ >= 1`);
+    assert.ok(c.y >= 0 && c.x + c.w <= texW && c.y + c.h <= texH, `level ${c.level}: テクスチャ範囲内`);
+    const layer = st.layers[c.level];
+    assert.equal(layer.width, texW);
+    assert.equal(layer.height, c.level <= 5 ? Math.max(1, 192 >> c.level) : texH);
+    assert.ok(c.w <= layer.canvasWidth && c.h <= layer.canvasHeight, `level ${c.level}: 作業キャンバス範囲内`);
+    assert.equal(c.canvasId, layer.id, `level ${c.level}: 対応する作業キャンバスを転送`);
+    assert.equal(layer.alphaFalse, true, 'alpha:false の作業キャンバス');
+    assert.equal(layer.smoothing, true);
+    assert.equal(layer.quality, 'high');
+  }
+  // L=1..5: 32px 境界アライン（1888..2048）を 1/2 ずつカスケード縮小
+  assert.deepEqual(
+    st.calls.slice(0, 5).map((c) => [c.level, c.y, c.w, c.h]),
+    [[1, 944, 512, 80], [2, 472, 256, 40], [3, 236, 128, 20], [4, 118, 64, 10], [5, 59, 32, 5]],
+  );
+  assert.deepEqual(st.layers[1].draws[0], { src: 'PAPER', sx: 0, sy: 1888, sw: 1024, sh: 160, dx: 0, dy: 0, dw: 512, dh: 80 });
+  assert.equal(st.layers[2].draws[0].src, 'mip1');
+  assert.equal(st.layers[5].draws[0].src, 'mip4');
+  // L>=6: paperCanvas の帯から直接縮小
+  assert.deepEqual(st.layers[6].draws[0], { src: 'PAPER', sx: 0, sy: 1856, sw: 1024, sh: 192, dx: 0, dy: 0, dw: 16, dh: 3 });
+  assert.deepEqual(st.calls[10], { target: 3553, level: 11, x: 0, y: 0, w: 1, h: 1, fmt: 6408, type: 5121, canvasId: 'mip11' });
 
-  // タイマー未満了のうちに描画フレームが来ても、debounce 中はまだミップを生成しない
-  m.flushDynamicTextures();
+  // 2 回目: 作業キャンバスは再利用され新規作成されない（GC ゼロ）
+  m.updatePaperBandMipChain({}, 1916, 132);
   st = toHostPlain(m.state());
-  assert.deepEqual(st.glCalls, []);
-  assert.equal(st.paperMipmapPending, true);
+  assert.equal(st.created, 11, 'レベルの作業キャンバスは初回のみ生成');
+  assert.equal(st.calls.length, 22);
 
-  // タイマー満了: 生成要求フラグを立てて wakeLoop(true) するだけ（GL コマンドは発行しない）
-  m.fireTimers();
-  st = toHostPlain(m.state());
-  assert.equal(st.paperMipmapPending, true);
-  assert.equal(st.paperMipmapDue, true);
-  assert.deepEqual(st.wakeCalls, [true]);
-  assert.deepEqual(st.glCalls, [], 'タイマー経由で generateMipmap を呼ばない');
-  assert.equal(st.timers, 0, 'タイマー解除');
-
-  // 未確定ミップがあっても enterLoopSleep は GL コマンドを発行しない（rAF 停止のみ）
-  m.enterLoopSleep();
-  st = toHostPlain(m.state());
-  assert.deepEqual(st.glCalls, [], 'enterLoopSleep は generateMipmap 等を直接呼ばない');
-  assert.equal(st.loopSleeping, true);
-  assert.equal(st.rafId, 0);
-  assert.deepEqual(st.cancelled, [5]);
-  assert.equal(st.paperMipmapPending, true, 'enterLoopSleep 単体ではミップを確定させない');
-
-  // 次の描画フレーム: flushDynamicTextures() が app_frame 直前にミップを生成し pending/due を解消
-  m.loopSleepingReset = true;
-  const m2 = createMipmapHarness();
-  m2.schedulePaperMipmapFlush();
-  m2.fireTimers();
-  m2.flushDynamicTextures();
-  st = toHostPlain(m2.state());
-  assert.deepEqual(st.glCalls, ['bind', 'mipmap']);
-  assert.equal(st.paperMipmapPending, false);
-  assert.equal(st.paperMipmapDue, false);
-  assert.equal(st.timers, 0);
+  // 先頭・末尾の帯でも 0 にならず範囲内に収まる
+  const mTop = createBandMipHarness();
+  mTop.updatePaperBandMipChain({}, 0, 160);
+  const top = toHostPlain(mTop.state());
+  assert.equal(top.calls.length, 11);
+  assert.ok(top.calls.every((c) => {
+    const texH = Math.max(1, 2048 >> c.level);
+    return c.w >= 1 && c.h >= 1 && c.y >= 0 && c.y + c.h <= texH && c.h <= top.layers[c.level].canvasHeight;
+  }));
+  const mBottom = createBandMipHarness();
+  mBottom.updatePaperBandMipChain({}, 2040, 8);
+  const bottom = toHostPlain(mBottom.state());
+  assert.equal(bottom.calls.length, 11);
+  assert.ok(bottom.calls.every((c) => {
+    const texH = Math.max(1, 2048 >> c.level);
+    return c.w >= 1 && c.h >= 1 && c.y >= 0 && c.y + c.h <= texH && c.h <= bottom.layers[c.level].canvasHeight;
+  }));
 });
 
 test('フェーズ8 static contract: 認証必須ガード・共有端末モード・パスワードマネージャ・manifest 切替', () => {
@@ -2195,6 +2235,118 @@ test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/�
   assert.equal(lockedS.step, 4);
 });
 
+test('フェーズ10 A16 30fps（33.33ms 連続）誤学習防止＆確実降格', () => {
+  const { ui } = createUiHarness();
+  // 60Hz 端末は 33.33ms（2 vsync 落ち）を表示周期として学習しない
+  let disp = 16.67;
+  for (let i = 0; i < 100; i++) disp = ui.estimateDisplayIntervalMs(disp, 33.33);
+  assert.equal(disp, 16.67, '30fps コマ落ちで表示周期が膨らまない');
+  // 上限は 60Hz（16.67ms）: それより遅い prev を渡されても 16.67 にクランプされる
+  assert.equal(ui.estimateDisplayIntervalMs(999, 33.33), 16.67);
+  assert.equal(ui.estimateDisplayIntervalMs(33.3, 33.33), 16.67);
+  // 60Hz の expectedMs は 16.67ms に固定される
+  const exp60 = ui.computeExpectedFrameMs(disp);
+  assert.ok(Math.abs(exp60 - 16.67) < 0.01, '60Hz expectedMs=' + exp60);
+  // 120Hz（8.33ms）の維持: disp≈8.33, expectedMs≈16.67
+  let disp120 = 16.67;
+  for (let i = 0; i < 80; i++) disp120 = ui.estimateDisplayIntervalMs(disp120, 8.33);
+  assert.ok(Math.abs(disp120 - 8.33) < 0.05);
+  assert.ok(Math.abs(ui.computeExpectedFrameMs(disp120) - 16.67) < 0.1);
+
+  // 60Hz 端末で 30fps（33.33ms 連続）に陥っても Tier 2(step4) → Tier 0(step0) まで段階降格する
+  const base = {
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 90, skipFrames: 0,
+    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: exp60,
+  };
+  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
+  let st = base;
+  for (let i = 0; i < 19; i++) st = adv(st, 33.33);
+  assert.equal(st.step, 4, '30fps も 19 回ではまだ降格しない');
+  st = adv(st, 33.33);
+  assert.equal(st.step, 3, '30fps 20 回で 1 段降格');
+  assert.equal(st.dropped, true);
+  for (let i = 0; i < 20; i++) st = adv(st, 33.33);
+  assert.equal(st.step, 2);
+  for (let i = 0; i < 20; i++) st = adv(st, 33.33);
+  assert.equal(st.step, 1);
+  assert.equal(ui.adaptiveProfileForStep(st.step).tier, 0);
+  for (let i = 0; i < 20; i++) st = adv(st, 33.33);
+  assert.equal(st.step, 0);
+  assert.equal(ui.adaptiveProfileForStep(st.step).tier, 0);
+  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.50);
+});
+
+test('フェーズ10 16.7ms/33.3ms 交互（実効 40fps）カクつきでの確実降格', () => {
+  const { ui } = createUiHarness();
+  const base = {
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 90, skipFrames: 0,
+    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
+  };
+  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
+  // 16.7ms（fast）→ 33.3ms（slow）の 1:1 交互。fast 1 回で slow 予算を全リセットしない
+  let st = base;
+  let droppedAt = -1;
+  let sawPartial = 0;
+  for (let i = 0; i < 200; i++) {
+    const ms = (i % 2 === 0) ? 16.7 : 33.3;
+    st = adv(st, ms);
+    if (st.slowStreak > 0 && st.slowStreak < 40) sawPartial = Math.max(sawPartial, st.slowStreak);
+    if (st.dropped && droppedAt < 0) droppedAt = i;
+  }
+  assert.ok(sawPartial >= 20, 'fast の合間でも slowStreak が積み上がる: ' + sawPartial);
+  assert.ok(droppedAt >= 0 && droppedAt <= 100, '交互コマ落ちで 100 フレーム以内に降格: ' + droppedAt);
+  assert.ok(st.step <= 3, '降格が実際に step に反映される: ' + st.step);
+});
+
+test('フェーズ10 16.7ms×2 + 33.3ms×1 の瞬間スパイク耐性（誤降格なし）', () => {
+  const { ui } = createUiHarness();
+  const base = {
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 90, skipFrames: 0,
+    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
+  };
+  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
+  // 3 フレームに 1 回のコマ落ち（+2 - 1 - 1 = 0）では誤降格しない
+  let st = base;
+  for (let i = 0; i < 300; i++) {
+    const ms = (i % 3 === 2) ? 33.3 : 16.7;
+    const r = adv(st, ms);
+    assert.equal(r.dropped, false, '瞬間スパイクで誤降格しない (frame ' + i + ')');
+    assert.equal(r.step, 4);
+    st = r;
+  }
+  assert.ok(st.slowStreak < 40, 'slowStreak が予算に達しない: ' + st.slowStreak);
+});
+
+test('フェーズ10 中間帯（24ms 連続）耐性（誤降格なし）', () => {
+  const { ui } = createUiHarness();
+  const base = {
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 90, skipFrames: 0,
+    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
+  };
+  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
+  // fastThreshold(19.17)〜slowThreshold(28.5) の中間帯は slow 予算を増減させない
+  let st = base;
+  for (let i = 0; i < 200; i++) {
+    const r = adv(st, 24);
+    assert.equal(r.dropped, false, '中間帯のみでは降格しない');
+    assert.equal(r.step, 4);
+    assert.equal(r.slowStreak, 0, '中間帯で slow 予算が増えない');
+    st = r;
+  }
+  // 中間帯に先立って積んだ slow 予算も減らない（24ms と 33.3ms の 35fps 帯でも降格可能）
+  let mix = { ...base, slowStreak: 38 };
+  for (let i = 0; i < 50; i++) mix = adv(mix, 24);
+  assert.equal(mix.slowStreak, 38, '中間帯で slow 予算が減らない');
+  mix = adv(mix, 33.3);
+  assert.equal(mix.step, 3, '中間帯の後でも slow が来れば降格する');
+});
+
+test('フェーズ10 stats() 診断項目（slowStreak / fastStreak / recoverCooldown / recoverBackoff）契約', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /displayIntervalMs, expectedMs,\s*slowStreak, fastStreak, recoverCooldown, recoverBackoff,/);
+  }
+});
+
 test('フェーズ10 ?tier= / ?maxPx= / ?diag=1・setTier/setScale・診断 HUD 契約', () => {
   const { ui } = createUiHarness();
   const tierInfo = (raw) => {
@@ -2277,35 +2429,31 @@ test('フェーズ10 Audio 省電力: Analyser オンデマンド接続・Convol
   }
 });
 
-test('フェーズ10 用紙ミップマップ 350ms 真のデバウンス（再打鍵でタイマー張り直し）', () => {
+test('フェーズ11 用紙ミップマップ: 帯部分更新の即時転送（350ms 遅延 generateMipmap 廃止）', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /const PAPER_MIPMAP_DEBOUNCE_MS = 350;/);
-    assert.match(
-      html,
-      /function schedulePaperMipmapFlush\(\) \{[\s\S]*?paperMipmapPending = true;[\s\S]*?if \(paperMipmapTimer\) \{\s*clearTimeout\(paperMipmapTimer\);\s*paperMipmapTimer = 0;\s*\}[\s\S]*?setTimeout\([\s\S]*?PAPER_MIPMAP_DEBOUNCE_MS/,
-    );
+    // 部分更新はタイマー・描画フレーム待ちなしで即時
+    const bandBody = /function renderPaperBandPartial\(tex, band\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(bandBody, 'renderPaperBandPartial 関数定義');
+    assert.doesNotMatch(bandBody[1], /setTimeout\s*\(|wakeLoop\s*\(|gl\.generateMipmap\s*\(/);
+    assert.match(bandBody[1], /updatePaperBandMipChain\(tex, bandY, bandH\);/);
+    // flushDynamicTextures はミップ確定処理を持たない
+    const flushBody = /function flushDynamicTextures\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(flushBody, 'flushDynamicTextures 関数定義');
+    assert.doesNotMatch(flushBody[1], /mipmap/i);
+    // 全面更新時の即時 generateMipmap は維持
+    const fullStart = html.indexOf('function renderPaperFull(tex) {');
+    const fullEnd = html.indexOf('// 現在行帯域（PAPER_ACTIVE_Y 周辺）', fullStart);
+    assert.ok(fullStart > 0 && fullEnd > fullStart, 'renderPaperFull の範囲取得');
+    const fullBody = html.slice(fullStart, fullEnd);
+    assert.match(fullBody, /gl\.generateMipmap\(gl\.TEXTURE_2D\);/);
+    // 観測フックに帯ミップ即時転送の統計を公開
+    assert.match(html, /paperPartialUpdates,\s*\n\s*paperPartialMipUploads,/);
   }
-  const m = createMipmapHarness();
-  m.schedulePaperMipmapFlush();
-  let st = toHostPlain(m.state());
-  assert.equal(st.timers, 1);
-  assert.equal(st.paperMipmapPending, true);
-  assert.equal(st.paperMipmapDue, false);
-  // 350ms 以内の再打鍵: 既存タイマーを破棄して張り直す（二重発火しない）
-  m.schedulePaperMipmapFlush();
-  st = toHostPlain(m.state());
-  assert.equal(st.timers, 1, '再打鍵で旧タイマーを clearTimeout し 1 本だけ残す');
-  assert.equal(st.paperMipmapDue, false);
-  // 確定前の描画フレームではまだミップを生成しない
-  m.flushDynamicTextures();
-  st = toHostPlain(m.state());
-  assert.deepEqual(st.glCalls, []);
-  // 最後の打鍵から 350ms 経過で生成要求
-  m.fireTimers();
-  st = toHostPlain(m.state());
-  assert.equal(st.paperMipmapDue, true);
-  assert.equal(st.timers, 0);
-  assert.deepEqual(st.wakeCalls, [true]);
+  const m = createBandMipHarness();
+  m.updatePaperBandMipChain({}, 1916, 132);
+  const st = toHostPlain(m.state());
+  assert.equal(st.calls.filter((c) => c.level >= 1).length, 11);
+  assert.ok(st.calls.every((c) => !c.generateMipmap));
 });
 
 test('フェーズ10 FPS 実計測（20fps 未満も正確）・WebGL2 フォールバック属性明示', () => {
