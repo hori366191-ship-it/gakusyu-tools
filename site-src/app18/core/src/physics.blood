@@ -441,9 +441,11 @@ pub fn mech_step_game(mut m: MechState, raw_dt: f32, reduced_motion: bool, is_pl
     m.dial_l_ang = m.dial_l_ang + (dl_goal - m.dial_l_ang) * std.f32.min(1.0, dt * 12.0)
     m.dial_r_ang = m.dial_r_ang + (dr_goal - m.dial_r_ang) * std.f32.min(1.0, dt * 12.0)
 
-    // 10. カメラ視差＆視点補間＆ズームイン/アウト補間
-    m.cam_px = m.cam_px + (m.ptr_x - m.cam_px) * std.f32.min(1.0, dt * 6.0)
-    m.cam_py = m.cam_py + (m.ptr_y - m.cam_py) * std.f32.min(1.0, dt * 6.0)
+    // 10. 視点補間＆ズームイン/アウト補間
+    // ポインタ追従によるカメラ視差はタップ・ホバーで画面が傾きキー位置がずれる問題を防ぐため常に 0 固定
+    // （構造体フィールドは既存コード・テストとの互換のため維持する）
+    m.cam_px = 0.0
+    m.cam_py = 0.0
     let vb_goal: f32 = m.view_mode.to_f32()
     m.view_blend = m.view_blend + (vb_goal - m.view_blend) * std.f32.min(1.0, dt * 5.0)
     let z_rate: f32 = if reduced_motion { 16.0 } else { 4.2 }

@@ -1522,6 +1522,134 @@ test "runtime quality switching after bake re-creates only the needed targets" {
 }
 
 // ---------------------------------------------------------------------------
+// 8.5 3.5 節回帰：カメラ視差の完全廃止と動的画質変更時の FBO 二重再生成抑止
+// ---------------------------------------------------------------------------
+
+// 2 点の Vec3 が許容誤差内で一致するか
+priv fn vec3_near(a: app18.math.Vec3, b: app18.math.Vec3) -> bool {
+    std.f32.abs(a.x - b.x) <= 1e-5 && std.f32.abs(a.y - b.y) <= 1e-5 && std.f32.abs(a.z - b.z) <= 1e-5
+}
+
+test "pointer move and tap keep camera parallax zero and never shift camera or key position" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1180, 820, 1180, 820)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // モード盤を閉じて計算画面（ズームアウト全景）へ移し、カメラ遷移を完全に収束させる
+        app18.app.app_key(mut s, 19)
+        for _ in 0u32..600 {
+            let _ = app18.app.app_frame(mut s, 0.016, 1)
+        }
+        let (eye0, tgt0, vp0) = app18.renderer.compute_camera(s.render, s.mech)
+        let (k5x, k5z) = app18.physics.key_pos_xz(5)
+        let key5_0 = app18.math.mat4_transform_pt(vp0, app18.math.v3(k5x, 0.56, k5z))
+
+        // 画面端（ホバー・タップ）で操作対象に命中しない NDC 点を探す
+        // （ポインタ座標だけを動かし、カメラ・キー位置に影響しないことを純粋に検証するため）
+        let sx: f32 = 0.9
+        let sy: f32 = -0.8
+        let found: bool = false
+        for iy in 0u32..13 {
+            for ix in 0u32..13 {
+                let nx: f32 = 0.9 - ix.to_f32() * 0.15
+                let ny: f32 = -0.8 + iy.to_f32() * 0.15
+                let raw_hit: i32 = app18.physics.pick_control(s.render.inv_vp, nx, ny, 0.01)
+                if !found && raw_hit != 10 && raw_hit != 11 {
+                    sx = nx
+                    sy = ny
+                    found = true
+                }
+            }
+        }
+        assert found
+
+        // 画面端へホバー → タップ（pointerdown/up）
+        app18.app.app_pointer(mut s, 0, sx, sy, 0.01)
+        app18.app.app_pointer(mut s, 1, sx, sy, 0.01)
+        app18.app.app_pointer(mut s, 2, sx, sy, 0.01)
+        assert std.f32.abs(s.mech.ptr_x - sx) < 0.0005
+        assert std.f32.abs(s.mech.ptr_y - sy) < 0.0005
+        assert s.mech.cam_px == 0.0 && s.mech.cam_py == 0.0
+
+        // 複数フレーム進めても視差は 0 のまま、カメラ位置・VP 行列・キー投影位置が一切変化しない
+        for _ in 0u32..20 {
+            let _ = app18.app.app_frame(mut s, 0.016, 1)
+            assert s.mech.cam_px == 0.0 && s.mech.cam_py == 0.0
+        }
+        let (eye1, tgt1, vp1) = app18.renderer.compute_camera(s.render, s.mech)
+        assert vec3_near(eye0, eye1)
+        assert vec3_near(tgt0, tgt1)
+        for i in 0u64..16 {
+            assert std.f32.abs(vp0.m[i] - vp1.m[i]) <= 1e-5
+        }
+        let key5_1 = app18.math.mat4_transform_pt(vp1, app18.math.v3(k5x, 0.56, k5z))
+        assert vec3_near(key5_0, key5_1)
+    }
+}
+
+test "quality and resolution applied together rebuilds screen targets once and same-size resize rebuilds zero" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1000, 800, 1000, 800)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // ベイク完了時点で PC High / 1000x800
+        assert s.render.quality_tier == 0
+        assert s.render.ren_w == 1000 && s.render.ren_h == 800
+        assert s.render.out_w == 1000 && s.render.out_h == 800
+        let base: u32 = s.render.screen_rebuilds
+        assert base >= 1
+
+        // ティア＋解像度の同時変更（Tier 0 1000x800 → quality=2 700x560）でも FBO 再生成は 1 回だけ
+        app18.app.app_apply_view_config(mut s, 2, 700, 560, 700, 560)
+        assert s.render.screen_rebuilds == base + 1
+        assert s.render.quality_tier == 2
+        assert s.render.mobile_mode
+        assert s.render.shadow_res == 1024
+        assert s.render.ren_w == 700 && s.render.ren_h == 560
+        assert s.render.out_w == 700 && s.render.out_h == 560
+        assert s.render.shadow_dirty && s.render.shadow_frame == 0
+        assert !s.render.idle_mode && s.rest_frames == 0
+
+        // 同一サイズの render_resize / app_resize は FBO を再生成しない（0 回）
+        let after: u32 = s.render.screen_rebuilds
+        let rr0 = s.render
+        app18.renderer.render_resize(mut rr0, 700, 560, 700, 560)
+        s.render = rr0
+        assert s.render.screen_rebuilds == after
+        app18.app.app_resize(mut s, 700, 560, 700, 560)
+        assert s.render.screen_rebuilds == after
+
+        // サイズだけ変わった render_resize は 1 回だけ再生成する
+        let rr1 = s.render
+        app18.renderer.render_resize(mut rr1, 640, 480, 640, 480)
+        s.render = rr1
+        assert s.render.screen_rebuilds == after + 1
+        assert s.render.ren_w == 640 && s.render.ren_h == 480
+
+        // ティアだけ変えた app_set_quality（サイズ不変）も再生成は 1 回、同一ティア再適用は 0 回
+        let after2: u32 = s.render.screen_rebuilds
+        app18.app.app_set_quality(mut s, 3)
+        assert s.render.screen_rebuilds == after2 + 1
+        app18.app.app_set_quality(mut s, 3)
+        assert s.render.screen_rebuilds == after2 + 1
+
+        // 最小解像度クランプ（64 未満）でもティア＋サイズ同時変更の再生成は 1 回だけ
+        let after3: u32 = s.render.screen_rebuilds
+        app18.app.app_apply_view_config(mut s, 0, 32, 32, 32, 32)
+        assert s.render.screen_rebuilds == after3 + 1
+        assert s.render.ren_w == 64 && s.render.ren_h == 64
+        assert s.render.out_w == 64 && s.render.out_h == 64
+        assert s.render.shadow_res == 2048
+        assert s.render.fbo_msaa != 0
+        assert s.render.fbo_bloom_c != 0
+    }
+}
+
+// ---------------------------------------------------------------------------
 // 9. カウントアップの FPS 非依存化（実時間計測の保証）
 // ---------------------------------------------------------------------------
 

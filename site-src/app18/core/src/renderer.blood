@@ -99,6 +99,8 @@ pub struct RenderState {
     pub shadow_draws: u32
     // 診断・テスト用：MSAA Resolve を実行した回数（Tier 2 では 0 のまま）
     pub resolve_count: u32
+    // 診断・テスト用：画面 FBO 群（rebuild_screen_targets）を再生成した回数
+    pub screen_rebuilds: u32
     // 診断・テスト用：直近フレームの Pass 2 描画先 FBO（Tier 2 では fbo_resolved）
     pub last_main_fbo: u32
     pub last_light_vp: app18.math.Mat4
@@ -187,6 +189,7 @@ pub fn render_new() -> RenderState {
         shadow_res: 2048,
         shadow_draws: 0,
         resolve_count: 0,
+        screen_rebuilds: 0,
         last_main_fbo: 0,
         last_light_vp: app18.math.mat4_id(),
     }
@@ -358,6 +361,7 @@ pub fn bloom_tight_div_for_tier(tier: u32) -> u32 {
 
 // 画面 FBO 群（MSAA / Resolved / Bloom）を現在のティアと解像度で作り直す
 priv fn rebuild_screen_targets(mut r: RenderState) needs { app18.host.Gl } {
+    r.screen_rebuilds = r.screen_rebuilds + 1
     if r.fbo_msaa != 0 { app18.host.Gl.free(0, r.fbo_msaa) }
     if r.fbo_resolved != 0 { app18.host.Gl.free(0, r.fbo_resolved) }
     if r.fbo_bloom_a != 0 { app18.host.Gl.free(0, r.fbo_bloom_a) }
@@ -394,6 +398,16 @@ priv fn rebuild_screen_targets(mut r: RenderState) needs { app18.host.Gl } {
 // 品質ティア設定（0=PC High / 1=Tier 0 / 2=Tier 1 / 3=Tier 2）
 // ベイク前はフィールド更新のみ、ベイク後は差分のある FBO だけを再生成する（メッシュ・テクスチャは再ベイクしない）
 pub fn render_set_quality(mut r: RenderState, tier_in: u32) needs { app18.host.Gl } {
+    // 既存呼び出しとの後方互換：サイズを変えずにティアだけ切り替える
+    let cw: u32 = r.ren_w
+    let ch: u32 = r.ren_h
+    let ow: u32 = r.out_w
+    let oh: u32 = r.out_h
+    render_set_quality_and_resize(mut r, tier_in, cw, ch, ow, oh)
+}
+
+// 品質ティアと解像度をまとめて適用する（ティア＋解像度の同時変更で FBO を二重再生成しない）
+pub fn render_set_quality_and_resize(mut r: RenderState, tier_in: u32, rw: u32, rh: u32, ow: u32, oh: u32) needs { app18.host.Gl } {
     let tier: u32 = if tier_in > 3 { 3 } else { tier_in }
     let prev_tier: u32 = r.quality_tier
     let prev_res: u32 = shadow_res_for_tier(prev_tier)
@@ -402,8 +416,17 @@ pub fn render_set_quality(mut r: RenderState, tier_in: u32) needs { app18.host.G
     let next_msaa: bool = tier < 3
     let prev_bloom: u32 = bloom_mode_for_tier(prev_tier)
     let next_bloom: u32 = bloom_mode_for_tier(tier)
+    let nrw: u32 = if rw < 64 { 64 } else { rw }
+    let nrh: u32 = if rh < 64 { 64 } else { rh }
+    let now: u32 = if ow < 64 { 64 } else { ow }
+    let noh: u32 = if oh < 64 { 64 } else { oh }
+    let size_changed: bool = nrw != r.ren_w || nrh != r.ren_h || now != r.out_w || noh != r.out_h
     r.quality_tier = tier
     r.mobile_mode = tier > 0
+    r.ren_w = nrw
+    r.ren_h = nrh
+    r.out_w = now
+    r.out_h = noh
     r.shadow_dirty = true
     r.shadow_frame = 0
     if (r.baked_mask & 8) != 0 {
@@ -412,7 +435,8 @@ pub fn render_set_quality(mut r: RenderState, tier_in: u32) needs { app18.host.G
             r.fbo_shadow = app18.host.Gl.target(next_res, next_res, 0)
             r.shadow_res = next_res
         }
-        if prev_msaa != next_msaa || prev_bloom != next_bloom {
+        // MSAA/Bloom 構成か解像度が変わった場合だけ 1 回だけ再生成する
+        if prev_msaa != next_msaa || prev_bloom != next_bloom || size_changed {
             rebuild_screen_targets(mut r)
         }
     } else {
@@ -421,35 +445,44 @@ pub fn render_set_quality(mut r: RenderState, tier_in: u32) needs { app18.host.G
 }
 
 pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) needs { app18.host.Gl } {
-    r.ren_w = if rw < 64 { 64 } else { rw }
-    r.ren_h = if rh < 64 { 64 } else { rh }
-    r.out_w = if ow < 64 { 64 } else { ow }
-    r.out_h = if oh < 64 { 64 } else { oh }
+    let nrw: u32 = if rw < 64 { 64 } else { rw }
+    let nrh: u32 = if rh < 64 { 64 } else { rh }
+    let now: u32 = if ow < 64 { 64 } else { ow }
+    let noh: u32 = if oh < 64 { 64 } else { oh }
+    // クランプ後のサイズが現在値と完全一致なら FBO を作り直さない（不要な再生成と一瞬の黒画面を防ぐ）
+    if nrw == r.ren_w && nrh == r.ren_h && now == r.out_w && noh == r.out_h {
+        return
+    }
+    r.ren_w = nrw
+    r.ren_h = nrh
+    r.out_w = now
+    r.out_h = noh
     if (r.baked_mask & 8) != 0 {
         rebuild_screen_targets(mut r)
     }
 }
 
 // カメラ行列計算（計算時ズームイン ↔ クリア時ズームアウト ↔ 右側ランキング印刷機）
+// ポインタ追従によるカメラ傾き（視差）は完全廃止し、全視点を固定配置で計算する
 pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math.Vec3, app18.math.Vec3, app18.math.Mat4) {
     let aspect: f32 = r.out_w.to_f32() / std.f32.max(1.0, r.out_h.to_f32())
     // ズームアウト時（クリア後全景）の距離係数（従来の俯瞰全景を維持）
     let dist_scale: f32 = if aspect < 1.35 { std.f32.clamp(1.32 / aspect, 1.0, 2.95) } else { 1.0 }
 
     // 視点0（ズームアウト全景）: 机や工具も含めて見渡す従来の高俯瞰
-    let eye0 = app18.math.v3(0.0 + m.cam_px * 0.35, 35.8 * dist_scale, 12.2 * dist_scale + m.cam_py * 0.28)
+    let eye0 = app18.math.v3(0.0, 35.8 * dist_scale, 12.2 * dist_scale)
     let tgt0 = app18.math.v3(0.0, 0.20, -0.30)
     // 視点1: 立体造形・ニキシー管・増設表示板をじっくり見る斜め俯瞰
-    let eye1 = app18.math.v3(-5.8 + m.cam_px * 0.9, 15.2 * dist_scale, 17.6 * dist_scale + m.cam_py * 0.6)
+    let eye1 = app18.math.v3(-5.8, 15.2 * dist_scale, 17.6 * dist_scale)
     let tgt1 = app18.math.v3(0.2, 0.75, -0.9)
     // 視点2: ニキシー管＆レシート＆ジャイロ寄りクローズアップ
-    let eye2 = app18.math.v3(-4.6 + m.cam_px * 0.8, 12.6 * dist_scale, 7.6 * dist_scale + m.cam_py * 0.5)
+    let eye2 = app18.math.v3(-4.6, 12.6 * dist_scale, 7.6 * dist_scale)
     let tgt2 = app18.math.v3(-4.8, 0.90, -2.5)
     // 視点3: 右側ギア＆クランク＆ぜんまい＆大型テンキー＆増設表示板クローズアップ
-    let eye3 = app18.math.v3(5.2 + m.cam_px * 0.8, 13.8 * dist_scale, 5.4 * dist_scale + m.cam_py * 0.5)
+    let eye3 = app18.math.v3(5.2, 13.8 * dist_scale, 5.4 * dist_scale)
     let tgt3 = app18.math.v3(5.2, 0.70, -3.2)
     // 視点4: 下段IC・ワットガバナー・大型テンキークローズアップ
-    let eye4 = app18.math.v3(0.8 + m.cam_px * 0.8, 13.2 * dist_scale, 12.2 * dist_scale + m.cam_py * 0.5)
+    let eye4 = app18.math.v3(0.8, 13.2 * dist_scale, 12.2 * dist_scale)
     let tgt4 = app18.math.v3(0.8, 0.55, 3.8)
 
     let (eye_out, tgt_out) = if m.view_blend <= 1.0 {
@@ -473,9 +506,9 @@ pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math
     let d_in: f32 = std.f32.max(d_h, d_w)
     let tgt_in = app18.math.v3(0.0, 0.22, -0.58)
     let eye_in = app18.math.v3(
-        0.0 + m.cam_px * 0.16,
+        0.0,
         0.22 + d_in * 0.962,
-        -0.58 + d_in * 0.273 + m.cam_py * 0.12,
+        -0.58 + d_in * 0.273,
     )
 
     let zt: f32 = std.f32.clamp(m.zoom_out, 0.0, 1.0)
@@ -492,23 +525,23 @@ pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math
     // 視点0: 印刷機＋Best10紙面全景 / 視点1: Best10紙面クローズアップ / 視点2: 活字ドラム＆クランク斜め立体観察
     let pr_tgt0 = app18.math.v3(pcx - 0.15, 0.75, pcz - 2.65)
     let pr_eye0 = app18.math.v3(
-        pcx - 0.15 + m.cam_px * 0.28,
+        pcx - 0.15,
         0.75 + pr_d * 0.955,
-        pcz - 2.65 + pr_d * 0.296 + m.cam_py * 0.22,
+        pcz - 2.65 + pr_d * 0.296,
     )
     let paper_dw: f32 = 3.80 / (0.2876 * std.f32.max(0.35, aspect))
     let paper_d: f32 = std.f32.max(19.5, paper_dw)
     let pr_tgt1 = app18.math.v3(pcx, 1.65, pcz - 7.10)
     let pr_eye1 = app18.math.v3(
-        pcx + m.cam_px * 0.22,
+        pcx,
         1.65 + paper_d * 0.978,
-        pcz - 7.10 + paper_d * 0.208 + m.cam_py * 0.16,
+        pcz - 7.10 + paper_d * 0.208,
     )
     let pr_tgt2 = app18.math.v3(pcx, 1.15, pcz - 0.60)
     let pr_eye2 = app18.math.v3(
-        pcx + 7.2 + m.cam_px * 0.6,
+        pcx + 7.2,
         11.8 * dist_scale,
-        pcz + 14.5 * dist_scale + m.cam_py * 0.5,
+        pcz + 14.5 * dist_scale,
     )
     let (eye_rank, tgt_rank) = if m.view_blend <= 1.0 {
         let t: f32 = std.f32.clamp(m.view_blend, 0.0, 1.0)
@@ -528,15 +561,15 @@ pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math
     let md_zoff: f32 = if aspect < 0.85 { 1.65 } else { -0.85 }
     let md_tgt0 = app18.math.v3(mcx, 0.85, mcz + md_zoff)
     let md_eye0 = app18.math.v3(
-        mcx + m.cam_px * 0.22,
+        mcx,
         0.85 + md_d * 0.962,
-        mcz + md_zoff + md_d * 0.273 + m.cam_py * 0.16,
+        mcz + md_zoff + md_d * 0.273,
     )
     let md_tgt1 = app18.math.v3(mcx, 0.95, mcz - 0.60)
     let md_eye1 = app18.math.v3(
-        mcx - 6.8 + m.cam_px * 0.55,
+        mcx - 6.8,
         11.4 * dist_scale,
-        mcz + 13.8 * dist_scale + m.cam_py * 0.45,
+        mcz + 13.8 * dist_scale,
     )
     let mt_v: f32 = std.f32.clamp(m.view_blend, 0.0, 1.0)
     let eye_mode = app18.math.v3_lerp(md_eye0, md_eye1, mt_v)

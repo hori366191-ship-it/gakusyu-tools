@@ -1874,6 +1874,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   const SYNC_SIZE_DEBOUNCE_MS = 150;
   const SYNC_SIZE_SMALL_HEIGHT_PX = 80;
   let sizeDirty = true;
+  // 品質ティア変更の保留フラグ（キャンバスサイズ変更と同一フレーム内で描画直前にまとめて適用する）
+  let qualityDirty = false;
   let sizeCssW = 0, sizeCssH = 0;
   let resizeDebounceTimer = 0;
   // pointermove の rAF 合流バッファ
@@ -2035,6 +2037,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   }
 
   // ティア変更＋解像度反映（nextScale 未指定ならティア範囲へクランプ）
+  // 実際の WASM 反映とキャンバスサイズ更新は次フレーム描画直前の syncSize() に集約する（黒フレーム防止）
   function applyQualityTier(tier, nextScale) {
     qualityTier = Math.max(0, Math.min(3, tier | 0));
     if (typeof nextScale === 'number' && Number.isFinite(nextScale)) {
@@ -2042,17 +2045,17 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     } else {
       clampScaleToTier();
     }
-    pushQualityToWasm();
+    qualityDirty = true;
     sizeDirty = true;
-    syncSize();
     schedulePerfSave();
+    wakeLoop();
   }
 
   function setRenderScaleValue(s) {
     renderScale = Math.max(0.55, Math.min(1.0, Math.round(s * 100) / 100));
     sizeDirty = true;
-    syncSize();
     schedulePerfSave();
+    wakeLoop();
   }
 
   // モバイル降格ラダー（解像度優先：解像度を極力守り、先に重いポスト処理を削る）
@@ -2127,9 +2130,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     perfStableFrames = 0;
     qualityTier = isMobile ? 1 : 0;
     renderScale = 1.0;
-    pushQualityToWasm();
+    // 直接キャンバスサイズを書き換えず、次フレーム描画直前にまとめて適用する（黒フラッシュ防止）
+    qualityDirty = true;
     sizeDirty = true;
-    syncSize();
     adaptiveSkipFrames = 8;
     wakeLoop();
   }
@@ -2173,10 +2176,12 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     wakeLoop();
   }
 
+  // キャンバスサイズと品質ティアの反映を stepFrame() 冒頭（app_frame 描画の直前）に集約する
+  // サイズ変更と再描画を必ず同一タスク内で完結させ、バックバッファクリアによる黒フレームを防ぐ
   function syncSize(force) {
     if (!isGlReady()) return;
-    if (!force && !sizeDirty) return;
-    sizeDirty = false;
+    if (!force && !sizeDirty && !qualityDirty) return;
+    const wantQuality = qualityDirty;
     const cssW = canvas.clientWidth || window.innerWidth;
     const cssH = canvas.clientHeight || window.innerHeight;
     // モバイル／タブレット（iPad を含む）は総ピクセル数キャップで DPR を抑える
@@ -2192,17 +2197,38 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     const rh = Math.max(1, Math.round(h * renderScale));
     sizeCssW = cssW;
     sizeCssH = cssH;
+    sizeDirty = false;
     // outW/outH も rw/rh と同じ値になるため、比較は実描画解像度（rw/rh）で行う
     // （w/h と比較すると renderScale < 1.0 のときサイズ不変でも毎回 FBO を再生成してしまう）
-    if (rw !== outW || rh !== outH || rw !== renW || rh !== renH) {
+    const sizeChanged = rw !== outW || rh !== outH || rw !== renW || rh !== renH;
+    if (sizeChanged) {
       // Pass 5（Composite）も renW×renH に連動させ、解像度スケールを最終合成まで効かせる
       // （拡大表示は CSS 100% 経由でハードウェアコンポジタに委ねる）
       outW = rw; outH = rh; renW = rw; renH = rh;
       canvas.width = outW;
       canvas.height = outH;
+    }
+    if (wantQuality && sizeChanged) {
+      // ティア＋解像度を 1 回の呼び出しでまとめて適用し、screen FBO の二重再生成を防ぐ
+      if (wasmExports && typeof wasmExports.app_apply_view_config === 'function' && appHandle) {
+        wasmExports.app_apply_view_config(appHandle, qualityTier, renW, renH, outW, outH);
+      } else {
+        pushQualityToWasm();
+        if (wasmExports && wasmExports.app_resize && appHandle) {
+          wasmExports.app_resize(appHandle, renW, renH, outW, outH);
+        }
+      }
+      qualityDirty = false;
+    } else if (wantQuality) {
+      // サイズ不変でティアのみ変化
+      pushQualityToWasm();
+      qualityDirty = false;
+    } else if (sizeChanged) {
       if (wasmExports && wasmExports.app_resize && appHandle) {
         wasmExports.app_resize(appHandle, renW, renH, outW, outH);
       }
+    }
+    if (sizeChanged) {
       // FBO 再生成直後のスパイクは適応的解像度の判定から除外する
       adaptiveSkipFrames = Math.max(adaptiveSkipFrames, 6);
       fastFrames = 0;
@@ -2227,26 +2253,25 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
       resizeDebounceTimer = setTimeout(() => {
         resizeDebounceTimer = 0;
+        // 直接 syncSize せず、rAF 内の描画直前適用へ委ねる（黒フレーム防止）
         sizeDirty = true;
-        syncSize();
         wakeLoop();
       }, SYNC_SIZE_DEBOUNCE_MS);
       return;
     }
+    // 直接 syncSize せず、sizeDirty を立てて rAF 内の描画直前適用へ集約する（黒フレーム防止）
     sizeDirty = true;
-    syncSize();
+    wakeLoop();
     if (resizeSyncRaf) cancelAnimationFrame(resizeSyncRaf);
     resizeSyncRaf = requestAnimationFrame(() => {
       resizeSyncRaf = 0;
       sizeDirty = true;
-      syncSize();
       wakeLoop();
     });
     if (resizeSyncTimer) clearTimeout(resizeSyncTimer);
     resizeSyncTimer = setTimeout(() => {
       resizeSyncTimer = 0;
       sizeDirty = true;
-      syncSize();
       wakeLoop();
     }, 160);
   }
@@ -3002,19 +3027,24 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
           scaleLocked = true;
           renderScale = Math.max(0.5, Math.min(1.0, Number(s) || 1.0));
           sizeDirty = true;
-          syncSize();
           wakeLoop();
+          // テストから同期的に状態を読めるよう、サイズ変更と再描画を同一タスク内で完結させる（黒フレームを残さない）
+          stepFrame(0, true);
         },
         // テスト用：任意の品質ティアへ即座に切替（以後は自動調整をロック）
         setQuality(tier) {
           tierLocked = true;
           applyQualityTier(Number(tier) | 0);
           wakeLoop();
+          // 品質変更と再描画を同一タスク内で完結させる（黒フレームを残さない）
+          stepFrame(0, true);
           return qualityTier;
         },
         // テスト用：学習キャッシュを破棄して初期ティアへ戻す
         resetPerfProfile() {
           resetPerfProfile();
+          // 初期ティア反映と再描画を同一タスク内で完結させる（黒フレームを残さない）
+          stepFrame(0, true);
           return qualityTier;
         },
         simulateContextLoss() {

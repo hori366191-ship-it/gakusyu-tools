@@ -91,6 +91,13 @@ pub fn app_resize(mut s: AppState, rw: u32, rh: u32, ow: u32, oh: u32) needs { a
     s.rest_frames = 0
 }
 
+// 品質ティアと解像度をまとめて適用する（FBO 再生成を 1 回に統合し、描画直前に呼ぶ）
+pub fn app_apply_view_config(mut s: AppState, quality: u32, rw: u32, rh: u32, ow: u32, oh: u32) needs { app18.host.Gl } {
+    app18.renderer.render_set_quality_and_resize(mut s.render, quality, rw, rh, ow, oh)
+    s.render.idle_mode = false
+    s.rest_frames = 0
+}
+
 // 高活動判定（true=高活動60fps維持・シャドウ2F間引き、false=穏やかアイドリングで30fps＆シャドウ4F間引き可）
 // app_game_info field 20 と app_frame の idle_mode 更新で共通利用する
 pub fn is_app_busy(s: AppState) -> bool {

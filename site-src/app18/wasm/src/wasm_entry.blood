@@ -116,6 +116,20 @@ pub fn app_resize(handle: u32, rw: u32, rh: u32, ow: u32, oh: u32) {
     }
 }
 
+// 品質ティアと解像度をまとめて適用する（ティア＋解像度同時変更時の FBO 二重再生成を防ぐ）
+@export("app_apply_view_config")
+pub fn app_apply_view_config(handle: u32, quality: u32, rw: u32, rh: u32, ow: u32, oh: u32) {
+    if handle == 0 { return }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+            app18.app.app_apply_view_config(mut st, quality, rw, rh, ow, oh)
+            std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+        }
+    }
+}
+
 @export("app_pointer")
 pub fn app_pointer(handle: u32, kind: u32, nx: f32, ny: f32, rad: f32) {
     if handle == 0 { return }
