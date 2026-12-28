@@ -8,12 +8,17 @@ pub service Gl {
     fn bind(unit: u32, tex: u32)
     fn mesh(verts: [f32], indices: [u32]) -> u32
     fn draw(mesh_id: u32, inst_count: u32)
+    // インデックス範囲描画（用途別 PBR 分割のグループ単位サブメッシュ描画用）
+    fn draw_range(mesh_id: u32, first: u32, count: u32)
     fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32
     fn table(tex: u32, w: u32, h: u32, data: [f32]) -> u32
     fn target(w: u32, h: u32, kind: u32) -> u32
     fn free(kind: u32, id: u32)
     fn into(target_id: u32, w: u32, h: u32, clear_flags: u32)
-    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32)
+    // flags: bit0=1 で深度バッファの blit をスキップ（カラーのみ Resolve）
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32)
+    // ベイク済みカラーテクスチャへミップマップ生成＋REPEAT/LINEAR 設定（事前ベイクノイズ用）
+    fn bake_mips(target_id: u32)
     fn state(flags: u32)
     fn full()
 }
@@ -47,6 +52,7 @@ pub layer Gl.Mock: Gl {
         1
     }
     fn draw(mesh_id: u32, inst_count: u32) { let _ = mesh_id + inst_count }
+    fn draw_range(mesh_id: u32, first: u32, count: u32) { let _ = mesh_id + first + count }
     fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32 {
         let _ = tex + w + h + fmt
         let _ = pixels.len()
@@ -65,9 +71,10 @@ pub layer Gl.Mock: Gl {
     fn into(target_id: u32, w: u32, h: u32, clear_flags: u32) {
         let _ = target_id + w + h + clear_flags
     }
-    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32) {
-        let _ = src_target + dst_target + w + h
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) {
+        let _ = src_target + dst_target + w + h + flags
     }
+    fn bake_mips(target_id: u32) { let _ = target_id }
     fn state(flags: u32) { let _ = flags }
     fn full() {}
 }

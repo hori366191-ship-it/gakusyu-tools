@@ -8,12 +8,15 @@ extern service WasmEnv {
     fn gl_bind(unit: u32, tex: u32) = "gl_bind"
     fn gl_mesh(verts: [f32], indices: [u32]) -> u32 = "gl_mesh"
     fn gl_draw(mesh_id: u32, inst_count: u32) = "gl_draw"
+    fn gl_draw_range(mesh_id: u32, first: u32, count: u32) = "gl_draw_range"
     fn gl_image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32 = "gl_image"
     fn gl_table(tex: u32, w: u32, h: u32, data: [f32]) -> u32 = "gl_table"
-    fn gl_target(w: u32, h: u32, kind: u32) -> u32 = "gl_target"
+    // samples: MSAA 要求サンプル数（0=ホスト既定 / 2,4=強制）。kind の下位 4bit に種別、上位にサンプル数を載せて受ける
+    fn gl_target(w: u32, h: u32, kind: u32, samples: u32) -> u32 = "gl_target"
     fn gl_free(kind: u32, id: u32) = "gl_free"
     fn gl_into(target_id: u32, w: u32, h: u32, clear_flags: u32) = "gl_into"
-    fn gl_resolve(src_target: u32, dst_target: u32, w: u32, h: u32) = "gl_resolve"
+    fn gl_resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) = "gl_resolve"
+    fn gl_bake_mips(target_id: u32) = "gl_bake_mips"
     fn gl_state(flags: u32) = "gl_state"
     fn gl_full() = "gl_full"
     fn host_pcm(id: u32, samples: [f32]) = "host_pcm"
@@ -29,12 +32,14 @@ layer GlLive: app18.host.Gl needs { WasmEnv } {
     fn bind(unit: u32, tex: u32) { WasmEnv.gl_bind(unit, tex) }
     fn mesh(verts: [f32], indices: [u32]) -> u32 { WasmEnv.gl_mesh(verts, indices) }
     fn draw(mesh_id: u32, inst_count: u32) { WasmEnv.gl_draw(mesh_id, inst_count) }
+    fn draw_range(mesh_id: u32, first: u32, count: u32) { WasmEnv.gl_draw_range(mesh_id, first, count) }
     fn image(tex: u32, w: u32, h: u32, fmt: u32, pixels: [u8]) -> u32 { WasmEnv.gl_image(tex, w, h, fmt, pixels) }
     fn table(tex: u32, w: u32, h: u32, data: [f32]) -> u32 { WasmEnv.gl_table(tex, w, h, data) }
-    fn target(w: u32, h: u32, kind: u32) -> u32 { WasmEnv.gl_target(w, h, kind) }
+    fn target(w: u32, h: u32, kind: u32) -> u32 { WasmEnv.gl_target(w, h, kind % 16, kind / 16) }
     fn free(kind: u32, id: u32) { WasmEnv.gl_free(kind, id) }
     fn into(target_id: u32, w: u32, h: u32, clear_flags: u32) { WasmEnv.gl_into(target_id, w, h, clear_flags) }
-    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32) { WasmEnv.gl_resolve(src_target, dst_target, w, h) }
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) { WasmEnv.gl_resolve(src_target, dst_target, w, h, flags) }
+    fn bake_mips(target_id: u32) { WasmEnv.gl_bake_mips(target_id) }
     fn state(flags: u32) { WasmEnv.gl_state(flags) }
     fn full() { WasmEnv.gl_full() }
 }
@@ -74,6 +79,32 @@ pub fn app_set_quality(handle: u32, quality: u32) {
             let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
             let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
             app18.app.app_set_quality(mut st, quality)
+            std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+        }
+    }
+}
+
+// ベンチ用アブレーションマスク設定（?autotest=bench からのみ呼ぶ。通常動作時は 0 のまま）
+@export("app_set_bench_mask")
+pub fn app_set_bench_mask(handle: u32, mask: u32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+        app18.app.app_set_bench_mask(mut st, mask)
+        std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+    }
+}
+
+// ベンチ用 MSAA 強制切替（-1=ティア既定へ復元 / 0=MSAA OFF / 2,4=強制 ON）。必要時のみ FBO を再生成する
+@export("app_set_bench_msaa")
+pub fn app_set_bench_msaa(handle: u32, samples: i32) {
+    if handle == 0 { return }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+            app18.app.app_set_bench_msaa(mut st, samples)
             std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
         }
     }

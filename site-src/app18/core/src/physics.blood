@@ -87,6 +87,8 @@ pub struct MechState {
     pub tact_hint_goal: f32
     pub tact_hint: f32
     pub reduced_motion: bool
+    // 誘導発光を静的点灯へ落ち着かせる休止状態（無操作 15 秒経過 or reduced_motion で app が設定）
+    pub calm: bool
     // ポインター視差（-1..1）
     pub ptr_x: f32
     pub ptr_y: f32
@@ -163,6 +165,7 @@ pub fn mech_new() -> MechState {
         tact_hint_goal: 0.0,
         tact_hint: 0.0,
         reduced_motion: false,
+        calm: false,
         ptr_x: 0.0,
         ptr_y: 0.0,
         cam_px: 0.0,

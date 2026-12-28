@@ -482,6 +482,76 @@ test "reduced motion resting skip returns 0 and wakes on input" {
     }
 }
 
+test "normal mode modal rest sleeps when settled and wakes on input" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 起動直後はモード選択盤モーダル。遷移と active_timer が収束すると通常モードでも静止スリープ（0）へ入る
+        let saw_mode_sleep: bool = false
+        for _ in 0u32..100 {
+            if app18.app.app_frame(mut s, 0.05, 1) == 0 { saw_mode_sleep = true }
+        }
+        assert saw_mode_sleep
+        assert s.mech.mode_open
+        assert s.rest_frames >= 2
+        assert app18.app.app_frame(mut s, 0.05, 1) == 0
+        // 入力で即復帰し次フレーム描画
+        app18.app.app_key(mut s, 19)
+        assert s.idle_sec == 0.0
+        assert app18.app.app_frame(mut s, 0.016, 1) == 1
+        // ランキング印刷機モーダルでもカメラ・印刷・遷移の収束後に静止スリープする
+        app18.app.app_key(mut s, 15)
+        let saw_rank_sleep: bool = false
+        for _ in 0u32..320 {
+            if app18.app.app_frame(mut s, 0.05, 1) == 0 { saw_rank_sleep = true }
+        }
+        assert saw_rank_sleep
+        assert s.mech.rank_open
+        assert s.rest_frames >= 2
+        assert app18.app.app_frame(mut s, 0.05, 1) == 0
+    }
+}
+
+test "normal mode waiting screen settles glow static after 15s idle and wakes on input" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // モード盤を閉じて九九練習の全景待機（tact_hint 誘導発光）へ
+        app18.app.app_key(mut s, 19)
+        // 無操作 15 秒未満は通常どおり描画継続し、誘導発光も脈動状態（calm=false）
+        for _ in 0u32..100 {
+            assert app18.app.app_frame(mut s, 0.05, 1) == 1
+        }
+        assert s.game.phase == app18.game.PHASE_STOPPED
+        assert s.mech.tact_hint > 0.99
+        assert !s.mech.calm
+        assert app18.app.app_game_info(s, 24) == 0
+        // 無操作 15 秒を超えると誘導発光は静的点灯（calm=true）へ落ち着き、静止スリープ（戻り値 0）へ移行
+        let saw_sleep: bool = false
+        for _ in 0u32..260 {
+            if app18.app.app_frame(mut s, 0.05, 1) == 0 { saw_sleep = true }
+        }
+        assert saw_sleep
+        assert s.mech.calm
+        assert app18.app.app_game_info(s, 24) == 1
+        assert app18.app.app_game_info(s, 23) >= 150
+        assert s.rest_frames >= 2
+        assert app18.app.app_frame(mut s, 0.05, 1) == 0
+        // 入力で idle_sec が 0 に戻り、脈動を再開しつつ次フレーム描画（戻り値 1）
+        app18.app.app_key(mut s, 11)
+        assert s.idle_sec == 0.0
+        assert app18.app.app_frame(mut s, 0.016, 1) == 1
+        assert !s.mech.calm
+        assert app18.app.app_game_info(s, 24) == 0
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 3. 48kHz ステレオ PCM 合成 全14音の品質・不変条件テスト
 // ---------------------------------------------------------------------------
@@ -1276,6 +1346,8 @@ test "idle shadow thinning runs 4-frame cadence on mobile and updates immediatel
         assert !s.render.idle_mode
         assert !s.render.shadow_dirty
 
+        // モード盤モーダルは静止時にスリープするため、九九練習の全景待機（無操作 15 秒未満）へ移して計測する
+        app18.app.app_key(mut s, 19)
         // 待機へ収束させると idle_mode == true になる
         for _ in 0u32..80 {
             let _ = app18.app.app_frame(mut s, 0.05, 1)
@@ -1727,5 +1799,286 @@ test "large or invalid raw_dt is clamped safely for the clock and physics" {
         assert std.f32.is_finite(s.mech.receipt_scroll)
         assert std.f32.is_finite(s.mech.pr_crank)
         assert_game_invariants(s.game)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 10. Phase C（Tier 2）：?autotest=bench 用アブレーションマスク / MSAA 強制の契約
+// ---------------------------------------------------------------------------
+
+priv fn mesh_parts(r: app18.renderer.RenderState, id: u32) -> u32 {
+    let i: u64 = id.to_u64()
+    let c0: u32 = r.mesh_cut0[i]
+    let c1: u32 = r.mesh_cut1[i]
+    let c2: u32 = r.mesh_cut2[i]
+    let n: u32 = 0
+    if c0 > 0 { n += 1 }
+    if c1 > c0 { n += 1 }
+    if c2 > c1 { n += 1 }
+    n
+}
+
+test "bench mask skips shadow, post, and mesh zones and restores at zero" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        // --- 中央計算機ゾーン表示でパス別・ゾーン別の描画コール数を比較 ---
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 900, 600, 900, 600)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        s.mech.mode_open = false
+        s.mech.mode_blend = 0.0
+        s.mech.rank_open = false
+        s.mech.rank_blend = 0.0
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+
+        // baseline（PC High：シャドウ毎F・Bloom 7パス・MSAA Resolve 毎F）
+        app18.app.app_set_bench_mask(mut s, 0)
+        app18.app.app_set_bench_msaa(mut s, -1)
+        s.render.shadow_draws = 0
+        s.render.resolve_count = 0
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        let base_dc: u32 = s.render.last_draw_calls
+        let base_bloom: u32 = s.render.last_bloom_passes
+        assert base_dc > 30
+        assert base_bloom == 7
+        assert s.render.shadow_draws == 1
+        assert s.render.resolve_count == 1
+
+        // bit0: シャドウパス（Pass 1）をスキップ
+        app18.app.app_set_bench_mask(mut s, 1)
+        s.render.shadow_draws = 0
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.shadow_draws == 0
+        assert s.render.last_draw_calls < base_dc
+
+        // bit1: ポスト処理（Pass 4 Bloom ＆ Pass 5 SSAO）をスキップ
+        app18.app.app_set_bench_mask(mut s, 2)
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.last_bloom_passes == 0
+        assert s.render.last_draw_calls == base_dc - base_bloom
+
+        // bit2: 木机・背景メッシュ群（天板＋机小物。用途別 PBR 分割後のパーツ数ぶん減少）をスキップ
+        let skip_desk_parts: u32 =
+            mesh_parts(s.render, s.render.m_desk) + mesh_parts(s.render, s.render.m_desk_calc)
+        assert skip_desk_parts >= 2
+        app18.app.app_set_bench_mask(mut s, 4)
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.last_draw_calls == base_dc - skip_desk_parts
+
+        // bit3: 計算機本体・PCB・電子部品メッシュ群をスキップ（メイン＋シャドウ双方で減少）
+        app18.app.app_set_bench_mask(mut s, 8)
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        let no_calc_dc: u32 = s.render.last_draw_calls
+        assert no_calc_dc < base_dc - 10
+
+        // bit4: ガラス・ニキシー管・発光メッシュ群をスキップ
+        app18.app.app_set_bench_mask(mut s, 16)
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.last_draw_calls < base_dc
+        assert s.render.last_draw_calls != no_calc_dc
+
+        // mask=0 で基準フレームと完全に同じ描画コール数へ戻る
+        app18.app.app_set_bench_mask(mut s, 0)
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.last_draw_calls == base_dc
+        assert s.render.last_bloom_passes == base_bloom
+
+        // --- 起動直後のモード盤ゾーン表示で bit5（印刷機・モード盤・周辺小物）を検証 ---
+        let s2 = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s2, 900, 600, 900, 600)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s2, step)
+        }
+        let _ = app18.app.app_frame(mut s2, 0.016, 1)
+        let mode_dc: u32 = s2.render.last_draw_calls
+        assert mode_dc > 20
+        app18.app.app_set_bench_mask(mut s2, 32)
+        let _ = app18.app.app_frame(mut s2, 0.016, 1)
+        assert s2.render.last_draw_calls < mode_dc
+        app18.app.app_set_bench_mask(mut s2, 0)
+        let _ = app18.app.app_frame(mut s2, 0.016, 1)
+        assert s2.render.last_draw_calls == mode_dc
+    }
+}
+
+test "bench msaa override disables MSAA and resolve, forces samples, and restores tier default" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_set_quality(mut s, 1)
+        app18.app.app_resize(mut s, 900, 600, 900, 600)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 通常動作時はベンチ設定は不活性のまま
+        assert s.render.bench_mask == 0
+        assert s.render.bench_msaa == -1
+        assert s.render.fbo_msaa != 0
+        assert s.render.fbo_resolved != 0
+
+        // MSAA OFF：画面 FBO を 1 回だけ再生成し fbo_msaa == 0・Resolve 0 回
+        let rb0: u32 = s.render.screen_rebuilds
+        app18.app.app_set_bench_msaa(mut s, 0)
+        assert s.render.bench_msaa == 0
+        assert s.render.fbo_msaa == 0
+        assert s.render.screen_rebuilds == rb0 + 1
+        // 同値再設定では再生成しない
+        app18.app.app_set_bench_msaa(mut s, 0)
+        assert s.render.screen_rebuilds == rb0 + 1
+        s.render.resolve_count = 0
+        for _ in 0u32..4 {
+            let _ = app18.app.app_frame(mut s, 0.016, 1)
+        }
+        assert s.render.resolve_count == 0
+        assert s.render.last_main_fbo == s.render.fbo_resolved
+
+        // 4x 強制：MSAA を再作成し Resolve が毎フレーム走る
+        let rb1: u32 = s.render.screen_rebuilds
+        app18.app.app_set_bench_msaa(mut s, 4)
+        assert s.render.bench_msaa == 4
+        assert s.render.fbo_msaa != 0
+        assert s.render.screen_rebuilds == rb1 + 1
+        s.render.resolve_count = 0
+        for _ in 0u32..3 {
+            let _ = app18.app.app_frame(mut s, 0.016, 1)
+        }
+        assert s.render.resolve_count == 3
+        assert s.render.last_main_fbo == s.render.fbo_msaa
+
+        // -1 でティア既定へ復元（Tier 0 は MSAA ON / Tier 2 は MSAA OFF）
+        app18.app.app_set_bench_msaa(mut s, -1)
+        assert s.render.bench_msaa == -1
+        assert s.render.fbo_msaa != 0
+        app18.app.app_set_quality(mut s, 3)
+        assert s.render.fbo_msaa == 0
+        app18.app.app_set_bench_msaa(mut s, 2)
+        assert s.render.fbo_msaa != 0
+        app18.app.app_set_bench_msaa(mut s, -1)
+        assert s.render.fbo_msaa == 0
+        // 範囲外はクランプ（9 -> 4 / 負値 -> -1）
+        app18.app.app_set_bench_msaa(mut s, 9)
+        assert s.render.bench_msaa == 4
+        app18.app.app_set_bench_msaa(mut s, -5)
+        assert s.render.bench_msaa == -1
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 11. Phase B（GPU 抜本強化）：GPU ベイク済み LUT / ノイズ・用途別 PBR 分割・Tier 1 カラー専用 Resolve
+// ---------------------------------------------------------------------------
+
+test "gpu baked env lut and noise textures plus split pbr programs are created at bake" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 900, 600, 900, 600)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // 分割 PBR 3 プログラムと GPU ベイク用プログラムが生成されている
+        assert s.render.prog_desk != 0
+        assert s.render.prog_pcb != 0
+        assert s.render.prog_mech != 0
+        assert s.render.prog_bake_env != 0
+        assert s.render.prog_bake_noise != 0
+        // 環境 LUT / シームレスノイズの FBO ターゲットが GPU ベイク済み
+        assert s.render.fbo_env_lut != 0
+        assert s.render.fbo_noise != 0
+        assert s.render.gpu_bakes == 1
+        assert s.render.baked_mask == 15
+
+        // マテリアルグループ割当の単体検証（木机 / 基板・モード盤 / 金属・紙・汎用）
+        assert app18.renderer.mat_group_of(2.0) == 0
+        assert app18.renderer.mat_group_of(1.0) == 1
+        assert app18.renderer.mat_group_of(8.0) == 1
+        assert app18.renderer.mat_group_of(28.0) == 1
+        assert app18.renderer.mat_group_of(29.0) == 1
+        assert app18.renderer.mat_group_of(5.0) == 2
+        assert app18.renderer.mat_group_of(18.0) == 2
+        assert app18.renderer.mat_group_of(3.0) == 2
+        assert app18.renderer.mat_group_of(33.0) == 2
+
+        // メッシュ区間: 木机メッシュは全三角形が木机グループ（cut0 == cut2）
+        let md: u64 = s.render.m_desk.to_u64()
+        assert s.render.mesh_cut0[md] > 0
+        assert s.render.mesh_cut0[md] == s.render.mesh_cut2[md]
+        // PCB メッシュは基板グループと金属グループが混在（取りこぼしなく両区間が非空）
+        let mp: u64 = s.render.m_pcb.to_u64()
+        assert s.render.mesh_cut1[mp] > 0
+        assert s.render.mesh_cut2[mp] > s.render.mesh_cut1[mp]
+
+        // WebGL コンテキスト復帰相当: app_reset_render 後、app_bake(0..3) で自動再ベイクされる
+        app18.app.app_reset_render(mut s)
+        assert s.render.baked_mask == 0
+        assert s.render.gpu_bakes == 0
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        assert s.render.baked_mask == 15
+        assert s.render.fbo_env_lut != 0
+        assert s.render.fbo_noise != 0
+        assert s.render.gpu_bakes == 1
+    }
+}
+
+test "split pbr programs dispatch desk, pcb, and mech groups on every frame" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        // 起動直後（モード盤ズームアウト待機）: 木机＋モード盤・机小物を 3 グループへ振り分けて描画
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 900, 600, 900, 600)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.last_desk_parts == 1
+        assert s.render.last_pcb_parts > 0
+        assert s.render.last_mech_parts > 0
+
+        // 中央計算機ゾーン（PCB・電子部品・机小物）でも 3 グループすべてが描画される
+        s.mech.mode_open = false
+        s.mech.mode_blend = 0.0
+        s.mech.rank_open = false
+        s.mech.rank_blend = 0.0
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.last_desk_parts == 1
+        assert s.render.last_pcb_parts > 0
+        assert s.render.last_mech_parts > 0
+        // パーツ合計はシャドウ以外の描画コールの過半を占める（分割後も取りこぼしなし）
+        assert s.render.last_desk_parts + s.render.last_pcb_parts + s.render.last_mech_parts > 30
+    }
+}
+
+test "tier 1 resolves color only (no depth blit) while pc and tier 0 resolve depth too" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 900, 600, 900, 600)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        // PC High (tier 0): カラー＋深度を Resolve（flags=0）
+        s.render.resolve_count = 0
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.resolve_count == 1
+        assert s.render.last_resolve_flags == 0
+
+        // Tier 0 (quality=1): カラー＋深度を Resolve（flags=0）
+        app18.app.app_set_quality(mut s, 1)
+        assert s.render.fbo_msaa != 0
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.resolve_count == 2
+        assert s.render.last_resolve_flags == 0
+
+        // Tier 1 (quality=2): MSAA 2x は維持しつつ深度 blit をスキップ（flags=1 のカラーのみ Resolve）
+        app18.app.app_set_quality(mut s, 2)
+        assert s.render.fbo_msaa != 0
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.resolve_count == 3
+        assert s.render.last_resolve_flags == 1
+
+        // Tier 2 (quality=3): MSAA なし・Resolve 0 回
+        app18.app.app_set_quality(mut s, 3)
+        assert s.render.fbo_msaa == 0
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert s.render.resolve_count == 3
+        assert s.render.last_resolve_flags == 0
     }
 }

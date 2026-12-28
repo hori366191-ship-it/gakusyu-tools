@@ -9,7 +9,13 @@ pub struct RenderState {
     pub out_h: u32
     // シェーダープログラム
     pub prog_shadow: u32
-    pub prog_pbr: u32
+    // 用途別分割 PBR（0=木机専用 / 1=基板・電子部品・モード盤 / 2=金属・紙・スイッチ・印刷機・汎用）
+    pub prog_desk: u32
+    pub prog_pcb: u32
+    pub prog_mech: u32
+    // 事前ベイク用シェーダ（環境 LUT / シームレスノイズ）
+    pub prog_bake_env: u32
+    pub prog_bake_noise: u32
     pub prog_nixie: u32
     pub prog_glass: u32
     pub prog_extract: u32
@@ -30,6 +36,9 @@ pub struct RenderState {
     pub tex_tact: u32
     // FBO ターゲット
     pub fbo_shadow: u32
+    // GPU ベイク用ターゲット（環境 LUT 64x256 RGBA8 / ノイズ 256x256 RGBA8 mip付き）
+    pub fbo_env_lut: u32
+    pub fbo_noise: u32
     pub fbo_msaa: u32
     pub fbo_resolved: u32
     pub fbo_bloom_a: u32
@@ -104,6 +113,25 @@ pub struct RenderState {
     // 診断・テスト用：直近フレームの Pass 2 描画先 FBO（Tier 2 では fbo_resolved）
     pub last_main_fbo: u32
     pub last_light_vp: app18.math.Mat4
+    // ベンチ用アブレーションマスク（0 は通常と完全に同一描画）と MSAA 強制切替（-1=ティア既定 / 0=MSAA OFF / 2,4=強制）
+    pub bench_mask: u32
+    pub bench_msaa: i32
+    // 診断・テスト用：直近フレームの描画コール数（draw / full）と Bloom パス数
+    pub last_draw_calls: u32
+    pub last_bloom_passes: u32
+    // 診断・テスト用：直近フレームの用途別 PBR パーツ描画数と Resolve フラグ・GPU ベイク回数
+    pub last_desk_parts: u32
+    pub last_pcb_parts: u32
+    pub last_mech_parts: u32
+    pub last_resolve_flags: u32
+    pub gpu_bakes: u32
+    // 用途別 PBR 分割のインデックス区間（論理メッシュハンドル 1..63 でインデックス）:
+    // [0, cut0)=木机, [cut0, cut1)=基板系, [cut1, cut2)=金属・紙・汎用
+    pub mesh_cut0: [u32; 64]
+    pub mesh_cut1: [u32; 64]
+    pub mesh_cut2: [u32; 64]
+    // 論理メッシュハンドル → GL メッシュ ID
+    pub mesh_gl: [u32; 64]
 }
 
 pub fn render_new() -> RenderState {
@@ -113,7 +141,11 @@ pub fn render_new() -> RenderState {
         out_w: 1280,
         out_h: 720,
         prog_shadow: 0,
-        prog_pbr: 0,
+        prog_desk: 0,
+        prog_pcb: 0,
+        prog_mech: 0,
+        prog_bake_env: 0,
+        prog_bake_noise: 0,
         prog_nixie: 0,
         prog_glass: 0,
         prog_extract: 0,
@@ -132,6 +164,8 @@ pub fn render_new() -> RenderState {
         tex_mode_pcb: 0,
         tex_tact: 0,
         fbo_shadow: 0,
+        fbo_env_lut: 0,
+        fbo_noise: 0,
         fbo_msaa: 0,
         fbo_resolved: 0,
         fbo_bloom_a: 0,
@@ -192,11 +226,116 @@ pub fn render_new() -> RenderState {
         screen_rebuilds: 0,
         last_main_fbo: 0,
         last_light_vp: app18.math.mat4_id(),
+        bench_mask: 0,
+        bench_msaa: -1,
+        last_draw_calls: 0,
+        last_bloom_passes: 0,
+        last_desk_parts: 0,
+        last_pcb_parts: 0,
+        last_mech_parts: 0,
+        last_resolve_flags: 0,
+        gpu_bakes: 0,
+        mesh_cut0: [0; 64],
+        mesh_cut1: [0; 64],
+        mesh_cut2: [0; 64],
+        mesh_gl: [0; 64],
     }
 }
 
-priv fn upload_mesh(mb: app18.math.MeshBuilder) -> u32 needs { app18.host.Gl } {
-    app18.host.Gl.mesh(mb.verts, mb.indices)
+// 実効 MSAA 有効判定（通常はティア < 3。ベンチ指定 -1=ティア既定 / 0=OFF / 2,4=強制 ON）
+priv fn bench_msaa_active(r: RenderState) -> bool {
+    if r.bench_msaa > 0 { return true }
+    if r.bench_msaa == 0 { return false }
+    r.quality_tier < 3
+}
+
+// ベンチ用アブレーションマスク設定（0=通常描画）
+pub fn render_set_bench_mask(mut r: RenderState, mask: u32) {
+    r.bench_mask = mask
+}
+
+// ベンチ用 MSAA 強制切替（-1=ティア既定へ復元）。変化時のみ画面 FBO を作り直す
+pub fn render_set_bench_msaa(mut r: RenderState, samples: i32) needs { app18.host.Gl } {
+    let next: i32 = if samples < 0 { -1 } else if samples > 4 { 4 } else { samples }
+    if r.bench_msaa == next { return }
+    r.bench_msaa = next
+    if (r.baked_mask & 8) != 0 {
+        rebuild_screen_targets(mut r)
+    }
+}
+
+// 用途別 PBR 分割のマテリアルグループ（0=木机専用 / 1=基板・電子部品・モード盤 / 2=金属・紙・スイッチ・印刷機・汎用）
+pub fn mat_group_of(mat_id: f32) -> u32 {
+    let mi: i32 = (mat_id + 0.5).to_i32()
+    if mi == 2 { return 0 }
+    if mi == 1 || mi == 8 || mi == 10 || mi == 11 || mi == 15 || mi == 24 || mi == 25 || mi == 26 || mi == 28 || mi == 29 || mi == 30 {
+        return 1
+    }
+    2
+}
+
+// メッシュのインデックスを用途別グループごとに並べ替えて 1 回でアップロードし、
+// 論理ハンドル（slot+1）ごとの区間境界（cut0/cut1/cut2）と GL メッシュ ID を記録する（取りこぼしゼロ）。
+priv fn upload_mesh(mut r: RenderState, slot: u32, mb: app18.math.MeshBuilder) -> u32 needs { app18.host.Gl } {
+    let tri_n: u64 = mb.indices.len() / 3
+    let cap: u64 = mb.indices.len()
+    let idx_desk = Vec.with_capacity<u32>(cap)
+    let idx_pcb = Vec.with_capacity<u32>(cap)
+    let idx_mech = Vec.with_capacity<u32>(cap)
+    for t in 0u64..tri_n {
+        let i0: u32 = mb.indices[t * 3]
+        let mat_id: f32 = mb.verts[i0.to_u64() * 14 + 13]
+        let g: u32 = mat_group_of(mat_id)
+        if g == 0 {
+            idx_desk.push(mb.indices[t * 3])
+            idx_desk.push(mb.indices[t * 3 + 1])
+            idx_desk.push(mb.indices[t * 3 + 2])
+        } else if g == 1 {
+            idx_pcb.push(mb.indices[t * 3])
+            idx_pcb.push(mb.indices[t * 3 + 1])
+            idx_pcb.push(mb.indices[t * 3 + 2])
+        } else {
+            idx_mech.push(mb.indices[t * 3])
+            idx_mech.push(mb.indices[t * 3 + 1])
+            idx_mech.push(mb.indices[t * 3 + 2])
+        }
+    }
+    let cut0: u32 = idx_desk.len().to_u32()
+    let cut1: u32 = cut0 + idx_pcb.len().to_u32()
+    let cut2: u32 = cut1 + idx_mech.len().to_u32()
+    let all = Vec.with_capacity<u32>(cap)
+    for i in 0u64..idx_desk.len() { all.push(idx_desk[i]) }
+    for i in 0u64..idx_pcb.len() { all.push(idx_pcb[i]) }
+    for i in 0u64..idx_mech.len() { all.push(idx_mech[i]) }
+    let glid: u32 = app18.host.Gl.mesh(mb.verts, all)
+    let handle: u32 = slot + 1
+    let hi: u64 = handle.to_u64()
+    if hi < 64u64 {
+        r.mesh_cut0[hi] = cut0
+        r.mesh_cut1[hi] = cut1
+        r.mesh_cut2[hi] = cut2
+        r.mesh_gl[hi] = glid
+    }
+    handle
+}
+
+// 起動時の GPU FBO ベイク（環境 LUT 64x256 RGBA8 と 256x256 シームレスノイズ RGBA8 mip 付き）
+priv fn bake_gpu_tables(mut r: RenderState) needs { app18.host.Gl } {
+    if r.fbo_env_lut == 0 {
+        r.fbo_env_lut = app18.host.Gl.target(64, 256, 4)
+    }
+    if r.fbo_noise == 0 {
+        r.fbo_noise = app18.host.Gl.target(256, 256, 5)
+    }
+    app18.host.Gl.state(0)
+    app18.host.Gl.into(r.fbo_env_lut, 64, 256, 0)
+    app18.host.Gl.use_prog(r.prog_bake_env)
+    app18.host.Gl.full()
+    app18.host.Gl.into(r.fbo_noise, 256, 256, 0)
+    app18.host.Gl.use_prog(r.prog_bake_noise)
+    app18.host.Gl.full()
+    app18.host.Gl.bake_mips(r.fbo_noise)
+    r.gpu_bakes += 1
 }
 
 // 起動時の段階ベイク（step 0..3）
@@ -209,10 +348,22 @@ pub fn render_bake(
     rec_cnt: u32,
     finish_ds: u32,
     is_finished: bool,
+    rank_answer_mode: u32,
+    rank_range_mode: u32,
+    rank_cnt: u32,
+    rank_ds: [u32; 10],
+    rank_ymd: [u32; 10],
+    rank_hm: [u32; 10],
 ) needs { app18.host.Gl } {
     if step == 0 {
         r.prog_shadow = app18.host.Gl.program(app18.shaders.VS_SHADOW, app18.shaders.FS_SHADOW)
-        r.prog_pbr = app18.host.Gl.program(app18.shaders.VS_PBR, app18.shaders.FS_PBR)
+        // 用途別分割 PBR（木机専用 / 基板・電子部品・モード盤 / 金属・紙・スイッチ・印刷機・汎用）
+        r.prog_desk = app18.host.Gl.program(app18.shaders.VS_DESK, app18.shaders.FS_DESK)
+        r.prog_pcb = app18.host.Gl.program(app18.shaders.VS_PBR, app18.shaders.FS_PCB)
+        r.prog_mech = app18.host.Gl.program(app18.shaders.VS_PBR, app18.shaders.FS_MECH)
+        // 起動時 GPU ベイク用（環境 LUT / シームレスノイズ）
+        r.prog_bake_env = app18.host.Gl.program(app18.shaders.VS_FULL, app18.shaders.FS_BAKE_ENV)
+        r.prog_bake_noise = app18.host.Gl.program(app18.shaders.VS_FULL, app18.shaders.FS_BAKE_NOISE)
         r.prog_nixie = app18.host.Gl.program(app18.shaders.VS_NIXIE, app18.shaders.FS_NIXIE)
         r.prog_glass = app18.host.Gl.program(app18.shaders.VS_GLASS, app18.shaders.FS_GLASS)
         r.prog_extract = app18.host.Gl.program(app18.shaders.VS_FULL, app18.shaders.FS_BLOOM_EXTRACT)
@@ -232,10 +383,8 @@ pub fn render_bake(
         r.tex_receipt = app18.host.Gl.image(0, 512, 512, 1, rec)
         let exit_t = app18.textures.bake_exit_tex()
         r.tex_exit = app18.host.Gl.image(0, 256, 128, 1, exit_t)
-        let zds: [u32; 10] = [0; 10]
-        let zymd: [u32; 10] = [0; 10]
-        let zhm: [u32; 10] = [0; 10]
-        let rnk_t = app18.textures.bake_rank_paper_tex(0, 0, 0, zds, zymd, zhm)
+        // ランキング用紙は現在の実データで 1 回だけベイクする（初回ダミーの二重ベイクを廃止）
+        let rnk_t = app18.textures.bake_rank_paper_tex(rank_answer_mode, rank_range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
         r.tex_rank = app18.host.Gl.image(0, 512, 1024, 1, rnk_t)
         let mode_t = app18.textures.bake_mode_panel_tex()
         r.tex_mode = app18.host.Gl.image(0, 512, 512, 1, mode_t)
@@ -245,51 +394,53 @@ pub fn render_bake(
         r.tex_mode_pcb = app18.host.Gl.image(0, 1024, 1024, 1, mpcb_t)
         let tact_t = app18.textures.bake_tact_tex()
         r.tex_tact = app18.host.Gl.image(0, 256, 128, 1, tact_t)
+        // 環境 LUT とシームレスノイズを GPU FBO へ事前ベイク（コンテキスト復帰時も step 0 で再実行）
+        bake_gpu_tables(mut r)
         r.baked_mask = r.baked_mask | 1
     } else if step == 1 {
-        r.m_desk = upload_mesh(app18.scene.build_desk_mesh())
-        r.m_desk_calc = upload_mesh(app18.scene.build_desk_calc_props_mesh())
-        r.m_desk_rank = upload_mesh(app18.scene.build_desk_rank_props_mesh())
-        r.m_desk_mode = upload_mesh(app18.scene.build_desk_mode_props_mesh())
-        r.m_pcb = upload_mesh(app18.scene.build_pcb_mesh())
-        r.m_elec = upload_mesh(app18.scene.build_electronics_mesh())
-        r.m_glass = upload_mesh(app18.scene.build_nixie_glass_mesh())
+        r.m_desk = upload_mesh(mut r, 1u32, app18.scene.build_desk_mesh())
+        r.m_desk_calc = upload_mesh(mut r, 2u32, app18.scene.build_desk_calc_props_mesh())
+        r.m_desk_rank = upload_mesh(mut r, 3u32, app18.scene.build_desk_rank_props_mesh())
+        r.m_desk_mode = upload_mesh(mut r, 4u32, app18.scene.build_desk_mode_props_mesh())
+        r.m_pcb = upload_mesh(mut r, 5u32, app18.scene.build_pcb_mesh())
+        r.m_elec = upload_mesh(mut r, 6u32, app18.scene.build_electronics_mesh())
+        r.m_glass = upload_mesh(mut r, 7u32, app18.scene.build_nixie_glass_mesh())
         r.baked_mask = r.baked_mask | 2
     } else if step == 2 {
-        r.m_rec_roll = upload_mesh(app18.scene.build_receipt_roll_mesh())
-        r.m_rec_paper = upload_mesh(app18.scene.build_receipt_paper_mesh())
-        r.m_gear1 = upload_mesh(app18.scene.build_gear1_mesh())
-        r.m_gear2 = upload_mesh(app18.scene.build_gear2_mesh())
-        r.m_gear3 = upload_mesh(app18.scene.build_gear3_mesh())
-        r.m_pulley = upload_mesh(app18.scene.build_pulley_mesh())
-        r.m_crank_w = upload_mesh(app18.scene.build_crank_wheel_mesh())
-        r.m_crank_r = upload_mesh(app18.scene.build_crank_rod_mesh())
-        r.m_spiral = upload_mesh(app18.scene.build_spiral_mesh())
-        r.m_esc_fork = upload_mesh(app18.scene.build_esc_fork_mesh())
-        r.m_gov_arm = upload_mesh(app18.scene.build_gov_arm_mesh())
-        r.m_gov_low = upload_mesh(app18.scene.build_gov_low_mesh())
-        r.m_gov_collar = upload_mesh(app18.scene.build_gov_collar_mesh())
-        r.m_gyro_out = upload_mesh(app18.scene.build_gyro_outer_mesh())
-        r.m_gyro_in = upload_mesh(app18.scene.build_gyro_inner_mesh())
-        r.m_dial = upload_mesh(app18.scene.build_dial_knob_mesh())
-        r.m_keycap = upload_mesh(app18.scene.build_keycap_mesh())
-        r.m_tact = upload_mesh(app18.scene.build_tact_btn_mesh())
-        r.m_tact_glow = upload_mesh(app18.scene.build_tact_glow_mesh())
-        r.m_toggle = upload_mesh(app18.scene.build_toggle_lever_mesh())
-        r.m_exit_btn = upload_mesh(app18.scene.build_exit_btn_mesh())
-        r.m_nixie_q = upload_mesh(app18.scene.build_nixie_quad_mesh())
-        r.m_pr_body = upload_mesh(app18.scene.build_printer_body_mesh())
-        r.m_pr_drum = upload_mesh(app18.scene.build_pr_drum_mesh())
-        r.m_pr_platen = upload_mesh(app18.scene.build_pr_platen_mesh())
-        r.m_pr_crank = upload_mesh(app18.scene.build_pr_crank_mesh())
-        r.m_pr_paper = upload_mesh(app18.scene.build_pr_paper_mesh())
-        r.m_pr_supply = upload_mesh(app18.scene.build_pr_supply_roll_mesh())
-        r.m_mode_body = upload_mesh(app18.scene.build_mode_body_mesh())
-        r.m_mode_btn = upload_mesh(app18.scene.build_mode_btn_mesh())
-        r.m_range_btn = upload_mesh(app18.scene.build_range_btn_mesh())
-        r.m_mode_needle = upload_mesh(app18.scene.build_mode_needle_mesh())
-        r.m_mode_relay = upload_mesh(app18.scene.build_mode_relay_mesh())
-        r.m_pilot_jewel = upload_mesh(app18.scene.build_pilot_jewel_mesh())
+        r.m_rec_roll = upload_mesh(mut r, 8u32, app18.scene.build_receipt_roll_mesh())
+        r.m_rec_paper = upload_mesh(mut r, 9u32, app18.scene.build_receipt_paper_mesh())
+        r.m_gear1 = upload_mesh(mut r, 10u32, app18.scene.build_gear1_mesh())
+        r.m_gear2 = upload_mesh(mut r, 11u32, app18.scene.build_gear2_mesh())
+        r.m_gear3 = upload_mesh(mut r, 12u32, app18.scene.build_gear3_mesh())
+        r.m_pulley = upload_mesh(mut r, 13u32, app18.scene.build_pulley_mesh())
+        r.m_crank_w = upload_mesh(mut r, 14u32, app18.scene.build_crank_wheel_mesh())
+        r.m_crank_r = upload_mesh(mut r, 15u32, app18.scene.build_crank_rod_mesh())
+        r.m_spiral = upload_mesh(mut r, 16u32, app18.scene.build_spiral_mesh())
+        r.m_esc_fork = upload_mesh(mut r, 17u32, app18.scene.build_esc_fork_mesh())
+        r.m_gov_arm = upload_mesh(mut r, 18u32, app18.scene.build_gov_arm_mesh())
+        r.m_gov_low = upload_mesh(mut r, 19u32, app18.scene.build_gov_low_mesh())
+        r.m_gov_collar = upload_mesh(mut r, 20u32, app18.scene.build_gov_collar_mesh())
+        r.m_gyro_out = upload_mesh(mut r, 21u32, app18.scene.build_gyro_outer_mesh())
+        r.m_gyro_in = upload_mesh(mut r, 22u32, app18.scene.build_gyro_inner_mesh())
+        r.m_dial = upload_mesh(mut r, 23u32, app18.scene.build_dial_knob_mesh())
+        r.m_keycap = upload_mesh(mut r, 24u32, app18.scene.build_keycap_mesh())
+        r.m_tact = upload_mesh(mut r, 25u32, app18.scene.build_tact_btn_mesh())
+        r.m_tact_glow = upload_mesh(mut r, 26u32, app18.scene.build_tact_glow_mesh())
+        r.m_toggle = upload_mesh(mut r, 27u32, app18.scene.build_toggle_lever_mesh())
+        r.m_exit_btn = upload_mesh(mut r, 28u32, app18.scene.build_exit_btn_mesh())
+        r.m_nixie_q = upload_mesh(mut r, 29u32, app18.scene.build_nixie_quad_mesh())
+        r.m_pr_body = upload_mesh(mut r, 30u32, app18.scene.build_printer_body_mesh())
+        r.m_pr_drum = upload_mesh(mut r, 31u32, app18.scene.build_pr_drum_mesh())
+        r.m_pr_platen = upload_mesh(mut r, 32u32, app18.scene.build_pr_platen_mesh())
+        r.m_pr_crank = upload_mesh(mut r, 33u32, app18.scene.build_pr_crank_mesh())
+        r.m_pr_paper = upload_mesh(mut r, 34u32, app18.scene.build_pr_paper_mesh())
+        r.m_pr_supply = upload_mesh(mut r, 35u32, app18.scene.build_pr_supply_roll_mesh())
+        r.m_mode_body = upload_mesh(mut r, 36u32, app18.scene.build_mode_body_mesh())
+        r.m_mode_btn = upload_mesh(mut r, 37u32, app18.scene.build_mode_btn_mesh())
+        r.m_range_btn = upload_mesh(mut r, 38u32, app18.scene.build_range_btn_mesh())
+        r.m_mode_needle = upload_mesh(mut r, 39u32, app18.scene.build_mode_needle_mesh())
+        r.m_mode_relay = upload_mesh(mut r, 40u32, app18.scene.build_mode_relay_mesh())
+        r.m_pilot_jewel = upload_mesh(mut r, 41u32, app18.scene.build_pilot_jewel_mesh())
         r.baked_mask = r.baked_mask | 4
     } else if step == 3 {
         let shadow_res: u32 = shadow_res_for_tier(r.quality_tier)
@@ -380,8 +531,10 @@ priv fn rebuild_screen_targets(mut r: RenderState) needs { app18.host.Gl } {
     let bw1: u32 = if w / bdiv < 32 { 32 } else { w / bdiv }
     let bh1: u32 = if h / bdiv < 32 { 32 } else { h / bdiv }
     // Tier 2（tier >= 3）は MSAA を撤回し、fbo_resolved へ直接描画する（Resolve 0 回）
-    if r.quality_tier < 3 {
-        r.fbo_msaa = app18.host.Gl.target(w, h, 1)
+    // ベンチの bench_msaa 指定時はサンプル数を kind 上位へ載せてホストへ渡す（0=ティア既定）
+    if bench_msaa_active(r) {
+        let req: u32 = if r.bench_msaa > 0 { r.bench_msaa.to_u32() } else { 0 }
+        r.fbo_msaa = app18.host.Gl.target(w, h, 1 + req * 16)
     }
     r.fbo_resolved = app18.host.Gl.target(w, h, 2)
     r.fbo_bloom_a = app18.host.Gl.target(bw1, bh1, 3)
@@ -412,8 +565,8 @@ pub fn render_set_quality_and_resize(mut r: RenderState, tier_in: u32, rw: u32, 
     let prev_tier: u32 = r.quality_tier
     let prev_res: u32 = shadow_res_for_tier(prev_tier)
     let next_res: u32 = shadow_res_for_tier(tier)
-    let prev_msaa: bool = prev_tier < 3
-    let next_msaa: bool = tier < 3
+    let prev_msaa: bool = bench_msaa_active(r)
+    let next_msaa: bool = if r.bench_msaa > 0 { true } else if r.bench_msaa == 0 { false } else { tier < 3 }
     let prev_bloom: u32 = bloom_mode_for_tier(prev_tier)
     let next_bloom: u32 = bloom_mode_for_tier(tier)
     let nrw: u32 = if rw < 64 { 64 } else { rw }
@@ -597,52 +750,92 @@ pub fn compute_camera(r: RenderState, m: app18.physics.MechState) -> (app18.math
     (eye, tgt, app18.math.mat4_mul(proj, view))
 }
 
-priv fn draw_obj_uv(prog: u32, mesh_id: u32, model: app18.math.Mat4, uv_ox: f32, uv_oy: f32, hover: f32, is_shadow: bool) needs { app18.host.Gl } {
-    if mesh_id == 0 { return }
+priv fn set_obj_uniforms(prog: u32, model: app18.math.Mat4, uv_ox: f32, uv_oy: f32, hover: f32) needs { app18.host.Gl } {
     app18.host.Gl.floats(prog, "uModel", model.m)
-    if !is_shadow {
-        let uvo: [f32; 2] = [uv_ox, uv_oy]
-        let hv: [f32; 1] = [hover]
-        app18.host.Gl.floats(prog, "uUvOffset", uvo)
-        app18.host.Gl.floats(prog, "uHoverBoost", hv)
-    }
-    app18.host.Gl.draw(mesh_id, 1)
+    let uvo: [f32; 2] = [uv_ox, uv_oy]
+    let hv: [f32; 1] = [hover]
+    app18.host.Gl.floats(prog, "uUvOffset", uvo)
+    app18.host.Gl.floats(prog, "uHoverBoost", hv)
 }
 
-priv fn draw_obj(prog: u32, mesh_id: u32, model: app18.math.Mat4, uv_ox: f32, hover: f32, is_shadow: bool) needs { app18.host.Gl } {
-    draw_obj_uv(prog, mesh_id, model, uv_ox, 0.0, hover, is_shadow)
+// シャドウパスは全三角形を単一 prog で 1 ドロー、
+// メイン PBR パスはメッシュの区間 [0,cut0)=木机 / [cut0,cut1)=基板系 / [cut1,cut2)=汎用 ごとに用途別 program へ切替。
+priv fn draw_obj_uv(mut r: RenderState, prog: u32, mesh_id: u32, model: app18.math.Mat4, uv_ox: f32, uv_oy: f32, hover: f32, is_shadow: bool) -> u32 needs { app18.host.Gl } {
+    if mesh_id == 0 { return 0 }
+    let mid: u64 = mesh_id.to_u64()
+    if is_shadow {
+        let sgl: u32 = r.mesh_gl[mid]
+        if sgl == 0 { return 0 }
+        app18.host.Gl.floats(prog, "uModel", model.m)
+        app18.host.Gl.draw(sgl, 1)
+        return 1
+    }
+    let glid: u32 = r.mesh_gl[mid]
+    if glid == 0 { return 0 }
+    let c0: u32 = r.mesh_cut0[mid]
+    let c1: u32 = r.mesh_cut1[mid]
+    let c2: u32 = r.mesh_cut2[mid]
+    let acc: u32 = 0
+    if c0 > 0 {
+        app18.host.Gl.use_prog(r.prog_desk)
+        set_obj_uniforms(r.prog_desk, model, uv_ox, uv_oy, hover)
+        app18.host.Gl.draw_range(glid, 0, c0)
+        r.last_desk_parts += 1
+        acc += 1
+    }
+    if c1 > c0 {
+        app18.host.Gl.use_prog(r.prog_pcb)
+        set_obj_uniforms(r.prog_pcb, model, uv_ox, uv_oy, hover)
+        app18.host.Gl.draw_range(glid, c0, c1 - c0)
+        r.last_pcb_parts += 1
+        acc += 1
+    }
+    if c2 > c1 {
+        app18.host.Gl.use_prog(r.prog_mech)
+        set_obj_uniforms(r.prog_mech, model, uv_ox, uv_oy, hover)
+        app18.host.Gl.draw_range(glid, c1, c2 - c1)
+        r.last_mech_parts += 1
+        acc += 1
+    }
+    acc
+}
+
+priv fn draw_obj(mut r: RenderState, prog: u32, mesh_id: u32, model: app18.math.Mat4, uv_ox: f32, hover: f32, is_shadow: bool) -> u32 needs { app18.host.Gl } {
+    draw_obj_uv(mut r, prog, mesh_id, model, uv_ox, 0.0, hover, is_shadow)
 }
 
 // 全不透明オブジェクト描画（3ゾーン可視カリング対応・シャドウパスとメインPBRパスで完全共用）
-priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32, is_shadow: bool) needs { app18.host.Gl } {
+priv fn draw_opaque_scene(mut r: RenderState, m: app18.physics.MechState, prog: u32, is_shadow: bool) -> u32 needs { app18.host.Gl } {
     let id = app18.math.mat4_id()
-    let show_calc: bool = m.rank_blend < 0.995 && m.mode_blend < 0.995
-    let show_rank: bool = m.rank_blend > 0.005
-    let show_mode: bool = m.mode_blend > 0.005
+    let show_calc: bool = m.rank_blend < 0.995 && m.mode_blend < 0.995 && (r.bench_mask & 8) == 0
+    let show_rank: bool = m.rank_blend > 0.005 && (r.bench_mask & 32) == 0
+    let show_mode: bool = m.mode_blend > 0.005 && (r.bench_mask & 32) == 0
+    let show_desk: bool = (r.bench_mask & 4) == 0
+    let acc: u32 = 0
 
-    // 1. 木製作業机天板（シャドウ不要・常時描画）
-    if !is_shadow {
-        draw_obj(prog, r.m_desk, id, 0.0, 0.0, is_shadow)
+    // 1. 木製作業机天板（シャドウ不要・常時描画・ベンチ bit2 でスキップ）
+    if !is_shadow && show_desk {
+        acc += draw_obj(mut r, prog, r.m_desk, id, 0.0, 0.0, is_shadow)
     }
 
     if show_calc {
         // 中央ゾーンの机小物（天板以外・シャドウパス不要）
-        if !is_shadow {
-            draw_obj(prog, r.m_desk_calc, id, 0.0, 0.0, is_shadow)
+        if !is_shadow && show_desk {
+            acc += draw_obj(mut r, prog, r.m_desk_calc, id, 0.0, 0.0, is_shadow)
         }
-        draw_obj(prog, r.m_pcb, id, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_elec, id, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_pcb, id, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_elec, id, 0.0, 0.0, is_shadow)
 
         // 2. レシートロール＆垂れ下がり紙帯（印字ごとに滑らかに1行分せり出す物理送り！）
         let roll_rot = app18.math.mat4_rot_x(m.receipt_feed * 2.8 + m.crank_phase * 0.18)
         let m_roll = app18.math.mat4_mul(app18.math.mat4_translate(-4.90, 1.52, -7.75), roll_rot)
-        draw_obj(prog, r.m_rec_roll, m_roll, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_rec_roll, m_roll, 0.0, 0.0, is_shadow)
 
         let feed_wiggle: f32 = std.f32.sin(m.receipt_feed * 6.28318) * 0.05 + m.receipt_scroll * 0.09
         let m_paper = app18.math.mat4_translate(-4.90, 0.02 + feed_wiggle * 0.18, -6.48 + feed_wiggle)
         // receipt_scroll (1->0) で印字面がスリット奥から手前へ滑らかにせり出すUVアニメーション
         let uv_slide_y: f32 = m.receipt_scroll * 0.11
-        draw_obj_uv(prog, r.m_rec_paper, m_paper, 0.0, uv_slide_y, 0.0, is_shadow)
+        acc += draw_obj_uv(mut r, prog, r.m_rec_paper, m_paper, 0.0, uv_slide_y, 0.0, is_shadow)
 
         // 3. 右上 連動ギアトレイン（歯数比 20 : -24 : +22 : 大プーリー）
         let gp: f32 = m.gear_phase
@@ -650,21 +843,21 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
         let mg2 = app18.math.mat4_mul(app18.math.mat4_translate(6.80, 0.56, -6.00), app18.math.mat4_rot_y(-gp * (20.0 / 24.0) + 0.13))
         let mg3 = app18.math.mat4_mul(app18.math.mat4_translate(8.20, 0.56, -5.20), app18.math.mat4_rot_y(gp * (20.0 / 22.0) + 0.07))
         let mpul = app18.math.mat4_mul(app18.math.mat4_translate(9.85, 0.81, -6.05), app18.math.mat4_rot_y(gp * (20.0 / 22.0) * 0.45))
-        draw_obj(prog, r.m_gear1, mg1, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_gear2, mg2, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_gear3, mg3, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_pulley, mpul, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear1, mg1, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear2, mg2, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear3, mg3, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_pulley, mpul, 0.0, 0.0, is_shadow)
 
         // 4. 中央クランク機構（2プーリー＋連動ロッド）
         let cp: f32 = m.crank_phase
         let mc1 = app18.math.mat4_mul(app18.math.mat4_translate(-2.35, 0.55, -3.50), app18.math.mat4_rot_y(cp))
         let mc2 = app18.math.mat4_mul(app18.math.mat4_translate(0.15, 0.55, -3.50), app18.math.mat4_rot_y(cp))
-        draw_obj(prog, r.m_crank_w, mc1, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_crank_w, mc2, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_crank_w, mc1, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_crank_w, mc2, 0.0, 0.0, is_shadow)
         let rod_ox: f32 = std.f32.cos(cp) * 0.34
         let rod_oz: f32 = -std.f32.sin(cp) * 0.34
         let mrod = app18.math.mat4_translate(-1.10 + rod_ox, 0.84, -3.50 + rod_oz)
-        draw_obj(prog, r.m_crank_r, mrod, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_crank_r, mrod, 0.0, 0.0, is_shadow)
 
         // 5. 中段中央 渦巻きぜんまい＆脱進小歯車（チクタク脈動）
         let sp_s: f32 = 1.0 + m.spring_pulse * 0.045
@@ -672,19 +865,19 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             app18.math.mat4_translate(2.75, 0.24, 0.95),
             app18.math.mat4_mul(app18.math.mat4_rot_y(m.spring_pulse * 0.14), app18.math.mat4_scale(sp_s, 1.0, sp_s)),
         )
-        draw_obj(prog, r.m_spiral, msp, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_spiral, msp, 0.0, 0.0, is_shadow)
         let mesc = app18.math.mat4_mul(
             app18.math.mat4_translate(2.85, 0.52, -0.45),
             app18.math.mat4_mul(app18.math.mat4_rot_y(m.spring_tick * 0.6 + m.spring_pulse * 0.18), app18.math.mat4_scale(0.62, 0.85, 0.62)),
         )
-        draw_obj(prog, r.m_gear1, mesc, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear1, mesc, 0.0, 0.0, is_shadow)
         // 脱進機スイスレバーアンクル（脱進小歯車の回転に同期してルビーパレット石がチクタク往復揺動！）
         let fork_ang: f32 = std.f32.sin(m.spring_tick * 4.2) * 0.14
         let mfork = app18.math.mat4_mul(
             app18.math.mat4_translate(3.55, 0.56, -0.95),
             app18.math.mat4_rot_y(fork_ang),
         )
-        draw_obj(prog, r.m_esc_fork, mfork, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_esc_fork, mfork, 0.0, 0.0, is_shadow)
 
         // 6. 下段中央 ワットガバナー（上下二重の菱形パンタグラフ遠心リンク＋水平上下摺動スライドカラー＋磨き黄金真鍮球！）
         let open_rad: f32 = 0.46 + m.gov_open * 0.50
@@ -695,7 +888,7 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             app18.math.mat4_translate(-0.30, y_collar, 3.80),
             app18.math.mat4_rot_y(m.gov_angle),
         )
-        draw_obj(prog, r.m_gov_collar, m_col, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gov_collar, m_col, 0.0, 0.0, is_shadow)
         for arm in 0u32..3 {
             let az: f32 = m.gov_angle + arm.to_f32() * (std.f32.TAU / 3.0)
             // 上側アーム＋真鍮球（(0,-L) を rot_z(open_rad) → (+L*sin, -L*cos) へ！）
@@ -703,21 +896,21 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
                 app18.math.mat4_translate(-0.30, y_top, 3.80),
                 app18.math.mat4_mul(app18.math.mat4_rot_y(az), app18.math.mat4_rot_z(open_rad)),
             )
-            draw_obj(prog, r.m_gov_arm, mg_up, 0.0, 0.0, is_shadow)
+            acc += draw_obj(mut r, prog, r.m_gov_arm, mg_up, 0.0, 0.0, is_shadow)
             // 下側パンタグラフリターンリンク（(0,+L) を rot_z(-open_rad) → (+L*sin, +L*cos) で球中心と完全合致！）
             let mg_lo = app18.math.mat4_mul(
                 app18.math.mat4_translate(-0.30, y_collar, 3.80),
                 app18.math.mat4_mul(app18.math.mat4_rot_y(az), app18.math.mat4_rot_z(-open_rad)),
             )
-            draw_obj(prog, r.m_gov_low, mg_lo, 0.0, 0.0, is_shadow)
+            acc += draw_obj(mut r, prog, r.m_gov_low, mg_lo, 0.0, 0.0, is_shadow)
         }
 
         // 7. 左上 ジャイロスコープ（直交二重軸回転）
         let gy_base = app18.math.mat4_translate(-8.0, 1.22, -4.40)
         let m_go = app18.math.mat4_mul(gy_base, app18.math.mat4_rot_x(m.gyro_outer))
         let m_gi = app18.math.mat4_mul(m_go, app18.math.mat4_rot_z(m.gyro_inner))
-        draw_obj(prog, r.m_gyro_out, m_go, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_gyro_in, m_gi, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gyro_out, m_go, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gyro_in, m_gi, 0.0, 0.0, is_shadow)
 
         // 8. 中段右 ロータリーダイヤル2基は大型テンキー領域拡大のため撤去済み
 
@@ -728,7 +921,7 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             let y: f32 = 0.20 - press * 0.30
             let mk = app18.math.mat4_translate(kx, y, kz)
             let hv: f32 = if m.hover_key == d.to_i32() { 1.0 } else { 0.0 }
-            draw_obj(prog, r.m_keycap, mk, d.to_f32() * 0.1, hv, is_shadow)
+            acc += draw_obj(mut r, prog, r.m_keycap, mk, d.to_f32() * 0.1, hv, is_shadow)
         }
 
         // 10. 大型角丸照光「スタート/リセット」スイッチ＆ミニトグルスイッチ
@@ -747,17 +940,17 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
         let tact_wave: f32 = std.f32.pow(0.5 + 0.5 * std.f32.sin(m.clock * 3.0), 1.35)
         let tact_hint_lit: f32 = if m.hover_key == 10 {
             1.68
-        } else if m.reduced_motion {
+        } else if m.reduced_motion || m.calm {
             1.32
         } else {
             0.78 + 0.86 * tact_wave
         }
         let tact_lit: f32 = tact_normal + (tact_hint_lit - tact_normal) * m.tact_hint
-        draw_obj(prog, r.m_tact, mtact, 0.0, tact_lit, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_tact, mtact, 0.0, tact_lit, is_shadow)
 
         let mtog = app18.math.mat4_mul(app18.math.mat4_translate(2.70, 0.62, 6.60), app18.math.mat4_rot_z(-m.toggle_angle))
         let hv_tog: f32 = if m.hover_key == 11 { 1.0 } else { 0.0 }
-        draw_obj(prog, r.m_toggle, mtog, 0.0, hv_tog, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_toggle, mtog, 0.0, hv_tog, is_shadow)
 
         // 11. 左上増設「終了」ヴィンテージ照光プッシュスイッチ（押下沈み込み＋ズームアウト時消灯）
         let exit_base = app18.math.mat4_mul(
@@ -770,20 +963,20 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
         } else {
             0.0
         }
-        draw_obj(prog, r.m_exit_btn, m_exit, 0.0, exit_lit, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_exit_btn, m_exit, 0.0, exit_lit, is_shadow)
     }
 
     if show_rank {
         // 右側ゾーンの机小物（天板以外・シャドウパス不要）
         if !is_shadow {
-            draw_obj(prog, r.m_desk_rank, id, 0.0, 0.0, is_shadow)
+            acc += draw_obj(mut r, prog, r.m_desk_rank, id, 0.0, 0.0, is_shadow)
         }
         // 12. テーブル右側：アンティーク機械式ランキング印刷機（通常時はカリング）
         let pcx: f32 = app18.physics.PRINTER_CX
         let pcy: f32 = -0.78
         let pcz: f32 = app18.physics.PRINTER_CZ
         let m_pr_root = app18.math.mat4_translate(pcx, pcy, pcz)
-        draw_obj(prog, r.m_pr_body, m_pr_root, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_pr_body, m_pr_root, 0.0, 0.0, is_shadow)
 
         // 12a. 8連 金属活字ドラム（稼働中に各輪がカシャカシャ独立回転＋打刻瞬間の微細な機械振動！）
         let strike_vib: f32 = std.f32.sin(m.clock * 95.0) * m.pr_strike_kick * 0.024
@@ -794,7 +987,7 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
                 app18.math.mat4_translate(pcx + dx, pcy + 1.95 + dy_vib, pcz - 0.10),
                 app18.math.mat4_rot_x(m.pr_drums[i]),
             )
-            draw_obj(prog, r.m_pr_drum, m_dm, 0.0, 0.0, is_shadow)
+            acc += draw_obj(mut r, prog, r.m_pr_drum, m_dm, 0.0, 0.0, is_shadow)
         }
 
         // 12b. 黒ゴム製プラテンローラー（紙送り連動回転）
@@ -802,7 +995,7 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             app18.math.mat4_translate(pcx, pcy + 2.18, pcz - 2.10),
             app18.math.mat4_rot_x(-m.pr_crank * 1.15 - m.pr_feed * 4.8),
         )
-        draw_obj(prog, r.m_pr_platen, m_pl, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_pr_platen, m_pl, 0.0, 0.0, is_shadow)
 
         // 12c. 左右側面の噛み合う多段真鍮歯車列（Y軸歯車を Z90°回転して YZ 平面へ立ててX軸回転！）
         let rz90 = app18.math.mat4_rot_z(std.f32.HALF_PI)
@@ -815,8 +1008,8 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             app18.math.mat4_translate(pcx - 4.30, pcy + 2.18, pcz - 2.10),
             app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(-m.pr_crank * 1.45 + 0.18), app18.math.mat4_scale(0.84, 0.9, 0.84))),
         )
-        draw_obj(prog, r.m_gear2, m_pg_l, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_gear1, m_pg_lp, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear2, m_pg_l, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear1, m_pg_lp, 0.0, 0.0, is_shadow)
 
         // 右側面: プラテン小歯車(z=-2.10) ↔ 活字ドラム大歯車(z=-0.10) ↔ 中間歯車(z=+1.85) ↔ 下部歯車(z=+3.95) の4連噛み合い！
         let m_pg_r0 = app18.math.mat4_mul(
@@ -835,17 +1028,17 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             app18.math.mat4_translate(pcx + 4.18, pcy + 1.65, pcz + 3.95),
             app18.math.mat4_mul(rz90, app18.math.mat4_mul(app18.math.mat4_rot_y(m.pr_crank * 1.05), app18.math.mat4_scale(1.18, 1.0, 1.18))),
         )
-        draw_obj(prog, r.m_gear1, m_pg_r0, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_gear2, m_pg_r1, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_gear3, m_pg_r2, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_gear2, m_pg_r3, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear1, m_pg_r0, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear2, m_pg_r1, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear3, m_pg_r2, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear2, m_pg_r3, 0.0, 0.0, is_shadow)
 
         // 12d. 右側面の手回し真鍮クランクハンドル
         let m_pcr = app18.math.mat4_mul(
             app18.math.mat4_translate(pcx + 4.78, pcy + 1.95, pcz - 0.10),
             app18.math.mat4_rot_x(m.pr_crank),
         )
-        draw_obj(prog, r.m_pr_crank, m_pcr, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_pr_crank, m_pcr, 0.0, 0.0, is_shadow)
 
         // 12e. 上側(-Z)へ1行ずつ伸びる出力ランキング古紙帯（scale_z = feedP かつシェーダーUVも * feedP で1:1無歪み＋打刻微震！）
         let feed_p: f32 = std.f32.clamp(m.pr_feed, 0.14, 1.0)
@@ -854,27 +1047,27 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             app18.math.mat4_translate(pcx, pcy + 2.74 + paper_kick_y, pcz - 2.38),
             app18.math.mat4_scale(1.0, 1.0, feed_p),
         )
-        draw_obj(prog, r.m_pr_paper, m_ppap, 0.0, feed_p, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_pr_paper, m_ppap, 0.0, feed_p, is_shadow)
 
         // 12f. 下端(+Z)の供給古紙ロール（紙送り連動回転！）
         let m_psup = app18.math.mat4_mul(
             app18.math.mat4_translate(pcx, pcy + 0.84, pcz + 6.65),
             app18.math.mat4_rot_x(-m.pr_crank * 0.85 - m.pr_feed * 3.8),
         )
-        draw_obj(prog, r.m_pr_supply, m_psup, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_pr_supply, m_psup, 0.0, 0.0, is_shadow)
     }
 
     if show_mode {
         // 左側ゾーンの机小物（天板以外・シャドウパス不要）
         if !is_shadow {
-            draw_obj(prog, r.m_desk_mode, id, 0.0, 0.0, is_shadow)
+            acc += draw_obj(mut r, prog, r.m_desk_mode, id, 0.0, 0.0, is_shadow)
         }
         // 13. テーブル左側：アンティーク機械式モード切替盤（通常時はカリング）
         let mcx: f32 = app18.physics.MODE_CX
         let mcy: f32 = -0.78
         let mcz: f32 = app18.physics.MODE_CZ
         let m_md_root = app18.math.mat4_translate(mcx, mcy, mcz)
-        draw_obj(prog, r.m_mode_body, m_md_root, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_mode_body, m_md_root, 0.0, 0.0, is_shadow)
 
         // 13a. 奥側の3連連動真鍮歯車＆カムリンク（切替操作でガチャンと連動回転！）
         let mgp: f32 = m.mode_gear_phase
@@ -890,9 +1083,9 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             app18.math.mat4_translate(mcx + 4.68, mcy + 0.96, mcz - 5.94),
             app18.math.mat4_mul(app18.math.mat4_rot_y(mgp * (24.0 / 22.0) + 0.08), app18.math.mat4_scale(0.68, 0.95, 0.68)),
         )
-        draw_obj(prog, r.m_gear2, m_mg1, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_gear1, m_mg2, 0.0, 0.0, is_shadow)
-        draw_obj(prog, r.m_gear3, m_mg3, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear2, m_mg1, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear1, m_mg2, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_gear3, m_mg3, 0.0, 0.0, is_shadow)
         // 歯車に連動して揺動する真鍮カムリンクアーム
         let cam_ox: f32 = std.f32.cos(mgp) * 0.24
         let cam_oz: f32 = -std.f32.sin(mgp) * 0.24
@@ -900,14 +1093,14 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             app18.math.mat4_translate(mcx + 3.02 + cam_ox, mcy + 1.18, mcz - 6.62 + cam_oz),
             app18.math.mat4_scale(0.56, 0.80, 0.72),
         )
-        draw_obj(prog, r.m_crank_r, m_mcam, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_crank_r, m_mcam, 0.0, 0.0, is_shadow)
 
         // 13a2. 中央奥：アナログ指針メーターの赤い物理金属指針（右手+Y回転は -Z を左へ回すため -mode_meter_ang で 1(左)..4(右) へ完全一致！）
         let m_ndl = app18.math.mat4_mul(
             app18.math.mat4_translate(mcx, mcy + 1.45, mcz - 5.92),
             app18.math.mat4_rot_y(-m.mode_meter_ang),
         )
-        draw_obj(prog, r.m_mode_needle, m_ndl, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_mode_needle, m_ndl, 0.0, 0.0, is_shadow)
 
         // 13a3. 左奥：赤銅電磁リレー2基の可動アーマチュア接点（切替時にパチンと電磁石へ吸い付く！）
         let rel_tilt: f32 = 0.08 - m.mode_relay_pos * 0.14
@@ -915,7 +1108,7 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             app18.math.mat4_translate(mcx - 3.15, mcy + 1.88, mcz - 7.16),
             app18.math.mat4_rot_x(rel_tilt),
         )
-        draw_obj(prog, r.m_mode_relay, m_rel, 0.0, 0.0, is_shadow)
+        acc += draw_obj(mut r, prog, r.m_mode_relay, m_rel, 0.0, 0.0, is_shadow)
 
         // 13b. 4連大型回答モード照光プッシュスイッチ（0=積, 1=乗数, 2=被乗数, 3=被乗数・乗数）＋宝石カット小パイロットランプ！
         for bi in 0u32..4 {
@@ -926,10 +1119,10 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             let vo: f32 = (bi / 2).to_f32() * 0.25
             let sel: f32 = if m.active_answer_mode == bi { 1.0 } else { 0.0 }
             let hov: f32 = if m.hover_key == (20 + bi).to_i32() { 0.35 } else { 0.0 }
-            draw_obj_uv(prog, r.m_mode_btn, m_mb, uo, vo, sel + hov, is_shadow)
+            acc += draw_obj_uv(mut r, prog, r.m_mode_btn, m_mb, uo, vo, sel + hov, is_shadow)
             // 各モードボタン右上ベゼル脇の宝石カット小型パイロットランプ（選択中のみルビーアンバー点灯！）
             let m_pj = app18.math.mat4_translate(bx + 2.02, 0.84, bz - 1.18)
-            draw_obj(prog, r.m_pilot_jewel, m_pj, 0.0, sel, is_shadow)
+            acc += draw_obj(mut r, prog, r.m_pilot_jewel, m_pj, 0.0, sel, is_shadow)
         }
 
         // 13c. 下段3連出題レンジ照光プッシュスイッチ（0=1-9, 1=2-9, 2=6-9+）＋宝石カット小パイロットランプ！
@@ -940,11 +1133,12 @@ priv fn draw_opaque_scene(r: RenderState, m: app18.physics.MechState, prog: u32,
             let uo: f32 = (ri.to_f32() * 171.0) / 512.0
             let sel: f32 = if m.toggle_mode == ri { 1.0 } else { 0.0 }
             let hov: f32 = if m.hover_key == (24 + ri).to_i32() { 0.35 } else { 0.0 }
-            draw_obj_uv(prog, r.m_range_btn, m_rb, uo, 0.0, sel + hov, is_shadow)
+            acc += draw_obj_uv(mut r, prog, r.m_range_btn, m_rb, uo, 0.0, sel + hov, is_shadow)
             let m_rj = app18.math.mat4_translate(rx + 1.16, 0.82, rz - 0.68)
-            draw_obj(prog, r.m_pilot_jewel, m_rj, 0.0, sel, is_shadow)
+            acc += draw_obj(mut r, prog, r.m_pilot_jewel, m_rj, 0.0, sel, is_shadow)
         }
     }
+    acc
 }
 
 // 1スロット分のニキシー管内部発光プレートを描画
@@ -953,14 +1147,15 @@ priv fn draw_nixie_slot(
     model: app18.math.Mat4,
     glyph: u32,
     cr: f32, cg: f32, cb: f32, intensity: f32,
-) needs { app18.host.Gl } {
-    if glyph >= 14 || std.f32.abs(intensity) <= 0.01 { return }
+) -> u32 needs { app18.host.Gl } {
+    if glyph >= 14 || std.f32.abs(intensity) <= 0.01 { return 0 }
     app18.host.Gl.floats(r.prog_nixie, "uModel", model.m)
     let uvo: [f32; 2] = [glyph.to_f32() / 14.0, 0.0]
     let gc: [f32; 4] = [cr, cg, cb, intensity]
     app18.host.Gl.floats(r.prog_nixie, "uUvOffset", uvo)
     app18.host.Gl.floats(r.prog_nixie, "uGlowColor", gc)
-    app18.host.Gl.draw(r.m_nixie_q, 1)
+    app18.host.Gl.draw(r.mesh_gl[r.m_nixie_q.to_u64()], 1)
+    1
 }
 
 // ニキシー管表示データ（メイン4桁＋増設進捗2桁/20＋経過時間4桁）
@@ -981,6 +1176,11 @@ pub struct NixieDisplay {
 // 1フレーム全パス描画（Shadow → Main MSAA PBR + Nixie + Glass → Resolve → Bloom → Composite）
 pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieDisplay) needs { app18.host.Gl } {
     if (r.baked_mask & 15) != 15 { return }
+
+    let draw_calls: u32 = 0
+    let bloom_passes: u32 = 0
+    let bench_post: bool = (r.bench_mask & 2) == 0
+    let bench_glass: bool = (r.bench_mask & 16) == 0
 
     let (cam_pos, cam_tgt, vp) = compute_camera(r, m)
     r.inv_vp = app18.math.mat4_inv(vp)
@@ -1004,7 +1204,9 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
 
     // === Pass 1: Shadow Map (Tier 0: 2048px毎F / Tier 1: 1024px 2・4F / Tier 2: 1024px 3・6F / Tier 3: 512px 4・8F、遷移・初回は即更新) ===
     let shadow_div: u32 = shadow_div_for_tier(r.quality_tier, r.idle_mode)
-    let do_shadow: bool = r.quality_tier == 0 || r.shadow_dirty || cam_moving || (r.shadow_frame % shadow_div) == 0
+    // ベンチ mask bit0：シャドウパス（Pass 1）を丸ごとスキップ
+    let do_shadow: bool = (r.bench_mask & 1) == 0
+        && (r.quality_tier == 0 || r.shadow_dirty || cam_moving || (r.shadow_frame % shadow_div) == 0)
     r.shadow_frame += 1
     if do_shadow {
         let shadow_res: u32 = shadow_res_for_tier(r.quality_tier)
@@ -1012,18 +1214,21 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
         app18.host.Gl.state(1 | 2 | 32) // depth test + write + cull front
         app18.host.Gl.use_prog(r.prog_shadow)
         app18.host.Gl.floats(r.prog_shadow, "uLightVP", light_vp.m)
-        draw_opaque_scene(r, m, r.prog_shadow, true)
+        draw_calls += draw_opaque_scene(mut r, m, r.prog_shadow, true)
         r.last_light_vp = light_vp
         r.shadow_dirty = false
         r.shadow_draws += 1
     }
 
-    // === Pass 2: Main HDR PBR Scene（MSAA があれば MSAA、Tier 2 は fbo_resolved へ直接描画） ===
+    // === Pass 2: Main HDR PBR Scene（用途別 3 プログラム: desk / pcb / mech） ===
     let main_fbo: u32 = if r.fbo_msaa != 0 { r.fbo_msaa } else { r.fbo_resolved }
     r.last_main_fbo = main_fbo
+    r.last_desk_parts = 0
+    r.last_pcb_parts = 0
+    r.last_mech_parts = 0
     app18.host.Gl.into(main_fbo, r.ren_w, r.ren_h, 3)
     app18.host.Gl.state(1 | 2 | 16) // depth test + write + cull back
-    app18.host.Gl.use_prog(r.prog_pbr)
+    // テクスチャユニット共通配置（0..10 既存 + 11=環境 LUT + 12=シームレスノイズ）
     app18.host.Gl.bind(0, r.tex_pcb)
     app18.host.Gl.bind(1, r.tex_wood)
     app18.host.Gl.bind(2, r.tex_receipt)
@@ -1035,6 +1240,8 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     app18.host.Gl.bind(8, r.tex_drum)
     app18.host.Gl.bind(9, r.tex_mode_pcb)
     app18.host.Gl.bind(10, r.tex_tact)
+    app18.host.Gl.bind(11, 10000 + r.fbo_env_lut)
+    app18.host.Gl.bind(12, 10000 + r.fbo_noise)
 
     let u0: [f32; 1] = [0.0]
     let u1: [f32; 1] = [1.0]
@@ -1047,34 +1254,62 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     let u8: [f32; 1] = [8.0]
     let u9: [f32; 1] = [9.0]
     let u10: [f32; 1] = [10.0]
+    let u11: [f32; 1] = [11.0]
+    let u12: [f32; 1] = [12.0]
     let q_arr: [f32; 1] = [r.quality_tier.to_f32()]
-    app18.host.Gl.floats(r.prog_pbr, "uTexPcb", u0)
-    app18.host.Gl.floats(r.prog_pbr, "uTexWood", u1)
-    app18.host.Gl.floats(r.prog_pbr, "uTexReceipt", u2)
-    app18.host.Gl.floats(r.prog_pbr, "uTexKey", u3)
-    app18.host.Gl.floats(r.prog_pbr, "uShadowMap", u4)
-    app18.host.Gl.floats(r.prog_pbr, "uTexExit", u5)
-    app18.host.Gl.floats(r.prog_pbr, "uTexRank", u6)
-    app18.host.Gl.floats(r.prog_pbr, "uTexMode", u7)
-    app18.host.Gl.floats(r.prog_pbr, "uTexDrum", u8)
-    app18.host.Gl.floats(r.prog_pbr, "uTexModePcb", u9)
-    app18.host.Gl.floats(r.prog_pbr, "uTexTact", u10)
-    app18.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
-    app18.host.Gl.floats(r.prog_pbr, "uLightVP", r.last_light_vp.m)
     let cp_arr: [f32; 3] = [cam_pos.x, cam_pos.y, cam_pos.z]
     let tm_arr: [f32; 1] = [m.clock]
     let ng_arr: [f32; 1] = [1.0 + m.led_pulse * 0.25]
-    app18.host.Gl.floats(r.prog_pbr, "uCamPos", cp_arr)
-    app18.host.Gl.floats(r.prog_pbr, "uTime", tm_arr)
-    app18.host.Gl.floats(r.prog_pbr, "uNixieGlow", ng_arr)
-    app18.host.Gl.floats(r.prog_pbr, "uQuality", q_arr)
-    draw_opaque_scene(r, m, r.prog_pbr, false)
+    // --- prog_desk（木机専用: 使用テクスチャは uTexWood / 環境 LUT / 影のみ） ---
+    app18.host.Gl.use_prog(r.prog_desk)
+    app18.host.Gl.floats(r.prog_desk, "uTexWood", u1)
+    app18.host.Gl.floats(r.prog_desk, "uTexEnvLut", u11)
+    app18.host.Gl.floats(r.prog_desk, "uShadowMap", u4)
+    app18.host.Gl.floats(r.prog_desk, "uVP", vp.m)
+    app18.host.Gl.floats(r.prog_desk, "uLightVP", r.last_light_vp.m)
+    app18.host.Gl.floats(r.prog_desk, "uCamPos", cp_arr)
+    app18.host.Gl.floats(r.prog_desk, "uNixieGlow", ng_arr)
+    app18.host.Gl.floats(r.prog_desk, "uQuality", q_arr)
+    // --- prog_pcb（基板・電子部品・モード盤系） ---
+    app18.host.Gl.use_prog(r.prog_pcb)
+    app18.host.Gl.floats(r.prog_pcb, "uTexPcb", u0)
+    app18.host.Gl.floats(r.prog_pcb, "uTexMode", u7)
+    app18.host.Gl.floats(r.prog_pcb, "uTexDrum", u8)
+    app18.host.Gl.floats(r.prog_pcb, "uTexModePcb", u9)
+    app18.host.Gl.floats(r.prog_pcb, "uTexEnvLut", u11)
+    app18.host.Gl.floats(r.prog_pcb, "uTexNoise", u12)
+    app18.host.Gl.floats(r.prog_pcb, "uShadowMap", u4)
+    app18.host.Gl.floats(r.prog_pcb, "uVP", vp.m)
+    app18.host.Gl.floats(r.prog_pcb, "uLightVP", r.last_light_vp.m)
+    app18.host.Gl.floats(r.prog_pcb, "uCamPos", cp_arr)
+    app18.host.Gl.floats(r.prog_pcb, "uNixieGlow", ng_arr)
+    app18.host.Gl.floats(r.prog_pcb, "uQuality", q_arr)
+    // --- prog_mech（金属・紙・キートップ・スイッチ・印刷機・汎用） ---
+    app18.host.Gl.use_prog(r.prog_mech)
+    app18.host.Gl.floats(r.prog_mech, "uTexReceipt", u2)
+    app18.host.Gl.floats(r.prog_mech, "uTexKey", u3)
+    app18.host.Gl.floats(r.prog_mech, "uTexExit", u5)
+    app18.host.Gl.floats(r.prog_mech, "uTexRank", u6)
+    app18.host.Gl.floats(r.prog_mech, "uTexDrum", u8)
+    app18.host.Gl.floats(r.prog_mech, "uTexTact", u10)
+    app18.host.Gl.floats(r.prog_mech, "uTexEnvLut", u11)
+    app18.host.Gl.floats(r.prog_mech, "uTexNoise", u12)
+    app18.host.Gl.floats(r.prog_mech, "uShadowMap", u4)
+    app18.host.Gl.floats(r.prog_mech, "uVP", vp.m)
+    app18.host.Gl.floats(r.prog_mech, "uLightVP", r.last_light_vp.m)
+    app18.host.Gl.floats(r.prog_mech, "uTime", tm_arr)
+    app18.host.Gl.floats(r.prog_mech, "uCamPos", cp_arr)
+    app18.host.Gl.floats(r.prog_mech, "uNixieGlow", ng_arr)
+    app18.host.Gl.floats(r.prog_mech, "uQuality", q_arr)
+    // 各オブジェクトをインデックス区間ごとに prog_desk / prog_pcb / prog_mech へ切り替えて描画
+    draw_calls += draw_opaque_scene(mut r, m, 0, false)
 
     let sec_total: u32 = disp.elapsed_ds / 10
     let t_hun: u32 = (sec_total / 100) % 10
 
     // === Pass 2b: ニキシー管 内部未点灯カソード多重層（通常アルファ） → 発光カソード（加算ブレンド） ===
-    if show_calc {
+    // ベンチ mask bit4：ガラス・ニキシー管・発光系メッシュ群をスキップ
+    if show_calc && bench_glass {
         app18.host.Gl.use_prog(r.prog_nixie)
         app18.host.Gl.bind(0, r.tex_nixie)
         app18.host.Gl.floats(r.prog_nixie, "uTexNixie", u0)
@@ -1096,19 +1331,19 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
             let m_bg1 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.56, -0.58), main_tilt)
             let m_bg2 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.64, -0.49), main_tilt)
             let m_bg3 = app18.math.mat4_mul(app18.math.mat4_translate(x, 1.70, -0.40), main_tilt)
-            draw_nixie_slot(r, m_bg1, ((i * 3 + 0) % 10).to_u32(), 0.26, 0.14, 0.07, -0.68)
-            draw_nixie_slot(r, m_bg2, ((i * 7 + 3) % 10).to_u32(), 0.34, 0.18, 0.08, -0.58)
-            draw_nixie_slot(r, m_bg3, ((i * 5 + 9) % 10).to_u32(), 0.44, 0.21, 0.08, -0.46)
+            draw_calls += draw_nixie_slot(r, m_bg1, ((i * 3 + 0) % 10).to_u32(), 0.26, 0.14, 0.07, -0.68)
+            draw_calls += draw_nixie_slot(r, m_bg2, ((i * 7 + 3) % 10).to_u32(), 0.34, 0.18, 0.08, -0.58)
+            draw_calls += draw_nixie_slot(r, m_bg3, ((i * 5 + 9) % 10).to_u32(), 0.44, 0.21, 0.08, -0.46)
         }
         for i in 0u64..8 {
             let wp = app18.scene.sub_to_world(sub_xs[i], 0.88, 0.02)
             let mm = app18.math.mat4_mul(app18.math.mat4_translate(wp.x, wp.y, wp.z), sub_orient)
-            draw_nixie_slot(r, mm, ((i * 3 + 8) % 10).to_u32(), 0.24, 0.14, 0.08, -0.46)
+            draw_calls += draw_nixie_slot(r, mm, ((i * 3 + 8) % 10).to_u32(), 0.24, 0.14, 0.08, -0.46)
             if i == 4 {
                 // 百の位（待機中の消灯管）は異なる数字の極細暗鉄カソードを奥に重ねて本物の未点灯管の自然な積層感に！
                 let wp2 = app18.scene.sub_to_world(sub_xs[i], 0.91, 0.05)
                 let mm2 = app18.math.mat4_mul(app18.math.mat4_translate(wp2.x, wp2.y, wp2.z), sub_orient)
-                draw_nixie_slot(r, mm2, 3, 0.22, 0.13, 0.08, -0.38)
+                draw_calls += draw_nixie_slot(r, mm2, 3, 0.22, 0.13, 0.08, -0.38)
             }
         }
 
@@ -1132,18 +1367,18 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
             let m_po = app18.math.mat4_mul(app18.math.mat4_translate(-0.70, 1.74, -0.30), main_tilt)
 
             if disp.a < 10 {
-                draw_nixie_slot(r, m_a, disp.a, if a_err { er_r } else { 4.4 }, if a_err { er_g } else { 0.86 }, if a_err { er_b } else { 0.03 }, 1.32)
+                draw_calls += draw_nixie_slot(r, m_a, disp.a, if a_err { er_r } else { 4.4 }, if a_err { er_g } else { 0.86 }, if a_err { er_b } else { 0.03 }, 1.32)
             }
-            draw_nixie_slot(r, m_mul, 10, 4.8, 1.15, 0.12, 1.35) // ×（参照画像通り鮮烈な白熱クリームオレンジ！）
+            draw_calls += draw_nixie_slot(r, m_mul, 10, 4.8, 1.15, 0.12, 1.35) // ×（参照画像通り鮮烈な白熱クリームオレンジ！）
             if disp.b < 10 {
-                draw_nixie_slot(r, m_b, disp.b, if b_err { er_r } else { 4.4 }, if b_err { er_g } else { 0.86 }, if b_err { er_b } else { 0.03 }, 1.32)
+                draw_calls += draw_nixie_slot(r, m_b, disp.b, if b_err { er_r } else { 4.4 }, if b_err { er_g } else { 0.86 }, if b_err { er_b } else { 0.03 }, 1.32)
             }
-            draw_nixie_slot(r, m_eq, 11, 4.8, 1.15, 0.12, 1.35) // =（参照画像通り鮮烈な白熱クリームオレンジ！）
+            draw_calls += draw_nixie_slot(r, m_eq, 11, 4.8, 1.15, 0.12, 1.35) // =（参照画像通り鮮烈な白熱クリームオレンジ！）
             if disp.p_tens < 10 {
-                draw_nixie_slot(r, m_pt, disp.p_tens, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
+                draw_calls += draw_nixie_slot(r, m_pt, disp.p_tens, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
             }
             if disp.p_ones < 10 {
-                draw_nixie_slot(r, m_po, disp.p_ones, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
+                draw_calls += draw_nixie_slot(r, m_po, disp.p_ones, if p_err { er_r } else { 4.4 }, if p_err { er_g } else { 0.86 }, if p_err { er_b } else { 0.03 }, 1.32)
             }
 
             // 【増設】進捗 (03/20) ＆ 経過時間 (12.6) ミニニキシー管群（先頭0は清潔に消灯し未点灯カソードのみ見せる！）
@@ -1160,37 +1395,41 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
                 if i == 4 && t_hun == 0 { continue }
                 let wp = app18.scene.sub_to_world(sub_xs[i], 0.98, 0.14)
                 let mm = app18.math.mat4_mul(app18.math.mat4_translate(wp.x, wp.y, wp.z), sub_orient)
-                draw_nixie_slot(r, mm, sub_digits[i], 4.2, 0.86, 0.03, 1.28)
+                draw_calls += draw_nixie_slot(r, mm, sub_digits[i], 4.2, 0.86, 0.03, 1.28)
             }
             // 進捗のスラッシュ `/` と 経過時間の小数点 `.`
             let p_slash = app18.scene.sub_to_world(-2.40, 0.94, 0.14)
             let m_slash = app18.math.mat4_mul(app18.math.mat4_translate(p_slash.x, p_slash.y, p_slash.z), sub_orient)
-            draw_nixie_slot(r, m_slash, 12, 4.0, 0.88, 0.04, 1.16)
+            draw_calls += draw_nixie_slot(r, m_slash, 12, 4.0, 0.88, 0.04, 1.16)
 
             let p_dot = app18.scene.sub_to_world(3.16, 0.78, 0.16)
             let m_dot = app18.math.mat4_mul(app18.math.mat4_translate(p_dot.x, p_dot.y, p_dot.z), sub_orient)
-            draw_nixie_slot(r, m_dot, 13, 4.2, 0.96, 0.05, 1.28)
+            draw_calls += draw_nixie_slot(r, m_dot, 13, 4.2, 0.96, 0.05, 1.28)
         }
     }
 
     // === Pass 2b-3: 待機中スタート／リセット照光スイッチ周囲の柔らかなエメラルド光輪（加算ブレンド） ===
     // グローバルPBRクランプ(1.78)・Bloom閾値(2.20)は変えず、基板面直上の加算クワッドだけで誘導する
-    if show_calc && m.tact_hint > 0.01 {
+    if show_calc && m.tact_hint > 0.01 && bench_glass {
         app18.host.Gl.state(1 | 8) // depth test + additive（深度書込OFF）
         app18.host.Gl.use_prog(r.prog_tact_glow)
         app18.host.Gl.floats(r.prog_tact_glow, "uVP", vp.m)
         let m_glow = app18.math.mat4_translate(app18.physics.TACT_CX, 0.22, app18.physics.TACT_CZ)
         app18.host.Gl.floats(r.prog_tact_glow, "uModel", m_glow.m)
-        app18.host.Gl.floats(r.prog_tact_glow, "uTime", tm_arr)
+        // 無操作 15 秒（calm）または reduced_motion 時は脈動リングを静的点灯へ落ち着かせる
+        let glow_static: bool = m.reduced_motion || m.calm
+        let gt_arr: [f32; 1] = [if glow_static { 0.0 } else { m.clock }]
+        app18.host.Gl.floats(r.prog_tact_glow, "uTime", gt_arr)
         let gh_arr: [f32; 1] = [m.tact_hint]
-        let gr_arr: [f32; 1] = [if m.reduced_motion { 1.0 } else { 0.0 }]
+        let gr_arr: [f32; 1] = [if glow_static { 1.0 } else { 0.0 }]
         app18.host.Gl.floats(r.prog_tact_glow, "uHint", gh_arr)
         app18.host.Gl.floats(r.prog_tact_glow, "uReduced", gr_arr)
-        app18.host.Gl.draw(r.m_tact_glow, 1)
+        app18.host.Gl.draw(r.mesh_gl[r.m_tact_glow.to_u64()], 1)
+        draw_calls += 1
     }
 
     // === Pass 2c: 透明ガラスドーム＆フレネル反射（計算機またはモード切替盤が表示中のときのみ描画） ===
-    if show_calc || show_mode {
+    if (show_calc || show_mode) && bench_glass {
         app18.host.Gl.state(1 | 4 | 16)
         app18.host.Gl.use_prog(r.prog_glass)
         app18.host.Gl.floats(r.prog_glass, "uVP", vp.m)
@@ -1199,16 +1438,21 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
         app18.host.Gl.floats(r.prog_glass, "uNixieGlow", ng_arr)
         let hun_lit: [f32; 1] = [if !disp.blank && t_hun > 0 { 1.0 } else { 0.0 }]
         app18.host.Gl.floats(r.prog_glass, "uSubHunLit", hun_lit)
-        app18.host.Gl.draw(r.m_glass, 1)
+        app18.host.Gl.draw(r.mesh_gl[r.m_glass.to_u64()], 1)
+        draw_calls += 1
     }
 
     // === Pass 3: MSAA Resolve（Tier 2 は MSAA を持たないため完全スキップ） ===
+    // Tier 1 (quality_tier == 2) は SSAO OFF のため深度 Resolve を省略しカラーのみ blit（TBDR 帯域削減）
+    let resolve_flags: u32 = if r.quality_tier == 2 { 1 } else { 0 }
+    r.last_resolve_flags = resolve_flags
     if r.fbo_msaa != 0 {
-        app18.host.Gl.resolve(r.fbo_msaa, r.fbo_resolved, r.ren_w, r.ren_h)
+        app18.host.Gl.resolve(r.fbo_msaa, r.fbo_resolved, r.ren_w, r.ren_h, resolve_flags)
         r.resolve_count += 1
     }
 
     // === Pass 4: Bloom (PC: 1/2+1/8×2往復=7パス / q=1(Tier 0): 1/2+1/8×1往復=5パス / q=2(Tier 1): 1/2=3パス / q=3(Tier 2): 1/4=3パス) ===
+    // ベンチ mask bit1：Pass 4 Bloom と Pass 5 SSAO をスキップ（合成は SSAO 無効相当の品質値で実行）
     let bdiv: u32 = bloom_tight_div_for_tier(r.quality_tier)
     let bw1: u32 = if r.ren_w / bdiv < 32 { 32 } else { r.ren_w / bdiv }
     let bh1: u32 = if r.ren_h / bdiv < 32 { 32 } else { r.ren_h / bdiv }
@@ -1216,64 +1460,80 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     let bh2: u32 = if r.ren_h / 8 < 16 { 16 } else { r.ren_h / 8 }
     app18.host.Gl.state(0)
 
-    // 4a. 高輝度抽出（1/2・Tier 2（q=3）のみ 1/4）
-    app18.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
-    app18.host.Gl.use_prog(r.prog_extract)
-    app18.host.Gl.bind(0, 10000 + r.fbo_resolved)
-    app18.host.Gl.floats(r.prog_extract, "uScene", u0)
-    app18.host.Gl.full()
+    if bench_post {
+        // 4a. 高輝度抽出（1/2・Tier 2（q=3）のみ 1/4）
+        app18.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
+        app18.host.Gl.use_prog(r.prog_extract)
+        app18.host.Gl.bind(0, 10000 + r.fbo_resolved)
+        app18.host.Gl.floats(r.prog_extract, "uScene", u0)
+        app18.host.Gl.full()
+        draw_calls += 1
+        bloom_passes += 1
 
-    // 4b. タイトブラー（1/2 H → V・Tier 2（q=3）は 1/4 H → V）
-    // Tier 2 の 1/4 解像度では同じ係数だとボケが広がりすぎ、数字がもやけるため 0.85 に引き締める
-    let tight_w: f32 = if r.quality_tier >= 3 { 0.85 } else { 1.2 }
-    app18.host.Gl.into(r.fbo_bloom_b, bw1, bh1, 0)
-    app18.host.Gl.use_prog(r.prog_blur)
-    app18.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
-    app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
-    let dir_h1: [f32; 2] = [tight_w / bw1.to_f32(), 0.0]
-    app18.host.Gl.floats(r.prog_blur, "uDir", dir_h1)
-    app18.host.Gl.full()
-
-    app18.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
-    app18.host.Gl.bind(0, 10000 + r.fbo_bloom_b)
-    app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
-    let dir_v1: [f32; 2] = [0.0, tight_w / bh1.to_f32()]
-    app18.host.Gl.floats(r.prog_blur, "uDir", dir_v1)
-    app18.host.Gl.full()
-
-    // 4c. ワイドブラー (1/8 ダウンサンプル)
-    // Tier 0: H → V を半径 1.6 / 2.4 で 2 往復（4 パス） / Tier 1: 半径 2.2 で 1 往復（2 パス）
-    // Tier 2 以降は fbo_bloom_c / d を持たないため実行しない（3 パスで完結）
-    if r.fbo_bloom_c != 0 && r.fbo_bloom_d != 0 {
-        let wide_w: f32 = if r.quality_tier <= 0 { 1.6 } else { 2.2 }
-        app18.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
+        // 4b. タイトブラー（1/2 H → V・Tier 2（q=3）は 1/4 H → V）
+        // Tier 2 の 1/4 解像度では同じ係数だとボケが広がりすぎ、数字がもやけるため 0.85 に引き締める
+        let tight_w: f32 = if r.quality_tier >= 3 { 0.85 } else { 1.2 }
+        app18.host.Gl.into(r.fbo_bloom_b, bw1, bh1, 0)
+        app18.host.Gl.use_prog(r.prog_blur)
         app18.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
         app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
-        let dir_h2: [f32; 2] = [wide_w / bw2.to_f32(), 0.0]
-        app18.host.Gl.floats(r.prog_blur, "uDir", dir_h2)
+        let dir_h1: [f32; 2] = [tight_w / bw1.to_f32(), 0.0]
+        app18.host.Gl.floats(r.prog_blur, "uDir", dir_h1)
         app18.host.Gl.full()
+        draw_calls += 1
+        bloom_passes += 1
 
-        app18.host.Gl.into(r.fbo_bloom_d, bw2, bh2, 0)
-        app18.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
+        app18.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
+        app18.host.Gl.bind(0, 10000 + r.fbo_bloom_b)
         app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
-        let dir_v2: [f32; 2] = [0.0, wide_w / bh2.to_f32()]
-        app18.host.Gl.floats(r.prog_blur, "uDir", dir_v2)
+        let dir_v1: [f32; 2] = [0.0, tight_w / bh1.to_f32()]
+        app18.host.Gl.floats(r.prog_blur, "uDir", dir_v1)
         app18.host.Gl.full()
+        draw_calls += 1
+        bloom_passes += 1
 
-        if r.quality_tier <= 0 {
+        // 4c. ワイドブラー (1/8 ダウンサンプル)
+        // Tier 0: H → V を半径 1.6 / 2.4 で 2 往復（4 パス） / Tier 1: 半径 2.2 で 1 往復（2 パス）
+        // Tier 2 以降は fbo_bloom_c / d を持たないため実行しない（3 パスで完結）
+        if r.fbo_bloom_c != 0 && r.fbo_bloom_d != 0 {
+            let wide_w: f32 = if r.quality_tier <= 0 { 1.6 } else { 2.2 }
             app18.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
-            app18.host.Gl.bind(0, 10000 + r.fbo_bloom_d)
+            app18.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
             app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
-            let dir_h3: [f32; 2] = [2.4 / bw2.to_f32(), 0.0]
-            app18.host.Gl.floats(r.prog_blur, "uDir", dir_h3)
+            let dir_h2: [f32; 2] = [wide_w / bw2.to_f32(), 0.0]
+            app18.host.Gl.floats(r.prog_blur, "uDir", dir_h2)
             app18.host.Gl.full()
+            draw_calls += 1
+            bloom_passes += 1
 
             app18.host.Gl.into(r.fbo_bloom_d, bw2, bh2, 0)
             app18.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
             app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
-            let dir_v3: [f32; 2] = [0.0, 2.4 / bh2.to_f32()]
-            app18.host.Gl.floats(r.prog_blur, "uDir", dir_v3)
+            let dir_v2: [f32; 2] = [0.0, wide_w / bh2.to_f32()]
+            app18.host.Gl.floats(r.prog_blur, "uDir", dir_v2)
             app18.host.Gl.full()
+            draw_calls += 1
+            bloom_passes += 1
+
+            if r.quality_tier <= 0 {
+                app18.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
+                app18.host.Gl.bind(0, 10000 + r.fbo_bloom_d)
+                app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
+                let dir_h3: [f32; 2] = [2.4 / bw2.to_f32(), 0.0]
+                app18.host.Gl.floats(r.prog_blur, "uDir", dir_h3)
+                app18.host.Gl.full()
+                draw_calls += 1
+                bloom_passes += 1
+
+                app18.host.Gl.into(r.fbo_bloom_d, bw2, bh2, 0)
+                app18.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
+                app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
+                let dir_v3: [f32; 2] = [0.0, 2.4 / bh2.to_f32()]
+                app18.host.Gl.floats(r.prog_blur, "uDir", dir_v3)
+                app18.host.Gl.full()
+                draw_calls += 1
+                bloom_passes += 1
+            }
         }
     }
 
@@ -1293,6 +1553,12 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     app18.host.Gl.floats(r.prog_comp, "uBloomWide", u3)
     let inv_res: [f32; 2] = [1.0 / r.ren_w.to_f32(), 1.0 / r.ren_h.to_f32()]
     app18.host.Gl.floats(r.prog_comp, "uInvRes", inv_res)
-    app18.host.Gl.floats(r.prog_comp, "uQuality", q_arr)
+    // ベンチ mask bit1 時は合成シェーダの SSAO を無効化する品質値（>= 2.5 分岐）を渡す
+    let comp_q_arr: [f32; 1] = [if bench_post { r.quality_tier.to_f32() } else { 4.0 }]
+    app18.host.Gl.floats(r.prog_comp, "uQuality", comp_q_arr)
     app18.host.Gl.full()
+    draw_calls += 1
+
+    r.last_draw_calls = draw_calls
+    r.last_bloom_passes = bloom_passes
 }

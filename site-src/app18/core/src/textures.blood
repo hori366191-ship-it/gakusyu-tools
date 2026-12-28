@@ -104,21 +104,34 @@ priv fn draw_seg_aniso(
     let dx: f32 = x1 - x0
     let dy: f32 = (y1 - y0) * iys
     let len2: f32 = dx * dx + dy * dy
+    let inv_len2: f32 = if len2 > 0.0001 { 1.0 / len2 } else { 0.0 }
+    let r_out: f32 = rad_x + 0.65
+    let r_out2: f32 = r_out * r_out
+    let r_in: f32 = rad_x - 0.35
+    let has_inner: bool = r_in > 0.0
+    let r_in2: f32 = if has_inner { r_in * r_in } else { 0.0 }
     let y: i32 = min_y
     while y <= max_y {
         let py: f32 = (y.to_f32() - y0) * iys
+        let py_dy: f32 = py * dy
         let x: i32 = min_x
+        let px: f32 = x.to_f32() - x0
+        let dot0: f32 = px * dx + py_dy
         while x <= max_x {
-            let px: f32 = x.to_f32() - x0
-            let t: f32 = if len2 > 0.0001 { std.f32.clamp((px * dx + py * dy) / len2, 0.0, 1.0) } else { 0.0 }
+            let t: f32 = if len2 > 0.0001 { std.f32.clamp(dot0 * inv_len2, 0.0, 1.0) } else { 0.0 }
             let cx: f32 = px - dx * t
             let cy: f32 = py - dy * t
-            let d: f32 = std.f32.sqrt(cx * cx + cy * cy)
-            let cov: f32 = std.f32.clamp(rad_x + 0.65 - d, 0.0, 1.0)
-            if cov > 0.0 {
-                blend_px(mut buf, w, h, x, y, r, g, b, cov, out_a)
+            let d2: f32 = cx * cx + cy * cy
+            if d2 < r_out2 {
+                // 内側は cov=1 確定（sqrt 省略）、縁の AA 帯のみ sqrt 評価
+                let cov: f32 = if has_inner && d2 <= r_in2 { 1.0 } else { std.f32.clamp(r_out - std.f32.sqrt(d2), 0.0, 1.0) }
+                if cov > 0.0 {
+                    blend_px(mut buf, w, h, x, y, r, g, b, cov, out_a)
+                }
             }
             x += 1
+            px += 1.0
+            dot0 += dx
         }
         y += 1
     }
@@ -758,13 +771,67 @@ pub fn bake_pcb_tex() -> Vec<u8> {
     let buf: Vec<u8> = Vec.with_capacity<u8>(total)
 
     // ベース: 参照画像そのままの重厚なヴィンテージ琥珀オリーブ基板＋赤銅グランド外周
+    // CPU ベイク最適化: 低周波ノイズ格子のハッシュをセル変化時のみ再計算（value_noise_2d と数学的に同一の画素値）
     for y in 0u32..PCB_H {
         let fy: f32 = y.to_f32() / PCB_H.to_f32()
+        // n0: value_noise_2d(fx*9, fy*6, 707) 行定数
+        let yv0: f32 = fy * 6.0
+        let fy0f: f32 = std.f32.floor(yv0)
+        let ty0: f32 = yv0 - fy0f
+        let uy0: f32 = ty0 * ty0 * (3.0 - 2.0 * ty0)
+        let iy0: u32 = (fy0f.to_i32() + 65536).to_u32()
+        // n1: value_noise_2d(fx*24+3.7, fy*16+1.9, 733) 行定数
+        let yv1: f32 = fy * 16.0 + 1.9
+        let fy1f: f32 = std.f32.floor(yv1)
+        let ty1: f32 = yv1 - fy1f
+        let uy1: f32 = ty1 * ty1 * (3.0 - 2.0 * ty1)
+        let iy1: u32 = (fy1f.to_i32() + 65536).to_u32()
+        let cx0: i32 = -1
+        let a0: f32 = 0.0
+        let b0: f32 = 0.0
+        let c0: f32 = 0.0
+        let d0: f32 = 0.0
+        let cx1: i32 = -1
+        let a1: f32 = 0.0
+        let b1: f32 = 0.0
+        let c1: f32 = 0.0
+        let d1: f32 = 0.0
         for x in 0u32..PCB_W {
             let fx: f32 = x.to_f32() / PCB_W.to_f32()
-            // 高速2オクターブ滑らかノイズ（モアレ完全ゼロ）
-            let n0: f32 = app18.math.value_noise_2d(fx * 9.0, fy * 6.0, 707)
-            let n1: f32 = app18.math.value_noise_2d(fx * 24.0 + 3.7, fy * 16.0 + 1.9, 733)
+            // n0
+            let xv0: f32 = fx * 9.0
+            let fx0f: f32 = std.f32.floor(xv0)
+            let ix0i: i32 = fx0f.to_i32()
+            if ix0i != cx0 {
+                cx0 = ix0i
+                let ix0: u32 = (ix0i + 65536).to_u32()
+                a0 = app18.math.hash2d(ix0, iy0, 707)
+                b0 = app18.math.hash2d(ix0 + 1, iy0, 707)
+                c0 = app18.math.hash2d(ix0, iy0 + 1, 707)
+                d0 = app18.math.hash2d(ix0 + 1, iy0 + 1, 707)
+            }
+            let tx0: f32 = xv0 - fx0f
+            let ux0: f32 = tx0 * tx0 * (3.0 - 2.0 * tx0)
+            let ab0: f32 = a0 + (b0 - a0) * ux0
+            let cd0: f32 = c0 + (d0 - c0) * ux0
+            let n0: f32 = ab0 + (cd0 - ab0) * uy0
+            // n1
+            let xv1: f32 = fx * 24.0 + 3.7
+            let fx1f: f32 = std.f32.floor(xv1)
+            let ix1i: i32 = fx1f.to_i32()
+            if ix1i != cx1 {
+                cx1 = ix1i
+                let ix1: u32 = (ix1i + 65536).to_u32()
+                a1 = app18.math.hash2d(ix1, iy1, 733)
+                b1 = app18.math.hash2d(ix1 + 1, iy1, 733)
+                c1 = app18.math.hash2d(ix1, iy1 + 1, 733)
+                d1 = app18.math.hash2d(ix1 + 1, iy1 + 1, 733)
+            }
+            let tx1: f32 = xv1 - fx1f
+            let ux1: f32 = tx1 * tx1 * (3.0 - 2.0 * tx1)
+            let ab1: f32 = a1 + (b1 - a1) * ux1
+            let cd1: f32 = c1 + (d1 - c1) * ux1
+            let n1: f32 = ab1 + (cd1 - ab1) * uy1
             let blotch: f32 = n0 * 0.68 + n1 * 0.32
             // 参照画像通りの控えめな渋銅グランド外周（左右は基板に溶け込む薄茶銅、下辺のみ落ち着いた銅帯！）
             let is_bot_cu: bool = fy > 0.968
@@ -795,10 +862,13 @@ pub fn bake_pcb_tex() -> Vec<u8> {
                 buf.push(0)
             } else {
                 // 参照画像の重厚なヴィンテージ琥珀〜オリーブ茶ガラスエポキシ地肌
-                let (r, g, b) = pcb_base_rgb(fx, fy)
-                buf.push(r)
-                buf.push(g)
-                buf.push(b)
+                let br: f32 = 110.0 + blotch * 22.0
+                let bg: f32 = 95.0 + blotch * 18.0
+                let bb: f32 = 47.0 + blotch * 10.0
+                let right_tint: f32 = if fx > 0.66 && fy > 0.36 { 0.95 } else { 1.0 }
+                buf.push(clamp_u8(br * right_tint))
+                buf.push(clamp_u8(bg * right_tint))
+                buf.push(clamp_u8(bb * right_tint))
                 buf.push(0)
             }
         }
@@ -2172,12 +2242,63 @@ pub fn bake_mode_pcb_tex() -> Vec<u8> {
     let buf: Vec<u8> = Vec.with_capacity<u8>(total)
 
     // 深エメラルドグリーン FR-4 ソルダーマスク地肌＋外周の繊細な銅グランド枠
+    // CPU ベイク最適化: 格子ハッシュをセル変化時のみ再計算（value_noise_2d と同一の画素値）
     for y in 0u32..MPCB_H {
         let fy: f32 = y.to_f32() / MPCB_H.to_f32()
+        let yv0: f32 = fy * 9.0 + 4.3
+        let fy0f: f32 = std.f32.floor(yv0)
+        let ty0: f32 = yv0 - fy0f
+        let uy0: f32 = ty0 * ty0 * (3.0 - 2.0 * ty0)
+        let iy0: u32 = (fy0f.to_i32() + 65536).to_u32()
+        let yv1: f32 = fy * 28.0 + 1.4
+        let fy1f: f32 = std.f32.floor(yv1)
+        let ty1: f32 = yv1 - fy1f
+        let uy1: f32 = ty1 * ty1 * (3.0 - 2.0 * ty1)
+        let iy1: u32 = (fy1f.to_i32() + 65536).to_u32()
+        let cx0: i32 = -1
+        let a0: f32 = 0.0
+        let b0: f32 = 0.0
+        let c0: f32 = 0.0
+        let d0: f32 = 0.0
+        let cx1: i32 = -1
+        let a1: f32 = 0.0
+        let b1: f32 = 0.0
+        let c1: f32 = 0.0
+        let d1: f32 = 0.0
         for x in 0u32..MPCB_W {
             let fx: f32 = x.to_f32() / MPCB_W.to_f32()
-            let n0: f32 = app18.math.value_noise_2d(fx * 9.0 + 2.1, fy * 9.0 + 4.3, 827)
-            let n1: f32 = app18.math.value_noise_2d(fx * 28.0 + 5.7, fy * 28.0 + 1.4, 853)
+            let xv0: f32 = fx * 9.0 + 2.1
+            let fx0f: f32 = std.f32.floor(xv0)
+            let ix0i: i32 = fx0f.to_i32()
+            if ix0i != cx0 {
+                cx0 = ix0i
+                let ix0: u32 = (ix0i + 65536).to_u32()
+                a0 = app18.math.hash2d(ix0, iy0, 827)
+                b0 = app18.math.hash2d(ix0 + 1, iy0, 827)
+                c0 = app18.math.hash2d(ix0, iy0 + 1, 827)
+                d0 = app18.math.hash2d(ix0 + 1, iy0 + 1, 827)
+            }
+            let tx0: f32 = xv0 - fx0f
+            let ux0: f32 = tx0 * tx0 * (3.0 - 2.0 * tx0)
+            let ab0: f32 = a0 + (b0 - a0) * ux0
+            let cd0: f32 = c0 + (d0 - c0) * ux0
+            let n0: f32 = ab0 + (cd0 - ab0) * uy0
+            let xv1: f32 = fx * 28.0 + 5.7
+            let fx1f: f32 = std.f32.floor(xv1)
+            let ix1i: i32 = fx1f.to_i32()
+            if ix1i != cx1 {
+                cx1 = ix1i
+                let ix1: u32 = (ix1i + 65536).to_u32()
+                a1 = app18.math.hash2d(ix1, iy1, 853)
+                b1 = app18.math.hash2d(ix1 + 1, iy1, 853)
+                c1 = app18.math.hash2d(ix1, iy1 + 1, 853)
+                d1 = app18.math.hash2d(ix1 + 1, iy1 + 1, 853)
+            }
+            let tx1: f32 = xv1 - fx1f
+            let ux1: f32 = tx1 * tx1 * (3.0 - 2.0 * tx1)
+            let ab1: f32 = a1 + (b1 - a1) * ux1
+            let cd1: f32 = c1 + (d1 - c1) * ux1
+            let n1: f32 = ab1 + (cd1 - ab1) * uy1
             let m: f32 = n0 * 0.65 + n1 * 0.35
             let is_gnd: bool = fx < 0.022 || fx > 0.978 || fy < 0.022 || fy > 0.978
             if is_gnd {

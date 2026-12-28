@@ -12,6 +12,8 @@ pub struct AppState {
     pub rec_dirty: bool
     pub gear_layer_gain: f32
     pub rest_frames: u32
+    // 最後のユーザー入力からの無操作経過秒（15 秒で待機画面の誘導発光を静的点灯へ落ち着かせる）
+    pub idle_sec: f32
     // 端末内ランキング（現在モード×レンジの Best 10・JST日時）
     pub rank_answer_shown: u32
     pub rank_mode_shown: u32
@@ -45,6 +47,7 @@ pub fn app_new(seed: u32, reduced_motion: bool) -> AppState {
         rec_dirty: false,
         gear_layer_gain: -1.0,
         rest_frames: 0,
+        idle_sec: 0.0,
         rank_answer_shown: 0,
         rank_mode_shown: 0,
         rank_cnt: 0,
@@ -57,9 +60,15 @@ pub fn app_new(seed: u32, reduced_motion: bool) -> AppState {
 
 pub fn app_bake(mut s: AppState, step: u32) needs { app18.host.Gl } {
     let (la, lb, lc, cnt, fin_ds, is_fin) = app18.game.game_receipt_window(s.game)
-    app18.renderer.render_bake(mut s.render, step, la, lb, lc, cnt, fin_ds, is_fin)
+    // ランキング用紙は render_bake step 0 内で現在の実データから 1 回だけ生成する（二重 CPU ベイクを解消）
+    app18.renderer.render_bake(
+        mut s.render,
+        step,
+        la, lb, lc, cnt, fin_ds, is_fin,
+        s.rank_answer_shown, s.rank_mode_shown, s.rank_cnt,
+        s.rank_ds, s.rank_ymd, s.rank_hm,
+    )
     if step == 0 {
-        app18.renderer.render_update_rank_paper(s.render, s.rank_answer_shown, s.rank_mode_shown, s.rank_cnt, s.rank_ds, s.rank_ymd, s.rank_hm)
         s.rank_dirty = false
     }
 }
@@ -72,23 +81,41 @@ pub fn app_set_quality(mut s: AppState, quality: u32) needs { app18.host.Gl } {
     s.rest_frames = 0
 }
 
+
 // WebGL2 コンテキスト復帰用：ゲーム・物理状態と品質ティアを保持したまま描画ハンドルだけ初期化する
 pub fn app_reset_render(mut s: AppState) {
     let tier: u32 = s.render.quality_tier
     let res: u32 = app18.renderer.shadow_res_for_tier(tier)
+    let bmask: u32 = s.render.bench_mask
+    let bmsaa: i32 = s.render.bench_msaa
     s.render = app18.renderer.render_new()
     s.render.quality_tier = tier
     s.render.mobile_mode = tier > 0
     s.render.shadow_res = res
     s.render.shadow_dirty = true
+    s.render.bench_mask = bmask
+    s.render.bench_msaa = bmsaa
     s.rec_dirty = false
     s.rank_dirty = true
+    s.rest_frames = 0
+}
+
+// ベンチ用アブレーションマスク設定（0=通常描画。ビット定義は renderer の render_frame 参照）
+pub fn app_set_bench_mask(mut s: AppState, mask: u32) {
+    app18.renderer.render_set_bench_mask(mut s.render, mask)
+    s.rest_frames = 0
+}
+
+// ベンチ用 MSAA 強制切替（-1=ティア既定 / 0=MSAA OFF / 2,4=強制 ON）
+pub fn app_set_bench_msaa(mut s: AppState, samples: i32) needs { app18.host.Gl } {
+    app18.renderer.render_set_bench_msaa(mut s.render, samples)
     s.rest_frames = 0
 }
 
 pub fn app_resize(mut s: AppState, rw: u32, rh: u32, ow: u32, oh: u32) needs { app18.host.Gl } {
     app18.renderer.render_resize(mut s.render, rw, rh, ow, oh)
     s.rest_frames = 0
+    s.idle_sec = 0.0
 }
 
 // 品質ティアと解像度をまとめて適用する（FBO 再生成を 1 回に統合し、描画直前に呼ぶ）
@@ -118,9 +145,11 @@ pub fn is_app_busy(s: AppState) -> bool {
     active_phase || cam_moving || printer_busy || receipt_busy || mode_mech_busy || s.mech.active_timer > 0.0
 }
 
-// reduced_motion 静止スリープ（rAF 完全停止）から復帰するときに rest_frames を 0 へ戻す
+// 静止スリープ（rAF 完全停止）から復帰するときに rest_frames と無操作タイマーをリセットし、
+// 誘導発光の脈動・描画を即座に再開できるようにする
 pub fn app_wake(mut s: AppState) {
     s.rest_frames = 0
+    s.idle_sec = 0.0
 }
 
 pub fn app_set_best(mut s: AppState, slot: u32, best_ds: u32) {
@@ -229,6 +258,7 @@ priv fn dispatch_game_event(mut s: AppState, ev: app18.game.GameEvent) needs { a
 //          20..24/30..34=視点切替, 40..43=回答モード0..3選択, 44..46=出題レンジ0..2選択）
 pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.host.UiHost } {
     s.rest_frames = 0
+    s.idle_sec = 0.0
     if code < 10 {
         if s.mech.rank_open || s.mech.mode_open { return }
         app18.physics.mech_press_key(mut s.mech, code)
@@ -338,6 +368,8 @@ pub fn app_key(mut s: AppState, code: u32) needs { app18.host.AudioHost, app18.h
 }
 
 pub fn app_pointer(mut s: AppState, kind: u32, ndc_x: f32, ndc_y: f32, radius: f32) needs { app18.host.AudioHost, app18.host.UiHost } {
+    // ポインタ操作は無操作タイマーをリセット（休止後の誘導発光・描画を即時再開）
+    s.idle_sec = 0.0
     let nx: f32 = std.f32.clamp(app18.math.finite_or(ndc_x, 0.0), -1.0, 1.0)
     let ny: f32 = std.f32.clamp(app18.math.finite_or(ndc_y, 0.0), -1.0, 1.0)
     s.mech.ptr_x = nx
@@ -442,10 +474,19 @@ pub fn app_game_info(s: AppState, field: u32) -> i32 {
     if field == 21 { return s.mech.view_mode.to_i32() }
     // 現在の品質ティア（0=PC High / 1=Tier 0 / 2=Tier 1 / 3=Tier 2）
     if field == 22 { return s.render.quality_tier.to_i32() }
+    // 無操作経過（0.1 秒単位）と誘導発光の静止休止状態（1=静的点灯/休止中）
+    if field == 23 { return (s.idle_sec * 10.0).to_i32() }
+    if field == 24 { return if s.mech.calm { 1 } else { 0 } }
     0
 }
 
 pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.host.Gl, app18.host.AudioHost, app18.host.UiHost } {
+    // 無操作経過タイマー（実時間で 15 秒以上経過したら待機画面の誘導発光を静的点灯へ落ち着かせる。
+    // 入力・リサイズ・タブ復帰で 0 へ戻る。低 FPS 端末でも実時間どおり進むよう最大 2.0 秒/フレームまで許容）
+    let dt_idle: f32 = std.f32.clamp(app18.math.finite_or(dt, 0.016), 0.0, 2.0)
+    s.idle_sec = std.f32.min(s.idle_sec + dt_idle, 100000.0)
+    let idle_calm: bool = s.idle_sec >= 15.0
+
     let ev = app18.game.game_step(mut s.game, dt)
     if ev.sfx_mask != 0 || ev.status_code != 0 || ev.receipt_dirty {
         dispatch_game_event(mut s, ev)
@@ -477,6 +518,8 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
         !s.mech.mode_open && !s.mech.rank_open
     s.mech.tact_hint_goal = if tact_wait { 1.0 } else { 0.0 }
     s.mech.reduced_motion = s.reduced_motion
+    // 誘導発光の脈動は reduced_motion または無操作 15 秒経過で静的点灯へ落ち着かせる
+    s.mech.calm = s.reduced_motion || idle_calm
 
     app18.physics.mech_step_game(mut s.mech, dt, s.reduced_motion, is_active_game, s.game.streak)
     s.disp = app18.game.game_to_nixie(s.game)
@@ -524,7 +567,7 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
         return 0
     }
 
-    // 静止時描画スキップ（reduced_motion かつ非プレイ中かつ物理・視点・ズーム・印刷機・モード盤遷移が収束したフレーム）
+    // 静止時描画スキップ（非プレイ中かつ物理・視点・ズーム・印刷機・モード盤遷移・誘導発光が収束したフレーム）
     let zoom_settled: bool = std.f32.abs(s.mech.zoom_out - s.mech.zoom_target) <= 0.002
     let rank_goal: f32 = if s.mech.rank_open { 1.0 } else { 0.0 }
     let rank_settled: bool = std.f32.abs(s.mech.rank_blend - rank_goal) <= 0.002 && !s.mech.pr_pending && !s.mech.pr_active && s.mech.pr_strike_kick <= 0.002
@@ -533,7 +576,14 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app18.
         && std.f32.abs(s.mech.mode_meter_vel) <= 0.02
         && s.mech.mode_relay_pos <= 0.002
     let tact_settled: bool = std.f32.abs(s.mech.tact_hint_goal - s.mech.tact_hint) <= 0.01
-    if s.reduced_motion && !is_active_game && zoom_settled && rank_settled && mode_settled && tact_settled && s.mech.active_timer <= 0.0 && s.mech.receipt_scroll <= 0.002 {
+    let core_settled: bool = !is_active_game && zoom_settled && rank_settled && mode_settled && tact_settled
+        && s.mech.active_timer <= 0.0 && s.mech.receipt_scroll <= 0.002
+    // 通常モードでもモーダル（ランキング印刷機・モード選択盤）が静止したらスリープする。
+    // 待機画面（九九練習の全景待機／完走後待機）は無操作 15 秒で誘導発光を静的点灯へ落ち着かせてスリープする。
+    // reduced_motion は従来どおり収束した時点で即スリープする。
+    let modal_rest: bool = s.mech.rank_open || s.mech.mode_open
+    let wait_rest: bool = tact_wait && idle_calm
+    if core_settled && (s.reduced_motion || modal_rest || wait_rest) {
         if s.rest_frames >= 2 {
             return 0
         }

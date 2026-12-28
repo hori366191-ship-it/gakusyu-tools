@@ -62,6 +62,8 @@
     border-color: rgba(255, 198, 128, .48);
     transform: none;
   }
+  /* PWA standalone 起動時は全画面ボタンを非表示にする（display:inline-flex より優先） */
+  #btn-fs[hidden] { display: none !important; }
   /* 九九練習ボタン（#btn-calc）：起動直後の案内役としてアンティーク真鍮ハイライト＋穏やかな誘導アニメーション */
   #btn-calc { position: relative; }
   #corner-bar.visible #btn-calc:not(:disabled) {
@@ -203,6 +205,20 @@
     #diag { background: rgba(16, 11, 8, .94); }
     #gl-notice, #fs-notice { background: rgba(16, 10, 6, .84); }
   }
+  /* html.is-mobile でも同様に無効化（iPadOS で外付けマウス／トラックパッドを接続して
+     pointer: fine になった場合でも合成負荷の高い backdrop-filter を適用しない） */
+  html.is-mobile .pill,
+  html.is-mobile .best-chip,
+  html.is-mobile #diag,
+  html.is-mobile #gl-notice,
+  html.is-mobile #fs-notice {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html.is-mobile .pill { background: rgba(18, 12, 8, .88); }
+  html.is-mobile .best-chip { background: rgba(24, 14, 7, .90); }
+  html.is-mobile #diag { background: rgba(16, 11, 8, .94); }
+  html.is-mobile #gl-notice, html.is-mobile #fs-notice { background: rgba(16, 10, 6, .84); }
 </style>
 </head>
 <body>
@@ -272,6 +288,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       : ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
         || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
         || isIpadOs));
+  // モバイル判定を CSS 側（html.is-mobile: backdrop-filter 無効化等）へ連動させる
+  document.documentElement.classList.toggle('is-mobile', isMobile);
 
   // 品質ティア（0=PC High / 1=Tier 0 標準 / 2=Tier 1 バランス / 3=Tier 2 30FPS死守）
   // URL クエリ ?tier=0..3 / ?scale=0.55..1.0 は強制固定（学習キャッシュの読み書きも無効化）
@@ -394,6 +412,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     return hasReq && enabled;
   }
   function syncFullscreenUi() {
+    // PWA standalone 起動時は既に全画面表示のため全画面ボタンを非表示にする
+    btnFs.hidden = isStandaloneMode();
     const active = isNativeFullscreen();
     btnFs.textContent = active ? '全画面解除' : '全画面';
     btnFs.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -675,6 +695,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   let wasmMemory = null;
   let wasmExports = null;
   let appHandle = 0;
+  // 起動／コンテキスト復帰時の段階ベイク（app_bake 0..3）実行中フラグ。
+  // ベイク完了前に app_frame や操作イベントが未ベイク状態へ突入しないよう各入口でガードする
+  let bakePending = false;
   const td = new TextDecoder('utf-8');
 
   function isGlReady() {
@@ -1357,9 +1380,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
           const noop = () => 0;
           const env = {
             gl_program: noop, gl_use: noop, gl_floats: noop, gl_bind: noop,
-            gl_mesh: noop, gl_draw: noop, gl_image: noop, gl_table: noop,
+            gl_mesh: noop, gl_draw: noop, gl_draw_range: noop, gl_image: noop, gl_table: noop,
             gl_target: noop, gl_free: noop, gl_into: noop, gl_resolve: noop,
-            gl_state: noop, gl_full: noop,
+            gl_bake_mips: noop, gl_state: noop, gl_full: noop,
             host_sfx: noop, host_layer: noop, host_status: noop,
             host_pcm(id, ptr, len) {
               const off = (ptr >>> 0) >> 2;
@@ -1579,6 +1602,16 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       else gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
       drawCalls++;
     },
+    gl_draw_range(meshId, first, count) {
+      if (!isGlReady()) return;
+      const m = meshes[meshId >>> 0];
+      if (!m) return;
+      const c = count >>> 0;
+      if (c === 0) return;
+      gl.bindVertexArray(m.vao);
+      gl.drawElements(gl.TRIANGLES, c, gl.UNSIGNED_INT, (first >>> 0) * 4);
+      drawCalls++;
+    },
     gl_image(texId, w, h, fmt, pxPtr, pxLen) {
       if (!isGlReady()) return 0;
       const tw = w >>> 0, th = h >>> 0;
@@ -1643,10 +1676,14 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       }
       return id;
     },
-    gl_target(w, h, kind) {
+    gl_target(w, h, kind, samples) {
       if (!isGlReady()) return 0;
       const tw = Math.max(1, w >>> 0), th = Math.max(1, h >>> 0);
       const k = kind >>> 0;
+      // MSAA 要求サンプル数（0=既定 maxSamples / 2,4=指定値で強制。?autotest=bench の no_msaa 等で使用）
+      const reqSamples = samples >>> 0;
+      const hwMax = (gl.getParameter(gl.MAX_SAMPLES) | 0);
+      const msaaSamples = reqSamples > 0 ? Math.min(reqSamples, Math.max(0, hwMax)) : maxSamples;
       const fbo = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       let colorTex = null, depthTex = null, colorRb = null, depthRb = null;
@@ -1665,15 +1702,26 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
         gl.drawBuffers([gl.NONE]);
         gl.readBuffer(gl.NONE);
-      } else if (k === 1 && maxSamples >= 2) {
+      } else if (k === 1 && msaaSamples >= 2) {
         colorRb = gl.createRenderbuffer();
         gl.bindRenderbuffer(gl.RENDERBUFFER, colorRb);
-        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, maxSamples, hdrFmt, tw, th);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, msaaSamples, hdrFmt, tw, th);
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colorRb);
         depthRb = gl.createRenderbuffer();
         gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb);
-        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, maxSamples, gl.DEPTH_COMPONENT24, tw, th);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, msaaSamples, gl.DEPTH_COMPONENT24, tw, th);
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
+      } else if (k === 4 || k === 5) {
+        // GPU ベイク用オフスクリーンターゲット（常に RGBA8: 16F 不可のモバイル端末でも壊れない）
+        // kind 4 = 環境 LUT（LINEAR / S REPEAT / T CLAMP）、kind 5 = シームレスノイズ（生成後に gl_bake_mips でミップ付与）
+        colorTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, colorTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, k === 4 ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
       } else if (k === 1 || k === 2) {
         colorTex = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, colorTex);
@@ -1751,23 +1799,40 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       }
       if (mask) gl.clear(mask);
     },
-    gl_resolve(srcId, dstId, w, h) {
+    gl_resolve(srcId, dstId, w, h, flags) {
       if (!isGlReady()) return;
       const s = targets[srcId >>> 0];
       const d = targets[dstId >>> 0];
       if (!s || !d) return;
       const tw = w >>> 0, th = h >>> 0;
+      const colorOnly = ((flags >>> 0) & 1) !== 0;
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.fbo);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, d.fbo);
       gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-      if (s.depthRb || s.depthTex) {
+      // Tier 1 等 SSAO OFF 時は深度バッファの blit を省略し TBDR の帯域を大幅削減する
+      if (!colorOnly && (s.depthRb || s.depthTex)) {
         gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       }
       if (s.colorRb) {
-        gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+        if (colorOnly) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+        else gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
       }
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    },
+    gl_bake_mips(targetId) {
+      if (!isGlReady()) return;
+      const t = targets[targetId >>> 0];
+      if (!t || !t.colorTex) return;
+      // ミップ生成前にターゲット FBO のバインドを外す（フィードバックループ防止）
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, t.colorTex);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.bindTexture(gl.TEXTURE_2D, null);
     },
     gl_state(flags) {
       if (!isGlReady()) return;
@@ -1880,6 +1945,31 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   let resizeDebounceTimer = 0;
   // pointermove の rAF 合流バッファ
   let pendingMove = null;
+
+  // ---- ?autotest=bench：実機自動アブレーション計測（オプトイン・通常起動では完全に不活性） ----
+  // ステージ順は仕様 5.3 の 8 段（基準 → 影 OFF → ポスト OFF → MSAA OFF → ゾーン別メッシュ OFF）。
+  // 各ステージの mask ビットは wasm 側 renderer.blood の render_frame と一致させる。
+  const AUTOTEST_PARAM = urlParams.get('autotest');
+  const AUTOTEST_BENCH_ENABLED = AUTOTEST_PARAM === 'bench';
+  const benchFramesParam = parseInt(urlParams.get('bench_frames') || '', 10);
+  const AUTOTEST_BENCH_FRAMES = (Number.isFinite(benchFramesParam) && benchFramesParam >= 1)
+    ? Math.min(600, benchFramesParam)
+    : 30;
+  const AUTOTEST_BENCH_WARMUP = Math.max(2, Math.min(10, Math.floor(AUTOTEST_BENCH_FRAMES / 3)));
+  const BENCH_POST_URL = urlParams.get('bench_post') || '';
+  const AUTOTEST_BENCH_STAGES = [
+    { name: 'baseline', mask: 0, msaa: -1 },
+    { name: 'no_shadow', mask: 1, msaa: -1 },
+    { name: 'no_post', mask: 2, msaa: -1 },
+    { name: 'no_msaa', mask: 0, msaa: 0 },
+    { name: 'no_desk', mask: 4, msaa: -1 },
+    { name: 'no_calc', mask: 8, msaa: -1 },
+    { name: 'no_glass_nixie', mask: 16, msaa: -1 },
+    { name: 'no_subzones', mask: 32, msaa: -1 },
+  ];
+  let benchActive = false;
+  let benchRunning = false;
+  let benchResult = null;
 
   // ---- 品質ティア ＆ 実測オート調整ステートマシン ----
   let qualityTier = 0;
@@ -2139,6 +2229,10 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
 
   // 静止スリープから即座に 1 フレーム目で再開する統一入口（WASM の rest_frames も解除する）
   function wakeLoop() {
+    // 初期化・段階ベイク完了前は描画ループを起こさない
+    if (bakePending || !appHandle) return;
+    // ベンチ計測中は専用ドライバが rAF を回すため通常ループを起こさない
+    if (benchActive) return;
     if (wasmExports && typeof wasmExports.app_wake === 'function' && appHandle) {
       try { wasmExports.app_wake(appHandle); } catch (_) {}
     }
@@ -2157,6 +2251,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       slowScore = 0;
       severeFrames = 0;
       cap30GoodFrames = 0;
+      fastFrames = 0;
     }
   }
 
@@ -2286,7 +2381,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   }
 
   function sendPointer(kind, e) {
-    if (!wasmExports || !wasmExports.app_pointer || !appHandle) return;
+    if (bakePending || !wasmExports || !wasmExports.app_pointer || !appHandle) return;
     const [nx, ny, rad] = pointerToNdc(e);
     wasmExports.app_pointer(appHandle, kind, nx, ny, rad);
     // 紙面タップ等で WASM 側の視点が変わったら JS 側 UI を即時同期
@@ -2342,6 +2437,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   });
 
   window.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (bakePending) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape' && fsNoticeOpen) {
       e.preventDefault();
@@ -2394,7 +2491,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     interacted = true;
     markUserInput();
     ensureAudio();
-    if (activeScreen === 'mode' || !wasmExports || !wasmExports.app_key || !appHandle) return;
+    if (activeScreen === 'mode' || bakePending || !wasmExports || !wasmExports.app_key || !appHandle) return;
     setActiveScreen('mode');
     wasmExports.app_key(appHandle, 18);
   });
@@ -2402,7 +2499,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     interacted = true;
     markUserInput();
     ensureAudio();
-    if (activeScreen === 'calc' || !wasmExports || !wasmExports.app_key || !appHandle) return;
+    if (activeScreen === 'calc' || bakePending || !wasmExports || !wasmExports.app_key || !appHandle) return;
     const wasRank = rankOpen;
     setActiveScreen('calc');
     wasmExports.app_key(appHandle, wasRank ? 16 : 19);
@@ -2411,7 +2508,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     interacted = true;
     markUserInput();
     ensureAudio();
-    if (activeScreen === 'rank' || !wasmExports || !wasmExports.app_key || !appHandle) return;
+    if (activeScreen === 'rank' || bakePending || !wasmExports || !wasmExports.app_key || !appHandle) return;
     syncRankingToWasm(currentAnswerMode, currentRangeMode);
     setActiveScreen('rank');
     wasmExports.app_key(appHandle, 15);
@@ -2422,7 +2519,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     ensureAudio();
     const vCount = rankOpen ? 3 : (modeOpen ? 2 : 5);
     syncViewModeUi((viewMode + 1) % vCount);
-    if (wasmExports && wasmExports.app_key && appHandle) {
+    if (!bakePending && wasmExports && wasmExports.app_key && appHandle) {
       wasmExports.app_key(appHandle, 20 + viewMode);
     }
   });
@@ -2549,7 +2646,25 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }, 4000);
   });
 
-  canvas.addEventListener('webglcontextrestored', () => {
+  // 起動／コンテキスト復帰時の段階ベイク（step 0..3）を、ステップ間でメインスレッドへ譲りながら非同期実行する。
+  // 実行中は bakePending により app_frame・入力・ループ再開をガードし、未ベイク状態への突入を防ぐ。
+  async function bakeStagesAsync() {
+    if (!wasmExports || typeof wasmExports.app_bake !== 'function' || !appHandle) return;
+    bakePending = true;
+    try {
+      for (let s = 0; s < 4; s++) {
+        if (contextLost || (gl && gl.isContextLost())) break;
+        wasmExports.app_bake(appHandle, s);
+        if (s < 3) {
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+    } finally {
+      bakePending = false;
+    }
+  }
+
+  canvas.addEventListener('webglcontextrestored', async () => {
     if (!gl || !wasmExports || !appHandle) {
       location.reload();
       return;
@@ -2566,11 +2681,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       sizeCssW = 0; sizeCssH = 0;
       sizeDirty = true;
       syncSize();
-      if (typeof wasmExports.app_bake === 'function') {
-        for (let s = 0; s < 4; s++) {
-          wasmExports.app_bake(appHandle, s);
-        }
-      }
+      // 段階ベイクは非同期分割で実行（bakePending 中は描画・操作をガード）
+      await bakeStagesAsync();
       restoreCount++;
       // コンテキスト復帰直後は判定を 6 フレーム除外し、判定カウンタをリセットする
       adaptiveSkipFrames = 6;
@@ -2596,7 +2708,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   });
 
   function stepFrame(dtSec, drawFlag) {
-    if (!isGlReady() || !wasmExports || !wasmExports.app_frame || !appHandle) return 0;
+    if (bakePending || !isGlReady() || !wasmExports || !wasmExports.app_frame || !appHandle) return 0;
     syncSize();
     drawCalls = 0;
     const t0 = performance.now();
@@ -2609,8 +2721,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   }
 
   // rAF 実間隔からディスプレイのリフレッシュ周期を推定（高リフレッシュ側へ即追従・範囲 [6.5, 22.0]）
+  // 受理帯の上限は 20.0ms：30fps コマ落ち（33.3ms）を基準周期として誤学習しない（90Hz=11.1ms は受理）
   function updateDisplayInterval(rawRafMs) {
-    if (!(rawRafMs >= 4.0 && rawRafMs <= 34.0)) return;
+    if (!(rawRafMs >= 4.0 && rawRafMs <= 20.0)) return;
     if (rawRafMs < displayIntervalMs) {
       displayIntervalMs = Math.max(6.5, rawRafMs);
     } else {
@@ -2621,8 +2734,17 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   }
 
   function updateAdaptiveScale(ms) {
-    // 完全待機（静止スリープ中）は評価しない
-    if (resting) return;
+    // 復帰クールダウンは静止スキップ・スパイク除外・手動固定中でも必ず消化する
+    // （静止や低速帯に入った後に復帰判定が永久停止する抜け穴を防ぐ）
+    if (recoverCooldown > 0) recoverCooldown--;
+    if (tierRecoverCooldown > 0) tierRecoverCooldown--;
+    // 完全待機（静止スリープ中）は評価しない（復帰時は wakeLoop が判定カウンタを初期化する）
+    if (resting) {
+      fastFrames = 0;
+      slowScore = 0;
+      severeFrames = 0;
+      return;
+    }
     // 起動直後（adaptiveSkipFrames = 8）や FBO 再生成・可視復帰直後のスパイクは判定から除外する
     // （カウンタの減算は loop 側で行うため、30fps 固定中でもスキップが消化される）
     if (adaptiveSkipFrames > 0) {
@@ -2632,8 +2754,6 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
     // 手動固定（?tier= と ?scale= の両方）の間は実測評価を行わない
     if (scaleLocked && tierLocked) return;
-    if (recoverCooldown > 0) recoverCooldown--;
-    if (tierRecoverCooldown > 0) tierRecoverCooldown--;
 
     // 60Hz VSync 端末では 1 フレーム 17ms 超が 33.33ms（30fps）へ丸められるため、
     // Tier 2 では 30fps 安定（<= 37.5ms）を遅延と見なさず、明確に割った場合だけ降格する
@@ -2713,6 +2833,164 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
   }
 
+  // ---- ?autotest=bench：実機自動アブレーション計測ランナー ----
+  function nextBenchRaf() {
+    return new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  function computeBenchStats(samples, cpus) {
+    const sorted = samples.slice().sort((a, b) => a - b);
+    const n = sorted.length;
+    const sum = sorted.reduce((a, b) => a + b, 0);
+    const pick = (p) => (n ? sorted[Math.min(n - 1, Math.max(0, Math.ceil(n * p) - 1))] : 0);
+    const cpuSum = cpus.reduce((a, b) => a + b, 0);
+    return {
+      avgFrameMs: n ? +(sum / n).toFixed(2) : 0,
+      medianFrameMs: +pick(0.5).toFixed(2),
+      p95FrameMs: +pick(0.95).toFixed(2),
+      avgCpuMs: cpus.length ? +(cpuSum / cpus.length).toFixed(2) : 0,
+    };
+  }
+
+  function benchSetParams(mask, msaa) {
+    if (!wasmExports || !appHandle) return;
+    try {
+      if (typeof wasmExports.app_set_bench_mask === 'function') {
+        wasmExports.app_set_bench_mask(appHandle, mask >>> 0);
+      }
+      if (typeof wasmExports.app_set_bench_msaa === 'function') {
+        wasmExports.app_set_bench_msaa(appHandle, msaa | 0);
+      }
+    } catch (_) {}
+  }
+
+  async function runBench(opts) {
+    const o = opts || {};
+    if (benchRunning) return benchResult;
+    if (!appHandle || !wasmExports || bakePending || !isGlReady()) {
+      return { done: false, error: 'not-ready' };
+    }
+    const frames = Math.max(1, Math.min(600, Math.floor(Number(o.frames) || AUTOTEST_BENCH_FRAMES)));
+    const warmup = Math.max(1, Math.min(frames, Math.floor(Number(o.warmup) || AUTOTEST_BENCH_WARMUP)));
+    benchRunning = true;
+    benchActive = true;
+    // 通常 rAF ループを止め、計測ドライバのみで毎フレームを回す（DRS 降格・静止スリープを抑止）
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    loopSleeping = false;
+    const result = { done: false, meta: {}, stages: [] };
+    benchResult = result;
+    try {
+      for (const st of AUTOTEST_BENCH_STAGES) {
+        benchSetParams(st.mask, st.msaa);
+        // 設定反映（FBO 再生成含む）後、ウォームアップを挟んで規定フレーム分を集計する
+        let prevTs = await nextBenchRaf();
+        const samples = [];
+        const cpus = [];
+        const total = warmup + frames;
+        for (let i = 0; i < total; i++) {
+          const ts = await nextBenchRaf();
+          const rawDt = ts - prevTs;
+          prevTs = ts;
+          const dtMs = (rawDt > 0 && rawDt < 1000) ? rawDt : 16.67;
+          // 計測中は WASM 側の静止スリープ（app_frame が 0 を返す休止）も抑止して毎フレーム描画させる
+          try {
+            if (wasmExports && typeof wasmExports.app_wake === 'function' && appHandle) {
+              wasmExports.app_wake(appHandle);
+            }
+          } catch (_) {}
+          stepFrame(Math.max(0.001, Math.min(0.25, dtMs * 0.001)), true);
+          if (i >= warmup) {
+            samples.push(dtMs);
+            cpus.push(Number.isFinite(cpuMs) ? cpuMs : 0);
+          }
+        }
+        const stats = computeBenchStats(samples, cpus);
+        result.stages.push({
+          name: st.name,
+          mask: st.mask,
+          msaa: st.msaa,
+          frames,
+          avgFrameMs: stats.avgFrameMs,
+          medianFrameMs: stats.medianFrameMs,
+          p95FrameMs: stats.p95FrameMs,
+          avgCpuMs: stats.avgCpuMs,
+          drawCalls: drawCalls | 0,
+          renW,
+          renH,
+          qualityTier,
+        });
+        await nextBenchRaf();
+      }
+    } catch (err) {
+      result.error = String(err && err.stack ? err.stack : err);
+    }
+    // 計測完了後は必ず通常設定（mask=0 / msaa=-1）へ復元する
+    benchSetParams(0, -1);
+    await nextBenchRaf();
+    try {
+      if (wasmExports && typeof wasmExports.app_wake === 'function' && appHandle) {
+        wasmExports.app_wake(appHandle);
+      }
+    } catch (_) {}
+    stepFrame(1 / 60, true);
+    benchActive = false;
+    benchRunning = false;
+    result.done = true;
+    result.meta = {
+      timestamp: new Date().toISOString(),
+      url: location.href,
+      ua: navigator.userAgent,
+      isMobile: !!isMobile,
+      dpr: Number(window.devicePixelRatio) || 1,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      frames,
+      warmup,
+      stageNames: AUTOTEST_BENCH_STAGES.map((s) => s.name),
+      renW,
+      renH,
+      qualityTier,
+    };
+    benchResult = result;
+    // #diag を開いて結果サマリを表示する（ベンチ結果は meta / stages に保持）
+    try {
+      diagOpen = true;
+      diagEl.classList.add('open');
+      btnDiag.setAttribute('aria-pressed', 'true');
+      const base = result.stages[0] || null;
+      const lines = ['BENCH ' + result.stages.length + '/' + AUTOTEST_BENCH_STAGES.length + ' stages (' + frames + 'f, warm ' + warmup + ')'];
+      for (const s of result.stages) {
+        const dt = base ? (' ' + (s.avgFrameMs - base.avgFrameMs >= 0 ? '+' : '') + (s.avgFrameMs - base.avgFrameMs).toFixed(2) + 'ms') : '';
+        lines.push(
+          String(s.name).padEnd(15) + ' avg=' + s.avgFrameMs.toFixed(2) + ' med=' + s.medianFrameMs.toFixed(2) +
+          ' p95=' + s.p95FrameMs.toFixed(2) + ' cpu=' + s.avgCpuMs.toFixed(2) + ' dc=' + s.drawCalls +
+          ' ' + s.renW + 'x' + s.renH + ' T' + s.qualityTier + dt
+        );
+      }
+      diagText.textContent = lines.join('\n');
+    } catch (_) {}
+    // bench_post 指定時は JSON を POST 送信（失敗しても握りつぶしてエラーにしない）
+    const postUrl = String(o.post || BENCH_POST_URL || '').trim();
+    if (postUrl) {
+      try {
+        const res = await fetch(postUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(result),
+        });
+        result.meta.posted = !!(res && res.ok);
+      } catch (_) {
+        result.meta.posted = false;
+      }
+    }
+    // 通常の rAF ループへ復帰
+    lastTs = 0;
+    lastDrawTs = 0;
+    prevRafTs = 0;
+    if (!document.hidden && !rafId) rafId = requestAnimationFrame(loop);
+    return result;
+  }
+
   // バックグラウンド休止（タブ非表示・画面オフ時に rAF と AudioContext を完全停止）
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -2753,8 +3031,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     rafId = 0;
     if (document.hidden) return;
     if (loopSleeping) return;
+    if (benchActive) return;
     rafId = requestAnimationFrame(loop);
-    if (contextLost || (gl && gl.isContextLost())) {
+    if (contextLost || bakePending || (gl && gl.isContextLost())) {
       lastTs = ts;
       lastDrawTs = ts;
       prevRafTs = ts;
@@ -2771,7 +3050,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     const isBusy = (wasmExports && typeof wasmExports.app_game_info === 'function' && appHandle)
       ? (wasmExports.app_game_info(appHandle, 20) | 0)
       : 1;
-    const want30 = perfCap30 || ((isBusy === 0) && ((ts - lastInputTs) >= 2500));
+    const want30 = !benchActive && (perfCap30 || ((isBusy === 0) && ((ts - lastInputTs) >= 2500)));
     targetFps = want30 ? 30 : 60;
     const minIntervalMs = want30 ? 32.5 : 15.5;
 
@@ -2833,7 +3112,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
     // 完全静止（reduced_motion で app_frame が 0）かつ hover 更新も無いなら rAF を完全に止める
     // （診断 HUD 表示中は FPS 更新を続けるためスリープしない。入力・リサイズ等の wakeLoop で即復帰）
-    if (drew === 0 && !pendingMove && !diagOpen) {
+    if (drew === 0 && !pendingMove && !diagOpen && !benchActive) {
       enterLoopSleep();
     }
   }
@@ -2876,6 +3155,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         : (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0);
       // CSS 側のアニメーション停止（#btn-calc の脈動・シマー等）と連動させる
       document.documentElement.classList.toggle('reduced-motion', reduced === 1);
+      // モバイル判定を CSS 側（backdrop-filter 無効化等）へ連動させる
+      document.documentElement.classList.toggle('is-mobile', isMobile);
 
       if (typeof wasmExports.app_state_size === 'function' && typeof wasmExports.app_init === 'function') {
         const sz = wasmExports.app_state_size() >>> 0;
@@ -2896,11 +3177,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         syncRankingToWasm(0, 0);
         sizeDirty = true;
         syncSize();
-        if (typeof wasmExports.app_bake === 'function') {
-          for (let s = 0; s < 4; s++) {
-            wasmExports.app_bake(appHandle, s);
-          }
-        }
+        // 段階ベイクはステップ間でメインスレッドを譲って非同期実行（bakePending 中は描画・操作をガード）
+        await bakeStagesAsync();
       }
 
       // オフスレッド 48kHz PCM 音声合成を開始（Worker 失敗時はメインスレッド分割フォールバック）
@@ -3054,7 +3332,18 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
           ext.loseContext();
           return () => { wakeLoop(); ext.restoreContext(); };
         },
+        // ?autotest=bench：実機アブレーション計測の結果（計測完了後に { done:true, meta, stages }）
+        get benchResult() { return benchResult; },
+        // 手動起動用（opts: { frames, warmup, post }）
+        runBench(opts) { return runBench(opts); },
       };
+
+      // ?autotest=bench 指定時は起動後に無操作で順次計測を実行する
+      if (AUTOTEST_BENCH_ENABLED) {
+        setTimeout(() => {
+          runBench().catch((err) => recordError('bench error: ' + (err && err.stack ? err.stack : err)));
+        }, 0);
+      }
 
       if (!document.hidden) {
         rafId = requestAnimationFrame(loop);
