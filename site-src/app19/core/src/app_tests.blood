@@ -498,7 +498,10 @@ test "mobile quality profile shadow throttling reset preservation and busy state
         app19.app.app_bake(mut st, 0)
         app19.app.app_bake(mut st, 1)
         app19.app.app_bake(mut st, 2)
-        assert st.render.tex_wood != 0
+        assert st.render.t_wood != 0
+        assert st.render.t_env_lut != 0
+        assert st.render.t_desk_alb != 0
+        assert st.render.t_desk_nrm != 0
         app19.app.app_resize(mut st, 585, 1266, 585, 1266)
 
         // 初回フレームでシャドウが描画され shadow_dirty が解除、shadow_frame が進む
@@ -1228,8 +1231,9 @@ test "quality tier clamp and per tier render pass branches" {
         let _ = app19.app.app_frame(mut stm, 0.016, 1)
         assert stm.render.fbo_msaa != 0
         assert stm.render.last_resolve
-        assert stm.render.last_resolve_flags == 1
-        assert stm.render.last_ssao
+        // モバイルは SSAO 撤去に伴い深度 blit も省略（resolve は色のみ）・last_ssao も false
+        assert stm.render.last_resolve_flags == 0
+        assert !stm.render.last_ssao
         assert stm.render.last_bloom_passes == 3
 
         // モバイル Tier 0：Shadow 512²・MSAA なし
@@ -1239,6 +1243,33 @@ test "quality tier clamp and per tier render pass branches" {
         let _ = app19.app.app_frame(mut stm, 0.016, 1)
         assert !stm.render.last_resolve
         assert stm.render.last_bloom_passes == 0
+    }
+}
+
+// Tier 1 テスト: ベンチ用アブレーションマスク／MSAA 切替（既定 0 / -1 は通常と完全同一）
+test "bench mask and msaa toggles keep default render state" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20270102, false)
+        assert st.render.bench_mask == 0
+        assert st.render.bench_msaa == -1
+        app19.app.app_set_bench_mask(mut st, 16)
+        assert st.render.bench_mask == 16
+        app19.app.app_set_bench_mask(mut st, -5)
+        assert st.render.bench_mask == 0
+        app19.app.app_set_bench_msaa(mut st, 0)
+        assert st.render.bench_msaa == 0
+        app19.app.app_set_bench_msaa(mut st, -1)
+        assert st.render.bench_msaa == -1
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        app19.app.app_set_bench_mask(mut st, 64)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        app19.app.app_set_bench_mask(mut st, 1 | 2 | 4 | 8 | 16 | 32)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        app19.app.app_set_bench_mask(mut st, 0)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
     }
 }
 

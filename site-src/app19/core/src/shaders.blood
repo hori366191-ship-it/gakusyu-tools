@@ -149,78 +149,14 @@ void main() {
 }
 "#
 
-pub const FS_PBR: str = r#"#version 300 es
+// 2-0. 起動時 GPU 事前ベイク用シェーダ（env LUT / desk albedo+rough / desk normal / wood texture）
+pub const FS_BAKE_ENV: str = r#"#version 300 es
 precision highp float;
 precision highp int;
-
-in vec3 vWorldPos;
-in vec3 vLocalPos;
-in vec3 vNorm;
-in vec2 vUv;
-in vec3 vCol;
-in vec3 vMat;
-in vec4 vLightPos;
-in float vHover;
-
-uniform sampler2D uTexPaper;
-uniform sampler2D uTexKey;
-uniform sampler2D uTexTape;
-uniform sampler2D uTexDoc;
-uniform sampler2D uShadowMap;
-uniform sampler2D uTexWood;
-uniform sampler2D uCastTex;
-uniform vec3 uCamPos;
-uniform float uTime;
-uniform float uMobile;
-uniform float uQual;
-uniform float uSimpleMode;
-
 out vec4 oColor;
 
 const float PI = 3.14159265;
 
-vec3 safeNorm(vec3 v) {
-    float l = dot(v, v);
-    return l > 1e-10 ? v * inversesqrt(l) : vec3(0.0, 1.0, 0.0);
-}
-
-// 負になり得る値の 2 乗用ヘルパー（GLSL ES 3.00 では pow(負, 2.0) が未定義のため pow を使わず乗算する）
-float sq(float x) {
-    return x * x;
-}
-
-float hash21(vec2 p) {
-    p = fract(p * vec2(234.34, 435.345));
-    p += dot(p, p + 34.23);
-    return fract(p.x * p.y);
-}
-
-float vnoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash21(i);
-    float b = hash21(i + vec2(1.0, 0.0));
-    float c = hash21(i + vec2(0.0, 1.0));
-    float d = hash21(i + vec2(1.0, 1.0));
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
-// 4 オクターブ fBm（モバイル時は 2 オクターブへ短縮しエネルギーを正規化して省電力化）
-float fbm4(vec2 p) {
-    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-    float s = 0.5 * vnoise(p);
-    p = rot * p * 2.03 + vec2(17.3, 9.2);
-    s += 0.25 * vnoise(p);
-    if (uMobile > 0.5) {
-        return s * 1.3333333;
-    }
-    p = rot * p * 2.03 + vec2(17.3, 9.2);
-    s += 0.125 * vnoise(p);
-    p = rot * p * 2.03 + vec2(17.3, 9.2);
-    s += 0.0625 * vnoise(p);
-    return s;
-}
 
 // 書斎疑似 HDRI（参照画像準拠の爽やかな朝の窓自然光 × 局所バンカーズランプ × 暗い書斎壁の鋭いコントラスト！）
 vec3 studyEnv(vec3 R, float rough) {
@@ -267,108 +203,63 @@ vec3 studyEnv(vec3 R, float rough) {
         + bounce;
 }
 
-// 回転ポアソン ソフトシャドウ（PC Tier2: 24タップ PCSS 2048px / モバイル Tier2/1: 8タップ 1024px / Tier0: 4タップ 512px）
-float sampleShadow(vec4 lp, vec3 N, vec3 L) {
-    vec3 proj = lp.xyz / max(lp.w, 1e-5);
-    proj = proj * 0.5 + 0.5;
-    if (proj.x <= 0.004 || proj.x >= 0.996 || proj.y <= 0.004 || proj.y >= 0.996 || proj.z >= 0.999) {
-        return 1.0;
-    }
-    float ndl = max(dot(N, L), 0.0);
-    float bias = max(0.00046, 0.0019 * (1.0 - ndl));
-    float ang = hash21(gl_FragCoord.xy) * 6.283185;
-    float ca = cos(ang), sa = sin(ang);
-    mat2 rot = mat2(ca, -sa, sa, ca);
-    if (uQual < 0.5) {
-        // Tier 0：512² シャドウを 4 タップ回転 PCF で軽量化
-        // テクセル幅が 1024² の 2 倍・2048² の 4 倍になるため bias を引き上げ、用紙・本体のシャドウアクネを防ぐ
-        float bias0 = max(bias * 2.6, 0.0045);
-        vec2 texel0 = vec2(1.0 / 512.0) * 1.15;
-        const vec2 offs4[4] = vec2[4](
-            vec2(-0.942, -0.399), vec2(0.945, -0.768),
-            vec2(-0.094, -0.929), vec2(0.344, 0.293)
-        );
-        float sum4 = 0.0;
-        for (int i = 0; i < 4; i++) {
-            vec2 uv = proj.xy + (rot * offs4[i]) * texel0;
-            float d = texture(uShadowMap, uv).r;
-            sum4 += (proj.z - bias0 <= d) ? 1.0 : 0.0;
-        }
-        return sum4 * 0.25;
-    }
-    if (uMobile > 0.5) {
-        vec2 texel = vec2(1.0 / 1024.0) * 1.45;
-        const vec2 offs8[8] = vec2[8](
-            vec2(-0.942, -0.399), vec2(0.945, -0.768),
-            vec2(-0.094, -0.929), vec2(0.344, 0.293),
-            vec2(-0.915, 0.457),  vec2(0.791, 0.190),
-            vec2(-0.241, 0.997),  vec2(0.143, -0.141)
-        );
-        float sum = 0.0;
-        for (int i = 0; i < 8; i++) {
-            vec2 uv = proj.xy + (rot * offs8[i]) * texel;
-            float d = texture(uShadowMap, uv).r;
-            sum += (proj.z - bias <= d) ? 1.0 : 0.0;
-        }
-        return sum * 0.125;
-    }
-    const vec2 offs[16] = vec2[16](
-        vec2(-0.942, -0.399), vec2(0.945, -0.768),
-        vec2(-0.094, -0.929), vec2(0.344, 0.293),
-        vec2(-0.915, 0.457),  vec2(-0.815, -0.879),
-        vec2(-0.382, 0.276),  vec2(0.974, 0.756),
-        vec2(0.443, -0.975),  vec2(0.537, -0.473),
-        vec2(-0.264, -0.418), vec2(0.791, 0.190),
-        vec2(-0.241, 0.997),  vec2(-0.814, 0.914),
-        vec2(0.199, 0.786),   vec2(0.143, -0.141)
-    );
-    // Step 1: 8タップ・ブロッカー深度探索
-    float invRes = 1.0 / 2048.0;
-    float searchR = 4.5 * invRes;
-    float blkSum = 0.0;
-    float blkCnt = 0.0;
-    for (int i = 0; i < 8; i++) {
-        vec2 rOff = rot * offs[i * 2];
-        float d = texture(uShadowMap, proj.xy + rOff * searchR).r;
-        if (d < proj.z - bias) {
-            blkSum += d;
-            blkCnt += 1.0;
-        }
-    }
-    if (blkCnt < 0.5) return 1.0;
-    float avgBlk = blkSum / blkCnt;
-    // Step 2: ブロッカー〜受影面の距離に応じた可変ペナンブラ半径（0.85px .. 5.2px）
-    float distGap = max(0.0, proj.z - avgBlk);
-    float penumbra = clamp(0.85 + distGap * 92.0, 0.85, 5.20) * invRes;
-    // Step 3: 16タップ回転ポアソン PCF
-    float sum = 0.0;
-    for (int i = 0; i < 16; i++) {
-        vec2 rOff = rot * offs[i];
-        float d = texture(uShadowMap, proj.xy + rOff * penumbra).r;
-        sum += (proj.z - bias <= d) ? 1.0 : 0.0;
-    }
-    return sum / 16.0;
+void main() {
+    vec2 fc = gl_FragCoord.xy;
+    float u = fc.x / 128.0;
+    float row = fc.y - 0.5;
+    float band = floor(row / 64.0);
+    float local = row - band * 64.0;
+    float t = clamp(local / 63.0, 0.0, 1.0);
+    float az = (u - 0.5) * 6.28318530718;
+    float lat = (t - 0.5) * 3.14159265359;
+    vec3 R = vec3(cos(lat) * cos(az), sin(lat), cos(lat) * sin(az));
+    float rough = band < 0.5 ? 0.05 : (band < 1.5 ? 0.25 : (band < 2.5 ? 0.55 : 0.92));
+    oColor = vec4(studyEnv(R, rough), 1.0);
+}
+"#
+
+pub const FS_BAKE_DESK: str = r#"#version 300 es
+precision highp float;
+precision highp int;
+
+uniform sampler2D uTexWood;
+uniform float uSimpleMode;
+uniform float uBakeMode;
+uniform float uBakeSize;
+
+out vec4 oColor;
+
+
+vec3 safeNorm(vec3 v) {
+    float l = dot(v, v);
+    return l > 1e-10 ? v * inversesqrt(l) : vec3(0.0, 1.0, 0.0);
 }
 
-float D_GGX(float ndh, float a) {
-    float a2 = a * a;
-    float d = ndh * ndh * (a2 - 1.0) + 1.0;
-    return a2 / max(PI * d * d, 1e-6);
+
+// 負になり得る値の 2 乗用ヘルパー（GLSL ES 3.00 では pow(負, 2.0) が未定義のため pow を使わず乗算する）
+float sq(float x) {
+    return x * x;
 }
 
-float G_Smith(float ndv, float ndl, float r) {
-    float k = (r + 1.0);
-    k = (k * k) * 0.125;
-    float gv = ndv / max(ndv * (1.0 - k) + k, 1e-5);
-    float gl = ndl / max(ndl * (1.0 - k) + k, 1e-5);
-    return gv * gl;
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
 }
 
-vec3 F_Schlick(float c, vec3 f0) {
-    float m = clamp(1.0 - c, 0.0, 1.0);
-    float m2 = m * m;
-    return f0 + (1.0 - f0) * (m2 * m2 * m);
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
+
 
 // 1: 起動時事前ベイク木目テクスチャ2スケール合成によるアンティーク無垢オーク書斎デスク
 //    （毎ピクセル26連fbm4を廃止して大幅省電力化しつつ、古オークの色味・板継ぎ・傷・窓光・全小物接地AOを維持！）
@@ -477,6 +368,638 @@ void evalAntiqueDesk(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) {
 }
 
 void main() {
+    vec2 wpxz = (gl_FragCoord.xy / uBakeSize) * vec2(78.0, 58.0) + vec2(-39.0, -29.0);
+    vec3 wp = vec3(wpxz.x, 0.0, wpxz.y);
+    vec3 N = vec3(0.0, 1.0, 0.0);
+    vec3 albedo = vec3(0.0);
+    float rough = 0.5;
+    evalAntiqueDesk(wp, N, albedo, rough);
+    if (uBakeMode < 0.5) {
+        oColor = vec4(sqrt(clamp(albedo, 0.0, 1.0)), clamp(rough, 0.0, 1.0));
+    } else {
+        oColor = vec4(clamp(N.x * 0.5 + 0.5, 0.0, 1.0), clamp(N.z * 0.5 + 0.5, 0.0, 1.0), 1.0, 1.0);
+    }
+}
+"#
+
+pub const FS_BAKE_WOOD: str = r#"#version 300 es
+precision highp float;
+precision highp int;
+out vec4 oColor;
+
+uint hash_u32(uint ix, uint iy, uint seed) {
+    uint h = ix * 374761393u + iy * 668265263u + seed * 2246822519u;
+    h = (h ^ (h >> 13u)) * 1274126177u;
+    h = h ^ (h >> 16u);
+    return h;
+}
+
+float hash2d_g(uint ix, uint iy, uint seed) {
+    return float(hash_u32(ix, iy, seed) >> 8u) * (1.0 / 16777216.0);
+}
+
+float tile_noise(vec2 p, uint px, uint py, uint seed) {
+    vec2 f = floor(p);
+    vec2 t = p - f;
+    vec2 u = t * t * (3.0 - 2.0 * t);
+    uint mx = px - 1u;
+    uint my = py - 1u;
+    uint ix0 = uint(int(f.x) + 65536) & mx;
+    uint iy0 = uint(int(f.y) + 65536) & my;
+    uint ix1 = (ix0 + 1u) & mx;
+    uint iy1 = (iy0 + 1u) & my;
+    float a = hash2d_g(ix0, iy0, seed);
+    float b = hash2d_g(ix1, iy0, seed);
+    float c = hash2d_g(ix0, iy1, seed);
+    float d = hash2d_g(ix1, iy1, seed);
+    float ab = a + (b - a) * u.x;
+    float cd = c + (d - c) * u.x;
+    return ab + (cd - ab) * u.y;
+}
+
+float tile_fbm2(vec2 p, uint px, uint py, uint seed) {
+    float n0 = tile_noise(p, px, py, seed);
+    float n1 = tile_noise(p * 2.0, px * 2u, py * 2u, seed + 37u);
+    return n0 * 0.67 + n1 * 0.33;
+}
+
+float tile_fbm3(vec2 p, uint px, uint py, uint seed) {
+    float n0 = tile_noise(p, px, py, seed);
+    float n1 = tile_noise(p * 2.0, px * 2u, py * 2u, seed + 37u);
+    float n2 = tile_noise(p * 4.0, px * 4u, py * 4u, seed + 91u);
+    return n0 * 0.56 + n1 * 0.29 + n2 * 0.15;
+}
+
+float sstep(float e0, float e1, float x) {
+    float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+void main() {
+    vec2 fc = gl_FragCoord.xy - vec2(0.5);
+    float u = fc.x / 512.0;
+    float v = fc.y / 512.0;
+    float tau = 6.28318530718;
+
+    float wx = tile_fbm2(vec2(u * 4.0, v * 4.0), 4u, 4u, 101u);
+    float wy = tile_fbm2(vec2(u * 4.0, v * 4.0), 4u, 4u, 211u);
+    float wmid_x = tile_fbm2(vec2(u * 8.0 + (wx - 0.5) * 0.65, v * 8.0 + (wy - 0.5) * 0.65), 8u, 8u, 263u);
+    float wmid_y = tile_fbm2(vec2(u * 8.0 + (wx - 0.5) * 0.55, v * 8.0 + (wy - 0.5) * 0.75), 8u, 8u, 307u);
+
+    float ring_phase = v * tau * 3.0 + (wy - 0.5) * 2.8 + (wmid_y - 0.5) * 1.4 + sin(u * tau + wx * 1.6) * 0.65;
+    float rings_raw = sin(ring_phase) * 0.5 + 0.5;
+    float rings_pow = rings_raw * 0.64 + sqrt(rings_raw) * 0.36;
+    float rings = sstep(0.18, 0.84, rings_pow);
+    float dark_ring = sstep(0.88, 0.99, abs(sin(ring_phase + 0.6)));
+
+    float grain_med = tile_fbm3(vec2(u * 4.0 + wx * 0.75, v * 32.0 + wmid_y * 1.35), 4u, 32u, 409u);
+    float grain_fine = tile_fbm2(vec2(u * 16.0 + wmid_x * 0.55, v * 96.0 + wmid_y * 1.05), 16u, 96u, 461u);
+    float micro_fiber = tile_noise(vec2(u * 32.0 + wmid_x * 0.8, v * 192.0 + wmid_y * 1.8), 32u, 192u, 521u);
+    float fine_grit = tile_noise(vec2(u * 64.0, v * 64.0), 64u, 64u, 577u) * 0.55 + tile_noise(vec2(u * 128.0, v * 128.0), 128u, 128u, 613u) * 0.45;
+    float dry_pore = sstep(0.58, 0.88, tile_fbm2(vec2(u * 16.0, v * 128.0 + wmid_y * 1.5), 16u, 128u, 647u));
+    float pore_cluster = sstep(0.32, 0.76, tile_fbm2(vec2(u * 4.0, v * 8.0), 4u, 8u, 683u));
+    float pore_dash = sstep(0.74, 0.94, tile_noise(vec2(u * 32.0, v * 192.0 + wmid_y * 2.0), 32u, 192u, 719u)) * sstep(0.38, 0.78, grain_fine) * pore_cluster;
+    float oak_ray = sstep(0.68, 0.90, tile_fbm2(vec2(u * 16.0, v * 8.0 + wx * 0.5), 16u, 8u, 751u)) * sstep(0.35, 0.75, rings);
+    float crack_line = sstep(0.875, 0.968, tile_fbm2(vec2(u * 4.0 + wx * 0.4, v * 64.0 + wmid_y * 1.2), 4u, 64u, 787u));
+
+    float age_wash = tile_fbm2(vec2(u * 2.0, v * 2.0), 2u, 2u, 823u);
+    float patina = tile_fbm2(vec2(u * 4.0, v * 4.0), 4u, 4u, 863u);
+    float pale_wear = sstep(0.44, 0.80, tile_fbm2(vec2(u * 4.0, v * 4.0), 4u, 4u, 887u));
+    float dry_dust = sstep(0.56, 0.86, tile_fbm2(vec2(u * 8.0, v * 32.0), 8u, 32u, 911u));
+    float speck_cluster = sstep(0.42, 0.82, tile_fbm2(vec2(u * 8.0, v * 8.0), 8u, 8u, 941u));
+    float dent = sstep(0.77, 0.93, tile_noise(vec2(u * 32.0, v * 32.0), 32u, 32u, 967u)) * speck_cluster;
+    float dark_speck = sstep(0.89, 0.975, tile_noise(vec2(u * 64.0, v * 64.0), 64u, 64u, 991u)) * (0.35 + 0.65 * speck_cluster);
+    float pale_speck = sstep(0.88, 0.97, tile_noise(vec2(u * 128.0, v * 128.0), 128u, 128u, 1019u));
+
+    float sc_a = sstep(0.82, 0.955, tile_noise(vec2(u * 8.0 + v * 8.0, v * 64.0 - u * 16.0), 8u, 64u, 1051u));
+    float sc_b = sstep(0.83, 0.960, tile_noise(vec2(u * 16.0 - v * 8.0, v * 64.0 + u * 16.0), 16u, 64u, 1087u));
+    float sc_c = sstep(0.85, 0.968, tile_noise(vec2(u * 32.0 + v * 16.0, v * 128.0 - u * 32.0), 32u, 128u, 1123u));
+    float scratch = clamp(sc_a * 0.56 + sc_b * 0.48 + sc_c * 0.40, 0.0, 1.0);
+
+    float tone = clamp(rings * 0.18 + grain_med * 0.35 + grain_fine * 0.25 + micro_fiber * 0.15 + fine_grit * 0.07, 0.0, 1.0);
+    float tone_c = sstep(0.08, 0.92, tone);
+    float t_lo = sstep(0.06, 0.48, tone_c);
+    float t_hi = sstep(0.46, 0.92, tone_c);
+
+    float cr0 = 0.088 + (0.300 - 0.088) * t_lo;
+    float cg0 = 0.042 + (0.150 - 0.042) * t_lo;
+    float cb0 = 0.016 + (0.058 - 0.016) * t_lo;
+
+    float cr1 = cr0 + (0.515 - cr0) * t_hi;
+    float cg1 = cg0 + (0.298 - cg0) * t_hi;
+    float cb1 = cb0 + (0.136 - cb0) * t_hi;
+
+    float age_k = (0.78 + 0.32 * age_wash) * (0.84 + 0.22 * patina);
+    float cr2 = cr1 * age_k;
+    float cg2 = cg1 * age_k;
+    float cb2 = cb1 * age_k;
+
+    float bk = clamp(pale_wear * 0.18 + dry_dust * 0.16 + oak_ray * 0.11 + pale_speck * 0.20, 0.0, 0.42);
+    float cr3 = cr2 + (0.640 - cr2) * bk;
+    float cg3 = cg2 + (0.455 - cg2) * bk;
+    float cb3 = cb2 + (0.270 - cb2) * bk;
+
+    float dark_k = (1.0 - dark_ring * 0.20) * (1.0 - dry_pore * 0.38) * (1.0 - pore_dash * 0.38) * (1.0 - crack_line * 0.68) * (1.0 - dent * 0.46) * (1.0 - dark_speck * 0.48);
+    float cr4 = cr3 * dark_k;
+    float cg4 = cg3 * dark_k;
+    float cb4 = cb3 * dark_k;
+
+    float sk = scratch * 0.54;
+    float cr = clamp(cr4 + (0.64 - cr4) * sk, 0.0001, 1.0);
+    float cg = clamp(cg4 + (0.50 - cg4) * sk, 0.0001, 1.0);
+    float cb = clamp(cb4 + (0.33 - cb4) * sk, 0.0001, 1.0);
+
+    float sheen_wear = tile_noise(vec2(u * 8.0, v * 8.0), 8u, 8u, 1163u);
+    float wax_patch = sstep(0.55, 0.82, tile_noise(vec2(u * 4.0, v * 4.0), 4u, 4u, 1201u));
+    float h_val = clamp(
+        0.56 + (tone - 0.5) * 0.22 + (grain_fine - 0.5) * 0.20 + (micro_fiber - 0.5) * 0.16 + wax_patch * 0.14
+        - dry_pore * 0.34 - pore_dash * 0.30 - crack_line * 0.48 - scratch * 0.36 - dent * 0.34 - (sheen_wear - 0.5) * 0.14,
+        0.02, 0.98
+    );
+
+    oColor = vec4(sqrt(cr), sqrt(cg), sqrt(cb), h_val);
+}
+"#
+
+// 2a. アンティークデスク専用（matId 1 のみ：evalAntiqueDesk＋共通ライティング、fbm4・クリアコート分岐なし）
+pub const FS_DESK: str = r#"#version 300 es
+precision highp float;
+precision highp int;
+
+in vec3 vWorldPos;
+in vec3 vLocalPos;
+in vec3 vNorm;
+in vec2 vUv;
+in vec3 vCol;
+in vec3 vMat;
+in vec4 vLightPos;
+in float vHover;
+
+uniform sampler2D uShadowMap;
+uniform sampler2D uEnvLut;
+uniform sampler2D uDeskAlb;
+uniform sampler2D uDeskNrm;
+uniform vec3 uCamPos;
+uniform float uMobile;
+uniform float uQual;
+
+out vec4 oColor;
+
+const float PI = 3.14159265;
+
+vec3 safeNorm(vec3 v) {
+    float l = dot(v, v);
+    return l > 1e-10 ? v * inversesqrt(l) : vec3(0.0, 1.0, 0.0);
+}
+
+// 負になり得る値の 2 乗用ヘルパー（GLSL ES 3.00 では pow(負, 2.0) が未定義のため pow を使わず乗算する）
+float sq(float x) {
+    return x * x;
+}
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+
+// 回転ポアソン ソフトシャドウ（PC Tier2: 24タップ PCSS 2048px / モバイル Tier0/1/2: 4タップ 1024px・Tier0 は 4タップ 512px）
+float sampleShadow(vec4 lp, vec3 N, vec3 L) {
+    vec3 proj = lp.xyz / max(lp.w, 1e-5);
+    proj = proj * 0.5 + 0.5;
+    if (proj.x <= 0.004 || proj.x >= 0.996 || proj.y <= 0.004 || proj.y >= 0.996 || proj.z >= 0.999) {
+        return 1.0;
+    }
+    float ndl = max(dot(N, L), 0.0);
+    float bias = max(0.00046, 0.0019 * (1.0 - ndl));
+    float ang = hash21(gl_FragCoord.xy) * 6.283185;
+    float ca = cos(ang), sa = sin(ang);
+    mat2 rot = mat2(ca, -sa, sa, ca);
+    if (uQual < 0.5) {
+        // Tier 0：512² シャドウを 4 タップ回転 PCF で軽量化
+        // テクセル幅が 1024² の 2 倍・2048² の 4 倍になるため bias を引き上げ、用紙・本体のシャドウアクネを防ぐ
+        float bias0 = max(bias * 2.6, 0.0045);
+        vec2 texel0 = vec2(1.0 / 512.0) * 1.15;
+        const vec2 offs4[4] = vec2[4](
+            vec2(-0.942, -0.399), vec2(0.945, -0.768),
+            vec2(-0.094, -0.929), vec2(0.344, 0.293)
+        );
+        float sum4 = 0.0;
+        for (int i = 0; i < 4; i++) {
+            vec2 uv = proj.xy + (rot * offs4[i]) * texel0;
+            float d = texture(uShadowMap, uv).r;
+            sum4 += (proj.z - bias0 <= d) ? 1.0 : 0.0;
+        }
+        return sum4 * 0.25;
+    }
+    if (uMobile > 0.5) {
+        // モバイルは Tier 0/1/2 すべて回転 Poisson 4 タップに統一（Apple TDG のテクスチャ負荷を半減）
+        vec2 texelM = vec2(1.0 / 1024.0) * 1.45;
+        const vec2 offs4m[4] = vec2[4](
+            vec2(-0.942, -0.399), vec2(0.945, -0.768),
+            vec2(-0.094, -0.929), vec2(0.344, 0.293)
+        );
+        float sumM = 0.0;
+        for (int i = 0; i < 4; i++) {
+            vec2 uv = proj.xy + (rot * offs4m[i]) * texelM;
+            float d = texture(uShadowMap, uv).r;
+            sumM += (proj.z - bias <= d) ? 1.0 : 0.0;
+        }
+        return sumM * 0.25;
+    }
+    const vec2 offs[16] = vec2[16](
+        vec2(-0.942, -0.399), vec2(0.945, -0.768),
+        vec2(-0.094, -0.929), vec2(0.344, 0.293),
+        vec2(-0.915, 0.457),  vec2(-0.815, -0.879),
+        vec2(-0.382, 0.276),  vec2(0.974, 0.756),
+        vec2(0.443, -0.975),  vec2(0.537, -0.473),
+        vec2(-0.264, -0.418), vec2(0.791, 0.190),
+        vec2(-0.241, 0.997),  vec2(-0.814, 0.914),
+        vec2(0.199, 0.786),   vec2(0.143, -0.141)
+    );
+    // Step 1: 8タップ・ブロッカー深度探索
+    float invRes = 1.0 / 2048.0;
+    float searchR = 4.5 * invRes;
+    float blkSum = 0.0;
+    float blkCnt = 0.0;
+    for (int i = 0; i < 8; i++) {
+        vec2 rOff = rot * offs[i * 2];
+        float d = texture(uShadowMap, proj.xy + rOff * searchR).r;
+        if (d < proj.z - bias) {
+            blkSum += d;
+            blkCnt += 1.0;
+        }
+    }
+    if (blkCnt < 0.5) return 1.0;
+    float avgBlk = blkSum / blkCnt;
+    // Step 2: ブロッカー〜受影面の距離に応じた可変ペナンブラ半径（0.85px .. 5.2px）
+    float distGap = max(0.0, proj.z - avgBlk);
+    float penumbra = clamp(0.85 + distGap * 92.0, 0.85, 5.20) * invRes;
+    // Step 3: 16タップ回転ポアソン PCF
+    float sum = 0.0;
+    for (int i = 0; i < 16; i++) {
+        vec2 rOff = rot * offs[i];
+        float d = texture(uShadowMap, proj.xy + rOff * penumbra).r;
+        sum += (proj.z - bias <= d) ? 1.0 : 0.0;
+    }
+    return sum / 16.0;
+}
+
+float D_GGX(float ndh, float a) {
+    float a2 = a * a;
+    float d = ndh * ndh * (a2 - 1.0) + 1.0;
+    return a2 / max(PI * d * d, 1e-6);
+}
+
+float G_Smith(float ndv, float ndl, float r) {
+    float k = (r + 1.0);
+    k = (k * k) * 0.125;
+    float gv = ndv / max(ndv * (1.0 - k) + k, 1e-5);
+    float gl = ndl / max(ndl * (1.0 - k) + k, 1e-5);
+    return gv * gl;
+}
+
+vec3 F_Schlick(float c, vec3 f0) {
+    float m = clamp(1.0 - c, 0.0, 1.0);
+    float m2 = m * m;
+    return f0 + (1.0 - f0) * (m2 * m2 * m);
+}
+
+
+vec3 envLutFetch(float u, float band, float t) {
+    float v = (band * 64.0 + 0.5 + clamp(t, 0.0, 1.0) * 63.0) / 256.0;
+    return texture(uEnvLut, vec2(u, v)).rgb;
+}
+
+// 方向 R の env LUT 参照（指定バンド固定）
+vec3 envLutDir(vec3 R, float band) {
+    vec3 d = safeNorm(R);
+    float u = atan(d.z, d.x) * 0.15915494309 + 0.5;
+    float t = asin(clamp(d.y, -1.0, 1.0)) * 0.31830988618 + 0.5;
+    return envLutFetch(u, band, t);
+}
+
+// 粗さ 4 バンド（0.05 / 0.25 / 0.55 / 0.92）を補間する 2 フェッチ参照（pow 0 回）
+vec3 sampleEnv(vec3 R, float rough) {
+    vec3 d = safeNorm(R);
+    float u = atan(d.z, d.x) * 0.15915494309 + 0.5;
+    float t = asin(clamp(d.y, -1.0, 1.0)) * 0.31830988618 + 0.5;
+    if (rough <= 0.05) return envLutFetch(u, 0.0, t);
+    if (rough >= 0.92) return envLutFetch(u, 3.0, t);
+    if (rough < 0.25) {
+        return mix(envLutFetch(u, 0.0, t), envLutFetch(u, 1.0, t), (rough - 0.05) / 0.20);
+    }
+    if (rough < 0.55) {
+        return mix(envLutFetch(u, 1.0, t), envLutFetch(u, 2.0, t), (rough - 0.25) / 0.30);
+    }
+    return mix(envLutFetch(u, 2.0, t), envLutFetch(u, 3.0, t), (rough - 0.55) / 0.37);
+}
+
+void main() {
+    vec3 N = safeNorm(vNorm);
+    vec3 V = safeNorm(uCamPos - vWorldPos);
+    vec3 albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+    float rough = clamp(vMat.x, 0.05, 0.98);
+    float metal = clamp(vMat.y, 0.0, 1.0);
+    float matId = vMat.z;
+    vec3 emissive = vec3(0.0);
+
+    if (matId > 0.5 && matId < 1.5) {
+        // 1: アンティーク木製書斎デスク（起動時 GPU ベイク済み albedo/rough + 法線テクスチャ参照）
+        metal = 0.02;
+        if (vNorm.y > 0.5) {
+            vec2 duv = vec2((vWorldPos.x + 39.0) / 78.0, (vWorldPos.z + 29.0) / 58.0);
+            vec4 dalb = texture(uDeskAlb, duv);
+            albedo = dalb.rgb * dalb.rgb;
+            rough = clamp(dalb.a, 0.42, 0.96);
+            vec4 dnr = texture(uDeskNrm, duv);
+            vec2 nxz = dnr.rg * 2.0 - 1.0;
+            float ny = sqrt(max(0.0, 1.0 - dot(nxz, nxz)));
+            N = safeNorm(vec3(nxz.x, ny, nxz.y));
+        } else {
+            // 机の側面（ベイク対象外）は暗い古オークの軽量フォールバック
+            albedo = vec3(0.16, 0.082, 0.036);
+            rough = 0.78;
+            N = safeNorm(vNorm);
+        }
+    }
+
+
+    // 幾何学的スペキュラ AA（遠景ギラつき防止）
+    vec3 dndu = dFdx(N);
+    vec3 dndv = dFdy(N);
+    float geoVar = clamp(dot(dndu, dndu) + dot(dndv, dndv), 0.0, 0.25);
+    rough = clamp(sqrt(rough * rough + geoVar * 0.55), 0.06, 0.98);
+
+    vec3 F0 = mix(vec3(0.04), albedo, metal);
+    float ndv = max(dot(N, V), 0.001);
+
+    // 主光1: 右横上〜やや右奥上からの爽やかで力強い朝の書斎窓光（印刷機デッキ・英単語打点への落ち影を回避！）
+    vec3 L1 = normalize(vec3(0.72, 0.68, -0.14));
+    vec3 C1 = vec3(3.38, 3.24, 3.06);
+    float sh = sampleShadow(vLightPos, N, L1);
+
+    vec3 H1 = safeNorm(L1 + V);
+    float ndl1 = max(dot(N, L1), 0.0);
+    float ndh1 = max(dot(N, H1), 0.0);
+    float vdh1 = max(dot(V, H1), 0.0);
+    float a = rough * rough;
+    vec3 F1 = F_Schlick(vdh1, F0);
+    vec3 spec1 = (D_GGX(ndh1, a) * G_Smith(ndv, ndl1, rough) * F1) / max(4.0 * ndv * ndl1, 1e-4);
+    vec3 diff1 = (1.0 - F1) * (1.0 - metal) * albedo / PI;
+    vec3 lo = (diff1 + spec1) * C1 * ndl1 * (0.14 + 0.86 * sh);
+
+    // 主光2: バンカーズランプ実位置 (-9.6, 3.45, -7.0) からの局所的な温かいタングステン・スポット光
+    vec3 lampPos = vec3(-9.6, 3.45, -7.0);
+    vec3 toLamp = lampPos - vWorldPos;
+    float dLamp = length(toLamp);
+    vec3 Ll = toLamp / max(dLamp, 0.01);
+    float atten = 1.0 / (1.0 + 0.115 * dLamp * dLamp);
+    float spot = smoothstep(-0.20, 0.78, dot(-Ll, normalize(vec3(0.38, -0.78, 0.50))));
+    vec3 Cl = vec3(4.2, 3.05, 1.65) * atten * (0.28 + 0.72 * spot);
+    float ndll = max(dot(N, Ll), 0.0);
+    vec3 Hl = safeNorm(Ll + V);
+    float ndhl = max(dot(N, Hl), 0.0);
+    vec3 Fl = F_Schlick(max(dot(V, Hl), 0.0), F0);
+    vec3 specl = (D_GGX(ndhl, a) * G_Smith(ndv, ndll, rough) * Fl) / max(4.0 * ndv * ndll, 1e-4);
+    vec3 diffl = (1.0 - Fl) * (1.0 - metal) * albedo / PI;
+    lo += (diffl + specl) * Cl * ndll;
+
+    // バンカーズランプ緑ガラスシェード直下のごく微かなエメラルド・バウンス
+    float greenBounce = exp(-dLamp * dLamp * 0.11) * smoothstep(-0.3, 0.9, N.y);
+    lo += albedo * vec3(0.022, 0.072, 0.026) * greenBounce * (1.0 - metal);
+
+    // 主光3: 左上からの柔らかなクールめ室内窓フィル光（影側の立体感と銀・紙の清潔感を支える！）
+    vec3 L2 = normalize(vec3(-0.68, 0.66, 0.34));
+    vec3 C2 = vec3(1.06, 1.10, 1.18);
+    float ndl2 = max(dot(N, L2), 0.0);
+    vec3 H2 = safeNorm(L2 + V);
+    vec3 F2 = F_Schlick(max(dot(V, H2), 0.0), F0);
+    vec3 spec2 = (D_GGX(max(dot(N, H2), 0.0), a) * G_Smith(ndv, ndl2, rough) * F2) / max(4.0 * ndv * ndl2, 1e-4);
+    lo += ((1.0 - F2) * (1.0 - metal) * albedo / PI + spec2) * C2 * ndl2;
+
+    // タイプバスケット内部の自然な谷間AO（コンパクトセグメント r=1.08..2.48 / y=2.25..2.95 に同期）
+    float basketR = length(vWorldPos.xz - vec2(0.0, -2.46));
+    float inBasket = (1.0 - smoothstep(0.95, 2.48, basketR)) * smoothstep(-2.40, -1.75, vWorldPos.z) * (1.0 - smoothstep(2.60, 3.05, vWorldPos.y));
+    float basketAo = mix(1.0, 0.34, inBasket * smoothstep(2.90, 2.15, vWorldPos.y));
+    lo *= basketAo;
+
+    // IBL（書斎環境反射＋拡散アンビエント）
+    vec3 R = reflect(-V, N);
+    vec3 envSpec = sampleEnv(R, rough);
+    vec3 envDiff = envLutDir(N, 3.0);
+    vec3 Fenv = F_Schlick(ndv, F0);
+    vec3 kD = (1.0 - Fenv) * (1.0 - metal);
+    vec3 ibl = kD * albedo * envDiff * 0.52 + envSpec * Fenv * mix(1.0, 0.28, rough * rough);
+
+    vec3 color = lo + ibl + emissive;
+
+    // NaN/Inf 防衛ガード（GLSL ES 3.00 標準関数でモバイル16bit整数精度バグを完全排除）
+    if (any(isnan(color)) || any(isinf(color))) color = vec3(0.05);
+
+    oColor = vec4(max(color, vec3(0.0)), 1.0);
+}
+"#
+
+// 2b. タイプライター本体・キー・紙・キャリッジ・スプール・プラテン・レバー・タイプバー専用（matId 0, 2, 3, 5, 7, 10, 21, 22）
+pub const FS_TW: str = r#"#version 300 es
+precision highp float;
+precision highp int;
+
+in vec3 vWorldPos;
+in vec3 vLocalPos;
+in vec3 vNorm;
+in vec2 vUv;
+in vec3 vCol;
+in vec3 vMat;
+in vec4 vLightPos;
+in float vHover;
+
+uniform sampler2D uTexPaper;
+uniform sampler2D uTexKey;
+uniform sampler2D uShadowMap;
+uniform sampler2D uCastTex;
+uniform sampler2D uEnvLut;
+uniform vec3 uCamPos;
+uniform float uMobile;
+uniform float uQual;
+
+out vec4 oColor;
+
+const float PI = 3.14159265;
+
+vec3 safeNorm(vec3 v) {
+    float l = dot(v, v);
+    return l > 1e-10 ? v * inversesqrt(l) : vec3(0.0, 1.0, 0.0);
+}
+
+// 負になり得る値の 2 乗用ヘルパー（GLSL ES 3.00 では pow(負, 2.0) が未定義のため pow を使わず乗算する）
+float sq(float x) {
+    return x * x;
+}
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+
+// 回転ポアソン ソフトシャドウ（PC Tier2: 24タップ PCSS 2048px / モバイル Tier0/1/2: 4タップ 1024px・Tier0 は 4タップ 512px）
+float sampleShadow(vec4 lp, vec3 N, vec3 L) {
+    vec3 proj = lp.xyz / max(lp.w, 1e-5);
+    proj = proj * 0.5 + 0.5;
+    if (proj.x <= 0.004 || proj.x >= 0.996 || proj.y <= 0.004 || proj.y >= 0.996 || proj.z >= 0.999) {
+        return 1.0;
+    }
+    float ndl = max(dot(N, L), 0.0);
+    float bias = max(0.00046, 0.0019 * (1.0 - ndl));
+    float ang = hash21(gl_FragCoord.xy) * 6.283185;
+    float ca = cos(ang), sa = sin(ang);
+    mat2 rot = mat2(ca, -sa, sa, ca);
+    if (uQual < 0.5) {
+        // Tier 0：512² シャドウを 4 タップ回転 PCF で軽量化
+        // テクセル幅が 1024² の 2 倍・2048² の 4 倍になるため bias を引き上げ、用紙・本体のシャドウアクネを防ぐ
+        float bias0 = max(bias * 2.6, 0.0045);
+        vec2 texel0 = vec2(1.0 / 512.0) * 1.15;
+        const vec2 offs4[4] = vec2[4](
+            vec2(-0.942, -0.399), vec2(0.945, -0.768),
+            vec2(-0.094, -0.929), vec2(0.344, 0.293)
+        );
+        float sum4 = 0.0;
+        for (int i = 0; i < 4; i++) {
+            vec2 uv = proj.xy + (rot * offs4[i]) * texel0;
+            float d = texture(uShadowMap, uv).r;
+            sum4 += (proj.z - bias0 <= d) ? 1.0 : 0.0;
+        }
+        return sum4 * 0.25;
+    }
+    if (uMobile > 0.5) {
+        // モバイルは Tier 0/1/2 すべて回転 Poisson 4 タップに統一（Apple TDG のテクスチャ負荷を半減）
+        vec2 texelM = vec2(1.0 / 1024.0) * 1.45;
+        const vec2 offs4m[4] = vec2[4](
+            vec2(-0.942, -0.399), vec2(0.945, -0.768),
+            vec2(-0.094, -0.929), vec2(0.344, 0.293)
+        );
+        float sumM = 0.0;
+        for (int i = 0; i < 4; i++) {
+            vec2 uv = proj.xy + (rot * offs4m[i]) * texelM;
+            float d = texture(uShadowMap, uv).r;
+            sumM += (proj.z - bias <= d) ? 1.0 : 0.0;
+        }
+        return sumM * 0.25;
+    }
+    const vec2 offs[16] = vec2[16](
+        vec2(-0.942, -0.399), vec2(0.945, -0.768),
+        vec2(-0.094, -0.929), vec2(0.344, 0.293),
+        vec2(-0.915, 0.457),  vec2(-0.815, -0.879),
+        vec2(-0.382, 0.276),  vec2(0.974, 0.756),
+        vec2(0.443, -0.975),  vec2(0.537, -0.473),
+        vec2(-0.264, -0.418), vec2(0.791, 0.190),
+        vec2(-0.241, 0.997),  vec2(-0.814, 0.914),
+        vec2(0.199, 0.786),   vec2(0.143, -0.141)
+    );
+    // Step 1: 8タップ・ブロッカー深度探索
+    float invRes = 1.0 / 2048.0;
+    float searchR = 4.5 * invRes;
+    float blkSum = 0.0;
+    float blkCnt = 0.0;
+    for (int i = 0; i < 8; i++) {
+        vec2 rOff = rot * offs[i * 2];
+        float d = texture(uShadowMap, proj.xy + rOff * searchR).r;
+        if (d < proj.z - bias) {
+            blkSum += d;
+            blkCnt += 1.0;
+        }
+    }
+    if (blkCnt < 0.5) return 1.0;
+    float avgBlk = blkSum / blkCnt;
+    // Step 2: ブロッカー〜受影面の距離に応じた可変ペナンブラ半径（0.85px .. 5.2px）
+    float distGap = max(0.0, proj.z - avgBlk);
+    float penumbra = clamp(0.85 + distGap * 92.0, 0.85, 5.20) * invRes;
+    // Step 3: 16タップ回転ポアソン PCF
+    float sum = 0.0;
+    for (int i = 0; i < 16; i++) {
+        vec2 rOff = rot * offs[i];
+        float d = texture(uShadowMap, proj.xy + rOff * penumbra).r;
+        sum += (proj.z - bias <= d) ? 1.0 : 0.0;
+    }
+    return sum / 16.0;
+}
+
+float D_GGX(float ndh, float a) {
+    float a2 = a * a;
+    float d = ndh * ndh * (a2 - 1.0) + 1.0;
+    return a2 / max(PI * d * d, 1e-6);
+}
+
+float G_Smith(float ndv, float ndl, float r) {
+    float k = (r + 1.0);
+    k = (k * k) * 0.125;
+    float gv = ndv / max(ndv * (1.0 - k) + k, 1e-5);
+    float gl = ndl / max(ndl * (1.0 - k) + k, 1e-5);
+    return gv * gl;
+}
+
+vec3 F_Schlick(float c, vec3 f0) {
+    float m = clamp(1.0 - c, 0.0, 1.0);
+    float m2 = m * m;
+    return f0 + (1.0 - f0) * (m2 * m2 * m);
+}
+
+vec3 envLutFetch(float u, float band, float t) {
+    float v = (band * 64.0 + 0.5 + clamp(t, 0.0, 1.0) * 63.0) / 256.0;
+    return texture(uEnvLut, vec2(u, v)).rgb;
+}
+
+// 方向 R の env LUT 参照（指定バンド固定）
+vec3 envLutDir(vec3 R, float band) {
+    vec3 d = safeNorm(R);
+    float u = atan(d.z, d.x) * 0.15915494309 + 0.5;
+    float t = asin(clamp(d.y, -1.0, 1.0)) * 0.31830988618 + 0.5;
+    return envLutFetch(u, band, t);
+}
+
+// 粗さ 4 バンド（0.05 / 0.25 / 0.55 / 0.92）を補間する 2 フェッチ参照（pow 0 回）
+vec3 sampleEnv(vec3 R, float rough) {
+    vec3 d = safeNorm(R);
+    float u = atan(d.z, d.x) * 0.15915494309 + 0.5;
+    float t = asin(clamp(d.y, -1.0, 1.0)) * 0.31830988618 + 0.5;
+    if (rough <= 0.05) return envLutFetch(u, 0.0, t);
+    if (rough >= 0.92) return envLutFetch(u, 3.0, t);
+    if (rough < 0.25) {
+        return mix(envLutFetch(u, 0.0, t), envLutFetch(u, 1.0, t), (rough - 0.05) / 0.20);
+    }
+    if (rough < 0.55) {
+        return mix(envLutFetch(u, 1.0, t), envLutFetch(u, 2.0, t), (rough - 0.25) / 0.30);
+    }
+    return mix(envLutFetch(u, 2.0, t), envLutFetch(u, 3.0, t), (rough - 0.55) / 0.37);
+}
+
+void main() {
     vec3 N = safeNorm(vNorm);
     vec3 V = safeNorm(uCamPos - vWorldPos);
     vec3 albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
@@ -486,26 +1009,24 @@ void main() {
     vec3 emissive = vec3(0.0);
     float clearcoat = 0.0;
 
-    if (matId > 0.5 && matId < 1.5) {
-        // 1: アンティーク木製書斎デスク
-        evalAntiqueDesk(vWorldPos, N, albedo, rough);
-        metal = 0.02;
-    } else if (matId > 1.5 && matId < 2.5) {
+    if (matId > 1.5 && matId < 2.5) {
         // 2: タイプライター用紙（uTexPaper＋くっきりした本物の手揉み斜め折りジワ尾根＋繊維グレイン＋自然なプラテン巻き込み陰影！）
         //    フェーズ10：毎ピクセル fbm4×4（hash21 64 回）をシームレス事前ベイク uCastTex 参照 4 回へ置換し省電力化
         vec4 s = texture(uTexPaper, clamp(vUv, 0.001, 0.999));
         albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
-        vec4 nPapFine = texture(uCastTex, vUv * vec2(11.0, 22.0));
-        vec4 nPapW1 = texture(uCastTex, vUv * vec2(1.7, 2.1) + vec2(0.24, 0.13));
-        vec4 nPapW2 = texture(uCastTex, vUv * vec2(3.8, 4.6) + vec2(nPapW1.r * 0.35, 0.47));
-        vec4 nPapSoft = texture(uCastTex, vUv * vec2(1.3, 1.6) + vec2(0.61, 0.28));
-        float pf = nPapFine.r;
+        vec4 nPapA = texture(uCastTex, vUv * vec2(1.7, 2.1) + vec2(0.24, 0.13));
+        vec4 nPapB = texture(uCastTex, vUv * vec2(6.0, 12.0) + vec2(0.61, 0.28));
+        float pf = nPapB.r;
         // リッジノイズによるリアルな紙の折りジワ・クシャクシャ凹凸（参照画像 crop1 の生きた紙面！）
-        float w1 = nPapW1.g;
-        float w2 = nPapW2.b;
-        float creaseA = pow(max(0.0, 1.0 - abs(w1 * 2.0 - 1.0)), 3.2);
-        float creaseB = pow(max(0.0, 1.0 - abs(w2 * 2.0 - 1.0)), 3.6);
-        float softWave = nPapSoft.b;
+        float w1 = nPapA.g;
+        float w2 = nPapB.b;
+        float ca0 = max(0.0, 1.0 - abs(w1 * 2.0 - 1.0));
+        float ca2 = ca0 * ca0;
+        float creaseA = ca2 * ca0;
+        float cb0 = max(0.0, 1.0 - abs(w2 * 2.0 - 1.0));
+        float cb2 = cb0 * cb0;
+        float creaseB = cb2 * cb0;
+        float softWave = nPapA.b;
         // 右端・上端のわずかな手差し焼けと古紙の表情
         float rightAge = smoothstep(0.76, 1.0, vUv.x) * (0.45 + 0.55 * softWave);
         float topAge = smoothstep(0.18, 0.0, vUv.y) * (0.40 + 0.60 * w1);
@@ -536,42 +1057,11 @@ void main() {
         if (vHover > 0.01) {
             emissive += vec3(0.13, 0.10, 0.05) * clamp(vHover, 0.0, 1.0);
         }
-    } else if (matId > 3.5 && matId < 4.5) {
-        // 4: 右側印刷機ロール紙テープ（uTexTape＋微細紙繊維バンプ＋巻き癖陰影＋ティアバー出口落とし影！）
-        vec4 s = texture(uTexTape, clamp(vUv, 0.001, 0.999));
-        albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
-        float pf = fbm4(vUv * vec2(32.0, 64.0));
-        float curlWave = fbm4(vUv * vec2(5.0, 14.0) + vec2(1.4, 2.7));
-        albedo *= (0.93 + 0.10 * pf) * (0.96 + 0.07 * curlWave);
-        // ティアバー出口直上（ローカル z ≈ -0.02）の濃い落とし影＋左右紙縁のわずかな経年ヤケ
-        float slotDist = max(0.0, -0.02 - vLocalPos.z);
-        float slotShade = mix(0.56, 1.0, smoothstep(0.0, 0.30, slotDist));
-        float sideEdge = 1.0 - smoothstep(0.42, 0.50, abs(vUv.x - 0.5)) * 0.12;
-        albedo *= slotShade * sideEdge;
-        rough = 0.90;
-        metal = 0.0;
-        float th = pf * 0.14 + curlWave * 0.18;
-        N = safeNorm(N + vec3(-dFdx(th), 0.0, -dFdy(th)) * 0.22);
     } else if (matId > 4.5 && matId < 5.5) {
         // 5: 旋盤真鍮・クローム鋼（微細ヘアライン）
-        float br = fbm4(vWorldPos.xz * 18.0 + vWorldPos.yy * 12.0);
+        float br = texture(uCastTex, vWorldPos.xz * 2.2 + vWorldPos.yy * 1.46).r;
         rough = clamp(rough + (br - 0.5) * 0.10, 0.08, 0.55);
         N = safeNorm(N + vec3(-dFdx(br), 0.0, -dFdy(br)) * 0.10);
-    } else if (matId > 5.5 && matId < 6.5) {
-        // 6: 左下原稿用紙（uTexDoc＋コットン繊維＆経年折りジワバンプ！）
-        vec4 s = texture(uTexDoc, clamp(vUv, 0.001, 0.999));
-        albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
-        float pf = fbm4(vUv * 44.0);
-        float cr = pf;
-        // モバイルは fbm4 を 1 回に集約して再利用（PC は従来どおり 2 回）
-        if (uMobile <= 0.5) {
-            cr = fbm4(vUv * vec2(6.5, 9.0) + vec2(4.2, 1.7));
-        }
-        albedo *= (0.94 + 0.09 * pf) * (0.96 + 0.06 * cr);
-        rough = 0.90;
-        metal = 0.0;
-        float dh = pf * 0.10 + cr * 0.18;
-        N = safeNorm(N + vec3(-dFdx(dh), 0.0, -dFdy(dh)) * 0.20);
     } else if (matId > 6.5 && matId < 7.5) {
         // 7: ヴィンテージ黒鋳鉄エナメル塗装（フェーズ7 P7-2：毎ピクセル fbm4×6+vnoise×1 を起動時ベイク 256² uCastTex の
         //    3 回参照へ置換。異なるスケール＆回転・異方性ストレッチで繰り返し感ゼロ、旧 fbm4 と同等の平均・分散へ再スケール）
@@ -598,192 +1088,20 @@ void main() {
         rough = clamp(0.16 + castGrain * 0.14 + fineDust * 0.20 - chip * 0.08 + fineScratch * 0.08 + (glossVar - 0.5) * 0.10, 0.12, 0.56);
         clearcoat = clamp(0.62 * (1.0 - chip * 0.80) * (0.90 + 0.20 * glossVar), 0.0, 1.0);
         N = safeNorm(N + vec3(-dFdx(castGrain), 0.0, -dFdy(castGrain)) * 0.18);
-    } else if (matId > 7.5 && matId < 8.5) {
-        // 8: 本物のアンティークチェスナットべっ甲柄（crop4 参照画像どおりの深い赤茶＋光が透ける鮮やかなハニーアンバー斑点！）
-        vec2 gp = vWorldPos.xz * 2.9 + vWorldPos.yy * 2.5;
-        vec2 w1 = vec2(fbm4(gp * 1.5 + vec2(1.7, 5.1)), fbm4(gp * 1.5 + vec2(8.3, 2.6)));
-        float blotch = fbm4(gp * 2.5 + w1 * 1.65);
-        float honeyCore = smoothstep(0.55, 0.78, blotch);
-        float rimAmber = smoothstep(0.36, 0.58, blotch) * (1.0 - honeyCore);
-        vec3 deepShell = vec3(0.032, 0.010, 0.0025);
-        vec3 cognac    = vec3(0.185, 0.056, 0.012);
-        vec3 honey     = vec3(0.420, 0.165, 0.030);
-        albedo = mix(deepShell, cognac, rimAmber * 0.92);
-        albedo = mix(albedo, honey, honeyCore * 0.82);
-        // べっ甲特有の薄い琥珀部からわずかに机の暖色が透けるサブサーフェス表現
-        emissive += vec3(0.065, 0.022, 0.004) * honeyCore;
-        rough = 0.085;
-        metal = 0.0;
-        clearcoat = 0.96;
-    } else if (matId > 8.5 && matId < 9.5) {
-        // 9: ロール紙の側面（fwidth AA付き多層渦巻き紙層＋クラフト茶紙管ボビン＋中心空洞！）
-        vec2 dv = vUv - vec2(0.5);
-        float rr = length(dv) * 2.0;
-        float angR = atan(dv.y, dv.x);
-        float fwR = clamp(1.0 - smoothstep(0.015, 0.06, fwidth(rr) * 18.0), 0.25, 1.0);
-        float spiral = sin((rr * 115.0 + angR * 0.32)) * 0.5 + 0.5;
-        float layerBand = fbm4(vec2(rr * 24.0, angR * 1.5));
-        float paperEdge = mix(0.88, 0.78 + 0.22 * spiral, fwR) * (0.86 + 0.22 * layerBand);
-        if (rr < 0.21) {
-            albedo = vec3(0.025, 0.018, 0.012); // 中心の深い空洞
-            rough = 0.95;
-        } else if (rr < 0.31) {
-            // クラフト茶色の厚紙ボビン紙管！
-            float kraft = fbm4(vUv * 26.0);
-            albedo = vec3(0.24, 0.15, 0.075) * (0.82 + 0.32 * kraft);
-            rough = 0.92;
-        } else {
-            albedo *= paperEdge;
-            rough = 0.90;
-            N = safeNorm(N + vec3(0.0, -dFdy(spiral) * 0.14 * fwR, -dFdx(spiral) * 0.14 * fwR));
-        }
     } else if (matId > 9.5 && matId < 10.5) {
         // 10: 黒ゴムプラテン（古びた微細ホコリ＆柔らかいマット窓光反射）＆立体32本ローレット縦溝ノブ！
         float angK = atan(vLocalPos.z, vLocalPos.y);
         float isKnob = step(4.60, abs(vLocalPos.x));
         float knurl = sin(angK * 36.0) * 0.5 + 0.5;
         float groove = smoothstep(0.25, 0.78, knurl);
-        float rub = fbm4(vWorldPos.xz * 18.0 + vWorldPos.yy * 14.0);
-        float dust = smoothstep(0.54, 0.86, fbm4(vWorldPos.xz * 5.2 + vec2(3.1, 7.9)));
+        float rub = texture(uCastTex, vWorldPos.xz * 2.2 + vWorldPos.yy * 1.71).r;
+        float dust = smoothstep(0.54, 0.86, texture(uCastTex, vWorldPos.xz * 0.64 + vec2(0.31, 0.79)).g);
         albedo *= mix(0.95 + 0.24 * rub, 0.56 + 0.56 * groove, isKnob);
         albedo = mix(albedo, vec3(0.085, 0.078, 0.070), dust * (1.0 - isKnob) * 0.34);
         rough = mix(0.56 + rub * 0.16 + dust * 0.18, 0.34 + (1.0 - groove) * 0.30, isKnob);
         clearcoat = mix(0.14, 0.32 * groove, isKnob);
         float kh = mix(rub * 0.14, groove * 0.48, isKnob);
         N = safeNorm(N + vec3(0.0, -dFdy(kh) * 0.45, -dFdx(kh) * 0.45));
-    } else if (matId > 10.5 && matId < 11.5) {
-        // 11: 革装丁古書（多層シボ革凹凸＋角と背バンドの強い擦り切れタンブラウン露出＋経年オイルムラ！）
-        float pebble = vnoise(vWorldPos.xz * 26.0 + vWorldPos.yy * 26.0);
-        float lea = fbm4(vWorldPos.xz * 7.5 + vWorldPos.yy * 7.5);
-        float scuffSrc = lea;
-        // モバイルは fbm4 を 1 回に集約して再利用（PC は従来どおり scuff 用に追加 1 回）
-        if (uMobile <= 0.5) {
-            scuffSrc = fbm4(vWorldPos.xz * 4.2 + vec2(9.1, 3.4));
-        }
-        float scuff = smoothstep(0.55, 0.86, scuffSrc);
-        float edgeWear = clamp((length(dFdx(N)) + length(dFdy(N))) * 3.8, 0.0, 1.0);
-        albedo *= (0.76 + 0.30 * lea + 0.10 * pebble);
-        albedo = mix(albedo, vec3(0.46, 0.33, 0.20), clamp(edgeWear * (0.55 + 0.55 * lea) * 0.78 + scuff * 0.20, 0.0, 0.82));
-        rough = clamp(0.52 + lea * 0.24 + (1.0 - pebble) * 0.10 - edgeWear * 0.10, 0.38, 0.90);
-        float lh = lea * 0.24 + pebble * 0.18;
-        N = safeNorm(N + vec3(-dFdx(lh), 0.0, -dFdy(lh)) * 0.32);
-    } else if (matId > 11.5 && matId < 12.5) {
-        // 12: 手びねり風サンドベージュ・ストーンウェア陶器マグ（生成り釉薬＋鉄粉斑点＋口縁の焦げ茶焼き縁＋内壁の濡れ影！）
-        float glaze = fbm4(vWorldPos.xz * 4.5 + vWorldPos.yy * 3.8);
-        float wheelGroove = sin(vWorldPos.y * 44.0 + glaze * 2.2) * 0.5 + 0.5;
-        float speck = smoothstep(0.74, 0.91, vnoise(vWorldPos.xz * 30.0 + vWorldPos.yy * 28.0));
-        float rimBrown = smoothstep(2.01, 2.11, vWorldPos.y);
-        float mugR = length(vWorldPos.xz - vec2(-8.15, -1.65));
-        float innerWet = (1.0 - smoothstep(1.06, 1.13, mugR)) * (1.0 - smoothstep(1.70, 1.94, vWorldPos.y));
-        albedo *= (0.88 + 0.15 * glaze + 0.03 * wheelGroove);
-        albedo = mix(albedo, vec3(0.16, 0.10, 0.05), speck * 0.48);
-        albedo = mix(albedo, vec3(0.28, 0.18, 0.10), rimBrown * 0.45);
-        albedo *= mix(1.0, 0.64, innerWet);
-        rough = mix(0.32 + glaze * 0.12 + speck * 0.14, 0.14, innerWet);
-        clearcoat = mix(0.46, 0.85, innerWet);
-        float mh = glaze * 0.12 + wheelGroove * 0.05;
-        N = safeNorm(N + vec3(-dFdx(mh), -dFdy(wheelGroove) * 0.04, -dFdy(mh)) * 0.14);
-    } else if (matId > 12.5 && matId < 13.5) {
-        // 13: バンカーズランプの宝石のように深いエメラルド・ボトルグリーンガラス（白濁ゼロ＋シャープな曲面窓ガラス反射＋内側タングステン透過！）
-        float core = exp(-sq((vUv.y - 0.54) * 2.4)) * exp(-sq((vUv.x - 0.48) * 2.0));
-        float rimShade = smoothstep(0.0, 0.16, vUv.x) * smoothstep(0.0, 0.16, 1.0 - vUv.x);
-        float lipEdge = smoothstep(0.88, 0.99, vUv.y) + smoothstep(0.10, 0.01, vUv.y);
-        // REF crop4 どおりシェードの曲面に沿って細長くクッキリ走るクリアな窓ガラス反射（白濁を防ぎ深緑を保つ！）
-        float winBand = exp(-sq((vUv.y - 0.34) * 7.5)) * exp(-sq((vUv.x - 0.36) * 2.2)) * 0.34;
-        float winSpec = exp(-sq((vUv.y - 0.31) * 14.0)) * exp(-sq((vUv.x - 0.28) * 3.8)) * 0.42;
-        vec3 deepBottle = vec3(0.0012, 0.020, 0.005);
-        vec3 richGreen  = vec3(0.0085, 0.108, 0.022);
-        albedo = mix(deepBottle, richGreen, core * rimShade);
-        rough = 0.055;
-        metal = 0.01;
-        clearcoat = 1.00;
-        emissive += vec3(0.014, 0.148, 0.022) * (0.14 + 0.88 * core) * (0.28 + 0.72 * rimShade);
-        emissive += vec3(0.042, 0.190, 0.036) * lipEdge * 0.22;
-        emissive += vec3(0.42, 0.72, 0.46) * winBand + vec3(0.76, 0.92, 0.78) * winSpec;
-    } else if (matId > 13.5 && matId < 14.5) {
-        // 14: 旋盤挽き木製グリップ（右側印刷機クランクハンドル等）
-        float wg = sin(vWorldPos.x * 16.0 + fbm4(vWorldPos.xz * 6.0) * 4.0) * 0.5 + 0.5;
-        albedo *= (0.64 + 0.42 * wg);
-        rough = 0.40 + (1.0 - wg) * 0.18;
-    } else if (matId > 14.5 && matId < 15.5) {
-        // 15: 古書ページ小口（REF crop3 どおり影側でも明るく見やすい経年クリーム紙束＋くっきり多層ページ横筋＆机バウンス！）
-        float yCoord = vWorldPos.y * 62.0;
-        float fw = fwidth(yCoord);
-        float aaFade = clamp(1.0 - smoothstep(0.45, 1.5, fw), 0.0, 1.0);
-        float age = fbm4(vWorldPos.xz * 3.5 + vWorldPos.yy * 4.5);
-        float pageN = age;
-        float sheaf = age;
-        // モバイルは fbm4 を 1 回に集約して再利用（PC は従来どおり 3 回）
-        if (uMobile <= 0.5) {
-            pageN = fbm4(vWorldPos.xz * 5.0);
-            sheaf = fbm4(vec2(vWorldPos.y * 18.0, vWorldPos.x * 2.2 + vWorldPos.z * 2.2));
-        }
-        float pages = mix(0.5, sin(yCoord * 3.14159 + pageN * 1.6) * 0.5 + 0.5, aaFade);
-        albedo = vec3(0.86, 0.76, 0.58) * (0.76 + 0.30 * pages) * (0.86 + 0.20 * sheaf) * (0.90 + 0.16 * age);
-        // 机からの暖かい間接バウンス光を受けて小口側面が黒く潰れないようにする
-        emissive += albedo * vec3(0.16, 0.13, 0.09);
-        rough = 0.90;
-        N = safeNorm(N + vec3(0.0, 0.28 - dFdy(pages) * 0.26 * aaFade - dFdy(sheaf) * 0.16, 0.0));
-    } else if (matId > 15.5 && matId < 16.5) {
-        // 16: ブラックコーヒー液面（極濃漆黒エスプレッソの鏡面反射＋窓の柔らかな白ボケ映り込み＋内壁落ち影＋外周メニスカス光輪！）
-        vec2 dv = vUv - vec2(0.5);
-        float rr = length(dv) * 2.0;
-        float crema = smoothstep(0.86, 0.99, rr) * (0.45 + 0.55 * fbm4(vUv * 22.0));
-        float meniscusRing = smoothstep(0.90, 0.97, rr) * (1.0 - smoothstep(0.97, 1.0, rr)) * 0.22;
-        float wallAo = mix(1.0, 0.45, smoothstep(0.65, 1.0, rr));
-        albedo = mix(vec3(0.0022, 0.0009, 0.0004), vec3(0.15, 0.068, 0.022), crema * 0.72) * wallAo;
-        rough = mix(0.020, 0.22, crema);
-        metal = 0.02;
-        clearcoat = 1.00;
-        float winRefl = exp(-length((dv - vec2(0.10, -0.16)) * vec2(3.8, 5.2)) * 2.4) * 0.10;
-        emissive += vec3(0.84, 0.87, 0.90) * winRefl * (1.0 - smoothstep(0.68, 0.92, rr));
-        emissive += vec3(0.32, 0.22, 0.14) * meniscusRing;
-        vec2 dirM = dv / max(length(dv), 1e-4);
-        float menSlope = smoothstep(0.76, 1.0, rr) * 0.26;
-        N = safeNorm(N + vec3(-dirM.x * menSlope, 0.0, -dirM.y * menSlope));
-    } else if (matId > 16.5 && matId < 17.5) {
-        // 17: 印刷機ロール紙外周（アンティーク紙繊維＋両端のわずかな経年焼け＋自然な紙シワ！）
-        float pf = fbm4(vUv * vec2(26.0, 48.0));
-        float age = pf;
-        // モバイルは fbm4 を 1 回に集約して再利用（PC は従来どおり 2 回）
-        if (uMobile <= 0.5) {
-            age = fbm4(vUv * vec2(6.0, 9.0) + vec2(3.7, 5.2));
-        }
-        float edgeBurn = 1.0 - smoothstep(0.36, 0.50, abs(vUv.x - 0.5)) * 0.14;
-        albedo *= (0.90 + 0.12 * pf) * (0.92 + 0.12 * age) * edgeBurn;
-        rough = 0.90;
-        metal = 0.0;
-        N = safeNorm(N + vec3(-dFdx(pf), 0.0, -dFdy(pf)) * 0.15);
-    } else if (matId > 17.5 && matId < 18.5) {
-        // 18: バンカーズランプ50年物アンティーク燻し真鍮台座（REF crop4 どおりの渋い茶金パティナ・酸化シミ・緑の控えめ映り込み！）
-        vec2 ld = vWorldPos.xz - vec2(-9.95, -7.25);
-        float lr = length(ld);
-        float lang = atan(ld.y, ld.x);
-        float fwLr = clamp(1.0 - smoothstep(0.01, 0.06, fwidth(lr) * 18.0), 0.10, 1.0);
-        float latheMicro = sin(lr * 280.0 + fbm4(ld * 3.0) * 1.2) * 0.5 + 0.5;
-        float patina = fbm4(ld * 2.2 + vec2(lang * 0.6, vWorldPos.y * 3.2));
-        float tarnish = smoothstep(0.45, 0.82, fbm4(ld * 4.5 + vec2(7.3, 2.9)));
-        float greenTint = smoothstep(0.25, 1.48, lr) * (1.0 - smoothstep(1.48, 1.96, lr)) * 0.14;
-        vec3 antiqueBrass = vec3(0.37, 0.285, 0.150);
-        vec3 tarnishBronze = vec3(0.16, 0.115, 0.055);
-        albedo = mix(antiqueBrass * (0.78 + 0.30 * patina), tarnishBronze, tarnish * 0.42);
-        albedo = mix(albedo, albedo * vec3(0.72, 0.95, 0.70), greenTint);
-        rough = clamp(0.28 + (1.0 - latheMicro) * 0.045 * fwLr + patina * 0.18 + tarnish * 0.16, 0.22, 0.58);
-        metal = mix(0.88, 0.68, tarnish * 0.5);
-        N = safeNorm(N + vec3(-dFdx(latheMicro), 0.0, -dFdy(latheMicro)) * 0.018 * fwLr);
-    } else if (matId > 18.5 && matId < 19.5) {
-        // 19: アンティーク布巻き電源コード（斜めツイスト編み目テクスチャ！）
-        float weave = sin((vWorldPos.x * 28.0 + vWorldPos.z * 28.0)) * sin((vWorldPos.x * 28.0 - vWorldPos.z * 28.0));
-        albedo *= (0.78 + 0.28 * (weave * 0.5 + 0.5));
-        rough = 0.88;
-        metal = 0.0;
-        N = safeNorm(N + vec3(-dFdx(weave), 0.0, -dFdy(weave)) * 0.24);
-    } else if (matId > 19.5 && matId < 20.5) {
-        // 20: バンカーズランプ内部の暖かい白熱エジソン電球（柔らかなタングステン発光！）
-        albedo = vec3(1.0, 0.90, 0.65);
-        rough = 0.12;
-        metal = 0.0;
-        emissive = vec3(2.8, 2.05, 1.05);
     } else if (matId > 20.5 && matId < 21.5) {
         // 21: 布製赤黒ツートン・インクリボン（極細コットン平織り質感＋インクのマット艶！）
         float weaveX = sin(vWorldPos.x * 165.0) * 0.5 + 0.5;
@@ -795,7 +1113,7 @@ void main() {
         N = safeNorm(N + vec3(-dFdx(cloth), -dFdy(cloth), 0.0) * 0.18);
     } else if (matId > 21.5 && matId < 22.5) {
         // 22: キャリッジの精密クローム目盛りスケールバー（80刻み大小目盛り＋10単位刻印＋横ヘアラインクローム！）
-        float brush = fbm4(vec2(vUv.x * 24.0, vUv.y * 120.0));
+        float brush = texture(uCastTex, vec2(vUv.x * 2.7, vUv.y * 13.0)).r;
         float u80 = vUv.x * 80.0;
         float fwU = max(fwidth(u80), 0.04);
         float d1 = abs(fract(u80 + 0.5) - 0.5);
@@ -816,40 +1134,8 @@ void main() {
         albedo = mix(chromeBase, vec3(0.012, 0.012, 0.014), engrave * 0.95);
         metal = mix(0.88, 0.06, engrave);
         rough = mix(0.24 + brush * 0.10, 0.70, engrave);
-    } else if (matId > 22.5 && matId < 23.5) {
-        // 23: アンティーク布クロス装丁古書（色褪せスレートオリーブ布織り＋経年シミ＋エッジ強い擦り切れ＆厚紙芯露出！）
-        float fwC = clamp(1.0 - smoothstep(0.02, 0.12, fwidth(vWorldPos.x * 36.0)), 0.15, 1.0);
-        float wX = sin(vWorldPos.x * 92.0) * 0.5 + 0.5;
-        float wZ = sin(vWorldPos.z * 92.0) * 0.5 + 0.5;
-        float linen = mix(0.5, wX * 0.5 + wZ * 0.5, fwC);
-        float stain = fbm4(vWorldPos.xz * 2.6 + vec2(3.1, 7.4));
-        float rub = stain;
-        // モバイルは fbm4 を 1 回に集約して再利用（PC は従来どおり 2 回）
-        if (uMobile <= 0.5) {
-            rub = fbm4(vWorldPos.xz * 7.8 + vWorldPos.yy * 6.0);
-        }
-        float edgeWear = clamp((length(dFdx(N)) + length(dFdy(N))) * 3.8, 0.0, 1.0);
-        albedo *= (0.82 + 0.28 * stain + 0.12 * linen);
-        albedo = mix(albedo, vec3(0.44, 0.36, 0.24), edgeWear * (0.50 + 0.48 * rub) * 0.80);
-        albedo = mix(albedo, vec3(0.32, 0.28, 0.21), smoothstep(0.58, 0.86, rub) * 0.28);
-        rough = clamp(0.78 + (1.0 - linen) * 0.12 + stain * 0.10, 0.66, 0.95);
-        metal = 0.0;
-        float ch = linen * 0.14 + rub * 0.22;
-        N = safeNorm(N + vec3(-dFdx(ch), 0.0, -dFdy(ch)) * 0.28);
-    } else if (matId > 23.5 && matId < 24.5) {
-        // 24: 右側印刷機の使い込まれた茶錆・油染み古鉄プレート（REF crop3 のリアルなアンティーク鍛造スチール！）
-        float ox = fbm4(vWorldPos.xz * 6.5 + vWorldPos.yy * 5.0);
-        float rust = smoothstep(0.48, 0.82, fbm4(vWorldPos.xz * 12.0 + vec2(4.2, 8.9)));
-        float sc = smoothstep(0.78, 0.94, vnoise(vWorldPos.xz * 28.0 + vWorldPos.yy * 20.0));
-        vec3 agedIron = vec3(0.38, 0.34, 0.29) * (0.76 + 0.36 * ox);
-        vec3 rustTint = vec3(0.24, 0.13, 0.065);
-        albedo = mix(agedIron, rustTint, rust * 0.62);
-        albedo = mix(albedo, vec3(0.62, 0.59, 0.54), sc * 0.36);
-        metal = mix(0.84, 0.32, rust * 0.72);
-        rough = clamp(0.32 + ox * 0.16 + rust * 0.34 - sc * 0.12, 0.22, 0.78);
-        float rh = ox * 0.22 + rust * 0.30;
-        N = safeNorm(N + vec3(-dFdx(rh), 0.0, -dFdy(rh)) * 0.24);
     }
+
 
     // 幾何学的スペキュラ AA（遠景ギラつき防止）
     vec3 dndu = dFdx(N);
@@ -915,17 +1201,568 @@ void main() {
         float ccA = 0.045;
         float ccSpec1 = D_GGX(ndh1, ccA) * G_Smith(ndv, ndl1, 0.14) / max(4.0 * ndv * ndl1, 1e-4);
         float ccSpecL = D_GGX(ndhl, ccA) * G_Smith(ndv, ndll, 0.14) / max(4.0 * ndv * ndll, 1e-4);
-        float ccF = 0.04 + 0.96 * pow(clamp(1.0 - ndv, 0.0, 1.0), 5.0);
+        float ccT = clamp(1.0 - ndv, 0.0, 1.0);
+        float ccT2 = ccT * ccT;
+        float ccF = 0.04 + 0.96 * (ccT2 * ccT2 * ccT);
         lo += vec3(ccSpec1 * ndl1 * (0.2 + 0.8 * sh) * 0.45) * C1 * clearcoat * ccF;
         lo += vec3(ccSpecL * ndll * 0.35) * Cl * clearcoat * ccF;
         vec3 Rcc = reflect(-V, N);
-        lo += studyEnv(Rcc, 0.10) * ccF * clearcoat * 0.55;
+        lo += envLutDir(Rcc, 0.0) * ccF * clearcoat * 0.55;
     }
 
     // IBL（書斎環境反射＋拡散アンビエント）
     vec3 R = reflect(-V, N);
-    vec3 envSpec = studyEnv(R, rough);
-    vec3 envDiff = studyEnv(N, 0.92);
+    vec3 envSpec = sampleEnv(R, rough);
+    vec3 envDiff = envLutDir(N, 3.0);
+    vec3 Fenv = F_Schlick(ndv, F0);
+    vec3 kD = (1.0 - Fenv) * (1.0 - metal);
+    vec3 ibl = kD * albedo * envDiff * 0.52 + envSpec * Fenv * mix(1.0, 0.28, rough * rough);
+
+    vec3 color = lo + ibl + emissive;
+
+    // NaN/Inf 防衛ガード（GLSL ES 3.00 標準関数でモバイル16bit整数精度バグを完全排除）
+    if (any(isnan(color)) || any(isinf(color))) color = vec3(0.05);
+
+    oColor = vec4(max(color, vec3(0.0)), 1.0);
+}
+"#
+
+// 2c. 机上小物＆印刷機専用（matId 0, 4, 5, 6, 7, 8, 9, 10, 11〜20, 23, 24）
+pub const FS_PROPS: str = r#"#version 300 es
+precision highp float;
+precision highp int;
+
+in vec3 vWorldPos;
+in vec3 vLocalPos;
+in vec3 vNorm;
+in vec2 vUv;
+in vec3 vCol;
+in vec3 vMat;
+in vec4 vLightPos;
+in float vHover;
+
+uniform sampler2D uTexTape;
+uniform sampler2D uTexDoc;
+uniform sampler2D uShadowMap;
+uniform sampler2D uCastTex;
+uniform sampler2D uEnvLut;
+uniform vec3 uCamPos;
+uniform float uMobile;
+uniform float uQual;
+
+out vec4 oColor;
+
+const float PI = 3.14159265;
+
+vec3 safeNorm(vec3 v) {
+    float l = dot(v, v);
+    return l > 1e-10 ? v * inversesqrt(l) : vec3(0.0, 1.0, 0.0);
+}
+
+// 負になり得る値の 2 乗用ヘルパー（GLSL ES 3.00 では pow(負, 2.0) が未定義のため pow を使わず乗算する）
+float sq(float x) {
+    return x * x;
+}
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+
+// 回転ポアソン ソフトシャドウ（PC Tier2: 24タップ PCSS 2048px / モバイル Tier0/1/2: 4タップ 1024px・Tier0 は 4タップ 512px）
+float sampleShadow(vec4 lp, vec3 N, vec3 L) {
+    vec3 proj = lp.xyz / max(lp.w, 1e-5);
+    proj = proj * 0.5 + 0.5;
+    if (proj.x <= 0.004 || proj.x >= 0.996 || proj.y <= 0.004 || proj.y >= 0.996 || proj.z >= 0.999) {
+        return 1.0;
+    }
+    float ndl = max(dot(N, L), 0.0);
+    float bias = max(0.00046, 0.0019 * (1.0 - ndl));
+    float ang = hash21(gl_FragCoord.xy) * 6.283185;
+    float ca = cos(ang), sa = sin(ang);
+    mat2 rot = mat2(ca, -sa, sa, ca);
+    if (uQual < 0.5) {
+        // Tier 0：512² シャドウを 4 タップ回転 PCF で軽量化
+        // テクセル幅が 1024² の 2 倍・2048² の 4 倍になるため bias を引き上げ、用紙・本体のシャドウアクネを防ぐ
+        float bias0 = max(bias * 2.6, 0.0045);
+        vec2 texel0 = vec2(1.0 / 512.0) * 1.15;
+        const vec2 offs4[4] = vec2[4](
+            vec2(-0.942, -0.399), vec2(0.945, -0.768),
+            vec2(-0.094, -0.929), vec2(0.344, 0.293)
+        );
+        float sum4 = 0.0;
+        for (int i = 0; i < 4; i++) {
+            vec2 uv = proj.xy + (rot * offs4[i]) * texel0;
+            float d = texture(uShadowMap, uv).r;
+            sum4 += (proj.z - bias0 <= d) ? 1.0 : 0.0;
+        }
+        return sum4 * 0.25;
+    }
+    if (uMobile > 0.5) {
+        // モバイルは Tier 0/1/2 すべて回転 Poisson 4 タップに統一（Apple TDG のテクスチャ負荷を半減）
+        vec2 texelM = vec2(1.0 / 1024.0) * 1.45;
+        const vec2 offs4m[4] = vec2[4](
+            vec2(-0.942, -0.399), vec2(0.945, -0.768),
+            vec2(-0.094, -0.929), vec2(0.344, 0.293)
+        );
+        float sumM = 0.0;
+        for (int i = 0; i < 4; i++) {
+            vec2 uv = proj.xy + (rot * offs4m[i]) * texelM;
+            float d = texture(uShadowMap, uv).r;
+            sumM += (proj.z - bias <= d) ? 1.0 : 0.0;
+        }
+        return sumM * 0.25;
+    }
+    const vec2 offs[16] = vec2[16](
+        vec2(-0.942, -0.399), vec2(0.945, -0.768),
+        vec2(-0.094, -0.929), vec2(0.344, 0.293),
+        vec2(-0.915, 0.457),  vec2(-0.815, -0.879),
+        vec2(-0.382, 0.276),  vec2(0.974, 0.756),
+        vec2(0.443, -0.975),  vec2(0.537, -0.473),
+        vec2(-0.264, -0.418), vec2(0.791, 0.190),
+        vec2(-0.241, 0.997),  vec2(-0.814, 0.914),
+        vec2(0.199, 0.786),   vec2(0.143, -0.141)
+    );
+    // Step 1: 8タップ・ブロッカー深度探索
+    float invRes = 1.0 / 2048.0;
+    float searchR = 4.5 * invRes;
+    float blkSum = 0.0;
+    float blkCnt = 0.0;
+    for (int i = 0; i < 8; i++) {
+        vec2 rOff = rot * offs[i * 2];
+        float d = texture(uShadowMap, proj.xy + rOff * searchR).r;
+        if (d < proj.z - bias) {
+            blkSum += d;
+            blkCnt += 1.0;
+        }
+    }
+    if (blkCnt < 0.5) return 1.0;
+    float avgBlk = blkSum / blkCnt;
+    // Step 2: ブロッカー〜受影面の距離に応じた可変ペナンブラ半径（0.85px .. 5.2px）
+    float distGap = max(0.0, proj.z - avgBlk);
+    float penumbra = clamp(0.85 + distGap * 92.0, 0.85, 5.20) * invRes;
+    // Step 3: 16タップ回転ポアソン PCF
+    float sum = 0.0;
+    for (int i = 0; i < 16; i++) {
+        vec2 rOff = rot * offs[i];
+        float d = texture(uShadowMap, proj.xy + rOff * penumbra).r;
+        sum += (proj.z - bias <= d) ? 1.0 : 0.0;
+    }
+    return sum / 16.0;
+}
+
+float D_GGX(float ndh, float a) {
+    float a2 = a * a;
+    float d = ndh * ndh * (a2 - 1.0) + 1.0;
+    return a2 / max(PI * d * d, 1e-6);
+}
+
+float G_Smith(float ndv, float ndl, float r) {
+    float k = (r + 1.0);
+    k = (k * k) * 0.125;
+    float gv = ndv / max(ndv * (1.0 - k) + k, 1e-5);
+    float gl = ndl / max(ndl * (1.0 - k) + k, 1e-5);
+    return gv * gl;
+}
+
+vec3 F_Schlick(float c, vec3 f0) {
+    float m = clamp(1.0 - c, 0.0, 1.0);
+    float m2 = m * m;
+    return f0 + (1.0 - f0) * (m2 * m2 * m);
+}
+
+vec3 envLutFetch(float u, float band, float t) {
+    float v = (band * 64.0 + 0.5 + clamp(t, 0.0, 1.0) * 63.0) / 256.0;
+    return texture(uEnvLut, vec2(u, v)).rgb;
+}
+
+// 方向 R の env LUT 参照（指定バンド固定）
+vec3 envLutDir(vec3 R, float band) {
+    vec3 d = safeNorm(R);
+    float u = atan(d.z, d.x) * 0.15915494309 + 0.5;
+    float t = asin(clamp(d.y, -1.0, 1.0)) * 0.31830988618 + 0.5;
+    return envLutFetch(u, band, t);
+}
+
+// 粗さ 4 バンド（0.05 / 0.25 / 0.55 / 0.92）を補間する 2 フェッチ参照（pow 0 回）
+vec3 sampleEnv(vec3 R, float rough) {
+    vec3 d = safeNorm(R);
+    float u = atan(d.z, d.x) * 0.15915494309 + 0.5;
+    float t = asin(clamp(d.y, -1.0, 1.0)) * 0.31830988618 + 0.5;
+    if (rough <= 0.05) return envLutFetch(u, 0.0, t);
+    if (rough >= 0.92) return envLutFetch(u, 3.0, t);
+    if (rough < 0.25) {
+        return mix(envLutFetch(u, 0.0, t), envLutFetch(u, 1.0, t), (rough - 0.05) / 0.20);
+    }
+    if (rough < 0.55) {
+        return mix(envLutFetch(u, 1.0, t), envLutFetch(u, 2.0, t), (rough - 0.25) / 0.30);
+    }
+    return mix(envLutFetch(u, 2.0, t), envLutFetch(u, 3.0, t), (rough - 0.55) / 0.37);
+}
+
+void main() {
+    vec3 N = safeNorm(vNorm);
+    vec3 V = safeNorm(uCamPos - vWorldPos);
+    vec3 albedo = pow(max(vCol, vec3(0.001)), vec3(2.2));
+    float rough = clamp(vMat.x, 0.05, 0.98);
+    float metal = clamp(vMat.y, 0.0, 1.0);
+    float matId = vMat.z;
+    vec3 emissive = vec3(0.0);
+    float clearcoat = 0.0;
+
+    if (matId > 3.5 && matId < 4.5) {
+        // 4: 右側印刷機ロール紙テープ（uTexTape＋微細紙繊維バンプ＋巻き癖陰影＋ティアバー出口落とし影！）
+        vec4 s = texture(uTexTape, clamp(vUv, 0.001, 0.999));
+        albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
+        float pf = texture(uCastTex, vUv * vec2(3.6, 7.2)).r;
+        float curlWave = texture(uCastTex, vUv * vec2(0.62, 1.7) + vec2(0.37, 0.71)).g;
+        albedo *= (0.93 + 0.10 * pf) * (0.96 + 0.07 * curlWave);
+        // ティアバー出口直上（ローカル z ≈ -0.02）の濃い落とし影＋左右紙縁のわずかな経年ヤケ
+        float slotDist = max(0.0, -0.02 - vLocalPos.z);
+        float slotShade = mix(0.56, 1.0, smoothstep(0.0, 0.30, slotDist));
+        float sideEdge = 1.0 - smoothstep(0.42, 0.50, abs(vUv.x - 0.5)) * 0.12;
+        albedo *= slotShade * sideEdge;
+        rough = 0.90;
+        metal = 0.0;
+        float th = pf * 0.14 + curlWave * 0.18;
+        N = safeNorm(N + vec3(-dFdx(th), 0.0, -dFdy(th)) * 0.22);
+    } else if (matId > 4.5 && matId < 5.5) {
+        // 5: 旋盤真鍮・クローム鋼（微細ヘアライン）
+        float br = texture(uCastTex, vWorldPos.xz * 2.2 + vWorldPos.yy * 1.46).r;
+        rough = clamp(rough + (br - 0.5) * 0.10, 0.08, 0.55);
+        N = safeNorm(N + vec3(-dFdx(br), 0.0, -dFdy(br)) * 0.10);
+    } else if (matId > 5.5 && matId < 6.5) {
+        // 6: 左下原稿用紙（uTexDoc＋コットン繊維＆経年折りジワバンプ！）
+        vec4 s = texture(uTexDoc, clamp(vUv, 0.001, 0.999));
+        albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
+        float pf = texture(uCastTex, vUv * 4.9).r;
+        float cr = texture(uCastTex, vUv * vec2(0.75, 1.05) + vec2(0.42, 0.17)).g;
+        albedo *= (0.94 + 0.09 * pf) * (0.96 + 0.06 * cr);
+        rough = 0.90;
+        metal = 0.0;
+        float dh = pf * 0.10 + cr * 0.18;
+        N = safeNorm(N + vec3(-dFdx(dh), 0.0, -dFdy(dh)) * 0.20);
+    } else if (matId > 6.5 && matId < 7.5) {
+        // 7: ヴィンテージ黒鋳鉄エナメル塗装（フェーズ7 P7-2：毎ピクセル fbm4×6+vnoise×1 を起動時ベイク 256² uCastTex の
+        //    3 回参照へ置換。異なるスケール＆回転・異方性ストレッチで繰り返し感ゼロ、旧 fbm4 と同等の平均・分散へ再スケール）
+        //    R=細シボ / G=中シボ（オレンジピール） / B=クリアコート艶ムラ / A=エッジ摩耗・剥げクラスタ
+        vec2 wp = vWorldPos.xz + vWorldPos.yy * 0.86;
+        vec4 cast1 = texture(uCastTex, wp * 2.0);
+        vec4 cast2 = texture(uCastTex, vec2(wp.x * 0.305 - wp.y * 0.227, wp.x * 0.227 + wp.y * 0.305) + vec2(0.31, 0.57));
+        vec4 cast3 = texture(uCastTex, vec2(wp.x * 1.15 + wp.y * 2.35, wp.y * 4.35 - wp.x * 1.55) + vec2(0.73, 0.19));
+        float castGrain = clamp((mix(cast1.r, cast3.r, 0.20) - 0.54) * 0.78 + 0.475, 0.0, 1.0);
+        float fineScratch = smoothstep(0.79, 0.94, clamp((mix(cast3.g, cast3.r, 0.35) - 0.46) * 0.84 + 0.462, 0.0, 1.0));
+        float fineDust = smoothstep(0.50, 0.84, clamp((cast1.b - 0.52) * 1.00 + 0.462, 0.0, 1.0));
+        float dustSpeck = smoothstep(0.88, 0.97, cast3.r);
+        float glossVar = clamp((cast1.b - 0.52) * 0.85 + 0.5, 0.0, 1.0);
+        float curv = clamp((length(dFdx(N)) + length(dFdy(N))) * 3.1, 0.0, 1.0);
+        // 低周波クラスタ×高周波ギザノイズで「所々だけ剥げた」有機的アンティークチッピングを生成（スペースバー中央など一様白化を防止！）
+        float chipCluster = smoothstep(0.0, 0.82, cast2.a);
+        float chipNoise = clamp((cast1.g - 0.46) * 0.84 + 0.462, 0.0, 1.0);
+        float chip = smoothstep(0.36, 0.76, curv * (0.45 + 1.15 * chipNoise) * (0.30 + 0.95 * chipCluster));
+        vec3 baseBlack = vec3(0.0048, 0.0050, 0.0056) * (0.78 + 0.44 * castGrain);
+        vec3 bareSteel = vec3(0.54, 0.52, 0.47);
+        albedo = mix(baseBlack, bareSteel, clamp(chip * 0.74 + fineScratch * 0.16, 0.0, 0.78));
+        albedo = mix(albedo, vec3(0.068, 0.062, 0.054), clamp(fineDust * 0.18 + dustSpeck * 0.14, 0.0, 0.28));
+        metal = mix(0.05, 0.84, clamp(chip * 0.76 + fineScratch * 0.24, 0.0, 0.88));
+        rough = clamp(0.16 + castGrain * 0.14 + fineDust * 0.20 - chip * 0.08 + fineScratch * 0.08 + (glossVar - 0.5) * 0.10, 0.12, 0.56);
+        clearcoat = clamp(0.62 * (1.0 - chip * 0.80) * (0.90 + 0.20 * glossVar), 0.0, 1.0);
+        N = safeNorm(N + vec3(-dFdx(castGrain), 0.0, -dFdy(castGrain)) * 0.18);
+    } else if (matId > 7.5 && matId < 8.5) {
+        // 8: 本物のアンティークチェスナットべっ甲柄（crop4 参照画像どおりの深い赤茶＋光が透ける鮮やかなハニーアンバー斑点！）
+        vec2 gp = vWorldPos.xz * 2.9 + vWorldPos.yy * 2.5;
+        vec2 w1 = vec2(texture(uCastTex, gp * 0.28 + vec2(0.17, 0.51)).r, texture(uCastTex, gp * 0.28 + vec2(0.83, 0.26)).g);
+        float blotch = texture(uCastTex, gp * 0.52 + w1 * 0.42).g;
+        float honeyCore = smoothstep(0.55, 0.78, blotch);
+        float rimAmber = smoothstep(0.36, 0.58, blotch) * (1.0 - honeyCore);
+        vec3 deepShell = vec3(0.032, 0.010, 0.0025);
+        vec3 cognac    = vec3(0.185, 0.056, 0.012);
+        vec3 honey     = vec3(0.420, 0.165, 0.030);
+        albedo = mix(deepShell, cognac, rimAmber * 0.92);
+        albedo = mix(albedo, honey, honeyCore * 0.82);
+        // べっ甲特有の薄い琥珀部からわずかに机の暖色が透けるサブサーフェス表現
+        emissive += vec3(0.065, 0.022, 0.004) * honeyCore;
+        rough = 0.085;
+        metal = 0.0;
+        clearcoat = 0.96;
+    } else if (matId > 8.5 && matId < 9.5) {
+        // 9: ロール紙の側面（fwidth AA付き多層渦巻き紙層＋クラフト茶紙管ボビン＋中心空洞！）
+        vec2 dv = vUv - vec2(0.5);
+        float rr = length(dv) * 2.0;
+        float angR = atan(dv.y, dv.x);
+        float fwR = clamp(1.0 - smoothstep(0.015, 0.06, fwidth(rr) * 18.0), 0.25, 1.0);
+        float spiral = sin((rr * 115.0 + angR * 0.32)) * 0.5 + 0.5;
+        float layerBand = texture(uCastTex, vec2(rr * 1.6, angR * 0.24)).g;
+        float paperEdge = mix(0.88, 0.78 + 0.22 * spiral, fwR) * (0.86 + 0.22 * layerBand);
+        if (rr < 0.21) {
+            albedo = vec3(0.025, 0.018, 0.012); // 中心の深い空洞
+            rough = 0.95;
+        } else if (rr < 0.31) {
+            // クラフト茶色の厚紙ボビン紙管！
+            float kraft = texture(uCastTex, vUv * 1.8).r;
+            albedo = vec3(0.24, 0.15, 0.075) * (0.82 + 0.32 * kraft);
+            rough = 0.92;
+        } else {
+            albedo *= paperEdge;
+            rough = 0.90;
+            N = safeNorm(N + vec3(0.0, -dFdy(spiral) * 0.14 * fwR, -dFdx(spiral) * 0.14 * fwR));
+        }
+    } else if (matId > 9.5 && matId < 10.5) {
+        // 10: 黒ゴムプラテン（古びた微細ホコリ＆柔らかいマット窓光反射）＆立体32本ローレット縦溝ノブ！
+        float angK = atan(vLocalPos.z, vLocalPos.y);
+        float isKnob = step(4.60, abs(vLocalPos.x));
+        float knurl = sin(angK * 36.0) * 0.5 + 0.5;
+        float groove = smoothstep(0.25, 0.78, knurl);
+        float rub = texture(uCastTex, vWorldPos.xz * 2.2 + vWorldPos.yy * 1.71).r;
+        float dust = smoothstep(0.54, 0.86, texture(uCastTex, vWorldPos.xz * 0.64 + vec2(0.31, 0.79)).g);
+        albedo *= mix(0.95 + 0.24 * rub, 0.56 + 0.56 * groove, isKnob);
+        albedo = mix(albedo, vec3(0.085, 0.078, 0.070), dust * (1.0 - isKnob) * 0.34);
+        rough = mix(0.56 + rub * 0.16 + dust * 0.18, 0.34 + (1.0 - groove) * 0.30, isKnob);
+        clearcoat = mix(0.14, 0.32 * groove, isKnob);
+        float kh = mix(rub * 0.14, groove * 0.48, isKnob);
+        N = safeNorm(N + vec3(0.0, -dFdy(kh) * 0.45, -dFdx(kh) * 0.45));
+    } else if (matId > 10.5 && matId < 11.5) {
+        // 11: 革装丁古書（多層シボ革凹凸＋角と背バンドの強い擦り切れタンブラウン露出＋経年オイルムラ！）
+        float pebble = vnoise(vWorldPos.xz * 26.0 + vWorldPos.yy * 26.0);
+        float lea = texture(uCastTex, vWorldPos.xz * 0.92 + vWorldPos.yy * 0.92).g;
+        float scuffSrc = texture(uCastTex, vWorldPos.xz * 0.52 + vec2(0.41, 0.34)).r;
+        float scuff = smoothstep(0.55, 0.86, scuffSrc);
+        float edgeWear = clamp((length(dFdx(N)) + length(dFdy(N))) * 3.8, 0.0, 1.0);
+        albedo *= (0.76 + 0.30 * lea + 0.10 * pebble);
+        albedo = mix(albedo, vec3(0.46, 0.33, 0.20), clamp(edgeWear * (0.55 + 0.55 * lea) * 0.78 + scuff * 0.20, 0.0, 0.82));
+        rough = clamp(0.52 + lea * 0.24 + (1.0 - pebble) * 0.10 - edgeWear * 0.10, 0.38, 0.90);
+        float lh = lea * 0.24 + pebble * 0.18;
+        N = safeNorm(N + vec3(-dFdx(lh), 0.0, -dFdy(lh)) * 0.32);
+    } else if (matId > 11.5 && matId < 12.5) {
+        // 12: 手びねり風サンドベージュ・ストーンウェア陶器マグ（生成り釉薬＋鉄粉斑点＋口縁の焦げ茶焼き縁＋内壁の濡れ影！）
+        float glaze = texture(uCastTex, vWorldPos.xz * 0.56 + vWorldPos.yy * 0.47).g;
+        float wheelGroove = sin(vWorldPos.y * 44.0 + glaze * 2.2) * 0.5 + 0.5;
+        float speck = smoothstep(0.74, 0.91, vnoise(vWorldPos.xz * 30.0 + vWorldPos.yy * 28.0));
+        float rimBrown = smoothstep(2.01, 2.11, vWorldPos.y);
+        float mugR = length(vWorldPos.xz - vec2(-8.15, -1.65));
+        float innerWet = (1.0 - smoothstep(1.06, 1.13, mugR)) * (1.0 - smoothstep(1.70, 1.94, vWorldPos.y));
+        albedo *= (0.88 + 0.15 * glaze + 0.03 * wheelGroove);
+        albedo = mix(albedo, vec3(0.16, 0.10, 0.05), speck * 0.48);
+        albedo = mix(albedo, vec3(0.28, 0.18, 0.10), rimBrown * 0.45);
+        albedo *= mix(1.0, 0.64, innerWet);
+        rough = mix(0.32 + glaze * 0.12 + speck * 0.14, 0.14, innerWet);
+        clearcoat = mix(0.46, 0.85, innerWet);
+        float mh = glaze * 0.12 + wheelGroove * 0.05;
+        N = safeNorm(N + vec3(-dFdx(mh), -dFdy(wheelGroove) * 0.04, -dFdy(mh)) * 0.14);
+    } else if (matId > 12.5 && matId < 13.5) {
+        // 13: バンカーズランプの宝石のように深いエメラルド・ボトルグリーンガラス（白濁ゼロ＋シャープな曲面窓ガラス反射＋内側タングステン透過！）
+        float core = exp(-sq((vUv.y - 0.54) * 2.4)) * exp(-sq((vUv.x - 0.48) * 2.0));
+        float rimShade = smoothstep(0.0, 0.16, vUv.x) * smoothstep(0.0, 0.16, 1.0 - vUv.x);
+        float lipEdge = smoothstep(0.88, 0.99, vUv.y) + smoothstep(0.10, 0.01, vUv.y);
+        // REF crop4 どおりシェードの曲面に沿って細長くクッキリ走るクリアな窓ガラス反射（白濁を防ぎ深緑を保つ！）
+        float winBand = exp(-sq((vUv.y - 0.34) * 7.5)) * exp(-sq((vUv.x - 0.36) * 2.2)) * 0.34;
+        float winSpec = exp(-sq((vUv.y - 0.31) * 14.0)) * exp(-sq((vUv.x - 0.28) * 3.8)) * 0.42;
+        vec3 deepBottle = vec3(0.0012, 0.020, 0.005);
+        vec3 richGreen  = vec3(0.0085, 0.108, 0.022);
+        albedo = mix(deepBottle, richGreen, core * rimShade);
+        rough = 0.055;
+        metal = 0.01;
+        clearcoat = 1.00;
+        emissive += vec3(0.014, 0.148, 0.022) * (0.14 + 0.88 * core) * (0.28 + 0.72 * rimShade);
+        emissive += vec3(0.042, 0.190, 0.036) * lipEdge * 0.22;
+        emissive += vec3(0.42, 0.72, 0.46) * winBand + vec3(0.76, 0.92, 0.78) * winSpec;
+    } else if (matId > 13.5 && matId < 14.5) {
+        // 14: 旋盤挽き木製グリップ（右側印刷機クランクハンドル等）
+        float wg = sin(vWorldPos.x * 16.0 + texture(uCastTex, vWorldPos.xz * 0.75).r * 4.0) * 0.5 + 0.5;
+        albedo *= (0.64 + 0.42 * wg);
+        rough = 0.40 + (1.0 - wg) * 0.18;
+    } else if (matId > 14.5 && matId < 15.5) {
+        // 15: 古書ページ小口（REF crop3 どおり影側でも明るく見やすい経年クリーム紙束＋くっきり多層ページ横筋＆机バウンス！）
+        float yCoord = vWorldPos.y * 62.0;
+        float fw = fwidth(yCoord);
+        float aaFade = clamp(1.0 - smoothstep(0.45, 1.5, fw), 0.0, 1.0);
+        float age = texture(uCastTex, vWorldPos.xz * 0.44 + vWorldPos.yy * 0.56).g;
+        float pageN = texture(uCastTex, vWorldPos.xz * 0.62).r;
+        float sheaf = texture(uCastTex, vec2(vWorldPos.y * 2.2, vWorldPos.x * 0.27 + vWorldPos.z * 0.27)).g;
+        float pages = mix(0.5, sin(yCoord * 3.14159 + pageN * 1.6) * 0.5 + 0.5, aaFade);
+        albedo = vec3(0.86, 0.76, 0.58) * (0.76 + 0.30 * pages) * (0.86 + 0.20 * sheaf) * (0.90 + 0.16 * age);
+        // 机からの暖かい間接バウンス光を受けて小口側面が黒く潰れないようにする
+        emissive += albedo * vec3(0.16, 0.13, 0.09);
+        rough = 0.90;
+        N = safeNorm(N + vec3(0.0, 0.28 - dFdy(pages) * 0.26 * aaFade - dFdy(sheaf) * 0.16, 0.0));
+    } else if (matId > 15.5 && matId < 16.5) {
+        // 16: ブラックコーヒー液面（極濃漆黒エスプレッソの鏡面反射＋窓の柔らかな白ボケ映り込み＋内壁落ち影＋外周メニスカス光輪！）
+        vec2 dv = vUv - vec2(0.5);
+        float rr = length(dv) * 2.0;
+        float crema = smoothstep(0.86, 0.99, rr) * (0.45 + 0.55 * texture(uCastTex, vUv * 2.7).r);
+        float meniscusRing = smoothstep(0.90, 0.97, rr) * (1.0 - smoothstep(0.97, 1.0, rr)) * 0.22;
+        float wallAo = mix(1.0, 0.45, smoothstep(0.65, 1.0, rr));
+        albedo = mix(vec3(0.0022, 0.0009, 0.0004), vec3(0.15, 0.068, 0.022), crema * 0.72) * wallAo;
+        rough = mix(0.020, 0.22, crema);
+        metal = 0.02;
+        clearcoat = 1.00;
+        float winRefl = exp(-length((dv - vec2(0.10, -0.16)) * vec2(3.8, 5.2)) * 2.4) * 0.10;
+        emissive += vec3(0.84, 0.87, 0.90) * winRefl * (1.0 - smoothstep(0.68, 0.92, rr));
+        emissive += vec3(0.32, 0.22, 0.14) * meniscusRing;
+        vec2 dirM = dv / max(length(dv), 1e-4);
+        float menSlope = smoothstep(0.76, 1.0, rr) * 0.26;
+        N = safeNorm(N + vec3(-dirM.x * menSlope, 0.0, -dirM.y * menSlope));
+    } else if (matId > 16.5 && matId < 17.5) {
+        // 17: 印刷機ロール紙外周（アンティーク紙繊維＋両端のわずかな経年焼け＋自然な紙シワ！）
+        float pf = texture(uCastTex, vUv * vec2(2.9, 5.4)).r;
+        float age = texture(uCastTex, vUv * vec2(0.66, 1.0) + vec2(0.37, 0.52)).g;
+        float edgeBurn = 1.0 - smoothstep(0.36, 0.50, abs(vUv.x - 0.5)) * 0.14;
+        albedo *= (0.90 + 0.12 * pf) * (0.92 + 0.12 * age) * edgeBurn;
+        rough = 0.90;
+        metal = 0.0;
+        N = safeNorm(N + vec3(-dFdx(pf), 0.0, -dFdy(pf)) * 0.15);
+    } else if (matId > 17.5 && matId < 18.5) {
+        // 18: バンカーズランプ50年物アンティーク燻し真鍮台座（REF crop4 どおりの渋い茶金パティナ・酸化シミ・緑の控えめ映り込み！）
+        vec2 ld = vWorldPos.xz - vec2(-9.95, -7.25);
+        float lr = length(ld);
+        float lang = atan(ld.y, ld.x);
+        float fwLr = clamp(1.0 - smoothstep(0.01, 0.06, fwidth(lr) * 18.0), 0.10, 1.0);
+        float latheMicro = sin(lr * 280.0 + texture(uCastTex, ld * 0.34).r * 1.2) * 0.5 + 0.5;
+        float patina = texture(uCastTex, ld * 0.25 + vec2(lang * 0.07, vWorldPos.y * 0.36)).g;
+        float tarnish = smoothstep(0.45, 0.82, texture(uCastTex, ld * 0.51 + vec2(0.73, 0.29)).r);
+        float greenTint = smoothstep(0.25, 1.48, lr) * (1.0 - smoothstep(1.48, 1.96, lr)) * 0.14;
+        vec3 antiqueBrass = vec3(0.37, 0.285, 0.150);
+        vec3 tarnishBronze = vec3(0.16, 0.115, 0.055);
+        albedo = mix(antiqueBrass * (0.78 + 0.30 * patina), tarnishBronze, tarnish * 0.42);
+        albedo = mix(albedo, albedo * vec3(0.72, 0.95, 0.70), greenTint);
+        rough = clamp(0.28 + (1.0 - latheMicro) * 0.045 * fwLr + patina * 0.18 + tarnish * 0.16, 0.22, 0.58);
+        metal = mix(0.88, 0.68, tarnish * 0.5);
+        N = safeNorm(N + vec3(-dFdx(latheMicro), 0.0, -dFdy(latheMicro)) * 0.018 * fwLr);
+    } else if (matId > 18.5 && matId < 19.5) {
+        // 19: アンティーク布巻き電源コード（斜めツイスト編み目テクスチャ！）
+        float weave = sin((vWorldPos.x * 28.0 + vWorldPos.z * 28.0)) * sin((vWorldPos.x * 28.0 - vWorldPos.z * 28.0));
+        albedo *= (0.78 + 0.28 * (weave * 0.5 + 0.5));
+        rough = 0.88;
+        metal = 0.0;
+        N = safeNorm(N + vec3(-dFdx(weave), 0.0, -dFdy(weave)) * 0.24);
+    } else if (matId > 19.5 && matId < 20.5) {
+        // 20: バンカーズランプ内部の暖かい白熱エジソン電球（柔らかなタングステン発光！）
+        albedo = vec3(1.0, 0.90, 0.65);
+        rough = 0.12;
+        metal = 0.0;
+        emissive = vec3(2.8, 2.05, 1.05);
+    } else if (matId > 22.5 && matId < 23.5) {
+        // 23: アンティーク布クロス装丁古書（色褪せスレートオリーブ布織り＋経年シミ＋エッジ強い擦り切れ＆厚紙芯露出！）
+        float fwC = clamp(1.0 - smoothstep(0.02, 0.12, fwidth(vWorldPos.x * 36.0)), 0.15, 1.0);
+        float wX = sin(vWorldPos.x * 92.0) * 0.5 + 0.5;
+        float wZ = sin(vWorldPos.z * 92.0) * 0.5 + 0.5;
+        float linen = mix(0.5, wX * 0.5 + wZ * 0.5, fwC);
+        float stain = texture(uCastTex, vWorldPos.xz * 0.3 + vec2(0.31, 0.74)).g;
+        float rub = texture(uCastTex, vWorldPos.xz * 0.9 + vWorldPos.yy * 0.69).r;
+        float edgeWear = clamp((length(dFdx(N)) + length(dFdy(N))) * 3.8, 0.0, 1.0);
+        albedo *= (0.82 + 0.28 * stain + 0.12 * linen);
+        albedo = mix(albedo, vec3(0.44, 0.36, 0.24), edgeWear * (0.50 + 0.48 * rub) * 0.80);
+        albedo = mix(albedo, vec3(0.32, 0.28, 0.21), smoothstep(0.58, 0.86, rub) * 0.28);
+        rough = clamp(0.78 + (1.0 - linen) * 0.12 + stain * 0.10, 0.66, 0.95);
+        metal = 0.0;
+        float ch = linen * 0.14 + rub * 0.22;
+        N = safeNorm(N + vec3(-dFdx(ch), 0.0, -dFdy(ch)) * 0.28);
+    } else if (matId > 23.5 && matId < 24.5) {
+        // 24: 右側印刷機の使い込まれた茶錆・油染み古鉄プレート（REF crop3 のリアルなアンティーク鍛造スチール！）
+        float ox = texture(uCastTex, vWorldPos.xz * 0.78 + vWorldPos.yy * 0.6).g;
+        float rust = smoothstep(0.48, 0.82, texture(uCastTex, vWorldPos.xz * 1.45 + vec2(0.42, 0.89)).r);
+        float sc = smoothstep(0.78, 0.94, vnoise(vWorldPos.xz * 28.0 + vWorldPos.yy * 20.0));
+        vec3 agedIron = vec3(0.38, 0.34, 0.29) * (0.76 + 0.36 * ox);
+        vec3 rustTint = vec3(0.24, 0.13, 0.065);
+        albedo = mix(agedIron, rustTint, rust * 0.62);
+        albedo = mix(albedo, vec3(0.62, 0.59, 0.54), sc * 0.36);
+        metal = mix(0.84, 0.32, rust * 0.72);
+        rough = clamp(0.32 + ox * 0.16 + rust * 0.34 - sc * 0.12, 0.22, 0.78);
+        float rh = ox * 0.22 + rust * 0.30;
+        N = safeNorm(N + vec3(-dFdx(rh), 0.0, -dFdy(rh)) * 0.24);
+    }
+
+
+    // 幾何学的スペキュラ AA（遠景ギラつき防止）
+    vec3 dndu = dFdx(N);
+    vec3 dndv = dFdy(N);
+    float geoVar = clamp(dot(dndu, dndu) + dot(dndv, dndv), 0.0, 0.25);
+    rough = clamp(sqrt(rough * rough + geoVar * 0.55), 0.06, 0.98);
+
+    vec3 F0 = mix(vec3(0.04), albedo, metal);
+    float ndv = max(dot(N, V), 0.001);
+
+    // 主光1: 右横上〜やや右奥上からの爽やかで力強い朝の書斎窓光（印刷機デッキ・英単語打点への落ち影を回避！）
+    vec3 L1 = normalize(vec3(0.72, 0.68, -0.14));
+    vec3 C1 = vec3(3.38, 3.24, 3.06);
+    float sh = sampleShadow(vLightPos, N, L1);
+
+    vec3 H1 = safeNorm(L1 + V);
+    float ndl1 = max(dot(N, L1), 0.0);
+    float ndh1 = max(dot(N, H1), 0.0);
+    float vdh1 = max(dot(V, H1), 0.0);
+    float a = rough * rough;
+    vec3 F1 = F_Schlick(vdh1, F0);
+    vec3 spec1 = (D_GGX(ndh1, a) * G_Smith(ndv, ndl1, rough) * F1) / max(4.0 * ndv * ndl1, 1e-4);
+    vec3 diff1 = (1.0 - F1) * (1.0 - metal) * albedo / PI;
+    vec3 lo = (diff1 + spec1) * C1 * ndl1 * (0.14 + 0.86 * sh);
+
+    // 主光2: バンカーズランプ実位置 (-9.6, 3.45, -7.0) からの局所的な温かいタングステン・スポット光
+    vec3 lampPos = vec3(-9.6, 3.45, -7.0);
+    vec3 toLamp = lampPos - vWorldPos;
+    float dLamp = length(toLamp);
+    vec3 Ll = toLamp / max(dLamp, 0.01);
+    float atten = 1.0 / (1.0 + 0.115 * dLamp * dLamp);
+    float spot = smoothstep(-0.20, 0.78, dot(-Ll, normalize(vec3(0.38, -0.78, 0.50))));
+    vec3 Cl = vec3(4.2, 3.05, 1.65) * atten * (0.28 + 0.72 * spot);
+    float ndll = max(dot(N, Ll), 0.0);
+    vec3 Hl = safeNorm(Ll + V);
+    float ndhl = max(dot(N, Hl), 0.0);
+    vec3 Fl = F_Schlick(max(dot(V, Hl), 0.0), F0);
+    vec3 specl = (D_GGX(ndhl, a) * G_Smith(ndv, ndll, rough) * Fl) / max(4.0 * ndv * ndll, 1e-4);
+    vec3 diffl = (1.0 - Fl) * (1.0 - metal) * albedo / PI;
+    lo += (diffl + specl) * Cl * ndll;
+
+    // バンカーズランプ緑ガラスシェード直下のごく微かなエメラルド・バウンス
+    float greenBounce = exp(-dLamp * dLamp * 0.11) * smoothstep(-0.3, 0.9, N.y);
+    lo += albedo * vec3(0.022, 0.072, 0.026) * greenBounce * (1.0 - metal);
+
+    // 主光3: 左上からの柔らかなクールめ室内窓フィル光（影側の立体感と銀・紙の清潔感を支える！）
+    vec3 L2 = normalize(vec3(-0.68, 0.66, 0.34));
+    vec3 C2 = vec3(1.06, 1.10, 1.18);
+    float ndl2 = max(dot(N, L2), 0.0);
+    vec3 H2 = safeNorm(L2 + V);
+    vec3 F2 = F_Schlick(max(dot(V, H2), 0.0), F0);
+    vec3 spec2 = (D_GGX(max(dot(N, H2), 0.0), a) * G_Smith(ndv, ndl2, rough) * F2) / max(4.0 * ndv * ndl2, 1e-4);
+    lo += ((1.0 - F2) * (1.0 - metal) * albedo / PI + spec2) * C2 * ndl2;
+
+    // タイプバスケット内部の自然な谷間AO（コンパクトセグメント r=1.08..2.48 / y=2.25..2.95 に同期）
+    float basketR = length(vWorldPos.xz - vec2(0.0, -2.46));
+    float inBasket = (1.0 - smoothstep(0.95, 2.48, basketR)) * smoothstep(-2.40, -1.75, vWorldPos.z) * (1.0 - smoothstep(2.60, 3.05, vWorldPos.y));
+    float basketAo = mix(1.0, 0.34, inBasket * smoothstep(2.90, 2.15, vWorldPos.y));
+    lo *= basketAo;
+
+    // クリアコート層（黒エナメル塗装・丸キーガラス・陶器・べっ甲・緑ガラス）
+    if (clearcoat > 0.01) {
+        float ccA = 0.045;
+        float ccSpec1 = D_GGX(ndh1, ccA) * G_Smith(ndv, ndl1, 0.14) / max(4.0 * ndv * ndl1, 1e-4);
+        float ccSpecL = D_GGX(ndhl, ccA) * G_Smith(ndv, ndll, 0.14) / max(4.0 * ndv * ndll, 1e-4);
+        float ccT = clamp(1.0 - ndv, 0.0, 1.0);
+        float ccT2 = ccT * ccT;
+        float ccF = 0.04 + 0.96 * (ccT2 * ccT2 * ccT);
+        lo += vec3(ccSpec1 * ndl1 * (0.2 + 0.8 * sh) * 0.45) * C1 * clearcoat * ccF;
+        lo += vec3(ccSpecL * ndll * 0.35) * Cl * clearcoat * ccF;
+        vec3 Rcc = reflect(-V, N);
+        lo += envLutDir(Rcc, 0.0) * ccF * clearcoat * 0.55;
+    }
+
+    // IBL（書斎環境反射＋拡散アンビエント）
+    vec3 R = reflect(-V, N);
+    vec3 envSpec = sampleEnv(R, rough);
+    vec3 envDiff = envLutDir(N, 3.0);
     vec3 Fenv = F_Schlick(ndv, F0);
     vec3 kD = (1.0 - Fenv) * (1.0 - metal);
     vec3 ibl = kD * albedo * envDiff * 0.52 + envSpec * Fenv * mix(1.0, 0.28, rough * rough);
@@ -1032,7 +1869,14 @@ void main() {
         float fr = pow(clamp(1.0 - abs(dot(N, V)), 0.0, 1.0), 3.2);
         vec3 L = normalize(vec3(0.72, 0.68, -0.14));
         vec3 H = normalize(L + V);
-        float sp = pow(max(dot(N, H), 0.0), 95.0) * 1.65;
+        float ndhLens = max(dot(N, H), 0.0);
+        float l2 = ndhLens * ndhLens;
+        float l4 = l2 * l2;
+        float l8 = l4 * l4;
+        float l16 = l8 * l8;
+        float l32 = l16 * l16;
+        float l64 = l32 * l32;
+        float sp = (l64 * l16 * l8 * l4 * l2 * ndhLens) * 1.65;
         float band1 = exp(-sq((vUv.x * 0.82 + vUv.y * 0.62 - 0.58) * 5.2)) * 0.22;
         float band2 = exp(-sq((vUv.x * 0.82 + vUv.y * 0.62 - 0.84) * 8.5)) * 0.13;
         vec3 col = vec3(0.94, 0.96, 0.99) * (0.07 + fr * 0.36 + band1 + band2) + vec3(1.30, 1.20, 1.00) * sp;
@@ -1132,7 +1976,7 @@ void main() {
     vec3 col = texture(uScene, vUv).rgb;
     if (any(isnan(col)) || any(isinf(col))) col = vec3(0.05);
     // 深度エッジ保護 SSAO（Tier 2 のみ。Tier 1/0 は深度サンプルごと省略）
-    if (uQual > 1.5) {
+    if (uQual > 1.5 && uMobile <= 0.5) {
         float zc = linDepth(texture(uDepth, vUv).r);
         float ang = hash21(gl_FragCoord.xy) * 6.283185;
         float ca = cos(ang), sa = sin(ang);

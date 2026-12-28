@@ -72,6 +72,37 @@ function formatNum(v, digits) {
   return digits === undefined ? String(n) : n.toFixed(digits);
 }
 
+function printBenchSummary(report, savedPaths) {
+  const meta = report.meta || {};
+  const steps = Array.isArray(report.steps) ? report.steps : [];
+  const baseStep = steps.find((s) => s && s.name === 'full_t2_msaa2');
+  const baseline = Number(report.baselineP50) || (baseStep ? Number(baseStep.elapsedP50) || 0 : 0);
+  const line = '='.repeat(64);
+  console.log(`\n${line}`);
+  console.log('[autotest] BENCH レポート受信（?autotest=bench）');
+  console.log(`  端末: ${meta.platform || '?'} / ${meta.innerWidth || '?'}x${meta.innerHeight || '?'} dpr=${meta.dpr || '?'} touch=${meta.maxTouchPoints || 0} mobile=${meta.isMobile} simple=${meta.simpleMode} standalone=${meta.standalone}`);
+  console.log(`  UA: ${meta.ua || '?'}`);
+  console.log(`  FBO: ${meta.activeHdrFmt || '?'} ${meta.activeSamples || '?'}x / Out ${meta.outW || '?'}x${meta.outH || '?'} / Res ${meta.renW || '?'}x${meta.renH || '?'} / display=${formatNum(meta.displayIntervalMs, 2)}ms expect=${formatNum(meta.expectedMs, 2)}ms`);
+  console.log('  --- steps ---');
+  console.log('  ' + 'name'.padEnd(18) + ' p50(ms)   Δ(ms)  p95(ms)  cpuAvg    fps  hist(<=18 / 19-24 / 25-30 / 31-36 / >36)');
+  for (const s of steps) {
+    const p50 = Number(s.elapsedP50) || 0;
+    const delta = p50 - baseline;
+    const h = s.hist || {};
+    console.log(
+      `  ${String(s.name || '?').padEnd(18)} ${formatNum(p50, 2).padStart(7)} ${((delta >= 0 ? '+' : '') + delta.toFixed(2)).padStart(8)} ${formatNum(s.elapsedP95, 2).padStart(8)} ` +
+      `${formatNum(s.cpuAvg, 2).padStart(7)} ${formatNum(s.fpsAvg, 1).padStart(6)}  ` +
+      `${h.le18 || 0}/${h.b19_24 || 0}/${h.b25_30 || 0}/${h.b31_36 || 0}/${h.gt36 || 0}`
+    );
+  }
+  console.log(`  baseline p50=${formatNum(baseline, 2)}ms cpuAvg=${formatNum(report.baselineCpuAvg, 2)}ms steps=${steps.length}`);
+  if (report.error) console.log(`  error: ${report.error}`);
+  if (Array.isArray(savedPaths)) {
+    console.log(`  保存: ${savedPaths.join(' / ')}`);
+  }
+  console.log(`${line}\n`);
+}
+
 function printReportSummary(report, savedPaths) {
   const meta = report.meta || {};
   const summary = report.summary || {};
@@ -134,6 +165,7 @@ function createAutotestServer(options) {
   const port = opts.port === undefined || opts.port === null ? 8790 : Number(opts.port);
 
   const latestPath = path.join(outDir, 'latest.json');
+  const latestBenchPath = path.join(outDir, 'latest-bench.json');
 
   const server = http.createServer((req, res) => {
     const method = (req.method || 'GET').toUpperCase();
@@ -141,9 +173,10 @@ function createAutotestServer(options) {
     const qIdx = urlRaw.indexOf('?');
     const pathname = qIdx >= 0 ? urlRaw.slice(0, qIdx) : urlRaw;
 
-    if (pathname === '/__autotest_latest') {
+    if (pathname === '/__autotest_latest' || pathname === '/__autotest_latest_bench') {
       if (method !== 'GET') { sendJson(res, 405, { ok: false, error: 'method_not_allowed' }); return; }
-      fs.readFile(latestPath, 'utf8', (err, text) => {
+      const latestTargetPath = pathname === '/__autotest_latest_bench' ? latestBenchPath : latestPath;
+      fs.readFile(latestTargetPath, 'utf8', (err, text) => {
         if (err) {
           sendJson(res, 404, { ok: false, error: 'not_found' });
           return;
@@ -192,12 +225,15 @@ function createAutotestServer(options) {
         try {
           fs.mkdirSync(outDir, { recursive: true });
           const stamp = timestampStamp(new Date());
-          const reportPath = path.join(outDir, `report-${stamp}.json`);
+          const isBench = report.mode === 'bench';
+          const reportPath = path.join(outDir, `${isBench ? 'bench' : 'report'}-${stamp}.json`);
+          const latestOutPath = isBench ? latestBenchPath : latestPath;
           const pretty = JSON.stringify(report, null, 2);
           fs.writeFileSync(reportPath, pretty, 'utf8');
-          fs.writeFileSync(latestPath, pretty, 'utf8');
-          printReportSummary(report, [latestPath, reportPath]);
-          sendJson(res, 200, { ok: true, saved: reportPath, latest: latestPath });
+          fs.writeFileSync(latestOutPath, pretty, 'utf8');
+          if (isBench) printBenchSummary(report, [latestOutPath, reportPath]);
+          else printReportSummary(report, [latestOutPath, reportPath]);
+          sendJson(res, 200, { ok: true, mode: isBench ? 'bench' : 'autotest', saved: reportPath, latest: latestOutPath });
         } catch (err) {
           console.error('[autotest] 保存に失敗:', err && err.message ? err.message : err);
           sendJson(res, 500, { ok: false, error: 'save_failed' });
@@ -294,10 +330,14 @@ if (require.main === module) {
     console.log(`  site: ${server.siteDir}`);
     console.log(`  out : ${server.outDir}`);
     console.log(`  local: http://localhost:${args.port}/app19/?autotest=1`);
+    console.log(`  bench: http://localhost:${args.port}/app19/?autotest=bench`);
     if (lan.length) {
       console.log('  LAN (iPad / スマホから同じ URL を開いてください):');
       for (const item of lan) {
         console.log(`    http://${item.address}:${args.port}/app19/?autotest=1  (${item.name})`);
+      }
+      if (lan.length) {
+        console.log(`    http://${lan[0].address}:${args.port}/app19/?autotest=bench  (${lan[0].name} bench)`);
       }
     } else {
       console.log('  LAN IPv4 アドレスが見つかりませんでした（同一端末の localhost のみ利用可能）');

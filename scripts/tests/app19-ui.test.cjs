@@ -1377,10 +1377,11 @@ test('P7-3 static contract: rAF 完全スリープ＆統一復帰 wakeLoop・syn
     assert.match(html, /function enterLoopSleep\(\) \{/);
     assert.match(html, /if \(!diagOpen && \(drew === 0 \|\| \(anySheetOpen\(\) && resting\)\)\) \{/);
     assert.match(html, /if \(loopSleeping\) return;/);
-    // enterLoopSleep は GL コマンドを発行しない（未確定ミップは描画フレーム内の flushDynamicTextures で確定）
+    // enterLoopSleep は直接の GL コマンドを発行せず、保留中の用紙ミップだけを flushPaperMipIfDirty() で確定する
     const sleepBody = /function enterLoopSleep\(\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(sleepBody, 'enterLoopSleep 関数定義');
-    assert.doesNotMatch(sleepBody[1], /flushPaperMipmap|generateMipmap|\bgl\./, 'enterLoopSleep は GL コマンド・ミップ確定を直接呼ばない');
+    assert.doesNotMatch(sleepBody[1], /generateMipmap|\bgl\./, 'enterLoopSleep は GL コマンドを直接呼ばない');
+    assert.match(sleepBody[1], /flushPaperMipIfDirty\(\);/, '静止スリープ直前に保留ミップを確定');
     assert.match(sleepBody[1], /loopSleeping = true;/);
     assert.match(html, /if \(!loopSleeping && rafId\) return;/);
     // 入力・操作の復帰経路
@@ -1541,19 +1542,27 @@ test('P7-5 static contract: 用紙帯域部分更新・ミップ遅延生成・l
     assert.match(html, /function renderPaperBandPartial\(tex, band\) \{/);
     assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);/);
     assert.match(html, /if \(bandY < 0\) return null;/);
-    // フェーズ11：350ms 遅延 generateMipmap は廃止し、帯部分更新で GPU の generateMipmap を即時 1 回実行する
+    // 旧 350ms 遅延方式の遺物名は残さない（新方式は PAPER_MIP_DEBOUNCE_MS / flushPaperMipIfDirty）
     assert.doesNotMatch(html, /PAPER_MIPMAP_DEBOUNCE_MS|schedulePaperMipmapFlush|flushPaperMipmap|paperMipmapPending|paperMipmapDue|paperMipmapTimer/);
     // Canvas2D 11 段階縮小・帯ミップ転送は廃止（generateMipmap へ簡素化）
     assert.doesNotMatch(html, /updatePaperBandMipChain|getPaperMipLayer|paperMipLayers|PAPER_MIP_MAX_LEVEL|PAPER_MIP_CASCADE_LEVELS|PAPER_MIP_CASCADE_ALIGN|PAPER_MIP_BAND_MAX_ALIGNED_H/);
-    // 部分更新は帯の level 0 転送直後に generateMipmap を即時 1 回実行する
-    assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);\s*\n\s*paperPartialUpdates\+\+;\s*\n\s*\/\/ 4\.[^\n]*\n\s*gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*paperPartialMipUploads\+\+;/);
+    // 打鍵中の部分更新は level 0 帯転送直後に LINEAR 切替＋デバウンス予約のみ（即時 generateMipmap しない）
+    assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);\s*\n\s*paperPartialUpdates\+\+;\s*\n\s*\/\/ 4\.[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MIN_FILTER, gl\.LINEAR\);\s*\n\s*paperMipDirty = true;\s*\n\s*schedulePaperMipDebounce\(\);/);
     const bandBody = /function renderPaperBandPartial\(tex, band\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(bandBody, 'renderPaperBandPartial 関数定義');
-    assert.equal((bandBody[1].match(/gl\.generateMipmap\(gl\.TEXTURE_2D\);/g) || []).length, 1, '帯部分更新の generateMipmap は 1 回だけ');
+    assert.equal((bandBody[1].match(/gl\.generateMipmap\(gl\.TEXTURE_2D\);/g) || []).length, 0, '帯部分更新は即時 generateMipmap を呼ばない');
     assert.equal((bandBody[1].match(/gl\.texSubImage2D\(/g) || []).length, 1, '帯部分更新の texSubImage2D は level 0 帯転送の 1 回だけ');
+    // 新方式：250ms デバウンス＋flushPaperMipIfDirty で 1 回だけミップ確定し LINEAR_MIPMAP_LINEAR へ復帰
+    assert.match(html, /const PAPER_MIP_DEBOUNCE_MS = 250;/);
+    assert.match(html, /function flushPaperMipIfDirty\(\) \{/);
+    assert.match(html, /function schedulePaperMipDebounce\(\) \{/);
+    assert.match(html, /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MIN_FILTER, gl\.LINEAR_MIPMAP_LINEAR\);\s*\n\s*paperMipDirty = false;\s*\n\s*paperPartialMipUploads\+\+;/);
     assert.match(html, /paperFullSignature = computePaperStructureSignature\(\);/);
-    // 全面更新時は即時 generateMipmap を維持
-    assert.match(html, /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*paperFullSignature = computePaperStructureSignature\(\);/);
+    // 全面更新時は保留デバウンスを破棄して 1 回だけミップ確定
+    assert.match(html, /paperMipDirty = true;\s*\n\s*flushPaperMipIfDirty\(\);\s*\n\s*paperFullSignature = computePaperStructureSignature\(\);/);
+    // 停止・スリープ時に保留ミップを確定
+    assert.match(html, /function stopPractice\(\) \{[\s\S]*?flushPaperMipIfDirty\(\);[\s\S]*?saveSessionSnapshot\(\);/);
+    assert.match(html, /function enterLoopSleep\(\) \{\s*flushPaperMipIfDirty\(\);/);
     // 通常入力は部分更新、確定・切替系は全面更新
     assert.match(html, /typedBuffer = \(typedBuffer \+ IDX_CHAR\[idx\]\)\.slice\(0, 22\);[\s\S]*?markPaperPartialDirty\(\);/);
     assert.match(html, /function revealHintChar\(\) \{[\s\S]*?markPaperPartialDirty\(\);/);
@@ -1807,10 +1816,20 @@ test('回帰 static contract: syncSize ガード・wasmResizeApplied・webglcont
 
 function createPaperBandHarness() {
   const fnSrc = extractFunctionSource(BUILT_HTML, 'function renderPaperBandPartial(tex, band) {');
+  const flushSrc = extractFunctionSource(BUILT_HTML, 'function flushPaperMipIfDirty() {');
   const code = `
     const calls = [];
     let paperPartialUpdates = 0;
     let paperPartialMipUploads = 0;
+    let paperMipDirty = false;
+    let paperMipTimer = 0;
+    const PAPER_MIP_DEBOUNCE_MS = 250;
+    let timerId = 100;
+    let delayMs = 0;
+    const timers = new Map();
+    const setTimeoutStub = (fn, ms) => { const id = ++timerId; timers.set(id, fn); delayMs = ms; calls.push({ op: 'setTimeout', ms }); return id; };
+    const clearTimeoutStub = (id) => { timers.delete(id); calls.push({ op: 'clearTimeout' }); };
+    let resolveTex = { _id: 'PAPER_TEX' };
     const paperViewBase = 0;
     const PAPER_LINE_STEP = 71.52;
     const PAPER_BAND_MAX_H = 160;
@@ -1837,19 +1856,42 @@ function createPaperBandHarness() {
       RGBA: 6408,
       UNSIGNED_BYTE: 5121,
       UNPACK_ALIGNMENT: 3317,
+      TEXTURE_MIN_FILTER: 10241,
+      LINEAR: 9729,
+      LINEAR_MIPMAP_LINEAR: 9987,
       bindTexture(target, tex) { calls.push({ op: 'gl.bindTexture', target, tex: tex && tex._id }); },
       pixelStorei(pname, param) { calls.push({ op: 'gl.pixelStorei', pname, param }); },
       texSubImage2D(...args) { calls.push({ op: 'gl.texSubImage2D', args }); },
+      texParameteri(target, pname, param) { calls.push({ op: 'gl.texParameteri', target, pname, param }); },
       generateMipmap(target) { calls.push({ op: 'gl.generateMipmap', target }); },
     };
+    const textures = [null, resolveTex];
+    const wasmExports = { app_paper_tex_id: () => 1 };
+    const appHandle = 1;
+    const isGlReady = () => true;
+    const schedulePaperMipDebounce = () => {
+      if (paperMipTimer) clearTimeoutStub(paperMipTimer);
+      paperMipTimer = setTimeoutStub(() => { paperMipTimer = 0; flushPaperMipIfDirty(); }, PAPER_MIP_DEBOUNCE_MS);
+    };
+    ${flushSrc}
     ${fnSrc}
     globalThis.__paperBand = {
       renderPaperBandPartial,
+      flushPaperMipIfDirty,
+      fireTimer() {
+        const fns = Array.from(timers.values());
+        timers.clear();
+        for (const fn of fns) fn();
+      },
       state() {
         return {
           calls: calls.map((c) => Object.assign({}, c)),
           paperPartialUpdates,
           paperPartialMipUploads,
+          paperMipDirty,
+          paperMipTimer,
+          delayMs,
+          pendingTimers: timers.size,
         };
       },
     };
@@ -1859,23 +1901,31 @@ function createPaperBandHarness() {
   return ctx.__paperBand;
 }
 
-test('回帰（フェーズ11 改訂）: 帯部分更新は level 0 帯転送 1 回＋generateMipmap 1 回でミップを再生成する', () => {
+test('回帰（GPU 最適化4）: 帯部分更新は level 0 帯転送 1 回＋LINEAR 切替＋250ms デバウンス予約（即時 generateMipmap なし）', () => {
   const m = createPaperBandHarness();
   m.renderPaperBandPartial({ _id: 'TEX' }, { bandY: 1916, bandH: 132 });
   let st = toHostPlain(m.state());
   const glOps = st.calls.filter((c) => c.op.startsWith('gl.'));
-  assert.deepEqual(glOps.map((c) => c.op), ['gl.bindTexture', 'gl.pixelStorei', 'gl.texSubImage2D', 'gl.generateMipmap']);
+  assert.deepEqual(glOps.map((c) => c.op), ['gl.bindTexture', 'gl.pixelStorei', 'gl.texSubImage2D', 'gl.texParameteri']);
   assert.equal(glOps[0].tex, 'TEX', '対象テクスチャを bind する');
   assert.equal(glOps[1].pname, 3317);
   assert.equal(glOps[1].param, 1, 'UNPACK_ALIGNMENT=1');
   const sub = glOps[2];
   assert.deepEqual(sub.args.slice(0, 8), [3553, 0, 0, 1916, 1024, 132, 6408, 5121], 'level 0 の帯転送 1 回');
   assert.equal(sub.args[8]._id, 'band');
-  assert.equal(glOps[3].target, 3553, 'generateMipmap は TEXTURE_2D に対して 1 回');
+  // 未更新ミップ参照による文字消失を防ぐため MIN_FILTER を LINEAR へ切替
+  assert.deepEqual(
+    { op: glOps[3].op, pname: glOps[3].pname, param: glOps[3].param },
+    { op: 'gl.texParameteri', pname: 10241, param: 9729 },
+    'TEXTURE_MIN_FILTER = LINEAR',
+  );
   assert.equal(st.calls.filter((c) => c.op === 'gl.texSubImage2D').length, 1, 'Canvas2D 11 段階の mip 転送を行わない');
-  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 1);
+  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 0, '打鍵中は generateMipmap を走らせない');
   assert.equal(st.paperPartialUpdates, 1, 'paperPartialUpdates が増える');
-  assert.equal(st.paperPartialMipUploads, 1, 'paperPartialMipUploads が増える');
+  assert.equal(st.paperMipDirty, true, 'ミップ未確定フラグが立つ');
+  assert.equal(st.delayMs, 250, 'PAPER_MIP_DEBOUNCE_MS = 250');
+  assert.equal(st.pendingTimers, 1, 'デバウンスタイマーが 1 本だけ予約される');
+  assert.equal(st.paperPartialMipUploads, 0, 'flush 前はミップ確定カウンタは増えない');
   // 帯キャンバスへのコピーは 1 回のみ（11 段階の作業キャンバス生成は行わない）
   const bandDraws = st.calls.filter((c) => c.op === 'band.drawImage');
   assert.equal(bandDraws.length, 1);
@@ -1886,14 +1936,31 @@ test('回帰（フェーズ11 改訂）: 帯部分更新は level 0 帯転送 1 
   const active = st.calls.filter((c) => c.op === 'drawActiveElements');
   assert.equal(active.length, 1);
   assert.equal(active[0].same, true);
-  // 2 回目の呼び出しでもカウンタが積み増され、各 GL 呼び出しは 1 回ずつ増える
+  // 連続打鍵（2 回目）はタイマーを延長し、flush は 250ms 経過後に 1 回だけ走る
   m.renderPaperBandPartial({ _id: 'TEX' }, { bandY: 0, bandH: 160 });
   st = toHostPlain(m.state());
   assert.equal(st.paperPartialUpdates, 2);
-  assert.equal(st.paperPartialMipUploads, 2);
   assert.equal(st.calls.filter((c) => c.op === 'gl.texSubImage2D').length, 2);
-  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 2);
-  assert.equal(st.calls.filter((c) => c.op === 'band.drawImage').length, 2);
+  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 0);
+  assert.equal(st.calls.filter((c) => c.op === 'clearTimeout').length, 1, '2 回目で旧タイマーを破棄して延長');
+  assert.equal(st.pendingTimers, 1, 'タイマーは常に 1 本');
+  assert.equal(st.paperMipDirty, true);
+  // 250ms デバウンス経過 → 1 回だけ generateMipmap ＋ LINEAR_MIPMAP_LINEAR 復帰
+  m.fireTimer();
+  st = toHostPlain(m.state());
+  const gens = st.calls.filter((c) => c.op === 'gl.generateMipmap');
+  assert.equal(gens.length, 1, 'flush は 1 回だけ generateMipmap');
+  assert.equal(gens[0].target, 3553);
+  const filt = st.calls.filter((c) => c.op === 'gl.texParameteri' && c.pname === 10241).pop();
+  assert.equal(filt.param, 9987, 'LINEAR_MIPMAP_LINEAR 復帰');
+  assert.equal(st.paperMipDirty, false);
+  assert.equal(st.paperPartialMipUploads, 1, 'flush でミップ確定カウンタが 1 増える');
+  assert.equal(st.calls.filter((c) => c.op === 'gl.texSubImage2D').length, 2, 'flush は texSubImage2D を追加発行しない');
+  // 2 回目の flush は dirty=false のため no-op
+  m.flushPaperMipIfDirty();
+  st = toHostPlain(m.state());
+  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 1);
+  assert.equal(st.paperPartialMipUploads, 1);
 });
 
 
@@ -2635,10 +2702,12 @@ test('柱A static contract: シェーダーのモバイル fbm 集約と uMobile
   const glass = shaders.slice(glassStart);
   assert.match(glass, /uniform float uMobile;/);
   assert.match(glass, /float fbm3\(vec2 p\) \{[\s\S]*?if \(uMobile <= 0\.5\) \{\s*s \+= a \* vnoise\(p\);\s*\}\s*return s;\s*\}/);
-  // 古書革・小口・原稿用紙・布クロス古書・印刷機ロール紙のモバイル集約（uMobile <= 0.5 の PC 分岐を維持）
-  assert.equal((shaders.match(/if \(uMobile <= 0\.5\) \{/g) || []).length >= 6, true, 'モバイル集約分岐が 6 箇所以上');
-  for (const token of ['scuffSrc = fbm4(', 'pageN = fbm4(', 'cr = fbm4(', 'age = fbm4(', 'rub = fbm4(']) {
-    assert.ok(shaders.includes(token), 'PC 分岐の既存 fbm4 呼び出しを維持: ' + token);
+  // fbm4 はランタイムシェーダ（FS_DESK / FS_TW / FS_PROPS）の実行コードから全廃（uCastTex 参照へ置換）
+  assert.equal((shaders.match(/if \(uMobile <= 0\.5\) \{/g) || []).length >= 1, true, 'FS_GLASS のモバイル fbm3 短縮分岐を維持');
+  for (const sname of ['FS_DESK', 'FS_TW', 'FS_PROPS']) {
+    const sbody = shaderConstSlice(shaders, sname);
+    const scode = sbody.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+    assert.ok(!scode.includes('fbm4'), sname + ' の実行コードに fbm4 を含めない');
   }
   // renderer.blood で uMobile を prog_glass へ設定（未設定だとモバイル軽量化が有効にならない）
   const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
@@ -2739,34 +2808,42 @@ test('フェーズ10 Audio 省電力: Analyser オンデマンド接続・Convol
   }
 });
 
-test('フェーズ11 用紙ミップマップ: 帯部分更新の即時 generateMipmap（350ms 遅延廃止・Canvas2D 11 段階縮小廃止）', () => {
+test('GPU 最適化4 用紙ミップマップ: 打鍵中は LINEAR＋250ms デバウンス、停止/スリープ/全面更新で 1 回だけミップ確定', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // 部分更新はタイマー・描画フレーム待ちなしで即時 generateMipmap を 1 回実行する
     const bandBody = /function renderPaperBandPartial\(tex, band\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(bandBody, 'renderPaperBandPartial 関数定義');
-    assert.doesNotMatch(bandBody[1], /setTimeout\s*\(|wakeLoop\s*\(/, 'タイマー・描画フレーム待ちをしない');
+    assert.doesNotMatch(bandBody[1], /setTimeout\s*\(|wakeLoop\s*\(/, '帯更新はタイマーを直接作らない（schedulePaperMipDebounce 経由）');
     assert.doesNotMatch(bandBody[1], /updatePaperBandMipChain|PaperMipLayer/, 'Canvas2D ミップ縮小チェーンを持たない');
-    assert.match(bandBody[1], /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*paperPartialMipUploads\+\+;/);
+    assert.doesNotMatch(bandBody[1], /gl\.generateMipmap/, '打鍵中の帯更新は generateMipmap を走らせない');
+    assert.match(bandBody[1], /gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MIN_FILTER, gl\.LINEAR\);/);
+    assert.match(bandBody[1], /paperMipDirty = true;\s*\n\s*schedulePaperMipDebounce\(\);/);
     // flushDynamicTextures はミップ確定処理を持たない
     const flushBody = /function flushDynamicTextures\(\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(flushBody, 'flushDynamicTextures 関数定義');
     assert.doesNotMatch(flushBody[1], /mipmap/i);
-    // 全面更新時の即時 generateMipmap は維持
+    // 全面更新時は保留デバウンスを破棄して flushPaperMipIfDirty() で 1 回だけミップ確定
     const fullStart = html.indexOf('function renderPaperFull(tex) {');
     const fullEnd = html.indexOf('// 現在行帯域（PAPER_ACTIVE_Y 周辺）', fullStart);
     assert.ok(fullStart > 0 && fullEnd > fullStart, 'renderPaperFull の範囲取得');
     const fullBody = html.slice(fullStart, fullEnd);
-    assert.match(fullBody, /gl\.generateMipmap\(gl\.TEXTURE_2D\);/);
+    assert.match(fullBody, /paperMipDirty = true;\s*\n\s*flushPaperMipIfDirty\(\);/);
     // 観測フックに帯ミップ再生成の統計を公開（診断・互換カウンタ）
     assert.match(html, /paperPartialUpdates,\s*\n\s*paperPartialMipUploads,/);
   }
   const m = createPaperBandHarness();
   m.renderPaperBandPartial({ _id: 'TEX' }, { bandY: 1916, bandH: 132 });
-  const st = toHostPlain(m.state());
+  let st = toHostPlain(m.state());
   assert.equal(st.calls.filter((c) => c.op === 'gl.texSubImage2D').length, 1, 'level 0 帯転送は 1 回だけ');
-  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 1, 'generateMipmap は 1 回だけ');
+  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 0, '打鍵中はミップ生成しない');
   assert.equal(st.paperPartialUpdates, 1);
+  assert.equal(st.paperPartialMipUploads, 0, 'ミップ確定はデバウンス後の 1 回だけ');
+  assert.equal(st.paperMipDirty, true);
+  assert.equal(st.delayMs, 250);
+  m.fireTimer();
+  st = toHostPlain(m.state());
+  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 1, 'flush で generateMipmap は 1 回だけ');
   assert.equal(st.paperPartialMipUploads, 1);
+  assert.equal(st.paperMipDirty, false);
 });
 
 test('フェーズ10 FPS 実計測（20fps 未満も正確）・WebGL2 フォールバック属性明示', () => {
@@ -2803,12 +2880,12 @@ test('フェーズ10 FPS 実計測（20fps 未満も正確）・WebGL2 フォー
 });
 
 test('ポインタ追従カメラ視差の廃止とシェーダー pow 負値廃止の静的契約', () => {
-  // shaders.blood: sq ヘルパーが FS_PBR / FS_GLASS の 2 箇所に定義されている
+  // shaders.blood: sq ヘルパーが FS_BAKE_DESK / FS_DESK / FS_TW / FS_PROPS / FS_GLASS の 5 箇所に定義されている
   const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
   assert.equal(
     (shaders.match(/float sq\(float x\) \{\s*return x \* x;\s*\}/g) || []).length,
-    2,
-    'sq ヘルパーは FS_PBR と FS_GLASS の 2 箇所に定義'
+    5,
+    'sq ヘルパーは FS_BAKE_DESK / FS_DESK / FS_TW / FS_PROPS / FS_GLASS の 5 箇所に定義'
   );
   // コメントを除いた実コードで検査する（コメント中の説明文は契約対象外）
   const shaderCode = shaders.split(/\r?\n/).map((line) => line.replace(/\/\/.*$/, '')).join('\n');
@@ -2823,9 +2900,10 @@ test('ポインタ追従カメラ視差の廃止とシェーダー pow 負値廃
   assert.match(shaders, /float softMist = exp\(-sq\(/);
   assert.match(shaders, /float band1 = exp\(-sq\(/);
   assert.match(shaders, /float band2 = exp\(-sq\(/);
-  // 紙の折りジワ pow は非負ガード max(0.0, …) を経由する
-  assert.match(shaders, /float creaseA = pow\(max\(0\.0,/);
-  assert.match(shaders, /float creaseB = pow\(max\(0\.0,/);
+  // 紙の折りジワは乗算近似（pow 3.2 / 3.6 を廃止）
+  assert.match(shaders, /float creaseA = ca2 \* ca0;/);
+  assert.match(shaders, /float creaseB = cb2 \* cb0;/);
+  assert.ok(!shaderCode.includes('pow(max(0.0, 1.0 - abs('), '紙折りジワの pow が残存しない');
   // 残る pow( 呼び出しの第 1 引数はすべて非負（max/clamp ガード、もしくは max(dot, 0.0) の変数）
   const powCalls = shaderCode.match(/pow\([^;]*\)/g) || [];
   assert.ok(powCalls.length > 0, 'pow 呼び出しが存在する');
@@ -2839,4 +2917,424 @@ test('ポインタ追従カメラ視差の廃止とシェーダー pow 負値廃
   assert.doesNotMatch(viewPose, /cam_px|cam_py/);
   const computeCam = extractFunctionSource(renderer, 'priv fn compute_camera(');
   assert.doesNotMatch(computeCam, /cam_px|cam_py/);
+});
+
+
+// ===== GPU 最適化（app19 4 本丸）静的契約 =====
+
+function shaderConstSlice(src, name) {
+  const start = src.indexOf('pub const ' + name + ':');
+  if (start < 0) return '';
+  const end = src.indexOf('\n"#', start);
+  return end > start ? src.slice(start, end) : src.slice(start);
+}
+
+function bloodFnBody(src, sig) {
+  const st = src.indexOf(sig);
+  if (st < 0) throw new Error('fn not found: ' + sig);
+  let i = st;
+  while (true) {
+    i = src.indexOf('{', i);
+    if (i < 0) throw new Error('no body: ' + sig);
+    const before = src.slice(st, i).replace(/\s+$/, '');
+    if (before.endsWith('needs') || before.endsWith('fails')) {
+      let d = 0;
+      let j = i;
+      for (; j < src.length; j++) {
+        if (src[j] === '{') d++;
+        else if (src[j] === '}') { d--; if (d === 0) break; }
+      }
+      i = j + 1;
+      continue;
+    }
+    let d = 0;
+    for (let j = i; j < src.length; j++) {
+      if (src[j] === '{') d++;
+      else if (src[j] === '}') { d--; if (d === 0) return src.slice(st, j + 1); }
+    }
+    throw new Error('unterminated fn: ' + sig);
+  }
+}
+
+function meshBuilderMatIds(meshSrc, fnName) {
+  const sig = 'pub fn ' + fnName + '(';
+  const st = meshSrc.indexOf(sig);
+  if (st < 0) return null;
+  let i = meshSrc.indexOf('{', st);
+  let depth = 0;
+  let end = i;
+  for (; i < meshSrc.length; i++) {
+    if (meshSrc[i] === '{') depth++;
+    else if (meshSrc[i] === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
+  }
+  const body = meshSrc.slice(st, end);
+  const ids = new Set();
+  const splitTop = (s) => {
+    const out = []; let d = 0; let cur = '';
+    for (const ch of s) {
+      if (ch === '(' || ch === '[' || ch === '{') d++;
+      else if (ch === ')' || ch === ']' || ch === '}') d--;
+      if (ch === ',' && d === 0) { out.push(cur.trim()); cur = ''; } else cur += ch;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  };
+  const re = /mb_\w+\s*\(/g;
+  let m;
+  while ((m = re.exec(body))) {
+    let j = m.index + m[0].length;
+    let d = 1; let buf = '';
+    while (j < body.length && d > 0) {
+      const ch = body[j];
+      if (ch === '(') d++;
+      else if (ch === ')') d--;
+      if (d > 0) buf += ch;
+      j++;
+    }
+    const args = splitTop(buf);
+    if (!args.length) continue;
+    const last = args[args.length - 1];
+    if (/^\d+(?:\.\d+)?$/.test(last)) ids.add(Math.round(Number(last)));
+  }
+  return ids;
+}
+
+test('GPU 最適化1: 描画順 Front-to-Back（キー→紙→機構→本体→印刷機→小物→最後にデスク）', () => {
+  const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  const scene = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'scene_meshes.blood'), 'utf8');
+  const body = bloodFnBody(renderer, 'priv fn draw_opaque_scene(');
+  const order = ['r.m_key_std', 'r.m_tw_paper', 'r.m_lever', 'r.m_tw_body', 'r.m_pr_tape', 'r.m_props', 'r.m_desk'];
+  let prev = -1;
+  for (const token of order) {
+    const idx = body.indexOf(token);
+    assert.ok(idx > prev, '描画順が手前→奥: ' + token);
+    prev = idx;
+  }
+  assert.ok(body.indexOf('m_key_enter') > body.indexOf('r.m_key_std'), 'ENTER キーは標準キー直後');
+  assert.ok(body.indexOf('r.m_carriage') > body.indexOf('r.m_lever'), 'レバー→キャリッジ');
+  assert.ok(body.indexOf('r.m_platen') > body.indexOf('r.m_carriage'), 'キャリッジ→プラテン');
+  assert.ok(body.indexOf('r.m_spool') > body.indexOf('r.m_platen'), 'プラテン→スプール');
+  assert.ok(body.indexOf('r.m_vibrator') > body.indexOf('r.m_spool'), 'スプール→バイブレーター');
+  assert.ok(body.indexOf('r.m_typebar') > body.indexOf('r.m_vibrator'), 'バイブレーター→タイプバー');
+  assert.ok(body.indexOf('m_pr_crank') > body.indexOf('m_pr_tape'), '印刷機は tape→crank→roll→body 順');
+  assert.ok(body.indexOf('m_pr_roll') > body.indexOf('m_pr_crank'));
+  assert.ok(body.indexOf('m_pr_body') > body.indexOf('m_pr_roll'));
+  // メインパスのカリング設定は維持（片面メッシュ穴あけ防止）
+  assert.match(renderer, /app19\.host\.Gl\.state\(1 \| 2\)/);
+  // デスクは !is_shadow 時のみ・最後
+  assert.match(body, /if !is_shadow && \(r\.bench_mask & 8\) == 0 \{\s*\n\s*let pd: u32 = r\.prog_desk\s*\n\s*app19\.host\.Gl\.use_prog\(pd\)\s*\n\s*draw_obj\(pd, r\.m_desk, id, false\)/);
+  // グループ別プログラムの割り当て
+  assert.match(body, /let pt: u32 = if is_shadow \{ prog \} else \{ r\.prog_tw \}/);
+  assert.match(body, /let pp: u32 = if is_shadow \{ prog \} else \{ r\.prog_props \}/);
+  assert.match(body, /draw_obj\(pt, r\.m_tw_body, id, is_shadow\)/);
+  assert.match(body, /draw_obj\(pp, r\.m_props, id, is_shadow\)/);
+  // 印刷機本体も小物プログラム（matId 7/10 を含むため）
+  assert.match(body, /draw_obj\(pp, r\.m_pr_body, pm, is_shadow\)/);
+  assert.ok(scene.includes('build_desk_mesh'));
+});
+
+test('GPU 最適化2: FS_DESK / FS_TW / FS_PROPS 分割と全メッシュ matId 網羅', () => {
+  const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
+  const scene = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'scene_meshes.blood'), 'utf8');
+  assert.ok(!shaders.includes('pub const FS_PBR:'), '旧 FS_PBR は撤去される');
+  const desk = shaderConstSlice(shaders, 'FS_DESK');
+  const tw = shaderConstSlice(shaders, 'FS_TW');
+  const props = shaderConstSlice(shaders, 'FS_PROPS');
+  assert.ok(desk && tw && props, '3 本の不透明 PBR シェーダが定義される');
+  // FS_DESK: 起動時 GPU ベイク済み desk albedo/rough + 法線 + env LUT 参照のみ（evalAntiqueDesk/fbm4/クリアコートなし）
+  assert.match(desk, /texture\(uDeskAlb, duv\)/);
+  assert.match(desk, /texture\(uDeskNrm, duv\)/);
+  assert.match(desk, /albedo = dalb\.rgb \* dalb\.rgb;/);
+  assert.match(desk, /sampleEnv\(R, rough\)/);
+  const deskCode = desk.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+  assert.ok(!deskCode.includes('fbm4'), 'FS_DESK の実行コードに fbm4 を含めない');
+  assert.ok(!deskCode.includes('evalAntiqueDesk'), 'FS_DESK の実行コードに evalAntiqueDesk を残さない');
+  assert.ok(!desk.includes('clearcoat'), 'FS_DESK にクリアコート分岐を含めない');
+  for (const smp of ['uTexPaper', 'uTexKey', 'uTexTape', 'uTexDoc', 'uCastTex', 'uTexWood']) {
+    assert.ok(!desk.includes(smp), 'FS_DESK に不要なサンプラ ' + smp + ' を含めない');
+  }
+  const matIds = (s) => Array.from(new Set(Array.from(s.matchAll(/matId > (\d+)\.5 && matId < (\d+)\.5/g)).map((m) => Number(m[1]) + 1))).sort((a, b) => a - b);
+  assert.deepEqual(matIds(desk), [1], 'FS_DESK は matId 1 専用');
+  assert.deepEqual(matIds(tw), [2, 3, 5, 7, 10, 21, 22], 'FS_TW の担当 matId');
+  assert.deepEqual(matIds(props), [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23, 24], 'FS_PROPS の担当 matId');
+  // 全 1..24 がいずれかのシェーダで網羅されている（抜け・フォールバック崩れなし）
+  const covered = new Set([...matIds(desk), ...matIds(tw), ...matIds(props)]);
+  for (let id = 1; id <= 24; id++) assert.ok(covered.has(id), 'matId ' + id + ' が未定義');
+  // 描画対象メッシュごとに、使用 matId が担当シェーダの集合に含まれること（scene_meshes と突合）
+  const twSet = new Set([0, ...matIds(tw)]);
+  const propsSet = new Set([0, ...matIds(props)]);
+  const deskSet = new Set([0, ...matIds(desk)]);
+  const twMesh = ['build_typewriter_body_mesh', 'build_ribbon_vibrator_mesh', 'build_spool_mesh', 'build_typebar_mesh', 'build_carriage_mesh', 'build_platen_mesh', 'build_return_lever_mesh', 'build_tw_paper_mesh', 'build_spacebar_mesh', 'build_round_key_mesh'];
+  const propsMesh = ['build_printer_body_mesh', 'build_printer_roll_mesh', 'build_printer_crank_mesh', 'build_printer_tape_mesh', 'build_props_mesh'];
+  for (const fn of twMesh) {
+    const ids = meshBuilderMatIds(scene, fn);
+    assert.ok(ids && ids.size > 0, fn + ' の matId を抽出できる');
+    for (const id of ids) assert.ok(twSet.has(id), fn + ' の matId ' + id + ' が FS_TW に無い');
+  }
+  for (const fn of propsMesh) {
+    const ids = meshBuilderMatIds(scene, fn);
+    assert.ok(ids && ids.size > 0, fn + ' の matId を抽出できる');
+    for (const id of ids) assert.ok(propsSet.has(id), fn + ' の matId ' + id + ' が FS_PROPS に無い');
+  }
+  const deskIds = meshBuilderMatIds(scene, 'build_desk_mesh');
+  for (const id of deskIds) assert.ok(deskSet.has(id), 'build_desk_mesh の matId ' + id + ' が FS_DESK に無い');
+  // 印刷機本体は matId 7 / 10 を含む（FS_PROPS 側で必ずカバーされる）
+  assert.ok(propsSet.has(7) && propsSet.has(10), 'FS_PROPS が印刷機本体の matId 7 / 10 を含む');
+  // renderer が 3 プログラムをコンパイルし、各メッシュへ割り当てる
+  const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  assert.match(renderer, /r\.prog_desk = app19\.host\.Gl\.program\(app19\.shaders\.VS_PBR, app19\.shaders\.FS_DESK\)/);
+  assert.match(renderer, /r\.prog_tw = app19\.host\.Gl\.program\(app19\.shaders\.VS_PBR, app19\.shaders\.FS_TW\)/);
+  assert.match(renderer, /r\.prog_props = app19\.host\.Gl\.program\(app19\.shaders\.VS_PBR, app19\.shaders\.FS_PROPS\)/);
+  assert.match(renderer, /setup_pbr_program\(r, r\.prog_tw, vp, cam_a, mob_a, q_a, smp_a\)/);
+  assert.match(renderer, /setup_pbr_program\(r, r\.prog_props, vp, cam_a, mob_a, q_a, smp_a\)/);
+  assert.match(renderer, /setup_pbr_program\(r, r\.prog_desk, vp, cam_a, mob_a, q_a, smp_a\)/);
+  assert.match(renderer, /draw_opaque_scene\(r, m, r\.prog_shadow, true\)/);
+  assert.match(renderer, /draw_opaque_scene\(r, m, 0, false\)/);
+  // シャドウパスは prog_shadow 1 本のまま
+  assert.match(renderer, /let pt: u32 = if is_shadow \{ prog \} else \{ r\.prog_tw \}/);
+});
+
+test('GPU 最適化2: pow 整数乗の乗算化・非負ガード・モバイル影 4 タップ統一', () => {
+  const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
+  // クリアコート Fresnel pow(…, 5.0) と眼鏡スペキュラ pow(…, 95.0) を乗算へ置換
+  assert.ok(!shaders.includes('pow(clamp(1.0 - ndv, 0.0, 1.0), 5.0)'));
+  assert.match(shaders, /float ccT2 = ccT \* ccT;/);
+  assert.match(shaders, /0\.96 \* \(ccT2 \* ccT2 \* ccT\)/);
+  assert.ok(!shaders.includes('95.0) * 1.65'));
+  assert.match(shaders, /float sp = \(l64 \* l16 \* l8 \* l4 \* l2 \* ndhLens\) \* 1\.65;/);
+  // 残る pow() の底はすべて max()/clamp()/非負の dWin dLamp dLeft dFront のみ
+  const code = shaders.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+  const powCalls = code.match(/pow\([^;]*\)/g) || [];
+  assert.ok(powCalls.length > 0);
+  for (const call of powCalls) {
+    assert.match(call, /^pow\(\s*(max\(|clamp\(|dWin|dLamp|dLeft|dFront)/, '非負ガードのない pow: ' + call);
+  }
+  // モバイル影は Tier 0/1/2 すべて回転 Poisson 4 タップ（8 タップ配列を撤去）
+  assert.ok(!shaders.includes('offs8'), '8 タップ配列を撤去');
+  const sampleParts = shaders.split('float sampleShadow(vec4 lp, vec3 N, vec3 L) {').slice(1);
+  assert.ok(sampleParts.length >= 3, '3 シェーダすべてに sampleShadow がある');
+  for (const part of sampleParts) {
+    const fnText = part.slice(0, part.indexOf('\n}\n') + 3);
+    assert.ok(fnText.includes('if (uMobile > 0.5) {'), 'モバイル分岐あり');
+    assert.ok(fnText.includes('offs4m[4]'), 'モバイルは 4 タップ配列');
+    assert.ok(fnText.includes('return sumM * 0.25;'), 'モバイルは 4 タップ平均');
+    // PC 側の 24 タップ PCSS は不変
+    assert.ok(fnText.includes('const vec2 offs[16] = vec2[16]('), 'PC 24 タップ配列は維持');
+    assert.ok(fnText.includes('for (int i = 0; i < 16; i++) {'), 'PC PCF 16 タップは維持');
+    assert.ok(fnText.includes('float penumbra = clamp(0.85 + distGap * 92.0, 0.85, 5.20) * invRes;'), 'PC PCSS ペナンブラは維持');
+  }
+});
+
+test('GPU 最適化3: HDR R11F_G11F_B10F 優先・Bloom FBO 遅延確保・invalidateFramebuffer 補強', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // k===1 / k>=2 で R11F_G11F_B10F を RGBA16F より先に試行
+    const r11 = html.indexOf("addForFmt('R11F_G11F_B10F', true, gl.R11F_G11F_B10F, gl.RGB, gl.UNSIGNED_INT_10F_11F_11F_REV, true)");
+    const f16 = html.indexOf("addForFmt('RGBA16F', true, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false)");
+    assert.ok(r11 > 0 && f16 > r11, 'MSAA ターゲットで R11F を RGBA16F より先に試行');
+    assert.ok(html.includes('if (extColorFloat)')) ;
+    assert.match(html, /activeHdrFmt = c\.name;/);
+    assert.match(html, /name: 'R11F_G11F_B10F', isHdr: true, fmt: gl\.R11F_G11F_B10F, texFmt: gl\.RGB,\s*\n?\s*type: gl\.UNSIGNED_INT_10F_11F_11F_REV, linearAlways: true/);
+    assert.match(html, /gl\.texImage2D\(gl\.TEXTURE_2D, 0, c\.fmt, tw, th, 0, c\.texFmt, c\.type, null\);/);
+    // R11F は標準 LINEAR 対応（NEAREST に落とさない）
+    assert.match(html, /const flt = \(c\.isHdr && !c\.linearAlways && !halfLinear && !floatLinear\) \? gl\.NEAREST : gl\.LINEAR;/);
+    // 深度 invalidation：resolve(Tier1) と Composite(Tier0/1) 後
+    assert.match(html, /if \(!withDepth && d\.depthTex\) gl\.invalidateFramebuffer\(gl\.DRAW_FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\);/);
+    assert.match(html, /if \(s\.colorRb\) gl\.invalidateFramebuffer\(gl\.READ_FRAMEBUFFER, \[gl\.COLOR_ATTACHMENT0, gl\.DEPTH_ATTACHMENT\]\);/);
+    assert.match(html, /compositeInvalidateTarget = \(qualityTier <= 1\) \? lastResolvedTarget : 0;/);
+    assert.match(html, /if \(rt && rt\.depthTex && qualityTier <= 1\) \{\s*\n\s*gl\.bindFramebuffer\(gl\.DRAW_FRAMEBUFFER, rt\.fbo\);\s*\n\s*gl\.invalidateFramebuffer\(gl\.DRAW_FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\);/);
+  }
+  // Bloom FBO 遅延確保（モバイルは a/b を割り当てない / Tier<2 は保持しない）
+  const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  assert.match(renderer, /priv fn ensure_bloom_targets\(mut r: RenderState\)/);
+  assert.match(renderer, /priv fn free_bloom_targets\(mut r: RenderState\)/);
+  const ensureBody = bloodFnBody(renderer, 'priv fn ensure_bloom_targets(');
+  assert.match(ensureBody, /if r\.quality_tier < 2 \{ return \}/);
+  assert.match(ensureBody, /if !r\.mobile_mode \{/);
+  assert.match(ensureBody, /if r\.fbo_bloom_a == 0 \{ r\.fbo_bloom_a = app19\.host\.Gl\.target\(bw1, bh1, 3\) \}/);
+  assert.match(ensureBody, /if r\.fbo_bloom_c == 0 \{ r\.fbo_bloom_c = app19\.host\.Gl\.target\(bw2, bh2, 3\) \}/);
+  const applyBody = bloodFnBody(renderer, 'pub fn render_apply_quality(');
+  assert.match(applyBody, /if r\.quality_tier >= 2 \{\s*\n\s*ensure_bloom_targets\(mut r\)\s*\n\s*\} else \{\s*\n\s*free_bloom_targets\(mut r\)\s*\n\s*\}/);
+  const resizeBody = bloodFnBody(renderer, 'pub fn render_resize(');
+  assert.match(resizeBody, /free_bloom_targets\(mut r\)/);
+  assert.match(resizeBody, /ensure_bloom_targets\(mut r\)/);
+  assert.ok(!/r\.fbo_bloom_a = app19\.host\.Gl\.target\(bw1, bh1, 3\)\s*\n\s*r\.fbo_bloom_b = /.test(resizeBody), 'render_resize が無条件に a/b を確保しない');
+  const drawBody = bloodFnBody(renderer, 'pub fn render_draw(');
+  assert.match(drawBody, /ensure_bloom_targets\(mut r\)/);
+});
+
+
+// ===== A16 向け 5 本柱最適化（SSAO 撤去 / env LUT / desk ベイク / fbm4 全廃 / 起動高速化）静的契約 =====
+
+test('A16 最適化1: モバイル SSAO 撤去（PC 完全維持）とモバイル Tier2 深度 blit 省略', () => {
+  const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
+  const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  const comp = shaderConstSlice(shaders, 'FS_COMPOSITE');
+  const compCode = comp.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+  assert.match(compCode, /if \(uQual > 1\.5 && uMobile <= 0\.5\) \{/, 'SSAO はモバイルでスキップ');
+  assert.ok(compCode.includes('const vec2 dirs[12] = vec2[12]('), 'PC 側 12 方向 SSAO ディレクトリは維持');
+  assert.ok(compCode.includes('if (uMobile <= 0.5 && uQual > 1.5) {'), 'PC Tier2 の CAS シャープニングは維持');
+  // モバイルは深度 blit を省略し、last_ssao / last_resolve_flags も 0
+  assert.match(renderer, /r\.last_ssao = r\.quality_tier >= 2 && !r\.mobile_mode/);
+  assert.match(renderer, /r\.last_resolve_flags = if use_msaa && r\.quality_tier >= 2 && !r\.mobile_mode \{ 1 \} else \{ 0 \}/);
+  assert.match(renderer, /let resolve_flags: u32 = if r\.quality_tier >= 2 && !r\.mobile_mode \{ 1 \} else \{ 0 \}/);
+  // MSAA 側 / resolved 側の invalidation が存在
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /if \(s\.colorRb\) gl\.invalidateFramebuffer\(gl\.READ_FRAMEBUFFER, \[gl\.COLOR_ATTACHMENT0, gl\.DEPTH_ATTACHMENT\]\);/);
+    assert.match(html, /if \(!withDepth && d\.depthTex\) gl\.invalidateFramebuffer\(gl\.DRAW_FRAMEBUFFER, \[gl\.DEPTH_ATTACHMENT\]\);/);
+  }
+  const appTests = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'app_tests.blood'), 'utf8');
+  assert.match(appTests, /モバイルは SSAO 撤去に伴い深度 blit も省略/);
+});
+
+test('A16 最適化2: studyEnv 起動時 GPU 事前ベイク（128x256 HDR env LUT・4 粗さバンド）', () => {
+  const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
+  const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  const bakeEnv = shaderConstSlice(shaders, 'FS_BAKE_ENV');
+  assert.ok(bakeEnv.includes('vec3 studyEnv(vec3 R, float rough) {'), 'ベイクシェーダに現行 studyEnv 数式');
+  assert.match(bakeEnv, /float u = fc\.x \/ 128\.0;/);
+  assert.match(bakeEnv, /float band = floor\(row \/ 64\.0\);/);
+  assert.match(bakeEnv, /0\.05 : \(band < 1\.5 \? 0\.25 : \(band < 2\.5 \? 0\.55 : 0\.92\)\)/);
+  assert.match(bakeEnv, /vec3 R = vec3\(cos\(lat\) \* cos\(az\), sin\(lat\), cos\(lat\) \* sin\(az\)\);/);
+  assert.match(bakeEnv, /oColor = vec4\(studyEnv\(R, rough\), 1\.0\);/);
+  for (const nm of ['FS_DESK', 'FS_TW', 'FS_PROPS']) {
+    const body = shaderConstSlice(shaders, nm);
+    const code = body.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+    assert.ok(code.includes('uniform sampler2D uEnvLut;'), nm + ' に uEnvLut');
+    assert.ok(code.includes('vec3 envLutFetch(float u, float band, float t) {'), nm + ' に envLutFetch');
+    assert.ok(code.includes('vec3 sampleEnv(vec3 R, float rough) {'), nm + ' に sampleEnv');
+    assert.ok(!code.includes('vec3 studyEnv('), nm + ' の実行コードに studyEnv を残さない');
+    assert.ok(code.includes('vec3 envSpec = sampleEnv(R, rough);'), nm + ' envSpec は LUT 2 フェッチ');
+    assert.ok(code.includes('vec3 envDiff = envLutDir(N, 3.0);'), nm + ' envDiff はバンド3 固定 1 フェッチ');
+    assert.ok(!code.includes('studyEnv(Rcc'), nm + ' clearcoat も LUT 参照');
+  }
+  const twBody = shaderConstSlice(shaders, 'FS_TW');
+  const propsBody = shaderConstSlice(shaders, 'FS_PROPS');
+  assert.ok(twBody.includes('envLutDir(Rcc, 0.0)'));
+  assert.ok(propsBody.includes('envLutDir(Rcc, 0.0)'));
+  // バンド内ハーフテクセル・WRAP_S=REPEAT / WRAP_T=CLAMP_TO_EDGE
+  const sampleFn = /vec3 envLutFetch\(float u, float band, float t\) \{([\s\S]*?)\n\}/.exec(shaderConstSlice(shaders, 'FS_DESK'));
+  assert.ok(sampleFn && /band \* 64\.0 \+ 0\.5 \+ clamp\(t, 0\.0, 1\.0\) \* 63\.0\) \/ 256\.0/.test(sampleFn[1]));
+  // renderer: ベイク実行・サンプラユニット 7 割当
+  assert.match(renderer, /r\.prog_bake_env = app19\.host\.Gl\.program\(app19\.shaders\.VS_FULL, app19\.shaders\.FS_BAKE_ENV\)/);
+  assert.match(renderer, /r\.t_env_lut = app19\.host\.Gl\.bake_target\(128, 256, 0\)/);
+  assert.match(renderer, /app19\.host\.Gl\.floats\(prog, "uEnvLut", u7\)/);
+  assert.match(renderer, /app19\.host\.Gl\.bind\(7, 10000 \+ r\.t_env_lut\)/);
+  // template: HDR ベイクターゲット（R11F→RGBA16F→RGBA8・REPEAT_S / CLAMP_T）
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /gl_bake_target\(w, h, kind\) \{/);
+    assert.match(html, /if \(extColorFloat\) cands\.push\(\{ name: 'R11F_G11F_B10F', fmt: gl\.R11F_G11F_B10F, texFmt: gl\.RGB, type: gl\.UNSIGNED_INT_10F_11F_11F_REV \}\);/);
+    assert.match(html, /gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_WRAP_S, gl\.REPEAT\);\s*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_WRAP_T, gl\.CLAMP_TO_EDGE\);/);
+    assert.match(html, /gl_bake_target:noop/);
+  }
+});
+
+test('A16 最適化3: 机 evalAntiqueDesk の起動時 GPU 事前ベイク（alb/nrm・mip・simpleMode 再ベイク）', () => {
+  const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
+  const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  const bakeDesk = shaderConstSlice(shaders, 'FS_BAKE_DESK');
+  assert.ok(bakeDesk.includes('void evalAntiqueDesk(vec3 wp, inout vec3 N, out vec3 albedo, out float rough) {'));
+  assert.match(bakeDesk, /uniform sampler2D uTexWood;/);
+  assert.match(bakeDesk, /uniform float uSimpleMode;/);
+  assert.match(bakeDesk, /uniform float uBakeMode;/);
+  assert.match(bakeDesk, /uniform float uBakeSize;/);
+  assert.match(bakeDesk, /vec2 wpxz = \(gl_FragCoord\.xy \/ uBakeSize\) \* vec2\(78\.0, 58\.0\) \+ vec2\(-39\.0, -29\.0\);/);
+  assert.match(bakeDesk, /oColor = vec4\(sqrt\(clamp\(albedo, 0\.0, 1\.0\)\), clamp\(rough, 0\.0, 1\.0\)\);/);
+  assert.match(bakeDesk, /clamp\(N\.x \* 0\.5 \+ 0\.5, 0\.0, 1\.0\), clamp\(N\.z \* 0\.5 \+ 0\.5, 0\.0, 1\.0\)/);
+  const desk = shaderConstSlice(shaders, 'FS_DESK');
+  assert.match(desk, /if \(vNorm\.y > 0\.5\) \{/);
+  assert.match(desk, /vec2 duv = vec2\(\(vWorldPos\.x \+ 39\.0\) \/ 78\.0, \(vWorldPos\.z \+ 29\.0\) \/ 58\.0\);/);
+  assert.match(desk, /float ny = sqrt\(max\(0\.0, 1\.0 - dot\(nxz, nxz\)\)\);/);
+  assert.match(desk, /albedo = vec3\(0\.16, 0\.082, 0\.036\);/, '側面フォールバック');
+  // renderer
+  assert.match(renderer, /priv fn bake_desk_textures\(mut r: RenderState\)/);
+  assert.match(renderer, /let ds: u32 = if r\.mobile_mode \{ 1024 \} else \{ 2048 \}/);
+  assert.match(renderer, /r\.t_desk_alb = app19\.host\.Gl\.bake_target\(ds, ds, 1\)\s*\n\s*r\.t_desk_nrm = app19\.host\.Gl\.bake_target\(ds, ds, 1\)/);
+  assert.match(renderer, /app19\.host\.Gl\.bake_mips\(r\.t_desk_alb\)\s*\n\s*app19\.host\.Gl\.bake_mips\(r\.t_desk_nrm\)/);
+  assert.match(renderer, /app19\.host\.Gl\.floats\(prog, "uDeskAlb", u8\)/);
+  assert.match(renderer, /app19\.host\.Gl\.floats\(prog, "uDeskNrm", u9\)/);
+  assert.match(renderer, /app19\.host\.Gl\.bind\(8, 10000 \+ r\.t_desk_alb\)\s*\n\s*app19\.host\.Gl\.bind\(9, 10000 \+ r\.t_desk_nrm\)/);
+  assert.match(renderer, /pub desk_bake_simple: i32/);
+  assert.match(renderer, /if r\.t_desk_alb != 0 && r\.desk_bake_simple != sm_now \{\s*\n\s*bake_desk_textures\(mut r\)\s*\n\s*\}/);
+  assert.match(renderer, /if r\.t_env_lut != 0 \{ app19\.host\.Gl\.free\(0, r\.t_env_lut\) \}/);
+  assert.match(renderer, /if r\.t_wood != 0 \{ app19\.host\.Gl\.free\(0, r\.t_wood\) \}/);
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MIN_FILTER, gl\.LINEAR_MIPMAP_LINEAR\);\s*\n\s*gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MAG_FILTER, gl\.LINEAR\);\s*\n\s*const aniso = \(t\.kind === 18\)/);
+  }
+});
+
+test('A16 最適化4: fbm4 全廃（uCastTex 置換）・用紙 2 フェッチ化・gl_floats 文字列キャッシュ', () => {
+  const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
+  for (const nm of ['FS_DESK', 'FS_TW', 'FS_PROPS']) {
+    const body = shaderConstSlice(shaders, nm);
+    const code = body.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+    assert.ok(!code.includes('fbm4'), nm + ' の実行コードに fbm4 なし');
+    assert.ok(!code.includes('float fbm4('), nm + ' に fbm4 定義なし');
+  }
+  const tw = shaderConstSlice(shaders, 'FS_TW');
+  const props = shaderConstSlice(shaders, 'FS_PROPS');
+  assert.ok(tw.includes('texture(uCastTex, vWorldPos.xz * 2.2 + vWorldPos.yy * 1.46).r'), 'mat5 真鍮ヘアライン');
+  assert.ok(tw.includes('texture(uCastTex, vWorldPos.xz * 2.2 + vWorldPos.yy * 1.71).r'), 'mat10 ゴム');
+  assert.ok(tw.includes('texture(uCastTex, vec2(vUv.x * 2.7, vUv.y * 13.0)).r'), 'mat22 目盛りブラシ');
+  // mat2 用紙：uCastTex 4 回 → 2 回、pow 3.2/3.6 廃止
+  assert.match(tw, /vec4 nPapA = texture\(uCastTex, vUv \* vec2\(1\.7, 2\.1\) \+ vec2\(0\.24, 0\.13\)\);/);
+  assert.match(tw, /vec4 nPapB = texture\(uCastTex, vUv \* vec2\(6\.0, 12\.0\) \+ vec2\(0\.61, 0\.28\)\);/);
+  assert.ok(!tw.includes('nPapFine') && !tw.includes('nPapW1') && !tw.includes('nPapW2') && !tw.includes('nPapSoft'));
+  assert.ok(!tw.includes('pow(max(0.0, 1.0 - abs('));
+  assert.match(tw, /float ca0 = max\(0\.0, 1\.0 - abs\(w1 \* 2\.0 - 1\.0\)\);/);
+  assert.match(tw, /float creaseA = ca2 \* ca0;/);
+  assert.match(tw, /float creaseB = cb2 \* cb0;/);
+  // props: 代表的な置換（皮革・古書・ランプ・古鉄）が uCastTex 参照になっている
+  for (const token of [
+    'texture(uCastTex, vWorldPos.xz * 0.92 + vWorldPos.yy * 0.92).g',
+    'texture(uCastTex, vWorldPos.xz * 0.3 + vec2(0.31, 0.74)).g',
+    'texture(uCastTex, ld * 0.34).r',
+    'texture(uCastTex, vWorldPos.xz * 0.78 + vWorldPos.yy * 0.6).g',
+  ]) {
+    assert.ok(props.includes(token), 'uCastTex 置換: ' + token);
+  }
+  // gl_floats の静的文字列キャッシュ
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /const staticStrCache = new Map\(\);/);
+    assert.match(html, /function readStaticStr\(ptr, len\) \{/);
+    assert.match(html, /const name = readStaticStr\(namePtr, nameLen\);/);
+    assert.match(html, /staticStrCache\.clear\(\);/);
+  }
+  // 挙動：同一 ptr:len は 1 回だけデコード、別 len は別エントリ
+  const src = extractFunctionSource(TEMPLATE_HTML, 'function readStaticStr(ptr, len) {');
+  const ctx = vm.createContext({
+    td: { decode: (() => { let n = 0; const fn = (b) => { n++; fn.calls = n; return 'U' + b.byteLength; }; fn.calls = 0; return fn; })() },
+    memU8: () => new Uint8Array(64),
+    staticStrCache: new Map(),
+  });
+  vm.runInContext(src + ';globalThis.__rs = readStaticStr;', ctx);
+  assert.equal(ctx.__rs(8, 3), 'U3');
+  assert.equal(ctx.__rs(8, 3), 'U3');
+  assert.equal(ctx.td.decode.calls, 1, '同一 ptr:len はキャッシュヒット');
+  assert.equal(ctx.__rs(8, 4), 'U4');
+  assert.equal(ctx.td.decode.calls, 2, '別 len は別エントリ');
+});
+
+test('A16 最適化5: 起動高速化（wood GPU ベイク・tape 遅延生成）', () => {
+  const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  const wasmEntry = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'wasm', 'src', 'wasm_entry.blood'), 'utf8');
+  const app = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'app.blood'), 'utf8');
+  const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
+  const bakeStep = renderer.slice(renderer.indexOf('pub fn render_bake('), renderer.indexOf('// フェーズ7 P7-2：描画ハンドル'));
+  assert.ok(!bakeStep.includes('bake_wood_tex()'), '起動時 CPU 木目ベイクを呼ばない');
+  assert.match(bakeStep, /bake_wood_tex_gpu\(mut r\)/);
+  assert.match(renderer, /r\.prog_bake_wood = app19\.host\.Gl\.program\(app19\.shaders\.VS_FULL, app19\.shaders\.FS_BAKE_WOOD\)/);
+  assert.match(renderer, /r\.t_wood = app19\.host\.Gl\.bake_target\(512, 512, 2\)/);
+  assert.match(renderer, /app19\.host\.Gl\.into\(r\.t_wood, 512, 512, 0\)\s*\n\s*app19\.host\.Gl\.full\(\)\s*\n\s*app19\.host\.Gl\.bake_mips\(r\.t_wood\)/);
+  assert.match(renderer, /app19\.host\.Gl\.bind\(5, 10000 \+ r\.t_wood\)/);
+  const wood = shaderConstSlice(shaders, 'FS_BAKE_WOOD');
+  assert.ok(wood.includes('float tile_noise(vec2 p, uint px, uint py, uint seed) {'));
+  assert.ok(wood.includes('uint hash_u32(uint ix, uint iy, uint seed) {'));
+  assert.ok(wood.includes('374761393u') && wood.includes('668265263u') && wood.includes('2246822519u'));
+  assert.ok(wood.includes('oColor = vec4(sqrt(cr), sqrt(cg), sqrt(cb), h_val);'));
+  // bake_tape_base_tex は simpleMode 起動時に遅延生成
+  assert.match(bakeStep, /if r\.simple_mode \{\s*\n\s*if r\.tex_tape != 0 \{ app19\.host\.Gl\.free\(1, r\.tex_tape\) \}\s*\n\s*r\.tex_tape = 0\s*\n\s*\} else \{/);
+  assert.match(renderer, /pub fn render_ensure_tape_tex\(mut r: RenderState\)/);
+  assert.match(app, /pub fn app_ensure_tape_tex\(mut s: AppState\) needs \{ app19\.host\.Gl \}/);
+  assert.match(wasmEntry, /@export\("app_tape_tex_id"\)\s*\npub fn app_tape_tex_id\(handle: u32\) -> u32 \{\s*\n\s*if handle == 0 \{ return 0 \}\s*\n\s*provide \{ WasmEnv, GlLive \}/);
+  assert.match(wasmEntry, /app19\.app\.app_ensure_tape_tex\(mut st\)/);
 });

@@ -271,3 +271,142 @@ test('?autotest=1 ランナーの静的契約（完全オプトイン・6フェ�
     assert.match(html, /if \(autotestMonitor && adaptiveStep !== prevStep\) \{\s*autotestMonitor\.onTransition\(/);
   }
 });
+
+
+test('?autotest=bench レポート受信: bench-<stamp>.json / latest-bench.json に保存し既存 report 系を汚さない', async () => {
+  const fx = makeTempFixture();
+  const srv = await startServer(fx.siteDir, fx.outDir);
+  try {
+    let res = await fetch(`${srv.base}/__autotest_latest_bench`);
+    assert.equal(res.status, 404, '未保存時は 404');
+
+    const bench = {
+      mode: 'bench',
+      meta: { platform: 'iPad', innerWidth: 1180, innerHeight: 820, dpr: 2, ua: 'bench-ua', activeHdrFmt: 'R11F_G11F_B10F', activeSamples: 2 },
+      steps: [
+        { name: 'full_t2_msaa2', durationMs: 1250, frames: 60, fpsAvg: 23.8, elapsedAvg: 42, elapsedP50: 42, elapsedP95: 55, elapsedMax: 70, cpuAvg: 3.1, cpuMax: 5, outW: 1180, outH: 820, renW: 1180, renH: 820, activeSamples: 2, activeHdrFmt: 'R11F_G11F_B10F', hist: { le18: 3, b19_24: 5, b25_30: 8, b31_36: 12, gt36: 32 } },
+        { name: 'no_tw', durationMs: 1240, frames: 90, fpsAvg: 50, elapsedAvg: 20, elapsedP50: 20, elapsedP95: 24, elapsedMax: 30, cpuAvg: 2.6, cpuMax: 4, outW: 1180, outH: 820, renW: 1180, renH: 820, activeSamples: 2, activeHdrFmt: 'R11F_G11F_B10F', hist: { le18: 40, b19_24: 40, b25_30: 8, b31_36: 2, gt36: 0 } },
+      ],
+      baselineP50: 42,
+      baselineCpuAvg: 3.1,
+    };
+    res = await fetch(`${srv.base}/__autotest_report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bench),
+    });
+    assert.equal(res.status, 200);
+    const savedResp = await res.json();
+    assert.equal(savedResp.ok, true);
+    assert.equal(savedResp.mode, 'bench');
+    assert.match(path.basename(savedResp.saved), /^bench-\d{8}-\d{6}\.json$/);
+    assert.equal(savedResp.latest, path.join(fx.outDir, 'latest-bench.json'));
+    assert.ok(fs.existsSync(path.join(fx.outDir, 'latest-bench.json')));
+    assert.ok(fs.existsSync(savedResp.saved));
+    assert.equal(fs.existsSync(path.join(fx.outDir, 'latest.json')), false, 'bench は既存 latest.json を作らない');
+    const savedObj = JSON.parse(fs.readFileSync(savedResp.saved, 'utf8'));
+    assert.deepEqual(savedObj, bench);
+
+    res = await fetch(`${srv.base}/__autotest_latest_bench`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('cache-control'), 'no-store, max-age=0');
+    assert.deepEqual(await res.json(), bench);
+
+    // 既存 ?autotest=1 レポートの受信は従来どおり report-* / latest.json
+    const legacy = { meta: { platform: 'iPad' }, phases: [], transitions: [], summary: { verdict: 'OK_STAYED_100' } };
+    res = await fetch(`${srv.base}/__autotest_report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(legacy),
+    });
+    assert.equal(res.status, 200);
+    const legacyResp = await res.json();
+    assert.equal(legacyResp.mode, 'autotest');
+    assert.match(path.basename(legacyResp.saved), /^report-\d{8}-\d{6}\.json$/);
+    assert.ok(fs.existsSync(path.join(fx.outDir, 'latest.json')));
+  } finally {
+    await srv.close();
+    fs.rmSync(fx.root, { recursive: true, force: true });
+  }
+});
+
+test('?autotest=bench 静的契約（独立オプトイン・固定条件・12 ステップ・集計項目・復帰）', () => {
+  const wasmEntry = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'wasm', 'src', 'wasm_entry.blood'), 'utf8');
+  const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  const app = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'app.blood'), 'utf8');
+
+  // WASM エクスポート窓口
+  assert.match(wasmEntry, /@export\("app_set_bench_mask"\)\s*\npub fn app_set_bench_mask\(handle: u32, mask: i32\)/);
+  assert.match(wasmEntry, /@export\("app_set_bench_msaa"\)\s*\npub fn app_set_bench_msaa\(handle: u32, samples: i32\)/);
+  assert.match(app, /pub fn app_set_bench_mask\(mut s: AppState, mask: i32\)/);
+  assert.match(app, /pub fn app_set_bench_msaa\(mut s: AppState, samples: i32\)/);
+  assert.match(renderer, /pub bench_mask: u32/);
+  assert.match(renderer, /pub bench_msaa: i32/);
+  assert.match(renderer, /bench_mask: 0,/);
+  assert.match(renderer, /bench_msaa: -1,/);
+  assert.match(renderer, /pub fn render_set_bench_mask\(mut r: RenderState, mask: i32\)/);
+  assert.match(renderer, /pub fn render_set_bench_msaa\(mut r: RenderState, samples: i32\)/);
+  // ビット定義（1=shadow / 2=bloom / 4=trans / 8=desk / 16=tw / 32=props / 64=clear only）
+  assert.match(renderer, /if \(r\.bench_mask & 64\) != 0 \{\s*\n\s*app19\.host\.Gl\.into\(0, r\.out_w, r\.out_h, 1\)/);
+  assert.match(renderer, /let do_shadow: bool = if \(r\.bench_mask & 1\) != 0 \{\s*\n\s*false/);
+  assert.match(renderer, /let no_bloom: bool = \(r\.bench_mask & 2\) != 0/);
+  assert.match(renderer, /if r\.quality_tier >= 2 && !no_bloom \{/);
+  assert.match(renderer, /if \(r\.bench_mask & 4\) == 0 \{/);
+  assert.match(renderer, /if !is_shadow && \(r\.bench_mask & 8\) == 0 \{/);
+  assert.match(renderer, /if \(r\.bench_mask & 16\) == 0 \{/);
+  assert.match(renderer, /if \(r\.bench_mask & 32\) == 0 \{/);
+  // MSAA 強制オフ
+  assert.match(renderer, /priv fn msaa_enabled\(r: RenderState\) -> bool \{\s*\n\s*r\.quality_tier >= 1 && r\.bench_msaa != 0\s*\n\}/);
+
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 既存 ?autotest=1 の独立オプトイン契約は不変
+    assert.match(html, /const AUTOTEST_ENABLED = urlParamsInit\.get\('autotest'\) === '1';/);
+    assert.match(html, /if \(AUTOTEST_ENABLED\) \{\s*runAutotestScenario\(\);\s*\}/);
+    // bench は独立した判定・起動
+    assert.match(html, /const AUTOTEST_BENCH_ENABLED = urlParamsInit\.get\('autotest'\) === 'bench';/);
+    assert.match(html, /if \(AUTOTEST_BENCH_ENABLED\) \{\s*runAutotestBenchScenario\(\);\s*\}/);
+    assert.match(html, /function runAutotestBenchScenario\(\) \{/);
+    // 固定条件・デバウンス値
+    assert.match(html, /const AUTOTEST_BENCH_WARMUP_FRAMES = 8;/);
+    assert.match(html, /const AUTOTEST_BENCH_MIN_MS = 1200;/);
+    assert.match(html, /const AUTOTEST_BENCH_MIN_FRAMES = 20;/);
+    assert.match(html, /const AUTOTEST_BENCH_MAX_MS = 2500;/);
+    assert.match(html, /let benchActive = false;/);
+    // 12 ステップの順序と設定
+    const names = ['full_t2_msaa2', 'no_shadow', 'no_bloom', 'no_trans', 'no_desk', 'no_tw', 'no_props', 'no_msaa', 'full_no_hud', 'direct_clear_only', 'clear_no_hud', 'full_scale_050'];
+    let prev = -1;
+    for (const nm of names) {
+      const idx = html.indexOf(`name: '${nm}'`);
+      assert.ok(idx > prev, 'ステップ順序: ' + nm);
+      prev = idx;
+    }
+    assert.match(html, /const AUTOTEST_BENCH_STEPS = \[[\s\S]*\{ name: 'full_t2_msaa2', mask: 0, msaa: -1, scale: 1\.0, hide: false \}[\s\S]*\{ name: 'no_msaa', mask: 0, msaa: 0, scale: 1\.0, hide: false \}[\s\S]*\{ name: 'full_no_hud', mask: 0, msaa: -1, scale: 1\.0, hide: true \}[\s\S]*\{ name: 'direct_clear_only', mask: 64, msaa: -1, scale: 1\.0, hide: false \}[\s\S]*\{ name: 'clear_no_hud', mask: 64, msaa: -1, scale: 1\.0, hide: true \}[\s\S]*\{ name: 'full_scale_050', mask: 0, msaa: -1, scale: 0\.5, hide: false \},?\s*\n\s*\];/);
+    // WASM 呼び出し
+    assert.match(html, /wasmExports\.app_set_bench_mask\(appHandle, step\.mask \| 0\)/);
+    assert.match(html, /wasmExports\.app_set_bench_msaa\(appHandle, \(step\.msaa === undefined \? -1 : step\.msaa\) \| 0\)/);
+    // ベンチ中の動的スケール/Tier・静止スリープ停止
+    assert.match(html, /if \(!benchActive\) \{\s*\n\s*const adv = evaluateAdaptiveFrame\(/);
+    assert.match(html, /const want30 = !benchActive && /);
+    assert.match(html, /if \(!benchActive\) \{\s*\n\s*if \(!diagOpen && \(drew === 0 \|\| \(anySheetOpen\(\) && resting\)\)\) \{/);
+    assert.match(html, /if \(benchActive && wasmExports && appHandle\) \{/);
+    // オーバーレイ全非表示（display:none）と復帰
+    assert.match(html, /function benchSetOverlaysHidden\(hidden\) \{/);
+    assert.match(html, /el\.style\.display = 'none';/);
+    // 集計項目（必須フィールド）
+    for (const field of ['durationMs', 'frames', 'fpsAvg', 'elapsedAvg', 'elapsedP50', 'elapsedP95', 'elapsedMax', 'cpuAvg', 'cpuMax', 'outW', 'outH', 'renW', 'renH', 'activeSamples', 'activeHdrFmt']) {
+      assert.ok(html.includes(field), '集計項目: ' + field);
+    }
+    assert.match(html, /const hist = \{ le18: 0, b19_24: 0, b25_30: 0, b31_36: 0, gt36: 0 \};/);
+    // 完了後の復帰（mask=0 / msaa=-1 / オーバーレイ表示）
+    assert.match(html, /app_set_bench_mask\(appHandle, 0\)/);
+    assert.match(html, /app_set_bench_msaa\(appHandle, -1\)/);
+    assert.match(html, /benchSetOverlaysHidden\(false\)/);
+    // 結果保存・送信・結果カード
+    assert.match(html, /mode: 'bench',/);
+    assert.match(html, /window\.__app19BenchResult = result;/);
+    assert.match(html, /baselineP50,/);
+    assert.match(html, /function showBenchResultCard\(result\) \{/);
+    assert.match(html, /function createBenchMonitor\(\) \{/);
+    assert.match(html, /function applyBenchStep\(step\) \{/);
+  }
+});

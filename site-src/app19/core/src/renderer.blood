@@ -7,13 +7,24 @@ pub struct RenderState {
     pub ren_h: u32
     pub out_w: u32
     pub out_h: u32
-    // シェーダープログラム
+    // シェーダープログラム（不透明 PBR は用途別 3 本：デスク専用 / タイプライター専用 / 小物＆印刷機専用）
     pub prog_shadow: u32
-    pub prog_pbr: u32
+    pub prog_desk: u32
+    pub prog_tw: u32
+    pub prog_props: u32
     pub prog_glass: u32
     pub prog_extract: u32
     pub prog_blur: u32
     pub prog_comp: u32
+    // 起動時 GPU 事前ベイク用プログラム＆ターゲット（env LUT / desk alb+nrm / wood）
+    pub prog_bake_env: u32
+    pub prog_bake_desk: u32
+    pub prog_bake_wood: u32
+    pub t_env_lut: u32
+    pub t_desk_alb: u32
+    pub t_desk_nrm: u32
+    pub t_wood: u32
+    pub desk_bake_simple: i32
     // テクスチャ
     pub tex_paper: u32
     pub tex_key: u32
@@ -60,6 +71,9 @@ pub struct RenderState {
     pub last_light_vp: app19.math.Mat4
     // フェーズ10：自動 3 段階品質ティア（2=標準 / 1=軽量 / 0=30FPS防衛）とシャドウ描画カウンタ
     pub quality_tier: i32
+    // ベンチ用アブレーションマスク（0 は通常と 100% 同一描画）と MSAA 強制切替（-1=通常 / 0=MSAA 無効）
+    pub bench_mask: u32
+    pub bench_msaa: i32
     pub shadow_draws: u32
     pub shadow_res_alloc: u32
     // 直近フレームの実行パス診断（テスト・検証用：Tier ごとの SSAO/Bloom/Resolve/MSAA 分岐を観測する）
@@ -76,11 +90,21 @@ pub fn render_new() -> RenderState {
         out_w: 1280,
         out_h: 720,
         prog_shadow: 0,
-        prog_pbr: 0,
+        prog_desk: 0,
+        prog_tw: 0,
+        prog_props: 0,
         prog_glass: 0,
         prog_extract: 0,
         prog_blur: 0,
         prog_comp: 0,
+        prog_bake_env: 0,
+        prog_bake_desk: 0,
+        prog_bake_wood: 0,
+        t_env_lut: 0,
+        t_desk_alb: 0,
+        t_desk_nrm: 0,
+        t_wood: 0,
+        desk_bake_simple: -1,
         tex_paper: 0,
         tex_key: 0,
         tex_tape: 0,
@@ -119,12 +143,33 @@ pub fn render_new() -> RenderState {
         shadow_dirty: true,
         last_light_vp: app19.math.mat4_id(),
         quality_tier: 2,
+        bench_mask: 0,
+        bench_msaa: -1,
         shadow_draws: 0,
         shadow_res_alloc: 0,
         last_ssao: false,
         last_resolve: false,
         last_resolve_flags: 0,
         last_bloom_passes: 0,
+    }
+}
+
+// 実効 MSAA 有効判定（通常は Tier >= 1、ベンチの msaa=0 指定時のみ強制オフ）
+priv fn msaa_enabled(r: RenderState) -> bool {
+    r.quality_tier >= 1 && r.bench_msaa != 0
+}
+
+// ベンチ用アブレーションマスク設定（負値は 0=通常扱い）
+pub fn render_set_bench_mask(mut r: RenderState, mask: i32) {
+    r.bench_mask = if mask < 0 { 0 } else { mask.to_u32() }
+}
+
+// ベンチ用 MSAA 強制切替（-1=通常 / 0=MSAA 無効）。変化時は FBO を再評価する
+pub fn render_set_bench_msaa(mut r: RenderState, samples: i32) needs { app19.host.Gl } {
+    let next: i32 = if samples == 0 { 0 } else { -1 }
+    if r.bench_msaa != next {
+        r.bench_msaa = next
+        render_apply_quality(mut r)
     }
 }
 
@@ -154,16 +199,51 @@ priv fn ensure_shadow_target(mut r: RenderState) needs { app19.host.Gl } {
     }
 }
 
+// Bloom FBO（a〜d）を解放して 0 に戻す
+priv fn free_bloom_targets(mut r: RenderState) needs { app19.host.Gl } {
+    if r.fbo_bloom_a != 0 { app19.host.Gl.free(0, r.fbo_bloom_a) }
+    if r.fbo_bloom_b != 0 { app19.host.Gl.free(0, r.fbo_bloom_b) }
+    if r.fbo_bloom_c != 0 { app19.host.Gl.free(0, r.fbo_bloom_c) }
+    if r.fbo_bloom_d != 0 { app19.host.Gl.free(0, r.fbo_bloom_d) }
+    r.fbo_bloom_a = 0
+    r.fbo_bloom_b = 0
+    r.fbo_bloom_c = 0
+    r.fbo_bloom_d = 0
+}
+
+// Tier 2 のときだけ必要な Bloom FBO を遅延確保する
+// （モバイルは 1/4 解像度 c/d の 1 段 Bloom のみで 1/2 解像度 a/b を一切使わない）
+priv fn ensure_bloom_targets(mut r: RenderState) needs { app19.host.Gl } {
+    if r.quality_tier < 2 { return }
+    if r.fbo_resolved == 0 { return }
+    let bw1: u32 = if r.ren_w / 2 > 1 { r.ren_w / 2 } else { 1 }
+    let bh1: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
+    let bw2: u32 = if r.ren_w / 4 > 1 { r.ren_w / 4 } else { 1 }
+    let bh2: u32 = if r.ren_h / 4 > 1 { r.ren_h / 4 } else { 1 }
+    if !r.mobile_mode {
+        if r.fbo_bloom_a == 0 { r.fbo_bloom_a = app19.host.Gl.target(bw1, bh1, 3) }
+        if r.fbo_bloom_b == 0 { r.fbo_bloom_b = app19.host.Gl.target(bw1, bh1, 3) }
+    }
+    if r.fbo_bloom_c == 0 { r.fbo_bloom_c = app19.host.Gl.target(bw2, bh2, 3) }
+    if r.fbo_bloom_d == 0 { r.fbo_bloom_d = app19.host.Gl.target(bw2, bh2, 3) }
+}
+
 // 品質ティア／モバイル判定の変更を FBO 構成へ反映する（Tier 2 ↔ Tier 1 は同一レイアウトで再生成しない）
 pub fn render_apply_quality(mut r: RenderState) needs { app19.host.Gl } {
-    if r.quality_tier <= 0 {
-        // Tier 0 は MSAA を完全に無効化して fbo_msaa を解放（Resolve blit ゼロ・VRAM 削減）
+    if !msaa_enabled(r) {
+        // Tier 0 / ベンチ msaa=0 は MSAA を完全に無効化して fbo_msaa を解放（Resolve blit ゼロ・VRAM 削減）
         if r.fbo_msaa != 0 {
             app19.host.Gl.free(0, r.fbo_msaa)
             r.fbo_msaa = 0
         }
     } else if r.fbo_msaa == 0 && r.fbo_resolved != 0 {
         r.fbo_msaa = app19.host.Gl.target(r.ren_w, r.ren_h, 1)
+    }
+    // Tier 2 未満は Bloom FBO を一切保持しない（Tier 2 へ上がったときだけ未確保分を確保）
+    if r.quality_tier >= 2 {
+        ensure_bloom_targets(mut r)
+    } else {
+        free_bloom_targets(mut r)
     }
     ensure_shadow_target(mut r)
     r.shadow_dirty = true
@@ -181,31 +261,119 @@ priv fn upload_mesh(mb: app19.math.MeshBuilder) -> u32 needs { app19.host.Gl } {
     app19.host.Gl.mesh(mb.verts, mb.indices)
 }
 
+// 起動時 GPU 事前ベイク：書斎疑似 HDRI 環境 LUT（128x256 HDR・4 粗さバンド）
+priv fn bake_env_lut(mut r: RenderState) needs { app19.host.Gl } {
+    if r.prog_bake_env == 0 { return }
+    r.t_env_lut = app19.host.Gl.bake_target(128, 256, 0)
+    if r.t_env_lut == 0 { return }
+    app19.host.Gl.state(0)
+    app19.host.Gl.use_prog(r.prog_bake_env)
+    app19.host.Gl.into(r.t_env_lut, 128, 256, 0)
+    app19.host.Gl.full()
+}
+
+// 起動時 GPU 事前ベイク：512x512 アンティーク無垢オーク木目テクスチャ（REPEAT + mipmap）
+priv fn bake_wood_tex_gpu(mut r: RenderState) needs { app19.host.Gl } {
+    if r.prog_bake_wood == 0 { return }
+    r.t_wood = app19.host.Gl.bake_target(512, 512, 2)
+    if r.t_wood == 0 { return }
+    app19.host.Gl.state(0)
+    app19.host.Gl.use_prog(r.prog_bake_wood)
+    app19.host.Gl.into(r.t_wood, 512, 512, 0)
+    app19.host.Gl.full()
+    app19.host.Gl.bake_mips(r.t_wood)
+}
+
+// 起動時 GPU 事前ベイク：机 albedo+rough / 法線（1024 mobile・2048 desktop RGBA8 + mipmap）
+// simple_mode 変更時にも再実行して整合を保つ
+priv fn bake_desk_textures(mut r: RenderState) needs { app19.host.Gl } {
+    if r.prog_bake_desk == 0 || r.t_desk_alb == 0 || r.t_desk_nrm == 0 { return }
+    let ds: u32 = if r.mobile_mode { 1024 } else { 2048 }
+    app19.host.Gl.state(0)
+    app19.host.Gl.use_prog(r.prog_bake_desk)
+    app19.host.Gl.bind(5, 10000 + r.t_wood)
+    let u5: [f32; 1] = [5.0]
+    app19.host.Gl.floats(r.prog_bake_desk, "uTexWood", u5)
+    let sm_a: [f32; 1] = [if r.simple_mode { 1.0 } else { 0.0 }]
+    app19.host.Gl.floats(r.prog_bake_desk, "uSimpleMode", sm_a)
+    let sz_a: [f32; 1] = [ds.to_f32()]
+    app19.host.Gl.floats(r.prog_bake_desk, "uBakeSize", sz_a)
+    let m0: [f32; 1] = [0.0]
+    let m1: [f32; 1] = [1.0]
+    app19.host.Gl.floats(r.prog_bake_desk, "uBakeMode", m0)
+    app19.host.Gl.into(r.t_desk_alb, ds, ds, 0)
+    app19.host.Gl.full()
+    app19.host.Gl.floats(r.prog_bake_desk, "uBakeMode", m1)
+    app19.host.Gl.into(r.t_desk_nrm, ds, ds, 0)
+    app19.host.Gl.full()
+    app19.host.Gl.bake_mips(r.t_desk_alb)
+    app19.host.Gl.bake_mips(r.t_desk_nrm)
+    r.desk_bake_simple = if r.simple_mode { 1 } else { 0 }
+}
+
+// simpleMode 起動時に遅延生成されたテープ静止画テクスチャを必要時に生成する
+pub fn render_ensure_tape_tex(mut r: RenderState) needs { app19.host.Gl } {
+    if r.tex_tape != 0 { return }
+    let t_tex = app19.textures.bake_tape_base_tex()
+    r.tex_tape = app19.host.Gl.image(0, 512, 1024, 1, t_tex)
+}
+
 // 起動時の段階ベイク（step 0..2）
 pub fn render_bake(mut r: RenderState, step: u32) needs { app19.host.Gl } {
     if step == 0 {
         r.prog_shadow = app19.host.Gl.program(app19.shaders.VS_SHADOW, app19.shaders.FS_SHADOW)
-        r.prog_pbr = app19.host.Gl.program(app19.shaders.VS_PBR, app19.shaders.FS_PBR)
+        r.prog_desk = app19.host.Gl.program(app19.shaders.VS_PBR, app19.shaders.FS_DESK)
+        r.prog_tw = app19.host.Gl.program(app19.shaders.VS_PBR, app19.shaders.FS_TW)
+        r.prog_props = app19.host.Gl.program(app19.shaders.VS_PBR, app19.shaders.FS_PROPS)
         r.prog_glass = app19.host.Gl.program(app19.shaders.VS_GLASS, app19.shaders.FS_GLASS)
         r.prog_extract = app19.host.Gl.program(app19.shaders.VS_FULL, app19.shaders.FS_BLOOM_EXTRACT)
         r.prog_blur = app19.host.Gl.program(app19.shaders.VS_FULL, app19.shaders.FS_BLUR)
         r.prog_comp = app19.host.Gl.program(app19.shaders.VS_FULL, app19.shaders.FS_COMPOSITE)
+        r.prog_bake_env = app19.host.Gl.program(app19.shaders.VS_FULL, app19.shaders.FS_BAKE_ENV)
+        r.prog_bake_desk = app19.host.Gl.program(app19.shaders.VS_FULL, app19.shaders.FS_BAKE_DESK)
+        r.prog_bake_wood = app19.host.Gl.program(app19.shaders.VS_FULL, app19.shaders.FS_BAKE_WOOD)
 
         let p_tex = app19.textures.bake_paper_tex()
         r.tex_paper = app19.host.Gl.image(0, 1024, 1024, 1, p_tex)
         let k_tex = app19.textures.bake_key_atlas()
         r.tex_key = app19.host.Gl.image(0, 1024, 512, 1, k_tex)
-        let t_tex = app19.textures.bake_tape_base_tex()
-        r.tex_tape = app19.host.Gl.image(0, 512, 1024, 1, t_tex)
+        // simpleMode 起動時は画面に表示されないテープ静止画テクスチャを遅延生成（OFF 初回に app_tape_tex_id 経由）
+        if r.simple_mode {
+            if r.tex_tape != 0 { app19.host.Gl.free(1, r.tex_tape) }
+            r.tex_tape = 0
+        } else {
+            let t_tex = app19.textures.bake_tape_base_tex()
+            r.tex_tape = app19.host.Gl.image(0, 512, 1024, 1, t_tex)
+        }
         let d_tex = app19.textures.bake_manuscript_tex()
         r.tex_doc = app19.host.Gl.image(0, 512, 768, 1, d_tex)
-        let w_tex = app19.textures.bake_wood_tex()
-        r.tex_wood = app19.host.Gl.image(0, 512, 512, 0, w_tex)
+        // CPU 木目ベイク（重量級）は廃止し、起動時 GPU FBO ベイクの t_wood を使う
+        if r.tex_wood != 0 { app19.host.Gl.free(1, r.tex_wood) }
+        r.tex_wood = 0
         // フェーズ7 P7-2：鋳鉄エナメル 256x256 シームレスノイズテクスチャ（fmt 0 = REPEAT + LinearMipmap）
         // 再ベイク時は既存ハンドルを確実に解放してから再生成する
         if r.tex_cast != 0 { app19.host.Gl.free(1, r.tex_cast) }
         let c_tex = app19.textures.bake_cast_tex()
         r.tex_cast = app19.host.Gl.image(0, 256, 256, 0, c_tex)
+        // 旧ベイクターゲットを解放してから再作成
+        if r.t_env_lut != 0 { app19.host.Gl.free(0, r.t_env_lut) }
+        if r.t_desk_alb != 0 { app19.host.Gl.free(0, r.t_desk_alb) }
+        if r.t_desk_nrm != 0 { app19.host.Gl.free(0, r.t_desk_nrm) }
+        if r.t_wood != 0 { app19.host.Gl.free(0, r.t_wood) }
+        r.t_env_lut = 0
+        r.t_desk_alb = 0
+        r.t_desk_nrm = 0
+        r.t_wood = 0
+        r.desk_bake_simple = -1
+        // 1) GPU env LUT（128x256 HDR・粗さ 4 バンド）
+        bake_env_lut(mut r)
+        // 2) GPU 木目テクスチャ（512x512 REPEAT + mipmap）
+        bake_wood_tex_gpu(mut r)
+        // 3) GPU 机 albedo+rough / 法線（1024 mobile・2048 desktop）
+        let ds: u32 = if r.mobile_mode { 1024 } else { 2048 }
+        r.t_desk_alb = app19.host.Gl.bake_target(ds, ds, 1)
+        r.t_desk_nrm = app19.host.Gl.bake_target(ds, ds, 1)
+        bake_desk_textures(mut r)
         r.baked_mask = r.baked_mask | 1
     } else if step == 1 {
         r.m_desk = upload_mesh(app19.scene.build_desk_mesh())
@@ -253,18 +421,20 @@ pub fn render_free(mut r: RenderState) needs { app19.host.Gl } {
     if r.fbo_shadow != 0 { app19.host.Gl.free(0, r.fbo_shadow) }
     if r.fbo_msaa != 0 { app19.host.Gl.free(0, r.fbo_msaa) }
     if r.fbo_resolved != 0 { app19.host.Gl.free(0, r.fbo_resolved) }
-    if r.fbo_bloom_a != 0 { app19.host.Gl.free(0, r.fbo_bloom_a) }
-    if r.fbo_bloom_b != 0 { app19.host.Gl.free(0, r.fbo_bloom_b) }
-    if r.fbo_bloom_c != 0 { app19.host.Gl.free(0, r.fbo_bloom_c) }
-    if r.fbo_bloom_d != 0 { app19.host.Gl.free(0, r.fbo_bloom_d) }
+    free_bloom_targets(mut r)
+    if r.t_env_lut != 0 { app19.host.Gl.free(0, r.t_env_lut) }
+    if r.t_desk_alb != 0 { app19.host.Gl.free(0, r.t_desk_alb) }
+    if r.t_desk_nrm != 0 { app19.host.Gl.free(0, r.t_desk_nrm) }
+    if r.t_wood != 0 { app19.host.Gl.free(0, r.t_wood) }
     r.fbo_shadow = 0
     r.shadow_res_alloc = 0
     r.fbo_msaa = 0
     r.fbo_resolved = 0
-    r.fbo_bloom_a = 0
-    r.fbo_bloom_b = 0
-    r.fbo_bloom_c = 0
-    r.fbo_bloom_d = 0
+    r.t_env_lut = 0
+    r.t_desk_alb = 0
+    r.t_desk_nrm = 0
+    r.t_wood = 0
+    r.desk_bake_simple = -1
     r.baked_mask = 0
 }
 
@@ -275,26 +445,17 @@ pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) nee
     r.out_h = if oh > 1 { oh } else { 1 }
     if r.fbo_msaa != 0 { app19.host.Gl.free(0, r.fbo_msaa) }
     if r.fbo_resolved != 0 { app19.host.Gl.free(0, r.fbo_resolved) }
-    if r.fbo_bloom_a != 0 { app19.host.Gl.free(0, r.fbo_bloom_a) }
-    if r.fbo_bloom_b != 0 { app19.host.Gl.free(0, r.fbo_bloom_b) }
-    if r.fbo_bloom_c != 0 { app19.host.Gl.free(0, r.fbo_bloom_c) }
-    if r.fbo_bloom_d != 0 { app19.host.Gl.free(0, r.fbo_bloom_d) }
+    free_bloom_targets(mut r)
 
-    // Tier 0 は MSAA を使わない（fbo_msaa を作らず fbo_resolved へ直接描画する）
-    if r.quality_tier >= 1 {
+    // Tier 0 / ベンチ msaa=0 は MSAA を使わない（fbo_msaa を作らず fbo_resolved へ直接描画する）
+    if msaa_enabled(r) {
         r.fbo_msaa = app19.host.Gl.target(r.ren_w, r.ren_h, 1)
     } else {
         r.fbo_msaa = 0
     }
     r.fbo_resolved = app19.host.Gl.target(r.ren_w, r.ren_h, 2)
-    let bw1: u32 = if r.ren_w / 2 > 1 { r.ren_w / 2 } else { 1 }
-    let bh1: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
-    let bw2: u32 = if r.ren_w / 4 > 1 { r.ren_w / 4 } else { 1 }
-    let bh2: u32 = if r.ren_h / 4 > 1 { r.ren_h / 4 } else { 1 }
-    r.fbo_bloom_a = app19.host.Gl.target(bw1, bh1, 3)
-    r.fbo_bloom_b = app19.host.Gl.target(bw1, bh1, 3)
-    r.fbo_bloom_c = app19.host.Gl.target(bw2, bh2, 3)
-    r.fbo_bloom_d = app19.host.Gl.target(bw2, bh2, 3)
+    // Tier 2 のときだけ Bloom FBO を確保（Tier < 2 は 0 のまま／モバイルは a/b を確保しない）
+    ensure_bloom_targets(mut r)
 }
 
 // 視点カメラ位置（ポインタ追従の視差は全視点で廃止：タップ・ポインタ移動で画面が傾きキー位置がずれる問題を防ぐ）
@@ -393,64 +554,18 @@ pub fn platen_matrix(m: app19.physics.MechState) -> app19.math.Mat4 {
     )
 }
 
-// 全不透明オブジェクト描画（42本タイプバー＆45個標準キーを WebGL2 ハードウェアインスタンシング一括描画で 212→44 draws へ 5倍高速化！）
+// 全不透明オブジェクト描画（手前→奥の Front-to-Back 順で Early-Z オーバードロー削減を最大化）
+// 不透明 PBR は用途別 3 プログラム（prog_tw / prog_props / prog_desk）へ振り分ける。シャドウパスは prog_shadow 1 本。
 priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32, is_shadow: bool) needs { app19.host.Gl } {
     let id = app19.math.mat4_id()
-    if !is_shadow {
-        draw_obj(prog, r.m_desk, id, is_shadow)
-    }
-    draw_obj(prog, r.m_tw_body, id, is_shadow)
-    draw_obj(prog, r.m_props, id, is_shadow)
+    let pt: u32 = if is_shadow { prog } else { r.prog_tw }
+    let pp: u32 = if is_shadow { prog } else { r.prog_props }
 
-    // 1. 左右露出リボンスプール（打鍵で回転）＆中央可動リボンバイブレーター（打鍵で上下パチッ！）
-    let m_sp_l = app19.math.mat4_mul(app19.math.mat4_translate(-3.52, 2.86, -0.92), app19.math.mat4_rot_y(m.spool_ang))
-    let m_sp_r = app19.math.mat4_mul(app19.math.mat4_translate( 3.52, 2.86, -0.92), app19.math.mat4_rot_y(m.spool_ang))
-    draw_obj(prog, r.m_spool, m_sp_l, is_shadow)
-    draw_obj(prog, r.m_spool, m_sp_r, is_shadow)
-    let m_vib = app19.math.mat4_translate(0.0, m.ribbon_lift * 0.24, 0.0)
-    draw_obj(prog, r.m_vibrator, m_vib, is_shadow)
+    // === Group TW（タイプライター本体・キー・用紙・機構：prog_tw）===
+    if (r.bench_mask & 16) == 0 {
+    app19.host.Gl.use_prog(pt)
 
-    // 2. 扇状32本の金属タイプバー（1ドローコール一括インスタンシング！どのキーを押しても正確にプラテン中央打点へ命中！）
-    if r.m_typebar != 0 {
-        let mode1: [f32; 1] = [1.0]
-        app19.host.Gl.floats(prog, "uInstMode", mode1)
-        app19.host.Gl.floats(prog, "uBarLift", m.bar_pos)
-        app19.host.Gl.draw(r.m_typebar, app19.physics.TYPEBAR_COUNT)
-    }
-
-    // 3. 可動キャリッジ・回転プラテン（ENTER改行で実回転！）＆用紙＆左上リターンレバー
-    let jolt_z: f32 = -m.paper_jolt * 0.025
-    let scroll_bump: f32 = std.f32.clamp(m.paper_target - m.paper_scroll, 0.0, 1.0)
-    let feed_lift: f32 = std.f32.sin(scroll_bump * std.f32.PI) * 0.14
-    let m_car = app19.math.mat4_translate(m.carriage_x, 0.0, 0.0)
-    let m_pla = platen_matrix(m)
-    let m_pap = app19.math.mat4_translate(m.carriage_x, feed_lift * 0.45, jolt_z - feed_lift * 0.85)
-    draw_obj(prog, r.m_carriage, m_car, is_shadow)
-    draw_obj(prog, r.m_platen, m_pla, is_shadow)
-    // タイプライター用紙（uInstMode = 3.0 で上方向へ物理的に無限伸長＆文字歪みゼロ！）
-    // フェーズ6：実効紙長（巻き戻し表示で紙上端が物理収縮）と UV シフトを両パス共通で適用
-    if r.m_tw_paper != 0 {
-        let mode3: [f32; 1] = [3.0]
-        let pg_a: [f32; 1] = [app19.physics.paper_effective_grow(m)]
-        app19.host.Gl.floats(prog, "uInstMode", mode3)
-        app19.host.Gl.floats(prog, "uPaperGrow", pg_a)
-        app19.host.Gl.floats(prog, "uModel", m_pap.m)
-        if !is_shadow {
-            let uvo_pap: [f32; 2] = [0.0, app19.physics.paper_uv_view_shift(m)]
-            let hv0: [f32; 1] = [0.0]
-            app19.host.Gl.floats(prog, "uUvOffset", uvo_pap)
-            app19.host.Gl.floats(prog, "uHoverBoost", hv0)
-        }
-        app19.host.Gl.draw(r.m_tw_paper, 1)
-    }
-    let hv_lev: f32 = if m.hover_key == app19.physics.KEY_LEVER.to_i32() { 1.0 } else { 0.0 }
-    let m_lev = app19.math.mat4_mul(
-        app19.math.mat4_translate(-4.55 + m.carriage_x, 4.02, -2.85),
-        app19.math.mat4_rot_y(m.lever_pull * 0.32),
-    )
-    draw_obj_uv(prog, r.m_lever, m_lev, 0.0, 0.0, hv_lev, is_shadow)
-
-    // 4. 標準28個の大判丸型ガラス＆金属リングキー（0..27: Q..P/A..L/BS/Z..M/SPACE、1ドローコール一括インスタンシング！）＋深紅二重リム ENTER キー (28)
+    // 1. 標準28個の大判丸型ガラス＆金属リングキー（0..27: Q..P/A..L/BS/Z..M/SPACE、1ドローコール一括インスタンシング！）＋深紅二重リム ENTER キー (28)
     if r.m_key_std != 0 {
         let kdata: [f32; 112] = [0.0; 112]
         for k in 0u32..28 {
@@ -464,63 +579,179 @@ priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32,
             kdata[base + 3] = dip
         }
         let mode2: [f32; 1] = [2.0]
-        app19.host.Gl.floats(prog, "uInstMode", mode2)
-        app19.host.Gl.floats(prog, "uKeyInst", kdata)
+        app19.host.Gl.floats(pt, "uInstMode", mode2)
+        app19.host.Gl.floats(pt, "uKeyInst", kdata)
         app19.host.Gl.draw(r.m_key_std, 28)
     }
     let (ex, ey, ez, _) = app19.physics.key_layout(app19.physics.KEY_ENTER)
     let e_press: f32 = m.key_pos[app19.physics.KEY_ENTER.to_u64()]
     let e_dip: f32 = m.key_hover_dip[app19.physics.KEY_ENTER.to_u64()]
     draw_obj_uv(
-        prog, r.m_key_enter,
+        pt, r.m_key_enter,
         app19.math.mat4_translate(ex, ey - e_press * 0.24 - e_dip * 0.042, ez),
         4.0 / 8.0, 3.0 / 4.0, e_dip, is_shadow,
     )
 
+    // 2. タイプライター用紙（uInstMode = 3.0 で上方向へ物理的に無限伸長＆文字歪みゼロ！）
+    //    フェーズ6：実効紙長（巻き戻し表示で紙上端が物理収縮）と UV シフトを両パス共通で適用
+    let jolt_z: f32 = -m.paper_jolt * 0.025
+    let scroll_bump: f32 = std.f32.clamp(m.paper_target - m.paper_scroll, 0.0, 1.0)
+    let feed_lift: f32 = std.f32.sin(scroll_bump * std.f32.PI) * 0.14
+    let m_car = app19.math.mat4_translate(m.carriage_x, 0.0, 0.0)
+    let m_pla = platen_matrix(m)
+    let m_pap = app19.math.mat4_translate(m.carriage_x, feed_lift * 0.45, jolt_z - feed_lift * 0.85)
+    if r.m_tw_paper != 0 {
+        let mode3: [f32; 1] = [3.0]
+        let pg_a: [f32; 1] = [app19.physics.paper_effective_grow(m)]
+        app19.host.Gl.floats(pt, "uInstMode", mode3)
+        app19.host.Gl.floats(pt, "uPaperGrow", pg_a)
+        app19.host.Gl.floats(pt, "uModel", m_pap.m)
+        if !is_shadow {
+            let uvo_pap: [f32; 2] = [0.0, app19.physics.paper_uv_view_shift(m)]
+            let hv0: [f32; 1] = [0.0]
+            app19.host.Gl.floats(pt, "uUvOffset", uvo_pap)
+            app19.host.Gl.floats(pt, "uHoverBoost", hv0)
+        }
+        app19.host.Gl.draw(r.m_tw_paper, 1)
+    }
+
+    // 3. 左上リターンレバー・可動キャリッジ・回転プラテン・左右露出リボンスプール・リボンバイブレーター・32本タイプバー
+    let hv_lev: f32 = if m.hover_key == app19.physics.KEY_LEVER.to_i32() { 1.0 } else { 0.0 }
+    let m_lev = app19.math.mat4_mul(
+        app19.math.mat4_translate(-4.55 + m.carriage_x, 4.02, -2.85),
+        app19.math.mat4_rot_y(m.lever_pull * 0.32),
+    )
+    draw_obj_uv(pt, r.m_lever, m_lev, 0.0, 0.0, hv_lev, is_shadow)
+    draw_obj(pt, r.m_carriage, m_car, is_shadow)
+    draw_obj(pt, r.m_platen, m_pla, is_shadow)
+    let m_sp_l = app19.math.mat4_mul(app19.math.mat4_translate(-3.52, 2.86, -0.92), app19.math.mat4_rot_y(m.spool_ang))
+    let m_sp_r = app19.math.mat4_mul(app19.math.mat4_translate( 3.52, 2.86, -0.92), app19.math.mat4_rot_y(m.spool_ang))
+    draw_obj(pt, r.m_spool, m_sp_l, is_shadow)
+    draw_obj(pt, r.m_spool, m_sp_r, is_shadow)
+    let m_vib = app19.math.mat4_translate(0.0, m.ribbon_lift * 0.24, 0.0)
+    draw_obj(pt, r.m_vibrator, m_vib, is_shadow)
+    // 扇状32本の金属タイプバー（1ドローコール一括インスタンシング！どのキーを押しても正確にプラテン中央打点へ命中！）
+    if r.m_typebar != 0 {
+        let mode1: [f32; 1] = [1.0]
+        app19.host.Gl.floats(pt, "uInstMode", mode1)
+        app19.host.Gl.floats(pt, "uBarLift", m.bar_pos)
+        app19.host.Gl.draw(r.m_typebar, app19.physics.TYPEBAR_COUNT)
+    }
+
+    // 4. タイプライターボディ（最後に描くことで前面部品の Early-Z 棄却を最大化）
+    draw_obj(pt, r.m_tw_body, id, is_shadow)
+    }
+
+    // === Group PROPS（右側印刷機・机上小物：prog_props）===
+    if (r.bench_mask & 32) == 0 {
+    app19.host.Gl.use_prog(pp)
+
     // 5. 右側機械式ロール紙印刷機（簡易モード時はシャドウ・本体とも完全非表示）
     if !r.simple_mode {
         let pm = app19.scene.printer_base_mat()
-        draw_obj(prog, r.m_pr_body, pm, is_shadow)
-        let m_roll = app19.math.mat4_mul(
-            pm,
-            app19.math.mat4_mul(app19.math.mat4_translate(0.0, 2.36, 1.36), app19.math.mat4_rot_x(-m.tape_feed * 2.4)),
-        )
-        draw_obj(prog, r.m_pr_roll, m_roll, is_shadow)
+        // 右側印刷機のロール紙テープ（uInstMode = 4.0 で上方向 -Z へ物理伸長＆印刷口から上へ滑らかにせり出し！）
+        if r.m_pr_tape != 0 {
+            let mode4: [f32; 1] = [4.0]
+            let tg_a: [f32; 1] = [m.tape_grow]
+            app19.host.Gl.floats(pp, "uInstMode", mode4)
+            app19.host.Gl.floats(pp, "uTapeGrow", tg_a)
+            app19.host.Gl.floats(pp, "uModel", pm.m)
+            if !is_shadow {
+                let uvo_t: [f32; 2] = [0.0, -m.tape_scroll * 0.055]
+                let hv0: [f32; 1] = [0.0]
+                app19.host.Gl.floats(pp, "uUvOffset", uvo_t)
+                app19.host.Gl.floats(pp, "uHoverBoost", hv0)
+            }
+            app19.host.Gl.draw(r.m_pr_tape, 1)
+        }
         let hv_crk: f32 = if m.hover_key == app19.physics.KEY_CRANK.to_i32() { 1.0 } else { 0.0 }
         let m_crank = app19.math.mat4_mul(
             pm,
             app19.math.mat4_mul(app19.math.mat4_translate(1.74, 1.28, 0.95), app19.math.mat4_rot_x(-m.crank_ang)),
         )
-        draw_obj_uv(prog, r.m_pr_crank, m_crank, 0.0, 0.0, hv_crk, is_shadow)
-        // 右側印刷機のロール紙テープ（uInstMode = 4.0 で上方向 -Z へ物理伸長＆印刷口から上へ滑らかにせり出し！）
-        if r.m_pr_tape != 0 {
-            let mode4: [f32; 1] = [4.0]
-            let tg_a: [f32; 1] = [m.tape_grow]
-            app19.host.Gl.floats(prog, "uInstMode", mode4)
-            app19.host.Gl.floats(prog, "uTapeGrow", tg_a)
-            app19.host.Gl.floats(prog, "uModel", pm.m)
-            if !is_shadow {
-                let uvo_t: [f32; 2] = [0.0, -m.tape_scroll * 0.055]
-                let hv0: [f32; 1] = [0.0]
-                app19.host.Gl.floats(prog, "uUvOffset", uvo_t)
-                app19.host.Gl.floats(prog, "uHoverBoost", hv0)
-            }
-            app19.host.Gl.draw(r.m_pr_tape, 1)
-        }
+        draw_obj_uv(pp, r.m_pr_crank, m_crank, 0.0, 0.0, hv_crk, is_shadow)
+        let m_roll = app19.math.mat4_mul(
+            pm,
+            app19.math.mat4_mul(app19.math.mat4_translate(0.0, 2.36, 1.36), app19.math.mat4_rot_x(-m.tape_feed * 2.4)),
+        )
+        draw_obj(pp, r.m_pr_roll, m_roll, is_shadow)
+        draw_obj(pp, r.m_pr_body, pm, is_shadow)
     }
+
+    // 6. 机上小物（ランプ・マグ・眼鏡・古書・原稿用紙・ペン等）
+    draw_obj(pp, r.m_props, id, is_shadow)
+    }
+
+    // 7. 最後にデスク（描画面積が最大化でも Early-Z で大半が棄却される）
+    if !is_shadow && (r.bench_mask & 8) == 0 {
+        let pd: u32 = r.prog_desk
+        app19.host.Gl.use_prog(pd)
+        draw_obj(pd, r.m_desk, id, false)
+    }
+}
+
+// 不透明 PBR プログラム 1 本へ共通ユニフォーム・サンプラバインドを設定する（未使用 uniform はホスト側で無視される）
+priv fn setup_pbr_program(
+    r: RenderState, prog: u32, vp: app19.math.Mat4, cam_a: [f32; 3],
+    mob_a: [f32; 1], q_a: [f32; 1], smp_a: [f32; 1],
+) needs { app19.host.Gl } {
+    app19.host.Gl.use_prog(prog)
+    app19.host.Gl.floats(prog, "uVP", vp.m)
+    app19.host.Gl.floats(prog, "uLightVP", r.last_light_vp.m)
+    app19.host.Gl.floats(prog, "uCamPos", cam_a)
+    app19.host.Gl.floats(prog, "uMobile", mob_a)
+    app19.host.Gl.floats(prog, "uQual", q_a)
+    app19.host.Gl.floats(prog, "uSimpleMode", smp_a)
+    let u0: [f32; 1] = [0.0]
+    let u1: [f32; 1] = [1.0]
+    let u2: [f32; 1] = [2.0]
+    let u3: [f32; 1] = [3.0]
+    let u4: [f32; 1] = [4.0]
+    let u5: [f32; 1] = [5.0]
+    let u6: [f32; 1] = [6.0]
+    let u7: [f32; 1] = [7.0]
+    let u8: [f32; 1] = [8.0]
+    let u9: [f32; 1] = [9.0]
+    app19.host.Gl.floats(prog, "uTexPaper", u0)
+    app19.host.Gl.floats(prog, "uTexKey", u1)
+    app19.host.Gl.floats(prog, "uTexTape", u2)
+    app19.host.Gl.floats(prog, "uTexDoc", u3)
+    app19.host.Gl.floats(prog, "uShadowMap", u4)
+    app19.host.Gl.floats(prog, "uEnvLut", u7)
+    app19.host.Gl.floats(prog, "uDeskAlb", u8)
+    app19.host.Gl.floats(prog, "uDeskNrm", u9)
+    app19.host.Gl.floats(prog, "uCastTex", u6)
 }
 
 // 1フレーム全パス描画（Shadow → Main PBR MSAA → Glass/Steam → Bloom → Composite）
 pub fn render_draw(mut r: RenderState, m: app19.physics.MechState, idle_mode: bool) needs { app19.host.Gl } {
     if (r.baked_mask & 7) != 7 { return }
+    // ベンチ mask bit6：全 3D パスをスキップし、既定 FB への clear のみ（空 WebGL フレーム）
+    if (r.bench_mask & 64) != 0 {
+        app19.host.Gl.into(0, r.out_w, r.out_h, 1)
+        r.last_ssao = false
+        r.last_resolve = false
+        r.last_resolve_flags = 0
+        r.last_bloom_passes = 0
+        return
+    }
+    // simpleMode 変更時は机ベイク（印刷機 AO 有無）を 1 回だけ再実行して整合を保つ
+    let sm_now: i32 = if r.simple_mode { 1 } else { 0 }
+    if r.t_desk_alb != 0 && r.desk_bake_simple != sm_now {
+        bake_desk_textures(mut r)
+    }
     let (eye, vp) = compute_camera(r, m)
     r.inv_vp = app19.math.mat4_inv(vp)
 
+    let use_msaa: bool = msaa_enabled(r)
+    let no_bloom: bool = (r.bench_mask & 2) != 0
+
     // 品質ティアごとのパス分岐を診断用に記録（Tier 2: SSAO+Resolve(深度)+Bloom / Tier 1: Resolve(色のみ) / Tier 0: 直接描画）
-    r.last_ssao = r.quality_tier >= 2
-    r.last_resolve = r.quality_tier >= 1
-    r.last_resolve_flags = if r.quality_tier >= 2 { 1 } else { 0 }
-    r.last_bloom_passes = if r.quality_tier < 2 {
+    // モバイルは SSAO を省略するため深度 blit も行わない（PC は従来どおり Tier2 で深度 blit）
+    r.last_ssao = r.quality_tier >= 2 && !r.mobile_mode
+    r.last_resolve = use_msaa
+    r.last_resolve_flags = if use_msaa && r.quality_tier >= 2 && !r.mobile_mode { 1 } else { 0 }
+    r.last_bloom_passes = if r.quality_tier < 2 || no_bloom {
         0
     } else if r.mobile_mode {
         3
@@ -536,7 +767,9 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState, idle_mode: bo
     let light_vp = app19.math.mat4_mul(l_proj, l_view)
 
     // --- Pass 1: Shadow Map（Tier 0 は常時 4F・モバイル Tier 2/1 はアクティブ 2F/待機 4F、dirty 時は即更新） ---
-    let do_shadow: bool = if r.shadow_dirty {
+    let do_shadow: bool = if (r.bench_mask & 1) != 0 {
+        false
+    } else if r.shadow_dirty {
         true
     } else if r.quality_tier <= 0 {
         (r.shadow_frame % 4) == 0
@@ -566,64 +799,58 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState, idle_mode: bo
     let qf: f32 = if r.quality_tier <= 0 { 0.0 } else if r.quality_tier == 1 { 1.0 } else { 2.0 }
     let q_a: [f32; 1] = [qf]
 
-    // --- Pass 2: Main PBR Scene（Tier 0 は MSAA を使わずシングルサンプルの fbo_resolved へ直接描画） ---
-    if r.quality_tier >= 1 {
+    // --- Pass 2: Main PBR Scene（Tier 0 / ベンチ msaa=0 は MSAA を使わず fbo_resolved へ直接描画） ---
+    if use_msaa {
         app19.host.Gl.into(r.fbo_msaa, r.ren_w, r.ren_h, 1 | 2)
     } else {
         app19.host.Gl.into(r.fbo_resolved, r.ren_w, r.ren_h, 1 | 2)
     }
     app19.host.Gl.state(1 | 2)
-    app19.host.Gl.use_prog(r.prog_pbr)
-    app19.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
-    app19.host.Gl.floats(r.prog_pbr, "uLightVP", r.last_light_vp.m)
     let cam_a: [f32; 3] = [eye.x, eye.y, eye.z]
-    app19.host.Gl.floats(r.prog_pbr, "uCamPos", cam_a)
     let tm_a: [f32; 1] = [m.clock]
-    app19.host.Gl.floats(r.prog_pbr, "uTime", tm_a)
     let mob_a: [f32; 1] = [if r.mobile_mode { 1.0 } else { 0.0 }]
-    app19.host.Gl.floats(r.prog_pbr, "uMobile", mob_a)
-    app19.host.Gl.floats(r.prog_pbr, "uQual", q_a)
     let smp_a: [f32; 1] = [if r.simple_mode { 1.0 } else { 0.0 }]
-    app19.host.Gl.floats(r.prog_pbr, "uSimpleMode", smp_a)
+
+    // 3 本の不透明 PBR プログラムへ共通ユニフォーム・サンプラユニットを設定
+    setup_pbr_program(r, r.prog_tw, vp, cam_a, mob_a, q_a, smp_a)
+    setup_pbr_program(r, r.prog_props, vp, cam_a, mob_a, q_a, smp_a)
+    setup_pbr_program(r, r.prog_desk, vp, cam_a, mob_a, q_a, smp_a)
 
     app19.host.Gl.bind(0, r.tex_paper)
     app19.host.Gl.bind(1, r.tex_key)
     app19.host.Gl.bind(2, r.tex_tape)
     app19.host.Gl.bind(3, r.tex_doc)
     app19.host.Gl.bind(4, 20000 + r.fbo_shadow)
-    app19.host.Gl.bind(5, r.tex_wood)
+    // GPU 事前ベイク木目テクスチャ（ターゲットテクスチャ）
+    app19.host.Gl.bind(5, 10000 + r.t_wood)
     // フェーズ7 P7-2：鋳鉄エナメル事前ベイクテクスチャ（ユニット6）
     app19.host.Gl.bind(6, r.tex_cast)
+    // 起動時 GPU ベイク：env LUT（7）・机 albedo+rough（8）・机法線（9）
+    app19.host.Gl.bind(7, 10000 + r.t_env_lut)
+    app19.host.Gl.bind(8, 10000 + r.t_desk_alb)
+    app19.host.Gl.bind(9, 10000 + r.t_desk_nrm)
     let u0: [f32; 1] = [0.0]
     let u1: [f32; 1] = [1.0]
     let u2: [f32; 1] = [2.0]
     let u3: [f32; 1] = [3.0]
-    let u4: [f32; 1] = [4.0]
-    let u5: [f32; 1] = [5.0]
-    let u6: [f32; 1] = [6.0]
-    app19.host.Gl.floats(r.prog_pbr, "uTexPaper", u0)
-    app19.host.Gl.floats(r.prog_pbr, "uTexKey", u1)
-    app19.host.Gl.floats(r.prog_pbr, "uTexTape", u2)
-    app19.host.Gl.floats(r.prog_pbr, "uTexDoc", u3)
-    app19.host.Gl.floats(r.prog_pbr, "uShadowMap", u4)
-    app19.host.Gl.floats(r.prog_pbr, "uTexWood", u5)
-    app19.host.Gl.floats(r.prog_pbr, "uCastTex", u6)
 
-    draw_opaque_scene(r, m, r.prog_pbr, false)
+    draw_opaque_scene(r, m, 0, false)
 
-    // --- Pass 3: 透過ガラス（眼鏡レンズ）＆コーヒー湯気 ---
-    app19.host.Gl.state(1 | 4)
-    app19.host.Gl.use_prog(r.prog_glass)
-    app19.host.Gl.floats(r.prog_glass, "uVP", vp.m)
-    app19.host.Gl.floats(r.prog_glass, "uModel", app19.math.mat4_id().m)
-    app19.host.Gl.floats(r.prog_glass, "uCamPos", cam_a)
-    app19.host.Gl.floats(r.prog_glass, "uTime", tm_a)
-    app19.host.Gl.floats(r.prog_glass, "uMobile", mob_a)
-    app19.host.Gl.draw(r.m_glass_steam, 1)
+    // --- Pass 3: 透過ガラス（眼鏡レンズ）＆コーヒー湯気（ベンチ mask bit2 でスキップ） ---
+    if (r.bench_mask & 4) == 0 {
+        app19.host.Gl.state(1 | 4)
+        app19.host.Gl.use_prog(r.prog_glass)
+        app19.host.Gl.floats(r.prog_glass, "uVP", vp.m)
+        app19.host.Gl.floats(r.prog_glass, "uModel", app19.math.mat4_id().m)
+        app19.host.Gl.floats(r.prog_glass, "uCamPos", cam_a)
+        app19.host.Gl.floats(r.prog_glass, "uTime", tm_a)
+        app19.host.Gl.floats(r.prog_glass, "uMobile", mob_a)
+        app19.host.Gl.draw(r.m_glass_steam, 1)
+    }
 
-    // MSAA Resolve（Tier 0 は直接描画のため Resolve ゼロ。Tier 1 は SSAO 無効なので深度 blit も省略）
-    if r.quality_tier >= 1 {
-        let resolve_flags: u32 = if r.quality_tier >= 2 { 1 } else { 0 }
+    // MSAA Resolve（Tier 0 / ベンチ msaa=0 は直接描画のため Resolve ゼロ。Tier 1・モバイルは SSAO 無効なので深度 blit も省略）
+    if use_msaa {
+        let resolve_flags: u32 = if r.quality_tier >= 2 && !r.mobile_mode { 1 } else { 0 }
         app19.host.Gl.resolve(r.fbo_msaa, r.fbo_resolved, r.ren_w, r.ren_h, resolve_flags)
     }
 
@@ -632,7 +859,7 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState, idle_mode: bo
     let bh1: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
     let bw2: u32 = if r.ren_w / 4 > 1 { r.ren_w / 4 } else { 1 }
     let bh2: u32 = if r.ren_h / 4 > 1 { r.ren_h / 4 } else { 1 }
-    let bloom_mode: f32 = if r.quality_tier < 2 {
+    let bloom_mode: f32 = if r.quality_tier < 2 || no_bloom {
         0.0
     } else if r.mobile_mode {
         2.0
@@ -641,7 +868,9 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState, idle_mode: bo
     }
     let bloom1_id: u32 = r.fbo_resolved
     let bloom2_id: u32 = r.fbo_resolved
-    if r.quality_tier >= 2 {
+    // Tier 2 のときだけ Bloom FBO を遅延確保（未確保・欠損時のみ生成）
+    ensure_bloom_targets(mut r)
+    if r.quality_tier >= 2 && !no_bloom {
         if r.mobile_mode {
             // モバイル Tier 2：ren/4 の 1 段 Bloom（Extract → Blur H → Blur V の 3 パス）
             app19.host.Gl.state(0)

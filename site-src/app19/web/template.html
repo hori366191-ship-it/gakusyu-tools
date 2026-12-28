@@ -1144,6 +1144,8 @@
   let maxAniso = 1, anisoStatic = 1, anisoPaper = 1, maxSamples = 0, floatLinear = false, halfLinear = false;
   let hdrColorSupported = false, activeSamples = 0, activeHdrFmt = 'RGBA8';
   let emptyVao = null, contextLost = false, restoreCount = 0;
+  // TBDR 向け深度 invalidation 用：直近の resolved ターゲットと、最終 Composite 描画後の破棄予約
+  let lastResolvedTarget = 0, compositeInvalidateTarget = 0;
   const programs = [null], uniformLocs = [null], meshes = [null], textures = [null], targets = [null];
   let drawCalls = 0, wasmMemory = null, wasmExports = null, appHandle = 0;
   const td = new TextDecoder('utf-8');
@@ -1202,7 +1204,10 @@
     maxSamples = Math.min(isMobile ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES) || 0);
     hdrColorSupported = !!(extColorFloat || extColorHalf);
     activeSamples = maxSamples;
-    activeHdrFmt = hdrColorSupported ? 'RGBA16F' : 'RGBA8';
+    // 初期値（実際の採用フォーマットは gl_target の作成結果で確定する）
+    activeHdrFmt = extColorFloat ? 'R11F_G11F_B10F' : (hdrColorSupported ? 'RGBA16F' : 'RGBA8');
+    lastResolvedTarget = 0;
+    compositeInvalidateTarget = 0;
     programs.length = 1;
     uniformLocs.length = 1;
     meshes.length = 1;
@@ -1210,12 +1215,25 @@
     targets.length = 1;
     tapeTexAllocated = false;
     paperTexAllocated = false;
+    staticStrCache.clear();
     emptyVao = gl.createVertexArray();
   }
   function memU8() { return new Uint8Array(wasmMemory.buffer); }
   function memU32() { return new Uint32Array(wasmMemory.buffer); }
   function memF32() { return new Float32Array(wasmMemory.buffer); }
   function readStr(ptr, len) { return td.decode(memU8().subarray(ptr >>> 0, (ptr >>> 0) + (len >>> 0))); }
+  // WASM 静的文字列（uniform 名など）のデコード結果キャッシュ（ptr:len キー・メモリ成長後も内容不変）
+  const staticStrCache = new Map();
+  function readStaticStr(ptr, len) {
+    const p = ptr >>> 0, n = len >>> 0;
+    const key = p + ':' + n;
+    let s = staticStrCache.get(key);
+    if (s === undefined) {
+      s = td.decode(memU8().subarray(p, p + n));
+      staticStrCache.set(key, s);
+    }
+    return s;
+  }
 
   function compileShader(type, src) {
     const sh = gl.createShader(type);
@@ -3170,6 +3188,8 @@
     wasmExports?.app_set_view?.(appHandle, viewMode);
     // 終了時（視点切替・シャドウ更新）の直後スパイクを適応判定から除外
     markAdaptiveSkipFrames();
+    // ズームアウト開始時に保留中の用紙ミップを 1 回だけ確定して LINEAR_MIPMAP_LINEAR へ復帰
+    flushPaperMipIfDirty();
     saveSessionSnapshot();
   }
 
@@ -3451,7 +3471,11 @@
   let paperFullSignature = '';             // 直近の全面描画時の構造シグネチャ
   let paperFullUpdates = 0;
   let paperPartialUpdates = 0;
-  let paperPartialMipUploads = 0;          // 帯部分更新で generateMipmap によりミップを再生成した回数
+  let paperPartialMipUploads = 0;          // 帯部分更新のミップ確定（flushPaperMipIfDirty の generateMipmap）回数
+  // 打鍵中の mip 再生成デバウンス：帯更新直後は LINEAR で参照し、250ms 静止後に 1 回だけ mip を確定する
+  const PAPER_MIP_DEBOUNCE_MS = 250;
+  let paperMipDirty = false;               // 帯部分更新でミップが未確定のとき true
+  let paperMipTimer = 0;                   // デバウンスタイマー ID
   // 部分転送専用の帯キャンバス（高さは実際の帯高 bandH <= PAPER_BAND_MAX_H）
   const paperBandCanvas = document.createElement('canvas');
   paperBandCanvas.width = 1024;
@@ -3476,6 +3500,28 @@
   function markTapeDirty() {
     tapeDirty = true;
     wakeLoop(true);
+  }
+  // 保留中の用紙ミップを 1 回だけ確定し、TEXTURE_MIN_FILTER を LINEAR_MIPMAP_LINEAR へ復帰させる
+  function flushPaperMipIfDirty() {
+    if (paperMipTimer) { clearTimeout(paperMipTimer); paperMipTimer = 0; }
+    if (!paperMipDirty) return;
+    if (!isGlReady() || !wasmExports || !appHandle) return;
+    const texId = wasmExports.app_paper_tex_id ? (wasmExports.app_paper_tex_id(appHandle) >>> 0) : 0;
+    const tex = textures[texId];
+    if (!tex) return;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    paperMipDirty = false;
+    paperPartialMipUploads++;
+  }
+  // 連続打鍵中は 250ms タイマーを延長し続け、打鍵が止まったときに 1 回だけミップを確定する
+  function schedulePaperMipDebounce() {
+    if (paperMipTimer) clearTimeout(paperMipTimer);
+    paperMipTimer = setTimeout(() => {
+      paperMipTimer = 0;
+      flushPaperMipIfDirty();
+    }, PAPER_MIP_DEBOUNCE_MS);
   }
 
   // 部分更新の前提となる用紙構造（履歴長・基準行・表示モード・問題状態・ユーザー名）のシグネチャ
@@ -3947,8 +3993,9 @@
     } else {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, paperCanvas);
     }
-    // 全面更新は従来どおり即時ミップ生成（部分更新側は帯ごとの即時転送で整合させる）
-    gl.generateMipmap(gl.TEXTURE_2D);
+    // 全面更新は保留中のデバウンスを破棄し、即時 1 回だけミップを確定して LINEAR_MIPMAP_LINEAR へ戻す
+    paperMipDirty = true;
+    flushPaperMipIfDirty();
     paperFullSignature = computePaperStructureSignature();
     paperFullUpdates++;
   }
@@ -4062,9 +4109,11 @@
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, bandY, w, bandH, gl.RGBA, gl.UNSIGNED_BYTE, paperBandCanvas);
     paperPartialUpdates++;
-    // 4. mip チェーンは GPU の generateMipmap を即時 1 回だけ実行して再生成する
-    gl.generateMipmap(gl.TEXTURE_2D);
-    paperPartialMipUploads++;
+    // 4. 打鍵中は即時 generateMipmap を走らせず、MIN_FILTER を LINEAR に切り替えて未更新ミップ参照を防ぐ。
+    //    250ms のデバウンス後に flushPaperMipIfDirty() で 1 回だけミップを確定し LINEAR_MIPMAP_LINEAR へ戻す
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    paperMipDirty = true;
+    schedulePaperMipDebounce();
   }
 
   // 3. 左下アンティーク原稿用紙へ拡大しても本物に読める英文タイプライター原稿を合成転送！
@@ -4748,7 +4797,7 @@
     const src = `self.onmessage = async (e) => { try {
       let mem = null; const noop = () => 0;
       const env = { gl_program:noop, gl_use:noop, gl_floats:noop, gl_bind:noop, gl_mesh:noop, gl_draw:noop,
-        gl_image:noop, gl_table:noop, gl_target:noop, gl_free:noop, gl_into:noop, gl_resolve:noop, gl_state:noop, gl_full:noop,
+        gl_image:noop, gl_table:noop, gl_target:noop, gl_bake_target:noop, gl_bake_mips:noop, gl_free:noop, gl_into:noop, gl_resolve:noop, gl_state:noop, gl_full:noop,
         host_sfx:noop, host_layer:noop, host_status:noop,
         host_pcm(id, ptr, len) {
           const copy = new Float32Array(new Float32Array(mem.buffer, (ptr >>> 0), len >>> 0));
@@ -4805,7 +4854,7 @@
     gl_floats(prog, namePtr, nameLen, dataPtr, dataLen) {
       if (!isGlReady()) return;
       const pid = prog >>> 0, p = programs[pid]; if (!p) return;
-      const name = readStr(namePtr, nameLen);
+      const name = readStaticStr(namePtr, nameLen);
       const cache = uniformLocs[pid];
       let e = cache.get(name);
       if (e === undefined) { e = { loc: gl.getUniformLocation(p, name), isInt: false }; cache.set(name, e); }
@@ -4874,6 +4923,69 @@
       if (extAniso && aniso > 1) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
       return id;
     },
+    // GPU 事前ベイク用カラー専用 FBO ターゲット（kind: 0=HDR env LUT / 1=RGBA8 desk / 2=RGBA8 wood REPEAT）
+    gl_bake_target(w, h, kind) {
+      if (!isGlReady()) return 0;
+      const tw = Math.max(1, w >>> 0), th = Math.max(1, h >>> 0), k = kind >>> 0;
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      let colorTex = null;
+      let ok = false;
+      let fmtName = '';
+      if (k === 0) {
+        // HDR カラー専用（env LUT）：R11F_G11F_B10F → RGBA16F → RGBA8
+        const cands = [];
+        if (extColorFloat) cands.push({ name: 'R11F_G11F_B10F', fmt: gl.R11F_G11F_B10F, texFmt: gl.RGB, type: gl.UNSIGNED_INT_10F_11F_11F_REV });
+        if (hdrColorSupported) cands.push({ name: 'RGBA16F', fmt: gl.RGBA16F, texFmt: gl.RGBA, type: gl.HALF_FLOAT });
+        cands.push({ name: 'RGBA8', fmt: gl.RGBA8, texFmt: gl.RGBA, type: gl.UNSIGNED_BYTE });
+        for (const c of cands) {
+          if (colorTex) { gl.deleteTexture(colorTex); colorTex = null; }
+          colorTex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, colorTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, c.fmt, tw, th, 0, c.texFmt, c.type, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) { ok = true; fmtName = c.name; break; }
+        }
+      } else {
+        // RGBA8 カラー専用（k=1: desk alb/nrm CLAMP / k=2: wood REPEAT）
+        colorTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, colorTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        const wrap = (k === 2) ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTex, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) { ok = true; fmtName = 'RGBA8'; }
+      }
+      if (!ok) {
+        if (colorTex) gl.deleteTexture(colorTex);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.deleteFramebuffer(fbo);
+        recordError('Bake framebuffer incomplete (kind=' + k + ')');
+        return 0;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const id = targets.length;
+      targets.push({ fbo, colorTex, depthTex: null, colorRb: null, depthRb: null, w: tw, h: th, kind: 16 + k, hdrFmt: fmtName });
+      return id;
+    },
+    gl_bake_mips(targetId) {
+      if (!isGlReady()) return;
+      const t = targets[targetId >>> 0];
+      if (!t || !t.colorTex) return;
+      gl.bindTexture(gl.TEXTURE_2D, t.colorTex);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      const aniso = (t.kind === 18) ? anisoStatic : 0;
+      if (extAniso && aniso > 1) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
+    },
     gl_table() { return 0; },
     gl_target(w, h, kind) {
       if (!isGlReady()) return 0;
@@ -4918,19 +5030,19 @@
           if (lastSt === gl.FRAMEBUFFER_COMPLETE) { ok = true; break; }
         }
       } else if (k === 1) {
-        // MSAA メインターゲット：RGBA16F (maxSamples→2→0) → RGBA8 (2→0) 段階フォールバック
+        // MSAA メインターゲット：R11F_G11F_B10F (maxSamples→2→0) → RGBA16F → RGBA8 段階フォールバック
+        // 32bit HDR（帯域半分・LINEAR 標準対応）を最優先し、失敗時は従来どおり RGBA16F → RGBA8 へ落とす
         const cands = [];
-        const addForFmt = (isHdr) => {
-          const fmt = isHdr ? gl.RGBA16F : gl.RGBA8;
-          const type = isHdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+        const addForFmt = (name, isHdr, fmt, texFmt, type, linearAlways) => {
           const sList = [];
           if (maxSamples >= 4) sList.push(4);
           if (maxSamples >= 2) sList.push(2);
           sList.push(0);
-          for (const samples of sList) cands.push({ isHdr, fmt, type, samples });
+          for (const samples of sList) cands.push({ name, isHdr, fmt, texFmt, type, linearAlways, samples });
         };
-        if (hdrColorSupported) addForFmt(true);
-        addForFmt(false);
+        if (extColorFloat) addForFmt('R11F_G11F_B10F', true, gl.R11F_G11F_B10F, gl.RGB, gl.UNSIGNED_INT_10F_11F_11F_REV, true);
+        if (hdrColorSupported) addForFmt('RGBA16F', true, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false);
+        addForFmt('RGBA8', false, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, false);
 
         for (const c of cands) {
           clearAttachments();
@@ -4944,10 +5056,10 @@
             gl.renderbufferStorageMultisample(gl.RENDERBUFFER, c.samples, gl.DEPTH_COMPONENT24, tw, th);
             gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
           } else {
-            const flt = (c.isHdr && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
+            const flt = (c.isHdr && !c.linearAlways && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
             colorTex = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, colorTex);
-            gl.texImage2D(gl.TEXTURE_2D, 0, c.fmt, tw, th, 0, gl.RGBA, c.type, null);
+            gl.texImage2D(gl.TEXTURE_2D, 0, c.fmt, tw, th, 0, c.texFmt, c.type, null);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, flt);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, flt);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -4966,22 +5078,30 @@
           if (lastSt === gl.FRAMEBUFFER_COMPLETE) {
             if (!c.isHdr) hdrColorSupported = false;
             activeSamples = c.samples;
-            activeHdrFmt = c.isHdr ? 'RGBA16F' : 'RGBA8';
+            activeHdrFmt = c.name;
             ok = true;
             break;
           }
         }
       } else {
-        // Resolved (k===2) / Bloom (k===3)：RGBA16F → RGBA8 フォールバック
-        const fmtCands = hdrColorSupported
-          ? [{ isHdr: true, fmt: gl.RGBA16F, type: gl.HALF_FLOAT }, { isHdr: false, fmt: gl.RGBA8, type: gl.UNSIGNED_BYTE }]
-          : [{ isHdr: false, fmt: gl.RGBA8, type: gl.UNSIGNED_BYTE }];
+        // Resolved (k===2) / Bloom (k===3)：R11F_G11F_B10F → RGBA16F → RGBA8 フォールバック
+        const fmtCands = [];
+        if (extColorFloat) {
+          fmtCands.push({
+            name: 'R11F_G11F_B10F', isHdr: true, fmt: gl.R11F_G11F_B10F, texFmt: gl.RGB,
+            type: gl.UNSIGNED_INT_10F_11F_11F_REV, linearAlways: true,
+          });
+        }
+        if (hdrColorSupported) {
+          fmtCands.push({ name: 'RGBA16F', isHdr: true, fmt: gl.RGBA16F, texFmt: gl.RGBA, type: gl.HALF_FLOAT, linearAlways: false });
+        }
+        fmtCands.push({ name: 'RGBA8', isHdr: false, fmt: gl.RGBA8, texFmt: gl.RGBA, type: gl.UNSIGNED_BYTE, linearAlways: false });
         for (const c of fmtCands) {
           clearAttachments();
-          const flt = (c.isHdr && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
+          const flt = (c.isHdr && !c.linearAlways && !halfLinear && !floatLinear) ? gl.NEAREST : gl.LINEAR;
           colorTex = gl.createTexture();
           gl.bindTexture(gl.TEXTURE_2D, colorTex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, c.fmt, tw, th, 0, gl.RGBA, c.type, null);
+          gl.texImage2D(gl.TEXTURE_2D, 0, c.fmt, tw, th, 0, c.texFmt, c.type, null);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, flt);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, flt);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -4999,7 +5119,7 @@
           }
           lastSt = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
           if (lastSt === gl.FRAMEBUFFER_COMPLETE) {
-            if (!c.isHdr) { hdrColorSupported = false; activeHdrFmt = 'RGBA8'; }
+            if (!c.isHdr) { hdrColorSupported = false; activeHdrFmt = 'RGBA8'; } else { activeHdrFmt = c.name; }
             ok = true;
             break;
           }
@@ -5032,6 +5152,9 @@
     gl_into(targetId, w, h, clearFlags) {
       if (!isGlReady()) return;
       const t = (targetId >>> 0) === 0 ? null : targets[targetId >>> 0];
+      if (t && t.kind === 2) lastResolvedTarget = targetId >>> 0;
+      // 最終 Composite パス（既定フレームバッファへ描画）の開始：Tier 0/1 は深度を読まないため描画後に破棄する
+      if (!t) compositeInvalidateTarget = (qualityTier <= 1) ? lastResolvedTarget : 0;
       gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null);
       gl.viewport(0, 0, w >>> 0, h >>> 0);
       let mask = 0;
@@ -5050,6 +5173,8 @@
       gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       if (withDepth && (s.depthRb || s.depthTex)) gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       if (s.colorRb) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+      // Tier 1（深度 blit なし）の resolved 深度は Composite でも読まないため破棄し、TBDR の無駄な書き戻しを防ぐ
+      if (!withDepth && d.depthTex) gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
     },
@@ -5062,7 +5187,21 @@
       else gl.disable(gl.BLEND);
       if (f & 16) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE);
     },
-    gl_full() { if (!isGlReady()) return; gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); drawCalls++; },
+    gl_full() {
+      if (!isGlReady()) return;
+      gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); drawCalls++;
+      // Composite 描画後：Tier 0/1 の resolved 深度を破棄（次フレームで不要なタイル書き戻しを避ける）
+      if (compositeInvalidateTarget) {
+        const rid = compositeInvalidateTarget;
+        compositeInvalidateTarget = 0;
+        const rt = targets[rid];
+        if (rt && rt.depthTex && qualityTier <= 1) {
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, rt.fbo);
+          gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        }
+      }
+    },
     host_pcm(id, ptr, len) { storePcm(id >>> 0, new Float32Array(memF32().subarray((ptr >>> 0) >> 2, ((ptr >>> 0) >> 2) + (len >>> 0)))); },
     host_sfx(id, gain, pan, pitch) { const sid = id >>> 0; recordSfxHistory(sid); playSfx(sid, gain, pan, pitch); },
     host_layer() {},
@@ -7483,8 +7622,9 @@
   }
 
   // 静止フレーム（またはモーダル表示中の静止）で rAF を完全に止める
-  // （GL コマンドは発行しない。未確定ミップは flushDynamicTextures() 経由で描画フレーム内に確定させる）
+  // （直接の GL コマンドは発行しない。保留中の用紙ミップだけはスリープ直前に 1 回確定させる）
   function enterLoopSleep() {
+    flushPaperMipIfDirty();
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = 0;
@@ -8031,27 +8171,29 @@
     // フェーズ10：5 段階自動品質プロファイル（60/90/120Hz の expectedMs 基準・バックオフ・スパイク除外）
     // resting は前フレームの実描画有無（drew === 0）。静止スキップやスリープ復帰直後は eligible から外れ、
     // 実描画フレームだけが slow/fast の評価対象になる
-    const adv = evaluateAdaptiveFrame({
-      step: adaptiveStep,
-      slowStreak,
-      fastStreak,
-      recoverCooldown,
-      recoverBackoff,
-      skipFrames: adaptiveSkipFrames,
-      targetFps,
-      interacted,
-      resting,
-      scaleLocked,
-      tierLocked,
-      expectedMs,
-    }, measuredMs);
-    slowStreak = adv.slowStreak;
-    fastStreak = adv.fastStreak;
-    recoverCooldown = adv.recoverCooldown;
-    recoverBackoff = adv.recoverBackoff;
-    adaptiveSkipFrames = adv.skipFrames;
-    if (adv.dropped) idleStepUpArmed = true;
-    if (adv.changed) applyAdaptiveStep(adv.step, adv.dropped ? 'drop' : (adv.recovered ? 'recover' : 'unknown'), measuredMs);
+    if (!benchActive) {
+      const adv = evaluateAdaptiveFrame({
+        step: adaptiveStep,
+        slowStreak,
+        fastStreak,
+        recoverCooldown,
+        recoverBackoff,
+        skipFrames: adaptiveSkipFrames,
+        targetFps,
+        interacted,
+        resting,
+        scaleLocked,
+        tierLocked,
+        expectedMs,
+      }, measuredMs);
+      slowStreak = adv.slowStreak;
+      fastStreak = adv.fastStreak;
+      recoverCooldown = adv.recoverCooldown;
+      recoverBackoff = adv.recoverBackoff;
+      adaptiveSkipFrames = adv.skipFrames;
+      if (adv.dropped) idleStepUpArmed = true;
+      if (adv.changed) applyAdaptiveStep(adv.step, adv.dropped ? 'drop' : (adv.recovered ? 'recover' : 'unknown'), measuredMs);
+    }
     // フェーズ10：DPR 変化と sizeDirty のときだけリサイズ同期（毎フレームのレイアウト読み取りを廃止）
     const dprNow = window.devicePixelRatio || 1;
     if (dprNow !== lastDevicePixelRatio) {
@@ -8063,26 +8205,36 @@
     // フェーズ6：巻き戻し位置に応じた紙テクスチャ基準行の自動リベース（描画前に同期）
     syncPaperViewBase();
     flushDynamicTextures();
+    if (benchActive && wasmExports && appHandle) {
+      // ベンチ中は毎フレーム必ずフル描画を継続させる（rest_frames リセット＋shadow_dirty で描画パスを固定）
+      if (typeof wasmExports.app_set_view === 'function') {
+        const vm = (typeof wasmExports.app_view_mode === 'function') ? (wasmExports.app_view_mode(appHandle) >>> 0) : 0;
+        wasmExports.app_set_view(appHandle, vm);
+      }
+    }
     drawCalls = 0;
     const t0 = performance.now();
     const drew = wasmExports.app_frame(appHandle, dt, 1) >>> 0;
     cpuMs = performance.now() - t0;
     resting = drew === 0;
     if (autotestMonitor) autotestMonitor.recordFrame(measuredMs, cpuMs, drew);
+    if (benchMonitor) benchMonitor.recordFrame(measuredMs, cpuMs, drew);
     // 静止（実描画なし）が続く時間を計測し、十分落ち着いたら降格バックオフを初期化する
-    if (resting) {
-      const perfNowRest = performance.now();
-      if (!restingSincePerf) restingSincePerf = perfNowRest;
-      const restIdleMs = perfNowRest - restingSincePerf;
-      if (shouldResetAdaptiveBackoffOnIdle(restIdleMs)) {
-        resetAdaptiveBackoffState();
-        if (shouldTryIdleStepUp(adaptiveStep, scaleLocked, tierLocked, restIdleMs, idleStepUpArmed)) {
-          idleStepUpArmed = false;
-          applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
+    if (!benchActive) {
+      if (resting) {
+        const perfNowRest = performance.now();
+        if (!restingSincePerf) restingSincePerf = perfNowRest;
+        const restIdleMs = perfNowRest - restingSincePerf;
+        if (shouldResetAdaptiveBackoffOnIdle(restIdleMs)) {
+          resetAdaptiveBackoffState();
+          if (shouldTryIdleStepUp(adaptiveStep, scaleLocked, tierLocked, restIdleMs, idleStepUpArmed)) {
+            idleStepUpArmed = false;
+            applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
+          }
         }
+      } else {
+        restingSincePerf = 0;
       }
-    } else {
-      restingSincePerf = 0;
     }
     updateAudioPeak();
     frameCounter++;
@@ -8129,7 +8281,7 @@
     const isBusy = (wasmExports && typeof wasmExports.app_is_busy === 'function' && appHandle)
       ? (wasmExports.app_is_busy(appHandle) | 0)
       : 1;
-    const want30 = ((isBusy === 0) || anySheetOpen()) && ((ts - lastInputTs) >= 2500);
+    const want30 = !benchActive && ((isBusy === 0) || anySheetOpen()) && ((ts - lastInputTs) >= 2500);
     const nextTargetFps = want30 ? 30 : 60;
     // 30fps 待機から 60fps へ復帰した直後は、間引いていたフレームの間隔を評価しない（誤降格防止）
     if (prevTargetFps < 60 && nextTargetFps === 60) {
@@ -8154,9 +8306,11 @@
     const drew = stepFrame(dt, elapsedMs);
     // フェーズ7 P7-3：完全静止（app_frame==0）またはモーダル表示中の静止で rAF を完全スリープ
     // （診断パネル表示中は FPS 表示更新のため継続。入力・シート開閉・リサイズ等の wakeLoop で即復帰）
-    if (!diagOpen && (drew === 0 || (anySheetOpen() && resting))) {
-      // ミップは部分更新時に即時転送済みのため、静止時は追加の描画フレームを待たずスリープする
-      enterLoopSleep();
+    if (!benchActive) {
+      if (!diagOpen && (drew === 0 || (anySheetOpen() && resting))) {
+        // ミップは部分更新時に即時転送済みのため、静止時は追加の描画フレームを待たずスリープする
+        enterLoopSleep();
+      }
     }
   }
 
@@ -8625,6 +8779,7 @@
           paperPartialUpdates,
           paperPartialMipUploads,
           paperFullUpdates,
+          paperMipDirty,
           wasmResizeApplied,
           bgmOutputConnected: !!(gymPlayer && typeof gymPlayer.getState === 'function' && gymPlayer.getState().outputConnected),
         };
@@ -8640,6 +8795,7 @@
           paperPartialUpdates,
           paperPartialMipUploads,
           paperFullUpdates,
+          paperMipDirty,
           bgmOutputConnected: !!(bgmState && bgmState.outputConnected),
           diagOpen,
           resting,
@@ -8687,10 +8843,27 @@
     if (AUTOTEST_ENABLED) {
       runAutotestScenario();
     }
+    if (AUTOTEST_BENCH_ENABLED) {
+      runAutotestBenchScenario();
+    }
   }
 
   // --- ?autotest=1：実機自動計測ランナー（完全オプトイン。通常 URL では DOM/通信/監視を一切行わない） ---
   const AUTOTEST_ENABLED = urlParamsInit.get('autotest') === '1';
+  // ?autotest=bench：既存 ?autotest=1 とは独立したパス別アブレーション診断モード
+  const AUTOTEST_BENCH_ENABLED = urlParamsInit.get('autotest') === 'bench';
+  const AUTOTEST_BENCH_WARMUP_FRAMES = 8;
+  const AUTOTEST_BENCH_MIN_MS = 1200;
+  const AUTOTEST_BENCH_MIN_FRAMES = 20;
+  const AUTOTEST_BENCH_MAX_MS = 2500;
+  let benchActive = false;
+  let benchRunning = false;
+  let benchMonitor = null;
+  let benchBanner = null;
+  let benchBannerStatus = null;
+  let benchHiddenOverlays = null;
+  let benchResultCard = null;
+  let benchReport = null;
   let autotestMonitor = null;
   let autotestReport = null;
   let autotestRunning = false;
@@ -9035,6 +9208,272 @@
     window.__app19AutotestResult = report;
     updateAutotestBannerDone(report);
     autotestRunning = false;
+  }
+
+  // --- ?autotest=bench：パス別アブレーション診断ランナー（完全オプトイン・?autotest=1 とは独立） ---
+  const AUTOTEST_BENCH_STEPS = [
+    { name: 'full_t2_msaa2', mask: 0, msaa: -1, scale: 1.0, hide: false },
+    { name: 'no_shadow', mask: 1, msaa: -1, scale: 1.0, hide: false },
+    { name: 'no_bloom', mask: 2, msaa: -1, scale: 1.0, hide: false },
+    { name: 'no_trans', mask: 4, msaa: -1, scale: 1.0, hide: false },
+    { name: 'no_desk', mask: 8, msaa: -1, scale: 1.0, hide: false },
+    { name: 'no_tw', mask: 16, msaa: -1, scale: 1.0, hide: false },
+    { name: 'no_props', mask: 32, msaa: -1, scale: 1.0, hide: false },
+    { name: 'no_msaa', mask: 0, msaa: 0, scale: 1.0, hide: false },
+    { name: 'full_no_hud', mask: 0, msaa: -1, scale: 1.0, hide: true },
+    { name: 'direct_clear_only', mask: 64, msaa: -1, scale: 1.0, hide: false },
+    { name: 'clear_no_hud', mask: 64, msaa: -1, scale: 1.0, hide: true },
+    { name: 'full_scale_050', mask: 0, msaa: -1, scale: 0.5, hide: false },
+  ];
+  function createBenchMonitor() {
+    let current = null;
+    function beginStep(name) {
+      return new Promise((resolveDone) => {
+        current = {
+          name,
+          warmupLeft: AUTOTEST_BENCH_WARMUP_FRAMES,
+          startPerf: 0,
+          samples: [],
+          cpus: [],
+          done: false,
+          resolveDone,
+        };
+      });
+    }
+    function recordFrame(elapsedMs, cpu, drew) {
+      const c = current;
+      if (!c) return;
+      if (c.warmupLeft > 0) { c.warmupLeft--; return; }
+      if (!c.startPerf) c.startPerf = performance.now();
+      if (Number.isFinite(elapsedMs)) c.samples.push(elapsedMs);
+      if (Number.isFinite(cpu)) c.cpus.push(cpu);
+      if (c.done) return;
+      const wall = performance.now() - c.startPerf;
+      const n = c.samples.length;
+      if ((wall >= AUTOTEST_BENCH_MIN_MS && n >= AUTOTEST_BENCH_MIN_FRAMES) || wall >= AUTOTEST_BENCH_MAX_MS) {
+        c.done = true;
+        try { c.resolveDone(); } catch (_) {}
+      }
+    }
+    function endStep(stepCfg) {
+      const c = current;
+      current = null;
+      if (!c) return null;
+      const durationMs = c.startPerf ? Math.max(1, Math.round(performance.now() - c.startPerf)) : 0;
+      const sorted = c.samples.slice().sort((a, b) => a - b);
+      const n = sorted.length;
+      const sum = sorted.reduce((a, b) => a + b, 0);
+      const pct = (p) => n ? sorted[Math.min(n - 1, Math.max(0, Math.ceil(n * p) - 1))] : 0;
+      const cpuSum = c.cpus.reduce((a, b) => a + b, 0);
+      const hist = { le18: 0, b19_24: 0, b25_30: 0, b31_36: 0, gt36: 0 };
+      for (const v of sorted) {
+        if (v <= 18) hist.le18++;
+        else if (v <= 24) hist.b19_24++;
+        else if (v <= 30) hist.b25_30++;
+        else if (v <= 36) hist.b31_36++;
+        else hist.gt36++;
+      }
+      const effSamples = ((stepCfg && stepCfg.msaa === 0) || qualityTier === 0) ? 1 : activeSamples;
+      return {
+        name: c.name,
+        durationMs,
+        frames: n,
+        fpsAvg: n ? +(1000 / (sum / n)).toFixed(1) : 0,
+        elapsedAvg: n ? +(sum / n).toFixed(2) : 0,
+        elapsedP50: +pct(0.5).toFixed(2),
+        elapsedP95: +pct(0.95).toFixed(2),
+        elapsedMax: n ? +sorted[n - 1].toFixed(2) : 0,
+        cpuAvg: c.cpus.length ? +(cpuSum / c.cpus.length).toFixed(2) : 0,
+        cpuMax: c.cpus.length ? +Math.max(...c.cpus).toFixed(2) : 0,
+        outW, outH, renW, renH,
+        activeSamples: effSamples,
+        activeHdrFmt,
+        hist,
+      };
+    }
+    function reset() { current = null; }
+    return { beginStep, recordFrame, endStep, reset };
+  }
+  function ensureBenchBanner() {
+    if (benchBanner) return benchBanner;
+    if (!AUTOTEST_BENCH_ENABLED) return null;
+    const el = document.createElement('div');
+    el.id = 'autotest-bench-banner';
+    el.setAttribute('data-autotest-bench', '1');
+    el.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483000;max-width:min(760px,calc(100vw - 16px));box-sizing:border-box;background:rgba(20,16,12,0.90);color:#f5ead2;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-weight:600;line-height:1.45;padding:6px 10px;border:1px solid rgba(245,234,210,0.28);border-radius:10px;box-shadow:0 3px 14px rgba(0,0,0,0.45);';
+    const status = document.createElement('span');
+    status.setAttribute('data-role', 'status');
+    status.textContent = 'ベンチ準備中...';
+    el.appendChild(status);
+    (document.body || document.documentElement).appendChild(el);
+    benchBanner = el;
+    benchBannerStatus = status;
+    return el;
+  }
+  function updateBenchBanner(name) {
+    ensureBenchBanner();
+    if (benchBannerStatus) benchBannerStatus.textContent = 'ベンチ計測中 (' + (name || '...') + ')...';
+  }
+  // キャンバス以外の全 HTML/CSS オーバーレイ（HUD・操作バー・ボタン・backdrop-filter 要素・ベンチバナー）を display:none にする
+  function benchSetOverlaysHidden(hidden) {
+    const body = document.body;
+    if (!body) return;
+    if (hidden) {
+      if (benchHiddenOverlays) return;
+      benchHiddenOverlays = [];
+      for (const el of Array.from(body.children)) {
+        if (!el || el.id === 'gl' || el.tagName === 'SCRIPT') continue;
+        benchHiddenOverlays.push({ el, prev: el.style.display });
+        el.style.display = 'none';
+      }
+    } else {
+      if (!benchHiddenOverlays) return;
+      for (const item of benchHiddenOverlays) {
+        try { item.el.style.display = item.prev; } catch (_) {}
+      }
+      benchHiddenOverlays = null;
+    }
+  }
+  function applyBenchStep(step) {
+    benchSetOverlaysHidden(!!step.hide);
+    tierLocked = true;
+    adaptiveStep = adaptiveStepForTier(2);
+    applyQualityTier(2);
+    if (wasmExports && appHandle) {
+      if (typeof wasmExports.app_set_bench_mask === 'function') wasmExports.app_set_bench_mask(appHandle, step.mask | 0);
+      if (typeof wasmExports.app_set_bench_msaa === 'function') wasmExports.app_set_bench_msaa(appHandle, (step.msaa === undefined ? -1 : step.msaa) | 0);
+    }
+    const sc = (typeof step.scale === 'number') ? step.scale : 1.0;
+    renderScale = Math.max(0.5, Math.min(1.0, sc));
+    scaleLocked = true;
+    sizeDirty = true;
+    syncSize(true);
+    markAdaptiveSkipFrames();
+  }
+  function showBenchResultCard(result) {
+    try {
+      if (benchResultCard && benchResultCard.parentNode) benchResultCard.parentNode.removeChild(benchResultCard);
+      const el = document.createElement('div');
+      el.id = 'autotest-bench-result';
+      el.setAttribute('data-autotest-bench', 'result');
+      el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:2147483001;max-width:min(680px,calc(100vw - 16px));max-height:64vh;overflow:auto;background:rgba(20,16,12,0.92);color:#f5ead2;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;line-height:1.5;padding:8px 10px;border:1px solid rgba(245,234,210,0.28);border-radius:10px;white-space:pre;';
+      const base = Number(result.baselineP50) || 0;
+      const lines = [];
+      lines.push('BENCH ' + result.meta.activeHdrFmt + ' ' + result.meta.activeSamples + 'x baseline=' + base + 'ms');
+      lines.push('name               p50    d_ms  cpuAvg  fps  frames');
+      for (const s of result.steps) {
+        const d = +(s.elapsedP50 - base).toFixed(2);
+        lines.push(
+          String(s.name).padEnd(18) + ' ' +
+          (String(s.elapsedP50) + 'ms').padStart(7) + ' ' +
+          (((d >= 0 ? '+' : '') + d.toFixed(1)) + 'ms').padStart(7) + ' ' +
+          String(s.cpuAvg).padStart(6) + ' ' +
+          String(s.fpsAvg).padStart(4) + ' ' +
+          String(s.frames).padStart(5)
+        );
+      }
+      el.textContent = lines.join('\n');
+      (document.body || document.documentElement).appendChild(el);
+      benchResultCard = el;
+    } catch (_) {}
+  }
+  async function runAutotestBenchScenario() {
+    if (!AUTOTEST_BENCH_ENABLED || benchRunning) return;
+    benchRunning = true;
+    benchActive = true;
+    const mon = createBenchMonitor();
+    benchMonitor = mon;
+    let benchError = null;
+    const steps = [];
+    try {
+      ensureBenchBanner();
+      try { closeAllSheets(); } catch (_) {}
+      if (isPracticing) { try { stopPractice(); } catch (_) {} }
+      if (loopSleeping) wakeLoop(true);
+      for (const step of AUTOTEST_BENCH_STEPS) {
+        updateBenchBanner(step.name);
+        applyBenchStep(step);
+        await mon.beginStep(step.name);
+        const rec = mon.endStep(step);
+        if (rec) steps.push(rec);
+        await autotestWait(0);
+      }
+    } catch (err) {
+      benchError = err ? String(err && err.stack ? err.stack : err) : 'error';
+      try { mon.reset(); } catch (_) {}
+    }
+    // 計測終了後：bench_mask=0 / bench_msaa=-1 / オーバーレイ表示 / スケール・Tier ロック解除
+    try { benchSetOverlaysHidden(false); } catch (_) {}
+    try {
+      if (wasmExports && appHandle) {
+        if (typeof wasmExports.app_set_bench_mask === 'function') wasmExports.app_set_bench_mask(appHandle, 0);
+        if (typeof wasmExports.app_set_bench_msaa === 'function') wasmExports.app_set_bench_msaa(appHandle, -1);
+      }
+    } catch (_) {}
+    try {
+      if (renderScale !== 1.0) { renderScale = 1.0; sizeDirty = true; }
+      scaleLocked = false;
+      tierLocked = false;
+      adaptiveStep = adaptiveStepForTier(qualityTier);
+      syncSize(true);
+    } catch (_) {}
+    benchActive = false;
+    benchMonitor = null;
+    const baseStep = steps.find((s) => s.name === 'full_t2_msaa2') || null;
+    const baselineP50 = baseStep ? baseStep.elapsedP50 : 0;
+    const baselineCpuAvg = baseStep ? baseStep.cpuAvg : 0;
+    const result = {
+      mode: 'bench',
+      meta: {
+        timestamp: new Date().toISOString(),
+        url: location.href,
+        ua: navigator.userAgent,
+        platform: navigator.platform || '',
+        maxTouchPoints: Number(navigator.maxTouchPoints) || 0,
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        dpr: Number(window.devicePixelRatio) || 1,
+        outW, outH, renW, renH,
+        isMobile: !!isMobile,
+        simpleMode: !!simpleMode,
+        standalone: !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone),
+        activeHdrFmt,
+        activeSamples: qualityTier === 0 ? 1 : activeSamples,
+        displayIntervalMs,
+        expectedMs,
+        diagOpen: !!diagOpen,
+        steps: AUTOTEST_BENCH_STEPS.map((s) => ({ name: s.name, mask: s.mask, msaa: s.msaa, scale: s.scale, hide: !!s.hide })),
+      },
+      steps,
+      baselineP50,
+      baselineCpuAvg,
+    };
+    if (benchError) result.error = benchError;
+    benchReport = result;
+    window.__app19BenchResult = result;
+    const origin = location.origin;
+    const allowed = canPostAutotestReport(origin);
+    const delivery = { origin, allowed, sent: false, status: allowed ? 'sending' : 'skipped(origin)' };
+    if (allowed) {
+      try {
+        const res = await fetch(origin + '/__autotest_report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(result),
+        });
+        delivery.sent = !!(res && res.ok);
+        delivery.status = (res && res.ok) ? 'sent' : ('http ' + (res ? res.status : 0));
+      } catch (_) {
+        delivery.status = 'failed';
+      }
+    }
+    result.delivery = delivery;
+    window.__app19BenchResult = result;
+    try { showBenchResultCard(result); } catch (_) {}
+    if (benchBannerStatus) {
+      benchBannerStatus.textContent = `ベンチ完了: ${steps.length}/${AUTOTEST_BENCH_STEPS.length} steps / baseline p50=${baselineP50}ms / ${delivery.sent ? '送信済み' : (delivery.allowed ? ('送信失敗: ' + delivery.status) : '送信なし(公開オリジン)')}`;
+    }
+    benchRunning = false;
   }
 
   boot().catch((e) => recordError(e?.stack || e));

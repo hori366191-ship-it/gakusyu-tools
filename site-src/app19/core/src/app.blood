@@ -38,6 +38,23 @@ pub fn app_set_quality_tier(mut s: AppState, tier: i32) needs { app19.host.Gl } 
     s.rest_frames = 0
 }
 
+// simpleMode 起動時に遅延生成されたテープ静止画テクスチャを必要時に生成する
+pub fn app_ensure_tape_tex(mut s: AppState) needs { app19.host.Gl } {
+    app19.renderer.render_ensure_tape_tex(mut s.render)
+}
+
+// ベンチ用アブレーションマスク設定（0=通常と完全同一。既定 0 のため通常起動時は無影響）
+pub fn app_set_bench_mask(mut s: AppState, mask: i32) {
+    app19.renderer.render_set_bench_mask(mut s.render, mask)
+    s.rest_frames = 0
+}
+
+// ベンチ用 MSAA 強制切替（-1=通常 / 0=MSAA 無効）。変化時は FBO 再確保を含む
+pub fn app_set_bench_msaa(mut s: AppState, samples: i32) needs { app19.host.Gl } {
+    app19.renderer.render_set_bench_msaa(mut s.render, samples)
+    s.rest_frames = 0
+}
+
 // 簡易モード切替（true=印刷機非表示・タイプライター完全センターズーム / false=通常モード）
 pub fn app_set_simple_mode(mut s: AppState, simple: bool) {
     s.render.simple_mode = simple
