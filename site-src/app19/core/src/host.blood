@@ -13,7 +13,8 @@ pub service Gl {
     fn target(w: u32, h: u32, kind: u32) -> u32
     fn free(kind: u32, id: u32)
     fn into(target_id: u32, w: u32, h: u32, clear_flags: u32)
-    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32)
+    // flags の bit0 = 深度も blit する（1=深度blitあり、0=カラーのみ）
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32)
     fn state(flags: u32)
     fn full()
 }
@@ -65,8 +66,8 @@ pub layer Gl.Mock: Gl {
     fn into(target_id: u32, w: u32, h: u32, clear_flags: u32) {
         let _ = target_id + w + h + clear_flags
     }
-    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32) {
-        let _ = src_target + dst_target + w + h
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) {
+        let _ = src_target + dst_target + w + h + flags
     }
     fn state(flags: u32) { let _ = flags }
     fn full() {}

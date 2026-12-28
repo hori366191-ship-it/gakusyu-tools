@@ -1130,6 +1130,118 @@ test "renderer bakes cast enamel texture on step0 and frees it cleanly" {
     }
 }
 
+// Tier 1 テスト 29: 待機時シャドウ 4F 間引き・待機→アクティブ遷移での shadow_dirty 即時更新・shadow_draws 計測
+test "idle shadow throttle every 4 frames and idle to active marks shadow dirty" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261228, false)
+        app19.app.app_set_quality(mut st, true)
+        app19.app.app_set_quality_tier(mut st, 2)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 585, 1266, 585, 1266)
+        assert st.render.shadow_res_alloc == 1024
+
+        // 十分に時間を進めて待機状態（idle_mode）へ落とす
+        for _ in 0u32..320 {
+            let _ = app19.app.app_frame(mut st, 0.03, 1)
+        }
+        assert app19.app.app_is_busy(st) == 0
+        assert st.idle_mode
+
+        // 待機中は app_wake で描画を起こしつつ数えたとき 4F に 1 回だけシャドウが描かれる
+        st.render.shadow_frame = 0
+        st.render.shadow_dirty = true
+        st.render.shadow_draws = 0
+        for _ in 0u32..8 {
+            app19.app.app_wake(mut st)
+            let _ = app19.app.app_frame(mut st, 0.016, 1)
+        }
+        assert st.render.shadow_draws == 2
+        assert !st.render.shadow_dirty
+
+        // 4F 間引きで本来スキップされる位相でも、待機→アクティブ遷移フレームは shadow_dirty で即描画
+        st.render.shadow_frame = 1
+        st.render.shadow_dirty = false
+        let before: u32 = st.render.shadow_draws
+        app19.app.app_trigger_key(mut st, 10)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        assert st.render.shadow_draws == before + 1
+        assert !st.render.shadow_dirty
+    }
+}
+
+// Tier 1 テスト 30: 品質ティア（0/1/2 クランプ）と Tier 2/1/0 のパス分岐（Shadow/SSAO/Bloom/MSAA/Resolve）
+test "quality tier clamp and per tier render pass branches" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261229, false)
+        app19.app.app_set_quality(mut st, false)
+        // 範囲外は 0..2 へクランプ
+        app19.app.app_set_quality_tier(mut st, -3)
+        assert st.render.quality_tier == 0
+        app19.app.app_set_quality_tier(mut st, 7)
+        assert st.render.quality_tier == 2
+
+        // Tier 1（PC）：Shadow は Tier 2 と同じ 2048²、MSAA 維持、Resolve は色のみ（深度 blit なし）、SSAO/Bloom OFF
+        app19.app.app_set_quality_tier(mut st, 1)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 720, 1280, 720)
+        assert st.render.shadow_res_alloc == 2048
+        assert st.render.fbo_msaa != 0
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        assert st.render.last_resolve
+        assert st.render.last_resolve_flags == 0
+        assert !st.render.last_ssao
+        assert st.render.last_bloom_passes == 0
+
+        // Tier 2（PC）：Shadow 2048²、SSAO ON、2 段 Bloom 5 パス、Resolve 深度 blit あり
+        app19.app.app_set_quality_tier(mut st, 2)
+        assert st.render.shadow_res_alloc == 2048
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        assert st.render.fbo_msaa != 0
+        assert st.render.last_resolve
+        assert st.render.last_resolve_flags == 1
+        assert st.render.last_ssao
+        assert st.render.last_bloom_passes == 5
+
+        // Tier 0（PC）：Shadow 512²、MSAA なし（fbo_msaa 解放）、Resolve ゼロ、SSAO/Bloom OFF
+        app19.app.app_set_quality_tier(mut st, 0)
+        assert st.render.shadow_res_alloc == 512
+        assert st.render.fbo_msaa == 0
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        assert !st.render.last_resolve
+        assert st.render.last_resolve_flags == 0
+        assert !st.render.last_ssao
+        assert st.render.last_bloom_passes == 0
+
+        // モバイル Tier 2：Shadow 1024²・MSAA 2x 側・1 段 Bloom（3 パス）
+        let stm = app19.app.app_new(20261230, false)
+        app19.app.app_set_quality(mut stm, true)
+        app19.app.app_set_quality_tier(mut stm, 2)
+        app19.app.app_bake(mut stm, 0)
+        app19.app.app_bake(mut stm, 1)
+        app19.app.app_bake(mut stm, 2)
+        app19.app.app_resize(mut stm, 585, 1266, 585, 1266)
+        assert stm.render.shadow_res_alloc == 1024
+        let _ = app19.app.app_frame(mut stm, 0.016, 1)
+        assert stm.render.fbo_msaa != 0
+        assert stm.render.last_resolve
+        assert stm.render.last_resolve_flags == 1
+        assert stm.render.last_ssao
+        assert stm.render.last_bloom_passes == 3
+
+        // モバイル Tier 0：Shadow 512²・MSAA なし
+        app19.app.app_set_quality_tier(mut stm, 0)
+        assert stm.render.shadow_res_alloc == 512
+        assert stm.render.fbo_msaa == 0
+        let _ = app19.app.app_frame(mut stm, 0.016, 1)
+        assert !stm.render.last_resolve
+        assert stm.render.last_bloom_passes == 0
+    }
+}
+
 // テスト補助：u8 値の絶対差（境界連続性・分散検証用）
 priv fn u8_diff(a: u8, b: u8) -> u64 {
     if a >= b { (a - b).to_u64() } else { (b - a).to_u64() }

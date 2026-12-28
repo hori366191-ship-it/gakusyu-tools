@@ -1031,7 +1031,7 @@ test('フェーズ8 共有端末: オフラインのローカルログイン抑�
     assert.equal(shared.store.prefs.part, 1);
     assert.deepEqual(shared.modeCalls, [
       { kind: 'simple', v: true, p: false },
-      { kind: 'lower', v: false, p: false },
+      { kind: 'lower', v: true, p: false },
     ]);
     assert.equal(shared.toasts[shared.toasts.length - 1], 'ログアウトしました');
 

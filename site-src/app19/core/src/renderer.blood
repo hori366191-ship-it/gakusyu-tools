@@ -58,6 +58,15 @@ pub struct RenderState {
     pub shadow_frame: u32
     pub shadow_dirty: bool
     pub last_light_vp: app19.math.Mat4
+    // フェーズ10：自動 3 段階品質ティア（2=標準 / 1=軽量 / 0=30FPS防衛）とシャドウ描画カウンタ
+    pub quality_tier: i32
+    pub shadow_draws: u32
+    pub shadow_res_alloc: u32
+    // 直近フレームの実行パス診断（テスト・検証用：Tier ごとの SSAO/Bloom/Resolve/MSAA 分岐を観測する）
+    pub last_ssao: bool
+    pub last_resolve: bool
+    pub last_resolve_flags: u32
+    pub last_bloom_passes: u32
 }
 
 pub fn render_new() -> RenderState {
@@ -109,7 +118,63 @@ pub fn render_new() -> RenderState {
         shadow_frame: 0,
         shadow_dirty: true,
         last_light_vp: app19.math.mat4_id(),
+        quality_tier: 2,
+        shadow_draws: 0,
+        shadow_res_alloc: 0,
+        last_ssao: false,
+        last_resolve: false,
+        last_resolve_flags: 0,
+        last_bloom_passes: 0,
     }
+}
+
+// 品質ティアとモバイル判定からシャドウマップ解像度を決める（Tier 0 は 512²、Tier 1/2 は従来どおり）
+pub fn shadow_res_for(r: RenderState) -> u32 {
+    if r.quality_tier <= 0 {
+        512
+    } else if r.mobile_mode {
+        1024
+    } else {
+        2048
+    }
+}
+
+// シャドウ FBO を必要解像度へ合わせる（ベイク済みかつ解像度が変わった時だけ作り直す）
+priv fn ensure_shadow_target(mut r: RenderState) needs { app19.host.Gl } {
+    if (r.baked_mask & 4) == 0 { return }
+    let want: u32 = shadow_res_for(r)
+    if r.fbo_shadow != 0 && r.shadow_res_alloc != want {
+        app19.host.Gl.free(0, r.fbo_shadow)
+        r.fbo_shadow = 0
+        r.shadow_res_alloc = 0
+    }
+    if r.fbo_shadow == 0 {
+        r.fbo_shadow = app19.host.Gl.target(want, want, 0)
+        r.shadow_res_alloc = want
+    }
+}
+
+// 品質ティア／モバイル判定の変更を FBO 構成へ反映する（Tier 2 ↔ Tier 1 は同一レイアウトで再生成しない）
+pub fn render_apply_quality(mut r: RenderState) needs { app19.host.Gl } {
+    if r.quality_tier <= 0 {
+        // Tier 0 は MSAA を完全に無効化して fbo_msaa を解放（Resolve blit ゼロ・VRAM 削減）
+        if r.fbo_msaa != 0 {
+            app19.host.Gl.free(0, r.fbo_msaa)
+            r.fbo_msaa = 0
+        }
+    } else if r.fbo_msaa == 0 && r.fbo_resolved != 0 {
+        r.fbo_msaa = app19.host.Gl.target(r.ren_w, r.ren_h, 1)
+    }
+    ensure_shadow_target(mut r)
+    r.shadow_dirty = true
+    r.shadow_frame = 0
+}
+
+// 品質ティア設定（0..2 へクランプ）
+pub fn render_set_tier(mut r: RenderState, tier: i32) needs { app19.host.Gl } {
+    let t: i32 = if tier < 0 { 0 } else if tier > 2 { 2 } else { tier }
+    r.quality_tier = t
+    render_apply_quality(mut r)
 }
 
 priv fn upload_mesh(mb: app19.math.MeshBuilder) -> u32 needs { app19.host.Gl } {
@@ -162,11 +227,11 @@ pub fn render_bake(mut r: RenderState, step: u32) needs { app19.host.Gl } {
         r.m_pr_roll = upload_mesh(app19.scene.build_printer_roll_mesh())
         r.m_pr_crank = upload_mesh(app19.scene.build_printer_crank_mesh())
         r.m_pr_tape = upload_mesh(app19.scene.build_printer_tape_mesh())
-        let shadow_res: u32 = if r.mobile_mode { 1024 } else { 2048 }
-        r.fbo_shadow = app19.host.Gl.target(shadow_res, shadow_res, 0)
+        r.baked_mask = r.baked_mask | 4
         r.shadow_dirty = true
         r.shadow_frame = 0
-        r.baked_mask = r.baked_mask | 4
+        r.shadow_draws = 0
+        ensure_shadow_target(mut r)
     }
 }
 
@@ -193,6 +258,7 @@ pub fn render_free(mut r: RenderState) needs { app19.host.Gl } {
     if r.fbo_bloom_c != 0 { app19.host.Gl.free(0, r.fbo_bloom_c) }
     if r.fbo_bloom_d != 0 { app19.host.Gl.free(0, r.fbo_bloom_d) }
     r.fbo_shadow = 0
+    r.shadow_res_alloc = 0
     r.fbo_msaa = 0
     r.fbo_resolved = 0
     r.fbo_bloom_a = 0
@@ -214,7 +280,12 @@ pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) nee
     if r.fbo_bloom_c != 0 { app19.host.Gl.free(0, r.fbo_bloom_c) }
     if r.fbo_bloom_d != 0 { app19.host.Gl.free(0, r.fbo_bloom_d) }
 
-    r.fbo_msaa = app19.host.Gl.target(r.ren_w, r.ren_h, 1)
+    // Tier 0 は MSAA を使わない（fbo_msaa を作らず fbo_resolved へ直接描画する）
+    if r.quality_tier >= 1 {
+        r.fbo_msaa = app19.host.Gl.target(r.ren_w, r.ren_h, 1)
+    } else {
+        r.fbo_msaa = 0
+    }
     r.fbo_resolved = app19.host.Gl.target(r.ren_w, r.ren_h, 2)
     let bw1: u32 = if r.ren_w / 2 > 1 { r.ren_w / 2 } else { 1 }
     let bh1: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
@@ -438,11 +509,23 @@ priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32,
     }
 }
 
-// 1フレーム全パス描画（Shadow → Main PBR MSAA → Glass/Steam → Bloom2段 → Composite）
-pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19.host.Gl } {
+// 1フレーム全パス描画（Shadow → Main PBR MSAA → Glass/Steam → Bloom → Composite）
+pub fn render_draw(mut r: RenderState, m: app19.physics.MechState, idle_mode: bool) needs { app19.host.Gl } {
     if (r.baked_mask & 7) != 7 { return }
     let (eye, vp) = compute_camera(r, m)
     r.inv_vp = app19.math.mat4_inv(vp)
+
+    // 品質ティアごとのパス分岐を診断用に記録（Tier 2: SSAO+Resolve(深度)+Bloom / Tier 1: Resolve(色のみ) / Tier 0: 直接描画）
+    r.last_ssao = r.quality_tier >= 2
+    r.last_resolve = r.quality_tier >= 1
+    r.last_resolve_flags = if r.quality_tier >= 2 { 1 } else { 0 }
+    r.last_bloom_passes = if r.quality_tier < 2 {
+        0
+    } else if r.mobile_mode {
+        3
+    } else {
+        5
+    }
 
     // 主光シャドウ用行列（右横上〜やや右奥上からの朝の書斎窓光 L1=(0.72,0.68,-0.14) に厳密同期）
     let l_eye = app19.math.v3(27.8, 26.8, -5.7)
@@ -451,11 +534,23 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19
     let l_proj = app19.math.mat4_ortho(-16.4, 16.4, -14.2, 14.2, 5.0, 74.0)
     let light_vp = app19.math.mat4_mul(l_proj, l_view)
 
-    // --- Pass 1: Shadow Map (PC: 2048px毎フレーム / モバイル: 1024px・2フレームに1回、初回・視点切替は即更新) ---
-    let do_shadow: bool = !r.mobile_mode || r.shadow_dirty || (r.shadow_frame % 2) == 0
+    // --- Pass 1: Shadow Map（Tier 0 は常時 4F・モバイル Tier 2/1 はアクティブ 2F/待機 4F、dirty 時は即更新） ---
+    let do_shadow: bool = if r.shadow_dirty {
+        true
+    } else if r.quality_tier <= 0 {
+        (r.shadow_frame % 4) == 0
+    } else if r.mobile_mode {
+        if idle_mode {
+            (r.shadow_frame % 4) == 0
+        } else {
+            (r.shadow_frame % 2) == 0
+        }
+    } else {
+        true
+    }
     r.shadow_frame = r.shadow_frame + 1
     if do_shadow {
-        let shadow_res: u32 = if r.mobile_mode { 1024 } else { 2048 }
+        let shadow_res: u32 = shadow_res_for(r)
         app19.host.Gl.into(r.fbo_shadow, shadow_res, shadow_res, 2)
         app19.host.Gl.state(1 | 2 | 16)
         app19.host.Gl.use_prog(r.prog_shadow)
@@ -463,10 +558,19 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19
         draw_opaque_scene(r, m, r.prog_shadow, true)
         r.last_light_vp = light_vp
         r.shadow_dirty = false
+        r.shadow_draws = r.shadow_draws + 1
     }
 
-    // --- Pass 2: Main PBR Scene (MSAA HDR) ---
-    app19.host.Gl.into(r.fbo_msaa, r.ren_w, r.ren_h, 1 | 2)
+    // 品質ティアの浮動小数値（0/1/2）を PBR・Composite シェーダへ渡す
+    let qf: f32 = if r.quality_tier <= 0 { 0.0 } else if r.quality_tier == 1 { 1.0 } else { 2.0 }
+    let q_a: [f32; 1] = [qf]
+
+    // --- Pass 2: Main PBR Scene（Tier 0 は MSAA を使わずシングルサンプルの fbo_resolved へ直接描画） ---
+    if r.quality_tier >= 1 {
+        app19.host.Gl.into(r.fbo_msaa, r.ren_w, r.ren_h, 1 | 2)
+    } else {
+        app19.host.Gl.into(r.fbo_resolved, r.ren_w, r.ren_h, 1 | 2)
+    }
     app19.host.Gl.state(1 | 2)
     app19.host.Gl.use_prog(r.prog_pbr)
     app19.host.Gl.floats(r.prog_pbr, "uVP", vp.m)
@@ -477,6 +581,7 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19
     app19.host.Gl.floats(r.prog_pbr, "uTime", tm_a)
     let mob_a: [f32; 1] = [if r.mobile_mode { 1.0 } else { 0.0 }]
     app19.host.Gl.floats(r.prog_pbr, "uMobile", mob_a)
+    app19.host.Gl.floats(r.prog_pbr, "uQual", q_a)
     let smp_a: [f32; 1] = [if r.simple_mode { 1.0 } else { 0.0 }]
     app19.host.Gl.floats(r.prog_pbr, "uSimpleMode", smp_a)
 
@@ -514,55 +619,97 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19
     app19.host.Gl.floats(r.prog_glass, "uTime", tm_a)
     app19.host.Gl.draw(r.m_glass_steam, 1)
 
-    // MSAA Resolve
-    app19.host.Gl.resolve(r.fbo_msaa, r.fbo_resolved, r.ren_w, r.ren_h)
+    // MSAA Resolve（Tier 0 は直接描画のため Resolve ゼロ。Tier 1 は SSAO 無効なので深度 blit も省略）
+    if r.quality_tier >= 1 {
+        let resolve_flags: u32 = if r.quality_tier >= 2 { 1 } else { 0 }
+        app19.host.Gl.resolve(r.fbo_msaa, r.fbo_resolved, r.ren_w, r.ren_h, resolve_flags)
+    }
 
-    // --- Pass 4: 2段 Bloom ---
+    // --- Pass 4: Bloom（Tier 0/1 は全パス省略。モバイル Tier 2 は 1 段 3 パス、PC Tier 2 は 2 段 5 パス） ---
     let bw1: u32 = if r.ren_w / 2 > 1 { r.ren_w / 2 } else { 1 }
     let bh1: u32 = if r.ren_h / 2 > 1 { r.ren_h / 2 } else { 1 }
     let bw2: u32 = if r.ren_w / 4 > 1 { r.ren_w / 4 } else { 1 }
     let bh2: u32 = if r.ren_h / 4 > 1 { r.ren_h / 4 } else { 1 }
+    let bloom_mode: f32 = if r.quality_tier < 2 {
+        0.0
+    } else if r.mobile_mode {
+        2.0
+    } else {
+        1.0
+    }
+    let bloom1_id: u32 = r.fbo_resolved
+    let bloom2_id: u32 = r.fbo_resolved
+    if r.quality_tier >= 2 {
+        if r.mobile_mode {
+            // モバイル Tier 2：ren/4 の 1 段 Bloom（Extract → Blur H → Blur V の 3 パス）
+            app19.host.Gl.state(0)
+            app19.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
+            app19.host.Gl.use_prog(r.prog_extract)
+            app19.host.Gl.bind(0, 10000 + r.fbo_resolved)
+            app19.host.Gl.floats(r.prog_extract, "uScene", u0)
+            app19.host.Gl.full()
 
-    app19.host.Gl.state(0)
-    app19.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
-    app19.host.Gl.use_prog(r.prog_extract)
-    app19.host.Gl.bind(0, 10000 + r.fbo_resolved)
-    app19.host.Gl.floats(r.prog_extract, "uScene", u0)
-    app19.host.Gl.full()
+            let dx2: [f32; 2] = [1.5 / bw2.to_f32(), 0.0]
+            let dy2: [f32; 2] = [0.0, 1.5 / bh2.to_f32()]
+            app19.host.Gl.into(r.fbo_bloom_d, bw2, bh2, 0)
+            app19.host.Gl.use_prog(r.prog_blur)
+            app19.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
+            app19.host.Gl.floats(r.prog_blur, "uSrc", u0)
+            app19.host.Gl.floats(r.prog_blur, "uDir", dx2)
+            app19.host.Gl.full()
 
-    let dx1: [f32; 2] = [1.0 / bw1.to_f32(), 0.0]
-    let dy1: [f32; 2] = [0.0, 1.0 / bh1.to_f32()]
-    app19.host.Gl.into(r.fbo_bloom_b, bw1, bh1, 0)
-    app19.host.Gl.use_prog(r.prog_blur)
-    app19.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
-    app19.host.Gl.floats(r.prog_blur, "uSrc", u0)
-    app19.host.Gl.floats(r.prog_blur, "uDir", dx1)
-    app19.host.Gl.full()
+            app19.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
+            app19.host.Gl.bind(0, 10000 + r.fbo_bloom_d)
+            app19.host.Gl.floats(r.prog_blur, "uDir", dy2)
+            app19.host.Gl.full()
+            bloom1_id = r.fbo_bloom_c
+            bloom2_id = r.fbo_bloom_c
+        } else {
+            // PC Tier 2：従来の 2 段 Bloom 5 パス
+            app19.host.Gl.state(0)
+            app19.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
+            app19.host.Gl.use_prog(r.prog_extract)
+            app19.host.Gl.bind(0, 10000 + r.fbo_resolved)
+            app19.host.Gl.floats(r.prog_extract, "uScene", u0)
+            app19.host.Gl.full()
 
-    app19.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
-    app19.host.Gl.bind(0, 10000 + r.fbo_bloom_b)
-    app19.host.Gl.floats(r.prog_blur, "uDir", dy1)
-    app19.host.Gl.full()
+            let dx1: [f32; 2] = [1.0 / bw1.to_f32(), 0.0]
+            let dy1: [f32; 2] = [0.0, 1.0 / bh1.to_f32()]
+            app19.host.Gl.into(r.fbo_bloom_b, bw1, bh1, 0)
+            app19.host.Gl.use_prog(r.prog_blur)
+            app19.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
+            app19.host.Gl.floats(r.prog_blur, "uSrc", u0)
+            app19.host.Gl.floats(r.prog_blur, "uDir", dx1)
+            app19.host.Gl.full()
 
-    let dx2: [f32; 2] = [1.5 / bw2.to_f32(), 0.0]
-    let dy2: [f32; 2] = [0.0, 1.5 / bh2.to_f32()]
-    app19.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
-    app19.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
-    app19.host.Gl.floats(r.prog_blur, "uDir", dx2)
-    app19.host.Gl.full()
+            app19.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
+            app19.host.Gl.bind(0, 10000 + r.fbo_bloom_b)
+            app19.host.Gl.floats(r.prog_blur, "uDir", dy1)
+            app19.host.Gl.full()
 
-    app19.host.Gl.into(r.fbo_bloom_d, bw2, bh2, 0)
-    app19.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
-    app19.host.Gl.floats(r.prog_blur, "uDir", dy2)
-    app19.host.Gl.full()
+            let dx2: [f32; 2] = [1.5 / bw2.to_f32(), 0.0]
+            let dy2: [f32; 2] = [0.0, 1.5 / bh2.to_f32()]
+            app19.host.Gl.into(r.fbo_bloom_c, bw2, bh2, 0)
+            app19.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
+            app19.host.Gl.floats(r.prog_blur, "uDir", dx2)
+            app19.host.Gl.full()
 
-    // --- Pass 5: 最終合成（深度SSAO＋Bloom＋ビネット＋Khronos PBR Neutral＋sRGB） ---
+            app19.host.Gl.into(r.fbo_bloom_d, bw2, bh2, 0)
+            app19.host.Gl.bind(0, 10000 + r.fbo_bloom_c)
+            app19.host.Gl.floats(r.prog_blur, "uDir", dy2)
+            app19.host.Gl.full()
+            bloom1_id = r.fbo_bloom_a
+            bloom2_id = r.fbo_bloom_d
+        }
+    }
+
+    // --- Pass 5: 最終合成（Tier 2 のみ SSAO＋Bloom、CAS は PC Tier 2 のみ） ---
     app19.host.Gl.into(0, r.out_w, r.out_h, 0)
     app19.host.Gl.use_prog(r.prog_comp)
     app19.host.Gl.bind(0, 10000 + r.fbo_resolved)
     app19.host.Gl.bind(1, 20000 + r.fbo_resolved)
-    app19.host.Gl.bind(2, 10000 + r.fbo_bloom_a)
-    app19.host.Gl.bind(3, 10000 + r.fbo_bloom_d)
+    app19.host.Gl.bind(2, 10000 + bloom1_id)
+    app19.host.Gl.bind(3, 10000 + bloom2_id)
     app19.host.Gl.floats(r.prog_comp, "uScene", u0)
     app19.host.Gl.floats(r.prog_comp, "uDepth", u1)
     app19.host.Gl.floats(r.prog_comp, "uBloom1", u2)
@@ -570,5 +717,8 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState) needs { app19
     let texel: [f32; 2] = [1.0 / r.ren_w.to_f32(), 1.0 / r.ren_h.to_f32()]
     app19.host.Gl.floats(r.prog_comp, "uTexel", texel)
     app19.host.Gl.floats(r.prog_comp, "uMobile", mob_a)
+    app19.host.Gl.floats(r.prog_comp, "uQual", q_a)
+    let bm_a: [f32; 1] = [bloom_mode]
+    app19.host.Gl.floats(r.prog_comp, "uBloomMode", bm_a)
     app19.host.Gl.full()
 }

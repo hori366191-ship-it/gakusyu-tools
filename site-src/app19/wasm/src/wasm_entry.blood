@@ -13,7 +13,7 @@ extern service WasmEnv {
     fn gl_target(w: u32, h: u32, kind: u32) -> u32 = "gl_target"
     fn gl_free(kind: u32, id: u32) = "gl_free"
     fn gl_into(target_id: u32, w: u32, h: u32, clear_flags: u32) = "gl_into"
-    fn gl_resolve(src_target: u32, dst_target: u32, w: u32, h: u32) = "gl_resolve"
+    fn gl_resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) = "gl_resolve"
     fn gl_state(flags: u32) = "gl_state"
     fn gl_full() = "gl_full"
     fn host_pcm(id: u32, samples: [f32]) = "host_pcm"
@@ -34,7 +34,7 @@ layer GlLive: app19.host.Gl needs { WasmEnv } {
     fn target(w: u32, h: u32, kind: u32) -> u32 { WasmEnv.gl_target(w, h, kind) }
     fn free(kind: u32, id: u32) { WasmEnv.gl_free(kind, id) }
     fn into(target_id: u32, w: u32, h: u32, clear_flags: u32) { WasmEnv.gl_into(target_id, w, h, clear_flags) }
-    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32) { WasmEnv.gl_resolve(src_target, dst_target, w, h) }
+    fn resolve(src_target: u32, dst_target: u32, w: u32, h: u32, flags: u32) { WasmEnv.gl_resolve(src_target, dst_target, w, h, flags) }
     fn state(flags: u32) { WasmEnv.gl_state(flags) }
     fn full() { WasmEnv.gl_full() }
 }
@@ -68,11 +68,27 @@ pub fn app_init(handle: u32, seed: u32, reduced: u32) -> u32 {
 @export("app_set_quality")
 pub fn app_set_quality(handle: u32, mobile: u32) {
     if handle == 0 { return }
-    provide { std.Unsafe } {
-        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
-        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
-        app19.app.app_set_quality(mut st, mobile != 0)
-        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+            app19.app.app_set_quality(mut st, mobile != 0)
+            std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+        }
+    }
+}
+
+// 自動 3 段階品質ティア（2=標準 / 1=軽量 / 0=30FPS防衛）を設定する（0..2 へクランプ）
+@export("app_set_quality_tier")
+pub fn app_set_quality_tier(handle: u32, tier: i32) {
+    if handle == 0 { return }
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+            app19.app.app_set_quality_tier(mut st, tier)
+            std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+        }
     }
 }
 

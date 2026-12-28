@@ -9,6 +9,8 @@ pub struct AppState {
     pub render: app19.renderer.RenderState
     pub rest_frames: u32
     pub pending_ui_key: i32
+    // フェーズ10：待機状態の追跡（待機→アクティブ遷移フレームでシャドウを即時更新する）
+    pub idle_mode: bool
 }
 
 pub fn app_new(seed: u32, reduced_motion: bool) -> AppState {
@@ -19,14 +21,20 @@ pub fn app_new(seed: u32, reduced_motion: bool) -> AppState {
         render: app19.renderer.render_new(),
         rest_frames: 0,
         pending_ui_key: -1,
+        idle_mode: false,
     }
 }
 
 // モバイル品質プロファイル設定（app_bake 前に呼び出し、コンテキスト復帰時にも再適用）
-pub fn app_set_quality(mut s: AppState, mobile: bool) {
+pub fn app_set_quality(mut s: AppState, mobile: bool) needs { app19.host.Gl } {
     s.render.mobile_mode = mobile
-    s.render.shadow_frame = 0
-    s.render.shadow_dirty = true
+    app19.renderer.render_apply_quality(mut s.render)
+    s.rest_frames = 0
+}
+
+// 自動 3 段階品質ティア設定（2=標準 / 1=軽量 / 0=30FPS防衛、範囲外は 0..2 へクランプ）
+pub fn app_set_quality_tier(mut s: AppState, tier: i32) needs { app19.host.Gl } {
+    app19.renderer.render_set_tier(mut s.render, tier)
     s.rest_frames = 0
 }
 
@@ -51,9 +59,11 @@ pub fn app_bake(mut s: AppState, step: u32) needs { app19.host.Gl } {
 pub fn app_reset_render(mut s: AppState) {
     let mob: bool = s.render.mobile_mode
     let smp: bool = s.render.simple_mode
+    let tier: i32 = s.render.quality_tier
     s.render = app19.renderer.render_new()
     s.render.mobile_mode = mob
     s.render.simple_mode = smp
+    s.render.quality_tier = tier
     s.render.shadow_dirty = true
     s.rest_frames = 0
 }
@@ -285,10 +295,17 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app19.
     } else {
         s.rest_frames = s.rest_frames + 1
     }
+    // フェーズ10：待機→アクティブ遷移フレームでシャドウを即時更新（間引き中でも最新の光景へ追従）
+    let busy_now: bool = app_is_busy(s) != 0
+    let now_idle: bool = !busy_now
+    if s.idle_mode && !now_idle {
+        s.render.shadow_dirty = true
+    }
+    s.idle_mode = now_idle
     // 省電力静止スキップ（フェーズ7 P7-1：reduced_motion時は10フレーム、通常はactive_timer終了から20フレーム経過でGPU描画を完全スキップ！）
     if draw_flag == 0 || (s.reduced_motion && s.rest_frames > 10) || s.rest_frames > 20 {
         return 0
     }
-    app19.renderer.render_draw(mut s.render, s.mech)
+    app19.renderer.render_draw(mut s.render, s.mech, s.idle_mode)
     1
 }

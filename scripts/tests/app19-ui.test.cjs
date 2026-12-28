@@ -194,6 +194,20 @@ function createUiHarness(opts = {}) {
       resolveSharedIdleAction,
       SHARED_ISOLATED_STORAGE_KEYS,
       resolveAuthFormAttrs,
+      MAX_MOBILE_OUT_PIXELS,
+      resolveMaxMobileOutPixels,
+      computeEffectiveDpr,
+      detectMobileDevice,
+      resolveInitialQualityTier,
+      ADAPTIVE_TIER_PROFILES,
+      ADAPTIVE_SKIP_FRAMES,
+      adaptiveProfileForStep,
+      estimateDisplayIntervalMs,
+      computeExpectedFrameMs,
+      computeInstantFps,
+      evaluateAdaptiveFrame,
+      resolveAudioIdleMs,
+      AUDIO_REVERB_GATE_MS,
     };
   `;
   const ctx = vm.createContext(sandbox);
@@ -888,12 +902,28 @@ test('小文字モード: 初期解決・ボタン同期・入力/正解表示�
   const h = createUiHarness();
   assert.equal(h.ui.LOWERCASE_MODE_KEY, 'app19_lowercase_mode_v1');
 
-  // 1. 初期値解決（既定 false・localStorage 復元・URL パラメータ最優先）
-  assert.equal(h.ui.resolveInitialLowercaseMode(null, null), false);
-  assert.equal(h.ui.resolveInitialLowercaseMode(null, '0'), false);
+  // 1. 初期値解決（未保存は小文字 true が既定・'0' のみ大文字 false・localStorage 復元・URL パラメータ最優先）
+  assert.equal(h.ui.resolveInitialLowercaseMode(null, null), true);
+  assert.equal(h.ui.resolveInitialLowercaseMode(undefined, undefined), true);
+  assert.equal(h.ui.resolveInitialLowercaseMode(null, ''), true);
   assert.equal(h.ui.resolveInitialLowercaseMode(null, '1'), true);
+  assert.equal(h.ui.resolveInitialLowercaseMode(null, '0'), false);
   assert.equal(h.ui.resolveInitialLowercaseMode('1', '0'), true);
   assert.equal(h.ui.resolveInitialLowercaseMode('0', '1'), false);
+
+  // 1b. 静的 HTML の切替ボタン初期状態が小文字デフォルト（a-z / ON）と一致し起動直後のちらつきがない
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /<button id="btn-case-play" class="chip" type="button" aria-pressed="true" title="大文字・小文字表示の切替">a-z<\/button>/);
+    assert.match(html, /<button id="btn-case" class="pill" type="button" aria-pressed="true">小文字: ON<\/button>/);
+    // トグル切替と永続化、共有端末リセットは小文字デフォルトへ戻す
+    assert.match(html, /btnCase\?\.addEventListener\('click', \(\) => \{\s*markUserInput\(\);\s*setLowercaseMode\(!lowercaseMode, true\);/);
+    assert.match(html, /btnCasePlay\?\.addEventListener\('click', \(\) => \{\s*markUserInput\(\);\s*setLowercaseMode\(!lowercaseMode, true\);/);
+    assert.match(html, /localStorage\.setItem\(LOWERCASE_MODE_KEY, lowercaseMode \? '1' : '0'\)/);
+    assert.match(html, /if \(typeof setLowercaseMode === 'function'\) setLowercaseMode\(true, false\);/);
+    // 起動時のキートップアトラス・用紙描画は lowercaseMode を参照する
+    assert.match(html, /const ch = lowercaseMode \? MAIN_KEYS\[idx\]\.toLowerCase\(\) : MAIN_KEYS\[idx\];/);
+    assert.match(html, /const dispText = formatTypedDisplay\(entry\.text, lowercaseMode\);/);
+  }
 
   // 2. ボタン同期（待機バー・プレイバー）
   const elIdle = makeFakeButton();
@@ -1281,7 +1311,7 @@ test('P7-3 static contract: rAF 完全スリープ＆統一復帰 wakeLoop・syn
     assert.match(html, /const SYNC_SIZE_SMALL_HEIGHT_PX = 80;/);
     assert.match(html, /function shouldDebounceSyncSize\(prevCssW, prevCssH, nextCssW, nextCssH\)/);
     assert.match(html, /function syncSize\(forceImmediate\) \{/);
-    assert.match(html, /window\.addEventListener\('resize', \(\) => syncSize\(\)\)/);
+    assert.match(html, /window\.addEventListener\('resize', \(\) => \{ sizeDirty = true; syncSize\(\); \}\)/);
     // 観測フック
     assert.match(html, /getPowerState\(\) \{[\s\S]*?loopSleeping,[\s\S]*?audioIdleSuspended,[\s\S]*?paperPartialUpdates,[\s\S]*?paperFullUpdates,[\s\S]*?paperMipmapPending,[\s\S]*?bgmOutputConnected:/);
     // __appTest / __app19Debug 経由の操作でも復帰（読み取り系は起こさない）
@@ -1352,7 +1382,7 @@ test('P7-5 static contract: 用紙帯域部分更新・ミップ遅延生成・l
     assert.match(html, /function renderPaperBandPartial\(tex, band\) \{/);
     assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);/);
     assert.match(html, /if \(bandY < 0\) return null;/);
-    assert.match(html, /const PAPER_MIPMAP_DEBOUNCE_MS = 180;/);
+    assert.match(html, /const PAPER_MIPMAP_DEBOUNCE_MS = 350;/);
     // 遅延ミップは「要求フラグ＋wakeLoop」だけを立て、GL 生成は描画フレーム（flushDynamicTextures）経由のみ
     assert.match(html, /function schedulePaperMipmapFlush\(\) \{[\s\S]*?paperMipmapPending = true;[\s\S]*?paperMipmapDue = true;[\s\S]*?wakeLoop\(true\);[\s\S]*?PAPER_MIPMAP_DEBOUNCE_MS/);
     const mipBody = /function flushPaperMipmap\(\) \{([\s\S]*?)\n  \}/.exec(html);
@@ -1450,6 +1480,9 @@ function createSyncSizeHarness() {
     let outW = 1, outH = 1, renW = 1, renH = 1, renderScale = 1.0;
     let syncSizeCssW = 0, syncSizeCssH = 0;
     let syncSizeDebounceTimer = 0;
+    let sizeDirty = true;
+    let maxMobileOutPixels = 1100000;
+    let diagHudImmediate = false;
     const isMobile = true;
     const canvas = { width: 0, height: 0 };
     const window = { devicePixelRatio: 2, innerWidth: 390, innerHeight: 844 };
@@ -1478,12 +1511,14 @@ function createSyncSizeHarness() {
         }
       },
       setHandle(h) { appHandle = h; },
-      setView(w, h, dpr) { window.innerWidth = w; window.innerHeight = h; window.devicePixelRatio = dpr; },
+      setView(w, h, dpr) { window.innerWidth = w; window.innerHeight = h; window.devicePixelRatio = dpr; sizeDirty = true; },
       setApplied(v) { wasmResizeApplied = !!v; },
+      setDirty(v) { sizeDirty = !!v; },
+      setMaxMobilePx(v) { maxMobileOutPixels = v; },
       fireTimers() { const q = timers.splice(0); for (const t of q) t.fn(); },
       state() {
         return {
-          outW, outH, renW, renH, wasmResizeApplied, syncSizeCssW, syncSizeCssH,
+          outW, outH, renW, renH, wasmResizeApplied, syncSizeCssW, syncSizeCssH, sizeDirty,
           canvasW: canvas.width, canvasH: canvas.height,
           resizeCalls: resizeCalls.slice(), wakeCalls: wakeCalls.slice(), timers: timers.length,
         };
@@ -1600,6 +1635,7 @@ test('回帰 static contract: syncSize ガード・wasmResizeApplied・webglcont
     assert.match(syncBody[1], /if \(wasmResizeApplied && w === outW && h === outH && rw === renW && rh === renH\) return;/);
     assert.match(syncBody[1], /if \(wasmResizeApplied && !forceImmediate && shouldDebounceSyncSize\(syncSizeCssW, syncSizeCssH, cssW, cssH\)\) \{/);
     assert.match(syncBody[1], /wasmExports\.app_resize\(appHandle, rw, rh, w, h\);\s*wasmResizeApplied = true;/);
+    assert.match(syncBody[1], /diagHudImmediate = true;/);
     assert.match(syncBody[1], /wakeLoop\(true\);/);
     // webglcontextrestored: outW/outH リセットと併せ wasmResizeApplied もリセット
     assert.match(html, /outW = 0; outH = 0; renW = 0; renH = 0;\s*wasmResizeApplied = false;\s*syncSize\(\);/);
@@ -1624,7 +1660,7 @@ function createMipmapHarness() {
     const cancelled = [];
     const timers = [];
     let timerSeq = 1;
-    const PAPER_MIPMAP_DEBOUNCE_MS = 180;
+    const PAPER_MIPMAP_DEBOUNCE_MS = 350;
     const gl = { TEXTURE_2D: 3553, bindTexture() { glCalls.push('bind'); }, generateMipmap() { glCalls.push('mipmap'); } };
     const textures = { 7: {} };
     const wasmExports = { app_paper_tex_id: () => 7 };
@@ -1772,7 +1808,7 @@ test('フェーズ8 static contract: 認証必須ガード・共有端末モー�
     assert.match(html, /const SHARED_ISOLATED_STORAGE_KEYS = \[[\s\S]*?'app19_state_v1'[\s\S]*?'app19_session_snapshot_v1'[\s\S]*?'app19_simple_mode_v1'[\s\S]*?'app19_lowercase_mode_v1'[\s\S]*?\];/);
     assert.match(html, /if \(syncPinEl\) syncPinEl\.value = '';\s*renderSyncBox\(\);[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?store\.prefs = \{[\s\S]*?grade: '5'[\s\S]*?mode: 'normal'[\s\S]*?part: 1[\s\S]*?hintEnabled: true/);
     assert.match(html, /if \(typeof setSimpleMode === 'function'\) setSimpleMode\(true, false\);/);
-    assert.match(html, /if \(typeof setLowercaseMode === 'function'\) setLowercaseMode\(false, false\);/);
+    assert.match(html, /if \(typeof setLowercaseMode === 'function'\) setLowercaseMode\(true, false\);/);
     assert.match(html, /if \(!isSharedDevice\) \{\s*pinVisible = false;\s*if \(typeof applyAuthFormAttrs === 'function'\) applyAuthFormAttrs\(\);\s*\}/);
     assert.match(html, /authStatusMsg = '通信できる状態でログインしてください';/);
     assert.match(html, /id="btn-shared-switch"[^>]*>交代<\/button>/);
@@ -2010,4 +2046,297 @@ test('フェーズ8 共有端末の localStorage 隔離: 保存データを読�
   shared.store.stats['e5:dog:noun'] = { status: 'weak' };
   shared.saveStore();
   assert.equal(shared.storage.get('app19_state_v1'), seededState, '共有端末では既存 localStorage を書き換えない');
+});
+
+// ===== フェーズ10：iPad・生徒スマホ向け 30FPS+ パフォーマンス最適化 =====
+
+test('フェーズ10 iPad 判定・html.is-mobile・.sheet-backdrop の CSS 一本化', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /detectMobileDevice\(\{/);
+    assert.match(html, /typeof window\.matchMedia === 'function'/);
+    assert.match(html, /\(any-pointer: coarse\)/);
+    assert.match(html, /\/Macintosh\/i\.test\(ua\)/);
+    assert.match(html, /maxTouchPoints/);
+    assert.match(html, /document\.documentElement\.classList\.toggle\('is-mobile', isMobile\)/);
+    assert.match(html, /html\.is-mobile \.chip, html\.is-mobile \.pill, html\.is-mobile \.bgm-pill \{\s*backdrop-filter: none;\s*-webkit-backdrop-filter: none;\s*\}/);
+    assert.match(html, /html\.is-mobile \.sheet-backdrop \{[^}]*backdrop-filter: none;[^}]*-webkit-backdrop-filter: none;/);
+    assert.match(html, /\.sheet-backdrop \{ background: rgba\(12, 8, 4, \.86\); backdrop-filter: none; -webkit-backdrop-filter: none; \}/);
+  }
+  const { ui } = createUiHarness();
+  // iPadOS：UA=Macintosh + タッチ点数 > 1 はモバイル扱い
+  assert.equal(ui.detectMobileDevice({
+    matchMedia: null,
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+    maxTouchPoints: 5,
+  }), true);
+  // 非タッチの Mac デスクトップはデスクトップ扱い
+  assert.equal(ui.detectMobileDevice({
+    matchMedia: null,
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    maxTouchPoints: 0,
+  }), false);
+  // any-pointer: coarse のみ一致でもモバイル
+  const mmAny = (q) => ({ matches: q === '(any-pointer: coarse)' });
+  assert.equal(ui.detectMobileDevice({ matchMedia: mmAny, userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', maxTouchPoints: 0 }), true);
+  // 既存の強制上書き（?quality=mobile|desktop / ?mobile=1|0）は維持
+  assert.equal(ui.detectMobileDevice({ urlQuality: 'mobile', matchMedia: null, userAgent: 'desktop', maxTouchPoints: 0 }), true);
+  assert.equal(ui.detectMobileDevice({ urlQuality: 'desktop', matchMedia: mmAny, userAgent: 'iPhone', maxTouchPoints: 5 }), false);
+  assert.equal(ui.detectMobileDevice({ urlMobile: '1', matchMedia: mmAny, userAgent: 'x', maxTouchPoints: 0 }), true);
+  assert.equal(ui.detectMobileDevice({ urlMobile: '0', matchMedia: mmAny, userAgent: 'iPhone', maxTouchPoints: 5 }), false);
+});
+
+test('フェーズ10 モバイル画素数予算（1.10M px）と ?maxPx= クランプ', () => {
+  const { ui } = createUiHarness();
+  assert.equal(ui.MAX_MOBILE_OUT_PIXELS, 1100000);
+  assert.equal(ui.resolveMaxMobileOutPixels(null), 1100000);
+  assert.equal(ui.resolveMaxMobileOutPixels(''), 1100000);
+  assert.equal(ui.resolveMaxMobileOutPixels('abc'), 1100000);
+  assert.equal(ui.resolveMaxMobileOutPixels('100000'), 300000);
+  assert.equal(ui.resolveMaxMobileOutPixels('0'), 300000);
+  assert.equal(ui.resolveMaxMobileOutPixels('99999999'), 4000000);
+  assert.equal(ui.resolveMaxMobileOutPixels('2000000'), 2000000);
+  // スマホ 390x844 dpr2 は画質 100% 維持（実効 1.5x）
+  assert.ok(Math.abs(ui.computeEffectiveDpr(390, 844, 2, true, 1100000) - 1.5) < 1e-9);
+  // iPad (A16) 1180x820 dpr2 は予算 1.10M px 以下へ自動抑制
+  const ipadDpr = ui.computeEffectiveDpr(1180, 820, 2, true, 1100000);
+  assert.ok(ipadDpr < 1.2 && ipadDpr > 1.0);
+  const ipadPx = Math.round(1180 * ipadDpr) * Math.round(820 * ipadDpr);
+  assert.ok(ipadPx <= 1100000 * 1.02 && ipadPx >= 1100000 * 0.97, 'iPad 出力画素数が予算付近に収まる: ' + ipadPx);
+  // PC は従来どおり最大 2
+  assert.equal(ui.computeEffectiveDpr(1920, 1080, 3, false, 1100000), 2);
+  // 下限 0.5
+  assert.equal(ui.computeEffectiveDpr(4000, 3000, 2, true, 1100000), 0.5);
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /const MAX_MOBILE_OUT_PIXELS = 1100000;/);
+    assert.match(html, /maxMobileOutPixels = resolveMaxMobileOutPixels\(urlParamsInit\.get\('maxPx'\)\)/);
+    assert.match(html, /const dpr = isMobile[\s\S]*?Math\.sqrt\(maxMobileOutPixels \/ Math\.max\(1, cssW \* cssH\)\)/);
+  }
+});
+
+test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/昇格・90Hz 非誤低下', () => {
+  const { ui } = createUiHarness();
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(ui.ADAPTIVE_TIER_PROFILES.map((p) => [p.tier, p.scale]))),
+    [[0, 0.50], [0, 0.65], [1, 0.72], [1, 0.85], [2, 1.00]],
+  );
+  const prof = (step) => { const p = ui.adaptiveProfileForStep(step); return { tier: p.tier, scale: p.scale }; };
+  assert.deepEqual(prof(4), { tier: 2, scale: 1.00 });
+  assert.deepEqual(prof(3), { tier: 1, scale: 0.85 });
+  assert.deepEqual(prof(2), { tier: 1, scale: 0.72 });
+  assert.deepEqual(prof(1), { tier: 0, scale: 0.65 });
+  assert.deepEqual(prof(0), { tier: 0, scale: 0.50 });
+
+  // 90Hz 推定: rawRafMs=11.11 → displayInterval≈11.11, expectedMs≈22.22
+  let disp = 16.67;
+  for (let i = 0; i < 80; i++) disp = ui.estimateDisplayIntervalMs(disp, 11.11);
+  const exp90 = ui.computeExpectedFrameMs(disp);
+  assert.ok(Math.abs(disp - 11.11) < 0.05);
+  assert.ok(Math.abs(exp90 - 22.22) < 0.2);
+
+  const base = {
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 90, skipFrames: 0,
+    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: exp90,
+  };
+  // 評価結果を入力状態へマージする（stepFrame と同様に呼び出し側のフラグを保持したまま更新）
+  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
+  // 90Hz で expected 相当（22.2ms）が継続しても誤低下しない
+  let st90 = base;
+  for (let i = 0; i < 120; i++) {
+    const r = adv(st90, 22.2);
+    assert.equal(r.dropped, false);
+    assert.equal(r.step, 4);
+    st90 = r;
+  }
+
+  // 60Hz で 40ms が 20 連続 → 1 段降格、cooldown=90、backoff 倍々（90→180→360→600）
+  let st = { ...base, expectedMs: 16.67 };
+  for (let i = 0; i < 19; i++) st = adv(st, 40);
+  assert.equal(st.step, 4, '19 連続ではまだ降格しない');
+  st = adv(st, 40);
+  assert.equal(st.step, 3, '20 連続で 1 段降格');
+  assert.equal(st.dropped, true);
+  assert.equal(st.recoverCooldown, 90);
+  assert.equal(st.recoverBackoff, 180);
+  for (let i = 0; i < 20; i++) st = adv(st, 40);
+  assert.equal(st.step, 2);
+  assert.equal(st.recoverBackoff, 360);
+  for (let i = 0; i < 20; i++) st = adv(st, 40);
+  assert.equal(st.step, 1);
+  assert.equal(st.recoverBackoff, 600, 'バックオフ上限 600');
+  for (let i = 0; i < 20; i++) st = adv(st, 40);
+  assert.equal(st.step, 0, '下限 Step 0');
+  assert.equal(ui.adaptiveProfileForStep(st.step).tier, 0);
+  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.50);
+
+  // 降格直後は cooldown 消化まで昇格しない（step2 / cooldown 180 から 100 フレームは据え置き）
+  let up = { ...base, step: 2, recoverCooldown: 180, recoverBackoff: 360, expectedMs: 16.67 };
+  for (let i = 0; i < 100; i++) up = adv(up, 10);
+  assert.equal(up.step, 2);
+  // cooldown が 0 になった後、60 連続の高速フレームで 1 段昇格（cooldown=90）
+  for (let i = 0; i < 80; i++) up = adv(up, 10);
+  assert.equal(up.step, 3);
+  assert.equal(up.recoverCooldown, 90);
+
+  // skipFrames（FBO 再生成・ティア変更・可視復帰・コンテキスト復帰後 6 フレーム）は判定から除外
+  let skip = { ...base, expectedMs: 16.67, skipFrames: 6 };
+  for (let i = 0; i < 6; i++) {
+    const r = adv(skip, 200);
+    assert.equal(r.step, 4);
+    assert.equal(r.slowStreak, 0);
+    skip = r;
+  }
+  assert.equal(skip.skipFrames, 0);
+  // tierLocked / scaleLocked 中は自動変更しない
+  let locked = { ...base, expectedMs: 16.67, tierLocked: true };
+  for (let i = 0; i < 40; i++) locked = adv(locked, 100);
+  assert.equal(locked.step, 4);
+  let lockedS = { ...base, expectedMs: 16.67, scaleLocked: true };
+  for (let i = 0; i < 40; i++) lockedS = adv(lockedS, 100);
+  assert.equal(lockedS.step, 4);
+});
+
+test('フェーズ10 ?tier= / ?maxPx= / ?diag=1・setTier/setScale・診断 HUD 契約', () => {
+  const { ui } = createUiHarness();
+  const tierInfo = (raw) => {
+    const r = ui.resolveInitialQualityTier(raw);
+    return { tier: r.tier, locked: r.locked };
+  };
+  assert.deepEqual(tierInfo(null), { tier: 2, locked: false });
+  assert.deepEqual(tierInfo(''), { tier: 2, locked: false });
+  assert.deepEqual(tierInfo('0'), { tier: 0, locked: true });
+  assert.deepEqual(tierInfo('1'), { tier: 1, locked: true });
+  assert.deepEqual(tierInfo('2'), { tier: 2, locked: true });
+  assert.deepEqual(tierInfo('9'), { tier: 2, locked: true });
+  assert.deepEqual(tierInfo('-4'), { tier: 0, locked: true });
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /urlParamsInit\.get\('tier'\)/);
+    assert.match(html, /urlParamsInit\.get\('maxPx'\)/);
+    assert.match(html, /urlParamsInit\.get\('diag'\) === '1'/);
+    assert.match(html, /urlParamsInit\.get\('audioIdleMs'\)/);
+    assert.match(html, /app_set_quality_tier\?\.\(appHandle, qualityTier\)/);
+    assert.match(html, /setTier\(tier\) \{/);
+    assert.match(html, /setScale\(sc\) \{/);
+    assert.match(html, /if \(sc === null \|\| sc === undefined\) \{\s*scaleLocked = false;/);
+    assert.match(html, /renderScale = Math\.max\(0\.5, Math\.min\(1\.0, Number\(sc\) \|\| 0\.5\)\);\s*scaleLocked = true;/);
+    assert.match(html, /qualityTier, tierLocked, scaleLocked, adaptiveStep, adaptiveSkipFrames,/);
+    assert.match(html, /maxMobileOutPixels, displayIntervalMs, expectedMs,/);
+    assert.match(html, /activeSamples: qualityTier === 0 \? 1 : activeSamples/);
+    // 診断 HUD: 6 フレーム間引き・Tier/isMobile/解像度/FPS 表示
+    assert.match(html, /if \(diagHudImmediate \|\| frameCounter % 6 === 0\)/);
+    assert.match(html, /FPS: \$\{fpsEma\.toFixed\(1\)\} \| T\$\{qualityTier\}/);
+    assert.match(html, /Res: \$\{renW\}x\$\{renH\} \/ Out: \$\{outW\}x\$\{outH\}/);
+    assert.match(html, /if \(diagOpen\) \{\s*diagEl\.classList\.add\('open'\);\s*btnDiag\.setAttribute\('aria-pressed', 'true'\);/);
+    // 390px 幅でも HUD が右端で切れないよう最大幅と折り返しを設定
+    assert.match(html, /#diag \{[\s\S]*?max-width: calc\(100vw - 24px\); box-sizing: border-box;/);
+    assert.match(html, /#diag-text \{ white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; \}/);
+  }
+});
+
+test('フェーズ10 Audio 省電力: Analyser オンデマンド接続・Convolver 600ms ゲート・interrupted 復帰・idleMs', () => {
+  const { ui } = createUiHarness();
+  assert.equal(ui.AUDIO_REVERB_GATE_MS, 600);
+  assert.equal(ui.resolveAudioIdleMs(null), 10000);
+  assert.equal(ui.resolveAudioIdleMs(''), 10000);
+  assert.equal(ui.resolveAudioIdleMs('100'), 500);
+  assert.equal(ui.resolveAudioIdleMs('0'), 500);
+  assert.equal(ui.resolveAudioIdleMs('999999'), 120000);
+  assert.equal(ui.resolveAudioIdleMs('20000'), 20000);
+  // appBusy 中は休止しない（既存の shouldIdleSuspendAudio 契約と両立）
+  const base = { muted: false, acState: 'running', bgmPlaying: false, diagOpen: false, hidden: false, alreadySuspended: false };
+  assert.equal(ui.shouldIdleSuspendAudio({ ...base, appBusy: 1 }), false);
+  assert.equal(ui.shouldIdleSuspendAudio({ ...base, appBusy: 0 }), true);
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // AnalyserNode は診断 HUD 表示時のみ接続（通常は comp → destination 直結）
+    assert.match(html, /function syncAnalyserConnection\(enable\) \{/);
+    assert.match(html, /if \(enable && analyser\) \{\s*comp\.connect\(analyser\);\s*analyser\.connect\(ac\.destination\);/);
+    assert.match(html, /comp\.connect\(ac\.destination\);/);
+    assert.match(html, /syncAnalyserConnection\(diagOpen\);/);
+    assert.match(html, /master\.connect\(comp\);\s*\n\s*Object\.assign\(audioState,/);
+    // SFX ConvolverNode は 600ms 自動入力ゲート（初期未接続・再構築時/ミュート/背面/idle suspend で切断）
+    assert.match(html, /const AUDIO_REVERB_GATE_MS = 600;/);
+    assert.match(html, /function openSfxReverbGate\(\) \{/);
+    assert.match(html, /function closeSfxReverbGate\(\) \{/);
+    assert.match(html, /sfxBus\.connect\(dry\); dry\.connect\(master\);/);
+    assert.doesNotMatch(html, /sfxBus\.connect\(conv\)/, '初期状態で SFX バスを Convolver へ常時接続しない');
+    assert.match(html, /openSfxReverbGate\(\);\s*\n\s*\/\/ 初回クリック/);
+    assert.match(html, /closeSfxReverbGate\(\);\s*\n\s*\/\/ AudioContext 再生成前に/);
+    assert.match(html, /clearAudioIdleSuspendTimer\(\);\s*\n\s*closeSfxReverbGate\(\);/);
+    assert.match(html, /if \(audioState\.muted\) \{\s*\n\s*\/\/ フェーズ10：ミュート時は SFX リバーブ接続とタイマーを必ず切断する\s*\n\s*closeSfxReverbGate\(\);/);
+    assert.match(html, /audioState\.reverbGateTimer = setTimeout\([\s\S]*?AUDIO_REVERB_GATE_MS/);
+    // iPadOS Audio 'interrupted' 復帰
+    assert.match(html, /audioState\.ac\.state === 'suspended' \|\| audioState\.ac\.state === 'interrupted'/);
+    assert.match(html, /function ensureAudio\(\) \{[\s\S]*?audioState\.ac\.state === 'suspended' \|\| audioState\.ac\.state === 'interrupted'[\s\S]*?audioState\.ac\.resume\(\)\.catch\(\(\) => \{\}\);[\s\S]*?scheduleAudioIdleSuspend\(\);/);
+    // ?audioIdleMs= クランプ値を使用
+    assert.match(html, /const audioIdleSuspendMs = resolveAudioIdleMs\(urlParamsInit\.get\('audioIdleMs'\)\);/);
+    assert.match(html, /\}, audioIdleSuspendMs\);/);
+    // shouldIdleSuspendAudio へ appBusy を渡す
+    assert.match(html, /if \(!shouldIdleSuspendAudio\(\{[\s\S]*?alreadySuspended: audioIdleSuspended,\s*appBusy,\s*\}\)\) return;/);
+    // 電力状態フックへ公開
+    assert.match(html, /analyserConnected: !!audioState\.analyserConnected,/);
+    assert.match(html, /reverbConnected: !!audioState\.reverbConnected,/);
+  }
+});
+
+test('フェーズ10 用紙ミップマップ 350ms 真のデバウンス（再打鍵でタイマー張り直し）', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /const PAPER_MIPMAP_DEBOUNCE_MS = 350;/);
+    assert.match(
+      html,
+      /function schedulePaperMipmapFlush\(\) \{[\s\S]*?paperMipmapPending = true;[\s\S]*?if \(paperMipmapTimer\) \{\s*clearTimeout\(paperMipmapTimer\);\s*paperMipmapTimer = 0;\s*\}[\s\S]*?setTimeout\([\s\S]*?PAPER_MIPMAP_DEBOUNCE_MS/,
+    );
+  }
+  const m = createMipmapHarness();
+  m.schedulePaperMipmapFlush();
+  let st = toHostPlain(m.state());
+  assert.equal(st.timers, 1);
+  assert.equal(st.paperMipmapPending, true);
+  assert.equal(st.paperMipmapDue, false);
+  // 350ms 以内の再打鍵: 既存タイマーを破棄して張り直す（二重発火しない）
+  m.schedulePaperMipmapFlush();
+  st = toHostPlain(m.state());
+  assert.equal(st.timers, 1, '再打鍵で旧タイマーを clearTimeout し 1 本だけ残す');
+  assert.equal(st.paperMipmapDue, false);
+  // 確定前の描画フレームではまだミップを生成しない
+  m.flushDynamicTextures();
+  st = toHostPlain(m.state());
+  assert.deepEqual(st.glCalls, []);
+  // 最後の打鍵から 350ms 経過で生成要求
+  m.fireTimers();
+  st = toHostPlain(m.state());
+  assert.equal(st.paperMipmapDue, true);
+  assert.equal(st.timers, 0);
+  assert.deepEqual(st.wakeCalls, [true]);
+});
+
+test('フェーズ10 FPS 実計測（20fps 未満も正確）・WebGL2 フォールバック属性明示', () => {
+  const { ui } = createUiHarness();
+  assert.equal(ui.computeInstantFps(100), 10);
+  assert.ok(Math.abs(ui.computeInstantFps(200) - 5) < 1e-9);
+  assert.ok(Math.abs(ui.computeInstantFps(1000) - 2) < 1e-9);
+  assert.equal(ui.computeInstantFps(0), 2000);
+  assert.ok(Math.abs(ui.computeInstantFps(16.67) - 60) < 0.2);
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 物理ステップ用 dt の 0.05 上限クランプは維持しつつ、FPS は実経過時間から算出
+    assert.match(html, /const dt = Math\.min\(0\.05, Math\.max\(0\.001, elapsedMs \* 0\.001\)\);/);
+    assert.match(html, /fpsEma = fpsEma \* 0\.9 \+ computeInstantFps\(elapsedMs\) \* 0\.1;/);
+    // WebGL2 フォールバック: 引数なし undefined 試行を廃止し、全 3 試行で属性を明示
+    const tryBody = /function tryGetWebGL2\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(tryBody, 'tryGetWebGL2 関数定義');
+    assert.doesNotMatch(tryBody[1], /undefined,/, 'undefined の引数なしフォールバックを含まない');
+    assert.doesNotMatch(tryBody[1], /opts \? canvas\.getContext\('webgl2', opts\) : canvas\.getContext\('webgl2'\)/);
+    assert.equal((tryBody[1].match(/alpha: false,/g) || []).length, 3);
+    assert.equal((tryBody[1].match(/antialias: false,/g) || []).length, 3);
+    assert.equal((tryBody[1].match(/depth: false,/g) || []).length, 3);
+    assert.equal((tryBody[1].match(/stencil: false,/g) || []).length, 3);
+    assert.equal((tryBody[1].match(/preserveDrawingBuffer: false,/g) || []).length, 3);
+    assert.match(tryBody[1], /const ctx = canvas\.getContext\('webgl2', opts\);/);
+    // 異方性フィルタ上限（PC 8x / モバイル通常 2x・用紙 4x）
+    assert.match(html, /anisoStatic = isMobile \? Math\.min\(2, maxAniso\) : maxAniso;/);
+    assert.match(html, /anisoPaper = isMobile \? Math\.min\(4, maxAniso\) : maxAniso;/);
+    // pointermove の rAF 合流
+    assert.match(html, /function flushPendingMove\(\) \{/);
+    assert.match(html, /let pendingMove = null;/);
+    assert.match(html, /canvas\.addEventListener\('pointermove', \(e\) => \{[\s\S]*?markUserInput\(\);[\s\S]*?wakeLoop\(true\);[\s\S]*?pendingMove = \{/);
+    assert.match(html, /flushPendingMove\(\);/);
+  }
 });

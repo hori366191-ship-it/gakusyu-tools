@@ -172,6 +172,7 @@ uniform sampler2D uCastTex;
 uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uMobile;
+uniform float uQual;
 uniform float uSimpleMode;
 
 out vec4 oColor;
@@ -200,15 +201,19 @@ float vnoise(vec2 p) {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+// 4 オクターブ fBm（モバイル時は 2 オクターブへ短縮しエネルギーを正規化して省電力化）
 float fbm4(vec2 p) {
-    float s = 0.0;
-    float a = 0.5;
     mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-    for (int i = 0; i < 4; i++) {
-        s += a * vnoise(p);
-        p = rot * p * 2.03 + vec2(17.3, 9.2);
-        a *= 0.5;
+    float s = 0.5 * vnoise(p);
+    p = rot * p * 2.03 + vec2(17.3, 9.2);
+    s += 0.25 * vnoise(p);
+    if (uMobile > 0.5) {
+        return s * 1.3333333;
     }
+    p = rot * p * 2.03 + vec2(17.3, 9.2);
+    s += 0.125 * vnoise(p);
+    p = rot * p * 2.03 + vec2(17.3, 9.2);
+    s += 0.0625 * vnoise(p);
     return s;
 }
 
@@ -257,7 +262,7 @@ vec3 studyEnv(vec3 R, float rough) {
         + bounce;
 }
 
-// 回転ポアソン ソフトシャドウ（PC: 24タップ PCSS 2048px / モバイル: 8タップ回転ポアソン PCF 1024px）
+// 回転ポアソン ソフトシャドウ（PC Tier2: 24タップ PCSS 2048px / モバイル Tier2/1: 8タップ 1024px / Tier0: 4タップ 512px）
 float sampleShadow(vec4 lp, vec3 N, vec3 L) {
     vec3 proj = lp.xyz / max(lp.w, 1e-5);
     proj = proj * 0.5 + 0.5;
@@ -269,6 +274,23 @@ float sampleShadow(vec4 lp, vec3 N, vec3 L) {
     float ang = hash21(gl_FragCoord.xy) * 6.283185;
     float ca = cos(ang), sa = sin(ang);
     mat2 rot = mat2(ca, -sa, sa, ca);
+    if (uQual < 0.5) {
+        // Tier 0：512² シャドウを 4 タップ回転 PCF で軽量化
+        // テクセル幅が 1024² の 2 倍・2048² の 4 倍になるため bias を引き上げ、用紙・本体のシャドウアクネを防ぐ
+        float bias0 = max(bias * 2.6, 0.0045);
+        vec2 texel0 = vec2(1.0 / 512.0) * 1.15;
+        const vec2 offs4[4] = vec2[4](
+            vec2(-0.942, -0.399), vec2(0.945, -0.768),
+            vec2(-0.094, -0.929), vec2(0.344, 0.293)
+        );
+        float sum4 = 0.0;
+        for (int i = 0; i < 4; i++) {
+            vec2 uv = proj.xy + (rot * offs4[i]) * texel0;
+            float d = texture(uShadowMap, uv).r;
+            sum4 += (proj.z - bias0 <= d) ? 1.0 : 0.0;
+        }
+        return sum4 * 0.25;
+    }
     if (uMobile > 0.5) {
         vec2 texel = vec2(1.0 / 1024.0) * 1.45;
         const vec2 offs8[8] = vec2[8](
@@ -465,16 +487,20 @@ void main() {
         metal = 0.02;
     } else if (matId > 1.5 && matId < 2.5) {
         // 2: タイプライター用紙（uTexPaper＋くっきりした本物の手揉み斜め折りジワ尾根＋繊維グレイン＋自然なプラテン巻き込み陰影！）
+        //    フェーズ10：毎ピクセル fbm4×4（hash21 64 回）をシームレス事前ベイク uCastTex 参照 4 回へ置換し省電力化
         vec4 s = texture(uTexPaper, clamp(vUv, 0.001, 0.999));
         albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
-        float pf = fbm4(vUv * 68.0);
+        vec4 nPapFine = texture(uCastTex, vUv * vec2(11.0, 22.0));
+        vec4 nPapW1 = texture(uCastTex, vUv * vec2(1.7, 2.1) + vec2(0.24, 0.13));
+        vec4 nPapW2 = texture(uCastTex, vUv * vec2(3.8, 4.6) + vec2(nPapW1.r * 0.35, 0.47));
+        vec4 nPapSoft = texture(uCastTex, vUv * vec2(1.3, 1.6) + vec2(0.61, 0.28));
+        float pf = nPapFine.r;
         // リッジノイズによるリアルな紙の折りジワ・クシャクシャ凹凸（参照画像 crop1 の生きた紙面！）
-        vec2 pUv = vUv * vec2(4.2, 5.2) + vec2(2.4, 1.3);
-        float w1 = fbm4(pUv);
-        float w2 = fbm4(vUv * vec2(9.5, 11.5) + vec2(w1 * 1.4, 4.7));
+        float w1 = nPapW1.g;
+        float w2 = nPapW2.b;
         float creaseA = pow(1.0 - abs(w1 * 2.0 - 1.0), 3.2);
         float creaseB = pow(1.0 - abs(w2 * 2.0 - 1.0), 3.6);
-        float softWave = fbm4(vUv * vec2(3.2, 4.0) + vec2(6.1, 2.8));
+        float softWave = nPapSoft.b;
         // 右端・上端のわずかな手差し焼けと古紙の表情
         float rightAge = smoothstep(0.76, 1.0, vUv.x) * (0.45 + 0.55 * softWave);
         float topAge = smoothstep(0.18, 0.0, vUv.y) * (0.40 + 0.60 * w1);
@@ -1033,6 +1059,8 @@ uniform sampler2D uBloom1;
 uniform sampler2D uBloom2;
 uniform vec2 uTexel;
 uniform float uMobile;
+uniform float uQual;
+uniform float uBloomMode;
 out vec4 oColor;
 
 float hash21(vec2 p) {
@@ -1065,53 +1093,61 @@ float linDepth(float d) {
 void main() {
     vec3 col = texture(uScene, vUv).rgb;
     if (any(isnan(col)) || any(isinf(col))) col = vec3(0.05);
-    float zc = linDepth(texture(uDepth, vUv).r);
-
-    // 深度エッジ保護 SSAO（PC: 12方向×2層=24タップ / モバイル: 4方向×2層=8タップで濃さ同等維持）
-    float ang = hash21(gl_FragCoord.xy) * 6.283185;
-    float ca = cos(ang), sa = sin(ang);
-    mat2 rot = mat2(ca, -sa, sa, ca);
-    float occ = 0.0;
-    const vec2 dirs[12] = vec2[12](
-        vec2( 1.000,  0.000), vec2( 0.866,  0.500), vec2( 0.500,  0.866),
-        vec2( 0.000,  1.000), vec2(-0.500,  0.866), vec2(-0.866,  0.500),
-        vec2(-1.000,  0.000), vec2(-0.866, -0.500), vec2(-0.500, -0.866),
-        vec2( 0.000, -1.000), vec2( 0.500, -0.866), vec2( 0.866, -0.500)
-    );
-    float ao;
-    if (uMobile > 0.5) {
-        for (int i = 0; i < 4; i++) {
-            vec2 rd = rot * dirs[i * 3];
-            float d1 = zc - linDepth(texture(uDepth, vUv + rd * uTexel * 2.8).r);
-            float d2 = zc - linDepth(texture(uDepth, vUv + rd * uTexel * 8.2).r);
-            occ += smoothstep(0.035, 0.40, d1) * (1.0 - smoothstep(1.0, 2.6, d1)) * 0.68;
-            occ += smoothstep(0.075, 0.78, d2) * (1.0 - smoothstep(2.0, 4.8, d2)) * 0.32;
+    // 深度エッジ保護 SSAO（Tier 2 のみ。Tier 1/0 は深度サンプルごと省略）
+    if (uQual > 1.5) {
+        float zc = linDepth(texture(uDepth, vUv).r);
+        float ang = hash21(gl_FragCoord.xy) * 6.283185;
+        float ca = cos(ang), sa = sin(ang);
+        mat2 rot = mat2(ca, -sa, sa, ca);
+        float occ = 0.0;
+        const vec2 dirs[12] = vec2[12](
+            vec2( 1.000,  0.000), vec2( 0.866,  0.500), vec2( 0.500,  0.866),
+            vec2( 0.000,  1.000), vec2(-0.500,  0.866), vec2(-0.866,  0.500),
+            vec2(-1.000,  0.000), vec2(-0.866, -0.500), vec2(-0.500, -0.866),
+            vec2( 0.000, -1.000), vec2( 0.500, -0.866), vec2( 0.866, -0.500)
+        );
+        float ao;
+        if (uMobile > 0.5) {
+            for (int i = 0; i < 4; i++) {
+                vec2 rd = rot * dirs[i * 3];
+                float d1 = zc - linDepth(texture(uDepth, vUv + rd * uTexel * 2.8).r);
+                float d2 = zc - linDepth(texture(uDepth, vUv + rd * uTexel * 8.2).r);
+                occ += smoothstep(0.035, 0.40, d1) * (1.0 - smoothstep(1.0, 2.6, d1)) * 0.68;
+                occ += smoothstep(0.075, 0.78, d2) * (1.0 - smoothstep(2.0, 4.8, d2)) * 0.32;
+            }
+            ao = clamp(1.0 - (occ / 4.0) * 0.54, 0.50, 1.0);
+        } else {
+            for (int i = 0; i < 12; i++) {
+                vec2 rd = rot * dirs[i];
+                float d1 = zc - linDepth(texture(uDepth, vUv + rd * uTexel * 2.8).r);
+                float d2 = zc - linDepth(texture(uDepth, vUv + rd * uTexel * 8.2).r);
+                occ += smoothstep(0.035, 0.40, d1) * (1.0 - smoothstep(1.0, 2.6, d1)) * 0.68;
+                occ += smoothstep(0.075, 0.78, d2) * (1.0 - smoothstep(2.0, 4.8, d2)) * 0.32;
+            }
+            ao = clamp(1.0 - (occ / 12.0) * 0.54, 0.50, 1.0);
         }
-        ao = clamp(1.0 - (occ / 4.0) * 0.54, 0.50, 1.0);
-    } else {
-        for (int i = 0; i < 12; i++) {
-            vec2 rd = rot * dirs[i];
-            float d1 = zc - linDepth(texture(uDepth, vUv + rd * uTexel * 2.8).r);
-            float d2 = zc - linDepth(texture(uDepth, vUv + rd * uTexel * 8.2).r);
-            occ += smoothstep(0.035, 0.40, d1) * (1.0 - smoothstep(1.0, 2.6, d1)) * 0.68;
-            occ += smoothstep(0.075, 0.78, d2) * (1.0 - smoothstep(2.0, 4.8, d2)) * 0.32;
-        }
-        ao = clamp(1.0 - (occ / 12.0) * 0.54, 0.50, 1.0);
+        // Multi-bounce 色付き間接光 AO（影が灰色く濁らず、古オークやクリーム紙の豊かな色味を保ったまま深く締まる！）
+        vec3 colNorm = clamp(col / max(max(col.r, max(col.g, col.b)), 0.08), 0.0, 1.0);
+        vec3 aTerm = 2.0404 * colNorm - 0.3324;
+        vec3 bTerm = -4.7951 * colNorm + 0.6417;
+        vec3 cTerm = 2.7552 * colNorm + 0.6903;
+        vec3 mbAo = clamp(ao * ((ao * aTerm + bTerm) * ao + cTerm), vec3(0.42), vec3(1.0));
+        col *= mix(vec3(ao), mbAo, 0.72);
     }
-    // Multi-bounce 色付き間接光 AO（影が灰色く濁らず、古オークやクリーム紙の豊かな色味を保ったまま深く締まる！）
-    vec3 colNorm = clamp(col / max(max(col.r, max(col.g, col.b)), 0.08), 0.0, 1.0);
-    vec3 aTerm = 2.0404 * colNorm - 0.3324;
-    vec3 bTerm = -4.7951 * colNorm + 0.6417;
-    vec3 cTerm = 2.7552 * colNorm + 0.6903;
-    vec3 mbAo = clamp(ao * ((ao * aTerm + bTerm) * ao + cTerm), vec3(0.42), vec3(1.0));
-    col *= mix(vec3(ao), mbAo, 0.72);
 
-    // 2段 Bloom（バンカーズランプ＆真鍮・クロームの繊細なにじみ）
-    vec3 b1 = texture(uBloom1, vUv).rgb;
-    vec3 b2 = texture(uBloom2, vUv).rgb;
-    if (any(isnan(b1)) || any(isinf(b1))) b1 = vec3(0.0);
-    if (any(isnan(b2)) || any(isinf(b2))) b2 = vec3(0.0);
-    col += b1 * 0.14 + b2 * 0.12;
+    // Bloom（uBloomMode: 0=オフ / 1=PC 2 段 / 2=モバイル 1 段）
+    if (uBloomMode > 0.5) {
+        vec3 b1 = texture(uBloom1, vUv).rgb;
+        if (any(isnan(b1)) || any(isinf(b1))) b1 = vec3(0.0);
+        if (uBloomMode > 1.5) {
+            // 1 段 Bloom は広い 1/4 ブラーを控えめに加算して 2 段相当の柔らかなにじみに整合
+            col += b1 * 0.20;
+        } else {
+            vec3 b2 = texture(uBloom2, vUv).rgb;
+            if (any(isnan(b2)) || any(isinf(b2))) b2 = vec3(0.0);
+            col += b1 * 0.14 + b2 * 0.12;
+        }
+    }
 
     // 非対称書斎ビネット（右側の明るい窓光側は落とさず、左側＆手前隅だけ穏やかに締める！）
     vec2 dv = (vUv - vec2(0.58, 0.50)) * vec2(1.08, 1.0);
@@ -1122,15 +1158,17 @@ void main() {
     col = pbrNeutral(col * 1.132);
     col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
 
-    // CAS風コントラスト適応シャープニング（木目導管・タイプバー・活字を一眼単焦点レンズ並みにキリッと解像！）
-    vec3 cN = pow(clamp(pbrNeutral(texture(uScene, vUv + vec2(0.0,  uTexel.y)).rgb * 1.132), 0.0, 1.0), vec3(1.0 / 2.2));
-    vec3 cS = pow(clamp(pbrNeutral(texture(uScene, vUv + vec2(0.0, -uTexel.y)).rgb * 1.132), 0.0, 1.0), vec3(1.0 / 2.2));
-    vec3 cE = pow(clamp(pbrNeutral(texture(uScene, vUv + vec2( uTexel.x, 0.0)).rgb * 1.132), 0.0, 1.0), vec3(1.0 / 2.2));
-    vec3 cW = pow(clamp(pbrNeutral(texture(uScene, vUv + vec2(-uTexel.x, 0.0)).rgb * 1.132), 0.0, 1.0), vec3(1.0 / 2.2));
-    vec3 blur4 = (cN + cS + cE + cW) * 0.25;
-    float edgeContrast = length(col - blur4);
-    float sharpW = 0.24 * (1.0 - smoothstep(0.08, 0.28, edgeContrast));
-    col = clamp(col + (col - blur4) * sharpW, 0.0, 1.0);
+    // CAS風コントラスト適応シャープニング（PC Tier 2 のみ。モバイルや Tier 1/0 は追加 4 サンプルを省略）
+    if (uMobile <= 0.5 && uQual > 1.5) {
+        vec3 cN = pow(clamp(pbrNeutral(texture(uScene, vUv + vec2(0.0,  uTexel.y)).rgb * 1.132), 0.0, 1.0), vec3(1.0 / 2.2));
+        vec3 cS = pow(clamp(pbrNeutral(texture(uScene, vUv + vec2(0.0, -uTexel.y)).rgb * 1.132), 0.0, 1.0), vec3(1.0 / 2.2));
+        vec3 cE = pow(clamp(pbrNeutral(texture(uScene, vUv + vec2( uTexel.x, 0.0)).rgb * 1.132), 0.0, 1.0), vec3(1.0 / 2.2));
+        vec3 cW = pow(clamp(pbrNeutral(texture(uScene, vUv + vec2(-uTexel.x, 0.0)).rgb * 1.132), 0.0, 1.0), vec3(1.0 / 2.2));
+        vec3 blur4 = (cN + cS + cE + cW) * 0.25;
+        float edgeContrast = length(col - blur4);
+        float sharpW = 0.24 * (1.0 - smoothstep(0.08, 0.28, edgeContrast));
+        col = clamp(col + (col - blur4) * sharpW, 0.0, 1.0);
+    }
 
     // 実写カメラの微妙なS字コントラストと温かな書斎フィルム粒子
     col = mix(col, col * col * (3.0 - 2.0 * col), 0.13);

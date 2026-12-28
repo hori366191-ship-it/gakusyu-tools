@@ -141,9 +141,11 @@
     border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.5;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     color: #e8d5bc; min-width: 240px; display: none;
+    max-width: calc(100vw - 24px); box-sizing: border-box;
   }
   #diag.open { display: block; }
-  #diag-text { white-space: pre; }
+  /* 390px 幅でも診断テキストが右端で切れないよう折り返しを許可する */
+  #diag-text { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
   #err-box {
     position: fixed; inset: 16px; z-index: 100; display: none;
     background: rgba(30, 8, 8, .94); border: 1px solid #f87171; border-radius: 10px;
@@ -574,6 +576,16 @@
   @media (max-width: 520px) {
     body.is-practicing .bgm-pill { top: max(36px, calc(env(safe-area-inset-top) + 32px)); }
   }
+  /* フェーズ10：モバイル判定（html.is-mobile）でも backdrop-filter を無効化し、ライブ 3D 上の合成負荷を抑える
+     （iPadOS の UA=Macintosh ケースも含め JS 判定と CSS 判定源を一本化する） */
+  html.is-mobile .chip, html.is-mobile .pill, html.is-mobile .bgm-pill {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html.is-mobile .chip { background: rgba(18, 12, 8, .82); }
+  html.is-mobile .pill:not(.pill-start):not(.user-badge) { background: rgba(18, 12, 8, .88); }
+  html.is-mobile .bgm-pill { background: rgba(24, 16, 10, .92); }
+  html.is-mobile .sheet-backdrop { background: rgba(12, 8, 4, .86); backdrop-filter: none; -webkit-backdrop-filter: none; }
   /* フェーズ7 P7-6：モバイル（pointer: coarse）はライブ 3D 上の backdrop-filter を無効化して省電力化。
      PC のすりガラス演出は変更せず、モバイルのみ背景不透明度を少し上げて視認性を保つ */
   @media (pointer: coarse) {
@@ -584,6 +596,7 @@
     .chip { background: rgba(18, 12, 8, .82); }
     .pill:not(.pill-start):not(.user-badge) { background: rgba(18, 12, 8, .88); }
     .bgm-pill { background: rgba(24, 16, 10, .92); }
+    .sheet-backdrop { background: rgba(12, 8, 4, .86); backdrop-filter: none; -webkit-backdrop-filter: none; }
   }
 </style>
 </head>
@@ -592,7 +605,7 @@
 <div class="play-bar" aria-label="練習ステータス">
   <button id="btn-course-chip" class="chip" type="button">★1 P1 <span class="accent">1/10</span></button>
   <button id="btn-hint" class="chip" type="button">ヒント</button>
-  <button id="btn-case-play" class="chip" type="button" aria-pressed="false" title="大文字・小文字表示の切替">A-Z</button>
+  <button id="btn-case-play" class="chip" type="button" aria-pressed="true" title="大文字・小文字表示の切替">a-z</button>
   <button id="btn-simple-play" class="chip" type="button" aria-pressed="true">簡易: ON</button>
   <button id="btn-fullscreen-play" class="chip" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
   <button id="btn-exit-play" class="chip chip-exit" type="button">終了 ×</button>
@@ -614,7 +627,7 @@
   <button id="btn-word-search" class="pill" type="button">検索</button>
   <button id="btn-karte" class="pill" type="button">カルテ</button>
   <button id="btn-view" class="pill" type="button">視点: 俯瞰</button>
-  <button id="btn-case" class="pill" type="button" aria-pressed="false">小文字: OFF</button>
+  <button id="btn-case" class="pill" type="button" aria-pressed="true">小文字: ON</button>
   <button id="btn-simple" class="pill" type="button" aria-pressed="true">簡易: ON</button>
   <button id="btn-fullscreen" class="pill" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
   <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
@@ -771,16 +784,16 @@
   const isSharedDevice = urlParamsInit.get('shared') === '1';
   const urlQuality = (urlParamsInit.get('quality') || '').toLowerCase();
   const urlMobile = urlParamsInit.get('mobile');
-  const isMobile = urlQuality === 'mobile'
-    ? true
-    : (urlQuality === 'desktop'
-      ? false
-      : (urlMobile === '1'
-        ? true
-        : (urlMobile === '0'
-          ? false
-          : ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
-            || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')))));
+  // フェーズ10：iPadOS（UA=Macintosh＋タッチ点数>1）や any-pointer: coarse も含めて確実にモバイル判定する
+  const isMobile = detectMobileDevice({
+    urlQuality,
+    urlMobile,
+    matchMedia: (typeof window.matchMedia === 'function') ? (q) => window.matchMedia(q) : null,
+    userAgent: navigator.userAgent || '',
+    maxTouchPoints: navigator.maxTouchPoints || 0,
+  });
+  // 判定結果を最速タイミングで CSS（html.is-mobile）へ反映し、backdrop-filter 軽減の適用源を一本化する
+  document.documentElement.classList.toggle('is-mobile', isMobile);
 
   const canvas = document.getElementById('gl');
   const diagEl = document.getElementById('diag');
@@ -1128,7 +1141,7 @@
 
   let gl = null;
   let extColorFloat = null, extColorHalf = null, extAniso = null;
-  let maxAniso = 1, maxSamples = 0, floatLinear = false, halfLinear = false;
+  let maxAniso = 1, anisoStatic = 1, anisoPaper = 1, maxSamples = 0, floatLinear = false, halfLinear = false;
   let hdrColorSupported = false, activeSamples = 0, activeHdrFmt = 'RGBA8';
   let emptyVao = null, contextLost = false, restoreCount = 0;
   const programs = [null], uniformLocs = [null], meshes = [null], textures = [null], targets = [null];
@@ -1139,6 +1152,7 @@
 
   function tryGetWebGL2() {
     // 全パスが自前 FBO を使用し最終パスのみ深度なしでバックバッファへ転送するため depth: false で VRAM 節約
+    // フェーズ10：3 回目の引数なしフォールバックを廃止し、全試行で属性を明示する
     const attempts = [
       {
         alpha: false,
@@ -1156,11 +1170,17 @@
         powerPreference: 'default',
         preserveDrawingBuffer: false,
       },
-      undefined,
+      {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: false,
+      },
     ];
     for (const opts of attempts) {
       try {
-        const ctx = opts ? canvas.getContext('webgl2', opts) : canvas.getContext('webgl2');
+        const ctx = canvas.getContext('webgl2', opts);
         if (ctx && !ctx.isContextLost()) return ctx;
       } catch (_) {}
     }
@@ -1176,6 +1196,9 @@
     extAniso = gl.getExtension('EXT_texture_filter_anisotropic')
       || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
     maxAniso = extAniso ? Math.min(8, gl.getParameter(extAniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1) : 1;
+    // フェーズ10：異方性フィルタは PC 8x、モバイルは通常静的テクスチャ 2x・タイプ用紙テクスチャのみ 4x
+    anisoStatic = isMobile ? Math.min(2, maxAniso) : maxAniso;
+    anisoPaper = isMobile ? Math.min(4, maxAniso) : maxAniso;
     maxSamples = Math.min(isMobile ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES) || 0);
     hdrColorSupported = !!(extColorFloat || extColorHalf);
     activeSamples = maxSamples;
@@ -1484,9 +1507,10 @@
   }
 
   function scheduleSyncSize() {
+    sizeDirty = true;
     syncSize();
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => syncSize());
+      requestAnimationFrame(() => { sizeDirty = true; syncSize(); });
     }
   }
 
@@ -1999,8 +2023,9 @@
   function resolveInitialLowercaseMode(urlLowerParam, storedVal) {
     if (urlLowerParam === '1' || urlLowerParam === 'true') return true;
     if (urlLowerParam === '0' || urlLowerParam === 'false') return false;
-    if (storedVal === '1') return true;
-    return false;
+    // 未保存（null/undefined）は小文字（a-z）をデフォルトとする。'0' 保存時のみ大文字（既存ユーザー設定を尊重）
+    if (storedVal === '0') return false;
+    return true;
   }
 
   function syncLowercaseModeButtons(active, elIdle, elPlay) {
@@ -2215,7 +2240,7 @@
     return typeof prevSig === 'string' && prevSig.length > 0 && prevSig === nextSig && !!band;
   }
 
-  // フェーズ7 P7-4：AudioContext 自動休止（10秒無音）の可否判定
+  // フェーズ7 P7-4：AudioContext 自動休止（10秒無音）の可否判定（フェーズ10：アニメーション中の appBusy も考慮）
   function shouldIdleSuspendAudio(state) {
     const s = state || {};
     if (s.muted) return false;
@@ -2224,7 +2249,159 @@
     if (s.diagOpen) return false;
     if (s.hidden) return false;
     if (s.alreadySuspended) return false;
+    if (s.appBusy) return false;
     return true;
+  }
+
+  // フェーズ10：モバイル／タブレット判定（iPadOS の UA=Macintosh＋タッチ点数>1 と any-pointer: coarse を考慮）
+  function detectMobileDevice(opts) {
+    const o = opts || {};
+    const urlQuality = String(o.urlQuality || '').toLowerCase();
+    if (urlQuality === 'mobile') return true;
+    if (urlQuality === 'desktop') return false;
+    if (o.urlMobile === '1') return true;
+    if (o.urlMobile === '0') return false;
+    const mm = (typeof o.matchMedia === 'function') ? o.matchMedia : null;
+    const coarse = !!(mm && (mm('(pointer: coarse)').matches || mm('(any-pointer: coarse)').matches));
+    const ua = String(o.userAgent || '');
+    const touchMac = /Macintosh/i.test(ua) && (Number(o.maxTouchPoints) || 0) > 1;
+    return coarse || touchMac || /Android|iPhone|iPad|iPod/i.test(ua);
+  }
+
+  // フェーズ10：モバイル／タブレットの画素数予算（?maxPx= で 300000〜4000000 にクランプして検証上書き可）
+  const MAX_MOBILE_OUT_PIXELS = 1100000;
+  const MAX_MOBILE_OUT_PIXELS_MIN = 300000;
+  const MAX_MOBILE_OUT_PIXELS_MAX = 4000000;
+  function resolveMaxMobileOutPixels(raw) {
+    if (raw === null || raw === undefined || raw === '') return MAX_MOBILE_OUT_PIXELS;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return MAX_MOBILE_OUT_PIXELS;
+    return Math.max(MAX_MOBILE_OUT_PIXELS_MIN, Math.min(MAX_MOBILE_OUT_PIXELS_MAX, Math.round(n)));
+  }
+  // 実効 DPR（isMobile: 0.5..1.5 かつ画素数予算以下 / PC: 従来どおり最大 2）
+  function computeEffectiveDpr(cssW, cssH, rawDpr, mobile, maxMobileOutPixels) {
+    const dpr = Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1;
+    if (!mobile) return Math.min(2, dpr);
+    const area = Math.max(1, cssW * cssH);
+    const budget = Math.sqrt(Math.max(1, maxMobileOutPixels || MAX_MOBILE_OUT_PIXELS) / area);
+    return Math.max(0.5, Math.min(1.5, dpr, budget));
+  }
+
+  // フェーズ10：Audio アイドル休止時間（?audioIdleMs= で 500〜120000ms にクランプ）と SFX リバーブゲート
+  const AUDIO_IDLE_MS_MIN = 500;
+  const AUDIO_IDLE_MS_MAX = 120000;
+  const AUDIO_IDLE_MS_DEFAULT = 10000;
+  const AUDIO_REVERB_GATE_MS = 600;
+  function resolveAudioIdleMs(raw) {
+    if (raw === null || raw === undefined || raw === '') return AUDIO_IDLE_MS_DEFAULT;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return AUDIO_IDLE_MS_DEFAULT;
+    return Math.max(AUDIO_IDLE_MS_MIN, Math.min(AUDIO_IDLE_MS_MAX, Math.round(n)));
+  }
+
+  // フェーズ10：自動 3 段階品質ティア＆適応解像度エンジンの純粋ロジック
+  // Step 4（初期）: Tier 2 / 1.00 → Step 3: Tier 1 / 0.85 → Step 2: Tier 1 / 0.72 → Step 1: Tier 0 / 0.65 → Step 0: Tier 0 / 0.50
+  const ADAPTIVE_TIER_PROFILES = [
+    { tier: 0, scale: 0.50 },
+    { tier: 0, scale: 0.65 },
+    { tier: 1, scale: 0.72 },
+    { tier: 1, scale: 0.85 },
+    { tier: 2, scale: 1.00 },
+  ];
+  const ADAPTIVE_SKIP_FRAMES = 6;
+  const ADAPTIVE_SLOW_STREAK = 20;
+  const ADAPTIVE_FAST_STREAK = 60;
+  const ADAPTIVE_RECOVER_BASE = 90;
+  const ADAPTIVE_RECOVER_MAX = 600;
+  const ADAPTIVE_SLOW_MIN_MS = 28.5;
+
+  function resolveInitialQualityTier(raw) {
+    if (raw === null || raw === undefined || raw === '') return { tier: 2, locked: false };
+    const n = parseInt(String(raw), 10);
+    if (!Number.isFinite(n)) return { tier: 2, locked: false };
+    return { tier: Math.max(0, Math.min(2, n)), locked: true };
+  }
+  function adaptiveProfileForStep(step) {
+    const i = Math.max(0, Math.min(ADAPTIVE_TIER_PROFILES.length - 1, Math.round(Number(step) || 0)));
+    return ADAPTIVE_TIER_PROFILES[i];
+  }
+  // rAF 生間隔（4.0〜34.0ms）からディスプレイ更新周期（60/90/120Hz）を推定する
+  function estimateDisplayIntervalMs(prevMs, rawRafMs) {
+    const raw = Number(rawRafMs);
+    if (!(raw >= 4.0 && raw <= 34.0)) return (Number.isFinite(prevMs) && prevMs > 0) ? prevMs : 16.67;
+    const base = (Number.isFinite(prevMs) && prevMs > 0) ? prevMs : raw;
+    return base * 0.88 + raw * 0.12;
+  }
+  function computeExpectedFrameMs(displayMs) {
+    const d = (Number.isFinite(displayMs) && displayMs > 0) ? displayMs : 16.67;
+    return Math.max(16.67, Math.ceil(15.5 / d) * d);
+  }
+  // フェーズ10：FPS 計測は物理 dt(0.05 上限) ではなく実経過時間（0.5〜500ms）から算出し 20fps 未満も正確に保つ
+  function computeInstantFps(elapsedMs) {
+    const raw = Number(elapsedMs);
+    const ms = Number.isFinite(raw) ? Math.max(0.5, Math.min(500, raw)) : 16.67;
+    return 1000 / ms;
+  }
+  // 1 フレーム分の適応判定（純粋関数）。state: step/slowStreak/fastStreak/recoverCooldown/recoverBackoff/skipFrames/
+  // targetFps/interacted/resting/scaleLocked/tierLocked/expectedMs、elapsedMs を入力に次状態を返す
+  function evaluateAdaptiveFrame(state, elapsedMs) {
+    const s = state || {};
+    const step = Math.max(0, Math.min(4, Math.round(Number(s.step) || 0)));
+    let slowStreak = Math.max(0, Number(s.slowStreak) || 0);
+    let fastStreak = Math.max(0, Number(s.fastStreak) || 0);
+    let cooldown = Math.max(0, Number(s.recoverCooldown) || 0);
+    let backoff = Math.max(ADAPTIVE_RECOVER_BASE, Number(s.recoverBackoff) || ADAPTIVE_RECOVER_BASE);
+    let skipFrames = Math.max(0, Number(s.skipFrames) || 0);
+    let nextStep = step;
+    let dropped = false;
+    let recovered = false;
+    if (cooldown > 0) cooldown--;
+    const eligible = (Number(s.targetFps) || 60) === 60 && !!s.interacted && !s.resting && !s.scaleLocked && !s.tierLocked;
+    if (skipFrames > 0) {
+      skipFrames--;
+    } else if (eligible) {
+      const expected = Number.isFinite(Number(s.expectedMs)) && Number(s.expectedMs) > 0 ? Number(s.expectedMs) : 16.67;
+      const slowThreshold = Math.max(expected * 1.35, ADAPTIVE_SLOW_MIN_MS);
+      const fastThreshold = expected * 1.15;
+      const em = Number(elapsedMs);
+      if (Number.isFinite(em) && em > slowThreshold) {
+        slowStreak++;
+        fastStreak = 0;
+        if (slowStreak >= ADAPTIVE_SLOW_STREAK && step > 0) {
+          nextStep = step - 1;
+          slowStreak = 0;
+          cooldown = backoff;
+          backoff = Math.min(ADAPTIVE_RECOVER_MAX, backoff * 2);
+          dropped = true;
+        }
+      } else if (Number.isFinite(em) && em < fastThreshold) {
+        fastStreak++;
+        slowStreak = 0;
+        if (fastStreak >= ADAPTIVE_FAST_STREAK && cooldown === 0 && step < 4) {
+          nextStep = step + 1;
+          fastStreak = 0;
+          cooldown = ADAPTIVE_RECOVER_BASE;
+          recovered = true;
+        }
+      } else {
+        slowStreak = Math.max(0, slowStreak - 1);
+        fastStreak = 0;
+      }
+    }
+    const prof = adaptiveProfileForStep(nextStep);
+    return {
+      step: nextStep,
+      tier: prof.tier,
+      renderScale: prof.scale,
+      slowStreak,
+      fastStreak,
+      recoverCooldown: cooldown,
+      recoverBackoff: backoff,
+      skipFrames,
+      changed: nextStep !== step,
+      dropped,
+      recovered,
+    };
   }
 
   // フェーズ8：共有端末モードの localStorage 隔離対象キーと認証フォーム（パスワードマネージャ）属性
@@ -2400,6 +2577,7 @@
   let paperViewOffset = 0;       // ホスト側キャッシュ（目標値）。実値は app_get_paper_view を参照
   let paperViewBase = 0;         // 紙テクスチャの描画基準行（リベース）
   let paperDrag = null;          // pointerdown で用紙にヒットしたときのドラッグ状態
+  let pendingMove = null;        // フェーズ10：pointermove を rAF 先頭で最大 1 回に合流させる保留データ
   let paperPointerDebug = null;  // 検証用：直近の用紙ポインタ判定結果
 
   function getPaperViewOffset() {
@@ -2849,7 +3027,7 @@
     interacted = true;
     ensureAudio();
     closeAllSheets();
-    if (diagOpen) {
+    if (diagOpen && !urlDiagInitial) {
       diagOpen = false;
       diagEl.classList.remove('open');
       btnDiag.setAttribute('aria-pressed', 'false');
@@ -3158,7 +3336,7 @@
   let paperMipmapPending = false;
   let paperMipmapDue = false;              // 次に flushDynamicTextures() が走る描画フレームでミップ生成する要求
   let paperMipmapTimer = 0;
-  const PAPER_MIPMAP_DEBOUNCE_MS = 180;
+  const PAPER_MIPMAP_DEBOUNCE_MS = 350;
   // 部分転送専用の帯キャンバス（高さは実際の帯高 bandH <= PAPER_BAND_MAX_H）
   const paperBandCanvas = document.createElement('canvas');
   paperBandCanvas.width = 1024;
@@ -3772,16 +3950,20 @@
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, bandY, w, bandH, gl.RGBA, gl.UNSIGNED_BYTE, paperBandCanvas);
     paperPartialUpdates++;
-    // 4. ミップマップは 180ms デバウンスでまとめて 1 回だけ生成
+    // 4. ミップマップは最後の打鍵から 350ms 無入力で確定する真のデバウンスで 1 回だけ生成
     schedulePaperMipmapFlush();
   }
 
-  // フェーズ7 P7-5：遅延ミップマップ生成（180ms デバウンス）
+  // フェーズ7 P7-5：遅延ミップマップ生成（フェーズ10：350ms の真のデバウンス）
+  // 部分更新ごとに既存タイマーを破棄して張り直し「最後の打鍵から 350ms 無入力で確定」させる。
   // タイマーは「生成要求を立てて描画ループを起こす」だけにし、GL コマンドは描画フレーム内
   // （flushDynamicTextures → app_frame）でのみ発行する（preserveDrawingBuffer: false 対策）
   function schedulePaperMipmapFlush() {
     paperMipmapPending = true;
-    if (paperMipmapTimer) return;
+    if (paperMipmapTimer) {
+      clearTimeout(paperMipmapTimer);
+      paperMipmapTimer = 0;
+    }
     paperMipmapTimer = setTimeout(() => {
       paperMipmapTimer = 0;
       if (paperMipmapPending) {
@@ -4043,15 +4225,76 @@
 
   // Web Audio ＋ オフスレッド Blood PCM 音声合成（全21サウンド・サンプル精度スケジュール・自動再生成防衛付き）
   const audioState = {
-    ac: null, master: null, sfxBus: null, bgmBus: null, convolver: null, wetGain: null,
+    ac: null, master: null, sfxBus: null, bgmBus: null, convolver: null, wetGain: null, dryGain: null,
     comp: null, analyser: null, analyserBuf: new Float32Array(1024),
+    analyserConnected: false, reverbConnected: false, reverbGateTimer: 0,
     muted: false, peak: 0, ready: 0, total: TOTAL_SOUNDS, rawPcm: [], buffers: [],
     lastAcTime: -1, stallFrames: 0,
   };
   // フェーズ7 P7-4：無音 10 秒で AudioContext を自動 suspend するアイドル休止状態
+  // フェーズ10：?audioIdleMs= で 500〜120000ms の範囲にクランプして検証上書き可能
   const AUDIO_IDLE_SUSPEND_MS = 10000;
+  const audioIdleSuspendMs = resolveAudioIdleMs(urlParamsInit.get('audioIdleMs'));
   let audioIdleSuspendTimer = 0;
   let audioIdleSuspended = false;
+
+  // フェーズ10：AnalyserNode は診断 HUD 表示中のみ接続（通常時は comp → destination 直結で DSP を省略）
+  function syncAnalyserConnection(enable) {
+    const ac = audioState.ac;
+    const comp = audioState.comp;
+    const analyser = audioState.analyser;
+    if (!ac || !comp) return;
+    try { comp.disconnect(); } catch (_) {}
+    if (analyser) { try { analyser.disconnect(); } catch (_) {} }
+    try {
+      if (enable && analyser) {
+        comp.connect(analyser);
+        analyser.connect(ac.destination);
+        audioState.analyserConnected = true;
+      } else {
+        comp.connect(ac.destination);
+        audioState.analyserConnected = false;
+      }
+    } catch (_) {
+      audioState.analyserConnected = false;
+      try { comp.connect(ac.destination); } catch (_) {}
+    }
+  }
+
+  // フェーズ10：SFX の ConvolverNode は発音後 AUDIO_REVERB_GATE_MS（600ms）だけ接続し、無発火で自動切断する
+  function closeSfxReverbGate() {
+    if (audioState.reverbGateTimer) {
+      clearTimeout(audioState.reverbGateTimer);
+      audioState.reverbGateTimer = 0;
+    }
+    if (audioState.sfxBus && audioState.convolver && audioState.reverbConnected) {
+      try {
+        audioState.sfxBus.disconnect(audioState.convolver);
+      } catch (_) {
+        try {
+          audioState.sfxBus.disconnect();
+          if (audioState.dryGain) audioState.sfxBus.connect(audioState.dryGain);
+        } catch (_) {}
+      }
+      audioState.reverbConnected = false;
+    }
+  }
+  function openSfxReverbGate() {
+    if (!audioState.sfxBus || !audioState.convolver) return;
+    if (!audioState.reverbConnected) {
+      try {
+        audioState.sfxBus.connect(audioState.convolver);
+        audioState.reverbConnected = true;
+      } catch (_) {}
+    }
+    if (audioState.reverbConnected) {
+      if (audioState.reverbGateTimer) clearTimeout(audioState.reverbGateTimer);
+      audioState.reverbGateTimer = setTimeout(() => {
+        audioState.reverbGateTimer = 0;
+        closeSfxReverbGate();
+      }, AUDIO_REVERB_GATE_MS);
+    }
+  }
 
   // --- エリック・サティ：ジムノペディ第1番（50単語ごと自動再生・専用 bgmBus 統合） ---
   let gymPlayer = null;
@@ -4175,6 +4418,8 @@
   function buildAudioGraph() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    // フェーズ10：グラフ再構築前に旧 SFX リバーブ接続とタイマーを確実に切断・破棄する
+    closeSfxReverbGate();
     // AudioContext 再生成前にジムノペディの再生状態と小節位置を退避する
     const wasBgmPlaying = isGymnopediePlaying() && !audioState.muted && !document.hidden;
     const resumeBar = (wasBgmPlaying && gymPlayer && typeof gymPlayer.getState === 'function')
@@ -4202,14 +4447,18 @@
     comp.attack.value = 0.002;
     comp.release.value = 0.08;
     const analyser = ac.createAnalyser(); analyser.fftSize = 1024;
+    // フェーズ10：SFX リバーブは未接続で開始し playSfx 発火時のみ 600ms 接続（乾声は常時直結）
     sfxBus.connect(dry); dry.connect(master);
-    sfxBus.connect(conv); conv.connect(wet); wet.connect(master);
+    conv.connect(wet); wet.connect(master);
     bgmBus.connect(master);
-    master.connect(comp); comp.connect(analyser); analyser.connect(ac.destination);
+    master.connect(comp);
     Object.assign(audioState, {
-      ac, master, sfxBus, bgmBus, convolver: conv, wetGain: wet, comp, analyser,
+      ac, master, sfxBus, bgmBus, convolver: conv, wetGain: wet, dryGain: dry, comp, analyser,
+      analyserConnected: false, reverbConnected: false, reverbGateTimer: 0,
       lastAcTime: ac.currentTime, stallFrames: 0,
     });
+    // 診断 HUD（diagOpen）が開いているときだけ Analyser を経由して destination へ接続する
+    syncAnalyserConnection(diagOpen);
     audioIdleSuspended = false;
     for (let i = 0; i < audioState.total; i++) {
       if (audioState.rawPcm[i]) audioState.buffers[i] = pcmToAudioBuffer(ac, audioState.rawPcm[i]);
@@ -4250,10 +4499,13 @@
     audioIdleSuspendTimer = setTimeout(() => {
       audioIdleSuspendTimer = 0;
       tryAudioIdleSuspend();
-    }, AUDIO_IDLE_SUSPEND_MS);
+    }, audioIdleSuspendMs);
   }
 
   function tryAudioIdleSuspend() {
+    const appBusy = (wasmExports && typeof wasmExports.app_is_busy === 'function' && appHandle)
+      ? (wasmExports.app_is_busy(appHandle) | 0)
+      : 0;
     if (!shouldIdleSuspendAudio({
       muted: audioState.muted,
       acState: audioState.ac ? audioState.ac.state : 'idle',
@@ -4261,7 +4513,9 @@
       diagOpen,
       hidden: document.hidden,
       alreadySuspended: audioIdleSuspended,
+      appBusy,
     })) return;
+    closeSfxReverbGate();
     audioIdleSuspended = true;
     audioState.stallFrames = 0;
     try {
@@ -4285,8 +4539,9 @@
     if (!audioState.ac || audioState.ac.state === 'closed') {
       buildAudioGraph();
     }
-    if (audioState.ac && !audioState.muted && audioState.ac.state === 'suspended') {
+    if (audioState.ac && !audioState.muted && (audioState.ac.state === 'suspended' || audioState.ac.state === 'interrupted')) {
       // フェーズ7 P7-4：アイドル休止・ミュート休止・バックグラウンド休止から即時復帰
+      // フェーズ10：iPadOS の Audio Session 'interrupted' 状態にも対応
       if (muteSuspendTimer) {
         clearTimeout(muteSuspendTimer);
         muteSuspendTimer = 0;
@@ -4366,8 +4621,10 @@
     if (audioState.muted) return;
     if (!audioState.ac) ensureAudio();
     if (!audioState.ac) return;
+    // フェーズ10：SFX 発火時だけ ConvolverNode を接続し、600ms 無発火で自動切断する
+    openSfxReverbGate();
     // 初回クリック時の resume() 完了を待って確実に1音目から発音する！
-    if (audioState.ac.state === 'suspended') {
+    if (audioState.ac.state === 'suspended' || audioState.ac.state === 'interrupted') {
       audioIdleSuspended = false;
       audioState.lastAcTime = -1;
       audioState.stallFrames = 0;
@@ -4523,7 +4780,9 @@
       const wrap = (fmt >>> 0) === 0 ? gl.REPEAT : gl.CLAMP_TO_EDGE;
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-      if (extAniso && maxAniso > 1) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+      // タイプ用紙テクスチャ（1024x1024 RGBA8・bake_paper_tex）だけモバイル時も 4x を許可する
+      const aniso = (isMobile && tw === 1024 && th === 1024 && (fmt >>> 0) === 1) ? anisoPaper : anisoStatic;
+      if (extAniso && aniso > 1) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
       return id;
     },
     gl_table() { return 0; },
@@ -4691,15 +4950,16 @@
       if (clearFlags & 2) { gl.depthMask(true); gl.clearDepth(1.0); mask |= gl.DEPTH_BUFFER_BIT; }
       if (mask) gl.clear(mask);
     },
-    gl_resolve(srcId, dstId, w, h) {
+    gl_resolve(srcId, dstId, w, h, flags) {
       if (!isGlReady()) return;
       const s = targets[srcId >>> 0], d = targets[dstId >>> 0];
       if (!s || !d) return;
       const tw = w >>> 0, th = h >>> 0;
+      const withDepth = ((flags >>> 0) & 1) !== 0;
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.fbo);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, d.fbo);
       gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-      if (s.depthRb || s.depthTex) gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      if (withDepth && (s.depthRb || s.depthTex)) gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       if (s.colorRb) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
@@ -5353,7 +5613,7 @@
         part: 1, pos: 'noun', count: 10, hintEnabled: true,
       };
       if (typeof setSimpleMode === 'function') setSimpleMode(true, false);
-      if (typeof setLowercaseMode === 'function') setLowercaseMode(false, false);
+      if (typeof setLowercaseMode === 'function') setLowercaseMode(true, false);
       if (typeof quiz !== 'undefined' && quiz) {
         quiz.grade = '5';
         quiz.mode = 'normal';
@@ -7012,12 +7272,30 @@
   window.addEventListener('pointercancel', () => releaseSheetClickGuardOnPointerEnd());
 
   let outW = 1, outH = 1, renW = 1, renH = 1, renderScale = 1.0;
-  let lastTs = 0, lastDrawTs = 0, fpsEma = 60, cpuMs = 0, worstFrameMs = 16.7, resting = false, viewMode = 0, diagOpen = false;
+  // フェーズ10：自動 3 段階品質ティア＆適応解像度エンジンの状態（?tier= / ?maxPx= / ?diag= / ?audioIdleMs= 対応）
+  const initTierInfo = resolveInitialQualityTier(urlParamsInit.get('tier'));
+  let qualityTier = initTierInfo.tier;
+  let tierLocked = initTierInfo.locked;
+  let scaleLocked = false;
+  let adaptiveStep = adaptiveStepForTier(qualityTier);
+  let adaptiveSkipFrames = ADAPTIVE_SKIP_FRAMES;
+  let maxMobileOutPixels = resolveMaxMobileOutPixels(urlParamsInit.get('maxPx'));
+  let displayIntervalMs = 16.67;
+  let expectedMs = computeExpectedFrameMs(displayIntervalMs);
+  let lastRafTs = 0;
+  let frameCounter = 0;
+  let diagHudImmediate = true;
+  let sizeDirty = true;
+  let lastDevicePixelRatio = window.devicePixelRatio || 1;
+  let lastTs = 0, lastDrawTs = 0, fpsEma = 60, cpuMs = 0, worstFrameMs = 16.7, resting = false, viewMode = 0;
+  // ?diag=1 は検証用に起動時から診断 HUD を表示し、練習開始時も閉じない
+  const urlDiagInitial = urlParamsInit.get('diag') === '1';
+  let diagOpen = urlDiagInitial;
   let lastInputTs = performance.now();
   let targetFps = 60;
   let rafId = 0;
   let muteSuspendTimer = 0;
-  let interacted = false, slowStreak = 0, fastStreak = 0, scaleCooldown = 0, backoffSec = 4;
+  let interacted = false, slowStreak = 0, fastStreak = 0, recoverCooldown = 0, recoverBackoff = ADAPTIVE_RECOVER_BASE;
   // フェーズ7 P7-3：rAF 完全スリープ状態と復帰管理・リサイズデバウンス
   let loopSleeping = false;
   let loopStarted = false;
@@ -7026,6 +7304,46 @@
   // WASM 側へ app_resize を実際に適用済みか（未適用の間は早期 return / デバウンスを行わない）
   let wasmResizeApplied = false;
   const VIEW_NAMES = ['視点: 俯瞰', '視点: 斜め', '視点: キー', '視点: 印刷機', '視点: ランプ'];
+  if (diagOpen) {
+    diagEl.classList.add('open');
+    btnDiag.setAttribute('aria-pressed', 'true');
+  }
+
+  // フェーズ10：FBO 再生成・品質ティア変更・可視復帰後はスパイクフレームを判定から除外する
+  function markAdaptiveSkipFrames() {
+    adaptiveSkipFrames = ADAPTIVE_SKIP_FRAMES;
+  }
+  function adaptiveStepForTier(tier) {
+    if (tier >= 2) return 4;
+    if (tier >= 1) return 3;
+    return 1;
+  }
+  // 品質ティアを即時適用（WASM 側の FBO 構成も同期して切り替える）
+  function applyQualityTier(tier) {
+    const nt = Math.max(0, Math.min(2, Math.round(Number(tier) || 0)));
+    qualityTier = nt;
+    if (wasmExports && typeof wasmExports.app_set_quality_tier === 'function' && appHandle) {
+      wasmExports.app_set_quality_tier(appHandle, nt);
+    }
+    sizeDirty = true;
+    markAdaptiveSkipFrames();
+  }
+  // 5 段階プロファイルの適用（Tier と renderScale を同時に切り替える）
+  function applyAdaptiveStep(step) {
+    adaptiveStep = Math.max(0, Math.min(4, Math.round(Number(step) || 0)));
+    const prof = adaptiveProfileForStep(adaptiveStep);
+    if (qualityTier !== prof.tier) {
+      qualityTier = prof.tier;
+      if (wasmExports && typeof wasmExports.app_set_quality_tier === 'function' && appHandle) {
+        wasmExports.app_set_quality_tier(appHandle, prof.tier);
+      }
+    }
+    if (renderScale !== prof.scale) {
+      renderScale = prof.scale;
+      sizeDirty = true;
+    }
+    markAdaptiveSkipFrames();
+  }
 
   // フェーズ7 P7-3：スリープ中から即座に 1 フレーム目で再開する統一入口
   // wakeWasm=true は WASM の静止フレーム (rest_frames) も解除して再描画を確定させる
@@ -7109,13 +7427,19 @@
     // WASM 準備完了前のリサイズイベント（visualViewport.resize / orientationchange）で
     // JS 側サイズ変数や canvas が先行更新され、app_resize が永久にスキップされる事故を防ぐ
     if (!isGlReady() || !wasmExports || !appHandle) return;
-    const dpr = Math.min(isMobile ? 1.5 : 2, window.devicePixelRatio || 1);
+    // フェーズ10：sizeDirty キャッシュ（変化イベント時のみ同期し毎フレームのレイアウト読み取りを廃止）
+    if (!sizeDirty && wasmResizeApplied && !forceImmediate) return;
     const cssW = Math.max(1, Math.round(window.innerWidth));
     const cssH = Math.max(1, Math.round(window.innerHeight));
+    // フェーズ10：モバイル／タブレットは画素数予算（既定 1.10M px）内へ実効 DPR を抑制、PC は従来どおり最大 2
+    const dpr = isMobile
+      ? Math.max(0.5, Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(maxMobileOutPixels / Math.max(1, cssW * cssH))))
+      : Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(cssW * dpr));
     const h = Math.max(1, Math.round(cssH * dpr));
     const rw = Math.max(1, Math.round(w * renderScale));
     const rh = Math.max(1, Math.round(h * renderScale));
+    sizeDirty = false;
     if (wasmResizeApplied && w === outW && h === outH && rw === renW && rh === renH) return;
     // フェーズ7 P7-3：幅不変＆高さ差分 80px 未満（スマホ URL バー伸縮等）は 150ms デバウンスで FBO 再生成を抑止
     // （wasmResizeApplied が false の初回適用まではデバウンスせず即時適用する）
@@ -7133,11 +7457,15 @@
       syncSizeDebounceTimer = 0;
     }
     outW = w; outH = h; renW = rw; renH = rh;
+    // リサイズ直後は診断 HUD の Res/Out を次フレームで即時同期する（6F 間引きを待たない）
+    diagHudImmediate = true;
     syncSizeCssW = cssW; syncSizeCssH = cssH;
     canvas.width = outW; canvas.height = outH;
     if (wasmExports.app_resize && appHandle) {
       wasmExports.app_resize(appHandle, rw, rh, w, h);
       wasmResizeApplied = true;
+      // FBO 再生成直後のスパイクフレームを適応判定から除外する
+      if (typeof markAdaptiveSkipFrames === 'function') markAdaptiveSkipFrames();
     }
     // WASM 側 rest_frames = 0 + 最低 1 回のフル描画を保証（初回起動時の未描画防止）
     wakeLoop(true);
@@ -7149,6 +7477,56 @@
     const x = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
     const y = -(((e.clientY - touchLift - r.top) / Math.max(1, r.height)) * 2 - 1);
     return [x, y, e.pointerType === 'touch' ? 0.035 : 0.01];
+  }
+
+  // フェーズ10：pendingMove に合流した最新の pointermove を rAF 先頭でフレームあたり最大 1 回だけ処理する
+  function flushPendingMove() {
+    const e = pendingMove;
+    if (!e) return;
+    pendingMove = null;
+    const [nx, ny, rad] = pointerToNdc(e);
+    // フェーズ6：しきい値超過でドラッグ確定（setPointerCapture）し、用紙幾何距離の差分から目標行を算出
+    if (paperDrag && e.pointerId === paperDrag.pointerId) {
+      const d = paperDrag;
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+      const maxOffset = getPaperMaxViewOffset();
+      if (!d.dragging) {
+        if (isPaperDragExceeded(dx, dy, d.pointerType) && maxOffset > 0) {
+          d.dragging = true;
+          try { if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch (_) {}
+          canvas.style.cursor = 'grabbing';
+        }
+      }
+      if (d.dragging) {
+        let distNow = -1;
+        if (wasmExports?.app_pick_paper_dist && appHandle) {
+          const dd = wasmExports.app_pick_paper_dist(appHandle, nx, ny);
+          if (Number.isFinite(dd) && dd >= 0) distNow = dd;
+        }
+        // 紙の外へ出たらスクリーン Y 差分（下へ引くと過去へ巻き戻し）へフォールバック
+        const deltaDist = (distNow >= 0)
+          ? (distNow - d.startDist)
+          : (-dy * PAPER_DRAG_FALLBACK_DIST_PER_PX);
+        applyPaperViewTarget(computePaperDragTarget(d.startOffset, deltaDist, maxOffset), false);
+      }
+      return;
+    }
+    wasmExports?.app_pointer?.(appHandle, 0, nx, ny, rad);
+    let overPaperIcon = false;
+    if (!anySheetOpen()) overPaperIcon = !!findPaperIconAt(nx, ny);
+    let overPaper = false;
+    if (!anySheetOpen() && wasmExports?.app_pick_paper_dist && appHandle) {
+      const d = wasmExports.app_pick_paper_dist(appHandle, nx, ny);
+      overPaper = Number.isFinite(d) && d >= 0;
+    }
+    if (wasmExports?.app_hover && appHandle) {
+      const hoverKey = wasmExports.app_hover(appHandle) | 0;
+      let cursor = 'default';
+      if (overPaperIcon || hoverKey >= 0) cursor = 'pointer';
+      else if (overPaper && getPaperMaxViewOffset() > 0) cursor = 'grab';
+      canvas.style.cursor = cursor;
+    }
   }
 
   // フェーズ6：用紙上のタップ（虫眼鏡検索）とドラッグ（物理スクロール）を厳密に判別する
@@ -7239,52 +7617,17 @@
   });
   canvas.addEventListener('pointermove', (e) => {
     // フェーズ7 P7-3：ドラッグ中または非タッチのホバー操作でスリープから即時復帰
+    // フェーズ10：最新座標だけを保留し、実処理は rAF 先頭の flushPendingMove() で最大 1 回に合流
     if ((paperDrag && e.pointerId === paperDrag.pointerId) || e.pointerType !== 'touch') {
+      markUserInput();
       wakeLoop(true);
     }
-    const [nx, ny, rad] = pointerToNdc(e);
-    // フェーズ6：しきい値超過でドラッグ確定（setPointerCapture）し、用紙幾何距離の差分から目標行を算出
-    if (paperDrag && e.pointerId === paperDrag.pointerId) {
-      const d = paperDrag;
-      const dx = e.clientX - d.startX;
-      const dy = e.clientY - d.startY;
-      const maxOffset = getPaperMaxViewOffset();
-      if (!d.dragging) {
-        if (isPaperDragExceeded(dx, dy, d.pointerType) && maxOffset > 0) {
-          d.dragging = true;
-          try { if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch (_) {}
-          canvas.style.cursor = 'grabbing';
-        }
-      }
-      if (d.dragging) {
-        let distNow = -1;
-        if (wasmExports?.app_pick_paper_dist && appHandle) {
-          const dd = wasmExports.app_pick_paper_dist(appHandle, nx, ny);
-          if (Number.isFinite(dd) && dd >= 0) distNow = dd;
-        }
-        // 紙の外へ出たらスクリーン Y 差分（下へ引くと過去へ巻き戻し）へフォールバック
-        const deltaDist = (distNow >= 0)
-          ? (distNow - d.startDist)
-          : (-dy * PAPER_DRAG_FALLBACK_DIST_PER_PX);
-        applyPaperViewTarget(computePaperDragTarget(d.startOffset, deltaDist, maxOffset), false);
-      }
-      return;
-    }
-    wasmExports?.app_pointer?.(appHandle, 0, nx, ny, rad);
-    let overPaperIcon = false;
-    if (!anySheetOpen()) overPaperIcon = !!findPaperIconAt(nx, ny);
-    let overPaper = false;
-    if (!anySheetOpen() && wasmExports?.app_pick_paper_dist && appHandle) {
-      const d = wasmExports.app_pick_paper_dist(appHandle, nx, ny);
-      overPaper = Number.isFinite(d) && d >= 0;
-    }
-    if (wasmExports?.app_hover && appHandle) {
-      const hoverKey = wasmExports.app_hover(appHandle) | 0;
-      let cursor = 'default';
-      if (overPaperIcon || hoverKey >= 0) cursor = 'pointer';
-      else if (overPaper && getPaperMaxViewOffset() > 0) cursor = 'grab';
-      canvas.style.cursor = cursor;
-    }
+    pendingMove = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
+    };
   });
   canvas.addEventListener('pointerup', (e) => { finishPaperDrag(e, false); });
   canvas.addEventListener('pointercancel', (e) => { finishPaperDrag(e, true); });
@@ -7381,6 +7724,8 @@
     }
     clearAudioIdleSuspendTimer();
     if (audioState.muted) {
+      // フェーズ10：ミュート時は SFX リバーブ接続とタイマーを必ず切断する
+      closeSfxReverbGate();
       if (isGymnopediePlaying() && gymPlayer && typeof gymPlayer.pause === 'function') {
         gymPausedByMute = true;
         gymStarting = false;
@@ -7424,6 +7769,9 @@
     diagOpen = !diagOpen;
     diagEl.classList.toggle('open', diagOpen);
     btnDiag.setAttribute('aria-pressed', diagOpen ? 'true' : 'false');
+    diagHudImmediate = true;
+    // フェーズ10：診断 HUD を開いている間だけ AnalyserNode を音声グラフへ接続する
+    syncAnalyserConnection(diagOpen);
   });
   btnTestTone.addEventListener('click', () => {
     markUserInput();
@@ -7449,6 +7797,7 @@
       contextLost = false;
       wasmExports.app_reset_render?.(appHandle);
       wasmExports.app_set_quality?.(appHandle, isMobile ? 1 : 0);
+      wasmExports.app_set_quality_tier?.(appHandle, qualityTier);
       wasmExports.app_set_simple_mode?.(appHandle, simpleMode ? 1 : 0);
       wasmExports.app_bake(appHandle, 0);
       wasmExports.app_bake(appHandle, 1);
@@ -7457,9 +7806,11 @@
       renderDocTexture();
       markPaperFullDirty();
       markTapeDirty();
+      sizeDirty = true;
       outW = 0; outH = 0; renW = 0; renH = 0;
       wasmResizeApplied = false;
       syncSize();
+      markAdaptiveSkipFrames();
       restoreCount++;
       stepFrame(0.016);
       wakeLoop(true);
@@ -7492,14 +7843,16 @@
         syncBgmStopButton();
       }
       clearAudioIdleSuspendTimer();
+      closeSfxReverbGate();
       if (audioState.ac && audioState.ac.state === 'running') {
         audioState.ac.suspend().catch(() => {});
       }
     } else {
       // フェーズ7 P7-3：可視復帰時はスリープ状態から即座に描画ループを再開
       wakeLoop(true);
+      markAdaptiveSkipFrames();
       if (paperMipmapPending) paperMipmapDue = true;
-      if (!audioState.muted && audioState.ac && audioState.ac.state === 'suspended') {
+      if (!audioState.muted && audioState.ac && (audioState.ac.state === 'suspended' || audioState.ac.state === 'interrupted')) {
         audioIdleSuspended = false;
         audioState.lastAcTime = -1;
         audioState.stallFrames = 0;
@@ -7540,31 +7893,41 @@
     }
   });
 
-  function stepFrame(dt) {
+  function stepFrame(dt, frameElapsedMs) {
     if (!isGlReady() || !wasmExports || !appHandle) return 0;
-    // Adaptive 60fps 動的解像度スケーリング（初回操作後のアクティブ60fps描画時のみ判定、指数バックオフ復帰）
-    const frameMs = dt * 1000;
-    if (frameMs > worstFrameMs) worstFrameMs = frameMs;
-    else worstFrameMs = worstFrameMs * 0.992 + frameMs * 0.008;
-    if (scaleCooldown > 0) scaleCooldown -= dt;
-    if (targetFps === 60 && interacted && !resting && scaleCooldown <= 0) {
-      if (frameMs > 26 && renderScale > 0.65) {
-        slowStreak++; fastStreak = 0;
-        if (slowStreak >= 18) {
-          renderScale = Math.max(0.65, Math.round((renderScale - 0.12) * 100) / 100);
-          slowStreak = 0; scaleCooldown = 2.0; backoffSec = Math.min(20, backoffSec * 1.5);
-        }
-      } else if (frameMs < 18.5 && renderScale < 1.0) {
-        fastStreak++; slowStreak = 0;
-        if (fastStreak >= 45) {
-          renderScale = Math.min(1.0, Math.round((renderScale + 0.10) * 100) / 100);
-          fastStreak = 0; scaleCooldown = backoffSec;
-        }
-      } else {
-        slowStreak = Math.max(0, slowStreak - 1);
-      }
+    const measuredMs = (typeof frameElapsedMs === 'number' && Number.isFinite(frameElapsedMs) && frameElapsedMs > 0)
+      ? frameElapsedMs
+      : Math.max(0.1, (typeof dt === 'number' && Number.isFinite(dt) ? dt : 0.016) * 1000);
+    if (measuredMs > worstFrameMs) worstFrameMs = measuredMs;
+    else worstFrameMs = worstFrameMs * 0.992 + measuredMs * 0.008;
+    // フェーズ10：5 段階自動品質プロファイル（60/90/120Hz の expectedMs 基準・バックオフ・スパイク除外）
+    const adv = evaluateAdaptiveFrame({
+      step: adaptiveStep,
+      slowStreak,
+      fastStreak,
+      recoverCooldown,
+      recoverBackoff,
+      skipFrames: adaptiveSkipFrames,
+      targetFps,
+      interacted,
+      resting,
+      scaleLocked,
+      tierLocked,
+      expectedMs,
+    }, measuredMs);
+    slowStreak = adv.slowStreak;
+    fastStreak = adv.fastStreak;
+    recoverCooldown = adv.recoverCooldown;
+    recoverBackoff = adv.recoverBackoff;
+    adaptiveSkipFrames = adv.skipFrames;
+    if (adv.changed) applyAdaptiveStep(adv.step);
+    // フェーズ10：DPR 変化と sizeDirty のときだけリサイズ同期（毎フレームのレイアウト読み取りを廃止）
+    const dprNow = window.devicePixelRatio || 1;
+    if (dprNow !== lastDevicePixelRatio) {
+      lastDevicePixelRatio = dprNow;
+      sizeDirty = true;
     }
-    syncSize();
+    if (sizeDirty) syncSize();
     flushPendingWasmOps();
     // フェーズ6：巻き戻し位置に応じた紙テクスチャ基準行の自動リベース（描画前に同期）
     syncPaperViewBase();
@@ -7575,13 +7938,18 @@
     cpuMs = performance.now() - t0;
     resting = drew === 0;
     updateAudioPeak();
+    frameCounter++;
     if (diagOpen) {
-      diagText.textContent =
-        `FPS: ${fpsEma.toFixed(1)} | Worst: ${worstFrameMs.toFixed(1)}ms | CPU: ${cpuMs.toFixed(2)}ms\n` +
-        `Mode: ${isMobile ? 'mobile' : 'desktop'} | Cap: ${targetFps}fps | FBO: ${activeHdrFmt} ${activeSamples}x\n` +
-        `Res: ${renW}x${renH} (scale ${renderScale.toFixed(2)})\n` +
-        `Draws: ${drawCalls} | Rest: ${resting ? 'YES' : 'NO'}\n` +
-        `Audio: ${audioState.ready}/${audioState.total} (${audioState.ac?.state || 'idle'}) Peak: ${audioState.peak.toFixed(3)}`;
+      // フェーズ10：診断 HUD は 6 フレームに 1 回だけ更新（開いた直後は即時更新）
+      if (diagHudImmediate || frameCounter % 6 === 0) {
+        diagHudImmediate = false;
+        const shownSamples = qualityTier === 0 ? 1 : activeSamples;
+        diagText.textContent =
+          `FPS: ${fpsEma.toFixed(1)} | T${qualityTier}${tierLocked ? ' (lock)' : ''} | ${isMobile ? 'mobile' : 'desktop'} | Worst: ${worstFrameMs.toFixed(1)}ms | CPU: ${cpuMs.toFixed(2)}ms\n` +
+          `Res: ${renW}x${renH} / Out: ${outW}x${outH} (scale ${renderScale.toFixed(2)})\n` +
+          `Cap: ${targetFps}fps | Expect: ${expectedMs.toFixed(1)}ms | FBO: ${activeHdrFmt} ${shownSamples}x | Draws: ${drawCalls}\n` +
+          `Rest: ${resting ? 'YES' : 'NO'} | Audio: ${audioState.ready}/${audioState.total} (${audioState.ac?.state || 'idle'}) Peak: ${audioState.peak.toFixed(3)}`;
+      }
     }
     return drew;
   }
@@ -7594,8 +7962,20 @@
     if (contextLost || (gl && gl.isContextLost())) {
       lastTs = ts;
       lastDrawTs = ts;
+      lastRafTs = ts;
       return;
     }
+    // フェーズ10：rAF 生間隔（4.0〜34.0ms）からディスプレイ更新周期（60/90/120Hz）を推定する
+    if (lastRafTs) {
+      const rawRafMs = ts - lastRafTs;
+      if (rawRafMs >= 4.0 && rawRafMs <= 34.0) {
+        displayIntervalMs = estimateDisplayIntervalMs(displayIntervalMs, rawRafMs);
+        expectedMs = computeExpectedFrameMs(displayIntervalMs);
+      }
+    }
+    lastRafTs = ts;
+    // フェーズ10：合流した pointermove を rAF 先頭でフレームあたり最大 1 回だけ処理する
+    flushPendingMove();
 
     // 120Hz/90Hz端末も最大60fpsキャップ＋無入力2.5秒＆落ち着き状態（またはモーダル表示中）で30fps自動省電力化
     const isBusy = (wasmExports && typeof wasmExports.app_is_busy === 'function' && appHandle)
@@ -7609,12 +7989,14 @@
       return;
     }
 
-    const elapsedMs = lastDrawTs ? (ts - lastDrawTs) : 16.67;
+    const elapsedMs = lastDrawTs ? (ts - lastDrawTs) : expectedMs;
+    // 物理ステップ用 dt は従来どおり 0.05 上限クランプを維持
     const dt = Math.min(0.05, Math.max(0.001, elapsedMs * 0.001));
     lastTs = ts;
     lastDrawTs = ts;
-    fpsEma = fpsEma * 0.9 + (1 / dt) * 0.1;
-    const drew = stepFrame(dt);
+    // フェーズ10：FPS はクランプ前の実フレーム経過時間（0.5〜500ms）から算出し 20fps 未満も正確に計測
+    fpsEma = fpsEma * 0.9 + computeInstantFps(elapsedMs) * 0.1;
+    const drew = stepFrame(dt, elapsedMs);
     // フェーズ7 P7-3：完全静止（app_frame==0）またはモーダル表示中の静止で rAF を完全スリープ
     // （診断パネル表示中は FPS 表示更新のため継続。入力・シート開閉・リサイズ等の wakeLoop で即復帰）
     if (!diagOpen && (drew === 0 || (anySheetOpen() && resting))) {
@@ -7654,9 +8036,12 @@
     // フェーズ7 P7-1：OS の「視覚効果を減らす」設定を 3D 静止スキップ閾値へ接続
     const reducedMotionInit = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     appHandle = wasmExports.app_init(handle, 192601, reducedMotionInit ? 1 : 0) >>> 0;
-    // モバイル品質プロファイル＆簡易モード（既定 ON）を app_bake 前に適用
+    // モバイル品質プロファイル・品質ティア（?tier= 初期値）＆簡易モード（既定 ON）を app_bake 前に適用
     if (typeof wasmExports.app_set_quality === 'function') {
       wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
+    }
+    if (typeof wasmExports.app_set_quality_tier === 'function') {
+      wasmExports.app_set_quality_tier(appHandle, qualityTier);
     }
     if (typeof wasmExports.app_set_simple_mode === 'function') {
       wasmExports.app_set_simple_mode(appHandle, simpleMode ? 1 : 0);
@@ -7960,7 +8345,28 @@
         if (!skipDraw) stepFrame(0.016);
       },
       freezeStrike(k) { wasmExports.app_freeze_strike?.(appHandle, k); stepFrame(0.016); },
-      setScale(sc) { renderScale = Math.max(0.5, Math.min(1.0, sc)); syncSize(); stepFrame(0.016); },
+      setScale(sc) {
+        if (sc === null || sc === undefined) {
+          scaleLocked = false;
+        } else {
+          renderScale = Math.max(0.5, Math.min(1.0, Number(sc) || 0.5));
+          scaleLocked = true;
+          sizeDirty = true;
+          syncSize(true);
+        }
+        stepFrame(0.016);
+      },
+      setTier(tier) {
+        if (tier === null || tier === undefined) {
+          tierLocked = false;
+        } else {
+          tierLocked = true;
+          const nt = Math.max(0, Math.min(2, Math.round(Number(tier) || 0)));
+          adaptiveStep = adaptiveStepForTier(nt);
+          applyQualityTier(nt);
+        }
+        stepFrame(0.016);
+      },
       tapeLines: () => tapeLines.map((t) => typeof t === 'string' ? t : t.text),
       paperHistory: () => paperHistory.map((h) => h.text),
       paperLineFeeds: () => paperHistory.length,
@@ -8051,13 +8457,18 @@
           : 0;
         return {
           fps: fpsEma, worstFrameMs, cpuMs, drawCalls, renW, renH, outW, outH, renderScale, resting, viewMode, isPracticing,
-          isMobile, targetFps, isBusy, rafActive: rafId !== 0, contextLost, restoreCount, activeSamples, activeHdrFmt,
+          isMobile, targetFps, isBusy, rafActive: rafId !== 0, contextLost, restoreCount,
+          activeSamples: qualityTier === 0 ? 1 : activeSamples, activeHdrFmt,
+          qualityTier, tierLocked, scaleLocked, adaptiveStep, adaptiveSkipFrames,
+          maxMobileOutPixels, displayIntervalMs, expectedMs,
           wasmViewMode: wasmExports?.app_view_mode ? (wasmExports.app_view_mode(appHandle) >>> 0) : -1,
           audioReady: audioState.ready,
           audioTotal: audioState.total,
           audioState: audioState.ac ? audioState.ac.state : 'idle',
           audioTime: audioState.ac ? audioState.ac.currentTime : 0,
           audioPeak: audioState.peak,
+          analyserConnected: !!audioState.analyserConnected,
+          reverbConnected: !!audioState.reverbConnected,
           simpleMode,
           loopSleeping,
           audioIdleSuspended,
@@ -8085,6 +8496,10 @@
           anySheetOpen: anySheetOpen(),
           wasmResizeApplied,
           paperMipmapDue,
+          qualityTier,
+          adaptiveSkipFrames,
+          analyserConnected: !!audioState.analyserConnected,
+          reverbConnected: !!audioState.reverbConnected,
         };
       },
     };
@@ -8108,7 +8523,7 @@
       };
     }
     window.__app19Debug = window.__appTest;
-    window.addEventListener('resize', () => syncSize());
+    window.addEventListener('resize', () => { sizeDirty = true; syncSize(); });
     // bfcache 復帰（モバイルの戻る／進む）時のサイズ不整合・スリープ固着を解消
     window.addEventListener('pageshow', (e) => {
       if (e.persisted && loopStarted) {
