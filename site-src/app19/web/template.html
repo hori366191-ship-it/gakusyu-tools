@@ -2299,13 +2299,14 @@
     return Math.max(AUDIO_IDLE_MS_MIN, Math.min(AUDIO_IDLE_MS_MAX, Math.round(n)));
   }
 
-  // フェーズ10：自動 3 段階品質ティア＆適応解像度エンジンの純粋ロジック
-  // Step 4（初期）: Tier 2 / 1.00 → Step 3: Tier 1 / 0.85 → Step 2: Tier 1 / 0.72 → Step 1: Tier 0 / 0.65 → Step 0: Tier 0 / 0.50
+  // フェーズ10：自動 5 段階品質ティア＆適応解像度エンジンの純粋ロジック
+  // Step 4（初期）: Tier 2 / 1.00 → Step 3: Tier 2 / 0.88 → Step 2: Tier 1 / 0.88 → Step 1: Tier 1 / 0.78 → Step 0: Tier 0 / 0.70
+  // T2 は SSAO・Bloom・MSAA 2x を維持したまま 3D 解像度だけを段階的に下げる（T2 の見栄えを優先）
   const ADAPTIVE_TIER_PROFILES = [
-    { tier: 0, scale: 0.50 },
-    { tier: 0, scale: 0.65 },
-    { tier: 1, scale: 0.72 },
-    { tier: 1, scale: 0.85 },
+    { tier: 0, scale: 0.70 },
+    { tier: 1, scale: 0.78 },
+    { tier: 1, scale: 0.88 },
+    { tier: 2, scale: 0.88 },
     { tier: 2, scale: 1.00 },
   ];
   const ADAPTIVE_SKIP_FRAMES = 6;
@@ -2313,8 +2314,8 @@
   // slow 判定 1 回を +2 として積算するリーキーバケット予算（slow 2 回分 = fast 1 回で -1）。
   // 連続 slow は 20 回目（=40）で従来どおり降格し、16.7ms/33.3ms の交互コマ落ちでも確実に降格する。
   const ADAPTIVE_SLOW_BUDGET = ADAPTIVE_SLOW_STREAK * 2;
-  const ADAPTIVE_FAST_STREAK = 60;
-  const ADAPTIVE_RECOVER_BASE = 90;
+  const ADAPTIVE_FAST_STREAK = 45;
+  const ADAPTIVE_RECOVER_BASE = 60;
   const ADAPTIVE_RECOVER_MAX = 600;
   const ADAPTIVE_SLOW_MIN_MS = 28.5;
 
@@ -2369,7 +2370,7 @@
     } else if (eligible) {
       const expected = Number.isFinite(Number(s.expectedMs)) && Number(s.expectedMs) > 0 ? Number(s.expectedMs) : 16.67;
       const slowThreshold = Math.max(expected * 1.35, ADAPTIVE_SLOW_MIN_MS);
-      const fastThreshold = expected * 1.15;
+      const fastThreshold = expected * 1.25;
       const em = Number(elapsedMs);
       if (Number.isFinite(em) && em > slowThreshold) {
         // slow は +2 加算。連続 20 回目（40）で 1 段降格する（従来の連続 20 回降格と同じタイミング）
@@ -2394,8 +2395,8 @@
           recovered = true;
         }
       } else {
-        // 中間帯は昇格側だけリセットする。slow 予算は増減させない（中間帯だけでは降格しない）
-        fastStreak = 0;
+        // 中間帯は昇格側だけ緩やかに減衰させる（一撃リセットしない）。slow 予算は増減させない（中間帯だけでは降格しない）
+        fastStreak = Math.max(0, fastStreak - 1);
       }
     }
     const prof = adaptiveProfileForStep(nextStep);
@@ -3341,38 +3342,12 @@
   let paperFullSignature = '';             // 直近の全面描画時の構造シグネチャ
   let paperFullUpdates = 0;
   let paperPartialUpdates = 0;
-  let paperPartialMipUploads = 0;          // 帯部分更新で mip level 1 以降を即時転送した回数
+  let paperPartialMipUploads = 0;          // 帯部分更新で generateMipmap によりミップを再生成した回数
   // 部分転送専用の帯キャンバス（高さは実際の帯高 bandH <= PAPER_BAND_MAX_H）
   const paperBandCanvas = document.createElement('canvas');
   paperBandCanvas.width = 1024;
   paperBandCanvas.height = PAPER_BAND_MAX_H;
   const paperBandCtx = paperBandCanvas.getContext('2d');
-  // フェーズ11：帯部分更新のミップチェーン即時更新（L=1..5 は 32px 境界アラインのカスケード縮小）
-  const PAPER_MIP_MAX_LEVEL = Math.floor(Math.log2(Math.max(1024, 2048))); // 1024x2048 なら 11
-  const PAPER_MIP_CASCADE_LEVELS = Math.min(5, PAPER_MIP_MAX_LEVEL);
-  const PAPER_MIP_CASCADE_ALIGN = 1 << PAPER_MIP_CASCADE_LEVELS; // 32px 境界
-  const PAPER_MIP_BAND_MAX_ALIGNED_H = 192; // 帯高 160px + 境界アライン余裕（32px × 6）
-  // 各レベルの作業キャンバスは初回アクセス時に固定サイズで確保し、以後は再利用する（GC ゼロ）
-  const paperMipLayers = [];
-  function getPaperMipLayer(level) {
-    let layer = paperMipLayers[level];
-    if (layer) return layer;
-    const lw = Math.max(1, 1024 >> level);
-    const lh = level <= PAPER_MIP_CASCADE_LEVELS
-      ? Math.max(1, PAPER_MIP_BAND_MAX_ALIGNED_H >> level)
-      : Math.max(1, 2048 >> level);
-    const canvas = document.createElement('canvas');
-    canvas.width = lw;
-    canvas.height = lh;
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (ctx) {
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-    }
-    layer = { canvas, ctx, width: lw, height: lh };
-    paperMipLayers[level] = layer;
-    return layer;
-  }
   let typedBuffer = '';
   const PAPER_MARGIN_X = 1024 * 0.16;      // u = 0.16（打点 X=0 に完全一致）
   const PAPER_CHAR_STEP = 1024 / 30;       // 34.133px（CHAR_STEP_X / 6.36 に完全一致）
@@ -3953,52 +3928,6 @@
     }
   }
 
-  // フェーズ11：帯部分更新に合わせて mip level 1..maxLevel の該当帯だけを即時 texSubImage2D する
-  // L=1..5 は 32px 境界にアラインした範囲を 1/2 ずつカスケード縮小して継ぎ目なく更新し、
-  // L=6 以降はテクスチャ全体が 16×32 以下になるため直接縮小した帯を転送する。
-  // 呼び出し前提：tex は bind 済み、UNPACK_ALIGNMENT=1、renderPaperFull 済み（mip チェーン確保済み）
-  function updatePaperBandMipChain(tex, bandY, bandH) {
-    const w = 1024, h = 2048;
-    const alignY0 = Math.max(0, (bandY >> PAPER_MIP_CASCADE_LEVELS) << PAPER_MIP_CASCADE_LEVELS);
-    const alignY1 = Math.min(h, ((bandY + bandH + PAPER_MIP_CASCADE_ALIGN - 1) >> PAPER_MIP_CASCADE_LEVELS) << PAPER_MIP_CASCADE_LEVELS);
-    const alignH = Math.min(PAPER_MIP_BAND_MAX_ALIGNED_H, Math.max(PAPER_MIP_CASCADE_ALIGN, alignY1 - alignY0));
-    let prevLayer = null;
-    let prevW = 0;
-    let prevH = 0;
-    for (let L = 1; L <= PAPER_MIP_MAX_LEVEL; L++) {
-      const layer = getPaperMipLayer(L);
-      if (!layer || !layer.ctx) return;
-      let lw, subH, dstY;
-      if (L <= PAPER_MIP_CASCADE_LEVELS) {
-        // 前段（L-1、L=1 は paperCanvas のアライン帯）を 1/2 縮小し、同じ相対位置へ転送
-        lw = Math.min(layer.width, Math.max(1, w >> L));
-        const texLh = Math.max(1, h >> L);
-        subH = Math.min(layer.height, texLh - (alignY0 >> L), Math.max(1, alignH >> L));
-        dstY = Math.min(alignY0 >> L, Math.max(0, texLh - subH));
-        if (L === 1) {
-          layer.ctx.drawImage(paperCanvas, 0, alignY0, w, alignH, 0, 0, lw, subH);
-        } else {
-          layer.ctx.drawImage(prevLayer.canvas, 0, 0, prevW, prevH, 0, 0, lw, subH);
-        }
-      } else {
-        // L>=6：対応する paperCanvas のソース帯を直接縮小（lw/subH は 1 未満にしない）
-        const texLh = Math.max(1, h >> L);
-        lw = Math.min(layer.width, Math.max(1, w >> L));
-        const y0 = Math.max(0, Math.min(texLh - 1, bandY >> L));
-        const y1 = Math.min(texLh, Math.max(y0 + 1, (bandY + bandH + (1 << L) - 1) >> L));
-        subH = Math.min(layer.height, Math.max(1, y1 - y0));
-        dstY = Math.min(y0, Math.max(0, texLh - subH));
-        const srcY = Math.max(0, Math.min(h - 1, dstY << L));
-        const srcH = Math.max(1, Math.min(h - srcY, subH << L));
-        layer.ctx.drawImage(paperCanvas, 0, srcY, w, srcH, 0, 0, lw, subH);
-      }
-      gl.texSubImage2D(gl.TEXTURE_2D, L, 0, dstY, lw, subH, gl.RGBA, gl.UNSIGNED_BYTE, layer.canvas);
-      prevLayer = layer;
-      prevW = lw;
-      prevH = subH;
-    }
-  }
-
   // フェーズ7 P7-5：現在行帯域だけをベース紙面から復元して再描画し、texSubImage2D で部分転送する
   function renderPaperBandPartial(tex, band) {
     const w = 1024, h = 2048;
@@ -4024,8 +3953,8 @@
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, bandY, w, bandH, gl.RGBA, gl.UNSIGNED_BYTE, paperBandCanvas);
     paperPartialUpdates++;
-    // 4. mip level 1 以降も帯だけ即時更新する（350ms 遅延 generateMipmap を廃止し打鍵フレームで最終濃度）
-    updatePaperBandMipChain(tex, bandY, bandH);
+    // 4. mip チェーンは GPU の generateMipmap を即時 1 回だけ実行して再生成する
+    gl.generateMipmap(gl.TEXTURE_2D);
     paperPartialMipUploads++;
   }
 
@@ -7338,7 +7267,7 @@
   let targetFps = 60;
   let rafId = 0;
   let muteSuspendTimer = 0;
-  let interacted = false, slowStreak = 0, fastStreak = 0, recoverCooldown = 0, recoverBackoff = ADAPTIVE_RECOVER_BASE;
+  let interacted = false, prevInteracted = false, slowStreak = 0, fastStreak = 0, recoverCooldown = 0, recoverBackoff = ADAPTIVE_RECOVER_BASE;
   // フェーズ7 P7-3：rAF 完全スリープ状態と復帰管理・リサイズデバウンス
   let loopSleeping = false;
   let loopStarted = false;
@@ -7358,8 +7287,8 @@
   }
   function adaptiveStepForTier(tier) {
     if (tier >= 2) return 4;
-    if (tier >= 1) return 3;
-    return 1;
+    if (tier === 1) return 2;
+    return 0;
   }
   // 品質ティアを即時適用（WASM 側の FBO 構成も同期して切り替える）
   function applyQualityTier(tier) {
@@ -7937,6 +7866,11 @@
       : Math.max(0.1, (typeof dt === 'number' && Number.isFinite(dt) ? dt : 0.016) * 1000);
     if (measuredMs > worstFrameMs) worstFrameMs = measuredMs;
     else worstFrameMs = worstFrameMs * 0.992 + measuredMs * 0.008;
+    // 初回操作（interacted が false -> true へ遷移した直後）はシェーダ初回実行・練習開始直後のスパイクを除外する
+    if (interacted !== prevInteracted) {
+      prevInteracted = interacted;
+      if (interacted) markAdaptiveSkipFrames();
+    }
     // フェーズ10：5 段階自動品質プロファイル（60/90/120Hz の expectedMs 基準・バックオフ・スパイク除外）
     const adv = evaluateAdaptiveFrame({
       step: adaptiveStep,

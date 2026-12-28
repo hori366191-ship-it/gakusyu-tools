@@ -201,6 +201,10 @@ function createUiHarness(opts = {}) {
       resolveInitialQualityTier,
       ADAPTIVE_TIER_PROFILES,
       ADAPTIVE_SKIP_FRAMES,
+      ADAPTIVE_FAST_STREAK,
+      ADAPTIVE_RECOVER_BASE,
+      ADAPTIVE_RECOVER_MAX,
+      ADAPTIVE_SLOW_BUDGET,
       adaptiveProfileForStep,
       estimateDisplayIntervalMs,
       computeExpectedFrameMs,
@@ -1382,16 +1386,16 @@ test('P7-5 static contract: 用紙帯域部分更新・ミップ遅延生成・l
     assert.match(html, /function renderPaperBandPartial\(tex, band\) \{/);
     assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);/);
     assert.match(html, /if \(bandY < 0\) return null;/);
-    // フェーズ11：350ms 遅延 generateMipmap は廃止し、帯部分更新で mip level 1 以降も即時転送する
+    // フェーズ11：350ms 遅延 generateMipmap は廃止し、帯部分更新で GPU の generateMipmap を即時 1 回実行する
     assert.doesNotMatch(html, /PAPER_MIPMAP_DEBOUNCE_MS|schedulePaperMipmapFlush|flushPaperMipmap|paperMipmapPending|paperMipmapDue|paperMipmapTimer/);
-    assert.match(html, /function updatePaperBandMipChain\(tex, bandY, bandH\) \{/);
-    assert.match(html, /function getPaperMipLayer\(level\) \{/);
-    assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, L, 0, dstY, lw, subH, gl\.RGBA, gl\.UNSIGNED_BYTE, layer\.canvas\);/);
-    // 部分更新は帯の level 0 転送直後に mip チェーンを即時更新する
-    assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);\s*\n\s*paperPartialUpdates\+\+;\s*\n\s*\/\/ 4\.[^\n]*\n\s*updatePaperBandMipChain\(tex, bandY, bandH\);\s*\n\s*paperPartialMipUploads\+\+;/);
+    // Canvas2D 11 段階縮小・帯ミップ転送は廃止（generateMipmap へ簡素化）
+    assert.doesNotMatch(html, /updatePaperBandMipChain|getPaperMipLayer|paperMipLayers|PAPER_MIP_MAX_LEVEL|PAPER_MIP_CASCADE_LEVELS|PAPER_MIP_CASCADE_ALIGN|PAPER_MIP_BAND_MAX_ALIGNED_H/);
+    // 部分更新は帯の level 0 転送直後に generateMipmap を即時 1 回実行する
+    assert.match(html, /gl\.texSubImage2D\(gl\.TEXTURE_2D, 0, 0, bandY, w, bandH, gl\.RGBA, gl\.UNSIGNED_BYTE, paperBandCanvas\);\s*\n\s*paperPartialUpdates\+\+;\s*\n\s*\/\/ 4\.[^\n]*\n\s*gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*paperPartialMipUploads\+\+;/);
     const bandBody = /function renderPaperBandPartial\(tex, band\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(bandBody, 'renderPaperBandPartial 関数定義');
-    assert.doesNotMatch(bandBody[1], /gl\.generateMipmap\s*\(/, '帯部分更新では generateMipmap を呼ばない');
+    assert.equal((bandBody[1].match(/gl\.generateMipmap\(gl\.TEXTURE_2D\);/g) || []).length, 1, '帯部分更新の generateMipmap は 1 回だけ');
+    assert.equal((bandBody[1].match(/gl\.texSubImage2D\(/g) || []).length, 1, '帯部分更新の texSubImage2D は level 0 帯転送の 1 回だけ');
     assert.match(html, /paperFullSignature = computePaperStructureSignature\(\);/);
     // 全面更新時は即時 generateMipmap を維持
     assert.match(html, /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*paperFullSignature = computePaperStructureSignature\(\);/);
@@ -1646,144 +1650,97 @@ test('回帰 static contract: syncSize ガード・wasmResizeApplied・webglcont
   }
 });
 
-function createBandMipHarness() {
-  const defsStart = BUILT_HTML.indexOf('// フェーズ11：帯部分更新のミップチェーン即時更新');
-  const defsEnd = BUILT_HTML.indexOf("let typedBuffer = '';", defsStart);
-  assert.ok(defsStart > 0 && defsEnd > defsStart, '帯ミップ定義ブロックが見つかる');
-  const defsSrc = BUILT_HTML.slice(defsStart, defsEnd);
-  const updateSrc = extractIndentedFunction(BUILT_HTML, /function updatePaperBandMipChain\(tex, bandY, bandH\) \{/);
+function createPaperBandHarness() {
+  const fnSrc = extractFunctionSource(BUILT_HTML, 'function renderPaperBandPartial(tex, band) {');
   const code = `
-    let canvasSeq = 0;
-    let createdCount = 0;
-    const glCalls = [];
-    const paperCanvas = { _id: 'PAPER' };
-    const document = {
-      createElement(tag) {
-        if (tag !== 'canvas') throw new Error('unexpected tag: ' + tag);
-        createdCount++;
-        const id = 'mip' + (++canvasSeq);
-        const draws = [];
-        let opts = null;
-        const ctx = {
-          imageSmoothingEnabled: false,
-          imageSmoothingQuality: 'low',
-          _draws: draws,
-          drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh) {
-            draws.push({ src: src && src._id ? src._id : 'unknown', sx, sy, sw, sh, dx, dy, dw, dh });
-          },
-        };
-        const canvas = {
-          _id: id,
-          width: 0,
-          height: 0,
-          getContext(type, o) { opts = o || null; return ctx; },
-          _ctx: ctx,
-          _getOpts() { return opts; },
-        };
-        return canvas;
+    const calls = [];
+    let paperPartialUpdates = 0;
+    let paperPartialMipUploads = 0;
+    const paperViewBase = 0;
+    const PAPER_LINE_STEP = 71.52;
+    const PAPER_BAND_MAX_H = 160;
+    const paperCanvas = { _id: 'paper' };
+    const paperBaseCanvas = { _id: 'base' };
+    const paperBandCanvas = { _id: 'band' };
+    const paperCtx = {
+      save() { calls.push({ op: 'paper.save' }); },
+      beginPath() { calls.push({ op: 'paper.beginPath' }); },
+      rect(x, y, w, h) { calls.push({ op: 'paper.rect', x, y, w, h }); },
+      clip() { calls.push({ op: 'paper.clip' }); },
+      restore() { calls.push({ op: 'paper.restore' }); },
+      drawImage(src, dx, dy) { calls.push({ op: 'paper.drawImage', src: src && src._id, dx, dy }); },
+    };
+    const paperBandCtx = {
+      clearRect(x, y, w, h) { calls.push({ op: 'band.clearRect', x, y, w, h }); },
+      drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh) {
+        calls.push({ op: 'band.drawImage', src: src && src._id, sx, sy, sw, sh, dx, dy, dw, dh });
       },
     };
+    const drawPaperActiveElements = (ctx) => { calls.push({ op: 'drawActiveElements', same: ctx === paperCtx }); };
     const gl = {
       TEXTURE_2D: 3553,
       RGBA: 6408,
       UNSIGNED_BYTE: 5121,
-      texSubImage2D(target, level, x, y, w, h, fmt, type, pixels) {
-        glCalls.push({
-          target, level, x, y, w, h, fmt, type,
-          canvasId: pixels && pixels._id ? pixels._id : 'unknown',
-        });
-      },
-      generateMipmap() { glCalls.push({ generateMipmap: true }); },
+      UNPACK_ALIGNMENT: 3317,
+      bindTexture(target, tex) { calls.push({ op: 'gl.bindTexture', target, tex: tex && tex._id }); },
+      pixelStorei(pname, param) { calls.push({ op: 'gl.pixelStorei', pname, param }); },
+      texSubImage2D(...args) { calls.push({ op: 'gl.texSubImage2D', args }); },
+      generateMipmap(target) { calls.push({ op: 'gl.generateMipmap', target }); },
     };
-    ${defsSrc}
-    ${updateSrc}
-    globalThis.__bandMip = {
-      updatePaperBandMipChain,
+    ${fnSrc}
+    globalThis.__paperBand = {
+      renderPaperBandPartial,
       state() {
         return {
-          created: createdCount,
-          calls: glCalls.map((c) => Object.assign({}, c)),
-          layers: paperMipLayers.map((l) => l ? {
-            id: l.canvas._id,
-            width: l.width,
-            height: l.height,
-            canvasWidth: l.canvas.width,
-            canvasHeight: l.canvas.height,
-            alphaFalse: !!(l.canvas._getOpts() && l.canvas._getOpts().alpha === false),
-            smoothing: l.ctx.imageSmoothingEnabled,
-            quality: l.ctx.imageSmoothingQuality,
-            draws: l.ctx._draws.slice(),
-          } : null),
+          calls: calls.map((c) => Object.assign({}, c)),
+          paperPartialUpdates,
+          paperPartialMipUploads,
         };
       },
     };
   `;
   const ctx = vm.createContext({});
   vm.runInContext(code, ctx);
-  return ctx.__bandMip;
+  return ctx.__paperBand;
 }
 
-test('回帰（フェーズ11）: 帯部分更新で mip level 1..11 を該当帯だけ即時 texSubImage2D（generateMipmap 不使用・GC ゼロ）', () => {
-  const m = createBandMipHarness();
-  m.updatePaperBandMipChain({}, 1916, 132);
+test('回帰（フェーズ11 改訂）: 帯部分更新は level 0 帯転送 1 回＋generateMipmap 1 回でミップを再生成する', () => {
+  const m = createPaperBandHarness();
+  m.renderPaperBandPartial({ _id: 'TEX' }, { bandY: 1916, bandH: 132 });
   let st = toHostPlain(m.state());
-  assert.equal(st.calls.length, 11, 'mip level 1..11 の 11 回');
-  assert.deepEqual(st.calls.map((c) => c.level), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-  assert.ok(st.calls.every((c) => !c.generateMipmap), 'updatePaperBandMipChain は generateMipmap を呼ばない');
-  for (const c of st.calls) {
-    assert.equal(c.target, 3553);
-    assert.equal(c.x, 0);
-    assert.equal(c.fmt, 6408);
-    assert.equal(c.type, 5121);
-    const texW = Math.max(1, 1024 >> c.level);
-    const texH = Math.max(1, 2048 >> c.level);
-    assert.ok(c.w >= 1 && c.h >= 1, `level ${c.level}: 幅高さ >= 1`);
-    assert.ok(c.y >= 0 && c.x + c.w <= texW && c.y + c.h <= texH, `level ${c.level}: テクスチャ範囲内`);
-    const layer = st.layers[c.level];
-    assert.equal(layer.width, texW);
-    assert.equal(layer.height, c.level <= 5 ? Math.max(1, 192 >> c.level) : texH);
-    assert.ok(c.w <= layer.canvasWidth && c.h <= layer.canvasHeight, `level ${c.level}: 作業キャンバス範囲内`);
-    assert.equal(c.canvasId, layer.id, `level ${c.level}: 対応する作業キャンバスを転送`);
-    assert.equal(layer.alphaFalse, true, 'alpha:false の作業キャンバス');
-    assert.equal(layer.smoothing, true);
-    assert.equal(layer.quality, 'high');
-  }
-  // L=1..5: 32px 境界アライン（1888..2048）を 1/2 ずつカスケード縮小
-  assert.deepEqual(
-    st.calls.slice(0, 5).map((c) => [c.level, c.y, c.w, c.h]),
-    [[1, 944, 512, 80], [2, 472, 256, 40], [3, 236, 128, 20], [4, 118, 64, 10], [5, 59, 32, 5]],
-  );
-  assert.deepEqual(st.layers[1].draws[0], { src: 'PAPER', sx: 0, sy: 1888, sw: 1024, sh: 160, dx: 0, dy: 0, dw: 512, dh: 80 });
-  assert.equal(st.layers[2].draws[0].src, 'mip1');
-  assert.equal(st.layers[5].draws[0].src, 'mip4');
-  // L>=6: paperCanvas の帯から直接縮小
-  assert.deepEqual(st.layers[6].draws[0], { src: 'PAPER', sx: 0, sy: 1856, sw: 1024, sh: 192, dx: 0, dy: 0, dw: 16, dh: 3 });
-  assert.deepEqual(st.calls[10], { target: 3553, level: 11, x: 0, y: 0, w: 1, h: 1, fmt: 6408, type: 5121, canvasId: 'mip11' });
-
-  // 2 回目: 作業キャンバスは再利用され新規作成されない（GC ゼロ）
-  m.updatePaperBandMipChain({}, 1916, 132);
+  const glOps = st.calls.filter((c) => c.op.startsWith('gl.'));
+  assert.deepEqual(glOps.map((c) => c.op), ['gl.bindTexture', 'gl.pixelStorei', 'gl.texSubImage2D', 'gl.generateMipmap']);
+  assert.equal(glOps[0].tex, 'TEX', '対象テクスチャを bind する');
+  assert.equal(glOps[1].pname, 3317);
+  assert.equal(glOps[1].param, 1, 'UNPACK_ALIGNMENT=1');
+  const sub = glOps[2];
+  assert.deepEqual(sub.args.slice(0, 8), [3553, 0, 0, 1916, 1024, 132, 6408, 5121], 'level 0 の帯転送 1 回');
+  assert.equal(sub.args[8]._id, 'band');
+  assert.equal(glOps[3].target, 3553, 'generateMipmap は TEXTURE_2D に対して 1 回');
+  assert.equal(st.calls.filter((c) => c.op === 'gl.texSubImage2D').length, 1, 'Canvas2D 11 段階の mip 転送を行わない');
+  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 1);
+  assert.equal(st.paperPartialUpdates, 1, 'paperPartialUpdates が増える');
+  assert.equal(st.paperPartialMipUploads, 1, 'paperPartialMipUploads が増える');
+  // 帯キャンバスへのコピーは 1 回のみ（11 段階の作業キャンバス生成は行わない）
+  const bandDraws = st.calls.filter((c) => c.op === 'band.drawImage');
+  assert.equal(bandDraws.length, 1);
+  assert.deepEqual(bandDraws[0], {
+    op: 'band.drawImage', src: 'paper', sx: 0, sy: 1916, sw: 1024, sh: 132, dx: 0, dy: 0, dw: 1024, dh: 132,
+  });
+  // 帯内の現在行要素は paperCtx に再描画される
+  const active = st.calls.filter((c) => c.op === 'drawActiveElements');
+  assert.equal(active.length, 1);
+  assert.equal(active[0].same, true);
+  // 2 回目の呼び出しでもカウンタが積み増され、各 GL 呼び出しは 1 回ずつ増える
+  m.renderPaperBandPartial({ _id: 'TEX' }, { bandY: 0, bandH: 160 });
   st = toHostPlain(m.state());
-  assert.equal(st.created, 11, 'レベルの作業キャンバスは初回のみ生成');
-  assert.equal(st.calls.length, 22);
-
-  // 先頭・末尾の帯でも 0 にならず範囲内に収まる
-  const mTop = createBandMipHarness();
-  mTop.updatePaperBandMipChain({}, 0, 160);
-  const top = toHostPlain(mTop.state());
-  assert.equal(top.calls.length, 11);
-  assert.ok(top.calls.every((c) => {
-    const texH = Math.max(1, 2048 >> c.level);
-    return c.w >= 1 && c.h >= 1 && c.y >= 0 && c.y + c.h <= texH && c.h <= top.layers[c.level].canvasHeight;
-  }));
-  const mBottom = createBandMipHarness();
-  mBottom.updatePaperBandMipChain({}, 2040, 8);
-  const bottom = toHostPlain(mBottom.state());
-  assert.equal(bottom.calls.length, 11);
-  assert.ok(bottom.calls.every((c) => {
-    const texH = Math.max(1, 2048 >> c.level);
-    return c.w >= 1 && c.h >= 1 && c.y >= 0 && c.y + c.h <= texH && c.h <= bottom.layers[c.level].canvasHeight;
-  }));
+  assert.equal(st.paperPartialUpdates, 2);
+  assert.equal(st.paperPartialMipUploads, 2);
+  assert.equal(st.calls.filter((c) => c.op === 'gl.texSubImage2D').length, 2);
+  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 2);
+  assert.equal(st.calls.filter((c) => c.op === 'band.drawImage').length, 2);
 });
+
 
 test('フェーズ8 static contract: 認証必須ガード・共有端末モード・パスワードマネージャ・manifest 切替', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
@@ -2157,14 +2114,34 @@ test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/�
   const { ui } = createUiHarness();
   assert.deepEqual(
     JSON.parse(JSON.stringify(ui.ADAPTIVE_TIER_PROFILES.map((p) => [p.tier, p.scale]))),
-    [[0, 0.50], [0, 0.65], [1, 0.72], [1, 0.85], [2, 1.00]],
+    [[0, 0.70], [1, 0.78], [1, 0.88], [2, 0.88], [2, 1.00]],
   );
+  // 昇格/復帰の定数（45 連続 / 復帰 cooldown 60 / 上限 600 / slow 予算 40）
+  assert.equal(ui.ADAPTIVE_FAST_STREAK, 45);
+  assert.equal(ui.ADAPTIVE_RECOVER_BASE, 60);
+  assert.equal(ui.ADAPTIVE_RECOVER_MAX, 600);
+  assert.equal(ui.ADAPTIVE_SLOW_BUDGET, 40);
   const prof = (step) => { const p = ui.adaptiveProfileForStep(step); return { tier: p.tier, scale: p.scale }; };
   assert.deepEqual(prof(4), { tier: 2, scale: 1.00 });
-  assert.deepEqual(prof(3), { tier: 1, scale: 0.85 });
-  assert.deepEqual(prof(2), { tier: 1, scale: 0.72 });
-  assert.deepEqual(prof(1), { tier: 0, scale: 0.65 });
-  assert.deepEqual(prof(0), { tier: 0, scale: 0.50 });
+  assert.deepEqual(prof(3), { tier: 2, scale: 0.88 });
+  assert.deepEqual(prof(2), { tier: 1, scale: 0.88 });
+  assert.deepEqual(prof(1), { tier: 1, scale: 0.78 });
+  assert.deepEqual(prof(0), { tier: 0, scale: 0.70 });
+  // adaptiveStepForTier の契約: tier>=2 → 4、tier===1 → 2、tier<=0 → 0
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    const src = extractFunctionSource(html, 'function adaptiveStepForTier(tier) {');
+    const ctx = vm.createContext({});
+    vm.runInContext(src + '\n;globalThis.__stepForTier = adaptiveStepForTier;', ctx);
+    assert.equal(ctx.__stepForTier(0), 0);
+    assert.equal(ctx.__stepForTier(1), 2);
+    assert.equal(ctx.__stepForTier(2), 4);
+    assert.equal(ctx.__stepForTier(-1), 0);
+    assert.equal(ctx.__stepForTier(3), 4);
+    // 各 tier 既定ステップのプロファイルが整合する
+    assert.equal(ui.adaptiveProfileForStep(ctx.__stepForTier(0)).tier, 0);
+    assert.equal(ui.adaptiveProfileForStep(ctx.__stepForTier(1)).tier, 1);
+    assert.equal(ui.adaptiveProfileForStep(ctx.__stepForTier(2)).tier, 2);
+  }
 
   // 90Hz 推定: rawRafMs=11.11 → displayInterval≈11.11, expectedMs≈22.22
   let disp = 16.67;
@@ -2174,7 +2151,7 @@ test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/�
   assert.ok(Math.abs(exp90 - 22.22) < 0.2);
 
   const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 90, skipFrames: 0,
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: exp90,
   };
   // 評価結果を入力状態へマージする（stepFrame と同様に呼び出し側のフラグを保持したまま更新）
@@ -2188,34 +2165,35 @@ test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/�
     st90 = r;
   }
 
-  // 60Hz で 40ms が 20 連続 → 1 段降格、cooldown=90、backoff 倍々（90→180→360→600）
+  // 60Hz で 40ms が 20 連続 → 1 段降格、cooldown=60、backoff 倍々（60→120→240→480→600）
   let st = { ...base, expectedMs: 16.67 };
   for (let i = 0; i < 19; i++) st = adv(st, 40);
   assert.equal(st.step, 4, '19 連続ではまだ降格しない');
   st = adv(st, 40);
   assert.equal(st.step, 3, '20 連続で 1 段降格');
   assert.equal(st.dropped, true);
-  assert.equal(st.recoverCooldown, 90);
-  assert.equal(st.recoverBackoff, 180);
+  assert.equal(st.recoverCooldown, 60);
+  assert.equal(st.recoverBackoff, 120);
   for (let i = 0; i < 20; i++) st = adv(st, 40);
   assert.equal(st.step, 2);
-  assert.equal(st.recoverBackoff, 360);
+  assert.equal(st.recoverBackoff, 240);
   for (let i = 0; i < 20; i++) st = adv(st, 40);
   assert.equal(st.step, 1);
-  assert.equal(st.recoverBackoff, 600, 'バックオフ上限 600');
+  assert.equal(st.recoverBackoff, 480);
   for (let i = 0; i < 20; i++) st = adv(st, 40);
   assert.equal(st.step, 0, '下限 Step 0');
+  assert.equal(st.recoverBackoff, 600, 'バックオフ上限 600');
   assert.equal(ui.adaptiveProfileForStep(st.step).tier, 0);
-  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.50);
+  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.70);
 
   // 降格直後は cooldown 消化まで昇格しない（step2 / cooldown 180 から 100 フレームは据え置き）
   let up = { ...base, step: 2, recoverCooldown: 180, recoverBackoff: 360, expectedMs: 16.67 };
   for (let i = 0; i < 100; i++) up = adv(up, 10);
   assert.equal(up.step, 2);
-  // cooldown が 0 になった後、60 連続の高速フレームで 1 段昇格（cooldown=90）
+  // cooldown が 0 になった後、45 連続の高速フレームで 1 段昇格（cooldown=60）
   for (let i = 0; i < 80; i++) up = adv(up, 10);
   assert.equal(up.step, 3);
-  assert.equal(up.recoverCooldown, 90);
+  assert.equal(up.recoverCooldown, 60);
 
   // skipFrames（FBO 再生成・ティア変更・可視復帰・コンテキスト復帰後 6 フレーム）は判定から除外
   let skip = { ...base, expectedMs: 16.67, skipFrames: 6 };
@@ -2255,7 +2233,7 @@ test('フェーズ10 A16 30fps（33.33ms 連続）誤学習防止＆確実降格
 
   // 60Hz 端末で 30fps（33.33ms 連続）に陥っても Tier 2(step4) → Tier 0(step0) まで段階降格する
   const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 90, skipFrames: 0,
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: exp60,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
@@ -2267,19 +2245,22 @@ test('フェーズ10 A16 30fps（33.33ms 連続）誤学習防止＆確実降格
   assert.equal(st.dropped, true);
   for (let i = 0; i < 20; i++) st = adv(st, 33.33);
   assert.equal(st.step, 2);
+  assert.equal(ui.adaptiveProfileForStep(st.step).tier, 1);
+  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.88);
   for (let i = 0; i < 20; i++) st = adv(st, 33.33);
   assert.equal(st.step, 1);
-  assert.equal(ui.adaptiveProfileForStep(st.step).tier, 0);
+  assert.equal(ui.adaptiveProfileForStep(st.step).tier, 1);
+  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.78);
   for (let i = 0; i < 20; i++) st = adv(st, 33.33);
   assert.equal(st.step, 0);
   assert.equal(ui.adaptiveProfileForStep(st.step).tier, 0);
-  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.50);
+  assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.70);
 });
 
 test('フェーズ10 16.7ms/33.3ms 交互（実効 40fps）カクつきでの確実降格', () => {
   const { ui } = createUiHarness();
   const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 90, skipFrames: 0,
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
@@ -2301,7 +2282,7 @@ test('フェーズ10 16.7ms/33.3ms 交互（実効 40fps）カクつきでの確
 test('フェーズ10 16.7ms×2 + 33.3ms×1 の瞬間スパイク耐性（誤降格なし）', () => {
   const { ui } = createUiHarness();
   const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 90, skipFrames: 0,
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
@@ -2317,14 +2298,14 @@ test('フェーズ10 16.7ms×2 + 33.3ms×1 の瞬間スパイク耐性（誤降�
   assert.ok(st.slowStreak < 40, 'slowStreak が予算に達しない: ' + st.slowStreak);
 });
 
-test('フェーズ10 中間帯（24ms 連続）耐性（誤降格なし）', () => {
+test('フェーズ10 中間帯（24ms 連続）耐性（誤降格なし）・昇格ストリーク緩やか減衰', () => {
   const { ui } = createUiHarness();
   const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 90, skipFrames: 0,
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // fastThreshold(19.17)〜slowThreshold(28.5) の中間帯は slow 予算を増減させない
+  // fastThreshold(expected*1.25 = 20.84)〜slowThreshold(28.5) の中間帯は slow 予算を増減させない
   let st = base;
   for (let i = 0; i < 200; i++) {
     const r = adv(st, 24);
@@ -2339,6 +2320,68 @@ test('フェーズ10 中間帯（24ms 連続）耐性（誤降格なし）', () 
   assert.equal(mix.slowStreak, 38, '中間帯で slow 予算が減らない');
   mix = adv(mix, 33.3);
   assert.equal(mix.step, 3, '中間帯の後でも slow が来れば降格する');
+  // 中間帯では fastStreak を一撃リセットせず 1 ずつ緩やかに減衰させる（0 未満にはならない）
+  let decay = { ...base, fastStreak: 10 };
+  decay = adv(decay, 24);
+  assert.equal(decay.fastStreak, 9, '中間帯 1 回で fastStreak が 1 だけ減る');
+  decay = adv(decay, 24);
+  assert.equal(decay.fastStreak, 8);
+  for (let i = 0; i < 20; i++) decay = adv(decay, 24);
+  assert.equal(decay.fastStreak, 0, '0 で下限制御される');
+  // 1.25 倍の境界: 20.8ms は fast（+1）、21.0ms は中間帯（-1）
+  let edgeFast = { ...base, step: 0, fastStreak: 44 };
+  edgeFast = adv(edgeFast, 20.8);
+  assert.equal(edgeFast.step, 1, '20.8ms は fast として 45 連続目で昇格');
+  let edgeMid = { ...base, step: 0, fastStreak: 45 };
+  edgeMid = adv(edgeMid, 21.0);
+  assert.equal(edgeMid.step, 0, '21.0ms は中間帯のため昇格しない');
+  assert.equal(edgeMid.fastStreak, 44, '21.0ms の中間帯で fastStreak が 1 減る');
+});
+
+test('フェーズ10 昇格条件改善（expected*1.25・45 連続・復帰 cooldown 60）と初回操作ウォームアップ除外', () => {
+  const { ui } = createUiHarness();
+  const base = {
+    step: 0, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
+    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
+  };
+  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
+  // 20.0ms（expected*1.25 未満）は fast として 45 連続で 1 段昇格する
+  let st = base;
+  for (let i = 0; i < 44; i++) st = adv(st, 20.0);
+  assert.equal(st.step, 0, '44 連続ではまだ昇格しない');
+  st = adv(st, 20.0);
+  assert.equal(st.step, 1, '45 連続で 1 段昇格');
+  assert.equal(st.recovered, true);
+  assert.equal(st.recoverCooldown, 60, '昇格後の cooldown は 60');
+  // 21.0ms は中間帯: 45 回連続でも fastStreak は積み上がらない
+  let mid = base;
+  for (let i = 0; i < 45; i++) mid = adv(mid, 21.0);
+  assert.equal(mid.fastStreak, 0, '中間帯だけでは fastStreak が積み上がらない');
+  assert.equal(mid.step, 0);
+  // 降格（slow 20 連続）後の復帰: cooldown 60 を消化した後 45 連続 fast で 1 段昇格する
+  let rec = { ...base, step: 4 };
+  for (let i = 0; i < 20; i++) rec = adv(rec, 33.3);
+  assert.equal(rec.step, 3);
+  assert.equal(rec.recoverCooldown, 60);
+  for (let i = 0; i < 59; i++) rec = adv(rec, 16.7);
+  assert.equal(rec.step, 3, 'cooldown 消化中は昇格しない');
+  assert.equal(rec.recoverCooldown, 1);
+  rec = adv(rec, 16.7);
+  assert.equal(rec.step, 4, 'cooldown 0 かつ fastStreak 45 到達で昇格');
+  assert.equal(rec.recoverCooldown, 60);
+  // 初回 interacted 遷移（false -> true）は stepFrame が検知してスパイク除外を適用する
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /let interacted = false, prevInteracted = false,/);
+    const stepBody = /function stepFrame\(dt, frameElapsedMs\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(stepBody, 'stepFrame 関数定義');
+    assert.match(stepBody[1], /if \(interacted !== prevInteracted\) \{\s*prevInteracted = interacted;\s*if \(interacted\) markAdaptiveSkipFrames\(\);\s*\}/);
+    // 遷移検知は evaluateAdaptiveFrame 呼び出しより前（同じフレームから除外が効く）
+    const idxGuard = stepBody[1].indexOf('interacted !== prevInteracted');
+    const idxEval = stepBody[1].indexOf('evaluateAdaptiveFrame(');
+    assert.ok(idxGuard > 0 && idxEval > idxGuard, '遷移検知が evaluateAdaptiveFrame より先');
+    // 初回操作の全経路で interacted = true が設定される（既存契約の維持）
+    assert.match(html, /markAdaptiveSkipFrames\(\);\s*\n\s*\}/);
+  }
 });
 
 test('フェーズ10 stats() 診断項目（slowStreak / fastStreak / recoverCooldown / recoverBackoff）契約', () => {
@@ -2429,13 +2472,14 @@ test('フェーズ10 Audio 省電力: Analyser オンデマンド接続・Convol
   }
 });
 
-test('フェーズ11 用紙ミップマップ: 帯部分更新の即時転送（350ms 遅延 generateMipmap 廃止）', () => {
+test('フェーズ11 用紙ミップマップ: 帯部分更新の即時 generateMipmap（350ms 遅延廃止・Canvas2D 11 段階縮小廃止）', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // 部分更新はタイマー・描画フレーム待ちなしで即時
+    // 部分更新はタイマー・描画フレーム待ちなしで即時 generateMipmap を 1 回実行する
     const bandBody = /function renderPaperBandPartial\(tex, band\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(bandBody, 'renderPaperBandPartial 関数定義');
-    assert.doesNotMatch(bandBody[1], /setTimeout\s*\(|wakeLoop\s*\(|gl\.generateMipmap\s*\(/);
-    assert.match(bandBody[1], /updatePaperBandMipChain\(tex, bandY, bandH\);/);
+    assert.doesNotMatch(bandBody[1], /setTimeout\s*\(|wakeLoop\s*\(/, 'タイマー・描画フレーム待ちをしない');
+    assert.doesNotMatch(bandBody[1], /updatePaperBandMipChain|PaperMipLayer/, 'Canvas2D ミップ縮小チェーンを持たない');
+    assert.match(bandBody[1], /gl\.generateMipmap\(gl\.TEXTURE_2D\);\s*\n\s*paperPartialMipUploads\+\+;/);
     // flushDynamicTextures はミップ確定処理を持たない
     const flushBody = /function flushDynamicTextures\(\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(flushBody, 'flushDynamicTextures 関数定義');
@@ -2446,14 +2490,16 @@ test('フェーズ11 用紙ミップマップ: 帯部分更新の即時転送（
     assert.ok(fullStart > 0 && fullEnd > fullStart, 'renderPaperFull の範囲取得');
     const fullBody = html.slice(fullStart, fullEnd);
     assert.match(fullBody, /gl\.generateMipmap\(gl\.TEXTURE_2D\);/);
-    // 観測フックに帯ミップ即時転送の統計を公開
+    // 観測フックに帯ミップ再生成の統計を公開（診断・互換カウンタ）
     assert.match(html, /paperPartialUpdates,\s*\n\s*paperPartialMipUploads,/);
   }
-  const m = createBandMipHarness();
-  m.updatePaperBandMipChain({}, 1916, 132);
+  const m = createPaperBandHarness();
+  m.renderPaperBandPartial({ _id: 'TEX' }, { bandY: 1916, bandH: 132 });
   const st = toHostPlain(m.state());
-  assert.equal(st.calls.filter((c) => c.level >= 1).length, 11);
-  assert.ok(st.calls.every((c) => !c.generateMipmap));
+  assert.equal(st.calls.filter((c) => c.op === 'gl.texSubImage2D').length, 1, 'level 0 帯転送は 1 回だけ');
+  assert.equal(st.calls.filter((c) => c.op === 'gl.generateMipmap').length, 1, 'generateMipmap は 1 回だけ');
+  assert.equal(st.paperPartialUpdates, 1);
+  assert.equal(st.paperPartialMipUploads, 1);
 });
 
 test('フェーズ10 FPS 実計測（20fps 未満も正確）・WebGL2 フォールバック属性明示', () => {
