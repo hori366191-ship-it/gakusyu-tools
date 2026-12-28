@@ -61,6 +61,7 @@ function makeFakeButton() {
     textContent: '',
     setAttribute(k, v) { attrs[k] = String(v); },
     getAttribute(k) { return attrs[k]; },
+    removeAttribute(k) { delete attrs[k]; },
   };
 }
 
@@ -68,6 +69,7 @@ function createUiHarness(opts = {}) {
   const block = extractBetween(BUILT_HTML, '// TESTABLE-APP19-UI-START', '// TESTABLE-APP19-UI-END');
   let nowPerf = opts.initialPerf || 1000;
   let fsElement = null;
+  let fsRequestCalls = 0;
   let syncSizeCalls = 0;
   let rafQueue = [];
   const toasts = [];
@@ -76,11 +78,11 @@ function createUiHarness(opts = {}) {
 
   const rootEl = {};
   if (opts.fullscreenMode === 'standard') {
-    rootEl.requestFullscreen = async () => { fsElement = rootEl; };
+    rootEl.requestFullscreen = async () => { fsRequestCalls++; fsElement = rootEl; };
   } else if (opts.fullscreenMode === 'webkit') {
-    rootEl.webkitRequestFullscreen = async () => { fsElement = rootEl; };
+    rootEl.webkitRequestFullscreen = async () => { fsRequestCalls++; fsElement = rootEl; };
   } else if (opts.fullscreenMode === 'reject') {
-    rootEl.requestFullscreen = async () => { throw new Error('denied'); };
+    rootEl.requestFullscreen = async () => { fsRequestCalls++; throw new Error('denied'); };
   }
 
   const fakeDocument = {
@@ -97,11 +99,17 @@ function createUiHarness(opts = {}) {
   }
 
   const fakeWindow = {
-    navigator: { standalone: !!opts.iosStandalone },
+    navigator: {
+      standalone: !!opts.iosStandalone,
+      userAgent: opts.userAgent || '',
+      platform: opts.platform || '',
+      maxTouchPoints: typeof opts.maxTouchPoints === 'number' ? opts.maxTouchPoints : 0,
+    },
     matchMedia(q) {
       return { matches: q === '(display-mode: standalone)' ? !!opts.displayModeStandalone : false };
     },
   };
+  if (opts.pwaInstallApi) fakeWindow.__GAKUSYU_PWA_INSTALL__ = opts.pwaInstallApi;
 
   const sandbox = {
     window: fakeWindow,
@@ -131,6 +139,7 @@ function createUiHarness(opts = {}) {
       makeCorrectionTapeItem,
       correctionFeedLines,
       isStandaloneDisplayMode,
+      isAppleTouchFullscreenRisk,
       getFullscreenElement,
       canUseFullscreenApi,
       syncFullscreenButtons,
@@ -208,6 +217,9 @@ function createUiHarness(opts = {}) {
       adaptiveProfileForStep,
       estimateDisplayIntervalMs,
       computeExpectedFrameMs,
+      computeFrameCapIntervalMs,
+      ADAPTIVE_IDLE_RESET_MS,
+      shouldResetAdaptiveBackoffOnIdle,
       computeInstantFps,
       evaluateAdaptiveFrame,
       resolveAudioIdleMs,
@@ -225,6 +237,7 @@ function createUiHarness(opts = {}) {
     setPerf: (v) => { nowPerf = v; },
     advancePerf: (d) => { nowPerf += d; },
     getSyncSizeCalls: () => syncSizeCalls,
+    getFsRequestCalls: () => fsRequestCalls,
     flushRaf() {
       const q = rafQueue.slice();
       rafQueue = [];
@@ -416,6 +429,8 @@ test('全画面トグル: 標準/WebKit/PWAスタンドアロン常時表示＆�
   std.ui.syncFullscreenButtons();
   assert.equal(std.btnFullscreen.style.display, '');
   assert.equal(std.btnFullscreenPlay.style.display, '');
+  assert.equal(std.btnFullscreen.getAttribute('aria-hidden'), undefined);
+  assert.equal(std.btnFullscreenPlay.getAttribute('aria-hidden'), undefined);
   assert.equal(std.btnFullscreen.textContent, '⛶ 全画面');
   assert.equal(std.btnFullscreenPlay.textContent, '⛶ 全画面');
   assert.equal(std.btnFullscreen.getAttribute('aria-pressed'), 'false');
@@ -447,19 +462,20 @@ test('全画面トグル: 標準/WebKit/PWAスタンドアロン常時表示＆�
   assert.equal(w2.ok, true);
   assert.equal(w2.active, false);
 
-  // 3. ポータルPWA経由（display-mode: standalone）でもボタンを常時表示し Fullscreen API で切替できること
+  // 3. ポータルPWA経由（display-mode: standalone）はすでに全画面起動のためボタンを隠し、Fullscreen API を呼ばない
   const saPwa = createUiHarness({ fullscreenMode: 'standard', displayModeStandalone: true });
   saPwa.ui.syncFullscreenButtons();
-  assert.equal(saPwa.btnFullscreen.style.display, '');
-  assert.equal(saPwa.btnFullscreenPlay.style.display, '');
+  assert.equal(saPwa.btnFullscreen.style.display, 'none');
+  assert.equal(saPwa.btnFullscreenPlay.style.display, 'none');
+  assert.equal(saPwa.btnFullscreen.getAttribute('aria-hidden'), 'true');
+  assert.equal(saPwa.btnFullscreenPlay.getAttribute('aria-hidden'), 'true');
   const p1 = await saPwa.ui.toggleFullscreen();
-  assert.equal(p1.ok, true);
-  assert.equal(p1.active, true);
-  assert.equal(saPwa.btnFullscreen.textContent, '⛶ 全画面解除');
-  assert.equal(saPwa.btnFullscreenPlay.textContent, '⛶ 解除');
-  const p2 = await saPwa.ui.toggleFullscreen();
-  assert.equal(p2.ok, true);
-  assert.equal(p2.active, false);
+  assert.equal(p1.ok, false);
+  assert.equal(p1.reason, 'standalone');
+  assert.equal(saPwa.getFsRequestCalls(), 0, 'standalone では Fullscreen API を呼ばない');
+  assert.equal(saPwa.btnFullscreen.style.display, 'none');
+  assert.equal(saPwa.toasts.length, 1);
+  assert.match(saPwa.toasts[0], /これ以上の全画面切替に対応していません/);
 
   // 4. Fullscreen API 非対応環境（通常ブラウザ：iOS Safari 等）→ ホーム画面追加トースト案内
   const ios = createUiHarness({ fullscreenMode: 'unsupported' });
@@ -472,14 +488,16 @@ test('全画面トグル: 標準/WebKit/PWAスタンドアロン常時表示＆�
   assert.equal(ios.toasts.length, 1);
   assert.match(ios.toasts[0], /ホーム画面に追加/);
 
-  // 5. スタンドアロン＋API非対応環境（iOS ホーム画面アプリ等）→ ボタンは表示維持、押下時に制限案内トースト
+  // 5. スタンドアロン（iOS ホーム画面アプリ等）→ ボタン非表示、押下時は API を呼ばず制限案内トースト
   const saIos = createUiHarness({ fullscreenMode: 'unsupported', iosStandalone: true });
   saIos.ui.syncFullscreenButtons();
-  assert.equal(saIos.btnFullscreen.style.display, '');
-  assert.equal(saIos.btnFullscreenPlay.style.display, '');
+  assert.equal(saIos.btnFullscreen.style.display, 'none');
+  assert.equal(saIos.btnFullscreenPlay.style.display, 'none');
+  assert.equal(saIos.btnFullscreen.getAttribute('aria-hidden'), 'true');
+  assert.equal(saIos.btnFullscreenPlay.getAttribute('aria-hidden'), 'true');
   const sir = await saIos.ui.toggleFullscreen();
   assert.equal(sir.ok, false);
-  assert.equal(sir.reason, 'unsupported');
+  assert.equal(sir.reason, 'standalone');
   assert.equal(saIos.toasts.length, 1);
   assert.match(saIos.toasts[0], /これ以上の全画面切替に対応していません/);
 
@@ -491,12 +509,79 @@ test('全画面トグル: 標準/WebKit/PWAスタンドアロン常時表示＆�
   assert.equal(rejNormal.toasts.length, 1);
   assert.match(rejNormal.toasts[0], /ホーム画面に追加/);
 
+  // スタンドアロンでは reject される前に standalone 判定で返る
   const rejStandalone = createUiHarness({ fullscreenMode: 'reject', displayModeStandalone: true });
   const rjs = await rejStandalone.ui.toggleFullscreen();
   assert.equal(rjs.ok, false);
-  assert.equal(rjs.reason, 'failed');
+  assert.equal(rjs.reason, 'standalone');
+  assert.equal(rejStandalone.getFsRequestCalls(), 0);
   assert.equal(rejStandalone.toasts.length, 1);
   assert.match(rejStandalone.toasts[0], /これ以上の全画面切替に対応していません/);
+});
+
+test('iPadOS/iPhone Safari 全画面: 偽キーボード警告回避で Fullscreen API を呼ばず PWA 手順案内へ', async () => {
+  const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15';
+  const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+  const PC_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+  const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
+
+  // 1. 純粋関数の判定
+  const { ui } = createUiHarness();
+  assert.equal(ui.isAppleTouchFullscreenRisk(IPAD_UA, 'MacIntel', 5), true, 'iPadOS(Macintosh+タッチ)');
+  assert.equal(ui.isAppleTouchFullscreenRisk(IPHONE_UA, 'iPhone', 5), true, 'iPhone');
+  assert.equal(ui.isAppleTouchFullscreenRisk('Mozilla/5.0 (iPod touch; CPU iPhone OS 15_0 like Mac OS X)', 'iPod', 5), true, 'iPod');
+  assert.equal(ui.isAppleTouchFullscreenRisk(IPAD_UA, 'MacIntel', 0), false, 'タッチ非対応 Mac は対象外');
+  assert.equal(ui.isAppleTouchFullscreenRisk(PC_UA, 'Win32', 0), false, 'Windows PC');
+  assert.equal(ui.isAppleTouchFullscreenRisk(ANDROID_UA, 'Linux armv81', 5), false, 'Android');
+  assert.equal(ui.isAppleTouchFullscreenRisk(undefined, undefined, undefined), false, '未指定は安全側で対象外');
+
+  // 2. iPadOS（PWA 案内 API あり）: Fullscreen API を呼ばず showGuide を呼ぶ
+  let guideCalls = 0;
+  const ipad = createUiHarness({
+    fullscreenMode: 'webkit',
+    userAgent: IPAD_UA,
+    platform: 'MacIntel',
+    maxTouchPoints: 5,
+    pwaInstallApi: { showGuide() { guideCalls++; } },
+  });
+  ipad.ui.syncFullscreenButtons();
+  assert.equal(ipad.btnFullscreen.style.display, '', '通常タブでは全画面ボタンを表示');
+  const rIpad = await ipad.ui.toggleFullscreen();
+  assert.equal(rIpad.ok, false);
+  assert.equal(rIpad.reason, 'apple_touch_pwa_guide');
+  assert.equal(ipad.getFsRequestCalls(), 0, 'iPadOS では webkitRequestFullscreen を呼ばない');
+  assert.equal(guideCalls, 1, 'showGuide を呼ぶ');
+  assert.equal(ipad.toasts.length, 0, '手順シート表示時はトーストを重ねない');
+
+  // 3. iPhone（showGuide 未定義）: 同じく API を呼ばずトーストへフォールバック
+  const iphone = createUiHarness({
+    fullscreenMode: 'webkit',
+    userAgent: IPHONE_UA,
+    platform: 'iPhone',
+    maxTouchPoints: 5,
+  });
+  const rIphone = await iphone.ui.toggleFullscreen();
+  assert.equal(rIphone.ok, false);
+  assert.equal(rIphone.reason, 'apple_touch_pwa_guide');
+  assert.equal(iphone.getFsRequestCalls(), 0, 'iPhone では webkitRequestFullscreen を呼ばない');
+  assert.equal(iphone.toasts.length, 1);
+  assert.match(iphone.toasts[0], /ホーム画面に追加/);
+  assert.match(iphone.toasts[0], /警告なし/);
+
+  // 4. PC / Android は従来どおり Fullscreen API が機能する
+  const pc = createUiHarness({ fullscreenMode: 'standard', userAgent: PC_UA, platform: 'Win32', maxTouchPoints: 0 });
+  pc.ui.syncFullscreenButtons();
+  assert.equal(pc.btnFullscreen.style.display, '');
+  const rPc = await pc.ui.toggleFullscreen();
+  assert.equal(rPc.ok, true);
+  assert.equal(rPc.active, true);
+  assert.equal(pc.getFsRequestCalls(), 1);
+
+  const android = createUiHarness({ fullscreenMode: 'standard', userAgent: ANDROID_UA, platform: 'Linux armv81', maxTouchPoints: 5 });
+  const rAndroid = await android.ui.toggleFullscreen();
+  assert.equal(rAndroid.ok, true);
+  assert.equal(rAndroid.active, true);
+  assert.equal(android.getFsRequestCalls(), 1);
 });
 
 test('簡易モード: 初期判定(デフォルトON・URL優先・localStorage)・トグルボタン同期・視点3スキップ・2カラム非重複レイアウト', () => {
@@ -1298,7 +1383,11 @@ test('P7-3 static contract: rAF 完全スリープ＆統一復帰 wakeLoop・syn
     // 入力・操作の復帰経路
     assert.match(html, /function markUserInput\(\) \{[\s\S]*?wakeLoop\(false\);/);
     assert.match(html, /window\.addEventListener\('keydown', \(e\) => \{[\s\S]*?wakeLoop\(true\);/);
-    assert.match(html, /canvas\.addEventListener\('pointerdown', \(e\) => \{[\s\S]*?wakeLoop\(true\);/);
+    // pointerdown は markUserInput（wakeLoop(false)）に留め、無条件 wakeLoop(true) で無駄な 3D 描画を起こさない
+    const pointerdownBody = /canvas\.addEventListener\('pointerdown', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(html);
+    assert.ok(pointerdownBody, 'canvas pointerdown ハンドラ定義');
+    assert.match(pointerdownBody[1], /markUserInput\(\);/);
+    assert.doesNotMatch(pointerdownBody[1], /wakeLoop\(true\)/, 'pointerdown 先頭の無条件 wakeLoop(true) は廃止');
     assert.match(html, /canvas\.addEventListener\('pointermove', \(e\) => \{[\s\S]*?e\.pointerType !== 'touch'[\s\S]*?wakeLoop\(true\);/);
     assert.match(html, /canvas\.addEventListener\('wheel', \(e\) => \{[\s\S]*?wakeLoop\(true\);/);
     assert.match(html, /function closeAllSheets\(\) \{[\s\S]*?wakeLoop\(true\);[\s\S]*?\}/);
@@ -1321,6 +1410,69 @@ test('P7-3 static contract: rAF 完全スリープ＆統一復帰 wakeLoop・syn
     // __appTest / __app19Debug 経由の操作でも復帰（読み取り系は起こさない）
     assert.match(html, /window\.__appTest\[key\] = function \(\.\.\.args\) \{\s*wakeLoop\(true\);/);
     assert.match(html, /window\.__app19Debug = window\.__appTest;/);
+  }
+});
+
+test('適応解像度・フレーム上限: 60Hz は自前間引きなし・90/120Hz のみ 60fps キャップ・30fps 省電力キャップ', () => {
+  const { ui } = createUiHarness();
+  // 60Hz 端末（displayMs > 13.5 または不正値）は 0（ブラウザ VSync に任せて間引かない）
+  assert.equal(ui.computeFrameCapIntervalMs(16.67, false), 0, '60Hz の 60fps 目標は間引かない');
+  assert.equal(ui.computeFrameCapIntervalMs(13.6, false), 0);
+  assert.equal(ui.computeFrameCapIntervalMs(NaN, false), 0);
+  assert.equal(ui.computeFrameCapIntervalMs(0, false), 0);
+  assert.equal(ui.computeFrameCapIntervalMs(undefined, false), 0);
+  // 90Hz / 120Hz のみ 60fps キャップ 14.0ms
+  assert.equal(ui.computeFrameCapIntervalMs(11.11, false), 14.0, '90Hz');
+  assert.equal(ui.computeFrameCapIntervalMs(8.33, false), 14.0, '120Hz');
+  assert.equal(ui.computeFrameCapIntervalMs(13.5, false), 14.0, 'しきい値境界');
+  // 30fps 省電力キャップは 32.5ms 固定
+  assert.equal(ui.computeFrameCapIntervalMs(16.67, true), 32.5, '30fps 省電力');
+  assert.equal(ui.computeFrameCapIntervalMs(8.33, true), 32.5);
+  assert.equal(ui.computeFrameCapIntervalMs(NaN, true), 32.5);
+
+  // 静止・スリープ 3000ms 以上での降格バックオフ初期化判定
+  assert.equal(ui.ADAPTIVE_IDLE_RESET_MS, 3000);
+  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(0), false);
+  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(2999), false);
+  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(3000), true);
+  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(4500), true);
+  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(NaN), false);
+  assert.equal(ui.shouldResetAdaptiveBackoffOnIdle(undefined), false);
+});
+
+test('誤降格防止 static contract: 60Hz 自爆スキップ廃止・30→60fps 遷移スキップ・スリープ復帰・静止3000msリセット・audioSession初回設定', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // loop: 60Hz では minIntervalMs=0 で間引かず、30fps→60fps 復帰直後はスパイク除外する
+    const loopBody = /function loop\(ts\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(loopBody, 'loop 関数定義');
+    assert.match(loopBody[1], /const minIntervalMs = computeFrameCapIntervalMs\(displayIntervalMs, want30\);/);
+    assert.match(loopBody[1], /if \(minIntervalMs > 0 && lastDrawTs && \(ts - lastDrawTs\) < minIntervalMs\) \{/);
+    assert.doesNotMatch(loopBody[1], /want30 \? 32\.5 : 15\.5/, '60Hz の 15.5ms 固定間引きは廃止');
+    assert.match(loopBody[1], /if \(prevTargetFps < 60 && nextTargetFps === 60\) \{\s*markAdaptiveSkipFrames\(\);\s*\}/);
+    assert.match(html, /let prevTargetFps = 60;/);
+
+    // wakeLoop: スリープ復帰時にスパイク除外と、長時間スリープ後のバックオフ初期化を行う
+    const wakeBody = /function wakeLoop\(wakeWasm\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(wakeBody, 'wakeLoop 関数定義');
+    assert.match(wakeBody[1], /const wasSleeping = loopSleeping;/);
+    assert.match(wakeBody[1], /if \(wasSleeping\) \{[\s\S]*?markAdaptiveSkipFrames\(\);[\s\S]*?shouldResetAdaptiveBackoffOnIdle\(performance\.now\(\) - loopSleepStartPerf\)[\s\S]*?resetAdaptiveBackoffState\(\);/);
+
+    const sleepBody = /function enterLoopSleep\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(sleepBody, 'enterLoopSleep 関数定義');
+    assert.match(sleepBody[1], /loopSleepStartPerf = performance\.now\(\);/);
+
+    // stepFrame: drew===0 の静止継続が 3000ms 以上ならバックオフ初期化（静止フレームは slow 評価対象外）
+    const stepBody = /function stepFrame\(dt, frameElapsedMs\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(stepBody, 'stepFrame 関数定義');
+    assert.match(stepBody[1], /resting = drew === 0;/);
+    assert.match(stepBody[1], /if \(resting\) \{\s*const perfNowRest = performance\.now\(\);[\s\S]*?shouldResetAdaptiveBackoffOnIdle\(perfNowRest - restingSincePerf\)\) resetAdaptiveBackoffState\(\);/);
+    assert.match(stepBody[1], /resting,\s*scaleLocked,/, 'evaluateAdaptiveFrame へ前フレームの resting を渡す');
+
+    // ensureAudio の audioSession.type 設定は初回のみ（連打時の不要な代入を避ける）
+    assert.match(html, /let audioSessionTypeConfigured = false;/);
+    const audioBody = /function ensureAudio\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(audioBody, 'ensureAudio 関数定義');
+    assert.match(audioBody[1], /if \(!audioSessionTypeConfigured && navigator\.audioSession\) \{\s*navigator\.audioSession\.type = 'playback';\s*audioSessionTypeConfigured = true;\s*\}/);
   }
 });
 

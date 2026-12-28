@@ -3167,6 +3167,17 @@
     return false;
   }
 
+  // iPadOS / iOS の Safari(通常タブ) で Fullscreen API を使うと Apple の「フルスクリーンで
+  // タイプ入力をしています／偽のキーボード」警告が出るため、Fullscreen API を避けるべき環境を判定する
+  function isAppleTouchFullscreenRisk(ua, platform, maxTouchPoints) {
+    const uaText = String(ua == null ? '' : ua);
+    const plat = String(platform == null ? '' : platform);
+    const touch = Number(maxTouchPoints) || 0;
+    if (/iPad|iPhone|iPod/i.test(uaText)) return true;
+    if ((plat === 'MacIntel' || plat === 'Macintosh' || /Macintosh/i.test(uaText)) && touch > 1) return true;
+    return false;
+  }
+
   function getFullscreenElement() {
     return document.fullscreenElement || document.webkitFullscreenElement || null;
   }
@@ -3180,13 +3191,25 @@
 
   function syncFullscreenButtons() {
     const active = !!getFullscreenElement();
+    // ホーム画面アプリ（standalone）はすでに全画面起動なので全画面ボタンを出さない
+    const hide = isStandaloneDisplayMode();
+    const setVisibility = (btn) => {
+      if (!btn) return;
+      if (hide) {
+        btn.style.display = 'none';
+        btn.setAttribute('aria-hidden', 'true');
+      } else {
+        btn.style.display = '';
+        if (typeof btn.removeAttribute === 'function') btn.removeAttribute('aria-hidden');
+      }
+    };
     if (btnFullscreen) {
-      btnFullscreen.style.display = '';
+      setVisibility(btnFullscreen);
       btnFullscreen.textContent = active ? '⛶ 全画面解除' : '⛶ 全画面';
       btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
     if (btnFullscreenPlay) {
-      btnFullscreenPlay.style.display = '';
+      setVisibility(btnFullscreenPlay);
       btnFullscreenPlay.textContent = active ? '⛶ 解除' : '⛶ 全画面';
       btnFullscreenPlay.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
@@ -3210,25 +3233,55 @@
 
   async function toggleFullscreen() {
     markUserInput();
-    if (!canUseFullscreenApi()) {
-      syncFullscreenButtons();
-      showFullscreenUnavailableToast();
-      return { ok: false, reason: 'unsupported' };
-    }
     const root = document.documentElement;
-    try {
-      if (getFullscreenElement()) {
+    // すでに全画面中なら、どの環境でも解除は従来どおり許可する
+    if (getFullscreenElement()) {
+      try {
         if (typeof document.exitFullscreen === 'function') {
           await document.exitFullscreen();
         } else if (typeof document.webkitExitFullscreen === 'function') {
           await document.webkitExitFullscreen();
         }
+        syncFullscreenButtons();
+        scheduleSyncSize();
+        return { ok: true, active: false };
+      } catch (_) {
+        syncFullscreenButtons();
+        showFullscreenUnavailableToast();
+        return { ok: false, reason: 'failed' };
+      }
+    }
+    // ホーム画面アプリはすでに全画面なので Fullscreen API を呼ばず案内で終える
+    if (isStandaloneDisplayMode()) {
+      syncFullscreenButtons();
+      showFullscreenUnavailableToast();
+      return { ok: false, reason: 'standalone' };
+    }
+    // iPadOS / iOS Safari の通常タブでは Fullscreen API が「偽のキーボード」警告を誘発するため呼ばない
+    if (isAppleTouchFullscreenRisk(
+      window.navigator?.userAgent,
+      window.navigator?.platform,
+      window.navigator?.maxTouchPoints,
+    )) {
+      syncFullscreenButtons();
+      const pwaApi = window.__GAKUSYU_PWA_INSTALL__;
+      if (pwaApi && typeof pwaApi.showGuide === 'function') {
+        try { pwaApi.showGuide(); } catch (_) {}
       } else {
-        if (typeof root.requestFullscreen === 'function') {
-          await root.requestFullscreen();
-        } else if (typeof root.webkitRequestFullscreen === 'function') {
-          await root.webkitRequestFullscreen();
-        }
+        showToast('共有 →『ホーム画面に追加』から開くと、警告なしの全画面で使えます');
+      }
+      return { ok: false, reason: 'apple_touch_pwa_guide' };
+    }
+    if (!canUseFullscreenApi()) {
+      syncFullscreenButtons();
+      showFullscreenUnavailableToast();
+      return { ok: false, reason: 'unsupported' };
+    }
+    try {
+      if (typeof root.requestFullscreen === 'function') {
+        await root.requestFullscreen();
+      } else if (typeof root.webkitRequestFullscreen === 'function') {
+        await root.webkitRequestFullscreen();
       }
       syncFullscreenButtons();
       scheduleSyncSize();
@@ -4037,6 +4090,24 @@
   function computeExpectedFrameMs(displayMs) {
     const d = (Number.isFinite(displayMs) && displayMs > 0) ? displayMs : 16.67;
     return Math.max(16.67, Math.ceil(15.5 / d) * d);
+  }
+  // rAF フレームの自前間引き間隔（ms）。0 は間引かない（ブラウザ VSync に任せる）。
+  // 60Hz 端末で 15.5ms 固定にすると rAF ジッタ（15.4ms 等）でフレームを捨て、次フレームが
+  // 32ms 前後になって 30fps 相当の slow 判定を自ら誘発するため、高リフレッシュ端末だけキャップする。
+  const ADAPTIVE_FRAME_CAP_30FPS_MS = 32.5;
+  const ADAPTIVE_FRAME_CAP_60FPS_MS = 14.0;
+  const ADAPTIVE_HIGH_REFRESH_MAX_DISPLAY_MS = 13.5;
+  function computeFrameCapIntervalMs(displayMs, want30) {
+    if (want30) return ADAPTIVE_FRAME_CAP_30FPS_MS;
+    const d = Number(displayMs);
+    if (Number.isFinite(d) && d > 0 && d <= ADAPTIVE_HIGH_REFRESH_MAX_DISPLAY_MS) return ADAPTIVE_FRAME_CAP_60FPS_MS;
+    return 0;
+  }
+  // 静止・スリープがこの時間以上続いたら、降格バックオフと減点を初期化して復帰しやすくする
+  const ADAPTIVE_IDLE_RESET_MS = 3000;
+  function shouldResetAdaptiveBackoffOnIdle(idleMs) {
+    const ms = Number(idleMs);
+    return Number.isFinite(ms) && ms >= ADAPTIVE_IDLE_RESET_MS;
   }
   // フェーズ10：FPS 計測は物理 dt(0.05 上限) ではなく実経過時間（0.5〜500ms）から算出し 20fps 未満も正確に保つ
   function computeInstantFps(elapsedMs) {
@@ -6192,8 +6263,16 @@
     }
   }
 
+  // 連打時の不要なプロパティ代入を避けるため audioSession.type の設定は初回のみ行う
+  let audioSessionTypeConfigured = false;
+
   function ensureAudio() {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+    try {
+      if (!audioSessionTypeConfigured && navigator.audioSession) {
+        navigator.audioSession.type = 'playback';
+        audioSessionTypeConfigured = true;
+      }
+    } catch (_) {}
     if (!audioState.unlockedWav) {
       audioState.unlockedWav = true;
       try {
@@ -8959,12 +9038,16 @@
   let diagOpen = urlDiagInitial;
   let lastInputTs = performance.now();
   let targetFps = 60;
+  let prevTargetFps = 60;
   let rafId = 0;
   let muteSuspendTimer = 0;
   let interacted = false, prevInteracted = false, slowStreak = 0, fastStreak = 0, recoverCooldown = 0, recoverBackoff = ADAPTIVE_RECOVER_BASE;
   // フェーズ7 P7-3：rAF 完全スリープ状態と復帰管理・リサイズデバウンス
   let loopSleeping = false;
   let loopStarted = false;
+  // 静止継続・スリープ継続の計測用（performance.now）。降格バックオフの自動リセットに使う
+  let loopSleepStartPerf = 0;
+  let restingSincePerf = 0;
   let syncSizeCssW = 0, syncSizeCssH = 0;
   let syncSizeDebounceTimer = 0;
   // WASM 側へ app_resize を実際に適用済みか（未適用の間は早期 return / デバウンスを行わない）
@@ -8978,6 +9061,13 @@
   // フェーズ10：FBO 再生成・品質ティア変更・可視復帰後はスパイクフレームを判定から除外する
   function markAdaptiveSkipFrames() {
     adaptiveSkipFrames = ADAPTIVE_SKIP_FRAMES;
+  }
+  // 一時的なスパイクで降格・バックオフが積み上がっても、静止やスリープで十分落ち着いたら
+  // 次の操作時にすぐ元の解像度へ復帰できるよう、待ち時間と減点を初期化する
+  function resetAdaptiveBackoffState() {
+    recoverCooldown = 0;
+    recoverBackoff = ADAPTIVE_RECOVER_BASE;
+    slowStreak = 0;
   }
   function adaptiveStepForTier(tier) {
     if (tier >= 2) return 4;
@@ -9020,9 +9110,19 @@
     }
     if (document.hidden || !loopStarted) return;
     if (!loopSleeping && rafId) return;
+    const wasSleeping = loopSleeping;
     loopSleeping = false;
     lastTs = 0;
     lastDrawTs = 0;
+    if (wasSleeping) {
+      // スリープ復帰直後は無描画だった時間のズレを適応解像度の判定に乗せない
+      markAdaptiveSkipFrames();
+      restingSincePerf = 0;
+      if (loopSleepStartPerf && shouldResetAdaptiveBackoffOnIdle(performance.now() - loopSleepStartPerf)) {
+        resetAdaptiveBackoffState();
+      }
+      loopSleepStartPerf = 0;
+    }
     if (!rafId) rafId = requestAnimationFrame(loop);
   }
 
@@ -9034,6 +9134,7 @@
       rafId = 0;
     }
     loopSleeping = true;
+    loopSleepStartPerf = performance.now();
   }
 
   function markUserInput() {
@@ -9238,6 +9339,8 @@
       // 旧来のタップ挙動互換：用紙上のタップは 3D キー押下判定へ流す（通常は非ヒット）
       const [nx, ny, rad] = pointerToNdc(e);
       wasmExports?.app_pointer?.(appHandle, 1, nx, ny, rad);
+      // 実際にキーへヒットしたときだけ描画が走るよう復帰させる（未ヒットでも app_frame は静止を返して即スリープ）
+      wakeLoop(false);
       if (anySheetOpen()) armSheetClickGuard();
       return true;
     }
@@ -9246,8 +9349,9 @@
 
   canvas.addEventListener('pointerdown', (e) => {
     interacted = true;
+    // 何もない机部分の連打で無駄な 3D 描画を起こさないよう、ここでは wakeLoop(false)（markUserInput 内）に留める。
+    // 実際のキー押下・ホバー変化・用紙ドラッグ時だけ app_pointer / app_set_paper_view 側で rest_frames を解除する。
     markUserInput();
-    wakeLoop(true);
     ensureAudio();
     const wasOpen = anySheetOpen();
     const [nx, ny, rad] = pointerToNdc(e);
@@ -9566,6 +9670,8 @@
       if (interacted) markAdaptiveSkipFrames();
     }
     // フェーズ10：5 段階自動品質プロファイル（60/90/120Hz の expectedMs 基準・バックオフ・スパイク除外）
+    // resting は前フレームの実描画有無（drew === 0）。静止スキップやスリープ復帰直後は eligible から外れ、
+    // 実描画フレームだけが slow/fast の評価対象になる
     const adv = evaluateAdaptiveFrame({
       step: adaptiveStep,
       slowStreak,
@@ -9602,6 +9708,14 @@
     const drew = wasmExports.app_frame(appHandle, dt, 1) >>> 0;
     cpuMs = performance.now() - t0;
     resting = drew === 0;
+    // 静止（実描画なし）が続く時間を計測し、十分落ち着いたら降格バックオフを初期化する
+    if (resting) {
+      const perfNowRest = performance.now();
+      if (!restingSincePerf) restingSincePerf = perfNowRest;
+      if (shouldResetAdaptiveBackoffOnIdle(perfNowRest - restingSincePerf)) resetAdaptiveBackoffState();
+    } else {
+      restingSincePerf = 0;
+    }
     updateAudioPeak();
     frameCounter++;
     if (diagOpen) {
@@ -9648,10 +9762,17 @@
       ? (wasmExports.app_is_busy(appHandle) | 0)
       : 1;
     const want30 = ((isBusy === 0) || anySheetOpen()) && ((ts - lastInputTs) >= 2500);
-    targetFps = want30 ? 30 : 60;
-    const minIntervalMs = want30 ? 32.5 : 15.5;
+    const nextTargetFps = want30 ? 30 : 60;
+    // 30fps 待機から 60fps へ復帰した直後は、間引いていたフレームの間隔を評価しない（誤降格防止）
+    if (prevTargetFps < 60 && nextTargetFps === 60) {
+      markAdaptiveSkipFrames();
+    }
+    targetFps = nextTargetFps;
+    prevTargetFps = nextTargetFps;
+    // 60Hz 端末は自前で間引かない（15.5ms 固定だと rAF ジッタで 32ms 相当の自爆スキップが起きる）
+    const minIntervalMs = computeFrameCapIntervalMs(displayIntervalMs, want30);
 
-    if (lastDrawTs && (ts - lastDrawTs) < minIntervalMs) {
+    if (minIntervalMs > 0 && lastDrawTs && (ts - lastDrawTs) < minIntervalMs) {
       return;
     }
 

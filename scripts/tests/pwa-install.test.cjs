@@ -352,3 +352,68 @@ test('[vm] stripInstallParam / buildInstallUrl / resolveManifestUrl', () => {
   );
   assert.equal(api.resolveManifestUrl('', 'https://example.test/'), '');
 });
+
+test('[vm] __GAKUSYU_PWA_INSTALL__.showGuide の公開と二重起動防止', () => {
+  const api = loadApi();
+  assert.equal(typeof api.showGuide, 'function', 'showGuide が公開されている');
+
+  // 最小の DOM モックで showGuide を 2 回呼んでもシートが 1 枚しか作られないこと
+  const appended = [];
+  const docListeners = [];
+  function makeEl(tag) {
+    const el = {
+      tagName: String(tag || '').toUpperCase(),
+      style: {},
+      children: [],
+      id: '',
+      textContent: '',
+      innerHTML: '',
+      attachShadow() {
+        return { appendChild(child) { el.children.push(child); } };
+      },
+      querySelector() { return null; },
+      addEventListener() {},
+      appendChild(child) { el.children.push(child); appended.push(child); return child; },
+      removeChild() {},
+    };
+    return el;
+  }
+  const fakeDocument = {
+    readyState: 'complete',
+    title: 'テストアプリ',
+    createElement: makeEl,
+    querySelector() { return null; },
+    addEventListener(type, fn) { docListeners.push({ type, fn }); },
+    removeEventListener() {},
+    body: { appendChild(child) { appended.push(child); return child; } },
+    documentElement: { appendChild(child) { appended.push(child); return child; } },
+  };
+  const windowObj = {
+    navigator: {
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+      platform: 'MacIntel',
+      maxTouchPoints: 5,
+    },
+    location: { search: '', pathname: '/', href: 'http://example.test/app19/' },
+    addEventListener() {},
+    matchMedia() { return { matches: false }; },
+  };
+  const ctx = vm.createContext({ window: windowObj, document: fakeDocument, URL: URL });
+  vm.runInContext(INSTALL_JS, ctx);
+  const api2 = windowObj.__GAKUSYU_PWA_INSTALL__;
+  assert.equal(typeof api2.showGuide, 'function', 'DOM 環境でも showGuide が公開されている');
+
+  assert.equal(appended.length, 0, '?install=1 なしでは自動表示されない');
+  api2.showGuide();
+  assert.equal(appended.length, 1, 'showGuide でシートを 1 回だけ追加する');
+  const host = appended[0];
+  assert.equal(host.id, 'gakusyu-pwa-install-host');
+  const keydownBefore = docListeners.filter((l) => l.type === 'keydown').length;
+  api2.showGuide();
+  assert.equal(appended.length, 1, '二重呼び出しでもシートを増やさない');
+  assert.equal(
+    docListeners.filter((l) => l.type === 'keydown').length,
+    keydownBefore,
+    '二重呼び出しで keydown リスナーも重複登録しない'
+  );
+});

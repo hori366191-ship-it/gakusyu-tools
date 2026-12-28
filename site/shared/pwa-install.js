@@ -127,7 +127,10 @@
       detectInstallEnv: detectInstallEnv,
       stripInstallParam: stripInstallParam,
       buildInstallUrl: buildInstallUrl,
-      resolveManifestUrl: resolveManifestUrl
+      resolveManifestUrl: resolveManifestUrl,
+      // アプリ側（app19 の iOS 全画面案内など）から任意に手順シートを開けるように公開する。
+      // すでにシートを開いているときは showGuideSheet 内で二重生成せずそのまま返す。
+      showGuide: showGuideSheet
     };
   } catch (e) {}
 
