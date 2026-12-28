@@ -1037,9 +1037,10 @@ void main() {
     }
     float flicker = 0.97 + 0.03 * sin(uTime * 41.0 + vUv.x * 29.0);
     // 参照画像そのままの炎のような純ネオン放電色（白熱黄金芯＋燃える深い真紅オレンジプラズマ！）
+    // 芯は維持しつつハローを引き締め、数字の穴（8/6/9 等）がオレンジのもやで潰れないようにする
     vec3 coreCol  = vec3(1.0, 0.60, 0.065) * pow(core, 1.35) * 3.60;
-    vec3 midCol   = vec3(1.0, 0.15, 0.002) * halo * 3.05;
-    vec3 outerCol = uGlowColor.rgb * pow(halo, 0.76) * 0.44;
+    vec3 midCol   = vec3(1.0, 0.15, 0.002) * halo * 2.35;
+    vec3 outerCol = uGlowColor.rgb * pow(halo, 0.76) * 0.34;
     vec3 col = (coreCol + midCol + outerCol) * uGlowColor.a * flicker;
     float alpha = clamp(max(core, halo * 0.90) * uGlowColor.a, 0.0, 1.0);
     if (alpha < 0.01) discard;
@@ -1235,7 +1236,8 @@ void main() {
     vec3 c = texture(uScene, vUv).rgb;
     if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
     float lum = max(c.r, max(c.g, c.b));
-    float thr = 1.95;
+    // 閾値を上げ、広いハロー層ではなく数字の芯主体で Bloom が出るようにする（数字の可読性保護）
+    float thr = 2.20;
     float soft = clamp((lum - thr + 0.25) / 0.50, 0.0, 1.0);
     float contrib = max(lum - thr, 0.0) + soft * soft * 0.14;
     vec3 outC = c * (contrib / max(lum, 1e-4));
@@ -1312,8 +1314,8 @@ void main() {
     }
 
     // 軽いコントラスト適応シャープニング（CAS風：金属エッジ・配線・文字を写真のようにカリッと立てる）
-    // Tier 2（uQuality >= 2.5）は省略して帯域を節約する
-    if (uQuality < 2.5) {
+    // Tier 2 を含む全ティアで有効（低解像度運用でもニキシー管の数字輪郭をクッキリ保つ）
+    {
         vec3 cL = texture(uScene, vUv - vec2(uInvRes.x, 0.0)).rgb;
         vec3 cR = texture(uScene, vUv + vec2(uInvRes.x, 0.0)).rgb;
         vec3 cU = texture(uScene, vUv - vec2(0.0, uInvRes.y)).rgb;
@@ -1395,13 +1397,14 @@ void main() {
         }
     }
 
-    // Bloom 合成（Tier 0: タイト 0.48 + ワイド 0.42 / Tier 1: タイト 0.72 / Tier 2: タイト 0.78）
+    // Bloom 合成（Tier 0: タイト 0.42 + ワイド 0.30 / Tier 1: タイト 0.46 / Tier 2: タイト 0.38）
+    // 下位ティアほど過度に盛らず、数字の芯とコントラストを保つ
     if (uQuality < 1.5) {
-        col = col * ao + bTight * 0.48 + bWide * 0.42;
+        col = col * ao + bTight * 0.42 + bWide * 0.30;
     } else if (uQuality < 2.5) {
-        col = col * ao + bTight * 0.72;
+        col = col * ao + bTight * 0.46;
     } else {
-        col = col * ao + bTight * 0.78;
+        col = col * ao + bTight * 0.38;
     }
 
     // 参照画像の一眼レフ適正露出・澄んだ抜け感・自然な周辺減光（四隅の小物まで階調豊かに！）

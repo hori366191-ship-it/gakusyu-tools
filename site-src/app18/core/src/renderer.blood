@@ -1141,7 +1141,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     }
 
     // === Pass 2b-3: 待機中スタート／リセット照光スイッチ周囲の柔らかなエメラルド光輪（加算ブレンド） ===
-    // グローバルPBRクランプ(1.78)・Bloom閾値(1.95)は変えず、基板面直上の加算クワッドだけで誘導する
+    // グローバルPBRクランプ(1.78)・Bloom閾値(2.20)は変えず、基板面直上の加算クワッドだけで誘導する
     if show_calc && m.tact_hint > 0.01 {
         app18.host.Gl.state(1 | 8) // depth test + additive（深度書込OFF）
         app18.host.Gl.use_prog(r.prog_tact_glow)
@@ -1175,7 +1175,7 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
         r.resolve_count += 1
     }
 
-    // === Pass 4: Bloom (Tier 0: 1/2+1/8×2往復=7パス / Tier 1: 1/2+1/8×1往復=5パス / Tier 2: 1/2=3パス / Tier 3: 1/4=3パス) ===
+    // === Pass 4: Bloom (PC: 1/2+1/8×2往復=7パス / q=1(Tier 0): 1/2+1/8×1往復=5パス / q=2(Tier 1): 1/2=3パス / q=3(Tier 2): 1/4=3パス) ===
     let bdiv: u32 = bloom_tight_div_for_tier(r.quality_tier)
     let bw1: u32 = if r.ren_w / bdiv < 32 { 32 } else { r.ren_w / bdiv }
     let bh1: u32 = if r.ren_h / bdiv < 32 { 32 } else { r.ren_h / bdiv }
@@ -1183,26 +1183,28 @@ pub fn render_frame(mut r: RenderState, m: app18.physics.MechState, disp: NixieD
     let bh2: u32 = if r.ren_h / 8 < 16 { 16 } else { r.ren_h / 8 }
     app18.host.Gl.state(0)
 
-    // 4a. 高輝度抽出 (1/2)
+    // 4a. 高輝度抽出（1/2・Tier 2（q=3）のみ 1/4）
     app18.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
     app18.host.Gl.use_prog(r.prog_extract)
     app18.host.Gl.bind(0, 10000 + r.fbo_resolved)
     app18.host.Gl.floats(r.prog_extract, "uScene", u0)
     app18.host.Gl.full()
 
-    // 4b. タイトブラー (1/2 H → V)
+    // 4b. タイトブラー（1/2 H → V・Tier 2（q=3）は 1/4 H → V）
+    // Tier 2 の 1/4 解像度では同じ係数だとボケが広がりすぎ、数字がもやけるため 0.85 に引き締める
+    let tight_w: f32 = if r.quality_tier >= 3 { 0.85 } else { 1.2 }
     app18.host.Gl.into(r.fbo_bloom_b, bw1, bh1, 0)
     app18.host.Gl.use_prog(r.prog_blur)
     app18.host.Gl.bind(0, 10000 + r.fbo_bloom_a)
     app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
-    let dir_h1: [f32; 2] = [1.2 / bw1.to_f32(), 0.0]
+    let dir_h1: [f32; 2] = [tight_w / bw1.to_f32(), 0.0]
     app18.host.Gl.floats(r.prog_blur, "uDir", dir_h1)
     app18.host.Gl.full()
 
     app18.host.Gl.into(r.fbo_bloom_a, bw1, bh1, 0)
     app18.host.Gl.bind(0, 10000 + r.fbo_bloom_b)
     app18.host.Gl.floats(r.prog_blur, "uSrc", u0)
-    let dir_v1: [f32; 2] = [0.0, 1.2 / bh1.to_f32()]
+    let dir_v1: [f32; 2] = [0.0, tight_w / bh1.to_f32()]
     app18.host.Gl.floats(r.prog_blur, "uDir", dir_v1)
     app18.host.Gl.full()
 

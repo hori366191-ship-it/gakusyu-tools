@@ -277,11 +277,16 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   // URL クエリ ?tier=0..3 / ?scale=0.55..1.0 は強制固定（学習キャッシュの読み書きも無効化）
   const urlTierParam = urlParams.get('tier');
   const urlScaleParam = urlParams.get('scale');
-  const MOBILE_MAX_PIXELS = 1150000; // モバイル／タブレットの総描画ピクセル上限（約 115 万 px）
-  const PERF_STORAGE_KEY = 'gakusyu-app18-perf-v1';
+  // 総ピクセル数上限（約 165 万 px）: iPad A16 クラスの余力でニキシー管の細い数字をクッキリ表示し、
+  // 旧式機は実測に基づく自動降格で軽快に動作させる
+  const MOBILE_MAX_PIXELS = 1650000;
+  // 学習キャッシュ（v2: 解像度優先ラダー・165万px キャップ改定。リセット時は旧 v1 も掃除する）
+  const PERF_STORAGE_KEY = 'gakusyu-app18-perf-v2';
+  const PERF_STORAGE_KEY_LEGACY = 'gakusyu-app18-perf-v1';
   const PERF_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 学習キャッシュの有効期間（14 日）
-  const TIER_SCALE_MIN = [0.60, 0.75, 0.65, 0.55]; // 各ティアの renderScale 下限
-  const TIER_SCALE_MAX = [1.00, 1.00, 0.90, 0.85]; // 各ティアの renderScale 上限
+  // Tier 2（q=3）はフル解像度 1.00 から入り、30fps 明確割れ（> 37.5ms）時のみ解像度を下げる
+  const TIER_SCALE_MIN = [0.60, 0.90, 0.88, 0.65]; // 各ティアの renderScale 下限
+  const TIER_SCALE_MAX = [1.00, 1.00, 1.00, 1.00]; // 各ティアの renderScale 上限
 
   const canvas = document.getElementById('gl');
   const diagEl = document.getElementById('diag');
@@ -1895,11 +1900,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     renderScale = Math.max(lo, Math.min(hi, Math.round(renderScale * 100) / 100));
   }
 
-  // 次ティアへ降格したときの初期スケール（Tier 0: 1.00 / Tier 1: 0.90 / Tier 2: 0.85）
+  // 超重度スキップ時に次ティアへ降格したときの初期スケール（Tier 0 / Tier 1 / Tier 2 とも 1.00 から開始）
   function tierEntryScale(t) {
-    if (t <= 1) return 1.0;
-    if (t === 2) return 0.90;
-    return 0.85;
+    return 1.0;
   }
 
   // 学習キャッシュ読み出し（破損・期限切れ・範囲外は無視）
@@ -1909,14 +1912,14 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       const raw = localStorage.getItem(PERF_STORAGE_KEY);
       if (!raw) return null;
       const o = JSON.parse(raw);
-      if (!o || o.v !== 1) return null;
+      if (!o || o.v !== 2) return null;
       if (typeof o.ts !== 'number' || !Number.isFinite(o.ts)) return null;
       const age = Date.now() - o.ts;
       if (!(age >= 0 && age <= PERF_TTL_MS)) return null;
       const tier = o.tier | 0;
       const scale = Number(o.scale);
       if (!(tier >= 1 && tier <= 3)) return null;
-      if (!(Number.isFinite(scale) && scale >= 0.55 && scale <= 1.0)) return null;
+      if (!(Number.isFinite(scale) && scale >= 0.65 && scale <= 1.0)) return null;
       return { tier, scale: Math.round(scale * 100) / 100, cap30: !!o.cap30 };
     } catch (_) {
       return null;
@@ -1928,7 +1931,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     if (!perfCacheEnabled || !isMobile) return;
     try {
       localStorage.setItem(PERF_STORAGE_KEY, JSON.stringify({
-        v: 1,
+        v: 2,
         tier: qualityTier,
         scale: Math.round(renderScale * 100) / 100,
         cap30: !!perfCap30,
@@ -1937,8 +1940,10 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     } catch (_) {}
   }
 
+  // 学習キャッシュ削除（現行 v2 と旧 v1 の双方を掃除する）
   function clearPerfProfile() {
     try { localStorage.removeItem(PERF_STORAGE_KEY); } catch (_) {}
+    try { localStorage.removeItem(PERF_STORAGE_KEY_LEGACY); } catch (_) {}
   }
 
   // 保存を 30 フレーム後に予約する（毎フレームの書込みはしない）
@@ -2025,19 +2030,22 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     schedulePerfSave();
   }
 
-  // モバイル降格ラダー：Tier 0 1.00→0.85→0.75→Tier 1(0.90) 0.90→0.75→0.65→Tier 2(0.85) 0.85→0.70→0.55→perfCap30
+  // モバイル降格ラダー（解像度優先：解像度を極力守り、先に重いポスト処理を削る）
+  // Tier 0: 1.00→0.90 → Tier 1(1.00) / Tier 1: 1.00→0.88 → Tier 2(1.00) / Tier 2: 1.00→0.85→0.72→0.65 → perfCap30
   function demoteMobile() {
     if (qualityTier <= 1) {
-      if (renderScale > 0.85 + 1e-6) setRenderScaleValue(0.85);
-      else if (renderScale > 0.75 + 1e-6) setRenderScaleValue(0.75);
-      else applyQualityTier(qualityTier + 1, tierEntryScale(qualityTier + 1));
+      // Tier 0: 1 段だけ解像度を落とし、それでも重いなら解像度をこれ以上落とさず Tier 1 へ移行する
+      if (renderScale > 0.90 + 1e-6) setRenderScaleValue(0.90);
+      else applyQualityTier(qualityTier + 1, 1.00);
     } else if (qualityTier === 2) {
-      if (renderScale > 0.75 + 1e-6) setRenderScaleValue(0.75);
-      else if (renderScale > 0.65 + 1e-6) setRenderScaleValue(0.65);
-      else applyQualityTier(3, tierEntryScale(3));
+      // Tier 1: 1 段だけ解像度を落とし、それでも重いならフル解像度のまま Tier 2 へ移行する
+      if (renderScale > 0.88 + 1e-6) setRenderScaleValue(0.88);
+      else applyQualityTier(3, 1.00);
     } else {
-      if (renderScale > 0.70 + 1e-6) setRenderScaleValue(0.70);
-      else if (renderScale > 0.55 + 1e-6) setRenderScaleValue(0.55);
+      // Tier 2: 1.00 → 0.85 → 0.72 → 0.65（下限 0.65 で文字可読性を防衛）
+      if (renderScale > 0.85 + 1e-6) setRenderScaleValue(0.85);
+      else if (renderScale > 0.72 + 1e-6) setRenderScaleValue(0.72);
+      else if (renderScale > 0.65 + 1e-6) setRenderScaleValue(0.65);
       else if (!perfCap30) {
         // 解像度下限でも遅い：プレイ中上限を 30FPS に固定してジャダーと発熱を抑える
         perfCap30 = true;
@@ -2566,7 +2574,30 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     if (recoverCooldown > 0) recoverCooldown--;
     if (tierRecoverCooldown > 0) tierRecoverCooldown--;
 
-    if (ms > 48.0) {
+    // 60Hz VSync 端末では 1 フレーム 17ms 超が 33.33ms（30fps）へ丸められるため、
+    // Tier 2 では 30fps 安定（<= 37.5ms）を遅延と見なさず、明確に割った場合だけ降格する
+    if (isMobile && qualityTier === 3) {
+      if (ms > 52.0) {
+        // 超重度遅延（約 19fps 未満）
+        severeFrames++;
+        slowScore += 4;
+        fastFrames = 0;
+      } else if (ms > 37.5) {
+        // 30fps 明確割れ（約 26.7fps 未満）
+        severeFrames = 0;
+        slowScore += 3;
+        fastFrames = 0;
+      } else if (ms < expectedMs * 1.15) {
+        // 60fps 余裕あり
+        severeFrames = 0;
+        slowScore = Math.max(0, slowScore - 1);
+        fastFrames++;
+      } else {
+        // 30〜52fps 安定帯（<= 37.5ms）は降格させない
+        severeFrames = 0;
+        slowScore = Math.max(0, slowScore - 1);
+      }
+    } else if (ms > 48.0) {
       // 超重度遅延（約 20fps 未満）
       severeFrames++;
       slowScore += 4;
