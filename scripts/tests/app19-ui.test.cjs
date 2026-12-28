@@ -211,6 +211,7 @@ function createUiHarness(opts = {}) {
       ADAPTIVE_TIER_PROFILES,
       ADAPTIVE_SKIP_FRAMES,
       ADAPTIVE_FAST_STREAK,
+      ADAPTIVE_FAST_SLOW_PENALTY,
       ADAPTIVE_RECOVER_BASE,
       ADAPTIVE_RECOVER_MAX,
       ADAPTIVE_SLOW_BUDGET,
@@ -220,6 +221,8 @@ function createUiHarness(opts = {}) {
       computeFrameCapIntervalMs,
       ADAPTIVE_IDLE_RESET_MS,
       shouldResetAdaptiveBackoffOnIdle,
+      shouldTryIdleStepUp,
+      canPostAutotestReport,
       computeInstantFps,
       evaluateAdaptiveFrame,
       resolveAudioIdleMs,
@@ -1455,7 +1458,7 @@ test('誤降格防止 static contract: 60Hz 自爆スキップ廃止・30→60fp
     const wakeBody = /function wakeLoop\(wakeWasm\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(wakeBody, 'wakeLoop 関数定義');
     assert.match(wakeBody[1], /const wasSleeping = loopSleeping;/);
-    assert.match(wakeBody[1], /if \(wasSleeping\) \{[\s\S]*?markAdaptiveSkipFrames\(\);[\s\S]*?shouldResetAdaptiveBackoffOnIdle\(performance\.now\(\) - loopSleepStartPerf\)[\s\S]*?resetAdaptiveBackoffState\(\);/);
+    assert.match(wakeBody[1], /if \(wasSleeping\) \{[\s\S]*?markAdaptiveSkipFrames\(\);[\s\S]*?const sleepIdleMs = loopSleepStartPerf \? \(performance\.now\(\) - loopSleepStartPerf\) : 0;[\s\S]*?shouldResetAdaptiveBackoffOnIdle\(sleepIdleMs\)[\s\S]*?resetAdaptiveBackoffState\(\);[\s\S]*?shouldTryIdleStepUp\(adaptiveStep, scaleLocked, tierLocked, sleepIdleMs, idleStepUpArmed\)/);
 
     const sleepBody = /function enterLoopSleep\(\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(sleepBody, 'enterLoopSleep 関数定義');
@@ -1465,7 +1468,7 @@ test('誤降格防止 static contract: 60Hz 自爆スキップ廃止・30→60fp
     const stepBody = /function stepFrame\(dt, frameElapsedMs\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(stepBody, 'stepFrame 関数定義');
     assert.match(stepBody[1], /resting = drew === 0;/);
-    assert.match(stepBody[1], /if \(resting\) \{\s*const perfNowRest = performance\.now\(\);[\s\S]*?shouldResetAdaptiveBackoffOnIdle\(perfNowRest - restingSincePerf\)\) resetAdaptiveBackoffState\(\);/);
+    assert.match(stepBody[1], /if \(resting\) \{\s*const perfNowRest = performance\.now\(\);[\s\S]*?const restIdleMs = perfNowRest - restingSincePerf;[\s\S]*?shouldResetAdaptiveBackoffOnIdle\(restIdleMs\)\) \{\s*resetAdaptiveBackoffState\(\);[\s\S]*?shouldTryIdleStepUp\(adaptiveStep, scaleLocked, tierLocked, restIdleMs, idleStepUpArmed\)/);
     assert.match(stepBody[1], /resting,\s*scaleLocked,/, 'evaluateAdaptiveFrame へ前フレームの resting を渡す');
 
     // ensureAudio の audioSession.type 設定は初回のみ（連打時の不要な代入を避ける）
@@ -2268,9 +2271,10 @@ test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/�
     JSON.parse(JSON.stringify(ui.ADAPTIVE_TIER_PROFILES.map((p) => [p.tier, p.scale]))),
     [[0, 0.70], [1, 0.78], [1, 0.88], [2, 0.88], [2, 1.00]],
   );
-  // 昇格/復帰の定数（45 連続 / 復帰 cooldown 60 / 上限 600 / slow 予算 40）
-  assert.equal(ui.ADAPTIVE_FAST_STREAK, 45);
-  assert.equal(ui.ADAPTIVE_RECOVER_BASE, 60);
+  // 昇格/復帰の定数（25 連続 / slow ペナルティ 6 / 復帰 cooldown 30 / 上限 600 / slow 予算 40）
+  assert.equal(ui.ADAPTIVE_FAST_STREAK, 25);
+  assert.equal(ui.ADAPTIVE_FAST_SLOW_PENALTY, 6);
+  assert.equal(ui.ADAPTIVE_RECOVER_BASE, 30);
   assert.equal(ui.ADAPTIVE_RECOVER_MAX, 600);
   assert.equal(ui.ADAPTIVE_SLOW_BUDGET, 40);
   const prof = (step) => { const p = ui.adaptiveProfileForStep(step); return { tier: p.tier, scale: p.scale }; };
@@ -2303,7 +2307,7 @@ test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/�
   assert.ok(Math.abs(exp90 - 22.22) < 0.2);
 
   const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: exp90,
   };
   // 評価結果を入力状態へマージする（stepFrame と同様に呼び出し側のフラグを保持したまま更新）
@@ -2317,24 +2321,24 @@ test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/�
     st90 = r;
   }
 
-  // 60Hz で 40ms が 20 連続 → 1 段降格、cooldown=60、backoff 倍々（60→120→240→480→600）
+  // 60Hz で 40ms が 20 連続 → 1 段降格、cooldown=30、backoff 倍々（30→60→120→240→480）
   let st = { ...base, expectedMs: 16.67 };
   for (let i = 0; i < 19; i++) st = adv(st, 40);
   assert.equal(st.step, 4, '19 連続ではまだ降格しない');
   st = adv(st, 40);
   assert.equal(st.step, 3, '20 連続で 1 段降格');
   assert.equal(st.dropped, true);
-  assert.equal(st.recoverCooldown, 60);
-  assert.equal(st.recoverBackoff, 120);
+  assert.equal(st.recoverCooldown, 30);
+  assert.equal(st.recoverBackoff, 60);
   for (let i = 0; i < 20; i++) st = adv(st, 40);
   assert.equal(st.step, 2);
-  assert.equal(st.recoverBackoff, 240);
+  assert.equal(st.recoverBackoff, 120);
   for (let i = 0; i < 20; i++) st = adv(st, 40);
   assert.equal(st.step, 1);
-  assert.equal(st.recoverBackoff, 480);
+  assert.equal(st.recoverBackoff, 240);
   for (let i = 0; i < 20; i++) st = adv(st, 40);
   assert.equal(st.step, 0, '下限 Step 0');
-  assert.equal(st.recoverBackoff, 600, 'バックオフ上限 600');
+  assert.equal(st.recoverBackoff, 480);
   assert.equal(ui.adaptiveProfileForStep(st.step).tier, 0);
   assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.70);
 
@@ -2342,10 +2346,11 @@ test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/�
   let up = { ...base, step: 2, recoverCooldown: 180, recoverBackoff: 360, expectedMs: 16.67 };
   for (let i = 0; i < 100; i++) up = adv(up, 10);
   assert.equal(up.step, 2);
-  // cooldown が 0 になった後、45 連続の高速フレームで 1 段昇格（cooldown=60）
+  // cooldown が 0 になった後、1 段昇格（cooldown=30、backoff 360→180 へ半減）
   for (let i = 0; i < 80; i++) up = adv(up, 10);
   assert.equal(up.step, 3);
-  assert.equal(up.recoverCooldown, 60);
+  assert.equal(up.recoverCooldown, 30);
+  assert.equal(up.recoverBackoff, 180);
 
   // skipFrames（FBO 再生成・ティア変更・可視復帰・コンテキスト復帰後 6 フレーム）は判定から除外
   let skip = { ...base, expectedMs: 16.67, skipFrames: 6 };
@@ -2385,7 +2390,7 @@ test('フェーズ10 A16 30fps（33.33ms 連続）誤学習防止＆確実降格
 
   // 60Hz 端末で 30fps（33.33ms 連続）に陥っても Tier 2(step4) → Tier 0(step0) まで段階降格する
   const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: exp60,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
@@ -2412,7 +2417,7 @@ test('フェーズ10 A16 30fps（33.33ms 連続）誤学習防止＆確実降格
 test('フェーズ10 16.7ms/33.3ms 交互（実効 40fps）カクつきでの確実降格', () => {
   const { ui } = createUiHarness();
   const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
@@ -2434,7 +2439,7 @@ test('フェーズ10 16.7ms/33.3ms 交互（実効 40fps）カクつきでの確
 test('フェーズ10 16.7ms×2 + 33.3ms×1 の瞬間スパイク耐性（誤降格なし）', () => {
   const { ui } = createUiHarness();
   const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
@@ -2453,7 +2458,7 @@ test('フェーズ10 16.7ms×2 + 33.3ms×1 の瞬間スパイク耐性（誤降�
 test('フェーズ10 中間帯（24ms 連続）耐性（誤降格なし）・昇格ストリーク緩やか減衰', () => {
   const { ui } = createUiHarness();
   const base = {
-    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
+    step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
@@ -2481,46 +2486,48 @@ test('フェーズ10 中間帯（24ms 連続）耐性（誤降格なし）・昇
   for (let i = 0; i < 20; i++) decay = adv(decay, 24);
   assert.equal(decay.fastStreak, 0, '0 で下限制御される');
   // 1.25 倍の境界: 20.8ms は fast（+1）、21.0ms は中間帯（-1）
-  let edgeFast = { ...base, step: 0, fastStreak: 44 };
+  let edgeFast = { ...base, step: 0, fastStreak: 24 };
   edgeFast = adv(edgeFast, 20.8);
-  assert.equal(edgeFast.step, 1, '20.8ms は fast として 45 連続目で昇格');
-  let edgeMid = { ...base, step: 0, fastStreak: 45 };
+  assert.equal(edgeFast.step, 1, '20.8ms は fast として 25 連続目で昇格');
+  let edgeMid = { ...base, step: 0, fastStreak: 25 };
   edgeMid = adv(edgeMid, 21.0);
   assert.equal(edgeMid.step, 0, '21.0ms は中間帯のため昇格しない');
-  assert.equal(edgeMid.fastStreak, 44, '21.0ms の中間帯で fastStreak が 1 減る');
+  assert.equal(edgeMid.fastStreak, 24, '21.0ms の中間帯で fastStreak が 1 減る');
 });
 
-test('フェーズ10 昇格条件改善（expected*1.25・45 連続・復帰 cooldown 60）と初回操作ウォームアップ除外', () => {
+test('フェーズ10 昇格条件改善（expected*1.25・25 連続・復帰 cooldown 30）と初回操作ウォームアップ除外', () => {
   const { ui } = createUiHarness();
   const base = {
-    step: 0, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 60, skipFrames: 0,
+    step: 0, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // 20.0ms（expected*1.25 未満）は fast として 45 連続で 1 段昇格する
+  // 20.0ms（expected*1.25 未満）は fast として 25 連続で 1 段昇格する
   let st = base;
-  for (let i = 0; i < 44; i++) st = adv(st, 20.0);
-  assert.equal(st.step, 0, '44 連続ではまだ昇格しない');
+  for (let i = 0; i < 24; i++) st = adv(st, 20.0);
+  assert.equal(st.step, 0, '24 連続ではまだ昇格しない');
   st = adv(st, 20.0);
-  assert.equal(st.step, 1, '45 連続で 1 段昇格');
+  assert.equal(st.step, 1, '25 連続で 1 段昇格');
   assert.equal(st.recovered, true);
-  assert.equal(st.recoverCooldown, 60, '昇格後の cooldown は 60');
-  // 21.0ms は中間帯: 45 回連続でも fastStreak は積み上がらない
+  assert.equal(st.recoverCooldown, 30, '昇格後の cooldown は 30');
+  // 21.0ms は中間帯: 25 回連続でも fastStreak は積み上がらない
   let mid = base;
-  for (let i = 0; i < 45; i++) mid = adv(mid, 21.0);
+  for (let i = 0; i < 25; i++) mid = adv(mid, 21.0);
   assert.equal(mid.fastStreak, 0, '中間帯だけでは fastStreak が積み上がらない');
   assert.equal(mid.step, 0);
-  // 降格（slow 20 連続）後の復帰: cooldown 60 を消化した後 45 連続 fast で 1 段昇格する
+  // 降格（slow 20 連続）後の復帰: cooldown 30 を消化し、fastStreak 25 以上で 1 段昇格する
   let rec = { ...base, step: 4 };
   for (let i = 0; i < 20; i++) rec = adv(rec, 33.3);
   assert.equal(rec.step, 3);
-  assert.equal(rec.recoverCooldown, 60);
-  for (let i = 0; i < 59; i++) rec = adv(rec, 16.7);
+  assert.equal(rec.recoverCooldown, 30);
+  assert.equal(rec.recoverBackoff, 60);
+  for (let i = 0; i < 29; i++) rec = adv(rec, 16.7);
   assert.equal(rec.step, 3, 'cooldown 消化中は昇格しない');
   assert.equal(rec.recoverCooldown, 1);
   rec = adv(rec, 16.7);
-  assert.equal(rec.step, 4, 'cooldown 0 かつ fastStreak 45 到達で昇格');
-  assert.equal(rec.recoverCooldown, 60);
+  assert.equal(rec.step, 4, 'cooldown 0 かつ fastStreak 25 到達で昇格');
+  assert.equal(rec.recoverCooldown, 30);
+  assert.equal(rec.recoverBackoff, 30, '復帰でバックオフが半減（60→30）');
   // 初回 interacted 遷移（false -> true）は stepFrame が検知してスパイク除外を適用する
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
     assert.match(html, /let interacted = false, prevInteracted = false,/);
@@ -2534,6 +2541,114 @@ test('フェーズ10 昇格条件改善（expected*1.25・45 連続・復帰 coo
     // 初回操作の全経路で interacted = true が設定される（既存契約の維持）
     assert.match(html, /markAdaptiveSkipFrames\(\);\s*\n\s*\}/);
   }
+});
+
+test('フェーズ10 単発 slow スパイクで fastStreak は全消しされず回復できる', () => {
+  const { ui } = createUiHarness();
+  const base = {
+    step: 0, slowStreak: 0, fastStreak: 10, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
+    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
+  };
+  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
+  // slow 1 回では fastStreak を 0 にせずペナルティ 6 だけ減算する
+  let st = adv(base, 40);
+  assert.equal(st.dropped, false);
+  assert.equal(st.fastStreak, 4, 'slow 1 回で fastStreak が 10 -> 4');
+  assert.equal(st.slowStreak, 2);
+  // 残った fastStreak から 21 回の fast で 25 に達し昇格できる
+  for (let i = 0; i < 20; i++) st = adv(st, 16.7);
+  assert.equal(st.step, 0);
+  st = adv(st, 16.7);
+  assert.equal(st.step, 1, '単発スパイク後も fast 継続で復帰できる');
+  // 実際に降格したときは fastStreak を 0 にリセットする
+  let drop = { ...base, step: 1, fastStreak: 20, slowStreak: 38 };
+  drop = adv(drop, 40);
+  assert.equal(drop.dropped, true);
+  assert.equal(drop.fastStreak, 0, '降格時は fastStreak を完全リセット');
+  // 下限 0 でクランプ
+  let floor = adv({ ...base, fastStreak: 2 }, 40);
+  assert.equal(floor.fastStreak, 0);
+});
+
+test('フェーズ10 復帰時に recoverBackoff が半減し cooldown は基準値へ戻る', () => {
+  const { ui } = createUiHarness();
+  const base = {
+    step: 2, slowStreak: 0, fastStreak: 24, recoverCooldown: 1, recoverBackoff: 360, skipFrames: 0,
+    targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
+  };
+  const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
+  const st = adv(base, 16.7);
+  assert.equal(st.step, 3);
+  assert.equal(st.recovered, true);
+  assert.equal(st.recoverBackoff, 180, 'backoff 360 -> 180 に半減');
+  assert.equal(st.recoverCooldown, ui.ADAPTIVE_RECOVER_BASE, 'cooldown は基準値 30');
+  // 下限 ADAPTIVE_RECOVER_BASE でクランプされる
+  const low = adv({ ...base, recoverBackoff: 40, fastStreak: 25 }, 16.7);
+  assert.equal(low.recovered, true);
+  assert.equal(low.recoverBackoff, ui.ADAPTIVE_RECOVER_BASE, '半減後も基準値 30 未満にしない');
+});
+
+test('静止・スリープ後の 1 段試し戻し判定 shouldTryIdleStepUp の全分岐', () => {
+  const { ui } = createUiHarness();
+  assert.equal(ui.ADAPTIVE_IDLE_RESET_MS, 3000);
+  assert.equal(ui.shouldTryIdleStepUp(0, false, false, 3000, true), true);
+  assert.equal(ui.shouldTryIdleStepUp(3, false, false, 4500, true), true);
+  assert.equal(ui.shouldTryIdleStepUp(0, false, false, 3000, false), false, 'armed=false');
+  assert.equal(ui.shouldTryIdleStepUp(0, false, false, 3000, undefined), false, 'armed=undefined');
+  assert.equal(ui.shouldTryIdleStepUp(4, false, false, 3000, true), false, 'step=4 は天井');
+  assert.equal(ui.shouldTryIdleStepUp(2, true, false, 3000, true), false, 'scaleLocked');
+  assert.equal(ui.shouldTryIdleStepUp(2, false, true, 3000, true), false, 'tierLocked');
+  assert.equal(ui.shouldTryIdleStepUp(2, false, false, 2999, true), false, '3000ms 未満');
+  assert.equal(ui.shouldTryIdleStepUp(2, false, false, NaN, true), false);
+  assert.equal(ui.shouldTryIdleStepUp(2, false, false, undefined, true), false);
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /let idleStepUpArmed = false;/);
+    assert.match(html, /if \(adv\.dropped\) idleStepUpArmed = true;/);
+    assert.match(html, /function markUserInput\(\) \{[\s\S]*?idleStepUpArmed = true;/);
+    assert.match(html, /if \(shouldTryIdleStepUp\(adaptiveStep, scaleLocked, tierLocked, sleepIdleMs, idleStepUpArmed\)\) \{\s*idleStepUpArmed = false;\s*applyAdaptiveStep\(Math\.min\(4, adaptiveStep \+ 1\), 'idle_step_up'\);\s*\}/);
+    assert.match(html, /if \(shouldTryIdleStepUp\(adaptiveStep, scaleLocked, tierLocked, restIdleMs, idleStepUpArmed\)\) \{\s*idleStepUpArmed = false;\s*applyAdaptiveStep\(Math\.min\(4, adaptiveStep \+ 1\), 'idle_step_up'\);\s*\}/);
+  }
+});
+
+test('柱A static contract: 簡易モードのテープ描画スキップ・canvas 再確保防止・start/stop スパイク除外', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    const flushBody = /function flushDynamicTextures\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(flushBody, 'flushDynamicTextures 関数定義');
+    assert.match(flushBody[1], /if \(tapeDirty && !simpleMode\) \{ tapeDirty = false; renderTapeTexture\(\); \}/, '簡易モード中はテープ再描画・GPU 転送をスキップ');
+    assert.match(html, /function setSimpleMode\(nextVal, persist = true\) \{[\s\S]*?markTapeDirty\(\);/, '簡易モード OFF 時に markTapeDirty で再描画を保証');
+    assert.match(html, /if \(canvas\.width !== outW\) canvas\.width = outW;\s*\n\s*if \(canvas\.height !== outH\) canvas\.height = outH;/);
+    assert.doesNotMatch(html, /canvas\.width = outW; canvas\.height = outH;/, '無条件の canvas 再代入が残存しない');
+    const startBody = /async function startPractice\(opts, resetVisual = true, control = null\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(startBody, 'startPractice 関数定義');
+    assert.match(startBody[1], /wasmExports\?\.app_set_view\?\.\(appHandle, VIEW_PLAY_ZOOM\);[\s\S]*?markAdaptiveSkipFrames\(\);/, 'startPractice 直後にスパイク除外');
+    const stopBody = /function stopPractice\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(stopBody, 'stopPractice 関数定義');
+    assert.match(stopBody[1], /wasmExports\?\.app_set_view\?\.\(appHandle, viewMode\);[\s\S]*?markAdaptiveSkipFrames\(\);/, 'stopPractice 直後にスパイク除外');
+  }
+});
+
+test('柱A static contract: シェーダーのモバイル fbm 集約と uMobile ユニフォーム設定', () => {
+  const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
+  // FS_GLASS に uMobile uniform があり、fbm3 はモバイル時に 2 オクターブへ短縮
+  const glassStart = shaders.indexOf('pub const FS_GLASS:');
+  assert.ok(glassStart > 0, 'FS_GLASS 定義');
+  const glass = shaders.slice(glassStart);
+  assert.match(glass, /uniform float uMobile;/);
+  assert.match(glass, /float fbm3\(vec2 p\) \{[\s\S]*?if \(uMobile <= 0\.5\) \{\s*s \+= a \* vnoise\(p\);\s*\}\s*return s;\s*\}/);
+  // 古書革・小口・原稿用紙・布クロス古書・印刷機ロール紙のモバイル集約（uMobile <= 0.5 の PC 分岐を維持）
+  assert.equal((shaders.match(/if \(uMobile <= 0\.5\) \{/g) || []).length >= 6, true, 'モバイル集約分岐が 6 箇所以上');
+  for (const token of ['scuffSrc = fbm4(', 'pageN = fbm4(', 'cr = fbm4(', 'age = fbm4(', 'rub = fbm4(']) {
+    assert.ok(shaders.includes(token), 'PC 分岐の既存 fbm4 呼び出しを維持: ' + token);
+  }
+  // renderer.blood で uMobile を prog_glass へ設定（未設定だとモバイル軽量化が有効にならない）
+  const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  assert.match(renderer, /app19\.host\.Gl\.floats\(r\.prog_glass, "uMobile", mob_a\)/);
+  // app.blood / physics.blood: カメラのみの余韻短縮
+  const appB = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'app.blood'), 'utf8');
+  assert.match(appB, /s\.mech\.active_timer = 0\.2/);
+  const physB = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'physics.blood'), 'utf8');
+  assert.match(physB, /let phys_moving: bool = moving/);
+  assert.match(physB, /if phys_moving \{\s*m\.active_timer = std\.f32\.max\(m\.active_timer, 0\.45\)\s*\} else if moving \{\s*m\.active_timer = std\.f32\.max\(m\.active_timer, 0\.20\)\s*\}/);
 });
 
 test('フェーズ10 stats() 診断項目（slowStreak / fastStreak / recoverCooldown / recoverBackoff）契約', () => {

@@ -80,8 +80,8 @@ pub fn app_set_view(mut s: AppState, mode: u32) {
         s.mech.view_mode = next
         s.mech.view_t = 0.0
     }
-    // フェーズ7 P7-1：視点切替後の静止タイマーを 2.4 → 1.6 秒へ最適化（補間完了後は moving で継続）
-    s.mech.active_timer = 1.6
+    // 視点切替後の余韻は 0.2 秒へ短縮（補間中の継続は mech_step の moving / カメラ余韻 0.20 が担う）
+    s.mech.active_timer = 0.2
     s.render.shadow_dirty = true
     s.rest_frames = 0
 }

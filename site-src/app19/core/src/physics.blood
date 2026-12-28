@@ -581,6 +581,8 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
         moving = true
     }
 
+    // カメラ遷移（view_t）だけの余韻は短く抑え、物理パーツ移動の余韻 0.45 は維持する
+    let phys_moving: bool = moving
     if m.view_t < 1.0 {
         let zoom_rate: f32 = if m.view_mode == 5 || m.prev_view == 5 { 1.28 } else { 2.5 }
         m.view_t = std.f32.min(1.0, m.view_t + dt * zoom_rate)
@@ -591,8 +593,10 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
     m.cam_px = 0.0
     m.cam_py = 0.0
 
-    if moving {
+    if phys_moving {
         m.active_timer = std.f32.max(m.active_timer, 0.45)
+    } else if moving {
+        m.active_timer = std.f32.max(m.active_timer, 0.20)
     } else if m.active_timer > 0.0 {
         m.active_timer = std.f32.max(0.0, m.active_timer - dt)
     }

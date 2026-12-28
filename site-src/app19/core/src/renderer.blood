@@ -618,6 +618,7 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState, idle_mode: bo
     app19.host.Gl.floats(r.prog_glass, "uModel", app19.math.mat4_id().m)
     app19.host.Gl.floats(r.prog_glass, "uCamPos", cam_a)
     app19.host.Gl.floats(r.prog_glass, "uTime", tm_a)
+    app19.host.Gl.floats(r.prog_glass, "uMobile", mob_a)
     app19.host.Gl.draw(r.m_glass_steam, 1)
 
     // MSAA Resolve（Tier 0 は直接描画のため Resolve ゼロ。Tier 1 は SSAO 無効なので深度 blit も省略）

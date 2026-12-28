@@ -1033,13 +1033,13 @@ test "phase7 rest skip threshold 20 frames and reduced motion 10 frames with sho
         assert app19.app.app_frame(mut rm, 0.025, 1) == 0
         assert rm.rest_frames == 11
 
-        // active_timer 最適化：視点切替 1.6 秒・打鍵 1.35 秒（物理動作中は moving で active が継続する）
+        // active_timer 最適化：視点切替の余韻 0.2 秒・打鍵 1.35 秒（物理動作中は moving で active が継続する）
         let st2 = app19.app.app_new(20261303, false)
         app19.app.app_set_view(mut st2, 2)
-        assert std.f32.abs(st2.mech.active_timer - 1.6) < 0.0001
-        // set_view の 1.6 秒が残っている間は max で 1.6 秒が維持される
+        assert std.f32.abs(st2.mech.active_timer - 0.2) < 0.0001
+        // 打鍵は max(0.2, 1.35) で 1.35 秒が採用される
         app19.physics.mech_press_key(mut st2.mech, 10)
-        assert st2.mech.active_timer >= 1.6 - 0.0001
+        assert st2.mech.active_timer >= 1.35 - 0.0001 && st2.mech.active_timer <= 1.35 + 0.0001
         // 通常時（active_timer = 0）からの打鍵は 1.35 秒
         let st3 = app19.app.app_new(20261304, false)
         st3.mech.active_timer = 0.0

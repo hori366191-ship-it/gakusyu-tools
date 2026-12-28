@@ -562,7 +562,11 @@ void main() {
         vec4 s = texture(uTexDoc, clamp(vUv, 0.001, 0.999));
         albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
         float pf = fbm4(vUv * 44.0);
-        float cr = fbm4(vUv * vec2(6.5, 9.0) + vec2(4.2, 1.7));
+        float cr = pf;
+        // モバイルは fbm4 を 1 回に集約して再利用（PC は従来どおり 2 回）
+        if (uMobile <= 0.5) {
+            cr = fbm4(vUv * vec2(6.5, 9.0) + vec2(4.2, 1.7));
+        }
         albedo *= (0.94 + 0.09 * pf) * (0.96 + 0.06 * cr);
         rough = 0.90;
         metal = 0.0;
@@ -651,7 +655,12 @@ void main() {
         // 11: 革装丁古書（多層シボ革凹凸＋角と背バンドの強い擦り切れタンブラウン露出＋経年オイルムラ！）
         float pebble = vnoise(vWorldPos.xz * 26.0 + vWorldPos.yy * 26.0);
         float lea = fbm4(vWorldPos.xz * 7.5 + vWorldPos.yy * 7.5);
-        float scuff = smoothstep(0.55, 0.86, fbm4(vWorldPos.xz * 4.2 + vec2(9.1, 3.4)));
+        float scuffSrc = lea;
+        // モバイルは fbm4 を 1 回に集約して再利用（PC は従来どおり scuff 用に追加 1 回）
+        if (uMobile <= 0.5) {
+            scuffSrc = fbm4(vWorldPos.xz * 4.2 + vec2(9.1, 3.4));
+        }
+        float scuff = smoothstep(0.55, 0.86, scuffSrc);
         float edgeWear = clamp((length(dFdx(N)) + length(dFdy(N))) * 3.8, 0.0, 1.0);
         albedo *= (0.76 + 0.30 * lea + 0.10 * pebble);
         albedo = mix(albedo, vec3(0.46, 0.33, 0.20), clamp(edgeWear * (0.55 + 0.55 * lea) * 0.78 + scuff * 0.20, 0.0, 0.82));
@@ -701,9 +710,15 @@ void main() {
         float yCoord = vWorldPos.y * 62.0;
         float fw = fwidth(yCoord);
         float aaFade = clamp(1.0 - smoothstep(0.45, 1.5, fw), 0.0, 1.0);
-        float pages = mix(0.5, sin(yCoord * 3.14159 + fbm4(vWorldPos.xz * 5.0) * 1.6) * 0.5 + 0.5, aaFade);
-        float sheaf = fbm4(vec2(vWorldPos.y * 18.0, vWorldPos.x * 2.2 + vWorldPos.z * 2.2));
         float age = fbm4(vWorldPos.xz * 3.5 + vWorldPos.yy * 4.5);
+        float pageN = age;
+        float sheaf = age;
+        // モバイルは fbm4 を 1 回に集約して再利用（PC は従来どおり 3 回）
+        if (uMobile <= 0.5) {
+            pageN = fbm4(vWorldPos.xz * 5.0);
+            sheaf = fbm4(vec2(vWorldPos.y * 18.0, vWorldPos.x * 2.2 + vWorldPos.z * 2.2));
+        }
+        float pages = mix(0.5, sin(yCoord * 3.14159 + pageN * 1.6) * 0.5 + 0.5, aaFade);
         albedo = vec3(0.86, 0.76, 0.58) * (0.76 + 0.30 * pages) * (0.86 + 0.20 * sheaf) * (0.90 + 0.16 * age);
         // 机からの暖かい間接バウンス光を受けて小口側面が黒く潰れないようにする
         emissive += albedo * vec3(0.16, 0.13, 0.09);
@@ -729,7 +744,11 @@ void main() {
     } else if (matId > 16.5 && matId < 17.5) {
         // 17: 印刷機ロール紙外周（アンティーク紙繊維＋両端のわずかな経年焼け＋自然な紙シワ！）
         float pf = fbm4(vUv * vec2(26.0, 48.0));
-        float age = fbm4(vUv * vec2(6.0, 9.0) + vec2(3.7, 5.2));
+        float age = pf;
+        // モバイルは fbm4 を 1 回に集約して再利用（PC は従来どおり 2 回）
+        if (uMobile <= 0.5) {
+            age = fbm4(vUv * vec2(6.0, 9.0) + vec2(3.7, 5.2));
+        }
         float edgeBurn = 1.0 - smoothstep(0.36, 0.50, abs(vUv.x - 0.5)) * 0.14;
         albedo *= (0.90 + 0.12 * pf) * (0.92 + 0.12 * age) * edgeBurn;
         rough = 0.90;
@@ -804,7 +823,11 @@ void main() {
         float wZ = sin(vWorldPos.z * 92.0) * 0.5 + 0.5;
         float linen = mix(0.5, wX * 0.5 + wZ * 0.5, fwC);
         float stain = fbm4(vWorldPos.xz * 2.6 + vec2(3.1, 7.4));
-        float rub = fbm4(vWorldPos.xz * 7.8 + vWorldPos.yy * 6.0);
+        float rub = stain;
+        // モバイルは fbm4 を 1 回に集約して再利用（PC は従来どおり 2 回）
+        if (uMobile <= 0.5) {
+            rub = fbm4(vWorldPos.xz * 7.8 + vWorldPos.yy * 6.0);
+        }
         float edgeWear = clamp((length(dFdx(N)) + length(dFdy(N))) * 3.8, 0.0, 1.0);
         albedo *= (0.82 + 0.28 * stain + 0.12 * linen);
         albedo = mix(albedo, vec3(0.44, 0.36, 0.24), edgeWear * (0.50 + 0.48 * rub) * 0.80);
@@ -955,6 +978,7 @@ in vec3 vCol;
 in float vKind;
 uniform vec3 uCamPos;
 uniform float uTime;
+uniform float uMobile;
 out vec4 oColor;
 
 float hash21(vec2 p) {
@@ -971,7 +995,12 @@ float vnoise(vec2 p) {
 }
 float fbm3(vec2 p) {
     float s = 0.0, a = 0.5;
-    for (int i = 0; i < 3; i++) { s += a * vnoise(p); p *= 2.05; a *= 0.5; }
+    s += a * vnoise(p); p *= 2.05; a *= 0.5;
+    s += a * vnoise(p); p *= 2.05; a *= 0.5;
+    // モバイルは 2 オクターブへ短縮（PC は従来どおり 3 オクターブ）
+    if (uMobile <= 0.5) {
+        s += a * vnoise(p);
+    }
     return s;
 }
 // 負になり得る値の 2 乗用ヘルパー（GLSL ES 3.00 では pow(負, 2.0) が未定義のため pow を使わず乗算する）

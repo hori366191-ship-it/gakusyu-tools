@@ -2367,8 +2367,9 @@
   // slow 判定 1 回を +2 として積算するリーキーバケット予算（slow 2 回分 = fast 1 回で -1）。
   // 連続 slow は 20 回目（=40）で従来どおり降格し、16.7ms/33.3ms の交互コマ落ちでも確実に降格する。
   const ADAPTIVE_SLOW_BUDGET = ADAPTIVE_SLOW_STREAK * 2;
-  const ADAPTIVE_FAST_STREAK = 45;
-  const ADAPTIVE_RECOVER_BASE = 60;
+  const ADAPTIVE_FAST_STREAK = 25;
+  const ADAPTIVE_FAST_SLOW_PENALTY = 6;
+  const ADAPTIVE_RECOVER_BASE = 30;
   const ADAPTIVE_RECOVER_MAX = 600;
   const ADAPTIVE_SLOW_MIN_MS = 28.5;
 
@@ -2415,6 +2416,33 @@
     const ms = Number(idleMs);
     return Number.isFinite(ms) && ms >= ADAPTIVE_IDLE_RESET_MS;
   }
+  // 3 秒以上の静止・スリープ後に「1 段だけ」試し戻してよいかの判定（armed は降格・ユーザー操作で立てる）
+  function shouldTryIdleStepUp(step, scaleLocked, tierLocked, idleMs, armed) {
+    return armed === true && !scaleLocked && !tierLocked && step < 4 && shouldResetAdaptiveBackoffOnIdle(idleMs);
+  }
+  // ?autotest=1 の自動送信先判定：ローカル/LAN の http(s) オリジンのみ許可（公開オリジンへは送らない）
+  function canPostAutotestReport(origin) {
+    try {
+      if (typeof origin !== 'string' || !origin) return false;
+      const u = new URL(origin);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+      if (u.username || u.password) return false;
+      if (u.pathname !== '/' || u.search || u.hash) return false;
+      const host = String(u.hostname || '').toLowerCase();
+      if (host === 'localhost') return true;
+      const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+      if (!m) return false;
+      const o = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+      if (o.some((n) => n < 0 || n > 255)) return false;
+      if (o[0] === 127 && o[1] === 0 && o[2] === 0 && o[3] === 1) return true;
+      if (o[0] === 192 && o[1] === 168) return true;
+      if (o[0] === 10) return true;
+      if (o[0] === 172 && o[1] >= 16 && o[1] <= 31) return true;
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
   // フェーズ10：FPS 計測は物理 dt(0.05 上限) ではなく実経過時間（0.5〜500ms）から算出し 20fps 未満も正確に保つ
   function computeInstantFps(elapsedMs) {
     const raw = Number(elapsedMs);
@@ -2444,12 +2472,14 @@
       const fastThreshold = expected * 1.25;
       const em = Number(elapsedMs);
       if (Number.isFinite(em) && em > slowThreshold) {
-        // slow は +2 加算。連続 20 回目（40）で 1 段降格する（従来の連続 20 回降格と同じタイミング）
+        // slow は +2 加算。連続 20 回目（40）で 1 段降格する（従来の連続 20 回と同じタイミング）
+        // fastStreak は単発スパイクで全消しせずペナルティ減算（実際に降格したときだけ 0 にリセット）
         slowStreak += 2;
-        fastStreak = 0;
+        fastStreak = Math.max(0, fastStreak - ADAPTIVE_FAST_SLOW_PENALTY);
         if (slowStreak >= ADAPTIVE_SLOW_BUDGET && step > 0) {
           nextStep = step - 1;
           slowStreak = 0;
+          fastStreak = 0;
           cooldown = backoff;
           backoff = Math.min(ADAPTIVE_RECOVER_MAX, backoff * 2);
           dropped = true;
@@ -2463,6 +2493,8 @@
           fastStreak = 0;
           slowStreak = 0;
           cooldown = ADAPTIVE_RECOVER_BASE;
+          // 復帰できたら膨らんだバックオフを半減して戻す（高いまま固定されないようにする）
+          backoff = Math.max(ADAPTIVE_RECOVER_BASE, Math.floor(backoff / 2));
           recovered = true;
         }
       } else {
@@ -3121,6 +3153,8 @@
     startSession(opts, resetVisual);
     viewMode = VIEW_PLAY_ZOOM;
     wasmExports?.app_set_view?.(appHandle, VIEW_PLAY_ZOOM);
+    // スタート直後の 8MB 用紙テクスチャ初回生成・DOM/CSS トランジション・シャドウ更新スパイクを適応判定から除外
+    markAdaptiveSkipFrames();
     if (isMobile && window.innerHeight > window.innerWidth && !portraitHintShown) {
       portraitHintShown = true;
       showToast('横向きにするとキーが大きく押しやすくなります');
@@ -3134,6 +3168,8 @@
     viewMode = idleViewMode;
     btnView.textContent = VIEW_NAMES[viewMode] || VIEW_NAMES[0];
     wasmExports?.app_set_view?.(appHandle, viewMode);
+    // 終了時（視点切替・シャドウ更新）の直後スパイクを適応判定から除外
+    markAdaptiveSkipFrames();
     saveSessionSnapshot();
   }
 
@@ -3154,7 +3190,9 @@
       paperPartialDirty = false;
       renderPaperTexture(mode);
     }
-    if (tapeDirty) { tapeDirty = false; renderTapeTexture(); }
+    // 簡易モード中は印刷機・テープ非表示のため 4MB テープの再描画・GPU 転送・ミップ生成をスキップ
+    // （tapeDirty は保持し、簡易モード OFF 時の markTapeDirty + flushDynamicTextures で確実に描画する）
+    if (tapeDirty && !simpleMode) { tapeDirty = false; renderTapeTexture(); }
   }
 
   function renderTapeTexture() {
@@ -7348,6 +7386,8 @@
   let rafId = 0;
   let muteSuspendTimer = 0;
   let interacted = false, prevInteracted = false, slowStreak = 0, fastStreak = 0, recoverCooldown = 0, recoverBackoff = ADAPTIVE_RECOVER_BASE;
+  // 静止・スリープ後の 1 段試し戻しを許可するフラグ（降格またはユーザー操作で立てる）
+  let idleStepUpArmed = false;
   // フェーズ7 P7-3：rAF 完全スリープ状態と復帰管理・リサイズデバウンス
   let loopSleeping = false;
   let loopStarted = false;
@@ -7391,7 +7431,8 @@
     markAdaptiveSkipFrames();
   }
   // 5 段階プロファイルの適用（Tier と renderScale を同時に切り替える）
-  function applyAdaptiveStep(step) {
+  function applyAdaptiveStep(step, reason, elapsedMs) {
+    const prevStep = adaptiveStep;
     adaptiveStep = Math.max(0, Math.min(4, Math.round(Number(step) || 0)));
     const prof = adaptiveProfileForStep(adaptiveStep);
     if (qualityTier !== prof.tier) {
@@ -7405,6 +7446,9 @@
       sizeDirty = true;
     }
     markAdaptiveSkipFrames();
+    if (autotestMonitor && adaptiveStep !== prevStep) {
+      autotestMonitor.onTransition(prevStep, adaptiveStep, reason || 'unknown', elapsedMs);
+    }
   }
 
   // フェーズ7 P7-3：スリープ中から即座に 1 フレーム目で再開する統一入口
@@ -7424,8 +7468,14 @@
       // スリープ復帰直後は無描画だった時間のズレを適応解像度の判定に乗せない
       markAdaptiveSkipFrames();
       restingSincePerf = 0;
-      if (loopSleepStartPerf && shouldResetAdaptiveBackoffOnIdle(performance.now() - loopSleepStartPerf)) {
+      const sleepIdleMs = loopSleepStartPerf ? (performance.now() - loopSleepStartPerf) : 0;
+      if (loopSleepStartPerf && shouldResetAdaptiveBackoffOnIdle(sleepIdleMs)) {
         resetAdaptiveBackoffState();
+        // 十分な休止後は 1 段だけ試し戻す（armed は消費して無限昇格を防ぐ）
+        if (shouldTryIdleStepUp(adaptiveStep, scaleLocked, tierLocked, sleepIdleMs, idleStepUpArmed)) {
+          idleStepUpArmed = false;
+          applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
+        }
       }
       loopSleepStartPerf = 0;
     }
@@ -7447,6 +7497,7 @@
     lastInputTs = performance.now();
     lastActivityAt = Date.now();
     targetFps = 60;
+    idleStepUpArmed = true;
     wakeLoop(false);
     if (isSharedDevice) scheduleSharedAutoLogoutTimer();
   }
@@ -7533,7 +7584,9 @@
     // リサイズ直後は診断 HUD の Res/Out を次フレームで即時同期する（6F 間引きを待たない）
     diagHudImmediate = true;
     syncSizeCssW = cssW; syncSizeCssH = cssH;
-    canvas.width = outW; canvas.height = outH;
+    // renderScale 変更だけで outW/outH が不変のときはバックバッファを再確保しない
+    if (canvas.width !== outW) canvas.width = outW;
+    if (canvas.height !== outH) canvas.height = outH;
     if (wasmExports.app_resize && appHandle) {
       wasmExports.app_resize(appHandle, rw, rh, w, h);
       wasmResizeApplied = true;
@@ -7997,7 +8050,8 @@
     recoverCooldown = adv.recoverCooldown;
     recoverBackoff = adv.recoverBackoff;
     adaptiveSkipFrames = adv.skipFrames;
-    if (adv.changed) applyAdaptiveStep(adv.step);
+    if (adv.dropped) idleStepUpArmed = true;
+    if (adv.changed) applyAdaptiveStep(adv.step, adv.dropped ? 'drop' : (adv.recovered ? 'recover' : 'unknown'), measuredMs);
     // フェーズ10：DPR 変化と sizeDirty のときだけリサイズ同期（毎フレームのレイアウト読み取りを廃止）
     const dprNow = window.devicePixelRatio || 1;
     if (dprNow !== lastDevicePixelRatio) {
@@ -8014,11 +8068,19 @@
     const drew = wasmExports.app_frame(appHandle, dt, 1) >>> 0;
     cpuMs = performance.now() - t0;
     resting = drew === 0;
+    if (autotestMonitor) autotestMonitor.recordFrame(measuredMs, cpuMs, drew);
     // 静止（実描画なし）が続く時間を計測し、十分落ち着いたら降格バックオフを初期化する
     if (resting) {
       const perfNowRest = performance.now();
       if (!restingSincePerf) restingSincePerf = perfNowRest;
-      if (shouldResetAdaptiveBackoffOnIdle(perfNowRest - restingSincePerf)) resetAdaptiveBackoffState();
+      const restIdleMs = perfNowRest - restingSincePerf;
+      if (shouldResetAdaptiveBackoffOnIdle(restIdleMs)) {
+        resetAdaptiveBackoffState();
+        if (shouldTryIdleStepUp(adaptiveStep, scaleLocked, tierLocked, restIdleMs, idleStepUpArmed)) {
+          idleStepUpArmed = false;
+          applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
+        }
+      }
     } else {
       restingSincePerf = 0;
     }
@@ -8622,6 +8684,357 @@
     if (!document.hidden) {
       rafId = requestAnimationFrame(loop);
     }
+    if (AUTOTEST_ENABLED) {
+      runAutotestScenario();
+    }
+  }
+
+  // --- ?autotest=1：実機自動計測ランナー（完全オプトイン。通常 URL では DOM/通信/監視を一切行わない） ---
+  const AUTOTEST_ENABLED = urlParamsInit.get('autotest') === '1';
+  let autotestMonitor = null;
+  let autotestReport = null;
+  let autotestRunning = false;
+  let autotestBanner = null;
+  let autotestBannerStatus = null;
+  let autotestCopyBtn = null;
+  let autotestRerunBtn = null;
+
+  function createAutotestMonitor() {
+    let startedAtPerf = performance.now();
+    const phases = [];
+    const transitions = [];
+    let current = null;
+    let minScale = renderScale;
+    let minTier = qualityTier;
+    let lastElapsedMs = 0;
+    const tNow = () => Math.max(0, Math.round(performance.now() - startedAtPerf));
+    const trackMin = () => {
+      if (renderScale < minScale) minScale = renderScale;
+      if (qualityTier < minTier) minTier = qualityTier;
+    };
+    function beginPhase(name) {
+      if (current) endPhase();
+      trackMin();
+      current = {
+        name,
+        startPerf: performance.now(),
+        samples: [],
+        cpus: [],
+        drewCount: 0,
+        restCount: 0,
+        startScale: renderScale,
+        minScale: renderScale,
+        startTier: qualityTier,
+        minTier: qualityTier,
+      };
+      updateAutotestBannerRunning(name);
+    }
+    function recordFrame(elapsedMs, cpu, drew) {
+      lastElapsedMs = elapsedMs;
+      trackMin();
+      if (!current) return;
+      if (Number.isFinite(elapsedMs)) current.samples.push(elapsedMs);
+      if (Number.isFinite(cpu)) current.cpus.push(cpu);
+      if (drew > 0) current.drewCount++; else current.restCount++;
+      if (renderScale < current.minScale) current.minScale = renderScale;
+      if (qualityTier < current.minTier) current.minTier = qualityTier;
+    }
+    function endPhase() {
+      if (!current) return null;
+      const c = current;
+      current = null;
+      trackMin();
+      const durationMs = Math.max(1, Math.round(performance.now() - c.startPerf));
+      const sorted = c.samples.slice().sort((a, b) => a - b);
+      const n = sorted.length;
+      const sum = sorted.reduce((a, b) => a + b, 0);
+      const pct = (p) => n ? sorted[Math.min(n - 1, Math.max(0, Math.ceil(n * p) - 1))] : 0;
+      const cpuSum = c.cpus.reduce((a, b) => a + b, 0);
+      const phase = {
+        name: c.name,
+        durationMs,
+        frames: n,
+        drewFrames: c.drewCount,
+        restFrames: c.restCount,
+        fpsAvg: n ? +(1000 / (sum / n)).toFixed(1) : 0,
+        fpsMin: n ? +(1000 / sorted[n - 1]).toFixed(1) : 0,
+        elapsedP50: +pct(0.5).toFixed(2),
+        elapsedP95: +pct(0.95).toFixed(2),
+        elapsedMax: n ? +sorted[n - 1].toFixed(2) : 0,
+        cpuAvg: c.cpus.length ? +(cpuSum / c.cpus.length).toFixed(2) : 0,
+        cpuMax: c.cpus.length ? +Math.max(...c.cpus).toFixed(2) : 0,
+        startScale: c.startScale,
+        minScale: c.minScale,
+        endScale: renderScale,
+        startTier: c.startTier,
+        minTier: c.minTier,
+        endTier: qualityTier,
+        endStep: adaptiveStep,
+        endSlowStreak: slowStreak,
+        endFastStreak: fastStreak,
+        endCooldown: recoverCooldown,
+        endBackoff: recoverBackoff,
+        endResting: !!resting,
+        endLoopSleeping: !!loopSleeping,
+      };
+      phases.push(phase);
+      return phase;
+    }
+    function onTransition(fromStep, toStep, reason, elapsedMs) {
+      trackMin();
+      const em = (Number.isFinite(elapsedMs) && elapsedMs > 0) ? elapsedMs : lastElapsedMs;
+      transitions.push({
+        tMs: tNow(),
+        phase: current ? current.name : (phases.length ? phases[phases.length - 1].name : ''),
+        fromStep,
+        toStep,
+        scale: renderScale,
+        tier: qualityTier,
+        reason: reason || 'unknown',
+        elapsedMs: +(Number.isFinite(em) ? em : 0).toFixed(2),
+        slowStreak,
+        fastStreak,
+        cooldown: recoverCooldown,
+        backoff: recoverBackoff,
+      });
+    }
+    function buildReport() {
+      trackMin();
+      const dropCount = transitions.filter((t) => t.reason === 'drop').length;
+      const recoverCount = transitions.filter((t) => t.reason === 'recover').length;
+      const idleStepUpCount = transitions.filter((t) => t.reason === 'idle_step_up').length;
+      const endScale = renderScale;
+      const endTier = qualityTier;
+      const verdict = (minScale >= 0.999 && endScale >= 0.999)
+        ? 'OK_STAYED_100'
+        : (endScale >= 0.999 ? 'RECOVERED_TO_100' : 'STUCK_BELOW_100');
+      return {
+        meta: {
+          timestamp: new Date().toISOString(),
+          url: location.href,
+          ua: navigator.userAgent,
+          platform: navigator.platform || '',
+          maxTouchPoints: Number(navigator.maxTouchPoints) || 0,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+          dpr: Number(window.devicePixelRatio) || 1,
+          outW,
+          outH,
+          renW,
+          renH,
+          isMobile: !!isMobile,
+          simpleMode: !!simpleMode,
+          standalone: !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone),
+          activeHdrFmt,
+          activeSamples: qualityTier === 0 ? 1 : activeSamples,
+          displayIntervalMs,
+          expectedMs,
+          diagOpen: !!diagOpen,
+        },
+        phases: phases.slice(),
+        transitions: transitions.slice(),
+        summary: { minScale, endScale, minTier, endTier, dropCount, recoverCount, idleStepUpCount, verdict },
+      };
+    }
+    return { beginPhase, recordFrame, endPhase, onTransition, buildReport };
+  }
+
+  function ensureAutotestBanner() {
+    if (autotestBanner || !AUTOTEST_ENABLED) return autotestBanner;
+    const el = document.createElement('div');
+    el.id = 'autotest-banner';
+    el.setAttribute('data-autotest', '1');
+    el.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483000;max-width:min(760px,calc(100vw - 16px));box-sizing:border-box;background:rgba(20,16,12,0.90);color:#f5ead2;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-weight:600;line-height:1.45;padding:6px 10px;border:1px solid rgba(245,234,210,0.28);border-radius:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 3px 14px rgba(0,0,0,0.45);';
+    const status = document.createElement('span');
+    status.setAttribute('data-role', 'status');
+    status.style.cssText = 'flex:1 1 260px;min-width:0;overflow-wrap:anywhere;';
+    const mkBtn = (role, label) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-role', role);
+      b.textContent = label;
+      b.style.cssText = 'appearance:none;border:1px solid rgba(245,234,210,0.35);background:rgba(245,234,210,0.14);color:#f5ead2;font-family:inherit;font-size:11px;font-weight:600;line-height:1.2;padding:5px 9px;border-radius:7px;cursor:pointer;white-space:nowrap;';
+      return b;
+    };
+    const copyBtn = mkBtn('copy', '結果をコピー');
+    const rerunBtn = mkBtn('rerun', '再実行');
+    copyBtn.addEventListener('click', () => { copyAutotestReport(); });
+    rerunBtn.addEventListener('click', () => { runAutotestScenario(); });
+    el.appendChild(status);
+    el.appendChild(copyBtn);
+    el.appendChild(rerunBtn);
+    (document.body || document.documentElement).appendChild(el);
+    autotestBanner = el;
+    autotestBannerStatus = status;
+    autotestCopyBtn = copyBtn;
+    autotestRerunBtn = rerunBtn;
+    return el;
+  }
+  function updateAutotestBannerRunning(name) {
+    ensureAutotestBanner();
+    if (autotestBannerStatus) autotestBannerStatus.textContent = '自動計測中 (' + (name || '...') + ')...';
+    if (autotestCopyBtn) autotestCopyBtn.disabled = true;
+    if (autotestRerunBtn) autotestRerunBtn.disabled = true;
+  }
+  function updateAutotestBannerDone(report) {
+    ensureAutotestBanner();
+    const s = report.summary || {};
+    const d = report.delivery || {};
+    const sendLabel = !d.allowed ? '送信なし(公開オリジン)' : (d.sent ? '送信済み' : ('送信失敗: ' + (d.status || 'error')));
+    if (autotestBannerStatus) {
+      autotestBannerStatus.textContent = `完了: minScale=${s.minScale} endScale=${s.endScale} tier=${s.endTier} drop=${s.dropCount} recover=${s.recoverCount} idleUp=${s.idleStepUpCount} verdict=${s.verdict} / ${sendLabel}`;
+    }
+    if (autotestCopyBtn) autotestCopyBtn.disabled = false;
+    if (autotestRerunBtn) autotestRerunBtn.disabled = false;
+  }
+  async function copyAutotestReport() {
+    if (!autotestReport) return;
+    const text = JSON.stringify(autotestReport);
+    let ok = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch (_) {}
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        (document.body || document.documentElement).appendChild(ta);
+        ta.select();
+        ok = !!(document.execCommand && document.execCommand('copy'));
+        if (ta.parentNode) ta.parentNode.removeChild(ta);
+      } catch (_) { ok = false; }
+    }
+    if (autotestCopyBtn) {
+      autotestCopyBtn.textContent = ok ? 'コピー済み' : 'コピー失敗';
+      setTimeout(() => { if (autotestCopyBtn) autotestCopyBtn.textContent = '結果をコピー'; }, 1500);
+    }
+  }
+  function autotestWait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+  }
+  function autotestDispatchKey(type, key) {
+    try {
+      window.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
+    } catch (_) {}
+  }
+  function autotestDispatchPointer(type, x, y) {
+    let ev = null;
+    try {
+      ev = new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 77, pointerType: 'touch', isPrimary: true });
+    } catch (_) {
+      try { ev = new Event(type, { bubbles: true, cancelable: true }); } catch (_) { ev = null; }
+      if (ev) {
+        for (const pair of [['clientX', x], ['clientY', y], ['pointerId', 77], ['pointerType', 'touch'], ['isPrimary', true]]) {
+          try { Object.defineProperty(ev, pair[0], { value: pair[1] }); } catch (_) {}
+        }
+      }
+    }
+    if (ev && canvas) canvas.dispatchEvent(ev);
+  }
+  async function runAutotestScenario() {
+    if (!AUTOTEST_ENABLED || autotestRunning) return;
+    autotestRunning = true;
+    ensureAutotestBanner();
+    if (isPracticing) { try { stopPractice(); } catch (_) {} }
+    try { closeAllSheets(); } catch (_) {}
+    autotestReport = null;
+    autotestMonitor = createAutotestMonitor();
+    const mon = autotestMonitor;
+    let scenarioError = null;
+    try {
+      // 1. 初期待機（2.0 秒）
+      mon.beginPhase('idle_initial');
+      await autotestWait(2000);
+      mon.endPhase();
+
+      // 2. スタート → ズームイン → 安定（3.0 秒）
+      mon.beginPhase('zoom_in');
+      markUserInput();
+      try { await startPractice(null, true, { skipAuth: true, skipConfirm: true }); } catch (_) {}
+      await autotestWait(3000);
+      mon.endPhase();
+
+      // 3. 実キー入力経路で 10 文字打鍵（約 3.0 秒・220ms 間隔）
+      mon.beginPhase('typing');
+      let word = '';
+      try {
+        const w = currentWord();
+        word = (w && (w.en || w.id)) ? String(w.en || w.id) : '';
+      } catch (_) { word = ''; }
+      word = word.toLowerCase().replace(/[^a-z]/g, '');
+      if (!word) word = 'typewriter';
+      for (let i = 0; i < 10; i++) {
+        const ch = word[i % word.length];
+        autotestDispatchKey('keydown', ch);
+        await autotestWait(40);
+        autotestDispatchKey('keyup', ch);
+        await autotestWait(180);
+      }
+      await autotestWait(800);
+      mon.endPhase();
+
+      // 4. 終了 → ズームアウト → 待機（3.5 秒）
+      mon.beginPhase('zoom_out');
+      markUserInput();
+      stopPractice();
+      await autotestWait(3500);
+      mon.endPhase();
+
+      // 5. 右側の空き机部分を 140ms 間隔で 10 回タップ（2.0 秒）
+      mon.beginPhase('desk_tap');
+      for (let i = 0; i < 10; i++) {
+        const x = Math.round(window.innerWidth * 0.92);
+        const y = Math.round(window.innerHeight * 0.50);
+        autotestDispatchPointer('pointerdown', x, y);
+        await autotestWait(40);
+        autotestDispatchPointer('pointerup', x, y);
+        await autotestWait(100);
+      }
+      await autotestWait(600);
+      mon.endPhase();
+
+      // 6. 3.6 秒無操作 → 1 段試し戻し条件 → 再スタート直後 0.5 秒計測 → 待機へ戻す（4.2 秒）
+      mon.beginPhase('idle_recover');
+      await autotestWait(3600);
+      markUserInput();
+      try { await startPractice(null, true, { skipAuth: true, skipConfirm: true }); } catch (_) {}
+      await autotestWait(500);
+      stopPractice();
+      mon.endPhase();
+    } catch (err) {
+      scenarioError = err ? String(err && err.stack ? err.stack : err) : 'error';
+      try { mon.endPhase(); } catch (_) {}
+    }
+    const report = mon.buildReport();
+    if (scenarioError) report.error = scenarioError;
+    autotestReport = report;
+    window.__app19AutotestResult = report;
+    const origin = location.origin;
+    const allowed = canPostAutotestReport(origin);
+    const payload = JSON.stringify(report);
+    const delivery = { origin, allowed, sent: false, status: allowed ? 'sending' : 'skipped(origin)' };
+    if (allowed) {
+      try {
+        const res = await fetch(origin + '/__autotest_report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        });
+        delivery.sent = !!(res && res.ok);
+        delivery.status = (res && res.ok) ? 'sent' : ('http ' + (res ? res.status : 0));
+      } catch (_) {
+        delivery.status = 'failed';
+      }
+    }
+    report.delivery = delivery;
+    window.__app19AutotestResult = report;
+    updateAutotestBannerDone(report);
+    autotestRunning = false;
   }
 
   boot().catch((e) => recordError(e?.stack || e));
