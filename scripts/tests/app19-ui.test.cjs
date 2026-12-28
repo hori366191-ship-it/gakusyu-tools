@@ -2534,3 +2534,42 @@ test('フェーズ10 FPS 実計測（20fps 未満も正確）・WebGL2 フォー
     assert.match(html, /flushPendingMove\(\);/);
   }
 });
+
+test('ポインタ追従カメラ視差の廃止とシェーダー pow 負値廃止の静的契約', () => {
+  // shaders.blood: sq ヘルパーが FS_PBR / FS_GLASS の 2 箇所に定義されている
+  const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
+  assert.equal(
+    (shaders.match(/float sq\(float x\) \{\s*return x \* x;\s*\}/g) || []).length,
+    2,
+    'sq ヘルパーは FS_PBR と FS_GLASS の 2 箇所に定義'
+  );
+  // コメントを除いた実コードで検査する（コメント中の説明文は契約対象外）
+  const shaderCode = shaders.split(/\r?\n/).map((line) => line.replace(/\/\/.*$/, '')).join('\n');
+  // 指数 2.0 の pow 呼び出し（負になり得る値）は一切残存しない
+  assert.doesNotMatch(shaderCode, /pow\([^\n]*,\s*2\.0\s*\)/, 'pow(…, 2.0) が残存しない');
+  // バンカーズランプ緑ガラスシェード・眼鏡コースティクス・コーヒー湯気・レンズ反射帯が sq 化済み
+  assert.match(shaders, /float core = exp\(-sq\(/);
+  assert.match(shaders, /float winBand = exp\(-sq\(/);
+  assert.match(shaders, /float winSpec = exp\(-sq\(/);
+  assert.match(shaders, /float lc1 = exp\(-sq\(/);
+  assert.match(shaders, /float lc2 = exp\(-sq\(/);
+  assert.match(shaders, /float softMist = exp\(-sq\(/);
+  assert.match(shaders, /float band1 = exp\(-sq\(/);
+  assert.match(shaders, /float band2 = exp\(-sq\(/);
+  // 紙の折りジワ pow は非負ガード max(0.0, …) を経由する
+  assert.match(shaders, /float creaseA = pow\(max\(0\.0,/);
+  assert.match(shaders, /float creaseB = pow\(max\(0\.0,/);
+  // 残る pow( 呼び出しの第 1 引数はすべて非負（max/clamp ガード、もしくは max(dot, 0.0) の変数）
+  const powCalls = shaderCode.match(/pow\([^;]*\)/g) || [];
+  assert.ok(powCalls.length > 0, 'pow 呼び出しが存在する');
+  for (const call of powCalls) {
+    assert.match(call, /^pow\(\s*(max\(|clamp\(|dWin|dLamp|dLeft|dFront)/, '非負ガードのない pow 呼び出し: ' + call);
+  }
+  // renderer.blood: view_pose / compute_camera に cam_px / cam_py の引数・加算が残存しない
+  const renderer = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  assert.doesNotMatch(renderer, /cam_px|cam_py/, 'renderer.blood にカメラ視差 cam_px / cam_py が残存しない');
+  const viewPose = extractFunctionSource(renderer, 'priv fn view_pose(');
+  assert.doesNotMatch(viewPose, /cam_px|cam_py/);
+  const computeCam = extractFunctionSource(renderer, 'priv fn compute_camera(');
+  assert.doesNotMatch(computeCam, /cam_px|cam_py/);
+});

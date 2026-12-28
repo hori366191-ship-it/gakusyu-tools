@@ -587,16 +587,9 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
         moving = true
     }
 
-    let dpx: f32 = m.ptr_x - m.cam_px
-    let dpy: f32 = m.ptr_y - m.cam_py
-    if std.f32.abs(dpx) > 0.001 || std.f32.abs(dpy) > 0.001 {
-        m.cam_px = m.cam_px + dpx * std.f32.min(1.0, dt * 8.0)
-        m.cam_py = m.cam_py + dpy * std.f32.min(1.0, dt * 8.0)
-        moving = true
-    } else {
-        m.cam_px = m.ptr_x
-        m.cam_py = m.ptr_y
-    }
+    // ポインタ追従によるカメラ視差は完全廃止（タップ・ポインタ移動で画面が傾きキー位置がずれる問題と不要な再描画を防ぐため倍率は常に 0 固定）
+    m.cam_px = 0.0
+    m.cam_py = 0.0
 
     if moving {
         m.active_timer = std.f32.max(m.active_timer, 0.45)

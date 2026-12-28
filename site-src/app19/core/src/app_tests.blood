@@ -1242,6 +1242,73 @@ test "quality tier clamp and per tier render pass branches" {
     }
 }
 
+// Tier 1 テスト: ポインタ追従カメラ視差の完全廃止（ポインタ移動だけでは cam_px / cam_py が 0 のまま動かず moving も発生しない）
+test "pointer movement never shifts camera parallax or wakes motion" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20270101, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+
+        // どのキーにも命中しない安全な NDC 座標を 1 点探す（ホバー状態を変えずにポインタだけ動かすため）
+        let sx: f32 = 0.96
+        let sy: f32 = -0.96
+        let found: bool = false
+        for iy in 0u32..13 {
+            for ix in 0u32..13 {
+                let nx: f32 = 0.96 - ix.to_f32() * 0.16
+                let ny: f32 = -0.96 + iy.to_f32() * 0.16
+                if !found && app19.physics.pick_key_ex(st.render.inv_vp, nx, ny, 0.01, st.render.simple_mode) < 0 {
+                    sx = nx
+                    sy = ny
+                    found = true
+                }
+            }
+        }
+        assert found
+
+        // 完全静止（静止スキップ）まで進める
+        let settled: bool = false
+        for _ in 0u32..400 {
+            if app19.app.app_frame(mut st, 0.03, 1) == 0 {
+                settled = true
+                break
+            }
+        }
+        assert settled
+        assert st.mech.hover_key == -1
+
+        // app_pointer_core でポインタ座標を動かしても ptr_x / ptr_y は更新されるが cam_px / cam_py は 0 固定のまま
+        app19.app.app_pointer_core(mut st, 0, sx, sy, 0.01)
+        assert std.f32.abs(st.mech.ptr_x - sx) < 0.0001
+        assert std.f32.abs(st.mech.ptr_y - sy) < 0.0001
+        assert st.mech.hover_key == -1
+        assert st.mech.cam_px == 0.0 && st.mech.cam_py == 0.0
+
+        // ポインタ移動だけでは静止スキップから復帰せず、mech_step も moving を立てない
+        assert app19.app.app_frame(mut st, 0.03, 1) == 0
+        assert !app19.physics.mech_step(mut st.mech, 0.016)
+        assert st.mech.cam_px == 0.0 && st.mech.cam_py == 0.0
+
+        // ポインタ座標を毎フレーム変え続けても cam_px / cam_py は動かず moving も発生しない
+        for i in 0u32..40 {
+            if i % 2 == 0 {
+                st.mech.ptr_x = 0.96
+            } else {
+                st.mech.ptr_x = -0.96
+            }
+            if i % 4 < 2 {
+                st.mech.ptr_y = 0.96
+            } else {
+                st.mech.ptr_y = -0.96
+            }
+            assert !app19.physics.mech_step(mut st.mech, 0.016)
+            assert st.mech.cam_px == 0.0 && st.mech.cam_py == 0.0
+        }
+    }
+}
+
 // テスト補助：u8 値の絶対差（境界連続性・分散検証用）
 priv fn u8_diff(a: u8, b: u8) -> u64 {
     if a >= b { (a - b).to_u64() } else { (b - a).to_u64() }
