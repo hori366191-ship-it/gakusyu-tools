@@ -283,7 +283,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   // 学習キャッシュ（v2: 解像度優先ラダー・165万px キャップ改定。リセット時は旧 v1 も掃除する）
   const PERF_STORAGE_KEY = 'gakusyu-app18-perf-v2';
   const PERF_STORAGE_KEY_LEGACY = 'gakusyu-app18-perf-v1';
-  const PERF_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 学習キャッシュの有効期間（14 日）
+  const PERF_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 通常の学習キャッシュ有効期間（7 日）
+  const PERF_TTL_STRONG_MS = 24 * 60 * 60 * 1000; // 強い制限キャッシュ（30fps 固定・Tier 2 低解像度）の有効期間（24 時間）
   // Tier 2（q=3）はフル解像度 1.00 から入り、30fps 明確割れ（> 37.5ms）時のみ解像度を下げる
   const TIER_SCALE_MIN = [0.60, 0.90, 0.88, 0.65]; // 各ティアの renderScale 下限
   const TIER_SCALE_MAX = [1.00, 1.00, 1.00, 1.00]; // 各ティアの renderScale 上限
@@ -1892,6 +1893,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   let tierRecoverCount = 0;
   let perfSavePending = false;
   let perfStableFrames = 0;
+  // perfCap30 の同一セッション再チャレンジ（1 セッション 1 回限り）
+  let cap30RetryCount = 0;
+  let cap30GoodFrames = 0;
 
   // 現在ティアの renderScale 範囲へ丸める
   function clampScaleToTier() {
@@ -1913,14 +1917,31 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       if (!raw) return null;
       const o = JSON.parse(raw);
       if (!o || o.v !== 2) return null;
+      // OS／Safari 更新を検知したら（旧 ua 未記録データも含む）破棄して再計測する
+      const currentUa = String(navigator.userAgent || '');
+      if (typeof o.ua !== 'string' || o.ua !== currentUa) {
+        localStorage.removeItem(PERF_STORAGE_KEY);
+        return null;
+      }
       if (typeof o.ts !== 'number' || !Number.isFinite(o.ts)) return null;
       const age = Date.now() - o.ts;
-      if (!(age >= 0 && age <= PERF_TTL_MS)) return null;
+      if (!(age >= 0)) {
+        // 端末時計の巻き戻り等による異常値は破棄する
+        localStorage.removeItem(PERF_STORAGE_KEY);
+        return null;
+      }
       const tier = o.tier | 0;
       const scale = Number(o.scale);
+      const cap30 = !!o.cap30;
       if (!(tier >= 1 && tier <= 3)) return null;
       if (!(Number.isFinite(scale) && scale >= 0.65 && scale <= 1.0)) return null;
-      return { tier, scale: Math.round(scale * 100) / 100, cap30: !!o.cap30 };
+      // 段階 TTL：強い制限キャッシュは 24 時間、通常キャッシュは 7 日で失効させる
+      const ttl = (cap30 || (tier === 3 && scale <= 0.72)) ? PERF_TTL_STRONG_MS : PERF_TTL_MS;
+      if (age > ttl) {
+        localStorage.removeItem(PERF_STORAGE_KEY);
+        return null;
+      }
+      return { tier, scale: Math.round(scale * 100) / 100, cap30 };
     } catch (_) {
       return null;
     }
@@ -1935,6 +1956,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         tier: qualityTier,
         scale: Math.round(renderScale * 100) / 100,
         cap30: !!perfCap30,
+        ua: String(navigator.userAgent || ''),
         ts: Date.now(),
       }));
     } catch (_) {}
@@ -1955,8 +1977,11 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
 
   function tickPerfSave() {
     if (!perfSavePending) return;
-    // FBO 再生成直後のスパイク中は安定フレームに数えない（再び段階変更があれば schedulePerfSave で 0 に戻る）
-    if (adaptiveSkipFrames > 0) {
+    // 静止中は安定フレームに数えない（カウントを進めない）
+    if (resting) return;
+    // FBO 再生成直後のスパイク中・遅延蓄積中は安定フレームに数えない
+    // （再び段階変更があれば schedulePerfSave で 0 に戻る）
+    if (adaptiveSkipFrames > 0 || slowScore !== 0 || severeFrames !== 0) {
       perfStableFrames = 0;
       return;
     }
@@ -2093,6 +2118,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     tierRecoverCount = 0;
     tierRecoverCooldown = 0;
     recoverCooldown = 0;
+    cap30RetryCount = 0;
+    cap30GoodFrames = 0;
     slowScore = 0;
     severeFrames = 0;
     fastFrames = 0;
@@ -2113,12 +2140,21 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       try { wasmExports.app_wake(appHandle); } catch (_) {}
     }
     if (document.hidden) return;
-    if (!loopSleeping) return;
-    loopSleeping = false;
-    lastTs = 0;
-    lastDrawTs = 0;
-    prevRafTs = 0;
-    if (!rafId) rafId = requestAnimationFrame(loop);
+    // 静止状態または停止状態からの復帰時は、復帰直後の瞬間スパイクによる誤降格を防ぐ
+    const wakingFromRest = resting || !rafId;
+    if (loopSleeping) {
+      loopSleeping = false;
+      lastTs = 0;
+      lastDrawTs = 0;
+      prevRafTs = 0;
+      if (!rafId) rafId = requestAnimationFrame(loop);
+    }
+    if (wakingFromRest) {
+      adaptiveSkipFrames = Math.max(adaptiveSkipFrames, 4);
+      slowScore = 0;
+      severeFrames = 0;
+      cap30GoodFrames = 0;
+    }
   }
 
   // 静止フレームで rAF を完全に止める（発火ゼロ＝バッテリー消費ゼロ）
@@ -2720,7 +2756,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
 
     const elapsedMs = lastDrawTs ? (ts - lastDrawTs) : 16.67;
     // スパイク除外フレームを消化する（30fps 固定中でも減算されるよう loop 側で行う）
-    if (adaptiveSkipFrames > 0) adaptiveSkipFrames--;
+    // 静止中はアクティブ描画フレームではないため消費しない
+    if (adaptiveSkipFrames > 0 && !resting) adaptiveSkipFrames--;
     // 低 FPS・一時的な引っ掛かりでも経過時間が実時間どおり進むよう、上限を 2.0 秒まで許容する
     // （タブ離脱・スリープからの復帰時は visibilitychange で lastDrawTs = 0 にリセット済み）
     const rawDt = Math.max(0.001, Math.min(2.0, elapsedMs * 0.001));
@@ -2730,9 +2767,38 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     fpsEma = fpsEma * 0.92 + instFps * 0.08;
     if (elapsedMs > worstMs && frameCounter > 8) worstMs = elapsedMs;
 
+    // 1 フレームの実処理時間を計測する（perfCap30 再チャレンジ判定用）
+    const drawWorkStart = performance.now();
     const drew = stepFrame(rawDt, true);
+    const drawWorkMs = performance.now() - drawWorkStart;
     if (targetFps === 60) {
       updateAdaptiveScale(elapsedMs);
+    }
+    // perfCap30 固定中も、安定して軽いフレームが 180 回（約 6 秒）続けば
+    // 1 セッションに 1 回だけ 60fps 計測モードへ復帰する
+    if (perfCap30) {
+      if (isMobile && !resting && !scaleLocked && !tierLocked
+        && adaptiveSkipFrames === 0 && cap30RetryCount < 1) {
+        if (elapsedMs <= 37.5 && drawWorkMs <= 16.0) {
+          cap30GoodFrames++;
+        } else {
+          cap30GoodFrames = 0;
+        }
+        if (cap30GoodFrames >= 180) {
+          perfCap30 = false;
+          cap30RetryCount += 1;
+          cap30GoodFrames = 0;
+          slowScore = 0;
+          severeFrames = 0;
+          fastFrames = 0;
+          adaptiveSkipFrames = Math.max(adaptiveSkipFrames, 6);
+          schedulePerfSave();
+        }
+      } else {
+        cap30GoodFrames = 0;
+      }
+    } else {
+      cap30GoodFrames = 0;
     }
     tickPerfSave();
     pollAudioTelemetry(ts);
@@ -2834,7 +2900,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, qualityTier, perfCap30, baseDpr, appliedDpr, displayIntervalMs, expectedMs, loopSleeping, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps, isFullscreen: isNativeFullscreen(), canFullscreen: canNativeFullscreen(), isStandalone: isStandaloneMode() }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, qualityTier, perfCap30, cap30RetryCount, adaptiveSkipFrames, baseDpr, appliedDpr, displayIntervalMs, expectedMs, loopSleeping, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps, isFullscreen: isNativeFullscreen(), canFullscreen: canNativeFullscreen(), isStandalone: isStandaloneMode() }; },
         get activeScreen() { return activeScreen; },
         get game() { return readGameInfo(); },
         get audio() {
