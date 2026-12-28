@@ -211,6 +211,7 @@
   <div id="diag-text"></div>
   <div class="diag-actions">
     <button id="btn-test-tone" class="pill" type="button">テスト音</button>
+    <button id="btn-perf-reset" class="pill" type="button">画質リセット</button>
   </div>
 </div>
 <div id="corner-bar" class="corner-bar visible" aria-hidden="false">
@@ -259,14 +260,28 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   const RANK_V2_PREFIX = 'gakusyu-app18-ranking-v2-';
 
   // モバイル自動判定（URL クエリ ?mobile=1 / ?mobile=0 で強制切替可能）
+  // iPadOS は UA が Macintosh 表記になるため maxTouchPoints で判定する。
+  // （タッチ搭載 Windows ノートは (pointer: fine) のため PC 扱いを維持し、any-pointer は使わない）
   const urlParams = new URLSearchParams(location.search);
   const urlMobile = urlParams.get('mobile');
+  const isIpadOs = /Macintosh/i.test(navigator.userAgent || '') && (navigator.maxTouchPoints || 0) > 1;
   const isMobile = urlMobile === '1'
     ? true
     : (urlMobile === '0'
       ? false
       : ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
-        || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')));
+        || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+        || isIpadOs));
+
+  // 品質ティア（0=PC High / 1=Tier 0 標準 / 2=Tier 1 バランス / 3=Tier 2 30FPS死守）
+  // URL クエリ ?tier=0..3 / ?scale=0.55..1.0 は強制固定（学習キャッシュの読み書きも無効化）
+  const urlTierParam = urlParams.get('tier');
+  const urlScaleParam = urlParams.get('scale');
+  const MOBILE_MAX_PIXELS = 1150000; // モバイル／タブレットの総描画ピクセル上限（約 115 万 px）
+  const PERF_STORAGE_KEY = 'gakusyu-app18-perf-v1';
+  const PERF_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 学習キャッシュの有効期間（14 日）
+  const TIER_SCALE_MIN = [0.60, 0.75, 0.65, 0.55]; // 各ティアの renderScale 下限
+  const TIER_SCALE_MAX = [1.00, 1.00, 0.90, 0.85]; // 各ティアの renderScale 上限
 
   const canvas = document.getElementById('gl');
   const diagEl = document.getElementById('diag');
@@ -290,6 +305,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   const btnMute = document.getElementById('btn-mute');
   const btnDiag = document.getElementById('btn-diag');
   const btnTestTone = document.getElementById('btn-test-tone');
+  const btnPerfReset = document.getElementById('btn-perf-reset');
 
   let cornerVisible = true;
   let activeScreen = 'mode';
@@ -1829,10 +1845,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   const hostStatus = { code: 0, v0: 0, v1: 0, v2: 0 };
   let renderScale = 1.0;
   let scaleLocked = false;
-  let slowFrames = 0;
   let fastFrames = 0;
   let recoverCooldown = 0;
-  let recoverBackoff = 90;
   let outW = 1, outH = 1, renW = 1, renH = 1;
   let lastTs = 0, lastDrawTs = 0, fpsEma = 60, worstMs = 0, cpuMs = 0, resting = false;
   let lastInputTs = performance.now();
@@ -1858,6 +1872,232 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   let resizeDebounceTimer = 0;
   // pointermove の rAF 合流バッファ
   let pendingMove = null;
+
+  // ---- 品質ティア ＆ 実測オート調整ステートマシン ----
+  let qualityTier = 0;
+  let tierLocked = false;
+  let perfCap30 = false;
+  let baseDpr = 1;
+  let appliedDpr = 1;
+  // URL 強制指定（?tier= / ?scale= / ?mobile=）時は学習キャッシュを読み書きしない
+  let perfCacheEnabled = true;
+  let severeFrames = 0;
+  let slowScore = 0;
+  let tierRecoverCooldown = 0;
+  let tierRecoverCount = 0;
+  let perfSavePending = false;
+  let perfStableFrames = 0;
+
+  // 現在ティアの renderScale 範囲へ丸める
+  function clampScaleToTier() {
+    const lo = TIER_SCALE_MIN[qualityTier] || 0.55;
+    const hi = TIER_SCALE_MAX[qualityTier] || 1.0;
+    renderScale = Math.max(lo, Math.min(hi, Math.round(renderScale * 100) / 100));
+  }
+
+  // 次ティアへ降格したときの初期スケール（Tier 0: 1.00 / Tier 1: 0.90 / Tier 2: 0.85）
+  function tierEntryScale(t) {
+    if (t <= 1) return 1.0;
+    if (t === 2) return 0.90;
+    return 0.85;
+  }
+
+  // 学習キャッシュ読み出し（破損・期限切れ・範囲外は無視）
+  function loadPerfProfile() {
+    if (!perfCacheEnabled) return null;
+    try {
+      const raw = localStorage.getItem(PERF_STORAGE_KEY);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (!o || o.v !== 1) return null;
+      if (typeof o.ts !== 'number' || !Number.isFinite(o.ts)) return null;
+      const age = Date.now() - o.ts;
+      if (!(age >= 0 && age <= PERF_TTL_MS)) return null;
+      const tier = o.tier | 0;
+      const scale = Number(o.scale);
+      if (!(tier >= 1 && tier <= 3)) return null;
+      if (!(Number.isFinite(scale) && scale >= 0.55 && scale <= 1.0)) return null;
+      return { tier, scale: Math.round(scale * 100) / 100, cap30: !!o.cap30 };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // 学習キャッシュ保存（降格・回復後に 30 フレーム安定した時点でのみ呼ぶ）
+  function savePerfProfile() {
+    if (!perfCacheEnabled || !isMobile) return;
+    try {
+      localStorage.setItem(PERF_STORAGE_KEY, JSON.stringify({
+        v: 1,
+        tier: qualityTier,
+        scale: Math.round(renderScale * 100) / 100,
+        cap30: !!perfCap30,
+        ts: Date.now(),
+      }));
+    } catch (_) {}
+  }
+
+  function clearPerfProfile() {
+    try { localStorage.removeItem(PERF_STORAGE_KEY); } catch (_) {}
+  }
+
+  // 保存を 30 フレーム後に予約する（毎フレームの書込みはしない）
+  function schedulePerfSave() {
+    if (!perfCacheEnabled) return;
+    perfSavePending = true;
+    perfStableFrames = 0;
+  }
+
+  function tickPerfSave() {
+    if (!perfSavePending) return;
+    // FBO 再生成直後のスパイク中は安定フレームに数えない（再び段階変更があれば schedulePerfSave で 0 に戻る）
+    if (adaptiveSkipFrames > 0) {
+      perfStableFrames = 0;
+      return;
+    }
+    perfStableFrames++;
+    if (perfStableFrames >= 30) {
+      perfSavePending = false;
+      perfStableFrames = 0;
+      savePerfProfile();
+    }
+  }
+
+  // 起動時の初期ティア決定（キャッシュ → URL 強制指定 → 範囲クランプの順）
+  function initPerfProfile() {
+    perfCacheEnabled = urlMobile === null && urlTierParam === null && urlScaleParam === null;
+    qualityTier = isMobile ? 1 : 0;
+    renderScale = 1.0;
+    perfCap30 = false;
+    tierLocked = false;
+    scaleLocked = false;
+    if (isMobile) {
+      const cached = loadPerfProfile();
+      if (cached) {
+        qualityTier = cached.tier;
+        renderScale = cached.scale;
+        perfCap30 = cached.cap30;
+      }
+    }
+    if (urlTierParam !== null) {
+      const t = parseInt(urlTierParam, 10);
+      if (Number.isFinite(t) && t >= 0 && t <= 3) {
+        qualityTier = t;
+        tierLocked = true;
+      }
+    }
+    if (urlScaleParam !== null) {
+      const sc = Number(urlScaleParam);
+      if (Number.isFinite(sc)) {
+        renderScale = Math.max(0.55, Math.min(1.0, Math.round(sc * 100) / 100));
+        scaleLocked = true;
+      }
+    }
+    if (!scaleLocked) clampScaleToTier();
+    adaptiveSkipFrames = 8;
+  }
+
+  // 品質ティアを WASM へ適用する（app_bake 前でも後でも安全）
+  function pushQualityToWasm() {
+    if (wasmExports && typeof wasmExports.app_set_quality === 'function' && appHandle) {
+      wasmExports.app_set_quality(appHandle, qualityTier);
+    }
+  }
+
+  // ティア変更＋解像度反映（nextScale 未指定ならティア範囲へクランプ）
+  function applyQualityTier(tier, nextScale) {
+    qualityTier = Math.max(0, Math.min(3, tier | 0));
+    if (typeof nextScale === 'number' && Number.isFinite(nextScale)) {
+      renderScale = Math.max(0.55, Math.min(1.0, Math.round(nextScale * 100) / 100));
+    } else {
+      clampScaleToTier();
+    }
+    pushQualityToWasm();
+    sizeDirty = true;
+    syncSize();
+    schedulePerfSave();
+  }
+
+  function setRenderScaleValue(s) {
+    renderScale = Math.max(0.55, Math.min(1.0, Math.round(s * 100) / 100));
+    sizeDirty = true;
+    syncSize();
+    schedulePerfSave();
+  }
+
+  // モバイル降格ラダー：Tier 0 1.00→0.85→0.75→Tier 1(0.90) 0.90→0.75→0.65→Tier 2(0.85) 0.85→0.70→0.55→perfCap30
+  function demoteMobile() {
+    if (qualityTier <= 1) {
+      if (renderScale > 0.85 + 1e-6) setRenderScaleValue(0.85);
+      else if (renderScale > 0.75 + 1e-6) setRenderScaleValue(0.75);
+      else applyQualityTier(qualityTier + 1, tierEntryScale(qualityTier + 1));
+    } else if (qualityTier === 2) {
+      if (renderScale > 0.75 + 1e-6) setRenderScaleValue(0.75);
+      else if (renderScale > 0.65 + 1e-6) setRenderScaleValue(0.65);
+      else applyQualityTier(3, tierEntryScale(3));
+    } else {
+      if (renderScale > 0.70 + 1e-6) setRenderScaleValue(0.70);
+      else if (renderScale > 0.55 + 1e-6) setRenderScaleValue(0.55);
+      else if (!perfCap30) {
+        // 解像度下限でも遅い：プレイ中上限を 30FPS に固定してジャダーと発熱を抑える
+        perfCap30 = true;
+        schedulePerfSave();
+      }
+    }
+  }
+
+  // PC（!isMobile）は高画質維持のまま 0.10 刻みで下限 0.60 まで調整し、
+  // scale 0.60 かつ超重度遅延が続く場合のみ Tier 1 へ逃がす安全弁を設ける
+  function demoteDesktop(superSevere) {
+    if (renderScale > 0.60 + 1e-6) {
+      setRenderScaleValue(Math.max(0.60, Math.round((renderScale - 0.10) * 100) / 100));
+    } else if (superSevere && !tierLocked && qualityTier === 0) {
+      applyQualityTier(1, tierEntryScale(1));
+    }
+  }
+
+  // 回復（昇格）：まず現ティア上限まで +0.10、ティア再昇格は 1 セッション最大 1 回・240 フレーム安定時のみ
+  function recoverPerfStep() {
+    const tierMax = TIER_SCALE_MAX[qualityTier] || 1.0;
+    if (!scaleLocked && renderScale < tierMax - 1e-6) {
+      setRenderScaleValue(Math.min(tierMax, Math.round((renderScale + 0.10) * 100) / 100));
+      fastFrames = 0;
+      recoverCooldown = 90;
+      return;
+    }
+    if (isMobile && !tierLocked && qualityTier > 1 && tierRecoverCount < 1
+      && fastFrames >= 240 && tierRecoverCooldown === 0) {
+      const upTier = qualityTier - 1;
+      applyQualityTier(upTier, TIER_SCALE_MAX[upTier] || 1.0);
+      tierRecoverCount++;
+      tierRecoverCooldown = 900;
+      fastFrames = 0;
+      recoverCooldown = 120;
+    }
+  }
+
+  // 画質リセット：学習キャッシュを消して初期ティアへ戻し、再測定する
+  function resetPerfProfile() {
+    clearPerfProfile();
+    perfCap30 = false;
+    tierLocked = false;
+    scaleLocked = false;
+    tierRecoverCount = 0;
+    tierRecoverCooldown = 0;
+    recoverCooldown = 0;
+    slowScore = 0;
+    severeFrames = 0;
+    fastFrames = 0;
+    perfSavePending = false;
+    perfStableFrames = 0;
+    qualityTier = isMobile ? 1 : 0;
+    renderScale = 1.0;
+    pushQualityToWasm();
+    sizeDirty = true;
+    syncSize();
+    adaptiveSkipFrames = 8;
+    wakeLoop();
+  }
 
   // 静止スリープから即座に 1 フレーム目で再開する統一入口（WASM の rest_frames も解除する）
   function wakeLoop() {
@@ -1893,26 +2133,37 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     if (!isGlReady()) return;
     if (!force && !sizeDirty) return;
     sizeDirty = false;
-    const dpr = Math.min(isMobile ? 1.5 : 2, window.devicePixelRatio || 1);
     const cssW = canvas.clientWidth || window.innerWidth;
     const cssH = canvas.clientHeight || window.innerHeight;
+    // モバイル／タブレット（iPad を含む）は総ピクセル数キャップで DPR を抑える
+    baseDpr = Math.min(isMobile ? 1.5 : 2.0, window.devicePixelRatio || 1);
+    const cssPixels = Math.max(1, cssW * cssH);
+    const dpr = isMobile
+      ? Math.max(1.0, Math.min(baseDpr, Math.sqrt(MOBILE_MAX_PIXELS / cssPixels)))
+      : baseDpr;
+    appliedDpr = dpr;
     const w = Math.max(1, Math.round(cssW * dpr));
     const h = Math.max(1, Math.round(cssH * dpr));
     const rw = Math.max(1, Math.round(w * renderScale));
     const rh = Math.max(1, Math.round(h * renderScale));
     sizeCssW = cssW;
     sizeCssH = cssH;
-    if (w !== outW || h !== outH || rw !== renW || rh !== renH) {
-      outW = w; outH = h; renW = rw; renH = rh;
+    // outW/outH も rw/rh と同じ値になるため、比較は実描画解像度（rw/rh）で行う
+    // （w/h と比較すると renderScale < 1.0 のときサイズ不変でも毎回 FBO を再生成してしまう）
+    if (rw !== outW || rh !== outH || rw !== renW || rh !== renH) {
+      // Pass 5（Composite）も renW×renH に連動させ、解像度スケールを最終合成まで効かせる
+      // （拡大表示は CSS 100% 経由でハードウェアコンポジタに委ねる）
+      outW = rw; outH = rh; renW = rw; renH = rh;
       canvas.width = outW;
       canvas.height = outH;
       if (wasmExports && wasmExports.app_resize && appHandle) {
         wasmExports.app_resize(appHandle, renW, renH, outW, outH);
       }
       // FBO 再生成直後のスパイクは適応的解像度の判定から除外する
-      adaptiveSkipFrames = 6;
-      slowFrames = 0;
+      adaptiveSkipFrames = Math.max(adaptiveSkipFrames, 6);
       fastFrames = 0;
+      slowScore = 0;
+      severeFrames = 0;
     }
   }
 
@@ -2152,6 +2403,13 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     playTestTone();
   });
 
+  // 診断 HUD 専用：学習キャッシュを破棄して初期ティアへ戻し、実測をやり直す（通常画面には出さない）
+  btnPerfReset.addEventListener('click', () => {
+    markUserInput();
+    resetPerfProfile();
+    if (diagOpen) updateDiagText();
+  });
+
   function readGameInfo() {
     if (!wasmExports || typeof wasmExports.app_game_info !== 'function' || !appHandle) {
       return { phase: 0, a: 0, b: 0, qIdx: 0, rangeMode: 0, answerMode: 0, elapsedDs: 0, finishDs: 0, bestDs: 0, streak: 0, mistakes: 0, histCnt: 0, inputLen: 0, zoomOut: 0, rankOpen: 0, rankBlend: 0, prFeed: 0, rankCnt: 0, modeOpen: 0, modeBlend: 0, isBusy: 0 };
@@ -2171,10 +2429,13 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     const pNames = ['IDLE', 'PLAY', 'ERR', 'PRINT', 'FIN', 'STOP'];
     const rNames = ['1-9', '2-9', '6-9+'];
     const aNames = ['積', '乗数', '被乗数', '両方'];
+    // 例: MODE: mobile(T1) | CAP: 60fps | DC: 42 / PC は desktop(PC) / 30fps 固定時は CAP: 30fps(perf)
+    const tierTag = qualityTier === 0 ? 'PC' : ('T' + (qualityTier - 1));
+    const capTag = `CAP: ${targetFps}fps${perfCap30 ? '(perf)' : ''}`;
     diagText.textContent =
       `FPS: ${fpsEma.toFixed(1)} (worst ${worstMs.toFixed(1)}ms)\n` +
-      `MODE: ${isMobile ? 'mobile' : 'desktop'} | CAP: ${targetFps}fps | DC: ${drawCalls}\n` +
-      `CPU: ${cpuMs.toFixed(2)}ms | RES: ${renW}x${renH} / ${outW}x${outH} (${renderScale.toFixed(2)}x)\n` +
+      `MODE: ${isMobile ? 'mobile' : 'desktop'}(${tierTag}) | ${capTag} | DC: ${drawCalls}\n` +
+      `CPU: ${cpuMs.toFixed(2)}ms | RES: ${renW}x${renH} / ${outW}x${outH} (${renderScale.toFixed(2)}x) DPR ${appliedDpr.toFixed(2)}/${baseDpr.toFixed(2)}\n` +
       `STATE: ${resting ? 'resting' : 'active'} | VIEW: ${viewMode}\n` +
       `GAME: ${pNames[gi.phase] || gi.phase} Q${Math.min(20, gi.qIdx + 1)}/20 [${aNames[gi.answerMode] || gi.answerMode} / ${rNames[gi.rangeMode] || gi.rangeMode}] ${formatDs(gi.elapsedDs)}\n` +
       `AUDIO: ${audioState.ready}/${audioState.total} ${audioState.ac ? audioState.ac.state : 'idle'} pk=${audioState.peak.toFixed(3)} | ERR:${errors.length}`;
@@ -2230,9 +2491,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       if (typeof wasmExports.app_reset_render === 'function') {
         wasmExports.app_reset_render(appHandle);
       }
-      if (typeof wasmExports.app_set_quality === 'function') {
-        wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
-      }
+      // コンテキスト復帰時は現在の品質ティアを再適用する
+      pushQualityToWasm();
       outW = 0; outH = 0; renW = 0; renH = 0;
       sizeCssW = 0; sizeCssH = 0;
       sizeDirty = true;
@@ -2243,10 +2503,11 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         }
       }
       restoreCount++;
-      // コンテキスト復帰直後は判定を 6 フレーム除外し、rAF スリープからも復帰する
+      // コンテキスト復帰直後は判定を 6 フレーム除外し、判定カウンタをリセットする
       adaptiveSkipFrames = 6;
-      slowFrames = 0;
       fastFrames = 0;
+      slowScore = 0;
+      severeFrames = 0;
       prevRafTs = 0;
       hideGlNotice();
       wakeLoop();
@@ -2291,39 +2552,72 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   }
 
   function updateAdaptiveScale(ms) {
-    // 初回操作前や手動固定中はスケールを落とさない
-    if (!interacted || scaleLocked || resting) return;
-    // FBO 再生成・可視復帰・コンテキスト復帰直後のスパイクは判定から除外する
+    // 完全待機（静止スリープ中）は評価しない
+    if (resting) return;
+    // 起動直後（adaptiveSkipFrames = 8）や FBO 再生成・可視復帰直後のスパイクは判定から除外する
+    // （カウンタの減算は loop 側で行うため、30fps 固定中でもスキップが消化される）
     if (adaptiveSkipFrames > 0) {
-      adaptiveSkipFrames--;
-      slowFrames = 0;
-      fastFrames = 0;
+      slowScore = 0;
+      severeFrames = 0;
       return;
     }
+    // 手動固定（?tier= と ?scale= の両方）の間は実測評価を行わない
+    if (scaleLocked && tierLocked) return;
     if (recoverCooldown > 0) recoverCooldown--;
-    if (ms > expectedMs * 1.35) {
-      slowFrames++;
+    if (tierRecoverCooldown > 0) tierRecoverCooldown--;
+
+    if (ms > 48.0) {
+      // 超重度遅延（約 20fps 未満）
+      severeFrames++;
+      slowScore += 4;
       fastFrames = 0;
-      if (slowFrames >= 24 && renderScale > 0.60) {
-        renderScale = Math.max(0.60, Math.round((renderScale - 0.10) * 100) / 100);
-        slowFrames = 0;
-        recoverBackoff = Math.min(600, recoverBackoff * 2);
-        recoverCooldown = recoverBackoff;
-        sizeDirty = true;
-        syncSize();
-      }
+    } else if (ms > 30.0) {
+      // 重度遅延（約 33fps 未満）
+      severeFrames = 0;
+      slowScore += 3;
+      fastFrames = 0;
+    } else if (ms > expectedMs * 1.35) {
+      // 軽度遅延（期待間隔の 1.35 倍超）
+      severeFrames = 0;
+      slowScore += 1;
+      fastFrames = 0;
     } else if (ms < expectedMs * 1.15) {
+      // 余裕あり（期待間隔の 1.15 倍未満）
+      severeFrames = 0;
+      slowScore = Math.max(0, slowScore - 1);
       fastFrames++;
-      slowFrames = 0;
-      if (fastFrames >= 60 && recoverCooldown === 0 && renderScale < 1.0) {
-        renderScale = Math.min(1.0, Math.round((renderScale + 0.10) * 100) / 100);
-        fastFrames = 0;
-        recoverCooldown = 90;
-        sizeDirty = true;
-        syncSize();
-      }
     } else {
-      slowFrames = Math.max(0, slowFrames - 1);
+      // 中間帯（90Hz = 22.2ms などで誤降格しないよう減点のみ）
+      severeFrames = 0;
+      slowScore = Math.max(0, slowScore - 1);
+    }
+
+    if (slowScore >= 24 || severeFrames >= 6) {
+      const superSevere = severeFrames >= 6;
+      slowScore = 0;
+      severeFrames = 0;
+      if (isMobile && !tierLocked && superSevere && qualityTier < 3) {
+        // 超重度スキップ：解像度刻みを待たず即座に次ティアへ降格し、そのティアの初期スケールを適用する
+        applyQualityTier(qualityTier + 1, tierEntryScale(qualityTier + 1));
+      } else if (scaleLocked) {
+        // 解像度固定時は解像度ラダーを動かさない
+      } else if (isMobile && !tierLocked) {
+        demoteMobile();
+      } else if (isMobile) {
+        // ティア固定・解像度のみティア範囲内で段階低下
+        const lo = TIER_SCALE_MIN[qualityTier] || 0.55;
+        if (renderScale > lo + 1e-6) {
+          setRenderScaleValue(Math.max(lo, Math.round((renderScale - 0.10) * 100) / 100));
+        }
+      } else {
+        demoteDesktop(superSevere);
+      }
+      return;
+    }
+
+    // 回復（一時的なスパイクからの復帰）
+    if (fastFrames >= 90 && recoverCooldown === 0) {
+      recoverPerfStep();
     }
   }
 
@@ -2348,8 +2642,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       prevRafTs = 0;
       // 可視復帰直後はスパイク除外＆判定カウンタをリセット
       adaptiveSkipFrames = 6;
-      slowFrames = 0;
       fastFrames = 0;
+      slowScore = 0;
+      severeFrames = 0;
       wakeLoop();
       if (!rafId && wasmExports && appHandle) {
         rafId = requestAnimationFrame(loop);
@@ -2380,10 +2675,11 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     if (pendingMove) flushPendingMove();
 
     // 120Hz/90Hz端末も最大60fps上限＋穏やかアイドル2.5秒経過で30fps自動省電力化
+    // Tier 2 で perfCap30 が立っている間は常時 30fps の安定ペーシング（minIntervalMs = 32.5）
     const isBusy = (wasmExports && typeof wasmExports.app_game_info === 'function' && appHandle)
       ? (wasmExports.app_game_info(appHandle, 20) | 0)
       : 1;
-    const want30 = (isBusy === 0) && ((ts - lastInputTs) >= 2500);
+    const want30 = perfCap30 || ((isBusy === 0) && ((ts - lastInputTs) >= 2500));
     targetFps = want30 ? 30 : 60;
     const minIntervalMs = want30 ? 32.5 : 15.5;
 
@@ -2392,10 +2688,14 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
 
     const elapsedMs = lastDrawTs ? (ts - lastDrawTs) : 16.67;
-    const rawDt = Math.max(0.001, Math.min(0.1, elapsedMs * 0.001));
+    // スパイク除外フレームを消化する（30fps 固定中でも減算されるよう loop 側で行う）
+    if (adaptiveSkipFrames > 0) adaptiveSkipFrames--;
+    // 低 FPS・一時的な引っ掛かりでも経過時間が実時間どおり進むよう、上限を 2.0 秒まで許容する
+    // （タブ離脱・スリープからの復帰時は visibilitychange で lastDrawTs = 0 にリセット済み）
+    const rawDt = Math.max(0.001, Math.min(2.0, elapsedMs * 0.001));
     lastTs = ts;
     lastDrawTs = ts;
-    const instFps = 1 / rawDt;
+    const instFps = 1000 / Math.max(1, elapsedMs);
     fpsEma = fpsEma * 0.92 + instFps * 0.08;
     if (elapsedMs > worstMs && frameCounter > 8) worstMs = elapsedMs;
 
@@ -2403,6 +2703,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     if (targetFps === 60) {
       updateAdaptiveScale(elapsedMs);
     }
+    tickPerfSave();
     pollAudioTelemetry(ts);
 
     if (diagOpen && (frameCounter % 6 === 0)) {
@@ -2417,6 +2718,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
 
   async function boot() {
     try {
+      // 端末実測オート調整の初期ティア決定（キャッシュ復元 → URL 強制指定）
+      initPerfProfile();
       const ctx = await acquireWebGL2WithRetry();
       if (!ctx) {
         const supported = typeof window.WebGL2RenderingContext !== 'undefined';
@@ -2456,10 +2759,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         const sz = wasmExports.app_state_size() >>> 0;
         const ptr = wasmExports.blood_alloc(sz, 16) >>> 0;
         appHandle = wasmExports.app_init(ptr, seed, reduced) >>> 0;
-        // モバイル品質プロファイルを app_bake 前に適用（シャドウ解像度・シェーダータップ数）
-        if (typeof wasmExports.app_set_quality === 'function') {
-          wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
-        }
+        // 品質ティアを app_bake 前に適用（シャドウ解像度・MSAA/Bloom 構成・シェーダ品質）
+        pushQualityToWasm();
         // 保存済みベストタイムを全12区分（4回答モード × 3出題レンジ）同期
         if (typeof wasmExports.app_set_best === 'function') {
           for (let am = 0; am < 4; am++) {
@@ -2502,7 +2803,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, displayIntervalMs, expectedMs, loopSleeping, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps, isFullscreen: isNativeFullscreen(), canFullscreen: canNativeFullscreen(), isStandalone: isStandaloneMode() }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, qualityTier, perfCap30, baseDpr, appliedDpr, displayIntervalMs, expectedMs, loopSleeping, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps, isFullscreen: isNativeFullscreen(), canFullscreen: canNativeFullscreen(), isStandalone: isStandaloneMode() }; },
         get activeScreen() { return activeScreen; },
         get game() { return readGameInfo(); },
         get audio() {
@@ -2606,6 +2907,18 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
           sizeDirty = true;
           syncSize();
           wakeLoop();
+        },
+        // テスト用：任意の品質ティアへ即座に切替（以後は自動調整をロック）
+        setQuality(tier) {
+          tierLocked = true;
+          applyQualityTier(Number(tier) | 0);
+          wakeLoop();
+          return qualityTier;
+        },
+        // テスト用：学習キャッシュを破棄して初期ティアへ戻す
+        resetPerfProfile() {
+          resetPerfProfile();
+          return qualityTier;
         },
         simulateContextLoss() {
           wakeLoop();

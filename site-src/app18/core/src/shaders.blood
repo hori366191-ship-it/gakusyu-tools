@@ -83,7 +83,8 @@ uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uNixieGlow;
 uniform float uHoverBoost;
-uniform float uMobile;
+// 品質ティア（0.0=PC High / 1.0=Tier 0 / 2.0=Tier 1 / 3.0=Tier 2）
+uniform float uQuality;
 
 out vec4 oColor;
 
@@ -112,11 +113,14 @@ float vnoise(vec2 p) {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+// オクターブ数は品質ティアで切替（PC: 4 / Tier 0: 3 / Tier 1・2: 2）
 float fbm4(vec2 p) {
     float s = 0.0;
     float a = 0.5;
     mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    int oct = uQuality < 0.5 ? 4 : (uQuality < 1.5 ? 3 : 2);
     for (int i = 0; i < 4; i++) {
+        if (i >= oct) break;
         s += a * vnoise(p);
         p = rot * p * 2.03 + vec2(17.3, 9.2);
         a *= 0.5;
@@ -171,7 +175,8 @@ vec3 workshopEnv(vec3 R, float rough) {
         + bounce;
 }
 
-// 回転ポアソン ソフトシャドウ（PC: 16タップ 2048px / モバイル: 8タップ 1024px）
+// 回転ポアソン ソフトシャドウ
+// Tier 0: 2048px 16タップ / Tier 1: 1024px 8タップ / Tier 2: 1024px 4タップ / Tier 3: 512px 4タップ
 float sampleShadow(vec4 lp, vec3 N, vec3 L) {
     vec3 proj = lp.xyz / max(lp.w, 1e-5);
     proj = proj * 0.5 + 0.5;
@@ -183,7 +188,25 @@ float sampleShadow(vec4 lp, vec3 N, vec3 L) {
     float ang = hash21(gl_FragCoord.xy) * 6.283185;
     float ca = cos(ang), sa = sin(ang);
     mat2 rot = mat2(ca, -sa, sa, ca);
-    if (uMobile > 0.5) {
+    if (uQuality >= 1.5) {
+        // Tier 1 / Tier 2: 4 タップ（Tier 2 は 512px マップ）
+        float invRes = uQuality < 2.5 ? 1024.0 : 512.0;
+        float spread = uQuality < 2.5 ? 1.45 : 2.2;
+        vec2 texel = vec2(1.0 / invRes) * spread;
+        const vec2 offs4[4] = vec2[4](
+            vec2(-0.942, -0.399), vec2(0.945, -0.768),
+            vec2(-0.094, -0.929), vec2(0.344, 0.293)
+        );
+        float sum = 0.0;
+        for (int i = 0; i < 4; i++) {
+            vec2 uv = proj.xy + (rot * offs4[i]) * texel;
+            float d = texture(uShadowMap, uv).r;
+            sum += (proj.z - bias <= d) ? 1.0 : 0.0;
+        }
+        return sum * 0.25;
+    }
+    if (uQuality >= 0.5) {
+        // Tier 0: 1024px 8 タップ
         vec2 texel = vec2(1.0 / 1024.0) * 1.45;
         const vec2 offs8[8] = vec2[8](
             vec2(-0.942, -0.399), vec2(0.945, -0.768),
@@ -199,6 +222,7 @@ float sampleShadow(vec4 lp, vec3 N, vec3 L) {
         }
         return sum * 0.125;
     }
+    // PC High: 2048px 16 タップ
     vec2 texel = vec2(1.0 / 2048.0) * 1.75;
     const vec2 offs[16] = vec2[16](
         vec2(-0.942, -0.399), vec2(0.945, -0.768),
@@ -911,16 +935,25 @@ void main() {
         float nixBackShield = mix(0.14, 1.0, smoothstep(-2.35, -1.75, vWorldPos.z));
         // レシート紙自身(matId==3)はさらに控えめな照り返しにして清潔な白感を守る
         float recShield = (matId > 2.5 && matId < 3.5) ? 0.10 : nixBackShield;
+        // Tier 2（uQuality >= 2.5）は左右 2 代表点（強度 2 倍）へ集約し、照り返しの印象を保ちつつ計算量を半減する
         const float nxs[4] = float[4](-8.80, -5.85, -2.45, -0.70);
+        const float nxs2[2] = float[2](-7.32, -1.58);
+        int nixN = uQuality < 2.5 ? 4 : 2;
+        float nixGain = uQuality < 2.5 ? 1.0 : 2.0;
         for (int i = 0; i < 4; i++) {
-            vec3 np = vec3(nxs[i], 1.50, -0.35);
+            if (i >= nixN) break;
+            float nx = nxs[i];
+            if (uQuality >= 2.5) {
+                nx = i == 0 ? nxs2[0] : nxs2[1];
+            }
+            vec3 np = vec3(nx, 1.50, -0.35);
             vec3 dn = np - vWorldPos;
             float d2 = dot(dn, dn) + 0.95;
             vec3 ln = dn * inversesqrt(d2);
             float ndln = max(dot(N, ln), 0.0);
             vec3 hn = safeNorm(ln + V);
             float sn = pow(max(dot(N, hn), 0.0), mix(38.0, 5.0, rough));
-            vec3 nc = vec3(1.0, 0.24, 0.015) * (3.15 * uNixieGlow * recShield * calcZoneFade / d2);
+            vec3 nc = vec3(1.0, 0.24, 0.015) * (3.15 * nixGain * uNixieGlow * recShield * calcZoneFade / d2);
             lo += (albedo * (1.0 - metal) * 0.90 + f0 * sn * 1.15) * nc * (0.20 + 0.80 * ndln);
         }
 
@@ -1234,7 +1267,8 @@ uniform sampler2D uDepth;
 uniform sampler2D uBloomTight;
 uniform sampler2D uBloomWide;
 uniform vec2 uInvRes;
-uniform float uMobile;
+// 品質ティア（0.0=PC High / 1.0=Tier 0 / 2.0=Tier 1 / 3.0=Tier 2）
+uniform float uQuality;
 out vec4 oColor;
 
 float hash21(vec2 p) {
@@ -1268,78 +1302,107 @@ vec3 pbrNeutralToneMap(vec3 color) {
 void main() {
     vec3 col = texture(uScene, vUv).rgb;
     vec3 bTight = texture(uBloomTight, vUv).rgb;
-    vec3 bWide  = texture(uBloomWide, vUv).rgb;
     if (any(isnan(col)) || any(isinf(col))) col = vec3(0.0);
     if (any(isnan(bTight)) || any(isinf(bTight))) bTight = vec3(0.0);
-    if (any(isnan(bWide)) || any(isinf(bWide))) bWide = vec3(0.0);
+    // ワイド Bloom は Tier 0（uQuality < 1.5）のみ参照する
+    vec3 bWide = vec3(0.0);
+    if (uQuality < 1.5) {
+        bWide = texture(uBloomWide, vUv).rgb;
+        if (any(isnan(bWide)) || any(isinf(bWide))) bWide = vec3(0.0);
+    }
 
     // 軽いコントラスト適応シャープニング（CAS風：金属エッジ・配線・文字を写真のようにカリッと立てる）
-    vec3 cL = texture(uScene, vUv - vec2(uInvRes.x, 0.0)).rgb;
-    vec3 cR = texture(uScene, vUv + vec2(uInvRes.x, 0.0)).rgb;
-    vec3 cU = texture(uScene, vUv - vec2(0.0, uInvRes.y)).rgb;
-    vec3 cD = texture(uScene, vUv + vec2(0.0, uInvRes.y)).rgb;
-    vec3 avgN = (cL + cR + cU + cD) * 0.25;
-    vec3 sharp = col + clamp(col - avgN, vec3(-0.18), vec3(0.18)) * 0.34;
-    col = max(sharp, vec3(0.0));
+    // Tier 2（uQuality >= 2.5）は省略して帯域を節約する
+    if (uQuality < 2.5) {
+        vec3 cL = texture(uScene, vUv - vec2(uInvRes.x, 0.0)).rgb;
+        vec3 cR = texture(uScene, vUv + vec2(uInvRes.x, 0.0)).rgb;
+        vec3 cU = texture(uScene, vUv - vec2(0.0, uInvRes.y)).rgb;
+        vec3 cD = texture(uScene, vUv + vec2(0.0, uInvRes.y)).rgb;
+        vec3 avgN = (cL + cR + cU + cD) * 0.25;
+        vec3 sharp = col + clamp(col - avgN, vec3(-0.18), vec3(0.18)) * 0.34;
+        col = max(sharp, vec3(0.0));
+    }
 
-    // 多半径回転深度SSAO（PC: 8方向×2層=16タップ / モバイル: 4方向×2層=8タップ・重み2倍で濃さ同等維持）
-    float zc = linearDepth(texture(uDepth, vUv).r);
-    float ang = hash21(gl_FragCoord.xy) * 6.283185;
-    float ca = cos(ang), sa = sin(ang);
-    mat2 rot = mat2(ca, -sa, sa, ca);
-    const vec2 dirs[8] = vec2[8](
-        vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
-        vec2(0.707, 0.707), vec2(-0.707, 0.707), vec2(0.707, -0.707), vec2(-0.707, -0.707)
-    );
-    float occNear = 0.0;
-    float occFar = 0.0;
-    float ao;
-    if (uMobile > 0.5) {
-        for (int i = 0; i < 4; i++) {
-            vec2 d = rot * dirs[i];
-            float zn = linearDepth(texture(uDepth, vUv + d * uInvRes * 2.8).r);
-            float dzN = zc - zn;
-            if (dzN > 0.022 && dzN < 1.7) {
-                occNear += smoothstep(0.022, 0.42, dzN) * (1.0 - dzN / 1.7);
+    // 多半径回転深度SSAO
+    // Tier 0: 8方向×2層=16タップ / Tier 1: 4方向×2層=8タップ / Tier 2: 4タップ1層(半径5.2) / Tier 3: OFF(ao=1.0)
+    float ao = 1.0;
+    if (uQuality < 2.5) {
+        float zc = linearDepth(texture(uDepth, vUv).r);
+        float ang = hash21(gl_FragCoord.xy) * 6.283185;
+        float ca = cos(ang), sa = sin(ang);
+        mat2 rot = mat2(ca, -sa, sa, ca);
+        const vec2 dirs[8] = vec2[8](
+            vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
+            vec2(0.707, 0.707), vec2(-0.707, 0.707), vec2(0.707, -0.707), vec2(-0.707, -0.707)
+        );
+        float occNear = 0.0;
+        float occFar = 0.0;
+        if (uQuality < 0.5) {
+            for (int i = 0; i < 8; i++) {
+                vec2 d = rot * dirs[i];
+                float zn = linearDepth(texture(uDepth, vUv + d * uInvRes * 2.8).r);
+                float dzN = zc - zn;
+                if (dzN > 0.022 && dzN < 1.7) {
+                    occNear += smoothstep(0.022, 0.42, dzN) * (1.0 - dzN / 1.7);
+                }
+                float zf = linearDepth(texture(uDepth, vUv + d * uInvRes * 10.5).r);
+                float dzF = zc - zf;
+                if (dzF > 0.055 && dzF < 3.4) {
+                    occFar += smoothstep(0.055, 0.90, dzF) * (1.0 - dzF / 3.4);
+                }
             }
-            float zf = linearDepth(texture(uDepth, vUv + d * uInvRes * 10.5).r);
-            float dzF = zc - zf;
-            if (dzF > 0.055 && dzF < 3.4) {
-                occFar += smoothstep(0.055, 0.90, dzF) * (1.0 - dzF / 3.4);
+            ao = 1.0 - clamp(occNear * 0.088 + occFar * 0.044, 0.0, 0.60);
+        } else if (uQuality < 1.5) {
+            for (int i = 0; i < 4; i++) {
+                vec2 d = rot * dirs[i];
+                float zn = linearDepth(texture(uDepth, vUv + d * uInvRes * 2.8).r);
+                float dzN = zc - zn;
+                if (dzN > 0.022 && dzN < 1.7) {
+                    occNear += smoothstep(0.022, 0.42, dzN) * (1.0 - dzN / 1.7);
+                }
+                float zf = linearDepth(texture(uDepth, vUv + d * uInvRes * 10.5).r);
+                float dzF = zc - zf;
+                if (dzF > 0.055 && dzF < 3.4) {
+                    occFar += smoothstep(0.055, 0.90, dzF) * (1.0 - dzF / 3.4);
+                }
             }
+            ao = 1.0 - clamp(occNear * 0.176 + occFar * 0.088, 0.0, 0.60);
+        } else {
+            for (int i = 0; i < 4; i++) {
+                vec2 d = rot * dirs[i];
+                float zn = linearDepth(texture(uDepth, vUv + d * uInvRes * 5.2).r);
+                float dzN = zc - zn;
+                if (dzN > 0.022 && dzN < 2.4) {
+                    occNear += smoothstep(0.022, 0.55, dzN) * (1.0 - dzN / 2.4);
+                }
+            }
+            ao = 1.0 - clamp(occNear * 0.30, 0.0, 0.55);
         }
-        ao = 1.0 - clamp(occNear * 0.176 + occFar * 0.088, 0.0, 0.60);
-    } else {
-        for (int i = 0; i < 8; i++) {
-            vec2 d = rot * dirs[i];
-            float zn = linearDepth(texture(uDepth, vUv + d * uInvRes * 2.8).r);
-            float dzN = zc - zn;
-            if (dzN > 0.022 && dzN < 1.7) {
-                occNear += smoothstep(0.022, 0.42, dzN) * (1.0 - dzN / 1.7);
-            }
-            float zf = linearDepth(texture(uDepth, vUv + d * uInvRes * 10.5).r);
-            float dzF = zc - zf;
-            if (dzF > 0.055 && dzF < 3.4) {
-                occFar += smoothstep(0.055, 0.90, dzF) * (1.0 - dzF / 3.4);
-            }
-        }
-        ao = 1.0 - clamp(occNear * 0.088 + occFar * 0.044, 0.0, 0.60);
     }
 
     // 画面最外周のみの極微細な実写単焦点レンズ色収差（四隅の金属エッジが虹滲みしないアポクロマート級の透明感！）
     // 中央領域（重み 0）は 2 テクスチャ参照を丸ごとスキップ（数式上は完全同一）
+    // 色収差は Tier 0 / Tier 1（uQuality < 1.5）のみ有効
     vec2 q = vUv * 2.0 - 1.0;
     float r2 = dot(q, q);
-    float caW = smoothstep(0.55, 1.35, r2) * 0.26;
-    if (caW > 0.001) {
-        vec2 caShift = q * (r2 * 0.16) * uInvRes;
-        float colR = texture(uScene, vUv + caShift).r;
-        float colB = texture(uScene, vUv - caShift).b;
-        col = mix(col, vec3(colR, col.g, colB), caW);
+    if (uQuality < 1.5) {
+        float caW = smoothstep(0.55, 1.35, r2) * 0.26;
+        if (caW > 0.001) {
+            vec2 caShift = q * (r2 * 0.16) * uInvRes;
+            float colR = texture(uScene, vUv + caShift).r;
+            float colB = texture(uScene, vUv - caShift).b;
+            col = mix(col, vec3(colR, col.g, colB), caW);
+        }
     }
 
-    // 2段Bloom合成（タイト芯グロー0.48 + ワイド大気ハロー0.42）
-    col = col * ao + bTight * 0.48 + bWide * 0.42;
+    // Bloom 合成（Tier 0: タイト 0.48 + ワイド 0.42 / Tier 1: タイト 0.72 / Tier 2: タイト 0.78）
+    if (uQuality < 1.5) {
+        col = col * ao + bTight * 0.48 + bWide * 0.42;
+    } else if (uQuality < 2.5) {
+        col = col * ao + bTight * 0.72;
+    } else {
+        col = col * ao + bTight * 0.78;
+    }
 
     // 参照画像の一眼レフ適正露出・澄んだ抜け感・自然な周辺減光（四隅の小物まで階調豊かに！）
     float vig = clamp(1.0 - r2 * 0.23, 0.56, 1.0);

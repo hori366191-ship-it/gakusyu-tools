@@ -65,14 +65,17 @@ pub fn app_init(handle: u32, seed: u32, reduced: u32) -> u32 {
     handle
 }
 
+// 品質ティア設定（0=PC High / 1=Tier 0 / 2=Tier 1 / 3=Tier 2）。app_bake 前でも後でも呼べる
 @export("app_set_quality")
-pub fn app_set_quality(handle: u32, mobile: u32) {
+pub fn app_set_quality(handle: u32, quality: u32) {
     if handle == 0 { return }
-    provide { std.Unsafe } {
-        let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
-        let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
-        app18.app.app_set_quality(mut st, mobile != 0)
-        std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+    provide { WasmEnv, GlLive } {
+        provide { std.Unsafe } {
+            let ptr = std.ffi.MutPtr.from_raw<app18.app.AppState>(handle.to_u64())
+            let st = std.ffi.MutPtr.read<app18.app.AppState>(ptr)
+            app18.app.app_set_quality(mut st, quality)
+            std.ffi.MutPtr.write<app18.app.AppState>(ptr, st)
+        }
     }
 }
 
