@@ -2189,6 +2189,24 @@
     }
   }
 
+  // スマホ縦画面専用の簡易モード2段レイアウト定数（上行: 日本語お題 / 下行: 英単語入力）
+  // renderer.blood の SIMPLE_PLAY_ZOOM_PORTRAIT_ASPECT_THRESHOLD (0.65) と単一境界で完全統一し、
+  // aspect < 0.65（スマホ縦）のみ 2 段表示・強ズーム、aspect >= 0.65（iPad縦・正方形・横画面すべて）は標準 1 行 2 カラム＋紙右端まで全露出に統一する
+  const SIMPLE_STACKED_ASPECT_THRESHOLD = 0.65;
+  const SIMPLE_STACKED_RIGHT_EDGE = 840;
+  const SIMPLE_STACKED_PROMPT_OFFSET_Y = 66;
+
+  function isSimpleStackedViewport(opts) {
+    const o = opts || {};
+    const aspect = Number(o.aspect);
+    return !!o.simpleMode && Number.isFinite(aspect) && aspect > 0 && aspect < SIMPLE_STACKED_ASPECT_THRESHOLD;
+  }
+
+  function shouldUseSimpleStackedPrompt(opts) {
+    const o = opts || {};
+    return isSimpleStackedViewport(o) && !!o.isPracticing && !o.finished && !!o.hasTarget;
+  }
+
   function computeSimplePaperRowLayout(opts) {
     const o = opts || {};
     const kind = o.kind || 'active';
@@ -2197,14 +2215,17 @@
     const defaultColX = 536;
     const defaultRightEdge = 934;
     const count = Math.max(0, Math.min(22, Number(o.charCount) || 0));
+    const hasMaxRightEdge = Number.isFinite(Number(o.maxRightEdge)) && Number(o.maxRightEdge) > 0;
+    const maxRightEdge = hasMaxRightEdge ? Math.round(Number(o.maxRightEdge)) : null;
 
     if (kind === 'active') {
       const leftEndX = count > 0 ? (marginX + (count - 0.5) * baseCharStep + 20) : marginX;
-      const rightEdge = o.rightEdge || (
+      let rightEdge = o.rightEdge || (
         leftEndX > 520
           ? Math.min(994, defaultRightEdge + Math.round((leftEndX - 520) * 0.32))
           : defaultRightEdge
       );
+      if (maxRightEdge !== null) rightEdge = Math.min(rightEdge, maxRightEdge);
       const rightStartX = Math.max(defaultColX, Math.ceil(leftEndX + 16));
       const rightMaxW = Math.max(0, rightEdge - rightStartX);
       return {
@@ -2218,16 +2239,22 @@
       };
     }
 
-    const rightEdge = o.rightEdge || defaultRightEdge;
+    let rightEdge = o.rightEdge || defaultRightEdge;
+    if (maxRightEdge !== null) rightEdge = Math.min(rightEdge, maxRightEdge);
+    const shrinkDelta = Math.max(0, defaultRightEdge - rightEdge);
     const rawLeftEnd = marginX + Math.max(count, 1) * baseCharStep + 38;
     if (kind === 'wrong') {
+      const compressTrigger = 574 - shrinkDelta;
+      const compressTarget = Math.max(marginX + 160, 530 - shrinkDelta);
+      const markCap = Math.max(marginX + 184, 564 - shrinkDelta);
+      const minRightStart = Math.max(360, 430 - Math.round(shrinkDelta * 0.5));
       let charStep = baseCharStep;
-      if (count > 0 && rawLeftEnd > 574) {
-        charStep = Math.max(15, (530 - marginX) / count);
+      if (count > 0 && rawLeftEnd > compressTrigger) {
+        charStep = Math.max(13, (compressTarget - marginX) / count);
       }
-      const markX = Math.min(564, Math.round(marginX + Math.max(count, 1) * charStep + (charStep < baseCharStep ? 18 : 24)));
+      const markX = Math.min(markCap, Math.round(marginX + Math.max(count, 1) * charStep + (charStep < baseCharStep ? 18 : 24)));
       const leftEndX = markX + 18;
-      const rightStartX = Math.max(430, leftEndX + 14);
+      const rightStartX = Math.max(minRightStart, leftEndX + 14);
       const rightMaxW = Math.max(0, rightEdge - rightStartX);
       return {
         charStep,
@@ -2241,13 +2268,17 @@
     }
 
     // kind === 'correct'
+    const compressTrigger = 590 - shrinkDelta;
+    const compressTarget = Math.max(marginX + 170, 560 - shrinkDelta);
+    const markCap = Math.max(marginX + 194, 600 - shrinkDelta);
+    const minRightStart = Math.max(410, defaultColX - shrinkDelta);
     let charStep = baseCharStep;
-    if (count > 0 && rawLeftEnd > 590) {
-      charStep = Math.max(16, (560 - marginX) / count);
+    if (count > 0 && rawLeftEnd > compressTrigger) {
+      charStep = Math.max(13, (compressTarget - marginX) / count);
     }
-    const markX = Math.min(600, Math.round(marginX + Math.max(count, 1) * charStep + (charStep < baseCharStep ? 18 : 24)));
+    const markX = Math.min(markCap, Math.round(marginX + Math.max(count, 1) * charStep + (charStep < baseCharStep ? 18 : 24)));
     const leftEndX = markX + 18;
-    const rightStartX = Math.max(defaultColX, leftEndX + 14);
+    const rightStartX = Math.max(minRightStart, leftEndX + 14);
     const rightMaxW = Math.max(0, rightEdge - rightStartX);
     return {
       charStep,
@@ -4403,13 +4434,31 @@
     }, PAPER_MIP_DEBOUNCE_MS);
   }
 
-  // 部分更新の前提となる用紙構造（履歴長・基準行・表示モード・問題状態・ユーザー名）のシグネチャ
+  // 現在のビューポートアスペクト比（syncSize と同一基準の CSS 幅 / 高さ）
+  function getCurrentViewportAspect() {
+    const cssW = Math.max(1, Math.round((typeof window !== 'undefined' && window.innerWidth) || 0));
+    const cssH = Math.max(1, Math.round((typeof window !== 'undefined' && window.innerHeight) || 0));
+    return cssW / cssH;
+  }
+
+  // 部分更新の前提となる用紙構造（履歴長・基準行・表示モード・スマホ縦2段状態・問題状態・ユーザー名）のシグネチャ
   function computePaperStructureSignature() {
     const w = (isPracticing && !quiz.finished) ? currentWord() : null;
+    const aspect = getCurrentViewportAspect();
+    const stackedViewport = isSimpleStackedViewport({ simpleMode, aspect });
+    const stackedActive = shouldUseSimpleStackedPrompt({
+      simpleMode,
+      aspect,
+      isPracticing,
+      finished: quiz.finished,
+      hasTarget: !!w,
+    });
     return [
       paperHistory.length,
       paperViewBase,
       simpleMode ? 1 : 0,
+      stackedViewport ? 1 : 0,
+      stackedActive ? 1 : 0,
       lowercaseMode ? 1 : 0,
       isPracticing ? 1 : 0,
       quiz.index,
@@ -4499,8 +4548,11 @@
     ctx.restore();
   }
 
-  // 簡易モード用：用紙右余白に品詞バッジ＋複数語スタンプ＋日本語お題をテスト用紙風プリプリント
+  // 簡易モード用：用紙右余白（または縦画面2段時の上行）に品詞バッジ＋複数語スタンプ＋日本語お題をテスト用紙風プリプリント
+  // ※既存テスト契約の仮引数リストを維持しつつ、省略可能な第10引数 opts（例: { stacked: true }）を arguments[9] で受け取る
   function drawSimplePromptColumn(ctx, jaText, rawPos, wordCount, startX, rightEdge, y, alpha, tier) {
+    const opts = (arguments.length > 9 && arguments[9]) ? arguments[9] : null;
+    const isStacked = !!(opts && opts.stacked);
     const availTotal = rightEdge - startX;
     if (availTotal < 56) return;
     const MINCHO_FONT = '"Shippori Mincho", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "UD Digi Kyokasho N-R", "BIZ UDPMincho", "Noto Serif JP", "MS PMincho", Georgia, serif';
@@ -4563,9 +4615,17 @@
     if (textMaxW >= 40) {
       const s = String(jaText || '');
       let fontSize = 40;
-      if (compact) fontSize = 30;
-      else if (s.length >= 11) fontSize = 32;
-      else if (s.length >= 8) fontSize = 36;
+      if (isStacked) {
+        if (s.length <= 10) fontSize = 44;
+        else if (s.length <= 14) fontSize = 40;
+        else fontSize = 36;
+      } else if (compact) {
+        fontSize = 30;
+      } else if (s.length >= 11) {
+        fontSize = 32;
+      } else if (s.length >= 8) {
+        fontSize = 36;
+      }
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.font = `700 ${fontSize}px ${MINCHO_FONT}`;
@@ -4811,16 +4871,32 @@
 
     const k = paperHistory.length;
     const isSimplePaper = simpleMode && isPracticing;
+    const currentAspect = getCurrentViewportAspect();
+    const isStackedViewport = isSimpleStackedViewport({ simpleMode, aspect: currentAspect });
+    const activeTarget = isPracticing && !quiz.finished ? currentWord() : null;
+    const isStackedActive = shouldUseSimpleStackedPrompt({
+      simpleMode,
+      aspect: currentAspect,
+      isPracticing,
+      finished: quiz.finished,
+      hasTarget: !!activeTarget,
+    });
+    // スマホ縦 2 段時は直前履歴がペーパーベイル金属バー（1783〜1809）に隠れないよう 2 行ぶん上へ逃がし、右端は 840px 内に収める
+    const stackOffset = isStackedActive ? (PAPER_LINE_STEP * 2) : 0;
+    const historyLayoutExtra = isStackedViewport ? { maxRightEdge: SIMPLE_STACKED_RIGHT_EDGE } : null;
+    lastSimpleStackedViewport = isStackedViewport;
     // フェーズ6：長履歴の巻き戻し用に全描画 Y を paperViewBase 行ぶん下へシフトする
     const paperViewShift = paperViewBase * PAPER_LINE_STEP;
     // 用紙見出し（ログイン中のユーザー名＋識別カラー／未ログイン時はゲスト表記）も全改行数 k と 1:1 同期して上へ流れる
-    const titleY = 1525 - k * PAPER_LINE_STEP + paperViewShift;
+    const titleY = k === 0
+      ? (1525 + paperViewShift)
+      : (1525 - k * PAPER_LINE_STEP - stackOffset + paperViewShift);
     if (titleY > -60 && titleY < h + 240) {
       drawPaperHeader(paperCtx, w, titleY);
     }
     // 確定済み全履歴（空行含む・金属バーの下をくぐって画面上端外まで連綿と上へ積み上がる！）
     for (let i = k - 1; i >= 0; i--) {
-      const ly = PAPER_ACTIVE_Y - (k - i) * PAPER_LINE_STEP + paperViewShift;
+      const ly = PAPER_ACTIVE_Y - (k - i) * PAPER_LINE_STEP - stackOffset + paperViewShift;
       if (ly < -50) break;
       if (ly > h + 60) continue;
       const entry = paperHistory[i];
@@ -4829,7 +4905,7 @@
       const searchWord = resolveWordForSearch(entry);
       const mark = entry.ok === true ? 'ok' : (entry.ok === false ? 'ng' : null);
       if (isSimplePaper && entry.ok === false) {
-        const lay = computeSimplePaperRowLayout({ kind: 'wrong', charCount: dispText.length });
+        const lay = computeSimplePaperRowLayout(Object.assign({ kind: 'wrong', charCount: dispText.length }, historyLayoutExtra));
         drawTypewriterLineLeft(paperCtx, dispText, ly, 46, 'ng', !!entry.strike, lay.charStep, lay.markX);
         let rightStart = lay.rightStartX;
         if (searchWord && ly >= 20 && ly <= h - 20) {
@@ -4844,7 +4920,7 @@
           drawSimpleCorrectionColumn(paperCtx, corrEn, rightStart, lay.rightEdge, ly, isImmediateRetry ? 0.98 : 0.72);
         }
       } else if (isSimplePaper && entry.ok === true) {
-        const lay = computeSimplePaperRowLayout({ kind: 'correct', charCount: dispText.length });
+        const lay = computeSimplePaperRowLayout(Object.assign({ kind: 'correct', charCount: dispText.length }, historyLayoutExtra));
         drawTypewriterLineLeft(paperCtx, dispText, ly, 46, 'ok', false, lay.charStep, lay.markX);
         let rightStart = lay.rightStartX;
         if (searchWord && ly >= 20 && ly <= h - 20) {
@@ -4865,6 +4941,24 @@
           drawPaperSearchIcon(paperCtx, iconCx, ly, 30, 0.84);
           paperSearchHitboxes.push({ x: iconCx - 16, y: ly - 16, w: 32, h: 32, word: searchWord });
         }
+      }
+    }
+    // 縦画面 2 段モード時：現在のお題（上行）を部分更新帯（1916〜2048）より上の固定位置に描画
+    if (isStackedActive && activeTarget) {
+      const promptY = PAPER_ACTIVE_Y - SIMPLE_STACKED_PROMPT_OFFSET_Y + paperViewShift;
+      if (promptY > -60 && promptY < h + 60) {
+        drawSimplePromptColumn(
+          paperCtx,
+          activeTarget.ja,
+          activeTarget.subpos || activeTarget.pos || 'other',
+          countEnglishWords(activeTarget.en),
+          PAPER_MARGIN_X,
+          SIMPLE_STACKED_RIGHT_EDGE,
+          promptY,
+          0.98,
+          activeTarget.tier || 'core',
+          { stacked: true }
+        );
       }
     }
     // フェーズ7 P7-5：現在行帯域の要素（下線・ヒント・入力行・簡易モード右余白）は部分更新と共通描画
@@ -4949,8 +5043,16 @@
     if (typedBuffer.length > 0) {
       drawTypewriterLineLeft(ctx, formatTypedDisplay(typedBuffer.slice(0, 22), lowercaseMode), PAPER_ACTIVE_Y + paperViewShift, 48, null);
     }
-    // 簡易モード ON かつ練習中は、現在入力中の行の右余白に「品詞バッジ＋（複数語スタンプ）＋日本語お題」をプリプリント！
-    if (isSimplePaper && activeTarget) {
+    // 簡易モード ON かつ練習中（横画面 1 行 2 カラム時のみ）、現在入力中の行の右余白に「品詞バッジ＋（複数語スタンプ）＋日本語お題」をプリプリント！
+    const currentAspect = getCurrentViewportAspect();
+    const isStackedActive = shouldUseSimpleStackedPrompt({
+      simpleMode,
+      aspect: currentAspect,
+      isPracticing,
+      finished: quiz.finished,
+      hasTarget: !!activeTarget,
+    });
+    if (isSimplePaper && activeTarget && !isStackedActive) {
       const guideChars = (showUnderlines || showHintGuide) ? Math.min(activeTarget.en.length, 22) : 0;
       const activeChars = Math.max(typedBuffer.length, guideChars);
       const lay = computeSimplePaperRowLayout({ kind: 'active', charCount: activeChars });
@@ -8852,6 +8954,7 @@
   let idleStepUpTimerId = null;
   let syncSizeCssW = 0, syncSizeCssH = 0;
   let syncSizeDebounceTimer = 0;
+  let lastSimpleStackedViewport = null;
   // WASM 側へ app_resize を実際に適用済みか（未適用の間は早期 return / デバウンスを行わない）
   let wasmResizeApplied = false;
   const VIEW_NAMES = ['視点: 俯瞰', '視点: 斜め', '視点: キー', '視点: 印刷機', '視点: ランプ', '視点: 練習', '視点: 紙ズーム'];
@@ -9075,6 +9178,19 @@
     // リサイズ直後は診断 HUD の Res/Out を次フレームで即時同期する（6F 間引きを待たない）
     diagHudImmediate = true;
     syncSizeCssW = cssW; syncSizeCssH = cssH;
+    // スマホ縦 2 段レイアウト境界（aspect < 0.65、renderer.blood と統一）をまたいだ際に用紙全面を再描画する
+    if (typeof isSimpleStackedViewport === 'function' && typeof markPaperFullDirty === 'function') {
+      const nextStackedViewport = isSimpleStackedViewport({
+        simpleMode: typeof simpleMode !== 'undefined' ? simpleMode : false,
+        aspect: cssW / Math.max(1, cssH),
+      });
+      if (typeof lastSimpleStackedViewport !== 'undefined') {
+        if (lastSimpleStackedViewport !== null && lastSimpleStackedViewport !== nextStackedViewport) {
+          markPaperFullDirty();
+        }
+        lastSimpleStackedViewport = nextStackedViewport;
+      }
+    }
     // renderScale 変更だけで outW/outH が不変のときはバックバッファを再確保しない
     if (canvas.width !== outW) canvas.width = outW;
     if (canvas.height !== outH) canvas.height = outH;

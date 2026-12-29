@@ -461,6 +461,24 @@ pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) nee
     ensure_bloom_targets(mut r)
 }
 
+// 視点5 (VIEW_PLAY_ZOOM・簡易モード) のスマホ縦／通常・横画面統一の判定境界とカメラ距離係数
+// template.html の SIMPLE_STACKED_ASPECT_THRESHOLD (0.65) と完全一致させ、カメラと紙面レイアウトのズレを防ぐ
+pub const SIMPLE_PLAY_ZOOM_PORTRAIT_ASPECT_THRESHOLD: f32 = 0.65
+pub const SIMPLE_PLAY_ZOOM_PORTRAIT_K: f32 = 17.9
+pub const SIMPLE_PLAY_ZOOM_UNIFIED_K: f32 = 22.5
+pub const PLAY_ZOOM_MIN_DIST: f32 = 16.2
+
+// 視点5 (VIEW_PLAY_ZOOM) 共通ポーズ計算：
+// 基準点 (tx, 2.05, -0.88) をカメラ上方向 up_cam=(0, 0.22201, -0.97504) へ d の一次式でシフトし、
+// タイプライター手前横バー最下端点 B=(0.0, 0.778, 3.605) を全アスペクト比・全距離 d で NDC Y = -0.96 に固定する
+priv fn play_zoom_pose(tx: f32, d: f32) -> (app19.math.Vec3, app19.math.Vec3) {
+    let shift: f32 = -4.59302 + 0.255367 * d
+    let ty: f32 = 2.05 + shift * 0.22201
+    let tz: f32 = -0.88 - shift * 0.97504
+    (app19.math.v3(tx, ty + d * 0.975, tz + d * 0.222),
+     app19.math.v3(tx, ty, tz))
+}
+
 // 視点カメラ位置（ポインタ追従の視差は全視点で廃止：タップ・ポインタ移動で画面が傾きキー位置がずれる問題を防ぐ）
 priv fn view_pose(mode: u32, aspect: f32, dist_scale: f32, mob_shift_x: f32, simple_mode: bool, paper_shift_x: f32) -> (app19.math.Vec3, app19.math.Vec3) {
     if mode == 0 {
@@ -503,29 +521,26 @@ priv fn view_pose(mode: u32, aspect: f32, dist_scale: f32, mob_shift_x: f32, sim
         (app19.math.v3(tx, ty + d * 0.975, tz + d * 0.222),
          app19.math.v3(tx, ty, tz))
     } else if simple_mode {
-        // 視点5 (VIEW_PLAY_ZOOM・簡易モード): タイプライター完全センター・ズームインカメラ
-        // 印刷機非表示のぶん横幅を詰めて拡大し、全29キーと用紙2カラム（英単語＋右余白日本語お題＋直前赤字添削行）を .play-bar 非干渉で大きく鮮明に収める
-        let safe_asp: f32 = std.f32.max(0.42, aspect)
-        let d_vert: f32 = 15.0
-        let d_horiz: f32 = 21.8 / safe_asp
-        let d: f32 = std.f32.max(d_vert, d_horiz)
-        let tx: f32 = 0.0
-        let ty: f32 = 2.05
-        let tz: f32 = -0.88
-        (app19.math.v3(tx, ty + d * 0.975, tz + d * 0.222),
-         app19.math.v3(tx, ty, tz))
+        // 視点5 (VIEW_PLAY_ZOOM・簡易モード): スマホ縦（aspect < 0.65）vs それ以外すべて横画面統一（aspect >= 0.65）の完全 2 系統
+        // template.html の SIMPLE_STACKED_ASPECT_THRESHOLD (0.65) と単一境界で完全統一する
+        let d: f32 = if aspect < SIMPLE_PLAY_ZOOM_PORTRAIT_ASPECT_THRESHOLD {
+            // スマホ縦専用：左右キー（Q 外縁 -4.4784 〜 BS 外縁 +4.6284、中点 tx=0.075）ギリギリ切り詰め強ズーム（紙は 2 行表示）
+            let safe_asp: f32 = std.f32.max(0.42, aspect)
+            SIMPLE_PLAY_ZOOM_PORTRAIT_K / safe_asp
+        } else {
+            // 通常・横画面統一（iPad 縦・正方形・横画面すべて）：左右に余裕＋紙物理右端 1024px まで画面内（紙は 1 行 2 カラム表示）
+            std.f32.max(PLAY_ZOOM_MIN_DIST, SIMPLE_PLAY_ZOOM_UNIFIED_K / aspect)
+        }
+        play_zoom_pose(0.075, d)
     } else {
-        // 視点5 (VIEW_PLAY_ZOOM・通常モード): 単語練習専用・限界ズームインカメラ（急め俯角約77°）
-        // スマホ横向き(844x390 / 800x360)で「現在行の紙＋大判3段29キー(直径41〜45px)＋密着印刷機テープ」を最大サイズで収める！
+        // 視点5 (VIEW_PLAY_ZOOM・通常モード): 右側印刷機込みのズームイン＆下端固定カメラ
+        // 右側印刷機を画面内に維持しつつ（d_horiz = 24.4 / safe_asp, tx = 1.75）、
+        // 全端末でタイプライター最下端を画面下端ギリギリ（NDC Y = -0.96）へ固定する
         let safe_asp: f32 = std.f32.max(0.42, aspect)
-        let d_vert: f32 = 13.9
+        let d_vert: f32 = PLAY_ZOOM_MIN_DIST
         let d_horiz: f32 = 24.4 / safe_asp
         let d: f32 = std.f32.max(d_vert, d_horiz)
-        let tx: f32 = 1.75
-        let ty: f32 = 2.05
-        let tz: f32 = -0.45
-        (app19.math.v3(tx, ty + d * 0.975, tz + d * 0.222),
-         app19.math.v3(tx, ty, tz))
+        play_zoom_pose(1.75, d)
     }
 }
 

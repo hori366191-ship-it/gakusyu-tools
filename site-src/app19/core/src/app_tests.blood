@@ -557,7 +557,7 @@ test "baked antique oak wood texture has valid 512x512 rgba8 layout and height r
     assert avg_r >= 70 && avg_r <= 210
 }
 
-// Tier 1 テスト 19: スマホ横向き (844x390) + 練習ズーム (VIEW_PLAY_ZOOM=5) で全29キーの画面収容・レイキャスト・大判直径(NDC幅>=0.095)・現在行打点収容を検証
+// Tier 1 テスト 19: スマホ横向き (844x390) + 練習ズーム (VIEW_PLAY_ZOOM=5) で全29キーの画面収容・レイキャスト・大判直径(NDC幅>=0.088)・現在行打点収容を検証
 test "landscape mobile play zoom frames all 29 large keys and active paper line" {
     provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
         let st = app19.app.app_new(20261228, false)
@@ -580,12 +580,12 @@ test "landscape mobile play zoom frames all 29 large keys and active paper line"
             assert ndc.y >= -0.98 && ndc.y <= 0.98
             let hit: i32 = app19.physics.pick_key(st.render.inv_vp, ndc.x, ndc.y, 0.01)
             assert hit == k.to_i32()
-            // 標準丸キー（2段目中央 'G' idx=14）の画面上NDC幅 >= 0.095（844px上で直径40px以上相当）
+            // 標準丸キー（2段目中央 'G' idx=14）の画面上NDC幅 >= 0.088（d_vert=16.2 基準で844px上約37px以上相当）
             if k == 14 {
                 let p_l = app19.math.mat4_transform_pt(vp, app19.math.v3(kx - kr, ky, kz))
                 let p_r = app19.math.mat4_transform_pt(vp, app19.math.v3(kx + kr, ky, kz))
                 let ndc_w: f32 = std.f32.abs(p_r.x - p_l.x)
-                assert ndc_w >= 0.095
+                assert ndc_w >= 0.088
             }
         }
         // 現在行打点 (0.0, 4.18, -2.76) が画面上端内 ny <= 0.98 に収まる
@@ -1685,9 +1685,13 @@ test "gyro yaw rotates around camera up axis with zero screen roll and invariant
         // ピボット pv の画面投影位置が不変
         assert std.f32.abs(pv5_1.x - pv5_0.x) < 0.0005
         assert std.f32.abs(pv5_1.y - pv5_0.y) < 0.0005
-        // 画面中央水平線（視点5ターゲット tgt=(1.75, 2.05, -0.45) 基準）の画面傾き（2Dロール角）が 0.01° 未満
-        let l5 = app19.math.mat4_transform_pt(vp5_1, app19.math.v3(0.25, 2.05, -0.45))
-        let r5 = app19.math.mat4_transform_pt(vp5_1, app19.math.v3(3.25, 2.05, -0.45))
+        // 画面中央水平線（視点5・1280x900・通常モードの新ターゲット tgt=(1.75, ty5, tz5) 基準）の画面傾き（2Dロール角）が 0.01° 未満
+        let d5: f32 = std.f32.max(16.2, 24.4 / (1280.0 / 900.0))
+        let sh5: f32 = -4.59302 + 0.255367 * d5
+        let ty5: f32 = 2.05 + sh5 * 0.22201
+        let tz5: f32 = -0.88 - sh5 * 0.97504
+        let l5 = app19.math.mat4_transform_pt(vp5_1, app19.math.v3(0.25, ty5, tz5))
+        let r5 = app19.math.mat4_transform_pt(vp5_1, app19.math.v3(3.25, ty5, tz5))
         let dx5_px: f32 = (r5.x - l5.x) * 640.0
         let dy5_px: f32 = (r5.y - l5.y) * 450.0
         assert dx5_px > 10.0
@@ -1726,5 +1730,167 @@ test "gyro yaw rotates around camera up axis with zero screen roll and invariant
         let dy0_px: f32 = (r0.y - l0.y) * 450.0
         assert dx0_px > 10.0
         assert std.f32.abs(dy0_px) < dx0_px * max_roll_tan
+    }
+}
+
+// Tier 1 テスト: 視点5（練習ズーム）の下端固定・縦画面強ズーム・紙2カラム収容を全代表サイズ×両モードで検証
+test "play zoom view 5 anchors typewriter bottom edge and maximizes portrait keyboard framing" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261231, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+
+        // 代表7サイズ: スマホ縦2種・iPad縦・iPad横・PC2種・スマホ横
+        let sizes: [u32; 14] = [
+            390, 844,
+            375, 667,
+            820, 1180,
+            1180, 820,
+            1280, 900,
+            1920, 1080,
+            844, 390,
+        ]
+        // 手前横バー最下端点（タイプライター本体最下端）
+        let bottom_pt = app19.math.v3(0.0, 0.778, 3.605)
+
+        // 1. 全代表サイズ × 両モード（通常 OFF / 簡易 ON）で最下端 NDC Y が [-0.98, -0.93]（目標 -0.960 付近）に固定される
+        for m in 0u32..2 {
+            let is_simple: bool = m == 1
+            app19.app.app_set_simple_mode(mut st, is_simple)
+            app19.app.app_set_view(mut st, 5)
+            for _ in 0u32..45 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+            assert st.mech.view_mode == 5 && st.mech.view_t >= 0.999
+
+            for si in 0u32..7 {
+                let w: u32 = sizes[(si * 2).to_u64()]
+                let h: u32 = sizes[(si * 2 + 1).to_u64()]
+                app19.app.app_resize(mut st, w, h, w, h)
+                let _ = app19.app.app_frame(mut st, 0.016, 1)
+                let vp = app19.math.mat4_inv(st.render.inv_vp)
+
+                let b_ndc = app19.math.mat4_transform_pt(vp, bottom_pt)
+                assert std.f32.is_finite(b_ndc.x) && std.f32.is_finite(b_ndc.y)
+                assert b_ndc.y >= -0.98 && b_ndc.y <= -0.93
+
+                if is_simple {
+                    // 簡易モード ON の全代表サイズで現在行打点および初期右余白お題が画面内 [-0.98, +0.98] に収まる
+                    let hit_ndc = app19.math.mat4_transform_pt(vp, app19.math.v3(0.0, 4.18, -2.76))
+                    let prm_ndc = app19.math.mat4_transform_pt(vp, app19.math.v3(4.38, 4.18, -2.76))
+                    assert hit_ndc.x >= -0.98 && hit_ndc.x <= 0.98
+                    assert hit_ndc.y >= -0.98 && hit_ndc.y <= 0.98
+                    assert prm_ndc.x >= -0.98 && prm_ndc.x <= 0.98
+                    assert prm_ndc.y >= -0.98 && prm_ndc.y <= 0.98
+
+                    // スマホ縦2種（390x844, 375x667: aspect < 0.65）は Q/P/BS ギリギリ強ズーム＆全29キー命中
+                    if si < 2 {
+                        let q_outer = app19.math.mat4_transform_pt(vp, app19.math.v3(-4.4784, 2.164, 0.68))
+                        let p_outer = app19.math.mat4_transform_pt(vp, app19.math.v3( 4.4784, 2.164, 0.68))
+                        let bs_outer = app19.math.mat4_transform_pt(vp, app19.math.v3(4.6284, 1.904, 1.62))
+                        assert q_outer.x >= -0.99 && q_outer.x <= -0.93
+                        assert p_outer.x >= 0.92 && p_outer.x <= 0.99
+                        assert bs_outer.x >= 0.93 && bs_outer.x <= 0.99
+                        for k in 0u32..29 {
+                            let (kx, ky, kz, _) = app19.physics.key_layout(k)
+                            let kndc = app19.math.mat4_transform_pt(vp, app19.math.v3(kx, ky, kz))
+                            let hit: i32 = app19.physics.pick_key(st.render.inv_vp, kndc.x, kndc.y, 0.01)
+                            assert hit == k.to_i32()
+                        }
+                    } else {
+                        // iPad縦（820x1180）を含む aspect >= 0.65 は横判定統一：左右に余裕＋紙物理右端 u=1.0（X=5.34）が画面内＆全29キー命中
+                        let body_l = app19.math.mat4_transform_pt(vp, app19.math.v3(-5.0, 2.0, 0.0))
+                        let body_r = app19.math.mat4_transform_pt(vp, app19.math.v3( 5.0, 2.0, 0.0))
+                        let paper_r = app19.math.mat4_transform_pt(vp, app19.math.v3(5.34, 4.224, -2.759))
+                        assert body_l.x >= -0.95 && body_r.x <= 0.95
+                        assert paper_r.x <= 0.99
+                        for k in 0u32..29 {
+                            let (kx, ky, kz, _) = app19.physics.key_layout(k)
+                            let kndc = app19.math.mat4_transform_pt(vp, app19.math.v3(kx, ky, kz))
+                            let hit: i32 = app19.physics.pick_key(st.render.inv_vp, kndc.x, kndc.y, 0.01)
+                            assert hit == k.to_i32()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Tier 1 テスト: 視点5・簡易モード ON の統一境界 aspect = 0.65（0.649 vs 0.650・正方形・狭横・iPad横・折れ点）
+// スマホ縦（<0.65）は強ズーム＋2行安全幅内、それ以外（>=0.65）は紙物理右端 u=1.0 <= 0.99・本体左右画面内・下端 -0.96 固定・直前誤答訂正行上端 < 1.0 を保証
+test "play zoom simple mode unified threshold 0.65 boundary and paper framing" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        assert std.f32.abs(app19.renderer.SIMPLE_PLAY_ZOOM_PORTRAIT_ASPECT_THRESHOLD - 0.65) < 0.0001
+        let st = app19.app.app_new(20261232, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_set_simple_mode(mut st, true)
+        app19.app.app_set_view(mut st, 5)
+        for _ in 0u32..45 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+        assert st.mech.view_mode == 5 && st.mech.view_t >= 0.999
+
+        let bottom_pt = app19.math.v3(0.0, 0.778, 3.605)
+        // 1. 境界直下（aspect = 0.649）: スマホ縦モード（強ズーム＋2行安全幅 840px=X4.1975 画面内＋2行訂正行上端 1714.44 画面内）
+        app19.app.app_resize(mut st, 649, 1000, 649, 1000)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        let vp_p = app19.math.mat4_inv(st.render.inv_vp)
+        let bp = app19.math.mat4_transform_pt(vp_p, bottom_pt)
+        let qp = app19.math.mat4_transform_pt(vp_p, app19.math.v3(-4.4784, 2.164, 0.68))
+        let bsp = app19.math.mat4_transform_pt(vp_p, app19.math.v3(4.6284, 1.904, 1.62))
+        let safe840_p = app19.math.mat4_transform_pt(vp_p, app19.math.v3(4.1975, 4.224, -2.759))
+        let corr2_top_p = app19.math.mat4_transform_pt(vp_p, app19.math.v3(0.0, 4.615, -4.181))
+        assert bp.y >= -0.98 && bp.y <= -0.93
+        assert qp.x >= -0.99 && qp.x <= -0.93
+        assert bsp.x >= 0.93 && bsp.x <= 0.99
+        assert safe840_p.x <= 0.99
+        assert corr2_top_p.y < 1.0
+
+        // 2. 境界以上（aspect >= 0.65）: 0.650 / iPad縦 / 正方形 / やや狭い横 / iPad横 4:3 / 折れ点最狭(1.389) / PC / スマホ横
+        let unified_sizes: [u32; 16] = [
+            650, 1000,
+            820, 1180,
+            1000, 1000,
+            1100, 950,
+            1024, 768,
+            1389, 1000,
+            1280, 900,
+            844, 390,
+        ]
+        for i in 0u32..8 {
+            let w: u32 = unified_sizes[(i * 2).to_u64()]
+            let h: u32 = unified_sizes[(i * 2 + 1).to_u64()]
+            app19.app.app_resize(mut st, w, h, w, h)
+            let _ = app19.app.app_frame(mut st, 0.016, 1)
+            let vp = app19.math.mat4_inv(st.render.inv_vp)
+
+            // 下端固定（NDC Y = -0.96 付近）
+            let b_ndc = app19.math.mat4_transform_pt(vp, bottom_pt)
+            assert b_ndc.y >= -0.98 && b_ndc.y <= -0.93
+
+            // 紙物理右端 u=1.0（1024px: X=2.16+3.18=5.34）が全サイズで NDC X <= 0.99 に完全収容
+            let paper_right = app19.math.mat4_transform_pt(vp, app19.math.v3(5.34, 4.224, -2.759))
+            assert paper_right.x <= 0.99
+
+            // タイプライター本体左右（X = ±5.0）が左右余裕を持って画面内 [-0.95, +0.95] に収容
+            let body_l = app19.math.mat4_transform_pt(vp, app19.math.v3(-5.0, 2.0, 0.0))
+            let body_r = app19.math.mat4_transform_pt(vp, app19.math.v3( 5.0, 2.0, 0.0))
+            assert body_l.x >= -0.95 && body_r.x <= 0.95
+
+            // 1行表示時の直前誤答訂正行上端（1857.48: Y=4.382, Z=-3.318）が左マージン・右端とも上端 +1.0 未満に完全露出
+            let corr1_l = app19.math.mat4_transform_pt(vp, app19.math.v3(0.0, 4.382, -3.318))
+            let corr1_r = app19.math.mat4_transform_pt(vp, app19.math.v3(5.34, 4.382, -3.318))
+            assert corr1_l.y < 1.0 && corr1_r.y < 1.0
+
+            // 全29キーが画面内 [-0.98, 0.98] かつレイキャスト厳密一致
+            for k in 0u32..29 {
+                let (kx, ky, kz, _) = app19.physics.key_layout(k)
+                let kndc = app19.math.mat4_transform_pt(vp, app19.math.v3(kx, ky, kz))
+                assert kndc.x >= -0.98 && kndc.x <= 0.98
+                assert kndc.y >= -0.98 && kndc.y <= 0.98
+                let hit: i32 = app19.physics.pick_key(st.render.inv_vp, kndc.x, kndc.y, 0.01)
+                assert hit == k.to_i32()
+            }
+        }
     }
 }

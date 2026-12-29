@@ -149,6 +149,11 @@ function createUiHarness(opts = {}) {
       resolveInitialSimpleMode,
       nextIdleViewMode,
       syncSimpleModeButtons,
+      SIMPLE_STACKED_ASPECT_THRESHOLD,
+      SIMPLE_STACKED_RIGHT_EDGE,
+      SIMPLE_STACKED_PROMPT_OFFSET_Y,
+      isSimpleStackedViewport,
+      shouldUseSimpleStackedPrompt,
       computeSimplePaperRowLayout,
       LEARNER_ACCENT_PALETTE,
       getLearnerAccent,
@@ -4648,6 +4653,193 @@ test('フェーズ14〜15 カメラ遷移保護（54F/45F）・降格後スキ�
   ctx.__run.enterLoopSleep();
   const [, entry2] = Array.from(timers.entries())[0];
   assert.equal(entry2.ms, 6000);
+});
+
+test('簡易モード縦横統一レイアウト: 境界0.65（renderer.bloodと一致）・Y座標非干渉・2系統レイアウト・リサイズ再描画契約', () => {
+  const { ui } = createUiHarness();
+
+  // 1. 定数および renderer.blood のカメラ閾値との完全一致（0.65）
+  assert.equal(ui.SIMPLE_STACKED_ASPECT_THRESHOLD, 0.65);
+  assert.equal(ui.SIMPLE_STACKED_RIGHT_EDGE, 840);
+  assert.equal(ui.SIMPLE_STACKED_PROMPT_OFFSET_Y, 66);
+
+  const rendererSrc = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  const thresholdMatch = rendererSrc.match(/pub const SIMPLE_PLAY_ZOOM_PORTRAIT_ASPECT_THRESHOLD:\s*f32\s*=\s*([0-9.]+)/);
+  assert.ok(thresholdMatch, 'renderer.blood に SIMPLE_PLAY_ZOOM_PORTRAIT_ASPECT_THRESHOLD が定義されていること');
+  assert.equal(
+    Number(thresholdMatch[1]),
+    ui.SIMPLE_STACKED_ASPECT_THRESHOLD,
+    'renderer.blood と template.html の縦横判定閾値が完全一致すること',
+  );
+  assert.match(rendererSrc, /pub const SIMPLE_PLAY_ZOOM_PORTRAIT_K:\s*f32\s*=\s*17\.9/);
+  assert.match(rendererSrc, /pub const SIMPLE_PLAY_ZOOM_UNIFIED_K:\s*f32\s*=\s*22\.5/);
+
+  // スマホ縦（< 0.65）のみ 2 段表示、それ以外（>= 0.65：iPad縦・正方形・横画面すべて）は 1 行 2 カラム統一
+  for (const asp of [0.450, 0.462, 0.562, 0.649]) {
+    assert.equal(ui.isSimpleStackedViewport({ simpleMode: true, aspect: asp }), true, `aspect=${asp} はスマホ縦2段対象`);
+    assert.equal(ui.isSimpleStackedViewport({ simpleMode: false, aspect: asp }), false, `simpleMode=false は非対象`);
+  }
+  for (const asp of [0.650, 0.695, 0.750, 0.950, 1.000, 1.158, 1.333, 1.422, 2.164, 0, -0.5, NaN]) {
+    assert.equal(ui.isSimpleStackedViewport({ simpleMode: true, aspect: asp }), false, `aspect=${asp} は1行2カラム統一`);
+  }
+
+  assert.equal(
+    ui.shouldUseSimpleStackedPrompt({ simpleMode: true, aspect: 0.649, isPracticing: true, finished: false, hasTarget: true }),
+    true,
+  );
+  assert.equal(
+    ui.shouldUseSimpleStackedPrompt({ simpleMode: true, aspect: 0.650, isPracticing: true, finished: false, hasTarget: true }),
+    false,
+  );
+  assert.equal(
+    ui.shouldUseSimpleStackedPrompt({ simpleMode: true, aspect: 0.695, isPracticing: true, finished: false, hasTarget: true }),
+    false,
+  );
+  assert.equal(
+    ui.shouldUseSimpleStackedPrompt({ simpleMode: false, aspect: 0.462, isPracticing: true, finished: false, hasTarget: true }),
+    false,
+  );
+  assert.equal(
+    ui.shouldUseSimpleStackedPrompt({ simpleMode: true, aspect: 0.462, isPracticing: false, finished: false, hasTarget: true }),
+    false,
+  );
+  assert.equal(
+    ui.shouldUseSimpleStackedPrompt({ simpleMode: true, aspect: 0.462, isPracticing: true, finished: true, hasTarget: true }),
+    false,
+  );
+  assert.equal(
+    ui.shouldUseSimpleStackedPrompt({ simpleMode: true, aspect: 0.462, isPracticing: true, finished: false, hasTarget: false }),
+    false,
+  );
+
+  // 2. スマホ縦2段の Y 座標非干渉（金属バー 1783..1809 / 部分更新帯上端 1916）
+  const PAPER_ACTIVE_Y = 1952;
+  const PAPER_LINE_STEP = 71.52;
+  const METAL_BAR_TOP = 1783;
+  const METAL_BAR_BOTTOM = 1809;
+  const band = ui.computePaperActiveBand(PAPER_ACTIVE_Y, 2048);
+  assert.equal(band.bandY, 1916);
+  const promptY = PAPER_ACTIVE_Y - ui.SIMPLE_STACKED_PROMPT_OFFSET_Y;
+  assert.equal(promptY, 1886);
+  // 44px フォント半高 22px が金属バー下端(1809)と部分更新帯上端(1916)の間に完全に収まる
+  assert.ok(promptY - 22 > METAL_BAR_BOTTOM, `上行お題上端(${promptY - 22})が金属バー下端(${METAL_BAR_BOTTOM})より下`);
+  assert.ok(promptY + 22 < band.bandY, `上行お題下端(${promptY + 22})が部分更新帯上端(${band.bandY})より上`);
+  // 直前履歴は stackOffset = PAPER_LINE_STEP * 2 で 1737.44 となり、金属バー上端(1783)より上にくっきり露出
+  const prevHistoryY = PAPER_ACTIVE_Y - PAPER_LINE_STEP - PAPER_LINE_STEP * 2;
+  assert.ok(Math.abs(prevHistoryY - 1737.44) < 1e-6);
+  assert.ok(prevHistoryY + 23 < METAL_BAR_TOP, `直前履歴下端(${prevHistoryY + 23})が金属バー上端(${METAL_BAR_TOP})より上`);
+
+  // 3. computeSimplePaperRowLayout: スマホ縦履歴(maxRightEdge=840)と横画面統一(既定934)の両契約
+  for (const kind of ['wrong', 'correct']) {
+    for (const len of [3, 5, 8, 10, 12, 15, 18, 22]) {
+      const lay = ui.computeSimplePaperRowLayout({ kind, charCount: len, maxRightEdge: 840 });
+      assert.ok(lay.rightEdge <= 840, `${kind} len=${len} rightEdge=${lay.rightEdge} <= 840`);
+      assert.ok(lay.rightStartX > lay.leftEndX, `${kind} len=${len} 非重複 (${lay.leftEndX} < ${lay.rightStartX})`);
+      assert.equal(lay.canDrawRight, true, `${kind} len=${len} canDrawRight=true`);
+      assert.ok(lay.rightMaxW >= 240, `${kind} len=${len} rightMaxW=${lay.rightMaxW} >= 240`);
+    }
+    // 省略時（aspect >= 0.65 横画面統一）は標準 934 を維持
+    const defLay = ui.computeSimplePaperRowLayout({ kind, charCount: 10 });
+    assert.equal(defLay.rightEdge, 934);
+  }
+
+  // 4. syncSize / computePaperStructureSignature / 描画分岐の静的契約（不要な動的右端クランプ除去済み）
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /function getCurrentViewportAspect\(\) \{/);
+    assert.doesNotMatch(html, /computeSimplePaperMaxRightEdge/, '狭横画面用動的右端クランプは整理済みであること');
+    const sigBody = /function computePaperStructureSignature\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(sigBody, 'computePaperStructureSignature 定義');
+    assert.match(sigBody[1], /stackedViewport/);
+    assert.match(sigBody[1], /stackedActive/);
+
+    const syncBody = /function syncSize\(forceImmediate\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(syncBody, 'syncSize 定義');
+    assert.match(syncBody[1], /isSimpleStackedViewport/);
+    assert.match(syncBody[1], /markPaperFullDirty\(\)/);
+
+    const activeBody = /function drawPaperActiveElements\(ctx\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(activeBody, 'drawPaperActiveElements 定義');
+    assert.match(activeBody[1], /if \(isSimplePaper && activeTarget && !isStackedActive\)/);
+
+    assert.match(html, /const stackOffset = isStackedActive \? \(PAPER_LINE_STEP \* 2\) : 0;/);
+    assert.match(html, /const historyLayoutExtra = isStackedViewport \? \{ maxRightEdge: SIMPLE_STACKED_RIGHT_EDGE \} : null;/);
+    assert.match(html, /const promptY = PAPER_ACTIVE_Y - SIMPLE_STACKED_PROMPT_OFFSET_Y \+ paperViewShift;/);
+    assert.match(html, /\{\s*stacked:\s*true\s*\}/);
+  }
+
+  // 5. syncSize で 0.65 境界またぎのリサイズ時のみ markPaperFullDirty() が呼ばれることを VM で実測
+  const syncSrc = extractIndentedFunction(BUILT_HTML, /function syncSize\(forceImmediate\) \{/);
+  const debounceSrc = extractIndentedFunction(BUILT_HTML, /function shouldDebounceSyncSize\(prevCssW, prevCssH, nextCssW, nextCssH\) \{/);
+  const stackedSrc = extractIndentedFunction(BUILT_HTML, /function isSimpleStackedViewport\(opts\) \{/);
+  const dirtyCalls = [];
+  const rotCtx = vm.createContext({
+    Math,
+    Number,
+    SIMPLE_STACKED_ASPECT_THRESHOLD: 0.65,
+    SYNC_SIZE_DEBOUNCE_MS: 150,
+    SYNC_SIZE_SMALL_HEIGHT_PX: 80,
+    glReady: true,
+    wasmExports: { app_resize() {} },
+    appHandle: 1,
+    wasmResizeApplied: false,
+    outW: 1, outH: 1, renW: 1, renH: 1, renderScale: 1.0,
+    syncSizeCssW: 0, syncSizeCssH: 0, syncSizeDebounceTimer: 0,
+    lastSimpleStackedViewport: null,
+    simpleMode: true,
+    sizeDirty: true,
+    maxMobileOutPixels: 1100000,
+    diagHudImmediate: false,
+    isMobile: true,
+    canvas: { width: 0, height: 0 },
+    window: { devicePixelRatio: 2, innerWidth: 390, innerHeight: 844 },
+    isGlReady: () => true,
+    wakeLoop() {},
+    markPaperFullDirty: () => dirtyCalls.push(true),
+    setTimeout, clearTimeout,
+  });
+  vm.runInContext(
+    `${debounceSrc}\n${stackedSrc}\n${syncSrc}\nglobalThis.__rot = { syncSize };`,
+    rotCtx,
+  );
+  // 初回スマホ縦（390x844, aspect=0.462 < 0.65）→ 初期記録のみ（不要な再描画なし）
+  rotCtx.__rot.syncSize(true);
+  assert.equal(rotCtx.lastSimpleStackedViewport, true);
+  assert.equal(dirtyCalls.length, 0);
+  // 同じスマホ縦側（375x667, aspect=0.562 < 0.65）→ 境界またぎなし、再描画なし
+  rotCtx.window.innerWidth = 375;
+  rotCtx.window.innerHeight = 667;
+  rotCtx.sizeDirty = true;
+  rotCtx.__rot.syncSize(true);
+  assert.equal(rotCtx.lastSimpleStackedViewport, true);
+  assert.equal(dirtyCalls.length, 0);
+  // iPad 縦へ（820x1180, aspect=0.695 >= 0.65）→ 0.65 境界またぎで 1 回発火
+  rotCtx.window.innerWidth = 820;
+  rotCtx.window.innerHeight = 1180;
+  rotCtx.sizeDirty = true;
+  rotCtx.__rot.syncSize(true);
+  assert.equal(rotCtx.lastSimpleStackedViewport, false);
+  assert.equal(dirtyCalls.length, 1);
+  // 横画面へ（1280x900, aspect=1.422 >= 0.65）→ 同一モードのため追加発火なし
+  rotCtx.window.innerWidth = 1280;
+  rotCtx.window.innerHeight = 900;
+  rotCtx.sizeDirty = true;
+  rotCtx.__rot.syncSize(true);
+  assert.equal(rotCtx.lastSimpleStackedViewport, false);
+  assert.equal(dirtyCalls.length, 1);
+  // 境界直下へ（649x1000, aspect=0.649 < 0.65）→ 境界またぎで 2 回目発火
+  rotCtx.window.innerWidth = 649;
+  rotCtx.window.innerHeight = 1000;
+  rotCtx.sizeDirty = true;
+  rotCtx.__rot.syncSize(true);
+  assert.equal(rotCtx.lastSimpleStackedViewport, true);
+  assert.equal(dirtyCalls.length, 2);
+  // 境界直上へ（650x1000, aspect=0.650 >= 0.65）→ 境界またぎで 3 回目発火
+  rotCtx.window.innerWidth = 650;
+  rotCtx.window.innerHeight = 1000;
+  rotCtx.sizeDirty = true;
+  rotCtx.__rot.syncSize(true);
+  assert.equal(rotCtx.lastSimpleStackedViewport, false);
+  assert.equal(dirtyCalls.length, 3);
 });
 
 
