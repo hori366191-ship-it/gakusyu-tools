@@ -13,6 +13,8 @@ function app19_handle_record(array $in, PDO $pdo): array {
     if (!app19_validate_word_id($wordId)) {
         return ['status' => 400, 'body' => ['ok' => false, 'error' => 'invalid_word_id']];
     }
+    // フェーズ13：旧 word_id は新 word_id へ正規化してから保存する
+    $wordId = app19_canonical_word_id($wordId);
     $isCorrect = !empty($in['correct']);
     $usedHint = !empty($in['used_hint']);
     $responseMs = (int)($in['response_ms'] ?? 1500);

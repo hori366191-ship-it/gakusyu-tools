@@ -96,6 +96,13 @@ pub struct MechState {
     pub cam_px: f32
     pub cam_py: f32
     pub active_timer: f32
+    // フェーズ12：ジャイロ奥行きピッチ傾き（±0.12 rad クランプ・滑らか追従）＆待機限定ちょい覗き込み
+    pub gyro_pitch: f32
+    pub gyro_pitch_target: f32
+    pub peek_x: f32
+    pub peek_y: f32
+    pub peek_tx: f32
+    pub peek_ty: f32
 }
 
 pub fn mech_new() -> MechState {
@@ -144,6 +151,12 @@ pub fn mech_new() -> MechState {
         cam_px: 0.0,
         cam_py: 0.0,
         active_timer: 1.5,
+        gyro_pitch: 0.0,
+        gyro_pitch_target: 0.0,
+        peek_x: 0.0,
+        peek_y: 0.0,
+        peek_tx: 0.0,
+        peek_ty: 0.0,
     }
 }
 
@@ -581,10 +594,38 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
         moving = true
     }
 
+    // フェーズ12：ジャイロ奥行きピッチの滑らか追従（残差 < 0.0008 でスナップし moving を立てない＝静止スリープ維持）
+    let gpd: f32 = m.gyro_pitch_target - m.gyro_pitch
+    if std.f32.abs(gpd) >= 0.0008 {
+        m.gyro_pitch = m.gyro_pitch + gpd * std.f32.min(1.0, dt * 10.0)
+        moving = true
+    } else {
+        m.gyro_pitch = m.gyro_pitch_target
+    }
+
+    // フェーズ12：待機限定ちょい覗き込みの指数追従（指を離し 0,0 で滑らかに復帰し残差 < 0.0008 で 0.0 スナップ）
+    let pkdx: f32 = m.peek_tx - m.peek_x
+    let pkdy: f32 = m.peek_ty - m.peek_y
+    if std.f32.abs(pkdx) >= 0.0008 || std.f32.abs(pkdy) >= 0.0008 {
+        let kpk: f32 = std.f32.min(1.0, dt * 12.0)
+        m.peek_x = m.peek_x + pkdx * kpk
+        m.peek_y = m.peek_y + pkdy * kpk
+        moving = true
+    } else {
+        m.peek_x = m.peek_tx
+        m.peek_y = m.peek_ty
+    }
+
     // カメラ遷移（view_t）だけの余韻は短く抑え、物理パーツ移動の余韻 0.45 は維持する
     let phys_moving: bool = moving
     if m.view_t < 1.0 {
-        let zoom_rate: f32 = if m.view_mode == 5 || m.prev_view == 5 { 1.28 } else { 2.5 }
+        let zoom_rate: f32 = if m.view_mode == 5 || m.prev_view == 5 {
+            1.28
+        } else if m.view_mode == 6 || m.prev_view == 6 {
+            1.6
+        } else {
+            2.5
+        }
         m.view_t = std.f32.min(1.0, m.view_t + dt * zoom_rate)
         moving = true
     }

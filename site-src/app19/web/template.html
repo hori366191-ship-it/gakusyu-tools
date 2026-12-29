@@ -56,6 +56,26 @@
   .chip .accent { color: #f1c27d; font-family: ui-monospace, Consolas, monospace; }
   .chip-exit { border-color: rgba(236, 122, 102, .42); color: #fbd5cd; }
   .chip-exit:hover { background: rgba(118, 30, 22, .88); border-color: rgba(248, 148, 130, .82); }
+  /* フェーズ12：紙ズーム閲覧モードの「戻る ×」ボタン（紙ズーム中のみ右上に控えめ表示） */
+  #btn-paper-zoom-exit {
+    position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); z-index: 24;
+    display: none; align-items: center; gap: 4px;
+    appearance: none; border: 1px solid rgba(255, 204, 136, .30);
+    background: rgba(18, 12, 8, .62); color: #f2dec4;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600; font-family: inherit;
+    cursor: pointer; white-space: nowrap;
+    transition: background .15s, border-color .15s;
+  }
+  #btn-paper-zoom-exit:hover { background: rgba(54, 34, 18, .92); border-color: rgba(255, 178, 86, .76); }
+  body.is-paper-zoom #btn-paper-zoom-exit { display: inline-flex; }
+  body.is-paper-zoom .corner-bar {
+    opacity: 0; pointer-events: none; transform: translateY(14px);
+  }
+  /* フェーズ13：紙ズーム閲覧時は練習バー（右上）を隠し「戻る ×」との重なりを防ぐ */
+  body.is-paper-zoom .play-bar {
+    opacity: 0; pointer-events: none;
+  }
   .corner-bar {
     position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 20;
     display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; align-items: center;
@@ -80,6 +100,10 @@
   .pill:active { transform: scale(.97); }
   .pill[aria-pressed="true"] { border-color: #d99b43; color: #fff2dc; background: rgba(68, 44, 20, .86); }
   .pill:disabled { opacity: .45; cursor: not-allowed; }
+  /* フェーズ11：右下コースボタンは現在のコース名を常時表示（狭幅でも1行・省略記号で崩れ防止） */
+  #btn-course {
+    max-width: 176px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
   .pill-start {
     border: 1.5px solid #e6b267;
     background: linear-gradient(180deg, #9d2e21 0%, #7a1f16 100%);
@@ -330,6 +354,11 @@
     color: #f4e8d1; border-color: #8c6c3f;
     box-shadow: inset 0 0 0 1px rgba(212, 174, 108, .35);
   }
+  /* フェーズ13：発展パートの範囲タブはスレート藍系で基本範囲と区別する */
+  .range-pill.is-extra:not(.active) {
+    border-color: rgba(51, 65, 92, .45); color: #33415c;
+    background: linear-gradient(180deg, #eef1f6 0%, #e2e7f0 100%);
+  }
   .load-state-box {
     grid-column: 1 / -1; text-align: center; padding: 22px 14px;
     border: 1px dashed rgba(98, 72, 40, .42); border-radius: 2px;
@@ -355,6 +384,45 @@
   .stamp-clear {
     display: inline-block; border: 1.5px solid #8c261b; color: #8c261b;
     border-radius: 2px; padding: 0 4px; font-size: 10px; font-weight: 700; transform: rotate(-4deg);
+  }
+  /* フェーズ13：基本（書けるようにする）／発展（読めればOK）の視覚的分離 */
+  .part-section-head {
+    grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    margin: 6px 0 2px; padding: 3px 2px 4px; border-bottom: 1.5px solid rgba(98, 72, 40, .38);
+    font-size: 12px; font-weight: 700; color: #3d2d1c;
+  }
+  .part-section-head.is-extra { border-bottom-color: rgba(51, 65, 92, .42); color: #33415c; }
+  .part-section-note { font-size: 10.5px; font-weight: 600; color: #6a5a45; }
+  .part-section-head.is-extra .part-section-note { color: #4a5a78; }
+  .part-card.is-extra {
+    background: linear-gradient(180deg, rgba(240, 243, 248, .94) 0%, rgba(226, 232, 241, .94) 100%);
+    border-color: rgba(51, 65, 92, .42);
+  }
+  .part-card.is-extra:hover { border-color: #33415c; background: rgba(247, 249, 253, .99); }
+  .tier-chip-extra {
+    display: inline-block; border: 1px solid rgba(51, 65, 92, .78); color: #33415c;
+    background: rgba(51, 65, 92, .08); border-radius: 2px; padding: 0 4px;
+    font-size: 10px; font-weight: 700; white-space: nowrap;
+  }
+  .tier-badge-extra {
+    display: inline-block; border: 1px solid rgba(51, 65, 92, .72); color: #33415c;
+    background: rgba(51, 65, 92, .08); border-radius: 2px; padding: 0 4px;
+    font-size: 10px; font-weight: 700; white-space: nowrap; font-family: inherit;
+  }
+  .part-sub { margin-top: 2px; font-size: 10.5px; font-weight: 600; color: #5c4930; }
+  .tier-main-label { margin-top: 4px; font-size: 11px; font-weight: 700; color: #2f4a33; }
+  .tier-extra-line { margin-top: 4px; font-size: 10.5px; font-weight: 600; color: #4a5a78; }
+  .play-bar .tier-chip-extra { cursor: default; pointer-events: none; flex: 0 0 auto; }
+  /* 発展・読めればOK チップは暗い木目背景でも一目で読める高コントラスト配色にする（モバイル上書きより優先） */
+  .play-bar .tier-chip-extra,
+  html.is-mobile .play-bar .tier-chip-extra,
+  html.is-mobile .chip.tier-chip-extra {
+    background: rgba(24, 54, 86, .94);
+    border-color: rgba(147, 197, 253, .62);
+    color: #eaf4ff;
+    font-weight: 700;
+    letter-spacing: .01em;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, .40);
   }
   .prog-bar {
     position: relative; height: 6px; background: #d6c5a6; border: 1px solid rgba(92, 67, 36, .30);
@@ -562,6 +630,7 @@
     .user-badge-dot { width: 8px; height: 8px; flex: 0 0 8px; }
     .chip { padding: 3px 6px; font-size: 10.5px; flex: 0 0 auto; }
     #btn-course-chip { flex: 0 1 auto; min-width: 0; max-width: 112px; }
+    #btn-course { max-width: 108px; padding: 6px 8px; }
     .corner-bar { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; max-width: calc(100vw - 16px); }
     .play-bar { right: max(6px, env(safe-area-inset-right)); top: max(4px, env(safe-area-inset-top)); gap: 4px; max-width: calc(100vw - 12px); }
     .bgm-pill { left: max(8px, env(safe-area-inset-left)); padding: 4px 8px; min-height: 26px; font-size: 10.5px; }
@@ -575,6 +644,9 @@
   /* 狭幅プレイ中の退避は幅 520px 以下のみ（高さ 460px 以下のみの横向き画面は上段のまま） */
   @media (max-width: 520px) {
     body.is-practicing .bgm-pill { top: max(36px, calc(env(safe-area-inset-top) + 32px)); }
+    /* フェーズ13：狭幅練習中は発展タグ追加で横はみ出ししないよう折り返しを許可 */
+    body.is-practicing .play-bar { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+    .play-bar .tier-chip-extra { order: -1; }
   }
   /* フェーズ10：モバイル判定（html.is-mobile）でも backdrop-filter を無効化し、ライブ 3D 上の合成負荷を抑える
      （iPadOS の UA=Macintosh ケースも含め JS 判定と CSS 判定源を一本化する） */
@@ -582,6 +654,7 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
+  html.is-mobile #btn-paper-zoom-exit { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(18, 12, 8, .82); }
   html.is-mobile .chip { background: rgba(18, 12, 8, .82); }
   html.is-mobile .pill:not(.pill-start):not(.user-badge) { background: rgba(18, 12, 8, .88); }
   html.is-mobile .bgm-pill { background: rgba(24, 16, 10, .92); }
@@ -593,6 +666,7 @@
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
     }
+    #btn-paper-zoom-exit { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(18, 12, 8, .82); }
     .chip { background: rgba(18, 12, 8, .82); }
     .pill:not(.pill-start):not(.user-badge) { background: rgba(18, 12, 8, .88); }
     .bgm-pill { background: rgba(24, 16, 10, .92); }
@@ -602,8 +676,10 @@
 </head>
 <body>
 <canvas id="gl"></canvas>
+<button id="btn-paper-zoom-exit" type="button" aria-label="紙ズームを閉じる">戻る ×</button>
 <div class="play-bar" aria-label="練習ステータス">
-  <button id="btn-course-chip" class="chip" type="button">★1 P1 <span class="accent">1/10</span></button>
+  <button id="btn-course-chip" class="chip" type="button">★1 おまかせ <span class="accent">1/10</span></button>
+  <span id="chip-tier-extra" class="chip tier-chip-extra" style="display:none">発展・読めればOK</span>
   <button id="btn-hint" class="chip" type="button">ヒント</button>
   <button id="btn-case-play" class="chip" type="button" aria-pressed="true" title="大文字・小文字表示の切替">a-z</button>
   <button id="btn-simple-play" class="chip" type="button" aria-pressed="true">簡易: ON</button>
@@ -621,9 +697,9 @@
 </div>
 <div class="corner-bar">
   <button id="btn-start" class="pill pill-start" type="button">▶ スタート</button>
-  <button id="btn-user-badge" class="pill user-badge" type="button" title="ログイン・ユーザー切替"><span class="user-badge-dot" aria-hidden="true"></span><span class="user-badge-name">ログイン</span></button>
+  <button id="btn-course" class="pill" type="button" title="コース選択（現在: ★1 おまかせ）" aria-label="コースを選ぶ（現在: ★1 おまかせ）">★1 おまかせ ▾</button>
+  <button id="btn-user-badge" class="pill user-badge" type="button" title="ログイン・登録" aria-label="アカウント（ログイン・登録）"><span class="user-badge-dot" aria-hidden="true"></span><span class="user-badge-name">ログイン</span></button>
   <button id="btn-shared-switch" class="pill" type="button" style="display:none" aria-label="別の人に交代">交代</button>
-  <button id="btn-course" class="pill" type="button">コース</button>
   <button id="btn-word-search" class="pill" type="button">検索</button>
   <button id="btn-karte" class="pill" type="button">カルテ</button>
   <button id="btn-view" class="pill" type="button">視点: 俯瞰</button>
@@ -807,7 +883,9 @@
   const btnSharedSwitch = document.getElementById('btn-shared-switch');
   const btnResSwitch = document.getElementById('btn-res-switch');
   const btnExitPlay = document.getElementById('btn-exit-play');
+  const btnPaperZoomExit = document.getElementById('btn-paper-zoom-exit');
   const btnCourseChip = document.getElementById('btn-course-chip');
+  const chipTierExtra = document.getElementById('chip-tier-extra');
   const btnCourse = document.getElementById('btn-course');
   const btnWordSearch = document.getElementById('btn-word-search');
   const btnKarte = document.getElementById('btn-karte');
@@ -901,10 +979,20 @@
 
   function getGradeMeta(grade) {
     const meta = GRADE_META.get(grade);
-    if (meta) return meta;
+    if (meta) {
+      // フェーズ13：基本（core）/ 発展（extra）の語数・パート境界を必ず返す（未定義時は total/parts で補完）
+      const total = Number(meta.total) || 0;
+      const parts = Number(meta.parts) || 0;
+      const coreCount = (meta.coreCount != null && Number.isFinite(Number(meta.coreCount))) ? Number(meta.coreCount) : total;
+      const coreParts = (meta.coreParts != null && Number.isFinite(Number(meta.coreParts))) ? Number(meta.coreParts) : parts;
+      const extraCount = (meta.extraCount != null && Number.isFinite(Number(meta.extraCount))) ? Number(meta.extraCount) : Math.max(0, total - coreCount);
+      const extraParts = (meta.extraParts != null && Number.isFinite(Number(meta.extraParts))) ? Number(meta.extraParts) : Math.max(0, parts - coreParts);
+      return Object.assign({}, meta, { coreCount, coreParts, extraCount, extraParts });
+    }
     return {
       grade: grade || '5', prefix: '', file: '', total: 0, parts: 0,
       partSizes: [], posCounts: { noun: 0, verb: 0, adj: 0, adv: 0, other: 0 },
+      coreCount: 0, coreParts: 0, extraCount: 0, extraParts: 0,
     };
   }
 
@@ -925,12 +1013,15 @@
       const accepts = Array.isArray(a[6]) && a[6].length ? a[6].map((x) => String(x)) : (en ? [en] : []);
       const pos = String(a[3] || 'other');
       const subpos = (a.length > 10 && a[10]) ? String(a[10]) : pos;
+      // フェーズ13：12番目の要素に tier（'core' / 'extra'）を保持する
+      const tier = (a.length > 11 && String(a[11]) === 'extra') ? 'extra' : 'core';
       return {
         id: String(a[0] || ''),
         grade: String(a[1] || fallbackGrade || '5'),
         part: Number(a[2]) || 1,
         pos,
         subpos,
+        tier,
         en,
         ja: String(a[5] || ''),
         accepts,
@@ -943,12 +1034,14 @@
     const accepts = Array.isArray(a?.accepts) && a.accepts.length ? a.accepts.map((x) => String(x)) : (en ? [en] : []);
     const pos = String(a?.pos || 'other');
     const subpos = a?.subpos ? String(a.subpos) : pos;
+    const tier = (a && String(a.tier || '') === 'extra') ? 'extra' : 'core';
     return {
       id: String(a?.id || ''),
       grade: String(a?.grade || fallbackGrade || '5'),
       part: Number(a?.part) || 1,
       pos,
       subpos,
+      tier,
       en,
       ja: String(a?.ja || ''),
       accepts,
@@ -1038,7 +1131,29 @@
       else if (st.status === 'learning') learning++;
       else if (st.status === 'weak') weak++;
     }
-    return { total: meta.total, mastered, learned: mastered + learning, weak };
+    const out = { total: meta.total, mastered, learned: mastered + learning, weak };
+    // フェーズ13：ロード済み級は基本（core）と発展（extra）を分離集計する
+    const words = WORDS_BY_GRADE.get(grade);
+    if (Array.isArray(words) && words.length) {
+      const split = summarizeTierStats(words, store.stats);
+      out.core = split.core;
+      out.extra = split.extra;
+      out.tierSplit = true;
+    } else {
+      // 未ロード級は coreCount ベースの暫定表示（学習カルテはバックグラウンドで読込後に再描画される）
+      const coreTotal = Number(meta.coreCount) || Number(meta.total) || 0;
+      const extraTotal = Number(meta.extraCount) || 0;
+      out.core = {
+        total: coreTotal,
+        mastered: Math.min(mastered, coreTotal),
+        learned: Math.min(mastered + learning, coreTotal),
+        weak,
+        provisional: true,
+      };
+      out.extra = { total: extraTotal, mastered: 0, learned: 0, weak: 0, provisional: true };
+      out.tierSplit = false;
+    }
+    return out;
   }
 
   function summarizeAllFromStats() {
@@ -1050,19 +1165,53 @@
       else if (st.status === 'learning') learning++;
       else if (st.status === 'weak') weak++;
     }
-    return { total: TOTAL_WORD_COUNT, mastered, learned: mastered + learning, weak };
+    // フェーズ13：全 6 級の基本（core）／発展（extra）を分離集計して集約する
+    const core = { total: 0, mastered: 0, learned: 0, weak: 0 };
+    const extra = { total: 0, mastered: 0, learned: 0, weak: 0 };
+    for (let i = 0; i < GRADES.length; i++) {
+      const sum = summarizeGradeFromStats(GRADES[i].id);
+      const c = sum.core || { total: 0, mastered: 0, learned: 0, weak: 0 };
+      const e = sum.extra || { total: 0, mastered: 0, learned: 0, weak: 0 };
+      core.total += Number(c.total) || 0;
+      core.mastered += Number(c.mastered) || 0;
+      core.learned += Number(c.learned) || 0;
+      core.weak += Number(c.weak) || 0;
+      extra.total += Number(e.total) || 0;
+      extra.mastered += Number(e.mastered) || 0;
+      extra.learned += Number(e.learned) || 0;
+      extra.weak += Number(e.weak) || 0;
+    }
+    return { total: TOTAL_WORD_COUNT, mastered, learned: mastered + learning, weak, core, extra };
   }
 
   const VALID_GRADE_MODES = ['normal', 'pos', 'test'];
   const VALID_WEAK_SCOPES = ['all', '5', '4', '3', 'pre2', '2', 'pre1'];
   const STORE_KEY = 'app19_state_v1';
+  let storeLoadMigrationChanged = false;
+
+  // フェーズ13：ID 移行マップを安全に取得する（const WORD_ID_MIGRATION 初期化前の loadStore 実行時にも対応）
+  function getWordIdMigration() {
+    try {
+      if (typeof WORD_ID_MIGRATION !== 'undefined' && WORD_ID_MIGRATION && typeof WORD_ID_MIGRATION === 'object') {
+        return normalizeMigrationArg(WORD_ID_MIGRATION);
+      }
+    } catch (_) {}
+    try {
+      if (__WORD_ID_MIGRATION__ && typeof __WORD_ID_MIGRATION__ === 'object') {
+        return normalizeMigrationArg(__WORD_ID_MIGRATION__);
+      }
+    } catch (_) {}
+    return { version: 1, map: {}, removed: [] };
+  }
+
   function loadStore() {
+    // フェーズ11：未選択時の既定は「★1 おまかせ」（part: 0）。prefsUpdatedAt は最終選択の UNIX ミリ秒（未選択 0）
     const defaultPrefs = {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
-      part: 1, pos: 'noun', count: 10, hintEnabled: true,
+      part: 0, pos: 'noun', count: 10, hintEnabled: true,
     };
     if (isSharedDevice) {
-      return { stats: {}, sessions: [], prefs: defaultPrefs, learner: null };
+      return { stats: {}, sessions: [], prefs: defaultPrefs, prefsUpdatedAt: 0, learner: null };
     }
     try {
       const raw = localStorage.getItem(STORE_KEY);
@@ -1073,10 +1222,20 @@
         if (!VALID_GRADE_MODES.includes(prefs.lastGradeMode)) {
           prefs.lastGradeMode = VALID_GRADE_MODES.includes(prefs.mode) ? prefs.mode : 'normal';
         }
+        const prefsUpdatedAt = Math.max(0, Math.round(Number(parsed.prefsUpdatedAt) || 0));
+        // フェーズ13：ローカル保存 stats の旧単語 ID を冪等に新 ID へ移行する（removed は除外・衝突は統合）
+        const rawStats = (parsed.stats && typeof parsed.stats === 'object' && !Array.isArray(parsed.stats)) ? parsed.stats : {};
+        const migratedStats = (typeof migrateStatsMap === 'function')
+          ? migrateStatsMap(rawStats, getWordIdMigration())
+          : rawStats;
+        try {
+          if (JSON.stringify(migratedStats) !== JSON.stringify(rawStats)) storeLoadMigrationChanged = true;
+        } catch (_) {}
         return {
-          stats: parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {},
+          stats: migratedStats,
           sessions: Array.isArray(parsed.sessions) ? parsed.sessions.slice(-40) : [],
           prefs,
+          prefsUpdatedAt,
           learner: parsed.learner && typeof parsed.learner === 'object' ? parsed.learner : null,
         };
       }
@@ -1085,6 +1244,7 @@
       stats: {},
       sessions: [],
       prefs: defaultPrefs,
+      prefsUpdatedAt: 0,
       learner: null,
     };
   }
@@ -1092,6 +1252,11 @@
   function saveStore() {
     if (isSharedDevice) return;
     try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (_) {}
+  }
+  // 旧 ID 移行で内容が変わった場合は、非共有端末の localStorage へ正規化結果を安全に反映する
+  if (storeLoadMigrationChanged) {
+    storeLoadMigrationChanged = false;
+    saveStore();
   }
 
   function getWordStat(id) {
@@ -1278,7 +1443,7 @@
     lastGradeMode: VALID_GRADE_MODES.includes(store.prefs.lastGradeMode)
       ? store.prefs.lastGradeMode
       : (VALID_GRADE_MODES.includes(store.prefs.mode) ? store.prefs.mode : 'normal'),
-    part: store.prefs.part != null ? store.prefs.part : 1,
+    part: store.prefs.part != null ? store.prefs.part : 0,
     pos: store.prefs.pos || 'noun',
     count: store.prefs.count || 10,
     hintEnabled: store.prefs.hintEnabled !== false,
@@ -1360,7 +1525,36 @@
     const wrapped = wrapJapaneseLines(w.ja, 5, 6);
     const wordCount = countEnglishWords(w.en);
     const badgePos = w.subpos || w.pos || 'other';
-    return { text: w.ja, kind: 'prompt', pos: badgePos, subpos: badgePos, lines: wrapped, wordCount };
+    // フェーズ13：発展語（extra）はロール紙・簡易モードで「発展・読めればOK」スタンプを出すため tier を保持
+    const tier = (w && w.tier === 'extra') ? 'extra' : 'core';
+    return { text: w.ja, kind: 'prompt', pos: badgePos, subpos: badgePos, lines: wrapped, wordCount, tier };
+  }
+
+  // 発展語（tier === 'extra'）専用の落ち着いたスレート藍系スタンプ「発展・読めればOK」を 2D キャンバスへ描画する
+  // anchorX: mode 'left' なら左端、'right' なら右端。描画矩形 { x, y, w, h } を返す
+  function drawTierExtraStamp(ctx, anchorX, centerY, alpha, fontPx, mode) {
+    const px = Math.max(10, Math.round(Number(fontPx) || 16));
+    const font = `700 ${px}px "BIZ UDGothic", "Yu Gothic", "Hiragino Sans", sans-serif`;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, Number(alpha) || 0));
+    ctx.font = font;
+    const padX = Math.round(px * 0.42);
+    const textW = ctx.measureText(TIER_EXTRA_LABEL).width;
+    const w = Math.ceil(textW + padX * 2);
+    const h = Math.round(px * 1.62);
+    const x = (mode === 'left') ? Math.round(anchorX) : Math.round(anchorX - w);
+    const y = Math.round(centerY - h / 2);
+    ctx.fillStyle = TIER_EXTRA_BG;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(51, 65, 92, 0.92)';
+    ctx.lineWidth = Math.max(1.4, px * 0.07);
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = TIER_EXTRA_INK;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(TIER_EXTRA_LABEL, x + w / 2, centerY + 0.5, w - padX * 2);
+    ctx.restore();
+    return { x, y, w, h };
   }
 
   function promptFeedLines(item) {
@@ -1371,6 +1565,353 @@
   }
 
   // TESTABLE-APP19-UI-START
+  // ===== フェーズ13：旧単語 ID → 新単語 ID の冪等移行（クライアント側の純粋関数群） =====
+  // ビルド時に word_id_migration.json がインライン埋め込みされる。未置換・不正時は空の移行表へフォールバック
+  const WORD_ID_MIGRATION = (() => {
+    let raw = null;
+    try { raw = __WORD_ID_MIGRATION__; } catch (_) { raw = null; }
+    if (!raw || typeof raw !== 'object' || !raw.map || typeof raw.map !== 'object' || Array.isArray(raw.map)) {
+      return { version: 1, map: {}, removed: [] };
+    }
+    return {
+      version: Number(raw.version) || 1,
+      map: Object.assign({}, raw.map),
+      removed: Array.isArray(raw.removed) ? raw.removed.slice() : [],
+    };
+  })();
+
+  function normalizeMigrationArg(migration) {
+    const m = (migration && typeof migration === 'object') ? migration : null;
+    const map = (m && m.map && typeof m.map === 'object' && !Array.isArray(m.map)) ? m.map : {};
+    const removed = (m && Array.isArray(m.removed)) ? m.removed : [];
+    return { map, removed };
+  }
+
+  // 旧 ID を現行 ID へ付け替える（連鎖が万一あっても 8 回で打ち切る）。移行対象外ならそのまま返す
+  function canonicalizeWordId(wordId, migration) {
+    const id = String(wordId == null ? '' : wordId);
+    if (!id) return '';
+    const m = normalizeMigrationArg(migration);
+    let cur = id;
+    for (let i = 0; i < 8; i++) {
+      const next = m.map[cur];
+      if (!next || next === cur) break;
+      cur = String(next);
+    }
+    return cur;
+  }
+
+  // 除外（removed）対象の旧 ID か判定する。移行後 ID が removed に含まれる場合も除外扱い
+  function isRemovedWordId(wordId, migration) {
+    const id = String(wordId == null ? '' : wordId);
+    if (!id) return false;
+    const m = normalizeMigrationArg(migration);
+    if (m.removed.indexOf(id) >= 0) return true;
+    const c = canonicalizeWordId(id, migration);
+    return m.removed.indexOf(c) >= 0;
+  }
+
+  const VALID_STAT_STATUSES = ['new', 'learning', 'weak', 'mastered'];
+
+  // マージ用の単語ステータス正規化（normalizeWordStat と同一形状・テストブロック単体でも動く純粋関数）
+  function normalizeStatForMerge(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const status = VALID_STAT_STATUSES.includes(raw.status) ? raw.status : 'new';
+    return {
+      status,
+      streak: Math.max(0, parseInt(raw.streak ?? raw.correct_streak ?? 0, 10) || 0),
+      weakClear: Math.max(0, parseInt(raw.weakClear ?? raw.weak_clear_streak ?? 0, 10) || 0),
+      attempts: Math.max(0, parseInt(raw.attempts ?? 0, 10) || 0),
+      correct: Math.max(0, parseInt(raw.correct ?? 0, 10) || 0),
+      wrong: Math.max(0, parseInt(raw.wrong ?? 0, 10) || 0),
+      avgMs: Math.max(0, Math.round(Number(raw.avgMs ?? raw.avg_ms ?? 0) || 0)),
+      lastAt: Math.max(0, Math.round(Number(raw.lastAt ?? raw.last_at ?? 0) || 0)),
+    };
+  }
+
+  // バックエンド db.php の衝突マージと同一規則：
+  // lastAt が新しい方（同値なら attempts が大きい方）の status/streak/weakClear/avgMs/lastAt をベースに、
+  // attempts / correct / wrong は Math.max で統合する
+  function mergeTwoWordStats(a, b) {
+    const sa = normalizeStatForMerge(a);
+    const sb = normalizeStatForMerge(b);
+    if (!sa) return sb;
+    if (!sb) return sa;
+    const aWins = (sa.lastAt > sb.lastAt) || (sa.lastAt === sb.lastAt && sa.attempts > sb.attempts);
+    const win = aWins ? sa : sb;
+    return {
+      status: win.status,
+      streak: win.streak,
+      weakClear: win.weakClear,
+      attempts: Math.max(sa.attempts, sb.attempts),
+      correct: Math.max(sa.correct, sb.correct),
+      wrong: Math.max(sa.wrong, sb.wrong),
+      avgMs: win.avgMs,
+      lastAt: win.lastAt,
+    };
+  }
+
+  // stats マップ全体を旧 ID → 新 ID へ移行する。removed は除外、衝突（例: e5:pants:noun + e5:trousers:noun）は統合。
+  // 冪等（2 回適用しても同一結果）になるよう、正規化済みの値だけを出力する
+  function migrateStatsMap(rawStats, migration) {
+    const src = (rawStats && typeof rawStats === 'object' && !Array.isArray(rawStats)) ? rawStats : {};
+    const out = {};
+    const keys = Object.keys(src);
+    for (let i = 0; i < keys.length; i++) {
+      const rawId = keys[i];
+      if (isRemovedWordId(rawId, migration)) continue;
+      const norm = normalizeStatForMerge(src[rawId]);
+      if (!norm) continue;
+      const canon = canonicalizeWordId(rawId, migration) || rawId;
+      if (!canon) continue;
+      if (Object.prototype.hasOwnProperty.call(out, canon)) {
+        out[canon] = mergeTwoWordStats(out[canon], norm);
+      } else {
+        out[canon] = norm;
+      }
+    }
+    return out;
+  }
+
+  // セッションスナップショットの旧語 ID を現行 ID へ冪等移行し、removed 語は安全に取り除く
+  function migrateSessionSnapshot(rawSnap, migration) {
+    if (!rawSnap || typeof rawSnap !== 'object') return rawSnap;
+    const q = rawSnap.quiz;
+    if (!q || typeof q !== 'object' || !Array.isArray(q.queue)) return rawSnap;
+    const nextQueue = [];
+    let keptIndex = 0;
+    const origIndex = Math.max(0, Math.floor(Number(q.index) || 0));
+    for (let i = 0; i < q.queue.length; i++) {
+      const item = q.queue[i];
+      if (!item || typeof item !== 'object') continue;
+      const rawId = String(item.id || '');
+      if (isRemovedWordId(rawId, migration)) continue;
+      const cid = canonicalizeWordId(rawId, migration);
+      if (!cid) continue;
+      if (i < origIndex) keptIndex++;
+      nextQueue.push(Object.assign({}, item, { id: cid }));
+    }
+    if (nextQueue.length > 0 && keptIndex >= nextQueue.length) keptIndex = nextQueue.length - 1;
+    return Object.assign({}, rawSnap, {
+      quiz: Object.assign({}, q, { queue: nextQueue, index: Math.max(0, keptIndex) }),
+    });
+  }
+
+  // ===== フェーズ13：tier（core/extra）集計・おまかせ波乗り出題・パート範囲ページングの純粋ロジック =====
+  const TIER_EXTRA_LABEL = '発展・読めればOK';
+  const TIER_EXTRA_INK = '#33415c';
+  const TIER_EXTRA_BG = 'rgba(51, 65, 92, 0.10)';
+
+  // 発展語バッジ HTML（基本語は空文字でバッジ無しのすっきり表示にする）
+  function tierExtraBadgeHtml(tier) {
+    return (tier === 'extra') ? `<span class="tier-badge-extra">${TIER_EXTRA_LABEL}</span>` : '';
+  }
+
+  // 級の単語一覧を基本（core）と発展（extra）に分離集計する
+  function summarizeTierStats(words, stats) {
+    const out = {
+      core: { total: 0, mastered: 0, learned: 0, weak: 0 },
+      extra: { total: 0, mastered: 0, learned: 0, weak: 0 },
+    };
+    const list = Array.isArray(words) ? words : [];
+    const stMap = (stats && typeof stats === 'object') ? stats : {};
+    for (let i = 0; i < list.length; i++) {
+      const w = list[i];
+      if (!w) continue;
+      const bucket = (w.tier === 'extra') ? out.extra : out.core;
+      bucket.total++;
+      const st = stMap[w.id];
+      if (!st || st.status === 'new') continue;
+      if (st.status === 'mastered') { bucket.mastered++; bucket.learned++; }
+      else if (st.status === 'learning') { bucket.learned++; }
+      else if (st.status === 'weak') { bucket.weak++; }
+    }
+    return out;
+  }
+
+  // パート範囲ページング：基本（P1〜coreParts）と発展（coreParts+1〜parts）を混在させずに区切る
+  function computePartPages(meta) {
+    const m = meta || {};
+    // PART_RANGE_SIZE は画面側定数（テスト単体実行時は既定 20 へフォールバック）
+    const rangeSize = (typeof PART_RANGE_SIZE === 'number' && PART_RANGE_SIZE > 0) ? PART_RANGE_SIZE : 20;
+    const totalParts = Number(m.parts) || 0;
+    const coreParts = (m.coreParts != null && Number.isFinite(Number(m.coreParts))) ? Number(m.coreParts) : totalParts;
+    const pages = [];
+    if (totalParts <= 0) return pages;
+    for (let s = 1; s <= coreParts; s += rangeSize) {
+      const e = Math.min(coreParts, s + rangeSize - 1);
+      pages.push({ index: pages.length, start: s, end: e, extra: false, label: `基本 P${s}–${e}` });
+    }
+    for (let s = coreParts + 1; s <= totalParts; s += rangeSize) {
+      const e = Math.min(totalParts, s + rangeSize - 1);
+      pages.push({ index: pages.length, start: s, end: e, extra: true, label: `発展 P${s}–${e}` });
+    }
+    return pages;
+  }
+
+  // おまかせ（波乗り）出題用：未出題語を「frontierPart〜frontierPart+1」の最大 2 パート窓で優先し、
+  // 足りない分は次の基本パートから昇順に補充する順序へ並べ替える
+  function orderUnseenWave(unseen, frontierPart, shuffleFn) {
+    const list = Array.isArray(unseen) ? unseen.slice() : [];
+    const shuffle = typeof shuffleFn === 'function' ? shuffleFn : shuffleArray;
+    const frontier = Math.max(1, Number(frontierPart) || 1);
+    const partOf = (w) => Number(w && w.part) || 1;
+    const winWords = [];
+    const restWords = [];
+    for (let i = 0; i < list.length; i++) {
+      const p = partOf(list[i]);
+      if (p >= frontier && p <= frontier + 1) winWords.push(list[i]);
+      else restWords.push(list[i]);
+    }
+    shuffle(winWords);
+    // 同一パート内はランダムを保ちつつ、次のパート（窓の先）から昇順に補充する
+    shuffle(restWords);
+    restWords.sort((a, b) => {
+      const pa = partOf(a);
+      const pb = partOf(b);
+      const ka = (pa >= frontier + 2) ? pa : (10000 + pa);
+      const kb = (pb >= frontier + 2) ? pb : (10000 + pb);
+      return ka - kb;
+    });
+    return winWords.concat(restWords);
+  }
+
+  // 出題キュー生成の純粋ロジック（buildQueue から環境を注入して呼ぶ。テストハーネスでも直接実行可能）
+  function buildQueuePure(cfg, env) {
+    const c = cfg || {};
+    const e = env || {};
+    const meta = e.meta || {};
+    const gradeWords = Array.isArray(e.words) ? e.words : [];
+    const stats = (e.stats && typeof e.stats === 'object') ? e.stats : {};
+    const shuffle = typeof e.shuffle === 'function' ? e.shuffle : shuffleArray;
+    const now = typeof e.now === 'number' ? e.now : Date.now();
+    const partOf = (w) => Number(w && w.part) || 1;
+    const coreWords = gradeWords.filter((w) => w && w.tier !== 'extra');
+    const defaultCount = Math.max(0, Math.floor(Number(c.count) || 10));
+
+    // 苦手集中：既存どおり基本・発展問わず苦手な語すべて
+    if (c.mode === 'weak') {
+      const pool = Array.isArray(e.weakWords) ? e.weakWords.slice() : [];
+      if (!pool.length) return [];
+      const lim = Math.min(defaultCount, pool.length);
+      const scored = shuffle(pool).map((w) => {
+        const st = stats[w.id];
+        const wrong = st?.wrong || 0;
+        const lastAt = st?.lastAt || 0;
+        const ageHours = lastAt > 0 ? Math.max(0, (now - lastAt) / 3600000) : 999;
+        const recencyBoost = 1.2 / (1 + ageHours / 12);
+        const jitter = Math.random() * 1.4;
+        return { w, score: wrong * 1.6 + recencyBoost + jitter };
+      });
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, lim).map((x) => x.w);
+    }
+
+    // 実力テスト：基本（core）のみからランダム最大 20 問
+    if (c.mode === 'test') {
+      const pool = coreWords.slice();
+      if (!pool.length) return [];
+      const lim = Math.min(20, pool.length);
+      shuffle(pool);
+      return pool.slice(0, lim);
+    }
+
+    let pool = [];
+    let waveMode = false;
+    if (c.mode === 'pos') {
+      pool = gradeWords.filter((w) => w && w.pos === c.pos);
+    } else if (Number(c.part) >= 1 && Number(c.part) <= (Number(meta.parts) || 0)) {
+      pool = gradeWords.filter((w) => partOf(w) === Number(c.part));
+    } else {
+      // おまかせ：基本（core）のみをプールにする（発展語は一切混ぜない）
+      pool = coreWords.slice();
+      waveMode = true;
+    }
+    if (!pool.length) return [];
+    const lim = Math.min(defaultCount, pool.length);
+    if (lim <= 0) return [];
+
+    // 4 優先帯（苦手→未出題→学習中→習得済み）
+    const weakBand = [];
+    const unseenBand = [];
+    const learningBand = [];
+    const masteredBand = [];
+    for (let i = 0; i < pool.length; i++) {
+      const w = pool[i];
+      const st = stats[w.id];
+      if (st && st.status === 'weak') weakBand.push(w);
+      else if (!st || !st.attempts) unseenBand.push(w);
+      else if (st.status === 'mastered') masteredBand.push(w);
+      else learningBand.push(w);
+    }
+
+    // 品詞別：基本語（core）の未習得を優先し、発展語（extra）はその後に回す
+    const isExtra = (w) => w.tier === 'extra';
+    const splitBand = (band) => {
+      const core = [];
+      const extra = [];
+      for (let i = 0; i < band.length; i++) {
+        if (isExtra(band[i])) extra.push(band[i]);
+        else core.push(band[i]);
+      }
+      return { core, extra };
+    };
+
+    let orderedWeak = [];
+    let orderedUnseen = [];
+    if (c.mode === 'pos') {
+      const sw = splitBand(weakBand);
+      const su = splitBand(unseenBand);
+      shuffle(sw.core); shuffle(sw.extra);
+      shuffle(su.core); shuffle(su.extra);
+      orderedWeak = sw.core.concat(sw.extra);
+      orderedUnseen = su.core.concat(su.extra);
+    } else {
+      shuffle(weakBand);
+      orderedWeak = weakBand;
+      if (waveMode) {
+        // 波乗り順：未習得（status !== 'mastered'）が残っている最も若い基本パートを frontierPart とする
+        let frontierPart = 0;
+        for (let i = 0; i < pool.length; i++) {
+          const st = stats[pool[i].id];
+          if (st && st.status === 'mastered') continue;
+          const p = partOf(pool[i]);
+          if (!frontierPart || p < frontierPart) frontierPart = p;
+        }
+        orderedUnseen = orderUnseenWave(unseenBand, frontierPart || 1, shuffle);
+      } else {
+        shuffle(unseenBand);
+        orderedUnseen = unseenBand;
+      }
+    }
+
+    // 学習中：最終出題日時が古いものをやや優先＋微小ジッター
+    const learningOrdered = shuffle(learningBand).map((w) => ({
+      w,
+      key: (stats[w.id]?.lastAt || 0) + Math.random() * 60000,
+    }));
+    learningOrdered.sort((a, b) => a.key - b.key);
+    if (c.mode === 'pos') {
+      learningOrdered.sort((a, b) => {
+        const ea = isExtra(a.w) ? 1 : 0;
+        const eb = isExtra(b.w) ? 1 : 0;
+        return ea - eb;
+      });
+    }
+    // 習得済み：最終出題日時が古い順（同日時はシャッフル）
+    shuffle(masteredBand);
+    masteredBand.sort((a, b) => (stats[a.id]?.lastAt || 0) - (stats[b.id]?.lastAt || 0));
+    if (c.mode === 'pos') {
+      masteredBand.sort((a, b) => (isExtra(a) ? 1 : 0) - (isExtra(b) ? 1 : 0));
+    }
+
+    const ordered = orderedWeak
+      .concat(orderedUnseen)
+      .concat(learningOrdered.map((x) => x.w))
+      .concat(masteredBand);
+    return ordered.slice(0, lim);
+  }
+
   // 1. 全3シート共通タッチ貫通（ゴーストクリック）ガード
   const SHEET_CLICK_GUARD_MS = 450;
   let sheetClickGuardActive = false;
@@ -1867,7 +2408,61 @@
     return resolveSharedIdleAction(elapsed, { isShared: !!o.isShared, hasLearner: true }) === 'confirm';
   }
 
-  // 7. 待機バーのユーザー名バッジとコースボタンの出し分け（ログイン中は1本化）
+  // 7. 待機バーのユーザー名バッジとコースボタンの出し分け（フェーズ11：ログイン後もコースボタンは常時表示）
+  // 右下のコースボタンに表示する現在コース名（例：★1 おまかせ ▾ / ★3 P2 ▾ / ★2 名詞 ▾ / 全レベル 苦手 ▾）
+  // ※ UI テストハーネス単体でも動くよう GRADES / POS_LIST に依存しない純粋関数として持つ
+  const CORNER_GRADE_SHORT = { '5': '★1', '4': '★2', '3': '★3', 'pre2': '★4', '2': '★5', 'pre1': '★6' };
+  const CORNER_POS_LABEL = { noun: '名詞', verb: '動詞', adj: '形容詞', adv: '副詞', other: 'その他' };
+  // フェーズ13：マニフェスト未取得時でも基本パート境界（coreParts）を判定できる既定表（新語彙データ準拠）
+  const CORNER_GRADE_CORE_PARTS = { '5': 14, '4': 18, '3': 26, 'pre2': 35, '2': 48, 'pre1': 60 };
+  function formatCornerCourseLabel(prefs, metaMap) {
+    const p = (prefs && typeof prefs === 'object') ? prefs : {};
+    const mode = (p.mode === 'weak' || p.mode === 'pos' || p.mode === 'test') ? p.mode : 'normal';
+    let label = '';
+    if (mode === 'weak') {
+      const scope = String(p.weakScope || 'all');
+      if (scope === 'all' || !CORNER_GRADE_SHORT[scope]) label = '全レベル 苦手';
+      else label = `${CORNER_GRADE_SHORT[scope]} 苦手`;
+    } else {
+      const gradeId = CORNER_GRADE_SHORT[String(p.grade)] ? String(p.grade) : '5';
+      label = CORNER_GRADE_SHORT[gradeId];
+      if (mode === 'pos') {
+        label += ' ' + (CORNER_POS_LABEL[String(p.pos)] || CORNER_POS_LABEL.noun);
+      } else if (mode === 'test') {
+        label += ' テスト';
+      } else {
+        const part = Math.max(0, Math.min(500, Math.floor(Number(p.part) || 0)));
+        const meta = (metaMap && typeof metaMap.get === 'function') ? metaMap.get(gradeId) : null;
+        const coreParts = (meta && Number(meta.coreParts) > 0) ? Number(meta.coreParts) : (CORNER_GRADE_CORE_PARTS[gradeId] || 0);
+        if (part > 0) label += (coreParts > 0 && part > coreParts) ? ` 発展P${part}` : ` P${part}`;
+        else label += ' おまかせ';
+      }
+    }
+    return label + ' ▾';
+  }
+
+  // おまかせ（part: 0）が falsy 判定で 1 に化けないよう、part 値を安全に正規化するヘルパー
+  // ?part= の URL パラメータを数値化する（0 はそのまま採用し、空・負数・非数値は fallback に倒す）
+  function parsePartParamValue(raw, fallback) {
+    const fb = (fallback === undefined) ? 1 : fallback;
+    if (raw === null || raw === undefined) return fb;
+    const s = String(raw).trim();
+    if (s === '') return fb;
+    const n = parseInt(s, 10);
+    if (!Number.isFinite(n) || n < 0) return fb;
+    return Math.min(500, n);
+  }
+
+  // スナップショット復元時の quiz.part を決定する（数値 0 以上は 0 もそのまま採用し、不正値は現在値を維持）
+  function resolveRestoredQuizPart(rawPart, currentPart) {
+    const curN = Number(currentPart);
+    const cur = (Number.isFinite(curN) && curN >= 0) ? Math.max(0, Math.floor(curN)) : 1;
+    if (rawPart === null || rawPart === undefined || rawPart === '') return cur;
+    const n = Number(rawPart);
+    if (!Number.isFinite(n) || n < 0) return cur;
+    return Math.max(0, Math.floor(n));
+  }
+
   function syncCornerUserControls(nickname, badgeBtn, badgeNameEl, courseBtn) {
     const nick = String(nickname || '').trim();
     const loggedIn = !!nick;
@@ -1880,15 +2475,19 @@
         badgeBtn.style.setProperty('--badge-text', accent.badgeText);
       }
       if (badgeNameEl) badgeNameEl.textContent = loggedIn ? `${nick}さん` : 'ログイン';
-      badgeBtn.title = loggedIn ? `${nick}さん（コース・交代）` : 'ログイン・登録';
+      badgeBtn.title = loggedIn ? `${nick}さん（アカウント・同期・交代）` : 'ログイン・登録';
+      if (typeof badgeBtn.setAttribute === 'function') {
+        badgeBtn.setAttribute('aria-label', loggedIn ? `アカウント（${nick}さん）` : 'アカウント（ログイン・登録）');
+      }
       if (badgeBtn.dataset) {
         badgeBtn.dataset.authed = loggedIn ? '1' : '0';
         badgeBtn.dataset.accent = accent.key;
       }
     }
     if (courseBtn) {
-      courseBtn.hidden = loggedIn;
-      if (courseBtn.style) courseBtn.style.display = loggedIn ? 'none' : '';
+      // フェーズ11：ログイン後もコースは右コースボタンから変更できるよう常時表示（バッジはアカウント・交代専用）
+      courseBtn.hidden = false;
+      if (courseBtn.style) courseBtn.style.display = '';
     }
     return { loggedIn, accent };
   }
@@ -1958,6 +2557,7 @@
       part: w.part,
       pos: w.pos,
       subpos: w.subpos || w.pos || 'other',
+      tier: w.tier === 'extra' ? 'extra' : 'core',
       en: w.en,
       ja: w.ja,
       accepts: Array.isArray(w.accepts) ? w.accepts.slice() : [w.en],
@@ -1981,7 +2581,7 @@
         mode: q.mode || 'normal',
         weakScope: q.weakScope || 'all',
         lastGradeMode: q.lastGradeMode || 'normal',
-        part: Number(q.part) || 1,
+        part: Math.max(0, Math.floor(Number(q.part) || 0)),
         pos: q.pos || 'noun',
         count: Number(q.count) || 10,
         hintEnabled: q.hintEnabled !== false,
@@ -2607,6 +3207,62 @@
     pinVisible = !pinVisible;
     applyAuthFormAttrs();
   }
+
+  // フェーズ12：紙ズーム閲覧モード（VIEW_PAPER_ZOOM = 6）・ジャイロ奥行きピッチ・待機覗き込みの純粋ロジック
+  const VIEW_PAPER_ZOOM = 6;
+  const GYRO_DEADZONE_DEG = 0.6;
+  const GYRO_CLAMP_DEG = 5.0;
+  const GYRO_CLAMP_RAD = GYRO_CLAMP_DEG * Math.PI / 180;
+
+  // 画面向き（0 / 90 / -90 / 180）に応じて端末の前後傾きを画面の縦軸ピッチ（度）へ変換
+  function extractScreenPitchDeg(beta, gamma, screenAngle) {
+    const b = Number(beta);
+    const g = Number(gamma);
+    const bv = Number.isFinite(b) ? b : 0;
+    const gv = Number.isFinite(g) ? g : 0;
+    const ang = ((Math.round((Number(screenAngle) || 0) / 90) * 90) % 360 + 360) % 360;
+    if (ang === 90) return gv === 0 ? 0 : -gv;
+    if (ang === 180) return bv === 0 ? 0 : -bv;
+    if (ang === 270) return gv;
+    return bv;
+  }
+
+  // 初回基準姿勢のゼロ合わせ・デッドゾーン（既定 ±0.6°）・±5°クランプ付きの奥行きピッチ角（rad）
+  function computeGyroPitchRad(beta, gamma, screenAngle, basePitchDeg, deadzoneDeg) {
+    const raw = extractScreenPitchDeg(beta, gamma, screenAngle);
+    const baseValid = basePitchDeg !== null && basePitchDeg !== undefined && Number.isFinite(Number(basePitchDeg));
+    const base = baseValid ? Number(basePitchDeg) : raw;
+    let delta = raw - base;
+    delta = ((delta + 180) % 360 + 360) % 360 - 180;
+    const dzRaw = Number(deadzoneDeg);
+    const dz = Number.isFinite(dzRaw) ? Math.max(0, Math.abs(dzRaw)) : GYRO_DEADZONE_DEG;
+    const mag = Math.max(0, Math.abs(delta) - dz);
+    const eff = delta < 0 && mag > 0 ? -mag : mag;
+    const rawDeg = Math.max(-GYRO_CLAMP_DEG, Math.min(GYRO_CLAMP_DEG, eff));
+    const deg = rawDeg === 0 ? 0 : rawDeg;
+    return { rad: deg * Math.PI / 180, deg, basePitchDeg: base, deltaDeg: delta === 0 ? 0 : delta };
+  }
+
+  // 待機通常アングルでは虫眼鏡アイコンでも検索させない（練習中・紙ズーム中のみ検索可）
+  function canSearchPaperIcon(state) {
+    const st = state || {};
+    return !!(st.isPracticing || st.viewMode === VIEW_PAPER_ZOOM);
+  }
+
+  // 用紙面タップの最終判定：待機通常は必ず紙ズーム開始、練習中・紙ズーム中は虫眼鏡で検索
+  function resolvePaperSurfaceTap(state) {
+    const st = state || {};
+    if (st.dragging || st.cancelled) return 'none';
+    if (st.isPracticing) return st.hitIcon ? 'search' : 'key';
+    if (st.viewMode === VIEW_PAPER_ZOOM) return st.hitIcon ? 'search' : 'none';
+    return 'enter_zoom';
+  }
+
+  // 待機限定ちょい覗き込みドラッグの許可判定（練習中・紙ズーム中・シート表示中は完全無効）
+  function isPeekDragAllowed(state) {
+    const st = state || {};
+    return !st.isPracticing && st.viewMode !== VIEW_PAPER_ZOOM && !st.anySheetOpen;
+  }
   // TESTABLE-APP19-UI-END
 
   function getConfirmedLearner() {
@@ -2632,6 +3288,19 @@
     if (btnSharedSwitch) {
       const nick = (store.learner?.nickname || '').trim();
       btnSharedSwitch.style.display = (isSharedDevice && nick) ? '' : 'none';
+    }
+    syncCornerCourseLabel();
+  }
+
+  // フェーズ11：右下コースボタンへ現在選択中のコース名を反映（ボタン自体は常時表示・クリックでコースシートを開く）
+  function syncCornerCourseLabel() {
+    if (!btnCourse) return;
+    const label = formatCornerCourseLabel(store.prefs, GRADE_META);
+    btnCourse.textContent = label;
+    const plain = label.replace(/\s*▾\s*$/, '');
+    btnCourse.title = `コース選択（現在: ${plain}）`;
+    if (typeof btnCourse.setAttribute === 'function') {
+      btnCourse.setAttribute('aria-label', `コースを選ぶ（現在: ${plain}）`);
     }
   }
 
@@ -2711,6 +3380,15 @@
   let paperDrag = null;          // pointerdown で用紙にヒットしたときのドラッグ状態
   let pendingMove = null;        // フェーズ10：pointermove を rAF 先頭で最大 1 回に合流させる保留データ
   let paperPointerDebug = null;  // 検証用：直近の用紙ポインタ判定結果
+  // --- フェーズ 12：待機限定ちょい覗き込みドラッグ・紙ズーム紙外タップ・ジャイロ奥行きピッチ ---
+  let peekDrag = null;           // 待機中の机ドラッグ状態
+  let peekLastX = 0;             // 直近送信した peek_x
+  let peekLastY = 0;             // 直近送信した peek_y
+  let zoomDeskTap = null;        // 紙ズーム中の紙外タップ（ドラッグなしで待機へ戻る）判定
+  let gyroTiltActive = false;    // deviceorientation リスナー有効
+  let gyroBasePitchDeg = null;   // 初回基準姿勢（ゼロ合わせ）
+  let gyroPermissionAttempted = false; // iOS/iPadOS の requestPermission を 1 セッション 1 回だけ呼ぶ
+  let gyroLastSentRad = 0;
 
   function getPaperViewOffset() {
     if (wasmExports?.app_get_paper_view && appHandle) {
@@ -2833,7 +3511,9 @@
     } catch (_) {
       return { valid: false, reason: 'invalid' };
     }
-    return evaluateSessionSnapshot(raw, store.learner?.nickname || '', Date.now());
+    // フェーズ13：旧語 ID を現行 ID へ冪等移行し、removed 語は除外してから検証する
+    const migrated = migrateSessionSnapshot(raw, getWordIdMigration());
+    return evaluateSessionSnapshot(migrated, store.learner?.nickname || '', Date.now());
   }
 
   // 指定範囲の苦手単語一覧を返す（ロード済み級から抽出。件数判定には getWeakWordIds を使用）
@@ -2868,98 +3548,35 @@
   }
 
   // 案A：モード別自動最適化による出題キュー生成
+  // フェーズ13：出題ロジック本体は純粋関数 buildQueuePure に集約し、ここでは環境を注入してフォールバックを扱う
   function buildQueue(cfg) {
-    let pool = [];
     const meta = getGradeMeta(cfg.grade);
     const gradeWords = getLoadedGradeWords(cfg.grade);
-    if (cfg.mode === 'weak') {
-      // 苦手集中は指定範囲の苦手単語のみ出題し、0語時は別レベルや★1 P1へフォールバックしない
-      pool = getWeakWords(cfg.weakScope || 'all').slice();
-      if (!pool.length) return [];
-    } else if (cfg.mode === 'pos') {
-      pool = gradeWords.filter((w) => w.pos === cfg.pos);
-    } else if (cfg.mode === 'test') {
-      pool = gradeWords.slice();
-    } else {
-      // 通常練習：パート別またはおまかせ（part === 0）
-      if (cfg.part >= 1 && cfg.part <= meta.parts) {
-        pool = gradeWords.filter((w) => w.part === cfg.part).slice();
-      } else {
-        pool = gradeWords.slice();
-      }
-    }
-    if (!pool.length && gradeWords.length) {
-      pool = gradeWords.filter((w) => w.part === 1).slice();
-      if (!pool.length) pool = gradeWords.slice();
-    }
-    if (!pool.length) {
-      const anyLoaded = WORDS_BY_GRADE.values().next().value;
-      if (Array.isArray(anyLoaded) && anyLoaded.length) pool = anyLoaded.slice(0, 20);
-    }
+    const env = {
+      meta,
+      words: gradeWords,
+      weakWords: cfg.mode === 'weak' ? getWeakWords(cfg.weakScope || 'all') : [],
+      stats: store.stats,
+      now: Date.now(),
+      shuffle: shuffleArray,
+    };
+    const queue = buildQueuePure(cfg, env);
+    if (queue.length || cfg.mode === 'weak') return queue;
 
-    const lim = cfg.mode === 'test' ? Math.min(20, pool.length) : Math.min(cfg.count || 10, pool.length);
-    if (lim <= 0) return [];
-
-    // 実力テスト：公平性のため学習履歴に関わらず級全体から完全ランダム
-    if (cfg.mode === 'test') {
-      shuffleArray(pool);
-      return pool.slice(0, lim);
+    // フォールバック1：Part 1 の語（おまかせ相当ではなく明示パート扱いで 4 優先帯）
+    if (gradeWords.some((w) => (Number(w.part) || 1) === 1)) {
+      const retryPart1 = buildQueuePure(Object.assign({}, cfg, { mode: 'normal', part: 1 }), env);
+      if (retryPart1.length) return retryPart1;
     }
-
-    // 苦手集中：誤答回数が多い語・直近で間違えた語をやや優先しつつ適度なランダム性を持たせる
-    if (cfg.mode === 'weak') {
-      const now = Date.now();
-      const scored = shuffleArray(pool).map((w) => {
-        const st = store.stats[w.id];
-        const wrong = st?.wrong || 0;
-        const lastAt = st?.lastAt || 0;
-        const ageHours = lastAt > 0 ? Math.max(0, (now - lastAt) / 3600000) : 999;
-        const recencyBoost = 1.2 / (1 + ageHours / 12);
-        const jitter = Math.random() * 1.4;
-        return { w, score: wrong * 1.6 + recencyBoost + jitter };
-      });
-      scored.sort((a, b) => b.score - a.score);
-      return scored.slice(0, lim).map((x) => x.w);
+    // フォールバック2：級全体（おまかせ＝基本コア優先）
+    if (gradeWords.length) {
+      const retryAll = buildQueuePure(Object.assign({}, cfg, { mode: 'normal', part: 0 }), env);
+      if (retryAll.length) return retryAll;
     }
-
-    // 通常練習（パート別・おまかせ）・品詞別：4優先帯（苦手→未出題→学習中→習得済み）
-    const weakBand = [];
-    const unseenBand = [];
-    const learningBand = [];
-    const masteredBand = [];
-    for (let i = 0; i < pool.length; i++) {
-      const w = pool[i];
-      const st = store.stats[w.id];
-      if (st && st.status === 'weak') {
-        weakBand.push(w);
-      } else if (!st || !st.attempts) {
-        unseenBand.push(w);
-      } else if (st.status === 'mastered') {
-        masteredBand.push(w);
-      } else {
-        learningBand.push(w);
-      }
-    }
-
-    // 優先1：苦手（帯内ランダム）
-    shuffleArray(weakBand);
-    // 優先2：未出題（帯内ランダム）
-    shuffleArray(unseenBand);
-    // 優先3：学習中（最終出題日時が古いものをやや優先＋微小ジッター）
-    const learningOrdered = shuffleArray(learningBand).map((w) => ({
-      w,
-      key: (store.stats[w.id]?.lastAt || 0) + Math.random() * 60000,
-    }));
-    learningOrdered.sort((a, b) => a.key - b.key);
-    // 優先4：習得済み（最終出題日時が古い順・同日時はシャッフル）
-    shuffleArray(masteredBand);
-    masteredBand.sort((a, b) => (store.stats[a.id]?.lastAt || 0) - (store.stats[b.id]?.lastAt || 0));
-
-    const ordered = weakBand
-      .concat(unseenBand)
-      .concat(learningOrdered.map((x) => x.w))
-      .concat(masteredBand);
-    return ordered.slice(0, lim);
+    // フォールバック3：最初のロード済み級の先頭 20 語
+    const anyLoaded = WORDS_BY_GRADE.values().next().value;
+    if (Array.isArray(anyLoaded) && anyLoaded.length) return anyLoaded.slice(0, 20);
+    return [];
   }
 
   function currentWord() {
@@ -2988,11 +3605,24 @@
       } else if (quiz.mode === 'test') {
         label += ' 実力テスト';
       } else {
-        label += quiz.part ? ` P${quiz.part}` : ' おまかせ';
+        const meta = getGradeMeta(quiz.grade);
+        const coreParts = meta.coreParts || meta.parts || 0;
+        // フェーズ13：発展パート（coreParts 超）選択時は一目で発展と分かる表記にする
+        if (quiz.part) label += (coreParts > 0 && quiz.part > coreParts) ? ` 発展P${quiz.part}` : ` P${quiz.part}`;
+        else label += ' おまかせ';
       }
     }
     const cur = quiz.queue.length > 0 ? Math.min(quiz.index + 1, quiz.queue.length) : 0;
     btnCourseChip.innerHTML = `${label} <span class="accent">${cur}/${quiz.queue.length}</span>`;
+    // フェーズ13：発展語（extra）出題中だけ控えめな「発展・読めればOK」タグを表示する
+    if (chipTierExtra) {
+      const curWord = (isPracticing && quiz.queue.length > 0)
+        ? quiz.queue[Math.min(quiz.index, quiz.queue.length - 1)]
+        : null;
+      const showTier = !!(curWord && curWord.tier === 'extra');
+      chipTierExtra.style.display = showTier ? '' : 'none';
+    }
+    syncCornerCourseLabel();
     if (btnHint) {
       const isTest = quiz.mode === 'test';
       const showHint = !isTest && quiz.hintEnabled;
@@ -3023,23 +3653,43 @@
     markPaperFullDirty();
   }
 
+  // フェーズ11：コース設定（prefs）の値比較（startSession で更新時刻を進めるかの判定に使う）
+  function prefsEqual(a, b) {
+    const x = a || {};
+    const y = b || {};
+    return x.grade === y.grade && x.mode === y.mode && x.weakScope === y.weakScope
+      && x.lastGradeMode === y.lastGradeMode && x.part === y.part && x.pos === y.pos
+      && x.count === y.count && !!x.hintEnabled === !!y.hintEnabled;
+  }
+
   function startSession(opts, resetVisual) {
+    let explicitCourse = false;
     if (opts) {
       if (opts.grade !== undefined) quiz.grade = opts.grade;
       if (opts.mode !== undefined) quiz.mode = opts.mode;
       if (opts.weakScope !== undefined && VALID_WEAK_SCOPES.includes(opts.weakScope)) quiz.weakScope = opts.weakScope;
       if (opts.lastGradeMode !== undefined && VALID_GRADE_MODES.includes(opts.lastGradeMode)) quiz.lastGradeMode = opts.lastGradeMode;
       if (quiz.mode !== 'weak' && VALID_GRADE_MODES.includes(quiz.mode)) quiz.lastGradeMode = quiz.mode;
-      if (opts.part !== undefined) quiz.part = opts.part;
+      if (opts.part !== undefined) quiz.part = Math.max(0, Math.floor(Number(opts.part) || 0));
       if (opts.pos !== undefined) quiz.pos = opts.pos;
       if (opts.count !== undefined) quiz.count = opts.count;
       if (opts.hintEnabled !== undefined) quiz.hintEnabled = !!opts.hintEnabled;
-      store.prefs = {
-        grade: quiz.grade, mode: quiz.mode, weakScope: quiz.weakScope,
-        lastGradeMode: quiz.lastGradeMode, part: quiz.part, pos: quiz.pos,
-        count: quiz.count, hintEnabled: quiz.hintEnabled,
-      };
+      explicitCourse = true;
+    }
+    const nextPrefs = {
+      grade: quiz.grade, mode: quiz.mode, weakScope: quiz.weakScope,
+      lastGradeMode: quiz.lastGradeMode, part: quiz.part, pos: quiz.pos,
+      count: quiz.count, hintEnabled: quiz.hintEnabled,
+    };
+    // フェーズ11：コースが確定した（opts で明示選択された／値が変わった）ときだけ最終選択時刻を更新してクラウドへ同期
+    if (explicitCourse || !prefsEqual(store.prefs, nextPrefs)) {
+      store.prefs = nextPrefs;
+      store.prefsUpdatedAt = Date.now();
       saveStore();
+      syncCornerCourseLabel();
+      if (store.learner?.token) {
+        syncWithServer({ reason: 'course_change' });
+      }
     }
     quiz.queue = buildQueue(quiz);
     quiz.index = 0;
@@ -3164,6 +3814,9 @@
       diagEl.classList.remove('open');
       btnDiag.setAttribute('aria-pressed', 'false');
     }
+    // フェーズ12：練習開始時は待機覗き込みを解除し紙ズーム閲覧状態も終了する
+    resetPeekTilt();
+    document.body.classList.remove('is-paper-zoom');
     isPracticing = true;
     document.body.classList.add('is-practicing');
     lastActivityAt = Date.now();
@@ -3183,6 +3836,7 @@
   function stopPractice() {
     isPracticing = false;
     document.body.classList.remove('is-practicing');
+    document.body.classList.remove('is-paper-zoom');
     viewMode = idleViewMode;
     btnView.textContent = VIEW_NAMES[viewMode] || VIEW_NAMES[0];
     wasmExports?.app_set_view?.(appHandle, viewMode);
@@ -3418,6 +4072,12 @@
         tapeCtx.restore();
       }
 
+      // フェーズ13：発展語（extra）は基本語と一目で分かるよう、ブロック上の余白へ「発展・読めればOK」スタンプを印字
+      const itemTier = (typeof item === 'object' && item && item.tier === 'extra') ? 'extra' : 'core';
+      if (itemTier === 'extra') {
+        drawTierExtraStamp(tapeCtx, rightEdge, Math.max(24, blockTop - 26), alphaFade, 22, 'right');
+      }
+
       // 日本語本体（太字明朝体＋濃い墨色＋活版インク重ねでスマホ縮小時も掠れずくっきり左揃え）
       tapeCtx.textAlign = 'left';
       tapeCtx.textBaseline = 'middle';
@@ -3621,7 +4281,7 @@
   }
 
   // 簡易モード用：用紙右余白に品詞バッジ＋複数語スタンプ＋日本語お題をテスト用紙風プリプリント
-  function drawSimplePromptColumn(ctx, jaText, rawPos, wordCount, startX, rightEdge, y, alpha) {
+  function drawSimplePromptColumn(ctx, jaText, rawPos, wordCount, startX, rightEdge, y, alpha, tier) {
     const availTotal = rightEdge - startX;
     if (availTotal < 56) return;
     const MINCHO_FONT = '"Shippori Mincho", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "UD Digi Kyokasho N-R", "BIZ UDPMincho", "Noto Serif JP", "MS PMincho", Georgia, serif';
@@ -3651,6 +4311,12 @@
       ctx.font = `700 ${compact ? 18 : 24}px ${GOTHIC_FONT}`;
       ctx.fillText(badge.ch, bx + badgeSize * 0.5, y + 0.5);
       curX += badgeSize + (compact ? 6 : 9);
+    }
+
+    // 1.5 フェーズ13：発展語（extra）は品詞バッジ横に「発展・読めればOK」スタンプを描画（基本語では非表示）
+    if (tier === 'extra' && (rightEdge - curX) >= 136) {
+      const stamp = drawTierExtraStamp(ctx, curX, y, alpha, compact ? 13 : 15, 'left');
+      curX += stamp.w + 8;
     }
 
     // 2. 複数語（2語以上）スタンプ（1行高に収めて上下行と非干渉）
@@ -3969,7 +4635,7 @@
           rightStart = Math.max(rightStart, iconCx + 20);
         }
         if (entry.ja && (lay.rightEdge - rightStart) >= 88) {
-          drawSimplePromptColumn(paperCtx, entry.ja, entry.pos, entry.wordCount || 1, rightStart, lay.rightEdge, ly, 0.56);
+          drawSimplePromptColumn(paperCtx, entry.ja, entry.pos, entry.wordCount || 1, rightStart, lay.rightEdge, ly, 0.56, entry.tier || 'core');
         }
       } else {
         drawTypewriterLineLeft(paperCtx, dispText, ly, 46, mark, !!entry.strike);
@@ -4078,7 +4744,8 @@
           lay.rightStartX,
           lay.rightEdge,
           PAPER_ACTIVE_Y + paperViewShift,
-          0.98
+          0.98,
+          activeTarget.tier || 'core'
         );
       }
     }
@@ -5350,10 +6017,16 @@
   }
 
   // 通信中にローカルで新しく回答された単語を古いサーバー応答で巻き戻さない安全マージ
+  // フェーズ13：マージ前に双方の旧単語 ID を現行 ID へ冪等移行する（removed は除外・衝突は統合済み）
   function mergeStatsFromServer(localStats, serverStats) {
+    const canMigrate = (typeof migrateStatsMap === 'function') && (typeof WORD_ID_MIGRATION !== 'undefined');
+    const localMap = canMigrate
+      ? migrateStatsMap(localStats, WORD_ID_MIGRATION)
+      : ((localStats && typeof localStats === 'object' && !Array.isArray(localStats)) ? localStats : {});
+    const serverMap = canMigrate
+      ? migrateStatsMap(serverStats, WORD_ID_MIGRATION)
+      : ((serverStats && typeof serverStats === 'object' && !Array.isArray(serverStats)) ? serverStats : {});
     const merged = {};
-    const localMap = (localStats && typeof localStats === 'object' && !Array.isArray(localStats)) ? localStats : {};
-    const serverMap = (serverStats && typeof serverStats === 'object' && !Array.isArray(serverStats)) ? serverStats : {};
     const allIds = new Set([...Object.keys(localMap), ...Object.keys(serverMap)]);
     for (const wid of allIds) {
       const lc = normalizeWordStat(localMap[wid]);
@@ -5418,6 +6091,88 @@
     }
     const merged = Array.from(byAt.values()).sort((a, b) => a.at - b.at);
     return merged.length > 40 ? merged.slice(-40) : merged;
+  }
+
+  // --- フェーズ11：コース選択設定（prefs）のホワイトリスト正規化と Last-Write-Wins マージ ---
+  // PHP 側 app19_sanitize_prefs と同一規則（grade/mode/weakScope/lastGradeMode/part/pos/count/hintEnabled のみ）
+  const PREF_GRADES = ['5', '4', '3', 'pre2', '2', 'pre1'];
+  const PREF_MODES = ['normal', 'weak', 'pos', 'test'];
+  const PREF_LAST_GRADE_MODES = ['normal', 'pos', 'test'];
+  const PREF_POS = ['noun', 'verb', 'adj', 'adv', 'other'];
+
+  function normalizePrefs(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const grade = PREF_GRADES.includes(String(raw.grade)) ? String(raw.grade) : '5';
+    const mode = PREF_MODES.includes(String(raw.mode)) ? String(raw.mode) : 'normal';
+    const weakScope = VALID_WEAK_SCOPES.includes(String(raw.weakScope)) ? String(raw.weakScope) : 'all';
+    let lastGradeMode = PREF_LAST_GRADE_MODES.includes(String(raw.lastGradeMode)) ? String(raw.lastGradeMode) : '';
+    if (!lastGradeMode) lastGradeMode = PREF_LAST_GRADE_MODES.includes(mode) ? mode : 'normal';
+    const part = Math.max(0, Math.min(500, Math.round(Number(raw.part) || 0)));
+    const pos = PREF_POS.includes(String(raw.pos)) ? String(raw.pos) : 'noun';
+    const count = Number(raw.count) === 20 ? 20 : 10;
+    const hintEnabled = raw.hintEnabled === undefined ? true : !!raw.hintEnabled;
+    return { grade, mode, weakScope, lastGradeMode, part, pos, count, hintEnabled };
+  }
+
+  // サーバー側 prefs がローカルより新しい場合のみ採用する（Last-Write-Wins）。
+  // サーバー未保存（serverUpdatedAt=0 / prefs=null）や同時刻はローカルを維持する。
+  function mergePrefsFromServer(localPrefs, localUpdatedAt, serverPrefs, serverUpdatedAt) {
+    const localNorm = normalizePrefs(localPrefs);
+    const localAt = Math.max(0, Math.round(Number(localUpdatedAt) || 0));
+    const serverNorm = normalizePrefs(serverPrefs);
+    const serverAt = Math.max(0, Math.round(Number(serverUpdatedAt) || 0));
+    if (serverNorm && serverAt > localAt) {
+      return { prefs: serverNorm, prefsUpdatedAt: serverAt, adopted: true };
+    }
+    return {
+      prefs: localNorm || serverNorm || null,
+      prefsUpdatedAt: localAt,
+      adopted: false,
+    };
+  }
+
+  // サーバー／store の prefs を quiz のコース設定へ反映する（待機中・未練習時のみ使う）
+  function applyPrefsToQuizFromStore() {
+    if (typeof quiz === 'undefined' || !quiz) return false;
+    const p = normalizePrefs(store.prefs) || normalizePrefs({}) || {};
+    quiz.grade = p.grade;
+    quiz.mode = p.mode;
+    quiz.weakScope = p.weakScope;
+    quiz.lastGradeMode = p.lastGradeMode;
+    quiz.part = p.part;
+    quiz.pos = p.pos;
+    quiz.count = p.count;
+    quiz.hintEnabled = p.hintEnabled !== false;
+    return true;
+  }
+
+  // サーバー応答の prefs / prefsUpdatedAt を比較し、サーバーが新しければ store・quiz・UI へ反映する
+  function applyServerPrefs(serverPrefs, serverUpdatedAt) {
+    const merged = mergePrefsFromServer(store.prefs, store.prefsUpdatedAt || 0, serverPrefs, serverUpdatedAt);
+    if (!merged.adopted) return false;
+    store.prefs = merged.prefs;
+    store.prefsUpdatedAt = merged.prefsUpdatedAt;
+    const practicing = (typeof isPracticing !== 'undefined') && !!isPracticing;
+    if (!practicing) {
+      applyPrefsToQuizFromStore();
+      if (typeof updateTopChip === 'function') updateTopChip();
+      if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
+      // 級が変わった場合は単語データを読み込んでから待機キューを作り直す
+      if (typeof quiz !== 'undefined' && quiz && typeof ensureGradeLoaded === 'function') {
+        try {
+          ensureGradeLoaded(quiz.grade).then(() => {
+            if (typeof isPracticing !== 'undefined' && isPracticing) return;
+            if (typeof initIdleState === 'function') initIdleState();
+          }).catch(() => {});
+        } catch (_) {}
+      }
+    }
+    if (typeof saveStore === 'function') saveStore();
+    if (typeof sheetCourse !== 'undefined' && sheetCourse && sheetCourse.classList
+      && sheetCourse.classList.contains('open') && typeof renderCourseSheet === 'function') {
+      renderCourseSheet();
+    }
+    return true;
   }
 
   function isUnauthorizedResponse(res) {
@@ -5577,6 +6332,8 @@
       token,
       stats: store.stats,
       sessions: store.sessions.slice(-40),
+      prefs: store.prefs,
+      prefsUpdatedAt: Math.max(0, Math.round(Number(store.prefsUpdatedAt) || 0)),
     });
 
     // 通信中にログアウトや別ユーザー切替が起きていれば破棄
@@ -5604,6 +6361,8 @@
     if (res.data.nickname && store.learner && !store.learner.nickname) {
       store.learner.nickname = String(res.data.nickname);
     }
+    // フェーズ11：サーバー側の保存コース（prefs）が新しい場合のみ採用して quiz・UI へ反映
+    const prefsAdopted = applyServerPrefs(res.data.prefs, res.data.prefsUpdatedAt);
     syncState = 'ok';
     lastSyncOkAt = Date.now();
     if (reason !== 'auth') {
@@ -5612,7 +6371,7 @@
     authStatusKind = 'ok';
     saveStore();
     refreshUiAfterSync();
-    return { ok: true, reason, stats: store.stats, sessions: store.sessions };
+    return { ok: true, reason, stats: store.stats, sessions: store.sessions, prefsAdopted, prefs: store.prefs, prefsUpdatedAt: store.prefsUpdatedAt };
   }
 
   // 共通双方向同期（in-flight 多重制御・クールダウン・session/force 追送保証・安全マージ）
@@ -5835,11 +6594,13 @@
     authGuideVisible = false;
     pinVisible = false;
     if (isSharedDevice) {
-      // 共有端末では交代時に学習設定も初期値へ戻す（級・モード・パート・簡易・小文字）
+      // 共有端末では交代時に学習設定も初期値（★1 おまかせ）へ完全リセットする
+      // prefsUpdatedAt=0 にすることで、次のログイン者のクラウド保存コースを上書きせず受け取れる
       store.prefs = {
         grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
-        part: 1, pos: 'noun', count: 10, hintEnabled: true,
+        part: 0, pos: 'noun', count: 10, hintEnabled: true,
       };
+      store.prefsUpdatedAt = 0;
       if (typeof setSimpleMode === 'function') setSimpleMode(true, false);
       if (typeof setLowercaseMode === 'function') setLowercaseMode(true, false);
       if (typeof quiz !== 'undefined' && quiz) {
@@ -5847,11 +6608,14 @@
         quiz.mode = 'normal';
         quiz.weakScope = 'all';
         quiz.lastGradeMode = 'normal';
-        quiz.part = 1;
+        quiz.part = 0;
         quiz.pos = 'noun';
         quiz.count = 10;
         quiz.hintEnabled = true;
       }
+      if (typeof updateTopChip === 'function') updateTopChip();
+      if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
+      if (typeof initIdleState === 'function') initIdleState();
     }
     if (typeof clearSharedAutoLogoutTimer === 'function') clearSharedAutoLogoutTimer();
     if (typeof lastActivityAt !== 'undefined') lastActivityAt = Date.now();
@@ -6453,6 +7217,7 @@
         ja: target.ja,
         pos: target.subpos || target.pos || 'other',
         wordCount: countEnglishWords(target.en),
+        tier: target.tier === 'extra' ? 'extra' : 'core',
         hinted: usedHint,
       });
       playSfx(SND_BELL, 0.80, -0.06, 1.0, bellDelaySec);
@@ -6492,6 +7257,7 @@
         ja: target.ja,
         pos: target.subpos || target.pos || 'other',
         wordCount: countEnglishWords(target.en),
+        tier: target.tier === 'extra' ? 'extra' : 'core',
         hinted: usedHint,
       });
       playSfx(SND_BEEP_ERR, 0.76, 0.16, 1.0, bellDelaySec);
@@ -6504,7 +7270,7 @@
         st.status = 'weak';
         st.streak = 0;
         st.weakClear = 0;
-        quiz.wrongWords.push({ en: target.en, ja: target.ja, typed: answer });
+        quiz.wrongWords.push({ en: target.en, ja: target.ja, typed: answer, tier: target.tier === 'extra' ? 'extra' : 'core' });
         saveStore();
         pushWordRecordAsync(target.id, false, usedHint, elapsedMs);
 
@@ -6551,7 +7317,7 @@
       const wrongHtml = quiz.wrongWords.length
         ? `<div style="margin-top:10px;font-weight:700;font-size:12px;color:#7a1d14">今回ミスした単語（苦手登録済）</div>
            <div class="weak-list" style="margin-top:4px">${quiz.wrongWords.map((w) =>
-             `<div class="weak-item"><span class="weak-item-main"><span class="weak-en">${w.en}</span> — ${w.ja}</span><span class="weak-item-actions"><span class="weak-badge">入力: ${formatTypedDisplay(w.typed, lowercaseMode)}</span>${renderWordSearchLinkHtml(w.en)}</span></div>`
+             `<div class="weak-item"><span class="weak-item-main"><span class="weak-en">${w.en}</span> — ${w.ja} ${tierExtraBadgeHtml(w.tier)}</span><span class="weak-item-actions"><span class="weak-badge">入力: ${formatTypedDisplay(w.typed, lowercaseMode)}</span>${renderWordSearchLinkHtml(w.en)}</span></div>`
            ).join('')}</div>`
         : allWeakCleared
           ? `<div style="margin-top:10px;padding:10px;background:#eef5e8;border:1.5px solid #4e7d55;border-radius:4px;color:#234627;font-weight:700">${scopeName}の苦手単語をすべて克服しました！おめでとうございます！</div>`
@@ -6571,8 +7337,18 @@
     }
     const nextBtn = document.getElementById('btn-res-next');
     if (nextBtn) {
-      const maxParts = getGradeMeta(quiz.grade).parts || 0;
-      nextBtn.style.display = (quiz.mode === 'normal' && quiz.part >= 1 && quiz.part < maxParts) ? '' : 'none';
+      const meta = getGradeMeta(quiz.grade);
+      const maxParts = meta.parts || 0;
+      const coreParts = meta.coreParts || 0;
+      const nextPart = (Number(quiz.part) || 0) + 1;
+      const showNext = quiz.mode === 'normal' && quiz.part >= 1 && quiz.part < maxParts;
+      nextBtn.style.display = showNext ? '' : 'none';
+      // フェーズ13：基本の最終パート完了直後の次が発展パートになる場合は「読めればOK」を明示する
+      if (showNext) {
+        nextBtn.textContent = (coreParts > 0 && quiz.part === coreParts && nextPart > coreParts)
+          ? `発展 Part ${nextPart} へ（読めればOK）`
+          : '次のパートへ';
+      }
     }
     const switchBtn = document.getElementById('btn-res-switch');
     if (switchBtn) switchBtn.style.display = isSharedDevice ? '' : 'none';
@@ -6604,10 +7380,17 @@
     if (draftCourse.part > meta.parts) {
       draftCourse.part = meta.parts > 0 ? 1 : 0;
     }
-    if (meta.parts > PART_RANGE_SIZE) {
-      const rangeCount = Math.ceil(meta.parts / PART_RANGE_SIZE);
-      const baseRange = draftCourse.part >= 1 ? Math.floor((draftCourse.part - 1) / PART_RANGE_SIZE) : 0;
-      draftCourse.partRange = Math.max(0, Math.min(rangeCount - 1, baseRange));
+    // フェーズ13：基本（core）と発展（extra）でページを混在させない範囲ページ計算
+    const pages = computePartPages(meta);
+    if (pages.length > 1) {
+      let idx = 0;
+      for (let i = 0; i < pages.length; i++) {
+        if (draftCourse.part >= 1 && draftCourse.part >= pages[i].start && draftCourse.part <= pages[i].end) {
+          idx = i;
+          break;
+        }
+      }
+      draftCourse.partRange = Math.max(0, Math.min(pages.length - 1, idx));
     } else {
       draftCourse.partRange = 0;
     }
@@ -6655,6 +7438,8 @@
     sheetResult.classList.remove('open');
     if (sheetConfirmUser) sheetConfirmUser.classList.remove('open');
     pendingStartRequest = null;
+    // フェーズ12：シート開閉で覗き込みドラッグを確実に定位置復帰
+    resetPeekTilt();
     // フェーズ7 P7-3：モーダルを閉じた瞬間に 3D 描画ループを確実に復帰させる
     wakeLoop(true);
   }
@@ -6785,7 +7570,7 @@
       ).join('');
 
       if (draftCourse.mode === 'test') {
-        sEl.innerHTML = `<span class="seg-label">条件:</span><span style="font-size:12px;color:#7a1d14;font-weight:700">20問ランダム・ヒント自動OFF</span>`;
+        sEl.innerHTML = `<span class="seg-label">条件:</span><span style="font-size:12px;color:#7a1d14;font-weight:700">基本 ${meta.coreCount}語からランダム 20問・ヒントなし</span>`;
       } else {
         sEl.innerHTML = `<span class="seg-label">出題数:</span>` + [10, 20].map((c) =>
           `<button class="tab-btn${draftCourse.count === c ? ' active' : ''}" type="button" data-count="${c}">${c}問</button>`
@@ -6814,23 +7599,22 @@
 
       if (draftCourse.mode === 'normal') {
         const totalParts = meta.parts || 0;
-        const showRanges = totalParts > PART_RANGE_SIZE;
+        const coreParts = Math.min(totalParts, Number(meta.coreParts) || totalParts);
+        const pages = computePartPages(meta);
+        const showRanges = pages.length > 1;
         let startPart = 1;
         let endPart = totalParts;
         if (showRanges) {
-          const rangeCount = Math.ceil(totalParts / PART_RANGE_SIZE);
-          draftCourse.partRange = Math.max(0, Math.min(rangeCount - 1, draftCourse.partRange || 0));
-          startPart = draftCourse.partRange * PART_RANGE_SIZE + 1;
-          endPart = Math.min(totalParts, startPart + PART_RANGE_SIZE - 1);
+          // 基本（P1〜coreParts）と発展（coreParts+1〜parts）を混在させない範囲ページ
+          draftCourse.partRange = Math.max(0, Math.min(pages.length - 1, Number(draftCourse.partRange) || 0));
+          const curPage = pages[draftCourse.partRange];
+          startPart = curPage.start;
+          endPart = curPage.end;
           if (rEl) {
             rEl.style.display = '';
-            let rangeHtml = '';
-            for (let ri = 0; ri < rangeCount; ri++) {
-              const rs = ri * PART_RANGE_SIZE + 1;
-              const re = Math.min(totalParts, (ri + 1) * PART_RANGE_SIZE);
-              rangeHtml += `<button class="range-pill${ri === draftCourse.partRange ? ' active' : ''}" type="button" data-part-range="${ri}">${rs}–${re}</button>`;
-            }
-            rEl.innerHTML = rangeHtml;
+            rEl.innerHTML = pages.map((pg) =>
+              `<button class="range-pill${pg.extra ? ' is-extra' : ''}${pg.index === draftCourse.partRange ? ' active' : ''}" type="button" data-part-range="${pg.index}">${pg.label}</button>`
+            ).join('');
           }
         } else if (rEl) {
           rEl.style.display = 'none';
@@ -6841,28 +7625,48 @@
         const partBuckets = new Map();
         for (let i = 0; i < gradeWords.length; i++) {
           const w = gradeWords[i];
-          if (w.part < startPart || w.part > endPart) continue;
           let arr = partBuckets.get(w.part);
           if (!arr) { arr = []; partBuckets.set(w.part, arr); }
           arr.push(w);
         }
 
-        let html = `
-          <button class="part-card${draftCourse.part === 0 ? ' selected' : ''}" type="button" data-part="0">
-            <div class="part-top"><span>おまかせ（全${meta.total}語）</span>${allSum.learned === allSum.total && allSum.total > 0 ? '<span class="stamp-clear">完</span>' : ''}</div>
-            ${progBarHtml(allSum)}
-          </button>`;
-        for (let p = startPart; p <= endPart; p++) {
+        const partCardHtml = (p) => {
           const pw = partBuckets.get(p) || [];
           const partSize = (Array.isArray(meta.partSizes) && meta.partSizes[p - 1] != null) ? meta.partSizes[p - 1] : pw.length;
           const sum = summarizeWords(pw);
           sum.total = partSize;
           const clear = sum.total > 0 && sum.learned === sum.total;
-          html += `
-            <button class="part-card${draftCourse.part === p ? ' selected' : ''}" type="button" data-part="${p}">
-              <div class="part-top"><span>Part ${p}（${partSize}語）</span>${clear ? '<span class="stamp-clear">完</span>' : ''}</div>
+          const isExtraPart = coreParts > 0 && p > coreParts;
+          return `
+            <button class="part-card${isExtraPart ? ' is-extra' : ''}${draftCourse.part === p ? ' selected' : ''}" type="button" data-part="${p}">
+              <div class="part-top"><span>Part ${p}（${partSize}語）</span>${isExtraPart ? '<span class="tier-chip-extra">読めればOK</span>' : ''}${clear ? '<span class="stamp-clear">完</span>' : ''}</div>
               ${progBarHtml(sum)}
             </button>`;
+        };
+        const sectionHeadHtml = (isExtra) => (isExtra
+          ? `<div class="part-section-head is-extra"><span>発展（読めればOK）</span><span class="part-section-note">Part ${coreParts + 1}〜${totalParts}</span></div>`
+          : `<div class="part-section-head"><span>基本（書けるようにする）</span><span class="part-section-note">Part 1〜${coreParts}</span></div>`);
+
+        const coreSum = allSum.core || allSum;
+        let html = `
+          <button class="part-card${draftCourse.part === 0 ? ' selected' : ''}" type="button" data-part="0">
+            <div class="part-top"><span>おまかせ（基本 ${meta.coreCount}語）</span>${coreSum.learned === coreSum.total && coreSum.total > 0 ? '<span class="stamp-clear">完</span>' : ''}</div>
+            <div class="part-sub">やさしい Part から段階出題</div>
+            ${progBarHtml(coreSum)}
+          </button>`;
+        // 基本セクション（Part 1〜coreParts）
+        const basicStart = Math.max(1, startPart);
+        const basicEnd = Math.min(coreParts, endPart);
+        if (basicStart <= basicEnd) {
+          html += sectionHeadHtml(false);
+          for (let p = basicStart; p <= basicEnd; p++) html += partCardHtml(p);
+        }
+        // 発展セクション（Part coreParts+1〜parts）
+        const extraStart = Math.max(coreParts + 1, startPart);
+        const extraEnd = Math.min(totalParts, endPart);
+        if (extraStart <= extraEnd) {
+          html += sectionHeadHtml(true);
+          for (let p = extraStart; p <= extraEnd; p++) html += partCardHtml(p);
         }
         pEl.innerHTML = html;
       } else if (draftCourse.mode === 'pos') {
@@ -6885,10 +7689,12 @@
       } else {
         if (rEl) { rEl.style.display = 'none'; rEl.innerHTML = ''; }
         const sum = summarizeGradeFromStats(draftCourse.grade);
+        const coreSum = sum.core || sum;
         pEl.innerHTML = `
           <div class="part-card selected" style="grid-column:1/-1;cursor:default">
             <div class="part-top"><span>${(GRADES.find((g) => g.id === draftCourse.grade) || GRADES[0]).label} 実力テスト</span></div>
-            ${progBarHtml(sum)}
+            <div class="part-sub">基本 ${meta.coreCount}語からランダム 20問・ヒントなし</div>
+            ${progBarHtml(coreSum)}
           </div>`;
       }
       if (btnStartCourse) btnStartCourse.disabled = false;
@@ -6961,7 +7767,7 @@
             const st = store.stats[w.id] || {};
             const remain = Math.max(1, 2 - (st.weakClear || 0));
             const gTag = showGradeTag ? `<span class="weak-grade-tag">[${gradeShortMap.get(w.grade) || w.grade}]</span>` : '';
-            return `<div class="weak-item"><span class="weak-item-main">${gTag}<span class="weak-en">${w.en}</span> — ${w.ja}</span><span class="weak-item-actions"><span class="weak-badge">あと${remain}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
+            return `<div class="weak-item"><span class="weak-item-main">${gTag}<span class="weak-en">${w.en}</span> — ${w.ja} ${tierExtraBadgeHtml(w.tier)}</span><span class="weak-item-actions"><span class="weak-badge">あと${remain}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
           }).join('')}
         </div>`;
       if (btnStartCourse) btnStartCourse.disabled = false;
@@ -7068,7 +7874,7 @@
       const ml = karteWordMasteryMeta(w.id);
       const disp = formatAnswerDisplay(w.en, lowercaseMode);
       const part = Number(w.part) || 1;
-      return `<div class="weak-item search-item"><span class="weak-item-main"><span class="weak-grade-tag">[${escapeHtmlAttr(gm)} P${part}]</span><span class="weak-badge search-pos">${escapeHtmlAttr(pl)}</span><span class="weak-en">${escapeHtmlAttr(disp)}</span><span class="search-ja">${escapeHtmlAttr(w.ja)}</span><span class="weak-badge search-mastery ${ml.cls}">${ml.text}</span></span><span class="weak-item-actions"><button class="btn-sub search-practice-btn" type="button" data-practice-grade="${escapeHtmlAttr(w.grade)}" data-practice-part="${part}">このパートで練習</button>${renderWordSearchLinkHtml(w.en)}</span></div>`;
+      return `<div class="weak-item search-item"><span class="weak-item-main"><span class="weak-grade-tag">[${escapeHtmlAttr(gm)} P${part}]</span><span class="weak-badge search-pos">${escapeHtmlAttr(pl)}</span><span class="weak-en">${escapeHtmlAttr(disp)}</span><span class="search-ja">${escapeHtmlAttr(w.ja)}</span>${tierExtraBadgeHtml(w.tier)}<span class="weak-badge search-mastery ${ml.cls}">${ml.text}</span></span><span class="weak-item-actions"><button class="btn-sub search-practice-btn" type="button" data-practice-grade="${escapeHtmlAttr(w.grade)}" data-practice-part="${part}">このパートで練習</button>${renderWordSearchLinkHtml(w.en)}</span></div>`;
     }).join('');
   }
 
@@ -7171,19 +7977,37 @@
       b.classList.toggle('active', b.dataset.ktab === activeKarteTab);
     });
     if (activeKarteTab === 'summary') {
-      // WORDS_MANIFEST と store.stats から即座に算出（全レベル JSON を無駄にフェッチしない）
+      // フェーズ13：基本（書き取り）を主指標バー、発展（読めればOK）を補助数値として全 6 級に表示する
       const allSum = summarizeAllFromStats();
+      const allCore = allSum.core || { total: 0, learned: 0, mastered: 0, weak: 0 };
+      const allExtra = allSum.extra || { total: 0, learned: 0, mastered: 0, weak: 0 };
       body.innerHTML = `
         <div class="part-card" style="cursor:default;margin-bottom:10px">
           <div class="part-top"><span>全${TOTAL_WORD_COUNT}語 総合達成度</span></div>
-          ${progBarHtml(allSum)}
+          <div class="tier-main-label">基本（書き取り） 習得 ${allCore.learned}/${allCore.total}</div>
+          ${progBarHtml(allCore)}
+          <div class="tier-extra-line">発展（読めればOK） 習得 ${allExtra.learned}/${allExtra.total}</div>
+          <div class="prog-meta"><span>全体 覚えた ${allSum.learned}/${allSum.total} ★${allSum.mastered}</span>${allSum.weak > 0 ? `<span class="weak-tag">苦手${allSum.weak}</span>` : '<span></span>'}</div>
         </div>
         <div class="card-grid">
           ${GRADES.map((g) => {
             const sum = summarizeGradeFromStats(g.id);
-            return `<div class="part-card" style="cursor:default"><div class="part-top"><span>${g.label}</span><span class="grade-guide-short">${g.shortGuide}</span></div>${progBarHtml(sum)}</div>`;
+            const coreSum = sum.core || sum;
+            const extraSum = sum.extra || { total: 0, learned: 0, mastered: 0, weak: 0 };
+            const prov = coreSum.provisional ? '（暫定）' : '';
+            return `<div class="part-card" style="cursor:default"><div class="part-top"><span>${g.label}</span><span class="grade-guide-short">${g.shortGuide}</span></div><div class="tier-main-label">基本（書き取り）${prov} 習得 ${coreSum.learned}/${coreSum.total}</div>${progBarHtml(coreSum)}<div class="tier-extra-line">発展 習得 ${extraSum.learned}/${extraSum.total}</div></div>`;
           }).join('')}
         </div>`;
+      // 未ロード級はバックグラウンドで並列ロードして再描画（失敗級は GRADE_LOAD_ERRORS に記録済みのためループしない）
+      const missingSummaryGrades = GRADES.filter((g) => !isGradeLoaded(g.id) && !GRADE_LOAD_ERRORS.has(g.id));
+      if (missingSummaryGrades.length > 0) {
+        const seq = ++karteLoadSeq;
+        Promise.all(missingSummaryGrades.map((g) => ensureGradeLoaded(g.id).catch(() => null))).then(() => {
+          if (seq === karteLoadSeq && sheetKarte.classList.contains('open') && activeKarteTab === 'summary') {
+            renderKarteSheet('summary');
+          }
+        });
+      }
     } else if (activeKarteTab === 'weak') {
       const weakIds = getWeakWordIds('all');
       if (!weakIds.length) {
@@ -7222,7 +8046,7 @@
           <div class="weak-list">${weaks.map((w) => {
             const st = store.stats[w.id] || {};
             const gTag = `<span class="weak-grade-tag">[${gradeShortMap.get(w.grade) || w.grade}]</span>`;
-            return `<div class="weak-item"><span class="weak-item-main">${gTag}<span class="weak-en">${w.en}</span> — ${w.ja}</span><span class="weak-item-actions"><span class="weak-badge">あと${Math.max(1, 2 - (st.weakClear || 0))}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
+            return `<div class="weak-item"><span class="weak-item-main">${gTag}<span class="weak-en">${w.en}</span> — ${w.ja} ${tierExtraBadgeHtml(w.tier)}</span><span class="weak-item-actions"><span class="weak-badge">あと${Math.max(1, 2 - (st.weakClear || 0))}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
           }).join('')}</div>`;
         document.getElementById('btn-karte-start-weak')?.addEventListener('click', () => {
           closeAllSheets();
@@ -7239,7 +8063,7 @@
         body.innerHTML = `
           <div style="font-size:12px;font-weight:700;margin-bottom:6px">今回の印字履歴（計 ${typedRows.length}語）</div>
           <div class="weak-list">${typedRows.slice().reverse().map((h, i) =>
-            `<div class="weak-item"><span class="weak-item-main">#${typedRows.length - i} <span class="weak-en">${formatTypedDisplay(h.text, lowercaseMode)}</span>${h.ok === false ? ` → ${h.en}` : ''}${h.ja ? `（${h.ja}）` : ''}</span><span class="weak-item-actions"><span class="weak-badge">${h.ok === true ? '✓ 正解' : h.ok === false ? '× ミス' : '試し打ち'}</span>${renderWordSearchLinkHtml(h)}</span></div>`
+            `<div class="weak-item"><span class="weak-item-main">#${typedRows.length - i} <span class="weak-en">${formatTypedDisplay(h.text, lowercaseMode)}</span>${h.ok === false ? ` → ${h.en}` : ''}${h.ja ? `（${h.ja}）` : ''}${tierExtraBadgeHtml(h.tier)}</span><span class="weak-item-actions"><span class="weak-badge">${h.ok === true ? '✓ 正解' : h.ok === false ? '× ミス' : '試し打ち'}</span>${renderWordSearchLinkHtml(h)}</span></div>`
           ).join('')}</div>`;
       }
     }
@@ -7352,6 +8176,8 @@
     if (btn.dataset.pos) { draftCourse.pos = btn.dataset.pos; renderCourseSheet(); return; }
     if (btn.id === 'btn-start-course') {
       if (btn.disabled) return;
+      // フェーズ12：iPadOS/iOS Safari 用ジャイロ許可をユーザー操作の同期イベント内で要求（1 セッション 1 回・失敗しても開始継続）
+      requestGyroTiltPermission();
       draftCourse.hintEnabled = chkHintEnable ? chkHintEnable.checked : true;
       closeAllSheets();
       startPractice(draftCourse, true);
@@ -7449,7 +8275,7 @@
     if (btn.id === 'btn-res-next') {
       closeAllSheets();
       const maxParts = Math.max(1, getGradeMeta(quiz.grade).parts || 1);
-      startPractice({ part: Math.min(maxParts, (quiz.part || 1) + 1) }, true);
+      startPractice({ part: Math.min(maxParts, (Number(quiz.part) || 0) + 1) }, true);
       return;
     }
     if (btn.id === 'btn-res-switch') { performSharedSwitch(); return; }
@@ -7481,10 +8307,12 @@
       return;
     }
   });
-  btnStart?.addEventListener('click', () => { markUserInput(); startPractice(null, true); });
+  // フェーズ12：iOS/iPadOS はユーザー操作の同期イベント直下で 1 セッション 1 回だけジャイロ許可を要求（練習開始は妨げない）
+  btnStart?.addEventListener('click', () => { requestGyroTiltPermission(); markUserInput(); startPractice(null, true); });
   btnSharedSwitch?.addEventListener('click', () => { markUserInput(); performSharedSwitch(); });
   btnUserBadge?.addEventListener('click', () => { markUserInput(); openCourseSheet({ focusAuth: true }); });
   btnExitPlay?.addEventListener('click', () => { markUserInput(); stopPractice(); });
+  btnPaperZoomExit?.addEventListener('click', () => { markUserInput(); exitPaperZoom(); });
   btnCourseChip.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
   btnCourse.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
   btnKarte.addEventListener('click', () => { markUserInput(); openKarteSheet('summary'); });
@@ -7494,7 +8322,7 @@
   btnFullscreenPlay?.addEventListener('click', () => { toggleFullscreen(); });
   document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(); });
   document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(); });
-  window.addEventListener('orientationchange', () => { scheduleSyncSize(); });
+  window.addEventListener('orientationchange', () => { gyroBasePitchDeg = null; scheduleSyncSize(); });
   window.visualViewport?.addEventListener('resize', () => { scheduleSyncSize(); });
   window.addEventListener('pointerup', () => releaseSheetClickGuardOnPointerEnd());
   window.addEventListener('pointercancel', () => releaseSheetClickGuardOnPointerEnd());
@@ -7537,7 +8365,7 @@
   let syncSizeDebounceTimer = 0;
   // WASM 側へ app_resize を実際に適用済みか（未適用の間は早期 return / デバウンスを行わない）
   let wasmResizeApplied = false;
-  const VIEW_NAMES = ['視点: 俯瞰', '視点: 斜め', '視点: キー', '視点: 印刷機', '視点: ランプ'];
+  const VIEW_NAMES = ['視点: 俯瞰', '視点: 斜め', '視点: キー', '視点: 印刷機', '視点: ランプ', '視点: 練習', '視点: 紙ズーム'];
   if (diagOpen) {
     diagEl.classList.add('open');
     btnDiag.setAttribute('aria-pressed', 'true');
@@ -7745,12 +8573,186 @@
     return [x, y, e.pointerType === 'touch' ? 0.035 : 0.01];
   }
 
+  // --- フェーズ12：紙ズーム閲覧モード（待機通常アングルの紙タップでズームイン／3経路で戻る） ---
+  function enterPaperZoom() {
+    if (isPracticing) return;
+    resetPeekTilt();
+    viewMode = VIEW_PAPER_ZOOM;
+    document.body.classList.add('is-paper-zoom');
+    wasmExports?.app_set_view?.(appHandle, VIEW_PAPER_ZOOM);
+    wakeLoop(true);
+  }
+
+  function exitPaperZoom() {
+    if (viewMode !== VIEW_PAPER_ZOOM) return;
+    resetPeekTilt();
+    viewMode = idleViewMode;
+    document.body.classList.remove('is-paper-zoom');
+    wasmExports?.app_set_view?.(appHandle, idleViewMode);
+    wakeLoop(true);
+  }
+
+  // --- フェーズ12：待機限定ちょい覗き込み（送信・復帰） ---
+  function sendPeekTilt(nx, ny) {
+    const x = Math.max(-1, Math.min(1, Number.isFinite(nx) ? nx : 0));
+    const y = Math.max(-1, Math.min(1, Number.isFinite(ny) ? ny : 0));
+    if (Math.abs(x - peekLastX) < 0.003 && Math.abs(y - peekLastY) < 0.003) return;
+    peekLastX = x;
+    peekLastY = y;
+    try { wasmExports?.app_set_peek?.(appHandle, x, y); } catch (_) {}
+  }
+
+  function resetPeekTilt() {
+    peekDrag = null;
+    peekLastX = 0;
+    peekLastY = 0;
+    try { wasmExports?.app_set_peek?.(appHandle, 0, 0); } catch (_) {}
+  }
+
+  function finishZoomDeskTap(e, cancelled) {
+    const d = zoomDeskTap;
+    if (!d) return false;
+    if (e && e.pointerId !== undefined && d.pointerId !== undefined && e.pointerId !== d.pointerId) return false;
+    zoomDeskTap = null;
+    if (cancelled) return true;
+    if (isPracticing || viewMode !== VIEW_PAPER_ZOOM) return true;
+    const dx = (e && e.clientX !== undefined) ? (e.clientX - d.startX) : 0;
+    const dy = (e && e.clientY !== undefined) ? (e.clientY - d.startY) : 0;
+    if (!isPaperDragExceeded(dx, dy, d.pointerType)) exitPaperZoom();
+    return true;
+  }
+
+  function finishPeekDrag(e, cancelled) {
+    const d = peekDrag;
+    if (!d) return false;
+    if (e && e.pointerId !== undefined && d.pointerId !== undefined && e.pointerId !== d.pointerId) return false;
+    peekDrag = null;
+    try {
+      if (e && e.pointerId !== undefined && canvas.releasePointerCapture) canvas.releasePointerCapture(e.pointerId);
+    } catch (_) {}
+    if (canvas.style.cursor === 'grabbing') canvas.style.cursor = 'default';
+    // 指を離す・キャンセル時は必ず定位置へ滑らかに復帰
+    resetPeekTilt();
+    wakeLoop(false);
+    if (cancelled || d.dragging) return true;
+    // ドラッグ閾値未満の短いタップは通常どおりタップ処理を通す（空き机なので通常は非ヒット）
+    if (e && e.clientX !== undefined && !isPracticing && viewMode !== VIEW_PAPER_ZOOM) {
+      const [nx, ny, rad] = pointerToNdc(e);
+      wasmExports?.app_pointer?.(appHandle, 1, nx, ny, rad);
+    }
+    return true;
+  }
+
+  // --- フェーズ12：ジャイロ奥行きピッチ（スイッチ不要・reduced-motion 時は自動抑止） ---
+  function isReducedMotionPreferred() {
+    try {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function currentScreenAngle() {
+    try {
+      if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
+        return window.screen.orientation.angle;
+      }
+      if (typeof window.orientation === 'number') return window.orientation;
+    } catch (_) {}
+    return 0;
+  }
+
+  function onDeviceOrientation(e) {
+    if (!gyroTiltActive) return;
+    if (isReducedMotionPreferred()) {
+      if (gyroLastSentRad !== 0) {
+        gyroLastSentRad = 0;
+        try { wasmExports?.app_set_gyro_tilt?.(appHandle, 0); } catch (_) {}
+      }
+      return;
+    }
+    const res = computeGyroPitchRad(e.beta, e.gamma, currentScreenAngle(), gyroBasePitchDeg);
+    if (gyroBasePitchDeg === null) gyroBasePitchDeg = res.basePitchDeg;
+    if (Math.abs(res.rad - gyroLastSentRad) > 0.0025) {
+      gyroLastSentRad = res.rad;
+      try { wasmExports?.app_set_gyro_tilt?.(appHandle, res.rad); } catch (_) {}
+      wakeLoop(true);
+    }
+  }
+
+  function enableGyroTilt() {
+    if (gyroTiltActive) return;
+    if (isReducedMotionPreferred()) return;
+    if (typeof window.DeviceOrientationEvent === 'undefined') return;
+    try {
+      window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
+      gyroTiltActive = true;
+      gyroBasePitchDeg = null;
+    } catch (_) {}
+  }
+
+  // Android 等（requestPermission なし）はページ起動時に自動リスナー登録
+  function autoEnableGyroTilt() {
+    if (typeof window.DeviceOrientationEvent === 'undefined') return;
+    if (typeof window.DeviceOrientationEvent.requestPermission === 'function') return;
+    enableGyroTilt();
+  }
+
+  // iPadOS / iOS Safari：ユーザー操作の同期イベント内で 1 セッション 1 回だけ許可を要求（拒否・例外でも練習開始は妨げない）
+  function requestGyroTiltPermission() {
+    try {
+      if (typeof window.DeviceOrientationEvent === 'undefined') return;
+      if (typeof window.DeviceOrientationEvent.requestPermission !== 'function') {
+        enableGyroTilt();
+        return;
+      }
+      if (gyroPermissionAttempted) return;
+      gyroPermissionAttempted = true;
+      if (isReducedMotionPreferred()) return;
+      let request;
+      try {
+        request = window.DeviceOrientationEvent.requestPermission();
+      } catch (_) {
+        return;
+      }
+      if (request && typeof request.then === 'function') {
+        request.then((response) => {
+          if (response === 'granted') enableGyroTilt();
+        }, () => {});
+      }
+    } catch (_) {}
+  }
+
   // フェーズ10：pendingMove に合流した最新の pointermove を rAF 先頭でフレームあたり最大 1 回だけ処理する
   function flushPendingMove() {
     const e = pendingMove;
     if (!e) return;
     pendingMove = null;
     const [nx, ny, rad] = pointerToNdc(e);
+    // フェーズ12：待機限定ちょい覗き込みドラッグ（練習中・紙ズーム中・シート表示中は完全無効）
+    if (peekDrag && e.pointerId === peekDrag.pointerId) {
+      if (!isPeekDragAllowed({ isPracticing, viewMode, anySheetOpen: anySheetOpen() })) {
+        resetPeekTilt();
+      } else {
+        const pd = peekDrag;
+        const pdx = e.clientX - pd.startX;
+        const pdy = e.clientY - pd.startY;
+        if (!pd.dragging) {
+          if (isPaperDragExceeded(pdx, pdy, pd.pointerType)) {
+            pd.dragging = true;
+            try { if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch (_) {}
+            canvas.style.cursor = 'grabbing';
+          }
+        }
+        if (pd.dragging) {
+          const spanX = Math.max(120, window.innerWidth * 0.28);
+          const spanY = Math.max(110, window.innerHeight * 0.24);
+          sendPeekTilt(pdx / spanX, pdy / spanY);
+          wakeLoop(true);
+        }
+        return;
+      }
+    }
     // フェーズ6：しきい値超過でドラッグ確定（setPointerCapture）し、用紙幾何距離の差分から目標行を算出
     if (paperDrag && e.pointerId === paperDrag.pointerId) {
       const d = paperDrag;
@@ -7788,9 +8790,21 @@
     }
     if (wasmExports?.app_hover && appHandle) {
       const hoverKey = wasmExports.app_hover(appHandle) | 0;
+      const zoomMode = viewMode === VIEW_PAPER_ZOOM;
       let cursor = 'default';
-      if (overPaperIcon || hoverKey >= 0) cursor = 'pointer';
-      else if (overPaper && getPaperMaxViewOffset() > 0) cursor = 'grab';
+      if (!isPracticing && !zoomMode) {
+        // フェーズ12：通常待機中は紙タップ＝紙ズーム開始。虫眼鏡アイコンでも検索誤ホバーを出さない
+        if (hoverKey >= 0) cursor = 'pointer';
+        else if (overPaper) cursor = 'zoom-in';
+      } else if (zoomMode) {
+        // 紙ズーム中：虫眼鏡は検索（pointer）、紙面ドラッグは物理スクロール（grab）
+        if (overPaperIcon) cursor = 'pointer';
+        else if (overPaper) cursor = 'grab';
+      } else {
+        if (overPaperIcon || hoverKey >= 0) cursor = 'pointer';
+        else if (overPaper && getPaperMaxViewOffset() > 0) cursor = 'grab';
+      }
+      if (peekDrag && peekDrag.dragging) cursor = 'grabbing';
       canvas.style.cursor = cursor;
     }
   }
@@ -7824,11 +8838,22 @@
       if (e && e.pointerId !== undefined && canvas.releasePointerCapture) canvas.releasePointerCapture(e.pointerId);
     } catch (_) {}
     if (canvas.style.cursor === 'grabbing') canvas.style.cursor = 'default';
-    const action = resolvePaperTapAction(d.dragging, !!d.hitIcon, !!cancelled);
+    const action = resolvePaperSurfaceTap({
+      isPracticing,
+      viewMode,
+      dragging: !!d.dragging,
+      hitIcon: !!d.hitIcon,
+      cancelled: !!cancelled,
+    });
     if (paperPointerDebug) {
       paperPointerDebug.action = action;
       paperPointerDebug.dragging = !!d.dragging;
       paperPointerDebug.cancelled = !!cancelled;
+    }
+    if (action === 'enter_zoom') {
+      // フェーズ12：待機通常アングルの紙タップ（虫眼鏡位置でも検索せず）は紙ズーム閲覧モードへ
+      enterPaperZoom();
+      return true;
     }
     if (action === 'search') {
       openPaperIconSearch(d.hitIcon);
@@ -7874,9 +8899,45 @@
           hitIcon,
           dragging: false,
         };
-        canvas.style.cursor = hitIcon ? 'pointer' : (getPaperMaxViewOffset() > 0 ? 'grab' : 'default');
+        canvas.style.cursor = (!isPracticing && viewMode !== VIEW_PAPER_ZOOM)
+          ? 'zoom-in'
+          : (hitIcon ? 'pointer' : (getPaperMaxViewOffset() > 0 ? 'grab' : 'default'));
         return;
       }
+    }
+    // フェーズ12：紙ズーム中の紙外（机・余白）タップはドラッグなしなら待機アングルへ戻す
+    if (!wasOpen && viewMode === VIEW_PAPER_ZOOM && !isPracticing) {
+      zoomDeskTap = {
+        pointerId: e.pointerId,
+        pointerType: e.pointerType || 'mouse',
+        startX: e.clientX,
+        startY: e.clientY,
+      };
+      return;
+    }
+    // フェーズ12：待機中の机ドラッグは「ちょい覗き込み」候補（紙・3Dキー・小物ヒット時は従来どおり）
+    if (!wasOpen && isPeekDragAllowed({ isPracticing, viewMode, anySheetOpen: wasOpen })) {
+      let hitNow = -1;
+      if (wasmExports?.app_pointer && appHandle) {
+        wasmExports.app_pointer(appHandle, 0, nx, ny, rad);
+        if (wasmExports.app_hover) hitNow = wasmExports.app_hover(appHandle) | 0;
+      }
+      if (hitNow < 0) {
+        peekDrag = {
+          pointerId: e.pointerId,
+          pointerType: e.pointerType || 'mouse',
+          startX: e.clientX,
+          startY: e.clientY,
+          dragging: false,
+        };
+        return;
+      }
+      // 3D キー／小物ヒット時は従来のタップ押下
+      wasmExports.app_pointer(appHandle, 1, nx, ny, rad);
+      if (anySheetOpen()) {
+        armSheetClickGuard();
+      }
+      return;
     }
     // 3D キー打鍵判定（用紙外の通常タップ）
     wasmExports?.app_pointer?.(appHandle, 1, nx, ny, rad);
@@ -7887,7 +8948,7 @@
   canvas.addEventListener('pointermove', (e) => {
     // フェーズ7 P7-3：ドラッグ中または非タッチのホバー操作でスリープから即時復帰
     // フェーズ10：最新座標だけを保留し、実処理は rAF 先頭の flushPendingMove() で最大 1 回に合流
-    if ((paperDrag && e.pointerId === paperDrag.pointerId) || e.pointerType !== 'touch') {
+    if ((paperDrag && e.pointerId === paperDrag.pointerId) || (peekDrag && e.pointerId === peekDrag.pointerId) || e.pointerType !== 'touch') {
       markUserInput();
       wakeLoop(true);
     }
@@ -7898,8 +8959,8 @@
       pointerType: e.pointerType,
     };
   });
-  canvas.addEventListener('pointerup', (e) => { finishPaperDrag(e, false); });
-  canvas.addEventListener('pointercancel', (e) => { finishPaperDrag(e, true); });
+  canvas.addEventListener('pointerup', (e) => { finishZoomDeskTap(e, false); finishPeekDrag(e, false); finishPaperDrag(e, false); });
+  canvas.addEventListener('pointercancel', (e) => { finishZoomDeskTap(e, true); finishPeekDrag(e, true); finishPaperDrag(e, true); });
 
   // フェーズ6：PC ホイール。上回転(deltaY<0)で過去へ巻き戻し（offset 増）・下回転で最新へ送る（offset 減）
   canvas.addEventListener('wheel', (e) => {
@@ -7929,6 +8990,8 @@
     markUserInput();
     wakeLoop(true);
     if (e.key === 'Escape' && anySheetOpen()) { closeAllSheets(); return; }
+    // フェーズ12：PC の Esc で紙ズーム閲覧モードから待機アングルへ戻る（シート非表示時のみ）
+    if (e.key === 'Escape' && !anySheetOpen() && viewMode === VIEW_PAPER_ZOOM) { exitPaperZoom(); return; }
     const tag = document.activeElement?.tagName;
     if (anySheetOpen() || tag === 'INPUT' || tag === 'TEXTAREA') return;
     interacted = true;
@@ -7958,6 +9021,7 @@
     markUserInput();
     idleViewMode = nextIdleViewMode(idleViewMode, simpleMode);
     viewMode = idleViewMode;
+    document.body.classList.remove('is-paper-zoom');
     btnView.textContent = VIEW_NAMES[viewMode];
     wasmExports?.app_set_view?.(appHandle, viewMode);
   });
@@ -8339,6 +9403,8 @@
     // フェーズ7 P7-1：OS の「視覚効果を減らす」設定を 3D 静止スキップ閾値へ接続
     const reducedMotionInit = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     appHandle = wasmExports.app_init(handle, 192601, reducedMotionInit ? 1 : 0) >>> 0;
+    // フェーズ12：Android 等（DeviceOrientationEvent あり・requestPermission なし）はページ起動時に自動リスナー登録
+    autoEnableGyroTilt();
     // モバイル品質プロファイル・品質ティア（?tier= 初期値）＆簡易モード（既定 ON）を app_bake 前に適用
     if (typeof wasmExports.app_set_quality === 'function') {
       wasmExports.app_set_quality(appHandle, isMobile ? 1 : 0);
@@ -8369,7 +9435,7 @@
       await preloadPromise;
       const startOpts = {};
       if (urlGrade) startOpts.grade = urlGrade;
-      if (urlPart !== null) startOpts.part = parseInt(urlPart, 10) || 1;
+      if (urlPart !== null) startOpts.part = parsePartParamValue(urlPart, 1);
       await startPractice(Object.keys(startOpts).length ? startOpts : null, true, { skipConfirm: true, skipAuth: true });
       syncSize();
       for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
@@ -8391,7 +9457,9 @@
           const gradesToLoad = new Set();
           if (q.grade && GRADE_META.has(q.grade)) gradesToLoad.add(q.grade);
           for (let i = 0; i < q.queue.length; i++) {
-            const g = q.queue[i]?.grade;
+            const item = q.queue[i] || {};
+            // フェーズ13：旧 ID から移行した正規 ID の級（移行で級が変わったケースも含む）を読み込む
+            const g = gradeFromWordId(item.id) || item.grade;
             if (g && GRADE_META.has(g)) gradesToLoad.add(g);
           }
           let loadOk = true;
@@ -8406,11 +9474,18 @@
             quiz.mode = q.mode || quiz.mode;
             if (VALID_WEAK_SCOPES.includes(q.weakScope)) quiz.weakScope = q.weakScope;
             if (VALID_GRADE_MODES.includes(q.lastGradeMode)) quiz.lastGradeMode = q.lastGradeMode;
-            quiz.part = Number(q.part) || quiz.part;
+            quiz.part = resolveRestoredQuizPart(q.part, quiz.part);
             quiz.pos = q.pos || quiz.pos;
             quiz.count = Number(q.count) || quiz.count;
             quiz.hintEnabled = q.hintEnabled !== false;
-            quiz.queue = q.queue.map((w) => unpackWordRow(w, w?.grade || quiz.grade));
+            // フェーズ13：移行済み ID を現行語データへ再紐付けし、現行データに無い語はスナップショット内容で復元する
+            quiz.queue = q.queue.map((w) => {
+              const item = w || {};
+              const cid = canonicalizeWordId(String(item.id || ''), getWordIdMigration());
+              const cur = cid ? WORD_BY_ID.get(cid) : null;
+              if (cur) return cur;
+              return unpackWordRow(Object.assign({}, item, { id: cid || item.id }), item.grade || quiz.grade);
+            });
             quiz.index = Math.max(0, Math.min(quiz.queue.length - 1, q.index));
             quiz.retryMode = !!q.retryMode;
             quiz.hintRevealed = Math.max(0, Number(q.hintRevealed) || 0);
@@ -8452,11 +9527,12 @@
     }
     const urlView = params.get('view');
     if (urlView !== null && wasmExports.app_set_view) {
-      viewMode = Math.max(0, Math.min(5, parseInt(urlView, 10) || 0));
+      viewMode = Math.max(0, Math.min(6, parseInt(urlView, 10) || 0));
       if (viewMode < 5) {
         idleViewMode = viewMode;
         btnView.textContent = VIEW_NAMES[viewMode];
       }
+      if (viewMode === VIEW_PAPER_ZOOM) document.body.classList.add('is-paper-zoom');
       wasmExports.app_set_view(appHandle, viewMode);
       syncSize();
       for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
@@ -8546,11 +9622,12 @@
         for (let i = 0; i < (n || 1); i++) wasmExports.app_frame(appHandle, d, 0);
       },
       setView(v) {
-        viewMode = v % 6;
+        viewMode = ((Math.trunc(Number(v) || 0) % 7) + 7) % 7;
         if (viewMode < 5) {
           idleViewMode = viewMode;
           btnView.textContent = VIEW_NAMES[viewMode];
         }
+        document.body.classList.toggle('is-paper-zoom', viewMode === VIEW_PAPER_ZOOM);
         wasmExports.app_set_view(appHandle, viewMode);
         for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.05, 0);
         stepFrame(0.016);

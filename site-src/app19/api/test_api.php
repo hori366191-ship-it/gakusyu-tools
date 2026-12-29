@@ -404,6 +404,224 @@ assert_eq(count(array_keys($cols2, 'token_version', true)), 1, 'migration is ide
 $legacyPdo = null;
 @unlink($legacyDbPath);
 
+// 32. 旧スキーマ（prefs 列なし）DB への prefs_json / prefs_updated_at 冪等マイグレーション
+$prefsMigPath = $tmpDb . '.prefs.sqlite';
+@unlink($prefsMigPath);
+$prefsPdo = new PDO('sqlite:' . $prefsMigPath);
+$prefsPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$prefsPdo->exec("
+    CREATE TABLE learners (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nickname TEXT NOT NULL UNIQUE,
+        pin_hash TEXT NOT NULL,
+        token_version INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    INSERT INTO learners (nickname, pin_hash, created_at, updated_at) VALUES ('設定旧生徒', 'x', 1, 2);
+");
+app19_migrate_schema($prefsPdo);
+$pCols = array_column($prefsPdo->query('PRAGMA table_info(learners)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+assert_eq(in_array('prefs_json', $pCols, true), true, 'migration adds prefs_json column');
+assert_eq(in_array('prefs_updated_at', $pCols, true), true, 'migration adds prefs_updated_at column');
+$pRow = $prefsPdo->query("SELECT prefs_json, prefs_updated_at FROM learners WHERE nickname = '設定旧生徒'")->fetch(PDO::FETCH_ASSOC);
+assert_eq((string)($pRow['prefs_json'] ?? 'x'), '', 'migration backfills prefs_json empty');
+assert_eq((int)($pRow['prefs_updated_at'] ?? -1), 0, 'migration backfills prefs_updated_at=0');
+app19_migrate_schema($prefsPdo);
+$pCols2 = array_column($prefsPdo->query('PRAGMA table_info(learners)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+assert_eq(count(array_keys($pCols2, 'prefs_json', true)), 1, 'prefs_json migration is idempotent');
+assert_eq(count(array_keys($pCols2, 'prefs_updated_at', true)), 1, 'prefs_updated_at migration is idempotent');
+$prefsPdo = null;
+@unlink($prefsMigPath);
+
+// 33. prefs ホワイトリスト正規化（不正値・型違いを既定値へ落とす）
+$san = app19_sanitize_prefs([
+    'grade' => 'hoge', 'mode' => 'evil', 'weakScope' => 'xyz', 'lastGradeMode' => 'zzz',
+    'part' => 9999, 'pos' => 'pron', 'count' => 999, 'hintEnabled' => 0,
+]);
+assert_eq($san['grade'], '5', 'sanitize grade falls back to 5');
+assert_eq($san['mode'], 'normal', 'sanitize mode falls back to normal');
+assert_eq($san['weakScope'], 'all', 'sanitize weakScope falls back to all');
+assert_eq($san['lastGradeMode'], 'normal', 'sanitize lastGradeMode falls back to normal');
+assert_eq($san['part'], 500, 'sanitize part clamps to 500');
+assert_eq($san['pos'], 'noun', 'sanitize pos falls back to noun');
+assert_eq($san['count'], 10, 'sanitize count falls back to 10');
+assert_eq($san['hintEnabled'], false, 'sanitize hintEnabled keeps bool');
+assert_eq(app19_sanitize_prefs('not-array'), null, 'sanitize non-array returns null');
+$sanNeg = app19_sanitize_prefs(['grade' => 'pre1', 'mode' => 'test', 'part' => -3, 'count' => 20]);
+assert_eq($sanNeg['grade'], 'pre1', 'sanitize keeps valid grade');
+assert_eq($sanNeg['lastGradeMode'], 'test', 'sanitize derives lastGradeMode from valid mode');
+assert_eq($sanNeg['part'], 0, 'sanitize part clamps to 0');
+assert_eq($sanNeg['count'], 20, 'sanitize keeps count 20');
+assert_eq($sanNeg['hintEnabled'], true, 'sanitize hintEnabled defaults true');
+
+// 34. sync.php で prefs 保存＆stats.php（sync 応答）で返却
+$rp = app19_handle_auth(['nickname' => '設定生徒C', 'pin' => '2468', 'mode' => 'register'], $pdo);
+assert_eq($rp['status'], 200, 'prefs learner register status');
+$pToken = $rp['body']['token'];
+$stEmpty = app19_handle_stats(['token' => $pToken], $pdo);
+assert_eq($stEmpty['body']['prefs'], null, 'prefs initially null');
+assert_eq($stEmpty['body']['prefsUpdatedAt'], 0, 'prefsUpdatedAt initially 0');
+$syncPrefs1 = app19_handle_sync([
+    'token' => $pToken,
+    'prefs' => [
+        'grade' => '3', 'mode' => 'pos', 'weakScope' => 'all', 'lastGradeMode' => 'normal',
+        'part' => 2, 'pos' => 'verb', 'count' => 20, 'hintEnabled' => false,
+    ],
+    'prefsUpdatedAt' => 1760000000000,
+], $pdo);
+assert_eq($syncPrefs1['status'], 200, 'sync prefs status');
+assert_eq($syncPrefs1['body']['prefs']['grade'], '3', 'sync saves prefs grade');
+assert_eq($syncPrefs1['body']['prefs']['mode'], 'pos', 'sync saves prefs mode');
+assert_eq($syncPrefs1['body']['prefs']['part'], 2, 'sync saves prefs part');
+assert_eq($syncPrefs1['body']['prefs']['pos'], 'verb', 'sync saves prefs pos');
+assert_eq($syncPrefs1['body']['prefs']['count'], 20, 'sync saves prefs count');
+assert_eq($syncPrefs1['body']['prefs']['hintEnabled'], false, 'sync saves prefs hintEnabled');
+assert_eq($syncPrefs1['body']['prefsUpdatedAt'], 1760000000000, 'sync returns prefsUpdatedAt');
+$stSaved = app19_handle_stats(['token' => $pToken], $pdo);
+assert_eq($stSaved['body']['prefs']['grade'], '3', 'stats returns saved prefs grade');
+assert_eq($stSaved['body']['prefs']['mode'], 'pos', 'stats returns saved prefs mode');
+assert_eq($stSaved['body']['prefsUpdatedAt'], 1760000000000, 'stats returns saved prefsUpdatedAt');
+
+// 35. prefs の Last-Write-Wins（古い/0/未送信では上書き不可・新しい時刻のみ更新）
+$syncSame = app19_handle_sync([
+    'token' => $pToken,
+    'prefs' => ['grade' => '2', 'mode' => 'test', 'weakScope' => 'all', 'lastGradeMode' => 'normal', 'part' => 0, 'pos' => 'noun', 'count' => 10, 'hintEnabled' => true],
+    'prefsUpdatedAt' => 1760000000000,
+], $pdo);
+assert_eq($syncSame['body']['prefs']['grade'], '3', 'same timestamp does not overwrite');
+$syncZero = app19_handle_sync([
+    'token' => $pToken,
+    'prefs' => ['grade' => '2', 'mode' => 'test'],
+    'prefsUpdatedAt' => 0,
+], $pdo);
+assert_eq($syncZero['body']['prefs']['grade'], '3', 'zero prefsUpdatedAt does not overwrite');
+$syncNoKey = app19_handle_sync([
+    'token' => $pToken,
+    'prefs' => ['grade' => '2', 'mode' => 'test'],
+], $pdo);
+assert_eq($syncNoKey['body']['prefs']['grade'], '3', 'missing prefsUpdatedAt does not overwrite');
+assert_eq($syncNoKey['body']['prefsUpdatedAt'], 1760000000000, 'rejected writes keep server prefsUpdatedAt');
+$syncNew = app19_handle_sync([
+    'token' => $pToken,
+    'prefs' => [
+        'grade' => 'pre1', 'mode' => 'weak', 'weakScope' => 'pre2', 'lastGradeMode' => 'test',
+        'part' => 0, 'pos' => 'adj', 'count' => 10, 'hintEnabled' => true,
+    ],
+    'prefsUpdatedAt' => 1760000000500,
+], $pdo);
+assert_eq($syncNew['body']['prefs']['grade'], 'pre1', 'newer timestamp overwrites grade');
+assert_eq($syncNew['body']['prefs']['mode'], 'weak', 'newer timestamp overwrites mode');
+assert_eq($syncNew['body']['prefs']['weakScope'], 'pre2', 'newer timestamp overwrites weakScope');
+assert_eq($syncNew['body']['prefs']['lastGradeMode'], 'test', 'newer timestamp overwrites lastGradeMode');
+assert_eq($syncNew['body']['prefs']['part'], 0, 'newer timestamp stores omakase part 0');
+assert_eq($syncNew['body']['prefsUpdatedAt'], 1760000000500, 'newer timestamp updates prefsUpdatedAt');
+
+// 36. 旧 word_id → 新 word_id 冪等マイグレーション（旧IDのみ行の移行・衝突マージ・旧行削除・2回目スキップ）
+$migDbPath = $tmpDb . '.wordmig.sqlite';
+@unlink($migDbPath);
+$migPdo = new PDO('sqlite:' . $migDbPath);
+$migPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$migPdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+$migPdo->exec("
+    CREATE TABLE learners (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nickname TEXT NOT NULL UNIQUE,
+        pin_hash TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE word_stats (
+        learner_id INTEGER NOT NULL,
+        word_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'new',
+        correct_streak INTEGER NOT NULL DEFAULT 0,
+        weak_clear_streak INTEGER NOT NULL DEFAULT 0,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        correct INTEGER NOT NULL DEFAULT 0,
+        wrong INTEGER NOT NULL DEFAULT 0,
+        avg_ms INTEGER NOT NULL DEFAULT 0,
+        last_at INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (learner_id, word_id)
+    );
+    INSERT INTO learners (id, nickname, pin_hash, created_at, updated_at) VALUES (1, 'migA', 'x', 1, 2), (2, 'migB', 'x', 1, 2);
+    INSERT INTO word_stats (learner_id, word_id, status, correct_streak, weak_clear_streak, attempts, correct, wrong, avg_ms, last_at)
+    VALUES
+        (1, 'e4:one:other', 'weak', 0, 1, 3, 1, 2, 1500, 1000),
+        (1, 'e5:trousers:noun', 'learning', 2, 0, 4, 3, 1, 1200, 5000),
+        (1, 'e4:pants:noun', 'weak', 0, 0, 6, 2, 4, 1800, 4000),
+        (2, 'e5:pants:noun', 'weak', 0, 0, 2, 1, 1, 2000, 3000),
+        (2, 'e4:pants:noun', 'mastered', 3, 0, 2, 2, 0, 900, 4000);
+");
+app19_migrate_schema($migPdo);
+$pants1 = $migPdo->query("SELECT * FROM word_stats WHERE learner_id = 1 AND word_id = 'e4:pants:noun'")->fetch(PDO::FETCH_ASSOC);
+assert_eq((is_array($pants1) ? $pants1['status'] : null), 'learning', 'migration merge keeps newer last_at row status');
+assert_eq((is_array($pants1) ? (int)$pants1['correct_streak'] : -1), 2, 'migration merge keeps newer correct_streak');
+assert_eq((is_array($pants1) ? (int)$pants1['attempts'] : -1), 6, 'migration merge takes max attempts');
+assert_eq((is_array($pants1) ? (int)$pants1['correct'] : -1), 3, 'migration merge takes max correct');
+assert_eq((is_array($pants1) ? (int)$pants1['wrong'] : -1), 4, 'migration merge takes max wrong');
+assert_eq((is_array($pants1) ? (int)$pants1['avg_ms'] : -1), 1200, 'migration merge keeps newer avg_ms');
+assert_eq((is_array($pants1) ? (int)$pants1['last_at'] : -1), 5000, 'migration merge keeps newer last_at');
+assert_eq((int)$migPdo->query("SELECT COUNT(*) FROM word_stats WHERE learner_id = 1 AND word_id = 'e4:pants:noun'")->fetchColumn(), 1, 'migration merge collapses into single row');
+$oldOnlyMig = $migPdo->query("SELECT * FROM word_stats WHERE learner_id = 1 AND word_id = 'e5:one:other'")->fetch(PDO::FETCH_ASSOC);
+assert_eq((is_array($oldOnlyMig) ? $oldOnlyMig['status'] : null), 'weak', 'migration renames old-only row to new id');
+assert_eq((is_array($oldOnlyMig) ? (int)$oldOnlyMig['attempts'] : -1), 3, 'migration preserves old-only attempts');
+assert_eq((is_array($oldOnlyMig) ? (int)$oldOnlyMig['last_at'] : -1), 1000, 'migration preserves old-only last_at');
+assert_eq((int)$migPdo->query("SELECT COUNT(*) FROM word_stats WHERE word_id IN ('e4:one:other','e5:trousers:noun','e5:pants:noun')")->fetchColumn(), 0, 'migration removes all old id rows');
+$pants2 = $migPdo->query("SELECT * FROM word_stats WHERE learner_id = 2 AND word_id = 'e4:pants:noun'")->fetch(PDO::FETCH_ASSOC);
+assert_eq((is_array($pants2) ? $pants2['status'] : null), 'mastered', 'migration merge keeps newer existing row status');
+assert_eq((is_array($pants2) ? (int)$pants2['attempts'] : -1), 2, 'migration merge keeps max attempts');
+assert_eq((is_array($pants2) ? (int)$pants2['correct'] : -1), 2, 'migration merge keeps max correct');
+assert_eq((is_array($pants2) ? (int)$pants2['avg_ms'] : -1), 900, 'migration merge keeps newer existing avg_ms');
+assert_eq((string)$migPdo->query("SELECT v FROM schema_meta WHERE k = 'word_id_migration_v1'")->fetchColumn(), '1', 'migration records schema_meta marker');
+// 2回目実行：マーカー済みのため再移行されない（後から旧ID行を入れても触らない＝冪等スキップ）
+$migPdo->exec("INSERT INTO word_stats (learner_id, word_id, status, attempts, last_at) VALUES (2, 'e4:one:other', 'weak', 1, 9999)");
+app19_migrate_schema($migPdo);
+assert_eq((int)$migPdo->query("SELECT COUNT(*) FROM word_stats WHERE word_id = 'e4:one:other'")->fetchColumn(), 1, 'second migration run is skipped');
+$migPdo = null;
+@unlink($migDbPath);
+
+// 37. sync.php は旧 ID を受信すると新 ID へ正規化して保存・返却する（旧ID行は残らない・混在時は新しい方が勝つ）
+$rpMig = app19_handle_auth(['nickname' => '移行テスト生徒E', 'pin' => '1357', 'mode' => 'register'], $pdo);
+assert_eq($rpMig['status'], 200, 'migration sync learner register status');
+$migToken = $rpMig['body']['token'];
+$migLid = (int)$pdo->query("SELECT id FROM learners WHERE nickname = '移行テスト生徒E'")->fetchColumn();
+$migBaseMs = time() * 1000;
+$syncMig = app19_handle_sync([
+    'token' => $migToken,
+    'stats' => [
+        'e4:one:other' => ['status' => 'weak', 'streak' => 0, 'weakClear' => 0, 'attempts' => 1, 'correct' => 0, 'wrong' => 1, 'avgMs' => 1600, 'lastAt' => $migBaseMs - 1000],
+        'e5:trousers:noun' => ['status' => 'weak', 'streak' => 0, 'weakClear' => 0, 'attempts' => 1, 'correct' => 0, 'wrong' => 1, 'avgMs' => 1500, 'lastAt' => $migBaseMs - 500],
+        'e4:pants:noun' => ['status' => 'learning', 'streak' => 1, 'weakClear' => 0, 'attempts' => 2, 'correct' => 2, 'wrong' => 0, 'avgMs' => 1100, 'lastAt' => $migBaseMs],
+    ],
+], $pdo);
+assert_eq($syncMig['status'], 200, 'sync old word_id status');
+assert_eq(isset($syncMig['body']['stats']['e5:one:other']), true, 'sync returns canonical word_id');
+assert_eq(isset($syncMig['body']['stats']['e4:one:other']), false, 'sync response has no old word_id');
+assert_eq((string)($syncMig['body']['stats']['e5:one:other']['status'] ?? ''), 'weak', 'sync canonical word_id keeps client status');
+$pantsStat = $syncMig['body']['stats']['e4:pants:noun'] ?? null;
+assert_eq((string)($pantsStat['status'] ?? ''), 'learning', 'sync mixed old/new keeps newer status');
+assert_eq((int)($pantsStat['attempts'] ?? -1), 2, 'sync mixed old/new keeps newer attempts');
+$chkOldMig = $pdo->prepare("SELECT COUNT(*) FROM word_stats WHERE learner_id = ? AND word_id IN ('e4:one:other','e5:trousers:noun','e5:pants:noun')");
+$chkOldMig->execute([$migLid]);
+assert_eq((int)$chkOldMig->fetchColumn(), 0, 'sync stores no old word_id rows');
+$chkNewMig = $pdo->prepare("SELECT COUNT(*) FROM word_stats WHERE learner_id = ? AND word_id = 'e5:one:other'");
+$chkNewMig->execute([$migLid]);
+assert_eq((int)$chkNewMig->fetchColumn(), 1, 'sync stores canonical word_id row');
+
+// 38. record.php は旧 ID を受信すると新 ID へ正規化して保存する
+$recMig = app19_handle_record(['token' => $migToken, 'word_id' => 'e2:foot:noun', 'correct' => 0, 'used_hint' => 1, 'response_ms' => 2000], $pdo);
+assert_eq($recMig['status'], 200, 'record old word_id status');
+assert_eq((string)($recMig['body']['word_id'] ?? ''), 'e5:foot:noun', 'record returns canonical word_id');
+$recOldMig = $pdo->prepare("SELECT COUNT(*) FROM word_stats WHERE learner_id = ? AND word_id = 'e2:foot:noun'");
+$recOldMig->execute([$migLid]);
+assert_eq((int)$recOldMig->fetchColumn(), 0, 'record stores no old word_id row');
+$recNewMig = $pdo->prepare("SELECT status, attempts FROM word_stats WHERE learner_id = ? AND word_id = 'e5:foot:noun'");
+$recNewMig->execute([$migLid]);
+$recNewMigRow = $recNewMig->fetch(PDO::FETCH_ASSOC);
+assert_eq((int)($recNewMigRow['attempts'] ?? 0), 1, 'record stores canonical word_id row');
+assert_eq((string)($recNewMigRow['status'] ?? ''), 'weak', 'record applies answer state on canonical word_id');
+
 // 一時ファイルの後片付け
 if (is_dir($tmpBackupDir)) {
     $backupFiles = glob($tmpBackupDir . '/*');
@@ -415,4 +633,4 @@ if (is_dir($tmpBackupDir)) {
 @unlink($tmpDb);
 @unlink($tmpDb . '-wal');
 @unlink($tmpDb . '-shm');
-echo "ALL_PHP_API_TESTS_PASSED (31/31)\n";
+echo "ALL_PHP_API_TESTS_PASSED (38/38)\n";

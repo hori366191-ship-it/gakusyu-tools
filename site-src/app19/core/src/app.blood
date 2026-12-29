@@ -91,7 +91,8 @@ pub fn app_resize(mut s: AppState, rw: u32, rh: u32, ow: u32, oh: u32) needs { a
 }
 
 pub fn app_set_view(mut s: AppState, mode: u32) {
-    let next: u32 = mode % 6
+    // フェーズ12：紙ズーム閲覧モード（6）を追加したため 7 モード巡回
+    let next: u32 = mode % 7
     if next != s.mech.view_mode {
         s.mech.prev_view = s.mech.view_mode
         s.mech.view_mode = next
@@ -101,6 +102,26 @@ pub fn app_set_view(mut s: AppState, mode: u32) {
     s.mech.active_timer = 0.2
     s.render.shadow_dirty = true
     s.rest_frames = 0
+}
+
+// フェーズ12：ジャイロ奥行きピッチ傾き（有限チェック＋±0.12 rad クランプ。active_timer / shadow_dirty は触らない）
+pub fn app_set_gyro_tilt(mut s: AppState, pitch: f32) {
+    let p: f32 = std.f32.clamp(app19.math.finite_or(pitch, 0.0), -0.12, 0.12)
+    if std.f32.abs(p - s.mech.gyro_pitch_target) > 0.002 {
+        s.mech.gyro_pitch_target = p
+        s.rest_frames = 0
+    }
+}
+
+// フェーズ12：待機限定ちょい覗き込み（-1..1 クランプ。abs(diff) > 0.002 の時のみ target 更新）
+pub fn app_set_peek(mut s: AppState, x: f32, y: f32) {
+    let nx: f32 = std.f32.clamp(app19.math.finite_or(x, 0.0), -1.0, 1.0)
+    let ny: f32 = std.f32.clamp(app19.math.finite_or(y, 0.0), -1.0, 1.0)
+    if std.f32.abs(nx - s.mech.peek_tx) > 0.002 || std.f32.abs(ny - s.mech.peek_ty) > 0.002 {
+        s.mech.peek_tx = nx
+        s.mech.peek_ty = ny
+        s.rest_frames = 0
+    }
 }
 
 priv fn emit_key_sfx(idx: u32, carriage_x: f32, strike_seq: u32) needs { app19.host.AudioHost } {
@@ -279,7 +300,10 @@ pub fn app_is_busy(s: AppState) -> u32 {
         m.paper_jolt > 0.002 ||
         std.f32.abs(m.paper_grow_target - m.paper_grow) > 0.002 ||
         std.f32.abs(m.tape_grow_target - m.tape_grow) > 0.002 ||
-        std.f32.abs(m.paper_view_target - m.paper_view_offset) > 0.002
+        std.f32.abs(m.paper_view_target - m.paper_view_offset) > 0.002 ||
+        std.f32.abs(m.gyro_pitch_target - m.gyro_pitch) > 0.0008 ||
+        std.f32.abs(m.peek_tx - m.peek_x) > 0.0008 ||
+        std.f32.abs(m.peek_ty - m.peek_y) > 0.0008
     if busy { 1 } else { 0 }
 }
 

@@ -76,6 +76,8 @@ pub struct RenderState {
     pub bench_msaa: i32
     pub shadow_draws: u32
     pub shadow_res_alloc: u32
+    // 直近フレームのカメラ eye 位置（テスト・検証用：遷移弧の縦リフト／横揺れなしを観測する）
+    pub last_eye: app19.math.Vec3
     // 直近フレームの実行パス診断（テスト・検証用：Tier ごとの SSAO/Bloom/Resolve/MSAA 分岐を観測する）
     pub last_ssao: bool
     pub last_resolve: bool
@@ -147,6 +149,7 @@ pub fn render_new() -> RenderState {
         bench_msaa: -1,
         shadow_draws: 0,
         shadow_res_alloc: 0,
+        last_eye: app19.math.v3(0.0, 0.0, 0.0),
         last_ssao: false,
         last_resolve: false,
         last_resolve_flags: 0,
@@ -459,10 +462,10 @@ pub fn render_resize(mut r: RenderState, rw: u32, rh: u32, ow: u32, oh: u32) nee
 }
 
 // 視点カメラ位置（ポインタ追従の視差は全視点で廃止：タップ・ポインタ移動で画面が傾きキー位置がずれる問題を防ぐ）
-priv fn view_pose(mode: u32, aspect: f32, dist_scale: f32, mob_shift_x: f32, simple_mode: bool) -> (app19.math.Vec3, app19.math.Vec3) {
+priv fn view_pose(mode: u32, aspect: f32, dist_scale: f32, mob_shift_x: f32, simple_mode: bool, paper_shift_x: f32) -> (app19.math.Vec3, app19.math.Vec3) {
     if mode == 0 {
-        // 視点0: 待機時の書斎俯瞰（コンパクトボディ＆密着印刷機の黄金バランス）
-        (app19.math.v3(mob_shift_x, 28.4 * dist_scale, 10.6 * dist_scale),
+        // 視点0: 待機デフォルト斜め俯瞰（高さを抑え手前から約53°で見下ろす立体感のある構図）
+        (app19.math.v3(mob_shift_x, 24.4 * dist_scale, 16.8 * dist_scale),
          app19.math.v3(mob_shift_x, 1.15, -1.10))
     } else if mode == 1 {
         // 視点1: 斜め立体観察
@@ -480,6 +483,25 @@ priv fn view_pose(mode: u32, aspect: f32, dist_scale: f32, mob_shift_x: f32, sim
         // 視点4: 左側バンカーズランプ・マグカップ・眼鏡・原稿・万年筆寄り
         (app19.math.v3(-8.8, 17.8 * dist_scale, 5.4 * dist_scale),
          app19.math.v3(-9.4, 1.35, -3.10))
+    } else if mode == 6 {
+        // 視点6 (VIEW_PAPER_ZOOM): 紙ズーム閲覧モード。
+        // 用紙の書き取り面（斜面部〜プラテン、幅6.36）へ寄り、キーボード最上段前縁（z≈0.27）が
+        // 画面下端からギリギリ隠れて写り込まない位置を横アスペクトから算出する。
+        let safe_asp: f32 = std.f32.max(0.42, aspect)
+        // 横方向：書き取り面の幅（+12%余白）が画面幅に収まるのに必要な注視点深度
+        let d_horiz: f32 = 7.12 / (0.532 * safe_asp) + 0.125
+        // 縦方向：横長画面での基準距離（これより近いとキーボードが見切れず写り込む）
+        let d_vert: f32 = 10.8
+        let d: f32 = std.f32.max(d_vert, d_horiz)
+        // 基準ターゲット (0, 4.30, -3.75) をカメラ上方向 up_cam=(0, 0.2225, -0.975) へ shift だけ移動し、
+        // キーボード最上段前縁 K=(0, 2.172, 0.275) の NDC y が -1.03（下端からわずかに外）になるよう合わせる
+        let shift: f32 = -4.398 + 0.27398 * (d + 1.183)
+        // キャリッジ位置に同期して用紙（幅6.36）の中央を画面中央へ収める
+        let tx: f32 = app19.math.finite_or(paper_shift_x, 0.0)
+        let ty: f32 = 4.30 + shift * 0.2225
+        let tz: f32 = -3.75 - shift * 0.975
+        (app19.math.v3(tx, ty + d * 0.975, tz + d * 0.222),
+         app19.math.v3(tx, ty, tz))
     } else if simple_mode {
         // 視点5 (VIEW_PLAY_ZOOM・簡易モード): タイプライター完全センター・ズームインカメラ
         // 印刷機非表示のぶん横幅を詰めて拡大し、全29キーと用紙2カラム（英単語＋右余白日本語お題＋直前赤字添削行）を .play-bar 非干渉で大きく鮮明に収める
@@ -514,16 +536,77 @@ priv fn compute_camera(r: RenderState, m: app19.physics.MechState) -> (app19.mat
     let dist_scale: f32 = if aspect < 1.55 { std.f32.min(2.45, 1.48 / std.f32.max(0.42, aspect)) } else { 1.0 }
     let mob_shift_x: f32 = if aspect < 1.05 && !r.simple_mode { 1.45 } else { 0.0 }
 
-    let (eye_a, tgt_a) = view_pose(m.prev_view, aspect, dist_scale, mob_shift_x, r.simple_mode)
-    let (eye_b, tgt_b) = view_pose(m.view_mode, aspect, dist_scale, mob_shift_x, r.simple_mode)
+    let (eye_a, tgt_a) = view_pose(m.prev_view, aspect, dist_scale, mob_shift_x, r.simple_mode, m.carriage_x)
+    let (eye_b, tgt_b) = view_pose(m.view_mode, aspect, dist_scale, mob_shift_x, r.simple_mode, m.carriage_x)
     let u: f32 = std.f32.clamp(m.view_t, 0.0, 1.0)
     let s: f32 = u * u * (3.0 - 2.0 * u)
     let eye = app19.math.v3_lerp(eye_a, eye_b, s)
     let tgt = app19.math.v3_lerp(tgt_a, tgt_b, s)
 
+    // 演出①：待機(0..4)↔ズーム(5/6) 遷移の縦方向のぞき込み弧リフト。
+    // 左右の横回り込み（X 揺れ・Y 軸回転）は行わず、X/Z は端点間の線形補間のまま保つ。
+    // sin(π s) は s=0/1 で厳密に 0.0 のため、遷移完了後（練習中 view_mode==5, view_t==1）は
+    // キー位置ズレが完全 0 になる。
+    let zoom_a: bool = m.prev_view == 5 || m.prev_view == 6
+    let zoom_b: bool = m.view_mode == 5 || m.view_mode == 6
+    if zoom_a != zoom_b {
+        let sn: f32 = if s <= 0.0 || s >= 1.0 { 0.0 } else { std.f32.sin(s * std.f32.PI) }
+        if sn > 0.0 {
+            let dx: f32 = eye.x - tgt.x
+            let dz: f32 = eye.z - tgt.z
+            let lift: f32 = sn * (1.6 + 0.028 * std.f32.sqrt(dx * dx + dz * dz))
+            eye = app19.math.v3(eye.x,
+                                eye.y + lift,
+                                eye.z)
+        }
+    }
+
+    // 演出②：ジャイロ奥行きピッチ傾き（X軸回りのみ・±5°クランプ）
+    // 演出④：待機限定ちょい覗き込み（練習中5・紙ズーム中6はゼロ扱い）
+    let pitch_ang: f32 = std.f32.clamp(m.gyro_pitch, -0.087, 0.087)
+    let yaw_ang: f32 = 0.0
+    if m.view_mode != 5 && m.view_mode != 6 {
+        yaw_ang = std.f32.clamp(m.peek_x, -1.0, 1.0) * 0.26
+        pitch_ang = pitch_ang + std.f32.clamp(m.peek_y, -1.0, 1.0) * 0.14
+    }
+    if std.f32.abs(yaw_ang) > 0.00001 || std.f32.abs(pitch_ang) > 0.00001 {
+        // ピボット：通常はキーボード中央 (0, 1.90, 1.62)、紙ズーム時は用紙ターゲット基準
+        let pv = if m.view_mode == 6 {
+            tgt
+        } else {
+            app19.math.v3(0.0, 1.90, 1.62)
+        }
+        if std.f32.abs(yaw_ang) > 0.00001 {
+            let cy: f32 = std.f32.cos(yaw_ang)
+            let sy: f32 = std.f32.sin(yaw_ang)
+            eye = rot_y_about(eye, pv, cy, sy)
+            tgt = rot_y_about(tgt, pv, cy, sy)
+        }
+        if std.f32.abs(pitch_ang) > 0.00001 {
+            let cp: f32 = std.f32.cos(pitch_ang)
+            let sp: f32 = std.f32.sin(pitch_ang)
+            eye = rot_x_about(eye, pv, cp, sp)
+            tgt = rot_x_about(tgt, pv, cp, sp)
+        }
+    }
+
     let view = app19.math.mat4_look_at(eye, tgt, app19.math.v3(0.0, 1.0, 0.0))
     let proj = app19.math.mat4_perspective(0.52, aspect, 0.5, 180.0)
     (eye, app19.math.mat4_mul(proj, view))
+}
+
+// X 軸回り（奥行きピッチ）のピボット回転（eye と tgt を同角度回す＝ピボットの画面位置を保つ）
+priv fn rot_x_about(p: app19.math.Vec3, pivot: app19.math.Vec3, ca: f32, sa: f32) -> app19.math.Vec3 {
+    let dy: f32 = p.y - pivot.y
+    let dz: f32 = p.z - pivot.z
+    app19.math.v3(p.x, pivot.y + dy * ca - dz * sa, pivot.z + dy * sa + dz * ca)
+}
+
+// Y 軸回り（横回り込み）のピボット回転
+priv fn rot_y_about(p: app19.math.Vec3, pivot: app19.math.Vec3, ca: f32, sa: f32) -> app19.math.Vec3 {
+    let dx: f32 = p.x - pivot.x
+    let dz: f32 = p.z - pivot.z
+    app19.math.v3(pivot.x + dx * ca + dz * sa, p.y, pivot.z - dx * sa + dz * ca)
 }
 
 priv fn draw_obj_uv(prog: u32, mesh_id: u32, model: app19.math.Mat4, uv_ox: f32, uv_oy: f32, hover: f32, is_shadow: bool) needs { app19.host.Gl } {
@@ -742,6 +825,7 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState, idle_mode: bo
     }
     let (eye, vp) = compute_camera(r, m)
     r.inv_vp = app19.math.mat4_inv(vp)
+    r.last_eye = eye
 
     let use_msaa: bool = msaa_enabled(r)
     let no_bloom: bool = (r.bench_mask & 2) != 0

@@ -68,6 +68,9 @@ function app19_db(): PDO {
             nickname TEXT NOT NULL UNIQUE,
             pin_hash TEXT NOT NULL,
             token_version INTEGER NOT NULL DEFAULT 0,
+            -- フェーズ11：コース選択（prefs）のクラウド保存（JSON 文字列と最終選択時刻の UNIX ミリ秒）
+            prefs_json TEXT NOT NULL DEFAULT "",
+            prefs_updated_at INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
         );
@@ -109,17 +112,123 @@ function app19_db(): PDO {
     return $pdo;
 }
 
-// 既存DB向け冪等マイグレーション（token_version列の追加・監査ログテーブルの作成）
-function app19_migrate_schema(PDO $pdo): void {
-    $hasTokenVersion = false;
-    foreach ($pdo->query('PRAGMA table_info(learners)')->fetchAll() as $col) {
-        if ((string)($col['name'] ?? '') === 'token_version') {
-            $hasTokenVersion = true;
-            break;
+// フェーズ13：旧 word_id → 新 word_id 移行マップ（word_id_migration.json の "map"）
+// ファイル不在・不正 JSON 時も例外を投げず安全に空配列を返す
+function app19_word_id_migration_map(): array {
+    static $map = null;
+    if ($map !== null) return $map;
+    $map = [];
+    $path = __DIR__ . '/word_id_migration.json';
+    if (!is_file($path)) return $map;
+    $raw = @file_get_contents($path);
+    if ($raw === false || $raw === '') return $map;
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded) || !isset($decoded['map']) || !is_array($decoded['map'])) return $map;
+    foreach ($decoded['map'] as $old => $new) {
+        if (is_string($old) && is_string($new) && $old !== '' && $new !== '' && $old !== $new) {
+            $map[$old] = $new;
         }
     }
-    if (!$hasTokenVersion) {
+    return $map;
+}
+
+// 受信 word_id を新 word_id へ正規化する（移行対象外はそのまま返す）
+function app19_canonical_word_id(string $wid): string {
+    $map = app19_word_id_migration_map();
+    return $map[$wid] ?? $wid;
+}
+
+// 既存 word_stats の旧 ID 行を新 ID 行へ移行する（同一 learner に新 ID 行があれば 1 行へ統合）
+function app19_migrate_word_ids(PDO $pdo, array $map): void {
+    if (!$map) return;
+    $cols = array_column($pdo->query('PRAGMA table_info(word_stats)')->fetchAll(), 'name');
+    $hasNextReview = in_array('next_review_at', $cols, true);
+    $carryCols = ['status', 'correct_streak', 'weak_clear_streak', 'avg_ms'];
+    if ($hasNextReview) $carryCols[] = 'next_review_at';
+    $carryCols[] = 'last_at';
+
+    $ownTx = !$pdo->inTransaction();
+    if ($ownTx) $pdo->beginTransaction();
+    try {
+        $existing = $pdo->query('SELECT DISTINCT word_id FROM word_stats')->fetchAll(PDO::FETCH_COLUMN);
+        $targets = [];
+        foreach ($existing as $wid) {
+            $oid = (string)$wid;
+            if (isset($map[$oid])) $targets[] = $oid;
+        }
+        if ($targets) {
+            $selOld = $pdo->prepare('SELECT * FROM word_stats WHERE word_id = ?');
+            $selNew = $pdo->prepare('SELECT * FROM word_stats WHERE learner_id = ? AND word_id = ?');
+            $updRename = $pdo->prepare('UPDATE word_stats SET word_id = ? WHERE learner_id = ? AND word_id = ?');
+            $delOld = $pdo->prepare('DELETE FROM word_stats WHERE learner_id = ? AND word_id = ?');
+            $setParts = [];
+            foreach ($carryCols as $c) $setParts[] = "$c = :$c";
+            $setParts[] = 'attempts = :attempts';
+            $setParts[] = 'correct = :correct';
+            $setParts[] = 'wrong = :wrong';
+            $updMerge = $pdo->prepare(
+                'UPDATE word_stats SET ' . implode(', ', $setParts)
+                . ' WHERE learner_id = :learner_id AND word_id = :word_id'
+            );
+
+            foreach ($targets as $oldId) {
+                $newId = $map[$oldId];
+                $selOld->execute([$oldId]);
+                $oldRows = $selOld->fetchAll();
+                foreach ($oldRows as $orow) {
+                    $lid = (int)$orow['learner_id'];
+                    $selNew->execute([$lid, $newId]);
+                    $nrow = $selNew->fetch();
+                    if (!$nrow) {
+                        // 衝突なし：そのまま新 ID へ付け替え
+                        $updRename->execute([$newId, $lid, $oldId]);
+                        continue;
+                    }
+                    // 衝突あり：last_at が大きい方（同値なら attempts が大きい方）を採用し、件数は max で統合
+                    $oldAt = (int)$orow['last_at'];
+                    $newAt = (int)$nrow['last_at'];
+                    $oldAtt = (int)$orow['attempts'];
+                    $newAtt = (int)$nrow['attempts'];
+                    $oldWins = ($oldAt > $newAt) || ($oldAt === $newAt && $oldAtt > $newAtt);
+                    $win = $oldWins ? $orow : $nrow;
+                    $params = [
+                        ':learner_id' => $lid,
+                        ':word_id' => $newId,
+                        ':status' => (string)$win['status'],
+                        ':correct_streak' => (int)$win['correct_streak'],
+                        ':weak_clear_streak' => (int)$win['weak_clear_streak'],
+                        ':avg_ms' => (int)$win['avg_ms'],
+                        ':attempts' => max($oldAtt, $newAtt),
+                        ':correct' => max((int)$orow['correct'], (int)$nrow['correct']),
+                        ':wrong' => max((int)$orow['wrong'], (int)$nrow['wrong']),
+                        ':last_at' => (int)$win['last_at'],
+                    ];
+                    if ($hasNextReview) $params[':next_review_at'] = (int)$win['next_review_at'];
+                    $updMerge->execute($params);
+                    $delOld->execute([$lid, $oldId]);
+                }
+            }
+        }
+        if ($ownTx) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($ownTx && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+// 既存DB向け冪等マイグレーション
+// （token_version / prefs_json / prefs_updated_at 列の追加・監査ログテーブルの作成・word_id 移行）
+function app19_migrate_schema(PDO $pdo): void {
+    $existingCols = array_column($pdo->query('PRAGMA table_info(learners)')->fetchAll(), 'name');
+    if (!in_array('token_version', $existingCols, true)) {
         $pdo->exec('ALTER TABLE learners ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0');
+    }
+    // フェーズ11：既存 learners テーブルにも prefs 保存列を安全に追加する
+    if (!in_array('prefs_json', $existingCols, true)) {
+        $pdo->exec("ALTER TABLE learners ADD COLUMN prefs_json TEXT NOT NULL DEFAULT ''");
+    }
+    if (!in_array('prefs_updated_at', $existingCols, true)) {
+        $pdo->exec('ALTER TABLE learners ADD COLUMN prefs_updated_at INTEGER NOT NULL DEFAULT 0');
     }
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS admin_audit_logs (
@@ -132,6 +241,27 @@ function app19_migrate_schema(PDO $pdo): void {
             created_at INTEGER NOT NULL
         )
     ");
+
+    // フェーズ13：旧 word_id → 新 word_id 移行を marker 付きで冪等に 1 回だけ実行する
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS schema_meta (
+            k TEXT PRIMARY KEY,
+            v TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        )
+    ");
+    $widMap = app19_word_id_migration_map();
+    if ($widMap) {
+        $done = $pdo->query("SELECT v FROM schema_meta WHERE k = 'word_id_migration_v1'")->fetchColumn();
+        if ($done === false) {
+            $hasWordStats = (int)$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'word_stats'")->fetchColumn();
+            if ($hasWordStats > 0) {
+                app19_migrate_word_ids($pdo, $widMap);
+                $insMeta = $pdo->prepare("INSERT OR REPLACE INTO schema_meta (k, v, updated_at) VALUES ('word_id_migration_v1', '1', :now)");
+                $insMeta->execute([':now' => (int)round(microtime(true) * 1000)]);
+            }
+        }
+    }
 }
 
 // PIN 正規化（前後空白除去・4〜6桁半角英数字・大文字化。不正は null）

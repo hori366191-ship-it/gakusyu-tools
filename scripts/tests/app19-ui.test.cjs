@@ -155,6 +155,9 @@ function createUiHarness(opts = {}) {
       CONFIRMED_LEARNER_KEY,
       shouldConfirmLearnerOnStart,
       syncCornerUserControls,
+      formatCornerCourseLabel,
+      parsePartParamValue,
+      resolveRestoredQuizPart,
       shouldShowAnswerUnderlines,
       buildAnswerUnderlineSlots,
       GYMNOPEDIE_MILESTONE_STEP,
@@ -186,6 +189,15 @@ function createUiHarness(opts = {}) {
       computePaperDragTarget,
       evaluatePaperDragMove,
       resolvePaperTapAction,
+      VIEW_PAPER_ZOOM,
+      GYRO_DEADZONE_DEG,
+      GYRO_CLAMP_DEG,
+      GYRO_CLAMP_RAD,
+      extractScreenPitchDeg,
+      computeGyroPitchRad,
+      canSearchPaperIcon,
+      resolvePaperSurfaceTap,
+      isPeekDragAllowed,
       computePaperViewRebase,
       getGradeWordStats,
       getGradeCumulativeCount,
@@ -227,10 +239,33 @@ function createUiHarness(opts = {}) {
       evaluateAdaptiveFrame,
       resolveAudioIdleMs,
       AUDIO_REVERB_GATE_MS,
+      WORD_ID_MIGRATION,
+      normalizeMigrationArg,
+      canonicalizeWordId,
+      isRemovedWordId,
+      normalizeStatForMerge,
+      mergeTwoWordStats,
+      migrateStatsMap,
+      migrateSessionSnapshot,
+      TIER_EXTRA_LABEL,
+      tierExtraBadgeHtml,
+      summarizeTierStats,
+      computePartPages,
+      orderUnseenWave,
+      buildQueuePure,
+      CORNER_GRADE_CORE_PARTS,
+      normalizeWordStat,
+      mergeStatsFromServer,
     };
   `;
+  // 同期ブロック側の mergeStatsFromServer / normalizeWordStat を実体のまま取り込み、フェーズ13 の ID 移行連携も実測する
+  const normSrc = extractFunctionSource(BUILT_HTML, 'function normalizeWordStat(raw)');
+  const mergeServerSrc = extractFunctionSource(BUILT_HTML, 'function mergeStatsFromServer(localStats, serverStats)');
   const ctx = vm.createContext(sandbox);
-  vm.runInContext(block + '\n' + tail, ctx);
+  vm.runInContext(
+    block + '\n' + "const VALID_WORD_STATUS = new Set(['new', 'weak', 'learning', 'mastered']);\n" + normSrc + '\n' + mergeServerSrc + '\n' + tail,
+    ctx,
+  );
 
   return {
     ui: ctx.__ui,
@@ -252,9 +287,13 @@ function createUiHarness(opts = {}) {
 test('静的契約・PWAマニフェスト・横画面ロック未使用の検証', () => {
   // 1. ビルド済みスクリプト構文チェックおよび template.html との同期一致
   assert.doesNotThrow(() => new vm.Script(extractInlineScript(BUILT_HTML)));
+  // フェーズ13：__WORD_ID_MIGRATION__ はビルド時にインライン JSON へ展開されるため、テンプレート側も同 JSON へ正規化して比較する
+  const migrationJson = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'data', 'word_id_migration.json'), 'utf8');
+  const migrationEmbed = JSON.stringify(JSON.parse(migrationJson)).replace(/<\//g, '<\\/');
   assert.equal(
     extractBetween(BUILT_HTML, '// TESTABLE-APP19-UI-START', '// TESTABLE-APP19-UI-END'),
-    extractBetween(TEMPLATE_HTML, '// TESTABLE-APP19-UI-START', '// TESTABLE-APP19-UI-END'),
+    extractBetween(TEMPLATE_HTML, '// TESTABLE-APP19-UI-START', '// TESTABLE-APP19-UI-END')
+      .replace(/__WORD_ID_MIGRATION__/g, migrationEmbed),
   );
 
   // 2. PWA マニフェストの整合性（既存語彙 manifest.json は無傷）
@@ -730,18 +769,19 @@ test('フェーズ8 本人確認要否: 通常版は常に確認不要、共有�
   assert.equal(h.ui.resolveSharedIdleAction(NaN, sharedOpts), 'none');
 });
 
-test('待機バーのコースボタン出し分け: ログイン中は #btn-course を非表示にして1本化し、未ログイン時は両方表示', () => {
+test('待機バーのコースボタン常時表示: ログイン後も #btn-course を隠さず表示し、バッジはアカウント専用にする', () => {
   const h = createUiHarness();
   const cssVars = {};
   const badgeBtn = {
     style: { setProperty(k, v) { cssVars[k] = String(v); } },
     title: '',
     dataset: {},
+    setAttribute() {},
   };
   const badgeNameEl = { textContent: '' };
   const courseBtn = { hidden: false, style: { display: '' } };
 
-  // 1. 未ログイン時: 「ログイン」バッジと「コース」ボタンの両方を表示
+  // 1. 未ログイン時: 「ログイン」バッジとコースボタンの両方を表示
   const guest = h.ui.syncCornerUserControls('', badgeBtn, badgeNameEl, courseBtn);
   assert.equal(guest.loggedIn, false);
   assert.equal(courseBtn.hidden, false);
@@ -751,18 +791,18 @@ test('待機バーのコースボタン出し分け: ログイン中は #btn-cou
   assert.equal(badgeBtn.dataset.authed, '0');
   assert.equal(badgeBtn.dataset.accent, 'guest');
 
-  // 2. ログイン中: #btn-course を非表示にしてバッジへ1本化
+  // 2. ログイン中も #btn-course は常時表示（フェーズ11：コース変更の入口を1本化しない）
   const authed = h.ui.syncCornerUserControls('たろう', badgeBtn, badgeNameEl, courseBtn);
   assert.equal(authed.loggedIn, true);
-  assert.equal(courseBtn.hidden, true);
-  assert.equal(courseBtn.style.display, 'none');
+  assert.equal(courseBtn.hidden, false);
+  assert.equal(courseBtn.style.display, '');
   assert.equal(badgeNameEl.textContent, 'たろうさん');
-  assert.equal(badgeBtn.title, 'たろうさん（コース・交代）');
+  assert.equal(badgeBtn.title, 'たろうさん（アカウント・同期・交代）');
   assert.equal(badgeBtn.dataset.authed, '1');
   assert.notEqual(badgeBtn.dataset.accent, 'guest');
   assert.ok(cssVars['--badge-dot']);
 
-  // 3. ログアウト直後（空白のみ・null含む）: 即座に #btn-course を再表示へ復帰
+  // 3. ログアウト直後（空白のみ・null含む）: ログイン状態でも非表示にされない
   const afterLogout = h.ui.syncCornerUserControls('   ', badgeBtn, badgeNameEl, courseBtn);
   assert.equal(afterLogout.loggedIn, false);
   assert.equal(courseBtn.hidden, false);
@@ -771,6 +811,78 @@ test('待機バーのコースボタン出し分け: ログイン中は #btn-cou
   assert.equal(badgeBtn.title, 'ログイン・登録');
   assert.equal(badgeBtn.dataset.authed, '0');
   assert.equal(badgeBtn.dataset.accent, 'guest');
+});
+
+test('右下コースボタンのラベル整形: formatCornerCourseLabel が現在コース名を ▾ 付きで表す', () => {
+  const h = createUiHarness();
+  const label = (p) => h.ui.formatCornerCourseLabel(p);
+
+  // 1. 初回デフォルト「★1 おまかせ」と級・パート表記
+  assert.equal(label({ grade: '5', mode: 'normal', part: 0 }), '★1 おまかせ ▾');
+  assert.equal(label({ grade: '5', mode: 'normal', part: 1 }), '★1 P1 ▾');
+  assert.equal(label({ grade: '3', mode: 'normal', part: 2 }), '★3 P2 ▾');
+  assert.equal(label({ grade: 'pre1', mode: 'normal', part: 0 }), '★6 おまかせ ▾');
+
+  // 2. 品詞別・実力テスト
+  assert.equal(label({ grade: '4', mode: 'pos', pos: 'noun' }), '★2 名詞 ▾');
+  assert.equal(label({ grade: '2', mode: 'pos', pos: 'verb' }), '★5 動詞 ▾');
+  assert.equal(label({ grade: '5', mode: 'test' }), '★1 テスト ▾');
+
+  // 3. 苦手集中（全レベル / 級指定）
+  assert.equal(label({ grade: '5', mode: 'weak', weakScope: 'all' }), '全レベル 苦手 ▾');
+  assert.equal(label({ grade: '5', mode: 'weak', weakScope: '5' }), '★1 苦手 ▾');
+  assert.equal(label({ grade: '2', mode: 'weak', weakScope: 'pre2' }), '★4 苦手 ▾');
+
+  // 4. 不正・欠損値でも既定（★1 おまかせ）へ安全にフォールバック
+  assert.equal(label(null), '★1 おまかせ ▾');
+  assert.equal(label({}), '★1 おまかせ ▾');
+  assert.equal(label({ grade: 'unknown', mode: 'evil', part: -5 }), '★1 おまかせ ▾');
+  assert.equal(label({ grade: '5', mode: 'pos', pos: 'unknown' }), '★1 名詞 ▾');
+  assert.equal(label({ grade: '5', mode: 'weak', weakScope: 'nope' }), '全レベル 苦手 ▾');
+  assert.equal(label({ grade: '5', mode: 'normal', part: 9999 }), '★1 発展P500 ▾');
+});
+
+test('フェーズ11 右下 UI 静的契約: コースボタン常時表示・現在コース名・役割分離・初回デフォルトおまかせ', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 1. ボタン配置: ▶スタート → 現在コース名 → ユーザーバッジ → 交代 → 検索 → カルテ
+    const iStart = html.indexOf('id="btn-start"');
+    const iCourse = html.indexOf('id="btn-course"');
+    const iBadge = html.indexOf('id="btn-user-badge"');
+    const iSwitch = html.indexOf('id="btn-shared-switch"');
+    const iSearch = html.indexOf('id="btn-word-search"');
+    const iKarte = html.indexOf('id="btn-karte"');
+    assert.ok(iStart >= 0 && iCourse > iStart, 'コースボタンはスタートの右隣に並ぶこと');
+    assert.ok(iBadge > iCourse, 'ユーザーバッジはコースボタンの右隣に並ぶこと');
+    assert.ok(iSwitch > iBadge, '交代ボタンはバッジの右隣に並ぶこと');
+    assert.ok(iSearch > iSwitch && iKarte > iSearch, '検索・カルテはその右に並ぶこと');
+
+    // 2. 初期ラベルは現在コース名「★1 おまかせ ▾」＋分かりやすい title / aria-label
+    assert.match(html, /<button id="btn-course"[^>]*>★1 おまかせ ▾<\/button>/);
+    assert.match(html, /<button id="btn-course"[^>]*title="コース選択（現在: ★1 おまかせ）"/);
+    assert.match(html, /<button id="btn-course"[^>]*aria-label="コースを選ぶ（現在: ★1 おまかせ）"/);
+
+    // 3. 狭幅でも崩れない省略記号スタイル
+    assert.match(html, /#btn-course\s*\{\s*max-width:\s*176px;\s*overflow:\s*hidden;\s*text-overflow:\s*ellipsis;\s*white-space:\s*nowrap;/);
+    assert.match(html, /#btn-course\s*\{\s*max-width:\s*108px;\s*padding:\s*6px 8px;\s*\}/);
+
+    // 4. 役割分離: #btn-course はコースシート、#btn-user-badge は focusAuth 付きで開く
+    assert.match(html, /btnCourse\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*markUserInput\(\);\s*openCourseSheet\(\);\s*\}\);/);
+    assert.match(html, /btnUserBadge\?\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*markUserInput\(\);\s*openCourseSheet\(\{ focusAuth: true \}\);\s*\}\);/);
+
+    // 5. ラベル更新は formatCornerCourseLabel を経由し、updateTopChip / renderUserBadge からも同期される
+    assert.match(html, /function syncCornerCourseLabel\(\) \{[\s\S]*?formatCornerCourseLabel\(store\.prefs(?:, GRADE_META)?\)/);
+    assert.match(html, /btnCourseChip\.innerHTML = `\$\{label\} <span class="accent">\$\{cur\}\/\$\{quiz\.queue\.length\}<\/span>`;/);
+    assert.match(html, /btnCourseChip\.innerHTML = `\$\{label\} <span class="accent">\$\{cur\}\/\$\{quiz\.queue\.length\}<\/span>`;[\s\S]{0,600}?syncCornerCourseLabel\(\);/);
+    assert.match(html, /function renderUserBadge\(\) \{[\s\S]*?syncCornerCourseLabel\(\);/);
+
+    // 6. 初回デフォルトは ★1 おまかせ（part: 0）＋prefsUpdatedAt スキーマ（共有端末は localStorage 非読み書きのまま）
+    assert.match(html, /const defaultPrefs = \{[\s\S]*?part: 0, pos: 'noun', count: 10, hintEnabled: true,/);
+    assert.match(html, /if \(isSharedDevice\) \{\s*return \{ stats: \{\}, sessions: \[\], prefs: defaultPrefs, prefsUpdatedAt: 0, learner: null \};/);
+    assert.match(html, /part: store\.prefs\.part != null \? store\.prefs\.part : 0,/);
+    assert.match(html, /const prefsUpdatedAt = Math\.max\(0, Math\.round\(Number\(parsed\.prefsUpdatedAt\) \|\| 0\)\);/);
+    // 7. プレイ中のチップもおまかせ表示へ統一
+    assert.match(html, /id="btn-course-chip"[^>]*>★1 おまかせ /);
+  }
 });
 
 test('答え文字数の区切り下線プリ印字: 表示条件・状態遷移・複数語/ハイフン語・22文字クランプ・簡易モード右余白非重複', () => {
@@ -967,6 +1079,53 @@ test('短時間セッション自動復元スナップショット: 30分TTL・�
   assert.equal(h.ui.evaluateSessionSnapshot({ version: 2, savedAt: now }, 'さくら', now).reason, 'invalid');
 });
 
+test('おまかせ（part:0）falsy 化バグ回帰: スナップショット保持・起動時復元・?part=0 解析', () => {
+  const h = createUiHarness({ initialPerf: 12000 });
+  const now = 1700000000000;
+
+  // 1. buildSessionSnapshot は quiz.part === 0（おまかせ）を 1 に変換せず 0 のまま保持する
+  const snap = h.ui.buildSessionSnapshot({
+    perfNow: 12000,
+    quiz: {
+      grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+      part: 0, pos: 'noun', count: 10, hintEnabled: true,
+      queue: [], index: 0, startedAt: 0, wordStartedAt: 0,
+      correctCount: 0, wrongWords: [], weakClearedNow: 0, finished: false,
+    },
+  }, now);
+  assert.equal(snap.quiz.part, 0, 'おまかせ part:0 を 0 のまま保持する');
+  // 未指定は 0（従来の「おまかせ」既定）、数値指定はそのまま保持する
+  assert.equal(h.ui.buildSessionSnapshot({ quiz: {} }, now).quiz.part, 0);
+  assert.equal(h.ui.buildSessionSnapshot({ quiz: { part: 3 } }, now).quiz.part, 3);
+
+  // 2. 起動時スナップショット復元は q.part === 0 を falsy 落ちさせず 0 として採用する
+  assert.equal(h.ui.resolveRestoredQuizPart(0, 1), 0);
+  assert.equal(h.ui.resolveRestoredQuizPart('0', 1), 0);
+  assert.equal(h.ui.resolveRestoredQuizPart(2, 1), 2);
+  assert.equal(h.ui.resolveRestoredQuizPart(undefined, 1), 1);
+  assert.equal(h.ui.resolveRestoredQuizPart(null, 0), 0);
+  assert.equal(h.ui.resolveRestoredQuizPart(-1, 0), 0);
+  assert.equal(h.ui.resolveRestoredQuizPart('abc', 2), 2);
+
+  // 3. ?part= 解析は 0 を falsy 落ちさせず 0 として受け取る
+  assert.equal(h.ui.parsePartParamValue('0', 1), 0);
+  assert.equal(h.ui.parsePartParamValue('3', 1), 3);
+  assert.equal(h.ui.parsePartParamValue('', 1), 1);
+  assert.equal(h.ui.parsePartParamValue('abc', 1), 1);
+  assert.equal(h.ui.parsePartParamValue('-2', 1), 1);
+  assert.equal(h.ui.parsePartParamValue(null, 1), 1);
+
+  // 4. 実装側の各経路が旧 falsy 式に戻っていないことを静的に確認
+  assert.doesNotMatch(BUILT_HTML, /part:\s*Number\(q\.part\)\s*\|\|\s*1/);
+  assert.doesNotMatch(BUILT_HTML, /startOpts\.part\s*=\s*parseInt\(urlPart, 10\)\s*\|\|\s*1/);
+  assert.doesNotMatch(BUILT_HTML, /quiz\.part\s*=\s*Number\(q\.part\)\s*\|\|\s*quiz\.part/);
+  assert.doesNotMatch(BUILT_HTML, /\(quiz\.part\s*\|\|\s*1\)\s*\+\s*1/);
+  assert.match(BUILT_HTML, /quiz\.part = resolveRestoredQuizPart\(q\.part, quiz\.part\)/);
+  assert.match(BUILT_HTML, /startOpts\.part = parsePartParamValue\(urlPart, 1\)/);
+  assert.match(BUILT_HTML, /part: Math\.max\(0, Math\.floor\(Number\(q\.part\) \|\| 0\)\),/);
+  assert.match(BUILT_HTML, /startPractice\(\{ part: Math\.min\(maxParts, \(Number\(quiz\.part\) \|\| 0\) \+ 1\) \}, true\);/);
+});
+
 test('Google検索URL・誤答正解解決・3D用紙虫眼鏡ヒットボックス判定', () => {
   const h = createUiHarness();
 
@@ -1085,13 +1244,13 @@ test('フェーズ6 収録単語検索: still 優先順位・日本語検索・�
   const ui = h.ui;
   const words = loadAllSourceWords();
   assert.equal(ui.WORD_SEARCH_LIMIT, 80);
-  assert.equal(words.length, 7820);
+  assert.equal(words.length, 7787);
 
-  // 1. still 検索（大文字小文字・前後空白を無視）: 4級 P13（形容詞）と 3級 P38（副詞）が最上部に並ぶ
+  // 1. still 検索（大文字小文字・前後空白を無視）: 4級 P11（形容詞）と 3級 P11（副詞）が最上部に並ぶ
   for (const q of ['still', 'STILL', '  Still  ']) {
     const r = ui.searchWordList(words, { query: q });
     assert.ok(r.total >= 2, 'still hits: ' + r.total);
-    assert.deepEqual(Array.from(r.items.slice(0, 2).map((w) => `${w.grade}:${w.part}:${w.pos}`)), ['4:13:adj', '3:38:adv']);
+    assert.deepEqual(Array.from(r.items.slice(0, 2).map((w) => `${w.grade}:${w.part}:${w.pos}`)), ['4:11:adj', '3:11:adv']);
   }
   const still = ui.searchWordList(words, { query: 'still' }).items;
   assert.match(still[0].ja, /静か/);
@@ -1107,10 +1266,10 @@ test('フェーズ6 収録単語検索: still 優先順位・日本語検索・�
   assert.equal(jaPrefix.total, 2);
   assert.equal(jaPrefix.items[0].id, 'b'); // 前方一致(3級)が部分一致(5級)に勝つ
   assert.equal(jaPrefix.items[1].id, 'a');
-  // 実データ「まだ」検索: 3級 P38（still）が上位グループに含まれること
+  // 実データ「まだ」検索: 3級 P11（still）が上位グループに含まれること
   const jaReal = ui.searchWordList(words, { query: 'まだ' });
   assert.ok(jaReal.total >= 1);
-  assert.ok(jaReal.items.slice(0, 3).some((w) => w.grade === '3' && w.part === 38 && w.en === 'still'));
+  assert.ok(jaReal.items.slice(0, 3).some((w) => w.grade === '3' && w.part === 11 && w.en === 'still'));
 
   // 3. 英語クエリ優先順位: en完全一致 → accepts完全一致 → en前方一致 → en部分一致 → accepts部分一致
   const synth = [
@@ -1135,11 +1294,11 @@ test('フェーズ6 収録単語検索: still 優先順位・日本語検索・�
   const stillG3 = ui.searchWordList(words, { query: 'still', grade: '3' });
   assert.ok(stillG3.total >= 1);
   assert.ok(stillG3.items.every((w) => w.grade === '3'));
-  assert.ok(stillG3.items.some((w) => w.part === 38));
+  assert.ok(stillG3.items.some((w) => w.part === 11));
   const stillAdj = ui.searchWordList(words, { query: 'still', pos: 'adj' });
   assert.ok(stillAdj.total >= 1);
   assert.ok(stillAdj.items.every((w) => w.pos === 'adj'));
-  assert.ok(stillAdj.items.some((w) => w.grade === '4' && w.part === 13));
+  assert.ok(stillAdj.items.some((w) => w.grade === '4' && w.part === 11));
   const stillNone = ui.searchWordList(words, { query: 'still', grade: '5', pos: 'adv' });
   assert.equal(stillNone.total, 0);
 
@@ -1276,11 +1435,11 @@ test('コース表記刷新: ★1〜★6 定義・累計語数算出・目安ガ
     assert.equal(stat.cumulative, expectedCum, `${g.short} 累計語数`);
     assert.equal(ui.getGradeCumulativeCount(g.id, EXPECTED_GRADES, metaMap), expectedCum);
   }
-  // 例示どおりの数値（★1=548, ★2 累計=1,108）とカンマ区切り表示
-  assert.equal(ui.getGradeWordStats('5', EXPECTED_GRADES, metaMap).count, 548);
-  assert.equal(ui.getGradeWordStats('4', EXPECTED_GRADES, metaMap).cumulative, 1108);
-  assert.equal(ui.formatWordCount(1108), '1,108');
-  assert.equal(ui.formatWordCount(7820), '7,820');
+  // 例示どおりの数値（★1=675, ★2 累計=1,103）とカンマ区切り表示
+  assert.equal(ui.getGradeWordStats('5', EXPECTED_GRADES, metaMap).count, 675);
+  assert.equal(ui.getGradeWordStats('4', EXPECTED_GRADES, metaMap).cumulative, 1103);
+  assert.equal(ui.formatWordCount(1103), '1,103');
+  assert.equal(ui.formatWordCount(7787), '7,787');
   assert.equal(ui.formatWordCount(0), '0');
 
   // 3. コース選択モーダルの契約（ガイドバー直下配置・トグル・早見表・選択処理）
@@ -1319,7 +1478,7 @@ test('コース表記刷新: ★1〜★6 定義・累計語数算出・目安ガ
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
     assert.doesNotMatch(html, /全級/, '旧「全級」表記が残っていないこと');
     assert.doesNotMatch(html, /5級 P1/, '旧「5級 P1」表記が残っていないこと');
-    assert.match(html, /id="btn-course-chip"[^>]*>★1 P1 /);
+    assert.match(html, /id="btn-course-chip"[^>]*>★1 おまかせ /);
     assert.match(html, /label = '全レベル 苦手'/);
     assert.match(html, /全レベルまとめて\(/);
     assert.match(html, /\? '全レベル'/);
@@ -2025,7 +2184,7 @@ test('フェーズ8 static contract: 認証必須ガード・共有端末モー�
     assert.match(html, /const SHARED_CONFIRM_IDLE_MS = 5 \* 60 \* 1000;/);
     assert.match(html, /const SHARED_AUTO_LOGOUT_MS = 30 \* 60 \* 1000;/);
     assert.match(html, /const SHARED_ISOLATED_STORAGE_KEYS = \[[\s\S]*?'app19_state_v1'[\s\S]*?'app19_session_snapshot_v1'[\s\S]*?'app19_simple_mode_v1'[\s\S]*?'app19_lowercase_mode_v1'[\s\S]*?\];/);
-    assert.match(html, /if \(syncPinEl\) syncPinEl\.value = '';\s*renderSyncBox\(\);[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?store\.prefs = \{[\s\S]*?grade: '5'[\s\S]*?mode: 'normal'[\s\S]*?part: 1[\s\S]*?hintEnabled: true/);
+    assert.match(html, /if \(syncPinEl\) syncPinEl\.value = '';\s*renderSyncBox\(\);[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?store\.prefs = \{[\s\S]*?grade: '5'[\s\S]*?mode: 'normal'[\s\S]*?part: 0[\s\S]*?hintEnabled: true[\s\S]*?prefsUpdatedAt = 0;/);
     assert.match(html, /if \(typeof setSimpleMode === 'function'\) setSimpleMode\(true, false\);/);
     assert.match(html, /if \(typeof setLowercaseMode === 'function'\) setLowercaseMode\(true, false\);/);
     assert.match(html, /if \(!isSharedDevice\) \{\s*pinVisible = false;\s*if \(typeof applyAuthFormAttrs === 'function'\) applyAuthFormAttrs\(\);\s*\}/);
@@ -2240,6 +2399,7 @@ test('フェーズ8 共有端末の localStorage 隔離: 保存データを読�
     stats: { 'e5:apple:noun': { status: 'mastered', streak: 3, attempts: 3, correct: 3, wrong: 0, lastAt: 100 } },
     sessions: [{ at: 100, grade: '5', mode: 'normal', part: 1, total: 10, correct: 10 }],
     prefs: { grade: '3', mode: 'test', weakScope: '4', lastGradeMode: 'test', part: 7, pos: 'verb', count: 30, hintEnabled: false },
+    prefsUpdatedAt: 1760000123456,
     learner: { nickname: 'まえのひと', token: 'tok_old', id: 9 },
   });
 
@@ -2249,6 +2409,7 @@ test('フェーズ8 共有端末の localStorage 隔離: 保存データを読�
   assert.equal(normal.store.stats['e5:apple:noun'].status, 'mastered');
   assert.equal(normal.store.sessions.length, 1);
   assert.equal(normal.store.prefs.grade, '3');
+  assert.equal(normal.store.prefsUpdatedAt, 1760000123456, '通常端末は prefsUpdatedAt を localStorage から復元する');
   normal.store.stats['e5:dog:noun'] = { status: 'weak', streak: 0, attempts: 1, correct: 0, wrong: 1, lastAt: 200 };
   normal.saveStore();
   assert.match(normal.storage.get('app19_state_v1'), /e5:dog:noun/);
@@ -2260,8 +2421,9 @@ test('フェーズ8 共有端末の localStorage 隔離: 保存データを読�
   assert.deepEqual(JSON.parse(JSON.stringify(shared.store.sessions)), []);
   assert.equal(shared.store.prefs.grade, '5');
   assert.equal(shared.store.prefs.mode, 'normal');
-  assert.equal(shared.store.prefs.part, 1);
+  assert.equal(shared.store.prefs.part, 0, '共有端末の初期設定は ★1 おまかせ（part: 0）');
   assert.equal(shared.store.prefs.hintEnabled, true);
+  assert.equal(shared.store.prefsUpdatedAt, 0, '共有端末の prefsUpdatedAt は 0 固定');
   shared.store.stats['e5:dog:noun'] = { status: 'weak' };
   shared.saveStore();
   assert.equal(shared.storage.get('app19_state_v1'), seededState, '共有端末では既存 localStorage を書き換えない');
@@ -3338,3 +3500,570 @@ test('A16 最適化5: 起動高速化（wood GPU ベイク・tape 遅延生成�
   assert.match(wasmEntry, /@export\("app_tape_tex_id"\)\s*\npub fn app_tape_tex_id\(handle: u32\) -> u32 \{\s*\n\s*if handle == 0 \{ return 0 \}\s*\n\s*provide \{ WasmEnv, GlLive \}/);
   assert.match(wasmEntry, /app19\.app\.app_ensure_tape_tex\(mut st\)/);
 });
+
+// ===== フェーズ12：3D立体感演出・ジャイロ奥行きピッチ・待機覗き込み・紙ズーム閲覧モード =====
+
+test('フェーズ12 ジャイロ奥行きピッチ: 画面向き抽出・初回ゼロ合わせ・デッドゾーン・±5°クランプ', () => {
+  const { ui } = createUiHarness();
+  assert.equal(ui.VIEW_PAPER_ZOOM, 6);
+  assert.equal(ui.GYRO_DEADZONE_DEG, 0.6);
+  assert.equal(ui.GYRO_CLAMP_DEG, 5.0);
+  assert.ok(Math.abs(ui.GYRO_CLAMP_RAD - (5 * Math.PI / 180)) < 1e-9);
+
+  // 画面向き 0 / 90 / -90 / 180 の前後傾き抽出
+  assert.equal(ui.extractScreenPitchDeg(12, 30, 0), 12);
+  assert.equal(ui.extractScreenPitchDeg(12, 30, 90), -30);
+  assert.equal(ui.extractScreenPitchDeg(12, 30, -90), 30);
+  assert.equal(ui.extractScreenPitchDeg(12, 30, 270), 30);
+  assert.equal(ui.extractScreenPitchDeg(12, 30, 180), -12);
+  assert.equal(ui.extractScreenPitchDeg(NaN, 30, 0), 0);
+  assert.equal(ui.extractScreenPitchDeg(12, NaN, 90), 0);
+
+  // 初回基準姿勢のゼロ合わせ（base 未指定なら初回生値が基準になり rad=0）
+  const first = ui.computeGyroPitchRad(25, 0, 0, null);
+  assert.equal(first.basePitchDeg, 25);
+  assert.equal(first.rad, 0);
+  const first2 = ui.computeGyroPitchRad(25.4, 0, 0, undefined);
+  assert.equal(first2.rad, 0);
+
+  // デッドゾーン ±0.6° 内は 0、外はオフセット差し引きで連続
+  assert.equal(ui.computeGyroPitchRad(25.5, 0, 0, 25).rad, 0);
+  assert.ok(Math.abs(ui.computeGyroPitchRad(24.4, 0, 0, 25).rad) < 1e-9);
+  const edge = ui.computeGyroPitchRad(26.6, 0, 0, 25); // delta 1.6 → 実効 1.0°
+  assert.ok(Math.abs(edge.deg - 1.0) < 1e-6);
+  assert.ok(Math.abs(edge.rad - (1.0 * Math.PI / 180)) < 1e-9);
+
+  // クランプ ±5°（基準から 20° 傾けても 5° まで）
+  const up = ui.computeGyroPitchRad(45, 0, 0, 25);
+  assert.equal(up.deg, 5);
+  assert.ok(Math.abs(up.rad - (5 * Math.PI / 180)) < 1e-9);
+  const down = ui.computeGyroPitchRad(5, 0, 0, 25);
+  assert.equal(down.deg, -5);
+
+  // 画面回転中（90°）の gamma 抽出＋クランプ
+  const rot = ui.computeGyroPitchRad(0, -20, 90, 0);
+  assert.equal(rot.deg, 5);
+
+  // ±180 付近のラップ（179° 基準で -179° は +2° 側）
+  const wrap = ui.computeGyroPitchRad(-179, 0, 0, 179);
+  assert.ok(Math.abs(wrap.deltaDeg - 2) < 1e-6);
+  assert.ok(Math.abs(wrap.deg - 1.4) < 1e-6);
+
+  // 非有限入力でも NaN/Inf にならない
+  const bad = ui.computeGyroPitchRad(NaN, Infinity, 90, null);
+  assert.ok(Number.isFinite(bad.rad));
+});
+
+test('フェーズ12 static contract: ジャイロはスイッチ UI なし・iPadOS はスタート時 1 回要求・reduced-motion 自動抑止', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // スイッチ不要：ジャイロ用トグル UI を一切置かない
+    assert.doesNotMatch(html, /id="[^"]*gyro[^"]*"/i, 'ジャイロ用トグル UI は不要');
+    assert.doesNotMatch(html, /<input[^>]*gyro/i);
+    // リスナー登録・reduced-motion 自動抑止
+    assert.match(html, /window\.addEventListener\('deviceorientation', onDeviceOrientation, \{ passive: true \}\)/);
+    assert.match(html, /prefers-reduced-motion: reduce/);
+    assert.match(html, /function onDeviceOrientation\(e\) \{[\s\S]*?if \(isReducedMotionPreferred\(\)\) \{/);
+    assert.match(html, /function enableGyroTilt\(\) \{[\s\S]*?if \(isReducedMotionPreferred\(\)\) return;/);
+    // Android 等は起動時に自動リスナー登録
+    assert.match(html, /function autoEnableGyroTilt\(\) \{[\s\S]*?enableGyroTilt\(\);[\s\S]*?\}/);
+    assert.match(html, /autoEnableGyroTilt\(\);/);
+    // iPadOS / iOS Safari：requestPermission は 1 セッション 1 回だけ（gyroPermissionAttempted フラグ）
+    const permBody = /function requestGyroTiltPermission\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(permBody, 'requestGyroTiltPermission 関数定義');
+    assert.match(permBody[1], /if \(gyroPermissionAttempted\) return;/);
+    assert.match(permBody[1], /gyroPermissionAttempted = true;/);
+    assert.match(permBody[1], /window\.DeviceOrientationEvent\.requestPermission\(\)/, 'requestPermission は同期ハンドラ直下で呼ぶ');
+    assert.match(permBody[1], /\.then\(\(response\) => \{[\s\S]*?response === 'granted'/, '許可時のみリスナー有効化');
+    assert.match(permBody[1], /catch \(_\) \{[\s\S]*?return;/, '拒否・例外でも練習開始を妨げない');
+    // #btn-start と #btn-start-course のクリックハンドラ直下（同期イベント内）で要求
+    assert.match(html, /btnStart\?\.addEventListener\('click', \(\) => \{ requestGyroTiltPermission\(\);/);
+    assert.match(html, /if \(btn\.id === 'btn-start-course'\) \{[\s\S]*?requestGyroTiltPermission\(\);[\s\S]*?startPractice\(/);
+    // WASM エクスポート（新2関数）と view/%7 対応
+    assert.match(html, /app_set_gyro_tilt/);
+    assert.match(html, /app_set_peek/);
+  }
+  const wasmEntry = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'wasm', 'src', 'wasm_entry.blood'), 'utf8');
+  assert.match(wasmEntry, /@export\("app_set_gyro_tilt"\)\s*\npub fn app_set_gyro_tilt\(handle: u32, pitch: f32\)/);
+  assert.match(wasmEntry, /@export\("app_set_peek"\)\s*\npub fn app_set_peek\(handle: u32, x: f32, y: f32\)/);
+  const appB = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'app.blood'), 'utf8');
+  assert.match(appB, /let next: u32 = mode % 7/);
+  assert.match(appB, /pub fn app_set_gyro_tilt\(mut s: AppState, pitch: f32\)/);
+  assert.match(appB, /pub fn app_set_peek\(mut s: AppState, x: f32, y: f32\)/);
+  assert.match(appB, /m\.gyro_pitch_target - m\.gyro_pitch/);
+  assert.match(appB, /m\.peek_tx - m\.peek_x/);
+  const physB = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'physics.blood'), 'utf8');
+  assert.match(physB, /pub gyro_pitch: f32/);
+  assert.match(physB, /pub peek_tx: f32/);
+  assert.match(physB, /m\.view_mode == 6 \|\| m\.prev_view == 6/);
+  assert.match(physB, /m\.view_mode == 5 \|\| m\.prev_view == 5/);
+  const rendB = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'renderer.blood'), 'utf8');
+  assert.match(rendB, /} else if mode == 6 \{/);
+  assert.match(rendB, /24\.4 \* dist_scale, 16\.8 \* dist_scale/);
+  assert.match(rendB, /std\.f32\.sin\(s \* std\.f32\.PI\)/);
+  assert.match(rendB, /m\.gyro_pitch/);
+  assert.match(rendB, /m\.peek_x/);
+  assert.doesNotMatch(rendB, /cam_px|cam_py/);
+});
+
+test('フェーズ12 判定ロジック: 待機中虫眼鏡誤爆防止・紙ズーム遷移・紙ズーム中検索・覗き込み練習中無効化', () => {
+  const { ui } = createUiHarness();
+  const V6 = ui.VIEW_PAPER_ZOOM;
+  assert.equal(V6, 6);
+  // canSearchPaperIcon: 練習中 or 紙ズーム中のみ true
+  assert.equal(ui.canSearchPaperIcon({ isPracticing: false, viewMode: 0 }), false);
+  assert.equal(ui.canSearchPaperIcon({ isPracticing: false, viewMode: V6 }), true);
+  assert.equal(ui.canSearchPaperIcon({ isPracticing: true, viewMode: 5 }), true);
+  assert.equal(ui.canSearchPaperIcon({}), false);
+  // 既存 resolvePaperTapAction の契約は不変
+  assert.equal(ui.resolvePaperTapAction(false, { word: 'still' }, false), 'search');
+  assert.equal(ui.resolvePaperTapAction(false, null, false), 'key');
+  assert.equal(ui.resolvePaperTapAction(true, { word: 'still' }, false), 'none');
+  // 待機通常アングル：虫眼鏡ヒットでも検索せず必ず紙ズーム開始
+  assert.equal(ui.resolvePaperSurfaceTap({ isPracticing: false, viewMode: 0, hitIcon: true, dragging: false, cancelled: false }), 'enter_zoom');
+  assert.equal(ui.resolvePaperSurfaceTap({ isPracticing: false, viewMode: 0, hitIcon: false, dragging: false, cancelled: false }), 'enter_zoom');
+  // 待機の紙ドラッグ（閾値超え）はタップ判定しない（従来どおり物理スクロール）
+  assert.equal(ui.resolvePaperSurfaceTap({ isPracticing: false, viewMode: 0, hitIcon: true, dragging: true, cancelled: false }), 'none');
+  // 紙ズーム中：虫眼鏡タップのみ検索、それ以外は何もしない
+  assert.equal(ui.resolvePaperSurfaceTap({ isPracticing: false, viewMode: V6, hitIcon: true, dragging: false, cancelled: false }), 'search');
+  assert.equal(ui.resolvePaperSurfaceTap({ isPracticing: false, viewMode: V6, hitIcon: false, dragging: false, cancelled: false }), 'none');
+  // 練習中（view 5）は従来どおり虫眼鏡検索・それ以外はキー
+  assert.equal(ui.resolvePaperSurfaceTap({ isPracticing: true, viewMode: 5, hitIcon: true, dragging: false, cancelled: false }), 'search');
+  assert.equal(ui.resolvePaperSurfaceTap({ isPracticing: true, viewMode: 5, hitIcon: false, dragging: false, cancelled: false }), 'key');
+  // キャンセルは常に none
+  assert.equal(ui.resolvePaperSurfaceTap({ isPracticing: false, viewMode: V6, hitIcon: true, dragging: false, cancelled: true }), 'none');
+  // 覗き込みドラッグ許可：待機のみ true、練習中・紙ズーム中・シート表示中は false
+  assert.equal(ui.isPeekDragAllowed({ isPracticing: false, viewMode: 0, anySheetOpen: false }), true);
+  assert.equal(ui.isPeekDragAllowed({ isPracticing: false, viewMode: 3, anySheetOpen: false }), true);
+  assert.equal(ui.isPeekDragAllowed({ isPracticing: true, viewMode: 0, anySheetOpen: false }), false);
+  assert.equal(ui.isPeekDragAllowed({ isPracticing: false, viewMode: V6, anySheetOpen: false }), false);
+  assert.equal(ui.isPeekDragAllowed({ isPracticing: false, viewMode: 0, anySheetOpen: true }), false);
+  assert.equal(ui.isPeekDragAllowed({}), true);
+});
+
+test('フェーズ12 static contract: 紙ズーム閲覧モード（視点6）・戻る3経路・待機覗き込み・ホバーカーソル', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 視点6：定義・VIEW_NAMES・?view=・__appTest.setView(%7)
+    assert.match(html, /const VIEW_PAPER_ZOOM = 6;/);
+    assert.match(html, /'視点: 紙ズーム'/);
+    assert.match(html, /Math\.min\(6, parseInt\(urlView, 10\)/);
+    assert.match(html, /viewMode = \(\(Math\.trunc\(Number\(v\) \|\| 0\) % 7\) \+ 7\) % 7;/);
+    // 既存の視点ボタン巡回（nextIdleViewMode）に 6 を入れない
+    assert.match(html, /const cycle = isSimple \? \[0, 1, 2, 4\] : \[0, 1, 2, 3, 4\];/);
+    // enterPaperZoom / exitPaperZoom の契約
+    const enterBody = /function enterPaperZoom\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(enterBody, 'enterPaperZoom 定義');
+    assert.match(enterBody[1], /resetPeekTilt\(\);/);
+    assert.match(enterBody[1], /viewMode = VIEW_PAPER_ZOOM;/);
+    assert.match(enterBody[1], /wasmExports\?\.app_set_view\?\.\(appHandle, VIEW_PAPER_ZOOM\);/);
+    assert.match(enterBody[1], /document\.body\.classList\.add\('is-paper-zoom'\);/);
+    const exitBody = /function exitPaperZoom\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(exitBody, 'exitPaperZoom 定義');
+    assert.match(exitBody[1], /viewMode = idleViewMode;/);
+    assert.match(exitBody[1], /document\.body\.classList\.remove\('is-paper-zoom'\);/);
+    assert.match(exitBody[1], /wasmExports\?\.app_set_view\?\.\(appHandle, idleViewMode\);/);
+    // 戻る3経路：①紙外タップ ②右上「戻る ×」ボタン ③PC Esc（シート非表示時）
+    assert.match(html, /id="btn-paper-zoom-exit"[^>]*>戻る ×<\/button>/);
+    assert.match(html, /body\.is-paper-zoom #btn-paper-zoom-exit \{ display: inline-flex; \}/);
+    assert.match(html, /body\.is-paper-zoom \.corner-bar \{/);
+    assert.match(html, /btnPaperZoomExit\?\.addEventListener\('click', \(\) => \{ markUserInput\(\); exitPaperZoom\(\); \}\);/);
+    assert.match(html, /function finishZoomDeskTap\(e, cancelled\) \{[\s\S]*?if \(!isPaperDragExceeded\(dx, dy, d\.pointerType\)\) exitPaperZoom\(\);/);
+    assert.match(html, /if \(e\.key === 'Escape' && !anySheetOpen\(\) && viewMode === VIEW_PAPER_ZOOM\) \{ exitPaperZoom\(\); return; \}/);
+    // 紙タップ判定：finishPaperDrag は resolvePaperSurfaceTap を使い enter_zoom で紙ズームへ
+    const finishBody = /function finishPaperDrag\(e, cancelled\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(finishBody, 'finishPaperDrag 定義');
+    assert.match(finishBody[1], /resolvePaperSurfaceTap\(\{/);
+    assert.match(finishBody[1], /isPracticing,/);
+    assert.match(finishBody[1], /viewMode,/);
+    assert.match(finishBody[1], /if \(action === 'enter_zoom'\) \{[\s\S]*?enterPaperZoom\(\);/);
+    // 待機通常アングルのホバーカーソルは zoom-in（虫眼鏡検索誤ホバーを出さない）
+    assert.match(html, /else if \(overPaper\) cursor = 'zoom-in';/);
+    // 覗き込みドラッグ：pointerdown 候補生成は isPeekDragAllowed ガード、flushPendingMove も同じガード
+    const downBody = /canvas\.addEventListener\('pointerdown', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(html);
+    assert.ok(downBody, 'pointerdown 定義');
+    assert.match(downBody[1], /isPeekDragAllowed\(\{ isPracticing, viewMode, anySheetOpen: wasOpen \}\)/);
+    assert.doesNotMatch(downBody[1], /wakeLoop\(true\)/);
+    const flushBody = /function flushPendingMove\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(flushBody, 'flushPendingMove 定義');
+    assert.match(flushBody[1], /isPeekDragAllowed\(\{ isPracticing, viewMode, anySheetOpen: anySheetOpen\(\) \}\)/);
+    assert.match(flushBody[1], /sendPeekTilt\(pdx \/ spanX, pdy \/ spanY\);/);
+    // 復帰：resetPeekTilt（app_set_peek(...,0,0)）を finishPeekDrag・closeAllSheets・紙ズーム開始が呼ぶ
+    const resetBody = /function resetPeekTilt\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(resetBody, 'resetPeekTilt 定義');
+    assert.match(resetBody[1], /app_set_peek\?\.\(appHandle, 0, 0\)/);
+    assert.match(html, /function closeAllSheets\(\) \{[\s\S]*?resetPeekTilt\(\);[\s\S]*?wakeLoop\(true\);/);
+    const peekEnd = /function finishPeekDrag\(e, cancelled\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(peekEnd, 'finishPeekDrag 定義');
+    assert.match(peekEnd[1], /resetPeekTilt\(\);/);
+    // ドラッグ閾値超えは誤タップとしてキー／小物クリックを発火させない
+    assert.match(peekEnd[1], /if \(cancelled \|\| d\.dragging\) return true;[\s\S]*?app_pointer\?\.\(appHandle, 1/);
+    // pointerup/cancel は zoomDeskTap・peekDrag・paperDrag を順に確定
+    assert.match(html, /canvas\.addEventListener\('pointerup', \(e\) => \{ finishZoomDeskTap\(e, false\); finishPeekDrag\(e, false\); finishPaperDrag\(e, false\); \}\);/);
+  }
+});
+
+// ===== フェーズ13：クライアント側 旧ID→新ID 移行 =====
+
+test('フェーズ13 クライアント側 旧ID→新ID 移行: canonicalize / removed / 衝突マージ / 冪等性', () => {
+  const h = createUiHarness();
+  const ui = h.ui;
+  const mig = ui.WORD_ID_MIGRATION;
+
+  // 0. ビルド済み HTML には実データの移行表がインライン埋め込みされている
+  assert.equal(mig.version, 1);
+  assert.equal(mig.map['e5:pants:noun'], 'e4:pants:noun');
+  assert.equal(mig.removed.length, 14);
+
+  // 1. canonicalizeWordId: 旧IDは新IDへ、対象外はそのまま
+  assert.equal(ui.canonicalizeWordId('e5:pants:noun', mig), 'e4:pants:noun');
+  assert.equal(ui.canonicalizeWordId('e5:trousers:noun', mig), 'e4:pants:noun');
+  assert.equal(ui.canonicalizeWordId('e4:one:other', mig), 'e5:one:other');
+  assert.equal(ui.canonicalizeWordId('e5:apple:noun', mig), 'e5:apple:noun');
+  assert.equal(ui.canonicalizeWordId('', mig), '');
+  assert.equal(ui.canonicalizeWordId(null, mig), '');
+
+  // 2. isRemovedWordId: removed の旧IDだけ true
+  assert.equal(ui.isRemovedWordId('e5:smith:noun', mig), true);
+  assert.equal(ui.isRemovedWordId('e5:cd:noun', mig), true);
+  assert.equal(ui.isRemovedWordId('e5:apple:noun', mig), false);
+  assert.equal(ui.isRemovedWordId('', mig), false);
+
+  // 3. mergeTwoWordStats: lastAt が新しい方の status/streak/weakClear/avgMs/lastAt ＋ attempts/correct/wrong は max
+  const merged = ui.mergeTwoWordStats(
+    { status: 'learning', streak: 2, weakClear: 1, attempts: 4, correct: 3, wrong: 1, avgMs: 900, lastAt: 1000 },
+    { status: 'weak', streak: 0, weakClear: 0, attempts: 6, correct: 3, wrong: 3, avgMs: 1200, lastAt: 2000 },
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(merged)), {
+    status: 'weak', streak: 0, weakClear: 0, attempts: 6, correct: 3, wrong: 3, avgMs: 1200, lastAt: 2000,
+  });
+  // lastAt 同値なら attempts が大きい方が勝者（db.php と同一規則）
+  const tie = ui.mergeTwoWordStats(
+    { status: 'learning', streak: 1, weakClear: 0, attempts: 2, correct: 2, wrong: 0, avgMs: 800, lastAt: 5000 },
+    { status: 'mastered', streak: 3, weakClear: 0, attempts: 5, correct: 5, wrong: 0, avgMs: 700, lastAt: 5000 },
+  );
+  assert.equal(tie.status, 'mastered');
+  assert.equal(tie.attempts, 5);
+  assert.equal(tie.avgMs, 700);
+
+  // 4. migrateStatsMap: map 変換・衝突マージ（e5:pants + e5:trousers → e4:pants）・removed 14 件除外
+  const rawStats = {
+    'e5:pants:noun': { status: 'learning', streak: 1, weakClear: 0, attempts: 2, correct: 2, wrong: 0, avgMs: 800, lastAt: 1000 },
+    'e5:trousers:noun': { status: 'weak', streak: 0, weakClear: 0, attempts: 3, correct: 1, wrong: 2, avgMs: 1500, lastAt: 3000 },
+    'e5:telephone:noun': { status: 'mastered', streak: 3, weakClear: 0, attempts: 5, correct: 5, wrong: 0, avgMs: 600, lastAt: 4000 },
+    'e5:smith:noun': { status: 'weak', streak: 0, weakClear: 0, attempts: 1, correct: 0, wrong: 1, avgMs: 900, lastAt: 500 },
+    'e2:fax:verb': { status: 'learning', streak: 1, weakClear: 0, attempts: 1, correct: 1, wrong: 0, avgMs: 900, lastAt: 100 },
+    'e5:apple:noun': { status: 'learning', streak: 1, weakClear: 0, attempts: 1, correct: 1, wrong: 0, avgMs: 900, lastAt: 700 },
+  };
+  const migrated = ui.migrateStatsMap(rawStats, mig);
+  assert.deepEqual(Object.keys(migrated).sort(), ['e4:pants:noun', 'e5:apple:noun', 'e5:phone:noun']);
+  assert.equal(migrated['e5:phone:noun'].status, 'mastered');
+  assert.equal(migrated['e4:pants:noun'].status, 'weak'); // lastAt 3000 の trousers 側がベース
+  assert.equal(migrated['e4:pants:noun'].attempts, 3); // max(2, 3)
+  assert.equal(migrated['e4:pants:noun'].correct, 2); // max(2, 1)
+  assert.equal(migrated['e4:pants:noun'].wrong, 2); // max(0, 2)
+  assert.equal(migrated['e4:pants:noun'].lastAt, 3000);
+  // 移行後のキーはすべて現行 ID のみ（旧ID・removed が残らない）
+  for (const k of Object.keys(migrated)) {
+    assert.equal(ui.canonicalizeWordId(k, mig), k, 'キーが正規化されていない: ' + k);
+    assert.equal(ui.isRemovedWordId(k, mig), false, 'removed が残っている: ' + k);
+  }
+  // 5. 冪等性: 2 回適用しても同一結果
+  const twice = ui.migrateStatsMap(migrated, mig);
+  assert.deepEqual(twice, migrated);
+  assert.deepEqual(ui.migrateStatsMap(ui.migrateStatsMap(rawStats, mig), mig), migrated);
+
+  // 6. 空・不正入力でも安全
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.migrateStatsMap(null, mig))), {});
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.migrateStatsMap({}, mig))), {});
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(ui.migrateStatsMap({ 'e5:apple:noun': { status: 'learning', attempts: 1, lastAt: 10 } }, { version: 1, map: {}, removed: [] }))),
+    { 'e5:apple:noun': { status: 'learning', streak: 0, weakClear: 0, attempts: 1, correct: 0, wrong: 0, avgMs: 0, lastAt: 10 } },
+  );
+});
+
+test('フェーズ13 旧ID移行: mergeStatsFromServer は双方を移行後にマージする（removed は除外・衝突は統合）', () => {
+  const h = createUiHarness();
+  const ui = h.ui;
+  const localStats = {
+    'e5:trousers:noun': { status: 'weak', streak: 0, weakClear: 0, attempts: 3, correct: 1, wrong: 2, avgMs: 1500, lastAt: 3000 },
+    'e5:telephone:noun': { status: 'learning', streak: 1, weakClear: 0, attempts: 2, correct: 2, wrong: 0, avgMs: 900, lastAt: 2000 },
+    'e5:apple:noun': { status: 'learning', streak: 1, weakClear: 0, attempts: 1, correct: 1, wrong: 0, avgMs: 800, lastAt: 5000 },
+  };
+  const serverStats = {
+    'e5:pants:noun': { status: 'learning', streak: 2, weakClear: 0, attempts: 1, correct: 1, wrong: 0, avgMs: 1100, lastAt: 1000 },
+    'e5:phone:noun': { status: 'mastered', streak: 3, weakClear: 0, attempts: 4, correct: 4, wrong: 0, avgMs: 700, lastAt: 6000 },
+    'e5:smith:noun': { status: 'weak', streak: 0, weakClear: 0, attempts: 1, correct: 0, wrong: 1, avgMs: 900, lastAt: 100 },
+    'e5:apple:noun': { status: 'learning', streak: 1, weakClear: 0, attempts: 1, correct: 1, wrong: 0, avgMs: 800, lastAt: 4000 },
+  };
+  const merged = ui.mergeStatsFromServer(localStats, serverStats);
+  assert.deepEqual(Object.keys(merged).sort(), ['e4:pants:noun', 'e5:apple:noun', 'e5:phone:noun']);
+  // 旧ローカル trousers と旧サーバー pants が新ID e4:pants:noun で衝突統合される
+  assert.equal(merged['e4:pants:noun'].lastAt, 3000);
+  assert.equal(merged['e4:pants:noun'].attempts, 3);
+  // 4: phone はサーバーが新しい（lastAt 6000 > 2000）
+  assert.equal(merged['e5:phone:noun'].status, 'mastered');
+  // 5: apple はローカルが新しい（lastAt 5000 > 4000）
+  assert.equal(merged['e5:apple:noun'].lastAt, 5000);
+  // 6: removed はどちらからも消える
+  assert.equal('e5:smith:noun' in merged, false);
+});
+
+test('フェーズ13 セッションスナップショット復元: 旧IDを新IDへ移行し removed は安全に除外する', () => {
+  const h = createUiHarness();
+  const ui = h.ui;
+  const mig = ui.WORD_ID_MIGRATION;
+  const snap = {
+    version: 1,
+    savedAt: 1000,
+    isPracticing: true,
+    quiz: {
+      grade: '5', mode: 'normal', part: 0, pos: 'noun', count: 10,
+      queue: [
+        { id: 'e5:pants:noun', grade: '5', part: 13, en: 'trousers', ja: 'ズボン' },
+        { id: 'e5:smith:noun', grade: '5', part: 20, en: 'smith', ja: '鍛冶屋' },
+        { id: 'e5:trousers:noun', grade: '5', part: 14, en: 'trousers', ja: 'ズボン' },
+        { id: 'e5:apple:noun', grade: '5', part: 1, en: 'apple', ja: 'リンゴ' },
+      ],
+      index: 2,
+      finished: false,
+    },
+  };
+  const migrated = ui.migrateSessionSnapshot(snap, mig);
+  assert.deepEqual(Array.from(migrated.quiz.queue, (w) => w.id), ['e4:pants:noun', 'e4:pants:noun', 'e5:apple:noun']);
+  assert.equal(migrated.quiz.index, 1); // 除外語の分だけ現在位置が詰まる
+  // 元オブジェクトは破壊しない
+  assert.equal(snap.quiz.queue.length, 4);
+  // 全語が removed なら空キュー（= evaluateSessionSnapshot で復元不可になる）
+  const allRemoved = ui.migrateSessionSnapshot({ version: 1, quiz: { queue: [{ id: 'e5:smith:noun' }], index: 0 } }, mig);
+  assert.equal(allRemoved.quiz.queue.length, 0);
+});
+
+// ===== フェーズ13：おまかせ波乗り出題・基本/発展の分離 =====
+
+function makeWaveEnv() {
+  // ★1 相当の合成級: core=3パート×5語、extra=1パート×2語
+  const words = [];
+  for (let p = 1; p <= 3; p++) {
+    for (let i = 0; i < 5; i++) {
+      words.push({ id: `e5:p${p}w${i}:noun`, grade: '5', part: p, pos: 'noun', tier: 'core', en: `p${p}w${i}`, ja: `語${p}-${i}` });
+    }
+  }
+  for (let i = 0; i < 2; i++) {
+    words.push({ id: `e5:x${i}:noun`, grade: '5', part: 4, pos: 'noun', tier: 'extra', en: `x${i}`, ja: `発展${i}` });
+  }
+  const meta = { grade: '5', total: 17, parts: 4, coreCount: 15, coreParts: 3, extraCount: 2, extraParts: 1, partSizes: [5, 5, 5, 2] };
+  return { meta, words };
+}
+
+test('フェーズ13 おまかせ波乗り出題: 初回は基本のみ・Part 1〜2 中心 → 習得が進むと次パートへ波及', () => {
+  const h = createUiHarness();
+  const ui = h.ui;
+  const { meta, words } = makeWaveEnv();
+
+  // 1. 初回 ★1 おまかせ: extra 0 語、Part 1〜2 からのみ（10問）
+  const first = ui.buildQueuePure(
+    { grade: '5', mode: 'normal', part: 0, count: 10 },
+    { meta, words, stats: {}, shuffle: (a) => a },
+  );
+  assert.equal(first.length, 10);
+  assert.ok(first.every((w) => w.tier !== 'extra'), 'おまかせに extra が混ざった');
+  assert.ok(first.every((w) => w.part === 1 || w.part === 2), '初回おまかせが Part 1〜2 以外を含む');
+  assert.equal(first.filter((w) => w.part === 1).length, 5);
+  assert.equal(first.filter((w) => w.part === 2).length, 5);
+
+  // 2. Part 1 をすべて習得済みにすると frontier が Part 2 に進み、Part 2〜3 の窓から出題される
+  const stats1 = {};
+  for (const w of words) if (w.part === 1) stats1[w.id] = { status: 'mastered', attempts: 3, correct: 3, wrong: 0, lastAt: 100 };
+  const second = ui.buildQueuePure(
+    { grade: '5', mode: 'normal', part: 0, count: 10 },
+    { meta, words, stats: stats1, shuffle: (a) => a },
+  );
+  assert.equal(second.length, 10);
+  assert.ok(second.every((w) => w.tier !== 'extra'), '波乗りに extra が混ざった');
+  assert.ok(second.every((w) => w.part === 2 || w.part === 3), 'Part1 習得後は Part 2〜3 の窓になること');
+  assert.equal(second.filter((w) => w.part === 1).length, 0, '習得済み Part1 は未出題帯から出ない');
+
+  // 3. Part 1〜2 を習得済みなら Part 3 のみ（次の基本パートへ補充）
+  const stats2 = Object.assign({}, stats1);
+  for (const w of words) if (w.part === 2) stats2[w.id] = { status: 'mastered', attempts: 3, correct: 3, wrong: 0, lastAt: 200 };
+  const third = ui.buildQueuePure(
+    { grade: '5', mode: 'normal', part: 0, count: 10 },
+    { meta, words, stats: stats2, shuffle: (a) => a },
+  );
+  assert.equal(third.length, 10);
+  assert.equal(third.filter((w) => w.part === 3).length, 5);
+  assert.ok(third.every((w) => w.tier !== 'extra'));
+  // 残り 5 語は習得済み帯（Part1/2）から埋まり、Part 3 の未出題がすべて先頭に来る
+  assert.ok(third.slice(0, 5).every((w) => w.part === 3));
+
+  // 4. 出題数が窓の語数を超える場合は「次の基本パートから昇順」に補充（Part3 未出題 5 + 習得済みから 5）
+  //    かつ extra は一切出ない
+  assert.ok(third.every((w) => w.part <= 3));
+});
+
+test('フェーズ13 出題ルール: 実力テストは基本のみ・発展パート明示指定で extra 出題・品詞別は基本優先', () => {
+  const h = createUiHarness();
+  const ui = h.ui;
+  const { meta, words } = makeWaveEnv();
+
+  // 1. 実力テスト: 基本（core）のみから最大 20 問（合成級 core 15 語）
+  const testQ = ui.buildQueuePure(
+    { grade: '5', mode: 'test', count: 10 },
+    { meta, words, stats: {}, shuffle: (a) => a },
+  );
+  assert.equal(testQ.length, 15);
+  assert.ok(testQ.every((w) => w.tier !== 'extra'), '実力テストに発展語が混ざった');
+
+  // 2. 発展パート明示指定（Part 4）では extra が出題される
+  const extraQ = ui.buildQueuePure(
+    { grade: '5', mode: 'normal', part: 4, count: 10 },
+    { meta, words, stats: {}, shuffle: (a) => a },
+  );
+  assert.equal(extraQ.length, 2);
+  assert.ok(extraQ.every((w) => w.tier === 'extra'));
+
+  // 3. 基本パート明示指定（Part 1）では基本語のみ
+  const p1 = ui.buildQueuePure(
+    { grade: '5', mode: 'normal', part: 1, count: 10 },
+    { meta, words, stats: {}, shuffle: (a) => a },
+  );
+  assert.equal(p1.length, 5);
+  assert.ok(p1.every((w) => w.tier === 'core' && w.part === 1));
+
+  // 4. 品詞別: 基本語の未習得を優先し、発展語はその後に回す
+  const posQ = ui.buildQueuePure(
+    { grade: '5', mode: 'pos', pos: 'noun', count: 20 },
+    { meta, words, stats: {}, shuffle: (a) => a },
+  );
+  assert.equal(posQ.length, 17);
+  const firstExtraIdx = posQ.findIndex((w) => w.tier === 'extra');
+  assert.ok(firstExtraIdx > 0, '発展語が基本語より前に出ている');
+  assert.ok(posQ.slice(0, firstExtraIdx).every((w) => w.tier === 'core'));
+  assert.ok(posQ.slice(firstExtraIdx).every((w) => w.tier === 'extra'));
+
+  // 5. 苦手集中: 基本・発展問わず苦手な語すべてから出題
+  const weakQ = ui.buildQueuePure(
+    { grade: '5', mode: 'weak', weakScope: 'all', count: 10 },
+    { meta, words, stats: {}, weakWords: [words[0], words[15]], shuffle: (a) => a, now: 1000 },
+  );
+  assert.equal(weakQ.length, 2);
+  assert.deepEqual(Array.from(weakQ, (w) => w.tier).sort(), ['core', 'extra']);
+});
+
+test('フェーズ13 tier 集計・パート範囲ページング（基本/発展分離）', () => {
+  const h = createUiHarness();
+  const ui = h.ui;
+
+  // 1. summarizeTierStats: 基本と発展を分離集計
+  const words = [
+    { id: 'a', tier: 'core' }, { id: 'b', tier: 'core' }, { id: 'c', tier: 'extra' },
+  ];
+  const stats = {
+    a: { status: 'mastered' }, b: { status: 'weak' }, c: { status: 'learning' },
+  };
+  const split = ui.summarizeTierStats(words, stats);
+  assert.deepEqual(JSON.parse(JSON.stringify(split)), {
+    core: { total: 2, mastered: 1, learned: 1, weak: 1 },
+    extra: { total: 1, mastered: 0, learned: 1, weak: 0 },
+  });
+
+  // 2. computePartPages: ★1（core 14 / parts 34）は基本 1 ページ + 発展 1 ページに分離
+  const p5 = ui.computePartPages({ parts: 34, coreParts: 14 });
+  assert.equal(p5.length, 2);
+  assert.deepEqual({ start: p5[0].start, end: p5[0].end, extra: p5[0].extra }, { start: 1, end: 14, extra: false });
+  assert.deepEqual({ start: p5[1].start, end: p5[1].end, extra: p5[1].extra }, { start: 15, end: 34, extra: true });
+  assert.equal(p5[0].label, '基本 P1–14');
+  assert.equal(p5[1].label, '発展 P15–34');
+  // ★6（core 60 / parts 142）でも基本と発展が混在しない
+  const pPre1 = ui.computePartPages({ parts: 142, coreParts: 60 });
+  assert.ok(pPre1.length > 1);
+  let prevExtra = false;
+  for (const pg of pPre1) {
+    if (prevExtra) assert.equal(pg.extra, true, '発展ページの後に基本ページが混ざった');
+    if (!pg.extra) {
+      assert.ok(pg.end <= 60, '基本ページが coreParts を超えた');
+    } else {
+      assert.ok(pg.start > 60, '発展ページが coreParts 以下を含む');
+      prevExtra = true;
+    }
+  }
+  // 各ページは PART_RANGE_SIZE（20）以下
+  for (const pg of pPre1) assert.ok(pg.end - pg.start + 1 <= 20);
+  // ページは全パートを重複なく被覆する
+  assert.equal(pPre1[0].start, 1);
+  assert.equal(pPre1[pPre1.length - 1].end, 142);
+  for (let i = 1; i < pPre1.length; i++) assert.equal(pPre1[i].start, pPre1[i - 1].end + 1);
+
+  // 3. tierExtraBadgeHtml: 発展語のみバッジを返す
+  assert.equal(ui.tierExtraBadgeHtml('core'), '');
+  assert.equal(ui.tierExtraBadgeHtml(undefined), '');
+  assert.match(ui.tierExtraBadgeHtml('extra'), /発展・読めればOK/);
+  assert.equal(ui.TIER_EXTRA_LABEL, '発展・読めればOK');
+});
+
+test('フェーズ13 発展 UI 契約: コース分離・コースラベル・プロンプト/完了レポート/検索/カルテの発展バッジ・紙ズーム重なり修正', () => {
+  const h = createUiHarness();
+  const ui = h.ui;
+
+  // 1. コースラベル: 発展パート（coreParts 超）は「発展P15」、基本パートは従来どおり
+  assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 14 }), '★1 P14 ▾');
+  assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 15 }), '★1 発展P15 ▾');
+  assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 0 }), '★1 おまかせ ▾');
+  assert.equal(ui.formatCornerCourseLabel({ grade: '4', mode: 'normal', part: 18 }), '★2 P18 ▾');
+  assert.equal(ui.formatCornerCourseLabel({ grade: '4', mode: 'normal', part: 19 }), '★2 発展P19 ▾');
+  assert.equal(ui.CORNER_GRADE_CORE_PARTS['5'], 14);
+  assert.equal(ui.CORNER_GRADE_CORE_PARTS['pre1'], 60);
+  // マニフェスト（metaMap）を渡した場合も同じ境界判定になる
+  const metaMap = new Map([['5', { grade: '5', parts: 34, coreParts: 14 }]]);
+  assert.equal(ui.formatCornerCourseLabel({ grade: '5', mode: 'normal', part: 15 }, metaMap), '★1 発展P15 ▾');
+
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 2. コース選択シート: おまかせ（基本 N語）・基本/発展セクション分離・実力テスト案内
+    assert.match(html, /おまかせ（基本 \$\{meta\.coreCount\}語）/);
+    assert.match(html, /やさしい Part から段階出題/);
+    assert.match(html, /基本（書けるようにする）/);
+    assert.match(html, /発展（読めればOK）/);
+    assert.match(html, /part-section-head/);
+    assert.match(html, /part-card\$\{isExtraPart \? ' is-extra' : ''\}/);
+    assert.match(html, /tier-chip-extra">読めればOK</);
+    assert.match(html, /基本 \$\{meta\.coreCount\}語からランダム 20問・ヒントなし/);
+    assert.match(html, /computePartPages\(meta\)/);
+    assert.match(html, /pg\.extra \? ' is-extra' : ''/);
+
+    // 3. 練習中トップバー: 発展語出題中だけ「発展・読めればOK」タグを表示
+    assert.match(html, /id="chip-tier-extra"[^>]*>発展・読めればOK<\/span>/);
+    assert.match(html, /chipTierExtra\.style\.display = showTier \? '' : 'none';/);
+    assert.match(html, /quiz\.part > coreParts\) \? ` 発展P\$\{quiz\.part\}` : ` P\$\{quiz\.part\}`/);
+
+    // 4. 出題中プロンプト: makePromptTapeItem が tier を保持し、ロール紙・簡易モード右余白にスタンプを描画
+    assert.match(html, /const tier = \(w && w\.tier === 'extra'\) \? 'extra' : 'core';\s*\n\s*return \{ text: w\.ja, kind: 'prompt', pos: badgePos, subpos: badgePos, lines: wrapped, wordCount, tier \};/);
+    assert.match(html, /function drawTierExtraStamp\(ctx, anchorX, centerY, alpha, fontPx, mode\)/);
+    assert.match(html, /TIER_EXTRA_LABEL = '発展・読めればOK'/);
+    assert.match(html, /if \(itemTier === 'extra'\) \{\s*\n\s*drawTierExtraStamp\(tapeCtx, rightEdge,/);
+    assert.match(html, /function drawSimplePromptColumn\(ctx, jaText, rawPos, wordCount, startX, rightEdge, y, alpha, tier\)/);
+    assert.match(html, /if \(tier === 'extra' && \(rightEdge - curX\) >= 136\)/);
+    assert.match(html, /activeTarget\.tier \|\| 'core'/);
+
+    // 5. 完了レポート＆印字履歴: tier を保持し、発展語にバッジ表示／次パート案内
+    assert.match(html, /tier: target\.tier === 'extra' \? 'extra' : 'core',/);
+    assert.match(html, /quiz\.wrongWords\.push\(\{ en: target\.en, ja: target\.ja, typed: answer, tier: target\.tier === 'extra' \? 'extra' : 'core' \}\);/);
+    assert.match(html, /<span class="weak-en">\$\{w\.en\}<\/span> — \$\{w\.ja\} \$\{tierExtraBadgeHtml\(w\.tier\)\}/);
+    assert.match(html, /\$\{h\.ja \? `（\$\{h\.ja\}）` : ''\}\$\{tierExtraBadgeHtml\(h\.tier\)\}/);
+    assert.match(html, /`発展 Part \$\{nextPart\} へ（読めればOK）`/);
+
+    // 6. 単語検索・苦手タブ: 発展語カードにバッジ
+    assert.match(html, /<span class="search-ja">\$\{escapeHtmlAttr\(w\.ja\)\}<\/span>\$\{tierExtraBadgeHtml\(w\.tier\)\}<span class="weak-badge search-mastery/);
+
+    // 7. 学習カルテ summary: 基本主指標＋発展補助表示、未ロード級の並列ロード再描画
+    assert.match(html, /基本（書き取り）/);
+    assert.match(html, /tier-main-label/);
+    assert.match(html, /tier-extra-line">発展/);
+    assert.match(html, /const missingSummaryGrades = GRADES\.filter\(\(g\) => !isGradeLoaded\(g\.id\) && !GRADE_LOAD_ERRORS\.has\(g\.id\)\);/);
+    assert.match(html, /Promise\.all\(missingSummaryGrades\.map\(\(g\) => ensureGradeLoaded\(g\.id\)\.catch\(\(\) => null\)\)\)/);
+    assert.match(html, /function summarizeTierStats\(words, stats\)/);
+    assert.match(html, /out\.core = split\.core;\s*\n\s*out\.extra = split\.extra;/);
+
+    // 8. フェーズ12 エッジケース: 紙ズーム中は右上 .play-bar を隠して「戻る ×」との重なりを防ぐ
+    assert.match(html, /body\.is-paper-zoom \.play-bar \{\s*\n\s*opacity: 0; pointer-events: none;\s*\n\s*\}/);
+  }
+});
+

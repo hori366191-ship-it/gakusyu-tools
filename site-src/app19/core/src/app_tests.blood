@@ -1340,6 +1340,180 @@ test "pointer movement never shifts camera parallax or wakes motion" {
     }
 }
 
+// フェーズ12 Tier 1: 紙ズーム閲覧モード(6)は PC/タブレット横/スマホ縦すべてで有限・キーボード非干渉・紙面が画面内
+test "paper zoom view 6 hides keyboard and frames paper across desktop tablet and portrait" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(121201, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        let sizes: [u32; 6] = [1280, 900, 1180, 820, 390, 844]
+        for si in 0u32..3 {
+            let w: u32 = sizes[(si * 2).to_u64()]
+            let h: u32 = sizes[(si * 2 + 1).to_u64()]
+            app19.app.app_resize(mut st, w, h, w, h)
+            app19.app.app_set_view(mut st, 6)
+            for _ in 0u32..45 { let _ = app19.app.app_frame(mut st, 0.04, 1) }
+            assert st.mech.view_mode == 6
+            assert st.mech.view_t >= 0.999
+            for i in 0u64..16 { assert std.f32.is_finite(st.render.inv_vp.m[i]) }
+            let vp = app19.math.mat4_inv(st.render.inv_vp)
+            // 打鍵可能な全29キー中心が画面下端より下（NDC y < -1.0）＝キーボードが写り込まない
+            for k in 0u32..29 {
+                let (kx, ky, kz, _) = app19.physics.key_layout(k)
+                let ndc = app19.math.mat4_transform_pt(vp, app19.math.v3(kx, ky, kz))
+                assert std.f32.is_finite(ndc.x) && std.f32.is_finite(ndc.y)
+                assert ndc.y < -1.0
+            }
+            // キーボード最上段前縁 K=(0, 2.172, 0.275) も画面下端からギリギリ外
+            let kb_top = app19.math.mat4_transform_pt(vp, app19.math.v3(0.0, 2.172, 0.275))
+            assert kb_top.y < -1.0 && kb_top.y > -1.3
+            // 用紙の書き取り面（現在行付近）が画面内に収まり、横方向も紙幅（キャリッジ追従）が収まる
+            let pcx: f32 = st.mech.carriage_x
+            let line_ndc = app19.math.mat4_transform_pt(vp, app19.math.v3(pcx - 2.16, 4.18, -2.76))
+            assert line_ndc.x >= -0.99 && line_ndc.x <= 0.99
+            assert line_ndc.y >= -0.99 && line_ndc.y <= 0.99
+            let paper_l = app19.math.mat4_transform_pt(vp, app19.math.v3(pcx - 3.18, 4.18, -2.76))
+            let paper_r = app19.math.mat4_transform_pt(vp, app19.math.v3(pcx + 3.18, 4.18, -2.76))
+            assert paper_l.x >= -1.02 && paper_r.x <= 1.02
+        }
+    }
+}
+
+// フェーズ12 Tier 1: ジャイロ奥行きピッチ・待機覗き込みのクランプ／減衰／スナップ静止スリープ維持
+test "gyro tilt and peek clamp follow snap and preserve rest sleep" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(121202, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        let settled: bool = false
+        for _ in 0u32..200 {
+            if app19.app.app_frame(mut st, 0.03, 1) == 0 { settled = true; break }
+        }
+        assert settled
+        assert app19.app.app_is_busy(st) == 0
+
+        // クランプ：±0.12 rad を超える入力は ±0.12 にクランプ
+        app19.app.app_set_gyro_tilt(mut st, 9.0)
+        assert st.mech.gyro_pitch_target == 0.12
+        app19.app.app_set_gyro_tilt(mut st, -9.0)
+        assert st.mech.gyro_pitch_target == -0.12
+        app19.app.app_set_gyro_tilt(mut st, 0.08)
+        assert st.mech.gyro_pitch_target == 0.08
+        // 差分 0.002 未満は無視（target 据え置き）
+        app19.app.app_set_gyro_tilt(mut st, 0.081)
+        assert st.mech.gyro_pitch_target == 0.08
+        // 追従中は busy、収束後はスナップして静止（mech_step が false / busy==0）
+        assert app19.app.app_is_busy(st) == 1
+        let converged: bool = false
+        for _ in 0u32..160 {
+            if !app19.physics.mech_step(mut st.mech, 0.02) { converged = true; break }
+        }
+        assert converged
+        assert st.mech.gyro_pitch == 0.08
+        assert app19.app.app_is_busy(st) == 0
+        // 機平置き（target 0）へ戻すと再び静止スリープ
+        app19.app.app_set_gyro_tilt(mut st, 0.0)
+        let rest_again: bool = false
+        for _ in 0u32..200 {
+            if app19.app.app_frame(mut st, 0.03, 1) == 0 { rest_again = true; break }
+        }
+        assert rest_again
+        assert st.mech.gyro_pitch == 0.0 && st.mech.gyro_pitch_target == 0.0
+
+        // 覗き込み：-1..1 クランプ
+        app19.app.app_set_peek(mut st, 5.0, -5.0)
+        assert st.mech.peek_tx == 1.0 && st.mech.peek_ty == -1.0
+        assert app19.app.app_is_busy(st) == 1
+        // 指を離す（0,0）→ 滑らかに復帰し、残差 < 0.0008 で 0.0 スナップ＆ moving=false
+        app19.app.app_set_peek(mut st, 0.0, 0.0)
+        assert st.mech.peek_tx == 0.0 && st.mech.peek_ty == 0.0
+        let peek_rest: bool = false
+        for _ in 0u32..200 {
+            if !app19.physics.mech_step(mut st.mech, 0.02) { peek_rest = true; break }
+        }
+        assert peek_rest
+        assert st.mech.peek_x == 0.0 && st.mech.peek_y == 0.0
+        assert app19.app.app_is_busy(st) == 0
+        let slept_again: bool = false
+        for _ in 0u32..50 {
+            if app19.app.app_frame(mut st, 0.03, 1) == 0 { slept_again = true; break }
+        }
+        assert slept_again
+    }
+}
+
+// フェーズ12 Tier 1: 待機↔練習ズーム遷移の縦のぞき込み弧は端点一致・中間点有限・横揺れなし
+test "view 0 to 5 transition arc keeps endpoints identical and midpoint finite" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(121203, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        app19.app.app_set_view(mut st, 5)
+        for _ in 0u32..60 { let _ = app19.app.app_frame(mut st, 0.04, 1) }
+        assert st.mech.view_t >= 0.999
+        let vp5_end = app19.math.mat4_inv(st.render.inv_vp)
+        let eye5 = st.render.last_eye
+
+        app19.app.app_set_view(mut st, 0)
+        for _ in 0u32..60 { let _ = app19.app.app_frame(mut st, 0.04, 1) }
+        assert st.mech.view_mode == 0 && st.mech.view_t >= 0.999
+        let vp0 = app19.math.mat4_inv(st.render.inv_vp)
+        let eye0 = st.render.last_eye
+
+        app19.app.app_set_view(mut st, 5)
+        // s=0 直後（view_t ≈ 0）のカメラは待機視点と一致（弧オフセット厳密 0）
+        let _ = app19.app.app_frame(mut st, 0.001, 1)
+        let vp5_start = app19.math.mat4_inv(st.render.inv_vp)
+        for i in 0u64..16 {
+            let diff = std.f32.abs(vp5_start.m[i] - vp0.m[i])
+            assert diff < 0.01
+        }
+        // 中間点（弧が最大になる付近）：全行列要素が有限
+        st.mech.view_t = 0.5
+        let _ = app19.app.app_frame(mut st, 0.001, 1)
+        assert st.mech.view_t > 0.4 && st.mech.view_t < 0.7
+        for i in 0u64..16 { assert std.f32.is_finite(st.render.inv_vp.m[i]) }
+        // 横揺れなし：中間点の eye.x / eye.z は端点間の線形補間から振れない
+        let eye_mid = st.render.last_eye
+        let uu: f32 = st.mech.view_t
+        let ss: f32 = uu * uu * (3.0 - 2.0 * uu)
+        let lin_x: f32 = eye0.x + (eye5.x - eye0.x) * ss
+        let lin_y: f32 = eye0.y + (eye5.y - eye0.y) * ss
+        let lin_z: f32 = eye0.z + (eye5.z - eye0.z) * ss
+        assert std.f32.abs(eye_mid.x - lin_x) < 0.001
+        assert std.f32.abs(eye_mid.z - lin_z) < 0.001
+        // 縦方向ののぞき込み弧リフトは維持（中間点で線形補間より上へ持ち上がる）
+        assert eye_mid.y - lin_y > 0.5
+        // 遷移完了（s=1）は直接 5 に固定した場合と完全一致
+        for _ in 0u32..60 { let _ = app19.app.app_frame(mut st, 0.04, 1) }
+        assert st.mech.view_t >= 0.999
+        let vp5_done = app19.math.mat4_inv(st.render.inv_vp)
+        for i in 0u64..16 {
+            let diff = std.f32.abs(vp5_done.m[i] - vp5_end.m[i])
+            assert diff < 0.0001
+        }
+        // 逆向き（5→0）でも中間点に横揺れがなく、縦リフトは正に働く
+        app19.app.app_set_view(mut st, 0)
+        st.mech.view_t = 0.5
+        let _ = app19.app.app_frame(mut st, 0.001, 1)
+        assert st.mech.view_t > 0.4 && st.mech.view_t < 0.7
+        let eye_mid_rev = st.render.last_eye
+        let ur: f32 = st.mech.view_t
+        let sr: f32 = ur * ur * (3.0 - 2.0 * ur)
+        let rev_x: f32 = eye5.x + (eye0.x - eye5.x) * sr
+        let rev_y: f32 = eye5.y + (eye0.y - eye5.y) * sr
+        let rev_z: f32 = eye5.z + (eye0.z - eye5.z) * sr
+        assert std.f32.abs(eye_mid_rev.x - rev_x) < 0.001
+        assert std.f32.abs(eye_mid_rev.z - rev_z) < 0.001
+        assert eye_mid_rev.y - rev_y > 0.5
+    }
+}
+
 // テスト補助：u8 値の絶対差（境界連続性・分散検証用）
 priv fn u8_diff(a: u8, b: u8) -> u64 {
     if a >= b { (a - b).to_u64() } else { (b - a).to_u64() }

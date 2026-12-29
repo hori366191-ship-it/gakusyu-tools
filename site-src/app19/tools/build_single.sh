@@ -53,7 +53,8 @@ POS_KEYS = ("noun", "verb", "adj", "adv", "other")
 SUBPOS_KEYS = ("noun", "verb", "adj", "adv", "prep", "conj", "pron", "aux", "num", "other")
 
 def normalize_row(w, default_grade):
-    # dict 形式とコンパクト配列形式の両方を堅牢に受容し、11番目要素として subpos を含める
+    # dict 形式とコンパクト配列形式の両方を安全に受容し、
+    # 11番目要素として subpos、12番目要素として tier ('core' / 'extra') を含める
     if isinstance(w, list):
         wid = str(w[0]) if len(w) > 0 else ""
         grade = str(w[1]) if len(w) > 1 and w[1] else default_grade
@@ -69,11 +70,13 @@ def normalize_row(w, default_grade):
         ex_en = str(w[8]) if len(w) > 8 and w[8] is not None else ""
         ex_ja = str(w[9]) if len(w) > 9 and w[9] is not None else ""
         subpos = str(w[10]) if len(w) > 10 and w[10] else pos
-        return [wid, grade, part, pos, en, ja, accepts, ipa, ex_en, ex_ja, subpos]
+        tier = "extra" if (len(w) > 11 and str(w[11]) == "extra") else "core"
+        return [wid, grade, part, pos, en, ja, accepts, ipa, ex_en, ex_ja, subpos, tier]
 
     en = str(w.get("en", ""))
     pos = str(w.get("pos") or "other")
     subpos = str(w.get("subpos") or pos)
+    tier = "extra" if str(w.get("tier") or "") == "extra" else "core"
     raw_acc = w.get("accepts")
     if isinstance(raw_acc, list) and len(raw_acc) > 0:
         accepts = [str(a) for a in raw_acc if str(a)]
@@ -91,12 +94,14 @@ def normalize_row(w, default_grade):
         str(w.get("example_en") or ""),
         str(w.get("example_ja") or ""),
         subpos,
+        tier,
     ]
 
 manifest_grades = []
 grand_total = 0
 total_pos_counts = {k: 0 for k in POS_KEYS}
 total_subpos_counts = {k: 0 for k in SUBPOS_KEYS}
+total_tier_counts = {"core": 0, "extra": 0}
 has_any_subpos = False
 
 for grade, prefix, filename in GRADE_SPECS:
@@ -118,6 +123,10 @@ for grade, prefix, filename in GRADE_SPECS:
     part_sizes = [0] * max_part
     pos_counts = {k: 0 for k in POS_KEYS}
     subpos_counts = {k: 0 for k in SUBPOS_KEYS}
+    core_count = 0
+    extra_count = 0
+    core_parts = 0
+    extra_max_part = 0
     grade_has_subpos = src_subpos_counts is not None or any(
         (isinstance(w, dict) and bool(w.get("subpos"))) or (isinstance(w, list) and len(w) > 10 and bool(w[10]))
         for w in raw_words
@@ -134,6 +143,18 @@ for grade, prefix, filename in GRADE_SPECS:
         spk = r[10] if r[10] in subpos_counts else "other"
         subpos_counts[spk] += 1
         total_subpos_counts[spk] += 1
+        # tier 別の基本語数・発展語数とパート境界を集計（基本が Part 1〜coreParts、発展がその後に連番）
+        if r[11] == "extra":
+            extra_count += 1
+            if p > extra_max_part:
+                extra_max_part = p
+        else:
+            core_count += 1
+            if p > core_parts:
+                core_parts = p
+    extra_parts = (max_part - core_parts) if extra_max_part > 0 else 0
+    total_tier_counts["core"] += core_count
+    total_tier_counts["extra"] += extra_count
 
     out_grade_path = os.path.join(out_data_dir, filename)
     grade_json = json.dumps(compact_rows, ensure_ascii=False, separators=(",", ":"))
@@ -148,16 +169,21 @@ for grade, prefix, filename in GRADE_SPECS:
         "parts": max_part,
         "partSizes": part_sizes,
         "posCounts": pos_counts,
+        "coreCount": core_count,
+        "coreParts": core_parts,
+        "extraCount": extra_count,
+        "extraParts": extra_parts,
     }
     if grade_has_subpos:
         grade_entry["subposCounts"] = subpos_counts
     manifest_grades.append(grade_entry)
     grand_total += len(compact_rows)
-    print(f"[app19] Wrote {out_grade_path} ({len(compact_rows)} words, {max_part} parts, {len(grade_json)} chars)")
+    print(f"[app19] Wrote {out_grade_path} ({len(compact_rows)} words, {max_part} parts, core {core_count}/{core_parts}P, extra {extra_count}/{extra_parts}P, {len(grade_json)} chars)")
 
 manifest = {
     "version": 2,
     "total": grand_total,
+    "tierCounts": total_tier_counts,
     "posCounts": total_pos_counts,
     "grades": manifest_grades,
 }
@@ -167,20 +193,37 @@ manifest_path = os.path.join(out_data_dir, "manifest.json")
 manifest_json = json.dumps(manifest, ensure_ascii=False, separators=(",", ":"))
 with open(manifest_path, "w", encoding="utf-8", newline="\n") as f:
     f.write(manifest_json)
-print(f"[app19] Wrote {manifest_path} (total={grand_total}, {len(manifest_json)} chars)")
+print(f"[app19] Wrote {manifest_path} (total={grand_total}, tierCounts={total_tier_counts}, {len(manifest_json)} chars)")
+
+# 旧 ID → 新 ID 移行マップをインライン埋め込み用と静的配信先の両方へ出力
+migration_src = os.path.join(src_data_dir, "word_id_migration.json")
+if not os.path.isfile(migration_src):
+    raise FileNotFoundError(f"Missing word_id_migration.json: {migration_src}")
+migration_obj = json.load(open(migration_src, "r", encoding="utf-8"))
+if not isinstance(migration_obj.get("map"), dict) or not isinstance(migration_obj.get("removed"), list):
+    raise ValueError("word_id_migration.json の形式が不正です")
+migration_json = json.dumps(migration_obj, ensure_ascii=False, separators=(",", ":"))
+migration_out_path = os.path.join(out_data_dir, "word_id_migration.json")
+with open(migration_out_path, "w", encoding="utf-8", newline="\n") as f:
+    f.write(migration_json)
+print(f"[app19] Wrote {migration_out_path} (map={len(migration_obj['map'])}, removed={len(migration_obj['removed'])})")
 
 embed_manifest = manifest_json.replace("</", "<\\/")
+embed_migration = migration_json.replace("</", "<\\/")
 assert "__WASM_BASE64__" in tpl, "placeholder __WASM_BASE64__ missing"
 assert "__WORDS_MANIFEST__" in tpl, "placeholder __WORDS_MANIFEST__ missing"
+assert "__WORD_ID_MIGRATION__" in tpl, "placeholder __WORD_ID_MIGRATION__ missing"
 assert "/* __GYMNOPEDIE_JS__ */" in tpl, "placeholder /* __GYMNOPEDIE_JS__ */ missing"
 out = (
     tpl.replace("__WASM_BASE64__", b64, 1)
     .replace("__WORDS_MANIFEST__", embed_manifest, 1)
+    .replace("__WORD_ID_MIGRATION__", embed_migration)
     .replace("/* __GYMNOPEDIE_JS__ */", gym_js, 1)
 )
 with open(out_path, "w", encoding="utf-8", newline="\n") as f:
     f.write(out)
 print(f"[app19] Embedded manifest ({len(embed_manifest)} chars JSON, total={grand_total} words)")
+print(f"[app19] Embedded word_id_migration ({len(embed_migration)} chars JSON)")
 print(f"[app19] Embedded gymnopedie.js ({len(gym_js)} chars)")
 print(f"[app19] Wrote {out_path} ({len(out)} chars)")
 PY

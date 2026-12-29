@@ -11,6 +11,21 @@ function app19_handle_stats(array $in, PDO $pdo): array {
     }
     $lid = $auth['learner_id'];
 
+    // フェーズ11：保存済みコース選択（prefs）を返却（未保存・空文字なら null）
+    $prefs = null;
+    $prefsUpdatedAt = 0;
+    $pr = $pdo->prepare('SELECT prefs_json, prefs_updated_at FROM learners WHERE id = ?');
+    $pr->execute([$lid]);
+    $prow = $pr->fetch();
+    if ($prow) {
+        $prefsUpdatedAt = (int)($prow['prefs_updated_at'] ?? 0);
+        $rawPrefs = (string)($prow['prefs_json'] ?? '');
+        if ($rawPrefs !== '') {
+            $decoded = json_decode($rawPrefs, true);
+            if (is_array($decoded)) $prefs = $decoded;
+        }
+    }
+
     $st = $pdo->prepare('SELECT word_id, status, correct_streak, weak_clear_streak, attempts, correct, wrong, avg_ms, last_at FROM word_stats WHERE learner_id = ?');
     $st->execute([$lid]);
     $stats = [];
@@ -46,7 +61,14 @@ function app19_handle_stats(array $in, PDO $pdo): array {
 
     return [
         'status' => 200,
-        'body' => ['ok' => true, 'nickname' => $auth['nickname'], 'stats' => $stats, 'sessions' => $sessions],
+        'body' => [
+            'ok' => true,
+            'nickname' => $auth['nickname'],
+            'stats' => $stats,
+            'sessions' => $sessions,
+            'prefs' => $prefs,
+            'prefsUpdatedAt' => $prefsUpdatedAt,
+        ],
     ];
 }
 

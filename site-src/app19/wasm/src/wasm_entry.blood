@@ -257,6 +257,28 @@ pub fn app_set_view(handle: u32, mode: u32) {
     }
 }
 
+@export("app_set_gyro_tilt")
+pub fn app_set_gyro_tilt(handle: u32, pitch: f32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_set_gyro_tilt(mut st, pitch)
+        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
+@export("app_set_peek")
+pub fn app_set_peek(handle: u32, x: f32, y: f32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_set_peek(mut st, x, y)
+        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
 @export("app_view_mode")
 pub fn app_view_mode(handle: u32) -> u32 {
     if handle == 0 { return 0 }

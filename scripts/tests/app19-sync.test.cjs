@@ -40,9 +40,29 @@ function extractInlineScript(html) {
 function createMockApp19Server() {
   let nextLearnerId = 1;
   let nextTokenSeq = 1;
-  const learners = new Map(); // nickname -> { id, nickname, pin, stats: Map, sessions: Map }
+  const learners = new Map(); // nickname -> { id, nickname, pin, stats: Map, sessions: Map, prefs, prefsUpdatedAt }
   const tokens = new Map();   // token -> nickname
   const requests = [];
+
+  // PHP app19_sanitize_prefs と同じホワイトリスト正規化（テスト用モック）
+  function sanitizePrefs(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const grades = ['5', '4', '3', 'pre2', '2', 'pre1'];
+    const modes = ['normal', 'weak', 'pos', 'test'];
+    const lastModes = ['normal', 'pos', 'test'];
+    const weakScopes = ['all', '5', '4', '3', 'pre2', '2', 'pre1'];
+    const poses = ['noun', 'verb', 'adj', 'adv', 'other'];
+    const grade = grades.includes(String(raw.grade)) ? String(raw.grade) : '5';
+    const mode = modes.includes(String(raw.mode)) ? String(raw.mode) : 'normal';
+    const weakScope = weakScopes.includes(String(raw.weakScope)) ? String(raw.weakScope) : 'all';
+    let lastGradeMode = lastModes.includes(String(raw.lastGradeMode)) ? String(raw.lastGradeMode) : '';
+    if (!lastGradeMode) lastGradeMode = lastModes.includes(mode) ? mode : 'normal';
+    const part = Math.max(0, Math.min(500, Math.round(Number(raw.part) || 0)));
+    const pos = poses.includes(String(raw.pos)) ? String(raw.pos) : 'noun';
+    const count = Number(raw.count) === 20 ? 20 : 10;
+    const hintEnabled = raw.hintEnabled === undefined ? true : !!raw.hintEnabled;
+    return { grade, mode, weakScope, lastGradeMode, part, pos, count, hintEnabled };
+  }
 
   const hooks = {
     syncDelayMs: 0,
@@ -150,7 +170,7 @@ function createMockApp19Server() {
       const existing = learners.get(nick);
       if (mode === 'register') {
         if (existing) return send(409, { ok: false, error: 'nickname_taken' });
-        const lr = { id: nextLearnerId++, nickname: nick, pin, stats: new Map(), sessions: new Map() };
+        const lr = { id: nextLearnerId++, nickname: nick, pin, stats: new Map(), sessions: new Map(), prefs: null, prefsUpdatedAt: 0 };
         learners.set(nick, lr);
         const token = `tok_${lr.id}_${nextTokenSeq++}`;
         tokens.set(token, nick);
@@ -221,12 +241,23 @@ function createMockApp19Server() {
         });
       }
 
+      // フェーズ11：コース選択 prefs は Last-Write-Wins（PHP app19_handle_sync と同一規則）
+      if (body.prefs && typeof body.prefs === 'object' && !Array.isArray(body.prefs)) {
+        const cPRefsAt = Math.max(0, Math.round(Number(body.prefsUpdatedAt || 0)));
+        if (cPRefsAt > 0 && cPRefsAt > lr.prefsUpdatedAt) {
+          lr.prefs = sanitizePrefs(body.prefs);
+          lr.prefsUpdatedAt = cPRefsAt;
+        }
+      }
+
       // サーバー計算結果をスナップショットしてから遅延／フックを実行（通信中のローカル更新シナリオ再現）
       const responseBody = {
         ok: true,
         nickname: lr.nickname,
         stats: serializeStats(lr),
         sessions: serializeSessions(lr),
+        prefs: lr.prefs,
+        prefsUpdatedAt: lr.prefsUpdatedAt,
       };
 
       if (hooks.onSyncBeforeRespond) {
@@ -244,6 +275,8 @@ function createMockApp19Server() {
         nickname: lr.nickname,
         stats: serializeStats(lr),
         sessions: serializeSessions(lr),
+        prefs: lr.prefs,
+        prefsUpdatedAt: lr.prefsUpdatedAt,
       });
     }
 
@@ -334,7 +367,8 @@ function createDeviceHarness(apiBase, opts = {}) {
   const store = opts.initialStore || {
     stats: {},
     sessions: [],
-    prefs: { grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal', part: 1, pos: 'noun', count: 10, hintEnabled: true },
+    prefs: { grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal', part: 0, pos: 'noun', count: 10, hintEnabled: true },
+    prefsUpdatedAt: 0,
     learner: null,
   };
 
@@ -423,6 +457,9 @@ function createDeviceHarness(apiBase, opts = {}) {
       mergeSessionsFromServer,
       normalizeWordStat,
       normalizeSessionEntry,
+      normalizePrefs,
+      mergePrefsFromServer,
+      applyServerPrefs,
       normalizePin,
       isValidPin,
       setAuthMode(m) { authMode = m; },
@@ -514,6 +551,12 @@ test('静的契約検証: template.html とビルド済み site/app19/index.html
     assert.match(html, /syncWithServer\(\{\s*reason:\s*'karte'\s*\}\)/);
     assert.match(html, /syncWithServer\(\{\s*reason:\s*'finish',\s*force:\s*true,\s*session:\s*sessionEntry\s*\}\)/);
     assert.match(html, /syncWithServer\(\{\s*reason:\s*'auth',\s*force:\s*true\s*\}\)/);
+    // フェーズ11：コース確定時の同期トリガと prefs 送信ペイロード
+    assert.match(html, /syncWithServer\(\{\s*reason:\s*'course_change'\s*\}\)/);
+    assert.match(html, /prefs:\s*store\.prefs,\s*prefsUpdatedAt:\s*Math\.max\(0,\s*Math\.round\(Number\(store\.prefsUpdatedAt\) \|\| 0\)\),/);
+    assert.match(html, /const prefsAdopted = applyServerPrefs\(res\.data\.prefs,\s*res\.data\.prefsUpdatedAt\);/);
+    // 端末依存設定（簡易・小文字・視点・音）はクラウド同期対象外（prefs に含めない）
+    assert.doesNotMatch(html, /prefs:\s*\{[^}]*simpleMode/);
   }
 });
 
@@ -949,7 +992,7 @@ test('6桁英数字PIN 登録→大文字／混在ログイン成功→誤PIN・
 test('フェーズ8 静的契約: 共有端末（?shared=1）の localStorage 隔離・オフライン抑止・保存抑止の配線', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
     assert.match(html, /const isSharedDevice = urlParamsInit\.get\('shared'\) === '1';/);
-    assert.match(html, /function loadStore\(\) \{[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?return \{ stats: \{\}, sessions: \[\], prefs: defaultPrefs, learner: null \};/);
+    assert.match(html, /function loadStore\(\) \{[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?return \{ stats: \{\}, sessions: \[\], prefs: defaultPrefs, prefsUpdatedAt: 0, learner: null \};/);
     assert.match(html, /function saveStore\(\) \{\s*if \(isSharedDevice\) return;/);
     assert.match(html, /function saveSessionSnapshot\(\) \{[\s\S]*?if \(isSharedDevice\) return;/);
     assert.match(html, /function clearSessionSnapshot\(\) \{[\s\S]*?if \(isSharedDevice\) return;/);
@@ -1028,7 +1071,8 @@ test('フェーズ8 共有端末: オフラインのローカルログイン抑�
     assert.deepEqual(JSON.parse(JSON.stringify(shared.store.sessions)), []);
     assert.equal(shared.store.prefs.grade, '5');
     assert.equal(shared.store.prefs.mode, 'normal');
-    assert.equal(shared.store.prefs.part, 1);
+    assert.equal(shared.store.prefs.part, 0);
+    assert.equal(shared.store.prefsUpdatedAt, 0);
     assert.deepEqual(shared.modeCalls, [
       { kind: 'simple', v: true, p: false },
       { kind: 'lower', v: true, p: false },
@@ -1177,4 +1221,227 @@ test('フェーズ8 共有端末: preventSilentAccess の reject は安全に握
   dev.api.handleLogout();
   await new Promise((r) => setTimeout(r, 30));
   assert.ok(dev.preventSilentCalls.length >= 2, 'ログアウト時も呼ばれる');
+});
+
+test('フェーズ11 prefs 正規化・Last-Write-Wins マージの純粋関数', () => {
+  const dev = createDeviceHarness('http://127.0.0.1:1', {
+    initialNow: 1760002600000,
+    fetch: async () => { throw new Error('offline'); },
+  });
+
+  // 1. normalizePrefs: 正常値をそのまま保持
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(dev.api.normalizePrefs({
+      grade: 'pre1', mode: 'pos', weakScope: 'pre2', lastGradeMode: 'test',
+      part: 7, pos: 'adv', count: 20, hintEnabled: false,
+    }))),
+    { grade: 'pre1', mode: 'pos', weakScope: 'pre2', lastGradeMode: 'test', part: 7, pos: 'adv', count: 20, hintEnabled: false },
+  );
+
+  // 2. normalizePrefs: 不正・欠損・型違いは既定値（★1 おまかせ）へフォールバック
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(dev.api.normalizePrefs({
+      grade: 'zzz', mode: 'evil', weakScope: 'xxx', lastGradeMode: 'yyy',
+      part: 9999, pos: 'pron', count: 77, hintEnabled: 'yes',
+    }))),
+    { grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal', part: 500, pos: 'noun', count: 10, hintEnabled: true },
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(dev.api.normalizePrefs({ part: -9, count: 10 }))),
+    { grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal', part: 0, pos: 'noun', count: 10, hintEnabled: true },
+  );
+  assert.equal(dev.api.normalizePrefs(null), null);
+  assert.equal(dev.api.normalizePrefs('str'), null);
+  assert.equal(dev.api.normalizePrefs([1, 2]), null);
+
+  // 3. mergePrefsFromServer: サーバーが新しければ採用（local=0・server>0 を含む）
+  const localPrefs = { grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal', part: 0, pos: 'noun', count: 10, hintEnabled: true };
+  const serverPrefs = { grade: '3', mode: 'pos', weakScope: 'all', lastGradeMode: 'normal', part: 2, pos: 'verb', count: 20, hintEnabled: true };
+  const adopt = dev.api.mergePrefsFromServer(localPrefs, 0, serverPrefs, 500);
+  assert.equal(adopt.adopted, true);
+  assert.equal(adopt.prefsUpdatedAt, 500);
+  assert.equal(adopt.prefs.grade, '3');
+  assert.equal(adopt.prefs.part, 2);
+
+  // 4. 同時刻・古いサーバー値は採用しない
+  const equal = dev.api.mergePrefsFromServer(localPrefs, 500, serverPrefs, 500);
+  assert.equal(equal.adopted, false);
+  assert.equal(equal.prefs.grade, '5');
+  assert.equal(equal.prefsUpdatedAt, 500);
+  const older = dev.api.mergePrefsFromServer(localPrefs, 900, serverPrefs, 500);
+  assert.equal(older.adopted, false);
+  assert.equal(older.prefsUpdatedAt, 900);
+
+  // 5. サーバーが未保存（null / 0）ならローカル維持
+  const noServer = dev.api.mergePrefsFromServer(localPrefs, 0, null, 0);
+  assert.equal(noServer.adopted, false);
+  assert.equal(noServer.prefs.grade, '5');
+  const zeroServer = dev.api.mergePrefsFromServer(localPrefs, 0, serverPrefs, 0);
+  assert.equal(zeroServer.adopted, false, 'prefsUpdatedAt=0 のサーバー値は採用しない');
+});
+
+test('フェーズ11 コース選択のクラウド同期: 通常端末は選択コースを保存し別端末が復元・LWW で古い更新は拒否される', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    // 端末A: 新規登録 → コースを確定（★3 P2・20問）→ course_change 同期で保存
+    const devA = createDeviceHarness(baseUrl, { initialNow: 1760003000000 });
+    devA.api.setAuthMode('register');
+    devA.els.syncNickEl.value = 'prefs_user';
+    devA.els.syncPinEl.value = '1234';
+    await devA.api.submitAuth();
+    assert.equal(devA.store.learner.nickname, 'prefs_user');
+
+    devA.advanceTime(5000);
+    const courseAt = devA.getNow();
+    devA.store.prefs = {
+      grade: '3', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+      part: 2, pos: 'noun', count: 20, hintEnabled: true,
+    };
+    devA.store.prefsUpdatedAt = courseAt;
+    const resA = await devA.api.syncWithServer({ reason: 'course_change', force: true });
+    assert.equal(resA.ok, true);
+    const lastSyncBody = mock.requests.filter((r) => r.endpoint === 'sync.php').pop().body;
+    assert.deepEqual(lastSyncBody.prefs, devA.store.prefs, 'sync ペイロードに prefs が含まれること');
+    assert.equal(lastSyncBody.prefsUpdatedAt, courseAt, 'sync ペイロードに prefsUpdatedAt が含まれること');
+    assert.equal(resA.prefsAdopted, false, '自分の新しい prefs がサーバー値で上書きされないこと');
+    assert.equal(devA.store.prefs.part, 2);
+
+    // 端末B: 同じ学習者でログイン → auth 同期でサーバーの保存コースを受信して反映
+    const devB = createDeviceHarness(baseUrl, { initialNow: 1760003200000 });
+    assert.equal(devB.store.prefs.part, 0, '初回デフォルトはおまかせ（part: 0）');
+    assert.equal(devB.store.prefsUpdatedAt, 0);
+    devB.api.setAuthMode('login');
+    devB.els.syncNickEl.value = 'prefs_user';
+    devB.els.syncPinEl.value = '1234';
+    await devB.api.submitAuth();
+    assert.equal(devB.store.prefs.grade, '3', '別端末で保存コースの級が復元されること');
+    assert.equal(devB.store.prefs.part, 2, '別端末で保存コースのパートが復元されること');
+    assert.equal(devB.store.prefs.count, 20);
+    assert.equal(devB.store.prefsUpdatedAt, courseAt, 'prefsUpdatedAt もサーバー値へ揃うこと');
+    const persisted = JSON.parse(devB.storage.get('app19_state_v1'));
+    assert.equal(persisted.prefs.part, 2, 'localStorage にも復元結果が保存されること');
+    assert.equal(persisted.prefsUpdatedAt, courseAt, 'localStorage へ prefsUpdatedAt を保存すること');
+
+    // 端末B: 古い prefsUpdatedAt での上書きは拒否され、サーバー側の新しい値が返って維持される
+    devB.store.prefs = {
+      grade: '2', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+      part: 1, pos: 'noun', count: 10, hintEnabled: true,
+    };
+    devB.store.prefsUpdatedAt = 1000;
+    const stale = await devB.api.syncWithServer({ reason: 'course_change', force: true });
+    assert.equal(stale.ok, true);
+    assert.equal(stale.prefs.grade, '3', '古い prefsUpdatedAt ではサーバーが上書きされないこと');
+    assert.equal(stale.prefsAdopted, true, 'サーバーが新しいためクライアント側はサーバー値を採用すること');
+    assert.equal(devB.store.prefs.grade, '3');
+    assert.equal(devB.store.prefs.part, 2);
+    assert.equal(devB.store.prefsUpdatedAt, courseAt);
+
+    // 端末B: 新しい時刻でコースを再確定 → LWW でサーバー更新が勝つ
+    devB.setNow(courseAt + 20000);
+    devB.store.prefs = {
+      grade: 'pre1', mode: 'pos', weakScope: 'all', lastGradeMode: 'normal',
+      part: 0, pos: 'adj', count: 10, hintEnabled: false,
+    };
+    devB.store.prefsUpdatedAt = devB.getNow();
+    const win = await devB.api.syncWithServer({ reason: 'course_change', force: true });
+    assert.equal(win.ok, true);
+    assert.equal(win.prefsAdopted, false);
+    assert.equal(win.prefs.grade, 'pre1');
+    assert.equal(win.prefs.pos, 'adj');
+    assert.equal(win.prefs.part, 0);
+    assert.equal(win.prefsUpdatedAt, devB.getNow());
+
+    // 端末C: 後からログインすると最新の保存コース（★6 形容詞）が復元される
+    const devC = createDeviceHarness(baseUrl, { initialNow: 1760003400000 });
+    devC.api.setAuthMode('login');
+    devC.els.syncNickEl.value = 'prefs_user';
+    devC.els.syncPinEl.value = '1234';
+    await devC.api.submitAuth();
+    assert.equal(devC.store.prefs.grade, 'pre1');
+    assert.equal(devC.store.prefs.mode, 'pos');
+    assert.equal(devC.store.prefs.pos, 'adj');
+    assert.equal(devC.store.prefs.hintEnabled, false);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('フェーズ11 共有端末: ログイン中は本人のクラウド保存コースを取得・変更を保存し、ログアウトで初期値へ完全リセット（localStorage 不使用）', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    // 1. 通常端末で学習者を登録し、保存コース（★2 動詞・20問）を作っておく
+    const seed = createDeviceHarness(baseUrl, { initialNow: 1760004000000 });
+    seed.api.setAuthMode('register');
+    seed.els.syncNickEl.value = 'shared_user';
+    seed.els.syncPinEl.value = '1357';
+    await seed.api.submitAuth();
+    const seedAt = seed.getNow();
+    seed.store.prefs = {
+      grade: '4', mode: 'pos', weakScope: 'all', lastGradeMode: 'normal',
+      part: 0, pos: 'verb', count: 20, hintEnabled: true,
+    };
+    seed.store.prefsUpdatedAt = seedAt;
+    const seedRes = await seed.api.syncWithServer({ reason: 'course_change', force: true });
+    assert.equal(seedRes.ok, true);
+    assert.equal(seedRes.prefs.grade, '4');
+
+    // 2. 共有端末: 初期はおまかせ・prefsUpdatedAt=0・localStorage 空
+    const shared = createDeviceHarness(baseUrl, { initialNow: 1760004200000, isShared: true });
+    assert.equal(shared.store.prefs.part, 0);
+    assert.equal(shared.store.prefsUpdatedAt, 0);
+    assert.equal(shared.storage.size, 0, '共有端末は localStorage を読み書きしない');
+
+    // 3. ログイン直後の auth 同期で、ローカル prefsUpdatedAt=0 のためサーバー保存コースを安全に受信
+    shared.api.setAuthMode('login');
+    shared.els.syncNickEl.value = 'shared_user';
+    shared.els.syncPinEl.value = '1357';
+    await shared.api.submitAuth();
+    assert.equal(shared.store.learner.nickname, 'shared_user');
+    assert.equal(shared.store.prefs.grade, '4', '共有端末でもログイン中は本人の保存コースを読み込む');
+    assert.equal(shared.store.prefs.mode, 'pos');
+    assert.equal(shared.store.prefs.pos, 'verb');
+    assert.equal(shared.store.prefs.count, 20);
+    assert.equal(shared.store.prefsUpdatedAt, seedAt);
+
+    // 4. 共有端末でコース変更 → course_change 同期でクラウド保存される
+    shared.advanceTime(30000);
+    const changeAt = shared.getNow();
+    shared.store.prefs = {
+      grade: '2', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+      part: 1, pos: 'noun', count: 10, hintEnabled: true,
+    };
+    shared.store.prefsUpdatedAt = changeAt;
+    const changed = await shared.api.syncWithServer({ reason: 'course_change', force: true });
+    assert.equal(changed.ok, true);
+    assert.equal(changed.prefs.grade, '2');
+    assert.equal(changed.prefs.part, 1);
+    assert.equal(changed.prefsUpdatedAt, changeAt);
+
+    // 5. 交代／ログアウト: 端末ローカルは defaultPrefs（part: 0）・prefsUpdatedAt=0 へ完全リセット
+    shared.api.handleLogout();
+    assert.equal(shared.store.learner, null);
+    assert.deepEqual(JSON.parse(JSON.stringify(shared.store.prefs)), {
+      grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+      part: 0, pos: 'noun', count: 10, hintEnabled: true,
+    });
+    assert.equal(shared.store.prefsUpdatedAt, 0, 'ログアウト後は prefsUpdatedAt=0（次の利用者の保存コースを上書きしない）');
+    assert.equal(shared.storage.size, 0, '共有端末はログアウトでも localStorage へ書かない');
+    assert.ok(shared.modeCalls.some((c) => c.kind === 'simple' && c.v === true));
+    assert.ok(shared.modeCalls.some((c) => c.kind === 'lower' && c.v === true));
+
+    // 6. 交代後の再ログイン: ローカル prefsUpdatedAt=0 なので再びクラウドの最新コース（★5 P1）を受け取れる
+    shared.setNow(changeAt + 60000);
+    shared.api.setAuthMode('login');
+    shared.els.syncNickEl.value = 'shared_user';
+    shared.els.syncPinEl.value = '1357';
+    await shared.api.submitAuth();
+    assert.equal(shared.store.prefs.grade, '2');
+    assert.equal(shared.store.prefs.part, 1);
+    assert.equal(shared.store.prefsUpdatedAt, changeAt);
+    assert.equal(shared.storage.size, 0, 'ログイン後も共有端末は localStorage を使わない');
+  } finally {
+    await mock.close();
+  }
 });
