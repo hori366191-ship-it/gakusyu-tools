@@ -561,7 +561,7 @@ priv fn compute_camera(r: RenderState, m: app19.physics.MechState) -> (app19.mat
         }
     }
 
-    // 演出②：ジャイロ奥行きピッチ傾き（X軸回り・±5°クランプ）＋横傾き（Y軸回り・±3.15°の軽いクランプ）
+    // 演出②：ジャイロ奥行きピッチ傾き（カメラ横軸回り・±5°クランプ）＋奥行き左右傾き（カメラ上軸 Y_cam 回り・±3.15°クランプ・ロール完全ゼロ）
     // 演出④：待機限定ちょい覗き込み（練習中5・紙ズーム中6はゼロ扱い）
     let pitch_ang: f32 = std.f32.clamp(m.gyro_pitch, -0.087, 0.087)
     let yaw_ang: f32 = std.f32.clamp(m.gyro_yaw, -0.055, 0.055)
@@ -569,7 +569,14 @@ priv fn compute_camera(r: RenderState, m: app19.physics.MechState) -> (app19.mat
         yaw_ang = std.f32.clamp(yaw_ang + std.f32.clamp(m.peek_x, -1.0, 1.0) * 0.26, -0.32, 0.32)
         pitch_ang = pitch_ang + std.f32.clamp(m.peek_y, -1.0, 1.0) * 0.14
     }
+    let up = app19.math.v3(0.0, 1.0, 0.0)
     if std.f32.abs(yaw_ang) > 0.00001 || std.f32.abs(pitch_ang) > 0.00001 {
+        // ベースカメラ基底（z0: 視線逆向き, x0: 画面右, y0: 画面上＝縦中心線軸）
+        let z0 = app19.math.v3_norm(app19.math.v3_sub(eye, tgt))
+        let x0 = app19.math.v3_norm(app19.math.v3_cross(app19.math.v3(0.0, 1.0, 0.0), z0))
+        let y0 = app19.math.v3_norm(app19.math.v3_cross(z0, x0))
+        up = y0
+
         // ピボット：通常はキーボード中央 (0, 1.90, 1.62)、紙ズーム時は用紙ターゲット基準
         let pv = if m.view_mode == 6 {
             tgt
@@ -577,36 +584,45 @@ priv fn compute_camera(r: RenderState, m: app19.physics.MechState) -> (app19.mat
             app19.math.v3(0.0, 1.90, 1.62)
         }
         if std.f32.abs(yaw_ang) > 0.00001 {
+            // 奥行き左右：カメラ上軸 y0 回りにピボット回転（up = y0 不変のため画面中央ロール角は厳密 0°）
             let cy: f32 = std.f32.cos(yaw_ang)
             let sy: f32 = std.f32.sin(yaw_ang)
-            eye = rot_y_about(eye, pv, cy, sy)
-            tgt = rot_y_about(tgt, pv, cy, sy)
+            eye = rot_axis_about(eye, pv, y0, cy, sy)
+            tgt = rot_axis_about(tgt, pv, y0, cy, sy)
         }
         if std.f32.abs(pitch_ang) > 0.00001 {
+            // 奥行き縦：左右回転後のカメラ横軸 x1 回りに eye / tgt / up を同時にピボット回転
+            let z1 = app19.math.v3_norm(app19.math.v3_sub(eye, tgt))
+            let x1 = app19.math.v3_norm(app19.math.v3_cross(up, z1))
             let cp: f32 = std.f32.cos(pitch_ang)
             let sp: f32 = std.f32.sin(pitch_ang)
-            eye = rot_x_about(eye, pv, cp, sp)
-            tgt = rot_x_about(tgt, pv, cp, sp)
+            eye = rot_axis_about(eye, pv, x1, cp, sp)
+            tgt = rot_axis_about(tgt, pv, x1, cp, sp)
+            up = app19.math.v3_norm(rot_axis_vec(up, x1, cp, sp))
         }
     }
 
-    let view = app19.math.mat4_look_at(eye, tgt, app19.math.v3(0.0, 1.0, 0.0))
+    let view = app19.math.mat4_look_at(eye, tgt, up)
     let proj = app19.math.mat4_perspective(0.52, aspect, 0.5, 180.0)
     (eye, app19.math.mat4_mul(proj, view))
 }
 
-// X 軸回り（奥行きピッチ）のピボット回転（eye と tgt を同角度回す＝ピボットの画面位置を保つ）
-priv fn rot_x_about(p: app19.math.Vec3, pivot: app19.math.Vec3, ca: f32, sa: f32) -> app19.math.Vec3 {
-    let dy: f32 = p.y - pivot.y
-    let dz: f32 = p.z - pivot.z
-    app19.math.v3(p.x, pivot.y + dy * ca - dz * sa, pivot.z + dy * sa + dz * ca)
+// 単位軸 u 回りの Rodrigues ベクトル回転: v' = v*c + (u×v)*s + u*(u·v)*(1-c)
+priv fn rot_axis_vec(v: app19.math.Vec3, u: app19.math.Vec3, ca: f32, sa: f32) -> app19.math.Vec3 {
+    let cr = app19.math.v3_cross(u, v)
+    let dt: f32 = app19.math.v3_dot(u, v)
+    let omc: f32 = 1.0 - ca
+    app19.math.v3(
+        v.x * ca + cr.x * sa + u.x * dt * omc,
+        v.y * ca + cr.y * sa + u.y * dt * omc,
+        v.z * ca + cr.z * sa + u.z * dt * omc,
+    )
 }
 
-// Y 軸回り（横回り込み）のピボット回転
-priv fn rot_y_about(p: app19.math.Vec3, pivot: app19.math.Vec3, ca: f32, sa: f32) -> app19.math.Vec3 {
-    let dx: f32 = p.x - pivot.x
-    let dz: f32 = p.z - pivot.z
-    app19.math.v3(pivot.x + dx * ca + dz * sa, p.y, pivot.z - dx * sa + dz * ca)
+// 単位軸 u 回りのピボット回転（eye と tgt を同角度回す＝ピボットの画面位置を保つ）
+priv fn rot_axis_about(p: app19.math.Vec3, pivot: app19.math.Vec3, u: app19.math.Vec3, ca: f32, sa: f32) -> app19.math.Vec3 {
+    let rel = app19.math.v3_sub(p, pivot)
+    app19.math.v3_add(pivot, rot_axis_vec(rel, u, ca, sa))
 }
 
 priv fn draw_obj_uv(prog: u32, mesh_id: u32, model: app19.math.Mat4, uv_ox: f32, uv_oy: f32, hover: f32, is_shadow: bool) needs { app19.host.Gl } {

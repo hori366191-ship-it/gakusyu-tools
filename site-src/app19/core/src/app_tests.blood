@@ -1647,3 +1647,84 @@ test "gyro tilt alone never triggers phys busy active timer shadow dirty or shad
         assert st.render.shadow_draws == base_shadow_draws + 1
     }
 }
+
+// Tier 1 テスト: 視点5（練習ズーム・俯角77.2°）および視点0（待機俯瞰）で gyro_yaw = +0.055 rad 適用時、
+// 画面中央水平線の2Dロール角が 0.01° 未満・eye.x が正方向へ十分移動・ピボット pv の画面投影位置が不変であること
+test "gyro yaw rotates around camera up axis with zero screen roll and invariant pivot" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261230, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        let pv = app19.math.v3(0.0, 1.90, 1.62)
+        // tan(0.01 deg) ≈ 0.000174533
+        let max_roll_tan: f32 = 0.0001745
+
+        // --- 視点5（練習ズーム・通常モード・俯角77.2°）---
+        app19.app.app_set_view(mut st, 5)
+        for _ in 0u32..60 { let _ = app19.app.app_frame(mut st, 0.03, 1) }
+        assert st.mech.view_mode == 5 && st.mech.view_t >= 0.999
+        let eye5_0 = st.render.last_eye
+        let vp5_0 = app19.math.mat4_inv(st.render.inv_vp)
+        let pv5_0 = app19.math.mat4_transform_pt(vp5_0, pv)
+
+        // gyro_yaw = +0.055 rad を直接収束状態へ設定して 1 フレーム描画
+        app19.app.app_set_gyro_tilt_xy(mut st, 0.0, 0.055)
+        for _ in 0u32..200 {
+            if !app19.physics.mech_step(mut st.mech, 0.02) { break }
+        }
+        assert std.f32.abs(st.mech.gyro_yaw - 0.055) < 0.0001
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        let eye5_1 = st.render.last_eye
+        let vp5_1 = app19.math.mat4_inv(st.render.inv_vp)
+        let pv5_1 = app19.math.mat4_transform_pt(vp5_1, pv)
+
+        // eye.x が正方向へ十分移動（奥行き左右視差が発生：旧実装の 0.045 ではなく約 +0.80）
+        assert (eye5_1.x - eye5_0.x) > 0.65
+        // ピボット pv の画面投影位置が不変
+        assert std.f32.abs(pv5_1.x - pv5_0.x) < 0.0005
+        assert std.f32.abs(pv5_1.y - pv5_0.y) < 0.0005
+        // 画面中央水平線（視点5ターゲット tgt=(1.75, 2.05, -0.45) 基準）の画面傾き（2Dロール角）が 0.01° 未満
+        let l5 = app19.math.mat4_transform_pt(vp5_1, app19.math.v3(0.25, 2.05, -0.45))
+        let r5 = app19.math.mat4_transform_pt(vp5_1, app19.math.v3(3.25, 2.05, -0.45))
+        let dx5_px: f32 = (r5.x - l5.x) * 640.0
+        let dy5_px: f32 = (r5.y - l5.y) * 450.0
+        assert dx5_px > 10.0
+        assert std.f32.abs(dy5_px) < dx5_px * max_roll_tan
+
+        // --- 視点0（待機俯瞰・俯角52.4°）---
+        app19.app.app_set_gyro_tilt_xy(mut st, 0.0, 0.0)
+        app19.app.app_set_view(mut st, 0)
+        for _ in 0u32..200 {
+            let _ = app19.app.app_frame(mut st, 0.03, 1)
+        }
+        assert st.mech.view_mode == 0 && st.mech.view_t >= 0.999 && st.mech.gyro_yaw == 0.0
+        let eye0_0 = st.render.last_eye
+        let vp0_0 = app19.math.mat4_inv(st.render.inv_vp)
+        let pv0_0 = app19.math.mat4_transform_pt(vp0_0, pv)
+
+        app19.app.app_set_gyro_tilt_xy(mut st, 0.0, 0.055)
+        for _ in 0u32..200 {
+            if !app19.physics.mech_step(mut st.mech, 0.02) { break }
+        }
+        assert std.f32.abs(st.mech.gyro_yaw - 0.055) < 0.0001
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        let eye0_1 = st.render.last_eye
+        let vp0_1 = app19.math.mat4_inv(st.render.inv_vp)
+        let pv0_1 = app19.math.mat4_transform_pt(vp0_1, pv)
+
+        // eye.x が正方向へ十分移動（約 +1.49）
+        assert (eye0_1.x - eye0_0.x) > 1.2
+        // ピボット pv の画面投影位置が不変
+        assert std.f32.abs(pv0_1.x - pv0_0.x) < 0.0005
+        assert std.f32.abs(pv0_1.y - pv0_0.y) < 0.0005
+        // 画面中央水平線（視点0ターゲット tgt=(0.0, 1.15, -1.10) 基準）の画面傾き（2Dロール角）が 0.01° 未満
+        let l0 = app19.math.mat4_transform_pt(vp0_1, app19.math.v3(-1.5, 1.15, -1.10))
+        let r0 = app19.math.mat4_transform_pt(vp0_1, app19.math.v3( 1.5, 1.15, -1.10))
+        let dx0_px: f32 = (r0.x - l0.x) * 640.0
+        let dy0_px: f32 = (r0.y - l0.y) * 450.0
+        assert dx0_px > 10.0
+        assert std.f32.abs(dy0_px) < dx0_px * max_roll_tan
+    }
+}

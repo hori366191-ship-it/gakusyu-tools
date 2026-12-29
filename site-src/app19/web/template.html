@@ -1186,6 +1186,8 @@
 
   const VALID_GRADE_MODES = ['normal', 'pos', 'test'];
   const VALID_WEAK_SCOPES = ['all', '5', '4', '3', 'pre2', '2', 'pre1'];
+  // loadStore() 実行時に normalizeStatForMerge() が参照するため必ず loadStore() より前で宣言する（TDZ 防止）
+  const VALID_STAT_STATUSES = ['new', 'learning', 'weak', 'mastered'];
   const STORE_KEY = 'app19_state_v1';
   let storeLoadMigrationChanged = false;
 
@@ -1244,13 +1246,17 @@
           : 0;
         const prefsUpdatedAt = Math.max(0, Math.round(Number(parsed.prefsUpdatedAt) || 0));
         // フェーズ13：ローカル保存 stats の旧単語 ID を冪等に新 ID へ移行する（removed は除外・衝突は統合）
+        // 移行処理は独立 try/catch とし、万一例外が起きても learner / stats / sessions / prefs を巻き添え破棄しない
         const rawStats = (parsed.stats && typeof parsed.stats === 'object' && !Array.isArray(parsed.stats)) ? parsed.stats : {};
-        const migratedStats = (typeof migrateStatsMap === 'function')
-          ? migrateStatsMap(rawStats, getWordIdMigration())
-          : rawStats;
+        let migratedStats = rawStats;
         try {
+          if (typeof migrateStatsMap === 'function') {
+            migratedStats = migrateStatsMap(rawStats, getWordIdMigration());
+          }
           if (JSON.stringify(migratedStats) !== JSON.stringify(rawStats)) storeLoadMigrationChanged = true;
-        } catch (_) {}
+        } catch (_) {
+          migratedStats = rawStats;
+        }
         return {
           stats: migratedStats,
           sessions: Array.isArray(parsed.sessions) ? parsed.sessions.slice(-40) : [],
@@ -1631,12 +1637,13 @@
     return m.removed.indexOf(c) >= 0;
   }
 
-  const VALID_STAT_STATUSES = ['new', 'learning', 'weak', 'mastered'];
-
-  // マージ用の単語ステータス正規化（normalizeWordStat と同一形状・テストブロック単体でも動く純粋関数）
+  // マージ用の単語ステータス正規化（normalizeWordStat と同一形状・テストブロック単体／宣言順非依存の純粋関数）
   function normalizeStatForMerge(raw) {
     if (!raw || typeof raw !== 'object') return null;
-    const status = VALID_STAT_STATUSES.includes(raw.status) ? raw.status : 'new';
+    const validStatuses = (typeof VALID_STAT_STATUSES !== 'undefined' && Array.isArray(VALID_STAT_STATUSES))
+      ? VALID_STAT_STATUSES
+      : ['new', 'learning', 'weak', 'mastered'];
+    const status = validStatuses.includes(raw.status) ? raw.status : 'new';
     return {
       status,
       streak: Math.max(0, parseInt(raw.streak ?? raw.correct_streak ?? 0, 10) || 0),
@@ -3335,7 +3342,8 @@
   }
 
   // 3D クォータニオン相対回転（q_rel = conj(q_base) * q_scr）から縦ピッチ（±5°）と横「扉ひねり」（±3°）を算出。
-  // 画面法線回り（ハンドル回し wz）は左 twist 分解で完全分離・無視し、後続の扉ひねりへのクロストーク歪みも防ぐ。
+  // 画面法線回り（ハンドル回し wz）は右 twist 分解（q_rel = q_swing * q_twist）で完全分離・無視し、
+  // 縦や斜めに傾いた状態からハンドルを回しても pitch / yaw へのクロストーク漏れを厳密 0 に抑える。
   // 余裕帯（縦 ±12° / 横 ±6°）を超えた分だけ基準クォータニオンを静かに追従させる（静止中・余裕帯内は不変）。
   function computeGyroTiltQuat(alpha, beta, gamma, screenAngle, baseQuat, deadzoneDeg) {
     const rad2deg = 180 / Math.PI;
@@ -3361,14 +3369,14 @@
     let qRel = gyroQuatNorm(gyroQuatMul(gyroQuatConj(baseNorm), qScr));
     if (qRel.w < 0) qRel = { w: -qRel.w, x: -qRel.x, y: -qRel.y, z: -qRel.z };
 
-    // 左 twist 分解: q_rel = q_twist(Z_scr) * q_swing(X_scr, Y_scr)
-    // ハンドル回し成分 (wz) を完全に分離・無視し、任意のハンドル角からでも純粋な画面ローカル軸でピッチ／扉ひねりを得る
+    // 右 twist 分解: q_rel = q_swing(X_scr, Y_scr) * q_twist(Z_scr)
+    // 任意の縦・横傾き状態から画面法線回り（ハンドル回し）を行っても pitch / yaw への漏れは厳密 0
     const twLen = Math.hypot(qRel.w, qRel.z);
     const qTwist = twLen > 1e-8
       ? { w: qRel.w / twLen, x: 0, y: 0, z: qRel.z / twLen }
       : { w: 1, x: 0, y: 0, z: 0 };
     const rawRollDeg = 2 * Math.atan2(qTwist.z, qTwist.w) * rad2deg;
-    let qSwing = gyroQuatNorm(gyroQuatMul(gyroQuatConj(qTwist), qRel));
+    let qSwing = gyroQuatNorm(gyroQuatMul(qRel, gyroQuatConj(qTwist)));
     if (qSwing.w < 0) qSwing = { w: -qSwing.w, x: -qSwing.x, y: -qSwing.y, z: -qSwing.z };
 
     const sinHalf = Math.hypot(qSwing.x, qSwing.y, qSwing.z);
@@ -8727,7 +8735,9 @@
   btnFullscreenPlay?.addEventListener('click', () => { toggleFullscreen(); });
   document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(); });
   document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(); });
-  window.addEventListener('orientationchange', () => { gyroBaseQuat = null; pendingGyroEvent = null; scheduleSyncSize(); });
+  const onOrientationReset = () => { gyroBaseQuat = null; pendingGyroEvent = null; scheduleSyncSize(); };
+  window.addEventListener('orientationchange', onOrientationReset);
+  try { screen.orientation?.addEventListener?.('change', onOrientationReset); } catch (_) {}
   window.visualViewport?.addEventListener('resize', () => { scheduleSyncSize(); });
   window.addEventListener('pointerup', () => releaseSheetClickGuardOnPointerEnd());
   window.addEventListener('pointercancel', () => releaseSheetClickGuardOnPointerEnd());

@@ -2445,6 +2445,104 @@ test('フェーズ8 共有端末の localStorage 隔離: 保存データを読�
   assert.equal(shared.storage.get('app19_state_v1'), seededState, '共有端末では既存 localStorage を書き換えない');
 });
 
+test('フェーズ15 回帰: loadStore() 実ファイル出現順で TDZ 例外ゼロ・通常版ログイン状態と非空 stats/sessions/prefs を100%復元', () => {
+  const migrationJson = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'data', 'word_id_migration.json'), 'utf8'),
+  );
+  const seededObj = {
+    stats: {
+      'e5:apple:noun': { status: 'mastered', streak: 4, weakClear: 0, attempts: 4, correct: 4, wrong: 0, avgMs: 1200, lastAt: 1760000100000 },
+      'e3:bookshop:noun': { status: 'learning', streak: 1, weakClear: 0, attempts: 2, correct: 1, wrong: 1, avgMs: 1800, lastAt: 1760000200000 },
+    },
+    sessions: [
+      { at: 1760000200000, grade: '3', mode: 'test', part: 4, total: 10, correct: 8 },
+    ],
+    prefs: {
+      grade: '3', mode: 'test', weakScope: '3', lastGradeMode: 'test',
+      part: 4, pos: 'verb', count: 20, hintEnabled: false,
+      simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 2,
+    },
+    prefsUpdatedAt: 1760000999000,
+    learner: { nickname: 'ほりさん', token: 'tok_live_123', id: 42 },
+  };
+  const seededJson = JSON.stringify(seededObj);
+
+  for (const [label, html] of [['TEMPLATE_HTML', TEMPLATE_HTML], ['BUILT_HTML', BUILT_HTML]]) {
+    // 実際のファイル出現順のまま loadStore()〜TESTABLE-APP19-UI-END を同一スコープで実行する
+    const start = html.indexOf('  const VALID_GRADE_MODES =');
+    const end = html.indexOf('// TESTABLE-APP19-UI-END');
+    assert.ok(start >= 0 && end > start, `${label}: loadStore〜TESTABLE-APP19-UI-END を抽出できる`);
+    const slice = html.slice(start, end);
+
+    const storage = new Map([['app19_state_v1', seededJson]]);
+    const sandbox = {
+      isSharedDevice: false,
+      isMobile: false,
+      localStorage: {
+        getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+        setItem: (k, v) => { storage.set(k, String(v)); },
+        removeItem: (k) => { storage.delete(k); },
+      },
+      document: {
+        createElement: () => ({ width: 0, height: 0, getContext: () => ({}) }),
+      },
+      window: { location: { search: '' }, devicePixelRatio: 1 },
+      navigator: { userAgent: '' },
+      TextDecoder,
+      URLSearchParams,
+      JSON, Object, Array, Number, String, Math, Map, Set, Date, Promise, console,
+      Uint8Array, Uint32Array, Float32Array, atob,
+      // TEMPLATE_HTML はプレースホルダ未展開のため sandbox 側で実データを提供（BUILT_HTML はインライン展開済み）
+      ...(label === 'TEMPLATE_HTML' ? { __WORD_ID_MIGRATION__: migrationJson } : {}),
+    };
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(
+      slice + '\nglobalThis.__tdzRes = { store, loadStore, migrateStatsMap, normalizeStatForMerge };',
+      ctx,
+    );
+    const { store } = ctx.__tdzRes;
+    assert.ok(store.learner, `${label}: learner が消えずに復元される`);
+    assert.equal(store.learner.nickname, 'ほりさん', `${label}: nickname 復元`);
+    assert.equal(store.learner.token, 'tok_live_123', `${label}: token 復元`);
+    assert.equal(store.learner.id, 42, `${label}: id 復元`);
+    assert.equal(store.stats['e5:apple:noun']?.status, 'mastered', `${label}: 通常単語 stats 復元`);
+    assert.equal(store.stats['e5:bookstore:noun']?.status, 'learning', `${label}: 旧 ID e3:bookshop:noun が新 ID e5:bookstore:noun へ移行される`);
+    assert.equal(store.stats['e3:bookshop:noun'], undefined, `${label}: 旧 ID は移行後に残らない`);
+    assert.equal(store.sessions.length, 1, `${label}: sessions 復元`);
+    assert.equal(store.prefs.grade, '3', `${label}: prefs.grade 復元`);
+    assert.equal(store.prefs.mode, 'test', `${label}: prefs.mode 復元`);
+    assert.equal(store.prefs.part, 4, `${label}: prefs.part 復元`);
+    assert.equal(store.prefs.simpleMode, false, `${label}: prefs.simpleMode 復元`);
+    assert.equal(store.prefs.lowercaseMode, false, `${label}: prefs.lowercaseMode 復元`);
+    assert.equal(store.prefs.muted, true, `${label}: prefs.muted 復元`);
+    assert.equal(store.prefs.idleViewMode, 2, `${label}: prefs.idleViewMode 復元`);
+    assert.equal(store.prefsUpdatedAt, 1760000999000, `${label}: prefsUpdatedAt 復元`);
+
+    // フェイルセーフ検証：万一 migrateStatsMap が例外を送出しても learner / stats / sessions / prefs を破棄しない
+    const failStart = html.indexOf('  const VALID_GRADE_MODES =');
+    const failEnd = html.indexOf('  function getWordStat(id)');
+    const failSlice = html.slice(failStart, failEnd);
+    const failStorage = new Map([['app19_state_v1', seededJson]]);
+    const failCtx = vm.createContext({
+      isSharedDevice: false,
+      localStorage: {
+        getItem: (k) => (failStorage.has(k) ? failStorage.get(k) : null),
+        setItem: (k, v) => { failStorage.set(k, String(v)); },
+        removeItem: (k) => { failStorage.delete(k); },
+      },
+      migrateStatsMap: () => { throw new Error('simulated migration failure'); },
+      JSON, Object, Array, Number, String, Math,
+    });
+    vm.runInContext(failSlice + '\nglobalThis.__failStore = store;', failCtx);
+    assert.equal(failCtx.__failStore.learner?.nickname, 'ほりさん', `${label}: 移行例外時も learner を保持`);
+    assert.equal(failCtx.__failStore.learner?.token, 'tok_live_123', `${label}: 移行例外時も token を保持`);
+    assert.equal(failCtx.__failStore.stats['e5:apple:noun']?.status, 'mastered', `${label}: 移行例外時も rawStats を保持`);
+    assert.equal(failCtx.__failStore.sessions.length, 1, `${label}: 移行例外時も sessions を保持`);
+    assert.equal(failCtx.__failStore.prefs.grade, '3', `${label}: 移行例外時も prefs を保持`);
+    assert.equal(failCtx.__failStore.prefsUpdatedAt, 1760000999000, `${label}: 移行例外時も prefsUpdatedAt を保持`);
+  }
+});
+
 // ===== フェーズ10：iPad・生徒スマホ向け 30FPS+ パフォーマンス最適化 =====
 
 test('フェーズ10 iPad 判定・html.is-mobile・.sheet-backdrop の CSS 一本化', () => {
@@ -3589,15 +3687,57 @@ test('フェーズ15 3D クォータニオンジャイロ: 扉ひねり・ハン
   assert.equal(wheelRes.yawDeg, 0);
   assert.ok(Math.abs(wheelRes.rawRollDeg - 25) < 0.2, 'ハンドル回し成分は rawRollDeg へ分離される');
 
-  // 4. ハンドル回し 25° の状態から「扉ひねり +2.5°」を加えてもクロストーク歪みゼロ（pitch=0, yaw=+1.9°）
-  const qScrWheelDoor = testQuatMul(qScrWheel, testQuatAxis(0, 1, 0, 2.5));
-  const qDevWheelDoor = testQuatMul(qScrWheelDoor, testQuatAxis(0, 0, 1, 90));
-  const eWheelDoor = quatToW3cEulerDeg(qDevWheelDoor);
-  const wheelDoorRes = ui.computeGyroTiltQuat(eWheelDoor.alpha, eWheelDoor.beta, eWheelDoor.gamma, 90, base90);
-  assert.ok(Math.abs(wheelDoorRes.rawPitchDeg) < 0.05, 'ハンドル回し後の扉ひねりでも縦へ漏れない');
-  assert.ok(Math.abs(wheelDoorRes.rawYawDeg - 2.5) < 0.05, 'ハンドル回し後の扉ひねり角が正確に抽出される');
-  assert.equal(wheelDoorRes.pitchDeg, 0);
-  assert.ok(Math.abs(wheelDoorRes.yawDeg - 1.9) < 0.06);
+  // 4. 右 twist 分解の物理不変量：
+  //    (a) 扉ひねり +2.5° の状態からハンドル回し +25° を加えても pitch=0, yaw=+1.9° を厳密保持
+  const qScrDoorWheel = testQuatMul(testQuatMul(qScrBase90, testQuatAxis(0, 1, 0, 2.5)), testQuatAxis(0, 0, 1, 25));
+  const qDevDoorWheel = testQuatMul(qScrDoorWheel, testQuatAxis(0, 0, 1, 90));
+  const eDoorWheel = quatToW3cEulerDeg(qDevDoorWheel);
+  const doorWheelRes = ui.computeGyroTiltQuat(eDoorWheel.alpha, eDoorWheel.beta, eDoorWheel.gamma, 90, base90);
+  assert.ok(Math.abs(doorWheelRes.rawPitchDeg) < 0.05, '扉ひねり後のハンドル回しで縦へ漏れない: ' + doorWheelRes.rawPitchDeg);
+  assert.ok(Math.abs(doorWheelRes.rawYawDeg - 2.5) < 0.05, '扉ひねり後のハンドル回しでも扉ひねり角が不変: ' + doorWheelRes.rawYawDeg);
+  assert.equal(doorWheelRes.pitchDeg, 0);
+  assert.ok(Math.abs(doorWheelRes.yawDeg - 1.9) < 0.06);
+
+  //    (b) 縦ピッチ +6° / +10°・斜め (+5°/+2°) 傾き状態から画面法線 Z_scr 回り +30° ハンドル回しを行っても
+  //        全 4 向き（0/90/180/270°）× 平置き(0°)/45°/60° の全組み合わせで pitch / yaw 漏れが 0.05° 未満
+  const holdConfigs = [
+    { name: '平置き0°', byAng: { 0: [0, 0, 0], 90: [0, 0, 0], 180: [0, 0, 0], 270: [0, 0, 0] } },
+    { name: '45°持ち', byAng: { 0: [0, 45, 0], 90: [0, 0, -45], 180: [0, -45, 0], 270: [0, 0, 45] } },
+    { name: '60°持ち', byAng: { 0: [0, 60, 0], 90: [0, 0, -60], 180: [0, -60, 0], 270: [0, 0, 60] } },
+  ];
+  const tiltCases = [
+    { label: '縦+6°', qTilt: testQuatAxis(1, 0, 0, 6) },
+    { label: '縦+10°', qTilt: testQuatAxis(1, 0, 0, 10) },
+    { label: '斜め+5°/+2°', qTilt: testQuatMul(testQuatAxis(1, 0, 0, 5), testQuatAxis(0, 1, 0, 2)) },
+  ];
+  for (const hc of holdConfigs) {
+    for (const ang of [0, 90, 180, 270]) {
+      const [ba, bb, bg] = hc.byAng[ang];
+      const qBase = ui.deviceOrientationToScreenQuat(ba, bb, bg, ang);
+      for (const tc of tiltCases) {
+        // ハンドル回し前（基準傾きのみ）
+        const qTiltedScr = testQuatMul(qBase, tc.qTilt);
+        const qTiltedDev = testQuatMul(qTiltedScr, testQuatAxis(0, 0, 1, ang));
+        const eTilted = quatToW3cEulerDeg(qTiltedDev);
+        const before = ui.computeGyroTiltQuat(eTilted.alpha, eTilted.beta, eTilted.gamma, ang, qBase);
+
+        // 傾いた姿勢から画面法線 Z_scr 回り +30° の純粋ハンドル回しを追加
+        const qTwistedScr = testQuatMul(qTiltedScr, testQuatAxis(0, 0, 1, 30));
+        const qTwistedDev = testQuatMul(qTwistedScr, testQuatAxis(0, 0, 1, ang));
+        const eTwisted = quatToW3cEulerDeg(qTwistedDev);
+        const after = ui.computeGyroTiltQuat(eTwisted.alpha, eTwisted.beta, eTwisted.gamma, ang, qBase);
+
+        assert.ok(
+          Math.abs(after.rawPitchDeg - before.rawPitchDeg) < 0.05,
+          `右twist不変(pitch) ${hc.name} ang=${ang} ${tc.label}: before=${before.rawPitchDeg} after=${after.rawPitchDeg}`,
+        );
+        assert.ok(
+          Math.abs(after.rawYawDeg - before.rawYawDeg) < 0.05,
+          `右twist不変(yaw) ${hc.name} ang=${ang} ${tc.label}: before=${before.rawYawDeg} after=${after.rawYawDeg}`,
+        );
+      }
+    }
+  }
 
   // 5. 全 4 向き（0° / 90° / 180° / 270°）60° 立て持ちで、縦ピッチ・横扉ひねりとも符号・大きさが完全一致
   const poses60 = [
@@ -3717,6 +3857,7 @@ test('フェーズ13〜15 static contract: 3D クォータニオンジャイロ�
     assert.match(html, /let pendingGyroEvent = null;/);
     assert.match(html, /let gyroLastSentYawRad = 0;/);
     assert.match(html, /gyroBaseQuat = null; pendingGyroEvent = null;/);
+    assert.match(html, /screen\.orientation\?\.addEventListener\?\.\('change',/);
     assert.match(html, /function flushPendingGyro\(\) \{/);
     assert.match(html, /flushPendingMove\(\);\s*\n\s*flushPendingGyro\(\);/);
     // 後方互換：1 引数 API へのフォールバックを残す
