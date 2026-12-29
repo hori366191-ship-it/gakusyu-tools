@@ -306,6 +306,13 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   // Tier 2（q=3）はフル解像度 1.00 から入り、30fps 明確割れ（> 37.5ms）時のみ解像度を下げる
   const TIER_SCALE_MIN = [0.60, 0.90, 0.88, 0.65]; // 各ティアの renderScale 下限
   const TIER_SCALE_MAX = [1.00, 1.00, 1.00, 1.00]; // 各ティアの renderScale 上限
+  // 昇格（回復）条件（app19 準拠）：25F 安定 + 指数バックオフ型クールダウン
+  const ADAPTIVE_FAST_STREAK = 25; // 昇格に必要な連続 fast フレーム数（約 0.4 秒）
+  const ADAPTIVE_FAST_SLOW_PENALTY = 6; // 遅延フレームで fastFrames から差し引くペナルティ
+  const ADAPTIVE_RECOVER_BASE = 30; // 昇格後・バックオフ初期のクールダウン（フレーム）
+  const ADAPTIVE_RECOVER_MAX = 600; // 指数バックオフの上限（フレーム）
+  const ADAPTIVE_IDLE_RESET_MS = 3000; // 静止・スリープでバックオフを初期化する時間（ms）
+  const CAP30_RECOVER_FRAMES = 60; // perfCap30 復帰に必要な連続良フレーム数（約 2 秒）
 
   const canvas = document.getElementById('gl');
   const diagEl = document.getElementById('diag');
@@ -1918,6 +1925,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   let scaleLocked = false;
   let fastFrames = 0;
   let recoverCooldown = 0;
+  let recoverBackoff = ADAPTIVE_RECOVER_BASE;
+  // 静止・スリープ 3 秒以上後の 1 段試し戻しを許可するフラグ（降格・ユーザー入力で arm）
+  let idleStepUpArmed = false;
   let outW = 1, outH = 1, renW = 1, renH = 1;
   let lastTs = 0, lastDrawTs = 0, fpsEma = 60, worstMs = 0, cpuMs = 0, resting = false;
   let lastInputTs = performance.now();
@@ -1930,6 +1940,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   let frameCounter = 0;
   // rAF 完全スリープ（reduced_motion 静止時）と復帰管理
   let loopSleeping = false;
+  // 静止継続・スリープ継続の計測用（performance.now）。降格バックオフの自動リセットに使う
+  let loopSleepStartPerf = 0;
+  let restingSincePerf = 0;
   // rAF 実間隔から推定したディスプレイ更新周期と期待描画間隔（適応的解像度判定用）
   let displayIntervalMs = 16.67;
   let expectedMs = 16.67;
@@ -1981,11 +1994,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   let perfCacheEnabled = true;
   let severeFrames = 0;
   let slowScore = 0;
-  let tierRecoverCooldown = 0;
-  let tierRecoverCount = 0;
   let perfSavePending = false;
   let perfStableFrames = 0;
-  // perfCap30 の同一セッション再チャレンジ（1 セッション 1 回限り）
+  // perfCap30 からの復帰実績カウンタ（回数制限は撤廃し、診断・互換用にインクリメントのみ）
   let cap30RetryCount = 0;
   let cap30GoodFrames = 0;
 
@@ -2182,23 +2193,107 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
   }
 
-  // 回復（昇格）：まず現ティア上限まで +0.10、ティア再昇格は 1 セッション最大 1 回・240 フレーム安定時のみ
+  // 回復（昇格）：まず現ティア上限まで +0.10、上限到達後はモバイルの品質ティアを 1 段再昇格
+  // セッション回数制限なし・指数バックオフ型クールダウンでハンチングを防ぐ（app19 準拠）
   function recoverPerfStep() {
     const tierMax = TIER_SCALE_MAX[qualityTier] || 1.0;
     if (!scaleLocked && renderScale < tierMax - 1e-6) {
       setRenderScaleValue(Math.min(tierMax, Math.round((renderScale + 0.10) * 100) / 100));
       fastFrames = 0;
-      recoverCooldown = 90;
+      recoverCooldown = ADAPTIVE_RECOVER_BASE;
+      recoverBackoff = Math.max(ADAPTIVE_RECOVER_BASE, Math.floor(recoverBackoff / 2));
+      schedulePerfSave();
       return;
     }
-    if (isMobile && !tierLocked && qualityTier > 1 && tierRecoverCount < 1
-      && fastFrames >= 240 && tierRecoverCooldown === 0) {
+    if (isMobile && !tierLocked && qualityTier > 1) {
       const upTier = qualityTier - 1;
       applyQualityTier(upTier, TIER_SCALE_MAX[upTier] || 1.0);
-      tierRecoverCount++;
-      tierRecoverCooldown = 900;
       fastFrames = 0;
-      recoverCooldown = 120;
+      recoverCooldown = ADAPTIVE_RECOVER_BASE;
+      recoverBackoff = Math.max(ADAPTIVE_RECOVER_BASE, Math.floor(recoverBackoff / 2));
+      schedulePerfSave();
+    }
+  }
+
+  // 静止・スリープが 3 秒以上続いたら、降格バックオフと減点を初期化して復帰しやすくする
+  function resetAdaptiveBackoffState() {
+    recoverCooldown = 0;
+    recoverBackoff = ADAPTIVE_RECOVER_BASE;
+    slowScore = 0;
+    severeFrames = 0;
+  }
+
+  // 3 秒以上の静止・スリープ後の 1 段試し戻し（優先順: perfCap30 解除 → スケール +0.10 → ティア再昇格）
+  function tryIdleStepUp() {
+    if (!idleStepUpArmed || benchActive) return false;
+    if (perfCap30 && !scaleLocked && !tierLocked) {
+      perfCap30 = false;
+      cap30GoodFrames = 0;
+      cap30RetryCount++;
+      adaptiveSkipFrames = Math.max(adaptiveSkipFrames, 6);
+      schedulePerfSave();
+      idleStepUpArmed = false;
+      return true;
+    }
+    const tierMax = TIER_SCALE_MAX[qualityTier] || 1.0;
+    if (!scaleLocked && renderScale < tierMax - 1e-6) {
+      setRenderScaleValue(Math.min(tierMax, Math.round((renderScale + 0.10) * 100) / 100));
+      schedulePerfSave();
+      idleStepUpArmed = false;
+      return true;
+    }
+    if (isMobile && !tierLocked && qualityTier > 1) {
+      const upTier = qualityTier - 1;
+      applyQualityTier(upTier, TIER_SCALE_MAX[upTier] || 1.0);
+      schedulePerfSave();
+      idleStepUpArmed = false;
+      return true;
+    }
+    return false;
+  }
+
+  // 静止（実描画なし）の継続時間を計測し、ADAPTIVE_IDLE_RESET_MS 以上でバックオフ初期化＋1 段試し戻し
+  function trackRestingIdle() {
+    if (!resting) {
+      restingSincePerf = 0;
+      return;
+    }
+    const nowRest = performance.now();
+    if (!restingSincePerf) restingSincePerf = nowRest;
+    const restIdleMs = nowRest - restingSincePerf;
+    if (restIdleMs >= ADAPTIVE_IDLE_RESET_MS) {
+      resetAdaptiveBackoffState();
+      tryIdleStepUp();
+    }
+  }
+
+  // perfCap30 固定中も、安定して軽いフレームが CAP30_RECOVER_FRAMES（60 回・約 2 秒）続けば
+  // 60fps 計測モードへ復帰する（1 セッション回数制限なし）
+  function updateCap30Recovery(elapsedMs, drawWorkMs) {
+    if (!perfCap30) {
+      cap30GoodFrames = 0;
+      return;
+    }
+    if (!isMobile || resting || scaleLocked || tierLocked || adaptiveSkipFrames > 0) {
+      cap30GoodFrames = 0;
+      return;
+    }
+    if (elapsedMs <= 37.5 && drawWorkMs <= 16.0) {
+      cap30GoodFrames++;
+    } else {
+      cap30GoodFrames = 0;
+    }
+    if (cap30GoodFrames >= CAP30_RECOVER_FRAMES) {
+      perfCap30 = false;
+      cap30GoodFrames = 0;
+      cap30RetryCount += 1;
+      slowScore = 0;
+      severeFrames = 0;
+      fastFrames = 0;
+      recoverCooldown = ADAPTIVE_RECOVER_BASE;
+      recoverBackoff = Math.max(ADAPTIVE_RECOVER_BASE, Math.floor(recoverBackoff / 2));
+      adaptiveSkipFrames = Math.max(adaptiveSkipFrames, 6);
+      schedulePerfSave();
     }
   }
 
@@ -2208,9 +2303,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     perfCap30 = false;
     tierLocked = false;
     scaleLocked = false;
-    tierRecoverCount = 0;
-    tierRecoverCooldown = 0;
     recoverCooldown = 0;
+    recoverBackoff = ADAPTIVE_RECOVER_BASE;
+    idleStepUpArmed = false;
     cap30RetryCount = 0;
     cap30GoodFrames = 0;
     slowScore = 0;
@@ -2239,12 +2334,16 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     if (document.hidden) return;
     // 静止状態または停止状態からの復帰時は、復帰直後の瞬間スパイクによる誤降格を防ぐ
     const wakingFromRest = resting || !rafId;
+    const wasSleeping = loopSleeping;
+    let sleepIdleMs = 0;
     if (loopSleeping) {
       loopSleeping = false;
       lastTs = 0;
       lastDrawTs = 0;
       prevRafTs = 0;
       if (!rafId) rafId = requestAnimationFrame(loop);
+      sleepIdleMs = loopSleepStartPerf ? (performance.now() - loopSleepStartPerf) : 0;
+      loopSleepStartPerf = 0;
     }
     if (wakingFromRest) {
       adaptiveSkipFrames = Math.max(adaptiveSkipFrames, 4);
@@ -2252,6 +2351,12 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       severeFrames = 0;
       cap30GoodFrames = 0;
       fastFrames = 0;
+      restingSincePerf = 0;
+    }
+    // 3 秒以上のスリープ復帰時はバックオフを初期化し、armed なら 1 段だけ試し戻す
+    if (wasSleeping && sleepIdleMs >= ADAPTIVE_IDLE_RESET_MS) {
+      resetAdaptiveBackoffState();
+      tryIdleStepUp();
     }
   }
 
@@ -2262,11 +2367,13 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       rafId = 0;
     }
     loopSleeping = true;
+    loopSleepStartPerf = performance.now();
   }
 
   function markUserInput() {
     lastInputTs = performance.now();
     targetFps = 60;
+    idleStepUpArmed = true;
     touchAudioActivity();
     wakeLoop();
   }
@@ -2737,7 +2844,6 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     // 復帰クールダウンは静止スキップ・スパイク除外・手動固定中でも必ず消化する
     // （静止や低速帯に入った後に復帰判定が永久停止する抜け穴を防ぐ）
     if (recoverCooldown > 0) recoverCooldown--;
-    if (tierRecoverCooldown > 0) tierRecoverCooldown--;
     // 完全待機（静止スリープ中）は評価しない（復帰時は wakeLoop が判定カウンタを初期化する）
     if (resting) {
       fastFrames = 0;
@@ -2767,9 +2873,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         // 30fps 明確割れ（約 26.7fps 未満）
         severeFrames = 0;
         slowScore += 3;
-        fastFrames = 0;
-      } else if (ms < expectedMs * 1.15) {
-        // 60fps 余裕あり
+        fastFrames = Math.max(0, fastFrames - ADAPTIVE_FAST_SLOW_PENALTY);
+      } else if (ms < expectedMs * 1.25) {
+        // 60fps 余裕あり（期待間隔の 1.25 倍未満）
         severeFrames = 0;
         slowScore = Math.max(0, slowScore - 1);
         fastFrames++;
@@ -2777,6 +2883,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
         // 30〜52fps 安定帯（<= 37.5ms）は降格させない
         severeFrames = 0;
         slowScore = Math.max(0, slowScore - 1);
+        fastFrames = Math.max(0, fastFrames - 1);
       }
     } else if (ms > 48.0) {
       // 超重度遅延（約 20fps 未満）
@@ -2787,14 +2894,14 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       // 重度遅延（約 33fps 未満）
       severeFrames = 0;
       slowScore += 3;
-      fastFrames = 0;
+      fastFrames = Math.max(0, fastFrames - ADAPTIVE_FAST_SLOW_PENALTY);
     } else if (ms > expectedMs * 1.35) {
       // 軽度遅延（期待間隔の 1.35 倍超）
       severeFrames = 0;
       slowScore += 1;
-      fastFrames = 0;
-    } else if (ms < expectedMs * 1.15) {
-      // 余裕あり（期待間隔の 1.15 倍未満）
+      fastFrames = Math.max(0, fastFrames - ADAPTIVE_FAST_SLOW_PENALTY);
+    } else if (ms < expectedMs * 1.25) {
+      // 余裕あり（期待間隔の 1.25 倍未満）
       severeFrames = 0;
       slowScore = Math.max(0, slowScore - 1);
       fastFrames++;
@@ -2802,12 +2909,16 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       // 中間帯（90Hz = 22.2ms などで誤降格しないよう減点のみ）
       severeFrames = 0;
       slowScore = Math.max(0, slowScore - 1);
+      fastFrames = Math.max(0, fastFrames - 1);
     }
 
     if (slowScore >= 24 || severeFrames >= 6) {
       const superSevere = severeFrames >= 6;
       slowScore = 0;
       severeFrames = 0;
+      const prevTier = qualityTier;
+      const prevScale = renderScale;
+      const prevCap30 = perfCap30;
       if (isMobile && !tierLocked && superSevere && qualityTier < 3) {
         // 超重度スキップ：解像度刻みを待たず即座に次ティアへ降格し、そのティアの初期スケールを適用する
         applyQualityTier(qualityTier + 1, tierEntryScale(qualityTier + 1));
@@ -2824,11 +2935,18 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       } else {
         demoteDesktop(superSevere);
       }
+      // 実際に降格（または perfCap30 へ遷移）したときだけ指数バックオフを arm する
+      if (qualityTier !== prevTier || renderScale !== prevScale || perfCap30 !== prevCap30) {
+        recoverCooldown = recoverBackoff;
+        recoverBackoff = Math.min(ADAPTIVE_RECOVER_MAX, recoverBackoff * 2);
+        idleStepUpArmed = true;
+        fastFrames = 0;
+      }
       return;
     }
 
-    // 回復（一時的なスパイクからの復帰）
-    if (fastFrames >= 90 && recoverCooldown === 0) {
+    // 回復（一時的なスパイクからの復帰）：25F 安定＋クールダウン消化で 1 段昇格（回数制限なし）
+    if (fastFrames >= ADAPTIVE_FAST_STREAK && recoverCooldown === 0) {
       recoverPerfStep();
     }
   }
@@ -3077,33 +3195,14 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     const drawWorkMs = performance.now() - drawWorkStart;
     if (targetFps === 60) {
       updateAdaptiveScale(elapsedMs);
+    } else if (recoverCooldown > 0) {
+      // perfCap30 や省電力 30fps 固定中も復帰クールダウンは毎フレーム消化する
+      recoverCooldown--;
     }
-    // perfCap30 固定中も、安定して軽いフレームが 180 回（約 6 秒）続けば
-    // 1 セッションに 1 回だけ 60fps 計測モードへ復帰する
-    if (perfCap30) {
-      if (isMobile && !resting && !scaleLocked && !tierLocked
-        && adaptiveSkipFrames === 0 && cap30RetryCount < 1) {
-        if (elapsedMs <= 37.5 && drawWorkMs <= 16.0) {
-          cap30GoodFrames++;
-        } else {
-          cap30GoodFrames = 0;
-        }
-        if (cap30GoodFrames >= 180) {
-          perfCap30 = false;
-          cap30RetryCount += 1;
-          cap30GoodFrames = 0;
-          slowScore = 0;
-          severeFrames = 0;
-          fastFrames = 0;
-          adaptiveSkipFrames = Math.max(adaptiveSkipFrames, 6);
-          schedulePerfSave();
-        }
-      } else {
-        cap30GoodFrames = 0;
-      }
-    } else {
-      cap30GoodFrames = 0;
-    }
+    // perfCap30 固定中も連続 60 描画フレーム（約 2 秒）の良フレームで 60fps 計測モードへ復帰する
+    updateCap30Recovery(elapsedMs, drawWorkMs);
+    // 静止（実描画なし）継続を計測し、3 秒以上でバックオフ初期化＋1 段試し戻し
+    trackRestingIdle();
     tickPerfSave();
     pollAudioTelemetry(ts);
 
@@ -3203,7 +3302,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       // テスト用フック公開
       window.__appTest = {
         get errors() { return errors.slice(); },
-        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, qualityTier, perfCap30, cap30RetryCount, adaptiveSkipFrames, baseDpr, appliedDpr, displayIntervalMs, expectedMs, loopSleeping, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps, isFullscreen: isNativeFullscreen(), canFullscreen: canNativeFullscreen(), isStandalone: isStandaloneMode() }; },
+        get status() { return { ...hostStatus, drawCalls, cpuMs, fps: fpsEma, resting, renW, renH, outW, outH, renderScale, qualityTier, perfCap30, cap30RetryCount, adaptiveSkipFrames, recoverCooldown, recoverBackoff, idleStepUpArmed, baseDpr, appliedDpr, displayIntervalMs, expectedMs, loopSleeping, viewMode, frameCounter, contextLost, restoreCount, cornerVisible, activeScreen, rankOpen, modeOpen, currentAnswerMode, currentRangeMode, isMobile, targetFps, isFullscreen: isNativeFullscreen(), canFullscreen: canNativeFullscreen(), isStandalone: isStandaloneMode() }; },
         get activeScreen() { return activeScreen; },
         get game() { return readGameInfo(); },
         get audio() {
