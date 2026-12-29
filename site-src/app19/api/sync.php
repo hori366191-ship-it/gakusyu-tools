@@ -5,9 +5,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/stats.php';
 
-// フェーズ11〜14：ユーザー設定（prefs 12キー）のホワイトリスト正規化
+// フェーズ11〜16：ユーザー設定（prefs 13キー）のホワイトリスト正規化
 // 安全な既知キーのみ取り込み、範囲外・未知の値は既定値へ落とす。配列以外は null
-// $raw に新 4 キーが欠けている場合（旧クライアント 8 キー送信等）は $existing に値があれば維持する
+// $raw に新キー（simpleMode〜idleViewMode / posTier）が欠けている場合（旧クライアント 8/12 キー送信等）は $existing に値があれば維持する
 function app19_sanitize_prefs($raw, ?array $existing = null): ?array {
     if (!is_array($raw)) return null;
     $ex = is_array($existing) ? $existing : [];
@@ -42,6 +42,17 @@ function app19_sanitize_prefs($raw, ?array $existing = null): ?array {
     $lastModes = ['normal', 'pos', 'test'];
     $weakScopes = ['all', '5', '4', '3', 'pre2', '2', 'pre1'];
     $poses = ['noun', 'verb', 'adj', 'adv', 'other'];
+    $posTiers = ['core', 'extra'];
+
+    if (array_key_exists('posTier', $raw)) {
+        $rawPosTier = (string)$raw['posTier'];
+        $posTier = in_array($rawPosTier, $posTiers, true) ? $rawPosTier : 'core';
+    } elseif (array_key_exists('posTier', $ex)) {
+        $exPosTier = (string)$ex['posTier'];
+        $posTier = in_array($exPosTier, $posTiers, true) ? $exPosTier : 'core';
+    } else {
+        $posTier = 'core';
+    }
 
     return [
         'grade' => in_array($grade, $grades, true) ? $grade : '5',
@@ -58,6 +69,7 @@ function app19_sanitize_prefs($raw, ?array $existing = null): ?array {
         'lowercaseMode' => $lowercaseMode,
         'muted' => $muted,
         'idleViewMode' => $idleViewMode,
+        'posTier' => $posTier,
     ];
 }
 

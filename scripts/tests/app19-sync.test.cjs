@@ -44,7 +44,7 @@ function createMockApp19Server() {
   const tokens = new Map();   // token -> nickname
   const requests = [];
 
-  // PHP app19_sanitize_prefs と同じホワイトリスト正規化（12キー＋existing 保持、テスト用モック）
+  // PHP app19_sanitize_prefs と同じホワイトリスト正規化（13キー＋existing 保持、テスト用モック）
   function sanitizePrefs(raw, existing = null) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const ex = (existing && typeof existing === 'object' && !Array.isArray(existing)) ? existing : {};
@@ -53,6 +53,7 @@ function createMockApp19Server() {
     const lastModes = ['normal', 'pos', 'test'];
     const weakScopes = ['all', '5', '4', '3', 'pre2', '2', 'pre1'];
     const poses = ['noun', 'verb', 'adj', 'adv', 'other'];
+    const posTiers = ['core', 'extra'];
     const grade = grades.includes(String(raw.grade)) ? String(raw.grade) : '5';
     const mode = modes.includes(String(raw.mode)) ? String(raw.mode) : 'normal';
     const weakScope = weakScopes.includes(String(raw.weakScope)) ? String(raw.weakScope) : 'all';
@@ -67,9 +68,12 @@ function createMockApp19Server() {
     const muted = raw.muted !== undefined ? !!raw.muted : (ex.muted !== undefined ? !!ex.muted : false);
     const rawView = raw.idleViewMode !== undefined ? raw.idleViewMode : (ex.idleViewMode !== undefined ? ex.idleViewMode : 0);
     const idleViewMode = Math.max(0, Math.min(4, Math.round(Number(rawView) || 0)));
+    const posTier = raw.posTier !== undefined
+      ? (posTiers.includes(String(raw.posTier)) ? String(raw.posTier) : 'core')
+      : (posTiers.includes(String(ex.posTier)) ? String(ex.posTier) : 'core');
     return {
       grade, mode, weakScope, lastGradeMode, part, pos, count, hintEnabled,
-      simpleMode, lowercaseMode, muted, idleViewMode,
+      simpleMode, lowercaseMode, muted, idleViewMode, posTier,
     };
   }
 
@@ -382,6 +386,7 @@ function createDeviceHarness(apiBase, opts = {}) {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 0, pos: 'noun', count: 10, hintEnabled: true,
       simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+      posTier: 'core',
     },
     prefsUpdatedAt: 0,
     learner: null,
@@ -412,11 +417,11 @@ function createDeviceHarness(apiBase, opts = {}) {
 
   const quiz = opts.quiz || {
     grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
-    part: 0, pos: 'noun', count: 10, hintEnabled: true,
+    part: 0, pos: 'noun', posTier: 'core', count: 10, hintEnabled: true,
   };
   const draftCourse = opts.draftCourse || {
     grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
-    part: 0, partRange: 0, pos: 'noun', count: 10, hintEnabled: true,
+    part: 0, partRange: 0, pos: 'noun', posTier: 'core', count: 10, hintEnabled: true,
   };
   let practicingFlag = !!opts.isPracticing;
   const draftSyncCalls = [];
@@ -486,6 +491,7 @@ function createDeviceHarness(apiBase, opts = {}) {
       draftCourse.lastGradeMode = p.lastGradeMode || 'normal';
       draftCourse.part = Number(p.part) || 0;
       draftCourse.pos = p.pos || 'noun';
+      draftCourse.posTier = p.posTier === 'extra' ? 'extra' : 'core';
       draftCourse.count = Number(p.count) === 20 ? 20 : 10;
       draftCourse.hintEnabled = p.hintEnabled !== false;
       draftSyncCalls.push(draftCourse.grade);
@@ -1298,31 +1304,34 @@ test('フェーズ11 prefs 正規化・Last-Write-Wins マージの純粋関数'
     fetch: async () => { throw new Error('offline'); },
   });
 
-  // 1. normalizePrefs: 正常値をそのまま保持（12キー）
+  // 1. normalizePrefs: 正常値をそのまま保持（13キー）
   assert.deepEqual(
     JSON.parse(JSON.stringify(dev.api.normalizePrefs({
       grade: 'pre1', mode: 'pos', weakScope: 'pre2', lastGradeMode: 'test',
       part: 7, pos: 'adv', count: 20, hintEnabled: false,
       simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 3,
+      posTier: 'extra',
     }))),
     {
       grade: 'pre1', mode: 'pos', weakScope: 'pre2', lastGradeMode: 'test',
       part: 7, pos: 'adv', count: 20, hintEnabled: false,
       simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 3,
+      posTier: 'extra',
     },
   );
 
-  // 2. normalizePrefs: 不正・欠損・型違いは既定値（★1 おまかせ＋新4キー既定値）へフォールバック
+  // 2. normalizePrefs: 不正・欠損・型違いは既定値（★1 おまかせ＋新キー既定値）へフォールバック
   assert.deepEqual(
     JSON.parse(JSON.stringify(dev.api.normalizePrefs({
       grade: 'zzz', mode: 'evil', weakScope: 'xxx', lastGradeMode: 'yyy',
       part: 9999, pos: 'pron', count: 77, hintEnabled: 'yes',
-      idleViewMode: 99,
+      idleViewMode: 99, posTier: 'unknown',
     }))),
     {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 500, pos: 'noun', count: 10, hintEnabled: true,
       simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 4,
+      posTier: 'core',
     },
   );
   assert.deepEqual(
@@ -1331,6 +1340,7 @@ test('フェーズ11 prefs 正規化・Last-Write-Wins マージの純粋関数'
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 0, pos: 'noun', count: 10, hintEnabled: true,
       simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+      posTier: 'core',
     },
   );
   assert.equal(dev.api.normalizePrefs(null), null);
@@ -1502,13 +1512,14 @@ test('フェーズ11 共有端末: ログイン中は本人のクラウド保存
     assert.equal(changed.prefs.part, 1);
     assert.equal(changed.prefsUpdatedAt, changeAt);
 
-    // 5. 交代／ログアウト: 端末ローカルは defaultPrefs（12キー・part: 0）・prefsUpdatedAt=0 へ完全リセット
+    // 5. 交代／ログアウト: 端末ローカルは defaultPrefs（13キー・part: 0）・prefsUpdatedAt=0 へ完全リセット
     shared.api.handleLogout();
     assert.equal(shared.store.learner, null);
     assert.deepEqual(JSON.parse(JSON.stringify(shared.store.prefs)), {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 0, pos: 'noun', count: 10, hintEnabled: true,
       simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+      posTier: 'core',
     });
     assert.equal(shared.store.prefsUpdatedAt, 0, 'ログアウト後は prefsUpdatedAt=0（次の利用者の保存コースを上書きしない）');
     assert.equal(shared.storage.size, 0, '共有端末はログアウトでも localStorage へ書かない');
@@ -1536,16 +1547,17 @@ test('フェーズ14 ユーザー設定12キー: normalizePrefs(fallback) / pref
     fetch: async () => { throw new Error('offline'); },
   });
 
-  // 1. defaultPrefs は 12 キーを返す
+  // 1. defaultPrefs は 13 キーを返す
   const def = JSON.parse(JSON.stringify(dev.api.defaultPrefs()));
   assert.deepEqual(def, {
     grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
     part: 0, pos: 'noun', count: 10, hintEnabled: true,
     simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+    posTier: 'core',
   });
 
-  // 2. normalizePrefs の fallback 補完（旧8キーサーバー応答でもローカルの新4キーを維持）
-  const localFb = Object.assign({}, def, { simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 2 });
+  // 2. normalizePrefs の fallback 補完（旧8/12キーサーバー応答でもローカルの新キーを維持）
+  const localFb = Object.assign({}, def, { simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 2, posTier: 'extra' });
   const fromLegacy = JSON.parse(JSON.stringify(dev.api.normalizePrefs({ grade: '3', part: 4 }, localFb)));
   assert.equal(fromLegacy.grade, '3');
   assert.equal(fromLegacy.part, 4);
@@ -1553,13 +1565,15 @@ test('フェーズ14 ユーザー設定12キー: normalizePrefs(fallback) / pref
   assert.equal(fromLegacy.lowercaseMode, false);
   assert.equal(fromLegacy.muted, true);
   assert.equal(fromLegacy.idleViewMode, 2);
+  assert.equal(fromLegacy.posTier, 'extra');
 
-  // 3. prefsEqual は新 4 キーの差分も検知する
+  // 3. prefsEqual は新キーの差分も検知する
   assert.equal(dev.api.prefsEqual(def, Object.assign({}, def)), true);
   assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { simpleMode: false })), false);
   assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { lowercaseMode: false })), false);
   assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { muted: true })), false);
   assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { idleViewMode: 2 })), false);
+  assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { posTier: 'extra' })), false);
 
   // 4. applyServerPrefs: 通常起動時は新 4 キーすべてを UI/WASM/audio へ skipSync: true で反映
   dev.modeCalls.length = 0;
@@ -1853,6 +1867,73 @@ test('フェーズ15 静的契約: コースシート即時反映・ヒントcha
     // 5. 検索結果「このパートで練習」が pos: 'all' を渡さず PREF_POS へ正規化する
     assert.doesNotMatch(html, /startPractice\(\{ grade: g, mode: 'normal', part, pos: 'all', count: 20 \}/);
     assert.match(html, /const safePos = PREF_POS\.includes\(String\(quiz\.pos\)\) \? String\(quiz\.pos\) : 'noun';\s*\n\s*closeAllSheets\(\);\s*\n\s*startPractice\(\{ grade: g, mode: 'normal', part, pos: safePos, count: 20 \}, true\);/);
+  }
+});
+
+test('品詞別 posTier のクラウド往復同期と旧 12 キークライアント互換保持', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    // 1. 端末A: 品詞別「発展（extra）」を保存 → 端末B でログインして復元
+    const devA = createDeviceHarness(baseUrl, { initialNow: 1760012000000 });
+    devA.api.setAuthMode('register');
+    devA.els.syncNickEl.value = 'postier_user';
+    devA.els.syncPinEl.value = '1234';
+    await devA.api.submitAuth();
+
+    devA.advanceTime(1000);
+    assert.equal(devA.api.commitUserPrefChange({ grade: '3', mode: 'pos', pos: 'noun', posTier: 'extra' }, { reason: 'course_change', skipSync: true }), true);
+    const saveRes = await devA.api.syncWithServer({ reason: 'course_change' });
+    assert.equal(saveRes.ok, true);
+    assert.equal(mock.learners.get('postier_user').prefs.posTier, 'extra');
+
+    const devB = createDeviceHarness(baseUrl, { initialNow: 1760012010000 });
+    devB.api.setAuthMode('login');
+    devB.els.syncNickEl.value = 'postier_user';
+    devB.els.syncPinEl.value = '1234';
+    await devB.api.submitAuth();
+    assert.equal(devB.store.prefs.mode, 'pos');
+    assert.equal(devB.store.prefs.pos, 'noun');
+    assert.equal(devB.store.prefs.posTier, 'extra', '別端末で posTier=extra が復元される');
+    assert.equal(devB.quiz.posTier, 'extra', 'quiz へ posTier=extra が反映される');
+    assert.equal(devB.draftCourse.posTier, 'extra', 'draftCourse へ posTier=extra が反映される');
+
+    // 2. 旧 12 キークライアント（posTier 未送信）が新しい時刻で同期してもサーバー上の posTier=extra が保持される
+    const legacyRes = await fetch(`${baseUrl}/sync.php`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: devB.store.learner.token,
+        stats: {},
+        sessions: [],
+        prefs: {
+          grade: '4', mode: 'pos', weakScope: 'all', lastGradeMode: 'pos',
+          part: 0, pos: 'adj', count: 20, hintEnabled: true,
+          simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+        },
+        prefsUpdatedAt: 1760012020000,
+      }),
+    });
+    const legacyData = await legacyRes.json();
+    assert.equal(legacyData.ok, true);
+    assert.equal(legacyData.prefs.grade, '4');
+    assert.equal(legacyData.prefs.pos, 'adj');
+    assert.equal(legacyData.prefs.posTier, 'extra', '旧12キークライアント送信でも既存 posTier=extra が消えない');
+
+    // 3. 共有端末でログアウトすると quiz.posTier / store.prefs.posTier も core にリセットされる
+    const shared = createDeviceHarness(baseUrl, { initialNow: 1760012030000, isShared: true });
+    shared.api.setAuthMode('login');
+    shared.els.syncNickEl.value = 'postier_user';
+    shared.els.syncPinEl.value = '1234';
+    await shared.api.submitAuth();
+    assert.equal(shared.store.prefs.posTier, 'extra');
+    assert.equal(shared.quiz.posTier, 'extra');
+    shared.api.handleLogout();
+    assert.equal(shared.store.prefs.posTier, 'core');
+    assert.equal(shared.quiz.posTier, 'core');
+    assert.equal(shared.draftCourse.posTier, 'core');
+  } finally {
+    await mock.close();
   }
 });
 

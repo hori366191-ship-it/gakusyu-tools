@@ -36,7 +36,7 @@
 
 ## 5. コース選択・UI設定（prefs）のクラウド同期（フェーズ11〜14）
 - スキーマ: `learners` へ `prefs_json TEXT NOT NULL DEFAULT ''` と `prefs_updated_at INTEGER NOT NULL DEFAULT 0` を冪等マイグレーション（`app19_migrate_schema`）で追加。旧DBにも `ALTER TABLE` で安全に追加される。
-- `sync.php`: 入力 JSON の `prefs`（連想配列）と `prefsUpdatedAt`（UNIX ミリ秒整数）を受け付ける。`app19_sanitize_prefs($raw, $existing)` がホワイトリスト（コース系 8 項目：`grade` = 5/4/3/pre2/2/pre1、`mode` = normal/weak/pos/test、`weakScope` = all または級ID、`lastGradeMode` = normal/pos/test、`part` = 0〜500、`pos` = noun/verb/adj/adv/other、`count` = 10/20、`hintEnabled` = bool、および UI 好み 4 項目：`simpleMode` = bool、`lowercaseMode` = bool、`muted` = bool、`idleViewMode` = 0〜4）のみ取り込み、未送信キーは既存保存値を維持（未保存なら既定値）、範囲外・未知の値は既定値へ落とす。
+- `sync.php`: 入力 JSON の `prefs`（連想配列）と `prefsUpdatedAt`（UNIX ミリ秒整数）を受け付ける。`app19_sanitize_prefs($raw, $existing)` がホワイトリスト（コース系 9 項目：`grade` = 5/4/3/pre2/2/pre1、`mode` = normal/weak/pos/test、`weakScope` = all または級ID、`lastGradeMode` = normal/pos/test、`part` = 0〜500、`pos` = noun/verb/adj/adv/other、`posTier` = core/extra、`count` = 10/20、`hintEnabled` = bool、および UI 好み 4 項目：`simpleMode` = bool、`lowercaseMode` = bool、`muted` = bool、`idleViewMode` = 0〜4）のみ取り込み、未送信キーは既存保存値を維持（未保存なら既定値）、範囲外・未知の値は既定値へ落とす。
 - 競合解決は Last-Write-Wins：`prefsUpdatedAt >` サーバー保持の `prefs_updated_at`（かつ有効な prefs あり）の場合のみ保存。`prefsUpdatedAt <= 0` や未送信時は上書きしない。
 - `stats.php`（`sync.php` も同ハンドラ経由で返却）は `prefs`（JSON デコード済み配列・未保存または空文字なら `null`）と `prefsUpdatedAt`（整数）を返す。
 
@@ -45,7 +45,7 @@
 - 既存 SQLite DB は `app19_db()` → `app19_migrate_schema()` の初回アクセスで冪等に 1 回だけ自動移行される（`schema_meta` の `word_id_migration_v1` マーカー方式・2 回目以降は即スキップ）。衝突時は `last_at` 優先（同値なら `attempts` が多い方）で 1 行へ統合。
 - `sync.php` / `record.php` は受信した旧 `word_id` を `app19_canonical_word_id()` で新 `word_id` へ正規化してから保存する（クライアント更新後も同じ JSON を配置しておけば旧 ID のままでも新 ID に寄る）。
 
-## 7. 結合テスト（全 39 項目）
+## 7. 結合テスト（全 40 項目）
 ```bash
 php site-src/app19/api/test_api.php
 ```

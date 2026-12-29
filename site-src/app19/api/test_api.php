@@ -672,6 +672,47 @@ assert_eq($syncLegacy8['body']['prefs']['simpleMode'], false, 'legacy 8-key pres
 assert_eq($syncLegacy8['body']['prefs']['lowercaseMode'], false, 'legacy 8-key preserves existing lowercaseMode');
 assert_eq($syncLegacy8['body']['prefs']['muted'], true, 'legacy 8-key preserves existing muted');
 assert_eq($syncLegacy8['body']['prefs']['idleViewMode'], 2, 'legacy 8-key preserves existing idleViewMode');
+assert_eq($syncLegacy8['body']['prefs']['posTier'], 'core', 'legacy 8-key defaults posTier to core');
+
+// 40. 品詞別 tier 設定（posTier: core/extra）のサニタイズ・保存・取得・旧12キークライアント互換保持
+$sanPosExtra = app19_sanitize_prefs(['mode' => 'pos', 'pos' => 'noun', 'posTier' => 'extra']);
+assert_eq($sanPosExtra['posTier'], 'extra', 'sanitize posTier keeps extra');
+$sanPosInvalid = app19_sanitize_prefs(['mode' => 'pos', 'posTier' => 'invalid']);
+assert_eq($sanPosInvalid['posTier'], 'core', 'sanitize invalid posTier falls back to core');
+$sanPosFallback = app19_sanitize_prefs(['grade' => '3'], ['posTier' => 'extra']);
+assert_eq($sanPosFallback['posTier'], 'extra', 'sanitize missing posTier preserves existing extra');
+$sanPosInvalidFallback = app19_sanitize_prefs(['grade' => '3'], ['posTier' => 'broken']);
+assert_eq($sanPosInvalidFallback['posTier'], 'core', 'sanitize broken existing posTier falls back to core');
+
+$syncPosTier = app19_handle_sync([
+    'token' => $pToken,
+    'prefs' => [
+        'grade' => '3', 'mode' => 'pos', 'weakScope' => 'all', 'lastGradeMode' => 'pos',
+        'part' => 0, 'pos' => 'noun', 'count' => 10, 'hintEnabled' => true,
+        'simpleMode' => false, 'lowercaseMode' => false, 'muted' => true, 'idleViewMode' => 2,
+        'posTier' => 'extra',
+    ],
+    'prefsUpdatedAt' => 1760000003000,
+], $pdo);
+assert_eq($syncPosTier['status'], 200, 'sync posTier extra status');
+assert_eq($syncPosTier['body']['prefs']['posTier'], 'extra', 'sync saves posTier extra');
+$stPosTier = app19_handle_stats(['token' => $pToken], $pdo);
+assert_eq($stPosTier['body']['prefs']['posTier'], 'extra', 'stats returns saved posTier extra');
+
+// 旧 12 キークライアントからの送信（posTier 欠損・新しい prefsUpdatedAt）でも既存 posTier=extra が保持される
+$syncLegacy12 = app19_handle_sync([
+    'token' => $pToken,
+    'prefs' => [
+        'grade' => '4', 'mode' => 'pos', 'weakScope' => 'all', 'lastGradeMode' => 'pos',
+        'part' => 0, 'pos' => 'adj', 'count' => 20, 'hintEnabled' => true,
+        'simpleMode' => true, 'lowercaseMode' => true, 'muted' => false, 'idleViewMode' => 1,
+    ],
+    'prefsUpdatedAt' => 1760000004000,
+], $pdo);
+assert_eq($syncLegacy12['status'], 200, 'sync legacy 12-key status');
+assert_eq($syncLegacy12['body']['prefs']['grade'], '4', 'legacy 12-key updates grade');
+assert_eq($syncLegacy12['body']['prefs']['pos'], 'adj', 'legacy 12-key updates pos');
+assert_eq($syncLegacy12['body']['prefs']['posTier'], 'extra', 'legacy 12-key preserves existing posTier extra');
 
 // 一時ファイルの後片付け
 if (is_dir($tmpBackupDir)) {
@@ -684,4 +725,4 @@ if (is_dir($tmpBackupDir)) {
 @unlink($tmpDb);
 @unlink($tmpDb . '-wal');
 @unlink($tmpDb . '-shm');
-echo "ALL_PHP_API_TESTS_PASSED (39/39)\n";
+echo "ALL_PHP_API_TESTS_PASSED (40/40)\n";

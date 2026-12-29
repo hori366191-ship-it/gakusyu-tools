@@ -837,9 +837,14 @@ test('右下コースボタンのラベル整形: formatCornerCourseLabel が現
   assert.equal(label({ grade: '3', mode: 'normal', part: 2 }), '★3 P2 ▾');
   assert.equal(label({ grade: 'pre1', mode: 'normal', part: 0 }), '★6 おまかせ ▾');
 
-  // 2. 品詞別・実力テスト
+  // 2. 品詞別（基本／発展）・実力テスト
   assert.equal(label({ grade: '4', mode: 'pos', pos: 'noun' }), '★2 名詞 ▾');
+  assert.equal(label({ grade: '4', mode: 'pos', pos: 'noun', posTier: 'core' }), '★2 名詞 ▾');
+  assert.equal(label({ grade: '4', mode: 'pos', pos: 'noun', posTier: 'extra' }), '★2 発展名詞 ▾');
   assert.equal(label({ grade: '2', mode: 'pos', pos: 'verb' }), '★5 動詞 ▾');
+  assert.equal(label({ grade: '2', mode: 'pos', pos: 'verb', posTier: 'extra' }), '★5 発展動詞 ▾');
+  assert.equal(label({ grade: '3', mode: 'pos', pos: 'adj', posTier: 'extra' }), '★3 発展形容詞 ▾');
+  assert.equal(label({ grade: '3', mode: 'pos', pos: 'adj', posTier: 'invalid' }), '★3 形容詞 ▾');
   assert.equal(label({ grade: '5', mode: 'test' }), '★1 テスト ▾');
 
   // 3. 苦手集中（全レベル / 級指定）
@@ -4225,16 +4230,58 @@ test('フェーズ13 出題ルール: 実力テストは基本のみ・発展パ
   assert.equal(p1.length, 5);
   assert.ok(p1.every((w) => w.tier === 'core' && w.part === 1));
 
-  // 4. 品詞別: 基本語の未習得を優先し、発展語はその後に回す
-  const posQ = ui.buildQueuePure(
+    // 4. 品詞別: posTier='core'（省略時含む）と posTier='extra' で完全分離出題・0 語品詞は空配列返却
+  const posCoreDefault = ui.buildQueuePure(
     { grade: '5', mode: 'pos', pos: 'noun', count: 20 },
     { meta, words, stats: {}, shuffle: (a) => a },
   );
-  assert.equal(posQ.length, 17);
-  const firstExtraIdx = posQ.findIndex((w) => w.tier === 'extra');
-  assert.ok(firstExtraIdx > 0, '発展語が基本語より前に出ている');
-  assert.ok(posQ.slice(0, firstExtraIdx).every((w) => w.tier === 'core'));
-  assert.ok(posQ.slice(firstExtraIdx).every((w) => w.tier === 'extra'));
+  assert.equal(posCoreDefault.length, 15, 'posTier省略時は基本(core)のみ15語');
+  assert.ok(posCoreDefault.every((w) => w.tier !== 'extra'), 'posTier省略時に発展語が混ざらない');
+
+  const posCoreExplicit = ui.buildQueuePure(
+    { grade: '5', mode: 'pos', pos: 'noun', posTier: 'core', count: 20 },
+    { meta, words, stats: {}, shuffle: (a) => a },
+  );
+  assert.equal(posCoreExplicit.length, 15);
+  assert.ok(posCoreExplicit.every((w) => w.tier === 'core'));
+
+  const posExtra = ui.buildQueuePure(
+    { grade: '5', mode: 'pos', pos: 'noun', posTier: 'extra', count: 20 },
+    { meta, words, stats: {}, shuffle: (a) => a },
+  );
+  assert.equal(posExtra.length, 2, 'posTier=extra は発展語のみ2語');
+  assert.ok(posExtra.every((w) => w.tier === 'extra'), 'posTier=extra に基本語が混ざらない');
+
+  // 該当品詞×tier が 0 語の場合は空配列（他モードへフォールバックしない）
+  const posEmpty = ui.buildQueuePure(
+    { grade: '5', mode: 'pos', pos: 'verb', posTier: 'extra', count: 10 },
+    { meta, words, stats: {}, shuffle: (a) => a },
+  );
+  assert.equal(posEmpty.length, 0, '0語品詞×extraは空配列を返す');
+
+  // posTier='extra' でも 4 優先帯（苦手→未出題→学習中→習得済み）が正しく機能する
+  const extraPriorityWords = [
+    { id: 'e3:x_mast:noun', grade: '3', part: 27, pos: 'noun', tier: 'extra', en: 'xmast', ja: '習得' },
+    { id: 'e3:x_learn:noun', grade: '3', part: 27, pos: 'noun', tier: 'extra', en: 'xlearn', ja: '学習' },
+    { id: 'e3:x_unseen:noun', grade: '3', part: 27, pos: 'noun', tier: 'extra', en: 'xunseen', ja: '未出題' },
+    { id: 'e3:x_weak:noun', grade: '3', part: 27, pos: 'noun', tier: 'extra', en: 'xweak', ja: '苦手' },
+    { id: 'e3:c_weak:noun', grade: '3', part: 1, pos: 'noun', tier: 'core', en: 'cweak', ja: '基本苦手' },
+  ];
+  const extraPriorityStats = {
+    'e3:x_mast:noun': { status: 'mastered', attempts: 3, correct: 3, wrong: 0, lastAt: 100 },
+    'e3:x_learn:noun': { status: 'learning', attempts: 1, correct: 1, wrong: 0, lastAt: 100 },
+    'e3:x_weak:noun': { status: 'weak', attempts: 1, correct: 0, wrong: 1, lastAt: 100 },
+    'e3:c_weak:noun': { status: 'weak', attempts: 2, correct: 0, wrong: 2, lastAt: 100 },
+  };
+  const extraOrdered = ui.buildQueuePure(
+    { grade: '3', mode: 'pos', pos: 'noun', posTier: 'extra', count: 10 },
+    { meta: { grade: '3', parts: 27, coreParts: 26 }, words: extraPriorityWords, stats: extraPriorityStats, shuffle: (a) => a },
+  );
+  assert.deepEqual(
+    Array.from(extraOrdered, (w) => w.id),
+    ['e3:x_weak:noun', 'e3:x_unseen:noun', 'e3:x_learn:noun', 'e3:x_mast:noun'],
+    '品詞別 extra も 4 優先帯順（苦手→未出題→学習中→習得済み）で core を混ぜない',
+  );
 
   // 5. 苦手集中: 基本・発展問わず苦手な語すべてから出題
   const weakQ = ui.buildQueuePure(
@@ -4361,6 +4408,19 @@ test('フェーズ13 発展 UI 契約: コース分離・コースラベル・�
 
     // 8. フェーズ12 エッジケース: 紙ズーム中は右上 .play-bar を隠して「戻る ×」との重なりを防ぐ
     assert.match(html, /body\.is-paper-zoom \.play-bar \{\s*\n\s*opacity: 0; pointer-events: none;\s*\n\s*\}/);
+
+    // 9. 品詞別（mode === 'pos'）基本／発展切替と 0 語ガードの静的契約
+    assert.match(html, /var PREF_POS_TIERS = \['core', 'extra'\];/);
+    assert.match(html, /const defaultPrefs = \{[\s\S]*?idleViewMode: 0,\s*\n\s*posTier: 'core',/);
+    assert.match(html, /function defaultPrefs\(\) \{[\s\S]*?idleViewMode: 0,\s*\n\s*posTier: 'core',/);
+    assert.match(html, /data-pos-tier="core"/);
+    assert.match(html, /data-pos-tier="extra"/);
+    assert.match(html, /function ensureValidDraftPos\(commitIfChanged\)/);
+    assert.match(html, /if \(queue\.length \|\| cfg\.mode === 'weak' \|\| cfg\.mode === 'pos'\) return queue;/);
+    assert.match(html, /if \(nextMode === 'pos'\) \{[\s\S]*?if \(posPool\.length === 0\) \{[\s\S]*?openCourseSheet\(\);[\s\S]*?return false;/);
+    assert.match(html, /if \(btn\.dataset\.posTier\) \{[\s\S]*?ensureValidDraftPos\(false\);[\s\S]*?commitDraftCourseChange\(\);/);
+    assert.match(html, /if \(btn\.dataset\.pos\) \{\s*\n\s*if \(btn\.disabled\) return;/);
+    assert.match(html, /label \+= \(quiz\.posTier === 'extra'\) \? ` 発展\$\{posLabel\}` : ` \$\{posLabel\}`;/);
   }
 });
 
