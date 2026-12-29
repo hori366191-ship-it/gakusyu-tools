@@ -622,6 +622,57 @@ $recNewMigRow = $recNewMig->fetch(PDO::FETCH_ASSOC);
 assert_eq((int)($recNewMigRow['attempts'] ?? 0), 1, 'record stores canonical word_id row');
 assert_eq((string)($recNewMigRow['status'] ?? ''), 'weak', 'record applies answer state on canonical word_id');
 
+// 39. ユーザー設定4キー（simpleMode / lowercaseMode / muted / idleViewMode）の正規化・クランプ・保存・取得・旧8キー部分送信時の保持
+$san4High = app19_sanitize_prefs([
+    'grade' => '4', 'simpleMode' => false, 'lowercaseMode' => 0, 'muted' => true, 'idleViewMode' => 99,
+]);
+assert_eq($san4High['simpleMode'], false, 'sanitize simpleMode false');
+assert_eq($san4High['lowercaseMode'], false, 'sanitize lowercaseMode false');
+assert_eq($san4High['muted'], true, 'sanitize muted true');
+assert_eq($san4High['idleViewMode'], 4, 'sanitize idleViewMode clamps 99 -> 4');
+$san4Low = app19_sanitize_prefs(['idleViewMode' => -2]);
+assert_eq($san4Low['simpleMode'], true, 'sanitize simpleMode defaults true');
+assert_eq($san4Low['lowercaseMode'], true, 'sanitize lowercaseMode defaults true');
+assert_eq($san4Low['muted'], false, 'sanitize muted defaults false');
+assert_eq($san4Low['idleViewMode'], 0, 'sanitize idleViewMode clamps -2 -> 0');
+
+$syncExt1 = app19_handle_sync([
+    'token' => $pToken,
+    'prefs' => [
+        'grade' => '3', 'mode' => 'normal', 'weakScope' => 'all', 'lastGradeMode' => 'normal',
+        'part' => 2, 'pos' => 'noun', 'count' => 10, 'hintEnabled' => true,
+        'simpleMode' => false, 'lowercaseMode' => false, 'muted' => true, 'idleViewMode' => 2,
+    ],
+    'prefsUpdatedAt' => 1760000001000,
+], $pdo);
+assert_eq($syncExt1['status'], 200, 'sync extended prefs status');
+assert_eq($syncExt1['body']['prefs']['simpleMode'], false, 'sync saves simpleMode');
+assert_eq($syncExt1['body']['prefs']['lowercaseMode'], false, 'sync saves lowercaseMode');
+assert_eq($syncExt1['body']['prefs']['muted'], true, 'sync saves muted');
+assert_eq($syncExt1['body']['prefs']['idleViewMode'], 2, 'sync saves idleViewMode');
+$stExt = app19_handle_stats(['token' => $pToken], $pdo);
+assert_eq($stExt['body']['prefs']['simpleMode'], false, 'stats returns simpleMode');
+assert_eq($stExt['body']['prefs']['lowercaseMode'], false, 'stats returns lowercaseMode');
+assert_eq($stExt['body']['prefs']['muted'], true, 'stats returns muted');
+assert_eq($stExt['body']['prefs']['idleViewMode'], 2, 'stats returns idleViewMode');
+
+// 旧 8 キークライアントからの部分送信（新しい prefsUpdatedAt）でも既存の新 4 キーが消えずに保持される
+$syncLegacy8 = app19_handle_sync([
+    'token' => $pToken,
+    'prefs' => [
+        'grade' => '2', 'mode' => 'pos', 'weakScope' => 'all', 'lastGradeMode' => 'pos',
+        'part' => 0, 'pos' => 'verb', 'count' => 20, 'hintEnabled' => false,
+    ],
+    'prefsUpdatedAt' => 1760000002000,
+], $pdo);
+assert_eq($syncLegacy8['status'], 200, 'sync legacy 8-key status');
+assert_eq($syncLegacy8['body']['prefs']['grade'], '2', 'legacy 8-key updates grade');
+assert_eq($syncLegacy8['body']['prefs']['pos'], 'verb', 'legacy 8-key updates pos');
+assert_eq($syncLegacy8['body']['prefs']['simpleMode'], false, 'legacy 8-key preserves existing simpleMode');
+assert_eq($syncLegacy8['body']['prefs']['lowercaseMode'], false, 'legacy 8-key preserves existing lowercaseMode');
+assert_eq($syncLegacy8['body']['prefs']['muted'], true, 'legacy 8-key preserves existing muted');
+assert_eq($syncLegacy8['body']['prefs']['idleViewMode'], 2, 'legacy 8-key preserves existing idleViewMode');
+
 // 一時ファイルの後片付け
 if (is_dir($tmpBackupDir)) {
     $backupFiles = glob($tmpBackupDir . '/*');
@@ -633,4 +684,4 @@ if (is_dir($tmpBackupDir)) {
 @unlink($tmpDb);
 @unlink($tmpDb . '-wal');
 @unlink($tmpDb . '-shm');
-echo "ALL_PHP_API_TESTS_PASSED (38/38)\n";
+echo "ALL_PHP_API_TESTS_PASSED (39/39)\n";

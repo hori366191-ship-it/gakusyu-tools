@@ -5,10 +5,12 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/stats.php';
 
-// フェーズ11：コース選択（prefs）のホワイトリスト正規化
-// 安全な既知キーのみ取り込み、範囲外・未知の値は既定値（★1 おまかせ相当）へ落とす。配列以外は null
-function app19_sanitize_prefs($raw): ?array {
+// フェーズ11〜14：ユーザー設定（prefs 12キー）のホワイトリスト正規化
+// 安全な既知キーのみ取り込み、範囲外・未知の値は既定値へ落とす。配列以外は null
+// $raw に新 4 キーが欠けている場合（旧クライアント 8 キー送信等）は $existing に値があれば維持する
+function app19_sanitize_prefs($raw, ?array $existing = null): ?array {
     if (!is_array($raw)) return null;
+    $ex = is_array($existing) ? $existing : [];
     $grade = (string)($raw['grade'] ?? '');
     $mode = (string)($raw['mode'] ?? '');
     $weakScope = (string)($raw['weakScope'] ?? '');
@@ -17,6 +19,23 @@ function app19_sanitize_prefs($raw): ?array {
     $part = (int)($raw['part'] ?? 0);
     $count = (int)($raw['count'] ?? 10);
     $hintEnabled = array_key_exists('hintEnabled', $raw) ? (bool)$raw['hintEnabled'] : true;
+
+    $simpleMode = array_key_exists('simpleMode', $raw)
+        ? (bool)$raw['simpleMode']
+        : (array_key_exists('simpleMode', $ex) ? (bool)$ex['simpleMode'] : true);
+    $lowercaseMode = array_key_exists('lowercaseMode', $raw)
+        ? (bool)$raw['lowercaseMode']
+        : (array_key_exists('lowercaseMode', $ex) ? (bool)$ex['lowercaseMode'] : true);
+    $muted = array_key_exists('muted', $raw)
+        ? (bool)$raw['muted']
+        : (array_key_exists('muted', $ex) ? (bool)$ex['muted'] : false);
+    if (array_key_exists('idleViewMode', $raw)) {
+        $idleViewMode = max(0, min(4, (int)$raw['idleViewMode']));
+    } elseif (array_key_exists('idleViewMode', $ex)) {
+        $idleViewMode = max(0, min(4, (int)$ex['idleViewMode']));
+    } else {
+        $idleViewMode = 0;
+    }
 
     $grades = ['5', '4', '3', 'pre2', '2', 'pre1'];
     $modes = ['normal', 'weak', 'pos', 'test'];
@@ -35,6 +54,10 @@ function app19_sanitize_prefs($raw): ?array {
         'pos' => in_array($pos, $poses, true) ? $pos : 'noun',
         'count' => ($count === 20) ? 20 : 10,
         'hintEnabled' => $hintEnabled,
+        'simpleMode' => $simpleMode,
+        'lowercaseMode' => $lowercaseMode,
+        'muted' => $muted,
+        'idleViewMode' => $idleViewMode,
     ];
 }
 
@@ -46,7 +69,7 @@ function app19_handle_sync(array $in, PDO $pdo): array {
     $lid = $auth['learner_id'];
     $clientStats = is_array($in['stats'] ?? null) ? $in['stats'] : [];
     $clientSessions = is_array($in['sessions'] ?? null) ? $in['sessions'] : [];
-    $clientPrefs = app19_sanitize_prefs($in['prefs'] ?? null);
+    $clientPrefsRaw = $in['prefs'] ?? null;
     $clientPrefsAt = (int)($in['prefsUpdatedAt'] ?? 0);
     $validStatus = ['new', 'weak', 'learning', 'mastered'];
 
@@ -143,19 +166,30 @@ function app19_handle_sync(array $in, PDO $pdo): array {
             ]);
         }
 
-        // フェーズ11：コース選択（prefs）は Last-Write-Wins
+        // フェーズ11〜14：ユーザー設定（prefs）は Last-Write-Wins
         // クライアントの prefsUpdatedAt がサーバー保持値より新しい場合のみ保存する
-        if ($clientPrefs !== null && $clientPrefsAt > 0) {
-            $curPrefs = $pdo->prepare('SELECT prefs_updated_at FROM learners WHERE id = ?');
+        // 旧 8 キークライアントからの送信時は既存の prefs_json を参照して新 4 キーを保持する
+        if (is_array($clientPrefsRaw) && $clientPrefsAt > 0) {
+            $curPrefs = $pdo->prepare('SELECT prefs_json, prefs_updated_at FROM learners WHERE id = ?');
             $curPrefs->execute([$lid]);
-            $curPrefsAt = (int)$curPrefs->fetchColumn();
+            $curRow = $curPrefs->fetch();
+            $curPrefsAt = (int)($curRow['prefs_updated_at'] ?? 0);
             if ($clientPrefsAt > $curPrefsAt) {
-                $upPrefs = $pdo->prepare('UPDATE learners SET prefs_json = ?, prefs_updated_at = ? WHERE id = ?');
-                $upPrefs->execute([
-                    json_encode($clientPrefs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    $clientPrefsAt,
-                    $lid,
-                ]);
+                $existingPrefs = null;
+                $rawExisting = (string)($curRow['prefs_json'] ?? '');
+                if ($rawExisting !== '') {
+                    $decodedExisting = json_decode($rawExisting, true);
+                    if (is_array($decodedExisting)) $existingPrefs = $decodedExisting;
+                }
+                $sanitizedPrefs = app19_sanitize_prefs($clientPrefsRaw, $existingPrefs);
+                if ($sanitizedPrefs !== null) {
+                    $upPrefs = $pdo->prepare('UPDATE learners SET prefs_json = ?, prefs_updated_at = ? WHERE id = ?');
+                    $upPrefs->execute([
+                        json_encode($sanitizedPrefs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                        $clientPrefsAt,
+                        $lid,
+                    ]);
+                }
             }
         }
         $pdo->commit();

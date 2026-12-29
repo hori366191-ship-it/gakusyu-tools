@@ -44,9 +44,10 @@ function createMockApp19Server() {
   const tokens = new Map();   // token -> nickname
   const requests = [];
 
-  // PHP app19_sanitize_prefs と同じホワイトリスト正規化（テスト用モック）
-  function sanitizePrefs(raw) {
+  // PHP app19_sanitize_prefs と同じホワイトリスト正規化（12キー＋existing 保持、テスト用モック）
+  function sanitizePrefs(raw, existing = null) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const ex = (existing && typeof existing === 'object' && !Array.isArray(existing)) ? existing : {};
     const grades = ['5', '4', '3', 'pre2', '2', 'pre1'];
     const modes = ['normal', 'weak', 'pos', 'test'];
     const lastModes = ['normal', 'pos', 'test'];
@@ -61,7 +62,15 @@ function createMockApp19Server() {
     const pos = poses.includes(String(raw.pos)) ? String(raw.pos) : 'noun';
     const count = Number(raw.count) === 20 ? 20 : 10;
     const hintEnabled = raw.hintEnabled === undefined ? true : !!raw.hintEnabled;
-    return { grade, mode, weakScope, lastGradeMode, part, pos, count, hintEnabled };
+    const simpleMode = raw.simpleMode !== undefined ? !!raw.simpleMode : (ex.simpleMode !== undefined ? !!ex.simpleMode : true);
+    const lowercaseMode = raw.lowercaseMode !== undefined ? !!raw.lowercaseMode : (ex.lowercaseMode !== undefined ? !!ex.lowercaseMode : true);
+    const muted = raw.muted !== undefined ? !!raw.muted : (ex.muted !== undefined ? !!ex.muted : false);
+    const rawView = raw.idleViewMode !== undefined ? raw.idleViewMode : (ex.idleViewMode !== undefined ? ex.idleViewMode : 0);
+    const idleViewMode = Math.max(0, Math.min(4, Math.round(Number(rawView) || 0)));
+    return {
+      grade, mode, weakScope, lastGradeMode, part, pos, count, hintEnabled,
+      simpleMode, lowercaseMode, muted, idleViewMode,
+    };
   }
 
   const hooks = {
@@ -241,11 +250,11 @@ function createMockApp19Server() {
         });
       }
 
-      // フェーズ11：コース選択 prefs は Last-Write-Wins（PHP app19_handle_sync と同一規則）
+      // フェーズ11〜14：ユーザー設定 prefs は Last-Write-Wins（PHP app19_handle_sync と同一規則）
       if (body.prefs && typeof body.prefs === 'object' && !Array.isArray(body.prefs)) {
         const cPRefsAt = Math.max(0, Math.round(Number(body.prefsUpdatedAt || 0)));
         if (cPRefsAt > 0 && cPRefsAt > lr.prefsUpdatedAt) {
-          lr.prefs = sanitizePrefs(body.prefs);
+          lr.prefs = sanitizePrefs(body.prefs, lr.prefs);
           lr.prefsUpdatedAt = cPRefsAt;
         }
       }
@@ -358,6 +367,8 @@ function createDeviceHarness(apiBase, opts = {}) {
   const toasts = [];
   const renderCounts = { course: 0, karte: 0, pinOut: 0 };
   const modeCalls = [];
+  const audioMuteCalls = [];
+  const idleViewCalls = [];
   const credentialStoreCalls = [];
   const preventSilentCalls = [];
   const FakePasswordCredential = class {
@@ -367,7 +378,11 @@ function createDeviceHarness(apiBase, opts = {}) {
   const store = opts.initialStore || {
     stats: {},
     sessions: [],
-    prefs: { grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal', part: 0, pos: 'noun', count: 10, hintEnabled: true },
+    prefs: {
+      grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+      part: 0, pos: 'noun', count: 10, hintEnabled: true,
+      simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+    },
     prefsUpdatedAt: 0,
     learner: null,
   };
@@ -418,8 +433,13 @@ function createDeviceHarness(apiBase, opts = {}) {
     window: { PasswordCredential: FakePasswordCredential },
     PasswordCredential: FakePasswordCredential,
     lastActivityAt: 0,
-    setSimpleMode(v, p) { modeCalls.push({ kind: 'simple', v: !!v, p: !!p }); },
-    setLowercaseMode(v, p) { modeCalls.push({ kind: 'lower', v: !!v, p: !!p }); },
+    hasExplicitUrlSimple: !!opts.hasExplicitUrlSimple,
+    hasExplicitUrlLower: !!opts.hasExplicitUrlLower,
+    hasExplicitUrlView: !!opts.hasExplicitUrlView,
+    setSimpleMode(v, p) { modeCalls.push({ kind: 'simple', v: !!v, p: (p && typeof p === 'object') ? Object.assign({}, p) : !!p }); },
+    setLowercaseMode(v, p) { modeCalls.push({ kind: 'lower', v: !!v, p: (p && typeof p === 'object') ? Object.assign({}, p) : !!p }); },
+    setAudioMuted(v, o) { audioMuteCalls.push({ v: !!v, opts: o ? Object.assign({}, o) : null }); },
+    setIdleViewMode(v, o) { idleViewCalls.push({ v: Number(v), opts: o ? Object.assign({}, o) : null }); },
     Date: FakeDate,
     setTimeout,
     clearTimeout,
@@ -457,9 +477,15 @@ function createDeviceHarness(apiBase, opts = {}) {
       mergeSessionsFromServer,
       normalizeWordStat,
       normalizeSessionEntry,
+      defaultPrefs,
       normalizePrefs,
+      prefsEqual,
       mergePrefsFromServer,
       applyServerPrefs,
+      commitUserPrefChange,
+      schedulePrefsSync,
+      clearPrefsSyncDebounce,
+      PREFS_SYNC_DEBOUNCE_MS,
       normalizePin,
       isValidPin,
       setAuthMode(m) { authMode = m; },
@@ -491,6 +517,8 @@ function createDeviceHarness(apiBase, opts = {}) {
     toasts,
     renderCounts,
     modeCalls,
+    audioMuteCalls,
+    idleViewCalls,
     credentialStoreCalls,
     preventSilentCalls,
     getNow: () => nowMs,
@@ -551,12 +579,18 @@ test('静的契約検証: template.html とビルド済み site/app19/index.html
     assert.match(html, /syncWithServer\(\{\s*reason:\s*'karte'\s*\}\)/);
     assert.match(html, /syncWithServer\(\{\s*reason:\s*'finish',\s*force:\s*true,\s*session:\s*sessionEntry\s*\}\)/);
     assert.match(html, /syncWithServer\(\{\s*reason:\s*'auth',\s*force:\s*true\s*\}\)/);
-    // フェーズ11：コース確定時の同期トリガと prefs 送信ペイロード
+    // フェーズ11〜14：コース確定＆ユーザー設定4項目の同期トリガと prefs 送信ペイロード
     assert.match(html, /syncWithServer\(\{\s*reason:\s*'course_change'\s*\}\)/);
+    assert.match(html, /syncWithServer\(\{\s*reason:\s*reason \|\| 'prefs_change'\s*\}\)/);
+    assert.match(html, /const PREFS_SYNC_DEBOUNCE_MS = 800;/);
     assert.match(html, /prefs:\s*store\.prefs,\s*prefsUpdatedAt:\s*Math\.max\(0,\s*Math\.round\(Number\(store\.prefsUpdatedAt\) \|\| 0\)\),/);
     assert.match(html, /const prefsAdopted = applyServerPrefs\(res\.data\.prefs,\s*res\.data\.prefsUpdatedAt\);/);
-    // 端末依存設定（簡易・小文字・視点・音）はクラウド同期対象外（prefs に含めない）
-    assert.doesNotMatch(html, /prefs:\s*\{[^}]*simpleMode/);
+    assert.match(html, /function setAudioMuted\(nextMuted, opts = null\)/);
+    assert.match(html, /function setIdleViewMode\(mode, opts = null\)/);
+    assert.match(html, /commitUserPrefChange\(\{ simpleMode, idleViewMode \}\)/);
+    assert.match(html, /commitUserPrefChange\(\{ lowercaseMode \}\)/);
+    assert.match(html, /commitUserPrefChange\(\{ muted: audioState\.muted \}\)/);
+    assert.match(html, /commitUserPrefChange\(\{ idleViewMode \}\)/);
   }
 });
 
@@ -1229,26 +1263,40 @@ test('フェーズ11 prefs 正規化・Last-Write-Wins マージの純粋関数'
     fetch: async () => { throw new Error('offline'); },
   });
 
-  // 1. normalizePrefs: 正常値をそのまま保持
+  // 1. normalizePrefs: 正常値をそのまま保持（12キー）
   assert.deepEqual(
     JSON.parse(JSON.stringify(dev.api.normalizePrefs({
       grade: 'pre1', mode: 'pos', weakScope: 'pre2', lastGradeMode: 'test',
       part: 7, pos: 'adv', count: 20, hintEnabled: false,
+      simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 3,
     }))),
-    { grade: 'pre1', mode: 'pos', weakScope: 'pre2', lastGradeMode: 'test', part: 7, pos: 'adv', count: 20, hintEnabled: false },
+    {
+      grade: 'pre1', mode: 'pos', weakScope: 'pre2', lastGradeMode: 'test',
+      part: 7, pos: 'adv', count: 20, hintEnabled: false,
+      simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 3,
+    },
   );
 
-  // 2. normalizePrefs: 不正・欠損・型違いは既定値（★1 おまかせ）へフォールバック
+  // 2. normalizePrefs: 不正・欠損・型違いは既定値（★1 おまかせ＋新4キー既定値）へフォールバック
   assert.deepEqual(
     JSON.parse(JSON.stringify(dev.api.normalizePrefs({
       grade: 'zzz', mode: 'evil', weakScope: 'xxx', lastGradeMode: 'yyy',
       part: 9999, pos: 'pron', count: 77, hintEnabled: 'yes',
+      idleViewMode: 99,
     }))),
-    { grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal', part: 500, pos: 'noun', count: 10, hintEnabled: true },
+    {
+      grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+      part: 500, pos: 'noun', count: 10, hintEnabled: true,
+      simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 4,
+    },
   );
   assert.deepEqual(
-    JSON.parse(JSON.stringify(dev.api.normalizePrefs({ part: -9, count: 10 }))),
-    { grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal', part: 0, pos: 'noun', count: 10, hintEnabled: true },
+    JSON.parse(JSON.stringify(dev.api.normalizePrefs({ part: -9, count: 10, idleViewMode: -2 }))),
+    {
+      grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+      part: 0, pos: 'noun', count: 10, hintEnabled: true,
+      simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+    },
   );
   assert.equal(dev.api.normalizePrefs(null), null);
   assert.equal(dev.api.normalizePrefs('str'), null);
@@ -1419,12 +1467,13 @@ test('フェーズ11 共有端末: ログイン中は本人のクラウド保存
     assert.equal(changed.prefs.part, 1);
     assert.equal(changed.prefsUpdatedAt, changeAt);
 
-    // 5. 交代／ログアウト: 端末ローカルは defaultPrefs（part: 0）・prefsUpdatedAt=0 へ完全リセット
+    // 5. 交代／ログアウト: 端末ローカルは defaultPrefs（12キー・part: 0）・prefsUpdatedAt=0 へ完全リセット
     shared.api.handleLogout();
     assert.equal(shared.store.learner, null);
     assert.deepEqual(JSON.parse(JSON.stringify(shared.store.prefs)), {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 0, pos: 'noun', count: 10, hintEnabled: true,
+      simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
     });
     assert.equal(shared.store.prefsUpdatedAt, 0, 'ログアウト後は prefsUpdatedAt=0（次の利用者の保存コースを上書きしない）');
     assert.equal(shared.storage.size, 0, '共有端末はログアウトでも localStorage へ書かない');
@@ -1445,3 +1494,158 @@ test('フェーズ11 共有端末: ログイン中は本人のクラウド保存
     await mock.close();
   }
 });
+
+test('フェーズ14 ユーザー設定12キー: normalizePrefs(fallback) / prefsEqual / サーバー採用反映（URL明示優先含む）', () => {
+  const dev = createDeviceHarness('http://127.0.0.1:1', {
+    initialNow: 1760005000000,
+    fetch: async () => { throw new Error('offline'); },
+  });
+
+  // 1. defaultPrefs は 12 キーを返す
+  const def = JSON.parse(JSON.stringify(dev.api.defaultPrefs()));
+  assert.deepEqual(def, {
+    grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+    part: 0, pos: 'noun', count: 10, hintEnabled: true,
+    simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
+  });
+
+  // 2. normalizePrefs の fallback 補完（旧8キーサーバー応答でもローカルの新4キーを維持）
+  const localFb = Object.assign({}, def, { simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 2 });
+  const fromLegacy = JSON.parse(JSON.stringify(dev.api.normalizePrefs({ grade: '3', part: 4 }, localFb)));
+  assert.equal(fromLegacy.grade, '3');
+  assert.equal(fromLegacy.part, 4);
+  assert.equal(fromLegacy.simpleMode, false);
+  assert.equal(fromLegacy.lowercaseMode, false);
+  assert.equal(fromLegacy.muted, true);
+  assert.equal(fromLegacy.idleViewMode, 2);
+
+  // 3. prefsEqual は新 4 キーの差分も検知する
+  assert.equal(dev.api.prefsEqual(def, Object.assign({}, def)), true);
+  assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { simpleMode: false })), false);
+  assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { lowercaseMode: false })), false);
+  assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { muted: true })), false);
+  assert.equal(dev.api.prefsEqual(def, Object.assign({}, def, { idleViewMode: 2 })), false);
+
+  // 4. applyServerPrefs: 通常起動時は新 4 キーすべてを UI/WASM/audio へ skipSync: true で反映
+  dev.modeCalls.length = 0;
+  dev.audioMuteCalls.length = 0;
+  dev.idleViewCalls.length = 0;
+  const adopted = dev.api.applyServerPrefs({
+    grade: '4', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+    part: 1, pos: 'noun', count: 10, hintEnabled: true,
+    simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 3,
+  }, 1760005001000);
+  assert.equal(adopted, true);
+  assert.deepEqual(dev.modeCalls, [
+    { kind: 'simple', v: false, p: { persist: true, skipSync: true } },
+    { kind: 'lower', v: false, p: { persist: true, skipSync: true } },
+  ]);
+  assert.deepEqual(dev.audioMuteCalls, [{ v: true, opts: { skipSync: true } }]);
+  assert.deepEqual(dev.idleViewCalls, [{ v: 3, opts: { skipSync: true, skipCameraGuard: true } }]);
+
+  // 5. URL 明示指定（?simple= / ?lower= / ?view=）がある項目はサーバー採用時でも上書きしない
+  const devUrl = createDeviceHarness('http://127.0.0.1:1', {
+    initialNow: 1760005000000,
+    hasExplicitUrlSimple: true,
+    hasExplicitUrlLower: true,
+    hasExplicitUrlView: true,
+    fetch: async () => { throw new Error('offline'); },
+  });
+  devUrl.api.applyServerPrefs({
+    grade: '2', simpleMode: false, lowercaseMode: false, muted: true, idleViewMode: 4,
+  }, 1760005002000);
+  assert.equal(devUrl.modeCalls.length, 0, 'URL明示の simple/lower は上書きしない');
+  assert.equal(devUrl.idleViewCalls.length, 0, 'URL明示の view は上書きしない');
+  assert.deepEqual(devUrl.audioMuteCalls, [{ v: true, opts: { skipSync: true } }], 'URL未指定の muted は反映される');
+});
+
+test('フェーズ14 ヘッダー設定変更の自動同期（800msデバウンス）・未ログイン非送信・別端末復元・共有端末隔離', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    // 1. 未ログイン時は commitUserPrefChange でローカル更新してもサーバー送信しない
+    const guest = createDeviceHarness(baseUrl, { initialNow: 1760006000000 });
+    const reqBeforeGuest = mock.requests.length;
+    const chGuest = guest.api.commitUserPrefChange({ simpleMode: false, muted: true });
+    assert.equal(chGuest, true);
+    assert.equal(guest.store.prefs.simpleMode, false);
+    assert.equal(guest.store.prefs.muted, true);
+    assert.equal(guest.store.prefsUpdatedAt, 1760006000000);
+    await new Promise((r) => setTimeout(r, 900));
+    assert.equal(mock.requests.length, reqBeforeGuest, '未ログイン時は同期送信しない');
+
+    // 2. ログイン中の端末Aで連続操作 → 800ms デバウンスで 1 回に集約されてサーバーへ保存される
+    const devA = createDeviceHarness(baseUrl, { initialNow: 1760006100000 });
+    devA.api.setAuthMode('register');
+    devA.els.syncNickEl.value = 'ui_prefs_user';
+    devA.els.syncPinEl.value = '1234';
+    await devA.api.submitAuth();
+    const syncCountAfterAuth = mock.requests.filter((r) => r.endpoint === 'sync.php').length;
+
+    devA.advanceTime(1000);
+    assert.equal(devA.api.commitUserPrefChange({ simpleMode: false }), true);
+    devA.advanceTime(100);
+    assert.equal(devA.api.commitUserPrefChange({ lowercaseMode: false }), true);
+    devA.advanceTime(100);
+    assert.equal(devA.api.commitUserPrefChange({ muted: true, idleViewMode: 2 }), true);
+    // 値が変わらない呼び出しは false で時刻も進めない
+    const tsBeforeNoop = devA.store.prefsUpdatedAt;
+    devA.advanceTime(100);
+    assert.equal(devA.api.commitUserPrefChange({ muted: true, idleViewMode: 2 }), false);
+    assert.equal(devA.store.prefsUpdatedAt, tsBeforeNoop);
+
+    // 800ms デバウンス完了を待機 → 1 回だけ sync.php が呼ばれ 4 項目すべて保存される
+    await waitUntil(() => mock.requests.filter((r) => r.endpoint === 'sync.php').length > syncCountAfterAuth, 2500);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(mock.requests.filter((r) => r.endpoint === 'sync.php').length, syncCountAfterAuth + 1, '連続操作はデバウンスで1回に集約');
+    const saved = mock.learners.get('ui_prefs_user').prefs;
+    assert.equal(saved.simpleMode, false);
+    assert.equal(saved.lowercaseMode, false);
+    assert.equal(saved.muted, true);
+    assert.equal(saved.idleViewMode, 2);
+
+    // 3. 端末B（別端末）でログイン → 新 4 項目も含め即復元＆UI 反映される
+    const devB = createDeviceHarness(baseUrl, { initialNow: 1760006200000 });
+    devB.api.setAuthMode('login');
+    devB.els.syncNickEl.value = 'ui_prefs_user';
+    devB.els.syncPinEl.value = '1234';
+    await devB.api.submitAuth();
+    assert.equal(devB.store.prefs.simpleMode, false);
+    assert.equal(devB.store.prefs.lowercaseMode, false);
+    assert.equal(devB.store.prefs.muted, true);
+    assert.equal(devB.store.prefs.idleViewMode, 2);
+    assert.ok(devB.audioMuteCalls.some((c) => c.v === true && c.opts && c.opts.skipSync === true));
+    assert.ok(devB.idleViewCalls.some((c) => c.v === 2 && c.opts && c.opts.skipSync === true));
+
+    // 4. 共有端末（?shared=1）では設定変更＆デバウンス同期後も localStorage へ一切書かず、ログアウトで全リセットされる
+    const shared = createDeviceHarness(baseUrl, { initialNow: 1760006300000, isShared: true });
+    shared.api.setAuthMode('login');
+    shared.els.syncNickEl.value = 'ui_prefs_user';
+    shared.els.syncPinEl.value = '1234';
+    await shared.api.submitAuth();
+    assert.equal(shared.store.prefs.muted, true);
+    assert.equal(shared.storage.size, 0, '共有端末はログイン・サーバー復元後も localStorage 不使用');
+
+    shared.advanceTime(5000);
+    const syncBeforeSharedChange = mock.requests.filter((r) => r.endpoint === 'sync.php').length;
+    shared.api.commitUserPrefChange({ muted: false, idleViewMode: 4 });
+    assert.equal(shared.storage.size, 0, '共有端末は設定変更時も localStorage へ書かない');
+    await waitUntil(() => mock.requests.filter((r) => r.endpoint === 'sync.php').length > syncBeforeSharedChange, 2500);
+    assert.equal(mock.learners.get('ui_prefs_user').prefs.muted, false);
+    assert.equal(mock.learners.get('ui_prefs_user').prefs.idleViewMode, 4);
+
+    shared.audioMuteCalls.length = 0;
+    shared.idleViewCalls.length = 0;
+    shared.api.handleLogout();
+    assert.equal(shared.store.prefs.simpleMode, true);
+    assert.equal(shared.store.prefs.lowercaseMode, true);
+    assert.equal(shared.store.prefs.muted, false);
+    assert.equal(shared.store.prefs.idleViewMode, 0);
+    assert.deepEqual(shared.audioMuteCalls, [{ v: false, opts: { skipSync: true } }]);
+    assert.deepEqual(shared.idleViewCalls, [{ v: 0, opts: { skipSync: true, skipCameraGuard: true } }]);
+    assert.equal(shared.storage.size, 0, '共有端末はログアウト後も localStorage 不使用');
+  } finally {
+    await mock.close();
+  }
+});
+

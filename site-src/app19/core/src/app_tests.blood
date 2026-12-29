@@ -1445,6 +1445,61 @@ test "gyro tilt and peek clamp follow snap and preserve rest sleep" {
     }
 }
 
+// フェーズ13 Tier 1: ジャイロ横傾き（yaw）のクランプ／追従スナップ／busy／静止スリープ／カメラ eye.x 変化
+test "gyro tilt xy clamps yaw follows snaps and rotates camera yaw" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(121204, false)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1280, 900, 1280, 900)
+        let settled: bool = false
+        for _ in 0u32..200 {
+            if app19.app.app_frame(mut st, 0.03, 1) == 0 { settled = true; break }
+        }
+        assert settled
+        assert app19.app.app_is_busy(st) == 0
+        let eye_x0: f32 = st.render.last_eye.x
+
+        // クランプ：pitch ±0.12 rad / yaw ±0.08 rad
+        app19.app.app_set_gyro_tilt_xy(mut st, 9.0, 9.0)
+        assert st.mech.gyro_pitch_target == 0.12
+        assert st.mech.gyro_yaw_target == 0.08
+        app19.app.app_set_gyro_tilt_xy(mut st, -9.0, -9.0)
+        assert st.mech.gyro_pitch_target == -0.12
+        assert st.mech.gyro_yaw_target == -0.08
+        // 差分 0.002 未満は無視（target 据え置き）
+        app19.app.app_set_gyro_tilt_xy(mut st, -0.121, -0.081)
+        assert st.mech.gyro_pitch_target == -0.12 && st.mech.gyro_yaw_target == -0.08
+        // 横（yaw）だけの変化でも busy になり追従・スナップする
+        app19.app.app_set_gyro_tilt_xy(mut st, 0.0, 0.08)
+        assert st.mech.gyro_pitch_target == 0.0 && st.mech.gyro_yaw_target == 0.08
+        assert app19.app.app_is_busy(st) == 1
+        let converged: bool = false
+        for _ in 0u32..200 {
+            if !app19.physics.mech_step(mut st.mech, 0.02) { converged = true; break }
+        }
+        assert converged
+        assert st.mech.gyro_yaw == 0.08
+        assert app19.app.app_is_busy(st) == 0
+
+        // gyro_yaw 適用時にカメラ eye.x が変化する（Y軸回りピボット回転）
+        let _ = app19.app.app_frame(mut st, 0.03, 1)
+        let eye_x1: f32 = st.render.last_eye.x
+        assert std.f32.abs(eye_x1 - eye_x0) > 0.01
+
+        // 0 へ戻すと再び収束して静止スリープ復帰
+        app19.app.app_set_gyro_tilt_xy(mut st, 0.0, 0.0)
+        let rest_again: bool = false
+        for _ in 0u32..200 {
+            if app19.app.app_frame(mut st, 0.03, 1) == 0 { rest_again = true; break }
+        }
+        assert rest_again
+        assert st.mech.gyro_yaw == 0.0 && st.mech.gyro_yaw_target == 0.0
+        assert st.mech.gyro_pitch == 0.0 && st.mech.gyro_pitch_target == 0.0
+    }
+}
+
 // フェーズ12 Tier 1: 待機↔練習ズーム遷移の縦のぞき込み弧は端点一致・中間点有限・横揺れなし
 test "view 0 to 5 transition arc keeps endpoints identical and midpoint finite" {
     provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {

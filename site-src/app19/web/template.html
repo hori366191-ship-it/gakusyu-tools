@@ -1205,23 +1205,43 @@
   }
 
   function loadStore() {
-    // フェーズ11：未選択時の既定は「★1 おまかせ」（part: 0）。prefsUpdatedAt は最終選択の UNIX ミリ秒（未選択 0）
+    // フェーズ11〜14：未選択時の既定は「★1 おまかせ」（part: 0）＋ユーザー設定 4 項目（簡易・小文字・音・待機視点）。
+    // prefsUpdatedAt は最終選択の UNIX ミリ秒（未選択 0）
     const defaultPrefs = {
       grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
       part: 0, pos: 'noun', count: 10, hintEnabled: true,
+      simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0,
     };
     if (isSharedDevice) {
       return { stats: {}, sessions: [], prefs: defaultPrefs, prefsUpdatedAt: 0, learner: null };
     }
+    // 既存ユーザー移行：ローカルの旧キー（app19_simple_mode_v1 / app19_lowercase_mode_v1）を初期値へ引き継ぐ
+    let legacySimpleVal = null;
+    let legacyLowerVal = null;
+    try { legacySimpleVal = localStorage.getItem('app19_simple_mode_v1'); } catch (_) {}
+    try { legacyLowerVal = localStorage.getItem('app19_lowercase_mode_v1'); } catch (_) {}
+    const migratedDefaults = Object.assign({}, defaultPrefs, {
+      simpleMode: legacySimpleVal === '0' ? false : true,
+      lowercaseMode: legacyLowerVal === '0' ? false : true,
+    });
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        const prefs = Object.assign({}, defaultPrefs, parsed.prefs || {});
+        const rawPrefs = (parsed && parsed.prefs && typeof parsed.prefs === 'object' && !Array.isArray(parsed.prefs))
+          ? parsed.prefs
+          : {};
+        const prefs = Object.assign({}, migratedDefaults, rawPrefs);
         if (!VALID_WEAK_SCOPES.includes(prefs.weakScope)) prefs.weakScope = 'all';
         if (!VALID_GRADE_MODES.includes(prefs.lastGradeMode)) {
           prefs.lastGradeMode = VALID_GRADE_MODES.includes(prefs.mode) ? prefs.mode : 'normal';
         }
+        prefs.simpleMode = rawPrefs.simpleMode !== undefined ? !!rawPrefs.simpleMode : migratedDefaults.simpleMode;
+        prefs.lowercaseMode = rawPrefs.lowercaseMode !== undefined ? !!rawPrefs.lowercaseMode : migratedDefaults.lowercaseMode;
+        prefs.muted = rawPrefs.muted !== undefined ? !!rawPrefs.muted : false;
+        prefs.idleViewMode = (rawPrefs.idleViewMode !== undefined && rawPrefs.idleViewMode !== null && Number.isFinite(Number(rawPrefs.idleViewMode)))
+          ? Math.max(0, Math.min(4, Math.round(Number(rawPrefs.idleViewMode))))
+          : 0;
         const prefsUpdatedAt = Math.max(0, Math.round(Number(parsed.prefsUpdatedAt) || 0));
         // フェーズ13：ローカル保存 stats の旧単語 ID を冪等に新 ID へ移行する（removed は除外・衝突は統合）
         const rawStats = (parsed.stats && typeof parsed.stats === 'object' && !Array.isArray(parsed.stats)) ? parsed.stats : {};
@@ -1243,7 +1263,7 @@
     return {
       stats: {},
       sessions: [],
-      prefs: defaultPrefs,
+      prefs: migratedDefaults,
       prefsUpdatedAt: 0,
       learner: null,
     };
@@ -2981,15 +3001,17 @@
     { tier: 2, scale: 1.00 },
   ];
   const ADAPTIVE_SKIP_FRAMES = 6;
+  const ADAPTIVE_CAMERA_SKIP_FRAMES = 30;
   const ADAPTIVE_SLOW_STREAK = 20;
-  // slow 判定 1 回を +2 として積算するリーキーバケット予算（slow 2 回分 = fast 1 回で -1）。
+  // slow 判定 1 回を +2 として積算するリーキーバケット予算（slow 2 回分 = fast/中間帯 1 回で -1）。
   // 連続 slow は 20 回目（=40）で従来どおり降格し、16.7ms/33.3ms の交互コマ落ちでも確実に降格する。
   const ADAPTIVE_SLOW_BUDGET = ADAPTIVE_SLOW_STREAK * 2;
   const ADAPTIVE_FAST_STREAK = 25;
   const ADAPTIVE_FAST_SLOW_PENALTY = 6;
   const ADAPTIVE_RECOVER_BASE = 30;
   const ADAPTIVE_RECOVER_MAX = 600;
-  const ADAPTIVE_SLOW_MIN_MS = 28.5;
+  // iPad Safari の正常 p95（28〜30ms）での誤加算を防止しつつ、33.33ms（30fps 連続負荷）は確実に検知する
+  const ADAPTIVE_SLOW_MIN_MS = 31.5;
 
   function resolveInitialQualityTier(raw) {
     if (raw === null || raw === undefined || raw === '') return { tier: 2, locked: false };
@@ -3081,7 +3103,7 @@
     let dropped = false;
     let recovered = false;
     if (cooldown > 0) cooldown--;
-    const eligible = (Number(s.targetFps) || 60) === 60 && !!s.interacted && !s.resting && !s.scaleLocked && !s.tierLocked;
+    const eligible = (Number(s.targetFps) || 60) === 60 && !!s.interacted && !s.resting && !s.sheetOpen && !s.scaleLocked && !s.tierLocked;
     if (skipFrames > 0) {
       skipFrames--;
     } else if (eligible) {
@@ -3116,8 +3138,9 @@
           recovered = true;
         }
       } else {
-        // 中間帯は昇格側だけ緩やかに減衰させる（一撃リセットしない）。slow 予算は増減させない（中間帯だけでは降格しない）
+        // 中間帯（40fps 帯等の正常フレーム）はリーキーバケットとして fastStreak / slowStreak をともに 1 ずつ自然減衰させる
         fastStreak = Math.max(0, fastStreak - 1);
+        slowStreak = Math.max(0, slowStreak - 1);
       }
     }
     const prof = adaptiveProfileForStep(nextStep);
@@ -3243,6 +3266,39 @@
     return { rad: deg * Math.PI / 180, deg, basePitchDeg: base, deltaDeg: delta === 0 ? 0 : delta };
   }
 
+  // フェーズ13：ジャイロ横傾き（yaw）。ピッチと直交し、±3°の軽いクランプ
+  const GYRO_YAW_CLAMP_DEG = 3.0;
+  const GYRO_YAW_CLAMP_RAD = GYRO_YAW_CLAMP_DEG * Math.PI / 180;
+
+  // 画面向き（0 / 90 / -90 / 180）に応じて端末の左右傾きを画面の横軸 yaw（度）へ変換（pitch と直交整合）
+  function extractScreenYawDeg(beta, gamma, screenAngle) {
+    const b = Number(beta);
+    const g = Number(gamma);
+    const bv = Number.isFinite(b) ? b : 0;
+    const gv = Number.isFinite(g) ? g : 0;
+    const ang = ((Math.round((Number(screenAngle) || 0) / 90) * 90) % 360 + 360) % 360;
+    if (ang === 90) return bv === 0 ? 0 : bv;
+    if (ang === 180) return gv === 0 ? 0 : -gv;
+    if (ang === 270) return bv === 0 ? 0 : -bv;
+    return gv === 0 ? 0 : gv;
+  }
+
+  // 初回基準姿勢のゼロ合わせ・デッドゾーン（既定 ±0.6°）・±3°クランプ付きの横傾き角（rad）
+  function computeGyroYawRad(beta, gamma, screenAngle, baseYawDeg, deadzoneDeg) {
+    const raw = extractScreenYawDeg(beta, gamma, screenAngle);
+    const baseValid = baseYawDeg !== null && baseYawDeg !== undefined && Number.isFinite(Number(baseYawDeg));
+    const base = baseValid ? Number(baseYawDeg) : raw;
+    let delta = raw - base;
+    delta = ((delta + 180) % 360 + 360) % 360 - 180;
+    const dzRaw = Number(deadzoneDeg);
+    const dz = Number.isFinite(dzRaw) ? Math.max(0, Math.abs(dzRaw)) : GYRO_DEADZONE_DEG;
+    const mag = Math.max(0, Math.abs(delta) - dz);
+    const eff = delta < 0 && mag > 0 ? -mag : mag;
+    const rawDeg = Math.max(-GYRO_YAW_CLAMP_DEG, Math.min(GYRO_YAW_CLAMP_DEG, eff));
+    const deg = rawDeg === 0 ? 0 : rawDeg;
+    return { rad: deg * Math.PI / 180, deg, baseYawDeg: base, deltaDeg: delta === 0 ? 0 : delta };
+  }
+
   // 待機通常アングルでは虫眼鏡アイコンでも検索させない（練習中・紙ズーム中のみ検索可）
   function canSearchPaperIcon(state) {
     const st = state || {};
@@ -3315,16 +3371,25 @@
   syncFullscreenButtons();
 
   const urlSimpleParam = urlParamsInit.get('simple');
+  const hasExplicitUrlSimple = urlSimpleParam === '0' || urlSimpleParam === 'false' || urlSimpleParam === '1' || urlSimpleParam === 'true';
   let storedSimpleVal = null;
   if (!isSharedDevice) {
-    try { storedSimpleVal = localStorage.getItem(SIMPLE_MODE_KEY); } catch (_) {}
+    storedSimpleVal = store.prefs.simpleMode === false ? '0' : '1';
   }
   let simpleMode = resolveInitialSimpleMode(urlSimpleParam, isSharedDevice ? null : storedSimpleVal);
   syncSimpleModeButtons(simpleMode, btnSimple, btnSimplePlay);
 
+  const urlViewInit = urlParamsInit.get('view');
+  const hasExplicitUrlView = urlViewInit !== null && urlViewInit !== '';
+  idleViewMode = Math.max(0, Math.min(4, Math.round(Number(store.prefs.idleViewMode) || 0)));
+  if (simpleMode && idleViewMode === 3) idleViewMode = 0;
+
   function setSimpleMode(nextVal, persist = true) {
+    const opts = (persist && typeof persist === 'object') ? persist : null;
+    const doPersist = opts ? (opts.persist !== false) : !!persist;
+    const skipSync = opts ? !!opts.skipSync : !doPersist;
     simpleMode = !!nextVal;
-    if (persist && !isSharedDevice) {
+    if (doPersist && !isSharedDevice) {
       try { localStorage.setItem(SIMPLE_MODE_KEY, simpleMode ? '1' : '0'); } catch (_) {}
     }
     if (simpleMode && !isPracticing && idleViewMode === 3) {
@@ -3339,20 +3404,27 @@
     if (isGlReady() && wasmExports && appHandle) {
       flushDynamicTextures();
     }
+    if (!skipSync && typeof commitUserPrefChange === 'function') {
+      commitUserPrefChange({ simpleMode, idleViewMode });
+    }
   }
 
   // --- 小文字モード（表示＆3D キートップのリアルタイム切替） ---
   const urlLowerParam = urlParamsInit.get('lower');
+  const hasExplicitUrlLower = urlLowerParam === '0' || urlLowerParam === 'false' || urlLowerParam === '1' || urlLowerParam === 'true';
   let storedLowerVal = null;
   if (!isSharedDevice) {
-    try { storedLowerVal = localStorage.getItem(LOWERCASE_MODE_KEY); } catch (_) {}
+    storedLowerVal = store.prefs.lowercaseMode === false ? '0' : '1';
   }
   let lowercaseMode = resolveInitialLowercaseMode(urlLowerParam, isSharedDevice ? null : storedLowerVal);
   syncLowercaseModeButtons(lowercaseMode, btnCase, btnCasePlay);
 
   function setLowercaseMode(nextVal, persist = true) {
+    const opts = (persist && typeof persist === 'object') ? persist : null;
+    const doPersist = opts ? (opts.persist !== false) : !!persist;
+    const skipSync = opts ? !!opts.skipSync : !doPersist;
     lowercaseMode = !!nextVal;
-    if (persist && !isSharedDevice) {
+    if (doPersist && !isSharedDevice) {
       try { localStorage.setItem(LOWERCASE_MODE_KEY, lowercaseMode ? '1' : '0'); } catch (_) {}
     }
     syncLowercaseModeButtons(lowercaseMode, btnCase, btnCasePlay);
@@ -3365,6 +3437,9 @@
     }
     if (sheetKarte && sheetKarte.classList.contains('open')) {
       renderKarteSheet(activeKarteTab);
+    }
+    if (!skipSync && typeof commitUserPrefChange === 'function') {
+      commitUserPrefChange({ lowercaseMode });
     }
   }
 
@@ -3389,6 +3464,12 @@
   let gyroBasePitchDeg = null;   // 初回基準姿勢（ゼロ合わせ）
   let gyroPermissionAttempted = false; // iOS/iPadOS の requestPermission を 1 セッション 1 回だけ呼ぶ
   let gyroLastSentRad = 0;
+  let gyroBaseYawDeg = null;     // フェーズ13：横傾きの初回基準姿勢（ゼロ合わせ）
+  let gyroLastSentYawRad = 0;
+  // 実センサー計測カウンタ（?autotest=1 の傾きレポート用）
+  let gyroRealEvents = 0;
+  let gyroRealLastBeta = null;
+  let gyroRealLastGamma = null;
 
   function getPaperViewOffset() {
     if (wasmExports?.app_get_paper_view && appHandle) {
@@ -3653,15 +3734,6 @@
     markPaperFullDirty();
   }
 
-  // フェーズ11：コース設定（prefs）の値比較（startSession で更新時刻を進めるかの判定に使う）
-  function prefsEqual(a, b) {
-    const x = a || {};
-    const y = b || {};
-    return x.grade === y.grade && x.mode === y.mode && x.weakScope === y.weakScope
-      && x.lastGradeMode === y.lastGradeMode && x.part === y.part && x.pos === y.pos
-      && x.count === y.count && !!x.hintEnabled === !!y.hintEnabled;
-  }
-
   function startSession(opts, resetVisual) {
     let explicitCourse = false;
     if (opts) {
@@ -3680,6 +3752,10 @@
       grade: quiz.grade, mode: quiz.mode, weakScope: quiz.weakScope,
       lastGradeMode: quiz.lastGradeMode, part: quiz.part, pos: quiz.pos,
       count: quiz.count, hintEnabled: quiz.hintEnabled,
+      simpleMode: !!simpleMode,
+      lowercaseMode: !!lowercaseMode,
+      muted: !!audioState.muted,
+      idleViewMode: Math.max(0, Math.min(4, Math.round(Number(idleViewMode) || 0))),
     };
     // フェーズ11：コースが確定した（opts で明示選択された／値が変わった）ときだけ最終選択時刻を更新してクラウドへ同期
     if (explicitCourse || !prefsEqual(store.prefs, nextPrefs)) {
@@ -3824,8 +3900,8 @@
     startSession(opts, resetVisual);
     viewMode = VIEW_PLAY_ZOOM;
     wasmExports?.app_set_view?.(appHandle, VIEW_PLAY_ZOOM);
-    // スタート直後の 8MB 用紙テクスチャ初回生成・DOM/CSS トランジション・シャドウ更新スパイクを適応判定から除外
-    markAdaptiveSkipFrames();
+    // スタート直後の 8MB 用紙テクスチャ初回生成・カメラ遷移・DOM/CSS トランジション・シャドウ更新スパイクを適応判定から除外
+    markAdaptiveCameraTransition();
     if (isMobile && window.innerHeight > window.innerWidth && !portraitHintShown) {
       portraitHintShown = true;
       showToast('横向きにするとキーが大きく押しやすくなります');
@@ -3840,8 +3916,8 @@
     viewMode = idleViewMode;
     btnView.textContent = VIEW_NAMES[viewMode] || VIEW_NAMES[0];
     wasmExports?.app_set_view?.(appHandle, viewMode);
-    // 終了時（視点切替・シャドウ更新）の直後スパイクを適応判定から除外
-    markAdaptiveSkipFrames();
+    // 終了時（ズームアウト・視点切替・シャドウ更新）の直後スパイクを適応判定から除外
+    markAdaptiveCameraTransition();
     // ズームアウト開始時に保留中の用紙ミップを 1 回だけ確定して LINEAR_MIPMAP_LINEAR へ復帰
     flushPaperMipIfDirty();
     saveSessionSnapshot();
@@ -5025,9 +5101,15 @@
     ac: null, master: null, sfxBus: null, bgmBus: null, convolver: null, wetGain: null, dryGain: null,
     comp: null, analyser: null, analyserBuf: new Float32Array(1024),
     analyserConnected: false, reverbConnected: false, reverbGateTimer: 0,
-    muted: false, peak: 0, ready: 0, total: TOTAL_SOUNDS, rawPcm: [], buffers: [],
+    muted: !!store.prefs.muted, peak: 0, ready: 0, total: TOTAL_SOUNDS, rawPcm: [], buffers: [],
     lastAcTime: -1, stallFrames: 0,
   };
+  function syncMuteButton() {
+    if (!btnMute) return;
+    btnMute.textContent = audioState.muted ? '音 OFF' : '音 ON';
+    btnMute.setAttribute('aria-pressed', audioState.muted ? 'true' : 'false');
+  }
+  syncMuteButton();
   // フェーズ7 P7-4：無音 10 秒で AudioContext を自動 suspend するアイドル休止状態
   // フェーズ10：?audioIdleMs= で 500〜120000ms の範囲にクランプして検証上書き可能
   const AUDIO_IDLE_SUSPEND_MS = 10000;
@@ -6093,15 +6175,45 @@
     return merged.length > 40 ? merged.slice(-40) : merged;
   }
 
-  // --- フェーズ11：コース選択設定（prefs）のホワイトリスト正規化と Last-Write-Wins マージ ---
-  // PHP 側 app19_sanitize_prefs と同一規則（grade/mode/weakScope/lastGradeMode/part/pos/count/hintEnabled のみ）
-  const PREF_GRADES = ['5', '4', '3', 'pre2', '2', 'pre1'];
-  const PREF_MODES = ['normal', 'weak', 'pos', 'test'];
-  const PREF_LAST_GRADE_MODES = ['normal', 'pos', 'test'];
-  const PREF_POS = ['noun', 'verb', 'adj', 'adv', 'other'];
+  // --- フェーズ11〜14：ユーザー設定（prefs 12キー）のホワイトリスト正規化・Last-Write-Wins マージ・デバウンス同期 ---
+  // PHP 側 app19_sanitize_prefs と同一規則（コース設定 8 キー＋簡易・小文字・音ミュート・待機視点 4 キー）
+  var PREF_GRADES = ['5', '4', '3', 'pre2', '2', 'pre1'];
+  var PREF_MODES = ['normal', 'weak', 'pos', 'test'];
+  var PREF_LAST_GRADE_MODES = ['normal', 'pos', 'test'];
+  var PREF_POS = ['noun', 'verb', 'adj', 'adv', 'other'];
+  const PREFS_SYNC_DEBOUNCE_MS = 800;
+  let prefsSyncDebounceTimer = 0;
 
-  function normalizePrefs(raw) {
+  function defaultPrefs() {
+    return {
+      grade: '5',
+      mode: 'normal',
+      weakScope: 'all',
+      lastGradeMode: 'normal',
+      part: 0,
+      pos: 'noun',
+      count: 10,
+      hintEnabled: true,
+      simpleMode: true,
+      lowercaseMode: true,
+      muted: false,
+      idleViewMode: 0,
+    };
+  }
+
+  function clampIdleViewMode(v, fallback) {
+    const fb = (fallback !== undefined && fallback !== null && Number.isFinite(Number(fallback)))
+      ? Math.max(0, Math.min(4, Math.round(Number(fallback))))
+      : 0;
+    if (v === undefined || v === null || v === '') return fb;
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fb;
+    return Math.max(0, Math.min(4, Math.round(n)));
+  }
+
+  function normalizePrefs(raw, fallback) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const fb = (fallback && typeof fallback === 'object' && !Array.isArray(fallback)) ? fallback : {};
     const grade = PREF_GRADES.includes(String(raw.grade)) ? String(raw.grade) : '5';
     const mode = PREF_MODES.includes(String(raw.mode)) ? String(raw.mode) : 'normal';
     const weakScope = VALID_WEAK_SCOPES.includes(String(raw.weakScope)) ? String(raw.weakScope) : 'all';
@@ -6111,7 +6223,70 @@
     const pos = PREF_POS.includes(String(raw.pos)) ? String(raw.pos) : 'noun';
     const count = Number(raw.count) === 20 ? 20 : 10;
     const hintEnabled = raw.hintEnabled === undefined ? true : !!raw.hintEnabled;
-    return { grade, mode, weakScope, lastGradeMode, part, pos, count, hintEnabled };
+    const simpleModeVal = raw.simpleMode !== undefined
+      ? !!raw.simpleMode
+      : (fb.simpleMode !== undefined ? !!fb.simpleMode : true);
+    const lowercaseModeVal = raw.lowercaseMode !== undefined
+      ? !!raw.lowercaseMode
+      : (fb.lowercaseMode !== undefined ? !!fb.lowercaseMode : true);
+    const mutedVal = raw.muted !== undefined
+      ? !!raw.muted
+      : (fb.muted !== undefined ? !!fb.muted : false);
+    const idleViewModeVal = raw.idleViewMode !== undefined
+      ? clampIdleViewMode(raw.idleViewMode, clampIdleViewMode(fb.idleViewMode, 0))
+      : clampIdleViewMode(fb.idleViewMode, 0);
+    return {
+      grade, mode, weakScope, lastGradeMode, part, pos, count, hintEnabled,
+      simpleMode: simpleModeVal,
+      lowercaseMode: lowercaseModeVal,
+      muted: mutedVal,
+      idleViewMode: idleViewModeVal,
+    };
+  }
+
+  function prefsEqual(a, b) {
+    const x = a || {};
+    const y = b || {};
+    return x.grade === y.grade && x.mode === y.mode && x.weakScope === y.weakScope
+      && x.lastGradeMode === y.lastGradeMode && x.part === y.part && x.pos === y.pos
+      && x.count === y.count && !!x.hintEnabled === !!y.hintEnabled
+      && (x.simpleMode !== false) === (y.simpleMode !== false)
+      && (x.lowercaseMode !== false) === (y.lowercaseMode !== false)
+      && !!x.muted === !!y.muted
+      && clampIdleViewMode(x.idleViewMode, 0) === clampIdleViewMode(y.idleViewMode, 0);
+  }
+
+  function clearPrefsSyncDebounce() {
+    if (prefsSyncDebounceTimer) {
+      clearTimeout(prefsSyncDebounceTimer);
+      prefsSyncDebounceTimer = 0;
+    }
+  }
+
+  function schedulePrefsSync(reason) {
+    if (!store.learner?.token) return false;
+    clearPrefsSyncDebounce();
+    prefsSyncDebounceTimer = setTimeout(() => {
+      prefsSyncDebounceTimer = 0;
+      if (!store.learner?.token) return;
+      syncWithServer({ reason: reason || 'prefs_change' });
+    }, PREFS_SYNC_DEBOUNCE_MS);
+    return true;
+  }
+
+  // UI 操作による設定変更を store.prefs へ反映し、共有端末隔離を守ったうえでデバウンス同期を予約する
+  function commitUserPrefChange(patch, opts) {
+    const o = opts || {};
+    const cur = normalizePrefs(store.prefs) || defaultPrefs();
+    const next = normalizePrefs(Object.assign({}, cur, patch || {}), cur) || cur;
+    if (prefsEqual(cur, next)) return false;
+    store.prefs = next;
+    store.prefsUpdatedAt = Date.now();
+    if (typeof saveStore === 'function') saveStore();
+    if (!o.skipSync && store.learner?.token) {
+      schedulePrefsSync(o.reason || 'prefs_change');
+    }
+    return true;
   }
 
   // サーバー側 prefs がローカルより新しい場合のみ採用する（Last-Write-Wins）。
@@ -6119,7 +6294,7 @@
   function mergePrefsFromServer(localPrefs, localUpdatedAt, serverPrefs, serverUpdatedAt) {
     const localNorm = normalizePrefs(localPrefs);
     const localAt = Math.max(0, Math.round(Number(localUpdatedAt) || 0));
-    const serverNorm = normalizePrefs(serverPrefs);
+    const serverNorm = normalizePrefs(serverPrefs, localNorm || undefined);
     const serverAt = Math.max(0, Math.round(Number(serverUpdatedAt) || 0));
     if (serverNorm && serverAt > localAt) {
       return { prefs: serverNorm, prefsUpdatedAt: serverAt, adopted: true };
@@ -6134,7 +6309,7 @@
   // サーバー／store の prefs を quiz のコース設定へ反映する（待機中・未練習時のみ使う）
   function applyPrefsToQuizFromStore() {
     if (typeof quiz === 'undefined' || !quiz) return false;
-    const p = normalizePrefs(store.prefs) || normalizePrefs({}) || {};
+    const p = normalizePrefs(store.prefs) || defaultPrefs();
     quiz.grade = p.grade;
     quiz.mode = p.mode;
     quiz.weakScope = p.weakScope;
@@ -6146,7 +6321,7 @@
     return true;
   }
 
-  // サーバー応答の prefs / prefsUpdatedAt を比較し、サーバーが新しければ store・quiz・UI へ反映する
+  // サーバー応答の prefs / prefsUpdatedAt を比較し、サーバーが新しければ store・quiz・UI・WASM・audioState へ反映する
   function applyServerPrefs(serverPrefs, serverUpdatedAt) {
     const merged = mergePrefsFromServer(store.prefs, store.prefsUpdatedAt || 0, serverPrefs, serverUpdatedAt);
     if (!merged.adopted) return false;
@@ -6155,6 +6330,22 @@
     const practicing = (typeof isPracticing !== 'undefined') && !!isPracticing;
     if (!practicing) {
       applyPrefsToQuizFromStore();
+      // 簡易・小文字・音ミュート・待機視点を即時反映（URL パラメータで明示指定された項目は上書きしない）
+      const skipUrlSimple = (typeof hasExplicitUrlSimple !== 'undefined') && !!hasExplicitUrlSimple;
+      const skipUrlLower = (typeof hasExplicitUrlLower !== 'undefined') && !!hasExplicitUrlLower;
+      const skipUrlView = (typeof hasExplicitUrlView !== 'undefined') && !!hasExplicitUrlView;
+      if (!skipUrlSimple && typeof setSimpleMode === 'function') {
+        setSimpleMode(merged.prefs.simpleMode, { persist: !isSharedDevice, skipSync: true });
+      }
+      if (!skipUrlLower && typeof setLowercaseMode === 'function') {
+        setLowercaseMode(merged.prefs.lowercaseMode, { persist: !isSharedDevice, skipSync: true });
+      }
+      if (typeof setAudioMuted === 'function') {
+        setAudioMuted(merged.prefs.muted, { skipSync: true });
+      }
+      if (!skipUrlView && typeof setIdleViewMode === 'function') {
+        setIdleViewMode(merged.prefs.idleViewMode, { skipSync: true, skipCameraGuard: true });
+      }
       if (typeof updateTopChip === 'function') updateTopChip();
       if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
       // 級が変わった場合は単語データを読み込んでから待機キューを作り直す
@@ -6379,7 +6570,7 @@
     const o = opts || {};
     const reason = o.reason || 'manual';
     const session = o.session ? normalizeSessionEntry(o.session) : null;
-    const force = !!(o.force || session);
+    const force = !!(o.force || session || reason === 'prefs_change');
 
     if (session) {
       store.sessions = mergeSessionsFromServer(store.sessions, [session]);
@@ -6499,6 +6690,7 @@
           if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
         }
         authGeneration++;
+        clearPrefsSyncDebounce();
         cancelPendingSync('auth_switch');
         syncInFlight = null;
         reloginMode = false;
@@ -6580,6 +6772,7 @@
   function handleLogout(opts) {
     const auto = !!(opts && opts.auto);
     authGeneration++;
+    clearPrefsSyncDebounce();
     cancelPendingSync('logout');
     syncInFlight = null;
     store.learner = null;
@@ -6594,15 +6787,14 @@
     authGuideVisible = false;
     pinVisible = false;
     if (isSharedDevice) {
-      // 共有端末では交代時に学習設定も初期値（★1 おまかせ）へ完全リセットする
-      // prefsUpdatedAt=0 にすることで、次のログイン者のクラウド保存コースを上書きせず受け取れる
-      store.prefs = {
-        grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
-        part: 0, pos: 'noun', count: 10, hintEnabled: true,
-      };
+      // 共有端末では交代時に学習設定・ユーザー設定も初期値（★1 おまかせ）へ完全リセットする
+      // prefsUpdatedAt=0 にすることで、次のログイン者のクラウド保存設定を上書きせず受け取れる
+      store.prefs = defaultPrefs();
       store.prefsUpdatedAt = 0;
       if (typeof setSimpleMode === 'function') setSimpleMode(true, false);
       if (typeof setLowercaseMode === 'function') setLowercaseMode(true, false);
+      if (typeof setAudioMuted === 'function') setAudioMuted(false, { skipSync: true });
+      if (typeof setIdleViewMode === 'function') setIdleViewMode(0, { skipSync: true, skipCameraGuard: true });
       if (typeof quiz !== 'undefined' && quiz) {
         quiz.grade = '5';
         quiz.mode = 'normal';
@@ -8322,7 +8514,7 @@
   btnFullscreenPlay?.addEventListener('click', () => { toggleFullscreen(); });
   document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(); });
   document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(); });
-  window.addEventListener('orientationchange', () => { gyroBasePitchDeg = null; scheduleSyncSize(); });
+  window.addEventListener('orientationchange', () => { gyroBasePitchDeg = null; gyroBaseYawDeg = null; scheduleSyncSize(); });
   window.visualViewport?.addEventListener('resize', () => { scheduleSyncSize(); });
   window.addEventListener('pointerup', () => releaseSheetClickGuardOnPointerEnd());
   window.addEventListener('pointercancel', () => releaseSheetClickGuardOnPointerEnd());
@@ -8361,6 +8553,7 @@
   // 静止継続・スリープ継続の計測用（performance.now）。降格バックオフの自動リセットに使う
   let loopSleepStartPerf = 0;
   let restingSincePerf = 0;
+  let idleStepUpTimerId = null;
   let syncSizeCssW = 0, syncSizeCssH = 0;
   let syncSizeDebounceTimer = 0;
   // WASM 側へ app_resize を実際に適用済みか（未適用の間は早期 return / デバウンスを行わない）
@@ -8371,9 +8564,23 @@
     btnDiag.setAttribute('aria-pressed', 'true');
   }
 
-  // フェーズ10：FBO 再生成・品質ティア変更・可視復帰後はスパイクフレームを判定から除外する
-  function markAdaptiveSkipFrames() {
-    adaptiveSkipFrames = ADAPTIVE_SKIP_FRAMES;
+  // フェーズ10〜14：FBO 再生成・品質ティア変更・カメラ遷移・可視復帰後はスパイクフレームを判定から除外する
+  function markAdaptiveSkipFrames(count) {
+    const n = (typeof count === 'number' && Number.isFinite(count) && count > 0)
+      ? Math.round(count)
+      : ADAPTIVE_SKIP_FRAMES;
+    adaptiveSkipFrames = Math.max(adaptiveSkipFrames, n);
+  }
+  // カメラ遷移時の負荷スパイクを広く保護し、持ち越していた slowStreak もクリアする
+  function markAdaptiveCameraTransition(frames = ADAPTIVE_CAMERA_SKIP_FRAMES) {
+    markAdaptiveSkipFrames(frames);
+    slowStreak = 0;
+  }
+  function clearIdleStepUpTimer() {
+    if (idleStepUpTimerId !== null) {
+      clearTimeout(idleStepUpTimerId);
+      idleStepUpTimerId = null;
+    }
   }
   // 一時的なスパイクで降格・バックオフが積み上がっても、静止やスリープで十分落ち着いたら
   // 次の操作時にすぐ元の解像度へ復帰できるよう、待ち時間と減点を初期化する
@@ -8421,6 +8628,7 @@
   // フェーズ7 P7-3：スリープ中から即座に 1 フレーム目で再開する統一入口
   // wakeWasm=true は WASM の静止フレーム (rest_frames) も解除して再描画を確定させる
   function wakeLoop(wakeWasm) {
+    clearIdleStepUpTimer();
     const w = (typeof wakeWasm === 'boolean') ? wakeWasm : true;
     if (w && wasmExports?.app_wake && appHandle) {
       try { wasmExports.app_wake(appHandle); } catch (_) {}
@@ -8459,6 +8667,19 @@
     }
     loopSleeping = true;
     loopSleepStartPerf = performance.now();
+    // 省電力スリープを維持しつつ、降格中のままなら 3 秒後に静かに 1 段だけ戻して 1 回再描画する
+    if (!benchActive && adaptiveStep < 4 && !scaleLocked && !tierLocked && idleStepUpTimerId === null) {
+      idleStepUpTimerId = setTimeout(() => {
+        idleStepUpTimerId = null;
+        if (!loopSleeping || document.hidden || benchActive) return;
+        if (adaptiveStep < 4 && !scaleLocked && !tierLocked) {
+          resetAdaptiveBackoffState();
+          applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
+          idleStepUpArmed = false;
+          wakeLoop(true);
+        }
+      }, ADAPTIVE_IDLE_RESET_MS);
+    }
   }
 
   function markUserInput() {
@@ -8580,6 +8801,7 @@
     viewMode = VIEW_PAPER_ZOOM;
     document.body.classList.add('is-paper-zoom');
     wasmExports?.app_set_view?.(appHandle, VIEW_PAPER_ZOOM);
+    markAdaptiveCameraTransition();
     wakeLoop(true);
   }
 
@@ -8589,6 +8811,7 @@
     viewMode = idleViewMode;
     document.body.classList.remove('is-paper-zoom');
     wasmExports?.app_set_view?.(appHandle, idleViewMode);
+    markAdaptiveCameraTransition(36);
     wakeLoop(true);
   }
 
@@ -8664,18 +8887,29 @@
 
   function onDeviceOrientation(e) {
     if (!gyroTiltActive) return;
+    gyroRealEvents++;
+    gyroRealLastBeta = Number.isFinite(Number(e && e.beta)) ? Number(e.beta) : null;
+    gyroRealLastGamma = Number.isFinite(Number(e && e.gamma)) ? Number(e.gamma) : null;
     if (isReducedMotionPreferred()) {
-      if (gyroLastSentRad !== 0) {
+      if (gyroLastSentRad !== 0 || gyroLastSentYawRad !== 0) {
         gyroLastSentRad = 0;
-        try { wasmExports?.app_set_gyro_tilt?.(appHandle, 0); } catch (_) {}
+        gyroLastSentYawRad = 0;
+        try { wasmExports?.app_set_gyro_tilt_xy?.(appHandle, 0, 0); } catch (_) {}
       }
       return;
     }
-    const res = computeGyroPitchRad(e.beta, e.gamma, currentScreenAngle(), gyroBasePitchDeg);
+    const ang = currentScreenAngle();
+    const res = computeGyroPitchRad(e.beta, e.gamma, ang, gyroBasePitchDeg);
     if (gyroBasePitchDeg === null) gyroBasePitchDeg = res.basePitchDeg;
-    if (Math.abs(res.rad - gyroLastSentRad) > 0.0025) {
+    const resY = computeGyroYawRad(e.beta, e.gamma, ang, gyroBaseYawDeg);
+    if (gyroBaseYawDeg === null) gyroBaseYawDeg = resY.baseYawDeg;
+    if (Math.abs(res.rad - gyroLastSentRad) > 0.0025 || Math.abs(resY.rad - gyroLastSentYawRad) > 0.0025) {
       gyroLastSentRad = res.rad;
-      try { wasmExports?.app_set_gyro_tilt?.(appHandle, res.rad); } catch (_) {}
+      gyroLastSentYawRad = resY.rad;
+      try {
+        if (wasmExports?.app_set_gyro_tilt_xy) wasmExports.app_set_gyro_tilt_xy(appHandle, res.rad, resY.rad);
+        else wasmExports?.app_set_gyro_tilt?.(appHandle, res.rad);
+      } catch (_) {}
       wakeLoop(true);
     }
   }
@@ -8688,6 +8922,7 @@
       window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
       gyroTiltActive = true;
       gyroBasePitchDeg = null;
+      gyroBaseYawDeg = null;
     } catch (_) {}
   }
 
@@ -9017,40 +9252,29 @@
     }
   });
 
-  btnView.addEventListener('click', () => {
-    markUserInput();
-    idleViewMode = nextIdleViewMode(idleViewMode, simpleMode);
-    viewMode = idleViewMode;
-    document.body.classList.remove('is-paper-zoom');
-    btnView.textContent = VIEW_NAMES[viewMode];
-    wasmExports?.app_set_view?.(appHandle, viewMode);
-  });
-  btnSimple?.addEventListener('click', () => {
-    markUserInput();
-    setSimpleMode(!simpleMode, true);
-  });
-  btnSimplePlay?.addEventListener('click', () => {
-    markUserInput();
-    setSimpleMode(!simpleMode, true);
-  });
-  btnCase?.addEventListener('click', () => {
-    markUserInput();
-    setLowercaseMode(!lowercaseMode, true);
-  });
-  btnCasePlay?.addEventListener('click', () => {
-    markUserInput();
-    setLowercaseMode(!lowercaseMode, true);
-  });
-  btnBgmStop?.addEventListener('click', () => {
-    markUserInput();
-    stopGymnopedie();
-  });
-  btnMute.addEventListener('click', () => {
-    interacted = true;
-    markUserInput();
-    audioState.muted = !audioState.muted;
-    btnMute.textContent = audioState.muted ? '音 OFF' : '音 ON';
-    btnMute.setAttribute('aria-pressed', audioState.muted ? 'true' : 'false');
+  function setIdleViewMode(mode, opts = null) {
+    const o = opts || {};
+    let next = clampIdleViewMode(mode, 0);
+    if (simpleMode && next === 3) next = 0;
+    idleViewMode = next;
+    if (!isPracticing) {
+      viewMode = idleViewMode;
+      document.body.classList.remove('is-paper-zoom');
+      if (btnView) btnView.textContent = VIEW_NAMES[viewMode] || VIEW_NAMES[0];
+      wasmExports?.app_set_view?.(appHandle, viewMode);
+      if (!o.skipCameraGuard) markAdaptiveCameraTransition();
+    } else if (btnView) {
+      btnView.textContent = VIEW_NAMES[idleViewMode] || VIEW_NAMES[0];
+    }
+    if (!o.skipSync && typeof commitUserPrefChange === 'function') {
+      commitUserPrefChange({ idleViewMode });
+    }
+  }
+
+  function setAudioMuted(nextMuted, opts = null) {
+    const o = opts || {};
+    audioState.muted = !!nextMuted;
+    syncMuteButton();
     if (muteSuspendTimer) {
       clearTimeout(muteSuspendTimer);
       muteSuspendTimer = 0;
@@ -9076,7 +9300,9 @@
         }
       }, 60);
     } else {
-      ensureAudio();
+      if (o.userGesture || audioState.ac) {
+        ensureAudio();
+      }
       if (audioState.master && audioState.ac) {
         audioState.master.gain.setTargetAtTime(0.94, audioState.ac.currentTime, 0.015);
       }
@@ -9096,6 +9322,39 @@
         }
       }
     }
+    if (!o.skipSync && typeof commitUserPrefChange === 'function') {
+      commitUserPrefChange({ muted: audioState.muted });
+    }
+  }
+
+  btnView.addEventListener('click', () => {
+    markUserInput();
+    setIdleViewMode(nextIdleViewMode(idleViewMode, simpleMode));
+  });
+  btnSimple?.addEventListener('click', () => {
+    markUserInput();
+    setSimpleMode(!simpleMode, true);
+  });
+  btnSimplePlay?.addEventListener('click', () => {
+    markUserInput();
+    setSimpleMode(!simpleMode, true);
+  });
+  btnCase?.addEventListener('click', () => {
+    markUserInput();
+    setLowercaseMode(!lowercaseMode, true);
+  });
+  btnCasePlay?.addEventListener('click', () => {
+    markUserInput();
+    setLowercaseMode(!lowercaseMode, true);
+  });
+  btnBgmStop?.addEventListener('click', () => {
+    markUserInput();
+    stopGymnopedie();
+  });
+  btnMute.addEventListener('click', () => {
+    interacted = true;
+    markUserInput();
+    setAudioMuted(!audioState.muted, { userGesture: true });
   });
   btnDiag.addEventListener('click', () => {
     markUserInput();
@@ -9159,6 +9418,7 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      clearIdleStepUpTimer();
       saveSessionSnapshot();
       if (rafId) {
         cancelAnimationFrame(rafId);
@@ -9248,6 +9508,7 @@
         resting,
         scaleLocked,
         tierLocked,
+        sheetOpen: anySheetOpen(),
         expectedMs,
       }, measuredMs);
       slowStreak = adv.slowStreak;
@@ -9536,6 +9797,12 @@
       wasmExports.app_set_view(appHandle, viewMode);
       syncSize();
       for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
+    } else if (!isPracticing) {
+      viewMode = idleViewMode;
+      if (btnView) btnView.textContent = VIEW_NAMES[viewMode] || VIEW_NAMES[0];
+      if (viewMode !== 0 && wasmExports.app_set_view) {
+        wasmExports.app_set_view(appHandle, viewMode);
+      }
     }
     const urlStrike = params.get('strike');
     if (urlStrike !== null && wasmExports.app_freeze_strike) {
@@ -9949,6 +10216,19 @@
   let autotestCopyBtn = null;
   let autotestRerunBtn = null;
 
+  // ?autotest=1 傾きテストフェーズ（gyro_tilt）の計測値（monitor の report.gyro が参照する）
+  function createAutotestGyroStats() {
+    return {
+      simStepsSent: 0,
+      simPitchMinRad: 0,
+      simPitchMaxRad: 0,
+      simYawMinRad: 0,
+      simYawMaxRad: 0,
+      simBusyCount: 0,
+    };
+  }
+  let autotestGyroStats = createAutotestGyroStats();
+
   function createAutotestMonitor() {
     let startedAtPerf = performance.now();
     const phases = [];
@@ -10058,6 +10338,32 @@
       const verdict = (minScale >= 0.999 && endScale >= 0.999)
         ? 'OK_STAYED_100'
         : (endScale >= 0.999 ? 'RECOVERED_TO_100' : 'STUCK_BELOW_100');
+      // 傾きテストフェーズ（gyro_tilt）の集計と report.gyro
+      const gyroPhase = phases.filter((p) => p.name === 'gyro_tilt')[0] || null;
+      const gyroDropCount = transitions.filter((t) => t.phase === 'gyro_tilt' && t.reason === 'drop').length;
+      const gs = autotestGyroStats || createAutotestGyroStats();
+      const gyroReport = {
+        supported: typeof window.DeviceOrientationEvent !== 'undefined',
+        requiresPermission: !!(typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission === 'function'),
+        permissionAttempted: !!gyroPermissionAttempted,
+        listenerActive: !!gyroTiltActive,
+        reducedMotion: isReducedMotionPreferred(),
+        screenAngle: currentScreenAngle(),
+        realEventsReceived: gyroRealEvents,
+        realLastBeta: gyroRealLastBeta,
+        realLastGamma: gyroRealLastGamma,
+        simStepsSent: gs.simStepsSent,
+        simPitchMinRad: gs.simPitchMinRad,
+        simPitchMaxRad: gs.simPitchMaxRad,
+        simYawMinRad: gs.simYawMinRad,
+        simYawMaxRad: gs.simYawMaxRad,
+        simBusyCount: gs.simBusyCount,
+        phaseFrames: gyroPhase ? gyroPhase.frames : 0,
+        phaseDrewFrames: gyroPhase ? gyroPhase.drewFrames : 0,
+        phaseFpsAvg: gyroPhase ? gyroPhase.fpsAvg : 0,
+        phaseElapsedP95: gyroPhase ? gyroPhase.elapsedP95 : 0,
+        phaseDropCount: gyroDropCount,
+      };
       return {
         meta: {
           timestamp: new Date().toISOString(),
@@ -10084,6 +10390,7 @@
         phases: phases.slice(),
         transitions: transitions.slice(),
         summary: { minScale, endScale, minTier, endTier, dropCount, recoverCount, idleStepUpCount, verdict },
+        gyro: gyroReport,
       };
     }
     return { beginPhase, recordFrame, endPhase, onTransition, buildReport };
@@ -10132,7 +10439,9 @@
     const d = report.delivery || {};
     const sendLabel = !d.allowed ? '送信なし(公開オリジン)' : (d.sent ? '送信済み' : ('送信失敗: ' + (d.status || 'error')));
     if (autotestBannerStatus) {
-      autotestBannerStatus.textContent = `完了: minScale=${s.minScale} endScale=${s.endScale} tier=${s.endTier} drop=${s.dropCount} recover=${s.recoverCount} idleUp=${s.idleStepUpCount} verdict=${s.verdict} / ${sendLabel}`;
+      const g = report.gyro || null;
+      const gyroLabel = g ? ` gyroDrop=${g.phaseDropCount} gyroP95=${g.phaseElapsedP95} gyroSteps=${g.simStepsSent}` : '';
+      autotestBannerStatus.textContent = `完了: minScale=${s.minScale} endScale=${s.endScale} tier=${s.endTier} drop=${s.dropCount} recover=${s.recoverCount} idleUp=${s.idleStepUpCount} verdict=${s.verdict}${gyroLabel} / ${sendLabel}`;
     }
     if (autotestCopyBtn) autotestCopyBtn.disabled = false;
     if (autotestRerunBtn) autotestRerunBtn.disabled = false;
@@ -10255,6 +10564,50 @@
       try { await startPractice(null, true, { skipAuth: true, skipConfirm: true }); } catch (_) {}
       await autotestWait(500);
       stopPractice();
+      mon.endPhase();
+
+      // 7. ジャイロ傾きスイープ（縦 ±5°・横 ±3°・斜め ±5°/±3° → 0/0 収束・約 3.2 秒）
+      mon.beginPhase('gyro_tilt');
+      autotestGyroStats = createAutotestGyroStats();
+      markUserInput();
+      wakeLoop(true);
+      await autotestWait(120);
+      const autotestDeg2Rad = Math.PI / 180;
+      const tiltSweepDeg = [];
+      // 縦（pitch ±5°）のみ 8 ステップ
+      for (const k of [0.25, 0.5, 0.75, 1.0, -0.25, -0.5, -0.75, -1.0]) tiltSweepDeg.push([k * GYRO_CLAMP_DEG, 0]);
+      // 横（yaw ±3°）のみ 8 ステップ
+      for (const k of [0.25, 0.5, 0.75, 1.0, -0.25, -0.5, -0.75, -1.0]) tiltSweepDeg.push([0, k * GYRO_YAW_CLAMP_DEG]);
+      // 斜め：+5°/+3° → -5°/-3° → 0/0（各 4 ステップ・計 12 ステップ）
+      for (let i = 0; i < 4; i++) tiltSweepDeg.push([GYRO_CLAMP_DEG, GYRO_YAW_CLAMP_DEG]);
+      for (let i = 0; i < 4; i++) tiltSweepDeg.push([-GYRO_CLAMP_DEG, -GYRO_YAW_CLAMP_DEG]);
+      for (let i = 0; i < 4; i++) tiltSweepDeg.push([0, 0]);
+      for (const step of tiltSweepDeg) {
+        const pitchRad = step[0] * autotestDeg2Rad;
+        const yawRad = step[1] * autotestDeg2Rad;
+        try {
+          if (wasmExports && wasmExports.app_set_gyro_tilt_xy) wasmExports.app_set_gyro_tilt_xy(appHandle, pitchRad, yawRad);
+          else wasmExports?.app_set_gyro_tilt?.(appHandle, pitchRad);
+        } catch (_) {}
+        wakeLoop(true);
+        const gs = autotestGyroStats;
+        gs.simStepsSent++;
+        if (pitchRad < gs.simPitchMinRad) gs.simPitchMinRad = pitchRad;
+        if (pitchRad > gs.simPitchMaxRad) gs.simPitchMaxRad = pitchRad;
+        if (yawRad < gs.simYawMinRad) gs.simYawMinRad = yawRad;
+        if (yawRad > gs.simYawMaxRad) gs.simYawMaxRad = yawRad;
+        try {
+          if (wasmExports && wasmExports.app_is_busy && wasmExports.app_is_busy(appHandle) !== 0) gs.simBusyCount++;
+        } catch (_) {}
+        await autotestWait(90);
+      }
+      // スイープ後は 0/0 へ確実に戻し 400ms 待機して収束させる
+      try {
+        if (wasmExports && wasmExports.app_set_gyro_tilt_xy) wasmExports.app_set_gyro_tilt_xy(appHandle, 0, 0);
+        else wasmExports?.app_set_gyro_tilt?.(appHandle, 0);
+      } catch (_) {}
+      wakeLoop(true);
+      await autotestWait(400);
       mon.endPhase();
     } catch (err) {
       scenarioError = err ? String(err && err.stack ? err.stack : err) : 'error';

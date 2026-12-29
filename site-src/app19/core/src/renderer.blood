@@ -561,12 +561,12 @@ priv fn compute_camera(r: RenderState, m: app19.physics.MechState) -> (app19.mat
         }
     }
 
-    // 演出②：ジャイロ奥行きピッチ傾き（X軸回りのみ・±5°クランプ）
+    // 演出②：ジャイロ奥行きピッチ傾き（X軸回り・±5°クランプ）＋横傾き（Y軸回り・±3.15°の軽いクランプ）
     // 演出④：待機限定ちょい覗き込み（練習中5・紙ズーム中6はゼロ扱い）
     let pitch_ang: f32 = std.f32.clamp(m.gyro_pitch, -0.087, 0.087)
-    let yaw_ang: f32 = 0.0
+    let yaw_ang: f32 = std.f32.clamp(m.gyro_yaw, -0.055, 0.055)
     if m.view_mode != 5 && m.view_mode != 6 {
-        yaw_ang = std.f32.clamp(m.peek_x, -1.0, 1.0) * 0.26
+        yaw_ang = std.f32.clamp(yaw_ang + std.f32.clamp(m.peek_x, -1.0, 1.0) * 0.26, -0.32, 0.32)
         pitch_ang = pitch_ang + std.f32.clamp(m.peek_y, -1.0, 1.0) * 0.14
     }
     if std.f32.abs(yaw_ang) > 0.00001 || std.f32.abs(pitch_ang) > 0.00001 {

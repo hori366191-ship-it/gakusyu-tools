@@ -137,6 +137,16 @@ function printReportSummary(report, savedPaths) {
     `  verdict=${summary.verdict || '?'} minScale=${summary.minScale} endScale=${summary.endScale} ` +
     `minTier=${summary.minTier} endTier=${summary.endTier} drop=${summary.dropCount || 0} recover=${summary.recoverCount || 0} idleStepUp=${summary.idleStepUpCount || 0}`
   );
+  if (report.gyro && typeof report.gyro === 'object') {
+    const g = report.gyro;
+    console.log(
+      `  gyro: supported=${!!g.supported} listener=${!!g.listenerActive} realEvents=${Number(g.realEventsReceived) || 0} ` +
+      `simSteps=${Number(g.simStepsSent) || 0} busy=${Number(g.simBusyCount) || 0} ` +
+      `pitch=[${formatNum(g.simPitchMinRad, 4)},${formatNum(g.simPitchMaxRad, 4)}] ` +
+      `yaw=[${formatNum(g.simYawMinRad, 4)},${formatNum(g.simYawMaxRad, 4)}] ` +
+      `p95=${formatNum(g.phaseElapsedP95, 1)} drops=${Number(g.phaseDropCount) || 0}`
+    );
+  }
   if (Array.isArray(savedPaths)) {
     console.log(`  保存: ${savedPaths.join(' / ')}`);
   }

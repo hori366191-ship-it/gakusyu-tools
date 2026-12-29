@@ -227,10 +227,28 @@ test('?autotest=1 ランナーの静的契約（完全オプトイン・6フェ�
     assert.match(html, /if \(AUTOTEST_ENABLED\) \{\s*runAutotestScenario\(\);\s*\}/);
     assert.match(html, /function ensureAutotestBanner\(\) \{\s*if \(autotestBanner \|\| !AUTOTEST_ENABLED\) return autotestBanner;/);
 
-    // 6 フェーズのシナリオ
-    for (const phase of ['idle_initial', 'zoom_in', 'typing', 'zoom_out', 'desk_tap', 'idle_recover']) {
+    // 6 フェーズのシナリオ + 7 番目の傾きテストフェーズ gyro_tilt
+    for (const phase of ['idle_initial', 'zoom_in', 'typing', 'zoom_out', 'desk_tap', 'idle_recover', 'gyro_tilt']) {
       assert.ok(html.includes(`mon.beginPhase('${phase}')`), 'フェーズ定義: ' + phase);
     }
+    // gyro_tilt は idle_recover の直後（既存 6 フェーズの順序は不変）
+    assert.match(
+      html,
+      /mon\.beginPhase\('idle_recover'\);[\s\S]*?mon\.endPhase\(\);[\s\S]*?mon\.beginPhase\('gyro_tilt'\);[\s\S]*?app_set_gyro_tilt_xy\(appHandle, 0, 0\)[\s\S]*?await autotestWait\(400\);[\s\S]*?mon\.endPhase\(\);/
+    );
+    // 擬似傾きスイープ：縦 ±5° / 横 ±3° / 斜め → 0/0（24〜32 ステップ）
+    assert.match(html, /const tiltSweepDeg = \[\];/);
+    assert.match(html, /tiltSweepDeg\.push\(\[k \* GYRO_CLAMP_DEG, 0\]\)/);
+    assert.match(html, /tiltSweepDeg\.push\(\[0, k \* GYRO_YAW_CLAMP_DEG\]\)/);
+    assert.match(html, /tiltSweepDeg\.push\(\[GYRO_CLAMP_DEG, GYRO_YAW_CLAMP_DEG\]\)/);
+    assert.match(html, /tiltSweepDeg\.push\(\[-GYRO_CLAMP_DEG, -GYRO_YAW_CLAMP_DEG\]\)/);
+    assert.match(html, /for \(const step of tiltSweepDeg\) \{/);
+    assert.match(html, /await autotestWait\(90\);/);
+    // 送信ごとの集計
+    assert.match(html, /wasmExports\.app_is_busy\(appHandle\) !== 0\) gs\.simBusyCount\+\+;/);
+    assert.match(html, /gs\.simStepsSent\+\+;/);
+    assert.match(html, /if \(pitchRad < gs\.simPitchMinRad\) gs\.simPitchMinRad = pitchRad;/);
+    assert.match(html, /if \(yawRad > gs\.simYawMaxRad\) gs\.simYawMaxRad = yawRad;/);
     assert.match(html, /mon\.beginPhase\('zoom_in'\);[\s\S]*?markUserInput\(\);[\s\S]*?startPractice\(null, true/);
     assert.match(html, /mon\.beginPhase\('zoom_out'\);[\s\S]*?markUserInput\(\);[\s\S]*?stopPractice\(\);[\s\S]*?autotestWait\(3500\);/);
     assert.match(html, /mon\.beginPhase\('idle_recover'\);[\s\S]*?await autotestWait\(3600\);[\s\S]*?markUserInput\(\);[\s\S]*?startPractice\(null, true/);
@@ -250,6 +268,17 @@ test('?autotest=1 ランナーの静的契約（完全オプトイン・6フェ�
       'idle_step_up', 'dropCount', 'recoverCount', 'idleStepUpCount',
     ]) {
       assert.ok(html.includes(token), 'レポート/フックの項目が存在: ' + token);
+    }
+
+    // report.gyro（傾き計測レポート）のスキーマトークン
+    for (const token of [
+      'gyro: gyroReport', 'report.gyro', 'gyroDrop=', 'gyroP95=',
+      'supported', 'requiresPermission', 'permissionAttempted', 'listenerActive',
+      'reducedMotion', 'screenAngle', 'realEventsReceived', 'realLastBeta', 'realLastGamma',
+      'simStepsSent', 'simPitchMinRad', 'simPitchMaxRad', 'simYawMinRad', 'simYawMaxRad', 'simBusyCount',
+      'phaseFrames', 'phaseDrewFrames', 'phaseFpsAvg', 'phaseElapsedP95', 'phaseDropCount',
+    ]) {
+      assert.ok(html.includes(token), 'report.gyro の項目が存在: ' + token);
     }
 
     // 送信は canPostAutotestReport が true のときだけ
@@ -272,6 +301,88 @@ test('?autotest=1 ランナーの静的契約（完全オプトイン・6フェ�
   }
 });
 
+
+test('レポート受信: gyro フィールド付きレポートを保存し printReportSummary が要約 1 行を出力（旧レポートもエラーなし）', async () => {
+  const fx = makeTempFixture();
+  const srv = await startServer(fx.siteDir, fx.outDir);
+  const logged = [];
+  const origLog = console.log;
+  console.log = (...args) => { logged.push(args.join(' ')); };
+  try {
+    const report = {
+      meta: { platform: 'iPad', innerWidth: 1180, innerHeight: 820, dpr: 2, ua: 'test-ua' },
+      phases: [
+        { name: 'idle_initial', durationMs: 2000, fpsAvg: 60, elapsedP95: 17.1, startScale: 1, endScale: 1, startTier: 2, endTier: 2 },
+        { name: 'gyro_tilt', durationMs: 3200, frames: 190, drewFrames: 190, fpsAvg: 59.4, elapsedP95: 18.9, elapsedP50: 16.8, elapsedMax: 25.1, cpuAvg: 1.2, cpuMax: 3.0, startScale: 1, minScale: 1, endScale: 1, startTier: 2, minTier: 2, endTier: 2, endStep: 4, endSlowStreak: 0, endFastStreak: 3, endCooldown: 0, endBackoff: 0, endResting: false, endLoopSleeping: false },
+      ],
+      transitions: [
+        { tMs: 900, phase: 'gyro_tilt', fromStep: 4, toStep: 3, reason: 'drop', scale: 0.88, tier: 2 },
+        { tMs: 1900, phase: 'gyro_tilt', fromStep: 3, toStep: 4, reason: 'recover', scale: 1, tier: 2 },
+      ],
+      summary: { minScale: 1, endScale: 1, minTier: 2, endTier: 2, dropCount: 1, recoverCount: 1, idleStepUpCount: 0, verdict: 'OK_STAYED_100' },
+      gyro: {
+        supported: true,
+        requiresPermission: false,
+        permissionAttempted: false,
+        listenerActive: true,
+        reducedMotion: false,
+        screenAngle: 90,
+        realEventsReceived: 42,
+        realLastBeta: 12.5,
+        realLastGamma: -3.25,
+        simStepsSent: 28,
+        simPitchMinRad: -0.0872665,
+        simPitchMaxRad: 0.0872665,
+        simYawMinRad: -0.0523599,
+        simYawMaxRad: 0.0523599,
+        simBusyCount: 21,
+        phaseFrames: 190,
+        phaseDrewFrames: 190,
+        phaseFpsAvg: 59.4,
+        phaseElapsedP95: 18.9,
+        phaseDropCount: 1,
+      },
+    };
+    let res = await fetch(`${srv.base}/__autotest_report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(report),
+    });
+    assert.equal(res.status, 200);
+    const savedResp = await res.json();
+    assert.equal(savedResp.ok, true);
+    assert.equal(savedResp.mode, 'autotest');
+    assert.match(path.basename(savedResp.saved), /^report-\d{8}-\d{6}\.json$/);
+    const savedReport = JSON.parse(fs.readFileSync(savedResp.saved, 'utf8'));
+    assert.deepEqual(savedReport.gyro, report.gyro);
+    const latest = await (await fetch(`${srv.base}/__autotest_latest`)).json();
+    assert.deepEqual(latest.gyro, report.gyro);
+
+    // printReportSummary が gyro 要約 1 行を出力する
+    const gyroLine = logged.filter((l) => l.includes('gyro: supported='));
+    assert.equal(gyroLine.length, 1, 'gyro 要約行が 1 行出力される');
+    assert.match(gyroLine[0], /supported=true listener=true realEvents=42 simSteps=28 busy=21/);
+    assert.match(gyroLine[0], /pitch=\[-0\.0873,0\.0873\]/);
+    assert.match(gyroLine[0], /yaw=\[-0\.0524,0\.0524\]/);
+    assert.match(gyroLine[0], /p95=18\.9 drops=1/);
+
+    // report.gyro が無い旧レポートでもエラーにならない（gyro 行は出ない）
+    logged.length = 0;
+    const legacy = { meta: { platform: 'iPad' }, phases: [], transitions: [], summary: { verdict: 'OK_STAYED_100' } };
+    res = await fetch(`${srv.base}/__autotest_report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(legacy),
+    });
+    assert.equal(res.status, 200);
+    assert.equal(logged.filter((l) => l.includes('gyro: supported=')).length, 0, '旧レポートでは gyro 行を出さない');
+    assert.ok(logged.some((l) => l.includes('レポート受信')), '旧レポートでも要約本体は出力される');
+  } finally {
+    console.log = origLog;
+    await srv.close();
+    fs.rmSync(fx.root, { recursive: true, force: true });
+  }
+});
 
 test('?autotest=bench レポート受信: bench-<stamp>.json / latest-bench.json に保存し既存 report 系を汚さない', async () => {
   const fx = makeTempFixture();
