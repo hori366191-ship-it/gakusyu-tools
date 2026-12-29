@@ -4019,7 +4019,8 @@ test('フェーズ13 発展 UI 契約: コース分離・コースラベル・�
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
     // 2. コース選択シート: おまかせ（基本 N語）・基本/発展セクション分離・実力テスト案内
     assert.match(html, /おまかせ（基本 \$\{meta\.coreCount\}語）/);
-    assert.match(html, /やさしい Part から段階出題/);
+    assert.match(html, /書き取り必須語を自動で出題/);
+    assert.doesNotMatch(html, /やさしい Part から段階出題/);
     assert.match(html, /基本（書けるようにする）/);
     assert.match(html, /発展（読めればOK）/);
     assert.match(html, /part-section-head/);

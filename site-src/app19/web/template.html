@@ -7651,7 +7651,7 @@
         let html = `
           <button class="part-card${draftCourse.part === 0 ? ' selected' : ''}" type="button" data-part="0">
             <div class="part-top"><span>おまかせ（基本 ${meta.coreCount}語）</span>${coreSum.learned === coreSum.total && coreSum.total > 0 ? '<span class="stamp-clear">完</span>' : ''}</div>
-            <div class="part-sub">やさしい Part から段階出題</div>
+            <div class="part-sub">書き取り必須語を自動で出題</div>
             ${progBarHtml(coreSum)}
           </button>`;
         // 基本セクション（Part 1〜coreParts）
