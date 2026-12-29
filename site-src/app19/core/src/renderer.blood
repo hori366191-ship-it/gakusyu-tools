@@ -850,19 +850,17 @@ pub fn render_draw(mut r: RenderState, m: app19.physics.MechState, idle_mode: bo
     let l_proj = app19.math.mat4_ortho(-16.4, 16.4, -14.2, 14.2, 5.0, 74.0)
     let light_vp = app19.math.mat4_mul(l_proj, l_view)
 
-    // --- Pass 1: Shadow Map（Tier 0 は常時 4F・モバイル Tier 2/1 はアクティブ 2F/待機 4F、dirty 時は即更新） ---
+    // --- Pass 1: Shadow Map（光源・物理パーツ静止中(idle_mode)は既存シャドウマップを再利用し、初回・dirty・物理稼働中のみ更新） ---
     let do_shadow: bool = if (r.bench_mask & 1) != 0 {
         false
-    } else if r.shadow_dirty {
+    } else if r.shadow_dirty || r.shadow_draws == 0 {
         true
+    } else if idle_mode {
+        false
     } else if r.quality_tier <= 0 {
         (r.shadow_frame % 4) == 0
     } else if r.mobile_mode {
-        if idle_mode {
-            (r.shadow_frame % 4) == 0
-        } else {
-            (r.shadow_frame % 2) == 0
-        }
+        (r.shadow_frame % 2) == 0
     } else {
         true
     }

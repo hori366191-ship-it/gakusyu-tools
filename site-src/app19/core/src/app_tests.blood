@@ -1152,7 +1152,7 @@ test "idle shadow throttle every 4 frames and idle to active marks shadow dirty"
         assert app19.app.app_is_busy(st) == 0
         assert st.idle_mode
 
-        // 待機中は app_wake で描画を起こしつつ数えたとき 4F に 1 回だけシャドウが描かれる
+        // 物理パーツ静止中は初回 shadow_dirty の 1 回だけ描き、以降は既存シャドウマップを再利用する
         st.render.shadow_frame = 0
         st.render.shadow_dirty = true
         st.render.shadow_draws = 0
@@ -1160,10 +1160,10 @@ test "idle shadow throttle every 4 frames and idle to active marks shadow dirty"
             app19.app.app_wake(mut st)
             let _ = app19.app.app_frame(mut st, 0.016, 1)
         }
-        assert st.render.shadow_draws == 2
+        assert st.render.shadow_draws == 1
         assert !st.render.shadow_dirty
 
-        // 4F 間引きで本来スキップされる位相でも、待機→アクティブ遷移フレームは shadow_dirty で即描画
+        // 待機→物理稼働遷移フレームは間引き位相に関わらず shadow_dirty で即描画
         st.render.shadow_frame = 1
         st.render.shadow_dirty = false
         let before: u32 = st.render.shadow_draws
@@ -1405,14 +1405,16 @@ test "gyro tilt and peek clamp follow snap and preserve rest sleep" {
         // 差分 0.002 未満は無視（target 据え置き）
         app19.app.app_set_gyro_tilt(mut st, 0.081)
         assert st.mech.gyro_pitch_target == 0.08
-        // 追従中は busy、収束後はスナップして静止（mech_step が false / busy==0）
-        assert app19.app.app_is_busy(st) == 1
+        // ジャイロ追従のみでは app_is_busy == 0 のまま（30fps 省電力を阻害しない）が、mech_step は追従中 true を返して滑らかに収束・スナップする
+        assert app19.app.app_is_busy(st) == 0
+        assert app19.physics.mech_step(mut st.mech, 0.02)
         let converged: bool = false
         for _ in 0u32..160 {
             if !app19.physics.mech_step(mut st.mech, 0.02) { converged = true; break }
         }
         assert converged
         assert st.mech.gyro_pitch == 0.08
+        assert st.mech.active_timer == 0.0
         assert app19.app.app_is_busy(st) == 0
         // 機平置き（target 0）へ戻すと再び静止スリープ
         app19.app.app_set_gyro_tilt(mut st, 0.0)
@@ -1471,16 +1473,18 @@ test "gyro tilt xy clamps yaw follows snaps and rotates camera yaw" {
         // 差分 0.002 未満は無視（target 据え置き）
         app19.app.app_set_gyro_tilt_xy(mut st, -0.121, -0.081)
         assert st.mech.gyro_pitch_target == -0.12 && st.mech.gyro_yaw_target == -0.08
-        // 横（yaw）だけの変化でも busy になり追従・スナップする
+        // 横（yaw）だけの変化では busy=0 / active_timer=0 のまま追従・スナップする
         app19.app.app_set_gyro_tilt_xy(mut st, 0.0, 0.08)
         assert st.mech.gyro_pitch_target == 0.0 && st.mech.gyro_yaw_target == 0.08
-        assert app19.app.app_is_busy(st) == 1
+        assert app19.app.app_is_busy(st) == 0
+        assert app19.physics.mech_step(mut st.mech, 0.02)
         let converged: bool = false
         for _ in 0u32..200 {
             if !app19.physics.mech_step(mut st.mech, 0.02) { converged = true; break }
         }
         assert converged
         assert st.mech.gyro_yaw == 0.08
+        assert st.mech.active_timer == 0.0
         assert app19.app.app_is_busy(st) == 0
 
         // gyro_yaw 適用時にカメラ eye.x が変化する（Y軸回りピボット回転）
@@ -1572,4 +1576,74 @@ test "view 0 to 5 transition arc keeps endpoints identical and midpoint finite" 
 // テスト補助：u8 値の絶対差（境界連続性・分散検証用）
 priv fn u8_diff(a: u8, b: u8) -> u64 {
     if a >= b { (a - b).to_u64() } else { (b - a).to_u64() }
+}
+
+// Tier 1 テスト: ジャイロ変動だけでは phys_busy / active_timer / shadow_dirty / idle_mode=false / シャドウ再描画が誤発火しないこと
+test "gyro tilt alone never triggers phys busy active timer shadow dirty or shadow redraw" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261229, false)
+        app19.app.app_set_quality(mut st, true)
+        app19.app.app_set_quality_tier(mut st, 2)
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 1180, 820, 1180, 820)
+
+        // 完全静止（idle_mode=true・active_timer=0・シャドウ初回描画済み）まで進める
+        let settled: bool = false
+        for _ in 0u32..240 {
+            if app19.app.app_frame(mut st, 0.03, 1) == 0 {
+                settled = true
+                break
+            }
+        }
+        assert settled
+        assert st.idle_mode
+        assert !app19.app.app_is_phys_busy(st)
+        assert app19.app.app_is_busy(st) == 0
+        assert st.mech.active_timer == 0.0
+        assert !st.render.shadow_dirty
+        assert st.render.shadow_draws >= 1
+
+        let base_shadow_draws: u32 = st.render.shadow_draws
+        let eye0 = st.render.last_eye
+
+        // ジャイロを 30 フレーム連続変動させても物理稼働・余韻延命・シャドウ再描画は一切起きない
+        for i in 0u32..30 {
+            let phase: f32 = i.to_f32() * 0.25
+            let p: f32 = std.f32.sin(phase) * 0.08
+            let y: f32 = std.f32.cos(phase) * 0.05
+            app19.app.app_set_gyro_tilt_xy(mut st, p, y)
+            let drew: u32 = app19.app.app_frame(mut st, 0.016, 1)
+            assert drew == 1
+            assert !app19.app.app_is_phys_busy(st)
+            assert app19.app.app_is_busy(st) == 0
+            assert st.mech.active_timer == 0.0
+            assert st.idle_mode
+            assert !st.render.shadow_dirty
+            assert st.render.shadow_draws == base_shadow_draws
+        }
+        // カメラ自体はジャイロに追従して変化している
+        let eye_moved: f32 = std.f32.abs(st.render.last_eye.x - eye0.x) + std.f32.abs(st.render.last_eye.y - eye0.y)
+        assert eye_moved > 0.05
+
+        // ジャイロ入力が止まれば active_timer 余韻待ちなしですみやかに静止スキップ（drew == 0）へ戻る
+        let slept_again: bool = false
+        for _ in 0u32..90 {
+            if app19.app.app_frame(mut st, 0.02, 1) == 0 {
+                slept_again = true
+                break
+            }
+        }
+        assert slept_again
+        assert st.render.shadow_draws == base_shadow_draws
+
+        // 一方で物理打鍵時は従来どおり phys_busy=true / idle_mode=false になりシャドウも更新される
+        app19.app.app_trigger_key(mut st, 10)
+        assert app19.app.app_is_phys_busy(st)
+        assert app19.app.app_is_busy(st) == 1
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        assert !st.idle_mode
+        assert st.render.shadow_draws == base_shadow_draws + 1
+    }
 }

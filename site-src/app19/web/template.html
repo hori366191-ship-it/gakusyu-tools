@@ -3000,8 +3000,11 @@
     { tier: 2, scale: 0.88 },
     { tier: 2, scale: 1.00 },
   ];
-  const ADAPTIVE_SKIP_FRAMES = 6;
+  const ADAPTIVE_SKIP_FRAMES = 18;
   const ADAPTIVE_CAMERA_SKIP_FRAMES = 30;
+  const ADAPTIVE_PLAY_ZOOM_SKIP_FRAMES = 54;
+  const ADAPTIVE_PAPER_ZOOM_SKIP_FRAMES = 45;
+  const ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS = [3000, 6000, 12000];
   const ADAPTIVE_SLOW_STREAK = 20;
   // slow 判定 1 回を +2 として積算するリーキーバケット予算（slow 2 回分 = fast/中間帯 1 回で -1）。
   // 連続 slow は 20 回目（=40）で従来どおり降格し、16.7ms/33.3ms の交互コマ落ちでも確実に降格する。
@@ -3059,6 +3062,38 @@
   // 3 秒以上の静止・スリープ後に「1 段だけ」試し戻してよいかの判定（armed は降格・ユーザー操作で立てる）
   function shouldTryIdleStepUp(step, scaleLocked, tierLocked, idleMs, armed) {
     return armed === true && !scaleLocked && !tierLocked && step < 4 && shouldResetAdaptiveBackoffOnIdle(idleMs);
+  }
+  // 待機放置自動昇格のバックオフ間隔（直近降格回数 0/1→3s, 2→6s, 3回以上→12s）
+  function computeIdleStepUpDelayMs(recentDropCount) {
+    const n = Math.max(0, Math.floor(Number(recentDropCount) || 0));
+    if (n <= 1) return ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS[0];
+    if (n === 2) return ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS[1];
+    return ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS[2];
+  }
+  // 待機放置での自動昇格可否（HUD 表示中・ジャイロ手持ち中であっても無操作＆直近 slow なしなら 1 段ずつ昇格）
+  function shouldRunWaitingStepUp(state) {
+    const s = state || {};
+    if (s.benchActive || s.hidden || s.isPracticing || s.sheetOpen || s.scaleLocked || s.tierLocked) return false;
+    const step = Math.max(0, Math.min(4, Math.round(Number(s.step) || 0)));
+    if (step >= 4) return false;
+    const nowPerf = Number(s.nowPerf);
+    if (!Number.isFinite(nowPerf)) return false;
+    const delayMs = computeIdleStepUpDelayMs(s.recentDropCount);
+    const origins = [
+      s.lastUserInputPerf,
+      s.lastSlowPerf,
+      s.lastStepUpPerf,
+      s.lastSheetClosePerf,
+      s.lastPracticeStopPerf,
+      s.lastVisiblePerf,
+      s.lastDropPerf,
+    ];
+    let latestOrigin = 0;
+    for (let i = 0; i < origins.length; i++) {
+      const v = Number(origins[i]);
+      if (Number.isFinite(v) && v > latestOrigin) latestOrigin = v;
+    }
+    return (nowPerf - latestOrigin) >= delayMs;
   }
   // ?autotest=1 の自動送信先判定：ローカル/LAN の http(s) オリジンのみ許可（公開オリジンへは送らない）
   function canPostAutotestReport(origin) {
@@ -3231,72 +3266,148 @@
     applyAuthFormAttrs();
   }
 
-  // フェーズ12：紙ズーム閲覧モード（VIEW_PAPER_ZOOM = 6）・ジャイロ奥行きピッチ・待機覗き込みの純粋ロジック
+  // フェーズ12〜15：紙ズーム閲覧モード（VIEW_PAPER_ZOOM = 6）・3D クォータニオンジャイロ（縦ピッチ＋横「扉ひねり」）・待機覗き込みの純粋ロジック
   const VIEW_PAPER_ZOOM = 6;
   const GYRO_DEADZONE_DEG = 0.6;
   const GYRO_CLAMP_DEG = 5.0;
   const GYRO_CLAMP_RAD = GYRO_CLAMP_DEG * Math.PI / 180;
-
-  // 画面向き（0 / 90 / -90 / 180）に応じて端末の前後傾きを画面の縦軸ピッチ（度）へ変換
-  function extractScreenPitchDeg(beta, gamma, screenAngle) {
-    const b = Number(beta);
-    const g = Number(gamma);
-    const bv = Number.isFinite(b) ? b : 0;
-    const gv = Number.isFinite(g) ? g : 0;
-    const ang = ((Math.round((Number(screenAngle) || 0) / 90) * 90) % 360 + 360) % 360;
-    if (ang === 90) return gv === 0 ? 0 : -gv;
-    if (ang === 180) return bv === 0 ? 0 : -bv;
-    if (ang === 270) return gv;
-    return bv;
-  }
-
-  // 初回基準姿勢のゼロ合わせ・デッドゾーン（既定 ±0.6°）・±5°クランプ付きの奥行きピッチ角（rad）
-  function computeGyroPitchRad(beta, gamma, screenAngle, basePitchDeg, deadzoneDeg) {
-    const raw = extractScreenPitchDeg(beta, gamma, screenAngle);
-    const baseValid = basePitchDeg !== null && basePitchDeg !== undefined && Number.isFinite(Number(basePitchDeg));
-    const base = baseValid ? Number(basePitchDeg) : raw;
-    let delta = raw - base;
-    delta = ((delta + 180) % 360 + 360) % 360 - 180;
-    const dzRaw = Number(deadzoneDeg);
-    const dz = Number.isFinite(dzRaw) ? Math.max(0, Math.abs(dzRaw)) : GYRO_DEADZONE_DEG;
-    const mag = Math.max(0, Math.abs(delta) - dz);
-    const eff = delta < 0 && mag > 0 ? -mag : mag;
-    const rawDeg = Math.max(-GYRO_CLAMP_DEG, Math.min(GYRO_CLAMP_DEG, eff));
-    const deg = rawDeg === 0 ? 0 : rawDeg;
-    return { rad: deg * Math.PI / 180, deg, basePitchDeg: base, deltaDeg: delta === 0 ? 0 : delta };
-  }
-
-  // フェーズ13：ジャイロ横傾き（yaw）。ピッチと直交し、±3°の軽いクランプ
   const GYRO_YAW_CLAMP_DEG = 3.0;
   const GYRO_YAW_CLAMP_RAD = GYRO_YAW_CLAMP_DEG * Math.PI / 180;
+  // ソフトリセンター余裕帯（縦 ±12° / 横 ±6° を超えた分だけ基準クォータニオンを静かに追従させる）
+  const GYRO_RECENTER_PITCH_DEG = 12.0;
+  const GYRO_RECENTER_YAW_DEG = 6.0;
+  // ヒステリシス送信閾値（稼働中追従: 約 0.23° / スリープ起床: 約 0.45°）
+  const GYRO_FOLLOW_THRESHOLD_RAD = 0.23 * Math.PI / 180;
+  const GYRO_WAKE_THRESHOLD_RAD = 0.45 * Math.PI / 180;
 
-  // 画面向き（0 / 90 / -90 / 180）に応じて端末の左右傾きを画面の横軸 yaw（度）へ変換（pitch と直交整合）
-  function extractScreenYawDeg(beta, gamma, screenAngle) {
-    const b = Number(beta);
-    const g = Number(gamma);
-    const bv = Number.isFinite(b) ? b : 0;
-    const gv = Number.isFinite(g) ? g : 0;
-    const ang = ((Math.round((Number(screenAngle) || 0) / 90) * 90) % 360 + 360) % 360;
-    if (ang === 90) return bv === 0 ? 0 : bv;
-    if (ang === 180) return gv === 0 ? 0 : -gv;
-    if (ang === 270) return bv === 0 ? 0 : -bv;
-    return gv === 0 ? 0 : gv;
+  function gyroQuatNorm(q) {
+    const len = Math.hypot(q.w, q.x, q.y, q.z);
+    if (!(len > 1e-12) || !Number.isFinite(len)) return { w: 1, x: 0, y: 0, z: 0 };
+    const inv = 1 / len;
+    return { w: q.w * inv, x: q.x * inv, y: q.y * inv, z: q.z * inv };
   }
 
-  // 初回基準姿勢のゼロ合わせ・デッドゾーン（既定 ±0.6°）・±3°クランプ付きの横傾き角（rad）
-  function computeGyroYawRad(beta, gamma, screenAngle, baseYawDeg, deadzoneDeg) {
-    const raw = extractScreenYawDeg(beta, gamma, screenAngle);
-    const baseValid = baseYawDeg !== null && baseYawDeg !== undefined && Number.isFinite(Number(baseYawDeg));
-    const base = baseValid ? Number(baseYawDeg) : raw;
-    let delta = raw - base;
-    delta = ((delta + 180) % 360 + 360) % 360 - 180;
+  function gyroQuatMul(a, b) {
+    return {
+      w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+      x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+      y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+      z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+    };
+  }
+
+  function gyroQuatConj(q) {
+    return { w: q.w, x: -q.x, y: -q.y, z: -q.z };
+  }
+
+  function gyroQuatFromXYRotVec(rx, ry) {
+    const ang = Math.hypot(rx, ry);
+    if (!(ang > 1e-12)) return { w: 1, x: 0, y: 0, z: 0 };
+    const half = ang * 0.5;
+    const s = Math.sin(half) / ang;
+    return { w: Math.cos(half), x: rx * s, y: ry * s, z: 0 };
+  }
+
+  // W3C DeviceOrientationEvent (Z-X'-Y'' 内因性回転) と screenAngle (0/90/180/270°) から画面ローカル姿勢クォータニオンを構成
+  // alpha が null/非有限の環境では alpha=0 として安全にフォールバックする
+  function deviceOrientationToScreenQuat(alpha, beta, gamma, screenAngle) {
+    const deg2rad = Math.PI / 180;
+    const a = (alpha !== null && alpha !== undefined && Number.isFinite(Number(alpha))) ? Number(alpha) * deg2rad : 0;
+    const b = (beta !== null && beta !== undefined && Number.isFinite(Number(beta))) ? Number(beta) * deg2rad : 0;
+    const g = (gamma !== null && gamma !== undefined && Number.isFinite(Number(gamma))) ? Number(gamma) * deg2rad : 0;
+    const ang = ((Math.round((Number(screenAngle) || 0) / 90) * 90) % 360 + 360) % 360;
+    const sRad = -ang * deg2rad;
+
+    const ha = a * 0.5, hb = b * 0.5, hg = g * 0.5, hs = sRad * 0.5;
+    const qz = { w: Math.cos(ha), x: 0, y: 0, z: Math.sin(ha) };
+    const qx = { w: Math.cos(hb), x: Math.sin(hb), y: 0, z: 0 };
+    const qy = { w: Math.cos(hg), x: 0, y: Math.sin(hg), z: 0 };
+    const qs = { w: Math.cos(hs), x: 0, y: 0, z: Math.sin(hs) };
+    const qDev = gyroQuatMul(gyroQuatMul(qz, qx), qy);
+    return gyroQuatNorm(gyroQuatMul(qDev, qs));
+  }
+
+  function applyGyroDeadzoneClamp(rawDeg, dzDeg, clampDeg) {
+    const mag = Math.max(0, Math.abs(rawDeg) - dzDeg);
+    const eff = rawDeg < 0 && mag > 0 ? -mag : mag;
+    const clamped = Math.max(-clampDeg, Math.min(clampDeg, eff));
+    return clamped === 0 ? 0 : clamped;
+  }
+
+  // 3D クォータニオン相対回転（q_rel = conj(q_base) * q_scr）から縦ピッチ（±5°）と横「扉ひねり」（±3°）を算出。
+  // 画面法線回り（ハンドル回し wz）は左 twist 分解で完全分離・無視し、後続の扉ひねりへのクロストーク歪みも防ぐ。
+  // 余裕帯（縦 ±12° / 横 ±6°）を超えた分だけ基準クォータニオンを静かに追従させる（静止中・余裕帯内は不変）。
+  function computeGyroTiltQuat(alpha, beta, gamma, screenAngle, baseQuat, deadzoneDeg) {
+    const rad2deg = 180 / Math.PI;
+    const deg2rad = Math.PI / 180;
+    const qScr = deviceOrientationToScreenQuat(alpha, beta, gamma, screenAngle);
+    const baseValid = !!(baseQuat && typeof baseQuat === 'object'
+      && Number.isFinite(baseQuat.w) && Number.isFinite(baseQuat.x)
+      && Number.isFinite(baseQuat.y) && Number.isFinite(baseQuat.z));
+    if (!baseValid) {
+      return {
+        pitchRad: 0,
+        yawRad: 0,
+        pitchDeg: 0,
+        yawDeg: 0,
+        rawPitchDeg: 0,
+        rawYawDeg: 0,
+        rawRollDeg: 0,
+        baseQuat: qScr,
+        recentered: false,
+      };
+    }
+    const baseNorm = gyroQuatNorm(baseQuat);
+    let qRel = gyroQuatNorm(gyroQuatMul(gyroQuatConj(baseNorm), qScr));
+    if (qRel.w < 0) qRel = { w: -qRel.w, x: -qRel.x, y: -qRel.y, z: -qRel.z };
+
+    // 左 twist 分解: q_rel = q_twist(Z_scr) * q_swing(X_scr, Y_scr)
+    // ハンドル回し成分 (wz) を完全に分離・無視し、任意のハンドル角からでも純粋な画面ローカル軸でピッチ／扉ひねりを得る
+    const twLen = Math.hypot(qRel.w, qRel.z);
+    const qTwist = twLen > 1e-8
+      ? { w: qRel.w / twLen, x: 0, y: 0, z: qRel.z / twLen }
+      : { w: 1, x: 0, y: 0, z: 0 };
+    const rawRollDeg = 2 * Math.atan2(qTwist.z, qTwist.w) * rad2deg;
+    let qSwing = gyroQuatNorm(gyroQuatMul(gyroQuatConj(qTwist), qRel));
+    if (qSwing.w < 0) qSwing = { w: -qSwing.w, x: -qSwing.x, y: -qSwing.y, z: -qSwing.z };
+
+    const sinHalf = Math.hypot(qSwing.x, qSwing.y, qSwing.z);
+    const scale = sinHalf > 1e-8 ? ((2 * Math.atan2(sinHalf, qSwing.w)) / sinHalf) : 0;
+    const rawPitchDeg = qSwing.x * scale * rad2deg;
+    const rawYawDeg = qSwing.y * scale * rad2deg;
+
+    // ソフトリセンター：余裕帯（縦 ±12° / 横 ±6°）を超えた分だけ基準クォータニオンを追従（帯内・境界の微小丸め誤差では動かさない）
+    let nextBase = baseQuat;
+    let recentered = false;
+    if (Math.abs(rawPitchDeg) > GYRO_RECENTER_PITCH_DEG + 1e-4 || Math.abs(rawYawDeg) > GYRO_RECENTER_YAW_DEG + 1e-4) {
+      const clampedX = Math.max(-GYRO_RECENTER_PITCH_DEG, Math.min(GYRO_RECENTER_PITCH_DEG, rawPitchDeg));
+      const clampedY = Math.max(-GYRO_RECENTER_YAW_DEG, Math.min(GYRO_RECENTER_YAW_DEG, rawYawDeg));
+      const qClampedSwing = gyroQuatFromXYRotVec(clampedX * deg2rad, clampedY * deg2rad);
+      nextBase = gyroQuatNorm(gyroQuatMul(qScr, gyroQuatConj(qClampedSwing)));
+      recentered = true;
+    }
+
     const dzRaw = Number(deadzoneDeg);
     const dz = Number.isFinite(dzRaw) ? Math.max(0, Math.abs(dzRaw)) : GYRO_DEADZONE_DEG;
-    const mag = Math.max(0, Math.abs(delta) - dz);
-    const eff = delta < 0 && mag > 0 ? -mag : mag;
-    const rawDeg = Math.max(-GYRO_YAW_CLAMP_DEG, Math.min(GYRO_YAW_CLAMP_DEG, eff));
-    const deg = rawDeg === 0 ? 0 : rawDeg;
-    return { rad: deg * Math.PI / 180, deg, baseYawDeg: base, deltaDeg: delta === 0 ? 0 : delta };
+    const pitchDeg = applyGyroDeadzoneClamp(rawPitchDeg, dz, GYRO_CLAMP_DEG);
+    const yawDeg = applyGyroDeadzoneClamp(rawYawDeg, dz, GYRO_YAW_CLAMP_DEG);
+    return {
+      pitchRad: pitchDeg * deg2rad,
+      yawRad: yawDeg * deg2rad,
+      pitchDeg,
+      yawDeg,
+      rawPitchDeg: rawPitchDeg === 0 ? 0 : rawPitchDeg,
+      rawYawDeg: rawYawDeg === 0 ? 0 : rawYawDeg,
+      rawRollDeg: rawRollDeg === 0 ? 0 : rawRollDeg,
+      baseQuat: nextBase,
+      recentered,
+    };
+  }
+
+  // ジャイロ送信ヒステリシス判定（スリープ中は約 0.45° 超で起床、稼働中は約 0.23° 超で追従送信）
+  function shouldSendGyroTilt(pitchRad, yawRad, lastPitchRad, lastYawRad, isSleeping) {
+    const th = isSleeping ? GYRO_WAKE_THRESHOLD_RAD : GYRO_FOLLOW_THRESHOLD_RAD;
+    return Math.abs(pitchRad - lastPitchRad) > th || Math.abs(yawRad - lastYawRad) > th;
   }
 
   // 待機通常アングルでは虫眼鏡アイコンでも検索させない（練習中・紙ズーム中のみ検索可）
@@ -3461,10 +3572,10 @@
   let peekLastY = 0;             // 直近送信した peek_y
   let zoomDeskTap = null;        // 紙ズーム中の紙外タップ（ドラッグなしで待機へ戻る）判定
   let gyroTiltActive = false;    // deviceorientation リスナー有効
-  let gyroBasePitchDeg = null;   // 初回基準姿勢（ゼロ合わせ）
+  let gyroBaseQuat = null;       // 初回基準姿勢クォータニオン（ゼロ合わせ・ソフトリセンター対象）
+  let pendingGyroEvent = null;   // 稼働中の deviceorientation を rAF 先頭へ合流させる最新イベント
   let gyroPermissionAttempted = false; // iOS/iPadOS の requestPermission を 1 セッション 1 回だけ呼ぶ
   let gyroLastSentRad = 0;
-  let gyroBaseYawDeg = null;     // フェーズ13：横傾きの初回基準姿勢（ゼロ合わせ）
   let gyroLastSentYawRad = 0;
   // 実センサー計測カウンタ（?autotest=1 の傾きレポート用）
   let gyroRealEvents = 0;
@@ -3743,12 +3854,12 @@
       if (opts.lastGradeMode !== undefined && VALID_GRADE_MODES.includes(opts.lastGradeMode)) quiz.lastGradeMode = opts.lastGradeMode;
       if (quiz.mode !== 'weak' && VALID_GRADE_MODES.includes(quiz.mode)) quiz.lastGradeMode = quiz.mode;
       if (opts.part !== undefined) quiz.part = Math.max(0, Math.floor(Number(opts.part) || 0));
-      if (opts.pos !== undefined) quiz.pos = opts.pos;
+      if (opts.pos !== undefined && PREF_POS.includes(String(opts.pos))) quiz.pos = String(opts.pos);
       if (opts.count !== undefined) quiz.count = opts.count;
       if (opts.hintEnabled !== undefined) quiz.hintEnabled = !!opts.hintEnabled;
       explicitCourse = true;
     }
-    const nextPrefs = {
+    const nextPrefs = normalizePrefs({
       grade: quiz.grade, mode: quiz.mode, weakScope: quiz.weakScope,
       lastGradeMode: quiz.lastGradeMode, part: quiz.part, pos: quiz.pos,
       count: quiz.count, hintEnabled: quiz.hintEnabled,
@@ -3756,15 +3867,25 @@
       lowercaseMode: !!lowercaseMode,
       muted: !!audioState.muted,
       idleViewMode: Math.max(0, Math.min(4, Math.round(Number(idleViewMode) || 0))),
-    };
-    // フェーズ11：コースが確定した（opts で明示選択された／値が変わった）ときだけ最終選択時刻を更新してクラウドへ同期
-    if (explicitCourse || !prefsEqual(store.prefs, nextPrefs)) {
+    }, store.prefs) || defaultPrefs();
+    const prefsChanged = !prefsEqual(store.prefs, nextPrefs);
+    const hasPendingDebounce = !!prefsSyncDebounceTimer;
+    // コース確定時：未ログイン時は prefsUpdatedAt を 0 固定（ログイン時にクラウド ★ を上書きしない）
+    // ログイン中はデバウンス待ちを即時フラッシュして course_change を確実に強制送信する
+    if (explicitCourse || prefsChanged || hasPendingDebounce) {
       store.prefs = nextPrefs;
-      store.prefsUpdatedAt = Date.now();
-      saveStore();
-      syncCornerCourseLabel();
       if (store.learner?.token) {
+        if (explicitCourse || prefsChanged || !store.prefsUpdatedAt) {
+          store.prefsUpdatedAt = Date.now();
+        }
+        clearPrefsSyncDebounce();
+        saveStore();
+        syncCornerCourseLabel();
         syncWithServer({ reason: 'course_change' });
+      } else {
+        store.prefsUpdatedAt = 0;
+        saveStore();
+        syncCornerCourseLabel();
       }
     }
     quiz.queue = buildQueue(quiz);
@@ -3900,8 +4021,8 @@
     startSession(opts, resetVisual);
     viewMode = VIEW_PLAY_ZOOM;
     wasmExports?.app_set_view?.(appHandle, VIEW_PLAY_ZOOM);
-    // スタート直後の 8MB 用紙テクスチャ初回生成・カメラ遷移・DOM/CSS トランジション・シャドウ更新スパイクを適応判定から除外
-    markAdaptiveCameraTransition();
+    // スタート直後の 8MB 用紙テクスチャ初回生成・カメラ遷移（最大47F）・DOM/CSS トランジション・シャドウ更新スパイクを適応判定から除外
+    markAdaptiveCameraTransition(ADAPTIVE_PLAY_ZOOM_SKIP_FRAMES);
     if (isMobile && window.innerHeight > window.innerWidth && !portraitHintShown) {
       portraitHintShown = true;
       showToast('横向きにするとキーが大きく押しやすくなります');
@@ -3911,13 +4032,32 @@
 
   function stopPractice() {
     isPracticing = false;
+    lastPracticeStopPerf = performance.now();
     document.body.classList.remove('is-practicing');
     document.body.classList.remove('is-paper-zoom');
+    // 練習中にサーバーから届いた設定（store.prefs）があれば終了時に quiz・draftCourse・UI を再整合させる
+    if (typeof applyPrefsToQuizFromStore === 'function') applyPrefsToQuizFromStore();
+    if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
+    const syncedPrefs = normalizePrefs(store.prefs) || defaultPrefs();
+    if (!hasExplicitUrlSimple && syncedPrefs.simpleMode !== simpleMode) {
+      setSimpleMode(syncedPrefs.simpleMode, { persist: !isSharedDevice, skipSync: true });
+    }
+    if (!hasExplicitUrlLower && syncedPrefs.lowercaseMode !== lowercaseMode) {
+      setLowercaseMode(syncedPrefs.lowercaseMode, { persist: !isSharedDevice, skipSync: true });
+    }
+    if (syncedPrefs.muted !== audioState.muted) {
+      setAudioMuted(syncedPrefs.muted, { skipSync: true });
+    }
+    if (!hasExplicitUrlView && syncedPrefs.idleViewMode !== idleViewMode) {
+      setIdleViewMode(syncedPrefs.idleViewMode, { skipSync: true, skipCameraGuard: true });
+    }
+    if (typeof updateTopChip === 'function') updateTopChip();
+    if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
     viewMode = idleViewMode;
     btnView.textContent = VIEW_NAMES[viewMode] || VIEW_NAMES[0];
     wasmExports?.app_set_view?.(appHandle, viewMode);
     // 終了時（ズームアウト・視点切替・シャドウ更新）の直後スパイクを適応判定から除外
-    markAdaptiveCameraTransition();
+    markAdaptiveCameraTransition(ADAPTIVE_PLAY_ZOOM_SKIP_FRAMES);
     // ズームアウト開始時に保留中の用紙ミップを 1 回だけ確定して LINEAR_MIPMAP_LINEAR へ復帰
     flushPaperMipIfDirty();
     saveSessionSnapshot();
@@ -6024,6 +6164,8 @@
   let lastSyncOkAt = 0;
   let syncInFlight = null;
   let syncPending = null;
+  // 直前に認証していたユーザー名（通常端末でログアウト後に別ユーザーへログインした際の prefs 初期化判定に使用）
+  let lastAuthNick = (store.learner?.nickname || '').trim();
 
   // --- 共有端末（?shared=1）認証入力の多層防御 ---
   // 1) 初期 readonly でページ表示直後の自動入力を防ぎ、操作時（focus / pointerdown / touchstart）に解除する
@@ -6275,13 +6417,18 @@
   }
 
   // UI 操作による設定変更を store.prefs へ反映し、共有端末隔離を守ったうえでデバウンス同期を予約する
+  // 未ログイン時（!store.learner?.token）は prefsUpdatedAt を 0 固定にし、ログイン時のクラウド設定上書きを防ぐ
   function commitUserPrefChange(patch, opts) {
     const o = opts || {};
     const cur = normalizePrefs(store.prefs) || defaultPrefs();
     const next = normalizePrefs(Object.assign({}, cur, patch || {}), cur) || cur;
     if (prefsEqual(cur, next)) return false;
     store.prefs = next;
-    store.prefsUpdatedAt = Date.now();
+    if (store.learner?.token) {
+      store.prefsUpdatedAt = Date.now();
+    } else {
+      store.prefsUpdatedAt = 0;
+    }
     if (typeof saveStore === 'function') saveStore();
     if (!o.skipSync && store.learner?.token) {
       schedulePrefsSync(o.reason || 'prefs_change');
@@ -6358,6 +6505,7 @@
         } catch (_) {}
       }
     }
+    if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
     if (typeof saveStore === 'function') saveStore();
     if (typeof sheetCourse !== 'undefined' && sheetCourse && sheetCourse.classList
       && sheetCourse.classList.contains('open') && typeof renderCourseSheet === 'function') {
@@ -6570,7 +6718,7 @@
     const o = opts || {};
     const reason = o.reason || 'manual';
     const session = o.session ? normalizeSessionEntry(o.session) : null;
-    const force = !!(o.force || session || reason === 'prefs_change');
+    const force = !!(o.force || session || reason === 'prefs_change' || reason === 'course_change');
 
     if (session) {
       store.sessions = mergeSessionsFromServer(store.sessions, [session]);
@@ -6675,17 +6823,22 @@
     renderSyncBox();
 
     const mode = authMode === 'login' ? 'login' : 'register';
-    const prevLearnerNick = (store.learner?.nickname || '').trim();
+    const prevLearnerNick = (store.learner?.nickname || lastAuthNick || '').trim();
     const res = await apiPost('auth.php', { nickname: nick, pin, mode });
     if (btnAuthSubmit) btnAuthSubmit.disabled = false;
 
     if (!res.networkError && res.data) {
       if (res.data.ok && res.data.token) {
         const finalNick = res.data.nickname || nick;
-        // 再ログイン画面で別ニックネームへ切り替えた場合は前ユーザーのローカル記録を混入させない
+        // 再ログイン画面・ログアウト直後を含め別ニックネームへ切り替えた場合は前ユーザーの記録と設定を完全初期化する
         if (prevLearnerNick && prevLearnerNick !== finalNick) {
           store.stats = {};
           store.sessions = [];
+          store.prefs = defaultPrefs();
+          store.prefsUpdatedAt = 0;
+          if (typeof applyPrefsToQuizFromStore === 'function') applyPrefsToQuizFromStore();
+          if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
+          if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
           if (typeof clearSessionSnapshot === 'function') clearSessionSnapshot();
           if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
         }
@@ -6697,6 +6850,7 @@
         lastSyncOkAt = 0;
         syncState = 'idle';
         store.learner = { nickname: finalNick, token: res.data.token, id: res.data.learner_id || 0 };
+        lastAuthNick = finalNick;
         sessionPlainPin = pin;
         authGuideVisible = false;
         saveStore();
@@ -6746,6 +6900,11 @@
     if (prevLearnerNick && prevLearnerNick !== nick) {
       store.stats = {};
       store.sessions = [];
+      store.prefs = defaultPrefs();
+      store.prefsUpdatedAt = 0;
+      if (typeof applyPrefsToQuizFromStore === 'function') applyPrefsToQuizFromStore();
+      if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
+      if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
       if (typeof clearSessionSnapshot === 'function') clearSessionSnapshot();
       if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
     }
@@ -6755,6 +6914,7 @@
     reloginMode = false;
     syncState = 'idle';
     store.learner = { nickname: nick, token: '', id: 0 };
+    lastAuthNick = nick;
     sessionPlainPin = pin;
     saveStore();
     if (typeof setConfirmedLearner === 'function') setConfirmedLearner(nick);
@@ -6771,6 +6931,8 @@
 
   function handleLogout(opts) {
     const auto = !!(opts && opts.auto);
+    const prevNick = (store.learner?.nickname || '').trim();
+    if (prevNick) lastAuthNick = prevNick;
     authGeneration++;
     clearPrefsSyncDebounce();
     cancelPendingSync('logout');
@@ -6778,6 +6940,8 @@
     store.learner = null;
     store.stats = {};
     store.sessions = [];
+    // 非共有端末でもログアウト時に prefsUpdatedAt=0 へリセットし、次のログイン者のクラウド設定を上書きしない
+    store.prefsUpdatedAt = 0;
     sessionPlainPin = '';
     reloginMode = false;
     syncState = 'idle';
@@ -6809,6 +6973,7 @@
       if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
       if (typeof initIdleState === 'function') initIdleState();
     }
+    if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
     if (typeof clearSharedAutoLogoutTimer === 'function') clearSharedAutoLogoutTimer();
     if (typeof lastActivityAt !== 'undefined') lastActivityAt = Date.now();
     setPinOutStatus('');
@@ -7625,11 +7790,13 @@
       || !!(sheetConfirmUser && sheetConfirmUser.classList.contains('open'));
   }
   function closeAllSheets() {
+    const wasAnyOpen = anySheetOpen();
     sheetCourse.classList.remove('open');
     sheetKarte.classList.remove('open');
     sheetResult.classList.remove('open');
     if (sheetConfirmUser) sheetConfirmUser.classList.remove('open');
     pendingStartRequest = null;
+    if (wasAnyOpen) lastSheetClosePerf = performance.now();
     // フェーズ12：シート開閉で覗き込みドラッグを確実に定位置復帰
     resetPeekTilt();
     // フェーズ7 P7-3：モーダルを閉じた瞬間に 3D 描画ループを確実に復帰させる
@@ -7964,6 +8131,39 @@
         </div>`;
       if (btnStartCourse) btnStartCourse.disabled = false;
     }
+  }
+
+  // store.prefs の最新コース設定を draftCourse へ同期する（ログイン同期・ログアウト・練習終了後のシート表示ずれ防止）
+  function syncDraftCourseFromStore() {
+    const p = normalizePrefs(store.prefs) || defaultPrefs();
+    draftCourse.grade = p.grade;
+    draftCourse.mode = p.mode;
+    draftCourse.weakScope = p.weakScope;
+    draftCourse.lastGradeMode = p.lastGradeMode;
+    draftCourse.part = p.part;
+    draftCourse.pos = p.pos;
+    draftCourse.count = p.count;
+    draftCourse.hintEnabled = p.hintEnabled !== false;
+    syncDraftPartRange();
+  }
+
+  // コースシートでの変更を即座に store.prefs・待機中 quiz・コーナーラベルへ反映し、ログイン中ならデバウンス同期する
+  function commitDraftCourseChange() {
+    commitUserPrefChange({
+      grade: draftCourse.grade,
+      mode: draftCourse.mode,
+      weakScope: draftCourse.weakScope,
+      lastGradeMode: draftCourse.lastGradeMode,
+      part: draftCourse.part,
+      pos: draftCourse.pos,
+      count: draftCourse.count,
+      hintEnabled: draftCourse.hintEnabled,
+    }, { reason: 'course_change' });
+    if (!isPracticing) {
+      applyPrefsToQuizFromStore();
+      updateTopChip();
+    }
+    syncCornerCourseLabel();
   }
 
   function openCourseSheet(opts) {
@@ -8313,13 +8513,14 @@
       return;
     }
     if (btn.dataset.guideGrade) {
-      // 早見表の行クリックでレベルを選択し、ドロップダウンを閉じる
+      // 早見表の行クリックでレベルを選択し、即座に反映・保存してドロップダウンを閉じる
       draftCourse.grade = btn.dataset.guideGrade;
       if (draftCourse.mode === 'weak') {
         draftCourse.mode = VALID_GRADE_MODES.includes(draftCourse.lastGradeMode) ? draftCourse.lastGradeMode : 'normal';
       }
       syncDraftPartRange();
       courseLevelGuideOpen = false;
+      commitDraftCourseChange();
       renderCourseSheet();
       return;
     }
@@ -8329,6 +8530,7 @@
         draftCourse.mode = VALID_GRADE_MODES.includes(draftCourse.lastGradeMode) ? draftCourse.lastGradeMode : 'normal';
       }
       syncDraftPartRange();
+      commitDraftCourseChange();
       renderCourseSheet();
       return;
     }
@@ -8339,6 +8541,7 @@
       draftCourse.mode = 'weak';
       draftCourse.weakScope = 'all';
       weakLoadError = null;
+      commitDraftCourseChange();
       renderCourseSheet();
       return;
     }
@@ -8346,6 +8549,7 @@
       if (btn.disabled) return;
       draftCourse.weakScope = btn.dataset.weakScope;
       weakLoadError = null;
+      commitDraftCourseChange();
       renderCourseSheet();
       return;
     }
@@ -8355,6 +8559,7 @@
         draftCourse.lastGradeMode = draftCourse.mode;
       }
       syncDraftPartRange();
+      commitDraftCourseChange();
       renderCourseSheet();
       return;
     }
@@ -8363,14 +8568,15 @@
       renderCourseSheet();
       return;
     }
-    if (btn.dataset.count) { draftCourse.count = parseInt(btn.dataset.count, 10) || 10; renderCourseSheet(); return; }
-    if (btn.dataset.part !== undefined) { draftCourse.part = parseInt(btn.dataset.part, 10) || 0; renderCourseSheet(); return; }
-    if (btn.dataset.pos) { draftCourse.pos = btn.dataset.pos; renderCourseSheet(); return; }
+    if (btn.dataset.count) { draftCourse.count = parseInt(btn.dataset.count, 10) || 10; commitDraftCourseChange(); renderCourseSheet(); return; }
+    if (btn.dataset.part !== undefined) { draftCourse.part = parseInt(btn.dataset.part, 10) || 0; commitDraftCourseChange(); renderCourseSheet(); return; }
+    if (btn.dataset.pos) { draftCourse.pos = btn.dataset.pos; commitDraftCourseChange(); renderCourseSheet(); return; }
     if (btn.id === 'btn-start-course') {
       if (btn.disabled) return;
       // フェーズ12：iPadOS/iOS Safari 用ジャイロ許可をユーザー操作の同期イベント内で要求（1 セッション 1 回・失敗しても開始継続）
       requestGyroTiltPermission();
       draftCourse.hintEnabled = chkHintEnable ? chkHintEnable.checked : true;
+      commitDraftCourseChange();
       closeAllSheets();
       startPractice(draftCourse, true);
       return;
@@ -8393,6 +8599,12 @@
     if (btn.id === 'btn-pin-png') { handlePinSavePng(); return; }
     if (btn.id === 'btn-pin-print') { handlePinBrowserPrint(); return; }
     if (btn.id === 'btn-pin-classroom') { handlePinClassroomPrint(); return; }
+  });
+  // ヒントチェックボックス変更も即座に store.prefs・quiz へ反映・同期する
+  chkHintEnable?.addEventListener('change', () => {
+    markUserInput();
+    draftCourse.hintEnabled = !!chkHintEnable.checked;
+    commitDraftCourseChange();
   });
   sheetKarte.addEventListener('click', (e) => {
     if (shouldBlockSheetClick()) { e.preventDefault(); e.stopPropagation(); return; }
@@ -8432,11 +8644,12 @@
       return;
     }
     if (btn.dataset.practiceGrade) {
-      // 検索結果から該当級・パートの通常練習を開始（本人確認が必要なら既存フロー経由で安全に開始）
+      // 検索結果から該当級・パートの通常練習を開始（pos は PREF_POS 有効値へ正規化して prefsEqual 不一致を防ぐ）
       const g = btn.dataset.practiceGrade;
       const part = parseInt(btn.dataset.practicePart, 10) || 1;
+      const safePos = PREF_POS.includes(String(quiz.pos)) ? String(quiz.pos) : 'noun';
       closeAllSheets();
-      startPractice({ grade: g, mode: 'normal', part, pos: 'all', count: 20 }, true);
+      startPractice({ grade: g, mode: 'normal', part, pos: safePos, count: 20 }, true);
       return;
     }
     if (btn.dataset.ktab) {
@@ -8514,7 +8727,7 @@
   btnFullscreenPlay?.addEventListener('click', () => { toggleFullscreen(); });
   document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(); });
   document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(); });
-  window.addEventListener('orientationchange', () => { gyroBasePitchDeg = null; gyroBaseYawDeg = null; scheduleSyncSize(); });
+  window.addEventListener('orientationchange', () => { gyroBaseQuat = null; pendingGyroEvent = null; scheduleSyncSize(); });
   window.visualViewport?.addEventListener('resize', () => { scheduleSyncSize(); });
   window.addEventListener('pointerup', () => releaseSheetClickGuardOnPointerEnd());
   window.addEventListener('pointercancel', () => releaseSheetClickGuardOnPointerEnd());
@@ -8547,6 +8760,14 @@
   let interacted = false, prevInteracted = false, slowStreak = 0, fastStreak = 0, recoverCooldown = 0, recoverBackoff = ADAPTIVE_RECOVER_BASE;
   // 静止・スリープ後の 1 段試し戻しを許可するフラグ（降格またはユーザー操作で立てる）
   let idleStepUpArmed = false;
+  // 待機放置昇格のフラッピング防止バックオフ・起算時刻群（HUD 表示中・ジャイロ手持ち中も対象）
+  let recentAdaptiveDropCount = 0;
+  let lastAdaptiveSlowPerf = 0;
+  let lastIdleStepUpPerf = 0;
+  let lastDropPerf = 0;
+  let lastSheetClosePerf = 0;
+  let lastPracticeStopPerf = 0;
+  let lastVisiblePerf = 0;
   // フェーズ7 P7-3：rAF 完全スリープ状態と復帰管理・リサイズデバウンス
   let loopSleeping = false;
   let loopStarted = false;
@@ -8649,6 +8870,7 @@
         // 十分な休止後は 1 段だけ試し戻す（armed は消費して無限昇格を防ぐ）
         if (shouldTryIdleStepUp(adaptiveStep, scaleLocked, tierLocked, sleepIdleMs, idleStepUpArmed)) {
           idleStepUpArmed = false;
+          lastIdleStepUpPerf = performance.now();
           applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
         }
       }
@@ -8667,18 +8889,23 @@
     }
     loopSleeping = true;
     loopSleepStartPerf = performance.now();
-    // 省電力スリープを維持しつつ、降格中のままなら 3 秒後に静かに 1 段だけ戻して 1 回再描画する
+    // 省電力スリープを維持しつつ、降格中のままならバックオフ時間（3s→6s→12s）後に静かに 1 段だけ戻して 1 回再描画する
     if (!benchActive && adaptiveStep < 4 && !scaleLocked && !tierLocked && idleStepUpTimerId === null) {
+      const stepUpDelayMs = (typeof computeIdleStepUpDelayMs === 'function')
+        ? computeIdleStepUpDelayMs(typeof recentAdaptiveDropCount === 'number' ? recentAdaptiveDropCount : 0)
+        : ADAPTIVE_IDLE_RESET_MS;
       idleStepUpTimerId = setTimeout(() => {
         idleStepUpTimerId = null;
         if (!loopSleeping || document.hidden || benchActive) return;
+        if ((typeof isPracticing !== 'undefined' && isPracticing) || (typeof anySheetOpen === 'function' && anySheetOpen())) return;
         if (adaptiveStep < 4 && !scaleLocked && !tierLocked) {
           resetAdaptiveBackoffState();
+          if (typeof lastIdleStepUpPerf === 'number') lastIdleStepUpPerf = performance.now();
           applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
           idleStepUpArmed = false;
           wakeLoop(true);
         }
-      }, ADAPTIVE_IDLE_RESET_MS);
+      }, stepUpDelayMs);
     }
   }
 
@@ -8801,7 +9028,7 @@
     viewMode = VIEW_PAPER_ZOOM;
     document.body.classList.add('is-paper-zoom');
     wasmExports?.app_set_view?.(appHandle, VIEW_PAPER_ZOOM);
-    markAdaptiveCameraTransition();
+    markAdaptiveCameraTransition(ADAPTIVE_PAPER_ZOOM_SKIP_FRAMES);
     wakeLoop(true);
   }
 
@@ -8811,7 +9038,7 @@
     viewMode = idleViewMode;
     document.body.classList.remove('is-paper-zoom');
     wasmExports?.app_set_view?.(appHandle, idleViewMode);
-    markAdaptiveCameraTransition(36);
+    markAdaptiveCameraTransition(ADAPTIVE_PAPER_ZOOM_SKIP_FRAMES);
     wakeLoop(true);
   }
 
@@ -8866,13 +9093,29 @@
     return true;
   }
 
-  // --- フェーズ12：ジャイロ奥行きピッチ（スイッチ不要・reduced-motion 時は自動抑止） ---
+  // --- フェーズ12〜15：3D クォータニオンジャイロ（スイッチ不要・reduced-motion 自動抑止・rAF 合流＋起床ヒステリシス） ---
+  let reducedMotionMql = null;
+  let reducedMotionCached = false;
+  let reducedMotionInitialized = false;
+
   function isReducedMotionPreferred() {
-    try {
-      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    } catch (_) {
-      return false;
+    if (!reducedMotionInitialized) {
+      reducedMotionInitialized = true;
+      try {
+        if (window.matchMedia) {
+          reducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
+          reducedMotionCached = !!(reducedMotionMql && reducedMotionMql.matches);
+          if (reducedMotionMql && typeof reducedMotionMql.addEventListener === 'function') {
+            reducedMotionMql.addEventListener('change', (ev) => {
+              reducedMotionCached = !!(ev && ev.matches);
+            });
+          }
+        }
+      } catch (_) {
+        reducedMotionCached = false;
+      }
     }
+    return reducedMotionCached;
   }
 
   function currentScreenAngle() {
@@ -8885,11 +9128,8 @@
     return 0;
   }
 
-  function onDeviceOrientation(e) {
-    if (!gyroTiltActive) return;
-    gyroRealEvents++;
-    gyroRealLastBeta = Number.isFinite(Number(e && e.beta)) ? Number(e.beta) : null;
-    gyroRealLastGamma = Number.isFinite(Number(e && e.gamma)) ? Number(e.gamma) : null;
+  function applyGyroEvent(ev, isSleeping) {
+    if (!ev || !gyroTiltActive) return;
     if (isReducedMotionPreferred()) {
       if (gyroLastSentRad !== 0 || gyroLastSentYawRad !== 0) {
         gyroLastSentRad = 0;
@@ -8899,19 +9139,53 @@
       return;
     }
     const ang = currentScreenAngle();
-    const res = computeGyroPitchRad(e.beta, e.gamma, ang, gyroBasePitchDeg);
-    if (gyroBasePitchDeg === null) gyroBasePitchDeg = res.basePitchDeg;
-    const resY = computeGyroYawRad(e.beta, e.gamma, ang, gyroBaseYawDeg);
-    if (gyroBaseYawDeg === null) gyroBaseYawDeg = resY.baseYawDeg;
-    if (Math.abs(res.rad - gyroLastSentRad) > 0.0025 || Math.abs(resY.rad - gyroLastSentYawRad) > 0.0025) {
-      gyroLastSentRad = res.rad;
-      gyroLastSentYawRad = resY.rad;
+    const res = computeGyroTiltQuat(ev.alpha, ev.beta, ev.gamma, ang, gyroBaseQuat);
+    gyroBaseQuat = res.baseQuat;
+    if (shouldSendGyroTilt(res.pitchRad, res.yawRad, gyroLastSentRad, gyroLastSentYawRad, isSleeping)) {
+      gyroLastSentRad = res.pitchRad;
+      gyroLastSentYawRad = res.yawRad;
       try {
-        if (wasmExports?.app_set_gyro_tilt_xy) wasmExports.app_set_gyro_tilt_xy(appHandle, res.rad, resY.rad);
-        else wasmExports?.app_set_gyro_tilt?.(appHandle, res.rad);
+        if (wasmExports?.app_set_gyro_tilt_xy) wasmExports.app_set_gyro_tilt_xy(appHandle, res.pitchRad, res.yawRad);
+        else wasmExports?.app_set_gyro_tilt?.(appHandle, res.pitchRad);
       } catch (_) {}
-      wakeLoop(true);
+      // スリープ中の大きな傾き（約 0.45° 超）でのみ起床させる（稼働中は rest_frames=0 でそのまま描画し昇格タイマー等を乱さない）
+      if (isSleeping) wakeLoop(true);
     }
+  }
+
+  function flushPendingGyro() {
+    const ev = pendingGyroEvent;
+    if (!ev) return;
+    pendingGyroEvent = null;
+    applyGyroEvent(ev, false);
+  }
+
+  function onDeviceOrientation(e) {
+    if (!gyroTiltActive) return;
+    gyroRealEvents++;
+    gyroRealLastBeta = Number.isFinite(Number(e && e.beta)) ? Number(e.beta) : null;
+    gyroRealLastGamma = Number.isFinite(Number(e && e.gamma)) ? Number(e.gamma) : null;
+    if (isReducedMotionPreferred()) {
+      pendingGyroEvent = null;
+      if (gyroLastSentRad !== 0 || gyroLastSentYawRad !== 0) {
+        gyroLastSentRad = 0;
+        gyroLastSentYawRad = 0;
+        try { wasmExports?.app_set_gyro_tilt_xy?.(appHandle, 0, 0); } catch (_) {}
+      }
+      return;
+    }
+    const sample = {
+      alpha: e ? e.alpha : null,
+      beta: e ? e.beta : null,
+      gamma: e ? e.gamma : null,
+    };
+    if (loopSleeping) {
+      // スリープ中は rAF 停止中のため起床ヒステリシス閾値（約 0.45°）のみ判定する
+      applyGyroEvent(sample, true);
+      return;
+    }
+    // 稼働中は最新サンプルだけを保持し、rAF 先頭の flushPendingGyro() でフレームあたり最大 1 回に合流する
+    pendingGyroEvent = sample;
   }
 
   function enableGyroTilt() {
@@ -8921,8 +9195,8 @@
     try {
       window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
       gyroTiltActive = true;
-      gyroBasePitchDeg = null;
-      gyroBaseYawDeg = null;
+      gyroBaseQuat = null;
+      pendingGyroEvent = null;
     } catch (_) {}
   }
 
@@ -9437,6 +9711,7 @@
       }
     } else {
       // フェーズ7 P7-3：可視復帰時はスリープ状態から即座に描画ループを再開
+      lastVisiblePerf = performance.now();
       wakeLoop(true);
       markAdaptiveSkipFrames();
       if (!audioState.muted && audioState.ac && (audioState.ac.state === 'suspended' || audioState.ac.state === 'interrupted')) {
@@ -9511,12 +9786,25 @@
         sheetOpen: anySheetOpen(),
         expectedMs,
       }, measuredMs);
+      const slowThresholdNow = Math.max(expectedMs * 1.35, ADAPTIVE_SLOW_MIN_MS);
+      if (Number.isFinite(measuredMs) && measuredMs > slowThresholdNow) {
+        lastAdaptiveSlowPerf = performance.now();
+      }
       slowStreak = adv.slowStreak;
       fastStreak = adv.fastStreak;
       recoverCooldown = adv.recoverCooldown;
       recoverBackoff = adv.recoverBackoff;
       adaptiveSkipFrames = adv.skipFrames;
-      if (adv.dropped) idleStepUpArmed = true;
+      if (adv.dropped) {
+        idleStepUpArmed = true;
+        recentAdaptiveDropCount++;
+        const nowDrop = performance.now();
+        lastDropPerf = nowDrop;
+        lastAdaptiveSlowPerf = nowDrop;
+      }
+      if (adv.recovered && adv.step >= 4) {
+        recentAdaptiveDropCount = 0;
+      }
       if (adv.changed) applyAdaptiveStep(adv.step, adv.dropped ? 'drop' : (adv.recovered ? 'recover' : 'unknown'), measuredMs);
     }
     // フェーズ10：DPR 変化と sizeDirty のときだけリサイズ同期（毎フレームのレイアウト読み取りを廃止）
@@ -9544,21 +9832,48 @@
     resting = drew === 0;
     if (autotestMonitor) autotestMonitor.recordFrame(measuredMs, cpuMs, drew);
     if (benchMonitor) benchMonitor.recordFrame(measuredMs, cpuMs, drew);
-    // 静止（実描画なし）が続く時間を計測し、十分落ち着いたら降格バックオフを初期化する
+    // 待機放置での自動昇格（HUD 表示中・ジャイロ手持ち中など rAF 稼働継続時でも無操作＆直近 slow なしなら 1 段ずつ昇格）
     if (!benchActive) {
+      const perfNowStep = performance.now();
       if (resting) {
-        const perfNowRest = performance.now();
-        if (!restingSincePerf) restingSincePerf = perfNowRest;
-        const restIdleMs = perfNowRest - restingSincePerf;
-        if (shouldResetAdaptiveBackoffOnIdle(restIdleMs)) {
+        if (!restingSincePerf) restingSincePerf = perfNowStep;
+        if (shouldResetAdaptiveBackoffOnIdle(perfNowStep - restingSincePerf)) {
           resetAdaptiveBackoffState();
-          if (shouldTryIdleStepUp(adaptiveStep, scaleLocked, tierLocked, restIdleMs, idleStepUpArmed)) {
-            idleStepUpArmed = false;
-            applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
-          }
         }
       } else {
         restingSincePerf = 0;
+      }
+      if (!loopSleeping) {
+        if (adaptiveStep >= 4) {
+          if (recentAdaptiveDropCount > 0 && (perfNowStep - Math.max(lastAdaptiveSlowPerf, lastDropPerf)) >= ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS[2]) {
+            recentAdaptiveDropCount = 0;
+          }
+        } else if (shouldRunWaitingStepUp({
+          benchActive,
+          hidden: document.hidden,
+          isPracticing,
+          sheetOpen: anySheetOpen(),
+          scaleLocked,
+          tierLocked,
+          step: adaptiveStep,
+          recentDropCount: recentAdaptiveDropCount,
+          nowPerf: perfNowStep,
+          lastUserInputPerf: lastInputTs,
+          lastSlowPerf: lastAdaptiveSlowPerf,
+          lastStepUpPerf: lastIdleStepUpPerf,
+          lastSheetClosePerf,
+          lastPracticeStopPerf,
+          lastVisiblePerf,
+          lastDropPerf,
+        })) {
+          resetAdaptiveBackoffState();
+          applyAdaptiveStep(Math.min(4, adaptiveStep + 1), 'idle_step_up');
+          lastIdleStepUpPerf = perfNowStep;
+          idleStepUpArmed = false;
+          if (wasmExports?.app_wake && appHandle) {
+            try { wasmExports.app_wake(appHandle); } catch (_) {}
+          }
+        }
       }
     }
     updateAudioPeak();
@@ -9599,8 +9914,9 @@
       }
     }
     lastRafTs = ts;
-    // フェーズ10：合流した pointermove を rAF 先頭でフレームあたり最大 1 回だけ処理する
+    // フェーズ10〜15：合流した pointermove / deviceorientation を rAF 先頭でフレームあたり最大 1 回だけ処理する
     flushPendingMove();
+    flushPendingGyro();
 
     // 120Hz/90Hz端末も最大60fpsキャップ＋無入力2.5秒＆落ち着き状態（またはモーダル表示中）で30fps自動省電力化
     const isBusy = (wasmExports && typeof wasmExports.app_is_busy === 'function' && appHandle)

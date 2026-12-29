@@ -599,39 +599,45 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
         moving = true
     }
 
-    // フェーズ12：ジャイロ奥行きピッチの滑らか追従（残差 < 0.0008 でスナップし moving を立てない＝静止スリープ維持）
+    // 物理パーツ（キー・タイプバー・リボン・キャリッジ・用紙・印刷機）の稼働判定をカメラ系より前に確定する
+    // （ジャイロ・覗き込み・カメラ遷移だけで phys_moving や active_timer=0.45 の延命を起こさない）
+    let phys_moving: bool = moving
+
+    // フェーズ12：ジャイロ奥行きピッチの滑らか追従（残差 < 0.0008 でスナップ。物理パーツ稼働・active_timer は延命しない）
+    let gyro_moving: bool = false
     let gpd: f32 = m.gyro_pitch_target - m.gyro_pitch
     if std.f32.abs(gpd) >= 0.0008 {
         m.gyro_pitch = m.gyro_pitch + gpd * std.f32.min(1.0, dt * 10.0)
-        moving = true
+        gyro_moving = true
     } else {
         m.gyro_pitch = m.gyro_pitch_target
     }
 
-    // フェーズ13：ジャイロ横傾き（yaw）の滑らか追従（同条件でスナップし moving を立てない）
+    // フェーズ13：ジャイロ横傾き（yaw）の滑らか追従（同条件でスナップ。物理パーツ稼働・active_timer は延命しない）
     let gyd: f32 = m.gyro_yaw_target - m.gyro_yaw
     if std.f32.abs(gyd) >= 0.0008 {
         m.gyro_yaw = m.gyro_yaw + gyd * std.f32.min(1.0, dt * 10.0)
-        moving = true
+        gyro_moving = true
     } else {
         m.gyro_yaw = m.gyro_yaw_target
     }
 
     // フェーズ12：待機限定ちょい覗き込みの指数追従（指を離し 0,0 で滑らかに復帰し残差 < 0.0008 で 0.0 スナップ）
+    let peek_moving: bool = false
     let pkdx: f32 = m.peek_tx - m.peek_x
     let pkdy: f32 = m.peek_ty - m.peek_y
     if std.f32.abs(pkdx) >= 0.0008 || std.f32.abs(pkdy) >= 0.0008 {
         let kpk: f32 = std.f32.min(1.0, dt * 12.0)
         m.peek_x = m.peek_x + pkdx * kpk
         m.peek_y = m.peek_y + pkdy * kpk
-        moving = true
+        peek_moving = true
     } else {
         m.peek_x = m.peek_tx
         m.peek_y = m.peek_ty
     }
 
     // カメラ遷移（view_t）だけの余韻は短く抑え、物理パーツ移動の余韻 0.45 は維持する
-    let phys_moving: bool = moving
+    let view_moving: bool = false
     if m.view_t < 1.0 {
         let zoom_rate: f32 = if m.view_mode == 5 || m.prev_view == 5 {
             1.28
@@ -641,7 +647,7 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
             2.5
         }
         m.view_t = std.f32.min(1.0, m.view_t + dt * zoom_rate)
-        moving = true
+        view_moving = true
     }
 
     // ポインタ追従によるカメラ視差は完全廃止（タップ・ポインタ移動で画面が傾きキー位置がずれる問題と不要な再描画を防ぐため倍率は常に 0 固定）
@@ -650,12 +656,12 @@ pub fn mech_step(mut m: MechState, raw_dt: f32) -> bool {
 
     if phys_moving {
         m.active_timer = std.f32.max(m.active_timer, 0.45)
-    } else if moving {
+    } else if view_moving {
         m.active_timer = std.f32.max(m.active_timer, 0.20)
     } else if m.active_timer > 0.0 {
         m.active_timer = std.f32.max(0.0, m.active_timer - dt)
     }
-    m.active_timer > 0.0 || moving
+    m.active_timer > 0.0 || phys_moving || view_moving || peek_moving || gyro_moving
 }
 
 pub fn pick_key_ex(inv_vp: app19.math.Mat4, nx: f32, ny: f32, pad_r: f32, hide_printer: bool) -> i32 {

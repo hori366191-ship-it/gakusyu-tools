@@ -410,11 +410,27 @@ function createDeviceHarness(apiBase, opts = {}) {
     static now() { return nowMs; }
   };
 
+  const quiz = opts.quiz || {
+    grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+    part: 0, pos: 'noun', count: 10, hintEnabled: true,
+  };
+  const draftCourse = opts.draftCourse || {
+    grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+    part: 0, partRange: 0, pos: 'noun', count: 10, hintEnabled: true,
+  };
+  let practicingFlag = !!opts.isPracticing;
+  const draftSyncCalls = [];
+  const cornerLabelCalls = [];
+
   const sandbox = {
     API_BASE: apiBase,
     VALID_WEAK_SCOPES: ['all', '5', '4', '3', 'pre2', '2', 'pre1'],
     isSharedDevice: !!opts.isShared,
     store,
+    quiz,
+    draftCourse,
+    get isPracticing() { return practicingFlag; },
+    set isPracticing(v) { practicingFlag = !!v; },
     activeKarteTab: 'summary',
     fetch: opts.fetch || global.fetch,
     navigator: {
@@ -461,6 +477,19 @@ function createDeviceHarness(apiBase, opts = {}) {
     setPinOutStatus() { renderCounts.pinOut++; },
     showToast(msg) { toasts.push(msg); },
     markUserInput() {},
+    syncCornerCourseLabel() { cornerLabelCalls.push(store.prefs.grade); },
+    syncDraftCourseFromStore() {
+      const p = store.prefs || {};
+      draftCourse.grade = p.grade || '5';
+      draftCourse.mode = p.mode || 'normal';
+      draftCourse.weakScope = p.weakScope || 'all';
+      draftCourse.lastGradeMode = p.lastGradeMode || 'normal';
+      draftCourse.part = Number(p.part) || 0;
+      draftCourse.pos = p.pos || 'noun';
+      draftCourse.count = Number(p.count) === 20 ? 20 : 10;
+      draftCourse.hintEnabled = p.hintEnabled !== false;
+      draftSyncCalls.push(draftCourse.grade);
+    },
     renderCourseSheet() { renderCounts.course++; },
     renderKarteSheet() { renderCounts.karte++; },
   };
@@ -482,6 +511,7 @@ function createDeviceHarness(apiBase, opts = {}) {
       prefsEqual,
       mergePrefsFromServer,
       applyServerPrefs,
+      applyPrefsToQuizFromStore,
       commitUserPrefChange,
       schedulePrefsSync,
       clearPrefsSyncDebounce,
@@ -512,6 +542,11 @@ function createDeviceHarness(apiBase, opts = {}) {
   return {
     api,
     store,
+    quiz,
+    draftCourse,
+    draftSyncCalls,
+    cornerLabelCalls,
+    setPracticing(v) { practicingFlag = !!v; },
     els,
     storage,
     toasts,
@@ -1563,14 +1598,14 @@ test('フェーズ14 ヘッダー設定変更の自動同期（800msデバウン
   const mock = createMockApp19Server();
   const baseUrl = await mock.listen();
   try {
-    // 1. 未ログイン時は commitUserPrefChange でローカル更新してもサーバー送信しない
+    // 1. 未ログイン時は commitUserPrefChange でローカル更新しても prefsUpdatedAt=0 固定・サーバー送信しない
     const guest = createDeviceHarness(baseUrl, { initialNow: 1760006000000 });
     const reqBeforeGuest = mock.requests.length;
     const chGuest = guest.api.commitUserPrefChange({ simpleMode: false, muted: true });
     assert.equal(chGuest, true);
     assert.equal(guest.store.prefs.simpleMode, false);
     assert.equal(guest.store.prefs.muted, true);
-    assert.equal(guest.store.prefsUpdatedAt, 1760006000000);
+    assert.equal(guest.store.prefsUpdatedAt, 0, '未ログイン時は prefsUpdatedAt を 0 固定（ログイン時にクラウド ★ を上書きしない）');
     await new Promise((r) => setTimeout(r, 900));
     assert.equal(mock.requests.length, reqBeforeGuest, '未ログイン時は同期送信しない');
 
@@ -1646,6 +1681,178 @@ test('フェーズ14 ヘッダー設定変更の自動同期（800msデバウン
     assert.equal(shared.storage.size, 0, '共有端末はログアウト後も localStorage 不使用');
   } finally {
     await mock.close();
+  }
+});
+
+test('フェーズ15 ★レベル同期修正: course_change の force 送信（8秒クールダウン・in-flight 重複でもドロップされない）', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const dev = createDeviceHarness(baseUrl, { initialNow: 1760007000000 });
+    dev.api.setAuthMode('register');
+    dev.els.syncNickEl.value = 'grade_force_user';
+    dev.els.syncPinEl.value = '2468';
+    await dev.api.submitAuth();
+
+    // 1. シート開封直後（reason:'course' から 1 秒以内＝8 秒クールダウン中）でも course_change は強制送信される
+    dev.advanceTime(10000);
+    const openRes = await dev.api.syncWithServer({ reason: 'course' });
+    assert.equal(openRes.ok, true);
+    assert.notEqual(openRes.skipped, true);
+
+    dev.advanceTime(500); // クールダウン内（500ms < 8000ms）
+    const reqBefore = mock.requests.filter((r) => r.endpoint === 'sync.php').length;
+    dev.store.prefs.grade = '3';
+    dev.store.prefsUpdatedAt = 1760007010500;
+    const ccRes = await dev.api.syncWithServer({ reason: 'course_change' });
+    assert.equal(ccRes.ok, true);
+    assert.notEqual(ccRes.skipped, true, 'course_change は 8 秒クールダウンでスキップされない');
+    assert.equal(mock.requests.filter((r) => r.endpoint === 'sync.php').length, reqBefore + 1);
+    assert.equal(mock.learners.get('grade_force_user').prefs.grade, '3');
+
+    // 2. in-flight 通信中に course_change が来たら旧リクエストへ相乗りせず追送される
+    dev.advanceTime(10000);
+    let releaseFirstSync;
+    mock.hooks.onSyncBeforeRespond = async () => {
+      mock.hooks.onSyncBeforeRespond = null;
+      await new Promise((r) => { releaseFirstSync = r; });
+    };
+    const pOpen = dev.api.syncWithServer({ reason: 'course', force: true });
+    await waitUntil(() => typeof releaseFirstSync === 'function', 1000);
+
+    // 通信中にユーザーが ★5（grade:'2'）へ変更
+    dev.advanceTime(200);
+    dev.store.prefs.grade = '2';
+    dev.store.prefsUpdatedAt = 1760007020700;
+    const pChange = dev.api.syncWithServer({ reason: 'course_change' });
+    releaseFirstSync();
+    const [rOpen, rChange] = await Promise.all([pOpen, pChange]);
+    assert.equal(rOpen.ok, true);
+    assert.equal(rChange.ok, true);
+    assert.equal(mock.learners.get('grade_force_user').prefs.grade, '2', 'in-flight 中の course_change も追送で確実に保存される');
+  } finally {
+    await mock.close();
+  }
+});
+
+test('フェーズ15 ★レベル同期修正: シート開いたままログイン時の draftCourse 同期・未ログイン操作後のクラウド ★ 保護・通常端末ログアウト＆別ユーザー切替リセット', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    // 事前準備：端末A でユーザーA が ★3（grade:'3'）、ユーザーB が ★2（grade:'4'）をクラウド保存
+    const seedA = createDeviceHarness(baseUrl, { initialNow: 1760008000000 });
+    seedA.api.setAuthMode('register');
+    seedA.els.syncNickEl.value = 'star_user_a';
+    seedA.els.syncPinEl.value = '1111';
+    await seedA.api.submitAuth();
+    seedA.advanceTime(1000);
+    seedA.api.commitUserPrefChange({ grade: '3', part: 5 }, { reason: 'course_change', skipSync: true });
+    await seedA.api.syncWithServer({ reason: 'course_change' });
+    assert.equal(mock.learners.get('star_user_a').prefs.grade, '3');
+
+    const seedB = createDeviceHarness(baseUrl, { initialNow: 1760008002000 });
+    seedB.api.setAuthMode('register');
+    seedB.els.syncNickEl.value = 'star_user_b';
+    seedB.els.syncPinEl.value = '2222';
+    await seedB.api.submitAuth();
+    seedB.advanceTime(1000);
+    seedB.api.commitUserPrefChange({ grade: '4', part: 2 }, { reason: 'course_change', skipSync: true });
+    await seedB.api.syncWithServer({ reason: 'course_change' });
+    assert.equal(mock.learners.get('star_user_b').prefs.grade, '4');
+
+    // 1. 通常端末で未ログインのまま設定操作（ヘッダー＆コース選択）→ prefsUpdatedAt === 0 固定
+    //    さらにコースシートを開いたまま（draftCourse.grade='5'）でユーザーA ログイン → クラウド ★3 が破壊されず draftCourse も同期される
+    const dev = createDeviceHarness(baseUrl, { initialNow: 1760009000000 });
+    dev.els.sheetCourse.classList.add('open');
+    dev.api.commitUserPrefChange({ simpleMode: false, muted: true });
+    assert.equal(dev.store.prefsUpdatedAt, 0, '未ログイン操作では prefsUpdatedAt を進めない');
+    dev.draftCourse.grade = '5';
+    dev.renderCounts.course = 0;
+
+    dev.api.setAuthMode('login');
+    dev.els.syncNickEl.value = 'star_user_a';
+    dev.els.syncPinEl.value = '1111';
+    await dev.api.submitAuth();
+    assert.equal(dev.store.prefs.grade, '3', '未ログイン操作でクラウドの ★3 が上書き破壊されない');
+    assert.equal(dev.quiz.grade, '3');
+    assert.equal(dev.draftCourse.grade, '3', 'シートを開いたままログインしても draftCourse が ★3 へ同期される');
+    assert.ok(dev.renderCounts.course > 0, '開いているコースシートが再描画される');
+    assert.equal(mock.learners.get('star_user_a').prefs.grade, '3', 'サーバー側 ★3 も無傷');
+
+    // 2. 通常端末でログアウト → prefsUpdatedAt === 0 リセット＆ draftCourse 同期
+    dev.api.handleLogout();
+    assert.equal(dev.store.learner, null);
+    assert.equal(dev.store.prefsUpdatedAt, 0, '非共有端末でもログアウト時に prefsUpdatedAt=0 へリセット');
+
+    // 3. 直後に別ユーザーB でログイン → 前ユーザーA の設定で上書きせずユーザーB のクラウド ★2 を復元
+    dev.advanceTime(5000);
+    dev.api.setAuthMode('login');
+    dev.els.syncNickEl.value = 'star_user_b';
+    dev.els.syncPinEl.value = '2222';
+    await dev.api.submitAuth();
+    assert.equal(dev.store.prefs.grade, '4', '別ユーザーB のクラウド ★2 が復元される');
+    assert.equal(dev.draftCourse.grade, '4');
+    assert.equal(mock.learners.get('star_user_b').prefs.grade, '4', 'ユーザーB のクラウド ★2 が保護される');
+
+    // 4. ログアウト後に新規ユーザーC（サーバー prefs=null）を登録 → 前ユーザーB の ★2 が混入せず defaultPrefs（★1）へ初期化
+    dev.api.handleLogout();
+    dev.advanceTime(5000);
+    dev.api.setAuthMode('register');
+    dev.els.syncNickEl.value = 'star_user_c';
+    dev.els.syncPinEl.value = '3333';
+    await dev.api.submitAuth();
+    assert.equal(dev.store.prefs.grade, '5', '新規ユーザーC は初期値 ★1 から開始する（前ユーザーB の ★2 が混入しない）');
+    assert.equal(dev.store.prefs.part, 0);
+    assert.equal(dev.store.prefsUpdatedAt, 0);
+    assert.equal(dev.draftCourse.grade, '5');
+
+    // 5. 練習中（isPracticing=true）に applyServerPrefs が届いても練習中 quiz は維持しつつ store.prefs / draftCourse は更新され、終了時の再整合で quiz へ反映される
+    dev.setPracticing(true);
+    dev.quiz.grade = '5';
+    const adoptedDuringPractice = dev.api.applyServerPrefs({
+      grade: '2', mode: 'normal', part: 3, pos: 'verb', count: 20, hintEnabled: false,
+    }, 1760010000000);
+    assert.equal(adoptedDuringPractice, true);
+    assert.equal(dev.store.prefs.grade, '2');
+    assert.equal(dev.draftCourse.grade, '2');
+    assert.equal(dev.quiz.grade, '5', '練習中の quiz は即座に壊さない');
+    dev.setPracticing(false);
+    dev.api.applyPrefsToQuizFromStore();
+    assert.equal(dev.quiz.grade, '2', '練習終了後の再整合で store.prefs の ★5 が quiz へ反映される');
+    assert.equal(dev.quiz.part, 3);
+    assert.equal(dev.quiz.pos, 'verb');
+  } finally {
+    await mock.close();
+  }
+});
+
+test('フェーズ15 静的契約: コースシート即時反映・ヒントchange・stopPractice再整合・検索pos正規化・未ログイン巻き戻り防止', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 1. syncWithServer の force 対象に course_change が含まれる
+    assert.match(html, /const force = !!\(o\.force \|\| session \|\| reason === 'prefs_change' \|\| reason === 'course_change'\);/);
+    // 2. syncDraftCourseFromStore / commitDraftCourseChange が定義され、全シート操作とヒント change で呼ばれる
+    assert.match(html, /function syncDraftCourseFromStore\(\) \{/);
+    assert.match(html, /function commitDraftCourseChange\(\) \{[\s\S]*?commitUserPrefChange\([\s\S]*?reason: 'course_change'[\s\S]*?applyPrefsToQuizFromStore\(\);[\s\S]*?syncCornerCourseLabel\(\);/);
+    assert.match(html, /if \(btn\.dataset\.guideGrade\) \{[\s\S]*?commitDraftCourseChange\(\);/);
+    assert.match(html, /if \(btn\.dataset\.grade\) \{[\s\S]*?commitDraftCourseChange\(\);/);
+    assert.match(html, /if \(btn\.dataset\.topWeak\) \{[\s\S]*?commitDraftCourseChange\(\);/);
+    assert.match(html, /if \(btn\.dataset\.weakScope\) \{[\s\S]*?commitDraftCourseChange\(\);/);
+    assert.match(html, /if \(btn\.dataset\.mode\) \{[\s\S]*?commitDraftCourseChange\(\);/);
+    assert.match(html, /if \(btn\.dataset\.count\) \{[\s\S]*?commitDraftCourseChange\(\);/);
+    assert.match(html, /if \(btn\.dataset\.part !== undefined\) \{[\s\S]*?commitDraftCourseChange\(\);/);
+    assert.match(html, /if \(btn\.dataset\.pos\) \{[\s\S]*?commitDraftCourseChange\(\);/);
+    assert.match(html, /chkHintEnable\?\.addEventListener\('change', \(\) => \{[\s\S]*?draftCourse\.hintEnabled = !!chkHintEnable\.checked;[\s\S]*?commitDraftCourseChange\(\);/);
+    // 3. applyServerPrefs / handleLogout で syncDraftCourseFromStore() を呼ぶ
+    assert.match(html, /if \(typeof syncDraftCourseFromStore === 'function'\) syncDraftCourseFromStore\(\);\s*\n\s*if \(typeof saveStore === 'function'\) saveStore\(\);/);
+    // 4. stopPractice() で store.prefs ⇔ quiz・draftCourse・コーナーラベルを再整合する
+    const stopBody = /function stopPractice\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(stopBody, 'stopPractice 定義');
+    assert.match(stopBody[1], /applyPrefsToQuizFromStore\(\);/);
+    assert.match(stopBody[1], /syncDraftCourseFromStore\(\);/);
+    assert.match(stopBody[1], /syncCornerCourseLabel\(\);/);
+    // 5. 検索結果「このパートで練習」が pos: 'all' を渡さず PREF_POS へ正規化する
+    assert.doesNotMatch(html, /startPractice\(\{ grade: g, mode: 'normal', part, pos: 'all', count: 20 \}/);
+    assert.match(html, /const safePos = PREF_POS\.includes\(String\(quiz\.pos\)\) \? String\(quiz\.pos\) : 'noun';\s*\n\s*closeAllSheets\(\);\s*\n\s*startPractice\(\{ grade: g, mode: 'normal', part, pos: safePos, count: 20 \}, true\);/);
   }
 });
 

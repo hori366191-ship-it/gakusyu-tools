@@ -299,21 +299,41 @@ pub fn app_pointer(mut s: AppState, kind: u32, nx: f32, ny: f32, rad: f32) needs
     }
 }
 
-// 高活動判定（1=アニメーション中60fps維持, 0=落ち着いておりアイドル2.5秒後30fps省電力移行可）
-pub fn app_is_busy(s: AppState) -> u32 {
+// 物理パーツ（キー・タイプバー・キャリッジ・用紙・印刷機）が稼働中か（ジャイロ・覗き込み・カメラ遷移は含めない）
+pub fn app_is_phys_busy(s: AppState) -> bool {
     let m = s.mech
-    let busy: bool =
-        m.active_timer > 0.0 ||
-        m.view_t < 0.999 ||
+    let any_key_or_bar: bool = false
+    for i in 0u64..33 {
+        if m.key_held[i] != 0 || m.key_pos[i] > 0.0005 || std.f32.abs(m.key_vel[i]) > 0.002 || m.key_hover_dip[i] > 0.002 {
+            any_key_or_bar = true
+        }
+    }
+    for i in 0u64..32 {
+        if m.bar_pos[i] > 0.0005 || std.f32.abs(m.bar_vel[i]) > 0.002 || m.bar_hold[i] > 0.0 {
+            any_key_or_bar = true
+        }
+    }
+    any_key_or_bar ||
         std.f32.abs(m.carriage_target - m.carriage_x) > 0.002 ||
+        m.lever_pull > 0.001 ||
+        std.f32.abs(m.paper_target - m.paper_scroll) > 0.001 ||
         std.f32.abs(m.crank_vel) > 0.02 ||
         m.ribbon_lift > 0.002 ||
         m.paper_jolt > 0.002 ||
         std.f32.abs(m.paper_grow_target - m.paper_grow) > 0.002 ||
         std.f32.abs(m.tape_grow_target - m.tape_grow) > 0.002 ||
         std.f32.abs(m.paper_view_target - m.paper_view_offset) > 0.002 ||
-        std.f32.abs(m.gyro_pitch_target - m.gyro_pitch) > 0.0008 ||
-        std.f32.abs(m.gyro_yaw_target - m.gyro_yaw) > 0.0008 ||
+        m.tape_scroll > 0.001
+}
+
+// 高活動判定（1=物理パーツ・ズーム・覗き込み稼働中で60fps維持, 0=落ち着いておりアイドル2.5秒後30fps省電力移行可）
+// ジャイロ微小追従だけで 1 に張り付かないよう、ジャイロ残差は busy に含めない
+pub fn app_is_busy(s: AppState) -> u32 {
+    let m = s.mech
+    let busy: bool =
+        app_is_phys_busy(s) ||
+        m.active_timer > 0.0 ||
+        m.view_t < 0.999 ||
         std.f32.abs(m.peek_tx - m.peek_x) > 0.0008 ||
         std.f32.abs(m.peek_ty - m.peek_y) > 0.0008
     if busy { 1 } else { 0 }
@@ -348,10 +368,10 @@ pub fn app_frame(mut s: AppState, dt: f32, draw_flag: u32) -> u32 needs { app19.
     } else {
         s.rest_frames = s.rest_frames + 1
     }
-    // フェーズ10：待機→アクティブ遷移フレームでシャドウを即時更新（間引き中でも最新の光景へ追従）
-    let busy_now: bool = app_is_busy(s) != 0
-    let now_idle: bool = !busy_now
-    if s.idle_mode && !now_idle {
+    // 物理パーツの稼働・静止境界でのみ shadow_dirty を立て、ジャイロ変動だけでは idle_mode=false / shadow_dirty を発火させない
+    let phys_busy: bool = app_is_phys_busy(s)
+    let now_idle: bool = !phys_busy
+    if s.idle_mode != now_idle {
         s.render.shadow_dirty = true
     }
     s.idle_mode = now_idle
