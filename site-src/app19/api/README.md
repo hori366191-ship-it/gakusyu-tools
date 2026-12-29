@@ -45,7 +45,13 @@
 - 既存 SQLite DB は `app19_db()` → `app19_migrate_schema()` の初回アクセスで冪等に 1 回だけ自動移行される（`schema_meta` の `word_id_migration_v1` マーカー方式・2 回目以降は即スキップ）。衝突時は `last_at` 優先（同値なら `attempts` が多い方）で 1 行へ統合。
 - `sync.php` / `record.php` は受信した旧 `word_id` を `app19_canonical_word_id()` で新 `word_id` へ正規化してから保存する（クライアント更新後も同じ JSON を配置しておけば旧 ID のままでも新 ID に寄る）。
 
-## 7. 結合テスト（全 40 項目）
+## 7. おまかせモード 20 問周期（omakaseCycles）のクラウド同期
+- スキーマ: `learners` へ `omakase_cycles_json TEXT NOT NULL DEFAULT '{}'` と `omakase_cycles_updated_at INTEGER NOT NULL DEFAULT 0` を冪等マイグレーション（`app19_migrate_schema`）で追加。`prefs_json` と独立管理することで UI 設定変更と LWW 衝突しない。
+- サニタイズ＆級単位マージ（`db.php` の `app19_sanitize_omakase_cycles` / `app19_merge_omakase_cycles`）: 許可級（`5` / `4` / `3` / `pre2` / `2` / `pre1`）のみ受理、各級最大 20 語、`app19_canonical_word_id()` 正規化・重複/空除去、`cursor` クランプを実施。級単位の `updatedAt` 比較（同値時は `cursor` が大きい方）でマージ。
+- `record.php`: 任意の `omakaseCycle`（`{ grade, wordIds, cursor, updatedAt }`）を受信したときのみ該当級をマージ保存し、応答へ `omakaseCycle` を返す（未送信の旧クライアントは従来動作を維持）。
+- `sync.php` / `stats.php`: `omakaseCycles` の級単位マージ保存（`sync.php`）および `omakaseCycles` / `omakaseCyclesUpdatedAt` の返却に対応。
+
+## 8. 結合テスト（全 44 項目）
 ```bash
 php site-src/app19/api/test_api.php
 ```

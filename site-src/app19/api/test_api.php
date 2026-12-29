@@ -714,6 +714,186 @@ assert_eq($syncLegacy12['body']['prefs']['grade'], '4', 'legacy 12-key updates g
 assert_eq($syncLegacy12['body']['prefs']['pos'], 'adj', 'legacy 12-key updates pos');
 assert_eq($syncLegacy12['body']['prefs']['posTier'], 'extra', 'legacy 12-key preserves existing posTier extra');
 
+// 41. 旧スキーマ（omakase_cycles 列なし）DB への omakase_cycles_json / omakase_cycles_updated_at 冪等マイグレーション
+$omkMigPath = $tmpDb . '.omakase.sqlite';
+@unlink($omkMigPath);
+$omkPdo = new PDO('sqlite:' . $omkMigPath);
+$omkPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$omkPdo->exec("
+    CREATE TABLE learners (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nickname TEXT NOT NULL UNIQUE,
+        pin_hash TEXT NOT NULL,
+        token_version INTEGER NOT NULL DEFAULT 0,
+        prefs_json TEXT NOT NULL DEFAULT '',
+        prefs_updated_at INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    INSERT INTO learners (nickname, pin_hash, created_at, updated_at) VALUES ('周期旧生徒', 'x', 1, 2);
+");
+app19_migrate_schema($omkPdo);
+$oCols = array_column($omkPdo->query('PRAGMA table_info(learners)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+assert_eq(in_array('omakase_cycles_json', $oCols, true), true, 'migration adds omakase_cycles_json column');
+assert_eq(in_array('omakase_cycles_updated_at', $oCols, true), true, 'migration adds omakase_cycles_updated_at column');
+$oRow = $omkPdo->query("SELECT omakase_cycles_json, omakase_cycles_updated_at FROM learners WHERE nickname = '周期旧生徒'")->fetch(PDO::FETCH_ASSOC);
+assert_eq((string)($oRow['omakase_cycles_json'] ?? ''), '{}', 'migration backfills omakase_cycles_json={}');
+assert_eq((int)($oRow['omakase_cycles_updated_at'] ?? -1), 0, 'migration backfills omakase_cycles_updated_at=0');
+app19_migrate_schema($omkPdo);
+$oCols2 = array_column($omkPdo->query('PRAGMA table_info(learners)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+assert_eq(count(array_keys($oCols2, 'omakase_cycles_json', true)), 1, 'omakase_cycles_json migration is idempotent');
+assert_eq(count(array_keys($oCols2, 'omakase_cycles_updated_at', true)), 1, 'omakase_cycles_updated_at migration is idempotent');
+$omkPdo = null;
+@unlink($omkMigPath);
+
+// 42. app19_sanitize_omakase_cycles / app19_merge_omakase_cycles（許可級・上限20・旧ID正規化・重複除去・cursorクランプ・級別LWW）
+$manyIds = [];
+for ($i = 1; $i <= 25; $i++) {
+    $manyIds[] = 'e5:w' . $i . ':noun';
+}
+$sanCycles = app19_sanitize_omakase_cycles([
+    '5' => [
+        'wordIds' => ['e5:apple:noun', 'e4:one:other', 'e5:one:other', 'bad id!!', '', 'e5:dog:noun'],
+        'cursor' => 99,
+        'updatedAt' => 1760000100000,
+    ],
+    'pre2' => [
+        'wordIds' => $manyIds,
+        'cursor' => -5,
+        'updatedAt' => -10,
+    ],
+    'invalid_grade' => [
+        'wordIds' => ['e5:apple:noun'],
+        'cursor' => 0,
+        'updatedAt' => 100,
+    ],
+    '4' => [
+        'wordIds' => [],
+        'cursor' => 0,
+        'updatedAt' => 100,
+    ],
+]);
+assert_eq(array_map('strval', array_keys($sanCycles)), ['5', 'pre2'], 'sanitize keeps only valid non-empty grades');
+assert_eq(str_starts_with(app19_encode_omakase_cycles(['5' => $sanCycles['5']]), '{"5":'), true, 'encode single numeric grade key as JSON object');
+assert_eq($sanCycles['5']['wordIds'], ['e5:apple:noun', 'e5:one:other', 'e5:dog:noun'], 'sanitize canonicalizes old word_id and deduplicates');
+assert_eq($sanCycles['5']['cursor'], 3, 'sanitize clamps cursor to wordIds count');
+assert_eq($sanCycles['5']['updatedAt'], 1760000100000, 'sanitize keeps valid updatedAt');
+assert_eq(count($sanCycles['pre2']['wordIds']), 20, 'sanitize caps wordIds at 20');
+assert_eq($sanCycles['pre2']['cursor'], 0, 'sanitize clamps negative cursor to 0');
+assert_eq($sanCycles['pre2']['updatedAt'], 0, 'sanitize clamps negative updatedAt to 0');
+
+$mergedCycles = app19_merge_omakase_cycles(
+    [
+        '5' => ['wordIds' => ['e5:apple:noun', 'e5:dog:noun'], 'cursor' => 1, 'updatedAt' => 1000],
+        '4' => ['wordIds' => ['e4:book:noun', 'e4:pen:noun'], 'cursor' => 1, 'updatedAt' => 2000],
+    ],
+    [
+        '5' => ['wordIds' => ['e5:apple:noun', 'e5:dog:noun'], 'cursor' => 2, 'updatedAt' => 1000], // 同 updatedAt で cursor 大が勝つ
+        '4' => ['wordIds' => ['e4:book:noun', 'e4:pen:noun'], 'cursor' => 2, 'updatedAt' => 1500], // 古い updatedAt は負ける
+        '3' => ['wordIds' => ['e3:plan:noun'], 'cursor' => 0, 'updatedAt' => 3000],               // 新規級は追加
+    ]
+);
+assert_eq($mergedCycles['5']['cursor'], 2, 'merge tie-breaks same updatedAt by larger cursor');
+assert_eq($mergedCycles['4']['cursor'], 1, 'merge keeps newer server grade');
+assert_eq($mergedCycles['4']['updatedAt'], 2000, 'merge keeps newer server updatedAt');
+assert_eq($mergedCycles['3']['wordIds'], ['e3:plan:noun'], 'merge adds independent grade without clobbering');
+
+// 43. record.php で omakaseCycle を同時保存（該当級のみマージ更新・他級維持・旧クライアント未送信で無変更）
+$rpCyc = app19_handle_auth(['nickname' => '周期生徒F', 'pin' => '4321', 'mode' => 'register'], $pdo);
+assert_eq($rpCyc['status'], 200, 'omakase cycle learner register status');
+$cycToken = $rpCyc['body']['token'];
+$stCyc0 = app19_handle_stats(['token' => $cycToken], $pdo);
+assert_eq($stCyc0['body']['omakaseCycles'], [], 'stats initially returns empty omakaseCycles');
+assert_eq($stCyc0['body']['omakaseCyclesUpdatedAt'], 0, 'stats initially returns omakaseCyclesUpdatedAt=0');
+
+$recCyc1 = app19_handle_record([
+    'token' => $cycToken,
+    'word_id' => 'e5:apple:noun',
+    'correct' => 1,
+    'used_hint' => 0,
+    'response_ms' => 1100,
+    'omakaseCycle' => [
+        'grade' => '5',
+        'wordIds' => ['e5:apple:noun', 'e5:dog:noun', 'e5:cat:noun'],
+        'cursor' => 1,
+        'updatedAt' => 1760000500000,
+    ],
+], $pdo);
+assert_eq($recCyc1['status'], 200, 'record with omakaseCycle status');
+assert_eq($recCyc1['body']['omakaseCycle']['grade'] ?? null, '5', 'record returns omakaseCycle grade');
+assert_eq($recCyc1['body']['omakaseCycle']['cursor'] ?? null, 1, 'record returns omakaseCycle cursor');
+
+// 別級（grade=4）を record.php で更新しても grade=5 は消えない
+$recCyc2 = app19_handle_record([
+    'token' => $cycToken,
+    'word_id' => 'e4:book:noun',
+    'correct' => 0,
+    'used_hint' => 0,
+    'response_ms' => 1300,
+    'omakaseCycle' => [
+        'grade' => '4',
+        'wordIds' => ['e4:book:noun', 'e4:pen:noun'],
+        'cursor' => 1,
+        'updatedAt' => 1760000500500,
+    ],
+], $pdo);
+assert_eq($recCyc2['status'], 200, 'record second grade omakaseCycle status');
+
+// 古い updatedAt の送信は巻き戻さない
+$recCycStale = app19_handle_record([
+    'token' => $cycToken,
+    'word_id' => 'e5:dog:noun',
+    'correct' => 1,
+    'omakaseCycle' => [
+        'grade' => '5',
+        'wordIds' => ['e5:apple:noun', 'e5:dog:noun', 'e5:cat:noun'],
+        'cursor' => 0,
+        'updatedAt' => 1760000400000,
+    ],
+], $pdo);
+assert_eq($recCycStale['body']['omakaseCycle']['cursor'] ?? null, 1, 'record does not rewind omakaseCycle with stale updatedAt');
+
+// 旧クライアント（omakaseCycle 未送信）でも既存 omakaseCycles を壊さない
+$recLegacyNoCycle = app19_handle_record([
+    'token' => $cycToken,
+    'word_id' => 'e5:cat:noun',
+    'correct' => 1,
+], $pdo);
+assert_eq($recLegacyNoCycle['status'], 200, 'legacy record without omakaseCycle status');
+assert_eq(array_key_exists('omakaseCycle', $recLegacyNoCycle['body']), false, 'legacy record omits omakaseCycle key');
+
+$stCyc1 = app19_handle_stats(['token' => $cycToken], $pdo);
+assert_eq($stCyc1['body']['omakaseCycles']['5']['cursor'] ?? null, 1, 'stats preserves grade 5 cycle');
+assert_eq($stCyc1['body']['omakaseCycles']['4']['cursor'] ?? null, 1, 'stats preserves grade 4 cycle');
+assert_eq($stCyc1['body']['omakaseCyclesUpdatedAt'], 1760000500500, 'stats returns max omakaseCyclesUpdatedAt');
+
+// 44. sync.php の omakaseCycles 級別マージ＆旧クライアント未送信時の既存保持
+$syncCyc1 = app19_handle_sync([
+    'token' => $cycToken,
+    'stats' => [],
+    'sessions' => [],
+    'omakaseCycles' => [
+        '5' => ['wordIds' => ['e5:apple:noun', 'e5:dog:noun', 'e5:cat:noun'], 'cursor' => 2, 'updatedAt' => 1760000600000],
+        'pre1' => ['wordIds' => ['ep1:alpha:noun', 'ep1:beta:noun'], 'cursor' => 1, 'updatedAt' => 1760000600100],
+    ],
+], $pdo);
+assert_eq($syncCyc1['status'], 200, 'sync omakaseCycles status');
+assert_eq($syncCyc1['body']['omakaseCycles']['5']['cursor'] ?? null, 2, 'sync updates grade 5 cursor');
+assert_eq($syncCyc1['body']['omakaseCycles']['4']['cursor'] ?? null, 1, 'sync preserves untouched grade 4');
+assert_eq($syncCyc1['body']['omakaseCycles']['pre1']['cursor'] ?? null, 1, 'sync adds grade pre1');
+assert_eq($syncCyc1['body']['omakaseCyclesUpdatedAt'], 1760000600100, 'sync updates omakaseCyclesUpdatedAt');
+
+// 旧クライアント（omakaseCycles 未送信）で sync してもサーバー保持値を維持して返却
+$syncCycLegacy = app19_handle_sync([
+    'token' => $cycToken,
+    'stats' => [],
+    'sessions' => [],
+], $pdo);
+assert_eq($syncCycLegacy['status'], 200, 'legacy sync without omakaseCycles status');
+assert_eq($syncCycLegacy['body']['omakaseCycles']['5']['cursor'] ?? null, 2, 'legacy sync keeps grade 5');
+assert_eq($syncCycLegacy['body']['omakaseCycles']['4']['cursor'] ?? null, 1, 'legacy sync keeps grade 4');
+assert_eq($syncCycLegacy['body']['omakaseCycles']['pre1']['cursor'] ?? null, 1, 'legacy sync keeps grade pre1');
+
 // 一時ファイルの後片付け
 if (is_dir($tmpBackupDir)) {
     $backupFiles = glob($tmpBackupDir . '/*');
@@ -725,4 +905,4 @@ if (is_dir($tmpBackupDir)) {
 @unlink($tmpDb);
 @unlink($tmpDb . '-wal');
 @unlink($tmpDb . '-shm');
-echo "ALL_PHP_API_TESTS_PASSED (40/40)\n";
+echo "ALL_PHP_API_TESTS_PASSED (44/44)\n";

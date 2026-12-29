@@ -40,9 +40,70 @@ function extractInlineScript(html) {
 function createMockApp19Server() {
   let nextLearnerId = 1;
   let nextTokenSeq = 1;
-  const learners = new Map(); // nickname -> { id, nickname, pin, stats: Map, sessions: Map, prefs, prefsUpdatedAt }
+  const learners = new Map(); // nickname -> { id, nickname, pin, stats: Map, sessions: Map, prefs, prefsUpdatedAt, omakaseCycles, omakaseCyclesUpdatedAt }
   const tokens = new Map();   // token -> nickname
   const requests = [];
+
+  const OMAKASE_GRADES = ['5', '4', '3', 'pre2', '2', 'pre1'];
+
+  function sanitizeOmakaseCycleEntry(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const rawIds = Array.isArray(raw.wordIds) ? raw.wordIds : [];
+    const origCur = Math.max(0, Math.floor(Number(raw.cursor) || 0));
+    const seen = new Set();
+    const wordIds = [];
+    let nextCur = 0;
+    for (let i = 0; i < rawIds.length && wordIds.length < 20; i++) {
+      const s = String(rawIds[i] == null ? '' : rawIds[i]).trim();
+      if (!s || !/^[a-z0-9:_-]{3,64}$/i.test(s) || seen.has(s)) continue;
+      seen.add(s);
+      if (i < origCur) nextCur++;
+      wordIds.push(s);
+    }
+    if (!wordIds.length) return null;
+    return {
+      wordIds,
+      cursor: Math.max(0, Math.min(wordIds.length, nextCur)),
+      updatedAt: Math.max(0, Math.round(Number(raw.updatedAt) || 0)),
+    };
+  }
+
+  function sanitizeOmakaseCycles(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out = {};
+    for (const g of OMAKASE_GRADES) {
+      if (!Object.prototype.hasOwnProperty.call(raw, g)) continue;
+      const e = sanitizeOmakaseCycleEntry(raw[g]);
+      if (e) out[g] = e;
+    }
+    return out;
+  }
+
+  function mergeOmakaseCycles(serverCycles, incomingCycles) {
+    const sv = sanitizeOmakaseCycles(serverCycles);
+    const inc = sanitizeOmakaseCycles(incomingCycles);
+    const out = {};
+    for (const g of OMAKASE_GRADES) {
+      const a = sv[g] || null;
+      const b = inc[g] || null;
+      if (a && !b) out[g] = { wordIds: a.wordIds.slice(), cursor: a.cursor, updatedAt: a.updatedAt };
+      else if (!a && b) out[g] = { wordIds: b.wordIds.slice(), cursor: b.cursor, updatedAt: b.updatedAt };
+      else if (a && b) {
+        const bWins = (b.updatedAt > a.updatedAt) || (b.updatedAt === a.updatedAt && b.cursor > a.cursor);
+        const w = bWins ? b : a;
+        out[g] = { wordIds: w.wordIds.slice(), cursor: w.cursor, updatedAt: w.updatedAt };
+      }
+    }
+    return out;
+  }
+
+  function maxOmakaseUpdatedAt(cycles) {
+    let m = 0;
+    for (const e of Object.values(cycles || {})) {
+      if (e && e.updatedAt > m) m = e.updatedAt;
+    }
+    return m;
+  }
 
   // PHP app19_sanitize_prefs と同じホワイトリスト正規化（13キー＋existing 保持、テスト用モック）
   function sanitizePrefs(raw, existing = null) {
@@ -183,7 +244,7 @@ function createMockApp19Server() {
       const existing = learners.get(nick);
       if (mode === 'register') {
         if (existing) return send(409, { ok: false, error: 'nickname_taken' });
-        const lr = { id: nextLearnerId++, nickname: nick, pin, stats: new Map(), sessions: new Map(), prefs: null, prefsUpdatedAt: 0 };
+        const lr = { id: nextLearnerId++, nickname: nick, pin, stats: new Map(), sessions: new Map(), prefs: null, prefsUpdatedAt: 0, omakaseCycles: {}, omakaseCyclesUpdatedAt: 0 };
         learners.set(nick, lr);
         const token = `tok_${lr.id}_${nextTokenSeq++}`;
         tokens.set(token, nick);
@@ -212,7 +273,21 @@ function createMockApp19Server() {
       const cur = lr.stats.get(wid) || null;
       const next = applyAnswerState(cur, !!body.correct, !!body.used_hint, Number(body.response_ms || 1200), Date.now());
       lr.stats.set(wid, next);
-      return send(200, { ok: true, word_id: wid, stat: next });
+      const resp = { ok: true, word_id: wid, stat: next };
+      if (body.omakaseCycle && typeof body.omakaseCycle === 'object' && !Array.isArray(body.omakaseCycle)) {
+        const g = String(body.omakaseCycle.grade || '');
+        if (OMAKASE_GRADES.includes(g)) {
+          const san = sanitizeOmakaseCycleEntry(body.omakaseCycle);
+          if (san) {
+            lr.omakaseCycles = mergeOmakaseCycles(lr.omakaseCycles, { [g]: san });
+            lr.omakaseCyclesUpdatedAt = Math.max(lr.omakaseCyclesUpdatedAt, maxOmakaseUpdatedAt(lr.omakaseCycles));
+            if (lr.omakaseCycles[g]) {
+              resp.omakaseCycle = Object.assign({ grade: g }, lr.omakaseCycles[g]);
+            }
+          }
+        }
+      }
+      return send(200, resp);
     }
 
     if (endpoint === 'sync.php') {
@@ -263,6 +338,12 @@ function createMockApp19Server() {
         }
       }
 
+      // おまかせ 20 問周期の級単位マージ（未送信の旧クライアントは既存維持）
+      if (body.omakaseCycles && typeof body.omakaseCycles === 'object' && !Array.isArray(body.omakaseCycles)) {
+        lr.omakaseCycles = mergeOmakaseCycles(lr.omakaseCycles, body.omakaseCycles);
+        lr.omakaseCyclesUpdatedAt = Math.max(lr.omakaseCyclesUpdatedAt, maxOmakaseUpdatedAt(lr.omakaseCycles));
+      }
+
       // サーバー計算結果をスナップショットしてから遅延／フックを実行（通信中のローカル更新シナリオ再現）
       const responseBody = {
         ok: true,
@@ -271,6 +352,8 @@ function createMockApp19Server() {
         sessions: serializeSessions(lr),
         prefs: lr.prefs,
         prefsUpdatedAt: lr.prefsUpdatedAt,
+        omakaseCycles: JSON.parse(JSON.stringify(lr.omakaseCycles || {})),
+        omakaseCyclesUpdatedAt: lr.omakaseCyclesUpdatedAt || 0,
       };
 
       if (hooks.onSyncBeforeRespond) {
@@ -290,6 +373,8 @@ function createMockApp19Server() {
         sessions: serializeSessions(lr),
         prefs: lr.prefs,
         prefsUpdatedAt: lr.prefsUpdatedAt,
+        omakaseCycles: JSON.parse(JSON.stringify(lr.omakaseCycles || {})),
+        omakaseCyclesUpdatedAt: lr.omakaseCyclesUpdatedAt || 0,
       });
     }
 
@@ -389,6 +474,7 @@ function createDeviceHarness(apiBase, opts = {}) {
       posTier: 'core',
     },
     prefsUpdatedAt: 0,
+    omakaseCycles: {},
     learner: null,
   };
 
@@ -522,6 +608,11 @@ function createDeviceHarness(apiBase, opts = {}) {
       schedulePrefsSync,
       clearPrefsSyncDebounce,
       PREFS_SYNC_DEBOUNCE_MS,
+      sanitizeOmakaseCycleEntryForSync,
+      sanitizeOmakaseCyclesForSync,
+      mergeOmakaseCyclesFromServer,
+      scheduleOmakaseCycleSync,
+      clearOmakaseCycleSyncDebounce,
       normalizePin,
       isValidPin,
       setAuthMode(m) { authMode = m; },
@@ -1067,7 +1158,7 @@ test('6桁英数字PIN 登録→大文字／混在ログイン成功→誤PIN・
 test('フェーズ8 静的契約: 共有端末（?shared=1）の localStorage 隔離・オフライン抑止・保存抑止の配線', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
     assert.match(html, /const isSharedDevice = urlParamsInit\.get\('shared'\) === '1';/);
-    assert.match(html, /function loadStore\(\) \{[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?return \{ stats: \{\}, sessions: \[\], prefs: defaultPrefs, prefsUpdatedAt: 0, learner: null \};/);
+    assert.match(html, /function loadStore\(\) \{[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?return \{ stats: \{\}, sessions: \[\], prefs: defaultPrefs, prefsUpdatedAt: 0, omakaseCycles: \{\}, learner: null \};/);
     assert.match(html, /function saveStore\(\) \{\s*if \(isSharedDevice\) return;/);
     assert.match(html, /function saveSessionSnapshot\(\) \{[\s\S]*?if \(isSharedDevice\) return;/);
     assert.match(html, /function clearSessionSnapshot\(\) \{[\s\S]*?if \(isSharedDevice\) return;/);
@@ -1842,8 +1933,8 @@ test('フェーズ15 ★レベル同期修正: シート開いたままログイ
 
 test('フェーズ15 静的契約: コースシート即時反映・ヒントchange・stopPractice再整合・検索pos正規化・未ログイン巻き戻り防止', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // 1. syncWithServer の force 対象に course_change が含まれる
-    assert.match(html, /const force = !!\(o\.force \|\| session \|\| reason === 'prefs_change' \|\| reason === 'course_change'\);/);
+    // 1. syncWithServer の force 対象に course_change と omakase_cycle が含まれる
+    assert.match(html, /const force = !!\(o\.force \|\| session \|\| reason === 'prefs_change' \|\| reason === 'course_change' \|\| reason === 'omakase_cycle'\);/);
     // 2. syncDraftCourseFromStore / commitDraftCourseChange が定義され、全シート操作とヒント change で呼ばれる
     assert.match(html, /function syncDraftCourseFromStore\(\) \{/);
     assert.match(html, /function commitDraftCourseChange\(\) \{[\s\S]*?commitUserPrefChange\([\s\S]*?reason: 'course_change'[\s\S]*?applyPrefsToQuizFromStore\(\);[\s\S]*?syncCornerCourseLabel\(\);/);
@@ -1932,6 +2023,102 @@ test('品詞別 posTier のクラウド往復同期と旧 12 キークライア�
     assert.equal(shared.store.prefs.posTier, 'core');
     assert.equal(shared.quiz.posTier, 'core');
     assert.equal(shared.draftCourse.posTier, 'core');
+  } finally {
+    await mock.close();
+  }
+});
+
+test('おまかせ 20 問周期のクラウド同期: record.php 即時送信・sync.php 級単位マージ・別ユーザー切替クリア・旧クライアント互換', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const devA = createDeviceHarness(baseUrl, { initialNow: 1760020000000 });
+    devA.api.setAuthMode('register');
+    devA.els.syncNickEl.value = 'omakase_user';
+    devA.els.syncPinEl.value = '1234';
+    await devA.api.submitAuth();
+
+    // 1. record.php へ omakaseCycle を同時送信（追加 HTTP リクエストなし）
+    const cycle5 = {
+      grade: '5',
+      wordIds: ['e5:w1:noun', 'e5:w2:noun', 'e5:w3:noun', 'e5:w4:noun'],
+      cursor: 1,
+      updatedAt: 1760020001000,
+    };
+    const reqBefore = mock.requests.length;
+    const recRes = await devA.api.pushWordRecordAsync('e5:w1:noun', true, false, 1000, cycle5);
+    assert.equal(recRes.ok, true);
+    assert.equal(mock.requests.length, reqBefore + 1, 'record.php 1 リクエストのみで omakaseCycle を同時保存する');
+    assert.equal(mock.requests[mock.requests.length - 1].endpoint, 'record.php');
+    assert.equal(mock.requests[mock.requests.length - 1].body.omakaseCycle.cursor, 1);
+    assert.equal(mock.learners.get('omakase_user').omakaseCycles['5'].cursor, 1);
+    assert.equal(devA.store.omakaseCycles['5'].cursor, 1);
+
+    // 2. 端末 B でログインすると sync.php 経由で grade 5 の続きが復元される
+    const devB = createDeviceHarness(baseUrl, { initialNow: 1760020002000 });
+    devB.api.setAuthMode('login');
+    devB.els.syncNickEl.value = 'omakase_user';
+    devB.els.syncPinEl.value = '1234';
+    await devB.api.submitAuth();
+    assert.equal(devB.store.omakaseCycles['5'].cursor, 1, '端末 B が grade 5 の cursor=1 を復元');
+    assert.deepEqual(Array.from(devB.store.omakaseCycles['5'].wordIds), cycle5.wordIds);
+
+    // 3. 級単位マージ（別級非衝突＆同級 LWW・同値時は cursor 大が勝つ）
+    // 端末 A は grade 4 を進め、端末 B は grade 5 をさらに進める
+    devA.store.omakaseCycles['4'] = {
+      wordIds: ['e4:a:noun', 'e4:b:noun'],
+      cursor: 1,
+      updatedAt: 1760020005000,
+    };
+    await devA.api.syncWithServer({ reason: 'omakase_cycle' });
+    devB.store.omakaseCycles['5'] = {
+      wordIds: cycle5.wordIds.slice(),
+      cursor: 3,
+      updatedAt: 1760020006000,
+    };
+    await devB.api.syncWithServer({ reason: 'omakase_cycle' });
+    // 端末 A が古い grade 5（updatedAt 古い）を持ったまま再同期しても grade 5 は 3 のまま・grade 4 も 1 のまま両立する
+    devA.store.omakaseCycles['5'] = {
+      wordIds: cycle5.wordIds.slice(),
+      cursor: 2,
+      updatedAt: 1760020004000,
+    };
+    const mergedResA = await devA.api.syncWithServer({ reason: 'manual', force: true });
+    assert.equal(mergedResA.ok, true);
+    assert.equal(devA.store.omakaseCycles['5'].cursor, 3, '同級 LWW で新しい端末 B が勝つ');
+    assert.equal(devA.store.omakaseCycles['4'].cursor, 1, '別級 grade 4 は非衝突で保持される');
+
+    // 同 updatedAt 時は cursor が大きい方が勝つ
+    const tieMerged = devA.api.mergeOmakaseCyclesFromServer(
+      { '5': { wordIds: ['e5:a:noun', 'e5:b:noun'], cursor: 1, updatedAt: 9000 } },
+      { '5': { wordIds: ['e5:a:noun', 'e5:b:noun'], cursor: 2, updatedAt: 9000 } },
+    );
+    assert.equal(tieMerged['5'].cursor, 2, '同 updatedAt は cursor が大きい方を採用');
+
+    // 4. 旧クライアント（omakaseCycles 未送信）で sync.php を呼んでもサーバー保持値が消えない
+    const legacySyncRes = await fetch(`${baseUrl}/sync.php`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: devA.store.learner.token,
+        stats: {},
+        sessions: [],
+      }),
+    });
+    const legacySyncData = await legacySyncRes.json();
+    assert.equal(legacySyncData.ok, true);
+    assert.equal(legacySyncData.omakaseCycles['5'].cursor, 3);
+    assert.equal(legacySyncData.omakaseCycles['4'].cursor, 1);
+
+    // 5. 別ユーザー切替とログアウトで omakaseCycles が完全クリアされる
+    devA.api.setAuthMode('register');
+    devA.els.syncNickEl.value = 'other_user';
+    devA.els.syncPinEl.value = '5678';
+    await devA.api.submitAuth();
+    assert.deepEqual(JSON.parse(JSON.stringify(devA.store.omakaseCycles)), {}, '別ユーザー切替で omakaseCycles 完全クリア');
+
+    devB.api.handleLogout();
+    assert.deepEqual(JSON.parse(JSON.stringify(devB.store.omakaseCycles)), {}, 'handleLogout で omakaseCycles 完全クリア');
   } finally {
     await mock.close();
   }

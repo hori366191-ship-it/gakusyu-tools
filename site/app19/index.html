@@ -2883,8 +2883,10 @@
 
   const VALID_GRADE_MODES = ['normal', 'pos', 'test'];
   const VALID_WEAK_SCOPES = ['all', '5', '4', '3', 'pre2', '2', 'pre1'];
-  // loadStore() 実行時に normalizeStatForMerge() が参照するため必ず loadStore() より前で宣言する（TDZ 防止）
+  // loadStore() 実行時に参照するため必ず loadStore() より前で宣言する（TDZ 防止）
   const VALID_STAT_STATUSES = ['new', 'learning', 'weak', 'mastered'];
+  const OMAKASE_CYCLE_SIZE = 20;
+  const VALID_OMAKASE_GRADES = ['5', '4', '3', 'pre2', '2', 'pre1'];
   const STORE_KEY = 'app19_state_v1';
   let storeLoadMigrationChanged = false;
 
@@ -2913,7 +2915,7 @@
       posTier: 'core',
     };
     if (isSharedDevice) {
-      return { stats: {}, sessions: [], prefs: defaultPrefs, prefsUpdatedAt: 0, learner: null };
+      return { stats: {}, sessions: [], prefs: defaultPrefs, prefsUpdatedAt: 0, omakaseCycles: {}, learner: null };
     }
     // 既存ユーザー移行：ローカルの旧キー（app19_simple_mode_v1 / app19_lowercase_mode_v1）を初期値へ引き継ぐ
     let legacySimpleVal = null;
@@ -2956,11 +2958,27 @@
         } catch (_) {
           migratedStats = rawStats;
         }
+        // おまかせ 20 問周期の復元・旧 ID 移行・removed 除外・重複除去・cursor クランプ（独立 try/catch で保護）
+        const rawCycles = (parsed.omakaseCycles && typeof parsed.omakaseCycles === 'object' && !Array.isArray(parsed.omakaseCycles))
+          ? parsed.omakaseCycles
+          : {};
+        let migratedCycles = {};
+        try {
+          if (typeof sanitizeOmakaseCycles === 'function') {
+            migratedCycles = sanitizeOmakaseCycles(rawCycles, getWordIdMigration());
+          } else {
+            migratedCycles = rawCycles;
+          }
+          if (JSON.stringify(migratedCycles) !== JSON.stringify(rawCycles)) storeLoadMigrationChanged = true;
+        } catch (_) {
+          migratedCycles = {};
+        }
         return {
           stats: migratedStats,
           sessions: Array.isArray(parsed.sessions) ? parsed.sessions.slice(-40) : [],
           prefs,
           prefsUpdatedAt,
+          omakaseCycles: migratedCycles,
           learner: parsed.learner && typeof parsed.learner === 'object' ? parsed.learner : null,
         };
       }
@@ -2970,6 +2988,7 @@
       sessions: [],
       prefs: migratedDefaults,
       prefsUpdatedAt: 0,
+      omakaseCycles: {},
       learner: null,
     };
   }
@@ -3174,6 +3193,7 @@
     count: store.prefs.count || 10,
     hintEnabled: store.prefs.hintEnabled !== false,
     queue: [],
+    targetCount: 0,
     index: 0,
     retryMode: false, // 誤答後、正しいスペルを打ち切るまで次へ進まないリトライ状態
     hintRevealed: 0,
@@ -3503,6 +3523,331 @@
     return winWords.concat(restWords);
   }
 
+  // 4 優先帯（苦手→未出題→学習中→習得済み）で候補配列を並び替える共通純粋ヘルパー
+  function orderFourPriorityBands(pool, stats, opts) {
+    const list = Array.isArray(pool) ? pool : [];
+    if (!list.length) return [];
+    const stMap = (stats && typeof stats === 'object') ? stats : {};
+    const o = opts || {};
+    const shuffle = typeof o.shuffle === 'function' ? o.shuffle : shuffleArray;
+    const waveMode = !!o.waveMode;
+    const frontierPool = Array.isArray(o.frontierPool) && o.frontierPool.length ? o.frontierPool : list;
+    const partOf = (w) => Number(w && w.part) || 1;
+
+    const weakBand = [];
+    const unseenBand = [];
+    const learningBand = [];
+    const masteredBand = [];
+    for (let i = 0; i < list.length; i++) {
+      const w = list[i];
+      if (!w) continue;
+      const st = stMap[w.id];
+      if (st && st.status === 'weak') weakBand.push(w);
+      else if (!st || !st.attempts) unseenBand.push(w);
+      else if (st.status === 'mastered') masteredBand.push(w);
+      else learningBand.push(w);
+    }
+
+    shuffle(weakBand);
+    const orderedWeak = weakBand;
+    let orderedUnseen = [];
+    if (waveMode) {
+      // 波乗り順：未習得（status !== 'mastered'）が残っている最も若い基本パートを frontierPart とする
+      let frontierPart = 0;
+      for (let i = 0; i < frontierPool.length; i++) {
+        const w = frontierPool[i];
+        if (!w) continue;
+        const st = stMap[w.id];
+        if (st && st.status === 'mastered') continue;
+        const p = partOf(w);
+        if (!frontierPart || p < frontierPart) frontierPart = p;
+      }
+      orderedUnseen = orderUnseenWave(unseenBand, frontierPart || 1, shuffle);
+    } else {
+      shuffle(unseenBand);
+      orderedUnseen = unseenBand;
+    }
+
+    // 学習中：最終出題日時が古いものをやや優先＋微小ジッター
+    const learningOrdered = shuffle(learningBand).map((w) => ({
+      w,
+      key: (stMap[w.id]?.lastAt || 0) + Math.random() * 60000,
+    }));
+    learningOrdered.sort((a, b) => a.key - b.key);
+    // 習得済み：最終出題日時が古い順（同日時はシャッフル）
+    shuffle(masteredBand);
+    masteredBand.sort((a, b) => (stMap[a.id]?.lastAt || 0) - (stMap[b.id]?.lastAt || 0));
+
+    return orderedWeak
+      .concat(orderedUnseen)
+      .concat(learningOrdered.map((x) => x.w))
+      .concat(masteredBand);
+  }
+
+  // おまかせモード判定（buildQueuePure の else 分岐と同一条件）
+  function isOmakaseCourse(course, meta) {
+    const c = course || {};
+    const m = meta || {};
+    if (c.mode === 'weak' || c.mode === 'test' || c.mode === 'pos') return false;
+    return !(Number(c.part) >= 1 && Number(c.part) <= (Number(m.parts) || 0));
+  }
+
+  // セッションの目標総問数を返す（おまかせ遅延継ぎ足し中も targetCount で 1/10・1/20 を維持）
+  function getSessionTotalCount(q) {
+    if (!q || typeof q !== 'object') return 0;
+    const qLen = Array.isArray(q.queue) ? q.queue.length : 0;
+    const tc = Math.floor(Number(q.targetCount) || 0);
+    return tc > 0 ? tc : qLen;
+  }
+
+  // 単一級のおまかせ周期エントリ正規化（最大 20 語・旧 ID 移行・removed 除外・重複除去・cursor クランプ）
+  function sanitizeOmakaseCycleEntry(raw, migration) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const maxSize = (typeof OMAKASE_CYCLE_SIZE === 'number' && OMAKASE_CYCLE_SIZE > 0) ? OMAKASE_CYCLE_SIZE : 20;
+    const rawIds = Array.isArray(raw.wordIds) ? raw.wordIds : [];
+    const hasMig = !!(migration && typeof migration === 'object');
+    const origCur = Math.max(0, Math.floor(Number(raw.cursor) || 0));
+    const seen = new Set();
+    const wordIds = [];
+    let nextCur = 0;
+    for (let i = 0; i < rawIds.length && wordIds.length < maxSize; i++) {
+      const s = String(rawIds[i] == null ? '' : rawIds[i]).trim();
+      if (!s) continue;
+      if (hasMig && isRemovedWordId(s, migration)) continue;
+      const cid = hasMig ? (canonicalizeWordId(s, migration) || s) : s;
+      if (!cid || seen.has(cid)) continue;
+      seen.add(cid);
+      if (i < origCur) nextCur++;
+      wordIds.push(cid);
+    }
+    if (!wordIds.length) return null;
+    const cursor = Math.max(0, Math.min(wordIds.length, nextCur));
+    const updatedAt = Math.max(0, Math.round(Number(raw.updatedAt) || 0));
+    return { wordIds, cursor, updatedAt };
+  }
+
+  // 全レベルのおまかせ周期マップ正規化（許可級のみ保持）
+  function sanitizeOmakaseCycles(rawCycles, migration) {
+    if (!rawCycles || typeof rawCycles !== 'object' || Array.isArray(rawCycles)) return {};
+    const allowedGrades = (typeof VALID_OMAKASE_GRADES !== 'undefined' && Array.isArray(VALID_OMAKASE_GRADES))
+      ? VALID_OMAKASE_GRADES
+      : ['5', '4', '3', 'pre2', '2', 'pre1'];
+    const out = {};
+    for (let i = 0; i < allowedGrades.length; i++) {
+      const g = allowedGrades[i];
+      if (!Object.prototype.hasOwnProperty.call(rawCycles, g)) continue;
+      const entry = sanitizeOmakaseCycleEntry(rawCycles[g], migration);
+      if (entry) out[g] = entry;
+    }
+    return out;
+  }
+
+  // 級単位の LWW マージ（updatedAt が大きい方、同値なら cursor が大きい方）
+  function mergeOmakaseCycles(localCycles, serverCycles, migration) {
+    const lc = sanitizeOmakaseCycles(localCycles, migration);
+    const sv = sanitizeOmakaseCycles(serverCycles, migration);
+    const allowedGrades = (typeof VALID_OMAKASE_GRADES !== 'undefined' && Array.isArray(VALID_OMAKASE_GRADES))
+      ? VALID_OMAKASE_GRADES
+      : ['5', '4', '3', 'pre2', '2', 'pre1'];
+    const out = {};
+    for (let i = 0; i < allowedGrades.length; i++) {
+      const g = allowedGrades[i];
+      const a = lc[g] || null;
+      const b = sv[g] || null;
+      if (a && !b) {
+        out[g] = { wordIds: a.wordIds.slice(), cursor: a.cursor, updatedAt: a.updatedAt };
+      } else if (!a && b) {
+        out[g] = { wordIds: b.wordIds.slice(), cursor: b.cursor, updatedAt: b.updatedAt };
+      } else if (a && b) {
+        const bWins = (b.updatedAt > a.updatedAt)
+          || (b.updatedAt === a.updatedAt && b.cursor > a.cursor);
+        const win = bWins ? b : a;
+        out[g] = { wordIds: win.wordIds.slice(), cursor: win.cursor, updatedAt: win.updatedAt };
+      }
+    }
+    return out;
+  }
+
+  // おまかせ 1 周期（最大 20 問）を 4 優先帯＋波乗り順で生成する純粋関数
+  // excludeIds 指定時はまず除外候補を除いた基本語から選出し、20 問未満の小規模プール時のみ末尾へフォールバック追加する
+  function buildOmakaseCyclePure(env) {
+    const e = env || {};
+    const gradeWords = Array.isArray(e.words) ? e.words : [];
+    const coreWords = gradeWords.filter((w) => w && w.tier !== 'extra');
+    if (!coreWords.length) return [];
+    const maxSize = (typeof OMAKASE_CYCLE_SIZE === 'number' && OMAKASE_CYCLE_SIZE > 0) ? OMAKASE_CYCLE_SIZE : 20;
+    const cycleSize = Math.min(Math.max(1, Math.floor(Number(e.cycleSize) || maxSize)), coreWords.length);
+    const stats = (e.stats && typeof e.stats === 'object') ? e.stats : {};
+    const shuffle = typeof e.shuffle === 'function' ? e.shuffle : shuffleArray;
+
+    let exclSet = null;
+    if (e.excludeIds && typeof e.excludeIds.has === 'function') {
+      exclSet = e.excludeIds;
+    } else if (Array.isArray(e.excludeIds) && e.excludeIds.length) {
+      exclSet = new Set(e.excludeIds);
+    }
+
+    if (!exclSet || !(Number(exclSet.size) > 0)) {
+      return orderFourPriorityBands(coreWords, stats, { shuffle, waveMode: true, frontierPool: coreWords }).slice(0, cycleSize);
+    }
+
+    const primaryPool = [];
+    const fallbackPool = [];
+    for (let i = 0; i < coreWords.length; i++) {
+      const w = coreWords[i];
+      if (exclSet.has(w.id)) fallbackPool.push(w);
+      else primaryPool.push(w);
+    }
+    const orderedPrimary = orderFourPriorityBands(primaryPool, stats, { shuffle, waveMode: true, frontierPool: coreWords });
+    if (orderedPrimary.length >= cycleSize) {
+      return orderedPrimary.slice(0, cycleSize);
+    }
+    const orderedFallback = orderFourPriorityBands(fallbackPool, stats, { shuffle, waveMode: true, frontierPool: coreWords });
+    return orderedPrimary.concat(orderedFallback).slice(0, cycleSize);
+  }
+
+  // おまかせセッション開始時の周期解決（現周期があれば未消化分のみ先頭から積む・新周期は遅延生成）
+  function prepareOmakaseSessionPure(cfg, env) {
+    const c = cfg || {};
+    const e = env || {};
+    const gradeWords = Array.isArray(e.words) ? e.words : [];
+    const coreWords = gradeWords.filter((w) => w && w.tier !== 'extra');
+    if (!coreWords.length) {
+      return { queue: [], targetCount: 0, cycle: null, changed: false };
+    }
+    const defaultCount = Math.max(1, Math.floor(Number(c.count) || 10));
+    const targetCount = Math.min(defaultCount, coreWords.length);
+    const coreById = new Map();
+    for (let i = 0; i < coreWords.length; i++) {
+      if (coreWords[i].id) coreById.set(coreWords[i].id, coreWords[i]);
+    }
+    const now = typeof e.now === 'number' && Number.isFinite(e.now) ? Math.round(e.now) : Date.now();
+    const prevCycle = sanitizeOmakaseCycleEntry(e.cycle, e.migration);
+    const prevUpdatedAt = prevCycle ? prevCycle.updatedAt : 0;
+
+    // 既存周期から現級 coreWords に実在する語だけを抽出して整合化する
+    let activeCycle = null;
+    let changed = false;
+    if (prevCycle) {
+      const validIds = [];
+      let nextCur = 0;
+      for (let i = 0; i < prevCycle.wordIds.length; i++) {
+        const wid = prevCycle.wordIds[i];
+        if (!coreById.has(wid)) continue;
+        if (i < prevCycle.cursor) nextCur++;
+        validIds.push(wid);
+      }
+      if (validIds.length > 0 && nextCur < validIds.length) {
+        activeCycle = {
+          wordIds: validIds,
+          cursor: nextCur,
+          updatedAt: prevCycle.updatedAt,
+        };
+        if (validIds.length !== prevCycle.wordIds.length || nextCur !== prevCycle.cursor) {
+          activeCycle.updatedAt = Math.max(now, prevUpdatedAt + 1);
+          changed = true;
+        }
+      }
+    }
+
+    if (!activeCycle) {
+      const freshWords = buildOmakaseCyclePure({
+        words: coreWords,
+        stats: e.stats,
+        shuffle: e.shuffle,
+        cycleSize: e.cycleSize,
+      });
+      activeCycle = {
+        wordIds: freshWords.map((w) => w.id),
+        cursor: 0,
+        updatedAt: Math.max(now, prevUpdatedAt + 1),
+      };
+      changed = true;
+    }
+
+    const queue = [];
+    for (let i = activeCycle.cursor; i < activeCycle.wordIds.length && queue.length < targetCount; i++) {
+      const w = coreById.get(activeCycle.wordIds[i]);
+      if (w) queue.push(w);
+    }
+    return { queue, targetCount, cycle: activeCycle, changed };
+  }
+
+  // おまかせ周期の 1 問消化（cursor を 1 進め updatedAt を単調増加させる）
+  function consumeOmakaseWordPure(cycleEntry, wordId, nowMs) {
+    const cur = sanitizeOmakaseCycleEntry(cycleEntry);
+    if (!cur) return { cycle: null, consumed: false };
+    const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? Math.round(nowMs) : Date.now();
+    const wid = String(wordId || '').trim();
+    if (cur.cursor >= cur.wordIds.length) {
+      return { cycle: cur, consumed: false };
+    }
+    let nextCursor = cur.cursor;
+    if (!wid || cur.wordIds[cur.cursor] === wid) {
+      nextCursor = cur.cursor + 1;
+    } else {
+      const ahead = cur.wordIds.indexOf(wid, cur.cursor);
+      if (ahead >= 0) {
+        nextCursor = ahead + 1;
+      } else if (cur.wordIds.indexOf(wid) >= 0) {
+        // すでに別端末同期等で消化済みの語は二重に進めない
+        return { cycle: cur, consumed: false };
+      } else {
+        nextCursor = cur.cursor + 1;
+      }
+    }
+    const next = {
+      wordIds: cur.wordIds.slice(),
+      cursor: Math.min(cur.wordIds.length, nextCursor),
+      updatedAt: Math.max(now, cur.updatedAt + 1),
+    };
+    return { cycle: next, consumed: true };
+  }
+
+  // 周期末尾消化時のオンデマンド新 20 問周期生成＆不足分継ぎ足し（セッション内重複防止・安全ガード付き）
+  function refillOmakaseQueuePure(state, env) {
+    const st = state || {};
+    const e = env || {};
+    const curQueue = Array.isArray(st.queue) ? st.queue : [];
+    const targetCount = Math.floor(Number(st.targetCount) || 0);
+    const index = Math.floor(Number(st.index) || 0);
+    if (targetCount <= 0 || curQueue.length >= targetCount || index < curQueue.length) {
+      return { appended: [], cycle: null, refilled: false };
+    }
+    const gradeWords = Array.isArray(e.words) ? e.words : [];
+    const coreWords = gradeWords.filter((w) => w && w.tier !== 'extra');
+    if (!coreWords.length) {
+      return { appended: [], cycle: null, refilled: false };
+    }
+    const need = Math.max(0, targetCount - curQueue.length);
+    if (need <= 0) {
+      return { appended: [], cycle: null, refilled: false };
+    }
+    const excludeIds = new Set();
+    for (let i = 0; i < curQueue.length; i++) {
+      if (curQueue[i] && curQueue[i].id) excludeIds.add(curQueue[i].id);
+    }
+    const freshWords = buildOmakaseCyclePure({
+      words: coreWords,
+      stats: e.stats,
+      shuffle: e.shuffle,
+      excludeIds,
+      cycleSize: e.cycleSize,
+    });
+    if (!freshWords.length) {
+      return { appended: [], cycle: null, refilled: false };
+    }
+    const now = typeof e.now === 'number' && Number.isFinite(e.now) ? Math.round(e.now) : Date.now();
+    const prevUpdatedAt = Math.max(0, Math.round(Number(e.prevUpdatedAt) || 0));
+    const nextCycle = {
+      wordIds: freshWords.map((w) => w.id),
+      cursor: 0,
+      updatedAt: Math.max(now, prevUpdatedAt + 1),
+    };
+    const appended = freshWords.slice(0, Math.min(need, freshWords.length));
+    return { appended, cycle: nextCycle, refilled: appended.length > 0 };
+  }
+
   // 出題キュー生成の純粋ロジック（buildQueue から環境を注入して呼ぶ。テストハーネスでも直接実行可能）
   function buildQueuePure(cfg, env) {
     const c = cfg || {};
@@ -3559,53 +3904,7 @@
     const lim = Math.min(defaultCount, pool.length);
     if (lim <= 0) return [];
 
-    // 4 優先帯（苦手→未出題→学習中→習得済み）
-    const weakBand = [];
-    const unseenBand = [];
-    const learningBand = [];
-    const masteredBand = [];
-    for (let i = 0; i < pool.length; i++) {
-      const w = pool[i];
-      const st = stats[w.id];
-      if (st && st.status === 'weak') weakBand.push(w);
-      else if (!st || !st.attempts) unseenBand.push(w);
-      else if (st.status === 'mastered') masteredBand.push(w);
-      else learningBand.push(w);
-    }
-
-    shuffle(weakBand);
-    const orderedWeak = weakBand;
-    let orderedUnseen = [];
-    if (waveMode) {
-      // 波乗り順：未習得（status !== 'mastered'）が残っている最も若い基本パートを frontierPart とする
-      let frontierPart = 0;
-      for (let i = 0; i < pool.length; i++) {
-        const st = stats[pool[i].id];
-        if (st && st.status === 'mastered') continue;
-        const p = partOf(pool[i]);
-        if (!frontierPart || p < frontierPart) frontierPart = p;
-      }
-      orderedUnseen = orderUnseenWave(unseenBand, frontierPart || 1, shuffle);
-    } else {
-      shuffle(unseenBand);
-      orderedUnseen = unseenBand;
-    }
-
-    // 学習中：最終出題日時が古いものをやや優先＋微小ジッター
-    const learningOrdered = shuffle(learningBand).map((w) => ({
-      w,
-      key: (stats[w.id]?.lastAt || 0) + Math.random() * 60000,
-    }));
-    learningOrdered.sort((a, b) => a.key - b.key);
-    // 習得済み：最終出題日時が古い順（同日時はシャッフル）
-    shuffle(masteredBand);
-    masteredBand.sort((a, b) => (stats[a.id]?.lastAt || 0) - (stats[b.id]?.lastAt || 0));
-
-    const ordered = orderedWeak
-      .concat(orderedUnseen)
-      .concat(learningOrdered.map((x) => x.w))
-      .concat(masteredBand);
-    return ordered.slice(0, lim);
+    return orderFourPriorityBands(pool, stats, { shuffle, waveMode, frontierPool: pool }).slice(0, lim);
   }
 
   // 1. 全3シート共通タッチ貫通（ゴーストクリック）ガード
@@ -4355,6 +4654,7 @@
         count: Number(q.count) || 10,
         hintEnabled: q.hintEnabled !== false,
         queue,
+        targetCount: getSessionTotalCount(q),
         index: Math.max(0, Math.floor(Number(q.index) || 0)),
         retryMode: !!q.retryMode,
         hintRevealed: Math.max(0, Math.floor(Number(q.hintRevealed) || 0)),
@@ -5555,8 +5855,9 @@
         else label += ' おまかせ';
       }
     }
-    const cur = quiz.queue.length > 0 ? Math.min(quiz.index + 1, quiz.queue.length) : 0;
-    btnCourseChip.innerHTML = `${label} <span class="accent">${cur}/${quiz.queue.length}</span>`;
+    const totalCount = getSessionTotalCount(quiz);
+    const cur = totalCount > 0 ? Math.min(quiz.index + 1, totalCount) : 0;
+    btnCourseChip.innerHTML = `${label} <span class="accent">${cur}/${totalCount}</span>`;
     // フェーズ13：発展語（extra）出題中だけ控えめな「発展・読めればOK」タグを表示する
     if (chipTierExtra) {
       const curWord = (isPracticing && quiz.queue.length > 0)
@@ -5579,6 +5880,7 @@
     isPracticing = false;
     document.body.classList.remove('is-practicing');
     quiz.queue = buildQueue(quiz);
+    quiz.targetCount = quiz.queue.length;
     quiz.index = 0;
     quiz.retryMode = false;
     quiz.hintRevealed = 0;
@@ -5594,6 +5896,59 @@
     updateTopChip();
     markTapeDirty();
     markPaperFullDirty();
+  }
+
+  // おまかせモード 1 問消化ヘルパー（初回解答確定／スキップ確定時に呼ぶ。record.php 同時送信用ペイロードを返す）
+  function consumeCurrentOmakaseWord(wordId) {
+    if (!isOmakaseCourse(quiz, getGradeMeta(quiz.grade))) return null;
+    const grade = quiz.grade;
+    if (!VALID_OMAKASE_GRADES.includes(grade)) return null;
+    if (!store.omakaseCycles || typeof store.omakaseCycles !== 'object' || Array.isArray(store.omakaseCycles)) {
+      store.omakaseCycles = {};
+    }
+    const existing = store.omakaseCycles[grade];
+    if (!existing) return null;
+    const res = consumeOmakaseWordPure(existing, wordId, Date.now());
+    if (!res.consumed || !res.cycle) return null;
+    store.omakaseCycles[grade] = res.cycle;
+    return {
+      grade,
+      wordIds: res.cycle.wordIds.slice(),
+      cursor: res.cycle.cursor,
+      updatedAt: res.cycle.updatedAt,
+    };
+  }
+
+  // おまかせモード周期末尾消化時のオンデマンド新 20 問周期生成＆不足分継ぎ足し
+  function refillOmakaseQueueIfNeeded() {
+    if (!isOmakaseCourse(quiz, getGradeMeta(quiz.grade))) return false;
+    if (quiz.index < quiz.queue.length || quiz.queue.length >= getSessionTotalCount(quiz)) return false;
+    const grade = quiz.grade;
+    if (!VALID_OMAKASE_GRADES.includes(grade)) return false;
+    if (!store.omakaseCycles || typeof store.omakaseCycles !== 'object' || Array.isArray(store.omakaseCycles)) {
+      store.omakaseCycles = {};
+    }
+    const prevCycle = store.omakaseCycles[grade];
+    const res = refillOmakaseQueuePure(
+      { queue: quiz.queue, targetCount: quiz.targetCount, index: quiz.index },
+      {
+        words: getLoadedGradeWords(grade),
+        stats: store.stats,
+        shuffle: shuffleArray,
+        now: Date.now(),
+        prevUpdatedAt: prevCycle ? prevCycle.updatedAt : 0,
+      },
+    );
+    if (!res.refilled || !res.cycle || !res.appended.length) return false;
+    store.omakaseCycles[grade] = res.cycle;
+    for (let i = 0; i < res.appended.length; i++) {
+      quiz.queue.push(res.appended[i]);
+    }
+    saveStore();
+    if (store.learner?.token && typeof scheduleOmakaseCycleSync === 'function') {
+      scheduleOmakaseCycleSync();
+    }
+    return true;
   }
 
   function startSession(opts, resetVisual) {
@@ -5641,7 +5996,34 @@
         syncCornerCourseLabel();
       }
     }
-    quiz.queue = buildQueue(quiz);
+    const curMeta = getGradeMeta(quiz.grade);
+    if (isOmakaseCourse(quiz, curMeta) && VALID_OMAKASE_GRADES.includes(quiz.grade)) {
+      if (!store.omakaseCycles || typeof store.omakaseCycles !== 'object' || Array.isArray(store.omakaseCycles)) {
+        store.omakaseCycles = {};
+      }
+      const omk = prepareOmakaseSessionPure(quiz, {
+        words: getLoadedGradeWords(quiz.grade),
+        stats: store.stats,
+        shuffle: shuffleArray,
+        now: Date.now(),
+        cycle: store.omakaseCycles[quiz.grade] || null,
+        migration: getWordIdMigration(),
+      });
+      if (omk.queue.length) {
+        quiz.queue = omk.queue;
+        quiz.targetCount = omk.targetCount;
+        if (omk.cycle && omk.changed) {
+          store.omakaseCycles[quiz.grade] = omk.cycle;
+          saveStore();
+        }
+      } else {
+        quiz.queue = buildQueue(quiz);
+        quiz.targetCount = quiz.queue.length;
+      }
+    } else {
+      quiz.queue = buildQueue(quiz);
+      quiz.targetCount = quiz.queue.length;
+    }
     quiz.index = 0;
     quiz.retryMode = false;
     quiz.hintRevealed = 0;
@@ -6200,6 +6582,7 @@
       quiz.finished ? 1 : 0,
       quiz.mode || '',
       quiz.queue.length,
+      getSessionTotalCount(quiz),
       w ? (w.id || w.en || '') : '',
       (store.learner && store.learner.nickname) || '',
     ].join('|');
@@ -8165,6 +8548,100 @@
   var PREF_POS_TIERS = ['core', 'extra'];
   const PREFS_SYNC_DEBOUNCE_MS = 800;
   let prefsSyncDebounceTimer = 0;
+  let omakaseCycleSyncDebounceTimer = 0;
+
+  // --- おまかせ 20 問周期の同期用サニタイズ・級単位 LWW マージ（SYNC ブロック単独実行にも対応） ---
+  function sanitizeOmakaseCycleEntryForSync(raw) {
+    if (typeof sanitizeOmakaseCycleEntry === 'function') {
+      const mig = (typeof getWordIdMigration === 'function')
+        ? getWordIdMigration()
+        : ((typeof WORD_ID_MIGRATION !== 'undefined') ? WORD_ID_MIGRATION : null);
+      return sanitizeOmakaseCycleEntry(raw, mig);
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const rawIds = Array.isArray(raw.wordIds) ? raw.wordIds : [];
+    const origCur = Math.max(0, Math.floor(Number(raw.cursor) || 0));
+    const seen = new Set();
+    const wordIds = [];
+    let nextCur = 0;
+    for (let i = 0; i < rawIds.length && wordIds.length < 20; i++) {
+      const s = String(rawIds[i] == null ? '' : rawIds[i]).trim();
+      if (!s || seen.has(s)) continue;
+      seen.add(s);
+      if (i < origCur) nextCur++;
+      wordIds.push(s);
+    }
+    if (!wordIds.length) return null;
+    return {
+      wordIds,
+      cursor: Math.max(0, Math.min(wordIds.length, nextCur)),
+      updatedAt: Math.max(0, Math.round(Number(raw.updatedAt) || 0)),
+    };
+  }
+
+  function sanitizeOmakaseCyclesForSync(rawCycles) {
+    if (typeof sanitizeOmakaseCycles === 'function') {
+      const mig = (typeof getWordIdMigration === 'function')
+        ? getWordIdMigration()
+        : ((typeof WORD_ID_MIGRATION !== 'undefined') ? WORD_ID_MIGRATION : null);
+      return sanitizeOmakaseCycles(rawCycles, mig);
+    }
+    if (!rawCycles || typeof rawCycles !== 'object' || Array.isArray(rawCycles)) return {};
+    const out = {};
+    for (let i = 0; i < PREF_GRADES.length; i++) {
+      const g = PREF_GRADES[i];
+      if (!Object.prototype.hasOwnProperty.call(rawCycles, g)) continue;
+      const entry = sanitizeOmakaseCycleEntryForSync(rawCycles[g]);
+      if (entry) out[g] = entry;
+    }
+    return out;
+  }
+
+  function mergeOmakaseCyclesFromServer(localCycles, serverCycles) {
+    if (typeof mergeOmakaseCycles === 'function') {
+      const mig = (typeof getWordIdMigration === 'function')
+        ? getWordIdMigration()
+        : ((typeof WORD_ID_MIGRATION !== 'undefined') ? WORD_ID_MIGRATION : null);
+      return mergeOmakaseCycles(localCycles, serverCycles, mig);
+    }
+    const lc = sanitizeOmakaseCyclesForSync(localCycles);
+    const sv = sanitizeOmakaseCyclesForSync(serverCycles);
+    const out = {};
+    for (let i = 0; i < PREF_GRADES.length; i++) {
+      const g = PREF_GRADES[i];
+      const a = lc[g] || null;
+      const b = sv[g] || null;
+      if (a && !b) {
+        out[g] = { wordIds: a.wordIds.slice(), cursor: a.cursor, updatedAt: a.updatedAt };
+      } else if (!a && b) {
+        out[g] = { wordIds: b.wordIds.slice(), cursor: b.cursor, updatedAt: b.updatedAt };
+      } else if (a && b) {
+        const bWins = (b.updatedAt > a.updatedAt)
+          || (b.updatedAt === a.updatedAt && b.cursor > a.cursor);
+        const win = bWins ? b : a;
+        out[g] = { wordIds: win.wordIds.slice(), cursor: win.cursor, updatedAt: win.updatedAt };
+      }
+    }
+    return out;
+  }
+
+  function clearOmakaseCycleSyncDebounce() {
+    if (omakaseCycleSyncDebounceTimer) {
+      clearTimeout(omakaseCycleSyncDebounceTimer);
+      omakaseCycleSyncDebounceTimer = 0;
+    }
+  }
+
+  function scheduleOmakaseCycleSync(reason) {
+    if (!store.learner?.token) return false;
+    clearOmakaseCycleSyncDebounce();
+    omakaseCycleSyncDebounceTimer = setTimeout(() => {
+      omakaseCycleSyncDebounceTimer = 0;
+      if (!store.learner?.token) return;
+      syncWithServer({ reason: reason || 'omakase_cycle' });
+    }, PREFS_SYNC_DEBOUNCE_MS);
+    return true;
+  }
 
   function defaultPrefs() {
     return {
@@ -8520,6 +8997,7 @@
       sessions: store.sessions.slice(-40),
       prefs: store.prefs,
       prefsUpdatedAt: Math.max(0, Math.round(Number(store.prefsUpdatedAt) || 0)),
+      omakaseCycles: sanitizeOmakaseCyclesForSync(store.omakaseCycles),
     });
 
     // 通信中にログアウトや別ユーザー切替が起きていれば破棄
@@ -8542,8 +9020,13 @@
       : {};
     const serverSessions = Array.isArray(res.data.sessions) ? res.data.sessions : [];
 
+    const serverCycles = (res.data.omakaseCycles && typeof res.data.omakaseCycles === 'object' && !Array.isArray(res.data.omakaseCycles))
+      ? res.data.omakaseCycles
+      : {};
+
     store.stats = mergeStatsFromServer(store.stats, serverStats);
     store.sessions = mergeSessionsFromServer(store.sessions, serverSessions);
+    store.omakaseCycles = mergeOmakaseCyclesFromServer(store.omakaseCycles, serverCycles);
     if (res.data.nickname && store.learner && !store.learner.nickname) {
       store.learner.nickname = String(res.data.nickname);
     }
@@ -8557,7 +9040,11 @@
     authStatusKind = 'ok';
     saveStore();
     refreshUiAfterSync();
-    return { ok: true, reason, stats: store.stats, sessions: store.sessions, prefsAdopted, prefs: store.prefs, prefsUpdatedAt: store.prefsUpdatedAt };
+    return {
+      ok: true, reason, stats: store.stats, sessions: store.sessions,
+      prefsAdopted, prefs: store.prefs, prefsUpdatedAt: store.prefsUpdatedAt,
+      omakaseCycles: store.omakaseCycles,
+    };
   }
 
   // 共通双方向同期（in-flight 多重制御・クールダウン・session/force 追送保証・安全マージ）
@@ -8565,7 +9052,7 @@
     const o = opts || {};
     const reason = o.reason || 'manual';
     const session = o.session ? normalizeSessionEntry(o.session) : null;
-    const force = !!(o.force || session || reason === 'prefs_change' || reason === 'course_change');
+    const force = !!(o.force || session || reason === 'prefs_change' || reason === 'course_change' || reason === 'omakase_cycle');
 
     if (session) {
       store.sessions = mergeSessionsFromServer(store.sessions, [session]);
@@ -8683,6 +9170,7 @@
           store.sessions = [];
           store.prefs = defaultPrefs();
           store.prefsUpdatedAt = 0;
+          store.omakaseCycles = {};
           if (typeof applyPrefsToQuizFromStore === 'function') applyPrefsToQuizFromStore();
           if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
           if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
@@ -8691,6 +9179,7 @@
         }
         authGeneration++;
         clearPrefsSyncDebounce();
+        clearOmakaseCycleSyncDebounce();
         cancelPendingSync('auth_switch');
         syncInFlight = null;
         reloginMode = false;
@@ -8749,6 +9238,7 @@
       store.sessions = [];
       store.prefs = defaultPrefs();
       store.prefsUpdatedAt = 0;
+      store.omakaseCycles = {};
       if (typeof applyPrefsToQuizFromStore === 'function') applyPrefsToQuizFromStore();
       if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
       if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
@@ -8756,6 +9246,7 @@
       if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
     }
     authGeneration++;
+    clearOmakaseCycleSyncDebounce();
     cancelPendingSync('offline_auth');
     syncInFlight = null;
     reloginMode = false;
@@ -8782,11 +9273,13 @@
     if (prevNick) lastAuthNick = prevNick;
     authGeneration++;
     clearPrefsSyncDebounce();
+    clearOmakaseCycleSyncDebounce();
     cancelPendingSync('logout');
     syncInFlight = null;
     store.learner = null;
     store.stats = {};
     store.sessions = [];
+    store.omakaseCycles = {};
     // 非共有端末でもログアウト時に prefsUpdatedAt=0 へリセットし、次のログイン者のクラウド設定を上書きしない
     store.prefsUpdatedAt = 0;
     sessionPlainPin = '';
@@ -8843,17 +9336,29 @@
     showToast(auto ? '長時間操作がなかったため自動ログアウトしました' : 'ログアウトしました');
   }
 
-  async function pushWordRecordAsync(wordId, isCorrect, usedHint, responseMs) {
+  async function pushWordRecordAsync(wordId, isCorrect, usedHint, responseMs, omakaseCycle = null) {
     const token = store.learner?.token || '';
     if (!token) return { ok: false, skipped: true };
     const reqGen = authGeneration;
-    const res = await apiPost('record.php', {
+    const payload = {
       token,
       word_id: wordId,
       correct: isCorrect ? 1 : 0,
       used_hint: usedHint ? 1 : 0,
       response_ms: Math.round(responseMs),
-    });
+    };
+    if (omakaseCycle && typeof omakaseCycle === 'object' && PREF_GRADES.includes(String(omakaseCycle.grade || ''))) {
+      const san = sanitizeOmakaseCycleEntryForSync(omakaseCycle);
+      if (san) {
+        payload.omakaseCycle = {
+          grade: String(omakaseCycle.grade),
+          wordIds: san.wordIds,
+          cursor: san.cursor,
+          updatedAt: san.updatedAt,
+        };
+      }
+    }
+    const res = await apiPost('record.php', payload);
     if (reqGen !== authGeneration || (store.learner?.token || '') !== token) {
       return { ok: false, stale: true };
     }
@@ -8865,13 +9370,19 @@
       markSyncOffline();
       return { ok: false, error: res.data?.error || 'network_error' };
     }
+    const svCycle = res.data.omakaseCycle;
+    if (svCycle && typeof svCycle === 'object' && PREF_GRADES.includes(String(svCycle.grade || ''))) {
+      const g = String(svCycle.grade);
+      store.omakaseCycles = mergeOmakaseCyclesFromServer(store.omakaseCycles, { [g]: svCycle });
+      saveStore();
+    }
     if (syncState === 'offline') {
       syncState = 'ok';
       authStatusMsg = '';
       authStatusKind = 'ok';
       renderSyncBox();
     }
-    return { ok: true, stat: res.data.stat || null };
+    return { ok: true, stat: res.data.stat || null, omakaseCycle: res.data.omakaseCycle || null };
   }
   // TESTABLE-APP19-SYNC-END
 
@@ -9310,11 +9821,23 @@
   function advancePrompt(isSkip) {
     if (!isPracticing) return;
     if (quiz.finished) { startPractice(null, false); return; }
+    // おまかせモード：スキップ確定時（初回未消化のみ）も 1 問消化として cursor を進め、クラウド同期を予約
+    if (isSkip && !quiz.retryMode) {
+      const skippedWord = currentWord();
+      const consumedCycle = consumeCurrentOmakaseWord(skippedWord?.id);
+      if (consumedCycle) {
+        saveStore();
+        if (store.learner?.token && typeof scheduleOmakaseCycleSync === 'function') {
+          scheduleOmakaseCycleSync('omakase_cycle');
+        }
+      }
+    }
     quiz.index++;
     quiz.retryMode = false;
     quiz.hintRevealed = 0;
     quiz.usedHintThisWord = false;
     quiz.wordStartedAt = performance.now();
+    refillOmakaseQueueIfNeeded();
     if (quiz.index >= quiz.queue.length) {
       finishSession();
       return;
@@ -9406,8 +9929,9 @@
             st.status = 'learning';
           }
         }
+        const omakaseCyclePayload = consumeCurrentOmakaseWord(target.id);
         saveStore();
-        pushWordRecordAsync(target.id, true, usedHint, elapsedMs);
+        pushWordRecordAsync(target.id, true, usedHint, elapsedMs, omakaseCyclePayload);
       }
 
       // タイプライター用紙へ正解行を印字（簡易モード用の品詞・語数メタデータも保持）
@@ -9433,6 +9957,7 @@
       quiz.hintRevealed = 0;
       quiz.usedHintThisWord = false;
       quiz.wordStartedAt = performance.now();
+      refillOmakaseQueueIfNeeded();
 
       const hasNext = quiz.index < quiz.queue.length;
       if (hasNext) {
@@ -9476,8 +10001,9 @@
         st.streak = 0;
         st.weakClear = 0;
         quiz.wrongWords.push({ en: target.en, ja: target.ja, typed: answer, tier: target.tier === 'extra' ? 'extra' : 'core' });
+        const omakaseCyclePayload = consumeCurrentOmakaseWord(target.id);
         saveStore();
-        pushWordRecordAsync(target.id, false, usedHint, elapsedMs);
+        pushWordRecordAsync(target.id, false, usedHint, elapsedMs, omakaseCyclePayload);
 
         const corrItem = makeCorrectionTapeItem(target.en);
         tapeLines.unshift(corrItem);
@@ -11989,6 +12515,9 @@
               if (cur) return cur;
               return unpackWordRow(Object.assign({}, item, { id: cid || item.id }), item.grade || quiz.grade);
             });
+            quiz.targetCount = isOmakaseCourse(quiz, getGradeMeta(quiz.grade))
+              ? (Math.max(quiz.queue.length, Math.floor(Number(q.targetCount) || 0)) || quiz.queue.length)
+              : quiz.queue.length;
             quiz.index = Math.max(0, Math.min(quiz.queue.length - 1, q.index));
             quiz.retryMode = !!q.retryMode;
             quiz.hintRevealed = Math.max(0, Number(q.hintRevealed) || 0);
@@ -12064,6 +12593,7 @@
         ja: urlDemoJa || 'デモ語',
       }, urlGrade || '5');
       quiz.queue = [demoWord];
+      quiz.targetCount = 1;
       quiz.index = 0;
       quiz.retryMode = false;
       typedBuffer = '';
@@ -12264,6 +12794,8 @@
       generatePinPdfBase64: (nick, pin) => canvasToPdfBase64(renderPinCardCanvas(nick || 'テスト生徒', pin || '1234')),
       currentWord: () => currentWord(),
       queue: () => quiz.queue.slice(),
+      targetCount: () => getSessionTotalCount(quiz),
+      omakaseCycles: () => JSON.parse(JSON.stringify(store.omakaseCycles || {})),
       useHint: () => revealHintChar(),
       selectCourse: async (opts) => {
         await startPractice(opts, true, { skipConfirm: true, skipAuth: true });
@@ -12298,6 +12830,7 @@
         document.body.classList.add('is-practicing');
         quiz.mode = 'normal';
         quiz.queue = list;
+        quiz.targetCount = list.length;
         quiz.index = 0;
         quiz.retryMode = false;
         quiz.hintRevealed = 0;

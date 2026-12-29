@@ -71,6 +71,9 @@ function app19_db(): PDO {
             -- フェーズ11：コース選択（prefs）のクラウド保存（JSON 文字列と最終選択時刻の UNIX ミリ秒）
             prefs_json TEXT NOT NULL DEFAULT "",
             prefs_updated_at INTEGER NOT NULL DEFAULT 0,
+            -- おまかせモード 1 周期 20 問の進行状態（級ごとの JSON 文字列と最終更新時刻の UNIX ミリ秒）
+            omakase_cycles_json TEXT NOT NULL DEFAULT "{}",
+            omakase_cycles_updated_at INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
         );
@@ -230,6 +233,13 @@ function app19_migrate_schema(PDO $pdo): void {
     if (!in_array('prefs_updated_at', $existingCols, true)) {
         $pdo->exec('ALTER TABLE learners ADD COLUMN prefs_updated_at INTEGER NOT NULL DEFAULT 0');
     }
+    // おまかせモード 1 周期 20 問の進行状態保存列を安全に冪等追加する
+    if (!in_array('omakase_cycles_json', $existingCols, true)) {
+        $pdo->exec("ALTER TABLE learners ADD COLUMN omakase_cycles_json TEXT NOT NULL DEFAULT '{}'");
+    }
+    if (!in_array('omakase_cycles_updated_at', $existingCols, true)) {
+        $pdo->exec('ALTER TABLE learners ADD COLUMN omakase_cycles_updated_at INTEGER NOT NULL DEFAULT 0');
+    }
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS admin_audit_logs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -345,6 +355,104 @@ function app19_validate_nickname(string $nick): string {
 
 function app19_validate_word_id(string $wid): bool {
     return (bool)preg_match('/^[a-z0-9:_-]{3,64}$/i', $wid);
+}
+
+// おまかせモード周期保存で許可する級キー一覧（manifest.json / PREF_GRADES と同一）
+function app19_valid_omakase_grades(): array {
+    return ['5', '4', '3', 'pre2', '2', 'pre1'];
+}
+
+// 単一級のおまかせ周期エントリ（{ wordIds, cursor, updatedAt }）をサニタイズする
+// wordIds は最大 20 件・旧 word_id 正規化・重複/不正除去、cursor は 0..count クランプ（手前の除外分を連動調整）
+function app19_sanitize_omakase_cycle_entry($raw): ?array {
+    if (!is_array($raw)) return null;
+    $rawIds = $raw['wordIds'] ?? null;
+    if (!is_array($rawIds)) return null;
+    $origCursor = max(0, (int)($raw['cursor'] ?? 0));
+    $wordIds = [];
+    $seen = [];
+    $nextCursor = 0;
+    $idx = 0;
+    foreach ($rawIds as $item) {
+        if (count($wordIds) >= 20) break;
+        $curIdx = $idx++;
+        if (!is_string($item)) continue;
+        $wid = trim($item);
+        if ($wid === '' || !app19_validate_word_id($wid)) continue;
+        $cid = app19_canonical_word_id($wid);
+        if ($cid === '' || !app19_validate_word_id($cid) || isset($seen[$cid])) continue;
+        $seen[$cid] = true;
+        if ($curIdx < $origCursor) $nextCursor++;
+        $wordIds[] = $cid;
+    }
+    if (!$wordIds) return null;
+    $cursor = max(0, min(count($wordIds), $nextCursor));
+    $updatedAt = max(0, (int)($raw['updatedAt'] ?? 0));
+    return [
+        'wordIds' => $wordIds,
+        'cursor' => $cursor,
+        'updatedAt' => $updatedAt,
+    ];
+}
+
+// 全級のおまかせ周期マップをホワイトリスト正規化する
+function app19_sanitize_omakase_cycles($raw): array {
+    if (!is_array($raw)) return [];
+    $out = [];
+    foreach (app19_valid_omakase_grades() as $g) {
+        if (!array_key_exists($g, $raw)) continue;
+        $entry = app19_sanitize_omakase_cycle_entry($raw[$g]);
+        if ($entry !== null) {
+            $out[$g] = $entry;
+        }
+    }
+    return $out;
+}
+
+// 保存済み JSON 文字列から安全におまかせ周期マップを復元する
+function app19_decode_omakase_cycles(string $rawJson): array {
+    if (trim($rawJson) === '') return [];
+    $decoded = json_decode($rawJson, true);
+    return is_array($decoded) ? app19_sanitize_omakase_cycles($decoded) : [];
+}
+
+// おまかせ周期マップを JSON 文字列へエンコードする（空時は必ず '{}' とする）
+function app19_encode_omakase_cycles(array $cycles): string {
+    $san = app19_sanitize_omakase_cycles($cycles);
+    if (!$san) return '{}';
+    return (string)json_encode($san, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+// おまかせ周期マップを級単位でマージする（updatedAt が新しい方を採用、同値なら cursor が大きい方）
+function app19_merge_omakase_cycles(array $server, array $incoming): array {
+    $sv = app19_sanitize_omakase_cycles($server);
+    $in = app19_sanitize_omakase_cycles($incoming);
+    $out = [];
+    foreach (app19_valid_omakase_grades() as $g) {
+        $a = $sv[$g] ?? null;
+        $b = $in[$g] ?? null;
+        if ($a !== null && $b === null) {
+            $out[$g] = $a;
+        } elseif ($a === null && $b !== null) {
+            $out[$g] = $b;
+        } elseif ($a !== null && $b !== null) {
+            $inWins = ($b['updatedAt'] > $a['updatedAt'])
+                || ($b['updatedAt'] === $a['updatedAt'] && $b['cursor'] > $a['cursor']);
+            $out[$g] = $inWins ? $b : $a;
+        }
+    }
+    return $out;
+}
+
+// おまかせ周期マップ内の最大 updatedAt を返す（空なら 0）
+function app19_omakase_cycles_max_updated_at(array $cycles): int {
+    $max = 0;
+    foreach ($cycles as $entry) {
+        if (!is_array($entry)) continue;
+        $u = max(0, (int)($entry['updatedAt'] ?? 0));
+        if ($u > $max) $max = $u;
+    }
+    return $max;
 }
 
 // 単語ごとの正誤更新ロジック（フロントと同一の確定ルール：誤答→苦手入り、ノーヒント2連続正解→苦手卒業）

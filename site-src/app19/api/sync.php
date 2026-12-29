@@ -83,6 +83,7 @@ function app19_handle_sync(array $in, PDO $pdo): array {
     $clientSessions = is_array($in['sessions'] ?? null) ? $in['sessions'] : [];
     $clientPrefsRaw = $in['prefs'] ?? null;
     $clientPrefsAt = (int)($in['prefsUpdatedAt'] ?? 0);
+    $clientCyclesRaw = $in['omakaseCycles'] ?? null;
     $validStatus = ['new', 'weak', 'learning', 'mastered'];
 
     $pdo->beginTransaction();
@@ -202,6 +203,25 @@ function app19_handle_sync(array $in, PDO $pdo): array {
                         $lid,
                     ]);
                 }
+            }
+        }
+
+        // おまかせモード 1 周期 20 問の進行状態を級単位でマージ保存（未送信の旧クライアントは完全後方互換）
+        if (is_array($clientCyclesRaw)) {
+            $curCyclesStmt = $pdo->prepare('SELECT omakase_cycles_json, omakase_cycles_updated_at FROM learners WHERE id = ?');
+            $curCyclesStmt->execute([$lid]);
+            $curCyclesRow = $curCyclesStmt->fetch();
+            $existingCycles = app19_decode_omakase_cycles((string)($curCyclesRow['omakase_cycles_json'] ?? ''));
+            $mergedCycles = app19_merge_omakase_cycles($existingCycles, $clientCyclesRaw);
+            $nextCyclesJson = app19_encode_omakase_cycles($mergedCycles);
+            $nextCyclesAt = max(
+                (int)($curCyclesRow['omakase_cycles_updated_at'] ?? 0),
+                app19_omakase_cycles_max_updated_at($mergedCycles)
+            );
+            $prevJson = app19_encode_omakase_cycles($existingCycles);
+            if ($nextCyclesJson !== $prevJson || $nextCyclesAt !== (int)($curCyclesRow['omakase_cycles_updated_at'] ?? 0)) {
+                $upCycles = $pdo->prepare('UPDATE learners SET omakase_cycles_json = ?, omakase_cycles_updated_at = ? WHERE id = ?');
+                $upCycles->execute([$nextCyclesJson, $nextCyclesAt, $lid]);
             }
         }
         $pdo->commit();

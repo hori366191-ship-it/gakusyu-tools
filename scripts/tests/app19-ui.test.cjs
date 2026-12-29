@@ -313,6 +313,16 @@ function createUiHarness(opts = {}) {
       summarizeTierStats,
       computePartPages,
       orderUnseenWave,
+      orderFourPriorityBands,
+      isOmakaseCourse,
+      getSessionTotalCount,
+      sanitizeOmakaseCycleEntry,
+      sanitizeOmakaseCycles,
+      mergeOmakaseCycles,
+      buildOmakaseCyclePure,
+      prepareOmakaseSessionPure,
+      consumeOmakaseWordPure,
+      refillOmakaseQueuePure,
       buildQueuePure,
       CORNER_GRADE_CORE_PARTS,
       normalizeWordStat,
@@ -1092,13 +1102,14 @@ test('フェーズ11 右下 UI 静的契約: コースボタン常時表示・�
 
     // 5. ラベル更新は formatCornerCourseLabel を経由し、updateTopChip / renderUserBadge からも同期される
     assert.match(html, /function syncCornerCourseLabel\(\) \{[\s\S]*?formatCornerCourseLabel\(store\.prefs(?:, GRADE_META)?\)/);
-    assert.match(html, /btnCourseChip\.innerHTML = `\$\{label\} <span class="accent">\$\{cur\}\/\$\{quiz\.queue\.length\}<\/span>`;/);
-    assert.match(html, /btnCourseChip\.innerHTML = `\$\{label\} <span class="accent">\$\{cur\}\/\$\{quiz\.queue\.length\}<\/span>`;[\s\S]{0,600}?syncCornerCourseLabel\(\);/);
+    assert.match(html, /const totalCount = getSessionTotalCount\(quiz\);/);
+    assert.match(html, /btnCourseChip\.innerHTML = `\$\{label\} <span class="accent">\$\{cur\}\/\$\{totalCount\}<\/span>`;/);
+    assert.match(html, /btnCourseChip\.innerHTML = `\$\{label\} <span class="accent">\$\{cur\}\/\$\{totalCount\}<\/span>`;[\s\S]{0,600}?syncCornerCourseLabel\(\);/);
     assert.match(html, /function renderUserBadge\(\) \{[\s\S]*?syncCornerCourseLabel\(\);/);
 
     // 6. 初回デフォルトは ★1 おまかせ（part: 0）＋prefsUpdatedAt スキーマ（共有端末は localStorage 非読み書きのまま）
     assert.match(html, /const defaultPrefs = \{[\s\S]*?part: 0, pos: 'noun', count: 10, hintEnabled: true,/);
-    assert.match(html, /if \(isSharedDevice\) \{\s*return \{ stats: \{\}, sessions: \[\], prefs: defaultPrefs, prefsUpdatedAt: 0, learner: null \};/);
+    assert.match(html, /if \(isSharedDevice\) \{\s*return \{ stats: \{\}, sessions: \[\], prefs: defaultPrefs, prefsUpdatedAt: 0, omakaseCycles: \{\}, learner: null \};/);
     assert.match(html, /part: store\.prefs\.part != null \? store\.prefs\.part : 0,/);
     assert.match(html, /const prefsUpdatedAt = Math\.max\(0, Math\.round\(Number\(parsed\.prefsUpdatedAt\) \|\| 0\)\);/);
     // 7. プレイ中のチップもおまかせ表示へ統一
@@ -5037,6 +5048,473 @@ test('簡易モード縦横統一レイアウト: 境界0.65（renderer.bloodと
   rotCtx.__rot.syncSize(true);
   assert.equal(rotCtx.lastSimpleStackedViewport, false);
   assert.equal(dirtyCalls.length, 3);
+});
+
+// ===== おまかせモード完全 1 周期 20 問（遅延生成・途中終了再開・端数継ぎ足し・リトライ/スキップ・TDZ・共有端末隔離） =====
+
+function makeOmakasePool(grade, coreCount, extraCount = 4) {
+  const prefix = { '5': 'e5', '4': 'e4', '3': 'e3', pre2: 'ep2', '2': 'e2', pre1: 'ep1' }[grade] || 'e5';
+  const words = [];
+  const coreParts = Math.ceil(coreCount / 20);
+  for (let i = 0; i < coreCount; i++) {
+    const part = Math.floor(i / 20) + 1;
+    words.push({
+      id: `${prefix}:core_${i + 1}:noun`,
+      grade,
+      part,
+      pos: 'noun',
+      tier: 'core',
+      en: `core${i + 1}`,
+      ja: `基本語${i + 1}`,
+    });
+  }
+  for (let i = 0; i < extraCount; i++) {
+    words.push({
+      id: `${prefix}:extra_${i + 1}:noun`,
+      grade,
+      part: coreParts + 1,
+      pos: 'noun',
+      tier: 'extra',
+      en: `extra${i + 1}`,
+      ja: `発展語${i + 1}`,
+    });
+  }
+  return {
+    words,
+    meta: { grade, total: coreCount + extraCount, parts: coreParts + (extraCount > 0 ? 1 : 0), coreCount, coreParts, extraCount },
+  };
+}
+
+test('おまかせ 1 周期 20 問: 判定・10問×2回 / 20問×1回での完全 1 周期維持・途中終了再開・級別独立', () => {
+  const { ui } = createUiHarness();
+  const { words, meta } = makeOmakasePool('5', 60, 4);
+
+  // 1. isOmakaseCourse 判定（おまかせのみ true、パート別・苦手・品詞別・実力テストは false）
+  assert.equal(ui.isOmakaseCourse({ mode: 'normal', part: 0 }, meta), true);
+  assert.equal(ui.isOmakaseCourse({ mode: 'normal', part: 1 }, meta), false);
+  assert.equal(ui.isOmakaseCourse({ mode: 'weak', part: 0 }, meta), false);
+  assert.equal(ui.isOmakaseCourse({ mode: 'pos', part: 0 }, meta), false);
+  assert.equal(ui.isOmakaseCourse({ mode: 'test', part: 0 }, meta), false);
+
+  // 2. 10 問設定：1 回目（1〜10 問目）と 2 回目（11〜20 問目）で同一 20 問周期を重複ゼロ・漏れゼロで完走
+  const s1 = ui.prepareOmakaseSessionPure({ mode: 'normal', part: 0, count: 10 }, {
+    words, stats: {}, shuffle: (a) => a, now: 1000, cycle: null,
+  });
+  assert.equal(s1.targetCount, 10);
+  assert.equal(s1.queue.length, 10);
+  assert.equal(s1.cycle.wordIds.length, 20, '裏では必ず 20 問周期を生成');
+  assert.equal(s1.cycle.cursor, 0);
+  assert.ok(s1.cycle.wordIds.every((id) => !id.includes('extra_')), '発展語は混ぜない');
+
+  let curCycle = s1.cycle;
+  const seenFirst = [];
+  for (let i = 0; i < s1.queue.length; i++) {
+    seenFirst.push(s1.queue[i].id);
+    const step = ui.consumeOmakaseWordPure(curCycle, s1.queue[i].id, 1100 + i);
+    assert.equal(step.consumed, true);
+    curCycle = step.cycle;
+  }
+  assert.equal(curCycle.cursor, 10);
+
+  // 2 回目（10 問スタート）：新周期を作らず 11〜20 問目を出題
+  const s2 = ui.prepareOmakaseSessionPure({ mode: 'normal', part: 0, count: 10 }, {
+    words, stats: {}, shuffle: (a) => a, now: 2000, cycle: curCycle,
+  });
+  assert.equal(s2.changed, false, '未消化分が残っているため新周期を作らない');
+  assert.equal(s2.queue.length, 10);
+  assert.equal(s2.targetCount, 10);
+  const seenSecond = s2.queue.map((w) => w.id);
+  const combined20 = seenFirst.concat(seenSecond);
+  assert.equal(combined20.length, 20);
+  assert.equal(new Set(combined20).size, 20, '10問×2回で重複ゼロの 20 語');
+  assert.deepEqual(combined20, Array.from(s1.cycle.wordIds), '元の 20 問周期と完全一致');
+
+  // 3. 途中終了（3 問だけ解いて離脱）→ 再開時は 4 問目から継続
+  let midCycle = s1.cycle;
+  for (let i = 0; i < 3; i++) {
+    midCycle = ui.consumeOmakaseWordPure(midCycle, s1.cycle.wordIds[i], 3000 + i).cycle;
+  }
+  assert.equal(midCycle.cursor, 3);
+  const resumed = ui.prepareOmakaseSessionPure({ mode: 'normal', part: 0, count: 10 }, {
+    words, stats: {}, shuffle: (a) => a, now: 4000, cycle: midCycle,
+  });
+  assert.equal(resumed.queue[0].id, s1.cycle.wordIds[3], '4 問目から再開される');
+  assert.equal(resumed.queue.length, 10);
+
+  // 4. 20 問設定：1 回で 20 問ちょうど完走
+  const s20 = ui.prepareOmakaseSessionPure({ mode: 'normal', part: 0, count: 20 }, {
+    words, stats: {}, shuffle: (a) => a, now: 5000, cycle: null,
+  });
+  assert.equal(s20.targetCount, 20);
+  assert.equal(s20.queue.length, 20);
+  assert.equal(new Set(s20.queue.map((w) => w.id)).size, 20);
+});
+
+test('おまかせ端数継ぎ足し（残り7問＋10問/20問）: 遅延生成・セッション内重複ゼロ・最新stats反映・小規模プール安全ガード', () => {
+  const { ui } = createUiHarness();
+  const { words } = makeOmakasePool('5', 60, 4);
+
+  // 残り 7 問（cursor=13/20）の周期を用意
+  const baseWords20 = words.slice(0, 20);
+  const partialCycle = {
+    wordIds: baseWords20.map((w) => w.id),
+    cursor: 13,
+    updatedAt: 10000,
+  };
+
+  // 1. 残り 7 問で 10 問スタート：開始時点では新周期を生成せず、queue=7・targetCount=10
+  const start10 = ui.prepareOmakaseSessionPure({ mode: 'normal', part: 0, count: 10 }, {
+    words, stats: {}, shuffle: (a) => a, now: 11000, cycle: partialCycle,
+  });
+  assert.equal(start10.changed, false, '開始時点では新周期を先読み生成しない');
+  assert.equal(start10.queue.length, 7);
+  assert.equal(start10.targetCount, 10);
+  assert.equal(ui.getSessionTotalCount({ queue: start10.queue, targetCount: start10.targetCount }), 10);
+
+  // 2 問だけ解いて途中終了しても新周期は生成されず cursor=15 のまま
+  let cEarly = start10.cycle;
+  cEarly = ui.consumeOmakaseWordPure(cEarly, start10.queue[0].id, 11100).cycle;
+  cEarly = ui.consumeOmakaseWordPure(cEarly, start10.queue[1].id, 11200).cycle;
+  assert.equal(cEarly.cursor, 15);
+  assert.deepEqual(Array.from(cEarly.wordIds), partialCycle.wordIds);
+
+  // 2. 7 問目まで解き切る（そのうち 7 問目で誤答し weak になった＋1〜6 問目は mastered、さらに 21 番語も weak）
+  const liveStats = {};
+  for (let i = 0; i < 6; i++) {
+    liveStats[start10.queue[i].id] = { status: 'mastered', attempts: 3, correct: 3, wrong: 0, lastAt: 12000 + i };
+  }
+  const justMissedId = start10.queue[6].id;
+  liveStats[justMissedId] = { status: 'weak', attempts: 1, correct: 0, wrong: 1, lastAt: 12010 };
+  const outsideWeakId = words[25].id;
+  liveStats[outsideWeakId] = { status: 'weak', attempts: 2, correct: 0, wrong: 2, lastAt: 12005 };
+
+  let c7 = start10.cycle;
+  for (let i = 0; i < 7; i++) {
+    c7 = ui.consumeOmakaseWordPure(c7, start10.queue[i].id, 12100 + i).cycle;
+  }
+  assert.equal(c7.cursor, 20, '7 問消化で前周期末尾 20/20 到達');
+
+  // 7 問目完了後のオンデマンド継ぎ足し（index=7 >= queue.length=7, targetCount=10）
+  const refill10 = ui.refillOmakaseQueuePure(
+    { queue: start10.queue, targetCount: 10, index: 7 },
+    { words, stats: liveStats, shuffle: (a) => a, now: 12200, prevUpdatedAt: c7.updatedAt },
+  );
+  assert.equal(refill10.refilled, true);
+  assert.equal(refill10.cycle.wordIds.length, 20, '新周期は 20 問で生成');
+  assert.equal(refill10.cycle.cursor, 0);
+  assert.ok(refill10.cycle.updatedAt > c7.updatedAt, '新周期の updatedAt は前周期より厳密に大きい');
+  assert.equal(refill10.appended.length, 3, '不足分 3 問を先頭から継ぎ足し');
+  assert.equal(refill10.appended[0].id, outsideWeakId, '最新 stats の苦手語が新周期先頭に反映される');
+  assert.equal(refill10.cycle.wordIds.includes(justMissedId), false, '今セッションで出た語は新周期から除外され直後再登場しない');
+
+  const full10 = start10.queue.concat(refill10.appended);
+  assert.equal(full10.length, 10);
+  assert.equal(new Set(full10.map((w) => w.id)).size, 10, '10 問セッション内で重複ゼロ');
+
+  // 3. 残り 7 問で 20 問スタート → 7 問消化後に不足 13 問を継ぎ足し、重複ゼロの 20 問で完走
+  const start20 = ui.prepareOmakaseSessionPure({ mode: 'normal', part: 0, count: 20 }, {
+    words, stats: {}, shuffle: (a) => a, now: 13000, cycle: partialCycle,
+  });
+  assert.equal(start20.queue.length, 7);
+  assert.equal(start20.targetCount, 20);
+  const refill20 = ui.refillOmakaseQueuePure(
+    { queue: start20.queue, targetCount: 20, index: 7 },
+    { words, stats: liveStats, shuffle: (a) => a, now: 13200, prevUpdatedAt: 13100 },
+  );
+  assert.equal(refill20.refilled, true);
+  assert.equal(refill20.appended.length, 13);
+  const full20 = start20.queue.concat(refill20.appended);
+  assert.equal(full20.length, 20);
+  assert.equal(new Set(full20.map((w) => w.id)).size, 20, '20 問セッション内で重複ゼロ');
+
+  // 4. 小規模テストプール（core 12 語）でも除外後フォールバックで枯渇・無限ループしない
+  const smallPool = makeOmakasePool('5', 12, 0).words;
+  const excl10 = new Set(smallPool.slice(0, 10).map((w) => w.id));
+  const smallCycle = ui.buildOmakaseCyclePure({
+    words: smallPool, stats: {}, shuffle: (a) => a, excludeIds: excl10,
+  });
+  assert.equal(smallCycle.length, 12, '小規模プール時は除外外 2 語＋フォールバック 10 語で全 12 語を安全に返す');
+  assert.deepEqual(Array.from(smallCycle.slice(0, 2), (w) => w.id), [smallPool[10].id, smallPool[11].id], '除外外が優先先頭に来る');
+});
+
+test('おまかせ周期の旧 word_id 移行・removed 除外・スナップショット targetCount 復元・loadStore 実出現順 TDZ 回帰・共有端末隔離', () => {
+  const { ui } = createUiHarness();
+  const mig = ui.WORD_ID_MIGRATION;
+
+  // 1. 旧 word_id 移行・removed 除外・重複除去・cursor 連動調整
+  const sanitized = ui.sanitizeOmakaseCycles({
+    '5': {
+      wordIds: ['e5:smith:noun', 'e5:pants:noun', 'e5:trousers:noun', 'e5:apple:noun', 'e5:dog:noun'],
+      cursor: 3, // index 0(removed), 1(e4:pants), 2(dup e4:pants) → 有効残存で手前 1 件のため cursor=1 へ調整
+      updatedAt: 5000,
+    },
+    'invalid': { wordIds: ['e5:apple:noun'], cursor: 0, updatedAt: 100 },
+  }, mig);
+  assert.deepEqual(Object.keys(sanitized), ['5']);
+  assert.deepEqual(Array.from(sanitized['5'].wordIds), ['e4:pants:noun', 'e5:apple:noun', 'e5:dog:noun']);
+  assert.equal(sanitized['5'].cursor, 1, 'removed/重複の除外分だけ cursor が正しく詰まる');
+
+  // 2. セッションスナップショットは targetCount を保持し、旧スナップショット（targetCount 欠損）も後方互換
+  const snap = ui.buildSessionSnapshot({
+    learnerNickname: 'taro',
+    isPracticing: true,
+    quiz: {
+      grade: '5', mode: 'normal', part: 0, count: 10, targetCount: 10,
+      queue: [{ id: 'e5:apple:noun', grade: '5', part: 1, pos: 'noun', en: 'apple', ja: 'リンゴ' }],
+      index: 0, retryMode: true, finished: false,
+    },
+  }, 1760000000000);
+  assert.equal(snap.quiz.targetCount, 10);
+  assert.equal(snap.quiz.retryMode, true);
+  assert.equal(ui.getSessionTotalCount({ queue: [{ id: 'a' }, { id: 'b' }] }), 2, 'targetCount 欠損時は queue.length へフォールバック');
+
+  // 3. loadStore() 実ファイル出現順 TDZ 回帰（omakaseCycles 復元＆破損/例外時の独立 try/catch 保護＆共有端末隔離）
+  const migrationJson = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'data', 'word_id_migration.json'), 'utf8'),
+  );
+  const seededObj = {
+    stats: { 'e5:apple:noun': { status: 'mastered', streak: 3, attempts: 3, correct: 3, wrong: 0, lastAt: 100 } },
+    sessions: [{ at: 100, grade: '5', mode: 'normal', part: 0, total: 10, correct: 10 }],
+    prefs: { grade: '5', mode: 'normal', part: 0, count: 10, hintEnabled: true },
+    prefsUpdatedAt: 1760000000100,
+    omakaseCycles: {
+      '5': { wordIds: ['e5:smith:noun', 'e4:one:other', 'e5:apple:noun'], cursor: 2, updatedAt: 1760000000200 },
+      'pre2': { wordIds: ['ep2:test:noun'], cursor: 0, updatedAt: 1760000000300 },
+      'bad_grade': { wordIds: ['e5:apple:noun'], cursor: 0, updatedAt: 1 },
+    },
+    learner: { nickname: 'ほりさん', token: 'tok_omk', id: 77 },
+  };
+  const seededJson = JSON.stringify(seededObj);
+
+  for (const [label, html] of [['TEMPLATE_HTML', TEMPLATE_HTML], ['BUILT_HTML', BUILT_HTML]]) {
+    // 3a. 定数 OMAKASE_CYCLE_SIZE / VALID_OMAKASE_GRADES が loadStore() より前に宣言されている
+    const loadIdx = html.indexOf('function loadStore() {');
+    assert.ok(html.indexOf('const OMAKASE_CYCLE_SIZE = 20;') < loadIdx, `${label}: OMAKASE_CYCLE_SIZE は loadStore() より前`);
+    assert.ok(html.indexOf("const VALID_OMAKASE_GRADES = ['5', '4', '3', 'pre2', '2', 'pre1'];") < loadIdx, `${label}: VALID_OMAKASE_GRADES は loadStore() より前`);
+
+    // 3b. 実ファイル出現順実行で TDZ ゼロ・omakaseCycles 移行復元・他フィールド完全保持
+    const start = html.indexOf('  const VALID_GRADE_MODES =');
+    const end = html.indexOf('// TESTABLE-APP19-UI-END');
+    const slice = html.slice(start, end);
+    const storage = new Map([['app19_state_v1', seededJson]]);
+    const ctx = vm.createContext({
+      isSharedDevice: false,
+      isMobile: false,
+      localStorage: {
+        getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+        setItem: (k, v) => { storage.set(k, String(v)); },
+        removeItem: (k) => { storage.delete(k); },
+      },
+      document: { createElement: () => ({ width: 0, height: 0, getContext: () => ({}) }) },
+      window: { location: { search: '' }, devicePixelRatio: 1 },
+      navigator: { userAgent: '' },
+      TextDecoder, URLSearchParams, JSON, Object, Array, Number, String, Math, Map, Set, Date, Promise, console,
+      Uint8Array, Uint32Array, Float32Array, atob,
+      ...(label === 'TEMPLATE_HTML' ? { __WORD_ID_MIGRATION__: migrationJson } : {}),
+    });
+    vm.runInContext(slice + '\nglobalThis.__res = { store };', ctx);
+    const st = ctx.__res.store;
+    assert.equal(st.learner?.nickname, 'ほりさん', `${label}: learner 復元`);
+    assert.deepEqual(Array.from(st.omakaseCycles['5'].wordIds), ['e5:one:other', 'e5:apple:noun'], `${label}: omakaseCycles 旧ID移行＋removed除外`);
+    assert.equal(st.omakaseCycles['5'].cursor, 1, `${label}: omakaseCycles cursor 連動調整`);
+    assert.deepEqual(Array.from(st.omakaseCycles['pre2'].wordIds), ['ep2:test:noun'], `${label}: 級別独立保持`);
+    assert.equal(st.omakaseCycles['bad_grade'], undefined, `${label}: 不正級キー除外`);
+
+    // 3c. 独立 try/catch 保護：sanitizeOmakaseCycles が例外を投げても learner / stats / sessions / prefs を破棄しない
+    const failSlice = html.slice(html.indexOf('  const VALID_GRADE_MODES ='), html.indexOf('  function getWordStat(id)'));
+    const failCtx = vm.createContext({
+      isSharedDevice: false,
+      localStorage: { getItem: () => seededJson, setItem() {}, removeItem() {} },
+      sanitizeOmakaseCycles: () => { throw new Error('broken cycle data'); },
+      JSON, Object, Array, Number, String, Math,
+    });
+    vm.runInContext(failSlice + '\nglobalThis.__failStore = store;', failCtx);
+    assert.equal(failCtx.__failStore.learner?.token, 'tok_omk', `${label}: cycle破損時も learner 保持`);
+    assert.equal(failCtx.__failStore.stats['e5:apple:noun']?.status, 'mastered', `${label}: cycle破損時も stats 保持`);
+    assert.equal(failCtx.__failStore.sessions.length, 1, `${label}: cycle破損時も sessions 保持`);
+    assert.deepEqual(JSON.parse(JSON.stringify(failCtx.__failStore.omakaseCycles)), {}, `${label}: cycle破損時は {} フォールバック`);
+
+    // 3d. 共有端末（?shared=1）では localStorage の omakaseCycles を読まない・書かない
+    const sharedStorage = new Map([['app19_state_v1', seededJson]]);
+    const sharedCtx = vm.createContext({
+      isSharedDevice: true,
+      localStorage: {
+        getItem: (k) => (sharedStorage.has(k) ? sharedStorage.get(k) : null),
+        setItem: (k, v) => { sharedStorage.set(k, String(v)); },
+        removeItem: (k) => { sharedStorage.delete(k); },
+      },
+      JSON, Object, Array, Number, String, Math,
+    });
+    vm.runInContext(failSlice + '\nglobalThis.__sharedApi = { store, saveStore };', sharedCtx);
+    assert.deepEqual(JSON.parse(JSON.stringify(sharedCtx.__sharedApi.store.omakaseCycles)), {}, `${label}: 共有端末は omakaseCycles を読まない`);
+    sharedCtx.__sharedApi.store.omakaseCycles['5'] = { wordIds: ['e5:x:noun'], cursor: 1, updatedAt: 999 };
+    sharedCtx.__sharedApi.saveStore();
+    assert.equal(sharedStorage.get('app19_state_v1'), seededJson, `${label}: 共有端末は localStorage を書き換えない`);
+
+    // 3e. ランタイム配線契約（初回正誤・スキップ消化・リトライ完了時継ぎ足し・途中終了非リセット・ログアウトクリア）
+    assert.match(html, /const omakaseCyclePayload = consumeCurrentOmakaseWord\(target\.id\);\s*\n\s*saveStore\(\);\s*\n\s*pushWordRecordAsync\(target\.id, true, usedHint, elapsedMs, omakaseCyclePayload\);/);
+    assert.match(html, /const omakaseCyclePayload = consumeCurrentOmakaseWord\(target\.id\);\s*\n\s*saveStore\(\);\s*\n\s*pushWordRecordAsync\(target\.id, false, usedHint, elapsedMs, omakaseCyclePayload\);/);
+    assert.match(html, /quiz\.index\+\+;\s*\n\s*quiz\.hintRevealed = 0;\s*\n\s*quiz\.usedHintThisWord = false;\s*\n\s*quiz\.wordStartedAt = performance\.now\(\);\s*\n\s*refillOmakaseQueueIfNeeded\(\);/);
+    assert.match(html, /if \(isSkip && !quiz\.retryMode\) \{[\s\S]*?consumeCurrentOmakaseWord\(skippedWord\?\.id\)[\s\S]*?scheduleOmakaseCycleSync\('omakase_cycle'\)/);
+    const stopBody = /function stopPractice\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(stopBody && !stopBody[1].includes('omakaseCycles'), `${label}: stopPractice は omakaseCycles をリセットしない`);
+  }
+});
+
+test('おまかせランタイム VM 検証: 誤答リトライ離脱消化・リトライ復帰後二重消化防止＋端数継ぎ足し・スキップ消化', () => {
+  const { words, meta } = makeOmakasePool('5', 60, 0);
+  const srcOrder = extractFunctionSource(BUILT_HTML, 'function orderUnseenWave(');
+  const srcFour = extractFunctionSource(BUILT_HTML, 'function orderFourPriorityBands(');
+  const srcIsOmk = extractFunctionSource(BUILT_HTML, 'function isOmakaseCourse(');
+  const srcTotal = extractFunctionSource(BUILT_HTML, 'function getSessionTotalCount(');
+  const srcSanE = extractFunctionSource(BUILT_HTML, 'function sanitizeOmakaseCycleEntry(');
+  const srcBuildC = extractFunctionSource(BUILT_HTML, 'function buildOmakaseCyclePure(');
+  const srcConsP = extractFunctionSource(BUILT_HTML, 'function consumeOmakaseWordPure(');
+  const srcRefP = extractFunctionSource(BUILT_HTML, 'function refillOmakaseQueuePure(');
+  const srcConsR = extractFunctionSource(BUILT_HTML, 'function consumeCurrentOmakaseWord(');
+  const srcRefR = extractFunctionSource(BUILT_HTML, 'function refillOmakaseQueueIfNeeded(');
+  const srcAdv = extractFunctionSource(BUILT_HTML, 'function advancePrompt(');
+  const srcSub = extractFunctionSource(BUILT_HTML, 'function submitCurrentInput(');
+
+  const initialWords7 = words.slice(13, 20).map((w) => Object.assign({}, w, { accepts: [w.en] }));
+  const recordCalls = [];
+  const scheduleSyncCalls = [];
+  let finishCalls = 0;
+  let nowPerf = 5000;
+  let nowMs = 1760030000000;
+
+  const store = {
+    stats: {},
+    sessions: [],
+    prefs: { grade: '5', mode: 'normal', part: 0, count: 10 },
+    omakaseCycles: {
+      '5': { wordIds: words.slice(0, 20).map((w) => w.id), cursor: 13, updatedAt: 1760029999000 },
+    },
+    learner: { nickname: 'taro', token: 'tok_1', id: 1 },
+  };
+  const quiz = {
+    grade: '5', mode: 'normal', part: 0, pos: 'noun', posTier: 'core', count: 10, hintEnabled: true,
+    queue: initialWords7.slice(),
+    targetCount: 10,
+    index: 0,
+    retryMode: false,
+    hintRevealed: 0,
+    usedHintThisWord: false,
+    startedAt: 1000,
+    wordStartedAt: 4000,
+    correctCount: 0,
+    wrongWords: [],
+    weakClearedNow: 0,
+    finished: false,
+  };
+
+  const FakeDate = class extends Date { static now() { return nowMs; } };
+  const ctx = vm.createContext({
+    OMAKASE_CYCLE_SIZE: 20,
+    VALID_OMAKASE_GRADES: ['5', '4', '3', 'pre2', '2', 'pre1'],
+    SND_BELL: 19, SND_BEEP_ERR: 17, SND_PRINTER_FEED: 18,
+    store,
+    quiz,
+    isPracticing: true,
+    simpleMode: true,
+    typedBuffer: '',
+    paperHistory: [],
+    tapeLines: [],
+    pendingTapeFeed: 0,
+    sessionGymSolvedCount: 0,
+    sessionGymLastMilestone: 0,
+    performance: { now: () => nowPerf },
+    Date: FakeDate,
+    Math, Number, String, Array, Object, Set, Map, JSON,
+    getGradeMeta: () => meta,
+    getLoadedGradeWords: () => words.map((w) => Object.assign({}, w, { accepts: [w.en] })),
+    shuffleArray: (a) => a,
+    currentWord: () => quiz.queue[Math.min(quiz.index, quiz.queue.length - 1)],
+    getWordStat: (id) => {
+      if (!store.stats[id]) store.stats[id] = { status: 'new', streak: 0, weakClear: 0, attempts: 0, correct: 0, wrong: 0, lastAt: 0 };
+      return store.stats[id];
+    },
+    advanceGymnopedieCounter: (c, m) => ({ solvedCount: c + 1, lastMilestone: m, shouldTrigger: false }),
+    startGymnopedieIfIdle() {},
+    makePromptTapeItem: (w) => ({ text: w.ja, kind: 'prompt', lines: [w.ja], wordCount: 1, tier: 'core' }),
+    makeCorrectionTapeItem: (en) => ({ text: '→ ' + en, en, kind: 'correct', lines: [en] }),
+    promptFeedLines: () => 1,
+    correctionFeedLines: () => 1,
+    countEnglishWords: () => 1,
+    playSfx() {},
+    showToast() {},
+    updateTopChip() {},
+    markPaperFullDirty() {},
+    markTapeDirty() {},
+    saveStore() {},
+    saveSessionSnapshot() {},
+    closeAllSheets() {},
+    startPractice() {},
+    finishSession() { finishCalls++; quiz.finished = true; },
+    pushWordRecordAsync(wordId, isCorrect, usedHint, responseMs, omakaseCycle) {
+      recordCalls.push({ wordId, isCorrect, omakaseCycle });
+    },
+    scheduleOmakaseCycleSync(reason) { scheduleSyncCalls.push(reason || 'omakase_cycle'); },
+  });
+
+  vm.runInContext(
+    [srcOrder, srcFour, srcIsOmk, srcTotal, srcSanE, srcBuildC, srcConsP, srcRefP, srcConsR, srcRefR, srcAdv, srcSub].join('\n')
+    + '\nglobalThis.__run = { submitCurrentInput, advancePrompt, setTyped(s) { typedBuffer = s; } };',
+    ctx,
+  );
+
+  // 1. 1 問目（index=0, cursor 13→14）をスキップ確定 → 1 問消化＆デバウンス同期予約（record.php は呼ばれない）
+  nowMs += 100;
+  ctx.__run.advancePrompt(true);
+  assert.equal(store.omakaseCycles['5'].cursor, 14, 'スキップ確定で cursor 13→14');
+  assert.equal(scheduleSyncCalls.length, 1, 'スキップ時に omakase_cycle 同期予約');
+  assert.equal(recordCalls.length, 0);
+  assert.equal(quiz.index, 1);
+
+  // 2. 2〜6 問目（index=1..5, cursor 14→19）を初回正解 → 毎回 record.php に omakaseCycle を同時送信
+  for (let i = 1; i <= 5; i++) {
+    nowMs += 100;
+    ctx.__run.setTyped(quiz.queue[i].en);
+    ctx.__run.submitCurrentInput();
+  }
+  assert.equal(store.omakaseCycles['5'].cursor, 19);
+  assert.equal(quiz.index, 6);
+  assert.equal(recordCalls.length, 5);
+  assert.equal(recordCalls[4].omakaseCycle.cursor, 19);
+  assert.equal(quiz.queue.length, 7, '7 問目消化前はまだ新周期を生成・継ぎ足ししない');
+
+  // 3. 7 問目（周期末尾 index=6）で誤答 → この初回誤答時点で cursor 19→20 へ消化＆record.php 送信＆retryMode=true
+  nowMs += 100;
+  ctx.__run.setTyped('wrongspell');
+  ctx.__run.submitCurrentInput();
+  assert.equal(quiz.retryMode, true, '誤答後はリトライ待ち');
+  assert.equal(store.omakaseCycles['5'].cursor, 20, '誤答リトライ離脱しても初回誤答時点で消化済み');
+  assert.equal(recordCalls.length, 6);
+  assert.equal(recordCalls[5].isCorrect, false);
+  assert.equal(recordCalls[5].omakaseCycle.cursor, 20);
+  assert.equal(quiz.queue.length, 7, 'リトライ待ち中はまだ次問へ進まない');
+
+  // 4. リトライ状態（スナップショット復帰相当）のまま正解スペルを打ち切る → 二重消化せず、かつ不足 3 問を新周期からオンデマンド継ぎ足し！
+  nowMs += 100;
+  ctx.__run.setTyped(quiz.queue[6].en);
+  ctx.__run.submitCurrentInput();
+  assert.equal(quiz.retryMode, false);
+  assert.equal(recordCalls.length, 6, 'リトライ完了では record.php を二重送信しない');
+  assert.equal(quiz.index, 7);
+  assert.equal(quiz.queue.length, 10, 'リトライ完了後に不足 3 問が新 20 問周期から継ぎ足される');
+  assert.equal(store.omakaseCycles['5'].cursor, 0, '新 20 問周期は未消化 cursor=0 で開始（二重消化ゼロ）');
+  assert.equal(store.omakaseCycles['5'].wordIds.length, 20);
+  assert.equal(new Set(quiz.queue.map((w) => w.id)).size, 10, '10 問セッション全体で重複ゼロ');
+  assert.equal(finishCalls, 0, 'まだ 8〜10 問目が残っているので完走しない');
+
+  // 5. 8〜10 問目を正解して完走 → 新周期の cursor が 3/20 へ進み finishSession が 1 回呼ばれる
+  for (let i = 7; i <= 9; i++) {
+    nowMs += 100;
+    ctx.__run.setTyped(quiz.queue[i].en);
+    ctx.__run.submitCurrentInput();
+  }
+  assert.equal(store.omakaseCycles['5'].cursor, 3, '新周期の先頭 3 問を消化して cursor=3');
+  assert.equal(finishCalls, 1, '10 問ちょうどで完走');
 });
 
 

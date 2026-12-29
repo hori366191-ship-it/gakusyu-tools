@@ -20,6 +20,7 @@ function app19_handle_record(array $in, PDO $pdo): array {
     $responseMs = (int)($in['response_ms'] ?? 1500);
     $lid = $auth['learner_id'];
     $nowMs = (int)round(microtime(true) * 1000);
+    $savedOmakaseCycle = null;
 
     $pdo->beginTransaction();
     try {
@@ -47,28 +48,59 @@ function app19_handle_record(array $in, PDO $pdo): array {
             $next['attempts'], $next['correct'], $next['wrong'],
             $next['avg_ms'], $next['last_at'],
         ]);
+
+        // 任意フィールド omakaseCycle（{ grade, wordIds, cursor, updatedAt }）があれば該当級のみマージ更新する
+        $rawCycle = $in['omakaseCycle'] ?? null;
+        if (is_array($rawCycle)) {
+            $grade = (string)($rawCycle['grade'] ?? '');
+            if (in_array($grade, app19_valid_omakase_grades(), true)) {
+                $sanEntry = app19_sanitize_omakase_cycle_entry($rawCycle);
+                if ($sanEntry !== null) {
+                    $selCyc = $pdo->prepare('SELECT omakase_cycles_json, omakase_cycles_updated_at FROM learners WHERE id = ?');
+                    $selCyc->execute([$lid]);
+                    $cycRow = $selCyc->fetch();
+                    $existingCycles = app19_decode_omakase_cycles((string)($cycRow['omakase_cycles_json'] ?? ''));
+                    $mergedCycles = app19_merge_omakase_cycles($existingCycles, [$grade => $sanEntry]);
+                    $nextJson = app19_encode_omakase_cycles($mergedCycles);
+                    $nextAt = max(
+                        (int)($cycRow['omakase_cycles_updated_at'] ?? 0),
+                        app19_omakase_cycles_max_updated_at($mergedCycles)
+                    );
+                    $upCyc = $pdo->prepare('UPDATE learners SET omakase_cycles_json = ?, omakase_cycles_updated_at = ? WHERE id = ?');
+                    $upCyc->execute([$nextJson, $nextAt, $lid]);
+                    if (isset($mergedCycles[$grade])) {
+                        $savedOmakaseCycle = array_merge(['grade' => $grade], $mergedCycles[$grade]);
+                    }
+                }
+            }
+        }
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
         return ['status' => 500, 'body' => ['ok' => false, 'error' => 'db_error']];
     }
 
+    $body = [
+        'ok' => true,
+        'word_id' => $wordId,
+        'stat' => [
+            'status' => $next['status'],
+            'streak' => $next['correct_streak'],
+            'weakClear' => $next['weak_clear_streak'],
+            'attempts' => $next['attempts'],
+            'correct' => $next['correct'],
+            'wrong' => $next['wrong'],
+            'avgMs' => $next['avg_ms'],
+            'lastAt' => $next['last_at'],
+        ],
+    ];
+    if ($savedOmakaseCycle !== null) {
+        $body['omakaseCycle'] = $savedOmakaseCycle;
+    }
+
     return [
         'status' => 200,
-        'body' => [
-            'ok' => true,
-            'word_id' => $wordId,
-            'stat' => [
-                'status' => $next['status'],
-                'streak' => $next['correct_streak'],
-                'weakClear' => $next['weak_clear_streak'],
-                'attempts' => $next['attempts'],
-                'correct' => $next['correct'],
-                'wrong' => $next['wrong'],
-                'avgMs' => $next['avg_ms'],
-                'lastAt' => $next['last_at'],
-            ],
-        ],
+        'body' => $body,
     ];
 }
 

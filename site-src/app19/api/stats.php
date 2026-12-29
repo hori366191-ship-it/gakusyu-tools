@@ -11,10 +11,12 @@ function app19_handle_stats(array $in, PDO $pdo): array {
     }
     $lid = $auth['learner_id'];
 
-    // フェーズ11：保存済みコース選択（prefs）を返却（未保存・空文字なら null）
+    // フェーズ11：保存済みコース選択（prefs）およびおまかせ周期進行状態を返却
     $prefs = null;
     $prefsUpdatedAt = 0;
-    $pr = $pdo->prepare('SELECT prefs_json, prefs_updated_at FROM learners WHERE id = ?');
+    $omakaseCycles = [];
+    $omakaseCyclesUpdatedAt = 0;
+    $pr = $pdo->prepare('SELECT prefs_json, prefs_updated_at, omakase_cycles_json, omakase_cycles_updated_at FROM learners WHERE id = ?');
     $pr->execute([$lid]);
     $prow = $pr->fetch();
     if ($prow) {
@@ -24,6 +26,11 @@ function app19_handle_stats(array $in, PDO $pdo): array {
             $decoded = json_decode($rawPrefs, true);
             if (is_array($decoded)) $prefs = $decoded;
         }
+        $omakaseCycles = app19_decode_omakase_cycles((string)($prow['omakase_cycles_json'] ?? ''));
+        $omakaseCyclesUpdatedAt = max(
+            (int)($prow['omakase_cycles_updated_at'] ?? 0),
+            app19_omakase_cycles_max_updated_at($omakaseCycles)
+        );
     }
 
     $st = $pdo->prepare('SELECT word_id, status, correct_streak, weak_clear_streak, attempts, correct, wrong, avg_ms, last_at FROM word_stats WHERE learner_id = ?');
@@ -68,6 +75,8 @@ function app19_handle_stats(array $in, PDO $pdo): array {
             'sessions' => $sessions,
             'prefs' => $prefs,
             'prefsUpdatedAt' => $prefsUpdatedAt,
+            'omakaseCycles' => $omakaseCycles,
+            'omakaseCyclesUpdatedAt' => $omakaseCyclesUpdatedAt,
         ],
     ];
 }
