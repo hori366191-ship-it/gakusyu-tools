@@ -3608,6 +3608,30 @@
       if (h && typeof h === 'object') arr.push(Object.assign({}, h));
     }
 
+    // 先頭の空行を除き、空行だけを挟んで連続するセパレータは後側（最新）を残して畳む
+    const compactLeadingAndDupSeparators = (list) => {
+      const out = [];
+      for (let i = 0; i < list.length; i++) {
+        const h = list[i];
+        if (h.isSeparator) {
+          let j = out.length - 1;
+          while (j >= 0 && out[j].isBlank) j--;
+          if (j >= 0 && out[j].isSeparator) {
+            out.length = j;
+          }
+          out.push(h);
+        } else {
+          out.push(h);
+        }
+      }
+      while (out.length > 0 && out[0].isBlank) {
+        out.shift();
+      }
+      return out;
+    };
+
+    arr = compactLeadingAndDupSeparators(arr);
+
     // 解答行を問グループ単位で束ね、上限問数を超えた最古の 1 問グループごと先頭から削除する
     const groups = [];
     let sepBetween = false;
@@ -3653,9 +3677,8 @@
       arr = arr.slice(arr.length - maxL);
     }
 
-    while (arr.length > 0 && (arr[0].isBlank || arr[0].isSeparator)) {
-      arr.shift();
-    }
+    // FIFO / 100 行キャップで先頭が切られた後も、先頭空行の除去と連続セパレータの畳み込みを行い、単一の先頭セパレータは保持する
+    arr = compactLeadingAndDupSeparators(arr);
     return arr;
   }
 
@@ -3700,7 +3723,10 @@
         if (h && typeof h === 'object') arr.push(Object.assign({}, h));
       }
     }
-    if (!hasSubstantialPaperEntry(arr)) return arr;
+    // 先頭の空行を整理し、白紙（または空行のみ）の初回スタートでも先頭に区切り行を置く
+    while (arr.length > 0 && arr[0].isBlank) {
+      arr.shift();
+    }
     const cleanLabel = String(label || '').trim();
     const last = arr[arr.length - 1];
     if (last && last.isSeparator) {
@@ -4275,7 +4301,8 @@
     if (isSharedDevice) return;
     try {
       const rec = buildPaperHistoryRecord(paperHistory, store.learner?.nickname || '', Date.now());
-      if (!rec.entries.length) {
+      // 実質的な印字（単語・試し打ち）が 0 件でセパレータ／空行のみの状態は永続化しない
+      if (!rec.entries.length || !hasSubstantialPaperEntry(rec.entries)) {
         localStorage.removeItem(PAPER_HISTORY_KEY);
         return;
       }
@@ -4593,7 +4620,7 @@
         playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, 0.08);
       }
     } else {
-      // 前の印字を残したまま継続し、実質履歴がある場合は薄いセッション区切り行を 1 行挟む
+      // 前の印字を残したまま継続し、初回スタートを含めて薄いセッション区切り行を 1 行挟む
       const sessionLabel = formatPaperSessionLabel(quiz, getGradeMeta(quiz.grade), GRADES, POS_LIST);
       let nextPaper = trimPaperHistory(paperHistory);
       nextPaper = appendSessionSeparatorIfNeeded(nextPaper, sessionLabel);
@@ -4762,6 +4789,13 @@
     wasmExports?.app_set_view?.(appHandle, viewMode);
     // 終了時（ズームアウト・視点切替・シャドウ更新）の直後スパイクを適応判定から除外
     markAdaptiveCameraTransition(ADAPTIVE_PLAY_ZOOM_SKIP_FRAMES);
+    // 1 問も解かず終了した直後（セパレータ／空行のみ）は、待機画面に空の区切り線が残らないよう白紙へ戻す
+    if (paperHistory.length > 0 && !hasSubstantialPaperEntry(paperHistory)) {
+      paperHistory.length = 0;
+      if (wasmExports?.app_reset_paper && appHandle) wasmExports.app_reset_paper(appHandle);
+      resetPaperViewTracking();
+      savePaperHistory();
+    }
     // 待機画面復帰時に現在行の下線・進行中お題を消し、過去履歴を簡易モード設定どおり再描画する
     markPaperFullDirty();
     // ズームアウト開始時に保留中の用紙ミップを 1 回だけ確定して LINEAR_MIPMAP_LINEAR へ復帰
@@ -11220,16 +11254,16 @@
           }
         }
       }
-      // 練習途中再開でない待機画面起動時は、端末ローカル印字履歴（7 日以内・同一ユーザー）を用紙へ復元する
+      // 練習途中再開でない待機画面起動時は、端末ローカル印字履歴（7 日以内・同一ユーザー・実質印字あり）を用紙へ復元する
       if (!resumedPractice) {
         const paperEval = readEvaluatedPaperHistory();
-        if (paperEval.valid && paperEval.entries.length > 0) {
+        if (paperEval.valid && hasSubstantialPaperEntry(paperEval.entries)) {
           replacePaperHistory(paperEval.entries);
           wasmExports.app_restore_paper_state?.(appHandle, 0, paperHistory.length, 0);
           resetPaperViewTracking();
           markPaperFullDirty();
           flushDynamicTextures();
-        } else if (!paperEval.valid && paperEval.reason !== 'missing') {
+        } else if (paperEval.reason !== 'missing') {
           clearPaperHistory();
         }
       }
