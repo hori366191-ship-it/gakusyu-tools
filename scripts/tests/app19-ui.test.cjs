@@ -70,7 +70,9 @@ function createUiHarness(opts = {}) {
   let nowPerf = opts.initialPerf || 1000;
   let fsElement = null;
   let fsRequestCalls = 0;
+  const fsRequestArgs = [];
   let syncSizeCalls = 0;
+  const syncSizeArgs = [];
   let rafQueue = [];
   const toasts = [];
   const btnFullscreen = makeFakeButton();
@@ -78,11 +80,40 @@ function createUiHarness(opts = {}) {
 
   const rootEl = {};
   if (opts.fullscreenMode === 'standard') {
-    rootEl.requestFullscreen = async () => { fsRequestCalls++; fsElement = rootEl; };
+    rootEl.requestFullscreen = async (arg) => {
+      fsRequestCalls++;
+      fsRequestArgs.push(arg);
+      fsElement = rootEl;
+    };
+  } else if (opts.fullscreenMode === 'standard-options-typeerror') {
+    rootEl.requestFullscreen = async (arg) => {
+      fsRequestCalls++;
+      fsRequestArgs.push(arg);
+      if (arg !== undefined) throw new TypeError('navigationUI option unsupported');
+      fsElement = rootEl;
+    };
+  } else if (opts.fullscreenMode === 'standard-options-sync-typeerror') {
+    rootEl.requestFullscreen = (arg) => {
+      fsRequestCalls++;
+      fsRequestArgs.push(arg);
+      if (arg !== undefined) throw new TypeError('navigationUI option unsupported (sync)');
+      fsElement = rootEl;
+      return Promise.resolve();
+    };
   } else if (opts.fullscreenMode === 'webkit') {
-    rootEl.webkitRequestFullscreen = async () => { fsRequestCalls++; fsElement = rootEl; };
+    rootEl.webkitRequestFullscreen = async (arg) => {
+      fsRequestCalls++;
+      fsRequestArgs.push(arg);
+      fsElement = rootEl;
+    };
   } else if (opts.fullscreenMode === 'reject') {
-    rootEl.requestFullscreen = async () => { fsRequestCalls++; throw new Error('denied'); };
+    rootEl.requestFullscreen = async (arg) => {
+      fsRequestCalls++;
+      fsRequestArgs.push(arg);
+      const err = new Error('denied');
+      err.name = 'NotAllowedError';
+      throw err;
+    };
   }
 
   const fakeDocument = {
@@ -92,7 +123,12 @@ function createUiHarness(opts = {}) {
     get fullscreenElement() { return opts.fullscreenMode === 'webkit' ? null : fsElement; },
     get webkitFullscreenElement() { return opts.fullscreenMode === 'webkit' ? fsElement : null; },
   };
-  if (opts.fullscreenMode === 'standard' || opts.fullscreenMode === 'reject') {
+  if (
+    opts.fullscreenMode === 'standard'
+    || opts.fullscreenMode === 'standard-options-typeerror'
+    || opts.fullscreenMode === 'standard-options-sync-typeerror'
+    || opts.fullscreenMode === 'reject'
+  ) {
     fakeDocument.exitFullscreen = async () => { fsElement = null; };
   } else if (opts.fullscreenMode === 'webkit') {
     fakeDocument.webkitExitFullscreen = async () => { fsElement = null; };
@@ -106,7 +142,11 @@ function createUiHarness(opts = {}) {
       maxTouchPoints: typeof opts.maxTouchPoints === 'number' ? opts.maxTouchPoints : 0,
     },
     matchMedia(q) {
-      return { matches: q === '(display-mode: standalone)' ? !!opts.displayModeStandalone : false };
+      if (q === '(display-mode: standalone)') return { matches: !!opts.displayModeStandalone };
+      if (q === '(display-mode: fullscreen)') {
+        return { matches: !!opts.displayModeFullscreen || (!!opts.fullscreenSetsDisplayModeFullscreen && !!fsElement) };
+      }
+      return { matches: false };
     },
   };
   if (opts.pwaInstallApi) fakeWindow.__GAKUSYU_PWA_INSTALL__ = opts.pwaInstallApi;
@@ -120,7 +160,7 @@ function createUiHarness(opts = {}) {
     btnFullscreenPlay,
     markUserInput() {},
     showToast(msg) { toasts.push(msg); },
-    syncSize() { syncSizeCalls++; },
+    syncSize(forceImmediate) { syncSizeCalls++; syncSizeArgs.push(forceImmediate); },
     Math,
     Array,
     String,
@@ -139,9 +179,11 @@ function createUiHarness(opts = {}) {
       makeCorrectionTapeItem,
       correctionFeedLines,
       isStandaloneDisplayMode,
+      isFullscreenDisplayMode,
       isAppleTouchFullscreenRisk,
       getFullscreenElement,
       canUseFullscreenApi,
+      shouldHideFullscreenButtons,
       syncFullscreenButtons,
       scheduleSyncSize,
       toggleFullscreen,
@@ -294,7 +336,9 @@ function createUiHarness(opts = {}) {
     setPerf: (v) => { nowPerf = v; },
     advancePerf: (d) => { nowPerf += d; },
     getSyncSizeCalls: () => syncSizeCalls,
+    getSyncSizeArgs: () => syncSizeArgs.slice(),
     getFsRequestCalls: () => fsRequestCalls,
+    getFsRequestArgs: () => fsRequestArgs.slice(),
     flushRaf() {
       const q = rafQueue.slice();
       rafQueue = [];
@@ -348,8 +392,8 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
     assert.doesNotMatch(html, /drawTypewriterLineCenter\(paperCtx,\s*'THE BEGINNING'/);
     assert.match(html, /docCtx\.fillText\('THE BEGINNING'/, '左下装飾原稿の THE BEGINNING は維持');
     assert.match(html, /app_set_simple_mode/);
-    assert.match(html, /fullscreenchange/);
-    assert.match(html, /webkitfullscreenchange/);
+    assert.match(html, /document\.addEventListener\('fullscreenchange',\s*\(\)\s*=>\s*\{\s*syncFullscreenButtons\(\);\s*scheduleSyncSize\(true\);\s*\}\)/);
+    assert.match(html, /document\.addEventListener\('webkitfullscreenchange',\s*\(\)\s*=>\s*\{\s*syncFullscreenButtons\(\);\s*scheduleSyncSize\(true\);\s*\}\)/);
     assert.match(html, /orientationchange/);
     assert.match(html, /visualViewport\?\.addEventListener\('resize'/);
     assert.match(html, /window\.addEventListener\('pointerup',\s*\(\)\s*=>\s*releaseSheetClickGuardOnPointerEnd\(\)\)/);
@@ -484,10 +528,16 @@ test('誤答赤字スペル: 短語・中語・長語・ハイフン語・複数
   }
 });
 
-test('全画面トグル: 標準/WebKit/PWAスタンドアロン常時表示＆切替・reject/非対応時フォールバック案内', async () => {
-  // 1. 標準 Fullscreen API 対応環境
-  const std = createUiHarness({ fullscreenMode: 'standard' });
+test('全画面トグル: 標準/WebKit/Android PWAイマーシブ切替・navigationUIフォールバック・iOS/非対応/fullscreen起動ガード', async () => {
+  const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
+  const PC_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+  const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15';
+  const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+
+  // 1. 標準 Fullscreen API 対応環境（通常タブ）
+  const std = createUiHarness({ fullscreenMode: 'standard', userAgent: PC_UA, platform: 'Win32', maxTouchPoints: 0 });
   std.ui.syncFullscreenButtons();
+  assert.equal(std.ui.shouldHideFullscreenButtons(), false);
   assert.equal(std.btnFullscreen.style.display, '');
   assert.equal(std.btnFullscreenPlay.style.display, '');
   assert.equal(std.btnFullscreen.getAttribute('aria-hidden'), undefined);
@@ -496,16 +546,24 @@ test('全画面トグル: 標準/WebKit/PWAスタンドアロン常時表示＆�
   assert.equal(std.btnFullscreenPlay.textContent, '⛶ 全画面');
   assert.equal(std.btnFullscreen.getAttribute('aria-pressed'), 'false');
 
+  // 通常 scheduleSyncSize() は force=false を渡し既存デバウンス挙動を維持する
+  std.ui.scheduleSyncSize();
+  std.flushRaf();
+  assert.deepEqual(std.getSyncSizeArgs(), [false, false]);
+
   const r1 = await std.ui.toggleFullscreen();
   assert.equal(r1.ok, true);
   assert.equal(r1.active, true);
+  assert.equal(std.getFsRequestCalls(), 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(std.getFsRequestArgs()[0])), { navigationUI: 'hide' });
   assert.equal(std.btnFullscreen.textContent, '⛶ 全画面解除');
   assert.equal(std.btnFullscreenPlay.textContent, '⛶ 解除');
   assert.equal(std.btnFullscreen.getAttribute('aria-pressed'), 'true');
   assert.equal(std.btnFullscreenPlay.getAttribute('aria-pressed'), 'true');
-  assert.equal(std.getSyncSizeCalls(), 1);
+  assert.equal(std.getSyncSizeCalls(), 3);
   std.flushRaf();
-  assert.equal(std.getSyncSizeCalls(), 2);
+  assert.equal(std.getSyncSizeCalls(), 4);
+  assert.deepEqual(std.getSyncSizeArgs().slice(2), [true, true]);
 
   const r2 = await std.ui.toggleFullscreen();
   assert.equal(r2.ok, true);
@@ -513,9 +571,11 @@ test('全画面トグル: 標準/WebKit/PWAスタンドアロン常時表示＆�
   assert.equal(std.btnFullscreen.textContent, '⛶ 全画面');
   assert.equal(std.btnFullscreenPlay.textContent, '⛶ 全画面');
   assert.equal(std.btnFullscreen.getAttribute('aria-pressed'), 'false');
+  std.flushRaf();
+  assert.deepEqual(std.getSyncSizeArgs().slice(4), [true, true]);
 
-  // 2. WebKit プレフィックス環境
-  const wk = createUiHarness({ fullscreenMode: 'webkit' });
+  // 2. WebKit プレフィックス環境（通常タブ・非 Apple タッチ）
+  const wk = createUiHarness({ fullscreenMode: 'webkit', userAgent: PC_UA, platform: 'Win32', maxTouchPoints: 0 });
   const w1 = await wk.ui.toggleFullscreen();
   assert.equal(w1.ok, true);
   assert.equal(w1.active, true);
@@ -523,61 +583,198 @@ test('全画面トグル: 標準/WebKit/PWAスタンドアロン常時表示＆�
   assert.equal(w2.ok, true);
   assert.equal(w2.active, false);
 
-  // 3. ポータルPWA経由（display-mode: standalone）はすでに全画面起動のためボタンを隠し、Fullscreen API を呼ばない
-  const saPwa = createUiHarness({ fullscreenMode: 'standard', displayModeStandalone: true });
-  saPwa.ui.syncFullscreenButtons();
-  assert.equal(saPwa.btnFullscreen.style.display, 'none');
-  assert.equal(saPwa.btnFullscreenPlay.style.display, 'none');
-  assert.equal(saPwa.btnFullscreen.getAttribute('aria-hidden'), 'true');
-  assert.equal(saPwa.btnFullscreenPlay.getAttribute('aria-hidden'), 'true');
-  const p1 = await saPwa.ui.toggleFullscreen();
-  assert.equal(p1.ok, false);
-  assert.equal(p1.reason, 'standalone');
-  assert.equal(saPwa.getFsRequestCalls(), 0, 'standalone では Fullscreen API を呼ばない');
-  assert.equal(saPwa.btnFullscreen.style.display, 'none');
-  assert.equal(saPwa.toasts.length, 1);
-  assert.match(saPwa.toasts[0], /これ以上の全画面切替に対応していません/);
+  // 3. Android PWA（display-mode: standalone + Fullscreen API 対応）は両ボタン表示し、
+  //    { navigationUI: 'hide' } 付き requestFullscreen でイマーシブ全画面の突入・解除ができる
+  const androidPwa = createUiHarness({
+    fullscreenMode: 'standard',
+    displayModeStandalone: true,
+    fullscreenSetsDisplayModeFullscreen: true,
+    userAgent: ANDROID_UA,
+    platform: 'Linux armv81',
+    maxTouchPoints: 5,
+  });
+  androidPwa.ui.syncFullscreenButtons();
+  assert.equal(androidPwa.ui.shouldHideFullscreenButtons(), false);
+  assert.equal(androidPwa.btnFullscreen.style.display, '');
+  assert.equal(androidPwa.btnFullscreenPlay.style.display, '');
+  assert.equal(androidPwa.btnFullscreen.getAttribute('aria-hidden'), undefined);
+  assert.equal(androidPwa.btnFullscreenPlay.getAttribute('aria-hidden'), undefined);
+  const ap1 = await androidPwa.ui.toggleFullscreen();
+  assert.equal(ap1.ok, true);
+  assert.equal(ap1.active, true);
+  assert.equal(androidPwa.getFsRequestCalls(), 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(androidPwa.getFsRequestArgs()[0])), { navigationUI: 'hide' });
+  // 全画面突入中にブラウザが (display-mode: fullscreen) を真にしても解除ボタンを隠さないこと
+  assert.equal(androidPwa.btnFullscreen.style.display, '');
+  assert.equal(androidPwa.btnFullscreenPlay.style.display, '');
+  assert.equal(androidPwa.btnFullscreen.textContent, '⛶ 全画面解除');
+  assert.equal(androidPwa.btnFullscreenPlay.textContent, '⛶ 解除');
+  androidPwa.flushRaf();
+  assert.deepEqual(androidPwa.getSyncSizeArgs(), [true, true]);
+  const ap2 = await androidPwa.ui.toggleFullscreen();
+  assert.equal(ap2.ok, true);
+  assert.equal(ap2.active, false);
+  assert.equal(androidPwa.btnFullscreen.style.display, '');
+  assert.equal(androidPwa.btnFullscreen.textContent, '⛶ 全画面');
+  assert.equal(androidPwa.btnFullscreenPlay.textContent, '⛶ 全画面');
 
-  // 4. Fullscreen API 非対応環境（通常ブラウザ：iOS Safari 等）→ ホーム画面追加トースト案内
-  const ios = createUiHarness({ fullscreenMode: 'unsupported' });
-  ios.ui.syncFullscreenButtons();
-  assert.equal(ios.btnFullscreen.style.display, '');
-  assert.equal(ios.btnFullscreenPlay.style.display, '');
-  const ir = await ios.ui.toggleFullscreen();
+  // 3b. PC / Chromebook PWA（display-mode: standalone + Fullscreen API 対応）も同様に切替可
+  const pcPwa = createUiHarness({
+    fullscreenMode: 'standard',
+    displayModeStandalone: true,
+    userAgent: PC_UA,
+    platform: 'Win32',
+    maxTouchPoints: 0,
+  });
+  pcPwa.ui.syncFullscreenButtons();
+  assert.equal(pcPwa.btnFullscreen.style.display, '');
+  assert.equal(pcPwa.btnFullscreenPlay.style.display, '');
+  const pp1 = await pcPwa.ui.toggleFullscreen();
+  assert.equal(pp1.ok, true);
+  assert.equal(pp1.active, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(pcPwa.getFsRequestArgs()[0])), { navigationUI: 'hide' });
+
+  // 4. navigationUI オプション非対応（TypeError：Promise reject / 同期 throw）時に引数なしへフォールバック成功
+  for (const mode of ['standard-options-typeerror', 'standard-options-sync-typeerror']) {
+    const fb = createUiHarness({
+      fullscreenMode: mode,
+      displayModeStandalone: true,
+      userAgent: ANDROID_UA,
+      platform: 'Linux armv81',
+      maxTouchPoints: 5,
+    });
+    const fr = await fb.ui.toggleFullscreen();
+    assert.equal(fr.ok, true, `${mode} は引数なしフォールバックで成功する`);
+    assert.equal(fr.active, true);
+    assert.equal(fb.getFsRequestCalls(), 2, `${mode} は {navigationUI:'hide'} → 引数なしの 2 回呼出`);
+    assert.deepEqual(JSON.parse(JSON.stringify(fb.getFsRequestArgs()[0])), { navigationUI: 'hide' });
+    assert.equal(fb.getFsRequestArgs()[1], undefined);
+    assert.equal(fb.toasts.length, 0);
+  }
+
+  // 5. Android PWA で requestFullscreen が NotAllowedError で reject → 二重呼出せず standalone 向け案内トースト
+  const rejAndroidPwa = createUiHarness({
+    fullscreenMode: 'reject',
+    displayModeStandalone: true,
+    userAgent: ANDROID_UA,
+    platform: 'Linux armv81',
+    maxTouchPoints: 5,
+  });
+  rejAndroidPwa.ui.syncFullscreenButtons();
+  assert.equal(rejAndroidPwa.btnFullscreen.style.display, '');
+  const rja = await rejAndroidPwa.ui.toggleFullscreen();
+  assert.equal(rja.ok, false);
+  assert.equal(rja.reason, 'failed');
+  assert.equal(rejAndroidPwa.getFsRequestCalls(), 1, 'NotAllowedError では引数なし再試行を行わない');
+  assert.equal(rejAndroidPwa.toasts.length, 1);
+  assert.match(rejAndroidPwa.toasts[0], /これ以上の全画面切替に対応していません/);
+
+  // 6. iPadOS PWA（MacIntel + maxTouchPoints: 5）: webkit / standard ともボタン非表示・API 未呼出
+  for (const mode of ['webkit', 'standard']) {
+    const ipadPwa = createUiHarness({
+      fullscreenMode: mode,
+      displayModeStandalone: true,
+      userAgent: IPAD_UA,
+      platform: 'MacIntel',
+      maxTouchPoints: 5,
+    });
+    ipadPwa.ui.syncFullscreenButtons();
+    assert.equal(ipadPwa.ui.shouldHideFullscreenButtons(), true, `iPadOS PWA (${mode}) はボタン非表示`);
+    assert.equal(ipadPwa.btnFullscreen.style.display, 'none');
+    assert.equal(ipadPwa.btnFullscreenPlay.style.display, 'none');
+    assert.equal(ipadPwa.btnFullscreen.getAttribute('aria-hidden'), 'true');
+    assert.equal(ipadPwa.btnFullscreenPlay.getAttribute('aria-hidden'), 'true');
+    const rIpadPwa = await ipadPwa.ui.toggleFullscreen();
+    assert.equal(rIpadPwa.ok, false);
+    assert.equal(rIpadPwa.reason, 'standalone');
+    assert.equal(ipadPwa.getFsRequestCalls(), 0, `iPadOS PWA (${mode}) では Fullscreen API を呼ばない`);
+    assert.equal(ipadPwa.toasts.length, 1);
+    assert.match(ipadPwa.toasts[0], /これ以上の全画面切替に対応していません/);
+  }
+
+  // 7. iPhone PWA（iosStandalone: true）: ボタン非表示・API 未呼出・standalone 向け制限案内トースト
+  for (const mode of ['unsupported', 'webkit']) {
+    const saIos = createUiHarness({
+      fullscreenMode: mode,
+      iosStandalone: true,
+      userAgent: IPHONE_UA,
+      platform: 'iPhone',
+      maxTouchPoints: 5,
+    });
+    saIos.ui.syncFullscreenButtons();
+    assert.equal(saIos.btnFullscreen.style.display, 'none');
+    assert.equal(saIos.btnFullscreenPlay.style.display, 'none');
+    assert.equal(saIos.btnFullscreen.getAttribute('aria-hidden'), 'true');
+    assert.equal(saIos.btnFullscreenPlay.getAttribute('aria-hidden'), 'true');
+    const sir = await saIos.ui.toggleFullscreen();
+    assert.equal(sir.ok, false);
+    assert.equal(sir.reason, 'standalone');
+    assert.equal(saIos.getFsRequestCalls(), 0);
+    assert.equal(saIos.toasts.length, 1);
+    assert.match(saIos.toasts[0], /これ以上の全画面切替に対応していません/);
+  }
+
+  // 8. API 非対応 PWA（displayModeStandalone: true, unsupported）: ボタン非表示・API 未呼出
+  const unsupPwa = createUiHarness({
+    fullscreenMode: 'unsupported',
+    displayModeStandalone: true,
+    userAgent: ANDROID_UA,
+    platform: 'Linux armv81',
+    maxTouchPoints: 5,
+  });
+  unsupPwa.ui.syncFullscreenButtons();
+  assert.equal(unsupPwa.btnFullscreen.style.display, 'none');
+  assert.equal(unsupPwa.btnFullscreenPlay.style.display, 'none');
+  assert.equal(unsupPwa.btnFullscreen.getAttribute('aria-hidden'), 'true');
+  assert.equal(unsupPwa.btnFullscreenPlay.getAttribute('aria-hidden'), 'true');
+  const up = await unsupPwa.ui.toggleFullscreen();
+  assert.equal(up.ok, false);
+  assert.equal(up.reason, 'standalone');
+  assert.equal(unsupPwa.getFsRequestCalls(), 0);
+  assert.equal(unsupPwa.toasts.length, 1);
+  assert.match(unsupPwa.toasts[0], /これ以上の全画面切替に対応していません/);
+
+  // 9. display-mode: fullscreen 起動時: ボタン非表示・API 未呼出
+  const fsDisplay = createUiHarness({
+    fullscreenMode: 'standard',
+    displayModeFullscreen: true,
+    userAgent: ANDROID_UA,
+    platform: 'Linux armv81',
+    maxTouchPoints: 5,
+  });
+  fsDisplay.ui.syncFullscreenButtons();
+  assert.equal(fsDisplay.ui.isFullscreenDisplayMode(), true);
+  assert.equal(fsDisplay.ui.shouldHideFullscreenButtons(), true);
+  assert.equal(fsDisplay.btnFullscreen.style.display, 'none');
+  assert.equal(fsDisplay.btnFullscreenPlay.style.display, 'none');
+  assert.equal(fsDisplay.btnFullscreen.getAttribute('aria-hidden'), 'true');
+  assert.equal(fsDisplay.btnFullscreenPlay.getAttribute('aria-hidden'), 'true');
+  const fdr = await fsDisplay.ui.toggleFullscreen();
+  assert.equal(fdr.ok, false);
+  assert.equal(fdr.reason, 'standalone');
+  assert.equal(fsDisplay.getFsRequestCalls(), 0);
+  assert.equal(fsDisplay.toasts.length, 1);
+  assert.match(fsDisplay.toasts[0], /これ以上の全画面切替に対応していません/);
+
+  // 10. Fullscreen API 非対応環境（通常ブラウザ）→ ホーム画面追加トースト案内
+  const unsupTab = createUiHarness({ fullscreenMode: 'unsupported' });
+  unsupTab.ui.syncFullscreenButtons();
+  assert.equal(unsupTab.btnFullscreen.style.display, '');
+  assert.equal(unsupTab.btnFullscreenPlay.style.display, '');
+  const ir = await unsupTab.ui.toggleFullscreen();
   assert.equal(ir.ok, false);
   assert.equal(ir.reason, 'unsupported');
-  assert.equal(ios.toasts.length, 1);
-  assert.match(ios.toasts[0], /ホーム画面に追加/);
+  assert.equal(unsupTab.toasts.length, 1);
+  assert.match(unsupTab.toasts[0], /ホーム画面に追加/);
 
-  // 5. スタンドアロン（iOS ホーム画面アプリ等）→ ボタン非表示、押下時は API を呼ばず制限案内トースト
-  const saIos = createUiHarness({ fullscreenMode: 'unsupported', iosStandalone: true });
-  saIos.ui.syncFullscreenButtons();
-  assert.equal(saIos.btnFullscreen.style.display, 'none');
-  assert.equal(saIos.btnFullscreenPlay.style.display, 'none');
-  assert.equal(saIos.btnFullscreen.getAttribute('aria-hidden'), 'true');
-  assert.equal(saIos.btnFullscreenPlay.getAttribute('aria-hidden'), 'true');
-  const sir = await saIos.ui.toggleFullscreen();
-  assert.equal(sir.ok, false);
-  assert.equal(sir.reason, 'standalone');
-  assert.equal(saIos.toasts.length, 1);
-  assert.match(saIos.toasts[0], /これ以上の全画面切替に対応していません/);
-
-  // 6. requestFullscreen() が reject された場合も例外にせず環境別トーストへ安全フォールバック
-  const rejNormal = createUiHarness({ fullscreenMode: 'reject' });
+  // 11. 通常タブで requestFullscreen() が reject された場合も例外にせずホーム画面案内トーストへ安全フォールバック
+  const rejNormal = createUiHarness({ fullscreenMode: 'reject', userAgent: PC_UA, platform: 'Win32', maxTouchPoints: 0 });
   const rjn = await rejNormal.ui.toggleFullscreen();
   assert.equal(rjn.ok, false);
   assert.equal(rjn.reason, 'failed');
+  assert.equal(rejNormal.getFsRequestCalls(), 1);
   assert.equal(rejNormal.toasts.length, 1);
   assert.match(rejNormal.toasts[0], /ホーム画面に追加/);
-
-  // スタンドアロンでは reject される前に standalone 判定で返る
-  const rejStandalone = createUiHarness({ fullscreenMode: 'reject', displayModeStandalone: true });
-  const rjs = await rejStandalone.ui.toggleFullscreen();
-  assert.equal(rjs.ok, false);
-  assert.equal(rjs.reason, 'standalone');
-  assert.equal(rejStandalone.getFsRequestCalls(), 0);
-  assert.equal(rejStandalone.toasts.length, 1);
-  assert.match(rejStandalone.toasts[0], /これ以上の全画面切替に対応していません/);
 });
 
 test('iPadOS/iPhone Safari 全画面: 偽キーボード警告回避で Fullscreen API を呼ばず PWA 手順案内へ', async () => {

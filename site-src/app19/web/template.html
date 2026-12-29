@@ -2034,6 +2034,13 @@
     return false;
   }
 
+  function isFullscreenDisplayMode() {
+    try {
+      if (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) return true;
+    } catch (_) {}
+    return false;
+  }
+
   // iPadOS / iOS の Safari(通常タブ) で Fullscreen API を使うと Apple の「フルスクリーンで
   // タイプ入力をしています／偽のキーボード」警告が出るため、Fullscreen API を避けるべき環境を判定する
   function isAppleTouchFullscreenRisk(ua, platform, maxTouchPoints) {
@@ -2056,10 +2063,28 @@
     return typeof root.requestFullscreen === 'function' || typeof root.webkitRequestFullscreen === 'function';
   }
 
+  // 全画面ボタンを非表示にすべき環境かを判定する
+  // - Fullscreen API で全画面中: 解除操作のため常に表示
+  // - display-mode: fullscreen 起動時: すでにシステムバー非表示のため非表示
+  // - 通常ブラウザタブ: 表示（iOS/iPadOS は PWA 案内、非対応環境はトースト案内へ誘導）
+  // - standalone 起動時（PWA）: iOS/iPadOS・API 非対応環境は非表示、Android/PC/Chromebook 等の
+  //   Fullscreen API 対応環境はステータスバー／ナビバーまで隠すイマーシブ全画面切替のため表示
+  function shouldHideFullscreenButtons() {
+    if (getFullscreenElement()) return false;
+    if (isFullscreenDisplayMode()) return true;
+    if (!isStandaloneDisplayMode()) return false;
+    if (isAppleTouchFullscreenRisk(
+      window.navigator?.userAgent,
+      window.navigator?.platform,
+      window.navigator?.maxTouchPoints,
+    )) return true;
+    if (!canUseFullscreenApi()) return true;
+    return false;
+  }
+
   function syncFullscreenButtons() {
     const active = !!getFullscreenElement();
-    // ホーム画面アプリ（standalone）はすでに全画面起動なので全画面ボタンを出さない
-    const hide = isStandaloneDisplayMode();
+    const hide = shouldHideFullscreenButtons();
     const setVisibility = (btn) => {
       if (!btn) return;
       if (hide) {
@@ -2083,18 +2108,19 @@
   }
 
   function showFullscreenUnavailableToast() {
-    if (isStandaloneDisplayMode()) {
+    if (isStandaloneDisplayMode() || isFullscreenDisplayMode()) {
       showToast('この環境ではブラウザ仕様上、これ以上の全画面切替に対応していません');
     } else {
       showToast('共有 →『ホーム画面に追加』から開くと全画面になります');
     }
   }
 
-  function scheduleSyncSize() {
+  function scheduleSyncSize(force) {
+    const immediate = !!force;
     sizeDirty = true;
-    syncSize();
+    syncSize(immediate);
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => { sizeDirty = true; syncSize(); });
+      requestAnimationFrame(() => { sizeDirty = true; syncSize(immediate); });
     }
   }
 
@@ -2110,7 +2136,7 @@
           await document.webkitExitFullscreen();
         }
         syncFullscreenButtons();
-        scheduleSyncSize();
+        scheduleSyncSize(true);
         return { ok: true, active: false };
       } catch (_) {
         syncFullscreenButtons();
@@ -2118,19 +2144,23 @@
         return { ok: false, reason: 'failed' };
       }
     }
-    // ホーム画面アプリはすでに全画面なので Fullscreen API を呼ばず案内で終える
-    if (isStandaloneDisplayMode()) {
+    // display-mode: fullscreen 起動時はすでにシステムバー非表示のため Fullscreen API を呼ばない
+    if (isFullscreenDisplayMode()) {
       syncFullscreenButtons();
       showFullscreenUnavailableToast();
       return { ok: false, reason: 'standalone' };
     }
-    // iPadOS / iOS Safari の通常タブでは Fullscreen API が「偽のキーボード」警告を誘発するため呼ばない
+    // iPadOS / iOS では Fullscreen API が「偽のキーボード」警告を誘発する（または非対応）ため呼ばない
     if (isAppleTouchFullscreenRisk(
       window.navigator?.userAgent,
       window.navigator?.platform,
       window.navigator?.maxTouchPoints,
     )) {
       syncFullscreenButtons();
+      if (isStandaloneDisplayMode()) {
+        showFullscreenUnavailableToast();
+        return { ok: false, reason: 'standalone' };
+      }
       const pwaApi = window.__GAKUSYU_PWA_INSTALL__;
       if (pwaApi && typeof pwaApi.showGuide === 'function') {
         try { pwaApi.showGuide(); } catch (_) {}
@@ -2142,16 +2172,26 @@
     if (!canUseFullscreenApi()) {
       syncFullscreenButtons();
       showFullscreenUnavailableToast();
-      return { ok: false, reason: 'unsupported' };
+      return { ok: false, reason: isStandaloneDisplayMode() ? 'standalone' : 'unsupported' };
     }
     try {
       if (typeof root.requestFullscreen === 'function') {
-        await root.requestFullscreen();
+        try {
+          await root.requestFullscreen({ navigationUI: 'hide' });
+        } catch (err) {
+          // navigationUI オプション非対応ブラウザの TypeError 時のみ引数なしで再試行する
+          // （NotAllowedError 等の通常拒否では二重呼び出ししない）
+          if (err instanceof TypeError || (!!err && err.name === 'TypeError')) {
+            await root.requestFullscreen();
+          } else {
+            throw err;
+          }
+        }
       } else if (typeof root.webkitRequestFullscreen === 'function') {
         await root.webkitRequestFullscreen();
       }
       syncFullscreenButtons();
-      scheduleSyncSize();
+      scheduleSyncSize(true);
       return { ok: true, active: !!getFullscreenElement() };
     } catch (_) {
       syncFullscreenButtons();
@@ -8900,8 +8940,8 @@
   btnHint.addEventListener('click', () => { markUserInput(); revealHintChar(); });
   btnFullscreen?.addEventListener('click', () => { toggleFullscreen(); });
   btnFullscreenPlay?.addEventListener('click', () => { toggleFullscreen(); });
-  document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(); });
-  document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(); });
+  document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(true); });
+  document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); scheduleSyncSize(true); });
   const onOrientationReset = () => { gyroBaseQuat = null; pendingGyroEvent = null; scheduleSyncSize(); };
   window.addEventListener('orientationchange', onOrientationReset);
   try { screen.orientation?.addEventListener?.('change', onOrientationReset); } catch (_) {}
