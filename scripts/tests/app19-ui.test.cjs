@@ -268,6 +268,15 @@ function createUiHarness(opts = {}) {
       SHARED_AUTO_LOGOUT_MS,
       resolveSharedIdleAction,
       SHARED_ISOLATED_STORAGE_KEYS,
+      PAPER_HISTORY_KEY,
+      PAPER_HISTORY_TTL_MS,
+      PAPER_HISTORY_MAX_QUESTIONS,
+      PAPER_HISTORY_MAX_LINES,
+      trimPaperHistory,
+      buildPaperHistoryRecord,
+      evaluatePaperHistoryRecord,
+      appendSessionSeparatorIfNeeded,
+      formatPaperSessionLabel,
       resolveAuthFormAttrs,
       MAX_MOBILE_OUT_PIXELS,
       resolveMaxMobileOutPixels,
@@ -1355,7 +1364,7 @@ test('おまかせ（part:0）falsy 化バグ回帰: スナップショット保
   assert.match(BUILT_HTML, /quiz\.part = resolveRestoredQuizPart\(q\.part, quiz\.part\)/);
   assert.match(BUILT_HTML, /startOpts\.part = parsePartParamValue\(urlPart, 1\)/);
   assert.match(BUILT_HTML, /part: Math\.max\(0, Math\.floor\(Number\(q\.part\) \|\| 0\)\),/);
-  assert.match(BUILT_HTML, /startPractice\(\{ part: Math\.min\(maxParts, \(Number\(quiz\.part\) \|\| 0\) \+ 1\) \}, true\);/);
+  assert.match(BUILT_HTML, /startPractice\(\{ part: Math\.min\(maxParts, \(Number\(quiz\.part\) \|\| 0\) \+ 1\) \}, false\);/);
 });
 
 test('Google検索URL・誤答正解解決・3D用紙虫眼鏡ヒットボックス判定', () => {
@@ -2416,7 +2425,7 @@ test('フェーズ8 static contract: 認証必須ガード・共有端末モー�
     // 共有端末: 隔離キー・オフライン抑止・5分確認・30分自動ログアウト・交代導線・視認性
     assert.match(html, /const SHARED_CONFIRM_IDLE_MS = 5 \* 60 \* 1000;/);
     assert.match(html, /const SHARED_AUTO_LOGOUT_MS = 30 \* 60 \* 1000;/);
-    assert.match(html, /const SHARED_ISOLATED_STORAGE_KEYS = \[[\s\S]*?'app19_state_v1'[\s\S]*?'app19_session_snapshot_v1'[\s\S]*?'app19_simple_mode_v1'[\s\S]*?'app19_lowercase_mode_v1'[\s\S]*?\];/);
+    assert.match(html, /const SHARED_ISOLATED_STORAGE_KEYS = \[[\s\S]*?'app19_state_v1'[\s\S]*?'app19_session_snapshot_v1'[\s\S]*?'app19_paper_history_v1'[\s\S]*?'app19_simple_mode_v1'[\s\S]*?'app19_lowercase_mode_v1'[\s\S]*?\];/);
     assert.match(html, /function defaultPrefs\(\) \{[\s\S]*?grade: '5'[\s\S]*?mode: 'normal'[\s\S]*?part: 0[\s\S]*?hintEnabled: true[\s\S]*?simpleMode: true[\s\S]*?lowercaseMode: true[\s\S]*?muted: false[\s\S]*?idleViewMode: 0/);
     assert.match(html, /if \(syncPinEl\) syncPinEl\.value = '';\s*renderSyncBox\(\);[\s\S]*?if \(isSharedDevice\) \{[\s\S]*?store\.prefs = defaultPrefs\(\);[\s\S]*?prefsUpdatedAt = 0;/);
     assert.match(html, /if \(typeof setSimpleMode === 'function'\) setSimpleMode\(true, false\);/);
@@ -2441,6 +2450,7 @@ test('フェーズ8 認証フォーム属性: 通常版はパスワードマネ�
   assert.deepEqual(JSON.parse(JSON.stringify(h.ui.SHARED_ISOLATED_STORAGE_KEYS)), [
     'app19_state_v1',
     'app19_session_snapshot_v1',
+    'app19_paper_history_v1',
     'app19_simple_mode_v1',
     'app19_lowercase_mode_v1',
   ]);
@@ -5409,6 +5419,7 @@ test('おまかせランタイム VM 検証: 誤答リトライ離脱消化・�
   };
 
   const FakeDate = class extends Date { static now() { return nowMs; } };
+  const paperHistory = [];
   const ctx = vm.createContext({
     OMAKASE_CYCLE_SIZE: 20,
     VALID_OMAKASE_GRADES: ['5', '4', '3', 'pre2', '2', 'pre1'],
@@ -5418,7 +5429,16 @@ test('おまかせランタイム VM 検証: 誤答リトライ離脱消化・�
     isPracticing: true,
     simpleMode: true,
     typedBuffer: '',
-    paperHistory: [],
+    paperHistory,
+    currentPaperQId: '',
+    PAPER_HISTORY_MAX_LINES: 100,
+    nextPaperQuestionId() { return 'q_test'; },
+    replacePaperHistory(next) {
+      paperHistory.length = 0;
+      if (Array.isArray(next)) for (const item of next) paperHistory.push(item);
+    },
+    trimPaperHistory: (arr) => (Array.isArray(arr) ? arr.slice() : []),
+    savePaperHistory() {},
     tapeLines: [],
     pendingTapeFeed: 0,
     sessionGymSolvedCount: 0,
@@ -5516,5 +5536,190 @@ test('おまかせランタイム VM 検証: 誤答リトライ離脱消化・�
   assert.equal(store.omakaseCycles['5'].cursor, 3, '新周期の先頭 3 問を消化して cursor=3');
   assert.equal(finishCalls, 1, '10 問ちょうどで完走');
 });
+
+test('フェーズ16 用紙印字履歴の問単位 FIFO トリム（40 問上限・最大 100 行キャップ・旧エントリ互換）', () => {
+  const { ui } = createUiHarness();
+  assert.equal(ui.PAPER_HISTORY_KEY, 'app19_paper_history_v1');
+  assert.equal(ui.PAPER_HISTORY_TTL_MS, 7 * 24 * 60 * 60 * 1000);
+  assert.equal(ui.PAPER_HISTORY_MAX_QUESTIONS, 40);
+  assert.equal(ui.PAPER_HISTORY_MAX_LINES, 100);
+
+  // 1. 41 問ぶん（Q1 は誤答→誤答→リトライ正解の 3 行、Q1 と Q2 の間にセパレータあり）
+  //    40 問上限を超えると Q1 の 3 行と先頭へ孤立したセパレータが丸ごと消え、Q2〜Q41 が残る
+  const entries = [
+    { text: '', ok: null, isBlank: true },
+    { text: '', ok: null, isSeparator: true, label: '★1 おまかせ' },
+    { text: 'APLE', ok: false, strike: true, isBlank: false, qId: 'q1', en: 'apple', ja: 'リンゴ' },
+    { text: 'APPL', ok: false, strike: true, isBlank: false, qId: 'q1', en: 'apple', ja: 'リンゴ' },
+    { text: 'APPLE', ok: true, strike: false, isBlank: false, isRetry: true, qId: 'q1', en: 'apple', ja: 'リンゴ' },
+    { text: '', ok: null, isSeparator: true, label: '★1 P2' },
+  ];
+  for (let i = 2; i <= 41; i++) {
+    entries.push({
+      text: `WORD${i}`,
+      ok: true,
+      strike: false,
+      isBlank: false,
+      qId: `q${i}`,
+      en: `word${i}`,
+      ja: `語${i}`,
+    });
+  }
+  const trimmed = JSON.parse(JSON.stringify(ui.trimPaperHistory(entries)));
+  assert.equal(trimmed.length, 40, 'Q1（3行）と直前/直後の孤立空行・セパレータが丸ごと消えて Q2〜Q41 の 40 行が残る');
+  assert.equal(trimmed[0].qId, 'q2');
+  assert.equal(trimmed[trimmed.length - 1].qId, 'q41');
+
+  // 2. 40 問ちょうど（ミス＋リトライ正解を含み行数は 41 行）は 1 問も削られない
+  const exact40 = [
+    { text: 'APLE', ok: false, strike: true, isBlank: false, qId: 'q1', en: 'apple', ja: 'リンゴ' },
+    { text: 'APPLE', ok: true, strike: false, isBlank: false, isRetry: true, qId: 'q1', en: 'apple', ja: 'リンゴ' },
+  ];
+  for (let i = 2; i <= 40; i++) {
+    exact40.push({ text: `W${i}`, ok: true, isBlank: false, qId: `q${i}`, en: `w${i}`, ja: `訳${i}` });
+  }
+  const kept40 = JSON.parse(JSON.stringify(ui.trimPaperHistory(exact40)));
+  assert.equal(kept40.length, 41, '40 問ちょうどなら誤答＋リトライ正解を含め全行保持');
+  assert.equal(kept40[0].text, 'APLE');
+  assert.equal(kept40[1].text, 'APPLE');
+
+  // 3. qId が無い旧エントリでも isRetry / 連続同語フォールバックで 1 問として数える
+  const legacy = [
+    { text: 'DOGG', ok: false, strike: true, isBlank: false, en: 'dog', ja: '犬' },
+    { text: 'DOG', ok: true, strike: false, isBlank: false, isRetry: true, en: 'dog', ja: '犬' },
+    { text: 'CATT', ok: false, strike: true, isBlank: false, en: 'cat', ja: '猫' },
+    { text: 'CAT', ok: true, strike: false, isBlank: false, en: 'cat', ja: '猫' },
+    { text: 'BIRD', ok: true, strike: false, isBlank: false, en: 'bird', ja: '鳥' },
+  ];
+  const legacyTrim = JSON.parse(JSON.stringify(ui.trimPaperHistory(legacy, { maxQuestions: 2, maxLines: 50 })));
+  assert.equal(legacyTrim.length, 3, '旧エントリの dog(2行) が丸ごと消え、cat(2行)+bird(1行) が残る');
+  assert.equal(legacyTrim[0].text, 'CATT');
+  assert.equal(legacyTrim[2].text, 'BIRD');
+
+  // 4. 空 Enter・試し打ち連打でも maxLines（100 行）を超えず、先頭の孤立空行・区切りも除去される
+  const spam = [];
+  for (let i = 0; i < 130; i++) {
+    if (i === 30) spam.push({ text: '', ok: null, isBlank: true });
+    else if (i === 31) spam.push({ text: '', ok: null, isSeparator: true, label: '★1 おまかせ' });
+    else spam.push({ text: `FREE${i}`, ok: null, isBlank: false });
+  }
+  const spamTrim = JSON.parse(JSON.stringify(ui.trimPaperHistory(spam)));
+  assert.ok(spamTrim.length <= 100, `最大 100 行以下: ${spamTrim.length}`);
+  assert.equal(spamTrim[0].text, 'FREE32', '100 行カット後に先頭へ孤立した空行・区切り行が掃除される');
+  assert.equal(spamTrim[spamTrim.length - 1].text, 'FREE129');
+});
+
+test('フェーズ16 用紙印字履歴のローカル保存／復元（7 日 TTL・ユーザー一致・不正破棄）', () => {
+  const { ui } = createUiHarness();
+  const baseNow = 1760100000000;
+  const rows = [
+    { text: '', ok: null, isBlank: true },
+    { text: 'APPLE', ok: true, isBlank: false, qId: 'q1', en: 'apple', ja: 'リンゴ' },
+    { text: '', ok: null, isSeparator: true, label: '★1 P2' },
+    { text: 'BOOK', ok: true, isBlank: false, qId: 'q2', en: 'book', ja: '本' },
+  ];
+
+  const rec = JSON.parse(JSON.stringify(ui.buildPaperHistoryRecord(rows, '  taro  ', baseNow)));
+  assert.equal(rec.version, 1);
+  assert.equal(rec.learnerNickname, 'taro');
+  assert.equal(rec.updatedAt, baseNow);
+  assert.equal(rec.entries.length, 3, '保存時に先頭の孤立空行が除去される');
+
+  // 同一ユーザー・7 日ちょうど以内は有効
+  const okAtLimit = JSON.parse(JSON.stringify(ui.evaluatePaperHistoryRecord(rec, 'taro', baseNow + ui.PAPER_HISTORY_TTL_MS)));
+  assert.equal(okAtLimit.valid, true);
+  assert.equal(okAtLimit.reason, 'ok');
+  assert.equal(okAtLimit.entries.length, 3);
+
+  // 7 日を 1ms でも超えたら期限切れ
+  const expired = JSON.parse(JSON.stringify(ui.evaluatePaperHistoryRecord(rec, 'taro', baseNow + ui.PAPER_HISTORY_TTL_MS + 1)));
+  assert.equal(expired.valid, false);
+  assert.equal(expired.reason, 'expired');
+
+  // 未来時刻（-60001ms 超）も期限不正として拒否
+  const futureBad = JSON.parse(JSON.stringify(ui.evaluatePaperHistoryRecord(rec, 'taro', baseNow - 60001)));
+  assert.equal(futureBad.valid, false);
+  assert.equal(futureBad.reason, 'expired');
+
+  // 別ユーザーは拒否
+  const mismatch = JSON.parse(JSON.stringify(ui.evaluatePaperHistoryRecord(rec, 'hanako', baseNow + 1000)));
+  assert.equal(mismatch.valid, false);
+  assert.equal(mismatch.reason, 'user_mismatch');
+
+  // バージョン不一致・配列欠落・updatedAt 不正は invalid
+  assert.equal(ui.evaluatePaperHistoryRecord({ version: 2, updatedAt: baseNow, entries: [] }, 'taro', baseNow).reason, 'invalid');
+  assert.equal(ui.evaluatePaperHistoryRecord({ version: 1, updatedAt: 0, entries: [] }, 'taro', baseNow).reason, 'invalid');
+  assert.equal(ui.evaluatePaperHistoryRecord({ version: 1, updatedAt: baseNow, entries: null }, 'taro', baseNow).reason, 'invalid');
+});
+
+test('フェーズ16 セッション区切り挿入の重複防止とコースラベル生成', () => {
+  const { ui } = createUiHarness();
+
+  // 1. 白紙・空行のみには区切りを入れない
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.appendSessionSeparatorIfNeeded([], '★1 おまかせ'))), []);
+  assert.equal(ui.appendSessionSeparatorIfNeeded([{ text: '', ok: null, isBlank: true }], '★1 おまかせ').length, 1);
+
+  // 2. 実質履歴があるときは 1 行追加、連続呼び出しでは末尾ラベルのみ最新へ更新（増殖防止）
+  const base = [{ text: 'APPLE', ok: true, isBlank: false, qId: 'q1', en: 'apple', ja: 'リンゴ' }];
+  const s1 = JSON.parse(JSON.stringify(ui.appendSessionSeparatorIfNeeded(base, '★1 おまかせ')));
+  assert.equal(s1.length, 2);
+  assert.equal(s1[1].isSeparator, true);
+  assert.equal(s1[1].label, '★1 おまかせ');
+
+  const s2 = JSON.parse(JSON.stringify(ui.appendSessionSeparatorIfNeeded(s1, '★2 名詞')));
+  assert.equal(s2.length, 2, '末尾が既にセパレータなら増やさない');
+  assert.equal(s2[1].isSeparator, true);
+  assert.equal(s2[1].label, '★2 名詞', '最新コース名へ上書き更新される');
+
+  // 3. formatPaperSessionLabel の各モード表記
+  assert.equal(ui.formatPaperSessionLabel({ grade: '5', mode: 'normal', part: 0 }, { coreParts: 14 }), '★1 おまかせ');
+  assert.equal(ui.formatPaperSessionLabel({ grade: '5', mode: 'normal', part: 2 }, { coreParts: 14 }), '★1 P2');
+  assert.equal(ui.formatPaperSessionLabel({ grade: '5', mode: 'normal', part: 15 }, { coreParts: 14 }), '★1 発展P15');
+  assert.equal(ui.formatPaperSessionLabel({ grade: '4', mode: 'pos', pos: 'noun', posTier: 'core' }), '★2 名詞');
+  assert.equal(ui.formatPaperSessionLabel({ grade: '4', mode: 'pos', pos: 'noun', posTier: 'extra' }), '★2 発展名詞');
+  assert.equal(ui.formatPaperSessionLabel({ grade: '3', mode: 'test' }), '★3 実力テスト');
+  assert.equal(ui.formatPaperSessionLabel({ mode: 'weak', weakScope: 'all' }), '全レベル 苦手');
+  assert.equal(ui.formatPaperSessionLabel({ mode: 'weak', weakScope: '4' }), '★2 苦手');
+});
+
+test('フェーズ16 静的契約: 通常スタート継続・共有端末隔離・区切り描画・カルテ印字履歴・ログアウト/切替白紙化', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 1. startPractice シグネチャ維持＋通常 UI 経路は resetVisual=false（印字継続）、?play=1 / __appTest は true 維持
+    assert.match(html, /async function startPractice\(opts, resetVisual = true, control = null\) \{/);
+    assert.match(html, /btnStart\?\.addEventListener\('click', \(\) => \{ requestGyroTiltPermission\(\); markUserInput\(\); startPractice\(null, false\); \}\);/);
+    assert.match(html, /if \(btn\.id === 'btn-start-course'\) \{[\s\S]*?startPractice\(draftCourse, false\);/);
+    assert.match(html, /if \(btn\.id === 'btn-res-retry'\) \{ closeAllSheets\(\); startPractice\(null, false\); return; \}/);
+    assert.match(html, /startPractice\(\{ part: Math\.min\(maxParts, \(Number\(quiz\.part\) \|\| 0\) \+ 1\) \}, false\);/);
+    assert.match(html, /document\.getElementById\('btn-karte-start-weak'\)\?\.addEventListener\('click', \(\) => \{\s*closeAllSheets\(\);\s*startPractice\(\{ mode: 'weak', weakScope: 'all' \}, false\);\s*\}\);/);
+    assert.match(html, /startPractice\(\{ grade: g, mode: 'normal', part, pos: safePos, count: 20 \}, false\);/);
+    assert.match(html, /pendingStartRequest = pendingReq \|\| \{ opts: null, resetVisual: false \};/);
+    assert.match(html, /await startPractice\(Object\.keys\(startOpts\)\.length \? startOpts : null, true, \{ skipConfirm: true, skipAuth: true \}\);/);
+
+    // 2. 共有端末隔離（savePaperHistory / clearPaperHistory / readEvaluatedPaperHistory の先頭で isSharedDevice ガード）
+    assert.match(html, /function savePaperHistory\(\) \{\s*if \(isSharedDevice\) return;/);
+    assert.match(html, /function clearPaperHistory\(\) \{\s*if \(isSharedDevice\) return;/);
+    assert.match(html, /function readEvaluatedPaperHistory\(\) \{\s*if \(isSharedDevice\) return \{ valid: false, reason: 'missing' \};/);
+
+    // 3. 用紙セパレータ描画と待機・紙ズーム時の簡易モード過去履歴表示
+    assert.match(html, /function drawPaperSessionSeparator\(ctx, label, y, rightEdge\) \{/);
+    assert.match(html, /const isSimpleHistory = !!simpleMode;/);
+    assert.match(html, /if \(entry\.isSeparator\) \{\s*drawPaperSessionSeparator\(paperCtx, entry\.label \|\| '', ly, sepRightEdge\);\s*continue;\s*\}/);
+
+    // 4. カルテ印字履歴（セパレータ除外・見出し更新・手動クリアボタン非設置）
+    assert.match(html, /const typedRows = paperHistory\.filter\(\(h\) => h && !h\.isBlank && !h\.isSeparator && h\.text\);/);
+    assert.match(html, /最近の印字履歴（計 \$\{typedRows\.length\}語）/);
+    assert.match(html, /まだタイプされた単語はありません。/);
+    assert.doesNotMatch(html, /用紙を白紙にする/, '手動クリアボタンは追加しない');
+
+    // 5. handleLogout・別ニックネーム切替時の白紙化と、起動時待機復元
+    const logoutBody = /function handleLogout\(opts\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(logoutBody, 'handleLogout 定義');
+    assert.match(logoutBody[1], /clearPaperHistory/);
+    assert.match(logoutBody[1], /paperHistory\.length = 0/);
+    assert.match(logoutBody[1], /app_reset_paper/);
+    assert.match(html, /if \(!resumedPractice\) \{\s*const paperEval = readEvaluatedPaperHistory\(\);/);
+  }
+});
+
 
 

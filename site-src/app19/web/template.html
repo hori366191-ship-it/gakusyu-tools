@@ -1513,6 +1513,21 @@
   };
   // 紙の物理行履歴（空ENTERによる空行も含め、1改行 = 1要素で Blood 側 paper_grow と 1:1 完全同期！）
   const paperHistory = [];
+  // 同一問題（初回答＋リトライ）をまとめる問グループ識別子（FIFO トリムの単位）
+  let paperQuestionSeq = 0;
+  let currentPaperQId = '';
+  function nextPaperQuestionId() {
+    paperQuestionSeq++;
+    currentPaperQId = `q_${Date.now().toString(36)}_${paperQuestionSeq}`;
+    return currentPaperQId;
+  }
+  function replacePaperHistory(nextEntries) {
+    paperHistory.length = 0;
+    if (!Array.isArray(nextEntries)) return;
+    for (let i = 0; i < nextEntries.length; i++) {
+      paperHistory.push(nextEntries[i]);
+    }
+  }
 
   // 発問ロール紙の品詞アイコン 10 区分（レトロ活版インク配色）
   const POS_BADGE = {
@@ -3553,9 +3568,200 @@
   const SHARED_ISOLATED_STORAGE_KEYS = [
     'app19_state_v1',
     'app19_session_snapshot_v1',
+    'app19_paper_history_v1',
     'app19_simple_mode_v1',
     'app19_lowercase_mode_v1',
   ];
+
+  // フェーズ16：端末ローカル限定の用紙印字履歴永続化（直近 40 問 / 最大 100 行 FIFO・7 日間 TTL・セッション区切り）
+  const PAPER_HISTORY_KEY = 'app19_paper_history_v1';
+  const PAPER_HISTORY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  const PAPER_HISTORY_MAX_QUESTIONS = 40;
+  const PAPER_HISTORY_MAX_LINES = 100;
+
+  function isPaperAnswerEntry(h) {
+    return Boolean(h && !h.isBlank && !h.isSeparator && (h.ok === true || h.ok === false));
+  }
+
+  function hasSubstantialPaperEntry(entries) {
+    if (!Array.isArray(entries)) return false;
+    for (let i = 0; i < entries.length; i++) {
+      const h = entries[i];
+      if (h && !h.isBlank && !h.isSeparator && String(h.text || '').trim()) return true;
+    }
+    return false;
+  }
+
+  function trimPaperHistory(entries, opts) {
+    if (!Array.isArray(entries) || entries.length === 0) return [];
+    const o = opts || {};
+    const maxQ = (Number.isFinite(Number(o.maxQuestions)) && Number(o.maxQuestions) > 0)
+      ? Math.floor(Number(o.maxQuestions))
+      : PAPER_HISTORY_MAX_QUESTIONS;
+    const maxL = (Number.isFinite(Number(o.maxLines)) && Number(o.maxLines) > 0)
+      ? Math.floor(Number(o.maxLines))
+      : PAPER_HISTORY_MAX_LINES;
+
+    let arr = [];
+    for (let i = 0; i < entries.length; i++) {
+      const h = entries[i];
+      if (h && typeof h === 'object') arr.push(Object.assign({}, h));
+    }
+
+    // 解答行を問グループ単位で束ね、上限問数を超えた最古の 1 問グループごと先頭から削除する
+    const groups = [];
+    let sepBetween = false;
+    for (let i = 0; i < arr.length; i++) {
+      const h = arr[i];
+      if (h.isSeparator) {
+        sepBetween = true;
+        continue;
+      }
+      if (!isPaperAnswerEntry(h)) continue;
+      const qId = (h.qId !== undefined && h.qId !== null && String(h.qId) !== '') ? String(h.qId) : '';
+      const wordKey = String(h.en || h.correctEn || '').trim().toLowerCase();
+      const prev = groups.length > 0 ? groups[groups.length - 1] : null;
+      let sameGroup = false;
+      if (prev) {
+        if (qId && prev.qId) {
+          sameGroup = (qId === prev.qId);
+        } else if (!sepBetween) {
+          if (h.isRetry) {
+            sameGroup = true;
+          } else if (prev.lastOk === false && wordKey && prev.wordKey && wordKey === prev.wordKey) {
+            sameGroup = true;
+          }
+        }
+      }
+      if (sameGroup) {
+        prev.lastIdx = i;
+        prev.lastOk = h.ok;
+        if (!prev.qId && qId) prev.qId = qId;
+        if (!prev.wordKey && wordKey) prev.wordKey = wordKey;
+      } else {
+        groups.push({ firstIdx: i, lastIdx: i, qId, wordKey, lastOk: h.ok });
+      }
+      sepBetween = false;
+    }
+
+    if (groups.length > maxQ) {
+      const dropGroup = groups[groups.length - maxQ - 1];
+      arr = arr.slice(dropGroup.lastIdx + 1);
+    }
+
+    if (arr.length > maxL) {
+      arr = arr.slice(arr.length - maxL);
+    }
+
+    while (arr.length > 0 && (arr[0].isBlank || arr[0].isSeparator)) {
+      arr.shift();
+    }
+    return arr;
+  }
+
+  function buildPaperHistoryRecord(entries, learnerNickname, nowMs) {
+    const now = (typeof nowMs === 'number' && Number.isFinite(nowMs)) ? nowMs : Date.now();
+    const trimmed = trimPaperHistory(entries);
+    return {
+      version: 1,
+      learnerNickname: String(learnerNickname || '').trim(),
+      updatedAt: now,
+      entries: trimmed,
+    };
+  }
+
+  function evaluatePaperHistoryRecord(raw, currentNickname, nowMs) {
+    if (!raw || typeof raw !== 'object' || raw.version !== 1 || !Array.isArray(raw.entries)) {
+      return { valid: false, reason: 'invalid' };
+    }
+    const updatedAt = Number(raw.updatedAt);
+    const now = (typeof nowMs === 'number' && Number.isFinite(nowMs)) ? nowMs : Date.now();
+    if (!Number.isFinite(updatedAt) || updatedAt <= 0) {
+      return { valid: false, reason: 'invalid' };
+    }
+    const age = now - updatedAt;
+    if (age < -60000 || age > PAPER_HISTORY_TTL_MS) {
+      return { valid: false, reason: 'expired' };
+    }
+    const recNick = String(raw.learnerNickname || '').trim();
+    const curNick = String(currentNickname || '').trim();
+    if (recNick !== curNick) {
+      return { valid: false, reason: 'user_mismatch' };
+    }
+    const trimmed = trimPaperHistory(raw.entries);
+    return { valid: true, reason: 'ok', entries: trimmed };
+  }
+
+  function appendSessionSeparatorIfNeeded(entries, label) {
+    const arr = [];
+    if (Array.isArray(entries)) {
+      for (let i = 0; i < entries.length; i++) {
+        const h = entries[i];
+        if (h && typeof h === 'object') arr.push(Object.assign({}, h));
+      }
+    }
+    if (!hasSubstantialPaperEntry(arr)) return arr;
+    const cleanLabel = String(label || '').trim();
+    const last = arr[arr.length - 1];
+    if (last && last.isSeparator) {
+      last.label = cleanLabel;
+      return arr;
+    }
+    arr.push({
+      text: '',
+      ok: null,
+      strike: false,
+      isBlank: false,
+      isSeparator: true,
+      label: cleanLabel,
+      en: '',
+      ja: '',
+      hinted: false,
+    });
+    return arr;
+  }
+
+  function formatPaperSessionLabel(q, meta, gradesList, posList) {
+    const cfg = (q && typeof q === 'object') ? q : {};
+    const mode = (cfg.mode === 'weak' || cfg.mode === 'pos' || cfg.mode === 'test') ? cfg.mode : 'normal';
+    const resolveGradeShort = (gid) => {
+      const id = String(gid || '');
+      if (Array.isArray(gradesList)) {
+        const found = gradesList.find((g) => g && String(g.id) === id);
+        if (found && found.short) return String(found.short);
+      }
+      return CORNER_GRADE_SHORT[id] || '';
+    };
+    if (mode === 'weak') {
+      const scope = String(cfg.weakScope || 'all');
+      if (scope === 'all') return '全レベル 苦手';
+      const ws = resolveGradeShort(scope);
+      return ws ? `${ws} 苦手` : '全レベル 苦手';
+    }
+    const gradeId = CORNER_GRADE_SHORT[String(cfg.grade)] ? String(cfg.grade) : '5';
+    let label = resolveGradeShort(gradeId) || CORNER_GRADE_SHORT['5'];
+    if (mode === 'pos') {
+      const pid = String(cfg.pos || 'noun');
+      let posLabel = '';
+      if (Array.isArray(posList)) {
+        const found = posList.find((p) => p && String(p.id) === pid);
+        if (found && found.label) posLabel = String(found.label);
+      }
+      if (!posLabel) posLabel = CORNER_POS_LABEL[pid] || CORNER_POS_LABEL.noun;
+      label += (cfg.posTier === 'extra') ? ` 発展${posLabel}` : ` ${posLabel}`;
+    } else if (mode === 'test') {
+      label += ' 実力テスト';
+    } else {
+      const part = Math.max(0, Math.min(500, Math.floor(Number(cfg.part) || 0)));
+      const m = (meta && typeof meta === 'object') ? meta : null;
+      const coreParts = (m && Number(m.coreParts) > 0)
+        ? Number(m.coreParts)
+        : (m && Number(m.parts) > 0 ? Number(m.parts) : (CORNER_GRADE_CORE_PARTS[gradeId] || 0));
+      if (part > 0) label += (coreParts > 0 && part > coreParts) ? ` 発展P${part}` : ` P${part}`;
+      else label += ' おまかせ';
+    }
+    return label;
+  }
 
   function resolveAuthFormAttrs(isShared, authMode) {
     const isReg = authMode !== 'login';
@@ -4064,6 +4270,37 @@
     return evaluateSessionSnapshot(migrated, store.learner?.nickname || '', Date.now());
   }
 
+  // フェーズ16：端末ローカル限定の印字履歴（7 日 TTL・40 問 / 100 行 FIFO・共有端末は一切読み書きしない）
+  function savePaperHistory() {
+    if (isSharedDevice) return;
+    try {
+      const rec = buildPaperHistoryRecord(paperHistory, store.learner?.nickname || '', Date.now());
+      if (!rec.entries.length) {
+        localStorage.removeItem(PAPER_HISTORY_KEY);
+        return;
+      }
+      localStorage.setItem(PAPER_HISTORY_KEY, JSON.stringify(rec));
+    } catch (_) {}
+  }
+
+  function clearPaperHistory() {
+    if (isSharedDevice) return;
+    try { localStorage.removeItem(PAPER_HISTORY_KEY); } catch (_) {}
+  }
+
+  function readEvaluatedPaperHistory() {
+    if (isSharedDevice) return { valid: false, reason: 'missing' };
+    let raw = null;
+    try {
+      const s = localStorage.getItem(PAPER_HISTORY_KEY);
+      if (!s) return { valid: false, reason: 'missing' };
+      raw = JSON.parse(s);
+    } catch (_) {
+      return { valid: false, reason: 'invalid' };
+    }
+    return evaluatePaperHistoryRecord(raw, store.learner?.nickname || '', Date.now());
+  }
+
   // 指定範囲の苦手単語一覧を返す（ロード済み級から抽出。件数判定には getWeakWordIds を使用）
   function getWeakWords(scope) {
     const s = scope || 'all';
@@ -4341,6 +4578,7 @@
     quiz.weakClearedNow = 0;
     quiz.finished = false;
     typedBuffer = '';
+    nextPaperQuestionId();
     const first = currentWord();
     const firstItem = makePromptTapeItem(first);
     if (resetVisual) {
@@ -4355,12 +4593,22 @@
         playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, 0.08);
       }
     } else {
+      // 前の印字を残したまま継続し、実質履歴がある場合は薄いセッション区切り行を 1 行挟む
+      const sessionLabel = formatPaperSessionLabel(quiz, getGradeMeta(quiz.grade), GRADES, POS_LIST);
+      let nextPaper = trimPaperHistory(paperHistory);
+      nextPaper = appendSessionSeparatorIfNeeded(nextPaper, sessionLabel);
+      nextPaper = trimPaperHistory(nextPaper);
+      replacePaperHistory(nextPaper);
       tapeLines.unshift(firstItem);
       if (tapeLines.length > 28) tapeLines.length = 28;
+      // キャリッジ先頭・物理紙長・巻き戻し位置 0 を無音同期（直後の VIEW_PLAY_ZOOM 遷移補間は維持）
+      wasmExports?.app_restore_paper_state?.(appHandle, 0, paperHistory.length, tapeGrowAccum);
+      resetPaperViewTracking();
       if (!simpleMode) {
         pendingTapeFeed += promptFeedLines(firstItem);
         playSfx(SND_PRINTER_FEED, 0.80, 0.48, 1.0, 0.08);
       }
+      savePaperHistory();
     }
     updateTopChip();
     markTapeDirty();
@@ -4514,6 +4762,8 @@
     wasmExports?.app_set_view?.(appHandle, viewMode);
     // 終了時（ズームアウト・視点切替・シャドウ更新）の直後スパイクを適応判定から除外
     markAdaptiveCameraTransition(ADAPTIVE_PLAY_ZOOM_SKIP_FRAMES);
+    // 待機画面復帰時に現在行の下線・進行中お題を消し、過去履歴を簡易モード設定どおり再描画する
+    markPaperFullDirty();
     // ズームアウト開始時に保留中の用紙ミップを 1 回だけ確定して LINEAR_MIPMAP_LINEAR へ復帰
     flushPaperMipIfDirty();
     saveSessionSnapshot();
@@ -5201,6 +5451,58 @@
     ctx.restore();
   }
 
+  // セッション開始時の控えめな 1 行区切り線（羊皮紙に馴染むセピア調の破線＋中央コース名）
+  function drawPaperSessionSeparator(ctx, label, y, rightEdge) {
+    const MINCHO_FONT = '"Shippori Mincho", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "BIZ UDPMincho", "Noto Serif JP", Georgia, serif';
+    const leftX = Math.max(120, Math.round(PAPER_MARGIN_X - 18));
+    const rightX = Math.max(leftX + 120, Math.round(Number(rightEdge) || 934));
+    const cx = (leftX + rightX) * 0.5;
+    const clean = String(label || '').trim();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(104, 78, 48, 0.46)';
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([8, 6]);
+
+    if (clean) {
+      const fontSize = 24;
+      ctx.font = `600 ${fontSize}px ${MINCHO_FONT}`;
+      const maxLabelW = Math.max(80, (rightX - leftX) - 96);
+      const measuredW = Math.min(maxLabelW, ctx.measureText(clean).width);
+      const padX = 16;
+      const gapL = Math.max(leftX, cx - measuredW * 0.5 - padX);
+      const gapR = Math.min(rightX, cx + measuredW * 0.5 + padX);
+
+      if (gapL > leftX + 12) {
+        ctx.beginPath();
+        ctx.moveTo(leftX, y);
+        ctx.lineTo(gapL, y);
+        ctx.stroke();
+      }
+      if (rightX > gapR + 12) {
+        ctx.beginPath();
+        ctx.moveTo(gapR, y);
+        ctx.lineTo(rightX, y);
+        ctx.stroke();
+      }
+
+      ctx.setLineDash([]);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(34, 24, 14, 0.14)';
+      ctx.fillText(clean, cx + 0.6, y + 0.7, maxLabelW);
+      ctx.fillStyle = 'rgba(92, 66, 38, 0.80)';
+      ctx.fillText(clean, cx, y, maxLabelW);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(leftX, y);
+      ctx.lineTo(rightX, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // フェーズ7 P7-5：用紙テクスチャ更新の入口（部分更新が前提不成立なら全面へ安全フォールバック）
   function renderPaperTexture(mode) {
     if (!isGlReady() || !wasmExports || !appHandle || !paperCtx) return;
@@ -5293,7 +5595,8 @@
     }
 
     const k = paperHistory.length;
-    const isSimplePaper = simpleMode && isPracticing;
+    // 過去履歴の日本語訳・品詞バッジ・赤ペン正解は簡易モード ON なら待機画面・紙ズーム中でも表示する
+    const isSimpleHistory = !!simpleMode;
     const currentAspect = getCurrentViewportAspect();
     const isStackedViewport = isSimpleStackedViewport({ simpleMode, aspect: currentAspect });
     const activeTarget = isPracticing && !quiz.finished ? currentWord() : null;
@@ -5307,6 +5610,7 @@
     // スマホ縦 2 段時は直前履歴がペーパーベイル金属バー（1783〜1809）に隠れないよう 2 行ぶん上へ逃がし、右端は 840px 内に収める
     const stackOffset = isStackedActive ? (PAPER_LINE_STEP * 2) : 0;
     const historyLayoutExtra = isStackedViewport ? { maxRightEdge: SIMPLE_STACKED_RIGHT_EDGE } : null;
+    const sepRightEdge = isStackedViewport ? SIMPLE_STACKED_RIGHT_EDGE : 934;
     lastSimpleStackedViewport = isStackedViewport;
     // フェーズ6：長履歴の巻き戻し用に全描画 Y を paperViewBase 行ぶん下へシフトする
     const paperViewShift = paperViewBase * PAPER_LINE_STEP;
@@ -5317,17 +5621,22 @@
     if (titleY > -60 && titleY < h + 240) {
       drawPaperHeader(paperCtx, w, titleY);
     }
-    // 確定済み全履歴（空行含む・金属バーの下をくぐって画面上端外まで連綿と上へ積み上がる！）
+    // 確定済み全履歴（空行・セッション区切り含む・金属バーの下をくぐって画面上端外まで連綿と上へ積み上がる！）
     for (let i = k - 1; i >= 0; i--) {
       const ly = PAPER_ACTIVE_Y - (k - i) * PAPER_LINE_STEP - stackOffset + paperViewShift;
       if (ly < -50) break;
       if (ly > h + 60) continue;
       const entry = paperHistory[i];
-      if (!entry || entry.isBlank || !entry.text) continue;
+      if (!entry || entry.isBlank) continue;
+      if (entry.isSeparator) {
+        drawPaperSessionSeparator(paperCtx, entry.label || '', ly, sepRightEdge);
+        continue;
+      }
+      if (!entry.text) continue;
       const dispText = formatTypedDisplay(entry.text, lowercaseMode);
       const searchWord = resolveWordForSearch(entry);
       const mark = entry.ok === true ? 'ok' : (entry.ok === false ? 'ng' : null);
-      if (isSimplePaper && entry.ok === false) {
+      if (isSimpleHistory && entry.ok === false) {
         const lay = computeSimplePaperRowLayout(Object.assign({ kind: 'wrong', charCount: dispText.length }, historyLayoutExtra));
         drawTypewriterLineLeft(paperCtx, dispText, ly, 46, 'ng', !!entry.strike, lay.charStep, lay.markX);
         let rightStart = lay.rightStartX;
@@ -5339,10 +5648,10 @@
         }
         const corrEn = entry.correctEn || entry.en || '';
         if (corrEn && (lay.rightEdge - rightStart) >= 88) {
-          const isImmediateRetry = (i === k - 1 && quiz.retryMode);
+          const isImmediateRetry = (isPracticing && i === k - 1 && quiz.retryMode);
           drawSimpleCorrectionColumn(paperCtx, corrEn, rightStart, lay.rightEdge, ly, isImmediateRetry ? 0.98 : 0.72);
         }
-      } else if (isSimplePaper && entry.ok === true) {
+      } else if (isSimpleHistory && entry.ok === true) {
         const lay = computeSimplePaperRowLayout(Object.assign({ kind: 'correct', charCount: dispText.length }, historyLayoutExtra));
         drawTypewriterLineLeft(paperCtx, dispText, ly, 46, 'ok', false, lay.charStep, lay.markX);
         let rightStart = lay.rightStartX;
@@ -7481,6 +7790,13 @@
           if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
           if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
           if (typeof clearSessionSnapshot === 'function') clearSessionSnapshot();
+          if (typeof clearPaperHistory === 'function') clearPaperHistory();
+          if (typeof paperHistory !== 'undefined' && Array.isArray(paperHistory)) paperHistory.length = 0;
+          if (typeof wasmExports !== 'undefined' && wasmExports?.app_reset_paper && typeof appHandle !== 'undefined' && appHandle) {
+            wasmExports.app_reset_paper(appHandle);
+          }
+          if (typeof resetPaperViewTracking === 'function') resetPaperViewTracking();
+          if (typeof markPaperFullDirty === 'function') markPaperFullDirty();
           if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
         }
         authGeneration++;
@@ -7549,6 +7865,13 @@
       if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
       if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
       if (typeof clearSessionSnapshot === 'function') clearSessionSnapshot();
+      if (typeof clearPaperHistory === 'function') clearPaperHistory();
+      if (typeof paperHistory !== 'undefined' && Array.isArray(paperHistory)) paperHistory.length = 0;
+      if (typeof wasmExports !== 'undefined' && wasmExports?.app_reset_paper && typeof appHandle !== 'undefined' && appHandle) {
+        wasmExports.app_reset_paper(appHandle);
+      }
+      if (typeof resetPaperViewTracking === 'function') resetPaperViewTracking();
+      if (typeof markPaperFullDirty === 'function') markPaperFullDirty();
       if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
     }
     authGeneration++;
@@ -7627,6 +7950,13 @@
     saveStore();
     if (typeof clearConfirmedLearner === 'function') clearConfirmedLearner();
     if (typeof clearSessionSnapshot === 'function') clearSessionSnapshot();
+    if (typeof clearPaperHistory === 'function') clearPaperHistory();
+    if (typeof paperHistory !== 'undefined' && Array.isArray(paperHistory)) paperHistory.length = 0;
+    if (typeof wasmExports !== 'undefined' && wasmExports?.app_reset_paper && typeof appHandle !== 'undefined' && appHandle) {
+      wasmExports.app_reset_paper(appHandle);
+    }
+    if (typeof resetPaperViewTracking === 'function') resetPaperViewTracking();
+    if (typeof markPaperFullDirty === 'function') markPaperFullDirty();
     if (typeof resetGymnopedieSession === 'function') resetGymnopedieSession();
     // 共有端末: 交代時に再度 readonly を付与し、サイレントサインインの自動提示も抑止する
     if (isSharedDevice) {
@@ -8144,6 +8474,7 @@
     quiz.usedHintThisWord = false;
     quiz.wordStartedAt = performance.now();
     refillOmakaseQueueIfNeeded();
+    nextPaperQuestionId();
     if (quiz.index >= quiz.queue.length) {
       finishSession();
       return;
@@ -8170,6 +8501,12 @@
     // 待機モード中は自由に試し打ち＆空ENTER連打でも物理紙送りと完全同期して全文字が上へ移動！
     if (!isPracticing) {
       paperHistory.push({ text: answer, ok: null, strike: false, isBlank: !answer, en: '', ja: '', hinted: false });
+      if (answer) {
+        replacePaperHistory(trimPaperHistory(paperHistory));
+        savePaperHistory();
+      } else if (paperHistory.length > PAPER_HISTORY_MAX_LINES) {
+        replacePaperHistory(trimPaperHistory(paperHistory));
+      }
       markPaperFullDirty();
       return;
     }
@@ -8179,9 +8516,12 @@
       return;
     }
 
-    // 空ENTER時はクイズ進行せず、物理紙送りどおり空行を1行追加（THE BEGINNING含む全文字が必ず紙と一緒に上へ移動！）
+    // 空ENTER時はクイズ進行せず、物理紙送りどおり空行を1行追加（全文字が必ず紙と一緒に上へ移動！）
     if (!answer) {
       paperHistory.push({ text: '', ok: null, strike: false, isBlank: true, en: '', ja: '', hinted: false });
+      if (paperHistory.length > PAPER_HISTORY_MAX_LINES) {
+        replacePaperHistory(trimPaperHistory(paperHistory));
+      }
       markPaperFullDirty();
       return;
     }
@@ -8240,13 +8580,15 @@
         pushWordRecordAsync(target.id, true, usedHint, elapsedMs, omakaseCyclePayload);
       }
 
-      // タイプライター用紙へ正解行を印字（簡易モード用の品詞・語数メタデータも保持）
+      // タイプライター用紙へ正解行を印字（同一問の qId と簡易モード用の品詞・語数メタデータも保持）
+      if (!currentPaperQId) nextPaperQuestionId();
       paperHistory.push({
         text: answer,
         ok: true,
         strike: false,
         isBlank: false,
         isRetry: quiz.retryMode,
+        qId: currentPaperQId,
         en: target.en,
         correctEn: target.en,
         ja: target.ja,
@@ -8255,6 +8597,8 @@
         tier: target.tier === 'extra' ? 'extra' : 'core',
         hinted: usedHint,
       });
+      replacePaperHistory(trimPaperHistory(paperHistory));
+      savePaperHistory();
       playSfx(SND_BELL, 0.80, -0.06, 1.0, bellDelaySec);
 
       // 正解スペルを打ち終えたので次の問題へ進む！
@@ -8264,6 +8608,7 @@
       quiz.usedHintThisWord = false;
       quiz.wordStartedAt = performance.now();
       refillOmakaseQueueIfNeeded();
+      nextPaperQuestionId();
 
       const hasNext = quiz.index < quiz.queue.length;
       if (hasNext) {
@@ -8283,11 +8628,13 @@
     } else {
       // スペル誤答：タイプライター用紙へ「赤インク横一本取り消し線＋赤×」（簡易モードでは右余白に赤字正解スペル添削）を引き、
       // 通常モードの右側印刷機は深紅の「→ 正解スペル」を印字してリトライ待機！
+      if (!currentPaperQId) nextPaperQuestionId();
       paperHistory.push({
         text: answer,
         ok: false,
         strike: true,
         isBlank: false,
+        qId: currentPaperQId,
         en: target.en,
         correctEn: target.en,
         ja: target.ja,
@@ -8296,6 +8643,8 @@
         tier: target.tier === 'extra' ? 'extra' : 'core',
         hinted: usedHint,
       });
+      replacePaperHistory(trimPaperHistory(paperHistory));
+      savePaperHistory();
       playSfx(SND_BEEP_ERR, 0.76, 0.16, 1.0, bellDelaySec);
 
       if (!quiz.retryMode) {
@@ -8511,7 +8860,7 @@
     if (!nick || !sheetConfirmUser) return false;
     const accent = getLearnerAccent(nick);
     closeAllSheets();
-    pendingStartRequest = pendingReq || { opts: null, resetVisual: true };
+    pendingStartRequest = pendingReq || { opts: null, resetVisual: false };
     if (confirmUserCardEl) {
       confirmUserCardEl.style.setProperty('--confirm-ink', accent.ink);
       confirmUserCardEl.style.setProperty('--confirm-line', accent.paperLine);
@@ -9167,18 +9516,18 @@
           }).join('')}</div>`;
         document.getElementById('btn-karte-start-weak')?.addEventListener('click', () => {
           closeAllSheets();
-          startPractice({ mode: 'weak', weakScope: 'all' }, true);
+          startPractice({ mode: 'weak', weakScope: 'all' }, false);
         });
       }
     } else if (activeKarteTab === 'search') {
       renderKarteSearchTab();
     } else {
-      const typedRows = paperHistory.filter((h) => h && !h.isBlank && h.text);
+      const typedRows = paperHistory.filter((h) => h && !h.isBlank && !h.isSeparator && h.text);
       if (!typedRows.length) {
-        body.innerHTML = `<div style="padding:18px;text-align:center;color:#5b462d">まだこのセッションでタイプされた単語はありません。</div>`;
+        body.innerHTML = `<div style="padding:18px;text-align:center;color:#5b462d">まだタイプされた単語はありません。</div>`;
       } else {
         body.innerHTML = `
-          <div style="font-size:12px;font-weight:700;margin-bottom:6px">今回の印字履歴（計 ${typedRows.length}語）</div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px">最近の印字履歴（計 ${typedRows.length}語）</div>
           <div class="weak-list">${typedRows.slice().reverse().map((h, i) =>
             `<div class="weak-item"><span class="weak-item-main">#${typedRows.length - i} <span class="weak-en">${formatTypedDisplay(h.text, lowercaseMode)}</span>${h.ok === false ? ` → ${h.en}` : ''}${h.ja ? `（${h.ja}）` : ''}${tierExtraBadgeHtml(h.tier)}</span><span class="weak-item-actions"><span class="weak-badge">${h.ok === true ? '✓ 正解' : h.ok === false ? '× ミス' : '試し打ち'}</span>${renderWordSearchLinkHtml(h)}</span></div>`
           ).join('')}</div>`;
@@ -9319,7 +9668,7 @@
       draftCourse.hintEnabled = chkHintEnable ? chkHintEnable.checked : true;
       commitDraftCourseChange();
       closeAllSheets();
-      startPractice(draftCourse, true);
+      startPractice(draftCourse, false);
       return;
     }
     if (btn.dataset.authMode) {
@@ -9390,7 +9739,7 @@
       const part = parseInt(btn.dataset.practicePart, 10) || 1;
       const safePos = PREF_POS.includes(String(quiz.pos)) ? String(quiz.pos) : 'noun';
       closeAllSheets();
-      startPractice({ grade: g, mode: 'normal', part, pos: safePos, count: 20 }, true);
+      startPractice({ grade: g, mode: 'normal', part, pos: safePos, count: 20 }, false);
       return;
     }
     if (btn.dataset.ktab) {
@@ -9417,11 +9766,11 @@
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.close) { closeAllSheets(); return; }
-    if (btn.id === 'btn-res-retry') { closeAllSheets(); startPractice(null, true); return; }
+    if (btn.id === 'btn-res-retry') { closeAllSheets(); startPractice(null, false); return; }
     if (btn.id === 'btn-res-next') {
       closeAllSheets();
       const maxParts = Math.max(1, getGradeMeta(quiz.grade).parts || 1);
-      startPractice({ part: Math.min(maxParts, (Number(quiz.part) || 0) + 1) }, true);
+      startPractice({ part: Math.min(maxParts, (Number(quiz.part) || 0) + 1) }, false);
       return;
     }
     if (btn.id === 'btn-res-switch') { performSharedSwitch(); return; }
@@ -9444,7 +9793,7 @@
       if (pending) {
         startPractice(pending.opts, pending.resetVisual, { skipConfirm: true });
       } else {
-        startPractice(null, true, { skipConfirm: true });
+        startPractice(null, false, { skipConfirm: true });
       }
       return;
     }
@@ -9454,7 +9803,7 @@
     }
   });
   // フェーズ12：iOS/iPadOS はユーザー操作の同期イベント直下で 1 セッション 1 回だけジャイロ許可を要求（練習開始は妨げない）
-  btnStart?.addEventListener('click', () => { requestGyroTiltPermission(); markUserInput(); startPractice(null, true); });
+  btnStart?.addEventListener('click', () => { requestGyroTiltPermission(); markUserInput(); startPractice(null, false); });
   btnSharedSwitch?.addEventListener('click', () => { markUserInput(); performSharedSwitch(); });
   btnUserBadge?.addEventListener('click', () => { markUserInput(); openCourseSheet({ focusAuth: true }); });
   btnExitPlay?.addEventListener('click', () => { markUserInput(); stopPractice(); });
@@ -10775,6 +11124,7 @@
       for (let i = 0; i < 45; i++) wasmExports.app_frame(appHandle, 0.04, 0);
     } else {
       // 折りたたみスマホ開閉・再読み込み時の短時間セッション自動復元（30分以内・同一ユーザーのみ）
+      let resumedPractice = false;
       const snapEval = readEvaluatedSessionSnapshot();
       if (!snapEval.valid) {
         if (snapEval.reason !== 'missing') {
@@ -10836,11 +11186,18 @@
             quiz.weakClearedNow = Math.max(0, Number(q.weakClearedNow) || 0);
             quiz.finished = false;
             typedBuffer = String(snap.typedBuffer || '').slice(0, 22);
-            paperHistory.length = 0;
-            if (Array.isArray(snap.paperHistory)) {
-              for (let i = 0; i < snap.paperHistory.length; i++) {
-                paperHistory.push(Object.assign({}, snap.paperHistory[i]));
+            replacePaperHistory(trimPaperHistory(Array.isArray(snap.paperHistory) ? snap.paperHistory : []));
+            if (quiz.retryMode) {
+              let retryQId = '';
+              for (let i = paperHistory.length - 1; i >= 0; i--) {
+                if (isPaperAnswerEntry(paperHistory[i]) && paperHistory[i].qId) {
+                  retryQId = String(paperHistory[i].qId);
+                  break;
+                }
               }
+              currentPaperQId = retryQId || nextPaperQuestionId();
+            } else {
+              nextPaperQuestionId();
             }
             tapeLines = Array.isArray(snap.tapeLines) ? snap.tapeLines.slice(0, 28) : [];
             pendingTapeFeed = 0;
@@ -10859,7 +11216,21 @@
             markPaperFullDirty();
             markTapeDirty();
             flushDynamicTextures();
+            resumedPractice = true;
           }
+        }
+      }
+      // 練習途中再開でない待機画面起動時は、端末ローカル印字履歴（7 日以内・同一ユーザー）を用紙へ復元する
+      if (!resumedPractice) {
+        const paperEval = readEvaluatedPaperHistory();
+        if (paperEval.valid && paperEval.entries.length > 0) {
+          replacePaperHistory(paperEval.entries);
+          wasmExports.app_restore_paper_state?.(appHandle, 0, paperHistory.length, 0);
+          resetPaperViewTracking();
+          markPaperFullDirty();
+          flushDynamicTextures();
+        } else if (!paperEval.valid && paperEval.reason !== 'missing') {
+          clearPaperHistory();
         }
       }
     }

@@ -1957,7 +1957,7 @@ test('フェーズ15 静的契約: コースシート即時反映・ヒントcha
     assert.match(stopBody[1], /syncCornerCourseLabel\(\);/);
     // 5. 検索結果「このパートで練習」が pos: 'all' を渡さず PREF_POS へ正規化する
     assert.doesNotMatch(html, /startPractice\(\{ grade: g, mode: 'normal', part, pos: 'all', count: 20 \}/);
-    assert.match(html, /const safePos = PREF_POS\.includes\(String\(quiz\.pos\)\) \? String\(quiz\.pos\) : 'noun';\s*\n\s*closeAllSheets\(\);\s*\n\s*startPractice\(\{ grade: g, mode: 'normal', part, pos: safePos, count: 20 \}, true\);/);
+    assert.match(html, /const safePos = PREF_POS\.includes\(String\(quiz\.pos\)\) \? String\(quiz\.pos\) : 'noun';\s*\n\s*closeAllSheets\(\);\s*\n\s*startPractice\(\{ grade: g, mode: 'normal', part, pos: safePos, count: 20 \}, false\);/);
   }
 });
 
