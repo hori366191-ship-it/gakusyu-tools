@@ -64,5 +64,6 @@
 | `site-worker` 検証・ヘッドレス確認・ポータルカード追加・Drive git バックアップ | `docs/ops-and-verify-guide.md` |
 | テーマ機構（`標準`/`ポップ`/`フォレスト`）・`design-lab/` 試作手順 | `docs/theme-and-design-lab.md` |
 | CI テスト並列化・ローカル一括テスト実行 | `docs/CIテスト並列化.md` |
+| Blood 3D 教材の共通ホスト基盤化方針（`app20` 以降・パターン B 計画） | `docs/blood-3d-shared-host-plan.md` |
 | `app14` のモード切替・TTS ボイス規定・UI ルール | `site/app14/README.md` |
 | 権限・ガード・認証・変更履歴の正本仕様 | `仕様書_移行案.md` |
