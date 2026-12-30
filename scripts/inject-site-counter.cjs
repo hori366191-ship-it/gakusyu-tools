@@ -16,8 +16,8 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 const SITE = path.join(ROOT, 'site');
 const DEFAULT_DIR = path.join(ROOT, '_pages');
-const DEFAULT_ENDPOINT = 'https://olivekitchen83.sakura.ne.jp/lab/wp-json/kcl/v1/ping';
-const MARKER = '<!-- kcl-page-ping -->';
+const DEFAULT_ENDPOINT = 'https://olivekitchen83.sakura.ne.jp/lab/wp-json/kcl/v1/sync';
+const MARKER = '<!-- kcl-page-sync -->';
 
 // 計測対象から除外する相対パス（/ 区切り）
 const EXCLUDED_RELATIVE_PATHS = new Set([
@@ -147,8 +147,8 @@ function buildInlineScript(endpoint) {
     'var skip=false;try{skip=localStorage.getItem("kcl_no_count")==="1";}catch(e){}' +
     'if(skip)return;' +
     'var u=' + endpointLiteral + ',b=JSON.stringify({s:"pages",p:location.pathname});' +
-    'if(navigator.sendBeacon){navigator.sendBeacon(u,new Blob([b],{type:"text/plain"}));}' +
-    'else if(typeof fetch==="function"){var r=fetch(u,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain"},body:b});if(r&&r.catch)r.catch(function(){});}' +
+    'if(typeof fetch==="function"){var r=fetch(u,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain"},body:b});if(r&&r.catch)r.catch(function(){});}' +
+    'else if(typeof XMLHttpRequest==="function"){var x=new XMLHttpRequest();x.open("POST",u,true);x.setRequestHeader("Content-Type","text/plain");x.send(b);}' +
     '}catch(e){}})();'
   );
 }

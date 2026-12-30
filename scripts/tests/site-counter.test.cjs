@@ -118,6 +118,7 @@ function runInjectedScript(jsCode, opts) {
   const storage = new Map(Object.entries((opts && opts.initialStorage) || {}));
   const beaconCalls = [];
   const fetchCalls = [];
+  const xhrCalls = [];
   const replaceCalls = [];
   const appendedNodes = [];
   const timers = [];
@@ -133,6 +134,23 @@ function runInjectedScript(jsCode, opts) {
       if (idx !== -1) appendedNodes.splice(idx, 1);
       node.parentNode = null;
     }
+  };
+
+  // XMLHttpRequest の軽量モック
+  function MockXMLHttpRequest() {
+    this._record = { method: null, url: null, async: null, headers: {}, body: null };
+  }
+  MockXMLHttpRequest.prototype.open = function open(method, url, isAsync) {
+    this._record.method = method;
+    this._record.url = url;
+    this._record.async = isAsync;
+  };
+  MockXMLHttpRequest.prototype.setRequestHeader = function setRequestHeader(name, value) {
+    this._record.headers[name] = value;
+  };
+  MockXMLHttpRequest.prototype.send = function send(data) {
+    this._record.body = data;
+    xhrCalls.push(this._record);
   };
 
   const sandbox = {
@@ -171,18 +189,39 @@ function runInjectedScript(jsCode, opts) {
             return true;
           }
         },
-    fetch(url, init) {
-      fetchCalls.push({ url, init });
-      return Promise.resolve();
-    },
     setTimeout(fn, ms) {
       timers.push({ fn, ms });
       return timers.length;
     }
   };
 
+  if (!(opts && opts.noFetch)) {
+    sandbox.fetch = function mockFetch(url, init) {
+      fetchCalls.push({ url, init });
+      if (opts && opts.fetchReject) {
+        return Promise.reject(new Error('network error'));
+      }
+      return Promise.resolve();
+    };
+  }
+
+  if (!(opts && opts.noXhr)) {
+    sandbox.XMLHttpRequest = MockXMLHttpRequest;
+  }
+
   vm.runInNewContext(jsCode, sandbox);
-  return { storage, beaconCalls, fetchCalls, replaceCalls, appendedNodes, timers, domListeners, body, document: sandbox.document };
+  return {
+    storage,
+    beaconCalls,
+    fetchCalls,
+    xhrCalls,
+    replaceCalls,
+    appendedNodes,
+    timers,
+    domListeners,
+    body,
+    document: sandbox.document
+  };
 }
 
 test.after(() => {
@@ -192,6 +231,12 @@ test.after(() => {
 });
 
 test('[staging] 実配信物へ全 30 件挿入され、除外 2 件とローカル site/ は無改変・冪等性あり', () => {
+  assert.equal(
+    injector.DEFAULT_ENDPOINT,
+    'https://olivekitchen83.sakura.ne.jp/lab/wp-json/kcl/v1/sync'
+  );
+  assert.equal(injector.MARKER, '<!-- kcl-page-sync -->');
+
   const base = makeTempDir('site-counter-staging-');
   const pagesDir = path.join(base, 'pages');
   staging.buildStaging(pagesDir);
@@ -262,12 +307,20 @@ test('[script] 広告ブロッカー NG ワード非含有・構文正当性・�
   const snippet = injector.buildSnippet(injector.DEFAULT_ENDPOINT);
   const lowerSnippet = snippet.toLowerCase();
 
-  // 広告ブロッカー NG ワードが含まれないこと（標準 API の sendBeacon のみ例外として除外して検査）
-  for (const ngWord of ['cloudflareinsights', 'google-analytics', 'gtag', 'analytics', 'track', 'stats']) {
+  // 広告ブロッカー NG ワード（ping / beacon / sendBeacon を含む）が一切含まれないこと
+  for (const ngWord of [
+    'cloudflareinsights',
+    'google-analytics',
+    'gtag',
+    'analytics',
+    'track',
+    'stats',
+    'ping',
+    'beacon',
+    'sendbeacon'
+  ]) {
     assert.equal(lowerSnippet.includes(ngWord), false, 'スニペットに NG ワードが含まれている: ' + ngWord);
   }
-  const withoutSendBeaconApi = lowerSnippet.replace(/sendbeacon/g, '');
-  assert.equal(withoutSendBeaconApi.includes('beacon'), false, '標準 API 以外に beacon 語が含まれないこと');
 
   // 抽出したインライン JS が new Function で構文エラーなくパースできること
   const html = '<!doctype html><html><head></head><body></body></html>';
@@ -278,27 +331,41 @@ test('[script] 広告ブロッカー NG ワード非含有・構文正当性・�
   const jsCode = extractInjectedScript(fs.readFileSync(htmlPath, 'utf8'));
   assert.doesNotThrow(() => new Function(jsCode), 'インライン JS が構文エラーなくパースできること');
 
-  // 動作 1: 通常訪問時は sendBeacon で text/plain Blob を送信する
+  // 動作 1: 通常訪問時は sendBeacon を使わず fetch(no-cors, keepalive, text/plain) で送信する
   const normal = runInjectedScript(jsCode, { pathname: '/gakusyu-tools/app3/' });
-  assert.equal(normal.beaconCalls.length, 1);
-  assert.equal(normal.fetchCalls.length, 0);
-  assert.equal(normal.beaconCalls[0].url, injector.DEFAULT_ENDPOINT);
-  assert.equal(normal.beaconCalls[0].blob.type, 'text/plain');
+  assert.equal(normal.beaconCalls.length, 0);
+  assert.equal(normal.xhrCalls.length, 0);
+  assert.equal(normal.fetchCalls.length, 1);
+  assert.equal(normal.fetchCalls[0].url, injector.DEFAULT_ENDPOINT);
+  assert.equal(normal.fetchCalls[0].init.method, 'POST');
+  assert.equal(normal.fetchCalls[0].init.mode, 'no-cors');
+  assert.equal(normal.fetchCalls[0].init.keepalive, true);
+  assert.equal(normal.fetchCalls[0].init.headers['Content-Type'], 'text/plain');
   assert.equal(
-    await normal.beaconCalls[0].blob.text(),
+    normal.fetchCalls[0].init.body,
     JSON.stringify({ s: 'pages', p: '/gakusyu-tools/app3/' })
   );
 
-  // 動作 2: sendBeacon 未対応時は fetch(no-cors, keepalive, text/plain) へフォールバックする
-  const fallback = runInjectedScript(jsCode, { pathname: '/gakusyu-tools/', noSendBeacon: true });
+  // 動作 1b: fetch が reject しても .catch() で握りつぶされ未処理拒否にならないこと
+  const rejected = runInjectedScript(jsCode, {
+    pathname: '/gakusyu-tools/app4/',
+    fetchReject: true
+  });
+  assert.equal(rejected.fetchCalls.length, 1);
+  assert.equal(rejected.beaconCalls.length, 0);
+  assert.equal(rejected.xhrCalls.length, 0);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  // 動作 2: fetch 未対応時は sendBeacon を使わず XMLHttpRequest でフォールバック送信する
+  const fallback = runInjectedScript(jsCode, { pathname: '/gakusyu-tools/', noFetch: true });
   assert.equal(fallback.beaconCalls.length, 0);
-  assert.equal(fallback.fetchCalls.length, 1);
-  assert.equal(fallback.fetchCalls[0].url, injector.DEFAULT_ENDPOINT);
-  assert.equal(fallback.fetchCalls[0].init.method, 'POST');
-  assert.equal(fallback.fetchCalls[0].init.mode, 'no-cors');
-  assert.equal(fallback.fetchCalls[0].init.keepalive, true);
-  assert.equal(fallback.fetchCalls[0].init.headers['Content-Type'], 'text/plain');
-  assert.equal(fallback.fetchCalls[0].init.body, JSON.stringify({ s: 'pages', p: '/gakusyu-tools/' }));
+  assert.equal(fallback.fetchCalls.length, 0);
+  assert.equal(fallback.xhrCalls.length, 1);
+  assert.equal(fallback.xhrCalls[0].method, 'POST');
+  assert.equal(fallback.xhrCalls[0].url, injector.DEFAULT_ENDPOINT);
+  assert.equal(fallback.xhrCalls[0].async, true);
+  assert.equal(fallback.xhrCalls[0].headers['Content-Type'], 'text/plain');
+  assert.equal(fallback.xhrCalls[0].body, JSON.stringify({ s: 'pages', p: '/gakusyu-tools/' }));
 
   // 動作 3: kcl_ignore=1 で除外保存・URL 除去・確認トースト表示・未送信
   const optOut = runInjectedScript(jsCode, {
@@ -311,6 +378,7 @@ test('[script] 広告ブロッカー NG ワード非含有・構文正当性・�
   assert.deepEqual(optOut.replaceCalls, ['/gakusyu-tools/?foo=1&bar=2#sec']);
   assert.equal(optOut.beaconCalls.length, 0);
   assert.equal(optOut.fetchCalls.length, 0);
+  assert.equal(optOut.xhrCalls.length, 0);
   assert.equal(optOut.domListeners.length, 1);
   assert.equal(optOut.domListeners[0].type, 'DOMContentLoaded');
   optOut.document.body = optOut.body;
@@ -326,6 +394,7 @@ test('[script] 広告ブロッカー NG ワード非含有・構文正当性・�
   const ignored = runInjectedScript(jsCode, { initialStorage: { kcl_no_count: '1' } });
   assert.equal(ignored.beaconCalls.length, 0);
   assert.equal(ignored.fetchCalls.length, 0);
+  assert.equal(ignored.xhrCalls.length, 0);
 
   // 動作 5: kcl_ignore=0 で除外解除・URL 除去・確認トースト表示・この回は未送信
   const optIn = runInjectedScript(jsCode, {
@@ -337,6 +406,7 @@ test('[script] 広告ブロッカー NG ワード非含有・構文正当性・�
   assert.deepEqual(optIn.replaceCalls, ['/gakusyu-tools/']);
   assert.equal(optIn.beaconCalls.length, 0);
   assert.equal(optIn.fetchCalls.length, 0);
+  assert.equal(optIn.xhrCalls.length, 0);
   assert.equal(optIn.appendedNodes.length, 1);
   assert.equal(optIn.appendedNodes[0].textContent, 'このブラウザの計測除外を解除しました');
 });
@@ -349,15 +419,15 @@ test('[endpoint] 不正エンドポイントの拒否と CLI / 環境変数の�
 
   const invalidEndpoints = [
     '',
-    'http://olivekitchen83.sakura.ne.jp/lab/wp-json/kcl/v1/ping',
+    'http://olivekitchen83.sakura.ne.jp/lab/wp-json/kcl/v1/sync',
     'javascript:alert(1)',
-    'https://example.com/ping?a="quote"',
-    "https://example.com/ping?a='quote'",
-    'https://example.com/ping\nhttps://evil.example',
-    'https://example.com/ping\r\nX: 1',
-    'https://example.com/ping with space',
-    ' https://example.com/ping',
-    'https://example.com/ping</script>',
+    'https://example.com/sync?a="quote"',
+    "https://example.com/sync?a='quote'",
+    'https://example.com/sync\nhttps://evil.example',
+    'https://example.com/sync\r\nX: 1',
+    'https://example.com/sync with space',
+    ' https://example.com/sync',
+    'https://example.com/sync</script>',
     'https://'
   ];
 
@@ -372,7 +442,7 @@ test('[endpoint] 不正エンドポイントの拒否と CLI / 環境変数の�
   assert.equal(fs.readFileSync(htmlPath, 'utf8'), original);
 
   // 環境変数フォールバック
-  const envEndpoint = 'https://example.com/custom-env-ping';
+  const envEndpoint = 'https://example.com/custom-env-sync';
   const cliEnv = runCli(['--dir', dir], { SITE_COUNTER_ENDPOINT: envEndpoint });
   assert.equal(cliEnv.status, 0, cliEnv.stderr);
   assert.ok(cliEnv.stdout.includes('injected=1'));
@@ -380,7 +450,7 @@ test('[endpoint] 不正エンドポイントの拒否と CLI / 環境変数の�
 
   // --endpoint は環境変数より優先される
   fs.writeFileSync(htmlPath, original, 'utf8');
-  const argEndpoint = 'https://example.com/custom-arg-ping';
+  const argEndpoint = 'https://example.com/custom-arg-sync';
   const cliArg = runCli(['--dir', dir, '--endpoint', argEndpoint], { SITE_COUNTER_ENDPOINT: envEndpoint });
   assert.equal(cliArg.status, 0, cliArg.stderr);
   const updated = fs.readFileSync(htmlPath, 'utf8');
