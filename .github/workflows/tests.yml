@@ -8,7 +8,7 @@ on:
       - 'site-worker/**'
       - 'site-src/app11/**'
       - 'scripts/app11/**'
-      - 'scripts/inject-cf-analytics.cjs'
+      - 'scripts/inject-site-counter.cjs'
       - 'scripts/tests/**'
       - '.github/workflows/tests.yml'
   pull_request:
@@ -18,7 +18,7 @@ on:
       - 'site-worker/**'
       - 'site-src/app11/**'
       - 'scripts/app11/**'
-      - 'scripts/inject-cf-analytics.cjs'
+      - 'scripts/inject-site-counter.cjs'
       - 'scripts/tests/**'
       - '.github/workflows/tests.yml'
 

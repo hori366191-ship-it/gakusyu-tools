@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /*
- * GitHub Pages 配信物（_pages/）への Cloudflare Web Analytics ビーコン自動挿入
+ * GitHub Pages 配信物（_pages/）への自前ページカウンタ送信スクリプト自動挿入
  *
  * ローカルの site/ は一切変更せず、Pages 公開用に生成されたステージングディレクトリ
- * 配下の公開 HTML にのみ Cloudflare Web Analytics の計測タグを挿入する。
+ * 配下の公開 HTML にのみ軽量な送信スクリプトを挿入する。
  *
  * 使い方:
- *   node scripts/inject-cf-analytics.cjs --dir _pages [--token <TOKEN>] [--strict]
+ *   node scripts/inject-site-counter.cjs --dir _pages [--endpoint <HTTPS_URL>]
  */
 'use strict';
 
@@ -16,10 +16,8 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 const SITE = path.join(ROOT, 'site');
 const DEFAULT_DIR = path.join(ROOT, '_pages');
-
-const BEACON_SRC = 'https://static.cloudflareinsights.com/beacon.min.js';
-const BEACON_MARKER = 'static.cloudflareinsights.com/beacon.min.js';
-const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
+const DEFAULT_ENDPOINT = 'https://olivekitchen83.sakura.ne.jp/lab/wp-json/kcl/v1/ping';
+const MARKER = '<!-- kcl-page-ping -->';
 
 // 計測対象から除外する相対パス（/ 区切り）
 const EXCLUDED_RELATIVE_PATHS = new Set([
@@ -28,7 +26,7 @@ const EXCLUDED_RELATIVE_PATHS = new Set([
 ]);
 
 function fail(message) {
-  throw new Error('[inject-cf-analytics] ' + message);
+  throw new Error('[inject-site-counter] ' + message);
 }
 
 /* ---------------- パス・安全ガード ---------------- */
@@ -91,34 +89,74 @@ function assertSafeDir(dir) {
   return target;
 }
 
-/* ---------------- トークン解決・検証 ---------------- */
+/* ---------------- エンドポイント解決・検証 ---------------- */
 
-function resolveRawToken(options) {
+function validateEndpoint(rawEndpoint) {
+  if (typeof rawEndpoint !== 'string' || rawEndpoint.length === 0) {
+    fail('エンドポイント URL が空または文字列ではない');
+  }
+  if (/[\s"'`<>\\]/.test(rawEndpoint) || /[\u0000-\u001f\u007f]/.test(rawEndpoint)) {
+    fail('エンドポイント URL に使用禁止文字（空白・改行・クォート・山括弧等）が含まれている');
+  }
+  if (!rawEndpoint.startsWith('https://')) {
+    fail('エンドポイント URL は https:// で始まる必要がある');
+  }
+  let parsed;
+  try {
+    parsed = new URL(rawEndpoint);
+  } catch (_) {
+    fail('エンドポイント URL の形式が不正');
+  }
+  if (parsed.protocol !== 'https:' || !parsed.hostname) {
+    fail('エンドポイント URL は妥当な HTTPS URL である必要がある');
+  }
+  return rawEndpoint;
+}
+
+function resolveEndpoint(options) {
   const opts = options || {};
-  if (Object.prototype.hasOwnProperty.call(opts, 'token') && opts.token !== undefined) {
-    return opts.token;
+  if (Object.prototype.hasOwnProperty.call(opts, 'endpoint') && opts.endpoint !== undefined) {
+    return validateEndpoint(opts.endpoint);
   }
   const env = opts.env || process.env;
-  return env ? env.CF_WEB_ANALYTICS_TOKEN : undefined;
-}
-
-function validateToken(rawToken) {
-  if (rawToken === undefined || rawToken === null) return '';
-  if (typeof rawToken !== 'string') fail('トークンは文字列で指定する必要がある');
-  const trimmed = rawToken.trim();
-  if (trimmed === '') return '';
-  if (!TOKEN_PATTERN.test(trimmed)) {
-    // トークン本体の文字列はエラーメッセージへ含めない。
-    fail('トークン形式が不正（半角英数字・ハイフン・アンダースコア 16〜128 文字のみ許可）');
+  if (env && env.SITE_COUNTER_ENDPOINT !== undefined && env.SITE_COUNTER_ENDPOINT !== '') {
+    return validateEndpoint(env.SITE_COUNTER_ENDPOINT);
   }
-  return trimmed;
+  return validateEndpoint(DEFAULT_ENDPOINT);
 }
 
-function buildSnippet(token) {
+/* ---------------- スニペット生成 ---------------- */
+
+function buildInlineScript(endpoint) {
+  const safeEndpoint = validateEndpoint(endpoint);
+  const endpointLiteral = JSON.stringify(safeEndpoint);
+  return (
+    '(function(){try{' +
+    'var q=new URLSearchParams(location.search),ig=q.get("kcl_ignore");' +
+    'if(ig==="1"||ig==="0"){' +
+    'if(ig==="1"){localStorage.setItem("kcl_no_count","1");}else{localStorage.removeItem("kcl_no_count");}' +
+    'q.delete("kcl_ignore");' +
+    'var qs=q.toString(),nu=location.pathname+(qs?"?"+qs:"")+location.hash;' +
+    'if(history&&history.replaceState){history.replaceState(null,"",nu);}' +
+    'var msg=ig==="1"?"このブラウザを計測から除外しました":"このブラウザの計測除外を解除しました";' +
+    'var show=function(){if(!document.body)return;var d=document.createElement("div");d.textContent=msg;' +
+    'd.style.cssText="position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#1f2937;color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.4;box-shadow:0 4px 12px rgba(0,0,0,.25);pointer-events:none;font-family:sans-serif;";' +
+    'document.body.appendChild(d);setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},3000);};' +
+    'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",show,{once:true});}else{show();}' +
+    'return;}' +
+    'var skip=false;try{skip=localStorage.getItem("kcl_no_count")==="1";}catch(e){}' +
+    'if(skip)return;' +
+    'var u=' + endpointLiteral + ',b=JSON.stringify({s:"pages",p:location.pathname});' +
+    'if(navigator.sendBeacon){navigator.sendBeacon(u,new Blob([b],{type:"text/plain"}));}' +
+    'else if(typeof fetch==="function"){var r=fetch(u,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain"},body:b});if(r&&r.catch)r.catch(function(){});}' +
+    '}catch(e){}})();'
+  );
+}
+
+function buildSnippet(endpoint) {
   return [
-    '<!-- Cloudflare Web Analytics -->',
-    '<script defer src="' + BEACON_SRC + '" data-cf-beacon=\'{"token": "' + token + '"}\'></script>',
-    '<!-- End Cloudflare Web Analytics -->'
+    MARKER,
+    '<script>' + buildInlineScript(endpoint) + '</script>'
   ].join('\n');
 }
 
@@ -175,28 +213,11 @@ function injectIntoHtml(html, snippet, relPath) {
   return before + leadingNewline + snippet + '\n' + after;
 }
 
-function injectAnalytics(options) {
+function injectSiteCounter(options) {
   const opts = options || {};
   const targetDir = assertSafeDir(opts.dir || DEFAULT_DIR);
-  const strict = Boolean(opts.strict);
-  const token = validateToken(resolveRawToken(opts));
-
-  if (!token) {
-    if (strict) {
-      fail('CF_WEB_ANALYTICS_TOKEN が未設定のため中断した（--strict 指定）');
-    }
-    return {
-      dir: targetDir,
-      skippedAll: true,
-      reason: 'missing-token',
-      injected: 0,
-      skipped: 0,
-      excluded: 0,
-      total: 0
-    };
-  }
-
-  const snippet = buildSnippet(token);
+  const endpoint = resolveEndpoint(opts);
+  const snippet = buildSnippet(endpoint);
   const htmlFiles = collectHtmlFiles(targetDir);
 
   let injected = 0;
@@ -210,7 +231,7 @@ function injectAnalytics(options) {
     }
 
     const original = fs.readFileSync(file.absPath, 'utf8');
-    if (original.includes(BEACON_MARKER)) {
+    if (original.includes(MARKER)) {
       skipped += 1;
       continue;
     }
@@ -222,8 +243,7 @@ function injectAnalytics(options) {
 
   return {
     dir: targetDir,
-    skippedAll: false,
-    reason: null,
+    endpoint,
     injected,
     skipped,
     excluded,
@@ -236,9 +256,8 @@ function injectAnalytics(options) {
 function parseArgs(argv) {
   const parsed = {
     dir: DEFAULT_DIR,
-    hasTokenArg: false,
-    token: undefined,
-    strict: false
+    hasEndpointArg: false,
+    endpoint: undefined
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -255,20 +274,16 @@ function parseArgs(argv) {
       parsed.dir = path.resolve(value);
       continue;
     }
-    if (arg === '--token') {
-      if (i + 1 >= argv.length) fail('--token に値が必要');
-      parsed.hasTokenArg = true;
-      parsed.token = argv[i + 1];
+    if (arg === '--endpoint') {
+      if (i + 1 >= argv.length) fail('--endpoint に URL が必要');
+      parsed.hasEndpointArg = true;
+      parsed.endpoint = argv[i + 1];
       i += 1;
       continue;
     }
-    if (arg.startsWith('--token=')) {
-      parsed.hasTokenArg = true;
-      parsed.token = arg.slice('--token='.length);
-      continue;
-    }
-    if (arg === '--strict') {
-      parsed.strict = true;
+    if (arg.startsWith('--endpoint=')) {
+      parsed.hasEndpointArg = true;
+      parsed.endpoint = arg.slice('--endpoint='.length);
       continue;
     }
     fail('未知の引数: ' + arg);
@@ -281,26 +296,21 @@ function main(argv, env) {
   const args = parseArgs(argv || process.argv.slice(2));
   const options = {
     dir: args.dir,
-    strict: args.strict,
     env: env || process.env
   };
-  if (args.hasTokenArg) {
-    options.token = args.token;
+  if (args.hasEndpointArg) {
+    options.endpoint = args.endpoint;
   }
 
-  const result = injectAnalytics(options);
-  if (result.skippedAll) {
-    console.log('[inject-cf-analytics] CF_WEB_ANALYTICS_TOKEN 未設定のためビーコン挿入をスキップしました');
-  } else {
-    console.log(
-      '[inject-cf-analytics] 完了: injected=' +
-        result.injected +
-        ', skipped=' +
-        result.skipped +
-        ', excluded=' +
-        result.excluded
-    );
-  }
+  const result = injectSiteCounter(options);
+  console.log(
+    '[inject-site-counter] 完了: injected=' +
+      result.injected +
+      ', skipped=' +
+      result.skipped +
+      ', excluded=' +
+      result.excluded
+  );
   return result;
 }
 
@@ -314,17 +324,18 @@ if (require.main === module) {
 }
 
 module.exports = {
-  injectAnalytics,
+  injectSiteCounter,
   assertSafeDir,
-  validateToken,
+  validateEndpoint,
+  resolveEndpoint,
+  buildInlineScript,
   buildSnippet,
   parseArgs,
   main,
   ROOT,
   SITE,
   DEFAULT_DIR,
-  BEACON_SRC,
-  BEACON_MARKER,
-  TOKEN_PATTERN,
+  DEFAULT_ENDPOINT,
+  MARKER,
   EXCLUDED_RELATIVE_PATHS
 };

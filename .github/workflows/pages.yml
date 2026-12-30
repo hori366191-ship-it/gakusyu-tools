@@ -10,7 +10,7 @@ on:
       - '仕様書_移行案.md'
       - 'scripts/build-app1-bundle.mjs'
       - 'scripts/app11/**'
-      - 'scripts/inject-cf-analytics.cjs'
+      - 'scripts/inject-site-counter.cjs'
   workflow_dispatch:
 
 permissions:
@@ -61,10 +61,8 @@ jobs:
       - name: Build Pages staging (app11 public integration)
         run: node scripts/app11/build-pages-staging.cjs --out _pages
 
-      - name: Inject Cloudflare Web Analytics beacon
-        env:
-          CF_WEB_ANALYTICS_TOKEN: ${{ vars.CF_WEB_ANALYTICS_TOKEN || secrets.CF_WEB_ANALYTICS_TOKEN }}
-        run: node scripts/inject-cf-analytics.cjs --dir _pages
+      - name: Inject self-hosted page counter
+        run: node scripts/inject-site-counter.cjs --dir _pages
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
