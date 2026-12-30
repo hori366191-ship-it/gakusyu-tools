@@ -78,6 +78,9 @@ pub struct RenderState {
     pub shadow_res_alloc: u32
     // 直近フレームのカメラ eye 位置（テスト・検証用：遷移弧の縦リフト／横揺れなしを観測する）
     pub last_eye: app19.math.Vec3
+    // 紙テクスチャ UV スパン＆縦解像度（既定: 4096px / 25.2、MAX_TEXTURE_SIZE < 4096 時: 2048px / 12.6）
+    pub paper_span: f32
+    pub paper_tex_h: u32
     // 直近フレームの実行パス診断（テスト・検証用：Tier ごとの SSAO/Bloom/Resolve/MSAA 分岐を観測する）
     pub last_ssao: bool
     pub last_resolve: bool
@@ -150,6 +153,8 @@ pub fn render_new() -> RenderState {
         shadow_draws: 0,
         shadow_res_alloc: 0,
         last_eye: app19.math.v3(0.0, 0.0, 0.0),
+        paper_span: app19.physics.PAPER_SPAN_DEFAULT,
+        paper_tex_h: app19.physics.PAPER_TEX_H_DEFAULT,
         last_ssao: false,
         last_resolve: false,
         last_resolve_flags: 0,
@@ -165,6 +170,18 @@ priv fn msaa_enabled(r: RenderState) -> bool {
 // ベンチ用アブレーションマスク設定（負値は 0=通常扱い）
 pub fn render_set_bench_mask(mut r: RenderState, mask: i32) {
     r.bench_mask = if mask < 0 { 0 } else { mask.to_u32() }
+}
+
+// 紙テクスチャ縦解像度・UV スパン設定（4096 以上→(4096, 25.2) / それ未満→(2048, 12.6) へ正規化）
+pub fn render_set_paper_config(mut r: RenderState, tex_h: u32, span_dist: f32) {
+    let sp: f32 = app19.math.finite_or(span_dist, app19.physics.PAPER_SPAN_DEFAULT)
+    if tex_h >= 4096 && sp >= 20.0 {
+        r.paper_tex_h = app19.physics.PAPER_TEX_H_DEFAULT
+        r.paper_span = app19.physics.PAPER_SPAN_DEFAULT
+    } else {
+        r.paper_tex_h = app19.physics.PAPER_TEX_H_FALLBACK
+        r.paper_span = app19.physics.PAPER_SPAN_FALLBACK
+    }
 }
 
 // ベンチ用 MSAA 強制切替（-1=通常 / 0=MSAA 無効）。変化時は FBO を再評価する
@@ -721,8 +738,10 @@ priv fn draw_opaque_scene(r: RenderState, m: app19.physics.MechState, prog: u32,
         app19.host.Gl.floats(pt, "uPaperGrow", pg_a)
         app19.host.Gl.floats(pt, "uModel", m_pap.m)
         if !is_shadow {
-            let uvo_pap: [f32; 2] = [0.0, app19.physics.paper_uv_view_shift(m)]
+            let ps_a: [f32; 1] = [r.paper_span]
+            let uvo_pap: [f32; 2] = [0.0, app19.physics.paper_uv_view_shift_for(m, r.paper_span)]
             let hv0: [f32; 1] = [0.0]
+            app19.host.Gl.floats(pt, "uPaperSpan", ps_a)
             app19.host.Gl.floats(pt, "uUvOffset", uvo_pap)
             app19.host.Gl.floats(pt, "uHoverBoost", hv0)
         }
@@ -816,6 +835,8 @@ priv fn setup_pbr_program(
     app19.host.Gl.floats(prog, "uMobile", mob_a)
     app19.host.Gl.floats(prog, "uQual", q_a)
     app19.host.Gl.floats(prog, "uSimpleMode", smp_a)
+    let ps_a: [f32; 1] = [r.paper_span]
+    app19.host.Gl.floats(prog, "uPaperSpan", ps_a)
     let u0: [f32; 1] = [0.0]
     let u1: [f32; 1] = [1.0]
     let u2: [f32; 1] = [2.0]

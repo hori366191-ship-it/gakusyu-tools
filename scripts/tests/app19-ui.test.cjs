@@ -228,7 +228,14 @@ function createUiHarness(opts = {}) {
       wordSearchTier,
       searchWordList,
       PAPER_LINE_DIST,
+      PAPER_TEX_H_HIGH,
+      PAPER_TEX_H_FALLBACK,
+      PAPER_SPAN_DIST_HIGH,
+      PAPER_SPAN_DIST_FALLBACK,
+      PAPER_ACTIVE_BOTTOM_MARGIN,
+      PAPER_HEADER_OFFSET_Y,
       PAPER_SPAN_DIST,
+      resolvePaperTexConfig,
       PAPER_DRAG_THRESHOLD_MOUSE,
       PAPER_DRAG_THRESHOLD_TOUCH,
       getPaperDragThreshold,
@@ -427,9 +434,11 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
     assert.match(html, /shouldShowAnswerUnderlines\(\{[\s\S]*?isPracticing[\s\S]*?finished:\s*quiz\.finished[\s\S]*?mode:\s*quiz\.mode[\s\S]*?hasTarget:\s*!!activeTarget[\s\S]*?\}\)/);
     assert.match(html, /buildAnswerUnderlineSlots\(activeTarget\.en,\s*typedBuffer\.length,\s*22\)/);
     assert.doesNotMatch(html, /fillText\([^\n]*?targetEn\[i\]\s*:\s*'_'/, '旧ヒントの未開示 _ 描画は下線プリ印字へ統合し除去されていること');
-    // フェーズ 5 契約：5 機能の UI・WASM 配線・左上トースト・検索リンク
+    // フェーズ 5 契約：UI・WASM 配線・左上トースト・検索リンク（#btn-case-play はプレイ中バーから撤去済み）
     assert.match(html, /id="btn-case"/);
-    assert.match(html, /id="btn-case-play"/);
+    assert.doesNotMatch(html, /id="btn-case-play"/);
+    assert.match(html, /id="btn-settings"/);
+    assert.match(html, /id="sheet-settings"/);
     assert.match(html, /id="btn-bgm-stop"/);
     assert.match(html, /app_restore_paper_state/);
     assert.match(html, /app_wake/);
@@ -447,9 +456,9 @@ test('静的契約・PWAマニフェスト・横画面ロック未使用の検�
   assert.match(BUILT_HTML, /App19Gymnopedie/);
   assert.doesNotMatch(BUILT_HTML, /__GYMNOPEDIE_JS__/);
 
-  // 全4シート click リスナー冒頭にガードがあること
+  // 全5シート（course / settings / karte / result / confirm-user）click リスナー冒頭にガードがあること
   const guardMatches = BUILT_HTML.match(/if \(shouldBlockSheetClick\(\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); return; \}/g) || [];
-  assert.equal(guardMatches.length, 4);
+  assert.equal(guardMatches.length, 5);
 });
 
 test('タッチ貫通ガード: canvas pointerdown 起点のゴーストクリックのみブロックし、長押し・450ms後・通常ボタン操作も正確動作', () => {
@@ -1111,9 +1120,10 @@ test('フェーズ11 右下 UI 静的契約: コースボタン常時表示・�
     assert.match(html, /#btn-course\s*\{\s*max-width:\s*176px;\s*overflow:\s*hidden;\s*text-overflow:\s*ellipsis;\s*white-space:\s*nowrap;/);
     assert.match(html, /#btn-course\s*\{\s*max-width:\s*108px;\s*padding:\s*6px 8px;\s*\}/);
 
-    // 4. 役割分離: #btn-course はコースシート、#btn-user-badge は focusAuth 付きで開く
+    // 4. 役割分離: #btn-course はコースシート、#btn-user-badge は設定シートを focusAuth 付きで開く
     assert.match(html, /btnCourse\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*markUserInput\(\);\s*openCourseSheet\(\);\s*\}\);/);
-    assert.match(html, /btnUserBadge\?\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*markUserInput\(\);\s*openCourseSheet\(\{ focusAuth: true \}\);\s*\}\);/);
+    assert.match(html, /btnUserBadge\?\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*markUserInput\(\);\s*openSettingsSheet\(\{ focusAuth: true \}\);\s*\}\);/);
+    assert.match(html, /btnSettings\?\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*markUserInput\(\);\s*openSettingsSheet\(\);\s*\}\);/);
 
     // 5. ラベル更新は formatCornerCourseLabel を経由し、updateTopChip / renderUserBadge からも同期される
     assert.match(html, /function syncCornerCourseLabel\(\) \{[\s\S]*?formatCornerCourseLabel\(store\.prefs(?:, GRADE_META)?\)/);
@@ -1409,13 +1419,13 @@ test('小文字モード: 初期解決・ボタン同期・入力/正解表示�
   assert.equal(h.ui.resolveInitialLowercaseMode('1', '0'), true);
   assert.equal(h.ui.resolveInitialLowercaseMode('0', '1'), false);
 
-  // 1b. 静的 HTML の切替ボタン初期状態が小文字デフォルト（a-z / ON）と一致し起動直後のちらつきがない
+  // 1b. 静的 HTML の切替ボタン初期状態が小文字デフォルト（ON）と一致し、プレイ中バーの #btn-case-play は撤去済み
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    assert.match(html, /<button id="btn-case-play" class="chip" type="button" aria-pressed="true" title="大文字・小文字表示の切替">a-z<\/button>/);
-    assert.match(html, /<button id="btn-case" class="pill" type="button" aria-pressed="true">小文字: ON<\/button>/);
+    assert.doesNotMatch(html, /id="btn-case-play"/);
+    assert.match(html, /<button id="btn-case" class="btn-sub settings-toggle" type="button" aria-pressed="true">小文字: ON<\/button>/);
     // トグル切替と永続化、共有端末リセットは小文字デフォルトへ戻す
     assert.match(html, /btnCase\?\.addEventListener\('click', \(\) => \{\s*markUserInput\(\);\s*setLowercaseMode\(!lowercaseMode, true\);/);
-    assert.match(html, /btnCasePlay\?\.addEventListener\('click', \(\) => \{\s*markUserInput\(\);\s*setLowercaseMode\(!lowercaseMode, true\);/);
+    assert.doesNotMatch(html, /btnCasePlay\?\.addEventListener/);
     assert.match(html, /localStorage\.setItem\(LOWERCASE_MODE_KEY, lowercaseMode \? '1' : '0'\)/);
     assert.match(html, /if \(typeof setLowercaseMode === 'function'\) setLowercaseMode\(true, false\);/);
     // 起動時のキートップアトラス・用紙描画は lowercaseMode を参照する
@@ -1802,6 +1812,7 @@ test('P7-3 static contract: rAF 完全スリープ＆統一復帰 wakeLoop・syn
     assert.match(html, /canvas\.addEventListener\('wheel', \(e\) => \{[\s\S]*?wakeLoop\(true\);/);
     assert.match(html, /function closeAllSheets\(\) \{[\s\S]*?wakeLoop\(true\);[\s\S]*?\}/);
     assert.match(html, /function openCourseSheet\(opts\) \{[\s\S]*?sheetCourse\.classList\.add\('open'\);[\s\S]*?wakeLoop\(true\);/);
+    assert.match(html, /function openSettingsSheet\(opts\) \{[\s\S]*?sheetSettings\.classList\.add\('open'\);[\s\S]*?wakeLoop\(true\);/);
     assert.match(html, /function openKarteSheet\(tab\) \{[\s\S]*?sheetKarte\.classList\.add\('open'\);[\s\S]*?wakeLoop\(true\);/);
     assert.match(html, /function openConfirmUserSheet\(pendingReq\) \{[\s\S]*?sheetConfirmUser\.classList\.add\('open'\);[\s\S]*?wakeLoop\(true\);/);
     assert.match(html, /document\.addEventListener\('visibilitychange',[\s\S]*?\} else \{[\s\S]*?wakeLoop\(true\);/);
@@ -2221,7 +2232,7 @@ test('回帰 static contract: syncSize ガード・wasmResizeApplied・webglcont
   }
 });
 
-function createPaperBandHarness() {
+function createPaperBandHarness(texH = 4096) {
   const fnSrc = extractFunctionSource(BUILT_HTML, 'function renderPaperBandPartial(tex, band) {');
   const flushSrc = extractFunctionSource(BUILT_HTML, 'function flushPaperMipIfDirty() {');
   const code = `
@@ -2240,6 +2251,7 @@ function createPaperBandHarness() {
     const paperViewBase = 0;
     const PAPER_LINE_STEP = 71.52;
     const PAPER_BAND_MAX_H = 160;
+    const paperTexConfig = { texH: ${texH}, spanDist: ${texH >= 4096 ? 25.2 : 12.6}, activeY: ${texH - 96}, headerBaseY: ${texH - 96 - 427}, isFallback: ${texH < 4096} };
     const paperCanvas = { _id: 'paper' };
     const paperBaseCanvas = { _id: 'base' };
     const paperBandCanvas = { _id: 'band' };
@@ -2384,9 +2396,10 @@ test('フェーズ8 static contract: 認証必須ガード・共有端末モー�
     const pwaInstallIdx = html.indexOf('pwa-install.js');
     assert.ok(manifestIdx > 0 && switchIdx > manifestIdx && pwaInstallIdx > switchIdx, 'manifest 差し替えは head 内で即時実行');
 
-    // A案: 未ログイン時は練習を開始せず認証プロンプト付きコースシートを開く
+    // A案: 未ログイン時は練習を開始せず pendingStart を保持して設定シートを認証プロンプト付きで開く
     assert.match(html, /const skipAuth = !!\(control && control\.skipAuth\) \|\| !!\(opts && opts\.skipAuth\);/);
-    assert.match(html, /if \(!skipAuth && !currentNick\) \{\s*openCourseSheet\(\{ focusAuth: true, authPrompt: true \}\);\s*return false;\s*\}/);
+    assert.match(html, /if \(!skipAuth && !currentNick\) \{[\s\S]*?openSettingsSheet\(\{ focusAuth: true, authPrompt: true, pendingStart: \{ opts: cleanOpts, resetVisual \} \}\);\s*return false;\s*\}/);
+    assert.match(html, /function consumePendingStartAfterAuth\(\) \{[\s\S]*?startPractice\(pending\.opts, pending\.resetVisual, \{ skipConfirm: true \}\);/);
     assert.match(html, /id="sync-auth-guide"[^>]*>はじめるにはログインまたははじめて登録をしてください<\/div>/);
     assert.match(html, /authGuideVisible = authPrompt && !nick;/);
     assert.match(html, /if \(syncAuthGuideEl\) syncAuthGuideEl\.hidden = !authGuideVisible;/);
@@ -2441,7 +2454,7 @@ test('フェーズ8 static contract: 認証必須ガード・共有端末モー�
     assert.match(html, /id="btn-shared-switch"[^>]*>交代<\/button>/);
     assert.match(html, /id="btn-res-switch"[^>]*>別の人に交代<\/button>/);
     assert.doesNotMatch(html, /id="btn-res-logout"/, '既存契約: 完了レポートに btn-res-logout を作らない');
-    assert.match(html, /function performSharedSwitch\(\) \{[\s\S]*?handleLogout\(\);[\s\S]*?openCourseSheet\(\{ focusAuth: true \}\);/);
+    assert.match(html, /function performSharedSwitch\(\) \{[\s\S]*?handleLogout\(\);[\s\S]*?openSettingsSheet\(\{ focusAuth: true \}\);/);
     assert.match(html, /showToast\(auto \? '長時間操作がなかったため自動ログアウトしました' : 'ログアウトしました'\);/);
     assert.match(html, /const guestLabel = isSharedDevice \? 'ゲスト（教室タブレット用）' : 'ゲスト（未ログイン）';/);
     assert.match(html, /ctx\.fillText\('教室タブレット', bandX \+ bandW - 40, y \+ 34, 180\);/);
@@ -3371,7 +3384,7 @@ test('GPU 最適化4 用紙ミップマップ: 打鍵中は LINEAR＋250ms デ�
     assert.doesNotMatch(flushBody[1], /mipmap/i);
     // 全面更新時は保留デバウンスを破棄して flushPaperMipIfDirty() で 1 回だけミップ確定
     const fullStart = html.indexOf('function renderPaperFull(tex) {');
-    const fullEnd = html.indexOf('// 現在行帯域（PAPER_ACTIVE_Y 周辺）', fullStart);
+    const fullEnd = html.indexOf('// 現在行帯域（activeYBase 周辺）', fullStart);
     assert.ok(fullStart > 0 && fullEnd > fullStart, 'renderPaperFull の範囲取得');
     const fullBody = html.slice(fullStart, fullEnd);
     assert.match(fullBody, /paperMipDirty = true;\s*\n\s*flushPaperMipIfDirty\(\);/);
@@ -3823,9 +3836,9 @@ test('A16 最適化4: fbm4 全廃（uCastTex 置換）・用紙 2 フェッチ�
   assert.ok(tw.includes('texture(uCastTex, vWorldPos.xz * 2.2 + vWorldPos.yy * 1.46).r'), 'mat5 真鍮ヘアライン');
   assert.ok(tw.includes('texture(uCastTex, vWorldPos.xz * 2.2 + vWorldPos.yy * 1.71).r'), 'mat10 ゴム');
   assert.ok(tw.includes('texture(uCastTex, vec2(vUv.x * 2.7, vUv.y * 13.0)).r'), 'mat22 目盛りブラシ');
-  // mat2 用紙：uCastTex 4 回 → 2 回、pow 3.2/3.6 廃止
-  assert.match(tw, /vec4 nPapA = texture\(uCastTex, vUv \* vec2\(1\.7, 2\.1\) \+ vec2\(0\.24, 0\.13\)\);/);
-  assert.match(tw, /vec4 nPapB = texture\(uCastTex, vUv \* vec2\(6\.0, 12\.0\) \+ vec2\(0\.61, 0\.28\)\);/);
+  // mat2 用紙：uCastTex 4 回 → 2 回（非クランプ連続 paperNoiseUv 基準）、pow 3.2/3.6 廃止
+  assert.match(tw, /vec4 nPapA = texture\(uCastTex, paperNoiseUv \* vec2\(1\.7, 2\.1\) \+ vec2\(0\.24, 0\.13\)\);/);
+  assert.match(tw, /vec4 nPapB = texture\(uCastTex, paperNoiseUv \* vec2\(6\.0, 12\.0\) \+ vec2\(0\.61, 0\.28\)\);/);
   assert.ok(!tw.includes('nPapFine') && !tw.includes('nPapW1') && !tw.includes('nPapW2') && !tw.includes('nPapSoft'));
   assert.ok(!tw.includes('pow(max(0.0, 1.0 - abs('));
   assert.match(tw, /float ca0 = max\(0\.0, 1\.0 - abs\(w1 \* 2\.0 - 1\.0\)\);/);
@@ -5026,7 +5039,7 @@ test('簡易モード縦横統一レイアウト: 境界0.65（renderer.bloodと
 
     assert.match(html, /const stackOffset = isStackedActive \? \(PAPER_LINE_STEP \* 2\) : 0;/);
     assert.match(html, /const historyLayoutExtra = isStackedViewport \? \{ maxRightEdge: SIMPLE_STACKED_RIGHT_EDGE \} : null;/);
-    assert.match(html, /const promptY = PAPER_ACTIVE_Y - SIMPLE_STACKED_PROMPT_OFFSET_Y \+ paperViewShift;/);
+    assert.match(html, /const promptY = activeYBase - SIMPLE_STACKED_PROMPT_OFFSET_Y \+ paperViewShift;/);
     assert.match(html, /\{\s*stacked:\s*true\s*\}/);
   }
 
@@ -5864,17 +5877,25 @@ test('フェーズ16 静的契約: 通常スタート継続・共有端末隔離
   }
 });
 
-test('ジャイロ権限再確認 静的契約: #sync-box 直上の初期 hidden バナー・同期再確認・診断 HUD・テストフック・常設トグルなし', () => {
+test('ジャイロ権限再確認 静的契約: #sheet-settings 内の初期 hidden 行・同期再確認・診断 HUD・テストフック・常設トグルなし', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
     // 1. 常設ジャイロ ON/OFF トグルや <input> を置かない既存契約を維持
     assert.doesNotMatch(html, /id="[^"]*gyro[^"]*"/i);
     assert.doesNotMatch(html, /<input[^>]*gyro/i);
 
-    // 2. #tilt-perm-box が #sheet-course 内の #sync-box 直上に初期 hidden で配置されている
+    // 2. #tilt-perm-box が #sheet-settings 内の音声・センサー欄に初期 hidden で配置されている（#sheet-course には残らない）
+    const courseStart = html.indexOf('<div id="sheet-course"');
+    const settingsStart = html.indexOf('<div id="sheet-settings"');
+    const karteStart = html.indexOf('<div id="sheet-karte"');
+    assert.ok(courseStart > 0 && settingsStart > courseStart && karteStart > settingsStart);
+    const courseHtml = html.slice(courseStart, settingsStart);
+    const settingsHtml = html.slice(settingsStart, karteStart);
+    assert.doesNotMatch(courseHtml, /id="tilt-perm-box"/);
+    assert.doesNotMatch(courseHtml, /id="sync-box"/);
     assert.match(
-      html,
-      /<div class="tilt-perm-box" id="tilt-perm-box" hidden>[\s\S]*?<span id="tilt-perm-msg"[^>]*>[\s\S]*?<button id="btn-tilt-perm-retry"[^>]*>再確認<\/button>[\s\S]*?<div id="tilt-perm-hint"[^>]*hidden><\/div>[\s\S]*?<\/div>\s*<div class="sync-box" id="sync-box">/,
-      '#tilt-perm-box が #sync-box 直上に初期 hidden で配置されている'
+      settingsHtml,
+      /<div class="tilt-perm-box settings-tilt-box" id="tilt-perm-box" hidden>[\s\S]*?<span id="tilt-perm-msg"[^>]*>[\s\S]*?<button id="btn-tilt-perm-retry"[^>]*>再確認<\/button>[\s\S]*?<div id="tilt-perm-hint"[^>]*hidden><\/div>[\s\S]*?<\/div>[\s\S]*?<div class="sync-box" id="sync-box">/,
+      '#tilt-perm-box と #sync-box が #sheet-settings 内に配置されている'
     );
 
     // 3. retryGyroTiltPermission は async ではなく同期的に requestPermission() を呼ぶ
@@ -5888,13 +5909,15 @@ test('ジャイロ権限再確認 静的契約: #sync-box 直上の初期 hidden
     assert.match(retryBody[1], /showToast\('傾きセンサーを許可しました'\)/);
     assert.match(retryBody[1], /gyroRetryBlocked = true;/);
 
-    // 4. コースシート click 委譲の同期ハンドラ直下から retryGyroTiltPermission() を呼ぶ
-    assert.match(html, /if \(btn\.id === 'btn-tilt-perm-retry'\) \{\s*(?:\/\/[^\n]*\n\s*)?retryGyroTiltPermission\(\);\s*return;\s*\}/);
+    // 4. 設定シート click 委譲の同期ハンドラ直下から retryGyroTiltPermission() を呼ぶ
+    const settingsClickBody = /sheetSettings\?\.addEventListener\('click', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(html);
+    assert.ok(settingsClickBody, 'sheetSettings click ハンドラ定義');
+    assert.match(settingsClickBody[1], /if \(btn\.id === 'btn-tilt-perm-retry'\) \{\s*(?:\/\/[^\n]*\n\s*)?retryGyroTiltPermission\(\);\s*return;\s*\}/);
 
-    // 5. openCourseSheet と prefers-reduced-motion 監視から updateGyroPermissionUi() を呼ぶ
-    const openCourseBody = /function openCourseSheet\(opts\) \{([\s\S]*?)\n  \}/.exec(html);
-    assert.ok(openCourseBody, 'openCourseSheet 定義');
-    assert.match(openCourseBody[1], /updateGyroPermissionUi\(\);/);
+    // 5. openSettingsSheet と prefers-reduced-motion 監視から updateGyroPermissionUi() を呼ぶ
+    const openSettingsBody = /function openSettingsSheet\(opts\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(openSettingsBody, 'openSettingsSheet 定義');
+    assert.match(openSettingsBody[1], /updateGyroPermissionUi\(\);/);
     const reducedBody = /function isReducedMotionPreferred\(\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(reducedBody, 'isReducedMotionPreferred 定義');
     assert.match(reducedBody[1], /addEventListener\('change',[\s\S]*?updateGyroPermissionUi\(\);/);
@@ -6055,15 +6078,19 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     assert.equal(rt.els.tiltPermBoxEl.hidden, true);
   }
 
-  // 1c. iPadOS 相当でも未試行（idle）の間はバナー非表示
+  // 1c. iPadOS 相当で未試行（idle）は設定シート内に「未確認」＋「確認する」ボタンを表示する
   {
     const rt = createGyroRuntime({ deviceOrientationMode: 'ios' });
     rt.api.autoEnableGyroTilt();
     assert.equal(rt.api.getState().permissionState, 'idle');
-    assert.equal(rt.els.tiltPermBoxEl.hidden, true);
+    assert.equal(rt.els.tiltPermBoxEl.hidden, false);
+    assert.equal(rt.els.tiltPermMsgEl.textContent, '未確認');
+    assert.equal(rt.els.btnTiltPermRetry.hidden, false);
+    assert.equal(rt.els.btnTiltPermRetry.textContent, '確認する');
+    assert.equal(rt.els.tiltPermHintEl.hidden, true);
   }
 
-  // 2 & 3. iPadOS 相当：初回スタートで denied → バナー表示（ヒント未表示）→ 再確認で granted → 自動非表示＋有効化＋トースト
+  // 2 & 3. iPadOS 相当：初回スタートで denied → 拒否表示（ヒント未表示）→ 再確認で granted → 「許可済み」（ボタン・ヒント非表示）＋有効化＋トースト
   {
     let nextResult = 'denied';
     const rt = createGyroRuntime({
@@ -6081,6 +6108,7 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     assert.equal(rt.els.tiltPermBoxEl.hidden, false);
     assert.equal(rt.els.tiltPermMsgEl.textContent, '傾きの許可がオフです');
     assert.equal(rt.els.btnTiltPermRetry.hidden, false);
+    assert.equal(rt.els.btnTiltPermRetry.textContent, '再確認');
     assert.equal(rt.els.tiltPermHintEl.hidden, true);
 
     // 2 回目のスタート時自動要求は 1 セッション 1 回ガードで再呼出されない
@@ -6088,7 +6116,7 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     await Promise.resolve();
     assert.equal(rt.getPermCallCount(), 1);
 
-    // 手動「再確認」で granted が返るとリスナー有効化・バナー自動非表示・トースト表示
+    // 手動「再確認」で granted が返るとリスナー有効化・設定シート内で「許可済み」（ボタン・ヒント非表示）・トースト表示
     nextResult = 'granted';
     rt.api.retryGyroTiltPermission();
     await Promise.resolve();
@@ -6099,7 +6127,10 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     assert.equal(rt.api.getState().retryBlocked, false);
     assert.equal(rt.api.getState().listenerActive, true);
     assert.equal(rt.addedEvents.filter((e) => e.type === 'deviceorientation').length, 1);
-    assert.equal(rt.els.tiltPermBoxEl.hidden, true);
+    assert.equal(rt.els.tiltPermBoxEl.hidden, false);
+    assert.equal(rt.els.tiltPermMsgEl.textContent, '許可済み');
+    assert.equal(rt.els.btnTiltPermRetry.hidden, true);
+    assert.equal(rt.els.tiltPermHintEl.hidden, true);
     assert.deepEqual(rt.toasts, ['傾きセンサーを許可しました']);
   }
 
@@ -6180,6 +6211,105 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     rt.triggerReducedMotionChange(true);
     assert.equal(rt.api.getState().permissionState, 'reduced');
     assert.equal(rt.els.btnTiltPermRetry.hidden, true);
+  }
+});
+
+test('設定シート新設＆下部バー7ボタン化＆プレイ中バー整理: DOM構造・排他開閉・__appTest互換の静的契約', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 1. .corner-bar は 7 ボタン（＋共有端末用 #btn-shared-switch で計 8 要素）の確定順序
+    const cornerMatch = html.match(/<div class="corner-bar">([\s\S]*?)<\/div>/);
+    assert.ok(cornerMatch, '.corner-bar が存在する');
+    const cornerIds = Array.from(cornerMatch[1].matchAll(/id="([^"]+)"/g), (m) => m[1]);
+    assert.deepEqual(cornerIds, [
+      'btn-start',
+      'btn-course',
+      'btn-user-badge',
+      'btn-shared-switch',
+      'btn-word-search',
+      'btn-karte',
+      'btn-view',
+      'btn-settings',
+    ]);
+
+    // 2. .play-bar は #btn-case-play を含まない 6 要素
+    const playMatch = html.match(/<div class="play-bar"[^>]*>([\s\S]*?)<\/div>/);
+    assert.ok(playMatch, '.play-bar が存在する');
+    const playIds = Array.from(playMatch[1].matchAll(/id="([^"]+)"/g), (m) => m[1]);
+    assert.deepEqual(playIds, [
+      'btn-course-chip',
+      'chip-tier-extra',
+      'btn-hint',
+      'btn-simple-play',
+      'btn-fullscreen-play',
+      'btn-exit-play',
+    ]);
+
+    // 3. #sheet-settings 内に 5 コントロール＋#tilt-perm-box＋#sync-box が揃う
+    const settingsStart = html.indexOf('<div id="sheet-settings"');
+    const karteStart = html.indexOf('<div id="sheet-karte"');
+    assert.ok(settingsStart > 0 && karteStart > settingsStart);
+    const settingsHtml = html.slice(settingsStart, karteStart);
+    for (const id of [
+      'btn-case', 'btn-simple', 'settings-row-fullscreen', 'btn-fullscreen',
+      'btn-mute', 'tilt-perm-box', 'btn-tilt-perm-retry', 'sync-box', 'sync-auth-form', 'btn-diag',
+    ]) {
+      assert.ok(settingsHtml.includes(`id="${id}"`), `#sheet-settings 内に ${id} が存在する`);
+    }
+    assert.match(settingsHtml, /data-close="sheet-settings"/);
+
+    // 4. anySheetOpen / closeAllSheets / __appTest.openSheet('settings' / 'course-auth')
+    assert.match(html, /function anySheetOpen\(\) \{[\s\S]*?sheetSettings && sheetSettings\.classList\.contains\('open'\)/);
+    assert.match(html, /function closeAllSheets\(\) \{[\s\S]*?if \(sheetSettings\) sheetSettings\.classList\.remove\('open'\);/);
+    assert.match(html, /else if \(which === 'settings'\) openSettingsSheet\(\);/);
+    assert.match(html, /else if \(which === 'course-auth'\) openSettingsSheet\(\{ focusAuth: true, authPrompt: true \}\);/);
+  }
+});
+
+test('紙テクスチャ 4096/25.2 拡張＆2048/12.6 自動フォールバック＆シェーダー非クランプ分離の検証', () => {
+  const { ui } = createUiHarness();
+
+  // 1. resolvePaperTexConfig: MAX_TEXTURE_SIZE >= 4096 は高解像度、未満は 2048 へ自動フォールバック
+  assert.equal(ui.PAPER_SPAN_DIST, 25.2);
+  const hi = JSON.parse(JSON.stringify(ui.resolvePaperTexConfig(4096)));
+  assert.deepEqual(hi, { texH: 4096, spanDist: 25.2, activeY: 4000, headerBaseY: 3573, isFallback: false });
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.resolvePaperTexConfig(16384))), hi);
+
+  const lo = JSON.parse(JSON.stringify(ui.resolvePaperTexConfig(2048)));
+  assert.deepEqual(lo, { texH: 2048, spanDist: 12.6, activeY: 1952, headerBaseY: 1525, isFallback: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.resolvePaperTexConfig(0))), lo);
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.resolvePaperTexConfig(NaN))), lo);
+
+  // 2. 4096 構成での部分更新帯域計算（activeY=4000 → bandY=3964, bandH=132）
+  const band4k = ui.computePaperActiveBand(4000, 4096);
+  assert.ok(band4k);
+  assert.equal(band4k.bandY, 3964);
+  assert.equal(band4k.bandH, 132);
+  assert.equal(band4k.bandY + band4k.bandH, 4096);
+  assert.equal(ui.computePaperActiveBand(4000 + 71.52, 4096), null);
+
+  // 3. シェーダー（VS_PBR / FS_TW / FS_PROPS）の UV 非クランプ・vPaperMeta 分離・uPaperSpan 配線
+  const shaders = fs.readFileSync(path.join(ROOT, 'site-src', 'app19', 'core', 'src', 'shaders.blood'), 'utf8');
+  const vs = shaderConstSlice(shaders, 'VS_PBR');
+  const tw = shaderConstSlice(shaders, 'FS_TW');
+  const props = shaderConstSlice(shaders, 'FS_PROPS');
+  assert.match(vs, /uniform float uPaperSpan;/);
+  assert.match(vs, /out vec2 vPaperMeta;/);
+  assert.match(vs, /float tv = 1\.0 - distBottom \/ paperSpan;/);
+  assert.doesNotMatch(vs, /clamp\(1\.0 - distBottom \/ 12\.6/, 'VS_PBR の紙 UV クランプは撤廃済み');
+  assert.doesNotMatch(vs, /clamp\(1\.0 - distSlot \/ 14\.2/, 'VS_PBR のテープ UV クランプは撤廃済み');
+  assert.match(tw, /in vec2 vPaperMeta;/);
+  assert.match(tw, /uniform float uPaperSpan;/);
+  assert.match(tw, /float inTexY = smoothstep\(0\.001, 0\.004, vUv\.y\) \* smoothstep\(0\.999, 0\.996, vUv\.y\);/);
+  assert.match(tw, /float topAge = smoothstep\(0\.82, 1\.0, vPaperMeta\.y\)/);
+  assert.match(tw, /float rollShade = mix\(1\.0, 0\.86, smoothstep\(1\.008, 0\.063, vPaperMeta\.x\)\);/);
+  assert.match(props, /in vec2 vPaperMeta;/);
+  assert.match(props, /float inTapeY = smoothstep\(0\.001, 0\.004, vUv\.y\) \* smoothstep\(0\.999, 0\.996, vUv\.y\);/);
+
+  // 4. template.html / index.html 側の上端安全クリップと MAX_TEXTURE_SIZE 自動判定配線
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /gl\.getParameter\(gl\.MAX_TEXTURE_SIZE\)/);
+    assert.match(html, /app_set_paper_config/);
+    assert.match(html, /paperCtx\.rect\(0, 6, w, h - 12\);\s*\n\s*paperCtx\.clip\(\);/);
   }
 });
 

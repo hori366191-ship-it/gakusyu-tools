@@ -749,8 +749,8 @@ test "app_wake clears rest_frames and resumes next frame draw after rest skip" {
 }
 
 // テスト補助：build_tw_paper_mesh() の頂点 (row, col) に対して shaders.VS_PBR と同一変換後のワールド座標・期待 (px, py) を返す
-// uv_shift はフェーズ6の uUvOffset.y（= paper_uv_view_shift）と完全一致させる
-priv fn paper_mesh_sample_uv(mesh: app19.math.MeshBuilder, row: u32, col: u32, carriage_x: f32, paper_grow: f32, uv_shift: f32) -> (app19.math.Vec3, i32, i32) {
+// uv_shift はフェーズ6の uUvOffset.y（= paper_uv_view_shift_for）と完全一致させる
+priv fn paper_mesh_sample_uv_for(mesh: app19.math.MeshBuilder, row: u32, col: u32, carriage_x: f32, paper_grow: f32, uv_shift: f32, paper_span: f32, tex_h: f32) -> (app19.math.Vec3, i32, i32) {
     let idx: u32 = row * 33 + col
     let base: u64 = (idx * 14).to_u64()
     let ax: f32 = mesh.verts[base]
@@ -769,10 +769,14 @@ priv fn paper_mesh_sample_uv(mesh: app19.math.MeshBuilder, row: u32, col: u32, c
     } else {
         0.950 + free_t * (3.832 + paper_grow)
     }
-    let tv: f32 = std.f32.clamp(std.f32.clamp(1.0 - dist_bottom / 12.6, 0.001, 0.999) + uv_shift, 0.001, 0.999)
+    let tv: f32 = std.f32.clamp((1.0 - dist_bottom / paper_span) + uv_shift, 0.001, 0.999)
     let epx: i32 = std.f32.clamp(std.f32.floor(uf * 1024.0 + 0.5), 0.0, 1023.0).to_i32()
-    let epy: i32 = std.f32.clamp(std.f32.floor(tv * 2048.0 + 0.5), 0.0, 2047.0).to_i32()
+    let epy: i32 = std.f32.clamp(std.f32.floor(tv * tex_h + 0.5), 0.0, tex_h - 1.0).to_i32()
     (wp, epx, epy)
+}
+
+priv fn paper_mesh_sample_uv(mesh: app19.math.MeshBuilder, row: u32, col: u32, carriage_x: f32, paper_grow: f32, uv_shift: f32) -> (app19.math.Vec3, i32, i32) {
+    paper_mesh_sample_uv_for(mesh, row, col, carriage_x, paper_grow, uv_shift, app19.physics.PAPER_SPAN_DEFAULT, 4096.0)
 }
 
 priv fn paper_mesh_sample(mesh: app19.math.MeshBuilder, row: u32, col: u32, carriage_x: f32, paper_grow: f32) -> (app19.math.Vec3, i32, i32) {
@@ -885,8 +889,8 @@ test "paper scroll back drives effective grow platen ratchet and key auto return
         assert st.mech.paper_ratchet_seq >= 3
         assert st.mech.paper_ratchet_event == 0
         assert std.f32.abs(st.mech.paper_detent_pos - 6.0) < 0.01
-        // 紙テクスチャ UV シフトは -(offset - base) * (0.44 / 12.6)
-        assert std.f32.abs(app19.physics.paper_uv_view_shift(st.mech) + 6.0 * (0.44 / 12.6)) < 0.0001
+        // 紙テクスチャ UV シフトは -(offset - base) * (0.44 / 25.2)
+        assert std.f32.abs(app19.physics.paper_uv_view_shift(st.mech) + 6.0 * (0.44 / 25.2)) < 0.0001
         // paper_view_base を同期するとシフトが 0 になる
         app19.app.app_set_paper_view_base(mut st, 6.0)
         assert std.f32.abs(app19.physics.paper_uv_view_shift(st.mech)) < 0.0001
@@ -958,14 +962,14 @@ test "pick_paper_px and pick_paper_dist track scroll back offset and uv shift" {
         let dist_at_0: f32 = app19.app.app_pick_paper_dist(st, ndc0.x, ndc0.y)
         assert dist_at_0 > 0.0
 
-        // 6 行巻き戻し（base=0 のまま → UV シフト -(6*0.44/12.6)）
+        // 6 行巻き戻し（base=0 のまま → UV シフト -(6*0.44/25.2)）
         app19.app.app_set_paper_view(mut st, 6.0, false)
         for _ in 0u32..160 {
             let _ = app19.app.app_frame(mut st, 0.02, 1)
         }
         assert std.f32.abs(st.mech.paper_view_offset - 6.0) < 0.01
         let shift: f32 = app19.physics.paper_uv_view_shift(st.mech)
-        assert std.f32.abs(shift + 6.0 * (0.44 / 12.6)) < 0.0001
+        assert std.f32.abs(shift + 6.0 * (0.44 / 25.2)) < 0.0001
 
         // pick_paper_dist は巻き戻しオフセット非依存（同一レイで同じ幾何距離を返す）
         let dist_at_1: f32 = app19.app.app_pick_paper_dist(st, ndc0.x, ndc0.y)
@@ -988,20 +992,67 @@ test "pick_paper_px and pick_paper_dist track scroll back offset and uv shift" {
         let (_wp1b, _epx1b, epy1b) = paper_mesh_sample_uv(mesh, 24, 16, st.mech.carriage_x, pg1, 0.0)
         assert epy1 < epy1b - 40
 
-        // 30 行入力 → 30 行巻き戻し（base=0 のまま）では UV シフトがテクスチャ範囲外へ出て非ヒットになること
-        app19.app.app_restore_paper_state(mut st, 0, 30, 0.0)
+        // 55 行入力 → 55 行巻き戻し（base=0 のまま）では UV シフトが 4096/25.2 テクスチャ範囲外へ出て非ヒットになること
+        app19.app.app_restore_paper_state(mut st, 0, 55, 0.0)
         let _ = app19.app.app_frame(mut st, 0.016, 1)
-        app19.app.app_set_paper_view(mut st, 30.0, false)
-        for _ in 0u32..220 {
+        app19.app.app_set_paper_view(mut st, 55.0, false)
+        for _ in 0u32..240 {
             let _ = app19.app.app_frame(mut st, 0.02, 1)
         }
-        assert std.f32.abs(st.mech.paper_view_offset - 30.0) < 0.02
+        assert std.f32.abs(st.mech.paper_view_offset - 55.0) < 0.02
         let pg_hi: f32 = app19.physics.paper_effective_grow(st.mech)
         assert pg_hi < 0.02
         let vp_hi = app19.math.mat4_inv(st.render.inv_vp)
         let (wp_hi, _, _) = paper_mesh_sample_uv(mesh, 2, 16, st.mech.carriage_x, pg_hi, 0.0)
         let ndc_hi = app19.math.mat4_transform_pt(vp_hi, wp_hi)
         assert app19.app.app_pick_paper_px(st, ndc_hi.x, ndc_hi.y) == -1
+    }
+}
+
+// Tier 1 テスト: 紙テクスチャ 4096/25.2 標準と 2048/12.6 フォールバックの切替・reset_render 保持・最大伸長時 UV 非クランプ整合
+test "paper config supports 4096/25.2 default and 2048/12.6 fallback across reset and max grow" {
+    provide { app19.host.Gl.Mock, app19.host.AudioHost.Mock, app19.host.UiHost.Mock } {
+        let st = app19.app.app_new(20261250, false)
+        assert st.render.paper_tex_h == 4096
+        assert std.f32.abs(st.render.paper_span - 25.2) < 0.0001
+
+        app19.app.app_bake(mut st, 0)
+        app19.app.app_bake(mut st, 1)
+        app19.app.app_bake(mut st, 2)
+        app19.app.app_resize(mut st, 390, 844, 390, 844)
+        app19.app.app_set_view(mut st, 0)
+        // 30 行蓄積（paper_grow = 12.6 最大・全長 17.382）
+        app19.app.app_restore_paper_state(mut st, 0, 30, 0.0)
+        let _ = app19.app.app_frame(mut st, 0.016, 1)
+        let mesh = app19.scene.build_tw_paper_mesh()
+        let vp = app19.math.mat4_inv(st.render.inv_vp)
+
+        // 4096/25.2 では紙の上端付近 (row=1, dist_bottom≈16.71 > 12.6) でも tv≈0.337 > 0 でクランプせず正常ヒットする
+        let (wp_top, epx_top, epy_top) = paper_mesh_sample_uv_for(mesh, 1, 16, st.mech.carriage_x, st.mech.paper_grow, 0.0, 25.2, 4096.0)
+        let ndc_top = app19.math.mat4_transform_pt(vp, wp_top)
+        let packed_top: i32 = app19.app.app_pick_paper_px(st, ndc_top.x, ndc_top.y)
+        assert packed_top >= 0
+        let py_top: i32 = packed_top & 65535
+        assert epy_top > 1200 && epy_top < 1500
+        assert std.f32.abs((py_top - epy_top).to_f32()) <= 3.0
+
+        // 2048/12.6 フォールバックへ切り替えると、12.6 超過の最上端 (dist_bottom≈17.382) は tv < 0 の領域外として非ヒット(-1)
+        app19.app.app_set_paper_config(mut st, 2048, 12.6)
+        assert st.render.paper_tex_h == 2048
+        assert std.f32.abs(st.render.paper_span - 12.6) < 0.0001
+        assert app19.app.app_pick_paper_px(st, ndc_top.x, ndc_top.y) == -1
+        // 範囲内（プラテン付近 row=28）は 2048 座標系で一致する
+        let (wp_low, epx_low, epy_low) = paper_mesh_sample_uv_for(mesh, 28, 16, st.mech.carriage_x, st.mech.paper_grow, 0.0, 12.6, 2048.0)
+        let ndc_low = app19.math.mat4_transform_pt(vp, wp_low)
+        let packed_low: i32 = app19.app.app_pick_paper_px(st, ndc_low.x, ndc_low.y)
+        assert packed_low >= 0
+        assert std.f32.abs(((packed_low & 65535) - epy_low).to_f32()) <= 2.0
+        assert std.f32.abs((((packed_low >> 16) & 65535) - epx_low).to_f32()) <= 2.0
+
+        // app_reset_render 後もフォールバック設定が保持される
+        app19.app.app_reset_render(mut st)
+        assert st.render.paper_tex_h == 2048
+        assert std.f32.abs(st.render.paper_span - 12.6) < 0.0001
     }
 }
 

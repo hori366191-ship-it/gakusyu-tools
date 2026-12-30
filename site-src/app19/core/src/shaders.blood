@@ -70,6 +70,7 @@ uniform vec2 uUvOffset;
 uniform float uHoverBoost;
 uniform float uInstMode;
 uniform float uPaperGrow;
+uniform float uPaperSpan;
 uniform float uTapeGrow;
 uniform float uBarLift[32];
 uniform vec4 uKeyInst[28];
@@ -82,6 +83,7 @@ out vec3 vCol;
 out vec3 vMat;
 out vec4 vLightPos;
 out float vHover;
+out vec2 vPaperMeta;
 
 void main() {
     vLocalPos = aPos;
@@ -89,6 +91,7 @@ void main() {
     vec3 wn;
     vec2 outUv = aUv + uUvOffset;
     float hv = uHoverBoost;
+    vec2 paperMeta = vec2(0.0);
     if (uInstMode > 0.5 && uInstMode < 1.5) {
         int b = clamp(gl_InstanceID, 0, 31);
         float fan = -1.24 + (float(b) / 31.0) * 2.48;
@@ -110,7 +113,7 @@ void main() {
         outUv = aUv + vec2(float(k % 8) / 8.0, float(k / 8) / 4.0);
         hv = ki.w;
     } else if (uInstMode > 2.5 && uInstMode < 3.5) {
-        // タイプライター用紙の上方向物理伸長＆文字歪みゼロの実距離ベース UV マッピング（1024x2048）
+        // タイプライター用紙の上方向物理伸長＆文字歪みゼロの実距離ベース UV マッピング（標準 1024x4096 / フォールバック 1024x2048）
         float freeT = clamp(1.0 - aUv.y / 0.72, 0.0, 1.0);
         vec3 lp = aPos + vec3(0.0, 0.1931, -0.9812) * uPaperGrow * freeT;
         wp = (uModel * vec4(lp, 1.0)).xyz;
@@ -118,8 +121,10 @@ void main() {
         float distBottom = (aUv.y >= 0.72)
             ? ((1.0 - aUv.y) / 0.28) * 0.950
             : (0.950 + freeT * (3.832 + uPaperGrow));
-        float tv = clamp(1.0 - distBottom / 12.6, 0.001, 0.999);
+        float paperSpan = max(uPaperSpan, 1.0);
+        float tv = 1.0 - distBottom / paperSpan;
         outUv = vec2(aUv.x, tv) + uUvOffset;
+        paperMeta = vec2(distBottom, freeT);
     } else if (uInstMode > 3.5) {
         // 180度回転した右側印刷機ロール紙テープの上方向(-Z)物理伸長＆実距離ベース正立UVマッピング（512x2048）
         float s = clamp(1.0 - aUv.y, 0.0, 1.0);
@@ -132,8 +137,9 @@ void main() {
             : ((s <= 0.88)
                 ? (2.2341 + ((s - 0.62) / 0.26) * 1.6546)
                 : (3.8887 + tailT * (0.4339 + uTapeGrow)));
-        float tv = clamp(1.0 - distSlot / 14.2, 0.001, 0.999);
+        float tv = 1.0 - distSlot / 14.2;
         outUv = vec2(aUv.x, tv) + uUvOffset;
+        paperMeta = vec2(distSlot, tailT);
     } else {
         wp = (uModel * vec4(aPos, 1.0)).xyz;
         wn = normalize(mat3(uModel) * aNorm);
@@ -145,6 +151,7 @@ void main() {
     vMat = aMat;
     vLightPos = uLightVP * vec4(wp, 1.0);
     vHover = hv;
+    vPaperMeta = paperMeta;
     gl_Position = uVP * vec4(wp, 1.0);
 }
 "#
@@ -826,6 +833,7 @@ in vec3 vCol;
 in vec3 vMat;
 in vec4 vLightPos;
 in float vHover;
+in vec2 vPaperMeta;
 
 uniform sampler2D uTexPaper;
 uniform sampler2D uTexKey;
@@ -835,6 +843,7 @@ uniform sampler2D uEnvLut;
 uniform vec3 uCamPos;
 uniform float uMobile;
 uniform float uQual;
+uniform float uPaperSpan;
 
 out vec4 oColor;
 
@@ -1012,10 +1021,17 @@ void main() {
     if (matId > 1.5 && matId < 2.5) {
         // 2: タイプライター用紙（uTexPaper＋くっきりした本物の手揉み斜め折りジワ尾根＋繊維グレイン＋自然なプラテン巻き込み陰影！）
         //    フェーズ10：毎ピクセル fbm4×4（hash21 64 回）をシームレス事前ベイク uCastTex 参照 4 回へ置換し省電力化
+        //    未クランプ vUv＋実物理座標基準により、紙伸長・巻き戻し・2048 フォールバックでも上端引き伸ばしを完全防止
         vec4 s = texture(uTexPaper, clamp(vUv, 0.001, 0.999));
-        albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
-        vec4 nPapA = texture(uCastTex, vUv * vec2(1.7, 2.1) + vec2(0.24, 0.13));
-        vec4 nPapB = texture(uCastTex, vUv * vec2(6.0, 12.0) + vec2(0.61, 0.28));
+        vec3 texAlbedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
+        float sideEdgeShade = 1.0 - smoothstep(0.45, 0.50, abs(vUv.x - 0.5)) * 0.10;
+        vec3 blankPaper = pow(max(vec3(0.938, 0.910, 0.848) * sideEdgeShade, vec3(0.001)), vec3(2.2));
+        float inTexY = smoothstep(0.001, 0.004, vUv.y) * smoothstep(0.999, 0.996, vUv.y);
+        albedo = mix(blankPaper, texAlbedo, inTexY);
+        float paperSpan = max(uPaperSpan, 1.0);
+        vec2 paperNoiseUv = vec2(vUv.x, 1.0 - (1.0 - vUv.y) * (paperSpan / 12.6));
+        vec4 nPapA = texture(uCastTex, paperNoiseUv * vec2(1.7, 2.1) + vec2(0.24, 0.13));
+        vec4 nPapB = texture(uCastTex, paperNoiseUv * vec2(6.0, 12.0) + vec2(0.61, 0.28));
         float pf = nPapB.r;
         // リッジノイズによるリアルな紙の折りジワ・クシャクシャ凹凸（参照画像 crop1 の生きた紙面！）
         float w1 = nPapA.g;
@@ -1027,13 +1043,13 @@ void main() {
         float cb2 = cb0 * cb0;
         float creaseB = cb2 * cb0;
         float softWave = nPapA.b;
-        // 右端・上端のわずかな手差し焼けと古紙の表情
+        // 右端・実上端（freeT → 1.0）のわずかな手差し焼けと古紙の表情
         float rightAge = smoothstep(0.76, 1.0, vUv.x) * (0.45 + 0.55 * softWave);
-        float topAge = smoothstep(0.18, 0.0, vUv.y) * (0.40 + 0.60 * w1);
+        float topAge = smoothstep(0.82, 1.0, vPaperMeta.y) * (0.40 + 0.60 * w1);
         albedo *= (0.94 + 0.09 * pf) * (0.93 + 0.11 * softWave) * (1.0 - creaseA * 0.065) * (1.0 - creaseB * 0.045);
         albedo = mix(albedo, albedo * vec3(0.92, 0.83, 0.69), clamp(rightAge * 0.34 + topAge * 0.24, 0.0, 0.45));
-        // プラテン下部への自然な巻き込み暗がり（プラテン曲面 vUv.y >= 0.92 のみ穏やかに陰らせ、打点〜上側紙面をクッキリ明るく保つ！）
-        float rollShade = mix(1.0, 0.86, smoothstep(0.92, 0.995, vUv.y));
+        // プラテン下部への自然な巻き込み暗がり（プラテン曲面 distBottom <= 1.008 のみ穏やかに陰らせ、打点〜上側紙面をクッキリ明るく保つ！）
+        float rollShade = mix(1.0, 0.86, smoothstep(1.008, 0.063, vPaperMeta.x));
         albedo *= rollShade;
         rough = 0.89;
         metal = 0.0;
@@ -1240,6 +1256,7 @@ in vec3 vCol;
 in vec3 vMat;
 in vec4 vLightPos;
 in float vHover;
+in vec2 vPaperMeta;
 
 uniform sampler2D uTexTape;
 uniform sampler2D uTexDoc;
@@ -1426,9 +1443,13 @@ void main() {
     if (matId > 3.5 && matId < 4.5) {
         // 4: 右側印刷機ロール紙テープ（uTexTape＋微細紙繊維バンプ＋巻き癖陰影＋ティアバー出口落とし影！）
         vec4 s = texture(uTexTape, clamp(vUv, 0.001, 0.999));
-        albedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
-        float pf = texture(uCastTex, vUv * vec2(3.6, 7.2)).r;
-        float curlWave = texture(uCastTex, vUv * vec2(0.62, 1.7) + vec2(0.37, 0.71)).g;
+        vec3 texAlbedo = pow(max(s.rgb, vec3(0.001)), vec3(2.2));
+        vec3 blankTape = pow(max(vec3(0.955, 0.925, 0.865), vec3(0.001)), vec3(2.2));
+        float inTapeY = smoothstep(0.001, 0.004, vUv.y) * smoothstep(0.999, 0.996, vUv.y);
+        albedo = mix(blankTape, texAlbedo, inTapeY);
+        vec2 tapeNoiseUv = vec2(vUv.x, 1.0 - vPaperMeta.x / 14.2);
+        float pf = texture(uCastTex, tapeNoiseUv * vec2(3.6, 7.2)).r;
+        float curlWave = texture(uCastTex, tapeNoiseUv * vec2(0.62, 1.7) + vec2(0.37, 0.71)).g;
         albedo *= (0.93 + 0.10 * pf) * (0.96 + 0.07 * curlWave);
         // ティアバー出口直上（ローカル z ≈ -0.02）の濃い落とし影＋左右紙縁のわずかな経年ヤケ
         float slotDist = max(0.0, -0.02 - vLocalPos.z);

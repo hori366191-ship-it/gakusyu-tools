@@ -133,6 +133,17 @@ pub fn app_set_simple_mode(handle: u32, simple: u32) {
     }
 }
 
+@export("app_set_paper_config")
+pub fn app_set_paper_config(handle: u32, tex_h: u32, span_dist: f32) {
+    if handle == 0 { return }
+    provide { std.Unsafe } {
+        let ptr = std.ffi.MutPtr.from_raw<app19.app.AppState>(handle.to_u64())
+        let st = std.ffi.MutPtr.read<app19.app.AppState>(ptr)
+        app19.app.app_set_paper_config(mut st, tex_h, span_dist)
+        std.ffi.MutPtr.write<app19.app.AppState>(ptr, st)
+    }
+}
+
 @export("app_is_busy")
 pub fn app_is_busy(handle: u32) -> u32 {
     if handle == 0 { return 0 }

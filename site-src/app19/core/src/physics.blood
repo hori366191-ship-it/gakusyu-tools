@@ -25,6 +25,12 @@ pub const CARRIAGE_MIN_X: f32 = -2.50
 pub const CHAR_STEP_X: f32 = 0.212
 pub const MARGIN_BELL_X: f32 = -1.85
 
+// 用紙テクスチャ UV スパン＆縦解像度（既定: 4096px / 25.2、低スペックフォールバック: 2048px / 12.6）
+pub const PAPER_SPAN_DEFAULT: f32 = 25.2
+pub const PAPER_SPAN_FALLBACK: f32 = 12.6
+pub const PAPER_TEX_H_DEFAULT: u32 = 4096
+pub const PAPER_TEX_H_FALLBACK: u32 = 2048
+
 // 扇状タイプバスケット内の金属タイプバー本数（コンパクト3段機準拠の32本）
 pub const TYPEBAR_COUNT: u32 = 32
 
@@ -367,10 +373,16 @@ pub fn paper_effective_grow(m: MechState) -> f32 {
     std.f32.clamp(lines * 0.44, 0.0, 12.6)
 }
 
-// フェーズ6：実効紙長から算出する紙テクスチャ V オフセット（uUvOffset.y とレイキャスト共通）
-pub fn paper_uv_view_shift(m: MechState) -> f32 {
+// フェーズ6：実効紙長から算出する紙テクスチャ V オフセット（uUvOffset.y とレイキャスト共通・スパン指定版）
+pub fn paper_uv_view_shift_for(m: MechState, paper_span: f32) -> f32 {
+    let span: f32 = std.f32.max(1.0, app19.math.finite_or(paper_span, PAPER_SPAN_DEFAULT))
     let delta: f32 = app19.math.finite_or(m.paper_view_offset - m.paper_view_base, 0.0)
-    -(delta * (0.44 / 12.6))
+    -(delta * (0.44 / span))
+}
+
+// フェーズ6：実効紙長から算出する紙テクスチャ V オフセット（既定スパン 25.2）
+pub fn paper_uv_view_shift(m: MechState) -> f32 {
+    paper_uv_view_shift_for(m, PAPER_SPAN_DEFAULT)
 }
 
 // 短時間自動復元用：キャリッジ・用紙伸長・ロール紙長・視点補間を無音・即時復元する
@@ -718,15 +730,16 @@ priv fn paper_slope_local_pt(uf: f32, vf: f32, paper_grow: f32) -> app19.math.Ve
     )
 }
 
-// タイプライター用紙メッシュ UV (vf) から Canvas テクスチャ V 座標 tv を算出（shaders.VS_PBR と完全一致）
-priv fn paper_uv_to_tv(vf: f32, paper_grow: f32) -> f32 {
+// タイプライター用紙メッシュ UV (vf) から Canvas テクスチャ V 座標 tv を算出（shaders.VS_PBR と完全一致・非クランプ）
+priv fn paper_uv_to_tv_for(vf: f32, paper_grow: f32, paper_span: f32) -> f32 {
     let dist_bottom: f32 = if vf >= 0.72 {
         ((1.0 - vf) / 0.28) * 0.950
     } else {
         let free_t: f32 = std.f32.clamp(1.0 - vf / 0.72, 0.0, 1.0)
         0.950 + free_t * (3.832 + paper_grow)
     }
-    std.f32.clamp(1.0 - dist_bottom / 12.6, 0.001, 0.999)
+    let span: f32 = std.f32.max(1.0, app19.math.finite_or(paper_span, PAPER_SPAN_DEFAULT))
+    1.0 - dist_bottom / span
 }
 
 // NDC 正規化座標 (nx, ny) からタイプライター用紙面（傾斜曲面＋プラテン前面円筒面）へレイキャストし、
@@ -874,16 +887,20 @@ pub fn paper_dist_from_vf(vf: f32, paper_grow: f32) -> f32 {
     }
 }
 
-// NDC 正規化座標 (nx, ny) からタイプライター用紙面の交点 UV (u, tv) を厳密逆算する
+// NDC 正規化座標 (nx, ny) からタイプライター用紙面の交点 UV (u, tv) を厳密逆算する（スパン指定版）
 // フェーズ6：実効紙長 effective_grow と巻き戻し UV オフセット（uUvOffset.y）を反映し、
 // tv が [0.001, 0.999] の範囲外なら非ヒットを返す
-pub fn pick_paper_uv(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) -> (bool, f32, f32) {
+pub fn pick_paper_uv_for(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32, paper_span: f32) -> (bool, f32, f32) {
     let pg: f32 = paper_effective_grow(m)
     let (hit, u, vf) = pick_paper_raw(inv_vp, m, nx, ny, pg)
     if !hit { return (false, 0.0, 0.0) }
-    let tv: f32 = paper_uv_to_tv(vf, pg) + paper_uv_view_shift(m)
+    let tv: f32 = paper_uv_to_tv_for(vf, pg, paper_span) + paper_uv_view_shift_for(m, paper_span)
     if tv < 0.001 || tv > 0.999 { return (false, 0.0, 0.0) }
     (true, u, tv)
+}
+
+pub fn pick_paper_uv(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) -> (bool, f32, f32) {
+    pick_paper_uv_for(inv_vp, m, nx, ny, PAPER_SPAN_DEFAULT)
 }
 
 // フェーズ6：1:1 ドラッグ用。オフセット抜きの用紙幾何位置（基準紙長 paper_grow での dist_bottom）を返す
@@ -894,13 +911,18 @@ pub fn pick_paper_dist(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) 
     paper_dist_from_vf(vf, pg)
 }
 
-// NDC 正規化座標 (nx, ny) から用紙 Canvas テクスチャピクセル座標 (px << 16) | py を返す（非ヒット時は -1）
-pub fn pick_paper_px(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) -> i32 {
-    let (hit, u, v) = pick_paper_uv(inv_vp, m, nx, ny)
+// NDC 正規化座標 (nx, ny) から用紙 Canvas テクスチャピクセル座標 (px << 16) | py を返す（スパン・高さ指定版、非ヒット時は -1）
+pub fn pick_paper_px_for(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32, paper_span: f32, tex_h: u32) -> i32 {
+    let (hit, u, v) = pick_paper_uv_for(inv_vp, m, nx, ny, paper_span)
     if !hit { return -1 }
+    let th: f32 = if tex_h >= 4096 { 4096.0 } else { 2048.0 }
     let px: u32 = std.f32.clamp(std.f32.floor(u * 1024.0 + 0.5), 0.0, 1023.0).to_u32()
-    let py: u32 = std.f32.clamp(std.f32.floor(v * 2048.0 + 0.5), 0.0, 2047.0).to_u32()
+    let py: u32 = std.f32.clamp(std.f32.floor(v * th + 0.5), 0.0, th - 1.0).to_u32()
     ((px << 16) | py).to_i32()
+}
+
+pub fn pick_paper_px(inv_vp: app19.math.Mat4, m: MechState, nx: f32, ny: f32) -> i32 {
+    pick_paper_px_for(inv_vp, m, nx, ny, PAPER_SPAN_DEFAULT, PAPER_TEX_H_DEFAULT)
 }
 
 test "typebar reaches impact point and returns cleanly" {

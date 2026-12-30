@@ -543,6 +543,52 @@
     overflow-wrap: anywhere;
   }
   .tilt-perm-hint[hidden] { display: none; }
+  /* 設定シート（#sheet-settings）：アンティーク台帳トーンの簡潔な設定リスト */
+  .sheet.sheet-settings {
+    width: min(560px, calc(100vw - 28px));
+    height: auto;
+    max-height: min(86vh, 640px);
+  }
+  .settings-section {
+    margin-bottom: 12px;
+  }
+  .settings-section:last-child { margin-bottom: 0; }
+  .settings-sec-title {
+    font-size: 11.5px; font-weight: 700; color: #5c4529; letter-spacing: .08em;
+    padding-bottom: 4px; margin-bottom: 6px;
+    border-bottom: 1px solid rgba(98, 72, 40, .36);
+  }
+  .settings-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 6px 8px;
+    border-bottom: 1px dotted rgba(98, 72, 40, .24);
+  }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-label {
+    font-size: 13px; font-weight: 700; color: #24180d;
+    min-width: 0; flex: 1 1 auto;
+  }
+  .settings-toggle {
+    flex: 0 0 auto; min-width: 104px; text-align: center;
+    padding: 6px 12px; min-height: 32px;
+  }
+  .settings-toggle[aria-pressed="true"] {
+    background: linear-gradient(180deg, #2d2117 0%, #1d150e 100%);
+    color: #f4e8d1; border-color: #8c6c3f;
+    box-shadow: inset 0 0 0 1px rgba(212, 174, 108, .35);
+  }
+  .settings-tilt-box {
+    margin-top: 6px;
+  }
+  .settings-tilt-box .tilt-perm-row {
+    flex-wrap: wrap;
+  }
+  .settings-tilt-box .tilt-perm-msg {
+    flex: 0 1 auto; text-align: right; color: #5c4529;
+  }
+  .sheet-settings .sync-box {
+    margin-top: 4px;
+  }
   .sync-box {
     margin-top: 8px; padding: 8px 10px; border: 1px solid rgba(98, 72, 40, .42);
     border-radius: 2px; background: rgba(234, 221, 196, .72);
@@ -712,7 +758,6 @@
   <button id="btn-course-chip" class="chip" type="button">★1 おまかせ <span class="accent">1/10</span></button>
   <span id="chip-tier-extra" class="chip tier-chip-extra" style="display:none">発展・読めればOK</span>
   <button id="btn-hint" class="chip" type="button">ヒント</button>
-  <button id="btn-case-play" class="chip" type="button" aria-pressed="true" title="大文字・小文字表示の切替">a-z</button>
   <button id="btn-simple-play" class="chip" type="button" aria-pressed="true">簡易: ON</button>
   <button id="btn-fullscreen-play" class="chip" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
   <button id="btn-exit-play" class="chip chip-exit" type="button">終了 ×</button>
@@ -734,11 +779,7 @@
   <button id="btn-word-search" class="pill" type="button">検索</button>
   <button id="btn-karte" class="pill" type="button">カルテ</button>
   <button id="btn-view" class="pill" type="button">視点: 俯瞰</button>
-  <button id="btn-case" class="pill" type="button" aria-pressed="true">小文字: ON</button>
-  <button id="btn-simple" class="pill" type="button" aria-pressed="true">簡易: ON</button>
-  <button id="btn-fullscreen" class="pill" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
-  <button id="btn-mute" class="pill" type="button" aria-pressed="false">音 ON</button>
-  <button id="btn-diag" class="pill" type="button" aria-pressed="false">HUD</button>
+  <button id="btn-settings" class="pill" type="button" aria-label="設定を開く">⚙ 設定</button>
 </div>
 
 <!-- コース選択シート（右上古書クリック／コースボタンで開閉・固定サイズ3段Flex） -->
@@ -770,55 +811,102 @@
           <button id="btn-start-course" class="btn-primary" type="button">▶ この設定で開始</button>
         </div>
       </div>
-      <div class="tilt-perm-box" id="tilt-perm-box" hidden>
-        <div class="tilt-perm-row">
-          <span id="tilt-perm-msg" class="tilt-perm-msg">傾きの許可がオフです</span>
-          <button id="btn-tilt-perm-retry" class="btn-sub tilt-perm-retry" type="button">再確認</button>
-        </div>
-        <div id="tilt-perm-hint" class="tilt-perm-hint" hidden></div>
+    </div>
+  </div>
+</div>
+
+<!-- 設定シート（⚙ 設定ボタン／ユーザーバッジで開閉・ヘッダ固定＋本体スクロール） -->
+<div id="sheet-settings" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="設定">
+  <div class="sheet sheet-fixed sheet-settings">
+    <div class="sheet-fixed-top">
+      <div class="sheet-head">
+        <div class="sheet-title">設定</div>
+        <button class="sheet-close" type="button" data-close="sheet-settings">×</button>
       </div>
-      <div class="sync-box" id="sync-box">
-        <!-- 状態①：未ログイン時（はじめて登録／ログイン切替・控え出力ボタンは非表示） -->
-        <div id="sync-guest-view">
-          <div id="sync-auth-guide" class="sync-auth-guide" hidden>はじめるにはログインまたははじめて登録をしてください</div>
-          <div class="sync-head">
-            <div class="sync-mode-tabs" role="tablist" aria-label="登録・ログイン切替">
-              <button id="btn-auth-tab-register" class="sync-tab active" type="button" role="tab" aria-selected="true" data-auth-mode="register">はじめて登録</button>
-              <button id="btn-auth-tab-login" class="sync-tab" type="button" role="tab" aria-selected="false" data-auth-mode="login">ログイン</button>
-            </div>
-            <span id="sync-guest-status" class="sync-status">ローカル保存中</span>
+    </div>
+    <div class="sheet-fixed-body">
+      <div class="settings-section">
+        <div class="settings-sec-title">表示・操作</div>
+        <div class="settings-row">
+          <span class="settings-label">小文字表示</span>
+          <button id="btn-case" class="btn-sub settings-toggle" type="button" aria-pressed="true">小文字: ON</button>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">簡易表示</span>
+          <button id="btn-simple" class="btn-sub settings-toggle" type="button" aria-pressed="true">簡易: ON</button>
+        </div>
+        <div class="settings-row" id="settings-row-fullscreen">
+          <span class="settings-label">全画面表示</span>
+          <button id="btn-fullscreen" class="btn-sub settings-toggle" type="button" aria-pressed="false" aria-label="全画面切替">⛶ 全画面</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-sec-title">音声・センサー</div>
+        <div class="settings-row">
+          <span class="settings-label">効果音・BGM</span>
+          <button id="btn-mute" class="btn-sub settings-toggle" type="button" aria-pressed="false">音 ON</button>
+        </div>
+        <div class="tilt-perm-box settings-tilt-box" id="tilt-perm-box" hidden>
+          <div class="tilt-perm-row">
+            <span class="settings-label">傾きセンサー</span>
+            <span id="tilt-perm-msg" class="tilt-perm-msg">未確認</span>
+            <button id="btn-tilt-perm-retry" class="btn-sub tilt-perm-retry" type="button">再確認</button>
           </div>
-          <!-- 静的HTMLは非<form>・type="text"（共有端末 ?shared=1 では DOM パース時からパスワードマネージャ／自動入力を抑止）。
-               通常版（!isSharedDevice）のみ JS 起動時に本物の <form> ＋ password 入力へアップグレードする -->
-          <div id="sync-auth-form" role="group" aria-label="アカウント認証">
-            <div class="sync-row">
-              <input id="sync-nick" class="sync-input" type="text" maxlength="16" placeholder="ニックネーム" autocomplete="off" data-bwignore="true" data-lpignore="true" data-1p-ignore="true" data-form-type="other" autocapitalize="off" autocorrect="off" spellcheck="false" readonly>
-              <input id="sync-pin" class="sync-input" type="text" maxlength="6" placeholder="PIN(4〜6桁)" autocomplete="off" data-bwignore="true" data-lpignore="true" data-1p-ignore="true" data-form-type="other" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:104px;letter-spacing:.08em" readonly>
-              <button id="btn-pin-toggle" class="btn-sub btn-pin-toggle" type="button" aria-label="PINを表示" aria-pressed="false" title="PINの表示／非表示"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12s4-7 10.5-7 10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-              <button id="btn-pin-gen" class="btn-sub" type="button" title="ランダムな4桁PINを自動生成">PIN生成</button>
-              <button id="btn-auth-submit" class="btn-sub btn-auth-exec" type="button">登録する</button>
+          <div id="tilt-perm-hint" class="tilt-perm-hint" hidden></div>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-sec-title">アカウント・クラウド同期</div>
+        <div class="sync-box" id="sync-box">
+          <!-- 状態①：未ログイン時（はじめて登録／ログイン切替・控え出力ボタンは非表示） -->
+          <div id="sync-guest-view">
+            <div id="sync-auth-guide" class="sync-auth-guide" hidden>はじめるにはログインまたははじめて登録をしてください</div>
+            <div class="sync-head">
+              <div class="sync-mode-tabs" role="tablist" aria-label="登録・ログイン切替">
+                <button id="btn-auth-tab-register" class="sync-tab active" type="button" role="tab" aria-selected="true" data-auth-mode="register">はじめて登録</button>
+                <button id="btn-auth-tab-login" class="sync-tab" type="button" role="tab" aria-selected="false" data-auth-mode="login">ログイン</button>
+              </div>
+              <span id="sync-guest-status" class="sync-status">ローカル保存中</span>
+            </div>
+            <!-- 静的HTMLは非<form>・type="text"（共有端末 ?shared=1 では DOM パース時からパスワードマネージャ／自動入力を抑止）。
+                 通常版（!isSharedDevice）のみ JS 起動時に本物の <form> ＋ password 入力へアップグレードする -->
+            <div id="sync-auth-form" role="group" aria-label="アカウント認証">
+              <div class="sync-row">
+                <input id="sync-nick" class="sync-input" type="text" maxlength="16" placeholder="ニックネーム" autocomplete="off" data-bwignore="true" data-lpignore="true" data-1p-ignore="true" data-form-type="other" autocapitalize="off" autocorrect="off" spellcheck="false" readonly>
+                <input id="sync-pin" class="sync-input" type="text" maxlength="6" placeholder="PIN(4〜6桁)" autocomplete="off" data-bwignore="true" data-lpignore="true" data-1p-ignore="true" data-form-type="other" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:104px;letter-spacing:.08em" readonly>
+                <button id="btn-pin-toggle" class="btn-sub btn-pin-toggle" type="button" aria-label="PINを表示" aria-pressed="false" title="PINの表示／非表示"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 12s4-7 10.5-7 10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <button id="btn-pin-gen" class="btn-sub" type="button" title="ランダムな4桁PINを自動生成">PIN生成</button>
+                <button id="btn-auth-submit" class="btn-sub btn-auth-exec" type="button">登録する</button>
+              </div>
+            </div>
+          </div>
+          <!-- 状態②・③：登録完了後／ログイン中 -->
+          <div id="sync-authed-view" style="display:none">
+            <div class="sync-head">
+              <span id="sync-authed-status" class="sync-status is-ok"></span>
+              <div style="display:flex;gap:5px;align-items:center">
+                <button type="button" class="btn-sub btn-mini" id="btn-sync-retry" style="display:none">再同期</button>
+                <button id="btn-sync-relogin" class="btn-sub btn-auth-exec" type="button" style="display:none">再ログイン</button>
+                <button id="btn-sync-logout" class="btn-sub" type="button">ログアウト</button>
+              </div>
+            </div>
+            <!-- 状態②のみ表示（登録/ログイン直後でメモリ上にPINがある間のみ） -->
+            <div id="sync-export-row" class="sync-row" style="display:none;margin-top:6px">
+              <span style="font-size:11px;font-weight:700;color:#5c4529">控え出力:</span>
+              <button id="btn-pin-copy" class="btn-sub" type="button">控えコピー</button>
+              <button id="btn-pin-png" class="btn-sub" type="button">控え画像保存(PNG)</button>
+              <button id="btn-pin-print" class="btn-sub" type="button">印刷</button>
+              <button id="btn-pin-classroom" class="btn-sub btn-classroom" type="button" style="display:none">教室で印刷</button>
+              <span id="pin-out-status" style="font-size:11px;color:#6c4f2a"></span>
             </div>
           </div>
         </div>
-        <!-- 状態②・③：登録完了後／ログイン中 -->
-        <div id="sync-authed-view" style="display:none">
-          <div class="sync-head">
-            <span id="sync-authed-status" class="sync-status is-ok"></span>
-            <div style="display:flex;gap:5px;align-items:center">
-              <button type="button" class="btn-sub btn-mini" id="btn-sync-retry" style="display:none">再同期</button>
-              <button id="btn-sync-relogin" class="btn-sub btn-auth-exec" type="button" style="display:none">再ログイン</button>
-              <button id="btn-sync-logout" class="btn-sub" type="button">ログアウト</button>
-            </div>
-          </div>
-          <!-- 状態②のみ表示（登録/ログイン直後でメモリ上にPINがある間のみ） -->
-          <div id="sync-export-row" class="sync-row" style="display:none;margin-top:6px">
-            <span style="font-size:11px;font-weight:700;color:#5c4529">控え出力:</span>
-            <button id="btn-pin-copy" class="btn-sub" type="button">控えコピー</button>
-            <button id="btn-pin-png" class="btn-sub" type="button">控え画像保存(PNG)</button>
-            <button id="btn-pin-print" class="btn-sub" type="button">印刷</button>
-            <button id="btn-pin-classroom" class="btn-sub btn-classroom" type="button" style="display:none">教室で印刷</button>
-            <span id="pin-out-status" style="font-size:11px;color:#6c4f2a"></span>
-          </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-sec-title">その他</div>
+        <div class="settings-row">
+          <span class="settings-label">診断 HUD</span>
+          <button id="btn-diag" class="btn-sub settings-toggle" type="button" aria-pressed="false">HUD</button>
         </div>
       </div>
     </div>
@@ -930,18 +1018,20 @@
   const btnKarte = document.getElementById('btn-karte');
   const btnHint = document.getElementById('btn-hint');
   const btnView = document.getElementById('btn-view');
+  const btnSettings = document.getElementById('btn-settings');
   const btnCase = document.getElementById('btn-case');
-  const btnCasePlay = document.getElementById('btn-case-play');
   const btnBgmStop = document.getElementById('btn-bgm-stop');
   const btnSimple = document.getElementById('btn-simple');
   const btnSimplePlay = document.getElementById('btn-simple-play');
   const btnFullscreen = document.getElementById('btn-fullscreen');
   const btnFullscreenPlay = document.getElementById('btn-fullscreen-play');
+  const settingsRowFullscreen = document.getElementById('settings-row-fullscreen');
   const btnMute = document.getElementById('btn-mute');
   const btnDiag = document.getElementById('btn-diag');
   const btnTestTone = document.getElementById('btn-test-tone');
   const btnTestReturn = document.getElementById('btn-test-return');
   const sheetCourse = document.getElementById('sheet-course');
+  const sheetSettings = document.getElementById('sheet-settings');
   const sheetKarte = document.getElementById('sheet-karte');
   const sheetResult = document.getElementById('sheet-result');
   const sheetConfirmUser = document.getElementById('sheet-confirm-user');
@@ -1472,6 +1562,10 @@
     paperTexAllocated = false;
     staticStrCache.clear();
     emptyVao = gl.createVertexArray();
+    const maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
+    if (typeof applyPaperTexConfig === 'function' && typeof resolvePaperTexConfig === 'function') {
+      applyPaperTexConfig(resolvePaperTexConfig(maxTexSize));
+    }
   }
   function memU8() { return new Uint8Array(wasmMemory.buffer); }
   function memU32() { return new Uint32Array(wasmMemory.buffer); }
@@ -2454,6 +2548,9 @@
       btnFullscreen.textContent = active ? '⛶ 全画面解除' : '⛶ 全画面';
       btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      setVisibility(document.getElementById('settings-row-fullscreen'));
+    }
     if (btnFullscreenPlay) {
       setVisibility(btnFullscreenPlay);
       btnFullscreenPlay.textContent = active ? '⛶ 解除' : '⛶ 全画面';
@@ -3226,14 +3323,36 @@
   }
 
   // 14. フェーズ6：3D 用紙ドラッグスクロール制御の純粋ロジック（ドラッグ/タップ判別・クランプ・ベース再計算）
+  //     紙テクスチャ縦拡張（標準 1024x4096 / SPAN=25.2、MAX_TEXTURE_SIZE < 4096 時 1024x2048 / SPAN=12.6）
   const PAPER_LINE_DIST = 0.44;
-  const PAPER_SPAN_DIST = 12.6;
+  const PAPER_TEX_H_HIGH = 4096;
+  const PAPER_TEX_H_FALLBACK = 2048;
+  const PAPER_SPAN_DIST_HIGH = 25.2;
+  const PAPER_SPAN_DIST_FALLBACK = 12.6;
+  const PAPER_ACTIVE_BOTTOM_MARGIN = 96;
+  const PAPER_HEADER_OFFSET_Y = 427;
+  const PAPER_SPAN_DIST = PAPER_SPAN_DIST_HIGH;
   const PAPER_DRAG_THRESHOLD_MOUSE = 6;
   const PAPER_DRAG_THRESHOLD_TOUCH = 8;
   const PAPER_DRAG_FALLBACK_DIST_PER_PX = 0.06;
   const PAPER_VIEW_BASE_MIN_DELTA = -2;
   const PAPER_VIEW_BASE_MAX_DELTA = 10;
   const PAPER_VIEW_BASE_RESET_EPS = 0.01;
+
+  function resolvePaperTexConfig(maxTextureSize) {
+    const maxSz = Number(maxTextureSize);
+    const useHigh = Number.isFinite(maxSz) && maxSz >= PAPER_TEX_H_HIGH;
+    const texH = useHigh ? PAPER_TEX_H_HIGH : PAPER_TEX_H_FALLBACK;
+    const spanDist = useHigh ? PAPER_SPAN_DIST_HIGH : PAPER_SPAN_DIST_FALLBACK;
+    const activeY = texH - PAPER_ACTIVE_BOTTOM_MARGIN;
+    return {
+      texH,
+      spanDist,
+      activeY,
+      headerBaseY: activeY - PAPER_HEADER_OFFSET_Y,
+      isFallback: !useHigh,
+    };
+  }
 
   function getPaperDragThreshold(pointerType) {
     return pointerType === 'touch' ? PAPER_DRAG_THRESHOLD_TOUCH : PAPER_DRAG_THRESHOLD_MOUSE;
@@ -3325,7 +3444,7 @@
   const PAPER_BAND_MAX_H = 160;
   const PAPER_BAND_TOP_OFFSET = 36;
   function computePaperActiveBand(activeY, texH) {
-    const h = (typeof texH === 'number' && texH > 0) ? texH : 2048;
+    const h = (typeof texH === 'number' && texH > 0) ? texH : PAPER_TEX_H_HIGH;
     const y = Number(activeY);
     if (!Number.isFinite(y)) return null;
     const bandY = Math.round(y - PAPER_BAND_TOP_OFFSET);
@@ -4071,7 +4190,7 @@
     return !st.isPracticing && st.viewMode !== VIEW_PAPER_ZOOM && !st.anySheetOpen;
   }
 
-  // iPadOS / iOS 向けジャイロ権限バナーの表示モデルを解決する（未許可・エラー・視差軽減時のみ表示）
+  // iPadOS / iOS 向け傾きセンサー権限行の表示モデルを解決する（requiresPermission 時のみ設定シート内に表示）
   function resolveGyroPermissionBanner(opts) {
     const st = opts || {};
     const requiresPerm = !!st.requiresPermission;
@@ -4079,13 +4198,32 @@
     const retryBlocked = !!st.retryBlocked;
     const standalone = !!st.standalone;
     if (!requiresPerm) {
-      return { visible: false, message: '', showRetry: false, hint: '' };
+      return { visible: false, message: '', showRetry: false, retryLabel: '再確認', hint: '' };
     }
     if (permState === 'reduced') {
       return {
         visible: true,
         message: '「視差効果を減らす」がオンのため傾きは無効です',
         showRetry: false,
+        retryLabel: '再確認',
+        hint: '',
+      };
+    }
+    if (permState === 'granted') {
+      return {
+        visible: true,
+        message: '許可済み',
+        showRetry: false,
+        retryLabel: '再確認',
+        hint: '',
+      };
+    }
+    if (permState === 'idle') {
+      return {
+        visible: true,
+        message: '未確認',
+        showRetry: true,
+        retryLabel: '確認する',
         hint: '',
       };
     }
@@ -4094,6 +4232,7 @@
         visible: true,
         message: '傾きの許可がオフです',
         showRetry: true,
+        retryLabel: '再確認',
         hint: retryBlocked
           ? (standalone
             ? 'アプリを下からスワイプで完全終了し、開き直してください'
@@ -4101,7 +4240,7 @@
           : '',
       };
     }
-    return { visible: false, message: '', showRetry: false, hint: '' };
+    return { visible: false, message: '', showRetry: false, retryLabel: '再確認', hint: '' };
   }
 
   // 診断 HUD の GYRO 状態ラベル表記を整形する
@@ -4208,7 +4347,7 @@
     storedLowerVal = store.prefs.lowercaseMode === false ? '0' : '1';
   }
   let lowercaseMode = resolveInitialLowercaseMode(urlLowerParam, isSharedDevice ? null : storedLowerVal);
-  syncLowercaseModeButtons(lowercaseMode, btnCase, btnCasePlay);
+  syncLowercaseModeButtons(lowercaseMode, btnCase);
 
   function setLowercaseMode(nextVal, persist = true) {
     const opts = (persist && typeof persist === 'object') ? persist : null;
@@ -4218,7 +4357,7 @@
     if (doPersist && !isSharedDevice) {
       try { localStorage.setItem(LOWERCASE_MODE_KEY, lowercaseMode ? '1' : '0'); } catch (_) {}
     }
-    syncLowercaseModeButtons(lowercaseMode, btnCase, btnCasePlay);
+    syncLowercaseModeButtons(lowercaseMode, btnCase);
     renderKeyAtlasTexture();
     markPaperFullDirty();
     markTapeDirty();
@@ -4745,7 +4884,12 @@
     const currentNick = (store.learner?.nickname || '').trim();
     const skipAuth = !!(control && control.skipAuth) || !!(opts && opts.skipAuth);
     if (!skipAuth && !currentNick) {
-      openCourseSheet({ focusAuth: true, authPrompt: true });
+      const cleanOpts = opts ? Object.assign({}, opts) : null;
+      if (cleanOpts) {
+        delete cleanOpts.skipConfirm;
+        delete cleanOpts.skipAuth;
+      }
+      openSettingsSheet({ focusAuth: true, authPrompt: true, pendingStart: { opts: cleanOpts, resetVisual } });
       return false;
     }
     const skipConfirm = !!(control && control.skipConfirm) || !!(opts && opts.skipConfirm);
@@ -5165,15 +5309,16 @@
     gl.generateMipmap(gl.TEXTURE_2D);
   }
 
-  // 2. タイプライター用紙（1024 x 2048）へ本物の左マージン等幅クラシック活字を合成転送！
+  // 2. タイプライター用紙（標準 1024 x 4096 / SPAN=25.2、低スペック端末は 1024 x 2048 / SPAN=12.6 自動フォールバック）へ本物の左マージン等幅クラシック活字を合成転送！
   // キャリッジ移動量（CARRIAGE_START_X=2.16, CHAR_STEP_X=0.212, 紙幅=6.36）と 1対1 完全同期！
+  let paperTexConfig = resolvePaperTexConfig(PAPER_TEX_H_HIGH);
   const paperCanvas = document.createElement('canvas');
   paperCanvas.width = 1024;
-  paperCanvas.height = 2048;
+  paperCanvas.height = paperTexConfig.texH;
   const paperCtx = paperCanvas.getContext('2d');
   const paperBaseCanvas = document.createElement('canvas');
   paperBaseCanvas.width = 1024;
-  paperBaseCanvas.height = 2048;
+  paperBaseCanvas.height = paperTexConfig.texH;
   let paperBaseReady = false;
   let paperTexAllocated = false;
   let paperDirty = false;                  // 全面再描画要求（従来互換）
@@ -5194,8 +5339,23 @@
   let typedBuffer = '';
   const PAPER_MARGIN_X = 1024 * 0.16;      // u = 0.16（打点 X=0 に完全一致）
   const PAPER_CHAR_STEP = 1024 / 30;       // 34.133px（CHAR_STEP_X / 6.36 に完全一致）
-  const PAPER_ACTIVE_Y = 1952;             // 金属バー(z=-3.68)の明確に下側・タイプバー打点直上の実機印字ライン！
   const PAPER_LINE_STEP = 71.52;           // 1改行ごとの上方向送り量（paper_grow +0.44 と完全同期）
+
+  function applyPaperTexConfig(cfg) {
+    const next = cfg || resolvePaperTexConfig(PAPER_TEX_H_HIGH);
+    paperTexConfig = next;
+    if (paperCanvas.height !== next.texH) {
+      paperCanvas.height = next.texH;
+    }
+    if (paperBaseCanvas.height !== next.texH) {
+      paperBaseCanvas.height = next.texH;
+    }
+    paperBaseReady = false;
+    paperTexAllocated = false;
+    if (typeof wasmExports !== 'undefined' && wasmExports?.app_set_paper_config && typeof appHandle !== 'undefined' && appHandle) {
+      wasmExports.app_set_paper_config(appHandle, next.texH, next.spanDist);
+    }
+  }
 
   // フェーズ7 P7-5：用紙・テープの更新要求を統合管理（スリープ中でも即時復帰）
   function markPaperFullDirty() {
@@ -5637,9 +5797,9 @@
     const texId = wasmExports.app_paper_tex_id ? (wasmExports.app_paper_tex_id(appHandle) >>> 0) : 0;
     const tex = textures[texId];
     if (!tex) return;
-    const h = 2048;
+    const h = paperTexConfig.texH;
     if (mode === 'partial' && paperTexAllocated) {
-      const activeY = PAPER_ACTIVE_Y + paperViewBase * PAPER_LINE_STEP;
+      const activeY = paperTexConfig.activeY + paperViewBase * PAPER_LINE_STEP;
       const band = computePaperActiveBand(activeY, h);
       if (isPaperPartialEligible(paperFullSignature, computePaperStructureSignature(), band)) {
         renderPaperBandPartial(tex, band);
@@ -5650,18 +5810,23 @@
   }
 
   function renderPaperFull(tex) {
-    const w = 1024, h = 2048;
+    const w = 1024, h = paperTexConfig.texH;
+    const activeYBase = paperTexConfig.activeY;
+    const headerBaseY = paperTexConfig.headerBaseY;
     if (!paperBaseReady) {
       const bctx = paperBaseCanvas.getContext('2d');
-      const rg = bctx.createRadialGradient(w * 0.5, h * 0.65, 220, w * 0.5, h * 0.5, 1280);
+      const scaleY = h / 2048;
+      const rg = bctx.createRadialGradient(w * 0.5, h * 0.65, 220, w * 0.5, h * 0.5, Math.max(1280, Math.round(h * 0.625)));
       rg.addColorStop(0.0, '#f6f1e6');
       rg.addColorStop(0.72, '#efe8d8');
       rg.addColorStop(1.0, '#dfd4be');
       bctx.fillStyle = rg;
       bctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 28; i++) {
+      const stainCount = Math.round(28 * scaleY);
+      const stainRangeY = Math.max(120, h - 168);
+      for (let i = 0; i < stainCount; i++) {
         const sx = ((i * 211 + 83) % 900) + 60;
-        const sy = ((i * 467 + 41) % 1880) + 60;
+        const sy = ((i * 467 + 41) % stainRangeY) + 60;
         const sr = 32 + (i % 5) * 24;
         const sg = bctx.createRadialGradient(sx, sy, 2, sx, sy, sr);
         sg.addColorStop(0, 'rgba(138, 108, 70, 0.068)');
@@ -5670,7 +5835,8 @@
         bctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
       }
       bctx.fillStyle = 'rgba(95, 76, 50, 0.042)';
-      for (let i = 0; i < 2000; i++) {
+      const fiberCount = Math.round(2000 * scaleY);
+      for (let i = 0; i < fiberCount; i++) {
         bctx.fillRect((i * 271) % w, (i * 613) % h, 1 + (i % 3), 1);
       }
       const lEdge = bctx.createLinearGradient(0, 0, 26, 0);
@@ -5742,16 +5908,21 @@
     lastSimpleStackedViewport = isStackedViewport;
     // フェーズ6：長履歴の巻き戻し用に全描画 Y を paperViewBase 行ぶん下へシフトする
     const paperViewShift = paperViewBase * PAPER_LINE_STEP;
+    // 上端 6px に文字や見出しがはみ出して端ピクセルへ滲まないよう安全クリップ
+    paperCtx.save();
+    paperCtx.beginPath();
+    paperCtx.rect(0, 6, w, h - 12);
+    paperCtx.clip();
     // 用紙見出し（ログイン中のユーザー名＋識別カラー／未ログイン時はゲスト表記）も全改行数 k と 1:1 同期して上へ流れる
     const titleY = k === 0
-      ? (1525 + paperViewShift)
-      : (1525 - k * PAPER_LINE_STEP - stackOffset + paperViewShift);
+      ? (headerBaseY + paperViewShift)
+      : (headerBaseY - k * PAPER_LINE_STEP - stackOffset + paperViewShift);
     if (titleY > -60 && titleY < h + 240) {
       drawPaperHeader(paperCtx, w, titleY);
     }
     // 確定済み全履歴（空行・セッション区切り含む・金属バーの下をくぐって画面上端外まで連綿と上へ積み上がる！）
     for (let i = k - 1; i >= 0; i--) {
-      const ly = PAPER_ACTIVE_Y - (k - i) * PAPER_LINE_STEP - stackOffset + paperViewShift;
+      const ly = activeYBase - (k - i) * PAPER_LINE_STEP - stackOffset + paperViewShift;
       if (ly < -50) break;
       if (ly > h + 60) continue;
       const entry = paperHistory[i];
@@ -5803,9 +5974,9 @@
         }
       }
     }
-    // 縦画面 2 段モード時：現在のお題（上行）を部分更新帯（1916〜2048）より上の固定位置に描画
+    // 縦画面 2 段モード時：現在のお題（上行）を部分更新帯より上の固定位置に描画
     if (isStackedActive && activeTarget) {
-      const promptY = PAPER_ACTIVE_Y - SIMPLE_STACKED_PROMPT_OFFSET_Y + paperViewShift;
+      const promptY = activeYBase - SIMPLE_STACKED_PROMPT_OFFSET_Y + paperViewShift;
       if (promptY > -60 && promptY < h + 60) {
         drawSimplePromptColumn(
           paperCtx,
@@ -5821,6 +5992,7 @@
         );
       }
     }
+    paperCtx.restore();
     // フェーズ7 P7-5：現在行帯域の要素（下線・ヒント・入力行・簡易モード右余白）は部分更新と共通描画
     drawPaperActiveElements(paperCtx);
 
@@ -5839,9 +6011,10 @@
     paperFullUpdates++;
   }
 
-  // 現在行帯域（PAPER_ACTIVE_Y 周辺）だけを再描画する共通ルーチン（全面・部分更新で共用）
+  // 現在行帯域（activeYBase 周辺）だけを再描画する共通ルーチン（全面・部分更新で共用）
   function drawPaperActiveElements(ctx) {
     const isSimplePaper = simpleMode && isPracticing;
+    const activeYBase = paperTexConfig.activeY;
     const paperViewShift = paperViewBase * PAPER_LINE_STEP;
     // 現在お題の答え文字数分の区切り下線プリ印字（練習モードのみ・実力テストでは非表示）
     const activeTarget = isPracticing && !quiz.finished ? currentWord() : null;
@@ -5853,7 +6026,7 @@
     });
     if (showUnderlines) {
       const slots = buildAnswerUnderlineSlots(activeTarget.en, typedBuffer.length, 22);
-      const underlineY = PAPER_ACTIVE_Y + 25 + paperViewShift;
+      const underlineY = activeYBase + 25 + paperViewShift;
       ctx.save();
       ctx.lineCap = 'round';
       for (let i = 0; i < slots.length; i++) {
@@ -5890,18 +6063,18 @@
         const x = PAPER_MARGIN_X + i * PAPER_CHAR_STEP;
         if (targetEn[i] === ' ') {
           // 複数語表現のスペース位置は「␣」で語区切りを明確に表示
-          drawSpaceSymbol(ctx, x, PAPER_ACTIVE_Y + 4 + paperViewShift, 11, 13, 'rgba(148, 52, 30, 0.62)', 3.2);
+          drawSpaceSymbol(ctx, x, activeYBase + 4 + paperViewShift, 11, 13, 'rgba(148, 52, 30, 0.62)', 3.2);
           continue;
         }
         if (i >= quiz.hintRevealed) continue;
         ctx.fillStyle = 'rgba(132, 96, 56, 0.44)';
-        ctx.fillText(targetEn[i], x, PAPER_ACTIVE_Y + paperViewShift);
+        ctx.fillText(targetEn[i], x, activeYBase + paperViewShift);
       }
       ctx.restore();
     }
     // 現在入力中の行（実機打点ライン：プラテン前面上端・ペーパーベイル中央切欠き直上！）
     if (typedBuffer.length > 0) {
-      drawTypewriterLineLeft(ctx, formatTypedDisplay(typedBuffer.slice(0, 22), lowercaseMode), PAPER_ACTIVE_Y + paperViewShift, 48, null);
+      drawTypewriterLineLeft(ctx, formatTypedDisplay(typedBuffer.slice(0, 22), lowercaseMode), activeYBase + paperViewShift, 48, null);
     }
     // 簡易モード ON かつ練習中（横画面 1 行 2 カラム時のみ）、現在入力中の行の右余白に「品詞バッジ＋（複数語スタンプ）＋日本語お題」をプリプリント！
     const currentAspect = getCurrentViewportAspect();
@@ -5924,7 +6097,7 @@
           countEnglishWords(activeTarget.en),
           lay.rightStartX,
           lay.rightEdge,
-          PAPER_ACTIVE_Y + paperViewShift,
+          activeYBase + paperViewShift,
           0.98,
           activeTarget.tier || 'core'
         );
@@ -5934,7 +6107,7 @@
 
   // フェーズ7 P7-5：現在行帯域だけをベース紙面から復元して再描画し、texSubImage2D で部分転送する
   function renderPaperBandPartial(tex, band) {
-    const w = 1024, h = 2048;
+    const w = 1024, h = paperTexConfig.texH;
     const bandY = band.bandY;
     const bandH = band.bandH;
     const paperViewShiftPx = paperViewBase * PAPER_LINE_STEP;
@@ -8241,11 +8414,13 @@
           showToast(mode === 'register' ? `${finalNick} さんを登録しました` : `${finalNick} さんの記録を同期しました`);
           if (sheetCourse && sheetCourse.classList.contains('open')) renderCourseSheet();
           if (sheetKarte && sheetKarte.classList.contains('open')) renderKarteSheet(activeKarteTab);
+          if (typeof consumePendingStartAfterAuth === 'function') consumePendingStartAfterAuth();
         } else if (!syncRes.unauthorized) {
           // 認証は通ったが直後の sync.php がオフライン／5xx だった場合
           setPinOutStatus('');
           renderSyncBox();
           showToast('ログインしましたが同期できませんでした。後で自動再同期します');
+          if (typeof consumePendingStartAfterAuth === 'function') consumePendingStartAfterAuth();
         }
       } else {
         // サーバー業務エラー時はオフラインフォールバックせず分かりやすい日本語を表示
@@ -8307,6 +8482,7 @@
     setPinOutStatus('');
     renderSyncBox();
     showToast('オフラインのためローカルへ保存しました');
+    if (typeof consumePendingStartAfterAuth === 'function') consumePendingStartAfterAuth();
   }
 
   function handleLogout(opts) {
@@ -9263,8 +9439,18 @@
 
   let pendingStartRequest = null;
 
+  function consumePendingStartAfterAuth() {
+    const pending = pendingStartRequest;
+    if (!pending) return;
+    pendingStartRequest = null;
+    if (typeof startPractice === 'function') {
+      startPractice(pending.opts, pending.resetVisual, { skipConfirm: true });
+    }
+  }
+
   function anySheetOpen() {
     return sheetCourse.classList.contains('open')
+      || !!(sheetSettings && sheetSettings.classList.contains('open'))
       || sheetKarte.classList.contains('open')
       || sheetResult.classList.contains('open')
       || !!(sheetConfirmUser && sheetConfirmUser.classList.contains('open'));
@@ -9272,6 +9458,7 @@
   function closeAllSheets() {
     const wasAnyOpen = anySheetOpen();
     sheetCourse.classList.remove('open');
+    if (sheetSettings) sheetSettings.classList.remove('open');
     sheetKarte.classList.remove('open');
     sheetResult.classList.remove('open');
     if (sheetConfirmUser) sheetConfirmUser.classList.remove('open');
@@ -9668,19 +9855,13 @@
   }
 
   function openCourseSheet(opts) {
-    const focusAuth = !!(opts && opts.focusAuth);
-    const authPrompt = !!(opts && opts.authPrompt);
+    if (opts && (opts.focusAuth || opts.authPrompt)) {
+      openSettingsSheet(opts);
+      return;
+    }
     closeAllSheets();
     weakLoadError = null;
-    reloginMode = false;
     courseLevelGuideOpen = false;
-    const nick = (store.learner?.nickname || '').trim();
-    authGuideVisible = authPrompt && !nick;
-    if (focusAuth && !nick) {
-      authMode = 'login';
-      authStatusMsg = '';
-      authStatusKind = '';
-    }
     draftCourse = {
       grade: quiz.grade, mode: quiz.mode, weakScope: quiz.weakScope,
       lastGradeMode: quiz.lastGradeMode, part: quiz.part, partRange: 0, pos: quiz.pos,
@@ -9689,20 +9870,45 @@
     };
     syncDraftPartRange();
     renderCourseSheet();
-    renderSyncBox();
-    updateGyroPermissionUi();
-    applyClassroomUiMode(isClassroomLoggedIn);
     sheetCourse.classList.add('open');
     wakeLoop(true);
+    if (store.learner?.token) {
+      syncWithServer({ reason: 'course' });
+    }
+  }
+
+  function openSettingsSheet(opts) {
+    const focusAuth = !!(opts && opts.focusAuth);
+    const authPrompt = !!(opts && opts.authPrompt);
+    const pendingStart = (opts && opts.pendingStart) || null;
+    closeAllSheets();
+    if (pendingStart) pendingStartRequest = pendingStart;
+    reloginMode = false;
+    const nick = (store.learner?.nickname || '').trim();
+    authGuideVisible = authPrompt && !nick;
+    if (focusAuth && !nick) {
+      authMode = 'login';
+      authStatusMsg = '';
+      authStatusKind = '';
+    }
+    renderSyncBox();
+    updateGyroPermissionUi();
+    syncFullscreenButtons();
+    syncSimpleModeButtons(simpleMode, btnSimple, btnSimplePlay);
+    syncLowercaseModeButtons(lowercaseMode, btnCase);
+    syncMuteButton();
+    if (btnDiag) btnDiag.setAttribute('aria-pressed', diagOpen ? 'true' : 'false');
+    applyClassroomUiMode(isClassroomLoggedIn);
+    if (sheetSettings) sheetSettings.classList.add('open');
+    wakeLoop(true);
     if (focusAuth) {
+      try { document.getElementById('sync-box')?.scrollIntoView?.({ block: 'nearest' }); } catch (_) {}
       if (!nick) {
         try { syncNickEl?.focus(); } catch (_) {}
-      } else {
-        try { document.getElementById('sync-box')?.scrollIntoView?.({ block: 'nearest' }); } catch (_) {}
       }
     }
     if (store.learner?.token) {
-      syncWithServer({ reason: 'course' });
+      syncWithServer({ reason: 'settings' });
     }
   }
 
@@ -10100,8 +10306,16 @@
       startPractice(draftCourse, false);
       return;
     }
+  });
+  sheetSettings?.addEventListener('click', (e) => {
+    if (shouldBlockSheetClick()) { e.preventDefault(); e.stopPropagation(); return; }
+    markUserInput();
+    if (e.target === sheetSettings) { closeAllSheets(); return; }
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.close) { closeAllSheets(); return; }
     if (btn.id === 'btn-tilt-perm-retry') {
-      // iPadOS / iOS 向け手動再確認（同期 click ハンドラ直下で requestPermission を呼ぶ）
+      // iPadOS / iOS 向け手動確認・再確認（同期 click ハンドラ直下で requestPermission を呼ぶ）
       retryGyroTiltPermission();
       return;
     }
@@ -10244,7 +10458,8 @@
   // フェーズ12：iOS/iPadOS はユーザー操作の同期イベント直下で 1 セッション 1 回だけジャイロ許可を要求（練習開始は妨げない）
   btnStart?.addEventListener('click', () => { requestGyroTiltPermission(); markUserInput(); startPractice(null, false); });
   btnSharedSwitch?.addEventListener('click', () => { markUserInput(); performSharedSwitch(); });
-  btnUserBadge?.addEventListener('click', () => { markUserInput(); openCourseSheet({ focusAuth: true }); });
+  btnUserBadge?.addEventListener('click', () => { markUserInput(); openSettingsSheet({ focusAuth: true }); });
+  btnSettings?.addEventListener('click', () => { markUserInput(); openSettingsSheet(); });
   btnExitPlay?.addEventListener('click', () => { markUserInput(); stopPractice(); });
   btnPaperZoomExit?.addEventListener('click', () => { markUserInput(); exitPaperZoom(); });
   btnCourseChip.addEventListener('click', () => { markUserInput(); openCourseSheet(); });
@@ -10492,7 +10707,7 @@
     closeAllSheets();
     if (wasPracticing) stopPractice();
     handleLogout();
-    openCourseSheet({ focusAuth: true });
+    openSettingsSheet({ focusAuth: true });
   }
 
   function syncSize(forceImmediate) {
@@ -10666,7 +10881,10 @@
       return;
     }
     if (tiltPermMsgEl) tiltPermMsgEl.textContent = banner.message;
-    if (btnTiltPermRetry) btnTiltPermRetry.hidden = !banner.showRetry;
+    if (btnTiltPermRetry) {
+      btnTiltPermRetry.hidden = !banner.showRetry;
+      if (banner.showRetry && banner.retryLabel) btnTiltPermRetry.textContent = banner.retryLabel;
+    }
     if (tiltPermHintEl) {
       tiltPermHintEl.hidden = !banner.hint;
       tiltPermHintEl.textContent = banner.hint;
@@ -11315,10 +11533,6 @@
     markUserInput();
     setLowercaseMode(!lowercaseMode, true);
   });
-  btnCasePlay?.addEventListener('click', () => {
-    markUserInput();
-    setLowercaseMode(!lowercaseMode, true);
-  });
   btnBgmStop?.addEventListener('click', () => {
     markUserInput();
     stopGymnopedie();
@@ -11363,6 +11577,7 @@
       wasmExports.app_set_quality?.(appHandle, isMobile ? 1 : 0);
       wasmExports.app_set_quality_tier?.(appHandle, qualityTier);
       wasmExports.app_set_simple_mode?.(appHandle, simpleMode ? 1 : 0);
+      wasmExports.app_set_paper_config?.(appHandle, paperTexConfig.texH, paperTexConfig.spanDist);
       wasmExports.app_bake(appHandle, 0);
       wasmExports.app_bake(appHandle, 1);
       wasmExports.app_bake(appHandle, 2);
@@ -11695,6 +11910,9 @@
     if (typeof wasmExports.app_set_simple_mode === 'function') {
       wasmExports.app_set_simple_mode(appHandle, simpleMode ? 1 : 0);
     }
+    if (typeof wasmExports.app_set_paper_config === 'function') {
+      wasmExports.app_set_paper_config(appHandle, paperTexConfig.texH, paperTexConfig.spanDist);
+    }
     wasmExports.app_bake(appHandle, 0);
     wasmExports.app_bake(appHandle, 1);
     wasmExports.app_bake(appHandle, 2);
@@ -11918,6 +12136,7 @@
     }
     const urlSheet = params.get('sheet');
     if (urlSheet === 'course') openCourseSheet();
+    else if (urlSheet === 'settings') openSettingsSheet();
     else if (urlSheet === 'karte') openKarteSheet('summary');
     wasmExports.app_set_simple_mode?.(appHandle, simpleMode ? 1 : 0);
     syncSize();
@@ -12079,10 +12298,12 @@
       },
       openSheet: (which) => {
         if (which === 'course') openCourseSheet();
-        else if (which === 'course-auth') openCourseSheet({ focusAuth: true, authPrompt: true });
+        else if (which === 'settings') openSettingsSheet();
+        else if (which === 'course-auth') openSettingsSheet({ focusAuth: true, authPrompt: true });
         else if (which === 'karte') openKarteSheet('summary');
         else closeAllSheets();
       },
+      getPaperConfig: () => Object.assign({}, paperTexConfig),
       isSharedDevice: () => isSharedDevice,
       getSharedIdleState: () => ({ lastActivityAt, elapsedMs: Date.now() - lastActivityAt }),
       manifest: () => WORDS_MANIFEST,
@@ -12245,7 +12466,7 @@
       'getCarriageX', 'hoverKey', 'currentWord', 'queue', 'isPracticing', 'isSimpleMode',
       'getLowercaseMode', 'isRetryMode', 'tapeLines', 'paperLineFeeds', 'getRawPcm', 'soundSummary',
       'getPaperSearchHitboxes', 'pickPaperPx', 'pickPaperDist', 'renderTapeDataUrl', 'renderPaperDataUrl',
-      'getLearnerAccent',
+      'getLearnerAccent', 'getPaperConfig',
     ]);
     for (const key of Object.keys(window.__appTest)) {
       if (testReadOnlyKeys.has(key) || typeof window.__appTest[key] !== 'function') continue;
