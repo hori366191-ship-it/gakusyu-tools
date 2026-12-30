@@ -72,6 +72,9 @@
   body.is-paper-zoom .corner-bar {
     opacity: 0; pointer-events: none; transform: translateY(14px);
   }
+  body.is-paper-zoom .corner-bar-top {
+    opacity: 0; pointer-events: none; transform: translateY(-10px);
+  }
   /* フェーズ13：紙ズーム閲覧時は練習バー（右上）を隠し「戻る ×」との重なりを防ぐ */
   body.is-paper-zoom .play-bar {
     opacity: 0; pointer-events: none;
@@ -86,6 +89,17 @@
   }
   body.is-practicing .corner-bar {
     opacity: 0; pointer-events: none; transform: translateY(14px);
+  }
+  .corner-bar-top {
+    position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); z-index: 20;
+    display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; align-items: center;
+    max-width: calc(100vw - 24px);
+    opacity: 1; transform: translateY(0);
+    will-change: opacity, transform;
+    transition: opacity .22s ease, transform .22s ease;
+  }
+  body.is-practicing .corner-bar-top {
+    opacity: 0; pointer-events: none; transform: translateY(-10px);
   }
   .pill {
     appearance: none; border: 1px solid rgba(255, 204, 136, .28);
@@ -707,6 +721,7 @@
     #btn-course-chip { flex: 0 1 auto; min-width: 0; max-width: 112px; }
     #btn-course { max-width: 108px; padding: 6px 8px; }
     .corner-bar { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; max-width: calc(100vw - 16px); }
+    .corner-bar-top { right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); gap: 4px; max-width: calc(100vw - 16px); }
     .play-bar { right: max(6px, env(safe-area-inset-right)); top: max(4px, env(safe-area-inset-top)); gap: 4px; max-width: calc(100vw - 12px); }
     .bgm-pill { left: max(8px, env(safe-area-inset-left)); padding: 4px 8px; min-height: 26px; font-size: 10.5px; }
     .sheet { padding: 12px 14px; }
@@ -724,6 +739,9 @@
     /* フェーズ13：狭幅練習中は発展タグ追加で横はみ出ししないよう折り返しを許可 */
     body.is-practicing .play-bar { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
     .play-bar .tier-chip-extra { order: -1; }
+    /* 狭幅待機中は右上メニュー（.corner-bar-top）直下へ .bgm-pill と .toast を逃がし重なりを防ぐ */
+    body:not(.is-practicing):not(.is-paper-zoom) .bgm-pill { top: max(44px, calc(env(safe-area-inset-top) + 42px)); }
+    body.is-bgm-playing:not(.is-practicing):not(.is-paper-zoom) .toast { top: max(76px, calc(env(safe-area-inset-top) + 74px)); }
   }
   /* フェーズ10：モバイル判定（html.is-mobile）でも backdrop-filter を無効化し、ライブ 3D 上の合成負荷を抑える
      （iPadOS の UA=Macintosh ケースも含め JS 判定と CSS 判定源を一本化する） */
@@ -776,6 +794,8 @@
   <button id="btn-course" class="pill" type="button" title="コース選択（現在: ★1 おまかせ）" aria-label="コースを選ぶ（現在: ★1 おまかせ）">★1 おまかせ ▾</button>
   <button id="btn-user-badge" class="pill user-badge" type="button" title="ログイン・登録" aria-label="アカウント（ログイン・登録）"><span class="user-badge-dot" aria-hidden="true"></span><span class="user-badge-name">ログイン</span></button>
   <button id="btn-shared-switch" class="pill" type="button" style="display:none" aria-label="別の人に交代">交代</button>
+</div>
+<div class="corner-bar-top" aria-label="待機メニュー">
   <button id="btn-word-search" class="pill" type="button">検索</button>
   <button id="btn-karte" class="pill" type="button">カルテ</button>
   <button id="btn-view" class="pill" type="button">視点: 俯瞰</button>

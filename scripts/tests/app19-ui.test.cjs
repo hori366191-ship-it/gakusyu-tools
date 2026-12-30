@@ -1099,17 +1099,23 @@ test('右下コースボタンのラベル整形: formatCornerCourseLabel が現
 
 test('フェーズ11 右下 UI 静的契約: コースボタン常時表示・現在コース名・役割分離・初回デフォルトおまかせ', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // 1. ボタン配置: ▶スタート → 現在コース名 → ユーザーバッジ → 交代 → 検索 → カルテ
-    const iStart = html.indexOf('id="btn-start"');
-    const iCourse = html.indexOf('id="btn-course"');
-    const iBadge = html.indexOf('id="btn-user-badge"');
-    const iSwitch = html.indexOf('id="btn-shared-switch"');
-    const iSearch = html.indexOf('id="btn-word-search"');
-    const iKarte = html.indexOf('id="btn-karte"');
+    // 1. ボタン配置: 下部バー（▶スタート → 現在コース名 → ユーザーバッジ → 交代）、右上バー（検索 → カルテ → 視点 → 設定）
+    const cornerBottomMatch = html.match(/<div class="corner-bar">([\s\S]*?)<\/div>/);
+    const cornerTopMatch = html.match(/<div class="corner-bar-top"[^>]*>([\s\S]*?)<\/div>/);
+    assert.ok(cornerBottomMatch, '下部バー .corner-bar が存在すること');
+    assert.ok(cornerTopMatch, '右上バー .corner-bar-top が存在すること');
+    const bottomHtml = cornerBottomMatch[1];
+    const topHtml = cornerTopMatch[1];
+    const iStart = bottomHtml.indexOf('id="btn-start"');
+    const iCourse = bottomHtml.indexOf('id="btn-course"');
+    const iBadge = bottomHtml.indexOf('id="btn-user-badge"');
+    const iSwitch = bottomHtml.indexOf('id="btn-shared-switch"');
+    const iSearch = topHtml.indexOf('id="btn-word-search"');
+    const iKarte = topHtml.indexOf('id="btn-karte"');
     assert.ok(iStart >= 0 && iCourse > iStart, 'コースボタンはスタートの右隣に並ぶこと');
     assert.ok(iBadge > iCourse, 'ユーザーバッジはコースボタンの右隣に並ぶこと');
     assert.ok(iSwitch > iBadge, '交代ボタンはバッジの右隣に並ぶこと');
-    assert.ok(iSearch > iSwitch && iKarte > iSearch, '検索・カルテはその右に並ぶこと');
+    assert.ok(iSearch >= 0 && iKarte > iSearch, '検索・カルテは右上バーに並ぶこと');
 
     // 2. 初期ラベルは現在コース名「★1 おまかせ ▾」＋分かりやすい title / aria-label
     assert.match(html, /<button id="btn-course"[^>]*>★1 おまかせ ▾<\/button>/);
@@ -4246,6 +4252,7 @@ test('フェーズ12 static contract: 紙ズーム閲覧モード（視点6）�
     assert.match(html, /id="btn-paper-zoom-exit"[^>]*>戻る ×<\/button>/);
     assert.match(html, /body\.is-paper-zoom #btn-paper-zoom-exit \{ display: inline-flex; \}/);
     assert.match(html, /body\.is-paper-zoom \.corner-bar \{/);
+    assert.match(html, /body\.is-paper-zoom \.corner-bar-top \{/);
     assert.match(html, /btnPaperZoomExit\?\.addEventListener\('click', \(\) => \{ markUserInput\(\); exitPaperZoom\(\); \}\);/);
     assert.match(html, /function finishZoomDeskTap\(e, cancelled\) \{[\s\S]*?if \(!isPaperDragExceeded\(dx, dy, d\.pointerType\)\) exitPaperZoom\(\);/);
     assert.match(html, /if \(e\.key === 'Escape' && !anySheetOpen\(\) && viewMode === VIEW_PAPER_ZOOM\) \{ exitPaperZoom\(\); return; \}/);
@@ -6214,9 +6221,9 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
   }
 });
 
-test('設定シート新設＆下部バー7ボタン化＆プレイ中バー整理: DOM構造・排他開閉・__appTest互換の静的契約', () => {
+test('待機時ボタン上下分離＆設定シート＆プレイ中バー整理: DOM構造・排他非表示・排他開閉・__appTest互換の静的契約', () => {
   for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
-    // 1. .corner-bar は 7 ボタン（＋共有端末用 #btn-shared-switch で計 8 要素）の確定順序
+    // 1. 下部バー .corner-bar は 3 ボタン（＋共有端末用 #btn-shared-switch で計 4 要素）の確定順序
     const cornerMatch = html.match(/<div class="corner-bar">([\s\S]*?)<\/div>/);
     assert.ok(cornerMatch, '.corner-bar が存在する');
     const cornerIds = Array.from(cornerMatch[1].matchAll(/id="([^"]+)"/g), (m) => m[1]);
@@ -6225,11 +6232,40 @@ test('設定シート新設＆下部バー7ボタン化＆プレイ中バー整�
       'btn-course',
       'btn-user-badge',
       'btn-shared-switch',
+    ]);
+
+    // 1b. 右上バー .corner-bar-top は「検索」「カルテ」「視点」「設定」の 4 ボタン確定順序
+    const cornerTopMatch = html.match(/<div class="corner-bar-top" aria-label="待機メニュー">([\s\S]*?)<\/div>/);
+    assert.ok(cornerTopMatch, '.corner-bar-top が存在する');
+    const cornerTopIds = Array.from(cornerTopMatch[1].matchAll(/id="([^"]+)"/g), (m) => m[1]);
+    assert.deepEqual(cornerTopIds, [
       'btn-word-search',
       'btn-karte',
       'btn-view',
       'btn-settings',
     ]);
+
+    // 1c. .corner-bar-top の配置・安全領域・狭幅対応・練習中／紙ズーム中の非表示ルール
+    assert.match(
+      html,
+      /\.corner-bar-top\s*\{\s*position:\s*fixed;\s*right:\s*max\(12px,\s*env\(safe-area-inset-right\)\);\s*top:\s*max\(12px,\s*env\(safe-area-inset-top\)\);\s*z-index:\s*20;\s*display:\s*flex;\s*flex-wrap:\s*wrap;\s*justify-content:\s*flex-end;/,
+    );
+    assert.match(
+      html,
+      /body\.is-practicing \.corner-bar-top\s*\{\s*opacity:\s*0;\s*pointer-events:\s*none;\s*transform:\s*translateY\(-10px\);\s*\}/,
+    );
+    assert.match(
+      html,
+      /body\.is-paper-zoom \.corner-bar-top\s*\{\s*opacity:\s*0;\s*pointer-events:\s*none;\s*transform:\s*translateY\(-10px\);\s*\}/,
+    );
+    assert.match(
+      html,
+      /\.corner-bar-top\s*\{\s*right:\s*max\(8px,\s*env\(safe-area-inset-right\)\);\s*top:\s*max\(8px,\s*env\(safe-area-inset-top\)\);\s*gap:\s*4px;\s*max-width:\s*calc\(100vw - 16px\);\s*\}/,
+    );
+    assert.match(
+      html,
+      /body:not\(\.is-practicing\):not\(\.is-paper-zoom\) \.bgm-pill\s*\{\s*top:\s*max\(44px,\s*calc\(env\(safe-area-inset-top\) \+ 42px\)\);\s*\}/,
+    );
 
     // 2. .play-bar は #btn-case-play を含まない 6 要素
     const playMatch = html.match(/<div class="play-bar"[^>]*>([\s\S]*?)<\/div>/);
