@@ -770,6 +770,7 @@
           <div class="sync-head">
             <span id="sync-authed-status" class="sync-status is-ok"></span>
             <div style="display:flex;gap:5px;align-items:center">
+              <button type="button" class="btn-sub btn-mini" id="btn-sync-retry" style="display:none">再同期</button>
               <button id="btn-sync-relogin" class="btn-sub btn-auth-exec" type="button" style="display:none">再ログイン</button>
               <button id="btn-sync-logout" class="btn-sub" type="button">ログアウト</button>
             </div>
@@ -8720,10 +8721,15 @@
   const btnAuthTabLogin = document.getElementById('btn-auth-tab-login');
   const btnPinGen = document.getElementById('btn-pin-gen');
   const btnAuthSubmit = document.getElementById('btn-auth-submit');
+  const btnSyncRetry = document.getElementById('btn-sync-retry');
   const btnSyncRelogin = document.getElementById('btn-sync-relogin');
 
   // TESTABLE-APP19-SYNC-START
   const SYNC_COOLDOWN_MS = 8000;
+  // さくらレンタルサーバー WAF の JSON パラメータ数上限（8,000）に対し、1 リクエスト最大 250 語（約 2,000〜2,588 項目）に収める
+  const SYNC_STATS_CHUNK_SIZE = 250;
+  const SYNC_DIRTY_KEY = 'app19_sync_dirty_v1';
+  const API_TIMEOUT_MS = 15000;
   const VALID_WORD_STATUS = new Set(['new', 'weak', 'learning', 'mastered']);
   const PIN_PATTERN = /^[A-Za-z0-9]{4,6}$/;
   function normalizePin(raw) { return String(raw == null ? '' : raw).trim().toUpperCase(); }
@@ -8739,10 +8745,52 @@
   let reloginMode = false;   // トークン期限切れ等からローカル記録を消さずに再ログイン入力中か
   let syncState = 'idle';    // 'idle' | 'syncing' | 'ok' | 'offline' | 'expired'
   let lastSyncOkAt = 0;
+  let lastSyncError = null;  // { code, status, endpoint, at } | null
   let syncInFlight = null;
   let syncPending = null;
+  // 差分同期用の未同期単語集合とサーバー同期済みスナップショット（共有端末では localStorage 一切不使用）
+  let syncDirtyInitialized = false;
+  const dirtyWordIds = new Set();
+  const syncedStatDigests = new Map();
+  let hasServerBaseline = false;
   // 直前に認証していたユーザー名（通常端末でログアウト後に別ユーザーへログインした際の prefs 初期化判定に使用）
   let lastAuthNick = (store.learner?.nickname || '').trim();
+
+  function persistSyncDirtyState() {
+    if (isSharedDevice) return;
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.setItem === 'function') {
+        localStorage.setItem(SYNC_DIRTY_KEY, JSON.stringify({
+          initialized: !!syncDirtyInitialized,
+          wordIds: Array.from(dirtyWordIds),
+        }));
+      }
+    } catch (_) {}
+  }
+
+  function loadSyncDirtyState() {
+    dirtyWordIds.clear();
+    syncDirtyInitialized = false;
+    if (isSharedDevice) return;
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage || typeof localStorage.getItem !== 'function') return;
+      const raw = localStorage.getItem(SYNC_DIRTY_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+      syncDirtyInitialized = !!parsed.initialized;
+      if (Array.isArray(parsed.wordIds)) {
+        for (let i = 0; i < parsed.wordIds.length; i++) {
+          const wid = String(parsed.wordIds[i] || '').trim();
+          if (wid) dirtyWordIds.add(wid);
+        }
+      }
+    } catch (_) {
+      dirtyWordIds.clear();
+      syncDirtyInitialized = false;
+    }
+  }
+  loadSyncDirtyState();
 
   // --- 共有端末（?shared=1）認証入力の多層防御 ---
   // 1) 初期 readonly でページ表示直後の自動入力を防ぎ、操作時（focus / pointerdown / touchstart）に解除する
@@ -8815,6 +8863,86 @@
       avgMs: Math.max(0, Math.round(Number(raw.avgMs ?? raw.avg_ms ?? 0) || 0)),
       lastAt: Math.max(0, Math.round(Number(raw.lastAt ?? raw.last_at ?? 0) || 0)),
     };
+  }
+
+  // 1 語分の成績ダイジェストを決定的に生成（送信中レース検知・ベースライン差分検知用）
+  function computeWordStatDigest(raw) {
+    const st = normalizeWordStat(raw);
+    if (!st) return '';
+    return `${st.attempts}|${st.correct}|${st.wrong}|${st.lastAt}|${st.status}|${st.streak}|${st.weakClear}|${st.avgMs}`;
+  }
+
+  function rebuildSyncedStatDigests(statsMap) {
+    syncedStatDigests.clear();
+    if (!statsMap || typeof statsMap !== 'object' || Array.isArray(statsMap)) return;
+    const keys = Object.keys(statsMap);
+    for (let i = 0; i < keys.length; i++) {
+      const wid = keys[i];
+      const d = computeWordStatDigest(statsMap[wid]);
+      if (d) syncedStatDigests.set(wid, d);
+    }
+  }
+
+  function markWordDirty(wordId) {
+    const wid = String(wordId || '').trim();
+    if (!wid) return;
+    dirtyWordIds.add(wid);
+    persistSyncDirtyState();
+  }
+
+  function markAllStatsDirty() {
+    const statsMap = (store && store.stats && typeof store.stats === 'object' && !Array.isArray(store.stats))
+      ? store.stats
+      : {};
+    const keys = Object.keys(statsMap);
+    for (let i = 0; i < keys.length; i++) {
+      const wid = keys[i];
+      if (statsMap[wid] && typeof statsMap[wid] === 'object') {
+        dirtyWordIds.add(wid);
+      }
+    }
+    persistSyncDirtyState();
+  }
+
+  function resetDirtySyncState(initialized) {
+    dirtyWordIds.clear();
+    syncedStatDigests.clear();
+    hasServerBaseline = false;
+    syncDirtyInitialized = !!initialized;
+    persistSyncDirtyState();
+  }
+
+  // 今回の同期で送信すべき単語 ID 一覧を収集（store.stats に実在する語のみ）
+  function collectDirtyWordIds() {
+    const statsMap = (store && store.stats && typeof store.stats === 'object' && !Array.isArray(store.stats))
+      ? store.stats
+      : {};
+    const allIds = Object.keys(statsMap);
+    if (!syncDirtyInitialized) {
+      const out = [];
+      for (let i = 0; i < allIds.length; i++) {
+        const wid = allIds[i];
+        if (statsMap[wid] && typeof statsMap[wid] === 'object') out.push(wid);
+      }
+      return out;
+    }
+    const picked = new Set();
+    for (const wid of dirtyWordIds) {
+      if (statsMap[wid] && typeof statsMap[wid] === 'object') picked.add(wid);
+    }
+    if (hasServerBaseline) {
+      for (let i = 0; i < allIds.length; i++) {
+        const wid = allIds[i];
+        const st = statsMap[wid];
+        if (!st || typeof st !== 'object') continue;
+        const curDigest = computeWordStatDigest(st);
+        if (!curDigest) continue;
+        if (syncedStatDigests.get(wid) !== curDigest) {
+          picked.add(wid);
+        }
+      }
+    }
+    return Array.from(picked);
   }
 
   // 通信中にローカルで新しく回答された単語を古いサーバー応答で巻き戻さない安全マージ
@@ -9213,12 +9341,29 @@
     if (sheetKarte && sheetKarte.classList.contains('open')) renderKarteSheet(activeKarteTab);
   }
 
+  function buildSyncErrorInfo(endpoint, res) {
+    const status = (res && Number(res.status)) ? Number(res.status) : 0;
+    let code = (res && typeof res.errorCode === 'string' && res.errorCode) ? res.errorCode : '';
+    if (!code) {
+      if (res && res.timedOut) code = 'timeout';
+      else if (status > 0) code = `http_${status}`;
+      else code = 'network';
+    }
+    return {
+      code,
+      status,
+      endpoint: String(endpoint || 'sync.php'),
+      at: Date.now(),
+    };
+  }
+
   function handleUnauthorizedSync() {
     if (!store.learner) return;
     const hadToken = !!store.learner.token;
     store.learner = Object.assign({}, store.learner, { token: '', tokenExpired: true });
     sessionPlainPin = '';
     syncState = 'expired';
+    lastSyncError = { code: 'http_401', status: 401, endpoint: 'sync.php', at: Date.now() };
     authStatusMsg = '';
     authStatusKind = 'err';
     cancelPendingSync('unauthorized');
@@ -9229,9 +9374,19 @@
     }
   }
 
-  function markSyncOffline() {
+  function markSyncOffline(errInfo) {
     if (!store.learner || !store.learner.token) return;
     syncState = 'offline';
+    if (errInfo && typeof errInfo === 'object') {
+      lastSyncError = {
+        code: String(errInfo.code || 'network'),
+        status: Number(errInfo.status) || 0,
+        endpoint: String(errInfo.endpoint || 'sync.php'),
+        at: Number(errInfo.at) || Date.now(),
+      };
+    } else {
+      lastSyncError = { code: 'network', status: 0, endpoint: 'sync.php', at: Date.now() };
+    }
     authStatusMsg = '';
     authStatusKind = 'err';
     renderSyncBox();
@@ -9288,6 +9443,10 @@
     if (syncGuestViewEl) syncGuestViewEl.style.display = 'none';
     if (syncAuthedViewEl) syncAuthedViewEl.style.display = '';
     if (syncAuthGuideEl) syncAuthGuideEl.hidden = true;
+    if (typeof btnSyncRetry !== 'undefined' && btnSyncRetry) {
+      btnSyncRetry.style.display = (hasToken && isOffline) ? '' : 'none';
+      btnSyncRetry.disabled = (syncState === 'syncing');
+    }
     if (btnSyncRelogin) btnSyncRelogin.style.display = hasToken ? 'none' : '';
     if (syncExportRowEl) syncExportRowEl.style.display = (hasPlainPin && !isExpired) ? '' : 'none';
     if (syncAuthedStatusEl) {
@@ -9311,17 +9470,39 @@
       syncAuthedStatusEl.textContent = label;
       syncAuthedStatusEl.classList.toggle('is-err', isErr);
       syncAuthedStatusEl.classList.toggle('is-ok', !isErr);
+      if (isOffline && lastSyncError && lastSyncError.code) {
+        if (typeof syncAuthedStatusEl.setAttribute === 'function') {
+          syncAuthedStatusEl.setAttribute('data-sync-error', lastSyncError.code);
+          syncAuthedStatusEl.setAttribute('title', `同期エラー (${lastSyncError.code})`);
+        }
+      } else if (typeof syncAuthedStatusEl.removeAttribute === 'function') {
+        syncAuthedStatusEl.removeAttribute('data-sync-error');
+        syncAuthedStatusEl.removeAttribute('title');
+      }
     }
   }
   renderSyncBox();
 
-  async function apiPost(endpoint, payload) {
+  async function apiPost(endpoint, payload, opts) {
+    const timeoutMs = (opts && Number(opts.timeoutMs) > 0) ? Math.round(Number(opts.timeoutMs)) : API_TIMEOUT_MS;
+    const canAbort = typeof AbortController === 'function';
+    const controller = canAbort ? new AbortController() : null;
+    let timedOut = false;
+    let timerId = 0;
+    if (controller && timeoutMs > 0) {
+      timerId = setTimeout(() => {
+        timedOut = true;
+        try { controller.abort(); } catch (_) {}
+      }, timeoutMs);
+    }
     try {
-      const res = await fetch(`${API_BASE}/${endpoint}`, {
+      const fetchOpts = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      });
+      };
+      if (controller) fetchOpts.signal = controller.signal;
+      const res = await fetch(`${API_BASE}/${endpoint}`, fetchOpts);
       let data = null;
       try {
         data = await res.json();
@@ -9330,64 +9511,157 @@
       }
       // 4xx 等でも妥当な JSON（boolean の ok を含む）が返ればサーバー業務応答として扱う
       if (data && typeof data === 'object' && typeof data.ok === 'boolean') {
-        return { status: res.status, data, networkError: false };
+        const errorCode = data.ok
+          ? ''
+          : (res.status >= 500
+            ? `http_${res.status}`
+            : (typeof data.error === 'string' && data.error ? data.error : `http_${res.status || 0}`));
+        return { status: res.status, data, networkError: false, errorCode, timedOut: false };
       }
-      // 非JSON（静的ホスティングの404等）はAPI未配置／接続障害として区別
-      return { status: res.status, data: null, networkError: true };
-    } catch (_) {
-      return { status: 0, data: null, networkError: true };
+      // 非JSON（WAF 403 HTML や静的ホスティングの 404 等）はAPI未配置／接続障害として区別
+      const httpCode = res.status > 0 ? `http_${res.status}` : 'network';
+      return { status: res.status, data: null, networkError: true, errorCode: httpCode, timedOut: false };
+    } catch (err) {
+      const isAbort = timedOut || !!(err && err.name === 'AbortError');
+      return {
+        status: 0,
+        data: null,
+        networkError: true,
+        errorCode: isAbort ? 'timeout' : 'network',
+        timedOut: isAbort,
+      };
+    } finally {
+      if (timerId) clearTimeout(timerId);
     }
   }
 
   async function runSyncOnce(opts) {
     const reason = (opts && opts.reason) || 'manual';
+    const timeoutMs = (opts && Number(opts.timeoutMs) > 0) ? Math.round(Number(opts.timeoutMs)) : 0;
+    const apiOpts = timeoutMs > 0 ? { timeoutMs } : undefined;
     const token = store.learner?.token || '';
     if (!token) return { ok: false, skipped: true, reason: 'no_token' };
 
     const reqGen = authGeneration;
     syncState = 'syncing';
-    const res = await apiPost('sync.php', {
-      token,
-      stats: store.stats,
-      sessions: store.sessions.slice(-40),
-      prefs: store.prefs,
-      prefsUpdatedAt: Math.max(0, Math.round(Number(store.prefsUpdatedAt) || 0)),
-      omakaseCycles: sanitizeOmakaseCyclesForSync(store.omakaseCycles),
-    });
+    renderSyncBox();
 
-    // 通信中にログアウトや別ユーザー切替が起きていれば破棄
-    if (reqGen !== authGeneration || (store.learner?.token || '') !== token) {
-      return { ok: false, stale: true, reason: 'auth_changed' };
+    // 初回未初期化（既存端末アップデート直後等）は現在の全語を dirty へ昇格・永続化し、
+    // 途中チャンク失敗時も成功済みチャンクを飛ばして再開できるようにする
+    if (!syncDirtyInitialized) {
+      markAllStatsDirty();
+      syncDirtyInitialized = true;
+      persistSyncDirtyState();
     }
 
-    if (isUnauthorizedResponse(res)) {
-      handleUnauthorizedSync();
-      return { ok: false, unauthorized: true, reason };
+    const dirtyIds = collectDirtyWordIds();
+    const chunks = [];
+    if (dirtyIds.length === 0) {
+      chunks.push([]);
+    } else {
+      for (let i = 0; i < dirtyIds.length; i += SYNC_STATS_CHUNK_SIZE) {
+        chunks.push(dirtyIds.slice(i, i + SYNC_STATS_CHUNK_SIZE));
+      }
     }
 
-    if (res.networkError || res.status >= 500 || !res.data || !res.data.ok) {
-      markSyncOffline();
-      return { ok: false, error: res.data?.error || 'network_error', reason };
+    let finalRes = null;
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const isLast = (ci === chunks.length - 1);
+      const chunkIds = chunks[ci];
+      const chunkStats = {};
+      const sentDigests = new Map();
+      for (let k = 0; k < chunkIds.length; k++) {
+        const wid = chunkIds[k];
+        const st = store.stats[wid];
+        if (!st || typeof st !== 'object') continue;
+        chunkStats[wid] = st;
+        const d = computeWordStatDigest(st);
+        if (d) sentDigests.set(wid, d);
+      }
+
+      const payload = isLast
+        ? {
+            token,
+            stats: chunkStats,
+            sessions: store.sessions.slice(-40),
+            prefs: store.prefs,
+            prefsUpdatedAt: Math.max(0, Math.round(Number(store.prefsUpdatedAt) || 0)),
+            omakaseCycles: sanitizeOmakaseCyclesForSync(store.omakaseCycles),
+          }
+        : {
+            token,
+            stats: chunkStats,
+            partial: true,
+          };
+
+      const res = await apiPost('sync.php', payload, apiOpts);
+
+      // 通信中にログアウトや別ユーザー切替が起きていれば破棄
+      if (reqGen !== authGeneration || (store.learner?.token || '') !== token) {
+        return { ok: false, stale: true, reason: 'auth_changed' };
+      }
+
+      if (isUnauthorizedResponse(res)) {
+        handleUnauthorizedSync();
+        return { ok: false, unauthorized: true, reason };
+      }
+
+      if (res.networkError || res.status >= 500 || !res.data || !res.data.ok) {
+        const errInfo = buildSyncErrorInfo('sync.php', res);
+        markSyncOffline(errInfo);
+        return { ok: false, error: res.data?.error || errInfo.code || 'network_error', errorInfo: errInfo, reason };
+      }
+
+      // 成功チャンクの送信語をスナップショット照合して dirty 除去（送信中に再解答された語は dirty 維持）
+      for (const [wid, sentDigest] of sentDigests.entries()) {
+        const curDigest = computeWordStatDigest(store.stats[wid]);
+        if (curDigest && curDigest === sentDigest) {
+          dirtyWordIds.delete(wid);
+          syncedStatDigests.set(wid, curDigest);
+        } else if (curDigest) {
+          dirtyWordIds.add(wid);
+        } else {
+          dirtyWordIds.delete(wid);
+        }
+      }
+      persistSyncDirtyState();
+
+      if (isLast) finalRes = res;
     }
 
+    const res = finalRes;
     const serverStats = (res.data.stats && typeof res.data.stats === 'object' && !Array.isArray(res.data.stats))
       ? res.data.stats
       : {};
+    const canonicalServerStats = (typeof migrateStatsMap === 'function' && typeof WORD_ID_MIGRATION !== 'undefined')
+      ? migrateStatsMap(serverStats, WORD_ID_MIGRATION)
+      : serverStats;
     const serverSessions = Array.isArray(res.data.sessions) ? res.data.sessions : [];
 
     const serverCycles = (res.data.omakaseCycles && typeof res.data.omakaseCycles === 'object' && !Array.isArray(res.data.omakaseCycles))
       ? res.data.omakaseCycles
       : {};
 
-    store.stats = mergeStatsFromServer(store.stats, serverStats);
+    store.stats = mergeStatsFromServer(store.stats, canonicalServerStats);
     store.sessions = mergeSessionsFromServer(store.sessions, serverSessions);
     store.omakaseCycles = mergeOmakaseCyclesFromServer(store.omakaseCycles, serverCycles);
     if (res.data.nickname && store.learner && !store.learner.nickname) {
       store.learner.nickname = String(res.data.nickname);
     }
+    // サーバー確定値（canonicalServerStats）をベースラインとして構築する
+    // これにより、通信中にローカル更新された語はベースラインと不一致になり次回確実に追送される
+    rebuildSyncedStatDigests(canonicalServerStats);
+    for (const wid of dirtyWordIds) {
+      syncedStatDigests.delete(wid);
+    }
+    hasServerBaseline = true;
+    syncDirtyInitialized = true;
+    persistSyncDirtyState();
+
     // フェーズ11：サーバー側の保存コース（prefs）が新しい場合のみ採用して quiz・UI へ反映
     const prefsAdopted = applyServerPrefs(res.data.prefs, res.data.prefsUpdatedAt);
     syncState = 'ok';
+    lastSyncError = null;
     lastSyncOkAt = Date.now();
     if (reason !== 'auth') {
       authStatusMsg = '';
@@ -9423,10 +9697,11 @@
         return syncInFlight;
       }
       if (!syncPending) {
-        syncPending = { force: true, reason, resolvers: [] };
+        syncPending = { force: true, reason, timeoutMs: o.timeoutMs, resolvers: [] };
       } else {
         syncPending.force = true;
         syncPending.reason = reason;
+        if (o.timeoutMs) syncPending.timeoutMs = o.timeoutMs;
       }
       return new Promise((resolve) => {
         syncPending.resolvers.push(resolve);
@@ -9440,7 +9715,7 @@
     let resolveOuter;
     const p = new Promise((resolve) => { resolveOuter = resolve; });
     syncInFlight = p;
-    runSyncOnce({ reason }).then((result) => {
+    const finishSync = (result) => {
       if (syncInFlight === p) syncInFlight = null;
       resolveOuter(result);
       if (syncPending) {
@@ -9452,12 +9727,17 @@
           }
           return;
         }
-        syncWithServer({ reason: next.reason, force: next.force }).then((nextRes) => {
+        syncWithServer({ reason: next.reason, force: next.force, timeoutMs: next.timeoutMs }).then((nextRes) => {
           for (let i = 0; i < next.resolvers.length; i++) {
             try { next.resolvers[i](nextRes); } catch (_) {}
           }
         });
       }
+    };
+    runSyncOnce({ reason, timeoutMs: o.timeoutMs }).then(finishSync, (err) => {
+      const errInfo = { code: 'exception', status: 0, endpoint: 'sync.php', at: Date.now() };
+      try { markSyncOffline(errInfo); } catch (_) {}
+      finishSync({ ok: false, error: (err && err.message) ? String(err.message) : 'exception', errorInfo: errInfo, reason });
     });
     return p;
   }
@@ -9526,6 +9806,8 @@
           store.prefs = defaultPrefs();
           store.prefsUpdatedAt = 0;
           store.omakaseCycles = {};
+          resetDirtySyncState(false);
+          lastSyncError = null;
           if (typeof applyPrefsToQuizFromStore === 'function') applyPrefsToQuizFromStore();
           if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
           if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
@@ -9546,7 +9828,9 @@
         syncInFlight = null;
         reloginMode = false;
         lastSyncOkAt = 0;
+        lastSyncError = null;
         syncState = 'idle';
+        if (!prevLearnerNick) markAllStatsDirty();
         store.learner = { nickname: finalNick, token: res.data.token, id: res.data.learner_id || 0 };
         lastAuthNick = finalNick;
         sessionPlainPin = pin;
@@ -9601,6 +9885,8 @@
       store.prefs = defaultPrefs();
       store.prefsUpdatedAt = 0;
       store.omakaseCycles = {};
+      resetDirtySyncState(false);
+      lastSyncError = null;
       if (typeof applyPrefsToQuizFromStore === 'function') applyPrefsToQuizFromStore();
       if (typeof syncDraftCourseFromStore === 'function') syncDraftCourseFromStore();
       if (typeof syncCornerCourseLabel === 'function') syncCornerCourseLabel();
@@ -9649,6 +9935,8 @@
     store.stats = {};
     store.sessions = [];
     store.omakaseCycles = {};
+    resetDirtySyncState(false);
+    lastSyncError = null;
     // 非共有端末でもログアウト時に prefsUpdatedAt=0 へリセットし、次のログイン者のクラウド設定を上書きしない
     store.prefsUpdatedAt = 0;
     sessionPlainPin = '';
@@ -9716,6 +10004,7 @@
     const token = store.learner?.token || '';
     if (!token) return { ok: false, skipped: true };
     const reqGen = authGeneration;
+    const sentDigest = computeWordStatDigest(store.stats[wordId]);
     const payload = {
       token,
       word_id: wordId,
@@ -9743,8 +10032,17 @@
       return { ok: false, unauthorized: true };
     }
     if (res.networkError || res.status >= 500 || !res.data || !res.data.ok) {
-      markSyncOffline();
-      return { ok: false, error: res.data?.error || 'network_error' };
+      markWordDirty(wordId);
+      const errInfo = buildSyncErrorInfo('record.php', res);
+      markSyncOffline(errInfo);
+      return { ok: false, error: res.data?.error || errInfo.code || 'network_error', errorInfo: errInfo };
+    }
+    // 送信前から語成績が変わっていなければ dirty を解除しベースラインへ反映（再解答中は dirty を維持）
+    const curDigest = computeWordStatDigest(store.stats[wordId]);
+    if (sentDigest && curDigest && curDigest === sentDigest) {
+      dirtyWordIds.delete(wordId);
+      persistSyncDirtyState();
+      syncedStatDigests.set(wordId, curDigest);
     }
     const svCycle = res.data.omakaseCycle;
     if (svCycle && typeof svCycle === 'object' && PREF_GRADES.includes(String(svCycle.grade || ''))) {
@@ -9754,6 +10052,7 @@
     }
     if (syncState === 'offline') {
       syncState = 'ok';
+      lastSyncError = null;
       authStatusMsg = '';
       authStatusKind = 'ok';
       renderSyncBox();
@@ -10315,6 +10614,7 @@
             st.status = 'learning';
           }
         }
+        if (typeof markWordDirty === 'function') markWordDirty(target.id);
         const omakaseCyclePayload = consumeCurrentOmakaseWord(target.id);
         saveStore();
         pushWordRecordAsync(target.id, true, usedHint, elapsedMs, omakaseCyclePayload);
@@ -10396,6 +10696,7 @@
         st.streak = 0;
         st.weakClear = 0;
         quiz.wrongWords.push({ en: target.en, ja: target.ja, typed: answer, tier: target.tier === 'extra' ? 'extra' : 'core' });
+        if (typeof markWordDirty === 'function') markWordDirty(target.id);
         const omakaseCyclePayload = consumeCurrentOmakaseWord(target.id);
         saveStore();
         pushWordRecordAsync(target.id, false, usedHint, elapsedMs, omakaseCyclePayload);
@@ -11421,6 +11722,11 @@
     // #btn-auth-submit: 通常版は type="submit" の form submit イベント側、共有端末は click 直接リスナー側で実行する
     // （ここで処理しないことで二重発火を防ぐ）
     if (btn.id === 'btn-auth-submit') { return; }
+    if (btn.id === 'btn-sync-retry') {
+      if (btn.disabled || syncState === 'syncing') return;
+      syncWithServer({ force: true, reason: 'manual' });
+      return;
+    }
     if (btn.id === 'btn-sync-relogin') { enterReloginMode(); return; }
     if (btn.id === 'btn-sync-logout') { handleLogout(); return; }
     if (btn.id === 'btn-pin-toggle') { togglePinVisibility(); return; }
@@ -12729,11 +13035,15 @@
       if (diagHudImmediate || frameCounter % 6 === 0) {
         diagHudImmediate = false;
         const shownSamples = qualityTier === 0 ? 1 : activeSamples;
+        const syncDiagLine = (syncState === 'offline' && lastSyncError && lastSyncError.code)
+          ? `SYNC: ${syncState} (${lastSyncError.code}, dirty:${dirtyWordIds.size})`
+          : `SYNC: ${syncState} (dirty:${dirtyWordIds.size})`;
         diagText.textContent =
           `FPS: ${fpsEma.toFixed(1)} | T${qualityTier}${tierLocked ? ' (lock)' : ''} | ${isMobile ? 'mobile' : 'desktop'} | Worst: ${worstFrameMs.toFixed(1)}ms | CPU: ${cpuMs.toFixed(2)}ms\n` +
           `Res: ${renW}x${renH} / Out: ${outW}x${outH} (scale ${renderScale.toFixed(2)})\n` +
           `Cap: ${targetFps}fps | Expect: ${expectedMs.toFixed(1)}ms | FBO: ${activeHdrFmt} ${shownSamples}x | Draws: ${drawCalls}\n` +
-          `Rest: ${resting ? 'YES' : 'NO'} | Audio: ${audioState.ready}/${audioState.total} (${audioState.ac?.state || 'idle'}) Peak: ${audioState.peak.toFixed(3)}`;
+          `Rest: ${resting ? 'YES' : 'NO'} | Audio: ${audioState.ready}/${audioState.total} (${audioState.ac?.state || 'idle'}) Peak: ${audioState.peak.toFixed(3)}\n` +
+          syncDiagLine;
       }
     }
     return drew;
@@ -13284,7 +13594,18 @@
       loadedWordCount: () => WORD_BY_ID.size,
       getWordStat: (id) => Object.assign({}, getWordStat(id)),
       syncWithServer: (opts) => syncWithServer(opts),
-      getSyncState: () => ({ syncState, lastSyncOkAt, reloginMode, authStatusMsg, authStatusKind, hasToken: !!store.learner?.token, tokenExpired: !!store.learner?.tokenExpired }),
+      getSyncState: () => ({
+        syncState,
+        lastSyncOkAt,
+        reloginMode,
+        authStatusMsg,
+        authStatusKind,
+        hasToken: !!store.learner?.token,
+        tokenExpired: !!store.learner?.tokenExpired,
+        lastSyncError: lastSyncError ? Object.assign({}, lastSyncError) : null,
+        dirtyWordCount: dirtyWordIds.size,
+        syncDirtyInitialized,
+      }),
       getStoreSnapshot: () => JSON.parse(JSON.stringify(store)),
       getCarriageX: () => wasmExports?.app_carriage_x ? wasmExports.app_carriage_x(appHandle) : 0,
       hoverKey: () => (wasmExports?.app_hover && appHandle) ? (wasmExports.app_hover(appHandle) | 0) : -1,

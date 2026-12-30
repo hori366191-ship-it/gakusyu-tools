@@ -62,6 +62,8 @@ function app19_db(): PDO {
     ]);
     $pdo->exec('PRAGMA journal_mode = WAL;');
     $pdo->exec('PRAGMA foreign_keys = ON;');
+    // チャンク連続送信・record.php 同時実行時の SQLITE_BUSY 対策
+    $pdo->exec('PRAGMA busy_timeout = 5000;');
     $pdo->exec('
         CREATE TABLE IF NOT EXISTS learners (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

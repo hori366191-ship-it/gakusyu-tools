@@ -51,7 +51,13 @@
 - `record.php`: 任意の `omakaseCycle`（`{ grade, wordIds, cursor, updatedAt }`）を受信したときのみ該当級をマージ保存し、応答へ `omakaseCycle` を返す（未送信の旧クライアントは従来動作を維持）。
 - `sync.php` / `stats.php`: `omakaseCycles` の級単位マージ保存（`sync.php`）および `omakaseCycles` / `omakaseCyclesUpdatedAt` の返却に対応。
 
-## 8. 結合テスト（全 44 項目）
+## 8. 差分送信・チャンク分割同期（`partial` オプション）と SQLite ロック耐性
+- `db.php`: `app19_db()` で `PRAGMA busy_timeout = 5000;` を設定し、チャンク連続送信や `record.php` / `sync.php` 同時実行時の `SQLITE_BUSY` による 500 エラーを抑止。
+- `sync.php`: さくらレンタルサーバー WAF（SiteGuard：1 リクエストあたり JSON 末端パラメータ数 8,000 上限）を回避するため、クライアント側が未同期語（最大 250 語/リクエスト）を自動分割送信する。
+  - 途中チャンクは `{ token, stats, partial: true }` を送信し、`sync.php` はトランザクションコミット後に全件取得（`app19_handle_stats()`）をスキップして軽量 JSON（`{ ok: true, partial: true, nickname, mergedStats }`）を返す。
+  - 最終チャンク（および旧クライアント）は `partial` 未指定で送信し、従来どおり全件マージ結果を返す（完全後方互換）。
+
+## 9. 結合テスト（全 46 項目）
 ```bash
 php site-src/app19/api/test_api.php
 ```

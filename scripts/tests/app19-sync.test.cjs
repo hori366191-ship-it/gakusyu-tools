@@ -141,9 +141,11 @@ function createMockApp19Server() {
   const hooks = {
     syncDelayMs: 0,
     onSyncBeforeRespond: null, // async ({ req, body, learner }) => void
-    forceStatus: null,         // { endpoint, status, body? } | null
+    onSyncRequest: null,       // async ({ req, body, learner, syncCallIndex }) => ({ status, body?, rawText?, contentType? } | null)
+    forceStatus: null,         // { endpoint, status, body?, rawText?, contentType? } | null
     emptyPhpArrayStats: false, // PHP json_encode([]) の再現
   };
+  let syncCallCount = 0;
 
   function serializeStats(learner) {
     if (learner.stats.size === 0 && hooks.emptyPhpArrayStats) return [];
@@ -231,6 +233,10 @@ function createMockApp19Server() {
 
     if (hooks.forceStatus && (!hooks.forceStatus.endpoint || hooks.forceStatus.endpoint === endpoint)) {
       const f = hooks.forceStatus;
+      if (typeof f.rawText === 'string') {
+        res.writeHead(f.status, { 'Content-Type': f.contentType || 'text/html; charset=utf-8' });
+        return res.end(f.rawText);
+      }
       return send(f.status, f.body || { ok: false, error: f.status === 401 ? 'unauthorized' : 'forced_error' });
     }
 
@@ -291,9 +297,23 @@ function createMockApp19Server() {
     }
 
     if (endpoint === 'sync.php') {
+      syncCallCount++;
+      if (hooks.onSyncRequest) {
+        const override = await hooks.onSyncRequest({ req, body, learner: lr, syncCallIndex: syncCallCount });
+        if (override) {
+          if (typeof override.rawText === 'string') {
+            res.writeHead(override.status || 403, { 'Content-Type': override.contentType || 'text/html; charset=utf-8' });
+            return res.end(override.rawText);
+          }
+          return send(override.status || 500, override.body || { ok: false, error: 'forced_error' });
+        }
+      }
+
       const clientStats = (body.stats && typeof body.stats === 'object' && !Array.isArray(body.stats)) ? body.stats : {};
+      let mergedStatsCount = 0;
       for (const [wid, cs] of Object.entries(clientStats)) {
         if (!cs || typeof cs !== 'object') continue;
+        mergedStatsCount++;
         const cLast = Number(cs.lastAt || 0);
         const cAttempts = Math.max(0, Number(cs.attempts || 0));
         const sv = lr.stats.get(wid) || null;
@@ -344,20 +364,27 @@ function createMockApp19Server() {
         lr.omakaseCyclesUpdatedAt = Math.max(lr.omakaseCyclesUpdatedAt, maxOmakaseUpdatedAt(lr.omakaseCycles));
       }
 
-      // サーバー計算結果をスナップショットしてから遅延／フックを実行（通信中のローカル更新シナリオ再現）
-      const responseBody = {
-        ok: true,
-        nickname: lr.nickname,
-        stats: serializeStats(lr),
-        sessions: serializeSessions(lr),
-        prefs: lr.prefs,
-        prefsUpdatedAt: lr.prefsUpdatedAt,
-        omakaseCycles: JSON.parse(JSON.stringify(lr.omakaseCycles || {})),
-        omakaseCyclesUpdatedAt: lr.omakaseCyclesUpdatedAt || 0,
-      };
+      // チャンク分割送信の途中チャンク（partial: true）は全件取得を省き軽量応答を返す
+      const responseBody = body.partial
+        ? {
+            ok: true,
+            partial: true,
+            nickname: lr.nickname,
+            mergedStats: mergedStatsCount,
+          }
+        : {
+            ok: true,
+            nickname: lr.nickname,
+            stats: serializeStats(lr),
+            sessions: serializeSessions(lr),
+            prefs: lr.prefs,
+            prefsUpdatedAt: lr.prefsUpdatedAt,
+            omakaseCycles: JSON.parse(JSON.stringify(lr.omakaseCycles || {})),
+            omakaseCyclesUpdatedAt: lr.omakaseCyclesUpdatedAt || 0,
+          };
 
       if (hooks.onSyncBeforeRespond) {
-        await hooks.onSyncBeforeRespond({ req, body, learner: lr });
+        await hooks.onSyncBeforeRespond({ req, body, learner: lr, syncCallIndex: syncCallCount });
       }
       if (hooks.syncDelayMs > 0) {
         await new Promise((r) => setTimeout(r, hooks.syncDelayMs));
@@ -453,6 +480,26 @@ function createDeviceHarness(apiBase, opts = {}) {
   const block = extractBetween(BUILT_HTML, '// TESTABLE-APP19-SYNC-START', '// TESTABLE-APP19-SYNC-END');
   let nowMs = opts.initialNow || 1760000000000;
   const storage = new Map();
+  if (opts.initialStorage && typeof opts.initialStorage === 'object') {
+    for (const [k, v] of Object.entries(opts.initialStorage)) {
+      storage.set(k, String(v));
+    }
+  }
+  const storageOps = [];
+  const fakeLocalStorage = {
+    getItem(k) {
+      storageOps.push({ op: 'get', key: String(k) });
+      return storage.has(String(k)) ? storage.get(String(k)) : null;
+    },
+    setItem(k, v) {
+      storageOps.push({ op: 'set', key: String(k) });
+      storage.set(String(k), String(v));
+    },
+    removeItem(k) {
+      storageOps.push({ op: 'remove', key: String(k) });
+      storage.delete(String(k));
+    },
+  };
   const toasts = [];
   const renderCounts = { course: 0, karte: 0, pinOut: 0 };
   const modeCalls = [];
@@ -492,6 +539,7 @@ function createDeviceHarness(apiBase, opts = {}) {
     btnAuthTabLogin: makeFakeEl(),
     btnPinGen: makeFakeEl(),
     btnAuthSubmit: makeFakeEl(),
+    btnSyncRetry: makeFakeEl({ display: 'none' }),
     btnSyncRelogin: makeFakeEl({ display: 'none' }),
     sheetCourse: makeFakeEl(),
     sheetKarte: makeFakeEl(),
@@ -524,6 +572,8 @@ function createDeviceHarness(apiBase, opts = {}) {
     set isPracticing(v) { practicingFlag = !!v; },
     activeKarteTab: 'summary',
     fetch: opts.fetch || global.fetch,
+    AbortController: opts.AbortController !== undefined ? opts.AbortController : global.AbortController,
+    localStorage: fakeLocalStorage,
     navigator: {
       credentials: {
         store(cred) {
@@ -588,6 +638,7 @@ function createDeviceHarness(apiBase, opts = {}) {
 
   const exportTail = `
     globalThis.__api = {
+      apiPost,
       syncWithServer,
       submitAuth,
       handleLogout,
@@ -597,6 +648,14 @@ function createDeviceHarness(apiBase, opts = {}) {
       mergeStatsFromServer,
       mergeSessionsFromServer,
       normalizeWordStat,
+      computeWordStatDigest,
+      markWordDirty,
+      markAllStatsDirty,
+      resetDirtySyncState,
+      collectDirtyWordIds,
+      SYNC_STATS_CHUNK_SIZE,
+      SYNC_DIRTY_KEY,
+      API_TIMEOUT_MS,
       normalizeSessionEntry,
       defaultPrefs,
       normalizePrefs,
@@ -626,6 +685,10 @@ function createDeviceHarness(apiBase, opts = {}) {
           reloginMode,
           syncState,
           lastSyncOkAt,
+          lastSyncError: lastSyncError ? Object.assign({}, lastSyncError) : null,
+          dirtyWordCount: dirtyWordIds.size,
+          dirtyWordIds: Array.from(dirtyWordIds),
+          syncDirtyInitialized,
           inFlight: !!syncInFlight,
         };
       },
@@ -646,6 +709,7 @@ function createDeviceHarness(apiBase, opts = {}) {
     setPracticing(v) { practicingFlag = !!v; },
     els,
     storage,
+    storageOps,
     toasts,
     renderCounts,
     modeCalls,
@@ -2119,6 +2183,467 @@ test('おまかせ 20 問周期のクラウド同期: record.php 即時送信・
 
     devB.api.handleLogout();
     assert.deepEqual(JSON.parse(JSON.stringify(devB.store.omakaseCycles)), {}, 'handleLogout で omakaseCycles 完全クリア');
+  } finally {
+    await mock.close();
+  }
+});
+
+test('差分送信: 初回同期後は変更 1 語のみ送信し、record.php 成功後は sync.php の stats が空 {} になる', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const dev = createDeviceHarness(baseUrl, { initialNow: 1760030000000 });
+    dev.api.setAuthMode('register');
+    dev.els.syncNickEl.value = 'diff_user';
+    dev.els.syncPinEl.value = '1234';
+    await dev.api.submitAuth();
+
+    // 20 語を初期同期してベースライン確立
+    for (let i = 0; i < 20; i++) {
+      const wid = `e5:base${i}:noun`;
+      dev.recordLocalAnswer(wid, { status: 'learning', streak: 1, attempts: 1, correct: 1, wrong: 0 });
+      dev.api.markWordDirty(wid);
+    }
+    const initRes = await dev.api.syncWithServer({ reason: 'boot', force: true });
+    assert.equal(initRes.ok, true);
+    assert.equal(dev.api.getState().dirtyWordCount, 0);
+    assert.equal(dev.api.getState().syncDirtyInitialized, true);
+
+    // 1. 1 語だけ解答（record.php なし）→ 次回 sync.php の stats にはその 1 語のみ含まれる
+    dev.advanceTime(10000);
+    dev.recordLocalAnswer('e5:only_one:noun', { status: 'learning', streak: 1, attempts: 1, correct: 1, wrong: 0 });
+    dev.api.markWordDirty('e5:only_one:noun');
+    const syncReqsBefore1 = mock.requests.filter((r) => r.endpoint === 'sync.php').length;
+    const diffRes = await dev.api.syncWithServer({ reason: 'course', force: true });
+    assert.equal(diffRes.ok, true);
+    const syncReqs1 = mock.requests.filter((r) => r.endpoint === 'sync.php').slice(syncReqsBefore1);
+    assert.equal(syncReqs1.length, 1);
+    assert.deepEqual(Object.keys(syncReqs1[0].body.stats), ['e5:only_one:noun'], '変更した 1 語のみ送信する（全 21 語は送らない）');
+
+    // 2. 別の 1 語を解答して record.php が成功すると dirty が解除され、直後の sync.php の stats は空 {} になる
+    dev.advanceTime(10000);
+    dev.recordLocalAnswer('e5:via_record:verb', { status: 'learning', streak: 1, attempts: 1, correct: 1, wrong: 0 });
+    dev.api.markWordDirty('e5:via_record:verb');
+    assert.equal(dev.api.getState().dirtyWordCount, 1);
+    const recRes = await dev.api.pushWordRecordAsync('e5:via_record:verb', true, false, 900);
+    assert.equal(recRes.ok, true);
+    assert.equal(dev.api.getState().dirtyWordCount, 0, 'record.php 成功後に dirty がクリアされる');
+
+    const syncReqsBefore2 = mock.requests.filter((r) => r.endpoint === 'sync.php').length;
+    const emptyDiffRes = await dev.api.syncWithServer({ reason: 'finish', force: true });
+    assert.equal(emptyDiffRes.ok, true);
+    const syncReqs2 = mock.requests.filter((r) => r.endpoint === 'sync.php').slice(syncReqsBefore2);
+    assert.equal(syncReqs2.length, 1);
+    assert.deepEqual(Object.keys(syncReqs2[0].body.stats), [], 'record.php 送信済みの語は sync.php で再送せず空 {} になる');
+    assert.equal(Object.keys(dev.store.stats).length, 22, 'サーバー全件（22語）が端末に揃っている');
+  } finally {
+    await mock.close();
+  }
+});
+
+test('自動チャンク分割: 1,050 語を持つ未初期化端末が 250×4 + 50 の 5 リクエストに分割同期され全件マージ完了する', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    // 事前にアカウント作成してトークンを取得
+    const seed = createDeviceHarness(baseUrl, { initialNow: 1760031000000 });
+    seed.api.setAuthMode('register');
+    seed.els.syncNickEl.value = 'chunk_1050_user';
+    seed.els.syncPinEl.value = '2468';
+    await seed.api.submitAuth();
+    const token = seed.store.learner.token;
+
+    // 既存端末アップデート直後を再現（app19_sync_dirty_v1 キー未存在・store.stats に 1,050 語）
+    const bigStats = {};
+    for (let i = 0; i < 1050; i++) {
+      bigStats[`e5:w${i}:noun`] = {
+        status: (i % 3 === 0) ? 'mastered' : 'learning',
+        streak: (i % 3 === 0) ? 3 : 1,
+        weakClear: 0,
+        attempts: 2,
+        correct: 2,
+        wrong: 0,
+        avgMs: 900,
+        lastAt: 1760031000000 + i,
+      };
+    }
+    const dev = createDeviceHarness(baseUrl, {
+      initialNow: 1760031050000,
+      initialStore: {
+        stats: bigStats,
+        sessions: [{ at: 1760031040000, grade: '5', mode: 'normal', part: 1, pos: 'noun', total: 10, correct: 10, acc: 100, wpm: 20, durationMs: 30000 }],
+        prefs: {
+          grade: '3', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+          part: 1, pos: 'noun', count: 10, hintEnabled: true,
+          simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0, posTier: 'core',
+        },
+        prefsUpdatedAt: 1760031045000,
+        omakaseCycles: {},
+        learner: { nickname: 'chunk_1050_user', token, id: 1 },
+      },
+    });
+    assert.equal(dev.api.getState().syncDirtyInitialized, false, '初回アップデート時は未初期化');
+
+    const reqStart = mock.requests.filter((r) => r.endpoint === 'sync.php').length;
+    const res = await dev.api.syncWithServer({ reason: 'boot', force: true });
+    assert.equal(res.ok, true);
+
+    const syncReqs = mock.requests.filter((r) => r.endpoint === 'sync.php').slice(reqStart);
+    assert.equal(syncReqs.length, 5, '1,050 語は 5 リクエストに分割される');
+    const sizes = syncReqs.map((r) => Object.keys(r.body.stats || {}).length);
+    assert.deepEqual(sizes, [250, 250, 250, 250, 50], 'チャンク内訳が 250/250/250/250/50 であること');
+    for (let i = 0; i < 4; i++) {
+      assert.equal(syncReqs[i].body.partial, true, `チャンク ${i + 1} は partial: true`);
+      assert.equal(syncReqs[i].body.sessions, undefined, `チャンク ${i + 1} は sessions を含まない`);
+      assert.equal(syncReqs[i].body.prefs, undefined, `チャンク ${i + 1} は prefs を含まない`);
+      assert.equal(syncReqs[i].body.omakaseCycles, undefined, `チャンク ${i + 1} は omakaseCycles を含まない`);
+      assert.ok(Object.keys(syncReqs[i].body.stats).length <= 250);
+    }
+    assert.equal(syncReqs[4].body.partial, undefined, '最終チャンクは partial なし');
+    assert.ok(Array.isArray(syncReqs[4].body.sessions), '最終チャンクのみ sessions を含む');
+    assert.ok(syncReqs[4].body.prefs && syncReqs[4].body.prefs.grade === '3', '最終チャンクのみ prefs を含む');
+    assert.equal(mock.learners.get('chunk_1050_user').stats.size, 1050, 'サーバーへ全 1,050 語がマージ保存される');
+    assert.equal(dev.api.getState().syncState, 'ok');
+    assert.equal(dev.api.getState().dirtyWordCount, 0);
+    assert.equal(dev.api.getState().syncDirtyInitialized, true);
+    const savedDirty = JSON.parse(dev.storage.get('app19_sync_dirty_v1'));
+    assert.equal(savedDirty.initialized, true);
+    assert.deepEqual(savedDirty.wordIds, []);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('途中チャンク失敗（403 WAF 非JSON）からのレジュームと手動再同期復旧', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const seed = createDeviceHarness(baseUrl, { initialNow: 1760032000000 });
+    seed.api.setAuthMode('register');
+    seed.els.syncNickEl.value = 'resume_user';
+    seed.els.syncPinEl.value = '1357';
+    await seed.api.submitAuth();
+    const token = seed.store.learner.token;
+
+    // 600 語（250 + 250 + 100 = 3 チャンク）
+    const stats600 = {};
+    for (let i = 0; i < 600; i++) {
+      stats600[`e4:r${i}:noun`] = {
+        status: 'learning', streak: 1, weakClear: 0, attempts: 1, correct: 1, wrong: 0, avgMs: 1000, lastAt: 1760032000000 + i,
+      };
+    }
+    const dev = createDeviceHarness(baseUrl, {
+      initialNow: 1760032050000,
+      initialStore: {
+        stats: stats600,
+        sessions: [],
+        prefs: {
+          grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+          part: 0, pos: 'noun', count: 10, hintEnabled: true,
+          simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0, posTier: 'core',
+        },
+        prefsUpdatedAt: 0,
+        omakaseCycles: {},
+        learner: { nickname: 'resume_user', token, id: 1 },
+      },
+    });
+
+    // 2 回目の sync.php リクエスト（2 チャンク目）だけ WAF 403 HTML 非 JSON で遮断する
+    let attemptNum = 0;
+    mock.hooks.onSyncRequest = async () => {
+      attemptNum++;
+      if (attemptNum === 2) {
+        return { status: 403, rawText: '<html><body>403 Forbidden (SiteGuard)</body></html>', contentType: 'text/html' };
+      }
+      return null;
+    };
+
+    const reqStart = mock.requests.filter((r) => r.endpoint === 'sync.php').length;
+    const failRes = await dev.api.syncWithServer({ reason: 'boot', force: true });
+    assert.equal(failRes.ok, false);
+    assert.equal(dev.api.getState().syncState, 'offline');
+    assert.equal(dev.api.getState().lastSyncError.code, 'http_403');
+    assert.equal(dev.api.getState().lastSyncError.status, 403);
+    assert.equal(dev.api.getState().lastSyncError.endpoint, 'sync.php');
+    // 1 チャンク目の 250 語は完了して dirty から除去済み、残り 350 語のみ残っている
+    assert.equal(dev.api.getState().dirtyWordCount, 350, '成功した 1 チャンク目（250語）は dirty から除去済み');
+    assert.equal(mock.learners.get('resume_user').stats.size, 250);
+    // UI 確認：オフライン表示＋再同期ボタン表示＋属性付与
+    assert.equal(dev.els.syncAuthedStatusEl.textContent, '未同期（オフライン）: resume_userさん');
+    assert.equal(dev.els.syncAuthedStatusEl.getAttribute('data-sync-error'), 'http_403');
+    assert.match(dev.els.syncAuthedStatusEl.getAttribute('title'), /http_403/);
+    assert.equal(dev.els.btnSyncRetry.style.display, '', 'オフライン時に再同期ボタンが表示される');
+
+    // 手動再同期（reason: 'manual', force: true）→ 残りの 250 + 100 = 2 チャンクのみ再送して ok 復帰
+    mock.hooks.onSyncRequest = null;
+    const reqRetryStart = mock.requests.filter((r) => r.endpoint === 'sync.php').length;
+    const retryRes = await dev.api.syncWithServer({ reason: 'manual', force: true });
+    assert.equal(retryRes.ok, true);
+    const retryReqs = mock.requests.filter((r) => r.endpoint === 'sync.php').slice(reqRetryStart);
+    assert.equal(retryReqs.length, 2, '残り 350 語は 250 + 100 の 2 チャンクのみで完了する');
+    assert.deepEqual(retryReqs.map((r) => Object.keys(r.body.stats).length), [250, 100]);
+    assert.equal(retryReqs[0].body.partial, true);
+    assert.equal(retryReqs[1].body.partial, undefined);
+    assert.equal(mock.learners.get('resume_user').stats.size, 600);
+    assert.equal(dev.api.getState().syncState, 'ok');
+    assert.equal(dev.api.getState().lastSyncError, null);
+    assert.equal(dev.api.getState().dirtyWordCount, 0);
+    assert.equal(dev.els.btnSyncRetry.style.display, 'none', 'ok 復帰後は再同期ボタンが非表示に戻る');
+    assert.equal(dev.els.syncAuthedStatusEl.getAttribute('data-sync-error'), undefined);
+    assert.equal(reqRetryStart - reqStart, 2);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('送信中レース安全: チャンク送信中に同じ単語を再解答した場合、dirty に残って次回同期で確実に再送される', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const dev = createDeviceHarness(baseUrl, { initialNow: 1760033000000 });
+    dev.api.setAuthMode('register');
+    dev.els.syncNickEl.value = 'race_user';
+    dev.els.syncPinEl.value = '5678';
+    await dev.api.submitAuth();
+
+    dev.recordLocalAnswer('e5:race_word:noun', { status: 'learning', streak: 1, attempts: 1, correct: 1, wrong: 0, lastAt: 1760033001000 });
+    dev.api.markWordDirty('e5:race_word:noun');
+
+    // sync.php の通信途中で同じ単語をさらに解答（attempts: 2, status: 'mastered'）
+    let releaseSync;
+    let enteredSync;
+    const enteredPromise = new Promise((r) => { enteredSync = r; });
+    mock.hooks.onSyncBeforeRespond = async () => {
+      mock.hooks.onSyncBeforeRespond = null;
+      enteredSync();
+      await new Promise((r) => { releaseSync = r; });
+    };
+
+    const pSync1 = dev.api.syncWithServer({ reason: 'course', force: true });
+    await enteredPromise;
+
+    dev.advanceTime(5000);
+    dev.recordLocalAnswer('e5:race_word:noun', { status: 'mastered', streak: 3, attempts: 2, correct: 2, wrong: 0, lastAt: 1760033006000 });
+    dev.api.markWordDirty('e5:race_word:noun');
+
+    releaseSync();
+    const res1 = await pSync1;
+    assert.equal(res1.ok, true);
+    assert.equal(dev.store.stats['e5:race_word:noun'].status, 'mastered', '通信中の最新回答が巻き戻されない');
+    assert.ok(dev.api.getState().dirtyWordIds.includes('e5:race_word:noun'), '送信中に更新された語は dirty に残る');
+
+    // 次回同期でその語が確実に再送されサーバーへ反映される
+    const reqBefore2 = mock.requests.filter((r) => r.endpoint === 'sync.php').length;
+    const res2 = await dev.api.syncWithServer({ reason: 'manual', force: true });
+    assert.equal(res2.ok, true);
+    const reqs2 = mock.requests.filter((r) => r.endpoint === 'sync.php').slice(reqBefore2);
+    assert.equal(reqs2.length, 1);
+    assert.deepEqual(Object.keys(reqs2[0].body.stats), ['e5:race_word:noun']);
+    assert.equal(mock.learners.get('race_user').stats.get('e5:race_word:noun').status, 'mastered');
+    assert.equal(dev.api.getState().dirtyWordCount, 0);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('apiPost タイムアウト（AbortController）で timeout オフライン化し、runSyncOnce 例外時も syncInFlight が永久ロックしない', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    // 1. AbortController タイムアウトで errorCode: 'timeout' & syncState === 'offline'
+    const hangFetch = (url, init) => new Promise((resolve, reject) => {
+      if (init && init.signal) {
+        if (init.signal.aborted) {
+          const e = new Error('aborted');
+          e.name = 'AbortError';
+          return reject(e);
+        }
+        init.signal.addEventListener('abort', () => {
+          const e = new Error('aborted');
+          e.name = 'AbortError';
+          reject(e);
+        });
+      }
+    });
+    const devTimeout = createDeviceHarness(baseUrl, {
+      initialNow: 1760034000000,
+      fetch: hangFetch,
+      initialStore: {
+        stats: {},
+        sessions: [],
+        prefs: {
+          grade: '5', mode: 'normal', weakScope: 'all', lastGradeMode: 'normal',
+          part: 0, pos: 'noun', count: 10, hintEnabled: true,
+          simpleMode: true, lowercaseMode: true, muted: false, idleViewMode: 0, posTier: 'core',
+        },
+        prefsUpdatedAt: 0,
+        omakaseCycles: {},
+        learner: { nickname: 'timeout_user', token: 'tok_dummy', id: 1 },
+      },
+    });
+    const rawPostRes = await devTimeout.api.apiPost('sync.php', { token: 'tok_dummy' }, { timeoutMs: 40 });
+    assert.equal(rawPostRes.networkError, true);
+    assert.equal(rawPostRes.timedOut, true);
+    assert.equal(rawPostRes.errorCode, 'timeout');
+    assert.equal(rawPostRes.status, 0);
+
+    const syncTimeoutRes = await devTimeout.api.syncWithServer({ reason: 'manual', force: true, timeoutMs: 40 });
+    assert.equal(syncTimeoutRes.ok, false);
+    assert.equal(devTimeout.api.getState().syncState, 'offline');
+    assert.equal(devTimeout.api.getState().lastSyncError.code, 'timeout');
+    assert.equal(devTimeout.api.getState().inFlight, false, 'タイムアウト後に syncInFlight が解放される');
+
+    // 2. runSyncOnce 内部の予期せぬ例外でも syncInFlight が永久ロックせず次回同期が成功する
+    let throwOnce = true;
+    const devEx = createDeviceHarness(baseUrl, { initialNow: 1760034100000 });
+    devEx.api.setAuthMode('register');
+    devEx.els.syncNickEl.value = 'exception_user';
+    devEx.els.syncPinEl.value = '9090';
+    await devEx.api.submitAuth();
+
+    // store.sessions.slice が一時的に例外を投げる異常状況をシミュレート
+    const origSessions = devEx.store.sessions;
+    devEx.store.sessions = {
+      slice() {
+        if (throwOnce) {
+          throwOnce = false;
+          throw new Error('unexpected_sync_boom');
+        }
+        return origSessions.slice(-40);
+      },
+    };
+    const boomRes = await devEx.api.syncWithServer({ reason: 'manual', force: true });
+    assert.equal(boomRes.ok, false);
+    assert.equal(devEx.api.getState().inFlight, false, '例外発生後も syncInFlight が永久ロックしない');
+    assert.equal(devEx.api.getState().syncState, 'offline');
+    assert.equal(devEx.api.getState().lastSyncError.code, 'exception');
+
+    // 次回同期は通常どおり実行でき ok へ復帰する
+    devEx.store.sessions = origSessions;
+    const recov = await devEx.api.syncWithServer({ reason: 'manual', force: true });
+    assert.equal(recov.ok, true);
+    assert.equal(devEx.api.getState().syncState, 'ok');
+    assert.equal(devEx.api.getState().lastSyncError, null);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('共有端末（?shared=1）では app19_sync_dirty_v1 を一切読み書きせず、ログアウト・別ユーザー切替で dirty と lastSyncError がクリアされる', async () => {
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    // 共有端末: 既に別人の app19_sync_dirty_v1 が localStorage にあっても一切読まず書き換えない
+    const seededDirty = JSON.stringify({ initialized: true, wordIds: ['e5:foreign:noun'] });
+    const shared = createDeviceHarness(baseUrl, {
+      initialNow: 1760035000000,
+      isShared: true,
+      initialStorage: { app19_sync_dirty_v1: seededDirty },
+    });
+    assert.equal(shared.storageOps.length, 0, '共有端末は起動時に app19_sync_dirty_v1 を読まない');
+    assert.equal(shared.api.getState().dirtyWordCount, 0);
+
+    shared.api.setAuthMode('register');
+    shared.els.syncNickEl.value = 'shared_dirty_a';
+    shared.els.syncPinEl.value = '1111';
+    await shared.api.submitAuth();
+
+    shared.recordLocalAnswer('e5:shared1:noun', { status: 'learning', streak: 1, attempts: 1, correct: 1, wrong: 0 });
+    shared.api.markWordDirty('e5:shared1:noun');
+    mock.hooks.forceStatus = { endpoint: 'sync.php', status: 500, body: { ok: false, error: 'sync_failed' } };
+    await shared.api.syncWithServer({ reason: 'manual', force: true });
+    assert.equal(shared.api.getState().syncState, 'offline');
+    assert.equal(shared.api.getState().lastSyncError.code, 'http_500');
+    assert.equal(shared.storageOps.length, 0, '共有端末は dirty 更新・同期失敗時も localStorage を一切読み書きしない');
+    assert.equal(shared.storage.get('app19_sync_dirty_v1'), seededDirty, '既存の localStorage 値を破壊しない');
+
+    // ログアウトで dirty・lastSyncError クリア
+    shared.api.handleLogout();
+    assert.equal(shared.api.getState().dirtyWordCount, 0);
+    assert.equal(shared.api.getState().lastSyncError, null);
+    assert.equal(shared.api.getState().syncDirtyInitialized, false);
+    assert.equal(shared.storageOps.length, 0, '共有端末はログアウト時も localStorage へ一切触らない');
+
+    // 通常端末: 別ユーザー切替で dirty・lastSyncError がクリアされる
+    mock.hooks.forceStatus = null;
+    const normal = createDeviceHarness(baseUrl, { initialNow: 1760035100000 });
+    normal.api.setAuthMode('register');
+    normal.els.syncNickEl.value = 'switch_dirty_a';
+    normal.els.syncPinEl.value = '1234';
+    await normal.api.submitAuth();
+
+    normal.recordLocalAnswer('e5:usera_only:noun', { status: 'weak', streak: 0, attempts: 1, correct: 0, wrong: 1 });
+    normal.api.markWordDirty('e5:usera_only:noun');
+    mock.hooks.forceStatus = { endpoint: 'sync.php', status: 503, rawText: 'Service Unavailable' };
+    await normal.api.syncWithServer({ reason: 'manual', force: true });
+    assert.equal(normal.api.getState().dirtyWordCount, 1);
+    assert.equal(normal.api.getState().lastSyncError.code, 'http_503');
+
+    // 別ユーザーへ切替ログイン（サーバー復旧後）
+    mock.hooks.forceStatus = null;
+    normal.api.setAuthMode('register');
+    normal.els.syncNickEl.value = 'switch_dirty_b';
+    normal.els.syncPinEl.value = '5678';
+    await normal.api.submitAuth();
+    assert.equal(normal.api.getState().dirtyWordCount, 0, '別ユーザー切替で前ユーザーの dirty がクリアされる');
+    assert.equal(normal.api.getState().lastSyncError, null, '別ユーザー切替で lastSyncError がクリアされる');
+    assert.equal(mock.learners.get('switch_dirty_b').stats.size, 0, '別ユーザーB へ前ユーザーA の語が混入しない');
+  } finally {
+    await mock.close();
+  }
+});
+
+test('手動再同期ボタン（#btn-sync-retry）: 静的配線・オフライン時のみ表示・syncing 中 disabled・押下で force: true 再同期', async () => {
+  // 1. 静的契約: HTML ボタン・クリック委任・診断 HUD・__appTest.getSyncState
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    assert.match(html, /id="btn-sync-retry"[^>]*>再同期<\/button>/);
+    assert.match(html, /if \(btn\.id === 'btn-sync-retry'\) \{[\s\S]*?syncWithServer\(\{ force: true, reason: 'manual' \}\);/);
+    assert.match(html, /SYNC: \$\{syncState\}/);
+    assert.match(html, /lastSyncError:/);
+    assert.match(html, /dirtyWordCount:/);
+    assert.match(html, /syncDirtyInitialized/);
+  }
+
+  // 2. 動的動作: ok 時は非表示、offline 時は表示、syncing 中は disabled、再同期成功で非表示に戻る
+  const mock = createMockApp19Server();
+  const baseUrl = await mock.listen();
+  try {
+    const dev = createDeviceHarness(baseUrl, { initialNow: 1760036000000 });
+    dev.api.setAuthMode('register');
+    dev.els.syncNickEl.value = 'retry_btn_user';
+    dev.els.syncPinEl.value = '4321';
+    await dev.api.submitAuth();
+    assert.equal(dev.els.btnSyncRetry.style.display, 'none', '通常 ok 時は非表示');
+
+    // オフライン発生 → 表示
+    mock.hooks.forceStatus = { endpoint: 'sync.php', status: 500, body: { ok: false, error: 'sync_failed' } };
+    await dev.api.syncWithServer({ reason: 'boot', force: true });
+    assert.equal(dev.api.getState().syncState, 'offline');
+    assert.equal(dev.els.btnSyncRetry.style.display, '', 'オフライン時は表示');
+    assert.equal(dev.els.btnSyncRetry.disabled, false);
+
+    // 復旧後に force: true 手動再同期を開始（通信中に disabled になり、完了後に非表示）
+    mock.hooks.forceStatus = null;
+    let releaseRetry;
+    let enteredRetry;
+    const enteredP = new Promise((r) => { enteredRetry = r; });
+    mock.hooks.onSyncBeforeRespond = async () => {
+      mock.hooks.onSyncBeforeRespond = null;
+      enteredRetry();
+      await new Promise((r) => { releaseRetry = r; });
+    };
+
+    const pRetry = dev.api.syncWithServer({ force: true, reason: 'manual' });
+    await enteredP;
+    assert.equal(dev.api.getState().syncState, 'syncing');
+    assert.equal(dev.els.btnSyncRetry.disabled, true, 'syncing 中は二重押し防止で disabled');
+
+    releaseRetry();
+    const resRetry = await pRetry;
+    assert.equal(resRetry.ok, true);
+    assert.equal(dev.api.getState().syncState, 'ok');
+    assert.equal(dev.els.btnSyncRetry.style.display, 'none', '復帰後は非表示');
+    assert.equal(dev.els.btnSyncRetry.disabled, false);
   } finally {
     await mock.close();
   }

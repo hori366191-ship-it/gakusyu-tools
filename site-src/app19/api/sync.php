@@ -110,9 +110,11 @@ function app19_handle_sync(array $in, PDO $pdo): array {
         ');
 
         $count = 0;
+        $mergedStatsCount = 0;
         foreach ($clientStats as $wid => $cs) {
             if (++$count > 10000) break;
             if (!is_string($wid) || !app19_validate_word_id($wid) || !is_array($cs)) continue;
+            $mergedStatsCount++;
             // フェーズ13：旧 word_id は新 word_id へ正規化してから保存・返却する
             $wid = app19_canonical_word_id($wid);
             $cStatus = in_array((string)($cs['status'] ?? 'new'), $validStatus, true) ? (string)$cs['status'] : 'new';
@@ -228,6 +230,20 @@ function app19_handle_sync(array $in, PDO $pdo): array {
     } catch (Throwable $e) {
         $pdo->rollBack();
         return ['status' => 500, 'body' => ['ok' => false, 'error' => 'sync_failed']];
+    }
+
+    // チャンク分割送信の途中チャンク（partial: true）では全件取得を省き軽量応答を返す
+    $isPartial = !empty($in['partial']);
+    if ($isPartial) {
+        return [
+            'status' => 200,
+            'body' => [
+                'ok' => true,
+                'partial' => true,
+                'nickname' => $auth['nickname'],
+                'mergedStats' => $mergedStatsCount,
+            ],
+        ];
     }
 
     return app19_handle_stats(['token' => (string)$in['token']], $pdo);

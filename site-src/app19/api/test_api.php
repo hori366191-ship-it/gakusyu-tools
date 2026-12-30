@@ -894,6 +894,68 @@ assert_eq($syncCycLegacy['body']['omakaseCycles']['5']['cursor'] ?? null, 2, 'le
 assert_eq($syncCycLegacy['body']['omakaseCycles']['4']['cursor'] ?? null, 1, 'legacy sync keeps grade 4');
 assert_eq($syncCycLegacy['body']['omakaseCycles']['pre1']['cursor'] ?? null, 1, 'legacy sync keeps grade pre1');
 
+// 45. PRAGMA busy_timeout が 5000ms に設定されていること
+$busyTimeout = (int)$pdo->query('PRAGMA busy_timeout')->fetchColumn();
+assert_eq($busyTimeout, 5000, 'PRAGMA busy_timeout is 5000');
+
+// 46. sync.php の partial: true チャンク分割送信（軽量応答・stats省略）→ 最終チャンクで全件マージ取得
+$rpChunk = app19_handle_auth(['nickname' => 'チャンク生徒G', 'pin' => '7890', 'mode' => 'register'], $pdo);
+assert_eq($rpChunk['status'], 200, 'chunk learner register status');
+$chunkToken = (string)$rpChunk['body']['token'];
+$chunkBaseMs = time() * 1000;
+
+// 途中チャンク 1（2 語 + 不正キー 1 件は無視）
+$part1 = app19_handle_sync([
+    'token' => $chunkToken,
+    'partial' => true,
+    'stats' => [
+        'e5:chunk1a:noun' => ['status' => 'learning', 'streak' => 1, 'weakClear' => 0, 'attempts' => 1, 'correct' => 1, 'wrong' => 0, 'avgMs' => 900, 'lastAt' => $chunkBaseMs],
+        'e5:chunk1b:noun' => ['status' => 'weak', 'streak' => 0, 'weakClear' => 0, 'attempts' => 2, 'correct' => 1, 'wrong' => 1, 'avgMs' => 1200, 'lastAt' => $chunkBaseMs + 1],
+        'invalid!!id' => ['status' => 'learning', 'attempts' => 1, 'lastAt' => $chunkBaseMs + 2],
+    ],
+], $pdo);
+assert_eq($part1['status'], 200, 'partial chunk 1 status');
+assert_eq($part1['body']['ok'], true, 'partial chunk 1 ok');
+assert_eq($part1['body']['partial'], true, 'partial chunk 1 partial flag');
+assert_eq($part1['body']['nickname'], 'チャンク生徒G', 'partial chunk 1 nickname');
+assert_eq($part1['body']['mergedStats'], 2, 'partial chunk 1 mergedStats count');
+assert_eq(array_key_exists('stats', $part1['body']), false, 'partial chunk 1 omits full stats');
+
+// 途中チャンク 2（2 語）
+$part2 = app19_handle_sync([
+    'token' => $chunkToken,
+    'partial' => true,
+    'stats' => [
+        'e5:chunk2a:verb' => ['status' => 'mastered', 'streak' => 3, 'weakClear' => 0, 'attempts' => 3, 'correct' => 3, 'wrong' => 0, 'avgMs' => 800, 'lastAt' => $chunkBaseMs + 10],
+        'e5:chunk2b:adj' => ['status' => 'learning', 'streak' => 2, 'weakClear' => 0, 'attempts' => 2, 'correct' => 2, 'wrong' => 0, 'avgMs' => 1000, 'lastAt' => $chunkBaseMs + 11],
+    ],
+], $pdo);
+assert_eq($part2['status'], 200, 'partial chunk 2 status');
+assert_eq($part2['body']['partial'], true, 'partial chunk 2 partial flag');
+assert_eq($part2['body']['mergedStats'], 2, 'partial chunk 2 mergedStats count');
+assert_eq(array_key_exists('stats', $part2['body']), false, 'partial chunk 2 omits full stats');
+
+// 最終チャンク（partial なし → 全 5 語が揃った完全応答）
+$partFinal = app19_handle_sync([
+    'token' => $chunkToken,
+    'stats' => [
+        'e5:chunk3a:noun' => ['status' => 'learning', 'streak' => 1, 'weakClear' => 0, 'attempts' => 1, 'correct' => 1, 'wrong' => 0, 'avgMs' => 950, 'lastAt' => $chunkBaseMs + 20],
+    ],
+    'sessions' => [
+        ['at' => $chunkBaseMs + 30, 'grade' => '5', 'mode' => 'normal', 'part' => 1, 'pos' => '', 'total' => 10, 'correct' => 9, 'wpm' => 20.0, 'durationMs' => 25000],
+    ],
+], $pdo);
+assert_eq($partFinal['status'], 200, 'final chunk status');
+assert_eq($partFinal['body']['ok'], true, 'final chunk ok');
+assert_eq(array_key_exists('partial', $partFinal['body']), false, 'final chunk omits partial flag');
+assert_eq(count($partFinal['body']['stats']), 5, 'final chunk returns all 5 merged words');
+assert_eq($partFinal['body']['stats']['e5:chunk1a:noun']['status'], 'learning', 'final chunk has chunk 1a');
+assert_eq($partFinal['body']['stats']['e5:chunk1b:noun']['status'], 'weak', 'final chunk has chunk 1b');
+assert_eq($partFinal['body']['stats']['e5:chunk2a:verb']['status'], 'mastered', 'final chunk has chunk 2a');
+assert_eq($partFinal['body']['stats']['e5:chunk2b:adj']['status'], 'learning', 'final chunk has chunk 2b');
+assert_eq($partFinal['body']['stats']['e5:chunk3a:noun']['status'], 'learning', 'final chunk has chunk 3a');
+assert_eq(count($partFinal['body']['sessions']), 1, 'final chunk stores session');
+
 // 一時ファイルの後片付け
 if (is_dir($tmpBackupDir)) {
     $backupFiles = glob($tmpBackupDir . '/*');
@@ -905,4 +967,4 @@ if (is_dir($tmpBackupDir)) {
 @unlink($tmpDb);
 @unlink($tmpDb . '-wal');
 @unlink($tmpDb . '-shm');
-echo "ALL_PHP_API_TESTS_PASSED (44/44)\n";
+echo "ALL_PHP_API_TESTS_PASSED (46/46)\n";
