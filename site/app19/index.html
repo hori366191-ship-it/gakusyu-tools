@@ -5963,6 +5963,55 @@
     if (s === 'unsupported') return 'off';
     return s;
   }
+
+  // ジャイロ許可履歴の端末ローカル永続化キー（クラウド同期対象外）
+  const GYRO_GRANTED_STORAGE_KEY = 'app19_gyro_granted_v1';
+
+  // iOS / iPadOS（デスクトップ UA の iPadOS 13+ を含む）の Apple タッチ端末判定
+  function isAppleTouchDevice(nav) {
+    const n = nav || (typeof window !== 'undefined' && window && window.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
+    if (!n) return false;
+    const ua = String(n.userAgent == null ? '' : n.userAgent);
+    const platform = String(n.platform == null ? '' : n.platform);
+    const maxTouchPoints = Number(n.maxTouchPoints) || 0;
+    if (/iPhone|iPad|iPod/i.test(ua)) return true;
+    if ((/Mac/i.test(platform) || /Macintosh/i.test(ua)) && maxTouchPoints > 1) return true;
+    return false;
+  }
+
+  function getGyroGrantStorage(storage) {
+    if (storage) return storage;
+    try {
+      if (typeof window !== 'undefined' && window && window.localStorage) return window.localStorage;
+    } catch (_) {}
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) return localStorage;
+    } catch (_) {}
+    return null;
+  }
+
+  function hasStoredGyroGrant(storage) {
+    try {
+      const st = getGyroGrantStorage(storage);
+      return !!(st && typeof st.getItem === 'function' && st.getItem(GYRO_GRANTED_STORAGE_KEY) === '1');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function saveStoredGyroGrant(storage) {
+    try {
+      const st = getGyroGrantStorage(storage);
+      if (st && typeof st.setItem === 'function') st.setItem(GYRO_GRANTED_STORAGE_KEY, '1');
+    } catch (_) {}
+  }
+
+  function clearStoredGyroGrant(storage) {
+    try {
+      const st = getGyroGrantStorage(storage);
+      if (st && typeof st.removeItem === 'function') st.removeItem(GYRO_GRANTED_STORAGE_KEY);
+    } catch (_) {}
+  }
   // TESTABLE-APP19-UI-END
 
   function getConfirmedLearner() {
@@ -6110,6 +6159,7 @@
   let gyroPermissionAttempted = false; // iOS/iPadOS の requestPermission を 1 セッション 1 回だけ呼ぶ
   let gyroPermissionState = 'idle';    // 'idle' | 'unsupported' | 'auto' | 'granted' | 'denied' | 'error' | 'reduced'
   let gyroRetryBlocked = false;        // 手動「再確認」でも拒否／エラーになった場合に true（OS 復帰手順を表示）
+  let storedGyroGestureAttached = false; // 過去許可済み端末の初回操作自動復元リスナー登録状態
   let gyroLastSentRad = 0;
   let gyroLastSentYawRad = 0;
   // 実センサー計測カウンタ（?autotest=1 の傾きレポート用）
@@ -11864,6 +11914,7 @@
             return `<div class="weak-item"><span class="weak-item-main">${gTag}<span class="weak-en">${w.en}</span> — ${w.ja} ${tierExtraBadgeHtml(w.tier)}</span><span class="weak-item-actions"><span class="weak-badge">あと${Math.max(1, 2 - (st.weakClear || 0))}回連続</span>${renderWordSearchLinkHtml(w.en)}</span></div>`;
           }).join('')}</div>`;
         document.getElementById('btn-karte-start-weak')?.addEventListener('click', () => {
+          requestGyroTiltPermission();
           closeAllSheets();
           startPractice({ mode: 'weak', weakScope: 'all' }, false);
         });
@@ -12102,6 +12153,7 @@
     }
     if (btn.dataset.practiceGrade) {
       // 検索結果から該当級・パートの通常練習を開始（pos は PREF_POS 有効値へ正規化して prefsEqual 不一致を防ぐ）
+      requestGyroTiltPermission();
       const g = btn.dataset.practiceGrade;
       const part = parseInt(btn.dataset.practicePart, 10) || 1;
       const safePos = PREF_POS.includes(String(quiz.pos)) ? String(quiz.pos) : 'noun';
@@ -12133,8 +12185,9 @@
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.close) { closeAllSheets(); return; }
-    if (btn.id === 'btn-res-retry') { closeAllSheets(); startPractice(null, false); return; }
+    if (btn.id === 'btn-res-retry') { requestGyroTiltPermission(); closeAllSheets(); startPractice(null, false); return; }
     if (btn.id === 'btn-res-next') {
+      requestGyroTiltPermission();
       closeAllSheets();
       const maxParts = Math.max(1, getGradeMeta(quiz.grade).parts || 1);
       startPractice({ part: Math.min(maxParts, (Number(quiz.part) || 0) + 1) }, false);
@@ -12616,16 +12669,18 @@
             reducedMotionMql.addEventListener('change', (ev) => {
               reducedMotionCached = !!(ev && ev.matches);
               if (reducedMotionCached) {
+                detachStoredGyroGrantGestureListeners();
                 if (gyroPermissionState !== 'idle' && gyroPermissionState !== 'unsupported') {
                   gyroPermissionState = 'reduced';
                   gyroRetryBlocked = false;
                 }
               } else if (gyroPermissionState === 'reduced') {
-                if (!requiresGyroPermission()) {
+                if (!requiresGyroPermission() || !isAppleTouchDevice()) {
                   autoEnableGyroTilt();
                   return;
                 }
                 gyroPermissionState = gyroTiltActive ? 'granted' : (gyroPermissionAttempted ? 'denied' : 'idle');
+                if (gyroPermissionState === 'idle') attachStoredGyroGrantGestureListeners();
               }
               updateGyroPermissionUi();
             });
@@ -12717,23 +12772,108 @@
       gyroTiltActive = true;
       gyroBaseQuat = null;
       pendingGyroEvent = null;
+      detachStoredGyroGrantGestureListeners();
     } catch (_) {}
   }
 
-  // Android 等（requestPermission なし）はページ起動時に自動リスナー登録
+  // 過去許可済み端末の初回ユーザー操作で同期的にジャイロ許可を自動復元するフック
+  function handleStoredGyroGrantGesture(ev) {
+    if (gyroTiltActive || gyroPermissionAttempted || !requiresGyroPermission()) {
+      detachStoredGyroGrantGestureListeners();
+      return;
+    }
+    if (!hasStoredGyroGrant()) {
+      detachStoredGyroGrantGestureListeners();
+      return;
+    }
+    const target = ev && ev.target;
+    if (target && typeof target.closest === 'function' && target.closest('#btn-tilt-perm-retry')) {
+      return;
+    }
+    detachStoredGyroGrantGestureListeners();
+    requestGyroTiltPermission();
+  }
+
+  function attachStoredGyroGrantGestureListeners() {
+    if (storedGyroGestureAttached) return;
+    if (typeof document === 'undefined' || !document || typeof document.addEventListener !== 'function') return;
+    if (gyroTiltActive || gyroPermissionAttempted || !requiresGyroPermission() || !hasStoredGyroGrant()) return;
+    if (isReducedMotionPreferred()) return;
+    storedGyroGestureAttached = true;
+    document.addEventListener('touchend', handleStoredGyroGrantGesture, true);
+    document.addEventListener('click', handleStoredGyroGrantGesture, true);
+  }
+
+  function detachStoredGyroGrantGestureListeners() {
+    if (!storedGyroGestureAttached) return;
+    storedGyroGestureAttached = false;
+    if (typeof document === 'undefined' || !document || typeof document.removeEventListener !== 'function') return;
+    document.removeEventListener('touchend', handleStoredGyroGrantGesture, true);
+    document.removeEventListener('click', handleStoredGyroGrantGesture, true);
+  }
+
+  // Android 等（requestPermission なし・および Chrome 151+ 等の非 Apple タッチ端末）はページ起動時に自動リスナー登録
   function autoEnableGyroTilt() {
     if (typeof window.DeviceOrientationEvent === 'undefined') {
       gyroPermissionState = 'unsupported';
       updateGyroPermissionUi();
       return;
     }
-    if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-      updateGyroPermissionUi();
-      return;
-    }
     if (isReducedMotionPreferred()) {
       gyroPermissionState = 'reduced';
       updateGyroPermissionUi();
+      return;
+    }
+    if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+      if (isAppleTouchDevice()) {
+        // iPadOS / iOS では起動直後の無操作 requestPermission() を叩かない（NotAllowedError / OS 拒否回避）
+        attachStoredGyroGrantGestureListeners();
+        updateGyroPermissionUi();
+        return;
+      }
+      // 非 Apple タッチ端末（Android Chrome 151+ 等）：起動時にサイレント許可を 1 回試みる
+      // gyroPermissionAttempted は消費せず、要操作／拒否時は操作トリガーへ安全にフォールバックする
+      let request;
+      try {
+        request = window.DeviceOrientationEvent.requestPermission();
+      } catch (_) {
+        attachStoredGyroGrantGestureListeners();
+        updateGyroPermissionUi();
+        return;
+      }
+      if (request && typeof request.then === 'function') {
+        request.then((response) => {
+          if (isReducedMotionPreferred()) {
+            gyroPermissionState = 'reduced';
+          } else if (response === 'granted') {
+            gyroPermissionState = 'granted';
+            gyroRetryBlocked = false;
+            enableGyroTilt();
+            saveStoredGyroGrant();
+          } else if (response === 'denied') {
+            if (!gyroTiltActive) clearStoredGyroGrant();
+          } else if (!gyroTiltActive) {
+            attachStoredGyroGrantGestureListeners();
+          }
+          updateGyroPermissionUi();
+        }, () => {
+          if (!gyroTiltActive) attachStoredGyroGrantGestureListeners();
+          updateGyroPermissionUi();
+        });
+      } else if (request === 'granted') {
+        gyroPermissionState = 'granted';
+        gyroRetryBlocked = false;
+        enableGyroTilt();
+        saveStoredGyroGrant();
+        updateGyroPermissionUi();
+      } else {
+        if (request === 'denied') {
+          clearStoredGyroGrant();
+        } else {
+          attachStoredGyroGrantGestureListeners();
+        }
+        updateGyroPermissionUi();
+      }
       return;
     }
     enableGyroTilt();
@@ -12759,8 +12899,10 @@
         updateGyroPermissionUi();
         return;
       }
+      if (gyroTiltActive) return;
       if (gyroPermissionAttempted) return;
       gyroPermissionAttempted = true;
+      detachStoredGyroGrantGestureListeners();
       if (isReducedMotionPreferred()) {
         gyroPermissionState = 'reduced';
         updateGyroPermissionUi();
@@ -12780,8 +12922,10 @@
             gyroPermissionState = 'granted';
             gyroRetryBlocked = false;
             enableGyroTilt();
+            saveStoredGyroGrant();
           } else {
             gyroPermissionState = 'denied';
+            clearStoredGyroGrant();
           }
           updateGyroPermissionUi();
         }, () => {
@@ -12792,9 +12936,11 @@
         gyroPermissionState = 'granted';
         gyroRetryBlocked = false;
         enableGyroTilt();
+        saveStoredGyroGrant();
         updateGyroPermissionUi();
       } else {
         gyroPermissionState = 'denied';
+        clearStoredGyroGrant();
         updateGyroPermissionUi();
       }
     } catch (_) {
@@ -12817,6 +12963,7 @@
         return;
       }
       gyroPermissionAttempted = true;
+      detachStoredGyroGrantGestureListeners();
       let request;
       try {
         request = window.DeviceOrientationEvent.requestPermission();
@@ -12832,11 +12979,13 @@
             gyroPermissionState = 'granted';
             gyroRetryBlocked = false;
             enableGyroTilt();
+            saveStoredGyroGrant();
             updateGyroPermissionUi();
             showToast('傾きセンサーを許可しました');
           } else {
             gyroPermissionState = 'denied';
             gyroRetryBlocked = true;
+            clearStoredGyroGrant();
             updateGyroPermissionUi();
           }
         }, () => {
@@ -12848,11 +12997,13 @@
         gyroPermissionState = 'granted';
         gyroRetryBlocked = false;
         enableGyroTilt();
+        saveStoredGyroGrant();
         updateGyroPermissionUi();
         showToast('傾きセンサーを許可しました');
       } else {
         gyroPermissionState = 'denied';
         gyroRetryBlocked = true;
+        clearStoredGyroGrant();
         updateGyroPermissionUi();
       }
     } catch (_) {
@@ -13100,6 +13251,13 @@
   });
   canvas.addEventListener('pointerup', (e) => { finishZoomDeskTap(e, false); finishPeekDrag(e, false); finishPaperDrag(e, false); });
   canvas.addEventListener('pointercancel', (e) => { finishZoomDeskTap(e, true); finishPeekDrag(e, true); finishPaperDrag(e, true); });
+  // 3D キャンバスのクリック／タップ・覗き込み指離し時の同期ハンドラでジャイロ許可を要求
+  function onCanvasGyroGesture() {
+    if (anySheetOpen()) return;
+    requestGyroTiltPermission();
+  }
+  canvas.addEventListener('touchend', onCanvasGyroGesture, { passive: true });
+  canvas.addEventListener('click', onCanvasGyroGesture);
 
   // フェーズ6：PC ホイール。上回転(deltaY<0)で過去へ巻き戻し（offset 増）・下回転で最新へ送る（offset 減）
   canvas.addEventListener('wheel', (e) => {
@@ -13232,6 +13390,7 @@
   }
 
   btnView.addEventListener('click', () => {
+    requestGyroTiltPermission();
     markUserInput();
     setIdleViewMode(nextIdleViewMode(idleViewMode, simpleMode));
   });
@@ -14156,6 +14315,8 @@
           requiresPermission: requiresGyroPermission(),
           reducedMotion: isReducedMotionPreferred(),
           standalone: isStandaloneDisplayMode(),
+          appleTouchDevice: isAppleTouchDevice(),
+          storedGrant: hasStoredGyroGrant(),
         };
       },
       // テスト用：ジャイロ権限フロー・UI 表示の検証フック

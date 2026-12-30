@@ -261,6 +261,11 @@ function createUiHarness(opts = {}) {
       isPeekDragAllowed,
       resolveGyroPermissionBanner,
       formatGyroDiagState,
+      GYRO_GRANTED_STORAGE_KEY,
+      isAppleTouchDevice,
+      hasStoredGyroGrant,
+      saveStoredGyroGrant,
+      clearStoredGyroGrant,
       computePaperViewRebase,
       getGradeWordStats,
       getGradeCumulativeCount,
@@ -5845,9 +5850,9 @@ test('フェーズ16 静的契約: 通常スタート継続・共有端末隔離
     assert.match(html, /async function startPractice\(opts, resetVisual = true, control = null\) \{/);
     assert.match(html, /btnStart\?\.addEventListener\('click', \(\) => \{ requestGyroTiltPermission\(\); markUserInput\(\); startPractice\(null, false\); \}\);/);
     assert.match(html, /if \(btn\.id === 'btn-start-course'\) \{[\s\S]*?startPractice\(draftCourse, false\);/);
-    assert.match(html, /if \(btn\.id === 'btn-res-retry'\) \{ closeAllSheets\(\); startPractice\(null, false\); return; \}/);
+    assert.match(html, /if \(btn\.id === 'btn-res-retry'\) \{ requestGyroTiltPermission\(\); closeAllSheets\(\); startPractice\(null, false\); return; \}/);
     assert.match(html, /startPractice\(\{ part: Math\.min\(maxParts, \(Number\(quiz\.part\) \|\| 0\) \+ 1\) \}, false\);/);
-    assert.match(html, /document\.getElementById\('btn-karte-start-weak'\)\?\.addEventListener\('click', \(\) => \{\s*closeAllSheets\(\);\s*startPractice\(\{ mode: 'weak', weakScope: 'all' \}, false\);\s*\}\);/);
+    assert.match(html, /document\.getElementById\('btn-karte-start-weak'\)\?\.addEventListener\('click', \(\) => \{\s*requestGyroTiltPermission\(\);\s*closeAllSheets\(\);\s*startPractice\(\{ mode: 'weak', weakScope: 'all' \}, false\);\s*\}\);/);
     assert.match(html, /startPractice\(\{ grade: g, mode: 'normal', part, pos: safePos, count: 20 \}, false\);/);
     assert.match(html, /pendingStartRequest = pendingReq \|\| \{ opts: null, resetVisual: false \};/);
     assert.match(html, /await startPractice\(Object\.keys\(startOpts\)\.length \? startOpts : null, true, \{ skipConfirm: true, skipAuth: true \}\);/);
@@ -5947,6 +5952,12 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
 
   function createGyroRuntime(opts = {}) {
     const srcParts = [
+      "const GYRO_GRANTED_STORAGE_KEY = 'app19_gyro_granted_v1';",
+      extractFunctionSource(BUILT_HTML, 'function isAppleTouchDevice('),
+      extractFunctionSource(BUILT_HTML, 'function getGyroGrantStorage('),
+      extractFunctionSource(BUILT_HTML, 'function hasStoredGyroGrant('),
+      extractFunctionSource(BUILT_HTML, 'function saveStoredGyroGrant('),
+      extractFunctionSource(BUILT_HTML, 'function clearStoredGyroGrant('),
       extractFunctionSource(BUILT_HTML, 'function isStandaloneDisplayMode('),
       extractFunctionSource(BUILT_HTML, 'function resolveGyroPermissionBanner('),
       extractFunctionSource(BUILT_HTML, 'function formatGyroDiagState('),
@@ -5954,6 +5965,9 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
       extractFunctionSource(BUILT_HTML, 'function updateGyroPermissionUi('),
       extractFunctionSource(BUILT_HTML, 'function isReducedMotionPreferred('),
       extractFunctionSource(BUILT_HTML, 'function enableGyroTilt('),
+      extractFunctionSource(BUILT_HTML, 'function handleStoredGyroGrantGesture('),
+      extractFunctionSource(BUILT_HTML, 'function attachStoredGyroGrantGestureListeners('),
+      extractFunctionSource(BUILT_HTML, 'function detachStoredGyroGrantGestureListeners('),
       extractFunctionSource(BUILT_HTML, 'function autoEnableGyroTilt('),
       extractFunctionSource(BUILT_HTML, 'function requestGyroTiltPermission('),
       extractFunctionSource(BUILT_HTML, 'function retryGyroTiltPermission('),
@@ -5964,18 +5978,63 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     let navStandalone = opts.navigatorStandalone === true;
     const reducedListeners = [];
     const addedEvents = [];
+    const docListeners = [];
     const toasts = [];
     let permCallCount = 0;
+
+    const storageMap = new Map();
+    if (opts.storedGyroGrant) storageMap.set('app19_gyro_granted_v1', '1');
+    const fakeStorage = {
+      getItem(k) { return storageMap.has(String(k)) ? storageMap.get(String(k)) : null; },
+      setItem(k, v) { storageMap.set(String(k), String(v)); },
+      removeItem(k) { storageMap.delete(String(k)); },
+    };
+
+    const defaultNav = opts.deviceOrientationMode === 'ios'
+      ? {
+          userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
+          platform: 'MacIntel',
+          maxTouchPoints: 5,
+        }
+      : (opts.deviceOrientationMode === 'android' || opts.deviceOrientationMode === 'android-perm')
+        ? {
+            userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36',
+            platform: 'Linux armv81',
+            maxTouchPoints: 5,
+          }
+        : {
+            userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
+            platform: 'Win32',
+            maxTouchPoints: 0,
+          };
 
     const tiltPermBoxEl = { hidden: true };
     const tiltPermMsgEl = { textContent: '' };
     const btnTiltPermRetry = { hidden: false };
     const tiltPermHintEl = { hidden: true, textContent: '' };
 
+    const fakeDocument = {
+      addEventListener(type, fn, capture) {
+        docListeners.push({ type, fn, capture: !!capture });
+      },
+      removeEventListener(type, fn, capture) {
+        const cap = !!capture;
+        for (let i = docListeners.length - 1; i >= 0; i--) {
+          if (docListeners[i].type === type && docListeners[i].fn === fn && docListeners[i].capture === cap) {
+            docListeners.splice(i, 1);
+          }
+        }
+      },
+    };
+
     const fakeWindow = {
       navigator: {
+        userAgent: opts.userAgent !== undefined ? opts.userAgent : defaultNav.userAgent,
+        platform: opts.platform !== undefined ? opts.platform : defaultNav.platform,
+        maxTouchPoints: opts.maxTouchPoints !== undefined ? opts.maxTouchPoints : defaultNav.maxTouchPoints,
         get standalone() { return navStandalone; },
       },
+      localStorage: fakeStorage,
       matchMedia(q) {
         if (q === '(prefers-reduced-motion: reduce)') {
           return {
@@ -5993,7 +6052,7 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
       },
     };
 
-    if (opts.deviceOrientationMode === 'ios') {
+    if (opts.deviceOrientationMode === 'ios' || opts.deviceOrientationMode === 'android-perm') {
       fakeWindow.DeviceOrientationEvent = {
         requestPermission() {
           permCallCount++;
@@ -6009,6 +6068,8 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
 
     const sandbox = {
       window: fakeWindow,
+      document: fakeDocument,
+      localStorage: fakeStorage,
       tiltPermBoxEl,
       tiltPermMsgEl,
       btnTiltPermRetry,
@@ -6027,6 +6088,7 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
       let gyroPermissionAttempted = false;
       let gyroPermissionState = 'idle';
       let gyroRetryBlocked = false;
+      let storedGyroGestureAttached = false;
       let reducedMotionMql = null;
       let reducedMotionCached = false;
       let reducedMotionInitialized = false;
@@ -6036,12 +6098,16 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
         requestGyroTiltPermission,
         retryGyroTiltPermission,
         updateGyroPermissionUi,
+        hasStoredGyroGrant,
         getState: () => ({
           permissionState: gyroPermissionState,
           retryBlocked: gyroRetryBlocked,
           permissionAttempted: gyroPermissionAttempted,
           listenerActive: gyroTiltActive,
           requiresPermission: requiresGyroPermission(),
+          appleTouchDevice: isAppleTouchDevice(),
+          storedGrant: hasStoredGyroGrant(),
+          storedGestureAttached: storedGyroGestureAttached,
           diagLabel: formatGyroDiagState(gyroPermissionState),
         }),
       };
@@ -6053,8 +6119,15 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
       api: ctx.__api,
       els: { tiltPermBoxEl, tiltPermMsgEl, btnTiltPermRetry, tiltPermHintEl },
       addedEvents,
+      docListeners,
+      storageMap,
       toasts,
       getPermCallCount: () => permCallCount,
+      dispatchDocEvent(type, target) {
+        const snapshot = docListeners.filter((l) => l.type === type);
+        const ev = { target: target || null };
+        for (const l of snapshot) l.fn(ev);
+      },
       setStandalone(media, nav) {
         standaloneMedia = !!media;
         navStandalone = nav === true;
@@ -6218,6 +6291,219 @@ test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒�
     rt.triggerReducedMotionChange(true);
     assert.equal(rt.api.getState().permissionState, 'reduced');
     assert.equal(rt.els.btnTiltPermRetry.hidden, true);
+  }
+
+  // 6. isAppleTouchDevice 判定：iPhone / 旧iPad / iPadOS 13+ は true、Android Chrome 151+・macOS・Windows タッチ PC は false
+  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', platform: 'iPhone', maxTouchPoints: 5 }), true);
+  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X)', platform: 'iPad', maxTouchPoints: 5 }), true);
+  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 5 }), true);
+  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 0 }), false);
+  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/159.0.0.0 Mobile Safari/537.36', platform: 'Linux armv81', maxTouchPoints: 5 }), false);
+  assert.equal(ui.isAppleTouchDevice({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/159.0.0.0 Safari/537.36', platform: 'Win32', maxTouchPoints: 10 }), false);
+
+  // 7. Android Chrome 151+ 相当（Android UA + requestPermission あり）：起動直後 0 タップで自動有効化＆permissionAttempted 未消費
+  {
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'android-perm',
+      onRequestPermission: () => Promise.resolve('granted'),
+    });
+    rt.api.autoEnableGyroTilt();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(rt.getPermCallCount(), 1, 'Android Chrome 151+ は起動時にサイレント許可を 1 回試みる');
+    assert.equal(rt.api.getState().appleTouchDevice, false);
+    assert.equal(rt.api.getState().listenerActive, true);
+    assert.equal(rt.api.getState().permissionState, 'granted');
+    assert.equal(rt.api.getState().permissionAttempted, false, 'サイレント許可では gyroPermissionAttempted を消費しない');
+    assert.equal(rt.storageMap.get(ui.GYRO_GRANTED_STORAGE_KEY), '1', 'granted 履歴を localStorage へ保存');
+    assert.equal(rt.addedEvents.filter((e) => e.type === 'deviceorientation').length, 1);
+
+    // 既に listenerActive === true のため、その後の操作で requestGyroTiltPermission を呼んでも再要求しない
+    rt.api.requestGyroTiltPermission();
+    await Promise.resolve();
+    assert.equal(rt.getPermCallCount(), 1);
+  }
+
+  // 7b. Android Chrome 151+ 相当で prefers-reduced-motion: reduce ON 時は requestPermission を一切呼ばない
+  {
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'android-perm',
+      reducedMotion: true,
+      onRequestPermission: () => Promise.resolve('granted'),
+    });
+    rt.api.autoEnableGyroTilt();
+    await Promise.resolve();
+    assert.equal(rt.getPermCallCount(), 0);
+    assert.equal(rt.api.getState().listenerActive, false);
+    assert.equal(rt.api.getState().permissionState, 'reduced');
+  }
+
+  // 7c. Android Chrome 151+ 相当で起動時 reject / denied の場合は idle 維持・エラー/トーストなし・後続ユーザー操作で再試行可能
+  {
+    let step = 0;
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'android-perm',
+      onRequestPermission: () => {
+        step++;
+        if (step === 1) return Promise.reject(new Error('NotAllowedError'));
+        return Promise.resolve('granted');
+      },
+    });
+    rt.api.autoEnableGyroTilt();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(rt.getPermCallCount(), 1);
+    assert.equal(rt.api.getState().permissionState, 'idle', '起動時 reject では idle を維持');
+    assert.equal(rt.api.getState().permissionAttempted, false, '後続ユーザー操作を塞がない');
+    assert.equal(rt.api.getState().listenerActive, false);
+    assert.deepEqual(rt.toasts, []);
+
+    // 後のユーザー操作で再試行し granted になれる
+    rt.api.requestGyroTiltPermission();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rt.getPermCallCount(), 2);
+    assert.equal(rt.api.getState().permissionState, 'granted');
+    assert.equal(rt.api.getState().listenerActive, true);
+  }
+  {
+    let step = 0;
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'android-perm',
+      storedGyroGrant: true,
+      onRequestPermission: () => {
+        step++;
+        if (step === 1) return Promise.resolve('denied');
+        return Promise.resolve('granted');
+      },
+    });
+    rt.api.autoEnableGyroTilt();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(rt.getPermCallCount(), 1);
+    assert.equal(rt.api.getState().permissionState, 'idle', '起動時 denied でも idle を維持して操作フォールバック');
+    assert.equal(rt.api.getState().permissionAttempted, false);
+    assert.equal(rt.storageMap.has(ui.GYRO_GRANTED_STORAGE_KEY), false, 'denied で許可履歴を削除');
+    assert.deepEqual(rt.toasts, []);
+
+    rt.api.requestGyroTiltPermission();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rt.getPermCallCount(), 2);
+    assert.equal(rt.api.getState().permissionState, 'granted');
+    assert.equal(rt.api.getState().listenerActive, true);
+  }
+
+  // 8. iPadOS 相当・過去許可履歴あり：起動直後は無操作要求せず、任意要素の初回タップ／クリックで自動復元
+  {
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'ios',
+      storedGyroGrant: true,
+      onRequestPermission: () => Promise.resolve('granted'),
+    });
+    rt.api.autoEnableGyroTilt();
+    assert.equal(rt.getPermCallCount(), 0, 'iPadOS では起動直後に無操作 requestPermission を呼ばない');
+    assert.equal(rt.api.getState().permissionState, 'idle');
+    assert.equal(rt.api.getState().storedGestureAttached, true);
+
+    // 任意の画面要素の初回 touchend で自動発火
+    const fakeCourseBtn = { closest: () => null };
+    rt.dispatchDocEvent('touchend', fakeCourseBtn);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(rt.getPermCallCount(), 1);
+    assert.equal(rt.api.getState().listenerActive, true);
+    assert.equal(rt.api.getState().permissionState, 'granted');
+    assert.equal(rt.api.getState().storedGestureAttached, false, '初回発火後は document フックを解除');
+
+    // 直後の click でも二重発火しない
+    rt.dispatchDocEvent('click', fakeCourseBtn);
+    await Promise.resolve();
+    assert.equal(rt.getPermCallCount(), 1);
+  }
+
+  // 8b. iPadOS 相当・過去許可履歴ありでも #btn-tilt-perm-retry の操作時は初回フックを素通りして retryGyroTiltPermission に委ねる
+  {
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'ios',
+      storedGyroGrant: true,
+      onRequestPermission: () => Promise.resolve('granted'),
+    });
+    rt.api.autoEnableGyroTilt();
+    assert.equal(rt.api.getState().storedGestureAttached, true);
+
+    const retryBtnTarget = { closest: (sel) => (sel === '#btn-tilt-perm-retry' ? { id: 'btn-tilt-perm-retry' } : null) };
+    rt.dispatchDocEvent('click', retryBtnTarget);
+    assert.equal(rt.getPermCallCount(), 0, '#btn-tilt-perm-retry クリック時は初回タップフックを素通り');
+    assert.equal(rt.api.getState().permissionAttempted, false);
+
+    // 続く設定シート側ハンドラの retryGyroTiltPermission() が 1 回だけ実行される
+    rt.api.retryGyroTiltPermission();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rt.getPermCallCount(), 1);
+    assert.equal(rt.api.getState().listenerActive, true);
+    assert.equal(rt.api.getState().storedGestureAttached, false);
+    assert.deepEqual(rt.toasts, ['傾きセンサーを許可しました']);
+  }
+
+  // 9. iPadOS 相当・初回（未許可）：任意クリックでは発火せず、granted で履歴保存・denied で履歴クリア
+  {
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'ios',
+      storedGyroGrant: false,
+      onRequestPermission: () => Promise.resolve('granted'),
+    });
+    rt.api.autoEnableGyroTilt();
+    assert.equal(rt.api.getState().storedGestureAttached, false, '未許可端末ではグローバル初回タップフックを貼らない');
+    rt.dispatchDocEvent('click', { closest: () => null });
+    assert.equal(rt.getPermCallCount(), 0, '未許可端末で無関係なタップをしても requestPermission は呼ばれない');
+
+    // 関連操作（#btn-view / 3D キャンバス / 練習開始）から同期要求して granted → 許可履歴を保存
+    rt.api.requestGyroTiltPermission();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rt.getPermCallCount(), 1);
+    assert.equal(rt.api.getState().listenerActive, true);
+    assert.equal(rt.storageMap.get(ui.GYRO_GRANTED_STORAGE_KEY), '1');
+  }
+  {
+    // 過去許可履歴がある状態で denied になったら許可履歴をクリアする
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'ios',
+      storedGyroGrant: true,
+      onRequestPermission: () => Promise.resolve('denied'),
+    });
+    rt.api.autoEnableGyroTilt();
+    rt.dispatchDocEvent('click', { closest: () => null });
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rt.getPermCallCount(), 1);
+    assert.equal(rt.api.getState().permissionState, 'denied');
+    assert.equal(rt.storageMap.has(ui.GYRO_GRANTED_STORAGE_KEY), false, 'denied 時は許可履歴を削除して次回無関係タップでの再表示を防ぐ');
+  }
+});
+
+test('ジャイロ起動自動有効化＆案Aトリガー拡張 静的契約: ログイン・設定で呼ばず、視点・3Dキャンバス・カルテ・検索・結果再開で同期呼出', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 1. ログイン・設定ボタンでは requestGyroTiltPermission() を呼ばない
+    assert.match(html, /btnUserBadge\?\.addEventListener\('click', \(\) => \{ markUserInput\(\); openSettingsSheet\(\{ focusAuth: true \}\); \}\);/);
+    assert.match(html, /btnSettings\?\.addEventListener\('click', \(\) => \{ markUserInput\(\); openSettingsSheet\(\); \}\);/);
+    // 2. #btn-view・3D キャンバス click/touchend・カルテ苦手・検索結果・結果シート再開で同期的に requestGyroTiltPermission() を呼ぶ
+    assert.match(html, /btnView\.addEventListener\('click', \(\) => \{\s*requestGyroTiltPermission\(\);/);
+    assert.match(html, /function onCanvasGyroGesture\(\) \{\s*if \(anySheetOpen\(\)\) return;\s*requestGyroTiltPermission\(\);\s*\}\s*canvas\.addEventListener\('touchend', onCanvasGyroGesture, \{ passive: true \}\);\s*canvas\.addEventListener\('click', onCanvasGyroGesture\);/);
+    assert.match(html, /document\.getElementById\('btn-karte-start-weak'\)\?\.addEventListener\('click', \(\) => \{\s*requestGyroTiltPermission\(\);/);
+    assert.match(html, /if \(btn\.dataset\.practiceGrade\) \{\s*(?:\/\/[^\n]*\n\s*)?requestGyroTiltPermission\(\);/);
+    assert.match(html, /if \(btn\.id === 'btn-res-retry'\) \{ requestGyroTiltPermission\(\); closeAllSheets\(\); startPractice\(null, false\); return; \}/);
+    assert.match(html, /if \(btn\.id === 'btn-res-next'\) \{\s*requestGyroTiltPermission\(\);/);
+    // 3. 過去許可履歴フックで #btn-tilt-perm-retry を除外
+    assert.match(html, /target\.closest\('#btn-tilt-perm-retry'\)/);
+    // 4. 許可履歴キーは端末ローカルのみ（クラウド同期の store.prefs へ入れない）
+    assert.match(html, /const GYRO_GRANTED_STORAGE_KEY = 'app19_gyro_granted_v1';/);
   }
 });
 
