@@ -517,6 +517,32 @@
   .search-mastery.is-weak { color: #8c2016; border-color: rgba(140, 32, 22, .5); background: #f6e0db; }
   .search-mastery.is-new { color: #6a5a45; }
   .search-practice-btn { padding: 5px 9px; font-size: 11px; white-space: nowrap; }
+  .tilt-perm-box {
+    margin-top: 6px; padding: 6px 9px;
+    border: 1px solid rgba(98, 72, 40, .42);
+    border-left: 3px solid #8c5a2b;
+    border-radius: 2px;
+    background: rgba(246, 238, 220, .86);
+    font-size: 11.5px; color: #3a2b1a; line-height: 1.35;
+  }
+  .tilt-perm-box[hidden] { display: none; }
+  .tilt-perm-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .tilt-perm-msg {
+    min-width: 0; flex: 1 1 auto; font-weight: 700; overflow-wrap: anywhere;
+  }
+  .tilt-perm-retry {
+    flex: 0 0 auto; padding: 3px 9px; font-size: 11px; white-space: nowrap;
+  }
+  .tilt-perm-retry[hidden] { display: none; }
+  .tilt-perm-hint {
+    margin-top: 4px; padding-top: 4px;
+    border-top: 1px dashed rgba(98, 72, 40, .34);
+    font-size: 11px; font-weight: 600; color: #6f2418; line-height: 1.38;
+    overflow-wrap: anywhere;
+  }
+  .tilt-perm-hint[hidden] { display: none; }
   .sync-box {
     margin-top: 8px; padding: 8px 10px; border: 1px solid rgba(98, 72, 40, .42);
     border-radius: 2px; background: rgba(234, 221, 196, .72);
@@ -643,6 +669,8 @@
     .tab-btn-weak { margin-left: 0; }
     .tab-btn-scope { padding: 4px 7px; font-size: 11px; }
     .range-pill { padding: 3px 7px; font-size: 10.5px; }
+    .tilt-perm-box { padding: 5px 8px; font-size: 11px; }
+    .tilt-perm-hint { font-size: 10.5px; }
   }
   /* 狭幅プレイ中の退避は幅 520px 以下のみ（高さ 460px 以下のみの横向き画面は上段のまま） */
   @media (max-width: 520px) {
@@ -741,6 +769,13 @@
         <div style="display:flex;gap:8px">
           <button id="btn-start-course" class="btn-primary" type="button">▶ この設定で開始</button>
         </div>
+      </div>
+      <div class="tilt-perm-box" id="tilt-perm-box" hidden>
+        <div class="tilt-perm-row">
+          <span id="tilt-perm-msg" class="tilt-perm-msg">傾きの許可がオフです</span>
+          <button id="btn-tilt-perm-retry" class="btn-sub tilt-perm-retry" type="button">再確認</button>
+        </div>
+        <div id="tilt-perm-hint" class="tilt-perm-hint" hidden></div>
       </div>
       <div class="sync-box" id="sync-box">
         <!-- 状態①：未ログイン時（はじめて登録／ログイン切替・控え出力ボタンは非表示） -->
@@ -914,6 +949,10 @@
   const confirmUserLabelEl = document.getElementById('confirm-user-label');
   const btnConfirmUserOk = document.getElementById('btn-confirm-user-ok');
   const chkHintEnable = document.getElementById('chk-hint-enable');
+  const tiltPermBoxEl = document.getElementById('tilt-perm-box');
+  const tiltPermMsgEl = document.getElementById('tilt-perm-msg');
+  const btnTiltPermRetry = document.getElementById('btn-tilt-perm-retry');
+  const tiltPermHintEl = document.getElementById('tilt-perm-hint');
   const courseLevelGuideEl = document.getElementById('course-level-guide');
   const courseLevelGuideTableEl = document.getElementById('course-level-guide-table');
 
@@ -4031,6 +4070,46 @@
     const st = state || {};
     return !st.isPracticing && st.viewMode !== VIEW_PAPER_ZOOM && !st.anySheetOpen;
   }
+
+  // iPadOS / iOS 向けジャイロ権限バナーの表示モデルを解決する（未許可・エラー・視差軽減時のみ表示）
+  function resolveGyroPermissionBanner(opts) {
+    const st = opts || {};
+    const requiresPerm = !!st.requiresPermission;
+    const permState = String(st.permissionState || 'idle');
+    const retryBlocked = !!st.retryBlocked;
+    const standalone = !!st.standalone;
+    if (!requiresPerm) {
+      return { visible: false, message: '', showRetry: false, hint: '' };
+    }
+    if (permState === 'reduced') {
+      return {
+        visible: true,
+        message: '「視差効果を減らす」がオンのため傾きは無効です',
+        showRetry: false,
+        hint: '',
+      };
+    }
+    if (permState === 'denied' || permState === 'error') {
+      return {
+        visible: true,
+        message: '傾きの許可がオフです',
+        showRetry: true,
+        hint: retryBlocked
+          ? (standalone
+            ? 'アプリを下からスワイプで完全終了し、開き直してください'
+            : 'このタブを閉じて、新しいタブで開き直してください')
+          : '',
+      };
+    }
+    return { visible: false, message: '', showRetry: false, hint: '' };
+  }
+
+  // 診断 HUD の GYRO 状態ラベル表記を整形する
+  function formatGyroDiagState(permState) {
+    const s = String(permState || 'idle');
+    if (s === 'unsupported') return 'off';
+    return s;
+  }
   // TESTABLE-APP19-UI-END
 
   function getConfirmedLearner() {
@@ -4176,6 +4255,8 @@
   let gyroBaseQuat = null;       // 初回基準姿勢クォータニオン（ゼロ合わせ・ソフトリセンター対象）
   let pendingGyroEvent = null;   // 稼働中の deviceorientation を rAF 先頭へ合流させる最新イベント
   let gyroPermissionAttempted = false; // iOS/iPadOS の requestPermission を 1 セッション 1 回だけ呼ぶ
+  let gyroPermissionState = 'idle';    // 'idle' | 'unsupported' | 'auto' | 'granted' | 'denied' | 'error' | 'reduced'
+  let gyroRetryBlocked = false;        // 手動「再確認」でも拒否／エラーになった場合に true（OS 復帰手順を表示）
   let gyroLastSentRad = 0;
   let gyroLastSentYawRad = 0;
   // 実センサー計測カウンタ（?autotest=1 の傾きレポート用）
@@ -9609,6 +9690,7 @@
     syncDraftPartRange();
     renderCourseSheet();
     renderSyncBox();
+    updateGyroPermissionUi();
     applyClassroomUiMode(isClassroomLoggedIn);
     sheetCourse.classList.add('open');
     wakeLoop(true);
@@ -10016,6 +10098,11 @@
       commitDraftCourseChange();
       closeAllSheets();
       startPractice(draftCourse, false);
+      return;
+    }
+    if (btn.id === 'btn-tilt-perm-retry') {
+      // iPadOS / iOS 向け手動再確認（同期 click ハンドラ直下で requestPermission を呼ぶ）
+      retryGyroTiltPermission();
       return;
     }
     if (btn.dataset.authMode) {
@@ -10556,6 +10643,36 @@
   let reducedMotionCached = false;
   let reducedMotionInitialized = false;
 
+  function requiresGyroPermission() {
+    return typeof window.DeviceOrientationEvent !== 'undefined'
+      && typeof window.DeviceOrientationEvent.requestPermission === 'function';
+  }
+
+  function updateGyroPermissionUi() {
+    diagHudImmediate = true;
+    if (!tiltPermBoxEl) return;
+    const banner = resolveGyroPermissionBanner({
+      requiresPermission: requiresGyroPermission(),
+      permissionState: gyroPermissionState,
+      retryBlocked: gyroRetryBlocked,
+      standalone: isStandaloneDisplayMode(),
+    });
+    tiltPermBoxEl.hidden = !banner.visible;
+    if (!banner.visible) {
+      if (tiltPermHintEl) {
+        tiltPermHintEl.hidden = true;
+        tiltPermHintEl.textContent = '';
+      }
+      return;
+    }
+    if (tiltPermMsgEl) tiltPermMsgEl.textContent = banner.message;
+    if (btnTiltPermRetry) btnTiltPermRetry.hidden = !banner.showRetry;
+    if (tiltPermHintEl) {
+      tiltPermHintEl.hidden = !banner.hint;
+      tiltPermHintEl.textContent = banner.hint;
+    }
+  }
+
   function isReducedMotionPreferred() {
     if (!reducedMotionInitialized) {
       reducedMotionInitialized = true;
@@ -10566,6 +10683,19 @@
           if (reducedMotionMql && typeof reducedMotionMql.addEventListener === 'function') {
             reducedMotionMql.addEventListener('change', (ev) => {
               reducedMotionCached = !!(ev && ev.matches);
+              if (reducedMotionCached) {
+                if (gyroPermissionState !== 'idle' && gyroPermissionState !== 'unsupported') {
+                  gyroPermissionState = 'reduced';
+                  gyroRetryBlocked = false;
+                }
+              } else if (gyroPermissionState === 'reduced') {
+                if (!requiresGyroPermission()) {
+                  autoEnableGyroTilt();
+                  return;
+                }
+                gyroPermissionState = gyroTiltActive ? 'granted' : (gyroPermissionAttempted ? 'denied' : 'idle');
+              }
+              updateGyroPermissionUi();
             });
           }
         }
@@ -10660,34 +10790,144 @@
 
   // Android 等（requestPermission なし）はページ起動時に自動リスナー登録
   function autoEnableGyroTilt() {
-    if (typeof window.DeviceOrientationEvent === 'undefined') return;
-    if (typeof window.DeviceOrientationEvent.requestPermission === 'function') return;
+    if (typeof window.DeviceOrientationEvent === 'undefined') {
+      gyroPermissionState = 'unsupported';
+      updateGyroPermissionUi();
+      return;
+    }
+    if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+      updateGyroPermissionUi();
+      return;
+    }
+    if (isReducedMotionPreferred()) {
+      gyroPermissionState = 'reduced';
+      updateGyroPermissionUi();
+      return;
+    }
     enableGyroTilt();
+    gyroPermissionState = gyroTiltActive ? 'auto' : 'unsupported';
+    updateGyroPermissionUi();
   }
 
   // iPadOS / iOS Safari：ユーザー操作の同期イベント内で 1 セッション 1 回だけ許可を要求（拒否・例外でも練習開始は妨げない）
   function requestGyroTiltPermission() {
     try {
-      if (typeof window.DeviceOrientationEvent === 'undefined') return;
+      if (typeof window.DeviceOrientationEvent === 'undefined') {
+        gyroPermissionState = 'unsupported';
+        updateGyroPermissionUi();
+        return;
+      }
       if (typeof window.DeviceOrientationEvent.requestPermission !== 'function') {
-        enableGyroTilt();
+        if (isReducedMotionPreferred()) {
+          gyroPermissionState = 'reduced';
+        } else {
+          enableGyroTilt();
+          gyroPermissionState = gyroTiltActive ? 'auto' : 'unsupported';
+        }
+        updateGyroPermissionUi();
         return;
       }
       if (gyroPermissionAttempted) return;
       gyroPermissionAttempted = true;
-      if (isReducedMotionPreferred()) return;
+      if (isReducedMotionPreferred()) {
+        gyroPermissionState = 'reduced';
+        updateGyroPermissionUi();
+        return;
+      }
       let request;
       try {
         request = window.DeviceOrientationEvent.requestPermission();
       } catch (_) {
+        gyroPermissionState = 'error';
+        updateGyroPermissionUi();
         return;
       }
       if (request && typeof request.then === 'function') {
         request.then((response) => {
-          if (response === 'granted') enableGyroTilt();
-        }, () => {});
+          if (response === 'granted') {
+            gyroPermissionState = 'granted';
+            gyroRetryBlocked = false;
+            enableGyroTilt();
+          } else {
+            gyroPermissionState = 'denied';
+          }
+          updateGyroPermissionUi();
+        }, () => {
+          gyroPermissionState = 'error';
+          updateGyroPermissionUi();
+        });
+      } else if (request === 'granted') {
+        gyroPermissionState = 'granted';
+        gyroRetryBlocked = false;
+        enableGyroTilt();
+        updateGyroPermissionUi();
+      } else {
+        gyroPermissionState = 'denied';
+        updateGyroPermissionUi();
       }
-    } catch (_) {}
+    } catch (_) {
+      gyroPermissionState = 'error';
+      updateGyroPermissionUi();
+    }
+  }
+
+  // コース設定シート内の手動「再確認」ボタン用：同期 click ハンドラ直下で requestPermission を再実行する
+  function retryGyroTiltPermission() {
+    try {
+      if (!requiresGyroPermission()) {
+        updateGyroPermissionUi();
+        return;
+      }
+      if (isReducedMotionPreferred()) {
+        gyroPermissionState = 'reduced';
+        gyroRetryBlocked = false;
+        updateGyroPermissionUi();
+        return;
+      }
+      gyroPermissionAttempted = true;
+      let request;
+      try {
+        request = window.DeviceOrientationEvent.requestPermission();
+      } catch (_) {
+        gyroPermissionState = 'error';
+        gyroRetryBlocked = true;
+        updateGyroPermissionUi();
+        return;
+      }
+      if (request && typeof request.then === 'function') {
+        request.then((response) => {
+          if (response === 'granted') {
+            gyroPermissionState = 'granted';
+            gyroRetryBlocked = false;
+            enableGyroTilt();
+            updateGyroPermissionUi();
+            showToast('傾きセンサーを許可しました');
+          } else {
+            gyroPermissionState = 'denied';
+            gyroRetryBlocked = true;
+            updateGyroPermissionUi();
+          }
+        }, () => {
+          gyroPermissionState = 'error';
+          gyroRetryBlocked = true;
+          updateGyroPermissionUi();
+        });
+      } else if (request === 'granted') {
+        gyroPermissionState = 'granted';
+        gyroRetryBlocked = false;
+        enableGyroTilt();
+        updateGyroPermissionUi();
+        showToast('傾きセンサーを許可しました');
+      } else {
+        gyroPermissionState = 'denied';
+        gyroRetryBlocked = true;
+        updateGyroPermissionUi();
+      }
+    } catch (_) {
+      gyroPermissionState = 'error';
+      gyroRetryBlocked = true;
+      updateGyroPermissionUi();
+    }
   }
 
   // フェーズ10：pendingMove に合流した最新の pointermove を rAF 先頭でフレームあたり最大 1 回だけ処理する
@@ -11349,7 +11589,8 @@
           `Res: ${renW}x${renH} / Out: ${outW}x${outH} (scale ${renderScale.toFixed(2)})\n` +
           `Cap: ${targetFps}fps | Expect: ${expectedMs.toFixed(1)}ms | FBO: ${activeHdrFmt} ${shownSamples}x | Draws: ${drawCalls}\n` +
           `Rest: ${resting ? 'YES' : 'NO'} | Audio: ${audioState.ready}/${audioState.total} (${audioState.ac?.state || 'idle'}) Peak: ${audioState.peak.toFixed(3)}\n` +
-          syncDiagLine;
+          `${syncDiagLine}\n` +
+          `GYRO: ${formatGyroDiagState(gyroPermissionState)}`;
       }
     }
     return drew;
@@ -11970,11 +12211,35 @@
           reverbConnected: !!audioState.reverbConnected,
         };
       },
+      // ジャイロ権限状態の観測フック（読み取り専用・スリープを起こさない）
+      getGyroState() {
+        return {
+          permissionState: gyroPermissionState,
+          retryBlocked: !!gyroRetryBlocked,
+          permissionAttempted: !!gyroPermissionAttempted,
+          listenerActive: !!gyroTiltActive,
+          requiresPermission: requiresGyroPermission(),
+          reducedMotion: isReducedMotionPreferred(),
+          standalone: isStandaloneDisplayMode(),
+        };
+      },
+      // テスト用：ジャイロ権限フロー・UI 表示の検証フック
+      requestGyroTiltPermission: () => requestGyroTiltPermission(),
+      retryGyroTiltPermission: () => retryGyroTiltPermission(),
+      updateGyroPermissionUi: () => updateGyroPermissionUi(),
+      setGyroTestState(patch) {
+        const p = patch || {};
+        if (typeof p.permissionState === 'string') gyroPermissionState = p.permissionState;
+        if (typeof p.retryBlocked === 'boolean') gyroRetryBlocked = p.retryBlocked;
+        if (typeof p.permissionAttempted === 'boolean') gyroPermissionAttempted = p.permissionAttempted;
+        updateGyroPermissionUi();
+        return this.getGyroState();
+      },
     };
     // フェーズ7 P7-3：デバッグ・自動テスト経由の操作でもスリープから即時復帰させる
     // （状態観測専用の読み取り系フックは起こさない）
     const testReadOnlyKeys = new Set([
-      'getPowerState', 'stats', 'getBgmState', 'typedBuffer', 'paperHistory', 'paperViewOffset',
+      'getPowerState', 'getGyroState', 'stats', 'getBgmState', 'typedBuffer', 'paperHistory', 'paperViewOffset',
       'paperViewTarget', 'paperViewBase', 'paperPointerDebug', 'sfxHistory', 'errors', 'manifest',
       'loadedGrades', 'wordCount', 'loadedWordCount', 'getWordStat', 'getStoreSnapshot', 'getSyncState',
       'getCarriageX', 'hoverKey', 'currentWord', 'queue', 'isPracticing', 'isSimpleMode',
@@ -12165,6 +12430,7 @@
         supported: typeof window.DeviceOrientationEvent !== 'undefined',
         requiresPermission: !!(typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission === 'function'),
         permissionAttempted: !!gyroPermissionAttempted,
+        permissionState: gyroPermissionState,
         listenerActive: !!gyroTiltActive,
         reducedMotion: isReducedMotionPreferred(),
         screenAngle: currentScreenAngle(),

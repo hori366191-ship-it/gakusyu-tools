@@ -252,6 +252,8 @@ function createUiHarness(opts = {}) {
       canSearchPaperIcon,
       resolvePaperSurfaceTap,
       isPeekDragAllowed,
+      resolveGyroPermissionBanner,
+      formatGyroDiagState,
       computePaperViewRebase,
       getGradeWordStats,
       getGradeCumulativeCount,
@@ -5859,6 +5861,325 @@ test('フェーズ16 静的契約: 通常スタート継続・共有端末隔離
     assert.match(stopBody[1], /paperHistory\.length = 0/);
     assert.match(stopBody[1], /app_reset_paper/);
     assert.match(stopBody[1], /resetPaperViewTracking\(\)/);
+  }
+});
+
+test('ジャイロ権限再確認 静的契約: #sync-box 直上の初期 hidden バナー・同期再確認・診断 HUD・テストフック・常設トグルなし', () => {
+  for (const html of [TEMPLATE_HTML, BUILT_HTML]) {
+    // 1. 常設ジャイロ ON/OFF トグルや <input> を置かない既存契約を維持
+    assert.doesNotMatch(html, /id="[^"]*gyro[^"]*"/i);
+    assert.doesNotMatch(html, /<input[^>]*gyro/i);
+
+    // 2. #tilt-perm-box が #sheet-course 内の #sync-box 直上に初期 hidden で配置されている
+    assert.match(
+      html,
+      /<div class="tilt-perm-box" id="tilt-perm-box" hidden>[\s\S]*?<span id="tilt-perm-msg"[^>]*>[\s\S]*?<button id="btn-tilt-perm-retry"[^>]*>再確認<\/button>[\s\S]*?<div id="tilt-perm-hint"[^>]*hidden><\/div>[\s\S]*?<\/div>\s*<div class="sync-box" id="sync-box">/,
+      '#tilt-perm-box が #sync-box 直上に初期 hidden で配置されている'
+    );
+
+    // 3. retryGyroTiltPermission は async ではなく同期的に requestPermission() を呼ぶ
+    assert.doesNotMatch(html, /async\s+function\s+retryGyroTiltPermission\b/);
+    const retryBody = /function retryGyroTiltPermission\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(retryBody, 'retryGyroTiltPermission 関数定義');
+    assert.match(retryBody[1], /if \(!requiresGyroPermission\(\)\)/);
+    assert.match(retryBody[1], /if \(isReducedMotionPreferred\(\)\)/);
+    assert.match(retryBody[1], /gyroPermissionAttempted = true;/);
+    assert.match(retryBody[1], /window\.DeviceOrientationEvent\.requestPermission\(\)/);
+    assert.match(retryBody[1], /showToast\('傾きセンサーを許可しました'\)/);
+    assert.match(retryBody[1], /gyroRetryBlocked = true;/);
+
+    // 4. コースシート click 委譲の同期ハンドラ直下から retryGyroTiltPermission() を呼ぶ
+    assert.match(html, /if \(btn\.id === 'btn-tilt-perm-retry'\) \{\s*(?:\/\/[^\n]*\n\s*)?retryGyroTiltPermission\(\);\s*return;\s*\}/);
+
+    // 5. openCourseSheet と prefers-reduced-motion 監視から updateGyroPermissionUi() を呼ぶ
+    const openCourseBody = /function openCourseSheet\(opts\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(openCourseBody, 'openCourseSheet 定義');
+    assert.match(openCourseBody[1], /updateGyroPermissionUi\(\);/);
+    const reducedBody = /function isReducedMotionPreferred\(\) \{([\s\S]*?)\n  \}/.exec(html);
+    assert.ok(reducedBody, 'isReducedMotionPreferred 定義');
+    assert.match(reducedBody[1], /addEventListener\('change',[\s\S]*?updateGyroPermissionUi\(\);/);
+
+    // 6. 診断 HUD に GYRO: 行があり、window.__appTest.getGyroState() が readOnly フックとして公開されている
+    assert.match(html, /GYRO: \$\{formatGyroDiagState\(gyroPermissionState\)\}/);
+    assert.match(html, /getGyroState\(\) \{[\s\S]*?permissionState: gyroPermissionState/);
+    assert.match(html, /testReadOnlyKeys = new Set\(\[[\s\S]*?'getGyroState'/);
+
+    // 7. スタート時の自動要求（1 セッション 1 回）契約はそのまま維持
+    assert.match(html, /btnStart\?\.addEventListener\('click', \(\) => \{ requestGyroTiltPermission\(\); markUserInput\(\); startPractice\(null, false\); \}\);/);
+  }
+});
+
+test('ジャイロ権限再確認 動的挙動: PC/Android非表示・iPadOS拒否表示・再確認許可復帰・再確認拒否の環境別手順・視差軽減', async () => {
+  const { ui } = createUiHarness();
+  assert.equal(ui.formatGyroDiagState('unsupported'), 'off');
+  assert.equal(ui.formatGyroDiagState('denied'), 'denied');
+  assert.equal(ui.formatGyroDiagState('idle'), 'idle');
+
+  function createGyroRuntime(opts = {}) {
+    const srcParts = [
+      extractFunctionSource(BUILT_HTML, 'function isStandaloneDisplayMode('),
+      extractFunctionSource(BUILT_HTML, 'function resolveGyroPermissionBanner('),
+      extractFunctionSource(BUILT_HTML, 'function formatGyroDiagState('),
+      extractFunctionSource(BUILT_HTML, 'function requiresGyroPermission('),
+      extractFunctionSource(BUILT_HTML, 'function updateGyroPermissionUi('),
+      extractFunctionSource(BUILT_HTML, 'function isReducedMotionPreferred('),
+      extractFunctionSource(BUILT_HTML, 'function enableGyroTilt('),
+      extractFunctionSource(BUILT_HTML, 'function autoEnableGyroTilt('),
+      extractFunctionSource(BUILT_HTML, 'function requestGyroTiltPermission('),
+      extractFunctionSource(BUILT_HTML, 'function retryGyroTiltPermission('),
+    ];
+
+    let reducedMatches = !!opts.reducedMotion;
+    let standaloneMedia = !!opts.standaloneMedia;
+    let navStandalone = opts.navigatorStandalone === true;
+    const reducedListeners = [];
+    const addedEvents = [];
+    const toasts = [];
+    let permCallCount = 0;
+
+    const tiltPermBoxEl = { hidden: true };
+    const tiltPermMsgEl = { textContent: '' };
+    const btnTiltPermRetry = { hidden: false };
+    const tiltPermHintEl = { hidden: true, textContent: '' };
+
+    const fakeWindow = {
+      navigator: {
+        get standalone() { return navStandalone; },
+      },
+      matchMedia(q) {
+        if (q === '(prefers-reduced-motion: reduce)') {
+          return {
+            get matches() { return reducedMatches; },
+            addEventListener(type, fn) { if (type === 'change') reducedListeners.push(fn); },
+          };
+        }
+        if (q === '(display-mode: standalone)') {
+          return { get matches() { return standaloneMedia; } };
+        }
+        return { matches: false };
+      },
+      addEventListener(type, fn, opt) {
+        addedEvents.push({ type, fn, opt });
+      },
+    };
+
+    if (opts.deviceOrientationMode === 'ios') {
+      fakeWindow.DeviceOrientationEvent = {
+        requestPermission() {
+          permCallCount++;
+          if (typeof opts.onRequestPermission === 'function') {
+            return opts.onRequestPermission(permCallCount);
+          }
+          return Promise.resolve('denied');
+        },
+      };
+    } else if (opts.deviceOrientationMode === 'android') {
+      fakeWindow.DeviceOrientationEvent = function DeviceOrientationEvent() {};
+    }
+
+    const sandbox = {
+      window: fakeWindow,
+      tiltPermBoxEl,
+      tiltPermMsgEl,
+      btnTiltPermRetry,
+      tiltPermHintEl,
+      diagHudImmediate: false,
+      onDeviceOrientation() {},
+      showToast(msg) { toasts.push(String(msg)); },
+    };
+
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(
+      `
+      let gyroTiltActive = false;
+      let gyroBaseQuat = null;
+      let pendingGyroEvent = null;
+      let gyroPermissionAttempted = false;
+      let gyroPermissionState = 'idle';
+      let gyroRetryBlocked = false;
+      let reducedMotionMql = null;
+      let reducedMotionCached = false;
+      let reducedMotionInitialized = false;
+      ${srcParts.join('\n')}
+      globalThis.__api = {
+        autoEnableGyroTilt,
+        requestGyroTiltPermission,
+        retryGyroTiltPermission,
+        updateGyroPermissionUi,
+        getState: () => ({
+          permissionState: gyroPermissionState,
+          retryBlocked: gyroRetryBlocked,
+          permissionAttempted: gyroPermissionAttempted,
+          listenerActive: gyroTiltActive,
+          requiresPermission: requiresGyroPermission(),
+          diagLabel: formatGyroDiagState(gyroPermissionState),
+        }),
+      };
+      `,
+      ctx
+    );
+
+    return {
+      api: ctx.__api,
+      els: { tiltPermBoxEl, tiltPermMsgEl, btnTiltPermRetry, tiltPermHintEl },
+      addedEvents,
+      toasts,
+      getPermCallCount: () => permCallCount,
+      setStandalone(media, nav) {
+        standaloneMedia = !!media;
+        navStandalone = nav === true;
+      },
+      triggerReducedMotionChange(nextMatches) {
+        reducedMatches = !!nextMatches;
+        for (const fn of reducedListeners) fn({ matches: reducedMatches });
+      },
+    };
+  }
+
+  // 1a. PC 等（DeviceOrientationEvent 未定義）は unsupported/off でバナー非表示
+  {
+    const rt = createGyroRuntime({ deviceOrientationMode: 'none' });
+    rt.api.autoEnableGyroTilt();
+    assert.equal(rt.api.getState().permissionState, 'unsupported');
+    assert.equal(rt.api.getState().diagLabel, 'off');
+    assert.equal(rt.els.tiltPermBoxEl.hidden, true);
+  }
+
+  // 1b. Android 等（requestPermission なし）は auto でリスナー登録・バナー非表示
+  {
+    const rt = createGyroRuntime({ deviceOrientationMode: 'android' });
+    rt.api.autoEnableGyroTilt();
+    assert.equal(rt.api.getState().permissionState, 'auto');
+    assert.equal(rt.api.getState().listenerActive, true);
+    assert.equal(rt.addedEvents.filter((e) => e.type === 'deviceorientation').length, 1);
+    assert.equal(rt.els.tiltPermBoxEl.hidden, true);
+  }
+
+  // 1c. iPadOS 相当でも未試行（idle）の間はバナー非表示
+  {
+    const rt = createGyroRuntime({ deviceOrientationMode: 'ios' });
+    rt.api.autoEnableGyroTilt();
+    assert.equal(rt.api.getState().permissionState, 'idle');
+    assert.equal(rt.els.tiltPermBoxEl.hidden, true);
+  }
+
+  // 2 & 3. iPadOS 相当：初回スタートで denied → バナー表示（ヒント未表示）→ 再確認で granted → 自動非表示＋有効化＋トースト
+  {
+    let nextResult = 'denied';
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'ios',
+      onRequestPermission: () => Promise.resolve(nextResult),
+    });
+    rt.api.autoEnableGyroTilt();
+    rt.api.requestGyroTiltPermission();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(rt.getPermCallCount(), 1);
+    assert.equal(rt.api.getState().permissionState, 'denied');
+    assert.equal(rt.api.getState().retryBlocked, false);
+    assert.equal(rt.els.tiltPermBoxEl.hidden, false);
+    assert.equal(rt.els.tiltPermMsgEl.textContent, '傾きの許可がオフです');
+    assert.equal(rt.els.btnTiltPermRetry.hidden, false);
+    assert.equal(rt.els.tiltPermHintEl.hidden, true);
+
+    // 2 回目のスタート時自動要求は 1 セッション 1 回ガードで再呼出されない
+    rt.api.requestGyroTiltPermission();
+    await Promise.resolve();
+    assert.equal(rt.getPermCallCount(), 1);
+
+    // 手動「再確認」で granted が返るとリスナー有効化・バナー自動非表示・トースト表示
+    nextResult = 'granted';
+    rt.api.retryGyroTiltPermission();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(rt.getPermCallCount(), 2);
+    assert.equal(rt.api.getState().permissionState, 'granted');
+    assert.equal(rt.api.getState().retryBlocked, false);
+    assert.equal(rt.api.getState().listenerActive, true);
+    assert.equal(rt.addedEvents.filter((e) => e.type === 'deviceorientation').length, 1);
+    assert.equal(rt.els.tiltPermBoxEl.hidden, true);
+    assert.deepEqual(rt.toasts, ['傾きセンサーを許可しました']);
+  }
+
+  // 4. 再確認でも denied / error が返ると環境別（Safari タブ / PWA standalone）の復帰手順を 2 行目表示
+  {
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'ios',
+      standaloneMedia: false,
+      navigatorStandalone: false,
+      onRequestPermission: () => Promise.resolve('denied'),
+    });
+    rt.api.requestGyroTiltPermission();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rt.els.tiltPermHintEl.hidden, true);
+
+    // Safari タブで再確認しても denied
+    rt.api.retryGyroTiltPermission();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rt.api.getState().permissionState, 'denied');
+    assert.equal(rt.api.getState().retryBlocked, true);
+    assert.equal(rt.els.tiltPermBoxEl.hidden, false);
+    assert.equal(rt.els.btnTiltPermRetry.hidden, false);
+    assert.equal(rt.els.tiltPermHintEl.hidden, false);
+    assert.equal(rt.els.tiltPermHintEl.textContent, 'このタブを閉じて、新しいタブで開き直してください');
+
+    // PWA standalone（display-mode: standalone）へ切り替えると PWA 用手順に変化
+    rt.setStandalone(true, false);
+    rt.api.updateGyroPermissionUi();
+    assert.equal(rt.els.tiltPermHintEl.hidden, false);
+    assert.equal(rt.els.tiltPermHintEl.textContent, 'アプリを下からスワイプで完全終了し、開き直してください');
+
+    // PWA standalone（navigator.standalone === true）でも同様
+    rt.setStandalone(false, true);
+    rt.api.updateGyroPermissionUi();
+    assert.equal(rt.els.tiltPermHintEl.textContent, 'アプリを下からスワイプで完全終了し、開き直してください');
+  }
+
+  // 4b. 再確認で同期例外が起きても error + retryBlocked となり安全に復帰手順を表示
+  {
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'ios',
+      onRequestPermission: () => { throw new Error('NotAllowedError'); },
+    });
+    rt.api.retryGyroTiltPermission();
+    assert.equal(rt.api.getState().permissionState, 'error');
+    assert.equal(rt.api.getState().retryBlocked, true);
+    assert.equal(rt.els.tiltPermBoxEl.hidden, false);
+    assert.equal(rt.els.tiltPermHintEl.hidden, false);
+    assert.equal(rt.els.tiltPermHintEl.textContent, 'このタブを閉じて、新しいタブで開き直してください');
+  }
+
+  // 5. prefers-reduced-motion: reduce ON 時は reduced 扱い・1 行案内のみ・再確認ボタン＆ヒント非表示・change 追従
+  {
+    const rt = createGyroRuntime({
+      deviceOrientationMode: 'ios',
+      reducedMotion: true,
+      onRequestPermission: () => Promise.resolve('granted'),
+    });
+    rt.api.requestGyroTiltPermission();
+    await Promise.resolve();
+
+    assert.equal(rt.getPermCallCount(), 0, 'reduced-motion ON 時は requestPermission を呼ばない');
+    assert.equal(rt.api.getState().permissionState, 'reduced');
+    assert.equal(rt.els.tiltPermBoxEl.hidden, false);
+    assert.equal(rt.els.tiltPermMsgEl.textContent, '「視差効果を減らす」がオンのため傾きは無効です');
+    assert.equal(rt.els.btnTiltPermRetry.hidden, true);
+    assert.equal(rt.els.tiltPermHintEl.hidden, true);
+
+    // reduced-motion を OFF に変更すると再確認できる denied 状態へ追従
+    rt.triggerReducedMotionChange(false);
+    assert.equal(rt.api.getState().permissionState, 'denied');
+    assert.equal(rt.els.tiltPermBoxEl.hidden, false);
+    assert.equal(rt.els.btnTiltPermRetry.hidden, false);
+
+    // 再度 ON に戻すと reduced 表示へ戻る
+    rt.triggerReducedMotionChange(true);
+    assert.equal(rt.api.getState().permissionState, 'reduced');
+    assert.equal(rt.els.btnTiltPermRetry.hidden, true);
   }
 });
 
