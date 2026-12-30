@@ -291,6 +291,9 @@ function createUiHarness(opts = {}) {
       ADAPTIVE_PAPER_ZOOM_SKIP_FRAMES,
       ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS,
       ADAPTIVE_SLOW_MIN_MS,
+      ADAPTIVE_FAST_MIN_MS,
+      computeAdaptiveSlowThresholdMs,
+      computeAdaptiveFastThresholdMs,
       ADAPTIVE_FAST_STREAK,
       ADAPTIVE_FAST_SLOW_PENALTY,
       ADAPTIVE_RECOVER_BASE,
@@ -2942,8 +2945,10 @@ test('フェーズ10 自動品質ティア 5 段階プロファイル・降格/�
   assert.equal(lockedS.step, 4);
 });
 
-test('フェーズ10 A16 30fps（33.33ms 連続）誤学習防止＆確実降格', () => {
+test('フェーズ10 A16 30fps（33.33ms 連続）誤学習防止・30fps 合格維持＆30fps 割れ確実降格', () => {
   const { ui } = createUiHarness();
+  assert.equal(ui.ADAPTIVE_SLOW_MIN_MS, 38.0);
+  assert.equal(ui.ADAPTIVE_FAST_MIN_MS, 28.0);
   // 60Hz 端末は 33.33ms（2 vsync 落ち）を表示周期として学習しない
   let disp = 16.67;
   for (let i = 0; i < 100; i++) disp = ui.estimateDisplayIntervalMs(disp, 33.33);
@@ -2960,65 +2965,91 @@ test('フェーズ10 A16 30fps（33.33ms 連続）誤学習防止＆確実降格
   assert.ok(Math.abs(disp120 - 8.33) < 0.05);
   assert.ok(Math.abs(ui.computeExpectedFrameMs(disp120) - 16.67) < 0.1);
 
-  // 60Hz 端末で 30fps（33.33ms 連続）に陥っても Tier 2(step4) → Tier 0(step0) まで段階降格する
   const base = {
     step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: exp60,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
+
+  // 画質優先方針: 30fps（33.33ms）連続・ジッタ込み 30fps（35.5ms）連続では降格せず Step 4（Tier 2 / scale 1.00）を維持
+  let st30 = base;
+  for (let i = 0; i < 120; i++) {
+    st30 = adv(st30, 33.33);
+    assert.equal(st30.dropped, false, '30fps 連続で降格しない');
+    assert.equal(st30.step, 4);
+    assert.equal(st30.slowStreak, 0);
+  }
+  let st30Jitter = base;
+  for (let i = 0; i < 120; i++) {
+    st30Jitter = adv(st30Jitter, 35.5);
+    assert.equal(st30Jitter.dropped, false, 'ジッタ込み 30fps（35.5ms）連続で降格しない');
+    assert.equal(st30Jitter.step, 4);
+    assert.equal(st30Jitter.slowStreak, 0);
+  }
+
+  // 一方で 30fps 明確割れ（42ms ≒ 24fps 連続）は Step 4 → 3 → 2 → 1 → 0 まで確実に段階降格する
   let st = base;
-  for (let i = 0; i < 19; i++) st = adv(st, 33.33);
-  assert.equal(st.step, 4, '30fps も 19 回ではまだ降格しない');
-  st = adv(st, 33.33);
-  assert.equal(st.step, 3, '30fps 20 回で 1 段降格');
+  for (let i = 0; i < 19; i++) st = adv(st, 42.0);
+  assert.equal(st.step, 4, '24fps 割れも 19 回ではまだ降格しない');
+  st = adv(st, 42.0);
+  assert.equal(st.step, 3, '24fps 割れ 20 回で 1 段降格');
   assert.equal(st.dropped, true);
-  for (let i = 0; i < 20; i++) st = adv(st, 33.33);
+  for (let i = 0; i < 20; i++) st = adv(st, 42.0);
   assert.equal(st.step, 2);
   assert.equal(ui.adaptiveProfileForStep(st.step).tier, 1);
   assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.88);
-  for (let i = 0; i < 20; i++) st = adv(st, 33.33);
+  for (let i = 0; i < 20; i++) st = adv(st, 50.0);
   assert.equal(st.step, 1);
   assert.equal(ui.adaptiveProfileForStep(st.step).tier, 1);
   assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.78);
-  for (let i = 0; i < 20; i++) st = adv(st, 33.33);
+  for (let i = 0; i < 20; i++) st = adv(st, 50.0);
   assert.equal(st.step, 0);
   assert.equal(ui.adaptiveProfileForStep(st.step).tier, 0);
   assert.equal(ui.adaptiveProfileForStep(st.step).scale, 0.70);
 });
 
-test('フェーズ10 16.7ms/33.3ms 交互（実効 40fps）カクつきでの確実降格', () => {
+test('フェーズ10 16.7ms/33.33ms 交互（実効 40fps）維持＆16.7ms/45ms 交互の確実降格', () => {
   const { ui } = createUiHarness();
   const base = {
     step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // 16.7ms（fast）→ 33.3ms（slow）の 1:1 交互。fast 1 回で slow 予算を全リセットしない
+  // 16.7ms（60fps）と 33.33ms（30fps）の 1:1 交互（実効 40fps）は 30fps 以上合格なので降格せず Step 4 維持
+  let st40 = base;
+  for (let i = 0; i < 200; i++) {
+    const ms = (i % 2 === 0) ? 16.7 : 33.33;
+    st40 = adv(st40, ms);
+    assert.equal(st40.dropped, false, '実効 40fps 交互では降格しない (frame ' + i + ')');
+    assert.equal(st40.step, 4);
+    assert.equal(st40.slowStreak, 0);
+  }
+  // 16.7ms（fast）→ 45.0ms（30fps 割れ slow）の 1:1 交互。fast 1 回で slow 予算を全リセットせず降格に到達する
   let st = base;
   let droppedAt = -1;
   let sawPartial = 0;
   for (let i = 0; i < 200; i++) {
-    const ms = (i % 2 === 0) ? 16.7 : 33.3;
+    const ms = (i % 2 === 0) ? 16.7 : 45.0;
     st = adv(st, ms);
     if (st.slowStreak > 0 && st.slowStreak < 40) sawPartial = Math.max(sawPartial, st.slowStreak);
     if (st.dropped && droppedAt < 0) droppedAt = i;
   }
   assert.ok(sawPartial >= 20, 'fast の合間でも slowStreak が積み上がる: ' + sawPartial);
-  assert.ok(droppedAt >= 0 && droppedAt <= 100, '交互コマ落ちで 100 フレーム以内に降格: ' + droppedAt);
+  assert.ok(droppedAt >= 0 && droppedAt <= 100, '強い交互コマ落ちで 100 フレーム以内に降格: ' + droppedAt);
   assert.ok(st.step <= 3, '降格が実際に step に反映される: ' + st.step);
 });
 
-test('フェーズ10 16.7ms×2 + 33.3ms×1 の瞬間スパイク耐性（誤降格なし）', () => {
+test('フェーズ10 16.7ms×2 + 45.0ms×1 の瞬間スパイク耐性（誤降格なし）', () => {
   const { ui } = createUiHarness();
   const base = {
     step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // 3 フレームに 1 回のコマ落ち（+2 - 1 - 1 = 0）では誤降格しない
+  // 3 フレームに 1 回の slow スパイク（+2 - 1 - 1 = 0）では誤降格しない
   let st = base;
   for (let i = 0; i < 300; i++) {
-    const ms = (i % 3 === 2) ? 33.3 : 16.7;
+    const ms = (i % 3 === 2) ? 45.0 : 16.7;
     const r = adv(st, ms);
     assert.equal(r.dropped, false, '瞬間スパイクで誤降格しない (frame ' + i + ')');
     assert.equal(r.step, 4);
@@ -3027,77 +3058,86 @@ test('フェーズ10 16.7ms×2 + 33.3ms×1 の瞬間スパイク耐性（誤降�
   assert.ok(st.slowStreak < 40, 'slowStreak が予算に達しない: ' + st.slowStreak);
 });
 
-test('フェーズ10 中間帯（24ms 連続）耐性（誤降格なし）・昇格/降格ストリークのリーキーバケット自然減衰', () => {
+test('フェーズ10 中間帯（33.33ms 連続・30fps 安全帯）耐性・昇格/降格ストリークのリーキーバケット自然減衰', () => {
   const { ui } = createUiHarness();
   const base = {
     step: 4, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // fastThreshold(expected*1.25 = 20.84)〜slowThreshold(31.5) の中間帯は slow 予算を増やさない
+  // fastThreshold(28.0)〜slowThreshold(38.0) の中間帯（30fps = 33.33ms 等）は slow 予算を増やさない
   let st = base;
   for (let i = 0; i < 200; i++) {
-    const r = adv(st, 24);
-    assert.equal(r.dropped, false, '中間帯のみでは降格しない');
+    const r = adv(st, 33.33);
+    assert.equal(r.dropped, false, '中間帯（30fps）のみでは降格しない');
     assert.equal(r.step, 4);
     assert.equal(r.slowStreak, 0, '中間帯で slow 予算が増えない');
     st = r;
   }
   // リーキーバケット：中間帯で slowStreak も 1 ずつ自然減衰する（0 未満にはならない）
   let mix = { ...base, slowStreak: 10 };
-  mix = adv(mix, 24);
+  mix = adv(mix, 33.33);
   assert.equal(mix.slowStreak, 9, '中間帯 1 回で slowStreak が 1 減る');
-  for (let i = 0; i < 20; i++) mix = adv(mix, 24);
+  for (let i = 0; i < 20; i++) mix = adv(mix, 33.33);
   assert.equal(mix.slowStreak, 0, 'slowStreak は 0 で下限制御される');
   // 中間帯では fastStreak を一撃リセットせず 1 ずつ緩やかに減衰させる（0 未満にはならない）
   let decay = { ...base, fastStreak: 10 };
-  decay = adv(decay, 24);
+  decay = adv(decay, 33.33);
   assert.equal(decay.fastStreak, 9, '中間帯 1 回で fastStreak が 1 だけ減る');
-  decay = adv(decay, 24);
+  decay = adv(decay, 33.33);
   assert.equal(decay.fastStreak, 8);
-  for (let i = 0; i < 20; i++) decay = adv(decay, 24);
+  for (let i = 0; i < 20; i++) decay = adv(decay, 33.33);
   assert.equal(decay.fastStreak, 0, '0 で下限制御される');
-  // 1.25 倍の境界: 20.8ms は fast（+1）、21.0ms は中間帯（-1）
+  // fast/中間帯の境界（28.0ms）: 27.9ms は fast（+1）、28.1ms は中間帯（-1）
   let edgeFast = { ...base, step: 0, fastStreak: 24 };
-  edgeFast = adv(edgeFast, 20.8);
-  assert.equal(edgeFast.step, 1, '20.8ms は fast として 25 連続目で昇格');
+  edgeFast = adv(edgeFast, 27.9);
+  assert.equal(edgeFast.step, 1, '27.9ms は fast として 25 連続目で昇格');
   let edgeMid = { ...base, step: 0, fastStreak: 25 };
-  edgeMid = adv(edgeMid, 21.0);
-  assert.equal(edgeMid.step, 0, '21.0ms は中間帯のため昇格しない');
-  assert.equal(edgeMid.fastStreak, 24, '21.0ms の中間帯で fastStreak が 1 減る');
+  edgeMid = adv(edgeMid, 28.1);
+  assert.equal(edgeMid.step, 0, '28.1ms は中間帯のため昇格しない');
+  assert.equal(edgeMid.fastStreak, 24, '28.1ms の中間帯で fastStreak が 1 減る');
+  // 中間帯/slow の境界（38.0ms）: 38.0ms は中間帯（slow 加算なし）、38.1ms は slow（+2）
+  const edgeStay = adv(base, 38.0);
+  assert.equal(edgeStay.slowStreak, 0, '38.0ms ちょうどは中間帯として非加算');
+  const edgeSlow = adv(base, 38.1);
+  assert.equal(edgeSlow.slowStreak, 2, '38.1ms は slow として +2 加算');
 });
 
-test('フェーズ10 昇格条件改善（expected*1.25・25 連続・復帰 cooldown 30）と初回操作ウォームアップ除外', () => {
+test('フェーズ10 昇格条件改善（fastThreshold=28.0ms・25 連続・復帰 cooldown 30）と初回操作ウォームアップ除外', () => {
   const { ui } = createUiHarness();
+  assert.equal(ui.computeAdaptiveSlowThresholdMs(16.67), 38.0);
+  assert.equal(ui.computeAdaptiveFastThresholdMs(16.67), 28.0);
+  assert.equal(ui.computeAdaptiveSlowThresholdMs(22.22), 38.0);
+  assert.equal(ui.computeAdaptiveFastThresholdMs(22.22), 28.0);
   const base = {
     step: 0, slowStreak: 0, fastStreak: 0, recoverCooldown: 0, recoverBackoff: 30, skipFrames: 0,
     targetFps: 60, interacted: true, resting: false, scaleLocked: false, tierLocked: false, expectedMs: 16.67,
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
-  // 20.0ms（expected*1.25 未満）は fast として 25 連続で 1 段昇格する
+  // 25.0ms（40fps、fastThreshold=28.0 未満）は fast として 25 連続で 1 段昇格する
   let st = base;
-  for (let i = 0; i < 24; i++) st = adv(st, 20.0);
+  for (let i = 0; i < 24; i++) st = adv(st, 25.0);
   assert.equal(st.step, 0, '24 連続ではまだ昇格しない');
-  st = adv(st, 20.0);
-  assert.equal(st.step, 1, '25 連続で 1 段昇格');
+  st = adv(st, 25.0);
+  assert.equal(st.step, 1, '25 連続（40fps）で 1 段昇格');
   assert.equal(st.recovered, true);
   assert.equal(st.recoverCooldown, 30, '昇格後の cooldown は 30');
-  // 21.0ms は中間帯: 25 回連続でも fastStreak は積み上がらない
+  // 33.33ms（30fps 安全帯）は中間帯: 25 回連続でも fastStreak は積み上がらずピンポン昇格しない
   let mid = base;
-  for (let i = 0; i < 25; i++) mid = adv(mid, 21.0);
-  assert.equal(mid.fastStreak, 0, '中間帯だけでは fastStreak が積み上がらない');
+  for (let i = 0; i < 25; i++) mid = adv(mid, 33.33);
+  assert.equal(mid.fastStreak, 0, '中間帯（30fps）だけでは fastStreak が積み上がらない');
   assert.equal(mid.step, 0);
-  // 降格（slow 20 連続）後の復帰: cooldown 30 を消化し、fastStreak 25 以上で 1 段昇格する
+  // 降格（slow 42ms × 20 連続）後の復帰: cooldown 30 を消化し、25ms（40fps）で fastStreak 25 到達 → 1 段昇格する
   let rec = { ...base, step: 4 };
-  for (let i = 0; i < 20; i++) rec = adv(rec, 33.3);
+  for (let i = 0; i < 20; i++) rec = adv(rec, 42.0);
   assert.equal(rec.step, 3);
   assert.equal(rec.recoverCooldown, 30);
   assert.equal(rec.recoverBackoff, 60);
-  for (let i = 0; i < 29; i++) rec = adv(rec, 16.7);
+  for (let i = 0; i < 29; i++) rec = adv(rec, 25.0);
   assert.equal(rec.step, 3, 'cooldown 消化中は昇格しない');
   assert.equal(rec.recoverCooldown, 1);
-  rec = adv(rec, 16.7);
-  assert.equal(rec.step, 4, 'cooldown 0 かつ fastStreak 25 到達で昇格');
+  rec = adv(rec, 25.0);
+  assert.equal(rec.step, 4, 'cooldown 0 かつ fastStreak 25 到達（40fps）で昇格');
   assert.equal(rec.recoverCooldown, 30);
   assert.equal(rec.recoverBackoff, 30, '復帰でバックオフが半減（60→30）');
   // 初回 interacted 遷移（false -> true）は stepFrame が検知してスパイク除外を適用する
@@ -3106,6 +3146,7 @@ test('フェーズ10 昇格条件改善（expected*1.25・25 連続・復帰 coo
     const stepBody = /function stepFrame\(dt, frameElapsedMs\) \{([\s\S]*?)\n  \}/.exec(html);
     assert.ok(stepBody, 'stepFrame 関数定義');
     assert.match(stepBody[1], /if \(interacted !== prevInteracted\) \{\s*prevInteracted = interacted;\s*if \(interacted\) markAdaptiveSkipFrames\(\);\s*\}/);
+    assert.ok(stepBody[1].includes('computeAdaptiveSlowThresholdMs(expectedMs)'), 'stepFrame も共通の slow しきい値ヘルパーを使用');
     // 遷移検知は evaluateAdaptiveFrame 呼び出しより前（同じフレームから除外が効く）
     const idxGuard = stepBody[1].indexOf('interacted !== prevInteracted');
     const idxEval = stepBody[1].indexOf('evaluateAdaptiveFrame(');
@@ -4650,9 +4691,10 @@ test('フェーズ13 発展 UI 契約: コース分離・コースラベル・�
 
 // ===== フェーズ14：DRS 誤降格防止・カメラ遷移保護・待機スリープ 1 段静か戻し =====
 
-test('フェーズ14 DRS 誤降格防止: しきい値31.5ms・リーキーバケット減衰（25msベース+散発32ms非降格 vs 33.33ms連続20回降格）・sheetOpen非降格', () => {
+test('フェーズ14 DRS 誤降格防止: しきい値38.0ms/28.0ms・リーキーバケット減衰（30fpsベース+散発45ms非降格 vs 42ms連続20回降格）・sheetOpen非降格', () => {
   const { ui } = createUiHarness();
-  assert.equal(ui.ADAPTIVE_SLOW_MIN_MS, 31.5);
+  assert.equal(ui.ADAPTIVE_SLOW_MIN_MS, 38.0);
+  assert.equal(ui.ADAPTIVE_FAST_MIN_MS, 28.0);
   assert.equal(ui.ADAPTIVE_CAMERA_SKIP_FRAMES, 30);
 
   const base = {
@@ -4661,32 +4703,32 @@ test('フェーズ14 DRS 誤降格防止: しきい値31.5ms・リーキーバ�
   };
   const adv = (state, ms) => Object.assign({}, state, ui.evaluateAdaptiveFrame(state, ms));
 
-  // 1. iPad Safari 正常 p95（29〜31.0ms 連続）では slow に加算されず誤降格しない
-  let stIpadP95 = base;
+  // 1. 30fps（33.33ms）およびジッタ込み 30fps（35.5ms）連続では slow に加算されず誤降格しない
+  let stIpad30 = base;
   for (let i = 0; i < 200; i++) {
-    stIpadP95 = adv(stIpadP95, i % 2 === 0 ? 29.0 : 31.0);
-    assert.equal(stIpadP95.dropped, false);
-    assert.equal(stIpadP95.step, 4);
-    assert.equal(stIpadP95.slowStreak, 0);
+    stIpad30 = adv(stIpad30, i % 2 === 0 ? 33.33 : 35.5);
+    assert.equal(stIpad30.dropped, false);
+    assert.equal(stIpad30.step, 4);
+    assert.equal(stIpad30.slowStreak, 0);
   }
 
-  // 2. 25ms ベースに 3〜4 フレームに 1 回 32〜35ms が混ざる iPad 実測パターン → リーキーバケット減衰で蓄積せず非降格
+  // 2. 30fps（33.33ms）ベースに 4 フレームに 1 回 45ms スパイクが混ざるパターン → リーキーバケット減衰で蓄積せず非降格
   let stLeaky = base;
   for (let i = 0; i < 300; i++) {
-    const ms = (i % 4 === 3) ? 34.0 : 25.0; // +2, -1, -1, -1 → 0 へ戻る
+    const ms = (i % 4 === 3) ? 45.0 : 33.33; // +2, -1, -1, -1 → 0 へ戻る
     stLeaky = adv(stLeaky, ms);
-    assert.equal(stLeaky.dropped, false, '散発スパイク＋25msベースで誤降格しない (frame ' + i + ')');
+    assert.equal(stLeaky.dropped, false, '散発スパイク＋30fpsベースで誤降格しない (frame ' + i + ')');
     assert.equal(stLeaky.step, 4);
   }
   assert.ok(stLeaky.slowStreak <= 2, 'slowStreak が蓄積しない: ' + stLeaky.slowStreak);
 
-  // 3. 一方で 33.33ms（30fps 連続負荷）は 20 回連続で確実に降格する
-  let st30 = base;
-  for (let i = 0; i < 19; i++) st30 = adv(st30, 33.33);
-  assert.equal(st30.step, 4);
-  st30 = adv(st30, 33.33);
-  assert.equal(st30.dropped, true);
-  assert.equal(st30.step, 3);
+  // 3. 一方で 42.0ms（約 24fps、30fps 明確割れ）は 20 回連続で確実に降格する
+  let st24 = base;
+  for (let i = 0; i < 19; i++) st24 = adv(st24, 42.0);
+  assert.equal(st24.step, 4);
+  st24 = adv(st24, 42.0);
+  assert.equal(st24.dropped, true);
+  assert.equal(st24.step, 3);
 
   // 4. シート表示中（sheetOpen: true）は 50ms 連続でも降格しない（背面合成遅延での誤降格防止）
   let stSheet = { ...base, sheetOpen: true };

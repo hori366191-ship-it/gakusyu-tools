@@ -5071,14 +5071,27 @@
   const ADAPTIVE_IDLE_STEP_UP_BACKOFF_MS = [3000, 6000, 12000];
   const ADAPTIVE_SLOW_STREAK = 20;
   // slow 判定 1 回を +2 として積算するリーキーバケット予算（slow 2 回分 = fast/中間帯 1 回で -1）。
-  // 連続 slow は 20 回目（=40）で従来どおり降格し、16.7ms/33.3ms の交互コマ落ちでも確実に降格する。
+  // 連続 slow は 20 回目（=40）で降格し、単発のフレーム落ちでは誤降格せず、明確な 30fps 割れの連続負荷だけ降格する。
   const ADAPTIVE_SLOW_BUDGET = ADAPTIVE_SLOW_STREAK * 2;
   const ADAPTIVE_FAST_STREAK = 25;
   const ADAPTIVE_FAST_SLOW_PENALTY = 6;
   const ADAPTIVE_RECOVER_BASE = 30;
   const ADAPTIVE_RECOVER_MAX = 600;
-  // iPad Safari の正常 p95（28〜30ms）での誤加算を防止しつつ、33.33ms（30fps 連続負荷）は確実に検知する
-  const ADAPTIVE_SLOW_MIN_MS = 31.5;
+  // 画質優先（最大 60fps / 最低 30fps 合格）のしきい値:
+  // - 38.0ms（約 26.3fps）超のみ slow とみなし、30fps（33.33ms ± ジッタ 35〜36ms）や 40fps 交互では降格させない
+  // - 28.0ms（約 35.7fps）未満を fast とみなし、降格後も 36〜60fps に戻れば速やかに高画質へ復帰する
+  // - 28.0〜38.0ms（30fps 帯）は降格もピンポン昇格もしない安全帯（中間帯）として安定させる
+  const ADAPTIVE_SLOW_MIN_MS = 38.0;
+  const ADAPTIVE_FAST_MIN_MS = 28.0;
+
+  function computeAdaptiveSlowThresholdMs(expectedMs) {
+    const expected = Number.isFinite(Number(expectedMs)) && Number(expectedMs) > 0 ? Number(expectedMs) : 16.67;
+    return Math.max(expected * 1.35, ADAPTIVE_SLOW_MIN_MS);
+  }
+  function computeAdaptiveFastThresholdMs(expectedMs) {
+    const expected = Number.isFinite(Number(expectedMs)) && Number(expectedMs) > 0 ? Number(expectedMs) : 16.67;
+    return Math.max(expected * 1.25, ADAPTIVE_FAST_MIN_MS);
+  }
 
   function resolveInitialQualityTier(raw) {
     if (raw === null || raw === undefined || raw === '') return { tier: 2, locked: false };
@@ -5206,12 +5219,11 @@
     if (skipFrames > 0) {
       skipFrames--;
     } else if (eligible) {
-      const expected = Number.isFinite(Number(s.expectedMs)) && Number(s.expectedMs) > 0 ? Number(s.expectedMs) : 16.67;
-      const slowThreshold = Math.max(expected * 1.35, ADAPTIVE_SLOW_MIN_MS);
-      const fastThreshold = expected * 1.25;
+      const slowThreshold = computeAdaptiveSlowThresholdMs(s.expectedMs);
+      const fastThreshold = computeAdaptiveFastThresholdMs(s.expectedMs);
       const em = Number(elapsedMs);
       if (Number.isFinite(em) && em > slowThreshold) {
-        // slow は +2 加算。連続 20 回目（40）で 1 段降格する（従来の連続 20 回と同じタイミング）
+        // slow は +2 加算。30fps を明確に割り込む負荷が連続 20 回（40）続くと 1 段降格する
         // fastStreak は単発スパイクで全消しせずペナルティ減算（実際に降格したときだけ 0 にリセット）
         slowStreak += 2;
         fastStreak = Math.max(0, fastStreak - ADAPTIVE_FAST_SLOW_PENALTY);
@@ -5224,7 +5236,7 @@
           dropped = true;
         }
       } else if (Number.isFinite(em) && em < fastThreshold) {
-        // fast は slow 予算を 1 だけ減らす（全リセットしない）。交互コマ落ちでも降格に到達させる
+        // fast（36〜60fps 帯）は slow 予算を 1 だけ減らす（全リセットしない）。強い交互コマ落ちでも降格に到達させる
         fastStreak++;
         slowStreak = Math.max(0, slowStreak - 1);
         if (fastStreak >= ADAPTIVE_FAST_STREAK && cooldown === 0 && step < 4) {
@@ -5237,7 +5249,7 @@
           recovered = true;
         }
       } else {
-        // 中間帯（40fps 帯等の正常フレーム）はリーキーバケットとして fastStreak / slowStreak をともに 1 ずつ自然減衰させる
+        // 中間帯（30fps 前後の安全帯: 28.0〜38.0ms）は降格もピンポン昇格もせず、リーキーバケットとして 1 ずつ自然減衰させる
         fastStreak = Math.max(0, fastStreak - 1);
         slowStreak = Math.max(0, slowStreak - 1);
       }
@@ -12620,7 +12632,7 @@
         sheetOpen: anySheetOpen(),
         expectedMs,
       }, measuredMs);
-      const slowThresholdNow = Math.max(expectedMs * 1.35, ADAPTIVE_SLOW_MIN_MS);
+      const slowThresholdNow = computeAdaptiveSlowThresholdMs(expectedMs);
       if (Number.isFinite(measuredMs) && measuredMs > slowThresholdNow) {
         lastAdaptiveSlowPerf = performance.now();
       }
