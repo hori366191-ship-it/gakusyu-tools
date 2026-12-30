@@ -4,11 +4,13 @@ namespace app18.textures
 // 描画プリミティブ（RGBA8 バッファに対するピクセル・線分・円・文字描画）
 // ---------------------------------------------------------------------------
 
+@inline
 priv fn clamp_u8(v: f32) -> u8 {
     let c: f32 = std.f32.clamp(v, 0.0, 255.0)
     c.to_u8()
 }
 
+@inline
 priv fn put_px(mut buf: Vec<u8>, w: u32, h: u32, x: i32, y: i32, r: u8, g: u8, b: u8, a: u8) {
     if x < 0 || y < 0 || x >= w.to_i32() || y >= h.to_i32() { return }
     let idx: u64 = ((y.to_u32() * w + x.to_u32()) * 4).to_u64()
@@ -18,6 +20,7 @@ priv fn put_px(mut buf: Vec<u8>, w: u32, h: u32, x: i32, y: i32, r: u8, g: u8, b
     buf[idx + 3] = a
 }
 
+@inline
 priv fn blend_px(mut buf: Vec<u8>, w: u32, h: u32, x: i32, y: i32, r: f32, g: f32, b: f32, alpha: f32, out_a: u8) {
     if x < 0 || y < 0 || x >= w.to_i32() || y >= h.to_i32() { return }
     let t: f32 = std.f32.clamp(alpha, 0.0, 1.0)
@@ -1417,28 +1420,57 @@ priv fn draw_letter_s(
 
 // ---------------------------------------------------------------------------
 // 5. レシート感熱紙 動的印字テクスチャ（512x512 RGBA8・セリフ体風くっきり印字）
+//    ベース紙面を初回 1 回だけ生成してキャッシュし、更新時は高速コピー＋文字描画のみ行う
 //    20問完了時は破線区切り＋末尾に合計タイム（例 "20/20  34.2s"）を自動印字
 // ---------------------------------------------------------------------------
 
-pub fn bake_receipt_tex_ex(
-    line_a: [u8; 6],
-    line_b: [u8; 6],
-    line_ans: [u8; 6],
-    line_count: u32,
-    finish_ds: u32,
-    is_finished: bool,
-) -> Vec<u8> {
+// レシート(512x512)とランキング紙面(512x1024)のベース紙面および再利用作業バッファ
+pub struct PaperCache {
+    pub receipt_base: Vec<u8>
+    pub receipt_work: Vec<u8>
+    pub rank_base: Vec<u8>
+    pub rank_work: Vec<u8>
+}
+
+// レシート感熱ロール紙の不変ベース（紙地ノイズ＋送りローラー圧痕＋下端カッター切り口）
+pub fn bake_receipt_base_tex() -> Vec<u8> {
     let w: u32 = 512
     let h: u32 = 512
     let total: u64 = (w * h * 4).to_u64()
     let buf: Vec<u8> = Vec.with_capacity<u8>(total)
 
     // マットな清潔感のある白感熱ロール紙（参照画像と同じクールホワイト寄り＋両端の極薄丸み陰影）
+    // 格子ハッシュをセル変化時のみ再計算し、value_noise_2d とビット同一のまま初回ベイクも高速化
     for y in 0u32..h {
         let fy: f32 = y.to_f32() / h.to_f32()
+        let yv: f32 = fy * 36.0
+        let fyf: f32 = std.f32.floor(yv)
+        let ty: f32 = yv - fyf
+        let uy: f32 = ty * ty * (3.0 - 2.0 * ty)
+        let iy: u32 = (fyf.to_i32() + 65536).to_u32()
+        let cx: i32 = -1
+        let a: f32 = 0.0
+        let b: f32 = 0.0
+        let c: f32 = 0.0
+        let d: f32 = 0.0
         for x in 0u32..w {
             let fx: f32 = x.to_f32() / w.to_f32()
-            let fiber: f32 = app18.math.value_noise_2d(fx * 36.0, fy * 36.0, 909)
+            let xv: f32 = fx * 36.0
+            let fxf: f32 = std.f32.floor(xv)
+            let ixi: i32 = fxf.to_i32()
+            if ixi != cx {
+                cx = ixi
+                let ix: u32 = (ixi + 65536).to_u32()
+                a = app18.math.hash2d(ix, iy, 909)
+                b = app18.math.hash2d(ix + 1, iy, 909)
+                c = app18.math.hash2d(ix, iy + 1, 909)
+                d = app18.math.hash2d(ix + 1, iy + 1, 909)
+            }
+            let tx: f32 = xv - fxf
+            let ux: f32 = tx * tx * (3.0 - 2.0 * tx)
+            let ab: f32 = a + (b - a) * ux
+            let cd: f32 = c + (d - c) * ux
+            let fiber: f32 = ab + (cd - ab) * uy
             let edge: f32 = std.f32.min(fx, 1.0 - fx)
             let edge_k: f32 = if edge < 0.045 { 0.87 + (edge / 0.045) * 0.13 } else { 1.0 }
             let base: f32 = (245.0 + fiber * 8.0) * edge_k
@@ -1457,6 +1489,21 @@ pub fn bake_receipt_tex_ex(
         draw_seg(mut buf, w, h, tx + 8.8, 503.0, tx + 17.6, 507.0, 0.9, 210.0, 208.0, 202.0, 255)
     }
 
+    buf
+}
+
+// ベース済み 512x512 レシートバッファへ計算式行・完了時タイムだけを重ね描きする
+pub fn stamp_receipt_overlay(
+    mut buf: Vec<u8>,
+    line_a: [u8; 6],
+    line_b: [u8; 6],
+    line_ans: [u8; 6],
+    line_count: u32,
+    finish_ds: u32,
+    is_finished: bool,
+) {
+    let w: u32 = 512
+    let h: u32 = 512
     let max_lines: u32 = if is_finished { 5 } else { 6 }
     let count: u32 = if line_count > max_lines { max_lines } else { line_count }
     let ink_r: f32 = 16.0
@@ -1526,7 +1573,18 @@ pub fn bake_receipt_tex_ex(
         draw_glyph_aniso(mut buf, w, h, ds, tx + 82.0, fy, fgw, fgh, frad, 1.0, ink_r, ink_g, ink_b, 255, true)
         draw_letter_s(mut buf, w, h, tx + 116.0, fy + 2.0, fgw * 0.95, fgh * 0.96, frad * 0.92, ink_r, ink_g, ink_b)
     }
+}
 
+pub fn bake_receipt_tex_ex(
+    line_a: [u8; 6],
+    line_b: [u8; 6],
+    line_ans: [u8; 6],
+    line_count: u32,
+    finish_ds: u32,
+    is_finished: bool,
+) -> Vec<u8> {
+    let buf: Vec<u8> = bake_receipt_base_tex()
+    stamp_receipt_overlay(mut buf, line_a, line_b, line_ans, line_count, finish_ds, is_finished)
     buf
 }
 
@@ -1736,39 +1794,151 @@ priv fn draw_letterpress_str(
 
 // ---------------------------------------------------------------------------
 // 6. ランキング印刷機 ヴィンテージ古紙テクスチャ（512x1024 RGBA8）
-//    順位・クリアタイム・クリア日付・時刻（日本標準時 JST）を Best 10 活版印字
+//    ベース紙面（古紙地肌＋不変見出し・装飾罫線・列見出し・フッター）を初回 1 回だけキャッシュし、
+//    更新時は高速コピー＋モード見出し＆Best 10 各行だけを描画する
 // ---------------------------------------------------------------------------
 
-pub fn bake_rank_paper_tex(
-    answer_mode: u32,
-    range_mode: u32,
-    rank_cnt: u32,
-    rank_ds: [u32; 10],
-    rank_ymd: [u32; 10],
-    rank_hm: [u32; 10],
-) -> Vec<u8> {
+// ランキング古紙の不変ベース（512x1024 RGBA8）
+pub fn bake_rank_paper_base_tex() -> Vec<u8> {
     let w: u32 = 512
     let h: u32 = 1024
     let total: u64 = (w * h * 4).to_u64()
     let buf: Vec<u8> = Vec.with_capacity<u8>(total)
 
     // 参照画像(印刷機.png)そのままの温かみあるアンティーク古紙パーチメント地肌（縁焼け＋繊維筋＋微細フォクシング斑点！）
+    // 4 層すべての格子ハッシュをセル変化時のみ再計算し、value_noise_2d とビット同一のまま初回ベイクを大幅高速化
     for y in 0u32..h {
         let fy: f32 = y.to_f32() / h.to_f32()
+        // n0: (fx * 6.5 + 1.3, fy * 13.0 + 4.1, 419)
+        let yv0: f32 = fy * 13.0 + 4.1
+        let fy0f: f32 = std.f32.floor(yv0)
+        let ty0: f32 = yv0 - fy0f
+        let uy0: f32 = ty0 * ty0 * (3.0 - 2.0 * ty0)
+        let iy0: u32 = (fy0f.to_i32() + 65536).to_u32()
+        // n1: (fx * 26.0 + 5.2, fy * 54.0 + 2.7, 521)
+        let yv1: f32 = fy * 54.0 + 2.7
+        let fy1f: f32 = std.f32.floor(yv1)
+        let ty1: f32 = yv1 - fy1f
+        let uy1: f32 = ty1 * ty1 * (3.0 - 2.0 * ty1)
+        let iy1: u32 = (fy1f.to_i32() + 65536).to_u32()
+        // fiber_h: (fx * 4.0 + 8.1, fy * 145.0 + 1.2, 607)
+        let yv2: f32 = fy * 145.0 + 1.2
+        let fy2f: f32 = std.f32.floor(yv2)
+        let ty2: f32 = yv2 - fy2f
+        let uy2: f32 = ty2 * ty2 * (3.0 - 2.0 * ty2)
+        let iy2: u32 = (fy2f.to_i32() + 65536).to_u32()
+        // foxing_raw: (fx * 14.0 + 2.9, fy * 28.0 + 7.4, 709)
+        let yv3: f32 = fy * 28.0 + 7.4
+        let fy3f: f32 = std.f32.floor(yv3)
+        let ty3: f32 = yv3 - fy3f
+        let uy3: f32 = ty3 * ty3 * (3.0 - 2.0 * ty3)
+        let iy3: u32 = (fy3f.to_i32() + 65536).to_u32()
+        // 上下端の焼けグラデーションは行定数
+        let edge_y: f32 = std.f32.min(fy * 1.6, (1.0 - fy) * 2.0)
+        let burn_y: f32 = if edge_y < 0.085 { (0.085 - edge_y) / 0.085 } else { 0.0 }
+        let burn_y2: f32 = burn_y * burn_y * 0.52
+
+        let cx0: i32 = -1
+        let a0: f32 = 0.0
+        let b0: f32 = 0.0
+        let c0: f32 = 0.0
+        let d0: f32 = 0.0
+        let cx1: i32 = -1
+        let a1: f32 = 0.0
+        let b1: f32 = 0.0
+        let c1: f32 = 0.0
+        let d1: f32 = 0.0
+        let cx2: i32 = -1
+        let a2: f32 = 0.0
+        let b2: f32 = 0.0
+        let c2: f32 = 0.0
+        let d2: f32 = 0.0
+        let cx3: i32 = -1
+        let a3: f32 = 0.0
+        let b3: f32 = 0.0
+        let c3: f32 = 0.0
+        let d3: f32 = 0.0
+
         for x in 0u32..w {
             let fx: f32 = x.to_f32() / w.to_f32()
-            let n0: f32 = app18.math.value_noise_2d(fx * 6.5 + 1.3, fy * 13.0 + 4.1, 419)
-            let n1: f32 = app18.math.value_noise_2d(fx * 26.0 + 5.2, fy * 54.0 + 2.7, 521)
-            let fiber_h: f32 = app18.math.value_noise_2d(fx * 4.0 + 8.1, fy * 145.0 + 1.2, 607)
-            let foxing_raw: f32 = app18.math.value_noise_2d(fx * 14.0 + 2.9, fy * 28.0 + 7.4, 709)
+            // n0
+            let xv0: f32 = fx * 6.5 + 1.3
+            let fx0f: f32 = std.f32.floor(xv0)
+            let ix0i: i32 = fx0f.to_i32()
+            if ix0i != cx0 {
+                cx0 = ix0i
+                let ix0: u32 = (ix0i + 65536).to_u32()
+                a0 = app18.math.hash2d(ix0, iy0, 419)
+                b0 = app18.math.hash2d(ix0 + 1, iy0, 419)
+                c0 = app18.math.hash2d(ix0, iy0 + 1, 419)
+                d0 = app18.math.hash2d(ix0 + 1, iy0 + 1, 419)
+            }
+            let tx0: f32 = xv0 - fx0f
+            let ux0: f32 = tx0 * tx0 * (3.0 - 2.0 * tx0)
+            let ab0: f32 = a0 + (b0 - a0) * ux0
+            let cd0: f32 = c0 + (d0 - c0) * ux0
+            let n0: f32 = ab0 + (cd0 - ab0) * uy0
+
+            // n1
+            let xv1: f32 = fx * 26.0 + 5.2
+            let fx1f: f32 = std.f32.floor(xv1)
+            let ix1i: i32 = fx1f.to_i32()
+            if ix1i != cx1 {
+                cx1 = ix1i
+                let ix1: u32 = (ix1i + 65536).to_u32()
+                a1 = app18.math.hash2d(ix1, iy1, 521)
+                b1 = app18.math.hash2d(ix1 + 1, iy1, 521)
+                c1 = app18.math.hash2d(ix1, iy1 + 1, 521)
+                d1 = app18.math.hash2d(ix1 + 1, iy1 + 1, 521)
+            }
+            let tx1: f32 = xv1 - fx1f
+            let ux1: f32 = tx1 * tx1 * (3.0 - 2.0 * tx1)
+            let ab1: f32 = a1 + (b1 - a1) * ux1
+            let cd1: f32 = c1 + (d1 - c1) * ux1
+            let n1: f32 = ab1 + (cd1 - ab1) * uy1
+
+            // fiber_h
+            let xv2: f32 = fx * 4.0 + 8.1
+            let fx2f: f32 = std.f32.floor(xv2)
+            let ix2i: i32 = fx2f.to_i32()
+            if ix2i != cx2 {
+                cx2 = ix2i
+                let ix2: u32 = (ix2i + 65536).to_u32()
+                a2 = app18.math.hash2d(ix2, iy2, 607)
+                b2 = app18.math.hash2d(ix2 + 1, iy2, 607)
+                c2 = app18.math.hash2d(ix2, iy2 + 1, 607)
+                d2 = app18.math.hash2d(ix2 + 1, iy2 + 1, 607)
+            }
+            let tx2: f32 = xv2 - fx2f
+            let ux2: f32 = tx2 * tx2 * (3.0 - 2.0 * tx2)
+            let ab2: f32 = a2 + (b2 - a2) * ux2
+            let cd2: f32 = c2 + (d2 - c2) * ux2
+            let fiber_h: f32 = ab2 + (cd2 - ab2) * uy2
+
+            // foxing_raw
+            let xv3: f32 = fx * 14.0 + 2.9
+            let fx3f: f32 = std.f32.floor(xv3)
+            let ix3i: i32 = fx3f.to_i32()
+            if ix3i != cx3 {
+                cx3 = ix3i
+                let ix3: u32 = (ix3i + 65536).to_u32()
+                a3 = app18.math.hash2d(ix3, iy3, 709)
+                b3 = app18.math.hash2d(ix3 + 1, iy3, 709)
+                c3 = app18.math.hash2d(ix3, iy3 + 1, 709)
+                d3 = app18.math.hash2d(ix3 + 1, iy3 + 1, 709)
+            }
+            let tx3: f32 = xv3 - fx3f
+            let ux3: f32 = tx3 * tx3 * (3.0 - 2.0 * tx3)
+            let ab3: f32 = a3 + (b3 - a3) * ux3
+            let cd3: f32 = c3 + (d3 - c3) * ux3
+            let foxing_raw: f32 = ab3 + (cd3 - ab3) * uy3
+
             let foxing: f32 = if foxing_raw > 0.78 { (foxing_raw - 0.78) * 1.45 } else { 0.0 }
             let age: f32 = n0 * 0.56 + n1 * 0.28 + fiber_h * 0.16
             // 左右縁＆上下先端の自然な経年セピア焼けグラデーション
             let edge_x: f32 = std.f32.min(fx, 1.0 - fx)
-            let edge_y: f32 = std.f32.min(fy * 1.6, (1.0 - fy) * 2.0)
             let burn_x: f32 = if edge_x < 0.095 { (0.095 - edge_x) / 0.095 } else { 0.0 }
-            let burn_y: f32 = if edge_y < 0.085 { (0.085 - edge_y) / 0.085 } else { 0.0 }
-            let burn: f32 = std.f32.min(1.0, burn_x * burn_x * 0.78 + burn_y * burn_y * 0.52 + foxing * 0.42)
+            let burn: f32 = std.f32.min(1.0, burn_x * burn_x * 0.78 + burn_y2 + foxing * 0.42)
             let r_v: f32 = (228.0 + age * 18.0) * (1.0 - burn * 0.16)
             let g_v: f32 = (209.0 + age * 16.0) * (1.0 - burn * 0.22)
             let b_v: f32 = (176.0 + age * 14.0) * (1.0 - burn * 0.30)
@@ -1786,9 +1956,49 @@ pub fn bake_rank_paper_tex(
     let dim_g: f32 = 80.0
     let dim_b: f32 = 62.0
 
-    // 上部見出し「RANKING BEST 10」（紙先端カールの品格ある余白を守り、二重罫線に活版ダイヤ飾りを配置！）
+    // 不変の装飾・見出し・フッターをベース紙面へ 1 回だけ焼き込む（可変領域と 1px も重ならない）
     draw_letterpress_str(mut buf, w, h, "RANKING BEST 10", 48.0, 62.0, 24.0, 40.0, 27.6, 2.30, 244.0, 232.0, 206.0)
     draw_letterpress_str(mut buf, w, h, "RANKING BEST 10", 48.0, 60.0, 24.0, 40.0, 27.6, 2.30, ink_r, ink_g, ink_b)
+
+    // 活版二重装飾罫線（両端と中央に小さな活版オーナメントドット）
+    draw_seg(mut buf, w, h, 26.0, 154.0, 486.0, 154.0, 2.0, ink_r, ink_g, ink_b, 255)
+    draw_seg(mut buf, w, h, 26.0, 162.0, 486.0, 162.0, 1.0, ink_r, ink_g, ink_b, 255)
+    draw_disc(mut buf, w, h, 28.0,  154.0, 3.2, ink_r, ink_g, ink_b, 255)
+    draw_disc(mut buf, w, h, 484.0, 154.0, 3.2, ink_r, ink_g, ink_b, 255)
+
+    // 列見出し（順位 / タイム / 日時 JST）
+    draw_letterpress_str(mut buf, w, h, "#", 40.0, 174.0, 14.0, 21.0, 15.0, 1.45, dim_r, dim_g, dim_b)
+    draw_letterpress_str(mut buf, w, h, "TIME", 112.0, 174.0, 14.0, 21.0, 16.5, 1.45, dim_r, dim_g, dim_b)
+    draw_letterpress_str(mut buf, w, h, "DATE / TIME", 264.0, 174.0, 14.0, 21.0, 16.5, 1.45, dim_r, dim_g, dim_b)
+    draw_seg(mut buf, w, h, 26.0, 206.0, 486.0, 206.0, 1.1, dim_r, dim_g, dim_b, 255)
+
+    // 10位直下の閉じ罫線（y = 824: 真鍮ガイドバーのすぐ上に綺麗に収まる！）＋バー手前下のテレタイプ銘
+    draw_seg(mut buf, w, h, 26.0, 822.0, 486.0, 822.0, 1.0, ink_r, ink_g, ink_b, 255)
+    draw_seg(mut buf, w, h, 26.0, 830.0, 486.0, 830.0, 1.8, ink_r, ink_g, ink_b, 255)
+    draw_letterpress_str(mut buf, w, h, "KUKU TELETYPE", 142.0, 974.0, 14.0, 21.0, 17.5, 1.4, dim_r, dim_g, dim_b)
+
+    buf
+}
+
+// ベース済み 512x1024 ランキング紙面へモード名と Best 10 各行だけを重ね描きする
+pub fn stamp_rank_paper_overlay(
+    mut buf: Vec<u8>,
+    answer_mode: u32,
+    range_mode: u32,
+    rank_cnt: u32,
+    rank_ds: [u32; 10],
+    rank_ymd: [u32; 10],
+    rank_hm: [u32; 10],
+) {
+    let w: u32 = 512
+    let h: u32 = 1024
+    let ink_r: f32 = 22.0
+    let ink_g: f32 = 18.0
+    let ink_b: f32 = 14.0
+    let dim_r: f32 = 94.0
+    let dim_g: f32 = 80.0
+    let dim_b: f32 = 62.0
+
     let am: u32 = answer_mode % 4
     let rm: u32 = range_mode % 3
     let mode_lbl: str = if am == 0 {
@@ -1803,18 +2013,6 @@ pub fn bake_rank_paper_tex(
     let lbl_x: f32 = if rm == 2 { 76.0 } else { 84.0 }
     let lbl_pitch: f32 = if rm == 2 { 22.4 } else { 23.0 }
     draw_letterpress_str(mut buf, w, h, mode_lbl, lbl_x, 114.0, 18.0, 27.0, lbl_pitch, 1.80, ink_r, ink_g, ink_b)
-
-    // 活版二重装飾罫線（両端と中央に小さな活版オーナメントドット）
-    draw_seg(mut buf, w, h, 26.0, 154.0, 486.0, 154.0, 2.0, ink_r, ink_g, ink_b, 255)
-    draw_seg(mut buf, w, h, 26.0, 162.0, 486.0, 162.0, 1.0, ink_r, ink_g, ink_b, 255)
-    draw_disc(mut buf, w, h, 28.0,  154.0, 3.2, ink_r, ink_g, ink_b, 255)
-    draw_disc(mut buf, w, h, 484.0, 154.0, 3.2, ink_r, ink_g, ink_b, 255)
-
-    // 列見出し（順位 / タイム / 日時 JST）
-    draw_letterpress_str(mut buf, w, h, "#", 40.0, 174.0, 14.0, 21.0, 15.0, 1.45, dim_r, dim_g, dim_b)
-    draw_letterpress_str(mut buf, w, h, "TIME", 112.0, 174.0, 14.0, 21.0, 16.5, 1.45, dim_r, dim_g, dim_b)
-    draw_letterpress_str(mut buf, w, h, "DATE / TIME", 264.0, 174.0, 14.0, 21.0, 16.5, 1.45, dim_r, dim_g, dim_b)
-    draw_seg(mut buf, w, h, 26.0, 206.0, 486.0, 206.0, 1.1, dim_r, dim_g, dim_b, 255)
 
     // Best 10 各行（y = 222 .. 806、行ピッチ 60px → 10位の下端が y=800 で太真鍮ガイドバー y≈890 より完全に上へ収まる！）
     let cnt: u32 = if rank_cnt > 10 { 10 } else { rank_cnt }
@@ -1905,13 +2103,63 @@ pub fn bake_rank_paper_tex(
             }
         }
     }
+}
 
-    // 10位直下の閉じ罫線（y = 824: 真鍮ガイドバーのすぐ上に綺麗に収まる！）＋バー手前下のテレタイプ銘
-    draw_seg(mut buf, w, h, 26.0, 822.0, 486.0, 822.0, 1.0, ink_r, ink_g, ink_b, 255)
-    draw_seg(mut buf, w, h, 26.0, 830.0, 486.0, 830.0, 1.8, ink_r, ink_g, ink_b, 255)
-    draw_letterpress_str(mut buf, w, h, "KUKU TELETYPE", 142.0, 974.0, 14.0, 21.0, 17.5, 1.4, dim_r, dim_g, dim_b)
-
+pub fn bake_rank_paper_tex(
+    answer_mode: u32,
+    range_mode: u32,
+    rank_cnt: u32,
+    rank_ds: [u32; 10],
+    rank_ymd: [u32; 10],
+    rank_hm: [u32; 10],
+) -> Vec<u8> {
+    let buf: Vec<u8> = bake_rank_paper_base_tex()
+    stamp_rank_paper_overlay(mut buf, answer_mode, range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
     buf
+}
+
+// ベース紙面＋作業バッファを初回 1 回だけ生成する
+pub fn paper_cache_new() -> PaperCache {
+    let rec_base: Vec<u8> = bake_receipt_base_tex()
+    let rec_work: Vec<u8> = Vec.filled<u8>(rec_base.len(), 0u8)
+    let rnk_base: Vec<u8> = bake_rank_paper_base_tex()
+    let rnk_work: Vec<u8> = Vec.filled<u8>(rnk_base.len(), 0u8)
+    PaperCache {
+        receipt_base: rec_base,
+        receipt_work: rec_work,
+        rank_base: rnk_base,
+        rank_work: rnk_work,
+    }
+}
+
+// キャッシュ済みレシートベースを作業バッファへ一括コピーし、文字・線のみ重ね描きする（ヒープ確保ゼロ）
+pub fn paper_cache_render_receipt(
+    mut cache: PaperCache,
+    line_a: [u8; 6],
+    line_b: [u8; 6],
+    line_ans: [u8; 6],
+    line_count: u32,
+    finish_ds: u32,
+    is_finished: bool,
+) {
+    let n: u64 = cache.receipt_base.len()
+    cache.receipt_work.copy_from_slice(0u64, cache.receipt_base, 0u64, n)
+    stamp_receipt_overlay(mut cache.receipt_work, line_a, line_b, line_ans, line_count, finish_ds, is_finished)
+}
+
+// キャッシュ済みランキング紙面ベースを作業バッファへ一括コピーし、モード名・Best 10 のみ重ね描きする（ヒープ確保ゼロ）
+pub fn paper_cache_render_rank(
+    mut cache: PaperCache,
+    answer_mode: u32,
+    range_mode: u32,
+    rank_cnt: u32,
+    rank_ds: [u32; 10],
+    rank_ymd: [u32; 10],
+    rank_hm: [u32; 10],
+) {
+    let n: u64 = cache.rank_base.len()
+    cache.rank_work.copy_from_slice(0u64, cache.rank_base, 0u64, n)
+    stamp_rank_paper_overlay(mut cache.rank_work, answer_mode, range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
 }
 
 // ---------------------------------------------------------------------------

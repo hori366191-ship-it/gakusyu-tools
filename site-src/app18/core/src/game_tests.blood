@@ -2082,3 +2082,168 @@ test "tier 1 resolves color only (no depth blit) while pc and tier 0 resolve dep
         assert s.render.last_resolve_flags == 0
     }
 }
+
+// ---------------------------------------------------------------------------
+// 12. ベース紙面キャッシュ完全一致・非表示中の再ベイク抑止・コンテキスト復帰再利用テスト
+// ---------------------------------------------------------------------------
+
+test "paper cache receipt and rank paper outputs match uncached and direct value_noise_2d pixel-for-pixel" {
+    let cache = app18.textures.paper_cache_new()
+
+    // 1. レシート通常 6 行＋20問完了時の両方でキャッシュ版と直接ベイク版が全バイト一致すること
+    let la: [u8; 6] = [2, 3, 7, 8, 9, 4]
+    let lb: [u8; 6] = [3, 4, 8, 9, 6, 5]
+    let lc: [u8; 6] = [6, 12, 56, 72, 54, 20]
+    let ref_rec1 = app18.textures.bake_receipt_tex_ex(la, lb, lc, 6, 0, false)
+    app18.textures.paper_cache_render_receipt(mut cache, la, lb, lc, 6, 0, false)
+    assert cache.receipt_work.len() == ref_rec1.len()
+    for i in 0u64..ref_rec1.len() {
+        assert cache.receipt_work[i] == ref_rec1[i]
+    }
+    // 同じキャッシュへ続けて 20 問完了時を上書きしても前回の印字残りゼロで完全一致
+    let ref_rec2 = app18.textures.bake_receipt_tex_ex(la, lb, lc, 5, 342, true)
+    app18.textures.paper_cache_render_receipt(mut cache, la, lb, lc, 5, 342, true)
+    for i in 0u64..ref_rec2.len() {
+        assert cache.receipt_work[i] == ref_rec2[i]
+    }
+
+    // 格子ハッシュキャッシュ版レシート紙地が value_noise_2d 直接計算と一致（白地サンプル点）
+    for sy in 0u32..8 {
+        let y: u32 = 30 + sy * 60
+        let fy: f32 = y.to_f32() / 512.0
+        for sx in 0u32..8 {
+            let x: u32 = 4 + sx * 68
+            if x >= 40 && x <= 470 { continue }
+            let fx: f32 = x.to_f32() / 512.0
+            let fiber: f32 = app18.math.value_noise_2d(fx * 36.0, fy * 36.0, 909)
+            let edge: f32 = std.f32.min(fx, 1.0 - fx)
+            let edge_k: f32 = if edge < 0.045 { 0.87 + (edge / 0.045) * 0.13 } else { 1.0 }
+            let base: f32 = (245.0 + fiber * 8.0) * edge_k
+            let er: u8 = std.f32.clamp(base, 0.0, 255.0).to_u8()
+            let idx: u64 = ((y * 512 + x) * 4).to_u64()
+            assert cache.receipt_base[idx] == er
+        }
+    }
+
+    // 2. ランキング紙面（0 件 → Best 10 満杯 → 0 件）で全バイト一致＆前回残りなし
+    let ds0: [u32; 10] = [0; 10]
+    let ymd0: [u32; 10] = [0; 10]
+    let hm0: [u32; 10] = [0; 10]
+    let ds1: [u32; 10] = [215, 240, 265, 290, 310, 333, 358, 390, 421, 1024]
+    let ymd1: [u32; 10] = [20261231; 10]
+    let hm1: [u32; 10] = [905, 912, 1030, 1145, 1300, 1415, 1520, 1635, 1740, 2359]
+
+    let ref_rnk0 = app18.textures.bake_rank_paper_tex(0, 0, 0, ds0, ymd0, hm0)
+    app18.textures.paper_cache_render_rank(mut cache, 0, 0, 0, ds0, ymd0, hm0)
+    assert cache.rank_work.len() == ref_rnk0.len()
+    for i in 0u64..ref_rnk0.len() {
+        assert cache.rank_work[i] == ref_rnk0[i]
+    }
+
+    let ref_rnk1 = app18.textures.bake_rank_paper_tex(3, 2, 10, ds1, ymd1, hm1)
+    app18.textures.paper_cache_render_rank(mut cache, 3, 2, 10, ds1, ymd1, hm1)
+    for i in 0u64..ref_rnk1.len() {
+        assert cache.rank_work[i] == ref_rnk1[i]
+    }
+
+    // 満杯描画後に 0 件へ戻しても行の残像が 1px も残らないこと
+    app18.textures.paper_cache_render_rank(mut cache, 0, 0, 0, ds0, ymd0, hm0)
+    for i in 0u64..ref_rnk0.len() {
+        assert cache.rank_work[i] == ref_rnk0[i]
+    }
+}
+
+test "mode panel defers receipt rebake until exit and hidden ranking defers rank rebake until open" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 1280, 720, 1280, 720)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        assert s.mech.mode_open && s.mech.mode_blend == 1.0
+        assert s.render.receipt_updates == 0
+        assert s.render.rank_updates == 0
+
+        // モード切替盤表示中にモード・レンジを連続変更しランキングも同期しても再ベイクは 0 回
+        app18.app.app_key(mut s, 41)
+        app18.app.app_key(mut s, 45)
+        app18.app.app_key(mut s, 43)
+        app18.app.app_key(mut s, 46)
+        app18.app.app_rank_clear(mut s, 3, 2)
+        app18.app.app_rank_push(mut s, 250, 20261231, 1234)
+        assert s.rec_dirty
+        assert s.rank_dirty
+        for _ in 0u32..10 {
+            let _ = app18.app.app_frame(mut s, 0.016, 1)
+        }
+        assert s.rec_dirty
+        assert s.rank_dirty
+        assert s.render.receipt_updates == 0
+        assert s.render.rank_updates == 0
+
+        // モード盤を閉じて計算機へ戻るフレームでレシートだけ 1 回更新される（ランキングはまだ保留）
+        app18.app.app_key(mut s, 19)
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert !s.rec_dirty
+        assert s.render.receipt_updates == 1
+        assert s.render.paper_cache_hits == 1
+        assert s.rank_dirty
+        assert s.render.rank_updates == 0
+
+        // ランキング印刷機を開いた直後のフレームでランキング紙面が 1 回だけ更新される
+        app18.app.app_key(mut s, 15)
+        let _ = app18.app.app_frame(mut s, 0.016, 1)
+        assert !s.rank_dirty
+        assert s.render.rank_updates == 1
+        assert s.render.paper_cache_hits == 2
+
+        app18.renderer.render_free_cache(mut s.render)
+        assert s.render.paper_cache == 0u64
+    }
+}
+
+test "context lost recovery reuses paper cache handle and survives 50 receipt plus 20 rank rebakes safely" {
+    provide { app18.host.Gl.Mock, app18.host.AudioHost.Mock, app18.host.UiHost.Mock } {
+        let s = app18.app.app_new(180909, false)
+        app18.app.app_resize(mut s, 900, 600, 900, 600)
+        for step in 0u32..4 {
+            app18.app.app_bake(mut s, step)
+        }
+        let handle0: u64 = s.render.paper_cache
+        assert handle0 != 0u64
+
+        // コンテキストロスト復帰を 3 回繰り返しても同じ paper_cache ハンドルを再利用する
+        for _ in 0u32..3 {
+            app18.app.app_reset_render(mut s)
+            assert s.render.paper_cache == handle0
+            for step in 0u32..4 {
+                app18.app.app_bake(mut s, step)
+            }
+            assert s.render.paper_cache == handle0
+        }
+
+        // レシート 50 回連続再ベイク + ランキング 20 回連続再ベイクが全件キャッシュヒット
+        let (la, lb, lc, cnt, fin_ds, is_fin) = app18.game.game_receipt_window(s.game)
+        for _ in 0u32..50 {
+            app18.renderer.render_update_receipt(mut s.render, la, lb, lc, cnt, fin_ds, is_fin)
+        }
+        for _ in 0u32..20 {
+            app18.renderer.render_update_rank_paper(
+                mut s.render,
+                s.rank_answer_shown, s.rank_mode_shown, s.rank_cnt,
+                s.rank_ds, s.rank_ymd, s.rank_hm,
+            )
+        }
+        assert s.render.receipt_updates == 50
+        assert s.render.rank_updates == 20
+        assert s.render.paper_cache_hits == 70
+
+        // 二重解放しても安全で、解放後の再ベイクもフォールバックでクラッシュしない
+        app18.renderer.render_free_cache(mut s.render)
+        app18.renderer.render_free_cache(mut s.render)
+        assert s.render.paper_cache == 0u64
+        app18.renderer.render_update_receipt(mut s.render, la, lb, lc, cnt, fin_ds, is_fin)
+        assert s.render.receipt_updates == 51
+        assert s.render.paper_cache_hits == 70
+    }
+}

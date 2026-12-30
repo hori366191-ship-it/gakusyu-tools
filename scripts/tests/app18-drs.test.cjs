@@ -43,6 +43,9 @@ const CONST_NAMES = [
   'ADAPTIVE_RECOVER_MAX',
   'ADAPTIVE_IDLE_RESET_MS',
   'CAP30_RECOVER_FRAMES',
+  'ADAPTIVE_FRAME_CAP_30FPS_MS',
+  'ADAPTIVE_FRAME_CAP_60FPS_MS',
+  'ADAPTIVE_HIGH_REFRESH_MAX_DISPLAY_MS',
 ];
 const constDefs = CONST_NAMES.map((n) => 'const ' + n + ' = ' + extractConstExpr(HTML, n) + ';').join('\n');
 
@@ -62,6 +65,7 @@ const FN_SIGNATURES = [
   'function enterLoopSleep() {',
   'function wakeLoop() {',
   'function markUserInput() {',
+  'function computeFrameCapIntervalMs(displayMs, want30) {',
   'function updateDisplayInterval(rawRafMs) {',
   'function updateAdaptiveScale(ms) {',
 ];
@@ -125,6 +129,7 @@ const Date = { now() { return __now; } };
 ${fnSources}
 
 globalThis.__drs = {
+  computeFrameCapIntervalMs,
   updateDisplayInterval,
   updateAdaptiveScale,
   loadPerfProfile,
@@ -184,7 +189,7 @@ globalThis.__drs = {
   storeGet(k) { return __store.has(k) ? __store.get(k) : null; },
   storeHas(k) { return __store.has(k); },
   storeClear() { __store.clear(); },
-  keys: { PERF_STORAGE_KEY, PERF_STORAGE_KEY_LEGACY, PERF_TTL_MS, PERF_TTL_STRONG_MS, TIER_SCALE_MIN, TIER_SCALE_MAX, ADAPTIVE_FAST_STREAK, ADAPTIVE_FAST_SLOW_PENALTY, ADAPTIVE_RECOVER_BASE, ADAPTIVE_RECOVER_MAX, ADAPTIVE_IDLE_RESET_MS, CAP30_RECOVER_FRAMES },
+  keys: { PERF_STORAGE_KEY, PERF_STORAGE_KEY_LEGACY, PERF_TTL_MS, PERF_TTL_STRONG_MS, TIER_SCALE_MIN, TIER_SCALE_MAX, ADAPTIVE_FAST_STREAK, ADAPTIVE_FAST_SLOW_PENALTY, ADAPTIVE_RECOVER_BASE, ADAPTIVE_RECOVER_MAX, ADAPTIVE_IDLE_RESET_MS, CAP30_RECOVER_FRAMES, ADAPTIVE_FRAME_CAP_30FPS_MS, ADAPTIVE_FRAME_CAP_60FPS_MS, ADAPTIVE_HIGH_REFRESH_MAX_DISPLAY_MS },
 };
 `;
 
@@ -226,8 +231,8 @@ function resetDrs(overrides) {
   });
 }
 
-test('DRS 定数: キャッシュキーは gakusyu-app18-perf-v2、TTL は 7 日 / 強制限 24 時間', () => {
-  assert.strictEqual(drs.keys.PERF_STORAGE_KEY, 'gakusyu-app18-perf-v2');
+test('DRS 定数: キャッシュキーは gakusyu-app18-perf-v3、TTL は 7 日 / 強制限 24 時間、30fps キャップは 28.0ms', () => {
+  assert.strictEqual(drs.keys.PERF_STORAGE_KEY, 'gakusyu-app18-perf-v3');
   assert.strictEqual(drs.keys.PERF_TTL_MS, 7 * 24 * 60 * 60 * 1000);
   assert.strictEqual(drs.keys.PERF_TTL_STRONG_MS, 24 * 60 * 60 * 1000);
   assert.strictEqual(drs.keys.ADAPTIVE_FAST_STREAK, 25);
@@ -236,9 +241,27 @@ test('DRS 定数: キャッシュキーは gakusyu-app18-perf-v2、TTL は 7 日
   assert.strictEqual(drs.keys.ADAPTIVE_RECOVER_MAX, 600);
   assert.strictEqual(drs.keys.ADAPTIVE_IDLE_RESET_MS, 3000);
   assert.strictEqual(drs.keys.CAP30_RECOVER_FRAMES, 60);
+  assert.strictEqual(drs.keys.ADAPTIVE_FRAME_CAP_30FPS_MS, 28.0);
+  assert.strictEqual(drs.keys.ADAPTIVE_FRAME_CAP_60FPS_MS, 14.0);
+  assert.strictEqual(drs.keys.ADAPTIVE_HIGH_REFRESH_MAX_DISPLAY_MS, 13.5);
 });
 
-test('updateDisplayInterval: 4.0〜20.0ms（60/90/120Hz）を受理し、33.3/25/2ms を拒否して基準周期を汚染しない', () => {
+test('computeFrameCapIntervalMs: 30fps は 28.0ms（30Hz 以下は二重間引き防止で 0）、60fps は 60Hz で 0 / 高リフレッシュで 14.0ms', () => {
+  // want30=true: 60Hz/90Hz/120Hz は 28.0ms を返す
+  assert.strictEqual(drs.computeFrameCapIntervalMs(16.67, true), 28.0, '60Hz want30 -> 28.0');
+  assert.strictEqual(drs.computeFrameCapIntervalMs(11.11, true), 28.0, '90Hz want30 -> 28.0');
+  assert.strictEqual(drs.computeFrameCapIntervalMs(8.33, true), 28.0, '120Hz want30 -> 28.0');
+  // want30=true かつすでに 30Hz 帯（displayMs > 28.0）では 0（間引きなし）
+  assert.strictEqual(drs.computeFrameCapIntervalMs(33.3, true), 0, '30Hz want30 -> 0 (no double-throttling)');
+  assert.strictEqual(drs.computeFrameCapIntervalMs(28.1, true), 0, 'just above 28.0 want30 -> 0');
+  // want30=false: 60Hz は 0、90Hz/120Hz は 14.0ms
+  assert.strictEqual(drs.computeFrameCapIntervalMs(16.67, false), 0, '60Hz want60 -> 0');
+  assert.strictEqual(drs.computeFrameCapIntervalMs(13.6, false), 0, 'just above 13.5 want60 -> 0');
+  assert.strictEqual(drs.computeFrameCapIntervalMs(11.11, false), 14.0, '90Hz want60 -> 14.0');
+  assert.strictEqual(drs.computeFrameCapIntervalMs(8.33, false), 14.0, '120Hz want60 -> 14.0');
+});
+
+test('updateDisplayInterval: EMA 平滑化で単発ジッタ耐性を保ちつつ 60/90/120Hz へ収束し、異常値を拒否する', () => {
   resetDrs();
   // 30fps コマ落ち（33.3ms）・25ms・2ms は拒否され 16.67ms のまま
   for (const bad of [33.3, 25, 2, -5, 0, 20.01, 3.99, NaN]) {
@@ -247,26 +270,39 @@ test('updateDisplayInterval: 4.0〜20.0ms（60/90/120Hz）を受理し、33.3/25
     assert.ok(Math.abs(s.displayIntervalMs - 16.67) < 1e-9, 'rejected ' + bad + ' -> ' + s.displayIntervalMs);
     assert.ok(Math.abs(s.expectedMs - 16.67) < 1e-9, 'expectedMs unchanged for ' + bad);
   }
-  // 60Hz = 16.67ms を受理（ほぼ据え置き）
+  // 60Hz 安定状態（16.67ms）に 1 回だけ 10.0ms や 12.0ms のジッタが混入しても 13.5ms を下回らない
+  resetDrs({ displayIntervalMs: 16.67, expectedMs: 16.67 });
+  drs.updateDisplayInterval(10.0);
+  assert.ok(drs.get().displayIntervalMs > 13.5, 'single 10ms jitter stays > 13.5ms: ' + drs.get().displayIntervalMs);
+  resetDrs({ displayIntervalMs: 16.67, expectedMs: 16.67 });
+  drs.updateDisplayInterval(12.0);
+  assert.ok(drs.get().displayIntervalMs > 13.5, 'single 12ms jitter stays > 13.5ms: ' + drs.get().displayIntervalMs);
+
+  // 60Hz = 16.67ms を受理（据え置き）
+  resetDrs();
   drs.updateDisplayInterval(16.67);
   assert.ok(Math.abs(drs.get().displayIntervalMs - 16.67) < 0.02);
-  // 90Hz = 11.11ms を受理して即時追従（高リフレッシュ側へ）
-  drs.updateDisplayInterval(11.11);
+
+  // 90Hz = 11.11ms が連続すれば EMA で十分収束し expectedMs が約 22.22ms になる
+  for (let i = 0; i < 60; i++) drs.updateDisplayInterval(11.11);
   let s = drs.get();
-  assert.ok(Math.abs(s.displayIntervalMs - 11.11) < 1e-6, '90Hz accepted: ' + s.displayIntervalMs);
-  // 60fps 上限での期待間隔: ceil(15.5 / 11.11) * 11.11 = 22.22ms
-  assert.ok(Math.abs(s.expectedMs - 22.22) < 0.01, '90Hz expectedMs: ' + s.expectedMs);
-  // 120Hz = 8.33ms を受理
-  drs.updateDisplayInterval(8.33);
+  assert.ok(Math.abs(s.displayIntervalMs - 11.11) < 0.05, '90Hz converged: ' + s.displayIntervalMs);
+  assert.ok(Math.abs(s.expectedMs - 22.22) < 0.1, '90Hz expectedMs: ' + s.expectedMs);
+
+  // 120Hz = 8.33ms が連続すれば EMA で十分収束する
+  resetDrs();
+  for (let i = 0; i < 60; i++) drs.updateDisplayInterval(8.33);
   s = drs.get();
-  assert.ok(Math.abs(s.displayIntervalMs - 8.33) < 1e-6, '120Hz accepted: ' + s.displayIntervalMs);
+  assert.ok(Math.abs(s.displayIntervalMs - 8.33) < 0.05, '120Hz converged: ' + s.displayIntervalMs);
   // 受理後の 33.3ms（30fps コマ落ち）は基準周期を汚染しない
+  const beforeBad = s.displayIntervalMs;
   drs.updateDisplayInterval(33.3);
   drs.updateDisplayInterval(25);
   s = drs.get();
-  assert.ok(Math.abs(s.displayIntervalMs - 8.33) < 1e-6, '33.3/25ms rejected after 120Hz learning: ' + s.displayIntervalMs);
-  // 下限クランプ（4.0ms 受理、表示周期は 6.5ms 未満へは振り切らない）
-  drs.updateDisplayInterval(4.0);
+  assert.ok(Math.abs(s.displayIntervalMs - beforeBad) < 1e-9, '33.3/25ms rejected after 120Hz learning: ' + s.displayIntervalMs);
+
+  // 下限クランプ（4.0ms 連続受理でも 6.5ms 未満へは振り切らない）
+  for (let i = 0; i < 60; i++) drs.updateDisplayInterval(4.0);
   s = drs.get();
   assert.ok(Math.abs(s.displayIntervalMs - 6.5) < 1e-6, 'lower clamp at 6.5ms: ' + s.displayIntervalMs);
 });

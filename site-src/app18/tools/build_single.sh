@@ -21,8 +21,8 @@ blood --db "$DB_DIR" check
 echo "[app18] Running Blood Tier-1 tests ..."
 blood --db "$DB_DIR" test
 
-echo "[app18] Building WASM cdylib (--opt z) ..."
-blood --db "$DB_DIR" build app18_wasm --target wasm32-unknown-unknown --emit cdylib --opt z -o "$TMP_WASM"
+echo "[app18] Building WASM cdylib (--opt 2) ..."
+blood --db "$DB_DIR" build app18_wasm --target wasm32-unknown-unknown --emit cdylib --opt 2 -o "$TMP_WASM"
 
 RAW_BYTES=$(wc -c < "$TMP_WASM")
 GZ_BYTES=$(gzip -c -9 "$TMP_WASM" | wc -c)

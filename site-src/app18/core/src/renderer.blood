@@ -132,6 +132,12 @@ pub struct RenderState {
     pub mesh_cut2: [u32; 64]
     // 論理メッシュハンドル → GL メッシュ ID
     pub mesh_gl: [u32; 64]
+    // レシート(512x512)／ランキング紙面(512x1024)のベース紙面キャッシュ（std.hot の型・世代安全な u64 ハンドル）
+    pub paper_cache: u64
+    // 診断・テスト用：レシート／ランキング再ベイク回数およびベース紙面キャッシュヒット回数
+    pub receipt_updates: u32
+    pub rank_updates: u32
+    pub paper_cache_hits: u32
 }
 
 pub fn render_new() -> RenderState {
@@ -239,6 +245,37 @@ pub fn render_new() -> RenderState {
         mesh_cut1: [0; 64],
         mesh_cut2: [0; 64],
         mesh_gl: [0; 64],
+        paper_cache: 0u64,
+        receipt_updates: 0,
+        rank_updates: 0,
+        paper_cache_hits: 0,
+    }
+}
+
+// 紙面キャッシュを安全に解放する（二重解放・無効ハンドルは std.hot.try_box_drop が無害に無視）
+pub fn render_free_cache(mut r: RenderState) {
+    if r.paper_cache != 0u64 {
+        let _ = std.hot.try_box_drop<app18.textures.PaperCache>(r.paper_cache)
+        r.paper_cache = 0u64
+    }
+}
+
+// 紙面キャッシュが未確保または無効な場合のみ初回 1 回生成して保持する
+// コンテキストロスト復帰時は既存ハンドルが有効なため再生成せずそのまま再利用する
+priv fn ensure_paper_cache(mut r: RenderState) {
+    if r.paper_cache != 0u64 {
+        let alive: Option<bool> = std.hot.try_with_box<app18.textures.PaperCache, bool>(r.paper_cache) { c =>
+            c.receipt_base.len() > 0u64 && c.rank_base.len() > 0u64
+        }
+        if alive is .Some(ok) {
+            if ok { return }
+        }
+        r.paper_cache = 0u64
+    }
+    let cache = app18.textures.paper_cache_new()
+    match std.hot.try_box_new<app18.textures.PaperCache>(move cache) {
+        .Ok(h) => { r.paper_cache = h },
+        .Err(_) => { r.paper_cache = 0u64 },
     }
 }
 
@@ -379,13 +416,33 @@ pub fn render_bake(
         r.tex_key = app18.host.Gl.image(0, 1024, 128, 1, key)
         let nix = app18.textures.bake_nixie_atlas()
         r.tex_nixie = app18.host.Gl.image(0, 1024, 128, 1, nix)
-        let rec = app18.textures.bake_receipt_tex_ex(rec_a, rec_b, rec_ans, rec_cnt, finish_ds, is_finished)
-        r.tex_receipt = app18.host.Gl.image(0, 512, 512, 1, rec)
+        // レシート・ランキング紙面のベース紙面を初回 1 回だけキャッシュし、初回テクスチャも作業バッファから直接転送する
+        ensure_paper_cache(mut r)
+        let rec_tex: u32 = 0
+        let rnk_tex: u32 = 0
+        if r.paper_cache != 0u64 {
+            let taken = std.hot.try_box_take<app18.textures.PaperCache>(r.paper_cache)
+            if taken is .Some(cache) {
+                app18.textures.paper_cache_render_receipt(mut cache, rec_a, rec_b, rec_ans, rec_cnt, finish_ds, is_finished)
+                rec_tex = app18.host.Gl.image(0, 512, 512, 1, cache.receipt_work)
+                app18.textures.paper_cache_render_rank(mut cache, rank_answer_mode, rank_range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
+                rnk_tex = app18.host.Gl.image(0, 512, 1024, 1, cache.rank_work)
+                let _ = std.hot.try_box_put<app18.textures.PaperCache>(r.paper_cache, move cache)
+            }
+        }
+        if rec_tex == 0 {
+            let rec = app18.textures.bake_receipt_tex_ex(rec_a, rec_b, rec_ans, rec_cnt, finish_ds, is_finished)
+            rec_tex = app18.host.Gl.image(0, 512, 512, 1, rec)
+        }
+        r.tex_receipt = rec_tex
         let exit_t = app18.textures.bake_exit_tex()
         r.tex_exit = app18.host.Gl.image(0, 256, 128, 1, exit_t)
         // ランキング用紙は現在の実データで 1 回だけベイクする（初回ダミーの二重ベイクを廃止）
-        let rnk_t = app18.textures.bake_rank_paper_tex(rank_answer_mode, rank_range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
-        r.tex_rank = app18.host.Gl.image(0, 512, 1024, 1, rnk_t)
+        if rnk_tex == 0 {
+            let rnk_t = app18.textures.bake_rank_paper_tex(rank_answer_mode, rank_range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
+            rnk_tex = app18.host.Gl.image(0, 512, 1024, 1, rnk_t)
+        }
+        r.tex_rank = rnk_tex
         let mode_t = app18.textures.bake_mode_panel_tex()
         r.tex_mode = app18.host.Gl.image(0, 512, 512, 1, mode_t)
         let drum_t = app18.textures.bake_drum_meter_tex()
@@ -454,7 +511,7 @@ pub fn render_bake(
 }
 
 pub fn render_update_receipt(
-    r: RenderState,
+    mut r: RenderState,
     rec_a: [u8; 6],
     rec_b: [u8; 6],
     rec_ans: [u8; 6],
@@ -463,12 +520,23 @@ pub fn render_update_receipt(
     is_finished: bool,
 ) needs { app18.host.Gl } {
     if r.tex_receipt == 0 { return }
+    r.receipt_updates += 1
+    if r.paper_cache != 0u64 {
+        let taken = std.hot.try_box_take<app18.textures.PaperCache>(r.paper_cache)
+        if taken is .Some(cache) {
+            app18.textures.paper_cache_render_receipt(mut cache, rec_a, rec_b, rec_ans, rec_cnt, finish_ds, is_finished)
+            let _ = app18.host.Gl.image(r.tex_receipt, 512, 512, 1, cache.receipt_work)
+            let _ = std.hot.try_box_put<app18.textures.PaperCache>(r.paper_cache, move cache)
+            r.paper_cache_hits += 1
+            return
+        }
+    }
     let rec = app18.textures.bake_receipt_tex_ex(rec_a, rec_b, rec_ans, rec_cnt, finish_ds, is_finished)
     let _ = app18.host.Gl.image(r.tex_receipt, 512, 512, 1, rec)
 }
 
 pub fn render_update_rank_paper(
-    r: RenderState,
+    mut r: RenderState,
     answer_mode: u32,
     range_mode: u32,
     rank_cnt: u32,
@@ -477,6 +545,17 @@ pub fn render_update_rank_paper(
     rank_hm: [u32; 10],
 ) needs { app18.host.Gl } {
     if r.tex_rank == 0 { return }
+    r.rank_updates += 1
+    if r.paper_cache != 0u64 {
+        let taken = std.hot.try_box_take<app18.textures.PaperCache>(r.paper_cache)
+        if taken is .Some(cache) {
+            app18.textures.paper_cache_render_rank(mut cache, answer_mode, range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
+            let _ = app18.host.Gl.image(r.tex_rank, 512, 1024, 1, cache.rank_work)
+            let _ = std.hot.try_box_put<app18.textures.PaperCache>(r.paper_cache, move cache)
+            r.paper_cache_hits += 1
+            return
+        }
+    }
     let rnk = app18.textures.bake_rank_paper_tex(answer_mode, range_mode, rank_cnt, rank_ds, rank_ymd, rank_hm)
     let _ = app18.host.Gl.image(r.tex_rank, 512, 1024, 1, rnk)
 }

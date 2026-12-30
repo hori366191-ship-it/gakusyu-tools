@@ -22,6 +22,7 @@
   #gl {
     position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; display: block;
     cursor: default; outline: none;
+    touch-action: none; user-select: none; -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
   }
@@ -298,8 +299,9 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   // 総ピクセル数上限（約 165 万 px）: iPad A16 クラスの余力でニキシー管の細い数字をクッキリ表示し、
   // 旧式機は実測に基づく自動降格で軽快に動作させる
   const MOBILE_MAX_PIXELS = 1650000;
-  // 学習キャッシュ（v2: 解像度優先ラダー・165万px キャップ改定。リセット時は旧 v1 も掃除する）
-  const PERF_STORAGE_KEY = 'gakusyu-app18-perf-v2';
+  // 学習キャッシュ（v3: 30fps キャップ 28ms 化・EMA 周期推定改定。リセット時は旧 v2/v1 も掃除する）
+  const PERF_STORAGE_KEY = 'gakusyu-app18-perf-v3';
+  const PERF_STORAGE_KEY_LEGACY_V2 = 'gakusyu-app18-perf-v2';
   const PERF_STORAGE_KEY_LEGACY = 'gakusyu-app18-perf-v1';
   const PERF_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 通常の学習キャッシュ有効期間（7 日）
   const PERF_TTL_STRONG_MS = 24 * 60 * 60 * 1000; // 強い制限キャッシュ（30fps 固定・Tier 2 低解像度）の有効期間（24 時間）
@@ -1211,29 +1213,43 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     return audioState.ac;
   }
 
+  // 連打時の不要なプロパティ参照・代入を避けるため navigator.audioSession.type の設定は初回のみ行う
+  let audioSessionTypeConfigured = false;
+
   function ensureAudio() {
     try {
-      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+      if (!audioSessionTypeConfigured && navigator.audioSession) {
         navigator.audioSession.type = 'playback';
+        audioSessionTypeConfigured = true;
       }
     } catch (_) {}
     wakeSafariAudio();
     let ac = audioState.ac;
+    let needRestoreGain = false;
     // 閉じられた AudioContext（iOS の interrupted 復帰やタブ復帰直後）はグラフごと再構築する
     if (ac && ac.state === 'closed') {
       ac = buildAudioGraph(true);
+      needRestoreGain = true;
     } else if (!ac) {
       ac = buildAudioGraph(false);
+      needRestoreGain = true;
     }
     if (!ac) return;
+    let resumedFromIdle = false;
     // アイドル休止中・フェード中なら解除し、操作時に音欠けなく即復帰する
-    resumeAudioFromIdle();
-    // suspended / interrupted はいずれも resume() を試みる
+    if (audioState.idleSuspending || audioState.idleSuspended) {
+      resumeAudioFromIdle();
+      resumedFromIdle = true;
+      needRestoreGain = false;
+    }
+    // suspended / interrupted はいずれも resume() を試み、復帰時に音量を復元する
     if (!audioState.muted && (ac.state === 'suspended' || ac.state === 'interrupted')) {
+      if (!resumedFromIdle) needRestoreGain = true;
       try { ac.resume().catch(() => {}); } catch (_) {}
     }
-    if (audioState.master) {
-      audioState.master.gain.setTargetAtTime(audioState.muted ? 0.0 : 0.92, ac.currentTime, 0.015);
+    // すでに running かつミュート解除・非休止の通常タップでは不要な setTargetAtTime を呼ばない
+    if (needRestoreGain) {
+      restoreMasterGain();
     }
     touchAudioActivity();
   }
@@ -1932,6 +1948,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   let lastTs = 0, lastDrawTs = 0, fpsEma = 60, worstMs = 0, cpuMs = 0, resting = false;
   let lastInputTs = performance.now();
   let targetFps = 60;
+  let prevTargetFps = 60;
   let rafId = 0;
   let muteSuspendTimer = 0;
   let interacted = false;
@@ -1943,6 +1960,8 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   // 静止継続・スリープ継続の計測用（performance.now）。降格バックオフの自動リセットに使う
   let loopSleepStartPerf = 0;
   let restingSincePerf = 0;
+  // 静止スリープ中の 1 段試し戻しを操作前に静かに済ませるタイマー ID
+  let idleStepUpTimer = 0;
   // rAF 実間隔から推定したディスプレイ更新周期と期待描画間隔（適応的解像度判定用）
   let displayIntervalMs = 16.67;
   let expectedMs = 16.67;
@@ -2065,9 +2084,10 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     } catch (_) {}
   }
 
-  // 学習キャッシュ削除（現行 v2 と旧 v1 の双方を掃除する）
+  // 学習キャッシュ削除（現行 v3 と旧 v2/v1 をまとめて掃除する）
   function clearPerfProfile() {
     try { localStorage.removeItem(PERF_STORAGE_KEY); } catch (_) {}
+    try { localStorage.removeItem(PERF_STORAGE_KEY_LEGACY_V2); } catch (_) {}
     try { localStorage.removeItem(PERF_STORAGE_KEY_LEGACY); } catch (_) {}
   }
 
@@ -2299,6 +2319,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
 
   // 画質リセット：学習キャッシュを消して初期ティアへ戻し、再測定する
   function resetPerfProfile() {
+    clearIdleStepUpTimer();
     clearPerfProfile();
     perfCap30 = false;
     tierLocked = false;
@@ -2311,6 +2332,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     slowScore = 0;
     severeFrames = 0;
     fastFrames = 0;
+    prevTargetFps = 60;
     perfSavePending = false;
     perfStableFrames = 0;
     qualityTier = isMobile ? 1 : 0;
@@ -2322,8 +2344,37 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     wakeLoop();
   }
 
+  function clearIdleStepUpTimer() {
+    if (idleStepUpTimer) {
+      clearTimeout(idleStepUpTimer);
+      idleStepUpTimer = 0;
+    }
+  }
+
+  // 静止スリープ中に 1 段だけ先回り試し戻しするタイマーを張る（3D ボタン押下直後の 1 フレーム目へ
+  // FBO 再生成スパイクが衝突するのを防ぐ）
+  function scheduleIdleStepUpTimer() {
+    clearIdleStepUpTimer();
+    if (typeof setTimeout !== 'function') return;
+    if (document.hidden || !loopSleeping || benchActive || !idleStepUpArmed) return;
+    const tierMax = TIER_SCALE_MAX[qualityTier] || 1.0;
+    const hasStep = (perfCap30 && !scaleLocked && !tierLocked)
+      || (!scaleLocked && renderScale < tierMax - 1e-6)
+      || (isMobile && !tierLocked && qualityTier > 1);
+    if (!hasStep) return;
+    idleStepUpTimer = setTimeout(() => {
+      idleStepUpTimer = 0;
+      if (!loopSleeping || document.hidden || benchActive) return;
+      resetAdaptiveBackoffState();
+      if (tryIdleStepUp()) wakeLoop();
+    }, ADAPTIVE_IDLE_RESET_MS);
+  }
+
   // 静止スリープから即座に 1 フレーム目で再開する統一入口（WASM の rest_frames も解除する）
   function wakeLoop() {
+    if (typeof clearIdleStepUpTimer === 'function') clearIdleStepUpTimer();
+    // ユーザー入力経由の即時復帰（第1引数 true）はボタン押下直後の 1 フレーム目への FBO 再生成衝突を避ける
+    const deferStepUp = arguments.length > 0 && !!arguments[0];
     // 初期化・段階ベイク完了前は描画ループを起こさない
     if (bakePending || !appHandle) return;
     // ベンチ計測中は専用ドライバが rAF を回すため通常ループを起こさない
@@ -2353,10 +2404,10 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       fastFrames = 0;
       restingSincePerf = 0;
     }
-    // 3 秒以上のスリープ復帰時はバックオフを初期化し、armed なら 1 段だけ試し戻す
+    // 3 秒以上のスリープ復帰時はバックオフを初期化し、非ユーザー入力復帰かつ armed なら 1 段だけ試し戻す
     if (wasSleeping && sleepIdleMs >= ADAPTIVE_IDLE_RESET_MS) {
       resetAdaptiveBackoffState();
-      tryIdleStepUp();
+      if (!deferStepUp) tryIdleStepUp();
     }
   }
 
@@ -2368,14 +2419,17 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
     loopSleeping = true;
     loopSleepStartPerf = performance.now();
+    // 静止スリープ中のまま 3 秒後に静かに 1 段試し戻しを済ませ、次回ボタン押下との衝突を防ぐ
+    if (typeof scheduleIdleStepUpTimer === 'function') scheduleIdleStepUpTimer();
   }
 
   function markUserInput() {
     lastInputTs = performance.now();
     targetFps = 60;
-    idleStepUpArmed = true;
     touchAudioActivity();
-    wakeLoop();
+    // スリープ復帰は操作直後の FBO 再生成衝突を避けて起動し、その後次の休止に向けて arm する
+    wakeLoop(true);
+    idleStepUpArmed = true;
   }
 
   // キャンバスサイズと品質ティアの反映を stepFrame() 冒頭（app_frame 描画の直前）に集約する
@@ -2400,15 +2454,13 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     sizeCssW = cssW;
     sizeCssH = cssH;
     sizeDirty = false;
-    // outW/outH も rw/rh と同じ値になるため、比較は実描画解像度（rw/rh）で行う
-    // （w/h と比較すると renderScale < 1.0 のときサイズ不変でも毎回 FBO を再生成してしまう）
+    // Pass 5（Composite）も rw×rh に連動させ、renderScale 降格時に最終合成のピクセル負荷も確実に削減する
+    // （拡大表示は CSS 100% 経由でハードウェアコンポジタに委ね、実際に変化した時だけ canvas をリサイズする）
     const sizeChanged = rw !== outW || rh !== outH || rw !== renW || rh !== renH;
     if (sizeChanged) {
-      // Pass 5（Composite）も renW×renH に連動させ、解像度スケールを最終合成まで効かせる
-      // （拡大表示は CSS 100% 経由でハードウェアコンポジタに委ねる）
       outW = rw; outH = rh; renW = rw; renH = rh;
-      canvas.width = outW;
-      canvas.height = outH;
+      if (canvas.width !== outW) canvas.width = outW;
+      if (canvas.height !== outH) canvas.height = outH;
     }
     if (wantQuality && sizeChanged) {
       // ティア＋解像度を 1 回の呼び出しでまとめて適用し、screen FBO の二重再生成を防ぐ
@@ -2513,34 +2565,45 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     }
   }
 
-  canvas.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-  }, { passive: false });
+  // 押下開始したポインタ ID を保持し、不要な setPointerCapture 連打を避けつつ画面外離鍵も確実に拾う
+  let activePointerId = null;
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
   });
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch') e.preventDefault();
     interacted = true;
+    activePointerId = e.pointerId;
     markUserInput();
     ensureAudio();
-    canvas.setPointerCapture?.(e.pointerId);
     sendPointer(1, e);
   });
   canvas.addEventListener('pointermove', (e) => {
     // 最新座標と pointerType を記録するだけにし、WASM レイキャストは rAF 先頭で最大 1 回に合流する
     pendingMove = { clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType, buttons: e.buttons };
-    wakeLoop();
     // ドラッグ中・タッチ移動は操作中として扱い、アイドリング 30fps 落ちを防ぐ
     if (e.buttons !== 0 || e.pointerType !== 'mouse') {
       markUserInput();
+    } else {
+      wakeLoop();
     }
   });
   canvas.addEventListener('pointerup', (e) => {
+    if (activePointerId === e.pointerId) activePointerId = null;
     sendPointer(2, e);
   });
   canvas.addEventListener('pointercancel', (e) => {
+    if (activePointerId === e.pointerId) activePointerId = null;
     sendPointer(3, e);
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (activePointerId === null || activePointerId !== e.pointerId) return;
+    activePointerId = null;
+    if (e.target !== canvas) sendPointer(2, e);
+  });
+  window.addEventListener('pointercancel', (e) => {
+    if (activePointerId === null || activePointerId !== e.pointerId) return;
+    activePointerId = null;
+    if (e.target !== canvas) sendPointer(3, e);
   });
 
   window.addEventListener('keydown', (e) => {
@@ -2827,15 +2890,28 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     return drew;
   }
 
-  // rAF 実間隔からディスプレイのリフレッシュ周期を推定（高リフレッシュ側へ即追従・範囲 [6.5, 22.0]）
+  // rAF フレームの自前間引き間隔（ms）。0 は間引かない（60Hz 端末はブラウザ VSync に任せる）。
+  // - 30fps キャップは 28.0ms（60Hz の 1 VSync=16.67ms と 2 VSync=33.33ms の中間で -5ms ジッタにも安全、
+  //   90Hz/120Hz でも 33.33ms へ噛み合う）。rAF 自体がすでに 30Hz 以下（displayMs > 28.0）なら 0 を返し二重間引きを防ぐ。
+  // - 60Hz 端末で 60fps 時は間引かず、高リフレッシュ（<= 13.5ms）のみ 14.0ms で 60fps 相当にキャップする（app19 準拠）。
+  const ADAPTIVE_FRAME_CAP_30FPS_MS = 28.0;
+  const ADAPTIVE_FRAME_CAP_60FPS_MS = 14.0;
+  const ADAPTIVE_HIGH_REFRESH_MAX_DISPLAY_MS = 13.5;
+  function computeFrameCapIntervalMs(displayMs, want30) {
+    const d = Number(displayMs);
+    if (want30) {
+      if (Number.isFinite(d) && d > ADAPTIVE_FRAME_CAP_30FPS_MS) return 0;
+      return ADAPTIVE_FRAME_CAP_30FPS_MS;
+    }
+    if (Number.isFinite(d) && d > 0 && d <= ADAPTIVE_HIGH_REFRESH_MAX_DISPLAY_MS) return ADAPTIVE_FRAME_CAP_60FPS_MS;
+    return 0;
+  }
+
+  // rAF 実間隔からディスプレイのリフレッシュ周期を EMA 平滑化で推定（単発ジッタ耐性・範囲 [6.5, 22.0]）
   // 受理帯の上限は 20.0ms：30fps コマ落ち（33.3ms）を基準周期として誤学習しない（90Hz=11.1ms は受理）
   function updateDisplayInterval(rawRafMs) {
     if (!(rawRafMs >= 4.0 && rawRafMs <= 20.0)) return;
-    if (rawRafMs < displayIntervalMs) {
-      displayIntervalMs = Math.max(6.5, rawRafMs);
-    } else {
-      displayIntervalMs = Math.min(22.0, displayIntervalMs + (rawRafMs - displayIntervalMs) * 0.02);
-    }
+    displayIntervalMs = Math.max(6.5, Math.min(22.0, displayIntervalMs * 0.88 + rawRafMs * 0.12));
     // 60fps 上限（minIntervalMs = 15.5）での理論期待描画間隔（60/120Hz→16.67ms, 90Hz→22.22ms）
     expectedMs = Math.max(16.67, Math.ceil(15.5 / displayIntervalMs) * displayIntervalMs);
   }
@@ -3112,6 +3188,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
   // バックグラウンド休止（タブ非表示・画面オフ時に rAF と AudioContext を完全停止）
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      clearIdleStepUpTimer();
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
@@ -3128,6 +3205,7 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
       lastTs = 0;
       lastDrawTs = 0;
       prevRafTs = 0;
+      prevTargetFps = 60;
       // 可視復帰直後はスパイク除外＆判定カウンタをリセット
       adaptiveSkipFrames = 6;
       fastFrames = 0;
@@ -3164,15 +3242,27 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     if (pendingMove) flushPendingMove();
 
     // 120Hz/90Hz端末も最大60fps上限＋穏やかアイドル2.5秒経過で30fps自動省電力化
-    // Tier 2 で perfCap30 が立っている間は常時 30fps の安定ペーシング（minIntervalMs = 32.5）
+    // Tier 2 で perfCap30 が立っている間は常時 30fps の安定ペーシング（minIntervalMs = 28.0）
     const isBusy = (wasmExports && typeof wasmExports.app_game_info === 'function' && appHandle)
       ? (wasmExports.app_game_info(appHandle, 20) | 0)
       : 1;
-    const want30 = !benchActive && (perfCap30 || ((isBusy === 0) && ((ts - lastInputTs) >= 2500)));
-    targetFps = want30 ? 30 : 60;
-    const minIntervalMs = want30 ? 32.5 : 15.5;
+    const idle30 = !benchActive && !perfCap30 && (isBusy === 0) && ((ts - lastInputTs) >= 2500);
+    const want30 = !benchActive && (perfCap30 || idle30);
+    const nextTargetFps = want30 ? 30 : 60;
+    // 30fps 省電力待機／perfCap30 から 60fps へ復帰した直後は、30fps 待機由来の elapsedMs（約 33.3ms）を
+    // updateAdaptiveScale と worstMs へ誤計上しないよう保護する（減算後 2 フレーム分除外）
+    const resumedFrom30 = prevTargetFps < 60 && nextTargetFps === 60;
+    if (resumedFrom30) {
+      adaptiveSkipFrames = Math.max(adaptiveSkipFrames, 3);
+      slowScore = 0;
+      severeFrames = 0;
+    }
+    targetFps = nextTargetFps;
+    prevTargetFps = nextTargetFps;
+    // 60Hz 端末で 60fps 時は自前間引きなし（rAF ジッタによる 33.3ms 自爆スキップを防止）
+    const minIntervalMs = computeFrameCapIntervalMs(displayIntervalMs, want30);
 
-    if (lastDrawTs && (ts - lastDrawTs) < minIntervalMs) {
+    if (minIntervalMs > 0 && lastDrawTs && (ts - lastDrawTs) < minIntervalMs) {
       return;
     }
 
@@ -3187,7 +3277,10 @@ Safari の共有メニューから「ホーム画面に追加」すると全画�
     lastDrawTs = ts;
     const instFps = 1000 / Math.max(1, elapsedMs);
     fpsEma = fpsEma * 0.92 + instFps * 0.08;
-    if (elapsedMs > worstMs && frameCounter > 8) worstMs = elapsedMs;
+    // 省電力 30fps 待機中や 30→60fps 復帰直後の保護フレームは worstMs へ誤計上しない
+    if (!resumedFrom30 && !idle30 && adaptiveSkipFrames === 0 && elapsedMs > worstMs && frameCounter > 8) {
+      worstMs = elapsedMs;
+    }
 
     // 1 フレームの実処理時間を計測する（perfCap30 再チャレンジ判定用）
     const drawWorkStart = performance.now();
