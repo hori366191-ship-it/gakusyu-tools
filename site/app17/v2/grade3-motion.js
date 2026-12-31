@@ -980,9 +980,9 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '天', label: '差し出す人（天）' }
       ],
       illustrationParts: [
-        { part: '辶', box: { x: -50.7, y: 10.3, w: 280.4, h: 210.1 }, preserveAspectRatio: 'none' },
-        { part: '八', box: { x: 58.5, y: -9.7, w: 94.4, h: 55 }, preserveAspectRatio: 'none' },
-        { part: '天', box: { x: 26, y: 37.8, w: 150.5, h: 140.1 }, preserveAspectRatio: 'none' }
+        { part: '辶', box: { x: 0, y: 12, w: 200, h: 186 }, preserveAspectRatio: 'none' },
+        { part: '八', box: { x: 72, y: 2, w: 94, h: 52 }, preserveAspectRatio: 'none' },
+        { part: '天', box: { x: 54, y: 42, w: 128, h: 116 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 登（癶＋豆） */

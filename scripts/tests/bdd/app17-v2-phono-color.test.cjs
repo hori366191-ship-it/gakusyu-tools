@@ -218,7 +218,8 @@ test('Scenario: 非形声文字（象形・指事・会意）は単一墨色の�
   const engine = win.APP17V2Engine;
   const v1ByChar = Object.fromEntries(win.KANJI_ORIGIN_DATA.items.map((it) => [it.char, it]));
 
-  for (const ch of ['山', '木', '森', '林', '魚', '鳥', '体']) {
+  // 注: 「体」は主流学説（旧字「體」＝骨＋豊）に基づき形声文字へ刷新済みのため、非形声（会意）の代表として「休」を検証する
+  for (const ch of ['山', '木', '森', '林', '魚', '鳥', '休']) {
     const entry = engine.getV2Entry(ch);
     assert.ok(entry, `「${ch}」の v2 エントリが存在すること`);
     const plan = engine.buildStagePlan(entry);

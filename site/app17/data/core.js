@@ -468,7 +468,10 @@
   // ------------------------------------------------------------
   const state = {
     primitives: {},
-    componentOrigins: {},
+    componentOrigins: {
+      '黄': '大の字に立つ人の胸に、光り輝く玉（黄）をつけた形。光り輝く黄色や、横などの音を表す部品。',
+      '夕': '夕方の西の空に浮かぶ三日月の形。ゆうがた・よるの意味を表す'
+    },
     originNotes: {},
     items: [],
     itemChars: {},
@@ -486,12 +489,18 @@
     }
     if (p.componentOrigins) {
       Object.keys(p.componentOrigins).forEach(function (key) {
-        state.componentOrigins[key] = p.componentOrigins[key];
+        // 先勝ち保護: 精査済み学年（小1・小2等）の部品説明を後続学年ファイルが上書きするのを防ぐ
+        if (!Object.prototype.hasOwnProperty.call(state.componentOrigins, key)) {
+          state.componentOrigins[key] = p.componentOrigins[key];
+        }
       });
     }
     if (p.originNotes) {
       Object.keys(p.originNotes).forEach(function (key) {
-        state.originNotes[key] = p.originNotes[key];
+        // 先勝ち保護: 共通辞書や精査済み学年の補足説明を後続ファイルが上書きするのを防ぐ
+        if (!Object.prototype.hasOwnProperty.call(state.originNotes, key)) {
+          state.originNotes[key] = p.originNotes[key];
+        }
       });
     }
     if (Array.isArray(p.items)) {

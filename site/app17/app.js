@@ -47,8 +47,8 @@
   const auxLayerEl = document.getElementById('auxLayer');
   const strokeLayerEl = document.getElementById('strokeLayer');
 
-  // 公開済み学年（小 1 のみ公開。小 2〜6 は検品未了のため「準備中」）
-  const PUBLISHED_GRADES = [1];
+  // 公開済み学年（小 1・小 2 公開。小 3〜6 は検品未了のため「準備中」）
+  const PUBLISHED_GRADES = [1, 2];
   function isPublishedGrade(grade) {
     return PUBLISHED_GRADES.indexOf(Number(grade)) >= 0;
   }

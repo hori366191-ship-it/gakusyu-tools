@@ -44,9 +44,9 @@ test('全1026字の Stage 0 vs Stage 1 監査スクリプトが JSON と Markdow
     assert.equal(data.summary.total, 1026, '全1026字が網羅されること');
     assert.equal(data.records.length, 1026, 'records が1026件あること');
 
-    // 単一古文字 761 + 部品古文字 265 = 1026
-    assert.equal(data.summary.byStage1Kind.single, 761, '単一古文字が761字であること');
-    assert.equal(data.summary.byStage1Kind.composite, 265, '部品古文字が265字であること');
+    // 単一古文字 760 + 部品古文字 266 = 1026（岩を部品古文字 山+石 へ整合）
+    assert.equal(data.summary.byStage1Kind.single, 760, '単一古文字が760字であること');
+    assert.equal(data.summary.byStage1Kind.composite, 266, '部品古文字が266字であること');
 
     // 学年別件数合計 = 1026（小1:80, 小2:160, 小3:200, 小4:202, 小5:193, 小6:191）
     const expectedGrades = { 1: 80, 2: 160, 3: 200, 4: 202, 5: 193, 6: 191 };

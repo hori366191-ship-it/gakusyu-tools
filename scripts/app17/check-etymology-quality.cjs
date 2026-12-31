@@ -76,7 +76,7 @@ const RADICAL_ALIASES = {
   '辵': '辶', '辶': '辶',
   '手': '扌', '扌': '扌',
   '阜': '阝', '邑': '阝', '阝': '阝',
-  '口': '口', '禾': '禾',
+  '口': '口', '器口': '口', '禾': '禾',
   '艸': '艹', '艹': '艹',
   '日': '日', '土': '土',
   '貝': '貝', '贝': '貝',
@@ -93,6 +93,8 @@ const RADICAL_ALIASES = {
   '馬': '馬', '马': '馬',
   '門': '門', '门': '門',
   '雨': '雨', '田': '田',
+  // 玉（3粒の玉）と王（斧）は字源が異なるため同一視しない
+  '玉': '玉',
 };
 
 const VALID_JUMP_KINDS = ['replace', 'erode', 'simplify', 'add'];
@@ -444,6 +446,8 @@ function checkEtymologyQuality(options = {}) {
     }
 
     // ── 検査 2: 共通部首統一検査 ──
+    const jump = getHistoryJump(win, char, item, v2);
+    const jumpBodyText = jump && typeof jump.body === 'string' ? jump.body : '';
     const mode = v2 && typeof v2.mode === 'string' ? v2.mode : '';
     const v2Glyphs = componentGlyphList(v2);
     const hasPartStructure = Boolean(
@@ -451,19 +455,33 @@ function checkEtymologyQuality(options = {}) {
       (v2 && Array.isArray(v2.illustrationParts) && v2.illustrationParts.length > 0)
     );
     if (v2 && mode !== 'pictograph' && hasPartStructure) {
-      const candidateRadicals = new Set();
-      if (item.semanticPart) {
-        const r = normalizePartChar(item.semanticPart);
-        if (r && TARGET_RADICAL_SET.has(r)) candidateRadicals.add(r);
-      }
-      for (const g of v2Glyphs) {
-        const r = normalizePartChar(g);
-        if (r && TARGET_RADICAL_SET.has(r)) candidateRadicals.add(r);
-      }
+      const candidateRadicals = new Map();
+      const addCandidateRadical = (raw) => {
+        const s = String(raw || '').trim();
+        const r = normalizePartChar(s);
+        if (!r || !TARGET_RADICAL_SET.has(r)) return;
+        if (!candidateRadicals.has(r)) candidateRadicals.set(r, new Set());
+        candidateRadicals.get(r).add(r);
+        if (s) candidateRadicals.get(r).add(s);
+      };
+      if (item.semanticPart) addCandidateRadical(item.semanticPart);
+      for (const g of v2Glyphs) addCandidateRadical(g);
       const hasIllustrationParts = Array.isArray(v2.illustrationParts) && v2.illustrationParts.length > 0;
       const hasSingleSvg = typeof v2.illustrationSvg === 'string' && v2.illustrationSvg.trim().length > 0;
+      const isLateAddedJump = Boolean(
+        jump &&
+        jump.kind === 'add' &&
+        typeof jump.from !== 'boolean' &&
+        Number.isFinite(Number(jump.from)) &&
+        Number(jump.from) >= 1 &&
+        jumpBodyText
+      );
       if (candidateRadicals.size > 0 && !hasIllustrationParts && hasSingleSvg) {
-        for (const radical of candidateRadicals) {
+        for (const [radical, rawTokens] of candidateRadicals.entries()) {
+          // Stage 0（原形）〜Stage 1（最初期古文字）では一体象形であり、Stage 2 以降に後付け・形声化された部首は除外
+          if (isLateAddedJump && Array.from(rawTokens).some((tok) => jumpBodyText.includes(tok))) {
+            continue;
+          }
           const entry = {
             char,
             grade,
@@ -479,7 +497,6 @@ function checkEtymologyQuality(options = {}) {
     // ── 検査 3: 三者整合・歴史ジャンプ検査 ──
     const fullMemoText = [item.memo || '', memoPartsText].filter(Boolean).join('\n');
     const originalForms = getGlyphOriginalForms(win, char, item, v2);
-    const jump = getHistoryJump(win, char, item, v2);
     let planLazy = null;
     const getPlan = () => {
       if (planLazy === null) planLazy = getStagePlan(win, item, v2) || undefined;
@@ -505,10 +522,18 @@ function checkEtymologyQuality(options = {}) {
       }
     }
 
+    // 音符（phoneticPart）が componentOrigins に登録されているか検査
+    if (item.phoneticPart) {
+      const ph = String(item.phoneticPart).trim();
+      const compOrigins = win.KANJI_ORIGIN_DATA && win.KANJI_ORIGIN_DATA.componentOrigins;
+      if (ph && compOrigins && typeof compOrigins === 'object' && !Object.prototype.hasOwnProperty.call(compOrigins, ph)) {
+        consistencyReasons.push(`phoneticPart「${ph}」が componentOrigins に未登録`);
+      }
+    }
+
     // 例3（および例1 の解説文側）: 解説文が挙げる「◯」部品が components に無い
     if (mode !== 'pictograph' || /組み合わ|合わせ|合わさ/.test(fullMemoText)) {
       const quoted = extractQuotedSingleChars(fullMemoText);
-      const jumpBodyText = jump && typeof jump.body === 'string' ? jump.body : '';
       for (const q of quoted) {
         if (q === char) continue;
         if (componentIncludes(v2Glyphs, q)) continue;

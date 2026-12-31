@@ -619,17 +619,88 @@
     return label;
   }
 
-  // パーツのSVGマークアップを解決する（共通部首 → 単体漢字エントリの illustrationSvg）
-  function resolvePartMarkup(part) {
+  const MAX_PART_MARKUP_DEPTH = 4;
+
+  function round4(v) {
+    return Math.round(v * 10000) / 10000;
+  }
+
+  // パーツのSVGマークアップを再帰解決する
+  // 優先順: 1. 共通部首(APP17_V2_RADICALS) → 2. 単体漢字の illustrationSvg → 3. 入れ子 illustrationParts の合成
+  function resolvePartMarkupInner(part, depth, seen) {
     if (typeof part !== 'string' || part.length === 0) return '';
+    if (seen && seen.has(part)) return '';
     const lib = window.APP17_V2_RADICALS || {};
     const direct = lib[part];
     if (typeof direct === 'string' && direct.trim().length > 0) return direct;
     const entry = getV2Entry(part);
-    if (entry && typeof entry.illustrationSvg === 'string' && entry.illustrationSvg.trim().length > 0) {
+    if (!entry) return '';
+    if (typeof entry.illustrationSvg === 'string' && entry.illustrationSvg.trim().length > 0) {
       return entry.illustrationSvg;
     }
-    return '';
+    const parts = entry.illustrationParts;
+    if (!Array.isArray(parts) || parts.length === 0) return '';
+    if (depth >= MAX_PART_MARKUP_DEPTH) return '';
+
+    const nextSeen = seen ? new Set(seen) : new Set();
+    nextSeen.add(part);
+
+    const chunks = [];
+    for (let i = 0; i < parts.length; i++) {
+      const spec = parts[i];
+      if (!spec || typeof spec !== 'object' || typeof spec.part !== 'string' || !spec.part) return '';
+      const box = spec.box;
+      if (!box || typeof box !== 'object') return '';
+      const bx = box.x, by = box.y, bw = box.w, bh = box.h;
+      if (typeof bx !== 'number' || typeof by !== 'number' ||
+        typeof bw !== 'number' || typeof bh !== 'number' ||
+        !Number.isFinite(bx) || !Number.isFinite(by) || !Number.isFinite(bw) || !Number.isFinite(bh) ||
+        !(bw > 0) || !(bh > 0)) {
+        return '';
+      }
+      const sub = resolvePartMarkupInner(spec.part, depth + 1, nextSeen);
+      if (typeof sub !== 'string' || sub.trim().length === 0) return '';
+
+      const par = spec.preserveAspectRatio || 'xMidYMid meet';
+      let sx, sy, ox, oy;
+      if (par === 'none') {
+        sx = bw / 200;
+        sy = bh / 200;
+        ox = bx;
+        oy = by;
+      } else {
+        const s = Math.min(bw / 200, bh / 200);
+        sx = s;
+        sy = s;
+        ox = bx + (bw - 200 * s) / 2;
+        oy = by + (bh - 200 * s) / 2;
+      }
+
+      const cx = bx + bw / 2;
+      const cy = by + bh / 2;
+      const rot = Number(spec.rotate);
+      const hasRot = Number.isFinite(rot) && rot !== 0;
+      const flipX = Boolean(spec.flipX);
+
+      const trParts = [];
+      if (hasRot || flipX) {
+        trParts.push('translate(' + round3(cx) + ',' + round3(cy) + ')');
+        if (hasRot) trParts.push('rotate(' + round3(rot) + ')');
+        if (flipX) trParts.push('scale(-1,1)');
+        trParts.push('translate(' + round3(-cx) + ',' + round3(-cy) + ')');
+      }
+      trParts.push('translate(' + round3(ox) + ',' + round3(oy) + ')');
+      trParts.push('scale(' + round4(sx) + ',' + round4(sy) + ')');
+
+      chunks.push('<g transform="' + trParts.join(' ') + '">' + sub + '</g>');
+    }
+    return chunks.join('');
+  }
+
+  // パーツのSVGマークアップを解決する（共通部首 → 単体漢字の illustrationSvg → 入れ子 illustrationParts）
+  function resolvePartMarkup(part, depth) {
+    const d = (typeof depth === 'number' && Number.isFinite(depth) && depth >= 0) ? depth : 0;
+    return resolvePartMarkupInner(part, d, null);
   }
 
   // 部品古文字の参照元を解決する（eraIndex 指定時は該当時代のみ。存在しなければ null）

@@ -33,15 +33,46 @@ test('Scenario 1: 自動品質チェッカー check-etymology-quality.cjs がモ
   assert.ok(Array.isArray(report.consistencyIssues), 'consistencyIssues 配列があること');
   assert.ok(Array.isArray(report.historyJumpIssues), 'historyJumpIssues 配列があること');
 
-  // 未精査学年（小 2）の既知課題を見逃さず検出できること（チェッカーの検出力回帰テスト）
-  const reportG2 = mod.checkEtymologyQuality({ grades: [2] });
+  // 合成テストデータで禁止モチーフ・三者整合・共通部首未統一を見逃さず検出できること（全学年精査後も壊れない検出力回帰テスト）
+  const mockWin = {
+    KANJI_ORIGIN_DATA: {
+      items: [
+        {
+          char: '仮',
+          grade: 1,
+          memo: 'リボンと眼鏡をつけた人が横断歩道を渡る字',
+          semanticPart: '亻',
+          phoneticPart: '反',
+          memoParts: [{ text: 'リボンと眼鏡' }],
+        },
+      ],
+      originNotes: {},
+    },
+    APP17_V2_ENTRIES: {
+      '仮': {
+        char: '仮',
+        mode: 'phono',
+        components: [{ glyph: '亻', role: 'semantic' }],
+        illustrationSvg: '<g><!-- 横断歩道 --></g>',
+      },
+    },
+    APP17_V2_ANCIENT_GLYPHS: {},
+    APP17_V2_HISTORY_JUMPS: {},
+  };
+  const reportMock = mod.checkEtymologyQuality({ window: mockWin, grades: [1] });
   assert.ok(
-    reportG2.bannedMotifHits.some((h) => h.char === '妹' || h.char === '読' || h.char === '行'),
-    '禁止モチーフ検査が未精査データ（妹のリボン・読の眼鏡・行の横断歩道等）を検出できること'
+    reportMock.bannedMotifHits.some((h) => h.word === 'リボン') &&
+      reportMock.bannedMotifHits.some((h) => h.word === '眼鏡') &&
+      reportMock.bannedMotifHits.some((h) => h.word === '横断歩道'),
+    '禁止モチーフ検査がリボン・眼鏡・横断歩道等を検出できること'
   );
   assert.ok(
-    reportG2.consistencyIssues.length > 0,
-    '三者整合検査が未精査データの不整合を検出できること'
+    reportMock.radicalUnificationIssues.length > 0,
+    '共通部首統一検査が未統一の単体 illustrationSvg を検出できること'
+  );
+  assert.ok(
+    reportMock.consistencyIssues.length > 0,
+    '三者整合検査が phoneticPart と v2 components の不整合を検出できること'
   );
 
   // CLI 経由で JSON レポート出力できること（一時ディレクトリに書き出して後始末）

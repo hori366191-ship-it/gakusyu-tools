@@ -98,10 +98,12 @@ function resolveOriginPart(win, part) {
 
 function renderOriginSvg(win, v2) {
   if (v2 && typeof v2.illustrationSvg === 'string' && v2.illustrationSvg.trim()) {
-    return '<svg class="rv-svg" viewBox="0 0 200 200" role="img" aria-label="原形絵">' +
+    return '<svg class="rv-svg" viewBox="0 0 200 200" overflow="hidden" role="img" aria-label="原形絵">' +
       v2.illustrationSvg + '</svg>';
   }
   if (v2 && Array.isArray(v2.illustrationParts) && v2.illustrationParts.length > 0) {
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const r3 = (v) => Math.round(v * 1000) / 1000;
     const inner = v2.illustrationParts.map((spec) => {
       if (!spec || typeof spec !== 'object') return '';
       const part = resolveOriginPart(win, spec.part);
@@ -109,16 +111,88 @@ function renderOriginSvg(win, v2) {
       const b = spec.box || {};
       const x = num(b.x, 0), y = num(b.y, 0), w = num(b.w, 0), h = num(b.h, 0);
       if (!(w > 0 && h > 0)) return '';
-      return '<svg x="' + x + '" y="' + y + '" width="' + w + '" height="' + h +
+      const nested = '<svg x="' + r2(x) + '" y="' + r2(y) + '" width="' + r2(w) + '" height="' + r2(h) +
         '" viewBox="' + esc(part.viewBox) + '" preserveAspectRatio="' +
-        esc(spec.preserveAspectRatio || 'none') + '">' + part.markup + '</svg>';
+        esc(spec.preserveAspectRatio || 'xMidYMid meet') + '" overflow="hidden">' + part.markup + '</svg>';
+      const rot = Number(spec.rotate);
+      const hasRot = Number.isFinite(rot) && rot !== 0;
+      const flipX = Boolean(spec.flipX);
+      if (hasRot || flipX) {
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+        let tr = 'translate(' + r3(cx) + ' ' + r3(cy) + ')';
+        if (hasRot) tr += ' rotate(' + r3(rot) + ')';
+        if (flipX) tr += ' scale(-1 1)';
+        tr += ' translate(' + r3(-cx) + ' ' + r3(-cy) + ')';
+        return '<g data-part="' + esc(spec.part) + '" transform="' + tr + '">' + nested + '</g>';
+      }
+      return nested;
     }).join('');
     if (inner) {
-      return '<svg class="rv-svg" viewBox="0 0 200 200" role="img" aria-label="原形絵（パーツ合成）">' +
+      return '<svg class="rv-svg" viewBox="0 0 200 200" overflow="hidden" role="img" aria-label="原形絵（パーツ合成）">' +
         inner + '</svg>';
     }
   }
   return '<div class="rv-missing">原形絵なし</div>';
+}
+
+function parseSimpleViewBox(vbStr) {
+  const parts = String(vbStr || '0 0 300 300').trim().split(/[\s,]+/).map(Number);
+  if (parts.length === 4 && parts.every(Number.isFinite) && parts[2] > 0 && parts[3] > 0) {
+    return { x: parts[0], y: parts[1], w: parts[2], h: parts[3] };
+  }
+  return { x: 0, y: 0, w: 300, h: 300 };
+}
+
+function computeReviewCompositePlacement(part, source, box) {
+  const bx = box.x, by = box.y, bw = box.w, bh = box.h;
+  const glyphViewBox = (source && source.viewBox) || '0 0 300 300';
+  const hasClip = Boolean(part && part.clipRect && typeof part.clipRect === 'object');
+  if (!hasClip && source && Array.isArray(source.inkBox) && source.inkBox.length === 4) {
+    let ix = Number(source.inkBox[0]);
+    let iy = Number(source.inkBox[1]);
+    let iw = Number(source.inkBox[2]);
+    let ih = Number(source.inkBox[3]);
+    if ([ix, iy, iw, ih].every(Number.isFinite) && iw > 0 && ih > 0) {
+      const vb = parseSimpleViewBox(glyphViewBox);
+      const x0 = Math.max(vb.x, ix), y0 = Math.max(vb.y, iy);
+      const x1 = Math.min(vb.x + vb.w, ix + iw), y1 = Math.min(vb.y + vb.h, iy + ih);
+      if (x1 - x0 > 0.05 && y1 - y0 > 0.05) { ix = x0; iy = y0; iw = x1 - x0; ih = y1 - y0; }
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const tightViewBox = r2(ix) + ' ' + r2(iy) + ' ' + r2(iw) + ' ' + r2(ih);
+      if (part && part.preserveAspectRatio === 'none') {
+        return { x: bx, y: by, w: bw, h: bh, viewBox: tightViewBox, preserveAspectRatio: 'none' };
+      }
+      const maxStretch = 2.0;
+      const inkAspect = iw / ih;
+      let ew, eh;
+      if (inkAspect > bw / bh) {
+        ew = bw;
+        const h0 = bw / inkAspect;
+        eh = h0 * Math.min(bh / Math.max(1e-6, h0), maxStretch);
+      } else {
+        eh = bh;
+        const w0 = bh * inkAspect;
+        ew = w0 * Math.min(bw / Math.max(1e-6, w0), maxStretch);
+      }
+      return {
+        x: r2(bx + (bw - ew) / 2),
+        y: r2(by + (bh - eh) / 2),
+        w: r2(ew),
+        h: r2(eh),
+        viewBox: tightViewBox,
+        preserveAspectRatio: 'none',
+      };
+    }
+  }
+  return {
+    x: bx,
+    y: by,
+    w: bw,
+    h: bh,
+    viewBox: glyphViewBox,
+    preserveAspectRatio: (part && part.preserveAspectRatio) || 'none',
+  };
 }
 
 function renderCompositeMarkup(win, parts, outerViewBox) {
@@ -128,16 +202,25 @@ function renderCompositeMarkup(win, parts, outerViewBox) {
     if (!p || typeof p !== 'object') return '';
     const ref = p.glyphRef || p.part || p.glyph;
     if (!ref) return '';
+    let source = null;
     let markup = '';
     let vb = '0 0 300 300';
     const g = glyphs[ref];
-    if (g && typeof g.markup === 'string' && g.markup.trim()) {
-      markup = g.markup;
-      vb = g.viewBox || '0 0 300 300';
-    } else if (typeof rad[ref] === 'string' && rad[ref].trim()) {
+    if (g) {
+      // engine.js の resolveGlyphPartSource と同じ仕様で eraIndex を解決する
+      if (Number.isInteger(p.eraIndex)) {
+        source = (Array.isArray(g.eras) && g.eras[p.eraIndex]) ? g.eras[p.eraIndex] : null;
+      } else {
+        source = g;
+      }
+    }
+    if (source && typeof source.markup === 'string' && source.markup.trim()) {
+      markup = source.markup;
+      vb = source.viewBox || '0 0 300 300';
+    } else if (!Number.isInteger(p.eraIndex) && typeof rad[ref] === 'string' && rad[ref].trim()) {
       markup = rad[ref];
       vb = '0 0 200 200';
-    } else {
+    } else if (!Number.isInteger(p.eraIndex)) {
       const engine = win.APP17V2Engine;
       if (engine && typeof engine.resolvePartMarkup === 'function') {
         try {
@@ -150,8 +233,9 @@ function renderCompositeMarkup(win, parts, outerViewBox) {
     const b = p.box || {};
     const x = num(b.x, 0), y = num(b.y, 0), w = num(b.w, 0), h = num(b.h, 0);
     if (!(w > 0 && h > 0)) return '';
-    return '<svg x="' + x + '" y="' + y + '" width="' + w + '" height="' + h +
-      '" viewBox="' + esc(vb) + '" preserveAspectRatio="none">' + markup + '</svg>';
+    const pl = computeReviewCompositePlacement(p, source || { viewBox: vb }, { x, y, w, h });
+    return '<svg x="' + pl.x + '" y="' + pl.y + '" width="' + pl.w + '" height="' + pl.h +
+      '" viewBox="' + esc(pl.viewBox) + '" preserveAspectRatio="' + esc(pl.preserveAspectRatio) + '">' + markup + '</svg>';
   }).join('');
   if (!inner) return '<div class="rv-missing">古文字なし</div>';
   return '<svg class="rv-svg rv-svg--ancient" viewBox="' + esc(outerViewBox || '0 0 200 200') +
@@ -285,7 +369,7 @@ function renderCard(win, item, report, ledger) {
   const ledgerText = ledgerTextFor(ledger, char);
   const ledgerHtml = ledgerText
     ? '<div class="rv-ledger-value">' + esc(ledgerText) + '</div>'
-    : '<div class="rv-ledger-value rv-muted">主流学説・根拠メモ：未記入（Step 3 で精査対象）</div>';
+    : '<div class="rv-ledger-value rv-muted">主流学説・根拠メモ：未記入（精査対象）</div>';
 
   const jumpNoteClass = jump
     ? (jump.strong === true ? 'rv-jump-note--strong' : 'rv-jump-note--quiet')

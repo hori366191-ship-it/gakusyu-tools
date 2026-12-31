@@ -559,9 +559,9 @@ window.APP17_V2_ITEMS = window.APP17_V2_ITEMS || [];
         { glyph: '羍', label: 'タツ（音）' }
       ],
       illustrationParts: [
-        { part: '辶', box: { x: -47.6, y: 13.6, w: 272.3, h: 206.5 }, preserveAspectRatio: 'none' },
-        { part: '羊', box: { x: 58.5, y: 62.2, w: 154.8, h: 145.8 }, preserveAspectRatio: 'none' },
-        { part: '土', box: { x: 78.5, y: -5.9, w: 120.4, h: 70.5 }, preserveAspectRatio: 'none' }
+        { part: '辶', box: { x: 0, y: 12, w: 200, h: 186 }, preserveAspectRatio: 'none' },
+        { part: '羊', box: { x: 66, y: 46, w: 132, h: 120 }, preserveAspectRatio: 'none' },
+        { part: '土', box: { x: 76, y: 2, w: 114, h: 62 }, preserveAspectRatio: 'none' }
       ]
     },
     /* 単（象形: 先のとがった盾） */
